@@ -43,7 +43,7 @@ DecorData.wired = {
 }
 
 -- Libellés des panneaux (sign_base est livré SANS lettrage : le texte est ajouté par le code), par chemin de Config.Map2.paths.
--- REFONTE V3 : UN panneau par zone, à son entrée, jamais sur la place : les bases ont leur tableau, l'arène son arche, les territoires leur panneau de
+-- REFONTE V3 : UN panneau par zone, à son entrée, jamais sur la place : les bases ont leur tableau, l'arène son panneau « Arène des pets » (Scenery.arena), les territoires leur panneau de
 -- difficulté, le marché se voit depuis la place, le lac du Moulin a son ponton ; reste le château (embranchement de l'allée du Nord).
 DecorData.signLabels = {
 	Castle = "🏰 Château",
@@ -52,7 +52,7 @@ DecorData.signPaths = { "Castle" }
 
 -- Ordre de pose = priorité sur le budget (les ancres d'abord : elles remplacent des éléments déjà là).
 DecorData.order = {
-	"hub_dome", "grand_oeuf", "arena_colosseum", "arena_gate",
+	"hub_dome", "grand_oeuf", "arena_colosseum", "arena_gate", -- refonte v3 : arena_gate retirée (voir `retired`), gardée ici comme place réservée : l'index fi sert de graine aux familles suivantes
 	-- REFONTE V3 : plus d'accessoires de marché en couronne de la place (étals décoratifs, drapeaux, lanternes, caisses, puits, buissons) ni de
 	-- décor au bord des chemins (bancs, massifs, tournesols, baies : cahier des références §5, rien à moins de 5 studs d'un chemin). Familles gardées
 	-- dans `families` (données des modèles), simplement plus posées.
@@ -81,6 +81,7 @@ DecorData.retired = {
 	flowerbed = "bord des chemins : rien à moins de 5 studs d'un chemin",
 	sunflower = "bord des chemins : rien à moins de 5 studs d'un chemin",
 	berry_bush = "bord des chemins : rien à moins de 5 studs d'un chemin",
+	arena_gate = "arche blanche massive sans collision : la caméra passait dedans à l'entrée de l'arène (retour Studio refonte v3) ; piliers et linteau procéduraux (Shared/ArenaGate) la remplacent",
 	forest_border = "lisière de 45 studs : trop large pour la carte compacte (les forêts procédurales de Map2.forests la remplacent)",
 }
 

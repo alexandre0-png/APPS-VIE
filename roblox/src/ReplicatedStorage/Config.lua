@@ -1600,7 +1600,7 @@ end
 
 ---------------------------------------------------------------- Bannière de zone et promesse d'accueil
 Config.ZONE_BANNERS = {
-	arena = { title = "LA PLACE DU MARCHÉ", sub = "Le Grand Œuf, la halle et les portails", color = Color3.fromRGB(255, 210, 63) },
+	arena = { title = "LA PLACE DU MARCHÉ", sub = "Le Grand Œuf, la halle et les routes du royaume", color = Color3.fromRGB(255, 210, 63) },
 	gus = { title = "DOMAINE DE GUS", sub = "La ferme dorée : œufs communs et rares", color = Color3.fromRGB(255, 190, 70) },
 	mara = { title = "DOMAINE DE MARA", sub = "Les bois ensorcelés : œufs rares à légendaires", color = Color3.fromRGB(190, 120, 255) },
 	zed = { title = "CITADELLE DE ZED", sub = "La lave et l'obsidienne : œufs mythiques et cosmiques", color = Color3.fromRGB(255, 100, 60) },
@@ -2001,44 +2001,12 @@ function Config.compass(px, pz, lookX, lookZ, tx, tz)
 	return a, dist
 end
 
--- Voyage rapide (Config.TRAVEL2, plan A.4) : quatre portails sur la rose des portails de la place, un tapis de retour (vers la place) posé près de
--- chaque arrivée, et une arche « Retour à la base » par base sur la place. Attribut Dest d'un prompt : k > 0 = portail k ; 0 = retour à la place ;
--- -i = arche de la base i (seul son propriétaire l'utilise). Le serveur valide tout (voir Main.fastTravel).
--- REFONTE V3 : les pads forment une rose sur la moitié nord de la place (rayon portalHub.r, angles entre les routes) ; l'arche « Retour à la base i »
--- enjambe la route de la base i juste à la sortie de la place (on passe dessous en suivant la route). Positions dérivées, jamais recopiées.
-function Config.portalPad(k)
-	local h, pl = Config.Map2.portalHub, Config.Map2.plaza
-	local a = math.rad(h.angles[k] or 0)
-	return pl.x + math.cos(a) * h.r, pl.z + math.sin(a) * h.r
-end
-function Config.homeArch(i)
-	local M = Config.Map2
-	local b, pl = M.bases[i], M.plaza
-	if not b then
-		return pl.x, pl.z
-	end
-	local dx, dz = b.x - pl.x, b.z - pl.z
-	local d = math.sqrt(dx * dx + dz * dz)
-	local r = pl.r + 6
-	return pl.x + dx / d * r, pl.z + dz / d * r
-end
--- Point d'arrivée d'une destination de voyage : 0 = la place (près de la rose des portails), k = arrivée du portail k.
-function Config.travelDest(dest)
+-- Retour Studio (refonte v3, « enlève les voyages rapides ») : plus de portails, de tapis de retour ni d'arches de base sur la place. Tout se rejoint
+-- à pied par les routes ; seul reste le bouton « Retour à ma base » du menu Plus (Main : actions.toBase, Config.HOME_RETURN) et le retour au hub.
+-- Cible de la boussole : 0 = la place (point sûr Map2.plazaArrival) ; i = entrée du premier territoire du rival i.
+function Config.compassPoint(dest)
 	if dest == 0 then
 		return Config.Map2.plazaArrival.x, Config.Map2.plazaArrival.z
-	end
-	local p = Config.TRAVEL2.portals[dest]
-	return p.to[1], p.to[2]
-end
--- Portail k débloqué au chapitre `chaptersDone` ?
-function Config.portalUnlocked(chaptersDone, k)
-	local p = Config.TRAVEL2.portals[k]
-	return p ~= nil and (chaptersDone or 0) >= (p.chapter or 0)
-end
--- Cible de la boussole : 0 = la place ; i = entrée du premier territoire du rival i (compatibilité : ancien nom conservé).
-function Config.travelPoint(dest)
-	if dest == 0 then
-		return Config.travelDest(0)
 	end
 	return Config.territoryEntry(Config.rivalTerritories(dest)[1].key)
 end
@@ -2484,7 +2452,7 @@ end
 -- centre (vide, seul le carrousel bas au milieu), les 5 bases en demi-cercle au SUD (rayon 124 : 7,8 s de marche), les pôles du jeu de base au NORD
 -- à moins de 10 s (marché et sécurité, Grand Œuf, piste et arène, enclos sauvage, champs de Gus), puis la rivière du Nord et, au-delà, les zones
 -- avancées groupées (bois de Mara, château de Zed, lac du Moulin). Un seul langage de chemins : pierre claire, routes 10 de large, sentiers 6.
--- Toutes les positions dérivées (entrées, arches, portails, pierres runiques, Mère Poule, halle) sont calculées depuis ces valeurs.
+-- Toutes les positions dérivées (entrées, pierres runiques, Mère Poule, halle) sont calculées depuis ces valeurs.
 do
 	local function polar(deg, d)
 		return math.floor(d * math.cos(math.rad(deg)) * 10 + 0.5) / 10, math.floor(d * math.sin(math.rad(deg)) * 10 + 0.5) / 10
@@ -2507,7 +2475,6 @@ do
 		kiosk = { x = mx, z = mz, r = 12 }, -- lot 8B : kiosque au centre du marché (Kiosk.lua) ; r = rayon d'exclusion du décor, ambiance kiosk_ambience à 30 studs
 		security = { x = mx - 16.5, z = mz + 9.5, r = 9 }, -- REFONTE V3 : comptoir des protections (5 postes d'achat) sur le bord sud-ouest du marché (plus devant la maison)
 		track = { x = 62, z = -16, w = 30, d = 14 }, -- « Piste d'entraînement » (clé `train`) : entre la place et l'arène
-		portalHub = { r = 29, angles = { -21, -66, -137, -162 } }, -- rose des portails : pads sur la moitié nord de la place, entre les routes
 		bigEgg = { x = ex, z = ez, r = 20, h = 16 }, hen = { x = ex - 18, z = ez - 8 },
 		runeStones = { { x = ex, z = ez - 14, dir = "N" }, { x = ex + 14, z = ez, dir = "E" }, { x = ex, z = ez + 14, dir = "S" }, { x = ex - 14, z = ez, dir = "O" } },
 		bases = bases,
@@ -2525,7 +2492,7 @@ do
 		hills = { { x = -150, z = -298, h = 8, r = 18 }, { x = -160, z = 158, h = 4, r = 12 } },
 		baseSizeMax = 72, -- emprise maximale d'une base (niveau 8)
 		basePlatform = 52, spawnForward = 20, -- plateforme actuelle d'une base (52 x 52) ; le spawn est 20 studs devant son centre, côté place
-		plazaArrival = { x = 0, z = -20 }, -- arrivée des pads de retour : sur la place, au nord du carrousel
+		plazaArrival = { x = 0, z = -20 }, -- point sûr de la place (au nord du carrousel) : repli de SpawnGuard, cible « place » de la boussole
 		bridgeHalfGap = 3, -- demi-largeur minimale du passage laissé dans le mur invisible de la rivière du Nord à un pont (sinon demi-largeur du pont)
 		wallHeight = 40, -- murs invisibles (bornes) : plus hauts que les collines (on ne les enjambe jamais)
 		riverWall = false, -- VAGUE 1 : pas de mur invisible sur la ligne médiane de la rivière du Nord : elle se passe à gué
@@ -2726,12 +2693,10 @@ function Config.isNewbie(playedSeconds, baseLevel, off)
 	end
 	return (playedSeconds or 0) < Config.NEWBIE.minutes * 60 and (baseLevel or 1) < Config.NEWBIE.untilLevel
 end
--- A.4 Voyage rapide (remplace Config.TRAVEL au lot 2).
-Config.TRAVEL2 = {
-	cooldown = 4, combatLock = 4, maxDistance = 10, blockWhileCarrying = true,
-	portals = { { name = "Arène", to = { 80, -62 }, back = { 71, -55 }, chapter = 0 }, { name = "Pont du Château", to = { 40, -186 }, back = { 50, -184 }, chapter = 6 },
-		{ name = "Lac du Moulin", to = { -122, -219 }, back = { -130, -214 }, chapter = 0 }, { name = "Champs de Gus", to = { -92, -72 }, back = { -84, -66 }, chapter = 0 } }, -- REFONTE V3 : le lac des Saules n'existe plus
-}
+-- Retour Studio (refonte v3) : les voyages rapides (Config.TRAVEL2 : portails, tapis, arches) sont retirés. Reste UN bouton « Retour à ma base »
+-- (menu Plus -> action serveur toBase) : délai entre deux retours, refusé en combat (coup reçu depuis moins de combatLock s, duel), au château,
+-- au salon, étourdi, ou avec un œuf porté (on ne téléporte jamais un œuf : on le rapporte à pied).
+Config.HOME_RETURN = { cooldown = 20, combatLock = 4, blockWhileCarrying = true }
 -- E.3 Vol à distance « Corbeau chipeur ».
 Config.REMOTE_STEAL = { tokenMax = 5, dailyMax = 3, maxTier = 5, flightSeconds = 8, victimCooldown = 1200, postStealShield = 300, compensationRatio = 0.5, levelGap = 1, minEggSecondsLeft = 10, minPlayMinutes = 30, victimMinMinutes = 15, launchCooldown = 10,
 	minAccountAgeDays = 3, reStealSeconds = 1200, compensationCapTier = 3, victimFailCooldown = 180, logQueueMax = 60, logBatch = 20, logTries = 3,

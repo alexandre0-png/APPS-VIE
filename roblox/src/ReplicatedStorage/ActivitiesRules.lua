@@ -57,13 +57,16 @@ end
 
 -- Ligne d'état de l'étiquette d'une couveuse (même principe que Shared/EggTimer) : le CLIENT la calcule à partir des attributs de la Base de la
 -- couveuse (IncState, IncTier, IncEnds) à l'heure du serveur (workspace:GetServerTimeNow) ; le serveur ne réécrit le Text qu'au changement de
--- R.incKey (repli lisible, à la minute, pour un client en retard). state : "free" (aucun joueur sur cette base), "empty" (couveuse vide),
--- "egg" (œuf couvé, prêt dès now >= ends). nil si l'état est inconnu ou si ends / now sont invalides pour un œuf.
+-- R.incKey (repli lisible, à la minute, pour un client en retard). state : "free" (aucun joueur sur cette base), "locked" (propriétaire sous les
+-- 20 min de jeu des activités), "empty" (couveuse vide), "egg" (œuf couvé, prêt dès now >= ends). nil si l'état est inconnu ou si ends / now
+-- sont invalides pour un œuf. Refonte v3 : textes plus courts et sans ambiguïté (« Vide », plus « Libre » qui se confondait avec « Base libre »).
 function R.incText(state, tierLabel, ends, now)
 	if state == "free" then
 		return "Base libre"
+	elseif state == "locked" then
+		return "Se débloque en jouant"
 	elseif state == "empty" then
-		return "Libre : place un œuf"
+		return "Vide : mets un œuf"
 	elseif state ~= "egg" or not isnum(ends) or not isnum(now) then
 		return nil
 	elseif now >= ends then
@@ -72,10 +75,36 @@ function R.incText(state, tierLabel, ends, now)
 	return "Œuf " .. tostring(tierLabel or "?") .. " · " .. R.countdown(ends - now)
 end
 
+-- Retour Studio (refonte v3, « Couveuse ? ») : vue complète d'une couveuse pour l'objet 3D (pur, testé) à partir des mêmes attributs + IncDur
+-- (durée totale de la couvaison, pour la jauge). Retourne nil si invalide, sinon { phase, frac, badge, heat, action } :
+--   phase  "free" | "locked" | "empty" | "busy" | "ready"
+--   frac   avancement 0..1 de la jauge (nil : pas de jauge ; busy sans durée connue : nil)
+--   badge  pastille « prêt » visible ; heat = lampe chauffante allumée (œuf dedans) ; action = texte de l'invite (D.INCUBATOR.act*)
+function R.incView(D, state, ends, now, dur)
+	local C = D and D.INCUBATOR or {}
+	local put, take, wait = C.actPut or "Mettre un œuf", C.actTake or "Récupérer", C.actWait or "Voir le temps"
+	if state == "free" then
+		return { phase = "free", frac = nil, badge = false, heat = false, action = put }
+	elseif state == "locked" then
+		return { phase = "locked", frac = nil, badge = false, heat = false, action = put }
+	elseif state == "empty" then
+		return { phase = "empty", frac = 0, badge = false, heat = false, action = put }
+	elseif state ~= "egg" or not isnum(ends) or not isnum(now) then
+		return nil
+	elseif now >= ends then
+		return { phase = "ready", frac = 1, badge = true, heat = true, action = take }
+	end
+	local frac = nil
+	if isnum(dur) and dur > 0 then
+		frac = math.max(0, math.min(1, 1 - (ends - now) / dur))
+	end
+	return { phase = "busy", frac = frac, badge = false, heat = true, action = wait }
+end
+
 -- Clé d'état côté serveur : change au changement d'état, d'œuf (rareté, fin : la fin d'un œuf couvé ne bouge jamais), au passage « prêt » et à chaque
 -- minute entière restante ; jamais d'une seconde à l'autre à l'intérieur d'une minute. nil si invalide (même domaine que R.incText).
 function R.incKey(state, tier, ends, now)
-	if state == "free" or state == "empty" then
+	if state == "free" or state == "empty" or state == "locked" then
 		return state
 	elseif state ~= "egg" or not isnum(ends) or not isnum(now) then
 		return nil
@@ -88,7 +117,7 @@ function R.incKey(state, tier, ends, now)
 end
 
 ---------------------------------------------------------------- Profil (d.act) : assainissement et remise à zéro quotidienne
--- d.act = { day, mp (cartes au trésor reçues du jour), bo (boss récompensés du jour), cv (œufs couvés du jour), inc = nil | { t, ends, og, fx, nst, rv, rvAt },
+-- d.act = { day, mp (cartes au trésor reçues du jour), bo (boss récompensés du jour), cv (œufs couvés du jour), inc = nil | { t, ends, og, fx, nst, rv, rvAt, dur }, hlp (aide de la couveuse vue),
 --   map = nil | { n, s, cx, cz, c, at } (carte active : numéro, emplacement, centre de la zone, pièces FIGÉES, heure de remise), mapAt (dernière remise), mapN }
 -- Absent, corrompu ou d'une autre forme = valeurs neuves ; relire un profil déjà assaini ne change rien (idempotent). Aucun changement de version de Data.
 -- Migration (coffres temporisés retirés) : l'ancien compteur `ch` est simplement oublié ; les coffres ne vivaient que sur le serveur (aucun solde de
@@ -105,6 +134,7 @@ function R.sanitize(Config, D, saved, now)
 		a.cv = int(saved.cv, 0, D.INCUBATOR.perDay, 0)
 	end
 	a.mapAt = isnum(saved.mapAt) and math.max(0, math.min(now, math.floor(saved.mapAt))) or 0
+	a.hlp = saved.hlp == true or nil -- refonte v3 : aide de la couveuse déjà montrée (une seule fois par joueur)
 	a.mapN = int(saved.mapN, 0, 1e9, 0)
 	local m = saved.map
 	if type(m) == "table" then
@@ -135,6 +165,7 @@ function R.sanitize(Config, D, saved, now)
 			if isnum(inc.rvAt) then
 				e.rvAt = math.max(0, math.min(4e9, inc.rvAt))
 			end
+			e.dur = int(inc.dur, 1, DAY, nil) -- refonte v3 : durée totale de la couvaison (jauge) ; absente sur un ancien profil = jauge masquée
 			a.inc = e
 		end
 	end

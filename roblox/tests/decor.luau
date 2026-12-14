@@ -102,11 +102,12 @@ return function(env)
 		end
 		return true
 	end)())
-	check("order : chaque famille de l'ordre existe ; chaque famille est soit posée (order), soit retirée (DecorData.retired, REFONTE V3), jamais les deux", (function()
+	check("order : chaque famille de l'ordre existe ; chaque famille est soit posée (order), soit retirée (DecorData.retired, REFONTE V3) ; une retirée ne reste dans l'ordre que comme place réservée (arena_gate : graines stables)", (function()
 		local inOrder = {}
 		local retired = Data.retired or {}
+		local placeholder = { arena_gate = true }
 		for _, n in ipairs(Data.order) do
-			if not Data.families[n] or inOrder[n] or retired[n] then
+			if not Data.families[n] or inOrder[n] or (retired[n] and not placeholder[n]) then
 				return false
 			end
 			inOrder[n] = true
@@ -371,11 +372,6 @@ return function(env)
 				local B = M2.belt
 				if math.abs(s.x - (B.x0 + B.bin.x + 3.5) / 2) < (B.bin.x + 3.5 - B.x0) / 2 + s.r and math.abs(s.z - B.z) < B.width / 2 + 1 + s.r then
 					why = "emprise centrale (carrousel)"
-				end
-				for k = 1, #G.portals do
-					if dist(s.x, s.z, G.portals[k].pad.x, G.portals[k].pad.z) < s.r + 3 then
-						why = "pad de portail"
-					end
 				end
 				for _, p in ipairs(M2.paths) do
 					local half = p.kind == "minor" and M2.minorHalf or M2.pathHalf

@@ -1445,59 +1445,6 @@ local function claimSecret(s, root, prompt)
 	sync(s)
 end
 
--- Voyage rapide (Config.TRAVEL2) : le serveur valide TOUT (destination, portail débloqué, joueur vivant, hors combat, hors château, à moins de
--- maxDistance du portail, délai, AUCUN œuf porté : on ne téléporte jamais un œuf) ; la destination vient d'un attribut du prompt, jamais du client.
--- dest > 0 : portail k de la rose ; 0 : retour à la place ; -i : arche de la base i (réservée à son propriétaire).
-local function fastTravel(s, dest, prompt)
-	local root = getRoot(s.player)
-	local T = Config.TRAVEL2
-	if not root or not alive(s.player) or s.stun > 0 or s.castle then
-		return false
-	end
-	if type(dest) ~= "number" or dest % 1 ~= 0 or dest < -Config.PLOT_COUNT or dest > #T.portals then
-		return false
-	end
-	if not (prompt and prompt.Parent and prompt.Parent:IsA("BasePart")) or (root.Position - prompt.Parent.CFrame.Position).Magnitude > T.maxDistance + 1 then
-		return false
-	end
-	local now = os.clock()
-	if now - (s.travelAt or -99) < T.cooldown then
-		return false
-	end
-	if s.sinceHit < T.combatLock or (s.battle and s.battle.duel) then -- lot 13 : pas de voyage pendant un duel (personnage figé sur le sable)
-		notify(s.player, "⚔️ Pas de voyage rapide en plein combat.")
-		return false
-	end
-	if T.blockWhileCarrying and #s.carry > 0 then
-		notify(s.player, "🥚 Pas de portail avec un œuf : rapporte-le à pied !", "refuse")
-		return false
-	end
-	local x, z
-	if dest < 0 then
-		local plot = s.plot
-		if not plot or plot.index ~= -dest then
-			notify(s.player, "🏠 Cette arche mène à la base d'un autre joueur.", "refuse")
-			return false
-		end
-		local sp = plot.spawn.CFrame.Position
-		x, z = sp.X, sp.Z
-	else
-		if dest > 0 and not Config.portalUnlocked(s.data.story.ch, dest) then
-			notify(s.player, "🔒 Portail verrouillé : termine l'histoire jusqu'au chapitre " .. T.portals[dest].chapter .. ".", "refuse")
-			return false
-		end
-		x, z = Config.travelDest(dest)
-	end
-	s.travelAt = now
-	root.CFrame = CFrame.new(x, 4, z)
-	root.AssemblyLinearVelocity = Vector3.zero
-	s.noCheckUntil = now + 2
-	s.lastPos = nil
-	s.lastActive = now
-	notify(s.player, "", "portal") -- son de portail
-	return true
-end
-
 -- Lot 8B : kiosque central. Classement mis en cache 30 s (Data.pvpTop lit un DataStore : quota), quel que soit le nombre de joueurs.
 function K8.topCached(season, n)
 	local c = K8.top
@@ -1577,13 +1524,6 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 		local ss, rr = sessions[player], getRoot(player)
 		if ss and rr and alive(player) then
 			Lot7.secBuy(ss, rr, prompt) -- mission Monde : poste d'achat d'un module de sécurité (tout est revalidé côté serveur)
-		end
-		return
-	end
-	if CollectionService:HasTag(prompt, "FastTravel") then
-		local ss = sessions[player]
-		if ss then
-			fastTravel(ss, prompt:GetAttribute("Dest"), prompt)
 		end
 		return
 	end
@@ -3245,6 +3185,37 @@ function actions.toHub(s)
 	else
 		notify(s.player, "⚠️ " .. res.message)
 	end
+end
+
+-- Retour Studio (refonte v3) : les voyages rapides sont retirés ; reste ce bouton « Retour à ma base » du menu Plus. Le serveur valide TOUT
+-- (joueur vivant, base attribuée, hors château / salon / combat / duel, non étourdi, délai Config.HOME_RETURN.cooldown, AUCUN œuf porté :
+-- on ne téléporte jamais un œuf) ; la destination est le spawn de SA base, jamais une valeur du client (l'argument est ignoré).
+function actions.toBase(s)
+	local H = Config.HOME_RETURN
+	local root = getRoot(s.player)
+	if not root or not alive(s.player) or not s.plot or s.leaving then
+		return
+	end
+	if s.castle or s.hall then
+		return notify(s.player, "🏰 Pas de retour à la base depuis le Château : sors d'abord.", "refuse")
+	end
+	if s.stun > 0 or s.sinceHit < H.combatLock or s.battle then
+		return notify(s.player, "⚔️ Pas de retour à la base en plein combat.", "refuse")
+	end
+	if H.blockWhileCarrying and #s.carry > 0 then
+		return notify(s.player, "🥚 Tu portes un œuf : rapporte-le à pied !", "refuse")
+	end
+	local now = os.clock()
+	if now - (s.homeAt or -999) < H.cooldown then
+		return notify(s.player, "🏠 Retour à la base possible dans " .. math.ceil(H.cooldown - (now - (s.homeAt or -999))) .. " s.", "refuse")
+	end
+	s.homeAt = now
+	s.noCheckUntil = now + 2
+	s.lastPos = nil -- téléportation voulue : le contrôle de déplacement repart de la base
+	root.CFrame = s.plot.spawn.CFrame + Vector3.new(0, 4, 0)
+	root.AssemblyLinearVelocity = Vector3.zero
+	s.lastActive = now
+	notify(s.player, "🏠 Retour à ta base.", "portal")
 end
 
 -- Porte de base : ferme la base pendant Config.lockSeconds(niveau) secondes (aucun vol d'emplacement), puis recharge Config.DOOR.cooldown secondes.
@@ -7418,7 +7389,7 @@ require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SpawnGuard")).att
 			return sp.CFrame + Vector3.new(0, 4, 0)
 		end
 		local pa = Config.Map2.plazaArrival
-		return CFrame.new(pa.x, 8, pa.z) -- sur la place du marché, près de la rose des portails : toujours au sol
+		return CFrame.new(pa.x, 8, pa.z) -- sur la place du marché (point sûr au nord du carrousel) : toujours au sol
 	end,
 	exempt = function(p) -- mission vol/gardiens : le salon du Château est hors de la zone (anti-coincé propre : Lot7.Hall.step)
 		local ss = sessions[p]

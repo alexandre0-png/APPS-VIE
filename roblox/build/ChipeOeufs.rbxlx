@@ -351,7 +351,7 @@ end
 
 return LoadingPlan
 ]]></ProtectedString></Properties></Item></Item>
-<Item class="ReplicatedStorage" referent="RBX87"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX86"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX4"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Config
+<Item class="ReplicatedStorage" referent="RBX88"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX87"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX4"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Config
 -- Toutes les données d'équilibrage du jeu. Modifie ici, rien d'autre à toucher.
 local Config = {}
 
@@ -1953,7 +1953,7 @@ end
 
 ---------------------------------------------------------------- Bannière de zone et promesse d'accueil
 Config.ZONE_BANNERS = {
-	arena = { title = "LA PLACE DU MARCHÉ", sub = "Le Grand Œuf, la halle et les portails", color = Color3.fromRGB(255, 210, 63) },
+	arena = { title = "LA PLACE DU MARCHÉ", sub = "Le Grand Œuf, la halle et les routes du royaume", color = Color3.fromRGB(255, 210, 63) },
 	gus = { title = "DOMAINE DE GUS", sub = "La ferme dorée : œufs communs et rares", color = Color3.fromRGB(255, 190, 70) },
 	mara = { title = "DOMAINE DE MARA", sub = "Les bois ensorcelés : œufs rares à légendaires", color = Color3.fromRGB(190, 120, 255) },
 	zed = { title = "CITADELLE DE ZED", sub = "La lave et l'obsidienne : œufs mythiques et cosmiques", color = Color3.fromRGB(255, 100, 60) },
@@ -2354,44 +2354,12 @@ function Config.compass(px, pz, lookX, lookZ, tx, tz)
 	return a, dist
 end
 
--- Voyage rapide (Config.TRAVEL2, plan A.4) : quatre portails sur la rose des portails de la place, un tapis de retour (vers la place) posé près de
--- chaque arrivée, et une arche « Retour à la base » par base sur la place. Attribut Dest d'un prompt : k > 0 = portail k ; 0 = retour à la place ;
--- -i = arche de la base i (seul son propriétaire l'utilise). Le serveur valide tout (voir Main.fastTravel).
--- REFONTE V3 : les pads forment une rose sur la moitié nord de la place (rayon portalHub.r, angles entre les routes) ; l'arche « Retour à la base i »
--- enjambe la route de la base i juste à la sortie de la place (on passe dessous en suivant la route). Positions dérivées, jamais recopiées.
-function Config.portalPad(k)
-	local h, pl = Config.Map2.portalHub, Config.Map2.plaza
-	local a = math.rad(h.angles[k] or 0)
-	return pl.x + math.cos(a) * h.r, pl.z + math.sin(a) * h.r
-end
-function Config.homeArch(i)
-	local M = Config.Map2
-	local b, pl = M.bases[i], M.plaza
-	if not b then
-		return pl.x, pl.z
-	end
-	local dx, dz = b.x - pl.x, b.z - pl.z
-	local d = math.sqrt(dx * dx + dz * dz)
-	local r = pl.r + 6
-	return pl.x + dx / d * r, pl.z + dz / d * r
-end
--- Point d'arrivée d'une destination de voyage : 0 = la place (près de la rose des portails), k = arrivée du portail k.
-function Config.travelDest(dest)
+-- Retour Studio (refonte v3, « enlève les voyages rapides ») : plus de portails, de tapis de retour ni d'arches de base sur la place. Tout se rejoint
+-- à pied par les routes ; seul reste le bouton « Retour à ma base » du menu Plus (Main : actions.toBase, Config.HOME_RETURN) et le retour au hub.
+-- Cible de la boussole : 0 = la place (point sûr Map2.plazaArrival) ; i = entrée du premier territoire du rival i.
+function Config.compassPoint(dest)
 	if dest == 0 then
 		return Config.Map2.plazaArrival.x, Config.Map2.plazaArrival.z
-	end
-	local p = Config.TRAVEL2.portals[dest]
-	return p.to[1], p.to[2]
-end
--- Portail k débloqué au chapitre `chaptersDone` ?
-function Config.portalUnlocked(chaptersDone, k)
-	local p = Config.TRAVEL2.portals[k]
-	return p ~= nil and (chaptersDone or 0) >= (p.chapter or 0)
-end
--- Cible de la boussole : 0 = la place ; i = entrée du premier territoire du rival i (compatibilité : ancien nom conservé).
-function Config.travelPoint(dest)
-	if dest == 0 then
-		return Config.travelDest(0)
 	end
 	return Config.territoryEntry(Config.rivalTerritories(dest)[1].key)
 end
@@ -2837,7 +2805,7 @@ end
 -- centre (vide, seul le carrousel bas au milieu), les 5 bases en demi-cercle au SUD (rayon 124 : 7,8 s de marche), les pôles du jeu de base au NORD
 -- à moins de 10 s (marché et sécurité, Grand Œuf, piste et arène, enclos sauvage, champs de Gus), puis la rivière du Nord et, au-delà, les zones
 -- avancées groupées (bois de Mara, château de Zed, lac du Moulin). Un seul langage de chemins : pierre claire, routes 10 de large, sentiers 6.
--- Toutes les positions dérivées (entrées, arches, portails, pierres runiques, Mère Poule, halle) sont calculées depuis ces valeurs.
+-- Toutes les positions dérivées (entrées, pierres runiques, Mère Poule, halle) sont calculées depuis ces valeurs.
 do
 	local function polar(deg, d)
 		return math.floor(d * math.cos(math.rad(deg)) * 10 + 0.5) / 10, math.floor(d * math.sin(math.rad(deg)) * 10 + 0.5) / 10
@@ -2860,7 +2828,6 @@ do
 		kiosk = { x = mx, z = mz, r = 12 }, -- lot 8B : kiosque au centre du marché (Kiosk.lua) ; r = rayon d'exclusion du décor, ambiance kiosk_ambience à 30 studs
 		security = { x = mx - 16.5, z = mz + 9.5, r = 9 }, -- REFONTE V3 : comptoir des protections (5 postes d'achat) sur le bord sud-ouest du marché (plus devant la maison)
 		track = { x = 62, z = -16, w = 30, d = 14 }, -- « Piste d'entraînement » (clé `train`) : entre la place et l'arène
-		portalHub = { r = 29, angles = { -21, -66, -137, -162 } }, -- rose des portails : pads sur la moitié nord de la place, entre les routes
 		bigEgg = { x = ex, z = ez, r = 20, h = 16 }, hen = { x = ex - 18, z = ez - 8 },
 		runeStones = { { x = ex, z = ez - 14, dir = "N" }, { x = ex + 14, z = ez, dir = "E" }, { x = ex, z = ez + 14, dir = "S" }, { x = ex - 14, z = ez, dir = "O" } },
 		bases = bases,
@@ -2878,7 +2845,7 @@ do
 		hills = { { x = -150, z = -298, h = 8, r = 18 }, { x = -160, z = 158, h = 4, r = 12 } },
 		baseSizeMax = 72, -- emprise maximale d'une base (niveau 8)
 		basePlatform = 52, spawnForward = 20, -- plateforme actuelle d'une base (52 x 52) ; le spawn est 20 studs devant son centre, côté place
-		plazaArrival = { x = 0, z = -20 }, -- arrivée des pads de retour : sur la place, au nord du carrousel
+		plazaArrival = { x = 0, z = -20 }, -- point sûr de la place (au nord du carrousel) : repli de SpawnGuard, cible « place » de la boussole
 		bridgeHalfGap = 3, -- demi-largeur minimale du passage laissé dans le mur invisible de la rivière du Nord à un pont (sinon demi-largeur du pont)
 		wallHeight = 40, -- murs invisibles (bornes) : plus hauts que les collines (on ne les enjambe jamais)
 		riverWall = false, -- VAGUE 1 : pas de mur invisible sur la ligne médiane de la rivière du Nord : elle se passe à gué
@@ -3079,12 +3046,10 @@ function Config.isNewbie(playedSeconds, baseLevel, off)
 	end
 	return (playedSeconds or 0) < Config.NEWBIE.minutes * 60 and (baseLevel or 1) < Config.NEWBIE.untilLevel
 end
--- A.4 Voyage rapide (remplace Config.TRAVEL au lot 2).
-Config.TRAVEL2 = {
-	cooldown = 4, combatLock = 4, maxDistance = 10, blockWhileCarrying = true,
-	portals = { { name = "Arène", to = { 80, -62 }, back = { 71, -55 }, chapter = 0 }, { name = "Pont du Château", to = { 40, -186 }, back = { 50, -184 }, chapter = 6 },
-		{ name = "Lac du Moulin", to = { -122, -219 }, back = { -130, -214 }, chapter = 0 }, { name = "Champs de Gus", to = { -92, -72 }, back = { -84, -66 }, chapter = 0 } }, -- REFONTE V3 : le lac des Saules n'existe plus
-}
+-- Retour Studio (refonte v3) : les voyages rapides (Config.TRAVEL2 : portails, tapis, arches) sont retirés. Reste UN bouton « Retour à ma base »
+-- (menu Plus -> action serveur toBase) : délai entre deux retours, refusé en combat (coup reçu depuis moins de combatLock s, duel), au château,
+-- au salon, étourdi, ou avec un œuf porté (on ne téléporte jamais un œuf : on le rapporte à pied).
+Config.HOME_RETURN = { cooldown = 20, combatLock = 4, blockWhileCarrying = true }
 -- E.3 Vol à distance « Corbeau chipeur ».
 Config.REMOTE_STEAL = { tokenMax = 5, dailyMax = 3, maxTier = 5, flightSeconds = 8, victimCooldown = 1200, postStealShield = 300, compensationRatio = 0.5, levelGap = 1, minEggSecondsLeft = 10, minPlayMinutes = 30, victimMinMinutes = 15, launchCooldown = 10,
 	minAccountAgeDays = 3, reStealSeconds = 1200, compensationCapTier = 3, victimFailCooldown = 180, logQueueMax = 60, logBatch = 20, logTries = 3,
@@ -6202,37 +6167,6 @@ function MapGeo.new(Config, fresh)
 		return f.kind[id] ~= 0 and not f.seen[id]
 	end
 
-	---------------------------------------------------------------- Portails et repères de la place
-	G.portals = {}
-	for k, p in ipairs(Config.TRAVEL2.portals) do
-		local px, pz = Config.portalPad(k)
-		G.portals[k] = { k = k, name = p.name, pad = { x = px, z = pz }, to = { x = p.to[1], z = p.to[2] }, back = { x = p.back[1], z = p.back[2] }, chapter = p.chapter or 0 }
-	end
-	G.homeArches = {}
-	for i = 1, #M.bases do
-		local x, z = Config.homeArch(i)
-		G.homeArches[i] = { x = x, z = z }
-	end
-	-- VAGUE 1 : toutes les destinations de voyage rapide (pads de la rose, tapis de retour, arrivées, arches de base) avec leur sol local et la
-	-- hauteur de pose : pad à sol + 0,55, étiquette à pad + 11 (arche) ou + 4,5, arrivée du joueur à sol + 4 (Main.fastTravel : y = 4 fixe
-	-- aujourd'hui, ligne d'intégration proposée). { { name, kind, x, z, ground, padY, labelY, arriveY } }.
-	function G.travelSpots()
-		local out = {}
-		local function add(name, kind, x, z, arch)
-			local gy = G.groundY(x, z)
-			out[#out + 1] = { name = name, kind = kind, x = x, z = z, ground = gy, padY = gy + 0.55, labelY = gy + 0.55 + (arch and 11 or 4.5), arriveY = gy + 4 }
-		end
-		for _, p in ipairs(G.portals) do
-			add(p.name, "pad", p.pad.x, p.pad.z, true)
-			add(p.name, "back", p.back.x, p.back.z, false)
-			add(p.name, "to", p.to.x, p.to.z, false)
-		end
-		for i, a in ipairs(G.homeArches) do
-			add("Base " .. i, "arch", a.x, a.z, true)
-		end
-		return out
-	end
-
 	---------------------------------------------------------------- Emprises occupées (pose du décor) : raison du blocage ou nil
 	-- opts.allowDomain : l'empreinte peut être dans un territoire (cabanes, barrières) ; opts.allowPlateau : sur le plateau du château.
 	local function feathers()
@@ -6268,11 +6202,6 @@ function MapGeo.new(Config, fresh)
 		local tr = M.track
 		if math.abs(x - tr.x) < tr.w / 2 + r + margin and math.abs(z - tr.z) < tr.d / 2 + r + margin then
 			return "repère"
-		end
-		for _, p in ipairs(G.portals) do
-			if dist(x, z, p.back.x, p.back.z) < 6 + r or dist(x, z, p.to.x, p.to.z) < 4 + r then
-				return "repère"
-			end
 		end
 		local A = M.arena
 		if dist(x, z, A.x, A.z) < A.r + r + margin then
@@ -13973,7 +13902,7 @@ function KioskData.overlap(Map2, cx, cz, r, margin)
 	if rect(tk.x - tk.w / 2, tk.x + tk.w / 2, tk.z - tk.d / 2, tk.z + tk.d / 2) < r + margin then
 		return true, "piste d'entraînement"
 	end
-	local ph = Map2.portalHub
+	local ph = Map2.portalHub or {} -- refonte v3 : rose des portails retirée (voyages rapides supprimés) ; garde tolérante
 	for _, ang in ipairs(ph.angles or {}) do
 		local a = math.rad(ang)
 		if d(Map2.plaza.x + math.cos(a) * ph.r, Map2.plaza.z + math.sin(a) * ph.r) < 6 + r + margin then
@@ -13981,7 +13910,7 @@ function KioskData.overlap(Map2, cx, cz, r, margin)
 		end
 	end
 	if d(Map2.plazaArrival.x, Map2.plazaArrival.z) < 4 + r + margin then
-		return true, "arrivée des pads de retour"
+		return true, "point sûr de la place"
 	end
 	for _, p in ipairs(Map2.paths) do
 		if p.kind == "paved" and p.pts[1][1] == 0 and p.pts[1][2] == 0 then -- routes qui partent du centre de la place (B1 à B5)
@@ -14041,7 +13970,7 @@ DecorData.wired = {
 }
 
 -- Libellés des panneaux (sign_base est livré SANS lettrage : le texte est ajouté par le code), par chemin de Config.Map2.paths.
--- REFONTE V3 : UN panneau par zone, à son entrée, jamais sur la place : les bases ont leur tableau, l'arène son arche, les territoires leur panneau de
+-- REFONTE V3 : UN panneau par zone, à son entrée, jamais sur la place : les bases ont leur tableau, l'arène son panneau « Arène des pets » (Scenery.arena), les territoires leur panneau de
 -- difficulté, le marché se voit depuis la place, le lac du Moulin a son ponton ; reste le château (embranchement de l'allée du Nord).
 DecorData.signLabels = {
 	Castle = "🏰 Château",
@@ -14050,7 +13979,7 @@ DecorData.signPaths = { "Castle" }
 
 -- Ordre de pose = priorité sur le budget (les ancres d'abord : elles remplacent des éléments déjà là).
 DecorData.order = {
-	"hub_dome", "grand_oeuf", "arena_colosseum", "arena_gate",
+	"hub_dome", "grand_oeuf", "arena_colosseum", "arena_gate", -- refonte v3 : arena_gate retirée (voir `retired`), gardée ici comme place réservée : l'index fi sert de graine aux familles suivantes
 	-- REFONTE V3 : plus d'accessoires de marché en couronne de la place (étals décoratifs, drapeaux, lanternes, caisses, puits, buissons) ni de
 	-- décor au bord des chemins (bancs, massifs, tournesols, baies : cahier des références §5, rien à moins de 5 studs d'un chemin). Familles gardées
 	-- dans `families` (données des modèles), simplement plus posées.
@@ -14079,6 +14008,7 @@ DecorData.retired = {
 	flowerbed = "bord des chemins : rien à moins de 5 studs d'un chemin",
 	sunflower = "bord des chemins : rien à moins de 5 studs d'un chemin",
 	berry_bush = "bord des chemins : rien à moins de 5 studs d'un chemin",
+	arena_gate = "arche blanche massive sans collision : la caméra passait dedans à l'entrée de l'arène (retour Studio refonte v3) ; piliers et linteau procéduraux (Shared/ArenaGate) la remplacent",
 	forest_border = "lisière de 45 studs : trop large pour la carte compacte (les forêts procédurales de Map2.forests la remplacent)",
 }
 
@@ -24436,10 +24366,16 @@ D.BOSS = {
 -- Au plus perDay œufs placés par jour UTC ; un seul œuf à la fois.
 D.INCUBATOR = {
 	factor = 0.6, maxSave = 360, minLeft = 5, perDay = 4, range = 12, scrolls = 1,
-	side = 44, forward = 28, -- position locale (studs) : à droite de l'entrée (côté), vers la place (avant), hors de l'emprise maximale (72 x 72)
-	-- si l'endroit est pris (route coudée des bases 3 et 5) : candidats suivants, dans l'ordre (côté, avant) ; le premier libre (MapGeo) est retenu
-	alt = { { -44, 28 }, { 44, 14 }, { -44, 14 }, { 44, 0 }, { -44, 0 } },
+	-- Retour Studio (refonte v3, « Couveuse ? ») : la couveuse était à 44 studs SUR LE CÔTÉ de la base, à mi-chemin de la base voisine (on ne
+	-- savait pas à qui elle était). Elle est maintenant DEVANT la base, juste à droite de la route qui mène à la place (on passe devant en sortant),
+	-- hors de l'emprise maximale (72 x 72 : avant 44 > 36) et hors du dégagement de la route (côté 14 : bord de route 5 + dégagement 5 + rayon).
+	side = 14, forward = 44, -- position locale (studs) : à droite de la route (côté), vers la place (avant)
+	-- si l'endroit est pris : candidats suivants, dans l'ordre (côté, avant) ; le premier libre (MapGeo) est retenu
+	alt = { { -14, 44 }, { 14, 50 }, { -14, 50 }, { 44, 28 }, { -44, 28 } },
 	icon = "oeuf_r1", emoji = "🐣", name = "Couveuse", -- icône : œuf de la rareté couvée (oeuf_r<t>), oeuf_r1 sans œuf
+	-- lisibilité : invite en UN appui, textes d'action par état, aide courte la première fois que le propriétaire passe à moins de helpRange studs
+	actPut = "Mettre un œuf", actTake = "Récupérer", actWait = "Voir le temps", helpRange = 18,
+	help = "🐣 Ta couveuse ! « Mettre un œuf » : ton œuf le plus long y éclot plus vite. Pastille verte = prêt à récupérer.",
 }
 
 -- Panneau « Activités » ---------------------------------------------------------------------------------------------------------------------
@@ -24505,13 +24441,16 @@ end
 
 -- Ligne d'état de l'étiquette d'une couveuse (même principe que Shared/EggTimer) : le CLIENT la calcule à partir des attributs de la Base de la
 -- couveuse (IncState, IncTier, IncEnds) à l'heure du serveur (workspace:GetServerTimeNow) ; le serveur ne réécrit le Text qu'au changement de
--- R.incKey (repli lisible, à la minute, pour un client en retard). state : "free" (aucun joueur sur cette base), "empty" (couveuse vide),
--- "egg" (œuf couvé, prêt dès now >= ends). nil si l'état est inconnu ou si ends / now sont invalides pour un œuf.
+-- R.incKey (repli lisible, à la minute, pour un client en retard). state : "free" (aucun joueur sur cette base), "locked" (propriétaire sous les
+-- 20 min de jeu des activités), "empty" (couveuse vide), "egg" (œuf couvé, prêt dès now >= ends). nil si l'état est inconnu ou si ends / now
+-- sont invalides pour un œuf. Refonte v3 : textes plus courts et sans ambiguïté (« Vide », plus « Libre » qui se confondait avec « Base libre »).
 function R.incText(state, tierLabel, ends, now)
 	if state == "free" then
 		return "Base libre"
+	elseif state == "locked" then
+		return "Se débloque en jouant"
 	elseif state == "empty" then
-		return "Libre : place un œuf"
+		return "Vide : mets un œuf"
 	elseif state ~= "egg" or not isnum(ends) or not isnum(now) then
 		return nil
 	elseif now >= ends then
@@ -24520,10 +24459,36 @@ function R.incText(state, tierLabel, ends, now)
 	return "Œuf " .. tostring(tierLabel or "?") .. " · " .. R.countdown(ends - now)
 end
 
+-- Retour Studio (refonte v3, « Couveuse ? ») : vue complète d'une couveuse pour l'objet 3D (pur, testé) à partir des mêmes attributs + IncDur
+-- (durée totale de la couvaison, pour la jauge). Retourne nil si invalide, sinon { phase, frac, badge, heat, action } :
+--   phase  "free" | "locked" | "empty" | "busy" | "ready"
+--   frac   avancement 0..1 de la jauge (nil : pas de jauge ; busy sans durée connue : nil)
+--   badge  pastille « prêt » visible ; heat = lampe chauffante allumée (œuf dedans) ; action = texte de l'invite (D.INCUBATOR.act*)
+function R.incView(D, state, ends, now, dur)
+	local C = D and D.INCUBATOR or {}
+	local put, take, wait = C.actPut or "Mettre un œuf", C.actTake or "Récupérer", C.actWait or "Voir le temps"
+	if state == "free" then
+		return { phase = "free", frac = nil, badge = false, heat = false, action = put }
+	elseif state == "locked" then
+		return { phase = "locked", frac = nil, badge = false, heat = false, action = put }
+	elseif state == "empty" then
+		return { phase = "empty", frac = 0, badge = false, heat = false, action = put }
+	elseif state ~= "egg" or not isnum(ends) or not isnum(now) then
+		return nil
+	elseif now >= ends then
+		return { phase = "ready", frac = 1, badge = true, heat = true, action = take }
+	end
+	local frac = nil
+	if isnum(dur) and dur > 0 then
+		frac = math.max(0, math.min(1, 1 - (ends - now) / dur))
+	end
+	return { phase = "busy", frac = frac, badge = false, heat = true, action = wait }
+end
+
 -- Clé d'état côté serveur : change au changement d'état, d'œuf (rareté, fin : la fin d'un œuf couvé ne bouge jamais), au passage « prêt » et à chaque
 -- minute entière restante ; jamais d'une seconde à l'autre à l'intérieur d'une minute. nil si invalide (même domaine que R.incText).
 function R.incKey(state, tier, ends, now)
-	if state == "free" or state == "empty" then
+	if state == "free" or state == "empty" or state == "locked" then
 		return state
 	elseif state ~= "egg" or not isnum(ends) or not isnum(now) then
 		return nil
@@ -24536,7 +24501,7 @@ function R.incKey(state, tier, ends, now)
 end
 
 ---------------------------------------------------------------- Profil (d.act) : assainissement et remise à zéro quotidienne
--- d.act = { day, mp (cartes au trésor reçues du jour), bo (boss récompensés du jour), cv (œufs couvés du jour), inc = nil | { t, ends, og, fx, nst, rv, rvAt },
+-- d.act = { day, mp (cartes au trésor reçues du jour), bo (boss récompensés du jour), cv (œufs couvés du jour), inc = nil | { t, ends, og, fx, nst, rv, rvAt, dur }, hlp (aide de la couveuse vue),
 --   map = nil | { n, s, cx, cz, c, at } (carte active : numéro, emplacement, centre de la zone, pièces FIGÉES, heure de remise), mapAt (dernière remise), mapN }
 -- Absent, corrompu ou d'une autre forme = valeurs neuves ; relire un profil déjà assaini ne change rien (idempotent). Aucun changement de version de Data.
 -- Migration (coffres temporisés retirés) : l'ancien compteur `ch` est simplement oublié ; les coffres ne vivaient que sur le serveur (aucun solde de
@@ -24553,6 +24518,7 @@ function R.sanitize(Config, D, saved, now)
 		a.cv = int(saved.cv, 0, D.INCUBATOR.perDay, 0)
 	end
 	a.mapAt = isnum(saved.mapAt) and math.max(0, math.min(now, math.floor(saved.mapAt))) or 0
+	a.hlp = saved.hlp == true or nil -- refonte v3 : aide de la couveuse déjà montrée (une seule fois par joueur)
 	a.mapN = int(saved.mapN, 0, 1e9, 0)
 	local m = saved.map
 	if type(m) == "table" then
@@ -24583,6 +24549,7 @@ function R.sanitize(Config, D, saved, now)
 			if isnum(inc.rvAt) then
 				e.rvAt = math.max(0, math.min(4e9, inc.rvAt))
 			end
+			e.dur = int(inc.dur, 1, DAY, nil) -- refonte v3 : durée totale de la couvaison (jauge) ; absente sur un ancien profil = jauge masquée
 			a.inc = e
 		end
 	end
@@ -31372,7 +31339,7 @@ TooltipsData.BY_TEXT = {
 	{ prefix = "calendrier", title = "Calendrier", text = "Une récompense par jour de connexion, sur 30 jours.", icon = "r_calendrier" },
 	{ prefix = "agenda", title = "Agenda", text = "Les événements et les récompenses à venir, avec leur heure.", icon = "r_calendrier" },
 	{ prefix = "activites", title = "Activités", text = "Carte au trésor, boss collectif et couveuse : des activités en plus, seul ou à plusieurs.", icon = "r_coffre" },
-	{ prefix = "couver", title = "Couveuse", text = "Pose un œuf dans la couveuse : il sera prêt après un temps d'attente.", icon = "egg_r1" },
+	{ prefix = "couver", title = "Couveuse", text = "Devant ta base : ton œuf le plus long y éclot plus vite. Pastille verte = prêt.", icon = "egg_r1" },
 	{ prefix = "recuperer", title = "Récupérer", text = "L'œuf de la couveuse est prêt : récupère-le avec son bonus.", icon = "r_cadeau" },
 	-- échanges
 	{ prefix = "echanger", title = "Échanger", text = "Propose un échange à ce joueur : chacun vérifie et confirme avant tout transfert.", icon = "r_mystere" },
@@ -31817,8 +31784,222 @@ function EggTimer.serverKey(ends, shieldUntil, now)
 end
 
 return EggTimer
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX86"><Properties><string name="Name">ArenaGate</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ArenaGate
+-- Retour Studio (refonte v3, « soucis au niveau de l'entrée de l'arène ») : géométrie PURE de l'entrée du colisée. Avant, l'ouverture des couronnes
+-- (gradins, mur) était celle du segment le plus proche de l'axe d'entrée : décalée de 8° (le mur mordait sur le chemin, joueur coincé), un poteau
+-- de panneau était planté au milieu du couloir et une arche Blender blanche massive (sans collision ni requête : la caméra passait au travers)
+-- remplissait l'écran de blanc. Ici : couronnes ouvertes SYMÉTRIQUEMENT autour de l'axe (ouverture calculée pour que même les segments allongés
+-- ne mordent pas sur le couloir), piliers et linteau hors du passage, panneau en bois sur le côté, couloir mesurable (tests/monde.luau).
+-- Aucun service Roblox : nombres seulement (Scenery.arena pose les Parts, ArenaEntry.client estompe le colisée quand la caméra est dans l'entrée).
+-- Style : pas de `+=`, pas de `continue`, pas de math.atan2.
+local ArenaGate = {}
+
+-- Passage : largeur et hauteur libres (studs) ; minimum exigé par le cahier (largeur >= 10, hauteur >= 12).
+ArenaGate.PASSAGE = { width = 14, height = 18, minWidth = 10, minHeight = 12, margin = 0.6 }
+-- Piliers (4 x 20 x 4) de part et d'autre, linteau mince en pierre claire (jamais blanc pur : luminance <= 230), panneau « Arène des pets ».
+ArenaGate.PYLON = { size = 4, height = 20, lateralMin = 13 }
+ArenaGate.LINTEL = { y = 19.4, thick = 1.6, depth = 2 }
+ArenaGate.STONE = { 186, 174, 154 } -- pierre claire non saturée (luminance 175)
+ArenaGate.BOARD = { text = "Arène des pets", w = 7, h = 2.6, d = 0.4, y = 5.4, out = 6, side = 5 }
+ArenaGate.MAX_LUMA = 230
+
+-- Luminance perçue (0-255) d'une couleur { r, g, b } (Rec. 709).
+function ArenaGate.luma(r, g, b)
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b
+end
+
+-- Couleur ramenée sous MAX_LUMA en gardant la teinte (aucun blanc pur saturé à l'écran). Retourne r, g, b.
+function ArenaGate.soften(r, g, b, maxL)
+	local m = maxL or ArenaGate.MAX_LUMA
+	local l = ArenaGate.luma(r, g, b)
+	if l <= m or l <= 0 then
+		return r, g, b
+	end
+	local k = m / l
+	return r * k, g * k, b * k
+end
+
+-- Axe de l'entrée : vecteur unitaire (ux, uz) du centre de l'arène vers son entrée, et la normale (nx, nz) à sa gauche. nil si invalide.
+function ArenaGate.axis(A)
+	if type(A) ~= "table" or type(A.entry) ~= "table" then
+		return nil
+	end
+	local ex, ez = A.entry.x - A.x, A.entry.z - A.z
+	local d = math.sqrt(ex * ex + ez * ez)
+	if d < 1e-6 then
+		return nil
+	end
+	local ux, uz = ex / d, ez / d
+	return ux, uz, -uz, ux
+end
+
+-- Couloir de l'entrée : du bord intérieur du sable (sand - 2) jusqu'au-delà des piliers (r + 10), demi-largeur width / 2.
+function ArenaGate.corridor(A, width)
+	local ux, uz, nx, nz = ArenaGate.axis(A)
+	if not ux then
+		return nil
+	end
+	local w = width or ArenaGate.PASSAGE.width
+	return { x = A.x, z = A.z, ux = ux, uz = uz, nx = nx, nz = nz, r0 = A.sand - 2, r1 = A.r + 10, half = w / 2, height = ArenaGate.PASSAGE.height }
+end
+
+-- Boîte orientée 2D : centre (cx, cz), demi-longueurs (hu le long de (ax, az), hv le long de la normale). Intersection avec le couloir (SAT 2D).
+local function project(cx, cz, hu, hv, ax, az, px, pz)
+	-- rayon de projection de la boîte sur l'axe (px, pz) et position de son centre
+	local bx, bz = -az, ax
+	local r = hu * math.abs(ax * px + az * pz) + hv * math.abs(bx * px + bz * pz)
+	return cx * px + cz * pz, r
+end
+function ArenaGate.boxHitsCorridor(box, cor, pad)
+	local p = pad or 0
+	local half = cor.half + p
+	local r0, r1 = cor.r0, cor.r1
+	local ccx, ccz = cor.x + cor.ux * (r0 + r1) / 2, cor.z + cor.uz * (r0 + r1) / 2
+	local chu, chv = (r1 - r0) / 2, half
+	local axes = { { cor.ux, cor.uz }, { cor.nx, cor.nz }, { box.ax, box.az }, { -box.az, box.ax } }
+	for _, a in ipairs(axes) do
+		local c1, rr1 = project(box.cx, box.cz, box.hu, box.hv, box.ax, box.az, a[1], a[2])
+		local c2, rr2 = project(ccx, ccz, chu, chv, cor.ux, cor.uz, a[1], a[2])
+		if math.abs(c1 - c2) >= rr1 + rr2 then
+			return false
+		end
+	end
+	return true
+end
+
+-- Point (x, z) dans la boîte (avec marge pad) ?
+function ArenaGate.pointInBox(box, x, z, pad)
+	local dx, dz = x - box.cx, z - box.cz
+	local u = dx * box.ax + dz * box.az
+	local v = -dx * box.az + dz * box.ax
+	local p = pad or 0
+	return math.abs(u) <= box.hu + p and math.abs(v) <= box.hv + p
+end
+
+-- Couronne de `segs` segments de rayon `radius`, épaisseur `thick`, ouverte symétriquement autour de l'axe d'entrée. L'ouverture (demi-angle g)
+-- part de asin(largeur / 2 / rayon) et grandit par pas de 0,5° jusqu'à ce qu'aucun segment (longueur allongée contre les fentes extérieures) ne
+-- touche le couloir élargi de `margin`. Retourne { gap = g (radians), list = { { cx, cz, len, thick, ax, az, hu, hv, mx, mz } } } ; ax, az =
+-- direction du segment (tangente), (mx, mz) = point visé par CFrame.lookAt depuis le centre (même hauteur).
+function ArenaGate.ring(A, radius, segs, thick, width)
+	local ux, uz, nx, nz = ArenaGate.axis(A)
+	if not ux or type(radius) ~= "number" or radius <= 0 or type(segs) ~= "number" or segs < 3 then
+		return { gap = 0, list = {} }
+	end
+	local P = ArenaGate.PASSAGE
+	local cor = ArenaGate.corridor(A, width)
+	local function build(g)
+		local step = (2 * math.pi - 2 * g) / segs
+		local ext = 0.4 + thick / 2 * math.tan(step / 2) -- allongement par bout : plus de fente côté extérieur entre deux segments
+		local list = {}
+		for k = 0, segs - 1 do
+			local t0, t1 = g + k * step, g + (k + 1) * step
+			local ax0, az0 = ux * math.cos(t0) + nx * math.sin(t0), uz * math.cos(t0) + nz * math.sin(t0)
+			local ax1, az1 = ux * math.cos(t1) + nx * math.sin(t1), uz * math.cos(t1) + nz * math.sin(t1)
+			local px0, pz0 = A.x + ax0 * radius, A.z + az0 * radius
+			local px1, pz1 = A.x + ax1 * radius, A.z + az1 * radius
+			local dx, dz = px1 - px0, pz1 - pz0
+			local chord = math.sqrt(dx * dx + dz * dz)
+			local len = chord + 2 * ext
+			local cx, cz = (px0 + px1) / 2, (pz0 + pz1) / 2
+			local tx, tz = dx / chord, dz / chord
+			list[#list + 1] = { cx = cx, cz = cz, len = len, thick = thick, ax = tx, az = tz, hu = len / 2, hv = thick / 2, mx = cx + tx, mz = cz + tz }
+		end
+		return list
+	end
+	local g = math.asin(math.min(1, (cor.half + P.margin) / radius))
+	local list = build(g)
+	local guard = 0
+	local function clear(l)
+		for _, b in ipairs(l) do
+			if ArenaGate.boxHitsCorridor(b, cor, P.margin) then
+				return false
+			end
+		end
+		return true
+	end
+	while not clear(list) and guard < 120 do
+		guard = guard + 1
+		g = g + math.rad(0.5)
+		list = build(g)
+	end
+	return { gap = g, list = list }
+end
+
+-- Couronnes du colisée (mêmes rayons, hauteurs et épaisseurs qu'avant) : gradins bas, gradins du milieu, mur extérieur.
+function ArenaGate.rings(A)
+	return {
+		{ name = "ArenaSteps", radius = A.sand + 3, segs = 12, height = 2.4, thick = 5, color = { 196, 184, 164 } },
+		{ name = "ArenaSteps", radius = A.sand + 8, segs = 14, height = 4.8, thick = 5, color = { 188, 176, 156 } },
+		{ name = "ArenaWall", radius = A.r - 2, segs = 16, height = 9, thick = 3, color = { 176, 160, 134 } },
+	}
+end
+
+-- Plan complet de l'entrée : piliers, linteau, dalle continue, panneau. Positions monde (x, z), tailles en studs.
+function ArenaGate.plan(A)
+	local ux, uz, nx, nz = ArenaGate.axis(A)
+	if not ux then
+		return nil
+	end
+	local P, PY, L, B = ArenaGate.PASSAGE, ArenaGate.PYLON, ArenaGate.LINTEL, ArenaGate.BOARD
+	local lat = math.max(PY.lateralMin, P.width / 2 + PY.size / 2 + 2)
+	local pr = A.r + 1
+	local out = { ux = ux, uz = uz, nx = nx, nz = nz, pylons = {}, lateral = lat }
+	for _, side in ipairs({ -1, 1 }) do
+		out.pylons[#out.pylons + 1] = { x = A.x + ux * pr + nx * side * lat, z = A.z + uz * pr + nz * side * lat, size = PY.size, height = PY.height, side = side }
+	end
+	out.lintel = { x = A.x + ux * pr, z = A.z + uz * pr, y = L.y, len = 2 * lat + PY.size, thick = L.thick, depth = L.depth }
+	-- dalle d'entrée : du bord intérieur du sable jusqu'au bout du chemin (au-delà du mur), largeur du passage + 2 : sol continu
+	local d0, d1 = A.sand - 1, A.r + 4
+	out.paving = { x = A.x + ux * (d0 + d1) / 2, z = A.z + uz * (d0 + d1) / 2, len = d1 - d0, w = P.width + 2 }
+	-- panneau en bois : sur le côté droit du chemin (vu en arrivant), hors du couloir, tourné vers le joueur qui arrive de la place
+	local bo = A.r + B.out
+	local bl = P.width / 2 + B.side
+	out.board = { x = A.x + ux * bo - nx * bl, z = A.z + uz * bo - nz * bl, y = B.y, w = B.w, h = B.h, d = B.d, text = B.text, faceX = ux, faceZ = uz }
+	return out
+end
+
+-- Boîtes solides (collision) de l'entrée posées par Scenery.arena : segments des couronnes, piliers, poteau du panneau. Pour les tests.
+function ArenaGate.solidBoxes(A)
+	local boxes = {}
+	for _, rg in ipairs(ArenaGate.rings(A)) do
+		for _, s in ipairs(ArenaGate.ring(A, rg.radius, rg.segs, rg.thick).list) do
+			boxes[#boxes + 1] = { name = rg.name, cx = s.cx, cz = s.cz, ax = s.ax, az = s.az, hu = s.hu, hv = s.hv, top = rg.height }
+		end
+	end
+	local p = ArenaGate.plan(A)
+	if p then
+		for _, py in ipairs(p.pylons) do
+			boxes[#boxes + 1] = { name = "ArenaPylon", cx = py.x, cz = py.z, ax = 1, az = 0, hu = py.size / 2, hv = py.size / 2, top = py.height }
+		end
+		boxes[#boxes + 1] = { name = "ArenaSign", cx = p.board.x, cz = p.board.z, ax = 1, az = 0, hu = 0.5, hv = 0.5, top = 8 }
+	end
+	return boxes
+end
+
+-- Caméra dans l'entrée (couloir élargi de 6 studs, du sable jusqu'à 14 studs devant les piliers, sous 30 studs) ou dans l'épaisseur des murs
+-- du colisée (anneau r - 8 .. r + 3, sous 24 studs) : le client estompe alors le colisée Blender (LocalTransparencyModifier), pour ne jamais
+-- remplir l'écran d'un mur blanc. Pur.
+function ArenaGate.cameraFade(A, x, y, z)
+	if type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" or x ~= x or z ~= z then
+		return false
+	end
+	local cor = ArenaGate.corridor(A)
+	if not cor then
+		return false
+	end
+	local dx, dz = x - A.x, z - A.z
+	local along = dx * cor.ux + dz * cor.uz
+	local lat = dx * cor.nx + dz * cor.nz
+	if along >= cor.r0 and along <= A.r + 14 and math.abs(lat) <= cor.half + 6 and y < 30 then
+		return true
+	end
+	local d = math.sqrt(dx * dx + dz * dz)
+	return d >= A.r - 8 and d <= A.r + 3 and y < 24
+end
+
+return ArenaGate
 ]]></ProtectedString></Properties></Item></Item></Item>
-<Item class="ServerScriptService" referent="RBX107"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX88"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Main
+<Item class="ServerScriptService" referent="RBX108"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX89"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Main
 -- Logique serveur complète de Chipe-Œufs (le serveur décide de tout, le client ne fait qu'afficher).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -33265,59 +33446,6 @@ local function claimSecret(s, root, prompt)
 	sync(s)
 end
 
--- Voyage rapide (Config.TRAVEL2) : le serveur valide TOUT (destination, portail débloqué, joueur vivant, hors combat, hors château, à moins de
--- maxDistance du portail, délai, AUCUN œuf porté : on ne téléporte jamais un œuf) ; la destination vient d'un attribut du prompt, jamais du client.
--- dest > 0 : portail k de la rose ; 0 : retour à la place ; -i : arche de la base i (réservée à son propriétaire).
-local function fastTravel(s, dest, prompt)
-	local root = getRoot(s.player)
-	local T = Config.TRAVEL2
-	if not root or not alive(s.player) or s.stun > 0 or s.castle then
-		return false
-	end
-	if type(dest) ~= "number" or dest % 1 ~= 0 or dest < -Config.PLOT_COUNT or dest > #T.portals then
-		return false
-	end
-	if not (prompt and prompt.Parent and prompt.Parent:IsA("BasePart")) or (root.Position - prompt.Parent.CFrame.Position).Magnitude > T.maxDistance + 1 then
-		return false
-	end
-	local now = os.clock()
-	if now - (s.travelAt or -99) < T.cooldown then
-		return false
-	end
-	if s.sinceHit < T.combatLock or (s.battle and s.battle.duel) then -- lot 13 : pas de voyage pendant un duel (personnage figé sur le sable)
-		notify(s.player, "⚔️ Pas de voyage rapide en plein combat.")
-		return false
-	end
-	if T.blockWhileCarrying and #s.carry > 0 then
-		notify(s.player, "🥚 Pas de portail avec un œuf : rapporte-le à pied !", "refuse")
-		return false
-	end
-	local x, z
-	if dest < 0 then
-		local plot = s.plot
-		if not plot or plot.index ~= -dest then
-			notify(s.player, "🏠 Cette arche mène à la base d'un autre joueur.", "refuse")
-			return false
-		end
-		local sp = plot.spawn.CFrame.Position
-		x, z = sp.X, sp.Z
-	else
-		if dest > 0 and not Config.portalUnlocked(s.data.story.ch, dest) then
-			notify(s.player, "🔒 Portail verrouillé : termine l'histoire jusqu'au chapitre " .. T.portals[dest].chapter .. ".", "refuse")
-			return false
-		end
-		x, z = Config.travelDest(dest)
-	end
-	s.travelAt = now
-	root.CFrame = CFrame.new(x, 4, z)
-	root.AssemblyLinearVelocity = Vector3.zero
-	s.noCheckUntil = now + 2
-	s.lastPos = nil
-	s.lastActive = now
-	notify(s.player, "", "portal") -- son de portail
-	return true
-end
-
 -- Lot 8B : kiosque central. Classement mis en cache 30 s (Data.pvpTop lit un DataStore : quota), quel que soit le nombre de joueurs.
 function K8.topCached(season, n)
 	local c = K8.top
@@ -33397,13 +33525,6 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 		local ss, rr = sessions[player], getRoot(player)
 		if ss and rr and alive(player) then
 			Lot7.secBuy(ss, rr, prompt) -- mission Monde : poste d'achat d'un module de sécurité (tout est revalidé côté serveur)
-		end
-		return
-	end
-	if CollectionService:HasTag(prompt, "FastTravel") then
-		local ss = sessions[player]
-		if ss then
-			fastTravel(ss, prompt:GetAttribute("Dest"), prompt)
 		end
 		return
 	end
@@ -35065,6 +35186,37 @@ function actions.toHub(s)
 	else
 		notify(s.player, "⚠️ " .. res.message)
 	end
+end
+
+-- Retour Studio (refonte v3) : les voyages rapides sont retirés ; reste ce bouton « Retour à ma base » du menu Plus. Le serveur valide TOUT
+-- (joueur vivant, base attribuée, hors château / salon / combat / duel, non étourdi, délai Config.HOME_RETURN.cooldown, AUCUN œuf porté :
+-- on ne téléporte jamais un œuf) ; la destination est le spawn de SA base, jamais une valeur du client (l'argument est ignoré).
+function actions.toBase(s)
+	local H = Config.HOME_RETURN
+	local root = getRoot(s.player)
+	if not root or not alive(s.player) or not s.plot or s.leaving then
+		return
+	end
+	if s.castle or s.hall then
+		return notify(s.player, "🏰 Pas de retour à la base depuis le Château : sors d'abord.", "refuse")
+	end
+	if s.stun > 0 or s.sinceHit < H.combatLock or s.battle then
+		return notify(s.player, "⚔️ Pas de retour à la base en plein combat.", "refuse")
+	end
+	if H.blockWhileCarrying and #s.carry > 0 then
+		return notify(s.player, "🥚 Tu portes un œuf : rapporte-le à pied !", "refuse")
+	end
+	local now = os.clock()
+	if now - (s.homeAt or -999) < H.cooldown then
+		return notify(s.player, "🏠 Retour à la base possible dans " .. math.ceil(H.cooldown - (now - (s.homeAt or -999))) .. " s.", "refuse")
+	end
+	s.homeAt = now
+	s.noCheckUntil = now + 2
+	s.lastPos = nil -- téléportation voulue : le contrôle de déplacement repart de la base
+	root.CFrame = s.plot.spawn.CFrame + Vector3.new(0, 4, 0)
+	root.AssemblyLinearVelocity = Vector3.zero
+	s.lastActive = now
+	notify(s.player, "🏠 Retour à ta base.", "portal")
 end
 
 -- Porte de base : ferme la base pendant Config.lockSeconds(niveau) secondes (aucun vol d'emplacement), puis recharge Config.DOOR.cooldown secondes.
@@ -39238,7 +39390,7 @@ require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SpawnGuard")).att
 			return sp.CFrame + Vector3.new(0, 4, 0)
 		end
 		local pa = Config.Map2.plazaArrival
-		return CFrame.new(pa.x, 8, pa.z) -- sur la place du marché, près de la rose des portails : toujours au sol
+		return CFrame.new(pa.x, 8, pa.z) -- sur la place du marché (point sûr au nord du carrousel) : toujours au sol
 	end,
 	exempt = function(p) -- mission vol/gardiens : le salon du Château est hors de la zone (anti-coincé propre : Lot7.Hall.step)
 		local ss = sessions[p]
@@ -39397,7 +39549,7 @@ task.spawn(function()
 end)
 
 print("[Chipe-Œufs] serveur prêt")
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX89"><Properties><string name="Name">Data</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Data
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX90"><Properties><string name="Name">Data</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Data
 -- Sauvegarde DataStore avec VERROU DE SESSION (un joueur ne peut pas être chargé sur 2 serveurs à la fois :
 -- empêche les pertes et duplications quand on change de serveur vite) + classement global.
 -- Les emplacements vides valent `false` (un tableau JSON ne supporte pas les trous).
@@ -40538,7 +40690,7 @@ function Data.pvpTop(season, count)
 end
 
 return Data
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX90"><Properties><string name="Name">Builder</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Builder
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX91"><Properties><string name="Name">Builder</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Builder
 -- Construit TOUT le visuel avec des Parts, matériaux et particules de base Roblox (aucun asset externe).
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
@@ -41577,10 +41729,10 @@ function Builder.dressCastle(assets)
 	return n
 end
 
--- VAGUE 1 : contrôle serveur de sécurité après la pose : toute étiquette (BillboardGui), tout drapeau ou panneau des voyages rapides, de l'arène,
+-- VAGUE 1 : contrôle serveur de sécurité après la pose : toute étiquette (BillboardGui), tout drapeau ou panneau de l'arène,
 -- des territoires et du décor dont la hauteur MONDIALE est sous le sol local + 1 est relevé au-dessus du sol (MapGeo.raiseAbove, pur et testé).
 -- Étiquette : adornee.Position.Y + StudsOffsetWorldSpace.Y ; pièce : haut de la pièce. Retourne le nombre de corrections (journalisées).
-Builder.SAFETY_NAMES = { TravelPad = true, TravelArch = true, ArenaSign = true, Sign = true, Flag = true, DifficultySign = true, DifficultyBoard = true, KeepFlag = true, DecorFlag = true }
+Builder.SAFETY_NAMES = { ArenaSign = true, ArenaBoard = true, Sign = true, Flag = true, DifficultySign = true, DifficultyBoard = true, KeepFlag = true, DecorFlag = true }
 function Builder.groundSafety(root)
 	local fixed = 0
 	pcall(function()
@@ -41599,11 +41751,8 @@ function Builder.groundSafety(root)
 				end
 			elseif d:IsA("BasePart") and Builder.SAFETY_NAMES[d.Name] then
 				local top = d.Position.Y + d.Size.Y / 2
-				if d.Name == "TravelPad" then
-					top = d.Position.Y + 0.15 -- cylindre couché : épaisseur 0,3
-				end
 				local gy = G.groundY(d.Position.X, d.Position.Z)
-				local _, dy = MapGeoMod.raiseAbove(top, gy, d.Name == "TravelPad" and 0.3 or 1)
+				local _, dy = MapGeoMod.raiseAbove(top, gy, 1)
 				if dy > 0 then
 					d.CFrame = d.CFrame + Vector3.new(0, dy, 0)
 					fixed = fixed + 1
@@ -43436,7 +43585,7 @@ local function liftFolder(folder, dy)
 	end
 end
 
--- Retourne { plots, nests, treadmill, guards, treadmillContains, fastTravel, partCount, ... }
+-- Retourne { plots, nests, treadmill, guards, treadmillContains, partCount, ... }
 -- REFONTE (lot 2) : carte Config.Map2 (700 x 500) : place du marché au centre, 5 bases tournées vers la place, territoires de Config.TERR,
 -- château sur plateau au nord-est, arène au sud-ouest, lacs, rivières en polylignes. Géométrie dérivée : MapGeo.
 function Builder.build()
@@ -43731,51 +43880,8 @@ function Builder.build()
 		return Scenery.secrets(sceneryHelpers, world, Config)
 	end)
 
-	-- Voyage rapide (Config.TRAVEL2) : 4 portails sur la rose des portails, un pad de retour vers la place près de chaque arrivée, une arche
-	-- « Retour à la base » par base sur la place (prompt serveur, tag « FastTravel », attribut Dest ; le serveur valide tout)
-	result.fastTravel = {}
-	do
-		local folder = Instance.new("Folder")
-		folder.Name = "FastTravel"
-		folder.Parent = world
-		local function pad(x, z, dest, label, color, arch)
-			local gy = G.groundY(x, z) -- VAGUE 1 : posé sur le sol LOCAL (colline, plateau), plus à une hauteur fixe
-			local p = part({ Name = "TravelPad", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 7, 7), CFrame = CFrame.new(x, gy + 0.55, z) * CFrame.Angles(0, 0, math.pi / 2), Color = color, Material = Enum.Material.SmoothPlastic, Transparency = 0.25, CanCollide = false }, folder)
-			part({ Name = "TravelRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 8.4, 8.4), CFrame = CFrame.new(x, gy + 0.52, z) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(255, 255, 255), Material = Enum.Material.SmoothPlastic, Transparency = 0.5, CanCollide = false }, folder)
-			if arch then -- arche : deux piliers et un linteau (on passe dessous) ; REFONTE V3 : tournée vers le centre de la place (on la traverse en
-				-- suivant la route pour une arche de base, en allant vers le centre pour un portail)
-				local rx, rz = x - M2.plaza.x, z - M2.plaza.z
-				local rl = math.sqrt(rx * rx + rz * rz)
-				local look = rl > 1e-3 and Vector3.new(x - rx / rl, gy, z - rz / rl) or Vector3.new(x, gy, z - 1)
-				local acf = CFrame.lookAt(Vector3.new(x, gy, z), look)
-				for _, sx in ipairs({ -4, 4 }) do
-					part({ Name = "TravelArch", Size = Vector3.new(1, 9, 1), CFrame = acf * CFrame.new(sx, 4.5, 0), Color = color:Lerp(Color3.fromRGB(80, 70, 60), 0.4), Material = Enum.Material.Slate }, folder)
-				end
-				part({ Name = "TravelArch", Size = Vector3.new(9.6, 1.2, 1.2), CFrame = acf * CFrame.new(0, 9.4, 0), Color = color, Material = Enum.Material.Neon, CanCollide = false }, folder)
-			end
-			sign(p, label, color:Lerp(Color3.new(1, 1, 1), 0.4), arch and 11 or 4.5, 190)
-			local pr = Instance.new("ProximityPrompt")
-			pr.ActionText = dest < 0 and "Rentrer à la base" or "Voyage rapide"
-			pr.ObjectText = label
-			pr.HoldDuration = 0.6
-			pr.MaxActivationDistance = 8
-			pr.RequiresLineOfSight = false
-			pr:SetAttribute("Dest", dest)
-			pr.Parent = p
-			CollectionService:AddTag(pr, "FastTravel")
-			result.fastTravel[#result.fastTravel + 1] = { prompt = pr, dest = dest, pos = Vector3.new(x, gy + 0.3, z) }
-		end
-		local cols = { Color3.fromRGB(255, 130, 90), Color3.fromRGB(170, 120, 230), Color3.fromRGB(110, 200, 120), Color3.fromRGB(90, 190, 255) }
-		for k, pt in ipairs(G.portals) do
-			pad(pt.pad.x, pt.pad.z, k, "🌀 " .. pt.name .. (pt.chapter > 0 and ("\n🔒 chapitre " .. pt.chapter) or ""), cols[(k - 1) % #cols + 1], true)
-			pad(pt.back.x, pt.back.z, 0, "🌀 Place du marché", Color3.fromRGB(255, 214, 120), false)
-		end
-		for i, a in ipairs(G.homeArches) do
-			if i <= N then
-				pad(a.x, a.z, -i, "🏠 Retour à la base " .. i, PLOT_COLORS[(i - 1) % #PLOT_COLORS + 1], true)
-			end
-		end
-	end
+	-- Retour Studio (refonte v3) : plus de voyages rapides (portails de la rose, tapis de retour, arches « Retour à la base ») ; tout se rejoint à
+	-- pied par les routes, et le menu Plus garde un bouton « Retour à ma base » (Main : actions.toBase, validé par le serveur).
 
 	-- Pièges des territoires (REFONTE lot 4) : le plan vient de Traps.layout (pur, dérivé de Config.TERR) ; < 40 Parts au total. Le serveur (Main) les anime.
 	result.traps = { layouts = {}, lights = {}, plates = {}, gate = nil, parts = 0 }
@@ -44420,7 +44526,7 @@ function Builder.clearSecurity(plot)
 end
 
 return Builder
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX91"><Properties><string name="Name">Rules</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Rules
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX92"><Properties><string name="Name">Rules</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Rules
 -- Règles de jeu PURES (aucun service Roblox) : tirages, revenus, durées, capacités.
 -- Config est injectée (Rules.new(Config)) pour que ces règles se testent hors de Roblox (Lune, voir tests/run.luau).
 local Rules = {}
@@ -44681,7 +44787,7 @@ function Rules.new(Config)
 end
 
 return Rules
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX92"><Properties><string name="Name">Diag</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Diag
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX93"><Properties><string name="Name">Diag</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Diag
 -- Classement pur des erreurs de services Roblox (testé hors Roblox). Aucune dépendance.
 local Diag = {}
 
@@ -44694,7 +44800,7 @@ function Diag.isStudioApiError(err)
 end
 
 return Diag
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX93"><Properties><string name="Name">HenQuest</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HenQuest
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX94"><Properties><string name="Name">HenQuest</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HenQuest
 -- REFONTE lot 6 : énigme de la Mère Poule côté SERVEUR (étapes guidées : plumes, runes, berceuse). Toutes les règles sont dans ReplicatedStorage/Riddle (pur,
 -- testé) ; ici : l'état par joueur, les prompts, les 4 plumes du jour, la récompense, l'effet collectif et le journal.
 -- Principe : le client n'envoie que des INTENTIONS (« Parler », « Ramasser », toucher une pierre, 4 boutons du dialogue) ; chaque distance, chaque étape,
@@ -45230,7 +45336,7 @@ function HenQuest.new(ctx)
 end
 
 return HenQuest
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX94"><Properties><string name="Name">Scenery</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Scenery
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX95"><Properties><string name="Name">Scenery</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Scenery
 -- Décor de la carte (REFONTE lot 2 : carte 700 x 500, géométrie de MapGeo) : place du marché, territoires, chemins, eau, château, arène, relief,
 -- secrets. Tout en Parts de base ; les outils de construction de Builder sont injectés (h.part, h.ball, h.tree, h.torch, h.sign). Chaque fonction
 -- retourne le nombre de Parts créées (budget mobile).
@@ -46005,44 +46111,45 @@ function Scenery.castlePlateau(h, parent, cfg, G)
 	return n, Vector3.new(C.door.x, H, C.door.z)
 end
 
----------------------------------------------------------------- Arène (colisée procédural simple) : sable, gradins, mur extérieur ouvert vers l'entrée
-function Scenery.arena(h, parent, cfg)
+---------------------------------------------------------------- Arène (colisée procédural simple) : sable, gradins, mur extérieur ouvert vers l'entrée (géométrie : Shared/ArenaGate)
+function Scenery.arena(h, parent, cfg, gate)
 	local n = 0
 	local A = cfg.Map2.arena
+	-- Retour Studio (refonte v3, entrée de l'arène) : géométrie de l'entrée calculée par Shared/ArenaGate (pure, testée) : couronnes ouvertes
+	-- SYMÉTRIQUEMENT autour de l'axe d'entrée (couloir de 14 studs sans aucune pièce solide), piliers et linteau hors du passage, panneau en bois
+	-- sur le côté (plus de poteau au milieu du couloir), dalle continue du chemin au sable, pierre claire jamais blanc pur.
+	local AG = gate
+	if not AG then
+		local okG, mod = pcall(function()
+			return require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ArenaGate"))
+		end)
+		AG = okG and mod or nil
+	end
 	cyl(h, { Name = "ArenaSand", Color = rgb(214, 190, 140), Material = Enum.Material.Sand, CanCollide = false }, parent, A.sand * 2, 0.3, Vector3.new(A.x, 0.12, A.z))
 	n += 1
-	local ex, ez = A.entry.x - A.x, A.entry.z - A.z
-	local el = math.sqrt(ex * ex + ez * ez)
-	local function ring(radius, segs, height, thick, name, col)
-		for k = 0, segs - 1 do
-			local a0, a1 = k / segs * math.pi * 2, (k + 1) / segs * math.pi * 2
-			local am = (a0 + a1) / 2
-			local mx, mz = math.cos(am), math.sin(am)
-			if (mx * ex + mz * ez) / el < math.cos(math.pi / segs * 1.2) then -- pas de segment devant l'entrée
-				local ax, az = A.x + math.cos(a0) * radius, A.z + math.sin(a0) * radius
-				local bx, bz = A.x + math.cos(a1) * radius, A.z + math.sin(a1) * radius
-				local len = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
-				h.part({ Name = name, Size = Vector3.new(thick, height, len + 0.8 + thick * math.tan(math.pi / segs)), -- longueur augmentée : plus de fente côté extérieur entre deux segments (mission Monde)
-						 CFrame = CFrame.lookAt(Vector3.new((ax + bx) / 2, height / 2, (az + bz) / 2), Vector3.new(bx, height / 2, bz)), Color = col, Material = Enum.Material.Slate }, parent)
-				n += 1
-			end
+	if not AG then
+		return n
+	end
+	for _, rg in ipairs(AG.rings(A)) do
+		local c = rg.color
+		for _, sg in ipairs(AG.ring(A, rg.radius, rg.segs, rg.thick).list) do
+			h.part({ Name = rg.name, Size = Vector3.new(rg.thick, rg.height, sg.len), CFrame = CFrame.lookAt(Vector3.new(sg.cx, rg.height / 2, sg.cz), Vector3.new(sg.mx, rg.height / 2, sg.mz)), Color = rgb(c[1], c[2], c[3]), Material = Enum.Material.Slate }, parent)
+			n += 1
 		end
 	end
-	ring(A.sand + 3, 12, 2.4, 5, "ArenaSteps", rgb(196, 184, 164))
-	ring(A.sand + 8, 14, 4.8, 5, "ArenaSteps", rgb(188, 176, 156)) -- mission Monde : plus de vide entre les gradins et le mur (gradins du milieu : couronne 33,5 -> 38,5)
-	ring(A.r - 2, 16, 9, 3, "ArenaWall", rgb(176, 160, 134))
-	-- couloir d'entrée : la couronne des gradins s'ouvre devant l'entrée ; une dalle de pierre pave le passage du bord du sable jusqu'au rond du mur (aucun trou)
-	local ux, uz = ex / el, ez / el
-	local pl = A.r - A.sand + 2
-	h.part({ Name = "ArenaEntryPaving", Size = Vector3.new(16, 0.3, pl), CFrame = CFrame.lookAt(Vector3.new(A.x + ux * (A.sand + pl / 2 - 1), 0.27, A.z + uz * (A.sand + pl / 2 - 1)), Vector3.new(A.x, 0.27, A.z)), Color = rgb(170, 160, 142), Material = Enum.Material.Cobblestone, CanCollide = false }, parent)
+	local P = AG.plan(A)
+	local st = AG.STONE
+	-- dalle d'entrée : sol continu du bout du chemin jusqu'au sable (aucun trou, aucune marche)
+	local pv = P.paving
+	h.part({ Name = "ArenaEntryPaving", Size = Vector3.new(pv.w, 0.3, pv.len), CFrame = CFrame.lookAt(Vector3.new(pv.x, 0.27, pv.z), Vector3.new(A.x, 0.27, A.z)), Color = rgb(170, 160, 142), Material = Enum.Material.Cobblestone, CanCollide = false }, parent)
 	n += 1
-	-- deux piliers de pierre flanquent le passage (visibles de loin, lueur néon) : la porte se lit depuis la place ; l'arche Blender (arena_gate) se pose entre eux
-	for _, side in ipairs({ -1, 1 }) do
-		local px, pz = A.x + ux * (A.r + 1) - uz * side * 13, A.z + uz * (A.r + 1) + ux * side * 13
-		local pil = h.part({ Name = "ArenaPylon", Size = Vector3.new(4, 20, 4), Position = Vector3.new(px, 10, pz), Color = rgb(150, 138, 120), Material = Enum.Material.Slate }, parent)
-		h.part({ Name = "ArenaPylonLight", Size = Vector3.new(5, 1.2, 5), Position = Vector3.new(px, 20.6, pz), Color = rgb(255, 190, 70), Material = Enum.Material.Neon, CanCollide = false }, parent)
+	-- deux piliers de pierre flanquent le passage (visibles de loin, lueur chaude) ; linteau mince et haut (19,4 studs : le passage reste dégagé,
+	-- sans collision ni requête : la caméra ne s'y accroche jamais)
+	for _, py in ipairs(P.pylons) do
+		local pil = h.part({ Name = "ArenaPylon", Size = Vector3.new(py.size, py.height, py.size), Position = Vector3.new(py.x, py.height / 2, py.z), Color = rgb(150, 138, 120), Material = Enum.Material.Slate }, parent)
+		h.part({ Name = "ArenaPylonLight", Size = Vector3.new(py.size + 1, 1.2, py.size + 1), Position = Vector3.new(py.x, py.height + 0.6, py.z), Color = rgb(255, 190, 70), Material = Enum.Material.Neon, CanCollide = false }, parent)
 		n += 2
-		if side == 1 then
+		if py.side == 1 then
 			local lbl = h.sign(pil, "⚔️ ARÈNE", rgb(255, 224, 140), 15, 340) -- grande étiquette, lisible à distance
 			if lbl then
 				lbl.TextSize = 44
@@ -46051,11 +46158,46 @@ function Scenery.arena(h, parent, cfg)
 			end
 		end
 	end
-	local post = h.part({ Name = "ArenaSign", Size = Vector3.new(1, 8, 1), Position = Vector3.new(A.entry.x + 6, 4, A.entry.z - 6), Color = rgb(90, 60, 40), Material = Enum.Material.Wood }, parent)
+	local L = P.lintel
+	local lin = h.part({ Name = "ArenaArch", Size = Vector3.new(L.len, L.thick, L.depth), CFrame = CFrame.lookAt(Vector3.new(L.x, L.y, L.z), Vector3.new(L.x + P.ux, L.y, L.z + P.uz)),
+		Color = rgb(st[1], st[2], st[3]), Material = Enum.Material.Slate, CanCollide = false, CanQuery = false, CastShadow = false }, parent)
 	n += 1
-	h.sign(post, "⚔️ ARÈNE DES PETS\nDéfie la tour des Dresseurs", rgb(255, 220, 140), 6, 280)
-	-- mission vol/gardiens (point 5) : arène garnie à petit coût (8 Parts décoratives, sans collision, aucune lumière). L'arche lisible existe déjà :
-	-- modèle arena_gate (DecorData, pancarte « ⚔️ ARÈNE »), pas de doublon procédural.
+	light(lin, rgb(255, 214, 160), 22, 0.8) -- éclairage doux du passage
+	-- panneau en bois « Arène des pets » sur le côté du chemin : lettres nettes sur une planche opaque (SurfaceGui, deux faces), plus d'étiquette
+	-- flottante corrompue ni de pancarte de modèle texturé
+	local B = P.board
+	h.part({ Name = "ArenaSign", Size = Vector3.new(0.8, B.y + B.h / 2, 0.8), Position = Vector3.new(B.x, (B.y + B.h / 2) / 2, B.z), Color = rgb(90, 60, 40), Material = Enum.Material.Wood }, parent)
+	local board = h.part({ Name = "ArenaBoard", Size = Vector3.new(B.w, B.h, B.d), CFrame = CFrame.lookAt(Vector3.new(B.x, B.y, B.z), Vector3.new(B.x + B.faceX, B.y, B.z + B.faceZ)), Color = rgb(120, 84, 52), Material = Enum.Material.WoodPlanks, CanCollide = false }, parent)
+	n += 2
+	for _, face in ipairs({ "Front", "Back" }) do
+		local g = Instance.new("SurfaceGui")
+		g.Name = "BoardText" .. face
+		g.Face = Enum.NormalId[face]
+		g.LightInfluence = 0
+		g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		g.PixelsPerStud = 50
+		local t = Instance.new("TextLabel")
+		t.Name = "Text"
+		t.BackgroundTransparency = 0
+		t.BackgroundColor3 = rgb(96, 66, 40)
+		t.BorderSizePixel = 0
+		t.Size = UDim2.fromScale(1, 1)
+		t.Font = Enum.Font.GothamBlack
+		t.TextScaled = true
+		t.TextColor3 = rgb(255, 228, 160)
+		t.TextStrokeTransparency = 0.5
+		t.Text = B.text
+		local tc = Instance.new("UITextSizeConstraint")
+		tc.MinTextSize, tc.MaxTextSize = 20, 64
+		tc.Parent = t
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 12), UDim.new(0, 12)
+		pad.Parent = t
+		t.Parent = g
+		g.Parent = board
+	end
+	-- mission vol/gardiens (point 5) : arène garnie à petit coût (8 Parts décoratives, sans collision, aucune lumière). Refonte v3 : l'arche Blender
+	-- arena_gate est retirée (DecorData.retired) : la porte lisible est le duo de piliers + linteau ci-dessus.
 	for k = 0, 3 do -- quatre bannières aux couleurs des rivaux et du joueur, sur le bord du sable
 		local a = k / 4 * math.pi * 2 + math.pi / 4
 		local bx, bz = A.x + math.cos(a) * (A.sand + 1), A.z + math.sin(a) * (A.sand + 1)
@@ -46136,7 +46278,7 @@ function Scenery.secrets(h, parent, cfg)
 end
 
 return Scenery
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX95"><Properties><string name="Name">Kiosk</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Kiosk
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX96"><Properties><string name="Name">Kiosk</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Kiosk
 -- LOT 8B-kiosque : KIOSQUE CENTRAL de la place (comptoir face à la halle). Modèle Blender hub.kiosk (id 90238570290603) avec REPLI PROCEDURAL obligatoire :
 -- si le chargement échoue (Assets désactivé, délai, modèle vide, trop lourd, mal dimensionné), un kiosque en Parts de base est construit à la place, avec les
 -- mêmes noms de panneaux, donc les mêmes prompts. 4 interactions par ProximityPrompt (étiquetés « KioskPrompt », attribut KioskAction) :
@@ -46835,7 +46977,7 @@ function Kiosk.handle(player, action, ctx)
 end
 
 return Kiosk
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX96"><Properties><string name="Name">Textures</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Textures (serveur seulement)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX97"><Properties><string name="Name">Textures</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Textures (serveur seulement)
 -- Lot « modèles texturés » (pipeline DA « Stylized Semi-Realistic ») : textures des pièces Blender nommées `Nom__RRGGBB__cle`.
 --   cle    = nom du PNG tuilable (tuile, pierre, crepi, bois, herbe, terre, metal, tissu, coquille, rocher, ecorce, feuille) ou oeuf_rN (œufs) ;
 --   RRGGBB = teinte (Color, posée par Assets.colorize) ; les UV sont déjà en studs (une tuile = TILE[cle] studs) : rien n'est re-tuilé ici.
@@ -47162,7 +47304,7 @@ function Textures.new(Config, deps)
 end
 
 return Textures
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX97"><Properties><string name="Name">HubShop</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HubShop (serveur seulement)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX98"><Properties><string name="Name">HubShop</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HubShop (serveur seulement)
 -- Lot « modèles texturés », ÉTAPE 3 : boutique d'œufs de la halle (egg_shop + présentoirs egg_display par rareté + panneaux price_sign + caisses
 -- egg_crate) et 3 étals de la place (stall_E65050, stall_5AAAF0, stall_FFBE3C). Les modèles REMPLACENT la planche `EggCounter` et les étals
 -- procéduraux de Scenery (détruits seulement quand le modèle est posé : sans modèle, le procédural reste). Le tapis central et la boule de cristal
@@ -47557,7 +47699,7 @@ function HubShop.build(world, Config, deps)
 end
 
 return HubShop
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX98"><Properties><string name="Name">Sellers</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Sellers
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX99"><Properties><string name="Name">Sellers</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Sellers
 -- LOT 16 : 8 VENDEURS PNJ du hub, un par catégorie de la boutique du kiosque. Modèle Blender par vendeur (SellersData.VENDORS[i].asset) avec REPLI
 -- PROCEDURAL obligatoire (étal simple + silhouette + enseigne), mêmes noms de pièces (Etiquette, Lueur), donc mêmes prompts. Ils ne bougent pas, n'interpellent
 -- jamais. Chaque vendeur porte une étiquette flottante (BillboardGui, 60 studs) et un ProximityPrompt « Parler » qui ouvre la boutique du kiosque sur son onglet.
@@ -48091,7 +48233,7 @@ function Sellers.handle(player, action, ctx)
 end
 
 return Sellers
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX99"><Properties><string name="Name">Activities</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Activities
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX100"><Properties><string name="Name">Activities</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Activities
 -- LOT 23 : ACTIVITÉS SECONDAIRES ET ÉVÉNEMENTS, partie serveur. Le serveur décide de TOUT : cartes au trésor (remise, zone, indice, fouille), PV du boss, dégâts, couveuse,
 -- plafonds du jour, récompenses (contenu fixe, calculé ici et affiché tel quel par le client). Règles pures : Shared/ActivitiesRules ; données :
 -- Shared/ActivitiesData. Branché dans Main.server.lua par UN bloc court (« -- >>> ACTIVITES (lot 23) ») qui passe les fonctions de Main dans `ctx`.
@@ -48544,26 +48686,105 @@ function Activities.start(ctx)
 		return R.incubatorPos(D, G, (i - 1) % #G.bases + 1)
 	end
 
+	-- Retour Studio (refonte v3, « Couveuse ? ») : objet lisible DEVANT la base, à droite de la route : socle, dôme de verre, anneau chauffant
+	-- (orange et lumineux quand un œuf couve, gris sinon), planchette en bois « Couveuse » tournée vers la route, étiquette avec ligne d'état,
+	-- jauge d'avancement et pastille verte « prêt » (le client les anime : ActivitiesUi). Invite en un appui (texte selon l'état : R.incView).
 	local function incModel(i)
 		local x, z = incPos(i)
 		if not x then
 			return
 		end
+		local b = G.bases[(i - 1) % #G.bases + 1]
 		local y = G.groundY(x, z)
 		local m = Instance.new("Model")
 		m.Name = "Incubator" .. i
 		local cf = CFrame.new(x, y, z)
-		local base = part({ Name = "Base", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.4, 5, 5), CFrame = cf * CFrame.new(0, 0.7, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(150, 156, 170), Material = Enum.Material.Metal, CanCollide = true }, m)
-		part({ Name = "Heat", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 4.4, 4.4), CFrame = cf * CFrame.new(0, 1.5, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(255, 140, 60), Material = Enum.Material.Neon }, m)
-		local egg = part({ Name = "Egg", Shape = Enum.PartType.Ball, Size = Vector3.new(2, 2.5, 2), CFrame = cf * CFrame.new(0, 2.9, 0), Color = Color3.fromRGB(240, 236, 220), Material = Enum.Material.SmoothPlastic, Transparency = 1 }, m)
-		part({ Name = "Dome", Shape = Enum.PartType.Ball, Size = Vector3.new(4.2, 4.2, 4.2), CFrame = cf * CFrame.new(0, 2.6, 0), Color = Color3.fromRGB(200, 230, 255), Material = Enum.Material.Glass, Transparency = 0.6 }, m)
+		local tx, tz = b and b.fz or 0, b and -b.fx or 1 -- vers la route (= -droite du repère de la base tourné vers la place)
+		local base = part({ Name = "Base", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.4, 6, 6), CFrame = cf * CFrame.new(0, 0.7, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(150, 120, 90), Material = Enum.Material.WoodPlanks, CanCollide = true }, m)
+		local heat = part({ Name = "Heat", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 5, 5), CFrame = cf * CFrame.new(0, 1.55, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(120, 120, 128), Material = Enum.Material.SmoothPlastic }, m)
+		local lamp = Instance.new("PointLight")
+		lamp.Name = "Lamp"
+		lamp.Color = Color3.fromRGB(255, 170, 90)
+		lamp.Range, lamp.Brightness, lamp.Shadows, lamp.Enabled = 10, 1.2, false, false
+		lamp.Parent = heat
+		local egg = part({ Name = "Egg", Shape = Enum.PartType.Ball, Size = Vector3.new(2.2, 2.8, 2.2), CFrame = cf * CFrame.new(0, 3.1, 0), Color = Color3.fromRGB(240, 236, 220), Material = Enum.Material.SmoothPlastic, Transparency = 1 }, m)
+		part({ Name = "Dome", Shape = Enum.PartType.Ball, Size = Vector3.new(4.8, 4.8, 4.8), CFrame = cf * CFrame.new(0, 2.9, 0), Color = Color3.fromRGB(200, 230, 255), Material = Enum.Material.Glass, Transparency = 0.6 }, m)
+		-- planchette « Couveuse » derrière l'objet (côté opposé à la route), lisible des deux côtés
+		local bx, bz = x - tx * 3.6, z - tz * 3.6
+		part({ Name = "SignPost", Size = Vector3.new(0.4, 4.2, 0.4), Position = Vector3.new(bx, y + 2.1, bz), Color = Color3.fromRGB(96, 66, 40), Material = Enum.Material.Wood }, m)
+		local plank = part({ Name = "SignPlank", Size = Vector3.new(4.4, 1.3, 0.3), CFrame = CFrame.lookAt(Vector3.new(bx, y + 4.4, bz), Vector3.new(bx + tx, y + 4.4, bz + tz)), Color = Color3.fromRGB(120, 84, 52), Material = Enum.Material.WoodPlanks }, m)
+		for _, face in ipairs({ "Front", "Back" }) do
+			local sg = Instance.new("SurfaceGui")
+			sg.Name = "Plank" .. face
+			sg.Face = Enum.NormalId[face]
+			sg.LightInfluence = 0
+			local t = Instance.new("TextLabel")
+			t.BackgroundTransparency = 0
+			t.BackgroundColor3 = Color3.fromRGB(96, 66, 40)
+			t.BorderSizePixel = 0
+			t.Size = UDim2.fromScale(1, 1)
+			t.Font = Enum.Font.GothamBlack
+			t.TextScaled = true
+			t.TextColor3 = Color3.fromRGB(255, 228, 160)
+			t.Text = D.INCUBATOR.name
+			local tc = Instance.new("UITextSizeConstraint")
+			tc.MinTextSize, tc.MaxTextSize = 14, 80
+			tc.Parent = t
+			t.Parent = sg
+			sg.Parent = plank
+		end
 		m.PrimaryPart = base
-		local g = label(base, D.INCUBATOR.emoji .. " " .. D.INCUBATOR.name, "", 70)
-		g.StudsOffset = Vector3.new(0, 6, 0)
-		local pp = prompt(base, "Couver", D.INCUBATOR.name, "inc", 0.5, 9)
+		local g = label(base, D.INCUBATOR.emoji .. " " .. D.INCUBATOR.name, "", 60)
+		g.StudsOffset = Vector3.new(0, 7, 0)
+		g.Size = UDim2.fromOffset(220, 78)
+		local title, sub = g:FindFirstChild("Title"), g:FindFirstChild("Sub")
+		if title and sub then
+			title.Size = UDim2.new(1, 0, 0.42, 0)
+			sub.Position, sub.Size = UDim2.fromScale(0, 0.42), UDim2.new(1, 0, 0.34, 0)
+		end
+		-- jauge d'avancement (cachée quand la couveuse est vide ou sans durée connue) et pastille verte « prêt »
+		local bar = Instance.new("Frame")
+		bar.Name = "Bar"
+		bar.AnchorPoint = Vector2.new(0.5, 0)
+		bar.Position = UDim2.new(0.5, 0, 0.8, 0)
+		bar.Size = UDim2.new(0.7, 0, 0.14, 0)
+		bar.BackgroundColor3 = Color3.fromRGB(40, 34, 30)
+		bar.BackgroundTransparency = 0.2
+		bar.BorderSizePixel = 0
+		bar.Visible = false
+		local bc = Instance.new("UICorner")
+		bc.CornerRadius = UDim.new(1, 0)
+		bc.Parent = bar
+		local fill = Instance.new("Frame")
+		fill.Name = "Fill"
+		fill.Size = UDim2.fromScale(0, 1)
+		fill.BackgroundColor3 = Color3.fromRGB(255, 170, 70)
+		fill.BorderSizePixel = 0
+		local fc = Instance.new("UICorner")
+		fc.CornerRadius = UDim.new(1, 0)
+		fc.Parent = fill
+		fill.Parent = bar
+		bar.Parent = g
+		local badge = Instance.new("TextLabel")
+		badge.Name = "Badge"
+		badge.AnchorPoint = Vector2.new(1, 0)
+		badge.Position = UDim2.new(1, -4, 0, 0)
+		badge.Size = UDim2.fromOffset(26, 26)
+		badge.BackgroundColor3 = Color3.fromRGB(70, 200, 90)
+		badge.BorderSizePixel = 0
+		badge.Font = Enum.Font.GothamBlack
+		badge.TextSize = 18
+		badge.TextColor3 = Color3.new(1, 1, 1)
+		badge.Text = "!"
+		badge.Visible = false
+		local kc = Instance.new("UICorner")
+		kc.CornerRadius = UDim.new(1, 0)
+		kc.Parent = badge
+		badge.Parent = g
+		local pp = prompt(base, D.INCUBATOR.actPut, D.INCUBATOR.name, "inc", 0, 9)
 		pp:SetAttribute("ActBase", i)
 		m.Parent = folder
-		st.incModels[i] = { model = m, base = base, egg = egg, sub = g:FindFirstChild("Sub"), prompt = pp, key = nil } -- key : dernière R.incKey écrite
+		st.incModels[i] = { model = m, base = base, egg = egg, heat = heat, lamp = lamp, bar = bar, fill = fill, badge = badge, sub = sub, prompt = pp, key = nil } -- key : dernière R.incKey écrite
 	end
 
 	local function plotIndex(s)
@@ -48595,7 +48816,10 @@ function Activities.start(ctx)
 			-- Audit perf (même principe que Shared/EggTimer) : le CLIENT (ActivitiesUi) calcule la ligne d'état à partir de ces attributs, à l'heure
 			-- du serveur ; le serveur n'écrit les attributs qu'à leur changement et le Text qu'au changement de R.incKey (repli à la minute).
 			local state = not owner and "free" or (inc and "egg" or "empty")
-			local tier, ends = inc and inc.t or nil, inc and inc.ends or nil
+			if state == "empty" and not R.unlocked(D, owner.data.played) then
+				state = "locked" -- refonte v3 : activités pas encore débloquées (20 min de jeu) : dit clairement pourquoi l'invite refuse
+			end
+			local tier, ends, dur = inc and inc.t or nil, inc and inc.ends or nil, inc and inc.dur or nil
 			if im.base:GetAttribute("IncState") ~= state then
 				im.base:SetAttribute("IncState", state)
 			end
@@ -48604,6 +48828,9 @@ function Activities.start(ctx)
 			end
 			if im.base:GetAttribute("IncEnds") ~= ends then
 				im.base:SetAttribute("IncEnds", ends)
+			end
+			if im.base:GetAttribute("IncDur") ~= dur then
+				im.base:SetAttribute("IncDur", dur)
 			end
 			local key = R.incKey(state, tier, ends, now)
 			if im.sub and key and im.key ~= key then
@@ -48615,9 +48842,20 @@ function Activities.start(ctx)
 					end
 				end
 			end
-			local action = (inc and now >= inc.ends) and "Récupérer" or "Couver"
-			if im.prompt.ActionText ~= action then
-				im.prompt.ActionText = action
+			-- vue de l'objet (R.incView, pur) : écrite seulement quand elle change (phase) ; la jauge est animée par le client (ActivitiesUi)
+			local v = R.incView(D, state, ends, now, dur)
+			if v and im.phase ~= v.phase then
+				im.phase = v.phase
+				im.prompt.ActionText = v.action
+				im.heat.Color = v.heat and Color3.fromRGB(255, 140, 60) or Color3.fromRGB(120, 120, 128)
+				im.heat.Material = v.heat and Enum.Material.Neon or Enum.Material.SmoothPlastic
+				im.lamp.Enabled = v.heat
+				im.badge.Visible = v.badge
+				im.bar.Visible = v.frac ~= nil and v.phase ~= "empty"
+				im.fill.BackgroundColor3 = v.phase == "ready" and Color3.fromRGB(70, 200, 90) or Color3.fromRGB(255, 170, 70)
+				if v.frac then
+					im.fill.Size = UDim2.fromScale(v.frac, 1)
+				end
 			end
 		end)
 	end
@@ -48660,7 +48898,7 @@ function Activities.start(ctx)
 			end
 			local sl = d.slots[pick]
 			local newLeft = R.incubateLeft(D, left)
-			a.inc = { t = sl.t, ends = now + newLeft, og = sl.og, fx = sl.fx, nst = sl.nst, rv = sl.rv, rvAt = sl.rvAt }
+			a.inc = { t = sl.t, ends = now + newLeft, dur = math.max(1, newLeft), og = sl.og, fx = sl.fx, nst = sl.nst, rv = sl.rv, rvAt = sl.rvAt } -- dur : jauge de la couveuse
 			a.cv = a.cv + 1
 			d.slots[pick] = false
 			ctx.refreshPad(s, pick)
@@ -48780,6 +49018,21 @@ function Activities.start(ctx)
 
 	---------------------------------------------------------------- Boucle (1 s)
 	local seen = {} -- [player] = true : arrivée traitée (récompense de boss en attente)
+	-- Refonte v3 (« Couveuse ? ») : aide COURTE la première fois que le propriétaire passe près de SA couveuse (mémorisée dans d.act.hlp : une
+	-- seule fois par joueur, même après reconnexion).
+	st.incHelp = function(s)
+		local a = act(s)
+		local i = plotIndex(s)
+		if a.hlp or not i or not R.unlocked(D, s.data.played) then -- pas avant le déblocage des activités (rien à y faire avant)
+			return
+		end
+		local x, z = incPos(i)
+		local root = ctx.getRoot(s.player)
+		if x and root and flatDist(root, x, z) <= D.INCUBATOR.helpRange then
+			a.hlp = true
+			ctx.notify(s.player, D.INCUBATOR.help, "claim", "oeuf_r1")
+		end
+	end
 	function api.step(now)
 		stepBoss(now)
 		for i in pairs(st.incModels) do
@@ -48787,6 +49040,7 @@ function Activities.start(ctx)
 		end
 		for p, s in pairs(sessions) do
 			if p.Parent then
+				pcall(st.incHelp, s)
 				if not seen[p] then
 					seen[p] = true
 					act(s)
@@ -48833,7 +49087,7 @@ function Activities.start(ctx)
 end
 
 return Activities
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX100"><Properties><string name="Name">PvpLive</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/PvpLive
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX101"><Properties><string name="Name">PvpLive</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/PvpLive
 -- LOT 14 : transport du classé en direct. Toutes les décisions sont dans ReplicatedStorage/Shared/Ranked (pur) ; ce module ne fait que
 -- les appliquer avec un RUNTIME INJECTÉ (tests : faux runtime de tests/lot14.luau ; jeu : PvpLive.robloxRuntime, MemoryStore + TeleportService).
 -- Aucun yield ici en dehors des appels au runtime ; chaque appel réseau est dans un pcall (une panne MemoryStore = un tour sans effet,
@@ -49529,7 +49783,7 @@ function PvpLive.robloxRuntime(Config, hooks)
 end
 
 return PvpLive
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX101"><Properties><string name="Name">Decor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Decor
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX102"><Properties><string name="Name">Decor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Decor
 -- Lot 8B-décor : pose des modèles Blender de DÉCOR DE CARTE (lots 15, 16, 17) avec repli procédural. Données : ReplicatedStorage/Shared/DecorData.
 --   Decor.plan(G, config, data, deps)          : plan PUR (aucun Instance) : positions, rotations, empreintes ; déterministe ; testé hors de Roblox.
 --   Decor.build(parent, G, config, deps)       : charge les modèles manquants (Assets.loadMany : lots parallèles, délai, un nouvel essai), pose chaque exemplaire
@@ -50124,9 +50378,11 @@ function Decor.plan(G, config, data, deps)
 
 	---------------------------------------------------------------- pose des familles dans l'ordre de priorité
 	local fams = data.families or {}
+	local retired = data.retired or {}
 	for fi, famName in ipairs(data.order or {}) do
 		local f = fams[famName]
-		if f and not isOff(config, famName) then
+		-- refonte v3 : une famille retirée peut garder sa place dans `order` (fi stable = graines de pose des familles suivantes inchangées)
+		if f and not isOff(config, famName) and not retired[famName] then
 			local z = f.zone
 			if z == "hall" then
 				anchorHall(famName, f)
@@ -50860,7 +51116,7 @@ function Decor.refresh(handle)
 end
 
 return Decor
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX102"><Properties><string name="Name">HouseDecor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HouseDecor   (lot 8B-meubles, NON INTÉGRÉ : voir roblox/HOUSEDECOR_INTEGRATION_NOTES.md)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX103"><Properties><string name="Name">HouseDecor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HouseDecor   (lot 8B-meubles, NON INTÉGRÉ : voir roblox/HOUSEDECOR_INTEGRATION_NOTES.md)
 -- Place le décor intérieur d'une maison selon son niveau (données : ReplicatedStorage/Shared/HouseDecorData).
 --   HouseDecor.apply(houseModel, level, config) -> rapport { placed, kept, removed, loaded, fallback, parts }
 --   * idempotent : rappeler apply avec le même niveau ne crée rien ; monter de niveau ajoute seulement le nouveau décor ;
@@ -51189,7 +51445,7 @@ function HouseDecor.clear(houseModel)
 end
 
 return HouseDecor
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX103"><Properties><string name="Name">TradeSys</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/TradeSys   (lot 21 : échanges entre joueurs, Jeu 3 / Chipe-Œufs)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX104"><Properties><string name="Name">TradeSys</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/TradeSys   (lot 21 : échanges entre joueurs, Jeu 3 / Chipe-Œufs)
 -- Partie SERVEUR des échanges : demandes, fenêtre à deux côtés, confirmations, transaction, journal d'audit. Les règles pures sont dans Shared/Trade (testées).
 -- Tout passe par UNE action client (« trade », table { op = ... }) que Main enregistre ; le serveur répond sur le RemoteEvent « Trade » (serveur -> client).
 -- Le client n'envoie que des intentions : userId visé, liste d'emplacements, pièces, version vue. Tout est revalidé ici (anti-rafale par joueur compris).
@@ -51710,7 +51966,7 @@ function TradeSys.new(deps)
 end
 
 return TradeSys
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX104"><Properties><string name="Name">Protections</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Protections (LOT 22 : protections de base achetables, en pièces et en Robux, quantités limitées)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX105"><Properties><string name="Name">Protections</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Protections (LOT 22 : protections de base achetables, en pièces et en Robux, quantités limitées)
 -- Règles pures : Shared/Defense ; données : Config.PROTECTIONS ; Main n'a qu'un bloc délimité « PROTECTIONS (lot 22) » (require, init, actions, livraison des reçus).
 -- Ce module :
 --   * valide CHAQUE achat (pièces : protBuy ; Robux : protRobux -> invite, puis livraison par ProcessReceipt via Protections.grant) et chaque entretien (protRepair) ;
@@ -52165,7 +52421,7 @@ function Protections.init(deps)
 end
 
 return Protections
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX105"><Properties><string name="Name">AntiTeleport</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/AntiTeleport
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX106"><Properties><string name="Name">AntiTeleport</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/AntiTeleport
 -- Règles PURES du contrôle de déplacement (aucun service Roblox) : appelées par fastTick (Main.server.lua, 4 fois par seconde) et testées par
 -- tests/antitp.luau. Le serveur compare la position du joueur à celle du tick précédent :
 --   - écart horizontal ou MONTÉE au-delà de la limite (vitesse autorisée x dt, avec marge) = anomalie ; trois anomalies rapprochées = recalage ;
@@ -52231,7 +52487,7 @@ function M.nextRoom(maxRoom, r)
 end
 
 return M
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX106"><Properties><string name="Name">Telemetry</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Telemetry
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX107"><Properties><string name="Name">Telemetry</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Telemetry
 -- LOT 9 : 12 métriques de rythme envoyées à AnalyticsService (Creator Hub > Analytics), SANS donnée personnelle (aucun nom, aucun identifiant
 -- en champ : AnalyticsService rattache lui-même l'événement au joueur). Tout appel est sous pcall ; service indisponible (Studio, panne) = rien.
 -- Débit : au plus 1 événement par seconde et par joueur (file de 16 par joueur, la plus ancienne jetée au-delà), vidée par Telemetry.step.
@@ -52457,7 +52713,7 @@ end
 
 return Telemetry
 ]]></ProtectedString></Properties></Item></Item>
-<Item class="StarterPlayer" referent="RBX135"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX134"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX108"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Client
+<Item class="StarterPlayer" referent="RBX137"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX136"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX109"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Client
 -- Interface 100 % générée par code (aucune image à importer).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -54533,6 +54789,12 @@ function render()
 				render()
 			end,
 		})
+		-- Retour Studio (refonte v3) : les voyages rapides de la carte sont retirés ; ce bouton est le SEUL raccourci restant (le serveur valide tout :
+		-- délai, combat, château, œuf porté ; destination = le spawn de ta base).
+		addRow({ icon = "🏡", title = "Retour à ma base", desc = "Te ramène devant ta base (pas avec un œuf porté, ni en combat).", btn = "Y aller", btnColor = COL.green, onClick = function()
+			hidePanel()
+			RAction:FireServer("toBase")
+		end })
 		if Config.Game.roleFor(game.PlaceId) == "game" then
 			addRow({ icon = "🏠", title = "Retour au hub", desc = "Quitte la partie (ta progression est sauvegardée) pour choisir une autre partie.", btn = "Partir", btnColor = COL.green, onClick = function()
 				RAction:FireServer("toHub")
@@ -56087,7 +56349,7 @@ RunService.RenderStepped:Connect(function(dt)
 			end
 			local cur = m:GetPivot()
 			if (cur.Position - target.Position).Magnitude > 40 then
-				m:PivotTo(target) -- après une téléportation (voyage rapide, retour à la base) : le pet suit aussitôt au lieu de traverser la carte
+				m:PivotTo(target) -- après une téléportation (retour à la base) : le pet suit aussitôt au lieu de traverser la carte
 			else
 				local nxt = cur:Lerp(target, 1 - math.exp(-8 * dt))
 				-- orientation vers la direction de marche du pet (sinon celle du propriétaire)
@@ -56555,7 +56817,7 @@ do
 					return
 				end
 				local i = Config.frontierZone(state.story.ch)
-				local tx, tz = Config.travelPoint(i)
+				local tx, tz = Config.compassPoint(i)
 				local look = cam.CFrame.LookVector
 				local a, dist = Config.compass(root.Position.X, root.Position.Z, look.X, look.Z, tx, tz)
 				arrow.Visible = dist > 45 and not objCard.Visible and not panelFrame.Visible -- refonte v3 : un seul bloc d'objectif à l'écran
@@ -56621,7 +56883,7 @@ do
 		end
 	end)
 end
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX109"><Properties><string name="Name">Animations</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Animations
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX110"><Properties><string name="Name">Animations</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Animations
 -- Animations locales (aucun coût réseau). Chaque animation est activable dans Config.Animations et exécutée par Easing.guard :
 -- sous pcall, et désactivée pour la session si elle lève une erreur. Les valeurs (courbes, phases, confettis) viennent du module
 -- pur Easing, testé hors de Roblox. Aucune animation n'est nécessaire au gameplay.
@@ -57352,7 +57614,7 @@ task.spawn(function()
 		end)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX110"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Cinematics
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX111"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Cinematics
 -- Cinématiques courtes, aux moments clés seulement : intro (la ferme, Mère Poule, les œufs, le but) et mini tutoriel au premier lancement,
 -- première zone débloquée, premier pet rare. Toutes skippables (bouton, Entrée, manette B), réglables dans Config.Cinematics, exécutées
 -- sous pcall (Easing.guard), et JAMAIS bloquantes : le joueur garde le contrôle de son personnage, le jeu continue, la caméra est
@@ -58302,7 +58564,7 @@ replay.Event:Connect(function(kind)
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX111"><Properties><string name="Name">Ambience</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/Ambience
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX112"><Properties><string name="Name">Ambience</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/Ambience
 -- Ambiance propre à chaque zone : en entrant dans un domaine (ou en revenant à l'arène), l'éclairage, l'atmosphère et la teinte de l'image
 -- glissent doucement vers les réglages de Config.LIGHTING (zone de lumière : Config.lightingZoneAt ; modification locale : n'affecte que ce joueur). Coupable avec
 -- Config.Animations.zoneAmbience. Une erreur désactive l'ambiance pour la session sans gêner le jeu.
@@ -58475,7 +58737,7 @@ task.spawn(function()
 		task.wait(0.5)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX112"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Culling
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX113"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Culling
 -- Masque les zones (territoires) éloignées du joueur : au-delà de Config.Culling.cullAt studs du bord d'une zone, ses Parts passent en transparence locale totale
 -- (LocalTransparencyModifier = 1) et ses lumières, particules, faisceaux, feux et étiquettes allumés sont coupés (retenus dans Culling.held) ; en dessous de showAt,
 -- seuls ceux-là sont rallumés (un effet éteint par le jeu ou par LightLod reste éteint). Rien n'est détruit ni
@@ -58565,7 +58827,7 @@ task.spawn(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX113"><Properties><string name="Name">LightLod</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/LightLod
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX114"><Properties><string name="Name">LightLod</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/LightLod
 -- Niveau de détail des effets (lot graphismes, budget mobile) : au plus Config.GRAPHICS.perf.maxPointLights PointLight de la carte sont allumées (les plus proches de la
 -- caméra, à moins de lightRange studs, choix de Graphics.selectLights) ; les émetteurs de particules, faisceaux, feux, fumées et étincelles au-delà de fxCullAt studs sont
 -- coupés et rallumés sous fxShowAt (hystérésis de Culling.decide). Rien n'est détruit ni déplacé ; seules les propriétés Enabled changent, et SEULEMENT pour les objets que ce
@@ -58711,7 +58973,7 @@ task.spawn(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX114"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection).
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX115"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection).
 -- Applique ReplicatedStorage/EggAura (pur, testé) : chaque œuf taggé « EggAura » par Builder.egg (tapis, portés, posés, nids) reçoit, s'il est parmi les plus
 -- proches de la caméra, un halo néon de la couleur de sa rareté (pulsation lente) ; un œuf protégé (attribut ShieldUntil dans le futur : bouclier de base ;
 -- attribut Guarded : nid surveillé par un gardien) reçoit en plus une bulle translucide. AUCUNE PointLight (budget de LightLod : <= 4 allumées).
@@ -58905,7 +59167,7 @@ conn = RunService.RenderStepped:Connect(function()
 		folder:Destroy()
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX115"><Properties><string name="Name">EnvAnim</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EnvAnim (lot 25 : environnement vivant ; P3-6 eau vivante, P3-8 animations d'environnement).
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX116"><Properties><string name="Name">EnvAnim</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EnvAnim (lot 25 : environnement vivant ; P3-6 eau vivante, P3-8 animations d'environnement).
 -- Hôte Roblox de ReplicatedStorage/EnvAnim (pur, testé) : lit et écrit les objets réels, rien d'autre. CLIENT seulement, rien n'est répliqué.
 --   * Décor : CFrame d'objets EXISTANTS (herbe GfxTuft, fleurs, feuillage Leaves, drapeaux, auvents, paille), rotation autour d'un pivot ;
 --     CFrame d'origine remise EXACTEMENT hors rayon, en pause (attribut EnvAnimOff sur workspace) et à l'arrêt. Aucune Part de carte ajoutée.
@@ -59364,7 +59626,7 @@ conn = RunService.Heartbeat:Connect(function(dt)
 		shutdown(err)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX116"><Properties><string name="Name">Tooltips</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Tooltips   (lot 24, G_SUIVI_DEMANDES P4-5)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX117"><Properties><string name="Name">Tooltips</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Tooltips   (lot 24, G_SUIVI_DEMANDES P4-5)
 -- INFOBULLES courtes et non intrusives : survol de la souris (après TooltipsData.HOVER_DELAY), APPUI LONG au toucher (TooltipsData.LONG_PRESS, l'action
 -- du bouton n'est alors pas déclenchée au relâchement) et sélection à la MANETTE. Explications : vendre, agrandir, protéger, ouvrir, combattre, et les
 -- boutons fixes du HUD (Nav_*). Règles et textes : module pur TooltipsData (testé hors de Roblox) ; icônes PNG publiées par le serveur (dossier Icons),
@@ -59594,7 +59856,7 @@ player:GetAttributeChangedSignal("CineActive"):Connect(function()
 		hide(nil)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX117"><Properties><string name="Name">PetGaze</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetGaze   (lot 26, G_SUIVI_DEMANDES P3-5 : les pets regardent le joueur proche)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX118"><Properties><string name="Name">PetGaze</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetGaze   (lot 26, G_SUIVI_DEMANDES P3-5 : les pets regardent le joueur proche)
 -- Hôte Roblox de ReplicatedStorage/PetGaze (pur, testé) : UNE seule boucle à Config.PET_GAZE.hz (<= 10 Hz) qui choisit les pets qui regardent le joueur
 -- local (pets de la base, balise Bob ; suiveurs À L'ARRÊT, balise Follower) dans un rayon de ~25 studs, les plus proches d'abord, au plus 12 (6 sur
 -- mobile ou qualité basse), et pose sur eux l'attribut LOCAL « GazeAt » (position du joueur). Le lacet lissé est appliqué par les boucles qui déplacent
@@ -59686,7 +59948,7 @@ task.spawn(function()
 		task.wait(director.cfg.dt)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX118"><Properties><string name="Name">ProtectionsUi</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/ProtectionsUi (LOT 22 : boutique des protections de la base)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX119"><Properties><string name="Name">ProtectionsUi</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/ProtectionsUi (LOT 22 : boutique des protections de la base)
 -- Ouverture : menu de la base (ligne « Protections de la base » de Client.client.lua, via l'événement local ReplicatedStorage.OpenProtections) ou invite locale
 -- « Protections » sur le comptoir de sécurité du marché (tag ProtShop ; REFONTE V3, le panneau de la base n'est plus qu'un état). AFFICHAGE SEULEMENT : l'état vient des attributs du joueur publiés
 -- par le serveur (Defense.view) ; chaque bouton envoie une intention (protBuy, protRobux, protRepair) que le serveur revalide entièrement.
@@ -60065,7 +60327,93 @@ for _, p in ipairs(CollectionService:GetTagged("ProtShop")) do
 	watchSign(p)
 end
 CollectionService:GetInstanceAddedSignal("ProtShop"):Connect(watchSign)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX119"><Properties><string name="Name">RevealFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/RevealFx
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX120"><Properties><string name="Name">ArenaEntry</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/ArenaEntry
+-- Retour Studio (refonte v3, « soucis au niveau de l'entrée de l'arène ») : le colisée Blender est posé sans collision ni requête (Assets.place) :
+-- la caméra de Roblox ne s'y accroche donc pas et pouvait se retrouver DANS ses murs (écran rempli de blanc). Ici, côté client seulement :
+--   * quand la caméra est dans l'entrée ou dans l'épaisseur des murs (Shared/ArenaGate.cameraFade, pur et testé), le colisée est estompé
+--     (LocalTransparencyModifier 0,7), puis rendu dès que la caméra en sort ;
+--   * les pièces non texturées du colisée plus claires que ArenaGate.MAX_LUMA (blanc pur) sont ramenées à une pierre claire (même teinte).
+-- Modification LOCALE seulement (rien n'est répliqué) ; 10 contrôles par seconde, écriture seulement au changement d'état. Aucune erreur ne sort (pcall).
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local AG = require(Shared:WaitForChild("ArenaGate"))
+
+local FADE = 0.7
+local A = Config.Map2 and Config.Map2.arena
+local S = { model = nil, parts = {}, faded = false }
+
+local function findModel()
+	local world = workspace:FindFirstChild("World")
+	local decor = world and world:FindFirstChild("BlenderDecor")
+	return decor and decor:FindFirstChild("Decor_arena_colosseum") or nil
+end
+
+local function soften(p)
+	pcall(function()
+		if p:IsA("MeshPart") and p.TextureID ~= "" then
+			return -- texture : la couleur n'est pas appliquée
+		end
+		local c = p.Color
+		local r, g, b = AG.soften(c.R * 255, c.G * 255, c.B * 255)
+		if math.abs(r - c.R * 255) > 0.5 or math.abs(g - c.G * 255) > 0.5 then
+			p.Color = Color3.fromRGB(r, g, b)
+		end
+	end)
+end
+
+local function refreshModel()
+	local m = findModel()
+	if m == S.model then
+		return
+	end
+	S.model, S.parts, S.faded = m, {}, false
+	if not m then
+		return
+	end
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") then
+			S.parts[#S.parts + 1] = d
+			soften(d)
+		end
+	end
+end
+
+local function apply(fade)
+	S.faded = fade
+	local v = fade and FADE or 0
+	for _, p in ipairs(S.parts) do
+		pcall(function()
+			p.LocalTransparencyModifier = v
+		end)
+	end
+end
+
+if A then
+	task.spawn(function()
+		local n = 0
+		while true do
+			task.wait(0.1)
+			pcall(function()
+				n = n + 1
+				if n % 20 == 1 then
+					refreshModel() -- le décor Blender arrive après le démarrage (et peut être reconstruit)
+				end
+				local cam = workspace.CurrentCamera
+				if not (cam and S.model) then
+					return
+				end
+				local p = cam.CFrame.Position
+				local want = AG.cameraFade(A, p.X, p.Y, p.Z)
+				if want ~= S.faded then
+					apply(want)
+				end
+			end)
+		end
+	end)
+end
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX121"><Properties><string name="Name">RevealFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/RevealFx
 -- Effet de révélation d'un œuf, 100 % dessiné par le code (Frames, UIGradient, UIStroke, UICorner, TweenService) : étoile lumineuse centrale
 -- colorée selon la rareté, halo, rayons qui tournent, anneaux qui s'étendent, étincelles, libellé « ŒUF SECRET ». Aucun asset externe.
 -- Le style (nombre de rayons, d'anneaux, de particules) vient de Reveal.style : l'option mobile le réduit. Aucune erreur ne sort d'ici.
@@ -60180,7 +60528,7 @@ function RevealFx.play(parent, style, center)
 end
 
 return RevealFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX120"><Properties><string name="Name">SlotFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/SlotFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX122"><Properties><string name="Name">SlotFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/SlotFx
 -- Écran de tirage « machine à sous » (rareté / taille / mutation) avant la révélation d'un œuf : 3 colonnes qui défilent comme des rouleaux, ralentissent et
 -- s'arrêtent une à une (secousse et étincelles à chaque arrêt), bannière « SECRET ! » sur un tirage secret, phénix lumineux avec cercle runique dès le
 -- palier Légendaire. 100 % dessiné par le code ; le plan (positions, arrêts) vient de Reveal.slotPlan et le résultat affiché est TOUJOURS le tirage réel.
@@ -60369,7 +60717,7 @@ function SlotFx.play(parent, plan, cell, opts)
 end
 
 return SlotFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX121"><Properties><string name="Name">BattleUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX123"><Properties><string name="Name">BattleUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleUi
 -- Arène des pets (PvE) : écran d'équipe (3 pets de la collection, type affiché), choix de l'étage de la tour, écran de combat (barres de PV, icônes de type,
 -- flèche d'avantage, journal court, minuteur de tour), écran de résultat avec récompenses. 100 % code. Le client N'ENVOIE QU'UNE INTENTION par tour
 -- (« attack », « skill », « swapN ») : tout le résultat vient du serveur (événements rejoués ici). Aucune erreur ne sort d'ici.
@@ -61623,7 +61971,7 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 end
 
 return BattleUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX122"><Properties><string name="Name">BattleIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleIntro   (lot 10, B.4)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX124"><Properties><string name="Name">BattleIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleIntro   (lot 10, B.4)
 -- Intro de combat, 3 s au maximum, passable (tap après 1 s) : deux bandeaux glissent depuis les bords (joueur à gauche, adversaire à droite) avec portrait, nom, ligue,
 -- trophées, ratio « 124 V / 37 D (77 %) » et 3 vignettes de pets (type + compteur de rareté) ; « VS » qui frappe (échelle 2 -> 1, secousse 0,3 s, son « fanfare » à 0,5) ;
 -- flèche d'avantage de type ; décompte 3-2-1 si demandé. 100 % code. Le plan vient de ReplicatedStorage/IntroPlan (pur). Rien ne s'exécute à l'import, aucun require.
@@ -61850,7 +62198,7 @@ function BattleIntro.play(parent, plan, opts)
 end
 
 return BattleIntro
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX123"><Properties><string name="Name">BattleScene</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleScene   (refonte de la présentation du combat, vue face à face)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX125"><Properties><string name="Name">BattleScene</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleScene   (refonte de la présentation du combat, vue face à face)
 -- Construit l'écran de combat : une scène 3D dans un ViewportFrame (fond de ciel, sol de sable ou d'herbe, décor en arc, deux socles circulaires lumineux, une créature
 -- par camp : copie du modèle Blender du pet publiée par le serveur dans ReplicatedStorage.PetModels si elle tient dans le budget, sinon créature procédurale ;
 -- caméra fixe en léger angle), la carte de l'adversaire (haut à droite : nom, niveau, barre de PV verte, points d'état de l'équipe), la carte du
@@ -63503,7 +63851,7 @@ function BattleScene.create(o)
 end
 
 return BattleScene
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX124"><Properties><string name="Name">HatchFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HatchFx   (lot 10, B.3)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX126"><Properties><string name="Name">HatchFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HatchFx   (lot 10, B.3)
 -- Exécute le plan d'éclosion calculé par ReplicatedStorage/HatchPlan (10 animations, une par rareté). 100 % dessiné par le code : Frames, TextLabels, UICorner,
 -- UIGradient, UIStroke, TweenService, plus un ColorCorrectionEffect temporaire (teinte / désaturation) et le champ de vision de la caméra (zoom). Aucun asset.
 -- Tout est sous pcall ; durée <= 8 s ; l'œuf, la caméra et l'interface sont TOUJOURS restitués (fin normale, passage par un tap, erreur, ou chien de garde à durée + 0,6 s).
@@ -64263,7 +64611,7 @@ function HatchFx.play(parent, plan, opts)
 end
 
 return HatchFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX125"><Properties><string name="Name">Hatch3D</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/Hatch3D   (éclosion 3D)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX127"><Properties><string name="Name">Hatch3D</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/Hatch3D   (éclosion 3D)
 -- Scène d'éclosion 3D INDÉPENDANTE du monde : un ViewportFrame plein écran (sa propre caméra, son propre éclairage Ambient / LightColor / LightDirection),
 -- un socle 3D, un fond en dégradé aux couleurs de la rareté. Rien n'est posé dans workspace : ni brouillard, ni streaming, ni décor ne peuvent la gêner.
 -- Déroulé et nombres : ReplicatedStorage/Shared/Hatch3DPlan (pur, testé) ; animation du pet : ReplicatedStorage/Shared/PetAnim (Hatch puis Happy).
@@ -65185,7 +65533,7 @@ function Hatch3D.new(deps)
 end
 
 return Hatch3D
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX126"><Properties><string name="Name">PetAnimWorld</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetAnimWorld   (éclosion 3D + animations)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX128"><Properties><string name="Name">PetAnimWorld</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetAnimWorld   (éclosion 3D + animations)
 -- Anime PAR PIÈCE les pets Blender posés dans le monde (tag « Bob », hors pets procéduraux « PetFace » qui ont déjà leur visage animé) avec
 -- ReplicatedStorage/Shared/PetAnim en mode « cframe » : les pièces ancrées par le serveur sont déplacées localement (racine.CFrame * repos * pose),
 -- rien n'est répliqué, aucun coût réseau. État par pet : PetAnim.worldState (Hatch puis Happy juste après l'éclosion, Walk s'il se déplace, Sleep la nuit,
@@ -65337,7 +65685,7 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX127"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TypeFx   (lot 10, B.6)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX129"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TypeFx   (lot 10, B.6)
 -- Effets d'attaque par type (Feu, Eau, Plante, Glace, Foudre, Terre, Ciel, Ombre, Lumière) pour l'écran de combat : attaque de base (0,5 s) et spécial (1,2 s, cercle runique sous
 -- l'attaquant + secousse 0,4 s), plus le texte d'efficacité flottant. 100 % dessiné par le code (Frames, TextLabels, UICorner, UIGradient, UIStroke, TweenService), aucun asset.
 -- Les DONNÉES viennent de ReplicatedStorage/TypeFx (table DATA, exposée plus tard comme Config.TYPE_FX) et sont PASSÉES en paramètre : ce module n'a aucun require et
@@ -65739,7 +66087,7 @@ function TypeFx.floatText(parent, text, rgb, x, y)
 end
 
 return TypeFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX128"><Properties><string name="Name">BaseUpgradeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayer/StarterPlayerScripts/BaseUpgradeFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX130"><Properties><string name="Name">BaseUpgradeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayer/StarterPlayerScripts/BaseUpgradeFx
 -- Montée de niveau de la maison (REFONTE lot 5, D.4), côté client : échafaudage de bois (Parts temporaires locales), nuage de poussière + onde (VfxKit),
 -- l'ancienne maison s'enfonce, la nouvelle monte avec squash & stretch. Le calendrier vient du module pur Upgrade (4,5 s) ; la bannière, la fanfare et les
 -- confettis viennent de la notification serveur « levelup » (au début de la fête). Le serveur garde la nouvelle maison sous le sol puis la remet en place
@@ -66022,7 +66370,7 @@ function BaseUpgradeFx.start(env)
 end
 
 return BaseUpgradeFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX129"><Properties><string name="Name">HenUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HenUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX131"><Properties><string name="Name">HenUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HenUi
 -- REFONTE lot 6 : interface de l'énigme de la Mère Poule. Tout est local au joueur et sous pcall ; le serveur reste autoritaire (le client n'envoie que
 -- des intentions : « henGo », « henExplain », « henHint », « henReplay »).
 --  - bulle de dialogue en bas (texte écrit à Config.HEN.bubbleCps caractères/s, « Suivant », boutons selon le contexte, passable) ;
@@ -66496,7 +66844,7 @@ function HenUi.start(ctx)
 end
 
 return HenUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX130"><Properties><string name="Name">EvolveUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/EvolveUi   (écran « ✨ Évoluer » des pets)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX132"><Properties><string name="Name">EvolveUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/EvolveUi   (écran « ✨ Évoluer » des pets)
 -- Construit l'écran d'évolution : bouton ✨ à droite, panneau avec la liste des pets de la base (prêt / doublons manquants / interdit / forme 2), détail du pet choisi
 -- (gains de revenu et de force, les 3 doublons que le SERVEUR sacrifiera), confirmation en DEUX appuis (« Évoluer » puis « Confirmer », la 2e étape expire en 4 s),
 -- retour visuel de 1 s au plus. TOUTE la logique (états, textes, disposition) vient du module pur EvolveLayout (testé) ; ici : uniquement des instances.
@@ -66918,7 +67266,7 @@ function EvolveUi.start(ctx)
 end
 
 return EvolveUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX131"><Properties><string name="Name">TradeUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TradeUi   (lot 21 : échanges entre joueurs)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX133"><Properties><string name="Name">TradeUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TradeUi   (lot 21 : échanges entre joueurs)
 -- Interface client des échanges : liste des joueurs proches (bouton du menu Plus), invitation reçue (Accepter / Refuser), fenêtre à deux côtés « Ton offre » /
 -- « Son offre » avec ton inventaire (touche un pet ou un œuf pour l'ajouter ou le retirer), pièces facultatives, bouton Confirmer bloqué quelques secondes après
 -- chaque modification (anti « bait and switch »), état « Prêt » des deux côtés. Icônes PNG (IconKeys) ; sans icône publiée : pastille de couleur de rareté
@@ -67363,7 +67711,7 @@ function TradeUi.start(ctx)
 end
 
 return TradeUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX132"><Properties><string name="Name">ActivitiesUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/ActivitiesUi   (LOT 23 : panneau « Activités », barre du boss, carte au trésor)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX134"><Properties><string name="Name">ActivitiesUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/ActivitiesUi   (LOT 23 : panneau « Activités », barre du boss, carte au trésor)
 -- AFFICHAGE SEULEMENT : le serveur (ServerScriptService/Activities) envoie un instantané par le remote « Act » ; ici on le montre et on n'envoie que
 -- l'action « act » ({ k = "hit" | "inc" | "dig" | "snap" }), que le serveur revalide entièrement (phase, distance, délai, plafonds).
 -- Carte au trésor : UNE ligne d'objectif (haut de l'écran) + un marqueur doré LOCAL sur la zone ; quand le serveur envoie `dig` (joueur tout près),
@@ -67735,9 +68083,27 @@ function ActivitiesUi.start(o)
 				local lbl = base:FindFirstChild("ActLabel")
 				local sub = lbl and lbl:FindFirstChild("Sub")
 				local tier = base:GetAttribute("IncTier")
-				local txt = sub and R.incText(state, tier ~= nil and tierName(tier) or nil, base:GetAttribute("IncEnds"), now)
+				local ends = base:GetAttribute("IncEnds")
+				local txt = sub and R.incText(state, tier ~= nil and tierName(tier) or nil, ends, now)
 				if txt and sub.Text ~= txt then
 					sub.Text = txt
+				end
+				-- refonte v3 (« Couveuse ? ») : jauge d'avancement et pastille « prêt » animées ici (R.incView, pur) ; modification LOCALE seulement
+				local v = R.incView and R.incView(nil, state, ends, now, base:GetAttribute("IncDur"))
+				local bar = lbl and lbl:FindFirstChild("Bar")
+				local fill = bar and bar:FindFirstChild("Fill")
+				local badge = lbl and lbl:FindFirstChild("Badge")
+				if v and bar and fill then
+					local show = v.frac ~= nil and v.phase ~= "empty"
+					if bar.Visible ~= show then
+						bar.Visible = show
+					end
+					if show then
+						fill.Size = UDim2.fromScale(v.frac, 1)
+					end
+				end
+				if v and badge and badge.Visible ~= v.badge then
+					badge.Visible = v.badge
 				end
 			end
 		end
@@ -67785,7 +68151,7 @@ function ActivitiesUi.start(o)
 end
 
 return ActivitiesUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX133"><Properties><string name="Name">CoinIcon</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CoinIcon
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX135"><Properties><string name="Name">CoinIcon</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CoinIcon
 -- Icônes de richesse dessinées par le code (Frames, UICorner, UIStroke, UIGradient) : 1 pièce, petite pile, grosse pile, coffre.
 -- Aucune image ni identifiant. Retourne le conteneur ; aucune erreur ne sort d'ici (pcall) : nil si la construction échoue.
 local CoinIcon = {}

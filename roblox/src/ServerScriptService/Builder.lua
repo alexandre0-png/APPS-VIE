@@ -1037,10 +1037,10 @@ function Builder.dressCastle(assets)
 	return n
 end
 
--- VAGUE 1 : contrôle serveur de sécurité après la pose : toute étiquette (BillboardGui), tout drapeau ou panneau des voyages rapides, de l'arène,
+-- VAGUE 1 : contrôle serveur de sécurité après la pose : toute étiquette (BillboardGui), tout drapeau ou panneau de l'arène,
 -- des territoires et du décor dont la hauteur MONDIALE est sous le sol local + 1 est relevé au-dessus du sol (MapGeo.raiseAbove, pur et testé).
 -- Étiquette : adornee.Position.Y + StudsOffsetWorldSpace.Y ; pièce : haut de la pièce. Retourne le nombre de corrections (journalisées).
-Builder.SAFETY_NAMES = { TravelPad = true, TravelArch = true, ArenaSign = true, Sign = true, Flag = true, DifficultySign = true, DifficultyBoard = true, KeepFlag = true, DecorFlag = true }
+Builder.SAFETY_NAMES = { ArenaSign = true, ArenaBoard = true, Sign = true, Flag = true, DifficultySign = true, DifficultyBoard = true, KeepFlag = true, DecorFlag = true }
 function Builder.groundSafety(root)
 	local fixed = 0
 	pcall(function()
@@ -1059,11 +1059,8 @@ function Builder.groundSafety(root)
 				end
 			elseif d:IsA("BasePart") and Builder.SAFETY_NAMES[d.Name] then
 				local top = d.Position.Y + d.Size.Y / 2
-				if d.Name == "TravelPad" then
-					top = d.Position.Y + 0.15 -- cylindre couché : épaisseur 0,3
-				end
 				local gy = G.groundY(d.Position.X, d.Position.Z)
-				local _, dy = MapGeoMod.raiseAbove(top, gy, d.Name == "TravelPad" and 0.3 or 1)
+				local _, dy = MapGeoMod.raiseAbove(top, gy, 1)
 				if dy > 0 then
 					d.CFrame = d.CFrame + Vector3.new(0, dy, 0)
 					fixed = fixed + 1
@@ -2896,7 +2893,7 @@ local function liftFolder(folder, dy)
 	end
 end
 
--- Retourne { plots, nests, treadmill, guards, treadmillContains, fastTravel, partCount, ... }
+-- Retourne { plots, nests, treadmill, guards, treadmillContains, partCount, ... }
 -- REFONTE (lot 2) : carte Config.Map2 (700 x 500) : place du marché au centre, 5 bases tournées vers la place, territoires de Config.TERR,
 -- château sur plateau au nord-est, arène au sud-ouest, lacs, rivières en polylignes. Géométrie dérivée : MapGeo.
 function Builder.build()
@@ -3191,51 +3188,8 @@ function Builder.build()
 		return Scenery.secrets(sceneryHelpers, world, Config)
 	end)
 
-	-- Voyage rapide (Config.TRAVEL2) : 4 portails sur la rose des portails, un pad de retour vers la place près de chaque arrivée, une arche
-	-- « Retour à la base » par base sur la place (prompt serveur, tag « FastTravel », attribut Dest ; le serveur valide tout)
-	result.fastTravel = {}
-	do
-		local folder = Instance.new("Folder")
-		folder.Name = "FastTravel"
-		folder.Parent = world
-		local function pad(x, z, dest, label, color, arch)
-			local gy = G.groundY(x, z) -- VAGUE 1 : posé sur le sol LOCAL (colline, plateau), plus à une hauteur fixe
-			local p = part({ Name = "TravelPad", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 7, 7), CFrame = CFrame.new(x, gy + 0.55, z) * CFrame.Angles(0, 0, math.pi / 2), Color = color, Material = Enum.Material.SmoothPlastic, Transparency = 0.25, CanCollide = false }, folder)
-			part({ Name = "TravelRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 8.4, 8.4), CFrame = CFrame.new(x, gy + 0.52, z) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(255, 255, 255), Material = Enum.Material.SmoothPlastic, Transparency = 0.5, CanCollide = false }, folder)
-			if arch then -- arche : deux piliers et un linteau (on passe dessous) ; REFONTE V3 : tournée vers le centre de la place (on la traverse en
-				-- suivant la route pour une arche de base, en allant vers le centre pour un portail)
-				local rx, rz = x - M2.plaza.x, z - M2.plaza.z
-				local rl = math.sqrt(rx * rx + rz * rz)
-				local look = rl > 1e-3 and Vector3.new(x - rx / rl, gy, z - rz / rl) or Vector3.new(x, gy, z - 1)
-				local acf = CFrame.lookAt(Vector3.new(x, gy, z), look)
-				for _, sx in ipairs({ -4, 4 }) do
-					part({ Name = "TravelArch", Size = Vector3.new(1, 9, 1), CFrame = acf * CFrame.new(sx, 4.5, 0), Color = color:Lerp(Color3.fromRGB(80, 70, 60), 0.4), Material = Enum.Material.Slate }, folder)
-				end
-				part({ Name = "TravelArch", Size = Vector3.new(9.6, 1.2, 1.2), CFrame = acf * CFrame.new(0, 9.4, 0), Color = color, Material = Enum.Material.Neon, CanCollide = false }, folder)
-			end
-			sign(p, label, color:Lerp(Color3.new(1, 1, 1), 0.4), arch and 11 or 4.5, 190)
-			local pr = Instance.new("ProximityPrompt")
-			pr.ActionText = dest < 0 and "Rentrer à la base" or "Voyage rapide"
-			pr.ObjectText = label
-			pr.HoldDuration = 0.6
-			pr.MaxActivationDistance = 8
-			pr.RequiresLineOfSight = false
-			pr:SetAttribute("Dest", dest)
-			pr.Parent = p
-			CollectionService:AddTag(pr, "FastTravel")
-			result.fastTravel[#result.fastTravel + 1] = { prompt = pr, dest = dest, pos = Vector3.new(x, gy + 0.3, z) }
-		end
-		local cols = { Color3.fromRGB(255, 130, 90), Color3.fromRGB(170, 120, 230), Color3.fromRGB(110, 200, 120), Color3.fromRGB(90, 190, 255) }
-		for k, pt in ipairs(G.portals) do
-			pad(pt.pad.x, pt.pad.z, k, "🌀 " .. pt.name .. (pt.chapter > 0 and ("\n🔒 chapitre " .. pt.chapter) or ""), cols[(k - 1) % #cols + 1], true)
-			pad(pt.back.x, pt.back.z, 0, "🌀 Place du marché", Color3.fromRGB(255, 214, 120), false)
-		end
-		for i, a in ipairs(G.homeArches) do
-			if i <= N then
-				pad(a.x, a.z, -i, "🏠 Retour à la base " .. i, PLOT_COLORS[(i - 1) % #PLOT_COLORS + 1], true)
-			end
-		end
-	end
+	-- Retour Studio (refonte v3) : plus de voyages rapides (portails de la rose, tapis de retour, arches « Retour à la base ») ; tout se rejoint à
+	-- pied par les routes, et le menu Plus garde un bouton « Retour à ma base » (Main : actions.toBase, validé par le serveur).
 
 	-- Pièges des territoires (REFONTE lot 4) : le plan vient de Traps.layout (pur, dérivé de Config.TERR) ; < 40 Parts au total. Le serveur (Main) les anime.
 	result.traps = { layouts = {}, lights = {}, plates = {}, gate = nil, parts = 0 }

@@ -362,15 +362,13 @@ return function(env)
 	end)())
 
 	---------------------------------------------------------------- Ajouts du coordinateur : arche de l'arène, pets v2 pilotes (désactivés)
-	suite("Modèles texturés : arche de l'arène (porte lisible, accès inchangé) et pets v2 pilotes non branchés")
+	suite("Modèles texturés : arche de l'arène (données gardées, plus posée) et pets v2 pilotes non branchés")
 	T.gate = Data.families.arena_gate
 	check("arena_gate 138412124783112 : ancre « arenaGate », 18 de haut (agrandie : porte lisible), Pancarte texte, aucun collider (accès inchangé), Lanterne en Neon", T.gate and T.gate.id == 138412124783112
 		and T.gate.zone == "arenaGate" and T.gate.height == 18 and T.gate.plaque.part == "Pancarte" and AM.COLLIDER_KIND.arena_gate == nil and Config.Assets.neonParts.Lanterne == true)
-	T.gs = T.plan.byFam.arena_gate and T.plan.byFam.arena_gate[1]
 	T.AR = Config.Map2.arena
-	check("Arche posée sur le bord de l'arène, du côté de l'entrée (à moins de 2 studs du rayon, plus proche de l'entrée que du centre)", T.gs ~= nil
-		and math.abs(math.sqrt((T.gs.x - T.AR.x) ^ 2 + (T.gs.z - T.AR.z) ^ 2) - T.AR.r) < 2
-		and math.sqrt((T.gs.x - T.AR.entry.x) ^ 2 + (T.gs.z - T.AR.entry.z) ^ 2) < math.sqrt((T.gs.x - T.AR.x) ^ 2 + (T.gs.z - T.AR.z) ^ 2))
+	check("Refonte v3 : arche Blender arena_gate RETIRÉE de la pose (DecorData.retired : la caméra passait dans ce mur blanc) ; plus aucun exemplaire dans le plan",
+		T.plan.byFam.arena_gate == nil and type(Data.retired.arena_gate) == "string")
 	-- bestiaire v2 : les 3 pilotes sont remplacés par les 91 modèles (Bestiary.ASSET_IDS_V2, testés dans tests/bestiaire_v2.luau) ; Config seul : table vide
 	check("Pets v2 : Config.Assets.petsV2 désactivé (petsV2Enabled = false), pilotes remplacés par le bestiaire v2, pets actuels inchangés", Config.Assets.petsV2Enabled == false
 		and type(Config.Assets.petsV2) == "table" and Config.Assets.petsV2.mouton == nil and Config.Assets.pets[1] == 122665615732907)

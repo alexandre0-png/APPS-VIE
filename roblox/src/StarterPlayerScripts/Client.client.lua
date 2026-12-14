@@ -2074,6 +2074,12 @@ function render()
 				render()
 			end,
 		})
+		-- Retour Studio (refonte v3) : les voyages rapides de la carte sont retirés ; ce bouton est le SEUL raccourci restant (le serveur valide tout :
+		-- délai, combat, château, œuf porté ; destination = le spawn de ta base).
+		addRow({ icon = "🏡", title = "Retour à ma base", desc = "Te ramène devant ta base (pas avec un œuf porté, ni en combat).", btn = "Y aller", btnColor = COL.green, onClick = function()
+			hidePanel()
+			RAction:FireServer("toBase")
+		end })
 		if Config.Game.roleFor(game.PlaceId) == "game" then
 			addRow({ icon = "🏠", title = "Retour au hub", desc = "Quitte la partie (ta progression est sauvegardée) pour choisir une autre partie.", btn = "Partir", btnColor = COL.green, onClick = function()
 				RAction:FireServer("toHub")
@@ -3628,7 +3634,7 @@ RunService.RenderStepped:Connect(function(dt)
 			end
 			local cur = m:GetPivot()
 			if (cur.Position - target.Position).Magnitude > 40 then
-				m:PivotTo(target) -- après une téléportation (voyage rapide, retour à la base) : le pet suit aussitôt au lieu de traverser la carte
+				m:PivotTo(target) -- après une téléportation (retour à la base) : le pet suit aussitôt au lieu de traverser la carte
 			else
 				local nxt = cur:Lerp(target, 1 - math.exp(-8 * dt))
 				-- orientation vers la direction de marche du pet (sinon celle du propriétaire)
@@ -4096,7 +4102,7 @@ do
 					return
 				end
 				local i = Config.frontierZone(state.story.ch)
-				local tx, tz = Config.travelPoint(i)
+				local tx, tz = Config.compassPoint(i)
 				local look = cam.CFrame.LookVector
 				local a, dist = Config.compass(root.Position.X, root.Position.Z, look.X, look.Z, tx, tz)
 				arrow.Visible = dist > 45 and not objCard.Visible and not panelFrame.Visible -- refonte v3 : un seul bloc d'objectif à l'écran
