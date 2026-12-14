@@ -124,7 +124,7 @@ Assets.GUARD = {
 	minFactor = 0.2, -- réduction nécessaire plus forte que x 0,2 : modèle refusé (repli procédural) plutôt que réduit à une miette
 	maxRatio = 200, -- fitSpan : on accepte de 1/200 à 200 fois la taille attendue (FBX en centimètres = x 100), puis on remet à l'échelle
 	petSpanRatio = 3, -- pet : plus grande arête horizontale <= 3 x sa hauteur cible (serpents, ailes déployées)...
-	petSpanCapK = 2, -- ... et <= 2 x le plafond de hauteur de l'espèce (Config.petHeightCap : 3,4 -> 6,8 studs au plus, joueur = 5)
+	petSpanCapK = 1.3, -- ... et <= 1,3 x le plafond de hauteur (lot taille 2, = Config.PET_CEILING.spanK : 3,4 -> 4,42 studs au plus, joueur = 5 ; avant 2 x)
 	heightModeSpan = 8, -- pose par hauteur (Assets.place, Builder.setModel) : emprise <= 8 x la hauteur visée (massif de fleurs livré : 4,2)
 	spanModeHeight = 4, -- pose par longueur : hauteur <= 4 x la longueur visée
 }
@@ -234,7 +234,7 @@ function Assets.clampModel(model, lim, measure)
 end
 
 -- Plafonds d'un pet de hauteur cible h (studs) et de plafond cap (espèce, rareté, contexte) : hauteur <= max(cap, h) (lot taille : plus de marge de 10 %,
--- le plafond est ABSOLU) ; emprise <= min(3 h, 2 cap). Pur, testé.
+-- le plafond est ABSOLU) ; emprise (largeur / profondeur) <= min(3 h, 1,3 cap) (lot taille 2 : grenouille, tortue, éléphant). Pur, testé.
 function Assets.petLimits(h, cap)
 	local G = Assets.GUARD
 	local hh = (finite(h) and h > 0) and h or 2

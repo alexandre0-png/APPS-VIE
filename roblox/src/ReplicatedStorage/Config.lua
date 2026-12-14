@@ -1278,19 +1278,25 @@ Config.PET_HEIGHT_CAP = {
 	["Baleine des étoiles"] = 3.2, ["Dragon squelette"] = 3.2, ["Minotaure"] = 3.2, ["Yéti"] = 3.2, ["Cerbère"] = 3.2, ["Manticore"] = 3.2,
 }
 -- LOT TAILLE (retour Studio « pets beaucoup trop grands ») : plafonds ABSOLUS par contexte, en studs, joueur R15 = 5. Source unique :
---   base   : pets posés (maison, Parc des pets, salon du Château) : 2,7 (Commun, 54 %) -> 3,4 (Mythique et au-delà, 68 %), jamais > 3,5 (70 %) ;
---   world  : tout pet visible dans le monde (suiveur, forme 2 comprise) : 2,7 (Commun) -> 4 (80 %, Mythique et au-delà) ;
---   follower : suiveur = followerK x la hauteur posée, puis plafond `world`.
+--   base   : pets posés (maison, Parc des pets, salon du Château) : 2,5 (Commun, 50 %) -> 3,4 (Mythique et au-delà, 68 %), jamais > 3,5 (70 %) ;
+--   world  : pet posé ailleurs dans le monde (zone, enclos, galerie) : mêmes plafonds que « base » (lot taille 2 : avant 2,7 -> 4) ;
+--   follower : suiveur = followerK x la hauteur posée, puis plafond 2,0 (Commun, 40 %) -> 3,0 (60 %, Mythique et au-delà) (lot taille 2 : avant 2,7 -> 4).
+-- LOT TAILLE 2 (retour Studio « animaux trop gros », grenouille géante) : LARGEUR / PROFONDEUR (plus grande arête horizontale) <= spanK (1,3) x le
+-- plafond de hauteur du contexte (Config.petSpanCeiling) : la hauteur seule ne suffit pas pour les pets plats et larges (tortue, grenouille, éléphant).
 -- Combat, éclosion et vitrines (ViewportFrame, cadrés par leur caméra) gardent leurs propres règles (BattleLayout, Hatch3DPlan).
-Config.PET_CEILING = { player = 5, low = 2.7, high = 3.4, highTier = 6, baseMax = 3.5, worldHigh = 4, followerK = 0.45 }
+Config.PET_CEILING = { player = 5, low = 2.5, high = 3.4, highTier = 6, baseMax = 3.5, followerLow = 2, followerHigh = 3, followerK = 0.45, spanK = 1.3 }
 function Config.petCeiling(ctx, tier)
 	local C = Config.PET_CEILING
 	local t = (type(tier) == "number" and tier == tier) and tier or 1
 	local k = math.min(math.max((t - 1) / math.max(C.highTier - 1, 1), 0), 1)
-	if ctx == "world" or ctx == "follower" then
-		return C.low + (C.worldHigh - C.low) * k
+	if ctx == "follower" then
+		return C.followerLow + (C.followerHigh - C.followerLow) * k
 	end
 	return math.min(C.low + (C.high - C.low) * k, C.baseMax)
+end
+-- LOT TAILLE 2 : plafond de LARGEUR / PROFONDEUR (studs) d'un pet dans un contexte = spanK x plafond de hauteur. Pur, testé.
+function Config.petSpanCeiling(ctx, tier)
+	return Config.PET_CEILING.spanK * Config.petCeiling(ctx, tier)
 end
 
 function Config.petHeightCap(petIdx, tier)
@@ -1298,7 +1304,7 @@ function Config.petHeightCap(petIdx, tier)
 	local def = type(petIdx) == "number" and Config.PETS[petIdx] or nil
 	local c = def and Config.PET_HEIGHT_CAP[def.name] or H.petHard
 	local t = tier or (def and def.tier) or nil
-	if t then -- lot taille : plafond de la rareté (Commun 2,7 ... Mythique et au-delà 3,4)
+	if t then -- lot taille : plafond de la rareté (Commun 2,5 ... Mythique et au-delà 3,4)
 		c = math.min(c, Config.petCeiling("base", t))
 	end
 	return math.min(c, H.petHard)
@@ -1355,6 +1361,16 @@ function Config.petHeight(ctx, petIdx, sizeScale, form)
 		h = h * Config.PET_CEILING.followerK
 	end
 	return math.min(h, Config.petCeiling(ctx, tier))
+end
+
+-- LOT TAILLE 2 : diagnostic Studio (ServerScriptService/DebugTaille, jamais hors Studio) : UNE ligne par pet suiveur chargé, pour les maxLines premiers,
+-- « [Taille] <espèce> h=<hauteur> l=<largeur> ctx=<contexte> » (attributs WorldHeight / WorldSpan / SizeCtx posés par Builder). enabled = false : muet.
+Config.SIZE_DIAG = { enabled = true, maxLines = 6 }
+function Config.sizeDiagLine(species, h, span, ctx)
+	local function num(v)
+		return (type(v) == "number" and v == v) and string.format("%.2f", v) or "?"
+	end
+	return string.format("[Taille] %s h=%s l=%s ctx=%s", tostring(species or "?"), num(h), num(span), tostring(ctx or "?"))
 end
 
 -- Protection de l'œuf de rareté `tier` : Commun = nid à barrière, Rare/Épique = dôme de verre, Légendaire = cage, Mythique/Cosmique = cristaux.
@@ -2674,6 +2690,18 @@ Config.CAROUSEL = { x = 0, z = 0, ringR = 8, platformR = 12.5, degPerSec = 16, r
 Config.WELCOME = { delay = 20, maxHatched = 5 }
 -- Portage : vitesse selon la rareté de l'œuf porté (produit pour plusieurs œufs, plancher 0,70).
 Config.CARRY = { weight = { 1, 1, 1, 0.95, 0.9, 0.85, 0.8, 0.78, 0.78, 0.75 }, floor = 0.7, beamTier = 5, beamRange = 120 }
+-- LOT TAILLE 2 (retour Studio : l'œuf porté masquait la vue) : œuf porté de `height` studs (coque ; modèle entier <= maxH x maxW), tenu `gap` studs
+-- au-dessus du HAUT de la tête, œufs suivants empilés tous les `stack` studs ; sans tête : `rootToHeadTop` studs au-dessus du centre du HumanoidRootPart.
+-- Aucune PointLight, aucun détail procédural, halo, orbite ni particule sur l'œuf porté (halo discret côté client : EggAura.carriedHalo).
+Config.CARRY.egg = { height = 1.1, maxH = 1.4, maxW = 1.3, gap = 0.3, stack = 1.2, rootToHeadTop = 2.2 }
+-- Décalage vertical (studs) du centre du i-ème œuf porté au-dessus du centre de la tête (headSizeY = hauteur de la tête), ou du centre du
+-- HumanoidRootPart si headSizeY est nil. Pur, testé.
+function Config.carryOffset(i, headSizeY)
+	local E = Config.CARRY.egg
+	local n = (type(i) == "number" and i == i and i >= 1) and math.floor(i) or 1
+	local top = (type(headSizeY) == "number" and headSizeY == headSizeY and headSizeY > 0) and headSizeY / 2 or E.rootToHeadTop
+	return top + E.gap + E.height / 2 + (n - 1) * E.stack
+end
 Config.NEWBIE = { minutes = 15, untilLevel = 3 }
 -- Réglages de gardien d'un territoire : le rival (Config.RIVALS) complété par les valeurs propres du territoire (Config.TERR.speed / view / hit), source
 -- unique de Main (vitesses, vue, ouïe, coup). Gus (aucune valeur propre) garde celles de son rival : clément, inchangé.

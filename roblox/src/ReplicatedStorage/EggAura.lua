@@ -28,6 +28,16 @@ EggAura.DEFAULTS = {
 		periodMin = 2.4,
 		material = "Neon",
 	},
+	-- LOT TAILLE 2 (retour Studio : grande bulle verte autour de la tête) : halo d'un œuf PORTÉ (attribut Carried). Aucun halo sous minTier (Commun,
+	-- Peu commun) ; sinon diamètre <= maxDiameter ET <= clearance (2 x (écart au-dessus de la tête + demi-hauteur de l'œuf porté) : le halo n'enferme
+	-- jamais la tête), transparence >= transparencyMin ; jamais de bulle de protection sur un œuf porté.
+	carried = {
+		minTier = 3,
+		scale = 1.5, -- diamètre / plus grande dimension de l'œuf porté
+		maxDiameter = 2.4,
+		clearance = 1.7, -- 2 x (0,3 + 1,1 / 2) : Config.CARRY.egg
+		transparencyMin = 0.8,
+	},
 	bubble = {
 		scale = 2.0, -- diamètre de la bulle / plus grande dimension de l'œuf
 		transparency = 0.2,
@@ -136,6 +146,27 @@ function EggAura.diameter(Config, tier, sizeMax, kind)
 		return base * EggAura.cfg(Config).bubble.scale
 	end
 	return base * EggAura.halo(Config, tier).scale
+end
+
+-- LOT TAILLE 2 : style du halo d'un œuf PORTÉ de rareté `tier` et de plus grande dimension `sizeMax` (Part racine de l'œuf porté), ou nil (aucun halo :
+-- rareté sous carried.minTier). { color, tier, diameter, transparency, amplitude, period, material } : diamètre <= min(maxDiameter, clearance),
+-- transparence >= transparencyMin à tout instant (EggAura.carriedAlpha). Pur, testé.
+function EggAura.carriedHalo(Config, tier, sizeMax)
+	local c = EggAura.cfg(Config).carried
+	if not finite(tier) or tier < c.minTier then
+		return nil
+	end
+	local st = EggAura.halo(Config, tier)
+	local base = (finite(sizeMax) and sizeMax > 0) and sizeMax or 1.1
+	st.diameter = math.min(base * c.scale, c.maxDiameter, c.clearance)
+	st.transparency = math.max(st.transparency, c.transparencyMin)
+	st.carried = true
+	return st
+end
+
+-- Transparence d'un halo d'œuf porté à l'instant t : EggAura.alpha, jamais sous carried.transparencyMin.
+function EggAura.carriedAlpha(Config, style, t, phase)
+	return math.max(EggAura.alpha(style, t, phase), EggAura.cfg(Config).carried.transparencyMin)
 end
 
 -- Plafonds et cadences selon l'appareil.

@@ -704,16 +704,24 @@ local function refreshNewbie(s)
 			local gui = Instance.new("BillboardGui")
 			gui.Name = "NewbieBadge"
 			gui.Adornee = adornee
-			gui.Size = UDim2.fromOffset(44, 44)
-			gui.StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0)
+			-- lot taille 2 (retour Studio : poussin posé sur l'œuf porté) : 0,9 stud (taille en studs, plus 44 px fixes), texte <= 14 px, masqué pendant
+			-- qu'un œuf est porté (rebuildCarry) ; le joueur lui-même ne le voit pas (bouton « Je suis prêt pour le PvP » pour lui)
+			gui.Size = UDim2.fromScale(0.9, 0.9)
+			gui.StudsOffsetWorldSpace = Vector3.new(0, 1.9, 0)
 			gui.MaxDistance = 80
+			gui.PlayerToHideFrom = s.player
+			gui.Enabled = #s.carry == 0
 			local t = Instance.new("TextLabel")
 			t.BackgroundTransparency = 1
 			t.Size = UDim2.fromScale(1, 1)
 			t.Font = Enum.Font.GothamBold
-			t.TextSize = 30
+			t.TextScaled = true
+			t.TextSize = 14
 			t.Text = "🐣"
 			t.Parent = gui
+			local lim = Instance.new("UITextSizeConstraint")
+			lim.MaxTextSize = 14
+			lim.Parent = t
 			gui.Parent = adornee
 			s.badge = gui
 		end
@@ -748,6 +756,9 @@ end
 ---------------------------------------------------------------- Œufs portés
 local function rebuildCarry(s)
 	s.player:SetAttribute("Carry", #s.carry) -- le client évite les plans de caméra quand un œuf est porté
+	if s.badge then
+		s.badge.Enabled = #s.carry == 0 -- lot taille 2 : rien d'empilé au-dessus de l'œuf porté
+	end
 	for _, p in ipairs(s.carryParts) do
 		p:Destroy()
 	end
@@ -757,13 +768,16 @@ local function rebuildCarry(s)
 	if not (char and root) then
 		return
 	end
+	-- lot taille 2 : œuf porté de 1,1 stud (Builder.carryEgg : ni lumière ni effets), tenu 0,3 stud au-dessus du HAUT de la tête (Config.carryOffset) ;
+	-- avant : œuf de 1,8 à 2,9 studs soudé 3,4 studs au-dessus du centre du HumanoidRootPart (dans la tête) avec PointLight, halo et orbite
+	local head = char:FindFirstChild("Head")
+	local anchor = (head and head:IsA("BasePart")) and head or root
 	for i, e in ipairs(s.carry) do
-		local egg = Builder.egg(e.t, false)
-		egg.Massless = true
-		local off = CFrame.new(0, 3.4 + (i - 1) * 1.8, 0)
-		egg.CFrame = root.CFrame * off
+		local egg = Builder.carryEgg(e.t)
+		local off = CFrame.new(0, Config.carryOffset(i, anchor == head and head.Size.Y or nil), 0)
+		egg.CFrame = anchor.CFrame * off
 		local w = Instance.new("Weld")
-		w.Part0 = root
+		w.Part0 = anchor
 		w.Part1 = egg
 		w.C0 = off
 		w.Parent = egg
@@ -784,6 +798,7 @@ local function rebuildCarry(s)
 		gui.ExtentsOffset = Vector3.new(0, 0.5, 0)
 		gui.MaxDistance = Config.CARRY.beamRange
 		gui.AlwaysOnTop = true
+		gui.PlayerToHideFrom = s.player -- lot taille 2 : repère pour les AUTRES joueurs ; le porteur ne voit pas la colonne (elle lui masquait la vue)
 		local col = Instance.new("Frame")
 		col.Name = "Column"
 		col.Size = UDim2.fromScale(1, 1)

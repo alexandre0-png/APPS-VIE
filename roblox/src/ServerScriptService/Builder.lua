@@ -123,7 +123,9 @@ end
 -- Habille l'œuf `p` avec une copie du modèle Roblox de sa rareté : la Part reste la racine (tags, prompts, soudure au joueur, animations),
 -- elle devient invisible et le modèle y est soudé par des Weld enfants des parts du modèle (pas de Weld direct sur l'œuf : l'animation de
 -- course cherche le Weld du joueur). Retourne true si le modèle est en place ; en cas d'erreur, tout est défait (apparence par défaut).
-local function dressEgg(p, tier)
+-- LOT TAILLE 2 : `opts` facultatif = { height = hauteur de coque, maxSize = { w, h } } (œuf porté : Builder.carryEgg) ; la borne est alors mesurée sur la
+-- boîte ALIGNÉE SUR LE MONDE (Assets.alignPivot + worldBox : jamais la profondeur prise pour la hauteur).
+local function dressEgg(p, tier, opts)
 	local clone = eggAssets and eggAssets.cloneEgg(tier)
 	if not clone then
 		return false
@@ -133,13 +135,23 @@ local function dressEgg(p, tier)
 			error("pas un Model")
 		end
 		-- lot 9 : échelle d'après la pièce `Coque` (couronne, auréole et ailes dépassent), repli sur le modèle entier
-		local fitted, why = AssetsMod.fitByPart(clone, Config.Assets.eggShellPart or "Coque", Config.eggHeight(tier))
+		local fitted, why = AssetsMod.fitByPart(clone, Config.Assets.eggShellPart or "Coque", (opts and opts.height) or Config.eggHeight(tier))
 		if not fitted then
 			error(why)
 		end
 		-- plafond relatif à l'emplacement et au joueur : un modèle très large ou trop haut est ramené à la borne (jamais d'œuf géant)
-		local ext = clone:GetExtentsSize()
-		local f = Config.fitScale({ X = ext.X, Y = ext.Y, Z = ext.Z }, Config.eggMaxSize())
+		local ext
+		if opts then
+			AssetsMod.alignPivot(clone)
+			local bx, by, bz = AssetsMod.worldBox(clone)
+			if type(by) ~= "number" then
+				error("mesure")
+			end
+			ext = { X = bx, Y = by, Z = bz }
+		else
+			ext = clone:GetExtentsSize()
+		end
+		local f = Config.fitScale({ X = ext.X, Y = ext.Y, Z = ext.Z }, (opts and opts.maxSize) or Config.eggMaxSize())
 		if f < 1 then
 			clone:ScaleTo(clone:GetScale() * f)
 		end
@@ -430,6 +442,45 @@ function Builder.egg(tier, anchored)
 	return p
 end
 
+-- LOT TAILLE 2 (retour Studio : l'œuf porté, ~1,3 x le torse avec une grande bulle, masquait la vue) : œuf PORTÉ au-dessus de la tête. Coque de
+-- Config.CARRY.egg.height (1,1 stud), modèle entier <= maxW x maxH ; AUCUNE PointLight, aucun détail procédural, halo, orbite ni particule (le client
+-- pose un halo discret à partir de Rare : EggAura.carriedHalo). Attributs Tier et Carried ; tag EggAura. Non ancrée (soudée au joueur par l'appelant).
+function Builder.carryEgg(tier)
+	local E = Config.CARRY.egg
+	local look = Config.EggFx.Enabled and Config.eggLook(tier) or nil
+	local c = Config.TIERS[tier].color
+	local p = Instance.new("Part")
+	p.Name = "Egg"
+	p.Size = Vector3.new(E.height * 0.75, E.height, E.height * 0.75)
+	if look then
+		p.Color = look.color
+		p.Material = Enum.Material[look.material]
+	else
+		p.Color = Color3.fromRGB(255, 244, 222):Lerp(c, 0.35)
+		p.Material = Enum.Material.SmoothPlastic
+	end
+	p.Anchored = false
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.Massless = true
+	p.CastShadow = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p:SetAttribute("Tier", tier)
+	p:SetAttribute("Carried", true)
+	CollectionService:AddTag(p, "EggAura")
+	local m = Instance.new("SpecialMesh")
+	m.MeshType = Enum.MeshType.Sphere
+	m.Parent = p
+	if dressEgg(p, tier, { height = E.height, maxSize = { w = E.maxW, h = E.maxH } }) then
+		m:Destroy()
+	elseif look and look.glass then
+		p.Transparency = look.glass
+	end
+	return p
+end
+
 ---------------------------------------------------------------- Pet (modèle 3D en Parts)
 -- Retourne (modèle, hauteur de levage). Le modèle regarde vers -Z.
 -- Habille un pet avec le modèle Blender de Config.Assets.pets si disponible (même contrat que le pet procédural : Model, PrimaryPart, hauteur de
@@ -582,11 +633,18 @@ function Builder.mutateModel(model, mut)
 end
 
 -- LOT TAILLE : hauteur RÉELLE à l'écran (boîte alignée sur le monde), posée en attribut « WorldHeight » (diagnostic Studio : Explorer > attributs).
+-- LOT TAILLE 2 : aussi « WorldSpan » (plus grande arête horizontale, largeur / profondeur) pour les pets plats.
 local function stampHeight(model)
 	pcall(function()
-		local _, y = AssetsMod.worldBox(model)
+		local x, y, z = AssetsMod.worldBox(model)
 		if type(y) == "number" then
 			model:SetAttribute("WorldHeight", math.floor(y * 100 + 0.5) / 100)
+		end
+		if type(x) == "number" and type(z) == "number" then
+			model:SetAttribute("WorldSpan", math.floor(math.max(x, z) * 100 + 0.5) / 100)
+		end
+		if model:GetAttribute("SizeCtx") == nil then
+			model:SetAttribute("SizeCtx", "base") -- contexte d'échelle (Config.petCeiling) ; Builder.follower le remplace par « follower »
 		end
 	end)
 end
@@ -597,6 +655,7 @@ function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 	local mut = Config.MUTS[mutIdx]
 	local custom, customLift, customLabel = customPet(petIdx, size)
 	if custom then
+		custom:SetAttribute("PetName", def.name) -- lot taille 2 : nom lisible pour le diagnostic Studio (DebugTaille)
 		custom:SetAttribute("Tier", def.tier)
 		-- lot 20 : espèce pour la famille d'animation (PetAnimWorld : déplacement Run / Fly / Swim, gigues d'Idle) ; nom du modèle v2, sinon nom français
 		local B = Config.BESTIARY
@@ -756,6 +815,7 @@ function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 	model:SetAttribute("Height", lift)
 	CollectionService:AddTag(model, "PetFace") -- visage animé côté client (clignement, regard, bouche)
 	model:SetAttribute("Tier", def.tier) -- états des pets (capacité des raretés élevées)
+	model:SetAttribute("PetName", def.name) -- lot taille 2 : diagnostic Studio (DebugTaille)
 	-- LOT TAILLE : le pet procédural (corps + oreilles longues, antennes, auréole, tentacules : 2 à 3,8 R de haut) est MESURÉ et ramené sous le plafond
 	-- absolu de sa rareté (Config.petHeightCap) : avant, aucune mesure (Colossal à grandes oreilles et échelle d'espèce 1,3 : jusqu'à ~7,5 studs).
 	local labelY = 2.3 * R + 1.5
@@ -3572,10 +3632,13 @@ function Builder.follower(petIdx, sizeIdx, mutIdx, form)
 	-- RELATIVE (audit modèles) : ScaleTo(0.45) ABSOLU annulait la mise à la taille d'un modèle Blender (échelle posée par fitHeight) : un FBX livré
 	-- 30 studs de haut, ramené à ~1,7 (échelle ~0,06), repassait à 0,45 x 30 = 13,5 studs (pet suiveur géant). Pet procédural : échelle 1, inchangé.
 	model:ScaleTo(model:GetScale() * Config.PET_CEILING.followerK) -- 0,45 x la hauteur posée (lot taille : Config.petHeight « follower »)
-	-- LOT TAILLE : plafond ABSOLU du suiveur (Config.petCeiling « follower » : 2,7 studs Commun -> 4 Mythique et au-delà), boîte alignée sur le monde
+	-- LOT TAILLE : plafond ABSOLU du suiveur (Config.petCeiling « follower » : 2 studs Commun -> 3 Mythique et au-delà, lot taille 2), boîte alignée sur le
+	-- monde ; LOT TAILLE 2 : largeur / profondeur <= Config.petSpanCeiling (1,3 x ce plafond : grenouille, tortue). minFactor 0 : jamais de refus ici.
 	local def = Config.PETS[petIdx]
-	AssetsMod.clampModel(model, { maxHeight = Config.petCeiling("follower", def and def.tier or 1) }, AssetsMod.worldBox)
+	local tierF = def and def.tier or 1
+	AssetsMod.clampModel(model, { maxHeight = Config.petCeiling("follower", tierF), maxSpan = Config.petSpanCeiling("follower", tierF), minFactor = 0 }, AssetsMod.worldBox)
 	stampHeight(model)
+	model:SetAttribute("SizeCtx", "follower") -- diagnostic Studio (DebugTaille.server.lua)
 	if model:GetAttribute("PivotBase") and model.PrimaryPart then
 		pcall(function()
 			model.PrimaryPart.PivotOffset = model.PrimaryPart.PivotOffset * CFrame.new(0, Builder.FOLLOW_LIFT, 0)

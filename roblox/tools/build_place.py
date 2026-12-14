@@ -80,6 +80,7 @@ game_tree = [
     shared(),
     item("ServerScriptService", "ServerScriptService", children=[
         item("Script", "Main", read("ServerScriptService/Main.server.lua")),
+        item("Script", "DebugTaille", read("ServerScriptService/DebugTaille.server.lua")),  # lot taille 2 : diagnostic des tailles de pets (Studio seulement)
         item("ModuleScript", "Data", read("ServerScriptService/Data.lua")),
         item("ModuleScript", "Builder", read("ServerScriptService/Builder.lua")),
         item("ModuleScript", "Rules", read("ServerScriptService/Rules.lua")),

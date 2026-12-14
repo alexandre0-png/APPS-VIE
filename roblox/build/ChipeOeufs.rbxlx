@@ -1631,19 +1631,25 @@ Config.PET_HEIGHT_CAP = {
 	["Baleine des étoiles"] = 3.2, ["Dragon squelette"] = 3.2, ["Minotaure"] = 3.2, ["Yéti"] = 3.2, ["Cerbère"] = 3.2, ["Manticore"] = 3.2,
 }
 -- LOT TAILLE (retour Studio « pets beaucoup trop grands ») : plafonds ABSOLUS par contexte, en studs, joueur R15 = 5. Source unique :
---   base   : pets posés (maison, Parc des pets, salon du Château) : 2,7 (Commun, 54 %) -> 3,4 (Mythique et au-delà, 68 %), jamais > 3,5 (70 %) ;
---   world  : tout pet visible dans le monde (suiveur, forme 2 comprise) : 2,7 (Commun) -> 4 (80 %, Mythique et au-delà) ;
---   follower : suiveur = followerK x la hauteur posée, puis plafond `world`.
+--   base   : pets posés (maison, Parc des pets, salon du Château) : 2,5 (Commun, 50 %) -> 3,4 (Mythique et au-delà, 68 %), jamais > 3,5 (70 %) ;
+--   world  : pet posé ailleurs dans le monde (zone, enclos, galerie) : mêmes plafonds que « base » (lot taille 2 : avant 2,7 -> 4) ;
+--   follower : suiveur = followerK x la hauteur posée, puis plafond 2,0 (Commun, 40 %) -> 3,0 (60 %, Mythique et au-delà) (lot taille 2 : avant 2,7 -> 4).
+-- LOT TAILLE 2 (retour Studio « animaux trop gros », grenouille géante) : LARGEUR / PROFONDEUR (plus grande arête horizontale) <= spanK (1,3) x le
+-- plafond de hauteur du contexte (Config.petSpanCeiling) : la hauteur seule ne suffit pas pour les pets plats et larges (tortue, grenouille, éléphant).
 -- Combat, éclosion et vitrines (ViewportFrame, cadrés par leur caméra) gardent leurs propres règles (BattleLayout, Hatch3DPlan).
-Config.PET_CEILING = { player = 5, low = 2.7, high = 3.4, highTier = 6, baseMax = 3.5, worldHigh = 4, followerK = 0.45 }
+Config.PET_CEILING = { player = 5, low = 2.5, high = 3.4, highTier = 6, baseMax = 3.5, followerLow = 2, followerHigh = 3, followerK = 0.45, spanK = 1.3 }
 function Config.petCeiling(ctx, tier)
 	local C = Config.PET_CEILING
 	local t = (type(tier) == "number" and tier == tier) and tier or 1
 	local k = math.min(math.max((t - 1) / math.max(C.highTier - 1, 1), 0), 1)
-	if ctx == "world" or ctx == "follower" then
-		return C.low + (C.worldHigh - C.low) * k
+	if ctx == "follower" then
+		return C.followerLow + (C.followerHigh - C.followerLow) * k
 	end
 	return math.min(C.low + (C.high - C.low) * k, C.baseMax)
+end
+-- LOT TAILLE 2 : plafond de LARGEUR / PROFONDEUR (studs) d'un pet dans un contexte = spanK x plafond de hauteur. Pur, testé.
+function Config.petSpanCeiling(ctx, tier)
+	return Config.PET_CEILING.spanK * Config.petCeiling(ctx, tier)
 end
 
 function Config.petHeightCap(petIdx, tier)
@@ -1651,7 +1657,7 @@ function Config.petHeightCap(petIdx, tier)
 	local def = type(petIdx) == "number" and Config.PETS[petIdx] or nil
 	local c = def and Config.PET_HEIGHT_CAP[def.name] or H.petHard
 	local t = tier or (def and def.tier) or nil
-	if t then -- lot taille : plafond de la rareté (Commun 2,7 ... Mythique et au-delà 3,4)
+	if t then -- lot taille : plafond de la rareté (Commun 2,5 ... Mythique et au-delà 3,4)
 		c = math.min(c, Config.petCeiling("base", t))
 	end
 	return math.min(c, H.petHard)
@@ -1708,6 +1714,16 @@ function Config.petHeight(ctx, petIdx, sizeScale, form)
 		h = h * Config.PET_CEILING.followerK
 	end
 	return math.min(h, Config.petCeiling(ctx, tier))
+end
+
+-- LOT TAILLE 2 : diagnostic Studio (ServerScriptService/DebugTaille, jamais hors Studio) : UNE ligne par pet suiveur chargé, pour les maxLines premiers,
+-- « [Taille] <espèce> h=<hauteur> l=<largeur> ctx=<contexte> » (attributs WorldHeight / WorldSpan / SizeCtx posés par Builder). enabled = false : muet.
+Config.SIZE_DIAG = { enabled = true, maxLines = 6 }
+function Config.sizeDiagLine(species, h, span, ctx)
+	local function num(v)
+		return (type(v) == "number" and v == v) and string.format("%.2f", v) or "?"
+	end
+	return string.format("[Taille] %s h=%s l=%s ctx=%s", tostring(species or "?"), num(h), num(span), tostring(ctx or "?"))
 end
 
 -- Protection de l'œuf de rareté `tier` : Commun = nid à barrière, Rare/Épique = dôme de verre, Légendaire = cage, Mythique/Cosmique = cristaux.
@@ -3027,6 +3043,18 @@ Config.CAROUSEL = { x = 0, z = 0, ringR = 8, platformR = 12.5, degPerSec = 16, r
 Config.WELCOME = { delay = 20, maxHatched = 5 }
 -- Portage : vitesse selon la rareté de l'œuf porté (produit pour plusieurs œufs, plancher 0,70).
 Config.CARRY = { weight = { 1, 1, 1, 0.95, 0.9, 0.85, 0.8, 0.78, 0.78, 0.75 }, floor = 0.7, beamTier = 5, beamRange = 120 }
+-- LOT TAILLE 2 (retour Studio : l'œuf porté masquait la vue) : œuf porté de `height` studs (coque ; modèle entier <= maxH x maxW), tenu `gap` studs
+-- au-dessus du HAUT de la tête, œufs suivants empilés tous les `stack` studs ; sans tête : `rootToHeadTop` studs au-dessus du centre du HumanoidRootPart.
+-- Aucune PointLight, aucun détail procédural, halo, orbite ni particule sur l'œuf porté (halo discret côté client : EggAura.carriedHalo).
+Config.CARRY.egg = { height = 1.1, maxH = 1.4, maxW = 1.3, gap = 0.3, stack = 1.2, rootToHeadTop = 2.2 }
+-- Décalage vertical (studs) du centre du i-ème œuf porté au-dessus du centre de la tête (headSizeY = hauteur de la tête), ou du centre du
+-- HumanoidRootPart si headSizeY est nil. Pur, testé.
+function Config.carryOffset(i, headSizeY)
+	local E = Config.CARRY.egg
+	local n = (type(i) == "number" and i == i and i >= 1) and math.floor(i) or 1
+	local top = (type(headSizeY) == "number" and headSizeY == headSizeY and headSizeY > 0) and headSizeY / 2 or E.rootToHeadTop
+	return top + E.gap + E.height / 2 + (n - 1) * E.stack
+end
 Config.NEWBIE = { minutes = 15, untilLevel = 3 }
 -- Réglages de gardien d'un territoire : le rival (Config.RIVALS) complété par les valeurs propres du territoire (Config.TERR.speed / view / hit), source
 -- unique de Main (vitesses, vue, ouïe, coup). Gus (aucune valeur propre) garde celles de son rival : clément, inchangé.
@@ -8172,7 +8200,7 @@ Assets.GUARD = {
 	minFactor = 0.2, -- réduction nécessaire plus forte que x 0,2 : modèle refusé (repli procédural) plutôt que réduit à une miette
 	maxRatio = 200, -- fitSpan : on accepte de 1/200 à 200 fois la taille attendue (FBX en centimètres = x 100), puis on remet à l'échelle
 	petSpanRatio = 3, -- pet : plus grande arête horizontale <= 3 x sa hauteur cible (serpents, ailes déployées)...
-	petSpanCapK = 2, -- ... et <= 2 x le plafond de hauteur de l'espèce (Config.petHeightCap : 3,4 -> 6,8 studs au plus, joueur = 5)
+	petSpanCapK = 1.3, -- ... et <= 1,3 x le plafond de hauteur (lot taille 2, = Config.PET_CEILING.spanK : 3,4 -> 4,42 studs au plus, joueur = 5 ; avant 2 x)
 	heightModeSpan = 8, -- pose par hauteur (Assets.place, Builder.setModel) : emprise <= 8 x la hauteur visée (massif de fleurs livré : 4,2)
 	spanModeHeight = 4, -- pose par longueur : hauteur <= 4 x la longueur visée
 }
@@ -8282,7 +8310,7 @@ function Assets.clampModel(model, lim, measure)
 end
 
 -- Plafonds d'un pet de hauteur cible h (studs) et de plafond cap (espèce, rareté, contexte) : hauteur <= max(cap, h) (lot taille : plus de marge de 10 %,
--- le plafond est ABSOLU) ; emprise <= min(3 h, 2 cap). Pur, testé.
+-- le plafond est ABSOLU) ; emprise (largeur / profondeur) <= min(3 h, 1,3 cap) (lot taille 2 : grenouille, tortue, éléphant). Pur, testé.
 function Assets.petLimits(h, cap)
 	local G = Assets.GUARD
 	local hh = (finite(h) and h > 0) and h or 2
@@ -25704,6 +25732,16 @@ EggAura.DEFAULTS = {
 		periodMin = 2.4,
 		material = "Neon",
 	},
+	-- LOT TAILLE 2 (retour Studio : grande bulle verte autour de la tête) : halo d'un œuf PORTÉ (attribut Carried). Aucun halo sous minTier (Commun,
+	-- Peu commun) ; sinon diamètre <= maxDiameter ET <= clearance (2 x (écart au-dessus de la tête + demi-hauteur de l'œuf porté) : le halo n'enferme
+	-- jamais la tête), transparence >= transparencyMin ; jamais de bulle de protection sur un œuf porté.
+	carried = {
+		minTier = 3,
+		scale = 1.5, -- diamètre / plus grande dimension de l'œuf porté
+		maxDiameter = 2.4,
+		clearance = 1.7, -- 2 x (0,3 + 1,1 / 2) : Config.CARRY.egg
+		transparencyMin = 0.8,
+	},
 	bubble = {
 		scale = 2.0, -- diamètre de la bulle / plus grande dimension de l'œuf
 		transparency = 0.2,
@@ -25812,6 +25850,27 @@ function EggAura.diameter(Config, tier, sizeMax, kind)
 		return base * EggAura.cfg(Config).bubble.scale
 	end
 	return base * EggAura.halo(Config, tier).scale
+end
+
+-- LOT TAILLE 2 : style du halo d'un œuf PORTÉ de rareté `tier` et de plus grande dimension `sizeMax` (Part racine de l'œuf porté), ou nil (aucun halo :
+-- rareté sous carried.minTier). { color, tier, diameter, transparency, amplitude, period, material } : diamètre <= min(maxDiameter, clearance),
+-- transparence >= transparencyMin à tout instant (EggAura.carriedAlpha). Pur, testé.
+function EggAura.carriedHalo(Config, tier, sizeMax)
+	local c = EggAura.cfg(Config).carried
+	if not finite(tier) or tier < c.minTier then
+		return nil
+	end
+	local st = EggAura.halo(Config, tier)
+	local base = (finite(sizeMax) and sizeMax > 0) and sizeMax or 1.1
+	st.diameter = math.min(base * c.scale, c.maxDiameter, c.clearance)
+	st.transparency = math.max(st.transparency, c.transparencyMin)
+	st.carried = true
+	return st
+end
+
+-- Transparence d'un halo d'œuf porté à l'instant t : EggAura.alpha, jamais sous carried.transparencyMin.
+function EggAura.carriedAlpha(Config, style, t, phase)
+	return math.max(EggAura.alpha(style, t, phase), EggAura.cfg(Config).carried.transparencyMin)
 end
 
 -- Plafonds et cadences selon l'appareil.
@@ -31818,7 +31877,7 @@ end
 
 return EggTimer
 ]]></ProtectedString></Properties></Item></Item></Item>
-<Item class="ServerScriptService" referent="RBX107"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX88"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Main
+<Item class="ServerScriptService" referent="RBX108"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX88"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Main
 -- Logique serveur complète de Chipe-Œufs (le serveur décide de tout, le client ne fait qu'afficher).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -32524,16 +32583,24 @@ local function refreshNewbie(s)
 			local gui = Instance.new("BillboardGui")
 			gui.Name = "NewbieBadge"
 			gui.Adornee = adornee
-			gui.Size = UDim2.fromOffset(44, 44)
-			gui.StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0)
+			-- lot taille 2 (retour Studio : poussin posé sur l'œuf porté) : 0,9 stud (taille en studs, plus 44 px fixes), texte <= 14 px, masqué pendant
+			-- qu'un œuf est porté (rebuildCarry) ; le joueur lui-même ne le voit pas (bouton « Je suis prêt pour le PvP » pour lui)
+			gui.Size = UDim2.fromScale(0.9, 0.9)
+			gui.StudsOffsetWorldSpace = Vector3.new(0, 1.9, 0)
 			gui.MaxDistance = 80
+			gui.PlayerToHideFrom = s.player
+			gui.Enabled = #s.carry == 0
 			local t = Instance.new("TextLabel")
 			t.BackgroundTransparency = 1
 			t.Size = UDim2.fromScale(1, 1)
 			t.Font = Enum.Font.GothamBold
-			t.TextSize = 30
+			t.TextScaled = true
+			t.TextSize = 14
 			t.Text = "🐣"
 			t.Parent = gui
+			local lim = Instance.new("UITextSizeConstraint")
+			lim.MaxTextSize = 14
+			lim.Parent = t
 			gui.Parent = adornee
 			s.badge = gui
 		end
@@ -32568,6 +32635,9 @@ end
 ---------------------------------------------------------------- Œufs portés
 local function rebuildCarry(s)
 	s.player:SetAttribute("Carry", #s.carry) -- le client évite les plans de caméra quand un œuf est porté
+	if s.badge then
+		s.badge.Enabled = #s.carry == 0 -- lot taille 2 : rien d'empilé au-dessus de l'œuf porté
+	end
 	for _, p in ipairs(s.carryParts) do
 		p:Destroy()
 	end
@@ -32577,13 +32647,16 @@ local function rebuildCarry(s)
 	if not (char and root) then
 		return
 	end
+	-- lot taille 2 : œuf porté de 1,1 stud (Builder.carryEgg : ni lumière ni effets), tenu 0,3 stud au-dessus du HAUT de la tête (Config.carryOffset) ;
+	-- avant : œuf de 1,8 à 2,9 studs soudé 3,4 studs au-dessus du centre du HumanoidRootPart (dans la tête) avec PointLight, halo et orbite
+	local head = char:FindFirstChild("Head")
+	local anchor = (head and head:IsA("BasePart")) and head or root
 	for i, e in ipairs(s.carry) do
-		local egg = Builder.egg(e.t, false)
-		egg.Massless = true
-		local off = CFrame.new(0, 3.4 + (i - 1) * 1.8, 0)
-		egg.CFrame = root.CFrame * off
+		local egg = Builder.carryEgg(e.t)
+		local off = CFrame.new(0, Config.carryOffset(i, anchor == head and head.Size.Y or nil), 0)
+		egg.CFrame = anchor.CFrame * off
 		local w = Instance.new("Weld")
-		w.Part0 = root
+		w.Part0 = anchor
 		w.Part1 = egg
 		w.C0 = off
 		w.Parent = egg
@@ -32604,6 +32677,7 @@ local function rebuildCarry(s)
 		gui.ExtentsOffset = Vector3.new(0, 0.5, 0)
 		gui.MaxDistance = Config.CARRY.beamRange
 		gui.AlwaysOnTop = true
+		gui.PlayerToHideFrom = s.player -- lot taille 2 : repère pour les AUTRES joueurs ; le porteur ne voit pas la colonne (elle lui masquait la vue)
 		local col = Instance.new("Frame")
 		col.Name = "Column"
 		col.Size = UDim2.fromScale(1, 1)
@@ -39397,7 +39471,56 @@ task.spawn(function()
 end)
 
 print("[Chipe-Œufs] serveur prêt")
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX89"><Properties><string name="Name">Data</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Data
+]]></ProtectedString></Properties></Item><Item class="Script" referent="RBX89"><Properties><string name="Name">DebugTaille</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/DebugTaille (lot taille 2, retour Studio « animaux trop gros »). DIAGNOSTIC STUDIO UNIQUEMENT : hors Studio
+-- (RunService:IsStudio() faux), il s'arrête aussitôt. Pour les Config.SIZE_DIAG.maxLines (6) premiers pets suiveurs chargés (dossier
+-- Workspace > Followers), écrit UNE ligne dans la Sortie : « [Taille] <espèce> h=<hauteur> l=<largeur> ctx=<contexte> », d'après les attributs posés
+-- par Builder (WorldHeight / WorldSpan : boîte alignée sur le monde, en studs ; SizeCtx : contexte d'échelle de Config.petCeiling). Puis il se
+-- déconnecte : aucun spam, aucune boucle. Rien n'est modifié dans le jeu.
+local RunService = game:GetService("RunService")
+if not RunService:IsStudio() then
+	return
+end
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local DebugLog = require(Shared:WaitForChild("DebugLog")) -- journal de Studio (jamais de print direct)
+local D = Config.SIZE_DIAG
+if type(D) ~= "table" or D.enabled == false then
+	return
+end
+
+local printed = 0
+local seen = setmetatable({}, { __mode = "k" })
+local conn = nil
+
+local function report(m)
+	if printed >= D.maxLines or seen[m] or not m:IsA("Model") then
+		return
+	end
+	local h = m:GetAttribute("WorldHeight")
+	if type(h) ~= "number" then
+		return
+	end
+	seen[m] = true
+	printed = printed + 1
+	DebugLog.print(Config.sizeDiagLine(m:GetAttribute("PetName") or m:GetAttribute("Species") or m.Name, h, m:GetAttribute("WorldSpan"), m:GetAttribute("SizeCtx")))
+	if printed >= D.maxLines and conn then
+		conn:Disconnect()
+		conn = nil
+	end
+end
+
+local folder = workspace:WaitForChild("Followers", 120)
+if not folder then
+	return
+end
+conn = folder.ChildAdded:Connect(function(m)
+	pcall(report, m)
+end)
+for _, m in ipairs(folder:GetChildren()) do
+	pcall(report, m)
+end
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX90"><Properties><string name="Name">Data</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Data
 -- Sauvegarde DataStore avec VERROU DE SESSION (un joueur ne peut pas être chargé sur 2 serveurs à la fois :
 -- empêche les pertes et duplications quand on change de serveur vite) + classement global.
 -- Les emplacements vides valent `false` (un tableau JSON ne supporte pas les trous).
@@ -40538,7 +40661,7 @@ function Data.pvpTop(season, count)
 end
 
 return Data
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX90"><Properties><string name="Name">Builder</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Builder
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX91"><Properties><string name="Name">Builder</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Builder
 -- Construit TOUT le visuel avec des Parts, matériaux et particules de base Roblox (aucun asset externe).
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
@@ -40663,7 +40786,9 @@ end
 -- Habille l'œuf `p` avec une copie du modèle Roblox de sa rareté : la Part reste la racine (tags, prompts, soudure au joueur, animations),
 -- elle devient invisible et le modèle y est soudé par des Weld enfants des parts du modèle (pas de Weld direct sur l'œuf : l'animation de
 -- course cherche le Weld du joueur). Retourne true si le modèle est en place ; en cas d'erreur, tout est défait (apparence par défaut).
-local function dressEgg(p, tier)
+-- LOT TAILLE 2 : `opts` facultatif = { height = hauteur de coque, maxSize = { w, h } } (œuf porté : Builder.carryEgg) ; la borne est alors mesurée sur la
+-- boîte ALIGNÉE SUR LE MONDE (Assets.alignPivot + worldBox : jamais la profondeur prise pour la hauteur).
+local function dressEgg(p, tier, opts)
 	local clone = eggAssets and eggAssets.cloneEgg(tier)
 	if not clone then
 		return false
@@ -40673,13 +40798,23 @@ local function dressEgg(p, tier)
 			error("pas un Model")
 		end
 		-- lot 9 : échelle d'après la pièce `Coque` (couronne, auréole et ailes dépassent), repli sur le modèle entier
-		local fitted, why = AssetsMod.fitByPart(clone, Config.Assets.eggShellPart or "Coque", Config.eggHeight(tier))
+		local fitted, why = AssetsMod.fitByPart(clone, Config.Assets.eggShellPart or "Coque", (opts and opts.height) or Config.eggHeight(tier))
 		if not fitted then
 			error(why)
 		end
 		-- plafond relatif à l'emplacement et au joueur : un modèle très large ou trop haut est ramené à la borne (jamais d'œuf géant)
-		local ext = clone:GetExtentsSize()
-		local f = Config.fitScale({ X = ext.X, Y = ext.Y, Z = ext.Z }, Config.eggMaxSize())
+		local ext
+		if opts then
+			AssetsMod.alignPivot(clone)
+			local bx, by, bz = AssetsMod.worldBox(clone)
+			if type(by) ~= "number" then
+				error("mesure")
+			end
+			ext = { X = bx, Y = by, Z = bz }
+		else
+			ext = clone:GetExtentsSize()
+		end
+		local f = Config.fitScale({ X = ext.X, Y = ext.Y, Z = ext.Z }, (opts and opts.maxSize) or Config.eggMaxSize())
 		if f < 1 then
 			clone:ScaleTo(clone:GetScale() * f)
 		end
@@ -40970,6 +41105,45 @@ function Builder.egg(tier, anchored)
 	return p
 end
 
+-- LOT TAILLE 2 (retour Studio : l'œuf porté, ~1,3 x le torse avec une grande bulle, masquait la vue) : œuf PORTÉ au-dessus de la tête. Coque de
+-- Config.CARRY.egg.height (1,1 stud), modèle entier <= maxW x maxH ; AUCUNE PointLight, aucun détail procédural, halo, orbite ni particule (le client
+-- pose un halo discret à partir de Rare : EggAura.carriedHalo). Attributs Tier et Carried ; tag EggAura. Non ancrée (soudée au joueur par l'appelant).
+function Builder.carryEgg(tier)
+	local E = Config.CARRY.egg
+	local look = Config.EggFx.Enabled and Config.eggLook(tier) or nil
+	local c = Config.TIERS[tier].color
+	local p = Instance.new("Part")
+	p.Name = "Egg"
+	p.Size = Vector3.new(E.height * 0.75, E.height, E.height * 0.75)
+	if look then
+		p.Color = look.color
+		p.Material = Enum.Material[look.material]
+	else
+		p.Color = Color3.fromRGB(255, 244, 222):Lerp(c, 0.35)
+		p.Material = Enum.Material.SmoothPlastic
+	end
+	p.Anchored = false
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.Massless = true
+	p.CastShadow = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p:SetAttribute("Tier", tier)
+	p:SetAttribute("Carried", true)
+	CollectionService:AddTag(p, "EggAura")
+	local m = Instance.new("SpecialMesh")
+	m.MeshType = Enum.MeshType.Sphere
+	m.Parent = p
+	if dressEgg(p, tier, { height = E.height, maxSize = { w = E.maxW, h = E.maxH } }) then
+		m:Destroy()
+	elseif look and look.glass then
+		p.Transparency = look.glass
+	end
+	return p
+end
+
 ---------------------------------------------------------------- Pet (modèle 3D en Parts)
 -- Retourne (modèle, hauteur de levage). Le modèle regarde vers -Z.
 -- Habille un pet avec le modèle Blender de Config.Assets.pets si disponible (même contrat que le pet procédural : Model, PrimaryPart, hauteur de
@@ -41122,11 +41296,18 @@ function Builder.mutateModel(model, mut)
 end
 
 -- LOT TAILLE : hauteur RÉELLE à l'écran (boîte alignée sur le monde), posée en attribut « WorldHeight » (diagnostic Studio : Explorer > attributs).
+-- LOT TAILLE 2 : aussi « WorldSpan » (plus grande arête horizontale, largeur / profondeur) pour les pets plats.
 local function stampHeight(model)
 	pcall(function()
-		local _, y = AssetsMod.worldBox(model)
+		local x, y, z = AssetsMod.worldBox(model)
 		if type(y) == "number" then
 			model:SetAttribute("WorldHeight", math.floor(y * 100 + 0.5) / 100)
+		end
+		if type(x) == "number" and type(z) == "number" then
+			model:SetAttribute("WorldSpan", math.floor(math.max(x, z) * 100 + 0.5) / 100)
+		end
+		if model:GetAttribute("SizeCtx") == nil then
+			model:SetAttribute("SizeCtx", "base") -- contexte d'échelle (Config.petCeiling) ; Builder.follower le remplace par « follower »
 		end
 	end)
 end
@@ -41137,6 +41318,7 @@ function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 	local mut = Config.MUTS[mutIdx]
 	local custom, customLift, customLabel = customPet(petIdx, size)
 	if custom then
+		custom:SetAttribute("PetName", def.name) -- lot taille 2 : nom lisible pour le diagnostic Studio (DebugTaille)
 		custom:SetAttribute("Tier", def.tier)
 		-- lot 20 : espèce pour la famille d'animation (PetAnimWorld : déplacement Run / Fly / Swim, gigues d'Idle) ; nom du modèle v2, sinon nom français
 		local B = Config.BESTIARY
@@ -41296,6 +41478,7 @@ function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 	model:SetAttribute("Height", lift)
 	CollectionService:AddTag(model, "PetFace") -- visage animé côté client (clignement, regard, bouche)
 	model:SetAttribute("Tier", def.tier) -- états des pets (capacité des raretés élevées)
+	model:SetAttribute("PetName", def.name) -- lot taille 2 : diagnostic Studio (DebugTaille)
 	-- LOT TAILLE : le pet procédural (corps + oreilles longues, antennes, auréole, tentacules : 2 à 3,8 R de haut) est MESURÉ et ramené sous le plafond
 	-- absolu de sa rareté (Config.petHeightCap) : avant, aucune mesure (Colossal à grandes oreilles et échelle d'espèce 1,3 : jusqu'à ~7,5 studs).
 	local labelY = 2.3 * R + 1.5
@@ -44112,10 +44295,13 @@ function Builder.follower(petIdx, sizeIdx, mutIdx, form)
 	-- RELATIVE (audit modèles) : ScaleTo(0.45) ABSOLU annulait la mise à la taille d'un modèle Blender (échelle posée par fitHeight) : un FBX livré
 	-- 30 studs de haut, ramené à ~1,7 (échelle ~0,06), repassait à 0,45 x 30 = 13,5 studs (pet suiveur géant). Pet procédural : échelle 1, inchangé.
 	model:ScaleTo(model:GetScale() * Config.PET_CEILING.followerK) -- 0,45 x la hauteur posée (lot taille : Config.petHeight « follower »)
-	-- LOT TAILLE : plafond ABSOLU du suiveur (Config.petCeiling « follower » : 2,7 studs Commun -> 4 Mythique et au-delà), boîte alignée sur le monde
+	-- LOT TAILLE : plafond ABSOLU du suiveur (Config.petCeiling « follower » : 2 studs Commun -> 3 Mythique et au-delà, lot taille 2), boîte alignée sur le
+	-- monde ; LOT TAILLE 2 : largeur / profondeur <= Config.petSpanCeiling (1,3 x ce plafond : grenouille, tortue). minFactor 0 : jamais de refus ici.
 	local def = Config.PETS[petIdx]
-	AssetsMod.clampModel(model, { maxHeight = Config.petCeiling("follower", def and def.tier or 1) }, AssetsMod.worldBox)
+	local tierF = def and def.tier or 1
+	AssetsMod.clampModel(model, { maxHeight = Config.petCeiling("follower", tierF), maxSpan = Config.petSpanCeiling("follower", tierF), minFactor = 0 }, AssetsMod.worldBox)
 	stampHeight(model)
+	model:SetAttribute("SizeCtx", "follower") -- diagnostic Studio (DebugTaille.server.lua)
 	if model:GetAttribute("PivotBase") and model.PrimaryPart then
 		pcall(function()
 			model.PrimaryPart.PivotOffset = model.PrimaryPart.PivotOffset * CFrame.new(0, Builder.FOLLOW_LIFT, 0)
@@ -44420,7 +44606,7 @@ function Builder.clearSecurity(plot)
 end
 
 return Builder
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX91"><Properties><string name="Name">Rules</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Rules
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX92"><Properties><string name="Name">Rules</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Rules
 -- Règles de jeu PURES (aucun service Roblox) : tirages, revenus, durées, capacités.
 -- Config est injectée (Rules.new(Config)) pour que ces règles se testent hors de Roblox (Lune, voir tests/run.luau).
 local Rules = {}
@@ -44681,7 +44867,7 @@ function Rules.new(Config)
 end
 
 return Rules
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX92"><Properties><string name="Name">Diag</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Diag
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX93"><Properties><string name="Name">Diag</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Diag
 -- Classement pur des erreurs de services Roblox (testé hors Roblox). Aucune dépendance.
 local Diag = {}
 
@@ -44694,7 +44880,7 @@ function Diag.isStudioApiError(err)
 end
 
 return Diag
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX93"><Properties><string name="Name">HenQuest</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HenQuest
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX94"><Properties><string name="Name">HenQuest</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HenQuest
 -- REFONTE lot 6 : énigme de la Mère Poule côté SERVEUR (étapes guidées : plumes, runes, berceuse). Toutes les règles sont dans ReplicatedStorage/Riddle (pur,
 -- testé) ; ici : l'état par joueur, les prompts, les 4 plumes du jour, la récompense, l'effet collectif et le journal.
 -- Principe : le client n'envoie que des INTENTIONS (« Parler », « Ramasser », toucher une pierre, 4 boutons du dialogue) ; chaque distance, chaque étape,
@@ -45230,7 +45416,7 @@ function HenQuest.new(ctx)
 end
 
 return HenQuest
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX94"><Properties><string name="Name">Scenery</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Scenery
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX95"><Properties><string name="Name">Scenery</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Scenery
 -- Décor de la carte (REFONTE lot 2 : carte 700 x 500, géométrie de MapGeo) : place du marché, territoires, chemins, eau, château, arène, relief,
 -- secrets. Tout en Parts de base ; les outils de construction de Builder sont injectés (h.part, h.ball, h.tree, h.torch, h.sign). Chaque fonction
 -- retourne le nombre de Parts créées (budget mobile).
@@ -46136,7 +46322,7 @@ function Scenery.secrets(h, parent, cfg)
 end
 
 return Scenery
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX95"><Properties><string name="Name">Kiosk</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Kiosk
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX96"><Properties><string name="Name">Kiosk</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Kiosk
 -- LOT 8B-kiosque : KIOSQUE CENTRAL de la place (comptoir face à la halle). Modèle Blender hub.kiosk (id 90238570290603) avec REPLI PROCEDURAL obligatoire :
 -- si le chargement échoue (Assets désactivé, délai, modèle vide, trop lourd, mal dimensionné), un kiosque en Parts de base est construit à la place, avec les
 -- mêmes noms de panneaux, donc les mêmes prompts. 4 interactions par ProximityPrompt (étiquetés « KioskPrompt », attribut KioskAction) :
@@ -46835,7 +47021,7 @@ function Kiosk.handle(player, action, ctx)
 end
 
 return Kiosk
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX96"><Properties><string name="Name">Textures</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Textures (serveur seulement)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX97"><Properties><string name="Name">Textures</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Textures (serveur seulement)
 -- Lot « modèles texturés » (pipeline DA « Stylized Semi-Realistic ») : textures des pièces Blender nommées `Nom__RRGGBB__cle`.
 --   cle    = nom du PNG tuilable (tuile, pierre, crepi, bois, herbe, terre, metal, tissu, coquille, rocher, ecorce, feuille) ou oeuf_rN (œufs) ;
 --   RRGGBB = teinte (Color, posée par Assets.colorize) ; les UV sont déjà en studs (une tuile = TILE[cle] studs) : rien n'est re-tuilé ici.
@@ -47162,7 +47348,7 @@ function Textures.new(Config, deps)
 end
 
 return Textures
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX97"><Properties><string name="Name">HubShop</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HubShop (serveur seulement)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX98"><Properties><string name="Name">HubShop</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HubShop (serveur seulement)
 -- Lot « modèles texturés », ÉTAPE 3 : boutique d'œufs de la halle (egg_shop + présentoirs egg_display par rareté + panneaux price_sign + caisses
 -- egg_crate) et 3 étals de la place (stall_E65050, stall_5AAAF0, stall_FFBE3C). Les modèles REMPLACENT la planche `EggCounter` et les étals
 -- procéduraux de Scenery (détruits seulement quand le modèle est posé : sans modèle, le procédural reste). Le tapis central et la boule de cristal
@@ -47557,7 +47743,7 @@ function HubShop.build(world, Config, deps)
 end
 
 return HubShop
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX98"><Properties><string name="Name">Sellers</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Sellers
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX99"><Properties><string name="Name">Sellers</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Sellers
 -- LOT 16 : 8 VENDEURS PNJ du hub, un par catégorie de la boutique du kiosque. Modèle Blender par vendeur (SellersData.VENDORS[i].asset) avec REPLI
 -- PROCEDURAL obligatoire (étal simple + silhouette + enseigne), mêmes noms de pièces (Etiquette, Lueur), donc mêmes prompts. Ils ne bougent pas, n'interpellent
 -- jamais. Chaque vendeur porte une étiquette flottante (BillboardGui, 60 studs) et un ProximityPrompt « Parler » qui ouvre la boutique du kiosque sur son onglet.
@@ -48091,7 +48277,7 @@ function Sellers.handle(player, action, ctx)
 end
 
 return Sellers
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX99"><Properties><string name="Name">Activities</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Activities
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX100"><Properties><string name="Name">Activities</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Activities
 -- LOT 23 : ACTIVITÉS SECONDAIRES ET ÉVÉNEMENTS, partie serveur. Le serveur décide de TOUT : cartes au trésor (remise, zone, indice, fouille), PV du boss, dégâts, couveuse,
 -- plafonds du jour, récompenses (contenu fixe, calculé ici et affiché tel quel par le client). Règles pures : Shared/ActivitiesRules ; données :
 -- Shared/ActivitiesData. Branché dans Main.server.lua par UN bloc court (« -- >>> ACTIVITES (lot 23) ») qui passe les fonctions de Main dans `ctx`.
@@ -48833,7 +49019,7 @@ function Activities.start(ctx)
 end
 
 return Activities
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX100"><Properties><string name="Name">PvpLive</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/PvpLive
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX101"><Properties><string name="Name">PvpLive</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/PvpLive
 -- LOT 14 : transport du classé en direct. Toutes les décisions sont dans ReplicatedStorage/Shared/Ranked (pur) ; ce module ne fait que
 -- les appliquer avec un RUNTIME INJECTÉ (tests : faux runtime de tests/lot14.luau ; jeu : PvpLive.robloxRuntime, MemoryStore + TeleportService).
 -- Aucun yield ici en dehors des appels au runtime ; chaque appel réseau est dans un pcall (une panne MemoryStore = un tour sans effet,
@@ -49529,7 +49715,7 @@ function PvpLive.robloxRuntime(Config, hooks)
 end
 
 return PvpLive
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX101"><Properties><string name="Name">Decor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Decor
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX102"><Properties><string name="Name">Decor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Decor
 -- Lot 8B-décor : pose des modèles Blender de DÉCOR DE CARTE (lots 15, 16, 17) avec repli procédural. Données : ReplicatedStorage/Shared/DecorData.
 --   Decor.plan(G, config, data, deps)          : plan PUR (aucun Instance) : positions, rotations, empreintes ; déterministe ; testé hors de Roblox.
 --   Decor.build(parent, G, config, deps)       : charge les modèles manquants (Assets.loadMany : lots parallèles, délai, un nouvel essai), pose chaque exemplaire
@@ -50860,7 +51046,7 @@ function Decor.refresh(handle)
 end
 
 return Decor
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX102"><Properties><string name="Name">HouseDecor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HouseDecor   (lot 8B-meubles, NON INTÉGRÉ : voir roblox/HOUSEDECOR_INTEGRATION_NOTES.md)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX103"><Properties><string name="Name">HouseDecor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HouseDecor   (lot 8B-meubles, NON INTÉGRÉ : voir roblox/HOUSEDECOR_INTEGRATION_NOTES.md)
 -- Place le décor intérieur d'une maison selon son niveau (données : ReplicatedStorage/Shared/HouseDecorData).
 --   HouseDecor.apply(houseModel, level, config) -> rapport { placed, kept, removed, loaded, fallback, parts }
 --   * idempotent : rappeler apply avec le même niveau ne crée rien ; monter de niveau ajoute seulement le nouveau décor ;
@@ -51189,7 +51375,7 @@ function HouseDecor.clear(houseModel)
 end
 
 return HouseDecor
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX103"><Properties><string name="Name">TradeSys</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/TradeSys   (lot 21 : échanges entre joueurs, Jeu 3 / Chipe-Œufs)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX104"><Properties><string name="Name">TradeSys</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/TradeSys   (lot 21 : échanges entre joueurs, Jeu 3 / Chipe-Œufs)
 -- Partie SERVEUR des échanges : demandes, fenêtre à deux côtés, confirmations, transaction, journal d'audit. Les règles pures sont dans Shared/Trade (testées).
 -- Tout passe par UNE action client (« trade », table { op = ... }) que Main enregistre ; le serveur répond sur le RemoteEvent « Trade » (serveur -> client).
 -- Le client n'envoie que des intentions : userId visé, liste d'emplacements, pièces, version vue. Tout est revalidé ici (anti-rafale par joueur compris).
@@ -51710,7 +51896,7 @@ function TradeSys.new(deps)
 end
 
 return TradeSys
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX104"><Properties><string name="Name">Protections</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Protections (LOT 22 : protections de base achetables, en pièces et en Robux, quantités limitées)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX105"><Properties><string name="Name">Protections</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Protections (LOT 22 : protections de base achetables, en pièces et en Robux, quantités limitées)
 -- Règles pures : Shared/Defense ; données : Config.PROTECTIONS ; Main n'a qu'un bloc délimité « PROTECTIONS (lot 22) » (require, init, actions, livraison des reçus).
 -- Ce module :
 --   * valide CHAQUE achat (pièces : protBuy ; Robux : protRobux -> invite, puis livraison par ProcessReceipt via Protections.grant) et chaque entretien (protRepair) ;
@@ -52165,7 +52351,7 @@ function Protections.init(deps)
 end
 
 return Protections
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX105"><Properties><string name="Name">AntiTeleport</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/AntiTeleport
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX106"><Properties><string name="Name">AntiTeleport</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/AntiTeleport
 -- Règles PURES du contrôle de déplacement (aucun service Roblox) : appelées par fastTick (Main.server.lua, 4 fois par seconde) et testées par
 -- tests/antitp.luau. Le serveur compare la position du joueur à celle du tick précédent :
 --   - écart horizontal ou MONTÉE au-delà de la limite (vitesse autorisée x dt, avec marge) = anomalie ; trois anomalies rapprochées = recalage ;
@@ -52231,7 +52417,7 @@ function M.nextRoom(maxRoom, r)
 end
 
 return M
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX106"><Properties><string name="Name">Telemetry</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Telemetry
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX107"><Properties><string name="Name">Telemetry</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Telemetry
 -- LOT 9 : 12 métriques de rythme envoyées à AnalyticsService (Creator Hub > Analytics), SANS donnée personnelle (aucun nom, aucun identifiant
 -- en champ : AnalyticsService rattache lui-même l'événement au joueur). Tout appel est sous pcall ; service indisponible (Studio, panne) = rien.
 -- Débit : au plus 1 événement par seconde et par joueur (file de 16 par joueur, la plus ancienne jetée au-delà), vidée par Telemetry.step.
@@ -52457,7 +52643,7 @@ end
 
 return Telemetry
 ]]></ProtectedString></Properties></Item></Item>
-<Item class="StarterPlayer" referent="RBX135"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX134"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX108"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Client
+<Item class="StarterPlayer" referent="RBX136"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX135"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX109"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Client
 -- Interface 100 % générée par code (aucune image à importer).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -56621,7 +56807,7 @@ do
 		end
 	end)
 end
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX109"><Properties><string name="Name">Animations</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Animations
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX110"><Properties><string name="Name">Animations</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Animations
 -- Animations locales (aucun coût réseau). Chaque animation est activable dans Config.Animations et exécutée par Easing.guard :
 -- sous pcall, et désactivée pour la session si elle lève une erreur. Les valeurs (courbes, phases, confettis) viennent du module
 -- pur Easing, testé hors de Roblox. Aucune animation n'est nécessaire au gameplay.
@@ -57352,7 +57538,7 @@ task.spawn(function()
 		end)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX110"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Cinematics
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX111"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Cinematics
 -- Cinématiques courtes, aux moments clés seulement : intro (la ferme, Mère Poule, les œufs, le but) et mini tutoriel au premier lancement,
 -- première zone débloquée, premier pet rare. Toutes skippables (bouton, Entrée, manette B), réglables dans Config.Cinematics, exécutées
 -- sous pcall (Easing.guard), et JAMAIS bloquantes : le joueur garde le contrôle de son personnage, le jeu continue, la caméra est
@@ -58302,7 +58488,7 @@ replay.Event:Connect(function(kind)
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX111"><Properties><string name="Name">Ambience</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/Ambience
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX112"><Properties><string name="Name">Ambience</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/Ambience
 -- Ambiance propre à chaque zone : en entrant dans un domaine (ou en revenant à l'arène), l'éclairage, l'atmosphère et la teinte de l'image
 -- glissent doucement vers les réglages de Config.LIGHTING (zone de lumière : Config.lightingZoneAt ; modification locale : n'affecte que ce joueur). Coupable avec
 -- Config.Animations.zoneAmbience. Une erreur désactive l'ambiance pour la session sans gêner le jeu.
@@ -58475,7 +58661,7 @@ task.spawn(function()
 		task.wait(0.5)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX112"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Culling
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX113"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Culling
 -- Masque les zones (territoires) éloignées du joueur : au-delà de Config.Culling.cullAt studs du bord d'une zone, ses Parts passent en transparence locale totale
 -- (LocalTransparencyModifier = 1) et ses lumières, particules, faisceaux, feux et étiquettes allumés sont coupés (retenus dans Culling.held) ; en dessous de showAt,
 -- seuls ceux-là sont rallumés (un effet éteint par le jeu ou par LightLod reste éteint). Rien n'est détruit ni
@@ -58565,7 +58751,7 @@ task.spawn(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX113"><Properties><string name="Name">LightLod</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/LightLod
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX114"><Properties><string name="Name">LightLod</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/LightLod
 -- Niveau de détail des effets (lot graphismes, budget mobile) : au plus Config.GRAPHICS.perf.maxPointLights PointLight de la carte sont allumées (les plus proches de la
 -- caméra, à moins de lightRange studs, choix de Graphics.selectLights) ; les émetteurs de particules, faisceaux, feux, fumées et étincelles au-delà de fxCullAt studs sont
 -- coupés et rallumés sous fxShowAt (hystérésis de Culling.decide). Rien n'est détruit ni déplacé ; seules les propriétés Enabled changent, et SEULEMENT pour les objets que ce
@@ -58711,7 +58897,7 @@ task.spawn(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX114"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection).
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX115"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection).
 -- Applique ReplicatedStorage/EggAura (pur, testé) : chaque œuf taggé « EggAura » par Builder.egg (tapis, portés, posés, nids) reçoit, s'il est parmi les plus
 -- proches de la caméra, un halo néon de la couleur de sa rareté (pulsation lente) ; un œuf protégé (attribut ShieldUntil dans le futur : bouclier de base ;
 -- attribut Guarded : nid surveillé par un gardien) reçoit en plus une bulle translucide. AUCUNE PointLight (budget de LightLod : <= 4 allumées).
@@ -58801,10 +58987,12 @@ local function reselect()
 	for _, egg in ipairs(CollectionService:GetTagged("EggAura")) do
 		if egg:IsA("BasePart") and egg.Name ~= "FlyEgg" and egg:IsDescendantOf(workspace) then
 			local tier = egg:GetAttribute("Tier")
-			if type(tier) == "number" then
+			-- lot taille 2 : œuf PORTÉ (attribut Carried) : halo discret seulement à partir de Rare (EggAura.carriedHalo), jamais de bulle
+			local carried = egg:GetAttribute("Carried") == true
+			if type(tier) == "number" and (not carried or tier >= EggAura.cfg(Config).carried.minTier) then
 				local key = stableKey(egg)
 				local pos = egg.Position
-				items[#items + 1] = { key = key, x = pos.X, y = pos.Y, z = pos.Z, tier = tier, protect = protectOf(egg) }
+				items[#items + 1] = { key = key, x = pos.X, y = pos.Y, z = pos.Z, tier = tier, protect = (not carried) and protectOf(egg) or nil, carried = carried }
 				byKey[key] = egg
 			end
 		end
@@ -58813,7 +59001,9 @@ local function reselect()
 	eggs = byKey
 	for _, it in ipairs(sel.halos) do
 		if not styles[it.key] or styles[it.key].tier ~= it.tier then
-			styles[it.key] = EggAura.halo(Config, it.tier)
+			local egg = byKey[it.key]
+			local s = egg and egg.Size
+			styles[it.key] = (it.carried and s and EggAura.carriedHalo(Config, it.tier, math.max(s.X, s.Y, s.Z))) or EggAura.halo(Config, it.tier)
 			phases[it.key] = (it.key * 1.7) % (2 * math.pi)
 		end
 	end
@@ -58856,10 +59046,10 @@ local function place(t)
 		if egg and egg.Parent and st then
 			if due(egg, key, cp) then
 				local s = egg.Size
-				local d = EggAura.diameter(Config, st.tier, math.max(s.X, s.Y, s.Z), "halo")
+				local d = st.carried and st.diameter or EggAura.diameter(Config, st.tier, math.max(s.X, s.Y, s.Z), "halo")
 				h.Size = Vector3.new(d, d, d)
 				h.CFrame = egg.CFrame
-				h.Transparency = EggAura.alpha(st, t, phases[key])
+				h.Transparency = st.carried and EggAura.carriedAlpha(Config, st, t, phases[key]) or EggAura.alpha(st, t, phases[key])
 			elseif not egg.Anchored then
 				h.CFrame = egg.CFrame
 			end
@@ -58905,7 +59095,7 @@ conn = RunService.RenderStepped:Connect(function()
 		folder:Destroy()
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX115"><Properties><string name="Name">EnvAnim</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EnvAnim (lot 25 : environnement vivant ; P3-6 eau vivante, P3-8 animations d'environnement).
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX116"><Properties><string name="Name">EnvAnim</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EnvAnim (lot 25 : environnement vivant ; P3-6 eau vivante, P3-8 animations d'environnement).
 -- Hôte Roblox de ReplicatedStorage/EnvAnim (pur, testé) : lit et écrit les objets réels, rien d'autre. CLIENT seulement, rien n'est répliqué.
 --   * Décor : CFrame d'objets EXISTANTS (herbe GfxTuft, fleurs, feuillage Leaves, drapeaux, auvents, paille), rotation autour d'un pivot ;
 --     CFrame d'origine remise EXACTEMENT hors rayon, en pause (attribut EnvAnimOff sur workspace) et à l'arrêt. Aucune Part de carte ajoutée.
@@ -59364,7 +59554,7 @@ conn = RunService.Heartbeat:Connect(function(dt)
 		shutdown(err)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX116"><Properties><string name="Name">Tooltips</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Tooltips   (lot 24, G_SUIVI_DEMANDES P4-5)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX117"><Properties><string name="Name">Tooltips</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Tooltips   (lot 24, G_SUIVI_DEMANDES P4-5)
 -- INFOBULLES courtes et non intrusives : survol de la souris (après TooltipsData.HOVER_DELAY), APPUI LONG au toucher (TooltipsData.LONG_PRESS, l'action
 -- du bouton n'est alors pas déclenchée au relâchement) et sélection à la MANETTE. Explications : vendre, agrandir, protéger, ouvrir, combattre, et les
 -- boutons fixes du HUD (Nav_*). Règles et textes : module pur TooltipsData (testé hors de Roblox) ; icônes PNG publiées par le serveur (dossier Icons),
@@ -59594,7 +59784,7 @@ player:GetAttributeChangedSignal("CineActive"):Connect(function()
 		hide(nil)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX117"><Properties><string name="Name">PetGaze</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetGaze   (lot 26, G_SUIVI_DEMANDES P3-5 : les pets regardent le joueur proche)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX118"><Properties><string name="Name">PetGaze</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetGaze   (lot 26, G_SUIVI_DEMANDES P3-5 : les pets regardent le joueur proche)
 -- Hôte Roblox de ReplicatedStorage/PetGaze (pur, testé) : UNE seule boucle à Config.PET_GAZE.hz (<= 10 Hz) qui choisit les pets qui regardent le joueur
 -- local (pets de la base, balise Bob ; suiveurs À L'ARRÊT, balise Follower) dans un rayon de ~25 studs, les plus proches d'abord, au plus 12 (6 sur
 -- mobile ou qualité basse), et pose sur eux l'attribut LOCAL « GazeAt » (position du joueur). Le lacet lissé est appliqué par les boucles qui déplacent
@@ -59686,7 +59876,7 @@ task.spawn(function()
 		task.wait(director.cfg.dt)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX118"><Properties><string name="Name">ProtectionsUi</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/ProtectionsUi (LOT 22 : boutique des protections de la base)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX119"><Properties><string name="Name">ProtectionsUi</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/ProtectionsUi (LOT 22 : boutique des protections de la base)
 -- Ouverture : menu de la base (ligne « Protections de la base » de Client.client.lua, via l'événement local ReplicatedStorage.OpenProtections) ou invite locale
 -- « Protections » sur le comptoir de sécurité du marché (tag ProtShop ; REFONTE V3, le panneau de la base n'est plus qu'un état). AFFICHAGE SEULEMENT : l'état vient des attributs du joueur publiés
 -- par le serveur (Defense.view) ; chaque bouton envoie une intention (protBuy, protRobux, protRepair) que le serveur revalide entièrement.
@@ -60065,7 +60255,7 @@ for _, p in ipairs(CollectionService:GetTagged("ProtShop")) do
 	watchSign(p)
 end
 CollectionService:GetInstanceAddedSignal("ProtShop"):Connect(watchSign)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX119"><Properties><string name="Name">RevealFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/RevealFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX120"><Properties><string name="Name">RevealFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/RevealFx
 -- Effet de révélation d'un œuf, 100 % dessiné par le code (Frames, UIGradient, UIStroke, UICorner, TweenService) : étoile lumineuse centrale
 -- colorée selon la rareté, halo, rayons qui tournent, anneaux qui s'étendent, étincelles, libellé « ŒUF SECRET ». Aucun asset externe.
 -- Le style (nombre de rayons, d'anneaux, de particules) vient de Reveal.style : l'option mobile le réduit. Aucune erreur ne sort d'ici.
@@ -60180,7 +60370,7 @@ function RevealFx.play(parent, style, center)
 end
 
 return RevealFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX120"><Properties><string name="Name">SlotFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/SlotFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX121"><Properties><string name="Name">SlotFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/SlotFx
 -- Écran de tirage « machine à sous » (rareté / taille / mutation) avant la révélation d'un œuf : 3 colonnes qui défilent comme des rouleaux, ralentissent et
 -- s'arrêtent une à une (secousse et étincelles à chaque arrêt), bannière « SECRET ! » sur un tirage secret, phénix lumineux avec cercle runique dès le
 -- palier Légendaire. 100 % dessiné par le code ; le plan (positions, arrêts) vient de Reveal.slotPlan et le résultat affiché est TOUJOURS le tirage réel.
@@ -60369,7 +60559,7 @@ function SlotFx.play(parent, plan, cell, opts)
 end
 
 return SlotFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX121"><Properties><string name="Name">BattleUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX122"><Properties><string name="Name">BattleUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleUi
 -- Arène des pets (PvE) : écran d'équipe (3 pets de la collection, type affiché), choix de l'étage de la tour, écran de combat (barres de PV, icônes de type,
 -- flèche d'avantage, journal court, minuteur de tour), écran de résultat avec récompenses. 100 % code. Le client N'ENVOIE QU'UNE INTENTION par tour
 -- (« attack », « skill », « swapN ») : tout le résultat vient du serveur (événements rejoués ici). Aucune erreur ne sort d'ici.
@@ -61623,7 +61813,7 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 end
 
 return BattleUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX122"><Properties><string name="Name">BattleIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleIntro   (lot 10, B.4)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX123"><Properties><string name="Name">BattleIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleIntro   (lot 10, B.4)
 -- Intro de combat, 3 s au maximum, passable (tap après 1 s) : deux bandeaux glissent depuis les bords (joueur à gauche, adversaire à droite) avec portrait, nom, ligue,
 -- trophées, ratio « 124 V / 37 D (77 %) » et 3 vignettes de pets (type + compteur de rareté) ; « VS » qui frappe (échelle 2 -> 1, secousse 0,3 s, son « fanfare » à 0,5) ;
 -- flèche d'avantage de type ; décompte 3-2-1 si demandé. 100 % code. Le plan vient de ReplicatedStorage/IntroPlan (pur). Rien ne s'exécute à l'import, aucun require.
@@ -61850,7 +62040,7 @@ function BattleIntro.play(parent, plan, opts)
 end
 
 return BattleIntro
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX123"><Properties><string name="Name">BattleScene</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleScene   (refonte de la présentation du combat, vue face à face)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX124"><Properties><string name="Name">BattleScene</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleScene   (refonte de la présentation du combat, vue face à face)
 -- Construit l'écran de combat : une scène 3D dans un ViewportFrame (fond de ciel, sol de sable ou d'herbe, décor en arc, deux socles circulaires lumineux, une créature
 -- par camp : copie du modèle Blender du pet publiée par le serveur dans ReplicatedStorage.PetModels si elle tient dans le budget, sinon créature procédurale ;
 -- caméra fixe en léger angle), la carte de l'adversaire (haut à droite : nom, niveau, barre de PV verte, points d'état de l'équipe), la carte du
@@ -63503,7 +63693,7 @@ function BattleScene.create(o)
 end
 
 return BattleScene
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX124"><Properties><string name="Name">HatchFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HatchFx   (lot 10, B.3)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX125"><Properties><string name="Name">HatchFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HatchFx   (lot 10, B.3)
 -- Exécute le plan d'éclosion calculé par ReplicatedStorage/HatchPlan (10 animations, une par rareté). 100 % dessiné par le code : Frames, TextLabels, UICorner,
 -- UIGradient, UIStroke, TweenService, plus un ColorCorrectionEffect temporaire (teinte / désaturation) et le champ de vision de la caméra (zoom). Aucun asset.
 -- Tout est sous pcall ; durée <= 8 s ; l'œuf, la caméra et l'interface sont TOUJOURS restitués (fin normale, passage par un tap, erreur, ou chien de garde à durée + 0,6 s).
@@ -64263,7 +64453,7 @@ function HatchFx.play(parent, plan, opts)
 end
 
 return HatchFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX125"><Properties><string name="Name">Hatch3D</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/Hatch3D   (éclosion 3D)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX126"><Properties><string name="Name">Hatch3D</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/Hatch3D   (éclosion 3D)
 -- Scène d'éclosion 3D INDÉPENDANTE du monde : un ViewportFrame plein écran (sa propre caméra, son propre éclairage Ambient / LightColor / LightDirection),
 -- un socle 3D, un fond en dégradé aux couleurs de la rareté. Rien n'est posé dans workspace : ni brouillard, ni streaming, ni décor ne peuvent la gêner.
 -- Déroulé et nombres : ReplicatedStorage/Shared/Hatch3DPlan (pur, testé) ; animation du pet : ReplicatedStorage/Shared/PetAnim (Hatch puis Happy).
@@ -65185,7 +65375,7 @@ function Hatch3D.new(deps)
 end
 
 return Hatch3D
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX126"><Properties><string name="Name">PetAnimWorld</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetAnimWorld   (éclosion 3D + animations)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX127"><Properties><string name="Name">PetAnimWorld</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetAnimWorld   (éclosion 3D + animations)
 -- Anime PAR PIÈCE les pets Blender posés dans le monde (tag « Bob », hors pets procéduraux « PetFace » qui ont déjà leur visage animé) avec
 -- ReplicatedStorage/Shared/PetAnim en mode « cframe » : les pièces ancrées par le serveur sont déplacées localement (racine.CFrame * repos * pose),
 -- rien n'est répliqué, aucun coût réseau. État par pet : PetAnim.worldState (Hatch puis Happy juste après l'éclosion, Walk s'il se déplace, Sleep la nuit,
@@ -65337,7 +65527,7 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX127"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TypeFx   (lot 10, B.6)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX128"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TypeFx   (lot 10, B.6)
 -- Effets d'attaque par type (Feu, Eau, Plante, Glace, Foudre, Terre, Ciel, Ombre, Lumière) pour l'écran de combat : attaque de base (0,5 s) et spécial (1,2 s, cercle runique sous
 -- l'attaquant + secousse 0,4 s), plus le texte d'efficacité flottant. 100 % dessiné par le code (Frames, TextLabels, UICorner, UIGradient, UIStroke, TweenService), aucun asset.
 -- Les DONNÉES viennent de ReplicatedStorage/TypeFx (table DATA, exposée plus tard comme Config.TYPE_FX) et sont PASSÉES en paramètre : ce module n'a aucun require et
@@ -65739,7 +65929,7 @@ function TypeFx.floatText(parent, text, rgb, x, y)
 end
 
 return TypeFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX128"><Properties><string name="Name">BaseUpgradeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayer/StarterPlayerScripts/BaseUpgradeFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX129"><Properties><string name="Name">BaseUpgradeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayer/StarterPlayerScripts/BaseUpgradeFx
 -- Montée de niveau de la maison (REFONTE lot 5, D.4), côté client : échafaudage de bois (Parts temporaires locales), nuage de poussière + onde (VfxKit),
 -- l'ancienne maison s'enfonce, la nouvelle monte avec squash & stretch. Le calendrier vient du module pur Upgrade (4,5 s) ; la bannière, la fanfare et les
 -- confettis viennent de la notification serveur « levelup » (au début de la fête). Le serveur garde la nouvelle maison sous le sol puis la remet en place
@@ -66022,7 +66212,7 @@ function BaseUpgradeFx.start(env)
 end
 
 return BaseUpgradeFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX129"><Properties><string name="Name">HenUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HenUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX130"><Properties><string name="Name">HenUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HenUi
 -- REFONTE lot 6 : interface de l'énigme de la Mère Poule. Tout est local au joueur et sous pcall ; le serveur reste autoritaire (le client n'envoie que
 -- des intentions : « henGo », « henExplain », « henHint », « henReplay »).
 --  - bulle de dialogue en bas (texte écrit à Config.HEN.bubbleCps caractères/s, « Suivant », boutons selon le contexte, passable) ;
@@ -66496,7 +66686,7 @@ function HenUi.start(ctx)
 end
 
 return HenUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX130"><Properties><string name="Name">EvolveUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/EvolveUi   (écran « ✨ Évoluer » des pets)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX131"><Properties><string name="Name">EvolveUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/EvolveUi   (écran « ✨ Évoluer » des pets)
 -- Construit l'écran d'évolution : bouton ✨ à droite, panneau avec la liste des pets de la base (prêt / doublons manquants / interdit / forme 2), détail du pet choisi
 -- (gains de revenu et de force, les 3 doublons que le SERVEUR sacrifiera), confirmation en DEUX appuis (« Évoluer » puis « Confirmer », la 2e étape expire en 4 s),
 -- retour visuel de 1 s au plus. TOUTE la logique (états, textes, disposition) vient du module pur EvolveLayout (testé) ; ici : uniquement des instances.
@@ -66918,7 +67108,7 @@ function EvolveUi.start(ctx)
 end
 
 return EvolveUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX131"><Properties><string name="Name">TradeUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TradeUi   (lot 21 : échanges entre joueurs)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX132"><Properties><string name="Name">TradeUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TradeUi   (lot 21 : échanges entre joueurs)
 -- Interface client des échanges : liste des joueurs proches (bouton du menu Plus), invitation reçue (Accepter / Refuser), fenêtre à deux côtés « Ton offre » /
 -- « Son offre » avec ton inventaire (touche un pet ou un œuf pour l'ajouter ou le retirer), pièces facultatives, bouton Confirmer bloqué quelques secondes après
 -- chaque modification (anti « bait and switch »), état « Prêt » des deux côtés. Icônes PNG (IconKeys) ; sans icône publiée : pastille de couleur de rareté
@@ -67363,7 +67553,7 @@ function TradeUi.start(ctx)
 end
 
 return TradeUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX132"><Properties><string name="Name">ActivitiesUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/ActivitiesUi   (LOT 23 : panneau « Activités », barre du boss, carte au trésor)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX133"><Properties><string name="Name">ActivitiesUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/ActivitiesUi   (LOT 23 : panneau « Activités », barre du boss, carte au trésor)
 -- AFFICHAGE SEULEMENT : le serveur (ServerScriptService/Activities) envoie un instantané par le remote « Act » ; ici on le montre et on n'envoie que
 -- l'action « act » ({ k = "hit" | "inc" | "dig" | "snap" }), que le serveur revalide entièrement (phase, distance, délai, plafonds).
 -- Carte au trésor : UNE ligne d'objectif (haut de l'écran) + un marqueur doré LOCAL sur la zone ; quand le serveur envoie `dig` (joueur tout près),
@@ -67785,7 +67975,7 @@ function ActivitiesUi.start(o)
 end
 
 return ActivitiesUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX133"><Properties><string name="Name">CoinIcon</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CoinIcon
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX134"><Properties><string name="Name">CoinIcon</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CoinIcon
 -- Icônes de richesse dessinées par le code (Frames, UICorner, UIStroke, UIGradient) : 1 pièce, petite pile, grosse pile, coffre.
 -- Aucune image ni identifiant. Retourne le conteneur ; aucune erreur ne sort d'ici (pcall) : nil si la construction échoue.
 local CoinIcon = {}

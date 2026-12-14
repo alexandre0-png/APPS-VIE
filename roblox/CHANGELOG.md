@@ -10,6 +10,24 @@ Citation : « Plus les pets sont rares, plus ils rapportent de pièces, plus ils
 2. **Force en combat** : `Battle.STATS[r]`, puissance pv + 3 x attaque + 2 x vitesse strictement croissante, x1,25 au moins ; profils tank / attaquant / rapide / équilibré, écart de 8 à 15 % dans une rareté, le plus fort d'une rareté sous le plus faible de la suivante. Tests « Règle (2) ». Rien d'achetable ne touche ces stats.
 3. **Pièces contre Robux** : tout article payable aux deux est plus cher et plus long en pièces : pour le débutant, temps de gain en pièces entre 4 et 12 fois le « temps Robux » (prix en R$ x `Config.PRICING_REF.secondsPerRobux`, taux du Sac de pièces : 20 min de revenu pour 99 R$ = 12,1 s par R$) ; jamais inatteignable. Les œufs Secret (1 499 R$), Exclusif (3 499 R$) et Divin (6 999 R$) sont vendus en Robux à prix fixe et rareté FIXE ; depuis le lot 18 ils sont GARANTIS (créature choisie avant paiement, `random = false`) ; aucun avantage de combat acheté. Tests « Règle (3) ».
 
+## LOT TAILLE 2 : ŒUF PORTÉ, PLAFONDS DURCIS, LARGEUR, DIAGNOSTIC (2026-12-14, branche worktree) : rien n'a été vu dans Studio
+
+Retour Studio : « animaux trop gros » (encore). Sur les captures, ce qui domine l'écran est l'ŒUF PORTÉ : œuf de 1,8 à 2,9 studs (modèle entier jusqu'à 3,75) soudé 3,4 studs au-dessus du centre du HumanoidRootPart (donc dans la tête), PointLight, halo, orbite et particules de Builder.egg, halo client de 3,9 à 5,4 studs (bulle de 6,4 si protégé), badge 🐣 de 44 px posé dessus.
+- **Œuf porté** (`Builder.carryEgg`, `Config.CARRY.egg`, `Config.carryOffset`) : coque 1,1 stud (modèle de la rareté borné à 1,3 x 1,4 sur la boîte alignée sur le monde), soudé à la TÊTE, 0,3 stud au-dessus de son sommet, empilement de 1,2 ; aucune PointLight, aucun détail, halo, orbite ni particule. Halo client (`EggAura.carriedHalo`) : aucun pour Commun / Peu commun, sinon sphère de la couleur de rareté de 1,7 stud au plus (rayon <= écart + demi-œuf : n'enferme jamais la tête), transparence >= 0,8 ; jamais de bulle sur un œuf porté. Colonne Légendaire+ (`CarryBeam`) cachée au porteur (`PlayerToHideFrom`), toujours vue des autres. Badge 🐣 : 0,9 stud, texte <= 14 px, masqué pendant le port et pour le joueur lui-même.
+- **Plafonds durcis** (`Config.PET_CEILING`, `Config.petCeiling`) et **largeur** (`Config.petSpanCeiling` = 1,3 x plafond de hauteur ; `Assets.GUARD.petSpanCapK` 2 -> 1,3) : la hauteur seule laissait passer les pets plats (grenouille 5,1 de large pour 1,7 de haut).
+- **Diagnostic Studio** : `ServerScriptService/DebugTaille.server.lua` (arrêt immédiat hors Studio) écrit UNE ligne `[Taille] <espèce> h=<hauteur> l=<largeur> ctx=<contexte>` pour les 6 premiers suiveurs, d'après les attributs `WorldHeight`, `WorldSpan`, `SizeCtx`, `PetName` posés par Builder, puis se déconnecte.
+
+| Contexte (joueur = 5 studs) | Hauteur max avant | Hauteur max après | Largeur / profondeur max après |
+|---|---|---|---|
+| Posé (maison, Parc des pets, galerie du Château, zone / enclos « world ») : Commun | 2,7 | **2,5** (50 %) | 3,25 (avant 5,1) |
+| Posé : Mythique et au-delà | 3,4 | **3,4** (68 %, <= 3,5) | 4,42 (avant 6,8) |
+| Suiveur, plafond absolu : Commun -> Mythique et au-delà | 2,7 -> 4 | **2,0 -> 3,0** (40 -> 60 %) | 2,6 -> 3,9 |
+| Suiveur réel (0,45 x posé, simulé) : Commun / max | 1,22 / 1,53 | **1,12 / 1,53** | 1,46 / 1,99 |
+| Œuf porté | 1,8 à 2,9 (modèle <= 3,75), dans la tête | **1,1** (modèle <= 1,4), 0,3 au-dessus de la tête | 1,3 ; halo <= 1,7 (aucun Commun / Peu commun) |
+| Éclosion / combat (cadrés par leur caméra) | inchangés (Hatch3DPlan <= 3,64 ; BattleLayout) | inchangés | inchangés |
+
+Vérification par le calcul (`tests/garde_echelle.luau`, suite « Lot taille 2 ») : chaîne Builder simulée (fitHeight, garde-fou, forme 2, suiveur) sur toutes les espèces x 6 tailles x 2 formes x 6 rapports largeur / hauteur (0,6 à 5) x 2 contextes : aucun dépassement de hauteur ni de largeur ; plafonds croissants avec la rareté (ordre entre espèces et tailles conservé).
+
 ## TAILLE DES PETS, PARC DES PETS, ŒUFS DU CARROUSEL (2026-12-13, branche worktree « lot taille ») : rien n'a été vu dans Studio
 
 Retour de test Studio : « les animaux sont encore beaucoup trop grands » (hors maison), « des pets à l'intérieur de la maison », « les œufs du carrousel sont des sphères ».
