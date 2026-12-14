@@ -23,26 +23,40 @@ os.makedirs(OUT, exist_ok=True)
 if PREVIEW:
     os.makedirs(PREVIEW, exist_ok=True)
 
-# Palette (ZooDeck.Colors, DA V2 pastel)
-DECK = "E4CCA0"
-SEAM = "CFB487"
-LANE = "F0DDB4"
-BAND = "5C649C"
-HULL2 = "7680B6"
-HULL3 = "929CCB"
-KEEL = "656DA4"
-WHITE = "F7F6F0"
-WOOD = "9C704A"
-DKWOOD = "6E4A32"
-GOLD = "F2C648"
-WALL = "F0E8D6"
-ROOF = "3A3C4C"
-DOOR = "684C3C"
-GLASS = "A0D0EC"
-BLIMP = "F2E6AC"
-BBAND = "845E42"
-CAP = "9698A6"
-BLADE = "ECE4CC"
+# Palette V6 (retours v98 S14 : plus chaude et plus riche, cf. zoo_ref_titre.jpg / art_planche_style_cible.jpg) : bois de
+# pont miel en 3 tons, coque bleu nuit en bordages etages, liserés dores, liston blanc, cabine a colombages et toit rouge.
+PLANKS = ["D9A46A", "C8935A", "E4B67E"]
+JOINT = "6E4A2E"
+RAILWOOD = "8A5530"
+GUNWALE = "7A4A2A"
+BAND = "2F3C7E"
+HULL2 = "3F51A0"
+HULL3 = "4C5FB0"
+HULL4 = "3A4A98"
+KEEL = "28316A"
+WHITE = "F7F3E8"
+WOOD = "9C6A3E"
+DKWOOD = "6B4226"
+GOLD = "F2B83A"
+BRASS = "D9A33A"
+WALL = "F3E7CF"
+TIMBER = "7A4A2A"
+ROOF = "C8483A"
+ROOF_D = "8E2E26"
+DOOR = "6B3F2A"
+GLASS = "9FD3EE"
+SAIL = "F4EBD2"
+RED = "C9473B"
+NAVY = "2F3C7E"
+STONE = "A7A3A0"
+ROPE = "C9A46A"
+FLOWER = "E86A8A"
+LEAFC = "5FA845"
+BLIMP = "F4E7B4"
+BBAND = "7A4A2A"
+BSTRIPE = "E8743B"
+CAP = "C98A3A"
+BLADE = "F1E6C8"
 STEEL = "4E566E"
 DARK = "343640"
 FUSE = "C8463C"
@@ -54,6 +68,9 @@ PEN = 15
 HALF_X = 28
 FRONT_PAD = 4
 STERN_PAD = 14
+PROW_LEN = 18.6  # longueur de la proue du pont (pointe de coque) ; le beaupre va jusqu'a zF - 21,4 (ProwTip - 1,4)
+STERN_R = 3.2  # arrondi des coins de poupe
+PROW_A, PROW_B = 1.7, 0.85  # forme de l'etrave : x = W (1 - t^A)^B
 
 
 def deck(rows):
@@ -69,197 +86,366 @@ def blimps_per_side(L):
 # BATEAU -----------------------------------------------------------------------------------------------------------------
 
 
-def rail_run(x0, z0, x1, z1, y=0.0, wall_h=1.0):
-    """Rambarde blanche crenelee (muret + merlons tous les 2,8 studs) entre deux points du pont (horizontale)."""
-    dx, dz = x1 - x0, z1 - z0
-    ln = math.hypot(dx, dz)
-    if ln < 0.3:
-        return
-    yaw = math.atan2(dx, dz)
-    cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
-    box("Rambarde", WHITE, (cx, y + wall_h / 2, cz), (0.9, wall_h, ln), bevel=0.15, rot_y=yaw)
-    n = max(1, int(ln // 2.8))
-    for k in range(n):
-        t = (k + 0.5) / n
-        box("Rambarde", WHITE, (x0 + dx * t, y + wall_h + 0.42, z0 + dz * t), (1.15, 0.85, 1.35), bevel=0.18, rot_y=yaw)
+def prow_half(t, w):
+    """Demi-largeur de la proue (forme d'etrave pleine) a la fraction t (0 = debut de proue, 1 = pointe)."""
+    return max(w * (1 - t ** PROW_A) ** PROW_B, 0.5)
+
+
+def outline(zF, zB, e=0.0, n_prow=14, n_round=4):
+    """Contour du pont (x, z) gonfle de e studs (e < 0 : retrait, coque inferieure)."""
+    w = HALF_X + e
+    lp = max(PROW_LEN + e * 1.1, 2.0)
+    r = max(STERN_R + e * 0.5, 0.6)
+    zb = zB + e
+    right = []
+    # coin de poupe droit (arrondi), puis flanc, puis proue jusqu'a la pointe
+    for k in range(n_round + 1):
+        a = (math.pi / 2) * k / n_round
+        right.append((w - r + r * math.sin(a), zb - r + r * math.cos(a)))
+    for k in range(n_prow + 1):
+        t = k / n_prow
+        right.append((prow_half(t, w), zF - lp * t))
+    left = [(-x, z) for x, z in reversed(right)]
+    pts = right + left
+    out = []
+    for p in pts:
+        if not out or math.hypot(p[0] - out[-1][0], p[1] - out[-1][1]) > 0.05:
+            out.append(p)
+    return out
+
+
+def half_at(z, zF, zB, e=0.0):
+    """Demi-largeur du contour a la cote z."""
+    w = HALF_X + e
+    lp = PROW_LEN + e * 1.1
+    if z < zF:
+        t = min((zF - z) / lp, 1.0)
+        return prow_half(t, w)
+    return w
+
+
+def polyline_samples(pts, step, closed=True):
+    """Points regulierement espaces (pas `step`) le long d'une polyligne, avec la tangente."""
+    segs = list(zip(pts, pts[1:] + ([pts[0]] if closed else [])))
+    total = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in segs)
+    n = max(int(total // step), 1)
+    out, acc, si = [], 0.0, 0
+    targets = [k * total / n for k in range(n)]
+    pos = 0.0
+    for a, b in segs:
+        ln = math.hypot(b[0] - a[0], b[1] - a[1])
+        while si < len(targets) and targets[si] <= pos + ln:
+            f = (targets[si] - pos) / ln if ln > 0 else 0
+            out.append((a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, math.atan2(b[0] - a[0], b[1] - a[1])))
+            si += 1
+        pos += ln
+    return out
+
+
+def hull_layers(zF, zB):
+    """Coque en bordages etages (aspect voxel arrondi) : bandeau bleu nuit, liseré dore, bordages, liston blanc, quille."""
+    O = lambda e: outline(zF, zB, e)
+    slab("Bordage", BAND, O(0.55), -2.2, -0.04)
+    slab("Lisere", GOLD, O(0.78), -2.62, -2.2)
+    slab("Coque", HULL2, O(0.5), -4.3, -2.62)
+    slab("Liston", WHITE, O(0.66), -4.72, -4.3)
+    slab("Coque2", HULL3, O(-0.9), -6.4, -4.72)
+    slab("Coque3", HULL4, O(-4.2), -8.0, -6.4)
+    slab("Quille", KEEL, O(-9.5), -9.4, -8.0)
+    # sous-face du pont (sombre) : se voit dans les joints entre les planches
+    slab("Joint", JOINT, O(0.0), -0.6, -0.14)
+
+
+def deck_planks(zF, zB, rows):
+    """Planches du pont le long de Z (3 tons de miel) avec joints sombres et aboutements decales."""
+    pw, gap = 1.75, 0.13
+    n = int((2 * HALF_X - 0.8) // pw)
+    x0 = -n * pw / 2 + pw / 2
+    for i in range(n):
+        x = x0 + i * pw
+        ax = abs(x) + pw / 2 + 0.3
+        # debut : contour de la proue ; fin : arrondi de poupe
+        zs = zF
+        lp = PROW_LEN
+        if ax < HALF_X:
+            t = (1 - (ax / HALF_X) ** (1 / PROW_B)) ** (1 / PROW_A) if ax > 0.5 else 1.0
+            zs = zF - lp * t + 0.25
+        else:
+            continue
+        ze = zB - 0.3
+        r = STERN_R
+        if ax > HALF_X - r:
+            ze = zB - r + math.sqrt(max(r * r - (ax - (HALF_X - r)) ** 2, 0)) - 0.3
+        z = zs
+        k = i * 7
+        while z < ze - 0.4:
+            ln = 5.5 + ((k * 37) % 9) * 0.45
+            if z == zs:
+                ln = 2.0 + (i % 4) * 1.6  # aboutements decales d'une planche a l'autre
+            z1 = min(z + ln, ze)
+            tone = PLANKS[(i * 3 + k) % 3]
+            box("Planche_" + tone, tone, (x, -0.22, (z + z1) / 2), (pw - gap, 0.44, z1 - z - gap), bevel=0)
+            z = z1
+            k += 1
+
+
+def rail_loop(zF, zB):
+    """Plat-bord en bois sombre, balustres blancs, main courante en bois et lisse basse ; pommeaux dores aux angles."""
+    path = outline(zF, zB, 0.28)
+    segs = list(zip(path, path[1:] + [path[0]]))
+    for a, b in segs:
+        beam("PlatBord", GUNWALE, (a[0], 0.22, a[1]), (b[0], 0.22, b[1]), 1.05, 0.5, bevel=0.1)
+        beam("MainCourante", RAILWOOD, (a[0], 2.05, a[1]), (b[0], 2.05, b[1]), 0.5, 0.32, bevel=0.08)
+        beam("Lisse", WHITE, (a[0], 1.05, a[1]), (b[0], 1.05, b[1]), 0.22, 0.22, bevel=0)
+    for x, z, yaw in polyline_samples(path, 2.15):
+        box("Balustre", WHITE, (x, 1.18, z), (0.34, 1.4, 0.34), bevel=0.08, rot_y=yaw)
+    # gros poteaux d'angle (debut de proue, poupe) avec pommeaux dores
+    for side in (-1, 1):
+        for x, z in ((side * (HALF_X + 0.28), zF), (side * (HALF_X - STERN_R * 0.3), zB + 0.28 - STERN_R * 0.3)):
+            box("Poteau", RAILWOOD, (x, 1.3, z), (0.75, 2.6, 0.75), bevel=0.12)
+            ball("Pommeau", GOLD, (x, 2.85, z), 0.48, seg=8, rings=5)
 
 
 def porthole(x, y, z, side):
-    prism("Hublot", WALL, (x, y, z), (x + side * 0.35, y, z), 0.95, sides=10)
-    prism("Vitre", GLASS, (x + side * 0.2, y, z), (x + side * 0.45, y, z), 0.62, sides=10)
+    prism("Hublot", BRASS, (x, y, z), (x + side * 0.4, y, z), 1.0, sides=10)
+    prism("Vitre", GLASS, (x + side * 0.25, y, z), (x + side * 0.5, y, z), 0.66, sides=10)
 
 
-def blimp(tag, x, y, z, hull_edge=None, length=16.0, r=5.0, body=BLIMP, band=BBAND, cap=CAP, fin=BBAND, gondola=False):
-    """Dirigeable octogonal le long de z (nez vers -Z) ; helice a l'arriere (+Z), pieces Helice_<tag> separees."""
+def anchor(x, z, side):
+    """Ancre plaquee sur le flanc de la proue (vue de cote et de dessus en 3/4)."""
+    xo = x + side * 0.2
+    box("Ancre", DARK, (xo, -1.9, z), (0.3, 2.6, 0.38), bevel=0.05)
+    box("Ancre", DARK, (xo, -0.75, z), (0.3, 0.3, 1.6), bevel=0.05)
+    for s in (-1, 1):
+        beam("Ancre", DARK, (xo, -3.2, z), (xo, -2.5, z + s * 1.2), 0.3, 0.32, bevel=0.05)
+        box("Ancre", DARK, (xo, -2.35, z + s * 1.28), (0.3, 0.5, 0.3), bevel=0.05)
+    prism("AnneauAncre", BRASS, (xo - 0.15, -0.25, z), (xo + 0.15, -0.25, z), 0.42, sides=8)
+
+
+def shade(h, f):
+    return "%02X%02X%02X" % tuple(max(0, min(255, int(int(h[i : i + 2], 16) * f))) for i in (0, 2, 4))
+
+
+def blimp(tag, x, y, z, hull_edge=None, length=16.0, r=5.0, body=BLIMP, band=BBAND, cap=CAP, fin=RED, gondola=False):
+    """Dirigeable octogonal le long de z (nez vers -Z) ; helice a l'arriere (+Z), pieces Helice_<tag> separees. Les pieces
+    portent le COTE dans leur nom (G / D) : une piece fusionnee d'un flanc a l'autre couvrirait le pont et serait estompee
+    par la camera du zoo (HubCamera.blockers)."""
+    S = tag[0]
     h = length / 2
-    prism("Ballon", body, (x, y, z - h), (x, y, z + h), r, sides=8, bevel=0.25)
+    prism("Ballon" + S, body, (x, y, z - h), (x, y, z + h), r, sides=8, bevel=0.25)
+    # coutures (fuseaux) en relief sur le dessus et les flancs
+    for k in range(8):
+        a = (k + 0.5) * math.pi / 4
+        box("Couture" + S, shade(body, 0.92), (x + math.cos(a) * r * 0.97, y + math.sin(a) * r * 0.97, z), (0.32, 0.32, length - 0.6), bevel=0, rot_z=a)
     for dz in (-h * 0.55, h * 0.55):
-        prism("Sangle", band, (x, y, z + dz - 0.6), (x, y, z + dz + 0.6), r * 1.07, sides=8, bevel=0.15)
-    prism("Nez", cap, (x, y, z - h), (x, y, z - h - 2.6), r * 0.98, r * 0.52, sides=8, bevel=0.2)
-    prism("Nez", cap, (x, y, z - h - 2.6), (x, y, z - h - 3.2), r * 0.52, r * 0.3, sides=8)
-    prism("Queue", cap, (x, y, z + h), (x, y, z + h + 2.4), r * 0.98, r * 0.42, sides=8, bevel=0.2)
-    # empennage en croix
+        prism("Sangle" + S, band, (x, y, z + dz - 0.6), (x, y, z + dz + 0.6), r * 1.07, sides=8, bevel=0.15)
+        prism("Filet" + S, BSTRIPE, (x, y, z + dz - 1.05), (x, y, z + dz - 0.75), r * 1.04, sides=8)
+        prism("Filet" + S, BSTRIPE, (x, y, z + dz + 0.75), (x, y, z + dz + 1.05), r * 1.04, sides=8)
+    prism("Nez" + S, cap, (x, y, z - h), (x, y, z - h - 2.6), r * 0.98, r * 0.52, sides=8, bevel=0.2)
+    prism("Nez" + S, cap, (x, y, z - h - 2.6), (x, y, z - h - 3.2), r * 0.52, r * 0.3, sides=8)
+    prism("Queue" + S, cap, (x, y, z + h), (x, y, z + h + 2.4), r * 0.98, r * 0.42, sides=8, bevel=0.2)
+    # empennage en croix (rouge, bord dore)
     fz = z + h + 0.6
-    box("Aileron", fin, (x, y + r + 0.9, fz), (0.45, 2.6, 3.4), bevel=0.15)
-    box("Aileron", fin, (x, y - r - 0.9, fz), (0.45, 2.6, 3.4), bevel=0.15)
-    box("Aileron", fin, (x + r + 0.9, y, fz), (2.6, 0.45, 3.4), bevel=0.15)
-    box("Aileron", fin, (x - r - 0.9, y, fz), (2.6, 0.45, 3.4), bevel=0.15)
-    # helice : moyeu fixe, pales et bouts gris SEPARES (tournent autour de l'axe z)
+    for dx, dy, sx, sy in ((0, 1, 0.45, 2.6), (0, -1, 0.45, 2.6), (1, 0, 2.6, 0.45), (-1, 0, 2.6, 0.45)):
+        rf = r * 0.5 + 1.3  # pied de l'aileron dans la queue effilee
+        box("Aileron" + S, fin, (x + dx * rf, y + dy * rf, fz + 0.4), (sx, sy, 3.4), bevel=0.15)
+        box("AileronBord" + S, GOLD, (x + dx * (rf + 1.3), y + dy * (rf + 1.3), fz + 0.6), (0.55, 0.55, 2.8), bevel=0.1)
+    # helice : moyeu fixe, pales et bouts SEPARES (tournent autour de l'axe z)
     hz = z + h + 3.0
-    prism("Arbre", DARK, (x, y, z + h + 2.2), (x, y, hz + 0.3), 0.35, sides=6)
-    ball("Moyeu", cap, (x, y, hz + 0.35), 0.8, seg=8, rings=5)
+    prism("Arbre" + S, DARK, (x, y, z + h + 2.2), (x, y, hz + 0.3), 0.35, sides=6)
+    ball("Moyeu" + S, cap, (x, y, hz + 0.35), 0.8, seg=8, rings=5)
     for k in range(4):
         a = math.pi / 4 + k * math.pi / 2
         ca, sa = math.cos(a), math.sin(a)
         q = r / 5.0
         box("Helice_" + tag, BLADE, (x + ca * 2.7 * q, y + sa * 2.7 * q, hz), (3.6 * q, 0.8 * q, 0.24), bevel=0.08, rot_z=a)
-        box("HeliceBout_" + tag, CAP, (x + ca * 4.85 * q, y + sa * 4.85 * q, hz), (0.9 * q, 0.85 * q, 0.28), bevel=0.08, rot_z=a)
+        box("HeliceBout_" + tag, RED, (x + ca * 4.85 * q, y + sa * 4.85 * q, hz), (0.9 * q, 0.85 * q, 0.28), bevel=0.08, rot_z=a)
     # fanion sur le dos
-    box("Mat", WHITE, (x, y + r + 1.3, z - 2.5), (0.22, 2.6, 0.22), bevel=0)
-    wedge("Fanion", PENNANTS[sum(map(ord, tag)) % len(PENNANTS)], (x, y + r + 2.05, z - 1.65), (0.12, 1.1, 1.6), slope="flag", rot_y=math.pi / 2)
+    box("MatBallon" + S, WHITE, (x, y + r + 1.3, z - 2.5), (0.22, 2.6, 0.22), bevel=0)
+    wedge("Fanion" + S, PENNANTS[sum(map(ord, tag)) % len(PENNANTS)], (x, y + r + 2.05, z - 1.65), (0.12, 1.1, 1.6), slope="flag", rot_y=math.pi / 2)
     if gondola:
-        box("Nacelle", WOOD, (x, y - r - 0.9, z), (2.6, 1.6, 5.0), bevel=0.25)
+        box("Nacelle" + S, WOOD, (x, y - r - 0.9, z), (2.6, 1.6, 5.0), bevel=0.25)
         for dz in (-1.4, 0, 1.4):
-            box("NacelleVitre", GLASS, (x, y - r - 0.75, z + dz), (2.7, 0.6, 0.8), bevel=0.05)
-        box("Suspente", DKWOOD, (x, y - r - 0.05, z), (0.3, 0.5, 3.6), bevel=0)
+            box("NacelleVitre" + S, GLASS, (x, y - r - 0.75, z + dz), (2.7, 0.6, 0.8), bevel=0.05)
+        box("Suspente" + S, DKWOOD, (x, y - r - 0.05, z), (0.3, 0.5, 3.6), bevel=0)
     if hull_edge is not None:
         side = 1 if x > 0 else -1
         inner, outer = side * hull_edge, x - side * (r - 0.3)
         for dz in (-3.6, 3.6):
-            box("Hauban", DKWOOD, ((inner + outer) / 2, y - 1.6, z + dz), (abs(outer - inner), 0.9, 0.9), bevel=0.12)
-            box("Hauban", DKWOOD, ((inner + outer) / 2, y + 1.4, z + dz), (abs(outer - inner) * 0.9, 0.6, 0.6), bevel=0.1)
+            box("Hauban" + S, DKWOOD, ((inner + outer) / 2, y - 1.6, z + dz), (abs(outer - inner), 0.9, 0.9), bevel=0.12)
+            box("HaubanBague" + S, BRASS, (outer + side * 0.3, y - 1.6, z + dz), (0.5, 1.1, 1.1), bevel=0.1)
+            beam("Cordage" + S, ROPE, (inner, 2.0, z + dz), (outer, y + r * 0.55, z + dz), 0.16, 0.16, bevel=0)
+
+
+def cabin(zB):
+    """Cabine de poupe : socle de bois, murs creme a colombages, toit rouge a deux pans (faitage selon X), facade (+Z,
+    vers la camera) avec porte, enseigne doree, fenetres a volets et jardinieres ; cheminee en pierre."""
+    hz = zB - 7
+    box("Socle", DKWOOD, (0, 0.28, hz), (17.0, 0.56, 9.0), bevel=0.12)
+    box("Maison", WALL, (0, 3.2, hz), (16, 5.3, 8), bevel=0.2)
+    # colombages : poteaux d'angle, sabliere, montants de facade et croix de Saint-Andre sur les pignons
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            box("Colombage", TIMBER, (sx * 7.85, 3.2, hz + sz * 3.85), (0.55, 5.3, 0.55), bevel=0.1)
+    for sz in (-1, 1):
+        box("Colombage", TIMBER, (0, 5.75, hz + sz * 4.05), (16.2, 0.4, 0.22), bevel=0.06)
+        box("Colombage", TIMBER, (0, 2.45, hz + sz * 4.05), (16.2, 0.3, 0.2), bevel=0.05)
+        for x in (-2.55, 2.55):
+            box("Colombage", TIMBER, (x, 3.2, hz + sz * 4.05), (0.32, 5.3, 0.2), bevel=0.05)
+    for sx in (-1, 1):
+        box("Colombage", TIMBER, (sx * 8.05, 5.75, hz), (0.22, 0.4, 8.2), bevel=0.06)
+        for d in (-1, 1):
+            beam("Colombage", TIMBER, (sx * 8.06, 0.8, hz - d * 3.3), (sx * 8.06, 5.5, hz + d * 3.3), 0.2, 0.3, bevel=0)
+    # toit a deux pans (pente vers +Z et -Z), rives et faitage sombres
+    ang = math.radians(33)
+    half = 4.0 + 0.9
+    ln = half / math.cos(ang)
+    rise = half * math.tan(ang)
+    for sz in (-1, 1):
+        cz = hz + sz * half / 2
+        box("Toit", ROOF, (0, 5.95 + rise / 2, cz), (17.6, 0.45, ln), bevel=0.12, rot_x=-sz * ang)
+        # tuiles : rangs en relief
+        for k in range(1, 4):
+            f = k / 4
+            box("Tuile", ROOF_D, (0, 5.95 + rise * (1 - f) + 0.25, hz + sz * half * f), (17.7, 0.14, 0.18), bevel=0, rot_x=-sz * ang)
+    box("Faitage", ROOF_D, (0, 5.95 + rise + 0.1, hz), (17.9, 0.5, 0.75), bevel=0.12)
+    for sx in (-1, 1):
+        wedge("Pignon", WALL, (sx * 7.9, 5.95 + rise / 2 - 0.05, hz), (7.9, rise, 0.3), rot_y=math.pi / 2)
+    # facade (+Z) : porte, cadre, marche, enseigne a etoile
+    fz = hz + 4.0
+    box("Porte", DOOR, (0, 2.2, fz + 0.06), (2.4, 3.6, 0.25), bevel=0.06)
+    box("Cadre", TIMBER, (0, 4.15, fz + 0.12), (3.2, 0.4, 0.3), bevel=0.05)
+    box("Poignee", GOLD, (0.75, 2.1, fz + 0.24), (0.25, 0.25, 0.2), bevel=0)
+    box("Marche", DKWOOD, (0, 0.3, fz + 0.9), (3.8, 0.6, 1.5), bevel=0.12)
+    box("Enseigne", WOOD, (0, 7.0, fz + 0.75), (4.6, 1.3, 0.3), bevel=0.1, rot_x=-0.25)
+    box("EnseigneBord", GOLD, (0, 7.0, fz + 0.68), (4.9, 1.55, 0.18), bevel=0.06, rot_x=-0.25)
+    star("Etoile", GOLD, (0, 7.05, fz + 0.98), 0.5, 0.2)
+    for side in (-1, 1):
+        for wz, nz in ((fz, 1), (hz - 4.0, -1)):
+            wx = side * 5.2
+            box("CadreFenetre", WHITE, (wx, 3.7, wz + nz * 0.08), (2.7, 2.2, 0.22), bevel=0.06)
+            box("Fenetre", GLASS, (wx, 3.75, wz + nz * 0.16), (2.1, 1.6, 0.2), bevel=0.03)
+            box("Croisee", WHITE, (wx, 3.75, wz + nz * 0.24), (0.16, 1.6, 0.1), bevel=0)
+            box("Volet", NAVY, (wx - 1.7, 3.7, wz + nz * 0.1), (0.6, 2.1, 0.2), bevel=0.04)
+            box("Volet", NAVY, (wx + 1.7, 3.7, wz + nz * 0.1), (0.6, 2.1, 0.2), bevel=0.04)
+            box("Jardiniere", DKWOOD, (wx, 2.45, wz + nz * 0.45), (2.6, 0.55, 0.6), bevel=0.08)
+            for k in range(4):
+                box("Fleur", FLOWER if k % 2 == 0 else "F5C446", (wx - 0.9 + k * 0.6, 2.85, wz + nz * 0.45), (0.38, 0.38, 0.38), bevel=0.1)
+            box("Feuille", LEAFC, (wx, 2.75, wz + nz * 0.45), (2.4, 0.22, 0.45), bevel=0.05)
+        box("CadreFenetre", WHITE, (side * 8.0, 3.7, hz), (0.22, 2.2, 2.7), bevel=0.06)
+        box("Fenetre", GLASS, (side * 8.08, 3.75, hz), (0.2, 1.6, 2.1), bevel=0.03)
+        # lanternes de part et d'autre de la porte
+        box("Lanterne", GOLD, (side * 2.0, 3.6, fz + 0.4), (0.55, 0.8, 0.55), bevel=0.12)
+        box("LanterneToit", DARK, (side * 2.0, 4.1, fz + 0.4), (0.75, 0.22, 0.75), bevel=0.05)
+    box("Cheminee", STONE, (4.6, 8.8, hz - 1.6), (1.5, 3.0, 1.5), bevel=0.15)
+    box("CheminChapeau", DARK, (4.6, 10.4, hz - 1.6), (1.9, 0.4, 1.9), bevel=0.08)
+    return hz
+
+
+def stern_mast(zB, hz):
+    """Mat de poupe (entre la facade de la cabine et la rambarde) : vergue, voile carree creme a bande rouge, hune,
+    flamme ; haubans et guirlandes de fanions vers les coins de poupe."""
+    mz = zB - 0.85
+    prism("Mat", RAILWOOD, (0, 0, mz), (0, 17.0, mz), 0.38, 0.3, sides=8)
+    prism("Hune", WOOD, (0, 14.9, mz), (0, 15.35, mz), 1.25, sides=8)
+    prism("HuneBord", GOLD, (0, 15.35, mz), (0, 15.6, mz), 1.3, sides=8)
+    ball("PommeauMat", GOLD, (0, 17.25, mz), 0.42, seg=8, rings=5)
+    wedge("Flamme", RED, (0, 16.2, mz - 1.6), (0.12, 1.2, 2.8), slope="flag", rot_y=math.pi / 2)
+    box("Vergue", RAILWOOD, (0, 13.9, mz - 0.45), (11.6, 0.34, 0.34), bevel=0.06)
+    box("Vergue", RAILWOOD, (0, 9.4, mz - 0.45), (10.2, 0.3, 0.3), bevel=0.06)
+    # voile bombee (3 lés inclines), bande rouge
+    for k, (dx, dz, rot) in enumerate(((-3.6, -0.75, -0.16), (0, -1.0, 0), (3.6, -0.75, 0.16))):
+        box("Voile", SAIL, (dx, 11.65, mz + dz), (3.75, 4.3, 0.16), bevel=0.04, rot_y=rot)
+        box("VoileBande", RED, (dx, 11.65, mz + dz - 0.05), (3.76, 0.8, 0.14), bevel=0, rot_y=rot)
+    top = Vector((0, 14.8, mz))
+    for sx in (-1, 1):
+        for cz in (zB - 0.6, hz - 5.5):
+            p1 = Vector((sx * (HALF_X - 1.2), 2.2, cz))
+            beam("CordageMat", ROPE, tuple(top), tuple(p1), 0.13, 0.13, bevel=0)
+    # guirlandes de fanions vers les coins avant de la cabine
+    for sx in (-1, 1):
+        p0, p1 = Vector((0, 13.6, mz)), Vector((sx * (HALF_X - 1.2), 2.2, hz - 5.5))
+        d = p1 - p0
+        yaw = math.atan2(d.x, d.z)
+        for k in range(1, 9):
+            t = k / 9
+            p = p0 + d * t
+            sag = math.sin(t * math.pi) * 0.5
+            wedge("Fanion", PENNANTS[k % len(PENNANTS)], (p.x, p.y - 0.55 - sag, p.z), (0.9, 1.0, 0.08), slope="flag", rot_y=yaw + math.pi / 2)
+
+
+def prow_ornaments(zF):
+    """Proue ouvragee : etrave, volute doree sur la pointe, ecusson, beaupre et sa flamme, lanternes, ancres."""
+    tip = zF - PROW_LEN
+    beam("Etrave", GUNWALE, (0, -9.0, tip + 3.2), (0, 0.4, tip - 0.6), 0.9, 0.9, bevel=0.15)
+    # volute doree (crosse) qui s'enroule vers le haut a la pointe
+    pts = [(0.0, -0.2, tip - 0.4), (0, 0.9, tip - 0.9), (0, 1.9, tip - 0.8), (0, 2.5, tip - 0.2), (0, 2.4, tip + 0.5), (0, 1.8, tip + 0.8)]
+    for a, b in zip(pts, pts[1:]):
+        beam("Volute", GOLD, a, b, 0.75, 0.6, bevel=0.15)
+    ball("Volute", GOLD, pts[-1], 0.45, seg=8, rings=5)
+    # ecusson rouge a etoile doree sur le dessus de la proue (vu de la camera)
+    prism("Ecusson", GOLD, (0, 0.0, tip + 1.7), (0, 0.32, tip + 1.7), 1.25, sides=6)
+    prism("EcussonFond", RED, (0, 0.3, tip + 1.7), (0, 0.42, tip + 1.7), 1.0, sides=6)
+    # beaupre (vers l'avant et le haut), bague doree, flamme
+    b0, b1 = (0, 0.6, tip + 3.0), (0, 3.4, zF - 21.1)
+    beam("Beaupre", RAILWOOD, b0, b1, 0.55, 0.55, bevel=0.1)
+    prism("BeaupreBague", GOLD, (0, 3.2, zF - 20.3), (0, 3.46, zF - 20.9), 0.42, sides=8)
+    beam("CordageProue", ROPE, (0, 3.3, zF - 20.8), (0, -3.0, tip + 0.6), 0.12, 0.12, bevel=0)
+    for side in (-1, 1):
+        beam("CordageProue", ROPE, (0, 3.3, zF - 20.8), (side * prow_half(0.62, HALF_X), 2.1, zF - PROW_LEN * 0.62), 0.12, 0.12, bevel=0)
+    # lanternes sur poteau aux epaules de la proue
+    for side in (-1, 1):
+        x, z = side * 21.5, zF - 7.5
+        box("Lampadaire", DKWOOD, (x, 1.8, z), (0.38, 3.6, 0.38), bevel=0.05)
+        box("LanterneProue", GOLD, (x, 3.95, z), (0.85, 0.95, 0.85), bevel=0.15)
+        box("LanterneToitProue", DARK, (x, 4.6, z), (1.05, 0.3, 1.05), bevel=0.05)
+        anchor(side * (HALF_X + 0.85), zF - 2.2, side)
 
 
 def boat(rows, pens_preview=True):
     zF, zB, L, cz = deck(rows)
     W = HALF_X
-    # pont et allees de liaison (planches claires entre les colonnes et entre les rangees)
-    box("Pont", DECK, (0, -0.5, cz), (2 * W, 1, L), bevel=0.15)
-    for x in [i * 3.5 - 26.25 for i in range(16)]:
-        box("Joint", SEAM, (x, 0.01, cz), (0.16, 0.05, L - 0.6), bevel=0)
-    for x in (-8.5, 8.5):
-        box("Allee", LANE, (x, 0.04, cz), (1.9, 0.08, L - 1.0), bevel=0.02)
-    for r in range(rows - 1):
-        z = r * PITCH + PITCH / 2
-        box("Allee", LANE, (0, 0.04, z), (2 * W - 2.0, 0.08, 1.9), bevel=0.02)
-    box("Allee", LANE, (0, 0.04, -PEN / 2 - FRONT_PAD / 2), (2 * W - 2.0, 0.08, FRONT_PAD - 0.4), bevel=0.02)
-    # bordage bleu nuit, liseré dore, coque en gradins pastel
-    box("Bordage", BAND, (0, -1.5, cz), (2 * W + 1.2, 1.6, L + 1.2), bevel=0.2)
-    box("Lisere", GOLD, (0, -2.45, cz), (2 * W + 1.4, 0.32, L + 1.4), bevel=0.05)
-    box("Coque", HULL2, (0, -3.85, cz), (2 * W - 0.6, 2.6, L - 0.6), bevel=0.3)
-    box("Coque2", HULL3, (0, -6.25, cz), (2 * W - 8, 2.2, L - 8), bevel=0.3)
-    box("Quille", KEEL, (0, -8.25, cz), (2 * W - 20, 1.8, L - 20), bevel=0.3)
-    # hublots sur les flancs
+    hull_layers(zF, zB)
+    deck_planks(zF, zB, rows)
+    rail_loop(zF, zB)
+    # hublots cerclés de laiton sur les flancs droits
     n = max(2, int((L - 10) // 8.5))
     for k in range(n):
         z = zF + 5 + k * (L - 10) / (n - 1)
         for side in (-1, 1):
-            porthole(side * (W - 0.35), -3.85, z, side)
-    # proue en gradins (pointe vers -Z), meme decoupage que ZooDeck (pointe a zF - 20)
-    steps = [(0, 4, 24.5), (4, 8, 21), (8, 11.5, 17), (11.5, 15, 12.5), (15, 17.5, 8), (17.5, 20, 4)]
-    for idx, (a, b, h) in enumerate(steps):
-        z0, z1 = zF - a, zF - b
-        zc, ln = (z0 + z1) / 2, abs(z1 - z0)
-        box("Pont", DECK, (0, -0.5, zc), (2 * h, 1, ln + 0.02), bevel=0.15)
-        box("Bordage", BAND, (0, -1.5, zc - 0.3), (2 * h + 1.2, 1.6, ln + 0.6), bevel=0.2)
-        box("Lisere", GOLD, (0, -2.45, zc - 0.35), (2 * h + 1.4, 0.32, ln + 0.7), bevel=0.05)
-        if idx <= 4:
-            box("Coque", HULL2, (0, -3.85, zc + 0.6), (2 * h - 1.2, 2.6, ln), bevel=0.3)
-        if idx <= 2:
-            box("Coque2", HULL3, (0, -6.25, zc + 2.0), (2 * h - 7, 2.2, ln), bevel=0.3)
-        if idx <= 0:
-            box("Quille", KEEL, (0, -8.25, zc + 4.0), (2 * h - 16, 1.8, ln), bevel=0.3)
-        # rambardes des gradins : flancs puis retours avant
-        for side in (-1, 1):
-            rail_run(side * (h - 0.45), z0, side * (h - 0.45), z1)
-            nxt = steps[idx + 1][2] if idx + 1 < len(steps) else 0
-            rail_run(side * (h - 0.45), z1 + 0.45, side * max(nxt - 0.45, 0), z1 + 0.45)
-    # retours avant du pont principal (de la largeur de la proue au bord)
-    for side in (-1, 1):
-        rail_run(side * (steps[0][2] - 0.45), zF + 0.45, side * (W - 0.45), zF + 0.45)
-    # embleme dore a la pointe
-    star("Etoile", GOLD, (0, -1.5, zF - 20 - 0.75), 1.6, 0.5)
-    # bouees de sauvetage sur les flancs, boulets et lanternes sur la proue
+            porthole(side * (W + 0.5), -3.45, z, side)
+    prow_ornaments(zF)
+    # bouees rouge et blanc accrochees a l'exterieur de la rambarde
     nb = max(1, int(L // 26))
     for k in range(nb):
         z = zF + (k + 0.5) * L / nb
         for side in (-1, 1):
-            torus("Bouee", WHITE, (side * (W + 0.25), 0.9, z), 0.85, 0.28, axis="x")
+            x = side * (W + 0.95)
+            torus("Bouee", WHITE, (x, 1.25, z), 0.95, 0.3, axis="x")
             for j in range(4):
                 a = j * math.pi / 2 + math.pi / 4
-                box("BoueeBande", "E65A50", (side * (W + 0.25), 0.9 + math.sin(a) * 0.85, z + math.cos(a) * 0.85), (0.62, 0.42, 0.42), bevel=0.05, rot_x=a)
-    for bx, bz, by in ((-7.6, -12.6, 0.55), (-6.6, -12.6, 0.55), (-7.1, -13.45, 0.55), (-7.1, -12.9, 1.35)):
-        ball("Boulet", DARK, (bx, by, zF + bz + 2.0), 0.55, seg=8, rings=6)
-    for side in (-1, 1):
-        box("Lampadaire", DKWOOD, (side * 15.5, 1.6, zF - 9.5), (0.35, 3.2, 0.35), bevel=0.05)
-        box("Lanterne", GOLD, (side * 15.5, 3.5, zF - 9.5), (0.8, 0.9, 0.8), bevel=0.15)
-        box("LanterneToit", ROOF, (side * 15.5, 4.1, zF - 9.5), (1.0, 0.3, 1.0), bevel=0.05)
-    # plateau tournant du canon de depart (ZooDeck.deck().CannonZ = zF - 11)
+                box("BoueeBande", RED, (x, 1.25 + math.sin(a) * 0.95, z + math.cos(a) * 0.95), (0.7, 0.46, 0.46), bevel=0.05, rot_x=a)
+    # plateau tournant du canon de depart (ZooDeck.deck().CannonZ = zF - 11), anneau bleu nuit et bord dore
     cz_cannon = zF - 11
-    prism("Plateau", WOOD, (0, 0, cz_cannon), (0, 0.38, cz_cannon), 4.6, sides=12)
-    prism("PlateauBord", GOLD, (0, 0, cz_cannon), (0, 0.26, cz_cannon), 4.95, sides=12)
-    # rambardes des flancs et de la poupe
-    for side in (-1, 1):
-        rail_run(side * (W - 0.45), zF, side * (W - 0.45), zB)
-    rail_run(-W + 0.45, zB - 0.45, W - 0.45, zB - 0.45)
-    # maison de poupe (murs creme, toit sombre en gradins, porte et fenetres face a la camera)
-    hz = zB - 7
-    box("Socle", WOOD, (0, 0.3, hz), (16.8, 0.6, 8.8), bevel=0.15)
-    box("Maison", WALL, (0, 3.3, hz), (16, 6, 8), bevel=0.25)
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            box("Poteau", WOOD, (sx * 8, 3.3, hz + sz * 4), (0.9, 6.0, 0.9), bevel=0.15)
-    box("Linteau", WOOD, (0, 6.15, hz), (16.8, 0.5, 8.8), bevel=0.1)
-    for y, sx, sz in ((6.9, 18, 10), (7.9, 13.6, 7.6), (8.9, 9.0, 5.2), (9.75, 4.2, 2.6)):
-        box("Toit", ROOF, (0, y, hz), (sx, 1.0, sz), bevel=0.2)
-    box("Porte", DOOR, (0, 2.3, hz + 4.05), (2.6, 3.8, 0.3), bevel=0.08)
-    box("Cadre", WOOD, (0, 4.35, hz + 4.12), (3.4, 0.4, 0.3), bevel=0.05)
-    box("Poignee", GOLD, (0.8, 2.2, hz + 4.25), (0.25, 0.25, 0.2), bevel=0)
-    box("Marche", WOOD, (0, 0.25, hz + 4.9), (4.2, 0.5, 1.6), bevel=0.12)
-    for side in (-1, 1):
-        for fz, nz in ((hz + 4.05, 1), (hz - 4.05, -1)):
-            box("CadreFenetre", WHITE, (side * 4.8, 3.9, fz), (2.9, 2.3, 0.25), bevel=0.06)
-            box("Fenetre", GLASS, (side * 4.8, 3.9, fz + nz * 0.08), (2.2, 1.6, 0.25), bevel=0.03)
-            box("Volet", BAND, (side * 4.8 - 1.75, 3.9, fz + nz * 0.05), (0.55, 2.2, 0.25), bevel=0.04)
-            box("Volet", BAND, (side * 4.8 + 1.75, 3.9, fz + nz * 0.05), (0.55, 2.2, 0.25), bevel=0.04)
-        box("CadreFenetre", WHITE, (side * 8.05, 3.9, hz), (0.25, 2.3, 2.9), bevel=0.06)
-        box("Fenetre", GLASS, (side * 8.12, 3.9, hz), (0.25, 1.6, 2.2), bevel=0.03)
-        box("Lanterne", GOLD, (side * 2.1, 3.6, hz + 4.35), (0.5, 0.8, 0.5), bevel=0.1)
-    box("Cheminee", WALL, (5.2, 9.6, hz - 1.5), (1.5, 2.8, 1.5), bevel=0.15)
-    box("CheminChapeau", ROOF, (5.2, 11.1, hz - 1.5), (1.9, 0.4, 1.9), bevel=0.08)
-    # mat et guirlandes de fanions jusqu'aux coins de poupe
-    top = (0, 15.5, hz)
-    box("Mat", WHITE, (0, 12.6, hz), (0.45, 6.0, 0.45), bevel=0.05)
-    ball("Pommeau", GOLD, (0, 15.7, hz), 0.45, seg=8, rings=5)
-    wedge("Drapeau", "E65A50", (0, 14.6, hz + 1.4), (0.14, 1.6, 2.4), slope="flag", rot_y=math.pi / 2)
-    corners = [(-W + 1.0, zB - 1.0), (W - 1.0, zB - 1.0), (-W + 1.0, hz - 6), (W - 1.0, hz - 6)]
-    for cx, czc in corners:
-        box("Mat", WHITE, (cx, 3.0, czc), (0.35, 6.0, 0.35), bevel=0.05)
-        ball("Pommeau", GOLD, (cx, 6.1, czc), 0.32, seg=8, rings=5)
-        p0, p1 = Vector(top) - Vector((0, 0.6, 0)), Vector((cx, 5.8, czc))
-        prism("Cordon", DKWOOD, tuple(p0), tuple(p1), 0.06, sides=4)
-        d = p1 - p0
-        yaw = math.atan2(d.x, d.z)
-        for k in range(1, 8):
-            t = k / 8
-            p = p0 + d * t
-            sag = math.sin(t * math.pi) * 0.6
-            wedge(
-                "Fanion",
-                PENNANTS[k % len(PENNANTS)],
-                (p.x, p.y - 0.55 - sag, p.z),
-                (0.9, 1.0, 0.08),
-                slope="flag",
-                rot_y=yaw + math.pi / 2,
-            )
-    # caisses, tonneaux et foin a cote de la maison (hors des places des visiteurs)
+    prism("Plateau", WOOD, (0, 0, cz_cannon), (0, 0.4, cz_cannon), 5.3, sides=16)
+    prism("PlateauAnneau", NAVY, (0, 0, cz_cannon), (0, 0.34, cz_cannon), 5.75, sides=16)
+    prism("PlateauBord", GOLD, (0, 0, cz_cannon), (0, 0.24, cz_cannon), 6.05, sides=16)
+    for bx, bz, by in ((-7.8, -12.2, 0.55), (-6.8, -12.2, 0.55), (-7.3, -13.05, 0.55), (-7.3, -12.5, 1.35)):
+        ball("Boulet", DARK, (bx, by, zF + bz + 2.0), 0.55, seg=8, rings=6)
+    torus("RouleauCorde", ROPE, (7.6, 0.25, zF - 9.5), 1.0, 0.3, axis="y")
+    torus("RouleauCorde", ROPE, (7.6, 0.6, zF - 9.5), 0.75, 0.28, axis="y")
+    hz = cabin(zB)
+    stern_mast(zB, hz)
+    # caisses, tonneaux, foin et cordages pres de la cabine (hors des places des visiteurs et du decor du pont)
     for side in (-1, 1):
         box("Caisse", WOOD, (side * 10.6, 0.9, hz + 1.2), (1.8, 1.8, 1.8), bevel=0.15)
         box("Caisse", WOOD, (side * 10.9, 2.5, hz + 1.4), (1.4, 1.4, 1.4), bevel=0.12)
         box("CaisseBande", DKWOOD, (side * 10.6, 0.9, hz + 1.2), (1.9, 0.3, 1.9), bevel=0.05)
         prism("Tonneau", DKWOOD, (side * 12.6, 0, hz - 1.4), (side * 12.6, 1.8, hz - 1.4), 0.8, sides=8)
         prism("TonneauCercle", GOLD, (side * 12.6, 0.5, hz - 1.4), (side * 12.6, 0.7, hz - 1.4), 0.84, sides=8)
+        prism("TonneauCercle", GOLD, (side * 12.6, 1.2, hz - 1.4), (side * 12.6, 1.4, hz - 1.4), 0.84, sides=8)
         box("Foin", "ECCE6C", (side * 10.4, 0.6, hz - 2.6), (2.0, 1.2, 1.3), bevel=0.15)
+        torus("RouleauCorde", ROPE, (side * 12.4, 0.25, hz + 2.6), 0.9, 0.28, axis="y")
     # dirigeables sur les flancs (ZooDeck.blimpsPerSide)
     per = blimps_per_side(L)
     for side, letter in ((-1, "G"), (1, "D")):
@@ -299,6 +485,9 @@ PITCH_DEG = 28
 
 
 def cannon():
+    """Canon de depart V6 (retours v98 S14 : plus grand, plus lisible) : tube en laiton (bagues bronze, bouche evasee,
+    culasse a bouton), affut en bois rouge-brun a ferrures, grandes roues a rayons, meche rouge et etincelle. Le tourillon
+    reste a (0, 3, 0) et la bouche a ZooDeck.CannonMuzzle (7) studs le long de l'axe (LaunchSeq / LaunchCannon)."""
     a = math.radians(PITCH_DEG)
     d = Vector((0, math.sin(a), -math.cos(a)))
     pv = Vector((0, 3.0, 0))
@@ -307,33 +496,42 @@ def cannon():
         p = pv + d * k
         return (p.x, p.y + up, p.z)
 
-    # affut : flasques inclinees, semelle, fleche vers l'arriere, ferrures
-    box("Affut", WOOD, (0, 0.55, 0.4), (3.6, 0.7, 5.6), bevel=0.15)
-    box("Affut", WOOD, (0, 0.55, 3.9), (2.0, 0.6, 2.6), bevel=0.15)
+    CARR, TRIM, BRZ, BR = "9C4E30", "F2C648", "A8742A", "D9A33A"
+    # affut : semelle, fleche vers l'arriere posee sur le pont, flasques en gradins, entretoises
+    box("Affut", CARR, (0, 0.5, 0.6), (4.4, 1.0, 6.4), bevel=0.15)
+    box("Affut", CARR, (0, 0.45, 4.3), (2.4, 0.9, 2.6), bevel=0.15)
     for sx in (-1, 1):
-        box("Affut", WOOD, (sx * 1.55, 1.9, 0.6), (0.6, 2.2, 4.6), bevel=0.12, rot_x=-a * 0.6)
-        box("Ferrure", DARK, (sx * 1.88, 1.9, -0.6), (0.12, 2.0, 0.35), bevel=0.02, rot_x=-a * 0.6)
-        box("Ferrure", DARK, (sx * 1.88, 1.7, 1.8), (0.12, 1.6, 0.35), bevel=0.02, rot_x=-a * 0.6)
-    box("Ferrure", DARK, (0, 1.4, 0.4), (4.6, 0.4, 0.4), bevel=0.05)  # essieu
-    # roues (bois sombre, cerclage fer, moyeu dore)
+        box("Affut", CARR, (sx * 1.95, 1.95, 0.3), (0.7, 2.3, 4.2), bevel=0.12, rot_x=0.18)
+        box("Affut", CARR, (sx * 1.95, 1.55, 2.6), (0.7, 1.4, 2.0), bevel=0.12)
+        box("AffutBord", TRIM, (sx * 2.33, 2.95, -0.2), (0.12, 0.35, 3.0), bevel=0.03, rot_x=0.18)
+        box("Ferrure", DARK, (sx * 2.34, 1.9, -1.2), (0.12, 2.0, 0.4), bevel=0.02, rot_x=0.18)
+        box("Ferrure", DARK, (sx * 2.34, 1.6, 1.6), (0.12, 1.7, 0.4), bevel=0.02)
+        box("Ferrure", DARK, (sx * 2.34, 3.0, 0.0), (0.14, 0.7, 0.9), bevel=0.04)  # sus-bande du tourillon
+    box("Ferrure", DARK, (0, 2.2, -0.7), (6.6, 0.42, 0.42), bevel=0.05)  # essieu
+    box("AffutBord", TRIM, (0, 1.02, 3.0), (4.5, 0.12, 0.3), bevel=0.02)
+    # roues : jante bois, bandage fer, 6 rayons, moyeu laiton
     for sx in (-1, 1):
-        x = sx * 2.75
-        prism("Roue", "A8784C", (x - 0.36, 1.8, 0.4), (x + 0.36, 1.8, 0.4), 1.65, sides=12)
-        prism("Ferrure", DARK, (x - 0.25, 1.8, 0.4), (x + 0.25, 1.8, 0.4), 1.82, sides=12)
+        x = sx * 3.05
+        prism("Roue", "A8784C", (x - 0.4, 2.2, -0.7), (x + 0.4, 2.2, -0.7), 2.0, sides=14)
+        prism("Ferrure", DARK, (x - 0.28, 2.2, -0.7), (x + 0.28, 2.2, -0.7), 2.2, sides=14)
+        prism("Roue", "6E4A32", (x + sx * 0.36, 2.2, -0.7), (x + sx * 0.46, 2.2, -0.7), 1.45, sides=14)
         for k in range(3):
-            box("Rayon", "6E4A32", (x + sx * 0.4, 1.8, 0.4), (0.14, 3.0, 0.32), bevel=0, rot_x=k * math.pi / 3)
-        prism("Moyeu", GOLD, (x + sx * 0.3, 1.8, 0.4), (x + sx * 0.62, 1.8, 0.4), 0.45, sides=8)
-    # tube metal sombre (culasse, volee, bouche evasee), bagues dorees, meche
-    prism("Tube", STEEL, along(-2.4), along(4.4), 1.35, 1.12, sides=12, bevel=0.06)
-    prism("Tube", STEEL, along(4.4), along(5.6), 1.22, 1.5, sides=12, bevel=0.06)
-    ball("Tube", STEEL, along(-2.4), 1.3, seg=12, rings=8)
-    ball("Tube", STEEL, along(-3.7), 0.55, seg=8, rings=6)
-    prism("TubeAme", "1A1C24", along(5.45), along(5.62), 0.95, sides=12)
-    for k in (-1.2, 1.6, 4.3):
-        prism("Bague", GOLD, along(k - 0.22), along(k + 0.22), 1.42 - (k + 1.2) * 0.02, sides=12)
-    prism("Ferrure", DARK, (-1.45, 3.0, 0), (1.45, 3.0, 0), 0.38, sides=8)
-    prism("Meche", FUSE, along(-1.9, 1.0), along(-2.1, 1.85), 0.17, sides=6)
-    ball("MecheBout", "F5C446", along(-2.12, 1.95), 0.22, seg=6, rings=4)
+            box("Rayon", "A8784C", (x + sx * 0.44, 2.2, -0.7), (0.16, 3.1, 0.34), bevel=0, rot_x=k * math.pi / 3)
+        prism("Moyeu", BR, (x + sx * 0.4, 2.2, -0.7), (x + sx * 0.78, 2.2, -0.7), 0.5, sides=8)
+    # tube en laiton : culasse, renfort, volee, bourrelet et bouche evasee
+    prism("Tube", BR, along(-2.6), along(1.2), 1.75, 1.6, sides=14, bevel=0.06)
+    prism("Tube", BR, along(1.2), along(5.6), 1.48, 1.36, sides=14, bevel=0.06)
+    prism("Tube", BR, along(5.6), along(6.6), 1.4, 1.62, sides=14, bevel=0.06)
+    prism("Tube", BR, along(6.6), along(7.05), 1.9, 1.9, sides=14, bevel=0.06)
+    ball("Tube", BR, along(-2.6), 1.6, seg=14, rings=8)
+    prism("Tube", BR, along(-3.9), along(-4.3), 0.3, 0.3, sides=8)
+    ball("Tube", BR, along(-4.45), 0.55, seg=8, rings=6)
+    prism("TubeAme", "1A1C24", along(6.9), along(7.08), 1.25, sides=14)
+    for k, r in ((-2.4, 1.86), (-0.2, 1.8), (1.2, 1.66), (3.6, 1.52), (5.5, 1.5)):
+        prism("Bague", BRZ, along(k - 0.2), along(k + 0.2), r, sides=14)
+    prism("Ferrure", DARK, (-2.25, 3.0, 0), (2.25, 3.0, 0), 0.42, sides=8)  # tourillons
+    prism("Meche", FUSE, along(-2.0, 1.55), along(-2.3, 2.45), 0.18, sides=6)
+    ball("MecheBout", "F5C446", along(-2.35, 2.6), 0.3, seg=6, rings=4)
 
 
 # CIEL : NUAGES VOXEL ET DIRIGEABLES LOINTAINS ---------------------------------------------------------------------------
@@ -373,12 +571,26 @@ MANIFEST = {}
 STAGES = {"boat_s1": 2, "boat_s2": 5, "boat_s3": 8}
 
 
+def blocker_check(name):
+    """Garde-fou camera du zoo : aucune piece (apres fusion) dont la boite contient l'axe du pont a 4 studs (point vise
+    par HubCamera) sur la longueur des parcelles ; sinon le client la rendrait translucide (fadeBlockers)."""
+    for o in export_objects():
+        pts = [o.matrix_world @ Vector(c) for c in o.bound_box]
+        x0, x1 = min(p.x for p in pts) / K, max(p.x for p in pts) / K
+        z0, z1 = min(p.y for p in pts) / K, max(p.y for p in pts) / K
+        y0, y1 = min(p.z for p in pts) / K, max(p.z for p in pts) / K
+        if x0 < 0 < x1 and y0 < 4 < y1 and z1 > -7.5 and z0 < 7.5:
+            print("ATTENTION bloqueur camera :", name, o.name, round(y0, 1), round(y1, 1), round(z0, 1), round(z1, 1))
+
+
 def produce(name, build, views, extra=None):
     if ONLY and name not in ONLY:
         return
     reset()
     info = build() or {}
     merge_by_name()
+    if name.startswith("boat_"):
+        blocker_check(name)
     m = export_fbx(os.path.join(OUT, name + ".fbx"))
     m.update(info)
     if extra:

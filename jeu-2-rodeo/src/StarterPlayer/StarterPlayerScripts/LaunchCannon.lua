@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local LaunchSeq = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("LaunchSeq"))
+local ZooDeck = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("ZooDeck"))
 
 local LaunchCannon = {}
 LaunchCannon.BindName = "WildRushLaunchCam"
@@ -287,7 +288,8 @@ function LaunchCannon.play(mode: string?): boolean
 		return false
 	end
 	dir = dir.Unit
-	state.C = { Pivot = tv(muzzle - dir * 5.6), Dir = tv(dir), Muzzle = tv(muzzle) }
+	-- tourillon = bouche - CannonMuzzle le long de l'axe (canon V6 : bouche a 7 studs du tourillon, retours v98 S14)
+	state.C = { Pivot = tv(muzzle - dir * ZooDeck.CannonMuzzle), Dir = tv(dir), Muzzle = tv(muzzle) }
 	state.DirV = dir
 	state.Mode = mode
 	local camera = workspace.CurrentCamera

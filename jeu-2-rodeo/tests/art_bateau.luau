@@ -198,9 +198,17 @@ do
 	local info = Assets.CannonInfo
 	local p = ZooDeck.cannonPivot(4, info, spm)
 	check("canon : origine du plan sur ZooDeck.deck().CannonZ", near(p[3] + info.OffZ * spm, ZooDeck.deck(4).CannonZ))
+	-- canon V6 (retours v98 S14 « plus grand, plus lisible ») : 12,7 studs ; fourchette relevee de 8-12 a 10-15 studs
 	check(
-		"canon : longueur ~ plan (8 a 12 studs)",
-		ZooDeck.modelTarget(info.Size, spm) >= 8 and ZooDeck.modelTarget(info.Size, spm) <= 12
+		"canon : longueur ~ plan (10 a 15 studs)",
+		ZooDeck.modelTarget(info.Size, spm) >= 10 and ZooDeck.modelTarget(info.Size, spm) <= 15
+	)
+	-- la bouche du modele (tourillon a y = 3, bouche a CannonMuzzle le long de l'axe) tient dans la boite du modele
+	local _, plan = ZooDeck.cannonPlan(4)
+	local front = ZooDeck.cannonPivot(4, info, spm)[3] - info.Size[3] * spm / 2
+	check(
+		string.format("canon : bouche du plan au bout du tube (%.2f vs %.2f)", plan.Muzzle[3], front),
+		plan.Muzzle[3] >= front - 0.05 and plan.Muzzle[3] <= front + 1.2
 	)
 	check("canon : tube vers -Z (boite plus longue en Z)", info.Size[3] > info.Size[1])
 end

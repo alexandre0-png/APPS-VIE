@@ -10,5 +10,5 @@ names = [
     "launch_cannon_3q", "launch_cannon_profil", "launch_cannon_arriere", "farship_a_3q", "farship_b_3q",
     "farship_c_3q", "cloud_a_3q", "cloud_b_3q", "cloud_c_3q", "cloud_d_3q",
 ]
-sheet([os.path.join(D, n + ".png") for n in names], os.path.join(D, "bateau_planche.png"), cols=5)
+sheet([os.path.join(D, n + ".png") for n in names if os.path.exists(os.path.join(D, n + ".png"))], os.path.join(D, "bateau_planche.png"), cols=5)
 print("ok")

@@ -26,7 +26,7 @@ ZooDeck.FenceMargin = 0.5 -- un animal ne s'approche jamais a moins de 0,5 stud 
 
 -- Budgets de pieces (bornes testees) : enclos le plus riche, bateau le plus long, ciel, canon.
 ZooDeck.PenBudget = 40
-ZooDeck.BoatBudget = 150
+ZooDeck.BoatBudget = 140 -- coque V6 (retours v98 S14) : 129 pieces au plus (boat_s3)
 ZooDeck.SkyBudget = 45
 ZooDeck.CannonBudget = 8
 
@@ -381,6 +381,7 @@ end
 -- Canon de depart pose sur la pointe de la proue, tube incline de `ZooDeck.CannonPitch` degres vers -Z (vers la piste).
 -- Retour : specs, info { Pivot, Dir, Muzzle } (repere de la coque, y = pont).
 ZooDeck.CannonPitch = 28
+ZooDeck.CannonMuzzle = 7 -- bouche a 7 studs du tourillon le long de l'axe (canon V6, retours v98 S14 ; avant 5,6)
 function ZooDeck.cannonPlan(rows: number)
 	local d = ZooDeck.deck(rows)
 	local z = d.CannonZ
@@ -392,13 +393,14 @@ function ZooDeck.cannonPlan(rows: number)
 	end
 	local list = {}
 	spec(list, "CannonBase", { 5, 1.4, 6 }, { 0, 0.7, z }, C.Wood, { M = "Wood" })
-	spec(list, "Wheel", { 0.8, 3.6, 3.6 }, { -2.9, 1.8, z }, C.Dark, { Sh = "Cylinder" })
-	spec(list, "Wheel", { 0.8, 3.6, 3.6 }, { 2.9, 1.8, z }, C.Dark, { Sh = "Cylinder" })
-	spec(list, "Barrel", { 7, 2.6, 2.6 }, along(1.5), C.Steel, { Sh = "Cylinder", Dir = dir, M = "Metal" })
-	spec(list, "Muzzle", { 0.8, 3.2, 3.2 }, along(5), C.Gold, { Sh = "Cylinder", Dir = dir, M = "Metal" })
-	spec(list, "Breech", { 2.9, 2.9, 2.9 }, along(-2), C.Steel, { Sh = "Ball", M = "Metal" })
+	spec(list, "Wheel", { 0.8, 3.6, 3.6 }, { -2.9, 1.8, z }, C.Wood, { Sh = "Cylinder", M = "Wood" })
+	spec(list, "Wheel", { 0.8, 3.6, 3.6 }, { 2.9, 1.8, z }, C.Wood, { Sh = "Cylinder", M = "Wood" })
+	local m = ZooDeck.CannonMuzzle
+	spec(list, "Barrel", { m + 1.6, 2.9, 2.9 }, along(m / 2 - 0.9), C.Gold, { Sh = "Cylinder", Dir = dir, M = "Metal" })
+	spec(list, "Muzzle", { 0.8, 3.5, 3.5 }, along(m - 0.4), C.Gold, { Sh = "Cylinder", Dir = dir, M = "Metal" })
+	spec(list, "Breech", { 2.9, 2.9, 2.9 }, along(-2), C.Gold, { Sh = "Ball", M = "Metal" })
 	spec(list, "Fuse", { 0.4, 0.9, 0.4 }, along(-2.6, 1.6), C.Fuse)
-	return list, { Pivot = pivot, Dir = dir, Muzzle = along(5.6) }
+	return list, { Pivot = pivot, Dir = dir, Muzzle = along(ZooDeck.CannonMuzzle) }
 end
 
 -- CIEL ---------------------------------------------------------------------------------------------------------------------

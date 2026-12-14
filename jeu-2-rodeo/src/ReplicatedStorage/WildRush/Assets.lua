@@ -166,6 +166,35 @@ for key, old in pairs({
 	Assets.Legacy[key] = old
 end
 
+-- RETOURS v98 S14 (« ameliorer le graphisme des elements et du bateau ») : coque V6 (pont en planches miel a joints,
+-- rambardes a balustres, cabine a colombages et toit rouge, mat et voile de poupe, proue effilee a volute et beaupre,
+-- bouees, ancres, hublots en laiton), canon V6 (laiton, affut rouge-brun, grandes roues) et dirigeables lointains V6.
+-- Ids Approved : art/out/bateau/ids_bateau.json. Mesures : manifest_bateau.json. Affectations de cles seulement ; les
+-- ids V5 restent dans Assets.Legacy (BoatV5 / CannonV5 / ShipsV5) pour revenir en arriere.
+Assets.Legacy.BoatV5 = { 75077402978923, 108517595796269, 120322967729756 }
+Assets.Legacy.CannonV5 = { Id = 132032638857258, Size = { 1.926, 1.951, 3.085 }, OffZ = 0.056 }
+Assets.Legacy.ShipsV5 = { 89702539966295, 76478802605610, 111226497617689 }
+for i, v6 in ipairs({
+	{ Id = 107627787705773, Size = { 26.532, 7.735, 20.567 }, DeckUp = 2.686, DeckZ = -0.947 },
+	{ Id = 71767141033611, Size = { 26.532, 7.735, 35.138 }, DeckUp = 2.686, DeckZ = -8.232 },
+	{ Id = 111089209744421, Size = { 26.532, 7.735, 49.71 }, DeckUp = 2.686, DeckZ = -15.518 },
+}) do
+	for k, v in pairs(v6) do
+		Assets.Boat[i][k] = v
+	end
+end
+Assets.Cannon = 85822589985547
+Assets.CannonInfo.Size = { 2.188, 2.262, 3.619 }
+Assets.CannonInfo.OffZ = 0.21
+for i, v6 in ipairs({
+	{ Id = 102174087330597, Size = { 2.786, 3.515, 5.518 } },
+	{ Id = 71501915391678, Size = { 2.786, 3.515, 5.803 } },
+	{ Id = 100373443777171, Size = { 2.842, 3.628, 4.089 } },
+}) do
+	Assets.Ambient.Ships[i].Id = v6.Id
+	Assets.Ambient.Ships[i].Size = v6.Size
+end
+
 -- Enclos-diorama d'un biome (Assets.PenBiome) pour un niveau d'habitat 1 a 9 : 3 apparences (1-3, 4-6, 7-9, REGLES R40).
 -- Biome inconnu ou absent : enclos generique Assets.Pen (savane) ; nil si rien n'est approuve (enclos procedural).
 function Assets.penTier(level: number?): number

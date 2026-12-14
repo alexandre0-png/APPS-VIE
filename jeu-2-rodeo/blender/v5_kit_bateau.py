@@ -127,11 +127,41 @@ def torus(name, hexc, c, R, r, axis="x"):
     """Anneau (bouee) : axe selon x (face vers les flancs) ou z (repere jeu)."""
     bpy.ops.mesh.primitive_torus_add(location=B(*c), major_segments=12, minor_segments=6, major_radius=R * K, minor_radius=r * K)
     o = bpy.context.active_object
-    o.rotation_euler = (0, math.pi / 2, 0) if axis == "x" else (math.pi / 2, 0, 0)
+    o.rotation_euler = {"x": (0, math.pi / 2, 0), "y": (0, 0, 0)}.get(axis, (math.pi / 2, 0, 0))
     bpy.ops.object.transform_apply(rotation=True)
     o.name = "%s__%s" % (name, hexc)
     o.data.name = o.name
     return o
+
+
+def slab(name, hexc, outline, y0, y1, bevel=0.0):
+    """Prisme vertical d'un contour (liste de (x, z) en studs, repere jeu, convexe ou non) entre y0 et y1. Triangule."""
+    bm = bmesh.new()
+    lo = [bm.verts.new(B(x, y0, z)) for x, z in outline]
+    hi = [bm.verts.new(B(x, y1, z)) for x, z in outline]
+    bm.faces.new(lo)
+    bm.faces.new(list(reversed(hi)))
+    n = len(outline)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new([lo[i], lo[j], hi[j], hi[i]])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    _bevel(bm, bevel * K)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4], quad_method="BEAUTY", ngon_method="BEAUTY")
+    return _new_obj("%s__%s" % (name, hexc), bm)
+
+
+def beam(name, hexc, p0, p1, w, h, bevel=0.06):
+    """Poutre de section w (horizontale) x h (verticale) entre deux points du repere jeu (studs), horizontale ou non."""
+    a, b = Vector(p0), Vector(p1)
+    d = b - a
+    ln = d.length
+    if ln < 0.05:
+        return None
+    yaw = math.atan2(d.x, d.z)
+    pitch = math.atan2(d.y, math.hypot(d.x, d.z))
+    c = (a + b) / 2
+    return box(name, hexc, tuple(c), (w, h, ln), bevel=bevel, rot_y=yaw, rot_x=pitch)
 
 
 def tris_of(o):
@@ -240,6 +270,7 @@ def render_views(path, views, res=640, ground=None, sky=(0.64, 0.80, 0.95)):
     """views = [(nom, direction (repere jeu), echelle ortho en studs, cible (repere jeu))]. Ecrit path_<nom>.png et la
     planche path.png (vues cote a cote)."""
     scene = bpy.context.scene
+    res = int(os.environ.get("PV_RES", res))
     _colorize()
     scene.render.engine = "BLENDER_WORKBENCH"
     sh = scene.display.shading
