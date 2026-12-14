@@ -99,7 +99,14 @@ function Progression.reportActivity(player: Player, req)
 	end
 	local before = walletOf(player)
 	local opts = if type(req.txId) == "string" then { txId = string.sub(req.txId, 1, 64) } else nil
-	local granted = deps.economy.grant(player, req.activity, paid.amounts, opts)
+	local amounts = paid.amounts
+	if deps.multiplier then
+		-- Boutique : multiplicateurs de passes par monnaie ET par activité (Double progression : descente/exploration seulement)
+		amounts = Payout.applyMultipliers(amounts, function(currency)
+			return deps.multiplier(player, currency, req.activity)
+		end, EconomyConfig.MaxMultiplier)
+	end
+	local granted = deps.economy.grant(player, req.activity, amounts, opts)
 	if not granted.ok then
 		return { ok = false, err = granted.err }
 	end
