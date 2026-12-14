@@ -368,6 +368,20 @@ GlisseConfig.pose = {
 	othersMaxDistance = 220, -- au-delà, les autres skieurs ne sont pas animés (performance mobile)
 }
 
+-- Conventions de piste (session Montagne, docs/INTERFACES.md « Tracks ») ---------------------------------------------
+-- Une seule définition des noms lus par la glisse ; cohérence avec TrackBuilder vérifiée par tests/glisse_pistes.luau.
+GlisseConfig.tracks = {
+	folder = "Tracks", -- Workspace.Tracks
+	gateTag = "TrackGate", -- portes (CollectionService), LookVector = sens de la descente
+	spawnTag = "TrackSpawn", -- plateforme de départ
+	kindAttr = "Kind", -- attribut des portes : valeurs de gateKinds
+	trackIdAttr = "TrackId",
+	gateKinds = { start = "start", split = "checkpoint", finish = "finish" }, -- type interne -> valeur Montagne
+	-- piste d'essai Glisse (DevTrack) : portes nommées et point de départ
+	devGateNames = { start = "ChronoStart", split = "ChronoSplit", finish = "ChronoFinish" },
+	devStartName = "GlisseStart",
+}
+
 -- Chrono local d'essai ---------------------------------------------------------------------------------
 GlisseConfig.chrono = {
 	gateHalfWidth = 40, -- demi-largeur par défaut d'une porte départ/arrivée (studs)

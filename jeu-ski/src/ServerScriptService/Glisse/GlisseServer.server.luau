@@ -70,7 +70,7 @@ end
 local function startCFrame(near: Vector3?): CFrame?
 	-- 1. Piste Montagne : plateforme taguée TrackSpawn (la plus proche du joueur), regard vers sa porte de départ
 	local best, bestD = nil, math.huge
-	for _, pad in CollectionService:GetTagged("TrackSpawn") do
+	for _, pad in CollectionService:GetTagged(Config.tracks.spawnTag) do
 		if pad:IsA("BasePart") and pad:IsDescendantOf(Workspace) then
 			local d = if near then (pad.Position - near).Magnitude else 0
 			if d < bestD then
@@ -82,8 +82,12 @@ local function startCFrame(near: Vector3?): CFrame?
 		local pad = best
 		if pad then
 			local pos = pad.Position + Vector3.new(0, pad.Size.Y / 2 + 0.1, 0)
-			for _, g in CollectionService:GetTagged("TrackGate") do
-				if g:IsA("BasePart") and g:GetAttribute("Kind") == "start" and g:GetAttribute("TrackId") == pad:GetAttribute("TrackId") then
+			for _, g in CollectionService:GetTagged(Config.tracks.gateTag) do
+				if
+					g:IsA("BasePart")
+					and g:GetAttribute(Config.tracks.kindAttr) == Config.tracks.gateKinds.start
+					and g:GetAttribute(Config.tracks.trackIdAttr) == pad:GetAttribute(Config.tracks.trackIdAttr)
+				then
 					local to = Vector3.new(g.Position.X, pos.Y, g.Position.Z)
 					if (to - pos).Magnitude > 1 then
 						return CFrame.lookAt(pos, to)
@@ -94,8 +98,8 @@ local function startCFrame(near: Vector3?): CFrame?
 		end
 	end
 	-- 2. Piste d'essai Glisse
-	local tracks = Workspace:FindFirstChild("Tracks")
-	local start = tracks and tracks:FindFirstChild("GlisseStart", true)
+	local tracks = Workspace:FindFirstChild(Config.tracks.folder)
+	local start = tracks and tracks:FindFirstChild(Config.tracks.devStartName, true)
 	if start and start:IsA("BasePart") then
 		return start.CFrame
 	end

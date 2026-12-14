@@ -59,13 +59,13 @@ end
 
 function DevTrack.build(cfg: any): Model?
 	local dt = cfg.devTrack
-	local tracks = Workspace:FindFirstChild("Tracks")
+	local tracks = Workspace:FindFirstChild(cfg.tracks.folder)
 	if not dt.enabled or (tracks and #tracks:GetChildren() > 0) then
 		return nil
 	end
 	if not tracks then
 		local f = Instance.new("Folder")
-		f.Name = "Tracks"
+		f.Name = cfg.tracks.folder
 		f.Parent = Workspace
 		tracks = f
 	end
@@ -86,7 +86,7 @@ function DevTrack.build(cfg: any): Model?
 	pad:SetAttribute("SnowType", "damee")
 	pad.Parent = model
 	local start = part({
-		Name = "GlisseStart",
+		Name = cfg.tracks.devStartName,
 		Size = Vector3.new(4, 1, 4),
 		CFrame = CFrame.new(p + Vector3.new(0, 0.5, 25)),
 		Transparency = 1,
@@ -103,7 +103,7 @@ function DevTrack.build(cfg: any): Model?
 	spawn.Transparency = 0.5
 	spawn.Parent = model
 
-	gate("ChronoStart", CFrame.lookAt(p + Vector3.new(0, 8, -4), p + Vector3.new(0, 8, -5)), width, 16, Color3.fromRGB(40, 200, 80), model)
+	gate(cfg.tracks.devGateNames.start, CFrame.lookAt(p + Vector3.new(0, 8, -4), p + Vector3.new(0, 8, -5)), width, 16, Color3.fromRGB(40, 200, 80), model)
 
 	local dist = 0
 	local kickDone = false
@@ -184,7 +184,7 @@ function DevTrack.build(cfg: any): Model?
 		dist += L
 	end
 
-	gate("ChronoFinish", CFrame.lookAt(p + Vector3.new(0, 8, 20), p + Vector3.new(0, 8, 19)), width, 16, Color3.fromRGB(220, 50, 50), model)
+	gate(cfg.tracks.devGateNames.finish, CFrame.lookAt(p + Vector3.new(0, 8, 20), p + Vector3.new(0, 8, 19)), width, 16, Color3.fromRGB(220, 50, 50), model)
 	local runout = part({
 		Name = "AireArrivee",
 		Size = Vector3.new(width, thick, 80),

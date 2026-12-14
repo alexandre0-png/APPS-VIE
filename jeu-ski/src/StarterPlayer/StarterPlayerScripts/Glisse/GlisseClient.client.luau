@@ -136,47 +136,34 @@ end
 
 local function findGates(): { any }
 	local gates = {}
-	local tracks = Workspace:FindFirstChild("Tracks")
+	local tc = Config.tracks
+	local tracks = Workspace:FindFirstChild(tc.folder)
 	if not tracks then
 		return gates
 	end
 	local function add(part: BasePart, kind: string)
-		table.insert(gates, {
-			kind = kind,
-			center = part.Position,
-			normal = part.CFrame.LookVector,
-			right = part.CFrame.RightVector,
-			halfWidth = part.Size.X / 2,
-			halfHeight = part.Size.Y / 2,
-		})
+		table.insert(gates, Chrono.gateFromPart(kind, part.Position, part.CFrame.LookVector, part.CFrame.RightVector, part.Size))
 	end
-	-- Pistes Montagne : portes taguées TrackGate (attribut Kind), LookVector = sens de la descente
-	local KIND = { start = "ChronoStart", checkpoint = "ChronoSplit", finish = "ChronoFinish" }
-	for _, g in CollectionService:GetTagged("TrackGate") do
-		local kind = KIND[g:GetAttribute("Kind") or ""]
+	-- Pistes Montagne : portes taguées (attribut Kind), LookVector = sens de la descente
+	for _, g in CollectionService:GetTagged(tc.gateTag) do
+		local kind = Chrono.kindFromTrackGate(Config, g:GetAttribute(tc.kindAttr))
 		if g:IsA("BasePart") and kind and g:IsDescendantOf(tracks) then
 			add(g, kind)
 		end
 	end
 	-- Piste d'essai Glisse : portes nommées
 	for _, d in tracks:GetDescendants() do
-		if d:IsA("BasePart") and (d.Name == "ChronoStart" or d.Name == "ChronoFinish" or d.Name == "ChronoSplit") then
-			table.insert(gates, {
-				kind = d.Name,
-				center = d.Position,
-				normal = d.CFrame.LookVector,
-				right = d.CFrame.RightVector,
-				halfWidth = d.Size.X / 2,
-				halfHeight = d.Size.Y / 2,
-			})
+		local kind = d:IsA("BasePart") and Chrono.kindFromDevName(Config, d.Name)
+		if kind then
+			add(d :: BasePart, kind)
 		end
 	end
 	return gates
 end
 
 local function startPoint(): (Vector3?, number?)
-	local tracks = Workspace:FindFirstChild("Tracks")
-	local start = tracks and tracks:FindFirstChild("GlisseStart", true)
+	local tracks = Workspace:FindFirstChild(Config.tracks.folder)
+	local start = tracks and tracks:FindFirstChild(Config.tracks.devStartName, true)
 	if start and start:IsA("BasePart") then
 		return start.Position, Physics.yawOf(start.CFrame.LookVector)
 	end
@@ -511,11 +498,11 @@ RunService.PreSimulation:Connect(function(dt: number)
 	local now = os.clock()
 	for _, g in s.gates do
 		if Chrono.crossed(g, prev + UP * 2, st.pos + UP * 2) then
-			if g.kind == "ChronoStart" then
+			if g.kind == "start" then
 				Chrono.start(chrono, now)
 				hud:message("start")
 				Runtime.events:fire({ type = "chrono_start" }, st)
-			elseif g.kind == "ChronoSplit" then
+			elseif g.kind == "split" then
 				Chrono.split(chrono, now)
 			else
 				local prevBest = chrono.best
