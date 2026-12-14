@@ -49,6 +49,18 @@ local function rankOf(data)
 	return Islands.rank(Progress.activeIsland(data)) or 1
 end
 
+-- Palier des missions (v98 S4) : (rang d'ile - 1) x 5 + niveau d'exploration de l'ile courante (1 a 25). Rendu sous forme de
+-- FONCTION : MissionCycle ne l'evalue qu'a l'ouverture d'un jour / d'une semaine (le niveau courant evalue les objectifs,
+-- inutile a chaque evenement de 100 m). Erreur de calcul : niveau 1 de l'ile (missions plus faciles, jamais bloquantes).
+local function tierOf(data)
+	return function()
+		local rank = rankOf(data)
+		local ok, levels = pcall(Progress.exploreLevels, data)
+		local level = ok and type(levels) == "table" and levels[Progress.activeIsland(data)] or 1
+		return MissionCycle.tierOf(rank, level)
+	end
+end
+
 -- notify(player, action, payload) : envoi au client (injecte par le serveur).
 function Progress.init(sender)
 	notify = sender
@@ -111,10 +123,20 @@ function Progress.attach(player)
 	end
 	states[player] = {
 		Zoo = zoo,
-		Board = MissionBoard.fromSaved(data.Missions, t, rankOf(data)),
+		Board = MissionBoard.fromSaved(data.Missions, t, tierOf(data)),
 		LastRequest = -math.huge,
 	}
 	playerOfData[data] = player
+	-- Succes par paliers (v98 S4) : un joueur existant est rattrape depuis ses statistiques (rien a refaire, rien verse ici).
+	local rm = data.RunMax or {}
+	MissionBoard.seedRecords(states[player].Board, {
+		captures = data.Captures,
+		species = #(data.Discovered or {}),
+		variants = #(data.Variants or {}),
+		distance = rm.Distance,
+		swaps = rm.Swaps,
+		distinct = rm.DistinctAnimals,
+	})
 	-- La migration des niveaux (lot 4) n'a PAS lieu ici : le zoo evolutif n'est pas encore attache, donc les niveaux
 	-- d'habitats seraient sous-evalues puis payes apres coup (paiement retroactif). Voir Progress.finishAttach.
 	DataService.markDirty(player)
@@ -222,7 +244,7 @@ function Progress.view(player)
 			}
 		end
 	end
-	local board = MissionBoard.view(st.Board, t, data.MuleUntil, rankOf(data))
+	local board = MissionBoard.view(st.Board, t, data.MuleUntil, tierOf(data))
 	local owned, total = Variants.ownedCount(data.Variants, "Buffalo")
 	local nextBossId, nextBossStatus = Progress.nextBoss(data)
 	local upgrades = Hub.upgradeCount(zoo)
@@ -308,7 +330,7 @@ function Progress.event(player, event)
 	if not data then
 		return
 	end
-	local done = MissionBoard.applyEvent(st.Board, event, clock(), rankOf(data))
+	local done = MissionBoard.applyEvent(st.Board, event, clock(), tierOf(data))
 	if #done > 0 then
 		DataService.markDirty(player)
 		notify(player, "MissionsDone", done)
@@ -323,16 +345,26 @@ function Progress.onCapture(player, name, animal, variant, knownVariant)
 	end
 	Zoo.unlock(st.Zoo, name, clock())
 	ZooService.onCapture(player, name)
-	local rare = Variants.rarityIndex(variant.Rarity, GameConfig) >= 3
+	local rarity = Variants.rarityIndex(variant.Rarity, GameConfig)
 	Progress.event(player, {
 		type = "capture",
 		animal = name,
 		rarity = variant.Rarity,
-		rare = rare,
+		rare = rarity >= 3,
+		fancy = rarity >= 2, -- pelage Insolite ou mieux (quotidienne d_variant, v98 S4)
 		island = IslandProgress.islandOfSpecies(name),
 	})
 	if not knownVariant then
 		Progress.event(player, { type = "discover" })
+	end
+	local data = DataService.data(player)
+	if data then
+		-- taille de la collection (succes « Posseder N especes / N pelages »)
+		Progress.event(player, {
+			type = "collection",
+			species = #(data.Discovered or {}),
+			variants = #(data.Variants or {}),
+		})
 	end
 	-- v95 (R9) : l'explication de la premiere variante est la carte du bateau (HubGuideUI, drapeau Tutorial.Flags
 	-- « VariantIntro », remote Guide « Seen »). Audit v97 : l'ancien doublon serveur (message en course + ecriture dans
@@ -396,6 +428,14 @@ function Progress.onRunEnd(player, info)
 		-- exploration d'au moins MIN_EXPLORE_DISTANCE m : une course quittee aussitot ne valide aucune mission
 		Progress.event(player, { type = "finish_run", animal = info.Animal })
 	end
+	-- Resume de la course (v98 S4) : missions « en UNE course » (record) et cumul de sauts. Valeurs serveur.
+	Progress.event(player, {
+		type = "run",
+		distance = info.Distance,
+		swaps = info.Swaps,
+		distinct = info.DistinctAnimals,
+		duration = info.Duration,
+	})
 	-- Progression savane : pieces gagnees en course (caisses d'argent) et meilleurs resultats par exploration.
 	data.CoinsEarned = math.min((data.CoinsEarned or 0) + math.max(0, info.CoinsRun or 0), 1e12)
 	-- XP (defaut D4) : 10 points par 100 m parcourus dans l'exploration.
@@ -515,7 +555,7 @@ function Progress.claim(player, id)
 		Progress.push(player)
 		return
 	end
-	local ok, result = MissionBoard.claim(st.Board, id, clock(), data.MuleUntil or 0, rankOf(data))
+	local ok, result = MissionBoard.claim(st.Board, id, clock(), data.MuleUntil or 0, tierOf(data))
 	if ok then
 		local wallet = walletOf(data)
 		Economy.applyMissionReward(wallet, result)

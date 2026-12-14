@@ -1079,8 +1079,15 @@ if view then
 		return view.Zoo.Buffalo ~= nil
 	end)())
 	check(
-		"missions : 3 quotidiennes, 5 hebdomadaires, 3 bonus et 4 succes visibles",
-		#view.Daily == 3 and #view.Weekly == 5 and #view.Bonuses == 3 and #view.Missions == 4 and view.Challenges == nil
+		-- v98 S4 : 18 succes (4 historiques + 14 par paliers) ; les quotidiennes ont une difficulte 1, 2, 3 etoiles
+		"missions : 3 quotidiennes (1 a 3 etoiles), 5 hebdomadaires, 3 bonus et 18 succes visibles",
+		#view.Daily == 3
+			and view.Daily[1].stars == 1
+			and view.Daily[3].stars == 3
+			and #view.Weekly == 5
+			and #view.Bonuses == 3
+			and #view.Missions == 18
+			and view.Challenges == nil
 	)
 end
 check(
