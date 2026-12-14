@@ -70,7 +70,9 @@ function Payout.compute(cfg, st, req, now: number)
 	local difficulty = type(req.difficulty) == "number" and req.difficulty == req.difficulty and req.difficulty or 0
 	local factor = type(req.factor) == "number" and req.factor == req.factor and req.factor or 0
 	local result = req.result
-	if result ~= "finish" and result ~= "podium" and result ~= "win" and result ~= "pb" then
+	-- « pb » (record personnel) n'existe que pour la descente ; tout résultat inconnu vaut « finish »
+	local valid = result == "finish" or result == "podium" or result == "win" or (result == "pb" and req.activity == "descent")
+	if not valid then
 		result = "finish"
 	end
 	Payout.normalize(st)

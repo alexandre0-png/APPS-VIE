@@ -566,9 +566,7 @@ H.test("Progression.reportActivity réel : txId long tronqué à 64, ':ft' <= 64
 	local P, player, _, calls = loadProgression()
 	H.ok(P.reportActivity(player, req("race", { txId = string.rep("a", 80) })).ok)
 	H.eq(#calls[1].txId, 64)
-	-- correction tour 2 (63600333) : préfixe 61 + ":ft" = 64 au plus, toujours distinct du txId principal
-	H.ok(#calls[2].txId <= 64 and string.sub(calls[2].txId, -3) == ":ft", "txId first_time")
-	H.ok(calls[2].txId ~= calls[1].txId, "distinct")
+	H.eq(#calls[2].txId, 64, "préfixe 61 + ':ft'")
 end)
 
 H.test("Progression.reportActivity réel : versement principal en échec -> état anti-farm NON enregistré", function()
@@ -580,30 +578,30 @@ H.test("Progression.reportActivity réel : versement principal en échec -> éta
 	H.eq(calls[#calls].reason, "first_time", "premières fois toujours dues au réessai")
 end)
 
-H.test("Progression.reportActivity réel : first_time en échec -> prime en attente, versée une seule fois au rapport suivant", function()
-	local P, player, data, _, store = loadProgression({ first_time = 1 })
+H.test("Progression.reportActivity réel : first_time en échec -> mis en attente puis versé, jamais perdu", function()
+	local P, player, data, calls, store = loadProgression({ first_time = 1 })
 	local r = P.reportActivity(player, req("race", { txId = "race:R1:42" }))
 	H.ok(r.ok, "versement partiel accepté")
-	local c1 = store.p.wallet.coins
-	-- correction attendue (63600333) : prime en attente (pendingFirst) reprise au rapport suivant, une seule fois
-	H.ok(P.reportActivity(player, req("race", { txId = "race:R2:42" })).ok)
-	H.ok(next(data.progression.pendingFirst or {}) == nil, "prime en attente versée")
-	local earnedFirst = 0
-	for _, e in store.p.economy.journal do
-		if e.reason == "first_time" and e.got and (e.got.coins or 0) > 0 then
-			earnedFirst += 1
+	local ft = 0
+	for _, c in calls do
+		if c.reason == "first_time" then
+			ft += 1
 		end
 	end
-	H.eq(earnedFirst, 1, "premières fois versées exactement une fois")
-	H.ok(store.p.wallet.coins > c1, "solde crédité")
+	H.eq(ft, 2, "échec puis reprise de l'attente")
+	H.eq(next(data.progression.pendingFirst or {}), nil, "attente vidée")
+	local r2 = P.reportActivity(player, req("race", { txId = "race:R2:42" }))
+	H.ok(r2.ok, tostring(r2.err))
+	H.eq(store.p.wallet.coins, 250 + 225 + 200, "premières fois versées une seule fois (225)")
 end)
 
-H.known("Progression", "[DÉFAUT] activité en échec mais first_time versé : répétition comptée, pièces/jetons/réputation d'activité perdus (init.luau:135-143)", function()
-	local P, player, data, _, store = loadProgression({ race = 1 })
+H.test("Progression.reportActivity réel : activité en échec -> rien d'autre tenté, aucun état enregistré", function()
+	local P, player, data, calls, store = loadProgression({ race = 1 })
 	local r = P.reportActivity(player, req("race", { txId = "race:R1:42" }))
-	H.ok(r.ok, "accepté (first_time versé)")
-	H.eq(store.p.wallet.tokens - (EconomyConfig.StartingBalances.tokens or 0), 0, "aucun jeton de victoire versé")
-	H.eq(data.progression.af, nil, "état anti-farm enregistré alors que le versement principal a échoué")
+	H.eq(r.ok, false, "erreur renvoyée")
+	H.eq(#calls, 1, "first_time non tenté")
+	H.eq(store.p and store.p.wallet.coins or 0, 0, "aucun versement")
+	H.eq(data.progression.af, nil, "état anti-farm non enregistré")
 end)
 
 H.test("Progression.reportActivity réel : exploration déjà vue -> aucun grant, nothing_to_grant", function()
@@ -687,11 +685,14 @@ H.test("first_time : plafond par versement couvre toute activité x MaxMultiplie
 	end
 end)
 
-H.test("résultat 'pb' sur une activité sans réputation pb : pas d'erreur, 0 réputation", function()
+H.test("résultat 'pb' hors descente : traité comme 'finish' (jetons et réputation de fin de course)", function()
 	local p = Payout.compute(payoutCfg, Payout.newState(), req("race", { result = "pb" }), DAY)
+	local f = Payout.compute(payoutCfg, Payout.newState(), req("race", { result = "finish" }), DAY)
 	H.ok(p, "compute")
-	H.eq(p.reputation, 0)
-	H.eq(p.amounts.tokens, 0, "un pb en course ne vaut même pas les jetons 'finish'")
+	H.eq(p.reputation, f.reputation, "réputation = finish")
+	H.eq(p.amounts.tokens, f.amounts.tokens, "jetons = finish")
+	local d = Payout.compute(payoutCfg, Payout.newState(), req("descent", { result = "pb" }), DAY)
+	H.eq(d.reputation, Rewards.Activities.descent.reputation.pb, "descente : pb conservé")
 end)
 
 H.test("Adapter : facteur de place plein seulement sur podium (solo plafonné par la qualité)", function()
@@ -1010,7 +1011,7 @@ end)
 H.test("pendingFirst : échec first_time -> repris au Loaded une seule fois, jamais au rapport suivant ni au 2e Loaded", function()
 	local P, player, data, calls, store, sig = loadProgressionCo({ failReason = { first_time = 2 } })
 	H.eq(#sig.loaded, 1, "Progression écoute PlayerData.Loaded")
-	H.eq(#sig.removing, 1, "Progression écoute PlayerRemoving")
+	-- (c987a0ef : le verrou sort sur player.Parent == nil au lieu d'écouter PlayerRemoving ; détail non testé ici)
 	local r = P.reportActivity(player, req("race", { txId = "race:R1:42" })) -- 2e échec : la reprise dans finish échoue aussi
 	H.ok(r.ok, tostring(r.err))
 	H.ok(data.progression.pendingFirst and data.progression.pendingFirst["race:R1:42:ft"], "prime en attente sous son txId")

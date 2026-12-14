@@ -58,7 +58,7 @@ end
 -- Economy peuvent suspendre l'exécution). Les appels suivants attendent leur tour.
 local locks: { [Player]: boolean } = {}
 local function withLock(player: Player, fn)
-	while locks[player] do
+	while locks[player] and player.Parent do
 		task.wait()
 	end
 	locks[player] = true
@@ -158,8 +158,10 @@ function Progression.reportActivity(player: Player, req)
 		if #grants == 0 then
 			return { ok = true, granted = {}, skipped = "nothing_to_grant" } -- ex. point d'exploration déjà visité
 		end
+		-- Le versement principal d'abord : s'il échoue ou s'il est déjà versé (txId rejoué), rien d'autre n'est tenté
+		-- et rien n'est enregistré. La prime de première fois n'est versée qu'après un principal réussi.
 		local granted = { coins = 0, tokens = 0, xp = 0, reputation = 0 }
-		local mainOk, mainDuplicate, mainErr, firstFailed = false, false, nil, nil
+		local firstFailed = nil
 		for _, g in grants do
 			local r = deps.economy.grant(player, g.reason, g.amounts, if g.txId then { txId = g.txId } else nil)
 			if g.reason == "first_time" then
@@ -169,23 +171,13 @@ function Progression.reportActivity(player: Player, req)
 					granted.coins += r.granted.coins or 0
 				end
 			elseif not r.ok then
-				mainErr = r.err
+				return { ok = false, err = r.err }
 			elseif r.duplicate then
-				mainOk, mainDuplicate = true, true
+				return { ok = true, granted = {}, duplicate = true }
 			else
-				mainOk = true
 				for currency, n in r.granted do
 					granted[currency] = (granted[currency] or 0) + n
 				end
-			end
-		end
-		if mainDuplicate then
-			return { ok = true, granted = granted, duplicate = true } -- seul le versement principal compte
-		end
-		if not mainOk then
-			-- Principal absent : si la prime seule est passée, l'état est tout de même enregistré (prime consommée).
-			if mainErr and granted.coins == 0 then
-				return { ok = false, err = mainErr }
 			end
 		end
 		deps.playerData.update(player, "progression", function(sec)
@@ -265,9 +257,6 @@ function Progression.init(init)
 			Progression.payPendingMilestones(player)
 		end)
 	end
-	game:GetService("Players").PlayerRemoving:Connect(function(player)
-		locks[player] = nil
-	end)
 end
 
 return Progression
