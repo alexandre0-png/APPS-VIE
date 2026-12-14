@@ -34,10 +34,10 @@ Suivis par `H.known` dans `tests/qa_integration.luau` (affichés à chaque exéc
 | élevée (fonctionnelle) | Compétitions | Aucun service n'appelle `Progression.reportPlan` / `RaceRewards.plan` / `BattleRewards.plan` ; Competitions et SnowBattle non démarrés dans Main |
 | ~~moyenne~~ corrigé 5828a3d + aaf… | Glisse (+ Montagne, Compétitions) | Retour au départ refusé si siège, `InMatch`, zone `NoGlide`, hors piste ou `OnLift` (attribut serveur posé par LiftService, intégration Technique). Reste à poser : tag `NoGlide` (Montagne : village ; Compétitions : arènes) et `InMatch` (Compétitions) |
 | ~~moyenne~~ corrigé 94ec398 | Boutique | `GamePassCore.multiplier` : `appliesTo` désormais obligatoire (sinon 1) |
-| moyenne | Économie | État anti-farm écrit avant `Economy.grant` (premières fois perdues si échec, répétition comptée sur doublon) |
-| moyenne | Économie | Premières fois non exemptées du plafond dur (contrairement aux commentaires) |
-| moyenne | Économie | Contre-la-montre / slalom solo : `placeFactor` 1 contourne `SoloQualityCap` (Adapter.luau:33) |
-| faible | Économie | Maîtrise calculée sur l'XP multipliée par le passe ; jalon marqué même si le versement échoue ; entrée `recent` sans `t` fait lever Payout ; réputation `pb` jamais versée |
+| ~~moyenne~~ corrigé d520f45d | Économie | État anti-farm écrit avant `Economy.grant` (premières fois perdues si échec, répétition comptée sur doublon) |
+| ~~moyenne~~ corrigé d520f45d | Économie | Premières fois non exemptées du plafond dur (contrairement aux commentaires) |
+| ~~moyenne~~ corrigé d520f45d | Économie | Contre-la-montre / slalom solo : `placeFactor` 1 contourne `SoloQualityCap` (Adapter.luau:33) |
+| ~~faible~~ corrigé d520f45d | Économie | Maîtrise calculée sur l'XP multipliée par le passe ; jalon marqué même si le versement échoue ; entrée `recent` sans `t` fait lever Payout ; réputation `pb` jamais versée |
 | ~~faible~~ corrigé 94ec398 | Boutique | txId de remboursement : GUID unique entre serveurs |
 | ~~faible~~ corrigé 5828a3d | Glisse | Mode dégradé : closeWindow à l'arrivée |
 

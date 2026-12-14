@@ -89,7 +89,7 @@ local function allPasses()
 	})
 end
 
--- Reproduit Progression.reportActivity (init.luau) : Payout -> Multipliers(activité) -> Economy.grant.
+-- Reproduit Progression.reportActivity (init.luau) : Payout -> Multipliers(activité) -> splitGrants -> Economy.grant.
 local function report(core, st, req, now, gp)
 	local paid, why = Payout.compute(payoutCfg, st, req, now)
 	if not paid then
@@ -98,7 +98,20 @@ local function report(core, st, req, now, gp)
 	local amounts = Multipliers.apply(paid.amounts, req.activity, gp and function(currency, activity)
 		return gp:multiplier(1, currency, activity)
 	end)
-	return core:grant("p", req.activity, amounts, nil), amounts, paid
+	-- Même découpage que Progression.reportActivity : activité (plafonnée) + premières fois (raison exemptée).
+	local merged = { ok = true, granted = {}, truncated = false }
+	for _, g in Payout.splitGrants(paid, amounts, req.activity, nil) do
+		local r = core:grant("p", g.reason, g.amounts, if g.txId then { txId = g.txId } else nil)
+		if not r.ok then
+			merged.ok, merged.err = false, r.err
+		else
+			for currency, n in r.granted do
+				merged.granted[currency] = (merged.granted[currency] or 0) + n
+			end
+			merged.truncated = merged.truncated or r.truncated
+		end
+	end
+	return merged, amounts, paid
 end
 
 local function req(activity, extra)
@@ -148,12 +161,12 @@ H.test("toute activité x MaxMultiplier, premier passage, meilleur résultat : j
 	end
 end)
 
-H.test("plafond souple appliqué une seule fois (9 900 déjà gagnées, course de 475)", function()
+H.test("plafond souple appliqué une seule fois (9 900 déjà gagnées, course de 250 + premières fois 225 hors plafond)", function()
 	local core, _, store = economy({ coins = 9900 })
 	local g = report(core, Payout.newState(), req("race"), DAY)
 	H.ok(g.ok, tostring(g.err))
-	H.eq(g.granted.coins, 100 + math.floor(375 * 0.3), "100 plein tarif + 375 x 0,3")
-	H.eq(store.p.economy.daily.coins, 9900 + 212, "compteur journalier = montant versé")
+	H.eq(g.granted.coins, 100 + math.floor(150 * 0.3) + 225, "100 plein tarif + 150 x 0,3 + 225 de premières fois exemptées")
+	H.eq(store.p.economy.daily.coins, 9900 + 100 + math.floor(150 * 0.3), "compteur journalier = activité seule (premières fois exclues)")
 end)
 
 H.test("plafond dur : 16 000 atteintes -> 0 pièce d'activité répétée, jetons toujours versés", function()
@@ -168,7 +181,7 @@ H.test("plafond dur : 16 000 atteintes -> 0 pièce d'activité répétée, jeton
 	H.eq(g.granted.tokens, 5, "jetons (plafond séparé)")
 end)
 
-H.known("Économie", "[DÉFAUT] premières fois exemptées du plafond dur (Config/Economy AntiFarm + DailyCaps)", function()
+H.test("premières fois exemptées du plafond dur (Config/Economy AntiFarm + DailyCaps)", function()
 	-- Economy.luau:363 « missions et premières fois exclues », :406 « premières fois ... exemptés » ;
 	-- Payout.luau:109 les ajoute aux pièces d'activité, EconomyCore les plafonne avec le reste.
 	local core = economy({ coins = EconomyConfig.AntiFarm.dailyCoinHardCap })
@@ -208,13 +221,13 @@ H.test("difficulté/facteur NaN, négatifs ou énormes : bornés", function()
 	H.eq(hi.baseCoins, 250, "max")
 end)
 
-H.known("Économie", "[DÉFAUT] état anti-farm d'une sauvegarde altérée (entrée recent sans t) : pas d'erreur", function()
+H.test("état anti-farm d'une sauvegarde altérée (entrée recent sans t) : pas d'erreur", function()
 	local st = Payout.normalize({ recent = { { c = "t1:classic" }, "x" }, seenA = 3 })
 	local ok, err = pcall(Payout.compute, payoutCfg, st, req("race"), DAY)
 	H.ok(ok, "Payout.compute lève : " .. tostring(err))
 end)
 
-H.known("Économie", "[DÉFAUT] descente avec record personnel : réputation « pb » (Rewards.descent.reputation.pb) atteignable", function()
+H.test("descente avec record personnel : réputation « pb » (Rewards.descent.reputation.pb) atteignable", function()
 	local p = Payout.compute(payoutCfg, Payout.newState(), req("descent", { result = "pb" }), DAY)
 	H.eq(p.reputation, Rewards.Activities.descent.reputation.pb, "réputation pb (Payout.luau:53 force « finish »)")
 end)
@@ -284,7 +297,7 @@ H.test("BattleRewards.plan (vraie Config) -> rewardKey acceptées, alias battle_
 	checkPlan({ rewardKey = "battle_win", win = true, quality = 1 }, { content = "match:M2", durationSec = 180 })
 end)
 
-H.known("Économie", "[DÉFAUT] contre-la-montre solo : facteur plafonné par SoloQualityCap (Adapter.luau:33)", function()
+H.test("contre-la-montre solo : facteur plafonné par SoloQualityCap (Adapter.luau:33)", function()
 	-- Coureur seul, temps = parTime.slow -> qualité 0 ; Adapter remplace la qualité par placeFactor(rang 1) = 1.
 	local plans = RaceRewards.plan({ { key = "p1", status = "finished", time = 60, rank = 1 } }, {
 		cfg = Competitions.Race,

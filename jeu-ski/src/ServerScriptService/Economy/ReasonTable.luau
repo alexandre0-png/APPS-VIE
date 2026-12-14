@@ -33,6 +33,13 @@ function ReasonTable.build(economy, rewards, products)
 		end
 		out[key] = { maxPerGrant = caps, exemptDailyCap = false, studioOnly = false }
 	end
+	-- Premières fois : versement séparé, hors plafonds journaliers (Economy.AntiFarm : « premières fois exclues »).
+	local firstMax = 0
+	for _, a in rewards.Activities do
+		firstMax = math.max(firstMax, (a.firstTime or 0) + math.floor(a.min * (a.firstOnContent or 0)))
+	end
+	assert(out.first_time == nil, "raison en double : first_time")
+	out.first_time = { maxPerGrant = { coins = math.ceil(firstMax * mult) }, exemptDailyCap = true, studioOnly = false }
 	if economy.MissionBudget then
 		local caps = { coins = 0, xp = 0, tokens = 0, reputation = 0 }
 		for _, b in economy.MissionBudget do
