@@ -1,8 +1,8 @@
--- Intégration passes x activités (Boutique GamePassCore + Économie Payout.applyMultipliers + câblage Main) :
+-- Intégration passes x activités (Boutique GamePassCore + Progression/Multipliers + câblage Main) :
 -- descente x2 (XP) / x1,5 (pièces) avec Double progression, course x1, réputation et missions jamais multipliées.
 local fs = require("@lune/fs")
 local H = require("./lib/harness")
-local Payout = require("../src/ServerScriptService/Progression/Payout")
+local Multipliers = require("../src/ServerScriptService/Progression/Multipliers")
 local GamePassCore = require("../src/ServerScriptService/Boutique/GamePassCore")
 local Products = require("../src/ReplicatedStorage/Config/Products")
 local EconomyConfig = require("../src/ReplicatedStorage/Config/Economy")
@@ -31,9 +31,9 @@ local gp = core(true, owned)
 
 -- Reproduit l'appel de Progression.reportActivity : multiplicateur par monnaie ET par activité.
 local function pay(amounts, activity, g)
-	return Payout.applyMultipliers(amounts, function(currency)
-		return (g or gp):multiplier(1, currency, activity)
-	end, EconomyConfig.MaxMultiplier)
+	return (Multipliers.apply(amounts, activity, function(currency, act)
+		return (g or gp):multiplier(1, currency, act)
+	end))
 end
 
 local base = { coins = 100, xp = 60, tokens = 2, reputation = 5 }
@@ -41,8 +41,8 @@ local dp = Products.GamePasses.double_progress
 
 H.test("descente : XP x2 et pièces x1,5 (Double progression)", function()
 	local out = pay(base, "descent")
-	H.eq(out.xp, math.floor(60 * dp.multiplier.xp + 0.5), "xp")
-	H.eq(out.coins, math.floor(100 * dp.multiplier.coins + 0.5), "pièces")
+	H.eq(out.xp, math.floor(60 * dp.multiplier.xp), "xp")
+	H.eq(out.coins, math.floor(100 * dp.multiplier.coins), "pièces")
 	H.eq(dp.multiplier.xp, 2, "Double progression = x2 XP")
 end)
 
@@ -67,7 +67,7 @@ H.test("missions : leur versement ne passe pas par les multiplicateurs", functio
 	local missions = fs.readFile(ROOT .. "/ServerScriptService/Missions/init.luau")
 	H.ok(not string.find(missions, "multiplier"), "Missions ne lit aucun multiplicateur")
 	local progression = fs.readFile(ROOT .. "/ServerScriptService/Progression/init.luau")
-	H.ok(string.find(progression, "deps.multiplier(player, currency, req.activity)", 1, true), "Progression transmet l'activité")
+	H.ok(string.find(progression, "Multipliers.apply(paid.amounts, req.activity", 1, true), "Progression transmet l'activité")
 end)
 
 H.test("câblage : Main passe GamePasses.multiplier à Progression", function()

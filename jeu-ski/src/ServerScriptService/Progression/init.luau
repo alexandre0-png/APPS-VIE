@@ -12,6 +12,7 @@ local EconomyConfig = require(Config.Economy)
 
 local Adapter = require(script.Adapter)
 local Payout = require(script.Payout)
+local Multipliers = require(script.Multipliers)
 local ProgressionCore = require(script.ProgressionCore)
 
 local Progression = {}
@@ -99,13 +100,10 @@ function Progression.reportActivity(player: Player, req)
 	end
 	local before = walletOf(player)
 	local opts = if type(req.txId) == "string" then { txId = string.sub(req.txId, 1, 64) } else nil
-	local amounts = paid.amounts
-	if deps.multiplier then
-		-- Boutique : multiplicateurs de passes par monnaie ET par activité (Double progression : descente/exploration seulement)
-		amounts = Payout.applyMultipliers(amounts, function(currency)
-			return deps.multiplier(player, currency, req.activity)
-		end, EconomyConfig.MaxMultiplier)
-	end
+	-- Passes (Boutique) : multiplicateur selon la monnaie ET le type d'activité (appliesTo), jamais par défaut.
+	local amounts = Multipliers.apply(paid.amounts, req.activity, deps.multiplier and function(currency, activity)
+		return deps.multiplier(player, currency, activity)
+	end)
 	local granted = deps.economy.grant(player, req.activity, amounts, opts)
 	if not granted.ok then
 		return { ok = false, err = granted.err }
