@@ -35,14 +35,8 @@ local sps = game:GetService("StarterPlayer"):FindFirstChild("StarterPlayerScript
 sps = sps and sps:FindFirstChild("Glisse")
 check("ServerScriptService.Glisse présent", sss ~= nil)
 check("StarterPlayerScripts.Glisse présent", sps ~= nil)
-check(
-	"GlisseServer est un Script",
-	sss and sss:FindFirstChild("GlisseServer") and sss.GlisseServer.ClassName == "Script"
-)
-check(
-	"GlisseClient est un LocalScript",
-	sps and sps:FindFirstChild("GlisseClient") and sps.GlisseClient.ClassName == "LocalScript"
-)
+check("GlisseServer est un Script", sss and sss:FindFirstChild("GlisseServer") and sss.GlisseServer.ClassName == "Script")
+check("GlisseClient est un LocalScript", sps and sps:FindFirstChild("GlisseClient") and sps.GlisseClient.ClassName == "LocalScript")
 
 -- Résolution des require
 local scripts = {}

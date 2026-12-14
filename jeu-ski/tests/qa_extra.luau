@@ -2,18 +2,20 @@
 -- déconnexion brutale / serveur zombie, données anciennes ou corrompues, plafonds, idempotence txId.
 -- Un test en échec ici signale un défaut du code de production (src/ non modifié par la QA).
 local H = require("./lib/harness")
-local Core = require("../src/server/PlayerData/PlayerDataCore")
-local Schema = require("../src/server/PlayerData/Schema")
-local Mock = require("../src/server/PlayerData/MockDataStore")
-local EconomyCore = require("../src/server/Economy/EconomyCore")
-local ReasonTable = require("../src/server/Economy/ReasonTable")
-local EconomyConfig = require("../src/config/Economy")
-local Rewards = require("../src/config/Rewards")
-local Products = require("../src/config/Products")
+local Core = require("../src/ServerScriptService/PlayerData/PlayerDataCore")
+local Schema = require("../src/ServerScriptService/PlayerData/Schema")
+local Mock = require("../src/ServerScriptService/PlayerData/MockDataStore")
+local EconomyCore = require("../src/ServerScriptService/Economy/EconomyCore")
+local ReasonTable = require("../src/ServerScriptService/Economy/ReasonTable")
+local EconomyConfig = require("../src/ReplicatedStorage/Config/Economy")
+local Rewards = require("../src/ReplicatedStorage/Config/Rewards")
+local Products = require("../src/ReplicatedStorage/Config/Products")
 
 local S = Core.Status
 local E = EconomyCore.Errors
-local REASONS = ReasonTable.build(EconomyConfig, Rewards, Products)
+local Fx = require("./lib/econ_fixture")
+local REASONS = Fx.reasons
+EconomyConfig = Fx.config -- mécanique testée sur des valeurs figées (voir lib/econ_fixture)
 
 local function server(shared, clock, jobId, extra, store)
 	store = store or Mock.new(shared)
@@ -318,20 +320,17 @@ end)
 
 -- ===================== Données anciennes / corrompues =====================
 
-H.test(
-	"sauvegarde sans version (pré-versionnement) : migrée, données conservées, réécrite en version courante",
-	function()
-		local clock = H.clock()
-		local shared = { u_1 = { data = { wallet = { coins = 7 }, meta = { createdAt = 5, sessions = 3 } } } }
-		local a = server(shared, clock, "A")
-		local st, p = a:load("u_1", 1)
-		H.eq(st, S.OK, "statut")
-		H.eq(p.data.wallet.coins, 7, "pièces")
-		H.eq(p.data.meta.sessions, 4, "sessions")
-		H.eq(p.data.meta.createdAt, 5, "createdAt conservé")
-		H.eq(shared.u_1.version, Schema.VERSION, "version")
-	end
-)
+H.test("sauvegarde sans version (pré-versionnement) : migrée, données conservées, réécrite en version courante", function()
+	local clock = H.clock()
+	local shared = { u_1 = { data = { wallet = { coins = 7 }, meta = { createdAt = 5, sessions = 3 } } } }
+	local a = server(shared, clock, "A")
+	local st, p = a:load("u_1", 1)
+	H.eq(st, S.OK, "statut")
+	H.eq(p.data.wallet.coins, 7, "pièces")
+	H.eq(p.data.meta.sessions, 4, "sessions")
+	H.eq(p.data.meta.createdAt, 5, "createdAt conservé")
+	H.eq(shared.u_1.version, Schema.VERSION, "version")
+end)
 
 H.test("verrou d'ancien format (booléen, sans horodatage) : ignoré, profil chargé", function()
 	local clock = H.clock()
@@ -508,7 +507,7 @@ H.test("versement pendant la libération : refusé, solde inchangé", function()
 	H.ok(not r.ok, "refusé (err = " .. tostring(r.err) .. ")")
 	H.eq(drive(co), S.OK, "libéré")
 	H.eq(shared.u_1.data.wallet.coins, 0, "rien de tardif")
-	H.eq(shared.u_1.data.economy.daily.coins, 0, "compteur du jour non pollué")
+	H.eq(shared.u_1.data.economy.daily.coins or 0, 0, "compteur du jour non pollué")
 end)
 
 H.test("dépenses successives : jamais de solde négatif", function()

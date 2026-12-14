@@ -1,0 +1,162 @@
+--!strict
+-- Config/Lifts : une définition par remontée. Unités : studs ; vitesse en studs/s ; interval = secondes entre deux porteurs.
+-- `enabled = false` tant que le secteur desservi n'est pas validé (aucune zone inachevée accessible). `devOnly` : jamais en build joueur.
+-- Les coordonnées viennent de docs/PLAN-STATION.md §4. `arch` = bombement de la ligne (studs) pour dégager le terrain, à régler dans Studio.
+local function lift(def: any): any
+	def.enabled = def.enabled or false
+	return def
+end
+
+local Lifts = {
+	-- Remontée de test (arrivée → départ de la piste d'essai, survole la piste), pour valider LiftService en Studio.
+	teleski_test = lift({
+		id = "teleski_test",
+		name = "Téléski d'essai",
+		nameKey = "lift.teleski_test.name",
+		type = "drag",
+		sector = "dev",
+		devOnly = true,
+		enabled = true,
+		bottom = { x = -30, y = 94, z = 1185 }, -- aire d'arrivée de la piste d'essai
+		top = { x = 0, y = 300, z = -45 }, -- aire de départ
+		speed = 14,
+		interval = 6,
+		seats = 1,
+		arch = 60, -- la ligne survole la crête : à régler dans Studio
+		seatHeight = 0,
+	}),
+	tapis_petitpas = lift({
+		id = "tapis_petitpas",
+		name = "Le Petit Pas",
+		nameKey = "lift.tapis_petitpas.name",
+		type = "carpet",
+		sector = "debutant",
+		bottom = { x = 2750, y = 125, z = 3500 },
+		top = { x = 2750, y = 150, z = 3380 },
+		speed = 7,
+		interval = 1.5,
+		seats = 1,
+		seatHeight = 0,
+	}),
+	tapis_flocon = lift({
+		id = "tapis_flocon",
+		name = "Le Flocon",
+		nameKey = "lift.tapis_flocon.name",
+		type = "carpet",
+		sector = "debutant",
+		bottom = { x = 2900, y = 135, z = 3350 },
+		top = { x = 2900, y = 165, z = 3200 },
+		speed = 7,
+		interval = 1.5,
+		seats = 1,
+		seatHeight = 0,
+	}),
+	teleski_ecureuils = lift({
+		id = "teleski_ecureuils",
+		name = "Les Écureuils",
+		nameKey = "lift.teleski_ecureuils.name",
+		type = "drag",
+		sector = "debutant",
+		bottom = { x = 2600, y = 150, z = 3300 },
+		top = { x = 2650, y = 270, z = 2800 },
+		speed = 11,
+		interval = 6,
+		seats = 1,
+		arch = 6,
+		seatHeight = 0,
+	}),
+	telecabine_village = lift({
+		id = "telecabine_village",
+		name = "Express du Village",
+		nameKey = "lift.telecabine_village.name",
+		type = "gondola",
+		sector = "village",
+		bottom = { x = 3150, y = 120, z = 3500 }, -- y = plateau du village (120)
+		top = { x = 3300, y = 480, z = 1900 },
+		speed = 21,
+		interval = 10,
+		seats = 8,
+		arch = 25,
+		seatHeight = -3,
+	}),
+	telesiege_melezes = lift({
+		id = "telesiege_melezes",
+		name = "Les Mélèzes",
+		nameKey = "lift.telesiege_melezes.name",
+		type = "chair",
+		sector = "intermediaire",
+		bottom = { x = 3300, y = 480, z = 1900 },
+		top = { x = 3500, y = 820, z = 1200 },
+		speed = 18,
+		interval = 6,
+		seats = 4,
+		arch = 15,
+		seatHeight = -3,
+	}),
+	telesiege_park = lift({
+		id = "telesiege_park",
+		name = "Le Park",
+		nameKey = "lift.telesiege_park.name",
+		type = "chair",
+		sector = "intermediaire",
+		bottom = { x = 2500, y = 330, z = 2900 },
+		top = { x = 2650, y = 430, z = 2450 },
+		speed = 14,
+		interval = 6,
+		seats = 3,
+		arch = 10,
+		seatHeight = -3,
+	}),
+	telesiege_crete = lift({
+		id = "telesiege_crete",
+		name = "Crête Blanche",
+		nameKey = "lift.telesiege_crete.name",
+		type = "chair",
+		sector = "expert",
+		bottom = { x = 3500, y = 820, z = 1200 },
+		top = { x = 3650, y = 1250, z = 500 },
+		speed = 18,
+		interval = 6,
+		seats = 6,
+		arch = 15,
+		seatHeight = -3,
+	}),
+	teleski_couloir = lift({
+		id = "teleski_couloir",
+		name = "Le Couloir",
+		nameKey = "lift.teleski_couloir.name",
+		type = "drag",
+		sector = "expert",
+		bottom = { x = 3650, y = 1250, z = 500 },
+		top = { x = 3700, y = 1500, z = -150 },
+		speed = 12,
+		interval = 6,
+		seats = 1,
+		arch = 10,
+		seatHeight = 0,
+	}),
+}
+
+-- Remontées exposables : `devOnly` exclues si includeDev est faux ; seules les remontées `enabled` sont ouvertes.
+function Lifts.list(includeDev: boolean): { any }
+	local out = {}
+	for key, def in pairs(Lifts) do
+		if type(def) == "table" and def.id == key and (includeDev or not def.devOnly) then
+			table.insert(out, def)
+		end
+	end
+	table.sort(out, function(a, b)
+		return a.id < b.id
+	end)
+	return out
+end
+
+function Lifts.get(id: string): any?
+	local def = (Lifts :: any)[id]
+	if type(def) == "table" and def.id == id then
+		return def
+	end
+	return nil
+end
+
+return Lifts

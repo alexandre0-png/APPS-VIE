@@ -116,14 +116,12 @@ Rien de ce qui suit n'a été exécuté. Lancer la place (`rojo build -o ski.rbx
 - Boutique : remplacer `GlisseEquipment` par les modèles (aucun effet sur la physique : jamais de vitesse payante).
 - Qualité graphique en 4 niveaux : `GlisseEffects.quality`.
 
-## EN PAUSE (2026-12-12, décision de l'utilisateur) : à faire à la reprise
-Dernier état : branche `claude/ski-glisse`, socle `1acb797` fusionné, check-game vert. Revue QA interrompue (limite d'API, aucun fichier produit) ; revue sécurité faite (statique), défauts NON corrigés :
-1. Fusionner `claude/ski-integration` (≥ `acaefaf`) et déplacer les fichiers : `src/modules`→`src/ReplicatedStorage/Modules`, `src/server`→`src/ServerScriptService`, `src/client`→`src/StarterPlayer/StarterPlayerScripts`, `src/config`/`src/remotes`→`src/ReplicatedStorage/…` ; corriger les chemins des tests et du banc.
-2. Retirer mon changement `Limits.Movement.MaxHorizontalSpeed = 130` (Technique dérive la limite de `GlisseConfig.world.maxSpeed`).
-3. Appliquer la remote s2c `PositionCorrected(cframe, reason)` côté client : nouvel état physique à cette position, vitesse nulle.
-4. CRITIQUE — `GlisseRestart` : appeler toutes les 1,4 s prolonge sans fin `AntiExploit.allowMovement` (anti-triche de mouvement neutralisé). Correctif : destination imposée par le serveur (CFrame de GlisseStart envoyé dans `GlisseRestartOk`), pas de prolongation, cooldown serveur, refus si mort / discipline « none », fenêtre ancrée (≈1 s, rayon ≈15 studs) à faire ajouter dans AntiExploit par Technique ; `RequestStreamAroundAsync` avant l'accusé.
-5. ÉLEVÉ — groupe `GlisseRider` : invisible aux raycasts/overlaps par défaut (futur Snow Battle) et Touched probablement inopérants. Créer un groupe de requête documenté dans INTERFACES, ou n'activer GlisseRider que pendant la glisse.
-6. ÉLEVÉ — réapparition en mode marche : le serveur impose « ski » + GlisseRider, le client ne renvoie pas « none » → chute à travers le sol. Démarrer en groupe Default côté serveur ; client : toujours renvoyer la discipline courante au spawn.
-7. MOYEN — speedhack non détecté hors glisse (seuil global) et noclip invisible : seuil par contexte (réglé par Technique), raycast serveur contre les pièces taguées barrière.
-8. FAIBLE — connexions DescendantAdded par personnage, `setGroup("Default")` écrase d'autres groupes, course onCharacter / SetDiscipline.
-9. Vérifier les conventions de la piste de Montagne (attribut SnowType, portes ChronoStart/ChronoFinish, GlisseStart) et relancer la revue QA, puis la checklist Studio ci-dessus.
+## Reprise du 2026-12-14 : correctifs de sécurité
+Fusion de `claude/ski-integration` (acaefaf) : fichiers déplacés dans `src/ReplicatedStorage/Modules/Glisse`, `src/ServerScriptService/Glisse`, `src/StarterPlayer/StarterPlayerScripts/Glisse` ; mon changement de `Limits` retiré (limite dérivée de `GlisseConfig.world.maxSpeed` par Technique).
+Règles serveur en logique pure : `ServerScriptService/Glisse/GlissePolicy.luau`, tests `tests/glisse_securite.luau` (73 cas ; mutation vérifiée : retirer un correctif fait échouer 7 cas).
+- C1 corrigé : `GlisseRestart` refusé si mort, à pied, sans départ, fenêtre déjà ouverte (aucune prolongation) ou avant `net.restartCooldown` (5 s). Destination choisie par le serveur (`TrackSpawn` Montagne orientée vers sa porte de départ, sinon `GlisseStart`), zone chargée (`RequestStreamAroundAsync`) avant d'ouvrir la fenêtre AntiExploit (2 s), puis `GlisseRestartOk(startCFrame)` ; le client ne se déplace qu'à réception. Fin de fenêtre sans arrivée (< 20 studs) : `AntiExploit.flag` + `PositionCorrected(départ)`. Risque résiduel : 2 s de déplacement libre toutes les 5 s, signalées ; la correction complète demande une fenêtre ANCRÉE dans AntiExploit (référence = point de départ), à faire par Technique.
+- E1 corrigé : `GlisseRider` collidable avec `Default` (visible des raycasts/overlaps/Touched par défaut, ne traverse pas le décor), non collidable avec lui-même.
+- E2 corrigé : spawn à pied (`none`, groupe Default) ; le client confirme son état (`none` s'il est à pied, sinon la discipline via `enterRide`).
+- `PositionCorrected(cframe)` appliqué par le client : nouvel état physique à cette position, vitesse nulle.
+- Conventions Montagne : le chrono local lit aussi les portes taguées `TrackGate` (`Kind` start/checkpoint/finish) ; la piste d'essai Glisse n'est générée que si `Workspace.Tracks` est vide (la piste test Montagne la remplace en Studio).
+- Reste ouvert (non bloquant, hors périmètre de ce lot) : lecture des zones `deepSnow` de `Config/Tracks` (intensité de neige profonde) ; M1/M2 de la revue (speedhack hors glisse, noclip) relèvent d'AntiExploit (Technique) ; checklist Studio ci-dessus.

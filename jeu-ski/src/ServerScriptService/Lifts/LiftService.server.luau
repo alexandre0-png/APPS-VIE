@@ -1,0 +1,276 @@
+--!strict
+-- LiftService : construit les gares/pylônes/câbles des remontées ouvertes et gère l'embarquement, le trajet et le débarquement.
+-- Autorité serveur : le serveur attribue le siège (LiftLogic.board), vérifie la distance et la position en trajet, libère à la déconnexion.
+-- Le mouvement est déterministe (temps serveur) : aucune physique par siège, aucun CFrame serveur à 60 Hz. Le client propriétaire
+-- positionne son personnage (voir StarterPlayerScripts/Lifts/LiftClient). NON TESTÉ DANS STUDIO.
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local LiftLogic = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LiftLogic")) :: any
+local Lifts = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Lifts")) :: any
+
+local BOARD_DISTANCE = 16 -- studs max entre le joueur et la gare basse pour monter
+local DESYNC_TOLERANCE = 22 -- écart attendu/réel toléré en trajet (studs)
+local DESYNC_STRIKES = 4 -- contrôles consécutifs (0,5 s) avant éjection
+local BOARD_COOLDOWN = 1 -- secondes entre deux demandes d'un joueur
+local WAIT_ABANDON = 28 -- distance au-delà de laquelle l'attente est annulée
+
+-- Remotes : la déclaration officielle est celle de la session Technique ; ici création de repli si absents.
+local function remote(name: string): RemoteEvent
+	local folder = ReplicatedStorage:FindFirstChild("Remotes")
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = "Remotes"
+		folder.Parent = ReplicatedStorage
+	end
+	local r = folder:FindFirstChild(name)
+	if not r then
+		r = Instance.new("RemoteEvent")
+		r.Name = name
+		r.Parent = folder
+	end
+	return r :: RemoteEvent
+end
+local RideEvent = remote("LiftRide") -- serveur → client : { liftId, boardT, arrivalT, seat, carrier }
+local EndEvent = remote("LiftEnd") -- serveur → client : liftId, reason ("arrived" | "desync" | "left" | "closed")
+
+type LiftRuntime = { lift: any, P: any, state: any, folder: Folder, exit: Vector3, bottomExit: Vector3, strikes: { [number]: number } }
+local runtimes: { [string]: LiftRuntime } = {}
+local ridingLift: { [number]: string } = {}
+local lastRequest: { [number]: number } = {}
+
+local liftsFolder = Workspace:FindFirstChild("Lifts") or Instance.new("Folder")
+liftsFolder.Name = "Lifts"
+liftsFolder.Parent = Workspace
+
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Include
+rayParams.FilterDescendantsInstances = { Workspace.Terrain }
+
+local function groundY(x: number, near: number, z: number): number
+	local hit = Workspace:Raycast(Vector3.new(x, near + 200, z), Vector3.new(0, -600, 0), rayParams)
+	return if hit then hit.Position.Y else near
+end
+
+local function part(name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material, parent: Instance): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = material
+	p.Parent = parent
+	return p
+end
+
+local function build(lift: any): LiftRuntime
+	local P = LiftLogic.prepare(lift)
+	local t0 = Workspace:GetServerTimeNow()
+	local folder = Instance.new("Folder")
+	folder.Name = lift.id
+	folder:SetAttribute("LiftId", lift.id)
+	folder:SetAttribute("T0", t0)
+	folder.Parent = liftsFolder
+
+	local b = Vector3.new(lift.bottom.x, lift.bottom.y, lift.bottom.z)
+	local top = Vector3.new(lift.top.x, lift.top.y, lift.top.z)
+	local dir = Vector3.new(P.dirX, 0, P.dirZ)
+	local look = CFrame.lookAt(b, b + dir)
+
+	-- Gare basse : socle logique + ProximityPrompt d'embarquement (remplaçable par le modèle Blender de la gare).
+	local pad = part("StationBottom", Vector3.new(14, 1, 14), look * CFrame.new(0, 0.5, 0), Color3.fromRGB(60, 60, 66), Enum.Material.Metal, folder)
+	pad.CanQuery = true
+	pad:SetAttribute("PlaceholderLiftStation", true)
+	pad:SetAttribute("ModelName", lift.type == "gondola" and "Gondola_StationBottom" or "Pylon_Lift_A")
+	CollectionService:AddTag(pad, "LiftBoard")
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Monter"
+	prompt.ObjectText = lift.name
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 10
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = pad
+	prompt:SetAttribute("LiftId", lift.id)
+	prompt:SetAttribute("TextKey", "lift.board")
+
+	local topPad = part("StationTop", Vector3.new(14, 1, 14), CFrame.lookAt(top, top + dir) * CFrame.new(0, 0.5, 0), Color3.fromRGB(60, 60, 66), Enum.Material.Metal, folder)
+	topPad:SetAttribute("PlaceholderLiftStation", true)
+
+	-- Pylônes et câble (segments de ~90 studs) : sol par raycast sur le terrain.
+	local n = math.max(2, math.ceil(P.length / 90))
+	local prev: Vector3? = nil
+	for i = 0, n do
+		local pt = LiftLogic.upPoint(P, P.length * i / n)
+		local pos = Vector3.new(pt.x, pt.y, pt.z)
+		if i > 0 and i < n then
+			local gy = groundY(pt.x, pt.y - 40, pt.z)
+			local h = math.max(pt.y - gy, 4)
+			part("Pylon", Vector3.new(2.5, h, 2.5), CFrame.new(pt.x, gy + h / 2, pt.z), Color3.fromRGB(110, 110, 118), Enum.Material.Metal, folder):SetAttribute("PlaceholderLiftPylon", true)
+		end
+		if prev then
+			local mid = (prev + pos) / 2
+			local len = (pos - prev).Magnitude
+			part("Cable", Vector3.new(0.3, 0.3, len), CFrame.lookAt(mid, pos), Color3.fromRGB(40, 40, 44), Enum.Material.Metal, folder)
+		end
+		prev = pos
+	end
+
+	local exitDist = lift.exitDistance or 14
+	local ex = top + dir * exitDist
+	local exit = Vector3.new(ex.X, groundY(ex.X, ex.Y, ex.Z) + 3, ex.Z)
+	local bx = b - dir * 8
+	local bottomExit = Vector3.new(bx.X, groundY(bx.X, b.Y, bx.Z) + 3, bx.Z)
+	folder:SetAttribute("Ready", true)
+	return { lift = lift, P = P, state = LiftLogic.new(P, t0), folder = folder, exit = exit, bottomExit = bottomExit, strikes = {} }
+end
+
+local function rootOf(player: Player): BasePart?
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not char or not hum or hum.Health <= 0 then
+		return nil
+	end
+	return char:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
+local function endRide(player: Player, rt: LiftRuntime, reason: string, place: Vector3?)
+	ridingLift[player.UserId] = nil
+	rt.strikes[player.UserId] = nil
+	if player.Parent == nil then
+		return
+	end
+	local root = rootOf(player)
+	if root and place then
+		root.CFrame = CFrame.new(place)
+		root.AssemblyLinearVelocity = Vector3.zero
+	end
+	EndEvent:FireClient(player, rt.lift.id, reason)
+end
+
+local function tryBoard(player: Player, liftId: string)
+	local rt = runtimes[liftId]
+	if not rt then
+		return
+	end
+	local now = os.clock()
+	if (lastRequest[player.UserId] or 0) + BOARD_COOLDOWN > now then
+		return
+	end
+	lastRequest[player.UserId] = now
+	if ridingLift[player.UserId] then
+		return
+	end
+	local root = rootOf(player)
+	if not root then
+		return
+	end
+	local b = rt.lift.bottom
+	if (root.Position - Vector3.new(b.x, b.y, b.z)).Magnitude > BOARD_DISTANCE + 6 then
+		return -- trop loin (le prompt garantit ~10 studs, marge pour la latence)
+	end
+	local rider, why = LiftLogic.board(rt.state, Workspace:GetServerTimeNow(), player.UserId)
+	if not rider then
+		EndEvent:FireClient(player, liftId, why or "complet")
+		return
+	end
+	ridingLift[player.UserId] = liftId
+	RideEvent:FireClient(player, { liftId = liftId, boardT = rider.boardT, arrivalT = rider.arrivalT, seat = rider.seat, carrier = rider.carrier })
+end
+
+local allowDev = RunService:IsStudio() or Workspace:GetAttribute("DevTracks") == true
+for _, def in ipairs(Lifts.list(allowDev)) do
+	if def.enabled then
+		local ok, res = pcall(build, def)
+		if ok then
+			runtimes[def.id] = res
+			local pad = res.folder:FindFirstChild("StationBottom")
+			local prompt = pad and pad:FindFirstChildOfClass("ProximityPrompt")
+			if prompt then
+				prompt.Triggered:Connect(function(player)
+					tryBoard(player, def.id)
+				end)
+			end
+		else
+			warn(("[Lifts] échec de construction de %s : %s"):format(def.id, tostring(res)))
+		end
+	end
+end
+
+-- Libération immédiate : déconnexion, mort, respawn.
+local function release(userId: number)
+	local liftId = ridingLift[userId]
+	if liftId then
+		local rt = runtimes[liftId]
+		if rt then
+			LiftLogic.release(rt.state, userId)
+			rt.strikes[userId] = nil
+		end
+		ridingLift[userId] = nil
+	end
+	lastRequest[userId] = nil
+end
+Players.PlayerRemoving:Connect(function(player)
+	release(player.UserId)
+end)
+local function watchCharacter(player: Player)
+	player.CharacterRemoving:Connect(function()
+		release(player.UserId)
+	end)
+end
+Players.PlayerAdded:Connect(watchCharacter)
+for _, p in ipairs(Players:GetPlayers()) do
+	watchCharacter(p)
+end
+
+-- Boucle de contrôle (2 Hz) : arrivées, abandon d'attente, désynchronisation.
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		local t = Workspace:GetServerTimeNow()
+		for _, rt in pairs(runtimes) do
+			for _, rider in ipairs(LiftLogic.update(rt.state, t)) do
+				local player = Players:GetPlayerByUserId(rider.userId)
+				if player then
+					endRide(player, rt, "arrived", rt.exit)
+				else
+					ridingLift[rider.userId] = nil
+				end
+			end
+			for userId, rider in pairs(rt.state.riders) do
+				local player = Players:GetPlayerByUserId(userId)
+				local root = player and rootOf(player)
+				if not player or not root then
+					LiftLogic.release(rt.state, userId)
+					ridingLift[userId] = nil
+				elseif t < rider.boardT then
+					local b = rt.lift.bottom
+					if (root.Position - Vector3.new(b.x, b.y, b.z)).Magnitude > WAIT_ABANDON then
+						LiftLogic.release(rt.state, userId)
+						endRide(player, rt, "left", nil)
+					end
+				else
+					local e = LiftLogic.riderPosition(rt.P, rider, t)
+					local d = (root.Position - Vector3.new(e.x, e.y, e.z)).Magnitude
+					if d > DESYNC_TOLERANCE then
+						local s = (rt.strikes[userId] or 0) + 1
+						rt.strikes[userId] = s
+						if s >= DESYNC_STRIKES then
+							LiftLogic.release(rt.state, userId)
+							endRide(player, rt, "desync", rt.bottomExit)
+						end
+					else
+						rt.strikes[userId] = 0
+					end
+				end
+			end
+		end
+	end
+end)

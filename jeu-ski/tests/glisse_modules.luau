@@ -1,12 +1,12 @@
 -- Tests Lune des modules purs autour de la glisse : commandes, caméra, chrono, pose, cohérence de la config.
 local roblox = require("@lune/roblox")
 local V = roblox.Vector3
-local Config = require("../src/modules/Glisse/GlisseConfig")
-local Input = require("../src/modules/Glisse/GlisseInput")
-local CameraMath = require("../src/modules/Glisse/GlisseCameraMath")
-local Chrono = require("../src/modules/Glisse/GlisseChrono")
-local Pose = require("../src/modules/Glisse/GlissePose")
-local Physics = require("../src/modules/Glisse/GlissePhysics")
+local Config = require("../src/ReplicatedStorage/Modules/Glisse/GlisseConfig")
+local Input = require("../src/ReplicatedStorage/Modules/Glisse/GlisseInput")
+local CameraMath = require("../src/ReplicatedStorage/Modules/Glisse/GlisseCameraMath")
+local Chrono = require("../src/ReplicatedStorage/Modules/Glisse/GlisseChrono")
+local Pose = require("../src/ReplicatedStorage/Modules/Glisse/GlissePose")
+local Physics = require("../src/ReplicatedStorage/Modules/Glisse/GlissePhysics")
 
 local passed, failed = 0, 0
 local function check(name: string, cond: boolean, detail: any?)
@@ -92,10 +92,7 @@ do
 		CameraMath.update(cam, Config, s, false, 1 / 60)
 	end
 	local rolled = CameraMath.update(cam, Config, s, false, 1 / 60)
-	check(
-		"caméra : roulis en virage, borné",
-		math.abs(rolled.roll) > 0.05 and math.abs(rolled.roll) <= Config.camera.maxRoll + 1e-6
-	)
+	check("caméra : roulis en virage, borné", math.abs(rolled.roll) > 0.05 and math.abs(rolled.roll) <= Config.camera.maxRoll + 1e-6)
 	local camR = CameraMath.new()
 	local red
 	for _ = 1, 300 do
@@ -121,10 +118,7 @@ do
 	check("orbite : recentrage automatique", math.abs(cam.orbitYaw) < 0.02, cam.orbitYaw)
 	s.speed, s.vel, s.yaw, s.bank = 0 / 0, V.new(0, 0, 0), 0 / 0, 0 / 0
 	local bad = CameraMath.update(CameraMath.new(), Config, s, false, 0 / 0)
-	check(
-		"caméra : entrées NaN -> sortie finie",
-		finite(bad.yaw) and finite(bad.fov) and finite(bad.distance) and finite(bad.roll)
-	)
+	check("caméra : entrées NaN -> sortie finie", finite(bad.yaw) and finite(bad.fov) and finite(bad.distance) and finite(bad.roll))
 end
 
 -- Chrono -----------------------------------------------------------------------------------
@@ -253,23 +247,20 @@ end
 
 -- Cohérence avec le socle Technique (anti-triche, remotes) ------------------------------------------------------
 do
-	local Limits = require("../src/config/Limits")
-	local Defs = require("../src/remotes/Definitions")
+	local Limits = require("../src/ReplicatedStorage/Config/Limits")
+	local Defs = require("../src/ReplicatedStorage/Remotes/Definitions")
 	local mv = Limits.Movement
-	check(
-		"anti-triche : vitesse horizontale tolérée >= vitesse max de glisse",
-		mv.MaxHorizontalSpeed >= Config.world.maxSpeed,
-		mv.MaxHorizontalSpeed .. " < " .. Config.world.maxSpeed
-	)
+	local Plausibility = require("../src/ServerScriptService/AntiExploit/Plausibility")
+	local glideLimit = Plausibility.horizontalLimit(mv, true, Config.world.maxSpeed)
+	check("anti-triche : vitesse horizontale tolérée en glisse >= vitesse max de glisse", glideLimit >= Config.world.maxSpeed, glideLimit .. " < " .. Config.world.maxSpeed)
+	check("anti-triche : repli = vitesse max de glisse", mv.GlideFallbackSpeed >= Config.world.maxSpeed)
+	check("anti-triche : attribut de glisse = celui posé par GlisseServer", mv.GlideAttribute == "GlisseDiscipline")
 	local maxJump = 0
 	for _, d in Config.disciplines do
 		maxJump = math.max(maxJump, d.jumpMax)
 	end
 	check("anti-triche : vitesse de montée tolérée >= ollie max", mv.MaxUpwardSpeed * mv.Tolerance >= maxJump)
-	check(
-		"anti-triche : fenêtre de retour au départ > intervalle d'échantillonnage",
-		Config.net.restartAllowSeconds > mv.SampleInterval * (mv.StrikesBeforeCorrection + 1)
-	)
+	check("anti-triche : fenêtre de retour au départ > intervalle d'échantillonnage", Config.net.restartAllowSeconds > mv.SampleInterval * (mv.StrikesBeforeCorrection + 1))
 	local N = Defs.Names
 	for _, key in { "GlisseSetDiscipline", "GlisseSetState", "GlisseRestart", "GlisseRestartOk" } do
 		check("remote déclarée : " .. key, N[key] ~= nil and Defs.Definitions[N[key]] ~= nil)
@@ -285,10 +276,7 @@ do
 	end
 	check("remote discipline : liste autorisée = disciplines + none", all and #enum == 3)
 	local st = Defs.Definitions[N.GlisseSetState]
-	check(
-		"remote état : débit serveur >= débit client",
-		st.rate.max / st.rate.per >= 1 / Config.net.stateMinInterval
-	)
+	check("remote état : débit serveur >= débit client", st.rate.max / st.rate.per >= 1 / Config.net.stateMinInterval)
 end
 
 print(string.format("glisse_modules : %d réussis, %d échecs", passed, failed))

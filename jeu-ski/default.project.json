@@ -4,32 +4,56 @@
     "$className": "DataModel",
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
-      "Shared": { "$path": "src/shared" },
-      "Config": { "$path": "src/config" },
-      "Remotes": { "$path": "src/remotes" },
-      "Modules": { "$path": "src/modules" }
+      "Shared": {
+        "$path": "src/ReplicatedStorage/Shared"
+      },
+      "Config": {
+        "$path": "src/ReplicatedStorage/Config"
+      },
+      "Remotes": {
+        "$path": "src/ReplicatedStorage/Remotes"
+      },
+      "Modules": {
+        "$path": "src/ReplicatedStorage/Modules"
+      }
     },
     "ServerScriptService": {
       "$className": "ServerScriptService",
-      "$path": "src/server"
+      "$path": "src/ServerScriptService"
     },
     "StarterPlayer": {
       "$className": "StarterPlayer",
       "StarterPlayerScripts": {
         "$className": "StarterPlayerScripts",
-        "$path": "src/client"
+        "$path": "src/StarterPlayer/StarterPlayerScripts"
       }
     },
     "Workspace": {
       "$className": "Workspace",
-      "$properties": { "StreamingEnabled": true },
-      "Mountain": { "$className": "Folder" },
-      "Resort": { "$className": "Folder" },
-      "Lifts": { "$className": "Folder" },
-      "Tracks": { "$className": "Folder" },
-      "SnowPark": { "$className": "Folder" },
-      "BattleArenas": { "$className": "Folder" },
-      "EventZones": { "$className": "Folder" }
+      "$properties": {
+        "StreamingEnabled": true
+      },
+      "Mountain": {
+        "$className": "Folder"
+      },
+      "Resort": {
+        "$className": "Folder"
+      },
+      "Lifts": {
+        "$className": "Folder"
+      },
+      "Tracks": {
+        "$className": "Folder"
+      },
+      "SnowPark": {
+        "$className": "Folder"
+      },
+      "BattleArenas": {
+        "$className": "Folder"
+      },
+      "EventZones": {
+        "$className": "Folder"
+      }
     }
   }
 }

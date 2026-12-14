@@ -1,6 +1,6 @@
 -- Contrôles statiques sur src/ :
 --  1. chaque require(...) se résout dans l'arbre Rojo réel (cf. Pieges n°1 : script serveur mort au démarrage) ;
---  2. aucune valeur économique en dur hors src/config (montant littéral de pièces/jetons/XP/robux) ;
+--  2. aucune valeur économique en dur hors src/ReplicatedStorage/Config (montant littéral de pièces/jetons/XP/robux) ;
 --  3. aucune API dépréciée (wait/spawn/delay globaux) ;
 --  4. le client ne référence jamais Economy/PlayerData serveur.
 local fs = require("@lune/fs")
@@ -10,12 +10,9 @@ local ROOT = if fs.isDir("src") then "src" else "jeu-ski/src"
 
 -- Correspondance dossier -> chemin d'instance (doit refléter default.project.json).
 local MOUNTS = {
-	{ dir = "shared", inst = { "ReplicatedStorage", "Shared" } },
-	{ dir = "config", inst = { "ReplicatedStorage", "Config" } },
-	{ dir = "remotes", inst = { "ReplicatedStorage", "Remotes" } },
-	{ dir = "modules", inst = { "ReplicatedStorage", "Modules" } },
-	{ dir = "server", inst = { "ServerScriptService" } },
-	{ dir = "client", inst = { "StarterPlayer", "StarterPlayerScripts" } },
+	{ dir = "ReplicatedStorage", inst = { "ReplicatedStorage" } },
+	{ dir = "ServerScriptService", inst = { "ServerScriptService" } },
+	{ dir = "StarterPlayer/StarterPlayerScripts", inst = { "StarterPlayer", "StarterPlayerScripts" } },
 }
 
 local instances = {} -- [chemin "A.B.C"] = true
@@ -47,7 +44,11 @@ local function walk(dir, inst)
 				table.insert(fileInst, base)
 			end
 			register(fileInst)
-			table.insert(files, { path = path, inst = fileInst, source = fs.readFile(path) })
+			local source = fs.readFile(path)
+			-- X:WaitForChild("Y") / X:FindFirstChild("Y") ramenés à X.Y pour la résolution des require
+			local normalized = string.gsub(source, ':WaitForChild%("([%w_]+)"[^)]*%)', ".%1")
+			normalized = string.gsub(normalized, ':FindFirstChild%("([%w_]+)"%)', ".%1")
+			table.insert(files, { path = path, inst = fileInst, source = source, normalized = normalized })
 		end
 	end
 end
@@ -84,7 +85,7 @@ local function aliasesOf(file)
 		aliases[var] = { service }
 	end
 	-- alias d'instance (« local Config = ReplicatedStorage.Config »), dans l'ordre du fichier
-	for var, expr in string.gmatch(file.source, "local%s+([%w_]+)%s*=%s*([%w_]+[%.%w_]*)%s*\n") do
+	for var, expr in string.gmatch(file.normalized, "local%s+([%w_]+)%s*=%s*([%w_]+[%.%w_]*)[^\n]*\n") do
 		if not aliases[var] then
 			local r = resolve(expr, file, aliases)
 			if r then
@@ -103,7 +104,7 @@ H.test("chaque require se résout dans l'arbre Rojo", function()
 	local unresolved, count = {}, 0
 	for _, file in files do
 		local aliases = aliasesOf(file)
-		for expr in string.gmatch(file.source, "require%(([%w_%.]+)%)") do
+		for expr in string.gmatch(file.normalized, "require%(([%w_%.]+)%)") do
 			count += 1
 			local r = resolve(expr, file, aliases)
 			if not r or not instances[join(r)] then
@@ -122,7 +123,7 @@ H.test("chaque require se résout dans l'arbre Rojo", function()
 	H.ok(#unresolved == 0, "non résolus :\n" .. table.concat(unresolved, "\n"))
 end)
 
-H.test("aucune valeur économique en dur hors src/config", function()
+H.test("aucune valeur économique en dur hors src/ReplicatedStorage/Config", function()
 	local offenders = {}
 	local patterns = {
 		"coins%s*=%s*%d+",
@@ -132,15 +133,11 @@ H.test("aucune valeur économique en dur hors src/config", function()
 		"[Pp]rice%s*=%s*%d+",
 	}
 	for _, file in files do
-		if not string.find(file.path, "/config/") then
+		if not string.find(file.path, "/Config/") then
 			for _, line in string.split(file.source, "\n") do
 				local code = string.gsub(line, "%-%-.*$", "")
 				for _, pat in patterns do
-					if
-						string.find(code, pat)
-						and not string.find(code, "=%s*0[^%d]")
-						and not string.find(code, "=%s*0$")
-					then
+					if string.find(code, pat) and not string.find(code, "=%s*0[^%d]") and not string.find(code, "=%s*0$") then
 						table.insert(offenders, file.path .. " : " .. line)
 					end
 				end

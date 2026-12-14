@@ -1,0 +1,33 @@
+-- Config/Limits : seuils techniques de sécurité (pas de valeur économique). Ajustables par Glisse/Technique.
+
+local Limits = {}
+
+Limits.Movement = {
+	SampleInterval = 0.5, -- secondes entre deux échantillons serveur de position
+	-- Hors glisse (marche, course à pied, gares) : plafond bas. En glisse, la limite est DÉRIVÉE du modèle de glisse
+	-- (Modules.Glisse.GlisseConfig.world.maxSpeed, vitesse plafond de la physique) : voir Plausibility.horizontalLimit.
+	MaxHorizontalSpeed = 40, -- studs/s hors glisse (Humanoid ≈ 16 + sprint, marge incluse)
+	GlideAttribute = "GlisseDiscipline", -- attribut du personnage posé par le serveur Glisse ; "none" ou absent = pas de glisse
+	GlideConfigPath = { "Modules", "Glisse", "GlisseConfig" }, -- sous ReplicatedStorage ; absent = repli GlideFallbackSpeed
+	GlideFallbackSpeed = 125, -- studs/s si GlisseConfig est introuvable (même valeur que world.maxSpeed au 2026-12-12)
+	MaxUpwardSpeed = 60, -- studs/s ; sauts et tremplins
+	MaxTeleportDistance = 150, -- studs entre deux échantillons ; au-delà = téléportation non autorisée
+	Tolerance = 1.25, -- multiplicateur de tolérance (latence, physique), appliqué à toutes les limites
+	StrikesBeforeCorrection = 2, -- échantillons suspects consécutifs avant de remettre le joueur à la dernière position valide
+}
+
+-- Tag CollectionService posé côté serveur sur les sièges de confiance (remontées) : contrôle de mouvement suspendu.
+Limits.TrustedSeatTag = "TrustedSeat"
+
+-- Points d'infraction : décroissance par minute, expulsion au seuil (désactivable).
+Limits.Strikes = {
+	invalidArgs = 1,
+	rateLimited = 0.2,
+	movement = 1,
+	DecayPerMinute = 2,
+	KickThreshold = 20,
+	KickOnRemoteAbuse = true,
+	KickOnMovement = false, -- glisse rapide : correction de position seulement, pas d'expulsion
+}
+
+return Limits

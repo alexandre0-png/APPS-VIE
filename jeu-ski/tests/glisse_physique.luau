@@ -1,8 +1,8 @@
 -- Tests Lune de la logique pure de glisse : vitesse selon pente et neige, bornes, stabilité numérique à dt variable,
 -- absence de NaN, carving / dérapage, freinage, transitions de carre, sauts, réceptions, chutes, collisions.
 local Terrain = require("./lib/Terrain")
-local Physics = require("../src/modules/Glisse/GlissePhysics")
-local Config = require("../src/modules/Glisse/GlisseConfig")
+local Physics = require("../src/ReplicatedStorage/Modules/Glisse/GlissePhysics")
+local Config = require("../src/ReplicatedStorage/Modules/Glisse/GlisseConfig")
 local V = Terrain.V
 
 local passed, failed = 0, 0
@@ -205,11 +205,7 @@ do
 	local ctx, s = startOn(sample, "ski", 30)
 	local p0 = s.pos
 	Physics.step(ctx, s, NO, sample, 5)
-	check(
-		"dt géant tronqué à maxFrameDt",
-		(s.pos - p0).Magnitude < 30 * Config.world.maxFrameDt * 2,
-		(s.pos - p0).Magnitude
-	)
+	check("dt géant tronqué à maxFrameDt", (s.pos - p0).Magnitude < 30 * Config.world.maxFrameDt * 2, (s.pos - p0).Magnitude)
 end
 
 -- 7. Absence de NaN sur entrées hostiles
@@ -247,11 +243,7 @@ do
 	local c3, s3 = startOn(sample, "ski", 0)
 	s3.vel = V.new(1e6, 0, -1e6)
 	Physics.step(c3, s3, NO, sample, 1 / 60)
-	check(
-		"vitesse énorme ramenée au plafond",
-		s3.vel.Magnitude <= Config.world.maxSpeed + 1e-3 or s3.crashed,
-		s3.vel.Magnitude
-	)
+	check("vitesse énorme ramenée au plafond", s3.vel.Magnitude <= Config.world.maxSpeed + 1e-3 or s3.crashed, s3.vel.Magnitude)
 end
 
 -- 8. Carving conserve la vitesse, dérapage la détruit ; ski carve mieux que snowboard (sur le plat)
@@ -330,11 +322,7 @@ do
 		return y0 - s.yaw -- virage à droite = lacet décroissant
 	end
 	local ski, board = reverseYaw("ski"), reverseYaw("snowboard")
-	check(
-		"inversion de virage : ski plus vif que snowboard",
-		ski > board,
-		math.deg(ski) .. "° vs " .. math.deg(board) .. "°"
-	)
+	check("inversion de virage : ski plus vif que snowboard", ski > board, math.deg(ski) .. "° vs " .. math.deg(board) .. "°")
 	-- asymétrie frontside / backside
 	local function turnYaw(steer)
 		local ctx, s = startOn(sample, "snowboard", 35)
@@ -444,10 +432,7 @@ do
 	check("ski à 180° : chute (pas de switch au ski)", count(ev5, "crash") == 1)
 	local ev6 = dropTest("ski", -95, 0, { assist = true })
 	local ev7 = dropTest("ski", -95, 0)
-	check(
-		"assistance : réception tolérée là où le mode normal chute",
-		count(ev6, "crash") == 0 and count(ev7, "crash") == 1
-	)
+	check("assistance : réception tolérée là où le mode normal chute", count(ev6, "crash") == 0 and count(ev7, "crash") == 1)
 end
 
 -- 15. Chute puis relèvement rapide / automatique
@@ -504,11 +489,7 @@ do
 	local s2 = Physics.newState(ctx, V.new(0, 100, 0), 0)
 	s2.vel = V.new(0, 10, -40)
 	run(ctx, s2, none, { steer = 0, tuck = 0, brake = 0, jump = false, spin = 1 }, 1)
-	check(
-		"rotation de figure (accroche spin) plus rapide",
-		math.abs(s2.airYaw) > math.abs(s.airYaw),
-		math.deg(s2.airYaw)
-	)
+	check("rotation de figure (accroche spin) plus rapide", math.abs(s2.airYaw) > math.abs(s.airYaw), math.deg(s2.airYaw))
 end
 
 -- 18. Neige glacée en carre à très haute vitesse : perte de stabilité, et bosselée réduit la stabilité
