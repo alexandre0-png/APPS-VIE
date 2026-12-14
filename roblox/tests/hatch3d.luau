@@ -155,7 +155,7 @@ for _, mode in ipairs(MODES) do
 		if not (t.appear <= t.shake and t.shake < t.crack and t.crack < t.split and t.split < t.reveal and t.reveal < t.card and t.reveal < t.happy) then
 			okOrder = false
 		end
-		if p.total > Plan.MAX_TOTAL or p.total ~= t.card then
+		if p.total > Plan.MAX_TOTAL or p.total ~= t.close or t.close < t.card or t.card > Plan.MAX_TOTAL then
 			okTotal = false
 		end
 		local q = Plan.plan(r, { mode = mode, seed = 42 })
@@ -174,7 +174,7 @@ for _, mode in ipairs(MODES) do
 	end
 end
 check("ordre appear <= shake < crack < split < reveal < card, toutes raretés et modes", okOrder)
-check("carte au plus tard à " .. Plan.MAX_TOTAL .. " s", okTotal)
+check("carte puis fermeture au plus tard à " .. Plan.MAX_TOTAL .. " s (durée totale = fermeture)", okTotal)
 check("déterministe (même graine -> même plan)", okDet)
 check("6 éclats, directions unitaires, montée et portée positives", okShards)
 do
@@ -193,23 +193,25 @@ do
 	check("suspense croissant avec la rareté (durée non décroissante)", inc)
 	check("Divin nettement plus long que Commun (" .. string.format("%.2f / %.2f", totals.normal[10], totals.normal[1]) .. ")", totals.normal[10] > totals.normal[1] + 1)
 	check("version courte plus brève que la normale, version éclair plus brève que la courte", fastLess and burstLess)
-	check("version éclair : carte en moins de 1,5 s", totals.burst[10] < 1.5)
+	check("version éclair : carte en moins de 1,5 s", Plan.plan(10, { mode = "burst" }).t.card < 1.5)
+	-- retour Studio du 2026-12-13 : durées totales cibles (Rare ≈ 4 s, Épique 5 s, au-delà 5 à 6 s max), tremblement <= 1,5 s
+	local p3, p4, p10 = Plan.plan(3), Plan.plan(4), Plan.plan(10)
+	check("durée totale : Rare " .. p3.total .. " s (≈ 4), Épique " .. p4.total .. " s (≈ 5), Divin " .. p10.total .. " s (<= 6)", near(p3.total, 4, 0.01) and near(p4.total, 5, 0.01) and p10.total <= 6 and p10.total >= 5)
+	local shakeOk = true
+	for r = 1, 10 do
+		shakeOk = shakeOk and Plan.plan(r).d.shake <= 1.5
+	end
+	check("tremblement de l'œuf <= 1,5 s à toutes les raretés", shakeOk)
+	check("pet mis en avant : caméra stable (aucun balancement, aucun « punch »), cadrage serré, aucun effet livré au sol", p10.camera.orbit == 0 and p10.camera.punch == 0 and p10.camera.petMargin < 1.6 and p10.fx == false)
+	check("halo discret seulement dès Épique ; rotation douce du pet après sa sortie", not p3.halo and p4.halo and Plan.petSpinAt(p3, p3.t.reveal) == 0 and Plan.petSpinAt(p3, p3.t.close) > 0 and Plan.petSpinAt(p3, p3.t.close) < 2 * math.pi)
 	check("rareté hors bornes ramenée à 1..10", Plan.plan(0).r == 1 and Plan.plan(99).r == 10 and Plan.plan(0 / 0).r == 1)
 end
 do
 	local okSparks = true
-	local prev = -1
 	for r = 1, 10 do
-		local n = Plan.plan(r).sparks
-		if n <= prev then
-			okSparks = false
-		end
-		prev = n
-		if Plan.plan(r, { reduced = true }).sparks * 2 > n or Plan.plan(r, { mode = "burst" }).sparks ~= 0 then
-			okSparks = false
-		end
+		okSparks = okSparks and Plan.plan(r).sparks == 0 and Plan.plan(r, { mode = "fast" }).sparks == 0
 	end
-	check("étincelles : croissantes avec la rareté, <= 50 % sur mobile, aucune en éclair", okSparks)
+	check("aucune étincelle d'interface (retour Studio : le pet seul)", okSparks)
 end
 
 suite("Hatch3DPlan : mouvements")
@@ -308,7 +310,7 @@ do
 	for i = 1, 10 do
 		local pending = 10 - i
 		local pl = Plan.plan(5, { mode = Plan.queueMode(pending) })
-		total = total + pl.total + (pending > 0 and pl.autoContinue or 0)
+		total = total + pl.total -- total = fermeture (enchaînement automatique compris)
 	end
 	check("10 éclosions d'affilée sans toucher : moins de 30 s (" .. string.format("%.1f", total) .. " s)", total < 30)
 end
@@ -316,13 +318,15 @@ end
 ---------------------------------------------------------------- 2bis. Plancher d'animation (HatchFloor, pur, validé côté serveur)
 local HF = load("src/ReplicatedStorage/HatchFloor.lua")
 suite("Plancher d'animation : règle, montée, validation serveur")
-check("plancher initial = Rare (3), maximum = Épique (4)", HF.START == 3 and HF.MAX == 4)
-check("profil sans champ ou invalide -> Rare", HF.sanitize(nil) == 3 and HF.sanitize("x") == 3 and HF.sanitize(0 / 0) == 3 and HF.sanitize(1) == 3)
-check("profil hors bornes -> ramené (9 -> 4, 3,7 -> 3), idempotent", HF.sanitize(9) == 4 and HF.sanitize(3.7) == 3 and HF.sanitize(HF.sanitize(4)) == 4)
-check("plancher Rare : Commun et Peu commun rapides, Rare et plus en scène complète", not HF.full(3, 1) and not HF.full(3, 2) and HF.full(3, 3) and HF.full(3, 10))
-check("plancher Épique : Rare repasse en rapide, Épique et plus toujours en scène", not HF.full(4, 3) and HF.full(4, 4) and HF.full(4, 7))
+check("plancher fixe : Rare (3) au départ ET au maximum (retour Studio : scène complète réservée à Rare et plus)", HF.START == 3 and HF.MAX == 3)
+check("profil sans champ ou invalide -> Rare ; ancien profil à Épique (4) -> Rare", HF.sanitize(nil) == 3 and HF.sanitize("x") == 3 and HF.sanitize(0 / 0) == 3 and HF.sanitize(1) == 3 and HF.sanitize(4) == 3 and HF.sanitize(9) == 3)
+check("Commun et Peu commun rapides, Rare et plus TOUJOURS en scène complète (même ancien plancher 4)", not HF.full(3, 1) and not HF.full(3, 2) and HF.full(3, 3) and HF.full(3, 10) and HF.full(4, 3))
+check("plus de montée : Rare vue -> reste Rare ; rien n'est suivi par le serveur", HF.afterSeen(3, 3) == 3 and HF.afterSeen(4, 4) == 3 and HF.track({}, 1, 3, 3, 0) == false and not HF.eligible(3, 3))
+-- Mécanisme générique (validation serveur conservée) : vérifié avec l'ancienne règle (MAX relevé à 4 le temps du bloc, puis remis)
+local HF_MAX = HF.MAX
+HF.MAX = 4
 check(
-	"montée : Rare vue -> Épique ; Épique vue -> reste Épique (max) ; autre rareté -> rien",
+	"(MAX = 4) montée : Rare vue -> Épique ; Épique vue -> reste Épique (max) ; autre rareté -> rien",
 	HF.afterSeen(3, 3) == 4 and HF.afterSeen(4, 4) == 4 and HF.afterSeen(3, 5) == 3 and HF.afterSeen(3, 1) == 3
 )
 do
@@ -366,6 +370,7 @@ do
 	local minBurst = Plan.plan(3, { mode = "burst" }).t.card
 	check("délai minimal serveur = scène la plus courte (" .. string.format("%.2f", minBurst) .. " s) < scène normale", minBurst > 0.3 and minBurst < Plan.plan(3).t.card)
 end
+HF.MAX = HF_MAX
 
 ---------------------------------------------------------------- 3. Hatch3D dans un faux Roblox minimal
 suite("Hatch3D : contrôleur (faux Roblox minimal, translations seules)")
@@ -818,9 +823,9 @@ do -- une éclosion de bout en bout
 	run(p.total + 20)
 	check("scène jouée jusqu'à la carte sans passer : onSeen une fois", cnt.seen.A == 1)
 	check("bouton « Passer » caché sur la carte", find(pg, "Passer").Visible == false)
-	check("carte affichée et attente du joueur (pas d'enchaînement seul)", find(pg, "Continuer").Text == "Continuer" and cnt.done.A == nil and H.busy())
+	check("fermeture seule à la durée totale (retour Studio) : onDone une fois, scène fermée et vidée", cnt.done.A == 1 and cnt.rev.A == 1 and not H.busy() and pg:FindFirstChild("Hatch3D").Enabled == false and find(pg, "r3") == nil)
 	find(pg, "Continuer").Activated:Fire()
-	check("Continuer : onDone une fois, scène fermée et vidée", cnt.done.A == 1 and cnt.rev.A == 1 and not H.busy() and pg:FindFirstChild("Hatch3D").Enabled == false and find(pg, "r3") == nil)
+	check("Continuer après la fermeture : sans effet", cnt.done.A == 1)
 	H.destroy()
 	check("destroy après coup : aucun rappel en double", cnt.done.A == 1 and cnt.rev.A == 1)
 end

@@ -53,6 +53,7 @@ local RHen = newRemote("Hen") -- serveur -> client : répliques de la Mère Poul
 
 -- Lot 8B : kiosque central, décor de carte, meubles des maisons. UNE seule variable locale (limite de 200) : modules, remote, état et fonctions dans K8.
 local K8 = {
+	BITE = { delay = 0.6, push = 14, lift = 10 }, -- retour Studio : prise par le chien de Gus (coup visible, puis retour à la base ; aucun pv perdu)
 	Kiosk = require(script.Parent:WaitForChild("Kiosk")), KioskData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("KioskData")),
 	HubShop = require(script.Parent:WaitForChild("HubShop")), hubShop = nil, -- lot modèles texturés : boutique d'œufs de la halle et étals de la place (modèles Blender)
 	HouseDecor = require(script.Parent:WaitForChild("HouseDecor")), HouseDecorData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HouseDecorData")),
@@ -399,7 +400,7 @@ end
 
 -- Multiplicateur de revenu : renaissances, Festin, événement, passe, collection, puis bonus de la maison évolutive (1 + 5 % à 50 %, REFONTE lot 5).
 local function gmult(s)
-	return Rules.multiplier(s.data.rb, s.data.up.food, evKey() == "gold" or L15.Rewards.isGoldenHour(Config, os.time()), s.passes.Coins2x == true, Config.collectionBonus(s.species or 0)) * Rules.levelMul(s.baseLevel or 1) * (Lot7.L18.incomeMul and Lot7.L18.incomeMul(s) or 1) * (L15.BR.boostActive(s.data.boosts, "income2", os.time()) and 2 or 1) * (Config.SHOWCASE.enabled and L15.SC.multiplier(s.data.showcase, os.time()) or 1) -- lot 12 B : carte Effet « revenus x2 » ; idée 3 : vitrine du jour (+5 %, un seul bonus actif)
+	return Rules.multiplier(s.data.rb, s.data.up.food, L15.Rewards.isGoldenHour(Config, os.time()), s.passes.Coins2x == true, Config.collectionBonus(s.species or 0)) * Rules.levelMul(s.baseLevel or 1) * (Lot7.L18.incomeMul and Lot7.L18.incomeMul(s) or 1) * (L15.BR.boostActive(s.data.boosts, "income2", os.time()) and 2 or 1) * (Config.SHOWCASE.enabled and L15.SC.multiplier(s.data.showcase, os.time()) or 1) -- lot 12 B : carte Effet « revenus x2 » ; idée 3 : vitrine du jour (+5 %, un seul bonus actif)
 end
 
 local function income(s)
@@ -415,7 +416,7 @@ end
 
 local function rollPet(s, eggTier, guaranteed, fixed)
 	local up = fixed and 0 or Config.effectiveUp(eggTier, luckPoints(s), Config.dexTopTier(s.data.dex)) -- lot 9 : pas d'amélioration vers une rareté jamais découverte ; vague 1 : 0 pour un œuf acheté à rareté fixe
-	local alien = evKey() == "alien"
+	local alien = false -- retour Studio : événement « Biome Alien » supprimé (le paramètre du tirage reste, toujours faux)
 	local open = Config.debugForceTier(RunService:IsStudio()) and Config.allEventTags() or Lot7.L16.openEv(os.time()) -- A5 : espèces d'événement / de saison seulement dans leur fenêtre (A9 : toutes, Studio seulement)
 	local pet = Rules.rollPet(eggTier, up, alien, rnd, guaranteed, open)
 	pet.p = L15.Rewards.featuredPick(Config, L15.Rewards.rotation(Config, L15.Rewards.weekOf(os.time() // 86400)), pet.p, rnd) -- lot 15 : espèce vedette de la semaine (poids x2)
@@ -451,7 +452,7 @@ local function newQuests(s)
 			goal = rng:NextInteger(1, 2)
 		end
 		local bonus = Config.questBonus(t, #out + 1, s.data.story.ch)
-		out[#out + 1] = { t = t, goal = goal, prog = 0, rew = math.floor(math.max(250, inc * 150)), re = bonus.egg or 0, rb = bonus.boost or 0, claimed = false }
+		out[#out + 1] = { t = t, goal = goal, prog = 0, rew = math.floor(math.max(Config.QUEST_FLOOR, inc * 150)), re = bonus.egg or 0, rb = bonus.boost or 0, claimed = false }
 	end
 	return out
 end
@@ -1185,6 +1186,7 @@ end
 -- Les modèles Blender arrivent APRÈS l'entrée des premiers joueurs : une fois un groupe chargé, on reconstruit la base et les pads déjà affichés
 -- (sinon le repli procédural resterait visible jusqu'au prochain changement de niveau).
 onAssetsLoaded = function()
+	pcall(Builder.refreshCarousel) -- lot taille : œufs du carrousel à la vraie forme (modèles des raretés)
 	for _, s in pairs(sessions) do
 		pcall(function()
 			applyBase(s, false, true)
@@ -1802,22 +1804,65 @@ local function defeatAtBase(s)
 	notify(s.player, "🏠 Tu as été vaincu : retour à ta base, œufs rendus, pv rétablis.", "caught")
 end
 
+-- Dépôt NORMAL d'un œuf porté dans l'emplacement libre `i` de sa base (slowTick quand le joueur entre dans sa base ; retour Studio : aussi au retour à la base
+-- après une prise par le chien de Gus). Un seul œuf par appel, jamais de copie (retiré de la cargaison avant d'être posé).
+function K8.depositOne(s, i)
+	local e = table.remove(s.carry, 1)
+	if not e then
+		return false
+	end
+	s.data.slots[i] = { k = "e", t = e.t, ends = os.time() + e.rem, shield = os.time() + shieldTime(s), rv = e.rv == true or nil, nst = e.nst, rvAt = e.rvAt, og = e.og, fx = e.fx } -- lot 18 : fx (créature garantie) suit l'œuf ; vitrine : origine figée portée par l'œuf ; lot 7b : un œuf gratuit (bienvenue) ou volé par corbeau reste non indemnisable
+	refreshPad(s, i)
+	if s.plot and s.plot.pads[i] then
+		Builder.burst(s.plot.pads[i].part.Position + Vector3.new(0, 2, 0), Config.TIERS[e.t].color, 12, false)
+	end
+	rebuildCarry(s)
+	applySpeed(s)
+	sync(s)
+	return true
+end
+
 local function hitPlayer(s, g)
 	local r = g.stats
 	if r.gentle then
-		-- gardien clément (Gus) : jamais de dégâts ; la première prise renvoie à la base (la cargaison est gardée), puis 6 s de répit
+		-- gardien clément (Gus) : jamais de dégâts ; la prise renvoie à la base, puis 6 s de répit.
+		-- Retour Studio : un « coup » minimal VISIBLE d'abord (le chien aboie et mord : petit recul, flash rouge et « Aïe ! » côté client via l'attribut GuardBite,
+		-- aucun pv perdu), puis le retour à la base 0,6 s plus tard. Le joueur GARDE les œufs portés : à la base, ils passent par le dépôt NORMAL (slowTick :
+		-- un œuf par emplacement libre, sinon il reste porté) ; rien n'est dupliqué ni rendu au nid (pas de chemin de dépôt spécial à exploiter).
 		if os.clock() < (s.gentleUntil or 0) then
 			return false
 		end
 		s.gentleUntil = os.clock() + GC.gentleRecover
-		s.stun = GC.stun
-		s.noCheckUntil = os.clock() + 2
+		s.stun = GC.stun + K8.BITE.delay
+		s.noCheckUntil = os.clock() + 2 + K8.BITE.delay
 		local root0 = getRoot(s.player)
-		if root0 and s.plot then
-			root0.CFrame = s.plot.spawn.CFrame + Vector3.new(0, 4, 0)
-			root0.AssemblyLinearVelocity = Vector3.zero
+		if root0 then
+			local away = (root0.Position - g.pos) * Vector3.new(1, 0, 1)
+			away = away.Magnitude > 0.01 and away.Unit or Vector3.new(0, 0, 1)
+			root0.AssemblyLinearVelocity = away * K8.BITE.push + Vector3.new(0, K8.BITE.lift, 0) -- petit recul
 		end
-		notify(s.player, "🐕 " .. r.name .. " t'a attrapé, réessaie ! (aucun œuf ni pet perdu)", "hurt")
+		s.player:SetAttribute("GuardBite", (tonumber(s.player:GetAttribute("GuardBite")) or 0) + 1)
+		notify(s.player, "🐕 Ouaf ! Aïe ! " .. r.name .. " t'a attrapé : retour à ta base" .. (#s.carry > 0 and ", tu gardes ton œuf." or "."), "hurt")
+		task.delay(K8.BITE.delay, function()
+			if not (s.player.Parent and sessions[s.player] == s and alive(s.player)) then
+				return
+			end
+			local root1 = getRoot(s.player)
+			if root1 and s.plot then
+				s.noCheckUntil = os.clock() + 2
+				s.lastPos = nil -- téléportation voulue : le contrôle de déplacement repart de la base
+				root1.CFrame = s.plot.spawn.CFrame + Vector3.new(0, 4, 0)
+				root1.AssemblyLinearVelocity = Vector3.zero
+				local guard = 0
+				while #s.carry > 0 and guard < 32 do -- œufs gardés : posés à couver tant qu'il y a de la place (sinon ils restent portés)
+					guard = guard + 1
+					local i = freeSlot(s)
+					if not i or not K8.depositOne(s, i) then
+						break
+					end
+				end
+			end
+		end)
 		return true
 	end
 	local hp, hit, inv = Guard.applyDamage(s.hp, r.damage, s.iframes, GC)
@@ -2790,8 +2835,6 @@ end
 local tint = Instance.new("ColorCorrectionEffect")
 tint.Name = "EventTint"
 tint.Parent = Lighting
-local evTimer = rng:NextNumber(25, 40)
-
 local function setEvent(cfg, seconds)
 	if cfg then
 		currentEvent = { cfg = cfg, ends = os.time() + (type(seconds) == "number" and seconds or Config.EVENT_DURATION) } -- seconds : événement offert plus long (énigme, lot 6)
@@ -2812,17 +2855,11 @@ local function setEvent(cfg, seconds)
 	end
 end
 
-local function eventStep(dt)
-	if currentEvent then
-		if os.time() >= currentEvent.ends then
-			setEvent(nil)
-			evTimer = rng:NextNumber(Config.EVENT_GAP[1], Config.EVENT_GAP[2])
-		end
-	else
-		evTimer -= dt
-		if evTimer <= 0 then
-			setEvent(Config.EVENTS[rng:NextInteger(1, #Config.EVENTS)])
-		end
+-- Retour Studio : plus AUCUNE rotation automatique d'événements (Biome Alien, Ruée vers l'or, Marathon supprimés). Seule la fin de la Pluie de chance offerte
+-- par l'énigme de la Mère Poule est gérée ici.
+local function eventStep(_dt)
+	if currentEvent and os.time() >= currentEvent.ends then
+		setEvent(nil)
 	end
 end
 
@@ -2856,7 +2893,7 @@ local function fastTick(dt)
 			end
 			-- terrain d'entraînement : il faut courir dessus
 			if s.stun <= 0 and world.treadmillContains(root.Position) and hum.MoveDirection.Magnitude > 0.1 then
-				local rate = 0.8 * (1 + 0.35 * d.up.tm) * (evKey() == "run" and 3 or 1)
+				local rate = 0.8 * (1 + 0.35 * d.up.tm)
 				d.speed += rate * dt
 				qp(s, "train", dt)
 				sp(s, "train", dt)
@@ -2920,13 +2957,7 @@ local function fastTick(dt)
 						notify(player, Lot7.FULL_MSG)
 					end
 				else
-					local e = table.remove(s.carry, 1)
-					d.slots[i] = { k = "e", t = e.t, ends = os.time() + e.rem, shield = os.time() + shieldTime(s), rv = e.rv == true or nil, nst = e.nst, rvAt = e.rvAt, og = e.og, fx = e.fx } -- lot 18 : fx (créature garantie) suit l'œuf ; vitrine : origine figée portée par l'œuf ; lot 7b : un œuf gratuit (bienvenue) ou volé par corbeau reste non indemnisable
-					refreshPad(s, i)
-					Builder.burst(s.plot.pads[i].part.Position + Vector3.new(0, 2, 0), Config.TIERS[e.t].color, 12, false)
-					rebuildCarry(s)
-					applySpeed(s)
-					sync(s)
+					K8.depositOne(s, i)
 				end
 			end
 			-- fraîcheur : un œuf Légendaire+ pris chez Zed refroidit s'il n'atteint pas la base à temps -> il regagne son nid
@@ -3140,7 +3171,15 @@ end)
 ---------------------------------------------------------------- Œuf de bienvenue
 -- Donné directement dans la base, une fois par profil (champ wg), Config.WELCOME.delay secondes après l'arrivée, tant que hatched < Config.WELCOME.maxHatched.
 -- Base pleine : nouvel essai toutes les 1,5 s (8 essais au plus), puis abandon silencieux (welcome = none). Aucun objet du monde, aucune invite.
+-- Retour Studio (« je débloque des œufs alors que je n'ai même pas commencé à jouer ») : RIEN n'est donné ni offert tant que le tutoriel (qui suit la visite)
+-- est en cours. L'œuf de bienvenue attend la fin ou le passage du tutoriel (vérifié toutes les 2 s, tant que le joueur est là).
+function K8.introBusy(s)
+	return L15.Onb.active(s.data.onb)
+end
 local function giveWelcome(player, s)
+	while player.Parent and sessions[player] == s and K8.introBusy(s) do
+		task.wait(2)
+	end
 	for _ = 1, 8 do
 		if not (player.Parent and sessions[player] == s) then
 			return
@@ -3395,6 +3434,9 @@ function actions.sell(s, i)
 	refreshPad(s, i)
 	rebuildFollowers(s)
 	notify(s.player, "🪙 +" .. Config.fmt(gain) .. " : " .. Config.petName(sl.p, sl.s, sl.m) .. " vendu, emplacement " .. i .. " libéré.", "buy") -- vague 1 : vente confirmée
+	if Lot7.Act then
+		Lot7.Act.giveMap(s, "sell") -- carte au trésor : une vente peut en remettre une (au plus 1 active, 1 par heure, plafond du jour : Activities)
+	end
 	sync(s)
 end
 
@@ -3413,6 +3455,9 @@ function actions.sellEgg(s, i)
 	refreshPad(s, i)
 	qp(s, "sell", 1)
 	notify(s.player, "🪙 +" .. Config.fmt(gain) .. " : œuf " .. Config.TIERS[sl.t].name .. " vendu, emplacement " .. i .. " libéré.", "buy") -- vague 1 : vente confirmée
+	if Lot7.Act then
+		Lot7.Act.giveMap(s, "sell")
+	end
 	sync(s)
 end
 
@@ -3581,6 +3626,9 @@ function actions.claimQuest(s, i)
 		extra = extra .. " + boost de chance"
 	end
 	notify(s.player, "🎯 Mission accomplie : +" .. Config.fmt(q.rew) .. " 🪙" .. extra, "claim")
+	if Lot7.Act then
+		Lot7.Act.giveMap(s, "quest") -- carte au trésor (au plus 1 active, 1 par heure, plafond du jour : Activities)
+	end
 	sync(s)
 end
 
@@ -3629,6 +3677,11 @@ function actions.cineSeen(s, id)
 			end
 			return
 		end
+	end
+	if id == "fightTuto" and not s.data.cine[id] then -- retour Studio : mini-tutoriel du premier combat vu ou passé (Onboarding.FIGHT_TUTO_ID)
+		s.data.cine[id] = true
+		sync(s)
+		return
 	end
 	if Lot7.ZoneIntro.isId(id) and not s.data.cine[id] then -- mission vol/gardiens : cinématique de première entrée dans une zone (liste blanche ZoneIntro.IDS)
 		s.data.cine[id] = true
@@ -3726,7 +3779,7 @@ do
 		local day = today()
 		local changed = false
 		if d.cal.start == 0 then
-			if eligible(s) and Calendar.begin(Config, d.cal, day) then
+			if eligible(s) and not K8.introBusy(s) and Calendar.begin(Config, d.cal, day) then -- retour Studio : rien de débloqué pendant le tutoriel
 				changed = true
 				notify(s.player, "📅 Calendrier des œufs débloqué ! Ouvre Bonus > Calendrier : un œuf Légendaire t'attend au jour 3.", "claim")
 			end
@@ -3897,11 +3950,11 @@ function actions.trade(s, arg)
 	Lot7.Trade.action(s, arg)
 end
 -- <<< TRADE
--- >>> ACTIVITES (lot 23) : coffres au trésor, boss collectif, couveuse de base, panneau « Activités ». Toute la logique est dans ServerScriptService/Activities
+-- >>> ACTIVITES (lot 23) : carte au trésor (remise : mission réclamée, vente), boss collectif, couveuse de base, panneau « Activités ». Toute la logique est dans ServerScriptService/Activities
 -- (règles pures : Shared/ActivitiesRules). AUCUNE variable locale ajoutée (limite de 200) : l'API est rangée dans Lot7.Act.
 Lot7.Act = require(script.Parent:WaitForChild("Activities")).start({ Config = Config, sessions = sessions, notify = notify, income = income, freeSlot = freeSlot, cap = cap,
 	refreshPad = refreshPad, shieldTime = shieldTime, hatchTime = hatchTime, sync = sync, getRoot = getRoot, alive = alive, world = world.folder, plots = world.plots, remotes = Remotes })
-function actions.act(s, arg) -- { k = "hit" | "inc" | "snap" } : revalidé par Activities (phase, distance, délai, plafonds du jour)
+function actions.act(s, arg) -- { k = "hit" | "inc" | "dig" | "snap" } : revalidé par Activities (phase, distance, délai, plafonds du jour)
 	Lot7.Act.action(s, arg)
 end
 -- <<< ACTIVITES
@@ -3972,6 +4025,17 @@ local function battleDay(s)
 		b.day, b.fights, b.repeats = day, 0, 0
 	end
 	return b
+end
+
+-- Au moins un pet posé dans la base (sélecteur d'équipe : sinon il n'y a rien à choisir).
+function K8.hasPet(s)
+	for i = 1, Config.SLOTS_MAX do
+		local sl = s.data.slots[i]
+		if type(sl) == "table" and sl.k == "p" then
+			return true
+		end
+	end
+	return false
 end
 
 local function battleUnits(s)
@@ -4305,7 +4369,7 @@ function actions.towerStart(s, floor)
 	end
 	local mine = battleUnits(s)
 	if #mine == 0 then
-		notify(s.player, "⚔️ Compose d'abord une équipe de pets (1 à " .. TW.teamSize .. ").", "refuse")
+		notify(s.player, K8.hasPet(s) and ("⚔️ Choisis d'abord ton équipe : touche 1 à " .. TW.teamSize .. " pets dans la liste, puis « Combattre ».") or "⚔️ Il te faut au moins un pet : fais éclore un œuf d'abord.", "refuse")
 		return
 	end
 	b.fights += 1
@@ -5102,7 +5166,14 @@ do
 		end
 		local mine = battleUnits(s)
 		if #mine == 0 then
-			return said(s, o.npc, "Compose d'abord ton équipe de pets (bouton ⚔️ Arène), puis reviens me voir !", false)
+			-- retour Studio : « Combattre » ne faisait rien sans équipe. Message clair ET ouverture du sélecteur d'équipe (client : BattleUi.openTeam) ; l'offre
+			-- reste valable, le bouton « Combattre » du sélecteur la relance. Sans aucun pet : on le dit (rien à choisir).
+			if not K8.hasPet(s) then
+				return said(s, o.npc, "Il te faut au moins un pet : fais éclore un œuf, puis reviens me voir !", false)
+			end
+			local def0 = Config.NPCS[o.npc]
+			L15.remote:FireClient(s.player, { k = "needTeam", id = id, foe = def0 and (def0.emoji .. " " .. def0.name) or "" })
+			return said(s, o.npc, "Choisis d'abord ton équipe (1 à " .. TW.teamSize .. " pets), puis touche « ⚔️ Combattre » !", false)
 		end
 		if o.kind == "champion" and not Rewards.canStore(Lot7.L16.bagCfg(s), d.slots, cap(s), d.eggBag, 1) then
 			return said(s, o.npc, MSG.bagFull, false)
@@ -6140,7 +6211,7 @@ do
 			Builder.security(s.plot, s.data.sec, levelOf(s), s.player.UserId)
 		end
 	end
-	Lot7.SEC_MSG = { unknown = "Module inconnu.", owned = "Déjà installé.", level = "Ta maison est trop petite pour ce module (niveau %d requis).", coins = "Pas assez de pièces !" } -- table dans Lot7 : la limite de 200 locales est atteinte
+	Lot7.SEC_MSG = { unknown = "Module inconnu.", owned = "Déjà installé dans ta base.", level = "Ta maison est trop petite pour ce module (niveau %d requis).", coins = "Pas assez de pièces !" } -- table dans Lot7 : la limite de 200 locales est atteinte
 	function Lot7.secBuy(s, root, prompt)
 		local now = os.clock()
 		if now - (s.lastSec or -10) < 0.3 then
@@ -6148,12 +6219,15 @@ do
 		end
 		s.lastSec = now
 		local key = prompt:GetAttribute("Module")
-		if prompt:GetAttribute("Owner") ~= s.player.UserId then
-			return notify(s.player, "🛡️ Ce poste n'est pas à toi.", "refuse")
-		end
-		local post = s.plot and s.plot.security and type(key) == "string" and s.plot.security:FindFirstChild("SecPost_" .. key)
-		if not post or prompt.Parent ~= post or (root.Position - post.Position).Magnitude > 16 then
+		-- REFONTE V3 : postes du comptoir de sécurité du marché (Builder.securityDesk) : achat pour SA propre base, poste revalidé (bon dossier, bon
+		-- nom, à moins de 16 studs) ; il faut avoir une base.
+		local desk = Builder.secDesk
+		local post = desk and desk.Parent and type(key) == "string" and desk:FindFirstChild("SecPost_" .. key)
+		if not post or prompt.Parent ~= post or not s.plot then
 			return
+		end
+		if (root.Position - post.Position).Magnitude > 16 then
+			return notify(s.player, "🛡️ Approche-toi du comptoir de sécurité.", "refuse")
 		end
 		local ok, res = Lot7.Security.canBuy(Config, s.data.sec, key, s.data.coins, levelOf(s))
 		if not ok then
@@ -7217,7 +7291,7 @@ local function onJoin(player)
 		player:SetAttribute("BaseX", plot.spawn.Position.X) -- le client affiche la distance à la base sur la bannière de zone
 		player:SetAttribute("BaseZ", plot.spawn.Position.Z)
 	end
-	if late then
+	if late and not L15.Onb.active(d.onb) then -- retour Studio : pas de notification de protection pendant la visite et le tutoriel
 		notify(player, "🛡 Tu arrives en cours de partie : tes œufs sont protégés " .. Config.Game.LateJoinGrace .. " s.")
 	end
 

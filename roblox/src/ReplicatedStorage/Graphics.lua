@@ -344,8 +344,8 @@ function Graphics.groundPlan(Config, P, planItems)
 	local segs, totalLen = {}, 0
 	for _, p in ipairs(M2.paths) do
 		if (p.y or 0) == 0 then
-			local paved = p.kind ~= "dirt"
-			local half = paved and M2.pathHalf or M2.dirtHalf
+			local paved = p.kind ~= "minor"
+			local half = paved and M2.pathHalf or M2.minorHalf
 			for k = 1, #p.pts - 1 do
 				local ax, az, bx, bz = p.pts[k][1], p.pts[k][2], p.pts[k + 1][1], p.pts[k + 1][2]
 				local len = dist(ax, az, bx, bz)

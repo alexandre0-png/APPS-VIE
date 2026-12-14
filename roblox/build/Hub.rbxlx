@@ -515,8 +515,15 @@ Config.INCOME_GROWTH_MIN = 1.8
 -- Prix et durées calibrés avec la simulation tests/Economy.lua (joueur-robot) : ~15 pièces/s après 1 min, œuf Rare vers 2 min,
 -- Épique vers 5-8 min, Légendaire vers 15-20 min, Mythique après ~1 h, Cosmique après plusieurs heures ; première renaissance vers 1 h.
 Config.START_COINS = 50
+-- EARLY_ECONOMY (2026-12-13, retour Studio du propriétaire : 50 000 pièces en moins de 5 min). Cible d'un profil NEUF : 300 à 1 500 pièces à 5 min
+-- (premier œuf Commun acheté), premier Peu commun vers 15 min, premier Rare vers 40 à 60 min ; Mythique, Ultra Rare, Secret et Divin inchangés.
+-- Leviers : prix Peu commun / Rare / Épique (99 / 132 / 26 000 -> 3 500 / 20 000 / 100 000) et planchers FIXES des récompenses des premières minutes,
+-- qui écrasaient le revenu d'un débutant : chapitres 1 à 4 de l'histoire (100/250/500/800 -> 25/50/80/120), succès paliers 1-2 (500/5 000 ->
+-- 100/1 500), missions (250 -> QUEST_FLOOR), secrets (1 500/4 000/9 000 -> 200/500/1 000), énigme (2 000 -> 300), série et PNJ (500 -> 150),
+-- carte « pièces » de la tour (500 -> 100). Les parts proportionnelles au revenu (minutes de revenu) sont inchangées. Mesures : RYTHME_NOTES.md.
+Config.QUEST_FLOOR = 60 -- plancher d'une mission du jour (ancien : 250) ; récompense = max(QUEST_FLOOR, 150 s de revenu)
 Config.FIRST_EGG_SECONDS = 12 -- lot 9 : l'œuf de départ (gratuit) éclot en 12 s (cible : première éclosion entre 10 et 15 s)
-Config.EGG_PRICE = { 45, 99, 132, 26000, 5500000, 460000000, 42933105815, 45000000000, 0, 1080000000000 } -- lot 9 : 10 raretés recalibrées (tests/Economy.lua, tools/sim_economy.py) ; Exclusif (9) jamais en pièces ; lot 16 : Mythique et Ultra Rare réajustés (RYTHME_NOTES.md) ; sans tapis : Rare 220 -> 132, Secret 75 Md -> 45 Md, Divin 1,8 T -> 1,08 T (anciens prix effectifs du tapis, x 0,6 ; prix validés par la règle (3), affichés par le kiosque) ; lot Mythique (2026-12-13) : Légendaire 7,5 M -> 5,5 M et Mythique 610 M -> 460 M (premier Mythique 11-17 h -> 6-12,3 h, médiane 9,3 h sur 15 graines ; Mythique < 0,7 x 683 M : acheté avant le Festin 15)
+Config.EGG_PRICE = { 45, 3500, 20000, 100000, 5500000, 460000000, 42933105815, 45000000000, 0, 1080000000000 } -- lot 9 : 10 raretés recalibrées (tests/Economy.lua, tools/sim_economy.py) ; Exclusif (9) jamais en pièces ; lot 16 : Mythique et Ultra Rare réajustés (RYTHME_NOTES.md) ; sans tapis : Rare 220 -> 132, Secret 75 Md -> 45 Md, Divin 1,8 T -> 1,08 T (anciens prix effectifs du tapis, x 0,6 ; prix validés par la règle (3), affichés par le kiosque) ; lot Mythique (2026-12-13) : Légendaire 7,5 M -> 5,5 M et Mythique 610 M -> 460 M (premier Mythique 11-17 h -> 6-12,3 h, médiane 9,3 h sur 15 graines ; Mythique < 0,7 x 683 M : acheté avant le Festin 15)
 -- La boutique d'œufs vend les raretés 1 à SHOP_MAX_TIER (offres fixes : rareté et prix affichés, aucun tirage payant).
 Config.SHOP_MAX_TIER = 10 -- mission Monde : la boutique d'œufs vend toutes les raretés payables en pièces (prix 0 = jamais en pièces : Exclusif)
 Config.HATCH = { 18, 20, 20, 106.14, 450, 527, 560, 600, 600, 900 } -- secondes (lot 9 : recalibrées ; l'œuf de départ éclot en Config.FIRST_EGG_SECONDS ; lot 16 : Épique, Mythique, Ultra Rare ; sans tapis : Rare 30 -> 20 s)
@@ -785,15 +792,13 @@ Config.GUARD = {
 -- Mode Château : dégâts non mortels des pièges (mêmes pv et invulnérabilité que les gardiens), animation des pièges à 10 Hz, tableau des temps.
 Config.CASTLE = { damage = { spikes = 18, blade = 24, ball = 28, knight = 22 }, step = 0.1, boardSeconds = 120, boardSize = 5 }
 
--- Événements serveur (tous les joueurs en profitent)
+-- Événement serveur (tous les joueurs en profitent). Retour Studio (décembre 2026) : les événements de zone en ROTATION AUTOMATIQUE (Biome Alien, Ruée vers
+-- l'or, Marathon « Entraînement x3 ») et leur bandeau sont SUPPRIMÉS. Seule reste la « Pluie de chance », jamais tirée au hasard : c'est la récompense collective
+-- de l'énigme de la Mère Poule (HenQuest : 3 berceuses chantées le même jour sur le serveur). Aucun champ de profil n'était lié à ces événements.
 Config.EVENTS = {
-	{ key = "alien", name = "Biome Alien", emoji = "👽", desc = "Mutation Alien x5", tint = Color3.fromRGB(205, 160, 255) },
-	{ key = "gold", name = "Ruée vers l'or", emoji = "💰", desc = "Revenus x2", tint = Color3.fromRGB(255, 232, 160) },
 	{ key = "luck", name = "Pluie de chance", emoji = "🍀", desc = "Pets supérieurs +10%", tint = Color3.fromRGB(175, 255, 195) },
-	{ key = "run", name = "Marathon", emoji = "🏃", desc = "Entraînement x3", tint = Color3.fromRGB(175, 215, 255) },
 }
 Config.EVENT_DURATION = 60
-Config.EVENT_GAP = { 120, 200 } -- délai aléatoire entre deux événements
 
 -- Game Passes : crée-les sur create.roblox.com puis colle les ID ici (0 = désactivé)
 Config.PASSES = {
@@ -1156,9 +1161,9 @@ Config.COIN_PACK_MIN = 5000
 -- (boutique seule, opts.stream = false) et non plus sur le flux de référence retiré du jeu.
 Config.PRICING_REF = { secondsPerRobux = Config.COIN_PACK_MINUTES * 60 / Config.PRODUCTS.CoinPack.robux, minRatio = 4, maxRatio = 12 }
 Config.PRICING = {
-	ExclusiveEgg = { tier = 6, coinCost = Config.EGG_PRICE[6], robuxCost = 249, where = "boutique", timeToAffordCoin = { beginner = 19350, mid = 3910, advanced = 420 } },
-	EggSecret = { tier = 8, coinCost = Config.EGG_PRICE[8], robuxCost = 1499, where = "boutique", timeToAffordCoin = { beginner = 158590, mid = 127170, advanced = 40020 } },
-	EggDivine = { tier = 10, coinCost = Config.EGG_PRICE[10], robuxCost = 6999, where = "boutique", timeToAffordCoin = { beginner = 715200, mid = 679560, advanced = 407820 } },
+	ExclusiveEgg = { tier = 6, coinCost = Config.EGG_PRICE[6], robuxCost = 249, where = "boutique", timeToAffordCoin = { beginner = 23540, mid = 4410, advanced = 540 } },
+	EggSecret = { tier = 8, coinCost = Config.EGG_PRICE[8], robuxCost = 1499, where = "boutique", timeToAffordCoin = { beginner = 185160, mid = 152340, advanced = 47160 } },
+	EggDivine = { tier = 10, coinCost = Config.EGG_PRICE[10], robuxCost = 6999, where = "boutique", timeToAffordCoin = { beginner = 784560, mid = 748920, advanced = 459900 } },
 	EggExclusive = { tier = 9, coinCost = nil, robuxCost = 3499, where = "jamais en pièces", timeToAffordCoin = nil },
 }
 function Config.timeRobux(robux)
@@ -1350,7 +1355,7 @@ Config.Assets = {
 		sand = { id = 83914325296472, tile = 8, targets = { { name = "LakeShore", faces = { "Right" } }, { name = "ArenaSand", faces = { "Right" } } } }, -- disques (cylindres) : face plate = Right
 		path = { id = 84243738566468, tile = 8, targets = { { name = "PathStone", faces = { "Top" } } } }, -- dalles des routes pavées (blocs) : face du dessus
 	},
-	textureOrder = { "grass", "water", "castleFloor", "castleStone", "wood", "sand", "path" },
+	textureOrder = { "grass", "water", "castleFloor", "castleStone", "wood", "sand" }, -- REFONTE V3 : plus de texture « path » (couleur identique sur toutes les faces des dalles)
 	textureMaxCount = 220,
 	groundBudgetParts = 600, groundMaxTiles = 120, -- dallage : Parts réelles (mesurées) et nombre de tuiles maximum
 	arenaBudgetParts = 500, -- pire cas de Parts des modèles Blender de l'arène (place, bancs, lampadaires, moulin, enclos)
@@ -1625,10 +1630,30 @@ Config.PET_HEIGHT_CAP = {
 	["Dragon de lave"] = 3.2, ["Léviathan"] = 3.2, ["Dragon de cristal"] = 3.2, ["Titan de l'orage"] = 3.2, ["Dragon céleste"] = 3.2,
 	["Baleine des étoiles"] = 3.2, ["Dragon squelette"] = 3.2, ["Minotaure"] = 3.2, ["Yéti"] = 3.2, ["Cerbère"] = 3.2, ["Manticore"] = 3.2,
 }
-function Config.petHeightCap(petIdx)
+-- LOT TAILLE (retour Studio « pets beaucoup trop grands ») : plafonds ABSOLUS par contexte, en studs, joueur R15 = 5. Source unique :
+--   base   : pets posés (maison, Parc des pets, salon du Château) : 2,7 (Commun, 54 %) -> 3,4 (Mythique et au-delà, 68 %), jamais > 3,5 (70 %) ;
+--   world  : tout pet visible dans le monde (suiveur, forme 2 comprise) : 2,7 (Commun) -> 4 (80 %, Mythique et au-delà) ;
+--   follower : suiveur = followerK x la hauteur posée, puis plafond `world`.
+-- Combat, éclosion et vitrines (ViewportFrame, cadrés par leur caméra) gardent leurs propres règles (BattleLayout, Hatch3DPlan).
+Config.PET_CEILING = { player = 5, low = 2.7, high = 3.4, highTier = 6, baseMax = 3.5, worldHigh = 4, followerK = 0.45 }
+function Config.petCeiling(ctx, tier)
+	local C = Config.PET_CEILING
+	local t = (type(tier) == "number" and tier == tier) and tier or 1
+	local k = math.min(math.max((t - 1) / math.max(C.highTier - 1, 1), 0), 1)
+	if ctx == "world" or ctx == "follower" then
+		return C.low + (C.worldHigh - C.low) * k
+	end
+	return math.min(C.low + (C.high - C.low) * k, C.baseMax)
+end
+
+function Config.petHeightCap(petIdx, tier)
 	local H = Config.Assets.targetHeights
 	local def = type(petIdx) == "number" and Config.PETS[petIdx] or nil
 	local c = def and Config.PET_HEIGHT_CAP[def.name] or H.petHard
+	local t = tier or (def and def.tier) or nil
+	if t then -- lot taille : plafond de la rareté (Commun 2,7 ... Mythique et au-delà 3,4)
+		c = math.min(c, Config.petCeiling("base", t))
+	end
 	return math.min(c, H.petHard)
 end
 
@@ -1644,7 +1669,7 @@ function Config.petTargetHeight(tier, sizeScale, petIdx)
 	local base = H.petMin + (H.petMax - H.petMin) * (t - 1) / (Config.TIER_COUNT - 1)
 	local k = (type(sizeScale) == "number" and sizeScale == sizeScale and sizeScale > 0) and sizeScale or 1
 	local raw = base * k
-	local cap = Config.petHeightCap(petIdx)
+	local cap = Config.petHeightCap(petIdx, t)
 	if raw > base then
 		local maxScale = 1
 		for _, z in ipairs(Config.SIZES) do
@@ -1668,6 +1693,21 @@ function Config.petEvolvedScale(petIdx, sizeScale)
 	end
 	local h = Config.petTargetHeight(def.tier, sizeScale, petIdx)
 	return math.max(1, math.min(k, Config.petHeightCap(petIdx) / h))
+end
+
+-- LOT TAILLE : FONCTION D'ÉCHELLE CENTRALE. Hauteur visée (studs) d'un pet dans un contexte : « base » (posé), « follower » (suiveur), « world ».
+-- form = 2 : forme évoluée (bornée par le plafond de l'espèce). Le résultat ne dépasse JAMAIS Config.petCeiling(ctx, rareté). Pur, testé.
+function Config.petHeight(ctx, petIdx, sizeScale, form)
+	local def = Config.PETS[petIdx]
+	local tier = def and def.tier or 1
+	local h = Config.petTargetHeight(tier, sizeScale, def and petIdx or nil)
+	if form == 2 and def then
+		h = h * Config.petEvolvedScale(petIdx, sizeScale)
+	end
+	if ctx == "follower" then
+		h = h * Config.PET_CEILING.followerK
+	end
+	return math.min(h, Config.petCeiling(ctx, tier))
 end
 
 -- Protection de l'œuf de rareté `tier` : Commun = nid à barrière, Rare/Épique = dôme de verre, Légendaire = cage, Mythique/Cosmique = cristaux.
@@ -2207,7 +2247,7 @@ Config.LORE = "Il y a longtemps, la Grande Couvée donnait vie à tout le royaum
 -- dérivée (bases orientées, chemins, eau, murs de rivière, portails, accessibilité) est calculée par le module pur MapGeo. Config.Map ne garde que
 -- les réglages qui ne sont pas de la géométrie (budgets, streaming, ambiances) : c'est l'alias conservé pour le code et les tests qui le lisent.
 Config.Map = {
-	groundSize = 900, -- côté du plus grand axe du sol d'herbe (900 x 700 : zone jouable 700 x 500 + décor de fond)
+	groundSize = 660, -- côté du plus grand axe du sol d'herbe (Map2.backdrop 520 x 660 : zone jouable 344 x 490 + décor de fond, REFONTE V3)
 	ambienceRadius = 62, -- portée maximale d'une ambiance de territoire (rayon du territoire + 12, plafonné ici)
 	pedestals = true, -- piédestal hexagonal sous chaque emplacement
 	budgetParts = 1200, -- le serveur avertit au démarrage si la carte procédurale dépasse ce nombre de Parts (budget mobile) ; les modèles Blender ont leurs propres budgets
@@ -2317,12 +2357,23 @@ end
 -- Voyage rapide (Config.TRAVEL2, plan A.4) : quatre portails sur la rose des portails de la place, un tapis de retour (vers la place) posé près de
 -- chaque arrivée, et une arche « Retour à la base » par base sur la place. Attribut Dest d'un prompt : k > 0 = portail k ; 0 = retour à la place ;
 -- -i = arche de la base i (seul son propriétaire l'utilise). Le serveur valide tout (voir Main.fastTravel).
+-- REFONTE V3 : les pads forment une rose sur la moitié nord de la place (rayon portalHub.r, angles entre les routes) ; l'arche « Retour à la base i »
+-- enjambe la route de la base i juste à la sortie de la place (on passe dessous en suivant la route). Positions dérivées, jamais recopiées.
 function Config.portalPad(k)
-	local h = Config.Map2.portalHub
-	return h.x0 + (k - 1) * h.gap, h.z
+	local h, pl = Config.Map2.portalHub, Config.Map2.plaza
+	local a = math.rad(h.angles[k] or 0)
+	return pl.x + math.cos(a) * h.r, pl.z + math.sin(a) * h.r
 end
 function Config.homeArch(i)
-	return -30 + (i - 1) * 15, 50
+	local M = Config.Map2
+	local b, pl = M.bases[i], M.plaza
+	if not b then
+		return pl.x, pl.z
+	end
+	local dx, dz = b.x - pl.x, b.z - pl.z
+	local d = math.sqrt(dx * dx + dz * dz)
+	local r = pl.r + 6
+	return pl.x + dx / d * r, pl.z + dz / d * r
 end
 -- Point d'arrivée d'une destination de voyage : 0 = la place (près de la rose des portails), k = arrivée du portail k.
 function Config.travelDest(dest)
@@ -2346,9 +2397,9 @@ function Config.travelPoint(dest)
 end
 -- Secrets : un lieu caché par domaine ; une récompense par jour et par secret (max(minCoins, revenus de `mins` minutes)).
 Config.SECRETS = {
-	{ id = "verger", name = "L'œuf d'or du verger", emoji = "🥇", x = -330, z = -25, mins = 4, minCoins = 1500, hint = "Au fond du bois de l'Ouest, derrière les champs de Gus, un verger oublié garde un trésor." },
-	{ id = "lanterne", name = "La lanterne de Mara", emoji = "🏮", x = 35, z = 125, mins = 6, minCoins = 4000, hint = "Au sud des bois de Mara, une lueur persiste là où personne ne va." },
-	{ id = "coeur", name = "Le cœur de lave", emoji = "🔥", x = 335, z = -165, mins = 8, minCoins = 9000, hint = "Sur le plateau du château, à l'est de la cour de Zed, un cœur brûlant attend." },
+	{ id = "verger", name = "L'œuf d'or du verger", emoji = "🥇", x = -158, z = -150, mins = 4, minCoins = 200, hint = "Au fond du bois de l'Ouest, derrière les champs de Gus, un verger oublié garde un trésor." },
+	{ id = "lanterne", name = "La lanterne de Mara", emoji = "🏮", x = -20, z = -300, mins = 6, minCoins = 500, hint = "Derrière les bois de Mara, au-delà de la rivière, une lueur persiste là où personne ne va." },
+	{ id = "coeur", name = "Le cœur de lave", emoji = "🔥", x = 130, z = -245, mins = 8, minCoins = 1000, hint = "Sur le plateau du château, à l'est de la cour de Zed, un cœur brûlant attend." },
 }
 
 function Config.secret(id)
@@ -2383,10 +2434,10 @@ Config.RANKS = {
 -- Histoire : suite de chapitres. type = hatch | steal | train (secondes) | species (espèces découvertes) | tier (pet de rareté >= `tier` obtenu)
 -- | mut (pet muté obtenu) | puzzle (énigme du jour résolue) | rebirth. `rival` : ne compte que les vols chez ce rival. Récompense = max(coins, revenus de `mins` minutes).
 Config.STORY = {
-	{ title = "L'œuf d'argent", text = "Le Grand Nid s'est brisé, mais un dernier œuf dort dans ta base. Fais-le éclore : touche-le pour l'aider !", type = "hatch", goal = 1, coins = 100, mins = 0 },
-	{ title = "Premier larcin", text = "Les brigands de Gus gardent des œufs au nord. Maintiens le bouton devant un nid pour en chiper un, puis rapporte-le chez toi.", type = "steal", goal = 1, coins = 250, mins = 0 },
-	{ title = "Souffle court", text = "Les chiens de garde courent vite. Entraîne-toi sur la piste d'entraînement de la place : plus tu es rapide, plus tu es libre.", type = "train", goal = 45, coins = 500, mins = 1 },
-	{ title = "Le petit cabinet", text = "Un vrai Chipeur collectionne. Découvre 3 espèces différentes : chaque série de 3 augmente tes revenus pour toujours.", type = "species", goal = 3, coins = 800, mins = 2 },
+	{ title = "L'œuf d'argent", text = "Le Grand Nid s'est brisé, mais un dernier œuf dort dans ta base. Fais-le éclore : touche-le pour l'aider !", type = "hatch", goal = 1, coins = 25, mins = 0 },
+	{ title = "Premier larcin", text = "Les brigands de Gus gardent des œufs au nord. Maintiens le bouton devant un nid pour en chiper un, puis rapporte-le chez toi.", type = "steal", goal = 1, coins = 50, mins = 0 },
+	{ title = "Souffle court", text = "Les chiens de garde courent vite. Entraîne-toi sur la piste d'entraînement de la place : plus tu es rapide, plus tu es libre.", type = "train", goal = 45, coins = 80, mins = 1 },
+	{ title = "Le petit cabinet", text = "Un vrai Chipeur collectionne. Découvre 3 espèces différentes : chaque série de 3 augmente tes revenus pour toujours.", type = "species", goal = 3, coins = 120, mins = 2 },
 	{ title = "La Dame Mara", text = "Le domaine de Mara s'ouvre à toi. Ses œufs sont épiques, mais son loup est plus rapide que le chien de Gus. Chipe 5 œufs chez elle.", type = "steal", goal = 5, rival = 2, coins = 2000, mins = 5 },
 	{ title = "Éclat épique", text = "Fais éclore un pet Épique ou mieux. Les œufs plus rares donnent plus souvent des pets plus rares.", type = "tier", goal = 1, tier = 4, coins = 5000, mins = 8 },
 	{ title = "Mutation !", text = "La Citadelle de Zed est ouverte. Mais d'abord, un miracle : fais éclore un pet muté (Doré, Néon, Arc-en-ciel ou Alien).", type = "mut", goal = 1, coins = 10000, mins = 10 },
@@ -2628,8 +2679,9 @@ end
 Config.RUNES = { "🔥", "🌊", "🌿", "⭐" }
 Config.RUNE_DIRECTIONS = { "Nord", "Est", "Sud", "Ouest" }
 Config.RUNE_LOCK_SECONDS = 6 -- pause après une mauvaise combinaison (empêche d'essayer au hasard en boucle)
-Config.PUZZLE_EGG_TIER = 4 -- récompense : un œuf Épique (ou son prix en pièces si la base est pleine)
-Config.PUZZLE_MINS = 10 -- + pièces : max(2000, 10 minutes de revenus)
+Config.PUZZLE_EGG_TIER = 3 -- récompense : un œuf Rare (décision : l'Épique avançait trop le premier Épique) (ou son prix en pièces si la base est pleine)
+Config.PUZZLE_MINS = 10 -- + pièces : max(PUZZLE_FLOOR, 10 minutes de revenus)
+Config.PUZZLE_FLOOR = 300 -- 2026-12-13 (retour Studio : 50 000 pièces en 5 min) : plancher 2 000 -> 300, voir EARLY_ECONOMY
 
 local RUNE_CLUES = {
 	{ "ce qui danse et brûle", "la flamme qui crépite", "ce qui réchauffe et consume" },
@@ -2675,7 +2727,7 @@ function Config.riddleFor(day)
 end
 
 function Config.puzzleCoins(income)
-	return math.floor(math.max(2000, income * Config.PUZZLE_MINS * 60))
+	return math.floor(math.max(Config.PUZZLE_FLOOR, income * Config.PUZZLE_MINS * 60))
 end
 
 ---------------------------------------------------------------- Succès à paliers (récompenses permanentes de progression)
@@ -2688,7 +2740,7 @@ Config.ACHIEVEMENTS = {
 	{ id = "tower", name = "Dresseur", emoji = "⚔️", stat = "tower", unit = "étages de la tour", goals = { 5, 10, 20, 30 } },
 	{ id = "puzzle", name = "Déchiffreur", emoji = "🔮", stat = "puzzles", unit = "énigmes résolues", goals = { 1, 5, 15, 40 } },
 }
-Config.ACH_REWARD = { coins = { 500, 5000, 50000, 500000 }, mins = { 1, 5, 20, 60 } }
+Config.ACH_REWARD = { coins = { 100, 1500, 50000, 500000 }, mins = { 1, 5, 20, 60 } } -- 2026-12-13 : planchers des paliers 1 et 2 : 500 -> 100, 5 000 -> 1 500 (EARLY_ECONOMY)
 
 function Config.achievement(id)
 	for _, a in ipairs(Config.ACHIEVEMENTS) do
@@ -2774,66 +2826,96 @@ function Config.oddsText()
 		end
 		return table.concat(out, " · ")
 	end
-	return "🎲 Probabilités de base. L'œuf annoncé fixe la rareté du pet. Seule exception : " .. Config.UPGRADE.base .. "% de chances d'une amélioration d'un cran, signalée « AMÉLIORÉ ! » (Trèfle, événements, Pass Chance et Potion augmentent cette part, plafonnée à 70%). Jamais de rareté inférieure. Par œuf : " .. Config.eggOddsText() .. " Rareté de base (table standard) : " .. Config.standardOddsText() .. " Mutations : "
-		.. pct(Config.MUTS, "Aucune") .. " (le Biome Alien multiplie la mutation Alien par 5). Chaque espèce n'a que les variantes qui existent pour elle (créatures mythiques : normal ou doré) : la part totale de mutation reste la même, répartie sur ses variantes. Tailles : " .. pct(Config.SIZES, "Normal") .. "."
+	return "🎲 Probabilités de base. L'œuf annoncé fixe la rareté du pet. Seule exception : " .. Config.UPGRADE.base .. "% de chances d'une amélioration d'un cran, signalée « AMÉLIORÉ ! » (Trèfle, Pluie de chance, Pass Chance et Potion augmentent cette part, plafonnée à 70%). Jamais de rareté inférieure. Par œuf : " .. Config.eggOddsText() .. " Rareté de base (table standard) : " .. Config.standardOddsText() .. " Mutations : "
+		.. pct(Config.MUTS, "Aucune") .. ". Chaque espèce n'a que les variantes qui existent pour elle (créatures mythiques : normal ou doré) : la part totale de mutation reste la même, répartie sur ses variantes. Tailles : " .. pct(Config.SIZES, "Normal") .. "."
 end
 
 ---------------------------------------------------------------- REFONTE (lot 1) : tables de données de la nouvelle carte, des territoires, de l'énigme
 -- Source : obsidian-studio/Jeux/REFONTE_CHIPE_OEUFS.md. Nord = -Z, Est = +X, marche de référence 16 studs/s. Ces tables sont des DONNÉES : les lots suivants les branchent.
 
--- A. Nouvelle carte 700 x 500 (remplace Config.Map au lot 2 ; Config.Map reste lu par les tests existants jusque-là).
-Config.Map2 = {
-	bounds = { x0 = -350, x1 = 350, z0 = -250, z1 = 250 }, backdrop = { w = 900, d = 700 }, pathHalf = 5, dirtHalf = 3,
-	plaza = { x = 0, z = 0, r = 60 }, hall = { x = -40, z = 0, r = 18, h = 30 }, fountain = { x = 10, z = -38, r = 7 },
-	belt = { x0 = -22, x1 = 38, z = 0, width = 8, height = 2, bin = { x = 42, z = 0 } }, -- emprise centrale réservée (ancien couloir, aujourd'hui carrousel d'œufs) : obstacle de placement du décor, des vendeurs et du kiosque
-	stalls = { { x = -35, z = 38 }, { x = 5, z = 42 }, { x = 40, z = 36 } },
-	kiosk = { x = 14, z = 22, r = 12 }, -- lot 8B : kiosque central (Kiosk.lua, KioskData.CENTER) ; r = rayon d'exclusion du décor (socle 7,7 + circulation), ambiance kiosk_ambience à 30 studs
-	track = { x = -60, z = -45, w = 16, d = 40 }, -- ancien Treadmill : « Piste d'entraînement » (clé `train` inchangée)
-	portalHub = { x0 = 0, x1 = 40, z = -50, count = 4, gap = 13 },
-	bigEgg = { x = 70, z = -20, r = 22, h = 16 }, hen = { x = 52, z = -28 },
-	runeStones = { { x = 70, z = -34, dir = "N" }, { x = 84, z = -20, dir = "E" }, { x = 70, z = -6, dir = "S" }, { x = 56, z = -20, dir = "O" } },
-	bases = { { x = 0, z = -140 }, { x = -205, z = -45 }, { x = 200, z = -45 }, { x = -30, z = 165 }, { x = 175, z = 135 } },
-	wildPen = { x = 75, z = -105, w = 18, d = 14, nests = 3 },
-	castle = { keep = { x = 300, z = -205 }, court = { x = 265, z = -170 }, h = 10, x0 = 215, x1 = 345, z0 = -250, z1 = -135, door = { x = 300, z = -185 } },
-	arena = { x = -265, z = 165, r = 42, sand = 28, entry = { x = -235, z = 135 } },
-	lakes = { { name = "LakeMill", x = -285, z = -105, r = 38, shore = 5 }, { name = "LakeWillow", x = 280, z = 200, r = 32, shore = 5 } },
-	rivers = {
-		{ name = "RiverNorth", width = 22, pts = { { -350, -205 }, { -200, -212 }, { -60, -208 }, { 60, -198 }, { 150, -160 }, { 215, -118 }, { 285, -105 }, { 350, -110 } } },
-		{ name = "BrookMill", width = 8, pts = { { -285, -143 }, { -288, -197 } } },
-		{ name = "BrookWillow", width = 6, ford = true, fordSpeed = 0.7, pts = { { 248, 205 }, { 150, 232 }, { 20, 238 }, { -120, 236 } } },
-	},
-	waterfall = { x = 330, z = -138, h = 10 },
-	bridges = { { name = "Castle", x = 215, z = -118, axis = "NS", w = 12, len = 30, stone = true }, { name = "North", x = -20, z = -203, axis = "NS", w = 6, len = 28 }, { name = "Mill", x = -286, z = -170, axis = "EW", w = 6, len = 14 } },
-	forests = { { x0 = -350, x1 = -310, z0 = -40, z1 = 120, max = 40 }, { x0 = -350, x1 = 340, z0 = -250, z1 = -222, max = 50 }, { x0 = 312, x1 = 350, z0 = -60, z1 = 150, max = 25 }, { x0 = -200, x1 = 230, z0 = 228, z1 = 250, max = 40 } },
-	groves = { { x = -160, z = -150 }, { x = 140, z = -20 }, { x = -200, z = 120 }, { x = 60, z = 190 } }, groveRadius = 12, groveTrees = 6,
-	hills = { { x = -300, z = -232, h = 18, r = 40 }, { x = 120, z = -238, h = 14, r = 35 }, { x = -330, z = 235, h = 12, r = 30 }, { x = 330, z = 240, h = 10, r = 30 } },
-	baseSizeMax = 72, -- emprise maximale d'une base (niveau 8)
-	-- REFONTE (lot 2) : données de construction ajoutées (chemins, arrivée sur la place, pontons, cabane, murs, budgets du décor procédural)
-	basePlatform = 52, spawnForward = 20, -- plateforme actuelle d'une base (52 x 52) ; le spawn est 20 studs devant son centre, côté place
-	plazaArrival = { x = 28, z = -34 }, -- arrivée des pads de retour (près de la rose des portails, hors fontaine et chemins)
-	bridgeHalfGap = 3, -- demi-largeur minimale du passage laissé dans le mur invisible de la rivière du Nord à un pont (sinon demi-largeur du pont)
-	wallHeight = 40, -- murs invisibles (bornes) : plus hauts que les collines (on ne les enjambe jamais)
-	riverWall = false, -- VAGUE 1 : plus de mur invisible sur la ligne médiane de la rivière du Nord (poche fermée au pied du château) : elle se passe à gué
-	docks = { { lake = 1, x = -262, z = -90, len = 14, w = 4 }, { lake = 2, x = 255, z = 185, len = 14, w = 4 } }, -- pontons (avancent vers le centre du lac)
-	cabin = { x = -300, z = -58, w = 10, d = 8 }, -- cabane du pêcheur (lac du Moulin)
-	procTrees = 40, -- arbres procéduraux des forêts (2 Parts chacun ; les bosquets en ajoutent groveTrees chacun) : le reste vient des modèles Blender
-	paths = { -- routes pavées (paved, demi-largeur pathHalf) et chemins de terre (dirt, dirtHalf) ; polylignes (x, z) depuis le centre de la place
-		{ name = "B1", kind = "paved", pts = { { 0, 0 }, { 0, -140 } } },
-		{ name = "B2", kind = "paved", pts = { { 0, 0 }, { -205, -45 } } },
-		{ name = "B3", kind = "paved", pts = { { 0, 0 }, { 60, 15 }, { 150, 5 }, { 200, -45 } } }, -- coudes : contourne la place du Grand Œuf et le bosquet est
-		{ name = "B4", kind = "paved", pts = { { 0, 0 }, { -30, 165 } } },
-		{ name = "B5", kind = "paved", pts = { { 0, 0 }, { 110, 25 }, { 175, 135 } } }, -- coude : contourne le territoire de Mara par le nord
-		{ name = "Castle", kind = "paved", pts = { { 40, -40 }, { 140, -75 }, { 215, -103 } } }, -- jusqu'au pied du Pont du Château
-		{ name = "Court", kind = "paved", y = 10, pts = { { 215, -137 }, { 232, -137 } } }, -- sur le plateau : du pont vers la herse de la cour (240, -138), hors du territoire
-		{ name = "Arena", kind = "paved", pts = { { -20, 110 }, { -150, 145 }, { -235, 135 } } }, -- embranchement en J vers l'arène
-		{ name = "MillLake", kind = "dirt", pts = { { -205, -45 }, { -255, -70 } } },
-		{ name = "B1B2", kind = "dirt", pts = { { 0, -140 }, { -100, -135 }, { -205, -45 } } }, -- voisins : contourne Gus Nord-Ouest par le nord
-		{ name = "B1B3", kind = "dirt", pts = { { 0, -140 }, { 75, -130 }, { 200, -45 } } }, -- voisins : contourne l'enclos sauvage
-		{ name = "B3B5", kind = "dirt", pts = { { 200, -45 }, { 175, 135 } } },
-		{ name = "B5B4", kind = "dirt", pts = { { 175, 135 }, { -30, 165 } } },
-	},
-	neighbors = { { 1, 2, "B1B2" }, { 1, 3, "B1B3" }, { 3, 5, "B3B5" }, { 5, 4, "B5B4" } }, -- bases voisines et chemin qui les relie (B2 et B4 : par la place)
-}
+-- A. Carte (REFONTE V3, mission monde : audit/REFONTE_V3_CARTE.md). Carte compacte 344 x 490 (au lieu de 700 x 500) : place de 76 studs au
+-- centre (vide, seul le carrousel bas au milieu), les 5 bases en demi-cercle au SUD (rayon 124 : 7,8 s de marche), les pôles du jeu de base au NORD
+-- à moins de 10 s (marché et sécurité, Grand Œuf, piste et arène, enclos sauvage, champs de Gus), puis la rivière du Nord et, au-delà, les zones
+-- avancées groupées (bois de Mara, château de Zed, lac du Moulin). Un seul langage de chemins : pierre claire, routes 10 de large, sentiers 6.
+-- Toutes les positions dérivées (entrées, arches, portails, pierres runiques, Mère Poule, halle) sont calculées depuis ces valeurs.
+do
+	local function polar(deg, d)
+		return math.floor(d * math.cos(math.rad(deg)) * 10 + 0.5) / 10, math.floor(d * math.sin(math.rad(deg)) * 10 + 0.5) / 10
+	end
+	local RING = 124 -- rayon du demi-cercle des bases (emprise 72 : 45° d'écart exige >= 123)
+	local bases = {}
+	for i = 1, 5 do
+		local x, z = polar((i - 1) * 45, RING) -- B1 à l'est, puis sud-est, sud, sud-ouest, B5 à l'ouest
+		bases[i] = { x = x, z = z }
+	end
+	local mx, mz = polar(-116, 90) -- place du marché (boutique, vendeurs, kiosque, comptoir de sécurité)
+	local hx, hz = polar(-116, 127) -- halle aux œufs : au fond du marché, côté opposé à la place (rayon 13 : la boutique d'œufs et ses 5 présentoirs y tiennent)
+	local ex, ez = polar(-68, 86) -- Grand Œuf (énigme de la Mère Poule)
+	local court = { x = 80, z = -259 } -- cour de Zed (= Config.TERR.zed) : le château entier en dérive
+	Config.Map2 = {
+		bounds = { x0 = -172, x1 = 172, z0 = -318, z1 = 172 }, backdrop = { w = 520, d = 660 }, pathHalf = 5, minorHalf = 3,
+		plaza = { x = 0, z = 0, r = 38 }, market = { x = mx, z = mz, r = 30 }, hall = { x = hx, z = hz, r = 13, h = 20 },
+		belt = { x0 = -14, x1 = 14, z = 0, width = 28, height = 2, bin = { x = 0, z = 0 } }, -- emprise centrale réservée (carrousel d'œufs) : obstacle du décor
+		stalls = {}, -- REFONTE V3 : plus d'étals décoratifs (les vendeurs du marché les remplacent)
+		kiosk = { x = mx, z = mz, r = 12 }, -- lot 8B : kiosque au centre du marché (Kiosk.lua) ; r = rayon d'exclusion du décor, ambiance kiosk_ambience à 30 studs
+		security = { x = mx - 16.5, z = mz + 9.5, r = 9 }, -- REFONTE V3 : comptoir des protections (5 postes d'achat) sur le bord sud-ouest du marché (plus devant la maison)
+		track = { x = 62, z = -16, w = 30, d = 14 }, -- « Piste d'entraînement » (clé `train`) : entre la place et l'arène
+		portalHub = { r = 29, angles = { -21, -66, -137, -162 } }, -- rose des portails : pads sur la moitié nord de la place, entre les routes
+		bigEgg = { x = ex, z = ez, r = 20, h = 16 }, hen = { x = ex - 18, z = ez - 8 },
+		runeStones = { { x = ex, z = ez - 14, dir = "N" }, { x = ex + 14, z = ez, dir = "E" }, { x = ex, z = ez + 14, dir = "S" }, { x = ex - 14, z = ez, dir = "O" } },
+		bases = bases,
+		wildPen = { x = -30, z = -140, w = 18, d = 14, nests = 3 },
+		castle = { keep = { x = court.x + 35, z = court.z - 35 }, court = court, h = 10, x0 = court.x - 50, x1 = court.x + 62, z0 = court.z - 52, z1 = court.z + 35, door = { x = court.x + 35, z = court.z - 15 } },
+		arena = { x = 118, z = -105, r = 42, sand = 28, entry = { x = 86.6, z = -77.1 } }, -- entrée = bord tourné vers la place
+		lakes = { { name = "LakeMill", x = -145, z = -250, r = 16, shore = 4 } },
+		rivers = {
+			{ name = "RiverNorth", width = 14, pts = { { -172, -200 }, { 172, -200 } } },
+		},
+		waterfall = { x = court.x + 55, z = court.z + 32, h = 10 },
+		bridges = { { name = "Castle", x = court.x - 50, z = court.z + 52, axis = "NS", w = 12, len = 30, stone = true }, { name = "North", x = -50, z = -200, axis = "NS", w = 6, len = 28 } },
+		forests = { { x0 = -172, x1 = -162, z0 = -205, z1 = -45, max = 12 }, { x0 = -172, x1 = 20, z0 = -318, z1 = -309, max = 12 }, { x0 = 162, x1 = 172, z0 = -195, z1 = -45, max = 10 }, { x0 = -172, x1 = 172, z0 = 163, z1 = 172, max = 16 } },
+		groves = { { x = -150, z = 128 }, { x = 150, z = 128 } }, groveRadius = 10, groveTrees = 5,
+		hills = { { x = -150, z = -298, h = 8, r = 18 }, { x = -160, z = 158, h = 4, r = 12 } },
+		baseSizeMax = 72, -- emprise maximale d'une base (niveau 8)
+		basePlatform = 52, spawnForward = 20, -- plateforme actuelle d'une base (52 x 52) ; le spawn est 20 studs devant son centre, côté place
+		plazaArrival = { x = 0, z = -20 }, -- arrivée des pads de retour : sur la place, au nord du carrousel
+		bridgeHalfGap = 3, -- demi-largeur minimale du passage laissé dans le mur invisible de la rivière du Nord à un pont (sinon demi-largeur du pont)
+		wallHeight = 40, -- murs invisibles (bornes) : plus hauts que les collines (on ne les enjambe jamais)
+		riverWall = false, -- VAGUE 1 : pas de mur invisible sur la ligne médiane de la rivière du Nord : elle se passe à gué
+		docks = { { lake = 1, x = -136, z = -246, len = 9, w = 4 } }, -- ponton (avance vers le centre du lac)
+		cabin = { x = -118, z = -232, w = 10, d = 8 }, -- cabane du pêcheur (lac du Moulin)
+		procTrees = 24, -- arbres procéduraux des forêts de bordure (2 Parts chacun ; les bosquets en ajoutent groveTrees chacun)
+		-- Chemins : routes (paved, demi-largeur pathHalf) et sentiers (minor, minorHalf), MÊME matériau. Polylignes (x, z). Les routes partent du centre
+		-- de la place (cachées sous son dallage) ; chaque sentier s'arrête à l'entrée de sa zone (jamais dedans).
+		paths = {
+			{ name = "B1", kind = "paved", pts = { { 0, 0 }, { bases[1].x, bases[1].z } } },
+			{ name = "B2", kind = "paved", pts = { { 0, 0 }, { bases[2].x, bases[2].z } } },
+			{ name = "B3", kind = "paved", pts = { { 0, 0 }, { bases[3].x, bases[3].z } } },
+			{ name = "B4", kind = "paved", pts = { { 0, 0 }, { bases[4].x, bases[4].z } } },
+			{ name = "B5", kind = "paved", pts = { { 0, 0 }, { bases[5].x, bases[5].z } } },
+			{ name = "Market", kind = "paved", pts = { { 0, 0 }, { -26.3, -53.9 } } }, -- jusqu'au bord du marché
+			{ name = "North", kind = "paved", pts = { { 0, 0 }, { 0, -172 } } }, -- grande allée du nord : enclos, Gus Nord, rivière
+			{ name = "Arena", kind = "paved", pts = { { 0, 0 }, { 86.6, -77.1 } } }, -- jusqu'à l'entrée de l'arène
+			{ name = "Castle", kind = "paved", pts = { { 0, -172 }, { court.x - 50, court.z + 67 } } }, -- jusqu'au pied du Pont du Château
+			{ name = "Court", kind = "paved", y = 10, pts = { { court.x - 50, court.z + 33 }, { court.x - 33, court.z + 33 } } }, -- sur le plateau : du pont vers la herse, hors du territoire
+			{ name = "Mara", kind = "paved", pts = { { 0, -172 }, { -50, -186 } } }, -- jusqu'au pont de bois du Nord (le bois de Mara est juste au-delà)
+			{ name = "Wild", kind = "minor", pts = { { 0, -124.8 }, { -26.8, -124.8 } } }, -- enclos sauvage
+			{ name = "GusB", kind = "minor", pts = { { 0, -117.9 }, { 35.4, -117.9 } } }, -- champs de Gus (nord)
+			{ name = "GusA", kind = "minor", pts = { { -69.5, -82.2 }, { -99.3, -83.5 } } }, -- champs de Gus (ouest), depuis le marché
+			{ name = "MillLake", kind = "minor", pts = { { -50, -214 }, { -110, -218 } } }, -- du pont du Nord à la cabane du lac
+			{ name = "B1B2", kind = "minor", pts = { { bases[1].x, bases[1].z }, { bases[2].x, bases[2].z } } }, -- voisins
+			{ name = "B2B3", kind = "minor", pts = { { bases[2].x, bases[2].z }, { bases[3].x, bases[3].z } } },
+			{ name = "B3B4", kind = "minor", pts = { { bases[3].x, bases[3].z }, { bases[4].x, bases[4].z } } },
+			{ name = "B4B5", kind = "minor", pts = { { bases[4].x, bases[4].z }, { bases[5].x, bases[5].z } } },
+		},
+		neighbors = { { 1, 2, "B1B2" }, { 2, 3, "B2B3" }, { 3, 4, "B3B4" }, { 4, 5, "B4B5" } }, -- bases voisines et sentier qui les relie
+	}
+end
+-- REFONTE V3 : UN SEUL langage de sol pour la place, le marché, les routes et les sentiers : même matériau, même couleur sur toutes les faces (aucune
+-- texture de dessus), dessus à `top` au-dessus de l'herbe (ras du sol, cahier des références §5 : 0,05 à 0,2), deux largeurs (Map2.pathHalf,
+-- Map2.minorHalf). `topJitter` décale une dalle sur deux (pas de scintillement aux recouvrements). blenderTiles = false : plus de tuiles Blender
+-- sinueuses ni de pavés par-dessus (cause des « dalles beiges dessous » : la dalle procédurale dépassait des tuiles grises).
+Config.PATH_STYLE = { color = { 178, 172, 160 }, material = "Cobblestone", top = 0.14, lowTop = 0.08, topJitter = 0.03, plazaTop = 0.2, blenderTiles = false } -- plazaTop : dessus du dallage de la place et du marché (au-dessus des dalles qu'il recouvre)
 -- VAGUE 1 (demandé par la mission monde) : exceptions d'orientation des pets Blender, par indice d'espèce : { yaw, pitch, roll } en degrés = direction du
 -- museau du modèle livré par rapport à -Z (ex. [12] = { yaw = 90 } pour un modèle livré museau vers +X). Vide : tous les modèles sont livrés face -Z,
 -- debout (règle de BLENDER_REQUESTS) ; à remplir d'après un contrôle dans Studio (A_FAIRE_UTILISATEUR). Lu par Builder (customPet).
@@ -2892,7 +2974,7 @@ Config.GRAPHICS = {
 	enabled = true,
 	budgetParts = 700, -- Parts du lot (chemins, bordures, touffes, fleurs) : budget SÉPARÉ posé après la carte (la carte procédurale garde son plafond de 1200)
 	ground = {
-		pathPatchCap = 240, edgeCap = 160, tuftCap = 110, clusterCap = 30, flowersPerCluster = { 3, 5 }, -- plafonds de Parts (grappe = 1 touffe + 3 à 5 fleurs)
+		pathPatchCap = 0, edgeCap = 0, tuftCap = 110, clusterCap = 30, flowersPerCluster = { 3, 5 }, -- plafonds de Parts (grappe = 1 touffe + 3 à 5 fleurs) ; REFONTE V3 : plus de taches ni de bordures sur les chemins (Config.PATH_STYLE)
 		pathPatchSpacing = 8, edgeSpacing = 13, -- pas minimal (studs) le long d'un chemin ; élargi si le plafond le demande
 		maxPerCell = 7, cell = 20, -- densité : au plus 7 pièces de sol (touffes, fleurs) par cellule de 20 x 20 studs (0,0175 / m2)
 		scatterRange = 85, -- touffes et fleurs seulement à moins de 85 studs d'un chemin ou de la place (là où le joueur regarde)
@@ -2924,14 +3006,14 @@ Config.GRAPHICS = {
 -- voleur, qui le CHARGE `delay` s plus tard ; si CE gardien le frappe pendant qu'il porte un œuf du territoire, l'œuf retourne à son nid (B.4 « prise
 -- par un gardien »). La vitesse de fuite décide : simulation tests/SimSteal.lua, Zed 23 % sans amélioration, 97 % à vitesse 30 ; Mara 59 à 64 % (vitesses 0 à 30) ; Gus 88 à 100 %.
 Config.TERR = {
-	wild = { x = 75, z = -105, r = 12, rival = 0, guards = 0, hold = 0.8, respawn = { 20, 30 }, weights = { 100, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, nests = { { 70, -105 }, { 75, -105 }, { 80, -105 } } },
-	gusNW = { x = -95, z = -80, r = 40, rival = 1, guards = 1, hold = 1.3, respawn = { 20, 32 }, weights = { 45, 35, 17, 3, 0, 0, 0, 0, 0, 0 }, nests = { { -75, -100 }, { -120, -95 }, { -95, -55 } }, posts = { { -95, -80 } } },
-	gusSW = { x = -120, z = 75, r = 40, rival = 1, guards = 1, hold = 1.3, respawn = { 20, 32 }, weights = { 45, 35, 17, 3, 0, 0, 0, 0, 0, 0 }, nests = { { -145, 55 }, { -115, 105 }, { -90, 60 } }, posts = { { -120, 75 } } },
-	mara = { x = 85, z = 80, r = 42, rival = 2, guards = 2, hold = 2.2, respawn = { 40, 70 }, weights = { 0, 20, 45, 33.2, 1.8, 0, 0, 0, 0, 0 }, nests = { { 65, 70 }, { 105, 65 }, { 90, 110 } }, posts = { { 72, 82 }, { 100, 82 } },
+	wild = { x = -30, z = -140, r = 12, rival = 0, guards = 0, hold = 0.8, respawn = { 20, 30 }, weights = { 100, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, nests = { { -35, -140 }, { -30, -140 }, { -25, -140 } } },
+	gusNW = { x = -125, z = -105, r = 30, rival = 1, guards = 1, hold = 1.3, respawn = { 20, 32 }, weights = { 45, 35, 17, 3, 0, 0, 0, 0, 0, 0 }, nests = { { -110, -112 }, { -138, -96 }, { -122, -84 } }, posts = { { -125, -105 } } },
+	gusSW = { x = 45, z = -150, r = 30, rival = 1, guards = 1, hold = 1.3, respawn = { 20, 32 }, weights = { 45, 35, 17, 3, 0, 0, 0, 0, 0, 0 }, nests = { { 26, -165 }, { 49, -128 }, { 67, -161 } }, posts = { { 45, -150 } } },
+	mara = { x = -70, z = -262, r = 42, rival = 2, guards = 2, hold = 2.2, respawn = { 40, 70 }, weights = { 0, 20, 45, 33.2, 1.8, 0, 0, 0, 0, 0 }, nests = { { -50, -280 }, { -96, -262 }, { -58, -243 } }, posts = { { -58, -257 }, { -82, -272 } },
 		traps = { bells = 3, mud = 2 }, speed = { chase = 19, patrol = 10 }, view = { 28, 110, 14 }, hit = 25,
 		nestAlarm = { delay = 0.9 } }, -- lot 8A : coup du loup 20 -> 25 pv (Mara 61 à 64 % aux vitesses 0 à 30 au lieu de 66 à 70 %)
-	zed = { x = 265, z = -170, r = 38, rival = 3, guards = 3, hold = 3.5, respawn = { 60, 100 }, weights = { 0, 0, 0, 97.3, 1.5, 1.15, 0.05, 0, 0, 0 }, nests = { { 240, -160 }, { 265, -185 }, { 290, -160 } }, posts = { { 240, -165 }, { 265, -180 }, { 290, -165 } },
-		traps = { gate = { x = 240, z = -138, open = 3, closed = 3 }, plates = 4, searchlights = 2, searchlightRev = 0.5 }, speed = { chase = 26, patrol = 13 }, view = { 32, 120, 16 }, hit = 28, freshness = 75,
+	zed = { x = 80, z = -259, r = 38, rival = 3, guards = 3, hold = 3.5, respawn = { 60, 100 }, weights = { 0, 0, 0, 97.3, 1.5, 1.15, 0.05, 0, 0, 0 }, nests = { { 55, -249 }, { 80, -274 }, { 105, -249 } }, posts = { { 55, -254 }, { 80, -269 }, { 105, -254 } },
+		traps = { gate = { x = 55, z = -227, open = 3, closed = 3 }, plates = 4, searchlights = 2, searchlightRev = 0.5 }, speed = { chase = 26, patrol = 13 }, view = { 32, 120, 16 }, hit = 28, freshness = 75,
 		nestAlarm = { delay = 1.2 } },
 }
 Config.TERR_ORDER = { "wild", "gusNW", "gusSW", "mara", "zed" }
@@ -2940,7 +3022,7 @@ Config.VIGILANCE = { perSteal = 0.15, max = 0.45, window = 60, decay = 30 } -- +
 -- Carrousel d'œufs (mission Monde, décision utilisateur : aucune vente aléatoire) : un anneau d'œufs de TOUTES les raretés tourne au centre de la place. Chaque œuf est une OFFRE FIXE (jamais un tirage : le prix et la rareté sont affichés, la rotation est purement visuelle et le serveur ne lit
 -- jamais la position de l'œuf, seulement sa rareté et la distance au centre). Pièces : achat direct de la rareté choisie ; Exclusif (jamais en pièces) et achats
 -- en Robux : l'invite ouvre l'onglet des œufs de la boutique (produits garantis existants).
-Config.CAROUSEL = { x = 10, z = 0, ringR = 8, platformR = 12.5, degPerSec = 16, range = 24, eggY = 4.2 }
+Config.CAROUSEL = { x = 0, z = 0, ringR = 8, platformR = 12.5, degPerSec = 16, range = 24, eggY = 4.2 }
 -- Œuf de bienvenue : donné directement dans la base `delay` secondes après l'arrivée, une fois par profil (champ wg), tant que hatched < maxHatched.
 Config.WELCOME = { delay = 20, maxHatched = 5 }
 -- Portage : vitesse selon la rareté de l'œuf porté (produit pour plusieurs œufs, plancher 0,70).
@@ -3000,8 +3082,8 @@ end
 -- A.4 Voyage rapide (remplace Config.TRAVEL au lot 2).
 Config.TRAVEL2 = {
 	cooldown = 4, combatLock = 4, maxDistance = 10, blockWhileCarrying = true,
-	portals = { { name = "Arène", to = { -225, 135 }, back = { -215, 128 }, chapter = 0 }, { name = "Pont du Château", to = { 205, -95 }, back = { 195, -90 }, chapter = 6 },
-		{ name = "Lac du Moulin", to = { -245, -75 }, back = { -238, -68 }, chapter = 0 }, { name = "Lac des Saules", to = { 240, 175 }, back = { 232, 170 }, chapter = 0 } },
+	portals = { { name = "Arène", to = { 80, -62 }, back = { 71, -55 }, chapter = 0 }, { name = "Pont du Château", to = { 40, -186 }, back = { 50, -184 }, chapter = 6 },
+		{ name = "Lac du Moulin", to = { -122, -219 }, back = { -130, -214 }, chapter = 0 }, { name = "Champs de Gus", to = { -92, -72 }, back = { -84, -66 }, chapter = 0 } }, -- REFONTE V3 : le lac des Saules n'existe plus
 }
 -- E.3 Vol à distance « Corbeau chipeur ».
 Config.REMOTE_STEAL = { tokenMax = 5, dailyMax = 3, maxTier = 5, flightSeconds = 8, victimCooldown = 1200, postStealShield = 300, compensationRatio = 0.5, levelGap = 1, minEggSecondsLeft = 10, minPlayMinutes = 30, victimMinMinutes = 15, launchCooldown = 10,
@@ -3039,7 +3121,7 @@ Config.BASE_LEVELS2 = {
 	{ score = 1092, name = "Maison à l'auvent", emoji = "🏠", model = "l4", size = 60, slots = 2, income = 0.15, lock = 30 },
 	{ score = 1866, name = "Maison au garage", emoji = "🏘️", model = "l5", size = 64, slots = 2, income = 0.20, lock = 35 },
 	{ score = 5100, name = "Villa moderne", emoji = "🏢", model = "l6", size = 66, slots = 3, income = 0.30, lock = 40 },
-	{ score = 18500, name = "Grande villa", emoji = "🏰", model = "l7", size = 68, slots = 3, income = 0.40, lock = 50, needTier = 5 },
+	{ score = 20500, name = "Grande villa", emoji = "🏰", model = "l7", size = 68, slots = 3, income = 0.40, lock = 50, needTier = 5 }, -- 2026-12-13 : 18 500 -> 20 500 (maison 7 gardée vers 2 jours après le début ralenti : EARLY_ECONOMY)
 	{ score = 54000, name = "Château doré", emoji = "👑", model = "l8", size = 72, slots = 4, income = 0.50, lock = 60, needTier = 6 },
 }
 -- Montée de niveau de la maison (D.4) : durée totale 4,5 s, phases ① échafaudage 0,8 s ② poussière + onde 0,4 s ③ échange ancienne/nouvelle maison 1,5 s ④ fête 1,8 s.
@@ -3177,12 +3259,12 @@ Config.HEN_LINES = {
 	runesLocked = "Les runes se reposent… patiente quelques secondes.",
 	listen = "Écoute… la berceuse commence.",
 }
--- REFONTE (lot 2) : trois plumes déplacées pour rester atteignables (E2 était entre la rivière et la falaise, S1 hors du ponton, O1 dans la cabane).
+-- REFONTE V3 (carte compacte) : 12 emplacements replacés sur la nouvelle carte (atteignables, hors territoires, un sur le ponton du lac du Moulin).
 Config.FEATHER_SPOTS = {
-	N = { { x = -20, z = -228, where = "au-delà du pont de bois" }, { x = -280, z = -225, where = "sur la colline des vents" }, { x = 120, z = -232, where = "sous les sapins de la colline" } },
-	E = { { x = 215, z = -100, where = "au pied du pont de pierre" }, { x = 325, z = -90, where = "face à l'eau qui tombe" }, { x = 330, z = 40, where = "à l'orée du bois de l'Est" } },
-	S = { { x = 262, z = 189, where = "sur le ponton des saules", dock = true }, { x = 60, z = 195, where = "entre les arbres du sud" }, { x = -60, z = 215, where = "près du ruisseau du Sud" } },
-	O = { { x = -300, z = -47, where = "devant la cabane du lac" }, { x = -265, z = 120, where = "sur les gradins de l'arène" }, { x = -330, z = 40, where = "au fond du bois de l'Ouest" } },
+	N = { { x = -30, z = -224, where = "au-delà du pont de bois" }, { x = -150, z = -296, where = "sur la colline des vents" }, { x = 10, z = -302, where = "sous les sapins du nord" } },
+	E = { { x = 152, z = -165, where = "à l'orée du bois de l'Est" }, { x = 152, z = -214, where = "face à l'eau qui tombe" }, { x = 130, z = -45, where = "entre l'arène et la base de l'Est" } },
+	S = { { x = -48, z = 158, where = "derrière les bases du sud" }, { x = 48, z = 158, where = "au bord du bois du Sud" }, { x = -26, z = 64, where = "entre deux routes du sud" } },
+	O = { { x = -137, z = -246.5, where = "sur le ponton du lac", dock = true }, { x = -150, z = -60, where = "près des champs de Gus" }, { x = -166, z = -120, where = "au fond du bois de l'Ouest" } },
 }
 Config.HEN = {
 	fragmentsForEgg = 7, hintsPerDay = 2, hintAfterSeconds = 300, lullabyLength = 5, lullabyNote = 0.8, lullabyGap = 0.3, tapMinGap = 0.25, collectiveSolves = 3, collectiveSeconds = 300,
@@ -3410,7 +3492,8 @@ Config.TYPE_WEAK = { Feu = "Eau", Eau = "Plante", Plante = "Feu", Glace = "Foudr
 -- eggs : noms de raretés ; c : minutes de revenu (min coinFloor) ; luck = potion de chance { minutes, points } ; boost = { key, mul, minutes } ; fragments : Fragments du Grand Œuf.
 -- Jour 7 : eggsMonth = œufs à la place de `eggs` à chaque 4e semaine complète.
 Config.STREAK = {
-	coinFloor = 500, mythicEveryWeeks = 4, restoreQuests = 3, resetAfterMissed = 3,
+	-- 2026-12-13 : coinFloor 500 -> 150 (série du jour 1 et victoires de PNJ dès la 1re minute : Config.EARLY_ECONOMY)
+	coinFloor = 150, mythicEveryWeeks = 4, restoreQuests = 3, resetAfterMissed = 3,
 	days = {
 		{ eggs = { "Peu commun" }, c = 5 },
 		{ eggs = { "Rare" } },
@@ -5059,7 +5142,7 @@ function Placement.treeVariant(Config, kind, x, z, k, MapGeo)
 	if math.sqrt((x - M2.plaza.x) ^ 2 + (z - M2.plaza.z) ^ 2) < M2.plaza.r + 50 then
 		return "tree_sakura"
 	end
-	if z < -180 then
+	if z < Config.Map2.rivers[1].pts[1][2] then -- au-delà de la rivière du Nord : pins
 		return "tree_pine"
 	end
 	for _, key in ipairs(Config.TERR_ORDER) do
@@ -5086,7 +5169,7 @@ function Placement.treePool(Config, kind, x, z)
 	if math.sqrt((x - M2.plaza.x) ^ 2 + (z - M2.plaza.z) ^ 2) < M2.plaza.r + 50 then
 		return { "tree_sakura", "tree_birch" }
 	end
-	if z < -180 then
+	if z < Config.Map2.rivers[1].pts[1][2] then
 		return { "tree_pine" }
 	end
 	for _, key in ipairs(Config.TERR_ORDER) do
@@ -5464,7 +5547,7 @@ function Placement.new(Config, MapGeo)
 	local DECO_RADIUS = { flower_a = 1, flower_b = 1, flower_c = 1, tuft = 1, stone_flat = 1.5, stone_round = 1.5, lantern = 1 }
 	Placement.DECO_RADIUS = DECO_RADIUS
 	function P.decor(planItems, counts)
-		counts = counts or { flowers = 36, tufts = 24, stones = 18, lanterns = 12 }
+		counts = counts or { flowers = 36, tufts = 24, stones = 18, lanterns = 0 } -- REFONTE V3 : plus de lanternes au bord des chemins (rien à moins de 5 studs)
 		local out = {}
 		local function fits(kind, x, z)
 			pause()
@@ -5551,7 +5634,8 @@ function Placement.new(Config, MapGeo)
 
 	-- Décor de village de la carte (modèles scn_*) : candidats sur des anneaux autour de la place, ordre fixe ; mêmes règles que plan() (rien dans l'eau, sur un
 	-- chemin, une base, un territoire ni sur un objet du plan). Retourne { {kind, x, z, rot, r, y} }.
-	local VILLAGE = { { "scn_tour_cloche", 1 }, { "scn_maison_colombages", 3 }, { "scn_puits", 2 }, { "scn_pin_haut", 6 }, { "scn_rocher_a", 3 }, { "scn_rocher_b", 3 }, { "scn_rocher_c", 3 } }
+	-- REFONTE V3 : décor sobre (pins et rochers) ; plus de maisons, de tour ni de puits dispersés au hasard sur la carte compacte
+	local VILLAGE = { { "scn_pin_haut", 4 }, { "scn_rocher_a", 2 }, { "scn_rocher_b", 2 }, { "scn_rocher_c", 2 } }
 	Placement.VILLAGE = VILLAGE
 	function P.scenery(planItems)
 		local out = {}
@@ -5564,7 +5648,7 @@ function Placement.new(Config, MapGeo)
 				tries = tries + 1
 				pause()
 				local ang = math.rad((tries * 137.5 + #out * 23) % 360)
-				local rad = 75 + (tries * 29) % 250 -- anneaux de 75 à 325 studs autour de la place
+				local rad = 60 + (tries * 29) % 130 -- anneaux de 60 à 190 studs autour de la place (carte compacte)
 				local x, z = math.sin(ang) * rad, -math.cos(ang) * rad
 				local ok = not P.blocked(x, z, r, {}) and freeOfReserved(x, z, r)
 				if ok then
@@ -5679,12 +5763,14 @@ end
 
 local cache = setmetatable({}, { __mode = "k" })
 
+MapGeo.PATH_CLEAR = 5 -- REFONTE V3 (cahier des références §5) : dégagement minimal entre le bord d'un chemin et un décor
+
 function MapGeo.new(Config, fresh)
 	if cache[Config] and not fresh then
 		return cache[Config]
 	end
 	local M = Config.Map2
-	local G = { M = M }
+	local G = { M = M, pathClear = MapGeo.PATH_CLEAR }
 	cache[Config] = G
 	local B = M.bounds
 
@@ -5744,7 +5830,7 @@ function MapGeo.new(Config, fresh)
 	-- Segments de tous les chemins : { ax, az, bx, bz, half, name, y }.
 	G.pathSegs = {}
 	for _, p in ipairs(M.paths) do
-		local half = p.kind == "dirt" and M.dirtHalf or M.pathHalf
+		local half = p.kind == "minor" and M.minorHalf or M.pathHalf
 		for k = 1, #p.pts - 1 do
 			G.pathSegs[#G.pathSegs + 1] = { p.pts[k][1], p.pts[k][2], p.pts[k + 1][1], p.pts[k + 1][2], half = half, name = p.name, y = p.y or 0 }
 		end
@@ -5781,7 +5867,9 @@ function MapGeo.new(Config, fresh)
 		for _, rv in ipairs(M.rivers) do
 			try(MapGeo.distToPoly(x, z, rv.pts) - rv.width / 2, rv.name)
 		end
-		try(dist(x, z, M.fountain.x, M.fountain.z) - M.fountain.r, "Fountain")
+		if M.fountain then
+			try(dist(x, z, M.fountain.x, M.fountain.z) - M.fountain.r, "Fountain")
+		end
 		local mo = G.moat
 		local ex = math.max(mo.x0 - x, 0, x - mo.x1)
 		local ez = math.max(mo.z0 - z, 0, z - mo.z1)
@@ -6168,6 +6256,12 @@ function MapGeo.new(Config, fresh)
 		if dist(x, z, M.plaza.x, M.plaza.z) < M.plaza.r + r + margin then
 			return "place"
 		end
+		if M.market and dist(x, z, M.market.x, M.market.z) < M.market.r + r + margin then -- REFONTE V3 : place du marché (vendeurs, kiosque, sécurité)
+			return "place"
+		end
+		if M.hall and dist(x, z, M.hall.x, M.hall.z) < M.hall.r + r + margin then
+			return "place"
+		end
 		if dist(x, z, M.bigEgg.x, M.bigEgg.z) < M.bigEgg.r + r + margin then
 			return "repère"
 		end
@@ -6194,7 +6288,7 @@ function MapGeo.new(Config, fresh)
 				return "domaine"
 			end
 		end
-		if G.pathEdgeDist(x, z) < r + margin then
+		if G.pathEdgeDist(x, z) < r + MapGeo.PATH_CLEAR then -- REFONTE V3 : aucun décor à moins de 5 studs du bord d'un chemin
 			return "chemin"
 		end
 		for _, b in ipairs(G.bridges) do
@@ -6222,6 +6316,129 @@ function MapGeo.new(Config, fresh)
 			return "repère"
 		end
 		return nil
+	end
+
+	---------------------------------------------------------------- Réseau de marche (REFONTE V3) : longueur à pied depuis le centre de la place
+	-- Graphe des sommets de chemins : arêtes le long des polylignes ; jonction (bout d'un chemin posé sur un autre, à sa demi-largeur + 1) ; places
+	-- (place centrale et marché : on les traverse en ligne droite) ; ponts (leurs deux bouts reliés, chaque bout raccordé aux sommets à moins de 5).
+	-- G.route(x, z) -> longueur (studs) par le réseau jusqu'au point du réseau le plus proche de (x, z) + ce dernier écart, et l'écart hors réseau
+	-- (math.huge si ce point n'est relié à la place par aucun chemin).
+	local net = nil
+	local function buildNet()
+		local nodes, adj = {}, {}
+		local function node(x, z)
+			nodes[#nodes + 1] = { x = x, z = z }
+			adj[#nodes] = {}
+			return #nodes
+		end
+		local function link(a, b, w)
+			w = w or dist(nodes[a].x, nodes[a].z, nodes[b].x, nodes[b].z)
+			adj[a][#adj[a] + 1] = { b, w }
+			adj[b][#adj[b] + 1] = { a, w }
+		end
+		local segs = {}
+		for _, p in ipairs(M.paths) do
+			local half = p.kind == "minor" and M.minorHalf or M.pathHalf
+			local prev = nil
+			for k, q in ipairs(p.pts) do
+				local id = node(q[1], q[2])
+				if prev then
+					link(prev, id)
+					segs[#segs + 1] = { a = prev, b = id, half = half }
+				end
+				prev = id
+				if k == 1 or k == #p.pts then
+					nodes[id].tip = true
+				end
+			end
+		end
+		local src = node(M.plaza.x, M.plaza.z)
+		for id, nd in ipairs(nodes) do -- jonctions : un bout de chemin posé sur un autre segment
+			if nd.tip then
+				for _, s in ipairs(segs) do
+					if s.a ~= id and s.b ~= id then
+						local A, B = nodes[s.a], nodes[s.b]
+						if distToSegment(nd.x, nd.z, A.x, A.z, B.x, B.z) <= s.half + 1 then
+							link(id, s.a)
+							link(id, s.b)
+						end
+					end
+				end
+			end
+		end
+		local hubs = { M.plaza, M.market }
+		for _, hb in ipairs(hubs) do
+			if hb then
+				local inside = {}
+				for id, nd in ipairs(nodes) do
+					if dist(nd.x, nd.z, hb.x, hb.z) <= hb.r + 1 then
+						inside[#inside + 1] = id
+					end
+				end
+				for i = 1, #inside do
+					for j = i + 1, #inside do
+						link(inside[i], inside[j])
+					end
+				end
+			end
+		end
+		for _, b in ipairs(M.bridges) do
+			local ux, uz = 0, 1
+			if b.axis == "EW" then
+				ux, uz = 1, 0
+			end
+			local e1 = node(b.x - ux * b.len / 2, b.z - uz * b.len / 2)
+			local e2 = node(b.x + ux * b.len / 2, b.z + uz * b.len / 2)
+			link(e1, e2)
+			for id, nd in ipairs(nodes) do
+				for _, e in ipairs({ e1, e2 }) do
+					if id ~= e and id ~= e1 and id ~= e2 and dist(nd.x, nd.z, nodes[e].x, nodes[e].z) <= 5 then
+						link(id, e)
+					end
+				end
+			end
+		end
+		-- Dijkstra (graphe de quelques dizaines de sommets : recherche linéaire du minimum)
+		local D, done = {}, {}
+		for id = 1, #nodes do
+			D[id] = math.huge
+		end
+		D[src] = 0
+		for _ = 1, #nodes do
+			local u, best = nil, math.huge
+			for id = 1, #nodes do
+				if not done[id] and D[id] < best then
+					u, best = id, D[id]
+				end
+			end
+			if not u then
+				break
+			end
+			done[u] = true
+			for _, e in ipairs(adj[u]) do
+				if D[u] + e[2] < D[e[1]] then
+					D[e[1]] = D[u] + e[2]
+				end
+			end
+		end
+		return { nodes = nodes, segs = segs, D = D }
+	end
+	function G.route(x, z)
+		net = net or buildNet()
+		local bestTot, bestOff = math.huge, math.huge
+		for _, s in ipairs(net.segs) do
+			local A, B = net.nodes[s.a], net.nodes[s.b]
+			local dx, dz = B.x - A.x, B.z - A.z
+			local len2 = dx * dx + dz * dz
+			local t = len2 > 0 and math.max(0, math.min(1, ((x - A.x) * dx + (z - A.z) * dz) / len2)) or 0
+			local qx, qz = A.x + dx * t, A.z + dz * t
+			local along = math.min(net.D[s.a] + dist(A.x, A.z, qx, qz), net.D[s.b] + dist(B.x, B.z, qx, qz))
+			local off = dist(qx, qz, x, z)
+			if off < bestOff - 0.5 or (off < bestOff + 0.5 and along + off < bestTot) then -- point du réseau le plus proche, puis le plus court
+				bestTot, bestOff = along + off, off
+			end
+		end
+		return bestTot, bestOff
 	end
 
 	return G
@@ -7872,14 +8089,24 @@ end
 
 -- Met un modèle à la hauteur cible (studs) d'après GetExtentsSize, puis REMESURE : la hauteur obtenue doit être à ±10 % de la cible (deux corrections
 -- au plus). Retourne (true, hauteur) ou (false, raison) : l'appelant ne pose alors pas le modèle (repli procédural), jamais d'échelle 1 brute.
-function Assets.fitHeight(model, target)
+-- LOT TAILLE : `measure` facultatif = function(model) -> (x, y, z) ; Assets.worldBox pour les pets (boîte ALIGNÉE SUR LE MONDE). Sans lui : GetExtentsSize
+-- (inchangé pour le décor). Cause racine des pets géants : sans PrimaryPart, GetExtentsSize s'aligne sur une pièce CHOISIE PAR ROBLOX ; une pièce de
+-- maillage qui porte la rotation de l'import FBX (axe Z de Blender) fait mesurer la PROFONDEUR comme hauteur : un pet élancé (manchot, hibou,
+-- poussin, lapin aux oreilles longues) était mis à 1,7 stud de profondeur, donc 3 à 7 studs de haut dans le monde, et le garde-fou mesurait dans le même repère.
+function Assets.fitHeight(model, target, measure)
 	local ok, res = pcall(function()
 		if type(target) ~= "number" or target ~= target or target <= 0 or target > 1000 then
 			error("hauteur cible invalide")
 		end
 		local height
 		for _ = 1, 3 do
-			local e = model:GetExtentsSize()
+			local e
+			if measure then
+				local mx, my, mz = measure(model)
+				e = { X = mx, Y = my, Z = mz }
+			else
+				e = model:GetExtentsSize()
+			end
 			height = e and e.Y
 			if type(height) ~= "number" or height ~= height or height < 0.05 or height > 1e6 then
 				error("mesure impossible")
@@ -7889,8 +8116,13 @@ function Assets.fitHeight(model, target)
 			end
 			model:ScaleTo(model:GetScale() * target / height)
 		end
-		local e = model:GetExtentsSize()
-		height = e and e.Y
+		if measure then
+			local _, my = measure(model)
+			height = my
+		else
+			local e = model:GetExtentsSize()
+			height = e and e.Y
+		end
 		if type(height) ~= "number" or math.abs(height - target) > 0.1 * target then
 			error("hauteur hors tolérance")
 		end
@@ -7990,11 +8222,40 @@ local function extents(model)
 	return x, y, z
 end
 
--- Applique le garde-fou à un modèle déjà mis à l'échelle : mesure (GetExtentsSize), réduit RELATIVEMENT (GetScale() * f) si un plafond est dépassé,
--- REMESURE et vérifie (à 2 % près). Réduction plus forte que lim.minFactor (défaut GUARD.minFactor) ou mesure absurde : refus, le modèle n'est pas
--- touché et l'appelant le détruit (repli procédural). Retourne (true, facteur appliqué) ou (false, raison). Ne lève jamais d'erreur.
-function Assets.clampModel(model, lim)
-	local x, y, z = extents(model)
+-- LOT TAILLE : boîte englobante ALIGNÉE SUR LES AXES DU MONDE d'un modèle (x, y, z en studs) : GetBoundingBox suit le repère du PIVOT ; Assets.alignPivot
+-- l'a remis sur les axes du monde (PrimaryPart retiré). Sans GetBoundingBox (faux modèles des tests) : GetExtentsSize. nil si illisible.
+function Assets.worldBox(model)
+	local ok, x, y, z = pcall(function()
+		if model.GetBoundingBox then
+			local _, size = model:GetBoundingBox()
+			return size.X, size.Y, size.Z
+		end
+		local e = model:GetExtentsSize()
+		return e.X, e.Y, e.Z
+	end)
+	if not ok then
+		return nil
+	end
+	return x, y, z
+end
+
+-- LOT TAILLE : retire le PrimaryPart et pose le pivot au centre de la boîte, ALIGNÉ SUR LES AXES DU MONDE (rotation de l'import ignorée) : toutes les mesures
+-- suivantes (worldBox, fitHeight, clampModel) donnent la vraie hauteur à l'écran. Retourne true si fait. Ne lève jamais d'erreur.
+function Assets.alignPivot(model)
+	return (pcall(function()
+		model.PrimaryPart = nil
+		local box = model:GetBoundingBox()
+		model.WorldPivot = CFrame.new(box.Position)
+	end))
+end
+
+-- Applique le garde-fou à un modèle déjà mis à l'échelle : mesure (GetExtentsSize, ou `measure` : Assets.worldBox pour les pets), réduit RELATIVEMENT
+-- (GetScale() * f) si un plafond est dépassé, REMESURE et vérifie (à 2 % près). Réduction plus forte que lim.minFactor (défaut GUARD.minFactor) ou mesure
+-- absurde : refus, le modèle n'est pas touché et l'appelant le détruit (repli procédural). Retourne (true, facteur appliqué) ou (false, raison).
+-- Ne lève jamais d'erreur.
+function Assets.clampModel(model, lim, measure)
+	local measureFn = measure or extents
+	local x, y, z = measureFn(model)
 	local f = Assets.clampFactor(x, y, z, lim)
 	if f == nil then
 		return false, "mesure absurde"
@@ -8012,7 +8273,7 @@ function Assets.clampModel(model, lim)
 	if not okS then
 		return false, "mise à l'échelle impossible"
 	end
-	local x2, y2, z2 = extents(model)
+	local x2, y2, z2 = measureFn(model)
 	local f2 = Assets.clampFactor(x2, y2, z2, lim)
 	if f2 == nil or f2 < 0.98 then
 		return false, "plafond non respecté après réduction"
@@ -8020,12 +8281,13 @@ function Assets.clampModel(model, lim)
 	return true, f
 end
 
--- Plafonds d'un pet de hauteur cible h (studs) et de plafond d'espèce cap : hauteur <= max(cap, h) x 1,1 ; emprise <= min(3 h, 2 cap). Pur, testé.
+-- Plafonds d'un pet de hauteur cible h (studs) et de plafond cap (espèce, rareté, contexte) : hauteur <= max(cap, h) (lot taille : plus de marge de 10 %,
+-- le plafond est ABSOLU) ; emprise <= min(3 h, 2 cap). Pur, testé.
 function Assets.petLimits(h, cap)
 	local G = Assets.GUARD
 	local hh = (finite(h) and h > 0) and h or 2
 	local cc = (finite(cap) and cap > 0) and cap or hh
-	return { maxHeight = math.max(cc, hh) * 1.1, maxSpan = math.min(hh * G.petSpanRatio, math.max(cc, hh) * G.petSpanCapK) }
+	return { maxHeight = math.max(cc, hh), maxSpan = math.min(hh * G.petSpanRatio, math.max(cc, hh) * G.petSpanCapK) }
 end
 
 -- Plafonds d'une pose de décor : par hauteur (height) ou par longueur (length = plus grande arête horizontale). Pur, testé.
@@ -13551,22 +13813,22 @@ return Rewards
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX169"><Properties><string name="Name">KioskData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/KioskData
 -- LOT 8B-kiosque : DONNEES PURES du kiosque central de la place (aucun service Roblox, aucune instance ; testé hors de Roblox). Source unique pour
 -- ServerScriptService/Kiosk (construction, prompts, validation serveur) et pour le client (libellés des 4 panneaux).
--- Repères : Nord = -Z, Est = +X. Le « devant » du kiosque (comptoir, PanneauBoutique) regarde la halle (Config.Map2.hall).
+-- Repères : Nord = -Z, Est = +X. REFONTE V3 : le kiosque est au centre de la place du marché (Config.Map2.market) ; son « devant » (comptoir,
+-- PanneauBoutique) regarde la place centrale, d'où arrivent les joueurs.
 local KioskData = {}
 
 KioskData.ASSET_ID = 70980048007785 -- modèle Blender hub_kiosk TEXTURÉ (clé hub.kiosk), 15,4 de large, 12,75 de haut, 25 Parts mesurées, pieds à 0 (ancien 90238570290603)
 KioskData.ASSET_GROUP, KioskData.ASSET_KEY = "hub", "kiosk" -- Config.Assets.models.hub.kiosk (préchargé et nettoyé par le module Assets)
 KioskData.WIDTH, KioskData.HEIGHT = 15.4, 12.75
 KioskData.RADIUS = 7.7 -- demi-largeur du socle : rayon d'emprise utilisé pour contrôler les obstacles
-KioskData.GROUND_Y = 0.52 -- dessus du dallage de la place (Scenery.plaza : disque à y = 0,42, épaisseur 0,2)
+KioskData.GROUND_Y = 0.2 -- dessus du dallage du marché (= Config.PATH_STYLE.plazaTop, vérifié par les tests)
 KioskData.MODEL_NAME = "Kiosk"
 KioskData.MAX_PARTS = 150 -- STYLE.md : kiosque <= 150 (= Config.Assets.modelsMaxParts["hub.kiosk"]) ; au-delà le modèle est refusé (repli procédural)
 KioskData.SIZE_TOLERANCE = 0.25 -- largeur mesurée du modèle à +-25 % de WIDTH, sinon mise à l'échelle (une fois) puis refus
 
--- Emplacement proposé (voir KIOSK_INTEGRATION_NOTES.md pour la vérification des obstacles) : sud-est du centre de la place, hors du tapis (z = 0, largeur 8),
--- des chemins B3 / B4, de la fontaine (10, -38) et des étals (z >= 36). Le comptoir regarde la halle (-40, 0).
-KioskData.CENTER = { x = 14, z = 22 }
-KioskData.FACE = { x = -40, z = 0 }
+-- Emplacement : centre de la place du marché (= Config.Map2.market et Map2.kiosk, vérifié par les tests). Le comptoir regarde la place centrale (0, 0).
+KioskData.CENTER = { x = -39.5, z = -80.9 }
+KioskData.FACE = { x = 0, z = 0 }
 
 -- Les 4 interactions. `part` = nom de base de la pièce du modèle Blender (sans suffixe de couleur) ; `rel` = position locale du panneau dans le
 -- repère du repli procédural (x = droite, z = vers l'arrière ; le comptoir est à z = -R) ; `ang` = rotation locale (rad) du panneau procédural.
@@ -13664,7 +13926,8 @@ function KioskData.toWorld(cx, cz, theta, lx, lz)
 end
 
 -- Le disque (cx, cz, r) chevauche-t-il l'un des obstacles de Config.Map2 ? Retourne (false) ou (true, nom). margin = marge libre exigée (studs).
--- Obstacles : halle, fontaine, tapis et bac, étals, piste, portails, arrivée des tapis, bord de la place, chemins (distance au segment).
+-- Obstacles : bord du marché (ou de la place s'il n'y a pas de marché), halle, comptoir de sécurité, fontaine, emprise centrale, étals, piste,
+-- portails, arrivée des tapis, chemins (distance au segment).
 function KioskData.overlap(Map2, cx, cz, r, margin)
 	margin = margin or 0
 	local function d(ax, az)
@@ -13680,14 +13943,18 @@ function KioskData.overlap(Map2, cx, cz, r, margin)
 		local nx, nz = math.max(x0, math.min(cx, x1)), math.max(z0, math.min(cz, z1))
 		return math.sqrt((cx - nx) ^ 2 + (cz - nz) ^ 2)
 	end
-	local pl = Map2.plaza
+	local pl = Map2.market or Map2.plaza
 	if d(pl.x, pl.z) + r + margin > pl.r then
-		return true, "bord de la place"
+		return true, Map2.market and "bord du marché" or "bord de la place"
 	end
 	if d(Map2.hall.x, Map2.hall.z) < Map2.hall.r + r + margin then
 		return true, "halle"
 	end
-	if d(Map2.fountain.x, Map2.fountain.z) < Map2.fountain.r + r + margin then
+	local sec = Map2.security
+	if sec and d(sec.x, sec.z) < sec.r + r + margin then
+		return true, "comptoir de sécurité"
+	end
+	if Map2.fountain and d(Map2.fountain.x, Map2.fountain.z) < Map2.fountain.r + r + margin then
 		return true, "fontaine"
 	end
 	local b = Map2.belt
@@ -13707,8 +13974,11 @@ function KioskData.overlap(Map2, cx, cz, r, margin)
 		return true, "piste d'entraînement"
 	end
 	local ph = Map2.portalHub
-	if rect(ph.x0 - 6, ph.x1 + 6, ph.z - 6, ph.z + 6) < r + margin then
-		return true, "portails"
+	for _, ang in ipairs(ph.angles or {}) do
+		local a = math.rad(ang)
+		if d(Map2.plaza.x + math.cos(a) * ph.r, Map2.plaza.z + math.sin(a) * ph.r) < 6 + r + margin then
+			return true, "portails"
+		end
 	end
 	if d(Map2.plazaArrival.x, Map2.plazaArrival.z) < 4 + r + margin then
 		return true, "arrivée des pads de retour"
@@ -13754,11 +14024,8 @@ DecorData.budget = { blender = 1000, fallback = 240, groves = 800 } -- groves : 
 -- Mesure du modèle hub_kiosk : socle de diamètre 15,4 -> rayon 7,7 ; marge de circulation comprise.
 DecorData.kiosk = { x = 0, z = 0, r = 12 }
 
--- Emprises déjà posées par Builder.dressArena (bancs et lampadaires de la place, positions fixes) : { x, z, r }.
-DecorData.existing = {
-	{ -20, -28, 3 }, { 20, 24, 3 }, { -18, 26, 3 }, { 48, 18, 3 }, -- props.bench
-	{ 30, -22, 2.5 }, { -12, -42, 2.5 }, { -52, 22, 2.5 }, { 54, 8, 2.5 }, -- props.lamp
-}
+-- Emprises déjà posées par Builder.dressArena : { x, z, r }. REFONTE V3 : vide (plus de bancs ni de lampadaires sur la place, qui reste dégagée).
+DecorData.existing = {}
 
 -- Fixtures de la place du marché (rayons d'exclusion, studs) ajoutés à ceux lus dans Config.Map2 (fontaine, halle, étals, emprise centrale Map2.belt, piste, portails, arrivée,
 -- enclos de la poule, Grand Œuf, arches des bases, secrets). Marge de circulation autour de chaque élément.
@@ -13774,21 +14041,45 @@ DecorData.wired = {
 }
 
 -- Libellés des panneaux (sign_base est livré SANS lettrage : le texte est ajouté par le code), par chemin de Config.Map2.paths.
+-- REFONTE V3 : UN panneau par zone, à son entrée, jamais sur la place : les bases ont leur tableau, l'arène son arche, les territoires leur panneau de
+-- difficulté, le marché se voit depuis la place, le lac du Moulin a son ponton ; reste le château (embranchement de l'allée du Nord).
 DecorData.signLabels = {
-	B1 = "🏠 Base 1", B2 = "🏠 Base 2", B3 = "🏠 Base 3", B4 = "🏠 Base 4", B5 = "🏠 Base 5",
-	Castle = "🏰 Château", Arena = "⚔️ Arène", MillLake = "🎣 Lac du Moulin",
+	Castle = "🏰 Château",
 }
-DecorData.signPaths = { "B1", "B2", "B3", "B4", "B5", "Castle", "Arena", "MillLake" }
+DecorData.signPaths = { "Castle" }
 
 -- Ordre de pose = priorité sur le budget (les ancres d'abord : elles remplacent des éléments déjà là).
 DecorData.order = {
 	"hub_dome", "grand_oeuf", "arena_colosseum", "arena_gate",
-	"stall_a", "stall_b", "flag_banner", "lantern_post", "crate_stack", "barrel_pair", "hay_bale", "well_small", "bush_round", "sign_base",
-	"island_sakura", "lily_pad", "reeds",
-	"bench_park", "flowerbed", "well_roofed", "boulder_cluster", "rock_cluster_a", "rock_small",
+	-- REFONTE V3 : plus d'accessoires de marché en couronne de la place (étals décoratifs, drapeaux, lanternes, caisses, puits, buissons) ni de
+	-- décor au bord des chemins (bancs, massifs, tournesols, baies : cahier des références §5, rien à moins de 5 studs d'un chemin). Familles gardées
+	-- dans `families` (données des modèles), simplement plus posées.
+	"sign_base",
+	"lily_pad", "reeds", -- l'îlot de sakura n'est plus posé : le lac du Moulin (rayon 16) est trop petit
+	"grove_mixed", "grove_pine", "grove_sakura", "clearing", -- REFONTE V3 : bosquets avant les petits objets (carte compacte : ils ont besoin de place)
+	"well_roofed", "boulder_cluster", "rock_cluster_a", "rock_small",
 	"tree_dead", "stump_roots", "log_hollow",
-	"sunflower", "berry_bush", "fern", "grass_tuft", "mushroom",
-	"grove_mixed", "grove_pine", "grove_sakura", "clearing", "forest_border",
+	"fern", "grass_tuft", "mushroom",
+}
+
+-- REFONTE V3 : familles gardées dans `families` (données des modèles, identifiants) mais retirées de la pose. Chaque famille est soit dans `order`,
+-- soit ici, jamais les deux (tests/decor.luau).
+DecorData.retired = {
+	stall_a = "étals décoratifs : la place reste dégagée",
+	stall_b = "étals décoratifs : la place reste dégagée",
+	flag_banner = "drapeaux de la place : inutiles (retour du propriétaire)",
+	lantern_post = "lampadaires de la place : inutiles (retour du propriétaire)",
+	crate_stack = "accessoires de marché en couronne de la place",
+	barrel_pair = "accessoires de marché en couronne de la place",
+	hay_bale = "accessoires de marché en couronne de la place",
+	well_small = "accessoires de marché en couronne de la place",
+	bush_round = "accessoires de marché en couronne de la place",
+	island_sakura = "le lac du Moulin (rayon 16) est trop petit pour un îlot",
+	bench_park = "bord des chemins : rien à moins de 5 studs d'un chemin",
+	flowerbed = "bord des chemins : rien à moins de 5 studs d'un chemin",
+	sunflower = "bord des chemins : rien à moins de 5 studs d'un chemin",
+	berry_bush = "bord des chemins : rien à moins de 5 studs d'un chemin",
+	forest_border = "lisière de 45 studs : trop large pour la carte compacte (les forêts procédurales de Map2.forests la remplacent)",
 }
 
 local function rect(x0, x1, z0, z1)
@@ -13801,7 +14092,7 @@ DecorData.families = F
 ---------------------------------------------------------------- Lot 15 : ancres (superpositions d'éléments procéduraux, repli = l'élément procédural reste)
 -- Dôme du hall : 60 x 60 x 24,4 ramené à la largeur du hall (2 r + 2) et posé sur les 8 piliers (haut 15). Masque les gradins procéduraux HallDome / HallDomeTop.
 -- Lot 19 : nouveau dôme au bon gabarit (36 x 36 x 14,9, pivot = origine) ; l'ancien (60 x 60 x 24,4) reste le repli (prevId). Même règle de pose (largeur du hall + 2).
-F.hub_dome = { id = 97705602902379, prevId = 106786001814640, lot = 15, cap = 250, zone = "hall", y0 = 15, spanPad = 2, share = 0.25, hide = { "HallDome", "HallDomeTop" }, dims = { 60, 24.4, 60 } }
+F.hub_dome = { id = 97705602902379, prevId = 106786001814640, lot = 15, cap = 250, zone = "hall", y0 = 15, yFrac = 0.55, spanPad = 2, share = 0.25, hide = { "HallDome", "HallDomeTop" }, dims = { 60, 24.4, 60 } }
 -- Grand Œuf : 13,6 x 15,7 ; hauteur du Grand Œuf de la carte (Map2.bigEgg.h), posé sur la marche du monument (y 2,1) ; masque la Part GrandNid (lumière et étincelles restent).
 -- Lot 20 : nouveau Grand Œuf (socle à deux gradins, œuf de pierre claire, 6 runes séparées Runes_G1..G6 qui pulsent côté client : pulse) ; ancien en repli (prevId).
 F.grand_oeuf = { id = 105937533403248, prevId = 140225439366673, pulse = "Runes_G", lot = 15, cap = 150, zone = "bigEgg", y0 = 2.1, share = 0.15, hide = { "GrandNid" }, dims = { 13.6, 15.7, 13.6 } }
@@ -13827,39 +14118,39 @@ F.well_small = { id = 140033477297106, lot = 16, cap = 60, zone = "plazaRim", ri
 F.bush_round = { id = 75626376381000, lot = 16, cap = 12, tex = true, zone = "plazaRim", ring = { 28, 57 }, count = 3, height = 2.4, r = 1.8, gap = 3, share = 0.04, fb = { name = "bush" }, fbMax = 4 }
 -- Panneaux (livrés sans lettrage) : au premier point de chaque chemin hors de la place ; le libellé vient de `signLabels` (BillboardGui ajouté par le code).
 -- Lot 19 : nouveau panneau avec face plane `Planche` : libellé en SurfaceGui collé au bois (plaqueV2) ; ancien modèle sans lettrage en repli (BillboardGui).
-F.sign_base = { id = 132753655795882, prevId = 94092682688830, plaqueV2 = "Planche", lot = 16, cap = 30, tex = true, zone = "pathSign", signAfter = 66, count = 8, height = 4.5, r = 1.5, gap = 3, share = 0.04, fb = { name = "sign" }, fbMax = 8 }
+F.sign_base = { id = 132753655795882, prevId = 94092682688830, plaqueV2 = "Planche", lot = 16, cap = 30, tex = true, zone = "pathSign", signAfter = 66, count = 1, height = 4.5, r = 1.5, gap = 3, share = 0.04, fb = { name = "sign" }, fbMax = 1 }
 -- Îlot de sakura au centre de chaque lac, à l'opposé du ponton ; nénuphars sur l'eau, roseaux sur la rive de sable.
-F.island_sakura = { id = 77134124755209, lot = 17, cap = 220, zone = "lakeIsle", length = 16, r = 9, gap = 1, count = 2, y0 = 0.3, share = 0.12, fb = { name = "isle" }, fbMax = 2 }
-F.lily_pad = { id = 108143670859973, lot = 16, cap = 12, zone = "lakeWater", length = 1.6, r = 1.2, gap = 1.5, count = 14, y0 = 0.94, share = 0.04, fb = { name = "lily" }, fbMax = 14 }
-F.reeds = { id = 83409451845816, lot = 16, cap = 20, zone = "lakeShore", height = 4, r = 1.2, gap = 3, count = 14, y0 = 0.3, share = 0.05, fb = { name = "reeds" }, fbMax = 14 }
+F.island_sakura = { id = 77134124755209, lot = 17, cap = 220, zone = "lakeIsle", length = 16, r = 9, gap = 1, count = 1, y0 = 0.3, share = 0.12, fb = { name = "isle" }, fbMax = 1 }
+F.lily_pad = { id = 108143670859973, lot = 16, cap = 12, zone = "lakeWater", length = 1.6, r = 1.2, gap = 1.5, count = 5, y0 = 0.94, share = 0.04, fb = { name = "lily" }, fbMax = 6 }
+F.reeds = { id = 83409451845816, lot = 16, cap = 20, zone = "lakeShore", height = 4, r = 1.2, gap = 3, count = 6, y0 = 0.3, share = 0.05, fb = { name = "reeds" }, fbMax = 6 }
 
 ---------------------------------------------------------------- Lot 17 : décor de carte (nouvelles variétés)
 F.bench_park = { id = 111026022818017, lot = 17, cap = 30, tex = true, zone = "pathSide", pathMinPlaza = 72, step = 46, offset = 4, count = 6, height = 2.5, r = 2.2, gap = 4, share = 0.05, fb = { name = "bench" }, fbMax = 6 }
 F.flowerbed = { id = 101510385871814, lot = 17, cap = 30, tex = true, zone = "pathSide", pathMinPlaza = 70, step = 58, offset = 6, count = 6, height = 1.2, r = 2.6, gap = 3, share = 0.05, fb = { name = "flowerbed" }, fbMax = 6 }
-F.well_roofed = { id = 109171277598148, lot = 17, cap = 30, tex = true, zone = "region", region = rect(-330, 330, -215, 215), minPlaza = 85, count = 2, height = 8, r = 3.5, gap = 6, share = 0.06, fb = { name = "well" }, fbMax = 2 }
-F.boulder_cluster = { id = 95986431822172, lot = 17, cap = 15, tex = true, zone = "region", region = rect(-330, 330, -215, 215), minPlaza = 85, count = 5, length = 9, r = 5, gap = 4, share = 0.06, fb = { name = "rock" }, fbMax = 5 }
-F.tree_dead = { id = 132512193499331, lot = 17, cap = 60, tex = true, zone = "region", region = rect(150, 340, -250, -120), minPlaza = 95, count = 4, height = 9, r = 3, gap = 4, share = 0.06, fb = { name = "tree", trunk = { 84, 70, 60 }, shape = "none" }, fbMax = 4 }
-F.stump_roots = { id = 87227064315207, lot = 17, cap = 12, tex = true, zone = "region", region = rect(-340, 340, -240, 240), minPlaza = 95, count = 6, height = 2.2, r = 2.6, gap = 3, share = 0.04, fb = { name = "stump" }, fbMax = 6 }
-F.log_hollow = { id = 112003214612428, lot = 17, cap = 12, tex = true, zone = "region", region = rect(-340, 340, -240, 240), minPlaza = 95, count = 4, length = 6, r = 3.2, gap = 3, share = 0.04, fb = { name = "log" }, fbMax = 4 }
+F.well_roofed = { id = 109171277598148, lot = 17, cap = 30, tex = true, zone = "region", region = rect(-165, 165, -310, 165), minPlaza = 85, count = 2, height = 8, r = 3.5, gap = 6, share = 0.06, fb = { name = "well" }, fbMax = 2 }
+F.boulder_cluster = { id = 95986431822172, lot = 17, cap = 15, tex = true, zone = "region", region = rect(-165, 165, -310, 165), minPlaza = 85, count = 5, length = 9, r = 5, gap = 4, share = 0.06, fb = { name = "rock" }, fbMax = 5 }
+F.tree_dead = { id = 132512193499331, lot = 17, cap = 60, tex = true, zone = "region", region = rect(60, 168, -196, -150), minPlaza = 95, count = 4, height = 9, r = 3, gap = 4, share = 0.06, fb = { name = "tree", trunk = { 84, 70, 60 }, shape = "none" }, fbMax = 4 }
+F.stump_roots = { id = 87227064315207, lot = 17, cap = 12, tex = true, zone = "region", region = rect(-168, 168, -314, 168), minPlaza = 95, count = 6, height = 2.2, r = 2.6, gap = 3, share = 0.04, fb = { name = "stump" }, fbMax = 6 }
+F.log_hollow = { id = 112003214612428, lot = 17, cap = 12, tex = true, zone = "region", region = rect(-168, 168, -314, 168), minPlaza = 95, count = 4, length = 6, r = 3.2, gap = 3, share = 0.04, fb = { name = "log" }, fbMax = 4 }
 
 ---------------------------------------------------------------- Lot « modèles texturés » (pipeline DA, 2026-12-10) : `tex = true` = modèle texturé (`Nom__RRGGBB__cle`, Textures.lua)
 -- Les familles ci-dessus marquées `tex` ont reçu l'identifiant de la version texturée (même rôle, même zone). Les 4 arbres isolés du lot 17 (tree_wide,
 -- tree_autumn, tree_fork, tree_pine_tier, non texturés) sont remplacés par des BOSQUETS posés d'un bloc (pool « groves », budget propre).
 -- Plafonds de Parts : STYLE.md (rocher <= 15, plante <= 12, objet <= 30, arbre <= 60) ; bosquets = Parts mesurées (+ marge) ; dims = mesure FBX (X, Y, Z).
-F.rock_cluster_a = { id = 85900053186042, lot = 18, cap = 15, tex = true, zone = "region", region = rect(-330, 330, -215, 215), minPlaza = 85, count = 4, length = 7, r = 4, gap = 4, share = 0.02, fb = { name = "rock" }, fbMax = 4, dims = { 6.94, 3.04, 4.12 } }
-F.rock_small = { id = 99101393472055, lot = 18, cap = 15, tex = true, zone = "region", region = rect(-340, 340, -240, 240), minPlaza = 80, count = 6, length = 2.8, r = 1.8, gap = 3, share = 0.015, fb = { name = "rock" }, fbMax = 2, dims = { 2.81, 1.34, 1.79 } }
+F.rock_cluster_a = { id = 85900053186042, lot = 18, cap = 15, tex = true, zone = "region", region = rect(-165, 165, -310, 165), minPlaza = 85, count = 4, length = 7, r = 4, gap = 4, share = 0.02, fb = { name = "rock" }, fbMax = 4, dims = { 6.94, 3.04, 4.12 } }
+F.rock_small = { id = 99101393472055, lot = 18, cap = 15, tex = true, zone = "region", region = rect(-168, 168, -314, 168), minPlaza = 80, count = 6, length = 2.8, r = 1.8, gap = 3, share = 0.015, fb = { name = "rock" }, fbMax = 2, dims = { 2.81, 1.34, 1.79 } }
 -- végétation : bord des chemins (tournesols, baies) et clairières de la carte (fougères, touffes, champignons)
 F.sunflower = { id = 84046266858714, lot = 18, cap = 12, tex = true, zone = "pathSide", pathMinPlaza = 75, step = 52, offset = 5, count = 6, height = 2.5, r = 1.2, gap = 3, share = 0.07, fb = { name = "flowerbed" }, fbMax = 2, dims = { 1.93, 2.51, 1.49 } }
 F.berry_bush = { id = 136536086400440, lot = 18, cap = 12, tex = true, zone = "pathSide", pathMinPlaza = 80, step = 64, offset = 5.5, count = 6, height = 2, r = 2, gap = 3, share = 0.05, fb = { name = "bush" }, fbMax = 3, dims = { 3.71, 2.03, 2.79 } }
-F.fern = { id = 131435437129918, lot = 18, cap = 12, tex = true, zone = "region", region = rect(-340, 340, -240, 240), minPlaza = 90, count = 8, height = 1.45, r = 1.8, gap = 3, share = 0.06, fb = { name = "bush" }, fbMax = 2, dims = { 3.47, 1.45, 3.55 } }
-F.grass_tuft = { id = 75664114013607, lot = 18, cap = 12, tex = true, zone = "region", region = rect(-340, 340, -240, 240), minPlaza = 70, count = 10, height = 2.2, r = 1, gap = 3, share = 0.06, fb = { name = "bush" }, fbMax = 2, dims = { 1.72, 2.2, 1.3 } }
-F.mushroom = { id = 98444543085476, lot = 18, cap = 12, tex = true, zone = "region", region = rect(-340, 340, -240, 240), minPlaza = 90, count = 6, height = 1.55, r = 0.9, gap = 3, share = 0.05, fb = { name = "stump" }, fbMax = 2, dims = { 1.47, 1.55, 1.47 } }
+F.fern = { id = 131435437129918, lot = 18, cap = 12, tex = true, zone = "region", region = rect(-168, 168, -314, 168), minPlaza = 90, count = 8, height = 1.45, r = 1.8, gap = 3, share = 0.06, fb = { name = "bush" }, fbMax = 2, dims = { 3.47, 1.45, 3.55 } }
+F.grass_tuft = { id = 75664114013607, lot = 18, cap = 12, tex = true, zone = "region", region = rect(-168, 168, -314, 168), minPlaza = 70, count = 10, height = 2.2, r = 1, gap = 3, share = 0.06, fb = { name = "bush" }, fbMax = 2, dims = { 1.72, 2.2, 1.3 } }
+F.mushroom = { id = 98444543085476, lot = 18, cap = 12, tex = true, zone = "region", region = rect(-168, 168, -314, 168), minPlaza = 90, count = 6, height = 1.55, r = 0.9, gap = 3, share = 0.05, fb = { name = "stump" }, fbMax = 2, dims = { 1.47, 1.55, 1.47 } }
 -- bosquets : un modèle = plusieurs arbres + sous-bois (sol, fougères, rochers) ; échelle 1 (UV en studs), colliders PAR TRONC (Assets.trunkSpots)
-F.grove_mixed = { id = 78514954506080, lot = 18, cap = 160, tex = true, pool = "groves", zone = "region", region = rect(-320, 320, -205, 205), minPlaza = 110, count = 2, length = 26.3, r = 14, gap = 8, share = 0.4, fb = { name = "tree", trunk = { 110, 76, 46 }, leaf = { 84, 150, 70 }, shape = "ball" }, fbMax = 2, dims = { 26, 10.33, 26.32 } }
-F.grove_pine = { id = 119877418923038, lot = 18, cap = 80, tex = true, pool = "groves", zone = "region", region = rect(-320, 320, -205, -60), minPlaza = 110, count = 2, length = 26, r = 14, gap = 8, share = 0.18, fb = { name = "tree", trunk = { 92, 64, 40 }, leaf = { 40, 110, 72 }, shape = "cone" }, fbMax = 2, dims = { 26, 13.21, 26 } }
-F.grove_sakura = { id = 105141433628253, lot = 18, cap = 110, tex = true, pool = "groves", zone = "region", region = rect(-320, 320, -205, 205), minPlaza = 100, count = 1, length = 24, r = 13, gap = 8, share = 0.14, fb = { name = "tree", trunk = { 100, 70, 44 }, leaf = { 245, 169, 192 }, shape = "ball" }, fbMax = 1, dims = { 24, 9.25, 24 } }
-F.clearing = { id = 75260537370268, lot = 18, cap = 100, tex = true, pool = "groves", zone = "region", region = rect(-320, 320, -205, 205), minPlaza = 110, count = 1, length = 21.6, r = 11.5, gap = 8, share = 0.13, fb = { name = "tree", trunk = { 96, 68, 44 }, leaf = { 96, 160, 84 }, shape = "ball" }, fbMax = 1, dims = { 20, 10.26, 21.54 } }
-F.forest_border = { id = 131458531065484, lot = 18, cap = 170, tex = true, pool = "groves", zone = "region", region = rect(-300, 300, -200, 200), minPlaza = 120, count = 1, length = 45, r = 23, gap = 8, share = 0.22, fb = { name = "tree", trunk = { 92, 64, 40 }, leaf = { 62, 142, 68 }, shape = "ball" }, fbMax = 2, dims = { 45.05, 11.29, 14.98 } }
+F.grove_mixed = { id = 78514954506080, lot = 18, cap = 160, tex = true, pool = "groves", zone = "region", region = rect(-160, 160, -305, 160), minPlaza = 110, count = 1, length = 26.3, r = 14, gap = 8, share = 0.4, fb = { name = "tree", trunk = { 110, 76, 46 }, leaf = { 84, 150, 70 }, shape = "ball" }, fbMax = 2, dims = { 26, 10.33, 26.32 } }
+F.grove_pine = { id = 119877418923038, lot = 18, cap = 80, tex = true, pool = "groves", zone = "region", region = rect(-160, 160, -305, -60), minPlaza = 110, count = 1, length = 26, r = 14, gap = 8, share = 0.18, fb = { name = "tree", trunk = { 92, 64, 40 }, leaf = { 40, 110, 72 }, shape = "cone" }, fbMax = 2, dims = { 26, 13.21, 26 } }
+F.grove_sakura = { id = 105141433628253, lot = 18, cap = 110, tex = true, pool = "groves", zone = "region", region = rect(-160, 160, -305, 160), minPlaza = 100, count = 1, length = 24, r = 13, gap = 8, share = 0.14, fb = { name = "tree", trunk = { 100, 70, 44 }, leaf = { 245, 169, 192 }, shape = "ball" }, fbMax = 1, dims = { 24, 9.25, 24 } }
+F.clearing = { id = 75260537370268, lot = 18, cap = 100, tex = true, pool = "groves", zone = "region", region = rect(-160, 160, -305, 160), minPlaza = 110, count = 1, length = 21.6, r = 11.5, gap = 8, share = 0.13, fb = { name = "tree", trunk = { 96, 68, 44 }, leaf = { 96, 160, 84 }, shape = "ball" }, fbMax = 1, dims = { 20, 10.26, 21.54 } }
+F.forest_border = { id = 131458531065484, lot = 18, cap = 170, tex = true, pool = "groves", zone = "region", region = rect(-160, 160, -300, 160), minPlaza = 120, count = 1, length = 45, r = 23, gap = 8, share = 0.22, fb = { name = "tree", trunk = { 92, 64, 40 }, leaf = { 62, 142, 68 }, shape = "ball" }, fbMax = 2, dims = { 45.05, 11.29, 14.98 } }
 
 -- arche d'entrée de l'arène (agrandie à 24 x 18 : mission Monde, porte beaucoup plus lisible ; modèle de 16 x 12) : porte lisible posée sur le bord de l'arène côté entrée, décorative (aucun collider : accès inchangé) ;
 -- `Lanterne` en Neon (Config.Assets.neonParts) ; texte « ⚔️ ARÈNE » sur la pièce plane `Pancarte`
@@ -14198,6 +14489,58 @@ function HouseLayout.openAngle(hingeX, doorCX)
 		return math.pi / 2
 	end
 	return -math.pi / 2
+end
+
+-- LOT TAILLE (retour Studio « des pets à l'intérieur de la maison, ça fait bizarre ») : « Parc des pets » = aire délimitée (barrière basse, panneau)
+-- autour des emplacements HORS de la maison ; les emplacements DANS la maison (SlotPet du modèle, plancher) sont les « compagnons ». Aucune position
+-- d'emplacement ne change (sauvegarde et vols intacts) : seule la signalétique est ajoutée. pads = { [idx] = { x, z } } (repère de la base),
+-- floor = rectangle du plancher de la maison ({ x0, x1, z0, z1 }) ou nil, halfX / backZ = bords de la dalle. Retourne nil (moins de 2 emplacements
+-- dehors) ou { x0, x1, z0, z1, outside = { idx... }, inside = { idx... } } : rectangle à `margin` studs (défaut PARK_MARGIN) des emplacements du
+-- dehors, borné à la dalle et arrêté devant la façade ; nil aussi s'il ne peut pas les contenir sans entrer dans la maison. Pur, testé.
+HouseLayout.PARK_MARGIN = 4.4
+function HouseLayout.park(pads, floor, halfX, backZ, margin)
+	if type(pads) ~= "table" then
+		return nil
+	end
+	local m = isNum(margin) and margin or HouseLayout.PARK_MARGIN
+	local hx = isNum(halfX) and halfX or 26
+	local bz = isNum(backZ) and backZ or 28
+	local f = (type(floor) == "table" and isNum(floor.x0) and isNum(floor.x1) and isNum(floor.z0) and isNum(floor.z1)) and floor or nil
+	local out = { outside = {}, inside = {} }
+	local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
+	local idxs = {}
+	for idx in pairs(pads) do
+		if type(idx) == "number" then
+			idxs[#idxs + 1] = idx
+		end
+	end
+	table.sort(idxs)
+	for _, idx in ipairs(idxs) do
+		local p = pads[idx]
+		if type(p) == "table" and isNum(p.x) and isNum(p.z) then
+			if f and p.x >= f.x0 and p.x <= f.x1 and p.z >= f.z0 and p.z <= f.z1 then
+				out.inside[#out.inside + 1] = idx
+			else
+				out.outside[#out.outside + 1] = idx
+				x0, x1, z0, z1 = math.min(x0, p.x), math.max(x1, p.x), math.min(z0, p.z), math.max(z1, p.z)
+			end
+		end
+	end
+	if #out.outside < 2 then
+		return nil
+	end
+	out.x0, out.x1 = math.max(x0 - m, -hx + 0.5), math.min(x1 + m, hx - 0.5)
+	out.z0, out.z1 = math.max(z0 - m, -26 + 0.5), math.min(z1 + m, bz - 0.5)
+	if f and out.x1 > f.x0 and out.x0 < f.x1 and out.z1 > f.z0 and out.z0 < f.z1 then
+		out.z1 = f.z0 - 0.3 -- arrêté devant la façade
+		if out.z1 < z1 + 1 then
+			return nil -- un emplacement du dehors serait coupé (à côté de la maison) : pas de barrière, seulement le panneau
+		end
+	end
+	if out.x1 - out.x0 < 2 or out.z1 - out.z0 < 2 then
+		return nil
+	end
+	return out
 end
 
 return HouseLayout
@@ -16080,8 +16423,10 @@ SellersData.PROMPT = { hold = 0.15, distance = 9, requiresLineOfSight = false, a
 SellersData.SERVER_RANGE = 16
 SellersData.COOLDOWN = 0.8
 
--- Étiquette flottante lisible sur mobile : visible jusqu'à 60 studs, taille fixe en pixels.
-SellersData.BILLBOARD = { maxDistance = 60, width = 280, height = 132, offsetY = 3.4 }
+-- Étiquette flottante (refonte v3) : taille fixe EN STUDS (elle rapetisse avec la distance, jamais géante de loin), 2,5 studs de haut au plus,
+-- visible jusqu'à 40 studs, jamais au premier plan (AlwaysOnTop faux : elle ne passe plus par-dessus le décor ni les autres cartes).
+-- compact = hauteur (studs) de la carte réduite au titre (vendeurs qui ne sont pas le plus proche, voir LabelFocus.layout côté client).
+SellersData.BILLBOARD = { maxDistance = 40, width = 5.4, height = 2.5, compact = 0.9, offsetY = 3.4, studs = true }
 
 -- Les 8 vendeurs, dans l'ordre d'affichage des onglets de la boutique. `tab` = identifiant de l'onglet à ouvrir (= id de la catégorie) ;
 -- `asset` = id du modèle Blender (clé Config.Assets.models.hub.<key>) ; `keys` = achats (Config.PRODUCTS / Config.PASSES) de la catégorie ;
@@ -16620,6 +16965,10 @@ V.priceText = priceText
 
 V.LIST_FOOTER = "Chaque fiche montre le contenu exact avant l'achat ; Roblox confirme le prix avant tout paiement. Aucun achat ne donne de force en combat ni de protection contre le vol."
 V.EMPTY = "Rien à afficher ici pour l'instant."
+-- Refonte v3 : boutique Robux évidente. En-tête de l'onglet, et état « bientôt » d'une catégorie sans produit en vente (id manquant, saison pas commencée).
+V.ROBUX_HEAD = "R$  Boutique Robux"
+V.SOON_TITLE = "Bientôt disponible"
+V.SOON_DESC = "De nouveaux produits arrivent dans cette catégorie."
 
 -- Ligne de liste d'une offre (catégorie de la boutique).
 function V.listRow(o, info, ownedLabel)
@@ -18523,7 +18872,7 @@ BattleRewards.KINDS = { "coins", "xp", "egg", "speed", "effect" }
 BattleRewards.WEIGHTS = { coins = 30, xp = 25, egg = 15, speed = 15, effect = 15 }
 -- Multiplicateurs de valeur : première victoire de l'étage x2, victoire répétée x0,5, combat de PNJ x0,6 (D.5).
 BattleRewards.MODE_MUL = { first = 2, ["repeat"] = 0.5, npc = 0.6, normal = 1 }
-BattleRewards.COINS_MIN = 500
+BattleRewards.COINS_MIN = 100 -- 2026-12-13 : 500 -> 100 (carte « pièces » des premiers étages : Config.EARLY_ECONOMY)
 BattleRewards.COINS_SECONDS = 90 -- « revenus de 1,5 min »
 BattleRewards.MAX_FLOOR = 45
 -- Effets (boosts temporaires) : durée en secondes, non cumulables avec eux-mêmes (prolongent), plafond 30 min. `name` : libellé affiché.
@@ -20482,7 +20831,7 @@ local SHOTS = {
 		{ pos = { 12, 5, 8 }, look = { 0, 1, 0 }, toPos = { 6, 4, 6 }, dur = 3, text = "Maintiens le bouton devant un œuf, puis rapporte-le à ta base." },
 	},
 	gus = {
-		{ pos = { 0, 30, 52 }, look = { 0, 2, 0 }, toPos = { 0, 22, 38 }, dur = 3.4, text = "La ferme de Gus : son chien aboie fort mais ne mord pas." },
+		{ pos = { 0, 30, 52 }, look = { 0, 2, 0 }, toPos = { 0, 22, 38 }, dur = 3.4, text = "La ferme de Gus : si son chien t'attrape, retour à ta base (tu gardes ton œuf)." },
 		{ pos = { 22, 8, 20 }, look = { 0, 2, -4 }, toPos = { 12, 7, 14 }, dur = 3, text = "Plus tu fais éclore de raretés, plus ses œufs précieux deviennent chipables." },
 	},
 	mara = {
@@ -21270,7 +21619,13 @@ BattleLayout.SPEED_BUTTON = 52 -- largeur des boutons de vitesse et de saut (hau
 BattleLayout.QUEUE_W, BattleLayout.QUEUE_H = 104, 28
 BattleLayout.MAX_DOTS = 6 -- points d'état d'équipe par camp
 BattleLayout.CHARGE_MAX = 5
-BattleLayout.WIDE_MIN_WIDTH = 520 -- en dessous : disposition étroite (téléphone en portrait)
+BattleLayout.WIDE_MIN_WIDTH = 520 -- (historique) ; v3 : toute fenêtre en paysage (largeur > hauteur) prend la disposition large
+-- Refonte v3 « façon Pokémon » (audit/REFONTE_V3_REFERENCES.md §3) : panneau adverse en haut à GAUCHE (le pet adverse est en haut à droite), panneau du joueur en bas à
+-- DROITE juste au-dessus de la grille 2 x 2 des actions (le pet du joueur est en bas à gauche), une seule ligne de narration en bas à gauche.
+BattleLayout.TOP_RESERVE = 58 -- bande du haut réservée aux boutons natifs de Roblox (menu, discussion) quand la zone sûre ne la retire pas déjà
+BattleLayout.LOG_H = 48 -- bandeau de narration : une ligne d'état (12 px) + une ligne de message (16 px)
+BattleLayout.TEXT_MAX = { pc = 32, mobile = 22 } -- plafonds de taille de texte (px) ; aucun texte de combat au-delà
+BattleLayout.TEXT_COVER_MAX = 0.25 -- les panneaux de texte (2 cartes + narration) couvrent au plus 25 % de l'écran
 BattleLayout.DEFAULT_VIEWPORT = { w = 640, h = 360 }
 BattleLayout.MIN_VIEWPORT = { w = 240, h = 320 }
 
@@ -21348,27 +21703,27 @@ end
 -- Composition interne d'une carte de largeur w : retourne des rectangles RELATIFS à la carte.
 --   adversaire : ligne de contexte (étage / dresseur), ligne nom + niveau, barre de PV, points d'état.
 --   joueur : ligne nom + niveau, barre de PV, texte « PV » + points d'état à droite, pastilles de charge.
+-- v3 (panneaux de PV façon Pokémon, compacts) : ligne 1 = icône de type + nom + « Niv. N » ; ligne 2 = barre de PV colorée + points d'équipe à sa droite ;
+-- joueur seulement, ligne 3 = PV chiffrés « 260/260 » + pastilles de charge du spécial. Adversaire 52 px de haut, joueur 64 px (le contexte « Dresseur · étage »
+-- est dans le bandeau de narration, plus dans la carte).
+BattleLayout.DOT_STEP = 11 -- espacement des points d'équipe (8 px + 3 px)
+BattleLayout.PIP_STEP = 12 -- espacement des pastilles de charge (9 px + 3 px)
 function BattleLayout.cardInner(w, isMe)
 	local pad = 8
 	local iw = math.max(40, w - 2 * pad)
 	local out = { pad = pad }
+	local dotsW = BattleLayout.MAX_DOTS * BattleLayout.DOT_STEP
+	out.icon = rect(pad, 6, 20, 20)
+	out.name = rect(pad + 24, 6, iw - 24 - 58, 20)
+	out.level = rect(w - pad - 56, 6, 56, 20)
+	out.bar = rect(pad, 31, iw - dotsW - 6, 10)
+	out.dots = rect(w - pad - dotsW, 32, dotsW, 8)
 	if isMe then
-		out.h = 82
-		out.icon = rect(pad, 6, 22, 22)
-		out.name = rect(pad + 26, 6, iw - 26 - 62, 22)
-		out.level = rect(w - pad - 60, 6, 60, 22)
-		out.bar = rect(pad, 32, iw, 12)
-		out.hp = rect(pad, 47, iw - 90, 16)
-		out.dots = rect(w - pad - 84, 49, 84, 12)
-		out.pips = rect(pad, 66, iw, 10)
+		out.h = 64
+		out.hp = rect(pad, 44, iw - BattleLayout.CHARGE_MAX * BattleLayout.PIP_STEP - 8, 16)
+		out.pips = rect(w - pad - BattleLayout.CHARGE_MAX * BattleLayout.PIP_STEP, 48, BattleLayout.CHARGE_MAX * BattleLayout.PIP_STEP, 9)
 	else
-		out.h = 76
-		out.ctx = rect(pad, 4, iw, 14)
-		out.icon = rect(pad, 20, 22, 22)
-		out.name = rect(pad + 26, 20, iw - 26 - 62, 22)
-		out.level = rect(w - pad - 60, 20, 60, 22)
-		out.bar = rect(pad, 46, iw, 12)
-		out.dots = rect(pad, 62, iw, 10)
+		out.h = 52
 		out.pips = nil
 	end
 	return out
@@ -21389,57 +21744,90 @@ function BattleLayout.rects(vw, vh, safeIn)
 	local ax0, ay0 = sf.l + m, sf.t + m
 	local ax1, ay1 = vw - sf.r - m, vh - sf.b - m
 	local aw, ah = ax1 - ax0, ay1 - ay0
-	local wide = vw >= BattleLayout.WIDE_MIN_WIDTH and vw > vh
+	local wide = vw > vh -- v3 : tout paysage (même un petit téléphone 480 x 360) garde les cartes dans les coins opposés aux pets
 	local meI = BattleLayout.cardInner(100, true)
 	local foeI = BattleLayout.cardInner(100, false)
 	local out = { mode = wide and "wide" or "narrow", vw = vw, vh = vh, safe = sf, area = rect(ax0, ay0, aw, ah), actions = {} }
-	local bh = BattleLayout.MIN_TOUCH + 4 -- boutons de 48 px de haut
+	local small = math.min(vw, vh) < 500 -- téléphone : boutons de 48 px ; écran plus grand : 56 px (action importante)
+	local bh = small and BattleLayout.MIN_TOUCH + 4 or 56
+	local sbh = BattleLayout.MIN_TOUCH + 4 -- vitesse, « Passer », plateau : 48 px (tiennent dans le bandeau de narration)
+	local logH = BattleLayout.LOG_H
+	-- bande du haut : boutons natifs de Roblox (en haut à gauche) ; la zone sûre peut déjà l'avoir retirée
+	local top = ay0
+	if sf.t < BattleLayout.TOP_RESERVE then
+		top = math.max(ay0, BattleLayout.TOP_RESERVE)
+	end
+	out.small = small
+	local bw, gw, gh
 	if wide then
-		local cardW = math.floor(clamp(vw * 0.36, 200, 300))
-		local bw = math.floor(clamp(vw * 0.16, 88, 132))
-		local gw, gh = 2 * bw + gap, 2 * bh + gap
-		local logH = 56
+		local cardW = math.floor(clamp(vw * 0.3, 200, 300))
+		bw = math.floor(clamp(vw * 0.15, 96, 180)) -- 180 x 56 au bureau, >= 96 x 48 sur téléphone
+		gw, gh = 2 * bw + gap, 2 * bh + gap
 		out.cardW = cardW
-		out.foeCard = rect(ax1 - cardW, ay0, cardW, foeI.h)
 		out.fullLog = rect(ax0, ay1 - logH, aw - gw - gap, logH)
 		local gx, gy = ax1 - gw, ay1 - gh
-		out.log = out.fullLog
 		out.actions.attack = rect(gx, gy, bw, bh)
 		out.actions.special = rect(gx + bw + gap, gy, bw, bh)
 		out.actions.swap = rect(gx, gy + bh + gap, bw, bh)
 		out.actions.flee = rect(gx + bw + gap, gy + bh + gap, bw, bh)
-		out.meCard = rect(ax0, out.fullLog.y - gap - meI.h, cardW, meI.h)
-	else
-		local cardW = math.floor(clamp(aw * 0.7, 200, 260))
-		local bw = math.floor((aw - 3 * gap) / 4)
-		local logH = 60
+		out.foeCard = rect(ax0, top, cardW, foeI.h)
+		out.meCard = rect(ax1 - cardW, gy - gap - meI.h, cardW, meI.h)
+	else -- portrait : grille 2 x 2 sur toute la largeur, au-dessus de la narration ; carte du joueur à droite au-dessus de la grille
+		local cardW = math.floor(clamp(aw * 0.66, 200, 260))
+		bw = math.floor((aw - gap) / 2)
+		gw, gh = aw, 2 * bh + gap
 		out.cardW = cardW
-		out.foeCard = rect(ax1 - cardW, ay0, cardW, foeI.h)
 		out.fullLog = rect(ax0, ay1 - logH, aw, logH)
-		out.log = out.fullLog
-		local ay = out.fullLog.y - gap - bh
-		out.actions.attack = rect(ax0, ay, bw, bh)
-		out.actions.special = rect(ax0 + (bw + gap), ay, bw, bh)
-		out.actions.swap = rect(ax0 + 2 * (bw + gap), ay, bw, bh)
-		out.actions.flee = rect(ax0 + 3 * (bw + gap), ay, bw, bh)
-		out.meCard = rect(ax0, ay - gap - meI.h, cardW, meI.h)
+		local gy = out.fullLog.y - gap - gh
+		out.actions.attack = rect(ax0, gy, bw, bh)
+		out.actions.special = rect(ax0 + bw + gap, gy, aw - bw - gap, bh) -- la colonne de droite absorbe le pixel d'arrondi : grille collée au bord droit
+		out.actions.swap = rect(ax0, gy + bh + gap, bw, bh)
+		out.actions.flee = rect(ax0 + bw + gap, gy + bh + gap, aw - bw - gap, bh)
+		out.foeCard = rect(ax0, top, cardW, foeI.h)
+		out.meCard = rect(ax1 - cardW, gy - gap - meI.h, cardW, meI.h)
 	end
+	out.grid = rect(out.actions.attack.x, out.actions.attack.y, gw, gh)
 	-- plateau de réserve (3 boutons) : il remplace le journal tant qu'il est ouvert (le journal est alors masqué) ; jamais sur les cartes ni sur les boutons
 	local fl = out.fullLog
-	out.swapTray = rect(fl.x, fl.y + math.floor((fl.h - bh) / 2), fl.w, bh)
+	out.swapTray = rect(fl.x, fl.y + math.floor((fl.h - sbh) / 2), fl.w, sbh)
 	local sb = BattleLayout.SPEED_BUTTON
-	local by = fl.y + math.floor((fl.h - bh) / 2)
-	out.skip = rect(fl.x + fl.w - sb, by, sb, bh) -- « Passer l'animation » (visible dès le 2e combat vu)
-	out.speed = rect(fl.x + fl.w - 2 * sb - gap, by, sb, bh) -- vitesse 1x / 2x / 3x
+	local by = fl.y + math.floor((fl.h - sbh) / 2)
+	out.skip = rect(fl.x + fl.w - sb, by, sb, sbh) -- « Passer l'animation » (visible dès le 2e combat vu)
+	out.speed = rect(fl.x + fl.w - 2 * sb - gap, by, sb, sbh) -- vitesse 1x / 2x / 3x
 	out.log = rect(fl.x, fl.y, fl.w - 2 * sb - 2 * gap, fl.h)
-	out.queue = rect(out.foeCard.x + out.foeCard.w - BattleLayout.QUEUE_W, out.foeCard.y + out.foeCard.h + 4, BattleLayout.QUEUE_W, BattleLayout.QUEUE_H) -- ordre du tour : 3 pastilles sous la carte adverse
-	if wide then -- les cartes sont dans les coins : la scène occupe toute la hauteur utile (la carte du joueur peut mordre sur les 36 derniers pixels du socle)
-		out.stage = rect(0, ay0, vw, math.max(40, out.meCard.y + 36 - ay0))
+	-- ordre du tour : 3 pastilles sous la carte adverse (l'étiquette « Ordre ▸ » occupe les 62 px de gauche)
+	out.queue = rect(out.foeCard.x + 62, out.foeCard.y + out.foeCard.h + 4, BattleLayout.QUEUE_W, BattleLayout.QUEUE_H)
+	if wide then -- cartes dans les coins opposés aux pets : la scène occupe toute la hauteur au-dessus de la narration
+		out.stage = rect(0, ay0, vw, math.max(40, out.fullLog.y - ay0))
 	else -- cartes empilées : la scène occupe l'espace libre entre elles
-		local top = out.queue.y + out.queue.h + 4
-		out.stage = rect(0, top, vw, math.max(40, out.meCard.y - top))
+		local st = out.queue.y + out.queue.h + 4
+		out.stage = rect(0, st, vw, math.max(40, out.meCard.y - st))
 	end
 	return out
+end
+
+-- Part de l'écran couverte par les panneaux de TEXTE du combat (carte adverse, carte du joueur, narration) : jamais plus de TEXT_COVER_MAX (testé sur la matrice).
+function BattleLayout.textCoverage(R)
+	if type(R) ~= "table" or type(R.foeCard) ~= "table" or not isNum(R.vw) or not isNum(R.vh) or R.vw <= 0 or R.vh <= 0 then
+		return 0
+	end
+	local a = 0
+	for _, r in ipairs({ R.foeCard, R.meCard, R.fullLog or R.log }) do
+		a = a + r.w * r.h
+	end
+	return a / (R.vw * R.vh)
+end
+
+-- Taille de texte (px) d'un rôle, plafonnée : TEXT_MAX.pc (32) au bureau, TEXT_MAX.mobile (22) sur téléphone. Rôles : name (nom du pet), level, hp, button, log, status,
+-- popup (dégâts), message (efficacité), title. Rôle inconnu : corps (14 / 16).
+BattleLayout.TEXT_ROLES = {
+	name = { 16, 18 }, level = { 13, 14 }, hp = { 14, 16 }, button = { 16, 18 }, log = { 16, 18 }, status = { 12, 13 }, popup = { 18, 20 }, message = { 14, 16 }, title = { 20, 28 },
+}
+function BattleLayout.textSize(role, small)
+	local t = BattleLayout.TEXT_ROLES[role] or { 14, 16 }
+	local v = small == true and t[1] or t[2]
+	local cap = small == true and BattleLayout.TEXT_MAX.mobile or BattleLayout.TEXT_MAX.pc
+	return math.min(v, cap)
 end
 
 -- Rectangle en fractions de la fenêtre : { sx, sy, sw, sh } (pour les positions et tailles en échelle).
@@ -21502,43 +21890,163 @@ function BattleLayout.palette(ground)
 	return BattleLayout.PALETTE[ground] or BattleLayout.PALETTE.grass
 end
 
--- Scène : socles (rayon `pedestal`), caméra fixe en léger angle (16°), champ de vision vertical 40°. La distance de la caméra est calculée pour que les deux
--- socles et leurs créatures tiennent dans la zone libre (`stage` de rects) ; la cible est décalée pour que cette zone soit le centre visuel. Coordonnées en studs.
+-- Projection sténopé (pure) d'un point du monde { x, y, z } par la caméra de la scène `sc` (eye, target, fov vertical) : abscisse et ordonnée écran en pixels,
+-- profondeur (> 0 devant la caméra). Même convention que CFrame.lookAt (droite = avant x haut du monde).
+function BattleLayout.project(sc, vw, vh, p)
+	local fx, fy, fz = sc.target.x - sc.eye.x, sc.target.y - sc.eye.y, sc.target.z - sc.eye.z
+	local fl = math.sqrt(fx * fx + fy * fy + fz * fz)
+	if fl < 1e-9 then
+		return 0, 0, 0
+	end
+	fx, fy, fz = fx / fl, fy / fl, fz / fl
+	local rx, rz = -fz, fx
+	local rl = math.sqrt(rx * rx + rz * rz)
+	if rl < 1e-9 then
+		return 0, 0, 0
+	end
+	rx, rz = rx / rl, rz / rl
+	local ux, uy, uz = -rz * fy, rz * fx - rx * fz, rx * fy
+	local ul = math.sqrt(ux * ux + uy * uy + uz * uz)
+	ux, uy, uz = ux / ul, uy / ul, uz / ul
+	local vx, vy, vz = p.x - sc.eye.x, p.y - sc.eye.y, p.z - sc.eye.z
+	local z = vx * fx + vy * fy + vz * fz
+	local x = vx * rx + vz * rz
+	local y = vx * ux + vy * uy + vz * uz
+	if z <= 1e-6 then
+		return -1e6, -1e6, z
+	end
+	local th = math.tan(math.rad(sc.fov / 2))
+	return (x / (z * th * (vw / vh)) + 1) / 2 * vw, (1 - y / (z * th)) / 2 * vh, z
+end
+
+-- v3 « façon Pokémon » : caméra fixe de 3/4, décalée de YAW degrés vers le pet du joueur (on voit son pet de 3/4 dos, l'adversaire de 3/4 face), élévation
+-- ELEVATION, champ de vision FOV. PET_TOP = hauteur au-dessus du sol prise en compte pour le cadrage (socle 0,9 + pet de combat MODEL_MAX_H).
+BattleLayout.CAMERA = { fov = 40, elevation = 15, yawWide = 22, yawNarrow = 8, petTop = 5 }
+-- Taille apparente maximale d'un pet (fraction de la hauteur d'écran, du socle au sommet d'un pet de MODEL_MAX_H) : joueur au premier plan 30 %, adversaire 22 %.
+BattleLayout.PET_SCREEN = { me = 0.3, foe = 0.22 }
+
+local function placeCam(sc, d, tx, ty, tz)
+	local el, yaw = math.rad(sc.elevation), math.rad(sc.yaw)
+	local hz = d * math.cos(el)
+	sc.target = vec(tx, ty, tz)
+	sc.eye = vec(tx - math.sin(yaw) * hz, ty + d * math.sin(el), tz + math.cos(yaw) * hz)
+	sc.distance = d
+end
+
+local function inRect(x, y, r)
+	return x > r.x and x < r.x + r.w and y > r.y and y < r.y + r.h
+end
+
+-- Cadre la caméra à la distance d : recentre la cible (4 passes) pour que la boîte englobante des deux pets soit au centre de la zone libre, puis dit si tout tient
+-- (socles et sommets des pets dans la zone libre à 4 px près, centre de chaque pet hors des cartes et de la grille d'actions).
+local function frameAt(sc, r, d)
+	local vw, vh = r.vw, r.vh
+	local th = math.tan(math.rad(sc.fov / 2))
+	local yaw = math.rad(sc.yaw)
+	local box = { x = r.area.x, y = r.stage.y, w = r.area.w, h = r.stage.h }
+	local pts = {}
+	for _, P in ipairs({ sc.me, sc.foe }) do
+		local p = sc.pedestal
+		pts[#pts + 1] = vec(P.x - p, 0, P.z)
+		pts[#pts + 1] = vec(P.x + p, 0, P.z)
+		pts[#pts + 1] = vec(P.x, 0, P.z - p)
+		pts[#pts + 1] = vec(P.x, 0, P.z + p)
+		pts[#pts + 1] = vec(P.x - 1.6, sc.petTop, P.z)
+		pts[#pts + 1] = vec(P.x + 1.6, sc.petTop, P.z)
+	end
+	local tx, ty, tz = 0, sc.center.y, 0
+	local x0, y0, x1, y1, bad
+	for _ = 1, 4 do
+		placeCam(sc, d, tx, ty, tz)
+		x0, y0, x1, y1, bad = 1e9, 1e9, -1e9, -1e9, false
+		for _, q in ipairs(pts) do
+			local px, py, pz = BattleLayout.project(sc, vw, vh, q)
+			if pz <= 0.5 then
+				bad = true
+			end
+			x0, y0, x1, y1 = math.min(x0, px), math.min(y0, py), math.max(x1, px), math.max(y1, py)
+		end
+		if bad then
+			return false
+		end
+		local dx = (x0 + x1) / 2 - (box.x + box.w / 2)
+		local dy = (y0 + y1) / 2 - (box.y + box.h / 2)
+		local wx = dx / vw * 2 * d * th * (vw / vh)
+		tx, tz = tx + math.cos(yaw) * wx, tz + math.sin(yaw) * wx
+		ty = ty - dy / vh * 2 * d * th
+	end
+	placeCam(sc, d, tx, ty, tz)
+	x0, y0, x1, y1 = 1e9, 1e9, -1e9, -1e9
+	for _, q in ipairs(pts) do
+		local px, py = BattleLayout.project(sc, vw, vh, q)
+		x0, y0, x1, y1 = math.min(x0, px), math.min(y0, py), math.max(x1, px), math.max(y1, py)
+	end
+	local m = 4
+	if x0 < box.x + m or x1 > box.x + box.w - m or y0 < box.y + m or y1 > box.y + box.h - m then
+		return false
+	end
+	for side, P in ipairs({ sc.me, sc.foe }) do
+		local _, yTop = BattleLayout.project(sc, vw, vh, vec(P.x, sc.petTop, P.z))
+		local _, yFoot = BattleLayout.project(sc, vw, vh, vec(P.x, 0.9, P.z))
+		if (yFoot - yTop) > vh * (side == 1 and BattleLayout.PET_SCREEN.me or BattleLayout.PET_SCREEN.foe) then -- jamais un pet géant : au plus 30 % / 22 % de la hauteur
+			return false
+		end
+		local cx, cy = BattleLayout.project(sc, vw, vh, vec(P.x, sc.petTop / 2, P.z))
+		if inRect(cx, cy, r.foeCard) or inRect(cx, cy, r.meCard) or inRect(cx, cy, r.grid) then
+			return false
+		end
+		if side == 1 and r.mode == "wide" and cx > vw / 2 then
+			return false
+		end
+	end
+	return true
+end
+
+-- Scène : socles (rayon `pedestal`) face à face à ~14 studs, caméra fixe de 3/4 (CAMERA). La distance est la PLUS PETITE qui fait tenir les deux socles et leurs pets
+-- dans la zone libre (`stage` de rects) sans qu'un pet soit caché par une carte : les pets sont aussi grands que possible, jamais coupés. Recherche dichotomique
+-- (déterministe, ~60 projections par passe) puis repli linéaire. Coordonnées en studs.
 function BattleLayout.scene(vw, vh, safeIn, ground)
 	local r = BattleLayout.rects(vw, vh, safeIn)
 	local narrow = r.mode == "narrow"
-	local sc = { ground = ground == "sand" and "sand" or "grass", fov = 40, pedestal = 3.2, elevation = 16 }
-	local spread, depth = narrow and 5 or 6.5, narrow and 4 or 3
+	local C = BattleLayout.CAMERA
+	local sc = { ground = ground == "sand" and "sand" or "grass", fov = C.fov, pedestal = 3.2, elevation = C.elevation, yaw = narrow and C.yawNarrow or C.yawWide, petTop = C.petTop }
+	local spread, depth = narrow and 4.5 or 6.5, narrow and 4 or 2
 	sc.me = vec(-spread, 0, depth)
 	sc.foe = vec(spread, 0, -depth)
-	sc.center = vec(0, 2.5, 0)
-	local tanHalf = math.tan(math.rad(sc.fov / 2))
-	local aspect = r.vw / r.vh
-	local needX = spread + sc.pedestal + 2
-	local fitW = narrow and 1 or 0.62 -- largeur écran utilisable par les créatures (les cartes occupent les coins en disposition large)
-	local dH = needX / (tanHalf * aspect * fitW)
-	local stageFrac = r.stage.h / r.vh
-	local dV = 6.5 / (tanHalf * math.max(0.15, stageFrac))
-	local d = clamp(math.max(dH, dV), 20, 120)
-	local el = math.rad(sc.elevation)
-	local cy = (r.stage.y + r.stage.h / 2) / r.vh -- ordonnée écran voulue pour le centre de la scène (0 = haut)
-	local halfH = d * tanHalf
-	local up = (cy - 0.5) * 2 * halfH -- cible au-dessus du centre de la scène si la zone libre est sous le milieu de l'écran
-	sc.target = vec(0, sc.center.y + up, 0)
-	sc.eye = vec(0, sc.target.y + d * math.sin(el), d * math.cos(el))
-	sc.distance = d
+	sc.center = vec(0, 2, 0)
+	local lo, hi = 10, 120
+	if not frameAt(sc, r, hi) then
+		frameAt(sc, r, hi)
+	else
+		for _ = 1, 16 do
+			local mid = (lo + hi) / 2
+			if frameAt(sc, r, mid) then
+				hi = mid
+			else
+				lo = mid
+			end
+		end
+		local d = hi
+		while d < 120 and not frameAt(sc, r, d) do
+			d = d + 1
+		end
+		if not frameAt(sc, r, d) then
+			frameAt(sc, r, 120)
+		end
+	end
+	sc.distance = clamp(sc.distance, 10, 120)
 	sc.stage = r.stage
 	return sc
 end
 
--- Point de l'écran (pixels, approximation pour les effets lorsque la caméra ne sait pas projeter) au-dessus de chaque socle : 1 = joueur, 2 = adversaire.
+-- Point de l'écran (pixels) au-dessus de chaque pet : 1 = joueur, 2 = adversaire. Projection pure de la caméra calculée (repli quand la caméra de la scène ne sait pas
+-- projeter).
 function BattleLayout.anchor(side, vw, vh, safeIn)
-	local r = BattleLayout.rects(vw, vh, safeIn)
-	local st = r.stage
-	if side == 1 then
-		return { x = st.x + st.w * 0.3, y = st.y + st.h * 0.62 }
-	end
-	return { x = st.x + st.w * 0.7, y = st.y + st.h * 0.4 }
+	local sc = BattleLayout.scene(vw, vh, safeIn, "grass")
+	local P = side == 1 and sc.me or sc.foe
+	local w, h = BattleLayout.viewport(vw, vh)
+	local x, y = BattleLayout.project(sc, w, h, vec(P.x, sc.petTop * 0.7, P.z))
+	return { x = x, y = y }
 end
 
 ---------------------------------------------------------------- textes, couleurs, états
@@ -21903,14 +22411,22 @@ end
 
 -- Rectangles des `n` pastilles (au plus MAX_PILLS) d'un camp : camp 2 (adversaire) sous l'ordre du tour, alignées à droite sous la carte ; camp 1 (joueur) au-dessus de
 -- sa carte, alignées à gauche. `R` = BattleLayout.rects(...). Chaque rectangle fait PILL_W x PILL_H (>= 44 px de haut) et sert aussi de zone tactile.
-function BattleLayout.pillRects(side, R, n)
+-- `variant` (facultatif, 1 par défaut) : 2 = rangée à côté de la carte (à droite de la carte adverse, à gauche de la carte du joueur), repli des petits écrans
+-- où la place au-dessus / au-dessous de la carte est prise.
+function BattleLayout.pillRects(side, R, n, variant)
 	local count = clamp(int(n, 0), 0, BattleLayout.MAX_PILLS)
 	local W, H, G = BattleLayout.PILL_W, BattleLayout.PILL_H, BattleLayout.PILL_GAP
 	local out = {}
 	for i = 1, count do
 		if side == 2 then
-			local right = R.foeCard.x + R.foeCard.w
-			out[i] = rect(right - i * W - (i - 1) * G, R.queue.y + R.queue.h + G, W, H)
+			if variant == 2 then
+				out[i] = rect(R.foeCard.x + R.foeCard.w + G + (i - 1) * (W + G), R.foeCard.y, W, H)
+			else
+				local right = R.foeCard.x + R.foeCard.w
+				out[i] = rect(right - i * W - (i - 1) * G, R.queue.y + R.queue.h + G, W, H)
+			end
+		elseif variant == 2 then
+			out[i] = rect(R.meCard.x - i * (W + G), R.meCard.y + R.meCard.h - H, W, H)
 		else
 			out[i] = rect(R.meCard.x + (i - 1) * (W + G), R.meCard.y - G - H, W, H)
 		end
@@ -21945,13 +22461,19 @@ function BattleLayout.pillLayout(R, nFoe, nMe)
 	end
 	for _, side in ipairs({ 2, 1 }) do
 		local n = clamp(int(side == 2 and nFoe or nMe, 0), 0, BattleLayout.MAX_PILLS)
-		local all = BattleLayout.pillRects(side, R, BattleLayout.MAX_PILLS)
-		local cap = 0
-		for i = 1, BattleLayout.MAX_PILLS do
-			if free(all[i]) then
-				cap = i
-			else
-				break
+		local all, cap = nil, -1
+		for variant = 1, 2 do -- garde la variante qui offre le plus de place (la première en cas d'égalité)
+			local cand = BattleLayout.pillRects(side, R, BattleLayout.MAX_PILLS, variant)
+			local c = 0
+			for i = 1, BattleLayout.MAX_PILLS do
+				if free(cand[i]) then
+					c = i
+				else
+					break
+				end
+			end
+			if c > cap then
+				all, cap = cand, c
 			end
 		end
 		local shown = math.min(n, cap)
@@ -22220,8 +22742,8 @@ BattleLayout.MAX_POPUPS = 6
 BattleLayout.MODEL_MAX_INSTANCES = 48 -- instances d'un modèle cloné (Model + 40 Parts + quelques maillages)
 BattleLayout.MODEL_RESERVE = BattleLayout.MAX_POPUPS * BattleLayout.COST.popup + BattleLayout.COST.swapPanel + BattleLayout.MAX_DOTS * BattleLayout.COST.swapRow + BattleLayout.COST.tip + BattleLayout.COST.flash
 BattleLayout.MODEL_K = 3 / 1.7 -- hauteur de combat = hauteur au monde (Config.petTargetHeight) x MODEL_K : un pet Commun « Normal » mesure 3 studs, comme la créature procédurale
-BattleLayout.MODEL_MIN_H = 2.2
-BattleLayout.MODEL_MAX_H = 4.5 -- jamais plus large que le socle
+BattleLayout.MODEL_MIN_H = 2.4
+BattleLayout.MODEL_MAX_H = 4.0 -- v3 : écart de taille apparente réduit (2,4 à 4 studs) ; jamais plus haut que le cadrage de la caméra (CAMERA.petTop)
 
 -- Vrai si un modèle de `n` instances peut être posé : n valide, n <= MODEL_MAX_INSTANCES et used + n + MODEL_RESERVE <= cap.
 function BattleLayout.modelFits(n, used, cap)
@@ -22363,6 +22885,234 @@ function BattleLayout.mobSpot(sc)
 	end
 	local p = isNum(sc.pedestal) and sc.pedestal or 3.2
 	return { x = sc.foe.x - p * 0.9, z = sc.foe.z - p * 2.6, lookX = sc.me.x, lookZ = sc.me.z }
+end
+
+---------------------------------------------------------------- v3 : proportions des pets en combat (même taille apparente raisonnable pour tous)
+
+-- Emprise au sol maximale d'un pet en combat (studs) : le diamètre du socle (6,4) moins une marge. S'applique APRÈS modelSpanCap (règle commune « 3 x la hauteur »).
+BattleLayout.MODEL_SPAN_MAX = 6
+function BattleLayout.battleSpanCap(f, sx, sz)
+	if not isNum(f) or f <= 0 then
+		return nil
+	end
+	local span = math.max(isNum(sx) and sx or 0, isNum(sz) and sz or 0)
+	if span > 0 and span * f > BattleLayout.MODEL_SPAN_MAX then
+		return BattleLayout.MODEL_SPAN_MAX / span
+	end
+	return f
+end
+
+-- Échelle de la créature procédurale (repli sans modèle) : la taille du pet (Config.SIZES, 0,8 à 1,4 au monde) est resserrée à 0,9 à 1,15 en combat.
+BattleLayout.PUPPET_SCALE = { min = 0.9, max = 1.15 }
+function BattleLayout.puppetScale(s)
+	local v = isNum(s) and s or 1
+	return clamp(v, BattleLayout.PUPPET_SCALE.min, BattleLayout.PUPPET_SCALE.max)
+end
+
+---------------------------------------------------------------- v3 : narration (une ligne, machine à écrire) et fin de combat sobre
+
+-- Dernière ligne non vide d'une liste (ou le texte lui-même) : la narration n'affiche qu'UNE ligne à la fois.
+function BattleLayout.lastLine(lines)
+	if type(lines) == "string" then
+		return lines
+	end
+	if type(lines) ~= "table" then
+		return ""
+	end
+	for i = #lines, 1, -1 do
+		if type(lines[i]) == "string" and lines[i] ~= "" then
+			return lines[i]
+		end
+	end
+	return ""
+end
+
+-- Effet machine à écrire : positions de coupure (octets) d'un texte UTF-8, une par caractère (jamais au milieu d'un caractère accentué ou d'un emoji),
+-- au plus TYPE_MAX_STEPS étapes (les textes longs avancent par paquets). La dernière position est toujours la longueur du texte.
+BattleLayout.TYPE_STEP = 0.018 -- secondes par étape
+BattleLayout.TYPE_MAX_STEPS = 30 -- donc au plus ~0,55 s pour une ligne entière
+function BattleLayout.typeCuts(text)
+	local t = type(text) == "string" and text or ""
+	local n = #t
+	local starts = {}
+	local i = 1
+	while i <= n do
+		local b = string.byte(t, i)
+		local len = 1
+		if b >= 240 then
+			len = 4
+		elseif b >= 224 then
+			len = 3
+		elseif b >= 192 then
+			len = 2
+		end
+		i = i + len
+		starts[#starts + 1] = math.min(n, i - 1)
+	end
+	local cuts = {}
+	local count = #starts
+	if count == 0 then
+		return cuts
+	end
+	local steps = math.min(count, BattleLayout.TYPE_MAX_STEPS)
+	for k = 1, steps do
+		local idx = math.max(1, math.floor(k * count / steps + 0.5))
+		cuts[#cuts + 1] = starts[idx]
+	end
+	cuts[#cuts] = n
+	return cuts
+end
+
+-- Fin de combat sobre : au plus 3 lignes (titre « Victoire » / « Défaite », puis les récompenses regroupées sur 2 lignes séparées par « · »). Lignes vides ignorées.
+function BattleLayout.endSummary(lines)
+	local list = {}
+	for _, l in ipairs(type(lines) == "table" and lines or {}) do
+		if type(l) == "string" and l ~= "" then
+			list[#list + 1] = l
+		end
+	end
+	if #list <= 3 then
+		return list
+	end
+	local rest = #list - 1
+	local half = math.ceil(rest / 2)
+	local a, b = {}, {}
+	for i = 2, #list do
+		if i - 1 <= half then
+			a[#a + 1] = list[i]
+		else
+			b[#b + 1] = list[i]
+		end
+	end
+	return { list[1], table.concat(a, " · "), table.concat(b, " · ") }
+end
+
+---------------------------------------------------------------- v3 : écran de choix d'équipe (3 emplacements, cartes de pets, Auto, Combattre)
+
+BattleLayout.TEAM_SIZE = 3
+BattleLayout.NAME_MAX = 10 -- nom court sur les cartes (caractères)
+
+-- Nom court : au plus `max` caractères (UTF-8), « … » si coupé.
+function BattleLayout.shortName(name, max)
+	local s = type(name) == "string" and name or "?"
+	local m = isNum(max) and math.max(2, math.floor(max)) or BattleLayout.NAME_MAX
+	local cuts = {}
+	local i, n = 1, #s
+	while i <= n do
+		local b = string.byte(s, i)
+		local len = (b >= 240 and 4) or (b >= 224 and 3) or (b >= 192 and 2) or 1
+		i = i + len
+		cuts[#cuts + 1] = i - 1
+	end
+	if #cuts <= m then
+		return s
+	end
+	return string.sub(s, 1, cuts[m - 1]) .. "…"
+end
+
+-- Cartes de l'écran d'équipe, triées par puissance décroissante (à égalité : emplacement croissant). opts = { Config, Battle, team = { emplacements choisis } }.
+-- slots = état client (st.slots : { k = "p", p, s, m, x }). Puissance = Battle.power de l'unité de combat (même calcul que le serveur : Battle.unit) ; niveau idem.
+-- Chaque carte : { slot, p, name, icon, level, power, selected, pick = rang dans l'équipe ou nil }.
+function BattleLayout.teamCards(slots, opts)
+	local o = type(opts) == "table" and opts or {}
+	local Config, Battle = o.Config, o.Battle
+	local team = type(o.team) == "table" and o.team or {}
+	local rank = {}
+	for k, v in ipairs(team) do
+		rank[v] = k
+	end
+	local out = {}
+	if type(slots) ~= "table" or type(Config) ~= "table" or type(Config.PETS) ~= "table" then
+		return out
+	end
+	local maxSlot = isNum(o.max) and o.max or 200
+	for i = 1, maxSlot do
+		local sl = slots[i]
+		if type(sl) == "table" and sl.k == "p" and Config.PETS[sl.p] then
+			local def = Config.PETS[sl.p]
+			local level, power = 1, 0
+			if type(Battle) == "table" and type(Battle.unit) == "function" then
+				local ok, u = pcall(Battle.unit, Config, sl)
+				if ok and type(u) == "table" then
+					level = int(u.level, 1)
+					if type(Battle.power) == "function" then
+						local okP, pw = pcall(Battle.power, u)
+						power = (okP and isNum(pw)) and math.floor(pw) or 0
+					end
+				end
+			end
+			local typ = type(Battle) == "table" and type(Battle.SPECIES_TYPE) == "table" and Battle.SPECIES_TYPE[sl.p] or nil
+			local icon = type(Battle) == "table" and type(Battle.TYPE_EMOJI) == "table" and typ and Battle.TYPE_EMOJI[typ] or ""
+			out[#out + 1] = { slot = i, p = sl.p, name = BattleLayout.shortName(def.name), fullName = def.name, icon = icon or "", type = typ, level = level, power = power,
+				selected = rank[i] ~= nil, pick = rank[i] }
+		end
+	end
+	table.sort(out, function(a, b)
+		if a.power ~= b.power then
+			return a.power > b.power
+		end
+		return a.slot < b.slot
+	end)
+	return out
+end
+
+-- Meilleure équipe (bouton « Auto ») : les `size` cartes les plus puissantes (emplacements, ordre de puissance décroissante).
+function BattleLayout.autoTeam(cards, size)
+	local n = isNum(size) and clamp(math.floor(size), 1, 6) or BattleLayout.TEAM_SIZE
+	local out = {}
+	for _, c in ipairs(type(cards) == "table" and cards or {}) do
+		if #out >= n then
+			break
+		end
+		if type(c) == "table" and isNum(c.slot) then
+			out[#out + 1] = c.slot
+		end
+	end
+	return out
+end
+
+-- Bouton « Combattre » : actif seulement si l'équipe compte au moins un pet ; sinon message d'aide (et rien n'est envoyé).
+function BattleLayout.fightState(team, nCards)
+	local n = type(team) == "table" and #team or 0
+	if n >= 1 then
+		return { enabled = true, help = n < BattleLayout.TEAM_SIZE and ("Équipe : " .. n .. "/" .. BattleLayout.TEAM_SIZE .. " · touche une carte pour ajouter") or ("Équipe complète (" .. n .. "/" .. BattleLayout.TEAM_SIZE .. ")") }
+	end
+	if isNum(nCards) and nCards < 1 then
+		return { enabled = false, help = "Fais d'abord éclore un pet !" }
+	end
+	return { enabled = false, help = "Choisis au moins 1 pet (touche une carte ou « Auto »)" }
+end
+
+-- Disposition de l'écran d'équipe dans un cadre w x h (pixels, relatif au cadre) : 3 emplacements + « Auto » en haut, liste des cartes au milieu, aide, puis
+-- rangée du bas (étage ‹ › et « Combattre »), rangée au-dessus (Défense, Classé). Tous les boutons >= 44 px, aucun chevauchement (testé).
+-- Retourne { slots = { r1, r2, r3 }, auto, list, help, prev, floor, next, fight, defense, ranked, cols, cardW, cardH }.
+function BattleLayout.teamRects(w, h)
+	local W = isNum(w) and math.max(240, math.floor(w)) or 340
+	local H = isNum(h) and math.max(228, math.floor(h)) or 300
+	local g, bh = BattleLayout.GAP, BattleLayout.MIN_TOUCH
+	local out = {}
+	local autoW = 64
+	local slotH = 56
+	local sw = math.floor((W - autoW - 3 * g) / 3)
+	out.slots = {}
+	for i = 1, 3 do
+		out.slots[i] = rect((i - 1) * (sw + g), 0, sw, slotH)
+	end
+	out.auto = rect(W - autoW, 0, autoW, slotH)
+	out.prev = rect(0, H - bh, bh, bh)
+	out.floor = rect(bh + 2, H - bh, 84, bh)
+	out.next = rect(bh + 88, H - bh, bh, bh)
+	local fx = bh * 2 + 88 + g
+	out.fight = rect(fx, H - bh, W - fx, bh)
+	out.defense = rect(0, H - 2 * bh - g, math.floor((W - g) / 2), bh)
+	out.ranked = rect(out.defense.w + g, H - 2 * bh - g, W - out.defense.w - g, bh)
+	out.help = rect(0, out.defense.y - g - 16, W, 16)
+	local ly = slotH + g
+	out.list = rect(0, ly, W, math.max(bh, out.help.y - g - ly))
+	out.cols = W >= 440 and 4 or 3
+	out.cardW = math.floor((W - 12 - (out.cols - 1) * g) / out.cols) -- 12 px : barre de défilement
+	out.cardH = 48
+	return out
 end
 
 return BattleLayout
@@ -22712,8 +23462,8 @@ function Graphics.groundPlan(Config, P, planItems)
 	local segs, totalLen = {}, 0
 	for _, p in ipairs(M2.paths) do
 		if (p.y or 0) == 0 then
-			local paved = p.kind ~= "dirt"
-			local half = paved and M2.pathHalf or M2.dirtHalf
+			local paved = p.kind ~= "minor"
+			local half = paved and M2.pathHalf or M2.minorHalf
 			for k = 1, #p.pts - 1 do
 				local ax, az, bx, bz = p.pts[k][1], p.pts[k][2], p.pts[k + 1][1], p.pts[k + 1][2]
 				local len = dist(ax, az, bx, bz)
@@ -22928,6 +23678,43 @@ Onboarding.STEPS = {
 	{ id = "economy", kind = "earn", target = "home", old = { "economy", "income", "dex", "house" }, text = "🪙 Tes pets gagnent des pièces : bouge un peu.", hint = "💤 Les pièces tombent si tu es actif : bouge !" },
 	{ id = "arena", kind = "arena", target = "arena", old = { "arena" }, text = "⚔️ Touche ⚔️ à droite et lance l'étage 1.", hint = "⚔️ Bouton ⚔️ : choisis un pet puis Combattre." },
 }
+
+-- Lisibilité des messages d'aide (retour Studio : « le texte passe trop vite ») : durée d'affichage minimale d'un message = 1,5 s + 0,06 s par caractère,
+-- plafonnée à 9 s. Le client affiche UN message à la fois (file d'attente) pendant au moins cette durée. Pur : testable hors de Roblox.
+Onboarding.READ = { base = 1.5, perChar = 0.06, max = 9 }
+function Onboarding.readSeconds(text)
+	local n = 0
+	if type(text) == "string" then
+		n = utf8.len(text) or #text
+	end
+	local R = Onboarding.READ
+	return math.min(R.max, R.base + R.perChar * n)
+end
+
+-- Mini-tutoriel du TOUT PREMIER combat (retour Studio : « Combattre » ne marchait pas sans équipe, aucun guide). 3 étapes affichées par BattleUi à l'ouverture
+-- du sélecteur d'équipe, passables, jamais bloquantes ; vu une fois par profil (d.cine.fightTuto, action cineSeen « fightTuto »).
+Onboarding.FIGHT_TUTO_ID = "fightTuto"
+Onboarding.FIGHT_STEPS = {
+	{ id = "pick", text = "1/3 · Choisis jusqu'à 3 pets pour ton équipe (touche-les dans la liste)." },
+	{ id = "validate", text = "2/3 · Valide ton équipe." },
+	{ id = "fight", text = "3/3 · Combattre ! Touche le bouton « ⚔️ Combattre »." },
+}
+-- Étape suivante du mini-tutoriel de combat : `step` (1..3), `teamSize` = pets choisis, `action` = "next" | "validate" | "fight" | "skip".
+-- Retourne la nouvelle étape (4 = terminé). On ne valide pas une équipe vide ; « Passer » termine tout ; rien ne bloque le combat.
+function Onboarding.fightStep(step, teamSize, action)
+	local st = (type(step) == "number" and step == step and step >= 1 and step <= 3) and math.floor(step) or 1
+	local n = (type(teamSize) == "number" and teamSize == teamSize) and teamSize or 0
+	if action == "skip" or action == "fight" then
+		return 4
+	end
+	if st == 1 and (action == "next" or action == "pick") and n >= 1 then
+		return 2
+	end
+	if st <= 2 and action == "validate" and n >= 1 then
+		return 3
+	end
+	return st
+end
 
 -- Accusés acceptés pour l'événement « seen » (liste blanche : id d'écran -> id d'étape qu'il valide). v3 : plus aucune étape n'attend un accusé client.
 Onboarding.SEEN = {}
@@ -23461,14 +24248,124 @@ function Agenda.status(e)
 	return "dans " .. Agenda.countdown(e.secondsTo)
 end
 
+---------------------------------------------------------------- Refonte v3 : calendrier TRÈS VISUEL (7 cases, jour courant, icône + nombre court, jauge de série)
+-- Le calendrier reste celui de 30 jours (Config.CALENDAR, décidé par le serveur) ; l'écran n'en montre qu'UNE semaine à la fois (7 cases), celle du jour
+-- courant par défaut. Aucun paragraphe : chaque case = icône de la récompense principale + nombre court (« x2 », « 8 min »).
+Agenda.WEEK = 7
+
+-- Récompense principale d'un jour : genre (draw, egg, cosm, title, plumes, tokens, scrolls, coins) et texte court. nil si le jour n'existe pas.
+function Agenda.calMain(Config, day)
+	local C = type(Config) == "table" and Config.CALENDAR
+	local r = C and C.rewards and C.rewards[day]
+	if type(r) ~= "table" then
+		return nil
+	end
+	if r.draw then
+		return { kind = "draw", short = "x1" }
+	elseif r.egg then
+		return { kind = "egg", short = "x1", tier = r.egg }
+	elseif r.cosm then
+		return { kind = "cosm", short = "x1" }
+	elseif r.title then
+		return { kind = "title", short = "x1" }
+	elseif r.plumes then
+		return { kind = "plumes", short = "x" .. r.plumes }
+	elseif r.tokens then
+		return { kind = "tokens", short = "x" .. r.tokens }
+	elseif r.scrolls then
+		return { kind = "scrolls", short = "x" .. r.scrolls }
+	end
+	return { kind = "coins", short = tostring(r.c or 0) .. " min" }
+end
+
+-- Semaine affichée. cal = vue serveur (Calendar.view : states, idx, streak, claimed) ; week = numéro voulu (nil : celle du jour courant).
+-- Retourne { week, weeks, idx, total, streak, claimed, streakFrac, days = { { d, st, today, legendary, milestone, kind, short } } } ou nil.
+function Agenda.week(Config, cal, week)
+	local C = type(Config) == "table" and Config.CALENDAR
+	if not C or type(cal) ~= "table" or type(cal.states) ~= "string" then
+		return nil
+	end
+	local total = C.days
+	local weeks = math.ceil(total / Agenda.WEEK)
+	local idx = (isnum(cal.idx) and cal.idx >= 1) and math.min(total, math.floor(cal.idx)) or 1
+	local w = (isnum(week) and week >= 1) and math.min(weeks, math.floor(week)) or math.ceil(idx / Agenda.WEEK)
+	local ms = {}
+	for _, m in ipairs(C.milestones or {}) do
+		ms[m] = true
+	end
+	local days = {}
+	local from = (w - 1) * Agenda.WEEK + 1
+	for d = from, math.min(total, from + Agenda.WEEK - 1) do
+		local main = Agenda.calMain(Config, d) or { kind = "coins", short = "" }
+		local st = string.sub(cal.states, d, d)
+		days[#days + 1] = { d = d, st = st ~= "" and st or "f", today = st == "t" or (d == idx and st ~= "c" and st ~= "m"), legendary = d == C.legendaryDay, milestone = ms[d] == true, kind = main.kind, short = main.short, tier = main.tier }
+	end
+	local streak = isnum(cal.streak) and math.max(0, math.floor(cal.streak)) or 0
+	return {
+		week = w, weeks = weeks, idx = idx, total = total, streak = streak, claimed = isnum(cal.claimed) and cal.claimed or 0,
+		streakFrac = math.min(1, streak / Agenda.WEEK), days = days,
+	}
+end
+
+-- Missions du jour (refonte v3) : 3 au plus, titre <= 24 caractères, jauge (0..1). quests = state.quests ; textFn(q) = texte complet (Config.questText) ; fmt = format des nombres.
+Agenda.MISSIONS_MAX, Agenda.MISSION_TITLE = 3, 24
+-- Titres courts (<= 24 caractères, ~4 mots) par type de mission ; {n} = objectif. Type inconnu : texte complet coupé à 24 caractères.
+Agenda.SHORT = {
+	steal = "Chiper {n} œufs", hatch = "Éclore {n} œufs", earn = "Gagner {n} pièces", train = "Courir {n} s", pvp = "Chiper {n} œufs (PvP)",
+	discover = "Découvrir {n} espèces", sell = "Vendre {n} pet(s)", castle = "Finir le Château", rare = "Éclore {n} Épique+",
+	secret = "Fouiller {n} secret(s)", pve = "Gagner {n} combats", duel = "Jouer {n} duel(s)", npcTrade = "{n} échange(s) PNJ",
+	typeWin = "{n} victoires (type)", odds = "Pet 1 sur 1 000+",
+}
+function Agenda.shortQuest(q, fmt)
+	if type(q) ~= "table" then
+		return ""
+	end
+	local tpl = Agenda.SHORT[q.t]
+	if type(tpl) ~= "string" then
+		return nil
+	end
+	local n = isnum(q.goal) and q.goal or 0
+	local txt = type(fmt) == "function" and fmt(n) or tostring(math.floor(n))
+	return (string.gsub(tpl, "{n}", txt))
+end
+function Agenda.missions(quests, textFn, fmt)
+	local out = {}
+	for i, q in ipairs(type(quests) == "table" and quests or {}) do
+		if #out >= Agenda.MISSIONS_MAX then
+			break
+		end
+		if type(q) == "table" then
+			local goal = isnum(q.goal) and q.goal > 0 and q.goal or 1
+			local prog = isnum(q.prog) and math.max(0, q.prog) or 0
+			local full = type(textFn) == "function" and textFn(q) or tostring(q.t or "")
+			local title = Agenda.shortQuest(q, fmt) or full
+			local n = 0
+			for _ in string.gmatch(title, "[\1-\127\194-\244][\128-\191]*") do
+				n = n + 1
+			end
+			if n > Agenda.MISSION_TITLE then
+				local chars = {}
+				for ch in string.gmatch(title, "[\1-\127\194-\244][\128-\191]*") do
+					if #chars < Agenda.MISSION_TITLE - 1 then
+						chars[#chars + 1] = ch
+					end
+				end
+				title = (string.gsub(table.concat(chars), "%s+$", "")) .. "…"
+			end
+			out[#out + 1] = { index = i, title = title, full = full, prog = math.min(prog, goal), goal = goal, frac = math.min(1, prog / goal), done = prog >= goal, claimed = q.claimed == true }
+		end
+	end
+	return out
+end
+
 return Agenda
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX198"><Properties><string name="Name">ActivitiesData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ActivitiesData
 -- LOT 23 : ACTIVITÉS SECONDAIRES ET ÉVÉNEMENTS (audit C, section F ; suivi G P2-7). DONNÉES PURES : aucune logique, aucun service Roblox.
 -- Lues par ActivitiesRules (règles pures, testées hors de Roblox), ServerScriptService/Activities (serveur) et StarterPlayerScripts/ActivitiesUi (affichage).
 -- Règles d'équilibrage (décisions utilisateur du 10/12 et audit C, D.4) :
 --   * AUCUN hasard payant : rien ici ne s'achète en Robux ; chaque récompense a un CONTENU FIXE, calculé par le serveur et affiché exactement avant l'action.
---   * Accélérateurs plafonnés PAR JOUR (jour UTC) : au plus 12 min de revenu par jour en pièces (coffres 6 x 1 min + boss 3 x 2 min), quelques œufs de
---     rareté <= Rare, quelques parchemins, et au plus 4 x 6 min d'éclosion gagnées à la couveuse ; récompenses débloquées après UNLOCK.played s de jeu
+--   * Accélérateurs plafonnés PAR JOUR (jour UTC) : au plus 22 min de revenu par jour en pièces (cartes au trésor 4 x 4 min + boss 3 x 2 min), quelques
+--     parchemins, et au plus 4 x 6 min d'éclosion gagnées à la couveuse ; récompenses débloquées après UNLOCK.played s de jeu
 --     (les 20 premières minutes n'ont pas de temps mort, audit C D.2). tests/activities.luau mesure l'effet sur le rythme du lot 9/16 (bande de 25 %).
 --   * Temps du SERVEUR uniquement (os.time, UTC) : le client ne fait qu'afficher les comptes à rebours reçus.
 local D = {}
@@ -23478,45 +24375,44 @@ D.version = 1
 -- Déblocage : aucune récompense d'activité avant 20 min de jeu cumulé (d.played) ; le panneau l'indique avec le temps restant.
 D.UNLOCK = { played = 1200 }
 
--- Coffres au trésor de la carte (F.2.1) --------------------------------------------------------------------------------------------------
--- 12 emplacements FIXES vérifiés par tests/activities.luau (MapGeo : hors eau, place, arène, château, domaines gardés + 18 studs, bases, chemins,
--- secrets, plumes ; point accessible à pied, hors poche fermée). Un coffre apparaît sur un emplacement libre, reste `life` secondes, puis l'emplacement
--- est libéré ; un nouveau coffre apparaît `respawn` secondes plus tard (compte à rebours affiché). Chaque joueur ouvre un même coffre AU PLUS une fois.
-D.CHEST = {
+-- Carte au trésor (remplace les coffres temporisés : retour Studio du 2026-12-13, « le nombre de pièces n'est pas forcément le bon ») ------------
+-- Le joueur OBTIENT une carte (réclamer une mission du jour, vendre un pet ou un œuf) : au plus UNE carte active, au plus une par `cooldown` s, au plus
+-- `perDay` par jour UTC. La carte désigne une ZONE dorée (centre décalé du trésor de façon déterministe, rayon `zoneR`) ; le serveur donne un indice
+-- « chaud / froid » d'après SA mesure de distance ; à moins de `revealR` studs, un monticule apparaît (pour ce joueur seulement) et se creuse avec un
+-- ProximityPrompt ; le serveur revalide (distance <= `range`, carte active, une seule fois). RÉCOMPENSE : pièces calculées UNE FOIS par le serveur à
+-- la remise de la carte (`minutes` de revenu, plancher `floor`, plafond dur `cap`), enregistrées sur la carte, affichées et versées EXACTEMENT.
+-- Aucun hasard (emplacement = numéro de la carte), rien de payant. 12 emplacements FIXES vérifiés par tests/activities.luau (MapGeo : hors eau,
+-- place, arène, château, domaines gardés + 18 studs, bases, chemins, secrets, plumes ; point accessible à pied, hors poche fermée).
+D.MAP = {
 	spots = {
-		{ id = "c1", x = -260, z = -60, name = "Rives du Moulin" },
-		{ id = "c2", x = -220, z = 150, name = "Abords de l'Arène" },
-		{ id = "c3", x = -160, z = -20, name = "Prairie de l'Ouest" },
-		{ id = "c4", x = -110, z = -140, name = "Lisière du Nord-Ouest" },
-		{ id = "c5", x = -90, z = 140, name = "Chemin du Sud-Ouest" },
-		{ id = "c6", x = 0, z = 80, name = "Sentier du Sud" },
-		{ id = "c7", x = 10, z = -80, name = "Route du Nord" },
-		{ id = "c8", x = 80, z = -140, name = "Près de l'enclos sauvage" },
-		{ id = "c9", x = 120, z = -90, name = "Colline du Nord-Est" },
-		{ id = "c10", x = 160, z = -20, name = "Bosquet de l'Est" },
-		{ id = "c11", x = 170, z = 60, name = "Prés de l'Est" },
-		{ id = "c12", x = 50, z = 170, name = "Champs du Sud" },
+		-- REFONTE V3 (carte compacte) : 12 emplacements recalculés (libres, accessibles, >= 20 studs des territoires, >= 40 studs entre eux)
+		{ id = "c1", x = -148, z = -216, name = "Rives du Moulin" },
+		{ id = "c2", x = 148, z = -68, name = "Abords de l'Arène" },
+		{ id = "c3", x = -148, z = -44, name = "Prairie de l'Ouest" },
+		{ id = "c4", x = -72, z = -132, name = "Lisière du Nord-Ouest" },
+		{ id = "c5", x = -148, z = 148, name = "Prés du Sud-Ouest" },
+		{ id = "c6", x = -16, z = 60, name = "Entre les routes du Sud" },
+		{ id = "c7", x = 16, z = -60, name = "Route du Nord" },
+		{ id = "c8", x = 8, z = -212, name = "Rive nord de la rivière" },
+		{ id = "c9", x = 116, z = -180, name = "Berge de l'Est" },
+		{ id = "c10", x = 0, z = -262, name = "Entre les bois et le château" },
+		{ id = "c11", x = 120, z = 44, name = "Prés de l'Est" },
+		{ id = "c12", x = 148, z = 148, name = "Prés du Sud-Est" },
 	},
-	-- ordre de rotation des emplacements (fixe, réparti sur la carte) : le n-ième coffre va sur order[n], ou le suivant libre
+	-- ordre fixe (réparti sur la carte) : la n-ième carte d'un joueur désigne spots[order[(n - 1) % 12 + 1]]
 	order = { 1, 7, 11, 5, 9, 3, 12, 8, 2, 10, 6, 4 },
-	active = 3, -- coffres présents en même temps sur le serveur
-	life = 600, -- secondes de présence d'un coffre
-	respawn = 180, -- secondes avant qu'un emplacement libéré reçoive un nouveau coffre
-	perDay = 6, -- ouvertures récompensées par joueur et par jour UTC
-	range = 12, -- distance serveur maximale (studs, centre du coffre)
-	hold = 1, -- maintien du ProximityPrompt (s)
-	cooldown = 3, -- secondes minimales entre deux ouvertures d'un même joueur
-	-- contenu déterminé par le numéro d'apparition du coffre (AUCUN tirage) : n-ième coffre = kinds[cycle[(n - 1) % #cycle + 1]]
-	cycle = { "coins", "coins", "scroll", "coins", "egg" },
-	kinds = {
-		coins = { name = "Coffre de pièces", icon = "r_coins_m", emoji = "🪙", minutes = 1, floor = 250 }, -- 1 min de revenu actuel (au moins 250 pièces)
-		scroll = { name = "Coffre du savant", icon = "r_parchemin_xp", emoji = "📜", scrolls = 1, minutes = 0.5, floor = 120 }, -- 1 parchemin d'XP + 30 s de revenu
-		egg = { name = "Coffre à œuf", icon = "r_coffre", emoji = "🧰", eggMin = 1, eggMax = 3 }, -- un œuf garanti : rareté = meilleure découverte - 1, bornée à [Commun, Rare]
-	},
+	cooldown = 3600, -- secondes minimales entre deux cartes (≈ une par heure)
+	perDay = 4, -- cartes au plus par joueur et par jour UTC
+	minutes = 4, floor = 150, cap = 2000000000, -- récompense = 4 min de revenu à la remise (au moins 150 pièces, plafond dur), figée sur la carte
+	zoneR = 30, -- rayon (studs) de la zone dorée affichée
+	zoneOffset = 18, -- décalage maximal du centre de la zone par rapport au trésor (le trésor est TOUJOURS dans la zone : zoneOffset < zoneR)
+	revealR = 14, -- à cette distance (serveur), le monticule apparaît pour le joueur
+	range = 10, -- distance serveur maximale pour creuser (studs, plan horizontal)
+	hold = 1.2, -- maintien du ProximityPrompt « Creuser » (s)
+	-- indice « chaud / froid » (texte court) : première ligne dont la distance max (studs) couvre la distance mesurée par le serveur
+	hints = { { 15, "Brûlant !" }, { 35, "Chaud" }, { 70, "Tiède" }, { 140, "Froid" }, { math.huge, "Glacé" } },
+	name = "Carte au trésor", icon = "r_coffre", emoji = "🗺️",
 }
-
--- Heure des trésors (événement quotidien, UTC) : les coffres reviennent deux fois plus vite. Le plafond quotidien NE change PAS.
-D.TREASURE_HOUR = { fromHour = 19, toHour = 20, respawnMul = 0.5, name = "Heure des trésors" }
 
 -- Boss collectif « Gardien du Grand Nid » (F.2.2) -----------------------------------------------------------------------------------------
 -- Planning UTC déterministe : un combat commence à chaque instant t tel que (t - offset) % period == 0 (aux minutes :15 et :45), annoncé `warn` s avant,
@@ -23526,7 +24422,7 @@ D.TREASURE_HOUR = { fromHour = 19, toHour = 20, respawnMul = 0.5, name = "Heure 
 -- + `scrolls` parchemins si le boss est vaincu. Au plus `perDay` récompenses de boss par joueur et par jour UTC.
 D.BOSS = {
 	name = "Gardien du Grand Nid",
-	x = -40, z = 90, r = 9, -- clairière au sud de la place (MapGeo : libre sur un rayon de 12 studs)
+	x = -54, z = 22, r = 9, -- clairière au sud-ouest de la place, entre deux routes (MapGeo : libre sur un rayon de 12 studs)
 	period = 1800, offset = 900, warn = 60, fight = 180,
 	hpPerPlayer = 400, maxPlayers = 8, damage = 10, cooldown = 2.5, range = 28, minHits = 5,
 	baseMin = 0.5, propMin = 1.5, failMul = 0.5, scrolls = 1, perDay = 3,
@@ -23551,7 +24447,7 @@ D.SNAPSHOT_EVERY = 2 -- secondes entre deux instantanés envoyés à chaque joue
 
 return D
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX199"><Properties><string name="Name">ActivitiesRules</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ActivitiesRules
--- LOT 23 : règles PURES des activités secondaires (coffres au trésor, boss collectif, couveuse de base, heure des trésors). Aucun service Roblox,
+-- LOT 23 : règles PURES des activités secondaires (carte au trésor, boss collectif, couveuse de base). Aucun service Roblox,
 -- aucune horloge, aucun hasard : l'appelant passe `now` (secondes UNIX du serveur, UTC) et les données (ActivitiesData `D`, Config). Testé hors de Roblox
 -- (tests/activities.luau). Le serveur (ServerScriptService/Activities) applique ces règles ; le client (ActivitiesUi) n'en utilise que le formatage.
 -- Style : pas de `+=`, pas de `continue`, toute valeur d'origine incertaine est gardée par type avant une comparaison numérique.
@@ -23640,18 +24536,30 @@ function R.incKey(state, tier, ends, now)
 end
 
 ---------------------------------------------------------------- Profil (d.act) : assainissement et remise à zéro quotidienne
--- d.act = { day, ch (coffres du jour), bo (boss récompensés du jour), cv (œufs couvés du jour), inc = nil | { t, ends, og, fx, nst, rv, rvAt } }
+-- d.act = { day, mp (cartes au trésor reçues du jour), bo (boss récompensés du jour), cv (œufs couvés du jour), inc = nil | { t, ends, og, fx, nst, rv, rvAt },
+--   map = nil | { n, s, cx, cz, c, at } (carte active : numéro, emplacement, centre de la zone, pièces FIGÉES, heure de remise), mapAt (dernière remise), mapN }
 -- Absent, corrompu ou d'une autre forme = valeurs neuves ; relire un profil déjà assaini ne change rien (idempotent). Aucun changement de version de Data.
+-- Migration (coffres temporisés retirés) : l'ancien compteur `ch` est simplement oublié ; les coffres ne vivaient que sur le serveur (aucun solde de
+-- coffre dans les profils), donc aucune pièce n'est perdue.
 function R.sanitize(Config, D, saved, now)
-	local a = { day = R.day(now), ch = 0, bo = 0, cv = 0, inc = nil }
+	local a = { day = R.day(now), mp = 0, bo = 0, cv = 0, inc = nil, map = nil, mapAt = 0, mapN = 0 }
 	if type(saved) ~= "table" then
 		return a
 	end
 	local day = int(saved.day, 0, 1e7, -1) -- jour illisible = pas aujourd'hui (compteurs remis à zéro)
 	if day == a.day then -- compteurs du jour seulement si le jour enregistré est aujourd'hui (sinon remis à zéro)
-		a.ch = int(saved.ch, 0, D.CHEST.perDay, 0)
+		a.mp = int(saved.mp, 0, D.MAP.perDay, 0)
 		a.bo = int(saved.bo, 0, D.BOSS.perDay, 0)
 		a.cv = int(saved.cv, 0, D.INCUBATOR.perDay, 0)
+	end
+	a.mapAt = isnum(saved.mapAt) and math.max(0, math.min(now, math.floor(saved.mapAt))) or 0
+	a.mapN = int(saved.mapN, 0, 1e9, 0)
+	local m = saved.map
+	if type(m) == "table" then
+		local sIdx = int(m.s, 1, #D.MAP.spots, nil)
+		if sIdx and m.s == sIdx and isnum(m.c) and m.c >= 0 and isnum(m.cx) and isnum(m.cz) and math.abs(m.cx) < 4000 and math.abs(m.cz) < 4000 then
+			a.map = { n = int(m.n, 1, 1e9, 1), s = sIdx, cx = m.cx, cz = m.cz, c = math.min(D.MAP.cap, math.floor(m.c)), at = isnum(m.at) and math.max(0, math.min(now, m.at)) or now }
+		end
 	end
 	local inc = saved.inc
 	if type(inc) == "table" then
@@ -23685,61 +24593,84 @@ end
 function R.roll(a, now)
 	local today = R.day(now)
 	if a.day ~= today then
-		a.day, a.ch, a.bo, a.cv = today, 0, 0, 0
+		a.day, a.mp, a.bo, a.cv = today, 0, 0, 0 -- la carte active (map) et l'heure de la dernière remise (mapAt) restent
 		return true
 	end
 	return false
 end
 
----------------------------------------------------------------- Heure des trésors
--- (actif, début, fin) de la fenêtre en cours ou de la prochaine.
-function R.treasureHour(D, now)
-	local T = D.TREASURE_HOUR
-	local today = R.day(now)
-	local a, b = today * DAY + T.fromHour * 3600, today * DAY + T.toHour * 3600
-	if now >= b then
-		a, b = a + DAY, b + DAY
-	end
-	return now >= a and now < b, a, b
+---------------------------------------------------------------- Carte au trésor
+-- Emplacement (indice de D.MAP.spots) de la n-ième carte d'un joueur : ordre fixe, aucun tirage.
+function R.mapSpot(D, n)
+	local o = D.MAP.order
+	return o[(int(n, 1, 1e9, 1) - 1) % #o + 1]
 end
 
-function R.chestRespawn(D, now)
-	local on = R.treasureHour(D, now)
-	return math.floor(D.CHEST.respawn * (on and D.TREASURE_HOUR.respawnMul or 1))
+-- Centre de la zone dorée de la carte n (posée sur l'emplacement sIdx) : décalé de façon déterministe, au plus zoneOffset studs (le trésor reste
+-- toujours dans la zone de rayon zoneR). Retour : cx, cz.
+function R.mapZone(D, n, sIdx)
+	local sp = D.MAP.spots[sIdx] or D.MAP.spots[1]
+	local k = int(n, 1, 1e9, 1)
+	local ang = math.rad((k * 137) % 360)
+	local d = D.MAP.zoneOffset * (0.45 + 0.55 * ((k * 37) % 100) / 99)
+	return sp.x + math.cos(ang) * d, sp.z + math.sin(ang) * d
 end
 
----------------------------------------------------------------- Coffres
--- Type du n-ième coffre du serveur (n >= 1) : cycle fixe, aucun tirage.
-function R.chestKind(D, seq)
-	local c = D.CHEST.cycle
-	local n = int(seq, 1, 1e9, 1)
-	return c[(n - 1) % #c + 1]
-end
-
--- Rareté de l'œuf garanti d'un coffre : meilleure rareté découverte - 1, bornée à [eggMin, eggMax] (jamais au-dessus de Rare, jamais la meilleure).
-function R.chestEggTier(D, dexTop)
-	local K = D.CHEST.kinds.egg
-	return math.max(K.eggMin, math.min(K.eggMax, int(dexTop, 0, 100, 0) - 1))
-end
-
--- Contenu EXACT d'un coffre pour un joueur : { kind, name, coins, scrolls, egg, text }. inc = revenu par seconde actuel du joueur (serveur).
-function R.chestReward(D, kind, inc, dexTop)
-	local K = D.CHEST.kinds[kind]
-	if not K then
-		return nil
-	end
-	local r = { kind = kind, name = K.name, coins = 0, scrolls = 0, egg = nil }
+-- Pièces d'une carte pour un revenu par seconde `inc` (serveur) : minutes de revenu, plancher et plafond dur. Calcul UNIQUE (remise de la carte).
+function R.mapReward(D, inc)
+	local M = D.MAP
 	local income = isnum(inc) and math.max(0, inc) or 0
-	if K.minutes then
-		r.coins = math.floor(math.max(K.floor or 0, income * 60 * K.minutes))
+	return math.floor(math.max(M.floor, math.min(M.cap, income * 60 * M.minutes)))
+end
+
+-- Le joueur peut-il recevoir une carte maintenant ? (ok, raison) ; raisons : "active" (une carte en cours), "cap" (plafond du jour), "wait" (moins de
+-- cooldown s depuis la dernière remise). Le verrou des 20 premières minutes (R.unlocked) est vérifié par l'appelant.
+function R.canGetMap(D, a, now)
+	if type(a) ~= "table" or not isnum(now) then
+		return false, "active"
 	end
-	if K.scrolls then
-		r.scrolls = K.scrolls
+	if a.map ~= nil then
+		return false, "active"
 	end
-	if kind == "egg" then
-		r.egg = R.chestEggTier(D, dexTop)
+	if (a.mp or 0) >= D.MAP.perDay then
+		return false, "cap"
 	end
-	return r
+	if isnum(a.mapAt) and a.mapAt > 0 and now - a.mapAt < D.MAP.cooldown then
+		return false, "wait"
+	end
+	return true, nil
+end
+
+-- Remet une nouvelle carte (appelant : R.canGetMap a dit oui). Met à jour a.map, a.mapAt, a.mapN, a.mp. Retour : la carte.
+function R.newMap(D, a, now, inc)
+	local n = int(a.mapN, 0, 1e9, 0) + 1
+	local sIdx = R.mapSpot(D, n)
+	local cx, cz = R.mapZone(D, n, sIdx)
+	local m = { n = n, s = sIdx, cx = cx, cz = cz, c = R.mapReward(D, inc), at = now }
+	a.map, a.mapAt, a.mapN, a.mp = m, now, n, (a.mp or 0) + 1
+	return m
+end
+
+-- Indice court « chaud / froid » pour une distance (studs) mesurée par le serveur.
+function R.mapHint(D, dist)
+	local dd = isnum(dist) and dist or math.huge
+	for _, h in ipairs(D.MAP.hints) do
+		if dd <= h[1] then
+			return h[2]
+		end
+	end
+	return D.MAP.hints[#D.MAP.hints][2]
+end
+
+-- Peut-on creuser ? (ok, raison) ; raisons : "none" (aucune carte active), "far" (distance serveur > range).
+function R.canDig(D, a, dist)
+	if type(a) ~= "table" or type(a.map) ~= "table" then
+		return false, "none"
+	end
+	if not isnum(dist) or dist > D.MAP.range then
+		return false, "far"
+	end
+	return true, nil
 end
 
 -- Texte exact d'une récompense ({ coins, scrolls, egg }) ; tierName(t) donne le nom d'une rareté.
@@ -23758,41 +24689,6 @@ function R.rewardText(r, tierName)
 		bits[#bits + 1] = r.scrolls .. " parchemin" .. (r.scrolls > 1 and "s" or "") .. " d'XP"
 	end
 	return table.concat(bits, " + ")
-end
-
--- Emplacement du n-ième coffre : D.CHEST.order[n], ou le suivant libre dans l'ordre (busy[spotIndex] = true si occupé). nil si tout est occupé.
-function R.chestSpot(D, seq, busy)
-	local order = D.CHEST.order
-	local n = #order
-	local start = (int(seq, 1, 1e9, 1) - 1) % n
-	for k = 0, n - 1 do
-		local idx = order[(start + k) % n + 1]
-		if not busy[idx] then
-			return idx
-		end
-	end
-	return nil
-end
-
--- Un joueur peut-il ouvrir ce coffre ? (ok, raison). chest = { uid, ends, opened = { [userId] = true } } ; a = d.act ; dist = distance serveur.
--- Raisons : "gone" (coffre expiré ou absent), "opened" (déjà ouvert par ce joueur), "cap" (plafond du jour), "far", "wait" (délai entre deux ouvertures).
-function R.canOpen(D, a, chest, userId, now, lastOpen, dist)
-	if type(chest) ~= "table" or not isnum(chest.ends) or now >= chest.ends then
-		return false, "gone"
-	end
-	if chest.opened and chest.opened[userId] then
-		return false, "opened"
-	end
-	if a.ch >= D.CHEST.perDay then
-		return false, "cap"
-	end
-	if not isnum(dist) or dist > D.CHEST.range then
-		return false, "far"
-	end
-	if isnum(lastOpen) and now - lastOpen < D.CHEST.cooldown then
-		return false, "wait"
-	end
-	return true, nil
 end
 
 ---------------------------------------------------------------- Boss collectif
@@ -23956,13 +24852,9 @@ function R.unlocked(D, played)
 end
 
 ---------------------------------------------------------------- Rythme : plafond théorique des accélérateurs
--- Pièces maximales par jour UTC, en minutes de revenu : coffres (perDay x meilleur contenu en minutes) + boss (perDay x (baseMin + propMin)).
+-- Pièces maximales par jour UTC, en minutes de revenu : cartes au trésor (perDay x minutes) + boss (perDay x (baseMin + propMin)).
 function R.maxCoinMinutesPerDay(D)
-	local best = 0
-	for _, k in ipairs(D.CHEST.cycle) do
-		best = math.max(best, D.CHEST.kinds[k].minutes or 0)
-	end
-	return D.CHEST.perDay * best + D.BOSS.perDay * (D.BOSS.baseMin + D.BOSS.propMin)
+	return D.MAP.perDay * D.MAP.minutes + D.BOSS.perDay * (D.BOSS.baseMin + D.BOSS.propMin)
 end
 
 return R
@@ -24431,6 +25323,242 @@ function UiStyle.watchModal(player, name, onOther)
 		end)
 	end)
 	return ok and conn or nil
+end
+-- Refonte v3 : la fenêtre `name` se ferme : l'attribut est remis à "" s'il la désignait encore (les étiquettes 3D réapparaissent, voir Client).
+function UiStyle.releaseModal(player, name)
+	if player == nil or type(name) ~= "string" then
+		return false
+	end
+	local ok = pcall(function()
+		if player:GetAttribute(UiStyle.MODAL_ATTR) == name then
+			player:SetAttribute(UiStyle.MODAL_ATTR, "")
+		end
+	end)
+	return ok
+end
+-- Fenêtres qui annoncent aussi leur fermeture (releaseModal) : tant que l'une d'elles est ouverte, les étiquettes 3D sont masquées.
+UiStyle.RELEASING = { panel = true, protections = true }
+
+---------------------------------------------------------------- Refonte v3 (audit/REFONTE_V3_REFERENCES.md) : règles chiffrées, PURES et testées
+-- Plafonds de texte (px) : aucun texte d'interface au-dessus de TEXT_MAX ; titres de fenêtre <= TITLE_MAX ; plancher de lecture TEXT_MIN.
+UiStyle.TEXT_MAX, UiStyle.TITLE_MAX, UiStyle.TEXT_MIN = 32, 28, 12
+UiStyle.CLOSE = 44 -- croix de fermeture : zone d'appui 44 x 44 px
+UiStyle.TARGET = 44 -- plus petite cible tactile
+UiStyle.MARGIN = 16 -- marge interne commune des panneaux
+
+-- Taille de texte bornée : [TEXT_MIN, max] (max par défaut TEXT_MAX). Entrée invalide : TEXT_MIN.
+function UiStyle.capSize(size, max)
+	local hi = (type(max) == "number" and max > 0) and math.min(max, UiStyle.TEXT_MAX) or UiStyle.TEXT_MAX
+	if type(size) ~= "number" or size ~= size then
+		return UiStyle.TEXT_MIN
+	end
+	return math.max(math.min(UiStyle.TEXT_MIN, hi), math.min(hi, math.floor(size)))
+end
+
+-- Texte coupé à n caractères UTF-8 (« … » compris). Sert aux titres de missions (<= 24) et de fenêtres.
+function UiStyle.clip(s, n)
+	if type(s) ~= "string" then
+		return ""
+	end
+	local max = (type(n) == "number" and n >= 2) and math.floor(n) or 24
+	local chars = {}
+	for ch in string.gmatch(s, "[\1-\127\194-\244][\128-\191]*") do
+		chars[#chars + 1] = ch
+	end
+	if #chars <= max then
+		return s
+	end
+	local out = {}
+	for i = 1, max - 1 do
+		out[i] = chars[i]
+	end
+	return (string.gsub(table.concat(out), "%s+$", "")) .. "…"
+end
+-- Nombre de caractères UTF-8 d'un texte.
+function UiStyle.len(s)
+	if type(s) ~= "string" then
+		return 0
+	end
+	local n = 0
+	for _ in string.gmatch(s, "[\1-\127\194-\244][\128-\191]*") do
+		n = n + 1
+	end
+	return n
+end
+
+-- Fenêtre modale : <= 70 % x 80 % de l'écran sur bureau, <= 92 % x 88 % sur téléphone (touch). Vrai si (w, h) tient dans (vw, vh).
+UiStyle.MODAL = { desk = { 0.7, 0.8 }, phone = { 0.92, 0.88 } }
+function UiStyle.modalMax(vw, vh, touch)
+	local f = touch and UiStyle.MODAL.phone or UiStyle.MODAL.desk
+	return math.floor(vw * f[1]), math.floor(vh * f[2])
+end
+function UiStyle.modalFits(w, h, vw, vh, touch)
+	if type(w) ~= "number" or type(h) ~= "number" or type(vw) ~= "number" or type(vh) ~= "number" then
+		return false
+	end
+	local mw, mh = UiStyle.modalMax(vw, vh, touch)
+	return w <= mw + 1e-6 and h <= mh + 1e-6
+end
+
+-- Bandeau de zone : <= 6 % de la hauteur (64 px max), <= 40 % de la largeur, 2,0 s (0,25 + 1,5 + 0,25), une fois par zone et par session,
+-- jamais pendant une cinématique, un tutoriel, un autre bandeau ou une fenêtre ouverte. Texte du titre seul (pas de sous-titre).
+UiStyle.BANNER = { hFrac = 0.06, hMax = 64, hMin = 28, wFrac = 0.4, wMax = 420, fadeIn = 0.25, hold = 1.5, fadeOut = 0.25, top = 8 }
+function UiStyle.bannerDuration()
+	local B = UiStyle.BANNER
+	return B.fadeIn + B.hold + B.fadeOut
+end
+-- Rectangle { w, h, text } du bandeau (px réels) pour un écran vw x vh. text = taille du titre (<= TITLE_MAX et <= 60 % de la hauteur du bandeau).
+function UiStyle.bannerRect(vw, vh)
+	local B = UiStyle.BANNER
+	local w = (type(vw) == "number" and vw > 0) and vw or 900
+	local hh = (type(vh) == "number" and vh > 0) and vh or 520
+	local h = math.floor(math.min(B.hMax, hh * B.hFrac))
+	local width = math.floor(math.min(B.wMax, w * B.wFrac))
+	local txt = math.max(10, math.min(UiStyle.TITLE_MAX, math.floor(h * 0.6)))
+	return { w = width, h = h, text = txt }
+end
+-- Mémoire de session (une table vide au départ). Retourne (afficher ?, raison). ctx = { cine, tutorial, banner, modal } (booléens).
+-- Une zone vue pendant une cinématique compte comme présentée (la cinématique montre déjà son nom) : elle ne revient pas ensuite.
+function UiStyle.bannerShould(seen, zone, ctx)
+	if type(seen) ~= "table" or zone == nil then
+		return false, "invalid"
+	end
+	if seen[zone] then
+		return false, "seen"
+	end
+	ctx = type(ctx) == "table" and ctx or {}
+	if ctx.cine then
+		seen[zone] = true
+		return false, "cine"
+	end
+	if ctx.tutorial then
+		return false, "tutorial"
+	end
+	if ctx.banner then
+		return false, "banner"
+	end
+	if ctx.modal then
+		return false, "modal"
+	end
+	seen[zone] = true
+	return true, nil
+end
+
+-- Notifications : UNE visible à la fois, file d'attente de 3 au plus, messages identiques fusionnés (« (x3) », ou « +N » additionnés),
+-- 2,5 s (3,5 s avec action), priorité alerte (3) > rare (2) > info (1) ; une info qui attend plus de 5 s expire.
+UiStyle.TOAST = { visible = 1, queue = 3, seconds = 2.5, actionSeconds = 3.5, infoTtl = 5, wFrac = 0.35, wPhone = 0.6, hMax = 56 }
+function UiStyle.toastQueue()
+	return { list = {} }
+end
+local function plusParts(msg)
+	local n, rest = string.match(msg, "^%+(%d+)%s+(.+)$")
+	if n then
+		return tonumber(n), rest
+	end
+	return nil, nil
+end
+-- Texte affiché d'une entrée (fusion comprise).
+function UiStyle.toastText(e)
+	if type(e) ~= "table" then
+		return ""
+	end
+	if e.sum then
+		return "+" .. tostring(e.sum) .. " " .. tostring(e.rest)
+	end
+	if (e.count or 1) > 1 then
+		return tostring(e.msg) .. " (x" .. tostring(e.count) .. ")"
+	end
+	return tostring(e.msg)
+end
+-- Ajoute un message. prio : 1 info, 2 rare, 3 alerte. Retourne "merged" | "queued" | "dropped".
+function UiStyle.toastPush(q, msg, now, prio, extra)
+	if type(q) ~= "table" or type(q.list) ~= "table" or type(msg) ~= "string" or msg == "" then
+		return "dropped"
+	end
+	local p = (type(prio) == "number" and prio >= 1 and prio <= 3) and math.floor(prio) or 1
+	local t = type(now) == "number" and now or 0
+	local n, rest = plusParts(msg)
+	for _, e in ipairs(q.list) do
+		if e.msg == msg or (n and e.rest == rest and e.sum) then
+			if n and e.sum then
+				e.sum = e.sum + n
+			else
+				e.count = (e.count or 1) + 1
+			end
+			e.prio = math.max(e.prio, p)
+			return "merged"
+		end
+	end
+	local entry = { msg = msg, prio = p, at = t, count = 1, extra = extra, sum = n, rest = rest }
+	if #q.list >= UiStyle.TOAST.queue then
+		-- file pleine : la plus ancienne des moins prioritaires cède sa place, sauf si le nouveau message est encore moins prioritaire
+		local worst, wi = nil, nil
+		for i, e in ipairs(q.list) do
+			if worst == nil or e.prio < worst.prio then
+				worst, wi = e, i
+			end
+		end
+		if worst == nil or worst.prio > p then
+			return "dropped"
+		end
+		table.remove(q.list, wi)
+	end
+	q.list[#q.list + 1] = entry
+	return "queued"
+end
+-- Prochain message à afficher (retiré de la file) : priorité la plus haute, puis le plus ancien ; les infos trop anciennes sont jetées. nil si vide.
+function UiStyle.toastNext(q, now)
+	if type(q) ~= "table" or type(q.list) ~= "table" then
+		return nil
+	end
+	local t = type(now) == "number" and now or 0
+	local keep = {}
+	for _, e in ipairs(q.list) do
+		if not (e.prio <= 1 and t - e.at > UiStyle.TOAST.infoTtl) then
+			keep[#keep + 1] = e
+		end
+	end
+	q.list = keep
+	local best, bi = nil, nil
+	for i, e in ipairs(keep) do
+		if best == nil or e.prio > best.prio then
+			best, bi = e, i
+		end
+	end
+	if bi then
+		table.remove(q.list, bi)
+	end
+	return best
+end
+
+-- Rail du menu principal : 6 boutons visibles au plus (icône + 1 mot <= 10 caractères), le reste dans « Plus ».
+UiStyle.RAIL_MAX, UiStyle.RAIL_WORD = 6, 10
+UiStyle.RAIL = {
+	{ key = "shop", icon = "🛒", word = "Boutique" },
+	{ key = "robux", icon = "R$", word = "Robux" },
+	{ key = "dex", icon = "📖", word = "Pets" },
+	{ key = "quests", icon = "🎯", word = "Missions" },
+	{ key = "combat", icon = "⚔️", word = "Combat" },
+	{ key = "more", icon = "⚙️", word = "Plus" },
+}
+-- Entrées rangées dans « Plus » (jamais sur le rail).
+UiStyle.MORE_HUB = { { key = "bonus", icon = "🎁", word = "Bonus" }, { key = "top", icon = "🏆", word = "Top" } }
+-- Vrai si un rail respecte la règle (<= RAIL_MAX, mots <= RAIL_WORD caractères, sans espace, clés uniques, « more » présent).
+function UiStyle.railOk(rail)
+	if type(rail) ~= "table" or #rail == 0 or #rail > UiStyle.RAIL_MAX then
+		return false
+	end
+	local seen, more = {}, false
+	for _, r in ipairs(rail) do
+		if type(r.key) ~= "string" or seen[r.key] or type(r.word) ~= "string" or UiStyle.len(r.word) > UiStyle.RAIL_WORD or string.find(r.word, " ", 1, true) then
+			return false
+		end
+		seen[r.key] = true
+		if r.key == "more" then
+			more = true
+		end
+	end
+	return more
 end
 
 return UiStyle
@@ -26376,6 +27504,110 @@ function LabelFocus.firstLine(text)
 		return ""
 	end
 	return (string.match(text, "^([^\n]*)") or "")
+end
+
+---------------------------------------------------------------- Refonte v3 : étiquettes 3D à taille fixe en studs, distance courte, jamais superposées
+-- Toute étiquette (BillboardGui) du monde est normalisée UNE fois par le client (Client.client.lua) : taille en pixels convertie en studs (PX_PER_STUD),
+-- hauteur plafonnée à MAX_H studs, distance d'affichage <= FAR, jamais AlwaysOnTop (sauf liste KEEP : balises de gameplay), texte borné.
+-- Puis, toutes les PERIOD secondes, `layout` décide : la plus proche (<= NEAR) en détail, les autres en nom seul tant qu'elles ne chevauchent pas
+-- à l'écran une étiquette plus proche, sinon masquées ; au plus MAX_SHOWN visibles.
+LabelFocus.PX_PER_STUD = 40 -- une étiquette de 40 px de haut = 1 stud (taille d'origine atteinte vers 19 studs de la caméra)
+LabelFocus.MAX_H = 2.5 -- studs : hauteur maximale d'une étiquette (référence : <= 2,5 studs)
+LabelFocus.MAX_SHOWN = 6
+LabelFocus.TEXT_MIN = 6 -- px : plancher des textes d'étiquette (une étiquette lointaine rapetisse avec sa taille en studs)
+LabelFocus.KEEP = { CarryBeam = true, NpcBubble = true, HenAlert = true }
+
+-- Taille (w, h) en studs d'une étiquette de pxW x pxH pixels : rapport conservé, hauteur <= MAX_H. Entrée invalide : nil.
+function LabelFocus.studs(pxW, pxH)
+	if type(pxW) ~= "number" or type(pxH) ~= "number" or pxW <= 0 or pxH <= 0 or pxW ~= pxW or pxH ~= pxH then
+		return nil
+	end
+	local h = pxH / LabelFocus.PX_PER_STUD
+	local w = pxW / LabelFocus.PX_PER_STUD
+	if h > LabelFocus.MAX_H then
+		w = w * LabelFocus.MAX_H / h
+		h = LabelFocus.MAX_H
+	end
+	return w, h
+end
+-- Hauteur en studs plafonnée d'une étiquette déjà en studs (sw, sh) : rapport conservé.
+function LabelFocus.capStuds(sw, sh)
+	if type(sw) ~= "number" or type(sh) ~= "number" or sh <= 0 then
+		return sw, sh
+	end
+	if sh > LabelFocus.MAX_H then
+		return sw * LabelFocus.MAX_H / sh, LabelFocus.MAX_H
+	end
+	return sw, sh
+end
+-- Une dimension UDim (scale, offset) exprimée en fraction du parent de `parentPx` pixels : (scale + offset / parentPx, 0).
+function LabelFocus.toScale(scale, offset, parentPx)
+	local s = type(scale) == "number" and scale or 0
+	local o = type(offset) == "number" and offset or 0
+	if type(parentPx) ~= "number" or parentPx <= 0 then
+		return s, o
+	end
+	return s + o / parentPx, 0
+end
+-- Distance d'affichage bornée (0 ou invalide = infinie chez Roblox -> FAR).
+function LabelFocus.maxDistance(d)
+	if type(d) ~= "number" or d ~= d or d <= 0 then
+		return LabelFocus.FAR
+	end
+	return math.min(d, LabelFocus.FAR)
+end
+-- Taille de texte (px) d'une étiquette convertie : jamais plus que la taille d'origine ni que 32 px.
+function LabelFocus.textMax(orig)
+	if type(orig) ~= "number" or orig ~= orig or orig <= 0 then
+		return 18
+	end
+	return math.min(32, math.floor(orig))
+end
+
+local function overlap(a, b)
+	return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
+end
+LabelFocus.overlap = overlap
+
+-- items : { id, dist, rect = { x, y, w, h } (pixels écran, nil si hors écran), keep = vrai pour une balise jamais masquée }.
+-- hideAll : une fenêtre est ouverte -> toutes masquées (sauf keep). Retourne table id -> "full" | "reduced" | "hidden".
+function LabelFocus.layout(items, hideAll)
+	local out, list = {}, {}
+	for _, it in ipairs(items or {}) do
+		local d = it.dist
+		if it.keep then
+			out[it.id] = "reduced"
+		elseif hideAll or type(d) ~= "number" or d ~= d or d < 0 or d > LabelFocus.FAR then
+			out[it.id] = "hidden"
+		else
+			list[#list + 1] = it
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.dist < b.dist
+	end)
+	local placed, shown = {}, 0
+	for i, it in ipairs(list) do
+		local r = it.rect
+		local clash = false
+		if type(r) == "table" then
+			for _, p in ipairs(placed) do
+				if overlap(r, p) then
+					clash = true
+				end
+			end
+		end
+		if clash or shown >= LabelFocus.MAX_SHOWN then
+			out[it.id] = "hidden"
+		else
+			shown = shown + 1
+			if type(r) == "table" then
+				placed[#placed + 1] = r
+			end
+			out[it.id] = (i == 1 and it.dist <= LabelFocus.NEAR) and "full" or "reduced"
+		end
+	end
+	return out
 end
 
 return LabelFocus
@@ -28636,7 +29868,9 @@ return M
 --   crack   : il se fige, s'éclaire, une fissure (petit choc)
 --   split   : la coquille se sépare : Coquille_haut s'envole en tournant, Coquille_bas s'enfonce et s'efface, 6 Eclat partent en arc
 --   reveal  : le pet apparaît à la place de l'œuf (sort du bas de la coquille en tournant) et joue Hatch (0,9 s) puis Happy
---   card    : nom + rareté + bouton « Continuer » ; Happy tourne en boucle jusqu'au clic
+--   card    : nom + rareté en PETIT sous le pet ; le pet tourne doucement, grand et net, au centre ; fermeture seule à t.close
+-- Retour Studio du 2026-12-13 : le PET est le héros (pas le côté épique). Tremblement <= 1,5 s, éclat court, aucune étincelle d'interface, aucun effet
+-- au sol ; durée totale (fermeture comprise) : Rare ≈ 4 s, Épique 5 s, Légendaire et plus 5,5 à 6 s ; toujours passable d'un appui.
 -- Passer (tap / clic / Espace / Entrée / bouton A) : Hatch3DPlan.skipTo. File (éclosions multiples / rapides) : Hatch3DPlan.queueMode, Hatch3DPlan.push.
 local Hatch3DPlan = {}
 
@@ -28649,7 +29883,12 @@ Hatch3DPlan.BURST_FROM = 6 -- dès 6 en attente : version éclair (pas de carte,
 Hatch3DPlan.SKIP_LOCK = 0.2 -- s : un tap juste après l'ouverture ne passe rien (évite qu'un double clic avale l'éclosion)
 Hatch3DPlan.EGG_HEIGHT = 3 -- studs : hauteur de l'œuf dans la scène
 Hatch3DPlan.PET_HEIGHT = 2.6 -- studs : hauteur du pet dans la scène (taille « Normal »)
-Hatch3DPlan.AUTO_CONTINUE = { normal = 0, fast = 2.2, burst = 0.9 } -- s de carte avant d'enchaîner seul (0 : attendre « Continuer »)
+Hatch3DPlan.AUTO_CONTINUE = { normal = 0, fast = 1.2, burst = 0.6 } -- s de carte avant d'enchaîner seul (normal : jusqu'à CLOSE[r])
+-- Durée TOTALE de la version complète (fermeture automatique, secondes) par rareté : Commun / Peu commun 3, Rare 4, Épique 5, Légendaire 5,5, au-delà 6.
+Hatch3DPlan.CLOSE = { 3, 3, 4, 5, 5.5, 6, 6, 6, 6, 6 }
+Hatch3DPlan.SPIN = 0.55 -- rad/s : rotation douce du pet une fois sorti
+Hatch3DPlan.PET_MARGIN = 1.35 -- cadrage du pet (1,35 = le pet occupe ~3/4 de la hauteur de l'écran)
+Hatch3DPlan.HALO_FROM = 4 -- halo discret de la couleur de rareté dès Épique (rien en dessous)
 
 local function isNum(v)
 	return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
@@ -28719,7 +29958,7 @@ function Hatch3DPlan.plan(r, opts)
 	local k = (r - 1) / 9 -- 0 (Commun) .. 1 (Divin)
 
 	-- durées de base (version complète) : un œuf rare tremble plus longtemps (suspense), le total reste <= MAX_TOTAL avant la carte
-	local dAppear, dShake, dCrack, dSplit, dRise = 0.45, 0.7 + 1.5 * k, 0.25 + 0.25 * k, 0.55, 0.45
+	local dAppear, dShake, dCrack, dSplit, dRise = 0.35, 0.6 + 0.6 * k, 0.2, 0.45, 0.5 -- tremblement <= 1,2 s
 	if mode == "fast" then
 		dAppear, dShake, dCrack, dSplit, dRise = 0.25, 0.4 + 0.4 * k, 0.15, 0.4, 0.3
 	elseif mode == "burst" then
@@ -28732,9 +29971,15 @@ function Hatch3DPlan.plan(r, opts)
 	t.split = t.crack + dCrack
 	t.reveal = t.split + 0.1 -- le pet sort dès que la coquille s'ouvre
 	t.happy = t.reveal + Hatch3DPlan.HATCH_SECONDS
-	t.card = t.reveal + dRise + (mode == "burst" and 0.15 or 0.45)
+	t.card = t.reveal + dRise + (mode == "burst" and 0.15 or 0.25)
 	if t.card > Hatch3DPlan.MAX_TOTAL then -- garde-fou (ne se produit pas avec les durées ci-dessus)
 		t.card = Hatch3DPlan.MAX_TOTAL
+	end
+	-- fermeture automatique : version complète à CLOSE[r] (le pet reste au centre, il tourne) ; courte / éclair : quelques instants après la carte
+	if mode == "normal" then
+		t.close = math.max(t.card + 0.8, math.min(Hatch3DPlan.MAX_TOTAL, Hatch3DPlan.CLOSE[r]))
+	else
+		t.close = t.card + Hatch3DPlan.AUTO_CONTINUE[mode]
 	end
 
 	local plan = {
@@ -28748,8 +29993,11 @@ function Hatch3DPlan.plan(r, opts)
 		top = { up = 2.6 + 1.6 * k, side = (rand() - 0.5) * 1.6, spin = (rand() < 0.5 and -1 or 1) * (2.5 + 2 * k), fade = 0.45 },
 		bottom = { sink = 0.8, fade = 0.5 },
 		shards = {},
-		camera = { fov = 40, height = 0.38, orbit = (mode == "normal") and (0.08 + 0.12 * k) or 0, punch = (mode == "burst") and 0 or (0.06 + 0.1 * k) },
-		light = { flash = 0.5 + 0.5 * k },
+		camera = { fov = 40, height = 0.22, orbit = 0, punch = 0, petMargin = Hatch3DPlan.PET_MARGIN }, -- caméra stable, pet cadré grand
+		light = { flash = 0.2 + 0.15 * k }, -- éclat court et doux à la séparation
+		spin = Hatch3DPlan.SPIN,
+		halo = r >= Hatch3DPlan.HALO_FROM, -- halo discret (couleur de rareté) seulement aux raretés élevées
+		fx = false, -- aucun effet livré à la séparation (éclat / poussière au sol) : le pet seul est mis en avant
 		sparks = 0,
 		autoContinue = Hatch3DPlan.AUTO_CONTINUE[mode],
 		skipLock = Hatch3DPlan.SKIP_LOCK,
@@ -28766,18 +30014,9 @@ function Hatch3DPlan.plan(r, opts)
 			delay = rand() * 0.08,
 		}
 	end
-	-- étincelles d'interface à la révélation : croissantes avec la rareté, divisées par 2 sur mobile, aucune en version éclair
-	local sparks = 4 + 2 * r
-	if reduced then
-		sparks = math.floor(sparks / 2)
-	end
-	if mode == "burst" then
-		sparks = 0
-	elseif mode == "fast" then
-		sparks = math.floor(sparks / 2)
-	end
-	plan.sparks = sparks
-	plan.total = t.card
+	-- aucune étincelle d'interface (retour Studio : le pet seul) ; champ gardé à 0 pour le contrôleur
+	plan.sparks = 0
+	plan.total = t.close
 	return plan
 end
 
@@ -28901,6 +30140,18 @@ function Hatch3DPlan.skipTo(plan, t)
 		return plan.t.card
 	end
 	return "close"
+end
+
+-- Rotation douce (radians) du pet après sa sortie : 0 jusqu'à la fin de la sortie, puis plan.spin rad/s.
+function Hatch3DPlan.petSpinAt(plan, t)
+	if type(plan) ~= "table" or not isNum(t) then
+		return 0
+	end
+	local t0 = plan.t.reveal + plan.d.rise
+	if t <= t0 then
+		return 0
+	end
+	return (t - t0) * (isNum(plan.spin) and plan.spin or 0)
 end
 
 -- État de l'animation du pet au temps t (pour PetAnim) : nil avant la révélation, "Hatch" puis "Happy".
@@ -30088,7 +31339,9 @@ TooltipsData.BY_NAME = {
 	Nav_quests = { title = "Missions", text = "Tes objectifs du moment : termine-les pour gagner des récompenses.", icon = "r_parchemin_xp" },
 	Nav_bonus = { title = "Bonus", text = "Cadeaux du jour, calendrier et récompenses à réclamer.", icon = "r_calendrier" },
 	Nav_top = { title = "Top", text = "Les meilleurs joueurs du serveur et ton classement.", icon = "ui_trophee" },
-	Nav_more = { title = "Plus", text = "Réglages, revoir la visite des lieux, rejouer le tutoriel.", icon = "ui_etoile" },
+	Nav_more = { title = "Plus", text = "Bonus et calendrier, Top, réglages, revoir la visite des lieux.", icon = "ui_etoile" },
+	Nav_robux = { title = "Robux", text = "La boutique en Robux : packs, passes, passe de combat, protections.", icon = "r_coffre" }, -- refonte v3 : rail de 6 boutons
+	Nav_combat = { title = "Combat", text = "Forme une équipe de pets et affronte la tour des Dresseurs.", icon = "ui_epee" },
 	ArenaButton = { title = "Arène", text = "Combattre : forme une équipe de pets et affronte la tour des Dresseurs.", icon = "ui_epee" },
 	-- lot 26 (P4-5) : boutons fixes ajoutés ou agrandis au lot 26
 	EvolveButton = { title = "Évolution", text = "Sacrifie 3 doublons de même rareté pour faire évoluer un pet.", icon = "ui_etoile" },
@@ -30118,7 +31371,7 @@ TooltipsData.BY_TEXT = {
 	{ prefix = "bonus", title = "Bonus du jour", text = "Un cadeau à réclamer chaque jour : reviens demain pour le suivant.", icon = "r_cadeau" },
 	{ prefix = "calendrier", title = "Calendrier", text = "Une récompense par jour de connexion, sur 30 jours.", icon = "r_calendrier" },
 	{ prefix = "agenda", title = "Agenda", text = "Les événements et les récompenses à venir, avec leur heure.", icon = "r_calendrier" },
-	{ prefix = "activites", title = "Activités", text = "Coffres, boss collectif et couveuse : des activités en plus, seul ou à plusieurs.", icon = "r_coffre" },
+	{ prefix = "activites", title = "Activités", text = "Carte au trésor, boss collectif et couveuse : des activités en plus, seul ou à plusieurs.", icon = "r_coffre" },
 	{ prefix = "couver", title = "Couveuse", text = "Pose un œuf dans la couveuse : il sera prêt après un temps d'attente.", icon = "egg_r1" },
 	{ prefix = "recuperer", title = "Récupérer", text = "L'œuf de la couveuse est prêt : récupère-le avec son bonus.", icon = "r_cadeau" },
 	-- échanges
@@ -30434,8 +31687,11 @@ return PetGaze
 -- trop rapide ou d'une autre rareté ne change rien. Pur : aucun service Roblox, jamais d'erreur. Lua 5.x compatible.
 local HatchFloor = {}
 
+-- Retour Studio du 2026-12-13 (« le PET doit être mis en avant ») : la scène complète est RÉSERVÉE à Rare et au-dessus, sans montée vers Épique
+-- (MAX = START). Commun et Peu commun gardent la révélation très courte (≈ 2 s). Un profil enregistré à 4 (ancienne montée) revient à 3 par sanitize.
+-- Le mécanisme de montée (track / consume) reste générique : relever MAX à 4 rétablit l'ancienne règle (« Rare, puis seulement à partir d'Épique »).
 HatchFloor.START = 3 -- Rare
-HatchFloor.MAX = 4 -- Épique
+HatchFloor.MAX = 3 -- Rare (était Épique)
 HatchFloor.MIN = 1
 HatchFloor.PENDING_MAX = 8 -- envois en attente gardés au plus par joueur (les plus anciens sont oubliés)
 

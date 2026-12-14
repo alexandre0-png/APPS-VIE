@@ -314,27 +314,32 @@ end
 
 local function addBillboard(et, v, D, Config)
 	local B = D.BILLBOARD
+	-- refonte v3 : carte en studs (Size en Scale), enfants en fractions, textes TextScaled bornés (UITextSizeConstraint), jamais AlwaysOnTop.
 	local gui = mk("BillboardGui", {
-		Name = "SellerBillboard", Adornee = et, Size = UDim2.fromOffset(B.width, B.height), StudsOffsetWorldSpace = Vector3.new(0, B.offsetY, 0),
-		MaxDistance = B.maxDistance, AlwaysOnTop = true, LightInfluence = 0, ResetOnSpawn = false,
+		Name = "SellerBillboard", Adornee = et, Size = UDim2.new(B.width, 0, B.height, 0), StudsOffsetWorldSpace = Vector3.new(0, B.offsetY, 0),
+		MaxDistance = B.maxDistance, AlwaysOnTop = false, LightInfluence = 0, ResetOnSpawn = false,
 	}, et)
 	local box = mk("Frame", { Name = "Fond", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(28, 24, 34), BackgroundTransparency = 0.25, BorderSizePixel = 0 }, gui)
-	mk("UICorner", { CornerRadius = UDim.new(0, 12) }, box)
+	mk("UICorner", { CornerRadius = UDim.new(0.12, 0) }, box)
 	local function line(name, text, y, h, size, color)
-		return mk("TextLabel", {
-			Name = name, Position = UDim2.fromOffset(8, y), Size = UDim2.new(1, -16, 0, h), BackgroundTransparency = 1, Text = text, TextSize = size,
+		local l = mk("TextLabel", {
+			Name = name, Position = UDim2.new(0.03, 0, y, 0), Size = UDim2.new(0.94, 0, h, 0), BackgroundTransparency = 1, Text = text, TextSize = size, TextScaled = true,
 			Font = Enum.Font.GothamBold, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd,
 		}, box)
+		mk("UITextSizeConstraint", { MaxTextSize = size, MinTextSize = 6 }, l)
+		return l
 	end
-	line("Icone", v.emoji .. " " .. v.title, 4, 36, 28, rgb(v.color))
+	local title = line("Icone", v.emoji .. " " .. v.title, 0.02, 0.3, 28, rgb(v.color))
+	title:SetAttribute("CompactFill", true) -- carte réduite : le titre occupe toute la carte (le client restaure sa place en carte complète)
 	-- polish : 8 vendeurs autour du kiosque = 8 grandes cartes superposées. Le client (LabelFocus, tag FocusLabel) ne garde la carte complète que
 	-- pour le vendeur le plus proche ; les autres se réduisent au titre (CompactH) et cachent les lignes marquées Detail.
-	for _, d in ipairs({ line("Prix", D.priceLine(v, Config), 42, 30, 20, Color3.fromRGB(255, 255, 255)), line("Exemple1", v.lines[1], 74, 24, 16, Color3.fromRGB(215, 215, 225)), line("Exemple2", v.lines[2], 98, 24, 16, Color3.fromRGB(215, 215, 225)) }) do
+	for _, d in ipairs({ line("Prix", D.priceLine(v, Config), 0.33, 0.22, 20, Color3.fromRGB(255, 255, 255)), line("Exemple1", v.lines[1], 0.56, 0.2, 16, Color3.fromRGB(215, 215, 225)), line("Exemple2", v.lines[2], 0.77, 0.2, 16, Color3.fromRGB(215, 215, 225)) }) do
 		d:SetAttribute("Detail", true)
 	end
+	gui:SetAttribute("FocusStuds", true)
 	gui:SetAttribute("FullW", B.width)
 	gui:SetAttribute("FullH", B.height)
-	gui:SetAttribute("CompactH", 44)
+	gui:SetAttribute("CompactH", B.compact)
 	pcall(function()
 		game:GetService("CollectionService"):AddTag(gui, "FocusLabel")
 	end)

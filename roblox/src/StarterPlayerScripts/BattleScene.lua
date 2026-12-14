@@ -197,8 +197,6 @@ function BattleScene.create(o)
 			make("UICorner", { CornerRadius = UDim.new(0, 6) }, c.fill)
 			if isMe then
 				c.hp = label(c.frame, { Name = "HpText", TextSize = 14, Text = "", TextXAlignment = Enum.TextXAlignment.Left })
-			else
-				c.ctx = label(c.frame, { Name = "Context", TextSize = 12, Text = "", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rgb(U.muted), TextTruncate = Enum.TextTruncate.AtEnd })
 			end
 			return c
 		end
@@ -206,7 +204,7 @@ function BattleScene.create(o)
 		S.meCard = buildCard(true, "MeCard")
 		local function ensureDots(c, n)
 			while #c.dots < math.min(n, L.MAX_DOTS) do
-				local d = make("Frame", { Name = "TeamDot", Size = UDim2.fromOffset(10, 10), BackgroundColor3 = rgb(U.dotOff), BorderSizePixel = 0, ZIndex = 8 }, c.frame)
+				local d = make("Frame", { Name = "TeamDot", Size = UDim2.fromOffset(8, 8), BackgroundColor3 = rgb(U.dotOff), BorderSizePixel = 0, ZIndex = 8 }, c.frame)
 				make("UICorner", { CornerRadius = UDim.new(1, 0) }, d)
 				c.dots[#c.dots + 1] = d
 			end
@@ -214,7 +212,7 @@ function BattleScene.create(o)
 		ensureDots(S.foeCard, nFoe)
 		ensureDots(S.meCard, nMe)
 		for i = 1, L.CHARGE_MAX do
-			local p = make("Frame", { Name = "ChargePip", Size = UDim2.fromOffset(10, 10), BackgroundColor3 = rgb(U.pipOff), BorderSizePixel = 0, ZIndex = 8 }, S.meCard.frame)
+			local p = make("Frame", { Name = "ChargePip", Size = UDim2.fromOffset(9, 9), BackgroundColor3 = rgb(U.pipOff), BorderSizePixel = 0, ZIndex = 8 }, S.meCard.frame)
 			make("UICorner", { CornerRadius = UDim.new(1, 0) }, p)
 			S.meCard.pips[i] = p
 		end
@@ -222,8 +220,10 @@ function BattleScene.create(o)
 		S.logFrame = make("Frame", { Name = "LogBar", BackgroundColor3 = rgb(U.log), BackgroundTransparency = 0.12, BorderSizePixel = 0, ZIndex = 6 }, root)
 		make("UICorner", { CornerRadius = UDim.new(0, 10) }, S.logFrame)
 		make("UIStroke", { Color = rgb(U.cardStroke), Thickness = 1 }, S.logFrame)
-		S.status = label(S.logFrame, { Name = "Status", TextSize = 12, Text = "", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rgb(U.status), TextTruncate = Enum.TextTruncate.AtEnd })
-		S.log = label(S.logFrame, { Name = "LogText", TextSize = 13, Text = "", TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextTruncate = Enum.TextTruncate.AtEnd })
+		-- v3 : ligne du haut = contexte (dresseur, étage, mob) à gauche + état (avantage, tour, minuteur) à droite ; dessous UNE ligne de narration (machine à écrire)
+		S.ctx = label(S.logFrame, { Name = "Context", TextSize = 12, Text = "", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rgb(U.muted), TextTruncate = Enum.TextTruncate.AtEnd })
+		S.status = label(S.logFrame, { Name = "Status", TextSize = 12, Text = "", TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = rgb(U.status), TextTruncate = Enum.TextTruncate.AtEnd })
+		S.log = label(S.logFrame, { Name = "LogText", TextSize = 16, Text = "", TextWrapped = false, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd })
 
 		S.btn = {
 			attack = button("Attack", "⚔ Attaque", U.attack),
@@ -321,16 +321,12 @@ function BattleScene.create(o)
 			if c.hp then
 				place(c.hp, inner.hp)
 			end
-			if c.ctx then
-				place(c.ctx, inner.ctx)
-			end
 			local n = #c.dots
 			for i, d in ipairs(c.dots) do
-				local x = c.isMe and (inner.dots.x + inner.dots.w - n * 14 + (i - 1) * 14) or (inner.dots.x + (i - 1) * 14)
-				d.Position = UDim2.fromOffset(x, inner.dots.y)
+				d.Position = UDim2.fromOffset(inner.dots.x + inner.dots.w - n * L.DOT_STEP + (i - 1) * L.DOT_STEP, inner.dots.y)
 			end
 			for i, p in ipairs(c.pips) do
-				p.Position = UDim2.fromOffset(inner.pips.x + (i - 1) * 14, inner.pips.y)
+				p.Position = UDim2.fromOffset(inner.pips.x + (i - 1) * L.PIP_STEP, inner.pips.y)
 			end
 		end
 		local function relayout()
@@ -340,11 +336,16 @@ function BattleScene.create(o)
 			layoutCard(S.foeCard, R.foeCard)
 			layoutCard(S.meCard, R.meCard)
 			place(S.logFrame, R.log)
-			place(S.status, { x = 10, y = 3, w = R.log.w - 20, h = 16 })
-			place(S.log, { x = 10, y = 19, w = R.log.w - 20, h = R.log.h - 22 })
+			local half = math.floor((R.log.w - 20) / 2)
+			place(S.ctx, { x = 10, y = 3, w = half - 4, h = 14 })
+			place(S.status, { x = 10 + half, y = 3, w = R.log.w - 20 - half, h = 14 })
+			place(S.log, { x = 10, y = 18, w = R.log.w - 20, h = R.log.h - 21 })
+			S.log.TextSize = L.textSize("log", R.small)
 			for _, k in ipairs({ "attack", "special", "swap", "flee" }) do
 				place(S.btn[k], R.actions[k])
+				S.btn[k].TextSize = L.textSize("button", R.small)
 			end
+			S.foeCard.name.TextSize, S.meCard.name.TextSize = L.textSize("name", R.small), L.textSize("name", R.small)
 			place(S.chargeBar, R.actions.special)
 			S.layoutPills()
 			if S.closeSwap then -- changement de taille : l'écran « Changer » se referme (il se reconstruit à la bonne taille à la réouverture)
@@ -432,6 +433,9 @@ function BattleScene.create(o)
 				if f ~= nil and type(L.modelSpanCap) == "function" then -- garde-fou : emprise <= 3 x la hauteur de combat
 					f = L.modelSpanCap(f, ext.X, ext.Z, target)
 				end
+				if f ~= nil and type(L.battleSpanCap) == "function" then -- v3 : emprise au sol <= diamètre du socle (aucun pet ne déborde de son socle)
+					f = L.battleSpanCap(f, ext.X, ext.Z)
+				end
 				if f == nil then
 					return nil
 				end
@@ -481,7 +485,7 @@ function BattleScene.create(o)
 			local scale = 1
 			local sz = Config.SIZES and Config.SIZES[u.s]
 			if sz and type(sz.scale) == "number" then
-				scale = math.max(0.8, math.min(1.4, sz.scale))
+				scale = type(L.puppetScale) == "function" and L.puppetScale(sz.scale) or math.max(0.8, math.min(1.4, sz.scale))
 			end
 			local fromModel = modelPuppet(side, u, def, sz and sz.scale)
 			if fromModel then
@@ -730,6 +734,13 @@ function BattleScene.create(o)
 	function scene.alive()
 		return S.alive
 	end
+	function scene.connCount() -- connexions de la scène encore branchées (0 après destroy : aucune fuite)
+		local n = #S.conns
+		if S.swapUi then
+			n = n + #(S.swapUi.conns or {})
+		end
+		return n
+	end
 
 	-- PV : la barre se vide (ou se remplit) en ~0,5 s et le chiffre défile, sans saut ; une nouvelle valeur reprend là où le défilement en est
 	local function showHp(c, v, max)
@@ -812,7 +823,7 @@ function BattleScene.create(o)
 		for i, d in ipairs(c.dots) do
 			local info = dots[i]
 			d.BackgroundColor3 = rgb(info and info.alive and U.dotOn or U.dotOff)
-			d.Size = UDim2.fromOffset(info and info.active and 11 or 10, info and info.active and 11 or 10)
+			d.Size = UDim2.fromOffset(info and info.active and 9 or 8, info and info.active and 9 or 8)
 		end
 	end
 
@@ -822,13 +833,54 @@ function BattleScene.create(o)
 		if S.mob and type(names) == "table" and names[S.mob.key] and t ~= "" then
 			t = t .. " · " .. names[S.mob.key]
 		end
-		S.foeCard.ctx.Text = t
+		S.ctx.Text = t
 	end
 	function scene.setStatus(text)
 		S.status.Text = tostring(text or "")
 	end
+	-- v3 : UNE ligne de narration à la fois, écrite en machine à écrire rapide (au plus ~0,55 s par ligne, divisé par la vitesse ; « Passer » affiche la dernière
+	-- aussitôt). Plusieurs lignes (un tour) : jouées l'une après l'autre (tenue LOG_HOLD s), la dernière reste. Une ligne seule identique à celle affichée n'est pas
+	-- réécrite. Arrêtée à la destruction ou à l'appel suivant.
+	local LOG_HOLD = 0.45
 	function scene.setLog(lines)
-		S.log.Text = type(lines) == "table" and table.concat(lines, "\n") or tostring(lines or "")
+		local list = {}
+		if type(lines) == "table" then
+			for _, l in ipairs(lines) do
+				if type(l) == "string" and l ~= "" then
+					list[#list + 1] = l
+				end
+			end
+		elseif type(lines) == "string" and lines ~= "" then
+			list[1] = lines
+		end
+		if #list == 0 or (#list == 1 and list[1] == S.logFull) then
+			return
+		end
+		S.logFull = list[#list]
+		S.logToken = (S.logToken or 0) + 1
+		local token, gen = S.logToken, S.skipGen
+		if S.dimmed then
+			S.log.Text = list[#list]
+			return
+		end
+		task.spawn(function()
+			for li, text in ipairs(list) do
+				for _, cut in ipairs(L.typeCuts(text)) do
+					if not S.alive or S.logToken ~= token then
+						return
+					end
+					if S.skipGen ~= gen then
+						S.log.Text = list[#list]
+						return
+					end
+					S.log.Text = string.sub(text, 1, cut)
+					task.wait(L.TYPE_STEP / S.speed)
+				end
+				if li < #list then
+					task.wait(LOG_HOLD / S.speed)
+				end
+			end
+		end)
 	end
 
 	-- Bouton Spécial : texte, prêt ou non, et animation de charge (la partie chargée du fond est claire, le reste sombre ; coupure nette à charge / max).
@@ -898,11 +950,11 @@ function BattleScene.create(o)
 		end
 		for i, p in ipairs(c.pips) do
 			p.BackgroundColor3 = rgb(info.pips[i] and U.pipOn or U.pipOff)
-			p.Size = UDim2.fromOffset(10, 10)
+			p.Size = UDim2.fromOffset(9, 9)
 		end
 		local last = c.pips[#c.pips]
 		if info.ready and last and mu and type(mu.charge) == "number" and not o.reduced then
-			c.pulseTween = tween(last, 0.45, { Size = UDim2.fromOffset(14, 14) }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+			c.pulseTween = tween(last, 0.45, { Size = UDim2.fromOffset(12, 12) }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 		end
 	end
 	-- Le bouton « Changer » n'est actif que s'il reste au moins un pet vivant en réserve.
@@ -1305,13 +1357,13 @@ function BattleScene.create(o)
 						if cue.anim == "attack" then
 							lunge(cue.actor, cue.special)
 							if cue.message then
-								popup(cue.target, cue.message.icon .. " " .. cue.message.text, cue.message.rgb, 18, 26, 54)
+								popup(cue.target, cue.message.icon .. " " .. cue.message.text, cue.message.rgb, L.textSize("message", S.rects and S.rects.small), 22, 50)
 							end
 							task.delay(L.animSeconds(0.16, S.speed), function()
 								if S.alive and S.skipGen == gen then
 									pcall(recoil, cue.target)
 									if cue.popup then
-										pcall(popup, cue.popup.side, cue.popup.text, cue.popup.rgb, cue.special and 28 or 24, 40, 14)
+										pcall(popup, cue.popup.side, cue.popup.text, cue.popup.rgb, cue.special and L.textSize("popup", false) or L.textSize("popup", true), 32, 14)
 									end
 								end
 							end)
@@ -1327,12 +1379,12 @@ function BattleScene.create(o)
 								hop(cue.actor)
 							end
 							if cue.popup then
-								popup(cue.popup.side, cue.popup.text, cue.popup.rgb, 22, 36, 14)
+								popup(cue.popup.side, cue.popup.text, cue.popup.rgb, L.textSize("popup", true), 30, 14)
 							end
 						elseif cue.anim == "heal" then
 							hop(cue.actor)
 							if cue.popup then
-								popup(cue.popup.side, cue.popup.text, cue.popup.rgb, 22, 36, 14)
+								popup(cue.popup.side, cue.popup.text, cue.popup.rgb, L.textSize("popup", true), 30, 14)
 							end
 						end
 					end)

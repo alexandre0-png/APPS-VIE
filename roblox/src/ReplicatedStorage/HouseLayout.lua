@@ -226,4 +226,56 @@ function HouseLayout.openAngle(hingeX, doorCX)
 	return -math.pi / 2
 end
 
+-- LOT TAILLE (retour Studio « des pets à l'intérieur de la maison, ça fait bizarre ») : « Parc des pets » = aire délimitée (barrière basse, panneau)
+-- autour des emplacements HORS de la maison ; les emplacements DANS la maison (SlotPet du modèle, plancher) sont les « compagnons ». Aucune position
+-- d'emplacement ne change (sauvegarde et vols intacts) : seule la signalétique est ajoutée. pads = { [idx] = { x, z } } (repère de la base),
+-- floor = rectangle du plancher de la maison ({ x0, x1, z0, z1 }) ou nil, halfX / backZ = bords de la dalle. Retourne nil (moins de 2 emplacements
+-- dehors) ou { x0, x1, z0, z1, outside = { idx... }, inside = { idx... } } : rectangle à `margin` studs (défaut PARK_MARGIN) des emplacements du
+-- dehors, borné à la dalle et arrêté devant la façade ; nil aussi s'il ne peut pas les contenir sans entrer dans la maison. Pur, testé.
+HouseLayout.PARK_MARGIN = 4.4
+function HouseLayout.park(pads, floor, halfX, backZ, margin)
+	if type(pads) ~= "table" then
+		return nil
+	end
+	local m = isNum(margin) and margin or HouseLayout.PARK_MARGIN
+	local hx = isNum(halfX) and halfX or 26
+	local bz = isNum(backZ) and backZ or 28
+	local f = (type(floor) == "table" and isNum(floor.x0) and isNum(floor.x1) and isNum(floor.z0) and isNum(floor.z1)) and floor or nil
+	local out = { outside = {}, inside = {} }
+	local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
+	local idxs = {}
+	for idx in pairs(pads) do
+		if type(idx) == "number" then
+			idxs[#idxs + 1] = idx
+		end
+	end
+	table.sort(idxs)
+	for _, idx in ipairs(idxs) do
+		local p = pads[idx]
+		if type(p) == "table" and isNum(p.x) and isNum(p.z) then
+			if f and p.x >= f.x0 and p.x <= f.x1 and p.z >= f.z0 and p.z <= f.z1 then
+				out.inside[#out.inside + 1] = idx
+			else
+				out.outside[#out.outside + 1] = idx
+				x0, x1, z0, z1 = math.min(x0, p.x), math.max(x1, p.x), math.min(z0, p.z), math.max(z1, p.z)
+			end
+		end
+	end
+	if #out.outside < 2 then
+		return nil
+	end
+	out.x0, out.x1 = math.max(x0 - m, -hx + 0.5), math.min(x1 + m, hx - 0.5)
+	out.z0, out.z1 = math.max(z0 - m, -26 + 0.5), math.min(z1 + m, bz - 0.5)
+	if f and out.x1 > f.x0 and out.x0 < f.x1 and out.z1 > f.z0 and out.z0 < f.z1 then
+		out.z1 = f.z0 - 0.3 -- arrêté devant la façade
+		if out.z1 < z1 + 1 then
+			return nil -- un emplacement du dehors serait coupé (à côté de la maison) : pas de barrière, seulement le panneau
+		end
+	end
+	if out.x1 - out.x0 < 2 or out.z1 - out.z0 < 2 then
+		return nil
+	end
+	return out
+end
+
 return HouseLayout

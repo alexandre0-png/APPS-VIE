@@ -1,22 +1,22 @@
 -- ModuleScript : ReplicatedStorage/Shared/KioskData
 -- LOT 8B-kiosque : DONNEES PURES du kiosque central de la place (aucun service Roblox, aucune instance ; testé hors de Roblox). Source unique pour
 -- ServerScriptService/Kiosk (construction, prompts, validation serveur) et pour le client (libellés des 4 panneaux).
--- Repères : Nord = -Z, Est = +X. Le « devant » du kiosque (comptoir, PanneauBoutique) regarde la halle (Config.Map2.hall).
+-- Repères : Nord = -Z, Est = +X. REFONTE V3 : le kiosque est au centre de la place du marché (Config.Map2.market) ; son « devant » (comptoir,
+-- PanneauBoutique) regarde la place centrale, d'où arrivent les joueurs.
 local KioskData = {}
 
 KioskData.ASSET_ID = 70980048007785 -- modèle Blender hub_kiosk TEXTURÉ (clé hub.kiosk), 15,4 de large, 12,75 de haut, 25 Parts mesurées, pieds à 0 (ancien 90238570290603)
 KioskData.ASSET_GROUP, KioskData.ASSET_KEY = "hub", "kiosk" -- Config.Assets.models.hub.kiosk (préchargé et nettoyé par le module Assets)
 KioskData.WIDTH, KioskData.HEIGHT = 15.4, 12.75
 KioskData.RADIUS = 7.7 -- demi-largeur du socle : rayon d'emprise utilisé pour contrôler les obstacles
-KioskData.GROUND_Y = 0.52 -- dessus du dallage de la place (Scenery.plaza : disque à y = 0,42, épaisseur 0,2)
+KioskData.GROUND_Y = 0.2 -- dessus du dallage du marché (= Config.PATH_STYLE.plazaTop, vérifié par les tests)
 KioskData.MODEL_NAME = "Kiosk"
 KioskData.MAX_PARTS = 150 -- STYLE.md : kiosque <= 150 (= Config.Assets.modelsMaxParts["hub.kiosk"]) ; au-delà le modèle est refusé (repli procédural)
 KioskData.SIZE_TOLERANCE = 0.25 -- largeur mesurée du modèle à +-25 % de WIDTH, sinon mise à l'échelle (une fois) puis refus
 
--- Emplacement proposé (voir KIOSK_INTEGRATION_NOTES.md pour la vérification des obstacles) : sud-est du centre de la place, hors du tapis (z = 0, largeur 8),
--- des chemins B3 / B4, de la fontaine (10, -38) et des étals (z >= 36). Le comptoir regarde la halle (-40, 0).
-KioskData.CENTER = { x = 14, z = 22 }
-KioskData.FACE = { x = -40, z = 0 }
+-- Emplacement : centre de la place du marché (= Config.Map2.market et Map2.kiosk, vérifié par les tests). Le comptoir regarde la place centrale (0, 0).
+KioskData.CENTER = { x = -39.5, z = -80.9 }
+KioskData.FACE = { x = 0, z = 0 }
 
 -- Les 4 interactions. `part` = nom de base de la pièce du modèle Blender (sans suffixe de couleur) ; `rel` = position locale du panneau dans le
 -- repère du repli procédural (x = droite, z = vers l'arrière ; le comptoir est à z = -R) ; `ang` = rotation locale (rad) du panneau procédural.
@@ -114,7 +114,8 @@ function KioskData.toWorld(cx, cz, theta, lx, lz)
 end
 
 -- Le disque (cx, cz, r) chevauche-t-il l'un des obstacles de Config.Map2 ? Retourne (false) ou (true, nom). margin = marge libre exigée (studs).
--- Obstacles : halle, fontaine, tapis et bac, étals, piste, portails, arrivée des tapis, bord de la place, chemins (distance au segment).
+-- Obstacles : bord du marché (ou de la place s'il n'y a pas de marché), halle, comptoir de sécurité, fontaine, emprise centrale, étals, piste,
+-- portails, arrivée des tapis, chemins (distance au segment).
 function KioskData.overlap(Map2, cx, cz, r, margin)
 	margin = margin or 0
 	local function d(ax, az)
@@ -130,14 +131,18 @@ function KioskData.overlap(Map2, cx, cz, r, margin)
 		local nx, nz = math.max(x0, math.min(cx, x1)), math.max(z0, math.min(cz, z1))
 		return math.sqrt((cx - nx) ^ 2 + (cz - nz) ^ 2)
 	end
-	local pl = Map2.plaza
+	local pl = Map2.market or Map2.plaza
 	if d(pl.x, pl.z) + r + margin > pl.r then
-		return true, "bord de la place"
+		return true, Map2.market and "bord du marché" or "bord de la place"
 	end
 	if d(Map2.hall.x, Map2.hall.z) < Map2.hall.r + r + margin then
 		return true, "halle"
 	end
-	if d(Map2.fountain.x, Map2.fountain.z) < Map2.fountain.r + r + margin then
+	local sec = Map2.security
+	if sec and d(sec.x, sec.z) < sec.r + r + margin then
+		return true, "comptoir de sécurité"
+	end
+	if Map2.fountain and d(Map2.fountain.x, Map2.fountain.z) < Map2.fountain.r + r + margin then
 		return true, "fontaine"
 	end
 	local b = Map2.belt
@@ -157,8 +162,11 @@ function KioskData.overlap(Map2, cx, cz, r, margin)
 		return true, "piste d'entraînement"
 	end
 	local ph = Map2.portalHub
-	if rect(ph.x0 - 6, ph.x1 + 6, ph.z - 6, ph.z + 6) < r + margin then
-		return true, "portails"
+	for _, ang in ipairs(ph.angles or {}) do
+		local a = math.rad(ang)
+		if d(Map2.plaza.x + math.cos(a) * ph.r, Map2.plaza.z + math.sin(a) * ph.r) < 6 + r + margin then
+			return true, "portails"
+		end
 	end
 	if d(Map2.plazaArrival.x, Map2.plazaArrival.z) < 4 + r + margin then
 		return true, "arrivée des pads de retour"

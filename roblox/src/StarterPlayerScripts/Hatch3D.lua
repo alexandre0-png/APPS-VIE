@@ -16,6 +16,9 @@
 --   item = { r, petIdx, name, rarityText, color, color2, sub, emoji, sizeScale, onReveal, onDone, onSeen }
 --   onSeen : appelé une fois si la scène a été jouée jusqu'à la carte SANS « Passer » (ni tap, ni bouton, ni « Tout passer ») ; jamais pour un élément résumé.
 -- Bouton « Passer » toujours visible pendant l'animation (en plus du tap n'importe où).
+-- Retour Studio du 2026-12-13 : le PET est le héros. Caméra stable cadrée grand sur le pet, qui tourne doucement au centre ; nom et rareté en PETIT
+-- (<= 28 px) sous lui ; aucun liseré néon au sol, aucune étincelle, aucun effet livré à la séparation ; halo discret de la couleur de rareté dès Épique ;
+-- fermeture automatique à plan.t.close (Rare ≈ 4 s, Épique 5 s, au-delà 5,5 à 6 s).
 -- Pas de += ni de continue.
 local Hatch3D = {}
 
@@ -128,7 +131,8 @@ function Hatch3D.new(deps)
 			CFrame = CFrame.new(0, -0.3, 0) * CFrame.Angles(0, 0, math.pi / 2),
 			Anchored = true,
 			Color = Color3.fromRGB(255, 220, 120),
-			Material = Enum.Material.Neon,
+			Material = Enum.Material.SmoothPlastic,
+			Transparency = 1, -- retour Studio : plus d'anneau lumineux au sol (gardé invisible : même structure de scène)
 		}, scene)
 		flash = make("Frame", { Name = "Eclair", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 6 }, gui)
 		sparksF = make("Frame", { Name = "Etincelles", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 5 }, gui)
@@ -168,21 +172,20 @@ function Hatch3D.new(deps)
 			Active = true,
 			AnchorPoint = Vector2.new(0.5, 1),
 			Position = UDim2.new(0.5, 0, 1.5, 0),
-			Size = UDim2.new(0.9, 0, 0, 190),
+			Size = UDim2.new(0.9, 0, 0, 150),
 			BackgroundColor3 = Color3.fromRGB(18, 22, 36),
-			BackgroundTransparency = 0.08,
+			BackgroundTransparency = 1, -- légende discrète sous le pet (plus de grande carte)
 			ZIndex = 8,
 		}, gui)
-		make("UISizeConstraint", { MaxSize = Vector2.new(460, 190) }, card)
-		make("UICorner", { CornerRadius = UDim.new(0, 18) }, card)
-		make("UIStroke", { Name = "Bord", Color = Color3.fromRGB(255, 220, 120), Thickness = 3 }, card)
+		make("UISizeConstraint", { MaxSize = Vector2.new(420, 150) }, card)
+		make("UIStroke", { Name = "Bord", Color = Color3.fromRGB(255, 220, 120), Thickness = 0, Transparency = 1 }, card)
 		lblRarity = make("TextLabel", {
 			Name = "Rarete",
-			Position = UDim2.fromOffset(12, 10),
-			Size = UDim2.new(1, -24, 0, 28),
+			Position = UDim2.fromOffset(12, 0),
+			Size = UDim2.new(1, -24, 0, 20),
 			BackgroundTransparency = 1,
 			Font = FONT,
-			TextSize = 24,
+			TextSize = 16,
 			TextColor3 = Color3.new(1, 1, 1),
 			TextStrokeTransparency = 0.4,
 			Text = "",
@@ -190,29 +193,30 @@ function Hatch3D.new(deps)
 		}, card)
 		lblName = make("TextLabel", {
 			Name = "Nom",
-			Position = UDim2.fromOffset(12, 40),
-			Size = UDim2.new(1, -24, 0, 34),
+			Position = UDim2.fromOffset(12, 20),
+			Size = UDim2.new(1, -24, 0, 28),
 			BackgroundTransparency = 1,
 			Font = FONT,
-			TextScaled = true,
+			TextSize = 24, -- <= 28 px (retour Studio : texte petit, le pet est le héros)
+			TextStrokeTransparency = 0.5,
 			TextColor3 = Color3.new(1, 1, 1),
 			Text = "",
 			ZIndex = 9,
 		}, card)
 		lblSub = make("TextLabel", {
 			Name = "Infos",
-			Position = UDim2.fromOffset(12, 76),
-			Size = UDim2.new(1, -24, 0, 20),
+			Position = UDim2.fromOffset(12, 48),
+			Size = UDim2.new(1, -24, 0, 18),
 			BackgroundTransparency = 1,
 			Font = FONT_LIGHT,
-			TextSize = 16,
+			TextSize = 14,
 			TextColor3 = Color3.fromRGB(200, 210, 230),
 			Text = "",
 			ZIndex = 9,
 		}, card)
 		lblExtra = make("TextLabel", {
 			Name = "Aussi",
-			Position = UDim2.fromOffset(12, 98),
+			Position = UDim2.fromOffset(12, 66),
 			Size = UDim2.new(1, -24, 0, 30),
 			BackgroundTransparency = 1,
 			Font = FONT_LIGHT,
@@ -226,11 +230,11 @@ function Hatch3D.new(deps)
 			Name = "Continuer",
 			AnchorPoint = Vector2.new(1, 1),
 			Position = UDim2.new(1, -12, 1, -12),
-			Size = UDim2.fromOffset(170, 44),
+			Size = UDim2.fromOffset(150, 40),
 			BackgroundColor3 = Color3.fromRGB(70, 200, 110),
 			Text = "Continuer",
 			Font = FONT,
-			TextSize = 20,
+			TextSize = 17,
 			TextColor3 = Color3.fromRGB(10, 30, 15),
 			ZIndex = 10,
 		}, card)
@@ -239,7 +243,7 @@ function Hatch3D.new(deps)
 			Name = "ToutPasser",
 			AnchorPoint = Vector2.new(0, 1),
 			Position = UDim2.new(0, 12, 1, -12),
-			Size = UDim2.fromOffset(150, 44),
+			Size = UDim2.fromOffset(140, 40),
 			BackgroundColor3 = Color3.fromRGB(60, 66, 90),
 			Text = "Tout passer",
 			Font = FONT,
@@ -450,7 +454,7 @@ function Hatch3D.new(deps)
 		return { model = m, parts = parts, base = m:GetScale() }
 	end
 	local function spawnBurst()
-		if not cur then
+		if not cur or cur.plan.fx == false then -- retour Studio : aucun éclat / poussière au sol à la séparation
 			return
 		end
 		local keys = Plan.fxKeys(cur.item.r, cur.item.secret == true, cur.item.mut)
@@ -600,7 +604,11 @@ function Hatch3D.new(deps)
 			local k = math.min(1, (t - plan.t.reveal) / 0.5)
 			focusH = H0 + (math.max(pet.h, H0 * 0.8) - H0) * k
 		end
-		local dist = Plan.frameDistance(focusH, plan.camera.fov, 1.9)
+		local margin = 1.9
+		if pet and t >= plan.t.reveal then -- le pet remplit l'écran (marge plus serrée) une fois sorti
+			margin = 1.9 + ((plan.camera.petMargin or 1.9) - 1.9) * math.min(1, (t - plan.t.reveal) / 0.5)
+		end
+		local dist = Plan.frameDistance(focusH, plan.camera.fov, margin)
 		local punch = 0
 		if t >= plan.t.reveal and t < plan.t.reveal + 0.6 then
 			punch = math.sin((t - plan.t.reveal) / 0.6 * math.pi) * plan.camera.punch
@@ -662,7 +670,9 @@ function Hatch3D.new(deps)
 			if plan.sparks > 0 then
 				sparks(plan.sparks, cur.item.color or Color3.new(1, 1, 1))
 			end
-			tween(glow, 0.3, { BackgroundTransparency = 0.55, Size = UDim2.fromScale(0.75, 0.75) })
+			if plan.halo then -- halo discret de la couleur de rareté (raretés élevées seulement)
+				tween(glow, 0.4, { BackgroundTransparency = 0.72, Size = UDim2.fromScale(0.6, 0.6) })
+			end
 			tween(vp, 0.6, { LightColor = Color3.fromRGB(255, 250, 240), Ambient = Color3.fromRGB(160, 160, 172) })
 		end
 		-- pet
@@ -681,7 +691,7 @@ function Hatch3D.new(deps)
 				end
 				local hopY = PetAnim.rootHop(pet.anim.state, pet.anim.t) * pet.h
 				local face = CFrame.lookAt(Vector3.zero, Vector3.new(eye.X, 0, eye.Z)) -- museau (-Z) vers la caméra
-				pet.model:PivotTo(CFrame.new(0, dy * pet.h + hopY, 0) * face * CFrame.Angles(0, rot, 0))
+				pet.model:PivotTo(CFrame.new(0, dy * pet.h + hopY, 0) * face * CFrame.Angles(0, rot + Plan.petSpinAt(plan, t), 0)) -- rotation douce au centre
 				pet.anim:Step(dt)
 				if cur.aura == nil and cur.revealed then
 					pcall(spawnAura, pet)
@@ -695,7 +705,7 @@ function Hatch3D.new(deps)
 		if t >= plan.t.card and not cur.cardShown then
 			showCard()
 		end
-		if cur.cardShown and plan.autoContinue > 0 and #queue > 0 and t >= plan.t.card + plan.autoContinue then
+		if cur.cardShown and t >= (plan.t.close or math.huge) and (plan.mode == "normal" or #queue > 0) then -- fermeture seule (durée totale par rareté)
 			H.next()
 		end
 	end
@@ -766,8 +776,8 @@ function Hatch3D.new(deps)
 				grad.Color = ColorSequence.new(darken(c, 0.55), darken(c, 0.92))
 			end
 			glow.BackgroundColor3 = c:Lerp(Color3.new(1, 1, 1), 0.3)
-			glow.BackgroundTransparency = 0.82
-			glow.Size = UDim2.fromScale(0.55, 0.55)
+			glow.BackgroundTransparency = plan.halo and 0.86 or 1 -- aucun halo sous Épique
+			glow.Size = UDim2.fromScale(0.5, 0.5)
 			local rim = scene:FindFirstChild("Lisere")
 			if rim then
 				rim.Color = c

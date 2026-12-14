@@ -131,6 +131,7 @@ function BattleIntro.play(parent, plan, opts)
 			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.32), Size = UDim2.fromOffset(0, 0), BackgroundTransparency = 1, Text = "VS", TextScaled = true, Font = Enum.Font.GothamBlack,
 			TextColor3 = Color3.fromRGB(255, 210, 63), TextStrokeTransparency = 0, TextStrokeColor3 = Color3.fromRGB(30, 10, 10), Visible = false, ZIndex = 90,
 		}, stage)
+		make("UITextSizeConstraint", { MaxTextSize = 32, MinTextSize = 14 }, vs) -- v3 : texte de combat plafonné (32 px), jamais un « VS » géant
 		task.delay(num(plan.vs and plan.vs.t, 0.5), function()
 			if not alive then
 				return
@@ -186,6 +187,7 @@ function BattleIntro.play(parent, plan, opts)
 							AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.7), Size = UDim2.fromOffset(120, 120), Text = tostring(c.text or ""), TextScaled = true,
 							Font = Enum.Font.GothamBlack, TextColor3 = Color3.fromRGB(255, 255, 255), TextStrokeTransparency = 0, ZIndex = 90,
 						})
+						make("UITextSizeConstraint", { MaxTextSize = 32, MinTextSize = 14 }, l) -- v3 : compte à rebours plafonné (32 px)
 						tween(l, 0.38, { Size = UDim2.fromOffset(60, 60), TextTransparency = 1, TextStrokeTransparency = 1 })
 					end)
 				end)

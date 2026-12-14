@@ -155,7 +155,7 @@ return function(env)
 	check("Arène : écran d'équipe dans la fenêtre unique par l'attribut UiModal (sans dépendre de UiStyle)", has(battle, 'player:SetAttribute("UiModal", "battle")') and not has(battle, "UiStyle"))
 	check("Hub : panneau Amis avec bouton fermer de 44 px et bouton Rejoindre de 44 px, palette UiStyle", has(hubc, "local closeBtn = make(\"TextButton\"") and has(hubc, "Size = UDim2.fromOffset(104, 44)") and has(hubc, "UiStyle.palette(Color3)"))
 	check("Échanges : texte sombre sur fond vert / jaune (contraste)", has(trade, "local function textOn(color)") and has(trade, "TextColor3 = textOn(color)"))
-	check("Vendeurs : carte complète pour le plus proche seulement (FocusLabel, FullH / CompactH, lignes Detail)", has(sellers, '"FocusLabel"') and has(sellers, 'SetAttribute("CompactH", 44)') and has(cli, 'GetAttribute("CompactH")'))
+	check("Vendeurs : carte complète pour le plus proche seulement (FocusLabel, FullH / CompactH, lignes Detail)", has(sellers, '"FocusLabel"') and has(sellers, 'SetAttribute("CompactH", B.compact)') and has(cli, 'GetAttribute("CompactH")'))
 	for _, f in ipairs({ "roblox/src/Hub/ServerScriptService/HubWorld.lua", "roblox/src/ServerScriptService/Kiosk.lua", "roblox/src/ServerScriptService/Activities.lua", "roblox/src/ServerScriptService/Protections.lua", "roblox/src/ServerScriptService/HubShop.lua" }) do
 		check(f:match("[^/]+$") .. " : étiquettes TextScaled bornées (UITextSizeConstraint)", has(fs.readFile(f), "UITextSizeConstraint"))
 	end

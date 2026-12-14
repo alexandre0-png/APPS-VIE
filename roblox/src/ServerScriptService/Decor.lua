@@ -385,7 +385,7 @@ function Decor.plan(G, config, data, deps)
 	local function eachPath(fn)
 		for _, p in ipairs(M2.paths or {}) do
 			if (p.y or 0) == 0 and p.name ~= "Court" then
-				fn(p, p.kind == "dirt" and M2.dirtHalf or M2.pathHalf)
+				fn(p, p.kind == "minor" and M2.minorHalf or M2.pathHalf)
 			end
 		end
 	end
@@ -436,7 +436,7 @@ function Decor.plan(G, config, data, deps)
 		for _, name in ipairs(data.signPaths or {}) do
 			local p = byName[name]
 			if p then
-				local half = p.kind == "dirt" and M2.dirtHalf or M2.pathHalf
+				local half = p.kind == "minor" and M2.minorHalf or M2.pathHalf
 				local total = 0
 				for k = 1, #p.pts - 1 do
 					total = total + dist(p.pts[k][1], p.pts[k][2], p.pts[k + 1][1], p.pts[k + 1][2])
@@ -455,7 +455,7 @@ function Decor.plan(G, config, data, deps)
 				for _, extra in ipairs({ 0, 10, 20, 32, 46 }) do
 					if found and found + extra <= total then
 						local x, z, nx, nz = pathPoint(p.pts, found + extra)
-						local lat = half + fam.r + 2.5
+						local lat = half + num(G.pathClear, 2) + fam.r + 0.5 -- REFONTE V3 : juste au-delà du dégagement des chemins (MapGeo.PATH_CLEAR)
 						for _, side in ipairs({ 1, -1 }) do
 							out[#out + 1] = { x = x + nx * lat * side, z = z + nz * lat * side, rot = facing(-nx * side, -nz * side), group = name, label = (data.signLabels or {})[name] or name }
 						end
@@ -549,7 +549,8 @@ function Decor.plan(G, config, data, deps)
 		if not hl then
 			return
 		end
-		local s = { fam = famName, x = hl.x, z = hl.z, y = num(f.y0, 0), rot = 0, r = hl.r, anchor = true, length = hl.r * 2 + num(f.spanPad, 0), hide = f.hide }
+		local y = f.yFrac and num(hl.h, 0) * f.yFrac or num(f.y0, 0) -- REFONTE V3 : dôme posé sur les piliers (Scenery.plaza : hauteur hall.h x 0,55)
+		local s = { fam = famName, x = hl.x, z = hl.z, y = y, rot = 0, r = hl.r, anchor = true, length = hl.r * 2 + num(f.spanPad, 0), hide = f.hide }
 		slots[#slots + 1] = s
 		byFam[famName] = { s }
 	end

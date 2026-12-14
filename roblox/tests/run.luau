@@ -336,7 +336,7 @@ for _ in pairs(texts) do
 end
 check("les énigmes varient (>= 12 combinaisons sur 120 jours)", distinctAnswers >= 12)
 check("les énoncés varient (>= 60 textes sur 120 jours)", distinctTexts >= 60)
-check("puzzleCoins : plancher 2000", Config.puzzleCoins(0) == 2000)
+check("puzzleCoins : plancher " .. Config.PUZZLE_FLOOR .. " (2 000 -> 300 le 2026-12-13 : Config.EARLY_ECONOMY)", Config.PUZZLE_FLOOR == 300 and Config.puzzleCoins(0) == 300)
 check("puzzleCoins : proportionnel au revenu", Config.puzzleCoins(1000) == 600000)
 check("récompense d'énigme : rareté valide", Config.PUZZLE_EGG_TIER >= 1 and Config.PUZZLE_EGG_TIER <= 6)
 check("un chapitre d'histoire porte sur l'énigme", (function()
@@ -1165,7 +1165,10 @@ do
 		end
 		-- cibles de l'utilisateur (temps de jeu actif, joueur médian sans achat). Avec 5 graines, Rare, Épique et Légendaire étaient « hors ±25 %
 		-- (écart documenté) » : sur 20 graines, leur MÉDIANE tient la bande stricte ; seuls les extrêmes (tirages chanceux) demandent la bande LARGE.
-		local pets = { { 3, 180, 180, "Rare 3 min", LARGE }, { 4, 900, 900, "Épique 15 min", LARGE }, { 5, 5400, 7200, "Légendaire 1 h 30 à 2 h", SERRE }, { 6, 6 * H, 10 * H, "Mythique 6 à 10 h", SERRE }, { 7, 2 * D, 3 * D, "Ultra Rare 2 à 3 jours", SERRE } }
+		-- 2026-12-13 (retour Studio du propriétaire, Config.EARLY_ECONOMY) : les jalons du DÉBUT (Peu commun, Rare, Épique, Légendaire, maisons 2 à 5,
+		-- pièces à 5 min) ont de nouvelles cibles et se mesurent en PROJECTION (Peu commun publié comme dans le jeu, plus bas). Ici, jeu réel
+		-- historique (9 espèces) : Mythique, Ultra Rare et maisons 6 à 8 gardent leurs cibles et leurs bandes, inchangées.
+		local pets = { { 6, 6 * H, 10 * H, "Mythique 6 à 10 h", SERRE }, { 7, 2 * D, 3 * D, "Ultra Rare 2 à 3 jours", SERRE } }
 		for _, c in ipairs(pets) do
 			local vals = {}
 			for seed = 1, SEEDS do
@@ -1181,7 +1184,7 @@ do
 		check("Rythme (lot 9) : première éclosion entre 10 et 15 s sur les " .. SEEDS .. " graines (" .. tostring(runs[1].firstHatch) .. " s)", fh and Config.FIRST_EGG_SECONDS == 12)
 		-- Maisons : LARGE pour le niveau 2 (chance des premiers œufs) et les niveaux 4, 6, 7 (le score avance par paliers et stagne entre deux : quelques
 		-- graines sur 20 restent longtemps sur un plateau ; écart du lot 9 toujours documenté). Médiane à ±25 % pour TOUS les niveaux, 7 compris.
-		local house = { { 2, 180, "3 min", LARGE }, { 3, 720, "12 min", SERRE }, { 4, 2400, "40 min", LARGE }, { 5, 7200, "2 h", SERRE }, { 6, 6 * H, "6 h", LARGE }, { 7, 2 * D, "≈ 2 jours", LARGE }, { 8, 10 * D, "≈ 10 jours", SERRE } }
+		local house = { { 6, 6 * H, "6 h", LARGE }, { 7, 2 * D, "≈ 2 jours", LARGE }, { 8, 10 * D, "≈ 10 jours", SERRE } }
 		for _, c in ipairs(house) do
 			local vals = {}
 			for seed = 1, SEEDS do
@@ -1190,12 +1193,48 @@ do
 			local st = stats(vals)
 			check("Rythme (sans tapis, " .. SEEDS .. " graines) : maison niveau " .. c[1] .. " en " .. c[3] .. " : médiane à ±25 %, extrêmes x" .. c[4][1] .. " à x" .. c[4][2] .. " : " .. qtxt(st), inBands(st, c[2], c[2], c[4]))
 		end
+		-- DÉBUT DE PARTIE (2026-12-13, Config.EARLY_ECONOMY) : projection du lot 11 (Peu commun publié, comme le jeu), 8 h, 20 graines.
+		-- Cibles du propriétaire : 300 à 1 500 pièces à 5 min et premier œuf Commun acheté ; premier Peu commun vers 15 min ; premier Rare 40 à
+		-- 60 min. Épique, Légendaire et maisons 2 à 5 : cibles qui en découlent (mesurées, RYTHME_NOTES.md) ; Mythique inchangé.
+		local early = {}
+		for seed = 1, SEEDS do
+			early[seed] = Economy.simulate(Config, Rules, 480, { seed = seed, projected = true, stream = false }) -- 480 min = 8 h
+		end
+		local function col(f)
+			local v = {}
+			for seed = 1, SEEDS do
+				v[seed] = f(early[seed])
+			end
+			return stats(v)
+		end
+		local c5 = col(function(L)
+			return L.marks[300] and L.marks[300].coins
+		end)
+		local e1 = col(function(L)
+			return L.firstEggTier[1]
+		end)
+		check("Début de partie (projection, " .. SEEDS .. " graines) : pièces en poche à 5 min, médiane " .. math.floor(c5.med) .. " dans 300 à 1 500 ; premier œuf Commun acheté avant 5 min sur chaque graine (max " .. fmtT(e1.max ~= math.huge and math.floor(e1.max) or nil) .. ")",
+			c5.missing == 0 and c5.med >= 300 and c5.med <= 1500 and e1.missing == 0 and e1.max <= 300)
+		local earlyPets = { { 2, 600, 1200, "Peu commun vers 15 min (10 à 20 min)", LARGE }, { 3, 2400, 3600, "Rare 40 à 60 min", LARGE }, { 4, 5400, 9000, "Épique 1 h 30 à 2 h 30", LARGE }, { 5, 9000, 12600, "Légendaire 2 h 30 à 3 h 30", SERRE } }
+		for _, c in ipairs(earlyPets) do
+			local st = col(function(L)
+				return L.firstPetTier[c[1]]
+			end)
+			check("Rythme (début de partie, projection, " .. SEEDS .. " graines) : premier pet " .. c[4] .. " : médiane à ±25 %, extrêmes x" .. c[5][1] .. " à x" .. c[5][2] .. " : " .. qtxt(st), inBands(st, c[2], c[3], c[5]))
+		end
+		local earlyHouse = { { 2, 180, "3 min", LARGE }, { 3, 1380, "23 min", SERRE }, { 4, 3600, "1 h", LARGE }, { 5, 5400, "1 h 30", SERRE } }
+		for _, c in ipairs(earlyHouse) do
+			local st = col(function(L)
+				return L.baseLevelAt[c[1]]
+			end)
+			check("Rythme (début de partie, projection, " .. SEEDS .. " graines) : maison niveau " .. c[1] .. " en " .. c[3] .. " : médiane à ±25 %, extrêmes x" .. c[4][1] .. " à x" .. c[4][2] .. " : " .. qtxt(st), inBands(st, c[2], c[2], c[4]))
+		end
 		local s1 = true
 		for seed = 1, SEEDS do
-			local L = runs[seed]
-			s1 = s1 and (L.baseLevelAt[3] or 1e9) <= 25 * 60 and (L.firstPetTier[4] or 1e9) <= 30 * 60
+			local L = early[seed]
+			s1 = s1 and (L.baseLevelAt[3] or 1e9) <= 30 * 60 and (L.firstPetTier[2] or 1e9) <= 20 * 60 and (L.firstPetTier[3] or 0) >= 20 * 60
 		end
-		check("Première session (25-30 min) : maison niveau 3 faite et premier Épique obtenu avant 25-30 min sur les " .. SEEDS .. " graines (l'énigme du jour reste à vérifier en jeu)", s1)
+		check("Première session (30 min, projection) : maison niveau 3 et premier Peu commun obtenus, pas encore de Rare avant 20 min, sur les " .. SEEDS .. " graines (l'énigme du jour reste à vérifier en jeu)", s1)
 		check("Niveaux 7 et 8 : Légendaire puis Mythique découverts exigés ; seuils de maison croissants (seuls les seuils se règlent, jamais les poids de rareté)", Config.BASE_LEVELS2[7].needTier == 5 and Config.BASE_LEVELS2[8].needTier == 6 and Config.BASE_WEIGHTS2[7] == 700 and Config.BASE_WEIGHTS2[3] == 4)
 		print("  [lot 9] rythme mesuré (graines 1 à " .. SEEDS .. ") : Rare " .. qtxt(stats((function()
 			local v = {}
@@ -1211,7 +1250,7 @@ do
 			return v
 		end)())))
 	end)()
-	;(function() -- cumul des bonus payants restants (potion + pass Chance, BOOST_CAP), moyenne sur 20 graines, 14 h simulées
+	;(function() -- cumul des bonus payants restants (potion + pass Chance, BOOST_CAP), moyenne sur 20 graines, 18 h simulées (14 h avant le 2026-12-13 : graine 18 sans Mythique avant 16 h)
 		local function mean(o)
 			local t5, t6 = 0, 0
 			for seed = 1, SEEDS do
@@ -1219,7 +1258,7 @@ do
 				for k, v in pairs(o) do
 					oo[k] = v
 				end
-				local L = Economy.simulate(Config, Rules, 14 * 60, oo)
+				local L = Economy.simulate(Config, Rules, 18 * 60, oo)
 				t5 = t5 + (L.firstPetTier[5] or 1e6)
 				t6 = t6 + (L.firstPetTier[6] or 1e6)
 			end
@@ -1303,21 +1342,21 @@ do
 		-- (égalité possible : Rare tiré dès les premiers œufs, avant toute revente, graine 7) et sa médiane est plus lente.
 		local rareV, oldV, oldOk = {}, {}, true
 		for seed = 1, SEEDS do
-			local v = Economy.simulate(Config, Rules, 30, { seed = seed, projected = true, stream = false }).firstPetTier[3]
-			local o = Economy.simulate(Config, Rules, 30, { seed = seed, projected = true, stream = false, churn = true }).firstPetTier[3]
+			local v = Economy.simulate(Config, Rules, 240, { seed = seed, projected = true, stream = false }).firstPetTier[3]
+			local o = Economy.simulate(Config, Rules, 240, { seed = seed, projected = true, stream = false, churn = true }).firstPetTier[3]
 			rareV[seed], oldV[seed] = v, o
 			oldOk = oldOk and (o == nil or o >= (v or 0))
 		end
 		local rSt, oSt = stats(rareV), stats(oldV)
-		oldOk = oldOk and oSt.med > rSt.med
+		oldOk = oldOk and oSt.med >= rSt.med -- 2026-12-13 : Peu commun 3 500 / Rare 20 000 (écart > SAVE_RATIO) : règle d'épargne inactive, robots identiques
 		local function mm(x)
-			return x == math.huge and "> 30m" or string.format("%dm%02d", math.floor(x / 60), math.floor(x % 60))
+			return x == math.huge and "> 4 h" or string.format("%dm%02d", math.floor(x / 60), math.floor(x % 60))
 		end
 		local function qtxt(st)
 			return "médiane " .. mm(st.med) .. " (min " .. mm(st.min) .. ", max " .. mm(st.max) .. ")"
 		end
-		local rareOk = rSt.missing == 0 and rSt.med <= 12 * 60 and rSt.max <= 18 * 60
-		check("Robot sans boucle revente / rachat (projection, jeu réel, " .. SEEDS .. " graines) : premier Rare " .. qtxt(rSt) .. " : médiane <= 12 min, max <= 18 min (ancien robot : " .. qtxt(oSt) .. ", jamais plus rapide, médiane plus lente)", rareOk and oldOk)
+		local rareOk = rSt.missing == 0 and rSt.med <= 75 * 60 and rSt.max <= 180 * 60
+		check("Robot sans boucle revente / rachat (projection, jeu réel, " .. SEEDS .. " graines) : premier Rare " .. qtxt(rSt) .. " : médiane <= 75 min, max <= 3 h (2026-12-13 : cible 40 à 60 min ; ancien robot : " .. qtxt(oSt) .. ", jamais plus rapide, médiane jamais plus rapide)", rareOk and oldOk)
 		local same = true
 		for seed = 1, 2 do
 			local a = Economy.simulate(Config, Rules, 180, { seed = seed, stream = false })
@@ -1330,7 +1369,7 @@ do
 			end
 			same = same and a.final.earned == b.final.earned and a.final.hatched == b.final.hatched
 		end
-		check("Robot sans boucle : jeu réel sans projection (Commun 45 -> Rare 132) identique à l'ancien robot au bit près (3 h, graines 1 et 2)", same)
+		check("Robot sans boucle : jeu réel sans projection (Commun 45 -> Rare 20 000) identique à l'ancien robot au bit près (3 h, graines 1 et 2)", same)
 		-- LOT MYTHIQUE (2026-12-13), DÉCISION UTILISATEUR : le Divin garde son prix fixe en boutique (1,08 T pièces, aucune loterie payante) ; la cible
 		-- « environ 2 mois » (espérance d'un tirage au tapis, test du lot 16 sur le flux de référence) est abandonnée pour 12 à 19 jours de jeu actif.
 		-- Les deux espérances du flux de référence (Secret, Divin) sont remplacées par la mesure du jeu réel (premier œuf acheté en boutique).
@@ -1716,7 +1755,7 @@ do
 	local M = Config.Map
 	local M2 = Config.Map2
 	local B = M2.bounds
-	check("Map : sol d'herbe " .. M2.backdrop.w .. " x " .. M2.backdrop.d .. " qui couvre la zone jouable " .. (B.x1 - B.x0) .. " x " .. (B.z1 - B.z0), M2.backdrop.w >= B.x1 - B.x0 and M2.backdrop.d >= B.z1 - B.z0 and B.x1 - B.x0 == 700 and B.z1 - B.z0 == 500 and M.groundSize >= M2.backdrop.w)
+	check("Map : sol d'herbe " .. M2.backdrop.w .. " x " .. M2.backdrop.d .. " qui couvre la zone jouable " .. (B.x1 - B.x0) .. " x " .. (B.z1 - B.z0), M2.backdrop.w >= B.x1 - B.x0 and M2.backdrop.d >= B.z1 - B.z0 and B.x1 - B.x0 <= 360 and B.z1 - B.z0 <= 500 and (B.x1 - B.x0) * (B.z1 - B.z0) <= 0.5 * 700 * 500 and M.groundSize >= math.max(M2.backdrop.w, M2.backdrop.d)) -- REFONTE V3 : carte compacte (au plus la moitié de l'ancienne surface 700 x 500)
 	check("Map : un domaine par rival, clés d'ambiance complètes", #M.zoneKeys == #Config.RIVALS and (function()
 		for _, k in ipairs(M.zoneKeys) do
 			local a = M.ambience[k]
@@ -1939,7 +1978,7 @@ do
 	made = 0
 	local okR, nR = pcall(Scenery.rivers, helpers, {}, Config, Gs)
 	local wallsN = #Gs.riverWalls(1)
-	check("Scenery.rivers : 3 cours d'eau en polylignes, " .. wallsN .. " mur invisible (VAGUE 1 : aucun), 3 ponts, compte exact (" .. tostring(nR) .. ")" .. (okR and "" or " : " .. tostring(nR)), okR and nR == made and nR >= 25 and wallsN == 0)
+	check("Scenery.rivers : " .. #Config.Map2.rivers .. " cours d'eau en polyligne, " .. wallsN .. " mur invisible (VAGUE 1 : aucun), " .. #Config.Map2.bridges .. " ponts, compte exact (" .. tostring(nR) .. ")" .. (okR and "" or " : " .. tostring(nR)), okR and nR == made and nR >= 10 and wallsN == 0)
 	check("Rivières et lacs : n'écrasent ni les secrets, ni les bases", (function()
 		for _, sct in ipairs(Config.SECRETS) do
 			if Gs.waterEdgeDist(sct.x, sct.z, true) < 8 then
@@ -1953,7 +1992,7 @@ do
 		end
 		return true
 	end)())
-	check("Scenery : décor total dans le budget mobile (" .. total .. " Parts, budget " .. Config.Map.budgetParts .. ")", total > 250 and total < Config.Map.budgetParts * 0.6) -- REFONTE (lot 2) : plancher 300 -> 250 (les anciens repères lointains, hors carte, ont disparu)
+	check("Scenery : décor total dans le budget mobile (" .. total .. " Parts, budget " .. Config.Map.budgetParts .. ")", total > 150 and total < Config.Map.budgetParts * 0.6) -- REFONTE V3 : plancher 250 -> 150 (carte compacte : une rivière, un lac, place sans fontaine ni étals)
 end
 
 -- Filet anti-chute et garantie de personnage ------------------------------------------------------------------------
@@ -3311,7 +3350,7 @@ do
 	end
 	check("Icônes : ni « ♻ » ni « 🔄 » dans les scripts (" .. table.concat(bad, ",") .. ")", #bad == 0)
 	local client = fs.readFile("roblox/src/StarterPlayerScripts/Client.client.lua")
-	check("Icônes : échange des doublons = ⭐ « Échanger » (bouton, titre), renaissance = 🌅, menu Plus = ⚙️", client:find('icon = "⭐", title = "Échanger les doublons', 1, true) ~= nil and client:find('btn = "Échanger "', 1, true) ~= nil and client:find('icon = "🌅", title = "Renaissance"', 1, true) ~= nil and client:find('{ "more", "⚙️", "Plus" }', 1, true) ~= nil)
+	check("Icônes : échange des doublons = ⭐ « Échanger » (bouton, titre), renaissance = 🌅, menu Plus = ⚙️", client:find('icon = "⭐", title = "Échanger les doublons', 1, true) ~= nil and client:find('btn = "Échanger "', 1, true) ~= nil and client:find('icon = "🌅", title = "Renaissance"', 1, true) ~= nil and fs.readFile("roblox/src/ReplicatedStorage/UiStyle.lua"):find('{ key = "more", icon = "⚙️", word = "Plus" }', 1, true) ~= nil)
 end
 
 -- Progression de la base : niveaux, points par rareté ---------------------------------------------------------------------------------
@@ -3358,7 +3397,7 @@ do
 	for _, it in ipairs(items) do
 		counts[it.kind] = (counts[it.kind] or 0) + 1
 	end
-	check("Plan : arbres, rochers, buissons, cabanes et barrières posés (" .. #items .. " objets : " .. (counts.tree or 0) .. " arbres, " .. (counts.fir or 0) .. " sapins, " .. (counts.rock or 0) .. " rochers, " .. (counts.bush or 0) .. " buissons, " .. (counts.hut or 0) .. " cabanes, " .. (counts.fence or 0) .. " barrières ; " .. #plan.forest .. " arbres procéduraux de forêt et bosquets)", #items >= 40 and (counts.tree or 0) >= 10 and (counts.hut or 0) == #Config.RIVALS and (counts.fence or 0) >= 8 and #plan.forest >= 30)
+	check("Plan : arbres, rochers, buissons, cabanes et barrières posés (" .. #items .. " objets : " .. (counts.tree or 0) .. " arbres, " .. (counts.fir or 0) .. " sapins, " .. (counts.rock or 0) .. " rochers, " .. (counts.bush or 0) .. " buissons, " .. (counts.hut or 0) .. " cabanes, " .. (counts.fence or 0) .. " barrières ; " .. #plan.forest .. " arbres procéduraux de forêt et bosquets)", #items >= 40 and (counts.tree or 0) >= 10 and (counts.hut or 0) == #Config.RIVALS and (counts.fence or 0) >= 8 and #plan.forest >= 20) -- REFONTE V3 : carte compacte, forêts de bord plus étroites (30 -> 20)
 	local all = {}
 	for _, it in ipairs(items) do
 		all[#all + 1] = it
@@ -3400,7 +3439,7 @@ do
 			end
 		end
 		for _, pth in ipairs(M2.paths) do
-			local half = pth.kind == "dirt" and M2.dirtHalf or M2.pathHalf
+			local half = pth.kind == "minor" and M2.minorHalf or M2.pathHalf
 			for k = 1, #pth.pts - 1 do
 				if segD(it.x, it.z, pth.pts[k][1], pth.pts[k][2], pth.pts[k + 1][1], pth.pts[k + 1][2]) < half + it.r then
 					onPath += 1
@@ -3420,7 +3459,29 @@ do
 		end
 	end
 	check("Aucun objet dans l'eau (lacs, rivières), sur un chemin, sur la place ni (hors cabanes et barrières) dans un territoire (" .. inWater .. "/" .. onPath .. "/" .. inPlaza .. "/" .. inTerr .. ")", inWater == 0 and onPath == 0 and inPlaza == 0 and inTerr == 0)
-	check("Ponts de bois : " .. #plan.bridges .. " (Nord, Moulin) aux coordonnées du plan, plus longs que leur cours d'eau, axe du plan (le pont de pierre du château reste procédural)", #plan.bridges == 2 and (function()
+	do -- REFONTE V3 (cohérence, cahier des références §5) : aucun objet planifié (arbres de forêt compris) à moins de 5 studs du BORD d'un chemin
+		local near, worstGap = 0, math.huge
+		for _, it in ipairs(all) do
+			for _, pth in ipairs(M2.paths) do
+				if (pth.y or 0) == 0 then
+					local half = pth.kind == "minor" and M2.minorHalf or M2.pathHalf
+					for k = 1, #pth.pts - 1 do
+						local gap = segD(it.x, it.z, pth.pts[k][1], pth.pts[k][2], pth.pts[k + 1][1], pth.pts[k + 1][2]) - half - it.r
+						worstGap = math.min(worstGap, gap)
+						if gap < 5 - 1e-6 then
+							near += 1
+						end
+					end
+				end
+			end
+		end
+		check("Cohérence V3 : aucun objet planifié à moins de 5 studs du bord d'un chemin (" .. near .. ", plus petit écart " .. string.format("%.1f", worstGap) .. " studs)", near == 0 and MapGeoMod.PATH_CLEAR == 5)
+	end
+	local woodN = 0
+	for _, sb in ipairs(M2.bridges) do
+		woodN += sb.stone and 0 or 1
+	end
+	check("Ponts de bois : " .. #plan.bridges .. " (un par pont non maçonné de Map2.bridges : " .. woodN .. ") aux coordonnées du plan, plus longs que leur cours d'eau, axe du plan (le pont de pierre du château reste procédural)", woodN >= 1 and #plan.bridges == woodN and (function()
 		for _, b in ipairs(plan.bridges) do
 			local spec
 			for _, sb in ipairs(M2.bridges) do
@@ -3475,14 +3536,13 @@ do
 		return P.blocked(cx - 24, cz + 22, 7, { allowDomain = true }) == nil and P.blocked(cx + 30, cz + 4, 8, { allowDomain = true }) == nil
 	end)())
 	local mx, mz = Config.rivalCenter(2)
-	check("Blocage : eau (lac, rivière du Nord), chemin, place, domaine, arène, château, bord sont reconnus", P.blocked(-285, -105, 2) == "eau" and P.blocked(-100, -210, 2) == "eau" and P.blocked(-150, 145, 1) == "chemin" and P.blocked(0, 0, 2) == "place" and P.blocked(mx, mz, 2) == "domaine" and P.blocked(-265, 165, 2) == "arène" and P.blocked(330, -230, 2) == "château" and P.blocked(2000, 0, 2) == "bord")
+	check("Blocage : eau (lac, rivière du Nord), chemin, place, domaine, arène, château, bord sont reconnus", P.blocked(Config.Map2.lakes[1].x, Config.Map2.lakes[1].z, 2) == "eau" and P.blocked(Config.Map2.rivers[1].pts[1][1] + 40, Config.Map2.rivers[1].pts[1][2], 2) == "eau" and P.blocked((Config.Map2.arena.entry.x) / 2, (Config.Map2.arena.entry.z) / 2, 1) == "chemin" and P.blocked(0, 0, 2) == "place" and P.blocked(Config.Map2.market.x, Config.Map2.market.z, 2) == "place" and P.blocked(mx, mz, 2) == "domaine" and P.blocked(Config.Map2.arena.x, Config.Map2.arena.z, 2) == "arène" and P.blocked(Config.Map2.castle.x1 - 5, Config.Map2.castle.z0 + 5, 2) == "château" and P.blocked(2000, 0, 2) == "bord")
 end
 
--- REFONTE (lot 2) : carte 700 x 500 -------------------------------------------------------------------------------------------------------
--- Remplace la suite « Domaines en terrasses » (les plateaux en terrasses et leurs rampes ont disparu ; seul le plateau du château reste).
--- Contrôles du cahier des charges (H, lot 2) : distances du tableau A.3 (± 5 %), base ↔ territoire >= 52 (centre au bord), base ↔ eau >= 12 (au
--- bord), aucun chemin dans un territoire, tout dans les bornes, rivière du Nord sans mur invisible ni poche (VAGUE 1), plumes atteignables, spawns dans
--- leur base, trajets voisins de 7 à 15 s. Les Parts (<= 1200 procédurales, <= 7000 en tout) sont mesurées au démarrage réel (plus bas).
+-- REFONTE (lot 2, puis V3 carte compacte) : carte -------------------------------------------------------------------------------------------
+-- Contrôles : distances à pied par le réseau (jeu de base <= 10 s, Mara et Zed <= 20 s, chaque zone raccordée), base ↔ territoire >= 52 (centre au
+-- bord), base ↔ eau >= 12 (au bord), aucun chemin dans un territoire, tout dans les bornes, rivière du Nord sans mur invisible ni poche (VAGUE 1),
+-- plumes atteignables, spawns dans leur base, trajets voisins de 4 à 8 s. Les Parts (<= 1200 procédurales, <= 7000 en tout) sont mesurées au démarrage réel (plus bas).
 local function lot2MapChecks(Cfg, G, label)
 	local M2 = Cfg.Map2
 	local B = M2.bounds
@@ -3490,22 +3550,34 @@ local function lot2MapChecks(Cfg, G, label)
 	local function dist(ax, az, bx, bz)
 		return math.sqrt((ax - bx) ^ 2 + (az - bz) ^ 2)
 	end
-	-- A.3 : distances (centre à centre) à ± 5 %
-	local A3 = {
-		{ "Place → B1", 0, 0, M2.bases[1], 140 }, { "Place → B2", 0, 0, M2.bases[2], 210 }, { "Place → B3", 0, 0, M2.bases[3], 205 },
-		{ "Place → B4", 0, 0, M2.bases[4], 168 }, { "Place → B5", 0, 0, M2.bases[5], 221 },
-		{ "B1 ↔ B2", M2.bases[1].x, M2.bases[1].z, M2.bases[2], 226 }, { "B1 ↔ B3", M2.bases[1].x, M2.bases[1].z, M2.bases[3], 221 },
-		{ "B3 ↔ B5", M2.bases[3].x, M2.bases[3].z, M2.bases[5], 182 }, { "B5 ↔ B4", M2.bases[5].x, M2.bases[5].z, M2.bases[4], 207 },
-		{ "Place → enclos sauvage", 0, 0, Cfg.TERR.wild, 128 }, { "Place → Gus NO", 0, 0, Cfg.TERR.gusNW, 124 }, { "Place → Gus SO", 0, 0, Cfg.TERR.gusSW, 141 }, { "Place → Mara", 0, 0, Cfg.TERR.mara, 117 },
-	}
-	local a3ok, a3why = true, ""
-	for _, e in ipairs(A3) do
-		local d = dist(e[2], e[3], e[4].x, e[4].z)
-		if math.abs(d - e[5]) > 0.05 * e[5] then
-			a3ok, a3why = false, e[1] .. " " .. string.format("%.0f", d) .. " (attendu " .. e[5] .. ")"
+	-- REFONTE V3 : carte compacte. Longueur À PIED par le réseau de chemins (MapGeo.route, depuis le centre de la place) jusqu'à chaque zone : jeu
+	-- de base <= 10 s (16 studs/s), zones avancées (bois de Mara, cour de Zed) <= 20 s ; chaque zone est raccordée au réseau (écart hors chemin
+	-- <= 15 studs depuis son bord). Cibles DÉRIVÉES de la configuration (aucune coordonnée recopiée).
+	local walkV3 = Cfg.walkSpeed(0)
+	local zonesV3 = {}
+	for i, b in ipairs(M2.bases) do
+		zonesV3[#zonesV3 + 1] = { "base " .. i, b.x, b.z, 0, 10 }
+	end
+	zonesV3[#zonesV3 + 1] = { "marché", M2.market.x, M2.market.z, M2.market.r, 10 }
+	zonesV3[#zonesV3 + 1] = { "Grand Œuf", M2.bigEgg.x, M2.bigEgg.z, M2.bigEgg.r, 10 }
+	zonesV3[#zonesV3 + 1] = { "piste", M2.track.x, M2.track.z, math.min(M2.track.w, M2.track.d) / 2, 10 }
+	zonesV3[#zonesV3 + 1] = { "arène", M2.arena.entry.x, M2.arena.entry.z, 0, 10 }
+	for _, key in ipairs(Cfg.TERR_ORDER) do
+		local ex, ez = Cfg.territoryEntry(key)
+		zonesV3[#zonesV3 + 1] = { "territoire " .. key, ex, ez, 0, (key == "mara" or key == "zed") and 20 or 10 }
+	end
+	local a3ok, a3why, a3worst = true, "", 0
+	for _, zn in ipairs(zonesV3) do
+		local len, off = G.route(zn[2], zn[3])
+		local t = (len - zn[4]) / walkV3
+		if zn[5] == 10 then
+			a3worst = math.max(a3worst, t)
+		end
+		if t > zn[5] or off - zn[4] > 15 then
+			a3ok, a3why = false, zn[1] .. " " .. string.format("%.1f s, écart %.1f", t, off - zn[4])
 		end
 	end
-	res[#res + 1] = { "A.3 : " .. #A3 .. " distances du tableau à ± 5 %" .. (a3ok and "" or " : " .. a3why), a3ok }
+	res[#res + 1] = { "Distances V3 : " .. #zonesV3 .. " zones raccordées au réseau, jeu de base <= 10 s (pire " .. string.format("%.1f", a3worst) .. " s), Mara et Zed <= 20 s" .. (a3ok and "" or " : " .. a3why), a3ok }
 	-- base ↔ territoire >= 52 (du centre de la base au bord du territoire) ; base ↔ eau >= 12 (du bord de la base, emprise maximale 72, au bord de l'eau)
 	local btOk, btMin, bwOk, bwMin = true, math.huge, true, math.huge
 	for _, b in ipairs(G.bases) do
@@ -3553,7 +3625,7 @@ local function lot2MapChecks(Cfg, G, label)
 			inB(n[1], n[2], 3, "nid " .. t.key)
 		end
 	end
-	for _, k in ipairs({ "plaza", "hall", "fountain", "bigEgg" }) do
+	for _, k in ipairs({ "plaza", "market", "hall", "bigEgg" }) do
 		inB(M2[k].x, M2[k].z, M2[k].r, k)
 	end
 	inB(M2.track.x, M2.track.z, M2.track.d / 2, "piste")
@@ -3591,11 +3663,11 @@ local function lot2MapChecks(Cfg, G, label)
 	for _, f in ipairs(G.featherList) do
 		inB(f.x, f.z, 1, "plume " .. f.where)
 	end
-	res[#res + 1] = { "Bornes : bases, territoires, nids, place, halle, fontaine, Grand Œuf, piste, arène, lacs, ponts, portails, chemins, château, secrets et plumes dans 700 x 500" .. (inOk and "" or " : " .. inWhy), inOk }
+	res[#res + 1] = { "Bornes : bases, territoires, nids, place, marché, halle, Grand Œuf, piste, arène, lacs, ponts, portails, chemins, château, secrets et plumes dans " .. (B.x1 - B.x0) .. " x " .. (B.z1 - B.z0) .. (inOk and "" or " : " .. inWhy), inOk }
 	-- VAGUE 1 : la rivière du Nord se passe à gué (plus de mur invisible sur sa ligne médiane) et aucune zone praticable n'est sans sortie
 	-- (remplissage depuis la place, MapGeo.pockets : la poche au pied du château où l'on tombait du pont n'existe plus)
 	local pk, walkable = G.pockets()
-	res[#res + 1] = { "Rivière du Nord : aucun mur invisible (" .. #G.riverWalls(1) .. "), aucune poche sans sortie (" .. #pk .. " case(s) ; " .. walkable .. " cases atteintes depuis la place)", (Cfg.Map2.riverWall == true or #G.riverWalls(1) == 0) and #pk == 0 and walkable > 15000 }
+	res[#res + 1] = { "Rivière du Nord : aucun mur invisible (" .. #G.riverWalls(1) .. "), aucune poche sans sortie (" .. #pk .. " case(s) ; " .. walkable .. " cases atteintes depuis la place)", (Cfg.Map2.riverWall == true or #G.riverWalls(1) == 0) and #pk == 0 and walkable > 0.6 * ((B.x1 - B.x0) / G.cell) * ((B.z1 - B.z0) / G.cell) }
 	-- plumes atteignables : pas dans l'eau (sauf sur un ponton), pas dans un bâtiment, pas dans une poche, hors territoires
 	local fOk, fWhy = true, ""
 	for _, f in ipairs(G.featherList) do
@@ -3627,9 +3699,9 @@ local function lot2MapChecks(Cfg, G, label)
 		local a, b = M2.bases[nb[1]], M2.bases[nb[2]]
 		local ends = dist(p.pts[1][1], p.pts[1][2], a.x, a.z) < 1 and dist(p.pts[#p.pts][1], p.pts[#p.pts][2], b.x, b.z) < 1
 		tTxt[#tTxt + 1] = "B" .. nb[1] .. "↔B" .. nb[2] .. " " .. string.format("%.1f", t) .. " s"
-		tOk = tOk and t >= 7 and t <= 15 and ends
+		tOk = tOk and t >= 4 and t <= 8 and ends
 	end
-	res[#res + 1] = { "Trajets voisins à pied (16 studs/s, par le chemin) : " .. table.concat(tTxt, ", ") .. " (7 à 15 s)", tOk and #M2.neighbors == 4 }
+	res[#res + 1] = { "Trajets voisins à pied (16 studs/s, par le chemin) : " .. table.concat(tTxt, ", ") .. " (4 à 8 s)", tOk and #M2.neighbors == 4 }
 	for _, r in ipairs(res) do
 		r[1] = (label or "") .. r[1]
 	end
@@ -3637,7 +3709,7 @@ local function lot2MapChecks(Cfg, G, label)
 end
 
 do
-	suite("Refonte lot 2 : carte 700 x 500 (distances, bornes, eau, ponts, plumes, spawns, trajets)")
+	suite("Refonte V3 : carte compacte (distances à pied, bornes, eau, ponts, plumes, spawns, trajets)")
 	local G = MapGeoMod.new(Config)
 	for _, r in ipairs(lot2MapChecks(Config, G)) do
 		check(r[1], r[2])
@@ -3651,20 +3723,28 @@ do
 		worst = math.max(worst, t)
 		lines[#lines + 1] = "B" .. i .. " " .. string.format("%.1f", t)
 	end
-	local zedLen = math.sqrt(40 ^ 2 + 40 ^ 2) + MapGeoMod.polyLength(G.path("Castle").pts) + M2.bridges[1].len + MapGeoMod.polyLength(G.path("Court").pts) + math.sqrt((240 - Config.TERR.zed.x) ^ 2 + (-138 - Config.TERR.zed.z) ^ 2) + 8
-	local arenaLen = MapGeoMod.polyLength({ { 0, 0 }, { -20, 110 } }) + MapGeoMod.polyLength(G.path("Arena").pts) + M2.arena.r
-	check("Trajets mesurés par les routes : " .. table.concat(lines, " / ") .. " s ; cour de Zed " .. string.format("%.1f", zedLen / walk) .. " s ; arène " .. string.format("%.1f", arenaLen / walk) .. " s (bornes : base <= 16 s, Zed et arène <= 25 s)", worst <= 16 and zedLen / walk <= 25 and arenaLen / walk <= 25)
-	check("Voyage rapide : 4 portails sur la rose (espacés de " .. M2.portalHub.gap .. "), sur la place ou à son bord ; arrivées hors de l'eau et des territoires ; retours à moins de 15 studs de l'arrivée", (function()
+	local gx, gz = Config.TERR.zed.traps.gate.x, Config.TERR.zed.traps.gate.z
+	local zedLen = G.route(gx, gz) + math.sqrt((gx - Config.TERR.zed.x) ^ 2 + (gz - Config.TERR.zed.z) ^ 2)
+	local arenaLen = G.route(M2.arena.entry.x, M2.arena.entry.z) + M2.arena.r
+	check("Trajets mesurés par les routes : " .. table.concat(lines, " / ") .. " s ; cour de Zed " .. string.format("%.1f", zedLen / walk) .. " s ; arène " .. string.format("%.1f", arenaLen / walk) .. " s (REFONTE V3 : base <= 8 s, arène <= 12 s, Zed <= 20 s)", worst <= 8 and zedLen / walk <= 20 and arenaLen / walk <= 12)
+	check("Voyage rapide : 4 portails en rose sur la moitié nord de la place (rayon " .. M2.portalHub.r .. ", >= 12 studs entre deux pads, hors carrousel) ; arrivées hors de l'eau et des territoires ; retours à moins de 15 studs de l'arrivée", (function()
 		for k, p in ipairs(G.portals) do
-			if math.sqrt(p.pad.x ^ 2 + p.pad.z ^ 2) > M2.plaza.r + 6 or (k > 1 and math.abs(p.pad.x - G.portals[k - 1].pad.x - M2.portalHub.gap) > 1e-9) then
+			local pr = math.sqrt((p.pad.x - M2.plaza.x) ^ 2 + (p.pad.z - M2.plaza.z) ^ 2)
+			if pr + 4.2 > M2.plaza.r or pr < Config.CAROUSEL.platformR + 6 or p.pad.z > M2.plaza.z then
 				return false
+			end
+			for k2 = 1, k - 1 do
+				if math.sqrt((p.pad.x - G.portals[k2].pad.x) ^ 2 + (p.pad.z - G.portals[k2].pad.z) ^ 2) < 12 then
+					return false
+				end
 			end
 			if not G.reachable(p.to.x, p.to.z) or G.terrAt(p.to.x, p.to.z, 2) or not G.reachable(p.back.x, p.back.z) or math.sqrt((p.to.x - p.back.x) ^ 2 + (p.to.z - p.back.z) ^ 2) > 15 then
 				return false
 			end
 		end
-		for _, a in ipairs(G.homeArches) do
-			if math.sqrt(a.x ^ 2 + a.z ^ 2) > M2.plaza.r then
+		for i, a in ipairs(G.homeArches) do -- REFONTE V3 : l'arche de la base i enjambe la route Bi à la sortie de la place
+			local pth = G.path("B" .. i)
+			if math.sqrt(a.x ^ 2 + a.z ^ 2) > M2.plaza.r + 8 or MapGeoMod.distToPoly(a.x, a.z, pth.pts) > 0.01 then
 				return false
 			end
 		end
@@ -3728,20 +3808,24 @@ do
 		table.remove(C2.Map2.bridges, 1)
 	end, "Rivière du Nord"))
 	check("Mutation : base 1 déplacée contre Gus Nord-Ouest -> contrôle base ↔ territoire en échec", failsWith(function(C2)
-		C2.Map2.bases[1] = { x = -40, z = -140 }
+		C2.Map2.bases[1] = { x = C2.TERR.gusNW.x + 45, z = C2.TERR.gusNW.z + 25 }
 	end, "Bases ↔ territoires"))
 	check("Mutation : chemin B1B2 coupé à travers Gus Nord-Ouest -> contrôle des chemins en échec", failsWith(function(C2)
 		for _, pth in ipairs(C2.Map2.paths) do
 			if pth.name == "B1B2" then
-				pth.pts = { { 0, -140 }, { -205, -45 } }
+				pth.pts = { { C2.TERR.gusNW.x + 40, C2.TERR.gusNW.z + 20 }, { C2.TERR.gusNW.x - 40, C2.TERR.gusNW.z - 20 } }
 			end
 		end
 	end, "Chemins : aucun"))
-	check("Mutation : plume déplacée au milieu du lac des Saules -> contrôle des plumes en échec", failsWith(function(C2)
-		C2.FEATHER_SPOTS.S[2] = { x = 280, z = 200, where = "dans le lac" }
+	check("Mutation : plume déplacée au milieu du lac du Moulin -> contrôle des plumes en échec", failsWith(function(C2)
+		-- REFONTE V3 : le ponton du lac (rayon 16) atteint presque le centre : la plume va dans l'eau, du côté OPPOSÉ au ponton
+		local lk, dk = C2.Map2.lakes[1], C2.Map2.docks[1]
+		local dx, dz = lk.x - dk.x, lk.z - dk.z
+		local d = math.max(1e-6, math.sqrt(dx * dx + dz * dz))
+		C2.FEATHER_SPOTS.S[2] = { x = lk.x + dx / d * (lk.r - 4), z = lk.z + dz / d * (lk.r - 4), where = "dans le lac" }
 	end, "Plumes"))
-	check("Mutation : base 5 poussée dans le lac des Saules -> contrôle base ↔ eau en échec", failsWith(function(C2)
-		C2.Map2.bases[5] = { x = 235, z = 160 }
+	check("Mutation : base 5 poussée contre le lac du Moulin -> contrôle base ↔ eau en échec", failsWith(function(C2)
+		C2.Map2.bases[5] = { x = C2.Map2.lakes[1].x + 30, z = C2.Map2.lakes[1].z + 30 }
 	end, "Bases ↔ eau"))
 end
 
@@ -3933,9 +4017,9 @@ do
 		for _, k in ipairs(Config.Assets.textureOrder) do
 			inOrder = inOrder or k == key
 		end
-		ok = ok and inOrder
+		ok = ok and (inOrder ~= (key == "path")) -- REFONTE V3 : la texture « path » reste déclarée mais n'est plus appliquée (dalles unies, même couleur sur toutes les faces)
 	end
-	check("Textures : 7 entrées (herbe, eau, sol et murs du château, bois, sable, chemin) avec ID unique, taille positive, cibles et priorité", n == 7 and #Config.Assets.textureOrder == 7 and ok)
+	check("Textures : 7 entrées (herbe, eau, sol et murs du château, bois, sable, chemin) avec ID unique, taille positive, cibles ; 6 dans l'ordre de priorité, sans « path » (REFONTE V3)", n == 7 and #Config.Assets.textureOrder == 6 and ok)
 	check("Textures : IDs et tailles approuvés (herbe 8, pierre 6, bois 4, eau 10 translucide à 0,2)", tx.grass.id == 122917279401510 and tx.grass.tile == 8 and tx.castleStone.id == 87480813124386 and tx.castleStone.tile == 6 and tx.wood.id == 136082705365776 and tx.wood.tile == 4 and tx.water.id == 72897294450066 and tx.water.tile == 10 and tx.water.transparency == 0.2 and tx.castleFloor.id == 90865253086689 and tx.sand.id == 83914325296472 and tx.path.id == 84243738566468)
 	check("Textures : plafond mobile raisonnable (<= 300 Textures)", Config.Assets.textureMaxCount > 0 and Config.Assets.textureMaxCount <= 300)
 end
@@ -4441,14 +4525,14 @@ do
 					names[d.Name] = (names[d.Name] or 0) + 1
 				end
 			end
-			check("Arène : place, bancs, lampadaires, moulin (pales) et enclos Blender posés (" .. tostring(names.ArenaPlaza) .. " place, " .. tostring(names.ArenaBench) .. " bancs, " .. tostring(names.ArenaLamp) .. " lampadaires, " .. tostring(names.ArenaMill) .. " moulin, " .. tostring(names.ArenaPen) .. " enclos)", names.ArenaPlaza == 1 and names.ArenaBench == 4 and names.ArenaLamp == 4 and names.ArenaMill == 1 and names.ArenaPen == 1)
+			check("Arène : moulin (pales) et enclos Blender posés ; REFONTE V3 : plus de dalle, de bancs ni de lampadaires sur la place (" .. tostring(names.ArenaPlaza) .. " dalle, " .. tostring(names.ArenaBench) .. " bancs, " .. tostring(names.ArenaLamp) .. " lampadaires, " .. tostring(names.ArenaMill) .. " moulin, " .. tostring(names.ArenaPen) .. " enclos)", names.ArenaPlaza == nil and names.ArenaBench == nil and names.ArenaLamp == nil and names.ArenaMill == 1 and names.ArenaPen == 1)
 			local ground = 0
 			for _, d in ipairs(RT.services.Workspace:GetDescendants()) do
 				if d.ClassName == "Model" and d.Name == "GroundTile" then
 					ground += 1
 				end
 			end
-			check("Sol : tuiles de chemin et d'herbe posées dans le budget mesuré (" .. ground .. " tuiles, plafond " .. Config.Assets.groundMaxTiles .. ")", ground > 20 and ground <= Config.Assets.groundMaxTiles)
+			check("Sol : REFONTE V3 : aucune tuile Blender de chemin ni d'herbe (Config.PATH_STYLE.blenderTiles = false : une seule matière de chemin, dalles unies) (" .. ground .. " tuiles)", Config.PATH_STYLE.blenderTiles == false and ground == 0)
 			local expK = 0
 			for r = 1, Castle.ROOMS do
 				expK += #Castle.knights(Castle.room(r))
@@ -5188,7 +5272,7 @@ do
 						end
 					end
 				end
-				check("Rivière du Nord : " .. #wallsBuilt .. " murs invisibles (" .. #expected .. " attendus), aucun sur un pont, pile sous le pont du château (" .. pier .. "), " .. lakes .. " lacs, " .. bridgesN .. " planches de ponts de bois", #wallsBuilt == #expected and onBridge == 0 and pier == 1 and lakes == #Config.Map2.lakes and bridgesN >= 10)
+				check("Rivière du Nord : " .. #wallsBuilt .. " murs invisibles (" .. #expected .. " attendus), aucun sur un pont, pile sous le pont du château (" .. pier .. "), " .. lakes .. " lacs, " .. bridgesN .. " planches de ponts de bois", #wallsBuilt == #expected and onBridge == 0 and pier == 1 and lakes == #Config.Map2.lakes and bridgesN >= 5) -- REFONTE V3 : un seul pont de bois (5 planches)
 			end
 			do -- décor fin, relief, panneaux d'étoiles, ponts et cabanes Blender : budgets séparés
 				local counts = { deco = 0, decoParts = 0, cliffs = 0, relief = 0, walls = 0, stars = 0, rail = 0, hutBig = 0, hutSmall = 0, flowers = 0 }
@@ -5232,7 +5316,34 @@ do
 							stonesLeft += 1
 						end
 					end
-					check("Chemins Blender : " .. tilesN .. " éléments posés (tuiles + pierres), " .. tileParts .. " objets <= budget " .. Config.Assets.pathBudgetParts .. ", aucune erreur", tilesN >= 10 and tileParts <= Config.Assets.pathBudgetParts * 3 and #RT.errors == 0)
+					check("Chemins : REFONTE V3 : aucune tuile Blender (" .. tilesN .. "), dalles procédurales unies PathStone (" .. stonesLeft .. "), aucune erreur", tilesN == 0 and stonesLeft >= 15 and #RT.errors == 0)
+					do -- REFONTE V3 (cohérence) : UN SEUL matériau de sol pour la place, le marché, les routes et les sentiers ; aucune texture ni tuile par-dessus
+						local GROUND = { PathStone = true, PathJoint = true, Plaza = true, MarketPlaza = true }
+						local mats, cols, nMats, nCols, texN, foreign, slabs = {}, {}, 0, 0, 0, 0, 0
+						for _, d in ipairs(RT.services.Workspace:GetDescendants()) do
+							local pr = rawget(d, "__props")
+							if d.ClassName == "Part" and GROUND[pr.Name] then
+								slabs += 1
+								local mk = tostring(pr.Material)
+								local ck = string.format("%.3f,%.3f,%.3f", pr.Color.R, pr.Color.G, pr.Color.B)
+								if not mats[mk] then
+									mats[mk], nMats = true, nMats + 1
+								end
+								if not cols[ck] then
+									cols[ck], nCols = true, nCols + 1
+								end
+								for _, c in ipairs(d:GetChildren()) do
+									if c.ClassName == "Texture" or c.ClassName == "Decal" then
+										texN += 1
+									end
+								end
+							elseif pr.Name == "GfxPathPatch" or pr.Name == "ArenaPlaza" or pr.Name == "PlazaRim" or pr.Name == "FountainRim" then
+								foreign += 1
+							end
+						end
+						local want = string.format("%.3f,%.3f,%.3f", Config.PATH_STYLE.color[1] / 255, Config.PATH_STYLE.color[2] / 255, Config.PATH_STYLE.color[3] / 255)
+						check("Cohérence V3 : un seul langage de sol (" .. slabs .. " dalles de place, marché, routes et sentiers : " .. nMats .. " matériau, " .. nCols .. " couleur, " .. texN .. " texture, " .. foreign .. " pièce étrangère : patch, liseré, fontaine, dalle d'arène)", slabs >= 20 and nMats == 1 and mats["Material." .. Config.PATH_STYLE.material] == true and nCols == 1 and cols[want] == true and texN == 0 and foreign == 0)
+					end
 					local village = 0
 					for _, d in ipairs(RT.services.Workspace:GetDescendants()) do
 						if d.Parent and rawget(d.Parent, "__props").Name == "BlenderVillage" then
@@ -5272,7 +5383,7 @@ do
 				end
 				check("Plateau du château : falaise, dalle et palier (" .. cliffs .. ") ; plus aucune terrasse ni rampe (" .. ramps .. ") ; " .. discs .. " territoires posés à leur hauteur (cour de Zed sur le plateau)", cliffs == 3 and ramps == 0 and discs == rivalTerrs and okH)
 			end
-			check("Échelle : lampadaires (8) et moulin (20) à ±10 % de leur hauteur cible", lamps == 4 and lampOk and mills == 1 and millOk)
+			check("Échelle : moulin (20) à ±10 % de sa hauteur cible ; REFONTE V3 : plus de lampadaires sur la place (" .. lamps .. ")", lamps == 0 and lampOk and mills == 1 and millOk)
 		end
 		RT.removePlayer(k)
 		RT.step(2)
@@ -5678,7 +5789,7 @@ do
 		end
 		local templates = RT.services.ReplicatedStorage:FindFirstChild("VfxTemplates")
 		vfxModels = templates and #templates:GetChildren() or 0
-		check("Effets 3D : le serveur publie les 13 modèles d'effets (" .. vfxModels .. "), l'éclosion joue au moins un effet VfxKit (" .. vfxFolders .. ")" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), vfxModels == 13 and vfxFolders >= 1 and #RT.errors == 0)
+		check("Effets 3D : le serveur publie les 13 modèles d'effets (" .. vfxModels .. "), l'éclosion ne joue AUCUN effet de monde VfxKit depuis le 2026-12-13 (le pet est le héros : piliers, runes au sol, onde de choc retirés) (" .. vfxFolders .. ")" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), vfxModels == 13 and vfxFolders == 0 and #RT.errors == 0)
 		do
 			local names = {}
 			for _, o in ipairs(RT.all) do
@@ -5696,7 +5807,30 @@ do
 			local mx, mz = Config.rivalCenter(2)
 			rawget(root, "__props").Position = RT.vec(mx, 3, mz)
 			RT.step(1.5)
-			check("Bannière de zone : « DOMAINE DE MARA » affichée en entrant dans le domaine" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), findText(Config.zoneBanner("mara").title) ~= nil)
+			-- refonte v3 : le bandeau ne s'affiche jamais pendant le tutoriel ni une cinématique (UiStyle.bannerShould, testé dans refonte_ui.luau) ;
+			-- ici, joueur au calme (attributs locaux remis à faux) : le titre seul apparaît en entrant dans le domaine
+			if findText(Config.zoneBanner("mara").title) == nil then
+				rawget(root, "__props").Position = RT.vec(0, 3, 0)
+				RT.step(2.5)
+				local pg = me:FindFirstChild("PlayerGui")
+				local ui = pg and pg:FindFirstChild("ChipeUI")
+				local panel = ui and ui:FindFirstChild("Panel")
+				if panel then
+					panel.Visible = false
+				end
+				me:SetAttribute("UiModal", "")
+				rawget(root, "__props").Position = RT.vec(mx, 3, mz)
+				for _ = 1, 4 do
+					me:SetAttribute("TutoActive", false) -- l'état serveur du test garde un tutoriel en cours : on le neutralise à chaque pas
+					me:SetAttribute("CineActive", false)
+					RT.step(0.5)
+				end
+			end
+			local pgD = me:FindFirstChild("PlayerGui")
+			local uiD = pgD and pgD:FindFirstChild("ChipeUI")
+			local panelD = uiD and uiD:FindFirstChild("Panel")
+			local diag = " [DIAG zone=" .. tostring(Config.zoneAt(mx, mz)) .. " anim=" .. tostring(Config.Animations.zoneBanner) .. " amb=" .. tostring(Config.animEnabled("zoneAmbience")) .. " tuto=" .. tostring(me:GetAttribute("TutoActive")) .. " cine=" .. tostring(me:GetAttribute("CineActive")) .. " modal=" .. tostring(me:GetAttribute("UiModal")) .. " panel=" .. tostring(panelD and panelD.Visible) .. " warns=" .. table.concat(RT.warns or {}, " | ") .. "]"
+			check("Bannière de zone : « DOMAINE DE MARA » affichée en entrant dans le domaine" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])) .. (findText(Config.zoneBanner("mara").title) ~= nil and "" or diag), findText(Config.zoneBanner("mara").title) ~= nil)
 		else
 			check("Bannière de zone : le personnage existe pour le test", false)
 		end
@@ -5861,17 +5995,20 @@ do
 			-- REFONTE (lot 2) : test adapté. Sur la carte 700 x 500, Gus Nord-Ouest est à 113 studs (bord) de la place : sous le seuil (170), il reste
 			-- visible ; la cour de Zed (à 300 studs) est masquée. Seuils 170/140 inchangés.
 			check("Culling : la cour de Zed, éloignée (Zed " .. zh .. "/" .. zt .. " Parts), est masquée depuis la place ; Gus, proche, reste visible (" .. gs .. "/" .. gt .. ")", zt > 10 and zh == zt and gt > 10 and gh == 0)
-			local mx, mz = Config.rivalCenter(2)
+			-- REFONTE V3 : carte compacte, Gus Nord-Ouest n'est plus à 170 studs de Mara (136) : le contrôle se fait depuis la cour de Zed (226 studs du
+			-- bord de Gus Nord-Ouest, distance recalculée ici) ; seuils 170/140 inchangés.
+			local mx, mz = Config.rivalCenter(3)
+			local gusFar = math.sqrt((mx - Config.TERR.gusNW.x) ^ 2 + (mz - Config.TERR.gusNW.z) ^ 2) - Config.TERR.gusNW.r
 			if rootC then
-				rawget(rootC, "__props").Position = RT.vec(mx, 3, mz)
+				rawget(rootC, "__props").Position = RT.vec(mx, Config.Map2.castle.h + 3, mz)
 				RT.step(4)
-				local mh, ms, mt = modifiers("Rival_Mara")
+				local mh, ms, mt = modifiers("Rival_Zed")
 				local gh2 = modifiers("Rival_Gus")
-				check("Culling : près de Mara elle est visible (" .. ms .. "/" .. mt .. ") ; Gus Nord-Ouest, à plus de 170 studs de son bord, est masqué (" .. gh2 .. ")" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), mt > 10 and mh == 0 and gh2 == gt and #RT.errors == 0)
+				check("Culling : dans la cour de Zed elle est visible (" .. ms .. "/" .. mt .. ") ; Gus Nord-Ouest, à " .. math.floor(gusFar) .. " studs de son bord (> " .. Config.Culling.cullAt .. "), est masqué (" .. gh2 .. ")" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), gusFar > Config.Culling.cullAt and mt > 10 and mh == 0 and gh2 == gt and #RT.errors == 0)
 			end
 		end
 		-- bannière : distance à la base du joueur ; inventaire à onglets (œufs, pets, boosts, titres, index)
-		check("Bannière de zone : la distance à la base est affichée (« Bois de Mara · N m de ta base »)", findText("Bois de Mara") ~= nil and findText("m de ta base") ~= nil)
+		check("Bannière de zone (refonte v3) : titre seul, sans sous-titre ni distance (« m de ta base » absent)", findText("m de ta base") == nil)
 		RT.actions.ChipeClose(nil, RT.env.Enum.UserInputState.Begin)
 		RT.step(0.5)
 		local dexIcon = findText("📖")
@@ -5997,7 +6134,7 @@ do
 	-- REFONTE (lot 2) : pins au nord (derrière la rivière) et autour des territoires, sakuras près des lacs et de la place
 	local c1x, c1z = Config.rivalCenter(1)
 	byZone.pine = PLx.treeVariant(Config, "tree", c1x + 20, c1z - 50, 1)
-	byZone.north = PLx.treeVariant(Config, "tree", -150, -235, 1)
+	byZone.north = PLx.treeVariant(Config, "tree", 0, Config.Map2.rivers[1].pts[1][2] - 50, 1) -- REFONTE V3 : point dérivé (au-delà de la rivière, loin du lac)
 	byZone.sakura = PLx.treeVariant(Config, "tree", 0, 70, 1)
 	local lk = Config.Map2.lakes[1]
 	byZone.lake = PLx.treeVariant(Config, "tree", lk.x + lk.r + 10, lk.z, 2)
@@ -8883,7 +9020,7 @@ do
 	check("Ramassage : accepté à 9,9 et 10 studs, REFUSÉ à 11 studs ; 1 ramassage par seconde", Riddle.pickupAllowed(Config, 9.9, 5, 0) and Riddle.pickupAllowed(Config, 10, 5, 0) and not Riddle.pickupAllowed(Config, 11, 5, 0) and not Riddle.pickupAllowed(Config, 5, 5.5, 5) and Riddle.pickupAllowed(Config, 5, 6, 5) and not Riddle.pickupAllowed(Config, 0 / 0, 5, 0) and not Riddle.pickupAllowed(Config, {}, 5, 0))
 	-- récompense une seule fois par jour, fragments
 	local okC, r = Riddle.complete(Config, p, D, true)
-	check("Récompense : œuf Épique, 10 min de revenus, 1 fragment, jour marqué résolu, 1 résolution", okC and r.eggTier == Config.PUZZLE_EGG_TIER and r.mins == Config.PUZZLE_MINS and r.fragments == 1 and r.legendary == 0 and p.day == D and p.solved == 1 and Riddle.stepOf(p, D) == 4)
+	check("Récompense : œuf de rareté Config.PUZZLE_EGG_TIER, 10 min de revenus, 1 fragment, jour marqué résolu, 1 résolution", okC and r.eggTier == Config.PUZZLE_EGG_TIER and r.mins == Config.PUZZLE_MINS and r.fragments == 1 and r.legendary == 0 and p.day == D and p.solved == 1 and Riddle.stepOf(p, D) == 4)
 	local okC2, why2 = Riddle.complete(Config, p, D, true)
 	check("Récompense versée UNE SEULE fois par jour (2e tentative refusée, rien ne change)", okC2 == false and why2 == "done" and p.fragments == 1 and p.solved == 1)
 	check("Une fois faite : étape 4 ; plus aucune transition (start, collect, toRunes)", Riddle.stepOf(p, D) == 4 and select(1, Riddle.start(p, D, true)) == false and select(1, Riddle.collect(p, D, 1)) == false and select(1, Riddle.toRunes(p, D)) == false)
@@ -8957,16 +9094,23 @@ do
 	check("Titres : Config.titles garde ses 24 titres ; Config.allTitles ajoute « Ami de la Mère Poule » (25e), débloqué à 7 fragments", #Config.titles({}) == 24 and #tl == 25 and tl[25].name == "🐔 Ami de la Mère Poule" and not tl[25].unlocked and tl7[25].unlocked)
 	-- guidage : Mère Poule, puis quart de carte, puis plume, puis Grand Œuf
 	local gHen = Riddle.guide(Config, { avail = true, step = 0, spots = {} }, 0, 0)
-	check("Guidage étape 0 : la Mère Poule (52, -28) ; indisponible ou faite : rien", gHen.kind == "hen" and gHen.x == 52 and gHen.z == -28 and Riddle.guide(Config, { avail = false, step = 0 }, 0, 0) == nil and Riddle.guide(Config, { avail = true, step = 4 }, 0, 0) == nil and Riddle.guide(Config, nil, 0, 0) == nil)
-	local spotsHen = { { dir = 1, x = -280, z = -225 }, { dir = 3, x = 60, z = 195 } }
+	local HP, BE = Config.Map2.hen, Config.Map2.bigEgg
+	check("Guidage étape 0 : la Mère Poule (Map2.hen) ; indisponible ou faite : rien", gHen.kind == "hen" and gHen.x == HP.x and gHen.z == HP.z and Riddle.guide(Config, { avail = false, step = 0 }, 0, 0) == nil and Riddle.guide(Config, { avail = true, step = 4 }, 0, 0) == nil and Riddle.guide(Config, nil, 0, 0) == nil)
+	-- REFONTE V3 : plumes et quarts de carte dérivés de la configuration (aucune coordonnée recopiée)
+	local fN, fS = Config.FEATHER_SPOTS.N[2], Config.FEATHER_SPOTS.S[1]
+	local spotsHen = { { dir = 1, x = fN.x, z = fN.z }, { dir = 3, x = fS.x, z = fS.z } }
+	local qSx, qSz = Riddle.quarter(Config, fS.x, fS.z)
+	local qNx, qNz = Riddle.quarter(Config, fN.x, fN.z)
 	local gq = Riddle.guide(Config, { avail = true, step = 1, spots = spotsHen }, 60, 0)
 	local gq2 = Riddle.guide(Config, { avail = true, step = 1, spots = { spotsHen[1] } }, 60, 0)
-	check("Guidage étape 1 : loin, le faisceau vise le CENTRE du quart de carte de la plume la plus proche (-175, -125 pour le Nord-Ouest)", gq.kind == "quarter" and gq.x == 175 and gq.z == 125 and gq2.kind == "quarter" and gq2.x == -175 and gq2.z == -125 and gq2.dir == 1)
-	local gf = Riddle.guide(Config, { avail = true, step = 1, spots = { spotsHen[1] } }, -170, -130)
-	local gn = Riddle.guide(Config, { avail = true, step = 1, spots = { spotsHen[1] } }, -260, -215)
-	check("Guidage étape 1 : à moins de 70 studs du centre du quart, puis à moins de 40 studs : la plume elle-même (scintillement à moins de 40)", gf.kind == "feather" and gf.near == false and gn.kind == "feather" and gn.near == true and gn.x == -280)
+	check("Guidage étape 1 : loin, le faisceau vise le CENTRE du quart de carte de la plume la plus proche", gq.kind == "quarter" and gq.x == qSx and gq.z == qSz and gq2.kind == "quarter" and gq2.x == qNx and gq2.z == qNz and gq2.dir == 1 and (qSx < 0) == (fS.x < 0) and (qNz < 0) == (fN.z < 0))
+	local mx = qNx + (fN.x - qNx) * 0.3 -- à moins de 70 studs du centre du quart, à plus de 40 de la plume
+	local mz = qNz + (fN.z - qNz) * 0.3
+	local gf = Riddle.guide(Config, { avail = true, step = 1, spots = { spotsHen[1] } }, mx, mz)
+	local gn = Riddle.guide(Config, { avail = true, step = 1, spots = { spotsHen[1] } }, fN.x + 15, fN.z + 10)
+	check("Guidage étape 1 : à moins de 70 studs du centre du quart, puis à moins de 40 studs : la plume elle-même (scintillement à moins de 40)", math.sqrt((mx - qNx) ^ 2 + (mz - qNz) ^ 2) <= Config.HEN.quarterReach and math.sqrt((mx - fN.x) ^ 2 + (mz - fN.z) ^ 2) > Config.HEN.sparkleDistance and gf.kind == "feather" and gf.near == false and gn.kind == "feather" and gn.near == true and gn.x == fN.x)
 	local g2 = Riddle.guide(Config, { avail = true, step = 2, spots = {} }, 0, 0)
-	check("Guidage aux étapes 2 et 3 : le Grand Œuf (70, -20)", g2.kind == "runes" and g2.x == 70 and g2.z == -20 and Riddle.guide(Config, { avail = true, step = 3 }, 0, 0).kind == "runes")
+	check("Guidage aux étapes 2 et 3 : le Grand Œuf (Map2.bigEgg)", g2.kind == "runes" and g2.x == BE.x and g2.z == BE.z and Riddle.guide(Config, { avail = true, step = 3 }, 0, 0).kind == "runes")
 	-- effet collectif
 	local col = { day = -1, count = 0, fired = false }
 	local f1, f2, f3, f4 = Riddle.collectiveAdd(Config, col, D), Riddle.collectiveAdd(Config, col, D), Riddle.collectiveAdd(Config, col, D), Riddle.collectiveAdd(Config, col, D)
@@ -9121,18 +9265,18 @@ do
 		local h0 = hen(pA)
 		check("Énigme : disponible au chapitre 2, étape 0, ❗ (alert) et aucune plume visible dans l'état (aucun indice avant le ramassage)", h0 ~= nil and h0.avail == true and h0.step == 0 and h0.alert == true and h0.count == 0 and count(h0.clues) == 0 and #h0.spots == 0)
 		local early = promptOf("Feather", "Dir", 1)
-		walk(pA, 52, -22)
+		walk(pA, Config.Map2.hen.x, Config.Map2.hen.z + 6)
 		check("Mère Poule : 1 prompt « Parler » (HenTalk), 4 plumes dorées posées avec leur prompt « Ramasser » (0,5 s), 4 pierres runiques", #prompts("HenTalk") == 1 and #prompts("Feather") == 4 and #prompts("Rune") == 4 and early.HoldDuration == 0.5 and early.ActionText == "Ramasser" and promptOf("HenTalk").ActionText == "Parler")
 		-- premier contact : dialogue d'accueil (une fois dans la vie du profil)
 		trigger(pA, promptOf("HenTalk"))
 		check("Parler (1er contact) : le serveur envoie l'identifiant « first » (4 répliques)", said(pA, "first") ~= false)
 		-- parler trop loin : refusé
 		local fireN = #RT.fired
-		walk(pA, 52, 30)
+		walk(pA, Config.Map2.hen.x, Config.Map2.hen.z + 58)
 		RT.now = RT.now + 1
 		trigger(pA, promptOf("HenTalk"))
 		check("Parler à 58 studs : refusé (aucune réplique envoyée)", said(pA, "again", fireN + 1) == false and said(pA, "first", fireN + 1) == false)
-		walk(pA, 52, -22)
+		walk(pA, Config.Map2.hen.x, Config.Map2.hen.z + 6)
 		-- plume ramassée avant d'avoir accepté : refusée
 		local pr1 = promptOf("Feather", "Dir", 1)
 		local nPrints = #RT.prints
@@ -9163,7 +9307,7 @@ do
 		trigger(pA, pick)
 		check("Ramassage : 2 ramassages à la même seconde refusés (1 / s) et une plume déjà prise ne se reprend pas", hen(pA).count == 1)
 		-- les runes attendent leur plume
-		walk(pA, 70, -20)
+		walk(pA, Config.Map2.bigEgg.x, Config.Map2.bigEgg.z)
 		local stoneFor = function(i)
 			return promptOf("Rune", "Idx", i)
 		end
@@ -9203,7 +9347,7 @@ do
 		end
 		local truth = Config.riddleFor(day).answer
 		check("Les 4 indices des plumes mènent aux bons symboles (lexique du robot = réponse du serveur)", lexOk and want[1] == truth[1] and want[2] == truth[2] and want[3] == truth[3] and want[4] == truth[4])
-		walk(pA, 70, -20)
+		walk(pA, Config.Map2.bigEgg.x, Config.Map2.bigEgg.z)
 		local function setRune(dir, sym)
 			local guardR = 0
 			while snapshot(pA).runes[dir] ~= sym and guardR < 6 do
@@ -9234,16 +9378,16 @@ do
 		walk(pA, 150, 60)
 		act(pA, "henHint")
 		check("Indice : refusé loin de la Mère Poule", said(pA, "hintRune") == false and said(pA, "hintWait") == false)
-		walk(pA, 52, -22)
+		walk(pA, Config.Map2.hen.x, Config.Map2.hen.z + 6)
 		act(pA, "henHint")
 		check("Indice 1 : trop tôt (moins de 5 min dans l'étape) -> « hintWait », rien de consommé", said(pA, "hintWait") ~= false and hen(pA).hints == 0)
 		RT.now = RT.now + 300
 		act(pA, "henHint")
 		local hr = said(pA, "hintRune")
 		check("Indice 1 : après 5 min dans l'étape, la rune fausse est révélée (« La rune de l'Ouest veut … »), 1 indice consommé", type(hr) == "table" and hr.dir == "de l'Ouest" and hr.symbol == Config.RUNES[want[4]] and hen(pA).hints == 1)
-		walk(pA, 70, -20)
+		walk(pA, Config.Map2.bigEgg.x, Config.Map2.bigEgg.z)
 		setRune(4, want[4])
-		walk(pA, 70, -20)
+		walk(pA, Config.Map2.bigEgg.x, Config.Map2.bigEgg.z)
 		RT.now = RT.now + 7
 		trigger(pA, promptOf("RuneConfirm"))
 		check("Validation juste : étape 3, la berceuse est jouée (écoute envoyée), « runesRight »", hen(pA).step == 3 and said(pA, "runesRight") ~= false and lastLullaby(pA) ~= nil)
@@ -9299,7 +9443,7 @@ do
 				eggs += 1
 			end
 		end
-		check("Récompense : un œuf Épique dans la base, au moins 2000 pièces gagnées (" .. tostring(ledgerBefore) .. " -> " .. tostring(coinsAfter) .. ")", eggs == 1 and coinsAfter - ledgerBefore >= 2000 and hd.solved == 1)
+		check("Récompense : un œuf Épique dans la base, au moins " .. Config.PUZZLE_FLOOR .. " pièces gagnées (plancher 2 000 -> 300 le 2026-12-13) (" .. tostring(ledgerBefore) .. " -> " .. tostring(coinsAfter) .. ")", eggs == 1 and coinsAfter - ledgerBefore >= Config.PUZZLE_FLOOR and hd.solved == 1)
 		-- une seule récompense par jour
 		for _ = 1, 3 do
 			for i = 1, #seq do
@@ -9315,7 +9459,7 @@ do
 			end
 		end
 		check("Récompense versée UNE SEULE fois par jour : toucher de nouveau les pierres ou le Grand Œuf ne donne rien (1 œuf, 1 fragment, mêmes pièces)", eggs2 == 1 and hen(pA).fragments == 1 and hen(pA).solved == 1 and pA:GetAttribute("Coins") - coinsAfter < 2000)
-		walk(pA, 52, -22)
+		walk(pA, Config.Map2.hen.x, Config.Map2.hen.z + 6)
 		RT.now = RT.now + 1
 		trigger(pA, promptOf("HenTalk"))
 		local doneSay = said(pA, "done")
@@ -9325,7 +9469,7 @@ do
 		---------------------------------------------------------------- changement de jour en cours de route : remise à zéro
 		put(9902, profile())
 		local pB = join("RobotB", 9902)
-		walk(pB, 52, -22)
+		walk(pB, Config.Map2.hen.x, Config.Map2.hen.z + 6)
 		trigger(pB, promptOf("HenTalk"))
 		act(pB, "henGo")
 		local sB = hen(pB).spots
@@ -9363,7 +9507,7 @@ do
 
 		---------------------------------------------------------------- 7 fragments : œuf Légendaire ; 3 énigmes sur le serveur : Pluie de chance
 		local function solve(p, id)
-			walk(p, 52, -22)
+			walk(p, Config.Map2.hen.x, Config.Map2.hen.z + 6)
 			RT.now = RT.now + 1
 			trigger(p, promptOf("HenTalk"))
 			act(p, "henGo")
@@ -9380,7 +9524,7 @@ do
 					walk(p, g.x, g.z)
 				end
 			end
-			walk(p, 70, -20)
+			walk(p, Config.Map2.bigEgg.x, Config.Map2.bigEgg.z)
 			local hd2 = hen(p)
 			for dir = 1, 4 do
 				local sym = LEX[hd2.clues[dir]]
@@ -9409,7 +9553,7 @@ do
 		solve(pC, 9903)
 		local legendary = 0
 		for _, sl in ipairs(snapshot(pC).slots) do
-			if type(sl) == "table" and sl.k == "e" and sl.t == 4 then
+			if type(sl) == "table" and sl.k == "e" and sl.t == 5 then
 				legendary += 1
 			end
 		end
@@ -9451,7 +9595,7 @@ do
 		RT.step(2)
 		put(9907, profile({ story = { ch = 1, prog = 0 } }))
 		local pG = join("RobotG", 9907)
-		walk(pG, 52, -22)
+		walk(pG, Config.Map2.hen.x, Config.Map2.hen.z + 6)
 		RT.now = RT.now + 1
 		trigger(pG, promptOf("HenTalk"))
 		check("Avant le chapitre 2 : énigme indisponible (pas de ❗), « locked » dit par la Mère Poule, « J'y vais » sans effet", hen(pG).avail == false and hen(pG).alert == false and said(pG, "locked") ~= false and (function()
@@ -9467,7 +9611,7 @@ do
 		local coinsFull = pH:GetAttribute("Coins")
 		solve(pH, 9908)
 		local gained = pH:GetAttribute("Coins") - coinsFull
-		check("Base pleine : l'œuf Épique est converti en pièces (prix de l'œuf + pièces du jour), aucune erreur" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), hen(pH).step == 4 and gained >= Config.EGG_PRICE[Config.PUZZLE_EGG_TIER] + 2000 and #RT.errors == 0)
+		check("Base pleine : l'œuf de l'énigme est converti en pièces (prix de l'œuf + pièces du jour), aucune erreur" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), hen(pH).step == 4 and gained >= Config.EGG_PRICE[Config.PUZZLE_EGG_TIER] + 2000 and #RT.errors == 0)
 		local errBefore = #RT.errors
 		for _, a in ipairs({ "henGo", "henExplain", "henHint", "henReplay" }) do
 			for _, arg in ipairs({ 1, "x", {}, false, 0 / 0 }) do
@@ -9507,7 +9651,7 @@ do
 				end
 			end
 			check("Client : le Remote « Hen » existe, le module HenUi est chargé et la bulle de dialogue est construite (masquée)", RH ~= nil and findNamed("HenBubble") ~= nil and rawget(findNamed("HenBubble"), "__props").Visible == false and #RT.errors == errC)
-			walk(pI, 52, -22) -- la bulle se ferme d'elle-même si le joueur s'éloigne de plus de 60 studs
+			walk(pI, Config.Map2.hen.x, Config.Map2.hen.z + 6) -- la bulle se ferme d'elle-même si le joueur s'éloigne de plus de 60 studs
 			RT.fire(RH, "OnClientEvent", "say", "first", {})
 			RT.step(1)
 			local bubble = findNamed("HenBubble")
@@ -11532,7 +11676,7 @@ end)()
 		opts.hook = opts.hook or loopGuard
 		return newRuntime(opts)
 	end }
-	for _, name in ipairs({ "shop", "season", "offers", "sellers", "lot16", "lot16_e2e", "rebirth_e2e", "quests_e2e", "onboarding", "showcase", "showcase_origin", "vague1", "lot18", "volgardes", "securite", "agenda", "trade", "protections", "activities", "tour", "lot26", "securite_audit", "fiabilite_serveur" }) do -- vague 1 GAMEPLAY (aussi : python3 roblox/tests/run_vague1.py) ; lot 17 : onboarding (aussi : python3 roblox/tests/run_onboarding.py)
+	for _, name in ipairs({ "shop", "season", "offers", "sellers", "lot16", "lot16_e2e", "rebirth_e2e", "quests_e2e", "onboarding", "showcase", "showcase_origin", "vague1", "lot18", "volgardes", "securite", "agenda", "trade", "protections", "activities", "tour", "lot26", "securite_audit", "fiabilite_serveur", "lot27" }) do -- vague 1 GAMEPLAY (aussi : python3 roblox/tests/run_vague1.py) ; lot 17 : onboarding (aussi : python3 roblox/tests/run_onboarding.py)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()
@@ -11582,7 +11726,7 @@ end)()
 	end }
 	luau.load(fs.readFile("roblox/tests/graphics.luau"), { debugName = "graphics" })()(env)
 	-- Graphismes 4 à 6 (halos d'œufs, effets d'éclosion, style d'interface) : aussi lançables seuls (run_eggaura.py, ...).
-	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "loading", "monde", "textures", "modeles", "bestiaire_v2", "icons", "lotb", "lot19", "lot20", "garde_echelle" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
+	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "refonte_ui", "loading", "monde", "textures", "modeles", "bestiaire_v2", "icons", "lotb", "lot19", "lot20", "garde_echelle" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()

@@ -342,7 +342,7 @@ function Protections.init(deps)
 		t.TextColor3 = Color3.fromRGB(244, 255, 246)
 		t.TextScaled = true
 		t.Font = Enum.Font.GothamBold
-		t.Text = "Protections (" .. Defense.points(lv) .. "/" .. Defense.maxPoints(Config, house(s)) .. ")\n" .. (#lines > 0 and table.concat(lines, " · ") or "aucune : menu Base")
+		t.Text = "Protections (" .. Defense.points(lv) .. "/" .. Defense.maxPoints(Config, house(s)) .. ")\n" .. (#lines > 0 and table.concat(lines, " · ") or "aucune : comptoir du marché")
 		t.Parent = gui
 		local corner = Instance.new("UICorner") -- polish : fond arrondi, marge, taille bornée
 		corner.CornerRadius = UDim.new(0, 10)
