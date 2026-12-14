@@ -396,7 +396,10 @@ function RenderDiag.sample(ctx)
 		end
 	end)
 	-- pieces proches de la camera (decor client + piste) ; pieces geantes ; camera DANS une piece
+	-- audit v100 : camera 40 deg / FOV 38 a ~170-250 studs du cavalier (v98 S5) : les pieces « proches » (sol, decor) se
+	-- comptent autour du CAVALIER (point vise) ; les pieces geantes et « camera dans une piece » restent autour de la camera.
 	local near, giant, inside = RenderDiag.Near, RenderDiag.GiantSize, 0
+	local center = root and root.Position or cf.Position
 	local function scan(folder)
 		local count, big = 0, 0
 		if not folder then
@@ -406,9 +409,11 @@ function RenderDiag.sample(ctx)
 			if d:IsA("BasePart") then
 				local size = d.Size
 				local reach = math.max(size.X, size.Y, size.Z) / 2
-				local dist = (d.Position - cf.Position).Magnitude
+				local dist = (d.Position - center).Magnitude
 				if dist - reach <= near and d.Transparency < 1 then
 					count += 1
+				end
+				if (d.Position - cf.Position).Magnitude - reach <= near and d.Transparency < 1 then
 					if reach * 2 > giant then
 						big += 1
 					end

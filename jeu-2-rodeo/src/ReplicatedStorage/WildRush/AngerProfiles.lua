@@ -250,6 +250,32 @@ function AngerProfiles.safeShift(x: number, dx: number, hits): number
 	return nx
 end
 
+-- Retombee apres une projection par la colere (vol Thrown, rien dessous) : position laterale la plus proche de x, dans
+-- [-half, half], ou le cavalier remis en selle ne touche rien (pas de `step` studs, au plus `maxShift` de chaque cote).
+-- nil si aucune n'est libre (l'appelant ecarte alors ce qui le toucherait) : la colere ne tue jamais (audit v100).
+function AngerProfiles.safeLanding(x: number, hits, half: number, step: number?, maxShift: number?): number?
+	if type(x) ~= "number" or x ~= x then
+		return nil
+	end
+	if not hits or not hits(x) then
+		return x
+	end
+	local s = (type(step) == "number" and step > 0) and step or 1
+	local m = (type(maxShift) == "number" and maxShift > 0) and maxShift or 12
+	local h = (type(half) == "number" and half > 0) and half or math.huge
+	local k = s
+	while k <= m + 1e-9 do
+		for _, dir in ipairs({ -1, 1 }) do
+			local nx = x + dir * k
+			if math.abs(nx) <= h and not hits(nx) then
+				return nx
+			end
+		end
+		k += s
+	end
+	return nil
+end
+
 -- Proie la plus proche DEVANT le cavalier (avant = -Z), a moins de range (outil conserve : capacites « manger »).
 function AngerProfiles.nearestPrey(specs, x: number, z: number, range: number)
 	local best, bestD = nil, math.huge

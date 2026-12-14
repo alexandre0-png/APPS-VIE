@@ -2,16 +2,14 @@
 -- Transforme le catalogue (ShopCatalog) + la vue du serveur (Progress.view) en cartes : onglets, tri, etats, prix.
 -- Regles : aucun hasard (ordre deterministe, contenu fixe affiche), aucun compte a rebours, aucun prix invente
 -- (prix = PriceHint du catalogue, source Roblox). Le client ne decide jamais d'un achat : le serveur accorde sur recu.
-local ShopCatalog, ShopPreview, Purchases, Access
+local ShopCatalog, ShopPreview, Access
 if script and script.Parent then
 	ShopCatalog = require(script.Parent:WaitForChild("ShopCatalog"))
 	ShopPreview = require(script.Parent:WaitForChild("ShopPreview"))
-	Purchases = require(script.Parent:WaitForChild("Purchases"))
 	Access = require(script.Parent:WaitForChild("Access"))
 else
 	ShopCatalog = require("./ShopCatalog")
 	ShopPreview = require("./ShopPreview")
-	Purchases = require("./Purchases")
 	Access = require("./Access")
 end
 

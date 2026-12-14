@@ -104,6 +104,15 @@ end
 -- 1. espece ET variante deja possedees (buffle de base, monture de depart)
 local DataService = w.module("Services/DataService")
 local xp0 = (DataService.data(p) or {}).XP or 0
+-- audit v100 : journal des evenements de mission (missions « Capturer N animaux » et succes p_capture_*)
+local ProgressSvc = w.module("Services/Progress")
+local missionEvents = {}
+local realEvent = ProgressSvc.event
+ProgressSvc.event = function(player, event)
+	table.insert(missionEvents, event)
+	return realEvent(player, event)
+end
+local captures0 = (DataService.data(p) or {}).Captures or 0
 local m1 = landOn("Buffalo")
 check("atterrissage sur un buffle (espece possedee) : message Mounted", m1 ~= nil)
 if m1 then
@@ -125,6 +134,24 @@ if m1 then
 	-- retours v98 S11 : un animal deja possede ne rapporte rien (ni pieces ni XP)
 	check("espece possedee : aucune recompense (S11)", cap ~= nil and cap.Reward == 0)
 	check("espece possedee : aucune XP (S11)", ((DataService.data(p) or {}).XP or 0) == xp0)
+	-- audit v100 : une capture CONNUE ne rapporte rien mais compte toujours pour les missions et succes « Capturer N »
+	-- (sinon « Capturer 3 animaux » au palier 1, ou seuls Buffle et Zebre existent, deviendrait impossible)
+	local capEv = nil
+	for _, ev in ipairs(missionEvents) do
+		if ev.type == "capture" and ev.animal == "Buffalo" then
+			capEv = ev
+		end
+	end
+	check("espece possedee : evenement de mission « capture » emis (Capturer N animaux)", capEv ~= nil)
+	check(
+		"espece possedee : compteur de captures du profil + 1 (succes p_capture_*)",
+		((DataService.data(p) or {}).Captures or 0) == captures0 + 1
+	)
+	local discover = false
+	for _, ev in ipairs(missionEvents) do
+		discover = discover or ev.type == "discover"
+	end
+	check("espece possedee : aucun « nouveau pelage » compte (w_discover)", not discover)
 end
 
 -- 2. espece nouvelle (zebre) : meme deroulement, meme duree pour la meme difficulte

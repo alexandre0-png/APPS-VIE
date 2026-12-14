@@ -2,9 +2,8 @@
 -- Le client envoie une table { action = "...", ... } : seuls des identifiants, des cases et des choix y sont lus.
 -- Montants, temps, niveaux et prix envoyes par le client sont ignores. Le serveur fournit ctx = { coins, now, rng }
 -- et applique ensuite le resultat (nouveau solde, pieces gagnees). Retour : { ok, reason, coins, gained?, data? }.
-local ZooData, ZooState, Habitats, Layout, Visitors, Calendar, Shop, ZooStats, ZooName
+local ZooState, Habitats, Layout, Visitors, Calendar, Shop, ZooStats, ZooName
 if script and script.Parent then
-	ZooData = require(script.Parent:WaitForChild("ZooData"))
 	ZooState = require(script.Parent:WaitForChild("ZooState"))
 	Habitats = require(script.Parent:WaitForChild("Habitats"))
 	Layout = require(script.Parent:WaitForChild("ZooLayout"))
@@ -14,7 +13,6 @@ if script and script.Parent then
 	ZooStats = require(script.Parent:WaitForChild("ZooStats"))
 	ZooName = require(script.Parent:WaitForChild("ZooName"))
 else
-	ZooData = require("./ZooData")
 	ZooState = require("./ZooState")
 	Habitats = require("./Habitats")
 	Layout = require("./ZooLayout")

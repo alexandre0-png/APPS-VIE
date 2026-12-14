@@ -529,8 +529,7 @@ local function checkZones(run)
 	local found = Zones.reached(Zones.Savanna, run.ZoneMark or 0, run.Distance)
 	run.ZoneMark = run.Distance
 	for _, zone in ipairs(found) do
-		Progress.zoneReached(run.Player, zone.Id)
-		UpdateRemote:FireClient(run.Player, "TrackZone", { Id = zone.Id, Name = zone.Name })
+		Progress.zoneReached(run.Player, zone.Id) -- (audit v100 : plus d'envoi « TrackZone », aucun gestionnaire client)
 	end
 end
 
@@ -1906,6 +1905,7 @@ local function stepFlight(run, dt)
 				Pos = e.Spec and run.Track:WorldPosition(e.Spec.X, 0, e.Spec.Z) or nil,
 			})
 		elseif e.type == "Brake" then
+			-- freinage d'atterrissage (Flight) : aucun effet client pour l'instant ; garde comme trace (tests/sautattente)
 			UpdateRemote:FireClient(run.Player, "Brake", { On = e.On == true })
 		elseif e.type == "Rope" then
 			local spec = e.Spec
@@ -2376,7 +2376,40 @@ local function stepRun(run, dt)
 		if run.Tutorial or run.Protect or (run.Flight and run.Flight.Thrown) then
 			-- entrainement : on ne perd jamais (remis en selle) ; protection (depart, revive) : invincibilite totale ;
 			-- projection par la colere : la colere ne tue jamais
+			local thrown = run.Flight ~= nil and run.Flight.Thrown == true and not run.Protect and not run.Tutorial
 			remountAfterMiss(run, run.Flight)
+			if thrown then
+				-- audit v100 : remis en selle a cote d'un obstacle ou d'un animal sauvage, le contact de la frame suivante
+				-- tuerait : on decale vers le plus proche couloir libre, sinon on ecarte ce qui toucherait (aucune immunite)
+				local hits = function(x)
+					return angerContact(run, x, animal)
+				end
+				local safeX = AngerProfiles.safeLanding(run.X, hits, GameConfig.FieldHalf, 1, 12)
+				if safeX then
+					run.X = safeX
+				else
+					for _, seg in ipairs(run.Track:LiveSegments()) do
+						for _, o in ipairs(seg.Obstacles) do
+							if
+								not o.Destroyed
+								and math.abs(o.Z - run.Z) < 12
+								and Rules.obstacleHit(run.X, run.Z, jumpY(run), o, GameConfig, animal)
+							then
+								run.Track:HideObstacle(o)
+							end
+						end
+						for _, spec in ipairs(seg.Animals) do
+							if
+								not spec.Taken
+								and math.abs(spec.Z - run.Z) < 12
+								and Rules.animalHit(run.X, run.Z, animal, spec, Animals[spec.Name], GameConfig)
+							then
+								run.Track:TakeAnimal(spec)
+							end
+						end
+					end
+				end
+			end
 		else
 			run.KillZ = run.Z
 			reason = "Missed"

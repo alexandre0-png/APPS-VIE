@@ -252,8 +252,7 @@ function AmbientFauna:Update(dt)
 					tier
 					and tier.Transparency < 1
 					and not self.Birds[obstacle]
-					and obstacle.Position.Z < rz - 20
-					and obstacle.Position.Z > rz - 90
+					and FaunaPlan.birdWindow(obstacle.Position.Z, rz)
 					and FaunaPlan.birdWanted(obstacle.Position.X, obstacle.Position.Z, self.BirdCount)
 				then
 					local bird, lift = buildBird()
