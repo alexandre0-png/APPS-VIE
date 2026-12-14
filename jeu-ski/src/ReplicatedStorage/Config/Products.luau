@@ -24,6 +24,9 @@ Products.GamePasses = {
 		robux = 299,
 		onSale = false,
 		multiplier = { xp = 2, coins = 1.5 },
+		-- Ne s'applique QU'À ces activités (descente libre, exploration). Jamais aux classements, records ni récompenses
+		-- de compétition ou de bataille : GamePassService.multiplier(player, monnaie, activité) renvoie 1 ailleurs.
+		appliesTo = { "descent", "exploration" },
 	},
 }
 

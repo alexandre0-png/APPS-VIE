@@ -7,16 +7,16 @@ Principes : aucun pay-to-win (aucun produit ne touche vitesse, puissance ni rés
 | # | Produit | Type | Prix R$ | Contenu | Confirmation | Remplace dans le CDC |
 |---|---|---|---|---|---|---|
 | 1 | Station VIP | Passe | 299 | 5 objets cosmétiques VIP, 6 emplacements de tenues (au lieu de 3), accès salon VIP, couleurs personnalisées | à confirmer (proposition) | VIP Station, VIP Premium, salon VIP, animations, slots équipement, personnalisation avancée (6 passes → 1) |
-| 2 | Double progression | Passe | 299 | XP ×2 et pièces ×1,5 (bornés par `Economy.MaxMultiplier` et les plafonds journaliers) | à confirmer | Double XP + pièces +50 % (2 → 1) |
+| 2 | Double progression | Passe | 299 | XP ×2 et pièces ×1,5 **uniquement en roam** (descente libre et exploration) ; jamais sur les classements, records, courses, slaloms, freestyle, batailles ni missions (test `tests/shop.luau`) ; bornés par `Economy.MaxMultiplier` et les plafonds journaliers | à confirmer | Double XP + pièces +50 % (2 → 1) |
 | 3 | Season Pass premium | Produit dév. | 399 | Piste premium de la saison courante (récompenses visibles avant achat, paliers déjà atteints récupérables) | **obligatoire (> 300)** | identique |
-| 4 | Pack Départ | Produit dév. | 99 | 3 cosmétiques « Pathfinder » | à confirmer | Starter |
-| 5 | Pack Montagne | Produit dév. | 249 | 5 cosmétiques « Massif » | à confirmer | Mountain |
+| 4 | Pack Départ | Produit dév. | 99 | **Cosmétiques seulement, aucune pièce** : veste, casque et masque « Pathfinder » (rareté rare, visuelle) | à confirmer | Starter |
+| 5 | Pack Montagne | Produit dév. | 249 | **Cosmétiques seulement, aucune pièce** : skis, snowboard, sac, effet de glisse et badge « Massif » (rareté épique/rare, visuelle ; mêmes performances que les objets de départ) | à confirmer | Mountain |
 
 Statut des prix : TOUS sont des propositions. Aucun n'est créé ni validé ; l'utilisateur confirme chaque produit avant toute création, et tout prix > 300 R$ (Season Pass 399) exige explicitement sa confirmation produit par produit.
 
 **Retirés (décision centrale 2026-12-14)** : tous les packs de pièces (1 000 / 5 000 / 12 000 / 30 000 / 75 000) et les pièces incluses dans les packs : les pièces ne servent qu'au cosmétique et au confort, et aucune vente de pièces n'est proposée pour l'instant. Retirés aussi : pack Ultimate (499 R$, redondant), abonnement Winter Club (à étudier plus tard). 5 produits au lieu de 20.
 
-**Zéro pay-to-win** : aucun achat Robux ni en pièces ne donne de vitesse, d'adhérence, de stabilité ni d'avantage de course ou de bataille. `Prices.Tiers[*].power` a été supprimé ; le prix d'un équipement ne conditionne aucune performance. Le seul levier économique vendu est la passe « Double progression » (XP et pièces plus rapides, plafonnés par jour), à valider explicitement car il accélère la progression.
+**Zéro pay-to-win** : aucun achat Robux ni en pièces ne donne de vitesse, d'adhérence, de stabilité ni d'avantage de course ou de bataille. `Prices.Tiers[*].power` a été supprimé ; le prix d'un équipement ne conditionne aucune performance. Le seul levier économique vendu est la passe « Double progression » (XP et pièces plus rapides en roam seulement, plafonnés par jour) ; si l'utilisateur la juge trop proche d'un avantage, elle est retirée.
 
 **Honnêteté** : les packs de pièces ne donnent que des pièces ; les pièces n'achètent que des cosmétiques. Une saison sans date de fin (`endsAt = 0`) n'affiche aucun compte à rebours. Un produit déjà possédé (premium actif, pack cosmétique entièrement possédé sans pièces) n'ouvre pas la fenêtre d'achat.
 

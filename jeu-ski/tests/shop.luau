@@ -199,6 +199,23 @@ H.test("Products : aucun produit en vente, ids factices, aucun achat de vitesse,
 	end
 end)
 
+H.test("Double progression : ne s'applique ni aux classements, ni aux records, ni aux compétitions/batailles (roam seulement)", function()
+	local roam = { descent = true, exploration = true }
+	local forbidden = { "race", "slalom", "freestyle", "battle", "mission_daily", "mission_weekly" }
+	for key, p in Products.GamePasses do
+		if p.multiplier then
+			H.ok(type(p.appliesTo) == "table" and #p.appliesTo > 0, key .. " : appliesTo obligatoire pour un multiplicateur")
+			for _, a in p.appliesTo do
+				H.ok(roam[a] and Rewards.Activities[a], key .. " : activité non autorisée " .. a)
+				H.ok(not table.find(forbidden, a), key .. " : " .. a)
+			end
+			for _, a in forbidden do
+				H.ok(not table.find(p.appliesTo, a), key .. " ne doit pas multiplier " .. a)
+			end
+		end
+	end
+end)
+
 H.test("Saison : récompenses valides, pièces <= plafond du motif season_reward, points par activité connus", function()
 	local cap = Economy.SystemReasons.season_reward.maxPerGrant.coins
 	for _, track in { Season.Free, Season.Premium } do
@@ -508,7 +525,7 @@ local function passes(owned, opts)
 	local core = GamePassCore.new({
 		passes = {
 			station_vip = { id = 11 },
-			double_progress = { id = 12, multiplier = { xp = 2, coins = 1.5 } },
+			double_progress = { id = 12, multiplier = { xp = 2, coins = 1.5 }, appliesTo = { "descent", "exploration" } },
 			unborn = { id = 0 },
 		},
 		ownsAsync = function(_, passId)
@@ -561,17 +578,22 @@ end)
 
 H.test("passes : achat confirmé, multiplicateurs bornés par MaxMultiplier, oubli au départ", function()
 	local core = passes({})
-	H.eq(core:multiplier(1, "xp"), 1)
+	H.eq(core:multiplier(1, "xp", "descent"), 1)
 	H.eq(core:onPurchased(1, 12), "double_progress")
 	H.eq(core:onPurchased(1, 999), nil)
-	H.eq(core:multiplier(1, "xp"), 2)
-	H.eq(core:multiplier(1, "coins"), 1.5)
-	H.eq(core:multiplier(1, "tokens"), 1)
-	H.eq(core:multiplier(2, "xp"), 1, "autre joueur")
+	H.eq(core:multiplier(1, "xp", "descent"), 2)
+	H.eq(core:multiplier(1, "coins", "exploration"), 1.5)
+	H.eq(core:multiplier(1, "tokens", "descent"), 1)
+	H.eq(core:multiplier(2, "xp", "descent"), 1, "autre joueur")
+	for _, a in { "race", "slalom", "freestyle", "battle", "mission_daily" } do
+		H.eq(core:multiplier(1, "xp", a), 1, "aucun multiplicateur sur " .. a)
+		H.eq(core:multiplier(1, "coins", a), 1, "aucun multiplicateur sur " .. a)
+	end
+	H.eq(core:multiplier(1, "xp"), 1, "activité absente : 1")
 	core:forget(1)
-	H.eq(core:multiplier(1, "xp"), 1)
+	H.eq(core:multiplier(1, "xp", "descent"), 1)
 	local big = GamePassCore.new({
-		passes = { a = { id = 1, multiplier = { xp = 2 } }, b = { id = 2, multiplier = { xp = 2 } } },
+		passes = { a = { id = 1, multiplier = { xp = 2 } }, b = { id = 2, multiplier = { xp = 2 } } }, -- sans appliesTo (cas limite du plafond)
 		ownsAsync = function()
 			return true
 		end,
@@ -581,7 +603,7 @@ H.test("passes : achat confirmé, multiplicateurs bornés par MaxMultiplier, oub
 		wait = function() end,
 		maxMultiplier = 3,
 	})
-	H.eq(big:multiplier(1, "xp"), 3, "borné à 3")
+	H.eq(big:multiplier(1, "xp", "descent"), 3, "borné à 3")
 end)
 
 H.finish("shop")

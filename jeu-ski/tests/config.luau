@@ -72,7 +72,7 @@ H.test("Prices/Items : ids uniques, emplacements connus, prix (Prices.priceOf) d
 		H.ok(tier, "palier " .. item.tier)
 		H.ok(Items.Slots[item.slot], "emplacement " .. item.slot)
 		if item.source == "shop" then
-			H.ok(ItemPricing.SlotGroup[item.slot] or ItemPricing.ExtraWeights[item.slot], "emplacement vendable " .. item.slot)
+			H.ok(ItemPricing.SlotGroup[item.slot], "emplacement vendable " .. item.slot)
 		end
 		H.eq(item.price, nil, item.id .. " : pas de prix en dur dans Items")
 		local price = ItemPricing.priceOf(Prices, item)

@@ -64,7 +64,7 @@ Fichiers : `src/ServerScriptService/Boutique/` (`init`, `InventoryService`, `Sho
 | `Inventory.equip/unequip/saveOutfit/applyOutfit` | `ok, err?` |
 | `Inventory.loadout(player, "ski"\|"snowboard")` | `{ [clé] = itemId }` pour Glisse/rendu (compatibilité par discipline) |
 | `Shop.buy(player, itemId)` | `ok, err?, price?` (pièces via `Economy.spend "shop_item"`) |
-| `GamePasses.owns(player, key)` / `multiplier(player, "xp"\|"coins")` | possession vérifiée serveur ; multiplicateur à passer à `Economy.rewardFor` |
+| `GamePasses.owns(player, key)` / `multiplier(player, "xp"\|"coins", activité)` (roam seulement) | possession vérifiée serveur ; multiplicateur à passer à `Economy.rewardFor` |
 | `Season.onActivity(player, activityKey)` | points de saison (plafond jour) ; à appeler après chaque activité récompensée |
 | `Season.preview/claim` | aperçu des deux pistes ; récupération (accorder puis marquer, txId idempotent) |
 Remotes ajoutées à `Definitions` : `ShopBuyItem`, `EquipItem`, `UnequipSlot`, `SaveOutfit`, `ApplyOutfit`, `PromptPurchase`, `SeasonClaim`, `SeasonPreview`, `PurchaseHistory` (c2s), `InventoryChanged`, `SeasonChanged` (s2c).
