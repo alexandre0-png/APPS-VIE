@@ -124,3 +124,9 @@ Réellement lancés (lupa ; stylua, selene, rojo, Lune non exécutés dans cette
 - `python3 roblox/tools/run_tests.py` (suite complète) : 6453 réussis, 0 échoué.
 - `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : voir le rapport de la mission.
 - Non testé : rendu réel dans Studio (tailles d'écran, étiquettes 3D, bandeau, rail) ; voir `A_FAIRE_UTILISATEUR.md` §0octodecies.
+
+## Retour Studio « interface 6,5/10 » (2026-12-14, branche worktree-agent-a196bb9c659f9d643)
+- `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : ✅ aucun problème détecté (après la dernière modification de code).
+- `python3 roblox/tools/run_tests.py` (355 s) : 6586 réussis, 0 échoué (dont `tests/retour_studio.luau` via `run_retour_studio.py` : 37 assertions, 0 échec).
+- L'étiquette « Blender N/M » n'existe plus, ni en ligne ni en Studio (remplace la remarque de la passe DebugLog ci-dessus).
+- stylua, selene, rojo, Lune : non exécutés. Rien n'a été lancé dans Roblox Studio (voir `A_FAIRE_UTILISATEUR.md` §0novodecies).
