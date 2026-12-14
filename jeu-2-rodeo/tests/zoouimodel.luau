@@ -359,12 +359,14 @@ check(
 		and calLater.Rows[2].Button == "88 pièces"
 )
 check("calendrier : sans pieces, achat grise", Model.calendar(later, 5).Rows[2].Enabled == false)
+-- Calendrier de retour : l'offre Robux du jour 6 est MASQUEE (ZooData.CalendarRobuxSale = false) : plus de bouton
+-- « PAYANT R$ » ni de note, seulement « BIENTÔT », jamais actif (exigence plus stricte qu'avant).
 check(
-	"calendrier : offre Robux signalee, jamais active",
+	"calendrier : offre Robux masquee, jamais active",
 	calLater.Rows[6].Action == "none"
 		and calLater.Rows[6].Enabled == false
-		and calLater.Rows[6].Button == "PAYANT R$"
-		and calLater.Rows[6].Note ~= nil
+		and calLater.Rows[6].Button == "BIENTÔT"
+		and calLater.Rows[6].Note == nil
 )
 Actions.handle(state, { action = "calendarClaim", day = 1 }, { coins = 0, now = T0 + 7200, rng = ZooState.rng(1) })
 check(

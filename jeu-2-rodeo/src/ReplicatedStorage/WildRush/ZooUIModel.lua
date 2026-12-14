@@ -620,6 +620,9 @@ function Model.calendar(view, coins)
 			row.Action, row.Button, row.Enabled = "none", "JOUR " .. e.Day, false
 		elseif e.Free then
 			row.Action, row.Button, row.Enabled = "calendarClaim", "GRATUIT", true
+		elseif e.Locked then
+			-- offre Robux masquee (ZooData.CalendarRobuxSale = false) : aucun prix, aucune invite d'achat
+			row.Action, row.Button, row.Enabled = "none", "BIENTÔT", false
 		elseif e.Robux then
 			row.Action, row.Button, row.Enabled = "none", "PAYANT R$", false
 			row.Note = "Offre en Robux : pas encore disponible"

@@ -1,5 +1,5 @@
 -- HubGuide : logique PURE du guidage d'interface (retour v95 R4 « interface trop chargee, expliquer les menus ») :
---   * tutoriel d'accueil des MENUS : 7 cartes courtes, une a la fois, passables, vues une seule fois par profil (drapeau
+--   * tutoriel d'accueil des MENUS : 8 cartes courtes (dont « Calendrier », calendrier de retour), une a la fois, passables, vues une seule fois par profil (drapeau
 --     « MenuIntro » dans profil.Tutorial.Flags, pose par le serveur) ; rappelable par le bouton « ? Aide » du bateau ;
 --   * TRACKER d'objectif toujours visible, tres court (« Objectif : Capture 1 animal 0/1 »), et bouton a mettre en
 --     evidence (pulsation) : recette du zoo, mission a reclamer, caisse a ouvrir, sinon JOUER ;
@@ -38,6 +38,12 @@ HubGuide.CARDS = {
 		Title = "Album",
 		Text = "Tous les animaux et leurs couleurs rares à trouver.",
 		Target = "Collection",
+	},
+	{
+		Id = "Calendar",
+		Title = "Calendrier",
+		Text = "Un cadeau gratuit chaque jour. Reviens souvent : ta série donne des bonus.",
+		Target = "Calendar",
 	},
 	{ Id = "Coins", Title = "Pièces", Text = "Ton argent. Le « + » ouvre la boutique.", Target = "Coins" },
 }
@@ -218,6 +224,8 @@ function HubGuide.tracker(progress, badges)
 		return { Text = "Mission réussie : réclame ta récompense !", Target = "Missions" }
 	elseif b.Map then
 		return { Text = "Une caisse t'attend sur la carte !", Target = "Map" }
+	elseif b.Calendar then
+		return { Text = "Ton cadeau du jour t'attend !", Target = "Calendar" }
 	end
 	local level = type(p.Level) == "table" and p.Level or nil
 	for _, o in ipairs(level and type(level.Objectives) == "table" and level.Objectives or {}) do

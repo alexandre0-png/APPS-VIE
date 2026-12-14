@@ -292,6 +292,7 @@ function Progress.view(player)
 		Trophies = data.Trophies or {},
 		ExclusiveAnimals = data.ExclusiveAnimals or {},
 		Crates = LevelCrates.view(data), -- caisses de niveau a ouvrir (lot 6)
+		Calendar = ZooService.calendarBadge(player), -- calendrier de retour : { Ready, Streak } (pastille du bateau)
 		LevelHistory = LevelRewards.history(data), -- niveaux valides et recompenses (liste persistante)
 	}
 end

@@ -667,6 +667,15 @@ end, {
 		RunRemote:FireServer()
 	end,
 })
+-- CALENDRIER DE RETOUR : panneau dedie (vue ZooView.Return du serveur), n'envoie que { action = "returnClaim", day }
+local calendarUI = require(Scripts:WaitForChild("CalendarUI")).new(gui, {
+	send = function(request)
+		Remotes:WaitForChild("ZooAction"):FireServer(request)
+	end,
+	onClose = function()
+		hubState.closePanels()
+	end,
+})
 local hubPanel = HubPanel.new(gui, {
 	onClose = function()
 		hubState.closePanels()
@@ -789,7 +798,12 @@ function hubState.setControls(on)
 	bossButton.Visible = on and (bossUnlocked or Launch.on("BOSS_LINE_PERMANENT"))
 end
 function hubState.anyPanel()
-	return zooUI:IsOpen() or shopUI:IsOpen() or hubPanel:IsOpen() or albumUI:IsOpen() or hubState.panelMode ~= nil
+	return zooUI:IsOpen()
+		or shopUI:IsOpen()
+		or hubPanel:IsOpen()
+		or albumUI:IsOpen()
+		or calendarUI:IsOpen()
+		or hubState.panelMode ~= nil
 end
 -- Etat unique des controles du bateau : visibles seulement au bateau, sans panneau, sans ecran de fin ni retour en cours.
 function hubState.sync()
@@ -843,6 +857,8 @@ function hubState.openPanel(mode)
 		shopUI:Open()
 	elseif mode == "collection" then
 		albumUI:Open(lastProgress)
+	elseif mode == "calendar" then
+		calendarUI:Open()
 	elseif mode == "missions" or mode == "map" then
 		hubState.panelMode = mode
 		if mode == "map" then
@@ -859,6 +875,7 @@ function hubState.closePanels()
 	hubState.panelMode = nil
 	hubPanel:Close()
 	albumUI:Close()
+	calendarUI:Close()
 	mapUI:Hide()
 	missionsUI:Close()
 	if zooUI:IsOpen() then
@@ -902,6 +919,8 @@ hubState.padNav = (function()
 					return "shop", PadNavM.pickButton(shopUI.root)
 				elseif albumUI:IsOpen() then
 					return "album", PadNavM.pickButton(albumUI.root)
+				elseif calendarUI:IsOpen() then
+					return "calendar", calendarUI.claim
 				elseif hubState.panelMode == "missions" then
 					return "missions", PadNavM.pickButton(missionsUI.pad)
 				elseif mapUI:IsOpen() then
@@ -1016,6 +1035,9 @@ hubButtons.Map.Activated:Connect(function()
 end)
 hubButtons.Collection.Activated:Connect(function()
 	hubState.openPanel("collection")
+end)
+hubButtons.Calendar.Activated:Connect(function()
+	hubState.openPanel("calendar")
 end)
 bossButton.Activated:Connect(function()
 	if lastProgress and lastProgress.BossUnlocked then
@@ -1493,8 +1515,13 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		tutorialUI:OnState(data)
 	elseif action == "ZooView" then
 		zooUI:OnView(data)
+		calendarUI:OnView(data)
 	elseif action == "ZooResult" then
 		zooUI:OnResult(data)
+		local calendarMsg = calendarUI:OnResult(data)
+		if calendarMsg then
+			toast.Show(calendarMsg, 2.5)
+		end
 	elseif action == "MissionsDone" then
 		playSound("Mission")
 		hubMenu:MarkMissions() -- pastille sur MISSIONS au lieu d'un bandeau en course

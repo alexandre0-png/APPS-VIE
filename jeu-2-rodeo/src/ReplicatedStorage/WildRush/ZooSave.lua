@@ -234,6 +234,12 @@ function ZooSave.deserialize(data, now)
 	local cal = type(data.calendar) == "table" and data.calendar or {}
 	state.calendar.start = math.min(num(cal.start, 0, 1e12, now), now)
 	state.calendar.cycle = int(cal.cycle, 1, 1e6, 1)
+	-- serie de connexion (absente des anciennes sauvegardes : 0). lastAt peut etre un peu en avance (horloge d'un autre
+	-- serveur) : borne a now + 1 jour, les reclamations attendent que l'horloge le rattrape (ReturnCalendar, anti-recul).
+	state.calendar.streak = int(cal.streak, 0, 1e6, 0)
+	state.calendar.best = math.max(int(cal.best, 0, 1e6, 0), state.calendar.streak)
+	state.calendar.lastDay = int(cal.lastDay, 0, 1e8, 0)
+	state.calendar.lastAt = math.min(num(cal.lastAt, 0, 1e12, 0), now + 86400)
 	for _, field in ipairs({ "claimed", "bought", "rewarded" }) do
 		if type(cal[field]) == "table" then
 			for k, v in pairs(cal[field]) do
@@ -385,7 +391,14 @@ function ZooSave.merge(mine, storedData, now, frozen)
 				merged.calendar[field][day] = true
 			end
 		end
+		-- serie : celle de la reclamation la plus recente l'emporte (jamais de recul de lastAt)
+		if (stored.calendar.lastAt or 0) > (merged.calendar.lastAt or 0) then
+			merged.calendar.streak = stored.calendar.streak
+			merged.calendar.lastDay = stored.calendar.lastDay
+			merged.calendar.lastAt = stored.calendar.lastAt
+		end
 	end
+	merged.calendar.best = math.max(merged.calendar.best or 0, stored.calendar.best or 0)
 	return ZooSave.serialize(merged), nil
 end
 

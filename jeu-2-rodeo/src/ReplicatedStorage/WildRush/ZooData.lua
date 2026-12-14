@@ -558,24 +558,22 @@ local DAY_ITEMS = {
 	"statue_dragon",
 }
 ZooData.CalendarDays = 30
--- Recompense GRATUITE garantie de chaque jour (lot 7, pieces de base avant le multiplicateur d'ile) : aucun hasard.
--- Les « caisses » et « boosts » du doc (section 14.1) n'existent pas encore : montants fixes de remplacement.
-ZooData.CalendarRewardBase = 100
+-- Recompense GRATUITE garantie de chaque jour (pieces de base avant le multiplicateur d'ile, aucun hasard).
+-- « Calendrier de retour » (Jeu-2-Rodeo-IMPL-CALENDRIER.md) : montants REDUITS pour rester sous l'economie de course
+-- (avant : 100 a 1 500, 6 500 par cycle ; une course Savane de debutant rapporte ~146). Un cycle complet, serie de
+-- connexion comprise (ReturnCalendar.STREAK_BONUS), reste <= ReturnCalendar.MAX_CYCLE_BASE (2 400) et <= 60 % du prix
+-- de la zone suivante au multiplicateur de l'ile : jamais de quoi contourner le prix des zones (tests/calendrier.luau).
+ZooData.CalendarRewardBase = 40
 ZooData.CalendarRewards = {
-	[3] = 200,
-	[9] = 200,
-	[15] = 200,
-	[21] = 200,
-	[27] = 200, -- caisse Amelioree
-	[5] = 300,
-	[10] = 300,
-	[20] = 300,
-	[25] = 300, -- caisse Rare
-	[7] = 250,
-	[22] = 250, -- boost de zoo
-	[14] = 600, -- caisse Epique
-	[30] = 1500, -- caisse Legendaire
+	[7] = 120,
+	[14] = 120,
+	[21] = 120,
+	[28] = 120, -- fin de semaine
+	[30] = 200, -- dernier jour (+ Arche du grand rodeo, decor exclusif)
 }
+-- Offres Robux du calendrier : DESACTIVEES tant que l'utilisateur n'a pas dit « publie en live ». Une entree dont la
+-- decoration est vendue en Robux n'est ni proposee ni achetable (Sale = false) : seules ses pieces du jour restent.
+ZooData.CalendarRobuxSale = false
 ZooData.Calendar = {}
 for day = 1, ZooData.CalendarDays do
 	local item = DAY_ITEMS[day]
@@ -591,7 +589,8 @@ for day = 1, ZooData.CalendarDays do
 	if not free then
 		if deco.Robux then
 			entry.Robux = true
-			entry.ProductKey = deco.ProductKey
+			entry.Sale = ZooData.CalendarRobuxSale == true -- false : offre masquee, jamais d'invite d'achat
+			entry.ProductKey = entry.Sale and deco.ProductKey or nil
 			entry.Price = 0
 		else
 			entry.Price = math.floor(deco.Price * 0.8)

@@ -94,7 +94,20 @@ function ZooState.new(now)
 		lastTick = now or 0,
 		chest = 0, -- niveau du coffre du zoo (0..2) : plafond hors ligne 4 h -> 5 h -> 6 h, achete en pieces
 		stats = { days = {}, totals = { visitors = 0, revenue = 0, expenses = 0 } },
-		calendar = { start = now or 0, cycle = 1, claimed = {}, bought = {}, rewarded = {} },
+		-- calendrier (ZooCalendar) + serie de connexion du « Calendrier de retour » (ReturnCalendar) : streak = jours de
+		-- calendrier consecutifs avec une reclamation, lastDay = dernier jour compte (index absolu, 0 = aucun), lastAt =
+		-- heure serveur de la derniere reclamation (anti-recul d'horloge), best = meilleure serie
+		calendar = {
+			start = now or 0,
+			cycle = 1,
+			claimed = {},
+			bought = {},
+			rewarded = {},
+			streak = 0,
+			lastDay = 0,
+			lastAt = 0,
+			best = 0,
+		},
 		bonusGrants = {}, -- [cleDeLivraison] = true : decors exclusifs deja livres (ZooData.BonusDecor), jamais retire
 		robuxGrants = {}, -- [idRecu] = cleProduit : achats Robux confirmes cote serveur (aucun identifiant Roblox ici)
 	}

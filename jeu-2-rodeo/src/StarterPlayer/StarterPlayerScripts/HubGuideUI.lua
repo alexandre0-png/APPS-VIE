@@ -1,6 +1,6 @@
 -- HubGuideUI (client) : guidage d'interface du bateau et de la course (retour v95 R4). Logique pure : HubGuide.
 --   * tracker d'objectif (une ligne courte, toujours visible au bateau et en course) + PULSATION du bouton utile ;
---   * accueil des menus : 7 cartes courtes, une a la fois (Suivant / Passer), anneau autour du bouton explique ;
+--   * accueil des menus : 8 cartes courtes, une a la fois (Suivant / Passer), anneau autour du bouton explique ;
 --     vu une fois par profil (le serveur pose le drapeau « MenuIntro ») ; bouton « ? Aide » pour le revoir ;
 --   * carte « premiere variante » (drapeau « VariantIntro »).
 -- Cosmetique et sous pcall cote appelant : n'envoie que des demandes « Seen » au serveur (deps.onSeen).

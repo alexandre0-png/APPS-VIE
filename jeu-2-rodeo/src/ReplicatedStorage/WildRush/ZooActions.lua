@@ -2,7 +2,7 @@
 -- Le client envoie une table { action = "...", ... } : seuls des identifiants, des cases et des choix y sont lus.
 -- Montants, temps, niveaux et prix envoyes par le client sont ignores. Le serveur fournit ctx = { coins, now, rng }
 -- et applique ensuite le resultat (nouveau solde, pieces gagnees). Retour : { ok, reason, coins, gained?, data? }.
-local ZooState, Habitats, Layout, Visitors, Calendar, Shop, ZooStats, ZooName
+local ZooState, Habitats, Layout, Visitors, Calendar, Shop, ZooStats, ZooName, ReturnCalendar
 if script and script.Parent then
 	ZooState = require(script.Parent:WaitForChild("ZooState"))
 	Habitats = require(script.Parent:WaitForChild("Habitats"))
@@ -12,6 +12,7 @@ if script and script.Parent then
 	Shop = require(script.Parent:WaitForChild("ZooShop"))
 	ZooStats = require(script.Parent:WaitForChild("ZooStats"))
 	ZooName = require(script.Parent:WaitForChild("ZooName"))
+	ReturnCalendar = require(script.Parent:WaitForChild("ReturnCalendar"))
 else
 	ZooState = require("./ZooState")
 	Habitats = require("./Habitats")
@@ -21,6 +22,7 @@ else
 	Shop = require("./ZooShop")
 	ZooStats = require("./ZooStats")
 	ZooName = require("./ZooName")
+	ReturnCalendar = require("./ReturnCalendar")
 end
 
 local Actions = {}
@@ -70,6 +72,7 @@ Actions.Known = {
 	"calendarClaim",
 	"calendarReward",
 	"calendarBuy",
+	"returnClaim", -- « Calendrier de retour » : pieces du jour + decor offert + serie (ReturnCalendar)
 	"setStyle",
 	"setTheme",
 	"rename",
@@ -192,6 +195,20 @@ function Actions.handle(state, req, ctx)
 		end
 		state.name = name
 		return ok(coins, { name = name, nameCreditUsed = true })
+	elseif a == "returnClaim" then
+		local r = ReturnCalendar.claim(state, req.day, ctx.now, { mult = ctx.rewardMult })
+		if not r.ok then
+			return fail(r.reason, coins)
+		end
+		return ok(math.min(coins + r.gained, ZooState.MAX_COINS), {
+			gained = r.gained,
+			item = r.item,
+			streak = r.streak,
+			streakBonus = r.streakBonus,
+			receipt = r.receipt,
+		})
+	elseif (a == "calendarClaim" or a == "calendarReward") and ctx.now < ReturnCalendar.ensure(state).lastAt then
+		return fail("clock_back", coins) -- horloge serveur en arriere de la derniere reclamation : rien n'est accorde
 	elseif a == "calendarClaim" then
 		-- Decoration gratuite du jour ; la recompense en pieces du jour part avec elle si elle n'a pas ete prise.
 		local good, reason = Calendar.claim(state, req.day, ctx.now)
@@ -200,6 +217,7 @@ function Actions.handle(state, req, ctx)
 		end
 		local paid, base = Calendar.reward(state, req.day, ctx.now)
 		local gained = paid and Actions.calendarCoins(base, ctx) or 0
+		state.calendar.lastAt = math.max(state.calendar.lastAt, ctx.now)
 		return ok(math.min(coins + gained, ZooState.MAX_COINS), { gained = gained })
 	elseif a == "calendarReward" then
 		local good, base = Calendar.reward(state, req.day, ctx.now)
@@ -207,6 +225,7 @@ function Actions.handle(state, req, ctx)
 			return fail(base, coins)
 		end
 		local gained = Actions.calendarCoins(base, ctx)
+		state.calendar.lastAt = math.max(state.calendar.lastAt, ctx.now)
 		return ok(math.min(coins + gained, ZooState.MAX_COINS), { gained = gained })
 	elseif a == "calendarBuy" then
 		local r = Calendar.buy(state, req.day, coins, ctx.now)
@@ -246,6 +265,8 @@ function Actions.view(state, ctx)
 			end
 			return cal
 		end)(),
+		-- « Calendrier de retour » : vue simplifiee (pieces au mult. serveur, serie, horloge serveur), sans offre Robux
+		Return = ReturnCalendar.view(state, ctx.now, ctx.rewardMult),
 		Name = state.name,
 		Theme = state.theme,
 		Themes = Layout.themes(state),

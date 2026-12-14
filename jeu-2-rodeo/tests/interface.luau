@@ -358,17 +358,22 @@ do
 			check(tag .. " : tracker de course sans chevauchement (" .. tostring(bad) .. ")", bad == nil)
 		end
 	end
-	check("accueil : 7 cartes (Jouer, Zoo, Carte, Missions, Boutique, Album, Pieces)", #HubGuide.CARDS == 7)
+	-- Calendrier de retour (Jeu-2-Rodeo-IMPL-CALENDRIER.md) : une 8e carte « Calendrier » (avant Pieces). Le nombre attendu
+	-- passe de 7 a 8 ; aucune autre exigence n'est relachee (chaque carte reste courte, la derniere dit « Compris ! »).
+	check(
+		"accueil : 8 cartes (Jouer, Zoo, Carte, Missions, Boutique, Album, Calendrier, Pieces)",
+		#HubGuide.CARDS == 8 and HubGuide.CARDS[7].Id == "Calendar" and HubGuide.CARDS[7].Target == "Calendar"
+	)
 	for _, c in ipairs(HubGuide.CARDS) do
 		check("carte " .. c.Id .. " : texte court", #c.Text <= HubGuide.MAX_TEXT)
 	end
 	local st = { Index = 1, Done = false }
-	for _ = 1, 6 do
+	for _ = 1, 7 do
 		st = HubGuide.step(st, "next")
 	end
 	check(
-		"accueil : 7e carte = « Compris ! »",
-		st.Index == 7 and not st.Done and HubGuide.nextLabel(7) == "Compris !"
+		"accueil : 8e carte = « Compris ! »",
+		st.Index == 8 and not st.Done and HubGuide.nextLabel(8) == "Compris !"
 	)
 	check("accueil : fin apres la derniere", HubGuide.step(st, "next").Done)
 	check("accueil : Passer termine tout de suite", HubGuide.step({ Index = 2 }, "skip").Done)

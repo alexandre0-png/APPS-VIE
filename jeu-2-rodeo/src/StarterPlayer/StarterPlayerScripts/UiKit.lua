@@ -384,8 +384,20 @@ function ICONS.Shop(p) -- sac : corps dore, anse, piece
 	shape(p, "Bag", Color3.fromRGB(240, 186, 52), UDim2.fromScale(0.5, 0.62), UDim2.fromScale(0.62, 0.48), 0, 6)
 	shape(p, "Coin", Color3.fromRGB(255, 236, 140), UDim2.fromScale(0.5, 0.63), UDim2.fromScale(0.2, 0.2), 0, 999)
 end
-UiKit.IconKinds = { "Zoo", "Missions", "Collection", "Map", "Shop" }
+function ICONS.Calendar(p) -- calendrier : feuille blanche, bandeau rouge, anneaux, case du jour doree
+	shape(p, "Sheet", Color3.fromRGB(250, 248, 240), UDim2.fromScale(0.5, 0.56), UDim2.fromScale(0.68, 0.62), 0, 5)
+	shape(p, "Band", Color3.fromRGB(214, 70, 60), UDim2.fromScale(0.5, 0.32), UDim2.fromScale(0.68, 0.16), 0, 4)
+	shape(p, "RingL", Color3.fromRGB(70, 60, 56), UDim2.fromScale(0.36, 0.22), UDim2.fromScale(0.07, 0.16), 0, 3)
+	shape(p, "RingR", Color3.fromRGB(70, 60, 56), UDim2.fromScale(0.64, 0.22), UDim2.fromScale(0.07, 0.16), 0, 3)
+	shape(p, "DayA", Color3.fromRGB(190, 196, 206), UDim2.fromScale(0.34, 0.54), UDim2.fromScale(0.12, 0.1), 0, 2)
+	shape(p, "DayB", Color3.fromRGB(190, 196, 206), UDim2.fromScale(0.5, 0.54), UDim2.fromScale(0.12, 0.1), 0, 2)
+	shape(p, "Today", Color3.fromRGB(255, 200, 50), UDim2.fromScale(0.66, 0.54), UDim2.fromScale(0.12, 0.1), 0, 2)
+	shape(p, "DayC", Color3.fromRGB(190, 196, 206), UDim2.fromScale(0.34, 0.72), UDim2.fromScale(0.12, 0.1), 0, 2)
+	shape(p, "DayD", Color3.fromRGB(190, 196, 206), UDim2.fromScale(0.5, 0.72), UDim2.fromScale(0.12, 0.1), 0, 2)
+end
+UiKit.IconKinds = { "Zoo", "Missions", "Collection", "Map", "Shop", "Calendar" }
 -- Image Blender de chaque icone du bateau (UIImages.Icons) ; le dessin ICONS reste le repli.
+-- (Calendar : aucune image Blender approuvee -> dessin ICONS.Calendar)
 UiKit.IconImages = { Zoo = "zoo_maison", Missions = "missions", Collection = "album", Map = "carte", Shop = "boutique" }
 
 -- Dessine l'icone `kind` dans parent (carre « Icon » centre). Retourne le cadre de l'icone.
