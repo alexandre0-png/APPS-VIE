@@ -99,7 +99,7 @@ return {
 	medals = { gold = 38, silver = 46, bronze = 60 }, -- secondes
 
 	-- Récompense : seule la clé est ici ; la valeur vit dans Config/Rewards (Économie), versée via Economy.grant (Technique).
-	reward = { key = "DESCENTE_PETITE" },
+	reward = { key = "descent" },
 
 	decor = { treeBandMin = 8, treeBandMax = 70, treeSpacing = 16, treeJitter = 6 },
 }

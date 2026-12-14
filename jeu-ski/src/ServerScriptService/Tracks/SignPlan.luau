@@ -39,18 +39,48 @@ function SignPlan.forTrack(prep: any, TrackKit: any): { Sign }
 	local out: { Sign } = {}
 	local offset = b.pisteHalfWidth + 3 -- juste hors du ruban
 	local d = SignPlan.DIFFICULTY[track.difficulty]
-	table.insert(out, { id = "start", kind = "trail", s = -6, lateral = -offset, label = track.name, labelKey = track.nameKey, glyph = d.glyph, difficulty = track.difficulty })
-	table.insert(out, { id = "finish", kind = "finish", s = prep.length + 6, lateral = -offset, label = "Arrivée", labelKey = "sign.finish" })
+	table.insert(out, {
+		id = "start",
+		kind = "trail",
+		s = -6,
+		lateral = -offset,
+		label = track.name,
+		labelKey = track.nameKey,
+		glyph = d.glyph,
+		difficulty = track.difficulty,
+	})
+	table.insert(out, {
+		id = "finish",
+		kind = "finish",
+		s = prep.length + 6,
+		lateral = -offset,
+		label = "Arrivée",
+		labelKey = "sign.finish",
+	})
 
 	for _, f in ipairs(track.features) do
 		local lo = if f.kind == "bump" then f.s - f.length / 2 else f.s
 		local h = HAZARD_LABEL[f.kind]
-		table.insert(out, { id = "hz_" .. f.id, kind = "hazard", s = math.max(lo - LEAD, 8), lateral = offset, label = h.label, labelKey = h.labelKey })
+		table.insert(out, {
+			id = "hz_" .. f.id,
+			kind = "hazard",
+			s = math.max(lo - LEAD, 8),
+			lateral = offset,
+			label = h.label,
+			labelKey = h.labelKey,
+		})
 	end
 	for _, z in ipairs(track.zones) do
 		local h = HAZARD_LABEL[z.kind]
 		local side = if (z.lat0 + z.lat1) / 2 >= 0 then 1 else -1
-		table.insert(out, { id = "hz_" .. z.id, kind = "hazard", s = math.max(z.s0 - LEAD, 8), lateral = side * offset, label = h.label, labelKey = h.labelKey })
+		table.insert(out, {
+			id = "hz_" .. z.id,
+			kind = "hazard",
+			s = math.max(z.s0 - LEAD, 8),
+			lateral = side * offset,
+			label = h.label,
+			labelKey = h.labelKey,
+		})
 	end
 
 	-- Virages marqués : flèche 30 studs avant le point de plus fort changement de cap.
@@ -80,8 +110,22 @@ function SignPlan.forTrack(prep: any, TrackKit: any): { Sign }
 	-- Limites de zone : avertissement régulier sur chaque bord.
 	local ls = 60.0
 	while ls < prep.length do
-		table.insert(out, { id = ("limitL_%d"):format(ls), kind = "limit", s = ls, lateral = -b.playableHalfWidth, label = "Limite de zone", labelKey = "sign.limit" })
-		table.insert(out, { id = ("limitR_%d"):format(ls), kind = "limit", s = ls, lateral = b.playableHalfWidth, label = "Limite de zone", labelKey = "sign.limit" })
+		table.insert(out, {
+			id = ("limitL_%d"):format(ls),
+			kind = "limit",
+			s = ls,
+			lateral = -b.playableHalfWidth,
+			label = "Limite de zone",
+			labelKey = "sign.limit",
+		})
+		table.insert(out, {
+			id = ("limitR_%d"):format(ls),
+			kind = "limit",
+			s = ls,
+			lateral = b.playableHalfWidth,
+			label = "Limite de zone",
+			labelKey = "sign.limit",
+		})
 		ls += LIMIT_SPACING
 	end
 	return out

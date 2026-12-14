@@ -1,0 +1,286 @@
+--!strict
+-- GlisseServer : côté serveur de la glisse. Remotes cosmétiques (via RemoteRouter : validation + limitation de
+-- fréquence + signalement AntiExploit), équipement visible, groupes de collision, retour au départ dont le serveur
+-- impose la destination, piste d'essai. Règles en logique pure : GlissePolicy (tests/glisse_securite.luau).
+-- Aucune donnée de jeu (temps, score, monnaie) n'est traitée ici.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local PhysicsService = game:GetService("PhysicsService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage.Modules.Glisse.GlisseConfig)
+local Names = require(ReplicatedStorage.Remotes.Definitions).Names
+local Policy = require(script.Parent.GlissePolicy)
+local Equipment = require(script.Parent.GlisseEquipment)
+local DevTrack = require(script.Parent.DevTrack)
+
+-- Services du socle Technique (isolés : la glisse fonctionne même si l'un d'eux manque)
+local function optional(name: string): any
+	local inst = ServerScriptService:FindFirstChild(name)
+	if not inst then
+		warn("[Glisse] service " .. name .. " absent")
+		return nil
+	end
+	local ok, mod = pcall(require, inst)
+	if not ok then
+		warn("[Glisse] require " .. name .. " : " .. tostring(mod))
+		return nil
+	end
+	return mod
+end
+local RemoteRouter = optional("RemoteRouter")
+local AntiExploit = optional("AntiExploit")
+
+-- Groupes de collision (matrice dans GlissePolicy.collisions)
+local okGroup = pcall(function()
+	PhysicsService:RegisterCollisionGroup(Policy.RIDER_GROUP)
+	for _, pair in Policy.collisions do
+		PhysicsService:CollisionGroupSetCollidable(pair[1], pair[2], pair[3])
+	end
+end)
+if not okGroup then
+	warn("[Glisse] groupe de collision non créé : les skieurs se heurteront entre eux")
+end
+
+local function setGroup(character: Model, group: string)
+	if not okGroup then
+		return
+	end
+	for _, d in character:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CollisionGroup = group
+		end
+	end
+end
+
+local function applyDiscipline(player: Player, discipline: string)
+	local character = player.Character
+	if not character then
+		return
+	end
+	character:SetAttribute("GlisseDiscipline", discipline)
+	Equipment.equip(character, discipline)
+	setGroup(character, Policy.groupFor(discipline))
+end
+
+-- Départ imposé par le serveur (CFrame aux pieds, regard dans le sens de la descente) ------------------------------
+local function startCFrame(near: Vector3?): CFrame?
+	-- 1. Piste Montagne : plateforme taguée TrackSpawn (la plus proche du joueur), regard vers sa porte de départ
+	local best, bestD = nil, math.huge
+	for _, pad in CollectionService:GetTagged(Config.tracks.spawnTag) do
+		if pad:IsA("BasePart") and pad:IsDescendantOf(Workspace) then
+			local d = if near then (pad.Position - near).Magnitude else 0
+			if d < bestD then
+				best, bestD = pad, d
+			end
+		end
+	end
+	do
+		local pad = best
+		if pad then
+			local pos = pad.Position + Vector3.new(0, pad.Size.Y / 2 + 0.1, 0)
+			for _, g in CollectionService:GetTagged(Config.tracks.gateTag) do
+				if
+					g:IsA("BasePart")
+					and g:GetAttribute(Config.tracks.kindAttr) == Config.tracks.gateKinds.start
+					and g:GetAttribute(Config.tracks.trackIdAttr) == pad:GetAttribute(Config.tracks.trackIdAttr)
+				then
+					local to = Vector3.new(g.Position.X, pos.Y, g.Position.Z)
+					if (to - pos).Magnitude > 1 then
+						return CFrame.lookAt(pos, to)
+					end
+				end
+			end
+			return CFrame.new(pos)
+		end
+	end
+	-- 2. Piste d'essai Glisse
+	local tracks = Workspace:FindFirstChild(Config.tracks.folder)
+	local start = tracks and tracks:FindFirstChild(Config.tracks.devStartName, true)
+	if start and start:IsA("BasePart") then
+		return start.CFrame
+	end
+	return nil
+end
+
+-- Retour au départ ---------------------------------------------------------------------------------------------------
+local restartStates: { [Player]: any } = {}
+
+local function restartStateOf(player: Player): any
+	local st = restartStates[player]
+	if not st then
+		st = Policy.newRestartState()
+		restartStates[player] = st
+	end
+	return st
+end
+
+-- Fermeture de fenêtre AntiExploit avec référence imposée : API `AntiExploit.closeWindow(player, refCFrame)`
+-- demandée à Technique (allowUntil = 0 ; last = ref ; suspicious = 0). Avec elle, le retour au départ se fait SANS
+-- fenêtre libre : le serveur téléporte lui-même. Sans elle : mode dégradé (fenêtre courte + contrôle d'arrivée).
+local hasCloseWindow = AntiExploit ~= nil and type(AntiExploit.closeWindow) == "function"
+if AntiExploit and not hasCloseWindow then
+	warn("[Glisse] AntiExploit.closeWindow absent : retour au départ en mode dégradé (fenêtre de 2 s, risque documenté)")
+end
+
+local function rootOffsetOf(character: Model): number
+	return Equipment.rootOffset(character)
+end
+
+-- CFrame de HumanoidRootPart au départ (comme AntiExploit) : hauteur des hanches, corps de profil en planche.
+local function rootRefAt(character: Model, target: CFrame): CFrame
+	local bodyYaw = Policy.bodyYaw(Config, character:GetAttribute("GlisseDiscipline"))
+	return target * CFrame.new(0, rootOffsetOf(character), 0) * CFrame.Angles(0, bodyYaw, 0)
+end
+
+-- Mode dégradé uniquement : contrôle d'arrivée pendant la fenêtre AntiExploit.
+local function watchArrival(player: Player, character: Model, st: any, token: number, target: CFrame)
+	task.spawn(function()
+		while true do
+			task.wait(Config.net.restartPollInterval)
+			if player.Parent == nil or st.pending == nil or st.pending.token ~= token then
+				return
+			end
+			if player.Character ~= character then
+				Policy.cancelRestart(st)
+				return
+			end
+			local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local dist = if root then ((root.Position - Vector3.new(0, rootOffsetOf(character), 0)) - target.Position).Magnitude else math.huge
+			local verdict = Policy.checkArrival(st, os.clock(), dist, Config.net)
+			if verdict == nil or verdict == "arrived" then
+				return
+			elseif verdict == "missed" then
+				-- Sans closeWindow, un replacement serveur serait défait par AntiExploit (référence = dernière
+				-- position vue dans la fenêtre) : on se limite au signalement (si l'écart est franc) et à la demande
+				-- de recalage au client.
+				if AntiExploit and Policy.missedIsSuspicious(dist, Config.net) then
+					AntiExploit.flag(player, "movement", string.format("restart_missed d=%.0f", dist))
+				end
+				if RemoteRouter then
+					RemoteRouter.fire(Names.PositionCorrected, player, rootRefAt(character, target), "teleport")
+				end
+				return
+			end
+		end
+	end)
+end
+
+local function restartInfo(character: Model?): any
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	return {
+		alive = humanoid ~= nil and humanoid.Health > 0,
+		discipline = character and character:GetAttribute("GlisseDiscipline"),
+	}
+end
+
+local function onRestart(player: Player)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local target = startCFrame(root and root.Position)
+	local st = restartStateOf(player)
+	local info = restartInfo(character)
+	info.hasStart = target ~= nil
+	local ok, _, token = Policy.requestRestart(st, os.clock(), info, Config.net)
+	if not ok or not target or not character or not token then
+		return
+	end
+	-- Charger la zone de départ chez le client AVANT de le déplacer (StreamingEnabled) ; peut suspendre.
+	pcall(function()
+		player:RequestStreamAroundAsync(target.Position, 5)
+	end)
+	-- Revérification après la suspension (mort, réapparition, retour à pied, annulation, délai dépassé)
+	local after = restartInfo(player.Character)
+	after.sameCharacter = player.Parent ~= nil and player.Character == character
+	if not Policy.armRestart(st, token, os.clock(), after, Config.net) then
+		return
+	end
+	local rootNow = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if hasCloseWindow and rootNow then
+		-- Téléportation serveur, sans aucune fenêtre libre : référence AntiExploit = départ.
+		local ref = rootRefAt(character, target)
+		rootNow.AssemblyLinearVelocity = Vector3.zero
+		rootNow.CFrame = ref
+		AntiExploit.closeWindow(player, ref)
+		Policy.cancelRestart(st) -- terminé (le délai entre deux demandes reste actif)
+		if RemoteRouter then
+			RemoteRouter.fire(Names.GlisseRestartOk, player, target)
+		end
+		return
+	end
+	-- Mode dégradé : fenêtre courte, le client se déplace, contrôle d'arrivée.
+	if AntiExploit then
+		AntiExploit.allowMovement(player, Config.net.restartAllowSeconds)
+	end
+	if RemoteRouter then
+		RemoteRouter.fire(Names.GlisseRestartOk, player, target)
+	end
+	watchArrival(player, character, st, token, target)
+end
+
+DevTrack.build(Config)
+
+if RemoteRouter then
+	-- Les arguments arrivent déjà validés (types, bornes, liste autorisée) et limités en fréquence.
+	RemoteRouter.on(Names.GlisseSetDiscipline, applyDiscipline)
+	RemoteRouter.on(Names.GlisseSetState, function(player: Player, state: number)
+		local character = player.Character
+		if character then
+			character:SetAttribute("GlisseState", state)
+		end
+	end)
+	RemoteRouter.on(Names.GlisseRestart, onRestart)
+else
+	warn("[Glisse] RemoteRouter absent : discipline et état non répliqués, retour au départ local uniquement")
+end
+
+local function onCharacter(player: Player, character: Model)
+	if restartStates[player] then
+		Policy.cancelRestart(restartStates[player])
+	end
+	-- Au spawn : à pied (groupe Default). Le client demande ensuite ski/snowboard ; ainsi un joueur à pied ne se
+	-- retrouve jamais dans le groupe des skieurs sans contrôleur de glisse actif.
+	character:WaitForChild("HumanoidRootPart", 10)
+	local discipline = Policy.spawnDiscipline()
+	character:SetAttribute("GlisseDiscipline", discipline)
+	Equipment.equip(character, discipline)
+	setGroup(character, Policy.groupFor(discipline))
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.Died:Once(function()
+			if restartStates[player] then
+				Policy.cancelRestart(restartStates[player])
+			end
+		end)
+	end
+	local conn = character.DescendantAdded:Connect(function(d)
+		if d:IsA("BasePart") and okGroup then
+			d.CollisionGroup = Policy.groupFor(character:GetAttribute("GlisseDiscipline"))
+		end
+	end)
+	character.AncestryChanged:Connect(function(_, parent)
+		if parent == nil then
+			conn:Disconnect()
+		end
+	end)
+end
+
+local function onPlayer(player: Player)
+	player.CharacterAdded:Connect(function(character)
+		onCharacter(player, character)
+	end)
+	if player.Character then
+		task.spawn(onCharacter, player, player.Character)
+	end
+end
+
+Players.PlayerAdded:Connect(onPlayer)
+for _, player in Players:GetPlayers() do
+	onPlayer(player)
+end
+Players.PlayerRemoving:Connect(function(player: Player)
+	restartStates[player] = nil
+end)
