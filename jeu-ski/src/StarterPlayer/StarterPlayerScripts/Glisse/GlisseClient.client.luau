@@ -22,6 +22,7 @@ local CameraMath = require(Mods:WaitForChild("GlisseCameraMath"))
 local Chrono = require(Mods:WaitForChild("GlisseChrono"))
 local Pose = require(Mods:WaitForChild("GlissePose"))
 local Ground = require(Mods:WaitForChild("GlisseGround"))
+local Zones = require(Mods:WaitForChild("GlisseZones"))
 local RemotesClient = require(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Client"))
 local RNames = RemotesClient.Names
 local STATE = { Ride = 0, Air = 1, Crash = 2 } -- codes de GlisseSetState (Remotes.Definitions)
@@ -46,6 +47,20 @@ local settings = {
 }
 
 local session: any = nil
+
+-- Zones de piste en données (neige profonde de Montagne). Même règle de chargement que TrackBootstrap.
+local trackZones: any = nil
+do
+	local ok, err = pcall(function()
+		local Tracks = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Tracks")) :: any
+		local TrackKit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TrackKit")) :: any
+		local allowDev = RunService:IsStudio() or Workspace:GetAttribute("DevTracks") == true
+		trackZones = Zones.new(Config, TrackKit, Tracks.list(allowDev))
+	end)
+	if not ok then
+		warn("[Glisse] zones de piste non chargées : neige selon le matériau seulement. " .. tostring(err))
+	end
+end
 local inputState = GlisseInput.new(Config)
 local chrono = Chrono.new(Config)
 local camera = CameraSystem.new(Config, CameraMath)
@@ -372,7 +387,7 @@ local function onCharacter(character: Model)
 	end
 	local rootOffset = if humanoid.RigType == Enum.HumanoidRigType.R15 then humanoid.HipHeight + root.Size.Y / 2 else root.Size.Y / 2 + 2
 	local list = characterList()
-	local sample, params = Ground.newSampler(Config, list)
+	local sample, params = Ground.newSampler(Config, list, trackZones, Zones)
 	session = {
 		character = character,
 		humanoid = humanoid,

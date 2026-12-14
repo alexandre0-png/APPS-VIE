@@ -143,3 +143,7 @@ Règles serveur en logique pure : `ServerScriptService/Glisse/GlissePolicy.luau`
 
 ### Conventions de piste Montagne (2026-12-14)
 Noms centralisés dans `GlisseConfig.tracks` (tags `TrackGate`/`TrackSpawn`, attributs `Kind`/`TrackId`, valeurs start/checkpoint/finish, noms de la piste d'essai), plus aucun en dur dans le code de glisse. `GlisseChrono.kindFromTrackGate`, `kindFromDevName`, `gateFromPart` (purs). Test `tests/glisse_pistes.luau` (21) : noms identiques à `TrackBuilder`, portes réelles de `piste_test` (construites comme TrackBuilder) franchies dans l'ordre le long de l'axe, aucune à contresens. Non couvert : lecture des zones `deepSnow` de `Config/Tracks`.
+
+### Zones de neige de Montagne (2026-12-14)
+`Modules/Glisse/GlisseZones.luau` (pur) lit les `zones` de `Config/Tracks` (même règle de chargement que TrackBootstrap : pistes dev en Studio ou attribut `DevTracks`). `deepSnow` -> `profonde` si intensité ≥ 0,5, sinon `poudreuse` (`GlisseConfig.trackZones`, extensible à d'autres types de zone). Priorité dans `GlisseGround` : attribut `SnowType` > zone > matériau. Coût : rejet par boîte englobante (0,05 µs hors zone), projection exacte dans la zone (~20 µs, Lune). Test `tests/glisse_zones.luau` (20) : zone réelle `powder1` de piste_test, limites, robustesse, ralentissement mesuré (ski ralenti, planche moins). Non testé dans Studio.
+AntiExploit.closeWindow fourni par Technique (255fe0c) : le retour au départ sans fenêtre est actif.

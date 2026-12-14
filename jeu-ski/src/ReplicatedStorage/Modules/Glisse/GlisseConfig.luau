@@ -382,6 +382,16 @@ GlisseConfig.tracks = {
 	devStartName = "GlisseStart",
 }
 
+-- Zones de piste en données (Config/Tracks, champ `zones`) -> type de neige (GlisseZones) ------------------------
+-- Règles par type de zone, du seuil d'intensité le plus haut au plus bas ; la première satisfaite l'emporte.
+GlisseConfig.trackZones = {
+	deepSnow = {
+		{ minIntensity = 0.5, snow = "profonde" },
+		{ minIntensity = 0, snow = "poudreuse" },
+	},
+}
+GlisseConfig.trackZoneMargin = 4 -- studs ajoutés aux boîtes englobantes des zones (tolérance de projection)
+
 -- Chrono local d'essai ---------------------------------------------------------------------------------
 GlisseConfig.chrono = {
 	gateHalfWidth = 40, -- demi-largeur par défaut d'une porte départ/arrivée (studs)

@@ -7,7 +7,7 @@ local Workspace = game:GetService("Workspace")
 
 local GlisseGround = {}
 
-local function snowFromInstance(cfg: any, inst: Instance?, material: Enum.Material): string
+local function snowFromInstance(cfg: any, inst: Instance?, material: Enum.Material, zones: any?, Zones: any?, at: Vector3?): string
 	local node = inst
 	while node and node ~= Workspace do
 		local attr = node:GetAttribute("SnowType")
@@ -16,12 +16,19 @@ local function snowFromInstance(cfg: any, inst: Instance?, material: Enum.Materi
 		end
 		node = node.Parent
 	end
+	if zones and Zones and at then
+		local zs = Zones.snowAt(zones, at.X, at.Z)
+		if zs then
+			return zs
+		end
+	end
 	return cfg.materialSnow[material.Name] or cfg.defaultSnow
 end
 GlisseGround.snowFromInstance = snowFromInstance
 
 -- Crée un échantillonneur sample(pos) qui ignore les personnages et l'équipement.
-function GlisseGround.newSampler(cfg: any, ignore: { Instance }): ((Vector3) -> any, RaycastParams)
+-- zones (facultatif) : GlisseZones construit sur Config/Tracks ; priorité attribut SnowType > zone > matériau.
+function GlisseGround.newSampler(cfg: any, ignore: { Instance }, zones: any?, Zones: any?): ((Vector3) -> any, RaycastParams)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = ignore
@@ -37,10 +44,11 @@ function GlisseGround.newSampler(cfg: any, ignore: { Instance }): ((Vector3) -> 
 		if not hit then
 			return nil
 		end
+		local snow = snowFromInstance(cfg, hit.Instance, hit.Material, zones, Zones, hit.Position)
 		return {
 			position = hit.Position,
 			normal = hit.Normal,
-			snow = snowFromInstance(cfg, hit.Instance, hit.Material),
+			snow = snow,
 			instance = hit.Instance,
 		}
 	end
