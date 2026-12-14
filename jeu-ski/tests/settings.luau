@@ -44,4 +44,32 @@ H.test("tutoriel : statut connu, étape entière dans les bornes", function()
 	H.eq(SC.tutorialState("done", 2.5, 12), nil, "décimal")
 end)
 
+H.test("compatibilité avec l'encodage client réel (Shared/UI/Settings + Config/UI)", function()
+	local UI = require("../src/ReplicatedStorage/Config/UI")
+	local ClientSettings = require("../src/ReplicatedStorage/Shared/UI/Settings")
+	for _, key in UI.Settings.Order do
+		local spec = UI.Settings.Spec[key]
+		local candidates = { spec.default }
+		if spec.kind == "choice" then
+			candidates = spec.options
+		elseif spec.kind == "toggle" then
+			candidates = { true, false }
+		elseif spec.kind == "slider" then
+			candidates = { spec.min, spec.max, spec.default }
+		end
+		for _, value in candidates do
+			local n = ClientSettings.encode(UI.Settings, key, value)
+			H.ok(n ~= nil, key .. " encodable")
+			H.ok(n >= 0 and n <= 4, key .. " dans les bornes de la remote (0..4) : " .. tostring(n))
+			local back = SC.decode(UI.Settings.Spec, key, n)
+			if spec.kind == "slider" then
+				H.ok(type(back) == "number" and math.abs(back - value) < 1e-6, key .. " aller-retour")
+			else
+				H.eq(back, value, key .. " aller-retour")
+			end
+		end
+	end
+	H.ok(#UI.Tutorial.Steps <= 12, "étapes du tutoriel <= borne de la remote")
+end)
+
 H.finish("settings")
