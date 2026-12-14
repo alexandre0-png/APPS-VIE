@@ -2,6 +2,8 @@
 --  * cavalier (et monture) caches localement au hub : le zoo est la scene, pas le personnage (fige et ancre par le serveur) ;
 --  * animaux des enclos qui se promenent (deplacement LOCAL des modeles marques HubPen par BoatFactory) : rectangle
 --    interieur de l'enclos (HubWanderHX / HubWanderHZ, ZooDeck.wanderRect) : jamais a travers une cloture ni dans l'abri ;
+--  * retours 2 zoo : plusieurs animaux par enclos (un par variante possedee), chacun dans sa cellule (memes attributs) ;
+--    ceux marques ZooRig (articules, les plus proches de la camera) passent en marche / repos par attribut LOCAL ;
 --  * helices des dirigeables qui tournent (pales marquees Spin, deplacement local) ;
 --  * fondu court au clic JOUER (zoo -> course) et au retour au zoo ;
 --  * retours v95 (R8, « zone grise en rejouant vite ») : au depart, le voile reste pose jusqu'a ce que la NOUVELLE piste
@@ -68,6 +70,7 @@ local function scanAnimals()
 					or {
 						Base = base,
 						Seed = d:GetAttribute("HubSeed") or 0,
+						Rig = d:GetAttribute("ZooRig") == true,
 						-- borne a l'enclos (serveur) : rectangle centre sur Base
 						Rect = {
 							cx = 0,
@@ -115,10 +118,21 @@ local function step(dt)
 	for model, info in pairs(state.Animals) do
 		if model.Parent then
 			-- cap lisse (HubScene.wanderStep) : plus de tours sur place quand l'enclos est petit (retour v95 R9)
+			local prev = info.Walk
 			local dx, dz, heading, walk = HubScene.wanderStep(info.Walk, t, dt, info.Seed, info.Rect)
 			info.Walk = walk
 			pcall(function()
 				model:PivotTo(CFrame.new(info.Base + Vector3.new(dx, 0, dz)) * CFrame.Angles(0, heading, 0))
+				if info.Rig and prev then
+					-- animal articule (ZooHerd.RigMax les plus proches) : pattes qui marchent seulement s'il avance
+					-- (attribut LOCAL lu par AnimalAnimator ; les autres animaux gardent une pose figee)
+					local moving = math.sqrt((dx - prev.X) ^ 2 + (dz - prev.Z) ^ 2) / math.max(dt, 1e-3)
+						>= HubScene.MinTurnSpeed
+					local want = moving and "walk" or "idle"
+					if model:GetAttribute("AnimState") ~= want then
+						model:SetAttribute("AnimState", want)
+					end
+				end
 			end)
 		end
 	end

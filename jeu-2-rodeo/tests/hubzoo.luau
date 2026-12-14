@@ -230,6 +230,20 @@ do
 		"BoatFactory : animaux marques pour la promenade (HubPen)",
 		boat:find('SetAttribute("HubPen"', 1, true) ~= nil
 	)
+	-- retours 2 zoo : plusieurs animaux par enclos (un par variante possedee), chacun dans sa cellule ; les plus proches de
+	-- la camera sont articules et marchent (etat local), les autres gardent une pose figee
+	check(
+		"BoatFactory : variantes possedees ajoutees par growHerds (cellules ZooHerd, budget, rigs)",
+		boat:find("function BoatFactory.growHerds(", 1, true) ~= nil
+			and boat:find("ZooHerd.allocate(asks, ZooHerd.AnimalPartBudget)", 1, true) ~= nil
+			and boat:find("ZooHerd.rigPick(candPoints, cam, ZooHerd.RigMax)", 1, true) ~= nil
+	)
+	local hubZooSrc = fs.readFile("src/StarterPlayer/StarterPlayerScripts/HubZoo.lua")
+	check(
+		"HubZoo : animaux articules du zoo -> marche / repos en attribut LOCAL",
+		hubZooSrc:find('GetAttribute("ZooRig")', 1, true) ~= nil
+			and hubZooSrc:find('SetAttribute("AnimState", want)', 1, true) ~= nil
+	)
 	local loader = fs.readFile("src/ServerScriptService/Services/AssetLoader.lua")
 	check(
 		"AssetLoader.fitLongest present (delegue a HubScene)",

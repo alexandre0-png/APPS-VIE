@@ -565,4 +565,36 @@ function Variants.bossNeeded(species: string, cfg): number
 	return math.ceil(#list * cfg.Variants.BossUnlockRatio)
 end
 
+-- Variantes POSSEDEES d'une espece, dans l'ordre d'affichage de l'enclos du zoo (retours 2 zoo : « tous les animaux et
+-- variantes dans le meme enclos ») : la base d'abord (si possedee), puis par rarete croissante, puis ordre de la liste.
+-- Retour : liste d'ids (vide si rien n'est possede ; l'appelant affiche alors la base).
+function Variants.herdOrder(ownedList, species: string): { string }
+	local list = Variants.List[species]
+	if not list then
+		return {}
+	end
+	local have = {}
+	for _, id in ipairs(type(ownedList) == "table" and ownedList or {}) do
+		have[id] = true
+	end
+	local picked = {}
+	for i, variant in ipairs(list) do
+		if have[variant.Id] then
+			local rank = variant.Key == "Base" and 0 or (RARITY_ORDER[variant.Rarity] or 1)
+			table.insert(picked, { Id = variant.Id, Rank = rank, I = i })
+		end
+	end
+	table.sort(picked, function(a, b)
+		if a.Rank ~= b.Rank then
+			return a.Rank < b.Rank
+		end
+		return a.I < b.I
+	end)
+	local out = {}
+	for _, p in ipairs(picked) do
+		table.insert(out, p.Id)
+	end
+	return out
+end
+
 return Variants

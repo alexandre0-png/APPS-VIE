@@ -247,6 +247,21 @@ do
 		"hub : scene (arriere-plan compris) <= PartBudget",
 		boat:GetAttribute("PartCount") <= boat:GetAttribute("PartBudget")
 	)
+	-- retours 2 zoo : l'etiquette de variante de chaque animal est un BillboardGui (aucune piece en plus) et les pieces
+	-- d'animaux sont comptees a part (AnimalParts <= AnimalBudget), hors du budget de la scene
+	local labelled, labelParts = 0, 0
+	for _, c in ipairs(boat:GetChildren()) do
+		local g = c:GetAttribute("HubPen") and c:FindFirstChild("HerdLabel")
+		if g then
+			labelled += 1
+			labelParts += g:IsA("BasePart") and 1 or 0
+		end
+	end
+	check("hub : etiquette de variante par animal, sans piece", labelled >= 1 and labelParts == 0)
+	check(
+		"hub : pieces d'animaux comptees a part et dans leur budget",
+		boat:GetAttribute("AnimalParts") > 0 and boat:GetAttribute("AnimalParts") <= boat:GetAttribute("AnimalBudget")
+	)
 end
 
 do

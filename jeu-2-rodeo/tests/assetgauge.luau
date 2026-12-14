@@ -574,8 +574,10 @@ do
 	)
 	check(
 		"BoatFactory : zoo en modele approuve ou repli par archetype",
-		-- retour v95 R9 : l'enclos recoit aussi la variante la plus rare possedee
-		boat:find("BoatFactory.zooAnimal(entry.Species, Variants.get(entry.VariantId))", 1, true) ~= nil
+		-- retour v95 R9 : l'enclos recoit aussi la variante possedee ; retours 2 zoo : le premier animal est la premiere
+		-- variante de l'enclos (BoatFactory.herdIds), les autres sont ajoutees par growHerds (meme zooAnimal, meme repli)
+		boat:find("BoatFactory.zooAnimal(entry.Species, Variants.get(ids[1]))", 1, true) ~= nil
+			and boat:find("pcall(BoatFactory.zooAnimal, species, Variants.get(h.Ids[j]))", 1, true) ~= nil
 			and boat:find("AssetGauge.shapeFor(species, SeatPose.archetypeOf(species)", 1, true) ~= nil
 	)
 	local scenery = src("StarterPlayer/StarterPlayerScripts/SceneryClient.lua")

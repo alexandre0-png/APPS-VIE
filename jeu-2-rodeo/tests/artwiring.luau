@@ -144,7 +144,7 @@ do
 end
 
 -- 3. BOATFACTORY (faux serveur, AssetLoader simule) --------------------------------------------------------------------
-local function buildWith(available)
+local function buildWith(available, variantIds)
 	local w = FakeServer.new()
 	local AssetLoader = w.module("Services/AssetLoader")
 	local BoatFactory = w.module("Services/BoatFactory")
@@ -195,6 +195,13 @@ local function buildWith(available)
 		{ Zone = "Jungle", Species = "Crocodile", Captured = true, Level = 9 },
 		{ Zone = "Jungle", Empty = true },
 	}
+	if variantIds then
+		-- retours 2 zoo : variantes possedees du buffle (premier enclos) ; reduction simulee (pas de ScaleTo dans le faux)
+		entries[1].VariantIds = variantIds
+		BoatFactory.scaleAnimal = function()
+			return true
+		end
+	end
 	local origin = roblox.Vector3.new(0, 160, 0)
 	local boat = BoatFactory.build(origin, 2, entries)
 	return boat, cloned, origin, BoatFactory
@@ -299,6 +306,28 @@ do
 		"sans modele : decor du pont vide, aucune erreur",
 		boat:FindFirstChild("DeckProps") ~= nil and boat:FindFirstChild("DeckProps"):GetAttribute("Placed") == 0
 	)
+end
+
+-- retours 2 zoo : plusieurs variantes dans un enclos-diorama : chaque animal sur le sol du modele, corps dans la cloture
+do
+	local boat, _, origin, BoatFactory = buildWith(true, { "Buffalo_Base", "Buffalo_Cendre", "Buffalo_Dore" })
+	local deckY = origin.Y + BoatFactory.DeckTop
+	local s = ZooDeck.penArtScale(ZooDeck.PenSize)
+	local fence = ZooDeck.PenArt.Fence * s - ZooDeck.FenceMargin
+	local cx, cz = ZooDeck.penCenter(1)
+	local n, inside = 0, true
+	for _, c in ipairs(boat:GetChildren()) do
+		if c:GetAttribute("HubSlot") == 1 then
+			n += 1
+			local hp, r = c:GetAttribute("HubPen"), c:GetAttribute("HerdRadius")
+			inside = inside
+				and math.abs(hp.Y - (deckY + ZooDeck.PenArt.Top * s)) < 1e-3
+				and math.abs(hp.X - (origin.X + cx)) + c:GetAttribute("HubWanderHX") + r <= fence + 1e-3
+				and math.abs(hp.Z - (origin.Z + cz)) + c:GetAttribute("HubWanderHZ") + r <= fence + 1e-3
+		end
+	end
+	check("diorama a 3 variantes : 3 animaux (" .. n .. ")", n == 3)
+	check("diorama a 3 variantes : sol du modele, corps dans la cloture pendant la promenade", inside)
 end
 
 -- 4. LOGO DU BATEAU ----------------------------------------------------------------------------------------------------
