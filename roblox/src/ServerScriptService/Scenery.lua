@@ -235,7 +235,17 @@ end
 -- Une Part d'eau par segment (deux hauteurs alternées, disque aux sommets : jamais deux faces coplanaires), pile sous le pont du château (on ne
 -- passe pas dessous), planches des ponts de bois. VAGUE 1 : plus de mur invisible sur la rivière du Nord (G.riverWalls est vide sauf si
 -- Map2.riverWall = true) ; garde-corps solides sur tous les ponts.
-local WATER = Color3.fromRGB(60, 150, 220)
+local WATER = Color3.fromRGB(84, 150, 158) -- PASSE 2 MONDE : bleu-vert doux (avant : bleu vif 60, 150, 220)
+-- PASSE 2 MONDE (« eau bizarre », « eau qui s'arrête ») : l'eau est posée AU RAS du sol (dessus à WATER_TOP, avant 0,8 : une plaque bleue flottante
+-- à bord droit), sur un lit sombre et entre deux berges de gravier au niveau du lit (aucune arête vive : herbe -> gravier -> eau). Les hauteurs sont
+-- distinctes de celles des chemins (0,08 à 0,2) : pas de scintillement là où une dalle touche une berge.
+Scenery.WATER_TOP = 0.2
+Scenery.BED_TOP = 0.025
+Scenery.BANK_TOP = 0.085 -- PASSE 2 MONDE : berges (galets) au-dessus du lit, rive des lacs encore au-dessus : 3 couches à 0,06 d'écart (jamais de z-fighting)
+Scenery.SHORE_TOP = 0.145
+Scenery.BANK_W = 3
+local BED = Color3.fromRGB(58, 92, 88)
+local GRAVEL = Color3.fromRGB(140, 134, 118)
 Scenery.RAIL_H = 3.2 -- VAGUE 1 : hauteur des garde-corps des ponts (solides)
 -- VAGUE 1 (eau, niveau 1 : 0 Part de plus) : plaques d'eau en verre translucide avec un léger reflet ; elles restent SANS collision (on entre et on
 -- sort de l'eau à pied, aucun mur invisible) ; la texture d'eau se pose sur la face plate des cylindres (voir Builder.dressTextures).
@@ -249,26 +259,177 @@ local function flatSeg(h, props, parent, ax, az, bx, bz, width, y, thick)
 end
 Scenery.flatSeg = flatSeg
 
+-- Distance d'un point à une polyligne { {x, z}, ... } (pur).
+function Scenery.polyDist(px, pz, pts)
+	local best = math.huge
+	for k = 1, #pts - 1 do
+		local ax, az, bx, bz = pts[k][1], pts[k][2], pts[k + 1][1], pts[k + 1][2]
+		local dx, dz = bx - ax, bz - az
+		local l2 = dx * dx + dz * dz
+		local t = l2 > 0 and math.max(0, math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2)) or 0
+		best = math.min(best, math.sqrt((px - ax - dx * t) ^ 2 + (pz - az - dz * t) ^ 2))
+	end
+	return best
+end
+
+-- Extrémités d'une rivière posées sur une borne de la zone jouable : prolongées jusqu'au bord du sol (Map2.backdrop), la rivière traverse la carte. Pur.
+function Scenery.riverRun(cfg, rv)
+	local M2 = cfg.Map2
+	local B, bw, bd = M2.bounds, M2.backdrop.w / 2, M2.backdrop.d / 2
+	local pts = {}
+	for k, p in ipairs(rv.pts) do
+		pts[k] = { p[1], p[2] }
+	end
+	local function stretch(e, nb)
+		local dx, dz = e[1] - nb[1], e[2] - nb[2]
+		local onEdge = math.abs(e[1] - B.x0) < 0.5 or math.abs(e[1] - B.x1) < 0.5 or math.abs(e[2] - B.z0) < 0.5 or math.abs(e[2] - B.z1) < 0.5
+		local l = math.sqrt(dx * dx + dz * dz)
+		if not onEdge or l < 1e-6 then
+			return
+		end
+		dx, dz = dx / l, dz / l
+		local t = math.huge
+		if math.abs(dx) > 1e-6 then
+			t = math.min(t, ((dx > 0 and bw or -bw) - e[1]) / dx)
+		end
+		if math.abs(dz) > 1e-6 then
+			t = math.min(t, ((dz > 0 and bd or -bd) - e[2]) / dz)
+		end
+		if t > 0 and t < math.huge then
+			e[1], e[2] = e[1] + dx * t, e[2] + dz * t
+		end
+	end
+	if #pts >= 2 then
+		stretch(pts[1], pts[2])
+		stretch(pts[#pts], pts[#pts - 1])
+	end
+	return pts
+end
+
 function Scenery.rivers(h, parent, cfg, G)
 	local n = 0
 	local M2 = cfg.Map2
+	local WT, BT, BW = Scenery.WATER_TOP, Scenery.BED_TOP, Scenery.BANK_W
 	for ri, rv in ipairs(M2.rivers) do
-		local pts = rv.pts
-		for k = 1, #pts - 1 do
-			local segTop = ri == 2 and 0.88 or ((k % 2 == 1) and 0.64 or 0.70)
-			flatSeg(h, { Name = rv.name, Color = WATER, Material = Enum.Material.Glass, Transparency = 0.25, Reflectance = Scenery.WATER_REFLECT, CanCollide = false, CanQuery = false }, parent, pts[k][1], pts[k][2], pts[k + 1][1], pts[k + 1][2], rv.width, segTop - 0.15)
-			n += 1
-			if k > 1 then
-				cyl(h, { Name = rv.name, Color = WATER, Material = Enum.Material.Glass, Transparency = 0.25, Reflectance = Scenery.WATER_REFLECT, CanCollide = false, CanQuery = false }, parent, rv.width, 0.3, Vector3.new(pts[k][1], 0.76 - 0.15, pts[k][2]))
-				n += 1
+		local pts = Scenery.riverRun(cfg, rv)
+		local bank = ri == 1 and BW or 1.5
+		-- un affluent qui finit DANS un autre cours d'eau s'arrête à sa rive (+ 0,5) : pas de deux plaques d'eau superposées
+		local last = pts[#pts]
+		local bankCut = 0 -- berges d'un affluent : s'arrêtent au bord extérieur des berges du cours d'eau rejoint (pas de berges superposées)
+		for rj, other in ipairs(M2.rivers) do
+			local d = Scenery.polyDist(last[1], last[2], other.pts)
+			if rj ~= ri and d < other.width / 2 then
+				local prev = pts[#pts - 1]
+				local dx, dz = last[1] - prev[1], last[2] - prev[2]
+				local l = math.sqrt(dx * dx + dz * dz)
+				local back = other.width / 2 - d - 0.5
+				if l > back + 1 then
+					last[1], last[2] = last[1] - dx / l * back, last[2] - dz / l * back
+					bankCut = (rj == 1 and BW or 1.5) + 0.5
+				end
 			end
 		end
-		if rv.ford then -- gué : trois pierres plates au milieu du ruisseau
-			local m = math.floor(#pts / 2)
-			local fx, fz = (pts[m][1] + pts[m + 1][1]) / 2, (pts[m][2] + pts[m + 1][2]) / 2
-			for s = -1, 1 do
-				cyl(h, { Name = "FordStone", Color = rgb(150, 146, 140), Material = Enum.Material.Slate }, parent, 2.6, 0.5, Vector3.new(fx + s * 0.4, 0.6, fz + s * 2.4))
-				n += 1
+		-- départ dans un bassin (Map2.fallPool) : l'eau du ruisseau commence au bord du bassin (+ 0,5)
+		local fp = M2.fallPool
+		if fp then
+			local first, nxt = pts[1], pts[2]
+			if math.sqrt((first[1] - fp.x) ^ 2 + (first[2] - fp.z) ^ 2) < fp.r then
+				-- sortie du rayon (départ + t * u) au cercle de rayon r - 0,5 : l'eau du ruisseau mord de 0,5 dans celle du bassin
+				local dx, dz = nxt[1] - first[1], nxt[2] - first[2]
+				local l = math.sqrt(dx * dx + dz * dz)
+				local ux, uz = dx / l, dz / l
+				local fx, fz = first[1] - fp.x, first[2] - fp.z
+				local b = ux * fx + uz * fz
+				local rr = fp.r - 0.5
+				local t = -b + math.sqrt(math.max(0, b * b - (fx * fx + fz * fz - rr * rr)))
+				if t > 0 and t < l - 1 then
+					first[1], first[2] = first[1] + ux * t, first[2] + uz * t
+				end
+			end
+		end
+		for k = 1, #pts - 1 do
+			local ax, az, bx, bz = pts[k][1], pts[k][2], pts[k + 1][1], pts[k + 1][2]
+			local len = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
+			if len > 1e-6 then
+				local nx, nz = -(bz - az) / len, (bx - ax) / len -- normale horizontale
+				flatSeg(h, { Name = rv.name, Color = WATER, Material = Enum.Material.Glass, Transparency = 0.3, Reflectance = Scenery.WATER_REFLECT, CanCollide = false, CanQuery = false }, parent, ax, az, bx, bz, rv.width, WT - 0.1, 0.2)
+				flatSeg(h, { Name = "RiverBed", Color = BED, Material = Enum.Material.Slate, CanCollide = false, CanQuery = false }, parent, ax, az, bx, bz, rv.width, BT - 0.1, 0.2)
+				local ux, uz = (bx - ax) / len, (bz - az) / len
+				local sEnd = len
+				if k == #pts - 1 and bankCut > 0 and len > bankCut + 1 then
+					sEnd = len - bankCut
+				end
+				-- berges interrompues sous chaque pont (le chemin y arrive : pas de galets sous la dalle du chemin, aucun z-fighting)
+				local pieces = { [-1] = { { 0, sEnd } }, [1] = { { 0, sEnd } } } -- morceaux de berge, par côté
+				local function cutOut(lo, hi, side)
+					local nextP = {}
+					for _, pc in ipairs(pieces[side]) do
+						if hi <= pc[1] or lo >= pc[2] then
+							nextP[#nextP + 1] = pc
+						else
+							if lo > pc[1] then
+								nextP[#nextP + 1] = { pc[1], lo }
+							end
+							if hi < pc[2] then
+								nextP[#nextP + 1] = { hi, pc[2] }
+							end
+						end
+					end
+					pieces[side] = nextP
+				end
+				for _, br in ipairs(G.bridges or {}) do
+					if br.river == ri and br.cross then
+						local s0 = (br.cross.x - ax) * ux + (br.cross.z - az) * uz
+						local off = math.abs((br.cross.x - ax) * nx + (br.cross.z - az) * nz)
+						local cut = math.max(br.w / 2, M2.pathHalf or 5) + 1.5
+						if off < rv.width and s0 > -cut and s0 < sEnd + cut then
+							cutOut(s0 - cut, s0 + cut, -1)
+							cutOut(s0 - cut, s0 + cut, 1)
+						end
+					end
+				end
+				-- et partout où l'emprise d'un tronçon de chemin (rectangle englobant de la dalle tournée, + 1) recouvre la bande des berges
+				for _, pth in ipairs(M2.paths or {}) do
+					if (pth.y or 0) == 0 then
+						local ph = pth.kind == "minor" and (M2.minorHalf or 3) or (M2.pathHalf or 5)
+						for q = 1, #pth.pts - 1 do
+							local qax, qaz, qbx, qbz = pth.pts[q][1], pth.pts[q][2], pth.pts[q + 1][1], pth.pts[q + 1][2]
+							local ql = math.sqrt((qbx - qax) ^ 2 + (qbz - qaz) ^ 2)
+							if ql > 1e-6 then
+								local lx, lz = math.abs(qbx - qax) / ql, math.abs(qbz - qaz) / ql
+								local hx = lz * ph + lx * ql / 2 + 1
+								local hz = lx * ph + lz * ql / 2 + 1
+								local mx, mz = (qax + qbx) / 2, (qaz + qbz) / 2
+								-- coins du rectangle englobant projetés sur l'axe (s) et la normale (o) du tronçon de rivière
+								local smin, smax, omin, omax = math.huge, -math.huge, math.huge, -math.huge
+								for _, c in ipairs({ { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } }) do
+									local cx, cz = mx + c[1] * hx - ax, mz + c[2] * hz - az
+									local sc, oc = cx * ux + cz * uz, cx * nx + cz * nz
+									smin, smax = math.min(smin, sc), math.max(smax, sc)
+									omin, omax = math.min(omin, oc), math.max(omax, oc)
+								end
+								local inner, outer = rv.width / 2, rv.width / 2 + bank
+								if omax > inner and omin < outer then
+									cutOut(smin, smax, 1)
+								end
+								if omin < -inner and omax > -outer then
+									cutOut(smin, smax, -1)
+								end
+							end
+						end
+					end
+				end
+				for _, side in ipairs({ -1, 1 }) do
+					local o = side * (rv.width / 2 + bank / 2)
+					for _, pc in ipairs(pieces[side]) do
+						if pc[2] - pc[1] > 0.5 then
+							local px0, pz0, px1, pz1 = ax + ux * pc[1], az + uz * pc[1], ax + ux * pc[2], az + uz * pc[2]
+							flatSeg(h, { Name = "RiverBank", Color = GRAVEL, Material = Enum.Material.Pebble, CanCollide = false, CanQuery = false }, parent, px0 + nx * o, pz0 + nz * o, px1 + nx * o, pz1 + nz * o, bank, Scenery.BANK_TOP - 0.1, 0.2)
+							n += 1
+						end
+					end
+				end
+				n += 2
 			end
 		end
 	end
@@ -323,31 +484,45 @@ function Scenery.rivers(h, parent, cfg, G)
 	return n
 end
 
--- Lacs (disque d'eau, rive de sable plus basse), pontons, cabane du pêcheur, cascade du château, douve.
+-- Lacs (disque d'eau au ras du sol sur un disque de gravier qui forme la rive : aucune arête), pontons sur pilotis, cabane du pêcheur, cascade du
+-- château et son bassin rond (PASSE 2 MONDE : plus de douve rectangulaire qui s'arrêtait net ; le ruisseau FallBrook part du bassin vers la rivière).
 function Scenery.lakes(h, parent, cfg, G)
 	local n = 0
 	local M2 = cfg.Map2
-	for _, lk in ipairs(M2.lakes) do
-		cyl(h, { Name = "LakeShore", Color = rgb(214, 190, 140), Material = Enum.Material.Sand, CanCollide = false }, parent, (lk.r + lk.shore) * 2, 0.3, Vector3.new(lk.x, 0.01, lk.z))
-		cyl(h, { Name = lk.name, Color = WATER, Material = Enum.Material.Glass, Transparency = 0.25, Reflectance = Scenery.WATER_REFLECT, CanCollide = false, CanQuery = false }, parent, lk.r * 2, 0.3, Vector3.new(lk.x, 0.79, lk.z))
+	local WT = Scenery.WATER_TOP
+	local function pond(name, x, z, r, shore)
+		cyl(h, { Name = "LakeShore", Color = GRAVEL, Material = Enum.Material.Pebble, CanCollide = false }, parent, (r + shore) * 2, 0.2, Vector3.new(x, Scenery.SHORE_TOP - 0.1, z))
+		cyl(h, { Name = name, Color = WATER, Material = Enum.Material.Glass, Transparency = 0.3, Reflectance = Scenery.WATER_REFLECT, CanCollide = false, CanQuery = false }, parent, r * 2, 0.2, Vector3.new(x, WT - 0.1, z))
 		n += 2
 	end
+	for _, lk in ipairs(M2.lakes) do
+		pond(lk.name, lk.x, lk.z, lk.r, lk.shore)
+	end
+	local fp = M2.fallPool
+	if fp then
+		pond("FallPool", fp.x, fp.z, fp.r, 1.5)
+	end
 	for _, dk in ipairs(G.docks) do
-		flatSeg(h, { Name = "Dock", Color = rgb(150, 104, 62), Material = Enum.Material.WoodPlanks }, parent, dk.ax, dk.az, dk.bx, dk.bz, dk.w, 0.9, 0.4)
-		n += 1
+		-- tablier bas (dessus 0,75) et deux pilotis au bout, plantés dans le lit : le ponton enjambe l'eau au lieu de flotter dessus
+		flatSeg(h, { Name = "Dock", Color = rgb(150, 104, 62), Material = Enum.Material.WoodPlanks }, parent, dk.ax, dk.az, dk.bx, dk.bz, dk.w, 0.55, 0.4)
+		local len = math.sqrt((dk.bx - dk.ax) ^ 2 + (dk.bz - dk.az) ^ 2)
+		local ux, uz = (dk.bx - dk.ax) / len, (dk.bz - dk.az) / len
+		for _, side in ipairs({ -1, 1 }) do
+			local px, pz = dk.bx - ux * 0.6 - uz * side * (dk.w / 2 - 0.4), dk.bz - uz * 0.6 + ux * side * (dk.w / 2 - 0.4)
+			h.part({ Name = "DockPile", Size = Vector3.new(0.6, 1.2, 0.6), Position = Vector3.new(px, 0.0, pz), Color = rgb(110, 78, 50), Material = Enum.Material.Wood }, parent)
+		end
+		n += 3
 	end
 	local cab = M2.cabin
 	h.part({ Name = "CabinWalls", Size = Vector3.new(cab.w, 7, cab.d), Position = Vector3.new(cab.x, 3.5, cab.z), Color = rgb(150, 104, 62), Material = Enum.Material.WoodPlanks }, parent)
 	h.part({ Name = "CabinRoof", Size = Vector3.new(cab.w + 2, 1, cab.d + 2), Position = Vector3.new(cab.x, 7.5, cab.z), Color = rgb(150, 70, 52), Material = Enum.Material.Wood }, parent)
-	h.part({ Name = "CabinDoor", Size = Vector3.new(2.4, 4.4, 0.3), Position = Vector3.new(cab.x, 2.2, cab.z - cab.d / 2 - 0.1), Color = rgb(96, 64, 40), Material = Enum.Material.Wood, CanCollide = false }, parent)
+	h.part({ Name = "CabinDoor", Size = Vector3.new(2.4, 4.4, 0.3), Position = Vector3.new(cab.x, 2.2, cab.z + (cab.door == "north" and -1 or 1) * (cab.d / 2 + 0.1)), Color = rgb(96, 64, 40), Material = Enum.Material.Wood, CanCollide = false }, parent) -- PASSE 2 : porte côté sud, au bout du sentier
 	n += 3
-	-- cascade : du bord du plateau du château vers la douve, et bassin d'écume
+	-- cascade : du bord du plateau du château vers le bassin (Map2.fallPool), écume au pied
 	local wf = M2.waterfall
-	local fall = h.part({ Name = "Waterfall", Size = Vector3.new(8, wf.h, 0.6), Position = Vector3.new(wf.x, wf.h / 2, M2.castle.z1 + 0.4), Color = rgb(170, 215, 245), Material = Enum.Material.Glass, Transparency = 0.2, Reflectance = Scenery.WATER_REFLECT, CanCollide = false, CanQuery = false }, parent)
+	local fall = h.part({ Name = "Waterfall", Size = Vector3.new(6, wf.h, 0.6), Position = Vector3.new(wf.x, wf.h / 2 + WT, M2.castle.z1 + 0.4), Color = rgb(170, 215, 225), Material = Enum.Material.Glass, Transparency = 0.25, Reflectance = Scenery.WATER_REFLECT, CanCollide = false, CanQuery = false }, parent)
 	emitter(fall, rgb(235, 248, 255), 10, 3, 1.4, 1.2, Vector3.new(0, -6, 0))
-	local mo = G.moat
-	h.part({ Name = "CastleMoat", Size = Vector3.new(mo.x1 - mo.x0, 0.3, mo.z1 - mo.z0), Position = Vector3.new((mo.x0 + mo.x1) / 2, 0.85, (mo.z0 + mo.z1) / 2), Color = WATER, Material = Enum.Material.Glass, Transparency = 0.25, Reflectance = Scenery.WATER_REFLECT, CanCollide = false, CanQuery = false }, parent)
-	n += 2
+	n += 1
 	return n
 end
 
@@ -377,7 +552,13 @@ end
 
 ---------------------------------------------------------------- Territoires : décor identitaire (REFONTE lot 2 : centré sur le territoire, rayon r)
 -- Chaque thème reste dans son disque (rayon r) et évite les nids et les postes des gardiens (5 studs). Retourne le nombre de Parts.
-local function clearOf(t, x, z)
+-- PASSE 2 MONDE : `avoid` = emprises déjà prévues dans le domaine (cabanes du plan Placement : h.planItems) : aucun objet du thème ne les chevauche.
+local function clearOf(t, x, z, avoid, r)
+	for _, a in ipairs(avoid or {}) do
+		if math.sqrt((x - a.x) ^ 2 + (z - a.z) ^ 2) < (a.r or 3) + (r or 2.5) + 0.5 then
+			return false
+		end
+	end
 	for _, p in ipairs(t.nests or {}) do
 		if math.sqrt((x - p[1]) ^ 2 + (z - p[2]) ^ 2) < 7 then
 			return false
@@ -391,6 +572,56 @@ local function clearOf(t, x, z)
 	return true
 end
 
+-- PASSE 2 MONDE (« murs rouges ») : bord d'un domaine de rival = HAIE BASSE (Gus : 3,5 de haut, vert de pré ; Mara : 4,5, vert sombre), en
+-- segments sur un cercle de rayon r + 1, ouverte à l'entrée et partout où un chemin passe à moins de 2 studs (on ne coupe jamais un chemin). Domaine
+-- verrouillé (Mara) : portail de bois à l'entrée (deux poteaux, linteau à 5,6, vantail « ZoneGateDoor » que Builder rattache à la barrière ZoneGate).
+-- La cour de Zed a déjà son mur et sa herse (castlePlateau) : rien ici. Hauteur maximale 6. Retourne le nombre de Parts.
+Scenery.HEDGE = { gus = { h = 3.5, col = { 78, 138, 64 } }, mara = { h = 4.5, col = { 52, 96, 58 } }, gap = 10, seg = 14 }
+function Scenery.enclosure(h, t, parent, cfg, G)
+	local zoneKey = cfg.Map.zoneKeys[t.rival]
+	local st = Scenery.HEDGE[zoneKey]
+	if not st then
+		return 0
+	end
+	local n = 0
+	local R = t.r + 1
+	local segs = math.max(8, math.floor(2 * math.pi * R / Scenery.HEDGE.seg + 0.5))
+	local ex, ez = t.entry.x - t.x, t.entry.z - t.z
+	local el = math.sqrt(ex * ex + ez * ez)
+	local ux, uz = 1, 0
+	if el > 1e-6 then
+		ux, uz = ex / el, ez / el
+	end
+	local gapCos = math.cos(Scenery.HEDGE.gap / R + math.pi / segs) -- segment dans l'ouverture de l'entrée (pas de math.atan2 : produit scalaire)
+	for k = 0, segs - 1 do
+		local a0, a1 = k / segs * math.pi * 2, (k + 1) / segs * math.pi * 2
+		local am = (a0 + a1) / 2
+		local ax, az = t.x + math.cos(a0) * R, t.z + math.sin(a0) * R
+		local bx, bz = t.x + math.cos(a1) * R, t.z + math.sin(a1) * R
+		local mx, mz = (ax + bx) / 2, (az + bz) / 2
+		local nearPath = G and G.pathEdgeDist and math.min(G.pathEdgeDist(ax, az), G.pathEdgeDist(mx, mz), G.pathEdgeDist(bx, bz)) < 2
+		if math.cos(am) * ux + math.sin(am) * uz < gapCos and not nearPath then
+			local len = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2) + 0.8
+			h.part({ Name = "Hedge", Size = Vector3.new(2, st.h, len), CFrame = CFrame.lookAt(Vector3.new(mx, st.h / 2, mz), Vector3.new(bx, st.h / 2, bz)), Color = rgb(st.col[1], st.col[2], st.col[3]), Material = Enum.Material.Grass }, parent)
+			n += 1
+		end
+	end
+	local zone = cfg.ZONES and cfg.ZONES[t.rival]
+	if zone and zone.chapter > 0 then
+		local px, pz = -uz, ux -- le long du bord
+		local cx, cz = t.x + ux * R, t.z + uz * R
+		local half = Scenery.HEDGE.gap - 2
+		for _, side in ipairs({ -1, 1 }) do
+			h.part({ Name = "GatePost", Size = Vector3.new(1.2, 5.6, 1.2), Position = Vector3.new(cx + px * side * half, 2.8, cz + pz * side * half), Color = rgb(96, 68, 44), Material = Enum.Material.Wood }, parent)
+			n += 1
+		end
+		h.part({ Name = "GateLintel", Size = Vector3.new(half * 2 + 1.6, 0.8, 1), CFrame = CFrame.lookAt(Vector3.new(cx, 5.6, cz), Vector3.new(cx + ux, 5.6, cz + uz)), Color = rgb(96, 68, 44), Material = Enum.Material.Wood, CanCollide = false }, parent)
+		h.part({ Name = "ZoneGateDoor", Size = Vector3.new(half * 2 - 1.2, 4, 0.5), CFrame = CFrame.lookAt(Vector3.new(cx, 2.2, cz), Vector3.new(cx + ux, 2.2, cz + uz)), Color = rgb(128, 90, 56), Material = Enum.Material.WoodPlanks }, parent)
+		n += 2
+	end
+	return n
+end
+
 -- Ferme de Gus : grange (Nord-Ouest) ou meules et épouvantail (Sud-Ouest).
 function Scenery.gus(h, t, parent, rng, y0)
 	local n = 0
@@ -400,8 +631,10 @@ function Scenery.gus(h, t, parent, rng, y0)
 		n += 1
 		return h.part(props, parent)
 	end
+	local placed = {} -- PASSE 2 MONDE : la grange est une emprise que les meules évitent
 	if t.key == "gusNW" then
-		local bx, bz = cx - 22, cz + 18
+		local bx, bz = cx - 14, cz - 12 -- PASSE 2 MONDE : à l'intérieur de la haie (avant cx - 22, cz + 18 : la grange dépassait du domaine), hors des nids
+		placed[#placed + 1] = { x = bx, z = bz, r = 9 }
 		P({ Name = "BarnWalls", Size = Vector3.new(14, 8, 11), Position = Vector3.new(bx, y0 + 4, bz), Color = rgb(168, 52, 46), Material = Enum.Material.WoodPlanks })
 		for _, side in ipairs({ -1, 1 }) do
 			P({ Name = "BarnRoof", Size = Vector3.new(8, 0.8, 12.5), CFrame = CFrame.new(bx + side * 3.4, y0 + 9.6, bz) * CFrame.Angles(0, 0, -side * 0.62), Color = rgb(96, 70, 52), Material = Enum.Material.Wood })
@@ -411,12 +644,12 @@ function Scenery.gus(h, t, parent, rng, y0)
 	for k = 1, 3 do
 		local a = k * 2.1 + (t.key == "gusSW" and 0.7 or 0)
 		local x, z = cx + math.cos(a) * 22, cz + math.sin(a) * 22
-		if clearOf(t, x, z) then
+		if clearOf(t, x, z, h.planItems) and clearOf(t, x, z, placed) then
 			n += 1
 			cyl(h, { Name = "HayBale", Color = rgb(226, 196, 98), Material = Enum.Material.Fabric }, parent, 3.6, 3.2, Vector3.new(x, y0 + 1.8, z), rng:NextNumber(0, 3))
 		end
 	end
-	if t.key == "gusSW" then
+	if t.key == "gusSW" and clearOf(t, cx + 16, cz - 16, h.planItems) then
 		local sx, sz = cx + 16, cz - 16
 		P({ Name = "ScarecrowPole", Size = Vector3.new(0.5, 5, 0.5), Position = Vector3.new(sx, y0 + 2.5, sz), Color = rgb(120, 88, 58), Material = Enum.Material.Wood })
 		P({ Name = "ScarecrowArms", Size = Vector3.new(4.6, 0.5, 0.5), Position = Vector3.new(sx, y0 + 4, sz), Color = rgb(120, 88, 58), Material = Enum.Material.Wood })
@@ -431,6 +664,10 @@ function Scenery.mara(h, t, parent, rng, y0)
 	local n = 0
 	y0 = y0 or 0
 	local cx, cz = t.x, t.z
+	local placed = {} -- PASSE 2 MONDE : les objets du thème ne se chevauchent plus entre eux (champignon sur une tombe)
+	local function free(x, z, r)
+		return clearOf(t, x, z, h.planItems, r) and clearOf(t, x, z, placed, r)
+	end
 	local function P(props)
 		n += 1
 		return h.part(props, parent)
@@ -438,7 +675,8 @@ function Scenery.mara(h, t, parent, rng, y0)
 	for k = 1, 4 do
 		local a = k / 4 * math.pi * 2 + 0.4
 		local x, z = cx + math.cos(a) * (t.r - 8), cz + math.sin(a) * (t.r - 8)
-		if clearOf(t, x, z) then
+		if free(x, z, 1.5) then
+			placed[#placed + 1] = { x = x, z = z, r = 1.5 }
 			local s = rng:NextNumber(0.9, 1.3)
 			P({ Name = "DeadTrunk", Size = Vector3.new(1.6 * s, 11 * s, 1.6 * s), CFrame = CFrame.new(x, y0 + 5.5 * s, z) * CFrame.Angles(rng:NextNumber(-0.1, 0.1), 0, rng:NextNumber(-0.12, 0.12)), Color = rgb(52, 40, 52), Material = Enum.Material.Slate })
 			for b = 1, 2 do
@@ -451,7 +689,8 @@ function Scenery.mara(h, t, parent, rng, y0)
 		local a = rng:NextNumber(0, math.pi * 2)
 		local r = rng:NextNumber(8, t.r - 6)
 		local x, z = cx + math.cos(a) * r, cz + math.sin(a) * r
-		if clearOf(t, x, z) then
+		if free(x, z, 1.8) then
+			placed[#placed + 1] = { x = x, z = z, r = 1.8 }
 			local s = rng:NextNumber(0.8, 1.6)
 			local col = colors[(k % #colors) + 1]
 			P({ Name = "MushroomStem", Size = Vector3.new(0.7 * s, 1.8 * s, 0.7 * s), Position = Vector3.new(x, y0 + 0.9 * s, z), Color = rgb(230, 225, 235), CanCollide = false })
@@ -464,7 +703,8 @@ function Scenery.mara(h, t, parent, rng, y0)
 	end
 	for k = 1, 4 do
 		local x, z = cx - 12 + k * 5, cz - t.r + 10
-		if clearOf(t, x, z) then
+		if free(x, z, 1.4) then
+			placed[#placed + 1] = { x = x, z = z, r = 1.4 }
 			P({ Name = "Tombstone", Size = Vector3.new(2.4, 3.4, 0.7), CFrame = CFrame.new(x, y0 + 1.7, z) * CFrame.Angles(0, rng:NextNumber(-0.3, 0.3), rng:NextNumber(-0.08, 0.08)), Color = rgb(120, 118, 130), Material = Enum.Material.Slate })
 		end
 	end
@@ -483,7 +723,7 @@ function Scenery.zed(h, t, parent, rng, y0)
 	for k = 1, 5 do
 		local a = k / 5 * math.pi * 2 + 0.3
 		local x, z = cx + math.cos(a) * (t.r - 7), cz + math.sin(a) * (t.r - 7)
-		if clearOf(t, x, z) then
+		if clearOf(t, x, z, h.planItems) then
 			local hgt = rng:NextNumber(8, 16)
 			h.part({ Name = "ObsidianSpire", Size = Vector3.new(3.5, hgt, 3.5), CFrame = CFrame.new(x, y0 + hgt / 2, z) * CFrame.Angles(rng:NextNumber(-0.1, 0.1), rng:NextNumber(0, 3), rng:NextNumber(-0.1, 0.1)), Color = rgb(36, 32, 44), Material = Enum.Material.Slate }, parent)
 			n += 1
@@ -492,7 +732,7 @@ function Scenery.zed(h, t, parent, rng, y0)
 	for k = 1, 3 do
 		local a = k * 2.2
 		local x, z = cx + math.cos(a) * 12, cz + math.sin(a) * 12
-		if clearOf(t, x, z) then
+		if clearOf(t, x, z, h.planItems) then
 			n += 1
 			local lava = cyl(h, { Name = "LavaPool", Color = rgb(255, 110, 30), Material = Enum.Material.Neon, CanCollide = false }, parent, 7, 0.3, Vector3.new(x, y0 + 0.22, z))
 			light(lava, rgb(255, 120, 40), 22, 1.4)
@@ -693,9 +933,29 @@ function Scenery.plaza(h, parent, cfg)
 	end
 	fx, fz = fx / fl, fz / fl
 	local ph = hl.h * 0.55 -- hauteur des piliers
+	-- PASSE 2 MONDE (« sol sous le kiosque et + de murs ») : la halle a un SOL (dallage des chemins, Config.PATH_STYLE, 6 centièmes au-dessus du
+	-- dallage du marché qu'il recouvre en partie : pas de scintillement) et des CLOISONS de bois entre les piliers : pleines au dos, à hauteur d'appui
+	-- (allège de 3,2 et fenêtre au-dessus) sur les côtés, AUCUNE devant (3 travées ouvertes vers le marché : boutique, vendeurs, comptoir Sécurité).
+	-- Piliers en bois sombre (avant : marbre blanc isolé).
+	cyl(h, { Name = "HallFloor", Color = col, Material = mat, CanCollide = false }, parent, hl.r * 2 + 3, 0.2, Vector3.new(hl.x, topY + 0.06 - 0.1, hl.z))
+	n += 1
+	local pr = hl.r - 1.5
 	for k = 0, 7 do
 		local a = k / 8 * math.pi * 2
-		P({ Name = "HallPillar", Size = Vector3.new(1.4, ph, 1.4), Position = Vector3.new(hl.x + math.cos(a) * (hl.r - 1.5), ph / 2, hl.z + math.sin(a) * (hl.r - 1.5)), Color = rgb(226, 214, 190), Material = Enum.Material.Marble })
+		P({ Name = "HallPillar", Size = Vector3.new(1.4, ph, 1.4), Position = Vector3.new(hl.x + math.cos(a) * pr, ph / 2, hl.z + math.sin(a) * pr), Color = rgb(110, 78, 50), Material = Enum.Material.Wood })
+	end
+	for k = 0, 7 do
+		local a0, a1 = k / 8 * math.pi * 2, (k + 1) / 8 * math.pi * 2
+		local am = (a0 + a1) / 2
+		local dot = math.cos(am) * fx + math.sin(am) * fz -- 1 = travée face au marché
+		if dot < 0.3 then
+			local ax, az = hl.x + math.cos(a0) * pr, hl.z + math.sin(a0) * pr
+			local bx, bz = hl.x + math.cos(a1) * pr, hl.z + math.sin(a1) * pr
+			local len = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2) - 1.4
+			local wh = dot < -0.6 and ph or 3.2 -- dos : cloison pleine ; côtés : allège
+			local mid = Vector3.new((ax + bx) / 2, wh / 2, (az + bz) / 2)
+			P({ Name = "HallWall", Size = Vector3.new(len, wh, 0.6), CFrame = CFrame.lookAt(mid, Vector3.new(hl.x, wh / 2, hl.z)), Color = rgb(150, 104, 62), Material = Enum.Material.WoodPlanks })
+		end
 	end
 	for k, tier in ipairs({ { hl.r * 2 + 2, ph + 1.25 }, { hl.r * 1.5, ph + 3.75 }, { hl.r, ph + 6.25 } }) do
 		n += 1
@@ -773,44 +1033,45 @@ function Scenery.castlePlateau(h, parent, cfg, G)
 	return n, Vector3.new(C.door.x, H, C.door.z)
 end
 
----------------------------------------------------------------- Arène (colisée procédural simple) : sable, gradins, mur extérieur ouvert vers l'entrée
-function Scenery.arena(h, parent, cfg)
+---------------------------------------------------------------- Arène (colisée procédural simple) : sable, gradins, mur extérieur ouvert vers l'entrée (géométrie : Shared/ArenaGate)
+function Scenery.arena(h, parent, cfg, gate)
 	local n = 0
 	local A = cfg.Map2.arena
+	-- Retour Studio (refonte v3, entrée de l'arène) : géométrie de l'entrée calculée par Shared/ArenaGate (pure, testée) : couronnes ouvertes
+	-- SYMÉTRIQUEMENT autour de l'axe d'entrée (couloir de 14 studs sans aucune pièce solide), piliers et linteau hors du passage, panneau en bois
+	-- sur le côté (plus de poteau au milieu du couloir), dalle continue du chemin au sable, pierre claire jamais blanc pur.
+	local AG = gate
+	if not AG then
+		local okG, mod = pcall(function()
+			return require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ArenaGate"))
+		end)
+		AG = okG and mod or nil
+	end
 	cyl(h, { Name = "ArenaSand", Color = rgb(214, 190, 140), Material = Enum.Material.Sand, CanCollide = false }, parent, A.sand * 2, 0.3, Vector3.new(A.x, 0.12, A.z))
 	n += 1
-	local ex, ez = A.entry.x - A.x, A.entry.z - A.z
-	local el = math.sqrt(ex * ex + ez * ez)
-	local function ring(radius, segs, height, thick, name, col)
-		for k = 0, segs - 1 do
-			local a0, a1 = k / segs * math.pi * 2, (k + 1) / segs * math.pi * 2
-			local am = (a0 + a1) / 2
-			local mx, mz = math.cos(am), math.sin(am)
-			if (mx * ex + mz * ez) / el < math.cos(math.pi / segs * 1.2) then -- pas de segment devant l'entrée
-				local ax, az = A.x + math.cos(a0) * radius, A.z + math.sin(a0) * radius
-				local bx, bz = A.x + math.cos(a1) * radius, A.z + math.sin(a1) * radius
-				local len = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
-				h.part({ Name = name, Size = Vector3.new(thick, height, len + 0.8 + thick * math.tan(math.pi / segs)), -- longueur augmentée : plus de fente côté extérieur entre deux segments (mission Monde)
-						 CFrame = CFrame.lookAt(Vector3.new((ax + bx) / 2, height / 2, (az + bz) / 2), Vector3.new(bx, height / 2, bz)), Color = col, Material = Enum.Material.Slate }, parent)
-				n += 1
-			end
+	if not AG then
+		return n
+	end
+	for _, rg in ipairs(AG.rings(A)) do
+		local c = rg.color
+		for _, sg in ipairs(AG.ring(A, rg.radius, rg.segs, rg.thick).list) do
+			h.part({ Name = rg.name, Size = Vector3.new(rg.thick, rg.height, sg.len), CFrame = CFrame.lookAt(Vector3.new(sg.cx, rg.height / 2, sg.cz), Vector3.new(sg.mx, rg.height / 2, sg.mz)), Color = rgb(c[1], c[2], c[3]), Material = Enum.Material.Slate }, parent)
+			n += 1
 		end
 	end
-	ring(A.sand + 3, 12, 2.4, 5, "ArenaSteps", rgb(196, 184, 164))
-	ring(A.sand + 8, 14, 4.8, 5, "ArenaSteps", rgb(188, 176, 156)) -- mission Monde : plus de vide entre les gradins et le mur (gradins du milieu : couronne 33,5 -> 38,5)
-	ring(A.r - 2, 16, 9, 3, "ArenaWall", rgb(176, 160, 134))
-	-- couloir d'entrée : la couronne des gradins s'ouvre devant l'entrée ; une dalle de pierre pave le passage du bord du sable jusqu'au rond du mur (aucun trou)
-	local ux, uz = ex / el, ez / el
-	local pl = A.r - A.sand + 2
-	h.part({ Name = "ArenaEntryPaving", Size = Vector3.new(16, 0.3, pl), CFrame = CFrame.lookAt(Vector3.new(A.x + ux * (A.sand + pl / 2 - 1), 0.27, A.z + uz * (A.sand + pl / 2 - 1)), Vector3.new(A.x, 0.27, A.z)), Color = rgb(170, 160, 142), Material = Enum.Material.Cobblestone, CanCollide = false }, parent)
+	local P = AG.plan(A)
+	local st = AG.STONE
+	-- dalle d'entrée : sol continu du bout du chemin jusqu'au sable (aucun trou, aucune marche)
+	local pv = P.paving
+	h.part({ Name = "ArenaEntryPaving", Size = Vector3.new(pv.w, 0.3, pv.len), CFrame = CFrame.lookAt(Vector3.new(pv.x, 0.27, pv.z), Vector3.new(A.x, 0.27, A.z)), Color = rgb(170, 160, 142), Material = Enum.Material.Cobblestone, CanCollide = false }, parent)
 	n += 1
-	-- deux piliers de pierre flanquent le passage (visibles de loin, lueur néon) : la porte se lit depuis la place ; l'arche Blender (arena_gate) se pose entre eux
-	for _, side in ipairs({ -1, 1 }) do
-		local px, pz = A.x + ux * (A.r + 1) - uz * side * 13, A.z + uz * (A.r + 1) + ux * side * 13
-		local pil = h.part({ Name = "ArenaPylon", Size = Vector3.new(4, 20, 4), Position = Vector3.new(px, 10, pz), Color = rgb(150, 138, 120), Material = Enum.Material.Slate }, parent)
-		h.part({ Name = "ArenaPylonLight", Size = Vector3.new(5, 1.2, 5), Position = Vector3.new(px, 20.6, pz), Color = rgb(255, 190, 70), Material = Enum.Material.Neon, CanCollide = false }, parent)
+	-- deux piliers de pierre flanquent le passage (visibles de loin, lueur chaude) ; linteau mince et haut (19,4 studs : le passage reste dégagé,
+	-- sans collision ni requête : la caméra ne s'y accroche jamais)
+	for _, py in ipairs(P.pylons) do
+		local pil = h.part({ Name = "ArenaPylon", Size = Vector3.new(py.size, py.height, py.size), Position = Vector3.new(py.x, py.height / 2, py.z), Color = rgb(150, 138, 120), Material = Enum.Material.Slate }, parent)
+		h.part({ Name = "ArenaPylonLight", Size = Vector3.new(py.size + 1, 1.2, py.size + 1), Position = Vector3.new(py.x, py.height + 0.6, py.z), Color = rgb(255, 190, 70), Material = Enum.Material.Neon, CanCollide = false }, parent)
 		n += 2
-		if side == 1 then
+		if py.side == 1 then
 			local lbl = h.sign(pil, "⚔️ ARÈNE", rgb(255, 224, 140), 15, 340) -- grande étiquette, lisible à distance
 			if lbl then
 				lbl.TextSize = 44
@@ -819,11 +1080,46 @@ function Scenery.arena(h, parent, cfg)
 			end
 		end
 	end
-	local post = h.part({ Name = "ArenaSign", Size = Vector3.new(1, 8, 1), Position = Vector3.new(A.entry.x + 6, 4, A.entry.z - 6), Color = rgb(90, 60, 40), Material = Enum.Material.Wood }, parent)
+	local L = P.lintel
+	local lin = h.part({ Name = "ArenaArch", Size = Vector3.new(L.len, L.thick, L.depth), CFrame = CFrame.lookAt(Vector3.new(L.x, L.y, L.z), Vector3.new(L.x + P.ux, L.y, L.z + P.uz)),
+		Color = rgb(st[1], st[2], st[3]), Material = Enum.Material.Slate, CanCollide = false, CanQuery = false, CastShadow = false }, parent)
 	n += 1
-	h.sign(post, "⚔️ ARÈNE DES PETS\nDéfie la tour des Dresseurs", rgb(255, 220, 140), 6, 280)
-	-- mission vol/gardiens (point 5) : arène garnie à petit coût (8 Parts décoratives, sans collision, aucune lumière). L'arche lisible existe déjà :
-	-- modèle arena_gate (DecorData, pancarte « ⚔️ ARÈNE »), pas de doublon procédural.
+	light(lin, rgb(255, 214, 160), 22, 0.8) -- éclairage doux du passage
+	-- panneau en bois « Arène des pets » sur le côté du chemin : lettres nettes sur une planche opaque (SurfaceGui, deux faces), plus d'étiquette
+	-- flottante corrompue ni de pancarte de modèle texturé
+	local B = P.board
+	h.part({ Name = "ArenaSign", Size = Vector3.new(0.8, B.y + B.h / 2, 0.8), Position = Vector3.new(B.x, (B.y + B.h / 2) / 2, B.z), Color = rgb(90, 60, 40), Material = Enum.Material.Wood }, parent)
+	local board = h.part({ Name = "ArenaBoard", Size = Vector3.new(B.w, B.h, B.d), CFrame = CFrame.lookAt(Vector3.new(B.x, B.y, B.z), Vector3.new(B.x + B.faceX, B.y, B.z + B.faceZ)), Color = rgb(120, 84, 52), Material = Enum.Material.WoodPlanks, CanCollide = false }, parent)
+	n += 2
+	for _, face in ipairs({ "Front", "Back" }) do
+		local g = Instance.new("SurfaceGui")
+		g.Name = "BoardText" .. face
+		g.Face = Enum.NormalId[face]
+		g.LightInfluence = 0
+		g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		g.PixelsPerStud = 50
+		local t = Instance.new("TextLabel")
+		t.Name = "Text"
+		t.BackgroundTransparency = 0
+		t.BackgroundColor3 = rgb(96, 66, 40)
+		t.BorderSizePixel = 0
+		t.Size = UDim2.fromScale(1, 1)
+		t.Font = Enum.Font.GothamBlack
+		t.TextScaled = true
+		t.TextColor3 = rgb(255, 228, 160)
+		t.TextStrokeTransparency = 0.5
+		t.Text = B.text
+		local tc = Instance.new("UITextSizeConstraint")
+		tc.MinTextSize, tc.MaxTextSize = 20, 64
+		tc.Parent = t
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 12), UDim.new(0, 12)
+		pad.Parent = t
+		t.Parent = g
+		g.Parent = board
+	end
+	-- mission vol/gardiens (point 5) : arène garnie à petit coût (8 Parts décoratives, sans collision, aucune lumière). Refonte v3 : l'arche Blender
+	-- arena_gate est retirée (DecorData.retired) : la porte lisible est le duo de piliers + linteau ci-dessus.
 	for k = 0, 3 do -- quatre bannières aux couleurs des rivaux et du joueur, sur le bord du sable
 		local a = k / 4 * math.pi * 2 + math.pi / 4
 		local bx, bz = A.x + math.cos(a) * (A.sand + 1), A.z + math.sin(a) * (A.sand + 1)
@@ -835,7 +1131,7 @@ function Scenery.arena(h, parent, cfg)
 	return n
 end
 
----------------------------------------------------------------- Relief : sol, bornes, collines (calottes sphériques), montagnes de fond, forêts procédurales
+---------------------------------------------------------------- Relief : sol, bornes, collines et lisière (calottes sphériques basses), forêts procédurales
 -- `forest` = Placement.forest() : { {x, z, y} } (2 Parts par arbre : tronc et feuillage). Retourne le nombre de Parts.
 function Scenery.relief(h, parent, cfg, forest)
 	local n = 0
@@ -846,18 +1142,15 @@ function Scenery.relief(h, parent, cfg, forest)
 		h.part({ Name = "BoundWall", Size = Vector3.new(w[3], WH * 2.5, w[4]), Position = Vector3.new(w[1], WH * 1.25, w[2]), Transparency = 1, CanQuery = false, CanTouch = false }, parent)
 		n += 1
 	end
-	for _, hl in ipairs(M2.hills) do -- collines praticables : calotte sphérique (pente < 50° au pied)
+	-- collines : calottes sphériques basses (pente < 50° au pied). PASSE 2 MONDE : plus de « montagnes de fond » (sphères grises en ardoise de 150 studs,
+	-- 70 de haut, prises pour de gros cailloux) ; la lisière est faite des calottes `ridge` de Map2.hills (herbe, 8 à 16 studs, hors des bornes,
+	-- sans collision : on ne les atteint jamais), deux verts en alternance pour que les croupes se détachent l'une de l'autre.
+	for k, hl in ipairs(M2.hills) do
 		local R = (hl.r * hl.r + hl.h * hl.h) / (2 * hl.h)
 		n += 1
-		local b = h.ball({ Name = "Hill", Size = Vector3.new(R * 2, R * 2, R * 2), Position = Vector3.new(hl.x, hl.h - R, hl.z), Color = rgb(96, 158, 84), Material = Enum.Material.Grass }, parent)
-		b.CanCollide = true
-		b.CastShadow = false
-	end
-	-- montagnes au nord, collines ailleurs : décor de fond hors des bornes, sans collision ni ombre
-	local bw, bd = M2.backdrop.w / 2, M2.backdrop.d / 2
-	for k, m in ipairs({ { -260, -bd + 10, 150, 70 }, { -60, -bd + 5, 170, 85 }, { 150, -bd + 8, 150, 75 }, { 330, -bd + 20, 130, 60 }, { -bw + 10, 60, 120, 40 }, { bw - 10, 90, 120, 40 }, { 0, bd - 5, 180, 35 } }) do
-		n += 1
-		local b = h.ball({ Name = "Backdrop", Size = Vector3.new(m[3], m[3], m[3]), Position = Vector3.new(m[1], m[4] - m[3] / 2, m[2]), Color = k <= 4 and rgb(116, 128, 120) or rgb(90, 150, 82), Material = k <= 4 and Enum.Material.Slate or Enum.Material.Grass, CanCollide = false }, parent)
+		local col = hl.ridge and ((k % 2 == 0) and rgb(86, 148, 76) or rgb(98, 158, 84)) or rgb(96, 158, 84)
+		local b = h.ball({ Name = hl.ridge and "Ridge" or "Hill", Size = Vector3.new(R * 2, R * 2, R * 2), Position = Vector3.new(hl.x, hl.h - R, hl.z), Color = col, Material = Enum.Material.Grass }, parent)
+		b.CanCollide = not hl.ridge
 		b.CastShadow = false
 	end
 	for i, t in ipairs(forest or {}) do -- arbres procéduraux : tronc et feuillage (2 Parts)
@@ -878,10 +1171,10 @@ function Scenery.relief(h, parent, cfg, forest)
 end
 
 ---------------------------------------------------------------- Secrets : un sanctuaire par domaine, fouillable une fois par jour
-function Scenery.secrets(h, parent, cfg)
+function Scenery.secrets(h, parent, cfg, G)
 	local n = 0
 	for _, sct in ipairs(cfg.SECRETS) do
-		local base = Vector3.new(sct.x, 0, sct.z)
+		local base = Vector3.new(sct.x, (G and G.groundY) and G.groundY(sct.x, sct.z) or 0, sct.z) -- PASSE 2 MONDE : posé sur le sol réel (le cœur de lave est sur le plateau du château : avant, enfoui dans la falaise)
 		n += 3
 		cyl(h, { Name = "ShrineBase", Color = rgb(150, 146, 140), Material = Enum.Material.Marble }, parent, 12, 1.2, base + Vector3.new(0, 0.6, 0))
 		h.part({ Name = "ShrinePillar", Size = Vector3.new(2.4, 7, 2.4), Position = base + Vector3.new(0, 4.7, 0), Color = rgb(190, 184, 176), Material = Enum.Material.Marble }, parent)

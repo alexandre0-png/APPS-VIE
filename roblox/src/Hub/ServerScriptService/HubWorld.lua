@@ -237,14 +237,14 @@ function HubWorld.build(Config)
 	-- Titre au-dessus de l'entrée
 	local titlePost = part({ Name = "TitlePost", Size = Vector3.new(1.2, 14, 1.2), Position = Vector3.new(0, 7, 50), Color = Color3.fromRGB(90, 60, 40), Material = Enum.Material.Wood }, world)
 	local titleBoard = part({ Name = "TitleBoard", Size = Vector3.new(24, 6, 0.8), Position = Vector3.new(0, 13, 49.5), Color = Color3.fromRGB(120, 84, 56), Material = Enum.Material.WoodPlanks }, world)
-	billboard(titleBoard, "🥚 " .. Config.TITLE .. " : le hub", 0, 360, 70)
+	billboard(titleBoard, Config.TITLE .. " : le hub", 0, 360, 70)
 	local _, postCap = billboard(titlePost, "Entre dans un portail pour lancer ta partie", -4, 360, 40)
 	postCap.MaxTextSize = 16 -- polish : l'ancien « .TextSize = 18 » était sans effet (TextScaled)
 
 	-- Panneau des parties d'amis (la liste cliquable est dans l'interface, en haut à droite)
 	local fp = part({ Name = "FriendsPost", Size = Vector3.new(1, 8, 1), Position = Vector3.new(-26, 4, 28), Color = Color3.fromRGB(90, 60, 40), Material = Enum.Material.Wood }, world)
 	local fb = part({ Name = "FriendsBoard", Size = Vector3.new(11, 5, 0.7), Position = Vector3.new(-26, 8.6, 28), Color = Color3.fromRGB(46, 110, 80), Material = Enum.Material.WoodPlanks }, world)
-	billboard(fb, "👥 Parties de tes amis\nBouton « Amis » en haut à droite", 0, 300, 90)
+	billboard(fb, "Parties de tes amis\nBouton « Amis » en haut à droite", 0, 300, 90)
 	CollectionService:AddTag(fp, "HubFriendsPost")
 
 	-- Portails de lancement : un arc au nord de la place, du solo à 5 joueurs
@@ -300,39 +300,45 @@ function HubWorld.build(Config)
 		pl.Parent = lintel
 		local PL = Config.PORTAL_LABEL
 		local label = billboard(lintel, "", 4 + (i % 2) * 1.5, PL.titleSize[1] + 40, PL.titleSize[2], { key = "c" .. size, kind = "title", maxDist = PL.maxDist })
-		label.Text = "🏰 CHÂTEAU · " .. (size == 1 and "SOLO" or (size .. " JOUEURS"))
+		label.Text = "CHÂTEAU · " .. (size == 1 and "SOLO" or (size .. " JOUEURS"))
 		local status = billboard(padPart, "Libre", 7 + (i % 2) * 1.2, PL.statusSize[1], PL.statusSize[2], { key = "c" .. size, kind = "status", maxDist = PL.maxDist })
 		status.TextColor3 = Color3.fromRGB(255, 190, 150)
 		zones["c" .. size] = { part = padPart, status = status, center = Vector3.new(cx, 0, cz), radius = 9, color = castleColor, title = label, size = size, mode = "castle" }
 	end
 	local cb = part({ Name = "CastleBoard", Size = Vector3.new(15, 9, 0.7), CFrame = CFrame.lookAt(Vector3.new(0, 10, 78), Vector3.new(0, 10, 36)), Color = Color3.fromRGB(70, 46, 40), Material = Enum.Material.WoodPlanks }, world)
-	billboard(cb, "🏰 Mode Château\nSalles à pièges : pics, lames, boulets, portes.\nCoffre final : œuf rare. Classement des temps.", 0, 420, 130)
+	billboard(cb, "Mode Château\nSalles à pièges : pics, lames, boulets, portes.\nCoffre final : œuf rare. Classement des temps.", 0, 420, 130)
 
-	-- Panneaux d'explication : planches lisibles (SurfaceGui) tournées vers le point d'arrivée
+	-- Panneaux d'explication : planches lisibles (SurfaceGui) tournées vers le point d'arrivée (0, 34).
+	-- Retour Studio : l'ancien panneau (15 x 9 studs, 10 studs de haut, texte 27 px) était énorme, en l'air et passait sous le HUD. Maintenant :
+	-- BOARD.w x BOARD.h studs (<= 14 x 7) à hauteur des yeux, texte <= 22 px (40 px par stud), 3 lignes courtes sans emoji, visibles jusqu'à 60 studs.
+	local BOARD = { w = 12, h = 6, y = 4.6, canvas = Vector2.new(480, 240), title = 22, body = 18, maxDist = 60 }
+	local SPAWN_LOOK = Vector3.new(0, 0, 34)
 	local function board(name, pos, title, lines, color)
-		local post = part({ Name = name .. "Post", Size = Vector3.new(1, 7, 1), Position = pos + Vector3.new(0, 3.5, 0), Color = Color3.fromRGB(90, 60, 40), Material = Enum.Material.Wood }, world)
-		local face = part({ Name = name, Size = Vector3.new(15, 9, 0.7), CFrame = CFrame.lookAt(pos + Vector3.new(0, 10, 0), Vector3.new(0, 10, 36)), Color = Color3.fromRGB(46, 90, 64), Material = Enum.Material.WoodPlanks }, world)
+		local cy = BOARD.y
+		local post = part({ Name = name .. "Post", Size = Vector3.new(0.8, cy - BOARD.h / 2 + 0.4, 0.8), Position = pos + Vector3.new(0, (cy - BOARD.h / 2 + 0.4) / 2, 0), Color = Color3.fromRGB(90, 60, 40), Material = Enum.Material.Wood }, world)
+		local face = part({ Name = name, Size = Vector3.new(BOARD.w, BOARD.h, 0.5), CFrame = CFrame.lookAt(pos + Vector3.new(0, cy, 0), Vector3.new(SPAWN_LOOK.X, cy, SPAWN_LOOK.Z)), Color = Color3.fromRGB(46, 90, 64), Material = Enum.Material.WoodPlanks }, world)
 		local sg = Instance.new("SurfaceGui")
 		sg.Face = Enum.NormalId.Front
-		sg.CanvasSize = Vector2.new(600, 360)
+		sg.CanvasSize = BOARD.canvas
 		sg.LightInfluence = 0
+		sg.MaxDistance = BOARD.maxDist
 		sg.Adornee = face
 		sg.Parent = face
 		local head = Instance.new("TextLabel")
 		head.BackgroundTransparency = 1
-		head.Position = UDim2.fromOffset(20, 10)
-		head.Size = UDim2.new(1, -40, 0, 56)
+		head.Position = UDim2.fromOffset(16, 12)
+		head.Size = UDim2.new(1, -32, 0, 30)
 		head.Font = FONT
-		head.TextScaled = true
+		head.TextSize = BOARD.title
 		head.TextColor3 = color
 		head.Text = title
 		head.Parent = sg
 		local body = Instance.new("TextLabel")
 		body.BackgroundTransparency = 1
-		body.Position = UDim2.fromOffset(24, 72)
-		body.Size = UDim2.new(1, -48, 1, -84)
+		body.Position = UDim2.fromOffset(20, 52)
+		body.Size = UDim2.new(1, -40, 1, -64)
 		body.Font = Enum.Font.GothamMedium
-		body.TextSize = 27
+		body.TextSize = BOARD.body
 		body.TextWrapped = true
 		body.TextXAlignment = Enum.TextXAlignment.Left
 		body.TextYAlignment = Enum.TextYAlignment.Top
@@ -342,20 +348,20 @@ function HubWorld.build(Config)
 		return post
 	end
 	local G = Config.Game
-	board("BoardHow", Vector3.new(26, 0, 30), "Comment jouer", {
-		"🥚 Chipe des œufs, fais-les éclore, deviens Roi des Couvées.",
-		"🏃 Cours sur le terrain d'entraînement pour aller plus vite.",
-		"🐾 Tes pets rapportent des pièces tant que tu joues ; un peu de revenu continue quand tu pars.",
+	board("BoardHow", Vector3.new(22, 0, 22), "Comment jouer", {
+		"Chipe des œufs et fais-les éclore.",
+		"Cours sur le terrain pour aller plus vite.",
+		"Tes pets rapportent des pièces.",
 	}, Color3.fromRGB(255, 210, 63))
-	board("BoardParty", Vector3.new(-26, 0, 8), "Lancer une partie", {
-		"1. Choisis ta taille : solo ou 2 à " .. G.MaxPlayers .. " joueurs.",
-		"2. Entre dans le portail de ce nombre.",
-		"3. Départ " .. G.CountdownFull .. " s après le dernier joueur (ou " .. G.PartialWait .. " s si le groupe est incomplet).",
+	board("BoardParty", Vector3.new(-14, 0, 18), "Lancer une partie", {
+		"1. Solo ou 2 à " .. G.MaxPlayers .. " joueurs : un portail.",
+		"2. Entre dans le cercle du portail.",
+		"3. Départ " .. G.CountdownFull .. " s après le dernier arrivé.",
 	}, Color3.fromRGB(91, 227, 125))
-	board("BoardFriends", Vector3.new(26, 0, 8), "Rejoindre des amis", {
-		"👥 Bouton « Amis » en haut à droite.",
-		"Tu vois les parties ouvertes de tes amis (moins de " .. G.MaxPlayers .. " joueurs).",
-		"Appuie sur Rejoindre : tu arrives en cours de partie, tes œufs sont protégés " .. G.LateJoinGrace .. " s.",
+	board("BoardFriends", Vector3.new(26, 0, 6), "Rejoindre des amis", {
+		"Bouton « Amis » en haut à droite.",
+		"Rejoins une partie ouverte d'un ami.",
+		"Tes œufs sont protégés " .. G.LateJoinGrace .. " s en arrivant.",
 	}, Color3.fromRGB(74, 163, 255))
 	local benchItems, lampItems = {}, {}
 	for i = 1, 6 do -- bancs autour de la fontaine

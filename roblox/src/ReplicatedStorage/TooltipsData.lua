@@ -54,7 +54,7 @@ TooltipsData.BY_TEXT = {
 	{ prefix = "calendrier", title = "Calendrier", text = "Une récompense par jour de connexion, sur 30 jours.", icon = "r_calendrier" },
 	{ prefix = "agenda", title = "Agenda", text = "Les événements et les récompenses à venir, avec leur heure.", icon = "r_calendrier" },
 	{ prefix = "activites", title = "Activités", text = "Carte au trésor, boss collectif et couveuse : des activités en plus, seul ou à plusieurs.", icon = "r_coffre" },
-	{ prefix = "couver", title = "Couveuse", text = "Pose un œuf dans la couveuse : il sera prêt après un temps d'attente.", icon = "egg_r1" },
+	{ prefix = "couver", title = "Couveuse", text = "Devant ta base : ton œuf le plus long y éclot plus vite. Pastille verte = prêt.", icon = "egg_r1" },
 	{ prefix = "recuperer", title = "Récupérer", text = "L'œuf de la couveuse est prêt : récupère-le avec son bonus.", icon = "r_cadeau" },
 	-- échanges
 	{ prefix = "echanger", title = "Échanger", text = "Propose un échange à ce joueur : chacun vérifie et confirme avant tout transfert.", icon = "r_mystere" },

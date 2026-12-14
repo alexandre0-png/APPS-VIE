@@ -86,15 +86,16 @@ return function(env)
 	local UiMod = luau.load(ui, { debugName = "AssetReportUi" })()
 	local on = { Debug = { AssetReport = true } }
 	check(
-		"AssetReportUi.shouldShow : étiquette « Blender N/M » seulement si AssetReport ET journal actif (jamais chez les vrais joueurs)",
-		UiMod.shouldShow(on, true) == true
-			and UiMod.shouldShow(on, false) == false
-			and UiMod.shouldShow({ Debug = { AssetReport = false } }, true) == false
-			and UiMod.shouldShow({}, true) == false
-			and UiMod.shouldShow(nil, true) == false
-			and UiMod.shouldShow(on, "oui") == false
+		"AssetReportUi.shouldPrint : rapport dans l'Output seulement si AssetReport ET journal actif",
+		UiMod.shouldPrint(on, true) == true
+			and UiMod.shouldPrint(on, false) == false
+			and UiMod.shouldPrint({ Debug = { AssetReport = false } }, true) == false
+			and UiMod.shouldPrint({}, true) == false
+			and UiMod.shouldPrint(nil, true) == false
+			and UiMod.shouldPrint(on, "oui") == false
 	)
-	check("AssetReportUi.start passe par shouldShow(Config, DebugLog.enabled())", ui:find("if not AssetReportUi.shouldShow(Config, debugOn) then", 1, true) ~= nil)
+	check("AssetReportUi.start passe par shouldPrint(Config, DebugLog.enabled())", ui:find("if not AssetReportUi.shouldPrint(Config, debugOn) then", 1, true) ~= nil)
+	check("AssetReportUi : plus aucune interface (ni ScreenGui, ni TextLabel/TextButton, ni texte « Blender »)", ui:find("Instance.new", 1, true) == nil and ui:find('"Blender', 1, true) == nil and UiMod.label == nil and UiMod.shouldShow == nil)
 	local guard = fs.readFile("roblox/src/ReplicatedStorage/SpawnGuard.lua")
 	check("SpawnGuard : chargement forcé et boucle de sauvetages restent des warn (toujours affichés)", guard:find('LogLine.warn("Spawn", "(" .. opts.role .. ") " .. player.Name .. " sans personnage', 1, true) ~= nil and guard:find("plus de 6 sauvetages", 1, true) ~= nil)
 	local main = fs.readFile("roblox/src/ServerScriptService/Main.server.lua")
@@ -174,7 +175,7 @@ return function(env)
 	check("Démarrage hors Studio : aucune erreur" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), #RT.errors == 0)
 
 	---------------------------------------------------------------- 4. Client démarré hors Studio (runtime factice) : pas d'étiquette « Blender N/M », aucun print
-	-- debugLog = false : vrai joueur sur un serveur en ligne ; debugLog = true : Studio (contrôle : l'étiquette apparaît bien, le test sait la voir).
+	-- debugLog = false : vrai joueur sur un serveur en ligne ; debugLog = true : Studio (refonte v3 : l'étiquette n'existe plus, même en Studio).
 	suite("DebugLog : client démarré hors Studio (runtime factice) : pas d'étiquette « Blender N/M », aucun print d'information")
 	local function clientBoot(debugOn, label)
 		local R = env.newRuntime({ fs = fs, luau = luau, placeId = Config.Game.Places.game })
@@ -227,5 +228,6 @@ return function(env)
 	check("Client hors Studio : aucun print écrit par les scripts client (" .. tostring(off.prints[1]) .. ")", #off.prints == 0)
 	check("Client hors Studio : démarrage sans erreur" .. (#off.R.errors == 0 and "" or " : " .. tostring(off.R.errors[1])), #off.R.errors == 0)
 	local on = clientBoot(true, "On")
-	check("Contrôle (Studio, journal actif) : l'étiquette « Blender ... » apparaît bien (" .. tostring(on and on.label) .. ")", on ~= nil and on.gui ~= nil and on.label ~= nil)
+	check("Studio (journal actif) : toujours aucune étiquette « Blender N/M » ni ScreenGui « AssetReport » (" .. tostring(on and on.label) .. ")", on ~= nil and on.gui == nil and on.label == nil)
+	check("Studio (journal actif) : démarrage client sans erreur" .. ((on and #on.R.errors == 0) and "" or " : " .. tostring(on and on.R.errors[1])), on ~= nil and #on.R.errors == 0)
 end

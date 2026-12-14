@@ -32,12 +32,18 @@ local function corner(o, r)
 	make("UICorner", { CornerRadius = UDim.new(0, r) }, o)
 end
 
-local gui = make("ScreenGui", { Name = "HubUI", ResetOnSpawn = false, ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets }, player:WaitForChild("PlayerGui"))
+-- Retour Studio : CoreUISafeInsets : le HUD du hub passe sous la barre Roblox (menu, chat, micro), jamais dessous.
+local gui = make("ScreenGui", { Name = "HubUI", ResetOnSpawn = false, IgnoreGuiInset = false, ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets }, player:WaitForChild("PlayerGui"))
+-- Retour Studio : glyphes sûrs seulement (emojis inconnus de la police : « ▯ ») dans l'interface et les panneaux du hub.
+UiStyle.guardGlyphs(player:WaitForChild("PlayerGui"))
+task.defer(function()
+	UiStyle.guardGlyphs(workspace)
+end)
 local root = make("Frame", { Name = "Hud", BackgroundTransparency = 1, Size = UDim2.fromOffset(900, 520) }, gui)
 local scale = make("UIScale", { Scale = 1 }, root)
 
 -- Bouton « Amis » : en haut à droite
-local friendsBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(120, 44), BackgroundColor3 = COL.pill, Text = "👥 Amis", Font = FONT, TextSize = 18, TextColor3 = COL.text, AutoButtonColor = true }, root)
+local friendsBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(120, 44), BackgroundColor3 = COL.pill, Text = "Amis", Font = FONT, TextSize = 18, TextColor3 = COL.text, AutoButtonColor = true }, root)
 corner(friendsBtn, 14)
 make("UIStroke", { Color = COL.yellow, Thickness = 2 }, friendsBtn)
 
@@ -47,8 +53,11 @@ corner(panel, 14)
 make("UIStroke", { Color = COL.panel, Thickness = 2 }, panel)
 UiStyle.fit(Instance, make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 10), Size = UDim2.new(1, -72, 0, 26), Font = FONT, TextSize = 18, TextColor3 = COL.yellow, TextXAlignment = Enum.TextXAlignment.Left, Text = "Parties ouvertes de tes amis" }, panel), 18, 12)
 -- polish : bouton fermer de 44 px (le panneau ne se fermait qu'en retouchant « Amis »)
-local closeBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 4), Size = UDim2.fromOffset(44, 44), BackgroundColor3 = COL.panel, Text = "✕", Font = FONT, TextSize = 18, TextColor3 = COL.text, AutoButtonColor = true }, panel)
+local closeBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 4), Size = UDim2.fromOffset(44, 44), BackgroundColor3 = COL.panel, Text = "", Font = FONT, TextSize = 18, TextColor3 = COL.text, AutoButtonColor = true }, panel)
 corner(closeBtn, 12)
+for _, rot in ipairs({ 45, -45 }) do -- retour Studio : croix dessinée (le glyphe « ✕ » s'affichait « ▯ »)
+	make("Frame", { Name = "Cross", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(20, 4), Rotation = rot, BorderSizePixel = 0, BackgroundColor3 = COL.text, Active = false }, closeBtn)
+end
 local list = make("ScrollingFrame", { Position = UDim2.fromOffset(8, 52), Size = UDim2.new(1, -16, 1, -60), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y }, panel)
 make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, list)
 local empty = make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 56), Size = UDim2.new(1, -24, 0, 60), Font = FONT, TextSize = 14, TextWrapped = true, TextColor3 = COL.muted, Text = "Aucune partie ouverte pour l'instant. Lance la tienne dans un portail : tes amis pourront la rejoindre !" }, panel)
@@ -78,18 +87,29 @@ local function applyLayout()
 	if vs.X < 50 or vs.Y < 50 then
 		return
 	end
-	local s = Layout.scaleFor(vs.X, vs.Y)
+	-- retour Studio : zone de l'interface (sous la barre Roblox) ; si elle n'est pas réduite, décalage Layout.topPad (58 px) en haut
+	local okA, aw, ah = pcall(function()
+		local a = gui.AbsoluteSize
+		return a.X, a.Y
+	end)
+	local w, h, cut = vs.X, vs.Y, 0
+	if okA and type(aw) == "number" and type(ah) == "number" and aw >= 50 and ah >= 50 then
+		w, h, cut = aw, ah, vs.Y - ah
+	end
+	local s = Layout.scaleFor(w, h)
 	scale.Scale = s
-	local dw = vs.X / s
-	root.Size = UDim2.fromOffset(dw, vs.Y / s)
+	local dw = w / s
+	root.Size = UDim2.fromOffset(dw, h / s)
 	local e = Layout.EDGE
-	friendsBtn.Position = UDim2.fromOffset(dw - e, e)
-	panel.Position = UDim2.fromOffset(dw - e, e + 52)
+	local top = e + Layout.topPad(cut) / s
+	friendsBtn.Position = UDim2.fromOffset(dw - e, top)
+	panel.Position = UDim2.fromOffset(dw - e, top + 52)
 	panel.Size = UDim2.fromOffset(math.min(300, dw - 2 * e), 260)
-	msg.Position = UDim2.fromOffset(dw - e, e + 52 + (panel.Visible and 268 or 0))
+	msg.Position = UDim2.fromOffset(dw - e, top + 52 + (panel.Visible and 268 or 0))
 	msg.Size = UDim2.fromOffset(math.min(300, dw - 2 * e), 44)
 end
 applyLayout()
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(applyLayout)
 if workspace.CurrentCamera then
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(applyLayout)
 end
@@ -104,7 +124,7 @@ local function render(parties)
 	for i, p in ipairs(parties) do
 		local row = make("Frame", { Size = UDim2.new(1, -4, 0, 56), BackgroundColor3 = COL.panel, LayoutOrder = i }, list)
 		corner(row, 10)
-		make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 5), Size = UDim2.new(1, -118, 0, 24), Font = FONT, TextSize = 15, TextColor3 = COL.text, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = "🏠 " .. tostring(p.hostName) }, row)
+		make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 5), Size = UDim2.new(1, -118, 0, 24), Font = FONT, TextSize = 15, TextColor3 = COL.text, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = tostring(p.hostName) }, row)
 		make("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 29), Size = UDim2.new(1, -118, 0, 20), Font = FONT, TextSize = 12, TextColor3 = COL.muted, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = tostring(math.max(0, p.size - p.count)) .. " place(s) libre(s) · " .. tostring(p.count) .. "/" .. tostring(p.size) }, row)
 		-- polish : cible tactile de 44 px (était 34), texte court et contrasté (sombre sur vert)
 		local join = make("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(104, 44), BackgroundColor3 = COL.green, Font = FONT, TextSize = 14, TextColor3 = COL.dark, AutoButtonColor = true, Text = "Rejoindre" }, row)
@@ -227,7 +247,7 @@ task.spawn(function()
 
 		local caption = make("TextLabel", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0.93, 0), Size = UDim2.new(0.92, 0, 0, 40), BackgroundTransparency = 1, Font = FONT, TextSize = 20, TextColor3 = COL.yellow, TextWrapped = true, Text = "", Active = false }, cine)
 		make("UITextSizeConstraint", { MinTextSize = 11, MaxTextSize = 18 }, caption)
-		local skipBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -12), Size = UDim2.fromOffset(120, 44), BackgroundColor3 = COL.yellow, Text = "Passer ▶", Font = FONT, TextSize = 15, TextColor3 = Color3.fromRGB(43, 34, 0) }, cine)
+		local skipBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -12), Size = UDim2.fromOffset(120, 44), BackgroundColor3 = COL.yellow, Text = "Passer ›", Font = FONT, TextSize = 15, TextColor3 = Color3.fromRGB(43, 34, 0) }, cine)
 		corner(skipBtn, 10)
 		local lastShot = 0
 		local host = {
@@ -345,7 +365,7 @@ task.spawn(function()
 			end
 			return false
 		end
-		toast("👉 Marche dans le cercle SOLO (rayon jaune) pour jouer.", "info")
+		toast("Marche dans le cercle SOLO (rayon jaune) pour jouer.", "info")
 		local beam = Instance.new("Beam")
 		beam.Name = "HubGuideBeam"
 		beam.Width0, beam.Width1 = 0.6, 0.6

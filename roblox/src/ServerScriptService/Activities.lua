@@ -451,26 +451,105 @@ function Activities.start(ctx)
 		return R.incubatorPos(D, G, (i - 1) % #G.bases + 1)
 	end
 
+	-- Retour Studio (refonte v3, « Couveuse ? ») : objet lisible DEVANT la base, à droite de la route : socle, dôme de verre, anneau chauffant
+	-- (orange et lumineux quand un œuf couve, gris sinon), planchette en bois « Couveuse » tournée vers la route, étiquette avec ligne d'état,
+	-- jauge d'avancement et pastille verte « prêt » (le client les anime : ActivitiesUi). Invite en un appui (texte selon l'état : R.incView).
 	local function incModel(i)
 		local x, z = incPos(i)
 		if not x then
 			return
 		end
+		local b = G.bases[(i - 1) % #G.bases + 1]
 		local y = G.groundY(x, z)
 		local m = Instance.new("Model")
 		m.Name = "Incubator" .. i
 		local cf = CFrame.new(x, y, z)
-		local base = part({ Name = "Base", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.4, 5, 5), CFrame = cf * CFrame.new(0, 0.7, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(150, 156, 170), Material = Enum.Material.Metal, CanCollide = true }, m)
-		part({ Name = "Heat", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 4.4, 4.4), CFrame = cf * CFrame.new(0, 1.5, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(255, 140, 60), Material = Enum.Material.Neon }, m)
-		local egg = part({ Name = "Egg", Shape = Enum.PartType.Ball, Size = Vector3.new(2, 2.5, 2), CFrame = cf * CFrame.new(0, 2.9, 0), Color = Color3.fromRGB(240, 236, 220), Material = Enum.Material.SmoothPlastic, Transparency = 1 }, m)
-		part({ Name = "Dome", Shape = Enum.PartType.Ball, Size = Vector3.new(4.2, 4.2, 4.2), CFrame = cf * CFrame.new(0, 2.6, 0), Color = Color3.fromRGB(200, 230, 255), Material = Enum.Material.Glass, Transparency = 0.6 }, m)
+		local tx, tz = b and b.fz or 0, b and -b.fx or 1 -- vers la route (= -droite du repère de la base tourné vers la place)
+		local base = part({ Name = "Base", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.4, 6, 6), CFrame = cf * CFrame.new(0, 0.7, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(150, 120, 90), Material = Enum.Material.WoodPlanks, CanCollide = true }, m)
+		local heat = part({ Name = "Heat", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 5, 5), CFrame = cf * CFrame.new(0, 1.55, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(120, 120, 128), Material = Enum.Material.SmoothPlastic }, m)
+		local lamp = Instance.new("PointLight")
+		lamp.Name = "Lamp"
+		lamp.Color = Color3.fromRGB(255, 170, 90)
+		lamp.Range, lamp.Brightness, lamp.Shadows, lamp.Enabled = 10, 1.2, false, false
+		lamp.Parent = heat
+		local egg = part({ Name = "Egg", Shape = Enum.PartType.Ball, Size = Vector3.new(2.2, 2.8, 2.2), CFrame = cf * CFrame.new(0, 3.1, 0), Color = Color3.fromRGB(240, 236, 220), Material = Enum.Material.SmoothPlastic, Transparency = 1 }, m)
+		part({ Name = "Dome", Shape = Enum.PartType.Ball, Size = Vector3.new(4.8, 4.8, 4.8), CFrame = cf * CFrame.new(0, 2.9, 0), Color = Color3.fromRGB(200, 230, 255), Material = Enum.Material.Glass, Transparency = 0.6 }, m)
+		-- planchette « Couveuse » derrière l'objet (côté opposé à la route), lisible des deux côtés
+		local bx, bz = x - tx * 3.6, z - tz * 3.6
+		part({ Name = "SignPost", Size = Vector3.new(0.4, 4.2, 0.4), Position = Vector3.new(bx, y + 2.1, bz), Color = Color3.fromRGB(96, 66, 40), Material = Enum.Material.Wood }, m)
+		local plank = part({ Name = "SignPlank", Size = Vector3.new(4.4, 1.3, 0.3), CFrame = CFrame.lookAt(Vector3.new(bx, y + 4.4, bz), Vector3.new(bx + tx, y + 4.4, bz + tz)), Color = Color3.fromRGB(120, 84, 52), Material = Enum.Material.WoodPlanks }, m)
+		for _, face in ipairs({ "Front", "Back" }) do
+			local sg = Instance.new("SurfaceGui")
+			sg.Name = "Plank" .. face
+			sg.Face = Enum.NormalId[face]
+			sg.LightInfluence = 0
+			local t = Instance.new("TextLabel")
+			t.BackgroundTransparency = 0
+			t.BackgroundColor3 = Color3.fromRGB(96, 66, 40)
+			t.BorderSizePixel = 0
+			t.Size = UDim2.fromScale(1, 1)
+			t.Font = Enum.Font.GothamBlack
+			t.TextScaled = true
+			t.TextColor3 = Color3.fromRGB(255, 228, 160)
+			t.Text = D.INCUBATOR.name
+			local tc = Instance.new("UITextSizeConstraint")
+			tc.MinTextSize, tc.MaxTextSize = 14, 80
+			tc.Parent = t
+			t.Parent = sg
+			sg.Parent = plank
+		end
 		m.PrimaryPart = base
-		local g = label(base, D.INCUBATOR.emoji .. " " .. D.INCUBATOR.name, "", 70)
-		g.StudsOffset = Vector3.new(0, 6, 0)
-		local pp = prompt(base, "Couver", D.INCUBATOR.name, "inc", 0.5, 9)
+		local g = label(base, D.INCUBATOR.emoji .. " " .. D.INCUBATOR.name, "", 60)
+		g.StudsOffset = Vector3.new(0, 7, 0)
+		g.Size = UDim2.fromOffset(220, 78)
+		local title, sub = g:FindFirstChild("Title"), g:FindFirstChild("Sub")
+		if title and sub then
+			title.Size = UDim2.new(1, 0, 0.42, 0)
+			sub.Position, sub.Size = UDim2.fromScale(0, 0.42), UDim2.new(1, 0, 0.34, 0)
+		end
+		-- jauge d'avancement (cachée quand la couveuse est vide ou sans durée connue) et pastille verte « prêt »
+		local bar = Instance.new("Frame")
+		bar.Name = "Bar"
+		bar.AnchorPoint = Vector2.new(0.5, 0)
+		bar.Position = UDim2.new(0.5, 0, 0.8, 0)
+		bar.Size = UDim2.new(0.7, 0, 0.14, 0)
+		bar.BackgroundColor3 = Color3.fromRGB(40, 34, 30)
+		bar.BackgroundTransparency = 0.2
+		bar.BorderSizePixel = 0
+		bar.Visible = false
+		local bc = Instance.new("UICorner")
+		bc.CornerRadius = UDim.new(1, 0)
+		bc.Parent = bar
+		local fill = Instance.new("Frame")
+		fill.Name = "Fill"
+		fill.Size = UDim2.fromScale(0, 1)
+		fill.BackgroundColor3 = Color3.fromRGB(255, 170, 70)
+		fill.BorderSizePixel = 0
+		local fc = Instance.new("UICorner")
+		fc.CornerRadius = UDim.new(1, 0)
+		fc.Parent = fill
+		fill.Parent = bar
+		bar.Parent = g
+		local badge = Instance.new("TextLabel")
+		badge.Name = "Badge"
+		badge.AnchorPoint = Vector2.new(1, 0)
+		badge.Position = UDim2.new(1, -4, 0, 0)
+		badge.Size = UDim2.fromOffset(26, 26)
+		badge.BackgroundColor3 = Color3.fromRGB(70, 200, 90)
+		badge.BorderSizePixel = 0
+		badge.Font = Enum.Font.GothamBlack
+		badge.TextSize = 18
+		badge.TextColor3 = Color3.new(1, 1, 1)
+		badge.Text = "!"
+		badge.Visible = false
+		local kc = Instance.new("UICorner")
+		kc.CornerRadius = UDim.new(1, 0)
+		kc.Parent = badge
+		badge.Parent = g
+		local pp = prompt(base, D.INCUBATOR.actPut, D.INCUBATOR.name, "inc", 0, 9)
 		pp:SetAttribute("ActBase", i)
 		m.Parent = folder
-		st.incModels[i] = { model = m, base = base, egg = egg, sub = g:FindFirstChild("Sub"), prompt = pp, key = nil } -- key : dernière R.incKey écrite
+		st.incModels[i] = { model = m, base = base, egg = egg, heat = heat, lamp = lamp, bar = bar, fill = fill, badge = badge, sub = sub, prompt = pp, key = nil } -- key : dernière R.incKey écrite
 	end
 
 	local function plotIndex(s)
@@ -502,7 +581,10 @@ function Activities.start(ctx)
 			-- Audit perf (même principe que Shared/EggTimer) : le CLIENT (ActivitiesUi) calcule la ligne d'état à partir de ces attributs, à l'heure
 			-- du serveur ; le serveur n'écrit les attributs qu'à leur changement et le Text qu'au changement de R.incKey (repli à la minute).
 			local state = not owner and "free" or (inc and "egg" or "empty")
-			local tier, ends = inc and inc.t or nil, inc and inc.ends or nil
+			if state == "empty" and not R.unlocked(D, owner.data.played) then
+				state = "locked" -- refonte v3 : activités pas encore débloquées (20 min de jeu) : dit clairement pourquoi l'invite refuse
+			end
+			local tier, ends, dur = inc and inc.t or nil, inc and inc.ends or nil, inc and inc.dur or nil
 			if im.base:GetAttribute("IncState") ~= state then
 				im.base:SetAttribute("IncState", state)
 			end
@@ -511,6 +593,9 @@ function Activities.start(ctx)
 			end
 			if im.base:GetAttribute("IncEnds") ~= ends then
 				im.base:SetAttribute("IncEnds", ends)
+			end
+			if im.base:GetAttribute("IncDur") ~= dur then
+				im.base:SetAttribute("IncDur", dur)
 			end
 			local key = R.incKey(state, tier, ends, now)
 			if im.sub and key and im.key ~= key then
@@ -522,9 +607,20 @@ function Activities.start(ctx)
 					end
 				end
 			end
-			local action = (inc and now >= inc.ends) and "Récupérer" or "Couver"
-			if im.prompt.ActionText ~= action then
-				im.prompt.ActionText = action
+			-- vue de l'objet (R.incView, pur) : écrite seulement quand elle change (phase) ; la jauge est animée par le client (ActivitiesUi)
+			local v = R.incView(D, state, ends, now, dur)
+			if v and im.phase ~= v.phase then
+				im.phase = v.phase
+				im.prompt.ActionText = v.action
+				im.heat.Color = v.heat and Color3.fromRGB(255, 140, 60) or Color3.fromRGB(120, 120, 128)
+				im.heat.Material = v.heat and Enum.Material.Neon or Enum.Material.SmoothPlastic
+				im.lamp.Enabled = v.heat
+				im.badge.Visible = v.badge
+				im.bar.Visible = v.frac ~= nil and v.phase ~= "empty"
+				im.fill.BackgroundColor3 = v.phase == "ready" and Color3.fromRGB(70, 200, 90) or Color3.fromRGB(255, 170, 70)
+				if v.frac then
+					im.fill.Size = UDim2.fromScale(v.frac, 1)
+				end
 			end
 		end)
 	end
@@ -567,7 +663,7 @@ function Activities.start(ctx)
 			end
 			local sl = d.slots[pick]
 			local newLeft = R.incubateLeft(D, left)
-			a.inc = { t = sl.t, ends = now + newLeft, og = sl.og, fx = sl.fx, nst = sl.nst, rv = sl.rv, rvAt = sl.rvAt }
+			a.inc = { t = sl.t, ends = now + newLeft, dur = math.max(1, newLeft), og = sl.og, fx = sl.fx, nst = sl.nst, rv = sl.rv, rvAt = sl.rvAt } -- dur : jauge de la couveuse
 			a.cv = a.cv + 1
 			d.slots[pick] = false
 			ctx.refreshPad(s, pick)
@@ -687,6 +783,21 @@ function Activities.start(ctx)
 
 	---------------------------------------------------------------- Boucle (1 s)
 	local seen = {} -- [player] = true : arrivée traitée (récompense de boss en attente)
+	-- Refonte v3 (« Couveuse ? ») : aide COURTE la première fois que le propriétaire passe près de SA couveuse (mémorisée dans d.act.hlp : une
+	-- seule fois par joueur, même après reconnexion).
+	st.incHelp = function(s)
+		local a = act(s)
+		local i = plotIndex(s)
+		if a.hlp or not i or not R.unlocked(D, s.data.played) then -- pas avant le déblocage des activités (rien à y faire avant)
+			return
+		end
+		local x, z = incPos(i)
+		local root = ctx.getRoot(s.player)
+		if x and root and flatDist(root, x, z) <= D.INCUBATOR.helpRange then
+			a.hlp = true
+			ctx.notify(s.player, D.INCUBATOR.help, "claim", "oeuf_r1")
+		end
+	end
 	function api.step(now)
 		stepBoss(now)
 		for i in pairs(st.incModels) do
@@ -694,6 +805,7 @@ function Activities.start(ctx)
 		end
 		for p, s in pairs(sessions) do
 			if p.Parent then
+				pcall(st.incHelp, s)
 				if not seen[p] then
 					seen[p] = true
 					act(s)

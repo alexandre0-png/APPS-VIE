@@ -88,10 +88,12 @@ local function reselect()
 	for _, egg in ipairs(CollectionService:GetTagged("EggAura")) do
 		if egg:IsA("BasePart") and egg.Name ~= "FlyEgg" and egg:IsDescendantOf(workspace) then
 			local tier = egg:GetAttribute("Tier")
-			if type(tier) == "number" then
+			-- lot taille 2 : œuf PORTÉ (attribut Carried) : halo discret seulement à partir de Rare (EggAura.carriedHalo), jamais de bulle
+			local carried = egg:GetAttribute("Carried") == true
+			if type(tier) == "number" and (not carried or tier >= EggAura.cfg(Config).carried.minTier) then
 				local key = stableKey(egg)
 				local pos = egg.Position
-				items[#items + 1] = { key = key, x = pos.X, y = pos.Y, z = pos.Z, tier = tier, protect = protectOf(egg) }
+				items[#items + 1] = { key = key, x = pos.X, y = pos.Y, z = pos.Z, tier = tier, protect = (not carried) and protectOf(egg) or nil, carried = carried }
 				byKey[key] = egg
 			end
 		end
@@ -100,7 +102,9 @@ local function reselect()
 	eggs = byKey
 	for _, it in ipairs(sel.halos) do
 		if not styles[it.key] or styles[it.key].tier ~= it.tier then
-			styles[it.key] = EggAura.halo(Config, it.tier)
+			local egg = byKey[it.key]
+			local s = egg and egg.Size
+			styles[it.key] = (it.carried and s and EggAura.carriedHalo(Config, it.tier, math.max(s.X, s.Y, s.Z))) or EggAura.halo(Config, it.tier)
 			phases[it.key] = (it.key * 1.7) % (2 * math.pi)
 		end
 	end
@@ -143,10 +147,10 @@ local function place(t)
 		if egg and egg.Parent and st then
 			if due(egg, key, cp) then
 				local s = egg.Size
-				local d = EggAura.diameter(Config, st.tier, math.max(s.X, s.Y, s.Z), "halo")
+				local d = st.carried and st.diameter or EggAura.diameter(Config, st.tier, math.max(s.X, s.Y, s.Z), "halo")
 				h.Size = Vector3.new(d, d, d)
 				h.CFrame = egg.CFrame
-				h.Transparency = EggAura.alpha(st, t, phases[key])
+				h.Transparency = st.carried and EggAura.carriedAlpha(Config, st, t, phases[key]) or EggAura.alpha(st, t, phases[key])
 			elseif not egg.Anchored then
 				h.CFrame = egg.CFrame
 			end

@@ -995,7 +995,7 @@ Config.Assets = {
 	textures = {
 		grass = { id = 122917279401510, tile = 8, targets = { { name = "Ground", faces = { "Top" } } } },
 		-- REFONTE (lot 2) : cibles renommées (A.6) : RiverNorth, BrookMill, BrookWillow, LakeMill, LakeWillow, Fountain, CastleMoat
-		water = { id = 72897294450066, tile = 10, transparency = 0.2, targets = { { name = "RiverNorth", faces = { "Top" } }, { name = "BrookMill", faces = { "Top" } }, { name = "BrookWillow", faces = { "Top" } }, { name = "LakeMill", faces = { "Top" } }, { name = "LakeWillow", faces = { "Top" } }, { name = "CastleMoat", faces = { "Top" } } } },
+		water = { id = 72897294450066, tile = 10, transparency = 0.2, targets = { { name = "RiverNorth", faces = { "Top" } }, { name = "BrookMill", faces = { "Top" } }, { name = "BrookWillow", faces = { "Top" } }, { name = "LakeMill", faces = { "Top" } }, { name = "LakeWillow", faces = { "Top" } }, { name = "FallBrook", faces = { "Top" } }, { name = "FallPool", faces = { "Top" } } } },
 		castleFloor = { id = 90865253086689, tile = 8, targets = { { prefix = "CastleFloor", faces = { "Top" } } } },
 		castleStone = { id = 87480813124386, tile = 6, targets = { { name = "CastleWall", faces = { "Left", "Right" } }, { name = "CourtWall", faces = { "Left", "Right" } } } },
 		wood = { id = 136082705365776, tile = 4, targets = { { name = "BridgePlank", faces = { "Top" } } } },
@@ -1017,6 +1017,7 @@ Config.Assets = {
 	groveBudgetParts = 800, -- lot modèles texturés : bosquets (grove_*, clairière, lisière) posés d'un bloc, coût MESURÉ, budget SÉPARÉ (DecorData pool « groves »)
 	decorOff = {}, -- { famille = true } désactive une famille de DecorData (ex. { hub_dome = true })
 	reliefBudgetParts = 700, -- falaises, cascades, îlots Blender : budget séparé, posé après la carte
+	reliefRow = false, -- PASSE 2 MONDE : la crête de falaises Blender au nord (posée en partie au-dessus du vide, cascades sans rivière) n'est plus posée
 	-- Arbres Blender (6 variantes) : hauteur cible de chacun (studs) ; variante choisie selon la zone (Placement.treeVariant), échelle ±15 %, rotation libre.
 	treeHeights = { tree_oak_a = 10, tree_oak_b = 10, tree_birch = 10, tree_pine = 11, tree_sakura = 10, tree_round = 8 },
 	treeScaleJitter = 0.15,
@@ -1044,7 +1045,7 @@ Config.Assets = {
 	guardHeights = { dog = 2.5, wolf = 3, bear = 5, knight = 4.5 }, -- hauteur en studs (= targetHeights)
 	propsMaxParts = { tree = 40, fir = 40, rock = 25, bush = 20, hut = 120, fence = 20, bridge = 30, fountain = 150, nest = 15 },
 	-- Nombre d'exemplaires posés sur la carte de la partie et hauteur en studs (le pont est mis à l'échelle sur sa longueur).
-	propsPlan = { tree = 12, fir = 5, rock = 10, bush = 10, hut = 3, fence = 12, bridge = 4 }, -- lot modèles texturés : 18 -> 12 arbres et 10 -> 5 sapins isolés, remplacés par des bosquets (groveBudgetParts)
+	propsPlan = { tree = 12, fir = 5, rock = 10, bush = 10, hut = 3, fence = 0, bridge = 4 }, -- PASSE 2 MONDE : fence = 0 (les lignes de barrières dans les domaines doublaient les haies et chevauchaient meules et tombes) -- lot modèles texturés : 18 -> 12 arbres et 10 -> 5 sapins isolés, remplacés par des bosquets (groveBudgetParts)
 	propsHeight = { tree = 12, fir = 14, rock = 3.5, bush = 2.5, hut = 11, fence = 3, bridge = 1.5, fountain = 7, nest = 1.2 },
 	bridgeLength = 18,
 	propsBudgetParts = 2600, -- pire cas (exemplaires x plafond de Parts) à ne jamais dépasser ; le placement s'arrête aussi au compte réel
@@ -1278,19 +1279,25 @@ Config.PET_HEIGHT_CAP = {
 	["Baleine des étoiles"] = 3.2, ["Dragon squelette"] = 3.2, ["Minotaure"] = 3.2, ["Yéti"] = 3.2, ["Cerbère"] = 3.2, ["Manticore"] = 3.2,
 }
 -- LOT TAILLE (retour Studio « pets beaucoup trop grands ») : plafonds ABSOLUS par contexte, en studs, joueur R15 = 5. Source unique :
---   base   : pets posés (maison, Parc des pets, salon du Château) : 2,7 (Commun, 54 %) -> 3,4 (Mythique et au-delà, 68 %), jamais > 3,5 (70 %) ;
---   world  : tout pet visible dans le monde (suiveur, forme 2 comprise) : 2,7 (Commun) -> 4 (80 %, Mythique et au-delà) ;
---   follower : suiveur = followerK x la hauteur posée, puis plafond `world`.
+--   base   : pets posés (maison, Parc des pets, salon du Château) : 2,5 (Commun, 50 %) -> 3,4 (Mythique et au-delà, 68 %), jamais > 3,5 (70 %) ;
+--   world  : pet posé ailleurs dans le monde (zone, enclos, galerie) : mêmes plafonds que « base » (lot taille 2 : avant 2,7 -> 4) ;
+--   follower : suiveur = followerK x la hauteur posée, puis plafond 2,0 (Commun, 40 %) -> 3,0 (60 %, Mythique et au-delà) (lot taille 2 : avant 2,7 -> 4).
+-- LOT TAILLE 2 (retour Studio « animaux trop gros », grenouille géante) : LARGEUR / PROFONDEUR (plus grande arête horizontale) <= spanK (1,3) x le
+-- plafond de hauteur du contexte (Config.petSpanCeiling) : la hauteur seule ne suffit pas pour les pets plats et larges (tortue, grenouille, éléphant).
 -- Combat, éclosion et vitrines (ViewportFrame, cadrés par leur caméra) gardent leurs propres règles (BattleLayout, Hatch3DPlan).
-Config.PET_CEILING = { player = 5, low = 2.7, high = 3.4, highTier = 6, baseMax = 3.5, worldHigh = 4, followerK = 0.45 }
+Config.PET_CEILING = { player = 5, low = 2.5, high = 3.4, highTier = 6, baseMax = 3.5, followerLow = 2, followerHigh = 3, followerK = 0.45, spanK = 1.3 }
 function Config.petCeiling(ctx, tier)
 	local C = Config.PET_CEILING
 	local t = (type(tier) == "number" and tier == tier) and tier or 1
 	local k = math.min(math.max((t - 1) / math.max(C.highTier - 1, 1), 0), 1)
-	if ctx == "world" or ctx == "follower" then
-		return C.low + (C.worldHigh - C.low) * k
+	if ctx == "follower" then
+		return C.followerLow + (C.followerHigh - C.followerLow) * k
 	end
 	return math.min(C.low + (C.high - C.low) * k, C.baseMax)
+end
+-- LOT TAILLE 2 : plafond de LARGEUR / PROFONDEUR (studs) d'un pet dans un contexte = spanK x plafond de hauteur. Pur, testé.
+function Config.petSpanCeiling(ctx, tier)
+	return Config.PET_CEILING.spanK * Config.petCeiling(ctx, tier)
 end
 
 function Config.petHeightCap(petIdx, tier)
@@ -1298,7 +1305,7 @@ function Config.petHeightCap(petIdx, tier)
 	local def = type(petIdx) == "number" and Config.PETS[petIdx] or nil
 	local c = def and Config.PET_HEIGHT_CAP[def.name] or H.petHard
 	local t = tier or (def and def.tier) or nil
-	if t then -- lot taille : plafond de la rareté (Commun 2,7 ... Mythique et au-delà 3,4)
+	if t then -- lot taille : plafond de la rareté (Commun 2,5 ... Mythique et au-delà 3,4)
 		c = math.min(c, Config.petCeiling("base", t))
 	end
 	return math.min(c, H.petHard)
@@ -1355,6 +1362,16 @@ function Config.petHeight(ctx, petIdx, sizeScale, form)
 		h = h * Config.PET_CEILING.followerK
 	end
 	return math.min(h, Config.petCeiling(ctx, tier))
+end
+
+-- LOT TAILLE 2 : diagnostic Studio (ServerScriptService/DebugTaille, jamais hors Studio) : UNE ligne par pet suiveur chargé, pour les maxLines premiers,
+-- « [Taille] <espèce> h=<hauteur> l=<largeur> ctx=<contexte> » (attributs WorldHeight / WorldSpan / SizeCtx posés par Builder). enabled = false : muet.
+Config.SIZE_DIAG = { enabled = true, maxLines = 6 }
+function Config.sizeDiagLine(species, h, span, ctx)
+	local function num(v)
+		return (type(v) == "number" and v == v) and string.format("%.2f", v) or "?"
+	end
+	return string.format("[Taille] %s h=%s l=%s ctx=%s", tostring(species or "?"), num(h), num(span), tostring(ctx or "?"))
 end
 
 -- Protection de l'œuf de rareté `tier` : Commun = nid à barrière, Rare/Épique = dôme de verre, Légendaire = cage, Mythique/Cosmique = cristaux.
@@ -1600,7 +1617,7 @@ end
 
 ---------------------------------------------------------------- Bannière de zone et promesse d'accueil
 Config.ZONE_BANNERS = {
-	arena = { title = "LA PLACE DU MARCHÉ", sub = "Le Grand Œuf, la halle et les portails", color = Color3.fromRGB(255, 210, 63) },
+	arena = { title = "LA PLACE DU MARCHÉ", sub = "Le Grand Œuf, la halle et les routes du royaume", color = Color3.fromRGB(255, 210, 63) },
 	gus = { title = "DOMAINE DE GUS", sub = "La ferme dorée : œufs communs et rares", color = Color3.fromRGB(255, 190, 70) },
 	mara = { title = "DOMAINE DE MARA", sub = "Les bois ensorcelés : œufs rares à légendaires", color = Color3.fromRGB(190, 120, 255) },
 	zed = { title = "CITADELLE DE ZED", sub = "La lave et l'obsidienne : œufs mythiques et cosmiques", color = Color3.fromRGB(255, 100, 60) },
@@ -1894,7 +1911,7 @@ Config.LORE = "Il y a longtemps, la Grande Couvée donnait vie à tout le royaum
 -- dérivée (bases orientées, chemins, eau, murs de rivière, portails, accessibilité) est calculée par le module pur MapGeo. Config.Map ne garde que
 -- les réglages qui ne sont pas de la géométrie (budgets, streaming, ambiances) : c'est l'alias conservé pour le code et les tests qui le lisent.
 Config.Map = {
-	groundSize = 660, -- côté du plus grand axe du sol d'herbe (Map2.backdrop 520 x 660 : zone jouable 344 x 490 + décor de fond, REFONTE V3)
+	groundSize = 760, -- côté du plus grand axe du sol d'herbe (Map2.backdrop 520 x 760 : zone jouable 344 x 490 + lisière de collines basses, PASSE 2 MONDE)
 	ambienceRadius = 62, -- portée maximale d'une ambiance de territoire (rayon du territoire + 12, plafonné ici)
 	pedestals = true, -- piédestal hexagonal sous chaque emplacement
 	budgetParts = 1200, -- le serveur avertit au démarrage si la carte procédurale dépasse ce nombre de Parts (budget mobile) ; les modèles Blender ont leurs propres budgets
@@ -2001,44 +2018,12 @@ function Config.compass(px, pz, lookX, lookZ, tx, tz)
 	return a, dist
 end
 
--- Voyage rapide (Config.TRAVEL2, plan A.4) : quatre portails sur la rose des portails de la place, un tapis de retour (vers la place) posé près de
--- chaque arrivée, et une arche « Retour à la base » par base sur la place. Attribut Dest d'un prompt : k > 0 = portail k ; 0 = retour à la place ;
--- -i = arche de la base i (seul son propriétaire l'utilise). Le serveur valide tout (voir Main.fastTravel).
--- REFONTE V3 : les pads forment une rose sur la moitié nord de la place (rayon portalHub.r, angles entre les routes) ; l'arche « Retour à la base i »
--- enjambe la route de la base i juste à la sortie de la place (on passe dessous en suivant la route). Positions dérivées, jamais recopiées.
-function Config.portalPad(k)
-	local h, pl = Config.Map2.portalHub, Config.Map2.plaza
-	local a = math.rad(h.angles[k] or 0)
-	return pl.x + math.cos(a) * h.r, pl.z + math.sin(a) * h.r
-end
-function Config.homeArch(i)
-	local M = Config.Map2
-	local b, pl = M.bases[i], M.plaza
-	if not b then
-		return pl.x, pl.z
-	end
-	local dx, dz = b.x - pl.x, b.z - pl.z
-	local d = math.sqrt(dx * dx + dz * dz)
-	local r = pl.r + 6
-	return pl.x + dx / d * r, pl.z + dz / d * r
-end
--- Point d'arrivée d'une destination de voyage : 0 = la place (près de la rose des portails), k = arrivée du portail k.
-function Config.travelDest(dest)
+-- Retour Studio (refonte v3, « enlève les voyages rapides ») : plus de portails, de tapis de retour ni d'arches de base sur la place. Tout se rejoint
+-- à pied par les routes ; seul reste le bouton « Retour à ma base » du menu Plus (Main : actions.toBase, Config.HOME_RETURN) et le retour au hub.
+-- Cible de la boussole : 0 = la place (point sûr Map2.plazaArrival) ; i = entrée du premier territoire du rival i.
+function Config.compassPoint(dest)
 	if dest == 0 then
 		return Config.Map2.plazaArrival.x, Config.Map2.plazaArrival.z
-	end
-	local p = Config.TRAVEL2.portals[dest]
-	return p.to[1], p.to[2]
-end
--- Portail k débloqué au chapitre `chaptersDone` ?
-function Config.portalUnlocked(chaptersDone, k)
-	local p = Config.TRAVEL2.portals[k]
-	return p ~= nil and (chaptersDone or 0) >= (p.chapter or 0)
-end
--- Cible de la boussole : 0 = la place ; i = entrée du premier territoire du rival i (compatibilité : ancien nom conservé).
-function Config.travelPoint(dest)
-	if dest == 0 then
-		return Config.travelDest(0)
 	end
 	return Config.territoryEntry(Config.rivalTerritories(dest)[1].key)
 end
@@ -2257,8 +2242,8 @@ Config.Culling = { enabled = true, cullAt = 170, showAt = 140, interval = 1, bat
 -- near = 90 couvre la vue de jeu normale (caméra à ~15-40 studs du personnage) ; far = 220 dépasse cullAt (170 du bord d'un domaine : déjà masqué au-delà).
 Config.AnimLod = { near = 90, far = 220, every = 4 }
 
--- Diagnostic des modèles Blender : petit « Blender N/M » en bas à gauche (hub et partie) et rapport complet par F4, affichés SEULEMENT en Studio ou avec DEBUG_LOG = true
--- (AssetReportUi.shouldShow + DebugLog.enabled) : les vrais joueurs ne voient jamais l'étiquette, même avec AssetReport = true.
+-- Diagnostic des modèles Blender : rapport imprimé dans l'Output SEULEMENT en Studio ou avec DEBUG_LOG = true (AssetReportUi.shouldPrint +
+-- DebugLog.enabled). Refonte v3 : plus aucune étiquette « Blender N/M » à l'écran (hub et partie, même en Studio).
 -- A9 : forceHatch = rareté (1 à 10) imposée à CHAQUE éclosion, pour voir les 10 animations et les espèces Secret / Exclusif / Divin dans Studio
 -- (acceptation du lot 10, test 3 du lot 11). DÉSACTIVÉ par défaut (false) et SANS EFFET en production : le serveur ne le lit qu'avec
 -- RunService:IsStudio() (Config.debugForceTier). Avec lui, toutes les fenêtres d'espèces d'événement sont ouvertes (A5) pour tester l'Exclusif.
@@ -2484,7 +2469,7 @@ end
 -- centre (vide, seul le carrousel bas au milieu), les 5 bases en demi-cercle au SUD (rayon 124 : 7,8 s de marche), les pôles du jeu de base au NORD
 -- à moins de 10 s (marché et sécurité, Grand Œuf, piste et arène, enclos sauvage, champs de Gus), puis la rivière du Nord et, au-delà, les zones
 -- avancées groupées (bois de Mara, château de Zed, lac du Moulin). Un seul langage de chemins : pierre claire, routes 10 de large, sentiers 6.
--- Toutes les positions dérivées (entrées, arches, portails, pierres runiques, Mère Poule, halle) sont calculées depuis ces valeurs.
+-- Toutes les positions dérivées (entrées, pierres runiques, Mère Poule, halle) sont calculées depuis ces valeurs.
 do
 	local function polar(deg, d)
 		return math.floor(d * math.cos(math.rad(deg)) * 10 + 0.5) / 10, math.floor(d * math.sin(math.rad(deg)) * 10 + 0.5) / 10
@@ -2500,14 +2485,13 @@ do
 	local ex, ez = polar(-68, 86) -- Grand Œuf (énigme de la Mère Poule)
 	local court = { x = 80, z = -259 } -- cour de Zed (= Config.TERR.zed) : le château entier en dérive
 	Config.Map2 = {
-		bounds = { x0 = -172, x1 = 172, z0 = -318, z1 = 172 }, backdrop = { w = 520, d = 660 }, pathHalf = 5, minorHalf = 3,
+		bounds = { x0 = -172, x1 = 172, z0 = -318, z1 = 172 }, backdrop = { w = 520, d = 760 }, pathHalf = 5, minorHalf = 3,
 		plaza = { x = 0, z = 0, r = 38 }, market = { x = mx, z = mz, r = 30 }, hall = { x = hx, z = hz, r = 13, h = 20 },
 		belt = { x0 = -14, x1 = 14, z = 0, width = 28, height = 2, bin = { x = 0, z = 0 } }, -- emprise centrale réservée (carrousel d'œufs) : obstacle du décor
 		stalls = {}, -- REFONTE V3 : plus d'étals décoratifs (les vendeurs du marché les remplacent)
 		kiosk = { x = mx, z = mz, r = 12 }, -- lot 8B : kiosque au centre du marché (Kiosk.lua) ; r = rayon d'exclusion du décor, ambiance kiosk_ambience à 30 studs
 		security = { x = mx - 16.5, z = mz + 9.5, r = 9 }, -- REFONTE V3 : comptoir des protections (5 postes d'achat) sur le bord sud-ouest du marché (plus devant la maison)
 		track = { x = 62, z = -16, w = 30, d = 14 }, -- « Piste d'entraînement » (clé `train`) : entre la place et l'arène
-		portalHub = { r = 29, angles = { -21, -66, -137, -162 } }, -- rose des portails : pads sur la moitié nord de la place, entre les routes
 		bigEgg = { x = ex, z = ez, r = 20, h = 16 }, hen = { x = ex - 18, z = ez - 8 },
 		runeStones = { { x = ex, z = ez - 14, dir = "N" }, { x = ex + 14, z = ez, dir = "E" }, { x = ex, z = ez + 14, dir = "S" }, { x = ex - 14, z = ez, dir = "O" } },
 		bases = bases,
@@ -2515,22 +2499,35 @@ do
 		castle = { keep = { x = court.x + 35, z = court.z - 35 }, court = court, h = 10, x0 = court.x - 50, x1 = court.x + 62, z0 = court.z - 52, z1 = court.z + 35, door = { x = court.x + 35, z = court.z - 15 } },
 		arena = { x = 118, z = -105, r = 42, sand = 28, entry = { x = 86.6, z = -77.1 } }, -- entrée = bord tourné vers la place
 		lakes = { { name = "LakeMill", x = -145, z = -250, r = 16, shore = 4 } },
+		-- PASSE 2 MONDE : la rivière du Nord traverse TOUTE la carte (Scenery prolonge jusqu'au bord du sol chaque extrémité posée sur une borne) ; le
+		-- ruisseau de la cascade (FallBrook) relie le bassin au pied de la cascade du château à la rivière (plus de douve rectangulaire qui s'arrêtait net).
 		rivers = {
 			{ name = "RiverNorth", width = 14, pts = { { -172, -200 }, { 172, -200 } } },
+			{ name = "FallBrook", width = 5, pts = { { court.x + 55, court.z + 38 }, { court.x + 55, -200 } } },
 		},
+		fallPool = { x = court.x + 55, z = court.z + 39, r = 5 }, -- bassin rond au pied de la cascade (source du ruisseau)
 		waterfall = { x = court.x + 55, z = court.z + 32, h = 10 },
-		bridges = { { name = "Castle", x = court.x - 50, z = court.z + 52, axis = "NS", w = 12, len = 30, stone = true }, { name = "North", x = -50, z = -200, axis = "NS", w = 6, len = 28 } },
+		bridges = { { name = "Castle", x = court.x - 50, z = court.z + 52, axis = "NS", w = 12, len = 30, stone = true }, { name = "North", x = -50, z = -200, axis = "NS", w = 6, len = 30 } }, -- PASSE 2 MONDE : 28 -> 30, le sentier du lac part du bout nord (-215), hors des berges
 		forests = { { x0 = -172, x1 = -162, z0 = -205, z1 = -45, max = 12 }, { x0 = -172, x1 = 20, z0 = -318, z1 = -309, max = 12 }, { x0 = 162, x1 = 172, z0 = -195, z1 = -45, max = 10 }, { x0 = -172, x1 = 172, z0 = 163, z1 = 172, max = 16 } },
 		groves = { { x = -150, z = 128 }, { x = 150, z = 128 } }, groveRadius = 10, groveTrees = 5,
 		hills = { { x = -150, z = -298, h = 8, r = 18 }, { x = -160, z = 158, h = 4, r = 12 } },
+		-- PASSE 2 MONDE (« soucis grosse pierre ») : plus de dômes gris de 150 studs ; une LISIÈRE de collines basses (calottes d'herbe de 12 à 16 studs,
+		-- 90 à 100 de large, qui se recouvrent : des croupes allongées) HORS de la zone jouable, au pied à au moins 2 studs des bornes. Dérivée ici, ajoutée
+		-- à `hills` (MapGeo.groundY les connaît). Aucune n'approche une zone jouable à moins de son rayon.
+		ridgeRows = {
+			{ axis = "x", at = -366, from = -250, to = 250, step = 62, r = 46, h = 16 }, -- nord, derrière Mara et le château
+			{ axis = "x", at = 222, from = -190, to = 190, step = 64, r = 46, h = 12 }, -- sud, derrière les bases
+			{ axis = "z", at = -222, from = -320, to = 200, step = 64, r = 46, h = 14 }, -- ouest
+			{ axis = "z", at = 222, from = -320, to = 200, step = 64, r = 46, h = 14 }, -- est
+		},
 		baseSizeMax = 72, -- emprise maximale d'une base (niveau 8)
 		basePlatform = 52, spawnForward = 20, -- plateforme actuelle d'une base (52 x 52) ; le spawn est 20 studs devant son centre, côté place
-		plazaArrival = { x = 0, z = -20 }, -- arrivée des pads de retour : sur la place, au nord du carrousel
+		plazaArrival = { x = 0, z = -20 }, -- point sûr de la place (au nord du carrousel) : repli de SpawnGuard, cible « place » de la boussole
 		bridgeHalfGap = 3, -- demi-largeur minimale du passage laissé dans le mur invisible de la rivière du Nord à un pont (sinon demi-largeur du pont)
 		wallHeight = 40, -- murs invisibles (bornes) : plus hauts que les collines (on ne les enjambe jamais)
 		riverWall = false, -- VAGUE 1 : pas de mur invisible sur la ligne médiane de la rivière du Nord : elle se passe à gué
 		docks = { { lake = 1, x = -136, z = -246, len = 9, w = 4 } }, -- ponton (avance vers le centre du lac)
-		cabin = { x = -118, z = -232, w = 10, d = 8 }, -- cabane du pêcheur (lac du Moulin)
+		cabin = { x = -112, z = -211, w = 10, d = 8, door = "north" }, -- cabane du pêcheur (lac du Moulin). PASSE 2 MONDE : posée au bout du sentier MillLake, porte face au sentier (avant : à 14 studs du bout du sentier, porte côté lac)
 		procTrees = 24, -- arbres procéduraux des forêts de bordure (2 Parts chacun ; les bosquets en ajoutent groveTrees chacun)
 		-- Chemins : routes (paved, demi-largeur pathHalf) et sentiers (minor, minorHalf), MÊME matériau. Polylignes (x, z). Les routes partent du centre
 		-- de la place (cachées sous son dallage) ; chaque sentier s'arrête à l'entrée de sa zone (jamais dedans).
@@ -2544,12 +2541,12 @@ do
 			{ name = "North", kind = "paved", pts = { { 0, 0 }, { 0, -172 } } }, -- grande allée du nord : enclos, Gus Nord, rivière
 			{ name = "Arena", kind = "paved", pts = { { 0, 0 }, { 86.6, -77.1 } } }, -- jusqu'à l'entrée de l'arène
 			{ name = "Castle", kind = "paved", pts = { { 0, -172 }, { court.x - 50, court.z + 67 } } }, -- jusqu'au pied du Pont du Château
-			{ name = "Court", kind = "paved", y = 10, pts = { { court.x - 50, court.z + 33 }, { court.x - 33, court.z + 33 } } }, -- sur le plateau : du pont vers la herse, hors du territoire
+			{ name = "Court", kind = "paved", y = 10, pts = { { court.x - 50, court.z + 33 }, { court.x - 28, court.z + 33 } } }, -- sur le plateau : du pont jusqu'au pied de la herse (passe 2 : avant, s'arrêtait 8 studs avant), hors du territoire
 			{ name = "Mara", kind = "paved", pts = { { 0, -172 }, { -50, -186 } } }, -- jusqu'au pont de bois du Nord (le bois de Mara est juste au-delà)
 			{ name = "Wild", kind = "minor", pts = { { 0, -124.8 }, { -26.8, -124.8 } } }, -- enclos sauvage
 			{ name = "GusB", kind = "minor", pts = { { 0, -117.9 }, { 35.4, -117.9 } } }, -- champs de Gus (nord)
 			{ name = "GusA", kind = "minor", pts = { { -69.5, -82.2 }, { -99.3, -83.5 } } }, -- champs de Gus (ouest), depuis le marché
-			{ name = "MillLake", kind = "minor", pts = { { -50, -214 }, { -110, -218 } } }, -- du pont du Nord à la cabane du lac
+			{ name = "MillLake", kind = "minor", pts = { { -50, -215 }, { -110, -218 } } }, -- du pont du Nord à la porte de la cabane du lac (passe 2 : la cabane est venue au bout du sentier ; départ à -215 : à distance des berges)
 			{ name = "B1B2", kind = "minor", pts = { { bases[1].x, bases[1].z }, { bases[2].x, bases[2].z } } }, -- voisins
 			{ name = "B2B3", kind = "minor", pts = { { bases[2].x, bases[2].z }, { bases[3].x, bases[3].z } } },
 			{ name = "B3B4", kind = "minor", pts = { { bases[3].x, bases[3].z }, { bases[4].x, bases[4].z } } },
@@ -2557,6 +2554,37 @@ do
 		},
 		neighbors = { { 1, 2, "B1B2" }, { 2, 3, "B2B3" }, { 3, 4, "B3B4" }, { 4, 5, "B4B5" } }, -- bases voisines et sentier qui les relie
 	}
+	-- PASSE 2 MONDE : calottes de la lisière (Map2.ridgeRows) ajoutées aux collines, marquées `ridge` (décor de fond hors des bornes)
+	local hills = Config.Map2.hills
+	for ri, row in ipairs(Config.Map2.ridgeRows) do
+		local k = 0
+		local v = row.from
+		while v <= row.to + 1e-6 do
+			local wob = (k % 2 == 0) and 0 or 5 -- crête légèrement ondulée (pas d'alignement au cordeau)
+			local hh = row.h - ((k + ri) % 3) * 2
+			local valley = false -- une rivière qui sort par un bord passe dans un VALLON : aucune calotte sur son passage
+			for _, rv in ipairs(Config.Map2.rivers) do
+				for _, e in ipairs({ rv.pts[1], rv.pts[#rv.pts] }) do
+					local B = Config.Map2.bounds
+					if row.axis == "z" and (e[1] - (B.x0 + B.x1) / 2) * row.at > 0 and math.abs(math.abs(e[1]) - (B.x1 - B.x0) / 2) < 0.5 and math.abs(v - e[2]) < row.r + 8 then
+						valley = true
+					end
+				end
+			end
+			if valley then
+				hh = 0
+			end
+			if hh <= 0 then
+				-- vallon : pas de calotte
+			elseif row.axis == "x" then
+				hills[#hills + 1] = { x = v, z = row.at + (row.at < 0 and -wob or wob), h = hh, r = row.r, ridge = true }
+			else
+				hills[#hills + 1] = { x = row.at + (row.at < 0 and -wob or wob), z = v, h = hh, r = row.r, ridge = true }
+			end
+			k = k + 1
+			v = v + row.step
+		end
+	end
 end
 -- REFONTE V3 : UN SEUL langage de sol pour la place, le marché, les routes et les sentiers : même matériau, même couleur sur toutes les faces (aucune
 -- texture de dessus), dessus à `top` au-dessus de l'herbe (ras du sol, cahier des références §5 : 0,05 à 0,2), deux largeurs (Map2.pathHalf,
@@ -2629,7 +2657,7 @@ Config.GRAPHICS = {
 		pathPaletteDirt = { { 150, 118, 80 }, { 140, 110, 76 }, { 160, 128, 90 } },
 		edgePalette = { { 84, 150, 76 }, { 104, 170, 88 }, { 96, 156, 70 }, { 88, 158, 84 } },
 		tuftPalette = { { 70, 140, 66 }, { 84, 156, 72 }, { 62, 128, 62 } },
-		flowerPalette = { { 255, 120, 154 }, { 255, 210, 63 }, { 255, 255, 255 }, { 255, 170, 90 }, { 190, 150, 240 } },
+		flowerPalette = { { 255, 120, 154 }, { 255, 210, 63 }, { 250, 232, 150 }, { 255, 170, 90 }, { 190, 150, 240 } }, -- PASSE 2 MONDE : plus de fleurs blanc pur (points blancs isolés)
 	},
 	trees = {
 		minSameDist = 40, -- distance minimale (studs) entre deux arbres Blender de MÊME style (modèle et classe de taille)
@@ -2674,6 +2702,18 @@ Config.CAROUSEL = { x = 0, z = 0, ringR = 8, platformR = 12.5, degPerSec = 16, r
 Config.WELCOME = { delay = 20, maxHatched = 5 }
 -- Portage : vitesse selon la rareté de l'œuf porté (produit pour plusieurs œufs, plancher 0,70).
 Config.CARRY = { weight = { 1, 1, 1, 0.95, 0.9, 0.85, 0.8, 0.78, 0.78, 0.75 }, floor = 0.7, beamTier = 5, beamRange = 120 }
+-- LOT TAILLE 2 (retour Studio : l'œuf porté masquait la vue) : œuf porté de `height` studs (coque ; modèle entier <= maxH x maxW), tenu `gap` studs
+-- au-dessus du HAUT de la tête, œufs suivants empilés tous les `stack` studs ; sans tête : `rootToHeadTop` studs au-dessus du centre du HumanoidRootPart.
+-- Aucune PointLight, aucun détail procédural, halo, orbite ni particule sur l'œuf porté (halo discret côté client : EggAura.carriedHalo).
+Config.CARRY.egg = { height = 1.1, maxH = 1.4, maxW = 1.3, gap = 0.3, stack = 1.2, rootToHeadTop = 2.2 }
+-- Décalage vertical (studs) du centre du i-ème œuf porté au-dessus du centre de la tête (headSizeY = hauteur de la tête), ou du centre du
+-- HumanoidRootPart si headSizeY est nil. Pur, testé.
+function Config.carryOffset(i, headSizeY)
+	local E = Config.CARRY.egg
+	local n = (type(i) == "number" and i == i and i >= 1) and math.floor(i) or 1
+	local top = (type(headSizeY) == "number" and headSizeY == headSizeY and headSizeY > 0) and headSizeY / 2 or E.rootToHeadTop
+	return top + E.gap + E.height / 2 + (n - 1) * E.stack
+end
 Config.NEWBIE = { minutes = 15, untilLevel = 3 }
 -- Réglages de gardien d'un territoire : le rival (Config.RIVALS) complété par les valeurs propres du territoire (Config.TERR.speed / view / hit), source
 -- unique de Main (vitesses, vue, ouïe, coup). Gus (aucune valeur propre) garde celles de son rival : clément, inchangé.
@@ -2726,12 +2766,10 @@ function Config.isNewbie(playedSeconds, baseLevel, off)
 	end
 	return (playedSeconds or 0) < Config.NEWBIE.minutes * 60 and (baseLevel or 1) < Config.NEWBIE.untilLevel
 end
--- A.4 Voyage rapide (remplace Config.TRAVEL au lot 2).
-Config.TRAVEL2 = {
-	cooldown = 4, combatLock = 4, maxDistance = 10, blockWhileCarrying = true,
-	portals = { { name = "Arène", to = { 80, -62 }, back = { 71, -55 }, chapter = 0 }, { name = "Pont du Château", to = { 40, -186 }, back = { 50, -184 }, chapter = 6 },
-		{ name = "Lac du Moulin", to = { -122, -219 }, back = { -130, -214 }, chapter = 0 }, { name = "Champs de Gus", to = { -92, -72 }, back = { -84, -66 }, chapter = 0 } }, -- REFONTE V3 : le lac des Saules n'existe plus
-}
+-- Retour Studio (refonte v3) : les voyages rapides (Config.TRAVEL2 : portails, tapis, arches) sont retirés. Reste UN bouton « Retour à ma base »
+-- (menu Plus -> action serveur toBase) : délai entre deux retours, refusé en combat (coup reçu depuis moins de combatLock s, duel), au château,
+-- au salon, étourdi, ou avec un œuf porté (on ne téléporte jamais un œuf : on le rapporte à pied).
+Config.HOME_RETURN = { cooldown = 20, combatLock = 4, blockWhileCarrying = true }
 -- E.3 Vol à distance « Corbeau chipeur ».
 Config.REMOTE_STEAL = { tokenMax = 5, dailyMax = 3, maxTier = 5, flightSeconds = 8, victimCooldown = 1200, postStealShield = 300, compensationRatio = 0.5, levelGap = 1, minEggSecondsLeft = 10, minPlayMinutes = 30, victimMinMinutes = 15, launchCooldown = 10,
 	minAccountAgeDays = 3, reStealSeconds = 1200, compensationCapTier = 3, victimFailCooldown = 180, logQueueMax = 60, logBatch = 20, logTries = 3,
@@ -3515,8 +3553,8 @@ Config.ENV_ANIM = {
 		leaves = { amp = 0.022, w = 1.1, maxSize = 30 }, flag = { amp = 0.16, w = 4.2, maxSize = 12 }, cloth = { amp = 0.02, w = 1.6, maxSize = 14 },
 	},
 	water = {
-		names = { RiverNorth = true, BrookMill = true, BrookWillow = true, LakeMill = true, LakeWillow = true, CastleMoat = true, Fountain = true, Waterfall = true },
-		surfaceY = 0.95, fountainY = 1.3, footClear = 1.4, -- surface de l'eau ; pieds plus hauts que surface + footClear = hors de l'eau (pont, rive)
+		names = { RiverNorth = true, FallBrook = true, FallPool = true, BrookMill = true, BrookWillow = true, LakeMill = true, LakeWillow = true, CastleMoat = true, Fountain = true, Waterfall = true },
+		surfaceY = 0.2, fountainY = 1.3, footClear = 1.4, -- surface de l'eau ; pieds plus hauts que surface + footClear = hors de l'eau (pont, rive)
 		scroll = 1.2, lakeScroll = 0.35, flowSign = 1, -- vitesse de défilement (studs/s) ; flowSign = -1 inverse le sens si Studio montre un courant à l'envers
 		reflAmp = 0.04, reflW = 0.6, -- variation de reflet autour de la valeur d'origine (0,12)
 		wakeSpeed = 9, wakeInterval = 0.35, ringLife = 1.2, ringSize = { 2, 7 }, splashRing = { 3, 10 }, splashCount = 14,

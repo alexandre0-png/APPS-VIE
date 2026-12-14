@@ -123,7 +123,9 @@ end
 -- Habille l'œuf `p` avec une copie du modèle Roblox de sa rareté : la Part reste la racine (tags, prompts, soudure au joueur, animations),
 -- elle devient invisible et le modèle y est soudé par des Weld enfants des parts du modèle (pas de Weld direct sur l'œuf : l'animation de
 -- course cherche le Weld du joueur). Retourne true si le modèle est en place ; en cas d'erreur, tout est défait (apparence par défaut).
-local function dressEgg(p, tier)
+-- LOT TAILLE 2 : `opts` facultatif = { height = hauteur de coque, maxSize = { w, h } } (œuf porté : Builder.carryEgg) ; la borne est alors mesurée sur la
+-- boîte ALIGNÉE SUR LE MONDE (Assets.alignPivot + worldBox : jamais la profondeur prise pour la hauteur).
+local function dressEgg(p, tier, opts)
 	local clone = eggAssets and eggAssets.cloneEgg(tier)
 	if not clone then
 		return false
@@ -133,13 +135,23 @@ local function dressEgg(p, tier)
 			error("pas un Model")
 		end
 		-- lot 9 : échelle d'après la pièce `Coque` (couronne, auréole et ailes dépassent), repli sur le modèle entier
-		local fitted, why = AssetsMod.fitByPart(clone, Config.Assets.eggShellPart or "Coque", Config.eggHeight(tier))
+		local fitted, why = AssetsMod.fitByPart(clone, Config.Assets.eggShellPart or "Coque", (opts and opts.height) or Config.eggHeight(tier))
 		if not fitted then
 			error(why)
 		end
 		-- plafond relatif à l'emplacement et au joueur : un modèle très large ou trop haut est ramené à la borne (jamais d'œuf géant)
-		local ext = clone:GetExtentsSize()
-		local f = Config.fitScale({ X = ext.X, Y = ext.Y, Z = ext.Z }, Config.eggMaxSize())
+		local ext
+		if opts then
+			AssetsMod.alignPivot(clone)
+			local bx, by, bz = AssetsMod.worldBox(clone)
+			if type(by) ~= "number" then
+				error("mesure")
+			end
+			ext = { X = bx, Y = by, Z = bz }
+		else
+			ext = clone:GetExtentsSize()
+		end
+		local f = Config.fitScale({ X = ext.X, Y = ext.Y, Z = ext.Z }, (opts and opts.maxSize) or Config.eggMaxSize())
 		if f < 1 then
 			clone:ScaleTo(clone:GetScale() * f)
 		end
@@ -430,6 +442,45 @@ function Builder.egg(tier, anchored)
 	return p
 end
 
+-- LOT TAILLE 2 (retour Studio : l'œuf porté, ~1,3 x le torse avec une grande bulle, masquait la vue) : œuf PORTÉ au-dessus de la tête. Coque de
+-- Config.CARRY.egg.height (1,1 stud), modèle entier <= maxW x maxH ; AUCUNE PointLight, aucun détail procédural, halo, orbite ni particule (le client
+-- pose un halo discret à partir de Rare : EggAura.carriedHalo). Attributs Tier et Carried ; tag EggAura. Non ancrée (soudée au joueur par l'appelant).
+function Builder.carryEgg(tier)
+	local E = Config.CARRY.egg
+	local look = Config.EggFx.Enabled and Config.eggLook(tier) or nil
+	local c = Config.TIERS[tier].color
+	local p = Instance.new("Part")
+	p.Name = "Egg"
+	p.Size = Vector3.new(E.height * 0.75, E.height, E.height * 0.75)
+	if look then
+		p.Color = look.color
+		p.Material = Enum.Material[look.material]
+	else
+		p.Color = Color3.fromRGB(255, 244, 222):Lerp(c, 0.35)
+		p.Material = Enum.Material.SmoothPlastic
+	end
+	p.Anchored = false
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.Massless = true
+	p.CastShadow = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p:SetAttribute("Tier", tier)
+	p:SetAttribute("Carried", true)
+	CollectionService:AddTag(p, "EggAura")
+	local m = Instance.new("SpecialMesh")
+	m.MeshType = Enum.MeshType.Sphere
+	m.Parent = p
+	if dressEgg(p, tier, { height = E.height, maxSize = { w = E.maxW, h = E.maxH } }) then
+		m:Destroy()
+	elseif look and look.glass then
+		p.Transparency = look.glass
+	end
+	return p
+end
+
 ---------------------------------------------------------------- Pet (modèle 3D en Parts)
 -- Retourne (modèle, hauteur de levage). Le modèle regarde vers -Z.
 -- Habille un pet avec le modèle Blender de Config.Assets.pets si disponible (même contrat que le pet procédural : Model, PrimaryPart, hauteur de
@@ -582,11 +633,18 @@ function Builder.mutateModel(model, mut)
 end
 
 -- LOT TAILLE : hauteur RÉELLE à l'écran (boîte alignée sur le monde), posée en attribut « WorldHeight » (diagnostic Studio : Explorer > attributs).
+-- LOT TAILLE 2 : aussi « WorldSpan » (plus grande arête horizontale, largeur / profondeur) pour les pets plats.
 local function stampHeight(model)
 	pcall(function()
-		local _, y = AssetsMod.worldBox(model)
+		local x, y, z = AssetsMod.worldBox(model)
 		if type(y) == "number" then
 			model:SetAttribute("WorldHeight", math.floor(y * 100 + 0.5) / 100)
+		end
+		if type(x) == "number" and type(z) == "number" then
+			model:SetAttribute("WorldSpan", math.floor(math.max(x, z) * 100 + 0.5) / 100)
+		end
+		if model:GetAttribute("SizeCtx") == nil then
+			model:SetAttribute("SizeCtx", "base") -- contexte d'échelle (Config.petCeiling) ; Builder.follower le remplace par « follower »
 		end
 	end)
 end
@@ -597,6 +655,7 @@ function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 	local mut = Config.MUTS[mutIdx]
 	local custom, customLift, customLabel = customPet(petIdx, size)
 	if custom then
+		custom:SetAttribute("PetName", def.name) -- lot taille 2 : nom lisible pour le diagnostic Studio (DebugTaille)
 		custom:SetAttribute("Tier", def.tier)
 		-- lot 20 : espèce pour la famille d'animation (PetAnimWorld : déplacement Run / Fly / Swim, gigues d'Idle) ; nom du modèle v2, sinon nom français
 		local B = Config.BESTIARY
@@ -756,6 +815,7 @@ function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 	model:SetAttribute("Height", lift)
 	CollectionService:AddTag(model, "PetFace") -- visage animé côté client (clignement, regard, bouche)
 	model:SetAttribute("Tier", def.tier) -- états des pets (capacité des raretés élevées)
+	model:SetAttribute("PetName", def.name) -- lot taille 2 : diagnostic Studio (DebugTaille)
 	-- LOT TAILLE : le pet procédural (corps + oreilles longues, antennes, auréole, tentacules : 2 à 3,8 R de haut) est MESURÉ et ramené sous le plafond
 	-- absolu de sa rareté (Config.petHeightCap) : avant, aucune mesure (Colossal à grandes oreilles et échelle d'espèce 1,3 : jusqu'à ~7,5 studs).
 	local labelY = 2.3 * R + 1.5
@@ -1037,10 +1097,10 @@ function Builder.dressCastle(assets)
 	return n
 end
 
--- VAGUE 1 : contrôle serveur de sécurité après la pose : toute étiquette (BillboardGui), tout drapeau ou panneau des voyages rapides, de l'arène,
+-- VAGUE 1 : contrôle serveur de sécurité après la pose : toute étiquette (BillboardGui), tout drapeau ou panneau de l'arène,
 -- des territoires et du décor dont la hauteur MONDIALE est sous le sol local + 1 est relevé au-dessus du sol (MapGeo.raiseAbove, pur et testé).
 -- Étiquette : adornee.Position.Y + StudsOffsetWorldSpace.Y ; pièce : haut de la pièce. Retourne le nombre de corrections (journalisées).
-Builder.SAFETY_NAMES = { TravelPad = true, TravelArch = true, ArenaSign = true, Sign = true, Flag = true, DifficultySign = true, DifficultyBoard = true, KeepFlag = true, DecorFlag = true }
+Builder.SAFETY_NAMES = { ArenaSign = true, ArenaBoard = true, Sign = true, Flag = true, DifficultySign = true, DifficultyBoard = true, KeepFlag = true, DecorFlag = true }
 function Builder.groundSafety(root)
 	local fixed = 0
 	pcall(function()
@@ -1059,11 +1119,8 @@ function Builder.groundSafety(root)
 				end
 			elseif d:IsA("BasePart") and Builder.SAFETY_NAMES[d.Name] then
 				local top = d.Position.Y + d.Size.Y / 2
-				if d.Name == "TravelPad" then
-					top = d.Position.Y + 0.15 -- cylindre couché : épaisseur 0,3
-				end
 				local gy = G.groundY(d.Position.X, d.Position.Z)
-				local _, dy = MapGeoMod.raiseAbove(top, gy, d.Name == "TravelPad" and 0.3 or 1)
+				local _, dy = MapGeoMod.raiseAbove(top, gy, 1)
 				if dy > 0 then
 					d.CFrame = d.CFrame + Vector3.new(0, dy, 0)
 					fixed = fixed + 1
@@ -2254,6 +2311,16 @@ function Builder.dressDecor(assets)
 		end
 		decorHandle = DecorMod.build(world, MapGeoMod.new(Config), Config, { assets = assets, placement = PlacementMod.new(Config), root = world, warn = warn, occupied = occupied, collide = collide })
 		Builder.decorColliderCounts = decorHandle.colliders
+		pcall(function() -- PASSE 2 MONDE : touffes et fleurs du sol vivant restées SOUS un rocher du décor : retirées (chevauchement)
+			local gg = world:FindFirstChild("GraphicsGround")
+			if gg then
+				for _, d in ipairs(gg:GetChildren()) do
+					if (d.Name == "GfxTuft" or d.Name == "GfxFlower") and d:IsA("BasePart") and GraphicsMod.underSolid(decorHandle.items, d.Position.X, d.Position.Z, 1.5) then
+						d:Destroy()
+					end
+				end
+			end
+		end)
 		Builder.groundSafety(world) -- VAGUE 1 : étiquettes du décor (panneaux des chemins, arène) jamais sous le sol
 		for _, l in ipairs(decorHandle.lines or {}) do
 			DebugLog.print(l)
@@ -2308,7 +2375,7 @@ function Builder.dressRelief(assets)
 			end
 			return false
 		end
-		if not cost("cliff_a") then
+		if not cost("cliff_a") or Config.Assets.reliefRow == false then -- PASSE 2 MONDE : crête de falaises retirée (roche grise au bord du vide) ; lisière de collines (Scenery.relief)
 			return
 		end
 		local zRow = B.z0 - 22 -- crête au nord, dans le décor de fond (au-delà de la borne nord de la zone jouable)
@@ -2896,7 +2963,7 @@ local function liftFolder(folder, dy)
 	end
 end
 
--- Retourne { plots, nests, treadmill, guards, treadmillContains, fastTravel, partCount, ... }
+-- Retourne { plots, nests, treadmill, guards, treadmillContains, partCount, ... }
 -- REFONTE (lot 2) : carte Config.Map2 (700 x 500) : place du marché au centre, 5 bases tournées vers la place, territoires de Config.TERR,
 -- château sur plateau au nord-est, arène au sud-ouest, lacs, rivières en polylignes. Géométrie dérivée : MapGeo.
 function Builder.build()
@@ -2935,7 +3002,6 @@ function Builder.build()
 		local savedYield = PlacementMod.yield -- la carte se construit d'un bloc (pas de pause) : le serveur n'est prêt qu'après
 		PlacementMod.yield = nil
 		local okF, forest = pcall(P.forest)
-		PlacementMod.yield = savedYield
 		if Config.GRAPHICS.enabled and okF and forest then -- lot graphismes : forme, taille et teinte de chaque arbre procédural (mêmes Parts qu'avant)
 			local okS, styles, stats = pcall(GraphicsMod.styleForest, Config, forest)
 			if okS then
@@ -2943,6 +3009,11 @@ function Builder.build()
 				Builder.forestStyleStats = stats
 			end
 		end
+		local okPl, planT = pcall(P.plan) -- PASSE 2 MONDE : les thèmes des domaines évitent les cabanes du plan (Scenery : h.planItems)
+		if okPl and planT then
+			sceneryHelpers.planItems = planT.items
+		end
+		PlacementMod.yield = savedYield
 		return Scenery.relief(sceneryHelpers, world, Config, okF and forest or {})
 	end)
 	deco("plaza", function()
@@ -2965,8 +3036,17 @@ function Builder.build()
 		local y0 = G.groundY(t.x, t.z)
 		local nestRival = riv and t.rival or 1 -- enclos sauvage : rattaché au domaine de Gus (toujours ouvert), poids propres (Config.TERR.wild)
 		local color = riv and riv.color or Color3.fromRGB(200, 170, 110)
+		local hedged = false
 		if riv then
-			part({ Name = "Disc", Size = Vector3.new(0.2, t.r * 2, t.r * 2), CFrame = CFrame.new(t.x, 0.12, t.z) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = color:Lerp(Color3.fromRGB(70, 55, 40), 0.55), Material = Enum.Material.Ground, Transparency = 0.35, CanCollide = false, CanQuery = false }, folder)
+			-- PASSE 2 MONDE : plus de disque teinté aux couleurs du rival (orange, rouge) ; une haie basse (Scenery.enclosure) borde le domaine
+			local _ = color
+			local okE, nE = pcall(Scenery.enclosure, sceneryHelpers, t, folder, Config, G)
+			hedged = okE and (nE or 0) > 0
+			if okE then
+				sceneryParts += nE or 0
+			else
+				logWarn("Builder", "haie du territoire " .. t.key .. " : " .. tostring(nE))
+			end
 			local ex, ez = t.entry.x, t.entry.z
 			torch(Vector3.new(ex - 4, 0, ez), folder)
 			torch(Vector3.new(ex + 4, 0, ez), folder)
@@ -2992,11 +3072,26 @@ function Builder.build()
 			if zone and zone.chapter > 0 then
 				-- Barrière du territoire verrouillé. Elle est solide pour tous ; le client la rend traversable (localement) dès que le
 				-- joueur a réussi le chapitre requis. Le serveur refuse de toute façon tout vol dans une zone verrouillée.
-				local gate = part({ Name = "ZoneGate", Size = Vector3.new(12, t.r * 2 + 2, t.r * 2 + 2), CFrame = CFrame.new(t.x, 6, t.z) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(255, 70, 90), Material = Enum.Material.Neon, Transparency = 0.6 }, folder)
+				-- PASSE 2 MONDE : plus de grand cylindre rouge néon translucide autour du domaine ; la barrière solide est INVISIBLE (attribut Steady :
+				-- le client ne la fait plus pulser) et ce qu'on voit est la haie basse et, à l'entrée, un portail de bois fermé (Scenery.enclosure).
+				-- Sans haie (citadelle de Zed : le plateau et ses remparts la bordent), la barrière reste à peine visible, gris pierre (jamais un mur invisible).
+				local gateT = hedged and 1 or 0.85
+				local gate = part({ Name = "ZoneGate", Size = Vector3.new(12, t.r * 2 + 2, t.r * 2 + 2), CFrame = CFrame.new(t.x, 6, t.z) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = hedged and Color3.fromRGB(96, 70, 46) or Color3.fromRGB(150, 146, 136), Material = Enum.Material.SmoothPlastic, Transparency = gateT, CastShadow = false }, folder)
 				gate:SetAttribute("Rival", t.rival)
 				gate:SetAttribute("Chapter", zone.chapter)
+				gate:SetAttribute("Steady", true)
+				gate:SetAttribute("BaseT", gateT)
 				CollectionService:AddTag(gate, "ZoneGate")
-				sign(gate, "🔒 " .. zone.name .. "\nHistoire : chapitre " .. zone.chapter, Color3.fromRGB(255, 210, 210), 10, 300)
+				sign(gate, "🔒 " .. zone.name .. "\nHistoire : chapitre " .. zone.chapter, Color3.fromRGB(255, 226, 180), 10, 300)
+				for _, d in ipairs(folder:GetChildren()) do
+					if d.Name == "ZoneGateDoor" and d:IsA("BasePart") then -- vantail du portail de bois : s'efface aussi quand le domaine s'ouvre
+						d:SetAttribute("Rival", t.rival)
+						d:SetAttribute("Chapter", zone.chapter)
+						d:SetAttribute("Steady", true)
+						d:SetAttribute("BaseT", 0)
+						CollectionService:AddTag(d, "ZoneGate")
+					end
+				end
 			end
 		else
 			-- enclos sauvage : clôture basse ouverte au sud, sans gardien
@@ -3188,54 +3283,11 @@ function Builder.build()
 		return Scenery.arena(sceneryHelpers, world, Config)
 	end)
 	deco("secrets", function()
-		return Scenery.secrets(sceneryHelpers, world, Config)
+		return Scenery.secrets(sceneryHelpers, world, Config, G)
 	end)
 
-	-- Voyage rapide (Config.TRAVEL2) : 4 portails sur la rose des portails, un pad de retour vers la place près de chaque arrivée, une arche
-	-- « Retour à la base » par base sur la place (prompt serveur, tag « FastTravel », attribut Dest ; le serveur valide tout)
-	result.fastTravel = {}
-	do
-		local folder = Instance.new("Folder")
-		folder.Name = "FastTravel"
-		folder.Parent = world
-		local function pad(x, z, dest, label, color, arch)
-			local gy = G.groundY(x, z) -- VAGUE 1 : posé sur le sol LOCAL (colline, plateau), plus à une hauteur fixe
-			local p = part({ Name = "TravelPad", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 7, 7), CFrame = CFrame.new(x, gy + 0.55, z) * CFrame.Angles(0, 0, math.pi / 2), Color = color, Material = Enum.Material.SmoothPlastic, Transparency = 0.25, CanCollide = false }, folder)
-			part({ Name = "TravelRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 8.4, 8.4), CFrame = CFrame.new(x, gy + 0.52, z) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(255, 255, 255), Material = Enum.Material.SmoothPlastic, Transparency = 0.5, CanCollide = false }, folder)
-			if arch then -- arche : deux piliers et un linteau (on passe dessous) ; REFONTE V3 : tournée vers le centre de la place (on la traverse en
-				-- suivant la route pour une arche de base, en allant vers le centre pour un portail)
-				local rx, rz = x - M2.plaza.x, z - M2.plaza.z
-				local rl = math.sqrt(rx * rx + rz * rz)
-				local look = rl > 1e-3 and Vector3.new(x - rx / rl, gy, z - rz / rl) or Vector3.new(x, gy, z - 1)
-				local acf = CFrame.lookAt(Vector3.new(x, gy, z), look)
-				for _, sx in ipairs({ -4, 4 }) do
-					part({ Name = "TravelArch", Size = Vector3.new(1, 9, 1), CFrame = acf * CFrame.new(sx, 4.5, 0), Color = color:Lerp(Color3.fromRGB(80, 70, 60), 0.4), Material = Enum.Material.Slate }, folder)
-				end
-				part({ Name = "TravelArch", Size = Vector3.new(9.6, 1.2, 1.2), CFrame = acf * CFrame.new(0, 9.4, 0), Color = color, Material = Enum.Material.Neon, CanCollide = false }, folder)
-			end
-			sign(p, label, color:Lerp(Color3.new(1, 1, 1), 0.4), arch and 11 or 4.5, 190)
-			local pr = Instance.new("ProximityPrompt")
-			pr.ActionText = dest < 0 and "Rentrer à la base" or "Voyage rapide"
-			pr.ObjectText = label
-			pr.HoldDuration = 0.6
-			pr.MaxActivationDistance = 8
-			pr.RequiresLineOfSight = false
-			pr:SetAttribute("Dest", dest)
-			pr.Parent = p
-			CollectionService:AddTag(pr, "FastTravel")
-			result.fastTravel[#result.fastTravel + 1] = { prompt = pr, dest = dest, pos = Vector3.new(x, gy + 0.3, z) }
-		end
-		local cols = { Color3.fromRGB(255, 130, 90), Color3.fromRGB(170, 120, 230), Color3.fromRGB(110, 200, 120), Color3.fromRGB(90, 190, 255) }
-		for k, pt in ipairs(G.portals) do
-			pad(pt.pad.x, pt.pad.z, k, "🌀 " .. pt.name .. (pt.chapter > 0 and ("\n🔒 chapitre " .. pt.chapter) or ""), cols[(k - 1) % #cols + 1], true)
-			pad(pt.back.x, pt.back.z, 0, "🌀 Place du marché", Color3.fromRGB(255, 214, 120), false)
-		end
-		for i, a in ipairs(G.homeArches) do
-			if i <= N then
-				pad(a.x, a.z, -i, "🏠 Retour à la base " .. i, PLOT_COLORS[(i - 1) % #PLOT_COLORS + 1], true)
-			end
-		end
-	end
+	-- Retour Studio (refonte v3) : plus de voyages rapides (portails de la rose, tapis de retour, arches « Retour à la base ») ; tout se rejoint à
+	-- pied par les routes, et le menu Plus garde un bouton « Retour à ma base » (Main : actions.toBase, validé par le serveur).
 
 	-- Pièges des territoires (REFONTE lot 4) : le plan vient de Traps.layout (pur, dérivé de Config.TERR) ; < 40 Parts au total. Le serveur (Main) les anime.
 	result.traps = { layouts = {}, lights = {}, plates = {}, gate = nil, parts = 0 }
@@ -3572,10 +3624,13 @@ function Builder.follower(petIdx, sizeIdx, mutIdx, form)
 	-- RELATIVE (audit modèles) : ScaleTo(0.45) ABSOLU annulait la mise à la taille d'un modèle Blender (échelle posée par fitHeight) : un FBX livré
 	-- 30 studs de haut, ramené à ~1,7 (échelle ~0,06), repassait à 0,45 x 30 = 13,5 studs (pet suiveur géant). Pet procédural : échelle 1, inchangé.
 	model:ScaleTo(model:GetScale() * Config.PET_CEILING.followerK) -- 0,45 x la hauteur posée (lot taille : Config.petHeight « follower »)
-	-- LOT TAILLE : plafond ABSOLU du suiveur (Config.petCeiling « follower » : 2,7 studs Commun -> 4 Mythique et au-delà), boîte alignée sur le monde
+	-- LOT TAILLE : plafond ABSOLU du suiveur (Config.petCeiling « follower » : 2 studs Commun -> 3 Mythique et au-delà, lot taille 2), boîte alignée sur le
+	-- monde ; LOT TAILLE 2 : largeur / profondeur <= Config.petSpanCeiling (1,3 x ce plafond : grenouille, tortue). minFactor 0 : jamais de refus ici.
 	local def = Config.PETS[petIdx]
-	AssetsMod.clampModel(model, { maxHeight = Config.petCeiling("follower", def and def.tier or 1) }, AssetsMod.worldBox)
+	local tierF = def and def.tier or 1
+	AssetsMod.clampModel(model, { maxHeight = Config.petCeiling("follower", tierF), maxSpan = Config.petSpanCeiling("follower", tierF), minFactor = 0 }, AssetsMod.worldBox)
 	stampHeight(model)
+	model:SetAttribute("SizeCtx", "follower") -- diagnostic Studio (DebugTaille.server.lua)
 	if model:GetAttribute("PivotBase") and model.PrimaryPart then
 		pcall(function()
 			model.PrimaryPart.PivotOffset = model.PrimaryPart.PivotOffset * CFrame.new(0, Builder.FOLLOW_LIFT, 0)

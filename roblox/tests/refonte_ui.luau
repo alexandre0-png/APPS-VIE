@@ -150,10 +150,11 @@ return function(env)
 		return #U.MORE_HUB == 2
 	end)())
 	check("Client : rail construit depuis UiStyle.RAIL, R$ ouvre la boutique sur l'onglet Robux en 1 clic, ⚔️ rangé dans la case Combat", has(T.cli, "for _, r in ipairs(L10.UiStyle.RAIL) do") and has(T.cli, "function L15.openRobux()") and has(T.cli, 'panel.tab, panel.card = "robux", nil') and has(T.cli, "function L15.dockArena()"))
-	check("Boutique : onglet « R$ Robux », en-tête doré, état « Bientôt disponible » si une catégorie est vide, protections accessibles", has(T.cli, '{ "robux", "R$ Robux" }') and has(T.cli, "L15.ShopView.ROBUX_HEAD") and V.SOON_TITLE == "Bientôt disponible" and has(T.cli, "L15.ShopView.SOON_TITLE") and has(T.cli, 'title = "Protections de la base", desc = "Clôture, alarme'))
+	-- retour Studio : bandeau doré supprimé (sans fonction), onglet « Robux » en texte seul, protections = carte du filtre Base (tests/retour_studio.luau)
+	check("Boutique : onglet « Robux », état « Bientôt disponible » si une catégorie est vide, protections accessibles", V.TABS[3][1] == "robux" and V.TABS[3][2] == "Robux" and has(T.cli, "shop = L15.ShopView.TABS,") and V.SOON_TITLE == "Bientôt disponible" and has(T.cli, "L15.ShopView.SOON_TITLE") and has(T.cli, "L15.ShopView.PROTECT_CARD"))
 	check("offres spontanées : 10 min de jeu avant la première, une par session (filtre client)", has(T.cli, "L15.OFFER_MIN_PLAY, L15.OFFER_MAX = 600, 1") and has(T.cli, "if os.clock() - joinedAt < L15.OFFER_MIN_PLAY or offerShown >= L15.OFFER_MAX then"))
 	T.prot = fs.readFile("roblox/src/StarterPlayerScripts/ProtectionsUi.client.lua")
-	check("menus cohérents : croix 44 px (menu, protections), titres <= 28 px, fenêtres libérées à la fermeture", has(T.cli, "Size = UDim2.fromOffset(44, 44), BackgroundColor3 = COL.panel, Text = \"✕\"") and has(T.prot, "Size = UDim2.fromOffset(UiStyle.CLOSE, UiStyle.CLOSE)") and U.CLOSE == 44 and has(T.cli, 'L10.UiStyle.releaseModal(player, "panel")') and has(T.prot, 'UiStyle.releaseModal(player, "protections")'))
+	check("menus cohérents : croix 44 px (menu, protections), titres <= 28 px, fenêtres libérées à la fermeture", has(T.cli, "Size = UDim2.fromOffset(44, 44), BackgroundColor3 = COL.panel, Text = \"\"") and has(T.cli, 'Name = "Cross"') and has(T.prot, "Size = UDim2.fromOffset(UiStyle.CLOSE, UiStyle.CLOSE)") and U.CLOSE == 44 and has(T.cli, 'L10.UiStyle.releaseModal(player, "panel")') and has(T.prot, 'UiStyle.releaseModal(player, "protections")'))
 	check("releaseModal : ne libère que la fenêtre encore annoncée", (function()
 		local attrs = {}
 		local pl = { SetAttribute = function(_, k, v)
