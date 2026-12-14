@@ -220,6 +220,19 @@ for _, species in ipairs({ "Giraffe", "Zebra", "Lion", "Rhino", "Hippo", "Crocod
 	local f = SeatPose.fraction(species)
 	check(species .. " : fraction de dos V5 dans [0,45 ; 0,9]", f >= 0.45 and f <= 0.9)
 end
+-- retours 2 (S8) : le manifest mesure le dos (champ back = haut de la piece Corps / hauteur) ; SeatPose le suit a 0,05 pres
+-- (plafond 0,9)
+for id, species in pairs(SPECIES) do
+	local m = man[id]
+	if m then
+		check(id .. " : dos mesure (back) dans le manifest", type(m.back) == "number")
+		if type(m.back) == "number" then
+			local want = math.min(m.back, 0.9)
+			local f = SeatPose.fraction(species)
+			check(string.format("%s : SeatPose %.2f ~ dos mesure %.2f", species, f, want), math.abs(f - want) <= 0.05)
+		end
+	end
+end
 
 -- VariantPalette.apply sur un faux modele : recolore les pieces de la palette, ignore les autres, idempotent
 local function part(name)

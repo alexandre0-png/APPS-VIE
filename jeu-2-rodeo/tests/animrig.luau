@@ -224,11 +224,11 @@ check(
 check("buffle : hauteur de jeu <= 5 (audit V2 : ne plus masquer le chemin)", Assets.AnimalHeight.Buffalo <= 5)
 check("vautour : dimensionne sur l'envergure (hauteur <= 3.5)", Assets.AnimalHeight.Vulture <= 3.5)
 check(
-	"V5 : identifiants des modeles de savane (v4 gardes dans Assets.Legacy)",
-	Assets.Animals.Buffalo == 107430572957931
-		and Assets.Legacy.Buffalo == 101316280094946
-		and Assets.Animals.Lion == 82063978318038
-		and Assets.Legacy.Lion == 119021357725206
+	"v6 (retours 2) : identifiants des modeles de savane (v5 gardes dans Assets.Legacy)",
+	Assets.Animals.Buffalo == 128300570269810
+		and Assets.Legacy.Buffalo == 107430572957931
+		and Assets.Animals.Lion == 117384907379267
+		and Assets.Legacy.Lion == 82063978318038
 		and Assets.Animals.LionAncestral == 81309476923403
 )
 

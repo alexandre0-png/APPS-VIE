@@ -25,14 +25,15 @@ SeatPose.SeatFraction = {
 	Bird = 0.55, -- autruche, pingouins : long cou
 	Flyer = 0.70, -- rapaces : ailes repliees au-dessus du dos
 	-- par espece (prioritaire)
-	-- V5 « animaux de base » : dos MESURE sur les modeles Blender (haut de la piece Corps / hauteur totale,
+	-- V5/v6 « animaux de base » : dos MESURE sur les modeles Blender (haut de la piece Corps / hauteur totale, champ back
+	-- du manifest depuis les retours 2,
 	-- art/out/animaux_base/manifest_animaux_base.json ; verifie par tests/art_animaux_base.luau)
-	Giraffe = 0.51,
-	Zebra = 0.55,
-	Lion = 0.64,
+	Giraffe = 0.57,
+	Zebra = 0.62,
+	Lion = 0.62,
 	Rhino = 0.89,
-	Hippo = 0.9, -- mesure 0,97 (dos presque au sommet), plafonne a 0,9
-	Crocodile = 0.8,
+	Hippo = 0.9, -- v6 : mesure 0,93 (dos presque au sommet), plafonne a 0,9
+	Crocodile = 0.9, -- v6 : mesure 0,92 (plaques du dos), plafonne a 0,9
 	Moose = 0.62,
 	Llama = 0.62,
 	Kirin = 0.62,
@@ -41,9 +42,11 @@ SeatPose.SeatFraction = {
 	Deer = 0.65,
 	Oryx = 0.65,
 	Horse = 0.68,
-	Buffalo = 0.80, -- bosse : le dos est haut, la tete basse
+	Buffalo = 0.9, -- v6 : dos derriere la bosse mesure 0,93, plafonne a 0,9 (tete basse)
+	Gorilla = 0.8, -- v6 : epaules mesurees 0,81
+	Tiger = 0.75, -- v6 : mesure 0,75
 	Elephant = 0.87,
-	Ostrich = 0.6,
+	Ostrich = 0.62,
 	Crane = 0.50,
 	-- V5 « animaux felins » : dos mesure (champ back de art/out/animaux_felins/manifest_animaux_felins.json)
 	Leopard = 0.75,

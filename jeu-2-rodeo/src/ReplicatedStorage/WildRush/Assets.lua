@@ -324,6 +324,26 @@ for species, old in pairs({
 	Assets.Legacy[species] = old
 end
 
+-- Retours de test 2 (S8 « meilleur graphisme des animaux ») : lot « animaux de base » refait en v6 (blender/v5_animaux_base.py :
+-- corps, cous et tetes en loft arrondis, pattes articulees, criniere en touffes ; approuves 2026-12-14,
+-- art/out/animaux_base/ids_animaux_base.json). Affectation par cle : l'id v5 precedent passe dans Assets.Legacy.
+for species, id in pairs({
+	Buffalo = 128300570269810,
+	Zebra = 119993705791746,
+	Elephant = 110681304643512,
+	Giraffe = 115178135464018,
+	Lion = 117384907379267,
+	Gorilla = 89965143783279,
+	Crocodile = 71391932945250,
+	Tiger = 97887503865314,
+	Rhino = 87674748028322,
+	Ostrich = 83114366851926,
+	Hippo = 91919659584350,
+}) do
+	Assets.Legacy[species] = Assets.Animals[species]
+	Assets.Animals[species] = id
+end
+
 -- Hauteur visee (studs) des modeles approuves a l'echelle de jeu (modeles normalises a 1 au depart).
 -- Hauteur TOTALE du modele (boite englobante) ; point de depart historique : RideHeight x 1.14 (Lion 5.6 -> 6.4), avec des
 -- exceptions (buffle, elephant, vautour...). La coherence avec RideHeight passe par le DOS (SeatPose) : RideHeight - dos
