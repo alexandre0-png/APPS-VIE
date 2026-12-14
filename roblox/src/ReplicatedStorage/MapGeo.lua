@@ -180,14 +180,11 @@ function MapGeo.new(Config, fresh)
 		if M.fountain then
 			try(dist(x, z, M.fountain.x, M.fountain.z) - M.fountain.r, "Fountain")
 		end
-		local mo = G.moat
-		local ex = math.max(mo.x0 - x, 0, x - mo.x1)
-		local ez = math.max(mo.z0 - z, 0, z - mo.z1)
-		try(math.sqrt(ex * ex + ez * ez) - ((ex == 0 and ez == 0) and 0.01 or 0), "CastleMoat")
+		if M.fallPool then -- PASSE 2 MONDE : bassin rond au pied de la cascade (remplace la douve rectangulaire)
+			try(dist(x, z, M.fallPool.x, M.fallPool.z) - M.fallPool.r - (withShore and 1.5 or 0), "FallPool")
+		end
 		return best, name
 	end
-	-- Douve décorative : bande de 6 au pied de la falaise sud du château, entre la rivière et le plateau.
-	G.moat = { x0 = M.castle.x0 + 8, x1 = M.castle.x1, z0 = M.castle.z1, z1 = M.castle.z1 + 6 }
 
 	---------------------------------------------------------------- Ponts et murs de la rivière du Nord
 	-- Pont : rivière franchie (la plus proche), point de franchissement sur la rivière, demi-passage dans le mur.

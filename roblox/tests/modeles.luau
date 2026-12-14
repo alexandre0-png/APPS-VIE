@@ -133,8 +133,8 @@ return function(env)
 		end
 	end
 	check("Aucun bosquet ni plante sur un chemin, dans l'eau ou hors de la carte" .. T.placeBad, T.placeBad == "" and T.got > 20)
-	check("Chaque bosquet a ses emplacements (REFONTE V3, carte compacte : 1 mixte, 1 pin, 1 sakura, 1 clairière ; lisière retirée)", #(T.plan.byFam.grove_mixed or {}) == Data.families.grove_mixed.count and #(T.plan.byFam.grove_pine or {}) == Data.families.grove_pine.count
-		and #(T.plan.byFam.grove_sakura or {}) == 1 and #(T.plan.byFam.clearing or {}) == 1 and T.plan.byFam.forest_border == nil and Data.retired.forest_border ~= nil and Data.families.grove_mixed.count >= 1)
+	check("Chaque bosquet a ses emplacements (REFONTE V3, carte compacte : 1 mixte, 1 pin, 1 clairière ; lisière et sakura retirés)", #(T.plan.byFam.grove_mixed or {}) == Data.families.grove_mixed.count and #(T.plan.byFam.grove_pine or {}) == Data.families.grove_pine.count
+		and T.plan.byFam.grove_sakura == nil and Data.retired.grove_sakura ~= nil and #(T.plan.byFam.clearing or {}) == 1 and T.plan.byFam.forest_border == nil and Data.retired.forest_border ~= nil and Data.families.grove_mixed.count >= 1)
 	T.overlap = false
 	for i, a in ipairs(T.plan.slots) do
 		for j, b in ipairs(T.plan.slots) do

@@ -2311,6 +2311,16 @@ function Builder.dressDecor(assets)
 		end
 		decorHandle = DecorMod.build(world, MapGeoMod.new(Config), Config, { assets = assets, placement = PlacementMod.new(Config), root = world, warn = warn, occupied = occupied, collide = collide })
 		Builder.decorColliderCounts = decorHandle.colliders
+		pcall(function() -- PASSE 2 MONDE : touffes et fleurs du sol vivant restées SOUS un rocher du décor : retirées (chevauchement)
+			local gg = world:FindFirstChild("GraphicsGround")
+			if gg then
+				for _, d in ipairs(gg:GetChildren()) do
+					if (d.Name == "GfxTuft" or d.Name == "GfxFlower") and d:IsA("BasePart") and GraphicsMod.underSolid(decorHandle.items, d.Position.X, d.Position.Z, 1.5) then
+						d:Destroy()
+					end
+				end
+			end
+		end)
 		Builder.groundSafety(world) -- VAGUE 1 : étiquettes du décor (panneaux des chemins, arène) jamais sous le sol
 		for _, l in ipairs(decorHandle.lines or {}) do
 			DebugLog.print(l)
@@ -2365,7 +2375,7 @@ function Builder.dressRelief(assets)
 			end
 			return false
 		end
-		if not cost("cliff_a") then
+		if not cost("cliff_a") or Config.Assets.reliefRow == false then -- PASSE 2 MONDE : crête de falaises retirée (roche grise au bord du vide) ; lisière de collines (Scenery.relief)
 			return
 		end
 		local zRow = B.z0 - 22 -- crête au nord, dans le décor de fond (au-delà de la borne nord de la zone jouable)
@@ -2992,7 +3002,6 @@ function Builder.build()
 		local savedYield = PlacementMod.yield -- la carte se construit d'un bloc (pas de pause) : le serveur n'est prêt qu'après
 		PlacementMod.yield = nil
 		local okF, forest = pcall(P.forest)
-		PlacementMod.yield = savedYield
 		if Config.GRAPHICS.enabled and okF and forest then -- lot graphismes : forme, taille et teinte de chaque arbre procédural (mêmes Parts qu'avant)
 			local okS, styles, stats = pcall(GraphicsMod.styleForest, Config, forest)
 			if okS then
@@ -3000,6 +3009,11 @@ function Builder.build()
 				Builder.forestStyleStats = stats
 			end
 		end
+		local okPl, planT = pcall(P.plan) -- PASSE 2 MONDE : les thèmes des domaines évitent les cabanes du plan (Scenery : h.planItems)
+		if okPl and planT then
+			sceneryHelpers.planItems = planT.items
+		end
+		PlacementMod.yield = savedYield
 		return Scenery.relief(sceneryHelpers, world, Config, okF and forest or {})
 	end)
 	deco("plaza", function()
@@ -3022,8 +3036,17 @@ function Builder.build()
 		local y0 = G.groundY(t.x, t.z)
 		local nestRival = riv and t.rival or 1 -- enclos sauvage : rattaché au domaine de Gus (toujours ouvert), poids propres (Config.TERR.wild)
 		local color = riv and riv.color or Color3.fromRGB(200, 170, 110)
+		local hedged = false
 		if riv then
-			part({ Name = "Disc", Size = Vector3.new(0.2, t.r * 2, t.r * 2), CFrame = CFrame.new(t.x, 0.12, t.z) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = color:Lerp(Color3.fromRGB(70, 55, 40), 0.55), Material = Enum.Material.Ground, Transparency = 0.35, CanCollide = false, CanQuery = false }, folder)
+			-- PASSE 2 MONDE : plus de disque teinté aux couleurs du rival (orange, rouge) ; une haie basse (Scenery.enclosure) borde le domaine
+			local _ = color
+			local okE, nE = pcall(Scenery.enclosure, sceneryHelpers, t, folder, Config, G)
+			hedged = okE and (nE or 0) > 0
+			if okE then
+				sceneryParts += nE or 0
+			else
+				logWarn("Builder", "haie du territoire " .. t.key .. " : " .. tostring(nE))
+			end
 			local ex, ez = t.entry.x, t.entry.z
 			torch(Vector3.new(ex - 4, 0, ez), folder)
 			torch(Vector3.new(ex + 4, 0, ez), folder)
@@ -3049,11 +3072,26 @@ function Builder.build()
 			if zone and zone.chapter > 0 then
 				-- Barrière du territoire verrouillé. Elle est solide pour tous ; le client la rend traversable (localement) dès que le
 				-- joueur a réussi le chapitre requis. Le serveur refuse de toute façon tout vol dans une zone verrouillée.
-				local gate = part({ Name = "ZoneGate", Size = Vector3.new(12, t.r * 2 + 2, t.r * 2 + 2), CFrame = CFrame.new(t.x, 6, t.z) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(255, 70, 90), Material = Enum.Material.Neon, Transparency = 0.6 }, folder)
+				-- PASSE 2 MONDE : plus de grand cylindre rouge néon translucide autour du domaine ; la barrière solide est INVISIBLE (attribut Steady :
+				-- le client ne la fait plus pulser) et ce qu'on voit est la haie basse et, à l'entrée, un portail de bois fermé (Scenery.enclosure).
+				-- Sans haie (citadelle de Zed : le plateau et ses remparts la bordent), la barrière reste à peine visible, gris pierre (jamais un mur invisible).
+				local gateT = hedged and 1 or 0.85
+				local gate = part({ Name = "ZoneGate", Size = Vector3.new(12, t.r * 2 + 2, t.r * 2 + 2), CFrame = CFrame.new(t.x, 6, t.z) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = hedged and Color3.fromRGB(96, 70, 46) or Color3.fromRGB(150, 146, 136), Material = Enum.Material.SmoothPlastic, Transparency = gateT, CastShadow = false }, folder)
 				gate:SetAttribute("Rival", t.rival)
 				gate:SetAttribute("Chapter", zone.chapter)
+				gate:SetAttribute("Steady", true)
+				gate:SetAttribute("BaseT", gateT)
 				CollectionService:AddTag(gate, "ZoneGate")
-				sign(gate, "🔒 " .. zone.name .. "\nHistoire : chapitre " .. zone.chapter, Color3.fromRGB(255, 210, 210), 10, 300)
+				sign(gate, "🔒 " .. zone.name .. "\nHistoire : chapitre " .. zone.chapter, Color3.fromRGB(255, 226, 180), 10, 300)
+				for _, d in ipairs(folder:GetChildren()) do
+					if d.Name == "ZoneGateDoor" and d:IsA("BasePart") then -- vantail du portail de bois : s'efface aussi quand le domaine s'ouvre
+						d:SetAttribute("Rival", t.rival)
+						d:SetAttribute("Chapter", zone.chapter)
+						d:SetAttribute("Steady", true)
+						d:SetAttribute("BaseT", 0)
+						CollectionService:AddTag(d, "ZoneGate")
+					end
+				end
 			end
 		else
 			-- enclos sauvage : clôture basse ouverte au sud, sans gardien
@@ -3245,7 +3283,7 @@ function Builder.build()
 		return Scenery.arena(sceneryHelpers, world, Config)
 	end)
 	deco("secrets", function()
-		return Scenery.secrets(sceneryHelpers, world, Config)
+		return Scenery.secrets(sceneryHelpers, world, Config, G)
 	end)
 
 	-- Retour Studio (refonte v3) : plus de voyages rapides (portails de la rose, tapis de retour, arches « Retour à la base ») ; tout se rejoint à
