@@ -207,6 +207,7 @@ do
 	for _, field in { "seated", "onLift", "inMatch", "noGlide", "onTrack" } do
 		check("serveur : champ " .. field .. " renseigné", server:find("\n\t\t" .. field .. " = ") ~= nil)
 	end
+	check("serveur : échec de chargement des pistes visible (erreur non fatale)", server:find("task%.spawn%(error, msg, 0%)") ~= nil and server:find("GlisseTracksError") ~= nil)
 	check("serveur : SeatPart contrôlé", server:find("humanoid%.SeatPart ~= nil") ~= nil)
 	check("serveur : closeWindow aussi à l'arrivée en mode dégradé", server:find('verdict == "arrived"') ~= nil and server:find("AntiExploit%.closeWindow%(player, root%.CFrame%)") ~= nil)
 	-- zone de piste : sur la neige oui, au-dessus (remontée) non, à côté (village) non
