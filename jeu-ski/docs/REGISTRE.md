@@ -33,12 +33,12 @@ Suivis par `H.known` dans `tests/qa_integration.luau` (affichés à chaque exéc
 |---|---|---|
 | élevée (fonctionnelle) | Compétitions | Aucun service n'appelle `Progression.reportPlan` / `RaceRewards.plan` / `BattleRewards.plan` ; Competitions et SnowBattle non démarrés dans Main |
 | moyenne | Glisse (+ Montagne, Compétitions) | Retour au départ sans condition (pendant une remontée, depuis le village) ; LiftService non libéré. Technique a ajouté la limite « à pied » en zone `NoGlide` / `InMatch` : à poser par Montagne (village) et Compétitions (arènes, attribut en match) |
-| moyenne | Boutique | `GamePassCore.multiplier` : `appliesTo == nil` applique le passe à toutes les activités (latent) |
+| ~~moyenne~~ corrigé 94ec398 | Boutique | `GamePassCore.multiplier` : `appliesTo` désormais obligatoire (sinon 1) |
 | moyenne | Économie | État anti-farm écrit avant `Economy.grant` (premières fois perdues si échec, répétition comptée sur doublon) |
 | moyenne | Économie | Premières fois non exemptées du plafond dur (contrairement aux commentaires) |
 | moyenne | Économie | Contre-la-montre / slalom solo : `placeFactor` 1 contourne `SoloQualityCap` (Adapter.luau:33) |
 | faible | Économie | Maîtrise calculée sur l'XP multipliée par le passe ; jalon marqué même si le versement échoue ; entrée `recent` sans `t` fait lever Payout ; réputation `pb` jamais versée |
-| faible | Boutique | txId de remboursement `shopref:<item>:<compteur>` non unique entre serveurs |
+| ~~faible~~ corrigé 94ec398 | Boutique | txId de remboursement : GUID unique entre serveurs |
 | faible | Glisse | Mode dégradé : fenêtre de 2 s laissée ouverte après « arrived » (inactif : `closeWindow` existe) |
 
 ## Systèmes et statuts (cadrage initial)
