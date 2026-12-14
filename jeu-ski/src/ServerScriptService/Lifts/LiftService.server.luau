@@ -192,7 +192,36 @@ local function setOnLift(userId: number, value: boolean)
 	end
 end
 
+-- Déclaration du trajet à AntiExploit (QA 2026-12-14) : le client déplace le personnage le long du câble, ce qui dépasse la vitesse
+-- « à pied » ; sans déclaration le serveur recale le joueur. La fenêtre est BORNÉE (durée restante du trajet + marge, plafond) et
+-- OUVERTE seulement quand le déplacement commence (pas pendant l'attente à la gare, où la marche reste contrôlée).
+local WINDOW_MARGIN = 3 -- secondes après l'arrivée prévue
+local WINDOW_CAP = 130 -- plafond absolu : un trajet dure au plus 120 s (validé par LiftLogic.validate) + marge
+local WINDOW_LEAD = 1 -- ouverture 1 s avant l'embarquement (l'échantillonnage AntiExploit tourne toutes les 0,5 s)
+local windowOpen: { [number]: boolean } = {}
+
+local function closeRideWindow(userId: number)
+	if not windowOpen[userId] then
+		return
+	end
+	windowOpen[userId] = nil
+	local player = Players:GetPlayerByUserId(userId)
+	local root = player and rootOf(player)
+	if player and root and AntiExploit and AntiExploit.closeWindow then
+		AntiExploit.closeWindow(player, root.CFrame) -- référence = position actuelle : ferme toute fenêtre restante
+	end
+end
+
+local function openRideWindow(player: Player, rider: any, t: number)
+	if windowOpen[player.UserId] or not (AntiExploit and AntiExploit.allowMovement) then
+		return
+	end
+	windowOpen[player.UserId] = true
+	AntiExploit.allowMovement(player, LiftLogic.movementWindow(rider, t, WINDOW_MARGIN, WINDOW_CAP))
+end
+
 local function clearRide(userId: number)
+	closeRideWindow(userId) -- fin garantie : arrivée, éjection, mort, respawn, départ du joueur
 	ridingLift[userId] = nil
 	setOnLift(userId, false)
 end
@@ -307,6 +336,9 @@ task.spawn(function()
 			for userId, rider in pairs(rt.state.riders) do
 				local player = Players:GetPlayerByUserId(userId)
 				local root = player and rootOf(player)
+				if player and root and t >= rider.boardT - WINDOW_LEAD then
+					openRideWindow(player, rider, t)
+				end
 				if not player or not root then
 					LiftLogic.release(rt.state, userId)
 					clearRide(userId)

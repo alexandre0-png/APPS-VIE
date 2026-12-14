@@ -221,6 +221,13 @@ function LiftLogic.update(state: State, t: number): { Rider }
 	return arrived
 end
 
+-- Durée (secondes) de la fenêtre de déplacement à déclarer à AntiExploit : temps restant avant l'arrivée prévue + marge, bornée par `cap`
+-- et jamais négative. Toujours finie et bornée, quel que soit `t` (horloge en avance/en retard).
+function LiftLogic.movementWindow(rider: Rider, t: number, margin: number, cap: number): number
+	local remaining = rider.arrivalT - math.max(t, rider.boardT - 1)
+	return math.clamp(remaining + margin, 0, cap)
+end
+
 -- Boîte « sans glisse » (tag NoGlide) autour d'une gare (zone piétonne d'embarquement/débarquement) : 44 × 40 × 44 studs.
 function LiftLogic.stationBox(lift: any, side: string): { cx: number, cy: number, cz: number, sx: number, sy: number, sz: number }
 	local p = if side == "top" then lift.top else lift.bottom
