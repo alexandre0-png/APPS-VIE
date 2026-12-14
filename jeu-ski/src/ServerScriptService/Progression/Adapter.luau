@@ -31,7 +31,12 @@ function Adapter.toRequest(cfg, plan, ctx)
 	-- place connue : bonus de place du CDC (70/50/30/15) ; sinon qualité normalisée
 	local factor = quality
 	if (activity == "race" or activity == "slalom") and type(plan.rank) == "number" then
+		-- bonus de place plein seulement sur un vrai podium ; sinon plafonné par la qualité du plan
+		-- (course solo : SoloQualityCap de Config/Competitions)
 		factor = cfg.Rewards.placeFactor(plan.rank)
+		if not plan.podium then
+			factor = math.min(factor, quality)
+		end
 	end
 	local difficulty = cfg.Progression.TrackDifficulty[ctx.difficultyColor or ""] or 0
 	return {

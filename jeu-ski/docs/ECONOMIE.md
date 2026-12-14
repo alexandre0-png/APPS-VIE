@@ -54,6 +54,7 @@ Clés Locale à fournir : `mission.<id>.title`, `rank.*`, `sponsor.*`.
 
 ## 7. Phase B : services branchés sur le socle Technique
 Le socle (`claude/ski-integration`) applique les plafonds journaliers (souple par tranche, dur, jetons, réputation) dans `Economy.grant` ; les services n'y touchent pas. Le simulateur reproduit ces formules (`tools/lib/simcore.luau`) et appelle `Payout` pour l'anti-répétition, donc sans logique dupliquée.
+- Corrections QA d'intégration (aaf5b10c) : état anti-farm enregistré seulement si le versement réussit ; premières fois versées à part (raison `first_time`, hors plafonds journaliers, plafond par versement dérivé de `Rewards`) ; bonus de place plafonné par la qualité du plan en solo ; maîtrise alimentée par l'XP de base (jamais l'XP multipliée) et jalons conservés en attente jusqu'au versement ; sauvegarde altérée assainie (`normalize`) ; réputation `pb` des descentes versée ; exploration déjà visitée : aucun versement.
 - `Payout` (pur) : anti-répétition par contenu, premières fois, exploration unique, durée minimale, jetons et réputation selon le résultat.
 - `Progression` : `reportActivity`, `completeTutorial`, `payProEntry`, `summary`, `hasLicense` (niveau dérivé de `wallet.xp`, réputation = `wallet.reputation`).
 - `Missions` : `report`, `view`, `claim`, remotes `ClaimMission` et `RequestMissions` ; versement par `Economy.grant("mission:<id>")` idempotent.
