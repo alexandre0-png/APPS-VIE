@@ -359,7 +359,7 @@ function Decor.plan(G, config, data, deps)
 		local rg = fam.region
 		local rnd = newRng(9000 + fi * 131)
 		local minP = num(fam.minPlaza, 0)
-		for _ = 1, 700 do
+		for _ = 1, 2500 do
 			local x, z = rg.x0 + rnd() * (rg.x1 - rg.x0), rg.z0 + rnd() * (rg.z1 - rg.z0)
 			if dist(x, z, pl.x, pl.z) >= minP then
 				out[#out + 1] = { x = x, z = z, rot = rnd() * 360 }
