@@ -29,6 +29,8 @@ local Names = {
 	RequestProfile = "RequestProfile", -- Function () -> snapshot public
 	ClientPerfReport = "ClientPerfReport", -- (fps, pingMs, memoryMb, qualityLevel)
 	SetLanguage = "SetLanguage", -- (langCode)
+	SetSetting = "SetSetting", -- (key, n) réglage joueur encodé (Interface) ; clé et valeur revalidées par PlayerSettings
+	SetTutorialState = "SetTutorialState", -- (status, index) état du tutoriel
 	-- Boutique / inventaire (session Boutique). Toutes les fonctions renvoient { ok = bool, err = clé de Locale "shop.err.*" }.
 	ShopBuyItem = "ShopBuyItem", -- Function (itemId) achat en pièces
 	EquipItem = "EquipItem", -- Function (itemId, key?) équipement
@@ -68,6 +70,25 @@ local Definitions = {
 			{ type = "number", min = 0, max = 60000 },
 			{ type = "number", min = 0, max = 65536 },
 			{ type = "number", min = 1, max = 4, integer = true },
+		},
+	},
+	[Names.SetSetting] = {
+		kind = "Event",
+		direction = "c2s",
+		rate = { max = 20, per = 10 },
+		-- Clé : vérifiée contre Config.UI.Settings.Spec côté serveur (pas de liste recopiée ici).
+		args = {
+			{ type = "string", maxLen = 24 },
+			{ type = "number", min = 0, max = 4 },
+		},
+	},
+	[Names.SetTutorialState] = {
+		kind = "Event",
+		direction = "c2s",
+		rate = { max = 20, per = 30 },
+		args = {
+			{ type = "string", maxLen = 8, enum = { "new", "active", "done", "skipped" } },
+			{ type = "number", min = 1, max = 12, integer = true },
 		},
 	},
 	[Names.SetLanguage] = {
