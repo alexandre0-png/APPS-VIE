@@ -8,6 +8,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = ReplicatedStorage.Config
 local Competitions = require(Config.Competitions)
+local FreestyleZones = require(Config.FreestyleZones)
 local EconomyConfig = require(Config.Economy)
 local Limits = require(Config.Limits)
 local Tracks = require(Config.Tracks)
@@ -52,6 +53,21 @@ local function rootOf(player: Player): BasePart?
 	return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
+-- Clé de contenu des sessions libres de Glisse (une seule échelle d'anti-répétition freestyle).
+local function freestyleContentKey(): string
+	local node: Instance? = ReplicatedStorage
+	for _, name in { "Modules", "Glisse", "GlisseConfig" } do
+		node = node and node:FindFirstChild(name)
+	end
+	if node and node:IsA("ModuleScript") then
+		local ok, cfg = pcall(require, node)
+		if ok and type(cfg) == "table" and cfg.freestyle and type(cfg.freestyle.contentKey) == "string" then
+			return cfg.freestyle.contentKey
+		end
+	end
+	return "snowpark"
+end
+
 local function glideMax(): number?
 	local node: Instance? = ReplicatedStorage
 	for _, name in Limits.Movement.GlideConfigPath do
@@ -89,7 +105,7 @@ function RaceService.init(deps)
 	local includeDev = RunService:IsStudio()
 
 	boards = GlobalBoards.new({ adapter = OrderedStoreAdapter.new(), wait = task.wait })
-	controller = RaceController.new({
+	local raceDeps = {
 		boards = boards,
 		activity = activity,
 		now = function()
@@ -99,6 +115,7 @@ function RaceService.init(deps)
 		bridgeCfg = Competitions.Bridge,
 		limits = Limits.Movement,
 		minRunSeconds = EconomyConfig.AntiFarm.minRunSeconds,
+		minRunFor = EconomyConfig.minRunSecondsFor, -- nil tant que Économie n'est pas intégrée : seuil global
 		modules = {
 			RaceCore = RaceCore,
 			TrackValidator = TrackValidator,
@@ -179,7 +196,8 @@ function RaceService.init(deps)
 				return { ok = false, err = "progression_unavailable" }
 			end,
 		},
-	})
+	}
+	controller = RaceController.new(raceDeps)
 
 	-- Concours de freestyle : le score vient de Glisse (FreestyleApi) ; inactif si l'API est absente.
 	local freestyleApi = deps.freestyleApi
@@ -191,13 +209,16 @@ function RaceService.init(deps)
 			freestyleApi = if ok then mod else nil
 		end
 	end
+	local freestyleCfg = table.clone(Competitions.Freestyle)
+	freestyleCfg.Zones = FreestyleZones
 	if freestyleApi then
 		freestyle = FreestyleController.new({
 			activity = activity,
 			now = function()
 				return workspace:GetServerTimeNow()
 			end,
-			cfg = Competitions.Freestyle,
+			-- zones de concours livrées par Montagne (Config/FreestyleZones, fichier généré)
+			cfg = freestyleCfg,
 			bridgeCfg = Competitions.Bridge,
 			minRunSeconds = EconomyConfig.AntiFarm.minRunSeconds,
 			modules = { ContestCore = FreestyleContestCore },
@@ -212,6 +233,8 @@ function RaceService.init(deps)
 			playerOf = function(key)
 				return playersByKey[key]
 			end,
+			canEnter = raceDeps.canEnter, -- même contrôle de licence que les courses
+			contentKey = freestyleContentKey(),
 			-- joueur déjà occupé ailleurs (bataille en cours, remontée) : le concours ne le téléporte pas
 			isBusy = function(key)
 				local player = playersByKey[key]
