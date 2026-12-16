@@ -1,4 +1,6 @@
-# Guide d'import des modèles 3D (manuel, Studio) — NON EXÉCUTÉ
+# Guide d'import des modèles 3D — MISE À JOUR 2026-12-16 : import manuel plus nécessaire
+Les 41 modèles (v2 prioritaires) sont téléversés comme Models par Open Cloud et approuvés ; ids dans `Config/DecorAssets.luau` (source : `assets/models/ids.json`). Le jeu peut les charger par `InsertService:LoadAsset` côté serveur (à coder par Montagne, avec repli procédural). Reste manuel / non fait : textures (images PBR et leurs SurfaceAppearance), contrôle visuel en Studio. Le texte ci-dessous reste valable pour un import manuel de secours.
+(Ancien titre : Guide d'import manuel, NON EXÉCUTÉ)
 Source : `jeu-ski/assets/fbx/` (38 FBX), `assets/MESURES.txt` (tailles mesurées après réimport), `assets/textures/` (6 PNG 512×512). Cibles : `Config/DecorModels.luau` (33 modèles, 40 pièces max, `Nom__RRGGBB`). Les tailles mesurées correspondent aux tailles cibles ; seuls les `Sign_Trail_*` ont une profondeur de 1 stud (0,5 dans PLAN-STATION §7, la valeur du Config fait foi).
 
 ## Avant de commencer
