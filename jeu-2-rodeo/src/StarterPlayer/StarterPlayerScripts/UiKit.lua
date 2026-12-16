@@ -25,12 +25,15 @@ function UiKit.minText()
 	return (ok and form == "TV") and math.max(18, UiKit.MIN_TEXT) or UiKit.MIN_TEXT
 end
 
-UiKit.FONT = (function()
+-- Police d'un role (Theme.Font : Title, Body, Button, Number, Small, Label3D), repli GothamBold si le nom est inconnu.
+function UiKit.font(role)
 	local ok, font = pcall(function()
-		return Enum.Font[Theme.Font]
+		return Enum.Font[Theme.fontName(role)]
 	end)
 	return ok and font or Enum.Font.GothamBold
-end)()
+end
+UiKit.FONT = UiKit.font("Body")
+UiKit.FONT_SMALL = UiKit.font("Small")
 
 function UiKit.rgb(c)
 	return Color3.fromRGB(c[1], c[2], c[3])
@@ -96,7 +99,7 @@ function UiKit.hudText(parent, name, text, align)
 	label.TextColor3 = UiKit.WHITE
 	label.TextScaled = false
 	label.TextXAlignment = align or Enum.TextXAlignment.Left
-	label.Font = UiKit.FONT
+	label.Font = UiKit.font("Number") -- compteurs du HUD (Theme.Font.Number)
 	label.TextStrokeTransparency = 1
 	label.Active = false
 	UiKit.stroke(label, 2)
@@ -144,6 +147,9 @@ function UiKit.text(parent, name, text, size, color, align)
 	l.TextXAlignment = align or Enum.TextXAlignment.Left
 	l.TextYAlignment = Enum.TextYAlignment.Center
 	UiKit.styleText(l)
+	if l.TextColor3 == UiKit.UI.TextMuted then
+		l.Font = UiKit.FONT_SMALL -- texte secondaire : police ouverte (Theme.Font.Small)
+	end
 	l.Parent = parent
 	return l
 end

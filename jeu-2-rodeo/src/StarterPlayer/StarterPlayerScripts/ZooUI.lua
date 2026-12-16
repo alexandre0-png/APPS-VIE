@@ -48,7 +48,7 @@ ZooUI.MIN_INTERVAL = 0.2 -- secondes entre deux actions (le serveur ignore en de
 -- Habillage seul (palette et police de Theme, comme WildRushClient) : aucune regle de zoo ne depend d'ici.
 local FONT = (function()
 	local ok, font = pcall(function()
-		return Enum.Font[Theme.Font]
+		return Enum.Font[Theme.fontName("Body")]
 	end)
 	return ok and font or Enum.Font.GothamBold
 end)()

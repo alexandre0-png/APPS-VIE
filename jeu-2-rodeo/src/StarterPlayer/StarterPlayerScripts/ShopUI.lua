@@ -29,7 +29,7 @@ ShopUI.POLL_SECONDS = 1.5 -- relecture de la vue serveur tant que la boutique es
 
 local FONT = (function()
 	local ok, font = pcall(function()
-		return Enum.Font[Theme.Font]
+		return Enum.Font[Theme.fontName("Body")]
 	end)
 	return ok and font or Enum.Font.GothamBold
 end)()

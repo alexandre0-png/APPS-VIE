@@ -17,7 +17,7 @@ TutorialUI.__index = TutorialUI
 
 local FONT = (function()
 	local ok, font = pcall(function()
-		return Enum.Font[Theme.Font]
+		return Enum.Font[Theme.fontName("Body")]
 	end)
 	return ok and font or Enum.Font.GothamBold
 end)()
@@ -106,7 +106,7 @@ function TutorialUI.new(deps)
 	skip.Visible = false
 	styleText(skip)
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MinTextSize = 14
+	limit.MinTextSize = 16 -- jamais sous la police minimale (volet ecritures)
 	limit.MaxTextSize = 18
 	limit.Parent = skip
 	round(skip, 8)

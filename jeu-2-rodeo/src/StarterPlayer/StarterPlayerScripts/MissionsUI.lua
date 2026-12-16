@@ -25,7 +25,7 @@ MissionsUI.__index = MissionsUI
 
 local FONT = (function()
 	local ok, font = pcall(function()
-		return Enum.Font[Theme.Font]
+		return Enum.Font[Theme.fontName("Body")]
 	end)
 	return ok and font or Enum.Font.GothamBold
 end)()

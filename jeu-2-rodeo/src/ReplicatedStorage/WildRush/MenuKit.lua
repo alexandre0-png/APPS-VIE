@@ -24,12 +24,15 @@ local function rgb(c)
 end
 MenuKit.rgb = rgb
 
-MenuKit.FONT = (function()
+-- Police d'un role (Theme.Font : Title, Body, Button, Number, Small, Label3D), repli GothamBold si le nom est inconnu.
+function MenuKit.font(role)
 	local ok, font = pcall(function()
-		return Enum.Font[Theme.Font]
+		return Enum.Font[Theme.fontName(role)]
 	end)
 	return ok and font or Enum.Font.GothamBold
-end)()
+end
+MenuKit.FONT = MenuKit.font("Body")
+MenuKit.FONT_SMALL = MenuKit.font("Small")
 
 MenuKit.C = {
 	Panel = rgb(Theme.UI.Panel),
@@ -130,7 +133,8 @@ function MenuKit.text(parent, name, text, size, color, align, plain)
 	l.TextColor3 = color or MenuKit.C.Text
 	l.TextXAlignment = align or Enum.TextXAlignment.Left
 	l.TextYAlignment = Enum.TextYAlignment.Center
-	l.Font = MenuKit.FONT
+	-- texte secondaire (couleur attenuee) : police ouverte Theme.Font.Small ; sinon Theme.Font.Body
+	l.Font = (l.TextColor3 == MenuKit.C.Muted) and MenuKit.FONT_SMALL or MenuKit.FONT
 	l.TextStrokeColor3 = MenuKit.C.Outline
 	l.TextStrokeTransparency = plain and 1 or Theme.TextStrokeTransparency
 	l.ZIndex = zOf(parent) + 1
@@ -531,7 +535,7 @@ function MenuKit.button(parent, name, text, kind, enabled, r, size)
 	b.TextWrapped = true
 	b.AutoButtonColor = enabled ~= false
 	b.Active = enabled ~= false
-	b.Font = MenuKit.FONT
+	b.Font = MenuKit.font("Button")
 	b.TextStrokeColor3 = MenuKit.C.Outline
 	b.TextStrokeTransparency = Theme.TextStrokeTransparency
 	b.ZIndex = zOf(parent) + 1

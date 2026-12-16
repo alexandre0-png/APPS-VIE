@@ -186,7 +186,7 @@ function EndScreenUI:Layout()
 		-- taille bornee aussi par la largeur : « RETOUR AU ZOO » tient sur un telephone en portrait
 		local bw = w * P.w
 		local len = math.max(utf8.len(b.Text) or #b.Text, 1)
-		b.TextSize = math.clamp(math.min(math.floor(h * 0.42), math.floor(bw / (len * 0.62))), 14, 32)
+		b.TextSize = math.clamp(math.min(math.floor(h * 0.42), math.floor(bw / (len * 0.62))), 16, 32)
 		b.TextSize = math.max(b.TextSize, math.min(MenuKit.minText(), math.floor(bw / (len * 0.62))))
 	end
 end
