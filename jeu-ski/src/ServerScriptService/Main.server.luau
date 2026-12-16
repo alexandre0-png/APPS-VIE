@@ -103,6 +103,9 @@ start("Analytics", Analytics, function()
 	if PlayerData then
 		Analytics.registerProvider("playerData", PlayerData.stats)
 	end
+	if PlayerSettings then
+		Analytics.registerProvider("playerSettings", PlayerSettings.stats)
+	end
 end)
 start("Competitions", Competitions, function()
 	assert(PlayerData, "PlayerData requis")

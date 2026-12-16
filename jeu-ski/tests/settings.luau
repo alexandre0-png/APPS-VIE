@@ -44,6 +44,49 @@ H.test("tutoriel : statut connu, étape entière dans les bornes", function()
 	H.eq(SC.tutorialState("done", 2.5, 12), nil, "décimal")
 end)
 
+H.test("tutoriel monotone : jamais de retour en arrière, étapes consécutives, done seulement à la dernière étape", function()
+	local function adv(cur, status, index)
+		return SC.advanceTutorial(cur, status, index, 12)
+	end
+	local st = adv(nil, "active", 1)
+	H.ok(st and st.status == "active" and st.index == 1, "départ")
+	H.ok(adv({ status = "active", index = 3 }, "active", 4), "étape suivante")
+	H.ok(adv({ status = "active", index = 3 }, "active", 3), "même étape")
+	H.ok(adv({ status = "active", index = 3 }, "active", 6), "regroupement : 3 étapes d'un coup")
+	H.eq(adv({ status = "active", index = 3 }, "active", 7), nil, "saut de 4 étapes refusé")
+	H.eq(adv({ status = "active", index = 5 }, "active", 2), nil, "retour en arrière refusé")
+	H.eq(adv({ status = "active", index = 5 }, "new", 1), nil, "retour à new refusé")
+	H.eq(adv({ status = "done", index = 12 }, "new", 1), nil, "done -> new refusé")
+	H.eq(adv({ status = "done", index = 12 }, "active", 3), nil, "done -> active refusé")
+	H.eq(adv({ status = "skipped", index = 4 }, "active", 5), nil, "skipped terminal")
+	H.eq(adv({ status = "done", index = 12 }, "done", 12), nil, "done répété ignoré")
+	H.eq(adv({ status = "active", index = 3 }, "done", 12), nil, "done depuis l'étape 3 refusé")
+	H.ok(adv({ status = "active", index = 10 }, "done", 12), "done depuis une étape proche (regroupement)")
+	H.ok(adv({ status = "active", index = 12 }, "done", 12), "done à la dernière étape")
+	H.eq(adv({ status = "active", index = 12 }, "done", 11), nil, "done à une étape intermédiaire refusé")
+	H.ok(adv({ status = "active", index = 4 }, "skipped", 4), "skipped sans changer d'étape")
+	H.eq(adv({ status = "active", index = 4 }, "skipped", 9), nil, "skipped avec étape modifiée refusé")
+	H.eq(adv(nil, "done", 12), nil, "done sans début refusé")
+	H.ok(adv({ status = "hack", index = "x" }, "active", 1), "état stocké corrompu : repart de new")
+	H.eq(adv(nil, "hacked", 1), nil, "statut inconnu")
+	H.eq(adv(nil, "active", 0 / 0), nil, "NaN")
+	H.eq(adv({ status = "done", index = 12 }, "active", 1), nil, "Revoir le tutoriel n'altère pas l'état serveur terminal")
+end)
+
+H.test("PlayerSettings : la clé SetSetting du client n'est jamais journalisée, rejets comptés", function()
+	local fs = require("@lune/fs")
+	local src = fs.readFile((if fs.isDir("src") then "src" else "jeu-ski/src") .. "/ServerScriptService/PlayerSettings/init.luau")
+	H.ok(not string.find(src, "SetSetting(%s)", 1, true), "clé fournie par le client absente des logs")
+	local hasWarnWithKey = false
+	for line in string.gmatch(src, "[^\n]+") do
+		if string.find(line, "warn(", 1, true) and string.find(line, "key", 1, true) then
+			hasWarnWithKey = true
+		end
+	end
+	H.eq(hasWarnWithKey, false, "aucun warn() ne contient la clé")
+	H.ok(string.find(src, "PlayerSettings.rejected += 1", 1, true) ~= nil, "compteur de rejets")
+end)
+
 H.test("compatibilité avec l'encodage client réel (Shared/UI/Settings + Config/UI)", function()
 	local UI = require("../src/ReplicatedStorage/Config/UI")
 	local ClientSettings = require("../src/ReplicatedStorage/Shared/UI/Settings")

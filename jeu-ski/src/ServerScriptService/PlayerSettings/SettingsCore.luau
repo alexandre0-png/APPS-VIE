@@ -55,4 +55,45 @@ function SettingsCore.tutorialState(status: string, index: number, maxIndex: num
 	return { status = status, index = index }
 end
 
+-- Transition MONOTONE de l'état du tutoriel : jamais de retour en arrière (« done » et « skipped » sont terminaux),
+-- avancée par étapes (au plus `maxJump` étapes d'un coup : le client regroupe ses envois sur 0,6 s), « done » seulement
+-- depuis « active » à la dernière étape (index = maxIndex), « skipped » depuis « new » ou « active » sans changer d'étape.
+-- current = { status, index } enregistré ou nil. Retour : nouvel état, ou nil, raison (rejet silencieux côté service).
+SettingsCore.MaxTutorialJump = 3
+
+function SettingsCore.advanceTutorial(current, status: string, index: number, maxIndex: number, maxJump: number?)
+	local target, why = SettingsCore.tutorialState(status, index, maxIndex)
+	if not target then
+		return nil, why
+	end
+	local cur = current or { status = "new", index = 1 }
+	if not SettingsCore.TutorialStatuses[cur.status] or not isFinite(cur.index) then
+		cur = { status = "new", index = 1 }
+	end
+	if cur.status == "done" or cur.status == "skipped" then
+		return nil, "état terminal"
+	end
+	local jump = maxJump or SettingsCore.MaxTutorialJump
+	local delta = target.index - cur.index
+	if status == "new" then
+		return nil, "retour en arrière"
+	elseif status == "active" then
+		if delta < 0 or delta > jump then
+			return nil, "étape non consécutive"
+		end
+	elseif status == "done" then
+		if cur.status ~= "active" and cur.status ~= "new" then
+			return nil, "transition refusée"
+		end
+		if target.index ~= maxIndex or maxIndex - cur.index > jump then
+			return nil, "étape finale non atteinte"
+		end
+	elseif status == "skipped" then
+		if delta ~= 0 then
+			return nil, "étape modifiée"
+		end
+	end
+	return target
+end
+
 return SettingsCore

@@ -666,73 +666,67 @@ end)
 ----------------------------------------------------------------------------------------------------
 -- 3. Tutoriel
 ----------------------------------------------------------------------------------------------------
-local MIN = EconomyConfig.Onboarding.minSeconds
+-- Prime : « done » (client) ET action réelle observée côté serveur (première récompense d'activité versée).
+local function realAction(W)
+	return W.P.reportActivity(W.player, {
+		activity = "race",
+		difficulty = 0,
+		factor = 0,
+		result = "finish",
+		content = "t1:classic",
+		durationSec = 60,
+		txId = "race:tuto:" .. tostring(W.clock.t),
+	})
+end
 
-H.test("tutoriel : active puis done après minSeconds -> prime onboarding une fois (150 pièces, 60 XP)", function()
+H.test("tutoriel : done puis une action réelle -> prime onboarding une fois (150 pièces, 60 XP)", function()
 	local W = newWorld()
 	W.P.onTutorialState(W.player, "active")
-	W.clock.t += MIN + 1
 	W.P.onTutorialState(W.player, "done")
+	H.eq(reasonCount(W, "onboarding"), 0, "done seul : rien")
+	H.ok(realAction(W).ok)
 	H.eq(reasonCount(W, "onboarding"), 1)
-	H.eq(W.store.p.wallet.coins, EconomyConfig.StartingBalances.coins + EconomyConfig.Onboarding.tutorialCoins)
 	H.eq(W.data.progression.tutorialRewarded, true)
 end)
 
-H.test("tutoriel : done trop tôt (minSeconds - 1) -> rien ; done sans active -> rien", function()
+H.test("tutoriel : done sans jouer, même longtemps après -> rien", function()
 	local W = newWorld()
-	W.P.onTutorialState(W.player, "done")
 	W.P.onTutorialState(W.player, "active")
-	W.clock.t += MIN - 1
+	W.clock.t += 3600
 	W.P.onTutorialState(W.player, "done")
 	H.eq(reasonCount(W, "onboarding"), 0)
 	H.eq(W.data.progression.tutorialRewarded, nil)
 end)
 
-H.test("tutoriel : active répété ne repousse pas le départ (premier active retenu)", function()
+H.test("tutoriel : action avant done -> prime au done ; skipped, répétitions, reconnexion -> jamais deux fois", function()
 	local W = newWorld()
-	W.P.onTutorialState(W.player, "active")
-	W.clock.t += MIN
-	W.P.onTutorialState(W.player, "active")
-	W.P.onTutorialState(W.player, "done")
-	H.eq(reasonCount(W, "onboarding"), 1)
-end)
-
-H.test("tutoriel : done répété / reconnexion / new puis done / skipped -> jamais deux fois", function()
-	local W = newWorld()
-	W.P.onTutorialState(W.player, "active")
-	W.clock.t += MIN + 5
+	W.P.onTutorialState(W.player, "skipped")
+	H.ok(realAction(W).ok)
+	H.eq(reasonCount(W, "onboarding"), 0, "skipped : rien")
 	W.P.onTutorialState(W.player, "done")
 	W.P.onTutorialState(W.player, "done")
 	W.P = W.loadProgression() -- reconnexion (nouveau serveur, mêmes données)
 	W.P.onTutorialState(W.player, "done")
-	W.P.onTutorialState(W.player, "new")
-	W.P.onTutorialState(W.player, "active")
-	W.clock.t += MIN + 5
-	W.P.onTutorialState(W.player, "skipped")
-	W.P.onTutorialState(W.player, "done")
 	H.eq(reasonCount(W, "onboarding"), 1, "appels grant onboarding")
-	H.eq(W.store.p.wallet.coins, EconomyConfig.StartingBalances.coins + EconomyConfig.Onboarding.tutorialCoins)
 end)
 
 H.test("tutoriel : drapeau perdu mais txId mémorisé -> grant dupliqué, pièces versées une fois", function()
 	local W = newWorld()
-	W.P.onTutorialState(W.player, "active")
-	W.clock.t += MIN + 1
+	H.ok(realAction(W).ok)
 	W.P.onTutorialState(W.player, "done")
+	local coins = W.store.p.wallet.coins
 	W.data.progression.tutorialRewarded = nil
 	W.P.onTutorialState(W.player, "done")
-	H.eq(W.store.p.wallet.coins, EconomyConfig.StartingBalances.coins + EconomyConfig.Onboarding.tutorialCoins)
+	H.eq(W.store.p.wallet.coins, coins)
 end)
 
-H.test("tutoriel : grant en échec -> pas de drapeau, réessai au done suivant", function()
+H.test("tutoriel : grant en échec -> pas de drapeau, réessai à la prochaine action ou au done suivant", function()
 	local W = newWorld({ fail = { onboarding = 1 } })
-	W.P.onTutorialState(W.player, "active")
-	W.clock.t += MIN + 1
+	H.ok(realAction(W).ok)
 	W.P.onTutorialState(W.player, "done")
 	H.eq(W.data.progression.tutorialRewarded, nil)
 	W.P.onTutorialState(W.player, "done")
 	H.eq(W.data.progression.tutorialRewarded, true)
-	H.eq(W.store.p.wallet.coins, EconomyConfig.StartingBalances.coins + EconomyConfig.Onboarding.tutorialCoins)
 end)
 
 H.test("tutoriel : deux done simultanés (grant qui cède) -> une seule prime", function()
@@ -744,15 +738,21 @@ H.test("tutoriel : deux done simultanés (grant qui cède) -> une seule prime", 
 			end
 		end,
 	})
-	W.P.onTutorialState(W.player, "active")
-	W.clock.t += MIN + 1
+	H.ok(realAction(W).ok)
 	local a = coroutine.create(W.P.onTutorialState)
 	local b = coroutine.create(W.P.onTutorialState)
 	coroutine.resume(a, W.player, "done")
 	coroutine.resume(b, W.player, "done")
 	coroutine.resume(a)
 	coroutine.resume(b)
-	H.eq(W.store.p.wallet.coins, EconomyConfig.StartingBalances.coins + EconomyConfig.Onboarding.tutorialCoins)
+	H.eq(reasonCount(W, "onboarding"), 2, "deux tentatives, une seule prime créditée")
+	local onboarding = 0
+	for _, e in W.store.p.economy.journal do
+		if e.reason == "onboarding" then
+			onboarding += 1
+		end
+	end
+	H.eq(onboarding, 1, "une seule entrée de journal")
 end)
 
 ----------------------------------------------------------------------------------------------------

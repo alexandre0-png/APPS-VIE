@@ -128,6 +128,8 @@ local function finish(player: Player, discipline: string?, before, xpGain: numbe
 end
 
 -- Points de saison (Boutique) : décidés par le serveur selon l'activité, jamais multipliés par un passe.
+local markObserved: (Player) -> () -- défini avec la prime de tutoriel (plus bas)
+
 local function seasonPoints(player: Player, activityKey: string)
 	if deps.season and deps.season.onActivity then
 		local ok, err = pcall(deps.season.onActivity, player, activityKey)
@@ -211,6 +213,7 @@ function Progression.reportActivity(player: Player, req)
 		-- La maîtrise reçoit l'XP de base : jamais l'XP déjà multipliée par un passe.
 		finish(player, req.discipline, before, paid.amounts.xp)
 		seasonPoints(player, req.activity)
+		markObserved(player)
 		return { ok = true, granted = granted, detail = paid }
 	end)
 end
@@ -269,29 +272,44 @@ function Progression.finishTutorial(player: Player)
 	end
 end
 
--- État du tutoriel (« new » | « active » | « done » | « skipped ») transmis par PlayerSettings. La prime n'est versée
--- qu'à « done », une seule fois (txId), et seulement après une durée minimale depuis « active » mesurée côté serveur.
+-- Prime de tutoriel : versée une seule fois (txId), quand DEUX conditions sont réunies : le tutoriel est déclaré
+-- terminé (« done », SetTutorialState) ET le serveur a observé une action réelle du joueur (première récompense
+-- d'activité versée : course, descente validée par la Glisse, point d'intérêt découvert...). Un client qui envoie
+-- « active » puis « done » sans jouer ne touche rien. « skipped » ne verse rien.
+local function tryTutorialReward(player: Player)
+	local sec = deps.playerData.get(player, "progression") or {}
+	if sec.tutorialRewarded or not sec.tutorialDone or not sec.observedAction then
+		return
+	end
+	-- « en cours » posé AVANT le versement : un plantage entre le versement et la marque « versé » est repris au
+	-- chargement (le txId rend la reprise idempotente).
+	deps.playerData.update(player, "progression", function(s)
+		s.tutorialPending = true
+	end)
+	Progression.finishTutorial(player)
+end
+
 function Progression.onTutorialState(player: Player, status: string)
 	if not deps.playerData.isLoaded(player) then
 		return
 	end
-	if status == "active" then
+	if status == "done" then
 		deps.playerData.update(player, "progression", function(sec)
-			sec.tutorialStartedAt = sec.tutorialStartedAt or os.time()
+			sec.tutorialDone = true
 		end)
-	elseif status == "done" then
-		local sec = deps.playerData.get(player, "progression") or {}
-		local started = sec.tutorialStartedAt
-		if sec.tutorialRewarded or not started or os.time() - started < EconomyConfig.Onboarding.minSeconds then
-			return
-		end
-		-- « en cours » posé AVANT le versement : un plantage entre le versement et la marque « versé » est repris au
-		-- chargement (le txId rend la reprise idempotente).
-		deps.playerData.update(player, "progression", function(s)
-			s.tutorialPending = true
-		end)
-		Progression.finishTutorial(player)
+		tryTutorialReward(player)
 	end
+end
+
+-- Appelé après toute récompense d'activité réellement versée : action observée côté serveur.
+markObserved = function(player: Player)
+	local sec = deps.playerData.get(player, "progression") or {}
+	if not sec.observedAction then
+		deps.playerData.update(player, "progression", function(s)
+			s.observedAction = true
+		end)
+	end
+	tryTutorialReward(player)
 end
 
 -- Point d'entrée des Compétitions : plan (RaceRewards/BattleRewards) + contexte serveur -> récompense + événement de mission.
