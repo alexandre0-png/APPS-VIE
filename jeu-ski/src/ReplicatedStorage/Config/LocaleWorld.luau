@@ -29,10 +29,14 @@ same("lift.telesiege_park.name", "Le Park")
 k("lift.telesiege_crete.name", "Crête Blanche", "White Ridge", "Cresta Blanca", "Weißer Grat", "Crista Branca", "Cresta Bianca")
 k("lift.teleski_couloir.name", "Le Couloir", "The Couloir", "El Corredor", "Die Rinne", "O Corredor", "Il Canalone")
 
+-- Arènes de bataille de neige
+k("arena.arene_neige.name", "Arène de neige", "Snow Arena", "Arena de nieve", "Schneearena", "Arena de neve", "Arena di neve")
+
 -- Carte : lieux et zones
 k("map.poi.village.name", "Village", "Village", "Pueblo", "Dorf", "Aldeia", "Villaggio")
 k("map.poi.vip.name", "Salon VIP", "VIP Lounge", "Salón VIP", "VIP-Lounge", "Salão VIP", "Salotto VIP")
 k("map.zone.village.name", "Village", "Village", "Pueblo", "Dorf", "Aldeia", "Villaggio")
+k("map.zone.arene.name", "Arène de neige", "Snow Arena", "Arena de nieve", "Schneearena", "Arena de neve", "Arena di neve")
 k("map.zone.prairie.name", "Prairie", "The Prairie", "La Pradera", "Die Prärie", "A Pradaria", "La Prateria")
 
 return Strings

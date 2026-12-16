@@ -103,6 +103,26 @@ H.test("village, salon VIP et zones alignés sur Config/Village", function()
 	end
 end)
 
+H.test("zone de l'arène alignée sur son plateau", function()
+	local Arenas = require("../src/ReplicatedStorage/Config/Arenas")
+	local World = require("../src/ReplicatedStorage/Config/World")
+	local pl
+	for _, p in ipairs(World.plains) do
+		if p.id == Arenas[1].plain then
+			pl = p
+		end
+	end
+	local za
+	for _, z in ipairs(MapLayout.Zones) do
+		if z.id == "arene" then
+			za = z
+		end
+	end
+	H.ok(za ~= nil, "zone arène")
+	H.ok(near(za.rect.x, nx(pl.cx - pl.halfX)) and near(za.rect.y, nz(pl.cz - pl.halfZ)), "coin")
+	H.ok(near(za.rect.w, (2 * pl.halfX) / (W.maxX - W.minX)) and near(za.rect.h, (2 * pl.halfZ) / (W.maxZ - W.minZ)), "taille")
+end)
+
 H.test("emprise de la carte : contient tout le contenu ouvert", function()
 	local function inside(x: number, z: number)
 		return x >= W.minX and x <= W.maxX and z >= W.minZ and z <= W.maxZ

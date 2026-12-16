@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 local Tracks = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Tracks")) :: any
 local MountainBuilder = require(script.Parent:WaitForChild("MountainBuilder")) :: any
 local TrackBuilder = require(script.Parent:WaitForChild("TrackBuilder")) :: any
+local ArenaBuilder = require(script.Parent:WaitForChild("ArenaBuilder")) :: any
 local VillageBuilder = require(ServerScriptService:WaitForChild("Village"):WaitForChild("VillageBuilder")) :: any
 
 local allowDev = RunService:IsStudio() or Workspace:GetAttribute("DevTracks") == true
@@ -28,5 +29,9 @@ end
 local okV, errV = pcall(VillageBuilder.build)
 if not okV then
 	warn("[Village] échec de construction : " .. tostring(errV))
+end
+local okA, errA = pcall(ArenaBuilder.buildAll)
+if not okA then
+	warn("[Arenas] échec de construction : " .. tostring(errA))
 end
 Workspace:SetAttribute("TerrainReady", true)

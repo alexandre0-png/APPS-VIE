@@ -48,7 +48,18 @@ return {
 	},
 
 	features = {
-		{ id = "bump1", kind = "bump", s = 450, length = 20, height = 1.6, halfWidth = 12, taper = 6 },
+		{ id = "bump1", kind = "bump", s = 300, length = 20, height = 1.6, halfWidth = 12, taper = 6 },
+	},
+	-- Portes de slalom (chicane sur la longue ligne droite s 440-690) : Compétitions `slalom` exige >= 3 portes.
+	gates = {
+		{ id = "g1", s = 470, halfWidth = 7, offset = 9 },
+		{ id = "g2", s = 500, halfWidth = 7, offset = -9 },
+		{ id = "g3", s = 530, halfWidth = 7, offset = 9 },
+		{ id = "g4", s = 560, halfWidth = 7, offset = -9 },
+		{ id = "g5", s = 590, halfWidth = 7, offset = 9 },
+		{ id = "g6", s = 620, halfWidth = 7, offset = -9 },
+		{ id = "g7", s = 650, halfWidth = 7, offset = 9 },
+		{ id = "g8", s = 680, halfWidth = 7, offset = -9 },
 	},
 	zones = {},
 
