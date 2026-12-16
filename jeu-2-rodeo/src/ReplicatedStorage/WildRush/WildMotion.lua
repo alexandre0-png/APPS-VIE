@@ -3,6 +3,7 @@
 -- vitesse (mesure indirecte, +/- 50 % relatif : buffle ~6 m/s, elephant ~9 m/s pour un cavalier a 16-34 m/s), avec une
 -- legere derive laterale ; aucun ne fuit, n'esquive ni ne fonce vers le joueur, aucun n'est immobile.
 -- Retours v95 (R1) : « un peu trop lents » en Studio : 20-45 % (haut de la fourchette mesuree, marge d'erreur comprise).
+-- Retours v103 : « juste un peu trop lents AU DEPART » : facteur de depart x1,4 -> x1 a 500 m (earlyBoost).
 -- Etat par animal (table simple, modifiee sur place par step) :
 --   x, z : position (repere piste, avant = -Z) ; frac : fraction de la vitesse du joueur (par individu, groupe proche) ;
 --   cx : centre de la derive ; amp / period / phase : derive sinusoidale douce ; t : horloge propre ;
@@ -33,6 +34,16 @@ WildMotion.CONFIG = {
 	-- separation entre animaux
 	Gap = 9, -- un animal ne rattrape jamais un autre a moins de 9 studs dans le meme axe
 	GapLateral = 5,
+	-- DEPART PLUS VIF (retours v103 : « juste un peu trop lents AU DEPART, sinon ca va ») : au debut de la course, le joueur
+	-- est lent (Difficulty.SpeedCurve 0,6 -> 0,88 a 450 m) et les sauvages, a 20-45 % de cette vitesse, paraissaient presque
+	-- immobiles. Facteur multiplie a la fraction : EarlyBoost a 0 m, retombe en douceur (smoothstep) a x1 a EarlyFadeEnd m ;
+	-- au-dela, les bandes SpeciesBand (20-45 %) sont inchangees. Le meme facteur pour toutes les especes : l'ordre des allures
+	-- (zebre < buffle < autruche...) est conserve a toute distance.
+	EarlyBoost = 1.4,
+	EarlyFadeEnd = 500,
+	-- PLANCHER DE RATTRAPAGE : le joueur va toujours au moins 1,25 x plus vite que l'animal le plus rapide (des qu'il roule a
+	-- plus de MinSpeed x 1,25 ; en dessous, a l'arret du tutoriel, les sauvages gardent MinSpeed : regle R2, jamais immobiles).
+	PlayerMinRatio = 1.25,
 }
 local C = WildMotion.CONFIG
 
@@ -117,21 +128,33 @@ function WildMotion.newState(seed: number, x: number, z: number, opts)
 	return st
 end
 
--- Vitesse propre (studs/s) pour une vitesse de joueur donnee.
-function WildMotion.forwardSpeed(st, playerSpeed: number): number
+-- Facteur de depart (retours v103) : EarlyBoost a 0 m -> 1 a EarlyFadeEnd m (smoothstep), 1 au-dela ou si distance absente.
+function WildMotion.earlyBoost(distance: number?): number
+	if type(distance) ~= "number" or distance ~= distance then
+		return 1
+	end
+	local u = math.clamp(distance / C.EarlyFadeEnd, 0, 1)
+	local s = u * u * (3 - 2 * u)
+	return C.EarlyBoost + (1 - C.EarlyBoost) * s
+end
+
+-- Vitesse propre (studs/s) pour une vitesse de joueur donnee. boost (optionnel) : facteur de depart (earlyBoost). Jamais
+-- au-dela de vitesse du joueur / PlayerMinRatio (rattrapage toujours possible), jamais sous MinSpeed.
+function WildMotion.forwardSpeed(st, playerSpeed: number, boost: number?): number
 	local p = (type(playerSpeed) == "number" and playerSpeed == playerSpeed) and math.max(playerSpeed, 0) or 0
-	return math.max(C.MinSpeed, st.frac * p)
+	local b = (type(boost) == "number" and boost == boost) and math.clamp(boost, 1, C.EarlyBoost) or 1
+	return math.max(C.MinSpeed, math.min(st.frac * b * p, p / C.PlayerMinRatio))
 end
 
 -- Avance d'un pas. obstacles (optionnel) : liste { X, Z, W, Destroyed } proches ; cap (optionnel) : vitesse maxi imposee par
 -- la separation (animal plus lent juste devant). Ne lit JAMAIS la position du joueur.
-function WildMotion.step(st, dt: number, playerSpeed: number, obstacles, cap)
+function WildMotion.step(st, dt: number, playerSpeed: number, obstacles, cap, boost: number?)
 	if type(dt) ~= "number" or dt ~= dt or dt <= 0 then
 		return st
 	end
 	dt = math.min(dt, 0.25)
 	st.t += dt
-	local v = WildMotion.forwardSpeed(st, playerSpeed)
+	local v = WildMotion.forwardSpeed(st, playerSpeed, boost)
 	if cap and cap < v then
 		v = math.max(C.MinSpeed, cap)
 	end
@@ -183,14 +206,14 @@ end
 
 -- Separation : pour chaque animal, vitesse maxi = celle de l'animal juste devant dans son axe (a moins de Gap), pour qu'aucun
 -- ne rattrape ni ne traverse un autre. states : liste d'etats ; renvoie { [etat] = cap }. O(n^2), n <= 40.
-function WildMotion.caps(states, playerSpeed: number)
+function WildMotion.caps(states, playerSpeed: number, boost: number?)
 	local out = {}
 	for _, a in ipairs(states) do
 		for _, b in ipairs(states) do
 			if a ~= b and not a.flyer and not b.flyer then
 				local ahead = a.z - b.z -- > 0 : b devant a
 				if ahead > 0 and ahead < C.Gap and math.abs(a.x - b.x) < C.GapLateral then
-					local vb = WildMotion.forwardSpeed(b, playerSpeed)
+					local vb = WildMotion.forwardSpeed(b, playerSpeed, boost)
 					if out[b] then
 						vb = math.min(vb, out[b])
 					end

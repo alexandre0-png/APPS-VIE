@@ -384,10 +384,14 @@ local GameConfig = {
 	-- ~0,28-0,4 s. Zone d'accroche (CatchRadius, cercle au sol sous le cavalier) : au-dessus d'un animal, le cavalier freine
 	-- (Brake) et se pose dessus a la fin de l'arc. Sans animal a l'atterrissage : DEFAITE (regle A, cause a), sauf dans le
 	-- tutoriel et pendant une protection (depart, revive) ou il retombe en selle ; les obstacles restent mortels en vol.
+	-- Retours v103 « saut trop court » : duree de l'arc x1,4 (AirBase 0,6 -> 0,84 ; AirPerSpeed 0,012 -> 0,0168 ; AirMax 1,6
+	-- -> 2,24), soit +36 a +38 % de portee (buffle : 17,6 -> 24 studs au depart, 113 -> 156 au plafond). Hauteur (Peak),
+	-- zone d'accroche, plongeon, planchers 75/80 % et freinage inchanges. Saut le plus long sans avantage : ~238 studs, sous
+	-- les ~253 studs visibles devant (portrait). Verifie par tests/retours3course.luau (200 graines).
 	Flight = {
-		AirBase = 0.6,
-		AirPerSpeed = 0.012,
-		AirMax = 1.6,
+		AirBase = 0.84,
+		AirPerSpeed = 0.0168,
+		AirMax = 2.24,
 		PeakBase = 4,
 		PeakPerSpeed = 0.1,
 		PeakMax = 11,

@@ -230,6 +230,42 @@ function V.gridCard(o, info, ownedLabel)
 		iconKey = type(info) == "table" and info.icon or nil,
 	}
 end
+-- Refonte des menus v4 (retour Studio du 2026-12-16) : en-tête de l'onglet Passe. Avant : une seule ligne « Passe de combat : Feu (Saison 1) · 45 jour(s)
+-- restant(s) · palier … · XP du jour … (victoire PvE 20, …) » qui débordait sur les cartes. Maintenant : une carte de 2 lignes courtes + une barre de
+-- progression (paliers atteints / paliers de la saison). v = vue du passe envoyée par le serveur (Season), tiers = nombre de paliers (Config.SEASON.tiers).
+-- Retourne { title (<= HEAD_MAX), sub (<= HEAD_MAX), frac (0..1), right (jours restants, court) }.
+V.HEAD_MAX = 34
+local function num(x, d)
+	return (type(x) == "number" and x == x and x ~= math.huge and x ~= -math.huge) and x or d
+end
+function V.seasonHead(v, tiers)
+	local maxT = math.max(1, math.floor(num(tiers, 30)))
+	if type(v) ~= "table" then
+		return { title = "Passe de combat", sub = "Chargement…", frac = 0, right = "" }
+	end
+	local tier = math.max(0, math.min(maxT, math.floor(num(v.tier, 0))))
+	local xp = math.max(0, math.floor(num(v.xp, 0)))
+	if num(v.season, 0) <= 0 then
+		return { title = "Passe de combat", sub = V.clip("Début le 1er déc. · " .. xp .. " XP gardés", V.HEAD_MAX), frac = 0, right = "Bientôt" }
+	end
+	-- nom court : « Passe de combat : Feu (Saison 1) » -> « Feu · Saison 1 »
+	local sn = tostring(math.floor(num(v.season, 1)))
+	local theme = type(v.theme) == "string" and v.theme ~= "" and v.theme or string.match(type(v.name) == "string" and v.name or "", ":%s*(.-)%s*%(Saison")
+	local title = theme and (theme .. " · Saison " .. sn) or ("Saison " .. sn)
+	local toNext = math.max(0, math.floor(num(v.xpToNext, 0)))
+	local frac = tier / maxT -- barre : avancement dans la saison (paliers atteints / paliers)
+	local sub = "Palier " .. tier .. "/" .. maxT .. (tier < maxT and (" · encore " .. toNext .. " XP") or " · max")
+	local days = math.max(0, math.floor(num(v.daysLeft, 0)))
+	return { title = V.clip(title, V.HEAD_MAX), sub = V.clip(sub, V.HEAD_MAX), frac = math.max(0, math.min(1, frac)), right = days .. " j" }
+end
+-- Ligne « XP du jour » (<= HEAD_MAX) : le détail des gains par activité n'est plus affiché en permanence (2 lignes au plus dans l'en-tête).
+function V.seasonDay(v)
+	if type(v) ~= "table" or num(v.season, 0) <= 0 then
+		return ""
+	end
+	return V.clip("XP du jour " .. math.floor(num(v.dayXp, 0)) .. "/" .. math.floor(num(v.dailyCap, 0)), V.HEAD_MAX)
+end
+
 -- Tous les textes visibles d'une liste de cartes (vérification V.clean / glyphes sûrs).
 function V.gridTexts(cards)
 	local out = {}

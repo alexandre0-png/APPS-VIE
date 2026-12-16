@@ -251,6 +251,7 @@ function AmbientFauna:Update(dt)
 				if
 					tier
 					and tier.Transparency < 1
+					and obstacle:GetAttribute("Perch") ~= false -- retours3 : Tier2 = ombre de pied au sol (pas un sommet)
 					and not self.Birds[obstacle]
 					and FaunaPlan.birdWindow(obstacle.Position.Z, rz)
 					and FaunaPlan.birdWanted(obstacle.Position.X, obstacle.Position.Z, self.BirdCount)

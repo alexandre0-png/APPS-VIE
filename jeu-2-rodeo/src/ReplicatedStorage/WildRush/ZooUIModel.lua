@@ -1,14 +1,16 @@
 -- ZooUIModel : modele d'affichage du zoo (logique PURE, aucun Instance). Transforme la vue envoyee par le serveur
 -- (ZooView) en lignes, libelles francais et etats de boutons ; l'interface (StarterPlayerScripts/ZooUI) ne fait que dessiner.
 -- Le client ne decide de rien : un bouton "actif" est un confort, le serveur revalide toujours (montants, prix, collisions).
-local ZooData, HabitatPerks, ErrorText, Launch
+local ZooData, HabitatPerks, ErrorText, Launch, Variants
 if script and script.Parent then
+	Variants = require(script.Parent:WaitForChild("Variants"))
 	ZooData = require(script.Parent:WaitForChild("ZooData"))
 	HabitatPerks = require(script.Parent:WaitForChild("HabitatPerks"))
 	ErrorText = require(script.Parent:WaitForChild("ErrorText"))
 	Launch = require(script.Parent:WaitForChild("Launch"))
 else
 	ZooData = require("./ZooData")
+	Variants = require("./Variants")
 	HabitatPerks = require("./HabitatPerks")
 	ErrorText = require("./ErrorText")
 	Launch = require("./Launch")
@@ -644,6 +646,44 @@ function Model.calendar(view, coins)
 		table.insert(rows, row)
 	end
 	return { Cycle = cal.Cycle, Today = cal.Today, DaysLeft = cal.DaysLeft, Rows = rows }
+end
+
+-- ENCLOS CLIQUABLES (D1) : ce que fait la prochaine amelioration (ligne « next » de habitatDetail), en une phrase.
+function Model.nextPerkText(detail)
+	if type(detail) ~= "table" then
+		return ""
+	end
+	for _, row in ipairs(detail.Rows or {}) do
+		if row.State == "next" then
+			return string.format("Prochaine amélioration (Lv %d) : %s", row.Level, tostring(row.Text or ""))
+		end
+	end
+	return "Tous les avantages de cet habitat sont débloqués."
+end
+
+-- D2c : pastilles des variantes POSSEDEES de l'espece (ordre de l'enclos), « NOUVEAU » sur celles pas encore vues
+-- (fresh = liste ou ensemble d'ids). Jamais une variante non possedee. Espece possedee sans variante listee : la base.
+function Model.variantChips(owned, species, fresh)
+	local isFresh = {}
+	for k, v in pairs(type(fresh) == "table" and fresh or {}) do
+		if type(k) == "number" and type(v) == "string" then
+			isFresh[v] = true
+		elseif type(k) == "string" and v == true then
+			isFresh[k] = true
+		end
+	end
+	local ids = Variants.herdOrder(owned, species)
+	if #ids == 0 and Variants.List[species] then
+		ids = { Variants.baseId(species) }
+	end
+	local out = {}
+	for _, id in ipairs(ids) do
+		local v = Variants.get(id)
+		if v then
+			table.insert(out, { Id = id, Name = v.Name, Rarity = v.Rarity, New = isFresh[id] == true })
+		end
+	end
+	return out
 end
 
 return Model

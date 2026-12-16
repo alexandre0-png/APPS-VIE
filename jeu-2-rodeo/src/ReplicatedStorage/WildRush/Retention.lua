@@ -76,10 +76,16 @@ end
 -- Especes que le progres du joueur permet de rencontrer : levels = Progress.exploreLevels (ile -> niveau ; ile fermee
 -- absente). Liste triee (determinisme). Le Buffle (monture de depart, deja ~85 % des animaux) est retire des qu'une autre
 -- espece est disponible : l'animal de la semaine doit se remarquer.
-function Retention.weeklyPool(levels)
+-- isOpen (optionnel, retours v103 U4) : fonction(ile) -> vrai si l'ile est OUVERTE en course pour ce joueur (Access).
+-- Une ile presente dans `levels` mais fermee (ex. ile « terminee » par un trophee d'une ancienne sauvegarde, sans son
+-- deblocage) n'est jamais candidate : l'animal de la semaine reste toujours atteignable en course et capturable.
+function Retention.weeklyPool(levels, isOpen)
 	local out = {}
 	if type(levels) ~= "table" then
 		return out
+	end
+	if type(isOpen) == "function" then
+		levels = Retention.openLevels(levels, isOpen)
 	end
 	for species, entry in pairs(SpawnProgression.Table) do
 		if not entry.Dormant then
@@ -96,6 +102,21 @@ function Retention.weeklyPool(levels)
 		local i = table.find(out, "Buffalo")
 		if i then
 			table.remove(out, i)
+		end
+	end
+	return out
+end
+
+-- Copie de `levels` limitee aux iles ouvertes (isOpen(ile) vrai). isOpen absent : copie complete.
+function Retention.openLevels(levels, isOpen)
+	local out = {}
+	for island, level in pairs(type(levels) == "table" and levels or {}) do
+		local ok, open = true, true
+		if type(isOpen) == "function" then
+			ok, open = pcall(isOpen, island)
+		end
+		if ok and open == true then
+			out[island] = level
 		end
 	end
 	return out

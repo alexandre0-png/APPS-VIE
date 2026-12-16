@@ -825,6 +825,17 @@ check("la course se termine (obstacle/chute) en moins de 120 s sans pilotage", e
 if ended then
 	check("RunEnded : raison valide (jamais la colere)", ended.Reason == "Obstacle" or ended.Reason == "Missed")
 	check("RunEnded : distance positive", ended.Distance > 0)
+	-- v103 : une course sous le seuil d'exploration (Savane 1 : 150 m) n'est pas comptee et le dit ; au-dela, aucun message
+	local tooShort = 0
+	for _, e in ipairs(events(alice, "Message")) do
+		if tostring(e[3]):find("Course trop courte", 1, true) then
+			tooShort += 1
+		end
+	end
+	check(
+		"RunEnded : message « course trop courte » seulement sous 150 m",
+		(tooShort == 0) or (tooShort == 1 and ended.Distance < 150)
+	)
 end
 check("aucune erreur de course (pcall Heartbeat)", #warnings == 0)
 if #warnings > 0 then
@@ -1290,13 +1301,14 @@ local SAVANNA_TEN =
 	{ "Buffalo", "Zebra", "Elephant", "Giraffe", "Lion", "Ostrich", "Vulture", "Leopard", "Hyena", "Cheetah" }
 -- tables v95 (R12) : niveau 5 de la Savane rempli HORS boss = 70 explorations, 12 000 pieces, 6 animaux montes dans une
 -- course, 3 courses de 1 500 m, 3 variantes de Savane (les niveaux 1 a 4 sont acquis par la migration des anciennes regles)
+-- v103 (« plus d'explorations ») : le niveau 5 demande 112 explorations cumulees (70 avant) ; le reste est inchange.
 local function savannaL5Stats()
 	return {
 		Savanna = {
-			Explorations = 70,
+			Explorations = 112,
 			CoinsEarned = 12000,
 			RunMax = { DistinctAnimals = 6, Distance = 1500, Swaps = 0, Survival = 0, CleanRuns = 5 },
-			DistRuns = { ["300"] = 70, ["500"] = 70, ["1000"] = 10, ["1500"] = 3 },
+			DistRuns = { ["300"] = 112, ["500"] = 112, ["1000"] = 10, ["1500"] = 3 },
 		},
 	}
 end
@@ -1617,6 +1629,7 @@ do
 		"PauseUI",
 		"NewBadge",
 		"CalendarUI", -- calendrier de retour (nouveau module client, charge par le client complet)
+		"PenSelect", -- enclos cliquables (IMPL-ENCLOS-CLIC), charge par le client complet
 	}) do
 		local inst = Inst.new("ModuleScript")
 		inst.Name = name
@@ -3000,15 +3013,8 @@ do
 			end
 			check("client : corde animee affichee (" .. ropeParts .. " segments)", ropeParts >= 10)
 			-- refonte B : l'atterrissage (Mounted) retire les effets de vol ; la capture (Captured) vient apres le cercle
-			UpdateRemote.OnClientEvent:Fire(
-				"Mounted",
-				{ Animal = "Zebra", DisplayName = "Zebre", TameTime = 3, Coins = 100, Pos = wild:GetPivot().Position }
-			)
-			-- retours v95 (R7) : le cercle de capture se dessine a l'atterrissage, sans condition d'espece (le client ne
-			-- connait pas la collection : nouvelle ou deja possedee, meme message Mounted, meme cercle)
-			for _ = 1, 3 do
-				advance(1 / 60)
-			end
+			-- retours v103 (remplace R7 v95 pour l'affichage) : le cercle de capture n'est DESSINE que pour une nouveaute
+			-- (Mounted.New, calcule par le serveur) ; un animal deja possede se monte sans cercle (minuterie serveur inchangee)
 			local function ringVisible()
 				local ringFolder = workspace:FindFirstChild("TameRing")
 				local seen = 0
@@ -3019,7 +3025,33 @@ do
 				end
 				return seen
 			end
-			check("client R7 : cercle de capture dessine a l'atterrissage (28 segments)", ringVisible() == 28)
+			UpdateRemote.OnClientEvent:Fire("Mounted", {
+				Animal = "Zebra",
+				DisplayName = "Zebre",
+				TameTime = 3,
+				New = true,
+				NewSpecies = true,
+				Coins = 100,
+				Pos = wild:GetPivot().Position,
+			})
+			for _ = 1, 3 do
+				advance(1 / 60)
+			end
+			check("client v103 : espece NOUVELLE : cercle de capture dessine (28 segments)", ringVisible() == 28)
+			UpdateRemote.OnClientEvent:Fire("TameCancel", { Animal = "Zebra", Reason = "released" })
+			UpdateRemote.OnClientEvent:Fire("Mounted", {
+				Animal = "Zebra",
+				DisplayName = "Zebre",
+				TameTime = 3,
+				New = false,
+				NewSpecies = false,
+				Coins = 100,
+				Pos = wild:GetPivot().Position,
+			})
+			for _ = 1, 3 do
+				advance(1 / 60)
+			end
+			check("client v103 : espece DEJA possedee : aucun cercle dessine", ringVisible() == 0)
 			UpdateRemote.OnClientEvent:Fire("Captured", {
 				Animal = "Zebra",
 				DisplayName = "Zebre",
@@ -3037,6 +3069,7 @@ do
 				"client S11 : capture d'un animal deja possede : aucune annonce « CAPTURÉ ! »",
 				workspace:FindFirstChild("CaptureAnnounce") == nil
 			)
+			check("client v103 : capture d'un animal deja possede : aucun eclat du cercle", ringVisible() == 0)
 			UpdateRemote.OnClientEvent:Fire("Captured", {
 				Animal = "Zebra",
 				DisplayName = "Zebre",
@@ -3542,6 +3575,37 @@ do
 			end
 			return false
 		end
+		-- CARTE VISUELLE (2026-12-16) : les 5 iles sont dessinees ensemble ; le detail du niveau (prochain arret,
+		-- recompense, checklist, etapes, Y aller) est dans la FICHE de l'ile, ouverte en touchant l'ile. Les verifications
+		-- d'avant restent identiques, mais apres le toucher de l'ile actuelle (avant : detail sous la grande carte).
+		check(
+			"client : carte visuelle : 5 iles visibles, Savane ouverte (actuelle), Jungle verrouillee, fiche fermee",
+			(function()
+				local n = 0
+				for _, id in ipairs({ "Savanna", "Jungle", "Glacier", "Polar", "Antique" }) do
+					local b = mapScreen:FindFirstChild("Island_" .. id, true)
+					n += (b ~= nil and b.Visible ~= false) and 1 or 0
+				end
+				local sheet = mapScreen:FindFirstChild("IslandSheet", true)
+				return n == 5
+					and mapScreen:FindFirstChild("Island_Savanna", true):GetAttribute("IslandState") == "open"
+					and mapScreen:FindFirstChild("Island_Jungle", true):GetAttribute("IslandState") == "locked"
+					and sheet ~= nil
+					and sheet.Visible == false
+					and not mapText("Prochain arrêt")
+			end)()
+		)
+		check(
+			"client : carte visuelle : compteurs du bandeau, bouton coffre compact, croix",
+			mapScreen:FindFirstChild("Counter_Explorations", true) ~= nil
+				and mapScreen:FindFirstChild("Counter_Captured", true) ~= nil
+				and mapScreen:FindFirstChild("RewardsButton", true) ~= nil
+				and mapScreen:FindFirstChild("RewardsButton", true).TextTransparency == 1
+				and mapScreen:FindFirstChild("Back") ~= nil
+		)
+		mapScreen:FindFirstChild("Island_Savanna", true).Activated:Fire()
+		advance(0.01)
+		check("client : toucher l'ile ouvre sa fiche", mapScreen:FindFirstChild("IslandSheet", true).Visible == true)
 		check(
 			"client : carte : Prochain arret et recompense d'exploration",
 			mapText("Prochain arrêt : Exploration 2") and mapText("Récompense d'exploration : +50 pièces")
@@ -3572,6 +3636,45 @@ do
 		mapScreen:FindFirstChild("Back", true).Activated:Fire()
 		advance(0.01)
 		check("client : RETOUR ferme la carte", mapScreen.Visible == false and panel.Visible == false)
+		-- CARTE VISUELLE : rendu reel du client (faux Instances) sur 5 ecrans : panneau sous la barre et dans l'ecran,
+		-- 5 iles dans la toile sans se chevaucher, toile defilee au plus d'un tiers de la carte.
+		for _, sz in ipairs({ { 360, 640 }, { 390, 844 }, { 844, 390 }, { 768, 1024 }, { 1920, 1080 } }) do
+			rawget(gui, "_props").AbsoluteSize = roblox.Vector2.new(sz[1], sz[2])
+			gui:FindFirstChild("MapButton").Activated:Fire()
+			advance(0.01)
+			local function rectOf(o)
+				local p, z, a = o.Position, o.Size, o.AnchorPoint
+				local ax, ay = a and a.X or 0, a and a.Y or 0
+				return { x = p.X.Offset - ax * z.X.Offset, y = p.Y.Offset - ay * z.Y.Offset, w = z.X.Offset, h = z.Y.Offset }
+			end
+			local sc = rectOf(mapScreen)
+			local list = mapScreen:FindFirstChild("IslandList")
+			local lr = rectOf(list)
+			local canvas = list.CanvasSize
+			local ok = mapScreen.Visible == true and sc.y >= 36 and sc.x >= 0 and sc.x + sc.w <= sz[1] and sc.y + sc.h <= sz[2]
+			ok = ok and lr.x >= 0 and lr.y >= 0 and lr.x + lr.w <= sc.w and lr.y + lr.h <= sc.h
+			local rects = {}
+			for _, id in ipairs({ "Savanna", "Jungle", "Glacier", "Polar", "Antique" }) do
+				local b = list:FindFirstChild("Island_" .. id)
+				local r = b and rectOf(b)
+				ok = ok and r ~= nil and r.x >= 0 and r.y >= 0 and r.x + r.w <= canvas.X.Offset and r.y + r.h <= canvas.Y.Offset
+				table.insert(rects, r or { x = 0, y = 0, w = 0, h = 0 })
+			end
+			for i = 1, #rects do
+				for j = i + 1, #rects do
+					local a1, b1 = rects[i], rects[j]
+					if a1.x < b1.x + b1.w and b1.x < a1.x + a1.w and a1.y < b1.y + b1.h and b1.y < a1.y + a1.h then
+						ok = false
+					end
+				end
+			end
+			local extra = math.max(canvas.X.Offset - lr.w, canvas.Y.Offset - lr.h, 0)
+			ok = ok and extra <= math.max(lr.w, lr.h) / 3
+			check(string.format("client : carte visuelle %dx%d : panneau, toile et 5 iles sans chevauchement", sz[1], sz[2]), ok)
+			mapScreen:FindFirstChild("Back").Activated:Fire()
+			advance(0.01)
+		end
+		rawget(gui, "_props").AbsoluteSize = roblox.Vector2.new(800, 600)
 		-- CAISSES DE NIVEAU (lot 6) : bouton Recompenses, bouton OUVRIR, animation, resultat et liste persistants
 		do
 			local OpenCrate, CrateResult = Remotes.OpenCrate, Remotes.CrateResult
@@ -3629,6 +3732,8 @@ do
 					and rewardsPanel ~= nil
 					and rewardsPanel.Visible == false
 			)
+			mapScreen:FindFirstChild("Island_Savanna", true).Activated:Fire() -- fiche de l'ile (carte visuelle)
+			advance(0.01)
 			check(
 				"client : la carte annonce la caisse du niveau",
 				labelWith(mapScreen, "Récompense du niveau : +150 pièces") ~= nil
@@ -3942,6 +4047,105 @@ do
 					click("Retour") and zroot:FindFirstChild("HabitatTitle", true) == nil and find("AMÉLIORER") ~= nil
 				)
 			end
+			-- ENCLOS CLIQUABLES (IMPL-ENCLOS-CLIC, D1/D2c) : ZooUI:OpenPen sur faux Instances (rendu JAMAIS vu)
+			do
+				local ZooUIClass = fakeRequire(zooUiInst)
+				local pgui = Inst.new("ScreenGui")
+				local premote = Inst.new("RemoteEvent")
+				local function fired()
+					return #(rawget(premote, "_firedServer") or {})
+				end
+				local owned = { "Buffalo_Base", "Buffalo_Dore" }
+				local pui = ZooUIClass.new(pgui, premote, function()
+					return 100000
+				end, {
+					getVariants = function()
+						return owned
+					end,
+				})
+				pui:OnView(zview) -- vue deja recue (le panneau du zoo l'a demandee avant)
+				local f0 = fired()
+				pui:OpenPen({ Kind = "animal", Species = "Buffalo", Fresh = { "Buffalo_Dore" } })
+				local proot = pui.root
+				check(
+					"enclos-clic : clic d'enclos = ecran Habitat des X, sans aucune demande au serveur (vue deja recue)",
+					proot.Visible == true
+						and fired() == f0
+						and proot:FindFirstChild("HabitatTitle", true) ~= nil
+						and proot:FindFirstChild("HabitatTitle", true).Text:find("Habitat des ", 1, true) == 1
+				)
+				local np = proot:FindFirstChild("NextPerk", true)
+				check(
+					"enclos-clic : l'ecran dit ce que fait la prochaine amelioration, avec AMELIORER et son cout",
+					np ~= nil
+						and np.Text:find("Prochaine amélioration (Lv ", 1, true) == 1
+						and proot:FindFirstChild("UpgradeTop", true) ~= nil
+						and proot:FindFirstChild("PerksButton", true) ~= nil
+				)
+				local dore = proot:FindFirstChild("Variant_Buffalo_Dore", true)
+				local base = proot:FindFirstChild("Variant_Buffalo_Base", true)
+				check(
+					"enclos-clic : variantes possedees listees, NOUVEAU seulement sur la nouvelle",
+					dore ~= nil
+						and dore:FindFirstChild("NewTag") ~= nil
+						and base ~= nil
+						and base:FindFirstChild("NewTag") == nil
+						and proot:FindFirstChild("Variant_Buffalo_Soleil", true) == nil
+				)
+				local upgrade = proot:FindFirstChild("UpgradeTop", true)
+				upgrade.Activated:Fire()
+				advance(0.25)
+				local log = rawget(premote, "_firedServer") or {}
+				check(
+					"enclos-clic : AMELIORER passe par le chemin existant (intention upgrade, validee par le serveur)",
+					log[#log] ~= nil and log[#log][1].action == "upgrade" and log[#log][1].species == "Buffalo"
+				)
+				pui:Close()
+				check(
+					"enclos-clic : fermeture propre (panneau cache, nouveautes oubliees)",
+					proot.Visible == false and pui.penCard == nil and pui.freshFor == nil
+				)
+				pui:OpenPen({
+					Kind = "locked",
+					Title = "???",
+					Lines = { "Débloque cette espèce : capture-la en course." },
+				})
+				check(
+					"enclos-clic : enclos verrouille = « ??? » + condition, sans onglets ni demande",
+					proot:FindFirstChild("PenTitle", true) ~= nil
+						and proot:FindFirstChild("PenTitle", true).Text == "???"
+						and proot:FindFirstChild("PenText", true).Text:find("Débloque cette espèce", 1, true) == 1
+						and pui.tabBar.Visible == false
+						and proot:FindFirstChild("HabitatTitle", true) == nil
+						and fired() == #log
+				)
+				proot:FindFirstChild("PenOk", true).Activated:Fire()
+				check("enclos-clic : OK ferme la carte de l'enclos", proot.Visible == false)
+				pui:OpenPen({ Kind = "free", Title = "Parcelle libre", Lines = { "x" } })
+				check(
+					"enclos-clic : parcelle libre",
+					proot:FindFirstChild("PenTitle", true).Text == "Parcelle libre" and fired() == #log
+				)
+				pui:SetTab("menu")
+				check("enclos-clic : changer d'onglet quitte la carte d'enclos", pui.penCard == nil)
+				pui:Close()
+				-- jamais de vue recue : une seule demande, puis l'ecran d'habitat a l'arrivee de la vue
+				local cold = ZooUIClass.new(Inst.new("ScreenGui"), premote, function()
+					return 0
+				end, {})
+				local c0 = fired()
+				cold:OpenPen({ Kind = "animal", Species = "Buffalo" })
+				check(
+					"enclos-clic : sans vue en memoire, une seule demande « view »",
+					fired() == c0 + 1 and (rawget(premote, "_firedServer"))[c0 + 1][1].action == "view"
+				)
+				cold:OnView(zview)
+				check(
+					"enclos-clic : la vue arrivee affiche l'habitat de l'enclos",
+					cold.root:FindFirstChild("HabitatTitle", true) ~= nil
+				)
+				cold:Close()
+			end
 			-- construire
 			zroot:FindFirstChild("Tabs"):FindFirstChild("Tab_build").Activated:Fire()
 			advance(0.1)
@@ -4002,7 +4206,10 @@ do
 				click("GRATUIT") and lastZoo().action == "calendarClaim" and lastZoo().day == 1
 			)
 			-- calendrier de retour : l'offre Robux du jour 6 est masquee (« BIENTÔT » au lieu de « PAYANT R$ »)
-			check("zoo ui : 30 jours listes", find("JOUR 10") ~= nil and find("BIENTÔT") ~= nil and find("PAYANT R$") == nil)
+			check(
+				"zoo ui : 30 jours listes",
+				find("JOUR 10") ~= nil and find("BIENTÔT") ~= nil and find("PAYANT R$") == nil
+			)
 			-- retour serveur
 			UpdateRemote.OnClientEvent:Fire(
 				"ZooResult",
@@ -4038,7 +4245,10 @@ do
 				UpdateRemote.OnClientEvent:Fire("Progress", { Coins = 100000, Calendar = { Ready = 2, Streak = 1 } })
 				advance(0.05)
 				local badge = calBtn and calBtn:FindFirstChild("Badge")
-				check("calendrier ui : pastille rouge quand un jour est a reclamer", badge ~= nil and badge.Visible == true)
+				check(
+					"calendrier ui : pastille rouge quand un jour est a reclamer",
+					badge ~= nil and badge.Visible == true
+				)
 				calBtn.Activated:Fire()
 				advance(0.1)
 				local cpanel = gui:FindFirstChild("CalendarPanel")
@@ -6010,10 +6220,10 @@ do
 			CoinsEarned = 12000,
 			RunMax = { DistinctAnimals = 10, Distance = 3000, Swaps = 10, Survival = 60, CleanRuns = 3 },
 			-- tables v95 (R12) : niveau 5 de la Jungle = 160 explorations, 36 000 pieces, 10 explorations de 3 000 m, 6 avec 10
-			-- changements (etait 40 / 12 000 / 5 / 3)
+			-- changements (etait 40 / 12 000 / 5 / 3) ; v103 : 260 explorations cumulees (160 avant), le reste inchange
 			IslandStats = {
 				Jungle = {
-					Explorations = 160,
+					Explorations = 260,
 					CoinsEarned = 36000,
 					RunMax = { DistinctAnimals = 10, Distance = 3000, Swaps = 10, Survival = 60, CleanRuns = 8 },
 					DistRuns = { ["3000"] = 10 },

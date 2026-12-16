@@ -235,6 +235,9 @@ function UiKit.setButtonKind(b, kind, enabled)
 	local colors = Theme.buttonColors(kind, enabled)
 	b.BackgroundColor3 = UiKit.rgb(colors.Face)
 	b.AutoButtonColor = enabled ~= false
+	-- retour v103 : Active suit l'etat (un bouton desactive ne declenche pas Activated). Le bouton RECLAMER du calendrier
+	-- reste cliquable parce que CalendarUI remet explicitement Active = true apres setButtonKind (explications au clic).
+	b.Active = enabled ~= false
 	local lip = b:FindFirstChild("Lip")
 	if lip then
 		lip.BackgroundColor3 = UiKit.rgb(colors.Edge)

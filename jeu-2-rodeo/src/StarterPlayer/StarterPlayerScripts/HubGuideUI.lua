@@ -26,7 +26,10 @@ end
 -- deps = { getTarget = fn(id) -> GuiObject?, onSeen = fn(flag), getTop = fn() -> number (zone sure du haut),
 --   getGuiInset = fn() -> number? (GuiService:GetGuiInset().Y : decalage d'AbsolutePosition) }
 function HubGuideUI.new(gui, deps)
-	local self = setmetatable({ gui = gui, deps = deps or {}, flags = nil, intro = nil, pulseOn = nil }, HubGuideUI)
+	local self = setmetatable(
+		{ gui = gui, deps = deps or {}, flags = nil, intro = nil, pulseOn = nil, pulseState = {} },
+		HubGuideUI
+	)
 	-- tracker : pastille sombre, texte blanc >= 16 px, sans clic
 	local tracker = UiKit.text(gui, "ObjectiveTracker", "", 16, UiKit.WHITE, Enum.TextXAlignment.Center)
 	tracker.BackgroundTransparency = 0.3
@@ -83,6 +86,9 @@ function HubGuideUI.new(gui, deps)
 			if self.veil.Visible and self.current then
 				pcall(self._place, self)
 			end
+			if self.pulse and (os.clock() >= (self.pulseUntil or 0) or self.veil.Visible) then
+				self:_setPulse(nil) -- pulsation bornee dans le temps (U1) et jamais avec une carte ouverte
+			end
 			if self.pulse and self.pulse.Parent then
 				local k = (math.sin(os.clock() * 5) + 1) / 2
 				self.pulse.Thickness = 2 + 3 * k
@@ -113,7 +119,16 @@ function HubGuideUI:Update(progress, badges, visible, showHelp, pulse)
 	self.tracker.Text = t.Text
 	self.tracker.Visible = visible == true and t.Text ~= ""
 	self.help.Visible = showHelp == true and self.helpRect ~= nil and not self.veil.Visible
-	self:_setPulse(pulse ~= false and visible == true and t.Target or nil)
+	local blocked = pulse == false or visible ~= true or self.veil.Visible
+	local target, left = HubGuide.pulseStep(
+		self.pulseState,
+		t.Target,
+		tostring(t.Text) .. "|" .. tostring(t.Target),
+		os.clock(),
+		blocked
+	)
+	self.pulseUntil = os.clock() + left
+	self:_setPulse(target)
 	return t
 end
 
@@ -230,6 +245,7 @@ function HubGuideUI:_showCard(title, text, count, nextLabel, skipVisible, target
 	self:_place()
 	self.veil.Visible = true
 	self.help.Visible = false
+	self:_setPulse(nil) -- U1 : jamais deux anneaux a la fois (carte du guide = seul anneau)
 	ZStack.fix(self.veil)
 end
 
@@ -285,8 +301,11 @@ end
 
 function HubGuideUI:Close()
 	self.veil.Visible = false
+	self.ring.Visible = false -- U1 : l'anneau du tutoriel disparait avec la carte
 	self.intro = nil
 	self.current = nil
+	HubGuide.mutePulse(self.pulseState) -- et la consigne courante ne pulse pas juste apres
+	self:_setPulse(nil)
 end
 
 -- Appele par le client a chaque synchronisation du bateau : propose l'accueil si le drapeau serveur dit « pas vu ».

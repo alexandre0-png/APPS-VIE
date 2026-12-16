@@ -4842,6 +4842,9 @@ function VfxKit.new(Config, Easing)
 			if plan.highlight and opts and opts.target then
 				local hl = Instance.new("Highlight")
 				hl.FillTransparency = 0.8
+				pcall(function()
+					hl.DepthMode = Enum.HighlightDepthMode.Occluded -- retour Studio du 2026-12-16 : jamais de silhouette translucide par-dessus le décor
+				end)
 				hl.OutlineTransparency = 0.2
 				hl.FillColor = env.color(plan.pieces[1] and plan.pieces[1].color[1] or 255, plan.pieces[1] and plan.pieces[1].color[2] or 255, plan.pieces[1] and plan.pieces[1].color[3] or 255)
 				hl.Parent = opts.target
@@ -7233,7 +7236,6 @@ end
 -- Retour Studio : hauteur de la barre Roblox (menu, chat, micro : 58 px réels avec l'interface actuelle). Le HUD (ScreenInsets = CoreUISafeInsets)
 -- commence normalement SOUS elle ; si la zone de l'interface n'a pas été réduite (réglage absent, ancien client), topPad la dégage quand même.
 Layout.TOP_BAR = 58
-Layout.COMPACT_H = 470 -- hauteur de conception sous laquelle la vitesse se range à droite des pièces
 Layout.TOOLS = { w = 160, h = 74, gap = 6 } -- boutons de base (porte + fraîcheur de l'œuf), sous la colonne de gauche (Layout.tools)
 -- Marge haute à AJOUTER (px réels) : cut = hauteur que la zone sûre a déjà retirée à l'écran (viewport - zone de l'interface). Jamais négative.
 function Layout.topPad(cut)
@@ -7268,15 +7270,11 @@ function Layout.rects(vw, vh, navCount, topPad, prof)
 	local toastsTop, toastsH = top + 46, 76
 	local right = (nav.y < toastsTop + toastsH) and (nav.x - e) or (dw - e)
 	local toastsW = math.min(240, right - (e + 196 + e))
-	-- Retour Studio : écran bas (téléphone en paysage, dh < COMPACT_H) : le compteur de vitesse passe À DROITE des pièces (une rangée) au lieu
-	-- d'empiler 4 blocs à gauche (la vitesse chevauchait l'objectif et les boutons de base).
-	local compact = dh < Layout.COMPACT_H
-	local col = compact and 0 or 58
+	-- Retour Studio du 2026-12-16 : plus de compteur de vitesse (supprimé du HUD) : l'objectif monte juste sous l'écusson des pièces.
 	local r = {
 		pillCoins = { x = e, y = top, w = 196, h = 52 },
-		pillSpeed = compact and { x = e + 202, y = top, w = 196, h = 52 } or { x = e, y = top + 58, w = 196, h = 52 },
-		objective = { x = e, y = top + col + 60, w = 196, h = 78 },
-		carry = { x = e, y = top + col + 146, w = 170, h = 26 },
+		objective = { x = e, y = top + 60, w = 196, h = 78 },
+		carry = { x = e, y = top + 146, w = 170, h = 26 },
 		hp = { x = e, y = dh - e - 44 - 28, w = 170, h = 22 }, -- au-dessus des conseils, bas gauche (jamais au centre)
 		banner = { x = dw - e - rightW, y = top, w = rightW, h = 40 },
 		toasts = { x = right - toastsW, y = toastsTop, w = toastsW, h = toastsH },
@@ -7294,7 +7292,7 @@ end
 function Layout.extras(r, dw, e, profile)
 	local o = r.objective
 	local skip = { x = o.x + o.w + 4, y = o.y, w = 58, h = 44 }
-	local leftEdge = math.max(skip.x + skip.w, r.pillSpeed.x + r.pillSpeed.w) + e
+	local leftEdge = math.max(skip.x + skip.w, r.pillCoins.x + r.pillCoins.w) + e
 	local span = r.banner.x - e - leftEdge
 	local away
 	if span >= 220 then
@@ -7311,7 +7309,7 @@ end
 -- * coins réservés (REFONTE_V3_REFERENCES §1.2) : bas-gauche (joystick) et bas-droite (saut), en px réels dans prof.joy / prof.jump : aucun élément dedans ;
 -- * cibles du rail espacées de prof.gap (>= 8 px réels) ;
 -- * profil « haut » (tablette, téléphone en portrait) : colonne de gauche comme au bureau, rail en colonne(s) à droite AU-DESSUS du bouton de saut ;
--- * profil « bas » (téléphone en paysage, zone de 300 px de haut environ) : une rangée en haut (pièces, vitesse, objectif, Passer), rail en barre
+-- * profil « bas » (téléphone en paysage, zone de 300 px de haut environ) : une rangée en haut (pièces, objectif, Passer), rail en barre
 --   horizontale centrée en bas ENTRE le joystick et le saut, bannière d'événement et notifications en haut à droite.
 Layout.TOUCH_PILL = { phone = 150, tablet = 196 }
 Layout.TARGET_TOUCH = 52 -- cible tactile en px de conception : 52 x 0,85 (échelle plancher) = 44 px réels
@@ -7340,7 +7338,6 @@ function Layout.touchRects(vw, vh, navCount, topPad, prof)
 	local ow = Layout.TOUCH_OBJ[prof.class] or 196
 	local r = {}
 	r.pillCoins = { x = e, y = top, w = pw, h = 52 }
-	r.pillSpeed = { x = e + pw + 6, y = top, w = pw, h = 52 }
 	-- profil « haut » si la colonne de gauche (objectif, œuf porté, boutons de base) et le conseil tiennent au-dessus du joystick
 	local T = Layout.TARGET_TOUCH
 	local toolsH = Layout.TOOLS_TOUCH_H
@@ -7361,7 +7358,7 @@ function Layout.touchRects(vw, vh, navCount, topPad, prof)
 		r.hint = { x = e, y = hintY, w = hw, h = T }
 		r.hp = { x = e, y = hintY - 28, w = 170, h = 22 }
 		-- bannière et notifications : en haut à droite s'il y a la place, sinon empilées dans la colonne de gauche sous les boutons de base
-		local leftEdge = math.max(r.pillSpeed.x + pw, skip.x + skip.w) + e
+		local leftEdge = math.max(r.pillCoins.x + pw, skip.x + skip.w) + e
 		local rightW = math.min(330, dw - e - leftEdge)
 		if rightW >= 180 then
 			r.banner = { x = dw - e - rightW, y = top, w = rightW, h = 40 }
@@ -7380,10 +7377,11 @@ function Layout.touchRects(vw, vh, navCount, topPad, prof)
 		ex.skip, ex.tools, ex.target = skip, tools, T
 		return r, s, dw, dh, ex
 	end
-	-- profil « bas » : rangée du haut
-	r.objective = { x = e + 2 * (pw + 6), y = top, w = ow, h = 78 }
+	-- profil « bas » : rangée du haut. Sans compteur de vitesse (retour Studio du 2026-12-16), l'objectif se range juste après la colonne de l'œuf porté
+	-- (170 px) ; la bannière et les notifications restent à leur place d'avant (à droite, hors de la zone du personnage).
+	r.objective = { x = math.max(e + pw + 6, e + 170 + e), y = top, w = ow, h = 78 }
 	skip = { x = r.objective.x + ow + 4, y = top, w = 58, h = T }
-	local rowRight = skip.x + skip.w
+	local rowRight = math.max(skip.x + skip.w, e + 2 * (pw + 6) + ow + 4 + 58)
 	r.carry = { x = e, y = top + 58, w = 170, h = 26 }
 	local tools = { x = e, y = top + 88, w = Layout.TOOLS.w, h = toolsH }
 	-- rail : barre horizontale centrée entre le joystick et le saut ; sinon colonne(s) à droite au-dessus du saut
@@ -16679,35 +16677,39 @@ SellersData.COOLDOWN = 0.8
 -- Étiquette flottante (refonte v3) : taille fixe EN STUDS (elle rapetisse avec la distance, jamais géante de loin), 2,5 studs de haut au plus,
 -- visible jusqu'à 40 studs, jamais au premier plan (AlwaysOnTop faux : elle ne passe plus par-dessus le décor ni les autres cartes).
 -- compact = hauteur (studs) de la carte réduite au titre (vendeurs qui ne sont pas le plus proche, voir LabelFocus.layout côté client).
-SellersData.BILLBOARD = { maxDistance = 40, width = 5.4, height = 2.5, compact = 0.9, offsetY = 3.4, studs = true }
+-- Retour Studio du 2026-12-16 (« texte minuscule illisible ») : 3 lignes au plus (titre, prix court, accroche <= TAG_MAX caractères) au lieu de 4,
+-- carte plus large (7 studs) : à 12 studs sur un téléphone (~21 px par stud), titre ~19 px, prix ~15 px, accroche ~13 px (>= 12 px).
+SellersData.BILLBOARD = { maxDistance = 40, width = 7, height = 2.5, compact = 0.9, offsetY = 3.4, studs = true }
+SellersData.TAG_MAX = 18
+SellersData.LINES = { { "Icone", 0.04, 0.36, 28 }, { "Prix", 0.42, 0.28, 22 }, { "Accroche", 0.72, 0.24, 18 } } -- nom, y, hauteur (fractions), taille max (px)
 
 -- Les 8 vendeurs, dans l'ordre d'affichage des onglets de la boutique. `tab` = identifiant de l'onglet à ouvrir (= id de la catégorie) ;
 -- `asset` = id du modèle Blender (clé Config.Assets.models.hub.<key>) ; `keys` = achats (Config.PRODUCTS / Config.PASSES) de la catégorie ;
 -- `lines` = 2 exemples courts (sans prix, sans urgence). Les prix affichés sont calculés sur les achats réellement disponibles (id > 0).
 SellersData.VENDORS = {
-	{ id = "eggs", tab = "eggs", key = "vendor_eggs", asset = 138633300069014, emoji = "🥚", title = "Œufs", color = { 255, 214, 120 },
+	{ id = "eggs", tab = "eggs", tag = "Créature au choix", key = "vendor_eggs", asset = 138633300069014, emoji = "🥚", title = "Œufs", color = { 255, 214, 120 },
 		lines = { "Œufs garantis : tu choisis la créature", "Contenu exact, affiché avant l'achat" },
 		keys = { "EggR2", "EggR3", "EggR4", "EggR5", "ExclusiveEgg", "EggR7", "EggSecret", "EggExclusive", "EggDivine" } },
-	{ id = "luck", tab = "luck", key = "vendor_luck", asset = 137414127061497, emoji = "👟", title = "Confort & boosts", color = { 120, 220, 120 },
+	{ id = "luck", tab = "luck", tag = "Potions et confort", key = "vendor_luck", asset = 137414127061497, emoji = "👟", title = "Confort & boosts", color = { 120, 220, 120 },
 		lines = { "Potions de pièces, passes de confort", "Contenu exact, affiché avant l'achat" },
 		keys = { "LuckPotionMini", "LuckPotion", "GoldenBelt", "ServerLuck", "DoubleLuck", "Lucky", "Fast", "Speed", "PrivateBelt", "Lucky2" } },
-	{ id = "coins", tab = "coins", key = "vendor_coins", asset = 82919202214027, emoji = "🪙", title = "Pièces", color = { 255, 200, 60 },
+	{ id = "coins", tab = "coins", tag = "Sacs de pièces", key = "vendor_coins", asset = 82919202214027, emoji = "🪙", title = "Pièces", color = { 255, 200, 60 },
 		lines = { "Sacs de pièces", "Revenus x2 pour toujours" },
 		keys = { "CoinPackS", "CoinPack", "Coins2x" } },
-	{ id = "base", tab = "base", key = "vendor_base", asset = 79064954843258, emoji = "🏠", title = "Base & confort", color = { 150, 200, 255 },
+	{ id = "base", tab = "base", tag = "Places et sac", key = "vendor_base", asset = 79064954843258, emoji = "🏠", title = "Base & confort", color = { 150, 200, 255 },
 		lines = { "Emplacements, sac d'œufs, calendrier", "Du confort pour ta base" },
 		keys = { "StreakRestore", "CalendarCatchup", "InstantHatch", "EggBagPlus", "ExtraSlots", "Collector", "VipBase" } },
-	{ id = "combat", tab = "combat", key = "vendor_combat", asset = 105059296701916, emoji = "⚔️", title = "Combat & vol", color = { 255, 140, 110 },
+	{ id = "combat", tab = "combat", tag = "Tickets, corbeaux", key = "vendor_combat", asset = 105059296701916, emoji = "⚔️", title = "Combat & vol", color = { 255, 140, 110 },
 		lines = { "Tickets d'arène, relance, corbeaux", "Aucune force n'est vendue" },
 		keys = { "ArenaTickets", "Revive", "RemoteSteal", "RemoteStealPack", -- lot 22 : protections de base (vendues dans le panneau Protections, rattachées à ce vendeur « vol »)
 			"ProtFence", "ProtAlarm", "ProtDoor", "ProtCamera", "ProtLaser", "ProtGuard", "ProtEFence" } },
-	{ id = "pass", tab = "pass", key = "vendor_pass", asset = 72959276245033, emoji = "🏅", title = "Passe de combat", color = { 200, 150, 255 },
+	{ id = "pass", tab = "pass", tag = "30 paliers/saison", key = "vendor_pass", asset = 72959276245033, emoji = "🏅", title = "Passe de combat", color = { 200, 150, 255 },
 		lines = { "Piste gratuite et piste premium", "30 paliers par saison" },
 		keys = { "SeasonPremium", "SeasonUpgradePlus", "SeasonPremiumPlus" } },
-	{ id = "packs", tab = "packs", key = "vendor_packs", asset = 80912619819088, emoji = "🎁", title = "Packs", color = { 255, 170, 90 },
+	{ id = "packs", tab = "packs", tag = "Packs et coffres", key = "vendor_packs", asset = 80912619819088, emoji = "🎁", title = "Packs", color = { 255, 170, 90 },
 		lines = { "Pack de départ, Pack Légende", "Coffre royal" },
 		keys = { "StarterPack", "BundleLegend", "BundleRoyalNoPass", "BundleRoyal" } },
-	{ id = "cosmetics", tab = "cosmetics", key = "vendor_cosmetics", asset = 82243751363820, emoji = "🎭", title = "Cosmétiques", color = { 255, 150, 200 },
+	{ id = "cosmetics", tab = "cosmetics", tag = "Poses de victoire", key = "vendor_cosmetics", asset = 82243751363820, emoji = "🎭", title = "Cosmétiques", color = { 255, 150, 200 },
 		lines = { "Poses de victoire", "Purement visuel" },
 		keys = { "EmoteVictory1", "EmoteVictory2", "EmoteVictory3", "EmoteVictory4", "EmoteVictory5", "EmoteVictory6" } },
 }
@@ -16815,6 +16817,18 @@ function SellersData.priceLine(vendor, Config)
 		return vendor.title .. " : " .. SellersData.fmtR(lo) .. " R$"
 	end
 	return vendor.title .. " : de " .. SellersData.fmtR(lo) .. " à " .. SellersData.fmtR(hi) .. " R$"
+end
+
+-- Prix COURT du panneau flottant (le titre nomme déjà le vendeur) : « 399 à 799 R$ », « 19 R$ », « Bientôt ».
+function SellersData.priceShort(vendor, Config)
+	local lo, hi, n = SellersData.priceRange(vendor, Config)
+	if n == 0 or lo == nil then
+		return "Bientôt"
+	end
+	if lo == hi then
+		return SellersData.fmtR(lo) .. " R$"
+	end
+	return SellersData.fmtR(lo) .. " à " .. SellersData.fmtR(hi) .. " R$"
 end
 
 -- Texte complet de l'étiquette (SurfaceGui de la planche) : emoji + titre.
@@ -17413,6 +17427,42 @@ function V.gridCard(o, info, ownedLabel)
 		iconKey = type(info) == "table" and info.icon or nil,
 	}
 end
+-- Refonte des menus v4 (retour Studio du 2026-12-16) : en-tête de l'onglet Passe. Avant : une seule ligne « Passe de combat : Feu (Saison 1) · 45 jour(s)
+-- restant(s) · palier … · XP du jour … (victoire PvE 20, …) » qui débordait sur les cartes. Maintenant : une carte de 2 lignes courtes + une barre de
+-- progression (paliers atteints / paliers de la saison). v = vue du passe envoyée par le serveur (Season), tiers = nombre de paliers (Config.SEASON.tiers).
+-- Retourne { title (<= HEAD_MAX), sub (<= HEAD_MAX), frac (0..1), right (jours restants, court) }.
+V.HEAD_MAX = 34
+local function num(x, d)
+	return (type(x) == "number" and x == x and x ~= math.huge and x ~= -math.huge) and x or d
+end
+function V.seasonHead(v, tiers)
+	local maxT = math.max(1, math.floor(num(tiers, 30)))
+	if type(v) ~= "table" then
+		return { title = "Passe de combat", sub = "Chargement…", frac = 0, right = "" }
+	end
+	local tier = math.max(0, math.min(maxT, math.floor(num(v.tier, 0))))
+	local xp = math.max(0, math.floor(num(v.xp, 0)))
+	if num(v.season, 0) <= 0 then
+		return { title = "Passe de combat", sub = V.clip("Début le 1er déc. · " .. xp .. " XP gardés", V.HEAD_MAX), frac = 0, right = "Bientôt" }
+	end
+	-- nom court : « Passe de combat : Feu (Saison 1) » -> « Feu · Saison 1 »
+	local sn = tostring(math.floor(num(v.season, 1)))
+	local theme = type(v.theme) == "string" and v.theme ~= "" and v.theme or string.match(type(v.name) == "string" and v.name or "", ":%s*(.-)%s*%(Saison")
+	local title = theme and (theme .. " · Saison " .. sn) or ("Saison " .. sn)
+	local toNext = math.max(0, math.floor(num(v.xpToNext, 0)))
+	local frac = tier / maxT -- barre : avancement dans la saison (paliers atteints / paliers)
+	local sub = "Palier " .. tier .. "/" .. maxT .. (tier < maxT and (" · encore " .. toNext .. " XP") or " · max")
+	local days = math.max(0, math.floor(num(v.daysLeft, 0)))
+	return { title = V.clip(title, V.HEAD_MAX), sub = V.clip(sub, V.HEAD_MAX), frac = math.max(0, math.min(1, frac)), right = days .. " j" }
+end
+-- Ligne « XP du jour » (<= HEAD_MAX) : le détail des gains par activité n'est plus affiché en permanence (2 lignes au plus dans l'en-tête).
+function V.seasonDay(v)
+	if type(v) ~= "table" or num(v.season, 0) <= 0 then
+		return ""
+	end
+	return V.clip("XP du jour " .. math.floor(num(v.dayXp, 0)) .. "/" .. math.floor(num(v.dailyCap, 0)), V.HEAD_MAX)
+end
+
 -- Tous les textes visibles d'une liste de cartes (vérification V.clean / glyphes sûrs).
 function V.gridTexts(cards)
 	local out = {}
@@ -26142,28 +26192,32 @@ UiStyle.SPACING = { xs = 4, sm = 6, md = 10, lg = 16 }
 -- Bordures.
 UiStyle.STROKE = { panel = 2, button = 2, glossy = 3 }
 
--- Palette commune (RGB 0-255). Les valeurs historiques de Client.client.lua sont gardées ; seul le texte des boutons désactivés est éclairci (contraste).
+-- Palette commune (RGB 0-255). Refonte des menus v4 (retour Studio du 2026-12-16) : fond sombre PROFOND (bleu nuit) au lieu du vert, cartes plus
+-- claires que le fond (card, cardHi), liseré doux (line) ; chaque catégorie de menu a sa couleur d'accent (UiStyle.ACCENT). Mêmes clés qu'avant.
 UiStyle.COLORS = {
-	bg = { 15, 42, 27 },
-	panel = { 29, 77, 51 },
-	pill = { 10, 30, 20 },
-	yellow = { 255, 210, 63 },
-	text = { 244, 255, 246 },
-	muted = { 159, 199, 173 },
+	bg = { 14, 17, 34 },
+	panel = { 32, 38, 70 },
+	pill = { 9, 11, 24 },
+	card = { 26, 31, 60 },
+	cardHi = { 42, 50, 92 },
+	line = { 78, 90, 140 },
+	yellow = { 255, 205, 72 },
+	text = { 242, 244, 255 },
+	muted = { 168, 178, 214 },
 	red = { 255, 107, 107 },
-	green = { 91, 227, 125 },
-	dis = { 75, 91, 81 },
-	dark = { 43, 34, 0 },
-	disText = { 205, 218, 210 },
+	green = { 96, 226, 140 },
+	dis = { 58, 63, 88 },
+	dark = { 26, 20, 6 },
+	disText = { 200, 204, 224 },
 }
 
 -- Couples (texte, fond) réellement utilisés par les panneaux : contraste >= MIN_CONTRAST exigé.
 UiStyle.MIN_CONTRAST = 4.5
 UiStyle.PAIRS = {
-	{ "text", "bg" }, { "text", "panel" }, { "text", "pill" }, { "text", "dis" },
-	{ "muted", "bg" }, { "muted", "panel" }, { "muted", "pill" },
-	{ "yellow", "bg" }, { "yellow", "panel" }, { "yellow", "pill" },
-	{ "green", "bg" }, { "green", "panel" }, { "green", "pill" },
+	{ "text", "bg" }, { "text", "panel" }, { "text", "pill" }, { "text", "dis" }, { "text", "card" }, { "text", "cardHi" },
+	{ "muted", "bg" }, { "muted", "panel" }, { "muted", "pill" }, { "muted", "card" }, { "muted", "cardHi" },
+	{ "yellow", "bg" }, { "yellow", "panel" }, { "yellow", "pill" }, { "yellow", "card" },
+	{ "green", "bg" }, { "green", "panel" }, { "green", "pill" }, { "green", "card" },
 	{ "dark", "yellow" }, { "dark", "green" }, { "dark", "red" },
 	{ "disText", "dis" },
 }
@@ -26695,7 +26749,7 @@ end
 -- reste >= 44 px réels. Téléphone plafonné à 0,9 (le HUD ne grossit jamais sur un grand téléphone), tablette à 1,0, bureau à 1,25, console (télé, vue de loin)
 -- de 1,0 à 1,3 avec une marge de 24 px (zone sûre des téléviseurs). Plus gros texte du HUD : HUD_TEXT px de conception -> <= 22 px réels
 -- sur téléphone (0,9 x 24), <= 32 px ailleurs (1,3 x 24).
-UiStyle.HUD_TEXT = 24 -- plus grande TextSize du HUD mis à l'échelle (compteur de pièces, icône de vitesse)
+UiStyle.HUD_TEXT = 24 -- plus grande TextSize du HUD mis à l'échelle (valeur de l'écusson de pièces)
 UiStyle.SCALE = {
 	ref = { 900, 520 },
 	phone = { min = 0.85, max = 0.9, edge = 8, gap = 10 },
@@ -26767,13 +26821,14 @@ function UiStyle.deviceProfile(cls, vw, vh, measured)
 end
 
 -- Sobriété au départ : le rail se dévoile avec l'avancement (jamais pendant une action). Étape 1 (premier lancement, avant la première éclosion) :
--- pièces, objectif et « Plus » seulement (réglages, arrêter le tutoriel). Étape 2 (première éclosion) : + Boutique, Pets, Missions, compteur de vitesse.
+-- pièces, objectif et « Plus » seulement (réglages, arrêter le tutoriel). Étape 2 (première éclosion) : + Boutique, Pets, Missions.
 -- Étape 3 (étape « combat » du tutoriel, tutoriel fini ou passé, profil existant, joueur expérimenté ou 10 min de session) : tout (Combat, Robux).
+-- Retour Studio du 2026-12-16 : le compteur « VITESSE » du HUD est SUPPRIMÉ (la vitesse reste un système de jeu ; sa valeur est lue dans « Plus »).
 UiStyle.REVEAL = {
 	stages = {
 		{ more = true },
-		{ more = true, shop = true, dex = true, quests = true, speed = true },
-		{ more = true, shop = true, dex = true, quests = true, speed = true, combat = true, robux = true },
+		{ more = true, shop = true, dex = true, quests = true },
+		{ more = true, shop = true, dex = true, quests = true, combat = true, robux = true },
 	},
 	safetySeconds = 600, -- filet : jamais bloqué en sobriété plus de 10 min
 	veteranHatched = 5, -- tutoriel rejoué par un joueur qui a déjà des pets : tout reste visible
@@ -27005,6 +27060,171 @@ function UiStyle.hatchFit(vw, vh, cls)
 		out.text = { rarity = 16, name = 24, sub = 14, extra = 13, next = 17, all = 16, skip = 18, hint = 16 }
 	end
 	return out
+end
+
+---------------------------------------------------------------- Refonte des menus v4 (retour Studio du 2026-12-16) : système visuel, PUR et testé (tests/menus_v4.luau)
+-- Fond sombre profond (COLORS.bg / card) + UNE couleur d'accent par catégorie ; dégradés (UIGradient) et liserés doux (UIStroke) décrits ici en RGB,
+-- états survol / appui / désactivé, ouverture et fermeture courtes et annulables, UNE police (Gotham) en 3 tailles. Le client ne fait qu'appliquer.
+UiStyle.ACCENT = {
+	shop = { 255, 196, 64 }, -- boutique (or)
+	robux = { 96, 226, 140 }, -- boutique Robux (vert)
+	pass = { 184, 148, 255 }, -- passe de combat (violet)
+	packs = { 255, 154, 84 }, -- packs (orange)
+	hatch = { 96, 210, 255 }, -- couveuse, activités (cyan)
+	bonus = { 96, 210, 255 },
+	quests = { 255, 130, 176 }, -- missions (rose)
+	dex = { 120, 196, 255 }, -- collection (bleu)
+	top = { 255, 214, 110 },
+	combat = { 255, 120, 104 },
+	more = { 200, 206, 236 }, -- Plus, Corbeau, Kiosque : neutre clair
+}
+-- Une police (Gotham), 3 tailles de conception : titre, corps (boutons, noms), légende (prix secondaire, compteurs). <= 22 px réels sur téléphone (x 0,9 max)
+-- et <= 32 px ailleurs ; jamais sous TEXT_MIN (12).
+UiStyle.TYPE = { title = 22, body = 15, caption = 12 }
+-- Mouvement : ouverture 0,16 s (échelle 0,95 -> 1, sans rebond > 1,05), fermeture 0,12 s, survol 0,08 s ; toute animation est annulée par la suivante.
+UiStyle.MOTION = { open = 0.16, close = 0.12, from = 0.95, hover = 0.08, press = 0.95, hoverScale = 1.03, maxScale = 1.05 }
+
+local function clamp255(v)
+	return math.max(0, math.min(255, math.floor(v + 0.5)))
+end
+-- Couleur éclaircie (k > 0, vers le blanc) ou assombrie (k < 0, vers le noir), k dans [-1, 1]. Entrée invalide : gris moyen.
+function UiStyle.shade(c, k)
+	if not isRgb(c) then
+		return { 128, 128, 128 }
+	end
+	local t = (type(k) == "number" and k == k) and math.max(-1, math.min(1, k)) or 0
+	local out = {}
+	for i = 1, 3 do
+		if t >= 0 then
+			out[i] = clamp255(c[i] + (255 - c[i]) * t)
+		else
+			out[i] = clamp255(c[i] * (1 + t))
+		end
+	end
+	return out
+end
+-- Mélange de deux couleurs (t = 0 : a, t = 1 : b).
+function UiStyle.mix(a, b, t)
+	if not (isRgb(a) and isRgb(b)) then
+		return isRgb(a) and a or { 128, 128, 128 }
+	end
+	local k = (type(t) == "number" and t == t) and math.max(0, math.min(1, t)) or 0
+	return { clamp255(a[1] + (b[1] - a[1]) * k), clamp255(a[2] + (b[2] - a[2]) * k), clamp255(a[3] + (b[3] - a[3]) * k) }
+end
+-- Accent d'une catégorie (clé de UiStyle.ACCENT), repli : or de la boutique.
+function UiStyle.accentOf(key)
+	return UiStyle.ACCENT[key] or UiStyle.ACCENT.shop
+end
+-- Accent d'une fenêtre selon son onglet et son filtre : la boutique change de teinte avec l'onglet (Robux vert, Passe violet), le filtre Packs est orange,
+-- Bonus > Activités (couveuse, coffres) est cyan. Retourne un triplet RGB.
+function UiStyle.panelAccent(name, tab, cat)
+	if name == "shop" then
+		if tab == "pass" then
+			return UiStyle.ACCENT.pass
+		elseif tab == "robux" then
+			return cat == "packs" and UiStyle.ACCENT.packs or UiStyle.ACCENT.robux
+		end
+		return UiStyle.ACCENT.shop
+	elseif name == "bonus" then
+		return tab == "act" and UiStyle.ACCENT.hatch or UiStyle.ACCENT.bonus
+	end
+	return UiStyle.ACCENT[name] or UiStyle.ACCENT.more
+end
+-- Dégradé vertical (haut -> bas) d'une surface. kind : "panel" (fond de fenêtre), "header" (bandeau de titre teinté), "card" (carte d'objet),
+-- "tile" (case d'icône teintée), "primary" (bouton principal, couleur d'accent), "ghost" (bouton secondaire), "rail" (bouton du rail).
+-- Retourne { top = rgb, bottom = rgb, rotation = 90 }.
+function UiStyle.gradient(kind, accent)
+	local C = UiStyle.COLORS
+	local a = isRgb(accent) and accent or UiStyle.ACCENT.shop
+	local top, bottom
+	if kind == "panel" then
+		top, bottom = UiStyle.shade(C.bg, 0.06), C.bg
+	elseif kind == "header" then
+		top, bottom = UiStyle.mix(C.panel, a, 0.28), C.panel
+	elseif kind == "card" then
+		top, bottom = C.cardHi, C.card
+	elseif kind == "tile" then
+		top, bottom = UiStyle.mix(C.card, a, 0.35), UiStyle.mix(C.bg, a, 0.12)
+	elseif kind == "primary" then
+		top, bottom = UiStyle.shade(a, 0.16), UiStyle.shade(a, -0.1)
+	elseif kind == "rail" then
+		top, bottom = C.cardHi, C.pill
+	else -- ghost
+		top, bottom = UiStyle.shade(C.panel, 0.08), C.card
+	end
+	return { top = top, bottom = bottom, rotation = 90 }
+end
+-- État visuel d'un bouton. kind : "primary" (accent plein, texte sombre), "ghost" (sombre, texte clair), "danger" (rouge). st : "idle" | "hover" |
+-- "press" | "disabled". Retourne { bg, text, stroke (RGB), strokeT (transparence du liseré), scale }. Le texte garde >= 4,5:1 sur le fond dans tous les états.
+function UiStyle.buttonState(kind, st, accent)
+	local C, M = UiStyle.COLORS, UiStyle.MOTION
+	if st == "disabled" then
+		return { bg = C.dis, text = C.disText, stroke = C.dis, strokeT = 0.6, scale = 1 }
+	end
+	local base, text
+	if kind == "primary" then
+		base, text = isRgb(accent) and accent or UiStyle.ACCENT.shop, C.dark
+	elseif kind == "danger" then
+		base, text = C.red, C.dark
+	else
+		base, text = C.panel, C.text
+	end
+	if st == "hover" then
+		return { bg = UiStyle.shade(base, 0.12), text = text, stroke = UiStyle.shade(base, 0.45), strokeT = 0.1, scale = M.hoverScale }
+	elseif st == "press" then
+		return { bg = UiStyle.shade(base, -0.12), text = text, stroke = UiStyle.shade(base, 0.2), strokeT = 0.3, scale = M.press }
+	end
+	return { bg = base, text = text, stroke = UiStyle.shade(base, 0.3), strokeT = 0.45, scale = 1 }
+end
+
+-- Écusson de monnaie du HUD (remplace la gélule noire à liseré doré et la pièce ronde) : médaille HEXAGONALE en relief (contour, bord, face, facette,
+-- reflet), à gauche, posée sur une plaque arrondie en dégradé bleu nuit ; valeur en gros, « +N/s » en petit dessous. Tout tient dans le rectangle
+-- Layout.pillCoins (w x h, px de conception) : aucun débordement sur la barre Roblox ni sur les autres éléments (Layout le prouve sur 8 écrans).
+-- Hexagone à côtés plats en haut et en bas = trois rectangles de largeur `side` et de hauteur side x racine(3), tournés de 0, 60 et 120 degrés.
+UiStyle.COIN_BADGE = { medalH = 42, plateInset = 6, plateR = 14, value = 24, rate = 12, layers = { 3, 0, -3, -9 } }
+function UiStyle.hexRects(side)
+	local s = (type(side) == "number" and side == side and side > 0) and side or 10
+	local h = s * math.sqrt(3)
+	return { { w = s, h = h, rot = 0 }, { w = s, h = h, rot = 60 }, { w = s, h = h, rot = 120 } }, 2 * s, h
+end
+-- Rectangles (px de conception, relatifs à l'écusson) : { medal = {x, y, w, h, side}, plate, value, rate, text = {value, rate} }.
+function UiStyle.coinBadge(w, h)
+	local B = UiStyle.COIN_BADGE
+	local W = (type(w) == "number" and w == w and w >= 80) and w or 196
+	local Hh = (type(h) == "number" and h == h and h >= 40) and h or 52
+	local mh = math.min(B.medalH, Hh - 4)
+	local side = mh / math.sqrt(3)
+	local mw = 2 * side
+	local medal = { x = 2, y = (Hh - mh) / 2, w = mw, h = mh, side = side }
+	local px = math.floor(medal.x + mw / 2)
+	local plate = { x = px, y = B.plateInset, w = W - px, h = Hh - 2 * B.plateInset }
+	local tx = math.ceil(medal.x + mw + 6)
+	local value = { x = tx, y = plate.y + 1, w = W - tx - 8, h = 24 }
+	local rate = { x = tx, y = value.y + value.h, w = W - tx - 8, h = math.max(12, plate.y + plate.h - (value.y + value.h)) } -- juste sous la valeur, sans recouvrement
+	return { medal = medal, plate = plate, value = value, rate = rate, text = { value = B.value, rate = B.rate } }
+end
+
+-- Garde-fou (retour Studio du 2026-12-16, capture 3 : grandes formes translucides en « W / X » au premier plan, NON reproduit hors de Studio) : un
+-- décor d'interface PASSIF (aucun texte, aucune entrée), semi-transparent, TOURNÉ (les effets d'éclosion et de révélation : rayons, ailes, éclats ;
+-- ClipsDescendants ne coupe pas un enfant tourné) qui couvre une grande part de l'écran et vit bien au-delà d'un effet normal est masqué.
+-- o = { w, h (px absolus), sw, sh (écran), transparency, rotation (degrés), age (s), hasText, interactive }. Retourne vrai si l'objet doit être masqué.
+UiStyle.FX_GUARD = { areaFrac = 0.3, minAge = 6, tMin = 0.05, tMax = 0.97 }
+function UiStyle.fxOrphan(o)
+	local G = UiStyle.FX_GUARD
+	if type(o) ~= "table" or o.hasText == true or o.interactive == true then
+		return false
+	end
+	local function n(x)
+		return (type(x) == "number" and x == x and x ~= math.huge and x ~= -math.huge) and x or 0
+	end
+	local sw, sh = n(o.sw), n(o.sh)
+	if sw <= 0 or sh <= 0 then
+		return false
+	end
+	local t, rot, age = n(o.transparency), n(o.rotation) % 90, n(o.age)
+	local tilted = rot > 0.5 and rot < 89.5
+	local cover = (math.max(0, n(o.w)) * math.max(0, n(o.h))) / (sw * sh)
+	return tilted and t > G.tMin and t < G.tMax and cover >= G.areaFrac and age >= G.minAge
 end
 
 return UiStyle
@@ -32857,9 +33077,11 @@ TooltipsData.BY_TEXT = {
 	{ prefix = "accepter", title = "Accepter", text = "Accepte l'invitation de ce joueur.", icon = "ui_coeur" },
 	{ prefix = "refuser", title = "Refuser", text = "Décline l'invitation : l'autre joueur est prévenu.", icon = "ui_cadenas" },
 	{ prefix = "confirmer", title = "Confirmer", text = "Valide ton choix. Un échange ne se fait que si les deux joueurs confirment.", icon = "ui_coeur" },
-	-- protections
-	{ prefix = "pieces", title = "Protection en pièces", text = "Achète le niveau suivant en pièces (la maison doit avoir le niveau requis).", icon = "ui_bouclier" },
-	{ prefix = "robux", title = "Achat en Robux", text = "Roblox demande ta confirmation, puis le serveur vérifie l'achat.", icon = "ui_bouclier" },
+	-- protections : SEULEMENT les boutons d'achat du comptoir (« Pièces : 800 », « Robux : R$ 45 »). Retour Studio du 2026-12-16 : la règle « pieces »
+	-- reconnaissait aussi la puce de filtre « Pièces » de la boutique (et « robux » l'onglet « Robux ») : l'infobulle « Protection en pièces » s'affichait
+	-- par-dessus la boutique. Le deux-points fait maintenant partie du préfixe.
+	{ prefix = "pieces :", title = "Protection en pièces", text = "Achète le niveau suivant en pièces (la maison doit avoir le niveau requis).", icon = "ui_bouclier" },
+	{ prefix = "robux :", title = "Achat en Robux", text = "Roblox demande ta confirmation, puis le serveur vérifie l'achat.", icon = "ui_bouclier" },
 }
 
 -- Minuscules sans accents (lettres françaises courantes), espaces de tête retirés.
@@ -32936,6 +33158,37 @@ function TooltipsData.place(target, size, screen)
 	x = math.max(m, math.min(x, sw - w - m))
 	y = math.max(m, math.min(y, sh - h - m))
 	return math.floor(x), math.floor(y)
+end
+
+-- Retour Studio du 2026-12-16 : UNE infobulle à la fois, jamais orpheline. Règles pures appliquées par Tooltips.client.lua.
+-- Afficher ? ctx = { cine = cinématique en cours, modalOpen = une fenêtre est ouverte, inModal = le bouton est DANS cette fenêtre, onScreen = bouton visible }.
+-- Une fenêtre ouverte (boutique, protections...) : aucune infobulle d'un bouton du HUD ou du monde par-dessus ; et dans la fenêtre, seulement à la manette
+-- (sélection) : à la souris et au toucher, les cartes portent déjà leur texte (l'infobulle couvrait les onglets).
+function TooltipsData.canShow(ctx, mode)
+	if type(ctx) ~= "table" or ctx.cine == true or ctx.onScreen == false then
+		return false
+	end
+	if ctx.modalOpen == true then
+		return ctx.inModal == true and mode == "select"
+	end
+	return true
+end
+-- Masquer ? st = { attached = bouton encore dans l'interface, visible = bouton et ses parents visibles, hovering = souris dessus (mode survol),
+-- modalChanged = une fenêtre s'est ouverte / fermée ou a changé d'onglet depuis l'affichage, elapsed = secondes depuis l'affichage }, mode = "hover" |
+-- "press" | "select". Retourne vrai si l'infobulle doit disparaître tout de suite.
+TooltipsData.HOVER_MAX = 8 -- filet : même souris immobile, une infobulle de survol ne reste pas plus de 8 s
+function TooltipsData.shouldHide(st, mode)
+	if type(st) ~= "table" then
+		return true
+	end
+	if st.attached ~= true or st.visible ~= true or st.modalChanged == true then
+		return true
+	end
+	local t = (type(st.elapsed) == "number" and st.elapsed == st.elapsed) and st.elapsed or math.huge
+	if mode == "hover" then
+		return st.hovering ~= true or t > TooltipsData.HOVER_MAX
+	end
+	return t > TooltipsData.SHOW_MAX
 end
 
 return TooltipsData
@@ -50436,14 +50689,16 @@ local function addBillboard(et, v, D, Config)
 			Name = name, Position = UDim2.new(0.03, 0, y, 0), Size = UDim2.new(0.94, 0, h, 0), BackgroundTransparency = 1, Text = text, TextSize = size, TextScaled = true,
 			Font = Enum.Font.GothamBold, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd,
 		}, box)
-		mk("UITextSizeConstraint", { MaxTextSize = size, MinTextSize = 6 }, l)
+		mk("UITextSizeConstraint", { MaxTextSize = size, MinTextSize = 9 }, l) -- retour Studio du 2026-12-16 : plancher 9 (avant 6 : illisible)
 		return l
 	end
-	local title = line("Icone", v.emoji .. " " .. v.title, 0.02, 0.3, 28, rgb(v.color))
+	-- Retour Studio du 2026-12-16 : 3 lignes au plus (SellersData.LINES) : titre, prix court, accroche courte (<= TAG_MAX caractères).
+	local L = D.LINES
+	local title = line(L[1][1], v.emoji .. " " .. v.title, L[1][2], L[1][3], L[1][4], rgb(v.color))
 	title:SetAttribute("CompactFill", true) -- carte réduite : le titre occupe toute la carte (le client restaure sa place en carte complète)
 	-- polish : 8 vendeurs autour du kiosque = 8 grandes cartes superposées. Le client (LabelFocus, tag FocusLabel) ne garde la carte complète que
 	-- pour le vendeur le plus proche ; les autres se réduisent au titre (CompactH) et cachent les lignes marquées Detail.
-	for _, d in ipairs({ line("Prix", D.priceLine(v, Config), 0.33, 0.22, 20, Color3.fromRGB(255, 255, 255)), line("Exemple1", v.lines[1], 0.56, 0.2, 16, Color3.fromRGB(215, 215, 225)), line("Exemple2", v.lines[2], 0.77, 0.2, 16, Color3.fromRGB(215, 215, 225)) }) do
+	for _, d in ipairs({ line(L[2][1], D.priceShort(v, Config), L[2][2], L[2][3], L[2][4], Color3.fromRGB(255, 255, 255)), line(L[3][1], v.tag or v.lines[1], L[3][2], L[3][3], L[3][4], Color3.fromRGB(215, 215, 225)) }) do
 		d:SetAttribute("Detail", true)
 	end
 	gui:SetAttribute("FocusStuds", true)
@@ -55308,7 +55563,7 @@ end
 
 return ReturnNotice
 ]]></ProtectedString></Properties></Item></Item>
-<Item class="StarterPlayer" referent="RBX143"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX142"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX113"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Client
+<Item class="StarterPlayer" referent="RBX145"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX144"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX113"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Client
 -- Interface 100 % générée par code (aucune image à importer).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -55331,6 +55586,7 @@ local SlotFx = require(script.Parent:WaitForChild("SlotFx"))
 local VfxKitMod = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("VfxKit"))
 local Vfx = VfxKitMod.new(Config, Easing)
 local CoinIcon = require(script.Parent:WaitForChild("CoinIcon"))
+local CurrencyBadge = require(script.Parent:WaitForChild("CurrencyBadge")) -- refonte v4 : écusson de monnaie dessiné (médaille hexagonale)
 local Riddle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Riddle")) -- énigme de la Mère Poule (règles pures, lot 6)
 local Calendar = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Calendar")) -- calendrier de 30 jours (règles pures, lot 9b : textes des cartes)
 local HenUi = require(script.Parent:WaitForChild("HenUi")) -- dialogue, ❗, plumes, berceuse, cible du faisceau
@@ -55612,6 +55868,81 @@ local function glossy(obj, kind, radius, thickness)
 	return st
 end
 
+---------------------------------------------------------------- Refonte des menus v4 (retour Studio du 2026-12-16) : application du système visuel de UiStyle
+-- Fond profond + accent par catégorie (UiStyle.panelAccent), dégradés (UIGradient « SkinGradient »), liserés doux (UIStroke « SkinStroke »), états survol /
+-- appui / désactivé. Rangé dans L15 (limite de 200 variables locales). Purement visuel : aucun remote, aucun achat, aucun identifiant touché.
+L15.accent = L10.UiStyle.ACCENT.shop -- accent de la fenêtre ouverte (recalculé à chaque rendu)
+function L15.rgb(c)
+	return Color3.fromRGB(c[1], c[2], c[3])
+end
+-- Dégradé vertical d'une surface (kind : panel, header, card, tile, primary, ghost, rail). La couleur de fond passe au blanc : le dégradé donne la teinte.
+function L15.grad(obj, kind, accent)
+	local g = L10.UiStyle.gradient(kind, accent)
+	local ug = obj:FindFirstChild("SkinGradient") or make("UIGradient", { Name = "SkinGradient" }, obj)
+	ug.Color = ColorSequence.new(L15.rgb(g.top), L15.rgb(g.bottom))
+	ug.Rotation = g.rotation
+	obj.BackgroundColor3 = Color3.new(1, 1, 1)
+	obj.BackgroundTransparency = 0
+	return ug
+end
+-- Liseré doux (un seul par objet).
+function L15.soft(obj, color, transparency, thickness)
+	local st = obj:FindFirstChild("SkinStroke") or make("UIStroke", { Name = "SkinStroke", ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, obj)
+	st.Color = color
+	st.Transparency = transparency or 0.5
+	st.Thickness = thickness or 1.5
+	return st
+end
+-- Bouton : relief léger (dégradé multiplicatif blanc -> gris clair), liseré doux, états. La COULEUR de fond reste celle posée par l'appelant (prix payable
+-- ou non : paintCost, bouton désactivé COL.dis) ; survol = plus lumineux + liseré net, appui = plus sombre (UiStyle.MOTION), jamais sur un bouton désactivé.
+L15.SHADE = { idle = { 1, 0.86 }, hover = { 1, 1 }, press = { 0.82, 0.74 } }
+function L15.skinButton(b, strokeColor)
+	local old = b:FindFirstChild("Shine")
+	if old then
+		old:Destroy() -- ancien reflet « glossy » : remplacé par le dégradé
+	end
+	for _, c in ipairs(b:GetChildren()) do
+		if c:IsA("UIGradient") and c.Name ~= "SkinGradient" then
+			c:Destroy()
+		elseif c:IsA("UIStroke") and c.Name ~= "SkinStroke" then
+			c:Destroy()
+		end
+	end
+	local ug = b:FindFirstChild("SkinGradient") or make("UIGradient", { Name = "SkinGradient", Rotation = 90 }, b)
+	local st = L15.soft(b, strokeColor or Color3.new(1, 1, 1), 0.7, 1.5)
+	local function set(name)
+		local k = L15.SHADE[name] or L15.SHADE.idle
+		local dis = b.BackgroundColor3 == COL.dis
+		if dis then
+			k = L15.SHADE.idle
+		end
+		ug.Color = ColorSequence.new(Color3.new(k[1], k[1], k[1]), Color3.new(k[2], k[2], k[2]))
+		st.Transparency = (name == "hover" and not dis) and 0.15 or 0.7
+	end
+	set("idle")
+	b.MouseEnter:Connect(function()
+		if not UserInputService.TouchEnabled then
+			set("hover")
+		end
+	end)
+	b.MouseLeave:Connect(function()
+		set("idle")
+	end)
+	b.MouseButton1Down:Connect(function()
+		set("press")
+	end)
+	b.MouseButton1Up:Connect(function()
+		set(UserInputService.TouchEnabled and "idle" or "hover")
+	end)
+	b.SelectionGained:Connect(function()
+		set("hover")
+	end)
+	b.SelectionLost:Connect(function()
+		set("idle")
+	end)
+	return b
+end
+
 -- Retour Studio : CoreUISafeInsets (et non DeviceSafeInsets) : tout le HUD et les fenêtres passent SOUS la barre Roblox (menu, chat, micro), jamais dessous.
 local gui = make("ScreenGui", { Name = "ChipeUI", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, IgnoreGuiInset = false, ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets }, player:WaitForChild("PlayerGui"))
 -- Retour Studio : glyphes sûrs seulement (emojis et symboles inconnus de la police : « ▯ ») dans toute l'interface et les étiquettes du monde.
@@ -55626,28 +55957,24 @@ local hudRoot = make("Frame", { Name = "Hud", BackgroundTransparency = 1, Size =
 local hudScale = make("UIScale", { Scale = 1 }, hudRoot)
 local hudParts = {} -- nom de Layout -> objet à placer
 
-local function pill(y, icon, tint)
-	local f = make("Frame", { Size = UDim2.fromOffset(196, 52), BackgroundColor3 = COL.pill, BackgroundTransparency = 0.05 }, hudRoot)
-	corner(f, 26)
-	make("UIStroke", { Color = tint, Thickness = 2, Transparency = 0.15 }, f)
-	make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(34, 88, 58), Color3.fromRGB(10, 30, 20)), Rotation = 90 }, f)
+-- Refonte des menus v4 (retour Studio du 2026-12-16) : écusson de monnaie (CurrencyBadge : médaille hexagonale en relief sur plaque en dégradé, valeur en
+-- gros, « +N/s » dessous) au lieu de la gélule noire à pièce ronde. Le compteur « VITESSE » du HUD est SUPPRIMÉ : la vitesse reste un système de jeu, sa
+-- valeur se lit dans « Plus » (ligne « Vitesse ») et ses gains arrivent par les récompenses habituelles.
+local function coinBadge()
+	local f = make("Frame", { Name = "CoinBadge", Size = UDim2.fromOffset(196, 52), BackgroundTransparency = 1 }, hudRoot)
 	local scale = make("UIScale", { Scale = 1 }, f)
-	if icon == "coin" then -- retour Studio : pièce DESSINÉE (CoinIcon) au lieu de l'emoji 🪙 (affiché « ▯ »)
-		local ci = CoinIcon.build(f, 1, 38)
-		if ci then
-			ci.Position = UDim2.fromOffset(8, 7)
-		end
-	else
-		text(f, { Position = UDim2.fromOffset(8, 0), Size = UDim2.fromOffset(38, 52), Text = icon, TextSize = 24, TextColor3 = tint }) -- UI adaptative : 24 (UiStyle.HUD_TEXT) : <= 22 px réels sur téléphone, <= 32 ailleurs
+	local b = CurrencyBadge.build(f, { UiStyle = L10.UiStyle, font = L10.UiStyle.font(Enum, "title"), bodyFont = FONT })
+	if b then
+		L10.fit(b.value, L10.UiStyle.COIN_BADGE.value, 14) -- grands nombres : la valeur rapetisse (>= 14 px) au lieu de déborder
+		return b.value, b.rate, scale, f
 	end
-	local big = text(f, { Position = UDim2.fromOffset(50, 4), Size = UDim2.new(1, -56, 0, 28), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 24, Text = "0", TextStrokeTransparency = 0.6 })
-	local small = text(f, { Position = UDim2.fromOffset(50, 31), Size = UDim2.new(1, -56, 0, 16), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 13, TextColor3 = COL.muted, Text = "" })
+	-- repli (construction impossible) : deux textes simples, même place
+	local big = text(f, { Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -16, 0, 28), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 24, Text = "0" })
+	local small = text(f, { Position = UDim2.fromOffset(8, 31), Size = UDim2.new(1, -16, 0, 16), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 13, TextColor3 = COL.green, Text = "" })
 	return big, small, scale, f
 end
-local coinsBig, coinsSmall, coinsScale, coinsFrame = pill(8, "coin", COL.yellow)
-local speedBig, speedSmall, _, speedFrame = pill(66, "»", Color3.fromRGB(110, 190, 255))
-hudParts.pillCoins, hudParts.pillSpeed = coinsFrame, speedFrame
-speedSmall.Text = "VITESSE"
+local coinsBig, coinsSmall, coinsScale, coinsFrame = coinBadge()
+hudParts.pillCoins = coinsFrame
 
 local carryLbl = text(hudRoot, { Size = UDim2.fromOffset(170, 26), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 16, Text = "", BackgroundTransparency = 0.2, BackgroundColor3 = COL.pill })
 corner(carryLbl, 13)
@@ -56273,6 +56600,43 @@ local scroll = make("ScrollingFrame", {
 	SelectionGroup = true, -- lot 18 : la manette reste dans la liste du panneau (boutons des lignes sélectionnables)
 }, panelFrame)
 make("UIListLayout", { Padding = UDim.new(0, L10.UiStyle.SPACING.sm), SortOrder = Enum.SortOrder.LayoutOrder }, scroll)
+-- Refonte des menus v4 : cadre de fenêtre stylé. Fond en dégradé profond, liseré doux à la couleur d'accent de la catégorie, bandeau de titre teinté avec
+-- un filet d'accent, onglets en « segment » sur un rail sombre, croix sombre ronde. Marqué « UiModalRoot » : les infobulles savent qu'une fenêtre est ouverte.
+L15.grad(panelFrame, "panel")
+L15.panelStroke = panelFrame:FindFirstChildOfClass("UIStroke")
+L15.panelHeader = make("Frame", { Name = "Header", Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 0, Active = false }, panelFrame)
+corner(L15.panelHeader, L10.UiStyle.RADIUS.panel)
+L15.headerGrad = make("UIGradient", { Rotation = 90 }, L15.panelHeader)
+L15.headerLine = make("Frame", { Name = "AccentLine", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.new(1, -32, 0, 2), BorderSizePixel = 0, BackgroundColor3 = COL.yellow, ZIndex = 0, Active = false }, L15.panelHeader)
+L15.titleBar = make("Frame", { Name = "TitleAccent", Position = UDim2.fromOffset(6, 14), Size = UDim2.fromOffset(4, 22), BorderSizePixel = 0, BackgroundColor3 = COL.yellow, Active = false }, panelFrame)
+corner(L15.titleBar, 2)
+L15.tabsBack = make("Frame", { Name = "TabsBack", BackgroundColor3 = COL.pill, BackgroundTransparency = 0.15, BorderSizePixel = 0, ZIndex = 0, Active = false }, panelFrame)
+corner(L15.tabsBack, 19)
+L15.soft(L15.tabsBack, COL.line, 0.6, 1)
+L15.skinButton(closeBtn, COL.line)
+closeBtn.BackgroundColor3 = COL.cardHi
+for _, c in ipairs(closeBtn:GetChildren()) do
+	if c.Name == "Cross" then
+		c.BackgroundColor3 = COL.text
+	end
+end
+pcall(function()
+	panelFrame:SetAttribute("UiModalRoot", "panel")
+	CollectionService:AddTag(panelFrame, "UiModalRoot")
+end)
+-- Teinte de la fenêtre selon la catégorie et l'onglet ouverts (boutique or, Robux vert, Passe violet, Packs orange, Couveuse cyan...).
+function L15.applyAccent()
+	local a = L10.UiStyle.panelAccent(panel and panel.name, panel and panel.tab, panel and panel.cat)
+	L15.accent = a
+	local g = L10.UiStyle.gradient("header", a)
+	L15.headerGrad.Color = ColorSequence.new(L15.rgb(g.top), L15.rgb(g.bottom))
+	L15.headerLine.BackgroundColor3 = L15.rgb(a)
+	L15.titleBar.BackgroundColor3 = L15.rgb(a)
+	if L15.panelStroke then
+		L15.panelStroke.Color = L15.rgb(L10.UiStyle.mix(L10.UiStyle.COLORS.line, a, 0.45))
+		L15.panelStroke.Transparency = 0.2
+	end
+end
 
 local function coins()
 	return player:GetAttribute("Coins") or 0
@@ -56288,10 +56652,15 @@ local function addRow(o)
 	local f = make("Frame", { Size = UDim2.new(1, -8, 0, o.tall and 80 or 64), BackgroundColor3 = COL.panel }, scroll) -- lot 20 : o.tall = ligne de 80 px (3 lignes de texte)
 	corner(f, L10.UiStyle.RADIUS.card)
 	L10.shadow(f, "card")
+	L15.grad(f, "card") -- refonte v4 : carte en dégradé, liseré doux
+	L15.soft(f, COL.line, 0.65, 1)
 	-- thème icônes : PNG uploadée si le serveur l'a publiée (o.iconKey), sinon l'emoji de repli o.icon
 	local iconUrl = o.iconKey and L10.iconUrl(o.iconKey) or nil
 	-- une créature sans PNG n'affiche rien (pas d'emoji) ; les autres lignes gardent leur emoji de repli
-	local ic = text(f, { Position = UDim2.fromOffset(8, 9), Size = UDim2.fromOffset(46, 46), BackgroundTransparency = 0.7, BackgroundColor3 = Color3.new(0, 0, 0), Text = (iconUrl or o.iconKey) and "" or (o.icon or ""), TextSize = 28 })
+	local tile = make("Frame", { Name = "IconTile", Position = UDim2.fromOffset(8, 9), Size = UDim2.fromOffset(46, 46), BorderSizePixel = 0, Active = false }, f)
+	L15.grad(tile, "tile", L15.accent) -- refonte v4 : case d'icône teintée par la catégorie (derrière l'icône : le dégradé ne teinte pas son texte)
+	corner(tile, L10.UiStyle.RADIUS.icon)
+	local ic = text(f, { Position = UDim2.fromOffset(8, 9), Size = UDim2.fromOffset(46, 46), BackgroundTransparency = 1, BackgroundColor3 = Color3.new(0, 0, 0), Text = (iconUrl or o.iconKey) and "" or (o.icon or ""), TextSize = 28 })
 	if iconUrl then
 		make("ImageLabel", { Name = "RowIcon", BackgroundTransparency = 1, Size = UDim2.fromScale(0.9, 0.9), Position = UDim2.fromScale(0.05, 0.05), Image = iconUrl, ScaleType = Enum.ScaleType.Fit }, ic)
 	end
@@ -56320,6 +56689,7 @@ local function addRow(o)
 		local b2 = make("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -126, 0.5, 0), Size = UDim2.fromOffset(L15.ShopView.SMALL.w, L15.ShopView.SMALL.h), Selectable = true, Text = o.btn2, Font = FONT, TextSize = 18, BackgroundColor3 = o.btn2Color or COL.dis, TextColor3 = COL.dark }, f)
 		corner(b2, L10.UiStyle.RADIUS.button)
 		pressFx(b2)
+		L15.skinButton(b2)
 		if o.onClick2 then
 			b2.Activated:Connect(o.onClick2)
 		end
@@ -56329,6 +56699,7 @@ local function addRow(o)
 		corner(b, L10.UiStyle.RADIUS.button)
 		glossy(b, nil, L10.UiStyle.RADIUS.button, L10.UiStyle.STROKE.button)
 		pressFx(b)
+		L15.skinButton(b) -- refonte v4 : relief doux + états survol / appui (remplace le reflet « glossy »)
 		if o.cost then
 			costBtns[b] = o.cost
 			paintCost(b, o.cost)
@@ -56474,8 +56845,16 @@ function L15.cardGrid(cards, onPick)
 		local f = make("Frame", { Name = "Card_" .. tostring(c.key), LayoutOrder = i, BackgroundColor3 = COL.panel }, grid)
 		corner(f, L10.UiStyle.RADIUS.card)
 		make("UIStroke", { Color = c.owned and COL.dis or COL.bg, Thickness = 2 }, f)
+		-- refonte v4 : carte en dégradé, liseré doux teinté par la catégorie, case d'icône avec halo d'accent, filet d'accent en haut
+		local acc = L15.rgb(L15.accent)
+		L15.grad(f, "card")
+		f:FindFirstChildOfClass("UIStroke").Color = c.owned and COL.dis or L15.rgb(L10.UiStyle.mix(L10.UiStyle.COLORS.line, L15.accent, 0.35))
+		f:FindFirstChildOfClass("UIStroke").Thickness = 1.5
+		local topLine = make("Frame", { Name = "AccentTop", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.new(0.5, 0, 0, 3), BackgroundColor3 = c.owned and COL.dis or acc, BorderSizePixel = 0, Active = false }, f)
+		corner(topLine, 2)
 		local tile = make("Frame", { Name = "IconTile", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(CD.icon, CD.icon), BackgroundColor3 = COL.bg, BackgroundTransparency = 0.3 }, f)
 		corner(tile, L10.UiStyle.RADIUS.icon)
+		L15.grad(tile, "tile", L15.accent)
 		local url = c.iconKey and L10.iconUrl(c.iconKey) or nil
 		if url then
 			make("ImageLabel", { Name = "CardIcon", BackgroundTransparency = 1, Size = UDim2.fromScale(0.88, 0.88), Position = UDim2.fromScale(0.06, 0.06), Image = url, ScaleType = Enum.ScaleType.Fit }, tile)
@@ -56486,10 +56865,11 @@ function L15.cardGrid(cards, onPick)
 			end
 		end
 		text(f, { Name = "CardName", Position = UDim2.fromOffset(6, CD.icon + 12), Size = UDim2.new(1, -12, 0, 20), Text = c.title, TextSize = CD.nameText, TextColor3 = COL.text, TextTruncate = Enum.TextTruncate.AtEnd })
-		text(f, { Name = "CardPrice", Position = UDim2.fromOffset(6, CD.icon + 33), Size = UDim2.new(1, -12, 0, 26), Text = c.price, TextSize = c.owned and CD.nameText or CD.priceText, TextColor3 = c.owned and COL.muted or COL.yellow, Font = L10.UiStyle.font(Enum, "title"), TextTruncate = Enum.TextTruncate.AtEnd })
-		local b = make("TextButton", { Name = "CardBuy", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -16, 0, CD.button), Selectable = true, Text = c.btn, Font = FONT, TextSize = L10.UiStyle.TEXT.heading, AutoButtonColor = true, BackgroundColor3 = c.owned and COL.dis or COL.green, TextColor3 = c.owned and COL.disText or COL.dark }, f)
+		text(f, { Name = "CardPrice", Position = UDim2.fromOffset(6, CD.icon + 33), Size = UDim2.new(1, -12, 0, 26), Text = c.price, TextSize = c.owned and CD.nameText or CD.priceText, TextColor3 = c.owned and COL.muted or L15.rgb(L10.UiStyle.shade(L15.accent, 0.25)), Font = L10.UiStyle.font(Enum, "title"), TextTruncate = Enum.TextTruncate.AtEnd })
+		local b = make("TextButton", { Name = "CardBuy", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -16, 0, CD.button), Selectable = true, Text = c.btn, Font = FONT, TextSize = L10.UiStyle.TEXT.heading, AutoButtonColor = false, BackgroundColor3 = c.owned and COL.dis or acc, TextColor3 = c.owned and COL.disText or COL.dark }, f)
 		corner(b, L10.UiStyle.RADIUS.button)
 		pressFx(b)
+		L15.skinButton(b, L15.rgb(L10.UiStyle.shade(L15.accent, 0.45)))
 		b.Activated:Connect(function()
 			onPick(c)
 		end)
@@ -56503,13 +56883,12 @@ function L15.filterChips()
 	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, L10.UiStyle.SPACING.sm), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }, row)
 	for i, flt in ipairs(L15.ShopView.filters(Config.SHOP_CATEGORIES)) do
 		local on = panel.cat == flt.key
-		local b = make("TextButton", { Name = "Filter_" .. flt.key, LayoutOrder = i, Selectable = true, Size = UDim2.fromOffset(0, F.h), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = on and COL.yellow or COL.bg, BackgroundTransparency = on and 0 or 0.2, Text = flt.label, Font = FONT, TextSize = F.text, TextColor3 = on and COL.dark or COL.muted }, row)
+		local fa = L10.UiStyle.panelAccent("shop", "robux", flt.key) -- refonte v4 : puce active à la couleur de sa catégorie (Packs orange, autres vert)
+		local b = make("TextButton", { Name = "Filter_" .. flt.key, LayoutOrder = i, Selectable = true, Size = UDim2.fromOffset(0, F.h), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = on and L15.rgb(fa) or COL.card, BackgroundTransparency = on and 0 or 0.2, Text = flt.label, Font = FONT, TextSize = F.text, TextColor3 = on and COL.dark or COL.muted, AutoButtonColor = false }, row)
 		make("UIPadding", { PaddingLeft = UDim.new(0, F.padX), PaddingRight = UDim.new(0, F.padX) }, b)
 		corner(b, F.h // 2)
-		if not on then
-			make("UIStroke", { Color = COL.panel, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
-		end
 		pressFx(b)
+		L15.skinButton(b, on and L15.rgb(L10.UiStyle.shade(fa, 0.4)) or COL.line)
 		b.Activated:Connect(function()
 			panel.cat, panel.card = flt.key, nil
 			render()
@@ -56646,6 +57025,27 @@ local function grantText(list)
 	end
 	return table.concat(out, " + ")
 end
+-- Refonte v4 : carte d'en-tête du passe (titre + jours restants, ligne de palier, barre de progression, XP du jour en légende). Hauteur fixe 76 px.
+function L15.seasonCard(h, day)
+	local T = L10.UiStyle.TYPE
+	local acc = L15.rgb(L10.UiStyle.ACCENT.pass)
+	local f = make("Frame", { Name = "SeasonHead", Size = UDim2.new(1, -8, 0, 76), BorderSizePixel = 0 }, scroll)
+	corner(f, L10.UiStyle.RADIUS.card)
+	L15.grad(f, "header", L10.UiStyle.ACCENT.pass)
+	L15.soft(f, acc, 0.35, 1.5)
+	text(f, { Name = "Title", Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -90, 0, 22), TextXAlignment = Enum.TextXAlignment.Left, TextSize = T.body + 2, Font = L10.UiStyle.font(Enum, "title"), Text = h.title, TextTruncate = Enum.TextTruncate.AtEnd })
+	text(f, { Name = "Days", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 6), Size = UDim2.fromOffset(74, 22), TextXAlignment = Enum.TextXAlignment.Right, TextSize = T.body, TextColor3 = acc, Text = h.right })
+	text(f, { Name = "Sub", Position = UDim2.fromOffset(12, 28), Size = UDim2.new(1, -24, 0, 18), TextXAlignment = Enum.TextXAlignment.Left, TextSize = T.caption + 1, TextColor3 = COL.muted, Text = h.sub, TextTruncate = Enum.TextTruncate.AtEnd })
+	local bar = make("Frame", { Name = "Bar", Position = UDim2.fromOffset(12, 50), Size = UDim2.new(1, -24, 0, 8), BackgroundColor3 = COL.pill, BorderSizePixel = 0 }, f)
+	corner(bar, 4)
+	local fill = make("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(h.frac or 0, 0, 1), 1), BackgroundColor3 = acc, BorderSizePixel = 0 }, bar)
+	corner(fill, 4)
+	make("UIGradient", { Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 200, 200)), Rotation = 90 }, fill)
+	if type(day) == "string" and day ~= "" then
+		text(f, { Name = "Day", Position = UDim2.fromOffset(12, 59), Size = UDim2.new(1, -24, 0, 15), TextXAlignment = Enum.TextXAlignment.Left, TextSize = T.caption, TextColor3 = COL.muted, Text = day })
+	end
+	return f
+end
 function L15.renderSeason()
 	local v = L15.season
 	if not v then
@@ -56661,10 +57061,9 @@ function L15.renderSeason()
 			RAction:FireServer("seasonAck")
 		end })
 	end
-	if v.season == 0 then
-		addNote("🏅 Le passe de combat commence le 1er décembre 2026 (minuit UTC) : saisons de 60 jours, 30 paliers, piste gratuite et piste premium. L'XP gagnée d'ici là est gardée (" .. v.xp .. " XP).")
-	else
-		addNote("🏅 " .. tostring(v.name) .. " · " .. v.daysLeft .. " jour(s) restant(s) · palier " .. v.tier .. "/30 · " .. v.xp .. " XP" .. (v.tier < Config.SEASON.tiers and (" (encore " .. v.xpToNext .. " XP)") or "") .. "\nXP du jour : " .. v.dayXp .. "/" .. v.dailyCap .. " (victoire PvE 20, PvP 30, quête du jour 100, éclosion Épique+ 50 ; quêtes de la semaine 300 en plus).")
+	-- Retour Studio du 2026-12-16 : en-tête court (ShopView.seasonHead) : 2 lignes au plus + barre de progression, au lieu d'une ligne qui chevauchait les cartes
+	L15.seasonCard(L15.ShopView.seasonHead(v, Config.SEASON.tiers), L15.ShopView.seasonDay(v))
+	if v.season ~= 0 then
 		local any = false
 		for _, r in ipairs(v.rows) do
 			if r.reached and ((r.free and not r.freeClaimed) or (v.premium and r.premium and not r.premiumClaimed)) then
@@ -56796,14 +57195,26 @@ function render()
 	tabsFrame.Size = UDim2.new(1, hd.tabs.wOff, 0, hd.tabs.h)
 	scroll.Position = UDim2.fromOffset(10, hd.scrollY)
 	scroll.Size = UDim2.new(1, -20, 1, -(hd.scrollY + 10))
+	-- refonte v4 : teinte de la catégorie, bandeau de titre (jusqu'aux onglets), rail sombre derrière les onglets
+	L15.applyAccent()
+	L15.panelHeader.Visible = hd.title
+	L15.panelHeader.Size = UDim2.new(1, 0, 0, 46)
+	L15.titleBar.Visible = hd.title
+	L15.tabsBack.Visible = tabs ~= nil
+	L15.tabsBack.Position = UDim2.fromOffset(hd.tabs.x - 3, hd.tabs.y - 2)
+	L15.tabsBack.Size = UDim2.new(1, hd.tabs.wOff + 6, 0, hd.tabs.h + 4)
+	pcall(function() -- onglet / filtre / fiche changés : l'infobulle éventuelle disparaît (Tooltips.client.lua) ; attribut LOCAL, jamais lu par le serveur
+		player:SetAttribute("UiPanelTab", tostring(panel.name) .. ":" .. tostring(panel.tab) .. ":" .. tostring(panel.cat) .. ":" .. tostring(panel.card))
+	end)
 	if tabs then
 		for _, t in ipairs(tabs) do
 			local on = panel.tab == t[1]
-			local b = make("TextButton", { Size = UDim2.new(1 / #tabs, -6, 1, 0), BackgroundColor3 = on and COL.yellow or COL.panel, Text = t[2], Font = FONT, TextSize = L10.UiStyle.TEXT.tab, TextColor3 = on and COL.dark or COL.muted }, tabsFrame)
+			local b = make("TextButton", { Size = UDim2.new(1 / #tabs, -6, 1, 0), BackgroundColor3 = on and L15.rgb(L15.accent) or COL.card, BackgroundTransparency = on and 0 or 0.55, Text = t[2], Font = FONT, TextSize = L10.UiStyle.TEXT.tab, TextColor3 = on and COL.dark or COL.muted, AutoButtonColor = false }, tabsFrame)
 			L10.fit(b, L10.UiStyle.TEXT.tab, 12) -- UI adaptative 2 : jamais sous 12 px (avant 9) ; 6 onglets tiennent sur téléphone en paysage (test ui_adaptatif)
 			make("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) }, b)
 			corner(b, 17)
 			pressFx(b)
+			L15.skinButton(b, on and L15.rgb(L10.UiStyle.shade(L15.accent, 0.4)) or COL.line)
 			if (t[1] == "puzzle" and type(state.hen) == "table" and state.hen.alert == true) or (panel.name == "bonus" and ((t[1] == "cal" and type(state.cal) == "table" and state.cal.canToday == true) or (t[1] == "daily" and state.dailyReady))) then -- pastille « 1 » : l'énigme du jour, le calendrier ou le bonus attend
 				local badge = make("TextLabel", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -2, 0, -3), Size = UDim2.fromOffset(18, 18), BackgroundColor3 = COL.red, Text = "1", TextSize = 12, Font = FONT, TextColor3 = COL.text, ZIndex = 5 }, b)
 				corner(badge, 9)
@@ -57350,6 +57761,8 @@ function render()
 		end
 	elseif panel.name == "more" then
 		L15.renderHub() -- refonte v3 : Bonus (calendrier, agenda, activités) et Top, rangés ici pour garder 6 boutons sur le rail
+		-- Retour Studio du 2026-12-16 : la vitesse n'a plus de compteur dans le HUD ; sa valeur et la façon de l'augmenter sont ici (affichage seul).
+		addRow({ icon = "", iconKey = "ui_etoile", title = "Vitesse de course : " .. fmt(math.floor(player:GetAttribute("Speed") or 0)), desc = "Cours sur le terrain d'entraînement pour courir plus vite." })
 		if player:GetAttribute("Newbie") == true then -- retour Studio : fin anticipée de la protection débutant (était une bulle verte permanente du HUD)
 			addRow({ icon = "", iconKey = "ui_bouclier", title = "Protection débutant", desc = "Tes œufs ne peuvent pas être volés. Prêt pour le PvP ?", btn = "Terminer", btnColor = COL.yellow, onClick = function()
 				RAction:FireServer("newbieOff")
@@ -57529,14 +57942,26 @@ end
 -- Transitions : le menu s'ouvre en rebondissant légèrement et se referme en rétrécissant (Config.Animations.menuTransitions).
 local panelScale = make("UIScale", { Scale = 1 }, panelFrame)
 local hideToken = 0
+-- Refonte v4 (UiStyle.MOTION) : ouverture 0,16 s de 0,95 à 1 (sans rebond), fermeture 0,12 s ; chaque animation ANNULE la précédente (ouvrir pendant
+-- une fermeture, ou l'inverse, ne laisse jamais la fenêtre à une échelle intermédiaire).
+L15.panelTween = nil
+function L15.panelAnim(goal, seconds, dir)
+	if L15.panelTween then
+		pcall(function()
+			L15.panelTween:Cancel()
+		end)
+	end
+	L15.panelTween = TweenService:Create(panelScale, TweenInfo.new(seconds, Enum.EasingStyle.Quart, dir), { Scale = goal })
+	L15.panelTween:Play()
+end
 local function showPanel()
 	hideToken += 1 -- annule une fermeture en cours
 	panelFrame.Visible = true
 	panelScale.Scale = 1
 	if Config.animEnabled("menuTransitions") then
 		pcall(function()
-			panelScale.Scale = 0.88
-			TweenService:Create(panelScale, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+			panelScale.Scale = L10.UiStyle.MOTION.from
+			L15.panelAnim(1, L10.UiStyle.MOTION.open, Enum.EasingDirection.Out)
 		end)
 	end
 end
@@ -57547,8 +57972,8 @@ function hidePanel()
 		local ok = pcall(function()
 			hideToken += 1
 			local token = hideToken
-			TweenService:Create(panelScale, TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.92 }):Play()
-			task.delay(0.1, function()
+			L15.panelAnim(L10.UiStyle.MOTION.from, L10.UiStyle.MOTION.close, Enum.EasingDirection.In)
+			task.delay(L10.UiStyle.MOTION.close, function()
 				if token == hideToken and not panel then
 					panelFrame.Visible = false
 					panelScale.Scale = 1
@@ -57640,7 +58065,27 @@ for i, n in ipairs(navDefs) do
 		pressFx(b)
 	end
 	corner(b, L10.UiStyle.RADIUS.card)
-	make("UIStroke", { Color = gold and COL.dark or COL.panel, Thickness = 2 }, b)
+	local navStroke = make("UIStroke", { Color = gold and COL.dark or COL.panel, Thickness = 2 }, b)
+	-- refonte v4 : bouton du rail en verre sombre (dégradé), liseré doux et filet bas à la couleur de sa catégorie ; survol = liseré net. Robux reste doré.
+	local acc = L10.UiStyle.accentOf(n[1])
+	if gold then
+		L15.grad(b, "primary", L10.UiStyle.COLORS.yellow)
+	else
+		L15.grad(b, "rail")
+		navStroke.Color, navStroke.Thickness, navStroke.Transparency = L15.rgb(L10.UiStyle.mix(L10.UiStyle.COLORS.line, acc, 0.5)), 1.5, 0.45
+		local bar = make("Frame", { Name = "NavAccent", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -3), Size = UDim2.fromOffset(18, 3), BackgroundColor3 = L15.rgb(acc), BorderSizePixel = 0, Active = false, ZIndex = 2 }, b)
+		corner(bar, 2)
+	end
+	if b:IsA("TextButton") then
+		b.MouseEnter:Connect(function()
+			if not UserInputService.TouchEnabled then
+				navStroke.Transparency = 0.05
+			end
+		end)
+		b.MouseLeave:Connect(function()
+			navStroke.Transparency = gold and 0 or 0.45
+		end)
+	end
 	local navText = gold and COL.dark or COL.text
 	if n[1] ~= "combat" then
 		local ni = text(b, { Name = "NavIcon", Size = UDim2.new(1, 0, 0, 30), Position = UDim2.fromOffset(0, 2), Text = n[2], TextSize = 22, TextColor3 = navText, Font = L10.UiStyle.font(Enum, "title") })
@@ -57804,7 +58249,7 @@ for _, n in ipairs(navDefs) do
 	end
 end
 -- UI adaptative : sobriété au départ (UiStyle.revealStage, testé) : au premier lancement, pièces + objectif + « Plus » seulement ; Boutique, Pets,
--- Missions et la vitesse arrivent après la première éclosion ; Combat et Robux à l'étape « combat » du tutoriel (ou tutoriel fini / passé, profil existant,
+-- Missions arrivent après la première éclosion ; Combat et Robux à l'étape « combat » du tutoriel (ou tutoriel fini / passé, profil existant,
 -- 10 min de session). Chaque arrivée : un petit rebond du bouton et UNE notification (file unique). Les pastilles : 2 au plus, jamais sur un bouton caché.
 L15.joinT = os.clock()
 L15.reveal = { stage = nil }
@@ -57830,7 +58275,6 @@ function L15.applyReveal()
 				b.Visible = show
 			end
 		end
-		speedFrame.Visible = L10.UiStyle.revealVisible("speed", stage)
 		local words = L10.UiStyle.revealNew(prev, stage) -- vide quand prev = nil
 		if #words > 0 then
 			toast("Nouveau dans le menu : " .. table.concat(words, ", "))
@@ -58253,7 +58697,7 @@ local function applyLayout()
 	local rects, scale, dw, dh, ex = Layout.rects(w, h, math.max(1, navShown), Layout.topPad(cut), L15.device)
 	hudScale.Scale = scale
 	hudRoot.Size = UDim2.fromOffset(dw, dh)
-	if L15.toolsFrame then -- retour Studio : sous la colonne de gauche (plus d'ancrage au milieu de l'écran qui chevauchait la vitesse et l'objectif)
+	if L15.toolsFrame then -- retour Studio : sous la colonne de gauche (plus d'ancrage au milieu de l'écran qui chevauchait l'objectif)
 		local tr = ex.tools -- Layout.tools(rects) au bureau ; sur tactile, place calculée par Layout.touchRects
 		L15.toolsFrame.Position = UDim2.fromOffset(tr.x, tr.y)
 		L15.toolsFrame.Size = UDim2.fromOffset(tr.w, tr.h)
@@ -59016,8 +59460,7 @@ local function refreshStats()
 	if player:GetAttribute("Idle") == true then
 		coinsSmall.Text = "En pause : bouge !" -- UI adaptative : remplace la ligne « Inactif » du centre de l'écran
 	end
-	coinsSmall.TextColor3 = player:GetAttribute("Idle") == true and Color3.fromRGB(255, 190, 110) or COL.muted
-	speedBig.Text = fmt(math.floor(player:GetAttribute("Speed") or 0))
+	coinsSmall.TextColor3 = player:GetAttribute("Idle") == true and Color3.fromRGB(255, 190, 110) or COL.green -- menus v4 : gain par seconde en vert sous la valeur (écusson)
 	for b, cost in pairs(costBtns) do
 		if b.Parent then
 			paintCost(b, cost)
@@ -59034,7 +59477,7 @@ player:GetAttributeChangedSignal("Coins"):Connect(function()
 	if delta > math.max((player:GetAttribute("Income") or 0) * 2.5, 8) then
 		coinsScale.Scale = 1.18
 		TweenService:Create(coinsScale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-		-- UI adaptative : « +N » accroché au coin droit de la pastille des pièces (il passait sur la pastille de vitesse, rangée à droite sur téléphone)
+		-- UI adaptative : « +N » accroché au coin droit de l'écusson des pièces
 		local cr = L15.coinsRect or { x = 8, y = 8, w = 196 }
 		local fx, fy = cr.x + cr.w - 84, cr.y + 2
 		local f = text(hudRoot, { Position = UDim2.fromOffset(fx, fy), Size = UDim2.fromOffset(80, 24), TextXAlignment = Enum.TextXAlignment.Right, TextSize = 18, TextColor3 = COL.green, Text = "+" .. fmt(delta), TextStrokeTransparency = 0.3, ZIndex = 6 })
@@ -59042,7 +59485,7 @@ player:GetAttributeChangedSignal("Coins"):Connect(function()
 		Debris:AddItem(f, 1.2)
 	end
 end)
-for _, a in ipairs({ "Coins", "Income", "Speed" }) do
+for _, a in ipairs({ "Coins", "Income" }) do
 	player:GetAttributeChangedSignal(a):Connect(refreshStats)
 end
 refreshStats()
@@ -62749,12 +63192,15 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local GuiService = game:GetService("GuiService")
+local CollectionService = game:GetService("CollectionService")
+local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local TooltipsData = require(Shared:WaitForChild("TooltipsData"))
 local IconKeys = require(Shared:WaitForChild("IconKeys"))
+local UiStyle = require(Shared:WaitForChild("UiStyle"))
 local playerGui = player:WaitForChild("PlayerGui")
 
 local tipGui = Instance.new("ScreenGui")
@@ -62768,7 +63214,7 @@ local W, H = 260, 74
 local frame = Instance.new("Frame")
 frame.Name = "Tip"
 frame.Size = UDim2.fromOffset(W, H)
-frame.BackgroundColor3 = Color3.fromRGB(32, 30, 48)
+frame.BackgroundColor3 = Color3.fromRGB(UiStyle.COLORS.card[1], UiStyle.COLORS.card[2], UiStyle.COLORS.card[3]) -- refonte v4 : même famille que les menus
 frame.BackgroundTransparency = 0.08
 frame.BorderSizePixel = 0
 frame.Active = false
@@ -62779,8 +63225,8 @@ local corner = Instance.new("UICorner")
 corner.CornerRadius = UDim.new(0, 10)
 corner.Parent = frame
 local stroke = Instance.new("UIStroke")
-stroke.Color = Color3.fromRGB(255, 210, 63)
-stroke.Thickness = 2
+stroke.Color = Color3.fromRGB(UiStyle.COLORS.line[1], UiStyle.COLORS.line[2], UiStyle.COLORS.line[3])
+stroke.Thickness = 1.5
 stroke.Parent = frame
 
 local icon = Instance.new("ImageLabel")
@@ -62824,6 +63270,11 @@ end
 local current = nil -- bouton dont l'infobulle est affichée
 local token = 0 -- invalide les affichages différés devenus obsolètes
 local attached = setmetatable({}, { __mode = "k" })
+-- Retour Studio du 2026-12-16 (infobulle « Protection en pièces » restée par-dessus la boutique et le monde) : la puce « Pièces » était reconstruite
+-- (détruite) sous la souris, MouseLeave n'arrivait jamais et l'infobulle de survol n'avait pas de fin. Désormais une SURVEILLANCE tourne tant qu'une
+-- infobulle est visible (TooltipsData.shouldHide) : bouton détruit, caché ou hors de l'interface, souris partie, fenêtre ouverte / fermée / onglet changé,
+-- durée maximale -> elle disparaît. Une seule infobulle à la fois (un seul cadre), jamais d'un bouton du HUD par-dessus une fenêtre ouverte.
+local shownAt, shownMode, modalSeq, shownSeq = 0, "hover", 0, 0
 
 local function iconUrl(key)
 	local ok, url = pcall(IconKeys.urlOf, ReplicatedStorage:FindFirstChild("Icons"), Config.ICONS, key)
@@ -62839,8 +63290,68 @@ local function hide(btn)
 	frame.Visible = false
 end
 
-local function show(btn, info, autoHide)
+-- Fenêtre modale ouverte ? (attribut local UiModal + cadre marqué « UiModalRoot » de ce nom, visible). Une fenêtre sans cadre marqué compte comme fermée.
+local function modalRoot()
+	local name = player:GetAttribute(UiStyle.MODAL_ATTR)
+	if type(name) ~= "string" or name == "" then
+		return nil
+	end
+	for _, r in ipairs(CollectionService:GetTagged("UiModalRoot")) do
+		if r:GetAttribute("UiModalRoot") == name and r:IsA("GuiObject") and r.Visible then
+			local sg = r:FindFirstAncestorOfClass("ScreenGui")
+			if sg == nil or sg.Enabled then
+				return r
+			end
+		end
+	end
+	return nil
+end
+-- Bouton et tous ses parents visibles, dans l'interface du joueur.
+local function onScreen(btn)
+	if not (btn.Parent and btn:IsDescendantOf(playerGui)) then
+		return false
+	end
+	local o = btn
+	while o and o ~= playerGui do
+		if o:IsA("GuiObject") and not o.Visible then
+			return false
+		elseif o:IsA("ScreenGui") and not o.Enabled then
+			return false
+		end
+		o = o.Parent
+	end
+	return true
+end
+local function mouseOver(btn)
+	local ok, over = pcall(function()
+		local m = UserInputService:GetMouseLocation()
+		local inset = GuiService:GetGuiInset()
+		local sg = btn:FindFirstAncestorOfClass("ScreenGui")
+		local y = (sg and sg.IgnoreGuiInset) and m.Y or (m.Y - inset.Y)
+		local p, sz = btn.AbsolutePosition, btn.AbsoluteSize
+		return m.X >= p.X and m.X <= p.X + sz.X and y >= p.Y and y <= p.Y + sz.Y
+	end)
+	return ok and over == true
+end
+local function watch(btn)
+	task.spawn(function()
+		while current == btn and frame.Visible do
+			local st = { attached = btn.Parent ~= nil, visible = onScreen(btn), hovering = shownMode ~= "hover" or mouseOver(btn), modalChanged = modalSeq ~= shownSeq, elapsed = os.clock() - shownAt }
+			if TooltipsData.shouldHide(st, shownMode) then
+				hide(btn)
+				break
+			end
+			task.wait(0.15)
+		end
+	end)
+end
+
+local function show(btn, info, autoHide, mode)
 	if player:GetAttribute("CineActive") == true or not btn.Parent then
+		return
+	end
+	local root = modalRoot()
+	if not TooltipsData.canShow({ cine = false, modalOpen = root ~= nil, inModal = root ~= nil and btn:IsDescendantOf(root), onScreen = onScreen(btn) }, mode) then
 		return
 	end
 	local url = info.icon and iconUrl(info.icon) or nil
@@ -62862,8 +63373,10 @@ local function show(btn, info, autoHide)
 	frame.BackgroundTransparency = 1
 	frame.Visible = true
 	current = btn
+	shownAt, shownMode, shownSeq = os.clock(), mode or "hover", modalSeq
 	TweenService:Create(frame, TweenInfo.new(0.15, Enum.EasingStyle.Quad), { BackgroundTransparency = 0.08 }):Play()
 	token += 1
+	watch(btn)
 	if autoHide then
 		local mine = token
 		task.delay(TooltipsData.SHOW_MAX, function()
@@ -62898,7 +63411,7 @@ local function attach(btn)
 		task.delay(TooltipsData.HOVER_DELAY, function()
 			local info = hovering and token == mine and infoOf(btn)
 			if info then
-				show(btn, info, false)
+				show(btn, info, false, "hover")
 			end
 		end)
 	end)
@@ -62923,7 +63436,7 @@ local function attach(btn)
 					end
 				end)
 				btn.Interactable = false -- appui long = « explique-moi » : le relâchement ne déclenche pas l'action
-				show(btn, info, true)
+				show(btn, info, true, "press")
 			end
 		end)
 	end)
@@ -62942,7 +63455,7 @@ local function attach(btn)
 	btn.SelectionGained:Connect(function()
 		local info = infoOf(btn)
 		if info then
-			show(btn, info, true)
+			show(btn, info, true, "select")
 		end
 	end)
 	btn.SelectionLost:Connect(function()
@@ -62964,12 +63477,220 @@ for _, d in ipairs(playerGui:GetDescendants()) do
 	consider(d)
 end
 playerGui.DescendantAdded:Connect(consider)
+-- Fenêtre ouverte, fermée ou remplacée : l'infobulle affichée disparaît (la surveillance la voit au plus tard 0,15 s après).
+player:GetAttributeChangedSignal(UiStyle.MODAL_ATTR):Connect(function()
+	modalSeq += 1
+	hide(nil)
+end)
+player:GetAttributeChangedSignal("UiPanelTab"):Connect(function() -- onglet ou filtre changé dans le menu (attribut local posé par Client)
+	modalSeq += 1
+	hide(nil)
+end)
 player:GetAttributeChangedSignal("CineActive"):Connect(function()
 	if player:GetAttribute("CineActive") == true then
 		hide(nil)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX122"><Properties><string name="Name">PetGaze</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetGaze   (lot 26, G_SUIVI_DEMANDES P3-5 : les pets regardent le joueur proche)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX122"><Properties><string name="Name">UiGuard</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/UiGuard
+-- Garde-fou d'affichage (retour Studio du 2026-12-16, capture 3 : grandes formes translucides en « W / X » au premier plan). La cause exacte n'a PAS pu
+-- être reproduite hors de Studio : ce script masque, s'il en reste, tout décor d'interface PASSIF, tourné, semi-transparent, qui couvre une grande part
+-- de l'écran plus de 6 s (règle pure UiStyle.fxOrphan, testée). Il ne touche ni aux textes, ni aux boutons, ni aux fonds plein écran non tournés
+-- (assombrissement d'une fenêtre, écran de chargement). Coût : un test de classe par objet ajouté ; balayage des seuls candidats toutes les 2 s.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local player = Players.LocalPlayer
+local UiStyle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiStyle"))
+local playerGui = player:WaitForChild("PlayerGui")
+
+local tracked = setmetatable({}, { __mode = "k" }) -- objet -> heure d'arrivée (clés faibles : un objet détruit sort tout seul)
+local warned = false
+
+local function consider(o)
+	if o:IsA("Frame") or o:IsA("ImageLabel") then
+		tracked[o] = os.clock()
+	end
+end
+for _, d in ipairs(playerGui:GetDescendants()) do
+	consider(d)
+end
+playerGui.DescendantAdded:Connect(consider)
+
+task.spawn(function()
+	while true do
+		task.wait(2)
+		local cam = workspace.CurrentCamera
+		local vs = cam and cam.ViewportSize
+		if vs and vs.X > 0 then
+			local now = os.clock()
+			for o, born in pairs(tracked) do
+				if not o.Parent then
+					tracked[o] = nil
+				elseif o.Visible and o.Rotation % 90 ~= 0 then
+					local ok, bad = pcall(function()
+						local tr = o.BackgroundTransparency
+						if o:IsA("ImageLabel") then
+							tr = math.min(tr, o.ImageTransparency)
+						end
+						return UiStyle.fxOrphan({
+							w = o.AbsoluteSize.X,
+							h = o.AbsoluteSize.Y,
+							sw = vs.X,
+							sh = vs.Y,
+							transparency = tr,
+							rotation = o.Rotation,
+							age = now - born,
+							hasText = false,
+							interactive = o.Active,
+						})
+					end)
+					if ok and bad then
+						o.Visible = false
+						tracked[o] = nil
+						if not warned then
+							warned = true
+							warn("[UiGuard] décor d'interface translucide orphelin masqué : " .. o:GetFullName())
+						end
+					end
+				end
+			end
+		end
+	end
+end)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX123"><Properties><string name="Name">CurrencyBadge</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CurrencyBadge
+-- Refonte des menus v4 (retour Studio du 2026-12-16) : écusson de monnaie du HUD, DESSINÉ par le code (aucune image, aucun emoji).
+-- Remplace la « gélule noire à liseré doré » et sa pièce ronde : une médaille HEXAGONALE dorée en relief (contour sombre, bord, face, facette claire,
+-- reflet) posée à gauche sur une plaque arrondie en dégradé bleu nuit, valeur en gros, « +N/s » en petit dessous. Géométrie : UiStyle.coinBadge / hexRects
+-- (purs, testés). Tout reste DANS le cadre fourni (taille réglée par Layout.pillCoins) : rien ne déborde sur la barre Roblox ni sur l'objectif.
+-- Aucune erreur ne sort d'ici (pcall) : retourne nil si la construction échoue (le client garde alors un simple texte).
+local CurrencyBadge = {}
+
+local function make(class, props, parent)
+	local o = Instance.new(class)
+	for k, v in pairs(props) do
+		o[k] = v
+	end
+	o.Parent = parent
+	return o
+end
+local function rgb(c)
+	return Color3.fromRGB(c[1], c[2], c[3])
+end
+
+-- Hexagone plein (3 rectangles tournés, sans liseré : un UIStroke montrerait les jointures) centré en (cx, cy), côté `side`.
+local function hexagon(UiStyle, parent, cx, cy, side, color, z, name)
+	local holder = make("Frame", { Name = name, BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 0), Position = UDim2.fromOffset(cx, cy), ZIndex = z, Active = false }, parent)
+	local rects = UiStyle.hexRects(side)
+	for i, r in ipairs(rects) do
+		make("Frame", {
+			Name = "Hex" .. i,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(0, 0),
+			Size = UDim2.fromOffset(r.w, r.h),
+			Rotation = r.rot,
+			BackgroundColor3 = color,
+			BorderSizePixel = 0,
+			ZIndex = z,
+			Active = false,
+		}, holder)
+	end
+	return holder
+end
+
+-- Construit l'écusson dans `frame` (cadre transparent du HUD, w x h px de conception). deps = { UiStyle, font, bodyFont }.
+-- Retourne { value = TextLabel, rate = TextLabel, plate = Frame, medal = Frame } ou nil.
+function CurrencyBadge.build(frame, deps)
+	local ok, out = pcall(function()
+		local US = deps.UiStyle
+		local C = US.COLORS
+		local w, h = frame.AbsoluteSize.X, frame.AbsoluteSize.Y
+		if w < 80 then
+			w, h = frame.Size.X.Offset, frame.Size.Y.Offset
+		end
+		local g = US.coinBadge(w, h)
+		frame.BackgroundTransparency = 1
+		-- plaque : dégradé bleu nuit, liseré doré discret, reflet en haut (relief), coins arrondis
+		local plate = make("Frame", {
+			Name = "CoinPlate",
+			Position = UDim2.fromOffset(g.plate.x, g.plate.y),
+			Size = UDim2.new(1, -g.plate.x, 1, -2 * g.plate.y),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BorderSizePixel = 0,
+			ZIndex = 1,
+			Active = false,
+		}, frame)
+		make("UICorner", { CornerRadius = UDim.new(0, US.COIN_BADGE.plateR) }, plate)
+		make("UIGradient", { Color = ColorSequence.new(rgb(US.mix(C.cardHi, US.ACCENT.shop, 0.12)), rgb(C.pill)), Rotation = 90 }, plate)
+		make("UIStroke", { Color = rgb(US.ACCENT.shop), Thickness = 1.5, Transparency = 0.35 }, plate)
+		local gloss = make("Frame", {
+			Name = "Gloss",
+			Position = UDim2.fromOffset(4, 2),
+			Size = UDim2.new(1, -8, 0.42, 0),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 0.9,
+			BorderSizePixel = 0,
+			ZIndex = 2,
+			Active = false,
+		}, plate)
+		make("UICorner", { CornerRadius = UDim.new(0, US.COIN_BADGE.plateR - 4) }, gloss)
+		-- médaille hexagonale en relief : contour (plus grand, sombre), bord doré foncé, face dorée, facette claire, reflet
+		local m = g.medal
+		local medal = make("Frame", { Name = "CoinMedal", BackgroundTransparency = 1, Position = UDim2.fromOffset(m.x, m.y), Size = UDim2.fromOffset(m.w, m.h), ZIndex = 3, Active = false }, frame)
+		local cx, cy = m.w / 2, m.h / 2
+		local L = US.COIN_BADGE.layers -- décalages du côté (px) : contour, bord, face, facette
+		local gold = US.ACCENT.shop
+		hexagon(US, medal, cx, cy + 1, m.side + L[1] * 0.6, rgb({ 70, 40, 4 }), 3, "Outline")
+		hexagon(US, medal, cx, cy, m.side + L[2], rgb(US.shade(gold, -0.28)), 4, "Rim")
+		hexagon(US, medal, cx, cy - 0.5, m.side + L[3], rgb(gold), 5, "Face")
+		hexagon(US, medal, cx, cy - 1.5, m.side + L[4], rgb(US.shade(gold, 0.42)), 6, "Facet")
+		local shine = make("Frame", {
+			Name = "Shine",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(cx - m.side * 0.32, cy - m.side * 0.42),
+			Size = UDim2.fromOffset(math.max(3, m.side * 0.5), 3),
+			Rotation = -30,
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 0.25,
+			BorderSizePixel = 0,
+			ZIndex = 7,
+			Active = false,
+		}, medal)
+		make("UICorner", { CornerRadius = UDim.new(1, 0) }, shine)
+		-- textes : valeur (titre gras, ombre douce) et gains par seconde en petit dessous
+		local value = make("TextLabel", {
+			Name = "CoinValue",
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(g.value.x, g.value.y),
+			Size = UDim2.new(1, -g.value.x - 8, 0, g.value.h),
+			Text = "0",
+			Font = deps.font,
+			TextSize = g.text.value,
+			TextColor3 = rgb(C.text),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextStrokeTransparency = 0.55,
+			ZIndex = 8,
+			Active = false,
+		}, frame)
+		local rate = make("TextLabel", {
+			Name = "CoinRate",
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(g.rate.x, g.rate.y),
+			Size = UDim2.new(1, -g.rate.x - 8, 0, g.rate.h),
+			Text = "",
+			Font = deps.bodyFont or deps.font,
+			TextSize = g.text.rate,
+			TextColor3 = rgb(C.green),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			ZIndex = 8,
+			Active = false,
+		}, frame)
+		return { value = value, rate = rate, plate = plate, medal = medal }
+	end)
+	return ok and out or nil
+end
+
+return CurrencyBadge
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX124"><Properties><string name="Name">PetGaze</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetGaze   (lot 26, G_SUIVI_DEMANDES P3-5 : les pets regardent le joueur proche)
 -- Hôte Roblox de ReplicatedStorage/PetGaze (pur, testé) : UNE seule boucle à Config.PET_GAZE.hz (<= 10 Hz) qui choisit les pets qui regardent le joueur
 -- local (pets de la base, balise Bob ; suiveurs À L'ARRÊT, balise Follower) dans un rayon de ~25 studs, les plus proches d'abord, au plus 12 (6 sur
 -- mobile ou qualité basse), et pose sur eux l'attribut LOCAL « GazeAt » (position du joueur). Le lacet lissé est appliqué par les boucles qui déplacent
@@ -63061,7 +63782,7 @@ task.spawn(function()
 		task.wait(director.cfg.dt)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX123"><Properties><string name="Name">ProtectionsUi</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/ProtectionsUi (LOT 22 : boutique des protections de la base)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX125"><Properties><string name="Name">ProtectionsUi</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/ProtectionsUi (LOT 22 : boutique des protections de la base)
 -- Ouverture : menu de la base (ligne « Protections de la base » de Client.client.lua, via l'événement local ReplicatedStorage.OpenProtections) ou invite locale
 -- « Protections » sur le comptoir de sécurité du marché (tag ProtShop ; REFONTE V3, le panneau de la base n'est plus qu'un état). AFFICHAGE SEULEMENT : l'état vient des attributs du joueur publiés
 -- par le serveur (Defense.view) ; chaque bouton envoie une intention (protBuy, protRobux, protRepair) que le serveur revalide entièrement.
@@ -63440,7 +64161,7 @@ for _, p in ipairs(CollectionService:GetTagged("ProtShop")) do
 	watchSign(p)
 end
 CollectionService:GetInstanceAddedSignal("ProtShop"):Connect(watchSign)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX124"><Properties><string name="Name">ArenaEntry</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/ArenaEntry
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX126"><Properties><string name="Name">ArenaEntry</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/ArenaEntry
 -- Retour Studio (refonte v3, « soucis au niveau de l'entrée de l'arène ») : le colisée Blender est posé sans collision ni requête (Assets.place) :
 -- la caméra de Roblox ne s'y accroche donc pas et pouvait se retrouver DANS ses murs (écran rempli de blanc). Ici, côté client seulement :
 --   * quand la caméra est dans l'entrée ou dans l'épaisseur des murs (Shared/ArenaGate.cameraFade, pur et testé), le colisée est estompé
@@ -63526,7 +64247,7 @@ if A then
 		end
 	end)
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX125"><Properties><string name="Name">RevealFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/RevealFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX127"><Properties><string name="Name">RevealFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/RevealFx
 -- Effet de révélation d'un œuf, 100 % dessiné par le code (Frames, UIGradient, UIStroke, UICorner, TweenService) : étoile lumineuse centrale
 -- colorée selon la rareté, halo, rayons qui tournent, anneaux qui s'étendent, étincelles, libellé « ŒUF SECRET ». Aucun asset externe.
 -- Le style (nombre de rayons, d'anneaux, de particules) vient de Reveal.style : l'option mobile le réduit. Aucune erreur ne sort d'ici.
@@ -63641,7 +64362,7 @@ function RevealFx.play(parent, style, center)
 end
 
 return RevealFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX126"><Properties><string name="Name">SlotFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/SlotFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX128"><Properties><string name="Name">SlotFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/SlotFx
 -- Écran de tirage « machine à sous » (rareté / taille / mutation) avant la révélation d'un œuf : 3 colonnes qui défilent comme des rouleaux, ralentissent et
 -- s'arrêtent une à une (secousse et étincelles à chaque arrêt), bannière « SECRET ! » sur un tirage secret, phénix lumineux avec cercle runique dès le
 -- palier Légendaire. 100 % dessiné par le code ; le plan (positions, arrêts) vient de Reveal.slotPlan et le résultat affiché est TOUJOURS le tirage réel.
@@ -63830,7 +64551,7 @@ function SlotFx.play(parent, plan, cell, opts)
 end
 
 return SlotFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX127"><Properties><string name="Name">BattleUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX129"><Properties><string name="Name">BattleUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleUi
 -- Arène des pets (PvE) : écran d'équipe (3 pets de la collection, type affiché), choix de l'étage de la tour, écran de combat (barres de PV, icônes de type,
 -- flèche d'avantage, journal court, minuteur de tour), écran de résultat avec récompenses. 100 % code. Le client N'ENVOIE QU'UNE INTENTION par tour
 -- (« attack », « skill », « swapN ») : tout le résultat vient du serveur (événements rejoués ici). Aucune erreur ne sort d'ici.
@@ -65135,7 +65856,7 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 end
 
 return BattleUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX128"><Properties><string name="Name">BattleIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleIntro   (lot 10, B.4)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX130"><Properties><string name="Name">BattleIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleIntro   (lot 10, B.4)
 -- Intro de combat, 3 s au maximum, passable (tap après 1 s) : deux bandeaux glissent depuis les bords (joueur à gauche, adversaire à droite) avec portrait, nom, ligue,
 -- trophées, ratio « 124 V / 37 D (77 %) » et 3 vignettes de pets (type + compteur de rareté) ; « VS » qui frappe (échelle 2 -> 1, secousse 0,3 s, son « fanfare » à 0,5) ;
 -- flèche d'avantage de type ; décompte 3-2-1 si demandé. 100 % code. Le plan vient de ReplicatedStorage/IntroPlan (pur). Rien ne s'exécute à l'import, aucun require.
@@ -65362,7 +66083,7 @@ function BattleIntro.play(parent, plan, opts)
 end
 
 return BattleIntro
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX129"><Properties><string name="Name">BattleScene</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleScene   (refonte de la présentation du combat, vue face à face)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX131"><Properties><string name="Name">BattleScene</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleScene   (refonte de la présentation du combat, vue face à face)
 -- Construit l'écran de combat : une scène 3D dans un ViewportFrame (fond de ciel, sol de sable ou d'herbe, décor en arc, deux socles circulaires lumineux, une créature
 -- par camp : copie du modèle Blender du pet publiée par le serveur dans ReplicatedStorage.PetModels si elle tient dans le budget, sinon créature procédurale ;
 -- caméra fixe en léger angle), la carte de l'adversaire (haut à droite : nom, niveau, barre de PV verte, points d'état de l'équipe), la carte du
@@ -67015,7 +67736,7 @@ function BattleScene.create(o)
 end
 
 return BattleScene
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX130"><Properties><string name="Name">HatchFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HatchFx   (lot 10, B.3)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX132"><Properties><string name="Name">HatchFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HatchFx   (lot 10, B.3)
 -- Exécute le plan d'éclosion calculé par ReplicatedStorage/HatchPlan (10 animations, une par rareté). 100 % dessiné par le code : Frames, TextLabels, UICorner,
 -- UIGradient, UIStroke, TweenService, plus un ColorCorrectionEffect temporaire (teinte / désaturation) et le champ de vision de la caméra (zoom). Aucun asset.
 -- Tout est sous pcall ; durée <= 8 s ; l'œuf, la caméra et l'interface sont TOUJOURS restitués (fin normale, passage par un tap, erreur, ou chien de garde à durée + 0,6 s).
@@ -67775,7 +68496,7 @@ function HatchFx.play(parent, plan, opts)
 end
 
 return HatchFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX131"><Properties><string name="Name">Hatch3D</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/Hatch3D   (éclosion 3D)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX133"><Properties><string name="Name">Hatch3D</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/Hatch3D   (éclosion 3D)
 -- Scène d'éclosion 3D INDÉPENDANTE du monde : un ViewportFrame plein écran (sa propre caméra, son propre éclairage Ambient / LightColor / LightDirection),
 -- un socle 3D, un fond en dégradé aux couleurs de la rareté. Rien n'est posé dans workspace : ni brouillard, ni streaming, ni décor ne peuvent la gêner.
 -- Déroulé et nombres : ReplicatedStorage/Shared/Hatch3DPlan (pur, testé) ; animation du pet : ReplicatedStorage/Shared/PetAnim (Hatch puis Happy).
@@ -68741,7 +69462,7 @@ function Hatch3D.new(deps)
 end
 
 return Hatch3D
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX132"><Properties><string name="Name">PetAnimWorld</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetAnimWorld   (éclosion 3D + animations)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX134"><Properties><string name="Name">PetAnimWorld</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetAnimWorld   (éclosion 3D + animations)
 -- Anime PAR PIÈCE les pets Blender posés dans le monde (tag « Bob », hors pets procéduraux « PetFace » qui ont déjà leur visage animé) avec
 -- ReplicatedStorage/Shared/PetAnim en mode « cframe » : les pièces ancrées par le serveur sont déplacées localement (racine.CFrame * repos * pose),
 -- rien n'est répliqué, aucun coût réseau. État par pet : PetAnim.worldState (Hatch puis Happy juste après l'éclosion, Walk s'il se déplace, Sleep la nuit,
@@ -68893,7 +69614,7 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX133"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TypeFx   (lot 10, B.6)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX135"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TypeFx   (lot 10, B.6)
 -- Effets d'attaque par type (Feu, Eau, Plante, Glace, Foudre, Terre, Ciel, Ombre, Lumière) pour l'écran de combat : attaque de base (0,5 s) et spécial (1,2 s, cercle runique sous
 -- l'attaquant + secousse 0,4 s), plus le texte d'efficacité flottant. 100 % dessiné par le code (Frames, TextLabels, UICorner, UIGradient, UIStroke, TweenService), aucun asset.
 -- Les DONNÉES viennent de ReplicatedStorage/TypeFx (table DATA, exposée plus tard comme Config.TYPE_FX) et sont PASSÉES en paramètre : ce module n'a aucun require et
@@ -69295,7 +70016,7 @@ function TypeFx.floatText(parent, text, rgb, x, y)
 end
 
 return TypeFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX134"><Properties><string name="Name">BaseUpgradeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayer/StarterPlayerScripts/BaseUpgradeFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX136"><Properties><string name="Name">BaseUpgradeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayer/StarterPlayerScripts/BaseUpgradeFx
 -- Montée de niveau de la maison (REFONTE lot 5, D.4), côté client : échafaudage de bois (Parts temporaires locales), nuage de poussière + onde (VfxKit),
 -- l'ancienne maison s'enfonce, la nouvelle monte avec squash & stretch. Le calendrier vient du module pur Upgrade (4,5 s) ; la bannière, la fanfare et les
 -- confettis viennent de la notification serveur « levelup » (au début de la fête). Le serveur garde la nouvelle maison sous le sol puis la remet en place
@@ -69578,7 +70299,7 @@ function BaseUpgradeFx.start(env)
 end
 
 return BaseUpgradeFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX135"><Properties><string name="Name">HenUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HenUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX137"><Properties><string name="Name">HenUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HenUi
 -- REFONTE lot 6 : interface de l'énigme de la Mère Poule. Tout est local au joueur et sous pcall ; le serveur reste autoritaire (le client n'envoie que
 -- des intentions : « henGo », « henExplain », « henHint », « henReplay »).
 --  - bulle de dialogue en bas (texte écrit à Config.HEN.bubbleCps caractères/s, « Suivant », boutons selon le contexte, passable) ;
@@ -69807,6 +70528,7 @@ function HenUi.start(ctx)
 				h.Name = "HenGlow"
 				h.FillTransparency = 0.25
 				h.OutlineTransparency = 0
+				h.DepthMode = Enum.HighlightDepthMode.Occluded -- retour Studio du 2026-12-16 : plus de silhouettes pleines vues à travers le décor
 				h.Parent = st
 				highlights[idx] = h
 			end
@@ -70052,7 +70774,7 @@ function HenUi.start(ctx)
 end
 
 return HenUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX136"><Properties><string name="Name">EvolveUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/EvolveUi   (écran « ✨ Évoluer » des pets)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX138"><Properties><string name="Name">EvolveUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/EvolveUi   (écran « ✨ Évoluer » des pets)
 -- Construit l'écran d'évolution : bouton ✨ à droite, panneau avec la liste des pets de la base (prêt / doublons manquants / interdit / forme 2), détail du pet choisi
 -- (gains de revenu et de force, les 3 doublons que le SERVEUR sacrifiera), confirmation en DEUX appuis (« Évoluer » puis « Confirmer », la 2e étape expire en 4 s),
 -- retour visuel de 1 s au plus. TOUTE la logique (états, textes, disposition) vient du module pur EvolveLayout (testé) ; ici : uniquement des instances.
@@ -70474,7 +71196,7 @@ function EvolveUi.start(ctx)
 end
 
 return EvolveUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX137"><Properties><string name="Name">TradeUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TradeUi   (lot 21 : échanges entre joueurs)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX139"><Properties><string name="Name">TradeUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TradeUi   (lot 21 : échanges entre joueurs)
 -- Interface client des échanges : liste des joueurs proches (bouton du menu Plus), invitation reçue (Accepter / Refuser), fenêtre à deux côtés « Ton offre » /
 -- « Son offre » avec ton inventaire (touche un pet ou un œuf pour l'ajouter ou le retirer), pièces facultatives, bouton Confirmer bloqué quelques secondes après
 -- chaque modification (anti « bait and switch »), état « Prêt » des deux côtés. Icônes PNG (IconKeys) ; sans icône publiée : pastille de couleur de rareté
@@ -70982,7 +71704,7 @@ function TradeUi.start(ctx)
 end
 
 return TradeUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX138"><Properties><string name="Name">ActivitiesUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/ActivitiesUi   (LOT 23 : panneau « Activités », barre du boss, carte au trésor)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX140"><Properties><string name="Name">ActivitiesUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/ActivitiesUi   (LOT 23 : panneau « Activités », barre du boss, carte au trésor)
 -- AFFICHAGE SEULEMENT : le serveur (ServerScriptService/Activities) envoie un instantané par le remote « Act » ; ici on le montre et on n'envoie que
 -- l'action « act » ({ k = "hit" | "inc" | "dig" | "snap" }), que le serveur revalide entièrement (phase, distance, délai, plafonds).
 -- Carte au trésor : UNE ligne d'objectif (haut de l'écran) + un marqueur doré LOCAL sur la zone ; quand le serveur envoie `dig` (joueur tout près),
@@ -71422,7 +72144,7 @@ function ActivitiesUi.start(o)
 end
 
 return ActivitiesUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX139"><Properties><string name="Name">CalendarUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CalendarUi (retour Studio du propriétaire : « le calendrier n'est pas du tout visuel ; il faudrait les œufs qu'on peut avoir »).
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX141"><Properties><string name="Name">CalendarUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CalendarUi (retour Studio du propriétaire : « le calendrier n'est pas du tout visuel ; il faudrait les œufs qu'on peut avoir »).
 -- AFFICHAGE SEULEMENT de l'onglet Bonus > Calendrier, à partir du modèle pur ReplicatedStorage/CalendarView (aucune règle ici) :
 --   1. en-tête : série (jauge), jour du cycle, compte à rebours avant le prochain jour (mis à jour par Client, étiquette « CalCountdown ») ;
 --   2. « Grand prix » : le prochain palier (jour 3 Légendaire, puis 7, 10, 14...) avec son œuf dessiné et les pets qu'il peut donner ; objectif du jour 30 ;
@@ -71852,7 +72574,7 @@ function CalendarUi.render(ctx, m, events, daily)
 end
 
 return CalendarUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX140"><Properties><string name="Name">CalendarOpenFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CalendarOpenFx (2026-12-16) : courte animation d'OUVERTURE D'ŒUF quand un jour du calendrier est récupéré.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX142"><Properties><string name="Name">CalendarOpenFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CalendarOpenFx (2026-12-16) : courte animation d'OUVERTURE D'ŒUF quand un jour du calendrier est récupéré.
 -- CLIENT SEULEMENT, purement visuelle : déclenchée quand l'état du calendrier envoyé par le SERVEUR passe un jour à « c » (réclamé) ; la récompense elle-même
 -- reste décidée et versée par le serveur (action calClaim, inchangée). Aucun asset externe : œuf dessiné (deux moitiés de coquille aux couleurs de la rareté),
 -- éclats et halo en Frames, texte. Durée ~1,9 s ; un appui la ferme. Une seule à la fois (une nouvelle annule la précédente) ; annulée proprement (tweens
@@ -72074,7 +72796,7 @@ function CalendarOpenFx.play(ctx, cap)
 end
 
 return CalendarOpenFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX141"><Properties><string name="Name">CoinIcon</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CoinIcon
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX143"><Properties><string name="Name">CoinIcon</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CoinIcon
 -- Icônes de richesse dessinées par le code (Frames, UICorner, UIStroke, UIGradient) : 1 pièce, petite pile, grosse pile, coffre.
 -- Aucune image ni identifiant. Retourne le conteneur ; aucune erreur ne sort d'ici (pcall) : nil si la construction échoue.
 local CoinIcon = {}

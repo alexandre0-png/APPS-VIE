@@ -14,6 +14,19 @@
 | Les mêmes tests avec Lune | `lune run roblox/tests/run.luau` | Exécuté par l'autre environnement (454 réussis à l'époque, selon son rapport ; non relancé avec les nouveaux tests) ; non exécutable ici. |
 | Playtest Roblox Studio (2 joueurs) | voir `publication/LISTING.md` §5 | **Non fait.** Tout ce qui touche au rendu, au réseau, aux DataStore et aux achats n'a été que relu. |
 
+## Passe « menus v4 : vitesse retirée, écusson de monnaie, menus stylisés, bugs du retour Studio » (2026-12-16)
+
+Exécuté (commande lancée, résultat observé) :
+- `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : premier passage : 2 problèmes (« CurrencyBadge.lua / UiGuard.client.lua absent de ChipeOeufs.rbxlx ») : les deux nouveaux scripts n'étaient pas déclarés dans `build_place.py` (Client aurait attendu CurrencyBadge sans fin). Ajoutés, test permanent ajouté (chaque script client doit être déclaré), reconstruit, relancé : « ✅ Aucun problème détecté » (7 min 51 s, tests compris).
+- Suites lancées seules (lupa) après les changements : menus_v4 (30, nouveau), uistyle (45), ui_adaptatif (47), retour_studio (37), sellers (71), refonte_ui (56), lot26 (73), tour (60), lot16 (64), lot18 (49), lot19 (57), lot20 (73), lot27 (26), garde_echelle (75), calendrier_visuel (52), carte (47), evolveui (90), onboarding (75), protections (58), retention (39), agenda (43), battlelayout (151), battlestates (101), bestiaire_v2 (35), mobs (72), modeles (139), vague1 (46) : 0 échec. Avant correction : 2 échecs ui_adaptatif (objectif sur la colonne de l'œuf porté et notifications vers le centre sur téléphone en paysage), 1 retour_studio (ancienne pièce), 1 sellers (4 -> 3 lignes) : corrigés.
+- Mutants faits à la main sur `menus_v4` : ancien préfixe d'infobulle « pieces », « +N/s » qui recouvre la valeur de 2 px, objectif remonté de 20 px, CurrencyBadge retiré de `build_place.py` : 1 échec signalé chacun, fichiers restaurés.
+- `stylua --check` (2.7.0) : OK sur `CurrencyBadge.lua`, `UiGuard.client.lua`, `tests/menus_v4.luau` (formatés). Les fichiers existants touchés (Client, UiStyle, Layout…) avaient déjà des écarts de format : pas reformatés en entier (diff ciblé, autres agents en parallèle).
+- `rojo build default.project.json` : OK.
+
+Non exécuté : selene (« failed to collect roblox standard library: error when getting API dump », réseau) ; Lune (les tests passent par lupa) ; rendu réel des dégradés, des hexagones tournés, des infobulles et des panneaux 3D (Studio requis).
+
+À tester dans Studio : voir `A_FAIRE_UTILISATEUR.md`, section « 0duovicies ».
+
 ## Passe « rétention : Divins d'événement, défi du jour, ouverture d'œuf, mesures » (2026-12-16)
 
 Exécuté (commande lancée, résultat observé) :

@@ -380,7 +380,16 @@ local hubState = {
 	returning = nil, -- instant du clic « HUB » tant que le bateau n'est pas pret (indicateur de retour)
 	runs = 0, -- courses lancees pendant la session (aide des commandes aux premieres seulement)
 	panelMode = nil, -- "missions" | "map" | nil (ecrans MissionsUI / MapUI)
+	-- anti-rebond des demandes au serveur (retour v103 « les boutons bugent », IMPL-BOUTONS) : JOUER, REJOUER, BOSS,
+	-- Jouer des panneaux, coffre gratuit ; un double clic n'envoie qu'une demande (le serveur reste seul juge)
+	guard = require(WildRush:WaitForChild("ButtonGuard")).new(),
 }
+-- Demande de depart directe (panneaux, REJOUER) : une seule par fenetre ButtonGuard.WINDOW.Run.
+function hubState.requestRun(mode)
+	if hubState.guard:try("Run") then
+		RunRemote:FireServer(mode)
+	end
+end
 -- Scene du zoo hors course (HubZoo) : cavalier cache, animaux qui se promenent, fondu vers la course, diagnostic [HubDiag].
 hubState.zoo = (function()
 	local ok, module = pcall(function()
@@ -693,7 +702,7 @@ end, {
 	end,
 	onPlay = function() -- bouton Jouer de l'ecran d'habitat : meme demande que JOUER au bateau
 		hubState.closePanels()
-		RunRemote:FireServer()
+		hubState.requestRun(nil)
 	end,
 })
 -- CALENDRIER DE RETOUR : panneau dedie (vue ZooView.Return du serveur), n'envoie que { action = "returnClaim", day }
@@ -703,6 +712,9 @@ local calendarUI = require(Scripts:WaitForChild("CalendarUI")).new(gui, {
 	end,
 	onClose = function()
 		hubState.closePanels()
+	end,
+	toast = function(msg) -- refus explique localement (jour deja pris, futur, pas de reponse) : jamais de silence
+		toast.Show(msg, 2.5)
 	end,
 })
 local hubPanel = HubPanel.new(gui, {
@@ -719,7 +731,7 @@ local albumUI = require(Scripts:WaitForChild("AlbumUI")).new(gui, {
 		hubState.closePanels()
 	end,
 })
--- Ecrans dedies (modules MapUI et MissionsUI) : la carte (trajet jaune, checklist) et le bloc-notes des missions.
+-- Ecrans dedies (modules MapUI et MissionsUI) : la carte visuelle des 5 iles (fiche par ile) et le bloc-notes des missions.
 local mapUI = MapUI.new(gui, {
 	formatObjective = QuestModel.formatObjective,
 	onClose = function()
@@ -727,7 +739,7 @@ local mapUI = MapUI.new(gui, {
 	end,
 	onPlay = function()
 		hubState.closePanels()
-		RunRemote:FireServer()
+		hubState.requestRun(nil)
 	end,
 })
 local missionsUI = MissionsUI.new(gui, {
@@ -925,6 +937,54 @@ for _, ui in ipairs({ zooUI, shopUI }) do
 		hubState.sync()
 	end
 end
+-- ENCLOS CLIQUABLES (D1/D2, IMPL-ENCLOS-CLIC) : clic, toucher ou manette sur un enclos du bateau -> ecran « Habitat des
+-- X » de ZooUI (enclos verrouille / libre : carte simple) ; etiquettes NOUVEAU des variantes pas encore vues. Aucun
+-- reseau ; rien quand l'interface est touchee ou qu'un panneau est ouvert (JOUER visible = bateau selectionnable).
+hubState.pens = (function()
+	local ok, module = pcall(function()
+		local uis = game:GetService("UserInputService")
+		return require(Scripts:WaitForChild("PenSelect", 10)).start({
+			player = player,
+			gui = gui,
+			UserInputService = uis,
+			RunService = RunService,
+			inHub = function()
+				return hubMode and not inRun
+			end,
+			canPick = function()
+				return hubMode and not inRun and playButton.Visible
+			end,
+			isPanelOpen = function()
+				return zooUI:IsOpen()
+			end,
+			open = function(info)
+				hubState.closePanels()
+				zooUI:OpenPen(info)
+				hubState.sync()
+			end,
+			getVariants = function()
+				return lastProgress and lastProgress.Variants or {}
+			end,
+			guiAt = function(x, y)
+				local pg = player:FindFirstChildOfClass("PlayerGui")
+				return pg and pg:GetGuiObjectsAtPosition(x, y) or {}
+			end,
+			isMouse = function()
+				local okT, t = pcall(function()
+					return uis:GetLastInputType()
+				end)
+				return not okT or t == Enum.UserInputType.MouseMovement or t == Enum.UserInputType.MouseButton1
+			end,
+			sync = function()
+				hubState.sync()
+			end,
+		})
+	end)
+	if not ok then
+		warn("[WildRush] PenSelect indisponible : " .. tostring(module))
+	end
+	return ok and module or nil
+end)()
 -- MANETTE (audit G2) : selection posee sur le bouton principal de l'ecran (JOUER, REJOUER, seconde chance, panneau) ;
 -- A active, B ferme le panneau ou refuse le revive ; rien quand le dernier type d'entree n'est pas une manette.
 hubState.padNav = (function()
@@ -938,30 +998,32 @@ hubState.padNav = (function()
 			UserInputService = game:GetService("UserInputService"),
 			resolve = function()
 				if pauseUI.State == "paused" and pauseUI.Resume.Visible then
-					return "pause", pauseUI.Resume -- pause solo : A sur REPRENDRE (sinon la manette restait bloquee)
+					return "pause", pauseUI.Resume, pauseUI.Veil -- pause solo : A sur REPRENDRE (sinon la manette restait bloquee)
 				elseif hubState.guide and hubState.guide:IsOpen() and hubState.guide.next then
-					return "guide", hubState.guide.next -- accueil des menus : A = Suivant, B = Passer
+					return "guide", hubState.guide.next, hubState.guide.card -- accueil des menus : A = Suivant, B = Passer
 				elseif reviveUI:IsVisible() then
 					local main = (reviveUI.coins.Visible and reviveUI.coins)
 						or (reviveUI.buy.Visible and reviveUI.buy)
 						or reviveUI.skip
-					return "revive", main
+					return "revive", main, reviveUI.frame
 				elseif endScreenUI and endScreenUI:IsVisible() then
-					return "end", endScreenUI.retry
+					return "end", endScreenUI.retry, endScreenUI.frame
 				elseif zooUI:IsOpen() then
-					return "zoo", PadNavM.pickButton(zooUI.root)
+					return "zoo", PadNavM.pickButton(zooUI.root), zooUI.root
 				elseif shopUI:IsOpen() then
-					return "shop", PadNavM.pickButton(shopUI.root)
+					return "shop", PadNavM.pickButton(shopUI.root), shopUI.root
 				elseif albumUI:IsOpen() then
-					return "album", PadNavM.pickButton(albumUI.root)
+					return "album", PadNavM.pickButton(albumUI.root), albumUI.root
 				elseif calendarUI:IsOpen() then
-					return "calendar", calendarUI.claim
+					return "calendar", calendarUI.claim, calendarUI.root
 				elseif hubState.panelMode == "missions" then
-					return "missions", PadNavM.pickButton(missionsUI.pad)
+					return "missions", PadNavM.pickButton(missionsUI.pad), missionsUI.pad
 				elseif mapUI:IsOpen() then
-					return "map", PadNavM.pickButton(mapUI.screen)
+					return mapUI:PadContext(), mapUI:PadTarget(), mapUI.screen -- carte : l'ile actuelle (cycle des iles) ; fiche : Y aller
 				elseif hubPanel:IsOpen() then
-					return "panel", PadNavM.pickButton(hubPanel.panel)
+					return "panel", PadNavM.pickButton(hubPanel.panel), hubPanel.panel
+				elseif hubState.pens and hubState.pens:PadTarget() then
+					return "pens", hubState.pens:PadTarget() -- enclos choisi aux gachettes : A ouvre, B rend JOUER
 				elseif hubMode and not inRun and playButton.Visible then
 					return "hub", playButton
 				end
@@ -976,6 +1038,11 @@ hubState.padNav = (function()
 					return true
 				elseif context == "guide" then
 					return false -- B passe la carte du guide (gestionnaire Echap / B ci-dessous)
+				elseif context == "pens" then
+					hubState.pens:ClearPad()
+				elseif context == "mapsheet" then
+					mapUI:CloseSheet() -- B ferme d'abord la fiche d'ile, puis (second appui) la carte
+					return true
 				elseif context ~= "hub" and context ~= "end" then
 					hubState.closePanels()
 					return true
@@ -997,6 +1064,8 @@ pcall(function()
 		local isBack = input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB
 		if isBack and hubState.guide and hubState.guide:IsOpen() then
 			hubState.guide:_advance("skip") -- carte du guide ouverte : Echap / B la passent
+		elseif input.KeyCode == Enum.KeyCode.Escape and mapUI:SheetOpen() then
+			mapUI:CloseSheet() -- fiche d'ile ouverte : Echap la ferme, la carte reste
 		elseif input.KeyCode == Enum.KeyCode.Escape and hubState.anyPanel() then
 			hubState.closePanels()
 		end
@@ -1022,7 +1091,7 @@ endScreenUI = EndScreenUI.new(gui, {
 		return zooEnabled
 	end,
 	onRetry = function()
-		RunRemote:FireServer()
+		hubState.requestRun(nil) -- REJOUER : l'ecran reste affiche jusqu'au depart, un double clic n'envoie qu'une demande
 	end,
 	onHub = function()
 		-- jamais d'ecran vide : indicateur « RETOUR AU ZOO… » jusqu'a l'evenement Hub (8 s au plus, puis l'ecran revient)
@@ -1081,6 +1150,9 @@ hubButtons.Calendar.Activated:Connect(function()
 end)
 -- COFFRE GRATUIT (Retention) : seule l'intention part ; montant, minuteur et verrous sont decides par le serveur
 hubMenu.chest.Activated:Connect(function()
+	if not hubState.guard:try("Chest") then
+		return -- double clic : une seule demande
+	end
 	Remotes:WaitForChild("ZooAction"):FireServer({ action = "freeChest" })
 end)
 bossButton.Activated:Connect(function()
@@ -1125,6 +1197,9 @@ hubState.launch = (function()
 	return ok and module or nil
 end)()
 function hubState.launchRun(mode)
+	if not hubState.guard:try("Run") then
+		return -- double clic sur JOUER / BOSS : la premiere demande (ou le canon) est deja partie
+	end
 	if hubMode and not inRun and hubState.launch then
 		local ok, played = pcall(hubState.launch.play, mode)
 		if ok and played then
@@ -1524,7 +1599,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		lastProgress = data
 		-- especes deja capturees : plus de « NOUVEAU » au-dessus de leurs animaux sauvages (v98 S9, local, sans reseau)
 		pcall(function()
-			require(Scripts:WaitForChild("NewBadge")).setOwned(data.Discovered)
+			require(Scripts:WaitForChild("NewBadge")).setOwned(data.Discovered, data.Variants)
 		end)
 		hubState.mount.update()
 		setCoins(data.Coins)
@@ -1561,11 +1636,12 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		zooUI:OnView(data)
 		calendarUI:OnView(data)
 	elseif action == "ZooResult" then
-		zooUI:OnResult(data)
+		-- calendrier d'abord (U2) : une erreur de l'ecran du zoo ne doit jamais avaler le message de la reclamation
 		local calendarMsg = calendarUI:OnResult(data)
 		if calendarMsg then
 			toast.Show(calendarMsg, 2.5)
 		end
+		pcall(zooUI.OnResult, zooUI, data)
 	elseif action == "MissionsDone" then
 		playSound("Mission")
 		hubMenu:MarkMissions() -- pastille sur MISSIONS au lieu d'un bandeau en course
@@ -1741,7 +1817,11 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		landing("mount", typeof(data.Pos) == "Vector3" and data.Pos - Vector3.new(0, 2, 0) or nil)
 		setCoins(data.Coins)
 		anger.Set(0)
-		tameRing:Start(data)
+		-- retours v103 : cercle dessine seulement pour une nouveaute (le serveur envoie New ; repli : collection connue)
+		local okOwned, owned = pcall(function()
+			return require(Scripts:WaitForChild("NewBadge")).owned()
+		end)
+		tameRing:Start(data, okOwned and owned or nil)
 	elseif action == "TameCancel" then
 		tameRing:Cancel()
 	elseif action == "AngerWarn" then
@@ -1752,7 +1832,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		tameRing:Complete()
 		setCoins(data.Coins)
 		pcall(function()
-			require(Scripts:WaitForChild("NewBadge")).markOwned(data.Animal) -- plus de « NOUVEAU » sur cette espece
+			require(Scripts:WaitForChild("NewBadge")).markOwned(data.Animal, data.VariantId) -- ni NOUVEAU ni variante
 		end)
 		if RaceFX.shouldAnnounce(data) then
 			playSound("Capture")

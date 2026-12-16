@@ -55,8 +55,8 @@ return function(env)
 
 	suite("UI adaptative : sobriété au départ (rail dévoilé par étapes)")
 	check("état pas encore reçu : sobre (étape 1)", U.revealStage(nil) == 1 and U.revealStage({ known = false }) == 1)
-	check("premier lancement (étape 1 du tutoriel, 0 éclosion) : seul « Plus » sur le rail, pas de vitesse", U.revealStage({ onb = 1, hatched = 0, played = 30 }) == 1 and railCount(1) == 1 and U.revealVisible("more", 1) and not U.revealVisible("speed", 1) and not U.revealVisible("shop", 1))
-	check("après la première éclosion : Boutique, Pets, Missions et vitesse (4 boutons)", U.revealStage({ onb = 3, hatched = 1, played = 90 }) == 2 and U.revealStage({ onb = 4, hatched = 0 }) == 2 and railCount(2) == 4 and U.revealVisible("speed", 2))
+	check("premier lancement (étape 1 du tutoriel, 0 éclosion) : seul « Plus » sur le rail", U.revealStage({ onb = 1, hatched = 0, played = 30 }) == 1 and railCount(1) == 1 and U.revealVisible("more", 1) and not U.revealVisible("shop", 1))
+	check("après la première éclosion : Boutique, Pets, Missions (4 boutons) ; plus aucun compteur de vitesse à dévoiler (retour Studio du 2026-12-16)", U.revealStage({ onb = 3, hatched = 1, played = 90 }) == 2 and U.revealStage({ onb = 4, hatched = 0 }) == 2 and railCount(2) == 4 and not U.revealVisible("speed", 2) and not U.revealVisible("speed", 3))
 	check("étape « combat » du tutoriel : Combat et Robux arrivent (6 boutons, règle des 6 au plus respectée)", U.revealStage({ onb = 5, hatched = 1 }) == 3 and railCount(3) == 6 and railCount(3) <= U.RAIL_MAX)
 	check("tutoriel fini / passé / profil existant (onb absent) : tout visible tout de suite", U.revealStage({ onb = nil, hatched = 0 }) == 3)
 	check("jamais coincé : 10 min de session ou joueur qui rejoue le tutoriel avec 5 éclosions -> tout visible", U.revealStage({ onb = 1, hatched = 0, played = 600 }) == 3 and U.revealStage({ onb = 1, hatched = 5, played = 1 }) == 3)
@@ -64,7 +64,7 @@ return function(env)
 	T.nw = U.revealNew(1, 2)
 	check("UNE notification par dévoilement : « Boutique, Pets, Missions » (ordre du rail) ; rien quand on recule ou au premier état", #T.nw == 3 and T.nw[1] == "Boutique" and T.nw[2] == "Pets" and T.nw[3] == "Missions" and #U.revealNew(3, 1) == 0 and #U.revealNew(nil, 3) == 0)
 	T.cli = fs.readFile("roblox/src/StarterPlayerScripts/Client.client.lua")
-	check("Client : dévoilement branché (boutons, vitesse, rail recalculé, notification par la file unique)", has(T.cli, "L10.UiStyle.revealStage({ known = st ~= nil") and has(T.cli, "b.Visible = show") and has(T.cli, 'speedFrame.Visible = L10.UiStyle.revealVisible("speed", stage)') and has(T.cli, 'toast("Nouveau dans le menu : "'))
+	check("Client : dévoilement branché (boutons, rail recalculé, notification par la file unique), plus de compteur de vitesse", has(T.cli, "L10.UiStyle.revealStage({ known = st ~= nil") and has(T.cli, "b.Visible = show") and not has(T.cli, "speedFrame") and has(T.cli, 'toast("Nouveau dans le menu : "'))
 	T.onb = luau.load(fs.readFile("roblox/src/ReplicatedStorage/Onboarding.lua"), { debugName = "Onboarding" })()
 	check("tutoriel : l'étape « combat » ne dit plus « à droite » (le rail est en bas sur téléphone en paysage), consigne <= 52 caractères", not has(T.onb.STEPS[5].text, "droite") and U.len(T.onb.STEPS[5].text) <= T.onb.TEXT_MAX and U.REVEAL.combatStep == 5 and T.onb.STEPS[5].id == "arena")
 
@@ -145,11 +145,8 @@ return function(env)
 					T.fail[#T.fail + 1] = tag .. " : rail ou bande du haut > 25 % de la hauteur"
 				end
 			end
-			-- surface persistante : pièces, vitesse (étape >= 2), objectif + Passer (tutoriel), rail, porte (hors protection débutant, étape 3)
+			-- surface persistante : pièces, objectif + Passer (tutoriel), rail, porte (hors protection débutant, étape 3) ; plus de compteur de vitesse
 			local A = area(r.pillCoins) + area(r.objective) + area(r.nav)
-			if stage >= 2 then
-				A = A + area(r.pillSpeed)
-			end
 			if stage == 1 then
 				A = A + area(ex.skip)
 			else
@@ -526,7 +523,7 @@ return function(env)
 	for _, v in ipairs(T.VP) do
 		local gw, gh, cut = gui(v)
 		local rOld, sOld, dwO, dhO = Layout.rects(gw, gh, 6, Layout.topPad(cut))
-		local oldBase = area(rOld.pillCoins) + area(rOld.pillSpeed) + area(rOld.objective) + area(rOld.nav)
+		local oldBase = area(rOld.pillCoins) + 196 * 52 + area(rOld.objective) + area(rOld.nav) -- 196 x 52 : ancien compteur de vitesse (supprimé)
 		local oldA1, oldA3 = oldBase + 58 * 44, oldBase + area(Layout.tools(rOld))
 		-- anciens chevauchements (disposition historique sur la VRAIE zone de l'interface, avec Passer et la porte, et coins tactiles pour le tactile)
 		local olds = {}

@@ -5,6 +5,8 @@
 -- Pieces locales (jamais repliquees), sans collision ni requete ; aucune image a televerser.
 -- Retours v95 (R7) : le cercle se joue a CHAQUE atterrissage, espece nouvelle ou deja possedee (le serveur l'envoie dans
 -- tous les cas) ; il est plus epais, un peu au-dessus du sol (decor bas) et sa piste claire est visible des le depart.
+-- Retours v103 (remplace R7 v95 pour l'affichage) : le cercle n'est DESSINE que pour une nouveaute (Capture.showRing) ; pour
+-- un animal deja possede, la capture suit son cours en silence (etat garde pour Hold/Sync, aucun segment, aucun eclat).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Capture = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("Capture"))
@@ -50,9 +52,25 @@ function TameRing.new(deps)
 	return self
 end
 
-function TameRing:Start(data)
+-- owned (optionnel) : especes deja capturees (NewBadge.owned), repli de Capture.showRing.
+function TameRing:Start(data, owned)
 	local need = tonumber(data and (data.TameTime or data.Time)) or 3
-	self.active = { T0 = os.clock(), Need = math.max(need, 0.1), Boss = data and data.Boss == true }
+	self.active = {
+		T0 = os.clock(),
+		Need = math.max(need, 0.1),
+		Boss = data and data.Boss == true,
+		Silent = not Capture.showRing(data, owned), -- animal deja possede : minuterie sans affichage
+	}
+	if self.active.Silent then
+		for _, p in ipairs(self.parts) do
+			p.Transparency = 1
+		end
+	end
+end
+
+-- Cercle dessine en ce moment ? (tests, diagnostic)
+function TameRing:Visible(): boolean
+	return self.active ~= nil and not self.active.Silent
 end
 
 -- Progression imposee par le serveur (HUD) : recale l'horloge locale.
@@ -86,7 +104,11 @@ function TameRing:Cancel()
 end
 
 function TameRing:Complete()
+	local silent = self.active and self.active.Silent
 	self.active = nil
+	if silent then
+		return -- animal deja possede : ni cercle ni eclat
+	end
 	-- eclat : tout l'anneau vert vif, puis s'efface
 	for _, p in ipairs(self.parts) do
 		p.Color = Color3.fromRGB(120, 255, 120)
@@ -125,7 +147,7 @@ function TameRing:Update()
 		end
 		return
 	end
-	if not a then
+	if not a or a.Silent then
 		return
 	end
 	local anchor = self.deps.GetAnchor and self.deps.GetAnchor(a.Boss)

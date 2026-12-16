@@ -10,6 +10,7 @@ local Theme = require(WildRush:WaitForChild("Theme"))
 local ReviveView = require(WildRush:WaitForChild("ReviveView"))
 local Revive = require(WildRush:WaitForChild("Revive"))
 local HudText = require(WildRush:WaitForChild("HudText"))
+local ButtonGuard = require(WildRush:WaitForChild("ButtonGuard"))
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
 
 local ReviveUI = {}
@@ -84,6 +85,7 @@ end
 -- deps = { onBuy(productId), onCoins(), onSkip() }
 function ReviveUI.new(gui, deps)
 	local self = setmetatable({ deps = deps, token = 0, blurToken = 0, productId = nil }, ReviveUI)
+	self.guard = ButtonGuard.new() -- anti-rebond des deux offres (retour v103 : double clic = deux demandes)
 	self.gui = gui
 	local frame = Instance.new("Frame")
 	frame.Name = "ReviveOffer"
@@ -141,11 +143,14 @@ function ReviveUI.new(gui, deps)
 	self.blur = blur
 
 	self.buy.Activated:Connect(function()
-		if self.productId then
+		if self.productId and self.guard:try("Buy", ButtonGuard.WINDOW.Revive) then
 			deps.onBuy(self.productId)
 		end
 	end)
 	self.coins.Activated:Connect(function()
+		if not self.guard:try("Coins", ButtonGuard.WINDOW.Revive) then
+			return
+		end
 		deps.onCoins() -- demande seulement : le serveur controle et debite
 	end)
 	skip.Activated:Connect(function()
@@ -164,6 +169,7 @@ function ReviveUI:SetBackdrop(on)
 	local token = self.blurToken
 	local info = TweenInfo.new(on and 0.35 or 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	if on then
+		self.veil.Active = true
 		self.veil.Visible = true
 		self.blur.Enabled = true
 		TweenService:Create(self.veil, info, { BackgroundTransparency = 0.5 }):Play()
@@ -173,6 +179,9 @@ function ReviveUI:SetBackdrop(on)
 			Scale = 1,
 		}):Play()
 	else
+		-- retour v103 (IMPL-BOUTONS) : pendant le fondu de sortie (0,25 s), le voile presque transparent restait Active et
+		-- avalait les touches (saut perdu juste apres la seconde chance ou la croix) : il n'intercepte plus rien
+		self.veil.Active = false
 		TweenService:Create(self.veil, info, { BackgroundTransparency = 1 }):Play()
 		TweenService:Create(self.blur, info, { Size = 0 }):Play()
 		task.delay(0.25, function()
@@ -219,6 +228,9 @@ function ReviveUI:Feedback(message)
 end
 
 function ReviveUI:Show(info)
+	if not self.frame.Visible then
+		self.guard = ButtonGuard.new() -- nouvelle offre : aucun anti-rebond herite de la precedente
+	end
 	self:Layout()
 	self.productId = info.ProductId
 	local deadline = os.clock() + (info.Seconds or 10)

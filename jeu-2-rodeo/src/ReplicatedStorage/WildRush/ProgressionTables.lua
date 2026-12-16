@@ -424,21 +424,21 @@ local V2_OBJECTIVES = {
 			{ Kind = "RunDistance", Min = 300, Target = 1 },
 		},
 		{
-			{ Kind = "Explorations", Target = 5 },
+			{ Kind = "Explorations", Target = 7 },
 			{ Kind = "SpeciesDiscovered", Target = 4 },
 			{ Kind = "SpeciesCaptured", Target = 3 },
 			{ Kind = "RunDistance", Min = 500, Target = 1 },
 			{ Kind = "HabitatsAtLevel", Min = 2, Target = 1 },
 		},
 		{
-			{ Kind = "Explorations", Target = 12 },
+			{ Kind = "Explorations", Target = 18 },
 			{ Kind = "SpeciesDiscovered", Target = 6 },
 			{ Kind = "SpeciesCaptured", Target = 5 },
 			{ Kind = "RunDistinctAnimals", Min = 4, Target = 1 },
 			{ Kind = "RunDistance", Min = 1000, Target = 2 },
 		},
 		{
-			{ Kind = "Explorations", Target = 35 },
+			{ Kind = "Explorations", Target = 52 },
 			{ Kind = "SpeciesDiscovered", Target = 9 },
 			{ Kind = "SpeciesCaptured", Target = 8 },
 			{ Kind = "RunDistinctAnimals", Min = 5, Target = 1 },
@@ -448,7 +448,7 @@ local V2_OBJECTIVES = {
 			{ Kind = "HabitatsAtLevel", Min = 2, Target = 2 },
 		},
 		{
-			{ Kind = "Explorations", Target = 70 },
+			{ Kind = "Explorations", Target = 112 },
 			{ Kind = "SpeciesDiscovered", Target = 10 },
 			{ Kind = "SpeciesCaptured", Target = 9 },
 			{ Kind = "RunDistinctAnimals", Min = 6, Target = 1 },
@@ -460,14 +460,14 @@ local V2_OBJECTIVES = {
 	},
 	Jungle = {
 		{
-			{ Kind = "Explorations", Target = 18 },
+			{ Kind = "Explorations", Target = 20 },
 			{ Kind = "SpeciesDiscovered", Target = 4 },
 			{ Kind = "SpeciesCaptured", Target = 3 },
 			{ Kind = "RunDistinctAnimals", Min = 4, Target = 1 },
 			{ Kind = "CoinsEarned", Target = 2250 },
 		},
 		{
-			{ Kind = "Explorations", Target = 40 },
+			{ Kind = "Explorations", Target = 53 },
 			{ Kind = "SpeciesDiscovered", Target = 6 },
 			{ Kind = "SpeciesCaptured", Target = 5 },
 			{ Kind = "RunDistinctAnimals", Min = 5, Target = 1 },
@@ -476,7 +476,7 @@ local V2_OBJECTIVES = {
 			{ Kind = "HabitatsAtLevel", Min = 2, Target = 1 },
 		},
 		{
-			{ Kind = "Explorations", Target = 70 },
+			{ Kind = "Explorations", Target = 100 },
 			{ Kind = "SpeciesDiscovered", Target = 10 },
 			{ Kind = "SpeciesCaptured", Target = 7 },
 			{ Kind = "RunDistinctAnimals", Min = 6, Target = 1 },
@@ -485,7 +485,7 @@ local V2_OBJECTIVES = {
 			{ Kind = "RunSurvival", Min = 45, Target = 1 },
 		},
 		{
-			{ Kind = "Explorations", Target = 105 },
+			{ Kind = "Explorations", Target = 161 },
 			{ Kind = "SpeciesCaptured", Target = 9 },
 			{ Kind = "RunSwaps", Min = 7, Target = 10 },
 			{ Kind = "RunDistinctAnimals", Min = 7, Target = 1 },
@@ -496,7 +496,7 @@ local V2_OBJECTIVES = {
 			{ Kind = "HabitatsAtLevel", Min = 3, Target = 2 },
 		},
 		{
-			{ Kind = "Explorations", Target = 160 },
+			{ Kind = "Explorations", Target = 260 },
 			{ Kind = "SpeciesDiscovered", Target = 10 },
 			{ Kind = "SpeciesCaptured", Target = 10 },
 			{ Kind = "RunDistinctAnimals", Min = 8, Target = 1 },
@@ -509,13 +509,13 @@ local V2_OBJECTIVES = {
 	},
 	Glacier = {
 		{
-			{ Kind = "Explorations", Target = 18 },
+			{ Kind = "Explorations", Target = 20 },
 			{ Kind = "SpeciesDiscovered", Target = 4 },
 			{ Kind = "SpeciesCaptured", Target = 3 },
 			{ Kind = "CoinsEarned", Target = 4500 },
 		},
 		{
-			{ Kind = "Explorations", Target = 40 },
+			{ Kind = "Explorations", Target = 53 },
 			{ Kind = "SpeciesDiscovered", Target = 6 },
 			{ Kind = "SpeciesCaptured", Target = 5 },
 			{ Kind = "RunDistinctAnimals", Min = 5, Target = 1 },
@@ -524,7 +524,7 @@ local V2_OBJECTIVES = {
 			{ Kind = "HabitatsAtLevel", Min = 3, Target = 1 },
 		},
 		{
-			{ Kind = "Explorations", Target = 70 },
+			{ Kind = "Explorations", Target = 100 },
 			{ Kind = "SpeciesDiscovered", Target = 8 },
 			{ Kind = "SpeciesCaptured", Target = 6 },
 			{ Kind = "RunDistinctAnimals", Min = 6, Target = 1 },
@@ -533,7 +533,7 @@ local V2_OBJECTIVES = {
 			{ Kind = "CoinsEarned", Target = 27000 },
 		},
 		{
-			{ Kind = "Explorations", Target = 110 },
+			{ Kind = "Explorations", Target = 170 },
 			{ Kind = "SpeciesCaptured", Target = 8 },
 			{ Kind = "RunSwaps", Min = 7, Target = 10 },
 			{ Kind = "RunDistance", Min = 2000, Target = 10 },
@@ -542,7 +542,7 @@ local V2_OBJECTIVES = {
 			{ Kind = "HabitatsAtLevel", Min = 3, Target = 3 },
 		},
 		{
-			{ Kind = "Explorations", Target = 160 },
+			{ Kind = "Explorations", Target = 260 },
 			{ Kind = "SpeciesDiscovered", Target = 9 },
 			{ Kind = "SpeciesCaptured", Target = 8 },
 			{ Kind = "RunDistinctAnimals", Min = 7, Target = 1 },
@@ -554,13 +554,13 @@ local V2_OBJECTIVES = {
 	},
 	Polar = {
 		{
-			{ Kind = "Explorations", Target = 20 },
+			{ Kind = "Explorations", Target = 22 },
 			{ Kind = "SpeciesDiscovered", Target = 4 },
 			{ Kind = "SpeciesCaptured", Target = 4 },
 			{ Kind = "CoinsEarned", Target = 15000 },
 		},
 		{
-			{ Kind = "Explorations", Target = 50 },
+			{ Kind = "Explorations", Target = 67 },
 			{ Kind = "SpeciesDiscovered", Target = 7 },
 			{ Kind = "SpeciesCaptured", Target = 6 },
 			{ Kind = "RunDistinctAnimals", Min = 6, Target = 1 },
@@ -569,7 +569,7 @@ local V2_OBJECTIVES = {
 			{ Kind = "HabitatsAtLevel", Min = 3, Target = 2 },
 		},
 		{
-			{ Kind = "Explorations", Target = 85 },
+			{ Kind = "Explorations", Target = 121 },
 			{ Kind = "SpeciesDiscovered", Target = 9 },
 			{ Kind = "SpeciesCaptured", Target = 7 },
 			{ Kind = "RunDistinctAnimals", Min = 7, Target = 1 },
@@ -578,7 +578,7 @@ local V2_OBJECTIVES = {
 			{ Kind = "CoinsEarned", Target = 75000 },
 		},
 		{
-			{ Kind = "Explorations", Target = 130 },
+			{ Kind = "Explorations", Target = 200 },
 			{ Kind = "SpeciesCaptured", Target = 9 },
 			{ Kind = "RunSwaps", Min = 8, Target = 10 },
 			{ Kind = "RunDistance", Min = 3000, Target = 10 },
@@ -588,7 +588,7 @@ local V2_OBJECTIVES = {
 			{ Kind = "HabitatsAtLevel", Min = 4, Target = 3 },
 		},
 		{
-			{ Kind = "Explorations", Target = 190 },
+			{ Kind = "Explorations", Target = 308 },
 			{ Kind = "SpeciesDiscovered", Target = 10 },
 			{ Kind = "SpeciesCaptured", Target = 9 },
 			{ Kind = "RunDistinctAnimals", Min = 8, Target = 1 },
@@ -600,13 +600,13 @@ local V2_OBJECTIVES = {
 	},
 	Antique = {
 		{
-			{ Kind = "Explorations", Target = 22 },
+			{ Kind = "Explorations", Target = 24 },
 			{ Kind = "SpeciesDiscovered", Target = 4 },
 			{ Kind = "SpeciesCaptured", Target = 4 },
 			{ Kind = "CoinsEarned", Target = 21000 },
 		},
 		{
-			{ Kind = "Explorations", Target = 55 },
+			{ Kind = "Explorations", Target = 74 },
 			{ Kind = "SpeciesDiscovered", Target = 7 },
 			{ Kind = "SpeciesCaptured", Target = 6 },
 			{ Kind = "RunDistinctAnimals", Min = 6, Target = 1 },
@@ -615,7 +615,7 @@ local V2_OBJECTIVES = {
 			{ Kind = "HabitatsAtLevel", Min = 3, Target = 2 },
 		},
 		{
-			{ Kind = "Explorations", Target = 100 },
+			{ Kind = "Explorations", Target = 144 },
 			{ Kind = "SpeciesDiscovered", Target = 9 },
 			{ Kind = "SpeciesCaptured", Target = 8 },
 			{ Kind = "RunDistinctAnimals", Min = 7, Target = 1 },
@@ -624,7 +624,7 @@ local V2_OBJECTIVES = {
 			{ Kind = "CoinsEarned", Target = 105000 },
 		},
 		{
-			{ Kind = "Explorations", Target = 150 },
+			{ Kind = "Explorations", Target = 232 },
 			{ Kind = "SpeciesCaptured", Target = 9 },
 			{ Kind = "RunSwaps", Min = 9, Target = 10 },
 			{ Kind = "RunDistance", Min = 3500, Target = 10 },
@@ -633,7 +633,7 @@ local V2_OBJECTIVES = {
 			{ Kind = "HabitatsAtLevel", Min = 4, Target = 4 },
 		},
 		{
-			{ Kind = "Explorations", Target = 220 },
+			{ Kind = "Explorations", Target = 358 },
 			{ Kind = "SpeciesDiscovered", Target = 11 },
 			{ Kind = "SpeciesCaptured", Target = 10 },
 			{ Kind = "RunDistinctAnimals", Min = 8, Target = 1 },
@@ -644,7 +644,38 @@ local V2_OBJECTIVES = {
 		},
 	},
 }
+local EXPLORE_MIN = {
+	Savanna = { 150, 200, 250, 250, 300 },
+	Jungle = { 300, 300, 350, 350, 400 },
+	Glacier = { 350, 350, 400, 400, 450 },
+	Polar = { 400, 400, 450, 450, 500 },
+	Antique = { 450, 450, 500, 500, 500 },
+}
 -- END V2 DATA
+
+-- EXPLORATION VALIDE (retours v103, Jeu-2-Rodeo-IMPL-RETOURS3-EXPLORATIONS.md) : une course ne compte comme
+-- exploration (objectif « Explorations », et « courses sans seconde chance ») que si elle atteint ce seuil (m), selon
+-- l'ile de la course et le niveau courant de cette ile (ile terminee = seuil du niveau 5). Seuil croissant : pas de farm
+-- de courses de 5 s ; Savane 1 tres bas (intro guidee). Copie de EXPLORE_MIN (bloc genere ci-dessus).
+Tables.ExploreMinDistance = EXPLORE_MIN
+
+-- Seuil (m) d'une exploration valide pour `islandId` au niveau `level` (1 a 5 ; au-dela, ou 99 = ile terminee : niveau 5).
+-- Ile inconnue (outils, iles en sommeil) : 0 (aucun filtrage, comportement d'avant).
+function Tables.minExploreDistance(islandId: string?, level: number?): number
+	local row = islandId and EXPLORE_MIN[islandId] or nil
+	if row == nil then
+		return 0
+	end
+	local i = math.clamp(math.floor(tonumber(level) or 1), 1, #row)
+	return row[i]
+end
+
+-- Une course de `distance` m compte-t-elle comme exploration (ile, niveau courant) ?
+function Tables.countsAsExploration(islandId: string?, level: number?, distance: number?): boolean
+	return type(distance) == "number"
+		and distance == distance
+		and distance >= Tables.minExploreDistance(islandId, level)
+end
 
 Tables.V2Names = {
 	Savanna = { "Découverte", "Exploration", "Aventurier", "Expert", "Maître de la savane" },

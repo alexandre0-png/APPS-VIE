@@ -172,6 +172,20 @@ CALENDAR = {  # jour -> recompense (30 jours, cumulatif, x RUN_MULT pour les pie
 # 9. RECOMPENSES DE VALIDATION DE NIVEAU (x RUN_MULT) ; niveau 5 = boss final (premiere victoire)
 # --------------------------------------------------------------------------------------------------------------------
 LEVEL_REWARD = [150, 250, 400, 600, 1500]
+
+# --------------------------------------------------------------------------------------------------------------------
+# 9 bis. EXPLORATION VALIDE (retours v103, IMPL-RETOURS3-EXPLORATIONS) : une course ne compte comme exploration (objectif
+# « Explorations » et « courses sans seconde chance ») que si elle atteint ce seuil (m), par ile et par niveau courant.
+# Le seuil monte avec l'ile et le niveau : pas de farm en 5 s. Savane 1 tres bas (intro guidee : presque tout compte).
+# Recopie dans ProgressionTables.ExploreMinDistance (verifie par --section luasync).
+# --------------------------------------------------------------------------------------------------------------------
+EXPLORE_MIN = {
+    "Savane": [150, 200, 250, 250, 300],
+    "Jungle": [300, 300, 350, 350, 400],
+    "Montagne": [350, 350, 400, 400, 450],
+    "Neige": [400, 400, 450, 450, 500],
+    "Antique": [450, 450, 500, 500, 500],
+}
 LEVEL_CRATE = [None, "Amelioree", "Rare", "Rare", "Legendaire"]
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -186,57 +200,60 @@ LEVELS = {
     # Retour v95 (R12 + complement) : intro RAIDE (Savane 1-3 en quelques courses, objectifs courts et clairs), puis
     # nettement plus long : chaque ile apres la Savane demande ~3,5 fois plus d'explorations qu'avant (V2), pieces x3,
     # explorations longues x2. Especes : la Savane suit SpawnProgression (niveau 1 = Buffle + Zebre seulement).
+    # Retours v103 (« plus d'EXPLORATIONS pour passer les etapes ») : explorations PAR NIVEAU relevees a partir du niveau 2
+    # (increments x1,5 / x1,6 / x1,8 / x2 aux niveaux 2 / 3 / 4 / 5, niveau 1 des iles 2-5 x1,1, Savane 1 inchange) ;
+    # une exploration ne compte qu'a partir d'EXPLORE_MIN m. Tableau avant / apres : IMPL-RETOURS3-EXPLORATIONS.
     "Savane": [
         ("Decouverte", [("EXPL", 2), ("CAPT", 2), ("DISTRUNS", 1, 300)]),
-        ("Exploration", [("EXPL", 5), ("SEEN", 4), ("CAPT", 3), ("DISTRUNS", 1, 500), ("HAB", 1, 2)]),
-        ("Aventurier", [("EXPL", 12), ("SEEN", 6), ("CAPT", 5), ("RIDE", 1, 4), ("DISTRUNS", 2, 1000)]),
-        ("Expert", [("EXPL", 35), ("SEEN", 9), ("CAPT", 8), ("RIDE", 1, 5), ("DISTRUNS", 4, 1000), ("CLEAN", 5),
+        ("Exploration", [("EXPL", 7), ("SEEN", 4), ("CAPT", 3), ("DISTRUNS", 1, 500), ("HAB", 1, 2)]),
+        ("Aventurier", [("EXPL", 18), ("SEEN", 6), ("CAPT", 5), ("RIDE", 1, 4), ("DISTRUNS", 2, 1000)]),
+        ("Expert", [("EXPL", 52), ("SEEN", 9), ("CAPT", 8), ("RIDE", 1, 5), ("DISTRUNS", 4, 1000), ("CLEAN", 5),
                     ("VAR", 1), ("HAB", 2, 2)]),
-        ("Maitre de la savane", [("EXPL", 70), ("SEEN", 10), ("CAPT", 9), ("RIDE", 1, 6), ("DISTRUNS", 3, 1500),
+        ("Maitre de la savane", [("EXPL", 112), ("SEEN", 10), ("CAPT", 9), ("RIDE", 1, 6), ("DISTRUNS", 3, 1500),
                                  ("VAR", 3), ("COINS", 12000), ("BOSS", 1)]),
     ],
     "Jungle": [
-        ("Sous la canopee", [("EXPL", 18), ("SEEN", 4), ("CAPT", 3), ("RIDE", 1, 4), ("COINS", 2250)]),
-        ("Riviere aux hippopotames", [("EXPL", 40), ("SEEN", 6), ("CAPT", 5), ("RIDE", 1, 5), ("COINS", 6000),
+        ("Sous la canopee", [("EXPL", 20), ("SEEN", 4), ("CAPT", 3), ("RIDE", 1, 4), ("COINS", 2250)]),
+        ("Riviere aux hippopotames", [("EXPL", 53), ("SEEN", 6), ("CAPT", 5), ("RIDE", 1, 5), ("COINS", 6000),
                                       ("DISTRUNS", 4, 1000), ("HAB", 1, 2)]),
-        ("Lianes et marais", [("EXPL", 70), ("SEEN", 10), ("CAPT", 7), ("RIDE", 1, 6), ("COINS", 12000),
+        ("Lianes et marais", [("EXPL", 100), ("SEEN", 10), ("CAPT", 7), ("RIDE", 1, 6), ("COINS", 12000),
                               ("DISTRUNS", 6, 1500), ("SURV", 1, 45)]),
-        ("Coeur de la jungle", [("EXPL", 105), ("CAPT", 9), ("SWAPRUNS", 10, 7), ("RIDE", 1, 7), ("COINS", 22500),
+        ("Coeur de la jungle", [("EXPL", 161), ("CAPT", 9), ("SWAPRUNS", 10, 7), ("RIDE", 1, 7), ("COINS", 22500),
                                 ("DISTRUNS", 10, 2000), ("CLEAN", 8), ("VAR", 3), ("HAB", 2, 3)]),
-        ("L'anaconda ancestrale", [("EXPL", 160), ("SEEN", 10), ("CAPT", 10), ("RIDE", 1, 8), ("COINS", 36000),
+        ("L'anaconda ancestrale", [("EXPL", 260), ("SEEN", 10), ("CAPT", 10), ("RIDE", 1, 8), ("COINS", 36000),
                                    ("DISTRUNS", 10, 3000), ("SWAPRUNS", 6, 10), ("VAR", 5), ("BOSS", 1)]),
     ],
     "Montagne": [
-        ("Contreforts", [("EXPL", 18), ("SEEN", 4), ("CAPT", 3), ("COINS", 4500)]),
-        ("Cols venteux", [("EXPL", 40), ("SEEN", 6), ("CAPT", 5), ("RIDE", 1, 5), ("DISTRUNS", 4, 1500),
+        ("Contreforts", [("EXPL", 20), ("SEEN", 4), ("CAPT", 3), ("COINS", 4500)]),
+        ("Cols venteux", [("EXPL", 53), ("SEEN", 6), ("CAPT", 5), ("RIDE", 1, 5), ("DISTRUNS", 4, 1500),
                           ("COINS", 13500), ("HAB", 1, 3)]),
-        ("Glaciers suspendus", [("EXPL", 70), ("SEEN", 8), ("CAPT", 6), ("RIDE", 1, 6), ("DISTRUNS", 6, 2000),
+        ("Glaciers suspendus", [("EXPL", 100), ("SEEN", 8), ("CAPT", 6), ("RIDE", 1, 6), ("DISTRUNS", 6, 2000),
                                 ("SURV", 1, 60), ("COINS", 27000)]),
-        ("Crete des aigles", [("EXPL", 110), ("CAPT", 8), ("SWAPRUNS", 10, 7), ("DISTRUNS", 10, 2000), ("VAR", 4),
+        ("Crete des aigles", [("EXPL", 170), ("CAPT", 8), ("SWAPRUNS", 10, 7), ("DISTRUNS", 10, 2000), ("VAR", 4),
                               ("COINS", 48000), ("HAB", 3, 3)]),
-        ("L'aigle ancestral", [("EXPL", 160), ("SEEN", 9), ("CAPT", 8), ("RIDE", 1, 7), ("DISTRUNS", 10, 2500),
+        ("L'aigle ancestral", [("EXPL", 260), ("SEEN", 9), ("CAPT", 8), ("RIDE", 1, 7), ("DISTRUNS", 10, 2500),
                                ("VAR", 6), ("COINS", 72000), ("BOSS", 1)]),
     ],
     "Neige": [
-        ("Premieres neiges", [("EXPL", 20), ("SEEN", 4), ("CAPT", 4), ("COINS", 15000)]),
-        ("La banquise", [("EXPL", 50), ("SEEN", 7), ("CAPT", 6), ("RIDE", 1, 6), ("DISTRUNS", 4, 2000),
+        ("Premieres neiges", [("EXPL", 22), ("SEEN", 4), ("CAPT", 4), ("COINS", 15000)]),
+        ("La banquise", [("EXPL", 67), ("SEEN", 7), ("CAPT", 6), ("RIDE", 1, 6), ("DISTRUNS", 4, 2000),
                          ("COINS", 36000), ("HAB", 2, 3)]),
-        ("Aurores", [("EXPL", 85), ("SEEN", 9), ("CAPT", 7), ("RIDE", 1, 7), ("DISTRUNS", 6, 2500),
+        ("Aurores", [("EXPL", 121), ("SEEN", 9), ("CAPT", 7), ("RIDE", 1, 7), ("DISTRUNS", 6, 2500),
                      ("SURV", 1, 75), ("COINS", 75000)]),
-        ("Blizzard", [("EXPL", 130), ("CAPT", 9), ("SWAPRUNS", 10, 8), ("DISTRUNS", 10, 3000), ("VAR", 5),
+        ("Blizzard", [("EXPL", 200), ("CAPT", 9), ("SWAPRUNS", 10, 8), ("DISTRUNS", 10, 3000), ("VAR", 5),
                       ("CLEAN", 12), ("COINS", 120000), ("HAB", 3, 4)]),
-        ("L'ours polaire ancestral", [("EXPL", 190), ("SEEN", 10), ("CAPT", 9), ("RIDE", 1, 8), ("DISTRUNS", 10, 3500),
+        ("L'ours polaire ancestral", [("EXPL", 308), ("SEEN", 10), ("CAPT", 9), ("RIDE", 1, 8), ("DISTRUNS", 10, 3500),
                                       ("VAR", 7), ("COINS", 180000), ("BOSS", 1)]),
     ],
     "Antique": [
-        ("Les ruines", [("EXPL", 22), ("SEEN", 4), ("CAPT", 4), ("COINS", 21000)]),
-        ("La Grande Muraille", [("EXPL", 55), ("SEEN", 7), ("CAPT", 6), ("RIDE", 1, 6), ("DISTRUNS", 4, 2500),
+        ("Les ruines", [("EXPL", 24), ("SEEN", 4), ("CAPT", 4), ("COINS", 21000)]),
+        ("La Grande Muraille", [("EXPL", 74), ("SEEN", 7), ("CAPT", 6), ("RIDE", 1, 6), ("DISTRUNS", 4, 2500),
                                 ("COINS", 54000), ("HAB", 2, 3)]),
-        ("Le temple", [("EXPL", 100), ("SEEN", 9), ("CAPT", 8), ("RIDE", 1, 7), ("DISTRUNS", 6, 3000),
+        ("Le temple", [("EXPL", 144), ("SEEN", 9), ("CAPT", 8), ("RIDE", 1, 7), ("DISTRUNS", 6, 3000),
                        ("SURV", 1, 90), ("COINS", 105000)]),
-        ("Le labyrinthe", [("EXPL", 150), ("CAPT", 9), ("SWAPRUNS", 10, 9), ("DISTRUNS", 10, 3500), ("VAR", 6),
+        ("Le labyrinthe", [("EXPL", 232), ("CAPT", 9), ("SWAPRUNS", 10, 9), ("DISTRUNS", 10, 3500), ("VAR", 6),
                            ("COINS", 165000), ("HAB", 4, 4)]),
-        ("L'hydre ancestrale", [("EXPL", 220), ("SEEN", 11), ("CAPT", 10), ("RIDE", 1, 8), ("DISTRUNS", 10, 4000),
+        ("L'hydre ancestrale", [("EXPL", 358), ("SEEN", 11), ("CAPT", 10), ("RIDE", 1, 8), ("DISTRUNS", 10, 4000),
                                 ("VAR", 8), ("COINS", 255000), ("BOSS", 1)]),
     ],
 }
@@ -416,7 +433,9 @@ def offline_gain(rate_h, hours, cap_h=OFFLINE_CAP_H):
 class IslandState:
     def __init__(self, island):
         self.island = island
-        self.expl = 0
+        self.expl = 0  # explorations COMPTEES (course >= EXPLORE_MIN du niveau courant)
+        self.played = 0  # courses jouees (temps de jeu), comptees ou non
+        self.level = 0  # indice du niveau courant (0 a 4) : seuil d'exploration valide
         self.seen = set()
         self.capt = set()
         self.variants = set()
@@ -503,12 +522,16 @@ def simulate_run(rng, st, profile):
         rides.add(target)
     missions = poisson(rng, p["missions"] * (0.4 if d < 400 else 1.0))
     coins += missions * MISSION_REWARD * m
-    st.expl += 1
+    st.played += 1
+    counted = d >= EXPLORE_MIN[island][min(st.level, 4)]
+    if counted:
+        st.expl += 1
     st.coins += coins
     st.best_dist = max(st.best_dist, d)
     st.best_ride = max(st.best_ride, len(rides) + (1 if ncap < len(pool) else 0))
     st.best_surv = max(st.best_surv, duration)
-    st.clean += 1  # aucune seconde chance dans la simulation
+    if counted:
+        st.clean += 1  # aucune seconde chance dans la simulation ; une course trop courte ne compte pas
     for thr in (300, 500, 1000, 1500, 2000, 2500, 3000, 3500, 4000):
         if d >= thr:
             st.distruns[thr] = st.distruns.get(thr, 0) + 1
@@ -536,9 +559,10 @@ def fulfil_zoo(st, level_objs):
     return spent
 
 
-def progression_mc(players=MC_PLAYERS, profile_override=None):
+def progression_mc(players=MC_PLAYERS, profile_override=None, with_counted=False):
     rng = random.Random(SEED)
-    results = {isl: [[] for _ in range(5)] for isl in ISLANDS}
+    results = {isl: [[] for _ in range(5)] for isl in ISLANDS}  # courses JOUEES par niveau (temps de jeu)
+    counted = {isl: [[] for _ in range(5)] for isl in ISLANDS}  # dont explorations comptees
     coins_lv = {isl: [[] for _ in range(5)] for isl in ISLANDS}
     zoo_spent = {isl: [] for isl in ISLANDS}
     for _ in range(players):
@@ -547,7 +571,9 @@ def progression_mc(players=MC_PLAYERS, profile_override=None):
             st = IslandState(island)
             spent = 0
             for li, (name, objs) in enumerate(LEVELS[island]):
-                runs_before = st.expl
+                st.level = li
+                runs_before = st.played
+                expl_before = st.expl
                 coins_before = st.coins
                 guard = 0
                 while True:
@@ -557,6 +583,7 @@ def progression_mc(players=MC_PLAYERS, profile_override=None):
                         if any(o[0] == "BOSS" for o in objs) and st.boss < 1:
                             # tentative de boss = une exploration
                             st.expl += 1
+                            st.played += 1
                             if rng.random() < PROFILES[profile]["boss"]:
                                 st.boss = 1
                             continue
@@ -565,9 +592,12 @@ def progression_mc(players=MC_PLAYERS, profile_override=None):
                     guard += 1
                     if guard > 2000:
                         break
-                results[island][li].append(st.expl - runs_before)
+                results[island][li].append(st.played - runs_before)
+                counted[island][li].append(st.expl - expl_before)
                 coins_lv[island][li].append(st.coins - coins_before)
             zoo_spent[island].append(spent)
+    if with_counted:
+        return results, coins_lv, zoo_spent, counted
     return results, coins_lv, zoo_spent
 
 
@@ -799,8 +829,9 @@ def section_rarity():
 
 
 def section_levels():
-    res, coins, zs = progression_mc()
-    print(f"## Monte-Carlo de progression ({MC_PLAYERS} joueurs, graine {SEED}, 1 exploration = 3 min)\n")
+    res, coins, zs, cnt = progression_mc(with_counted=True)
+    print(f"## Monte-Carlo de progression ({MC_PLAYERS} joueurs, graine {SEED}, 1 course = 3 min)\n")
+    print("Courses = courses jouees (temps de jeu) ; explorations = courses comptees (>= EXPLORE_MIN du niveau).\n")
     rows = []
     cum = 0.0
     for island in ISLANDS:
@@ -810,12 +841,14 @@ def section_levels():
             med = sum(runs) / len(runs)
             tot_isl += med
             cum += med
-            rows.append([f"{island} {li + 1}", LEVELS[island][li][0], fmt(med), fmt(pct(runs, 0.9)),
+            expl = dict(LEVELS[island][li][1] and [(o[0], o[1]) for o in LEVELS[island][li][1]]).get("EXPL", 0)
+            rows.append([f"{island} {li + 1}", LEVELS[island][li][0], expl, EXPLORE_MIN[island][li], fmt(med),
+                         fmt(sum(cnt[island][li]) / len(runs)), fmt(pct(runs, 0.9)),
                          fmt(med * RUN_CYCLE_MIN), fmt(sum(coins[island][li]) / len(runs)), fmt(cum * RUN_CYCLE_MIN / 60)])
-        rows.append([f"**{island}**", "total ile", fmt(tot_isl), "", fmt(tot_isl * RUN_CYCLE_MIN), "",
+        rows.append([f"**{island}**", "total ile", "", "", fmt(tot_isl), "", "", fmt(tot_isl * RUN_CYCLE_MIN), "",
                      f"zoo obligatoire : {fmt(sum(zs[island]) / len(zs[island]))} pieces"])
-    print(table(["Niveau", "Nom", "Explorations (moy.)", "90e centile", "Minutes", "Pieces de course gagnees",
-                 "Heures cumulees"], rows))
+    print(table(["Niveau", "Nom", "Cible explorations (cumul)", "Seuil (m)", "Courses (moy.)", "dont comptees",
+                 "90e centile", "Minutes", "Pieces de course gagnees", "Heures cumulees"], rows))
     print()
     return res
 
@@ -832,7 +865,8 @@ def sim_beginner():
     coins, log, first_buy, lvl = 0.0, [], None, 0
     zoo_h = [("Commun", "Savane", 1, 0.0)]  # habitat du Buffle (monture de depart)
     minutes = 0
-    for k in range(1, 61):
+    for k in range(1, 81):
+        st.level = min(lvl, 4)
         gain, d = simulate_run(rng, st, "Debutant")
         minutes += RUN_CYCLE_MIN
         zoo_h = [("Commun" if n in ("Buffle", "Zebre") else
@@ -959,7 +993,7 @@ def sim_runs_only():
         total_coins += sum(sum(coins[island][li]) / len(coins[island][li]) for li in range(5))
     zoo_mand = sum(sum(zs[i]) / len(zs[i]) for i in ISLANDS)
     lvl_rewards = sum(level_reward(i, li) for i in ISLANDS for li in range(5))
-    print(f"- 25 niveaux en {fmt(total_runs)} explorations ({fmt(total_runs * RUN_CYCLE_MIN / 60)} h)")
+    print(f"- 25 niveaux en {fmt(total_runs)} courses jouees ({fmt(total_runs * RUN_CYCLE_MIN / 60)} h)")
     print(f"- pieces de course gagnees : {fmt(total_coins)} + recompenses de niveaux {fmt(lvl_rewards)}")
     print(f"- depenses obligatoires de zoo (objectifs HAB) : {fmt(zoo_mand)} pieces "
           f"({fmt(100 * zoo_mand / (total_coins + lvl_rewards))} % des gains)")
@@ -1030,6 +1064,11 @@ def lua_levels_block():
             out.extend("\t\t\t" + _lua_obj(o) + "," for o in objs)
             out.append("\t\t},")
         out.append("\t},")
+    out.append("}")
+    # seuils d'exploration valide (m) par ile et par niveau (retours v103)
+    out.append("local EXPLORE_MIN = {")
+    for s in ("Savane", "Jungle", "Montagne", "Neige", "Antique"):
+        out.append(f"\t{LUA_ISLAND[s]} = {{ " + ", ".join(str(v) for v in EXPLORE_MIN[s]) + " },")
     out.append("}")
     return "\n".join(out) + "\n"
 

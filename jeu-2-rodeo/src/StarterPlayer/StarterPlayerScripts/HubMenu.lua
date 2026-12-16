@@ -63,7 +63,11 @@ function HubMenu.new(gui)
 		art.Position = UDim2.fromOffset(4, 2)
 		art.Size = UDim2.new(1, -8, 1, -(HudLayout.LabelText + 6))
 		art.Parent = b
-		UiKit.icon(art, def.Id).SizeConstraint = Enum.SizeConstraint.RelativeYY
+		local icon = UiKit.icon(art, def.Id)
+		icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		-- U3 (retours v103) : la tuile peut etre plus large que l'icone (libelle entier dedans) : icone centree
+		icon.AnchorPoint = Vector2.new(0.5, 0)
+		icon.Position = UDim2.fromScale(0.5, 0)
 		self.buttons[def.Id] = b
 		self.badges[def.Id] = UiKit.badge(b, 18)
 	end
@@ -199,9 +203,11 @@ function HubMenu:Layout(H)
 		local r = H.Buttons[id]
 		if r then
 			applyRect(b, r)
+			-- U3 : libelle entier dans la tuile (une ligne, ou deux lignes coupees sur telephone), jamais sur la voisine
+			b.Text = (H.Labels and H.Labels[id]) or b.Text
 			local art = b:FindFirstChild("Art")
 			if art then
-				art.Size = UDim2.new(1, -8, 0, math.max(r.h - HudLayout.LabelText - 8, 20))
+				art.Size = UDim2.new(1, -8, 0, math.max(r.h - (H.LabelH or HudLayout.LabelText) - 8, 20))
 			end
 		end
 	end

@@ -3,8 +3,12 @@
 -- sur le faux runtime : l'atterrissage sur une espece (et une variante) DEJA possedee demarre exactement la meme capture
 -- (message Mounted avec TameTime, cercle client) qu'une espece nouvelle ; la capture se termine apres TameTime s en selle
 -- (Captured, New = false) ; seule la recompense de collection differe. Le cercle cote client est verifie dans runtime.luau.
+-- Retours v103 (l'utilisateur, en remplacement de R7 v95 pour l'AFFICHAGE) : le cercle n'est plus DESSINE pour un animal
+-- deja possede. La regle serveur est inchangee (meme minuterie TameTime, memes missions) ; Mounted porte New/NewSpecies et
+-- le client decide avec Capture.showRing (verifie ici en pur, et dans runtime.luau sur le vrai client).
 local process = require("@lune/process")
 local FakeServer = require("./lib/fakeserver")
+local CaptureRules = require("../src/ReplicatedStorage/WildRush/Capture")
 
 local passed, failed = 0, 0
 local function check(name, cond)
@@ -121,6 +125,10 @@ if m1 then
 		string.format("espece possedee : cercle de capture lance (TameTime %.1f s = %.1f s)", m1.TameTime or -1, need),
 		m1.TameTime == need
 	)
+	check(
+		"v103 : Mounted d'un animal possede : New = false, NewSpecies = false => aucun cercle dessine",
+		m1.New == false and m1.NewSpecies == false and not CaptureRules.showRing(m1)
+	)
 	local cap, took = waitCapture(need)
 	check("espece possedee : capture terminee apres le cercle", cap ~= nil)
 	check(
@@ -160,6 +168,10 @@ local m2 = landOn("Zebra")
 if m2 then
 	local need = Capture.tameTime(AnimalConfig.Animals.Zebra)
 	check("espece nouvelle : meme message Mounted et meme cercle (TameTime)", m2.TameTime == need)
+	check(
+		"v103 : Mounted d'une espece nouvelle : New = true => cercle dessine",
+		m2.New == true and CaptureRules.showRing(m2)
+	)
 	local cap = waitCapture(need)
 	check("espece nouvelle : capture apres le cercle, NewSpecies = true", cap ~= nil and cap.NewSpecies == true)
 	local data = DataService.data(p) or {}
@@ -168,6 +180,24 @@ if m2 then
 else
 	print("  (aucun zebre sur la piste de ce banc : cas « espece nouvelle » non joue)")
 end
+-- v103 : regle pure Capture.showRing (repli sur la collection du client si le serveur n'envoie pas New)
+check("showRing : boss toujours dessine", CaptureRules.showRing({ Boss = true, New = false }))
+check(
+	"showRing : nouvelle variante d'une espece possedee : dessine",
+	CaptureRules.showRing({ Animal = "Buffalo", New = true, NewSpecies = false })
+)
+check(
+	"showRing : repli, espece possedee cote client : rien",
+	not CaptureRules.showRing({ Animal = "Buffalo" }, { Buffalo = true })
+)
+check(
+	"showRing : repli, espece inconnue cote client : dessine",
+	CaptureRules.showRing({ Animal = "Zebra" }, { Buffalo = true })
+)
+check(
+	"showRing : sans information : dessine",
+	CaptureRules.showRing({ Animal = "Zebra" }) and CaptureRules.showRing(nil)
+)
 check("aucune erreur de thread", w.threadErrors() == 0)
 
 print(string.format("captureconnue : %d OK, %d echec(s)", passed, failed))
