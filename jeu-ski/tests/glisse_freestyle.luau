@@ -360,6 +360,32 @@ do
 	check("zones en cache", svc:find("GetInstanceAddedSignal") ~= nil)
 end
 
+-- 11. Revue sécurité Technique (2026-12-16)
+do
+	local fs = require("@lune/fs")
+	-- un grab seul ne qualifie jamais une figure (petit saut + grab déclaré = rien)
+	check("grab seul sur petit saut : pas de figure", Tricks.evaluate(tc, { airTime = 0.5, airYaw = 0, grab = "method", grabHold = 0.4 }) == nil)
+	check("grab + rotation : figure", Tricks.evaluate(tc, { airTime = 0.5, airYaw = PI, grab = "method", grabHold = 0.4 }) ~= nil)
+	-- plafond de grabs comptés par session
+	local sess = Tricks.newSession(tc)
+	local withGrab = 0
+	for i = 1, tc.maxGrabsPerSession + 5 do
+		local tr = Tricks.onLand(sess, i * 1.0, { airTime = 0.9, airYaw = PI * 2, grab = "method", grabHold = 0.5, quality = 1 })
+		if tr and tr.grab then
+			withGrab += 1
+		end
+	end
+	check("grabs comptés plafonnés par session", withGrab == tc.maxGrabsPerSession, withGrab)
+	-- résumé avec instant de début
+	local run = Validator.newRun(Config, Tricks, "ski", 12.5, "s")
+	local sum = Validator.finishRun(run, 40, 1)
+	check("résumé : startedAt", sum.startedAt == 12.5)
+	local srv = fs.readFile("src/ServerScriptService/Glisse/GlisseServer.server.luau")
+	local ia, ib = srv:find("FreestyleApi%.endSession%(player%)"), srv:find("if hasCloseWindow and rootNow then")
+	check("session freestyle terminée avant toute téléportation", ia ~= nil and ib ~= nil and ia < ib)
+	check("retour au départ : piste accessible seulement (canEnterTrack)", srv:find("Progression%.canEnterTrack") ~= nil and srv:find("canEnter%(player, pad:GetAttribute") ~= nil)
+end
+
 print(string.format("glisse_freestyle : %d réussis, %d échecs", passed, failed))
 if failed > 0 then
 	error("tests en échec")

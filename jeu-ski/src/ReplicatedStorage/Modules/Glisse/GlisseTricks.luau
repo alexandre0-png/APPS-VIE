@@ -52,8 +52,8 @@ function Tricks.evaluate(tc: any, air: any): any?
 		points += tc.grabs[air.grab]
 	end
 	points += math.max(0, airTime - tc.minAirTime) * tc.airPointsPerSecond
-	if spin == 0 and grab == nil and airTime < tc.minAirTime * 2 then
-		return nil -- simple saut sans rien : pas une figure
+	if spin == 0 and airTime < tc.minAirTime * 2 then
+		return nil -- ni rotation ni grand vol : pas une figure (un grab seul ne qualifie JAMAIS une figure)
 	end
 	if air.switch == true then
 		points *= 1 + tc.switchBonus
@@ -74,6 +74,7 @@ function Tricks.newSession(tc: any): any
 		score = 0, -- combos encaissés
 		combo = { tricks = {}, sum = 0, lastLand = -math.huge },
 		tricksLanded = 0,
+		grabsCounted = 0,
 		combosBanked = 0,
 		bestCombo = 0,
 	}
@@ -117,7 +118,15 @@ end
 
 -- Réception d'une phase en l'air à l'instant t. Retour : trick évalué ou nil.
 function Tricks.onLand(sess: any, t: number, air: any): any?
+	-- plafond de grabs comptés par session (le grab est déclaratif côté serveur)
+	if air.grab ~= nil and sess.grabsCounted >= sess.tc.maxGrabsPerSession then
+		air = table.clone(air)
+		air.grab = nil
+	end
 	local trick = Tricks.evaluate(sess.tc, air)
+	if trick and trick.grab then
+		sess.grabsCounted += 1
+	end
 	if not trick then
 		return nil
 	end

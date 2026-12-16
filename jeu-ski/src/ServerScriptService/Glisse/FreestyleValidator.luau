@@ -312,6 +312,7 @@ end
 function Validator.finishRun(run: any, now: number, userId: number): (any, any?)
 	local summary = run.Tricks.finish(run.session)
 	summary.durationSec = math.max(0, now - run.startedAt)
+	summary.startedAt = run.startedAt
 	summary.rejected = run.rejected
 	summary.discipline = run.discipline
 	local fc = run.cfg.freestyle
