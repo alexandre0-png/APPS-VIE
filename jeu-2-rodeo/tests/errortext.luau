@@ -57,23 +57,23 @@ check("raison non texte : phrase generique", ErrorText.text(nil) == ErrorText.FA
 check("ZooUIModel utilise la meme table", ZooUIModel.REASONS == ErrorText.REASONS)
 
 -- 2. messages du serveur reels (textes copies des appels FireClient / notify du serveur)
-check("SKIN : raison convertie", msg("SKIN : skin non possede") == "Tu ne possèdes pas ce skin.")
-check("ALBUM : raison convertie", msg("ALBUM : espece non decouverte") == "Espèce pas encore découverte.")
+check("SKIN : raison convertie", msg("SKIN : skin non possede") == "Tu ne possèdes pas ce skin.")
+check("ALBUM : raison convertie", msg("ALBUM : espece non decouverte") == "Espèce pas encore découverte.")
 check(
 	"seconde chance : solde insuffisant",
-	msg("Seconde chance impossible : solde_insuffisant") == "Pas assez de pièces pour une seconde chance."
+	msg("Seconde chance impossible : solde_insuffisant") == "Pas assez de pièces pour une seconde chance."
 )
-check("amelioration : code du zoo", msg("Amélioration impossible : not_enough_coins") == "Pièces insuffisantes.")
-check("mission : code brut", msg("Mission non réclamable : deja_reclamee") == "Récompense déjà réclamée.")
-check("prefixe connu + code inconnu : phrase generique", msg("SKIN : zzz_inconnu") == ErrorText.FALLBACK)
+check("amelioration : code du zoo", msg("Amélioration impossible : not_enough_coins") == "Pièces insuffisantes.")
+check("mission : code brut", msg("Mission non réclamable : deja_reclamee") == "Récompense déjà réclamée.")
+check("prefixe connu + code inconnu : phrase generique", msg("SKIN : zzz_inconnu") == ErrorText.FALLBACK)
 check(
 	"NOUVELLE ZONE : nom francais, pas l'identifiant",
-	msg("NOUVELLE ZONE : AQUATIC — LE BATEAU ÉVOLUE !") == "NOUVELLE ZONE : ZONE AQUATIQUE"
+	msg("NOUVELLE ZONE : AQUATIC — LE BATEAU ÉVOLUE !") == "NOUVELLE ÎLE : OCÉAN MYSTÉRIEUX" -- volet ecritures : « île » partout, majuscules accentuees
 )
-check("NOUVELLE ZONE : identifiant inconnu = texte sur", msg("NOUVELLE ZONE : XYZ — LE BATEAU ÉVOLUE !") == "NOUVELLE ZONE : OUVERTE")
+check("NOUVELLE ZONE : identifiant inconnu = texte sur", msg("NOUVELLE ZONE : XYZ — LE BATEAU ÉVOLUE !") == "NOUVELLE ÎLE : OUVERTE")
 check(
 	"zone impossible : ile non terminee",
-	msg("Zone impossible : objectifs de l'île non terminés : Jungle") == "Termine d'abord l'île Jungle."
+	msg("Zone impossible : objectifs de l’île non terminés : Jungle") == "Termine d’abord l’île Jungle."
 )
 check(
 	"pause des credits : texte court",
@@ -83,28 +83,28 @@ check(
 check(
 	"recompense du boss en attente : <= 60 caracteres",
 	(utf8.len(
-		msg("Récompense du boss en attente (synchronisation de ta session) : elle sera versée dans un instant.")
+		msg("Récompense du boss en attente (synchronisation de ta session) : elle sera versée dans un instant.")
 	) or 99) <= 60
 )
-check("bavardage de course masque", msg("CHARGE !", true) == nil and msg("MIAM !") == nil and msg("Obstacle détruit !") == nil)
-check("sauvegarde indisponible : laissee a la pastille", msg("Sauvegarde indisponible : cette partie ne sera pas enregistrée.") == nil)
+check("bavardage de course masque", msg("CHARGE !", true) == nil and msg("MIAM !") == nil and msg("Obstacle détruit !") == nil)
+check("sauvegarde indisponible : laissee a la pastille", msg("Sauvegarde indisponible : cette partie ne sera pas enregistrée.") == nil)
 check(
 	"niveau valide : version courte",
-	msg("NIVEAU 2 VALIDÉ (Savane) : +250 pièces + caisse Améliorée (à ouvrir sur la carte)")
-		== "NIVEAU 2 VALIDÉ : +250 pièces + caisse"
+	msg("NIVEAU 2 VALIDÉ (Savane) : +250 pièces + caisse Améliorée (à ouvrir sur la carte)")
+		== "NIVEAU 2 VALIDÉ : +250 pièces + caisse"
 )
-check("mission de course en course : masquee", msg("MISSION : Sauter 3 fois (+40 pièces)", true) == nil)
-check("multiplicateur typographique", msg("Récompense du jour : +100 pièces (Mule x2)") == "Récompense du jour : +100 pièces (Mule ×2)")
-check("message normal garde", msg("Habitat amélioré !") == "Habitat amélioré !")
+check("mission de course en course : masquee", msg("MISSION : Sauter 3 fois (+40 pièces)", true) == nil)
+check("multiplicateur typographique", msg("Récompense du jour : +100 pièces (Mule x2)") == "Récompense du jour : +100 pièces (Mule ×2)")
+check("message normal garde", msg("Habitat amélioré !") == "Habitat amélioré !")
 check("non texte = rien", ErrorText.serverMessage(nil, ctx) == nil and ErrorText.serverMessage({}, ctx) == nil)
 local long = msg(string.rep("mot ", 30))
 check("message long raccourci au mot", long ~= nil and (utf8.len(long) or 99) <= 61 and long:sub(-3) == "…")
-check("code brut residuel inconnu -> phrase generique", msg("Erreur : quelque_chose_cassé") == ErrorText.FALLBACK)
-check("code brut residuel connu -> traduit", msg("Note : bad_receipt") == "Note : Achat non reconnu, réessaie.")
+check("code brut residuel inconnu -> phrase generique", msg("Erreur : quelque_chose_cassé") == ErrorText.FALLBACK)
+check("code brut residuel connu -> traduit", msg("Note : bad_receipt") == "Note : Achat non reconnu, réessaie.")
 -- balayage : aucun message (y compris les prefixes connus suivis de tous les codes) ne laisse passer un code brut
 local leak = nil
 for code in pairs(ErrorText.REASONS) do
-	for _, prefix in ipairs({ "SKIN : ", "ALBUM : ", "Seconde chance impossible : ", "Amélioration impossible : " }) do
+	for _, prefix in ipairs({ "SKIN : ", "ALBUM : ", "Seconde chance impossible : ", "Amélioration impossible : " }) do
 		local out = msg(prefix .. code)
 		if out and ErrorText.hasRawCode(out) then
 			leak = prefix .. code

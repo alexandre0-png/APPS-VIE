@@ -680,11 +680,7 @@ function Progress.addExploration(player, island, distance)
 		local level = Progress.exploreLevelOf(data, isl)
 		if not ProgressionTables.countsAsExploration(isl, level, distance) then
 			local min = ProgressionTables.minExploreDistance(isl, level)
-			notify(
-				player,
-				"Message",
-				string.format("Course trop courte : une exploration compte à partir de %d m", min)
-			)
+			notify(player, "Message", string.format("Course trop courte : elle compte à partir de %d m.", min))
 			DataService.markDirty(player)
 			return false
 		end

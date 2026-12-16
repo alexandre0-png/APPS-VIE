@@ -914,7 +914,7 @@ local function bossEvents(run, events)
 				Time = e.Time,
 			})
 			if e.type == "CaptureStart" then
-				UpdateRemote:FireClient(player, "Message", "Le boss faiblit : reste en selle pour le CAPTURER !")
+				UpdateRemote:FireClient(player, "Message", "Le boss faiblit : reste en selle pour le capturer !")
 			end
 		elseif e.type == "PhaseBreak" then
 			UpdateRemote:FireClient(player, "Boss", { Phase = "PhaseBreak", Stage = e.Stage, Next = e.Next })
@@ -3025,7 +3025,7 @@ local function onCharacter(player, character)
 end
 
 local NEW_RUN_RETRY_DELAY = 1 -- s avant la seconde tentative de creation de la piste
-local NEW_RUN_KICK_MESSAGE = "Erreur de chargement de ta piste. Reconnecte-toi pour rejouer."
+local NEW_RUN_KICK_MESSAGE = "Ta piste n’a pas pu se charger : reconnecte-toi pour rejouer."
 local creating = {} -- [player] = true : onPlayerAdded deja en cours (evenement + boucle GetPlayers = une seule piste)
 
 -- Detruit la piste d'un joueur et libere son slot (depart ou echec de creation).
