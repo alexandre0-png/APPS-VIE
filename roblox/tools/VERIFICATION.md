@@ -182,3 +182,15 @@ Réellement lancés :
 - `stylua --check` : exécuté sur les 6 fichiers touchés ; écarts surtout ANTÉRIEURS (lignes longues et tables sur une ligne, style du dépôt), et quelques lignes longues du nouveau code alignées sur ce style ; non reformaté (consigne : pas de reformatage de fichier entier). Hatch3D.lua : conforme.
 - `selene` : lancé, échec « failed to collect roblox standard library » (dump de l'API non téléchargeable ici) : non exécuté.
 - Non testé : rendu réel dans Studio et au doigt (étiquette au toucher long, ordre réel InputEnded / Activated, position réelle du TouchGui sur appareil, défilement imbriqué de l'arène et de l'échange, légende d'éclosion sous l'encoche) : voir `A_FAIRE_UTILISATEUR.md` §0unvicies.
+
+## Passe « monde 3 : hub, budget de Parts, muret du plateau, zones hors carte » (2026-12-16)
+
+| Commande | Résultat |
+|---|---|
+| `git tag backup/jeu3-monde3-2026-12-16` | Exécuté avant les modifications. |
+| `python3 roblox/tests/run_carte.py` | **Exécuté : 47 réussis, 0 échec** (24 avant la passe). Test de mutation : piédestaux réactivés, dossier CastleRun retiré, pas japonais remontés à 0,5, poteaux du panneau retirés, ouverture de la cascade fermée : 5 contrôles échouent comme prévu. |
+| `python3 roblox/tools/run_tests.py` | **Exécuté : 6789 réussis, 0 échec.** Une première exécution avait trouvé 2 échecs (masquage des domaines : la caméra lue à chaque tour faisait échouer le tour) ; corrigé (caméra lue seulement en mode Scriptable), puis relancé. |
+| `python3 roblox/tools/build_place.py` | Exécuté après la dernière modification de code (ChipeOeufs.rbxlx, Hub.rbxlx). |
+| `python3 roblox/tools/check.py` | **Exécuté après la correction : « Aucun problème détecté ».** (La première exécution signalait 1 problème : les 2 tests en échec ci-dessus.) |
+| stylua, selene, rojo, Lune, luau-analyze | **Non exécutés** : absents de l'environnement (`which` ne trouve aucun d'eux). |
+| Playtest Studio | **Non fait** : rendu du hub, muret, masquage des salles du Château et cinématique sont seulement relus (scénarios dans `A_FAIRE_UTILISATEUR.md`). |

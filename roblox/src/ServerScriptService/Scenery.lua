@@ -972,6 +972,113 @@ end
 
 ---------------------------------------------------------------- Château : plateau (h), palier du pont, cour fermée par des murs (herse), donjon
 -- Retourne (nombre de Parts, position de la porte du donjon).
+-- PASSE 3 MONDE : contour du plateau du château. Les autres domaines ont une haie ; le plateau de Zed n'avait qu'une falaise nue. Un MURET de pierre
+-- sobre (1,6 de haut : on l'enjambe d'un saut, rien n'est fermé) borde ses quatre côtés, ouvert là où l'on passe : arrivée du pont de pierre, palier,
+-- cascade, chemins posés sur le plateau. Et là où un chemin du plateau déborde de la falaise (sentier « Court » : 3 studs dans le vide), une
+-- AVANCÉE de falaise le porte, avec son muret côté vide. Pur : { walls = { { ax, az, bx, bz } }, ledges = { { x0, x1, z0, z1, wall = { ax, az, bx, bz } } } }.
+Scenery.PLATEAU_WALL = { h = 1.6, t = 1.2, minLen = 3, color = { 120, 116, 112 } }
+function Scenery.plateauEdges(cfg, G)
+	local M2 = cfg.Map2
+	local C, H = M2.castle, M2.castle.h
+	local T = Scenery.PLATEAU_WALL.t
+	-- côtés : coordonnée le long du bord (u), ligne du bord (fixe), sens vers l'intérieur
+	local sides = {
+		S = { fixed = C.z1, u0 = C.x0, u1 = C.x1, alongX = true, inward = -1 },
+		N = { fixed = C.z0, u0 = C.x0, u1 = C.x1, alongX = true, inward = 1 },
+		W = { fixed = C.x0, u0 = C.z0 + T, u1 = C.z1 - T, alongX = false, inward = 1 },
+		E = { fixed = C.x1, u0 = C.z0 + T, u1 = C.z1 - T, alongX = false, inward = -1 },
+	}
+	local cuts = { S = {}, N = {}, W = {}, E = {} }
+	local function cut(side, a, b)
+		cuts[side][#cuts[side] + 1] = { math.min(a, b), math.max(a, b) }
+	end
+	local bridgeDeck = nil -- bord est du tablier du pont de pierre
+	for _, b in ipairs(G.bridges or {}) do
+		if b.stone then
+			bridgeDeck = b.x + b.w / 2
+			cut("S", b.x - b.w / 2 - 1, b.x + b.w / 2 + 1)
+		end
+	end
+	if G.landing then
+		cut("W", G.landing.z0 - 1, G.landing.z1 + 1)
+	end
+	local wf = M2.waterfall
+	if wf then
+		cut("S", wf.x - 4, wf.x + 4)
+	end
+	local ledges = {}
+	for _, pth in ipairs(M2.paths or {}) do
+		if (pth.y or 0) == H then
+			local half = pth.kind == "minor" and (M2.minorHalf or 3) or (M2.pathHalf or 5)
+			for q = 1, #pth.pts - 1 do
+				local ax, az, bx, bz = pth.pts[q][1], pth.pts[q][2], pth.pts[q + 1][1], pth.pts[q + 1][2]
+				for key, sd in pairs(sides) do
+					-- distance de la bande du chemin à la ligne du bord, et débord au-delà (côté vide)
+					local ca, cb = sd.alongX and az or ax, sd.alongX and bz or bx
+					local ua, ub = sd.alongX and ax or az, sd.alongX and bx or bz
+					local outA, outB = (ca - sd.fixed) * -sd.inward, (cb - sd.fixed) * -sd.inward -- > 0 : au-delà du bord
+					local reach = math.max(outA, outB) + half
+					if reach > -(T + 1.5) then
+						cut(key, math.min(ua, ub) - 1, math.max(ua, ub) + 1)
+					end
+					if reach > 0.05 and math.abs(outA - outB) < 0.5 then -- tronçon parallèle au bord qui déborde : avancée de falaise dessous
+						local lo, hi = math.min(ua, ub), math.max(ua, ub)
+						if bridgeDeck and sd.alongX and key == "S" then
+							lo = math.max(lo, bridgeDeck + 0.05) -- le tablier du pont porte déjà le chemin de son côté
+						end
+						if hi - lo > 1 then
+							local depth = reach + 0.6 -- avancée : sous le chemin et sa lèvre de muret
+							local f0, f1 = sd.fixed, sd.fixed - sd.inward * depth
+							local wallC = sd.fixed - sd.inward * (depth - 0.3)
+							local L
+							if sd.alongX then
+								L = { x0 = lo, x1 = hi + 1, z0 = math.min(f0, f1), z1 = math.max(f0, f1), wall = { lo, wallC, hi + 1, wallC } }
+							else
+								L = { z0 = lo, z1 = hi + 1, x0 = math.min(f0, f1), x1 = math.max(f0, f1), wall = { wallC, lo, wallC, hi + 1 } }
+							end
+							ledges[#ledges + 1] = L
+						end
+					end
+				end
+			end
+		end
+	end
+	local walls = {}
+	for key, sd in pairs(sides) do
+		local pieces = { { sd.u0, sd.u1 } }
+		for _, c in ipairs(cuts[key]) do
+			local nextP = {}
+			for _, pc in ipairs(pieces) do
+				if c[2] <= pc[1] or c[1] >= pc[2] then
+					nextP[#nextP + 1] = pc
+				else
+					if c[1] > pc[1] then
+						nextP[#nextP + 1] = { pc[1], c[1] }
+					end
+					if c[2] < pc[2] then
+						nextP[#nextP + 1] = { c[2], pc[2] }
+					end
+				end
+			end
+			pieces = nextP
+		end
+		local line = sd.fixed + sd.inward * T / 2
+		for _, pc in ipairs(pieces) do
+			if pc[2] - pc[1] >= Scenery.PLATEAU_WALL.minLen then
+				if sd.alongX then
+					walls[#walls + 1] = { pc[1], line, pc[2], line, side = key }
+				else
+					walls[#walls + 1] = { line, pc[1], line, pc[2], side = key }
+				end
+			end
+		end
+	end
+	table.sort(walls, function(a, b)
+		return a.side .. a[1] .. a[2] < b.side .. b[1] .. b[2]
+	end)
+	return { walls = walls, ledges = ledges }
+end
+
 function Scenery.castlePlateau(h, parent, cfg, G)
 	local n = 0
 	local M2 = cfg.Map2
@@ -984,6 +1091,21 @@ function Scenery.castlePlateau(h, parent, cfg, G)
 	local w, d = C.x1 - C.x0, C.z1 - C.z0
 	P({ Name = "CastleCliff", Size = Vector3.new(w, H + 1.5, d), Position = Vector3.new((C.x0 + C.x1) / 2, (H - 0.5 - 2) / 2, (C.z0 + C.z1) / 2), Color = rgb(128, 122, 118), Material = Enum.Material.Slate })
 	P({ Name = "CastlePlateau", Size = Vector3.new(w - 1, 0.5, d - 1), Position = Vector3.new((C.x0 + C.x1) / 2, H - 0.25, (C.z0 + C.z1) / 2), Color = rgb(108, 150, 84), Material = Enum.Material.Grass })
+	-- PASSE 3 MONDE : muret sobre sur le contour et avancées sous les chemins qui débordaient (Scenery.plateauEdges, pur)
+	local PW = Scenery.PLATEAU_WALL
+	local edges = Scenery.plateauEdges(cfg, G)
+	local wallCol = rgb(PW.color[1], PW.color[2], PW.color[3])
+	for _, w in ipairs(edges.walls) do
+		local len = math.sqrt((w[3] - w[1]) ^ 2 + (w[4] - w[2]) ^ 2)
+		local cy = H - 0.5 + PW.h / 2 -- posé sur le dessus de la falaise (sous le tapis d'herbe), dessus à H + 1,1
+		P({ Name = "PlateauWall", Size = Vector3.new(PW.t, PW.h, len), CFrame = CFrame.lookAt(Vector3.new((w[1] + w[3]) / 2, cy, (w[2] + w[4]) / 2), Vector3.new(w[3], cy, w[4])), Color = wallCol, Material = Enum.Material.Slate })
+	end
+	for _, l in ipairs(edges.ledges) do
+		P({ Name = "CastleLedge", Size = Vector3.new(l.x1 - l.x0, H + 2, l.z1 - l.z0), Position = Vector3.new((l.x0 + l.x1) / 2, (H - 2) / 2, (l.z0 + l.z1) / 2), Color = rgb(128, 122, 118), Material = Enum.Material.Slate })
+		local w = l.wall
+		local len = math.sqrt((w[3] - w[1]) ^ 2 + (w[4] - w[2]) ^ 2)
+		P({ Name = "PlateauWall", Size = Vector3.new(0.6, PW.h, len), CFrame = CFrame.lookAt(Vector3.new((w[1] + w[3]) / 2, H + PW.h / 2, (w[2] + w[4]) / 2), Vector3.new(w[3], H + PW.h / 2, w[4])), Color = wallCol, Material = Enum.Material.Slate })
+	end
 	local L = G.landing
 	P({ Name = "CastleLanding", Size = Vector3.new(L.x1 - L.x0 + 0.5, H, L.z1 - L.z0), Position = Vector3.new((L.x0 + L.x1) / 2 + 0.25, H / 2, (L.z0 + L.z1) / 2), Color = rgb(150, 146, 140), Material = Enum.Material.Slate })
 	-- cour de Zed : disque pavé et mur circulaire (rayon r + 2), rabattu le long du bord sud du plateau ; herse à l'entrée (Map2/TERR : traps.gate)

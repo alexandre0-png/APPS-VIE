@@ -68,7 +68,8 @@ task.spawn(function()
 	local placed = 0
 	for _, spot in ipairs(Config.HubDecor) do
 		local clone = assets.cloneDecor(spot[1])
-		if clone and HubWorld.placeModel(clone, spot[2], spot[3], spot[4], spot[5], world.folder) then
+		local sx, sz = HubWorld.fitSpot(spot[2], spot[3], 4) -- PASSE 3 MONDE : hub de 300 x 300, décor ramené dans l'emprise
+		if clone and HubWorld.placeModel(clone, sx, sz, spot[4], spot[5], world.folder) then
 			placed += 1
 		end
 	end
@@ -82,14 +83,15 @@ task.spawn(function()
 		local cost = st and st.ok and st.parts or 0
 		if dims and cost > 0 and vParts + cost <= Config.Assets.sceneryBudgetParts then
 			local clone = assets.cloneModel("scenery", e[1])
-			local rot = e[4] or Placement.facing(-e[2], -e[3])
-			if clone and assets.place(clone, e[2], e[3], rot, (not e[5]) and dims.h or nil, world.folder, e[5] or dims.len, 0) then
+			local ex, ez = HubWorld.fitSpot(e[2], e[3], dims.r) -- PASSE 3 MONDE : positions prévues pour l'ancien hub de 420, ramenées dans 300 x 300
+			local rot = e[4] or Placement.facing(-ex, -ez)
+			if clone and assets.place(clone, ex, ez, rot, (not e[5]) and dims.h or nil, world.folder, e[5] or dims.len, 0) then
 				village += 1
 				vParts += cost
 				for _, d in ipairs(world.folder:GetChildren()) do
 					local n = d.Name
 					if (n == "Trunk" or n == "Leaves" or n == "Flower" or n == "PathStone") and d:IsA("BasePart") then
-						if math.sqrt((d.Position.X - e[2]) ^ 2 + (d.Position.Z - e[3]) ^ 2) < dims.r + 2 then
+						if math.sqrt((d.Position.X - ex) ^ 2 + (d.Position.Z - ez) ^ 2) < dims.r + 2 then
 							d:Destroy()
 						end
 					end

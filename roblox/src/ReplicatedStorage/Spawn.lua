@@ -7,7 +7,7 @@ local Spawn = {}
 Spawn.PRESETS = {
 	-- pocketSeconds (VAGUE 1) : secondes passées dans une POCHE (sol sans sortie, MapGeo.enclosed) avant d'être ramené au dernier point sûr.
 	game = { floorY = -25, half = 590, freefallSpeed = -160, freefallY = 40, noCharTimeout = 10, sky = 400, pocketSeconds = 3 },
-	hub = { floorY = -25, half = 205, freefallSpeed = -160, freefallY = 40, noCharTimeout = 10, sky = 140 },
+	hub = { floorY = -25, half = 155, freefallSpeed = -160, freefallY = 40, noCharTimeout = 10, sky = 140 },
 }
 
 -- st = { hasChar, alive, waited, x, y, z, vy, enclosed, enclosedFor, inWater } ; waited = secondes sans personnage ; enclosed = dans une poche

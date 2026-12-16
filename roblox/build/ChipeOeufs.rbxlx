@@ -6554,6 +6554,37 @@ function Culling.distanceTo(px, pz, zone)
 	return d > 0 and d or 0
 end
 
+-- PASSE 3 MONDE : distance horizontale d'un point à un rectangle { x0, x1, z0, z1 } (0 dedans) ; zone rectangulaire ou circulaire (distanceTo). Pur.
+function Culling.distanceToRect(px, pz, r)
+	local dx = math.max(r.x0 - px, 0, px - r.x1)
+	local dz = math.max(r.z0 - pz, 0, pz - r.z1)
+	return math.sqrt(dx * dx + dz * dz)
+end
+function Culling.distanceToZone(px, pz, zone)
+	if zone.x0 then
+		return Culling.distanceToRect(px, pz, zone)
+	end
+	return Culling.distanceTo(px, pz, zone)
+end
+
+-- PASSE 3 MONDE (« truc blanc au milieu de nulle part ») : emprises HORS CARTE à masquer de loin. Les salles à pièges du Château (Castle : x = ORIGIN.x ± largeur,
+-- de l'entrée jusqu'au bâtiment de fond, 45 studs après la dernière salle) flottaient dans le vide à l'est de la carte, visibles depuis le plateau et le
+-- coin nord-est (pâles dans la brume) ; le salon du Château (CastleHall, 300 studs en l'air) aussi. Masquées localement au-delà de cullAt, visibles dès qu'on y est
+-- (ou que la caméra d'une cinématique y est). Pur : { name, root = "World" | "Workspace", x0, x1, z0, z1 }.
+function Culling.offMapZones(Castle, CastleHall)
+	local out = {}
+	if Castle and Castle.ORIGIN then
+		local O, W, L, N = Castle.ORIGIN, Castle.ROOM_WIDTH or 40, Castle.ROOM_LENGTH or 56, Castle.ROOMS or 5
+		out[#out + 1] = { name = "CastleRun", root = "World", x0 = O.x - W / 2 - 30, x1 = O.x + W / 2 + 30, z0 = O.z - N * L - 80, z1 = O.z + 20 }
+	end
+	if CastleHall and CastleHall.ORIGIN then
+		local O = CastleHall.ORIGIN
+		local half = 80
+		out[#out + 1] = { name = "CastleHall", root = "Workspace", x0 = O.x - half, x1 = O.x + half, z0 = O.z - half, z1 = O.z + half }
+	end
+	return out
+end
+
 -- Découpe une liste en lots de `size` éléments (au moins 1).
 function Culling.chunks(list, size)
 	size = math.max(1, math.floor(size or 1))
@@ -7788,7 +7819,7 @@ local Spawn = {}
 Spawn.PRESETS = {
 	-- pocketSeconds (VAGUE 1) : secondes passées dans une POCHE (sol sans sortie, MapGeo.enclosed) avant d'être ramené au dernier point sûr.
 	game = { floorY = -25, half = 590, freefallSpeed = -160, freefallY = 40, noCharTimeout = 10, sky = 400, pocketSeconds = 3 },
-	hub = { floorY = -25, half = 205, freefallSpeed = -160, freefallY = 40, noCharTimeout = 10, sky = 140 },
+	hub = { floorY = -25, half = 155, freefallSpeed = -160, freefallY = 40, noCharTimeout = 10, sky = 140 },
 }
 
 -- st = { hasChar, alive, waited, x, y, z, vy, enclosed, enclosedFor, inWater } ; waited = secondes sans personnage ; enclosed = dans une poche
@@ -44189,6 +44220,26 @@ end
 ---------------------------------------------------------------- Lot modèles texturés (étape 5) : porte, portail et pads des maisons entrables
 -- Pads des emplacements : `pads` = HouseLayout.compute(...).pads (positions locales x, z et hauteur y du plancher / du SlotPet) ou nil (positions
 -- habituelles Config.padLocal). Déplace pad, cadre ; masque la dalle de piédestal d'un pad déplacé. plot.padsChanged = true si un pad a bougé.
+-- PASSE 3 MONDE (budget de Parts) : la dalle de piédestal d'un emplacement (cylindre de 0,5, centré à PEDESTAL_Y) est ENTIÈREMENT sous le dessus de
+-- la plateforme de la base (dessus à platformTop = 1) : 20 Parts invisibles par base (100 sur la carte), et au niveau 1 la rangée du fond dépassait de
+-- 1,3 stud sous l'arrière de la plateforme (liseré de marbre au ras de l'herbe). Une dalle n'est posée que si son dessus dépasse la plateforme. Pur.
+-- Diamètre de la barrière d'un domaine verrouillé : 2r + 2 ; pour un domaine posé sur le plateau du château (C = Map2.castle), borné pour que le disque reste
+-- 0,5 stud en deçà du muret de chaque bord du plateau. Pur, testé (tests/carte.luau).
+function Builder.gateDiameter(t, C)
+	local d = t.r * 2 + 2
+	if C and t.x >= C.x0 and t.x <= C.x1 and t.z >= C.z0 and t.z <= C.z1 then
+		local edge = math.min(t.x - C.x0, C.x1 - t.x, t.z - C.z0, C.z1 - t.z) - 0.5 - (Scenery.PLATEAU_WALL and Scenery.PLATEAU_WALL.t or 0) -- en deçà du muret
+		d = math.min(d, 2 * edge)
+	end
+	return d
+end
+Builder.CASTLE_ENTRY_PARTS = { CastleEntry = true, CastleGatePillar = true, CastleGateTop = true, CastleBoard = true } -- portique du Château, à la porte du donjon
+Builder.PEDESTAL_Y = 0.62
+Builder.PEDESTAL_H = 0.5
+function Builder.pedestalVisible(platformTop)
+	return Builder.PEDESTAL_Y + Builder.PEDESTAL_H / 2 > (platformTop or 1) + 0.01
+end
+
 function Builder.layoutPads(plot, pads)
 	if not (plot and plot.pads and plot.cf) then
 		return
@@ -45633,7 +45684,10 @@ function Builder.build()
 				-- le client ne la fait plus pulser) et ce qu'on voit est la haie basse et, à l'entrée, un portail de bois fermé (Scenery.enclosure).
 				-- Sans haie (citadelle de Zed : le plateau et ses remparts la bordent), la barrière reste à peine visible, gris pierre (jamais un mur invisible).
 				local gateT = hedged and 1 or 0.85
-				local gate = part({ Name = "ZoneGate", Size = Vector3.new(12, t.r * 2 + 2, t.r * 2 + 2), CFrame = CFrame.new(t.x, 6, t.z) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = hedged and Color3.fromRGB(96, 70, 46) or Color3.fromRGB(150, 146, 136), Material = Enum.Material.SmoothPlastic, Transparency = gateT, CastShadow = false }, folder)
+				-- PASSE 3 MONDE : sur le plateau du château (Zed), le disque de la barrière ne dépasse plus de la falaise (rayon r + 1 = 39 : il sortait de
+				-- 4 studs côté sud, plaque grise translucide de 12 de haut au pied de la falaise) ; ailleurs inchangé (Builder.gateDiameter, pur)
+				local gd = Builder.gateDiameter(t, M2.castle)
+				local gate = part({ Name = "ZoneGate", Size = Vector3.new(12, gd, gd), CFrame = CFrame.new(t.x, 6, t.z) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = hedged and Color3.fromRGB(96, 70, 46) or Color3.fromRGB(150, 146, 136), Material = Enum.Material.SmoothPlastic, Transparency = gateT, CastShadow = false }, folder)
 				gate:SetAttribute("Rival", t.rival)
 				gate:SetAttribute("Chapter", zone.chapter)
 				gate:SetAttribute("Steady", true)
@@ -45766,11 +45820,11 @@ function Builder.build()
 			local pad = part({ Name = "Pad" .. idx, Size = Vector3.new(8, 0.4, 8), CFrame = cf * CFrame.new(lx, 1.2, lz), Color = Color3.fromRGB(255, 255, 255), Transparency = 0.7, CanCollide = false }, model)
 			local lockText = sign(pad, "🔒", Color3.new(1, 1, 1), 2.5, 80)
 			pads[idx] = { part = pad, lock = lockText.Parent, frame = frame, content = nil }
-			if Config.Map.pedestals then
-				sceneryParts += Scenery.pedestal(sceneryHelpers, (cf * CFrame.new(lx, 0.62, lz)).Position, model, nil, 8.6, true)
+			if Config.Map.pedestals and Builder.pedestalVisible(1) then
+				sceneryParts += Scenery.pedestal(sceneryHelpers, (cf * CFrame.new(lx, Builder.PEDESTAL_Y, lz)).Position, model, nil, 8.6, true)
 			end
 		end
-		if Config.Map.pedestals then
+		if Config.Map.pedestals and Builder.pedestalVisible(1) then
 			pcall(function() -- lot modèles texturés : chaque dalle de piédestal rattachée au pad le plus proche (masquée si le pad est déplacé dans une maison)
 				for _, c in ipairs(model:GetChildren()) do
 					if c.Name == "PedestalSlab" then
@@ -45831,7 +45885,17 @@ function Builder.build()
 		return count
 	end)
 	deco("castle", function()
-		local cw, cn = Scenery.castle(sceneryHelpers, world, Castle, doorPos)
+		-- PASSE 3 MONDE : les salles à pièges (hors carte, à l'est) vont dans le dossier CastleRun, masqué de loin côté client (Culling.offMapZones) ;
+		-- l'entrée posée à la porte du donjon (portique, invite, tableau des temps) reste dans World, visible sur la carte
+		local run = Instance.new("Folder")
+		run.Name = "CastleRun"
+		run.Parent = world
+		local cw, cn = Scenery.castle(sceneryHelpers, run, Castle, doorPos)
+		for _, c in ipairs(run:GetChildren()) do
+			if Builder.CASTLE_ENTRY_PARTS[c.Name] then
+				c.Parent = world
+			end
+		end
 		result.castle = cw
 		builtCastle = cw
 		return cn
@@ -48276,6 +48340,113 @@ end
 
 ---------------------------------------------------------------- Château : plateau (h), palier du pont, cour fermée par des murs (herse), donjon
 -- Retourne (nombre de Parts, position de la porte du donjon).
+-- PASSE 3 MONDE : contour du plateau du château. Les autres domaines ont une haie ; le plateau de Zed n'avait qu'une falaise nue. Un MURET de pierre
+-- sobre (1,6 de haut : on l'enjambe d'un saut, rien n'est fermé) borde ses quatre côtés, ouvert là où l'on passe : arrivée du pont de pierre, palier,
+-- cascade, chemins posés sur le plateau. Et là où un chemin du plateau déborde de la falaise (sentier « Court » : 3 studs dans le vide), une
+-- AVANCÉE de falaise le porte, avec son muret côté vide. Pur : { walls = { { ax, az, bx, bz } }, ledges = { { x0, x1, z0, z1, wall = { ax, az, bx, bz } } } }.
+Scenery.PLATEAU_WALL = { h = 1.6, t = 1.2, minLen = 3, color = { 120, 116, 112 } }
+function Scenery.plateauEdges(cfg, G)
+	local M2 = cfg.Map2
+	local C, H = M2.castle, M2.castle.h
+	local T = Scenery.PLATEAU_WALL.t
+	-- côtés : coordonnée le long du bord (u), ligne du bord (fixe), sens vers l'intérieur
+	local sides = {
+		S = { fixed = C.z1, u0 = C.x0, u1 = C.x1, alongX = true, inward = -1 },
+		N = { fixed = C.z0, u0 = C.x0, u1 = C.x1, alongX = true, inward = 1 },
+		W = { fixed = C.x0, u0 = C.z0 + T, u1 = C.z1 - T, alongX = false, inward = 1 },
+		E = { fixed = C.x1, u0 = C.z0 + T, u1 = C.z1 - T, alongX = false, inward = -1 },
+	}
+	local cuts = { S = {}, N = {}, W = {}, E = {} }
+	local function cut(side, a, b)
+		cuts[side][#cuts[side] + 1] = { math.min(a, b), math.max(a, b) }
+	end
+	local bridgeDeck = nil -- bord est du tablier du pont de pierre
+	for _, b in ipairs(G.bridges or {}) do
+		if b.stone then
+			bridgeDeck = b.x + b.w / 2
+			cut("S", b.x - b.w / 2 - 1, b.x + b.w / 2 + 1)
+		end
+	end
+	if G.landing then
+		cut("W", G.landing.z0 - 1, G.landing.z1 + 1)
+	end
+	local wf = M2.waterfall
+	if wf then
+		cut("S", wf.x - 4, wf.x + 4)
+	end
+	local ledges = {}
+	for _, pth in ipairs(M2.paths or {}) do
+		if (pth.y or 0) == H then
+			local half = pth.kind == "minor" and (M2.minorHalf or 3) or (M2.pathHalf or 5)
+			for q = 1, #pth.pts - 1 do
+				local ax, az, bx, bz = pth.pts[q][1], pth.pts[q][2], pth.pts[q + 1][1], pth.pts[q + 1][2]
+				for key, sd in pairs(sides) do
+					-- distance de la bande du chemin à la ligne du bord, et débord au-delà (côté vide)
+					local ca, cb = sd.alongX and az or ax, sd.alongX and bz or bx
+					local ua, ub = sd.alongX and ax or az, sd.alongX and bx or bz
+					local outA, outB = (ca - sd.fixed) * -sd.inward, (cb - sd.fixed) * -sd.inward -- > 0 : au-delà du bord
+					local reach = math.max(outA, outB) + half
+					if reach > -(T + 1.5) then
+						cut(key, math.min(ua, ub) - 1, math.max(ua, ub) + 1)
+					end
+					if reach > 0.05 and math.abs(outA - outB) < 0.5 then -- tronçon parallèle au bord qui déborde : avancée de falaise dessous
+						local lo, hi = math.min(ua, ub), math.max(ua, ub)
+						if bridgeDeck and sd.alongX and key == "S" then
+							lo = math.max(lo, bridgeDeck + 0.05) -- le tablier du pont porte déjà le chemin de son côté
+						end
+						if hi - lo > 1 then
+							local depth = reach + 0.6 -- avancée : sous le chemin et sa lèvre de muret
+							local f0, f1 = sd.fixed, sd.fixed - sd.inward * depth
+							local wallC = sd.fixed - sd.inward * (depth - 0.3)
+							local L
+							if sd.alongX then
+								L = { x0 = lo, x1 = hi + 1, z0 = math.min(f0, f1), z1 = math.max(f0, f1), wall = { lo, wallC, hi + 1, wallC } }
+							else
+								L = { z0 = lo, z1 = hi + 1, x0 = math.min(f0, f1), x1 = math.max(f0, f1), wall = { wallC, lo, wallC, hi + 1 } }
+							end
+							ledges[#ledges + 1] = L
+						end
+					end
+				end
+			end
+		end
+	end
+	local walls = {}
+	for key, sd in pairs(sides) do
+		local pieces = { { sd.u0, sd.u1 } }
+		for _, c in ipairs(cuts[key]) do
+			local nextP = {}
+			for _, pc in ipairs(pieces) do
+				if c[2] <= pc[1] or c[1] >= pc[2] then
+					nextP[#nextP + 1] = pc
+				else
+					if c[1] > pc[1] then
+						nextP[#nextP + 1] = { pc[1], c[1] }
+					end
+					if c[2] < pc[2] then
+						nextP[#nextP + 1] = { c[2], pc[2] }
+					end
+				end
+			end
+			pieces = nextP
+		end
+		local line = sd.fixed + sd.inward * T / 2
+		for _, pc in ipairs(pieces) do
+			if pc[2] - pc[1] >= Scenery.PLATEAU_WALL.minLen then
+				if sd.alongX then
+					walls[#walls + 1] = { pc[1], line, pc[2], line, side = key }
+				else
+					walls[#walls + 1] = { line, pc[1], line, pc[2], side = key }
+				end
+			end
+		end
+	end
+	table.sort(walls, function(a, b)
+		return a.side .. a[1] .. a[2] < b.side .. b[1] .. b[2]
+	end)
+	return { walls = walls, ledges = ledges }
+end
+
 function Scenery.castlePlateau(h, parent, cfg, G)
 	local n = 0
 	local M2 = cfg.Map2
@@ -48288,6 +48459,21 @@ function Scenery.castlePlateau(h, parent, cfg, G)
 	local w, d = C.x1 - C.x0, C.z1 - C.z0
 	P({ Name = "CastleCliff", Size = Vector3.new(w, H + 1.5, d), Position = Vector3.new((C.x0 + C.x1) / 2, (H - 0.5 - 2) / 2, (C.z0 + C.z1) / 2), Color = rgb(128, 122, 118), Material = Enum.Material.Slate })
 	P({ Name = "CastlePlateau", Size = Vector3.new(w - 1, 0.5, d - 1), Position = Vector3.new((C.x0 + C.x1) / 2, H - 0.25, (C.z0 + C.z1) / 2), Color = rgb(108, 150, 84), Material = Enum.Material.Grass })
+	-- PASSE 3 MONDE : muret sobre sur le contour et avancées sous les chemins qui débordaient (Scenery.plateauEdges, pur)
+	local PW = Scenery.PLATEAU_WALL
+	local edges = Scenery.plateauEdges(cfg, G)
+	local wallCol = rgb(PW.color[1], PW.color[2], PW.color[3])
+	for _, w in ipairs(edges.walls) do
+		local len = math.sqrt((w[3] - w[1]) ^ 2 + (w[4] - w[2]) ^ 2)
+		local cy = H - 0.5 + PW.h / 2 -- posé sur le dessus de la falaise (sous le tapis d'herbe), dessus à H + 1,1
+		P({ Name = "PlateauWall", Size = Vector3.new(PW.t, PW.h, len), CFrame = CFrame.lookAt(Vector3.new((w[1] + w[3]) / 2, cy, (w[2] + w[4]) / 2), Vector3.new(w[3], cy, w[4])), Color = wallCol, Material = Enum.Material.Slate })
+	end
+	for _, l in ipairs(edges.ledges) do
+		P({ Name = "CastleLedge", Size = Vector3.new(l.x1 - l.x0, H + 2, l.z1 - l.z0), Position = Vector3.new((l.x0 + l.x1) / 2, (H - 2) / 2, (l.z0 + l.z1) / 2), Color = rgb(128, 122, 118), Material = Enum.Material.Slate })
+		local w = l.wall
+		local len = math.sqrt((w[3] - w[1]) ^ 2 + (w[4] - w[2]) ^ 2)
+		P({ Name = "PlateauWall", Size = Vector3.new(0.6, PW.h, len), CFrame = CFrame.lookAt(Vector3.new((w[1] + w[3]) / 2, H + PW.h / 2, (w[2] + w[4]) / 2), Vector3.new(w[3], H + PW.h / 2, w[4])), Color = wallCol, Material = Enum.Material.Slate })
+	end
 	local L = G.landing
 	P({ Name = "CastleLanding", Size = Vector3.new(L.x1 - L.x0 + 0.5, H, L.z1 - L.z0), Position = Vector3.new((L.x0 + L.x1) / 2 + 0.25, H / 2, (L.z0 + L.z1) / 2), Color = rgb(150, 146, 140), Material = Enum.Material.Slate })
 	-- cour de Zed : disque pavé et mur circulaire (rayon r + 2), rabattu le long du bord sud du plateau ; herse à l'entrée (Map2/TERR : traps.gate)
@@ -61654,10 +61840,21 @@ for _, key in ipairs(Config.TERR_ORDER) do -- REFONTE (lot 2) : une zone par ter
 	zones[#zones + 1] = { x = t.x, z = t.z, radius = t.r, names = { Config.territoryFolder(key) }, culled = false }
 end
 
+-- PASSE 3 MONDE : emprises hors carte (salles à pièges du Château, salon du Château) masquées de loin comme les domaines (Culling.offMapZones, pur)
+pcall(function()
+	local Castle = require(Shared:WaitForChild("Castle", 10))
+	local okHall, CastleHall = pcall(function()
+		return require(Shared:WaitForChild("CastleHall", 10))
+	end)
+	for _, z in ipairs(Culling.offMapZones(Castle, okHall and CastleHall or nil)) do
+		zones[#zones + 1] = { x0 = z.x0, x1 = z.x1, z0 = z.z0, z1 = z.z1, names = { z.name }, root = z.root, culled = false }
+	end
+end)
+
 local SWITCHABLE = { PointLight = true, SpotLight = true, SurfaceLight = true, ParticleEmitter = true, Beam = true, Fire = true, Smoke = true, Sparkles = true, BillboardGui = true, SurfaceGui = true, Highlight = true }
 
 local function collect(zone)
-	local world = workspace:FindFirstChild("World")
+	local world = zone.root == "Workspace" and workspace or workspace:FindFirstChild("World")
 	local items = {}
 	if world then
 		for _, name in ipairs(zone.names) do
@@ -61698,9 +61895,12 @@ local function apply(zone, hide)
 	end
 end
 
+-- PASSE 3 MONDE : tour de contrôle 4 fois par seconde au plus (une téléportation dans les salles du Château les affiche en moins d'un quart de seconde ;
+-- le contrôle ne coûte que quelques distances) ; distance = la plus petite entre le personnage et la caméra (une cinématique qui montre une zone l'affiche).
+local TICK = math.min(Config.Culling.interval, 0.25)
 task.spawn(function()
 	while true do
-		task.wait(Config.Culling.interval)
+		task.wait(TICK)
 		local ok = pcall(function()
 			local cam = workspace.CurrentCamera
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -61708,8 +61908,21 @@ task.spawn(function()
 			if not pos then
 				return
 			end
+			-- caméra prise en compte seulement pendant une cinématique ou un combat (Scriptable : elle peut montrer une zone loin du personnage) et si sa
+			-- position est lisible ; caméra normale = autour du personnage, distance au personnage seule
+			local okCam, camPos = pcall(function()
+				if not cam or cam.CameraType ~= Enum.CameraType.Scriptable then
+					return nil
+				end
+				local p = cam.CFrame.Position
+				return (p and type(p.X) == "number" and type(p.Z) == "number") and p or nil
+			end)
+			camPos = okCam and camPos or nil
 			for _, zone in ipairs(zones) do
-				local d = Culling.distanceTo(pos.X, pos.Z, zone)
+				local d = Culling.distanceToZone(pos.X, pos.Z, zone)
+				if camPos then
+					d = math.min(d, Culling.distanceToZone(camPos.X, camPos.Z, zone))
+				end
 				local hide = Culling.decide(d, zone.culled, Config.Culling.cullAt, Config.Culling.showAt)
 				if hide ~= zone.culled then
 					zone.culled = hide
