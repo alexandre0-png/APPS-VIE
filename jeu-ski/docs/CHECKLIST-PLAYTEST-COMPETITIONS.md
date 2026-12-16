@@ -45,3 +45,9 @@ Prérequis : build Rojo `jeu-ski/default.project.json`, mode Studio (les pistes 
 2. Arène de neige (`Workspace.BattleArenas.arene_neige` posée par ArenaBuilder) : 4 modes jouables ; spawns d'équipe symétriques ; `NoGlideBox` couvre le sol et un saut ; `InMatch` posé/retiré ; forts et colline capturés avec les rayons réels.
 3. Concours de freestyle : nécessite `Freestyle.Zones` (parc) ; 3+ joueurs, 2 manches, résumés de Glisse reçus à `endSession`, classement, récompenses (win/podium), disqualification d'un joueur aux figures suspectes, départ en cours de concours.
 4. `RequestEvents` : calendrier à 7 jours cohérent avec `Config/Events` ; deux serveurs voient les mêmes occurrences.
+
+## H. Client de bataille et départ verrouillé (à jouer, non exécuté)
+1. Bataille : viseur au centre, maintenir/relâcher lance (clic, `F`, gâchette, bouton tactile), jauge de charge, boule visible chez tous et au même endroit que la touche serveur (parité de trajectoire), neige à l'impact, marqueur de touche, flash de dégâts, barre de vie qui passe en alerte < 30 %, killfeed, score/manche/chrono, écran d'élimination avec compte à rebours puis réapparition protégée.
+2. Zone qui rétrécit (mêlée) : avertissement « hors de la zone » et dégâts continus dehors ; cercle visible/lisible (affichage du cercle dans le monde à ajouter si besoin) ; pas de dégâts pendant la protection.
+3. Départ de course : placement sans retour en arrière ni recalage (Glisse applique `PositionCorrected "server"`), coureur immobile pendant le 3-2-1 (attribut `RaceLocked`), libéré pile au signal ; départ individuel du slalom ; quitter pendant le compte à rebours libère.
+4. Latence 100–200 ms sur le lancer ; mobile : bouton « Lancer » accessible au pouce ; manette : gâchette droite.

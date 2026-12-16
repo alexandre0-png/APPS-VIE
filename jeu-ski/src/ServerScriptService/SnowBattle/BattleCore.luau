@@ -52,6 +52,24 @@ function Battle.new(opts)
 	self.goAt, self.endAt, self.endReason = nil, nil, nil
 	-- manches : round = manche courante ; roundStart = début de la manche ; roundWins[faction] = manches gagnées
 	self.round, self.roundStart, self.roundWins, self.rounds = 1, nil, {}, rules.rounds or 1
+	self.ring = nil
+	if opts.cfg.Ring and opts.cfg.Ring.Modes[opts.mode] and opts.arena then
+		local a = opts.arena
+		local ring = a.ring
+		if not ring and a.spawns and #a.spawns > 0 then
+			local cx, cz = 0, 0
+			for _, p in a.spawns do
+				cx += p.X / #a.spawns
+				cz += p.Z / #a.spawns
+			end
+			local far = 0
+			for _, p in a.spawns do
+				far = math.max(far, math.sqrt((p.X - cx) ^ 2 + (p.Z - cz) ^ 2))
+			end
+			ring = { X = cx, Z = cz, radius = far + opts.cfg.Ring.DefaultMargin }
+		end
+		self.ring = ring
+	end
 	self.intermissionUntil = nil
 	self.stats = { elapsed = 0 }
 	return self
@@ -480,6 +498,55 @@ local function checkEnd(self, now: number, events)
 	end
 end
 
+-- Rayon du cercle sûr à l'instant `now` (nil sans zone). Constant au début de la manche, puis linéaire jusqu'au rayon final.
+function Battle:ringRadius(now: number): number?
+	local ring = self.ring
+	if not ring or not self.roundStart then
+		return nil
+	end
+	local rc = self.cfg.Ring
+	local span = self.rules.timeLimit
+	local t = math.clamp((now - self.roundStart) / span, 0, 1)
+	local f = math.clamp((t - rc.StartFraction) / (1 - rc.StartFraction), 0, 1)
+	return ring.radius * (1 - f * (1 - rc.MinRadiusFraction))
+end
+
+-- État personnel pour le HUD client (valeurs SERVEUR) : vie, munitions, protection, scores, manche, zone, forts.
+function Battle:snapshot(key: string, now: number)
+	local p = self.players[key]
+	if not p then
+		return nil
+	end
+	local scores = {}
+	for f, v in self.scores do
+		scores[tostring(f)] = math.floor(v)
+	end
+	local roundEndsAt = if self.roundStart and self.phase == "running" then self.roundStart + self.rules.timeLimit else nil
+	local ring = if self.ring then { X = self.ring.X, Z = self.ring.Z, radius = self:ringRadius(now) } else nil
+	return {
+		type = "status",
+		phase = self.phase,
+		hp = math.max(0, math.floor(p.hp)),
+		maxHp = self.cfg.MaxHealth,
+		ammo = math.floor(p.ammo),
+		maxAmmo = self.cfg.Snowball.MaxAmmo,
+		alive = p.alive,
+		protectedUntil = if now < p.protectedUntil then p.protectedUntil else nil,
+		respawnAt = p.respawnAt,
+		team = p.team,
+		faction = factionOf(self, p),
+		score = math.floor(p.score),
+		scores = scores,
+		round = self.round,
+		rounds = self.rounds,
+		roundWins = table.clone(self.roundWins),
+		roundEndsAt = roundEndsAt,
+		scoreLimit = self.rules.scoreLimit,
+		ring = ring,
+		zones = if self.zones then self.zones:snapshot() else nil,
+	}
+end
+
 -- Avance la simulation jusqu'à `now` (horloge serveur). Retour : liste d'événements.
 function Battle:update(now: number)
 	local events = {}
@@ -527,6 +594,23 @@ function Battle:update(now: number)
 				p.respawnAt = nil
 				p.protectedUntil = now + cfg.Respawn.ProtectionSeconds
 				table.insert(events, { type = "respawn", player = k, protectedUntil = p.protectedUntil })
+			end
+		end
+	end
+	-- zone qui rétrécit : dégâts continus hors du cercle sûr (joueurs vivants, non protégés)
+	local radius = self:ringRadius(now)
+	if radius then
+		for _, k in self.order do
+			local p = self.players[k]
+			if p.connected and p.alive and p.pos and not self:isProtected(p, now) then
+				local d = math.sqrt((p.pos.X - self.ring.X) ^ 2 + (p.pos.Z - self.ring.Z) ^ 2)
+				if d > radius then
+					p.hp -= cfg.Ring.DamagePerSecond * dt
+					p.lastDamagedAt = now
+					if p.hp <= 0 then
+						eliminate(self, p, nil, now, events)
+					end
+				end
 			end
 		end
 	end

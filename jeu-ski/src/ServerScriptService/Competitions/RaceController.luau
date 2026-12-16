@@ -197,6 +197,13 @@ function Controller:startRace(race, now: number)
 				race.core:reposition(key, slots[i], now)
 			end
 		end
+		-- verrou de départ : immobile sur la ligne jusqu'au signal PROPRE à chaque coureur (départs individuels : slalom)
+		if self.d.setLocked then
+			for _, key in race.core.order do
+				self.d.setLocked(key, true)
+			end
+			race.locked = true
+		end
 		if self.openLobby[race.trackId .. ":" .. race.mode] == race.id then
 			self.openLobby[race.trackId .. ":" .. race.mode] = nil
 		end
@@ -205,7 +212,17 @@ function Controller:startRace(race, now: number)
 	return ok
 end
 
+local function unlockAll(self, race)
+	if race.locked and self.d.setLocked then
+		for _, key in race.core.order do
+			self.d.setLocked(key, false)
+		end
+	end
+	race.locked = false
+end
+
 local function dropRace(self, race)
+	unlockAll(self, race)
 	for _, key in race.core.order do
 		if self.byPlayer[key] == race.id then
 			self.byPlayer[key] = nil
@@ -229,6 +246,9 @@ function Controller:leave(key: string)
 	end
 	local race = self.races[raceId]
 	self.byPlayer[key] = nil
+	if self.d.setLocked then
+		self.d.setLocked(key, false) -- un joueur qui quitte pendant le compte à rebours est libéré
+	end
 	if self.d.activity then
 		self.d.activity:release(key, "race")
 	end
@@ -251,7 +271,31 @@ end
 
 local FORWARD = { checkpoint = true, gate_passed = true, gate_missed = true, false_start = true, dq = true, finish = true, lap = true }
 
+-- Déverrouille chaque coureur à SON signal de départ (startAt propre ; commun en départ groupé).
+local function releaseLocks(self, race, now: number)
+	if not race.locked or not self.d.setLocked then
+		return
+	end
+	local remaining = 0
+	race.unlocked = race.unlocked or {}
+	for _, key in race.core.order do
+		local r = race.core:runner(key)
+		if not race.unlocked[key] then
+			if r.startAt and now >= r.startAt then
+				race.unlocked[key] = true
+				self.d.setLocked(key, false)
+			else
+				remaining += 1
+			end
+		end
+	end
+	if remaining == 0 then
+		race.locked = false
+	end
+end
+
 local function sampleRace(self, race, now: number)
+	releaseLocks(self, race, now)
 	if now - race.lastSample < self.d.cfg.SampleInterval then
 		return
 	end

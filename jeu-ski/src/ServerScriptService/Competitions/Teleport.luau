@@ -6,7 +6,9 @@ local Teleport = {}
 local WINDOW_SECONDS = 2
 
 -- pos : { X, Y, Z } ; lookAt : { X, Y, Z }? (orientation horizontale). Retour : true si le personnage a été déplacé.
-function Teleport.to(antiExploit, player: Player, pos, lookAt): boolean
+-- notify : (player, cframe) -> () optionnel — prévient le CLIENT (PositionCorrected) : la physique de glisse est possédée par le
+-- client et réécrit le CFrame à chaque image ; sans ce message le personnage « revient » et AntiExploit le recale à tort.
+function Teleport.to(antiExploit, player: Player, pos, lookAt, notify): boolean
 	local character = player.Character
 	if not character or not character:FindFirstChild("HumanoidRootPart") then
 		return false
@@ -17,6 +19,9 @@ function Teleport.to(antiExploit, player: Player, pos, lookAt): boolean
 		antiExploit.allowMovement(player, WINDOW_SECONDS)
 	end
 	character:PivotTo(cf)
+	if notify then
+		notify(player, cf)
+	end
 	if antiExploit and antiExploit.closeWindow then
 		antiExploit.closeWindow(player, cf)
 	end

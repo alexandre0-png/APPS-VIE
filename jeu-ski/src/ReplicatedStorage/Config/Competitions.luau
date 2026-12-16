@@ -168,6 +168,16 @@ Competitions.Battle = {
 		DecayFactor = 0.5, -- vitesse de retombée de la jauge quand personne n'est en train de capturer
 	},
 
+	-- Zone qui rétrécit (mêlée générale) : cercle sûr autour de l'arène ; hors du cercle, dégâts continus modérés.
+	Ring = {
+		Modes = { ffa = true },
+		StartFraction = 0.3, -- fraction de la durée de manche avant le début du rétrécissement
+		MinRadiusFraction = 0.35, -- rayon final / rayon initial
+		DamagePerSecond = 6,
+		DefaultMargin = 20, -- rayon initial par défaut = point d'apparition le plus éloigné + marge
+	},
+	StatusInterval = 0.25, -- diffusion de l'état personnel (vie, munitions, scores, zone) aux joueurs du match
+
 	-- Équipes
 	AllowFriendlyFire = false,
 
@@ -225,6 +235,26 @@ Competitions.Freestyle = {
 Competitions.Bridge = {
 	DefaultDiscipline = "ski", -- discipline transmise à Progression (jamais lue d'un attribut déclaré par le client)
 	MaxContentLength = 64,
+}
+
+----------------------------------------------------------------------------------------------------
+-- HUD DE BATAILLE (client : affichage seulement, aucune autorité)
+----------------------------------------------------------------------------------------------------
+Competitions.BattleHud = {
+	ChargeSeconds = 0.9, -- temps de maintien pour une charge pleine
+	MaxVisibleProjectiles = 48,
+	MaxImpacts = 24,
+	KillfeedMax = 5,
+	KillfeedSeconds = 6,
+	HitMarkerSeconds = 0.35,
+	DamageFlashSeconds = 0.6,
+	ImpactSeconds = 0.8,
+	BannerSeconds = 2.5,
+	LowHealthFraction = 0.3, -- barre de vie en alerte en dessous
+	-- Sons : ids d'assets (0 = silencieux). Aucun son n'est livré : liste des manquants dans docs/INTERFACES.md.
+	Sounds = { throw = 0, hit = 0, hurt = 0, eliminated = 0, respawn = 0, roundStart = 0, win = 0 },
+	-- Animation de lancer (code, sans asset) : angles en degrés du bras droit
+	ThrowAnimation = { WindUpDegrees = -70, ReleaseDegrees = 40, Seconds = 0.28 },
 }
 
 ----------------------------------------------------------------------------------------------------
