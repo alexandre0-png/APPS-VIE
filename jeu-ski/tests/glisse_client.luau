@@ -188,35 +188,50 @@ do
 	check("vidée", (Messages.update(q2, 100)) == nil)
 end
 
--- 7. Mixage audio --------------------------------------------------------------------------------------------------
+-- 7. Mixage audio (Config/Sounds = source unique des identifiants et volumes) ------------------------------------------
 do
+	local Sounds = require("../src/ReplicatedStorage/Config/Sounds")
 	local still = Mix.loops(Config, { speed = 0, grounded = true })
-	check("arrêt : pas de vent", still.wind.volume == 0)
+	check("arrêt : pas de vent ni de glisse", still.windLow.volume == 0 and still.windHigh.volume == 0 and still.glide.volume == 0)
+	local slow = Mix.loops(Config, { speed = 35, grounded = true })
+	check("vitesse moyenne : vent léger surtout", slow.windLow.volume > slow.windHigh.volume, string.format("%.2f %.2f", slow.windLow.volume, slow.windHigh.volume))
 	local fast = Mix.loops(Config, { speed = 120, grounded = true, carving = true, edge = 0.8 })
-	check("pleine vitesse : vent plein", fast.wind.volume == 1)
+	check("pleine vitesse : vent fort plein", fast.windHigh.volume == 1 and fast.windHigh.volume > fast.windLow.volume)
 	check("carving : son de carre", fast.carve.volume > 0.5 and fast.skid.volume == 0)
+	check("au sol : son de glisse", fast.glide.volume > 0)
 	local skid = Mix.loops(Config, { speed = 40, grounded = true, skidding = true, skid = 0.6 })
 	check("dérapage : son de dérapage", skid.skid.volume > 0 and skid.carve.volume == 0)
 	local air = Mix.loops(Config, { speed = 60, grounded = false })
-	check("en l'air : pas de neige", air.carve.volume == 0 and air.skid.volume == 0)
+	check("en l'air : ni neige ni glisse", air.carve.volume == 0 and air.skid.volume == 0 and air.glide.volume == 0)
 	local crash = Mix.loops(Config, { speed = 60, grounded = true, crashed = true, carving = true, edge = 1 })
 	check("chute : pas de carre", crash.carve.volume == 0)
-	check("NaN : silence", Mix.loops(Config, { speed = 0 / 0 }).wind.volume == 0)
+	check("NaN : silence", Mix.loops(Config, { speed = 0 / 0 }).windHigh.volume == 0)
 	check("réception -> land", (Mix.oneShot(Config, { type = "land", impact = 40 })) == "land")
 	check("chute -> crash", (Mix.oneShot(Config, { type = "crash" })) == "crash")
-	check("porte de départ -> gateStart", (Mix.oneShot(Config, { type = "chrono_start" })) == "gateStart")
+	check(
+		"portes -> départ / intermédiaire / arrivée",
+		(Mix.oneShot(Config, { type = "chrono_start" })) == "gateStart"
+			and (Mix.oneShot(Config, { type = "chrono_split" })) == "gateSplit"
+			and (Mix.oneShot(Config, { type = "chrono_finish" })) == "gateFinish"
+	)
 	check("événement sans son -> nil", (Mix.oneShot(Config, { type = "collide" })) == nil)
-	check("son manquant (id vide) : indisponible", not Mix.available(Config, "carve"))
-	for name, s in Config.audio.sounds do
-		check("son " .. name .. " : id texte", type(s.id) == "string")
-		check("son " .. name .. " : pas d'id en dur hors config (rbxasset ou vide)", s.id == "" or s.id:find("^rbxasset://") ~= nil or s.id:find("^rbxassetid://%d+$") ~= nil, s.id)
+	check("pas : arrêt -> aucun", Mix.stepInterval(Config, 0) == nil)
+	local i1, i2 = Mix.stepInterval(Config, 8), Mix.stepInterval(Config, 16)
+	check("pas : plus rapides en courant", i1 ~= nil and i2 ~= nil and i2 < i1)
+	-- chaque rôle pointe vers une entrée de Config/Sounds, id numérique > 0, vol 0..1 ; aucun id dans GlisseConfig
+	for role, key in Config.audio.roles do
+		local id, entry = Mix.resolve(Config, Sounds, role)
+		check("rôle " .. role .. " -> Config/Sounds." .. key, id ~= nil and entry ~= nil and type(entry.vol) == "number" and entry.vol >= 0 and entry.vol <= 1, key)
 	end
-	-- chaque son manquant est listé pour l'utilisateur
+	check("id 0 : ignoré sans erreur", (Mix.resolve(Config, { vent_leger_loop = { id = 0, loop = true, vol = 0.3 } }, "windLow")) == nil)
+	check("clé absente : ignorée", (Mix.resolve(Config, {}, "windLow")) == nil)
+	check("Config/Sounds absent : ignoré", (Mix.resolve(Config, nil, "windLow")) == nil)
+	check("id texte hors format : refusé", (Mix.resolve(Config, { vent_leger_loop = { id = "http://x" } }, "windLow")) == nil)
+	local src = fs.readFile("src/ReplicatedStorage/Modules/Glisse/GlisseConfig.luau")
+	check("GlisseConfig : aucun identifiant de son en dur", src:find("rbxassetid://%d") == nil and src:find("rbxasset://sounds") == nil)
 	local doc = fs.readFile("docs/SONS_GLISSE.md")
-	for name, s in Config.audio.sounds do
-		if s.id == "" then
-			check("son manquant " .. name .. " listé dans docs/SONS_GLISSE.md", doc:find("`" .. name .. "`") ~= nil)
-		end
+	for role, key in Config.audio.roles do
+		check("rôle " .. role .. " documenté", doc:find("`" .. key .. "`") ~= nil)
 	end
 end
 
@@ -246,7 +261,7 @@ do
 	local controls = fs.readFile(dir .. "Controls.luau")
 	check("manette : déchausser / rechausser", controls:find("ButtonL3") ~= nil or controls:find("DPadDown") ~= nil)
 	local audio = fs.readFile(dir .. "GlisseAudio.luau")
-	check("audio : SoundGroup configurable", audio:find("SoundGroup") ~= nil and audio:find("Mix%.available") ~= nil)
+	check("audio : SoundGroup et Config/Sounds", audio:find("SoundGroup") ~= nil and audio:find("Mix%.resolve") ~= nil and audio:find("warn%(") == nil)
 	local server = fs.readFile("src/ServerScriptService/Glisse/GlisseServer.server.luau")
 	check("serveur : refus motivé", server:find("Names%.GlisseRestartDenied") ~= nil)
 	check("serveur : secours dans le vide", server:find("inVoid") ~= nil)

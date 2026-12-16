@@ -553,25 +553,36 @@ GlisseConfig.hudMessages = {
 }
 
 -- Audio de glisse (GlisseAudio, SoundGroup « Effects » réglé par le volume des effets du menu) -------------------------
--- id vide = son manquant : silence, liste dans docs/SONS_GLISSE.md. Sons « rbxasset:// » : fichiers intégrés au moteur
--- Roblox (aucun asset tiers), présence à confirmer dans Studio.
+-- roles : rôle de glisse -> clé de Config/Sounds (identifiants et volumes de base `vol` : Config/Sounds, source unique).
+-- Une clé absente ou d'id 0 = silence sans erreur. Liste et réglages : docs/SONS_GLISSE.md.
 GlisseConfig.audio = {
 	soundGroup = "Effects",
+	roles = {
+		windLow = "vent_leger_loop",
+		windHigh = "vent_fort_loop",
+		glide = "glisse_loop",
+		carve = "carre_loop",
+		skid = "derapage_loop",
+		takeoff = "decollage",
+		land = "reception",
+		crash = "chute",
+		gateStart = "depart_go",
+		gateSplit = "checkpoint",
+		gateFinish = "arrivee",
+		step1 = "pas_neige_1",
+		step2 = "pas_neige_2",
+		step3 = "pas_neige_3",
+	},
 	windMinSpeed = 8, -- studs/s : en dessous, pas de vent
 	windRefSpeed = 100, -- studs/s : vent à plein volume
+	windCrossover = 0.55, -- part de la vitesse de référence où le vent fort relaie le vent léger
 	windAirBoost = 1.2,
 	carveMinSpeed = 6,
-	smoothing = 8, -- 1/s : lissage des volumes en boucle
-	sounds = {
-		wind = { id = "rbxasset://sounds/action_falling.mp3", volume = 0.35, looped = true },
-		carve = { id = "", volume = 0.5, looped = true },
-		skid = { id = "", volume = 0.55, looped = true },
-		takeoff = { id = "rbxasset://sounds/action_jump.mp3", volume = 0.35 },
-		land = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.6 },
-		crash = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.9, pitch = 0.7 },
-		gateStart = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.5 },
-		gateFinish = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.6, pitch = 1.25 },
-	},
+	smoothing = 8, -- 1/s : lissage des volumes en boucle (fondus)
+	stepMinSpeed = 2, -- studs/s : pas dans la neige à pied au-dessus
+	stepDistance = 4.5, -- studs entre deux pas
+	stepMinInterval = 0.22,
+	stepMaxInterval = 0.7,
 }
 
 -- Effet léger des AUTRES skieurs (projections, local, aucun réseau) ---------------------------------------------------

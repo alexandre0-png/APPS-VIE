@@ -40,6 +40,15 @@ local AudioMix = require(Mods:WaitForChild("GlisseAudioMix"))
 local ConfigFolder = ReplicatedStorage:WaitForChild("Config")
 local Limits = require(ConfigFolder:WaitForChild("Limits")) :: any
 local Locale = require(ConfigFolder:WaitForChild("Locale")) :: any
+-- Sons du jeu (source unique des identifiants et volumes) ; absent : glisse muette, sans erreur
+local Sounds: any = nil
+do
+	local mod = ConfigFolder:WaitForChild("Sounds", 5)
+	if mod and mod:IsA("ModuleScript") then
+		local ok, m = pcall(require, mod)
+		Sounds = if ok then m else nil
+	end
+end
 local Text = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("Text")) :: any
 local RemotesClient = require(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Client"))
 local RNames = RemotesClient.Names
@@ -645,7 +654,7 @@ local function onCharacter(character: Model)
 		refresh = 0,
 		zoneCheck = 0,
 		effects = GlisseEffects.new(root, rootOffset, Config),
-		audio = GlisseAudio.new(Config, AudioMix, root),
+		audio = GlisseAudio.new(Config, AudioMix, Sounds, root),
 		mounted = false,
 		lastWritten = nil :: Vector3?,
 		ctx = nil,
@@ -773,6 +782,10 @@ RunService.PreSimulation:Connect(function(dt: number)
 	if not settings.riding or not s.state or not s.mounted then
 		if s.audio then
 			s.audio:update(nil, dt)
+			-- à pied : pas dans la neige (vitesse horizontale, au sol)
+			local v = s.root.AssemblyLinearVelocity
+			local onFoot = block == nil or Rules.blockIsWalk(block) -- pas sur une remontée ni un siège
+			s.audio:walk(Vector3.new(v.X, 0, v.Z).Magnitude, onFoot and s.humanoid.FloorMaterial ~= Enum.Material.Air, dt)
 		end
 		return
 	end
@@ -873,6 +886,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 				Runtime.events:fire(e, st)
 			elseif g.kind == "split" then
 				Chrono.split(chrono, now)
+				s.audio:event({ type = "chrono_split" })
 			else
 				local prevBest = chrono.best
 				local time = Chrono.finish(chrono, now)
