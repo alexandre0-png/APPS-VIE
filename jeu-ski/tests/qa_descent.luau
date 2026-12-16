@@ -29,8 +29,8 @@ local EconomyCore = require("../src/ServerScriptService/Economy/EconomyCore")
 local GamePassCore = require("../src/ServerScriptService/Boutique/GamePassCore")
 local SeasonCore = require("../src/ServerScriptService/Boutique/SeasonCore")
 local Geometry = require("../src/ServerScriptService/Competitions/Geometry")
-local DescentCore = require("../src/ServerScriptService/Descent/DescentCore")
 local ExplorationCore = require("../src/ServerScriptService/Descent/ExplorationCore")
+local DescentRewards = require("../src/ServerScriptService/Descent/DescentRewards")
 
 local reasons = ReasonTable.build(EconomyConfig, Rewards, Products)
 local DAY = 20000 * 86400
@@ -241,7 +241,16 @@ local POI = { id = "belvedere", nameKey = "poi.qa", pos = v(1000, 50, 0), value 
 
 -- Charge le VRAI Descent/init.luau sur le monde W. Retour : contrôleur { char, at(pos), tick(n), results }.
 local function loadDescent(W)
+	local listeners = {}
 	local D = { results = {}, attrs = { GlisseDiscipline = "ski" }, tags = {}, pos = v(0, 100, -40) }
+	-- DescentApi factice (mesure seule, comme celle de la Glisse) : descentFinished:connect + déclenchement par D.descend
+	D.api = {
+		descentFinished = {
+			connect = function(_, fn)
+				table.insert(listeners, fn)
+			end,
+		},
+	}
 	local root = {}
 	local char = {
 		GetAttribute = function(_, k)
@@ -290,10 +299,23 @@ local function loadDescent(W)
 					list = function()
 						return { TRACK }
 					end,
+					get = function(id)
+						return if id == TRACK.id then TRACK else nil
+					end,
 				}),
 			},
 		},
-		ServerScriptService = { Competitions = { Geometry = node(Geometry) } },
+		ServerScriptService = {
+			Competitions = { Geometry = node(Geometry) },
+			Glisse = {
+				FindFirstChild = function(_, n)
+					return if n == "DescentApi" then node(D.api) else nil
+				end,
+			},
+			FindFirstChild = function(self, n)
+				return rawget(self, n)
+			end,
+		},
 	}
 	local env = {
 		game = {
@@ -310,8 +332,12 @@ local function loadDescent(W)
 			spawn = function(fn, ...)
 				fn(...)
 			end,
+			delay = function(_, fn)
+				W.delayed = W.delayed or {}
+				table.insert(W.delayed, fn)
+			end,
 		},
-		script = { DescentCore = node(DescentCore), ExplorationCore = node(ExplorationCore) },
+		script = { DescentRewards = node(DescentRewards), ExplorationCore = node(ExplorationCore) },
 		require = req,
 		os = W.fakeOs,
 	}
@@ -324,6 +350,7 @@ local function loadDescent(W)
 		playerData = W.playerData,
 		progression = {
 			recordBest = P.recordBest,
+			isRecord = P.isRecord,
 			visitedSet = P.visitedSet,
 			markVisited = P.markVisited,
 			reportActivity = function(player, r)
@@ -349,13 +376,48 @@ local function loadDescent(W)
 		W.clock.t += 0.5
 		hb(0.5)
 	end
-	-- Descente le long de Z à `speed` studs/s, de zFrom à zTo ; xFn(z) optionnel (détour latéral).
-	function D.ride(speed, zFrom, zTo, xFn)
-		local z = zFrom or -40
-		while z <= (zTo or 640) do
-			D.at(v(if xFn then xFn(z) else 0, 100 - z / 10, z))
-			z += speed * 0.5
+	-- Descente mesurée par la Glisse (DescentApi.descentFinished) : summary + req comme le fait DescentService.
+	function W.runDelayed()
+		local list = W.delayed or {}
+		W.delayed = {}
+		for _, fn in list do
+			fn()
 		end
+	end
+	local runId = 0
+	function D.descend(opts)
+		opts = opts or {}
+		runId += 1
+		local duration = opts.durationSec or 31
+		local summary = {
+			trackId = "qa_piste",
+			distance = opts.distance or 600,
+			durationSec = duration,
+			valid = if opts.valid == nil then true else opts.valid,
+			completed = true,
+		}
+		local req = if opts.noReq
+			then nil
+			else {
+				activity = "descent",
+				difficulty = ProgressionConfig.TrackDifficulty.blue,
+				factor = 0.9,
+				result = "finish",
+				content = "qa_piste",
+				durationSec = duration,
+				discipline = "ski",
+				txId = "descent:run" .. runId .. ":" .. W.player.UserId,
+			}
+		for _, fn in listeners do
+			fn(W.player, summary, req)
+		end
+	end
+	-- Approche d'un point d'intérêt par un déplacement plausible (pas de 20 studs), puis 2 échantillons dans le rayon.
+	function D.visitPoi()
+		D.at(v(940, 50, 0))
+		D.at(v(980, 50, 0))
+		D.at(v(1000, 50, 0))
+		D.at(v(1000, 50, 1))
 	end
 	return D
 end
@@ -392,17 +454,16 @@ end
 ----------------------------------------------------------------------------------------------------
 -- 1. Descent : détection serveur et versement
 ----------------------------------------------------------------------------------------------------
-H.test("descente complète (portes dans l'ordre, ~31 s) : un seul reportActivity réussi + descent_finished", function()
+H.test("descente mesurée par la Glisse : un seul reportActivity réussi + descent_finished", function()
 	local W = newWorld()
 	local D = loadDescent(W)
-	D.ride(20)
+	D.descend()
 	H.eq(#D.results, 1, "un rapport")
 	local r = D.results[1]
 	H.ok(r.res.ok, "versement : " .. tostring(r.res.err))
 	H.eq(r.req.activity, "descent")
-	H.eq(r.req.content, "descent:qa_piste")
+	H.eq(r.req.content, "qa_piste")
 	H.eq(r.req.difficulty, ProgressionConfig.TrackDifficulty.blue)
-	H.ok(r.req.durationSec >= 27 and r.req.durationSec <= 40, "durée " .. tostring(r.req.durationSec))
 	H.eq(r.req.discipline, "ski")
 	H.eq(missionCount(W, "descent_finished"), 1, "mission descent_finished")
 	local m
@@ -414,83 +475,25 @@ H.test("descente complète (portes dans l'ordre, ~31 s) : un seul reportActivity
 	H.eq(m.trackId, "qa_piste")
 	H.eq(m.difficulty, "blue")
 	H.eq(m.night, false)
-	H.ok(m.distance > 590, "distance " .. tostring(m.distance))
+	H.eq(m.distance, 600)
 	H.ok((W.store.p.wallet.coins or 0) > EconomyConfig.StartingBalances.coins, "pièces versées")
 end)
 
-H.test("porte sautée (détour latéral sans téléportation) : aucun versement, aucune mission", function()
+H.test("descente invalide ou sans requête (Glisse : < 20 s, hors piste, délai) : rien", function()
 	local W = newWorld()
 	local D = loadDescent(W)
-	D.ride(20, -40, 640, function(z)
-		return if z > 100 and z < 300 then 100 * math.sin((z - 100) / 200 * math.pi) else 0
-	end)
-	H.eq(#D.results, 0, "rapports")
-	H.eq(missionCount(W, "descent_finished"), 0)
-end)
-
-H.test("durée trop courte (36 studs/s, ~17 s < 0,9 x 30 s) : rien", function()
-	local W = newWorld()
-	local D = loadDescent(W)
-	D.ride(36)
+	D.descend({ valid = false })
+	D.descend({ noReq = true })
 	H.eq(#D.results, 0)
 	H.eq(#W.calls, 0)
-end)
-
-H.test("téléportation de z=300 à l'arrivée : rien (y compris en finissant la piste ensuite)", function()
-	local W = newWorld()
-	local D = loadDescent(W)
-	D.ride(20, -40, 300)
-	D.at(v(0, 40, 590))
-	D.ride(20, 600, 660)
-	H.eq(#D.results, 0)
-end)
-
-H.test("téléportation verticale (même X/Z, +500 studs) entre deux portes : la descente continue [analyse]", function()
-	-- DescentCore ne contrôle que la vitesse HORIZONTALE (horizontalDist) : documenté ici, sans effet sur le gain
-	-- (les portes restent obligatoires et la durée minimale aussi).
-	local W = newWorld()
-	local D = loadDescent(W)
-	D.ride(20, -40, 300)
-	D.at(v(0, 600, 310))
-	D.ride(20, 320, 640)
-	H.eq(#D.results, 1, "descente comptée malgré le saut vertical")
-end)
-
-H.test("remontée (OnLift) / match / NoGlide / sans glisse pendant la descente : abandonnée", function()
-	for _, setup in
-		{
-			function(D)
-				D.attrs.OnLift = true
-			end,
-			function(D)
-				D.attrs.InMatch = true
-			end,
-			function(D)
-				D.tags.NoGlide = true
-			end,
-			function(D)
-				D.attrs.GlisseDiscipline = "none"
-			end,
-		}
-	do
-		local W = newWorld()
-		local D = loadDescent(W)
-		D.ride(20, -40, 300)
-		setup(D)
-		D.at(v(0, 70, 310))
-		D.attrs = { GlisseDiscipline = "ski" }
-		D.tags = {}
-		D.ride(20, 320, 640)
-		H.eq(#D.results, 0, "abandon")
-	end
+	H.eq(missionCount(W, "descent_finished"), 0)
 end)
 
 H.test("deux descentes de suite : anti-répétition 1 puis 0,8 ; 2e sans prime de première fois", function()
 	local W = newWorld()
 	local D = loadDescent(W)
-	D.ride(20)
-	D.at(v(0, 100, -200)) -- retour au sommet (téléportation : réinitialise l'échantillon)
-	D.ride(20, -40, 640)
+	D.descend()
+	D.descend()
 	local ok = okResults(D, "descent")
 	H.eq(#ok, 2, "deux versements")
 	H.eq(ok[1].res.detail.repeatMultiplier, 1, "1re")
@@ -501,58 +504,80 @@ H.test("deux descentes de suite : anti-répétition 1 puis 0,8 ; 2e sans prime d
 	H.ok(ok[1].req.txId ~= ok[2].req.txId, "txId distincts")
 end)
 
-H.test("record personnel : 1er passage = référence (result finish), 2e plus rapide = pb + réputation", function()
+H.test("record personnel : 1er passage = référence (finish), 2e nettement plus rapide = pb, record après versement", function()
 	local W = newWorld()
 	local D = loadDescent(W)
-	D.ride(18)
-	D.at(v(0, 100, -200))
-	D.ride(20, -40, 640)
+	D.descend({ durationSec = 40 })
+	D.descend({ durationSec = 36 })
 	local ok = okResults(D, "descent")
 	H.eq(#ok, 2, "deux versements")
 	H.eq(ok[1].req.result, "finish")
 	H.eq(ok[2].req.result, "pb")
-	H.ok(W.data.progression.bests["descent:qa_piste"] < ok[1].req.durationSec, "record enregistré")
+	H.eq(W.data.progression.bests["descent:qa_piste"], 36, "record enregistré")
+	-- amélioration négligeable (< 0,5 s) : pas un record
+	D.descend({ durationSec = 35.8 })
+	H.eq(D.results[3].req.result, "finish", "amélioration trop faible")
 end)
 
-H.known("Économie b10fb506", "DescentCore.luau:84 chrono relancé à chaque échantillon dans le rayon de départ : 21 studs/s, 28,5 s entrée->arrivée (>= 27 s) refusée", function()
-	-- Geometry.segmentSphereEntry renvoie 0 quand le point précédent est DÉJÀ dans la sphère : tant que le joueur
-	-- traverse le rayon de départ (20 studs), startT est repoussé ; la durée est mesurée depuis la SORTIE de la zone.
+H.test("record : une descente non payée n'enregistre ni référence ni record", function()
+	local W = newWorld({ fail = { descent = 1 } })
+	local D = loadDescent(W)
+	D.descend({ durationSec = 40 })
+	H.eq(D.results[1].res.ok, false, "échec du versement")
+	H.eq(W.data.progression.bests, nil, "aucune référence enregistrée")
+end)
+
+H.test("record : la référence d'un 1er passage est plafonnée au temps de référence lent de la piste (90 s)", function()
 	local W = newWorld()
 	local D = loadDescent(W)
-	D.ride(21)
-	H.eq(#okResults(D, "descent"), 1, "descente légitime (28,5 s depuis l'entrée dans le départ) refusée")
+	D.descend({ durationSec = 300 })
+	H.eq(W.data.progression.bests["descent:qa_piste"], 90)
 end)
 
 H.test("point d'intérêt : versé une seule fois (rester dedans, revenir, recharger le service)", function()
 	local W = newWorld()
 	local D = loadDescent(W)
-	for _ = 1, 6 do
+	D.visitPoi()
+	for _ = 1, 4 do
 		D.at(v(1000, 50, 5))
 	end
 	D.at(v(900, 50, 0))
+	D.at(v(960, 50, 0))
 	D.at(v(1000, 50, 0))
+	D.at(v(1000, 50, 1))
 	local ok = okResults(D, "exploration")
 	H.eq(#ok, 1, "un versement")
-	H.eq(#D.results, 1, "un seul rapport malgré 7 échantillons dans le rayon")
+	H.eq(#D.results, 1, "un seul rapport malgré les échantillons dans le rayon et le retour")
 	H.eq(missionCount(W, "poi_discovered"), 1)
 	H.ok(W.data.progression.pois and W.data.progression.pois.belvedere, "persisté")
 	-- reconnexion : nouveau service sur les mêmes données
 	W.P = W.loadProgression()
 	local D2 = loadDescent(W)
-	D2.at(v(1000, 50, 0))
-	D2.at(v(1000, 50, 1))
+	D2.visitPoi()
 	H.eq(#D2.results, 0, "aucun rapport après reconnexion")
 	H.eq(missionCount(W, "poi_discovered"), 1)
 end)
 
-H.test("point d'intérêt : versement en échec -> réessai à la visite suivante, une seule prime au final", function()
+H.test("point d'intérêt : téléportation dans le rayon puis immobilité -> aucune découverte", function()
+	local W = newWorld()
+	local D = loadDescent(W)
+	for _ = 1, 8 do
+		D.at(v(1000, 50, 0))
+	end
+	H.eq(#D.results, 0, "aucun rapport")
+end)
+
+H.test("point d'intérêt : versement en échec -> pas de marque, nouvel essai après le délai, une seule prime au final", function()
 	local W = newWorld({ fail = { exploration = 1 } })
 	local D = loadDescent(W)
-	D.at(v(1000, 50, 0))
+	D.visitPoi()
 	H.eq(D.results[1].res.ok, false, "1er échec")
 	H.eq(W.data.progression.pois, nil, "non marqué")
-	D.at(v(1000, 50, 1))
-	D.at(v(1000, 50, 2))
+	H.eq(#D.results, 1, "pas de rapport répété avant le délai")
+	-- le délai (task.delay du service) expire, puis nouvelle entrée plausible
+	W.runDelayed()
+	D.at(v(900, 50, 0))
+	D.visitPoi()
 	H.eq(#okResults(D, "exploration"), 1, "réessai réussi une fois")
 	H.eq(missionCount(W, "poi_discovered"), 1)
 end)
@@ -561,8 +586,8 @@ H.test("point d'intérêt : données d'une ancienne version (progression sans po
 	local W = newWorld()
 	W.data.progression = { tutorial = { status = "done", index = 3 } }
 	local D = loadDescent(W)
-	D.at(v(1000, 50, 0))
-	D.ride(20)
+	D.visitPoi()
+	D.descend()
 	H.eq(#okResults(D, "exploration"), 1)
 	H.eq(#okResults(D, "descent"), 1)
 end)
@@ -572,10 +597,10 @@ H.test("lift_ridden : émis par LiftService à l'arrivée (hors périmètre Desc
 	H.ok(src:find('Missions.report, player, "lift_ridden"', 1, true) ~= nil, "appel lift_ridden absent")
 end)
 
-H.test("départ du joueur : état Descent oublié (pas de fuite), sans erreur", function()
+H.test("départ du joueur : état d'exploration oublié (pas de fuite), sans erreur", function()
 	local W = newWorld()
 	local D = loadDescent(W)
-	D.ride(20, -40, 200)
+	D.at(v(940, 50, 0))
 	D.removing(W.player)
 	W.player.Character = nil
 	D.at(v(0, 0, 0)) -- personnage absent : step ignore le joueur
@@ -592,8 +617,8 @@ local function firstDescentAndPoi(owner, startDaily)
 		W.store.p.economy.daily.coins = startDaily
 	end
 	local D = loadDescent(W)
-	D.ride(20)
-	D.at(v(1000, 50, 0))
+	D.descend()
+	D.visitPoi()
 	return W, D
 end
 
@@ -736,8 +761,8 @@ end)
 H.test("saison : onActivity après versement réussi (descente 4, exploration 10)", function()
 	local W = newWorld()
 	local D = loadDescent(W)
-	D.ride(20)
-	D.at(v(1000, 50, 0))
+	D.descend()
+	D.visitPoi()
 	H.eq(#W.season, 2)
 	H.eq(W.season[1].key, "descent")
 	H.eq(W.season[1].added, SeasonConfig.PointsByActivity.descent)
@@ -795,14 +820,14 @@ H.test("saison : plafond presque atteint (298) -> descente n'ajoute que 2 points
 	local W = newWorld()
 	W.data.progression.season = { id = SeasonConfig.Current.id, points = 298, day = math.floor(W.clock.t / 86400), dayPoints = 298 }
 	local D = loadDescent(W)
-	D.ride(20)
+	D.descend()
 	H.eq(W.season[1].added, 2)
 	local W2 = newWorld()
 	W2.seasonSpy.onActivity = function()
 		error("boutique indisponible")
 	end
 	local D2 = loadDescent(W2)
-	D2.ride(20)
+	D2.descend()
 	H.eq(#okResults(D2, "descent"), 1, "versement conservé")
 end)
 
