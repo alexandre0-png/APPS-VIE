@@ -14,6 +14,18 @@
 | Les mêmes tests avec Lune | `lune run roblox/tests/run.luau` | Exécuté par l'autre environnement (454 réussis à l'époque, selon son rapport ; non relancé avec les nouveaux tests) ; non exécutable ici. |
 | Playtest Roblox Studio (2 joueurs) | voir `publication/LISTING.md` §5 | **Non fait.** Tout ce qui touche au rendu, au réseau, aux DataStore et aux achats n'a été que relu. |
 
+## Passe « nettoyage du code mort, passe 2 » (2026-12-16)
+
+Exécuté (commande lancée, résultat observé) :
+- Après CHACUN des 4 lots de suppression : `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : « Aucun problème détecté », tests lupa compris. Une seule erreur en cours de route (lot 2 : `run.luau` ligne 8557 lisait encore `Config.INTRUDER.dogMul`) : test adapté, contrôle relancé, OK.
+- `python3 roblox/tests/run_lot13.py` : 135 réussies, 0 échec (après le retrait de `run_lot13.luau`).
+- `python3 roblox/tools/sim_economy.py` (rythme), `jeu`, `fin`, `prix` : sorties **identiques** avant / après (diff vide).
+- `stylua --check` (2.7.0, `~/.roblox-tools/bin`) sur les 9 fichiers Luau touchés : autant d'écarts de format qu'avant (aucun nouvel écart ; fichiers non reformatés en entier, comme demandé).
+- `rojo build default.project.json` (7.7.1) : OK.
+- `lune run roblox/tests/run.luau` (0.11.2) : **échec**, 9 échecs au bloc « Démarrage RÉEL de la partie » puis `attempt to index nil with 'OnServerEvent'` (FakeRuntime ligne 352). **Identique au tag `backup/jeu3-nettoyage-2026-12-16`** (relancé dans un worktree temporaire : même sortie hormis les temps) : préexistant, non corrigé ici.
+
+Non exécuté : selene (« failed to collect roblox standard library », dump de l'API non téléchargeable ici). Aucun playtest Studio.
+
 ## Passe « menus v4 : vitesse retirée, écusson de monnaie, menus stylisés, bugs du retour Studio » (2026-12-16)
 
 Exécuté (commande lancée, résultat observé) :

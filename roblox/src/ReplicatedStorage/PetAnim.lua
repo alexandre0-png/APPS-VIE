@@ -583,28 +583,6 @@ function PetAnim:Step(dt)
 	end
 end
 
--- Repos immédiat (toutes les pièces à leur pose de repos, racine comprise) et état Idle.
-function PetAnim:Reset()
-	self.state, self.t, self.variant = "Idle", 0, nil
-	self.stopAt, self.after = nil, nil
-	if self.root == nil then
-		return
-	end
-	local rootCf = self.root.CFrame
-	if self.lastG then
-		rootCf = rootCf * self.lastG:Inverse()
-		self.root.CFrame = rootCf
-		self.lastG = nil
-	end
-	for _, d in ipairs(self.parts) do
-		if d.m then
-			d.m.Transform = CFrame.new()
-		elseif d.p.Parent then
-			d.p.CFrame = rootCf * d.rest
-		end
-	end
-end
-
 -- Remet la pose de repos (mode cframe) puis libère tout ; en mode motor, les Motor6D créés sont détruits.
 function PetAnim:Destroy()
 	if self.dead then

@@ -1,3 +1,9 @@
+## 0duovicies. Nettoyage du code mort (2026-12-16) : décisions à prendre, rien n'a été vu dans Studio
+
+Détail et preuves : `audit/NETTOYAGE.md`. Aucun comportement n'a changé ; un tour rapide suffit.
+- [ ] **Studio > Test (1 joueur)** : la partie démarre, le tutoriel avance jusqu'à la fin (étapes 1 à 7), la flèche jaune de guidage apparaît vers le nid puis la base, la bannière de zone s'affiche en passant de la place au domaine de Gus. La Sortie ne montre aucune erreur rouge.
+- [ ] **Décider** : garder ou retirer `ShopData.lua` (vue du catalogue utilisée seulement par les tests), `ReturnNotice.lua` (notifications de retour non branchées), les sons `ambCastle` / `ambMeadow` (plus joués), et ranger ou non les ~35 notes Markdown de la racine de `roblox/` dans `audit/archives/`.
+
 ## 0duovicies. Menus v4 : vitesse retirée, écusson de monnaie, menus stylisés, bugs du retour Studio (2026-12-16) : rien n'a été vu dans Studio
 Studio > Test (PC 1920x1080, puis émulateur iPhone SE 667x375 et iPhone 14 844x390).
 - [ ] **HUD** : plus de compteur « VITESSE ». En haut à gauche, l'écusson : médaille hexagonale dorée à gauche, valeur en gros, « +N/s » en vert dessous ; il ne touche ni la barre Roblox ni la carte d'objectif (téléphone compris). Menu **Plus** : la ligne « Vitesse de course : N » affiche ta vitesse. Achète beaucoup de pièces (grand nombre) : la valeur rapetisse sans déborder.

@@ -1642,7 +1642,6 @@ Config.ZONE_BANNERS = {
 	mara = { title = "DOMAINE DE MARA", sub = "Les bois ensorcelés : œufs rares à légendaires", color = Color3.fromRGB(190, 120, 255) },
 	zed = { title = "CITADELLE DE ZED", sub = "La lave et l'obsidienne : œufs mythiques et cosmiques", color = Color3.fromRGB(255, 100, 60) },
 }
-Config.ZONE_BANNER_SECONDS = 2.6
 
 function Config.zoneBanner(key)
 	return Config.ZONE_BANNERS[key]
@@ -2928,8 +2927,8 @@ Config.SECURITY = {
 	laserZ = -24.5, laserHalf = 12, -- faisceaux : devant la base (z local), demi-largeur
 	ravenUnaffected = true, -- le corbeau chipeur n'est PAS concerné : aucune protection payante (lot 7b), seulement des alertes
 }
--- Visiteur ralenti par un module : multiplicateur posé par `Security` (x0,5 lasers, x0,35 clôture) ; le chien intégré (x0,7) n'existe plus.
-Config.INTRUDER = { margin = 1 }
+-- Visiteur ralenti par un module : multiplicateur posé par `Security` (x0,5 lasers, x0,35 clôture) ; le chien intégré (x0,7) n'existe plus
+-- (nettoyage 2026-12-16 : l'ancienne table Config.INTRUDER, jamais lue, est retirée).
 -- LOT 22 : PROTECTIONS DE BASE ACHETABLES (décision utilisateur : en PIÈCES et en ROBUX, quantités limitées). Règles pures : Shared/Defense.lua ; serveur :
 -- ServerScriptService/Protections.lua ; interface : StarterPlayerScripts/ProtectionsUi.client.lua. 7 protections à 3 niveaux. Une protection RETARDE ou DISSUADE
 -- un vol à pied dans la base (oeuf posé sur un emplacement) sans jamais le rendre impossible : `hold` = secondes ajoutées au maintien du bouton « Voler l'œuf »,
@@ -3578,7 +3577,8 @@ end
 -- LOT 20 (lot FINAL Blender : roblox/blender/uploaded_ids_final_blender.json, tous Approved). Rien n'est vu dans Studio.
 -- Chaîne de repli : nouveau modèle -> ancien modèle (gardiens : modèle d'origine de Config.Assets.models.guards ; méduse : modèle du lot 19 ; grand œuf et colisée :
 -- prevId de DecorData) -> repli procédural. Les ids du lot 19 des gardiens sont REMPLACÉS (plus chargés). Modèles conveyor_belt_wide et conveyor_end livrés mais NON
--- branchés (élément retiré du jeu, décision utilisateur). ui_mutation_celeste (FBX) non utilisé : l'icône PNG (décal) suffit à l'interface.
+-- branchés (élément retiré du jeu, décision utilisateur). ui_mutation_celeste (FBX) non utilisé : l'icône PNG (décal) suffit à l'interface. Leurs ids sont
+-- archivés dans roblox/blender/uploaded_ids_final_blender.json (l'ancienne table LOT20.unused, jamais lue, est retirée).
 Config.LOT20 = {
 	enabled = true,
 	guards = { dog = 114770034176211, wolf = 75213017939108, bear = 105153856623240 }, -- guards_dog_gus, guards_wolf_mara, guards_bear_zed (retouchés)
@@ -3586,7 +3586,6 @@ Config.LOT20 = {
 	fx = { aura_celeste = 126051712128435 }, -- aura des pets Céleste (mutation 6) à l'éclosion 3D (Hatch3DPlan.fxKeys)
 	decor = { grand_oeuf = 105937533403248, arena_colosseum = 82892534145235 }, -- DecorData (ancien id en prevId)
 	pierreClair = 107000059120476, -- texture `pierre_clair` (décal) : repli sur `pierre` si elle ne se résout pas (Config.TEXTURE_FALLBACK)
-	unused = { conveyor_belt_wide = 106219607473512, conveyor_end = 97551560077039, ui_mutation_celeste_fbx = 116931381356548 },
 	-- Runes du Grand Œuf (pièces Runes_G1..Runes_G6 du nouveau modèle, au hub) : le CLIENT les fait pulser une par une (Animations.client, balise « RunePulse »).
 	-- Repli : ancien modèle ou monument procédural = aucune rune balisée, rien ne pulse. period = tour complet des 6 runes (s) ; trMin / trMax = transparence.
 	runes = { prefix = "Runes_G", count = 6, period = 4.8, trMin = 0, trMax = 0.55, range = 140 },

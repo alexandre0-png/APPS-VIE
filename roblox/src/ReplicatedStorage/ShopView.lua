@@ -266,15 +266,4 @@ function V.seasonDay(v)
 	return V.clip("XP du jour " .. math.floor(num(v.dayXp, 0)) .. "/" .. math.floor(num(v.dailyCap, 0)), V.HEAD_MAX)
 end
 
--- Tous les textes visibles d'une liste de cartes (vérification V.clean / glyphes sûrs).
-function V.gridTexts(cards)
-	local out = {}
-	for _, c in ipairs(cards or {}) do
-		out[#out + 1] = c.title
-		out[#out + 1] = c.price
-		out[#out + 1] = c.btn
-	end
-	return out
-end
-
 return V
