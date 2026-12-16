@@ -2,6 +2,8 @@
 -- Config/Lifts : une définition par remontée. Unités : studs ; vitesse en studs/s ; interval = secondes entre deux porteurs.
 -- `enabled = false` tant que le secteur desservi n'est pas validé (aucune zone inachevée accessible). `devOnly` : jamais en build joueur.
 -- `gateTrack` (optionnel) : piste desservie, accès décidé par Progression.canEnterTrack (niveau + licence + nocturne). `license` (optionnel) : licence de Config/Progression.Licenses exigée pour embarquer (déblocage par niveau, jamais payant).
+-- `seatHeight` : racine du passager au-dessus de la ligne (= chemin des pieds, 3,2 studs) : aux gares les pieds sont au niveau du quai.
+-- Le câble passe au-dessus (LiftLogic.cableRise) ; téléskis/tapis suivent le sol (arche 0), cabines/sièges survolent le sol.
 -- Les coordonnées viennent de docs/PLAN-STATION.md §4. `arch` = bombement de la ligne (studs) pour dégager le terrain, à régler dans Studio.
 local function lift(def: any): any
 	def.enabled = def.enabled or false
@@ -24,7 +26,7 @@ local Lifts = {
 		interval = 6,
 		seats = 1,
 		arch = 60, -- la ligne survole la crête : à régler dans Studio
-		seatHeight = 0,
+		seatHeight = 3.2,
 	}),
 	tapis_petitpas = lift({
 		id = "tapis_petitpas",
@@ -38,7 +40,7 @@ local Lifts = {
 		speed = 7,
 		interval = 1.5,
 		seats = 1,
-		seatHeight = 0,
+		seatHeight = 3.2,
 	}),
 	tapis_flocon = lift({
 		id = "tapis_flocon",
@@ -54,7 +56,7 @@ local Lifts = {
 		speed = 7,
 		interval = 1.5,
 		seats = 1,
-		seatHeight = 0,
+		seatHeight = 3.2,
 	}),
 	teleski_ecureuils = lift({
 		id = "teleski_ecureuils",
@@ -68,8 +70,8 @@ local Lifts = {
 		speed = 11,
 		interval = 6,
 		seats = 1,
-		arch = 6,
-		seatHeight = 0,
+		arch = 0,
+		seatHeight = 3.2,
 	}),
 	telecabine_village = lift({
 		id = "telecabine_village",
@@ -86,7 +88,7 @@ local Lifts = {
 		interval = 10,
 		seats = 8,
 		arch = 25,
-		seatHeight = -3,
+		seatHeight = 3.2,
 	}),
 	telesiege_melezes = lift({
 		id = "telesiege_melezes",
@@ -103,7 +105,7 @@ local Lifts = {
 		interval = 6,
 		seats = 4,
 		arch = 15,
-		seatHeight = -3,
+		seatHeight = 3.2,
 	}),
 	telesiege_park = lift({
 		id = "telesiege_park",
@@ -120,7 +122,7 @@ local Lifts = {
 		interval = 6,
 		seats = 3,
 		arch = 10,
-		seatHeight = -3,
+		seatHeight = 3.2,
 	}),
 	telesiege_crete = lift({
 		id = "telesiege_crete",
@@ -135,7 +137,7 @@ local Lifts = {
 		interval = 6,
 		seats = 6,
 		arch = 15,
-		seatHeight = -3,
+		seatHeight = 3.2,
 	}),
 	teleski_couloir = lift({
 		id = "teleski_couloir",
@@ -149,8 +151,8 @@ local Lifts = {
 		speed = 12,
 		interval = 6,
 		seats = 1,
-		arch = 10,
-		seatHeight = 0,
+		arch = 0,
+		seatHeight = 3.2,
 	}),
 }
 
