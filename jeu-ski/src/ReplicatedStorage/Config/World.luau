@@ -18,5 +18,11 @@ return {
 		{ id = "veillee_top", name = "Départ de la Veillée", cx = 2800, cz = 3605, halfX = 80, halfZ = 30, y = 152 },
 		{ id = "veillee_base", name = "Base de la Veillée", cx = 2800, cz = 3925, halfX = 70, halfZ = 35, y = 130 },
 	},
+	-- Sentiers piétons (polyligne {x,y,z}, demi-largeur jouable) : relient le village aux plaines de base non desservies par une piste de retour.
+	-- Chaque extrémité est posée sur un plateau (même altitude) ; pente maximale 0,2 (testé).
+	paths = {
+		{ id = "sentier_veillee", name = "Sentier de la Veillée", halfWidth = 10, points = { { x = 3000, y = 120, z = 3790 }, { x = 2940, y = 124, z = 3860 }, { x = 2860, y = 130, z = 3925 } } },
+		{ id = "sentier_nursery", name = "Sentier de la nursery", halfWidth = 10, points = { { x = 2735, y = 130, z = 3925 }, { x = 2700, y = 131, z = 3880 }, { x = 2655, y = 132, z = 3835 } } },
+	},
 	corridor = { halfWidth = 8, clearance = 10 }, -- couloir de remontée : sol 10 studs sous la ligne (câble)
 }

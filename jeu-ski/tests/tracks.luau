@@ -5,6 +5,8 @@ local TrackKit = require("../src/ReplicatedStorage/Shared/TrackKit")
 local PisteTest = require("../src/ReplicatedStorage/Config/Tracks/PisteTest")
 local Registry = require("../tools/lib/track_registry")
 local Rewards = require("../src/ReplicatedStorage/Config/Rewards")
+local Progression = require("../src/ReplicatedStorage/Config/Progression")
+local Lifts = require("../src/ReplicatedStorage/Config/Lifts")
 
 local passed, failed = 0, 0
 local function check(name: string, cond: boolean)
@@ -55,6 +57,9 @@ for _, t in ipairs(Registry.all()) do
 	check(t.id .. " : id unique", not ids[t.id])
 	ids[t.id] = true
 	check(t.id .. " : récompense = activité de Config/Rewards", Rewards.Activities[t.reward.key] ~= nil)
+	local lic = TrackKit.requiredLicense(t)
+	check(t.id .. " : licence " .. lic .. " existe dans Config/Progression", Progression.Licenses[lic] ~= nil)
+	check(t.id .. " : licence nocturne ssi night", (lic == "night") == (t.night == true))
 	local pp = TrackKit.prepare(t, 2)
 	local race = TrackKit.race(pp)
 	check(t.id .. " : race.start valide", type(race.start.X) == "number" and type(race.start.Y) == "number" and type(race.start.Z) == "number")
@@ -65,6 +70,18 @@ for _, t in ipairs(Registry.all()) do
 		check(t.id .. " : secteur débutant", t.sector == "debutant")
 	end
 end
+
+-- 1c. Licences des remontées : valides, et la remontée d'une piste nocturne exige la licence nocturne.
+for _, l in ipairs(Lifts.list(true)) do
+	if l.license then
+		check(l.id .. " : licence " .. l.license .. " existe dans Config/Progression", Progression.Licenses[l.license] ~= nil)
+	end
+end
+check(
+	"tapis_flocon (dessert la nocturne) exige la licence de verte_veillee",
+	(Lifts.get("tapis_flocon") :: any).license == TrackKit.requiredLicense(require("../src/ReplicatedStorage/Config/Tracks/VerteVeillee"))
+)
+check("remontées du secteur de départ (verte) sans licence payante ni cachée", (Lifts.get("teleski_ecureuils") :: any).license == nil)
 
 -- 2. Points de contrôle : sur l'axe, dans les limites, ordre croissant.
 local prev = 0

@@ -140,6 +140,10 @@ for _, l in ipairs(Lifts.list(false)) do
 	end
 end
 
+for _, path in ipairs(World.paths) do
+	table.insert(entries, WorldField.pathEntry(path))
+end
+
 local worstLane = 0
 for _, t in ipairs(tracks) do
 	if t.id ~= "piste_test" then
@@ -190,6 +194,96 @@ for _, e in ipairs(entries) do
 	end
 end
 check("hauteurs finies au centre de chaque emprise", finite)
+
+-- 5. Connectivité à pied : du village (apparition) jusqu'au bas de chaque remontée ouverte, sans mur ni dénivelé impraticable.
+local nodes: { [string]: string } = {}
+local function find(a: string): string
+	while nodes[a] ~= a do
+		nodes[a] = nodes[nodes[a]]
+		a = nodes[a]
+	end
+	return a
+end
+local function node(id: string)
+	if nodes[id] == nil then
+		nodes[id] = id
+	end
+end
+local function union(a: string, b: string)
+	node(a)
+	node(b)
+	nodes[find(a)] = find(b)
+end
+local function areaAt(x: number, z: number, y: number): string?
+	for _, p in ipairs(World.plains) do
+		if math.abs(x - p.cx) <= p.halfX + 1 and math.abs(z - p.cz) <= p.halfZ + 1 and math.abs(y - p.y) <= 1.5 then
+			return p.id
+		end
+	end
+	if VillageKit.outside(Village, x, z) == 0 and math.abs(y - Village.center.y) <= 1.5 then
+		return "village"
+	end
+	return nil
+end
+local function maxSlope(points: { { x: number, y: number, z: number } }): number
+	local worstSlope = 0
+	for i = 1, #points - 1 do
+		local a, b = points[i], points[i + 1]
+		local run = math.sqrt((b.x - a.x) ^ 2 + (b.z - a.z) ^ 2)
+		worstSlope = math.max(worstSlope, math.abs(b.y - a.y) / run)
+	end
+	return worstSlope
+end
+for _, path in ipairs(World.paths) do
+	local a, b = path.points[1], path.points[#path.points]
+	local na, nb = areaAt(a.x, a.z, a.y), areaAt(b.x, b.z, b.y)
+	check(path.id .. " : extrémités posées sur des plateaux (même altitude)", na ~= nil and nb ~= nil)
+	check(path.id .. " : pente praticable (<= 0,2)", maxSlope(path.points) <= 0.2)
+	if na and nb then
+		union(na, nb)
+	end
+	-- sol réel le long du sentier : à la hauteur de la ligne (±1,5), jamais bloqué par un mur
+	local groundOk = true
+	for i = 1, #path.points - 1 do
+		local p, q = path.points[i], path.points[i + 1]
+		for u = 0, 1, 0.1 do
+			local x, y, z = p.x + (q.x - p.x) * u, p.y + (q.y - p.y) * u, p.z + (q.z - p.z) * u
+			local h = WorldField.heightAt(entries, x, z) :: number
+			if math.abs(h - y) > 1.5 then
+				groundOk = false
+				print(("  sol %s : x=%.0f z=%.0f ligne=%.1f terrain=%.1f"):format(path.id, x, z, y, h))
+			end
+		end
+	end
+	check(path.id .. " : sol du sentier à hauteur de la ligne", groundOk)
+	-- le sentier ne traverse aucune piste (zone jouable +10 de marge)
+	local crosses = false
+	for _, t in ipairs(tracks) do
+		if t.id ~= "piste_test" then
+			for _, pt in ipairs(path.points) do
+				if TrackKit.project(preps[t.id], pt.x, pt.z).dist < t.bounds.playableHalfWidth + path.halfWidth then
+					crosses = true
+				end
+			end
+		end
+	end
+	check(path.id .. " : ne traverse aucune piste", not crosses)
+end
+-- La piste de retour relie la plaine des Écureuils au village (praticable à pied : pente <= 0,2 sur toute sa longueur).
+union("prairie_base", "village")
+check("retour : pente praticable à pied (<= 0,2)", maxSlope(retour.trace) <= 0.2)
+for _, l in ipairs(Lifts.list(false)) do
+	if l.enabled then
+		local a = areaAt(l.bottom.x, l.bottom.z, l.bottom.y)
+		check(l.id .. " : gare basse sur un plateau", a ~= nil)
+		if a then
+			check(l.id .. " : gare basse reliée à pied au village", find(a) == find("village"))
+		end
+	end
+end
+-- Apparition (village) : sur le sol réel du plateau.
+local spawnH = WorldField.heightAt(entries, Village.center.x + Village.spawn.dx, Village.center.z + Village.spawn.dz) :: number
+check("apparition posée sur le sol du village", math.abs(spawnH - Village.center.y) < 0.5)
 
 print(("world : %d OK, %d échec(s)"):format(passed, failed))
 if failed > 0 then

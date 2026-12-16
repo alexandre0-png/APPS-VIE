@@ -11,7 +11,7 @@ local WorldField = {}
 -- longue pour les couloirs et plateaux (talus doux).
 local RAMP = { track = 14, plain = 24, village = 24, corridor = 24 }
 local COVERAGE = 0.02 -- poids total minimal pour qu'un point porte du terrain
-local LAYERS = { "corridor", "plain", "village", "track" } -- ordre d'application (le dernier domine)
+local LAYERS = { "plain", "village", "corridor", "track" } -- ordre d'application (le dernier domine)
 local BLEND_RANGE = 160 -- studs au-delà de la zone jouable où une entrée contribue encore au fond (poids 1/(1+(d/40)^4))
 
 export type Entry = {
@@ -109,6 +109,40 @@ function WorldField.corridorEntry(lift: any, halfWidth: number, clearance: numbe
 			local ends = math.min(u * math.sqrt(len2), (1 - u) * math.sqrt(len2))
 			local y = a.y + (b.y - a.y) * u - clearance * smooth(ends / 60) -- sol à la hauteur des gares aux extrémités
 			return y + 22 * smooth(over / 40) + math.min(over, 120) * 0.2, if over > 10 then "Rock" else "Snow", over
+		end,
+	}
+end
+
+-- Sentier piéton : polyligne {x,y,z}, sol à la hauteur de la ligne (interpolée), demi-largeur jouable `halfWidth`.
+function WorldField.pathEntry(path: any): Entry
+	local pts = path.points
+	local reach = path.halfWidth + BLEND_RANGE
+	local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
+	for _, p in ipairs(pts) do
+		minX, maxX = math.min(minX, p.x), math.max(maxX, p.x)
+		minZ, maxZ = math.min(minZ, p.z), math.max(maxZ, p.z)
+	end
+	return {
+		kind = "corridor",
+		id = path.id,
+		minX = minX - reach,
+		maxX = maxX + reach,
+		minZ = minZ - reach,
+		maxZ = maxZ + reach,
+		eval = function(x, z)
+			local best, by = math.huge, pts[1].y
+			for i = 1, #pts - 1 do
+				local a, b = pts[i], pts[i + 1]
+				local dx, dz = b.x - a.x, b.z - a.z
+				local len2 = dx * dx + dz * dz
+				local u = if len2 > 0 then math.clamp(((x - a.x) * dx + (z - a.z) * dz) / len2, 0, 1) else 0
+				local d = math.sqrt((x - (a.x + dx * u)) ^ 2 + (z - (a.z + dz * u)) ^ 2)
+				if d < best then
+					best, by = d, a.y + (b.y - a.y) * u
+				end
+			end
+			local over = math.max(0, best - path.halfWidth)
+			return by + 22 * smooth(over / 40) + math.min(over, 120) * 0.2, if over > 10 then "Rock" else "Snow", over
 		end,
 	}
 end
