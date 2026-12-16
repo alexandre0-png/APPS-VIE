@@ -12,6 +12,9 @@
 -- Retours 2 zoo : un enclos par espece avec un animal par variante POSSEDEE (base, puis rarete croissante ; plan pur
 -- ZooHerd : au plus 6, cellules sans chevauchement, budget de pieces d'animaux, rigs pour les plus proches), etiquette
 -- discrete par animal (nom de la variante) et panneau « ESPECE Nv.x / variantes n/m +k ».
+-- Decors du pont (Jeu-2-Rodeo-IMPL-DECORS-PONT.md) : les decorations POSSEDEES du zoo (etat serveur ZooService, lecture
+-- seule) sont posees sur les places reservees ZooDeck.deckDecorSlots (plan pur DeckDecor : modele approuve ou repli
+-- procedural, sans collision, borne ZooDeck.DeckDecorMax / DeckDecorBudget) ; mise a jour incrementale (syncDeckDecor).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
@@ -28,6 +31,7 @@ local AssetGauge = require(WildRush:WaitForChild("AssetGauge"))
 local SeatPose = require(WildRush:WaitForChild("SeatPose"))
 local PartColor = require(WildRush:WaitForChild("PartColor"))
 local ZooHerd = require(WildRush:WaitForChild("ZooHerd"))
+local DeckDecor = require(WildRush:WaitForChild("DeckDecor"))
 
 local BoatFactory = {}
 
@@ -756,6 +760,151 @@ function BoatFactory.mountDeckProps(props, rows: number, zone: string?, base: Ve
 	return placed
 end
 
+-- DECORS GAGNES SUR LE PONT -------------------------------------------------------------------------------------------
+
+local function countParts(inst): number
+	local n = 0
+	for _, d in ipairs(inst:GetDescendants()) do
+		if d:IsA("BasePart") then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Modele approuve d'un decor du plan (garde-fou AssetGauge : Structure = plus grande dimension XZ, Decor = hauteur), pose
+-- au centre de sa place et refuse s'il deborde de la place (emprise reelle mesuree) : nil => repli procedural.
+function BoatFactory.deckDecorModel(item, base: Vector3)
+	local e = item.Entry
+	local group = e.G and Assets[e.G]
+	local id = type(group) == "table" and group[e.K] or nil
+	if type(id) ~= "number" then
+		return nil
+	end
+	local model
+	if e.F == "Structure" then
+		model = BoatFactory.approvedModel(id, e.T, "Deco_" .. item.Id)
+	else
+		model = AssetLoader.guard(AssetLoader.clone(id), e.F, { Id = id, Target = e.T, FrontAxis = Assets.ModelFront })
+	end
+	if not model then
+		return nil
+	end
+	model:PivotTo(CFrame.new(base + Vector3.new(item.x, 0, item.z)) * CFrame.Angles(0, item.Yaw or 0, 0))
+	local b = AssetLoader.bounds(model)
+	local tol = 0.25
+	-- boite englobante reelle dans la place (marge tol) : jamais sur un enclos, la circulation ou la rambarde
+	local cx, cz = base.X + item.x, base.Z + item.z
+	local fits = b ~= nil
+		and b[1] >= cx - item.SlotHX - tol
+		and b[4] <= cx + item.SlotHX + tol
+		and b[3] >= cz - item.SlotHZ - tol
+		and b[6] <= cz + item.SlotHZ + tol
+	if not fits or countParts(model) > item.Cost then
+		model:Destroy()
+		return nil
+	end
+	return model
+end
+
+-- Pose les decors gagnes (plan DeckDecor pour `rows` rangees et l'etat du zoo `zoo`) dans un nouveau modele « DeckDecor ».
+-- Chaque decor : modele approuve, sinon repli procedural ; tout est decor (ni collision, ni requete, ni contact). Le
+-- budget de pieces est verifie sur les pieces REELLES (un decor qui ferait deborder est omis). Retour : modele, plan pose.
+function BoatFactory.makeDeckDecor(rows: number, base: Vector3, zoo)
+	local folder = Instance.new("Model")
+	folder.Name = "DeckDecor"
+	local okPlan, plan = pcall(DeckDecor.plan, zoo, rows)
+	if not okPlan then
+		warn("[WildRush] decors du pont en erreur :", plan)
+		plan = {}
+	end
+	local slots = ZooDeck.deckDecorSlots(rows)
+	local shown, parts, approved = {}, 0, 0
+	for _, item in ipairs(plan) do
+		local s = slots[item.Slot]
+		item.SlotHX, item.SlotHZ = s.hx, s.hz
+		local holder = Instance.new("Model")
+		holder.Name = "Deco_" .. item.Id
+		holder:SetAttribute("DecoId", item.Id)
+		holder:SetAttribute("Slot", item.Slot)
+		local okM, model = pcall(BoatFactory.deckDecorModel, item, base)
+		if not okM then
+			warn("[WildRush] decor du pont en erreur (repli procedural) :", item.Id, model)
+		end
+		if okM and model then
+			model.Parent = holder
+			holder:SetAttribute("Source", "blender")
+		else
+			makeAll(holder, DeckDecor.fallback(item), base)
+			holder:SetAttribute("Source", "procedural")
+		end
+		AssetLoader.asDecor(holder)
+		local n = countParts(holder)
+		if parts + n <= ZooDeck.DeckDecorBudget then
+			parts += n
+			holder.Parent = folder
+			table.insert(shown, item)
+			if okM and model then
+				approved += 1
+			end
+		else
+			holder:Destroy()
+		end
+	end
+	folder:SetAttribute("Ids", DeckDecor.ids(shown))
+	folder:SetAttribute("Signature", DeckDecor.signature(plan))
+	folder:SetAttribute("Parts", parts)
+	folder:SetAttribute("Approved", approved)
+	return folder, shown, parts
+end
+
+local function publishDeckDecor(model, folder)
+	model:SetAttribute("DeckDecorIds", folder:GetAttribute("Ids")) -- liste lisible par l'interface (aucun reseau en plus)
+	model:SetAttribute("DeckDecorCount", #folder:GetChildren())
+	model:SetAttribute("DeckDecorParts", folder:GetAttribute("Parts"))
+	model:SetAttribute("DeckDecorBudget", ZooDeck.DeckDecorBudget)
+end
+
+-- Mise a jour INCREMENTALE des decors du pont d'un bateau deja construit (decor gagne au calendrier, achat...) : rien si
+-- le plan n'a pas change ; sinon l'ancien modele « DeckDecor » est remplace (jamais deux, jamais de doublon : un jeton de
+-- generation ecarte une mise a jour plus ancienne terminee apres une plus recente). Retour : vrai si reconstruit.
+function BoatFactory.syncDeckDecor(model, zoo): boolean
+	if not model then
+		return false
+	end
+	local rows = model:GetAttribute("DeckRows")
+	local base = model:GetAttribute("DeckBase")
+	if type(rows) ~= "number" or typeof(base) ~= "Vector3" then
+		return false
+	end
+	local okPlan, plan = pcall(DeckDecor.plan, zoo, rows)
+	local old = model:FindFirstChild("DeckDecor")
+	if okPlan and old and old:GetAttribute("Signature") == DeckDecor.signature(plan) then
+		return false
+	end
+	local gen = (model:GetAttribute("DeckDecorGen") or 0) + 1
+	model:SetAttribute("DeckDecorGen", gen)
+	local folder = BoatFactory.makeDeckDecor(rows, base, zoo)
+	if model:GetAttribute("DeckDecorGen") ~= gen then
+		folder:Destroy() -- une mise a jour plus recente a deja ete posee
+		return false
+	end
+	local before = 0
+	for _, c in ipairs(model:GetChildren()) do
+		if c.Name == "DeckDecor" then
+			before += countParts(c)
+			c:Destroy()
+		end
+	end
+	folder.Parent = model
+	publishDeckDecor(model, folder)
+	local count = model:GetAttribute("PartCount")
+	if type(count) == "number" then
+		model:SetAttribute("PartCount", count - before + (folder:GetAttribute("Parts") or 0))
+	end
+	return true
+end
+
 -- Arriere-plan du zoo (ZooDeck.backdropPlan) : ilots flottants au-dela de la proue, tuile du biome et batiments de l'ile
 -- la plus avancee (Assets.Tiles / Buildings / Decor). Chaque modele passe le garde-fou (Structure : plus grande dimension
 -- XZ +-3 % ; Decor : hauteur) ; absent ou hors gabarit => repli procedural (ZooDeck.isletFallback / itemFallback, jamais
@@ -826,7 +975,8 @@ function BoatFactory.mountBackdrop(backdrop, rows: number, zone: string?, base: 
 end
 
 -- origin : point de la coque (y = hauteur de vol). Entries = { {Zone, Species, Captured, Level, Empty} } (Progress.hubLayout).
-function BoatFactory.build(origin: Vector3, tier: number, entries)
+-- zoo (optionnel) : etat du zoo du joueur (ZooService.get, lecture seule) pour les decors gagnes poses sur le pont.
+function BoatFactory.build(origin: Vector3, tier: number, entries, zoo)
 	local model = Instance.new("Model")
 	model.Name = "Boat"
 	local list = entries or {}
@@ -887,6 +1037,17 @@ function BoatFactory.build(origin: Vector3, tier: number, entries)
 	backdrop.Name = "Backdrop" -- ilots flottants au-dela de la proue (batiments de l'ile la plus avancee)
 	pcall(BoatFactory.mountBackdrop, backdrop, rows, ZooDeck.mainZone(list), base)
 	backdrop.Parent = model
+
+	-- decors gagnes (inventaire du zoo) sur les places reservees du pont ; rien si aucun n'est possede
+	local okDecor, decor = pcall(BoatFactory.makeDeckDecor, rows, base, zoo)
+	if okDecor then
+		decor.Parent = model
+		publishDeckDecor(model, decor)
+	else
+		warn("[WildRush] decors du pont en erreur :", decor)
+	end
+	model:SetAttribute("DeckRows", rows)
+	model:SetAttribute("DeckBase", base)
 
 	model:SetAttribute("BoatSource", art and "blender" or "procedural")
 	model:SetAttribute("DeckY", deckY)
@@ -949,6 +1110,7 @@ function BoatFactory.build(origin: Vector3, tier: number, entries)
 	-- pieces de la scene (hors animaux et visiteurs, modeles approuves) : comparees au budget ZooDeck ([HubDiag])
 	local partCount = 0
 	local scene = { BoatHull = true, LaunchCannon = true, Sky = true, Pen = true, DeckProps = true, Backdrop = true }
+	scene.DeckDecor = true -- decors gagnes du pont (dans ZooDeck.partBudget : DeckDecorBudget)
 	for _, child in ipairs(model:GetChildren()) do
 		if scene[child.Name] then
 			for _, d in ipairs(child:GetDescendants()) do

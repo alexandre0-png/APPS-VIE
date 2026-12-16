@@ -25,7 +25,9 @@ ZooDeck.SternPad = 14 -- allee + maison de poupe derriere la derniere rangee
 ZooDeck.FenceMargin = 0.5 -- un animal ne s'approche jamais a moins de 0,5 stud d'une cloture
 
 -- Budgets de pieces (bornes testees) : enclos le plus riche, bateau le plus long, ciel, canon.
-ZooDeck.PenBudget = 40
+-- 38 (decors du pont, Jeu-2-Rodeo-IMPL-DECORS-PONT.md ; avant 40) : enclos procedural le plus riche 37 pieces (niveau 9),
+-- diorama le plus lourd 30 + panneau 2 ; les 2 x 24 pieces liberees vont au budget DeckDecorBudget.
+ZooDeck.PenBudget = 38
 ZooDeck.BoatBudget = 133 -- coque V6 (retours v98 S14) : 129 pieces (boat_s3), plan procedural 8 rangees 133 ; avant 150
 ZooDeck.SkyBudget = 45
 ZooDeck.CannonBudget = 8
@@ -846,14 +848,52 @@ function ZooDeck.itemFallback(islet: any, item: any)
 	return list
 end
 
--- Budget total de la scene du zoo pour n enclos (bateau + ciel + canon + decor du pont + arriere-plan + parcelles au
--- niveau max).
+-- DECORS GAGNES SUR LE PONT (Jeu-2-Rodeo-IMPL-DECORS-PONT.md ; plan pur DeckDecor) ------------------------------------------
+-- Emplacements RESERVES aux decorations possedees (inventaire du zoo, calendrier de retour...), repere de la coque (y = pont),
+-- rectangle { x, z, hx, hz } (demi-emprises en studs), Class "L" (grand) ou "S" (petit), Yaw (pi : facade vers la camera).
+--  * L : epaules de la proue (allee avant + avant de la proue), de part et d'autre de l'axe du canon (|x| >= 8 : le tir, le
+--    plateau du canon, les boulets, le rouleau de corde et les lanternes de proue restent degages), devant la cloture
+--    arriere de la rangee 1 (z <= -8,1) ;
+--  * S : allees de bord (x = +-26, entre les poteaux d'enclos a 24,9 et la rambarde a 27,2), une place le long de chaque
+--    rangee (z = centre de la rangee : jamais au croisement d'une allee transversale) + une a l'avant (allee avant) ;
+--    jamais a la poupe (maison, caisses, visiteurs, mat et ses haubans, etal et tour de guet).
+ZooDeck.DeckDecorBudget = 40 -- pieces au plus pour tous les decors gagnes poses (modeles approuves ou repli procedural)
+ZooDeck.DeckDecorMax = 10 -- decors visibles au plus (priorite : rarete puis acquisition la plus recente)
+ZooDeck.DeckDecorBig = { hx = 3, hz = 3 }
+ZooDeck.DeckDecorSmall = { hx = 1, hz = 2.5 }
+ZooDeck.DeckDecorEdgeX = 26
+function ZooDeck.deckDecorSlots(rows: number)
+	local d = ZooDeck.deck(rows)
+	local B, S = ZooDeck.DeckDecorBig, ZooDeck.DeckDecorSmall
+	local out = {}
+	local function add(class, x, z, r)
+		table.insert(out, { Class = class, x = x, z = z, hx = r.hx, hz = r.hz, Yaw = math.pi })
+	end
+	-- grandes places : 2 par epaule de la proue (dans l'ordre : interieur gauche, interieur droit, exterieur...)
+	for _, x in ipairs({ 11, 17.6 }) do
+		add("L", -x, -12.6, B)
+		add("L", x, -12.6, B)
+	end
+	-- petites places : allee avant puis le long des rangees, alternees gauche / droite
+	local ex = ZooDeck.DeckDecorEdgeX
+	add("S", -ex, d.ZFront + 2, { hx = S.hx, hz = 1.5 })
+	add("S", ex, d.ZFront + 2, { hx = S.hx, hz = 1.5 })
+	for r = 0, d.Rows - 1 do
+		add("S", -ex, r * ZooDeck.RowPitch, S)
+		add("S", ex, r * ZooDeck.RowPitch, S)
+	end
+	return out
+end
+
+-- Budget total de la scene du zoo pour n enclos (bateau + ciel + canon + decor du pont + arriere-plan + decors gagnes +
+-- parcelles au niveau max).
 function ZooDeck.partBudget(n: number): number
 	return ZooDeck.BoatBudget
 		+ ZooDeck.SkyBudget
 		+ ZooDeck.CannonBudget
 		+ ZooDeck.PropsBudget
 		+ ZooDeck.BackdropBudget
+		+ ZooDeck.DeckDecorBudget
 		+ ZooDeck.slots(n) * ZooDeck.PenBudget
 end
 

@@ -183,6 +183,10 @@ ZooActionRemote.OnServerEvent:Connect(function(player, request)
 			or request.action == "rotate"
 		then
 			markHubDirty(player)
+		else
+			-- decor gagne (calendrier de retour, boutique du zoo...) : decors du pont mis a jour sur place, sans reconstruire
+			-- le bateau (aucun effet si la liste visible n'a pas change)
+			markHubDirty(player, true)
 		end
 		Progress.push(player)
 	end
@@ -991,8 +995,13 @@ local function refreshHub(player, run)
 				entry.VariantId = entry.VariantIds[1] or (best and best.Id) or nil
 			end
 		end
-		local ok, model =
-			pcall(BoatFactory.build, hub.Origin, layout and layout.Tier or 1, layout and layout.Entries or {})
+		local ok, model = pcall(
+			BoatFactory.build,
+			hub.Origin,
+			layout and layout.Tier or 1,
+			layout and layout.Entries or {},
+			ZooService.get(player) -- decors possedes du zoo (lecture seule) : decors du pont
+		)
 		hub.Building = false
 		if not ok then
 			-- audit D3 : jamais d'erreur relancee (Loaded doit partir) ; on garde l'ancien bateau, sinon une coque de secours.
@@ -1021,13 +1030,25 @@ local function refreshHub(player, run)
 		model.Parent = HubsFolder
 		hub.Model = model
 	end
+	if hub.Model and not hub.Dirty then
+		-- decor gagne hors du zoo (achat, pack) depuis la derniere construction : mise a jour incrementale (sans effet sinon)
+		pcall(BoatFactory.syncDeckDecor, hub.Model, ZooService.get(player))
+	end
 	return hub
 end
 
-function markHubDirty(player)
-	if hubs[player] then
-		hubs[player].Dirty = true
+-- decorOnly : seuls les decors gagnes du pont ont pu changer => mise a jour sur place du bateau courant (jamais pendant
+-- une construction : le plan est alors relu par une nouvelle passe).
+function markHubDirty(player, decorOnly)
+	local hub = hubs[player]
+	if not hub then
+		return
 	end
+	if decorOnly and hub.Model and not hub.Building then
+		pcall(BoatFactory.syncDeckDecor, hub.Model, ZooService.get(player))
+		return
+	end
+	hub.Dirty = true
 end
 
 -- Piste privee (segments, canon, monture de course) dans la scene ou retiree (hub). Les instances sont gardees (Parent nil).
