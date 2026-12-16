@@ -17,6 +17,8 @@ local ZStack = require(WildRush:WaitForChild("ZStack")) -- croix toujours au-des
 local HudLayout = require(WildRush:WaitForChild("HudLayout")) -- zone sure commune des panneaux (retour v98 S2)
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
 local ButtonGuard = require(WildRush:WaitForChild("ButtonGuard")) -- anti-rebond de RECLAMER (IMPL-BOUTONS)
+local MenuKit = require(WildRush:WaitForChild("MenuKit")) -- interieur des panneaux (icones, barres, etoiles, etats vides)
+local MenuStyle = require(WildRush:WaitForChild("MenuStyle"))
 
 local MissionsUI = {}
 MissionsUI.__index = MissionsUI
@@ -74,7 +76,8 @@ local function text(parent, props)
 	else
 		l.Font = FONT
 	end
-	limit(l, Theme.MinText, math.max(props.max or 22, Theme.MinText))
+	local minT = math.max(Theme.MinText, MenuKit.minText()) -- 16 px, 18 px sur console
+	limit(l, minT, math.max(props.max or 22, minT))
 	l.Parent = parent
 	return l
 end
@@ -88,7 +91,7 @@ local function button(parent, label, color, position, size, onClick)
 	b.TextColor3 = WHITE
 	b.TextScaled = true
 	styleText(b)
-	limit(b, Theme.MinText, 24)
+	limit(b, math.max(Theme.MinText, MenuKit.minText()), 24)
 	b.Parent = parent
 	round(b, Theme.Radius.Button)
 	local edge = Instance.new("UIStroke")
@@ -153,6 +156,7 @@ function MissionsUI.new(gui, deps)
 		max = 24,
 	})
 	self.coins.Name = "Coins"
+	self.coinIcon = MenuKit.icon(header, "CoinsIcon", "piece", Theme.UI.Coin, nil, "$")
 	local close = button(pad, "X", PINK, UDim2.new(1, -56, 0, 6), UDim2.fromOffset(48, 48), function()
 		if self.deps.onClose then
 			self.deps.onClose()
@@ -223,7 +227,14 @@ function MissionsUI:Layout(tabsShown)
 	local P = HudLayout.panel(size.X, size.Y, UiKit.insets(), { frac = 0.7, maxW = 780, maxH = 700 })
 	UiKit.place(self.pad, P)
 	local m = P.Margin
-	UiKit.place(self.header, { x = m, y = P.Title.y, w = P.w - 3 * m - P.Close.w, h = P.Close.h })
+	local hw = P.w - 3 * m - P.Close.w
+	UiKit.place(self.header, { x = m, y = P.Title.y, w = hw, h = P.Close.h })
+	-- titre a gauche, solde (icone de piece + montant) a droite, dans la barre
+	local cw = math.clamp(math.floor(hw * 0.42), 90, 200)
+	UiKit.place(self.title, { x = 12, y = 0, w = hw - cw - 24, h = P.Close.h })
+	local is = math.min(30, P.Close.h - 12)
+	UiKit.place(self.coinIcon, { x = hw - cw - 8, y = math.floor((P.Close.h - is) / 2), w = is, h = is })
+	UiKit.place(self.coins, { x = hw - cw - 8 + is + 4, y = 0, w = cw - is - 4, h = P.Close.h })
 	UiKit.place(self.close, P.Close)
 	local tabH = (tabsShown or 1) > 1 and P.ButtonH or 0
 	local bodyH = P.Body.h - (tabH > 0 and (tabH + m) or 0)
@@ -389,10 +400,24 @@ function MissionsUI:Render()
 		b.BackgroundColor3 = id == self.tab and TAB_ON or TAB_OFF
 		b.TextColor3 = id == self.tab and DARK or WHITE
 	end
-	self.coins.Text = "PIÈCES : " .. HudText.coins(self.deps.getCoins and self.deps.getCoins() or 0)
+	self.coins.Text = HudText.coins(self.deps.getCoins and self.deps.getCoins() or 0)
 	local progress = self.progress
+	local rowW = math.max(240, L.P.Body.w - 16 - 12) -- feuille - marges du defilement - marge de la carte
 	if not progress then
-		text(scroll, { text = "Chargement…", position = UDim2.new(0, 0, 0, 0), size = UDim2.new(1, 0, 0, 40) })
+		local box = card(scroll, 1, 168, rgb(Theme.UI.PanelDeep))
+		box.Name = "Loading"
+		local t = text(
+			box,
+			{
+				text = "Chargement…",
+				color = WHITE,
+				stroke = true,
+				position = UDim2.fromOffset(12, 0),
+				size = UDim2.new(1, -24, 1, 0),
+				align = Enum.TextXAlignment.Center,
+			}
+		)
+		t.Name = "LoadingText"
 		return
 	end
 	local board = progress.Board or {}
@@ -414,75 +439,84 @@ function MissionsUI:Render()
 			})
 		end
 	end
-	-- carte de compte a rebours (missions : delai de renouvellement ; defis : minuit UTC)
+	-- carte de compte a rebours (missions : delai de renouvellement ; defis : minuit UTC) : icone + une ligne
 	local countdown = Model.countdown(board, self:Elapsed(), self.tab)
 	if countdown then
 		order += 1
-		local c = card(scroll, order, 48, rgb(Theme.UI.PanelDeep))
+		local c = card(scroll, order, 52, rgb(Theme.UI.PanelDeep))
+		c.Name = "Countdown"
+		MenuKit.icon(c, "TimerIcon", "etoile", Theme.UI.Coin, { x = 10, y = 10, w = 32, h = 32 }, "+")
 		self.countdownLabel = text(c, {
 			text = countdown,
 			color = WHITE,
 			stroke = true,
-			position = UDim2.new(0.03, 0, 0.1, 0),
-			size = UDim2.new(0.94, 0, 0.8, 0),
+			position = UDim2.fromOffset(52, 6),
+			size = UDim2.new(1, -62, 1, -12),
 			max = 20,
 		})
 	end
 	local rows = Model.rows(progress, self.tab)
 	if #rows == 0 then
 		order += 1
-		text(scroll, {
-			text = "Rien à faire pour le moment.",
-			position = UDim2.new(0, 0, 0, 0),
-			size = UDim2.new(1, 0, 0, 40),
-		}).LayoutOrder =
-			order
+		local box = card(scroll, order, 176, rgb(Theme.UI.PanelDeep))
+		box.Name = "Empty"
+		MenuKit.empty(box, "EmptyState", "missions", { x = 10, y = 10, w = rowW - 20, h = 156 })
 	end
+	-- lignes : icone du type, titre court + etoiles de difficulte, barre n/N en segments, recompense (piece), puis
+	-- RÉCLAMER (gros bouton vert) ou une pastille d'etat (EN COURS / FAIT). Disposition : MenuStyle.rowRects.
+	local ts = math.max(MenuKit.minText(), 18)
 	for _, row in ipairs(rows) do
 		order += 1
-		local c = card(scroll, order, 84, row.status == "claimed" and PAPER:Lerp(GREY, 0.25) or PAPER:Lerp(PAD, 0.12))
-		text(c, {
+		local R = MenuStyle.rowRects(rowW, 92, { stars = row.stars, textSize = ts })
+		local face = row.status == "claimable" and Color3.fromRGB(200, 246, 196)
+			or (row.status == "claimed" and rgb(Theme.UI.CardDull) or PAPER)
+		local c = MenuKit.card(scroll, "Mission_" .. tostring(row.id), nil, face)
+		c.LayoutOrder = order
+		c.Size = UDim2.fromOffset(R.W, R.H)
+		local disc = MenuKit.shape(c, "IconDisc", rgb(Theme.UI.PanelDeep), R.Icon, 999)
+		MenuKit.stroke(disc, 2, rgb(Theme.UI.PanelEdge))
+		local ic = MenuStyle.missionIcon(row.id)
+		local inset = math.floor(R.Icon.w * 0.16)
+		MenuKit.icon(
+			disc,
+			"TypeIcon",
+			ic.Image,
+			ic.Color,
+			{ x = inset, y = inset, w = R.Icon.w - 2 * inset, h = R.Icon.h - 2 * inset },
+			ic.Glyph
+		)
+		local title = text(c, {
 			text = row.label,
-			position = UDim2.new(0.03, 0, 0.06, 0),
-			size = UDim2.new(0.62, 0, 0.44, 0),
-			max = 24,
+			position = UDim2.fromOffset(R.Title.x, R.Title.y),
+			size = UDim2.fromOffset(R.Title.w, R.Title.h),
+			max = 22,
 		})
-		text(c, {
-			text = row.progressText .. "   ·   " .. row.rewardText,
-			position = UDim2.new(0.03, 0, 0.5, 0),
-			size = UDim2.new(0.62, 0, 0.3, 0),
-			max = 18,
-		})
-		-- barre de progression
-		local bar = Instance.new("Frame")
-		bar.Position = UDim2.new(0.03, 0, 1, -14)
-		bar.Size = UDim2.new(0.62, 0, 0, 8)
-		bar.BackgroundColor3 = DARK
-		bar.BackgroundTransparency = 0.6
-		bar.Parent = c
-		round(bar, 3)
-		local fill = Instance.new("Frame")
-		fill.Size = UDim2.new(row.fraction, 0, 1, 0)
-		fill.BackgroundColor3 = GREEN
-		fill.Parent = bar
-		round(fill, 3)
-		local claim = button(
-			c,
-			row.buttonText,
-			row.canClaim and GREEN or GREY,
-			UDim2.new(0.68, 0, 0.5, -26),
-			UDim2.new(0.3, 0, 0, 52),
-			function()
-				if
-					row.canClaim
-					and self.deps.onClaim
-					and self.guard:try("Claim:" .. tostring(row.id), ButtonGuard.WINDOW.Claim)
-				then
+		title.Name = "Label"
+		if R.Stars then
+			MenuKit.stars(c, "Stars", row.stars, 3, R.Stars, R.StarSize)
+		end
+		MenuKit.segBar(c, "Progress", row.have, row.target, R.Bar, { textSize = 16 })
+		local reward = MenuKit.coins(c, "Reward", "+" .. HudText.coins(row.rewardCoins), R.Reward, 18, INK)
+		reward:FindFirstChild("Value").TextStrokeTransparency = 1
+		if row.canClaim then
+			local claim = MenuKit.button(
+				c,
+				"Claim",
+				row.buttonText,
+				"Play",
+				true,
+				R.Button,
+				MenuKit.fitText(row.buttonText, R.Button.w, 22)
+			)
+			claim.Activated:Connect(function()
+				if self.deps.onClaim and self.guard:try("Claim:" .. tostring(row.id), ButtonGuard.WINDOW.Claim) then
 					self.deps.onClaim(row.id)
 				end
-			end
-		)
-		claim.AutoButtonColor = row.canClaim
+			end)
+		else
+			local pr = { x = R.Button.x, y = R.Button.y + math.floor((R.Button.h - 30) / 2), w = R.Button.w, h = 30 }
+			MenuKit.pill(c, "State", row.status == "claimed" and "done" or "soon", pr, row.buttonText)
+		end
 	end
 end
 

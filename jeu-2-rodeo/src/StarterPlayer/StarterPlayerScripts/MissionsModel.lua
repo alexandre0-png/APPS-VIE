@@ -37,7 +37,21 @@ function MissionsModel.rewardText(reward, mult)
 	return string.format("%d pièces", coins)
 end
 
--- Lignes d'un onglet : { id, label, progressText, fraction, rewardText, status, buttonText, canClaim, stars }.
+-- Pieces d'une recompense (meme calcul que rewardText) : nombre seul.
+function MissionsModel.rewardCoins(reward, mult)
+	local coins = (reward and reward.coins) or 0
+	if mult and mult > 1 then
+		coins = math.min(math.floor(coins * mult), MissionBoard.MAX_CLAIM_COINS)
+	end
+	local gems = (reward and reward.gems) or 0
+	if gems > 0 then
+		coins += math.floor(gems) * 100
+	end
+	return coins
+end
+
+-- Lignes d'un onglet : { id, label, progressText, fraction, have, target, rewardText, rewardCoins, status, buttonText,
+-- canClaim, stars }.
 function MissionsModel.rows(progress, tabId)
 	local out = {}
 	if type(progress) ~= "table" then
@@ -71,7 +85,10 @@ function MissionsModel.rows(progress, tabId)
 			label = m.label,
 			progressText = string.format("%d/%d", math.min(m.progress or 0, target), target),
 			fraction = math.clamp((m.progress or 0) / target, 0, 1),
+			have = math.clamp(math.floor(m.progress or 0), 0, target),
+			target = target,
 			rewardText = MissionsModel.rewardText(m.reward, rowMult),
+			rewardCoins = MissionsModel.rewardCoins(m.reward, rowMult),
 			status = m.status,
 			buttonText = STATUS_BUTTON[m.status] or "",
 			canClaim = m.status == "claimable",

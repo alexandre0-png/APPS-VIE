@@ -973,6 +973,59 @@ if ZooUI then
 	end
 end
 
+-- ===== 3. MISSIONS =====
+local MissionsUI = client("MissionsUI")
+if MissionsUI then
+	local function mission(id, status, label, p, t, coins, stars)
+		return { id = id, kind = "daily", status = status, label = label, progress = p, target = t, reward = { coins = coins }, stars = stars }
+	end
+	local PROGRESS = {
+		Board = { MuleActive = false, Mult = 1, DayLeft = 7200, WeekLeft = 90000 },
+		Daily = {
+			mission("d_capture", "claimable", "Capturer 6 animaux", 6, 6, 150, 2),
+			mission("d_run_distance", "active", "Parcourir 1 500 m en une seule course", 700, 1500, 250, 2),
+			mission("d_run_swaps", "active", "Enchaîner 18 sauts en une seule course", 3, 18, 1400, 3),
+			mission("d_crate", "claimed", "Ramasser 15 caisses d'argent", 15, 15, 100, 1),
+		},
+	}
+	for _, sc in ipairs(SCREENS) do
+		setDevice(sc)
+		local gui = newGui()
+		local claims = {}
+		local mui = MissionsUI.new(gui, {
+			onClaim = function(id)
+				table.insert(claims, id)
+			end,
+			onClose = function() end,
+			getCoins = function()
+				return 12345
+			end,
+		})
+		mui:Open(PROGRESS)
+		advance(0.05)
+		local tag = "missions " .. sc.tag
+		audit(tag, sc, mui.pad)
+		local row = mui.pad:FindFirstChild("Mission_d_run_swaps", true)
+		check(tag .. " : ligne = icone du type + titre + etoiles + barre n/N + recompense", row ~= nil
+			and row:FindFirstChild("TypeIcon", true) ~= nil and row:FindFirstChild("Label") ~= nil
+			and row:FindFirstChild("Stars") ~= nil and row:FindFirstChild("Stars"):GetAttribute("Stars") == 3
+			and row:FindFirstChild("Progress"):GetAttribute("Have") == 3 and row:FindFirstChild("Progress"):GetAttribute("Target") == 18
+			and row:FindFirstChild("Reward") ~= nil)
+		local claim = mui.pad:FindFirstChild("Mission_d_capture", true):FindFirstChild("Claim")
+		check(tag .. " : RÉCLAMER = gros bouton vert actif", claim ~= nil and claim.Active == true and claim.Text == "RÉCLAMER")
+		check(tag .. " : mission en cours / faite = pastille, pas de bouton mort", row:FindFirstChild("Claim") == nil and row:FindFirstChild("State") ~= nil)
+		claim.Activated:Fire()
+		claim.Activated:Fire()
+		check(tag .. " : double clic = une reclamation", #claims == 1 and claims[1] == "d_capture")
+		mui:OnProgress({ Board = PROGRESS.Board, Daily = {} })
+		advance(0.05)
+		audit(tag .. " vide", sc, mui.pad)
+		check(tag .. " : liste vide illustree", hasEmpty(mui.pad))
+		mui:Close()
+		gui.Parent = nil
+	end
+end
+
 print(string.format("menusinterieur : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then
 	process.exit(1)

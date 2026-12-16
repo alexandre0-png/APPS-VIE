@@ -166,10 +166,10 @@ function MenuStyle.textWidth(text, size)
 end
 
 -- Rectangles d'une LIGNE de liste (mission, caisse...) de largeur w (pixels, repere de la ligne).
--- opts = { icon = true, button = true, reward = true, stars = n, buttonW = n, textSize = n } ; h = hauteur souhaitee.
--- Ligne large : [icone] [titre (+etoiles) / barre n/N] [recompense] [bouton].
--- Ligne etroite (telephone) : [icone] [titre (+etoiles) / barre n/N] [bouton / recompense dessous] ; la hauteur peut
--- grandir (out.H, a utiliser par l'appelant). Jamais de chevauchement ni de debordement ; bouton >= 44 x 96 px.
+-- opts = { icon = true, button = true, reward = true, stars = n (sur 3), buttonW = n, textSize = n } ; h = hauteur
+-- souhaitee. Ligne large : [icone] [titre (+etoiles) / barre n/N] [recompense] [bouton].
+-- Ligne etroite (telephone) : trois etages [icone][titre sur 2 lignes] / [etoiles][barre n/N] / [recompense][bouton] ;
+-- la hauteur grandit (out.H, a utiliser par l'appelant). Jamais de chevauchement ni de debordement ; bouton >= 44 x 96.
 function MenuStyle.rowRects(w, h, opts)
 	opts = type(opts) == "table" and opts or {}
 	w = math.max(240, math.floor(finite(w, 320)))
@@ -178,6 +178,7 @@ function MenuStyle.rowRects(w, h, opts)
 	local ts = math.max(MenuStyle.MIN_TEXT, math.floor(finite(opts.textSize, MenuStyle.MIN_TEXT)))
 	local hasButton = opts.button ~= false
 	local hasReward = opts.reward ~= false
+	local nStars = math.floor(finite(tonumber(opts.stars), 0)) > 0 and 3 or 0 -- 3 etoiles dessinees (allumees ou non)
 	local bw = math.floor(finite(opts.buttonW, 0))
 	if bw <= 0 then
 		bw = math.clamp(math.floor(w * 0.28), 96, 180)
@@ -185,45 +186,59 @@ function MenuStyle.rowRects(w, h, opts)
 	local iconS = opts.icon ~= false and math.min(64, math.max(36, math.floor(w * 0.15))) or 0
 	local x = pad + (iconS > 0 and iconS + pad or 0)
 	local right = w - pad - (hasButton and bw + pad or 0)
-	local narrow = hasReward and (right - x) < 230
-	local rewardH = ts + 8
+	local narrow = (right - x) < 380 -- titre + recompense + etoiles cote a cote : il faut de la place
 	local bh = Theme.MinTouch
-	if narrow and hasButton then
-		h = math.max(h, pad + bh + 4 + rewardH + pad) -- bouton puis recompense dessous
+	local out = { Narrow = narrow, W = w }
+	if narrow then
+		local s = math.min(iconS, 48)
+		x = pad + (s > 0 and s + pad or 0)
+		local titleH = math.ceil(2 * ts * 1.1) + 4
+		local barH = math.max(16, ts + 2)
+		out.Title = { x = x, y = pad, w = w - x - pad, h = titleH }
+		if s > 0 then
+			out.Icon = { x = pad, y = pad, w = s, h = s }
+		end
+		local y2 = pad + titleH + 4
+		local bx = pad
+		if nStars > 0 then
+			out.StarSize = 16
+			out.Stars = { x = pad, y = y2 + math.floor((barH - 16) / 2), w = nStars * 18, h = 16 }
+			bx = pad + nStars * 18 + 6
+		end
+		out.Bar = { x = bx, y = y2, w = w - bx - pad, h = barH }
+		local y3 = y2 + barH + 6
+		local rewardRight = w - pad
+		if hasButton then
+			out.Button = { x = w - pad - bw, y = y3, w = bw, h = bh }
+			rewardRight = out.Button.x - pad
+		end
+		if hasReward then
+			out.Reward =
+				{ x = pad, y = y3 + math.floor((bh - (ts + 8)) / 2), w = math.max(40, rewardRight - pad), h = ts + 8 }
+		end
+		out.H = math.max(h, y3 + (hasButton and bh or ts + 8) + pad)
+		return out
 	end
-	local out = { W = w, H = h, Narrow = narrow }
+	out.H = h
 	if iconS > 0 then
 		local s = math.min(iconS, h - 2 * pad)
 		out.Icon = { x = pad, y = math.floor((h - s) / 2), w = s, h = s }
 	end
 	if hasButton then
-		if narrow then
-			out.Button = { x = w - pad - bw, y = pad, w = bw, h = bh }
-		else
-			bh = math.max(Theme.MinTouch, math.min(52, h - 2 * pad))
-			out.Button = { x = w - pad - bw, y = math.floor((h - bh) / 2), w = bw, h = bh }
-		end
+		bh = math.max(Theme.MinTouch, math.min(52, h - 2 * pad))
+		out.Button = { x = w - pad - bw, y = math.floor((h - bh) / 2), w = bw, h = bh }
 	end
 	if hasReward then
-		if narrow and hasButton then
-			out.Reward = { x = out.Button.x, y = out.Button.y + bh + 4, w = bw, h = rewardH }
-		elseif narrow then
-			out.Reward = { x = right - 110, y = h - pad - rewardH, w = 110, h = rewardH }
-			right = right - 110 - pad
-		else
-			local rw = math.clamp(math.floor((right - x) * 0.3), 80, 150)
-			out.Reward = { x = right - rw, y = pad, w = rw, h = h - 2 * pad }
-			right = out.Reward.x - pad
-		end
+		local rw = math.clamp(math.floor((right - x) * 0.3), 80, 150)
+		out.Reward = { x = right - rw, y = pad, w = rw, h = h - 2 * pad }
+		right = out.Reward.x - pad
 	end
 	local textW = math.max(40, right - x)
 	local titleH = math.max(ts + 6, math.floor((h - 2 * pad) * 0.5))
 	local barH = math.max(14, math.min(24, h - 2 * pad - titleH - 4))
 	local starW = 0
-	local nStars = math.floor(finite(tonumber(opts.stars), 0))
 	if nStars > 0 then
-		-- etoiles : au plus 40 % de la largeur du texte (10 a 18 px chacune), le titre garde le reste
-		local s = math.clamp(math.floor(textW * 0.4 / nStars) - 2, 10, math.min(18, titleH - 4))
+		local s = math.clamp(math.floor(textW * 0.3 / nStars) - 2, 10, math.min(18, titleH - 4))
 		starW = nStars * (s + 2)
 		out.StarSize = s
 	end
