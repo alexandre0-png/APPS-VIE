@@ -484,8 +484,18 @@ local function loadProgression(failReason, xpMult)
 	local env = {
 		game = {
 			GetService = function(_, name)
+				if name == "Players" then
+					-- PlayerRemoving (libération du verrou par joueur, ajouté en 63600333) : signal factice
+					return { PlayerRemoving = { Connect = function() end } }
+				end
 				assert(name == "ReplicatedStorage", name)
 				return RS
+			end,
+		},
+		-- verrou par joueur : task.wait ne doit jamais être atteint dans ces tests (un seul rapport à la fois)
+		task = {
+			wait = function()
+				error("task.wait inattendu : verrou par joueur non libéré")
 			end,
 		},
 		script = scriptNode,
@@ -556,7 +566,7 @@ H.test("Progression.reportActivity réel : txId long tronqué à 64, ':ft' <= 64
 	local P, player, _, calls = loadProgression()
 	H.ok(P.reportActivity(player, req("race", { txId = string.rep("a", 80) })).ok)
 	H.eq(#calls[1].txId, 64)
-	H.eq(#calls[2].txId, 61)
+	H.eq(#calls[2].txId, 64, "préfixe 61 + ':ft'")
 end)
 
 H.test("Progression.reportActivity réel : versement principal en échec -> état anti-farm NON enregistré", function()
@@ -568,28 +578,30 @@ H.test("Progression.reportActivity réel : versement principal en échec -> éta
 	H.eq(calls[#calls].reason, "first_time", "premières fois toujours dues au réessai")
 end)
 
-H.known("Progression", "[DÉFAUT] first_time en échec alors que l'activité est versée : premières fois perdues (init.luau:135-143)", function()
-	local P, player, data, calls = loadProgression({ first_time = 1 })
+H.test("Progression.reportActivity réel : first_time en échec -> mis en attente puis versé, jamais perdu", function()
+	local P, player, data, calls, store = loadProgression({ first_time = 1 })
 	local r = P.reportActivity(player, req("race", { txId = "race:R1:42" }))
 	H.ok(r.ok, "versement partiel accepté")
-	-- état enregistré (seenA.race = true) alors que les 225 pièces de premières fois n'ont jamais été créditées
-	local r2 = P.reportActivity(player, req("race", { txId = "race:R2:42" }))
-	H.ok(r2.ok)
 	local ft = 0
 	for _, c in calls do
 		if c.reason == "first_time" then
 			ft += 1
 		end
 	end
-	H.ok(ft >= 3 or not data.progression.af.seenA.race, "premières fois définitivement perdues après un échec transitoire")
+	H.eq(ft, 2, "échec puis reprise de l'attente")
+	H.eq(next(data.progression.pendingFirst or {}), nil, "attente vidée")
+	local r2 = P.reportActivity(player, req("race", { txId = "race:R2:42" }))
+	H.ok(r2.ok, tostring(r2.err))
+	H.eq(store.p.wallet.coins, 250 + 225 + 200, "premières fois versées une seule fois (225)")
 end)
 
-H.known("Progression", "[DÉFAUT] activité en échec mais first_time versé : répétition comptée, pièces/jetons/réputation d'activité perdus (init.luau:135-143)", function()
-	local P, player, data, _, store = loadProgression({ race = 1 })
+H.test("Progression.reportActivity réel : activité en échec -> rien d'autre tenté, aucun état enregistré", function()
+	local P, player, data, calls, store = loadProgression({ race = 1 })
 	local r = P.reportActivity(player, req("race", { txId = "race:R1:42" }))
-	H.ok(r.ok, "accepté (first_time versé)")
-	H.eq(store.p.wallet.tokens - (EconomyConfig.StartingBalances.tokens or 0), 0, "aucun jeton de victoire versé")
-	H.eq(data.progression.af, nil, "état anti-farm enregistré alors que le versement principal a échoué")
+	H.eq(r.ok, false, "erreur renvoyée")
+	H.eq(#calls, 1, "first_time non tenté")
+	H.eq(store.p and store.p.wallet.coins or 0, 0, "aucun versement")
+	H.eq(data.progression.af, nil, "état anti-farm non enregistré")
 end)
 
 H.test("Progression.reportActivity réel : exploration déjà vue -> aucun grant, nothing_to_grant", function()
@@ -673,11 +685,14 @@ H.test("first_time : plafond par versement couvre toute activité x MaxMultiplie
 	end
 end)
 
-H.test("résultat 'pb' sur une activité sans réputation pb : pas d'erreur, 0 réputation", function()
+H.test("résultat 'pb' hors descente : traité comme 'finish' (jetons et réputation de fin de course)", function()
 	local p = Payout.compute(payoutCfg, Payout.newState(), req("race", { result = "pb" }), DAY)
+	local f = Payout.compute(payoutCfg, Payout.newState(), req("race", { result = "finish" }), DAY)
 	H.ok(p, "compute")
-	H.eq(p.reputation, 0)
-	H.eq(p.amounts.tokens, 0, "un pb en course ne vaut même pas les jetons 'finish'")
+	H.eq(p.reputation, f.reputation, "réputation = finish")
+	H.eq(p.amounts.tokens, f.amounts.tokens, "jetons = finish")
+	local d = Payout.compute(payoutCfg, Payout.newState(), req("descent", { result = "pb" }), DAY)
+	H.eq(d.reputation, Rewards.Activities.descent.reputation.pb, "descente : pb conservé")
 end)
 
 H.test("Adapter : facteur de place plein seulement sur podium (solo plafonné par la qualité)", function()
@@ -777,6 +792,296 @@ H.test("GlisseZones.onTrack : NaN refusé, aucune piste -> false, hauteur borné
 	H.eq(GlisseZones.onTrack(area, 20, 100, 0), false, "hors largeur")
 	H.eq(GlisseZones.onTrack(area, 0 / 0, 100, 0), false, "NaN")
 	H.eq(GlisseZones.onTrack(GlisseZones.newTrackArea(GlisseConfig, TrackKit, {}), 0, 100, 0), false, "aucune piste")
+end)
+
+----------------------------------------------------------------------------------------------------
+-- QA tour 3 (acf65a73) : verrou par joueur, primes en attente, seenC, txId ':ft', reprise au chargement.
+-- Chargeur dédié (même principe que loadProgression) : task.wait et le multiplicateur cèdent la main via
+-- coroutine.yield, un ordonnanceur coopératif simule deux rapports entrelacés ; signaux Loaded/PlayerRemoving capturés.
+local function loadProgressionCo(opts)
+	opts = opts or {}
+	local function node(mod)
+		return { __mod = mod }
+	end
+	local RS = {
+		Config = { Progression = node(ProgressionConfig), Rewards = node(Rewards), Economy = node(EconomyConfig) },
+		Remotes = { Definitions = node(Defs) },
+	}
+	local stats = { waits = 0 }
+	local sig = { loaded = {}, removing = {} }
+	local env = {
+		game = {
+			GetService = function(_, name)
+				if name == "Players" then
+					return {
+						PlayerRemoving = {
+							Connect = function(_, fn)
+								table.insert(sig.removing, fn)
+							end,
+						},
+					}
+				end
+				return RS
+			end,
+		},
+		task = {
+			wait = function()
+				stats.waits += 1
+				coroutine.yield()
+			end,
+		},
+		script = {
+			Adapter = node(Adapter),
+			Payout = node(Payout),
+			Multipliers = node(Multipliers),
+			ProgressionCore = node(ProgressionCore),
+		},
+		require = function(n)
+			return n.__mod
+		end,
+	}
+	local src = fs.readFile(ROOT .. "/ServerScriptService/Progression/init.luau")
+	local Progression = luau.load(src, { debugName = "Progression", environment = env })()
+	local core, _, store = economy()
+	local data = { progression = {} }
+	local calls = {}
+	local player = { UserId = 42, Parent = {} }
+	local failReason = opts.failReason
+	Progression.init({
+		playerData = {
+			isLoaded = function()
+				return true
+			end,
+			get = function(_, name)
+				return deepCopy(data[name])
+			end,
+			update = function(_, name, fn)
+				data[name] = data[name] or {}
+				fn(data[name])
+				return true
+			end,
+			Loaded = {
+				connect = function(_, fn)
+					table.insert(sig.loaded, fn)
+				end,
+			},
+		},
+		economy = {
+			grant = function(_, reason, amounts, o)
+				if opts.grantHook then
+					opts.grantHook(reason)
+				end
+				table.insert(calls, { reason = reason, amounts = amounts, txId = o and o.txId })
+				if failReason and failReason[reason] then
+					failReason[reason] -= 1
+					if failReason[reason] <= 0 then
+						failReason[reason] = nil
+					end
+					return { ok = false, err = "write_failed" }
+				end
+				return core:grant("p", reason, amounts, o)
+			end,
+			getBalance = function()
+				return store.p and store.p.wallet or { xp = 0, reputation = 0 }
+			end,
+		},
+		multiplier = opts.multiplier or function()
+			return 1
+		end,
+	})
+	return Progression, player, data, calls, store, sig, stats
+end
+
+-- Ordonnanceur coopératif : reprend chaque fil à tour de rôle jusqu'à ce que tous soient terminés.
+local function runAll(fns)
+	local cos, results, errs = {}, {}, {}
+	for i, fn in fns do
+		cos[i] = coroutine.create(fn)
+	end
+	for _ = 1, 1000 do
+		local alive = false
+		for i, co in cos do
+			if coroutine.status(co) == "suspended" then
+				alive = true
+				local ok, res = coroutine.resume(co)
+				if not ok then
+					errs[i] = res
+				elseif coroutine.status(co) == "dead" then
+					results[i] = res
+				end
+			end
+		end
+		if not alive then
+			return results, errs
+		end
+	end
+	error("interblocage : fils encore suspendus après 1000 tours")
+end
+
+local function countReason(calls, reason)
+	local n = 0
+	for _, c in calls do
+		if c.reason == reason then
+			n += 1
+		end
+	end
+	return n
+end
+
+local function journalCount(store, reason)
+	local n = 0
+	for _, e in store.p.economy.journal do
+		if e.reason == reason and e.got and (e.got.coins or 0) > 0 then
+			n += 1
+		end
+	end
+	return n
+end
+
+H.test("Verrou reportActivity : un rapport qui lève libère le verrou (rapport suivant sans attente)", function()
+	local throws = 1
+	local P, player, data, _, _, _, stats = loadProgressionCo({
+		multiplier = function()
+			if throws > 0 then
+				throws -= 1
+				error("boutique indisponible")
+			end
+			return 1
+		end,
+	})
+	local res, errs = runAll({
+		function()
+			return P.reportActivity(player, req("race", { txId = "race:R1:42" }))
+		end,
+	})
+	H.ok(errs[1] and string.find(tostring(errs[1]), "boutique indisponible", 1, true), "erreur propagée : " .. tostring(errs[1]))
+	H.eq(res[1], nil)
+	H.eq(data.progression.af, nil, "aucun état enregistré")
+	res, errs = runAll({
+		function()
+			return P.reportActivity(player, req("race", { txId = "race:R1:42" }))
+		end,
+	})
+	H.ok(res[1] and res[1].ok, "second rapport accepté : " .. tostring(errs[1]))
+	H.eq(stats.waits, 0, "verrou libéré : aucune attente")
+end)
+
+H.test("Verrou reportActivity : deux rapports entrelacés (multiplicateur qui cède) -> premières fois versées une fois", function()
+	local P, player, data, calls, store, _, stats = loadProgressionCo({
+		multiplier = function()
+			coroutine.yield()
+			return 1
+		end,
+	})
+	local res, errs = runAll({
+		function()
+			return P.reportActivity(player, req("race", { txId = "race:R1:42" }))
+		end,
+		function()
+			return P.reportActivity(player, req("race", { txId = "race:R2:42" }))
+		end,
+	})
+	H.ok(next(errs) == nil, tostring(errs[1] or errs[2]))
+	H.ok(res[1].ok and res[2].ok, "deux rapports acceptés")
+	H.ok(stats.waits > 0, "le second rapport a attendu le verrou")
+	H.eq(countReason(calls, "first_time"), 1, "un seul versement first_time")
+	H.eq(journalCount(store, "first_time"), 1, "journal : une prime")
+	H.eq(#data.progression.af.recent, 2, "deux répétitions comptées, aucune perdue")
+end)
+
+H.test("Verrou reportActivity : même point d'exploration en double entrelacé -> une seule récompense", function()
+	local P, player, _, calls, _, _, stats = loadProgressionCo({
+		multiplier = function()
+			coroutine.yield()
+			return 1
+		end,
+	})
+	local function explo(tx)
+		return function()
+			return P.reportActivity(player, req("exploration", { content = "poi:1", result = "finish", txId = tx }))
+		end
+	end
+	local res, errs = runAll({ explo("explo:poi1:a"), explo("explo:poi1:b") })
+	H.ok(next(errs) == nil, tostring(errs[1] or errs[2]))
+	H.ok(stats.waits > 0, "sérialisé")
+	H.eq(countReason(calls, "exploration"), 1, "un seul versement d'exploration")
+	H.eq(res[2].skipped, "nothing_to_grant", "second : déjà visité")
+end)
+
+H.test("pendingFirst : échec first_time -> repris au Loaded une seule fois, jamais au rapport suivant ni au 2e Loaded", function()
+	local P, player, data, calls, store, sig = loadProgressionCo({ failReason = { first_time = 2 } })
+	H.eq(#sig.loaded, 1, "Progression écoute PlayerData.Loaded")
+	-- (c987a0ef : le verrou sort sur player.Parent == nil au lieu d'écouter PlayerRemoving ; détail non testé ici)
+	local r = P.reportActivity(player, req("race", { txId = "race:R1:42" })) -- 2e échec : la reprise dans finish échoue aussi
+	H.ok(r.ok, tostring(r.err))
+	H.ok(data.progression.pendingFirst and data.progression.pendingFirst["race:R1:42:ft"], "prime en attente sous son txId")
+	H.eq(data.progression.pendingFirst["race:R1:42:ft"].coins, 225)
+	sig.loaded[1](player) -- reconnexion : reprise au chargement
+	H.eq(next(data.progression.pendingFirst), nil, "versée au chargement")
+	H.eq(journalCount(store, "first_time"), 1)
+	local n = countReason(calls, "first_time")
+	sig.loaded[1](player)
+	H.ok(P.reportActivity(player, req("race", { txId = "race:R2:42" })).ok)
+	H.eq(countReason(calls, "first_time"), n, "plus aucun appel first_time")
+	H.eq(journalCount(store, "first_time"), 1, "prime versée exactement une fois")
+end)
+
+H.test("pendingFirst : entrée déjà versée (txId connu d'Economy) -> doublon absorbé et entrée retirée", function()
+	local P, player, data, _, store, sig = loadProgressionCo()
+	H.ok(P.reportActivity(player, req("race", { txId = "race:R1:42" })).ok)
+	-- sauvegarde restaurée : l'entrée en attente réapparaît alors que la prime a été versée
+	data.progression.pendingFirst = { ["race:R1:42:ft"] = { coins = 225, txId = "race:R1:42:ft" } }
+	local c = store.p.wallet.coins
+	sig.loaded[1](player)
+	H.eq(store.p.wallet.coins, c, "pas de second crédit")
+	H.eq(next(data.progression.pendingFirst), nil, "entrée retirée")
+end)
+
+H.test("seenC : ids de match (bataille) jamais mémorisés ; pistes mémorisées ; exploration hors borne", function()
+	local P, player, data = loadProgressionCo()
+	for i = 1, 5 do
+		H.ok(P.reportActivity(player, req("battle", { content = "match:" .. i, txId = "battle:" .. i })).ok)
+	end
+	H.eq(next(data.progression.af.seenC), nil, "aucun id de match dans seenC")
+	H.ok(data.progression.af.seenA.battle, "première bataille mémorisée")
+	H.ok(P.reportActivity(player, req("race", { content = "t1:classic", txId = "race:1" })).ok)
+	H.eq(data.progression.af.seenC["t1:classic"], true, "piste mémorisée")
+	-- seenC plein (400) : pas de prime de contenu, piste non ajoutée ; exploration toujours mémorisée (une fois par POI)
+	local st = Payout.newState()
+	for i = 1, 400 do
+		st.seenC["c" .. i] = true
+	end
+	st.seenA.race = true
+	local paid = Payout.compute(payoutCfg, st, req("race", { content = "t9:new" }), DAY)
+	H.eq(paid.firstTime, 0, "aucune prime de contenu quand seenC est plein")
+	H.eq(st.seenC["t9:new"], nil, "piste non ajoutée")
+	Payout.compute(payoutCfg, st, req("exploration", { content = "poi:new", result = "finish" }), DAY)
+	H.eq(st.seenC["poi:new"], true, "exploration mémorisée même plein (sinon re-farmable)")
+end)
+
+H.test("txId ':ft' : <= 64, distinct du principal, pour 1..80 caractères", function()
+	for len = 1, 80 do
+		local tx = string.rep("x", math.min(len, 64))
+		local paid = { firstTime = 10, amounts = { coins = 100, xp = 10 } }
+		local grants = Payout.splitGrants(paid, { coins = 100, xp = 10 }, "race", tx)
+		H.eq(#grants, 2, "activité + first_time")
+		local ft = grants[#grants]
+		H.eq(ft.reason, "first_time")
+		H.ok(#ft.txId <= 64, "longueur " .. len)
+		H.ok(ft.txId ~= grants[1].txId, "distinct " .. len)
+	end
+end)
+
+H.test("prime en attente sans txId d'appelant : txId déterministe ft:<activité>:<contenu>:<joueur>, versée une seule fois", function()
+	local P, player, data, _, store, sig = loadProgressionCo({ failReason = { first_time = 2 } })
+	H.ok(P.reportActivity(player, req("race", {})).ok)
+	local key, p = next(data.progression.pendingFirst)
+	H.ok(key, "en attente")
+	-- sauvegarde rejouée (ou deux reprises concurrentes) : sans txId, Economy ne peut pas dédupliquer
+	sig.loaded[1](player)
+	data.progression.pendingFirst = { [key] = p }
+	sig.loaded[1](player)
+	H.eq(journalCount(store, "first_time"), 1, "prime sans txId versée plusieurs fois")
 end)
 
 H.finish("qa_integration")

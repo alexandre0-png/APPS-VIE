@@ -48,7 +48,16 @@ function Payout.normalize(st)
 		return out
 	end
 	st.seenA = flags(st.seenA)
-	st.seenC = flags(st.seenC)
+	-- Anciennes sauvegardes : les ids de match de bataille ("match:<id>") n'ont pas à être mémorisés ; on les purge
+	-- et on borne la liste pour que la prime de piste reste versable.
+	local seenC, n = {}, 0
+	for k in flags(st.seenC) do
+		if string.sub(k, 1, 6) ~= "match:" and n < MAX_SEEN_CONTENT then
+			seenC[k] = true
+			n += 1
+		end
+	end
+	st.seenC = seenC
 	return st
 end
 
@@ -70,7 +79,9 @@ function Payout.compute(cfg, st, req, now: number)
 	local difficulty = type(req.difficulty) == "number" and req.difficulty == req.difficulty and req.difficulty or 0
 	local factor = type(req.factor) == "number" and req.factor == req.factor and req.factor or 0
 	local result = req.result
-	if result ~= "finish" and result ~= "podium" and result ~= "win" and result ~= "pb" then
+	-- « pb » (record personnel) n'existe que pour la descente ; tout résultat inconnu vaut « finish »
+	local valid = result == "finish" or result == "podium" or result == "win" or (result == "pb" and req.activity == "descent")
+	if not valid then
 		result = "finish"
 	end
 	Payout.normalize(st)
@@ -78,6 +89,8 @@ function Payout.compute(cfg, st, req, now: number)
 	-- exploration : une seule récompense par point d'intérêt
 	local oneTime = model.oneTimePerContent == true
 	local alreadySeen = st.seenC[req.content] == true
+	local trackContent = oneTime or model.firstOnContent > 0 -- ids de match (bataille) : jamais mémorisés
+	local contentFull = count(st.seenC) >= MAX_SEEN_CONTENT
 	local base = 0
 	if not (oneTime and alreadySeen) then
 		base = Rewards.payout(req.activity, difficulty, factor)
@@ -103,7 +116,7 @@ function Payout.compute(cfg, st, req, now: number)
 		if not st.seenA[req.activity] then
 			firstTime += model.firstTime
 		end
-		if not alreadySeen then
+		if not alreadySeen and not contentFull then
 			firstTime += math.floor(model.min * model.firstOnContent)
 		end
 	end
@@ -119,7 +132,7 @@ function Payout.compute(cfg, st, req, now: number)
 			table.remove(kept, 1)
 		end
 		st.seenA[req.activity] = true
-		if count(st.seenC) < MAX_SEEN_CONTENT then
+		if oneTime or (trackContent and not contentFull) then
 			st.seenC[req.content] = true
 		end
 	end
@@ -161,7 +174,7 @@ function Payout.splitGrants(paid, amounts, activity: string, txId: string?)
 		table.insert(out, { reason = activity, amounts = m, txId = txId })
 	end
 	if ft > 0 then
-		table.insert(out, { reason = "first_time", amounts = { coins = ft }, txId = if txId then string.sub(txId, 1, 58) .. ":ft" else nil })
+		table.insert(out, { reason = "first_time", amounts = { coins = ft }, txId = if txId then string.sub(txId, 1, 61) .. ":ft" else nil })
 	end
 	return out
 end
