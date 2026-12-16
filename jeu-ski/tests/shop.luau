@@ -14,6 +14,8 @@ local SeasonCore = require("../src/ServerScriptService/Boutique/SeasonCore")
 local GamePassCore = require("../src/ServerScriptService/Boutique/GamePassCore")
 
 local ItemPricing = require("../src/ReplicatedStorage/Shared/ItemPricing")
+local ErrorCodes = require("../src/ServerScriptService/Boutique/ErrorCodes")
+local EconomyCore = require("../src/ServerScriptService/Economy/EconomyCore")
 local inv = InventoryCore.new(Items)
 
 local function isInt(n)
@@ -260,6 +262,45 @@ H.test("Locale boutique : toutes les clés shop.err.* utilisées par les service
 			H.ok(entry[lang] and #entry[lang] > 0, e .. " " .. lang)
 		end
 	end
+end)
+
+H.test("erreurs : tout code produit par la Boutique ou l'Economy a une clé de Locale en 6 langues, jamais de code interne exposé", function()
+	local function check(key, code)
+		local entry = Locale.Strings[key]
+		H.ok(entry, "clé manquante " .. key .. " pour " .. tostring(code))
+		for _, lang in Locale.Languages do
+			H.ok(entry[lang] and #entry[lang] > 0, key .. " " .. lang)
+		end
+	end
+	local shopCodes = {}
+	for _, group in { ShopCore.Errors, InventoryCore.Errors } do
+		for _, code in group do
+			table.insert(shopCodes, code)
+		end
+	end
+	for _, code in { "not_on_sale", "already_have", "not_loaded", "over_max_balance" } do
+		table.insert(shopCodes, code)
+	end
+	for _, code in shopCodes do
+		check(ErrorCodes.key(code), code)
+		H.eq(ErrorCodes.key(code), "shop.err." .. code, "clé " .. code)
+	end
+	for _, code in SeasonCore.Errors do
+		check(ErrorCodes.key(code, "season"), code)
+		H.eq(ErrorCodes.key(code, "season"), "season.err." .. code)
+	end
+	-- Codes internes d'Economy et inconnus : jamais exposés, remplacés par "unavailable".
+	for _, code in EconomyCore.Errors do
+		local key = ErrorCodes.key(code)
+		check(key, code)
+		if code ~= "insufficient_funds" and code ~= "not_loaded" and code ~= "over_max_balance" then
+			H.eq(key, "shop.err.unavailable", "code interne masqué " .. code)
+		end
+	end
+	H.eq(ErrorCodes.key(nil), "shop.err.unavailable")
+	H.eq(ErrorCodes.key({} :: any), "shop.err.unavailable")
+	H.eq(ErrorCodes.key("locked"), "shop.err.unavailable", "code de saison hors portée saison")
+	check("shop.in_progress", "en cours")
 end)
 
 -- ===== InventoryCore =====

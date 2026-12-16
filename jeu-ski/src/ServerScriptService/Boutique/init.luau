@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Names = require(ReplicatedStorage.Remotes.Definitions).Names
+local ErrorCodes = require(script.ErrorCodes)
 
 local Boutique = {}
 
@@ -14,11 +15,12 @@ Boutique.Products = require(script.DeveloperProductService)
 Boutique.Season = require(script.SeasonPassService)
 Boutique.History = require(script.HistoryService)
 
-local function result(ok: boolean, err: string?)
+-- Réponse client : { ok } ou { ok = false, err = clé de Locale existante } (jamais un code interne d'un autre service).
+local function result(ok: boolean, err: string?, scope: string?)
 	if ok then
 		return { ok = true }
 	end
-	return { ok = false, err = err or "not_loaded" }
+	return { ok = false, err = ErrorCodes.key(err or "not_loaded", scope) }
 end
 
 function Boutique.init(deps)
@@ -70,12 +72,12 @@ function Boutique.init(deps)
 			ok, err = Boutique.Products.prompt(player, key)
 		end
 		if not ok then
-			router.fire(Names.Notify, player, "shop.err." .. tostring(err))
+			router.fire(Names.Notify, player, ErrorCodes.key(err))
 		end
 	end)
 	router.onInvoke(Names.SeasonClaim, function(player, track, tier)
 		local ok, err = Boutique.Season.claim(player, track, tier)
-		return result(ok, err)
+		return result(ok, err, "season")
 	end)
 	router.onInvoke(Names.SeasonPreview, function(player)
 		return Boutique.Season.preview(player)
