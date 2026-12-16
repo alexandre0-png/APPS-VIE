@@ -418,7 +418,7 @@ local function bindRemotes()
 			if ok then
 				(remote :: RemoteEvent).OnClientEvent:Connect(function(state: any)
 					if views then
-						views.race.setFreestyleState(state)
+						views.race.setFreestyleState(state, hud)
 					end
 				end)
 			end

@@ -7,7 +7,7 @@ local function isFinite(n: any): boolean
 	return type(n) == "number" and n == n and n ~= math.huge and n ~= -math.huge
 end
 
-local PHASES = { lobby = true, running = true, collecting = true, ended = true, cancelled = true }
+local PHASES = { lobby = true, running = true, live = true, collecting = true, ended = true, cancelled = true }
 
 local function count(n: any): number?
 	return if isFinite(n) then math.max(0, math.floor(n)) else nil
@@ -29,6 +29,10 @@ function FreestyleModel.normalizeState(state: any)
 		rank = count(state.rank),
 		status = status,
 		total = count(state.total),
+		-- score en direct (phase « live », mesuré par le serveur) : tous facultatifs
+		score = count(state.score),
+		combo = if isFinite(state.combo) then math.max(0, state.combo) else nil,
+		tricksLanded = count(state.tricksLanded),
 		players = count(state.players),
 		reward = state.reward == true,
 	}

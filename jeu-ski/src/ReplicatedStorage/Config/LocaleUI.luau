@@ -848,5 +848,14 @@ k("ui.freestyle.score.label", "Score : {n}", "Score: {n}", "Puntos: {n}", "Punkt
 k("ui.freestyle.tricks.label", "Figures : {n}", "Tricks: {n}", "Trucos: {n}", "Tricks: {n}", "Manobras: {n}", "Figure: {n}")
 k("ui.freestyle.combos.label", "Combos : {n}", "Combos: {n}", "Combos: {n}", "Combos: {n}", "Combos: {n}", "Combo: {n}")
 k("ui.freestyle.bestcombo.label", "Meilleur combo : {n}", "Best combo: {n}", "Mejor combo: {n}", "Bester Combo: {n}", "Melhor combo: {n}", "Miglior combo: {n}")
+k(
+	"ui.freestyle.livebanner.hint",
+	"Manche {round}/{rounds} · {time} · Total {total}",
+	"Round {round}/{rounds} · {time} · Total {total}",
+	"Ronda {round}/{rounds} · {time} · Total {total}",
+	"Runde {round}/{rounds} · {time} · Gesamt {total}",
+	"Ronda {round}/{rounds} · {time} · Total {total}",
+	"Manche {round}/{rounds} · {time} · Totale {total}"
+)
 
 return Strings

@@ -97,7 +97,16 @@ function RaceOverlay.build(ctx, env)
 				text = if s then ctx.t("ui.race.lobby.label", { s = s }) else nil
 			elseif freestyle.phase == "running" and freestyle.round and freestyle.rounds then
 				local s = RaceModel.secondsUntil(freestyle.runEndsAt, serverNow()) or 0
-				text = ctx.t("ui.freestyle.round.label", { round = freestyle.round, rounds = freestyle.rounds, time = Hud.formatTime(UI.Hud, s) })
+				if freestyle.liveTotal then
+					text = ctx.t("ui.freestyle.livebanner.hint", {
+						round = freestyle.round,
+						rounds = freestyle.rounds,
+						time = Hud.formatTime(UI.Hud, s),
+						total = freestyle.liveTotal,
+					})
+				else
+					text = ctx.t("ui.freestyle.round.label", { round = freestyle.round, rounds = freestyle.rounds, time = Hud.formatTime(UI.Hud, s) })
+				end
 			elseif freestyle.phase == "collecting" then
 				text = ctx.t("ui.freestyle.collecting.label")
 			end
@@ -278,13 +287,34 @@ function RaceOverlay.build(ctx, env)
 	end
 
 	-- FreestyleState brut : inscription, manches (compte à rebours de manche), calcul, classement final.
-	function view.setFreestyleState(raw: any)
+	function view.setFreestyleState(raw: any, hud)
 		local f = FreestyleModel.normalizeState(raw)
 		if not f then
 			return
 		end
+		if f.phase == "live" then
+			-- Score en direct (serveur, <= 2 Hz) : HUD score/combo + total dans le bandeau ; champs absents tolérés.
+			if freestyle then
+				freestyle.round = f.round or freestyle.round
+				freestyle.runEndsAt = f.runEndsAt or freestyle.runEndsAt
+				freestyle.liveTotal = f.total
+			end
+			Hud.setMode(hud, "freestyle")
+			Hud.setScore(hud, f.score or 0, f.combo or 0)
+			refresh()
+			return
+		end
+		if f.phase == "running" then
+			Hud.setMode(hud, "freestyle")
+			Hud.setScore(hud, 0, 0)
+		elseif f.phase == "ended" or f.phase == "cancelled" then
+			Hud.setScore(hud, 0, 0)
+			Hud.setMode(hud, "free")
+		end
 		if f.phase == "lobby" or f.phase == "running" or f.phase == "collecting" then
+			local previousTotal = freestyle and freestyle.liveTotal
 			freestyle = f
+			freestyle.liveTotal = if f.phase == "running" then nil else previousTotal
 			leave.Visible = true
 		elseif f.phase == "cancelled" then
 			freestyle = nil
