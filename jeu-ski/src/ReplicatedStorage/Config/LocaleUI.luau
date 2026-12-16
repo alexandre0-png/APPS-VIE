@@ -292,4 +292,140 @@ k(
 	"Le missioni ti danno obiettivi. Il negozio offre attrezzatura e cosmetici."
 )
 
+-- Missions (titres des missions de Config/Missions, rangs, sponsors) ------------------------------
+k("mission.daily.descents_3.title", "Faire 3 descentes", "Complete 3 descents", "Haz 3 descensos", "3 Abfahrten schaffen", "Faz 3 descidas", "Fai 3 discese")
+k("mission.daily.race_2.title", "Terminer 2 courses", "Finish 2 races", "Termina 2 carreras", "2 Rennen beenden", "Termina 2 corridas", "Termina 2 gare")
+k("mission.daily.race_podium.title", "Monter sur un podium", "Reach a podium", "Sube a un podio", "Aufs Podium kommen", "Sobe a um pódio", "Sali su un podio")
+k(
+	"mission.daily.slalom_clean.title",
+	"Slalom sans porte manquée",
+	"Slalom with no missed gate",
+	"Slalom sin puertas falladas",
+	"Slalom ohne verpasstes Tor",
+	"Slalom sem falhar portas",
+	"Slalom senza porte saltate"
+)
+k("mission.daily.freestyle_score.title", "Marquer en freestyle", "Score in freestyle", "Puntúa en freestyle", "Im Freestyle punkten", "Pontua em freestyle", "Fai punti nel freestyle")
+k("mission.daily.tricks_10.title", "Réussir 10 figures", "Land 10 tricks", "Realiza 10 trucos", "10 Tricks landen", "Faz 10 manobras", "Esegui 10 figure")
+k("mission.daily.lifts_5.title", "Prendre 5 remontées", "Ride 5 lifts", "Usa 5 remontes", "5 Lifte nehmen", "Usa 5 remontes", "Prendi 5 impianti")
+k("mission.daily.battle_win.title", "Gagner une bataille", "Win a snow battle", "Gana una batalla", "Eine Schlacht gewinnen", "Ganha uma batalha", "Vinci una battaglia")
+k("mission.weekly.races_15.title", "Terminer 15 courses", "Finish 15 races", "Termina 15 carreras", "15 Rennen beenden", "Termina 15 corridas", "Termina 15 gare")
+k("mission.weekly.podiums_5.title", "Faire 5 podiums", "Reach 5 podiums", "Logra 5 podios", "5 Podiumsplätze", "Alcança 5 pódios", "Ottieni 5 podi")
+k("mission.weekly.battles_5.title", "Faire 5 batailles", "Play 5 snow battles", "Juega 5 batallas", "5 Schlachten spielen", "Joga 5 batalhas", "Gioca 5 battaglie")
+k("mission.weekly.distance_20km.title", "Parcourir 20 km", "Ride 20 km", "Recorre 20 km", "20 km zurücklegen", "Percorre 20 km", "Percorri 20 km")
+k("mission.weekly.explore_5.title", "Découvrir 5 lieux", "Discover 5 places", "Descubre 5 lugares", "5 Orte entdecken", "Descobre 5 locais", "Scopri 5 luoghi")
+k("mission.weekly.freestyle_5.title", "5 sessions freestyle", "5 freestyle sessions", "5 sesiones freestyle", "5 Freestyle-Runs", "5 sessões freestyle", "5 sessioni freestyle")
+k("mission.career.first_win.title", "Première victoire", "First win", "Primera victoria", "Erster Sieg", "Primeira vitória", "Prima vittoria")
+k("mission.career.black_clear.title", "Dompter une piste noire", "Clear a black run", "Domina una pista negra", "Schwarze Piste meistern", "Domina uma pista preta", "Domina una pista nera")
+k("mission.career.explorer_20.title", "Explorateur : 20 lieux", "Explorer: 20 places", "Explorador: 20 lugares", "Entdecker: 20 Orte", "Explorador: 20 locais", "Esploratore: 20 luoghi")
+k("mission.career.tricks_500.title", "500 figures réussies", "Land 500 tricks", "500 trucos realizados", "500 Tricks gelandet", "500 manobras feitas", "500 figure eseguite")
+k(
+	"mission.career.rank_amateur.title",
+	"Atteindre le rang Amateur",
+	"Reach Amateur rank",
+	"Alcanza el rango Aficionado",
+	"Rang Amateur erreichen",
+	"Alcança o rank Amador",
+	"Raggiungi il rango Amatore"
+)
+k(
+	"mission.career.rank_confirmed.title",
+	"Atteindre le rang Confirmé",
+	"Reach Confirmed rank",
+	"Alcanza el rango Avanzado",
+	"Rang Fortgeschritten erreichen",
+	"Alcança o rank Confirmado",
+	"Raggiungi il rango Esperto"
+)
+k(
+	"mission.career.rank_expert.title",
+	"Atteindre le rang Expert",
+	"Reach Expert rank",
+	"Alcanza el rango Experto",
+	"Rang Experte erreichen",
+	"Alcança o rank Especialista",
+	"Raggiungi il rango Professionista"
+)
+k(
+	"mission.career.rank_champion.title",
+	"Atteindre le rang Champion",
+	"Reach Champion rank",
+	"Alcanza el rango Campeón",
+	"Rang Champion erreichen",
+	"Alcança o rank Campeão",
+	"Raggiungi il rango Campione"
+)
+k("mission.career.rank_elite.title", "Atteindre le rang Élite", "Reach Elite rank", "Alcanza el rango Élite", "Rang Elite erreichen", "Alcança o rank Elite", "Raggiungi il rango Élite")
+k("mission.sponsor.cime.intro.title", "Cime : premier défi", "Cime: first challenge", "Cime: primer reto", "Cime: erste Aufgabe", "Cime: primeiro desafio", "Cime: prima sfida")
+k("mission.sponsor.cime.pro.title", "Cime : défi pro", "Cime: pro challenge", "Cime: reto pro", "Cime: Profi-Aufgabe", "Cime: desafio pro", "Cime: sfida pro")
+k("mission.sponsor.glacier.intro.title", "Glacier : premier défi", "Glacier: first challenge", "Glacier: primer reto", "Glacier: erste Aufgabe", "Glacier: primeiro desafio", "Glacier: prima sfida")
+k("mission.sponsor.aurore.intro.title", "Aurore : premier défi", "Aurore: first challenge", "Aurore: primer reto", "Aurore: erste Aufgabe", "Aurore: primeiro desafio", "Aurore: prima sfida")
+k("rank.beginner", "Débutant", "Beginner", "Principiante", "Anfänger", "Iniciante", "Principiante")
+k("rank.amateur", "Amateur", "Amateur", "Aficionado", "Amateur", "Amador", "Amatore")
+k("rank.confirmed", "Confirmé", "Confirmed", "Avanzado", "Fortgeschritten", "Confirmado", "Esperto")
+k("rank.expert", "Expert", "Expert", "Experto", "Experte", "Especialista", "Professionista")
+k("rank.champion", "Champion", "Champion", "Campeón", "Champion", "Campeão", "Campione")
+k("rank.elite", "Élite", "Elite", "Élite", "Elite", "Elite", "Élite")
+
+k("sponsor.cime", "Cime", "Cime", "Cime", "Cime", "Cime", "Cime")
+k("sponsor.glacier", "Glacier", "Glacier", "Glacier", "Glacier", "Glacier", "Glacier")
+k("sponsor.aurore", "Aurore", "Aurore", "Aurore", "Aurore", "Aurore", "Aurore")
+
+-- Écran Missions ----------------------------------------------------------------------------------
+k("ui.missions.daily.title", "Quotidiennes", "Daily", "Diarias", "Täglich", "Diárias", "Giornaliere")
+k("ui.missions.weekly.title", "Hebdomadaires", "Weekly", "Semanales", "Wöchentlich", "Semanais", "Settimanali")
+k("ui.missions.career.title", "Carrière", "Career", "Carrera", "Karriere", "Carreira", "Carriera")
+k("ui.missions.sponsor.title", "Sponsors", "Sponsors", "Patrocinadores", "Sponsoren", "Patrocinadores", "Sponsor")
+k("ui.missions.claim.btn", "Récupérer", "Claim", "Reclamar", "Abholen", "Resgatar", "Riscuoti")
+k("ui.missions.active.tag", "En cours", "In progress", "En curso", "Läuft", "Em curso", "In corso")
+k("ui.missions.step.label", "Étape {n}/{total}", "Step {n}/{total}", "Paso {n}/{total}", "Schritt {n}/{total}", "Passo {n}/{total}", "Passo {n}/{total}")
+k(
+	"ui.missions.reset_daily.label",
+	"Nouvelles quotidiennes dans {time}",
+	"New dailies in {time}",
+	"Nuevas diarias en {time}",
+	"Neue Tagesziele in {time}",
+	"Novas diárias em {time}",
+	"Nuove giornaliere tra {time}"
+)
+k(
+	"ui.missions.reset_weekly.label",
+	"Nouvelles hebdo dans {time}",
+	"New weeklies in {time}",
+	"Nuevas semanales en {time}",
+	"Neue Wochenziele in {time}",
+	"Novas semanais em {time}",
+	"Nuove settimanali tra {time}"
+)
+k("ui.missions.reward_reputation.label", "Réputation", "Reputation", "Reputación", "Ruf", "Reputação", "Reputazione")
+k("ui.missions.reward_unlock.label", "Déblocage", "Unlock", "Desbloqueo", "Freischaltung", "Desbloqueio", "Sblocco")
+k(
+	"ui.missions.empty.body",
+	"Aucune mission disponible pour le moment.",
+	"No missions available right now.",
+	"No hay misiones disponibles ahora.",
+	"Gerade keine Missionen verfügbar.",
+	"Sem missões disponíveis de momento.",
+	"Nessuna missione disponibile al momento."
+)
+k(
+	"ui.missions.error.body",
+	"Impossible de charger les missions. Réessaie plus tard.",
+	"Could not load missions. Try again later.",
+	"No se pudieron cargar las misiones. Inténtalo más tarde.",
+	"Missionen konnten nicht geladen werden. Versuche es später erneut.",
+	"Não foi possível carregar as missões. Tenta mais tarde.",
+	"Impossibile caricare le missioni. Riprova più tardi."
+)
+k("ui.missions.claimed.body", "Récompense récupérée.", "Reward claimed.", "Recompensa reclamada.", "Belohnung abgeholt.", "Recompensa resgatada.", "Ricompensa riscossa.")
+k(
+	"ui.missions.claim_failed.body",
+	"Récompense indisponible pour le moment.",
+	"Reward unavailable right now.",
+	"Recompensa no disponible ahora.",
+	"Belohnung gerade nicht verfügbar.",
+	"Recompensa indisponível agora.",
+	"Ricompensa non disponibile ora."
+)
+
 return Strings
