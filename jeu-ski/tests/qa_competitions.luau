@@ -471,8 +471,9 @@ end)
 H.test("anti-répétition sur le même contenu (course multi) : 1 puis 0,8, premières fois une seule fois", function()
 	local ch = chain()
 	local w = raceWorld(ch)
-	w.race("classic", { ["1"] = 40, ["2"] = 36 })
-	w.race("classic", { ["1"] = 40, ["2"] = 36 })
+	-- 3 coureurs : un peloton de moins de MinFieldForPodium est traité comme solo (voir RaceRewards)
+	w.race("classic", { ["1"] = 40, ["2"] = 36, ["3"] = 33 })
+	w.race("classic", { ["1"] = 40, ["2"] = 36, ["3"] = 33 })
 	local g = ch.credited("1", "race")
 	H.eq(#g, 2)
 	H.eq(#ch.credited("1", "first_time"), 1, "premières fois une seule fois")
@@ -523,7 +524,7 @@ end)
 -- Rejeu concurrent de la fin : Heartbeat relance tick à chaque image ; si reportPlan cède la main (verrou par joueur
 -- tenu par un autre rapport, ex. descente dont UserOwnsGamePassAsync attend), la course reste dans `races` en phase
 -- « closed » et finalize est relancé par chaque tick suivant.
-H.known("Compétitions", "finalize ré-entrant si reportPlan cède : reportPlan/RaceResult/records rejoués à chaque tick", function()
+H.test("finalize non ré-entrant si reportPlan cède : reportPlan/RaceResult/records rejoués à chaque tick", function()
 	local hold = true
 	local ch = chain({
 		multiplier = function(_, _, activity)
@@ -670,7 +671,7 @@ H.test("bataille 4 joueurs : reportPlan une fois chacun, txId battle:<match>:<cl
 		H.eq(rs[1].plan.txId, "battle:" .. w.match.id .. ":" .. k)
 		H.ok(not seen[rs[1].plan.txId])
 		seen[rs[1].plan.txId] = true
-		H.eq(rs[1].ctx.content, "match:" .. w.match.id)
+		H.ok(string.find(rs[1].ctx.content, "^battle:ffa:") ~= nil, "contenu stable mode + arène : " .. rs[1].ctx.content)
 		H.ok(rs[1].ctx.durationSec >= MIN_RUN)
 		H.eq(#ch.credited(k, "battle"), 1)
 	end
@@ -760,11 +761,16 @@ end)
 ----------------------------------------------------------------------------------------------------
 -- Arènes NoGlide, remotes, Validator, textes d'erreur
 ----------------------------------------------------------------------------------------------------
-H.known("Compétitions", "arène NoGlide : un joueur debout SUR une part d'arène taguée n'est pas « dans » la zone", function()
-	-- SnowBattle/init.luau tagArena tague chaque BasePart de l'arène ; AntiExploit/GlisseServer testent « point dans la
-	-- boîte de la part ». Sol 100 x 1 x 100 : le HumanoidRootPart (≈ 3 studs au-dessus) est hors de la boîte.
-	local floorSize = { X = 100, Y = 1, Z = 100 }
-	H.ok(Plausibility.insideBox({ X = 0, Y = 3.5, Z = 0 }, floorSize), "joueur sur le sol tagué : hors zone NoGlide")
+H.test("arène NoGlide : boîte englobante invisible (SnowBattle/init.luau tagArena) contenant un joueur debout sur le sol", function()
+	-- Sol 100 x 1 x 100 centré en y = 0 : la boîte taguée couvre [-0,5 ; -0,5 + 1 + NoGlideHeadroom] ; le
+	-- HumanoidRootPart (≈ 3,5 studs) y est DANS ; un point hors de l'emprise horizontale n'y est pas.
+	local headroom = Competitions.Battle.NoGlideHeadroom
+	local height = 1 + headroom
+	local centerY = -0.5 + height / 2
+	local boxSize = { X = 100, Y = height, Z = 100 }
+	H.ok(Plausibility.insideBox({ X = 0, Y = 3.5 - centerY, Z = 0 }, boxSize), "joueur sur le sol : dans la zone NoGlide")
+	H.ok(Plausibility.insideBox({ X = 49, Y = 30 - centerY, Z = -49 }, boxSize), "joueur en saut au-dessus de l'arène")
+	H.ok(not Plausibility.insideBox({ X = 80, Y = 3.5 - centerY, Z = 0 }, boxSize), "hors de l'emprise de l'arène")
 end)
 
 local function vec(x, y, z)

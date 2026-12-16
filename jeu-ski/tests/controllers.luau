@@ -202,6 +202,48 @@ H.test("accès piste : refus avant inscription si Progression.canEnterTrack le r
 	H.eq(day.night, false)
 end)
 
+H.test("finalisation non ré-entrante : un reportPlan qui cède la main ne fait rien rejouer", function()
+	local w = world()
+	local calls = 0
+	w.deps.progression = {
+		reportPlan = function(player, plan, ctx)
+			calls += 1
+			table.insert(w.reports, { key = player.key, plan = plan, ctx = ctx })
+			-- pendant le paiement, un autre tick s'exécute (cession de la main simulée)
+			w.c:tick(w.t + 0.1)
+			return { ok = true }
+		end,
+	}
+	w.c = RaceController.new(w.deps)
+	w.c:join("1", "fixture", "classic")
+	w.t += 2
+	w.c:join("2", "fixture", "classic")
+	w.run(w.t + F.cfg.LobbySeconds + 1, 0.1, driver(w, { ["1"] = 0, ["2"] = 0 }))
+	w.run(w.t + 80, 0.1, driver(w, { ["1"] = 38, ["2"] = 33 }))
+	H.eq(calls, 2, "un seul versement par coureur")
+	local results = 0
+	for _, s in w.sent do
+		if s.remote == "RaceResult" and s.key == "1" then
+			results += 1
+		end
+	end
+	H.eq(results, 1, "un seul RaceResult")
+end)
+
+H.test("purge mémoire : cadences et délais solo expirés supprimés, joueur oublié à la déconnexion", function()
+	local w = world()
+	w.c:join("1", "fixture", "time_trial")
+	w.run(w.t + 90, 0.1, driver(w, { ["1"] = 40 }))
+	H.eq(w.c.lastAction["1"], nil, "cadence ancienne déjà purgée")
+	H.ok(w.c.lastReward["1"], "délai solo mémorisé")
+	w.c:forget("1")
+	H.eq(w.c.lastAction["1"], nil)
+	w.t += F.cfg.Reward.SoloCooldownSeconds + 1
+	w.c:join("2", "fixture", "classic")
+	w.c:tick(w.t)
+	H.eq(w.c.lastReward["1"], nil, "délai solo expiré purgé")
+end)
+
 H.test("départ : placement sur la ligne (téléportation légitime), emplacements distincts, aucun faux départ ni disqualification", function()
 	local w = world()
 	w.c:join("1", "fixture", "classic")
@@ -450,7 +492,7 @@ H.test("bataille : file, formation du match après le délai, départ, tirs vali
 	H.ok(not w.c:isInMatch("1"))
 	H.eq(#w.reports, 4, "4 participants valides")
 	H.eq(w.reports[1].plan.rewardKey, "battle")
-	H.eq(w.reports[1].ctx.content, "match:" .. m.id)
+	H.eq(w.reports[1].ctx.content, "battle:ffa:a1", "contenu stable : l'anti-répétition de Progression s'applique")
 	H.eq(w.reports[1].plan.result, "finish", "égalité : nul")
 	H.ok(w.reports[1].ctx.durationSec >= MIN_RUN)
 	local last

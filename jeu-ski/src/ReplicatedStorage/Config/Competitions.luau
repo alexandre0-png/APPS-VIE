@@ -51,6 +51,7 @@ Competitions.Race = {
 
 	-- Contrôle de vraisemblance des temps (anti-triche). Facteurs appliqués à Config/Limits.Movement.
 	SpeedSlack = 1.0, -- multiplicateur de la vitesse horizontale maximale autorisée (1.0 = valeur de Limits)
+	ParFloorFactor = 0.6, -- plancher : un temps < parTime.fast × ce facteur est refusé (record impossible)
 	MinTimeFraction = 0.9, -- le temps final ne peut pas être inférieur à ce ratio du temps physique minimal
 	MaxImplausibleSamples = 2, -- échantillons implausibles (téléportation/vitesse) tolérés avant disqualification
 	MaxSampleGap = 3, -- secondes : écart maximal entre deux échantillons pour raccorder un segment (sinon « trou »)
@@ -171,6 +172,7 @@ Competitions.Battle = {
 
 	-- Exploitation serveur
 	MaxConcurrentMatches = 3,
+	NoGlideHeadroom = 40, -- studs au-dessus de l'arène couverts par la boîte NoGlide (le personnage est ~3 studs au-dessus du sol)
 	ActionCooldown = 1.5, -- join/leave : délai minimal par joueur
 	UpdateInterval = 1 / 30, -- pas de simulation serveur
 

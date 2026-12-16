@@ -177,8 +177,20 @@ function RaceService.init(deps)
 	Players.PlayerRemoving:Connect(function(player)
 		local key = keyOf(player)
 		controller:leave(key)
+		controller:forget(key)
 		playersByKey[key] = nil
 	end)
+
+	-- Repositionnements AntiExploit : "server" (téléportation légitime, y compris départ et retour au départ Glisse) ou
+	-- correction d'une anomalie ("speed" | "upward" | "teleport", comptée comme infraction dans la course).
+	local antiExploit = deps.antiExploit
+	if antiExploit and antiExploit.Repositioned then
+		antiExploit.Repositioned:Connect(function(player: Player, cframe: CFrame, reason: string)
+			if controller then
+				controller:reposition(keyOf(player), cframe.Position, workspace:GetServerTimeNow(), reason)
+			end
+		end)
+	end
 
 	router.on(Names.RaceJoin, function(player: Player, trackId: string, mode: string)
 		local ok, err = controller:join(keyOf(player), trackId, mode)
@@ -213,7 +225,7 @@ end
 -- Appel du service Glisse / chute : repositionnement légitime d'un coureur (ne compte pas comme téléportation).
 function RaceService.reposition(player: Player, pos: Vector3)
 	if controller then
-		controller:reposition(keyOf(player), pos, workspace:GetServerTimeNow())
+		controller:reposition(keyOf(player), pos, workspace:GetServerTimeNow(), "server")
 	end
 end
 

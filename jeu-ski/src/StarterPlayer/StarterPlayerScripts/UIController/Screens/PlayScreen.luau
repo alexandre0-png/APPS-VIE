@@ -3,6 +3,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local BoardModel = require(ReplicatedStorage.Shared.UI.BoardModel)
 local RaceModel = require(ReplicatedStorage.Shared.UI.RaceModel)
 local UI = require(ReplicatedStorage.Config.UI)
 local TracksConfig = require(ReplicatedStorage.Config.Tracks)
@@ -16,7 +17,8 @@ function PlayScreen.render(container: Instance, ctx, env)
 	local scroll = W.scroll(container, { name = "PlayScroll" })
 	W.padding(scroll, ctx.size(10))
 	W.list(scroll, true, ctx.size(6))
-	W.label(ctx, scroll, { text = ctx.t("ui.race.hint"), size = 18, color = c.TextDim, height = 28, order = 1 })
+	W.label(ctx, scroll, { text = ctx.t("ui.play.races.title"), size = 24, bold = true, color = c.Accent, height = 34, order = 1 })
+	W.label(ctx, scroll, { text = ctx.t("ui.race.hint"), size = 16, color = c.TextDim, height = 24, order = 2 })
 	local tracks = TracksConfig.list(RunService:IsStudio())
 	if #tracks == 0 then
 		W.label(ctx, scroll, { text = ctx.t("ui.race.empty.body"), size = 18, color = c.TextDim, height = 50, order = 2 })
@@ -50,6 +52,28 @@ function PlayScreen.render(container: Instance, ctx, env)
 				name = "Join_" .. mode,
 				onClick = function()
 					env.join(track.id, mode)
+				end,
+			})
+		end
+	end
+	-- Bataille de neige : file d'attente par mode (BattleJoin(mode) seul ; le serveur valide, forme les groupes et choisit l'arène).
+	if env.joinBattle then
+		W.label(ctx, scroll, { text = ctx.t("ui.play.battle.title"), size = 24, bold = true, color = c.Accent, height = 34, order = 500 })
+		local row = W.frame(scroll, { Size = UDim2.new(1, 0, 0, ctx.size(56)), LayoutOrder = 501, Name = "BattleModes" })
+		W.create("UIGridLayout", {
+			CellSize = UDim2.new(0.5, -4, 0, ctx.size(52)),
+			CellPadding = UDim2.fromOffset(6, 6),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}, row)
+		row.AutomaticSize = Enum.AutomaticSize.Y
+		for i, mode in BoardModel.BattleModes do
+			W.button(ctx, row, {
+				text = ctx.t("ui.battle.mode_" .. mode .. ".btn"),
+				kind = "primary",
+				order = i,
+				name = "Battle_" .. mode,
+				onClick = function()
+					env.joinBattle(mode)
 				end,
 			})
 		end
