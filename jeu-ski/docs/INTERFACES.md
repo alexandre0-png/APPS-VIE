@@ -157,8 +157,23 @@ Principe : le score est **mesuré par le serveur**. Dans une zone taguée `Frees
 
 **Validation serveur par phase en l'air** (`GlisseConfig.freestyle`) : ≥ 5 échantillons (sinon pas de figure, sans sanction) ; trajectoire verticale ajustée par une parabole : accélération = −`world.gravity` ± 35 %, résidu ≤ 1,5 stud (vol stationnaire, montée continue, chute ralentie, téléportation rejetés) ; vitesse de rotation ≤ (`airSpinRate` + `airYawRate`) × 1,25 ; durée ≤ 4 s. Rejets `spin_rate`, `ballistic`, `air_too_long` -> `AntiExploit.flag(player, "movement", "freestyle:<raison>")` et figure non comptée. Grab : `GlisseTrickGrab(grab, maintien 0..3)` (c2s, 4 / 2 s) accepté seulement pendant une phase en l'air vue par le serveur, une fois par saut, maintien borné par la durée observée.
 
-**Remotes** (bloc Glisse de `Remotes/Definitions`) : `GlisseTrickGrab` (c2s), `FreestyleResult({ score, tricks, combos, bestCombo, rewarded })` (s2c, résultat validé de la session).
+**Anti-farm** : délai serveur entre deux sessions récompensées (`Rewards.freestyle.cycleMinutes` × 60 × 0,75, sinon `plan = nil` et `summary.cooldownSec`) ; contenu d'anti-répétition commun `snowpark` ; ≤ 20 événements `trick_landed` par session ; mort ou reset = combo perdu ; chute constatée par le serveur (réception de travers) en plus de l'état déclaré ; en l'air, x/z doivent suivre une droite (téléportation latérale rejetée).
+**Remotes** (bloc Glisse de `Remotes/Definitions`) : `GlisseTrickGrab` (c2s), `FreestyleResult({ score, tricks, combos, bestCombo, rewarded, cooldownSec? })` (s2c, résultat validé de la session).
 **Limites** : grabs non vérifiables (pose non répliquée), valeur bornée ; une trajectoire falsifiée mais physiquement cohérente passe (score dans les règles et plafonné). Tests : `tests/glisse_freestyle.luau` ; banc `tools/banc_freestyle.luau` (accord client/serveur 36/36, 0 faux rejet, triches simulées rejetées à 100 %).
+
+## Descente libre mesurée par le serveur (session Glisse) — logique testée sous Lune, colle Roblox NON testée en Studio
+`ServerScriptService/Glisse/DescentService` échantillonne à 10 Hz tout skieur (discipline ski/snowboard, pas en remontée `OnLift`) présent sur une piste de `Config/Tracks` (même règle de chargement que TrackBootstrap) ; `DescentValidator` (pur) mesure la progression le long de l'axe (`TrackKit.project`), le temps et la validité. Aucune valeur ne vient du client.
+
+**API serveur** `require(ServerScriptService.Glisse.DescentApi)` :
+| Élément | Signature | Notes |
+|---|---|---|
+| `descentFinished` | `connect(fn(player, summary, req?))` | `summary = { trackId, distance (studs le long de l'axe, ≥ 0, ≤ longueur), durationSec, avgSpeed (≤ world.maxSpeed = 125), fraction 0..1, completed (départ ≤ 60 studs de la ligne ET arrivée franchie), reason "finished"\|"off_track"\|"jump"\|"timeout"\|"ended", valid, suspicious, factor?, cooldownSec? }` |
+| `req` | table | **prête pour `Progression.reportActivity`** : `{ activity = "descent", difficulty = Progression.TrackDifficulty[track.difficulty], factor = fraction × clamp(avgTimeSec × fraction / durée, 0,5, 1), result = "finish", content = trackId, durationSec, discipline, txId = "descent:<guid>:<userId>" }` ; `nil` si invalide, fraction < 0,25, durée < 20 s (= `Economy.AntiFarm.minRunSeconds`) ou délai entre deux récompenses non écoulé |
+| `setHandler(fn?)` | `fn(player, summary, req?)` | **Économie** prend la main sur le versement : DescentService n'appelle plus `reportActivity`. Sans handler, DescentService appelle lui-même `Progression.reportActivity(player, req)` |
+| `getLive(player)` | `{ trackId, distance, durationSec } \| nil` | descente en cours |
+
+**Validité** (`GlisseConfig.descent`) : dans la largeur jouable et à ≤ 30 studs de la neige (sauts tolérés) ; hors piste > 3 s -> fin ; progression par échantillon ≤ `world.maxSpeed` × durée depuis la dernière position valide × 1,3 + 4 studs, sinon fin « jump » AVANT le saut (retour au départ, téléportation ; > 3× = suspect, descente invalide) ; vitesse moyenne ≤ 125 ; 600 s max. Délai serveur entre deux récompenses de descente : `Rewards.descent.cycleMinutes` × 60 × 0,75 (`GlisseConfig.rewardCycleFraction`), même règle pour le freestyle.
+Mesuré sur piste_test (banc Lune, pilote automatique) : ski 26 s / 47 studs/s, snowboard 31 s / 39 studs/s, descente complète, facteur 1. **Le `avgTimeSec = 45` de piste_test est trop long** (à recaler par Montagne, ~30 s). Tests : `tests/glisse_descente.luau` (25).
 
 ## Tracks (Montagne) — proposé, session `claude/ski-montagne` (code écrit, tests Lune écrits, non testé dans Studio)
 

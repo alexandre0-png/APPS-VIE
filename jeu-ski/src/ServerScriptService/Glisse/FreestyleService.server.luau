@@ -41,6 +41,8 @@ local Progression = optional("Progression")
 local Missions = optional("Missions")
 
 local fc = Config.freestyle
+local Rewards = require(ReplicatedStorage.Config.Rewards)
+local lastPaid: { [Player]: { [string]: number } } = {}
 local SUSPICIOUS = { spin_rate = true, ballistic = true, air_too_long = true }
 
 local rayParams = RaycastParams.new()
@@ -50,8 +52,22 @@ pcall(function()
 	rayParams.CollisionGroup = Config.riderCollisionGroup -- ignore les skieurs, voit le décor
 end)
 
+-- zones en cache (pas de GetTagged par joueur et par image)
+local zones: { BasePart } = {}
+local function refreshZones()
+	zones = {}
+	for _, z in CollectionService:GetTagged(fc.zoneTag) do
+		if z:IsA("BasePart") then
+			table.insert(zones, z)
+		end
+	end
+end
+refreshZones()
+CollectionService:GetInstanceAddedSignal(fc.zoneTag):Connect(refreshZones)
+CollectionService:GetInstanceRemovedSignal(fc.zoneTag):Connect(refreshZones)
+
 local function zoneAt(pos: Vector3): BasePart?
-	for _, zone in CollectionService:GetTagged(fc.zoneTag) do
+	for _, zone in zones do
 		if zone:IsA("BasePart") and zone:IsDescendantOf(Workspace) then
 			local p = zone.CFrame:PointToObjectSpace(pos)
 			if math.abs(p.X) <= zone.Size.X / 2 and math.abs(p.Y) <= zone.Size.Y / 2 and math.abs(p.Z) <= zone.Size.Z / 2 then
@@ -64,44 +80,64 @@ end
 
 local runs: { [Player]: any } = {}
 
-local function finishRun(player: Player, now: number)
+local function finishRun(player: Player, now: number, died: boolean?)
 	local r = runs[player]
 	runs[player] = nil
 	if not r then
 		return
 	end
+	if died then
+		Tricks.onCrash(r.run.session) -- mort ou reset : le combo en cours est perdu, pas encaissé
+	end
 	local summary, plan = Validator.finishRun(r.run, now, player.UserId)
+	-- délai serveur entre deux sessions récompensées (anti-enchaînement : jetons, réputation, missions)
+	local paid = lastPaid[player] or {}
+	lastPaid[player] = paid
+	if plan then
+		local cycle = Rewards.Activities.freestyle and Rewards.Activities.freestyle.cycleMinutes
+		local ok, wait = Policy.rewardAllowed(paid, "freestyle", now, cycle, Config.rewardCycleFraction)
+		if ok then
+			Policy.markRewarded(paid, "freestyle", now)
+		else
+			summary.cooldownSec = math.ceil(wait)
+			plan = nil
+		end
+	end
 	summary.zone = r.zoneName
-	local rewarded = false
 	local contest = Api.contestHandler(player)
-	if contest then
-		-- concours : la compétition classe et récompense elle-même (aucun versement ici)
-		local ok, err = pcall(contest, summary, plan)
-		if not ok then
-			warn("[Freestyle] handler de concours : " .. tostring(err))
+	-- versement et notification hors de la boucle d'échantillonnage (reportPlan peut suspendre)
+	task.spawn(function()
+		local rewarded = false
+		if contest then
+			-- concours : la compétition classe et récompense elle-même (aucun versement ici)
+			local ok, err = pcall(contest, summary, plan)
+			if not ok then
+				warn("[Freestyle] handler de concours : " .. tostring(err))
+			end
+		elseif plan and Progression and type(Progression.reportPlan) == "function" then
+			local ok, res = pcall(Progression.reportPlan, player, plan, {
+				content = fc.contentKey,
+				durationSec = math.floor(summary.durationSec),
+				discipline = r.run.discipline,
+				score = summary.score,
+			})
+			rewarded = ok and type(res) == "table" and res.ok == true
+			if not ok then
+				warn("[Freestyle] reportPlan : " .. tostring(res))
+			end
 		end
-	elseif plan and Progression and type(Progression.reportPlan) == "function" then
-		local ok, res = pcall(Progression.reportPlan, player, plan, {
-			content = "snowpark:" .. r.zoneName,
-			durationSec = math.floor(summary.durationSec),
-			discipline = r.run.discipline,
-			score = summary.score,
-		})
-		rewarded = ok and type(res) == "table" and res.ok == true
-		if not ok then
-			warn("[Freestyle] reportPlan : " .. tostring(res))
+		Api.sessionFinished:fire(player, summary, plan)
+		if RemoteRouter and player.Parent then
+			RemoteRouter.fire(Names.FreestyleResult, player, {
+				score = summary.score,
+				tricks = summary.tricksLanded,
+				combos = summary.combosBanked,
+				bestCombo = summary.bestCombo,
+				rewarded = rewarded,
+				cooldownSec = summary.cooldownSec,
+			})
 		end
-	end
-	Api.sessionFinished:fire(player, summary, plan)
-	if RemoteRouter then
-		RemoteRouter.fire(Names.FreestyleResult, player, {
-			score = summary.score,
-			tricks = summary.tricksLanded,
-			combos = summary.combosBanked,
-			bestCombo = summary.bestCombo,
-			rewarded = rewarded,
-		})
-	end
+	end)
 end
 
 local function sample(player: Player, r: any, now: number)
@@ -130,9 +166,12 @@ local function sample(player: Player, r: any, now: number)
 			Api.trickLanded:fire(player, e.trick)
 		end
 		if e.trick and Missions and type(Missions.report) == "function" then
-			pcall(Missions.report, player, "trick_landed", { discipline = discipline })
+			r.missionTricks = (r.missionTricks or 0) + 1
+			if r.missionTricks <= fc.maxMissionTricksPerSession then
+				task.spawn(pcall, Missions.report, player, "trick_landed", { discipline = discipline })
+			end
 		elseif e.type == "rejected" and SUSPICIOUS[e.reason] and AntiExploit then
-			AntiExploit.flag(player, "movement", "freestyle:" .. e.reason)
+			pcall(AntiExploit.flag, player, "movement", "freestyle:" .. e.reason)
 		end
 	end
 end
@@ -140,10 +179,11 @@ end
 local acc = 0
 RunService.Heartbeat:Connect(function(dt: number)
 	acc += dt
-	if acc < 1 / fc.sampleRate then
+	local period = 1 / fc.sampleRate
+	if acc < period then
 		return
 	end
-	acc = 0
+	acc = math.min(acc - period, period) -- cadence conservée sans rattrapage en rafale
 	local now = os.clock()
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
@@ -154,7 +194,7 @@ RunService.Heartbeat:Connect(function(dt: number)
 		local r = runs[player]
 		if not riding then
 			if r then
-				finishRun(player, now)
+				finishRun(player, now, humanoid == nil or humanoid.Health <= 0)
 			end
 		elseif root then
 			local zone = zoneAt(root.Position)
@@ -213,5 +253,6 @@ end
 Players.PlayerRemoving:Connect(function(player: Player)
 	-- départ : session abandonnée sans récompense (la sauvegarde du joueur est en cours de libération)
 	runs[player] = nil
+	lastPaid[player] = nil
 	Api.clear(player)
 end)
