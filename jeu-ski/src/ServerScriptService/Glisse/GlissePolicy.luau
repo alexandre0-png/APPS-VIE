@@ -178,6 +178,25 @@ function GlissePolicy.missedIsSuspicious(distance: number, net: any): boolean
 	return distance ~= distance or distance > net.restartArriveRadius * 3
 end
 
+-- Délai serveur entre deux récompenses d'une même activité (freestyle, descente) : empêche d'enchaîner des
+-- sessions courtes pour farmer jetons, réputation et missions. paid : { [activité] = instant du dernier versement }.
+-- Retour : ok, secondes restantes.
+function GlissePolicy.rewardAllowed(paid: any, activity: string, now: number, cycleMinutes: number?, fraction: number): (boolean, number)
+	if type(now) ~= "number" or now ~= now then
+		return false, math.huge
+	end
+	local cycle = (if type(cycleMinutes) == "number" and cycleMinutes == cycleMinutes then cycleMinutes else 4) * 60 * fraction
+	local last = paid[activity]
+	if last == nil or now - last >= cycle then
+		return true, 0
+	end
+	return false, cycle - (now - last)
+end
+
+function GlissePolicy.markRewarded(paid: any, activity: string, now: number)
+	paid[activity] = now
+end
+
 function GlissePolicy.cancelRestart(st: any)
 	st.pending = nil
 end

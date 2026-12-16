@@ -142,6 +142,42 @@ Non testé Studio : tout le rendu (HUD, menu, carte, réglages, tutoriel), navig
 - **Chrono** `GlisseChrono` : chronomètre LOCAL d'essai, jamais envoyé au serveur. Les temps officiels relèvent de Compétitions (serveur), qui doit contrôler la cohérence vitesse/distance (le client possède la position de son personnage).
 - **Dépendances** : `Config.Limits.Movement` (limite de glisse dérivée de `GlisseConfig.world.maxSpeed`, cohérence testée), `RemoteRouter`, `AntiExploit`, `Shared.Signal`. Préférences joueur (assistance, caméra confort, discipline, stance) non sauvegardées : à brancher sur PlayerData (section `settings`).
 - **Demande à Technique** : fenêtre de téléportation ANCRÉE dans AntiExploit (référence = destination imposée) pour fermer le risque résiduel du retour au départ (2 s libres / 5 s, signalées).
+## Freestyle : score de figures (session Glisse) — logique testée sous Lune, colle Roblox NON testée en Studio
+Principe : le score est **mesuré par le serveur**. Dans une zone taguée `FreestyleZone` (CollectionService, volume = boîte de la pièce ; nom de tag `GlisseConfig.freestyle.zoneTag`), `ServerScriptService/Glisse/FreestyleService` échantillonne chaque skieur à 30 Hz (position et orientation de la HumanoidRootPart, sol par raycast serveur), `FreestyleValidator` (pur) détecte les phases en l'air, les valide et les note avec `Modules/Glisse/GlisseTricks` (pur, partagé). Le client n'envoie que l'annonce d'un grab.
+
+**API serveur** `require(ServerScriptService.Glisse.FreestyleApi)` :
+| Élément | Signature | Notes |
+|---|---|---|
+| `trickLanded` | `connect(fn(player, trick))` | `trick = { points: int 0..3000, spin: 0 \| 180 \| 360 … 1080, grab: "mute"\|"indy"\|"nose"\|"tail"\|"method"\|nil, airTime: s (≥ 0,35, ≤ 4), switch: bool, sketchy: bool }` ; une figure validée = une phase en l'air réceptionnée |
+| `sessionFinished` | `connect(fn(player, summary, plan?))` | `summary = { score: int 0..20000, tricksLanded, combosBanked, bestCombo, factor: 0..1 (= score/6000 borné), durationSec, discipline: "ski"\|"snowboard", zone, suspicious: int, rejected = { [raison] = n } }` ; `plan = { rewardKey = "freestyle", quality = factor, result = "finish", txId = "freestyle:<guid>:<userId>" }` ou `nil` si durée < 10 s ou score < 300 |
+| `setContestHandler(player, fn?)` | `fn(summary, plan?)` | **Concours (Compétitions)** : tant qu'il est posé, FreestyleService ne verse RIEN ; la compétition classe et récompense elle-même (`Progression.reportPlan` avec son propre `txId`, ex. `"freestyle_contest:<matchId>:<userId>"`, et `result = "win"\|"podium"\|"finish"` selon le classement). `nil` = retour au versement libre ; retiré au départ du joueur |
+| `endSession(player)` | — | termine la session en cours (fin de manche) et déclenche `sessionFinished` |
+| `getLive(player)` | `{ score, combo, tricksLanded, startedAt } \| nil` | score encaissé + combo en cours, pour un affichage serveur -> client |
+
+**Fin de session** : sortie de zone > 3 s, 180 s max, changement de discipline, retour à pied, mort, `endSession`. Départ du joueur : session abandonnée sans versement. Hors concours : `Progression.reportPlan(player, plan, { content = "snowpark:<zone>", durationSec, discipline, score })` (anti-répétition `cycleMinutes`, montants `Config/Rewards.freestyle`, mission `freestyle_scored`) ; chaque figure -> `Missions.report("trick_landed")`.
+
+**Règles de score** (`GlisseConfig.tricks`) : rotation landée arrondie au multiple de 180° (± 40°, max 1080) : 100/250/450/700/1000/1400 ; grab tenu ≥ 0,25 s : 80 à 140 ; temps de vol au-delà de 0,35 s : 120 pts/s ; switch +15 % ; réception limite (alignement < 0,35) : moitié ; plafond 3000/figure. Combo : figures séparées de < 2,5 s au sol, multiplicateur 1 + 0,25 par figure, plafond ×3 (8 figures) ; chute = combo perdu ; plafond de session 20000.
+
+**Validation serveur par phase en l'air** (`GlisseConfig.freestyle`) : ≥ 5 échantillons (sinon pas de figure, sans sanction) ; trajectoire verticale ajustée par une parabole : accélération = −`world.gravity` ± 35 %, résidu ≤ 1,5 stud (vol stationnaire, montée continue, chute ralentie, téléportation rejetés) ; vitesse de rotation ≤ (`airSpinRate` + `airYawRate`) × 1,25 ; durée ≤ 4 s. Rejets `spin_rate`, `ballistic`, `air_too_long` -> `AntiExploit.flag(player, "movement", "freestyle:<raison>")` et figure non comptée. Grab : `GlisseTrickGrab(grab, maintien 0..3)` (c2s, 4 / 2 s) accepté seulement pendant une phase en l'air vue par le serveur, une fois par saut, maintien borné par la durée observée.
+
+**Anti-farm** : délai serveur entre deux sessions récompensées (`Rewards.freestyle.cycleMinutes` × 60 × 0,75, sinon `plan = nil` et `summary.cooldownSec`) ; contenu d'anti-répétition commun `snowpark` ; ≤ 20 événements `trick_landed` par session ; mort ou reset = combo perdu ; chute constatée par le serveur (réception de travers) en plus de l'état déclaré ; en l'air, x/z doivent suivre une droite (téléportation latérale rejetée).
+**Remotes** (bloc Glisse de `Remotes/Definitions`) : `GlisseTrickGrab` (c2s), `FreestyleResult({ score, tricks, combos, bestCombo, rewarded, cooldownSec? })` (s2c, résultat validé de la session).
+**Limites** : grabs non vérifiables (pose non répliquée), valeur bornée ; une trajectoire falsifiée mais physiquement cohérente passe (score dans les règles et plafonné). Tests : `tests/glisse_freestyle.luau` ; banc `tools/banc_freestyle.luau` (accord client/serveur 36/36, 0 faux rejet, triches simulées rejetées à 100 %).
+
+## Descente libre mesurée par le serveur (session Glisse) — logique testée sous Lune, colle Roblox NON testée en Studio
+`ServerScriptService/Glisse/DescentService` échantillonne à 10 Hz tout skieur (discipline ski/snowboard, pas en remontée `OnLift`) présent sur une piste de `Config/Tracks` (même règle de chargement que TrackBootstrap) ; `DescentValidator` (pur) mesure la progression le long de l'axe (`TrackKit.project`), le temps et la validité. Aucune valeur ne vient du client.
+
+**API serveur** `require(ServerScriptService.Glisse.DescentApi)` :
+| Élément | Signature | Notes |
+|---|---|---|
+| `descentFinished` | `connect(fn(player, summary, req?))` | `summary = { trackId, distance (studs le long de l'axe, ≥ 0, ≤ longueur), durationSec, avgSpeed (≤ world.maxSpeed = 125), fraction 0..1, completed (départ ≤ 60 studs de la ligne ET arrivée franchie), reason "finished"\|"off_track"\|"jump"\|"timeout"\|"ended", valid, suspicious, factor?, cooldownSec? }` |
+| `req` | table | **prête pour `Progression.reportActivity`** : `{ activity = "descent", difficulty = Progression.TrackDifficulty[track.difficulty], factor = fraction × clamp(avgTimeSec × fraction / durée, 0,5, 1), result = "finish", content = trackId, durationSec, discipline, txId = "descent:<guid>:<userId>" }` ; `nil` si invalide, fraction < 0,25, durée < 20 s (= `Economy.AntiFarm.minRunSeconds`) ou délai entre deux récompenses non écoulé |
+| `setHandler(fn?)` | `fn(player, summary, req?)` | **Économie** prend la main sur le versement : DescentService n'appelle plus `reportActivity`. Sans handler, DescentService appelle lui-même `Progression.reportActivity(player, req)` |
+| `getLive(player)` | `{ trackId, distance, durationSec } \| nil` | descente en cours |
+
+**Validité** (`GlisseConfig.descent`) : dans la largeur jouable et à ≤ 30 studs de la neige (sauts tolérés) ; hors piste > 3 s -> fin ; progression par échantillon ≤ `world.maxSpeed` × durée depuis la dernière position valide × 1,3 + 4 studs, sinon fin « jump » AVANT le saut (retour au départ, téléportation ; > 3× = suspect, descente invalide) ; vitesse moyenne ≤ 125 ; 600 s max. Délai serveur entre deux récompenses de descente : `Rewards.descent.cycleMinutes` × 60 × 0,75 (`GlisseConfig.rewardCycleFraction`), même règle pour le freestyle.
+Mesuré sur piste_test (banc Lune, pilote automatique) : ski 26 s / 47 studs/s, snowboard 31 s / 39 studs/s, descente complète, facteur 1. **Le `avgTimeSec = 45` de piste_test est trop long** (à recaler par Montagne, ~30 s). Tests : `tests/glisse_descente.luau` (25).
+
 ## Tracks (Montagne) — proposé, session `claude/ski-montagne` (code écrit, tests Lune écrits, non testé dans Studio)
 
 Objectif : décrire chaque piste en données (une source de vérité), la valider, générer son terrain. Aucune valeur économique ici.

@@ -3,7 +3,8 @@
 -- Clavier : Q/A/← gauche, D/→ droite, Z/W/↑ recherche de vitesse (poussée à l'arrêt), S/↓ frein, Espace saut
 -- (maintenir = charger). Actions : R recommencer, 1 ski, 2 snowboard, B assistance, C caméra confort, G déchausser.
 -- Manette : stick gauche (virage / avant / frein), R2 vitesse, L2 frein, A saut, stick droit caméra,
--- Y changer de discipline, X recommencer.
+-- Y changer de discipline, X recommencer, R1 figure (rotation), B grab.
+-- Clavier figures : Maj gauche = figure (le virage devient rotation en l'air), F = grab.
 -- Tactile : joystick dynamique sur la moitié gauche, bouton saut, glisser à droite = caméra.
 
 local UserInputService = game:GetService("UserInputService")
@@ -129,6 +130,8 @@ function Controls:read(): any
 		up = key(Enum.KeyCode.Z, Enum.KeyCode.W, Enum.KeyCode.Up),
 		down = key(Enum.KeyCode.S, Enum.KeyCode.Down),
 		jump = key(Enum.KeyCode.Space) or self.touchJump,
+		trick = key(Enum.KeyCode.LeftShift) or self.touchTrick == true, -- figure : le virage devient rotation
+		grab = key(Enum.KeyCode.F) or self.touchGrab == true,
 		stickX = 0,
 		stickY = 0,
 		brakeTrigger = 0,
@@ -156,6 +159,12 @@ function Controls:read(): any
 		end
 		if UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonA) then
 			raw.jump = true
+		end
+		if UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonR1) then
+			raw.trick = true
+		end
+		if UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonB) then
+			raw.grab = true
 		end
 	end
 	-- Joystick tactile

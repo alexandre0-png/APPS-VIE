@@ -358,6 +358,8 @@ local function land(ctx: any, s: any, g: GroundSample, n: Vec, height: number, e
 		switch = switched,
 		misalignIgnored = vt.Magnitude <= ctx.cfg.world.landMisalignMinSpeed, -- TrickSystem : ne pas noter la figure
 		quality = 1 - math.max(mis / yawTol, ratio),
+		-- alignement seul (même définition que la validation serveur des figures, qui ne voit pas l'impact)
+		alignQuality = math.max(0, 1 - mis / disc.maxLandYaw),
 	})
 	if s.stability <= 0 then
 		crash(ctx, s, "equilibre", events)
