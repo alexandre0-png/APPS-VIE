@@ -1,0 +1,185 @@
+--!strict
+-- FreestyleService : sessions freestyle côté serveur. Dans une zone taguée `GlisseConfig.freestyle.zoneTag`, chaque
+-- skieur est échantillonné par le serveur (position et orientation de la HumanoidRootPart, sol par raycast serveur) ;
+-- FreestyleValidator en déduit les figures et le score. Le client n'envoie que l'annonce d'un grab (borné).
+-- Fin de session -> Progression.reportPlan (activité « freestyle », montants Config/Rewards, anti-répétition,
+-- événement de mission freestyle_scored) ; chaque figure validée -> Missions.report("trick_landed").
+-- Rejets de vraisemblance (rotation, trajectoire, durée) -> AntiExploit.flag.
+
+local CollectionService = game:GetService("CollectionService")
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage.Modules.Glisse.GlisseConfig)
+local Tricks = require(ReplicatedStorage.Modules.Glisse.GlisseTricks)
+local Physics = require(ReplicatedStorage.Modules.Glisse.GlissePhysics)
+local Names = require(ReplicatedStorage.Remotes.Definitions).Names
+local Validator = require(script.Parent.FreestyleValidator)
+local Policy = require(script.Parent.GlissePolicy)
+local Equipment = require(script.Parent.GlisseEquipment)
+
+local function optional(name: string): any
+	local inst = ServerScriptService:FindFirstChild(name)
+	if not inst then
+		return nil
+	end
+	local ok, mod = pcall(require, inst)
+	if not ok then
+		warn("[Freestyle] require " .. name .. " : " .. tostring(mod))
+		return nil
+	end
+	return mod
+end
+local RemoteRouter = optional("RemoteRouter")
+local AntiExploit = optional("AntiExploit")
+local Progression = optional("Progression")
+local Missions = optional("Missions")
+
+local fc = Config.freestyle
+local SUSPICIOUS = { spin_rate = true, ballistic = true, air_too_long = true }
+
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+rayParams.IgnoreWater = true
+pcall(function()
+	rayParams.CollisionGroup = Config.riderCollisionGroup -- ignore les skieurs, voit le décor
+end)
+
+local function zoneAt(pos: Vector3): BasePart?
+	for _, zone in CollectionService:GetTagged(fc.zoneTag) do
+		if zone:IsA("BasePart") and zone:IsDescendantOf(Workspace) then
+			local p = zone.CFrame:PointToObjectSpace(pos)
+			if math.abs(p.X) <= zone.Size.X / 2 and math.abs(p.Y) <= zone.Size.Y / 2 and math.abs(p.Z) <= zone.Size.Z / 2 then
+				return zone
+			end
+		end
+	end
+	return nil
+end
+
+local runs: { [Player]: any } = {}
+
+local function finishRun(player: Player, now: number)
+	local r = runs[player]
+	runs[player] = nil
+	if not r then
+		return
+	end
+	local summary, plan = Validator.finishRun(r.run, now, player.UserId)
+	local rewarded = false
+	if plan and Progression and type(Progression.reportPlan) == "function" then
+		local ok, res = pcall(Progression.reportPlan, player, plan, {
+			content = "snowpark:" .. r.zoneName,
+			durationSec = math.floor(summary.durationSec),
+			discipline = r.run.discipline,
+			score = summary.score,
+		})
+		rewarded = ok and type(res) == "table" and res.ok == true
+		if not ok then
+			warn("[Freestyle] reportPlan : " .. tostring(res))
+		end
+	end
+	if RemoteRouter then
+		RemoteRouter.fire(Names.FreestyleResult, player, {
+			score = summary.score,
+			tricks = summary.tricksLanded,
+			combos = summary.combosBanked,
+			bestCombo = summary.bestCombo,
+			rewarded = rewarded,
+		})
+	end
+end
+
+local function sample(player: Player, r: any, now: number)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not character or not root then
+		return
+	end
+	local offset = Equipment.rootOffset(character)
+	local feet = root.Position - Vector3.new(0, offset, 0)
+	rayParams.FilterDescendantsInstances = { character }
+	local hit = Workspace:Raycast(feet + Vector3.new(0, 3, 0), Vector3.new(0, -60, 0), rayParams)
+	local discipline = character:GetAttribute("GlisseDiscipline")
+	local yaw = Physics.wrapAngle(Physics.yawOf(root.CFrame.LookVector) - Policy.bodyYaw(Config, discipline))
+	local events = Validator.runPush(r.run, {
+		t = now,
+		x = feet.X,
+		y = feet.Y,
+		z = feet.Z,
+		groundY = if hit then hit.Position.Y else nil,
+		yaw = yaw,
+		crashed = character:GetAttribute("GlisseState") == 2,
+	})
+	for _, e in events do
+		if e.trick and Missions and type(Missions.report) == "function" then
+			pcall(Missions.report, player, "trick_landed", { discipline = discipline })
+		elseif e.type == "rejected" and SUSPICIOUS[e.reason] and AntiExploit then
+			AntiExploit.flag(player, "movement", "freestyle:" .. e.reason)
+		end
+	end
+end
+
+local acc = 0
+RunService.Heartbeat:Connect(function(dt: number)
+	acc += dt
+	if acc < 1 / fc.sampleRate then
+		return
+	end
+	acc = 0
+	local now = os.clock()
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local discipline = character and character:GetAttribute("GlisseDiscipline")
+		local riding = root ~= nil and humanoid ~= nil and humanoid.Health > 0 and Policy.isRiding(discipline)
+		local r = runs[player]
+		if not riding then
+			if r then
+				finishRun(player, now)
+			end
+		elseif root then
+			local zone = zoneAt(root.Position)
+			if zone and not r then
+				r = {
+					run = Validator.newRun(Config, Tricks, discipline :: string, now, HttpService:GenerateGUID(false)),
+					zoneName = string.sub(zone.Name, 1, 40),
+					outsideSince = nil :: number?,
+				}
+				runs[player] = r
+			end
+			if r then
+				if r.run.discipline ~= discipline then
+					finishRun(player, now) -- changement de discipline : nouvelle session à la prochaine image
+				else
+					sample(player, r, now)
+					r.outsideSince = if zone then nil else (r.outsideSince or now)
+					local outsideTooLong = r.outsideSince ~= nil and now - r.outsideSince > fc.idleEndSeconds
+					if outsideTooLong or now - r.run.startedAt > fc.maxRunSeconds then
+						finishRun(player, now)
+					end
+				end
+			end
+		end
+	end
+end)
+
+if RemoteRouter then
+	-- Annonce d'un grab : arguments validés par le RemoteRouter (liste autorisée, maintien borné, débit limité).
+	RemoteRouter.on(Names.GlisseTrickGrab, function(player: Player, name: string, hold: number)
+		local r = runs[player]
+		if r then
+			Validator.claimGrab(r.run.tracker, name, hold, os.clock())
+		end
+	end)
+end
+
+Players.PlayerRemoving:Connect(function(player: Player)
+	-- départ : session abandonnée sans récompense (la sauvegarde du joueur est en cours de libération)
+	runs[player] = nil
+end)

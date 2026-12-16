@@ -23,6 +23,7 @@ local Chrono = require(Mods:WaitForChild("GlisseChrono"))
 local Pose = require(Mods:WaitForChild("GlissePose"))
 local Ground = require(Mods:WaitForChild("GlisseGround"))
 local Zones = require(Mods:WaitForChild("GlisseZones"))
+local Tricks = require(Mods:WaitForChild("GlisseTricks"))
 local RemotesClient = require(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Client"))
 local RNames = RemotesClient.Names
 local STATE = { Ride = 0, Air = 1, Crash = 2 } -- codes de GlisseSetState (Remotes.Definitions)
@@ -34,6 +35,7 @@ local GlisseAnimator = require(here:WaitForChild("GlisseAnimator"))
 local GlisseHud = require(here:WaitForChild("GlisseHud"))
 local GlisseEffects = require(here:WaitForChild("GlisseEffects"))
 local Runtime = require(here:WaitForChild("GlisseRuntime"))
+local TrickSystem = require(here:WaitForChild("TrickSystem"))
 local Controllers = {
 	ski = require(here:WaitForChild("SkiController")),
 	snowboard = require(here:WaitForChild("SnowboardController")),
@@ -96,6 +98,10 @@ task.spawn(function()
 end)
 task.spawn(function()
 	remoteState = getRemote(RNames.GlisseSetState)
+end)
+local tricks = TrickSystem.new(Config, Tricks, Runtime)
+task.spawn(function()
+	tricks.remoteGrab = getRemote(RNames.GlisseTrickGrab)
 end)
 task.spawn(function()
 	-- Retour au départ serveur seulement si la demande ET l'accusé existent ; sinon replacement local.
@@ -375,6 +381,18 @@ end
 controls = Controls.new(Config, onAction)
 controls.glisseInput = GlisseInput
 hud = GlisseHud.new(Config, controls, onAction)
+tricks.onText = function(txt: string)
+	hud:text(txt)
+end
+task.spawn(function()
+	-- score freestyle VALIDÉ PAR LE SERVEUR (fin de session)
+	local res = getRemote(RNames.FreestyleResult)
+	if res then
+		res.OnClientEvent:Connect(function(payload: any)
+			hud:freestyleResult(payload)
+		end)
+	end
+end)
 
 local function onCharacter(character: Model)
 	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
@@ -399,7 +417,7 @@ local function onCharacter(character: Model)
 		spawnYaw = Physics.yawOf(root.CFrame.LookVector),
 		gates = findGates(),
 		refresh = 0,
-		effects = GlisseEffects.new(root, rootOffset),
+		effects = GlisseEffects.new(root, rootOffset, Config),
 		ctx = nil,
 		state = nil,
 	}
@@ -470,6 +488,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 	local st = s.state
 	local raw = controls:read()
 	local inp = GlisseInput.update(inputState, raw, dt)
+	tricks:update(raw, inp, st, dt) -- rotation de figure (modificateur) et grab
 	inp.spin = Runtime.spinAxis
 	Runtime.spinAxis = 0 -- consommée à chaque image (le TrickSystem la renouvelle)
 	local prev = st.pos
@@ -507,7 +526,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 
 	-- effets
 	local snow = Config.snowTypes[st.snow] or Config.snowTypes[Config.defaultSnow]
-	s.effects:update(controller.spray(st, snow), not st.grounded or st.crashed)
+	s.effects:update(controller.spray(st, snow), not st.grounded or st.crashed, st.snow, st.speed)
 
 	-- chrono local (portes franchies entre deux positions de pieds)
 	local now = os.clock()
@@ -531,6 +550,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 	end
 	Chrono.update(chrono, now)
 
+	tricks:onEvents(events, st)
 	-- événements physiques
 	for _, e in events do
 		if e.type == "land" then
