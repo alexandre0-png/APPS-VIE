@@ -135,6 +135,9 @@ L15.PetRank = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Pet
 L15.Agenda = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Agenda"))
 L15.Rewards = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Rewards"))
 L15.SeasonData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SeasonData"))
+-- Retour Studio (« calendrier pas visuel ») : modèle pur de l'écran (CalendarView) et son rendu (CalendarUi). Rangés dans L15 (limite de 200 variables locales).
+L15.CalendarView = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CalendarView"))
+L15.CalendarUi = require(script.Parent:WaitForChild("CalendarUi"))
 local fmt = Config.fmt
 
 local COL = L10.UiStyle.palette(Color3) -- graphismes 6 : palette commune (ReplicatedStorage/UiStyle, contraste texte / fond >= 4,5:1 vérifié par test)
@@ -1115,12 +1118,24 @@ function L15.renderHub()
 		pressFx(b)
 		L10.iconImage(text(b, { Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 4), Text = h.icon, TextSize = 24 }), h.iconKey)
 		text(b, { Size = UDim2.new(1, -8, 0, 20), Position = UDim2.fromOffset(4, 38), Text = h.word, TextSize = L10.UiStyle.TEXT.button })
-		local ready = h.key == "bonus" and state and (state.dailyReady or (type(state.cal) == "table" and state.cal.canToday == true) or (L15.claimable ~= nil and L15.claimable(state)))
+		-- pastille « récompense à prendre » : Bonus (série, quêtes bonus / semaine), Calendrier (jour à réclamer) ; chaque tuile la sienne
+		local ready = state and ((h.key == "bonus" and (state.dailyReady or (L15.claimable ~= nil and L15.claimable(state)))) or (h.key == "cal" and type(state.cal) == "table" and state.cal.canToday == true))
 		if ready then
-			corner(make("Frame", { Size = UDim2.fromOffset(14, 14), Position = UDim2.new(1, -18, 0, 4), BackgroundColor3 = COL.red, ZIndex = 5 }, b), 7)
+			corner(make("Frame", { Name = "Dot", Size = UDim2.fromOffset(14, 14), Position = UDim2.new(1, -18, 0, 4), BackgroundColor3 = COL.red, ZIndex = 5 }, b), 7)
 		end
 		b.Activated:Connect(function()
-			openPanel(h.key)
+			if h.panel then -- tuile raccourci (Calendrier) : le panneau Bonus s'ouvre directement sur son onglet
+				openPanel(h.panel)
+				if panel and panel.name == h.panel then
+					panel.tab = h.tab
+					if h.tab == "cal" then
+						playSound("calendar_open")
+					end
+					render()
+				end
+			else
+				openPanel(h.key)
+			end
 		end)
 	end
 end
@@ -1879,127 +1894,76 @@ function render()
 			end
 		end
 	elseif panel.name == "bonus" and panel.tab == "cal" then
-		-- Refonte v3 : calendrier TRÈS VISUEL (Agenda.week, pur) : jauge de série, 7 cases (une semaine, celle du jour par défaut ; ◀ ▶ pour les autres),
-		-- jour courant en surbrillance, chaque case = icône + nombre court ; un seul gros bouton « Récupérer ». Tout est décidé par le serveur (calClaim).
+		-- Retour Studio (« pas du tout visuel ») : écran VISUEL construit par CalendarUi à partir du modèle pur CalendarView (œufs dessinés ou PNG, pets possibles,
+		-- silhouettes des espèces non découvertes, état de chaque case, grand prix à 3 / 7 jours, espèces d'événement). Toute réclamation : action serveur calClaim.
 		local cal, CC = state.cal, Config.CALENDAR
 		if type(cal) ~= "table" then
-			addNote("📅 Chargement…")
+			addNote("Chargement du calendrier…")
 		else
-			local wk = L15.Agenda.week(Config, cal, panel.week)
 			if not cal.eligible then
-				addNote(cal.reason == "age" and ("🔒 Compte de " .. CC.minAccountAgeDays .. " jour minimum") or ("🔒 Encore " .. (cal.playLeft or CC.minPlayMinutes) .. " min de jeu"))
+				addNote(cal.reason == "age" and ("Calendrier : compte Roblox de " .. CC.minAccountAgeDays .. " jour minimum.") or ("Calendrier : encore " .. (cal.playLeft or CC.minPlayMinutes) .. " min de jeu pour le débloquer."))
 			end
-			-- jauge de série (7 jours = pleine) et avancement du cycle
-			local barF = make("Frame", { Size = UDim2.new(1, -8, 0, 44), BackgroundColor3 = COL.bg }, scroll)
-			corner(barF, L10.UiStyle.RADIUS.card)
-			text(barF, { Position = UDim2.fromOffset(10, 0), Size = UDim2.new(0.5, -10, 0, 26), TextXAlignment = Enum.TextXAlignment.Left, TextSize = L10.UiStyle.TEXT.heading, TextColor3 = COL.yellow, Text = "🔥 " .. wk.streak })
-			text(barF, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 0), Size = UDim2.new(0.5, -10, 0, 26), TextXAlignment = Enum.TextXAlignment.Right, TextSize = L10.UiStyle.TEXT.body, TextColor3 = COL.muted, Text = "📅 " .. wk.idx .. "/" .. wk.total })
-			local barBg = make("Frame", { Position = UDim2.fromOffset(10, 28), Size = UDim2.new(1, -20, 0, 9), BackgroundColor3 = COL.panel }, barF)
-			corner(barBg, 5)
-			corner(make("Frame", { Name = "StreakFill", Size = UDim2.fromScale(math.max(0.02, wk.streakFrac), 1), BackgroundColor3 = COL.green }, barBg), 5)
-			-- navigation de semaine (44 px) : ◀ Semaine N/5 ▶
-			local nav = make("Frame", { Size = UDim2.new(1, -8, 0, 44), BackgroundTransparency = 1 }, scroll)
-			local function weekBtn(label, x, anchor, delta)
-				local on = (wk.week + delta) >= 1 and (wk.week + delta) <= wk.weeks
-				local b = make("TextButton", { AnchorPoint = Vector2.new(anchor, 0), Position = UDim2.new(x, 0, 0, 0), Size = UDim2.fromOffset(44, 44), Selectable = true, Text = label, Font = FONT, TextSize = 18, BackgroundColor3 = on and COL.panel or COL.dis, TextColor3 = on and COL.text or COL.disText, AutoButtonColor = on }, nav)
-				corner(b, L10.UiStyle.RADIUS.button)
-				if on then
-					pressFx(b)
-					b.Activated:Connect(function()
-						panel.week, panel.sel = wk.week + delta, nil
-						render()
+			local now = workspace:GetServerTimeNow()
+			local modelKey = function(i)
+				return L10.IconKeys.species(Config.BESTIARY, i)
+			end
+			local model = L15.CalendarView.model(Config, cal, { Agenda = L15.Agenda, Rewards = L15.Rewards, Calendar = Calendar, now = now, week = panel.week, sel = panel.sel, dex = state.dex, income = player:GetAttribute("Income") or 0, fmt = fmt, modelKey = modelKey })
+			local events = L15.CalendarView.events(Config, { Rewards = L15.Rewards, SeasonData = L15.SeasonData, Agenda = L15.Agenda, now = now, dex = state.dex, modelKey = modelKey })
+			local drawn = model and L15.CalendarUi.render({
+				parent = scroll, make = make, corner = corner, text = text, pressFx = pressFx, COL = COL, FONT = FONT, iconUrl = L10.iconUrl,
+				tierColor = function(t)
+					return (Config.TIERS[t] or Config.TIERS[1]).color
+				end,
+				pulse = function(s) -- contour de la case du jour qui « respire » ; tween annulé quand le rendu suivant détruit la case (aucune fuite)
+					local tw = TweenService:Create(s, TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.6 })
+					tw:Play()
+					s.Destroying:Connect(function()
+						tw:Cancel()
 					end)
-				end
-			end
-			weekBtn("◀", 0, 0, -1)
-			weekBtn("▶", 1, 1, 1)
-			text(nav, { Position = UDim2.fromOffset(52, 0), Size = UDim2.new(1, -104, 1, 0), TextSize = L10.UiStyle.TEXT.heading, Text = "Semaine " .. wk.week .. "/" .. wk.weeks })
-			-- les 7 cases
-			local grid = make("Frame", { Name = "CalWeek", Size = UDim2.new(1, -8, 0, 84), BackgroundTransparency = 1 }, scroll)
-			make("UIGridLayout", { CellSize = UDim2.new(1 / L15.Agenda.WEEK, -5, 0, 84), CellPadding = UDim2.fromOffset(5, 0), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
-			local legTier = Config.TIERS[CC.rewards[CC.legendaryDay].egg]
-			for _, day in ipairs(wk.days) do
-				local rw = CC.rewards[day.d]
-				local st = day.st
-				local col = st == "c" and COL.dis or (st == "t" and COL.green or (st == "m" and Color3.fromRGB(120, 60, 60) or COL.panel))
-				local b = make("TextButton", { Name = "CalDay", LayoutOrder = day.d, Selectable = true, BackgroundColor3 = col, Text = "", AutoButtonColor = true }, grid)
-				corner(b, L10.UiStyle.RADIUS.button)
-				pressFx(b)
-				local dark = st == "t"
-				text(b, { Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 16), TextSize = L10.UiStyle.TEXT.small, Text = "J" .. day.d, TextColor3 = dark and COL.dark or COL.muted })
-				local url = L10.iconUrl(L10.calIcon(rw))
-				if st == "c" then
-					text(b, { Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 36), TextSize = 24, Text = "✅" })
-				elseif url then
-					make("ImageLabel", { BackgroundTransparency = 1, Image = url, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 18), Size = UDim2.fromOffset(36, 36), ScaleType = Enum.ScaleType.Fit }, b)
-				else
-					local emo = rw.draw and "🎲" or (rw.egg and "🥚" or (rw.cosm and CC.cosmetics[rw.cosm].emoji or (rw.title and "🏷" or ((rw.plumes and "🪶") or (rw.tokens and "⚔️") or (rw.scrolls and "📜") or "🪙"))))
-					text(b, { Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 36), TextSize = 24, Text = emo })
-				end
-				L10.fit(text(b, { Position = UDim2.fromOffset(2, 58), Size = UDim2.new(1, -4, 0, 20), TextSize = L10.UiStyle.TEXT.body, Text = day.short, TextColor3 = dark and COL.dark or COL.text }), L10.UiStyle.TEXT.body, 8)
-				if day.legendary then
-					make("UIStroke", { Color = legTier.color, Thickness = 3 }, b)
-				elseif day.today then
-					make("UIStroke", { Color = COL.yellow, Thickness = 3 }, b)
-				elseif panel.sel == day.d then
-					make("UIStroke", { Color = COL.text, Thickness = 2 }, b)
-				end
-				b.Activated:Connect(function()
-					panel.sel = day.d
-					if st == "t" then
-						RAction:FireServer("calClaim", { day = day.d, how = "today" }) -- toucher la case du jour la réclame (le serveur valide)
-					end
+				end,
+				onClaim = function(day)
+					RAction:FireServer("calClaim", { day = day, how = "today" }) -- le serveur valide (jour UTC, éligibilité, plafonds, place pour l'œuf)
+				end,
+				onSelect = function(day)
+					panel.sel = day
 					render()
-				end)
-			end
-			-- un seul bouton « Récupérer », dès qu'un jour est à réclamer
-			local todayIdx = string.find(cal.states, "t", 1, true)
-			if todayIdx and cal.eligible then
-				local claim = make("TextButton", { Name = "CalClaim", Size = UDim2.new(1, -8, 0, 56), Selectable = true, BackgroundColor3 = COL.green, Text = "🎁 Récupérer", Font = L10.UiStyle.font(Enum, "title"), TextSize = L10.UiStyle.TEXT.title, TextColor3 = COL.dark, AutoButtonColor = true }, scroll)
-				corner(claim, L10.UiStyle.RADIUS.card)
-				pressFx(claim)
-				claim.Activated:Connect(function()
-					RAction:FireServer("calClaim", { day = todayIdx, how = "today" })
-				end)
-			end
-			-- détail de la carte choisie (par défaut : le jour à réclamer, sinon le jour en cours)
-			local sel = panel.sel or cal.idx
-			sel = math.min(CC.days, math.max(1, sel))
-			local sst = string.sub(cal.states, sel, sel)
-			local random = CC.rewards[sel].draw == true
-			addRow({
-				icon = sst == "c" and "✅" or (sst == "m" and "⏳" or (sst == "t" and "🎁" or "🔜")), title = "Jour " .. sel .. (sst == "t" and " : aujourd'hui" or (sst == "m" and " : manqué" or (sst == "c" and " : réclamé" or ""))),
-				desc = Calendar.rewardText(Config, sel), btn = sst == "t" and "Réclamer" or nil, btnColor = COL.green,
-				onClick = sst == "t" and function()
-					RAction:FireServer("calClaim", { day = sel, how = "today" })
-				end or nil,
-			})
+				end,
+				onWeek = function(w)
+					panel.week, panel.sel = w, nil
+					render()
+				end,
+			}, model, events) or nil
+			L15.calCountdown = drawn and drawn.countdown or nil
+			-- rattrapage d'un jour manqué (jour choisi) : grâce, 3 missions, jeton payant (jamais pour un tirage)
+			local sel = model and model.detail and model.detail.d or cal.idx or 1
+			local sst = type(cal.states) == "string" and string.sub(cal.states, sel, sel) or "f"
+			local random = CC.rewards[sel] and CC.rewards[sel].draw == true
 			if sst == "m" then
 				local grace, qc, catch = cal.grace or 0, cal.qc or 0, cal.catch or 0
-				addRow({ icon = "🛡", title = "Jour de grâce (" .. grace .. " disponible)", desc = "Gratuit : 1 jour manqué pardonné toutes les " .. CC.graceEvery .. " jours.", btn = grace > 0 and "Rattraper" or "Aucun", btnColor = grace > 0 and COL.green or COL.dis,
+				addRow({ icon = "", iconKey = "ui_bouclier", title = "Jour de grâce (" .. grace .. " disponible)", desc = "Gratuit : 1 jour manqué pardonné toutes les " .. CC.graceEvery .. " jours.", btn = grace > 0 and "Rattraper" or "Aucun", btnColor = grace > 0 and COL.green or COL.dis,
 					onClick = grace > 0 and function()
 						RAction:FireServer("calClaim", { day = sel, how = "grace" })
 					end or nil })
-				addRow({ icon = "🎯", title = "3 missions (" .. math.min(qc, CC.catchupQuests) .. "/" .. CC.catchupQuests .. ")", desc = "Réclame " .. CC.catchupQuests .. " missions du jour : elles paient ce rattrapage.", btn = qc >= CC.catchupQuests and "Rattraper" or "…", btnColor = qc >= CC.catchupQuests and COL.green or COL.dis,
+				addRow({ icon = "", iconKey = "r_parchemin_xp", title = "3 missions (" .. math.min(qc, CC.catchupQuests) .. "/" .. CC.catchupQuests .. ")", desc = "Réclame " .. CC.catchupQuests .. " missions du jour : elles paient ce rattrapage.", btn = qc >= CC.catchupQuests and "Rattraper" or "…", btnColor = qc >= CC.catchupQuests and COL.green or COL.dis,
 					onClick = qc >= CC.catchupQuests and function()
 						RAction:FireServer("calClaim", { day = sel, how = "quest" })
 					end or nil })
 				local def = Config.PRODUCTS.CalendarCatchup
 				if random then -- lot 18 : aucun hasard payant, pour tous les comptes
-					addNote("🎁 Ce jour contient un tirage gratuit : il se rattrape avec le jour de grâce ou 3 missions, jamais avec un achat.")
+					addNote("Ce jour contient un tirage gratuit : il se rattrape avec le jour de grâce ou 3 missions, jamais avec un achat.")
 				elseif catch > 0 then
-					addRow({ icon = "📅", title = "Rattrapage (" .. catch .. ")", desc = "Utilise un rattrapage déjà acheté.", btn = "Utiliser", btnColor = COL.green, onClick = function()
+					addRow({ icon = "", iconKey = "r_calendrier", title = "Rattrapage (" .. catch .. ")", desc = "Utilise un rattrapage déjà acheté.", btn = "Utiliser", btnColor = COL.green, onClick = function()
 						RAction:FireServer("calClaim", { day = sel, how = "paid" })
 					end })
 				elseif def and Config.purchasable(def) then
-					addRow({ icon = def.emoji, title = def.name .. " : " .. def.robux .. " R$", desc = def.desc, btn = "Acheter", btnColor = COL.green, onClick = function()
+					addRow({ icon = "", iconKey = "r_calendrier", title = def.name .. " : " .. def.robux .. " R$", desc = def.desc, btn = "Acheter", btnColor = COL.green, onClick = function()
 						RAction:FireServer("shopBuy", "CalendarCatchup") -- lot 16 : le serveur vérifie avant l'invite
 					end })
 				else
-					addRow({ icon = "📅", title = "Rattrapage payant", desc = "Bientôt disponible.", btn = "Bientôt", btnColor = COL.dis })
+					addRow({ icon = "", iconKey = "r_calendrier", title = "Rattrapage payant", desc = "Bientôt disponible.", btn = "Bientôt", btnColor = COL.dis })
 				end
 			end
-			text(scroll, { Name = "CalBag", Size = UDim2.new(1, -8, 0, 28), TextSize = L10.UiStyle.TEXT.rowTitle, TextColor3 = COL.muted, Text = "📜 " .. (cal.scrolls or 0) .. "    🪶 " .. (cal.plumes or 0) .. "    ⚔️ " .. (cal.ftokens or 0) })
+			text(scroll, { Name = "CalBag", Size = UDim2.new(1, -8, 0, 28), TextSize = L10.UiStyle.TEXT.rowTitle, TextColor3 = COL.muted, Text = "Parchemins " .. (cal.scrolls or 0) .. " · Plumes " .. (cal.plumes or 0) .. " · Jetons " .. (cal.ftokens or 0) })
 		end
 	elseif panel.name == "bonus" then
 		if L15.renderBonus then
@@ -3465,6 +3429,9 @@ task.spawn(function()
 				tryOffer("milestone")
 			end
 			lastMilestone = ms
+			if L15.calCountdown and L15.calCountdown.Parent and panel and panel.name == "bonus" and panel.tab == "cal" then -- calendrier : compte à rebours vivant (heure du serveur)
+				L15.calCountdown.Text = "Nouveau jour dans " .. L15.Agenda.countdown(L15.CalendarView.secondsToNextDay(workspace:GetServerTimeNow()))
+			end
 			L15.agendaT = (L15.agendaT or 0) + 0.5
 			if L15.agendaT >= 20 then -- agenda ouvert : les comptes à rebours sont recalculés toutes les 20 s
 				L15.agendaT = 0

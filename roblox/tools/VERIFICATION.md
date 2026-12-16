@@ -130,3 +130,12 @@ Réellement lancés (lupa ; stylua, selene, rojo, Lune non exécutés dans cette
 - `python3 roblox/tools/run_tests.py` (355 s) : 6586 réussis, 0 échoué (dont `tests/retour_studio.luau` via `run_retour_studio.py` : 37 assertions, 0 échec).
 - L'étiquette « Blender N/M » n'existe plus, ni en ligne ni en Studio (remplace la remarque de la passe DebugLog ci-dessus).
 - stylua, selene, rojo, Lune : non exécutés. Rien n'a été lancé dans Roblox Studio (voir `A_FAIRE_UTILISATEUR.md` §0novodecies).
+
+## Calendrier visuel (2026-12-14, branche worktree-agent-acb2f29cf3fef552e)
+- Tag de sauvegarde avant intervention : `backup/jeu3-calendrier-2026-12-14`.
+- `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : ✅ aucun problème détecté (relancés après la dernière modification de code ; les « ! » listés sont antérieurs : actions de combat appelées par BattleUi, `dexTop`, `padCFrame`).
+- `python3 roblox/tests/run_calendrier_visuel.py` : 51 réussis, 0 échec (modèle pur + rendu factice à 532 / 487 px, avec et sans icônes, 16 cas). Mutant fait à la main (pastille d'état remontée de 10 px) : chevauchement détecté.
+- `run_refonte_ui.py` (56), `run_retour_studio.py` (37), `run_vague1.py` (46), `run_agenda.py` (43) : 0 échec.
+- `stylua` 2.7.0 (installé par `scripts/setup-roblox-toolchain.sh` dans `~/.roblox-tools/bin`) : **exécuté** sur les 3 fichiers nouveaux (`CalendarView.lua`, `CalendarUi.lua`, `tests/calendrier_visuel.luau`), formatés puis `stylua --check` OK. Les autres fichiers ne sont pas reformatés (diff limité).
+- `selene` 0.33.0 : **lancé, échec** « failed to collect roblox standard library: error when getting API dump » (dump de l'API non téléchargeable ici). Rojo, Lune : non installés (script d'installation interrompu à 300 s), **non exécutés**.
+- Non testé : rendu réel dans Studio (polices, images d'œufs et de pets, pulsation, tailles au doigt) : voir `A_FAIRE_UTILISATEUR.md` §0vicies.

@@ -351,7 +351,7 @@ end
 
 return LoadingPlan
 ]]></ProtectedString></Properties></Item></Item>
-<Item class="ReplicatedStorage" referent="RBX88"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX87"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX4"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Config
+<Item class="ReplicatedStorage" referent="RBX89"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX88"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX4"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Config
 -- Toutes les données d'équilibrage du jeu. Modifie ici, rien d'autre à toucher.
 local Config = {}
 
@@ -24460,7 +24460,552 @@ function Agenda.missions(quests, textFn, fmt)
 end
 
 return Agenda
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX62"><Properties><string name="Name">ActivitiesData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ActivitiesData
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX62"><Properties><string name="Name">CalendarView</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/CalendarView (retour Studio du propriétaire : « le calendrier n'est pas du tout visuel, il faudrait les œufs qu'on peut avoir »).
+-- MODÈLE D'AFFICHAGE PUR du calendrier de 30 jours (Config.CALENDAR) et des espèces d'événement (Config.EVENTS_CAL, saison) : aucune règle nouvelle,
+-- aucune probabilité ni récompense modifiée. Tout vient des règles existantes : vue serveur `Calendar.view` (états c / t / m / f), Agenda.week (semaine de 7 cases),
+-- Calendar.drawTable (tirage du jour 30), Config.speciesPool / eggUpShare / effectiveUp (contenu d'un œuf, comme la boutique), Rewards.rotation (espèce vedette x2),
+-- Rewards.openSpeciesEvents (fenêtres des espèces d'événement). Le client l'affiche (StarterPlayerScripts/CalendarUi) ; toute réclamation reste « calClaim », décidée
+-- par le serveur. Aucune horloge ici : l'appelant passe `now` (heure du SERVEUR, workspace:GetServerTimeNow()). Textes : glyphes sûrs seulement (UiStyle.safeText).
+-- Style : pas de `+=`, pas de `continue`, valeurs d'origine incertaine gardées par type avant toute comparaison numérique.
+local CalendarView = {}
+
+local DAY = 86400
+CalendarView.DAY = DAY
+CalendarView.MAX_PETS = 6 -- vignettes de pets par œuf (le reste : « +N »)
+-- Noms courts des raretés (cases de 74 px : 8 caractères au plus).
+CalendarView.TIER_SHORT = { "Commun", "Peu com.", "Rare", "Épique", "Légend.", "Mythique", "Ultra R.", "Secret", "Exclusif", "Divin" }
+-- États d'une case : clé, texte de la pastille (<= 9 caractères).
+CalendarView.STATE = {
+	t = { key = "today", chip = "Prendre" },
+	c = { key = "claimed", chip = "✓ Pris" },
+	m = { key = "missed", chip = "Manqué" },
+	f = { key = "future", chip = "" }, -- « dans N j », calculé
+}
+-- Icônes (Config.ICONS) des récompenses ; l'œuf utilise la clé oeuf_rN (IconKeys.egg).
+CalendarView.ICON = { scrolls = "r_parchemin_xp", plumes = "r_plume", tokens = "r_jeton_combat", cosm = "r_cosmetique_traine", title = "r_titre", draw = "r_mystere" }
+
+local function isnum(v)
+	return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
+end
+
+-- « 33 % », « 8,5 % », « 0,2 % », « 0,00025 % » (virgule française, zéros inutiles retirés).
+function CalendarView.pct(p)
+	if not isnum(p) or p <= 0 then
+		return "0 %"
+	end
+	local s
+	if p >= 10 then
+		s = tostring(math.floor(p + 0.5))
+	elseif p >= 1 then
+		s = string.format("%.1f", p)
+	elseif p >= 0.01 then
+		s = string.format("%.2f", p)
+	else
+		s = string.format("%.5f", p)
+	end
+	if string.find(s, ".", 1, true) then
+		s = string.gsub(s, "0+$", "")
+		s = string.gsub(s, "%.$", "")
+	end
+	s = string.gsub(s, "%.", ",")
+	return s .. " %"
+end
+
+-- Nom sans emoji (les titres du calendrier commencent par un emoji) : on retire tout ce qui précède la première lettre ou le premier chiffre ASCII / latin.
+local function plainName(s)
+	if type(s) ~= "string" then
+		return ""
+	end
+	local i = string.find(s, "[%w\195\197]")
+	return i and string.sub(s, i) or s
+end
+CalendarView.plainName = plainName
+
+-- Secondes avant le prochain jour UTC (minuit UTC, comme le serveur : os.time() // 86400).
+function CalendarView.secondsToNextDay(now)
+	if not isnum(now) or now < 0 then
+		return 0
+	end
+	return DAY - (math.floor(now) % DAY)
+end
+
+-- Clé d'icône d'un œuf de rareté t (oeuf_r1..oeuf_r10) ou nil.
+function CalendarView.eggIcon(t)
+	if not isnum(t) or t < 1 or t > 10 or t % 1 ~= 0 then
+		return nil
+	end
+	return "oeuf_r" .. t
+end
+
+-- Contenu d'un œuf de rareté `tier`, comme la boutique l'affiche : espèces tirables de la rareté (ordre de Config.PETS, espèces d'événement exclues hors
+-- fenêtre : open = nil), chance de chacune SACHANT la rareté de l'œuf (part « améliorée » ôtée, espèce vedette de la semaine x WEEKLY_ROTATION_MULT),
+-- puis la part d'amélioration d'un cran (eggUpShare + effectiveUp avec UPGRADE.base et la meilleure rareté découverte, règle du lot 9).
+-- o = { dex = { ["idx"] = ... } (espèces découvertes), rot = Rewards.rotation(...) (ou nil), modelKey = function(idx) -> clé d'icône (ou nil), open = fenêtres }.
+-- Retourne { tier, name, color, pets = { { idx, name, known, iconKey, pct, featured } }, more, upPct, upTier, upName } ou nil.
+function CalendarView.eggContent(Config, tier, o)
+	o = type(o) == "table" and o or {}
+	if type(Config) ~= "table" or not isnum(tier) or not Config.TIERS or not Config.TIERS[tier] then
+		return nil
+	end
+	local t = Config.liveEggTier and Config.liveEggTier(tier) or tier
+	local def = Config.TIERS[t]
+	local dex = type(o.dex) == "table" and o.dex or {}
+	local up = 0
+	if Config.eggUpShare and Config.UPGRADE then
+		local pts = Config.UPGRADE.base or 0
+		if Config.effectiveUp and Config.dexTopTier then
+			pts = Config.effectiveUp(t, pts, Config.dexTopTier(dex))
+		end
+		up = Config.eggUpShare(t, pts) or 0
+	end
+	local ids = Config.speciesPool and Config.speciesPool(t, o.open) or {}
+	local M = Config.WEEKLY_ROTATION_MULT or 2
+	local feat = type(o.rot) == "table" and o.rot.featured or nil
+	local sum = 0
+	for _, i in ipairs(ids) do
+		local p = Config.PETS[i]
+		sum = sum + ((p and feat and p.name == feat) and M or 1)
+	end
+	local pets = {}
+	for _, i in ipairs(ids) do
+		local p = Config.PETS[i]
+		local isFeat = (p and feat and p.name == feat) == true
+		local w = isFeat and M or 1
+		local known = dex[tostring(i)] ~= nil
+		pets[#pets + 1] = {
+			idx = i,
+			name = known and p.name or "???",
+			known = known,
+			featured = isFeat,
+			tier = t,
+			iconKey = type(o.modelKey) == "function" and o.modelKey(i) or nil,
+			pct = sum > 0 and (100 - up) * w / sum or 0,
+		}
+	end
+	-- les espèces découvertes d'abord (plaisir de les reconnaître), puis la vedette, puis l'ordre du bestiaire
+	table.sort(pets, function(a, b)
+		if a.featured ~= b.featured then
+			return a.featured
+		end
+		if a.known ~= b.known then
+			return a.known
+		end
+		return a.idx < b.idx
+	end)
+	local shown, more = {}, 0
+	for k, p in ipairs(pets) do
+		if k <= CalendarView.MAX_PETS then
+			shown[#shown + 1] = p
+		else
+			more = more + 1
+		end
+	end
+	for _, p in ipairs(shown) do
+		p.pctText = CalendarView.pct(p.pct) .. (p.featured and " (vedette)" or "")
+	end
+	local upTier = (up > 0 and Config.nextLiveTier) and Config.nextLiveTier(t) or nil
+	return {
+		tier = t,
+		name = def.name,
+		short = CalendarView.TIER_SHORT[t] or def.name,
+		color = def.color,
+		pets = shown,
+		more = more,
+		total = #pets,
+		upPct = upTier and up or 0,
+		upTier = upTier,
+		upName = upTier and Config.TIERS[upTier].name or nil,
+		upText = upTier and ("Et " .. CalendarView.pct(up) .. " de chance d'un pet " .. Config.TIERS[upTier].name .. " (rareté au-dessus)") or nil,
+	}
+end
+
+-- Récompenses d'un jour en « pastilles » : { { kind, iconKey, text, tier } } (œuf / tirage d'abord). income = pièces / s du joueur (affichage : le serveur
+-- recalcule au moment de la réclamation, Calendar.plan) ; fmt = format des nombres (Config.fmt).
+function CalendarView.chips(Config, day, income, fmt)
+	local C = type(Config) == "table" and Config.CALENDAR or nil
+	local r = C and C.rewards and C.rewards[day]
+	if type(r) ~= "table" then
+		return {}
+	end
+	local f = type(fmt) == "function" and fmt or tostring
+	local out = {}
+	if r.draw then
+		out[#out + 1] = { kind = "draw", iconKey = CalendarView.ICON.draw, text = "Œuf surprise" }
+	elseif isnum(r.egg) then
+		out[#out + 1] = { kind = "egg", iconKey = CalendarView.eggIcon(r.egg), text = "Œuf " .. Config.TIERS[r.egg].name, tier = r.egg }
+	end
+	if isnum(r.c) then
+		local inc = (isnum(income) and income > 0) and income or 0
+		local coins = math.floor(math.max(C.coinFloor or 0, inc * 60 * r.c))
+		local key = r.c >= 40 and "r_coins_l" or (r.c >= 15 and "r_coins_m" or "r_coins_s")
+		out[#out + 1] = { kind = "coins", iconKey = key, text = f(coins) .. " pièces", coins = coins }
+	end
+	if isnum(r.scrolls) and r.scrolls > 0 then
+		out[#out + 1] = { kind = "scrolls", iconKey = CalendarView.ICON.scrolls, text = r.scrolls .. (r.scrolls > 1 and " parchemins" or " parchemin") }
+	end
+	if isnum(r.plumes) and r.plumes > 0 then
+		out[#out + 1] = { kind = "plumes", iconKey = CalendarView.ICON.plumes, text = r.plumes .. (r.plumes > 1 and " plumes" or " plume") }
+	end
+	if isnum(r.tokens) and r.tokens > 0 then
+		out[#out + 1] = { kind = "tokens", iconKey = CalendarView.ICON.tokens, text = r.tokens .. (r.tokens > 1 and " jetons" or " jeton") }
+	end
+	if r.cosm and C.cosmetics and C.cosmetics[r.cosm] then
+		out[#out + 1] = { kind = "cosm", iconKey = CalendarView.ICON.cosm, text = plainName(C.cosmetics[r.cosm].name) }
+	end
+	if r.title and C.titles and C.titles[r.title] then
+		out[#out + 1] = { kind = "title", iconKey = CalendarView.ICON.title, text = "Titre " .. plainName(C.titles[r.title].name) }
+	end
+	return out
+end
+
+-- Case de la semaine : icône principale et libellé court (<= 8 caractères). Œuf : la rareté ; tirage : « Surprise » ; sinon le nombre de la récompense principale.
+local function cellMain(Config, day, income, fmt)
+	local C = Config.CALENDAR
+	local r = C.rewards[day] or {}
+	if r.draw then
+		return { kind = "draw", iconKey = CalendarView.ICON.draw, label = "Surprise", eggTier = (C.draw[#C.draw] or {}).tier }
+	elseif isnum(r.egg) then
+		return { kind = "egg", iconKey = CalendarView.eggIcon(r.egg), label = CalendarView.TIER_SHORT[r.egg] or "Œuf", eggTier = r.egg }
+	elseif r.cosm then
+		return { kind = "cosm", iconKey = CalendarView.ICON.cosm, label = "Cosmét." }
+	elseif r.title then
+		return { kind = "title", iconKey = CalendarView.ICON.title, label = "Titre" }
+	elseif isnum(r.c) then
+		local ch = CalendarView.chips(Config, day, income, fmt)
+		for _, c in ipairs(ch) do
+			if c.kind == "coins" then
+				return { kind = "coins", iconKey = c.iconKey, label = (type(fmt) == "function" and fmt or tostring)(c.coins) }
+			end
+		end
+	end
+	if isnum(r.plumes) then
+		return { kind = "plumes", iconKey = CalendarView.ICON.plumes, label = "x" .. r.plumes }
+	elseif isnum(r.tokens) then
+		return { kind = "tokens", iconKey = CalendarView.ICON.tokens, label = "x" .. r.tokens }
+	elseif isnum(r.scrolls) then
+		return { kind = "scrolls", iconKey = CalendarView.ICON.scrolls, label = "x" .. r.scrolls }
+	end
+	return { kind = "coins", iconKey = "r_coins_s", label = "" }
+end
+
+-- Un jour est-il un « grand prix » (jour du Légendaire ou palier du calendrier) ?
+function CalendarView.isPrize(Config, day)
+	local C = Config.CALENDAR
+	if day == C.legendaryDay then
+		return true
+	end
+	for _, m in ipairs(C.milestones or {}) do
+		if m == day then
+			return true
+		end
+	end
+	return false
+end
+
+-- Grand prix : palier manqué à rattraper (le plus ancien), sinon premier palier (milestones, jour du Légendaire compris) non réclamé à partir du jour courant. Sert le rythme « reviens dans 2 jours » :
+-- au jour 1, c'est l'œuf Légendaire du jour 3 ; ensuite le jour 7 (œuf Épique + Ruban doré), 10, 14... jusqu'au tirage du jour 30. nil si tout est réclamé.
+function CalendarView.nextPrize(Config, cal)
+	local C = Config.CALENDAR
+	if type(cal) ~= "table" or type(cal.states) ~= "string" then
+		return nil
+	end
+	local idx = (isnum(cal.idx) and cal.idx >= 1) and math.floor(cal.idx) or 1
+	for d = 1, C.days do
+		local st = string.sub(cal.states, d, d)
+		-- un palier passé mais MANQUÉ reste le grand prix (rattrapable jusqu'à la fin du cycle) ; sinon le prochain palier à venir
+		if CalendarView.isPrize(Config, d) and st ~= "c" and (d >= idx or st == "m") then
+			return d, d - idx
+		end
+	end
+	return nil
+end
+
+-- Texte de délai : « demain », « dans 3 j » ; aujourd'hui : « aujourd'hui » ; jour passé (manqué) : « à rattraper ».
+function CalendarView.inDaysText(n)
+	if isnum(n) and n < 0 then
+		return "à rattraper"
+	elseif not isnum(n) or n == 0 then
+		return "aujourd'hui"
+	elseif n == 1 then
+		return "demain"
+	end
+	return "dans " .. math.floor(n) .. " j"
+end
+
+-- Modèle complet de l'écran. cal = vue serveur (state.cal). o = { Agenda, Rewards, SeasonData, now, week, sel, dex, income, fmt, modelKey }.
+-- Retourne nil si la vue est absente ou invalide. Le texte de chaque élément est déjà sûr (aucun emoji).
+function CalendarView.model(Config, cal, o)
+	o = type(o) == "table" and o or {}
+	local A = o.Agenda
+	if type(Config) ~= "table" or type(Config.CALENDAR) ~= "table" or type(cal) ~= "table" or type(cal.states) ~= "string" or type(A) ~= "table" then
+		return nil
+	end
+	local C = Config.CALENDAR
+	local wk = A.week(Config, cal, o.week)
+	if not wk then
+		return nil
+	end
+	local now = isnum(o.now) and o.now or 0
+	local rot = nil
+	if type(o.Rewards) == "table" and type(o.Rewards.rotation) == "function" and type(o.Rewards.weekOf) == "function" then
+		rot = o.Rewards.rotation(Config, o.Rewards.weekOf(math.floor(now / DAY)))
+	end
+	local eggOpts = { dex = o.dex, rot = rot, modelKey = o.modelKey }
+	local left = CalendarView.secondsToNextDay(now)
+	local m = {
+		started = cal.started == true,
+		eligible = cal.eligible == true,
+		idx = wk.idx,
+		total = wk.total,
+		streak = wk.streak,
+		streakFrac = wk.streakFrac,
+		claimed = isnum(cal.claimed) and cal.claimed or 0,
+		week = wk.week,
+		weeks = wk.weeks,
+		nextDayIn = left,
+		countdown = "Nouveau jour dans " .. A.countdown(left),
+		rotFeatured = type(rot) == "table" and rot.featured or nil,
+		cells = {},
+	}
+	local todayIdx = string.find(cal.states, "t", 1, true)
+	m.todayIdx = todayIdx
+	m.canClaim = cal.canToday == true and todayIdx ~= nil
+	for _, d in ipairs(wk.days) do
+		local main = cellMain(Config, d.d, o.income, o.fmt)
+		local stDef = CalendarView.STATE[d.st] or CalendarView.STATE.f
+		local inDays = d.d - wk.idx
+		local chip = stDef.chip
+		if stDef.key == "future" then
+			chip = (m.started and inDays >= 1) and (inDays == 1 and "Demain" or ("Dans " .. inDays .. " j")) or "Bientôt"
+		end
+		m.cells[#m.cells + 1] = {
+			d = d.d,
+			st = d.st,
+			state = stDef.key,
+			chip = chip,
+			dayText = "J" .. d.d,
+			iconKey = main.iconKey,
+			kind = main.kind,
+			label = main.label,
+			eggTier = main.eggTier,
+			prize = CalendarView.isPrize(Config, d.d),
+			legendary = d.legendary == true,
+			isToday = d.today == true,
+			inDays = inDays,
+		}
+	end
+	-- jour détaillé : celui choisi, sinon le jour à prendre, sinon le jour courant
+	local sel = isnum(o.sel) and math.floor(o.sel) or (todayIdx or wk.idx)
+	sel = math.min(C.days, math.max(1, sel))
+	local sst = string.sub(cal.states, sel, sel)
+	local sDef = CalendarView.STATE[sst] or CalendarView.STATE.f
+	local det = { d = sel, st = sst, state = sDef.key, chips = CalendarView.chips(Config, sel, o.income, o.fmt), canClaim = sst == "t" and m.canClaim }
+	det.title = "Jour "
+		.. sel
+		.. " · "
+		.. (sDef.key == "today" and "aujourd'hui" or (sDef.key == "claimed" and "réclamé" or (sDef.key == "missed" and "manqué" or CalendarView.inDaysText(sel - wk.idx))))
+	local r = C.rewards[sel] or {}
+	if r.draw and type(Config.CALENDAR.draw) == "table" then
+		det.draw = {}
+		local tbl = o.Calendar and o.Calendar.drawTable and o.Calendar.drawTable(Config) or C.draw
+		for _, e in ipairs(tbl) do
+			det.draw[#det.draw + 1] =
+				{ tier = e.tier, pct = e.pct, text = CalendarView.pct(e.pct), name = Config.TIERS[e.tier].name, short = CalendarView.TIER_SHORT[e.tier], iconKey = CalendarView.eggIcon(e.tier) }
+		end
+	elseif isnum(r.egg) then
+		det.egg = CalendarView.eggContent(Config, r.egg, eggOpts)
+	end
+	m.detail = det
+	-- grand prix (3 / 7 jours...) et objectif du jour 30
+	local pd, pin = CalendarView.nextPrize(Config, cal)
+	if pd then
+		local pr = C.rewards[pd] or {}
+		local p = { d = pd, inDays = pin, when = CalendarView.inDaysText(m.started and pin or pd - 1), chips = CalendarView.chips(Config, pd, o.income, o.fmt) }
+		p.title = "Grand prix · jour " .. pd
+		if pr.draw then
+			p.eggTier = (C.draw[#C.draw] or {}).tier
+			p.headline = "Œuf surprise : Mythique, Ultra Rare ou Secret"
+		elseif isnum(pr.egg) then
+			p.eggTier = pr.egg
+			p.egg = CalendarView.eggContent(Config, pr.egg, eggOpts)
+			p.headline = "Œuf " .. Config.TIERS[pr.egg].name
+		else
+			p.headline = (p.chips[1] and p.chips[1].text) or "Récompense"
+		end
+		m.prize = p
+	end
+	if not pd or pd < C.days then
+		local last = (C.draw[#C.draw] or {}).tier
+		m.finale = { d = C.days, eggTier = last, text = "Jour " .. C.days .. " : œuf surprise (" .. CalendarView.drawLine(Config, o.Calendar) .. ")" }
+	end
+	return m
+end
+
+-- « 40 % Mythique · 45 % Ultra Rare · 15 % Secret » (table EFFECTIVE de Calendar.drawTable si fournie).
+function CalendarView.drawLine(Config, Calendar)
+	local tbl = (type(Calendar) == "table" and Calendar.drawTable) and Calendar.drawTable(Config) or Config.CALENDAR.draw
+	local parts = {}
+	for _, e in ipairs(tbl) do
+		parts[#parts + 1] = CalendarView.pct(e.pct) .. " " .. Config.TIERS[e.tier].name
+	end
+	return table.concat(parts, " · ")
+end
+
+---------------------------------------------------------------- Espèces d'événement et de saison (quelles espèces, quand, avec quelles chances)
+-- Fenêtre (début, fin exclue, en secondes UNIX) en cours ou à venir d'un événement « MM-JJ » -> « MM-JJ ».
+local function window(Rewards, e, now)
+	local fm, fd = string.match(tostring(e.from), "^(%d+)%-(%d+)$")
+	local tm, td = string.match(tostring(e.to), "^(%d+)%-(%d+)$")
+	if not (fm and tm) then
+		return nil
+	end
+	local today = math.floor(now / DAY)
+	local y0 = Rewards.civil(today)
+	for y = y0, y0 + 1 do
+		local a = Rewards.daysFromCivil(y, tonumber(fm), tonumber(fd))
+		local b = Rewards.daysFromCivil(y, tonumber(tm), tonumber(td))
+		if b >= a and (b + 1) * DAY > now then
+			return a * DAY, (b + 1) * DAY
+		end
+	end
+	return nil
+end
+
+local function dateLabel(Rewards, ts)
+	local _, mo, d = Rewards.civil(math.floor(ts / DAY))
+	return string.format("%02d/%02d", d, mo)
+end
+
+-- Comment obtenir l'espèce `idx` et avec quelle chance, d'après les règles EXISTANTES (aucune valeur nouvelle) :
+--   espèce à étiquette `event` (rareté Exclusif) : seulement pendant sa fenêtre ; œuf Exclusif contre Config.PLUMES.exclusiveCost plumes d'événement
+--   (maxExclusivePerEvent par événement), espèce tirée parmi les n espèces Exclusif ouvertes (1 sur n) ;
+--   espèce sans étiquette : tirage normal toute l'année, part de sa rareté dans la table standard (Config.ODDS.STANDARD), puis 1 espèce sur n.
+function CalendarView.speciesHow(Config, idx, open)
+	local p = Config.PETS[idx]
+	if type(p) ~= "table" then
+		return nil
+	end
+	local n = #(Config.speciesPool and Config.speciesPool(p.tier, open) or {})
+	local tierName = Config.TIERS[p.tier] and Config.TIERS[p.tier].name or ""
+	if p.event ~= nil then
+		local P = Config.PLUMES or {}
+		local one = n > 0 and CalendarView.pct(100 / n) or "0 %"
+		return {
+			exclusive = true,
+			n = n,
+			text = "Œuf " .. tierName .. " : " .. tostring(P.exclusiveCost or 0) .. " plumes d'événement (" .. tostring(P.maxExclusivePerEvent or 0) .. " max), " .. one .. " d'avoir cette espèce",
+		}
+	end
+	local w = Config.ODDS and Config.ODDS.STANDARD and Config.ODDS.STANDARD[p.tier] or 0
+	return { exclusive = false, n = n, text = "Tirage normal, toute l'année : rareté " .. tierName .. " " .. CalendarView.pct(w) .. ", 1 espèce sur " .. math.max(1, n) }
+end
+
+-- Liste des fenêtres : événements limités annuels (Config.EVENTS_CAL) et saison en cours / suivante (SeasonData.SEASON) avec les espèces qui y sortent.
+-- o = { Rewards, SeasonData, now, dex, modelKey, Agenda }. Retourne { { id, name, from, to, dates, active, status, species = { { idx, name, known, tier, tierName,
+-- iconKey, how, exclusive } } } } trié : en cours d'abord, puis par date de début. Entrées invalides : liste vide.
+function CalendarView.events(Config, o)
+	o = type(o) == "table" and o or {}
+	local R, A = o.Rewards, o.Agenda
+	if type(Config) ~= "table" or type(R) ~= "table" or type(A) ~= "table" or not isnum(o.now) then
+		return {}
+	end
+	local now = math.floor(o.now)
+	local dex = type(o.dex) == "table" and o.dex or {}
+	local function sp(idx, open)
+		local p = Config.PETS[idx]
+		if type(p) ~= "table" then
+			return nil
+		end
+		local how = CalendarView.speciesHow(Config, idx, open) or {}
+		local known = dex[tostring(idx)] ~= nil
+		return {
+			idx = idx,
+			name = known and p.name or "???",
+			realName = p.name,
+			known = known,
+			tier = p.tier,
+			tierName = Config.TIERS[p.tier] and Config.TIERS[p.tier].name or "",
+			iconKey = type(o.modelKey) == "function" and o.modelKey(idx) or nil,
+			how = how.text or "",
+			exclusive = how.exclusive == true,
+		}
+	end
+	local out = {}
+	local function status(a, b)
+		if now >= a and now < b then
+			return true, "En cours · encore " .. A.countdown(b - now)
+		end
+		return false, "Dans " .. A.countdown(a - now)
+	end
+	for _, e in ipairs(Config.EVENTS_CAL or {}) do
+		local a, b = window(R, e, now)
+		if a then
+			-- fenêtres ouvertes pendant l'événement (même calcul que le serveur : Rewards.openSpeciesEvents au premier jour), sans la saison
+			local open = R.openSpeciesEvents and R.openSpeciesEvents(Config, a + 1, nil) or {}
+			local list, seen = {}, {}
+			local v = type(e.species) == "number" and sp(e.species, open) or nil
+			if v then
+				list[#list + 1] = v
+				seen[e.species] = true
+			end
+			for i, p in ipairs(Config.PETS) do
+				if not seen[i] and p.event ~= nil and open[p.event] == true then
+					local s = sp(i, open)
+					if s then
+						list[#list + 1] = s
+						seen[i] = true
+					end
+				end
+			end
+			local active, st = status(a, b)
+			out[#out + 1] =
+				{ id = tostring(e.id), name = tostring(e.name), from = a, to = b, dates = "Du " .. dateLabel(R, a) .. " au " .. dateLabel(R, b - 1), active = active, status = st, species = list }
+		end
+	end
+	local SD = o.SeasonData
+	local S = type(SD) == "table" and SD.SEASON or nil
+	if type(S) == "table" and isnum(S.start) and isnum(S.days) and S.days > 0 then
+		local len = S.days * DAY
+		local n = now < S.start and 1 or (math.floor((now - S.start) / len) + 1)
+		for k = n, n + 1 do
+			local a = S.start + (k - 1) * len
+			local list = {}
+			for i, p in ipairs(Config.PETS) do
+				if p.event == "saison" .. k then
+					local s = sp(i, { ["saison" .. k] = true })
+					if s then
+						list[#list + 1] = s
+					end
+				end
+			end
+			if #list > 0 then
+				local active, st = status(a, a + len)
+				local nm = "Saison " .. k
+				if type(SD.get) == "function" then
+					local ok, def = pcall(SD.get, k)
+					if ok and type(def) == "table" and type(def.name) == "string" then
+						nm = nm .. " : " .. plainName(def.name)
+					end
+				end
+				out[#out + 1] =
+					{ id = "saison" .. k, name = nm, from = a, to = a + len, dates = "Du " .. dateLabel(R, a) .. " au " .. dateLabel(R, a + len - 1), active = active, status = st, species = list }
+			end
+		end
+	end
+	table.sort(out, function(x, y)
+		if x.active ~= y.active then
+			return x.active
+		end
+		if x.from ~= y.from then
+			return x.from < y.from
+		end
+		return x.id < y.id
+	end)
+	return out
+end
+
+return CalendarView
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX63"><Properties><string name="Name">ActivitiesData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ActivitiesData
 -- LOT 23 : ACTIVITÉS SECONDAIRES ET ÉVÉNEMENTS (audit C, section F ; suivi G P2-7). DONNÉES PURES : aucune logique, aucun service Roblox.
 -- Lues par ActivitiesRules (règles pures, testées hors de Roblox), ServerScriptService/Activities (serveur) et StarterPlayerScripts/ActivitiesUi (affichage).
 -- Règles d'équilibrage (décisions utilisateur du 10/12 et audit C, D.4) :
@@ -24553,7 +25098,7 @@ D.INCUBATOR = {
 D.SNAPSHOT_EVERY = 2 -- secondes entre deux instantanés envoyés à chaque joueur (et immédiatement après chaque action)
 
 return D
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX63"><Properties><string name="Name">ActivitiesRules</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ActivitiesRules
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX64"><Properties><string name="Name">ActivitiesRules</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ActivitiesRules
 -- LOT 23 : règles PURES des activités secondaires (carte au trésor, boss collectif, couveuse de base). Aucun service Roblox,
 -- aucune horloge, aucun hasard : l'appelant passe `now` (secondes UNIX du serveur, UTC) et les données (ActivitiesData `D`, Config). Testé hors de Roblox
 -- (tests/activities.luau). Le serveur (ServerScriptService/Activities) applique ces règles ; le client (ActivitiesUi) n'en utilise que le formatage.
@@ -24996,7 +25541,7 @@ function R.maxCoinMinutesPerDay(D)
 end
 
 return R
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX64"><Properties><string name="Name">Showcase</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Showcase (idée 3 « Vitrine pet du jour »). Logique PURE, sans service Roblox : le DataStore est injecté.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX65"><Properties><string name="Name">Showcase</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Showcase (idée 3 « Vitrine pet du jour »). Logique PURE, sans service Roblox : le DataStore est injecté.
 -- Chaque jour UTC, une espèce de rareté >= minTier (publiée dans Config.PETS) est mise en vitrine, de façon déterministe (même jour = même espèce partout).
 -- Le premier joueur qui fait ÉCLORE cette espèce ce jour-là la « possède » : enregistrement DEDIE par jour (UpdateAsync, premier écrit gagne), puis +5 % de
 -- revenus pendant 24 h. Garde-fous : un seul bonus actif (jamais cumulé ni prolongé), une vitrine par jour, une par semaine et par joueur, bonus perdu si le
@@ -25286,7 +25831,7 @@ function Showcase.new(Config)
 end
 
 return Showcase
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX65"><Properties><string name="Name">UiStyle</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/UiStyle (graphismes 6 : style d'interface commun). Données et calculs PURS, sans service Roblox ni Color3 :
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX66"><Properties><string name="Name">UiStyle</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/UiStyle (graphismes 6 : style d'interface commun). Données et calculs PURS, sans service Roblox ni Color3 :
 -- rayons des coins, ombre légère, polices, tailles de texte, espacements, palette (triplets RGB 0-255) et couples texte / fond dont le contraste WCAG
 -- doit rester >= 4,5:1 (vérifié par les tests). Les panneaux (boutique, calendrier, bestiaire, bonus, kiosque, menu : tous dans le même cadre de
 -- Client.client.lua) lisent ces constantes ; leur logique et leurs remotes ne changent pas. Icônes : une seule famille, celle du lot 27 (Config.ICONS).
@@ -25681,7 +26226,12 @@ UiStyle.RAIL = {
 	{ key = "more", icon = "", word = "Plus", iconKey = "ui_etoile" },
 }
 -- Entrées rangées dans « Plus » (jamais sur le rail).
-UiStyle.MORE_HUB = { { key = "bonus", icon = "", word = "Bonus", iconKey = "r_cadeau" }, { key = "top", icon = "", word = "Top", iconKey = "ui_trophee" } }
+-- Retour Studio (calendrier visuel) : tuile « Calendrier » qui ouvre directement Bonus > Calendrier (panel / tab), avec sa propre pastille « récompense à prendre ».
+UiStyle.MORE_HUB = {
+	{ key = "bonus", icon = "", word = "Bonus", iconKey = "r_cadeau" },
+	{ key = "cal", icon = "", word = "Calendrier", iconKey = "r_calendrier", panel = "bonus", tab = "cal" },
+	{ key = "top", icon = "", word = "Top", iconKey = "ui_trophee" },
+}
 -- Vrai si un rail respecte la règle (<= RAIL_MAX, mots <= RAIL_WORD caractères, sans espace, clés uniques, « more » présent).
 function UiStyle.railOk(rail)
 	if type(rail) ~= "table" or #rail == 0 or #rail > UiStyle.RAIL_MAX then
@@ -25837,7 +26387,7 @@ function UiStyle.guardGlyphs(root)
 end
 
 return UiStyle
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX66"><Properties><string name="Name">DebugLog</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/DebugLog
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX67"><Properties><string name="Name">DebugLog</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/DebugLog
 -- Journal de diagnostic (fenêtre Sortie) : les lignes d'information du démarrage ([Assets], [Textures], [Spawn], [Hub], [HubShop], [Builder],
 -- [Riddle], [Raven]...) ne s'affichent qu'en Studio (RunService:IsStudio()) ou quand Config.DEBUG_LOG = true (serveur en ligne à diagnostiquer).
 -- Les vrais problèmes (modèle refusé, budget dépassé, boucle de sauvetage...) restent des warn TOUJOURS affichés : ce module ne les touche pas.
@@ -25894,7 +26444,7 @@ function DebugLog.print(...)
 end
 
 return DebugLog
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX67"><Properties><string name="Name">LogLine</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/LogLine
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX68"><Properties><string name="Name">LogLine</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/LogLine
 -- Avertissement court « [Module] message », TOUJOURS affiché (vrai problème, pas du journal d'information : celui-là passe par DebugLog).
 -- Anti-spam : une ligne identique n'est réécrite qu'au plus une fois par WINDOW secondes ; la ligne suivante indique combien de répétitions ont été
 -- tues entre-temps (aucune information perdue). Mémoire bornée : au plus MAX lignes distinctes retenues (au-delà, la table est vidée).
@@ -25949,7 +26499,7 @@ function LogLine.warn(tag, msg)
 end
 
 return LogLine
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX68"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection). Logique PURE, sans service Roblox.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX69"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection). Logique PURE, sans service Roblox.
 -- Un halo lumineux par rareté (couleur = Config.TIERS[tier].color, pulsation lente, plus visible quand la rareté monte) sur les œufs du tapis, portés et posés,
 -- et une bulle transparente sur les œufs protégés (bouclier d'une base, nid surveillé par un gardien). AUCUNE PointLight : une Part néon (halo) ou champ de
 -- force (bulle) par œuf retenu, au plus `maxHalos` / `maxBubbles` (plafonds réduits sur mobile), les plus proches de la caméra à moins de `range` studs.
@@ -26245,7 +26795,7 @@ function EggAura.newManager(factory, poolMax)
 end
 
 return EggAura
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX69"><Properties><string name="Name">EnvAnim</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/EnvAnim (lot 25 : environnement vivant, P3-6 eau vivante et P3-8 animations d'environnement).
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX70"><Properties><string name="Name">EnvAnim</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/EnvAnim (lot 25 : environnement vivant, P3-6 eau vivante et P3-8 animations d'environnement).
 -- Logique PURE (aucun service Roblox, testée hors de Roblox par tests/envanim.luau) : qui anime-t-on, de combien, avec quels plafonds ; le script
 -- client StarterPlayerScripts/EnvAnim.client.lua n'est qu'un « hôte » qui lit et écrit les objets réels (CFrame, Texture, émetteurs, anneaux).
 --   * Décor qui bouge : herbe, fleurs, feuillage, drapeaux, auvents, paille : on modifie la CFrame d'objets EXISTANTS (aucune Part de carte ajoutée),
@@ -26903,7 +27453,7 @@ function EnvAnim.newDirector(Config, host, low, G)
 end
 
 return EnvAnim
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX70"><Properties><string name="Name">EvolveLayout</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/EvolveLayout   (interface « ✨ Évoluer » : logique PURE, testée par tests/evolveui.luau)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX71"><Properties><string name="Name">EvolveLayout</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/EvolveLayout   (interface « ✨ Évoluer » : logique PURE, testée par tests/evolveui.luau)
 -- Module pur (aucune instance Roblox, aucun require ; `Evolution` est INJECTÉ en argument) : liste des pets évoluables, aperçu des gains, doublons
 -- sacrifiés, machine d'états de la confirmation en DEUX étapes, retour visuel court (<= 1,2 s), états refusés, disposition (cibles >= 44 px), contrastes.
 -- Le client N'ENVOIE QUE l'emplacement (evoPreview) puis { i, maxCost } (evolve) : doublons, coût et interdits restent décidés par le SERVEUR
@@ -27416,7 +27966,7 @@ function EvolveLayout.textPairs()
 end
 
 return EvolveLayout
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX71"><Properties><string name="Name">Evolution</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Evolution
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX72"><Properties><string name="Name">Evolution</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Evolution
 -- IDÉE 2 (coffre IDEES_CHIPE_OEUFS) : évolution d'un pet en « forme 2 ». Logique PURE : aucune API Roblox, aucun yield, aucune erreur levée sur une
 -- entrée invalide (valeurs de retour). Testé par tests/evolution.luau (Lune ou lupa). Le serveur (Main) n'appelle que plan / stage / stillValid / apply.
 --
@@ -27767,7 +28317,7 @@ Evolution.REFUSE = {
 }
 
 return Evolution
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX72"><Properties><string name="Name">LabelFocus</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/LabelFocus (thème ICÔNES + ÉTIQUETTES : « un seul panneau à la fois »)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX73"><Properties><string name="Name">LabelFocus</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/LabelFocus (thème ICÔNES + ÉTIQUETTES : « un seul panneau à la fois »)
 -- MODULE PUR : aucun service Roblox. Décide, pour chaque étiquette (BillboardGui) selon sa distance au joueur :
 --   « full »    : l'étiquette la plus proche, si elle est à moins de NEAR studs : nom, rareté, icône, détail ;
 --   « reduced » : les autres étiquettes à moins de FAR studs : nom seul, sans icône ;
@@ -27917,7 +28467,7 @@ function LabelFocus.layout(items, hideAll)
 end
 
 return LabelFocus
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX73"><Properties><string name="Name">IconKeys</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/IconKeys (thème ICÔNES + ÉTIQUETTES, Jeu 1 / Chipe-Œufs)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX74"><Properties><string name="Name">IconKeys</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/IconKeys (thème ICÔNES + ÉTIQUETTES, Jeu 1 / Chipe-Œufs)
 -- MODULE DE DONNÉES PUR : aucun service Roblox. Fait correspondre chaque créature, chaque œuf et chaque PNJ à la clé de son icône PNG uploadée
 -- (roblox/blender/uploaded_ids_icons_eclosion.json, 105 icônes approuvées : 91 pets, 10 œufs, 4 PNJ). Les identifiants sont dans Config.ICONS
 -- (famille d'icônes unique, lot 27) ; le serveur les charge et publie leur URL, le client les affiche. Pas de clé connue = emoji de repli.
@@ -28014,7 +28564,7 @@ function IconKeys.known(icons, key)
 end
 
 return IconKeys
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX74"><Properties><string name="Name">PetAnim</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetAnim   (éclosion 3D + animations, d'après roblox/blender/animations/PetAnim.lua)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX75"><Properties><string name="Name">PetAnim</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetAnim   (éclosion 3D + animations, d'après roblox/blender/animations/PetAnim.lua)
 -- Animation PROCÉDURALE des pets Blender par NOM DE PIÈCE : aucune animation à téléverser, aucun rig. États : Idle (respiration, tête, queue, oreilles),
 -- Walk (pattes en diagonale, balancement), Happy (saut + queue), Sleep (tête baissée), Hatch (sortie d'œuf : squash & stretch, 0,9 s).
 -- Pièces reconnues (préfixe du nom avant « _ » ou « . ») : Corps, Tete, Queue*, Aile*, Ala*, Oreilles, Patte*, Pata*, Pierna*, Brazo*, Tentaculo*, Seg1..Seg9,
@@ -28653,7 +29203,7 @@ function PetAnim:Destroy()
 end
 
 return PetAnim
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX75"><Properties><string name="Name">PetAnimCurves</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetAnimCurves (lot 19 : copie de roblox/blender/animations/PetAnimCurves.lua, branche claude/blender-chipe-oeufs, commit 1d9f557).
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX76"><Properties><string name="Name">PetAnimCurves</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetAnimCurves (lot 19 : copie de roblox/blender/animations/PetAnimCurves.lua, branche claude/blender-chipe-oeufs, commit 1d9f557).
 -- Adaptée pour Lua 5.x (annotations de type, expressions if et itération généralisée de Luau retirées : tools/run_tests.py / lupa) ; courbes INCHANGÉES.
 -- PetAnimCurves : courbes PURES des animations de combat de PetAnim (aucune dependance Roblox : ni game, ni Instance, ni CFrame).
 -- Testable hors Studio (Lune / lupa). Toutes les fonctions renvoient des nombres : px, py, pz (translation, ~ taille du pet = 1),
@@ -29349,7 +29899,7 @@ function C.root(family, state, variant, t)
 end
 
 return C
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX76"><Properties><string name="Name">PetAnimMap</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetAnimMap (lot 19 : copie de roblox/blender/animations/PetAnimMap.lua, commit 1d9f557, adaptée pour Lua 5.x).
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX77"><Properties><string name="Name">PetAnimMap</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetAnimMap (lot 19 : copie de roblox/blender/animations/PetAnimMap.lua, commit 1d9f557, adaptée pour Lua 5.x).
 -- Les noms de modèles du jeu (« PetChat_v2 », « pet_loup_gris_v2 ») se résolvent par PetAnim.familyOf (suffixe _v2 retiré).
 -- PetAnimMap : table de correspondance espece -> famille morphologique -> variantes d'attaque (Attack1 melee / Attack2 special).
 -- Pur (aucune dependance Roblox). Les 91 especes viennent de pets_v2/bestiary_spec.txt + bestiary_spec_mythique.txt ; les noms de clips viennent de
@@ -29494,7 +30044,7 @@ end
 M.FALLBACK = { family = "quad", a1 = "pounce", a2 = "howl" }
 
 return M
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX77"><Properties><string name="Name">PetAnimMotion</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetAnimMotion (lot 20 : copie de roblox/blender/animations/PetAnimMotion.lua, branche claude/blender-chipe-oeufs, commit ccfb68d).
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX78"><Properties><string name="Name">PetAnimMotion</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetAnimMotion (lot 20 : copie de roblox/blender/animations/PetAnimMotion.lua, branche claude/blender-chipe-oeufs, commit ccfb68d).
 -- Adaptée pour Lua 5.x (annotations de type, expressions if, affectations composées et itération généralisée de Luau retirées : tools/run_tests.py / lupa) ; courbes INCHANGÉES.
 -- PetAnimMotion : courbes PURES (aucune dependance Roblox) des etats hors combat de PetAnim : variantes d'Idle, Defend, deplacements (Run, Fly, Swim, Jump, Land)
 -- et transition Faint -> Idle (Getup). Meme contrat que PetAnimCurves : (famille, etat, variante, role, t, x, z, phase, idx) -> px,py,pz,rx,ry,rz ; devant = -Z ; rx > 0 = tete vers le bas.
@@ -30164,7 +30714,7 @@ function M.root(family, state, variant, t, stop)
 end
 
 return M
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX78"><Properties><string name="Name">Hatch3DPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Hatch3DPlan   (éclosion 3D)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX79"><Properties><string name="Name">Hatch3DPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Hatch3DPlan   (éclosion 3D)
 -- PLAN PUR de l'éclosion 3D (exécuté par StarterPlayerScripts/Hatch3D) : aucune dépendance, aucun service Roblox, déterministe (mêmes entrées -> même plan),
 -- jamais d'erreur. Testé hors Roblox (tests/hatch3d.luau). Lua 5.x compatible (pas de +=, pas de continue).
 --
@@ -30524,7 +31074,7 @@ function Hatch3DPlan.fxAt(a)
 end
 
 return Hatch3DPlan
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX79"><Properties><string name="Name">PetRank</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetRank   (lot 20 : écran « Classement de mes pets », ouvert depuis la Collection)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX80"><Properties><string name="Name">PetRank</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetRank   (lot 20 : écran « Classement de mes pets », ouvert depuis la Collection)
 -- Logique PURE (aucun service Roblox, testée hors Roblox : tests/lot20.luau) : une ligne par pet de la base (emplacements k = "p"), avec rareté, puissance
 -- de combat (Battle.power : pv + 3 x attaque + 2 x vitesse, stats réelles de Battle.unit : taille, mutation, niveau d'XP), PV / ATQ / VIT, type, compétence,
 -- clé d'icône PNG de l'espèce (IconKeys.species) et de son type (Config.TYPE_ICON). AUCUN emoji de créature : le client affiche l'icône PNG, sinon rien.
@@ -30657,7 +31207,7 @@ function PetRank.lines(r, fmt)
 end
 
 return PetRank
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX80"><Properties><string name="Name">Trade</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Trade   (lot 21 : échanges entre joueurs, Jeu 3 / Chipe-Œufs)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX81"><Properties><string name="Name">Trade</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Trade   (lot 21 : échanges entre joueurs, Jeu 3 / Chipe-Œufs)
 -- MODULE PUR : aucun service Roblox, aucun hasard, jamais d'erreur sur une entrée invalide. Utilisé par le serveur (ServerScriptService/TradeSys, qui décide de
 -- tout) et par le client (TradeUi : textes et états d'affichage seulement). Lua 5.x compatible (pas de +=, pas de continue) pour le lanceur lupa.
 -- Règles :
@@ -31311,7 +31861,7 @@ function Trade.confirmLabel(v, elapsed)
 end
 
 return Trade
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX81"><Properties><string name="Name">TourPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/TourPlan   (lot 24, G_SUIVI_DEMANDES P4-4)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX82"><Properties><string name="Name">TourPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/TourPlan   (lot 24, G_SUIVI_DEMANDES P4-4)
 -- PLAN PUR de la CINÉMATIQUE DE DÉPART (visite guidée : 5 lieux essentiels, 14 s ; refonte « début de jeu sans friction », ex-10 lieux en 34 s) : aucun service Roblox, aucune Instance, déterministe, jamais d'erreur.
 -- Les positions de caméra sont DÉRIVÉES des repères réels de la carte (Config.Map2, Config.TERR, Config.CAROUSEL, MapGeo.groundY, base du joueur),
 -- jamais écrites en dur ; un repère absent ou invalide prend un repli documenté (REPLI ci-dessous) et le plan reste complet (#ORDER prises).
@@ -31622,7 +32172,7 @@ function TourPlan.check(plan)
 end
 
 return TourPlan
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX82"><Properties><string name="Name">TooltipsData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/TooltipsData   (lot 24, G_SUIVI_DEMANDES P4-5)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX83"><Properties><string name="Name">TooltipsData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/TooltipsData   (lot 24, G_SUIVI_DEMANDES P4-5)
 -- DONNÉES ET RÈGLES PURES des infobulles (aucun service Roblox) : explication courte d'une fonction au survol (souris), à l'appui long (toucher)
 -- ou à la sélection (manette). Le client (Tooltips.client.lua) ne fait qu'afficher le résultat de TooltipsData.resolve.
 -- Deux façons de reconnaître un bouton :
@@ -31768,7 +32318,7 @@ function TooltipsData.place(target, size, screen)
 end
 
 return TooltipsData
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX83"><Properties><string name="Name">PetGaze</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetGaze   (lot 26, G_SUIVI_DEMANDES P3-5 : « des pets qui regardent le joueur »)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX84"><Properties><string name="Name">PetGaze</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetGaze   (lot 26, G_SUIVI_DEMANDES P3-5 : « des pets qui regardent le joueur »)
 -- Logique PURE (aucun service Roblox, testée hors de Roblox par tests/lot26.luau). Le script client StarterPlayerScripts/PetGaze.client.lua n'est qu'un hôte :
 --   * une SEULE boucle à cfg.hz (<= 10 Hz) choisit les pets qui regardent (directeur ci-dessous) : pets de base (balise Bob) et suiveurs à l'arrêt, dans le
 --     rayon autour du joueur local, les plus proches d'abord, au plus maxObjects (mobile : maxObjectsLow) ; elle pose sur chacun l'attribut LOCAL
@@ -31982,7 +32532,7 @@ function PetGaze.newDirector(Config, host, low)
 end
 
 return PetGaze
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX84"><Properties><string name="Name">HatchFloor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/HatchFloor   (éclosion 3D : plancher d'animation par joueur, décision utilisateur du 2026-12-11)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX85"><Properties><string name="Name">HatchFloor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/HatchFloor   (éclosion 3D : plancher d'animation par joueur, décision utilisateur du 2026-12-11)
 -- RÈGLE : chaque joueur a un plancher (rareté) mémorisé dans son profil (champ `hf`, sans changement de version : absent ou invalide = START).
 --   rareté >= plancher : scène 3D complète ; rareté < plancher : révélation rapide (carte seule, sans scène 3D ni machine à sous).
 --   Quand le joueur a VU la scène complète d'un œuf réellement éclos dont la rareté = plancher (jouée jusqu'à la carte SANS « Passer »), le plancher
@@ -32085,7 +32635,7 @@ function HatchFloor.consume(pend, hid, floor, now, minWatch)
 end
 
 return HatchFloor
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX85"><Properties><string name="Name">EggTimer</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/EggTimer (audit perf serveur #12). Logique PURE, testée hors de Roblox.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX86"><Properties><string name="Name">EggTimer</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/EggTimer (audit perf serveur #12). Logique PURE, testée hors de Roblox.
 -- Compte à rebours affiché au-dessus d'un œuf posé dans une base : « 🥚 4m05  🛡 ». Avant : le serveur réécrivait le Text de CHAQUE œuf posé chaque
 -- seconde (jusqu'à 100 propriétés répliquées par seconde). Maintenant : le CLIENT calcule le texte à partir des attributs Ends et ShieldUntil de l'œuf
 -- (heure du serveur : workspace:GetServerTimeNow) ; le serveur n'écrit le Text qu'au changement d'état (serverKey) : nouvelle étiquette (pose,
@@ -32123,7 +32673,7 @@ function EggTimer.serverKey(ends, shieldUntil, now)
 end
 
 return EggTimer
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX86"><Properties><string name="Name">ArenaGate</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ArenaGate
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX87"><Properties><string name="Name">ArenaGate</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ArenaGate
 -- Retour Studio (refonte v3, « soucis au niveau de l'entrée de l'arène ») : géométrie PURE de l'entrée du colisée. Avant, l'ouverture des couronnes
 -- (gradins, mur) était celle du segment le plus proche de l'axe d'entrée : décalée de 8° (le mur mordait sur le chemin, joueur coincé), un poteau
 -- de panneau était planté au milieu du couloir et une arche Blender blanche massive (sans collision ni requête : la caméra passait au travers)
@@ -32338,7 +32888,7 @@ end
 
 return ArenaGate
 ]]></ProtectedString></Properties></Item></Item></Item>
-<Item class="ServerScriptService" referent="RBX109"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX89"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Main
+<Item class="ServerScriptService" referent="RBX110"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX90"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Main
 -- Logique serveur complète de Chipe-Œufs (le serveur décide de tout, le client ne fait qu'afficher).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -39903,7 +40453,7 @@ task.spawn(function()
 end)
 
 print("[Chipe-Œufs] serveur prêt")
-]]></ProtectedString></Properties></Item><Item class="Script" referent="RBX90"><Properties><string name="Name">DebugTaille</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/DebugTaille (lot taille 2, retour Studio « animaux trop gros »). DIAGNOSTIC STUDIO UNIQUEMENT : hors Studio
+]]></ProtectedString></Properties></Item><Item class="Script" referent="RBX91"><Properties><string name="Name">DebugTaille</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/DebugTaille (lot taille 2, retour Studio « animaux trop gros »). DIAGNOSTIC STUDIO UNIQUEMENT : hors Studio
 -- (RunService:IsStudio() faux), il s'arrête aussitôt. Pour les Config.SIZE_DIAG.maxLines (6) premiers pets suiveurs chargés (dossier
 -- Workspace > Followers), écrit UNE ligne dans la Sortie : « [Taille] <espèce> h=<hauteur> l=<largeur> ctx=<contexte> », d'après les attributs posés
 -- par Builder (WorldHeight / WorldSpan : boîte alignée sur le monde, en studs ; SizeCtx : contexte d'échelle de Config.petCeiling). Puis il se
@@ -39952,7 +40502,7 @@ end)
 for _, m in ipairs(folder:GetChildren()) do
 	pcall(report, m)
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX91"><Properties><string name="Name">Data</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Data
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX92"><Properties><string name="Name">Data</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Data
 -- Sauvegarde DataStore avec VERROU DE SESSION (un joueur ne peut pas être chargé sur 2 serveurs à la fois :
 -- empêche les pertes et duplications quand on change de serveur vite) + classement global.
 -- Les emplacements vides valent `false` (un tableau JSON ne supporte pas les trous).
@@ -41093,7 +41643,7 @@ function Data.pvpTop(season, count)
 end
 
 return Data
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX92"><Properties><string name="Name">Builder</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Builder
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX93"><Properties><string name="Name">Builder</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Builder
 -- Construit TOUT le visuel avec des Parts, matériaux et particules de base Roblox (aucun asset externe).
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
@@ -45030,7 +45580,7 @@ function Builder.clearSecurity(plot)
 end
 
 return Builder
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX93"><Properties><string name="Name">Rules</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Rules
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX94"><Properties><string name="Name">Rules</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Rules
 -- Règles de jeu PURES (aucun service Roblox) : tirages, revenus, durées, capacités.
 -- Config est injectée (Rules.new(Config)) pour que ces règles se testent hors de Roblox (Lune, voir tests/run.luau).
 local Rules = {}
@@ -45291,7 +45841,7 @@ function Rules.new(Config)
 end
 
 return Rules
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX94"><Properties><string name="Name">Diag</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Diag
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX95"><Properties><string name="Name">Diag</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Diag
 -- Classement pur des erreurs de services Roblox (testé hors Roblox). Aucune dépendance.
 local Diag = {}
 
@@ -45304,7 +45854,7 @@ function Diag.isStudioApiError(err)
 end
 
 return Diag
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX95"><Properties><string name="Name">HenQuest</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HenQuest
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX96"><Properties><string name="Name">HenQuest</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HenQuest
 -- REFONTE lot 6 : énigme de la Mère Poule côté SERVEUR (étapes guidées : plumes, runes, berceuse). Toutes les règles sont dans ReplicatedStorage/Riddle (pur,
 -- testé) ; ici : l'état par joueur, les prompts, les 4 plumes du jour, la récompense, l'effet collectif et le journal.
 -- Principe : le client n'envoie que des INTENTIONS (« Parler », « Ramasser », toucher une pierre, 4 boutons du dialogue) ; chaque distance, chaque étape,
@@ -45840,7 +46390,7 @@ function HenQuest.new(ctx)
 end
 
 return HenQuest
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX96"><Properties><string name="Name">Scenery</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Scenery
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX97"><Properties><string name="Name">Scenery</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Scenery
 -- Décor de la carte (REFONTE lot 2 : carte 700 x 500, géométrie de MapGeo) : place du marché, territoires, chemins, eau, château, arène, relief,
 -- secrets. Tout en Parts de base ; les outils de construction de Builder sont injectés (h.part, h.ball, h.tree, h.torch, h.sign). Chaque fonction
 -- retourne le nombre de Parts créées (budget mobile).
@@ -47039,7 +47589,7 @@ function Scenery.secrets(h, parent, cfg, G)
 end
 
 return Scenery
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX97"><Properties><string name="Name">Kiosk</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Kiosk
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX98"><Properties><string name="Name">Kiosk</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Kiosk
 -- LOT 8B-kiosque : KIOSQUE CENTRAL de la place (comptoir face à la halle). Modèle Blender hub.kiosk (id 90238570290603) avec REPLI PROCEDURAL obligatoire :
 -- si le chargement échoue (Assets désactivé, délai, modèle vide, trop lourd, mal dimensionné), un kiosque en Parts de base est construit à la place, avec les
 -- mêmes noms de panneaux, donc les mêmes prompts. 4 interactions par ProximityPrompt (étiquetés « KioskPrompt », attribut KioskAction) :
@@ -47738,7 +48288,7 @@ function Kiosk.handle(player, action, ctx)
 end
 
 return Kiosk
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX98"><Properties><string name="Name">Textures</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Textures (serveur seulement)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX99"><Properties><string name="Name">Textures</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Textures (serveur seulement)
 -- Lot « modèles texturés » (pipeline DA « Stylized Semi-Realistic ») : textures des pièces Blender nommées `Nom__RRGGBB__cle`.
 --   cle    = nom du PNG tuilable (tuile, pierre, crepi, bois, herbe, terre, metal, tissu, coquille, rocher, ecorce, feuille) ou oeuf_rN (œufs) ;
 --   RRGGBB = teinte (Color, posée par Assets.colorize) ; les UV sont déjà en studs (une tuile = TILE[cle] studs) : rien n'est re-tuilé ici.
@@ -48065,7 +48615,7 @@ function Textures.new(Config, deps)
 end
 
 return Textures
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX99"><Properties><string name="Name">HubShop</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HubShop (serveur seulement)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX100"><Properties><string name="Name">HubShop</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HubShop (serveur seulement)
 -- Lot « modèles texturés », ÉTAPE 3 : boutique d'œufs de la halle (egg_shop + présentoirs egg_display par rareté + panneaux price_sign + caisses
 -- egg_crate) et 3 étals de la place (stall_E65050, stall_5AAAF0, stall_FFBE3C). Les modèles REMPLACENT la planche `EggCounter` et les étals
 -- procéduraux de Scenery (détruits seulement quand le modèle est posé : sans modèle, le procédural reste). Le tapis central et la boule de cristal
@@ -48460,7 +49010,7 @@ function HubShop.build(world, Config, deps)
 end
 
 return HubShop
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX100"><Properties><string name="Name">Sellers</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Sellers
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX101"><Properties><string name="Name">Sellers</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Sellers
 -- LOT 16 : 8 VENDEURS PNJ du hub, un par catégorie de la boutique du kiosque. Modèle Blender par vendeur (SellersData.VENDORS[i].asset) avec REPLI
 -- PROCEDURAL obligatoire (étal simple + silhouette + enseigne), mêmes noms de pièces (Etiquette, Lueur), donc mêmes prompts. Ils ne bougent pas, n'interpellent
 -- jamais. Chaque vendeur porte une étiquette flottante (BillboardGui, 60 studs) et un ProximityPrompt « Parler » qui ouvre la boutique du kiosque sur son onglet.
@@ -48994,7 +49544,7 @@ function Sellers.handle(player, action, ctx)
 end
 
 return Sellers
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX101"><Properties><string name="Name">Activities</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Activities
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX102"><Properties><string name="Name">Activities</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Activities
 -- LOT 23 : ACTIVITÉS SECONDAIRES ET ÉVÉNEMENTS, partie serveur. Le serveur décide de TOUT : cartes au trésor (remise, zone, indice, fouille), PV du boss, dégâts, couveuse,
 -- plafonds du jour, récompenses (contenu fixe, calculé ici et affiché tel quel par le client). Règles pures : Shared/ActivitiesRules ; données :
 -- Shared/ActivitiesData. Branché dans Main.server.lua par UN bloc court (« -- >>> ACTIVITES (lot 23) ») qui passe les fonctions de Main dans `ctx`.
@@ -49848,7 +50398,7 @@ function Activities.start(ctx)
 end
 
 return Activities
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX102"><Properties><string name="Name">PvpLive</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/PvpLive
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX103"><Properties><string name="Name">PvpLive</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/PvpLive
 -- LOT 14 : transport du classé en direct. Toutes les décisions sont dans ReplicatedStorage/Shared/Ranked (pur) ; ce module ne fait que
 -- les appliquer avec un RUNTIME INJECTÉ (tests : faux runtime de tests/lot14.luau ; jeu : PvpLive.robloxRuntime, MemoryStore + TeleportService).
 -- Aucun yield ici en dehors des appels au runtime ; chaque appel réseau est dans un pcall (une panne MemoryStore = un tour sans effet,
@@ -50544,7 +51094,7 @@ function PvpLive.robloxRuntime(Config, hooks)
 end
 
 return PvpLive
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX103"><Properties><string name="Name">Decor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Decor
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX104"><Properties><string name="Name">Decor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Decor
 -- Lot 8B-décor : pose des modèles Blender de DÉCOR DE CARTE (lots 15, 16, 17) avec repli procédural. Données : ReplicatedStorage/Shared/DecorData.
 --   Decor.plan(G, config, data, deps)          : plan PUR (aucun Instance) : positions, rotations, empreintes ; déterministe ; testé hors de Roblox.
 --   Decor.build(parent, G, config, deps)       : charge les modèles manquants (Assets.loadMany : lots parallèles, délai, un nouvel essai), pose chaque exemplaire
@@ -51877,7 +52427,7 @@ function Decor.refresh(handle)
 end
 
 return Decor
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX104"><Properties><string name="Name">HouseDecor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HouseDecor   (lot 8B-meubles, NON INTÉGRÉ : voir roblox/HOUSEDECOR_INTEGRATION_NOTES.md)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX105"><Properties><string name="Name">HouseDecor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HouseDecor   (lot 8B-meubles, NON INTÉGRÉ : voir roblox/HOUSEDECOR_INTEGRATION_NOTES.md)
 -- Place le décor intérieur d'une maison selon son niveau (données : ReplicatedStorage/Shared/HouseDecorData).
 --   HouseDecor.apply(houseModel, level, config) -> rapport { placed, kept, removed, loaded, fallback, parts }
 --   * idempotent : rappeler apply avec le même niveau ne crée rien ; monter de niveau ajoute seulement le nouveau décor ;
@@ -52206,7 +52756,7 @@ function HouseDecor.clear(houseModel)
 end
 
 return HouseDecor
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX105"><Properties><string name="Name">TradeSys</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/TradeSys   (lot 21 : échanges entre joueurs, Jeu 3 / Chipe-Œufs)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX106"><Properties><string name="Name">TradeSys</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/TradeSys   (lot 21 : échanges entre joueurs, Jeu 3 / Chipe-Œufs)
 -- Partie SERVEUR des échanges : demandes, fenêtre à deux côtés, confirmations, transaction, journal d'audit. Les règles pures sont dans Shared/Trade (testées).
 -- Tout passe par UNE action client (« trade », table { op = ... }) que Main enregistre ; le serveur répond sur le RemoteEvent « Trade » (serveur -> client).
 -- Le client n'envoie que des intentions : userId visé, liste d'emplacements, pièces, version vue. Tout est revalidé ici (anti-rafale par joueur compris).
@@ -52727,7 +53277,7 @@ function TradeSys.new(deps)
 end
 
 return TradeSys
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX106"><Properties><string name="Name">Protections</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Protections (LOT 22 : protections de base achetables, en pièces et en Robux, quantités limitées)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX107"><Properties><string name="Name">Protections</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Protections (LOT 22 : protections de base achetables, en pièces et en Robux, quantités limitées)
 -- Règles pures : Shared/Defense ; données : Config.PROTECTIONS ; Main n'a qu'un bloc délimité « PROTECTIONS (lot 22) » (require, init, actions, livraison des reçus).
 -- Ce module :
 --   * valide CHAQUE achat (pièces : protBuy ; Robux : protRobux -> invite, puis livraison par ProcessReceipt via Protections.grant) et chaque entretien (protRepair) ;
@@ -53182,7 +53732,7 @@ function Protections.init(deps)
 end
 
 return Protections
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX107"><Properties><string name="Name">AntiTeleport</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/AntiTeleport
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX108"><Properties><string name="Name">AntiTeleport</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/AntiTeleport
 -- Règles PURES du contrôle de déplacement (aucun service Roblox) : appelées par fastTick (Main.server.lua, 4 fois par seconde) et testées par
 -- tests/antitp.luau. Le serveur compare la position du joueur à celle du tick précédent :
 --   - écart horizontal ou MONTÉE au-delà de la limite (vitesse autorisée x dt, avec marge) = anomalie ; trois anomalies rapprochées = recalage ;
@@ -53248,7 +53798,7 @@ function M.nextRoom(maxRoom, r)
 end
 
 return M
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX108"><Properties><string name="Name">Telemetry</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Telemetry
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX109"><Properties><string name="Name">Telemetry</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Telemetry
 -- LOT 9 : 12 métriques de rythme envoyées à AnalyticsService (Creator Hub > Analytics), SANS donnée personnelle (aucun nom, aucun identifiant
 -- en champ : AnalyticsService rattache lui-même l'événement au joueur). Tout appel est sous pcall ; service indisponible (Studio, panne) = rien.
 -- Débit : au plus 1 événement par seconde et par joueur (file de 16 par joueur, la plus ancienne jetée au-delà), vidée par Telemetry.step.
@@ -53474,7 +54024,7 @@ end
 
 return Telemetry
 ]]></ProtectedString></Properties></Item></Item>
-<Item class="StarterPlayer" referent="RBX138"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX137"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX110"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Client
+<Item class="StarterPlayer" referent="RBX140"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX139"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX111"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Client
 -- Interface 100 % générée par code (aucune image à importer).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -53611,6 +54161,9 @@ L15.PetRank = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Pet
 L15.Agenda = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Agenda"))
 L15.Rewards = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Rewards"))
 L15.SeasonData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SeasonData"))
+-- Retour Studio (« calendrier pas visuel ») : modèle pur de l'écran (CalendarView) et son rendu (CalendarUi). Rangés dans L15 (limite de 200 variables locales).
+L15.CalendarView = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CalendarView"))
+L15.CalendarUi = require(script.Parent:WaitForChild("CalendarUi"))
 local fmt = Config.fmt
 
 local COL = L10.UiStyle.palette(Color3) -- graphismes 6 : palette commune (ReplicatedStorage/UiStyle, contraste texte / fond >= 4,5:1 vérifié par test)
@@ -54591,12 +55144,24 @@ function L15.renderHub()
 		pressFx(b)
 		L10.iconImage(text(b, { Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 4), Text = h.icon, TextSize = 24 }), h.iconKey)
 		text(b, { Size = UDim2.new(1, -8, 0, 20), Position = UDim2.fromOffset(4, 38), Text = h.word, TextSize = L10.UiStyle.TEXT.button })
-		local ready = h.key == "bonus" and state and (state.dailyReady or (type(state.cal) == "table" and state.cal.canToday == true) or (L15.claimable ~= nil and L15.claimable(state)))
+		-- pastille « récompense à prendre » : Bonus (série, quêtes bonus / semaine), Calendrier (jour à réclamer) ; chaque tuile la sienne
+		local ready = state and ((h.key == "bonus" and (state.dailyReady or (L15.claimable ~= nil and L15.claimable(state)))) or (h.key == "cal" and type(state.cal) == "table" and state.cal.canToday == true))
 		if ready then
-			corner(make("Frame", { Size = UDim2.fromOffset(14, 14), Position = UDim2.new(1, -18, 0, 4), BackgroundColor3 = COL.red, ZIndex = 5 }, b), 7)
+			corner(make("Frame", { Name = "Dot", Size = UDim2.fromOffset(14, 14), Position = UDim2.new(1, -18, 0, 4), BackgroundColor3 = COL.red, ZIndex = 5 }, b), 7)
 		end
 		b.Activated:Connect(function()
-			openPanel(h.key)
+			if h.panel then -- tuile raccourci (Calendrier) : le panneau Bonus s'ouvre directement sur son onglet
+				openPanel(h.panel)
+				if panel and panel.name == h.panel then
+					panel.tab = h.tab
+					if h.tab == "cal" then
+						playSound("calendar_open")
+					end
+					render()
+				end
+			else
+				openPanel(h.key)
+			end
 		end)
 	end
 end
@@ -55355,127 +55920,76 @@ function render()
 			end
 		end
 	elseif panel.name == "bonus" and panel.tab == "cal" then
-		-- Refonte v3 : calendrier TRÈS VISUEL (Agenda.week, pur) : jauge de série, 7 cases (une semaine, celle du jour par défaut ; ◀ ▶ pour les autres),
-		-- jour courant en surbrillance, chaque case = icône + nombre court ; un seul gros bouton « Récupérer ». Tout est décidé par le serveur (calClaim).
+		-- Retour Studio (« pas du tout visuel ») : écran VISUEL construit par CalendarUi à partir du modèle pur CalendarView (œufs dessinés ou PNG, pets possibles,
+		-- silhouettes des espèces non découvertes, état de chaque case, grand prix à 3 / 7 jours, espèces d'événement). Toute réclamation : action serveur calClaim.
 		local cal, CC = state.cal, Config.CALENDAR
 		if type(cal) ~= "table" then
-			addNote("📅 Chargement…")
+			addNote("Chargement du calendrier…")
 		else
-			local wk = L15.Agenda.week(Config, cal, panel.week)
 			if not cal.eligible then
-				addNote(cal.reason == "age" and ("🔒 Compte de " .. CC.minAccountAgeDays .. " jour minimum") or ("🔒 Encore " .. (cal.playLeft or CC.minPlayMinutes) .. " min de jeu"))
+				addNote(cal.reason == "age" and ("Calendrier : compte Roblox de " .. CC.minAccountAgeDays .. " jour minimum.") or ("Calendrier : encore " .. (cal.playLeft or CC.minPlayMinutes) .. " min de jeu pour le débloquer."))
 			end
-			-- jauge de série (7 jours = pleine) et avancement du cycle
-			local barF = make("Frame", { Size = UDim2.new(1, -8, 0, 44), BackgroundColor3 = COL.bg }, scroll)
-			corner(barF, L10.UiStyle.RADIUS.card)
-			text(barF, { Position = UDim2.fromOffset(10, 0), Size = UDim2.new(0.5, -10, 0, 26), TextXAlignment = Enum.TextXAlignment.Left, TextSize = L10.UiStyle.TEXT.heading, TextColor3 = COL.yellow, Text = "🔥 " .. wk.streak })
-			text(barF, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 0), Size = UDim2.new(0.5, -10, 0, 26), TextXAlignment = Enum.TextXAlignment.Right, TextSize = L10.UiStyle.TEXT.body, TextColor3 = COL.muted, Text = "📅 " .. wk.idx .. "/" .. wk.total })
-			local barBg = make("Frame", { Position = UDim2.fromOffset(10, 28), Size = UDim2.new(1, -20, 0, 9), BackgroundColor3 = COL.panel }, barF)
-			corner(barBg, 5)
-			corner(make("Frame", { Name = "StreakFill", Size = UDim2.fromScale(math.max(0.02, wk.streakFrac), 1), BackgroundColor3 = COL.green }, barBg), 5)
-			-- navigation de semaine (44 px) : ◀ Semaine N/5 ▶
-			local nav = make("Frame", { Size = UDim2.new(1, -8, 0, 44), BackgroundTransparency = 1 }, scroll)
-			local function weekBtn(label, x, anchor, delta)
-				local on = (wk.week + delta) >= 1 and (wk.week + delta) <= wk.weeks
-				local b = make("TextButton", { AnchorPoint = Vector2.new(anchor, 0), Position = UDim2.new(x, 0, 0, 0), Size = UDim2.fromOffset(44, 44), Selectable = true, Text = label, Font = FONT, TextSize = 18, BackgroundColor3 = on and COL.panel or COL.dis, TextColor3 = on and COL.text or COL.disText, AutoButtonColor = on }, nav)
-				corner(b, L10.UiStyle.RADIUS.button)
-				if on then
-					pressFx(b)
-					b.Activated:Connect(function()
-						panel.week, panel.sel = wk.week + delta, nil
-						render()
+			local now = workspace:GetServerTimeNow()
+			local modelKey = function(i)
+				return L10.IconKeys.species(Config.BESTIARY, i)
+			end
+			local model = L15.CalendarView.model(Config, cal, { Agenda = L15.Agenda, Rewards = L15.Rewards, Calendar = Calendar, now = now, week = panel.week, sel = panel.sel, dex = state.dex, income = player:GetAttribute("Income") or 0, fmt = fmt, modelKey = modelKey })
+			local events = L15.CalendarView.events(Config, { Rewards = L15.Rewards, SeasonData = L15.SeasonData, Agenda = L15.Agenda, now = now, dex = state.dex, modelKey = modelKey })
+			local drawn = model and L15.CalendarUi.render({
+				parent = scroll, make = make, corner = corner, text = text, pressFx = pressFx, COL = COL, FONT = FONT, iconUrl = L10.iconUrl,
+				tierColor = function(t)
+					return (Config.TIERS[t] or Config.TIERS[1]).color
+				end,
+				pulse = function(s) -- contour de la case du jour qui « respire » ; tween annulé quand le rendu suivant détruit la case (aucune fuite)
+					local tw = TweenService:Create(s, TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.6 })
+					tw:Play()
+					s.Destroying:Connect(function()
+						tw:Cancel()
 					end)
-				end
-			end
-			weekBtn("◀", 0, 0, -1)
-			weekBtn("▶", 1, 1, 1)
-			text(nav, { Position = UDim2.fromOffset(52, 0), Size = UDim2.new(1, -104, 1, 0), TextSize = L10.UiStyle.TEXT.heading, Text = "Semaine " .. wk.week .. "/" .. wk.weeks })
-			-- les 7 cases
-			local grid = make("Frame", { Name = "CalWeek", Size = UDim2.new(1, -8, 0, 84), BackgroundTransparency = 1 }, scroll)
-			make("UIGridLayout", { CellSize = UDim2.new(1 / L15.Agenda.WEEK, -5, 0, 84), CellPadding = UDim2.fromOffset(5, 0), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
-			local legTier = Config.TIERS[CC.rewards[CC.legendaryDay].egg]
-			for _, day in ipairs(wk.days) do
-				local rw = CC.rewards[day.d]
-				local st = day.st
-				local col = st == "c" and COL.dis or (st == "t" and COL.green or (st == "m" and Color3.fromRGB(120, 60, 60) or COL.panel))
-				local b = make("TextButton", { Name = "CalDay", LayoutOrder = day.d, Selectable = true, BackgroundColor3 = col, Text = "", AutoButtonColor = true }, grid)
-				corner(b, L10.UiStyle.RADIUS.button)
-				pressFx(b)
-				local dark = st == "t"
-				text(b, { Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 16), TextSize = L10.UiStyle.TEXT.small, Text = "J" .. day.d, TextColor3 = dark and COL.dark or COL.muted })
-				local url = L10.iconUrl(L10.calIcon(rw))
-				if st == "c" then
-					text(b, { Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 36), TextSize = 24, Text = "✅" })
-				elseif url then
-					make("ImageLabel", { BackgroundTransparency = 1, Image = url, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 18), Size = UDim2.fromOffset(36, 36), ScaleType = Enum.ScaleType.Fit }, b)
-				else
-					local emo = rw.draw and "🎲" or (rw.egg and "🥚" or (rw.cosm and CC.cosmetics[rw.cosm].emoji or (rw.title and "🏷" or ((rw.plumes and "🪶") or (rw.tokens and "⚔️") or (rw.scrolls and "📜") or "🪙"))))
-					text(b, { Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 36), TextSize = 24, Text = emo })
-				end
-				L10.fit(text(b, { Position = UDim2.fromOffset(2, 58), Size = UDim2.new(1, -4, 0, 20), TextSize = L10.UiStyle.TEXT.body, Text = day.short, TextColor3 = dark and COL.dark or COL.text }), L10.UiStyle.TEXT.body, 8)
-				if day.legendary then
-					make("UIStroke", { Color = legTier.color, Thickness = 3 }, b)
-				elseif day.today then
-					make("UIStroke", { Color = COL.yellow, Thickness = 3 }, b)
-				elseif panel.sel == day.d then
-					make("UIStroke", { Color = COL.text, Thickness = 2 }, b)
-				end
-				b.Activated:Connect(function()
-					panel.sel = day.d
-					if st == "t" then
-						RAction:FireServer("calClaim", { day = day.d, how = "today" }) -- toucher la case du jour la réclame (le serveur valide)
-					end
+				end,
+				onClaim = function(day)
+					RAction:FireServer("calClaim", { day = day, how = "today" }) -- le serveur valide (jour UTC, éligibilité, plafonds, place pour l'œuf)
+				end,
+				onSelect = function(day)
+					panel.sel = day
 					render()
-				end)
-			end
-			-- un seul bouton « Récupérer », dès qu'un jour est à réclamer
-			local todayIdx = string.find(cal.states, "t", 1, true)
-			if todayIdx and cal.eligible then
-				local claim = make("TextButton", { Name = "CalClaim", Size = UDim2.new(1, -8, 0, 56), Selectable = true, BackgroundColor3 = COL.green, Text = "🎁 Récupérer", Font = L10.UiStyle.font(Enum, "title"), TextSize = L10.UiStyle.TEXT.title, TextColor3 = COL.dark, AutoButtonColor = true }, scroll)
-				corner(claim, L10.UiStyle.RADIUS.card)
-				pressFx(claim)
-				claim.Activated:Connect(function()
-					RAction:FireServer("calClaim", { day = todayIdx, how = "today" })
-				end)
-			end
-			-- détail de la carte choisie (par défaut : le jour à réclamer, sinon le jour en cours)
-			local sel = panel.sel or cal.idx
-			sel = math.min(CC.days, math.max(1, sel))
-			local sst = string.sub(cal.states, sel, sel)
-			local random = CC.rewards[sel].draw == true
-			addRow({
-				icon = sst == "c" and "✅" or (sst == "m" and "⏳" or (sst == "t" and "🎁" or "🔜")), title = "Jour " .. sel .. (sst == "t" and " : aujourd'hui" or (sst == "m" and " : manqué" or (sst == "c" and " : réclamé" or ""))),
-				desc = Calendar.rewardText(Config, sel), btn = sst == "t" and "Réclamer" or nil, btnColor = COL.green,
-				onClick = sst == "t" and function()
-					RAction:FireServer("calClaim", { day = sel, how = "today" })
-				end or nil,
-			})
+				end,
+				onWeek = function(w)
+					panel.week, panel.sel = w, nil
+					render()
+				end,
+			}, model, events) or nil
+			L15.calCountdown = drawn and drawn.countdown or nil
+			-- rattrapage d'un jour manqué (jour choisi) : grâce, 3 missions, jeton payant (jamais pour un tirage)
+			local sel = model and model.detail and model.detail.d or cal.idx or 1
+			local sst = type(cal.states) == "string" and string.sub(cal.states, sel, sel) or "f"
+			local random = CC.rewards[sel] and CC.rewards[sel].draw == true
 			if sst == "m" then
 				local grace, qc, catch = cal.grace or 0, cal.qc or 0, cal.catch or 0
-				addRow({ icon = "🛡", title = "Jour de grâce (" .. grace .. " disponible)", desc = "Gratuit : 1 jour manqué pardonné toutes les " .. CC.graceEvery .. " jours.", btn = grace > 0 and "Rattraper" or "Aucun", btnColor = grace > 0 and COL.green or COL.dis,
+				addRow({ icon = "", iconKey = "ui_bouclier", title = "Jour de grâce (" .. grace .. " disponible)", desc = "Gratuit : 1 jour manqué pardonné toutes les " .. CC.graceEvery .. " jours.", btn = grace > 0 and "Rattraper" or "Aucun", btnColor = grace > 0 and COL.green or COL.dis,
 					onClick = grace > 0 and function()
 						RAction:FireServer("calClaim", { day = sel, how = "grace" })
 					end or nil })
-				addRow({ icon = "🎯", title = "3 missions (" .. math.min(qc, CC.catchupQuests) .. "/" .. CC.catchupQuests .. ")", desc = "Réclame " .. CC.catchupQuests .. " missions du jour : elles paient ce rattrapage.", btn = qc >= CC.catchupQuests and "Rattraper" or "…", btnColor = qc >= CC.catchupQuests and COL.green or COL.dis,
+				addRow({ icon = "", iconKey = "r_parchemin_xp", title = "3 missions (" .. math.min(qc, CC.catchupQuests) .. "/" .. CC.catchupQuests .. ")", desc = "Réclame " .. CC.catchupQuests .. " missions du jour : elles paient ce rattrapage.", btn = qc >= CC.catchupQuests and "Rattraper" or "…", btnColor = qc >= CC.catchupQuests and COL.green or COL.dis,
 					onClick = qc >= CC.catchupQuests and function()
 						RAction:FireServer("calClaim", { day = sel, how = "quest" })
 					end or nil })
 				local def = Config.PRODUCTS.CalendarCatchup
 				if random then -- lot 18 : aucun hasard payant, pour tous les comptes
-					addNote("🎁 Ce jour contient un tirage gratuit : il se rattrape avec le jour de grâce ou 3 missions, jamais avec un achat.")
+					addNote("Ce jour contient un tirage gratuit : il se rattrape avec le jour de grâce ou 3 missions, jamais avec un achat.")
 				elseif catch > 0 then
-					addRow({ icon = "📅", title = "Rattrapage (" .. catch .. ")", desc = "Utilise un rattrapage déjà acheté.", btn = "Utiliser", btnColor = COL.green, onClick = function()
+					addRow({ icon = "", iconKey = "r_calendrier", title = "Rattrapage (" .. catch .. ")", desc = "Utilise un rattrapage déjà acheté.", btn = "Utiliser", btnColor = COL.green, onClick = function()
 						RAction:FireServer("calClaim", { day = sel, how = "paid" })
 					end })
 				elseif def and Config.purchasable(def) then
-					addRow({ icon = def.emoji, title = def.name .. " : " .. def.robux .. " R$", desc = def.desc, btn = "Acheter", btnColor = COL.green, onClick = function()
+					addRow({ icon = "", iconKey = "r_calendrier", title = def.name .. " : " .. def.robux .. " R$", desc = def.desc, btn = "Acheter", btnColor = COL.green, onClick = function()
 						RAction:FireServer("shopBuy", "CalendarCatchup") -- lot 16 : le serveur vérifie avant l'invite
 					end })
 				else
-					addRow({ icon = "📅", title = "Rattrapage payant", desc = "Bientôt disponible.", btn = "Bientôt", btnColor = COL.dis })
+					addRow({ icon = "", iconKey = "r_calendrier", title = "Rattrapage payant", desc = "Bientôt disponible.", btn = "Bientôt", btnColor = COL.dis })
 				end
 			end
-			text(scroll, { Name = "CalBag", Size = UDim2.new(1, -8, 0, 28), TextSize = L10.UiStyle.TEXT.rowTitle, TextColor3 = COL.muted, Text = "📜 " .. (cal.scrolls or 0) .. "    🪶 " .. (cal.plumes or 0) .. "    ⚔️ " .. (cal.ftokens or 0) })
+			text(scroll, { Name = "CalBag", Size = UDim2.new(1, -8, 0, 28), TextSize = L10.UiStyle.TEXT.rowTitle, TextColor3 = COL.muted, Text = "Parchemins " .. (cal.scrolls or 0) .. " · Plumes " .. (cal.plumes or 0) .. " · Jetons " .. (cal.ftokens or 0) })
 		end
 	elseif panel.name == "bonus" then
 		if L15.renderBonus then
@@ -56941,6 +57455,9 @@ task.spawn(function()
 				tryOffer("milestone")
 			end
 			lastMilestone = ms
+			if L15.calCountdown and L15.calCountdown.Parent and panel and panel.name == "bonus" and panel.tab == "cal" then -- calendrier : compte à rebours vivant (heure du serveur)
+				L15.calCountdown.Text = "Nouveau jour dans " .. L15.Agenda.countdown(L15.CalendarView.secondsToNextDay(workspace:GetServerTimeNow()))
+			end
 			L15.agendaT = (L15.agendaT or 0) + 0.5
 			if L15.agendaT >= 20 then -- agenda ouvert : les comptes à rebours sont recalculés toutes les 20 s
 				L15.agendaT = 0
@@ -57751,7 +58268,7 @@ do
 		end
 	end)
 end
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX111"><Properties><string name="Name">Animations</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Animations
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX112"><Properties><string name="Name">Animations</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Animations
 -- Animations locales (aucun coût réseau). Chaque animation est activable dans Config.Animations et exécutée par Easing.guard :
 -- sous pcall, et désactivée pour la session si elle lève une erreur. Les valeurs (courbes, phases, confettis) viennent du module
 -- pur Easing, testé hors de Roblox. Aucune animation n'est nécessaire au gameplay.
@@ -58487,7 +59004,7 @@ task.spawn(function()
 		end)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX112"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Cinematics
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX113"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Cinematics
 -- Cinématiques courtes, aux moments clés seulement : intro (la ferme, Mère Poule, les œufs, le but) et mini tutoriel au premier lancement,
 -- première zone débloquée, premier pet rare. Toutes skippables (bouton, Entrée, manette B), réglables dans Config.Cinematics, exécutées
 -- sous pcall (Easing.guard), et JAMAIS bloquantes : le joueur garde le contrôle de son personnage, le jeu continue, la caméra est
@@ -59437,7 +59954,7 @@ replay.Event:Connect(function(kind)
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX113"><Properties><string name="Name">Ambience</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/Ambience
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX114"><Properties><string name="Name">Ambience</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/Ambience
 -- Ambiance propre à chaque zone : en entrant dans un domaine (ou en revenant à l'arène), l'éclairage, l'atmosphère et la teinte de l'image
 -- glissent doucement vers les réglages de Config.LIGHTING (zone de lumière : Config.lightingZoneAt ; modification locale : n'affecte que ce joueur). Coupable avec
 -- Config.Animations.zoneAmbience. Une erreur désactive l'ambiance pour la session sans gêner le jeu.
@@ -59610,7 +60127,7 @@ task.spawn(function()
 		task.wait(0.5)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX114"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Culling
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX115"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Culling
 -- Masque les zones (territoires) éloignées du joueur : au-delà de Config.Culling.cullAt studs du bord d'une zone, ses Parts passent en transparence locale totale
 -- (LocalTransparencyModifier = 1) et ses lumières, particules, faisceaux, feux et étiquettes allumés sont coupés (retenus dans Culling.held) ; en dessous de showAt,
 -- seuls ceux-là sont rallumés (un effet éteint par le jeu ou par LightLod reste éteint). Rien n'est détruit ni
@@ -59700,7 +60217,7 @@ task.spawn(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX115"><Properties><string name="Name">LightLod</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/LightLod
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX116"><Properties><string name="Name">LightLod</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/LightLod
 -- Niveau de détail des effets (lot graphismes, budget mobile) : au plus Config.GRAPHICS.perf.maxPointLights PointLight de la carte sont allumées (les plus proches de la
 -- caméra, à moins de lightRange studs, choix de Graphics.selectLights) ; les émetteurs de particules, faisceaux, feux, fumées et étincelles au-delà de fxCullAt studs sont
 -- coupés et rallumés sous fxShowAt (hystérésis de Culling.decide). Rien n'est détruit ni déplacé ; seules les propriétés Enabled changent, et SEULEMENT pour les objets que ce
@@ -59846,7 +60363,7 @@ task.spawn(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX116"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection).
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX117"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection).
 -- Applique ReplicatedStorage/EggAura (pur, testé) : chaque œuf taggé « EggAura » par Builder.egg (tapis, portés, posés, nids) reçoit, s'il est parmi les plus
 -- proches de la caméra, un halo néon de la couleur de sa rareté (pulsation lente) ; un œuf protégé (attribut ShieldUntil dans le futur : bouclier de base ;
 -- attribut Guarded : nid surveillé par un gardien) reçoit en plus une bulle translucide. AUCUNE PointLight (budget de LightLod : <= 4 allumées).
@@ -60044,7 +60561,7 @@ conn = RunService.RenderStepped:Connect(function()
 		folder:Destroy()
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX117"><Properties><string name="Name">EnvAnim</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EnvAnim (lot 25 : environnement vivant ; P3-6 eau vivante, P3-8 animations d'environnement).
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX118"><Properties><string name="Name">EnvAnim</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EnvAnim (lot 25 : environnement vivant ; P3-6 eau vivante, P3-8 animations d'environnement).
 -- Hôte Roblox de ReplicatedStorage/EnvAnim (pur, testé) : lit et écrit les objets réels, rien d'autre. CLIENT seulement, rien n'est répliqué.
 --   * Décor : CFrame d'objets EXISTANTS (herbe GfxTuft, fleurs, feuillage Leaves, drapeaux, auvents, paille), rotation autour d'un pivot ;
 --     CFrame d'origine remise EXACTEMENT hors rayon, en pause (attribut EnvAnimOff sur workspace) et à l'arrêt. Aucune Part de carte ajoutée.
@@ -60503,7 +61020,7 @@ conn = RunService.Heartbeat:Connect(function(dt)
 		shutdown(err)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX118"><Properties><string name="Name">Tooltips</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Tooltips   (lot 24, G_SUIVI_DEMANDES P4-5)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX119"><Properties><string name="Name">Tooltips</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Tooltips   (lot 24, G_SUIVI_DEMANDES P4-5)
 -- INFOBULLES courtes et non intrusives : survol de la souris (après TooltipsData.HOVER_DELAY), APPUI LONG au toucher (TooltipsData.LONG_PRESS, l'action
 -- du bouton n'est alors pas déclenchée au relâchement) et sélection à la MANETTE. Explications : vendre, agrandir, protéger, ouvrir, combattre, et les
 -- boutons fixes du HUD (Nav_*). Règles et textes : module pur TooltipsData (testé hors de Roblox) ; icônes PNG publiées par le serveur (dossier Icons),
@@ -60733,7 +61250,7 @@ player:GetAttributeChangedSignal("CineActive"):Connect(function()
 		hide(nil)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX119"><Properties><string name="Name">PetGaze</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetGaze   (lot 26, G_SUIVI_DEMANDES P3-5 : les pets regardent le joueur proche)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX120"><Properties><string name="Name">PetGaze</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetGaze   (lot 26, G_SUIVI_DEMANDES P3-5 : les pets regardent le joueur proche)
 -- Hôte Roblox de ReplicatedStorage/PetGaze (pur, testé) : UNE seule boucle à Config.PET_GAZE.hz (<= 10 Hz) qui choisit les pets qui regardent le joueur
 -- local (pets de la base, balise Bob ; suiveurs À L'ARRÊT, balise Follower) dans un rayon de ~25 studs, les plus proches d'abord, au plus 12 (6 sur
 -- mobile ou qualité basse), et pose sur eux l'attribut LOCAL « GazeAt » (position du joueur). Le lacet lissé est appliqué par les boucles qui déplacent
@@ -60825,7 +61342,7 @@ task.spawn(function()
 		task.wait(director.cfg.dt)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX120"><Properties><string name="Name">ProtectionsUi</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/ProtectionsUi (LOT 22 : boutique des protections de la base)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX121"><Properties><string name="Name">ProtectionsUi</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/ProtectionsUi (LOT 22 : boutique des protections de la base)
 -- Ouverture : menu de la base (ligne « Protections de la base » de Client.client.lua, via l'événement local ReplicatedStorage.OpenProtections) ou invite locale
 -- « Protections » sur le comptoir de sécurité du marché (tag ProtShop ; REFONTE V3, le panneau de la base n'est plus qu'un état). AFFICHAGE SEULEMENT : l'état vient des attributs du joueur publiés
 -- par le serveur (Defense.view) ; chaque bouton envoie une intention (protBuy, protRobux, protRepair) que le serveur revalide entièrement.
@@ -61204,7 +61721,7 @@ for _, p in ipairs(CollectionService:GetTagged("ProtShop")) do
 	watchSign(p)
 end
 CollectionService:GetInstanceAddedSignal("ProtShop"):Connect(watchSign)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX121"><Properties><string name="Name">ArenaEntry</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/ArenaEntry
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX122"><Properties><string name="Name">ArenaEntry</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/ArenaEntry
 -- Retour Studio (refonte v3, « soucis au niveau de l'entrée de l'arène ») : le colisée Blender est posé sans collision ni requête (Assets.place) :
 -- la caméra de Roblox ne s'y accroche donc pas et pouvait se retrouver DANS ses murs (écran rempli de blanc). Ici, côté client seulement :
 --   * quand la caméra est dans l'entrée ou dans l'épaisseur des murs (Shared/ArenaGate.cameraFade, pur et testé), le colisée est estompé
@@ -61290,7 +61807,7 @@ if A then
 		end
 	end)
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX122"><Properties><string name="Name">RevealFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/RevealFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX123"><Properties><string name="Name">RevealFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/RevealFx
 -- Effet de révélation d'un œuf, 100 % dessiné par le code (Frames, UIGradient, UIStroke, UICorner, TweenService) : étoile lumineuse centrale
 -- colorée selon la rareté, halo, rayons qui tournent, anneaux qui s'étendent, étincelles, libellé « ŒUF SECRET ». Aucun asset externe.
 -- Le style (nombre de rayons, d'anneaux, de particules) vient de Reveal.style : l'option mobile le réduit. Aucune erreur ne sort d'ici.
@@ -61405,7 +61922,7 @@ function RevealFx.play(parent, style, center)
 end
 
 return RevealFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX123"><Properties><string name="Name">SlotFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/SlotFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX124"><Properties><string name="Name">SlotFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/SlotFx
 -- Écran de tirage « machine à sous » (rareté / taille / mutation) avant la révélation d'un œuf : 3 colonnes qui défilent comme des rouleaux, ralentissent et
 -- s'arrêtent une à une (secousse et étincelles à chaque arrêt), bannière « SECRET ! » sur un tirage secret, phénix lumineux avec cercle runique dès le
 -- palier Légendaire. 100 % dessiné par le code ; le plan (positions, arrêts) vient de Reveal.slotPlan et le résultat affiché est TOUJOURS le tirage réel.
@@ -61594,7 +62111,7 @@ function SlotFx.play(parent, plan, cell, opts)
 end
 
 return SlotFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX124"><Properties><string name="Name">BattleUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX125"><Properties><string name="Name">BattleUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleUi
 -- Arène des pets (PvE) : écran d'équipe (3 pets de la collection, type affiché), choix de l'étage de la tour, écran de combat (barres de PV, icônes de type,
 -- flèche d'avantage, journal court, minuteur de tour), écran de résultat avec récompenses. 100 % code. Le client N'ENVOIE QU'UNE INTENTION par tour
 -- (« attack », « skill », « swapN ») : tout le résultat vient du serveur (événements rejoués ici). Aucune erreur ne sort d'ici.
@@ -62848,7 +63365,7 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 end
 
 return BattleUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX125"><Properties><string name="Name">BattleIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleIntro   (lot 10, B.4)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX126"><Properties><string name="Name">BattleIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleIntro   (lot 10, B.4)
 -- Intro de combat, 3 s au maximum, passable (tap après 1 s) : deux bandeaux glissent depuis les bords (joueur à gauche, adversaire à droite) avec portrait, nom, ligue,
 -- trophées, ratio « 124 V / 37 D (77 %) » et 3 vignettes de pets (type + compteur de rareté) ; « VS » qui frappe (échelle 2 -> 1, secousse 0,3 s, son « fanfare » à 0,5) ;
 -- flèche d'avantage de type ; décompte 3-2-1 si demandé. 100 % code. Le plan vient de ReplicatedStorage/IntroPlan (pur). Rien ne s'exécute à l'import, aucun require.
@@ -63075,7 +63592,7 @@ function BattleIntro.play(parent, plan, opts)
 end
 
 return BattleIntro
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX126"><Properties><string name="Name">BattleScene</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleScene   (refonte de la présentation du combat, vue face à face)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX127"><Properties><string name="Name">BattleScene</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleScene   (refonte de la présentation du combat, vue face à face)
 -- Construit l'écran de combat : une scène 3D dans un ViewportFrame (fond de ciel, sol de sable ou d'herbe, décor en arc, deux socles circulaires lumineux, une créature
 -- par camp : copie du modèle Blender du pet publiée par le serveur dans ReplicatedStorage.PetModels si elle tient dans le budget, sinon créature procédurale ;
 -- caméra fixe en léger angle), la carte de l'adversaire (haut à droite : nom, niveau, barre de PV verte, points d'état de l'équipe), la carte du
@@ -64728,7 +65245,7 @@ function BattleScene.create(o)
 end
 
 return BattleScene
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX127"><Properties><string name="Name">HatchFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HatchFx   (lot 10, B.3)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX128"><Properties><string name="Name">HatchFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HatchFx   (lot 10, B.3)
 -- Exécute le plan d'éclosion calculé par ReplicatedStorage/HatchPlan (10 animations, une par rareté). 100 % dessiné par le code : Frames, TextLabels, UICorner,
 -- UIGradient, UIStroke, TweenService, plus un ColorCorrectionEffect temporaire (teinte / désaturation) et le champ de vision de la caméra (zoom). Aucun asset.
 -- Tout est sous pcall ; durée <= 8 s ; l'œuf, la caméra et l'interface sont TOUJOURS restitués (fin normale, passage par un tap, erreur, ou chien de garde à durée + 0,6 s).
@@ -65488,7 +66005,7 @@ function HatchFx.play(parent, plan, opts)
 end
 
 return HatchFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX128"><Properties><string name="Name">Hatch3D</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/Hatch3D   (éclosion 3D)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX129"><Properties><string name="Name">Hatch3D</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/Hatch3D   (éclosion 3D)
 -- Scène d'éclosion 3D INDÉPENDANTE du monde : un ViewportFrame plein écran (sa propre caméra, son propre éclairage Ambient / LightColor / LightDirection),
 -- un socle 3D, un fond en dégradé aux couleurs de la rareté. Rien n'est posé dans workspace : ni brouillard, ni streaming, ni décor ne peuvent la gêner.
 -- Déroulé et nombres : ReplicatedStorage/Shared/Hatch3DPlan (pur, testé) ; animation du pet : ReplicatedStorage/Shared/PetAnim (Hatch puis Happy).
@@ -66410,7 +66927,7 @@ function Hatch3D.new(deps)
 end
 
 return Hatch3D
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX129"><Properties><string name="Name">PetAnimWorld</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetAnimWorld   (éclosion 3D + animations)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX130"><Properties><string name="Name">PetAnimWorld</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetAnimWorld   (éclosion 3D + animations)
 -- Anime PAR PIÈCE les pets Blender posés dans le monde (tag « Bob », hors pets procéduraux « PetFace » qui ont déjà leur visage animé) avec
 -- ReplicatedStorage/Shared/PetAnim en mode « cframe » : les pièces ancrées par le serveur sont déplacées localement (racine.CFrame * repos * pose),
 -- rien n'est répliqué, aucun coût réseau. État par pet : PetAnim.worldState (Hatch puis Happy juste après l'éclosion, Walk s'il se déplace, Sleep la nuit,
@@ -66562,7 +67079,7 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX130"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TypeFx   (lot 10, B.6)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX131"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TypeFx   (lot 10, B.6)
 -- Effets d'attaque par type (Feu, Eau, Plante, Glace, Foudre, Terre, Ciel, Ombre, Lumière) pour l'écran de combat : attaque de base (0,5 s) et spécial (1,2 s, cercle runique sous
 -- l'attaquant + secousse 0,4 s), plus le texte d'efficacité flottant. 100 % dessiné par le code (Frames, TextLabels, UICorner, UIGradient, UIStroke, TweenService), aucun asset.
 -- Les DONNÉES viennent de ReplicatedStorage/TypeFx (table DATA, exposée plus tard comme Config.TYPE_FX) et sont PASSÉES en paramètre : ce module n'a aucun require et
@@ -66964,7 +67481,7 @@ function TypeFx.floatText(parent, text, rgb, x, y)
 end
 
 return TypeFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX131"><Properties><string name="Name">BaseUpgradeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayer/StarterPlayerScripts/BaseUpgradeFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX132"><Properties><string name="Name">BaseUpgradeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayer/StarterPlayerScripts/BaseUpgradeFx
 -- Montée de niveau de la maison (REFONTE lot 5, D.4), côté client : échafaudage de bois (Parts temporaires locales), nuage de poussière + onde (VfxKit),
 -- l'ancienne maison s'enfonce, la nouvelle monte avec squash & stretch. Le calendrier vient du module pur Upgrade (4,5 s) ; la bannière, la fanfare et les
 -- confettis viennent de la notification serveur « levelup » (au début de la fête). Le serveur garde la nouvelle maison sous le sol puis la remet en place
@@ -67247,7 +67764,7 @@ function BaseUpgradeFx.start(env)
 end
 
 return BaseUpgradeFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX132"><Properties><string name="Name">HenUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HenUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX133"><Properties><string name="Name">HenUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HenUi
 -- REFONTE lot 6 : interface de l'énigme de la Mère Poule. Tout est local au joueur et sous pcall ; le serveur reste autoritaire (le client n'envoie que
 -- des intentions : « henGo », « henExplain », « henHint », « henReplay »).
 --  - bulle de dialogue en bas (texte écrit à Config.HEN.bubbleCps caractères/s, « Suivant », boutons selon le contexte, passable) ;
@@ -67721,7 +68238,7 @@ function HenUi.start(ctx)
 end
 
 return HenUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX133"><Properties><string name="Name">EvolveUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/EvolveUi   (écran « ✨ Évoluer » des pets)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX134"><Properties><string name="Name">EvolveUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/EvolveUi   (écran « ✨ Évoluer » des pets)
 -- Construit l'écran d'évolution : bouton ✨ à droite, panneau avec la liste des pets de la base (prêt / doublons manquants / interdit / forme 2), détail du pet choisi
 -- (gains de revenu et de force, les 3 doublons que le SERVEUR sacrifiera), confirmation en DEUX appuis (« Évoluer » puis « Confirmer », la 2e étape expire en 4 s),
 -- retour visuel de 1 s au plus. TOUTE la logique (états, textes, disposition) vient du module pur EvolveLayout (testé) ; ici : uniquement des instances.
@@ -68143,7 +68660,7 @@ function EvolveUi.start(ctx)
 end
 
 return EvolveUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX134"><Properties><string name="Name">TradeUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TradeUi   (lot 21 : échanges entre joueurs)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX135"><Properties><string name="Name">TradeUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TradeUi   (lot 21 : échanges entre joueurs)
 -- Interface client des échanges : liste des joueurs proches (bouton du menu Plus), invitation reçue (Accepter / Refuser), fenêtre à deux côtés « Ton offre » /
 -- « Son offre » avec ton inventaire (touche un pet ou un œuf pour l'ajouter ou le retirer), pièces facultatives, bouton Confirmer bloqué quelques secondes après
 -- chaque modification (anti « bait and switch »), état « Prêt » des deux côtés. Icônes PNG (IconKeys) ; sans icône publiée : pastille de couleur de rareté
@@ -68588,7 +69105,7 @@ function TradeUi.start(ctx)
 end
 
 return TradeUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX135"><Properties><string name="Name">ActivitiesUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/ActivitiesUi   (LOT 23 : panneau « Activités », barre du boss, carte au trésor)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX136"><Properties><string name="Name">ActivitiesUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/ActivitiesUi   (LOT 23 : panneau « Activités », barre du boss, carte au trésor)
 -- AFFICHAGE SEULEMENT : le serveur (ServerScriptService/Activities) envoie un instantané par le remote « Act » ; ici on le montre et on n'envoie que
 -- l'action « act » ({ k = "hit" | "inc" | "dig" | "snap" }), que le serveur revalide entièrement (phase, distance, délai, plafonds).
 -- Carte au trésor : UNE ligne d'objectif (haut de l'écran) + un marqueur doré LOCAL sur la zone ; quand le serveur envoie `dig` (joueur tout près),
@@ -69028,7 +69545,404 @@ function ActivitiesUi.start(o)
 end
 
 return ActivitiesUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX136"><Properties><string name="Name">CoinIcon</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CoinIcon
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX137"><Properties><string name="Name">CalendarUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CalendarUi (retour Studio du propriétaire : « le calendrier n'est pas du tout visuel ; il faudrait les œufs qu'on peut avoir »).
+-- AFFICHAGE SEULEMENT de l'onglet Bonus > Calendrier, à partir du modèle pur ReplicatedStorage/CalendarView (aucune règle ici) :
+--   1. en-tête : série (jauge), jour du cycle, compte à rebours avant le prochain jour (mis à jour par Client, étiquette « CalCountdown ») ;
+--   2. « Grand prix » : le prochain palier (jour 3 Légendaire, puis 7, 10, 14...) avec son œuf dessiné et les pets qu'il peut donner ; objectif du jour 30 ;
+--   3. semaine de 7 cases : numéro, œuf de la rareté (ou icône de la récompense), libellé court, pastille d'état (À prendre, ✓ Pris, Manqué, Dans N j) ;
+--   4. un seul gros bouton « Récupérer » (action serveur calClaim) ;
+--   5. détail du jour choisi : récompenses en pastilles (icône + texte), contenu de l'œuf (vrai pet si découvert, silhouette sinon, chance de chacun) ;
+--   6. espèces d'événement et de saison : quelle espèce sort, quand, comment et avec quelle chance (CalendarView.events).
+-- Œufs : icône PNG oeuf_rN du jeu (Config.ICONS, publiée par le serveur) sinon œuf DESSINÉ aux couleurs de la rareté (mêmes couleurs que le carrousel de la
+-- boutique et que les halos EggAura) ; pets : icône PNG de l'espèce (silhouette noire si non découverte) sinon pastille dessinée. Aucun asset extérieur.
+-- Règles d'interface (audit/REFONTE_V3_REFERENCES.md) : texte 12 à 22 px, boutons >= 44 px, glyphes sûrs seulement, rien ne se chevauche (positions explicites,
+-- vérifiées par tests/calendrier_visuel.luau). Éléments purement décoratifs : nom commençant par « Deco ». Pas d'affectation composée ni de saut de boucle (lanceur lupa).
+--   CalendarUi.render(ctx, model, events)
+--     ctx = { parent, make, corner, text, pressFx (facultatif), COL, FONT, iconUrl = fn(key) -> url | nil, onClaim = fn(day), onSelect = fn(day), onWeek = fn(w),
+--             pulse = fn(uiStroke) (facultatif), tierColor = fn(tier) -> Color3 }
+--     Retourne { countdown = étiquette du compte à rebours (ou nil), cells = { [jour] = bouton } }.
+local CalendarUi = {}
+
+CalendarUi.SIZE = { header = 70, prize = 132, nav = 44, cell = 118, claim = 56, chipRow = 34, petTile = 50, petRow = 92, drawRow = 104, eventHead = 46, eventRow = 66, bag = 34 }
+CalendarUi.TEXT = { big = 20, heading = 17, body = 14, small = 12 }
+
+local function U2(xs, xo, ys, yo)
+	return UDim2.new(xs, xo, ys, yo)
+end
+
+-- Œuf dessiné (repli sans image) ou image oeuf_rN, avec un halo de la couleur de la rareté derrière (décor). Retourne le cadre.
+local function egg(ctx, parent, tier, w, h, pos, name)
+	local col = ctx.tierColor(tier)
+	local box = ctx.make("Frame", { Name = name or "Egg", Position = pos, Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1 }, parent)
+	local halo = ctx.make("Frame", {
+		Name = "DecoHalo",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.55),
+		Size = UDim2.fromScale(1, 0.9),
+		BackgroundColor3 = col,
+		BackgroundTransparency = 0.72,
+		BorderSizePixel = 0,
+	}, box)
+	ctx.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, halo)
+	local url = ctx.iconUrl("oeuf_r" .. tostring(tier))
+	if url then
+		ctx.make("ImageLabel", {
+			Name = "EggImage",
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(0.86, 0.92),
+			Image = url,
+			ScaleType = Enum.ScaleType.Fit,
+		}, box)
+		return box
+	end
+	local shell = ctx.make("Frame", { Name = "EggShell", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.62, 0.82), BackgroundColor3 = col }, box)
+	ctx.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, shell)
+	ctx.make("UIStroke", { Color = Color3.fromRGB(20, 20, 30), Thickness = 2 }, shell)
+	ctx.make("UIGradient", { Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(140, 140, 140)), Rotation = 90 }, shell)
+	local gloss = ctx.make(
+		"Frame",
+		{ Name = "DecoGloss", Position = UDim2.fromScale(0.2, 0.12), Size = UDim2.fromScale(0.26, 0.2), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.35, BorderSizePixel = 0 },
+		shell
+	)
+	ctx.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, gloss)
+	return box
+end
+
+-- Icône de récompense : image (Config.ICONS) sinon pastille colorée avec 1-2 lettres sûres.
+local FALLBACK = { r_parchemin_xp = "XP", r_plume = "P", r_jeton_combat = "J", r_cosmetique_traine = "C", r_titre = "T", r_mystere = "?", r_coins_s = "$", r_coins_m = "$", r_coins_l = "$" }
+local function icon(ctx, parent, key, size, pos, tier)
+	if tier then
+		return egg(ctx, parent, tier, size, size, pos, "Icon")
+	end
+	local url = key and ctx.iconUrl(key) or nil
+	if url then
+		return ctx.make("ImageLabel", { Name = "Icon", BackgroundTransparency = 1, Position = pos, Size = UDim2.fromOffset(size, size), Image = url, ScaleType = Enum.ScaleType.Fit }, parent)
+	end
+	local gold = key and string.sub(key, 1, 7) == "r_coins"
+	local f = ctx.text(parent, {
+		Name = "Icon",
+		Position = pos,
+		Size = UDim2.fromOffset(size, size),
+		BackgroundTransparency = 0,
+		BackgroundColor3 = gold and ctx.COL.yellow or ctx.COL.panel,
+		Text = FALLBACK[key] or "",
+		TextSize = CalendarUi.TEXT.small,
+		TextColor3 = gold and ctx.COL.dark or ctx.COL.text,
+	})
+	ctx.corner(f, math.floor(size / 2))
+	return f
+end
+
+-- Vignette de pet : vraie icône si l'espèce est découverte, silhouette noire sinon ; sans image : pastille (initiale ou « ? »).
+local function petPic(ctx, parent, pet, size, pos)
+	local col = ctx.tierColor(pet.tier)
+	local bg = ctx.make("Frame", { Name = "Pet", Position = pos, Size = UDim2.fromOffset(size, size), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.55 }, parent)
+	ctx.corner(bg, 10)
+	ctx.make("UIStroke", { Color = pet.known and col or ctx.COL.dis, Thickness = 2 }, bg)
+	local url = pet.iconKey and ctx.iconUrl(pet.iconKey) or nil
+	if url then
+		ctx.make("ImageLabel", {
+			Name = pet.known and "PetImage" or "PetSilhouette",
+			BackgroundTransparency = 1,
+			Position = UDim2.fromScale(0.06, 0.06),
+			Size = UDim2.fromScale(0.88, 0.88),
+			Image = url,
+			ScaleType = Enum.ScaleType.Fit,
+			ImageColor3 = pet.known and Color3.new(1, 1, 1) or Color3.new(0, 0, 0),
+			ImageTransparency = pet.known and 0 or 0.1,
+		}, bg)
+	else
+		local initial = pet.known and string.match(pet.name or "", "^[\1-\127\194-\244][\128-\191]*") or "?"
+		ctx.text(bg, { Name = "PetLetter", Size = UDim2.fromScale(1, 1), Text = initial or "?", TextSize = CalendarUi.TEXT.big, TextColor3 = pet.known and col or ctx.COL.muted })
+	end
+	return bg
+end
+
+-- Carte (fond, coins, contour) pleine largeur.
+local function card(ctx, name, h, strokeColor)
+	local f = ctx.make("Frame", { Name = name, Size = U2(1, -8, 0, h), BackgroundColor3 = ctx.COL.panel }, ctx.parent)
+	ctx.corner(f, 14)
+	if strokeColor then
+		ctx.make("UIStroke", { Color = strokeColor, Thickness = 2 }, f)
+	end
+	return f
+end
+
+local function label(ctx, parent, name, pos, size, txt, ts, color, xa)
+	return ctx.text(parent, {
+		Name = name,
+		Position = pos,
+		Size = size,
+		Text = txt or "",
+		TextSize = ts,
+		TextColor3 = color or ctx.COL.text,
+		TextXAlignment = xa or Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	})
+end
+
+local function button(ctx, parent, name, pos, size, txt, bg, fg, onClick)
+	local b = ctx.make(
+		"TextButton",
+		{ Name = name, Position = pos, Size = size, Selectable = true, AutoButtonColor = true, BackgroundColor3 = bg, Text = txt, Font = ctx.FONT, TextSize = CalendarUi.TEXT.body, TextColor3 = fg },
+		parent
+	)
+	ctx.corner(b, 10)
+	if ctx.pressFx then
+		ctx.pressFx(b)
+	end
+	if onClick then
+		b.Activated:Connect(onClick)
+	end
+	return b
+end
+
+-- Rangée de vignettes de pets (n colonnes égales) avec nom et chance sous chaque vignette. Retourne la hauteur utilisée.
+local function petRow(ctx, parent, egg0, y)
+	local S, T = CalendarUi.SIZE, CalendarUi.TEXT
+	local items = {}
+	for _, p in ipairs(egg0.pets) do
+		items[#items + 1] = p
+	end
+	local n = #items + (egg0.more > 0 and 1 or 0)
+	n = math.max(n, 4) -- vignettes de taille stable même avec 3 espèces
+	local row = ctx.make("Frame", { Name = "PetRow", Position = UDim2.fromOffset(8, y), Size = U2(1, -16, 0, S.petRow), BackgroundTransparency = 1 }, parent)
+	for i, p in ipairs(items) do
+		local cell = ctx.make("Frame", { Name = "PetCell", Position = U2((i - 1) / n, 2, 0, 0), Size = U2(1 / n, -4, 1, 0), BackgroundTransparency = 1 }, row)
+		petPic(ctx, cell, p, S.petTile, U2(0.5, -S.petTile / 2, 0, 0))
+		label(ctx, cell, "PetName", UDim2.fromOffset(0, S.petTile + 4), U2(1, 0, 0, 16), p.name, T.small, p.known and ctx.COL.text or ctx.COL.muted, Enum.TextXAlignment.Center)
+		label(ctx, cell, "PetPct", UDim2.fromOffset(0, S.petTile + 21), U2(1, 0, 0, 16), p.pctText, T.small, p.featured and ctx.COL.yellow or ctx.COL.muted, Enum.TextXAlignment.Center)
+	end
+	if egg0.more > 0 then
+		local i = #items + 1
+		local cell = ctx.make("Frame", { Name = "PetMore", Position = U2((i - 1) / n, 2, 0, 0), Size = U2(1 / n, -4, 1, 0), BackgroundTransparency = 1 }, row)
+		local m = ctx.text(cell, {
+			Name = "MoreCount",
+			Position = U2(0.5, -S.petTile / 2, 0, 0),
+			Size = UDim2.fromOffset(S.petTile, S.petTile),
+			BackgroundTransparency = 0.55,
+			BackgroundColor3 = Color3.new(0, 0, 0),
+			Text = "+" .. egg0.more,
+			TextSize = T.heading,
+		})
+		ctx.corner(m, 10)
+	end
+	return S.petRow
+end
+
+---------------------------------------------------------------- Rendu
+function CalendarUi.render(ctx, m, events)
+	local S, T, COL = CalendarUi.SIZE, CalendarUi.TEXT, ctx.COL
+	local out = { cells = {} }
+	if type(m) ~= "table" then
+		return out
+	end
+	-- 1. En-tête : série, jour, compte à rebours
+	local head = card(ctx, "CalHeader", S.header)
+	label(ctx, head, "Streak", UDim2.fromOffset(12, 6), U2(0.55, -12, 0, 24), "Série : " .. m.streak .. (m.streak > 1 and " jours" or " jour"), T.heading, COL.yellow)
+	label(ctx, head, "DayOf", U2(0.55, 0, 0, 6), U2(0.45, -12, 0, 24), m.started and ("Jour " .. m.idx .. "/" .. m.total) or "Pas commencé", T.body, COL.muted, Enum.TextXAlignment.Right)
+	local barBg = ctx.make("Frame", { Name = "StreakBar", Position = UDim2.fromOffset(12, 34), Size = U2(1, -24, 0, 10), BackgroundColor3 = COL.bg }, head)
+	ctx.corner(barBg, 5)
+	ctx.corner(ctx.make("Frame", { Name = "StreakFill", Size = UDim2.fromScale(math.max(0.02, m.streakFrac), 1), BackgroundColor3 = COL.green }, barBg), 5)
+	out.countdown = label(ctx, head, "CalCountdown", UDim2.fromOffset(12, 48), U2(1, -24, 0, 18), m.countdown, T.small, COL.text)
+
+	-- 2. Grand prix (prochain palier) + objectif du jour 30
+	if m.prize then
+		local p = m.prize
+		local f = card(ctx, "CalPrize", S.prize, COL.yellow)
+		if p.eggTier then
+			egg(ctx, f, p.eggTier, 84, 100, UDim2.fromOffset(10, 16), "PrizeEgg")
+		else
+			icon(ctx, f, p.chips[1] and p.chips[1].iconKey, 64, UDim2.fromOffset(20, 34))
+		end
+		label(ctx, f, "PrizeTitle", UDim2.fromOffset(104, 8), U2(0.6, -104, 0, 20), p.title, T.body, COL.yellow)
+		label(ctx, f, "PrizeWhen", U2(0.6, 0, 0, 8), U2(0.4, -12, 0, 20), p.when, T.body, p.inDays == 0 and COL.green or COL.text, Enum.TextXAlignment.Right)
+		label(ctx, f, "PrizeHeadline", UDim2.fromOffset(104, 30), U2(1, -116, 0, 24), p.headline, T.big, p.eggTier and ctx.tierColor(p.eggTier) or COL.text)
+		if p.egg and #p.egg.pets > 0 then
+			local nmax = math.min(#p.egg.pets, 6)
+			local strip = ctx.make("Frame", { Name = "PrizePets", Position = UDim2.fromOffset(104, 60), Size = U2(1, -116, 0, 44), BackgroundTransparency = 1 }, f)
+			for i = 1, nmax do
+				petPic(ctx, strip, p.egg.pets[i], 40, UDim2.fromOffset((i - 1) * 46, 2))
+			end
+			label(ctx, f, "PrizePetsNote", UDim2.fromOffset(104, 108), U2(1, -116, 0, 16), p.egg.total .. " pets possibles dans cet œuf", T.small, COL.muted)
+		else
+			local rest = {}
+			for i, c in ipairs(p.chips) do
+				if i > 1 or not p.eggTier then
+					rest[#rest + 1] = c.text
+				end
+			end
+			label(ctx, f, "PrizeMore", UDim2.fromOffset(104, 62), U2(1, -116, 0, 40), table.concat(rest, " · "), T.small, COL.muted).TextWrapped = true
+		end
+	end
+	if m.finale then
+		local f = card(ctx, "CalFinale", 40)
+		egg(ctx, f, m.finale.eggTier, 30, 34, UDim2.fromOffset(8, 3), "FinaleEgg")
+		local l = label(ctx, f, "FinaleText", UDim2.fromOffset(44, 2), U2(1, -52, 1, -4), m.finale.text, T.small, COL.text)
+		l.TextWrapped = true
+		l.TextTruncate = Enum.TextTruncate.None
+	end
+
+	-- 3. Navigation de semaine et 7 cases
+	local nav = ctx.make("Frame", { Name = "CalNav", Size = U2(1, -8, 0, S.nav), BackgroundTransparency = 1 }, ctx.parent)
+	local function weekBtn(name, txt, x, delta)
+		local w = m.week + delta
+		local on = w >= 1 and w <= m.weeks
+		local b = button(ctx, nav, name, U2(x, x > 0 and -44 or 0, 0, 0), UDim2.fromOffset(44, 44), txt, on and COL.panel or COL.dis, on and COL.text or COL.disText, on and function()
+			ctx.onWeek(w)
+		end or nil)
+		b.AutoButtonColor = on
+	end
+	weekBtn("WeekPrev", "‹", 0, -1)
+	weekBtn("WeekNext", "›", 1, 1)
+	label(ctx, nav, "WeekLabel", UDim2.fromOffset(52, 0), U2(1, -104, 1, 0), "Semaine " .. m.week .. "/" .. m.weeks, T.heading, COL.text, Enum.TextXAlignment.Center)
+
+	local strip = ctx.make("Frame", { Name = "CalWeek", Size = U2(1, -8, 0, S.cell), BackgroundTransparency = 1 }, ctx.parent)
+	local n = 7
+	for i, c in ipairs(m.cells) do
+		local bgc = c.state == "claimed" and COL.dis or (c.state == "today" and COL.green or (c.state == "missed" and Color3.fromRGB(120, 60, 60) or COL.panel))
+		local b = ctx.make(
+			"TextButton",
+			{ Name = "CalDay", LayoutOrder = c.d, Position = U2((i - 1) / n, 2, 0, 0), Size = U2(1 / n, -4, 1, 0), Selectable = true, AutoButtonColor = true, BackgroundColor3 = bgc, Text = "" },
+			strip
+		)
+		b:SetAttribute("Day", c.d)
+		b:SetAttribute("State", c.state)
+		ctx.corner(b, 10)
+		if ctx.pressFx then
+			ctx.pressFx(b)
+		end
+		local dark = c.state == "today"
+		label(ctx, b, "DayNum", UDim2.fromOffset(2, 3), U2(1, -4, 0, 16), c.dayText, T.small, dark and COL.dark or COL.muted, Enum.TextXAlignment.Center)
+		icon(ctx, b, c.iconKey, 44, U2(0.5, -22, 0, 21), c.eggTier and (c.kind == "egg" or c.kind == "draw") and c.eggTier or nil)
+		if c.state == "claimed" then -- coche DESSINÉE par-dessus l'icône (décor) : l'œuf reste visible, grisé
+			for k, rot in ipairs({ 45, -45 }) do
+				ctx.make("Frame", {
+					Name = "DecoCheck",
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = U2(0.5, k == 1 and -6 or 4, 0, 46),
+					Size = UDim2.fromOffset(k == 1 and 14 or 26, 5),
+					Rotation = rot,
+					BorderSizePixel = 0,
+					BackgroundColor3 = COL.green,
+				}, b)
+			end
+		end
+		label(ctx, b, "Label", UDim2.fromOffset(2, 68), U2(1, -4, 0, 18), c.label, T.small, dark and COL.dark or COL.text, Enum.TextXAlignment.Center)
+		local chip = ctx.text(b, {
+			Name = "Chip",
+			Position = UDim2.fromOffset(3, 90),
+			Size = U2(1, -6, 0, 22),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = dark and COL.yellow or COL.bg,
+			Text = c.chip,
+			TextSize = T.small,
+			TextColor3 = dark and COL.dark or (c.state == "missed" and COL.red or COL.text),
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		})
+		ctx.corner(chip, 8)
+		if c.prize then
+			local s = ctx.make("UIStroke", { Color = c.eggTier and ctx.tierColor(c.eggTier) or COL.yellow, Thickness = 3 }, b)
+			if c.state == "today" and ctx.pulse then
+				ctx.pulse(s)
+			end
+		elseif c.state == "today" then
+			local s = ctx.make("UIStroke", { Color = COL.yellow, Thickness = 3 }, b)
+			if ctx.pulse then
+				ctx.pulse(s)
+			end
+		elseif m.detail and m.detail.d == c.d then
+			ctx.make("UIStroke", { Color = COL.text, Thickness = 2 }, b)
+		end
+		b.Activated:Connect(function()
+			if c.state == "today" and m.canClaim then
+				ctx.onClaim(c.d) -- toucher la case du jour la réclame (le serveur valide), comme le gros bouton
+			end
+			ctx.onSelect(c.d)
+		end)
+		out.cells[c.d] = b
+	end
+
+	-- 4. Un seul gros bouton « Récupérer »
+	if m.canClaim and m.eligible then
+		local claim = button(ctx, ctx.parent, "CalClaim", nil, U2(1, -8, 0, S.claim), "Récupérer le jour " .. m.todayIdx, COL.green, COL.dark, function()
+			ctx.onClaim(m.todayIdx)
+		end)
+		claim.TextSize = T.big
+		out.claim = claim
+	end
+
+	-- 5. Détail du jour choisi
+	local d = m.detail
+	if d then
+		local rows = math.ceil(#d.chips / 2)
+		local h = 38 + rows * S.chipRow + 6
+		if d.egg then
+			h = h + 22 + S.petRow + (d.egg.upPct > 0 and 18 or 0)
+		elseif d.draw then
+			h = h + 22 + S.drawRow
+		end
+		local f = card(ctx, "CalDetail", h)
+		label(ctx, f, "DetailTitle", UDim2.fromOffset(12, 8), U2(1, -24, 0, 22), d.title, T.heading, d.state == "today" and COL.green or (d.state == "missed" and COL.red or COL.text))
+		for i, c in ipairs(d.chips) do
+			local col0, row0 = (i - 1) % 2, math.floor((i - 1) / 2)
+			local cf = ctx.make("Frame", { Name = "RewardChip", Position = U2(col0 * 0.5, 8, 0, 38 + row0 * S.chipRow), Size = U2(0.5, -12, 0, S.chipRow - 4), BackgroundColor3 = COL.bg }, f)
+			ctx.corner(cf, 8)
+			icon(ctx, cf, c.iconKey, 26, UDim2.fromOffset(2, 2), c.kind == "egg" and c.tier or nil)
+			label(ctx, cf, "ChipText", UDim2.fromOffset(34, 0), U2(1, -38, 1, 0), c.text, T.body, c.tier and ctx.tierColor(c.tier) or COL.text)
+		end
+		local y = 38 + rows * S.chipRow + 4
+		if d.egg then
+			label(ctx, f, "EggTitle", UDim2.fromOffset(12, y), U2(1, -24, 0, 18), "Dans cet œuf (" .. d.egg.total .. " pets possibles) :", T.body, COL.yellow)
+			y = y + 22
+			y = y + petRow(ctx, f, d.egg, y)
+			if d.egg.upPct > 0 then
+				label(ctx, f, "EggUp", UDim2.fromOffset(12, y), U2(1, -24, 0, 16), d.egg.upText, T.small, COL.muted)
+			end
+		elseif d.draw then
+			label(ctx, f, "DrawTitle", UDim2.fromOffset(12, y), U2(1, -24, 0, 18), "Œuf surprise : une de ces raretés", T.body, COL.yellow)
+			y = y + 22
+			local row = ctx.make("Frame", { Name = "DrawRow", Position = UDim2.fromOffset(8, y), Size = U2(1, -16, 0, S.drawRow), BackgroundTransparency = 1 }, f)
+			for i, e in ipairs(d.draw) do
+				local cell = ctx.make("Frame", { Name = "DrawCell", Position = U2((i - 1) / #d.draw, 2, 0, 0), Size = U2(1 / #d.draw, -4, 1, 0), BackgroundTransparency = 1 }, row)
+				egg(ctx, cell, e.tier, 52, 60, U2(0.5, -26, 0, 0), "DrawEgg")
+				label(ctx, cell, "DrawName", UDim2.fromOffset(0, 64), U2(1, 0, 0, 18), e.name, T.small, ctx.tierColor(e.tier), Enum.TextXAlignment.Center)
+				label(ctx, cell, "DrawPct", UDim2.fromOffset(0, 83), U2(1, 0, 0, 18), e.text, T.body, COL.text, Enum.TextXAlignment.Center)
+			end
+		end
+		if d.canClaim then
+			out.detailClaim = true -- le gros bouton « Récupérer » au-dessus suffit (un seul bouton de réclamation)
+		end
+	end
+	out.detail = d
+
+	-- 6. Espèces d'événement et de saison
+	if type(events) == "table" and #events > 0 then
+		label(ctx, ctx.parent, "EventsTitle", nil, U2(1, -8, 0, 24), "Espèces d'événement et de saison", T.heading, COL.yellow)
+		for _, e in ipairs(events) do
+			local h = S.eventHead + #e.species * S.eventRow + 4
+			local f = card(ctx, "CalEvent", h, e.active and COL.green or nil)
+			label(ctx, f, "EventName", UDim2.fromOffset(12, 4), U2(0.55, -12, 0, 20), e.name, T.body, e.active and COL.green or COL.text)
+			label(ctx, f, "EventStatus", U2(0.55, 0, 0, 4), U2(0.45, -12, 0, 20), e.status, T.small, e.active and COL.green or COL.muted, Enum.TextXAlignment.Right)
+			label(ctx, f, "EventDates", UDim2.fromOffset(12, 24), U2(1, -24, 0, 18), e.dates, T.small, COL.muted)
+			for i, s in ipairs(e.species) do
+				local y = S.eventHead + (i - 1) * S.eventRow
+				petPic(ctx, f, s, 56, UDim2.fromOffset(10, y))
+				label(ctx, f, "SpeciesName", UDim2.fromOffset(74, y), U2(1, -84, 0, 18), s.name .. " · " .. s.tierName, T.body, s.known and ctx.tierColor(s.tier) or COL.text)
+				local how = label(ctx, f, "SpeciesHow", UDim2.fromOffset(74, y + 20), U2(1, -84, 0, 36), s.how, T.small, COL.muted)
+				how.TextWrapped = true
+				how.TextTruncate = Enum.TextTruncate.None
+				how.TextYAlignment = Enum.TextYAlignment.Top
+			end
+		end
+	end
+	return out
+end
+
+return CalendarUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX138"><Properties><string name="Name">CoinIcon</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CoinIcon
 -- Icônes de richesse dessinées par le code (Frames, UICorner, UIStroke, UIGradient) : 1 pièce, petite pile, grosse pile, coffre.
 -- Aucune image ni identifiant. Retourne le conteneur ; aucune erreur ne sort d'ici (pcall) : nil si la construction échoue.
 local CoinIcon = {}
