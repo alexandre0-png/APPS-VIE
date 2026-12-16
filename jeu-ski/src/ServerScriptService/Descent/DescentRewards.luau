@@ -13,7 +13,12 @@ function DescentRewards.prepare(summary, req, track, improved: boolean)
 	end
 	local out = table.clone(req)
 	-- temps d'or de la piste (serveur) : seuil de durée minimale par piste (Economy.minRunSecondsFor)
-	out.goldSeconds = track.race and track.race.parTime and track.race.parTime.fast or nil
+	-- (descente partielle : temps d'or proportionnel à la part de piste parcourue, comme le seuil de la Glisse)
+	local gold = track.race and track.race.parTime and track.race.parTime.fast
+	if gold then
+		local fraction = if type(summary.fraction) == "number" and summary.fraction == summary.fraction then math.clamp(summary.fraction, 0, 1) else 1
+		out.goldSeconds = gold * math.max(fraction, 0.01)
+	end
 	if improved then
 		out.result = "pb"
 		out.factor = 1
