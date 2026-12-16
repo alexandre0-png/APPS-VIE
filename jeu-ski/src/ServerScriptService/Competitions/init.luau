@@ -105,23 +105,7 @@ function RaceService.init(deps)
 	local includeDev = RunService:IsStudio()
 
 	boards = GlobalBoards.new({ adapter = OrderedStoreAdapter.new(), wait = task.wait })
-	local function canEnterTrack(key: string, trackId: string): boolean
-		local player = playersByKey[key]
-		if not player or not progression or type(progression.canEnterTrack) ~= "function" then
-			return true -- contrat non disponible : pas de restriction supplémentaire
-		end
-		local ok, res = pcall(progression.canEnterTrack, player, trackId)
-		-- contrat Progression : { ok, reason, minLevel } (un booléen est aussi accepté)
-		if not ok then
-			return false
-		end
-		if type(res) == "table" then
-			return res.ok == true
-		end
-		return res == true
-	end
-
-	controller = RaceController.new({
+	local raceDeps = {
 		boards = boards,
 		activity = activity,
 		now = function()
@@ -160,7 +144,21 @@ function RaceService.init(deps)
 			return nil
 		end,
 		glideMax = glideMax,
-		canEnter = canEnterTrack,
+		canEnter = function(key, trackId)
+			local player = playersByKey[key]
+			if not player or not progression or type(progression.canEnterTrack) ~= "function" then
+				return true -- contrat non disponible : pas de restriction supplémentaire
+			end
+			local ok, res = pcall(progression.canEnterTrack, player, trackId)
+			-- contrat Progression : { ok, reason, minLevel } (un booléen est aussi accepté)
+			if not ok then
+				return false
+			end
+			if type(res) == "table" then
+				return res.ok == true
+			end
+			return res == true
+		end,
 		teleport = function(key, pos, lookAt)
 			local player = playersByKey[key]
 			if player then
@@ -197,7 +195,8 @@ function RaceService.init(deps)
 				return { ok = false, err = "progression_unavailable" }
 			end,
 		},
-	})
+	}
+	controller = RaceController.new(raceDeps)
 
 	-- Concours de freestyle : le score vient de Glisse (FreestyleApi) ; inactif si l'API est absente.
 	local freestyleApi = deps.freestyleApi
@@ -233,7 +232,7 @@ function RaceService.init(deps)
 			playerOf = function(key)
 				return playersByKey[key]
 			end,
-			canEnter = canEnterTrack,
+			canEnter = raceDeps.canEnter, -- même contrôle de licence que les courses
 			contentKey = freestyleContentKey(),
 			-- joueur déjà occupé ailleurs (bataille en cours, remontée) : le concours ne le téléporte pas
 			isBusy = function(key)

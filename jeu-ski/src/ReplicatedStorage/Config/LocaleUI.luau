@@ -769,6 +769,15 @@ k(
 	"Nessuna zona freestyle disponibile al momento."
 )
 k(
+	"freestyle.error.no_license",
+	"Ta licence ne donne pas encore accès au parc.",
+	"Your licence doesn't give access to the park yet.",
+	"Tu licencia aún no da acceso al parque.",
+	"Deine Lizenz berechtigt noch nicht zum Park.",
+	"A tua licença ainda não dá acesso ao parque.",
+	"La tua licenza non dà ancora accesso al parco."
+)
+k(
 	"freestyle.error.too_many_contests",
 	"Trop de concours en cours. Réessaie bientôt.",
 	"Too many contests running. Try again soon.",
