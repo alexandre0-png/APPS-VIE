@@ -83,7 +83,7 @@ function WorldField.plainEntry(plain: any): Entry
 			local dx = math.max(math.abs(x - plain.cx) - plain.halfX, 0)
 			local dz = math.max(math.abs(z - plain.cz) - plain.halfZ, 0)
 			local over = math.sqrt(dx * dx + dz * dz)
-			return plain.y + 22 * smooth(over / 40) + math.min(over, 120) * 0.2, if over > 10 then "Rock" else "Snow", over
+			return plain.y + 22 * smooth(over / 40) + math.min(over, 120) * 0.2, "Snow", over
 		end,
 	}
 end
@@ -108,7 +108,7 @@ function WorldField.corridorEntry(lift: any, halfWidth: number, clearance: numbe
 			local over = math.max(0, d - halfWidth)
 			local ends = math.min(u * math.sqrt(len2), (1 - u) * math.sqrt(len2))
 			local y = a.y + (b.y - a.y) * u - clearance * smooth(ends / 60) -- sol à la hauteur des gares aux extrémités
-			return y + 22 * smooth(over / 40) + math.min(over, 120) * 0.2, if over > 10 then "Rock" else "Snow", over
+			return y + 22 * smooth(over / 40) + math.min(over, 120) * 0.2, "Snow", over
 		end,
 	}
 end
@@ -142,7 +142,7 @@ function WorldField.pathEntry(path: any): Entry
 				end
 			end
 			local over = math.max(0, best - path.halfWidth)
-			return by + 22 * smooth(over / 40) + math.min(over, 120) * 0.2, if over > 10 then "Rock" else "Snow", over
+			return by + 22 * smooth(over / 40) + math.min(over, 120) * 0.2, "Snow", over
 		end,
 	}
 end

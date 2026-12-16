@@ -25,7 +25,7 @@ local Names = {
 	InventoryChanged = "InventoryChanged", -- (inventory, equipped) après achat/équipement (session Boutique)
 	SeasonChanged = "SeasonChanged", -- (aperçu du Season Pass) points, premium ou récompense récupérée
 	LiftRide = "LiftRide", -- ({ liftId, boardT, arrivalT, seat, carrier }) début de trajet en remontée (session Montagne)
-	PositionCorrected = "PositionCorrected", -- (cframe: CFrame, reason: "speed"|"upward"|"teleport"|"server") recalage AntiExploit : le client réinitialise sa glisse à cette position
+	PositionCorrected = "PositionCorrected", -- (cframe: CFrame, reason: Limits.Movement.RepositionReasons) tout déplacement serveur (AntiExploit.reposition) ou recalage : le client réinitialise sa glisse à cette position, jamais ne l'écrase
 	LiftEnd = "LiftEnd", -- (liftId, reason : "arrived" | "desync" | "left" | "closed") fin de trajet
 	-- Compétitions (session Compétitions) : états et résultats poussés par le serveur
 	RaceState = "RaceState", -- ({ phase = "lobby"|"countdown"|"running"|"event"|"cancelled", raceId, ... }) cycle d'une course

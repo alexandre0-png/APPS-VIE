@@ -22,7 +22,7 @@ function VillageKit.heightAt(v: any, x: number, z: number): (number, string)
 		local b = v.basin
 		h += b.ridgeHeight * smooth(over / b.ramp) + math.min(over, 200) * b.slope
 	end
-	return h, if over > 12 then "Rock" else "Snow"
+	return h, "Snow" -- la roche apparaît sur les pentes raides (TerrainPlan.shade), pas par zone
 end
 
 -- Boîte « sans glisse » (tag NoGlide) couvrant tout le plateau du village + 10 studs, de 10 sous le sol à 70 au-dessus.

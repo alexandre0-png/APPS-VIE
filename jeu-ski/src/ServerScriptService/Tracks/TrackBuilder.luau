@@ -184,6 +184,7 @@ function TrackBuilder.build(trackId: string): Folder
 	buildMarkers(prep, root)
 	buildDecor(prep, root)
 	SignBuilder.buildTrack(prep, root)
+	SignBuilder.buildMarks(prep, root)
 	if track.lit then
 		SignBuilder.buildLamps(prep, root)
 	end

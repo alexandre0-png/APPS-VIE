@@ -498,8 +498,15 @@ local function bindRemotes()
 		local ok, remote = pcall(Remotes.get, Names.Notify)
 		if ok then
 			(remote :: RemoteEvent).OnClientEvent:Connect(function(key: any)
-				if type(key) == "string" and Locale.Strings[key] then
+				if type(key) ~= "string" then
+					return
+				end
+				if Locale.Strings[key] then
 					showToast(text:t(key, State.language))
+				else
+					-- clé absente : message générique plutôt que rien (la clé est journalisée pour la corriger)
+					warn("[UI] clé Notify absente : " .. string.sub(key, 1, 80))
+					showToast(text:t("notify.generic", State.language))
 				end
 			end)
 		end

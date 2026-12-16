@@ -224,8 +224,18 @@ end
 -- Durée (secondes) de la fenêtre de déplacement à déclarer à AntiExploit : temps restant avant l'arrivée prévue + marge, bornée par `cap`
 -- et jamais négative. Toujours finie et bornée, quel que soit `t` (horloge en avance/en retard).
 function LiftLogic.movementWindow(rider: Rider, t: number, margin: number, cap: number): number
+	if t ~= t then
+		t = rider.boardT -- horloge invalide : fenêtre du trajet complet, jamais NaN
+	end
 	local remaining = rider.arrivalT - math.max(t, rider.boardT - 1)
 	return math.clamp(remaining + margin, 0, cap)
+end
+
+-- Contrôle de désynchronisation : compteur de manquements avec DÉCROISSANCE (un bon échantillon retire 1, il ne remet pas à zéro) :
+-- alterner mauvais/bons échantillons ne contourne pas l'éjection. Retourne (nouveau compteur, éjecter).
+function LiftLogic.strikeUpdate(strikes: number, outOfTolerance: boolean, limit: number): (number, boolean)
+	local s = if outOfTolerance then strikes + 1 else math.max(0, strikes - 1)
+	return s, s >= limit
 end
 
 -- Boîte « sans glisse » (tag NoGlide) autour d'une gare (zone piétonne d'embarquement/débarquement) : 44 × 40 × 44 studs.
@@ -255,8 +265,11 @@ function LiftLogic.validate(lift: any): { string }
 	if type(lift.nameKey) ~= "string" or type(lift.name) ~= "string" then
 		err("name/nameKey requis")
 	end
+	local function finite(v: any): boolean
+		return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
+	end
 	for _, k in ipairs({ "speed", "interval", "seats" }) do
-		if type(lift[k]) ~= "number" or lift[k] <= 0 then
+		if not finite(lift[k]) or lift[k] <= 0 then
 			err(k .. " doit être > 0")
 		end
 	end
@@ -268,7 +281,7 @@ function LiftLogic.validate(lift: any): { string }
 	end
 	for _, side in ipairs({ "bottom", "top" }) do
 		local p = lift[side]
-		if type(p) ~= "table" or type(p.x) ~= "number" or type(p.y) ~= "number" or type(p.z) ~= "number" then
+		if type(p) ~= "table" or not finite(p.x) or not finite(p.y) or not finite(p.z) then
 			err(side .. " invalide")
 			return errs
 		end
@@ -279,7 +292,7 @@ function LiftLogic.validate(lift: any): { string }
 	if lift.bottom.x == lift.top.x and lift.bottom.z == lift.top.z then
 		err("remontée verticale")
 	end
-	if (lift.arch or 0) < 0 or (lift.arch or 0) > 60 then
+	if not finite(lift.arch or 0) or (lift.arch or 0) < 0 or (lift.arch or 0) > 60 then
 		err("arch hors [0, 60]")
 	end
 	local P = LiftLogic.prepare(lift)

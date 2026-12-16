@@ -218,7 +218,7 @@ Competitions.Freestyle = {
 	MaxPlayers = 12,
 	MinPlayersForRewards = 3, -- en dessous : traité comme solo (qualité plafonnée, pas de rang) — même règle que les courses
 	SuspiciousReasons = { spin_rate = true, air_too_long = true }, -- rejets de Glisse comptés comme tricherie (pas les rejets « ballistic »)
-	CheckSummaryStart = false, -- refuser un résumé dont startedAt précède la manche (à activer quand Glisse confirme l'horloge de startedAt)
+	RequireSummaryStart = false, -- refuser aussi un résumé SANS startedAtServer (à activer quand Glisse le fournit toujours)
 	MaxSuspicious = 2, -- figures suspectes cumulées avant disqualification du concours
 	MaxRunScore = 20000, -- plafond de score par manche (cohérent avec Glisse tricks.maxRunScore)
 	MaxConcurrentContests = 2,

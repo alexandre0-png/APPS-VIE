@@ -90,6 +90,15 @@ Locale.Strings["title.freestyler"] = T("Freestyler", "Freestyler", "Freestyler",
 Locale.Strings["title.explorer"] = T("Explorateur", "Explorer", "Explorador", "Entdecker", "Explorador", "Esploratore")
 Locale.Strings["title.s1"] = T("Saison Un", "Season One", "Temporada Uno", "Saison Eins", "Temporada Um", "Stagione Uno")
 Locale.Strings["season.s1.name"] = T("Saison 1", "Season 1", "Temporada 1", "Saison 1", "Temporada 1", "Stagione 1")
+-- Repli du client quand une clé de Notify n'existe pas (aucune erreur silencieuse ; la clé manquante est journalisée).
+Locale.Strings["notify.generic"] = T(
+	"Action impossible pour le moment.",
+	"That action isn't possible right now.",
+	"No es posible hacer eso ahora.",
+	"Das ist gerade nicht möglich.",
+	"Não é possível fazer isso agora.",
+	"Non è possibile farlo adesso."
+)
 Locale.Strings["shop.err.unknown_item"] = T("Objet inconnu.", "Unknown item.", "Objeto desconocido.", "Unbekannter Gegenstand.", "Item desconhecido.", "Oggetto sconosciuto.")
 Locale.Strings["shop.err.not_for_sale"] = T(
 	"Cet objet ne s'achète pas avec des pièces.",

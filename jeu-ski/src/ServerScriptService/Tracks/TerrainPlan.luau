@@ -39,6 +39,38 @@ function TerrainPlan.extentFromRect(minX: number, maxX: number, minZ: number, ma
 	return math.floor((minX - pad) / v), math.ceil((maxX + pad) / v), math.floor((minZ - pad) / v), math.ceil((maxZ + pad) / v)
 end
 
+-- Bruit de cellule déterministe [0,1) (ruptures de pente irrégulières, identiques à chaque génération).
+local function cellNoise(ix: number, iz: number): number
+	local n = (ix * 374761393 + iz * 668265263) % 4294967296
+	n = bit32.bxor(n, bit32.rshift(n, 13))
+	n = (n * 1274126177) % 4294967296
+	n = bit32.bxor(n, bit32.rshift(n, 16))
+	return n / 4294967295
+end
+
+-- Matériau de surface d'une colonne selon sa pente (degrés) : neige jusqu'à ~38°, roche qui perce la neige entre 38° et 52°
+-- (probabilité croissante, tirage déterministe par cellule), roche franche au-delà, ardoise sur les parois > 62°.
+-- « GroomA »/« GroomB » = piste damée (bandes alternées Snow/Glacier) ; la roche ne perce jamais une piste damée.
+-- Retourne un nom de matériau : "Snow" | "Glacier" | "Rock" | "Slate".
+function TerrainPlan.shade(base: string, slopeDeg: number, ix: number, iz: number): string
+	if base == "GroomA" or base == "GroomB" then
+		if slopeDeg < 38 then
+			return if base == "GroomA" then "Snow" else "Glacier"
+		end
+		return "Rock" -- piste anormalement raide : ne devrait pas arriver (validé par TrackKit.MAX_SLOPE), sécurité visuelle
+	end
+	if base == "Rock" then
+		return if slopeDeg > 62 then "Slate" else "Rock"
+	end
+	if slopeDeg >= 52 then
+		return if slopeDeg > 62 then "Slate" else "Rock"
+	elseif slopeDeg > 38 then
+		local p = (slopeDeg - 38) / 14
+		return if cellNoise(ix, iz) < p then "Rock" else "Snow"
+	end
+	return "Snow"
+end
+
 -- Cœur : parcourt l'étendue [vx0,vx1]×[vz0,vz1] par blocs et appelle `onChunk(chunk)` (peut yield). `heightFn(x,z)` → (hauteur, matériau).
 function TerrainPlan.runField(
 	vx0: number,
@@ -58,15 +90,18 @@ function TerrainPlan.runField(
 			if filter and not filter(cx * V, (cx + nx) * V, cz * V, (cz + nz) * V) then
 				continue -- bloc hors de toute emprise (monde composite)
 			end
+			-- hauteurs du bloc + une colonne de bordure (pentes aux limites du bloc, sans discontinuité entre blocs)
 			local heights: { { number } } = {}
 			local mats: { { string } } = {}
 			local hMin, hMax = math.huge, -math.huge
-			for i = 1, nx do
-				heights[i], mats[i] = {}, {}
-				for k = 1, nz do
+			for i = 0, nx + 1 do
+				heights[i] = {}
+				mats[i] = {}
+				for k = 0, nz + 1 do
+					local inside = i >= 1 and i <= nx and k >= 1 and k <= nz
 					local h, m = heightFn((cx + i - 0.5) * V, (cz + k - 0.5) * V)
 					heights[i][k], mats[i][k] = h, m
-					if h > TerrainPlan.EMPTY then
+					if inside and h > TerrainPlan.EMPTY then
 						hMin, hMax = math.min(hMin, h), math.max(hMax, h)
 					end
 				end
@@ -77,6 +112,21 @@ function TerrainPlan.runField(
 			local vy0 = math.floor((hMin - TerrainPlan.DEPTH_BELOW) / V)
 			local vy1 = math.ceil(hMax / V)
 			local ny = vy1 - vy0 + 1
+			-- matériau de surface par colonne (pente par différences centrées sur le pas du voxel)
+			local surface: { { string } } = {}
+			for i = 1, nx do
+				surface[i] = {}
+				for k = 1, nz do
+					local h = heights[i][k]
+					local hx0, hx1, hz0, hz1 = heights[i - 1][k], heights[i + 1][k], heights[i][k - 1], heights[i][k + 1]
+					local slope = 0
+					if hx0 > TerrainPlan.EMPTY and hx1 > TerrainPlan.EMPTY and hz0 > TerrainPlan.EMPTY and hz1 > TerrainPlan.EMPTY then
+						local gx, gz = (hx1 - hx0) / (2 * V), (hz1 - hz0) / (2 * V)
+						slope = math.deg(math.atan(math.sqrt(gx * gx + gz * gz)))
+					end
+					surface[i][k] = if h > TerrainPlan.EMPTY then TerrainPlan.shade(mats[i][k], slope, cx + i, cz + k) else mats[i][k]
+				end
+			end
 			local materials, occupancy = {}, {}
 			for i = 1, nx do
 				materials[i], occupancy[i] = {}, {}
@@ -87,7 +137,7 @@ function TerrainPlan.runField(
 						local h = heights[i][k]
 						local occ = math.clamp((h - yBottom) / V, 0, 1)
 						occupancy[i][j][k] = occ
-						materials[i][j][k] = if occ <= 0 then "Air" elseif h - yBottom < V * 2 then mats[i][k] else "Rock"
+						materials[i][j][k] = if occ <= 0 then "Air" elseif h - yBottom < V * 2 then surface[i][k] else "Rock"
 					end
 				end
 			end

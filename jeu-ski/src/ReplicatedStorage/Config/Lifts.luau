@@ -154,7 +154,8 @@ local Lifts = {
 	}),
 }
 
--- Remontées exposables : `devOnly` exclues si includeDev est faux ; seules les remontées `enabled` sont ouvertes.
+-- Remontées de la config : `devOnly` exclues si includeDev est faux. Les remontées fermées (`enabled = false`) restent listées ;
+-- les appelants (LiftService, carte) filtrent sur `enabled`.
 function Lifts.list(includeDev: boolean): { any }
 	local out = {}
 	for key, def in pairs(Lifts) do
