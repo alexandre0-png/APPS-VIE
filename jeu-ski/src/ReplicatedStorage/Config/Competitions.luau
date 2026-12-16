@@ -1,5 +1,5 @@
 -- Config/Competitions : paramètres techniques des courses et batailles de neige (session Compétitions).
--- AUCUN montant de récompense ici : les montants viennent de Config/Rewards (via Economy.rewardFor).
+-- AUCUN montant de récompense ici : les montants viennent de Config/Rewards (via Progression.reportPlan).
 -- Ce module ne contient que des seuils de règles, de sécurité et de réglage de jeu (valeurs de test à caler en Studio).
 
 local Competitions = {}
@@ -68,6 +68,9 @@ Competitions.Race = {
 	MaxMissedGates = 4, -- au-delà : disqualifié (slalom)
 
 	-- Records
+	SampleInterval = 0.2, -- secondes entre deux échantillons serveur de position d'une course (5 Hz)
+	MaxConcurrentRaces = 8, -- courses ouvertes simultanément sur un serveur
+	ActionCooldown = 1.5, -- secondes minimales entre deux demandes de même type (join/leave) d'un joueur
 	LeaderboardSize = 50, -- taille des classements jour/semaine tenus en mémoire par serveur
 
 	-- Qualité de récompense (0..1) : interpolation dans la fourchette de Config/Rewards
@@ -165,6 +168,16 @@ Competitions.Battle = {
 	-- Équipes
 	AllowFriendlyFire = false,
 
+	-- Exploitation serveur
+	MaxConcurrentMatches = 3,
+	ActionCooldown = 1.5, -- join/leave : délai minimal par joueur
+	UpdateInterval = 1 / 30, -- pas de simulation serveur
+
+	-- Arènes (décor : session Montagne/Environnement). Format : { id, modes = {...}, spawns = { {X,Y,Z}, ... },
+	-- zones = { { id, pos = {X,Y,Z}, radius?, captureSeconds?, initialOwner? } } }. Aucune arène livrée : BattleJoin renvoie
+	-- « no_arena » tant que la liste est vide.
+	Arenas = {},
+
 	-- Récompenses : conditions de participation (anti-AFK/anti-farm). Les montants restent dans Config/Rewards.
 	Reward = {
 		MinActiveSeconds = 45,
@@ -175,6 +188,14 @@ Competitions.Battle = {
 		WinRewardKey = "battle", -- même activité ; le résultat « win » est transmis séparément (contrat Progression)
 		MinQuality = 0.25, -- qualité d'un participant sans contribution notable
 	},
+}
+
+----------------------------------------------------------------------------------------------------
+-- PONT VERS PROGRESSION (contexte de Progression.reportPlan ; aucun montant)
+----------------------------------------------------------------------------------------------------
+Competitions.Bridge = {
+	DefaultDiscipline = "ski", -- discipline transmise à Progression (jamais lue d'un attribut déclaré par le client)
+	MaxContentLength = 64,
 }
 
 ----------------------------------------------------------------------------------------------------

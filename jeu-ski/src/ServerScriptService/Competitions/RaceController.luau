@@ -1,0 +1,362 @@
+-- RaceController : orchestration serveur des courses (lobbys, départs, échantillonnage, clôture, records, récompenses).
+-- Logique sans API Roblox : tout l'environnement est injecté (deps), donc testée sous Lune avec des faux.
+-- Les clés de joueur sont des chaînes (UserId). Aucune valeur du client n'entre ici hormis (trackId, mode), validés.
+--
+-- deps = {
+--   now = () -> secondes serveur,             cfg = Config/Competitions.Race,      bridgeCfg = Config/Competitions.Bridge,
+--   limits = Config/Limits.Movement,          minRunSeconds = Economy.AntiFarm.minRunSeconds,
+--   modules = { RaceCore, TrackValidator, RaceRewards, RewardBridge, Records, Geometry, Plausibility },
+--   getTrack = (trackId) -> piste préparée { id, difficulty, race } | nil,
+--   positionOf = (key) -> position serveur | nil,       discipline = (key) -> string?,       glideMax = () -> number?,
+--   send = (key, remoteName, payload),                  recordsGet = (key) -> carnet | nil,
+--   recordsUpdate = (key, fn(carnet)) -> boolean,       progression = { reportPlan }, (Progression émet les événements de mission),
+--   playerOf = (key) -> objet joueur (transmis tel quel à progression),
+-- }
+
+local Controller = {}
+Controller.__index = Controller
+
+Controller.Errors = {
+	Cooldown = "cooldown",
+	Busy = "already_in_race",
+	UnknownTrack = "unknown_track",
+	BadMode = "bad_mode",
+	ModeUnavailable = "mode_unavailable",
+	TooManyRaces = "too_many_races",
+	NotInRace = "not_in_race",
+	RaceNotOpen = "race_not_open",
+	Full = "full",
+}
+
+function Controller.new(deps)
+	local self = setmetatable({}, Controller)
+	self.d = deps
+	self.races = {} -- [raceId] = { core, trackId, mode, createdAt, lastSample, solo }
+	self.byPlayer = {} -- [key] = raceId
+	self.openLobby = {} -- ["track:mode"] = raceId
+	self.lastAction = {} -- [key] = { [action] = t }
+	self.lastReward = {} -- [key] = { ["track:mode"] = t } récompense solo
+	self.counter = 0
+	self.registry = deps.modules.Records.newRegistry(deps.cfg.LeaderboardSize)
+	self.stats = { created = 0, finished = 0, cancelled = 0, rewarded = 0, rejected = 0 }
+	return self
+end
+
+local function allowAction(self, key: string, action: string, now: number): boolean
+	local a = self.lastAction[key]
+	if not a then
+		a = {}
+		self.lastAction[key] = a
+	end
+	if a[action] and now - a[action] < self.d.cfg.ActionCooldown then
+		return false
+	end
+	a[action] = now
+	return true
+end
+
+local function raceCount(self): number
+	local n = 0
+	for _ in self.races do
+		n += 1
+	end
+	return n
+end
+
+local function broadcast(self, race, remote: string, payload)
+	for _, key in race.core.order do
+		self.d.send(key, remote, payload)
+	end
+end
+
+local function newRace(self, track, mode: string, now: number)
+	self.counter += 1
+	local raceId = string.format("r%d_%d", self.counter, math.floor(now))
+	local core, errors = self.d.modules.RaceCore.new({
+		geo = self.d.modules.Geometry,
+		plausibility = self.d.modules.Plausibility,
+		validator = self.d.modules.TrackValidator,
+		cfg = self.d.cfg,
+		limits = self.d.limits,
+		track = track,
+		mode = mode,
+		raceId = raceId,
+		glideMax = self.d.glideMax and self.d.glideMax() or nil,
+	})
+	if not core then
+		return nil, errors
+	end
+	local race = {
+		id = raceId,
+		core = core,
+		track = track,
+		trackId = track.id,
+		mode = mode,
+		createdAt = now,
+		lastSample = -math.huge,
+		solo = core.rules.solo == true,
+	}
+	self.races[raceId] = race
+	self.stats.created += 1
+	return race
+end
+
+-- Demande de participation. Retour : true, raceId | false, erreur.
+function Controller:join(key: string, trackId: any, mode: any)
+	local now = self.d.now()
+	local E = Controller.Errors
+	if type(key) ~= "string" or type(trackId) ~= "string" or type(mode) ~= "string" then
+		self.stats.rejected += 1
+		return false, E.BadMode
+	end
+	if not allowAction(self, key, "join", now) then
+		return false, E.Cooldown
+	end
+	if self.byPlayer[key] then
+		return false, E.Busy
+	end
+	if not self.d.cfg.ModeRules[mode] then
+		self.stats.rejected += 1
+		return false, E.BadMode
+	end
+	local track = self.d.getTrack(trackId)
+	if not track then
+		self.stats.rejected += 1
+		return false, E.UnknownTrack
+	end
+	if not self.d.modules.TrackValidator.validate(track, mode, self.d.cfg, self.d.modules.Geometry) then
+		return false, E.ModeUnavailable
+	end
+	local lobbyKey = trackId .. ":" .. mode
+	local race = self.openLobby[lobbyKey] and self.races[self.openLobby[lobbyKey]]
+	if race and (race.core.phase ~= "lobby" or race.solo) then
+		race = nil
+	end
+	if not race then
+		if raceCount(self) >= self.d.cfg.MaxConcurrentRaces then
+			return false, E.TooManyRaces
+		end
+		local err
+		race, err = newRace(self, track, mode, now)
+		if not race then
+			return false, err and err[1] or E.ModeUnavailable
+		end
+		if not race.solo then
+			self.openLobby[lobbyKey] = race.id
+		end
+	end
+	local ok, err = race.core:addRunner(key, { discipline = self.d.discipline and self.d.discipline(key) or nil })
+	if not ok then
+		return false, if err == "full" then E.Full else E.RaceNotOpen
+	end
+	self.byPlayer[key] = race.id
+	self.d.send(key, "RaceState", { phase = "lobby", raceId = race.id, trackId = trackId, mode = mode, startsAt = race.createdAt + self.d.cfg.LobbySeconds })
+	if race.solo then
+		self:startRace(race, now)
+	end
+	return true, race.id
+end
+
+function Controller:startRace(race, now: number)
+	local ok, goAt = race.core:start(now)
+	if ok then
+		if self.openLobby[race.trackId .. ":" .. race.mode] == race.id then
+			self.openLobby[race.trackId .. ":" .. race.mode] = nil
+		end
+		broadcast(self, race, "RaceState", { phase = "countdown", raceId = race.id, goAt = goAt, runners = #race.core.order })
+	end
+	return ok
+end
+
+local function dropRace(self, race)
+	for _, key in race.core.order do
+		if self.byPlayer[key] == race.id then
+			self.byPlayer[key] = nil
+		end
+	end
+	self.races[race.id] = nil
+	local lk = race.trackId .. ":" .. race.mode
+	if self.openLobby[lk] == race.id then
+		self.openLobby[lk] = nil
+	end
+end
+
+-- Départ volontaire ou déconnexion.
+function Controller:leave(key: string)
+	local raceId = self.byPlayer[key]
+	if not raceId then
+		return false, Controller.Errors.NotInRace
+	end
+	local race = self.races[raceId]
+	self.byPlayer[key] = nil
+	if race then
+		race.core:removeRunner(key)
+		if race.core.phase == "lobby" and race.core:runnerCount() == 0 then
+			dropRace(self, race)
+		end
+	end
+	return true
+end
+
+-- Autorise un joueur à demander explicitement un « leave » avec cooldown (appel remote).
+function Controller:requestLeave(key: string)
+	if not allowAction(self, key, "leave", self.d.now()) then
+		return false, Controller.Errors.Cooldown
+	end
+	return self:leave(key)
+end
+
+local FORWARD = { checkpoint = true, gate_passed = true, gate_missed = true, false_start = true, dq = true, finish = true, lap = true }
+
+local function sampleRace(self, race, now: number)
+	if now - race.lastSample < self.d.cfg.SampleInterval then
+		return
+	end
+	race.lastSample = now
+	for _, key in race.core.order do
+		local pos = self.d.positionOf(key)
+		if pos then
+			for _, ev in race.core:sample(key, pos, now) do
+				if FORWARD[ev.type] then
+					self.d.send(key, "RaceState", { phase = "event", raceId = race.id, event = ev })
+				end
+			end
+		end
+	end
+end
+
+local function finalize(self, race, now: number)
+	local d = self.d
+	local M = d.modules
+	local results = race.core:results()
+	self.stats.finished += 1
+	-- records (personnel / jour / semaine)
+	local flags = {}
+	for _, e in results do
+		if e.status == "finished" then
+			local result
+			d.recordsUpdate(e.key, function(book)
+				result = M.Records.submit(book, race.trackId, race.mode, e.time, now, d.cfg.MaxRaceSeconds)
+			end)
+			if result and result.accepted then
+				flags[e.key] = result
+				self.registry.submit(race.trackId, race.mode, e.key, e.time, now)
+			end
+		end
+	end
+	local personalBest = {}
+	for k, f in flags do
+		personalBest[k] = f.isPersonalBest == true
+	end
+	-- récompenses
+	local soloKey = race.trackId .. ":" .. race.mode
+	local lastReward = {}
+	for _, e in results do
+		lastReward[e.key] = self.lastReward[e.key] and self.lastReward[e.key][soloKey]
+	end
+	local plans = M.RaceRewards.plan(results, {
+		cfg = d.cfg,
+		mode = race.mode,
+		race = race.track.race,
+		raceId = race.id,
+		now = now,
+		lastReward = lastReward,
+		personalBest = personalBest,
+	})
+	local planByKey = {}
+	for _, p in plans do
+		planByKey[p.key] = p
+	end
+	for _, e in results do
+		local plan = planByKey[e.key]
+		local ctx = {
+			track = race.track,
+			mode = race.mode,
+			discipline = e.meta and e.meta.discipline,
+			minRunSeconds = d.minRunSeconds,
+			bridge = d.bridgeCfg,
+		}
+		local rewardOutcome
+		if plan then
+			local rctx, why = M.RewardBridge.raceContext(e, ctx)
+			if rctx then
+				local player = d.playerOf(e.key)
+				if player then
+					-- Progression applique anti-répétition, passes par type d'activité et émet l'événement de mission.
+					local ok, res = pcall(d.progression.reportPlan, player, plan, rctx)
+					rewardOutcome = if ok then res else { ok = false, err = "progression_error" }
+					if ok and res and res.ok then
+						self.stats.rewarded += 1
+						if race.solo or #results == 1 then
+							self.lastReward[e.key] = self.lastReward[e.key] or {}
+							self.lastReward[e.key][soloKey] = now
+						end
+					end
+				end
+			else
+				rewardOutcome = { ok = false, err = why }
+			end
+		end
+		local f = flags[e.key]
+		d.send(e.key, "RaceResult", {
+			raceId = race.id,
+			trackId = race.trackId,
+			mode = race.mode,
+			rank = e.rank,
+			status = e.status,
+			reason = e.reason,
+			time = e.time,
+			penalty = e.penalty,
+			personalBest = f and f.isPersonalBest or false,
+			dayBest = f and f.isDayBest or false,
+			weekBest = f and f.isWeekBest or false,
+			reward = rewardOutcome and rewardOutcome.ok == true,
+			runners = #results,
+		})
+	end
+	dropRace(self, race)
+end
+
+-- À appeler à chaque pas (≈ 10 Hz suffit : l'échantillonnage est limité par cfg.SampleInterval).
+function Controller:tick(now: number)
+	local list = {}
+	for _, race in self.races do
+		table.insert(list, race)
+	end
+	for _, race in list do
+		local core = race.core
+		if core.phase == "lobby" then
+			if not race.solo and now - race.createdAt >= self.d.cfg.LobbySeconds then
+				if not self:startRace(race, now) then
+					broadcast(self, race, "RaceState", { phase = "cancelled", raceId = race.id })
+					self.stats.cancelled += 1
+					dropRace(self, race)
+				end
+			end
+		else
+			sampleRace(self, race, now)
+			for _, ev in core:update(now) do
+				if ev.type == "go" then
+					broadcast(self, race, "RaceState", { phase = "running", raceId = race.id, goAt = ev.at })
+				end
+			end
+			if core.phase == "closed" then
+				finalize(self, race, now)
+			end
+		end
+	end
+end
+
+-- Repositionnement légitime (chute, remise sur la piste) : n'est pas une triche de déplacement.
+function Controller:reposition(key: string, pos, now: number)
+	local race = self.byPlayer[key] and self.races[self.byPlayer[key]]
+	if race then
+		race.core:reposition(key, pos, now)
+	end
+end
+
+function Controller:raceOf(key: string)
+	return self.byPlayer[key] and self.races[self.byPlayer[key]] or nil
+end
+
+return Controller
