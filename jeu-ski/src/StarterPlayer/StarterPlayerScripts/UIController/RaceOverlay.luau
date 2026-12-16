@@ -3,6 +3,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Hud = require(ReplicatedStorage.Shared.UI.Hud)
 local BattleModel = require(ReplicatedStorage.Shared.UI.BattleModel)
@@ -48,6 +49,7 @@ function RaceOverlay.build(ctx, env)
 	local trackAbscissas = {} -- abscisses s des points de contrôle puis de l'arrivée
 	local nextIndex = 1 -- prochain point de contrôle à franchir (confirmé par le serveur)
 	local splitText = nil -- temps intermédiaire affiché brièvement
+	local alertText = nil -- alerte brève (faux départ)
 
 	local leave = W.button(ctx, gui, {
 		text = ctx.t("ui.race.leave.btn"),
@@ -84,6 +86,16 @@ function RaceOverlay.build(ctx, env)
 	local lastText = nil
 
 	local view = { gui = gui }
+
+	-- Impulsion du texte du bandeau à chaque changement (décompte 3-2-1 animé) ; aucune animation si « réduire les effets ».
+	local bannerScale = W.create("UIScale", { Scale = 1 }, bannerText)
+	local function pulse()
+		if ctx.reduceMotion() then
+			return
+		end
+		bannerScale.Scale = 1.35
+		TweenService:Create(bannerScale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	end
 
 	local function serverNow(): number
 		return workspace:GetServerTimeNow()
@@ -144,7 +156,9 @@ function RaceOverlay.build(ctx, env)
 			text = if s and s > 0 then ctx.t("ui.race.countdown.label", { s = s }) else ctx.t("ui.race.go.label")
 		elseif state.phase == "running" then
 			local s = RaceModel.secondsUntil(state.goAt, serverNow())
-			if s and s == 0 and serverNow() - (state.goAt or 0) < 1.5 then
+			if alertText then
+				text = alertText
+			elseif s and s == 0 and serverNow() - (state.goAt or 0) < 1.5 then
 				text = ctx.t("ui.race.go.label")
 			elseif splitText then
 				text = splitText
@@ -156,6 +170,7 @@ function RaceOverlay.build(ctx, env)
 		if text ~= lastText then
 			lastText = text
 			bannerText.Text = text or ""
+			pulse()
 		end
 	end
 
@@ -182,6 +197,15 @@ function RaceOverlay.build(ctx, env)
 					trackAbscissas[checkpointTotal + 1] = prep.length -- arrivée
 				end
 			end
+		end
+		if s.phase == "event" and s.event and s.event.type == "false_start" then
+			alertText = ctx.t("ui.race.false_start.label")
+			bannerText.TextColor3 = c.Danger
+			task.delay(2.5, function()
+				alertText = nil
+				bannerText.TextColor3 = c.Text
+			end)
+			refresh()
 		end
 		-- Progression : le serveur confirme chaque point franchi ; le HUD montre le prochain et le temps intermédiaire.
 		if s.phase == "event" and s.event and s.event.type == "checkpoint" and checkpointTotal > 0 then

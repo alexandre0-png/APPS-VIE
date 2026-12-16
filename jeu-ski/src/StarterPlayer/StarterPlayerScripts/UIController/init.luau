@@ -118,6 +118,11 @@ local function buildCtx()
 	return ctx
 end
 
+-- Code de langue courant publié pour les autres scripts client (bandeau d'embarquement, etc.).
+local function publishLanguage()
+	player:SetAttribute("Ski_Language", State.language)
+end
+
 local function keyOf(ctx): string
 	return string.format("%d|%.2f|%s|%d|%s", ctx.profile.minSize, ctx.profile.focusBoost, tostring(ctx.profile.compact), math.floor(ctx.profile.scale * 10), State.language)
 end
@@ -162,6 +167,7 @@ local function setLanguage(code: string)
 		return
 	end
 	State.language = code
+	publishLanguage()
 	State.persistLanguage(code)
 	State.changed:fire("language")
 	rebuild()
@@ -381,6 +387,7 @@ local function applyProfile(snapshot: any)
 		return text:pickLanguage(saved, localeId)
 	end)
 	SettingsApply.all(State.settings)
+	publishLanguage()
 	HudModel.setDiscipline(hud, State.discipline)
 	player:SetAttribute("Ski_Discipline", State.discipline)
 	createTutorial(true)
@@ -774,6 +781,7 @@ function UIController.start()
 	State.platform = detectPlatform()
 	SettingsApply.all(State.settings)
 	player:SetAttribute("Ski_MenuOpen", false)
+	publishLanguage()
 	GlisseBridge.start({
 		setSpeed = function(studsPerSecond: number)
 			UIController.Hud.setSpeed(studsPerSecond)
