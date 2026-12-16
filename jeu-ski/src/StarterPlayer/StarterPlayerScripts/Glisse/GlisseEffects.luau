@@ -1,7 +1,9 @@
 --!strict
 -- GlisseEffects : effets visuels LOCAUX de la glisse (aucun réseau) : projections de neige sous les skis, nuage de
 -- poudreuse en neige molle, traces au sol (Trail), gerbe à la réception. Texture moteur intégrée (aucun asset tiers).
--- Réglages : GlisseConfig.effects. Qualité graphique : champ `quality` (0..1), à brancher sur le réglage en 4 niveaux.
+-- Réglages : GlisseConfig.effects. Qualité : setQuality(échelle de particules 0..1, réduction d'effets) branché sur les
+-- attributs Ski_ParticleScale / Ski_ReduceEffects (menu Interface). GlisseEffects.Others : projections légères des
+-- AUTRES skieurs, calculées localement depuis leur vitesse répliquée (aucun réseau supplémentaire).
 
 local GlisseEffects = {}
 GlisseEffects.__index = GlisseEffects
@@ -63,8 +65,18 @@ function GlisseEffects.new(root: BasePart, rootOffset: number, cfg: any): any
 		a0 = a0,
 		a1 = a1,
 		quality = 1,
+		reduced = false,
 		snow = cfg.defaultSnow,
 	}, GlisseEffects)
+end
+
+-- scale : Ski_ParticleScale (0..1, réduction comprise) ; reduced : Ski_ReduceEffects (coupe aussi les traces).
+function GlisseEffects:setQuality(scale: number, reduced: boolean)
+	self.quality = math.clamp(if scale == scale then scale else 1, 0, 1)
+	self.reduced = reduced
+	if reduced then
+		self.trail.Enabled = false
+	end
 end
 
 -- amount 0..1 (contrôleur de discipline), airborne, snow (type de neige), speed (studs/s).
@@ -75,7 +87,7 @@ function GlisseEffects:update(amount: number, airborne: boolean, snow: string?, 
 	self.pe.Rate = if airborne then 0 else amount * ec.sprayRate * self.quality
 	local powderK = ec.powder[self.snow] or 0
 	self.powder.Rate = if airborne then 0 else powderK * ec.powderRate * math.clamp(sp / ec.powderRefSpeed, 0, 1.5) * self.quality
-	local on = not airborne and sp >= ec.trailMinSpeed and self.quality > 0.25
+	local on = not airborne and sp >= ec.trailMinSpeed and self.quality > 0.25 and not self.reduced
 	self.trail.Enabled = on
 	if on then
 		local tr = ec.trailTransparency[self.snow] or ec.trailTransparency.default
@@ -99,6 +111,78 @@ function GlisseEffects:destroy()
 	self.trail:Destroy()
 	self.a0:Destroy()
 	self.a1:Destroy()
+end
+
+-- Autres skieurs ----------------------------------------------------------------------------------------------------
+local Others = {}
+Others.__index = Others
+GlisseEffects.Others = Others
+
+function Others.new(cfg: any): any
+	return setmetatable({ cfg = cfg, byChar = {} :: { [Model]: any }, acc = 0, quality = 1, reduced = false }, Others)
+end
+
+function Others:setQuality(scale: number, reduced: boolean)
+	self.quality = math.clamp(if scale == scale then scale else 1, 0, 1)
+	self.reduced = reduced
+end
+
+local function dropEntry(e: any)
+	if e.att.Parent then
+		e.att:Destroy()
+	end
+end
+
+-- players : liste des joueurs ; me : joueur local ; focus : position de la caméra (distance).
+function Others:update(players: { Player }, me: Player, focus: Vector3?, dt: number)
+	local oc = self.cfg.othersEffects
+	self.acc += dt
+	if self.acc < oc.updateInterval then
+		return
+	end
+	self.acc = 0
+	local seen = {}
+	local off = self.reduced or self.quality <= 0
+	for _, p in players do
+		local char = p.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if p ~= me and char and root then
+			local disc = char:GetAttribute("GlisseDiscipline")
+			local riding = type(disc) == "string" and disc ~= "none"
+			local near = focus == nil or (root.Position - focus).Magnitude <= oc.maxDistance
+			if riding and near and not off then
+				seen[char] = true
+				local e = self.byChar[char]
+				if e == nil or not e.att.Parent then
+					local att = Instance.new("Attachment")
+					att.Name = "GlisseSprayOther"
+					att.Position = Vector3.new(0, -2.6, 0.8)
+					att.Parent = root
+					e = { att = att, pe = emitter(att, 0.5, 2, 0.3, 0.6, 5, 12) }
+					self.byChar[char] = e
+				end
+				local v = root.AssemblyLinearVelocity
+				local speed = Vector3.new(v.X, 0, v.Z).Magnitude
+				local code = char:GetAttribute("GlisseState")
+				local airborne = code == 1 or code == 2 -- en l'air ou à terre : pas de projections
+				local amount = if speed < oc.minSpeed or airborne then 0 else math.clamp(speed / 80, 0, 1)
+				e.pe.Rate = amount * self.cfg.effects.sprayRate * oc.rateFactor * self.quality
+			end
+		end
+	end
+	for char, e in self.byChar do
+		if not seen[char] then
+			dropEntry(e)
+			self.byChar[char] = nil
+		end
+	end
+end
+
+function Others:destroy()
+	for char, e in self.byChar do
+		dropEntry(e)
+		self.byChar[char] = nil
+	end
 end
 
 return GlisseEffects
