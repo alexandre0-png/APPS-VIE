@@ -16,7 +16,7 @@ local player = Players.LocalPlayer
 local zones = {} -- { x, z, radius, names = { dossiers }, culled, items = nil | { instances }, itemsAt }
 for _, key in ipairs(Config.TERR_ORDER) do -- REFONTE (lot 2) : une zone par territoire (Config.TERR), rayon du territoire
 	local t = Config.TERR[key]
-	zones[#zones + 1] = { x = t.x, z = t.z, radius = t.r, names = { Config.territoryFolder(key) }, culled = false }
+	zones[#zones + 1] = { x = t.x, z = t.z, radius = t.r, names = { Config.territoryFolder(key), "ZoneDecor_" .. key }, culled = false } -- PASSE 4 DÉCOR : décor d'identité du domaine masqué avec lui
 end
 
 -- PASSE 3 MONDE : emprises hors carte (salles à pièges du Château, salon du Château) masquées de loin comme les domaines (Culling.offMapZones, pur)

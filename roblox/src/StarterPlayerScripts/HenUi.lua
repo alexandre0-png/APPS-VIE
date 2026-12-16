@@ -227,6 +227,7 @@ function HenUi.start(ctx)
 				h.Name = "HenGlow"
 				h.FillTransparency = 0.25
 				h.OutlineTransparency = 0
+				h.DepthMode = Enum.HighlightDepthMode.Occluded -- retour Studio du 2026-12-16 : plus de silhouettes pleines vues à travers le décor
 				h.Parent = st
 				highlights[idx] = h
 			end

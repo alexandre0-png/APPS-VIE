@@ -32,6 +32,7 @@ SHARED = [("Config", "Config.lua"), ("Easing", "Easing.lua"), ("Cinema", "Cinema
           ("Heist", "Heist.lua"), ("GuardAI", "GuardAI.lua"), ("ZoneIntro", "ZoneIntro.lua"), ("CastleHall", "CastleHall.lua"), ("Security", "Security.lua"), ("Defense", "Defense.lua"),  # missions vol/gardiens et Monde (purs) ; lot 22 : protections achetables (pur)
           ("BattleLayout", "BattleLayout.lua"),  # refonte du combat : disposition pure de la scène face à face
           ("Graphics", "Graphics.lua"),  # lot graphismes : lumière unifiée, styles d'arbres, sol, LOD (planificateur pur)
+          ("BridgeKit", "BridgeKit.lua"), ("ZoneDecor", "ZoneDecor.lua"),  # passe 4 décor : ponts et pontons de bois (carte et hub), identité des zones (purs)
           ("Onboarding", "Onboarding.lua"),  # lot 17 : onboarding des 5 premières minutes (règles pures)
           ("Agenda", "Agenda.lua"),  # agenda : événements et récompenses à venir (pur)
           ("CalendarView", "CalendarView.lua"),  # retour Studio : modèle d'affichage visuel du calendrier (œufs, pets possibles, grand prix, espèces d'événement), pur
@@ -115,6 +116,8 @@ game_tree = [
             item("LocalScript", "EggAura", read("StarterPlayerScripts/EggAura.client.lua")),  # lot graphismes 4 : halos d'œufs, bulles de protection (aucune PointLight)
             item("LocalScript", "EnvAnim", read("StarterPlayerScripts/EnvAnim.client.lua")),  # lot 25 : environnement vivant (client seulement)
             item("LocalScript", "Tooltips", read("StarterPlayerScripts/Tooltips.client.lua")),  # lot 24 : infobulles (survol, appui long, manette)
+            item("LocalScript", "UiGuard", read("StarterPlayerScripts/UiGuard.client.lua")),  # menus v4 : garde-fou des décors d'interface translucides orphelins
+            item("ModuleScript", "CurrencyBadge", read("StarterPlayerScripts/CurrencyBadge.lua")),  # menus v4 : écusson de monnaie dessiné (requis par Client)
             item("LocalScript", "PetGaze", read("StarterPlayerScripts/PetGaze.client.lua")),  # lot 26 : regard des pets vers le joueur proche (client seulement)
             item("LocalScript", "ProtectionsUi", read("StarterPlayerScripts/ProtectionsUi.client.lua")),  # lot 22 : boutique des protections (menu de la base)
             item("LocalScript", "ArenaEntry", read("StarterPlayerScripts/ArenaEntry.client.lua")),  # refonte v3 : colisée estompé quand la caméra est dans l'entrée

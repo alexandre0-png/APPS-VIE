@@ -1062,9 +1062,10 @@ Config.Assets = {
 	guardHeights = { dog = 2.5, wolf = 3, bear = 5, knight = 4.5 }, -- hauteur en studs (= targetHeights)
 	propsMaxParts = { tree = 40, fir = 40, rock = 25, bush = 20, hut = 120, fence = 20, bridge = 30, fountain = 150, nest = 15 },
 	-- Nombre d'exemplaires posés sur la carte de la partie et hauteur en studs (le pont est mis à l'échelle sur sa longueur).
-	propsPlan = { tree = 12, fir = 5, rock = 10, bush = 10, hut = 3, fence = 0, bridge = 4 }, -- PASSE 2 MONDE : fence = 0 (les lignes de barrières dans les domaines doublaient les haies et chevauchaient meules et tombes) -- lot modèles texturés : 18 -> 12 arbres et 10 -> 5 sapins isolés, remplacés par des bosquets (groveBudgetParts)
+	propsPlan = { tree = 12, fir = 5, rock = 10, bush = 10, hut = 3, fence = 0, bridge = 0 }, -- PASSE 4 DÉCOR : bridge = 0 (le modèle de pont Blender n'est plus posé sur le pont procédural, voir bridgeModel) -- PASSE 2 MONDE : fence = 0 (les lignes de barrières dans les domaines doublaient les haies et chevauchaient meules et tombes) -- lot modèles texturés : 18 -> 12 arbres et 10 -> 5 sapins isolés, remplacés par des bosquets (groveBudgetParts)
 	propsHeight = { tree = 12, fir = 14, rock = 3.5, bush = 2.5, hut = 11, fence = 3, bridge = 1.5, fountain = 7, nest = 1.2 },
 	bridgeLength = 18,
+	bridgeModel = false, -- PASSE 4 DÉCOR : le modèle `props.bridge_rail` posé PAR-DESSUS le pont procédural (lisses croisées, planches décalées, rails au sol) n'est plus posé ; le pont est entièrement procédural (Shared/BridgeKit)
 	propsBudgetParts = 2600, -- pire cas (exemplaires x plafond de Parts) à ne jamais dépasser ; le placement s'arrête aussi au compte réel
 	smallDetail = 0.6, -- pièces dont la plus grande arête est inférieure : CastShadow = false
 	-- Décor du hub (modèles catalogue fournis par l'utilisateur) : chargés par Assets.loadDecor, placés selon Config.HubDecor. Le hub est déjà
@@ -1468,9 +1469,11 @@ Config.HubDecor = {
 -- Décor de village du HUB (lot scn_*) : { modèle, x, z, rotation (nil = face au centre), largeur forcée (nil = dimension par défaut) }. Placé après le décor
 -- procédural ; les arbres et fleurs procéduraux sous l'empreinte sont retirés. Mare procédurale : Config.HubPond.
 Config.HubPond = { x = -125, z = 30, w = 36, d = 18 }
+-- PASSE 4 DÉCOR : pont de bois procédural (Shared/BridgeKit) en travers de la mare, dans sa petite largeur ; culées sur l'herbe (|s| > d/2 + 1),
+-- pieux dans le fond. Remplace le modèle Blender scn_pont_pierre (40 studs, plus large que la mare, retiré de Config.HubScenery).
+Config.HubBridge = { x = -125, z = 30, axis = "NS", len = 26, w = 10, deckTop = 0.7, piles = { -4, 4 } }
 Config.HubScenery = {
 	{ "scn_ile_sakura", 130, 40 },
-	{ "scn_pont_pierre", -125, 30, 0 },
 	{ "scn_puits", -100, 75 },
 	{ "scn_maison_colombages", -150, -40 }, { "scn_maison_colombages", 155, -45 }, { "scn_maison_colombages", 95, 115 }, { "scn_maison_colombages", -95, 125 },
 	{ "scn_tour_cloche", 0, 165 },
@@ -2583,7 +2586,7 @@ do
 		},
 		fallPool = { x = court.x + 55, z = court.z + 39, r = 5 }, -- bassin rond au pied de la cascade (source du ruisseau)
 		waterfall = { x = court.x + 55, z = court.z + 32, h = 10 },
-		bridges = { { name = "Castle", x = court.x - 50, z = court.z + 52, axis = "NS", w = 12, len = 30, stone = true }, { name = "North", x = -50, z = -200, axis = "NS", w = 6, len = 30 } }, -- PASSE 2 MONDE : 28 -> 30, le sentier du lac part du bout nord (-215), hors des berges
+		bridges = { { name = "Castle", x = court.x - 50, z = court.z + 52, axis = "NS", w = 12, len = 30, stone = true }, { name = "North", x = -50, z = -200, axis = "NS", w = 10, len = 30 } }, -- PASSE 2 MONDE : 28 -> 30, le sentier du lac part du bout nord (-215), hors des berges ; PASSE 4 DÉCOR : largeur 6 -> 10 (route de 10, passage libre de 8,8 entre les garde-corps)
 		forests = { { x0 = -172, x1 = -162, z0 = -205, z1 = -45, max = 12 }, { x0 = -172, x1 = 20, z0 = -318, z1 = -309, max = 12 }, { x0 = 162, x1 = 172, z0 = -195, z1 = -45, max = 10 }, { x0 = -172, x1 = 172, z0 = 163, z1 = 172, max = 16 } },
 		groves = { { x = -150, z = 128 }, { x = 150, z = 128 } }, groveRadius = 10, groveTrees = 5,
 		hills = { { x = -150, z = -298, h = 8, r = 18 }, { x = -160, z = 158, h = 4, r = 12 } },
@@ -2602,7 +2605,7 @@ do
 		bridgeHalfGap = 3, -- demi-largeur minimale du passage laissé dans le mur invisible de la rivière du Nord à un pont (sinon demi-largeur du pont)
 		wallHeight = 40, -- murs invisibles (bornes) : plus hauts que les collines (on ne les enjambe jamais)
 		riverWall = false, -- VAGUE 1 : pas de mur invisible sur la ligne médiane de la rivière du Nord : elle se passe à gué
-		docks = { { lake = 1, x = -136, z = -246, len = 9, w = 4 } }, -- ponton (avance vers le centre du lac)
+		docks = { { lake = 1, x = -131.3, z = -243.9, len = 9, w = 5 } }, -- ponton (avance vers le centre du lac). PASSE 4 DÉCOR : point d'ancrage à 15 du centre (1 stud dans l'eau) : le tablier part de la rive de gravier (culée posée sur la berge, plus dans l'eau) ; largeur 4 -> 5
 		cabin = { x = -112, z = -211, w = 10, d = 8, door = "north" }, -- cabane du pêcheur (lac du Moulin). PASSE 2 MONDE : posée au bout du sentier MillLake, porte face au sentier (avant : à 14 studs du bout du sentier, porte côté lac)
 		procTrees = 24, -- arbres procéduraux des forêts de bordure (2 Parts chacun ; les bosquets en ajoutent groveTrees chacun)
 		-- Chemins : routes (paved, demi-largeur pathHalf) et sentiers (minor, minorHalf), MÊME matériau. Polylignes (x, z). Les routes partent du centre
@@ -2721,6 +2724,8 @@ function Config.lightingZoneAt(x, z)
 end
 
 -- Sol, arbres, performance : toutes les valeurs du lot graphismes (planificateur pur ReplicatedStorage/Shared/Graphics, posé par Builder.dressGraphics).
+-- PASSE 4 DÉCOR (audit/DIRECTIVES_DECOR_V4.md) : identité visuelle des zones (Shared/ZoneDecor, Builder.dressZones), budget de Parts SÉPARÉ.
+Config.ZONE_DECOR = { enabled = true, budgetParts = 380 }
 Config.GRAPHICS = {
 	enabled = true,
 	budgetParts = 700, -- Parts du lot (chemins, bordures, touffes, fleurs) : budget SÉPARÉ posé après la carte (la carte procédurale garde son plafond de 1200)
@@ -3105,7 +3110,7 @@ Config.HATCH_FX = { Enabled = true, replaceCine = true, billboardSeconds = 6 }
 -- Éclosion 3D (StarterPlayerScripts/Hatch3D + Shared/Hatch3DPlan) : scène 3D indépendante (ViewportFrame) à la place de l'écran 2D de HatchFx ; une erreur
 -- coupe la 3D pour la session et rend la main à l'écran 2D. false : écran 2D seul (comportement d'avant).
 Config.HATCH_3D = { Enabled = true }
-Config.BATTLE_FX = { Enabled = true, intro = true, typeFx = true, specialEvery = 5, scene = true } -- scene : combat en vue face à face (BattleScene) ; false = ancien panneau compact
+Config.BATTLE_FX = { Enabled = true, intro = true, typeFx = true, specialEvery = 5, scene = true, punch = true, shake = true } -- scene : combat en vue face à face (BattleScene) ; false = ancien panneau compact ; punch : retours de jeu (flash du pet touché, gonflement des nombres, secousse légère du monde 3D sur gros coup), false = comportement d'avant ; shake = false : pas de secousse (Config.REVEAL.forceReduced coupe aussi secousse et gonflement)
 -- Données des effets par type (ReplicatedStorage/TypeFx, partagé) ; absent hors de Roblox (tests purs) : le client relit alors le module directement.
 do
 	local ok, mod = pcall(function()

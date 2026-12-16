@@ -14,6 +14,31 @@
 | Les mêmes tests avec Lune | `lune run roblox/tests/run.luau` | Exécuté par l'autre environnement (454 réussis à l'époque, selon son rapport ; non relancé avec les nouveaux tests) ; non exécutable ici. |
 | Playtest Roblox Studio (2 joueurs) | voir `publication/LISTING.md` §5 | **Non fait.** Tout ce qui touche au rendu, au réseau, aux DataStore et aux achats n'a été que relu. |
 
+## Passe « menus v4 : vitesse retirée, écusson de monnaie, menus stylisés, bugs du retour Studio » (2026-12-16)
+
+Exécuté (commande lancée, résultat observé) :
+- `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : premier passage : 2 problèmes (« CurrencyBadge.lua / UiGuard.client.lua absent de ChipeOeufs.rbxlx ») : les deux nouveaux scripts n'étaient pas déclarés dans `build_place.py` (Client aurait attendu CurrencyBadge sans fin). Ajoutés, test permanent ajouté (chaque script client doit être déclaré), reconstruit, relancé : « ✅ Aucun problème détecté » (7 min 51 s, tests compris).
+- Suites lancées seules (lupa) après les changements : menus_v4 (30, nouveau), uistyle (45), ui_adaptatif (47), retour_studio (37), sellers (71), refonte_ui (56), lot26 (73), tour (60), lot16 (64), lot18 (49), lot19 (57), lot20 (73), lot27 (26), garde_echelle (75), calendrier_visuel (52), carte (47), evolveui (90), onboarding (75), protections (58), retention (39), agenda (43), battlelayout (151), battlestates (101), bestiaire_v2 (35), mobs (72), modeles (139), vague1 (46) : 0 échec. Avant correction : 2 échecs ui_adaptatif (objectif sur la colonne de l'œuf porté et notifications vers le centre sur téléphone en paysage), 1 retour_studio (ancienne pièce), 1 sellers (4 -> 3 lignes) : corrigés.
+- Mutants faits à la main sur `menus_v4` : ancien préfixe d'infobulle « pieces », « +N/s » qui recouvre la valeur de 2 px, objectif remonté de 20 px, CurrencyBadge retiré de `build_place.py` : 1 échec signalé chacun, fichiers restaurés.
+- `stylua --check` (2.7.0) : OK sur `CurrencyBadge.lua`, `UiGuard.client.lua`, `tests/menus_v4.luau` (formatés). Les fichiers existants touchés (Client, UiStyle, Layout…) avaient déjà des écarts de format : pas reformatés en entier (diff ciblé, autres agents en parallèle).
+- `rojo build default.project.json` : OK.
+
+Non exécuté : selene (« failed to collect roblox standard library: error when getting API dump », réseau) ; Lune (les tests passent par lupa) ; rendu réel des dégradés, des hexagones tournés, des infobulles et des panneaux 3D (Studio requis).
+
+À tester dans Studio : voir `A_FAIRE_UTILISATEUR.md`, section « 0duovicies ».
+## Passe « audit des animations de combat » (2026-12-16)
+
+Exécuté (commande lancée, résultat observé) :
+- `python3 roblox/tests/run_combat_anim.py` : 57 réussies, 0 échec (chronologie sur 40 vrais combats du moteur, retours de jeu, placement des étiquettes sur 17 écrans, narration 30 / 60 FPS, BattleScene / BattleUi / TypeFx dans le runtime factice). Mutant fait à la main (bug FX.hits réintroduit) : 3 échecs signalés.
+- `run_battlestates.py` 101/0, `run_battlelayout.py` 151/0, `run_refonte_ui.py` 56/0, `run_lot10.py` 113/0.
+- `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : « Aucun problème détecté », tests compris (run_tests.py : 6906 réussis, 0 échoué). Avant la correction finale : 1 problème (la fonction locale `delay(` de TypeFx était prise pour l'API dépréciée `delay` ; renommée `later`), puis tout relancé.
+- `stylua --check` (2.7.0) : `tests/combat_anim.luau` formaté et OK. BattleLayout, BattleScene, BattleUi, TypeFx avaient déjà des écarts de format avant cette passe : pas reformatés en entier (diff ciblé).
+- `rojo build default.project.json` : OK.
+
+Non exécuté : selene (std Roblox non téléchargeable, voir passes précédentes) ; Lune.
+
+À tester dans Studio : `audit/COMBAT_ANIMATIONS.md` §6 et `A_FAIRE_UTILISATEUR.md`.
+
 ## Passe « rétention : Divins d'événement, défi du jour, ouverture d'œuf, mesures » (2026-12-16)
 
 Exécuté (commande lancée, résultat observé) :
@@ -194,3 +219,15 @@ Réellement lancés :
 | `python3 roblox/tools/check.py` | **Exécuté après la correction : « Aucun problème détecté ».** (La première exécution signalait 1 problème : les 2 tests en échec ci-dessus.) |
 | stylua, selene, rojo, Lune, luau-analyze | **Non exécutés** : absents de l'environnement (`which` ne trouve aucun d'eux). |
 | Playtest Studio | **Non fait** : rendu du hub, muret, masquage des salles du Château et cinématique sont seulement relus (scénarios dans `A_FAIRE_UTILISATEUR.md`). |
+
+## Passe « décor 4 : ponts propres, identité de chaque zone » (2026-12-16)
+
+| Commande | Résultat |
+|---|---|
+| `git tag backup/jeu3-decor4-2026-12-16` | Exécuté avant les modifications. |
+| `python3 roblox/tests/run_carte.py` | **Exécuté : 65 réussis, 0 échec** (47 avant la passe). Mutation faite à la main (planches à jeu négatif, lisses au ras des poteaux) : 3 contrôles échouent comme prévu (ponts de la carte, pont du hub, z-fighting du hub), puis fichier restauré. |
+| `run_decor.py`, `run_graphics.py`, `run_monde.py`, `run_envanim.py`, `run_modeles.py`, `run_textures.py`, `run_garde_echelle.py` | **Exécutés : 0 échec** (90, 54, 60, 58, 139, 33, 75 réussis). Pic de Parts du test bout en bout : 2 685 avec 5 joueurs (2 366 avant), plafond 7 000. |
+| `python3 roblox/tools/build_place.py` | Exécuté après la dernière modification de code (ChipeOeufs.rbxlx, Hub.rbxlx ; BridgeKit et ZoneDecor ajoutés à la liste SHARED). |
+| `python3 roblox/tools/check.py` | **Exécuté : « Aucun problème détecté »** (7 min 38 s, suite complète comprise). |
+| stylua, selene, rojo, Lune, luau-analyze | **Non exécutés** : absents de l'environnement (`which` ne trouve aucun d'eux). |
+| Playtest Studio | **Non fait** : rendu des ponts et des zones seulement relu et mesuré sur les plans (scénarios dans `A_FAIRE_UTILISATEUR.md`). |

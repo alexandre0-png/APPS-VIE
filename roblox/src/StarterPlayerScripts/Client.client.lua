@@ -21,6 +21,7 @@ local SlotFx = require(script.Parent:WaitForChild("SlotFx"))
 local VfxKitMod = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("VfxKit"))
 local Vfx = VfxKitMod.new(Config, Easing)
 local CoinIcon = require(script.Parent:WaitForChild("CoinIcon"))
+local CurrencyBadge = require(script.Parent:WaitForChild("CurrencyBadge")) -- refonte v4 : écusson de monnaie dessiné (médaille hexagonale)
 local Riddle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Riddle")) -- énigme de la Mère Poule (règles pures, lot 6)
 local Calendar = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Calendar")) -- calendrier de 30 jours (règles pures, lot 9b : textes des cartes)
 local HenUi = require(script.Parent:WaitForChild("HenUi")) -- dialogue, ❗, plumes, berceuse, cible du faisceau
@@ -302,6 +303,81 @@ local function glossy(obj, kind, radius, thickness)
 	return st
 end
 
+---------------------------------------------------------------- Refonte des menus v4 (retour Studio du 2026-12-16) : application du système visuel de UiStyle
+-- Fond profond + accent par catégorie (UiStyle.panelAccent), dégradés (UIGradient « SkinGradient »), liserés doux (UIStroke « SkinStroke »), états survol /
+-- appui / désactivé. Rangé dans L15 (limite de 200 variables locales). Purement visuel : aucun remote, aucun achat, aucun identifiant touché.
+L15.accent = L10.UiStyle.ACCENT.shop -- accent de la fenêtre ouverte (recalculé à chaque rendu)
+function L15.rgb(c)
+	return Color3.fromRGB(c[1], c[2], c[3])
+end
+-- Dégradé vertical d'une surface (kind : panel, header, card, tile, primary, ghost, rail). La couleur de fond passe au blanc : le dégradé donne la teinte.
+function L15.grad(obj, kind, accent)
+	local g = L10.UiStyle.gradient(kind, accent)
+	local ug = obj:FindFirstChild("SkinGradient") or make("UIGradient", { Name = "SkinGradient" }, obj)
+	ug.Color = ColorSequence.new(L15.rgb(g.top), L15.rgb(g.bottom))
+	ug.Rotation = g.rotation
+	obj.BackgroundColor3 = Color3.new(1, 1, 1)
+	obj.BackgroundTransparency = 0
+	return ug
+end
+-- Liseré doux (un seul par objet).
+function L15.soft(obj, color, transparency, thickness)
+	local st = obj:FindFirstChild("SkinStroke") or make("UIStroke", { Name = "SkinStroke", ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, obj)
+	st.Color = color
+	st.Transparency = transparency or 0.5
+	st.Thickness = thickness or 1.5
+	return st
+end
+-- Bouton : relief léger (dégradé multiplicatif blanc -> gris clair), liseré doux, états. La COULEUR de fond reste celle posée par l'appelant (prix payable
+-- ou non : paintCost, bouton désactivé COL.dis) ; survol = plus lumineux + liseré net, appui = plus sombre (UiStyle.MOTION), jamais sur un bouton désactivé.
+L15.SHADE = { idle = { 1, 0.86 }, hover = { 1, 1 }, press = { 0.82, 0.74 } }
+function L15.skinButton(b, strokeColor)
+	local old = b:FindFirstChild("Shine")
+	if old then
+		old:Destroy() -- ancien reflet « glossy » : remplacé par le dégradé
+	end
+	for _, c in ipairs(b:GetChildren()) do
+		if c:IsA("UIGradient") and c.Name ~= "SkinGradient" then
+			c:Destroy()
+		elseif c:IsA("UIStroke") and c.Name ~= "SkinStroke" then
+			c:Destroy()
+		end
+	end
+	local ug = b:FindFirstChild("SkinGradient") or make("UIGradient", { Name = "SkinGradient", Rotation = 90 }, b)
+	local st = L15.soft(b, strokeColor or Color3.new(1, 1, 1), 0.7, 1.5)
+	local function set(name)
+		local k = L15.SHADE[name] or L15.SHADE.idle
+		local dis = b.BackgroundColor3 == COL.dis
+		if dis then
+			k = L15.SHADE.idle
+		end
+		ug.Color = ColorSequence.new(Color3.new(k[1], k[1], k[1]), Color3.new(k[2], k[2], k[2]))
+		st.Transparency = (name == "hover" and not dis) and 0.15 or 0.7
+	end
+	set("idle")
+	b.MouseEnter:Connect(function()
+		if not UserInputService.TouchEnabled then
+			set("hover")
+		end
+	end)
+	b.MouseLeave:Connect(function()
+		set("idle")
+	end)
+	b.MouseButton1Down:Connect(function()
+		set("press")
+	end)
+	b.MouseButton1Up:Connect(function()
+		set(UserInputService.TouchEnabled and "idle" or "hover")
+	end)
+	b.SelectionGained:Connect(function()
+		set("hover")
+	end)
+	b.SelectionLost:Connect(function()
+		set("idle")
+	end)
+	return b
+end
+
 -- Retour Studio : CoreUISafeInsets (et non DeviceSafeInsets) : tout le HUD et les fenêtres passent SOUS la barre Roblox (menu, chat, micro), jamais dessous.
 local gui = make("ScreenGui", { Name = "ChipeUI", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, IgnoreGuiInset = false, ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets }, player:WaitForChild("PlayerGui"))
 -- Retour Studio : glyphes sûrs seulement (emojis et symboles inconnus de la police : « ▯ ») dans toute l'interface et les étiquettes du monde.
@@ -316,28 +392,24 @@ local hudRoot = make("Frame", { Name = "Hud", BackgroundTransparency = 1, Size =
 local hudScale = make("UIScale", { Scale = 1 }, hudRoot)
 local hudParts = {} -- nom de Layout -> objet à placer
 
-local function pill(y, icon, tint)
-	local f = make("Frame", { Size = UDim2.fromOffset(196, 52), BackgroundColor3 = COL.pill, BackgroundTransparency = 0.05 }, hudRoot)
-	corner(f, 26)
-	make("UIStroke", { Color = tint, Thickness = 2, Transparency = 0.15 }, f)
-	make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(34, 88, 58), Color3.fromRGB(10, 30, 20)), Rotation = 90 }, f)
+-- Refonte des menus v4 (retour Studio du 2026-12-16) : écusson de monnaie (CurrencyBadge : médaille hexagonale en relief sur plaque en dégradé, valeur en
+-- gros, « +N/s » dessous) au lieu de la gélule noire à pièce ronde. Le compteur « VITESSE » du HUD est SUPPRIMÉ : la vitesse reste un système de jeu, sa
+-- valeur se lit dans « Plus » (ligne « Vitesse ») et ses gains arrivent par les récompenses habituelles.
+local function coinBadge()
+	local f = make("Frame", { Name = "CoinBadge", Size = UDim2.fromOffset(196, 52), BackgroundTransparency = 1 }, hudRoot)
 	local scale = make("UIScale", { Scale = 1 }, f)
-	if icon == "coin" then -- retour Studio : pièce DESSINÉE (CoinIcon) au lieu de l'emoji 🪙 (affiché « ▯ »)
-		local ci = CoinIcon.build(f, 1, 38)
-		if ci then
-			ci.Position = UDim2.fromOffset(8, 7)
-		end
-	else
-		text(f, { Position = UDim2.fromOffset(8, 0), Size = UDim2.fromOffset(38, 52), Text = icon, TextSize = 24, TextColor3 = tint }) -- UI adaptative : 24 (UiStyle.HUD_TEXT) : <= 22 px réels sur téléphone, <= 32 ailleurs
+	local b = CurrencyBadge.build(f, { UiStyle = L10.UiStyle, font = L10.UiStyle.font(Enum, "title"), bodyFont = FONT })
+	if b then
+		L10.fit(b.value, L10.UiStyle.COIN_BADGE.value, 14) -- grands nombres : la valeur rapetisse (>= 14 px) au lieu de déborder
+		return b.value, b.rate, scale, f
 	end
-	local big = text(f, { Position = UDim2.fromOffset(50, 4), Size = UDim2.new(1, -56, 0, 28), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 24, Text = "0", TextStrokeTransparency = 0.6 })
-	local small = text(f, { Position = UDim2.fromOffset(50, 31), Size = UDim2.new(1, -56, 0, 16), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 13, TextColor3 = COL.muted, Text = "" })
+	-- repli (construction impossible) : deux textes simples, même place
+	local big = text(f, { Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -16, 0, 28), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 24, Text = "0" })
+	local small = text(f, { Position = UDim2.fromOffset(8, 31), Size = UDim2.new(1, -16, 0, 16), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 13, TextColor3 = COL.green, Text = "" })
 	return big, small, scale, f
 end
-local coinsBig, coinsSmall, coinsScale, coinsFrame = pill(8, "coin", COL.yellow)
-local speedBig, speedSmall, _, speedFrame = pill(66, "»", Color3.fromRGB(110, 190, 255))
-hudParts.pillCoins, hudParts.pillSpeed = coinsFrame, speedFrame
-speedSmall.Text = "VITESSE"
+local coinsBig, coinsSmall, coinsScale, coinsFrame = coinBadge()
+hudParts.pillCoins = coinsFrame
 
 local carryLbl = text(hudRoot, { Size = UDim2.fromOffset(170, 26), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 16, Text = "", BackgroundTransparency = 0.2, BackgroundColor3 = COL.pill })
 corner(carryLbl, 13)
@@ -963,6 +1035,43 @@ local scroll = make("ScrollingFrame", {
 	SelectionGroup = true, -- lot 18 : la manette reste dans la liste du panneau (boutons des lignes sélectionnables)
 }, panelFrame)
 make("UIListLayout", { Padding = UDim.new(0, L10.UiStyle.SPACING.sm), SortOrder = Enum.SortOrder.LayoutOrder }, scroll)
+-- Refonte des menus v4 : cadre de fenêtre stylé. Fond en dégradé profond, liseré doux à la couleur d'accent de la catégorie, bandeau de titre teinté avec
+-- un filet d'accent, onglets en « segment » sur un rail sombre, croix sombre ronde. Marqué « UiModalRoot » : les infobulles savent qu'une fenêtre est ouverte.
+L15.grad(panelFrame, "panel")
+L15.panelStroke = panelFrame:FindFirstChildOfClass("UIStroke")
+L15.panelHeader = make("Frame", { Name = "Header", Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 0, Active = false }, panelFrame)
+corner(L15.panelHeader, L10.UiStyle.RADIUS.panel)
+L15.headerGrad = make("UIGradient", { Rotation = 90 }, L15.panelHeader)
+L15.headerLine = make("Frame", { Name = "AccentLine", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.new(1, -32, 0, 2), BorderSizePixel = 0, BackgroundColor3 = COL.yellow, ZIndex = 0, Active = false }, L15.panelHeader)
+L15.titleBar = make("Frame", { Name = "TitleAccent", Position = UDim2.fromOffset(6, 14), Size = UDim2.fromOffset(4, 22), BorderSizePixel = 0, BackgroundColor3 = COL.yellow, Active = false }, panelFrame)
+corner(L15.titleBar, 2)
+L15.tabsBack = make("Frame", { Name = "TabsBack", BackgroundColor3 = COL.pill, BackgroundTransparency = 0.15, BorderSizePixel = 0, ZIndex = 0, Active = false }, panelFrame)
+corner(L15.tabsBack, 19)
+L15.soft(L15.tabsBack, COL.line, 0.6, 1)
+L15.skinButton(closeBtn, COL.line)
+closeBtn.BackgroundColor3 = COL.cardHi
+for _, c in ipairs(closeBtn:GetChildren()) do
+	if c.Name == "Cross" then
+		c.BackgroundColor3 = COL.text
+	end
+end
+pcall(function()
+	panelFrame:SetAttribute("UiModalRoot", "panel")
+	CollectionService:AddTag(panelFrame, "UiModalRoot")
+end)
+-- Teinte de la fenêtre selon la catégorie et l'onglet ouverts (boutique or, Robux vert, Passe violet, Packs orange, Couveuse cyan...).
+function L15.applyAccent()
+	local a = L10.UiStyle.panelAccent(panel and panel.name, panel and panel.tab, panel and panel.cat)
+	L15.accent = a
+	local g = L10.UiStyle.gradient("header", a)
+	L15.headerGrad.Color = ColorSequence.new(L15.rgb(g.top), L15.rgb(g.bottom))
+	L15.headerLine.BackgroundColor3 = L15.rgb(a)
+	L15.titleBar.BackgroundColor3 = L15.rgb(a)
+	if L15.panelStroke then
+		L15.panelStroke.Color = L15.rgb(L10.UiStyle.mix(L10.UiStyle.COLORS.line, a, 0.45))
+		L15.panelStroke.Transparency = 0.2
+	end
+end
 
 local function coins()
 	return player:GetAttribute("Coins") or 0
@@ -978,10 +1087,15 @@ local function addRow(o)
 	local f = make("Frame", { Size = UDim2.new(1, -8, 0, o.tall and 80 or 64), BackgroundColor3 = COL.panel }, scroll) -- lot 20 : o.tall = ligne de 80 px (3 lignes de texte)
 	corner(f, L10.UiStyle.RADIUS.card)
 	L10.shadow(f, "card")
+	L15.grad(f, "card") -- refonte v4 : carte en dégradé, liseré doux
+	L15.soft(f, COL.line, 0.65, 1)
 	-- thème icônes : PNG uploadée si le serveur l'a publiée (o.iconKey), sinon l'emoji de repli o.icon
 	local iconUrl = o.iconKey and L10.iconUrl(o.iconKey) or nil
 	-- une créature sans PNG n'affiche rien (pas d'emoji) ; les autres lignes gardent leur emoji de repli
-	local ic = text(f, { Position = UDim2.fromOffset(8, 9), Size = UDim2.fromOffset(46, 46), BackgroundTransparency = 0.7, BackgroundColor3 = Color3.new(0, 0, 0), Text = (iconUrl or o.iconKey) and "" or (o.icon or ""), TextSize = 28 })
+	local tile = make("Frame", { Name = "IconTile", Position = UDim2.fromOffset(8, 9), Size = UDim2.fromOffset(46, 46), BorderSizePixel = 0, Active = false }, f)
+	L15.grad(tile, "tile", L15.accent) -- refonte v4 : case d'icône teintée par la catégorie (derrière l'icône : le dégradé ne teinte pas son texte)
+	corner(tile, L10.UiStyle.RADIUS.icon)
+	local ic = text(f, { Position = UDim2.fromOffset(8, 9), Size = UDim2.fromOffset(46, 46), BackgroundTransparency = 1, BackgroundColor3 = Color3.new(0, 0, 0), Text = (iconUrl or o.iconKey) and "" or (o.icon or ""), TextSize = 28 })
 	if iconUrl then
 		make("ImageLabel", { Name = "RowIcon", BackgroundTransparency = 1, Size = UDim2.fromScale(0.9, 0.9), Position = UDim2.fromScale(0.05, 0.05), Image = iconUrl, ScaleType = Enum.ScaleType.Fit }, ic)
 	end
@@ -1010,6 +1124,7 @@ local function addRow(o)
 		local b2 = make("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -126, 0.5, 0), Size = UDim2.fromOffset(L15.ShopView.SMALL.w, L15.ShopView.SMALL.h), Selectable = true, Text = o.btn2, Font = FONT, TextSize = 18, BackgroundColor3 = o.btn2Color or COL.dis, TextColor3 = COL.dark }, f)
 		corner(b2, L10.UiStyle.RADIUS.button)
 		pressFx(b2)
+		L15.skinButton(b2)
 		if o.onClick2 then
 			b2.Activated:Connect(o.onClick2)
 		end
@@ -1019,6 +1134,7 @@ local function addRow(o)
 		corner(b, L10.UiStyle.RADIUS.button)
 		glossy(b, nil, L10.UiStyle.RADIUS.button, L10.UiStyle.STROKE.button)
 		pressFx(b)
+		L15.skinButton(b) -- refonte v4 : relief doux + états survol / appui (remplace le reflet « glossy »)
 		if o.cost then
 			costBtns[b] = o.cost
 			paintCost(b, o.cost)
@@ -1164,8 +1280,16 @@ function L15.cardGrid(cards, onPick)
 		local f = make("Frame", { Name = "Card_" .. tostring(c.key), LayoutOrder = i, BackgroundColor3 = COL.panel }, grid)
 		corner(f, L10.UiStyle.RADIUS.card)
 		make("UIStroke", { Color = c.owned and COL.dis or COL.bg, Thickness = 2 }, f)
+		-- refonte v4 : carte en dégradé, liseré doux teinté par la catégorie, case d'icône avec halo d'accent, filet d'accent en haut
+		local acc = L15.rgb(L15.accent)
+		L15.grad(f, "card")
+		f:FindFirstChildOfClass("UIStroke").Color = c.owned and COL.dis or L15.rgb(L10.UiStyle.mix(L10.UiStyle.COLORS.line, L15.accent, 0.35))
+		f:FindFirstChildOfClass("UIStroke").Thickness = 1.5
+		local topLine = make("Frame", { Name = "AccentTop", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.new(0.5, 0, 0, 3), BackgroundColor3 = c.owned and COL.dis or acc, BorderSizePixel = 0, Active = false }, f)
+		corner(topLine, 2)
 		local tile = make("Frame", { Name = "IconTile", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(CD.icon, CD.icon), BackgroundColor3 = COL.bg, BackgroundTransparency = 0.3 }, f)
 		corner(tile, L10.UiStyle.RADIUS.icon)
+		L15.grad(tile, "tile", L15.accent)
 		local url = c.iconKey and L10.iconUrl(c.iconKey) or nil
 		if url then
 			make("ImageLabel", { Name = "CardIcon", BackgroundTransparency = 1, Size = UDim2.fromScale(0.88, 0.88), Position = UDim2.fromScale(0.06, 0.06), Image = url, ScaleType = Enum.ScaleType.Fit }, tile)
@@ -1176,10 +1300,11 @@ function L15.cardGrid(cards, onPick)
 			end
 		end
 		text(f, { Name = "CardName", Position = UDim2.fromOffset(6, CD.icon + 12), Size = UDim2.new(1, -12, 0, 20), Text = c.title, TextSize = CD.nameText, TextColor3 = COL.text, TextTruncate = Enum.TextTruncate.AtEnd })
-		text(f, { Name = "CardPrice", Position = UDim2.fromOffset(6, CD.icon + 33), Size = UDim2.new(1, -12, 0, 26), Text = c.price, TextSize = c.owned and CD.nameText or CD.priceText, TextColor3 = c.owned and COL.muted or COL.yellow, Font = L10.UiStyle.font(Enum, "title"), TextTruncate = Enum.TextTruncate.AtEnd })
-		local b = make("TextButton", { Name = "CardBuy", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -16, 0, CD.button), Selectable = true, Text = c.btn, Font = FONT, TextSize = L10.UiStyle.TEXT.heading, AutoButtonColor = true, BackgroundColor3 = c.owned and COL.dis or COL.green, TextColor3 = c.owned and COL.disText or COL.dark }, f)
+		text(f, { Name = "CardPrice", Position = UDim2.fromOffset(6, CD.icon + 33), Size = UDim2.new(1, -12, 0, 26), Text = c.price, TextSize = c.owned and CD.nameText or CD.priceText, TextColor3 = c.owned and COL.muted or L15.rgb(L10.UiStyle.shade(L15.accent, 0.25)), Font = L10.UiStyle.font(Enum, "title"), TextTruncate = Enum.TextTruncate.AtEnd })
+		local b = make("TextButton", { Name = "CardBuy", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -16, 0, CD.button), Selectable = true, Text = c.btn, Font = FONT, TextSize = L10.UiStyle.TEXT.heading, AutoButtonColor = false, BackgroundColor3 = c.owned and COL.dis or acc, TextColor3 = c.owned and COL.disText or COL.dark }, f)
 		corner(b, L10.UiStyle.RADIUS.button)
 		pressFx(b)
+		L15.skinButton(b, L15.rgb(L10.UiStyle.shade(L15.accent, 0.45)))
 		b.Activated:Connect(function()
 			onPick(c)
 		end)
@@ -1193,13 +1318,12 @@ function L15.filterChips()
 	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, L10.UiStyle.SPACING.sm), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }, row)
 	for i, flt in ipairs(L15.ShopView.filters(Config.SHOP_CATEGORIES)) do
 		local on = panel.cat == flt.key
-		local b = make("TextButton", { Name = "Filter_" .. flt.key, LayoutOrder = i, Selectable = true, Size = UDim2.fromOffset(0, F.h), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = on and COL.yellow or COL.bg, BackgroundTransparency = on and 0 or 0.2, Text = flt.label, Font = FONT, TextSize = F.text, TextColor3 = on and COL.dark or COL.muted }, row)
+		local fa = L10.UiStyle.panelAccent("shop", "robux", flt.key) -- refonte v4 : puce active à la couleur de sa catégorie (Packs orange, autres vert)
+		local b = make("TextButton", { Name = "Filter_" .. flt.key, LayoutOrder = i, Selectable = true, Size = UDim2.fromOffset(0, F.h), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = on and L15.rgb(fa) or COL.card, BackgroundTransparency = on and 0 or 0.2, Text = flt.label, Font = FONT, TextSize = F.text, TextColor3 = on and COL.dark or COL.muted, AutoButtonColor = false }, row)
 		make("UIPadding", { PaddingLeft = UDim.new(0, F.padX), PaddingRight = UDim.new(0, F.padX) }, b)
 		corner(b, F.h // 2)
-		if not on then
-			make("UIStroke", { Color = COL.panel, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
-		end
 		pressFx(b)
+		L15.skinButton(b, on and L15.rgb(L10.UiStyle.shade(fa, 0.4)) or COL.line)
 		b.Activated:Connect(function()
 			panel.cat, panel.card = flt.key, nil
 			render()
@@ -1336,6 +1460,27 @@ local function grantText(list)
 	end
 	return table.concat(out, " + ")
 end
+-- Refonte v4 : carte d'en-tête du passe (titre + jours restants, ligne de palier, barre de progression, XP du jour en légende). Hauteur fixe 76 px.
+function L15.seasonCard(h, day)
+	local T = L10.UiStyle.TYPE
+	local acc = L15.rgb(L10.UiStyle.ACCENT.pass)
+	local f = make("Frame", { Name = "SeasonHead", Size = UDim2.new(1, -8, 0, 76), BorderSizePixel = 0 }, scroll)
+	corner(f, L10.UiStyle.RADIUS.card)
+	L15.grad(f, "header", L10.UiStyle.ACCENT.pass)
+	L15.soft(f, acc, 0.35, 1.5)
+	text(f, { Name = "Title", Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -90, 0, 22), TextXAlignment = Enum.TextXAlignment.Left, TextSize = T.body + 2, Font = L10.UiStyle.font(Enum, "title"), Text = h.title, TextTruncate = Enum.TextTruncate.AtEnd })
+	text(f, { Name = "Days", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 6), Size = UDim2.fromOffset(74, 22), TextXAlignment = Enum.TextXAlignment.Right, TextSize = T.body, TextColor3 = acc, Text = h.right })
+	text(f, { Name = "Sub", Position = UDim2.fromOffset(12, 28), Size = UDim2.new(1, -24, 0, 18), TextXAlignment = Enum.TextXAlignment.Left, TextSize = T.caption + 1, TextColor3 = COL.muted, Text = h.sub, TextTruncate = Enum.TextTruncate.AtEnd })
+	local bar = make("Frame", { Name = "Bar", Position = UDim2.fromOffset(12, 50), Size = UDim2.new(1, -24, 0, 8), BackgroundColor3 = COL.pill, BorderSizePixel = 0 }, f)
+	corner(bar, 4)
+	local fill = make("Frame", { Name = "Fill", Size = UDim2.fromScale(math.clamp(h.frac or 0, 0, 1), 1), BackgroundColor3 = acc, BorderSizePixel = 0 }, bar)
+	corner(fill, 4)
+	make("UIGradient", { Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 200, 200)), Rotation = 90 }, fill)
+	if type(day) == "string" and day ~= "" then
+		text(f, { Name = "Day", Position = UDim2.fromOffset(12, 59), Size = UDim2.new(1, -24, 0, 15), TextXAlignment = Enum.TextXAlignment.Left, TextSize = T.caption, TextColor3 = COL.muted, Text = day })
+	end
+	return f
+end
 function L15.renderSeason()
 	local v = L15.season
 	if not v then
@@ -1351,10 +1496,9 @@ function L15.renderSeason()
 			RAction:FireServer("seasonAck")
 		end })
 	end
-	if v.season == 0 then
-		addNote("🏅 Le passe de combat commence le 1er décembre 2026 (minuit UTC) : saisons de 60 jours, 30 paliers, piste gratuite et piste premium. L'XP gagnée d'ici là est gardée (" .. v.xp .. " XP).")
-	else
-		addNote("🏅 " .. tostring(v.name) .. " · " .. v.daysLeft .. " jour(s) restant(s) · palier " .. v.tier .. "/30 · " .. v.xp .. " XP" .. (v.tier < Config.SEASON.tiers and (" (encore " .. v.xpToNext .. " XP)") or "") .. "\nXP du jour : " .. v.dayXp .. "/" .. v.dailyCap .. " (victoire PvE 20, PvP 30, quête du jour 100, éclosion Épique+ 50 ; quêtes de la semaine 300 en plus).")
+	-- Retour Studio du 2026-12-16 : en-tête court (ShopView.seasonHead) : 2 lignes au plus + barre de progression, au lieu d'une ligne qui chevauchait les cartes
+	L15.seasonCard(L15.ShopView.seasonHead(v, Config.SEASON.tiers), L15.ShopView.seasonDay(v))
+	if v.season ~= 0 then
 		local any = false
 		for _, r in ipairs(v.rows) do
 			if r.reached and ((r.free and not r.freeClaimed) or (v.premium and r.premium and not r.premiumClaimed)) then
@@ -1486,14 +1630,26 @@ function render()
 	tabsFrame.Size = UDim2.new(1, hd.tabs.wOff, 0, hd.tabs.h)
 	scroll.Position = UDim2.fromOffset(10, hd.scrollY)
 	scroll.Size = UDim2.new(1, -20, 1, -(hd.scrollY + 10))
+	-- refonte v4 : teinte de la catégorie, bandeau de titre (jusqu'aux onglets), rail sombre derrière les onglets
+	L15.applyAccent()
+	L15.panelHeader.Visible = hd.title
+	L15.panelHeader.Size = UDim2.new(1, 0, 0, 46)
+	L15.titleBar.Visible = hd.title
+	L15.tabsBack.Visible = tabs ~= nil
+	L15.tabsBack.Position = UDim2.fromOffset(hd.tabs.x - 3, hd.tabs.y - 2)
+	L15.tabsBack.Size = UDim2.new(1, hd.tabs.wOff + 6, 0, hd.tabs.h + 4)
+	pcall(function() -- onglet / filtre / fiche changés : l'infobulle éventuelle disparaît (Tooltips.client.lua) ; attribut LOCAL, jamais lu par le serveur
+		player:SetAttribute("UiPanelTab", tostring(panel.name) .. ":" .. tostring(panel.tab) .. ":" .. tostring(panel.cat) .. ":" .. tostring(panel.card))
+	end)
 	if tabs then
 		for _, t in ipairs(tabs) do
 			local on = panel.tab == t[1]
-			local b = make("TextButton", { Size = UDim2.new(1 / #tabs, -6, 1, 0), BackgroundColor3 = on and COL.yellow or COL.panel, Text = t[2], Font = FONT, TextSize = L10.UiStyle.TEXT.tab, TextColor3 = on and COL.dark or COL.muted }, tabsFrame)
+			local b = make("TextButton", { Size = UDim2.new(1 / #tabs, -6, 1, 0), BackgroundColor3 = on and L15.rgb(L15.accent) or COL.card, BackgroundTransparency = on and 0 or 0.55, Text = t[2], Font = FONT, TextSize = L10.UiStyle.TEXT.tab, TextColor3 = on and COL.dark or COL.muted, AutoButtonColor = false }, tabsFrame)
 			L10.fit(b, L10.UiStyle.TEXT.tab, 12) -- UI adaptative 2 : jamais sous 12 px (avant 9) ; 6 onglets tiennent sur téléphone en paysage (test ui_adaptatif)
 			make("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) }, b)
 			corner(b, 17)
 			pressFx(b)
+			L15.skinButton(b, on and L15.rgb(L10.UiStyle.shade(L15.accent, 0.4)) or COL.line)
 			if (t[1] == "puzzle" and type(state.hen) == "table" and state.hen.alert == true) or (panel.name == "bonus" and ((t[1] == "cal" and type(state.cal) == "table" and state.cal.canToday == true) or (t[1] == "daily" and state.dailyReady))) then -- pastille « 1 » : l'énigme du jour, le calendrier ou le bonus attend
 				local badge = make("TextLabel", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -2, 0, -3), Size = UDim2.fromOffset(18, 18), BackgroundColor3 = COL.red, Text = "1", TextSize = 12, Font = FONT, TextColor3 = COL.text, ZIndex = 5 }, b)
 				corner(badge, 9)
@@ -2040,6 +2196,8 @@ function render()
 		end
 	elseif panel.name == "more" then
 		L15.renderHub() -- refonte v3 : Bonus (calendrier, agenda, activités) et Top, rangés ici pour garder 6 boutons sur le rail
+		-- Retour Studio du 2026-12-16 : la vitesse n'a plus de compteur dans le HUD ; sa valeur et la façon de l'augmenter sont ici (affichage seul).
+		addRow({ icon = "", iconKey = "ui_etoile", title = "Vitesse de course : " .. fmt(math.floor(player:GetAttribute("Speed") or 0)), desc = "Cours sur le terrain d'entraînement pour courir plus vite." })
 		if player:GetAttribute("Newbie") == true then -- retour Studio : fin anticipée de la protection débutant (était une bulle verte permanente du HUD)
 			addRow({ icon = "", iconKey = "ui_bouclier", title = "Protection débutant", desc = "Tes œufs ne peuvent pas être volés. Prêt pour le PvP ?", btn = "Terminer", btnColor = COL.yellow, onClick = function()
 				RAction:FireServer("newbieOff")
@@ -2219,14 +2377,26 @@ end
 -- Transitions : le menu s'ouvre en rebondissant légèrement et se referme en rétrécissant (Config.Animations.menuTransitions).
 local panelScale = make("UIScale", { Scale = 1 }, panelFrame)
 local hideToken = 0
+-- Refonte v4 (UiStyle.MOTION) : ouverture 0,16 s de 0,95 à 1 (sans rebond), fermeture 0,12 s ; chaque animation ANNULE la précédente (ouvrir pendant
+-- une fermeture, ou l'inverse, ne laisse jamais la fenêtre à une échelle intermédiaire).
+L15.panelTween = nil
+function L15.panelAnim(goal, seconds, dir)
+	if L15.panelTween then
+		pcall(function()
+			L15.panelTween:Cancel()
+		end)
+	end
+	L15.panelTween = TweenService:Create(panelScale, TweenInfo.new(seconds, Enum.EasingStyle.Quart, dir), { Scale = goal })
+	L15.panelTween:Play()
+end
 local function showPanel()
 	hideToken += 1 -- annule une fermeture en cours
 	panelFrame.Visible = true
 	panelScale.Scale = 1
 	if Config.animEnabled("menuTransitions") then
 		pcall(function()
-			panelScale.Scale = 0.88
-			TweenService:Create(panelScale, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+			panelScale.Scale = L10.UiStyle.MOTION.from
+			L15.panelAnim(1, L10.UiStyle.MOTION.open, Enum.EasingDirection.Out)
 		end)
 	end
 end
@@ -2237,8 +2407,8 @@ function hidePanel()
 		local ok = pcall(function()
 			hideToken += 1
 			local token = hideToken
-			TweenService:Create(panelScale, TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.92 }):Play()
-			task.delay(0.1, function()
+			L15.panelAnim(L10.UiStyle.MOTION.from, L10.UiStyle.MOTION.close, Enum.EasingDirection.In)
+			task.delay(L10.UiStyle.MOTION.close, function()
 				if token == hideToken and not panel then
 					panelFrame.Visible = false
 					panelScale.Scale = 1
@@ -2330,7 +2500,27 @@ for i, n in ipairs(navDefs) do
 		pressFx(b)
 	end
 	corner(b, L10.UiStyle.RADIUS.card)
-	make("UIStroke", { Color = gold and COL.dark or COL.panel, Thickness = 2 }, b)
+	local navStroke = make("UIStroke", { Color = gold and COL.dark or COL.panel, Thickness = 2 }, b)
+	-- refonte v4 : bouton du rail en verre sombre (dégradé), liseré doux et filet bas à la couleur de sa catégorie ; survol = liseré net. Robux reste doré.
+	local acc = L10.UiStyle.accentOf(n[1])
+	if gold then
+		L15.grad(b, "primary", L10.UiStyle.COLORS.yellow)
+	else
+		L15.grad(b, "rail")
+		navStroke.Color, navStroke.Thickness, navStroke.Transparency = L15.rgb(L10.UiStyle.mix(L10.UiStyle.COLORS.line, acc, 0.5)), 1.5, 0.45
+		local bar = make("Frame", { Name = "NavAccent", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -3), Size = UDim2.fromOffset(18, 3), BackgroundColor3 = L15.rgb(acc), BorderSizePixel = 0, Active = false, ZIndex = 2 }, b)
+		corner(bar, 2)
+	end
+	if b:IsA("TextButton") then
+		b.MouseEnter:Connect(function()
+			if not UserInputService.TouchEnabled then
+				navStroke.Transparency = 0.05
+			end
+		end)
+		b.MouseLeave:Connect(function()
+			navStroke.Transparency = gold and 0 or 0.45
+		end)
+	end
 	local navText = gold and COL.dark or COL.text
 	if n[1] ~= "combat" then
 		local ni = text(b, { Name = "NavIcon", Size = UDim2.new(1, 0, 0, 30), Position = UDim2.fromOffset(0, 2), Text = n[2], TextSize = 22, TextColor3 = navText, Font = L10.UiStyle.font(Enum, "title") })
@@ -2494,7 +2684,7 @@ for _, n in ipairs(navDefs) do
 	end
 end
 -- UI adaptative : sobriété au départ (UiStyle.revealStage, testé) : au premier lancement, pièces + objectif + « Plus » seulement ; Boutique, Pets,
--- Missions et la vitesse arrivent après la première éclosion ; Combat et Robux à l'étape « combat » du tutoriel (ou tutoriel fini / passé, profil existant,
+-- Missions arrivent après la première éclosion ; Combat et Robux à l'étape « combat » du tutoriel (ou tutoriel fini / passé, profil existant,
 -- 10 min de session). Chaque arrivée : un petit rebond du bouton et UNE notification (file unique). Les pastilles : 2 au plus, jamais sur un bouton caché.
 L15.joinT = os.clock()
 L15.reveal = { stage = nil }
@@ -2520,7 +2710,6 @@ function L15.applyReveal()
 				b.Visible = show
 			end
 		end
-		speedFrame.Visible = L10.UiStyle.revealVisible("speed", stage)
 		local words = L10.UiStyle.revealNew(prev, stage) -- vide quand prev = nil
 		if #words > 0 then
 			toast("Nouveau dans le menu : " .. table.concat(words, ", "))
@@ -2943,7 +3132,7 @@ local function applyLayout()
 	local rects, scale, dw, dh, ex = Layout.rects(w, h, math.max(1, navShown), Layout.topPad(cut), L15.device)
 	hudScale.Scale = scale
 	hudRoot.Size = UDim2.fromOffset(dw, dh)
-	if L15.toolsFrame then -- retour Studio : sous la colonne de gauche (plus d'ancrage au milieu de l'écran qui chevauchait la vitesse et l'objectif)
+	if L15.toolsFrame then -- retour Studio : sous la colonne de gauche (plus d'ancrage au milieu de l'écran qui chevauchait l'objectif)
 		local tr = ex.tools -- Layout.tools(rects) au bureau ; sur tactile, place calculée par Layout.touchRects
 		L15.toolsFrame.Position = UDim2.fromOffset(tr.x, tr.y)
 		L15.toolsFrame.Size = UDim2.fromOffset(tr.w, tr.h)
@@ -3706,8 +3895,7 @@ local function refreshStats()
 	if player:GetAttribute("Idle") == true then
 		coinsSmall.Text = "En pause : bouge !" -- UI adaptative : remplace la ligne « Inactif » du centre de l'écran
 	end
-	coinsSmall.TextColor3 = player:GetAttribute("Idle") == true and Color3.fromRGB(255, 190, 110) or COL.muted
-	speedBig.Text = fmt(math.floor(player:GetAttribute("Speed") or 0))
+	coinsSmall.TextColor3 = player:GetAttribute("Idle") == true and Color3.fromRGB(255, 190, 110) or COL.green -- menus v4 : gain par seconde en vert sous la valeur (écusson)
 	for b, cost in pairs(costBtns) do
 		if b.Parent then
 			paintCost(b, cost)
@@ -3724,7 +3912,7 @@ player:GetAttributeChangedSignal("Coins"):Connect(function()
 	if delta > math.max((player:GetAttribute("Income") or 0) * 2.5, 8) then
 		coinsScale.Scale = 1.18
 		TweenService:Create(coinsScale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-		-- UI adaptative : « +N » accroché au coin droit de la pastille des pièces (il passait sur la pastille de vitesse, rangée à droite sur téléphone)
+		-- UI adaptative : « +N » accroché au coin droit de l'écusson des pièces
 		local cr = L15.coinsRect or { x = 8, y = 8, w = 196 }
 		local fx, fy = cr.x + cr.w - 84, cr.y + 2
 		local f = text(hudRoot, { Position = UDim2.fromOffset(fx, fy), Size = UDim2.fromOffset(80, 24), TextXAlignment = Enum.TextXAlignment.Right, TextSize = 18, TextColor3 = COL.green, Text = "+" .. fmt(delta), TextStrokeTransparency = 0.3, ZIndex = 6 })
@@ -3732,7 +3920,7 @@ player:GetAttributeChangedSignal("Coins"):Connect(function()
 		Debris:AddItem(f, 1.2)
 	end
 end)
-for _, a in ipairs({ "Coins", "Income", "Speed" }) do
+for _, a in ipairs({ "Coins", "Income" }) do
 	player:GetAttributeChangedSignal(a):Connect(refreshStats)
 end
 refreshStats()
