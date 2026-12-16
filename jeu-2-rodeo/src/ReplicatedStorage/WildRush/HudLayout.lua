@@ -35,7 +35,9 @@ function HudLayout.compute(viewW: number, viewH: number, insets: any)
 	out.DistanceSize = big
 	out.Distance = rect(left, top, math.floor(big * 4.0), math.floor(big * 1.15))
 	-- compteurs discrets : texte seul, petite taille
-	local small = math.clamp(math.floor(h * 0.026), 14, 22)
+	-- jamais sous 16 px (volet ecritures) ; seule exception : paysage minuscule (< 380 px de haut, ex. 640x360) a 14 px
+	-- pour garder la vue 3D degagee (test hublisible)
+	local small = math.clamp(math.floor(h * 0.026), h >= 380 and 16 or 14, 22)
 	out.SmallSize = small
 	out.Coins = rect(left, out.Distance.bottom, math.floor(small * 9), math.floor(small * 1.3))
 	out.Season = rect(left, out.Coins.bottom, math.floor(small * 9), math.floor(small * 1.3))
@@ -189,7 +191,7 @@ function HudLayout.hub(viewW: number, viewH: number, insets: any, opts: any)
 	if chestW >= HudLayout.MinTouch then
 		out.Chest = rect(chestX, top, chestW, out.Help.h) -- hauteur de l'aide (>= 44 px ; 56 px sur grand ecran / TV)
 		out.ChestWide = chestW >= 100
-		out.ChestTextSize = out.ChestWide and math.max(small - 2, 16) or 14
+		out.ChestTextSize = out.ChestWide and math.max(small - 2, 16) or 16
 	end
 
 	-- colonne(s) de boutons-icones a gauche, sous la barre du haut
@@ -349,7 +351,7 @@ function HudLayout.hub(viewW: number, viewH: number, insets: any, opts: any)
 		out.Tracker = rect(cx - math.floor(tw / 2), out.MountPicker.y - 6 - trackH, tw, trackH)
 	end
 	out.TrackerTextSize = math.max(small, 16)
-	out.BossTextSize = math.max(small - 2, 13)
+	out.BossTextSize = math.max(small - 2, 16)
 	-- ANIMAL DE LA SEMAINE (Retention) : bandeau d'UNE ligne colle au tracker (portrait : juste au-dessus ; paysage : juste
 	-- dessous, a hauteur de la ligne du boss). Absent (nil) si l'ecran fait moins de 360 px de large ou si le tracker
 	-- partage la ligne du message (paysage serre) : le telephone n'est jamais surcharge.

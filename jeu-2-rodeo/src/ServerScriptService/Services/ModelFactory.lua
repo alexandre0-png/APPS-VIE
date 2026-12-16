@@ -5,6 +5,15 @@
 local ModelFactory = {}
 
 local DARK = { 35, 32, 30 }
+
+-- Police des etiquettes 3D (Theme.Font.Label3D) ; module charge aussi hors Roblox (tests) : repli GothamBold.
+local function labelFont()
+	local ok, font = pcall(function()
+		local Theme = require(game:GetService("ReplicatedStorage"):WaitForChild("WildRush"):WaitForChild("Theme"))
+		return Enum.Font[Theme.fontName("Label3D")]
+	end)
+	return ok and font or Enum.Font.GothamBold
+end
 local LIGHT = { 235, 225, 200 }
 
 local function legs(x, zFront, zBack, height, thick)
@@ -182,11 +191,11 @@ local function addLabel(model, root, text, color)
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.new(1, 0, 1, 0)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBold
+	label.Font = labelFont()
 	label.TextScaled = true
 	label.Text = text
 	label.TextColor3 = color
-	label.TextStrokeTransparency = 0.3
+	label.TextStrokeTransparency = 0 -- contour opaque : nom de variante lisible sur la scene claire
 	label.Parent = gui
 	gui.Parent = model
 end

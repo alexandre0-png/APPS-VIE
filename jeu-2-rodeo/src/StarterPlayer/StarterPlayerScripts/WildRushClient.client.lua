@@ -642,7 +642,7 @@ local function layoutHud()
 	applyRect(hud.Coins, inRun and L.CoinsTop or L.Coins)
 	hud.Coins.TextSize = L.SmallSize
 	applyRect(coinsHud.Label, L.CoinsGain)
-	coinsHud.Label.TextSize = math.max(14, math.floor(L.SmallSize * 0.9))
+	coinsHud.Label.TextSize = math.max(16, math.floor(L.SmallSize * 0.9))
 	-- en course la place du compteur (a gauche) est libre : la saison monte sous la distance
 	applyRect(
 		hud.Season,

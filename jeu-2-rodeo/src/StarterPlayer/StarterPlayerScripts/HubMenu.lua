@@ -155,7 +155,7 @@ function HubMenu:_layoutChest(H)
 	end
 	applyRect(self.chest, r)
 	local p = self.chestParts
-	p.timer.TextSize = H.ChestTextSize or 14
+	p.timer.TextSize = H.ChestTextSize or 16
 	if H.ChestWide then
 		local side = r.h - 6
 		p.art.Position = UDim2.fromOffset(4, 3)

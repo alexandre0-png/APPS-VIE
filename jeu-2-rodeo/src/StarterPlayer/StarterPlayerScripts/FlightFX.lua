@@ -322,7 +322,13 @@ function FlightFX:CrateHit(pos, amount)
 	text.Size = UDim2.new(1, 0, 1, 0)
 	text.BackgroundTransparency = 1
 	text.TextScaled = true
-	text.Font = Enum.Font.FredokaOne
+	text.Font = (function()
+		local ok, font = pcall(function()
+			local Theme = require(game:GetService("ReplicatedStorage"):WaitForChild("WildRush"):WaitForChild("Theme"))
+			return Enum.Font[Theme.fontName("Number")]
+		end)
+		return ok and font or Enum.Font.FredokaOne
+	end)()
 	text.TextColor3 = YELLOW
 	text.TextStrokeTransparency = 0
 	text.Text = string.format("+%d", math.floor(amount))

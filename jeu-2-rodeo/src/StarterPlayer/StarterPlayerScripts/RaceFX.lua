@@ -140,6 +140,7 @@ function RaceFX:Announce(data)
 	text.BackgroundTransparency = 1
 	text.TextScaled = true
 	UiKit.styleText(text)
+	text.Font = UiKit.font("Title") -- annonce « CAPTURÉ ! » : police de titre
 	text.TextColor3 = RARITY_COLOR[data.Rarity] or RARITY_COLOR.Common
 	text.Text = RaceFX.announceText(data)
 	text.Parent = billboard

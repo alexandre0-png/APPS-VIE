@@ -32,6 +32,15 @@ local SeatPose = require(WildRush:WaitForChild("SeatPose"))
 local PartColor = require(WildRush:WaitForChild("PartColor"))
 local ZooHerd = require(WildRush:WaitForChild("ZooHerd"))
 local DeckDecor = require(WildRush:WaitForChild("DeckDecor"))
+local Theme = require(WildRush:WaitForChild("Theme"))
+
+-- Police des etiquettes 3D (Theme.Font.Label3D), repli GothamBold.
+local function labelFont()
+	local ok, font = pcall(function()
+		return Enum.Font[Theme.fontName("Label3D")]
+	end)
+	return ok and font or Enum.Font.GothamBold
+end
 
 local BoatFactory = {}
 
@@ -74,10 +83,12 @@ local function label(parent, adornee, text, color)
 	local text_label = Instance.new("TextLabel")
 	text_label.Size = UDim2.new(1, 0, 1, 0)
 	text_label.BackgroundTransparency = 1
-	text_label.Font = Enum.Font.GothamBold
+	text_label.Font = labelFont()
 	text_label.TextScaled = true
 	text_label.Text = text
 	text_label.TextColor3 = color
+	text_label.TextStrokeColor3 = Color3.fromRGB(34, 24, 16) -- contour sombre : lisible sur le pont clair
+	text_label.TextStrokeTransparency = 0
 	text_label.Parent = gui
 	gui.Parent = parent
 end
@@ -432,12 +443,12 @@ local function herdLabel(animal, text: string)
 	local t = Instance.new("TextLabel")
 	t.Size = UDim2.new(1, 0, 1, 0)
 	t.BackgroundTransparency = 1
-	t.Font = Enum.Font.GothamMedium
+	t.Font = labelFont()
 	t.TextScaled = true
 	t.Text = text
 	t.TextColor3 = Color3.fromRGB(250, 246, 236)
 	t.TextTransparency = 0.15
-	t.TextStrokeTransparency = 0.6
+	t.TextStrokeTransparency = 0.35 -- contour plus franc : lisible sur l'herbe claire
 	t.Parent = gui
 	gui.Parent = animal
 end

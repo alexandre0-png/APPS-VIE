@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 
 local Rules = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("NewBadgeRules"))
 local VariantSeen = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("VariantSeen"))
+local Theme = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("Theme"))
 
 local NewBadge = {}
 local BADGE = "WRNewBadge"
@@ -57,7 +58,12 @@ local function makeBadge(model: Model, text: string)
 	label.BackgroundTransparency = 1
 	label.Text = text
 	label.TextScaled = true
-	label.Font = Enum.Font.GothamBlack
+	label.Font = (function()
+		local ok, font = pcall(function()
+			return Enum.Font[Theme.fontName("Label3D")]
+		end)
+		return ok and font or Enum.Font.GothamBlack
+	end)()
 	local c = Rules.COLOR
 	label.TextColor3 = Color3.fromRGB(c[1], c[2], c[3])
 	label.TextStrokeColor3 = Color3.new(1, 1, 1)
