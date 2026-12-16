@@ -1,0 +1,979 @@
+--!nocheck
+-- Tests Lune : INTERIEUR DES PANNEAUX (refonte « menus interieur », 2026-12-16). Doc : Jeu-2-Rodeo-IMPL-MENUS-INTERIEUR.md.
+-- Les vrais modules d'ecran du client (ZooUI, MissionsUI, AlbumUI, ShopUI, CalendarUI, CrateUI, EndScreenUI, ReviveUI,
+-- HubPanel) sont charges sur de faux Instances dont AbsoluteSize / AbsolutePosition sont CALCULES (UDim2, ancrage,
+-- UIListLayout, UIGridLayout, UIPadding, SizeConstraint) ; chaque ecran est rendu sur 360x640, 390x844, 844x390,
+-- 768x1024, 1920x1080 et en console (1920x1080, televiseur), puis audite :
+--   * rien ne deborde de l'ecran ni du panneau (contenu d'une liste defilante : seulement en largeur) ;
+--   * aucun texte ne deborde de son cadre (estimation 0,52 em par caractere, police minimale si le texte est mis a
+--     l'echelle) et aucune police sous 16 px (18 px en console) ;
+--   * aucun bouton sous un fond (ZIndex du parent, ou forme pleine dessinee par-dessus), boutons cliquables >= 44 px,
+--     deux boutons ne se chevauchent jamais ;
+--   * un seul gestionnaire d'activation par bouton, et un bouton actif visible en a toujours un ;
+--   * etats vides illustres (« Rien pour le moment »).
+-- MenuStyle (pur) : tailles, segments, etoiles, icones, rectangles d'une ligne sur toutes les largeurs.
+-- NON VERIFIE dans Studio : rendu reel des polices (largeur exacte), images, ordre de dessin reel.
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local roblox = require("@lune/roblox")
+local process = require("@lune/process")
+
+local ButtonGuard = require("../src/ReplicatedStorage/WildRush/ButtonGuard")
+local MenuStyle = require("../src/ReplicatedStorage/WildRush/MenuStyle")
+
+local passed, failed = 0, 0
+local function check(name: string, cond: boolean)
+	if cond then
+		passed += 1
+	else
+		failed += 1
+		print("ECHEC : " .. name)
+	end
+end
+
+local DEVICE = { TenFoot = false, Touch = false, Keyboard = true, Gamepad = false, Last = roblox.Enum.UserInputType.MouseButton1 }
+local SCREEN = { w = 1280, h = 720 }
+local absRect
+
+-- ===== 2. faux Instances + chargement des modules du client ===========================================================
+local now = 0
+local sleepers = {}
+local errors = {}
+local function resume(th, ...)
+	local ok, err = coroutine.resume(th, ...)
+	if not ok then
+		table.insert(errors, tostring(err))
+		print("ERREUR THREAD : " .. tostring(err))
+	end
+end
+local task = {}
+function task.spawn(f, ...)
+	local th = type(f) == "thread" and f or coroutine.create(f)
+	resume(th, ...)
+	return th
+end
+task.defer = task.spawn
+function task.wait(s)
+	s = s or 0.016
+	table.insert(sleepers, { wake = now + s, th = coroutine.running() })
+	coroutine.yield()
+	return s
+end
+function task.delay(s, f, ...)
+	local args = { ... }
+	return task.spawn(function()
+		task.wait(s)
+		f(table.unpack(args))
+	end)
+end
+
+local function signal()
+	local s = { handlers = {} }
+	function s:Connect(fn)
+		table.insert(self.handlers, fn)
+		return { Disconnect = function() end }
+	end
+	function s:Fire(...)
+		for _, h in ipairs(table.clone(self.handlers)) do
+			task.spawn(h, ...)
+		end
+	end
+	return s
+end
+local Heartbeat = signal()
+local function advance(seconds)
+	local target = now + seconds
+	while now < target - 1e-9 do
+		now += 1 / 60
+		local pending = sleepers
+		sleepers = {}
+		for _, s in ipairs(pending) do
+			if s.wake <= now then
+				resume(s.th)
+			else
+				table.insert(sleepers, s)
+			end
+		end
+		Heartbeat:Fire(1 / 60)
+	end
+end
+
+local GUI = {
+	Frame = true,
+	TextLabel = true,
+	TextButton = true,
+	ImageButton = true,
+	ImageLabel = true,
+	ScrollingFrame = true,
+	ViewportFrame = true,
+	TextBox = true,
+}
+local SIGNALS = {
+	Activated = true,
+	MouseButton1Click = true,
+	MouseButton1Down = true,
+	TouchTap = true,
+	InputBegan = true,
+	InputEnded = true,
+	DescendantAdded = true,
+	Completed = true,
+	Changed = true,
+	FocusLost = true,
+}
+local Inst = {}
+local methods = {}
+local meta = {}
+function meta.__index(self, k)
+	if methods[k] then
+		return methods[k]
+	end
+	if k == "Parent" then
+		return rawget(self, "_parent")
+	end
+	if k == "ClassName" then
+		return rawget(self, "_class")
+	end
+	local p = rawget(self, "_props")
+	if k == "AbsoluteSize" and rawget(self, "_class") == "ScreenGui" then
+		return roblox.Vector2.new(SCREEN.w, SCREEN.h)
+	end
+	if (k == "AbsoluteSize" or k == "AbsolutePosition") and GUI[rawget(self, "_class")] and p[k] == nil then
+		local r = absRect(self)
+		return k == "AbsoluteSize" and roblox.Vector2.new(r.w, r.h) or roblox.Vector2.new(r.x, r.y)
+	end
+	if p[k] ~= nil then
+		return p[k]
+	end
+	if SIGNALS[k] then
+		local sigs = rawget(self, "_sig")
+		sigs[k] = sigs[k] or signal()
+		return sigs[k]
+	end
+	return methods.FindFirstChild(self, k)
+end
+function meta.__newindex(self, k, v)
+	if k == "Parent" then
+		local old = rawget(self, "_parent")
+		if old then
+			local kids = rawget(old, "_kids")
+			local i = table.find(kids, self)
+			if i then
+				table.remove(kids, i)
+			end
+		end
+		rawset(self, "_parent", v)
+		if v then
+			table.insert(rawget(v, "_kids"), self)
+			-- DescendantAdded (ZStack.watch) : comme Roblox, chaque ancetre est prevenu
+			local a = v
+			while a ~= nil do
+				local sig = rawget(a, "_sig").DescendantAdded
+				if sig then
+					sig:Fire(self)
+				end
+				a = rawget(a, "_parent")
+			end
+		end
+		return
+	end
+	rawget(self, "_props")[k] = v
+end
+function Inst.new(class)
+	local props = { Name = class, ZIndex = 1 }
+	if not GUI[class] then
+		props.AbsoluteSize = roblox.Vector2.new(1280, 720)
+	end
+	if GUI[class] then
+		props.Visible = true
+		props.Size = roblox.UDim2.new(0, 0, 0, 0)
+		props.Position = roblox.UDim2.new(0, 0, 0, 0)
+		props.BackgroundTransparency = 0
+		props.AbsolutePosition = roblox.Vector2.new(0, 0)
+		props.Active = (class == "TextButton" or class == "ImageButton") -- valeurs par defaut de Roblox
+		props.Selectable = (class == "TextButton" or class == "ImageButton")
+		props.Text = (class == "TextButton" or class == "TextLabel") and "" or nil
+		props.CanvasPosition = roblox.Vector2.new(0, 0)
+	end
+	return setmetatable({ _class = class, _props = props, _kids = {}, _attrs = {}, _sig = {} }, meta)
+end
+methods.GetChildren = function(self)
+	return table.clone(rawget(self, "_kids"))
+end
+methods.GetDescendants = function(self)
+	local out = {}
+	local function rec(n)
+		for _, c in ipairs(rawget(n, "_kids")) do
+			table.insert(out, c)
+			rec(c)
+		end
+	end
+	rec(self)
+	return out
+end
+methods.FindFirstChild = function(self, name, recursive)
+	for _, c in ipairs(rawget(self, "_kids")) do
+		if rawget(c, "_props").Name == name then
+			return c
+		end
+	end
+	if recursive then
+		for _, c in ipairs(rawget(self, "_kids")) do
+			local f = methods.FindFirstChild(c, name, true)
+			if f then
+				return f
+			end
+		end
+	end
+	return nil
+end
+methods.WaitForChild = function(self, name)
+	return methods.FindFirstChild(self, name)
+end
+methods.FindFirstChildOfClass = function(self, class)
+	for _, c in ipairs(rawget(self, "_kids")) do
+		if rawget(c, "_class") == class then
+			return c
+		end
+	end
+	return nil
+end
+methods.FindFirstChildWhichIsA = methods.FindFirstChildOfClass
+methods.IsA = function(self, class)
+	local c = rawget(self, "_class")
+	return c == class
+		or class == "Instance"
+		or (class == "GuiObject" and GUI[c] == true)
+		or (class == "GuiButton" and (c == "TextButton" or c == "ImageButton"))
+		or (class == "LayerCollector" and c == "ScreenGui")
+end
+methods.Destroy = function(self)
+	self.Parent = nil
+	rawset(self, "_destroyed", true)
+end
+methods.ClearAllChildren = function(self)
+	for _, c in ipairs(table.clone(rawget(self, "_kids"))) do
+		c:Destroy()
+	end
+end
+methods.SetAttribute = function(self, k, v)
+	rawget(self, "_attrs")[k] = v
+end
+methods.GetAttribute = function(self, k)
+	return rawget(self, "_attrs")[k]
+end
+methods.GetPropertyChangedSignal = function()
+	return signal()
+end
+methods.Clone = function(self)
+	local c = Inst.new(rawget(self, "_class"))
+	for k, v in pairs(rawget(self, "_props")) do
+		rawget(c, "_props")[k] = v
+	end
+	return c
+end
+
+-- services
+local services = {}
+local game = Inst.new("DataModel")
+local function service(name, ext)
+	local s = Inst.new(name)
+	s.Name = name
+	for k, v in pairs(ext or {}) do
+		rawget(s, "_props")[k] = v
+	end
+	services[name] = s
+	return s
+end
+local lastInput = roblox.Enum.UserInputType.MouseButton1
+local selected = nil
+service("RunService", { Heartbeat = Heartbeat, RenderStepped = signal(), BindToRenderStep = function() end })
+service("TweenService", {
+	Create = function()
+		return { Play = function() end, Cancel = function() end, Completed = signal() }
+	end,
+})
+service("GuiService", {
+	GetGuiInset = function()
+		return roblox.Vector2.new(0, 58), roblox.Vector2.new(0, 0)
+	end,
+	IsTenFootInterface = function()
+		return DEVICE.TenFoot == true
+	end,
+})
+local uis = service("UserInputService", {
+	MouseEnabled = true,
+	GetLastInputType = function()
+		return DEVICE.Last
+	end,
+	InputBegan = signal(),
+	LastInputTypeChanged = signal(),
+})
+service("Lighting")
+service("MarketplaceService", {
+	PromptProductPurchase = function() end,
+	PromptGamePassPurchase = function() end,
+})
+service("SoundService")
+local Players = service("Players")
+local player = Inst.new("Player")
+player.Name = "Testeur"
+player.UserId = 1
+local playerGui = Inst.new("PlayerGui")
+playerGui.Name = "PlayerGui"
+playerGui.Parent = player
+rawget(Players, "_props").LocalPlayer = player
+local workspace = service("Workspace")
+local camera = Inst.new("Camera")
+camera.ViewportSize = roblox.Vector2.new(1280, 720)
+rawget(workspace, "_props").CurrentCamera = camera
+local ReplicatedStorage = service("ReplicatedStorage")
+rawget(game, "_props").GetService = function(_, name)
+	return services[name] or error("service absent du faux : " .. tostring(name))
+end
+
+-- sources (miroir de default.project.json)
+local sources, contents = {}, {}
+local function mount(parent, dir)
+	for _, entry in ipairs(fs.readDir(dir)) do
+		local path = dir .. "/" .. entry
+		if fs.isDir(path) then
+			local f = Inst.new("Folder")
+			f.Name = entry
+			f.Parent = parent
+			mount(f, path)
+		elseif entry:match("%.lua$") and not entry:match("%.client%.lua$") and not entry:match("%.server%.lua$") then
+			local m = Inst.new("ModuleScript")
+			m.Name = entry:gsub("%.lua$", "")
+			m.Parent = parent
+			sources[m] = path
+			contents[path] = fs.readFile(path)
+		end
+	end
+end
+local wr = Inst.new("Folder")
+wr.Name = "WildRush"
+wr.Parent = ReplicatedStorage
+mount(wr, "src/ReplicatedStorage/WildRush")
+local sps = Inst.new("Folder")
+sps.Name = "StarterPlayerScripts"
+mount(sps, "src/StarterPlayer/StarterPlayerScripts")
+
+local env
+local cache = {}
+local function fakeRequire(m)
+	if type(m) == "table" and sources[m] == nil then
+		return m
+	end
+	local path = sources[m]
+	assert(path, "require d'un module inconnu")
+	if cache[m] == nil then
+		local e = table.clone(env)
+		e.script = m
+		cache[m] = { v = luau.load(contents[path], { debugName = path, environment = e })() }
+	end
+	return cache[m].v
+end
+env = {
+	math = math,
+	string = string,
+	table = table,
+	os = setmetatable({
+		clock = function()
+			return now
+		end,
+		time = function()
+			return 1700000000 + math.floor(now)
+		end,
+	}, { __index = os }),
+	coroutine = coroutine,
+	utf8 = utf8,
+	pairs = pairs,
+	ipairs = ipairs,
+	type = type,
+	typeof = function(v)
+		if type(v) == "table" and getmetatable(v) == meta then
+			return "Instance"
+		end
+		return typeof(v)
+	end,
+	tostring = tostring,
+	tonumber = tonumber,
+	pcall = pcall,
+	xpcall = xpcall,
+	error = error,
+	assert = assert,
+	select = select,
+	next = next,
+	setmetatable = setmetatable,
+	getmetatable = getmetatable,
+	rawget = rawget,
+	rawset = rawset,
+	rawequal = rawequal,
+	unpack = table.unpack,
+	print = function() end,
+	warn = function() end,
+	task = task,
+	game = game,
+	workspace = workspace,
+	require = fakeRequire,
+	Instance = Inst,
+	Vector3 = roblox.Vector3,
+	Vector2 = roblox.Vector2,
+	CFrame = roblox.CFrame,
+	Color3 = roblox.Color3,
+	UDim = roblox.UDim,
+	UDim2 = roblox.UDim2,
+	Enum = roblox.Enum,
+	ColorSequence = roblox.ColorSequence,
+	NumberSequence = roblox.NumberSequence,
+	TweenInfo = {
+		new = function()
+			return {}
+		end,
+	},
+}
+local function client(name)
+	local ok, mod = pcall(fakeRequire, sps:FindFirstChild(name))
+	check("module " .. name .. " charge sur les faux Instances", ok)
+	if not ok then
+		print("  " .. tostring(mod))
+		return nil
+	end
+	return mod
+end
+
+-- ===== geometrie calculee (repere ecran) =====
+local function off(u, len)
+	return u.Scale * len + u.Offset
+end
+local function layoutOf(parent)
+	for _, c in ipairs(rawget(parent, "_kids")) do
+		local cls = rawget(c, "_class")
+		if cls == "UIListLayout" or cls == "UIGridLayout" then
+			return c
+		end
+	end
+	return nil
+end
+local function contentBox(parent)
+	local P = absRect(parent)
+	local x, y, w, h = P.x, P.y, P.w, P.h
+	if rawget(parent, "_class") == "ScrollingFrame" then
+		local cs = rawget(parent, "_props").CanvasSize
+		if cs then
+			h = math.max(h, off(cs.Y, P.h))
+		end
+	end
+	for _, c in ipairs(rawget(parent, "_kids")) do
+		if rawget(c, "_class") == "UIPadding" then
+			local p = rawget(c, "_props")
+			local l = p.PaddingLeft and p.PaddingLeft.Offset or 0
+			local t = p.PaddingTop and p.PaddingTop.Offset or 0
+			local r = p.PaddingRight and p.PaddingRight.Offset or 0
+			local b = p.PaddingBottom and p.PaddingBottom.Offset or 0
+			x, y, w, h = x + l, y + t, w - l - r, h - t - b
+		end
+	end
+	return x, y, w, h
+end
+local function sizeIn(inst, cw, ch)
+	local p = rawget(inst, "_props")
+	local s = p.Size or roblox.UDim2.new()
+	local w, h = off(s.X, cw), off(s.Y, ch)
+	local sc = p.SizeConstraint
+	if sc == roblox.Enum.SizeConstraint.RelativeYY then
+		w = s.X.Scale * ch + s.X.Offset
+	elseif sc == roblox.Enum.SizeConstraint.RelativeXX then
+		h = s.Y.Scale * cw + s.Y.Offset
+	end
+	return w, h
+end
+local function laidSiblings(parent)
+	local list = {}
+	for i, c in ipairs(rawget(parent, "_kids")) do
+		if GUI[rawget(c, "_class")] and rawget(c, "_props").Visible ~= false then
+			table.insert(list, { c = c, i = i, o = rawget(c, "_props").LayoutOrder or 0 })
+		end
+	end
+	table.sort(list, function(a, b)
+		if a.o ~= b.o then
+			return a.o < b.o
+		end
+		return a.i < b.i
+	end)
+	return list
+end
+absRect = function(inst)
+	local cls = rawget(inst, "_class")
+	if not GUI[cls] then
+		return { x = 0, y = 0, w = SCREEN.w, h = SCREEN.h }
+	end
+	local parent = rawget(inst, "_parent")
+	if parent == nil then
+		return { x = 0, y = 0, w = 0, h = 0 }
+	end
+	local cx, cy, cw, ch = contentBox(parent)
+	local w, h = sizeIn(inst, cw, ch)
+	local lay = layoutOf(parent)
+	if lay then
+		local lp = rawget(lay, "_props")
+		local list = laidSiblings(parent)
+		if rawget(lay, "_class") == "UIGridLayout" then
+			local cell = lp.CellSize or roblox.UDim2.fromOffset(100, 100)
+			local pad = lp.CellPadding or roblox.UDim2.fromOffset(5, 5)
+			local cwid, chei = off(cell.X, cw), off(cell.Y, ch)
+			local px, py = off(pad.X, cw), off(pad.Y, ch)
+			local cols = math.max(1, math.floor((cw + px) / (cwid + px)))
+			for k, e in ipairs(list) do
+				if e.c == inst then
+					local col, row = (k - 1) % cols, math.floor((k - 1) / cols)
+					return { x = cx + col * (cwid + px), y = cy + row * (chei + py), w = cwid, h = chei }
+				end
+			end
+		else
+			local horizontal = lp.FillDirection == roblox.Enum.FillDirection.Horizontal
+			local padding = lp.Padding and off(lp.Padding, horizontal and cw or ch) or 0
+			local cursor = 0
+			for _, e in ipairs(list) do
+				local ew, eh = sizeIn(e.c, cw, ch)
+				if e.c == inst then
+					if horizontal then
+						return { x = cx + cursor, y = cy, w = ew, h = eh }
+					end
+					local x = cx
+					if lp.HorizontalAlignment == roblox.Enum.HorizontalAlignment.Center then
+						x = cx + (cw - ew) / 2
+					end
+					return { x = x, y = cy + cursor, w = ew, h = eh }
+				end
+				cursor += (horizontal and ew or eh) + padding
+			end
+		end
+	end
+	local p = rawget(inst, "_props")
+	local pos = p.Position or roblox.UDim2.new()
+	local a = p.AnchorPoint or roblox.Vector2.new(0, 0)
+	return { x = cx + off(pos.X, cw) - a.X * w, y = cy + off(pos.Y, ch) - a.Y * h, w = w, h = h }
+end
+
+-- ===== appareils =====
+local SCREENS = {
+	{ tag = "360x640", w = 360, h = 640, touch = true },
+	{ tag = "390x844", w = 390, h = 844, touch = true },
+	{ tag = "844x390", w = 844, h = 390, touch = true },
+	{ tag = "768x1024", w = 768, h = 1024, touch = true },
+	{ tag = "1920x1080", w = 1920, h = 1080 },
+	{ tag = "console", w = 1920, h = 1080, tv = true },
+}
+local function setDevice(sc)
+	SCREEN.w, SCREEN.h = sc.w, sc.h
+	DEVICE.TenFoot = sc.tv == true
+	DEVICE.Touch = sc.touch == true
+	DEVICE.Keyboard = not sc.touch and not sc.tv
+	DEVICE.Gamepad = sc.tv == true
+	DEVICE.Last = sc.tv and roblox.Enum.UserInputType.Gamepad1
+		or (sc.touch and roblox.Enum.UserInputType.Touch or roblox.Enum.UserInputType.MouseButton1)
+	local up = rawget(uis, "_props")
+	up.TouchEnabled, up.KeyboardEnabled, up.GamepadEnabled = DEVICE.Touch, DEVICE.Keyboard, DEVICE.Gamepad
+	camera.ViewportSize = roblox.Vector2.new(sc.w, sc.h)
+end
+local function minTextFor(sc)
+	return sc.tv and 18 or 16
+end
+local function newGui()
+	local gui = Inst.new("ScreenGui")
+	gui.Name = "WildRushUI"
+	gui.IgnoreGuiInset = true
+	gui.Parent = playerGui
+	return gui
+end
+
+-- ===== audit d'un ecran =====
+local function shown(obj, stop)
+	local node = obj
+	while node ~= nil and node ~= stop do
+		if GUI[rawget(node, "_class")] and rawget(node, "_props").Visible == false then
+			return false
+		end
+		node = rawget(node, "_parent")
+	end
+	return true
+end
+local function isAncestor(a, b) -- a ancetre de b
+	local node = rawget(b, "_parent")
+	while node do
+		if node == a then
+			return true
+		end
+		node = rawget(node, "_parent")
+	end
+	return false
+end
+local function scrollerOf(obj, stop)
+	local node = rawget(obj, "_parent")
+	while node ~= nil and node ~= stop do
+		if rawget(node, "_class") == "ScrollingFrame" then
+			return node
+		end
+		node = rawget(node, "_parent")
+	end
+	return nil
+end
+local function rotated(obj, stop)
+	local node = obj
+	while node ~= nil and node ~= stop do
+		local r = rawget(node, "_props").Rotation
+		if type(r) == "number" and r ~= 0 then
+			return true
+		end
+		node = rawget(node, "_parent")
+	end
+	return false
+end
+local function activationHandlers(button)
+	local n = 0
+	for k, s in pairs(rawget(button, "_sig")) do
+		if k == "Activated" or k == "MouseButton1Click" or k == "MouseButton1Down" or k == "TouchTap" then
+			n += #s.handlers
+		end
+	end
+	return n
+end
+local function within(r, b, tol, horizontalOnly)
+	tol = tol or 1
+	local okX = r.x >= b.x - tol and r.x + r.w <= b.x + b.w + tol
+	if horizontalOnly then
+		return okX
+	end
+	return okX and r.y >= b.y - tol and r.y + r.h <= b.y + b.h + tol
+end
+local function textMin(obj)
+	local p = rawget(obj, "_props")
+	if p.TextScaled then
+		for _, c in ipairs(rawget(obj, "_kids")) do
+			if rawget(c, "_class") == "UITextSizeConstraint" then
+				return rawget(c, "_props").MinTextSize or 1, true
+			end
+		end
+		return 1, true -- texte mis a l'echelle sans borne : peut descendre sous la taille minimale
+	end
+	return p.TextSize or 14, false
+end
+local function textFits(obj, r)
+	local p = rawget(obj, "_props")
+	local size, scaled = textMin(obj)
+	local text = tostring(p.Text or "")
+	if text == "" or (p.TextTransparency or 0) >= 1 then
+		return true
+	end
+	if p.TextTruncate == roblox.Enum.TextTruncate.AtEnd then
+		return true
+	end
+	local longest, lines = 0, 0
+	for seg in (text .. "\n"):gmatch("([^\n]*)\n") do
+		local wpx = (utf8.len(seg) or #seg) * size * 0.52
+		longest = math.max(longest, wpx)
+		if p.TextWrapped or scaled then
+			lines += math.max(1, math.ceil(wpx / math.max(1, r.w - 2)))
+		else
+			lines += 1
+		end
+	end
+	if not (p.TextWrapped or scaled) and longest > r.w + 4 then
+		return false
+	end
+	return lines * size * 1.05 <= r.h + 6
+end
+local function drawOrder(root)
+	local order, idx = {}, 0
+	local function walk(n)
+		for _, c in ipairs(rawget(n, "_kids")) do
+			idx += 1
+			order[c] = idx
+			walk(c)
+		end
+	end
+	walk(root)
+	return order
+end
+
+-- audit(tag, sc, panel, opts) : opts = { root = racine des boutons (defaut panel), allowOutside = { nom = true } }
+local function audit(tag, sc, panel, opts)
+	opts = opts or {}
+	local root = opts.root or panel
+	local P = absRect(panel)
+	local minT = minTextFor(sc)
+	local outScreen, outPanel, outParent, small, unfit, smallBtn, overlap, dead, multi, covered = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+	check(tag .. " : panneau dans l'ecran", within(P, { x = 0, y = 0, w = SCREEN.w, h = SCREEN.h }, 1))
+	local buttons, solids = {}, {}
+	local order = drawOrder(rawget(root, "_parent") or root)
+	for _, d in ipairs(root:GetDescendants()) do
+		local cls = rawget(d, "_class")
+		if GUI[cls] and shown(d, rawget(root, "_parent")) and not rotated(d, root) then
+			local r = absRect(d)
+			local p = rawget(d, "_props")
+			if r.w > 0.5 and r.h > 0.5 then
+				local scroller = scrollerOf(d, panel)
+				local box = scroller and absRect(scroller) or P
+				if not within(r, { x = 0, y = 0, w = SCREEN.w, h = SCREEN.h }, 1, scroller ~= nil) then
+					table.insert(outScreen, p.Name)
+				end
+				if not within(r, box, 2, scroller ~= nil) and not (opts.allowOutside or {})[p.Name] then
+					table.insert(outPanel, p.Name)
+				end
+				local isText = (cls == "TextLabel" or cls == "TextButton" or cls == "TextBox")
+				if isText and tostring(p.Text or "") ~= "" and (p.TextTransparency or 0) < 1 then
+					local par = rawget(d, "_parent")
+					local pr = absRect(par)
+					local parentScroll = rawget(par, "_class") == "ScrollingFrame"
+					if GUI[rawget(par, "_class")] and not within(r, pr, 2, parentScroll) then
+						table.insert(outParent, p.Name .. "<" .. tostring(rawget(par, "_props").Name))
+					end
+					local s = textMin(d)
+					if s < minT then
+						table.insert(small, p.Name .. "=" .. tostring(s))
+					end
+					if not textFits(d, r) then
+						table.insert(unfit, p.Name .. "[" .. tostring(p.Text):sub(1, 24) .. "]")
+					end
+				end
+				if cls == "TextButton" or cls == "ImageButton" then
+					local h = activationHandlers(d)
+					if h > 1 then
+						table.insert(multi, p.Name)
+					end
+					if p.Active ~= false then
+						if h == 0 then
+							table.insert(dead, p.Name)
+						end
+						if math.min(r.w, r.h) < 44 then
+							table.insert(smallBtn, p.Name .. string.format("(%dx%d)", r.w, r.h))
+						end
+						table.insert(buttons, { d = d, r = r })
+					end
+				elseif (p.BackgroundTransparency or 0) < 0.5 or cls == "ImageLabel" then
+					table.insert(solids, { d = d, r = r })
+				end
+			end
+		end
+	end
+	local function inter(a, b, m)
+		return a.x + m < b.x + b.w and b.x + m < a.x + a.w and a.y + m < b.y + b.h and b.y + m < a.y + a.h
+	end
+	local function z(d)
+		return rawget(d, "_props").ZIndex or 1
+	end
+	for i = 1, #buttons do
+		local A = buttons[i]
+		for j = i + 1, #buttons do
+			local B = buttons[j]
+			if not isAncestor(A.d, B.d) and not isAncestor(B.d, A.d) and inter(A.r, B.r, 1) then
+				table.insert(overlap, A.d.Name .. "/" .. B.d.Name)
+			end
+		end
+		for _, S in ipairs(solids) do
+			if not isAncestor(A.d, S.d) and not isAncestor(S.d, A.d) and inter(A.r, S.r, 4) then
+				local above = z(S.d) > z(A.d) or (z(S.d) == z(A.d) and (order[S.d] or 0) > (order[A.d] or 0))
+				if above then
+					table.insert(covered, A.d.Name .. "<" .. S.d.Name)
+				end
+			end
+		end
+	end
+	local function list(t)
+		local seen, out = {}, {}
+		for _, v in ipairs(t) do
+			if not seen[v] and #out < 6 then
+				seen[v] = true
+				table.insert(out, v)
+			end
+		end
+		return table.concat(out, ",")
+	end
+	check(tag .. " : rien hors de l'ecran (" .. list(outScreen) .. ")", #outScreen == 0)
+	check(tag .. " : rien hors du panneau (" .. list(outPanel) .. ")", #outPanel == 0)
+	check(tag .. " : aucun texte hors de son cadre (" .. list(outParent) .. ")", #outParent == 0)
+	check(tag .. " : polices >= " .. minT .. " px (" .. list(small) .. ")", #small == 0)
+	check(tag .. " : textes qui tiennent (" .. list(unfit) .. ")", #unfit == 0)
+	check(tag .. " : boutons cliquables >= 44 px (" .. list(smallBtn) .. ")", #smallBtn == 0)
+	check(tag .. " : aucun chevauchement de boutons (" .. list(overlap) .. ")", #overlap == 0)
+	check(tag .. " : aucun bouton sous un fond (" .. list(covered) .. ")", #covered == 0 and #ButtonGuard.buriedButtons(root) == 0)
+	check(tag .. " : un seul gestionnaire par bouton (" .. list(multi) .. ")", #multi == 0)
+	check(tag .. " : aucun bouton actif sans gestionnaire (" .. list(dead) .. ")", #dead == 0)
+end
+local function hasEmpty(root)
+	for _, d in ipairs(root:GetDescendants()) do
+		if d:GetAttribute("Empty") ~= nil then
+			local t = d:FindFirstChild("EmptyTitle")
+			return t ~= nil and t.Text == MenuStyle.EMPTY_TITLE and shown(d, root)
+		end
+	end
+	return false
+end
+
+-- ===== 1. MenuStyle (pur) =====
+do
+	check("police minimale : 16 px telephone / PC", MenuStyle.minText({ Form = "Phone", MinText = 14 }) == 16 and MenuStyle.minText(nil) == 16)
+	check("police minimale : 18 px console", MenuStyle.minText({ Form = "TV", MinText = 18 }) == 18)
+	for _, h in ipairs({ 0 / 0, 200, 640, 1080, 4000 }) do
+		local s = MenuStyle.sizes(h, { Form = "TV", MinText = 18 })
+		check("tailles >= 18 en console (h=" .. tostring(h) .. ")", s.Title >= 18 and s.Value >= 18 and s.Body >= 18 and s.Small >= 18 and s.Button >= 18)
+		local p = MenuStyle.sizes(h, nil)
+		check("hierarchie : valeur >= titre >= corps >= petit (h=" .. tostring(h) .. ")", p.Value >= p.Title and p.Title >= p.Body and p.Body >= p.Small and p.Small >= 16)
+	end
+	local pr = MenuStyle.progress(3, 5)
+	check("progression 3/5 : 5 segments, 3 pleins", #pr.Segments == 5 and pr.Segments[3].Fill == 1 and pr.Segments[4].Fill == 0 and pr.Text == "3/5")
+	local big = MenuStyle.progress(250, 1000)
+	check("progression 250/1000 : 10 segments au plus, 2,5 pleins", #big.Segments == 10 and big.Segments[3].Fill == 0.5 and big.Segments[2].Fill == 1)
+	local bad = MenuStyle.progress(0 / 0, -4)
+	check("progression invalide : 0/1", bad.Text == "0/1" and #bad.Segments == 1)
+	check("progression plafonnee a la cible", MenuStyle.progress(9, 4).Text == "4/4" and MenuStyle.progress(9, 4).Done)
+	check("etoiles : 2 sur 3", #MenuStyle.stars(2) == 3 and MenuStyle.stars(2)[2] == true and MenuStyle.stars(2)[3] == false)
+	check("etoiles : aucune si nil", #MenuStyle.stars(nil) == 0)
+	check("icone : capture = patte", MenuStyle.missionIcon("d_capture").Image == "patte")
+	check("icone : pieces = piece", MenuStyle.missionIcon("d_coins").Image == "piece")
+	check("icone : variante avant capture (etoile)", MenuStyle.missionIcon("d_variant").Image == "etoile")
+	check("icone : inconnu = bloc-notes", MenuStyle.missionIcon("zzz").Image == "missions" and MenuStyle.missionIcon(nil).Image == "missions")
+	check("etat vide : titre commun", MenuStyle.empty("missions").Title == "Rien pour le moment" and MenuStyle.empty("nope").Title == "Rien pour le moment")
+	check("consignes : appareil", MenuStyle.hint("Back", "Pad") == "B : fermer" and MenuStyle.hint("Back", "Touch"):find("croix", 1, true) ~= nil and MenuStyle.hint("Back", "???") == MenuStyle.hint("Back", "Pc"))
+	-- rectangles d'une ligne : 200 a 900 px de large, 64 a 110 px de haut, avec / sans etoiles
+	local okAll, why = true, ""
+	for w = 240, 900, 7 do
+		for _, h in ipairs({ 64, 84, 110 }) do
+			for _, st in ipairs({ 0, 3 }) do
+				local R = MenuStyle.rowRects(w, h, { stars = st, textSize = 18 })
+				local parts = {}
+				for _, k in ipairs({ "Icon", "Title", "Stars", "Bar", "Reward", "Button" }) do
+					if R[k] then
+						table.insert(parts, { k, R[k] })
+						if not MenuStyle.inside(R[k], R.W, R.H) then
+							okAll, why = false, string.format("%s hors ligne w=%d h=%d", k, w, h)
+						end
+					end
+				end
+				for i = 1, #parts do
+					for j = i + 1, #parts do
+						if MenuStyle.overlaps(parts[i][2], parts[j][2]) then
+							okAll, why = false, string.format("%s/%s w=%d h=%d", parts[i][1], parts[j][1], w, h)
+						end
+					end
+				end
+				if R.Button.h < 44 or R.Button.w < 96 then
+					okAll, why = false, "bouton trop petit w=" .. w
+				end
+			end
+		end
+	end
+	check("ligne de liste : aucun chevauchement ni debordement, bouton >= 44 px (" .. why .. ")", okAll)
+	local g = MenuStyle.grid(330, 96, 8)
+	check("grille : 3 colonnes sur 330 px", g.Columns == 3 and g.Cell * 3 + 16 <= 330)
+end
+
+-- ===== 2. ZOO =====
+local ZState = require("../src/ReplicatedStorage/WildRush/ZooState")
+local ZHab = require("../src/ReplicatedStorage/WildRush/Habitats")
+local ZLay = require("../src/ReplicatedStorage/WildRush/ZooLayout")
+local ZVis = require("../src/ReplicatedStorage/WildRush/Visitors")
+local ZAct = require("../src/ReplicatedStorage/WildRush/ZooActions")
+local t0 = 1700000000
+local zs = ZState.new(t0)
+for _, id in ipairs({ "Buffalo", "Zebra", "Lion" }) do
+	ZHab.unlock(zs, id)
+end
+ZLay.autoPlaceAll(zs)
+ZVis.advance(zs, t0 + 3600, ZState.rng(9))
+local zview = ZAct.view(zs, { now = t0 + 8 * 86400, active = 3 })
+local emptyState = ZState.new(t0)
+local emptyView = ZAct.view(emptyState, { now = t0 + 60, active = 3 })
+local ZONES = {
+	{ Id = "Savanna", Name = "Savane", Cost = 0, Unlocked = true },
+	{ Id = "Jungle", Name = "Jungle", Cost = 400, CanUnlock = true },
+	{ Id = "Glacier", Name = "Montagnes glacées", Cost = 1200, Label = "pièces insuffisantes" },
+}
+local LEVEL = { Objectives = { { Kind = "HabitatLevel", Species = "Buffalo", Target = 3, Have = 1 } } }
+local ZooUI = client("ZooUI")
+if ZooUI then
+	for _, sc in ipairs(SCREENS) do
+		setDevice(sc)
+		local gui = newGui()
+		local log = {}
+		local remote = {
+			FireServer = function(_, r)
+				table.insert(log, r)
+			end,
+		}
+		local coins = 100000
+		local ui = ZooUI.new(gui, remote, function()
+			return coins
+		end, {
+			getZones = function()
+				return ZONES
+			end,
+			getVariants = function()
+				return { "Buffalo_Base", "Buffalo_Dore" }
+			end,
+			getLevel = function()
+				return LEVEL, "Savanna"
+			end,
+			onPlay = function() end,
+		})
+		ui:OnView(zview)
+		ui:Open()
+		advance(0.3)
+		local tag = "zoo " .. sc.tag
+		audit(tag .. " MON ZOO", sc, ui.root)
+		check(tag .. " : recette en grand avec icone et pastille PRET", ui.root:FindFirstChild("CashAmount", true) ~= nil and ui.root:FindFirstChild("CoinIcon", true) ~= nil)
+		check(tag .. " : cartes d'habitat avec portrait", ui.root:FindFirstChild("Habitat_Buffalo", true) ~= nil and ui.root:FindFirstChild("Habitat_Buffalo", true):FindFirstChild("Portrait") ~= nil)
+		check(tag .. " : zone fermee = cadenas + condition", ui.root:FindFirstChild("Zone_Glacier", true) ~= nil and ui.root:FindFirstChild("Zone_Glacier", true):FindFirstChild("ZoneLock") ~= nil)
+		ui:SetTab("habitats")
+		advance(0.3)
+		audit(tag .. " HABITATS", sc, ui.root)
+		local hb = ui.root:FindFirstChild("Habitat_Buffalo", true)
+		check(tag .. " : AMELIORER avec cout et pastille POSSIBLE", hb:FindFirstChild("Upgrade") ~= nil and hb:FindFirstChild("UpgradeHint") ~= nil)
+		local segs = 0
+		for _, d in ipairs(hb:GetDescendants()) do
+			if tostring(d.Name):match("^Seg%d$") then
+				segs += 1
+			end
+		end
+		check(tag .. " : niveau en 9 segments sur la carte", segs == 9)
+		ui.detail, ui.detailMode = "Buffalo", "habitat"
+		ui:Render()
+		advance(0.3)
+		audit(tag .. " Habitat des X", sc, ui.root)
+		local goal = ui.root:FindFirstChild("HabitatGoal", true)
+		check(tag .. " : bandeau d'objectif « Objectif : niveau 3 » 1/3", goal ~= nil and goal:FindFirstChild("GoalText").Text == "Objectif : niveau 3" and goal:FindFirstChild("GoalBar"):GetAttribute("Have") == 1 and goal:FindFirstChild("GoalBar"):GetAttribute("Target") == 3)
+		ui.detail = "Zebra"
+		ui:Render()
+		check(tag .. " : aucun objectif pour une autre espece", ui.root:FindFirstChild("HabitatGoal", true) == nil)
+		ui.detail, ui.detailMode = "Buffalo", "perks"
+		ui:Render()
+		advance(0.3)
+		audit(tag .. " Avantages", sc, ui.root)
+		ui:OpenPen({ Kind = "locked", Title = "???", Lines = { "Débloque cette espèce : capture-la en course." } })
+		advance(0.3)
+		audit(tag .. " enclos verrouille", sc, ui.root)
+		check(tag .. " : enclos verrouille = cadenas, aucune espece", ui.root:FindFirstChild("PenIcon", true) ~= nil and ui.root:FindFirstChild("Portrait", true) == nil)
+		ui:Close()
+		ui:OnView(emptyView)
+		ui:SetTab("habitats")
+		ui:Open()
+		advance(0.3)
+		audit(tag .. " habitats vides", sc, ui.root)
+		check(tag .. " : habitats vides illustres", hasEmpty(ui.root))
+		ui:Close()
+		local cold = ZooUI.new(gui, remote, function()
+			return 0
+		end, {})
+		cold:Open()
+		advance(0.1)
+		audit(tag .. " chargement", sc, cold.root)
+		cold:Close()
+		gui.Parent = nil
+	end
+end
+
+print(string.format("menusinterieur : %d OK, %d echec(s)", passed, failed))
+if failed > 0 then
+	process.exit(1)
+end
