@@ -1,0 +1,5 @@
+# Sons du jeu (2026-12-16)
+35 sons synthétisés (numpy + ffmpeg, aucun échantillon externe, donc aucun droit à vérifier) et téléversés sur le compte du créateur via Open Cloud (`ski_<nom>`). Ids dans `assets/audio/ids.json` et `src/ReplicatedStorage/Config/Sounds.luau` (source unique pour tout contrôleur audio).
+Régénérer : `python3 assets/src/audio_synth_ski.py assets/audio` puis `python3 assets/src/audio_upload_ski.py`.
+Catégories : vent (léger, fort), glisse / carre / dérapage (boucles), décollage, réception, chute, compte à rebours 3-2-1, départ, arrivée, checkpoint, interface (clic, survol, ouverture, fermeture, erreur, toast), pièce, niveau, bataille (lancer, impact, élimination), remontées (moteur, passage de pylône, ambiance de gare, embarquement), cloche, pas dans la neige ×3, ambiances montagne et nuit.
+Limites honnêtes : sons simples (bruit filtré, tons), de qualité « prototype » correcte mais pas studio ; la modération Roblox était « Reviewing » à l'envoi (un son non approuvé reste muet) ; le mixage (volumes, fondus selon la vitesse) se règle à l'oreille dans Studio.

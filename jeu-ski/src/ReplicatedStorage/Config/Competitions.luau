@@ -218,7 +218,7 @@ Competitions.Freestyle = {
 	MaxPlayers = 12,
 	MinPlayersForRewards = 3, -- en dessous : traité comme solo (qualité plafonnée, pas de rang) — même règle que les courses
 	SuspiciousReasons = { spin_rate = true, air_too_long = true }, -- rejets de Glisse comptés comme tricherie (pas les rejets « ballistic »)
-	CheckSummaryStart = false, -- refuser un résumé dont startedAt précède la manche (à activer quand Glisse confirme l'horloge de startedAt)
+	RequireSummaryStart = false, -- refuser aussi un résumé SANS startedAtServer (à activer quand Glisse le fournit toujours)
 	MaxSuspicious = 2, -- figures suspectes cumulées avant disqualification du concours
 	MaxRunScore = 20000, -- plafond de score par manche (cohérent avec Glisse tricks.maxRunScore)
 	MaxConcurrentContests = 2,
@@ -251,8 +251,22 @@ Competitions.BattleHud = {
 	ImpactSeconds = 0.8,
 	BannerSeconds = 2.5,
 	LowHealthFraction = 0.3, -- barre de vie en alerte en dessous
-	-- Sons : ids d'assets (0 = silencieux). Aucun son n'est livré : liste des manquants dans docs/INTERFACES.md.
-	Sounds = { throw = 0, hit = 0, hurt = 0, eliminated = 0, respawn = 0, roundStart = 0, win = 0 },
+	-- Sons : CLÉS de Config/Sounds (jamais d'id ici ; clé absente ou id 0 / non approuvé = silencieux, sans erreur).
+	Sounds = {
+		throw = "boule_lancer",
+		hit = "boule_impact",
+		hurt = "boule_impact",
+		eliminated = "elimination",
+		roundStart = "cloche",
+		win = "arrivee",
+		impact = "boule_impact",
+		countdown3 = "compte_3",
+		countdown2 = "compte_2",
+		countdown1 = "compte_1",
+		go = "depart_go",
+		checkpoint = "checkpoint",
+		finish = "arrivee",
+	},
 	-- Animation de lancer (code, sans asset) : angles en degrés du bras droit
 	ThrowAnimation = { WindUpDegrees = -70, ReleaseDegrees = 40, Seconds = 0.28 },
 }

@@ -101,10 +101,6 @@ function RaceService.init(deps)
 	if not progression then
 		warn("[Competitions] Progression.reportPlan indisponible : les courses ne verseront aucune récompense")
 	end
-	-- Le client (Glisse) applique le CFrame reçu et repart de là : sans message, la glisse réécrit sa propre position.
-	local function notifyClient(player: Player, cframe: CFrame)
-		router.fire(Names.PositionCorrected, player, cframe, "server")
-	end
 	local trackCache = {}
 	local includeDev = RunService:IsStudio()
 
@@ -175,7 +171,7 @@ function RaceService.init(deps)
 		teleport = function(key, pos, lookAt)
 			local player = playersByKey[key]
 			if player then
-				Teleport.to(deps.antiExploit, player, pos, lookAt, notifyClient)
+				Teleport.to(deps.antiExploit, player, pos, lookAt, "race_start")
 			end
 		end,
 		send = function(key, remote, payload)
@@ -256,7 +252,7 @@ function RaceService.init(deps)
 			teleport = function(key, pos, lookAt)
 				local player = playersByKey[key]
 				if player then
-					Teleport.to(deps.antiExploit, player, pos, lookAt, notifyClient)
+					Teleport.to(deps.antiExploit, player, pos, lookAt, "contest_place")
 				end
 			end,
 			progression = progression or {
@@ -300,7 +296,7 @@ function RaceService.init(deps)
 	-- correction d'une anomalie ("speed" | "upward" | "teleport", comptée comme infraction dans la course).
 	local antiExploit = deps.antiExploit
 	if antiExploit and antiExploit.Repositioned then
-		antiExploit.Repositioned:Connect(function(player: Player, cframe: CFrame, reason: string)
+		antiExploit.Repositioned:connect(function(player: Player, cframe: CFrame, reason: string)
 			-- « server » n'est PAS accepté ici : une téléportation légitime passe par la ligne de départ du contrôleur ou par
 			-- RaceService.reposition (retour au départ Glisse) ; sinon un autre service déplacerait gratuitement la référence.
 			if controller and reason ~= "server" then

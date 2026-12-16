@@ -855,4 +855,11 @@ k(
 	"Manche {round}/{rounds} · {time} · Totale {total}"
 )
 
+-- Retours de gains, niveau, rang ---------------------------------------------------------------
+k("ui.progress.level.label", "Niveau {n} !", "Level {n}!", "¡Nivel {n}!", "Stufe {n}!", "Nível {n}!", "Livello {n}!")
+k("ui.progress.rank.label", "Nouveau rang : {rank}", "New rank: {rank}", "Nuevo rango: {rank}", "Neuer Rang: {rank}", "Novo rank: {rank}", "Nuovo rango: {rank}")
+k("ui.input.key_space.label", "Espace", "Space", "Espacio", "Leertaste", "Espaço", "Spazio")
+
+k("ui.race.false_start.label", "Faux départ !", "False start!", "¡Salida falsa!", "Fehlstart!", "Falsa partida!", "Falsa partenza!")
+
 return Strings

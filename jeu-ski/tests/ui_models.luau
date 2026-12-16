@@ -21,6 +21,9 @@ local BoardModel = require("../src/ReplicatedStorage/Shared/UI/BoardModel")
 local BattleModel = require("../src/ReplicatedStorage/Shared/UI/BattleModel")
 local EventsModel = require("../src/ReplicatedStorage/Shared/UI/EventsModel")
 local FreestyleModel = require("../src/ReplicatedStorage/Shared/UI/FreestyleModel")
+local RewardModel = require("../src/ReplicatedStorage/Shared/UI/RewardModel")
+local SoundModel = require("../src/ReplicatedStorage/Shared/UI/SoundModel")
+local SoundsConfig = require("../src/ReplicatedStorage/Config/Sounds")
 local Platform = require("../src/ReplicatedStorage/Shared/UI/Platform")
 
 ----------------------------------------------------------------------------------------------------
@@ -774,6 +777,44 @@ H.test("schéma SetTutorialState : l'index maximal couvre toutes les étapes du 
 	local def = Definitions.Definitions[Definitions.Names.SetTutorialState]
 	H.ok(def ~= nil, "remote SetTutorialState déclarée")
 	H.ok(#UI.Tutorial.Steps <= def.args[2].max, "étapes " .. #UI.Tutorial.Steps .. " > max " .. tostring(def.args[2].max))
+end)
+
+H.test("gains : seuls les gains positifs du serveur sont affichés (dépenses, remboursements, valeurs invalides ignorés)", function()
+	local g = RewardModel.gains({ coins = 120.7, xp = 60, tokens = 0, evil = 99 }, "race")
+	H.eq(g.coins, 120)
+	H.eq(g.xp, 60)
+	H.eq(g.tokens, nil)
+	H.eq(g.evil, nil)
+	H.eq(next(RewardModel.gains({ coins = -500 }, "shop_item")), nil)
+	H.eq(next(RewardModel.gains({ coins = 500 }, "refund")), nil)
+	H.eq(next(RewardModel.gains({ coins = 0 / 0, xp = math.huge }, "x")), nil)
+	H.eq(RewardModel.gains({ coins = 1e300 }, "x").coins, 1e9, "valeur démesurée plafonnée")
+	H.eq(RewardModel.progression({ level = 1e300, levelsGained = { 1 } }).level, 1e9)
+	H.eq(next(RewardModel.gains("x", "x")), nil)
+	local p = RewardModel.progression({ level = 8.9, levelsGained = { 8 }, ranksReached = { "amateur" } })
+	H.eq(p.level, 8)
+	H.eq(p.rankId, "amateur")
+	H.eq(RewardModel.progression({ level = 8, levelsGained = {}, ranksReached = {} }).level, nil)
+	H.eq(RewardModel.progression({ ranksReached = { { id = "expert" } } }).rankId, "expert")
+	H.eq(RewardModel.progression(nil).level, nil)
+end)
+
+H.test("sons d'interface : ids uniquement via Config/Sounds, id 0 / absent ignoré, survols coupés par « réduire les effets »", function()
+	for name in SoundModel.Names do
+		local entry = SoundsConfig[name]
+		H.ok(entry ~= nil, "son absent de Config/Sounds : " .. name)
+		local info = SoundModel.resolve(SoundsConfig, name, false)
+		H.ok(info ~= nil and string.sub(info.assetId, 1, 13) == "rbxassetid://", name)
+		H.ok(info.volume >= 0 and info.volume <= 1)
+	end
+	local fake = { ui_click = { id = 0, vol = 0.5 }, ui_hover = { id = 123, vol = 9 }, toast = { id = 0 / 0 }, piece = { id = 12.5 } }
+	H.eq(SoundModel.resolve(fake, "ui_click", false), nil, "id 0 ignoré")
+	H.eq(SoundModel.resolve(fake, "toast", false), nil, "NaN ignoré")
+	H.eq(SoundModel.resolve(fake, "piece", false), nil, "id non entier ignoré")
+	H.eq(SoundModel.resolve(fake, "ui_hover", false).volume, 1, "volume borné")
+	H.eq(SoundModel.resolve(fake, "ui_hover", true), nil, "survol coupé si effets réduits")
+	H.eq(SoundModel.resolve(fake, "inconnu", false), nil)
+	H.eq(SoundModel.resolve(nil, "ui_click", false), nil)
 end)
 
 H.finish("ui_models")
