@@ -139,7 +139,8 @@ do
 	check("DescentService ne verse rien (pas de reportActivity / grant)", code:find("reportActivity") == nil and code:find("%.grant%(") == nil)
 	check("DescentService émet la mesure", svc:find("Api%.descentFinished:fire%(player, summary, req%)") ~= nil)
 	local api = fs.readFile("src/ServerScriptService/Glisse/DescentApi.luau")
-	check("DescentApi sans setHandler (pas de second chemin)", api:find("setHandler") == nil)
+	check("DescentApi.setHandler conservé pour Économie (seul chemin de versement)", api:find("function DescentApi%.setHandler") ~= nil)
+	check("DescentService appelle le handler d'Économie", svc:find("pcall%(handler, player, summary, req%)") ~= nil)
 end
 
 print(string.format("glisse_descente : %d réussis, %d échecs", passed, failed))
