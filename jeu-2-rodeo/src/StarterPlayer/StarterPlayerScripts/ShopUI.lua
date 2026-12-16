@@ -11,6 +11,7 @@ local Players = game:GetService("Players")
 
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local Theme = require(WildRush:WaitForChild("Theme"))
+local Strings = require(WildRush:WaitForChild("Strings"))
 local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
 local ShopModel = require(WildRush:WaitForChild("ShopModel"))
 local ShopPreview = require(WildRush:WaitForChild("ShopPreview"))
@@ -469,7 +470,7 @@ function ShopUI:_card(card, width, height, x, y)
 			"StatePill",
 			pillKind,
 			{ x = 10, y = 10, w = math.min(width - 20, 140), h = 26 },
-			string.upper(card.StateLabel or "")
+			Strings.upper(card.StateLabel or "")
 		)
 	end
 
@@ -696,7 +697,7 @@ function ShopUI:_confirm(key)
 	}).ZIndex =
 		42
 	local body = label(box, {
-		text = table.concat(card.Contents, "\n") .. "\nAchat facultatif : Roblox te demandera de confirmer.",
+		text = table.concat(card.Contents, "\n") .. "\nAchat facultatif : Roblox te demandera de confirmer.",
 		size = UDim2.new(1, -24, 1, -170),
 		pos = UDim2.new(0, 12, 0, 80),
 		wrap = true,
@@ -720,7 +721,7 @@ function ShopUI:_purchase(key)
 	local progress = self.deps.getProgress and self.deps.getProgress() or nil
 	local product = ShopCatalog.byKey(key)
 	if not product or ShopModel.state(product, progress) ~= "available" then
-		self.message.Text = "Cet article n'est pas disponible."
+		self.message.Text = "Cet article n’est pas disponible."
 		return
 	end
 	local ok, MarketplaceService = pcall(function()
@@ -738,7 +739,7 @@ function ShopUI:_purchase(key)
 			MarketplaceService:PromptProductPurchase(player, product.Id)
 		end
 	end)
-	self.message.Text = fired and "Valide l'achat dans la fenêtre Roblox." or "Achat impossible pour le moment."
+	self.message.Text = fired and "Valide l’achat dans la fenêtre Roblox." or "Achat impossible pour le moment."
 end
 
 -- ===== Ouverture / fermeture =====

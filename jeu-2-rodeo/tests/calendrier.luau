@@ -223,7 +223,7 @@ do
 	for _, e in ipairs(ZooData.Calendar) do
 		if e.Robux then
 			robuxDays += 1
-			check("jour " .. e.Day .. " (Robux) : Sale = false, aucune cle, non offert", e.Sale == false and e.ProductKey == nil and e.Free == false)
+			check("jour " .. e.Day .. " (Robux) : Sale = false, aucune cle, non offert", e.Sale == false and e.ProductKey == nil and e.Free == false)
 		end
 	end
 	check("le catalogue contient bien des jours Robux (masques)", robuxDays >= 1)
@@ -301,7 +301,7 @@ do
 		local mult = Economy.zoneMult(islandZone[math.min(rank, #islandZone)])
 		local cycle = maxBase * mult
 		check(
-			string.format("rang %d : cycle %d <= 60 %% du prix de %s (%d)", rank, cycle, nextZone.Id, nextZone.Cost),
+			string.format("rang %d : cycle %d <= 60 %% du prix de %s (%d)", rank, cycle, nextZone.Id, nextZone.Cost),
 			cycle <= RC.ZONE_SHARE * nextZone.Cost
 		)
 	end
@@ -359,7 +359,7 @@ do
 	check("vue : aujourd'hui = jour 3, mis en evidence", v.Today == 3 and v.Days[3].Today and not v.Days[2].Today)
 	check("vue : 3 jours a reclamer", v.Ready == 3 and v.Days[1].Status == "ready" and v.Days[4].Status == "locked")
 	check("vue : prochain jour dans 23 h (horloge serveur)", v.NextDayIn == DAY - 3600 and v.ServerTime == T0 + 2 * DAY + 3600)
-	check("vue : heure serveur UTC", RC.utcText(v.ServerTime) == "16:00 UTC" and RC.durationText(v.NextDayIn) == "23 h 00 min")
+	check("vue : heure serveur UTC", RC.utcText(v.ServerTime) == "16:00 UTC" and RC.durationText(v.NextDayIn) == "23 h 00 min")
 	check("vue : decor offert nomme, jour 30 exclusif", v.Days[1].Decor == "Clôture en bois" and v.Days[30].Exclusive == "Arche du grand rodéo")
 	check("vue : jour par defaut = aujourd'hui", RC.defaultDay(v) == 3)
 	check("bouton : texte avec pieces et decor", (RC.buttonText(v, 1)):find("+40 pièces + Clôture en bois", 1, true) ~= nil)
@@ -388,22 +388,22 @@ for _, sz in ipairs({ { 360, 640, "telephone portrait" }, { 844, 390, "telephone
 		local tag = string.format("%s %dx%d barre %d", name, w, h, top)
 		local P = HudLayout.panel(w, h, { top = top }, { frac = 0.62, maxW = 760, maxH = 720 })
 		local L = RC.layout(P.Body.w, P.Body.h, P.ButtonH, P.BodySize)
-		check(tag .. " : panneau sous la barre Roblox et dans l'ecran", P.y >= top and P.x >= 0 and P.right <= w and P.bottom <= h)
-		check(tag .. " : croix >= 48 px", P.Close.w >= 48 and P.Close.h >= 48)
+		check(tag .. " : panneau sous la barre Roblox et dans l’ecran", P.y >= top and P.x >= 0 and P.right <= w and P.bottom <= h)
+		check(tag .. " : croix >= 48 px", P.Close.w >= 48 and P.Close.h >= 48)
 		check(
-			tag .. " : infos, grille, bouton empiles sans chevauchement",
+			tag .. " : infos, grille, bouton empiles sans chevauchement",
 			L.Info.bottom <= L.Grid.y and L.Grid.bottom <= L.Button.y and not HudLayout.overlaps(L.Info, L.Grid)
 		)
-		check(tag .. " : tout dans le corps du panneau", L.Button.bottom <= P.Body.h and L.Grid.right <= P.Body.w)
-		check(tag .. " : cases >= 44 px, bouton >= 48 px", L.Cell >= 44 and L.CellH >= 44 and L.Button.h >= 48)
+		check(tag .. " : tout dans le corps du panneau", L.Button.bottom <= P.Body.h and L.Grid.right <= P.Body.w)
+		check(tag .. " : cases >= 44 px, bouton >= 48 px", L.Cell >= 44 and L.CellH >= 44 and L.Button.h >= 48)
 		local last = RC.cellRect(L, 30)
 		local widest = 0
 		for d = 1, 30 do
 			widest = math.max(widest, RC.cellRect(L, d).right)
 		end
-		check(tag .. " : 30 cases dans la largeur, canevas defilant suffisant", widest <= L.Grid.w and last.bottom <= L.CanvasH)
-		check(tag .. " : grille visible (>= 1 rangee)", L.Grid.h >= L.CellH)
-		check(tag .. " : textes >= 16 px", L.TextSize >= 16 and P.TitleSize >= 24)
+		check(tag .. " : 30 cases dans la largeur, canevas defilant suffisant", widest <= L.Grid.w and last.bottom <= L.CanvasH)
+		check(tag .. " : grille visible (>= 1 rangee)", L.Grid.h >= L.CellH)
+		check(tag .. " : textes >= 16 px", L.TextSize >= 16 and P.TitleSize >= 24)
 	end
 end
 

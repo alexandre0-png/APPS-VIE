@@ -7,14 +7,14 @@ local RunMissions = {}
 RunMissions.DEFAULT_REWARD = { Coins = 50, XP = 20 }
 
 RunMissions.List = {
-	{ Id = "Survivant", Label = "Survivre 60 s", Field = "Duration", Min = 60 },
+	{ Id = "Survivant", Label = "Survivre 60 s", Field = "Duration", Min = 60 },
 	{ Id = "Cavalier", Label = "Monter sur 5 animaux différents", Field = "DistinctAnimals", Min = 5 },
-	{ Id = "Explorateur", Label = "Parcourir 1 000 m", Field = "Distance", Min = 1000 },
-	{ Id = "Collectionneur", Label = "Découvrir 3 espèces pendant une partie", Field = "NewSpecies", Min = 3 },
-	{ Id = "Acrobate", Label = "5 changements d'animaux sans mourir", Field = "Swaps", Min = 5, NeedsAlive = true },
-	{ Id = "ChasseurDeDistance", Label = "Parcourir 2 500 m", Field = "Distance", Min = 2500 },
-	{ Id = "ExpertLasso", Label = "Capturer 5 animaux pendant une partie", Field = "Captures", Min = 5 },
-	{ Id = "SansPeur", Label = "Survivre 180 s", Field = "Duration", Min = 180 },
+	{ Id = "Explorateur", Label = "Parcourir 1 000 m", Field = "Distance", Min = 1000 },
+	{ Id = "Collectionneur", Label = "Découvrir 3 espèces en une course", Field = "NewSpecies", Min = 3 },
+	{ Id = "Acrobate", Label = "Changer 5 fois de monture sans tomber", Field = "Swaps", Min = 5, NeedsAlive = true },
+	{ Id = "ChasseurDeDistance", Label = "Parcourir 2 500 m", Field = "Distance", Min = 2500 },
+	{ Id = "ExpertLasso", Label = "Capturer 5 animaux en une course", Field = "Captures", Min = 5 },
+	{ Id = "SansPeur", Label = "Survivre 180 s", Field = "Duration", Min = 180 },
 }
 
 -- Missions completees pendant cette exploration (chacune au plus une fois par partie).

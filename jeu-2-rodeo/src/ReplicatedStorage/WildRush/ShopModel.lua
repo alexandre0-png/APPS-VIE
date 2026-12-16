@@ -279,7 +279,7 @@ function ShopModel.confirmText(card)
 	for _, c in ipairs(card.Contents) do
 		table.insert(lines, "- " .. c)
 	end
-	table.insert(lines, "Achat facultatif : Roblox te demandera de confirmer.")
+	table.insert(lines, "Achat facultatif : Roblox te demandera de confirmer.")
 	return table.concat(lines, "\n")
 end
 

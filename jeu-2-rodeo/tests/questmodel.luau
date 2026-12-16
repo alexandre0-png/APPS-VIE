@@ -58,10 +58,10 @@ check(
 -- lot 3 « iles » : le client passe la liste des iles de progression (GameConfig.Islands) ; les iles 3 a 5 sont Glacier,
 -- Polar et Antique ; une ile en sommeil (Desert...) n'est plus annoncee.
 local ISL = GameConfig.Islands
-check("Unlocks Jungle", Q.unlockText("Jungle", GameConfig.ZoneNames, ISL) == "JUNGLE DÉBLOQUÉE !")
-check("Unlocks Glacier", Q.unlockText("Glacier", GameConfig.ZoneNames, ISL) == "MONTAGNES GLACÉES DÉBLOQUÉE !")
-check("Unlocks Polar", Q.unlockText("Polar", GameConfig.ZoneNames, ISL) == "TERRAINS POLAIRES DÉBLOQUÉE !")
-check("Unlocks Antique", Q.unlockText("Antique", GameConfig.ZoneNames, ISL) == "ANTIQUE DÉBLOQUÉE !")
+check("Unlocks Jungle", Q.unlockText("Jungle", GameConfig.ZoneNames, ISL) == "JUNGLE DÉBLOQUÉE !")
+check("Unlocks Glacier", Q.unlockText("Glacier", GameConfig.ZoneNames, ISL) == "MONTAGNES GLACÉES DÉBLOQUÉE !")
+check("Unlocks Polar", Q.unlockText("Polar", GameConfig.ZoneNames, ISL) == "TERRAINS POLAIRES DÉBLOQUÉE !")
+check("Unlocks Antique", Q.unlockText("Antique", GameConfig.ZoneNames, ISL) == "ANTIQUE DÉBLOQUÉE !")
 check("Unlocks Desert : ile en sommeil, pas d'annonce", Q.unlockText("Desert", GameConfig.ZoneNames, ISL) == nil)
 check("pas d'Unlocks : aucune annonce", Q.unlockText(nil, GameConfig.ZoneNames, ISL) == nil)
 
@@ -93,11 +93,11 @@ check("selecteur de skins : listes courtes (< 31 especes)", biggest > 0 and bigg
 check(
 	"objectif : texte simple, format unique",
 	Q.formatObjective({ Kind = "RunDistance", Min = 1500, Have = 600, Target = 1500 })
-		== "Distance 1\u{00A0}500\u{00A0}m : 600/1\u{00A0}500"
+		== "Distance 1\u{00A0}500\u{00A0}m : 600/1\u{00A0}500"
 )
 check(
 	"objectif : plus de « seuil a venir »",
-	Q.formatObjective({ Kind = "Captures", Have = 3 }) == "Captures : 3"
+	Q.formatObjective({ Kind = "Captures", Have = 3 }) == "Captures : 3"
 )
 
 print(string.format("questmodel : %d OK, %d echec(s)", passed, failed))

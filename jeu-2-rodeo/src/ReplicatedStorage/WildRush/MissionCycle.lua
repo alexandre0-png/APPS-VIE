@@ -63,14 +63,14 @@ MissionCycle.DailyDefs = {
 		stars = 1,
 		event = "finish_run",
 		scale = { { 3, 4 }, { 4, 5 }, { 4, 5 }, { 5, 5 }, { 5, 6 } },
-		label = "Terminer %s explorations",
+		label = "Terminer %s courses",
 	},
 	{
 		id = "d_crate",
 		stars = 1,
 		event = "crate",
 		scale = { { 8, 15 }, { 14, 20 }, { 15, 20 }, { 16, 22 }, { 18, 24 } },
-		label = "Ramasser %s caisses d'argent",
+		label = "Ramasser %s caisses de pièces",
 	},
 	{
 		id = "d_jumps",
@@ -105,7 +105,7 @@ MissionCycle.DailyDefs = {
 		best = true,
 		step = 100,
 		scale = { { 500, 1500 }, { 1400, 2200 }, { 1400, 2200 }, { 1500, 2300 }, { 1500, 2400 } },
-		label = "Parcourir %s m en une seule course",
+		label = "Parcourir %s m en une seule course",
 	},
 	-- DIFFICILES (3 etoiles)
 	{
@@ -125,7 +125,7 @@ MissionCycle.DailyDefs = {
 		best = true,
 		step = 5,
 		scale = { { 45, 100 }, { 80, 120 }, { 80, 120 }, { 90, 130 }, { 90, 140 } },
-		label = "Tenir %s s en une seule course",
+		label = "Tenir %s s en une seule course",
 	},
 	-- especes disponibles (SpawnProgression) : Savane 2 / 5 / 8 / 10 / 11 selon le niveau, iles suivantes 4 au niveau 1 ;
 	-- cible toujours en dessous (test missioncycle)
@@ -147,7 +147,7 @@ MissionCycle.DailyDefs = {
 		filter = { fancy = true },
 		minTier = 6,
 		scale = { { 1, 1 }, { 2, 3 }, { 2, 3 }, { 2, 3 }, { 3, 4 } },
-		label = "Capturer %s animaux au pelage rare (Insolite ou mieux)",
+		label = "Capturer %s variantes peu communes ou mieux",
 	},
 }
 
@@ -156,14 +156,14 @@ MissionCycle.WeeklyDefs = {
 		id = "w_explore",
 		event = "finish_run",
 		scale = { { 15, 25 }, { 25, 30 }, { 25, 30 }, { 30, 35 }, { 30, 40 } },
-		label = "Terminer %s explorations",
+		label = "Terminer %s courses",
 	},
 	{
 		id = "w_distance",
 		event = "distance",
 		step = 1000,
 		scale = { { 15000, 30000 }, { 30000, 40000 }, { 30000, 40000 }, { 35000, 45000 }, { 40000, 50000 } },
-		label = "Parcourir %s m",
+		label = "Parcourir %s m",
 	},
 	{
 		id = "w_species",
@@ -185,13 +185,13 @@ MissionCycle.WeeklyDefs = {
 		best = true,
 		step = 100,
 		scale = { { 1000, 2500 }, { 2200, 3200 }, { 2200, 3200 }, { 2300, 3300 }, { 2400, 3500 } },
-		label = "Atteindre %s m en une seule course",
+		label = "Atteindre %s m en une seule course",
 	},
 	{
 		id = "w_discover",
 		event = "discover",
 		scale = { { 2, 4 }, { 3, 5 }, { 3, 5 }, { 3, 5 }, { 4, 6 } },
-		label = "Ajouter %s nouveaux pelages à la collection",
+		label = "Ajouter %s variantes à l’album",
 	},
 	{
 		id = "w_jumps",
@@ -221,14 +221,14 @@ MissionCycle.WeeklyDefs = {
 -- Cibles par rang d'ile (Savane, Jungle, Montagne, Neige, Antique), recompense DAILY_BASE / WEEKLY_BASE x mult.
 MissionCycle.LegacyDailyDefs = {
 	{ id = "d_capture", event = "capture", targets = { 6, 8, 10, 12, 14 }, label = "Capturer %s animaux" },
-	{ id = "d_explore", event = "finish_run", targets = { 4, 4, 4, 4, 4 }, label = "Terminer %s explorations" },
+	{ id = "d_explore", event = "finish_run", targets = { 4, 4, 4, 4, 4 }, label = "Terminer %s courses" },
 	{
 		id = "d_distance",
 		event = "distance",
 		targets = { 3000, 4000, 5000, 6000, 7000 },
-		label = "Parcourir %s m au total",
+		label = "Parcourir %s m au total",
 	},
-	{ id = "d_crate", event = "crate", targets = { 6, 6, 6, 6, 6 }, label = "Ramasser %s caisses d'argent" },
+	{ id = "d_crate", event = "crate", targets = { 6, 6, 6, 6, 6 }, label = "Ramasser %s caisses de pièces" },
 	{
 		id = "d_coins",
 		event = "coins",
@@ -240,7 +240,7 @@ MissionCycle.LegacyDailyDefs = {
 		event = "capture",
 		islandSpecies = true,
 		targets = { 1, 1, 1, 1, 1 },
-		label = "Capturer %s animal de l'île",
+		label = "Capturer %s animal de l’île",
 	},
 }
 local LEGACY_DAILY_OFFSETS = { 0, 1, 3 }
@@ -252,12 +252,12 @@ MissionCycle.LegacyWeeklyDefs = {
 		targets = { 8, 8, 8, 8, 8 },
 		label = "Capturer %s espèces différentes",
 	},
-	{ id = "w_explore", event = "finish_run", targets = { 25, 25, 25, 25, 25 }, label = "Terminer %s explorations" },
+	{ id = "w_explore", event = "finish_run", targets = { 25, 25, 25, 25, 25 }, label = "Terminer %s courses" },
 	{
 		id = "w_distance",
 		event = "distance",
 		targets = { 30000, 30000, 30000, 30000, 30000 },
-		label = "Parcourir %s m",
+		label = "Parcourir %s m",
 	},
 	{ id = "w_upgrade", event = "habitat_upgrade", targets = { 2, 2, 2, 2, 2 }, label = "Améliorer %s habitats" },
 	{

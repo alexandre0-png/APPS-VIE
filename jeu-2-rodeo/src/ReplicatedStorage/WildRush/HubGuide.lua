@@ -17,7 +17,7 @@ HubGuide.CARDS = {
 	{
 		Id = "Play",
 		Title = "Jouer",
-		Text = "Lance une course : saute d'animal en animal sans tomber.",
+		Text = "Lance une course : saute d’animal en animal sans tomber.",
 		Target = "Play",
 	},
 	{ Id = "Zoo", Title = "Zoo", Text = "Tes animaux capturés vivent ici et rapportent des pièces.", Target = "Zoo" },
@@ -30,29 +30,29 @@ HubGuide.CARDS = {
 	{
 		Id = "Missions",
 		Title = "Missions",
-		Text = "Petits défis du jour : réclame la récompense.",
+		Text = "Missions du jour : réclame ta récompense.",
 		Target = "Missions",
 	},
-	{ Id = "Shop", Title = "Boutique", Text = "Skins et bonus. Rien n'est obligatoire pour jouer.", Target = "Shop" },
+	{ Id = "Shop", Title = "Boutique", Text = "Skins et bonus. Rien n’est obligatoire pour jouer.", Target = "Shop" },
 	{
 		Id = "Album",
 		Title = "Album",
-		Text = "Tous les animaux et leurs couleurs rares à trouver.",
+		Text = "Tous les animaux et leurs variantes à trouver.",
 		Target = "Collection",
 	},
 	{
 		Id = "Calendar",
 		Title = "Calendrier",
-		Text = "Un cadeau gratuit chaque jour. Reviens souvent : ta série donne des bonus.",
+		Text = "Un cadeau gratuit chaque jour. Reviens souvent : ta série donne des bonus.",
 		Target = "Calendar",
 	},
 	{
 		Id = "Chest",
 		Title = "Coffre gratuit",
-		Text = "Des pièces gratuites toutes les 4 heures. Le point rouge dit qu'il est prêt.",
+		Text = "Des pièces gratuites toutes les 4 h. Point rouge = coffre prêt.",
 		Target = "Chest",
 	},
-	{ Id = "Coins", Title = "Pièces", Text = "Ton argent. Le « + » ouvre la boutique.", Target = "Coins" },
+	{ Id = "Coins", Title = "Pièces", Text = "Tes pièces. Le « + » ouvre la boutique.", Target = "Coins" },
 }
 
 -- Faut-il proposer l'accueil des menus ? seen : drapeau lu au serveur (nil = pas encore recu : on attend).
@@ -81,7 +81,7 @@ end
 
 -- Libelle du bouton principal de la carte i.
 function HubGuide.nextLabel(i): string
-	return (tonumber(i) or 1) >= #HubGuide.CARDS and "Compris !" or "Suivant"
+	return (tonumber(i) or 1) >= #HubGuide.CARDS and "Compris !" or "Suivant"
 end
 
 function HubGuide.counter(i): string
@@ -177,17 +177,17 @@ local VERB = {
 	Captures = { "Capture %s animal", "Capture %s animaux" },
 	SpeciesCaptured = { "Capture %s espèce", "Capture %s espèces" },
 	SpeciesDiscovered = { "Rencontre %s espèce", "Rencontre %s espèces" },
-	IslandSpecies = { "Capture %s espèce de l'île", "Capture %s espèces de l'île" },
+	IslandSpecies = { "Capture %s espèce de l’île", "Capture %s espèces de l’île" },
 	VariantsDiscovered = { "Trouve %s variante", "Trouve %s variantes" },
 	Explorations = { "Fais %s course", "Fais %s courses" },
 	CoinsEarned = { "Gagne %s pièce", "Gagne %s pièces" },
-	RunDistance = { "Cours %s m", "Cours %s m" },
-	RunSurvival = { "Tiens %s s", "Tiens %s s" },
+	RunDistance = { "Cours %s m", "Cours %s m" },
+	RunSurvival = { "Tiens %s s", "Tiens %s s" },
 	RunSwaps = { "Change %s fois de monture", "Change %s fois de monture" },
 	RunDistinctAnimals = { "Monte %s animal en 1 course", "Monte %s animaux en 1 course" },
 	RunDistinctSpecies = { "Monte %s espèce en 1 course", "Monte %s espèces en 1 course" },
 	HabitatsAtLevel = { "Améliore %s habitat", "Améliore %s habitats" },
-	HabitatUpgrades = { "Améliore %s fois tes habitats de l'île", "Améliore %s fois tes habitats de l'île" },
+	HabitatUpgrades = { "Améliore %s fois tes habitats de l’île", "Améliore %s fois tes habitats de l’île" },
 	CleanRuns = { "Fais %s course sans seconde chance", "Fais %s courses sans seconde chance" },
 	BossDefeated = { "Bats le boss", "Bats le boss" },
 	Boss = { "Bats le boss", "Bats le boss" },
@@ -241,28 +241,28 @@ function HubGuide.tracker(progress, badges)
 	local p = type(progress) == "table" and progress or {}
 	local b = type(badges) == "table" and badges or {}
 	if b.Zoo then
-		return { Text = "Encaisse les pièces de ton zoo !", Target = "Zoo" }
+		return { Text = "Encaisse les pièces de ton zoo !", Target = "Zoo" }
 	elseif b.Missions then
-		return { Text = "Mission réussie : réclame ta récompense !", Target = "Missions" }
+		return { Text = "Mission réussie : réclame ta récompense !", Target = "Missions" }
 	elseif b.Map then
-		return { Text = "Une caisse t'attend sur la carte !", Target = "Map" }
+		return { Text = "Une caisse t’attend sur la carte !", Target = "Map" }
 	elseif b.Calendar then
-		return { Text = "Ton cadeau du jour t'attend !", Target = "Calendar" }
+		return { Text = "Ton cadeau du jour t’attend !", Target = "Calendar" }
 	elseif b.Chest then
-		return { Text = "Ton coffre gratuit est prêt !", Target = "Chest" }
+		return { Text = "Ton coffre gratuit est prêt !", Target = "Chest" }
 	end
 	local level = type(p.Level) == "table" and p.Level or nil
 	for _, o in ipairs(level and type(level.Objectives) == "table" and level.Objectives or {}) do
 		if type(o) == "table" and not o.Done then
 			-- objectif d'habitat : c'est au zoo qu'on l'avance (bouton Zoo), pas en course
 			local target = HubGuide.HABITAT_KINDS[o.Kind] and "Zoo" or "Play"
-			return { Text = "Objectif : " .. HubGuide.shortObjective(o) .. " !", Target = target }
+			return { Text = "Objectif : " .. HubGuide.shortObjective(o) .. " !", Target = target }
 		end
 	end
 	if level and level.Done then
-		return { Text = "Niveau fini : ouvre la carte !", Target = "Map" }
+		return { Text = "Niveau fini : ouvre la carte !", Target = "Map" }
 	end
-	return { Text = "Objectif : fais une course !", Target = "Play" }
+	return { Text = "Objectif : fais une course !", Target = "Play" }
 end
 
 -- PULSATION DU BOUTON UTILE (retours v103, U1) -----------------------------------------------------------------------
@@ -323,7 +323,7 @@ function HubGuide.variantText(v): string
 		return ""
 	end
 	return string.format(
-		"Variante : %s%s ! Même animal, autre couleur. Vois-la dans l'Album.",
+		"Variante : %s%s ! Même animal, autre couleur. Retrouve-la dans l’album.",
 		tostring(v.Name),
 		RARITY[v.Rarity] or ""
 	)

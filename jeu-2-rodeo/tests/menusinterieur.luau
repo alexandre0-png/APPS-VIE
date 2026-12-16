@@ -730,7 +730,7 @@ local function audit(tag, sc, panel, opts)
 	local minT = minTextFor(sc)
 	local outScreen, outPanel, outParent, small, unfit, smallBtn, overlap, dead, multi, covered =
 		{}, {}, {}, {}, {}, {}, {}, {}, {}, {}
-	check(tag .. " : panneau dans l'ecran", within(P, { x = 0, y = 0, w = SCREEN.w, h = SCREEN.h }, 1))
+	check(tag .. " : panneau dans l’ecran", within(P, { x = 0, y = 0, w = SCREEN.w, h = SCREEN.h }, 1))
 	local buttons, solids = {}, {}
 	local order = drawOrder(rawget(root, "_parent") or root)
 	for _, d in ipairs(root:GetDescendants()) do
@@ -831,19 +831,19 @@ local function audit(tag, sc, panel, opts)
 		end
 		return table.concat(out, ",")
 	end
-	check(tag .. " : rien hors de l'ecran (" .. list(outScreen) .. ")", #outScreen == 0)
-	check(tag .. " : rien hors du panneau (" .. list(outPanel) .. ")", #outPanel == 0)
-	check(tag .. " : aucun texte hors de son cadre (" .. list(outParent) .. ")", #outParent == 0)
-	check(tag .. " : polices >= " .. minT .. " px (" .. list(small) .. ")", #small == 0)
-	check(tag .. " : textes qui tiennent (" .. list(unfit) .. ")", #unfit == 0)
-	check(tag .. " : boutons cliquables >= 44 px (" .. list(smallBtn) .. ")", #smallBtn == 0)
-	check(tag .. " : aucun chevauchement de boutons (" .. list(overlap) .. ")", #overlap == 0)
+	check(tag .. " : rien hors de l’ecran (" .. list(outScreen) .. ")", #outScreen == 0)
+	check(tag .. " : rien hors du panneau (" .. list(outPanel) .. ")", #outPanel == 0)
+	check(tag .. " : aucun texte hors de son cadre (" .. list(outParent) .. ")", #outParent == 0)
+	check(tag .. " : polices >= " .. minT .. " px (" .. list(small) .. ")", #small == 0)
+	check(tag .. " : textes qui tiennent (" .. list(unfit) .. ")", #unfit == 0)
+	check(tag .. " : boutons cliquables >= 44 px (" .. list(smallBtn) .. ")", #smallBtn == 0)
+	check(tag .. " : aucun chevauchement de boutons (" .. list(overlap) .. ")", #overlap == 0)
 	check(
-		tag .. " : aucun bouton sous un fond (" .. list(covered) .. ")",
+		tag .. " : aucun bouton sous un fond (" .. list(covered) .. ")",
 		#covered == 0 and #ButtonGuard.buriedButtons(root) == 0
 	)
-	check(tag .. " : un seul gestionnaire par bouton (" .. list(multi) .. ")", #multi == 0)
-	check(tag .. " : aucun bouton actif sans gestionnaire (" .. list(dead) .. ")", #dead == 0)
+	check(tag .. " : un seul gestionnaire par bouton (" .. list(multi) .. ")", #multi == 0)
+	check(tag .. " : aucun bouton actif sans gestionnaire (" .. list(dead) .. ")", #dead == 0)
 end
 local function hasEmpty(root)
 	for _, d in ipairs(root:GetDescendants()) do
@@ -906,7 +906,7 @@ do
 	)
 	check(
 		"consignes : appareil",
-		MenuStyle.hint("Back", "Pad") == "B : fermer"
+		MenuStyle.hint("Back", "Pad") == "B : fermer"
 			and MenuStyle.hint("Back", "Touch"):find("croix", 1, true) ~= nil
 			and MenuStyle.hint("Back", "???") == MenuStyle.hint("Back", "Pc")
 	)
@@ -921,14 +921,14 @@ do
 					if R[k] then
 						table.insert(parts, { k, R[k] })
 						if not MenuStyle.inside(R[k], R.W, R.H) then
-							okAll, why = false, string.format("%s hors ligne w=%d h=%d", k, w, h)
+							okAll, why = false, string.format("%s hors ligne w=%d h=%d", k, w, h)
 						end
 					end
 				end
 				for i = 1, #parts do
 					for j = i + 1, #parts do
 						if MenuStyle.overlaps(parts[i][2], parts[j][2]) then
-							okAll, why = false, string.format("%s/%s w=%d h=%d", parts[i][1], parts[j][1], w, h)
+							okAll, why = false, string.format("%s/%s w=%d h=%d", parts[i][1], parts[j][1], w, h)
 						end
 					end
 				end
@@ -1001,33 +1001,33 @@ if ZooUI then
 		local tag = "zoo " .. sc.tag
 		audit(tag .. " MON ZOO", sc, ui.root)
 		check(
-			tag .. " : recette en grand avec icone et pastille PRET",
+			tag .. " : recette en grand avec icone et pastille PRET",
 			ui.root:FindFirstChild("CashAmount", true) ~= nil and ui.root:FindFirstChild("CoinIcon", true) ~= nil
 		)
 		check(
-			tag .. " : cartes d'habitat avec portrait",
+			tag .. " : cartes d’habitat avec portrait",
 			ui.root:FindFirstChild("Habitat_Buffalo", true) ~= nil
 				and ui.root:FindFirstChild("Habitat_Buffalo", true):FindFirstChild("Portrait") ~= nil
 		)
 		local band = ui.root:FindFirstChild("TokenBand", true)
 		check(
-			tag .. " : bandeau des jetons en tete du zoo (2 jetons)",
+			tag .. " : bandeau des jetons en tete du zoo (2 jetons)",
 			band ~= nil
 				and band:FindFirstChild("TokenText").Text:find("2 jetons", 1, true) == 1
 				and band:FindFirstChild("TokenIcon") ~= nil
 		)
 		check(
-			tag .. " : zone fermee = cadenas + condition",
+			tag .. " : zone fermee = cadenas + condition",
 			ui.root:FindFirstChild("Zone_Glacier", true) ~= nil
 				and ui.root:FindFirstChild("Zone_Glacier", true):FindFirstChild("ZoneLock") ~= nil
 		)
 		ui:SetTab("habitats")
 		advance(0.3)
 		audit(tag .. " HABITATS", sc, ui.root)
-		check(tag .. " : bandeau des jetons en tete des habitats", ui.root:FindFirstChild("TokenBand", true) ~= nil)
+		check(tag .. " : bandeau des jetons en tete des habitats", ui.root:FindFirstChild("TokenBand", true) ~= nil)
 		local hb = ui.root:FindFirstChild("Habitat_Buffalo", true)
 		check(
-			tag .. " : AMELIORER avec cout et pastille POSSIBLE",
+			tag .. " : AMELIORER avec cout et pastille POSSIBLE",
 			hb:FindFirstChild("Upgrade") ~= nil and hb:FindFirstChild("UpgradeHint") ~= nil
 		)
 		local segs = 0
@@ -1036,15 +1036,15 @@ if ZooUI then
 				segs += 1
 			end
 		end
-		check(tag .. " : niveau en 9 segments sur la carte", segs == 9)
+		check(tag .. " : niveau en 9 segments sur la carte", segs == 9)
 		local hint = ui.root:FindFirstChild("Hint", true)
-		local want = sc.tv and "A : ouvrir" or (sc.touch and "Touche une carte" or "Clique sur une carte")
+		local want = sc.tv and "A : ouvrir" or (sc.touch and "Touche une carte" or "Clique sur une carte")
 		check(
-			tag .. " : consigne adaptee a l'appareil (" .. want .. ")",
+			tag .. " : consigne adaptee a l’appareil (" .. want .. ")",
 			hint ~= nil and hint.Text:find(want, 1, true) == 1
 		)
 		local os1 = ui.root:FindFirstChild("OpenScale")
-		check(tag .. " : animation d'ouverture courte, echelle finale forcee", os1 ~= nil and os1.Scale == 1)
+		check(tag .. " : animation d’ouverture courte, echelle finale forcee", os1 ~= nil and os1.Scale == 1)
 		ui.detail, ui.detailMode = "Buffalo", "habitat"
 		ui:Render()
 		advance(0.3)
@@ -1052,38 +1052,38 @@ if ZooUI then
 		local goal = ui.root:FindFirstChild("HabitatGoal", true)
 		local tokenButton = ui.root:FindFirstChild("TokenButton", true)
 		check(
-			tag .. " : bouton « Utiliser un jeton (niveau 2) » actif",
+			tag .. " : bouton « Utiliser un jeton (niveau 2) » actif",
 			tokenButton ~= nil and tokenButton.Active == true and tokenButton.Text == "Utiliser un jeton (niveau 2)"
 		)
 		local sent = #log
 		ui.lastSend = nil
 		tokenButton.Activated:Fire()
 		check(
-			tag .. " : jeton = intention useToken + espece seule",
+			tag .. " : jeton = intention useToken + espece seule",
 			#log == sent + 1
 				and log[#log].action == "useToken"
 				and log[#log].species == "Buffalo"
 				and log[#log].level == nil
 		)
 		check(
-			tag .. " : bandeau d'objectif « Objectif : niveau 3 » 1/3",
+			tag .. " : bandeau d’objectif « Objectif : niveau 3 » 1/3",
 			goal ~= nil
-				and goal:FindFirstChild("GoalText").Text == "Objectif : niveau 3"
+				and goal:FindFirstChild("GoalText").Text == "Objectif : niveau 3"
 				and goal:FindFirstChild("GoalBar"):GetAttribute("Have") == 1
 				and goal:FindFirstChild("GoalBar"):GetAttribute("Target") == 3
 		)
 		ui.detail = "Zebra"
 		ui:Render()
-		check(tag .. " : aucun objectif pour une autre espece", ui.root:FindFirstChild("HabitatGoal", true) == nil)
+		check(tag .. " : aucun objectif pour une autre espece", ui.root:FindFirstChild("HabitatGoal", true) == nil)
 		ui.detail, ui.detailMode = "Buffalo", "perks"
 		ui:Render()
 		advance(0.3)
 		audit(tag .. " Avantages", sc, ui.root)
-		ui:OpenPen({ Kind = "locked", Title = "???", Lines = { "Débloque cette espèce : capture-la en course." } })
+		ui:OpenPen({ Kind = "locked", Title = "???", Lines = { "Débloque cette espèce : capture-la en course." } })
 		advance(0.3)
 		audit(tag .. " enclos verrouille", sc, ui.root)
 		check(
-			tag .. " : enclos verrouille = cadenas, aucune espece",
+			tag .. " : enclos verrouille = cadenas, aucune espece",
 			ui.root:FindFirstChild("PenIcon", true) ~= nil and ui.root:FindFirstChild("Portrait", true) == nil
 		)
 		ui:Close()
@@ -1092,7 +1092,7 @@ if ZooUI then
 		ui:Open()
 		advance(0.3)
 		audit(tag .. " habitats vides", sc, ui.root)
-		check(tag .. " : habitats vides illustres", hasEmpty(ui.root))
+		check(tag .. " : habitats vides illustres", hasEmpty(ui.root))
 		ui:Close()
 		local cold = ZooUI.new(gui, remote, function()
 			return 0
@@ -1124,9 +1124,9 @@ if MissionsUI then
 		Board = { MuleActive = false, Mult = 1, DayLeft = 7200, WeekLeft = 90000 },
 		Daily = {
 			mission("d_capture", "claimable", "Capturer 6 animaux", 6, 6, 150, 2),
-			mission("d_run_distance", "active", "Parcourir 1 500 m en une seule course", 700, 1500, 250, 2),
+			mission("d_run_distance", "active", "Parcourir 1 500 m en une seule course", 700, 1500, 250, 2),
 			mission("d_run_swaps", "active", "Enchaîner 18 sauts en une seule course", 3, 18, 1400, 3),
-			mission("d_crate", "claimed", "Ramasser 15 caisses d'argent", 15, 15, 100, 1),
+			mission("d_crate", "claimed", "Ramasser 15 caisses de pièces", 15, 15, 100, 1),
 		},
 	}
 	for _, sc in ipairs(SCREENS) do
@@ -1148,7 +1148,7 @@ if MissionsUI then
 		audit(tag, sc, mui.pad)
 		local row = mui.pad:FindFirstChild("Mission_d_run_swaps", true)
 		check(
-			tag .. " : ligne = icone du type + titre + etoiles + barre n/N + recompense",
+			tag .. " : ligne = icone du type + titre + etoiles + barre n/N + recompense",
 			row ~= nil
 				and row:FindFirstChild("TypeIcon", true) ~= nil
 				and row:FindFirstChild("Label") ~= nil
@@ -1160,20 +1160,20 @@ if MissionsUI then
 		)
 		local claim = mui.pad:FindFirstChild("Mission_d_capture", true):FindFirstChild("Claim")
 		check(
-			tag .. " : RÉCLAMER = gros bouton vert actif",
+			tag .. " : RÉCLAMER = gros bouton vert actif",
 			claim ~= nil and claim.Active == true and claim.Text == "RÉCLAMER"
 		)
 		check(
-			tag .. " : mission en cours / faite = pastille, pas de bouton mort",
+			tag .. " : mission en cours / faite = pastille, pas de bouton mort",
 			row:FindFirstChild("Claim") == nil and row:FindFirstChild("State") ~= nil
 		)
 		claim.Activated:Fire()
 		claim.Activated:Fire()
-		check(tag .. " : double clic = une reclamation", #claims == 1 and claims[1] == "d_capture")
+		check(tag .. " : double clic = une reclamation", #claims == 1 and claims[1] == "d_capture")
 		mui:OnProgress({ Board = PROGRESS.Board, Daily = {} })
 		advance(0.05)
 		audit(tag .. " vide", sc, mui.pad)
-		check(tag .. " : liste vide illustree", hasEmpty(mui.pad))
+		check(tag .. " : liste vide illustree", hasEmpty(mui.pad))
 		mui:Close()
 		gui.Parent = nil
 	end
@@ -1198,15 +1198,15 @@ if AlbumUI then
 		local tag = "album " .. sc.tag
 		audit(tag .. " grille", sc, album.panel)
 		local counter = album.panel:FindFirstChild("Counter")
-		check(tag .. " : compteur n/54 en haut", counter ~= nil and counter.Text:find("/54", 1, true) ~= nil)
+		check(tag .. " : compteur n/54 en haut", counter ~= nil and counter.Text:find("/54", 1, true) ~= nil)
 		local chip = album.panel:FindFirstChild("Filter_Savanna", true)
 		check(
-			tag .. " : filtres par ile en puces",
+			tag .. " : filtres par ile en puces",
 			chip ~= nil and chip:FindFirstChildOfClass("UICorner").CornerRadius.Offset >= 20
 		)
 		local zebra = album.panel:FindFirstChild("Cell_Zebra", true)
 		check(
-			tag .. " : vignette capturee : cadre colore et coche",
+			tag .. " : vignette capturee : cadre colore et coche",
 			zebra ~= nil
 				and zebra:FindFirstChildOfClass("UIStroke").Thickness == 3
 				and zebra:FindFirstChild("CapturedMark", true) ~= nil
@@ -1214,7 +1214,7 @@ if AlbumUI then
 		local goril = album.panel:FindFirstChild("Cell_Gorilla", true)
 		if goril then
 			check(
-				tag .. " : espece d'ile fermee : silhouette « ? », aucun nom, cadre neutre",
+				tag .. " : espece d’ile fermee : silhouette « ? », aucun nom, cadre neutre",
 				goril:FindFirstChild("Unknown", true) ~= nil
 					and goril:FindFirstChild("PhotoImage", true) == nil
 					and goril:FindFirstChild("Name").Text == "?"
@@ -1224,7 +1224,7 @@ if AlbumUI then
 		advance(0.1)
 		audit(tag .. " fiche", sc, album.panel)
 		check(
-			tag .. " : fiche : titre, lignes avec icones, variantes",
+			tag .. " : fiche : titre, lignes avec icones, variantes",
 			album.detail:FindFirstChild("DetailTitle", true) ~= nil
 				and album.detail:FindFirstChild("LineIcon1", true) ~= nil
 				and album.detail:FindFirstChild("VariantStrip", true) ~= nil
@@ -1236,7 +1236,7 @@ if AlbumUI then
 		advance(0.1)
 		audit(tag .. " fiche verrouillee", sc, album.panel)
 		check(
-			tag .. " : fiche verrouillee : « ? », aucune variante",
+			tag .. " : fiche verrouillee : « ? », aucune variante",
 			album.detail:FindFirstChild("DetailTitle", true).Text == "?"
 				and album.detail:FindFirstChild("VariantStrip", true) == nil
 		)
@@ -1245,7 +1245,7 @@ if AlbumUI then
 		album:Open({ Discovered = {}, Seen = {}, Variants = {}, OpenIslands = { "Savanna" }, Zoo = {} })
 		advance(0.3)
 		audit(tag .. " vide", sc, album.panel)
-		check(tag .. " : album vide illustre", album.empty.Visible == true and hasEmpty(album.panel))
+		check(tag .. " : album vide illustre", album.empty.Visible == true and hasEmpty(album.panel))
 		album:Close()
 		gui.Parent = nil
 	end
@@ -1275,14 +1275,14 @@ if ShopUI then
 			if tostring(d.Name):sub(1, 5) == "Card_" then
 				cards += 1
 				check(
-					tag .. " : carte " .. d.Name .. " : nom, prix, bouton",
+					tag .. " : carte " .. d.Name .. " : nom, prix, bouton",
 					d:FindFirstChild("Name") ~= nil
 						and d:FindFirstChild("PriceBadge") ~= nil
 						and d:FindFirstChild("Action") ~= nil
 				)
 			end
 		end
-		check(tag .. " : au moins une carte", cards >= 1)
+		check(tag .. " : au moins une carte", cards >= 1)
 		for _, tabB in ipairs(shop.tabBar:GetChildren()) do
 			if tabB:IsA("TextButton") and tabB.Visible then
 				tabB.Activated:Fire()
@@ -1307,7 +1307,7 @@ if CalendarUI then
 		cal:Open()
 		local tag = "calendrier " .. sc.tag
 		audit(tag .. " chargement", sc, cal.root)
-		check(tag .. " : attente illustree", hasEmpty(cal.root))
+		check(tag .. " : attente illustree", hasEmpty(cal.root))
 		local days = {}
 		for d = 1, 30 do
 			days[d] = {
@@ -1330,11 +1330,11 @@ if CalendarUI then
 		})
 		advance(0.05)
 		audit(tag, sc, cal.root)
-		check(tag .. " : plus d'attente une fois la vue recue", not hasEmpty(cal.root))
+		check(tag .. " : plus d’attente une fois la vue recue", not hasEmpty(cal.root))
 		check(
-			tag .. " : serie avec icone",
+			tag .. " : serie avec icone",
 			cal.root:FindFirstChild("StreakIcon", true) ~= nil
-				and cal.streakLabel.Text:find("Série : 2 jours", 1, true) == 1
+				and cal.streakLabel.Text:find("Série : 2 jours", 1, true) == 1
 		)
 		cal:Close()
 		gui.Parent = nil
@@ -1393,19 +1393,19 @@ if CrateUI then
 		audit(tag, sc, cu.panel, { root = cu.panel })
 		local row = cu.panel:FindFirstChild("Crate_Rare@Jungle", true)
 		check(
-			tag .. " : caisse en carte avec icone et OUVRIR",
+			tag .. " : caisse en carte avec icone et OUVRIR",
 			row ~= nil and row:FindFirstChild("CrateIcon") ~= nil and row:FindFirstChild("Open_Rare@Jungle") ~= nil
 		)
 		row:FindFirstChild("Open_Rare@Jungle").Activated:Fire()
-		check(tag .. " : OUVRIR envoie la cle", opened[1] == "Rare@Jungle")
+		check(tag .. " : OUVRIR envoie la cle", opened[1] == "Rare@Jungle")
 		cu:OnResult({ Ok = true, Key = "Rare@Jungle", Tier = "Rare", Island = "Jungle", Coins = 300 })
 		advance(2.5)
-		check(tag .. " : gain affiche apres l'animation", cu.gain.Text == "+300 pièces")
+		check(tag .. " : gain affiche apres l’animation", cu.gain.Text == "+300 pièces")
 		audit(tag .. " apres ouverture", sc, cu.panel)
 		cu:Update({ Crates = {}, LevelHistory = {} })
 		advance(0.05)
 		audit(tag .. " vide", sc, cu.panel)
-		check(tag .. " : aucune caisse = etat vide illustre", hasEmpty(cu.panel))
+		check(tag .. " : aucune caisse = etat vide illustre", hasEmpty(cu.panel))
 		cu:Close()
 		gui.Parent = nil
 	end
@@ -1444,7 +1444,7 @@ for _, sc in ipairs(SCREENS) do
 		local tag = "fin " .. sc.tag
 		audit(tag, sc, es.frame)
 		check(
-			tag .. " : carte vedette (distance + pieces avec icone)",
+			tag .. " : carte vedette (distance + pieces avec icone)",
 			es.frame:FindFirstChild("HeroCard") ~= nil and es.frame:FindFirstChild("CoinIcon") ~= nil
 		)
 		local iconRows = 0
@@ -1453,7 +1453,7 @@ for _, sc in ipairs(SCREENS) do
 				iconRows += 1
 			end
 		end
-		check(tag .. " : lignes du resume avec icones", iconRows >= 3)
+		check(tag .. " : lignes du resume avec icones", iconRows >= 3)
 		es:Hide()
 		gui.Parent = nil
 	end
@@ -1466,7 +1466,7 @@ for _, sc in ipairs(SCREENS) do
 		if panel then
 			audit("continuer " .. sc.tag, sc, panel)
 		else
-			check("continuer " .. sc.tag .. " : panneau trouve", false)
+			check("continuer " .. sc.tag .. " : panneau trouve", false)
 		end
 		rv:Hide()
 		gui.Parent = nil
@@ -1477,7 +1477,7 @@ for _, sc in ipairs(SCREENS) do
 		hp:Open("skins", { Skins = { "LionAncestral_Or" }, EquippedSkins = {} })
 		advance(0.1)
 		audit("skins " .. sc.tag, sc, hp.panel)
-		check("skins " .. sc.tag .. " : etat vide illustre (aucun skin pour l'animal)", hasEmpty(hp.panel))
+		check("skins " .. sc.tag .. " : etat vide illustre (aucun skin pour l’animal)", hasEmpty(hp.panel))
 		hp:Close()
 		gui.Parent = nil
 	end

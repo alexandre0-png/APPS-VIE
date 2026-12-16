@@ -305,13 +305,13 @@ check("Jungle niveau 1 : « decouvrir » coche, le reste non", not lvl1.Done)
 local line = Q.islandSummary({ Explorations = 7, Seen = 5, Captured = 3, SpeciesTotal = 10 })
 check(
 	"interface : explorations, rencontrees, capturees",
-	line:find("7 explorations", 1, true)
+	line:find("7 courses", 1, true)
 		and line:find("5/10 rencontrées", 1, true)
 		and line:find("3/10 capturées", 1, true)
 )
 check(
 	"interface : singulier et valeur absente",
-	Q.islandSummary({ Explorations = 1 }):find("1 exploration ", 1, true) ~= nil and Q.islandSummary(nil) == ""
+	Q.islandSummary({ Explorations = 1 }):find("1 course ", 1, true) ~= nil and Q.islandSummary(nil) == ""
 )
 
 print(string.format("islandprogress : %d OK, %d echec(s)", passed, failed))

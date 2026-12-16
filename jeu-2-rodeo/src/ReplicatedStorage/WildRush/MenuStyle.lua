@@ -87,7 +87,7 @@ MenuStyle.STATUS = {
 	max = { Text = "MAX", Color = { 240, 186, 52 } },
 	owned = { Text = "POSSÉDÉ", Color = { 112, 120, 130 } },
 	soon = { Text = "BIENTÔT", Color = { 112, 120, 130 } },
-	today = { Text = "AUJOURD'HUI", Color = { 240, 186, 52 } },
+	today = { Text = "AUJOURD’HUI", Color = { 240, 186, 52 } },
 }
 function MenuStyle.status(kind)
 	return MenuStyle.STATUS[kind]
@@ -127,8 +127,8 @@ end
 MenuStyle.EMPTY_TITLE = "Rien pour le moment"
 MenuStyle.EMPTY = {
 	missions = { Line = "De nouvelles missions arrivent bientôt.", Image = "missions" },
-	habitats = { Line = "Capture une espèce pour ouvrir son enclos.", Image = "zoo_maison" },
-	album = { Line = "Va en course pour remplir l'album !", Image = "album" },
+	habitats = { Line = "Capture une espèce pour ouvrir son habitat.", Image = "zoo_maison" },
+	album = { Line = "Va en course pour remplir l’album !", Image = "album" },
 	shop = { Line = "La boutique revient bientôt.", Image = "boutique" },
 	crates = { Line = "Valide un niveau pour gagner une caisse.", Image = "coffre_ferme" },
 	history = { Line = "Tes niveaux validés apparaîtront ici.", Image = "trophee" },
@@ -142,11 +142,11 @@ end
 
 -- Consignes courtes selon l'appareil (Pc / Touch / Pad), une ligne chacune.
 MenuStyle.HINTS = {
-	Open = { Pc = "Clique sur une carte", Touch = "Touche une carte", Pad = "A : ouvrir" },
-	Scroll = { Pc = "Molette : faire défiler", Touch = "Glisse pour faire défiler", Pad = "Stick : faire défiler" },
-	Back = { Pc = "Échap : fermer", Touch = "Touche la croix pour fermer", Pad = "B : fermer" },
-	Claim = { Pc = "Clique sur RÉCLAMER", Touch = "Touche RÉCLAMER", Pad = "A : réclamer" },
-	Filter = { Pc = "Clique sur une île", Touch = "Touche une île", Pad = "LB / RB : changer d'île" },
+	Open = { Pc = "Clique sur une carte", Touch = "Touche une carte", Pad = "A : ouvrir" },
+	Scroll = { Pc = "Molette : faire défiler", Touch = "Glisse pour faire défiler", Pad = "Stick : faire défiler" },
+	Back = { Pc = "Échap : fermer", Touch = "Touche la croix pour fermer", Pad = "B : fermer" },
+	Claim = { Pc = "Clique sur RÉCLAMER", Touch = "Touche RÉCLAMER", Pad = "A : réclamer" },
+	Filter = { Pc = "Clique sur une île", Touch = "Touche une île", Pad = "LB / RB : changer d’île" },
 }
 function MenuStyle.hint(key, kind)
 	local e = MenuStyle.HINTS[key]

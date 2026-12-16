@@ -290,17 +290,17 @@ local map = {
 }
 check(
 	"prochain arret : etape courante",
-	MapModel.nextStopTitle(map) == "Prochain arrêt : Exploration 2"
+	MapModel.nextStopTitle(map) == "Prochain arrêt : Exploration 2"
 		and MapModel.nextStopTitle({ { State = "done", Id = 1, Name = "x" } }) == "Île terminée"
 )
 check(
 	"recompense d'exploration (pieces + points de saison par mission)",
 	MapModel.rewardLine(map[2].Reward, { Season = true })
-		== "Récompense d'exploration : +50 pièces · +20 points de saison par mission en partie"
+		== "Récompense de course : +50 pièces · +20 points de saison par mission de course"
 )
 check(
 	"recompense de boss (pieces + animal)",
-	MapModel.rewardLine(map[3].Reward) == "Récompense du boss : +400 pièces · Lion ancestral"
+	MapModel.rewardLine(map[3].Reward) == "Récompense du boss : +400 pièces · Lion ancestral"
 		and MapModel.rewardLine(nil) == nil
 )
 local list = MapModel.checklist(map[2].Objectives, function(o)

@@ -295,11 +295,11 @@ function RC.durationText(seconds)
 	local s = math.max(0, math.floor(tonumber(seconds) or 0))
 	local h, m = math.floor(s / 3600), math.floor((s % 3600) / 60)
 	if h > 0 then
-		return string.format("%d h %02d min", h, m)
+		return string.format("%d h %02d min", h, m)
 	elseif m > 0 then
-		return string.format("%d min", m)
+		return string.format("%d min", m)
 	end
-	return "< 1 min"
+	return "< 1 min"
 end
 
 -- Heure serveur UTC « 15:04 UTC » d'un instant (secondes depuis l'epoque).
@@ -330,29 +330,29 @@ function RC.buttonText(view, day)
 		return "CHARGEMENT…", false
 	elseif d.Status == "ready" then
 		local extra = d.Decor and (" + " .. d.Decor) or ""
-		return string.format("RÉCLAMER LE JOUR %d : +%d pièces%s", d.Day, d.Coins, extra), true
+		return string.format("RÉCLAMER LE JOUR %d : +%d pièces%s", d.Day, d.Coins, extra), true
 	elseif d.Status == "claimed" then
 		return "JOUR " .. d.Day .. " DÉJÀ RÉCLAMÉ", false
 	end
-	return "JOUR " .. d.Day .. " : REVIENS PLUS TARD", false
+	return "JOUR " .. d.Day .. " : REVIENS PLUS TARD", false
 end
 
 -- Retours v103 (U2) : un refus n'est JAMAIS silencieux. Message court pour chaque raison du serveur (ZooResult.Reason)
 -- et pour un clic local sur un jour non reclamable. Toujours une chaine non vide (raison inconnue : message generique).
 RC.REASON_TEXT = {
-	already_claimed = "Déjà réclamé !",
-	not_yet = "Reviens demain : ce jour n'est pas encore ouvert.",
-	clock_back = "Horloge du serveur en retard : réessaie plus tard.",
+	already_claimed = "Déjà réclamé !",
+	not_yet = "Reviens demain : ce jour n’est pas encore ouvert.",
+	clock_back = "Horloge du serveur en retard : réessaie plus tard.",
 	credits_paused = "Sauvegarde indisponible, réessaie dans un instant.",
 	save_unavailable = "Sauvegarde indisponible, réessaie.",
 	save_failed = "Sauvegarde indisponible, réessaie.",
 	loading = "Chargement de ta sauvegarde… réessaie dans un instant.",
 	busy = "Un instant… réessaie.",
-	timeout = "Pas de réponse du serveur : réessaie.",
+	timeout = "Pas de réponse du serveur : réessaie.",
 	bad_day = "Jour invalide.",
 	left = "Réclamation annulée.",
 }
-RC.DEFAULT_REFUSAL = "Réclamation impossible pour le moment : réessaie."
+RC.DEFAULT_REFUSAL = "Réclamation impossible pour le moment : réessaie."
 
 function RC.reasonText(reason)
 	return RC.REASON_TEXT[reason] or RC.DEFAULT_REFUSAL
@@ -366,7 +366,7 @@ function RC.resultText(res)
 	if res.Ok then
 		local msg = "+" .. tostring(math.max(0, math.floor(tonumber(res.Gained) or 0))) .. " pièces"
 		if (tonumber(res.StreakBonus) or 0) > 0 then
-			msg ..= " (bonus de série !)"
+			msg ..= " (bonus de série !)"
 		end
 		return msg
 	end
@@ -388,10 +388,10 @@ function RC.clickText(view, day)
 	elseif d.Status == "ready" then
 		return nil
 	elseif d.Status == "claimed" then
-		return string.format("Jour %d déjà réclamé !", d.Day)
+		return string.format("Jour %d déjà réclamé !", d.Day)
 	end
 	if day == (tonumber(view.Today) or 0) + 1 then
-		return "Reviens demain : jour suivant dans " .. RC.durationText(view.NextDayIn)
+		return "Reviens demain : jour suivant dans " .. RC.durationText(view.NextDayIn)
 	end
 	return RC.REASON_TEXT.not_yet
 end

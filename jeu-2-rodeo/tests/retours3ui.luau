@@ -165,7 +165,7 @@ do
 		"inconnue",
 	}) do
 		local m = RC.resultText({ Action = "returnClaim", Ok = false, Reason = r })
-		check("U2 : refus « " .. r .. " » explique", type(m) == "string" and #m > 4)
+		check("U2 : refus « " .. r .. " » explique", type(m) == "string" and #m > 4)
 	end
 	check("U2 : « Déjà réclamé »", RC.reasonText("already_claimed"):find("Déjà réclamé", 1, true) ~= nil)
 	check("U2 : « Reviens demain »", RC.reasonText("not_yet"):find("Reviens demain", 1, true) ~= nil)
@@ -189,13 +189,13 @@ local function e2e(mode)
 	w.advance(0.05)
 	local early = w.events(p, "ZooResult")
 	check(
-		mode .. " : reclamation avant chargement -> refus explique (pas de silence)",
+		mode .. " : reclamation avant chargement -> refus explique (pas de silence)",
 		#early >= 1 and early[#early][3].Ok == false
 	)
 	w.advance(3)
 	local data = DataService.data(p)
-	check(mode .. " : profil charge", data ~= nil)
-	check(mode .. " : mode du profil (temporaire = " .. tostring(studio) .. ")", DataService.isEphemeral(p) == studio)
+	check(mode .. " : profil charge", data ~= nil)
+	check(mode .. " : mode du profil (temporaire = " .. tostring(studio) .. ")", DataService.isEphemeral(p) == studio)
 	local CalendarUI = w.clientModule("CalendarUI")
 	local gui = w.Inst.new("ScreenGui")
 	local toasts = {}
@@ -231,26 +231,26 @@ local function e2e(mode)
 	pump(0.5)
 	local Progress = w.module("Services/Progress")
 	local badge = Progress.view(p).Calendar
-	check(mode .. " : pastille = 1 jour a reclamer", badge ~= nil and badge.Ready == 1)
-	check(mode .. " : bouton RECLAMER actif (cliquable dans Roblox)", ui.claim.Active ~= false)
-	check(mode .. " : bouton = reclamer le jour 1", ui.claim.Text:find("RÉCLAMER LE JOUR 1", 1, true) ~= nil)
+	check(mode .. " : pastille = 1 jour a reclamer", badge ~= nil and badge.Ready == 1)
+	check(mode .. " : bouton RECLAMER actif (cliquable dans Roblox)", ui.claim.Active ~= false)
+	check(mode .. " : bouton = reclamer le jour 1", ui.claim.Text:find("RÉCLAMER LE JOUR 1", 1, true) ~= nil)
 	local c0 = data.Coins
 	local attempts0 = w.dsWriteAttempts()
-	check(mode .. " : clic sur RECLAMER accepte", click(ui.claim))
+	check(mode .. " : clic sur RECLAMER accepte", click(ui.claim))
 	pump(1)
-	check(mode .. " : pieces creditees (+40) dans le profil", data.Coins == c0 + 40)
-	check(mode .. " : message de gain", toasts[#toasts] == "+40 pièces")
-	check(mode .. " : jour marque reclame", ui.claim.Text:find("DÉJÀ RÉCLAMÉ", 1, true) ~= nil)
-	check(mode .. " : pastille eteinte apres la reclamation", Progress.view(p).Calendar.Ready == 0)
+	check(mode .. " : pieces creditees (+40) dans le profil", data.Coins == c0 + 40)
+	check(mode .. " : message de gain", toasts[#toasts] == "+40 pièces")
+	check(mode .. " : jour marque reclame", ui.claim.Text:find("DÉJÀ RÉCLAMÉ", 1, true) ~= nil)
+	check(mode .. " : pastille eteinte apres la reclamation", Progress.view(p).Calendar.Ready == 0)
 	if studio then
 		check("studio : aucune ecriture DataStore tentee (profil temporaire)", w.dsWriteAttempts() == attempts0)
 	end
 	-- jour deja pris : clic = explication locale, aucune demande envoyee
 	local sent0, n0 = sent, #toasts
-	check(mode .. " : clic sur un jour deja pris", click(ui.claim))
+	check(mode .. " : clic sur un jour deja pris", click(ui.claim))
 	pump(0.2)
 	check(
-		mode .. " : jour deja pris -> « déjà réclamé », rien envoye",
+		mode .. " : jour deja pris -> « déjà réclamé », rien envoye",
 		sent == sent0 and #toasts == n0 + 1 and toasts[#toasts]:find("déjà réclamé", 1, true) ~= nil
 	)
 	-- jour futur (case de demain) : « Reviens demain »
@@ -259,7 +259,7 @@ local function e2e(mode)
 	click(ui.claim)
 	pump(0.2)
 	check(
-		mode .. " : jour suivant -> « Reviens demain »",
+		mode .. " : jour suivant -> « Reviens demain »",
 		#toasts == n0 + 1 and toasts[#toasts]:find("Reviens demain", 1, true) ~= nil
 	)
 	-- client force : le serveur refuse ET le dit
@@ -267,14 +267,14 @@ local function e2e(mode)
 	w.fire(w.Remotes.ZooAction, p, { action = "returnClaim", day = 1 })
 	pump(0.3)
 	check(
-		mode .. " : serveur, deuxieme reclamation -> « Déjà réclamé ! »",
-		toasts[#toasts] == "Déjà réclamé !"
+		mode .. " : serveur, deuxieme reclamation -> « Déjà réclamé ! »",
+		toasts[#toasts] == "Déjà réclamé !"
 	)
 	w.advance(1)
 	w.fire(w.Remotes.ZooAction, p, { action = "returnClaim", day = 5 })
 	pump(0.3)
 	check(
-		mode .. " : serveur, jour futur -> « Reviens demain »",
+		mode .. " : serveur, jour futur -> « Reviens demain »",
 		toasts[#toasts]:find("Reviens demain", 1, true) ~= nil
 	)
 	-- spam : deux demandes dans la meme image -> la seconde est refusee « busy » (plus jamais ignoree en silence)
@@ -283,34 +283,34 @@ local function e2e(mode)
 	w.fire(w.Remotes.ZooAction, p, { action = "returnClaim", day = 1 })
 	w.fire(w.Remotes.ZooAction, p, { action = "returnClaim", day = 1 })
 	pump(0.3)
-	check(mode .. " : spam -> une reponse par demande", #w.events(p, "ZooResult") == before + 2)
+	check(mode .. " : spam -> une reponse par demande", #w.events(p, "ZooResult") == before + 2)
 	-- lendemain : nouveau jour, pastille rallumee, reclamation OK
 	local rec = ZooService.get(p)
 	rec.calendar.start -= 86400
 	pump(0.1)
-	check(mode .. " : lendemain -> pastille = 1", Progress.view(p).Calendar.Ready == 1)
+	check(mode .. " : lendemain -> pastille = 1", Progress.view(p).Calendar.Ready == 1)
 	-- verrou de session gele : pastille eteinte ET refus explique (la pastille dit exactement ce que le serveur accepte)
 	local real = DataService.canCredit
 	DataService.canCredit = function()
 		return false
 	end
-	check(mode .. " : credits geles -> pastille eteinte", Progress.view(p).Calendar.Ready == 0)
+	check(mode .. " : credits geles -> pastille eteinte", Progress.view(p).Calendar.Ready == 0)
 	ui:Open()
 	pump(0.5)
 	n0 = #toasts
 	click(ui.claim)
 	pump(0.5)
 	check(
-		mode .. " : credits geles -> « Sauvegarde indisponible »",
+		mode .. " : credits geles -> « Sauvegarde indisponible »",
 		#toasts == n0 + 1 and toasts[#toasts]:find("Sauvegarde indisponible", 1, true) ~= nil
 	)
 	DataService.canCredit = real
-	check(mode .. " : verrou repris -> pastille = 1", Progress.view(p).Calendar.Ready == 1)
+	check(mode .. " : verrou repris -> pastille = 1", Progress.view(p).Calendar.Ready == 1)
 	local c1 = data.Coins
 	w.advance(1)
 	click(ui.claim)
 	pump(1)
-	check(mode .. " : jour 2 reclame apres reprise", data.Coins > c1)
+	check(mode .. " : jour 2 reclame apres reprise", data.Coins > c1)
 	-- serveur muet (reponse perdue) : le client n'attend jamais en silence
 	local mute = CalendarUI.new(gui, {
 		send = function() end,
@@ -326,11 +326,11 @@ local function e2e(mode)
 	n0 = #toasts
 	w.advance(CalendarUI.REPLY_TIMEOUT + 1.5)
 	check(
-		mode .. " : pas de reponse -> message « Pas de réponse » apres le delai",
+		mode .. " : pas de reponse -> message « Pas de réponse » apres le delai",
 		toasts[#toasts] == RC.reasonText("timeout")
 	)
-	check(mode .. " : pas de reponse -> nouvelle reclamation possible", mute.pending == nil)
-	check(mode .. " : aucune erreur de thread", w.threadErrors() == 0)
+	check(mode .. " : pas de reponse -> nouvelle reclamation possible", mute.pending == nil)
+	check(mode .. " : aucune erreur de thread", w.threadErrors() == 0)
 end
 e2e("normal")
 e2e("studio")
@@ -417,16 +417,16 @@ do
 				end
 			end
 		end
-		check(name .. " : chaque libelle tient dans sa tuile (jamais sur la voisine)", fits)
-		check(name .. " : tuiles (libelles compris) sans chevauchement", noOverlap)
-		check(name .. " : tuiles dans l'ecran", inScreen)
-		check(name .. " : libelle 16 px, icone >= 44 px", H.LabelSize >= 16 and big)
+		check(name .. " : chaque libelle tient dans sa tuile (jamais sur la voisine)", fits)
+		check(name .. " : tuiles (libelles compris) sans chevauchement", noOverlap)
+		check(name .. " : tuiles dans l’ecran", inScreen)
+		check(name .. " : libelle 16 px, icone >= 44 px", H.LabelSize >= 16 and big)
 		check(
-			name .. " : colonne a gauche de JOUER ou au-dessus",
+			name .. " : colonne a gauche de JOUER ou au-dessus",
 			H.Column.right <= H.Play.x or H.Column.bottom <= H.Play.y
 		)
 		check(
-			name .. " : libelles entiers (« Calendrier » present)",
+			name .. " : libelles entiers (« Calendrier » present)",
 			(H.Labels.Calendar:gsub("%-\n", "")) == "Calendrier"
 		)
 	end
@@ -480,12 +480,12 @@ do
 				end
 			end
 			check(
-				string.format("U4 : %d ile(s) ouverte(s), niveau %d : aucune espece d'une ile fermee", open, lv),
+				string.format("U4 : %d ile(s) ouverte(s), niveau %d : aucune espece d’une ile fermee", open, lv),
 				not leak
 			)
 		end
 	end
-	check(string.format("U4 : animal de la semaine atteignable et capturable (%d cas)", total), bad == 0)
+	check(string.format("U4 : animal de la semaine atteignable et capturable (%d cas)", total), bad == 0)
 	-- sans filtre, une ile fermee avec niveau fuirait : le filtre est necessaire
 	local leaky = Retention.weeklyPool({ Savanna = 1, Glacier = 99 })
 	local hasGlacier = false
@@ -569,7 +569,7 @@ do
 					and e.TopRarity == nil
 					and #AlbumModel.variantRows(e) == 0
 					and d.Title == "?"
-					and d.Lines[1]:find("Débloque l'île " .. e.IslandName, 1, true) ~= nil
+					and d.Lines[1]:find("Débloque l’île " .. e.IslandName, 1, true) ~= nil
 			elseif isOpen then
 				unlockedOk = unlockedOk and e.Locked ~= true
 			end
@@ -577,9 +577,9 @@ do
 				vitrine = false
 			end
 		end
-		check(open .. " ile(s) : especes des iles fermees verrouillees (« ? », « Débloque l'île X »)", lockedOk)
-		check(open .. " ile(s) : especes des iles ouvertes jamais verrouillees", unlockedOk)
-		check(open .. " ile(s) : aucune variante en vitrine pour une espece non possedee", vitrine)
+		check(open .. " ile(s) : especes des iles fermees verrouillees (« ? », « Débloque l’île X »)", lockedOk)
+		check(open .. " ile(s) : especes des iles ouvertes jamais verrouillees", unlockedOk)
+		check(open .. " ile(s) : aucune variante en vitrine pour une espece non possedee", vitrine)
 	end
 	-- espece capturee d'une ile fermee (ancienne sauvegarde) : reste possedee, jamais retiree
 	local e = AlbumModel.entries({ Discovered = { "Buffalo", "Goat" }, OpenIslands = { "Savanna" } })

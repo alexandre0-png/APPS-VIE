@@ -71,7 +71,7 @@ function MapModel.nextStopTitle(map)
 	if not node then
 		return "Île terminée"
 	end
-	return string.format("Prochain arrêt : %s %d", node.Name, node.Id)
+	return string.format("Prochain arrêt : %s %d", node.Name, node.Id)
 end
 
 -- « Récompense d'exploration : +50 pièces · +20 points de saison par mission en partie » ou, pour un niveau de boss,
@@ -84,7 +84,7 @@ function MapModel.rewardLine(reward, opts)
 	end
 	local parts = {}
 	if reward.Level then -- recompense de niveau (lot 4) : pieces + caisse (lot 6, a ouvrir) (+ boss final)
-		local line = string.format("Récompense du niveau : +%d pièces", reward.Coins or 0)
+		local line = string.format("Récompense du niveau : +%d pièces", reward.Coins or 0)
 		if reward.Crate then
 			line ..= string.format(" + caisse %s (à ouvrir)", tostring(reward.Crate))
 		end
@@ -102,12 +102,12 @@ function MapModel.rewardLine(reward, opts)
 	local text = table.concat(parts, " · ")
 	if reward.Trophy then
 		text ..= (text ~= "" and " · " or "") .. tostring(reward.Trophy)
-		return "Récompense du boss : " .. text
+		return "Récompense du boss : " .. text
 	end
 	if reward.PerMission then
-		text ..= " par mission en partie"
+		text ..= " par mission de course"
 	end
-	return "Récompense d'exploration : " .. text
+	return "Récompense de course : " .. text
 end
 
 -- Checklist : { { text, done } } ; objectif termine : « … (Terminé) ». format(o) donne le texte d'un objectif.
@@ -215,7 +215,7 @@ function MapModel.islandRows(progress, opts)
 			Done = done,
 			Level = level,
 			LevelText = state == "locked" and "Niveau –" or string.format("Niveau %d/%d", level, levels),
-			BossText = "Boss : " .. tostring(bosses[id] or "?"),
+			BossText = "Boss : " .. tostring(bosses[id] or "?"),
 		})
 	end
 	return out
@@ -370,7 +370,7 @@ end
 -- Ligne d'une caisse : « Caisse Rare · Jungle · x2 : 300 pièces ». Le contenu est annonce avant l'ouverture.
 function MapModel.crateRow(crate)
 	return string.format(
-		"Caisse %s · %s · x%d : %d pièces",
+		"Caisse %s · %s · x%d : %d pièces",
 		tostring(crate.Name or crate.Tier),
 		tostring(crate.IslandName or crate.Island),
 		crate.Count or 0,
@@ -383,13 +383,13 @@ function MapModel.historyLine(entry, crateNames)
 	if entry.Migrated then
 		-- niveau marque par la migration d'une ancienne sauvegarde : validé, mais aucune pièce ni caisse n'est promise
 		return string.format(
-			"%s · Niveau %d : validé (ancienne sauvegarde)",
+			"%s · Niveau %d : validé (ancienne sauvegarde)",
 			tostring(entry.IslandName or entry.Island),
 			entry.Level or 0
 		)
 	end
 	local line = string.format(
-		"%s · Niveau %d : +%d pièces",
+		"%s · Niveau %d : +%d pièces",
 		tostring(entry.IslandName or entry.Island),
 		entry.Level or 0,
 		entry.Coins or 0
@@ -407,7 +407,7 @@ function MapModel.openResultText(result, crateNames)
 	end
 	if result.Ok then
 		return string.format(
-			"Caisse %s ouverte : +%d pièces",
+			"Caisse %s ouverte : +%d pièces",
 			tostring((crateNames or {})[result.Tier] or result.Tier),
 			result.Coins or 0
 		)

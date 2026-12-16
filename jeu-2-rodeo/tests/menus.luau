@@ -87,8 +87,8 @@ do
 	check("segments : 9 segments, 4 remplis, sans chevauchement", #segs == 9 and filled == 4 and ordered)
 	check("segments : dans la barre (0 a 1)", segs[1].X > 0 and segs[9].X + segs[9].W < 1)
 	check("segments : niveau borne", #MenuModel.segments(99, 9) == 9 and not MenuModel.segments(-3, 9)[1].Filled)
-	check("dompte : singulier", MenuModel.tamedText(1, 10, "buffle", "buffles") == "1/10 buffle dompté")
-	check("dompte : pluriel", MenuModel.tamedText(3, 10, "buffle", "buffles") == "3/10 buffles domptés")
+	check("dompte : singulier", MenuModel.tamedText(1, 10, "buffle", "buffles") == "1/10 buffle capturé") -- glossaire : « capturer »
+	check("dompte : pluriel", MenuModel.tamedText(3, 10, "buffle", "buffles") == "3/10 buffles capturés")
 end
 
 -- 3. BATEAU ET PANNEAU DU BAS SUR 5 ECRANS ----------------------------------------------------------------------------
@@ -118,25 +118,25 @@ for _, sz in ipairs(SCREENS) do
 			end
 		end
 	end
-	check(name .. " : bateau sans chevauchement (" .. tostring(clash) .. ")", clash == nil)
+	check(name .. " : bateau sans chevauchement (" .. tostring(clash) .. ")", clash == nil)
 	local inside = true
 	for _, r in pairs(rects) do
 		inside = inside and r.x >= 0 and r.y >= 0 and r.right <= w and r.bottom <= h
 	end
-	check(name .. " : tout dans l'ecran", inside)
+	check(name .. " : tout dans l’ecran", inside)
 	local big = true
 	for _, r in pairs(H.Buttons) do
 		big = big and r.w >= 44 and r.h - H.LabelSize >= 44
 	end
-	check(name .. " : tuiles >= 44 px, libelle >= 16 px", big and H.LabelSize >= 16)
-	check(name .. " : colonne a gauche, une seule colonne sur ces 5 ecrans", H.Columns == 1 and H.Column.x <= 30)
-	check(name .. " : scene 3D libre au centre (>= 15 % de la hauteur)", H.FreeBottom - H.FreeTop >= h * 0.15)
+	check(name .. " : tuiles >= 44 px, libelle >= 16 px", big and H.LabelSize >= 16)
+	check(name .. " : colonne a gauche, une seule colonne sur ces 5 ecrans", H.Columns == 1 and H.Column.x <= 30)
+	check(name .. " : scene 3D libre au centre (>= 15 % de la hauteur)", H.FreeBottom - H.FreeTop >= h * 0.15)
 	local S = HudLayout.bottomSheet(w, h, insets, 0.5)
 	check(
-		name .. " : panneau du bas dans l'ecran, sous la barre Roblox, scene visible au-dessus",
+		name .. " : panneau du bas dans l’ecran, sous la barre Roblox, scene visible au-dessus",
 		S.x >= 0 and S.right <= w and S.bottom <= h and S.y >= 58 + 8 and S.y >= h * 0.4
 	)
-	check(name .. " : panneau du bas >= 280 px de haut", S.h >= 280)
+	check(name .. " : panneau du bas >= 280 px de haut", S.h >= 280)
 end
 check(
 	"bateau : libelles en casse mixte comme la reference, sans emoji",
@@ -178,7 +178,7 @@ do
 		local g = AlbumModel.grid(pw - 24, sz[2] * 0.84 - 218)
 		local pageList, page, pages = AlbumModel.page(e, 1, g.PerPage)
 		check(
-			"album " .. sz[3] .. " : grille 3-6 colonnes, vignettes >= 88 px, <= 11 par page (+1 fiche = 12 apercus 3D)",
+			"album " .. sz[3] .. " : grille 3-6 colonnes, vignettes >= 88 px, <= 11 par page (+1 fiche = 12 apercus 3D)",
 			g.Columns >= 3 and g.Columns <= 6 and g.Cell >= 88 and g.PerPage <= 11 and #pageList <= g.PerPage
 				and AlbumModel.viewportCount(pageList) + 1 <= AlbumModel.MAX_VIEWPORTS and pages >= 1 and page == 1
 		)
@@ -188,11 +188,11 @@ do
 	local d = AlbumModel.detail(byId.Buffalo)
 	check(
 		"album : fiche detaillee (rarete, ile, variantes, habitat)",
-		d.Title == "Buffle africain" and d.Lines[3] == "Variantes capturées : 2/9" and d.Lines[4] == "Habitat : niveau 4"
+		d.Title == "Buffle africain" and d.Lines[3] == "Variantes capturées : 2/9" and d.Lines[4] == "Habitat : niveau 4"
 	)
 	check("album : fiche d'une espece inconnue", AlbumModel.detail(byId.Elephant).Title == "?")
 	check("album : vue absurde = album lisible (aucune erreur)", #AlbumModel.entries("x") == 54)
-	check("album : etat vide soigne", AlbumModel.EMPTY_TEXT == "Aucun animal : va en course !")
+	check("album : etat vide soigne", AlbumModel.EMPTY_TEXT == "Aucun animal : va en course !")
 	local ui = fs.readFile("src/StarterPlayer/StarterPlayerScripts/AlbumUI.lua")
 	check("album : apercus detruits a la fermeture", ui:find("self:_clearViewports()", 1, true) ~= nil)
 	check("album : budget applique avant chaque apercu", ui:find("#self.viewports >= AlbumModel.MAX_VIEWPORTS", 1, true) ~= nil)
@@ -227,7 +227,7 @@ do
 	for _, sz in ipairs(SCREENS) do
 		local L = MapModel.layout(sz[1], sz[2])
 		check(
-			"carte " .. sz[3] .. " : textes >= 16 px, fermer >= 48 px, dans l'ecran",
+			"carte " .. sz[3] .. " : textes >= 16 px, fermer >= 48 px, dans l’ecran",
 			L.BodySize >= 16 and L.TitleSize >= 16 and L.Close >= 48 and L.PanelX >= 0 and L.PanelX + L.PanelW <= sz[1]
 				and L.PanelY + L.PanelH <= sz[2]
 		)
@@ -255,13 +255,13 @@ end
 do
 	for _, name in ipairs({ "MissionsUI", "ShopUI", "CrateUI" }) do
 		local src = fs.readFile("src/StarterPlayer/StarterPlayerScripts/" .. name .. ".lua")
-		check(name .. " : style unique (Theme.UI) et polices >= 16 (Theme.MinText)", src:find("Theme.UI", 1, true) ~= nil
+		check(name .. " : style unique (Theme.UI) et polices >= 16 (Theme.MinText)", src:find("Theme.UI", 1, true) ~= nil
 			and src:find("Theme.MinText", 1, true) ~= nil and src:find("MinTextSize = 14", 1, true) == nil
 			and src:find("limit(b, 11", 1, true) == nil and src:find("limit(l, 11", 1, true) == nil)
 	end
 	for _, name in ipairs({ "EndScreenUI", "ReviveUI" }) do
 		local src = fs.readFile("src/StarterPlayer/StarterPlayerScripts/" .. name .. ".lua")
-		check(name .. " : bord sombre et arrondi du style unique", src:find("Theme.Radius.Panel", 1, true) ~= nil and src:find("UiKit.UI.PanelEdge", 1, true) ~= nil)
+		check(name .. " : bord sombre et arrondi du style unique", src:find("Theme.Radius.Panel", 1, true) ~= nil and src:find("UiKit.UI.PanelEdge", 1, true) ~= nil)
 	end
 	local uikit = fs.readFile("src/StarterPlayer/StarterPlayerScripts/UiKit.lua")
 	check("UiKit : plancher de police 16 px", uikit:find("UiKit.MIN_TEXT = 16", 1, true) ~= nil)

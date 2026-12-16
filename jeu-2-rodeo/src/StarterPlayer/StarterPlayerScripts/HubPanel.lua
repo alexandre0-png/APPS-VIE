@@ -186,7 +186,7 @@ function HubPanel:RenderSkins(progress)
 	local species = speciesList[self.skinSpecies]
 	self:Row(
 		1,
-		"ÎLE : " .. QuestModel.upper(GameConfig.ZoneNames[island] or island),
+		"ÎLE : " .. QuestModel.upper(GameConfig.ZoneNames[island] or island),
 		"SUIVANTE",
 		function()
 			self.skinIsland = self.skinIsland % #islands + 1
@@ -201,7 +201,7 @@ function HubPanel:RenderSkins(progress)
 	local speciesInfo = AnimalConfig.Animals[species]
 	self:Row(
 		2,
-		"ANIMAL : " .. (speciesInfo and speciesInfo.DisplayName or species),
+		"ANIMAL : " .. (speciesInfo and speciesInfo.DisplayName or species),
 		"CHANGER",
 		function()
 			self.skinSpecies = self.skinSpecies % #speciesList + 1
@@ -254,13 +254,13 @@ function HubPanel:RenderSkins(progress)
 			"EmptyState",
 			"skins",
 			{ x = 10, y = 8, w = w, h = 154 },
-			"Aucun skin pour cet animal : la boutique en propose."
+			"Aucun skin pour cet animal : la boutique en propose."
 		)
 	end
 end
 
 function HubPanel:RenderMap(progress)
-	self.title.Text = "CARTE : " .. QuestModel.islandName(progress.Island, GameConfig.ZoneNames)
+	self.title.Text = "CARTE : " .. QuestModel.islandName(progress.Island, GameConfig.ZoneNames)
 	for i, node in ipairs(progress.Map or {}) do
 		local parts = {}
 		for _, o in ipairs(node.Objectives or {}) do

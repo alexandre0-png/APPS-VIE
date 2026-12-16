@@ -68,7 +68,7 @@ function MenuModel.tamedText(owned, total, singular, plural)
 	local o = math.max(0, math.floor(tonumber(owned) or 0))
 	local t = math.max(0, math.floor(tonumber(total) or 0))
 	local word = (o > 1 and (plural or singular) or singular) or "animal"
-	return string.format("%d/%d %s %s", o, t, word, o > 1 and "domptés" or "dompté")
+	return string.format("%d/%d %s %s", o, t, word, o > 1 and "capturés" or "capturé")
 end
 
 return MenuModel

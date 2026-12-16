@@ -304,7 +304,7 @@ end
 -- Carte « premiere variante ».
 function HubGuideUI:ShowVariant(variant)
 	self.intro = { Index = 1, Done = false, Kind = "variant" }
-	self:_showCard("Variante !", HubGuide.variantText(variant), "", "OK", false, "Collection")
+	self:_showCard("Variante !", HubGuide.variantText(variant), "", "OK", false, "Collection")
 	if self.deps.onSeen then
 		self.deps.onSeen(HubGuide.FLAG_VARIANT)
 	end

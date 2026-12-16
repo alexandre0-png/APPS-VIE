@@ -18,7 +18,7 @@ end
 local AlbumModel = {}
 
 AlbumModel.MAX_VIEWPORTS = 12 -- apercus 3D actifs au plus par page (detruits a la fermeture et au changement de page)
-AlbumModel.EMPTY_TEXT = "Aucun animal : va en course !"
+AlbumModel.EMPTY_TEXT = "Aucun animal : va en course !"
 AlbumModel.UNKNOWN_NAME = "?"
 AlbumModel.ALL = "All"
 -- Badge SIMPLE de rarete (retour v95 : « variantes trop exposees et mal comprises ») : seules Rare, Epique et
@@ -29,7 +29,7 @@ AlbumModel.RARITY_BADGES = {
 	Legendary = { Text = "Légendaire", Color = { 240, 186, 52 } },
 }
 AlbumModel.LEGEND =
-	"Variantes : même animal, autre couleur. Rare, Épique, Légendaire : plus tu cours loin, plus elles sortent."
+	"Variantes : même animal, autre couleur. Rare, Épique, Légendaire : plus tu cours loin, plus elles sortent."
 local RANK = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 }
 
 local function set(list)
@@ -271,7 +271,7 @@ end
 -- Texte d'une espece d'une ile pas encore ouverte (U4).
 function AlbumModel.lockedText(entry)
 	return string.format(
-		"Débloque l'île %s pour la rencontrer.",
+		"Débloque l’île %s pour la rencontrer.",
 		tostring(type(entry) == "table" and entry.IslandName or "?")
 	)
 end
@@ -286,7 +286,7 @@ function AlbumModel.detail(entry)
 			Title = AlbumModel.UNKNOWN_NAME,
 			Lines = {
 				AlbumModel.lockedText(entry),
-				"Île : " .. tostring(entry.IslandName),
+				"Île : " .. tostring(entry.IslandName),
 			},
 			Locked = true,
 		}
@@ -296,8 +296,8 @@ function AlbumModel.detail(entry)
 			Title = entry.State == "seen" and entry.RealName or AlbumModel.UNKNOWN_NAME,
 			Lines = {
 				entry.State == "seen" and "Rencontré, pas encore capturé." or "Pas encore découvert.",
-				"Île : " .. tostring(entry.IslandName),
-				"Monte-le assez longtemps pour le capturer !",
+				"Île : " .. tostring(entry.IslandName),
+				"Monte-le assez longtemps pour le capturer !",
 			},
 		}
 	end
@@ -308,11 +308,11 @@ function AlbumModel.detail(entry)
 	return {
 		Title = entry.RealName,
 		Lines = {
-			"Rareté : " .. tostring(entry.RarityName),
-			"Île : " .. tostring(entry.IslandName),
-			string.format("Variantes capturées : %d/%d", entry.VariantsOwned, entry.VariantsTotal),
-			entry.HabitatLevel > 0 and string.format("Habitat : niveau %d", entry.HabitatLevel)
-				or "Habitat : pas encore",
+			"Rareté : " .. tostring(entry.RarityName),
+			"Île : " .. tostring(entry.IslandName),
+			string.format("Variantes capturées : %d/%d", entry.VariantsOwned, entry.VariantsTotal),
+			entry.HabitatLevel > 0 and string.format("Habitat : niveau %d", entry.HabitatLevel)
+				or "Habitat : pas encore",
 		},
 		Variants = names,
 	}

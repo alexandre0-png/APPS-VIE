@@ -61,12 +61,12 @@ for _, sz in ipairs(SCREENS) do
 		local P = L.Panel
 		local t = tag .. " (insets " .. k .. ")"
 		check(
-			t .. " : panneau sous la barre Roblox et dans la zone sure",
+			t .. " : panneau sous la barre Roblox et dans la zone sure",
 			P.y >= ins.top and P.x >= ins.left and P.x + P.w <= w - ins.right and P.y + P.h <= h - ins.bottom
 		)
 		local pr = { w = P.w, h = P.h }
 		check(
-			t .. " : titre, coffre et croix dans le panneau, sans se chevaucher, cibles >= 48 px",
+			t .. " : titre, coffre et croix dans le panneau, sans se chevaucher, cibles >= 48 px",
 			inside(L.Title, pr)
 				and inside(L.Rewards, pr)
 				and inside(L.Close, pr)
@@ -77,7 +77,7 @@ for _, sz in ipairs(SCREENS) do
 				and L.Rewards.h >= 48
 		)
 		check(
-			t .. " : bandeau fin des compteurs (3 cases) sous la barre de titre, au-dessus de la carte",
+			t .. " : bandeau fin des compteurs (3 cases) sous la barre de titre, au-dessus de la carte",
 			inside(L.Band, pr)
 				and L.Band.y >= L.Close.y + L.Close.h
 				and L.Band.h <= 48
@@ -88,16 +88,16 @@ for _, sz in ipairs(SCREENS) do
 				and L.Map.y >= L.Band.y + L.Band.h
 		)
 		check(
-			t .. " : carte et fiche dans le panneau ; la fiche couvre la carte",
+			t .. " : carte et fiche dans le panneau ; la fiche couvre la carte",
 			inside(L.Map, pr)
 				and inside(L.Sheet, pr)
 				and L.Sheet.y <= L.Map.y
 				and L.Sheet.y + L.Sheet.h >= L.Map.y + L.Map.h
 		)
-		check(t .. " : textes >= texte minimal de l'appareil", L.SmallSize >= (k == 4 and 18 or 16) and L.BodySize >= L.SmallSize and L.TitleSize >= 24)
+		check(t .. " : textes >= texte minimal de l’appareil", L.SmallSize >= (k == 4 and 18 or 16) and L.BodySize >= L.SmallSize and L.TitleSize >= 24)
 		local A = L.Atlas
 		local portrait = L.Map.h > L.Map.w * 1.05
-		check(t .. " : carte verticale en portrait, horizontale en paysage", A.Vertical == portrait)
+		check(t .. " : carte verticale en portrait, horizontale en paysage", A.Vertical == portrait)
 		local canvas = { w = A.CanvasW, h = A.CanvasH }
 		local ok = #A.Islands == 5
 		for i, r in ipairs(A.Islands) do
@@ -106,9 +106,9 @@ for _, sz in ipairs(SCREENS) do
 				ok = ok and not overlaps(r, A.Islands[j])
 			end
 		end
-		check(t .. " : 5 iles dans la toile, sans chevauchement, taille lisible", ok)
+		check(t .. " : 5 iles dans la toile, sans chevauchement, taille lisible", ok)
 		check(
-			t .. " : defilement nul ou tres court (<= 1/3 de la carte)",
+			t .. " : defilement nul ou tres court (<= 1/3 de la carte)",
 			A.Scroll <= math.max(L.Map.w, L.Map.h) / 3
 		)
 		if k == 1 then
@@ -123,7 +123,7 @@ for _, sz in ipairs(SCREENS) do
 				ordered = ordered and A.Islands[i].cx > A.Islands[i - 1].cx
 			end
 		end
-		check(t .. " : iles dans l'ordre de progression", ordered)
+		check(t .. " : iles dans l’ordre de progression", ordered)
 		-- chemin visible entre chaque paire d'iles voisines
 		local dashes = true
 		for i = 2, 5 do
@@ -133,7 +133,7 @@ for _, sz in ipairs(SCREENS) do
 				dashes = dashes and d.x >= 0 and d.y >= 0 and d.x <= A.CanvasW and d.y <= A.CanvasH
 			end
 		end
-		check(t .. " : chemin en pointilles visible entre les iles", dashes)
+		check(t .. " : chemin en pointilles visible entre les iles", dashes)
 		-- contenu de chaque ile
 		local partsOk = true
 		for i, r in ipairs(A.Islands) do
@@ -159,7 +159,7 @@ for _, sz in ipairs(SCREENS) do
 			local b = MapAtlas.boat(A, i)
 			partsOk = partsOk and inside(b, canvas)
 		end
-		check(t .. " : contenu des iles (nom, couronne, anneau, especes, cadenas, condition, bateau) en place", partsOk)
+		check(t .. " : contenu des iles (nom, couronne, anneau, especes, cadenas, condition, bateau) en place", partsOk)
 	end
 end
 do
@@ -180,7 +180,7 @@ do
 				ok = ok and sh.X >= 0 and sh.X <= 1 and sh.Y >= 0 and sh.Y <= 1 and sh.W > 0 and sh.H > 0
 			end
 		end
-		check("biome " .. id .. " : terre (>= 2 formes) et mini-scene (>= 4 formes) dans l'ile", ok)
+		check("biome " .. id .. " : terre (>= 2 formes) et mini-scene (>= 4 formes) dans l’ile", ok)
 		colors[table.concat(art.Land[1].Color, ",")] = true
 	end
 	local n = 0
@@ -350,11 +350,11 @@ do
 	local c = MapAtlas.counters(progress.IslandStats, true)
 	check(
 		"compteurs justes : 7 explorations, 4/11 rencontrees, 3/11 capturees",
-		c[1].Value == "7" and c[2].Value == "4/11" and c[3].Value == "3/11" and c[1].Text == "7 explorations" and c[2].Text == "4/11 rencontrées" and c[3].Text == "3/11 capturées"
+		c[1].Value == "7" and c[2].Value == "4/11" and c[3].Value == "3/11" and c[1].Text == "7 courses" and c[2].Text == "4/11 rencontrées" and c[3].Text == "3/11 capturées"
 	)
-	check("compteurs : memes nombres que l'ancienne ligne", QuestModel.islandSummary(progress.IslandStats) == "7 explorations · 4/11 rencontrées · 3/11 capturées")
+	check("compteurs : memes nombres que l'ancienne ligne", QuestModel.islandSummary(progress.IslandStats) == "7 courses · 4/11 rencontrées · 3/11 capturées")
 	local n = MapAtlas.counters({ Explorations = 1, Seen = 0, Captured = 0, SpeciesTotal = 10 }, false)
-	check("compteurs : nombre seul sur ecran etroit, singulier", n[1].Text == "1" and n[1].Word == "exploration" and n[3].Text == "0/10")
+	check("compteurs : nombre seul sur ecran etroit, singulier", n[1].Text == "1" and n[1].Word == "course" and n[3].Text == "0/10")
 	local bad = MapAtlas.counters({ Explorations = -4, Seen = "x" }, true)
 	check("compteurs : valeurs invalides -> 0", bad[1].Value == "0" and bad[2].Value == "0/0")
 	check("compteurs : libelle seulement si la case est assez large", MapAtlas.countersWide(300, 16) and not MapAtlas.countersWide(110, 16))
@@ -373,17 +373,17 @@ do
 	local S = MapAtlas.sheet(isl[2], MAP, deps)
 	check(
 		"fiche de l'ile actuelle : prochain arret, 2 objectifs avec barres, recompense, Y aller",
-		S.NextStop == "Prochain arrêt : Aventurier 3"
+		S.NextStop == "Prochain arrêt : Aventurier 3"
 			and #S.Objectives == 2
 			and math.abs(S.Objectives[1].Frac - 0.4) < 1e-9
 			and S.Objectives[2].Frac == 1
 			and S.Objectives[2].Text:find("(Terminé)", 1, true) ~= nil
 			and S.Objectives[1].Text:find("(Terminé)", 1, true) == nil
-			and S.RewardLine == "Récompense du niveau : +400 pièces + caisse Rare (à ouvrir)"
+			and S.RewardLine == "Récompense du niveau : +400 pièces + caisse Rare (à ouvrir)"
 			and S.CanGo
 			and #S.Nodes == 5
 			and S.CrateCount == 2
-			and S.BossText == "Boss : Anaconda ancestrale"
+			and S.BossText == "Boss : Anaconda ancestrale"
 	)
 	local D = MapAtlas.sheet(isl[1], MAP, deps)
 	check(
@@ -400,8 +400,8 @@ do
 		not Lk.CanGo
 			and Lk.NextStop == nil
 			and #Lk.Objectives == 0
-			and Lk.BossText == "Boss : ?"
-			and Lk.RewardLine == "Récompenses : à découvrir en ouvrant l'île."
+			and Lk.BossText == "Boss : ?" -- « ? » = boss inconnu (signe, pas ponctuation)
+			and Lk.RewardLine == "Récompenses : à découvrir en ouvrant l’île."
 			and Lk.Info:find("Jungle", 1, true) ~= nil
 			and Lk.Nodes[1].State == "locked"
 			and silh

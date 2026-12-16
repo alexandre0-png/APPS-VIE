@@ -310,16 +310,16 @@ do
 	check(
 		"ligne de recompense de niveau : caisse annoncee",
 		MapModel.rewardLine({ Level = 3, Coins = 400, Crate = "Rare" })
-			== "Récompense du niveau : +400 pièces + caisse Rare (à ouvrir)"
+			== "Récompense du niveau : +400 pièces + caisse Rare (à ouvrir)"
 	)
 	check(
 		"ligne de recompense de niveau 1 : pas de caisse",
-		MapModel.rewardLine({ Level = 1, Coins = 150 }) == "Récompense du niveau : +150 pièces"
+		MapModel.rewardLine({ Level = 1, Coins = 150 }) == "Récompense du niveau : +150 pièces"
 	)
 	check(
 		"boss final : caisse puis monture",
 		MapModel.rewardLine({ Level = 5, Coins = 1500, Crate = "Légendaire", Trophy = "Lion ancestral" })
-			== "Récompense du niveau : +1500 pièces + caisse Légendaire (à ouvrir) · Lion ancestral"
+			== "Récompense du niveau : +1500 pièces + caisse Légendaire (à ouvrir) · Lion ancestral"
 	)
 	local crates = LevelCrates.view({ LevelCrates = { ["Rare@Jungle"] = 2, ["Amelioree@Savanna"] = 1 } })
 	check(
@@ -331,17 +331,17 @@ do
 	check(
 		"ligne de caisse : contenu fixe annonce",
 		MapModel.crateRow(crates[2])
-			== "Caisse Rare · Jungle · x2 : " .. LevelCrates.coins("Rare@Jungle") .. " pièces"
+			== "Caisse Rare · Jungle · x2 : " .. LevelCrates.coins("Rare@Jungle") .. " pièces"
 	)
 	check(
 		"historique : ligne",
 		MapModel.historyLine({ IslandName = "Jungle", Level = 2, Coins = 250, Crate = "Amelioree" }, LevelCrates.Names)
-			== "Jungle · Niveau 2 : +250 pièces + caisse Améliorée"
+			== "Jungle · Niveau 2 : +250 pièces + caisse Améliorée"
 	)
 	check(
 		"resultat : succes et refus conserves en texte",
 		MapModel.openResultText({ Ok = true, Tier = "Rare", Coins = 300 }, LevelCrates.Names)
-				== "Caisse Rare ouverte : +300 pièces"
+				== "Caisse Rare ouverte : +300 pièces"
 			and MapModel.openResultText({ Ok = false, Reason = "aucune_caisse" }) == "Plus aucune caisse de ce type."
 			and MapModel.openResultText(nil) == nil
 	)

@@ -316,7 +316,7 @@ function CalendarUI:Tick()
 	local elapsed = os.clock() - self.receivedAt
 	local left = (v.NextDayIn or 0) - elapsed
 	self.clockLabel.Text = string.format(
-		self.narrowInfo and "Suivant : %s\n%s" or "Jour suivant : %s\nServeur : %s",
+		self.narrowInfo and "Suivant : %s\n%s" or "Jour suivant : %s\nServeur : %s",
 		RC.durationText(left),
 		RC.utcText((v.ServerTime or 0) + elapsed)
 	)
@@ -357,8 +357,8 @@ function CalendarUI:Render()
 		self.emptyState = nil
 	end
 	self.selected = self.selected or RC.defaultDay(v)
-	local streakText = v.Streak > 0 and string.format("Série : %d jour%s", v.Streak, v.Streak > 1 and "s" or "")
-		or "Série : réclame aujourd'hui"
+	local streakText = v.Streak > 0 and string.format("Série : %d jour%s", v.Streak, v.Streak > 1 and "s" or "")
+		or "Série : réclame aujourd’hui"
 	local nb = v.NextBonus
 	if nb and nb.Coins > 0 then
 		streakText ..= string.format(" · bonus %d j", nb.At)
@@ -367,7 +367,10 @@ function CalendarUI:Render()
 	-- barre de serie vers le prochain bonus (icone de piece), seulement sans message et si la case est assez haute
 	local sb = self.streakBarRect
 	if not self.lastMessage and nb and nb.Coins > 0 and sb and sb.w >= 90 and L.Info.h >= 52 then
-		self.streakLabel.Text = streakText:match("^[^·]*"):gsub("%s+$", "") -- le bonus est dit par la barre (n/N + piece)
+		-- le bonus est dit par la barre (n/N + piece) ; coupe au separateur (une classe [^·] couperait aussi l'espace
+		-- insecable : octets UTF-8 communs)
+		local cut = string.find(streakText, " · ", 1, true)
+		self.streakLabel.Text = cut and string.sub(streakText, 1, cut - 1) or streakText
 		self.streakLabel.TextWrapped = false
 		self.streakLabel.TextTruncate = Enum.TextTruncate.AtEnd
 		self.streakLabel.TextSize = MenuKit.minText()
@@ -414,7 +417,7 @@ function CalendarUI:Render()
 		textValue ..= " + " .. d.Exclusive
 	end
 	if v.ClockBack then
-		textValue, enabled = "HORLOGE DU SERVEUR EN RETARD", false
+		textValue, enabled = "Horloge du serveur en retard", false
 	end
 	local waiting = self.pending ~= nil and os.clock() - (self.pendingAt or 0) < CalendarUI.PENDING_TIMEOUT
 	self.claim.Text = waiting and "…" or textValue

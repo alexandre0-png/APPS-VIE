@@ -129,7 +129,7 @@ local CONFIG = {
 			seed = "variants",
 			target = 15,
 			reward = { coins = 500 },
-			label = "Collectionner 15 pelages",
+			label = "Collectionner 15 variantes",
 		},
 		{
 			id = "p_variants_40",
@@ -140,7 +140,7 @@ local CONFIG = {
 			seed = "variants",
 			target = 40,
 			reward = { coins = 1500 },
-			label = "Collectionner 40 pelages",
+			label = "Collectionner 40 variantes",
 		},
 		{
 			id = "p_dist_2000",
@@ -151,7 +151,7 @@ local CONFIG = {
 			seed = "distance",
 			target = 2000,
 			reward = { coins = 400 },
-			label = "Parcourir 2 000 m en une seule course",
+			label = "Parcourir 2 000 m en une seule course",
 		},
 		{
 			id = "p_dist_5000",
@@ -162,7 +162,7 @@ local CONFIG = {
 			seed = "distance",
 			target = 5000,
 			reward = { coins = 1500 },
-			label = "Parcourir 5 000 m en une seule course",
+			label = "Parcourir 5 000 m en une seule course",
 		},
 		{
 			id = "p_dist_10000",
@@ -173,7 +173,7 @@ local CONFIG = {
 			seed = "distance",
 			target = 10000,
 			reward = { coins = 3500 },
-			label = "Parcourir 10 000 m en une seule course",
+			label = "Parcourir 10 000 m en une seule course",
 		},
 		{
 			id = "p_swaps_25",

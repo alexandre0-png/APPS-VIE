@@ -930,7 +930,7 @@ function MapUI:_drawSheet(L)
 	section(
 		body,
 		"SpeciesTitle",
-		string.format("Animaux de l'île : %d/%d capturés", seen, #S.Species),
+		string.format("Animaux de l’île : %d/%d capturés", seen, #S.Species),
 		size,
 		nextOrder()
 	)

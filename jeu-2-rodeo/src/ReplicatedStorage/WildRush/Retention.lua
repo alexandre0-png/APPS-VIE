@@ -284,25 +284,25 @@ end
 function Retention.chestText(readyIn): string
 	local s = finite(readyIn) and math.max(0, math.ceil(readyIn)) or 0
 	if s <= 0 then
-		return "Prêt !"
+		return "Prêt !"
 	end
 	local m = math.ceil(s / 60)
 	if m >= 60 then
-		return string.format("%d h %02d", math.floor(m / 60), m % 60)
+		return string.format("%d h %02d", math.floor(m / 60), m % 60)
 	end
-	return string.format("%d min", m)
+	return string.format("%d min", m)
 end
 
 -- Bandeau de l'animal de la semaine, sur UNE ligne : le texte le plus long qui tient dans maxChars caracteres.
 function Retention.bannerText(name, maxChars, claimed): string
 	local n = tostring(name or "?")
 	local candidates = {
-		string.format("Animal de la semaine : %s ! Plus fréquent jusqu'à lundi", n),
-		string.format("Animal de la semaine : %s !", n),
-		string.format("Semaine : %s", n),
+		string.format("Animal de la semaine : %s ! Plus fréquent jusqu’à lundi", n),
+		string.format("Animal de la semaine : %s !", n),
+		string.format("Semaine : %s", n),
 	}
 	if claimed == true then
-		table.insert(candidates, 2, string.format("Animal de la semaine : %s ! (bonus pris)", n))
+		table.insert(candidates, 2, string.format("Animal de la semaine : %s ! (bonus pris)", n))
 	end
 	local limit = finite(maxChars) and math.floor(maxChars) or 999
 	for _, text in ipairs(candidates) do
@@ -315,20 +315,20 @@ end
 
 -- Message apres une reclamation reussie (notification du bateau).
 function Retention.chestMessage(gained): string
-	return string.format("Coffre gratuit : +%d pièces !", math.max(0, math.floor(tonumber(gained) or 0)))
+	return string.format("Coffre gratuit : +%d pièces !", math.max(0, math.floor(tonumber(gained) or 0)))
 end
 
 function Retention.weeklyMessage(name, gained): string
 	return string.format(
-		"Animal de la semaine (%s) : +%d pièces !",
+		"Animal de la semaine (%s) : +%d pièces !",
 		tostring(name or "?"),
 		math.max(0, math.floor(tonumber(gained) or 0))
 	)
 end
 
 Retention.REASON_TEXT = {
-	not_ready = "Le coffre n'est pas encore prêt.",
-	clock_back = "Horloge du serveur en retard : réessaie plus tard.",
+	not_ready = "Le coffre n’est pas encore prêt.",
+	clock_back = "Horloge du serveur en retard : réessaie plus tard.",
 	credits_paused = "Récompenses en pause (synchronisation de ta session), réessaie dans un instant.",
 	busy = "Un instant…",
 }

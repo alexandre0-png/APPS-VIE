@@ -182,7 +182,7 @@ do
 	)
 	local ratio = cntWeek / math.max(cntBase, 1)
 	check(
-		string.format("animal de la semaine plus frequent : x%.2f (entre x1,5 et x3,5)", ratio),
+		string.format("animal de la semaine plus frequent : x%.2f (entre x1,5 et x3,5)", ratio),
 		ratio >= 1.5 and ratio <= 3.5
 	)
 
@@ -231,7 +231,7 @@ do
 	)
 	check("vue : fin de semaine (lundi)", v.WeekAnimal.EndsIn == WEEK - 2 * DAY)
 	local txt = Retention.bannerText("Zèbre", 999)
-	check("bandeau : texte complet", txt == "Animal de la semaine : Zèbre ! Plus fréquent jusqu'à lundi")
+	check("bandeau : texte complet", txt == "Animal de la semaine : Zèbre ! Plus fréquent jusqu’à lundi")
 	check("bandeau : court sur ecran etroit", utf8.len(Retention.bannerText("Zèbre", 32)) <= 32)
 	check("bandeau : jamais vide", #Retention.bannerText("Zèbre", 3) > 0)
 end
@@ -313,10 +313,10 @@ do
 		print("[ABSENT] python3 introuvable : economy_sim non lance (bornes verifiees ci-dessus en Lune)")
 	end
 	-- textes
-	check("minuteur : Pret", Retention.chestText(0) == "Prêt !")
-	check("minuteur : 3 h 59", Retention.chestText(3 * 3600 + 58 * 60 + 30) == "3 h 59")
-	check("minuteur : 12 min", Retention.chestText(11 * 60 + 5) == "12 min")
-	check("minuteur : NaN = Pret", Retention.chestText(0 / 0) == "Prêt !")
+	check("minuteur : Pret", Retention.chestText(0) == "Prêt !")
+	check("minuteur : 3 h 59", Retention.chestText(3 * 3600 + 58 * 60 + 30) == "3 h 59")
+	check("minuteur : 12 min", Retention.chestText(11 * 60 + 5) == "12 min")
+	check("minuteur : NaN = Pret", Retention.chestText(0 / 0) == "Prêt !")
 	-- aucune offre Robux, aucun tirage
 	local src = fs.readFile("src/ReplicatedStorage/WildRush/Retention.lua")
 	local code = src:gsub("%-%-[^\n]*", "")
@@ -483,33 +483,33 @@ do
 		local ins = DeviceProfile.safeInsets(base, W, Hh, prof)
 		local H = HudLayout.hub(W, Hh, ins, { touch = false })
 		local C = H.Chest
-		check(name .. " : bouton coffre present", C ~= nil)
+		check(name .. " : bouton coffre present", C ~= nil)
 		if C then
 			check(
-				name .. " : coffre >= cible minimale (" .. prof.MinTarget .. ")",
+				name .. " : coffre >= cible minimale (" .. prof.MinTarget .. ")",
 				C.w >= math.max(prof.MinTarget, 44) and C.h >= math.max(prof.MinTarget, 44)
 			)
 			check(
-				name .. " : coffre sous la barre Roblox, dans l'ecran",
+				name .. " : coffre sous la barre Roblox, dans l’ecran",
 				C.y >= ins.top and C.x >= 0 and C.right <= W - (ins.right or 0)
 			)
-			check(name .. " : texte du minuteur >= minimum (" .. prof.MinText .. ")", H.ChestTextSize >= prof.MinText)
+			check(name .. " : texte du minuteur >= minimum (" .. prof.MinText .. ")", H.ChestTextSize >= prof.MinText)
 			if not H.ChestWide then
-				check(name .. " : minuteur etroit tient (« 3 h 59 »)", 6 * H.ChestTextSize * 0.55 <= C.w)
+				check(name .. " : minuteur etroit tient (« 3 h 59 »)", 6 * H.ChestTextSize * 0.55 <= C.w)
 			end
 		end
 		local Wk = H.Weekly
-		check(name .. " : bandeau de la semaine present (>= 360 px)", Wk ~= nil)
+		check(name .. " : bandeau de la semaine present (>= 360 px)", Wk ~= nil)
 		if Wk then
-			check(name .. " : bandeau sur une ligne", Wk.h < H.WeeklyTextSize * 2.2 and Wk.h >= H.WeeklyTextSize)
-			check(name .. " : texte du bandeau >= minimum (" .. prof.MinText .. ")", H.WeeklyTextSize >= prof.MinText)
+			check(name .. " : bandeau sur une ligne", Wk.h < H.WeeklyTextSize * 2.2 and Wk.h >= H.WeeklyTextSize)
+			check(name .. " : texte du bandeau >= minimum (" .. prof.MinText .. ")", H.WeeklyTextSize >= prof.MinText)
 			check(
-				name .. " : bandeau dans l'ecran",
+				name .. " : bandeau dans l’ecran",
 				Wk.x >= 0 and Wk.right <= W and Wk.y >= ins.top and Wk.bottom <= Hh - (ins.bottom or 0)
 			)
 			local txt = Retention.bannerText("Éléphant", math.floor((Wk.w - 12) / (H.WeeklyTextSize * 0.55)))
 			check(
-				name .. " : texte du bandeau tient sur la ligne",
+				name .. " : texte du bandeau tient sur la ligne",
 				utf8.len(txt) * H.WeeklyTextSize * 0.55 <= Wk.w - 12
 			)
 		end
@@ -540,10 +540,10 @@ do
 					clash = "Chest"
 				end
 			end
-			check(name .. " : " .. mine[1] .. " sans chevauchement (" .. tostring(clash) .. ")", clash == nil)
+			check(name .. " : " .. mine[1] .. " sans chevauchement (" .. tostring(clash) .. ")", clash == nil)
 		end
 		local need = Hh > W and 0.15 or 0.12
-		check(name .. " : vue 3D toujours libre", H.FreeBottom - H.FreeTop >= Hh * need)
+		check(name .. " : vue 3D toujours libre", H.FreeBottom - H.FreeTop >= Hh * need)
 	end
 	check(
 		"ecran < 360 px : pas de bandeau (telephone jamais surcharge)",

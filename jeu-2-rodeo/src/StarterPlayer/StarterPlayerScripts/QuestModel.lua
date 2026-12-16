@@ -37,16 +37,16 @@ end
 function QuestModel.summary(name: string, objectives: any, format: (any) -> string): string
 	local left = QuestModel.remaining(objectives)
 	if #left == 0 then
-		return name .. " : TOUS LES OBJECTIFS FAITS"
+		return name .. " : TOUS LES OBJECTIFS FAITS"
 	end
 	local parts = {}
 	for i = 1, math.min(#left, 2) do
 		table.insert(parts, format(left[i]))
 	end
-	local text = string.format("%s : %d restant%s", name, #left, #left > 1 and "s" or "")
-	text ..= "\n" .. table.concat(parts, "   ")
+	local text = string.format("%s : %d restant%s", name, #left, #left > 1 and "s" or "")
+	text ..= "\n" .. table.concat(parts, " · ")
 	if #left > 2 then
-		text ..= string.format("   (+%d : TOUCHER POUR TOUT VOIR)", #left - 2)
+		text ..= string.format(" (+%d sur la carte)", #left - 2)
 	end
 	return text
 end
@@ -66,7 +66,7 @@ end
 -- Titre du tableau de quetes : « <ILE> · QUÊTES : NIVEAU n (FINI) ».
 function QuestModel.title(level: any, zoneNames: any): string
 	local island = level.Island and zoneNames and zoneNames[level.Island] or nil
-	local text = string.format("QUÊTES : NIVEAU %d%s", level.Id, level.Done and " (FINI)" or "")
+	local text = string.format("OBJECTIFS : NIVEAU %d%s", level.Id, level.Done and " (FINI)" or "")
 	if level.Name and level.Name ~= "" then
 		text ..= " · " .. QuestModel.upper(level.Name)
 	end
@@ -85,7 +85,7 @@ function QuestModel.islandSummary(stats: any): string
 	local expl = stats.Explorations or 0
 	local total = stats.SpeciesTotal or 0
 	return string.format(
-		"%d exploration%s · %d/%d rencontrées · %d/%d capturées",
+		"%d course%s · %d/%d rencontrées · %d/%d capturées",
 		expl,
 		expl > 1 and "s" or "",
 		stats.Seen or 0,
@@ -106,7 +106,7 @@ function QuestModel.unlockText(unlocks: any, zoneNames: any, raceIslands: any): 
 		return nil
 	end
 	local name = zoneNames and zoneNames[unlocks] or unlocks
-	return QuestModel.upper(name) .. " DÉBLOQUÉE !"
+	return QuestModel.upper(name) .. " DÉBLOQUÉE !"
 end
 
 -- Selecteur de skins : especes d'une ile (ordre de Variants.Species). animals = AnimalConfig.Animals (champ Zone).
@@ -124,7 +124,7 @@ end
 -- Libelles des objectifs (cles envoyees par le serveur) et texte d'un objectif : « Distance 1 500 m : 600/1 500 ».
 -- Ni etoiles ni symboles speciaux (risque de carre avec la police) : texte simple seulement.
 QuestModel.KIND_NAME = {
-	Explorations = "Explorations",
+	Explorations = "Courses terminées",
 	SpeciesDiscovered = "Espèces rencontrées",
 	SpeciesCaptured = "Espèces capturées",
 	VariantsDiscovered = "Variantes",
@@ -137,9 +137,9 @@ QuestModel.KIND_NAME = {
 	RunSurvival = "Survie",
 	CleanRuns = "Courses sans seconde chance",
 	HabitatsAtLevel = "Habitats",
-	HabitatUpgrades = "Améliorations d'habitats",
+	HabitatUpgrades = "Améliorations d’habitats",
 	HabitatLevel = "Habitat",
-	IslandSpecies = "Espèces de l'île",
+	IslandSpecies = "Espèces de l’île",
 	Captures = "Captures",
 	Species = "Espèces",
 	Rides = "Chevauchées",
@@ -170,7 +170,7 @@ function QuestModel.formatObjective(o: any): string
 	if o.Kind == "HabitatLevel" then
 		-- « Habitat Éléphant niveau 3 : 1/3 » (Have = niveau actuel de l'habitat, 0 tant que l'espece n'est pas capturee)
 		local species = tostring(o.SpeciesName or o.Species or "?")
-		return string.format("%s %s niveau %s : %s", name, species, thousands(o.Target or 0), QuestModel.progText(o))
+		return string.format("%s %s niveau %s : %s", name, species, thousands(o.Target or 0), QuestModel.progText(o))
 	end
 	if o.Min and o.Min > 0 and o.Kind ~= "CleanRuns" then
 		if o.Kind == "HabitatsAtLevel" then
@@ -179,7 +179,7 @@ function QuestModel.formatObjective(o: any): string
 			name = string.format("%s %s%s", name, thousands(o.Min), KIND_UNIT[o.Kind] or "")
 		end
 	end
-	return name .. " : " .. QuestModel.progText(o)
+	return name .. " : " .. QuestModel.progText(o)
 end
 
 return QuestModel

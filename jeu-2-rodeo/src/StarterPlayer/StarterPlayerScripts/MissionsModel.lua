@@ -130,8 +130,8 @@ function MissionsModel.muleBanner(board)
 		Active = active,
 	}
 	if active then
-		out.Subtitle = board.MuleForever and "Mule active : permanente"
-			or ("Mule active : encore " .. MissionBoard.formatDuration(board.MuleLeft))
+		out.Subtitle = board.MuleForever and "Mule active : permanente"
+			or ("Mule active : encore " .. MissionBoard.formatDuration(board.MuleLeft))
 	end
 	if product and product.Id ~= nil and ShopCatalog.ForSale and not (active and board.MuleForever) then
 		out.ButtonText = active and "PROLONGER" or "ACHETER"

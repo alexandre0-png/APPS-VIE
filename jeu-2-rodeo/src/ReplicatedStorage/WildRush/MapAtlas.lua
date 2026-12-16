@@ -477,7 +477,7 @@ function MapAtlas.counters(stats, wide)
 		{
 			Key = "Explorations",
 			Value = tostring(expl),
-			Word = expl > 1 and "explorations" or "exploration",
+			Word = expl > 1 and "courses" or "course",
 			Icon = "carte",
 		},
 		{ Key = "Seen", Value = string.format("%d/%d", seen, total), Word = "rencontrées", Icon = "patte" },
@@ -491,7 +491,7 @@ end
 
 -- Le libelle des compteurs tient-il dans une case de largeur w (icone comprise) ?
 function MapAtlas.countersWide(w, textSize)
-	return w - (textSize + 14) >= MapAtlas.textWidth("10/13 explorations", textSize)
+	return w - (textSize + 14) >= MapAtlas.textWidth("10/13 courses", textSize)
 end
 
 -- Fraction d'un objectif (barre) : Have / Target bornee a [0, 1] ; objectif fait = 1.
@@ -532,7 +532,7 @@ function MapAtlas.sheet(island, map, deps)
 		StateText = island.StateText,
 		State = island.State,
 		LevelText = island.LevelText,
-		BossText = "Boss : " .. tostring(island.BossName or "?"),
+		BossText = "Boss : " .. tostring(island.BossName or "?"),
 		BossBeaten = island.BossBeaten == true,
 		Nodes = MapAtlas.nodesFor(island, map),
 		Species = island.Species or {},
@@ -542,7 +542,7 @@ function MapAtlas.sheet(island, map, deps)
 	}
 	if island.Locked then
 		out.Info = island.ConditionLong or "Île verrouillée."
-		out.RewardLine = "Récompenses : à découvrir en ouvrant l'île."
+		out.RewardLine = "Récompenses : à découvrir en ouvrant l’île."
 		return out
 	end
 	if island.Active and type(map) == "table" and #map > 0 then
@@ -569,9 +569,9 @@ function MapAtlas.sheet(island, map, deps)
 		end
 	end
 	if island.State == "done" then
-		out.Info = "Île terminée : les 5 niveaux sont validés."
+		out.Info = "Île terminée : les 5 niveaux sont validés."
 	elseif not out.CanGo then
-		out.Info = "Les courses partent de l'île en cours."
+		out.Info = "Les courses partent de l’île en cours."
 	end
 	return out
 end
