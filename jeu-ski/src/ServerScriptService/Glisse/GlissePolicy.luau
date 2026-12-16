@@ -62,7 +62,7 @@ function GlissePolicy.newRestartState(): any
 end
 
 -- Contexte interdisant un retour au départ (raison) ou nil : seated (siège, remontée), onLift (attribut serveur),
--- inMatch (bataille), noGlide (zone), onTrack == false (hors piste). GlisseServer renseigne TOUJOURS ces champs
+-- inMatch (bataille), inCompetition (course ou concours, Competitions/Activity), noGlide (zone), onTrack == false (hors piste). GlisseServer renseigne TOUJOURS ces champs
 -- (booléens, vérifié par tests/glisse_securite.luau) ; un champ absent n'est pas bloquant (appels de test).
 function GlissePolicy.contextBlock(info: any): string?
 	if info.seated then
@@ -71,6 +71,8 @@ function GlissePolicy.contextBlock(info: any): string?
 		return "on_lift"
 	elseif info.inMatch then
 		return "in_match"
+	elseif info.inCompetition then
+		return "in_competition"
 	elseif info.noGlide then
 		return "no_glide_zone"
 	elseif info.onTrack == false then

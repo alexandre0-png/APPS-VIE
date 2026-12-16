@@ -14,6 +14,8 @@ local SeasonCore = require("../src/ServerScriptService/Boutique/SeasonCore")
 local GamePassCore = require("../src/ServerScriptService/Boutique/GamePassCore")
 
 local ItemPricing = require("../src/ReplicatedStorage/Shared/ItemPricing")
+local ErrorCodes = require("../src/ServerScriptService/Boutique/ErrorCodes")
+local EconomyCore = require("../src/ServerScriptService/Economy/EconomyCore")
 local inv = InventoryCore.new(Items)
 
 local function isInt(n)
@@ -262,6 +264,45 @@ H.test("Locale boutique : toutes les clés shop.err.* utilisées par les service
 	end
 end)
 
+H.test("erreurs : tout code produit par la Boutique ou l'Economy a une clé de Locale en 6 langues, jamais de code interne exposé", function()
+	local function check(key, code)
+		local entry = Locale.Strings[key]
+		H.ok(entry, "clé manquante " .. key .. " pour " .. tostring(code))
+		for _, lang in Locale.Languages do
+			H.ok(entry[lang] and #entry[lang] > 0, key .. " " .. lang)
+		end
+	end
+	local shopCodes = {}
+	for _, group in { ShopCore.Errors, InventoryCore.Errors } do
+		for _, code in group do
+			table.insert(shopCodes, code)
+		end
+	end
+	for _, code in { "not_on_sale", "already_have", "not_loaded", "over_max_balance" } do
+		table.insert(shopCodes, code)
+	end
+	for _, code in shopCodes do
+		check(ErrorCodes.key(code), code)
+		H.eq(ErrorCodes.key(code), "shop.err." .. code, "clé " .. code)
+	end
+	for _, code in SeasonCore.Errors do
+		check(ErrorCodes.key(code, "season"), code)
+		H.eq(ErrorCodes.key(code, "season"), "season.err." .. code)
+	end
+	-- Codes internes d'Economy et inconnus : jamais exposés, remplacés par "unavailable".
+	for _, code in EconomyCore.Errors do
+		local key = ErrorCodes.key(code)
+		check(key, code)
+		if code ~= "insufficient_funds" and code ~= "not_loaded" and code ~= "over_max_balance" then
+			H.eq(key, "shop.err.unavailable", "code interne masqué " .. code)
+		end
+	end
+	H.eq(ErrorCodes.key(nil), "shop.err.unavailable")
+	H.eq(ErrorCodes.key({} :: any), "shop.err.unavailable")
+	H.eq(ErrorCodes.key("locked"), "shop.err.unavailable", "code de saison hors portée saison")
+	check("shop.in_progress", "en cours")
+end)
+
 -- ===== InventoryCore =====
 
 local function starterState()
@@ -386,10 +427,20 @@ local function shop(opts)
 			if opts.addFails then
 				return false, "not_loaded"
 			end
+			if opts.addThrows == "before" and not state.throwMode then
+				state.throwMode = true
+				error("exception avant ajout")
+			end
 			state.owned[id] = true
+			if opts.addThrows == "after" then
+				error("exception après ajout")
+			end
 			return true
 		end,
 		spend = function(_, coins)
+			if opts.spendThrows and not state.spendOk then
+				error("exception spend")
+			end
 			if state.coins < coins then
 				return false, "insufficient_funds"
 			end
@@ -398,6 +449,9 @@ local function shop(opts)
 			return true
 		end,
 		refund = function(_, coins, txId)
+			if opts.refundFails then
+				return false
+			end
 			state.coins += coins
 			table.insert(state.refunds, txId)
 			return true
@@ -431,6 +485,41 @@ H.test("boutique : refus (inconnu, hors boutique, déjà possédé, fonds, non c
 	H.eq(select(2, core:buy("p", "ski_aurora")), "insufficient_funds", "26000 > solde")
 	local c2 = shop({ unloaded = true })
 	H.eq(select(2, c2:buy("p", "ski_allmountain")), "not_loaded")
+end)
+
+H.test("boutique : exception pendant l'achat -> joueur jamais bloqué, remboursé ou accepté selon l'état réel", function()
+	-- exception dans addItem AVANT l'ajout : débit remboursé, joueur libéré
+	local core, st = shop({ addThrows = "before" })
+	local ok, err = core:buy("p", "ski_allmountain")
+	H.ok(not ok and err == "not_loaded", "refus")
+	H.eq(st.coins, 5000, "remboursé")
+	st.clock += 5
+	H.ok(core:buy("p", "ski_allmountain"), "le joueur peut réacheter (busy libéré)")
+	-- exception APRÈS l'ajout (ex. notification) : objet possédé -> succès, aucun remboursement
+	local c2, s2 = shop({ addThrows = "after" })
+	H.ok(c2:buy("p", "ski_allmountain"), "objet ajouté malgré l'exception")
+	H.eq(#s2.refunds, 0, "pas de double bénéfice")
+	H.ok(s2.coins < 5000, "débit conservé")
+	-- exception dans spend : rien débité, joueur libéré
+	local c3, s3 = shop({ spendThrows = true })
+	H.ok(not c3:buy("p", "ski_allmountain"))
+	H.eq(s3.coins, 5000)
+	s3.clock += 5
+	s3.spendOk = true
+	-- remboursement en échec : anomalie journalisée
+	local c4, s4 = shop({ addFails = true, refundFails = true })
+	c4.deps.log = function(_l, msg)
+		s4.logged = msg
+	end
+	H.ok(not c4:buy("p", "ski_allmountain"))
+	H.ok(s4.logged and string.find(s4.logged, "REMBOURSEMENT"), "remboursement échoué journalisé")
+end)
+
+H.test("boutique : un refus de fonds ne déclenche pas le délai entre achats", function()
+	local core, st = shop({ coins = 100 })
+	H.eq(select(2, core:buy("p", "ski_allmountain")), "insufficient_funds")
+	st.coins = 5000
+	H.ok(core:buy("p", "ski_allmountain"), "achat immédiat possible après un refus de fonds")
 end)
 
 H.test("boutique : txId de remboursement unique entre serveurs (GUID) et entre achats", function()
@@ -590,8 +679,32 @@ H.test("passes : erreur API -> réessais puis nil (ni accordé ni retiré) ; né
 	c3:owns(1, "station_vip")
 	H.eq(n3(), 2, "revérifié après TTL")
 	c3:owns(1, "station_vip", true)
-	H.eq(n3(), 3, "forcé")
+	H.eq(n3(), 2, "forcé trop tôt : quota d'API préservé")
+	k3.advance(11)
+	c3:owns(1, "station_vip", true)
+	H.eq(n3(), 3, "forcé après forceMinAge")
 	H.ok(k2 ~= nil)
+end)
+
+H.test("passes : un joueur parti pendant la vérification ne recrée pas d'entrée de cache", function()
+	local gone
+	local core = GamePassCore.new({
+		passes = { station_vip = { id = 11 } },
+		ownsAsync = function()
+			gone:forget(1) -- le joueur part pendant l'appel API
+			return true
+		end,
+		now = function()
+			return 0
+		end,
+		wait = function() end,
+	})
+	gone = core
+	H.eq(core:owns(1, "station_vip"), true, "résultat rendu à l'appelant")
+	H.eq(core.cache[1], nil, "aucune entrée orpheline")
+	H.eq(core:onPurchased(1, 11), nil, "achat tardif ignoré")
+	core:join(1)
+	H.eq(core:onPurchased(1, 11), "station_vip", "après reconnexion")
 end)
 
 H.test("passes : achat confirmé, multiplicateurs bornés par MaxMultiplier, oubli au départ", function()

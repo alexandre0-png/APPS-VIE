@@ -10,7 +10,7 @@ local prog = fs.readFile(ROOT .. "/ServerScriptService/Progression/init.luau")
 
 H.test("Progression.hasLicense existe et LiftService l'appelle avant de réserver un siège", function()
 	H.ok(string.find(prog, "function Progression.hasLicense", 1, true), "API Progression")
-	local gate = string.find(lift, "Progression.hasLicense(player, license)", 1, true)
+	local gate = string.find(lift, "pcall(Progression.hasLicense, player, license)", 1, true)
 	local board = string.find(lift, "LiftLogic.board(rt.state", 1, true)
 	H.ok(gate ~= nil and board ~= nil and gate < board, "la porte précède LiftLogic.board")
 end)
@@ -35,8 +35,14 @@ H.test("gateTrack des remontées : piste existante", function()
 	end
 end)
 
+H.test("accès fermé par défaut : Progression absent ou en erreur = refus (pas d'embarquement)", function()
+	H.ok(string.find(lift, "local allowed = false", 1, true), "refus par défaut")
+	H.ok(string.find(lift, 'if not ok or type(res) ~= "table" then\n\t\t\t\t\t\tallowed = false', 1, true), "erreur de canEnterTrack = refus")
+	H.ok(string.find(lift, "allowed = ok and has == true", 1, true), "erreur de hasLicense = refus")
+end)
+
 H.test("refus de licence signalé au client sans réserver de siège", function()
-	H.ok(string.find(lift, 'EndEvent:FireClient(player, liftId, "licence")', 1, true), "raison licence")
+	H.ok(string.find(lift, 'refuse(player, liftId, "licence")', 1, true), "raison licence")
 end)
 
 H.test("événement de mission lift_ridden à l'arrivée (mesuré serveur)", function()

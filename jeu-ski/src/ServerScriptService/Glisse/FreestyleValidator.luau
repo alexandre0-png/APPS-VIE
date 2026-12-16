@@ -117,7 +117,23 @@ function Validator.newTracker(cfg: any, discipline: string): any
 		inAir = false,
 		phase = nil :: any,
 		last = nil :: any,
+		-- stabilisation : aucune phase en l'air ne commence avant un échantillon AU SOL vu à partir de cet instant.
+		-- Début de session et téléportation serveur (place() d'un concours, retour au départ, correction AntiExploit) :
+		-- la chute de placement et le cap rétabli par le client ne comptent jamais comme une figure.
+		settleUntil = -math.huge,
+		settling = true,
 	}
+end
+
+-- Téléportation serveur : abandonne la phase en cours (sans figure) et repasse en stabilisation.
+-- Retour : raison de rejet déjà constatée sur la phase abandonnée (à compter par l'appelant : une correction
+-- AntiExploit provoquée en plein vol ne doit pas effacer une rotation ou une durée impossibles).
+function Validator.settle(tr: any, untilT: number): string?
+	local bad = if tr.inAir and tr.phase then tr.phase.bad else nil
+	tr.inAir, tr.phase, tr.last = false, nil, nil
+	tr.settling = true
+	tr.settleUntil = if finite(untilT) then untilT else -math.huge
+	return bad
 end
 
 -- Pousse un échantillon. Retour : liste d'événements
@@ -143,6 +159,13 @@ function Validator.push(tr: any, s: any): { any }
 	end
 	local height = if finite(s.groundY) then s.y - s.groundY else math.huge
 	local airborne = height > fc.airHeight
+	if tr.settling then
+		if not airborne and s.t >= tr.settleUntil then
+			tr.settling = false -- référence au sol acquise : le prochain décollage est un vrai saut
+		end
+		tr.last = s
+		return events
+	end
 	if airborne and not tr.inAir then
 		tr.inAir = true
 		local t0 = if tr.last then tr.last.t else s.t

@@ -11,7 +11,8 @@
 --   FreestyleApi.setContestHandler(player, fn?)  -- fn(summary, plan?) : une compétition prend la main sur la fin de
 --       session (classement, récompense via Progression.reportPlan avec SON txId) ; FreestyleService ne verse alors
 --       rien lui-même. nil = retour au versement libre. Le handler est retiré au départ du joueur.
---   FreestyleApi.endSession(player)  -- termine la session en cours (fin de manche d'un concours), déclenche sessionFinished.
+--   FreestyleApi.endSession(player, interrupted?)  -- termine la session en cours (fin de manche d'un concours),
+--       déclenche sessionFinished. interrupted = true (retour au départ) : combo en cours perdu si le joueur est en l'air.
 --   FreestyleApi.getLive(player)     -- { score (encaissé), combo (en cours), tricksLanded, startedAt } ou nil
 -- Signaux : Shared.Signal (connect / fire), écouteurs isolés.
 
@@ -24,7 +25,7 @@ FreestyleApi.trickLanded = Signal.new()
 FreestyleApi.sessionFinished = Signal.new()
 
 local handlers: { [Player]: ((any, any?) -> ())? } = {}
-FreestyleApi._end = nil :: ((Player) -> ())?
+FreestyleApi._end = nil :: ((Player, boolean?) -> ())?
 FreestyleApi._live = nil :: ((Player) -> any)?
 
 function FreestyleApi.setContestHandler(player: Player, fn: ((any, any?) -> ())?)
@@ -39,9 +40,9 @@ function FreestyleApi.clear(player: Player)
 	handlers[player] = nil
 end
 
-function FreestyleApi.endSession(player: Player)
+function FreestyleApi.endSession(player: Player, interrupted: boolean?)
 	if FreestyleApi._end then
-		FreestyleApi._end(player)
+		FreestyleApi._end(player, interrupted)
 	end
 end
 

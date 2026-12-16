@@ -94,11 +94,15 @@ function Core:recordRun(key: string, summary)
 	if p.runs[self.round] then
 		return false -- une seule manche enregistrée par manche (anti-doublon)
 	end
-	-- (option) résumé d'une session antérieure à la manche : refusé quand Glisse fournit `startedAt` sur la même horloge
-	if self.cfg.CheckSummaryStart and type(summary) == "table" and isNum(summary.startedAt) then
-		if summary.startedAt < self.runEndsAt - self.cfg.RunSeconds - 1 then
+	-- Résumé d'une session ANTÉRIEURE à la manche (figures du lobby, de l'entracte, du placement) : refusé dès que Glisse fournit
+	-- `startedAtServer` (horloge GetServerTimeNow, même que runEndsAt ; `startedAt` est en os.clock, non comparable). Un résumé
+	-- sans `startedAtServer` n'est refusé que si `RequireSummaryStart` est actif.
+	if type(summary) == "table" and isNum(summary.startedAtServer) then
+		if summary.startedAtServer < self.runEndsAt - self.cfg.RunSeconds - 1 then
 			return false
 		end
+	elseif self.cfg.RequireSummaryStart then
+		return false
 	end
 	local ok = type(summary) == "table" and isNum(summary.score) and summary.score >= 0 and summary.score <= self.cfg.MaxRunScore
 	local run = {

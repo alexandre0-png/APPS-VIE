@@ -160,10 +160,18 @@ function RaceService.init(deps)
 			end
 			return res == true
 		end,
+		-- Verrou de départ : attribut RaceLocked (lu par GlisseClient : physique suspendue) pendant le compte à rebours
+		setLocked = function(key, value)
+			local player = playersByKey[key]
+			local character = player and player.Character
+			if character then
+				character:SetAttribute("RaceLocked", value)
+			end
+		end,
 		teleport = function(key, pos, lookAt)
 			local player = playersByKey[key]
 			if player then
-				Teleport.to(deps.antiExploit, player, pos, lookAt)
+				Teleport.to(deps.antiExploit, player, pos, lookAt, "race_start")
 			end
 		end,
 		send = function(key, remote, payload)
@@ -244,7 +252,7 @@ function RaceService.init(deps)
 			teleport = function(key, pos, lookAt)
 				local player = playersByKey[key]
 				if player then
-					Teleport.to(deps.antiExploit, player, pos, lookAt)
+					Teleport.to(deps.antiExploit, player, pos, lookAt, "contest_place")
 				end
 			end,
 			progression = progression or {
@@ -288,7 +296,7 @@ function RaceService.init(deps)
 	-- correction d'une anomalie ("speed" | "upward" | "teleport", comptée comme infraction dans la course).
 	local antiExploit = deps.antiExploit
 	if antiExploit and antiExploit.Repositioned then
-		antiExploit.Repositioned:Connect(function(player: Player, cframe: CFrame, reason: string)
+		antiExploit.Repositioned:connect(function(player: Player, cframe: CFrame, reason: string)
 			-- « server » n'est PAS accepté ici : une téléportation légitime passe par la ligne de départ du contrôleur ou par
 			-- RaceService.reposition (retour au départ Glisse) ; sinon un autre service déplacerait gratuitement la référence.
 			if controller and reason ~= "server" then

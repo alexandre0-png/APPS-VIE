@@ -485,6 +485,12 @@ RunService.PreSimulation:Connect(function(dt: number)
 		s.gates = findGates()
 	end
 
+	-- Verrou de départ de course (attribut posé par le serveur pendant le compte à rebours) : la physique est suspendue, le
+	-- coureur reste sur la ligne (ni entrées ni glissement) jusqu'au signal.
+	if s.character:GetAttribute("RaceLocked") == true then
+		return
+	end
+
 	local st = s.state
 	local raw = controls:read()
 	local inp = GlisseInput.update(inputState, raw, dt)

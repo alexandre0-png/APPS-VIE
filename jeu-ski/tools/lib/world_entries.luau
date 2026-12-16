@@ -2,6 +2,7 @@
 local TrackKit = require("../../src/ReplicatedStorage/Shared/TrackKit")
 local VillageKit = require("../../src/ReplicatedStorage/Shared/VillageKit")
 local WorldField = require("../../src/ReplicatedStorage/Shared/WorldField")
+local LiftLogic = require("../../src/ReplicatedStorage/Shared/LiftLogic")
 local Village = require("../../src/ReplicatedStorage/Config/Village")
 local World = require("../../src/ReplicatedStorage/Config/World")
 local Lifts = require("../../src/ReplicatedStorage/Config/Lifts")
@@ -21,7 +22,7 @@ function M.build(): { any }
 	end
 	for _, l in ipairs(Lifts.list(false)) do
 		if l.enabled then
-			table.insert(entries, WorldField.corridorEntry(l, World.corridor.halfWidth, World.corridor.clearance))
+			table.insert(entries, WorldField.corridorEntry(l, World.corridor.halfWidth, LiftLogic.groundClearance(l, World.corridor.clearance)))
 		end
 	end
 	for _, path in ipairs(World.paths) do

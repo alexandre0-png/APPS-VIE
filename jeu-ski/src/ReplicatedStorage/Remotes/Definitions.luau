@@ -20,13 +20,15 @@ local Names = {
 	DataReady = "DataReady", -- (snapshot public) profil chargé
 	WalletChanged = "WalletChanged", -- (wallet, delta, reason) soldes mis à jour
 	Notify = "Notify", -- (localeKey) message système
+	DescentResult = "DescentResult", -- (résultat) fin de descente libre ou découverte de point d'intérêt : gains, record, délai, raison
 	MissionsUpdated = "MissionsUpdated", -- (vue des missions) progression ou nouvelles missions (Économie)
 	ProgressionChanged = "ProgressionChanged", -- (résumé { level, rank, reputation, levelsGained, ranksReached }) (Économie)
 	InventoryChanged = "InventoryChanged", -- (inventory, equipped) après achat/équipement (session Boutique)
 	SeasonChanged = "SeasonChanged", -- (aperçu du Season Pass) points, premium ou récompense récupérée
 	LiftRide = "LiftRide", -- ({ liftId, boardT, arrivalT, seat, carrier }) début de trajet en remontée (session Montagne)
 	PositionCorrected = "PositionCorrected", -- (cframe: CFrame, reason: Limits.Movement.RepositionReasons) tout déplacement serveur (AntiExploit.reposition) ou recalage : le client réinitialise sa glisse à cette position, jamais ne l'écrase
-	LiftEnd = "LiftEnd", -- (liftId, reason : "arrived" | "desync" | "left" | "closed") fin de trajet
+	LiftEnd = "LiftEnd", -- (liftId, reason : "arrived" | "desync" | "left" | "closed" | "complet" | "licence" | "cancelled") fin de trajet ou refus
+	LiftCancel = "LiftCancel", -- () c2s : annule une attente d'embarquement (avant le départ du siège ; refusé en trajet), validé par le serveur
 	-- Compétitions (session Compétitions) : états et résultats poussés par le serveur
 	RaceState = "RaceState", -- ({ phase = "lobby"|"countdown"|"running"|"event"|"cancelled", raceId, ... }) cycle d'une course
 	RaceResult = "RaceResult", -- ({ raceId, rank, time, penalty, status, personalBest, dayBest, weekBest, reward }) résultat final
@@ -75,6 +77,7 @@ local Definitions = {
 	[Names.DataReady] = { kind = "Event", direction = "s2c" },
 	[Names.WalletChanged] = { kind = "Event", direction = "s2c" },
 	[Names.Notify] = { kind = "Event", direction = "s2c" },
+	[Names.DescentResult] = { kind = "Event", direction = "s2c" },
 	[Names.MissionsUpdated] = { kind = "Event", direction = "s2c" },
 	[Names.ProgressionChanged] = { kind = "Event", direction = "s2c" },
 	[Names.ClaimMission] = {
@@ -94,6 +97,7 @@ local Definitions = {
 	-- Remontées : l'embarquement passe par un ProximityPrompt serveur, aucune requête client nécessaire.
 	[Names.LiftRide] = { kind = "Event", direction = "s2c" },
 	[Names.LiftEnd] = { kind = "Event", direction = "s2c" },
+	[Names.LiftCancel] = { kind = "Event", direction = "c2s", rate = { max = 6, per = 10 }, args = {} },
 	-- AntiExploit : recalage de position (le client propriétaire de la physique doit l'appliquer à son contrôleur).
 	[Names.PositionCorrected] = { kind = "Event", direction = "s2c" },
 

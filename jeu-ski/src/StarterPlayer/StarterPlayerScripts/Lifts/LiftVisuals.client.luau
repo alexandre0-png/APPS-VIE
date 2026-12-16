@@ -7,11 +7,13 @@ local Workspace = game:GetService("Workspace")
 
 local LiftLogic = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LiftLogic")) :: any
 local Lifts = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Lifts")) :: any
+local DecorModels = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("DecorModels")) :: any
+local DecorFit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DecorFit")) :: any
 
 local ACTIVE_DISTANCE = 900 -- studs (distance caméra → milieu de la remontée)
 local MAX_VISUALS = 60
 
-type Visual = { P: any, t0: number, parts: { Part }, folder: Folder }
+type Visual = { P: any, t0: number, parts: { Instance }, folder: Folder }
 local visuals: { [string]: Visual } = {}
 
 local SIZES: { [string]: Vector3 } = {
@@ -27,6 +29,21 @@ local COLORS: { [string]: Color3 } = {
 	carpet = Color3.fromRGB(35, 35, 40),
 }
 
+local decorSizes: { [string]: { number } } = {}
+for _, m in ipairs(DecorModels.Models) do
+	decorSizes[m.name] = m.size
+end
+local function decorTemplate(name: string): Model?
+	local lib = ReplicatedStorage:FindFirstChild("DecorModels")
+	local t = lib and lib:FindFirstChild(name)
+	if not t or not t:IsA("Model") or not decorSizes[name] then
+		return nil
+	end
+	local size = t:GetExtentsSize()
+	local ok = DecorFit.fit({ size.X, size.Y, size.Z }, decorSizes[name])
+	return if ok then t else nil
+end
+
 local function create(liftId: string, folder: Folder): Visual?
 	local lift = Lifts.get(liftId)
 	local t0 = folder:GetAttribute("T0")
@@ -38,7 +55,17 @@ local function create(liftId: string, folder: Folder): Visual?
 	local parts = {}
 	local group = Instance.new("Folder")
 	group.Name = "Carriers_" .. liftId
+	-- Modèle Blender du porteur (ReplicatedStorage.DecorModels, importé depuis jeu-ski/assets/fbx_v2) si présent et conforme au catalogue.
+	local modelName = DecorFit.carrierModel(lift.type, lift.seats)
+	local model = modelName and decorTemplate(modelName)
 	for k = 0, count - 1 do
+		if model then
+			local m = model:Clone()
+			m:SetAttribute("Carrier", true)
+			m.Parent = group
+			parts[k + 1] = m
+			continue
+		end
 		local p = Instance.new("Part")
 		p.Name = "Carrier"
 		p.Anchored = true
@@ -85,8 +112,15 @@ RunService.RenderStepped:Connect(function()
 				if v then
 					for k, p in ipairs(v.parts) do
 						local pos = LiftLogic.carrierPosition(v.P, k - 1, t, v.t0)
-						local hang = if lift.type == "drag" or lift.type == "carpet" then 0 else -(SIZES[lift.type].Y / 2 + 2)
-						p.CFrame = CFrame.lookAt(Vector3.new(pos.x, pos.y + hang, pos.z), Vector3.new(pos.x + v.P.dirX, pos.y + hang, pos.z + v.P.dirZ))
+						-- pieds du passager = ligne + seatHeight - 3 ; porteur procédural posé dessus, modèle Blender pivoté au sol
+						local feetY = pos.y + lift.seatHeight - 3
+						local look = Vector3.new(pos.x + v.P.dirX, feetY, pos.z + v.P.dirZ)
+						if p:IsA("Model") then
+							p:PivotTo(CFrame.lookAt(Vector3.new(pos.x, feetY, pos.z), look))
+						else
+							local cy = feetY + SIZES[lift.type].Y / 2
+							(p :: Part).CFrame = CFrame.lookAt(Vector3.new(pos.x, cy, pos.z), Vector3.new(look.X, cy, look.Z))
+						end
 					end
 				end
 			end

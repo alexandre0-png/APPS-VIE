@@ -153,7 +153,7 @@ for _, p in ipairs(World.plains) do
 end
 for _, l in ipairs(Lifts.list(false)) do
 	if l.enabled then
-		table.insert(entries, WorldField.corridorEntry(l, World.corridor.halfWidth, World.corridor.clearance))
+		table.insert(entries, WorldField.corridorEntry(l, World.corridor.halfWidth, LiftLogic.groundClearance(l, World.corridor.clearance)))
 	end
 end
 

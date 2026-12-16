@@ -15,4 +15,7 @@ Descent.RetrySeconds = 30 -- délai avant de retenter le rapport d'un point dont
 -- amélioration doit dépasser ce seuil (secondes) pour compter comme record (évite les records en série).
 Descent.MinImprovementSeconds = 0.5
 
+-- Notification du joueur (DescentResult) : intervalle minimal entre deux envois du même type, par joueur.
+Descent.NotifyMinInterval = 1
+
 return Descent
