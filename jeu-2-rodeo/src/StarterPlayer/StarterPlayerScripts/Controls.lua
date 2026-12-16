@@ -234,7 +234,9 @@ function Controls:OverGui(position)
 			return false
 		end
 		for _, obj in ipairs(playerGui:GetGuiObjectsAtPosition(position.X, position.Y)) do
-			if obj.Visible and (obj.BackgroundTransparency < 1 or obj:IsA("GuiButton")) then
+			-- retour v103 (IMPL-BOUTONS) : seuls les boutons et les calques qui avalent les clics (Active) comptent ; un
+			-- bandeau decoratif (aide des commandes, message, jauge, voile en fondu) ne bloque plus le plongeon a la souris
+			if obj.Visible and (obj:IsA("GuiButton") or (obj.Active == true and obj.BackgroundTransparency < 1)) then
 				return true
 			end
 		end

@@ -50,6 +50,18 @@ function PadNav.usable(obj): boolean
 	return false -- detache de l'arbre
 end
 
+-- Vrai si obj est root ou l'un de ses descendants.
+function PadNav.inside(obj, root): boolean
+	local node = obj
+	while node ~= nil do
+		if node == root then
+			return true
+		end
+		node = node.Parent
+	end
+	return false
+end
+
 local function textOf(button): string
 	if isA(button, "TextButton") then
 		return tostring(button.Text or "")
@@ -92,7 +104,7 @@ function PadNav.pickButton(root, prefer)
 	return list[1]
 end
 
--- deps = { GuiService, UserInputService, RunService?, resolve = fn() -> (contexte|nil, bouton|nil),
+-- deps = { GuiService, UserInputService, RunService?, resolve = fn() -> (contexte|nil, bouton|nil, racine|nil),
 --          onBack = fn(contexte) -> bool }
 function PadNav.new(deps)
 	local self = setmetatable({}, PadNav)
@@ -138,7 +150,7 @@ function PadNav:Sync()
 		self.context = nil
 		return
 	end
-	local context, target = self.deps.resolve()
+	local context, target, root = self.deps.resolve()
 	if context ~= self.context then
 		if self.context ~= nil and current ~= nil then
 			self.memory[self.context] = current -- selection du contexte quitte (restauree au retour)
@@ -162,6 +174,10 @@ function PadNav:Sync()
 	end
 	if not PadNav.usable(current) then
 		self:Select(target) -- selection perdue (B natif, bouton cache, panneau redessine) : bouton principal
+	elseif root ~= nil and not PadNav.inside(current, root) then
+		-- retour v103 (IMPL-BOUTONS) : la navigation native de Roblox ignore les voiles ; la selection sortie du panneau
+		-- ouvert (vers une tuile du bateau cachee DERRIERE la carte du guide ou la pause) revient a son bouton principal
+		self:Select(target)
 	elseif current ~= self.owned then
 		self.owned = current -- le joueur a deplace la selection a la croix : on la suit
 	end

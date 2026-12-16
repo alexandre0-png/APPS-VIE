@@ -380,7 +380,16 @@ local hubState = {
 	returning = nil, -- instant du clic « HUB » tant que le bateau n'est pas pret (indicateur de retour)
 	runs = 0, -- courses lancees pendant la session (aide des commandes aux premieres seulement)
 	panelMode = nil, -- "missions" | "map" | nil (ecrans MissionsUI / MapUI)
+	-- anti-rebond des demandes au serveur (retour v103 « les boutons bugent », IMPL-BOUTONS) : JOUER, REJOUER, BOSS,
+	-- Jouer des panneaux, coffre gratuit ; un double clic n'envoie qu'une demande (le serveur reste seul juge)
+	guard = require(WildRush:WaitForChild("ButtonGuard")).new(),
 }
+-- Demande de depart directe (panneaux, REJOUER) : une seule par fenetre ButtonGuard.WINDOW.Run.
+function hubState.requestRun(mode)
+	if hubState.guard:try("Run") then
+		RunRemote:FireServer(mode)
+	end
+end
 -- Scene du zoo hors course (HubZoo) : cavalier cache, animaux qui se promenent, fondu vers la course, diagnostic [HubDiag].
 hubState.zoo = (function()
 	local ok, module = pcall(function()
@@ -693,7 +702,7 @@ end, {
 	end,
 	onPlay = function() -- bouton Jouer de l'ecran d'habitat : meme demande que JOUER au bateau
 		hubState.closePanels()
-		RunRemote:FireServer()
+		hubState.requestRun(nil)
 	end,
 })
 -- CALENDRIER DE RETOUR : panneau dedie (vue ZooView.Return du serveur), n'envoie que { action = "returnClaim", day }
@@ -727,7 +736,7 @@ local mapUI = MapUI.new(gui, {
 	end,
 	onPlay = function()
 		hubState.closePanels()
-		RunRemote:FireServer()
+		hubState.requestRun(nil)
 	end,
 })
 local missionsUI = MissionsUI.new(gui, {
@@ -938,30 +947,30 @@ hubState.padNav = (function()
 			UserInputService = game:GetService("UserInputService"),
 			resolve = function()
 				if pauseUI.State == "paused" and pauseUI.Resume.Visible then
-					return "pause", pauseUI.Resume -- pause solo : A sur REPRENDRE (sinon la manette restait bloquee)
+					return "pause", pauseUI.Resume, pauseUI.Veil -- pause solo : A sur REPRENDRE (sinon la manette restait bloquee)
 				elseif hubState.guide and hubState.guide:IsOpen() and hubState.guide.next then
-					return "guide", hubState.guide.next -- accueil des menus : A = Suivant, B = Passer
+					return "guide", hubState.guide.next, hubState.guide.card -- accueil des menus : A = Suivant, B = Passer
 				elseif reviveUI:IsVisible() then
 					local main = (reviveUI.coins.Visible and reviveUI.coins)
 						or (reviveUI.buy.Visible and reviveUI.buy)
 						or reviveUI.skip
-					return "revive", main
+					return "revive", main, reviveUI.frame
 				elseif endScreenUI and endScreenUI:IsVisible() then
-					return "end", endScreenUI.retry
+					return "end", endScreenUI.retry, endScreenUI.frame
 				elseif zooUI:IsOpen() then
-					return "zoo", PadNavM.pickButton(zooUI.root)
+					return "zoo", PadNavM.pickButton(zooUI.root), zooUI.root
 				elseif shopUI:IsOpen() then
-					return "shop", PadNavM.pickButton(shopUI.root)
+					return "shop", PadNavM.pickButton(shopUI.root), shopUI.root
 				elseif albumUI:IsOpen() then
-					return "album", PadNavM.pickButton(albumUI.root)
+					return "album", PadNavM.pickButton(albumUI.root), albumUI.root
 				elseif calendarUI:IsOpen() then
-					return "calendar", calendarUI.claim
+					return "calendar", calendarUI.claim, calendarUI.root
 				elseif hubState.panelMode == "missions" then
-					return "missions", PadNavM.pickButton(missionsUI.pad)
+					return "missions", PadNavM.pickButton(missionsUI.pad), missionsUI.pad
 				elseif mapUI:IsOpen() then
-					return "map", PadNavM.pickButton(mapUI.screen)
+					return "map", PadNavM.pickButton(mapUI.screen), mapUI.screen
 				elseif hubPanel:IsOpen() then
-					return "panel", PadNavM.pickButton(hubPanel.panel)
+					return "panel", PadNavM.pickButton(hubPanel.panel), hubPanel.panel
 				elseif hubMode and not inRun and playButton.Visible then
 					return "hub", playButton
 				end
@@ -1022,7 +1031,7 @@ endScreenUI = EndScreenUI.new(gui, {
 		return zooEnabled
 	end,
 	onRetry = function()
-		RunRemote:FireServer()
+		hubState.requestRun(nil) -- REJOUER : l'ecran reste affiche jusqu'au depart, un double clic n'envoie qu'une demande
 	end,
 	onHub = function()
 		-- jamais d'ecran vide : indicateur « RETOUR AU ZOO… » jusqu'a l'evenement Hub (8 s au plus, puis l'ecran revient)
@@ -1081,6 +1090,9 @@ hubButtons.Calendar.Activated:Connect(function()
 end)
 -- COFFRE GRATUIT (Retention) : seule l'intention part ; montant, minuteur et verrous sont decides par le serveur
 hubMenu.chest.Activated:Connect(function()
+	if not hubState.guard:try("Chest") then
+		return -- double clic : une seule demande
+	end
 	Remotes:WaitForChild("ZooAction"):FireServer({ action = "freeChest" })
 end)
 bossButton.Activated:Connect(function()
@@ -1125,6 +1137,9 @@ hubState.launch = (function()
 	return ok and module or nil
 end)()
 function hubState.launchRun(mode)
+	if not hubState.guard:try("Run") then
+		return -- double clic sur JOUER / BOSS : la premiere demande (ou le canon) est deja partie
+	end
 	if hubMode and not inRun and hubState.launch then
 		local ok, played = pcall(hubState.launch.play, mode)
 		if ok and played then
