@@ -157,3 +157,14 @@ Réellement lancés :
 - `stylua` 2.7.0 (installé par `scripts/setup-roblox-toolchain.sh` dans `~/.roblox-tools/bin`) : **exécuté** sur les 3 fichiers nouveaux (`CalendarView.lua`, `CalendarUi.lua`, `tests/calendrier_visuel.luau`), formatés puis `stylua --check` OK. Les autres fichiers ne sont pas reformatés (diff limité).
 - `selene` 0.33.0 : **lancé, échec** « failed to collect roblox standard library: error when getting API dump » (dump de l'API non téléchargeable ici). Rojo, Lune : non installés (script d'installation interrompu à 300 s), **non exécutés**.
 - Non testé : rendu réel dans Studio (polices, images d'œufs et de pets, pulsation, tailles au doigt) : voir `A_FAIRE_UTILISATEUR.md` §0vicies.
+
+## Passe « UI adaptative 2 : rail lisible, commandes tactiles réelles, écrans plein écran » (2026-12-16, branche worktree-agent-a67b43b477d74a479)
+- Tag de sauvegarde avant intervention : `backup/jeu3-ui2-20261216`.
+- `python3 roblox/tests/run_ui_adaptatif.py` : **47 réussis, 0 échec** (30 avant). Mutants faits à la main dans une copie de travail (fenêtre téléphone 80 % x 85 %, inventaire d'échange qui recouvre la consigne, nom de l'éclosion à 24 px + bouton déplacé, étiquette du rail centrée sur le premier bouton, joystick dynamique traité comme mesuré) : **5 sur 5 détectés**.
+- `run_uistyle.py` (45, deux contrôles mis à jour : onglets à 12 px ; BattleUi reçoit UiStyle injecté sans le requérir), `run_battlelayout.py` (151), `run_trade.py` (108), `run_hatch3d.py` (137), `run_refonte_ui.py` (56), `run_vague1.py` (46), `run_retour_studio.py` (37), `run_lot26.py` (73) : 0 échec.
+- `python3 roblox/tools/run_tests.py` (suite complète, 400 s) : **6783 réussis, 0 échoué**.
+- `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : relancés après la dernière modification de code : **« Aucun problème détecté »** (les « ! » listés sont antérieurs : API de téléportation, actions envoyées via `fire` de BattleUi).
+- `rojo build default.project.json` (rojo de `~/.roblox-tools/bin`) : **exécuté, OK**.
+- `stylua --check` : exécuté sur les 6 fichiers touchés ; écarts surtout ANTÉRIEURS (lignes longues et tables sur une ligne, style du dépôt), et quelques lignes longues du nouveau code alignées sur ce style ; non reformaté (consigne : pas de reformatage de fichier entier). Hatch3D.lua : conforme.
+- `selene` : lancé, échec « failed to collect roblox standard library » (dump de l'API non téléchargeable ici) : non exécuté.
+- Non testé : rendu réel dans Studio et au doigt (étiquette au toucher long, ordre réel InputEnded / Activated, position réelle du TouchGui sur appareil, défilement imbriqué de l'arène et de l'échange, légende d'éclosion sous l'encoche) : voir `A_FAIRE_UTILISATEUR.md` §0unvicies.

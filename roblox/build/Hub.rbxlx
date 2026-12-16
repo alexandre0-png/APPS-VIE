@@ -26656,12 +26656,60 @@ function UiStyle.uiScale(vw, vh, cls)
 end
 -- Coins réservés aux commandes tactiles de Roblox (px réels, largeur x hauteur) : joystick en bas à gauche, saut en bas à droite (plus grand sur tablette).
 UiStyle.TOUCH_RESERVE = { phone = { joy = { 150, 150 }, jump = { 150, 150 } }, tablet = { joy = { 180, 180 }, jump = { 180, 220 } } }
--- Profil complet lu par Layout.rects : { class, touch, scale, edge, gap, joy, jump }.
-function UiStyle.deviceProfile(cls, vw, vh)
+-- UI adaptative 2 : position RÉELLE des commandes tactiles de Roblox (PlayerGui.TouchGui.TouchControlFrame : ThumbstickFrame, JumpButton), mesurée
+-- par le client et passée ici en px relatifs au cadre { fw, fh, stick = {x, y, w, h}, dynamic = vrai si joystick dynamique, jump = {x, y, w, h} }.
+-- Coin réservé = distance du bord bas et du bord gauche (joystick) ou droit (saut) + marge de 12 px, plancher 72 px. Repli sûr sur l'estimation
+-- (TOUCH_RESERVE) : mesure absente, invalide (NaN, hors du cadre), trop grande (> 45 % de la largeur ou > 60 % de la hauteur) ou joystick DYNAMIQUE
+-- (son cadre couvre toute la moitié gauche de l'écran : on garde le coin estimé où il se dessine au repos).
+UiStyle.TOUCH_MEASURE = { margin = 12, minSide = 72, maxW = 0.45, maxH = 0.6, tol = 2 }
+local function measuredCorner(r, fw, fh, right)
+	local M = UiStyle.TOUCH_MEASURE
+	if type(r) ~= "table" then
+		return nil
+	end
+	for _, k in ipairs({ "x", "y", "w", "h" }) do
+		local v = r[k]
+		if type(v) ~= "number" or v ~= v or v == math.huge or v == -math.huge then
+			return nil
+		end
+	end
+	if r.w <= 0 or r.h <= 0 or r.x < -M.tol or r.y < -M.tol or r.x + r.w > fw + M.tol or r.y + r.h > fh + M.tol then
+		return nil
+	end
+	local w = (right and (fw - r.x) or (r.x + r.w)) + M.margin
+	local h = (fh - r.y) + M.margin
+	if w > M.maxW * fw or h > M.maxH * fh then
+		return nil
+	end
+	return { math.ceil(math.max(M.minSide, w)), math.ceil(math.max(M.minSide, h)) }
+end
+-- Retourne { joy = {w, h}, jump = {w, h}, source = { joy = "measured" | "estimate", jump = ... } } (px réels), ou nil pour un appareil sans tactile.
+function UiStyle.touchReserve(cls, m)
+	local est = UiStyle.TOUCH_RESERVE[cls]
+	if not est then
+		return nil
+	end
+	local out = { joy = est.joy, jump = est.jump, source = { joy = "estimate", jump = "estimate" } }
+	if type(m) == "table" and posNum(m.fw, nil) and posNum(m.fh, nil) then
+		if m.dynamic ~= true then
+			local j = measuredCorner(m.stick, m.fw, m.fh, false)
+			if j then
+				out.joy, out.source.joy = j, "measured"
+			end
+		end
+		local k = measuredCorner(m.jump, m.fw, m.fh, true)
+		if k then
+			out.jump, out.source.jump = k, "measured"
+		end
+	end
+	return out
+end
+-- Profil complet lu par Layout.rects : { class, touch, scale, edge, gap, joy, jump }. `measured` (facultatif) : mesure des commandes tactiles (touchReserve).
+function UiStyle.deviceProfile(cls, vw, vh, measured)
 	local c = UiStyle.SCALE[cls] and cls or "desktop"
 	local p = UiStyle.SCALE[c]
-	local res = UiStyle.TOUCH_RESERVE[c]
-	return { class = c, touch = res ~= nil, scale = UiStyle.uiScale(vw, vh, c), edge = p.edge, gap = p.gap, joy = res and res.joy or nil, jump = res and res.jump or nil }
+	local res = UiStyle.touchReserve(c, measured)
+	return { class = c, touch = res ~= nil, scale = UiStyle.uiScale(vw, vh, c), edge = p.edge, gap = p.gap, joy = res and res.joy or nil, jump = res and res.jump or nil, reserveSource = res and res.source or nil }
 end
 
 -- Sobriété au départ : le rail se dévoile avec l'avancement (jamais pendant une action). Étape 1 (premier lancement, avant la première éclosion) :
@@ -26741,6 +26789,168 @@ function UiStyle.popFit(vw, vh)
 	local half = P.h * k / 2
 	local cy = math.max(P.yFrac * h, half + P.margin)
 	return k, math.min(cy, h - half - P.margin)
+end
+
+---------------------------------------------------------------- UI adaptative 2 (mission « UI adaptative 2 ») : PUR, testé sur 8 écrans (tests/ui_adaptatif.luau)
+-- Libellés du rail. Un mot sous l'icône n'est lisible (>= 12 px réels) que si l'échelle le permet : le mot le plus long du rail (« Boutique »,
+-- 8 caractères, ~0,56 em par lettre en GothamBold) doit tenir dans la case (48 px de conception utiles) à 12 / échelle px de conception.
+-- Sinon (téléphone, tablette, petit bureau) : ICÔNE SEULE, plus grande ; le mot apparaît dans une étiquette au toucher long (0,4 s), au survol de
+-- la souris, à la sélection à la manette et à l'arrivée du bouton (dévoilement). Sans icône publiée, le bouton garde son mot (jamais vide).
+UiStyle.RAIL_LABEL = { minPx = 12, cellW = 48, charW = 0.56, maxDesign = 11 }
+function UiStyle.textWidth(s, px)
+	return UiStyle.len(s) * UiStyle.RAIL_LABEL.charW * ((type(px) == "number" and px == px) and px or 0)
+end
+local function validScale(s)
+	return (type(s) == "number" and s == s and s > 0 and s < 100) and s or 1
+end
+-- Retourne ("word" | "icon", taille de conception du mot pour >= 12 px réels).
+function UiStyle.railLabelMode(cls, scale, rail)
+	local L = UiStyle.RAIL_LABEL
+	local need = math.ceil(L.minPx / validScale(scale) - 1e-9)
+	if cls ~= "phone" and need <= L.maxDesign then
+		local longest = 0
+		for _, r in ipairs(rail or UiStyle.RAIL) do
+			longest = math.max(longest, UiStyle.textWidth(r.word, need))
+		end
+		if longest <= L.cellW then
+			return "word", need
+		end
+	end
+	return "icon", need
+end
+-- Étiquette du rail (toucher long, survol, manette, dévoilement) : texte de 14 px réels (<= 22 sur téléphone), au-dessus du bouton pour la barre
+-- horizontale (alignée à gauche sur le premier bouton, à droite sur le dernier : jamais dans les coins du joystick et du saut), à gauche du bouton
+-- pour une colonne. Retourne { anchor = {ax, ay}, pos = {sx, ox, sy, oy}, w, h, text } en px de conception RELATIFS au bouton.
+UiStyle.RAIL_TIP = { hold = 0.4, show = 1.6, reveal = 1.4, px = 14, padX = 8, padY = 5, gap = 6 }
+function UiStyle.railTip(word, dir, scale, idx, count)
+	local T = UiStyle.RAIL_TIP
+	local ts = math.ceil(T.px / validScale(scale) - 1e-9)
+	local w = math.ceil(UiStyle.textWidth(word, ts) + 2 * T.padX)
+	local h = ts + 2 * T.padY
+	if dir == "h" then
+		if idx == 1 then
+			return { anchor = { 0, 1 }, pos = { 0, 0, 0, -T.gap }, w = w, h = h, text = ts }
+		elseif idx ~= nil and idx == count then
+			return { anchor = { 1, 1 }, pos = { 1, 0, 0, -T.gap }, w = w, h = h, text = ts }
+		end
+		return { anchor = { 0.5, 1 }, pos = { 0.5, 0, 0, -T.gap }, w = w, h = h, text = ts }
+	end
+	return { anchor = { 1, 0.5 }, pos = { 0, -T.gap, 0.5, 0 }, w = w, h = h, text = ts }
+end
+-- Rectangle absolu (px de conception) de l'étiquette pour un bouton b = {x, y, w, h} (sert au test et au placement).
+function UiStyle.tipRect(b, tip)
+	local ax = b.x + tip.pos[1] * b.w + tip.pos[2]
+	local ay = b.y + tip.pos[3] * b.h + tip.pos[4]
+	return { x = ax - tip.anchor[1] * tip.w, y = ay - tip.anchor[2] * tip.h, w = tip.w, h = tip.h }
+end
+
+-- Écrans plein écran (menu : boutique, passe, packs, couveuse, bonus ; sélection d'équipe de l'arène ; échanges ; éclosion 3D).
+-- Téléphone en paysage : fenêtre <= 70 % de la largeur x 80 % de la hauteur de la zone de l'interface (le monde reste visible autour), défilement interne.
+-- Téléphone en portrait (le jeu force le paysage : ScreenOrientation LandscapeSensor ; cas d'une tablette étroite ou d'un réglage) : 92 % x 80 %, car 70 %
+-- de 360 px ne laisse pas la place à une ligne de texte de 12 px. Tablette, bureau, console : valeurs historiques de chaque écran (inchangées).
+UiStyle.MODAL.handset = { 0.7, 0.8 }
+UiStyle.MODAL.handsetPortrait = { 0.92, 0.8 }
+UiStyle.SCREEN = {
+	panel = { w = 560, h = 470, desk = { 0.7, 0.8 }, touch = { 0.92, 0.88 } },
+	team = { w = 520, h = 420, desk = { 1, 1 }, inset = 16, minBody = 228 },
+	trade = { w = 760, h = 620, desk = { 0.96, 0.9 }, minBody = 320 },
+	picker = { w = 440, h = 420, desk = { 0.9, 0.6 } },
+}
+function UiStyle.screenFrac(kind, vw, vh, cls)
+	local k = UiStyle.SCREEN[kind] or UiStyle.SCREEN.panel
+	if cls == "phone" then
+		return (posNum(vh, 520) > posNum(vw, 900)) and UiStyle.MODAL.handsetPortrait or UiStyle.MODAL.handset, true
+	end
+	if cls == "tablet" and k.touch then
+		return k.touch, false
+	end
+	return k.desk, false
+end
+-- Taille (px réels) d'un écran `kind` dans une zone d'interface vw x vh. Retourne (w, h).
+function UiStyle.screenFit(kind, vw, vh, cls)
+	local k = UiStyle.SCREEN[kind] or UiStyle.SCREEN.panel
+	local w, h = posNum(vw, 900), posNum(vh, 520)
+	local f, phone = UiStyle.screenFrac(kind, w, h, cls)
+	local inset = phone and 0 or (k.inset or 0)
+	return math.floor(math.min(k.w, w * f[1] - inset)), math.floor(math.min(k.h, h * f[2] - inset))
+end
+-- En-tête du menu : sur téléphone (fenêtre basse), le titre laisse sa place aux onglets (une seule rangée, à gauche de la croix) : la liste gagne 36 px.
+-- Retourne { compact, title (visible ?), tabs = {x, y, w(décalage depuis la largeur), h}, scrollY }.
+function UiStyle.panelHeader(cls, hasTabs)
+	if cls == "phone" and hasTabs then
+		return { compact = true, title = false, tabs = { x = 12, y = 6, wOff = -70, h = 38 }, scrollY = 50 }
+	end
+	-- onglets à 50 px (avant 46 : ils mordaient de 2 px sur la croix de 44 px posée à 4 px du haut)
+	return { compact = false, title = true, tabs = { x = 12, y = 50, wOff = -24, h = 34 }, scrollY = hasTabs and 90 or 50 }
+end
+-- Sélection d'équipe de l'arène : en-tête (titre, info) puis corps à défilement interne ; le corps fait au moins minBody px de haut (BattleLayout.teamRects
+-- en a besoin), sinon il défile. Retourne { w, h, title, info, body, canvasH } (px réels, relatifs à la fenêtre).
+function UiStyle.teamFit(vw, vh, cls)
+	local w, h = UiStyle.screenFit("team", vw, vh, cls)
+	local phone = cls == "phone"
+	local infoH = phone and 20 or 36
+	local bodyY = 34 + infoH + 4
+	local body = { x = 10, y = bodyY, w = w - 20, h = math.max(40, h - bodyY - 10) }
+	return { w = w, h = h, title = { x = 10, y = 6, w = w - 60, h = 26 }, info = { x = 10, y = 34, w = w - 20, h = infoH }, body = body, canvasH = math.max(body.h, UiStyle.SCREEN.team.minBody) }
+end
+-- Fenêtre d'échange : titre fixe, corps à défilement (« Ton offre » / « Son offre », consigne, inventaire), boutons fixes en bas (pièces, Confirmer, Annuler).
+-- Avant : inventaire de 0,64 x H - 150 px, soit 4 à 24 px sur téléphone (invisible). Retourne les rectangles (px réels) : fenêtre, corps (vue) et contenu.
+UiStyle.TRADE = { titleH = 34, footH = 58, button = 44, cell = { 92, 104 } }
+function UiStyle.tradeRects(W, H)
+	local T = UiStyle.TRADE
+	W, H = posNum(W, 448), posNum(H, 241)
+	local out = { w = W, h = H }
+	out.title = { x = 12, y = 4, w = W - 24, h = 30 }
+	out.body = { x = 0, y = T.titleH + 4, w = W, h = math.max(40, H - T.titleH - 4 - T.footH) }
+	local bh = math.max(out.body.h, UiStyle.SCREEN.trade.minBody)
+	out.canvasH = bh
+	local colH = math.floor(bh * 0.45)
+	out.cols = { { x = 12, y = 0, w = math.floor(W / 2) - 18, h = colH }, { x = math.floor(W / 2) + 6, y = 0, w = math.floor(W / 2) - 18, h = colH } }
+	out.hint = { x = 12, y = colH + 6, w = W - 24, h = 20 }
+	out.inv = { x = 12, y = colH + 28, w = W - 24, h = bh - colH - 32 }
+	local fy = H - T.footH + (T.footH - T.button) / 2
+	local inner = W - 24
+	out.coins = { x = 12, y = fy, w = math.floor(inner * 0.3) - 6, h = T.button }
+	out.confirm = { x = 12 + math.floor(inner * 0.3), y = fy, w = math.floor(inner * 0.42) - 6, h = T.button }
+	out.cancel = { x = 12 + math.floor(inner * 0.72), y = fy, w = inner - math.floor(inner * 0.72), h = T.button }
+	return out
+end
+-- Écran d'éclosion 3D (ScreenGui plein écran, IgnoreGuiInset) : le pet est le héros. Légende sous le pet (carte), bouton « Passer » sous la barre Roblox,
+-- astuce en bas. Téléphone : carte compacte (<= 70 % de la largeur, 112 px de haut : texte à gauche, boutons empilés à droite), textes <= 22 px ; marges
+-- d'encoche (47 px sur les côtés, 21 px en bas) quand l'écran est très allongé (>= 1,9:1, iPhone à encoche). Boutons >= 44 px partout.
+-- Retourne { compact, card, skip, hint, rows = { rarity, name, sub, extra, next, all } (relatifs à la carte), text = { ... } } en px réels.
+UiStyle.HATCH = { margin = 16, top = 58, notchAspect = 1.9, notch = { 47, 21 }, card = { 420, 150 }, phoneCardH = 112 }
+function UiStyle.hatchFit(vw, vh, cls)
+	local H = UiStyle.HATCH
+	local w, h = posNum(vw, 900), posNum(vh, 520)
+	local phone = cls == "phone"
+	local notch = phone and w / h >= H.notchAspect
+	local sl, sb = notch and H.notch[1] or 0, notch and H.notch[2] or 0
+	local m = H.margin
+	local out = { compact = phone, safe = { l = sl, r = sl, t = H.top, b = sb } }
+	local cw = math.floor(math.min(H.card[1], (phone and 0.7 or 0.9) * w))
+	local ch = phone and H.phoneCardH or H.card[2]
+	out.card = { x = math.floor((w - cw) / 2), y = h - sb - m - ch, w = cw, h = ch }
+	local skW = phone and 104 or 120
+	out.skip = { x = w - sl - m - skW, y = H.top + 8, w = skW, h = 44 }
+	local hw = math.min(320, w - 2 * m)
+	out.hint = { x = math.floor((w - hw) / 2), y = h - sb - 18 - 24, w = hw, h = 24 }
+	if phone then
+		local bw = 128
+		local tw = cw - 24 - bw - 8
+		out.rows = {
+			rarity = { x = 12, y = 6, w = tw, h = 18 }, name = { x = 12, y = 24, w = tw, h = 24 }, sub = { x = 12, y = 50, w = tw, h = 18 }, extra = { x = 12, y = 70, w = tw, h = 34 },
+			next = { x = cw - 12 - bw, y = 8, w = bw, h = 44 }, all = { x = cw - 12 - bw, y = 60, w = bw, h = 44 },
+		}
+		out.text = { rarity = 14, name = 20, sub = 13, extra = 12, next = 16, all = 15, skip = 16, hint = 14 }
+	else
+		out.rows = {
+			rarity = { x = 12, y = 0, w = cw - 24, h = 20 }, name = { x = 12, y = 20, w = cw - 24, h = 28 }, sub = { x = 12, y = 48, w = cw - 24, h = 18 }, extra = { x = 12, y = 66, w = cw - 24, h = 26 },
+			next = { x = cw - 12 - 150, y = ch - 12 - 44, w = 150, h = 44 }, all = { x = 12, y = ch - 12 - 44, w = 140, h = 44 },
+		}
+		out.text = { rarity = 16, name = 24, sub = 14, extra = 13, next = 17, all = 16, skip = 18, hint = 16 }
+	end
+	return out
 end
 
 return UiStyle

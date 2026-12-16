@@ -19,6 +19,16 @@ Seulement ce que je ne peux pas faire à ta place : il faut ton compte Roblox, S
 
 Les cases sont à cocher au fur et à mesure.
 
+## 0unvicies. UI adaptative 2 : menu lisible sur téléphone, commandes tactiles, écrans plein écran (2026-12-16) : rien n'a été vu dans Studio
+Studio > onglet Test > Appareil (émulateur) : iPhone SE (667x375), iPhone 14 (844x390), iPad, puis PC 1920x1080. Idéalement aussi sur un vrai téléphone (lieu publié).
+- [ ] **Menu en bas (téléphone)** : 6 boutons en icônes seules, sans mot dessous. **Appui long** (environ une demi-seconde) sur une icône : son nom s'affiche au-dessus (« Boutique », « Pets »…), lisible, sans ouvrir le menu ; il disparaît un peu après avoir relâché. Appui court : le menu s'ouvre comme avant. Les noms de « Boutique » et de « Robux » (premier et dernier bouton) ne doivent pas toucher le joystick ni le bouton de saut. Sur PC 1920x1080, le mot reste sous l'icône. Dis-moi si tu préfères garder des mots sur téléphone (il faudrait des boutons plus larges et moins de boutons).
+- [ ] **Compte neuf** : à la première éclosion, les noms Boutique, Pets puis Missions s'affichent un par un au-dessus de leur bouton (~1,5 s chacun) en plus de la notification.
+- [ ] **Joystick et saut** (vrai téléphone de préférence) : aucun bouton du jeu sous le pouce gauche (joystick) ni sous le bouton de saut, y compris après une réapparition du personnage et en tournant le téléphone. Si un bouton gêne, envoie une capture : la position réelle des commandes est lue, mais le joystick DYNAMIQUE (par défaut) garde une zone estimée de 150 x 150 px.
+- [ ] **Fenêtres sur téléphone** : Boutique (onglets Œufs, Robux, Passe, catégorie Packs), Bonus > Activités (couveuse), Collection : la fenêtre laisse voir le jeu autour (~70 % de la largeur, 80 % de la hauteur), les onglets sont en haut à la place du titre, la liste défile. Rien ne déborde, aucun texte minuscule.
+- [ ] **Arène sur téléphone** : choix d'équipe : la fenêtre défile (glisse vers le bas pour voir Défense, Classé, l'étage et « Combattre ») ; toucher un pet ne fait pas remonter la liste.
+- [ ] **Échange sur téléphone** (2 comptes, Test > Serveur local, menu Plus > Échanger) : l'inventaire est visible (au moins une rangée de pets), la fenêtre défile, « Confirmer » et « Annuler » restent en bas. Ouvre la Boutique puis fais-toi inviter : l'invitation n'apparaît qu'à la fermeture de la Boutique (elle expire après 30 s).
+- [ ] **Éclosion 3D sur téléphone** : légende plus basse et compacte (texte à gauche, « Continuer » / « Tout passer » à droite), « Passer » sous les boutons Roblox, rien sous l'encoche de l'iPhone 14.
+
 ## 0vicies. UI adaptative par appareil et sobriété au départ (2026-12-14) : rien n'a été vu dans Studio
 Studio > onglet Test > Appareil (émulateur), avec un **compte neuf** ou l'attribut `ChipeTestIntro` coché sur Workspace (tutoriel depuis l'étape 1).
 - [ ] **Téléphone en paysage** (iPhone 14 / 844x390 et iPhone SE / 667x375) : en haut une seule rangée (pièces, carte « Étape 1/5 », « Passer ») ; en bas, une barre de boutons centrée ENTRE le joystick et le bouton de saut, sans toucher ni l'un ni l'autre ; au départ, un seul bouton (« Plus »). Aucun texte au-dessus de ~22 px, tout lisible. Tourne l'appareil (paysage gauche / droite) : rien ne se décale de travers.

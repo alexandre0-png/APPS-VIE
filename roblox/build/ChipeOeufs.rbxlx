@@ -26656,12 +26656,60 @@ function UiStyle.uiScale(vw, vh, cls)
 end
 -- Coins réservés aux commandes tactiles de Roblox (px réels, largeur x hauteur) : joystick en bas à gauche, saut en bas à droite (plus grand sur tablette).
 UiStyle.TOUCH_RESERVE = { phone = { joy = { 150, 150 }, jump = { 150, 150 } }, tablet = { joy = { 180, 180 }, jump = { 180, 220 } } }
--- Profil complet lu par Layout.rects : { class, touch, scale, edge, gap, joy, jump }.
-function UiStyle.deviceProfile(cls, vw, vh)
+-- UI adaptative 2 : position RÉELLE des commandes tactiles de Roblox (PlayerGui.TouchGui.TouchControlFrame : ThumbstickFrame, JumpButton), mesurée
+-- par le client et passée ici en px relatifs au cadre { fw, fh, stick = {x, y, w, h}, dynamic = vrai si joystick dynamique, jump = {x, y, w, h} }.
+-- Coin réservé = distance du bord bas et du bord gauche (joystick) ou droit (saut) + marge de 12 px, plancher 72 px. Repli sûr sur l'estimation
+-- (TOUCH_RESERVE) : mesure absente, invalide (NaN, hors du cadre), trop grande (> 45 % de la largeur ou > 60 % de la hauteur) ou joystick DYNAMIQUE
+-- (son cadre couvre toute la moitié gauche de l'écran : on garde le coin estimé où il se dessine au repos).
+UiStyle.TOUCH_MEASURE = { margin = 12, minSide = 72, maxW = 0.45, maxH = 0.6, tol = 2 }
+local function measuredCorner(r, fw, fh, right)
+	local M = UiStyle.TOUCH_MEASURE
+	if type(r) ~= "table" then
+		return nil
+	end
+	for _, k in ipairs({ "x", "y", "w", "h" }) do
+		local v = r[k]
+		if type(v) ~= "number" or v ~= v or v == math.huge or v == -math.huge then
+			return nil
+		end
+	end
+	if r.w <= 0 or r.h <= 0 or r.x < -M.tol or r.y < -M.tol or r.x + r.w > fw + M.tol or r.y + r.h > fh + M.tol then
+		return nil
+	end
+	local w = (right and (fw - r.x) or (r.x + r.w)) + M.margin
+	local h = (fh - r.y) + M.margin
+	if w > M.maxW * fw or h > M.maxH * fh then
+		return nil
+	end
+	return { math.ceil(math.max(M.minSide, w)), math.ceil(math.max(M.minSide, h)) }
+end
+-- Retourne { joy = {w, h}, jump = {w, h}, source = { joy = "measured" | "estimate", jump = ... } } (px réels), ou nil pour un appareil sans tactile.
+function UiStyle.touchReserve(cls, m)
+	local est = UiStyle.TOUCH_RESERVE[cls]
+	if not est then
+		return nil
+	end
+	local out = { joy = est.joy, jump = est.jump, source = { joy = "estimate", jump = "estimate" } }
+	if type(m) == "table" and posNum(m.fw, nil) and posNum(m.fh, nil) then
+		if m.dynamic ~= true then
+			local j = measuredCorner(m.stick, m.fw, m.fh, false)
+			if j then
+				out.joy, out.source.joy = j, "measured"
+			end
+		end
+		local k = measuredCorner(m.jump, m.fw, m.fh, true)
+		if k then
+			out.jump, out.source.jump = k, "measured"
+		end
+	end
+	return out
+end
+-- Profil complet lu par Layout.rects : { class, touch, scale, edge, gap, joy, jump }. `measured` (facultatif) : mesure des commandes tactiles (touchReserve).
+function UiStyle.deviceProfile(cls, vw, vh, measured)
 	local c = UiStyle.SCALE[cls] and cls or "desktop"
 	local p = UiStyle.SCALE[c]
-	local res = UiStyle.TOUCH_RESERVE[c]
-	return { class = c, touch = res ~= nil, scale = UiStyle.uiScale(vw, vh, c), edge = p.edge, gap = p.gap, joy = res and res.joy or nil, jump = res and res.jump or nil }
+	local res = UiStyle.touchReserve(c, measured)
+	return { class = c, touch = res ~= nil, scale = UiStyle.uiScale(vw, vh, c), edge = p.edge, gap = p.gap, joy = res and res.joy or nil, jump = res and res.jump or nil, reserveSource = res and res.source or nil }
 end
 
 -- Sobriété au départ : le rail se dévoile avec l'avancement (jamais pendant une action). Étape 1 (premier lancement, avant la première éclosion) :
@@ -26741,6 +26789,168 @@ function UiStyle.popFit(vw, vh)
 	local half = P.h * k / 2
 	local cy = math.max(P.yFrac * h, half + P.margin)
 	return k, math.min(cy, h - half - P.margin)
+end
+
+---------------------------------------------------------------- UI adaptative 2 (mission « UI adaptative 2 ») : PUR, testé sur 8 écrans (tests/ui_adaptatif.luau)
+-- Libellés du rail. Un mot sous l'icône n'est lisible (>= 12 px réels) que si l'échelle le permet : le mot le plus long du rail (« Boutique »,
+-- 8 caractères, ~0,56 em par lettre en GothamBold) doit tenir dans la case (48 px de conception utiles) à 12 / échelle px de conception.
+-- Sinon (téléphone, tablette, petit bureau) : ICÔNE SEULE, plus grande ; le mot apparaît dans une étiquette au toucher long (0,4 s), au survol de
+-- la souris, à la sélection à la manette et à l'arrivée du bouton (dévoilement). Sans icône publiée, le bouton garde son mot (jamais vide).
+UiStyle.RAIL_LABEL = { minPx = 12, cellW = 48, charW = 0.56, maxDesign = 11 }
+function UiStyle.textWidth(s, px)
+	return UiStyle.len(s) * UiStyle.RAIL_LABEL.charW * ((type(px) == "number" and px == px) and px or 0)
+end
+local function validScale(s)
+	return (type(s) == "number" and s == s and s > 0 and s < 100) and s or 1
+end
+-- Retourne ("word" | "icon", taille de conception du mot pour >= 12 px réels).
+function UiStyle.railLabelMode(cls, scale, rail)
+	local L = UiStyle.RAIL_LABEL
+	local need = math.ceil(L.minPx / validScale(scale) - 1e-9)
+	if cls ~= "phone" and need <= L.maxDesign then
+		local longest = 0
+		for _, r in ipairs(rail or UiStyle.RAIL) do
+			longest = math.max(longest, UiStyle.textWidth(r.word, need))
+		end
+		if longest <= L.cellW then
+			return "word", need
+		end
+	end
+	return "icon", need
+end
+-- Étiquette du rail (toucher long, survol, manette, dévoilement) : texte de 14 px réels (<= 22 sur téléphone), au-dessus du bouton pour la barre
+-- horizontale (alignée à gauche sur le premier bouton, à droite sur le dernier : jamais dans les coins du joystick et du saut), à gauche du bouton
+-- pour une colonne. Retourne { anchor = {ax, ay}, pos = {sx, ox, sy, oy}, w, h, text } en px de conception RELATIFS au bouton.
+UiStyle.RAIL_TIP = { hold = 0.4, show = 1.6, reveal = 1.4, px = 14, padX = 8, padY = 5, gap = 6 }
+function UiStyle.railTip(word, dir, scale, idx, count)
+	local T = UiStyle.RAIL_TIP
+	local ts = math.ceil(T.px / validScale(scale) - 1e-9)
+	local w = math.ceil(UiStyle.textWidth(word, ts) + 2 * T.padX)
+	local h = ts + 2 * T.padY
+	if dir == "h" then
+		if idx == 1 then
+			return { anchor = { 0, 1 }, pos = { 0, 0, 0, -T.gap }, w = w, h = h, text = ts }
+		elseif idx ~= nil and idx == count then
+			return { anchor = { 1, 1 }, pos = { 1, 0, 0, -T.gap }, w = w, h = h, text = ts }
+		end
+		return { anchor = { 0.5, 1 }, pos = { 0.5, 0, 0, -T.gap }, w = w, h = h, text = ts }
+	end
+	return { anchor = { 1, 0.5 }, pos = { 0, -T.gap, 0.5, 0 }, w = w, h = h, text = ts }
+end
+-- Rectangle absolu (px de conception) de l'étiquette pour un bouton b = {x, y, w, h} (sert au test et au placement).
+function UiStyle.tipRect(b, tip)
+	local ax = b.x + tip.pos[1] * b.w + tip.pos[2]
+	local ay = b.y + tip.pos[3] * b.h + tip.pos[4]
+	return { x = ax - tip.anchor[1] * tip.w, y = ay - tip.anchor[2] * tip.h, w = tip.w, h = tip.h }
+end
+
+-- Écrans plein écran (menu : boutique, passe, packs, couveuse, bonus ; sélection d'équipe de l'arène ; échanges ; éclosion 3D).
+-- Téléphone en paysage : fenêtre <= 70 % de la largeur x 80 % de la hauteur de la zone de l'interface (le monde reste visible autour), défilement interne.
+-- Téléphone en portrait (le jeu force le paysage : ScreenOrientation LandscapeSensor ; cas d'une tablette étroite ou d'un réglage) : 92 % x 80 %, car 70 %
+-- de 360 px ne laisse pas la place à une ligne de texte de 12 px. Tablette, bureau, console : valeurs historiques de chaque écran (inchangées).
+UiStyle.MODAL.handset = { 0.7, 0.8 }
+UiStyle.MODAL.handsetPortrait = { 0.92, 0.8 }
+UiStyle.SCREEN = {
+	panel = { w = 560, h = 470, desk = { 0.7, 0.8 }, touch = { 0.92, 0.88 } },
+	team = { w = 520, h = 420, desk = { 1, 1 }, inset = 16, minBody = 228 },
+	trade = { w = 760, h = 620, desk = { 0.96, 0.9 }, minBody = 320 },
+	picker = { w = 440, h = 420, desk = { 0.9, 0.6 } },
+}
+function UiStyle.screenFrac(kind, vw, vh, cls)
+	local k = UiStyle.SCREEN[kind] or UiStyle.SCREEN.panel
+	if cls == "phone" then
+		return (posNum(vh, 520) > posNum(vw, 900)) and UiStyle.MODAL.handsetPortrait or UiStyle.MODAL.handset, true
+	end
+	if cls == "tablet" and k.touch then
+		return k.touch, false
+	end
+	return k.desk, false
+end
+-- Taille (px réels) d'un écran `kind` dans une zone d'interface vw x vh. Retourne (w, h).
+function UiStyle.screenFit(kind, vw, vh, cls)
+	local k = UiStyle.SCREEN[kind] or UiStyle.SCREEN.panel
+	local w, h = posNum(vw, 900), posNum(vh, 520)
+	local f, phone = UiStyle.screenFrac(kind, w, h, cls)
+	local inset = phone and 0 or (k.inset or 0)
+	return math.floor(math.min(k.w, w * f[1] - inset)), math.floor(math.min(k.h, h * f[2] - inset))
+end
+-- En-tête du menu : sur téléphone (fenêtre basse), le titre laisse sa place aux onglets (une seule rangée, à gauche de la croix) : la liste gagne 36 px.
+-- Retourne { compact, title (visible ?), tabs = {x, y, w(décalage depuis la largeur), h}, scrollY }.
+function UiStyle.panelHeader(cls, hasTabs)
+	if cls == "phone" and hasTabs then
+		return { compact = true, title = false, tabs = { x = 12, y = 6, wOff = -70, h = 38 }, scrollY = 50 }
+	end
+	-- onglets à 50 px (avant 46 : ils mordaient de 2 px sur la croix de 44 px posée à 4 px du haut)
+	return { compact = false, title = true, tabs = { x = 12, y = 50, wOff = -24, h = 34 }, scrollY = hasTabs and 90 or 50 }
+end
+-- Sélection d'équipe de l'arène : en-tête (titre, info) puis corps à défilement interne ; le corps fait au moins minBody px de haut (BattleLayout.teamRects
+-- en a besoin), sinon il défile. Retourne { w, h, title, info, body, canvasH } (px réels, relatifs à la fenêtre).
+function UiStyle.teamFit(vw, vh, cls)
+	local w, h = UiStyle.screenFit("team", vw, vh, cls)
+	local phone = cls == "phone"
+	local infoH = phone and 20 or 36
+	local bodyY = 34 + infoH + 4
+	local body = { x = 10, y = bodyY, w = w - 20, h = math.max(40, h - bodyY - 10) }
+	return { w = w, h = h, title = { x = 10, y = 6, w = w - 60, h = 26 }, info = { x = 10, y = 34, w = w - 20, h = infoH }, body = body, canvasH = math.max(body.h, UiStyle.SCREEN.team.minBody) }
+end
+-- Fenêtre d'échange : titre fixe, corps à défilement (« Ton offre » / « Son offre », consigne, inventaire), boutons fixes en bas (pièces, Confirmer, Annuler).
+-- Avant : inventaire de 0,64 x H - 150 px, soit 4 à 24 px sur téléphone (invisible). Retourne les rectangles (px réels) : fenêtre, corps (vue) et contenu.
+UiStyle.TRADE = { titleH = 34, footH = 58, button = 44, cell = { 92, 104 } }
+function UiStyle.tradeRects(W, H)
+	local T = UiStyle.TRADE
+	W, H = posNum(W, 448), posNum(H, 241)
+	local out = { w = W, h = H }
+	out.title = { x = 12, y = 4, w = W - 24, h = 30 }
+	out.body = { x = 0, y = T.titleH + 4, w = W, h = math.max(40, H - T.titleH - 4 - T.footH) }
+	local bh = math.max(out.body.h, UiStyle.SCREEN.trade.minBody)
+	out.canvasH = bh
+	local colH = math.floor(bh * 0.45)
+	out.cols = { { x = 12, y = 0, w = math.floor(W / 2) - 18, h = colH }, { x = math.floor(W / 2) + 6, y = 0, w = math.floor(W / 2) - 18, h = colH } }
+	out.hint = { x = 12, y = colH + 6, w = W - 24, h = 20 }
+	out.inv = { x = 12, y = colH + 28, w = W - 24, h = bh - colH - 32 }
+	local fy = H - T.footH + (T.footH - T.button) / 2
+	local inner = W - 24
+	out.coins = { x = 12, y = fy, w = math.floor(inner * 0.3) - 6, h = T.button }
+	out.confirm = { x = 12 + math.floor(inner * 0.3), y = fy, w = math.floor(inner * 0.42) - 6, h = T.button }
+	out.cancel = { x = 12 + math.floor(inner * 0.72), y = fy, w = inner - math.floor(inner * 0.72), h = T.button }
+	return out
+end
+-- Écran d'éclosion 3D (ScreenGui plein écran, IgnoreGuiInset) : le pet est le héros. Légende sous le pet (carte), bouton « Passer » sous la barre Roblox,
+-- astuce en bas. Téléphone : carte compacte (<= 70 % de la largeur, 112 px de haut : texte à gauche, boutons empilés à droite), textes <= 22 px ; marges
+-- d'encoche (47 px sur les côtés, 21 px en bas) quand l'écran est très allongé (>= 1,9:1, iPhone à encoche). Boutons >= 44 px partout.
+-- Retourne { compact, card, skip, hint, rows = { rarity, name, sub, extra, next, all } (relatifs à la carte), text = { ... } } en px réels.
+UiStyle.HATCH = { margin = 16, top = 58, notchAspect = 1.9, notch = { 47, 21 }, card = { 420, 150 }, phoneCardH = 112 }
+function UiStyle.hatchFit(vw, vh, cls)
+	local H = UiStyle.HATCH
+	local w, h = posNum(vw, 900), posNum(vh, 520)
+	local phone = cls == "phone"
+	local notch = phone and w / h >= H.notchAspect
+	local sl, sb = notch and H.notch[1] or 0, notch and H.notch[2] or 0
+	local m = H.margin
+	local out = { compact = phone, safe = { l = sl, r = sl, t = H.top, b = sb } }
+	local cw = math.floor(math.min(H.card[1], (phone and 0.7 or 0.9) * w))
+	local ch = phone and H.phoneCardH or H.card[2]
+	out.card = { x = math.floor((w - cw) / 2), y = h - sb - m - ch, w = cw, h = ch }
+	local skW = phone and 104 or 120
+	out.skip = { x = w - sl - m - skW, y = H.top + 8, w = skW, h = 44 }
+	local hw = math.min(320, w - 2 * m)
+	out.hint = { x = math.floor((w - hw) / 2), y = h - sb - 18 - 24, w = hw, h = 24 }
+	if phone then
+		local bw = 128
+		local tw = cw - 24 - bw - 8
+		out.rows = {
+			rarity = { x = 12, y = 6, w = tw, h = 18 }, name = { x = 12, y = 24, w = tw, h = 24 }, sub = { x = 12, y = 50, w = tw, h = 18 }, extra = { x = 12, y = 70, w = tw, h = 34 },
+			next = { x = cw - 12 - bw, y = 8, w = bw, h = 44 }, all = { x = cw - 12 - bw, y = 60, w = bw, h = 44 },
+		}
+		out.text = { rarity = 14, name = 20, sub = 13, extra = 12, next = 16, all = 15, skip = 16, hint = 14 }
+	else
+		out.rows = {
+			rarity = { x = 12, y = 0, w = cw - 24, h = 20 }, name = { x = 12, y = 20, w = cw - 24, h = 28 }, sub = { x = 12, y = 48, w = cw - 24, h = 18 }, extra = { x = 12, y = 66, w = cw - 24, h = 26 },
+			next = { x = cw - 12 - 150, y = ch - 12 - 44, w = 150, h = 44 }, all = { x = 12, y = ch - 12 - 44, w = 140, h = 44 },
+		}
+		out.text = { rarity = 16, name = 24, sub = 14, extra = 13, next = 17, all = 16, skip = 18, hint = 16 }
+	end
+	return out
 end
 
 return UiStyle
@@ -55206,6 +55416,10 @@ function L10.hatch3d(info, def, r, o)
 				Plan = require(Shared:WaitForChild("Hatch3DPlan")),
 				PetAnim = require(Shared:WaitForChild("PetAnim")),
 				playerGui = player:WaitForChild("PlayerGui"),
+				UiStyle = L10.UiStyle, -- UI adaptative 2 : légende et boutons à la taille de l'appareil (UiStyle.hatchFit)
+				deviceClass = function(w, h)
+					return L10.UiStyle.deviceClass(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled, UserInputService.GamepadEnabled, w, h)
+				end,
 				RS = ReplicatedStorage,
 				RunService = RunService,
 				UserInputService = UserInputService,
@@ -55886,13 +56100,18 @@ function render()
 
 	local tabs = tabsDef[panel.name]
 	tabsFrame.Visible = tabs ~= nil
-	scroll.Position = tabs and UDim2.fromOffset(10, 86) or UDim2.fromOffset(10, 50)
-	scroll.Size = tabs and UDim2.new(1, -20, 1, -96) or UDim2.new(1, -20, 1, -60)
+	-- UI adaptative 2 : sur téléphone (fenêtre basse), les onglets prennent la place du titre (UiStyle.panelHeader) : la liste gagne 36 px
+	local hd = L10.UiStyle.panelHeader(L15.panelCls, tabs ~= nil)
+	titleLbl.Visible = hd.title
+	tabsFrame.Position = UDim2.fromOffset(hd.tabs.x, hd.tabs.y)
+	tabsFrame.Size = UDim2.new(1, hd.tabs.wOff, 0, hd.tabs.h)
+	scroll.Position = UDim2.fromOffset(10, hd.scrollY)
+	scroll.Size = UDim2.new(1, -20, 1, -(hd.scrollY + 10))
 	if tabs then
 		for _, t in ipairs(tabs) do
 			local on = panel.tab == t[1]
 			local b = make("TextButton", { Size = UDim2.new(1 / #tabs, -6, 1, 0), BackgroundColor3 = on and COL.yellow or COL.panel, Text = t[2], Font = FONT, TextSize = L10.UiStyle.TEXT.tab, TextColor3 = on and COL.dark or COL.muted }, tabsFrame)
-			L10.fit(b, L10.UiStyle.TEXT.tab, 9) -- polish : 6 onglets sur téléphone sans débordement, et jamais plus gros que TEXT.tab
+			L10.fit(b, L10.UiStyle.TEXT.tab, 12) -- UI adaptative 2 : jamais sous 12 px (avant 9) ; 6 onglets tiennent sur téléphone en paysage (test ui_adaptatif)
 			make("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) }, b)
 			corner(b, 17)
 			pressFx(b)
@@ -56726,12 +56945,21 @@ for i, n in ipairs(navDefs) do
 		L10.fit(ni, 22, 12)
 		L10.iconImage(ni, n[4]) -- retour Studio : icône en image (Config.ICONS), plus d'emoji
 		L10.fit(text(b, { Name = "NavWord", Size = UDim2.new(1, -4, 0, 14), Position = UDim2.fromOffset(2, 33), Text = n[3], TextSize = 11, TextColor3 = navText }), 11, 8)
+		ni.ChildAdded:Connect(function() -- UI adaptative 2 : l'icône publiée arrive après coup -> icône seule si le mode le demande
+			if L15.applyRailLabels then
+				L15.applyRailLabels()
+			end
+		end)
 	end
 	local dot = make("Frame", { Size = UDim2.fromOffset(13, 13), Position = UDim2.new(1, -14, 0, 1), BackgroundColor3 = COL.red, Visible = false, ZIndex = 5 }, b)
 	corner(dot, 7)
 	navDots[n[1]] = dot
 	if b:IsA("TextButton") then
 		b.Activated:Connect(function()
+			if L15.rail and L15.rail.longPressed == n[1] then -- UI adaptative 2 : un toucher long montre le nom du bouton, il n'ouvre rien
+				L15.rail.longPressed = nil
+				return
+			end
 			if n[1] == "robux" then
 				L15.openRobux()
 			else
@@ -56742,6 +56970,137 @@ for i, n in ipairs(navDefs) do
 end
 navDots.bonus = navDots.more -- Bonus est rangé dans « Plus » : sa pastille s'affiche sur « Plus »
 navDots.top = navDots.more
+-- UI adaptative 2 : libellés du rail lisibles (>= 12 px réels). UiStyle.railLabelMode : sur téléphone, tablette et petit bureau, le mot passerait sous 12 px
+-- (avant : 11 px de conception x 0,85 = 9 px, réduit jusqu'à 7 px) -> ICÔNE SEULE, plus grande ; le mot s'affiche dans une étiquette (UiStyle.railTip, 14 px
+-- réels) au toucher long (0,4 s, sans ouvrir le menu), au survol de la souris, à la sélection à la manette et à l'arrivée d'un bouton (dévoilement, un à la
+-- fois). Bureau assez grand et console (échelle >= 1,2) : mot sous l'icône comme avant, >= 12 px. Sans icône publiée, le bouton garde son mot.
+L15.rail = { mode = "word", need = 11, dir = "v", tipToken = {}, longPressed = nil, pressing = nil, tipHeld = nil }
+function L15.railHasIcon(b)
+	local ni = b:FindFirstChild("NavIcon", true)
+	return ni ~= nil and (ni:FindFirstChild("IconImage") ~= nil or ni.Text ~= "")
+end
+function L15.applyRailLabels()
+	local R = L15.rail
+	for _, n in ipairs(navDefs) do
+		local b = navBar:FindFirstChild("Nav_" .. n[1])
+		local ni, nw = b and b:FindFirstChild("NavIcon", true), b and b:FindFirstChild("NavWord", true)
+		if ni and nw then
+			local iconOnly = R.mode == "icon" and L15.railHasIcon(b)
+			nw.Visible = not iconOnly
+			if iconOnly then
+				ni.Position, ni.Size = UDim2.fromOffset(7, 7), UDim2.new(1, -14, 1, -14)
+			else
+				ni.Position, ni.Size = UDim2.fromOffset(0, 2), UDim2.new(1, 0, 0, 30)
+				L10.fit(nw, 11, R.mode == "word" and R.need or 8)
+			end
+		end
+	end
+end
+function L15.hideRailTip(key, after)
+	local R = L15.rail
+	local b = navBar:FindFirstChild("Nav_" .. key)
+	local lbl = b and b:FindFirstChild("RailTip")
+	if not lbl then
+		return
+	end
+	local tok = (R.tipToken[key] or 0) + 1
+	R.tipToken[key] = tok
+	task.delay(math.max(0, after or 0), function()
+		if R.tipToken[key] == tok and lbl.Parent then
+			lbl.Visible = false
+		end
+	end)
+end
+function L15.showRailTip(key, seconds)
+	local R = L15.rail
+	local b = navBar:FindFirstChild("Nav_" .. key)
+	if not (b and b.Visible) then
+		return
+	end
+	local idx, count, word = 0, 0, nil
+	for _, n in ipairs(navDefs) do
+		local o = navBar:FindFirstChild("Nav_" .. n[1])
+		if o and o.Visible then
+			count += 1
+			if n[1] == key then
+				idx, word = count, n[3]
+			end
+		end
+	end
+	local tip = L10.UiStyle.railTip(word, R.dir, hudScale.Scale, idx, count)
+	local lbl = b:FindFirstChild("RailTip")
+	if not lbl then
+		lbl = text(b, { Name = "RailTip", BackgroundColor3 = COL.dark, BackgroundTransparency = 0.08, TextColor3 = COL.text, ZIndex = 8, Active = false })
+		corner(lbl, 8)
+	end
+	lbl.AnchorPoint = Vector2.new(tip.anchor[1], tip.anchor[2])
+	lbl.Position = UDim2.new(tip.pos[1], tip.pos[2], tip.pos[3], tip.pos[4])
+	lbl.Size = UDim2.fromOffset(tip.w, tip.h)
+	lbl.TextSize = tip.text
+	lbl.Text = word or ""
+	lbl.Visible = true
+	R.tipToken[key] = (R.tipToken[key] or 0) + 1
+	if seconds then
+		L15.hideRailTip(key, seconds)
+	end
+end
+function L15.hookRailTip(btn, key)
+	local R = L15.rail
+	local press = 0
+	local function isPress(input)
+		local t = input.UserInputType
+		return t == Enum.UserInputType.Touch or t == Enum.UserInputType.MouseButton1
+	end
+	btn.InputBegan:Connect(function(input)
+		if not isPress(input) then
+			return
+		end
+		press += 1
+		local my = press
+		R.longPressed, R.pressing = nil, key
+		task.delay(L10.UiStyle.RAIL_TIP.hold, function()
+			if press == my and R.pressing == key then
+				R.longPressed, R.tipHeld = key, key
+				L15.showRailTip(key)
+			end
+		end)
+	end)
+	btn.InputEnded:Connect(function(input)
+		if not isPress(input) then
+			return
+		end
+		press += 1 -- un relâchement avant 0,4 s annule l'étiquette
+		if R.pressing == key then
+			R.pressing = nil
+		end
+		if R.tipHeld == key then
+			R.tipHeld = nil
+			L15.hideRailTip(key, 1.2)
+		end
+	end)
+	btn.MouseEnter:Connect(function()
+		if R.mode == "icon" and not UserInputService.TouchEnabled then
+			L15.showRailTip(key)
+		end
+	end)
+	btn.MouseLeave:Connect(function()
+		if not UserInputService.TouchEnabled then
+			L15.hideRailTip(key, 0)
+		end
+	end)
+	btn.SelectionGained:Connect(function()
+		L15.showRailTip(key)
+	end)
+	btn.SelectionLost:Connect(function()
+		L15.hideRailTip(key, 0)
+	end)
+end
+for _, n in ipairs(navDefs) do
+	local b = navBar:FindFirstChild("Nav_" .. n[1])
+	if b and b:IsA("TextButton") then
+		L15.hookRailTip(b, n[1])
+	end
+end
 -- UI adaptative : sobriété au départ (UiStyle.revealStage, testé) : au premier lancement, pièces + objectif + « Plus » seulement ; Boutique, Pets,
 -- Missions et la vitesse arrivent après la première éclosion ; Combat et Robux à l'étape « combat » du tutoriel (ou tutoriel fini / passé, profil existant,
 -- 10 min de session). Chaque arrivée : un petit rebond du bouton et UNE notification (file unique). Les pastilles : 2 au plus, jamais sur un bouton caché.
@@ -56776,6 +57135,18 @@ function L15.applyReveal()
 		end
 		if L15.applyLayout then
 			L15.applyLayout() -- le rail se resserre ou s'agrandit (boutons dévoilés seulement)
+		end
+		if prev ~= nil and L15.rail.mode == "icon" then -- UI adaptative 2 : icône seule -> le nom de chaque nouveau bouton s'affiche un instant, un à la fois
+			local from, to = prev, stage
+			task.spawn(function()
+				local T = L10.UiStyle.RAIL_TIP
+				for _, n in ipairs(navDefs) do
+					if L10.UiStyle.revealVisible(n[1], to) and not L10.UiStyle.revealVisible(n[1], from) then
+						L15.showRailTip(n[1], T.reveal)
+						task.wait(T.reveal + 0.1)
+					end
+				end
+			end)
 		end
 	end
 	R.known = R.known or st ~= nil
@@ -56828,6 +57199,9 @@ function L15.dockArena()
 	L10.fit(ni, 22, 12)
 	L10.iconImage(ni, "ui_epee") -- retour Studio : épée en image (l'emoji ⚔️ s'affichait « ▯ »)
 	L10.fit(text(btn, { Name = "NavWord", Size = UDim2.new(1, -4, 0, 14), Position = UDim2.fromOffset(2, 33), Text = "Combat", TextSize = 11 }), 11, 8)
+	ni.ChildAdded:Connect(L15.applyRailLabels)
+	L15.hookRailTip(btn, "combat") -- UI adaptative 2 : étiquette « Combat » (toucher long, survol, manette)
+	L15.applyRailLabels()
 	return true
 end
 
@@ -57082,6 +57456,70 @@ hudParts.objective, hudParts.carry, hudParts.banner, hudParts.toasts, hudParts.h
 -- Place tout le HUD selon la taille réelle de l'écran (recalculé quand la fenêtre change : rotation, redimensionnement de Studio).
 -- Retour Studio : la taille de référence est la ZONE de l'interface (gui.AbsoluteSize, déjà sous la barre Roblox grâce à CoreUISafeInsets) ; si elle
 -- n'a pas été réduite, Layout.topPad décale le haut du HUD de la hauteur de la barre (58 px) : compteurs jamais sous les boutons Roblox.
+-- UI adaptative 2 : position réelle des commandes tactiles de Roblox (TouchGui du PlayerModule : ThumbstickFrame / DynamicThumbstickFrame, JumpButton), lue
+-- sans attente, en px relatifs au cadre TouchControlFrame ; nil si elles n'existent pas (pas encore créées, clavier). Une mise en page est refaite (0,3 s) quand
+-- elles apparaissent ou changent (personnage qui réapparaît, rotation).
+function L15.touchSoon()
+	if L15.touchPending then
+		return
+	end
+	L15.touchPending = true
+	task.delay(0.3, function()
+		L15.touchPending = false
+		if L15.applyLayout then
+			L15.applyLayout()
+		end
+	end)
+end
+function L15.hookTouchGui(fr)
+	if L15.touchHooked == fr then
+		return
+	end
+	L15.touchHooked = fr
+	local function watchJump(c)
+		if c.Name == "JumpButton" and c:IsA("GuiObject") then
+			c:GetPropertyChangedSignal("Visible"):Connect(L15.touchSoon)
+		end
+	end
+	for _, c in ipairs(fr:GetChildren()) do
+		watchJump(c)
+	end
+	fr.ChildAdded:Connect(function(c)
+		watchJump(c)
+		L15.touchSoon()
+	end)
+	fr.ChildRemoved:Connect(L15.touchSoon)
+	fr:GetPropertyChangedSignal("AbsoluteSize"):Connect(L15.touchSoon)
+end
+function L15.touchMeasure()
+	local ok, m = pcall(function()
+		local pg = player:FindFirstChildOfClass("PlayerGui")
+		local tg = pg and pg:FindFirstChild("TouchGui")
+		local fr = tg and tg:FindFirstChild("TouchControlFrame")
+		if not (fr and fr:IsA("GuiObject")) then
+			return nil
+		end
+		L15.hookTouchGui(fr)
+		local fp, fs = fr.AbsolutePosition, fr.AbsoluteSize
+		local function rel(o)
+			if o and o:IsA("GuiObject") and o.Visible then
+				local p, sz = o.AbsolutePosition, o.AbsoluteSize
+				return { x = p.X - fp.X, y = p.Y - fp.Y, w = sz.X, h = sz.Y }
+			end
+			return nil
+		end
+		local dyn = fr:FindFirstChild("DynamicThumbstickFrame")
+		return { fw = fs.X, fh = fs.Y, stick = rel(fr:FindFirstChild("ThumbstickFrame")), dynamic = dyn ~= nil and dyn:IsA("GuiObject") and dyn.Visible, jump = rel(fr:FindFirstChild("JumpButton")) }
+	end)
+	return ok and m or nil
+end
+pcall(function()
+	player:WaitForChild("PlayerGui").ChildAdded:Connect(function(c)
+		if c.Name == "TouchGui" then
+			L15.touchSoon()
+		end
+	end)
+end)
 local function applyLayout()
 	local cam = workspace.CurrentCamera
 	local vs = cam and cam.ViewportSize or Vector2.new(900, 520)
@@ -57099,7 +57537,11 @@ local function applyLayout()
 	-- UI adaptative : classe d'appareil (téléphone, tablette, bureau, console) et facteur d'échelle CENTRAL (UiStyle.deviceProfile) ; recalculé à chaque
 	-- changement de taille (rotation, fenêtre). Le rail ne compte que les boutons déjà dévoilés (sobriété au départ, L15.applyReveal).
 	local cls = L10.UiStyle.deviceClass(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled, UserInputService.GamepadEnabled, vs.X, vs.Y)
-	L15.device = L10.UiStyle.deviceProfile(cls, w, h)
+	-- UI adaptative 2 : coins du joystick et du saut d'après la position RÉELLE des commandes tactiles (TouchGui), repli sur l'estimation (UiStyle.touchReserve)
+	L15.device = L10.UiStyle.deviceProfile(cls, w, h, (cls == "phone" or cls == "tablet") and L15.touchMeasure() or nil)
+	L15.panelCls = cls
+	local pf = L10.UiStyle.screenFrac("panel", w, h, cls) -- UI adaptative 2 : menu <= 70 % x 80 % sur téléphone en paysage (le monde reste visible)
+	panelFrame.Size = UDim2.fromScale(pf[1], pf[2])
 	local navShown = 0
 	for _, c in ipairs(navBar:GetChildren()) do
 		if c:IsA("GuiObject") and c.Visible then
@@ -57129,6 +57571,9 @@ local function applyLayout()
 	L15.navGrid.CellPadding = UDim2.fromOffset(nv.gap or Layout.NAV_GAP, nv.gap or Layout.NAV_GAP)
 	L15.navGrid.FillDirection = nv.dir == "h" and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical
 	L15.navGrid.FillDirectionMaxCells = math.max(1, (nv.dir == "h" and nv.cols or nv.rows) or navShown)
+	L15.rail.mode, L15.rail.need = L10.UiStyle.railLabelMode(cls, scale)
+	L15.rail.dir = nv.dir or "v"
+	L15.applyRailLabels()
 	-- cibles tactiles : 52 px de conception (44 px réels à l'échelle plancher) pour Passer, la porte et le ✕ de l'offre
 	local T = ex.target or 44
 	L15.skipBtn.Size = UDim2.fromOffset(58, T)
@@ -58551,6 +58996,10 @@ pcall(function()
 		IntroPlan = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("IntroPlan")),
 		BattleIntro = require(script.Parent:WaitForChild("BattleIntro")),
 		TypeFx = require(script.Parent:WaitForChild("TypeFx")),
+		UiStyle = L10.UiStyle, -- UI adaptative 2 : fenêtre d'équipe à la taille de l'appareil (UiStyle.teamFit)
+		deviceClass = function(w, h)
+			return L10.UiStyle.deviceClass(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled, UserInputService.GamepadEnabled, w, h)
+		end,
 		TypeFxData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TypeFx")),
 		BattleLayout = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("BattleLayout")), -- refonte du combat : scène face à face (disposition pure + instances)
 		BattleScene = require(script.Parent:WaitForChild("BattleScene")),
@@ -62803,12 +63252,51 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 		local closeFace = make("TextLabel", { Name = "Face", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(30, 26), Text = "✕", Font = FONT, TextSize = 14, TextColor3 = Color3.fromRGB(10, 30, 15), BackgroundColor3 = Color3.fromRGB(255, 99, 99), Active = false, ZIndex = 33 }, close)
 		make("UICorner", { CornerRadius = UDim.new(0, 10) }, closeFace)
 		local info = label(panel, { Position = UDim2.fromOffset(10, 34), Size = UDim2.new(1, -20, 0, 36), TextSize = 14, TextWrapped = true, Text = "", TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 31 })
-		local body = make("Frame", { Position = UDim2.fromOffset(10, 74), Size = UDim2.new(1, -20, 1, -84), BackgroundTransparency = 1, ZIndex = 31 }, panel)
+		-- UI adaptative 2 : corps à DÉFILEMENT interne (sur téléphone la fenêtre fait <= 70 % x 80 % : l'écran d'équipe, qui demande 228 px, défile au lieu de
+		-- déborder). CanvasSize (0, 0, 1, 0) = hauteur de la vue : rien ne change tant que le contenu tient (bureau, tablette, autres écrans du combat).
+		local body = make("ScrollingFrame", { Position = UDim2.fromOffset(10, 74), Size = UDim2.new(1, -20, 1, -84), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 5, CanvasSize = UDim2.new(0, 0, 1, 0), ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 31 }, panel)
 		return { open = open, panel = panel, title = title, close = close, info = info, body = body }
 	end)
 	if not ok then
 		return nil
 	end
+	-- UI adaptative 2 : taille de la fenêtre d'après l'appareil (UiStyle.teamFit : téléphone <= 70 % x 80 %, ailleurs comme avant : écran - 16 px, 520 x 420 au plus).
+	-- Sans fx.UiStyle / fx.deviceClass (tests anciens) : disposition d'origine inchangée.
+	local FIT = { UiS = type(fx) == "table" and fx.UiStyle or nil, cls = nil }
+	function FIT.apply()
+		if not (FIT.UiS and type(FIT.UiS.teamFit) == "function" and type(fx.deviceClass) == "function") then
+			return false
+		end
+		local okF = pcall(function()
+			local a = gui.AbsoluteSize
+			if a.X < 50 or a.Y < 50 then
+				return
+			end
+			local cls = fx.deviceClass(a.X, a.Y)
+			local F = FIT.UiS.teamFit(a.X, a.Y, cls)
+			FIT.cls = cls
+			ui.panel.Size = UDim2.fromOffset(F.w, F.h)
+			ui.title.Position, ui.title.Size = UDim2.fromOffset(F.title.x, F.title.y), UDim2.fromOffset(F.title.w, F.title.h)
+			ui.info.Position, ui.info.Size = UDim2.fromOffset(F.info.x, F.info.y), UDim2.fromOffset(F.info.w, F.info.h)
+			ui.info.TextSize = cls == "phone" and 13 or 14
+			ui.body.Position, ui.body.Size = UDim2.fromOffset(F.body.x, F.body.y), UDim2.fromOffset(F.body.w, F.body.h)
+		end)
+		return okF
+	end
+	-- Hauteur du contenu du corps : nil = hauteur de la vue (pas de défilement) ; n = n px (l'écran d'équipe sur une petite fenêtre).
+	function FIT.canvas(h)
+		pcall(function()
+			if type(h) == "number" and h > ui.body.AbsoluteSize.Y + 0.5 then
+				ui.body.CanvasSize = UDim2.fromOffset(0, math.ceil(h))
+			else
+				ui.body.CanvasSize = UDim2.new(0, 0, 1, 0)
+			end
+		end)
+	end
+	FIT.apply()
+	pcall(function()
+		gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(FIT.apply)
+	end)
 	local floor, team, mode = 1, {}, "team"
 	-- Retour Studio : combat proposé par un PNJ sans équipe -> le serveur envoie { k = "needTeam", id } et le sélecteur s'ouvre (NPC.id : offre à relancer).
 	-- TUTO : mini-tutoriel du TOUT PREMIER combat (Onboarding.FIGHT_STEPS, 3 étapes, passable, jamais bloquant), vu une fois par profil (cine.fightTuto).
@@ -62846,6 +63334,7 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 			end)
 		end
 		widgets = {}
+		FIT.canvas(nil) -- UI adaptative 2 : chaque écran repart d'un corps sans défilement (l'écran d'équipe remet sa hauteur)
 	end
 	local function add(w)
 		widgets[#widgets + 1] = w
@@ -63114,11 +63603,18 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 				W, H = a.X, a.Y
 			end
 		end)
+		if FIT.cls and H < 228 then
+			W = W - 6 -- le corps va défiler : place pour la barre de défilement
+		end
 		local R = BL.teamRects(W, H)
 		local function px(r)
 			return UDim2.fromOffset(r.x, r.y), UDim2.fromOffset(r.w, r.h)
 		end
 		local root = add(make("Frame", { Name = "TeamPicker", Size = UDim2.fromOffset(R.list.w, math.max(H, R.prev.y + R.prev.h)), BackgroundTransparency = 1, ZIndex = 31 }, ui.body))
+		FIT.canvas(math.max(H, R.prev.y + R.prev.h)) -- UI adaptative 2 : fenêtre basse (téléphone) -> le corps défile, rien ne déborde
+		pcall(function()
+			ui.body.CanvasPosition = FIT.keep or Vector2.new(0, 0) -- toucher un pet ne ramène pas la liste en haut
+		end)
 		local function setTeam(list)
 			team = list
 			fire("setTeam", team)
@@ -63410,6 +63906,10 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 	end
 
 	function render()
+		FIT.keep = nil
+		pcall(function()
+			FIT.keep = ui.body.CanvasPosition
+		end)
 		clear()
 		if mode == "battle" then
 			if SC.scene then
@@ -66577,6 +67077,7 @@ function Hatch3D.new(deps)
 	local conns = {}
 	local btnSkip
 	local gui, bg, glow, vp, cam, scene, flash, sparksF, hint, card, lblRarity, lblName, lblSub, lblExtra, btnNext, btnAll
+	local FIT = { y = -16 } -- UI adaptative 2 : décalage bas de la carte (marge + barre d'accueil de l'iPhone), réglé par fitLayout
 
 	local function safe(fn, ...)
 		if type(fn) == "function" then
@@ -66812,6 +67313,43 @@ function Hatch3D.new(deps)
 			if k == Enum.KeyCode.Space or k == Enum.KeyCode.Return or k == Enum.KeyCode.ButtonA then
 				H.skip()
 			end
+		end)
+	end
+
+	---------------------------------------------------------------- UI adaptative 2 : légende, « Passer » et astuce à la taille de l'appareil (UiStyle.hatchFit)
+	-- Téléphone : carte compacte (<= 70 % de la largeur, 112 px : texte à gauche, boutons empilés à droite), nom <= 22 px, « Passer » sous la barre Roblox,
+	-- marges d'encoche ; partout : boutons de 44 px (avant 40). Sans deps.UiStyle / deps.deviceClass (tests) : disposition d'origine.
+	local function fitLayout()
+		local US = deps.UiStyle
+		if not (US and type(US.hatchFit) == "function" and type(deps.deviceClass) == "function" and gui and card) then
+			return
+		end
+		pcall(function()
+			local a = gui.AbsoluteSize
+			if a.X < 50 or a.Y < 50 then
+				return
+			end
+			local F = US.hatchFit(a.X, a.Y, deps.deviceClass(a.X, a.Y))
+			local function put(o, r)
+				o.AnchorPoint = Vector2.new(0, 0)
+				o.Position, o.Size = UDim2.fromOffset(r.x, r.y), UDim2.fromOffset(r.w, r.h)
+			end
+			FIT.y = -(F.safe.b + US.HATCH.margin)
+			card.Size = UDim2.fromOffset(F.card.w, F.card.h)
+			if card.Position.Y.Scale < 1.2 then -- carte déjà affichée (rotation) : recalée tout de suite
+				card.Position = UDim2.new(0.5, 0, 1, FIT.y)
+			end
+			put(lblRarity, F.rows.rarity)
+			put(lblName, F.rows.name)
+			put(lblSub, F.rows.sub)
+			put(lblExtra, F.rows.extra)
+			put(btnNext, F.rows.next)
+			put(btnAll, F.rows.all)
+			put(btnSkip, F.skip)
+			put(hint, F.hint)
+			lblRarity.TextSize, lblName.TextSize, lblSub.TextSize, lblExtra.TextSize = F.text.rarity, F.text.name, F.text.sub, F.text.extra
+			btnNext.TextSize, btnAll.TextSize, btnSkip.TextSize, hint.TextSize = F.text.next, F.text.all, F.text.skip, F.text.hint
+			lblName.TextTruncate, lblSub.TextTruncate = Enum.TextTruncate.AtEnd, Enum.TextTruncate.AtEnd
 		end)
 	end
 
@@ -67119,7 +67657,7 @@ function Hatch3D.new(deps)
 			safe(item.onSeen)
 		end
 		card.Position = UDim2.new(0.5, 0, 1.5, 0)
-		tween(card, plan.mode == "burst" and 0.15 or 0.35, { Position = UDim2.new(0.5, 0, 1, -16) }, Enum.EasingStyle.Back)
+		tween(card, plan.mode == "burst" and 0.15 or 0.35, { Position = UDim2.new(0.5, 0, 1, FIT.y) }, Enum.EasingStyle.Back)
 	end
 
 	local function sound(event)
@@ -67328,6 +67866,11 @@ function Hatch3D.new(deps)
 			btnSkip.Visible = true
 			cur.egg = setupEgg(item)
 			cur.pet = setupPet(item)
+			fitLayout()
+			if not FIT.conn and deps.UiStyle then -- rotation pendant l'éclosion : la légende suit
+				FIT.conn = gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitLayout)
+				conns[#conns + 1] = FIT.conn
+			end
 			gui.Enabled = true
 			if not stepConn then
 				stepConn = RunService.RenderStepped:Connect(loop)
@@ -67448,6 +67991,7 @@ function Hatch3D.new(deps)
 			c:Disconnect()
 		end
 		conns = {}
+		FIT.conn = nil
 		if gui then
 			gui:Destroy()
 			gui = nil
@@ -69288,9 +69832,10 @@ function TradeUi.start(ctx)
 			make("UIAspectRatioConstraint", { AspectRatio = 1 }, dot)
 			corner(dot, 999)
 		end
-		label(f, T.itemTitle(Config, it), 11, { Size = UDim2.new(0.94, 0, 0.26, 0), Position = UDim2.new(0.03, 0, 0.64, 0), TextXAlignment = Enum.TextXAlignment.Center, TextScaled = true })
+		-- UI adaptative 2 : texte ajusté BORNÉ (avant : TextScaled sans limite, illisible ou énorme selon la case)
+		UiStyle.fit(Instance, label(f, T.itemTitle(Config, it), 13, { Size = UDim2.new(0.94, 0, 0.26, 0), Position = UDim2.new(0.03, 0, 0.64, 0), TextXAlignment = Enum.TextXAlignment.Center }), 13, 11)
 		if sub then
-			label(f, sub, 10, { Size = UDim2.new(0.94, 0, 0.12, 0), Position = UDim2.new(0.03, 0, 0.88, 0), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = COL.muted, TextScaled = true })
+			UiStyle.fit(Instance, label(f, sub, 12, { Size = UDim2.new(0.94, 0, 0.12, 0), Position = UDim2.new(0.03, 0, 0.88, 0), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = COL.muted }), 12, 10)
 		end
 		return f
 	end
@@ -69299,13 +69844,13 @@ function TradeUi.start(ctx)
 	local okBuild = pcall(function()
 		S.root = make("ScreenGui", { Name = "TradeUi", ResetOnSpawn = false, DisplayOrder = 40, IgnoreGuiInset = false }, ctx.gui.Parent or ctx.gui)
 		-- invitation reçue
-		S.invite = make("Frame", { Name = "Invite", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 70), Size = UDim2.new(0.9, 0, 0, 96), BackgroundColor3 = COL.panel, Visible = false, ZIndex = 50 }, S.root)
-		make("UISizeConstraint", { MaxSize = Vector2.new(420, 96) }, S.invite)
+		S.invite = make("Frame", { Name = "Invite", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 70), Size = UDim2.new(0.9, 0, 0, 100), BackgroundColor3 = COL.panel, Visible = false, ZIndex = 50 }, S.root)
+		make("UISizeConstraint", { MaxSize = Vector2.new(420, 100) }, S.invite)
 		corner(S.invite, 14)
 		make("UIStroke", { Color = COL.pick, Thickness = 2 }, S.invite)
 		S.inviteText = label(S.invite, "", 16, { Size = UDim2.new(1, -20, 0, 40), Position = UDim2.new(0, 10, 0, 6) })
-		S.inviteYes = button(S.invite, "Accepter", COL.ok, { Size = UDim2.new(0.5, -15, 0, 40), Position = UDim2.new(0, 10, 1, -48) })
-		S.inviteNo = button(S.invite, "Refuser", COL.cancel, { Size = UDim2.new(0.5, -15, 0, 40), Position = UDim2.new(0.5, 5, 1, -48) })
+		S.inviteYes = button(S.invite, "Accepter", COL.ok, { Size = UDim2.new(0.5, -15, 0, 44), Position = UDim2.new(0, 10, 1, -50) }) -- UI adaptative 2 : 44 px (était 40)
+		S.inviteNo = button(S.invite, "Refuser", COL.cancel, { Size = UDim2.new(0.5, -15, 0, 44), Position = UDim2.new(0.5, 5, 1, -50) })
 		-- liste des joueurs proches
 		S.picker = make("Frame", { Name = "Picker", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0.9, 0, 0.6, 0), BackgroundColor3 = COL.panel, Visible = false, ZIndex = 50, Active = true }, S.root)
 		make("UISizeConstraint", { MaxSize = Vector2.new(440, 420) }, S.picker)
@@ -69322,9 +69867,12 @@ function TradeUi.start(ctx)
 		corner(S.win, 16)
 		make("UIStroke", { Color = COL.stroke, Thickness = 3 }, S.win)
 		S.title = label(S.win, "Échange", 20, { Size = UDim2.new(1, -24, 0, 30), Position = UDim2.new(0, 12, 0, 6) })
+		-- UI adaptative 2 : titre fixe, CORPS À DÉFILEMENT (les deux offres, la consigne, l'inventaire), boutons fixes en bas ; positions de UiStyle.tradeRects
+		-- (appliquées par fitWindow). Avant : sur téléphone l'inventaire mesurait 0,64 x H - 150 px, soit 4 à 24 px (invisible).
+		S.body = make("ScrollingFrame", { Name = "Corps", BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.new(1, 0, 1, -96), Position = UDim2.new(0, 0, 0, 38), CanvasSize = UDim2.new(0, 0, 1, 0), ScrollBarThickness = 5, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 51, Selectable = false }, S.win)
 		local cols = {}
 		for k = 1, 2 do
-			local col = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(0.5, -18, 0.36, 0), Position = UDim2.new(k == 1 and 0 or 0.5, 12, 0, 40), ZIndex = 51 }, S.win)
+			local col = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(0.5, -18, 0.36, 0), Position = UDim2.new(k == 1 and 0 or 0.5, 12, 0, 40), ZIndex = 51 }, S.body)
 			local head = label(col, k == 1 and "Ton offre" or "Son offre", 15, { Size = UDim2.new(1, 0, 0, 22) })
 			local status = label(col, "", 13, { Size = UDim2.new(1, 0, 0, 18), Position = UDim2.new(0, 0, 1, -18), TextColor3 = COL.muted })
 			local grid = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -44), Position = UDim2.new(0, 0, 0, 24), ZIndex = 51 }, col)
@@ -69332,8 +69880,8 @@ function TradeUi.start(ctx)
 			cols[k] = { frame = col, head = head, status = status, grid = grid }
 		end
 		S.cols = cols
-		UiStyle.fit(Instance, label(S.win, "Ton inventaire : touche un pet ou un œuf pour l'ajouter ou le retirer (" .. T.CONFIG.maxItems .. " au plus).", 13, { Size = UDim2.new(1, -24, 0, 20), Position = UDim2.new(0, 12, 0.36, 46), TextColor3 = COL.muted }), 13, 9) -- polish : une ligne, sans débordement sur téléphone
-		S.inv = make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.new(1, -24, 0.64, -150), Position = UDim2.new(0, 12, 0.36, 68), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 6, ZIndex = 51, Selectable = false }, S.win)
+		S.invHint = UiStyle.fit(Instance, label(S.body, "Ton inventaire : touche un pet ou un œuf pour l'ajouter ou le retirer (" .. T.CONFIG.maxItems .. " au plus).", 13, { Size = UDim2.new(1, -24, 0, 34), Position = UDim2.new(0, 12, 0.36, 46), TextColor3 = COL.muted }), 13, 12) -- UI adaptative 2 : 2 lignes, jamais sous 12 px (avant 9)
+		S.inv = make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.new(1, -24, 0.64, -150), Position = UDim2.new(0, 12, 0.36, 68), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 6, ZIndex = 51, Selectable = false }, S.body)
 		make("UIGridLayout", { CellSize = UDim2.fromOffset(92, 104), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }, S.inv)
 		S.coinsBox = make("TextBox", { Font = FONT, TextSize = 16, Text = "", PlaceholderText = "Pièces (facultatif)", ClearTextOnFocus = false, BackgroundColor3 = COL.card, TextColor3 = COL.text, Size = UDim2.new(0.3, -10, 0, 44), Position = UDim2.new(0, 12, 1, -54), ZIndex = 52, Selectable = true }, S.win)
 		corner(S.coinsBox, 10)
@@ -69345,6 +69893,60 @@ function TradeUi.start(ctx)
 			S.root:Destroy()
 		end)
 		return nil
+	end
+
+	---------------------------------------------------------------- UI adaptative 2 : tailles d'après l'appareil (UiStyle.screenFit / tradeRects)
+	-- Téléphone en paysage : fenêtre d'échange et liste des joueurs <= 70 % x 80 % de la zone de l'interface, contenu qui défile ; ailleurs, tailles d'origine.
+	local function placeR(o, r)
+		o.Position, o.Size = UDim2.fromOffset(r.x, r.y), UDim2.fromOffset(r.w, r.h)
+	end
+	local function fitWindow()
+		pcall(function()
+			local a = S.root.AbsoluteSize
+			if a.X < 50 or a.Y < 50 or type(UiStyle.tradeRects) ~= "function" then
+				return
+			end
+			local cls = UiStyle.deviceClass(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled, UserInputService.GamepadEnabled, a.X, a.Y)
+			local w, h = UiStyle.screenFit("trade", a.X, a.Y, cls)
+			S.win.Size = UDim2.fromOffset(w, h)
+			local pw, ph = UiStyle.screenFit("picker", a.X, a.Y, cls)
+			S.picker.Size = UDim2.fromOffset(pw, ph)
+			S.invite.Size = UDim2.new(cls == "phone" and 0.7 or 0.9, 0, 0, 100)
+			local R = UiStyle.tradeRects(w, h)
+			placeR(S.title, R.title)
+			placeR(S.body, R.body)
+			S.body.CanvasSize = R.canvasH > R.body.h + 0.5 and UDim2.fromOffset(0, R.canvasH) or UDim2.new(0, 0, 1, 0)
+			for k = 1, 2 do
+				placeR(S.cols[k].frame, R.cols[k])
+			end
+			placeR(S.invHint, R.hint)
+			placeR(S.inv, R.inv)
+			placeR(S.coinsBox, R.coins)
+			placeR(S.confirm, R.confirm)
+			placeR(S.cancelBtn, R.cancel)
+		end)
+	end
+	fitWindow()
+	pcall(function()
+		S.root:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitWindow)
+	end)
+	-- Polish (popups empilés) : une invitation reçue pendant qu'une AUTRE fenêtre est ouverte (menu, arène, éclosion) attend sa fermeture au lieu de se poser
+	-- dessus (elle expire côté serveur après Trade.CONFIG.inviteTtl secondes ; le serveur prévient alors par « inviteGone »).
+	local function otherWindowOpen()
+		local ok, res = pcall(function()
+			local pg = ctx.gui.Parent
+			local panel = ctx.gui:FindFirstChild("Panel")
+			if panel and panel:IsA("GuiObject") and panel.Visible then
+				return true
+			end
+			local arena = pg and pg:FindFirstChild("ArenaPanel", true)
+			if arena and arena:IsA("GuiObject") and arena.Visible then
+				return true
+			end
+			local h3 = pg and pg:FindFirstChild("Hatch3D")
+			return h3 ~= nil and h3:IsA("ScreenGui") and h3.Enabled == true
+		end)
+		return ok and res == true
 	end
 
 	---------------------------------------------------------------- envoi de l'offre (regroupé : au plus un envoi toutes les 0,3 s)
@@ -69464,7 +70066,10 @@ function TradeUi.start(ctx)
 	end
 	local function showInvite()
 		local inv = S.invites[#S.invites]
-		S.invite.Visible = inv ~= nil and not S.open
+		S.invite.Visible = inv ~= nil and not S.open and not otherWindowOpen()
+		if S.invite.Visible and S.picker.Visible then
+			S.picker.Visible = false -- une invitation arrive pendant le choix d'un joueur : elle remplace la liste (jamais l'une sur l'autre)
+		end
 		if inv then
 			S.inviteText.Text = tostring(inv.name or "Un joueur") .. " te propose un échange."
 			pcall(function()
@@ -69611,6 +70216,8 @@ function TradeUi.start(ctx)
 			task.wait(0.25)
 			if S.open then
 				pcall(renderConfirm)
+			elseif #S.invites > 0 and not S.invite.Visible and not otherWindowOpen() then
+				pcall(showInvite) -- UI adaptative 2 : l'invitation en attente s'affiche dès que l'autre fenêtre se ferme
 			end
 		end
 	end)
