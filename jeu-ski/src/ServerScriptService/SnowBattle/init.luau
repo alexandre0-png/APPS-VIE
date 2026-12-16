@@ -66,6 +66,7 @@ function Service.init(deps)
 
 	controller = BattleController.new({
 		boards = deps.boards,
+		activity = deps.activity,
 		now = function()
 			return workspace:GetServerTimeNow()
 		end,
@@ -162,53 +163,47 @@ function Service.init(deps)
 		controller:throw(keyOf(player), dir, charge)
 	end)
 
-	-- Zone NoGlide : une boîte englobante INVISIBLE et non solide au-dessus de l'arène, taguée NoGlide (comme VillageKit) ;
-	-- AntiExploit teste « point dans la boîte de la part », donc le tag sur les parts solides ne couvrirait pas un joueur debout.
-	local function tagArena(arenaId: string)
-		local folder = workspace:FindFirstChild("BattleArenas")
-		local arena = folder and folder:FindFirstChild(arenaId)
-		if not arena then
-			return
-		end
+	-- Zone NoGlide : boîte INVISIBLE et non solide calculée depuis la CONFIG de l'arène (points d'apparition, zones) + marge,
+	-- donc indépendante du décor (pas d'attente de l'arène, pas de débordement sur une piste) ; taguée comme VillageKit.
+	local function tagArena(arena)
 		local lo, hi
-		local function extend(part: BasePart)
-			local half = part.Size / 2
-			for _, sx in { -1, 1 } do
-				for _, sy in { -1, 1 } do
-					for _, sz in { -1, 1 } do
-						local p = part.CFrame:PointToWorldSpace(Vector3.new(half.X * sx, half.Y * sy, half.Z * sz))
-						lo = if lo then Vector3.new(math.min(lo.X, p.X), math.min(lo.Y, p.Y), math.min(lo.Z, p.Z)) else p
-						hi = if hi then Vector3.new(math.max(hi.X, p.X), math.max(hi.Y, p.Y), math.max(hi.Z, p.Z)) else p
-					end
-				end
+		local function extend(p)
+			lo = if lo then Vector3.new(math.min(lo.X, p.X), math.min(lo.Y, p.Y), math.min(lo.Z, p.Z)) else Vector3.new(p.X, p.Y, p.Z)
+			hi = if hi then Vector3.new(math.max(hi.X, p.X), math.max(hi.Y, p.Y), math.max(hi.Z, p.Z)) else Vector3.new(p.X, p.Y, p.Z)
+		end
+		for _, p in arena.spawns or {} do
+			extend(p)
+		end
+		for _, list in arena.teamSpawns or {} do
+			for _, p in list do
+				extend(p)
 			end
 		end
-		for _, d in arena:GetDescendants() do
-			if d:IsA("BasePart") and not CollectionService:HasTag(d, Limits.NoGlideTag) then
-				extend(d)
-			end
-		end
-		if arena:IsA("BasePart") then
-			extend(arena)
+		for _, z in arena.zones or {} do
+			local r = z.radius or battleCfg.Zones.DefaultRadius
+			extend({ X = z.pos.X - r, Y = z.pos.Y, Z = z.pos.Z - r })
+			extend({ X = z.pos.X + r, Y = z.pos.Y, Z = z.pos.Z + r })
 		end
 		if not lo or not hi then
 			return
 		end
+		local margin = battleCfg.NoGlideMargin
+		local folder = workspace:FindFirstChild("BattleArenas") or workspace
 		local box = Instance.new("Part")
-		box.Name = "NoGlideBox"
+		box.Name = "NoGlideBox_" .. arena.id
 		box.Anchored = true
 		box.CanCollide = false
 		box.CanQuery = false
 		box.CanTouch = false
 		box.Transparency = 1
-		local height = (hi.Y - lo.Y) + Competitions.Battle.NoGlideHeadroom
-		box.Size = Vector3.new(hi.X - lo.X, height, hi.Z - lo.Z)
-		box.CFrame = CFrame.new((lo.X + hi.X) / 2, lo.Y + height / 2, (lo.Z + hi.Z) / 2)
-		box.Parent = arena
+		local height = (hi.Y - lo.Y) + battleCfg.NoGlideHeadroom + 10
+		box.Size = Vector3.new(hi.X - lo.X + 2 * margin, height, hi.Z - lo.Z + 2 * margin)
+		box.CFrame = CFrame.new((lo.X + hi.X) / 2, lo.Y - 10 + height / 2, (lo.Z + hi.Z) / 2)
+		box.Parent = folder
 		CollectionService:AddTag(box, Limits.NoGlideTag)
 	end
 	for _, a in battleCfg.Arenas do
-		tagArena(a.id)
+		tagArena(a)
 	end
 
 	RunService.Heartbeat:Connect(function()

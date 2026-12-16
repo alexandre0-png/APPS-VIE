@@ -202,22 +202,31 @@ end
 ----------------------------------------------------------------------------------------------------
 
 -- Téléportation légitime (réapparition après chute) : la prochaine mesure repart de cette position sans segment.
--- reason : motif d'une correction AntiExploit ("speed" | "upward" | "teleport") = infraction comptée ; "server" = légitime.
+-- reason : motif d'une correction AntiExploit ("speed" | "upward" | "teleport") = infraction COMPTÉE (jamais de DQ immédiate :
+-- elle passe par le compteur) ; "server"/nil = légitime. Un incident déjà compté par un échantillon dans les
+-- `IncidentDedupSeconds` n'est pas compté une seconde fois. Retour : événements (ex. `dq`) pour notification en direct.
 function RaceCore:reposition(key: string, pos, t: number, reason: string?)
+	local events = {}
 	local r = self.runners[key]
 	if r then
 		if reason == "speed" or reason == "upward" or reason == "teleport" then
-			r.implausible += 1
-			if reason == "teleport" or r.implausible > self.cfg.MaxImplausibleSamples then
-				disqualify(r, "implausible_movement", {})
+			local dup = r.sampleIncidentT and math.abs(t - r.sampleIncidentT) < self.cfg.IncidentDedupSeconds
+			if not dup and (r.status == "waiting" or r.status == "running") then
+				r.implausible += 1
+				if r.implausible > self.cfg.MaxImplausibleSamples then
+					disqualify(r, "implausible_movement", events)
+				end
 			end
 		end
 		r.lastPos = pos
 		r.lastT = t
+		r.prevPos, r.prevT = pos, t
+		r.suspectRef = false
 		if r.status == "waiting" then
 			r.originPos = pos -- nouvelle ligne de départ : le faux départ se mesure depuis ici
 		end
 	end
+	return events
 end
 
 local function gateCrossed(self, g, a, b): boolean
@@ -367,6 +376,7 @@ function RaceCore:sample(key: string, pos, t: number)
 	r.lastPos, r.lastT = pos, t
 	if not prevPos then
 		r.originPos = pos
+		r.prevPos, r.prevT = pos, t
 		return events
 	end
 
@@ -396,15 +406,30 @@ function RaceCore:sample(key: string, pos, t: number)
 		if r.gaps > self.cfg.MaxGapsAllowed then
 			disqualify(r, "too_many_gaps", events)
 		end
+		r.suspectRef = false
+		r.prevPos, r.prevT = pos, t
 		table.insert(events, { type = "ignored", key = key, reason = "gap" })
 		return events
 	end
 
 	-- Vraisemblance du déplacement (mêmes seuils que l'anti-triche de mouvement).
 	local verdict = self.plaus.check({ pos = prevPos, t = prevT }, { pos = pos, t = t }, self.limits, self.glideMax)
+	local lastPos, lastT = r.prevPos, r.prevT -- dernier échantillon reçu (≠ référence quand elle est figée)
+	r.prevPos, r.prevT = pos, t
 	if verdict ~= "ok" then
+		-- Récupération d'un gel réseau : la référence est figée depuis un moment, mais le mouvement entre deux échantillons
+		-- consécutifs est plausible (la position a « rattrapé » d'un coup puis évolue normalement) : on repart de la position
+		-- actuelle, sans créditer le segment ni compter une nouvelle infraction.
+		if r.suspectRef and lastPos and self.plaus.check({ pos = lastPos, t = lastT }, { pos = pos, t = t }, self.limits, self.glideMax) == "ok" then
+			r.lastPos, r.lastT = pos, t
+			r.suspectRef = false
+			table.insert(events, { type = "ignored", key = key, reason = "lag_recovery" })
+			return events
+		end
 		-- La référence NE avance PAS : un saut ne devient jamais la nouvelle base d'un mouvement « valide ».
 		r.lastPos, r.lastT = prevPos, prevT
+		r.suspectRef = true
+		r.sampleIncidentT = t
 		r.implausible += 1
 		table.insert(events, { type = "ignored", key = key, reason = verdict })
 		if verdict == "teleport" or r.implausible > self.cfg.MaxImplausibleSamples then
@@ -412,6 +437,7 @@ function RaceCore:sample(key: string, pos, t: number)
 		end
 		return events
 	end
+	r.suspectRef = false
 
 	if #self.gates > 0 then
 		processGates(self, r, segA, pos, events)

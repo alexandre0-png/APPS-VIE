@@ -626,4 +626,45 @@ H.test("bonus de progression : jamais appliqué aux classements, records ni requ
 	end
 end)
 
+H.test("exclusion mutuelle course / bataille / freestyle : une seule activité à la fois, libérée à la sortie", function()
+	local Activity = require("../src/ServerScriptService/Competitions/Activity")
+	local act = Activity.new()
+	local w = world()
+	w.deps.activity = act
+	w.c = RaceController.new(w.deps)
+	H.ok(w.c:join("1", "fixture", "classic"))
+	H.eq(act:current("1"), "race")
+	-- la bataille refuse un joueur déjà en course
+	local bw = battleWorld()
+	bw.deps.activity = act
+	bw.c = BattleController.new(bw.deps)
+	local ok, err = bw.c:join("1", "ffa")
+	H.ok(not ok)
+	H.eq(err, "already_in_battle")
+	-- une bataille en file bloque la course
+	bw.t += 2
+	H.ok(bw.c:join("2", "ffa"))
+	w.t += 2
+	local ok2, err2 = w.c:join("2", "fixture", "classic")
+	H.ok(not ok2)
+	H.eq(err2, "already_in_race")
+	-- libération : quitter la course libère le joueur
+	H.ok(w.c:leave("1"))
+	H.eq(act:current("1"), nil)
+	w.t += 2
+	H.ok(bw.c:leave("2"))
+	H.eq(act:current("2"), nil)
+	bw.t += 2
+	H.ok(bw.c:join("1", "ffa"), "joueur libre : bataille acceptée")
+	H.eq(act:current("1"), "battle")
+	-- idempotence et exclusivité du registre
+	H.ok(act:claim("9", "race"))
+	H.ok(act:claim("9", "race"))
+	local c3, cur = act:claim("9", "battle")
+	H.ok(not c3)
+	H.eq(cur, "race")
+	act:release("9", "battle")
+	H.eq(act:current("9"), "race", "on ne libère que sa propre activité")
+end)
+
 H.finish("controllers")

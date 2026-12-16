@@ -115,7 +115,7 @@ function Controller:join(key: string, trackId: any, mode: any)
 	if not allowAction(self, key, "join", now) then
 		return false, E.Cooldown
 	end
-	if self.byPlayer[key] then
+	if self.byPlayer[key] or (self.d.activity and self.d.activity:current(key) ~= nil) then
 		return false, E.Busy
 	end
 	if not self.d.cfg.ModeRules[mode] then
@@ -157,6 +157,9 @@ function Controller:join(key: string, trackId: any, mode: any)
 		return false, if err == "full" then E.Full else E.RaceNotOpen
 	end
 	self.byPlayer[key] = race.id
+	if self.d.activity then
+		self.d.activity:claim(key, "race")
+	end
 	self.d.send(key, "RaceState", { phase = "lobby", raceId = race.id, trackId = trackId, mode = mode, startsAt = race.createdAt + self.d.cfg.LobbySeconds })
 	if race.solo then
 		self:startRace(race, now)
@@ -206,6 +209,9 @@ local function dropRace(self, race)
 	for _, key in race.core.order do
 		if self.byPlayer[key] == race.id then
 			self.byPlayer[key] = nil
+			if self.d.activity then
+				self.d.activity:release(key, "race")
+			end
 		end
 	end
 	self.races[race.id] = nil
@@ -223,6 +229,9 @@ function Controller:leave(key: string)
 	end
 	local race = self.races[raceId]
 	self.byPlayer[key] = nil
+	if self.d.activity then
+		self.d.activity:release(key, "race")
+	end
 	if race then
 		race.core:removeRunner(key)
 		if race.core.phase == "lobby" and race.core:runnerCount() == 0 then
@@ -271,12 +280,13 @@ local function finalize(self, race, now: number)
 	for _, e in results do
 		if e.status == "finished" then
 			local result
-			d.recordsUpdate(e.key, function(book)
+			-- Une erreur de sauvegarde ou de classement ne doit jamais faire perdre la course aux autres : tout est isolé.
+			pcall(d.recordsUpdate, e.key, function(book)
 				result = M.Records.submit(book, race.trackId, race.mode, e.time, now, d.cfg.MaxRaceSeconds)
 			end)
 			if result and result.accepted then
 				flags[e.key] = result
-				self.registry.submit(race.trackId, race.mode, e.key, e.time, now)
+				pcall(self.registry.submit, race.trackId, race.mode, e.key, e.time, now)
 				if d.boards then
 					pcall(d.boards.submitRaceTime, d.boards, race.trackId, race.mode, e.key, e.time, now)
 				end
@@ -394,7 +404,11 @@ end
 function Controller:reposition(key: string, pos, now: number, reason: string?)
 	local race = self.byPlayer[key] and self.races[self.byPlayer[key]]
 	if race then
-		race.core:reposition(key, pos, now, reason)
+		for _, ev in race.core:reposition(key, pos, now, reason) do
+			if FORWARD[ev.type] then
+				self.d.send(key, "RaceState", { phase = "event", raceId = race.id, event = ev }) -- ex. disqualification en direct
+			end
+		end
 	end
 end
 

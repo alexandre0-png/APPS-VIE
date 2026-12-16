@@ -116,6 +116,9 @@ local function release(self, c)
 		end
 		if self.byPlayer[k] == c.id then
 			self.byPlayer[k] = nil
+			if self.d.activity then
+				self.d.activity:release(k, "freestyle")
+			end
 		end
 	end
 	self.contests[c.id] = nil
@@ -133,7 +136,7 @@ function Controller:join(key: any)
 	if not allow(self, key, "join", now) then
 		return false, E.Cooldown
 	end
-	if self.byPlayer[key] then
+	if self.byPlayer[key] or (self.d.activity and self.d.activity:current(key) ~= nil) then
 		return false, E.Busy
 	end
 	local zone = self.d.cfg.Zones[1]
@@ -160,6 +163,9 @@ function Controller:join(key: any)
 		return false, if err == "full" then E.Full else E.NotOpen
 	end
 	self.byPlayer[key] = c.id
+	if self.d.activity then
+		self.d.activity:claim(key, "freestyle")
+	end
 	local player = self.d.playerOf(key)
 	if player then
 		-- Glisse ne verse rien pendant un concours : le résumé de chaque manche arrive ici.
@@ -178,6 +184,9 @@ function Controller:leave(key: string)
 	end
 	local c = self.contests[id]
 	self.byPlayer[key] = nil
+	if self.d.activity then
+		self.d.activity:release(key, "freestyle")
+	end
 	local player = self.d.playerOf(key)
 	if player then
 		self.d.api.setContestHandler(player, nil)

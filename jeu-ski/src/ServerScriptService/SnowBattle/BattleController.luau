@@ -5,7 +5,7 @@
 --   modules = { BattleCore, ProjectilePool, Ballistics, ZoneControl, Matchmaker, Geometry, BattleRewards, RewardBridge },
 --   positionOf(key) -> position serveur | nil, levelOf(key) -> number, discipline(key) -> string?,
 --   send(key, remoteName, payload), playerOf(key), raycast(a, b) -> point | nil,
---   respawn(key, pos), setInMatch(key, bool) (attribut de personnage InMatch pour AntiExploit), progression = { reportPlan } }
+--   activity? = Competitions/Activity (exclusion mutuelle course/bataille/freestyle), respawn(key, pos), setInMatch(key, bool) (attribut de personnage InMatch pour AntiExploit), progression = { reportPlan } }
 
 local Controller = {}
 Controller.__index = Controller
@@ -70,7 +70,7 @@ function Controller:join(key: any, mode: any)
 	if not allow(self, key, "join", now) then
 		return false, E.Cooldown
 	end
-	if self.byPlayer[key] then
+	if self.byPlayer[key] or (self.d.activity and self.d.activity:current(key) ~= nil) then
 		return false, E.Busy
 	end
 	if not arenaFor(self, mode, 0) then
@@ -83,8 +83,17 @@ function Controller:join(key: any, mode: any)
 	end
 	table.insert(q, { key = key, level = self.d.levelOf(key), queuedAt = now })
 	self.byPlayer[key] = "queue:" .. mode
+	if self.d.activity then
+		self.d.activity:claim(key, "battle")
+	end
 	self.d.send(key, "BattleState", { phase = "queued", mode = mode })
 	return true
+end
+
+local function releaseActivity(self, key: string)
+	if self.d.activity then
+		self.d.activity:release(key, "battle")
+	end
 end
 
 local function setInMatch(self, key: string, value: boolean)
@@ -98,6 +107,7 @@ local function dropMatch(self, m)
 		if self.byPlayer[k] == m.id then
 			self.byPlayer[k] = nil
 			setInMatch(self, k, false)
+			releaseActivity(self, k)
 		end
 	end
 	self.matches[m.id] = nil
@@ -109,6 +119,7 @@ function Controller:leave(key: string)
 		return false, Controller.Errors.NotInBattle
 	end
 	self.byPlayer[key] = nil
+	releaseActivity(self, key)
 	local mode = string.match(where, "^queue:(.+)$")
 	if mode then
 		local q = self.queues[mode] or {}
@@ -233,6 +244,7 @@ local function formGroups(self, mode: string, now: number)
 			for _, k in group do
 				self.byPlayer[k] = nil
 				setInMatch(self, k, false)
+				releaseActivity(self, k)
 			end
 		end
 	end

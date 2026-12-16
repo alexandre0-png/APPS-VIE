@@ -20,6 +20,7 @@ local FreestyleContestCore = require(script.FreestyleContestCore)
 local GlobalBoards = require(script.GlobalBoards)
 local OrderedStoreAdapter = require(script.OrderedStoreAdapter)
 local Teleport = require(script.Teleport)
+local Activity = require(script.Activity)
 local Geometry = require(script.Geometry)
 local TrackValidator = require(script.TrackValidator)
 local TrackRaceAdapter = require(script.TrackRaceAdapter)
@@ -31,6 +32,8 @@ local Plausibility = require(ServerScriptService.AntiExploit.Plausibility)
 
 local RaceService = {}
 
+-- Registre d'activité partagé avec SnowBattle (exclusion mutuelle course / bataille / freestyle).
+local activity = Activity.new()
 local controller
 local freestyle
 local boards
@@ -88,6 +91,7 @@ function RaceService.init(deps)
 	boards = GlobalBoards.new({ adapter = OrderedStoreAdapter.new(), wait = task.wait })
 	controller = RaceController.new({
 		boards = boards,
+		activity = activity,
 		now = function()
 			return workspace:GetServerTimeNow()
 		end,
@@ -182,6 +186,7 @@ function RaceService.init(deps)
 	end
 	if freestyleApi then
 		freestyle = FreestyleController.new({
+			activity = activity,
 			now = function()
 				return workspace:GetServerTimeNow()
 			end,
@@ -248,7 +253,9 @@ function RaceService.init(deps)
 	local antiExploit = deps.antiExploit
 	if antiExploit and antiExploit.Repositioned then
 		antiExploit.Repositioned:Connect(function(player: Player, cframe: CFrame, reason: string)
-			if controller then
+			-- « server » n'est PAS accepté ici : une téléportation légitime passe par la ligne de départ du contrôleur ou par
+			-- RaceService.reposition (retour au départ Glisse) ; sinon un autre service déplacerait gratuitement la référence.
+			if controller and reason ~= "server" then
 				controller:reposition(keyOf(player), cframe.Position, workspace:GetServerTimeNow(), reason)
 			end
 		end)
@@ -296,6 +303,11 @@ function RaceService.reposition(player: Player, pos: Vector3)
 	if controller then
 		controller:reposition(keyOf(player), pos, workspace:GetServerTimeNow(), "server")
 	end
+end
+
+-- Registre d'activité (exclusion mutuelle) pour les autres services de compétition.
+function RaceService.activity()
+	return activity
 end
 
 function RaceService.stats()

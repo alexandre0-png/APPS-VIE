@@ -992,7 +992,7 @@ end)
 -- Lag réseau réaliste : la position serveur d'un personnage possédé par le client se fige pendant le décrochage puis
 -- rattrape d'un coup. Avec la référence figée, chaque échantillon suivant est mesuré depuis l'ancienne position : la
 -- vitesse apparente reste au-dessus du seuil pendant plusieurs échantillons (5 Hz) -> 3 anomalies -> DQ.
-H.known("Compétitions (claude/ski-competitions)", "T2 RaceCore : coureur honnête à 100 studs/s figé 0,6 s par un lag puis rattrapage : ni DQ ni bloqué", function()
+H.test("T2 RaceCore : coureur honnête à 100 studs/s figé 0,6 s par un lag puis rattrapage : ni DQ ni bloqué", function()
 	local race = coreRun("classic", { "a", "b" })
 	local r = race.runners["a"]
 	local _, t = F.drive(race, "a", 0, 200, 100, race.goAt, 0.2)
@@ -1036,7 +1036,7 @@ H.test("T2 reposition(reason) : « server » neutre, correction comptée, « tel
 	H.eq(#F.find(evs, "gate_passed"), 0, "le pic ne valide aucune porte")
 	H.eq(r.nextGate, 1)
 	race:reposition("a", F.posAt(60), t + 0.3, "speed")
-	H.eq(r.implausible, 2, "échantillon + recalage")
+	H.eq(r.implausible, 1, "échantillon + recalage = un seul incident (déduplication)")
 	H.eq(r.status, "running")
 	F.drive(race, "a", 60, 900, 40, t + 0.4, 0.2)
 	H.eq(r.status, "finished")
@@ -1051,10 +1051,11 @@ H.test("T2 reposition(reason) : « server » neutre, correction comptée, « tel
 	H.eq(r2.gatesPassed, 0)
 	H.eq(r2.gatesMissed, 4)
 	H.eq(r2.penalty, 4 * F.cfg.MissedGatePenalty)
-	-- « teleport » : DQ immédiate ; « upward » x3 : DQ
+	-- « teleport » AntiExploit : compté (pas de DQ immédiate) ; « upward » x3 : DQ
 	local race3 = coreRun("classic", { "a", "b" })
 	race3:reposition("a", F.posAt(0), race3.goAt, "teleport")
-	H.eq(race3:runner("a").status, "dq")
+	H.ok(race3:runner("a").status ~= "dq", "pas de DQ immédiate")
+	H.eq(race3:runner("a").implausible, 1)
 	for _ = 1, 3 do
 		race3:reposition("b", F.posAt(0), race3.goAt, "upward")
 	end
@@ -1072,7 +1073,7 @@ H.test("T2 reposition(reason) : « server » neutre, correction comptée, « tel
 	w.c:reposition("1", F.posAt(0), w.t, "teleport")
 	w.c:reposition("2", F.posAt(0), w.t, "server")
 	w.c:reposition("inconnu", F.posAt(0), w.t, "teleport")
-	H.eq(w.c:raceOf("1").core:runner("1").status, "dq")
+	H.eq(w.c:raceOf("1").core:runner("1").implausible, 1)
 	H.eq(w.c:raceOf("2").core:runner("2").implausible, 0)
 end)
 
