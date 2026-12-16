@@ -615,15 +615,20 @@ H.test("F6 figures faites pendant le lobby non comptées dans la manche 1 (sessi
 	H.eq(r1.score, 0, string.format("score manche 1 du joueur 1 (sessions coupées au départ : %d)", endedAtStart))
 end)
 
-H.test("F7 Config livrée : Competitions.Freestyle.Zones vide -> FreestyleJoin répond no_zone (concours inaccessibles en jeu)", function()
+H.test("F7 zones de concours : Config/Competitions vide (no_zone) mais Competitions/init branche Config/FreestyleZones ; join accepté avec ces zones", function()
 	local ch = chain()
 	local deps = fsWorld(ch).deps
 	deps.cfg = FC
 	local c = FsController.new(deps)
 	local ok, err = c:join("1")
 	H.ok(not ok)
-	H.eq(err, FsController.Errors.NoZone)
-	H.eq(#FC.Zones, 0, "si une zone est livrée, remplacer ce test par un concours de bout en bout")
+	H.eq(err, FsController.Errors.NoZone, "Config brute sans zone")
+	local src = fs.readFile(ROOT .. "/ServerScriptService/Competitions/init.luau")
+	H.ok(string.find(src, "freestyleCfg.Zones = FreestyleZones", 1, true), "init.luau branche Config/FreestyleZones (concours de bout en bout : tests/qa_tour3.luau C2, C5)")
+	local Zones = require("../src/ReplicatedStorage/Config/FreestyleZones")
+	deps.cfg = table.clone(FC)
+	deps.cfg.Zones = Zones
+	H.ok(FsController.new(deps):join("1"), "join accepté avec les zones livrées")
 end)
 
 ----------------------------------------------------------------------------------------------------
