@@ -130,3 +130,15 @@ Réellement lancés (lupa ; stylua, selene, rojo, Lune non exécutés dans cette
 - `python3 roblox/tools/run_tests.py` (355 s) : 6586 réussis, 0 échoué (dont `tests/retour_studio.luau` via `run_retour_studio.py` : 37 assertions, 0 échec).
 - L'étiquette « Blender N/M » n'existe plus, ni en ligne ni en Studio (remplace la remarque de la passe DebugLog ci-dessus).
 - stylua, selene, rojo, Lune : non exécutés. Rien n'a été lancé dans Roblox Studio (voir `A_FAIRE_UTILISATEUR.md` §0novodecies).
+
+## Passe « économie et finalité » (2026-12-16)
+
+Réellement lancés :
+- `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : « Aucun problème détecté » (135 fichiers, 532 chemins require ; avertissements de locaux inutilisés antérieurs : dexTop, padCFrame), tests de logique inclus et réussis.
+- `python3 roblox/tests/run_economie_fin.py` : 28 réussis, 0 échec ; murs par graine x2,8 à x3,5.
+- `python3 roblox/tools/sim_economy.py jeu` et `fin 25 5` (avant sur le tag `backup/jeu3-eco-2026-12-14`, puis après) : chiffres dans `audit/ECONOMIE_FINALITE.md`.
+- `rojo build` de `default`, `game` et `hub.project.json` : OK.
+- `stylua --check` sur les 6 fichiers touchés : des écarts, mais ils existaient déjà avant la passe (fichiers jamais formatés) ; non reformatés.
+- `selene` : non exécutable (dump de l'API Roblox non téléchargeable).
+- `lune run tests/economie_fin.luau` : ne produit aucune sortie (le test attend l'environnement `script`/`require` fourni par le runner lupa). Ce n'est donc pas une validation : le runner lupa fait foi.
+- Non fait : playtest Studio (œuf Rare puis Épique offert, Grand Index, Blason).

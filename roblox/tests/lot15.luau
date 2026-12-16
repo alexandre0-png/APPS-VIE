@@ -398,9 +398,9 @@ return function(env)
 
 	---------------------------------------------------------------- PNJ : offres, valeurs, accept / expiration / rejeu
 	suite("Lot 15 : PNJ, valeurs d'échange exactes, offres uniques, expiration, rejeu, propriétaire")
-	check("Premisse : prix des œufs 45 / 3 500 / 20 000 / 100 000 / 5 500 000 pour r1..r5 (début de partie ralenti le 2026-12-13 : Config.EARLY_ECONOMY ; Légendaire 5,5 M : lot Mythique)", Config.EGG_PRICE[1] == 45 and Config.EGG_PRICE[2] == 3500 and Config.EGG_PRICE[3] == 20000 and Config.EGG_PRICE[4] == 100000 and Config.EGG_PRICE[5] == 5500000)
-	check("Œuf contre pièces = prix x 0,8 : 36 / 2 800 / 16 000 / 80 000 / 4 400 000", Npc.buyPrice(Config, 1) == 36 and Npc.buyPrice(Config, 2) == 2800 and Npc.buyPrice(Config, 3) == 16000 and Npc.buyPrice(Config, 4) == 80000 and Npc.buyPrice(Config, 5) == 4400000)
-	check("Espèce manquante : complément = prix x 0,2 : 9 / 700 / 4 000 / 20 000 / 1 100 000", Npc.speciesFee(Config, 1) == 9 and Npc.speciesFee(Config, 2) == 700 and Npc.speciesFee(Config, 3) == 4000 and Npc.speciesFee(Config, 4) == 20000 and Npc.speciesFee(Config, 5) == 1100000)
+	check("Premisse : prix des œufs 45 / 1 000 / 4 000 / 25 000 / 2 500 000 pour r1..r5 (économie et finalité, 2026-12-14 : courbe du propriétaire, audit/ECONOMIE_FINALITE.md)", Config.EGG_PRICE[1] == 45 and Config.EGG_PRICE[2] == 1000 and Config.EGG_PRICE[3] == 4000 and Config.EGG_PRICE[4] == 25000 and Config.EGG_PRICE[5] == 2500000)
+	check("Œuf contre pièces = prix x 0,8 : 36 / 800 / 3 200 / 20 000 / 2 000 000", Npc.buyPrice(Config, 1) == 36 and Npc.buyPrice(Config, 2) == 800 and Npc.buyPrice(Config, 3) == 3200 and Npc.buyPrice(Config, 4) == 20000 and Npc.buyPrice(Config, 5) == 2000000)
+	check("Espèce manquante : complément = prix x 0,2 : 9 / 200 / 800 / 5 000 / 500 000", Npc.speciesFee(Config, 1) == 9 and Npc.speciesFee(Config, 2) == 200 and Npc.speciesFee(Config, 3) == 800 and Npc.speciesFee(Config, 4) == 5000 and Npc.speciesFee(Config, 5) == 500000)
 	local PANDA, CHAT, LION = petIdx(Config, "Panda"), petIdx(Config, "Chat"), petIdx(Config, "Lion")
 	local function invWith(list, seen, coins)
 		local inv = emptyInv(coins)

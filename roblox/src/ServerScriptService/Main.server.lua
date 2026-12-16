@@ -542,13 +542,13 @@ end
 
 local function updateSign(s)
 	local r = Config.rankFor(s.data.story.ch)
-	s.plot.nameLabel.Text = "🏠 Base de " .. s.player.DisplayName .. " · " .. r.emoji .. " " .. r.name
+	s.plot.nameLabel.Text = "🏠 Base de " .. s.player.DisplayName .. " · " .. r.emoji .. " " .. r.name .. Config.crestText(s.data.up.crest) -- Blason du Nid (prestige, 2026-12-14)
 end
 
 ---------------------------------------------------------------- Statistiques de succès (l'énigme du jour est dans HenQuest)
 local function statValues(s)
 	local d = s.data
-	return { hatched = d.hatched, stolen = d.stolen, species = s.species, rb = d.rb, puzzles = d.puzzle.solved, tower = d.battle.best, fragments = d.puzzle.fragments }
+	return { hatched = d.hatched, stolen = d.stolen, species = s.species, rb = d.rb, puzzles = d.puzzle.solved, tower = d.battle.best, fragments = d.puzzle.fragments, index = Config.indexCount(d.dex) } -- index : Grand Index (finalité, 2026-12-14), compté sur le dex du SERVEUR
 end
 
 ---------------------------------------------------------------- Synchronisation client
@@ -3146,7 +3146,8 @@ local function giveWelcome(player, s)
 		local i = freeSlot(s)
 		if i then
 			s.data.wg = true
-			s.data.slots[i] = { k = "e", t = 1, ends = os.time() + Config.FIRST_EGG_SECONDS, shield = os.time() + shieldTime(s), og = "g", rv = true }
+			s.data.fe = s.data.fe == 0 and 1 or s.data.fe -- œuf « premier pic » en attente (profil neuf seulement : Config.FIRST_EPIC)
+			s.data.slots[i] = { k = "e", t = Config.WELCOME.eggTier or 1, ends = os.time() + Config.FIRST_EGG_SECONDS, shield = os.time() + shieldTime(s), og = "g", rv = true } -- 2026-12-14 : œuf RARE
 			refreshPad(s, i)
 			s.welcome = "offered"
 			notify(player, "🎁 Un œuf de bienvenue t'attend dans ta base : il est gratuit, et il est à toi !", "event")
@@ -3156,6 +3157,28 @@ local function giveWelcome(player, s)
 		task.wait(1.5) -- base pleine : on réessaie
 	end
 	s.welcome = "none"
+end
+
+-- Œuf « premier pic » (2026-12-14, Config.FIRST_EPIC) : un œuf Épique, une seule fois par profil. Champ fe : 0 = jamais (anciens profils), 1 = en attente
+-- (posé quand l'œuf de bienvenue est donné : profil NEUF), 2 = traité (posé AVANT le don : jamais deux fois, même en cas d'erreur ; reprise à la session
+-- suivante si le joueur part avant). Jamais pendant le tutoriel, au plus tôt à atPlayed secondes de jeu cumulé. Profil déjà avancé (pet Épique ou mieux,
+-- ou trop d'éclosions) : rien, champ posé. Rangé par Lot7.L16.storeEgg (base, sinon sac, sinon coffre de débordement : jamais perdu). Tout est décidé ici, côté serveur.
+function K8.firstEpic(player, s)
+	local FE = Config.FIRST_EPIC
+	while player.Parent and sessions[player] == s and s.data.fe == 1 and (K8.introBusy(s) or s.data.played < FE.atPlayed) do
+		task.wait(2)
+	end
+	if not (player.Parent and sessions[player] == s) or s.data.fe ~= 1 then
+		return
+	end
+	local d = s.data
+	d.fe = 2
+	if Config.dexTopTier(d.dex) >= FE.tier or d.hatched >= FE.maxHatched then
+		return
+	end
+	local where, i = Lot7.L16.storeEgg(s, FE.tier, "g")
+	notify(player, "🎁 Cadeau : un œuf " .. Config.TIERS[FE.tier].name .. " ! " .. Lot7.L16.whereText(where, i) .. ".", "event")
+	sync(s)
 end
 
 ---------------------------------------------------------------- Actions du client
@@ -3400,6 +3423,8 @@ function actions.buyUp(s, key)
 	d.up[key] = l + 1
 	if key == "slots" then
 		refreshAllPads(s)
+	elseif key == "crest" then
+		updateSign(s) -- Blason du Nid : prestige affiché sur le panneau, aucun effet de jeu
 	end
 	sync(s)
 end
@@ -3554,9 +3579,11 @@ function actions.rebirth(s)
 	-- ils survivent. Les formes 2 (slot.f) partent avec les pets posés (slots), comme l'XP des pets.
 	local fresh = Data.default()
 	dropCarry(s)
+	local crest = d.up.crest -- Blason du Nid (prestige acheté, sans effet de jeu) : survit à la renaissance
 	for _, k in ipairs({ "coins", "up", "slots", "equip", "pendingAway", "last" }) do
 		d[k] = fresh[k]
 	end
+	d.up.crest = crest
 	d.rb = d.rb + 1
 	refreshAllPads(s)
 	rebuildFollowers(s)
@@ -7347,6 +7374,7 @@ local function onJoin(player)
 	end)
 	task.delay(Config.WELCOME.delay, function()
 		giveWelcome(player, s) -- œuf de bienvenue (une fois par profil, 20 s après l'arrivée)
+		K8.firstEpic(player, s) -- œuf « premier pic » (Config.FIRST_EPIC), après l'œuf de bienvenue
 	end)
 	player:SetAttribute("PlotCF", plot.cf) -- position de la base : sert aux caméras des cinématiques (réplication sûre)
 	player.RespawnLocation = plot.spawn

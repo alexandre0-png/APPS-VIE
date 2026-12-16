@@ -1,3 +1,10 @@
+## 0vicies. Économie et finalité (2026-12-16) : rien n'a été vu dans Studio
+- [ ] **Début de partie, compte neuf** (Studio, Test > Serveur local, ou données effacées) : après le tutoriel, un œuf **Rare** offert arrive (base, sinon sac). Vers 4 min 30 de jeu (5-7 min au total), notification « 🎁 Cadeau : un œuf Épique ! » et œuf Épique rangé. Il ne doit arriver ni pendant le tutoriel ni une 2e fois (quitter et revenir : rien de plus). Un ancien profil ne le reçoit pas.
+- [ ] **Ressenti** : Peu commun en 2-3 min, 2e Épique vers 20 min, Légendaire vers 1 h. Dis-moi si c'est trop rapide ou trop lent (les prix sont dans `Config.EGG_PRICE`).
+- [ ] **Grand Index** : onglet collection, la note affiche « Grand Index X/88 » ; succès « Grand Index » réclamable à 34 espèces.
+- [ ] **Blason du Nid** (fin de partie, coûte 1 000 milliards) : à tester avec un profil riche en Studio. Le panneau de la base affiche « · Blason N » et le blason reste après une renaissance.
+- [ ] **Décision** : un Mythique plus rapide que ~7 h obligerait à baisser aussi les prix Robux (règle pièces contre Robux). À décider si tu le veux.
+
 ## Publication privée du 12 déc. (faite par l'agent via Open Cloud)
 - Hub (115261336085924) version 65 et partie (87012762353093) version 53, publiées sur l'expérience 10776613087, qui reste `PRIVATE` (vérifié après publication). Construit avec `rojo build` (`hub.project.json`, `game.project.json`), commit `5f20ec8` de `main` + correctif du hub.
 - Les envois de `build/*.rbxlx` par l'API donnent une erreur 500 : publier des `.rbxl` rojo avec `Content-Type: application/octet-stream` (procédure `obsidian-studio/Studio/Procedure-publication.md`).

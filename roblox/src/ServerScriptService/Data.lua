@@ -226,6 +226,7 @@ function Data.default()
 		hf = HatchFloor.START, -- éclosion 3D : plancher d'animation (rareté à partir de laquelle la scène 3D complète est jouée ; Rare puis Épique), sans changement de version
 		heist = { cd = {}, day = 0, cl = 0 }, -- mission vol/gardiens : fin des délais de vol par territoire (os.time), jour UTC et nombre d'œufs Légendaire du Château (Heist.sanitize), sans changement de version
 		wg = false, -- mission Monde : œuf de bienvenue déjà donné (sans changement de version)
+		fe = 0, -- 2026-12-14 : œuf « premier pic » (Config.FIRST_EPIC) : 0 jamais (ancien profil), 1 en attente, 2 traité (sans changement de version : absent = 0)
 		sec = {}, -- mission Monde : modules de sécurité possédés { alarm = true, ... } (Security.sanitize), sans changement de version
 		prot = { lv = {}, wear = {}, rb = {}, day = 0, rn = 0 }, -- lot 22 : protections achetables (niveaux, charges, niveaux payés en Robux, achats Robux du jour) (Defense.sanitize), sans changement de version
 		baseScore = 0, -- progression de la base
@@ -512,6 +513,7 @@ local function merge(saved)
 	d.hf = HatchFloor.sanitize(saved.hf) -- éclosion 3D : champ facultatif (absent ou invalide = Rare), idempotent
 	d.heist = Heist.sanitize(Config, saved.heist, os.time()) -- mission vol/gardiens : champ facultatif (absent = aucun délai en cours)
 	d.wg = saved.wg == true
+	d.fe = (saved.fe == 1 or saved.fe == 2) and saved.fe or 0
 	d.sec = Security.sanitize(Config, saved.sec) -- mission Monde : champ facultatif (absent = aucun module)
 	d.prot = Defense.sanitize(Config, saved.prot, d.sec) -- lot 22 : champ facultatif (absent = aucune protection ; un module legacy `sec` compte comme niveau 1), idempotent
 	if type(saved.ach) == "table" then

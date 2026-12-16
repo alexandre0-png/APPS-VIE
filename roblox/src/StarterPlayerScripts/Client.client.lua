@@ -1572,7 +1572,7 @@ function render()
 		for k in pairs(state.dex) do
 			got += 1
 		end
-		addNote("📖 INDEX " .. got .. "/" .. #Config.PETS .. " · les espèces non obtenues restent grisées (❓).")
+		addNote("📖 INDEX " .. got .. "/" .. #Config.PETS .. " · Grand Index " .. Config.indexCount(state.dex) .. "/" .. Config.indexTotal() .. " (espèces obtenables en pièces : succès « Grand Index ») · les espèces non obtenues restent grisées (❓).")
 		addRow({ icon = "🏆", title = "Classement de mes pets", desc = "Tes pets classés par puissance, rareté, PV, ATQ, VIT ou type.", btn = "Voir", btnColor = COL.green, onClick = function()
 			panel.tab = "rank" -- lot 20
 			render()
