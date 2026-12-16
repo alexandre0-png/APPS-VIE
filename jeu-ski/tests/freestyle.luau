@@ -9,6 +9,8 @@ local Competitions = require("../src/ReplicatedStorage/Config/Competitions")
 local Defs = require("../src/ReplicatedStorage/Remotes/Definitions")
 local Arenas = require("../src/ReplicatedStorage/Config/Arenas")
 local Economy = require("../src/ReplicatedStorage/Config/Economy")
+local FreestyleZones = require("../src/ReplicatedStorage/Config/FreestyleZones")
+local fs = require("@lune/fs")
 
 local cfg = Competitions.Freestyle
 
@@ -425,7 +427,7 @@ H.test("figures suspectes : seuls spin_rate et air_too_long comptent ; joueur d�
 	H.ok(by["1"], "rejets balistiques seuls : pas de disqualification")
 	H.eq(by["2"], nil, "rotation impossible répétée : disqualifié")
 	H.ok(by["3"])
-	H.eq(by["1"].ctx.content, "snowpark:snowpark", "même clé de contenu que les sessions libres de Glisse")
+	H.eq(by["1"].ctx.content, "snowpark", "clé de contenu commune avec Glisse (une seule échelle de dégressivité)")
 	local w2 = world({ summaries = {} })
 	w2.deps.isBusy = function()
 		return true
@@ -434,6 +436,131 @@ H.test("figures suspectes : seuls spin_rate et air_too_long comptent ; joueur d�
 	local ok, err = w2.c:join("1")
 	H.ok(not ok)
 	H.eq(err, "already_in_contest")
+end)
+
+-- Identifiants de pistes déclarés dans Config/Tracks (lus dans les fichiers : le registre utilise `script`, absent sous Lune).
+local TRACK_DIR = if fs.isDir("src") then "src/ReplicatedStorage/Config/Tracks" else "jeu-ski/src/ReplicatedStorage/Config/Tracks"
+local trackIds = {}
+for _, name in fs.readDir(TRACK_DIR) do
+	if name ~= "init.luau" then
+		local id = string.match(fs.readFile(TRACK_DIR .. "/" .. name), '\n%s*id = "([%w_]+)"')
+		if id then
+			trackIds[id] = true
+		end
+	end
+end
+
+H.test("zones de freestyle (Montagne) : 8 emplacements valides, piste existante, jouables par le contrôleur", function()
+	H.ok(#FreestyleZones >= 1)
+	local ids = {}
+	for _, z in FreestyleZones do
+		H.ok(type(z.id) == "string" and z.id ~= "" and not ids[z.id], "id unique " .. tostring(z.id))
+		ids[z.id] = true
+		H.eq(#z.spawns, 8, z.id .. " : 8 emplacements")
+		for i, p in z.spawns do
+			H.ok(type(p.X) == "number" and type(p.Y) == "number" and type(p.Z) == "number", z.id .. " emplacement " .. i)
+			H.ok(p.X == p.X and p.Y == p.Y and p.Z == p.Z and math.abs(p.X) < 1e5 and math.abs(p.Z) < 1e5)
+		end
+		H.ok(trackIds[z.trackId], z.id .. " : piste « " .. tostring(z.trackId) .. " » inexistante")
+	end
+	-- un concours complet sur la vraie zone : les 3 joueurs sont placés sur des emplacements distincts de la zone
+	local w = world({ summaries = { ["1"] = summary(6000), ["2"] = summary(5000), ["3"] = summary(4000) } })
+	w.deps.cfg.Zones = FreestyleZones
+	w.c = Controller.new(w.deps)
+	for _, k in { "1", "2", "3" } do
+		w.c:join(k)
+		w.t += 2
+	end
+	w.run(w.t + cfg.LobbySeconds + 1)
+	local seen = {}
+	for _, k in { "1", "2", "3" } do
+		local pos = w.teleports[k]
+		H.ok(pos, "placé " .. k)
+		local key = pos.X .. ":" .. pos.Z
+		H.ok(not seen[key], "emplacements distincts")
+		seen[key] = true
+	end
+end)
+
+H.test("licence du parc exigée à l'inscription ; occupé au placement = retiré sans téléportation", function()
+	local w = world({ summaries = { ["1"] = summary(6000), ["2"] = summary(5000), ["3"] = summary(4000) } })
+	local seenTrack
+	w.deps.canEnter = function(key, trackId)
+		seenTrack = trackId
+		return key ~= "1"
+	end
+	w.deps.cfg.Zones = { { id = "le_park", trackId = "snowpark_lepark", spawns = { { X = 0, Y = 5, Z = 0 }, { X = 10, Y = 5, Z = 0 } } } }
+	w.c = Controller.new(w.deps)
+	local ok, err = w.c:join("1")
+	H.ok(not ok)
+	H.eq(err, "no_license")
+	H.eq(seenTrack, "snowpark_lepark", "licence vérifiée sur la piste de la zone")
+	H.eq(w.c.byPlayer["1"], nil)
+	-- occupé APRÈS l'inscription (monté au télésiège pendant le lobby) : jamais arraché de son siège
+	local busy = {}
+	w.deps.isBusy = function(key)
+		return busy[key] == true
+	end
+	w.deps.canEnter = nil
+	w.c = Controller.new(w.deps)
+	for _, k in { "1", "2", "3" } do
+		w.t += 2
+		H.ok(w.c:join(k))
+	end
+	busy["2"] = true
+	w.run(w.t + cfg.LobbySeconds + 1)
+	H.eq(w.teleports["2"], nil, "occupé : non téléporté")
+	H.ok(w.teleports["1"] and w.teleports["3"])
+	H.eq(w.c.byPlayer["2"], nil, "retiré du concours")
+end)
+
+H.test("seuil de durée par piste : une piste courte paie ses vainqueurs, sinon seuil global", function()
+	local RewardBridge = require("../src/ServerScriptService/Competitions/RewardBridge")
+	local base = { mode = "classic", minRunSeconds = 20, bridge = Competitions.Bridge }
+	local function ctxFor(track)
+		local c = table.clone(base)
+		c.track = track
+		return c
+	end
+	H.eq(RewardBridge.raceContext({ status = "finished", rawTime = 18 }, ctxFor({ id = "t", difficulty = "green" })), nil, "seuil global : 18 s refusé")
+	H.ok(RewardBridge.raceContext({ status = "finished", rawTime = 18 }, ctxFor({ id = "t", difficulty = "green", minRunSeconds = 15 })), "seuil de piste 15 s : 18 s payé")
+	H.eq(RewardBridge.raceContext({ status = "finished", rawTime = 12 }, ctxFor({ id = "t", difficulty = "green", minRunSeconds = 15 })), nil)
+end)
+
+H.test("durée minimale par piste : Economy.minRunSecondsFor(temps d'or), goldSeconds transmis à reportPlan, batailles à 20 s", function()
+	local RewardBridge = require("../src/ServerScriptService/Competitions/RewardBridge")
+	local function minRunFor(gold) -- règle d'Économie : max(8, min(20, floor(0,6 × temps d'or)))
+		return math.max(8, math.min(20, math.floor(0.6 * gold)))
+	end
+	local function ctxFor(gold)
+		return {
+			track = { id = "t", difficulty = "green", race = { parTime = { fast = gold, slow = gold * 2 } } },
+			mode = "classic",
+			minRunSeconds = 20,
+			minRunFor = minRunFor,
+			bridge = Competitions.Bridge,
+		}
+	end
+	local short = RewardBridge.raceContext({ status = "finished", rawTime = 11 }, ctxFor(18)) -- seuil = 10 s
+	H.ok(short, "piste courte (or 18 s) : 11 s payé")
+	H.eq(short.goldSeconds, 18)
+	H.eq(RewardBridge.raceContext({ status = "finished", rawTime = 9 }, ctxFor(18)), nil, "sous le seuil de la piste")
+	H.eq(RewardBridge.raceContext({ status = "finished", rawTime = 3 }, ctxFor(5)), nil, "plancher 8 s")
+	H.ok(RewardBridge.raceContext({ status = "finished", rawTime = 9 }, ctxFor(5)), "plancher 8 s : 9 s payé")
+	H.eq(RewardBridge.raceContext({ status = "finished", rawTime = 19 }, ctxFor(90)), nil, "piste longue : plafond 20 s")
+	-- surcharge explicite de la piste : prioritaire sur la règle
+	local o = ctxFor(18)
+	o.track.minRunSeconds = 14
+	H.eq(RewardBridge.raceContext({ status = "finished", rawTime = 11 }, o), nil, "surcharge 14 s > règle 10 s")
+	H.ok(RewardBridge.raceContext({ status = "finished", rawTime = 15 }, o))
+	-- sans fonction fournie (Économie non intégrée) : seuil global, goldSeconds tout de même transmis
+	local c = ctxFor(18)
+	c.minRunFor = nil
+	H.eq(RewardBridge.raceContext({ status = "finished", rawTime = 11 }, c), nil)
+	-- bataille : 20 s, pas de goldSeconds
+	local b = RewardBridge.battleContext({ activeSeconds = 25 }, { mode = "ffa", matchId = "m", minRunSeconds = 20, bridge = Competitions.Bridge })
+	H.ok(b and b.goldSeconds == nil)
+	H.eq(RewardBridge.battleContext({ activeSeconds = 19 }, { mode = "ffa", matchId = "m", minRunSeconds = 20, bridge = Competitions.Bridge }), nil)
 end)
 
 H.finish("freestyle")
