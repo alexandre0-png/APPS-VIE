@@ -1,0 +1,20 @@
+136,141c136,141
+<     # tour d'observation a gauche
+<     tx = -W / 2 + 4.0
+<     box("Tour", "9C968C", "pierre", (tx, fy + 2.0, 12.5), (8.6, 8.6, 21))
+<     box("Tour", "B08A5E", "rondins", (tx, fy + 2.0, 24.2), (9.2, 9.2, 4.6))
+<     for sx in (-1, 1): box("Fenetres", GLOW, None, (tx + sx * 0.0, fy + 2.0 - 4.7, 24.2), (6.0, 0.12, 2.6)); box("Fenetres", GLOW, None, (tx + sx * 4.7, fy + 2.0, 24.2), (0.12, 6.0, 2.6))
+<     cyl("ToitTour", "4A4A52", "bardeaux", (tx, fy + 2.0, 29.2), 7.2, 5.2, seg=4, rot=(0, 0, math.pi / 4), r2=0.0)
+---
+>     # tour d'observation a gauche : fut sorti du mur avant (visible), cabine au-dessus du faite
+>     tx = -W / 2 + 4.6; ty = fy - 1.2
+>     box("Tour", "9C968C", "pierre", (tx, ty, 14.5), (8.6, 8.6, 25))
+>     box("Tour", "B08A5E", "rondins", (tx, ty, 28.0), (9.2, 9.2, 4.6))
+>     for sx in (-1, 1): box("Fenetres", GLOW, None, (tx, ty - 4.7, 28.0), (6.0, 0.12, 2.6)); box("Fenetres", GLOW, None, (tx + sx * 4.7, ty, 28.0), (0.12, 6.0, 2.6))
+>     cyl("ToitTour", "4A4A52", "bardeaux", (tx, ty, 33.0), 7.2, 5.2, seg=4, rot=(0, 0, math.pi / 4), r2=0.0)
+143,144c143,144
+<     rod("Mat", "8E96A0", "metal", (tx, fy + 2.0, 31.5), (tx, fy + 2.0, 40.0), 0.18, 0.1, seg=6)
+<     box("Drapeau", "D03030", "toile", (tx + 1.9, fy + 2.0, 38.6), (3.6, 0.12, 2.2))
+---
+>     rod("Mat", "8E96A0", "metal", (tx, ty, 35.3), (tx, ty, 40.0), 0.18, 0.1, seg=6)
+>     box("Drapeau", "D03030", "toile", (tx + 1.9, ty, 38.6), (3.6, 0.12, 2.2))

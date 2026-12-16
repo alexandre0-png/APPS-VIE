@@ -23,7 +23,7 @@
 ## Décisions centrales du 2026-12-14 (appliquées)
 1. `Prices.Tiers[*].power` supprimé (Prices, tests/economy.test, docs/ECONOMIE.md) ; un test vérifie qu'aucun palier ne porte de puissance. Aucun achat ne donne de vitesse, adhérence, stabilité ni avantage de course/bataille.
 2. Packs de pièces retirés : `Products.DevProducts = {}`, plus de pièces dans les packs cosmétiques. Le chemin de versement de pièces de `DeveloperProductService`/`ReceiptCore` est conservé (testé avec un produit de test local) pour un futur produit.
-3. Prix > 300 R$ (Season Pass 399) : proposition seulement, confirmation produit par produit obligatoire. Tous les prix de `PRODUITS-ROBUX.md` restent des propositions.
+3. Prix > 300 R$ : confirmation produit par produit obligatoire (aucun produit actuel n'y est : Season Pass ramené de 399 à 299 le 2026-12-16). Tous les prix de `PRODUITS-ROBUX.md` restent des propositions.
 4. Ids à 0, `onSale = false`, aucun produit Roblox créé, aucune mise en vente. Pas de test Studio avant la version finale.
 
 ## Points encore ouverts (Économie)
