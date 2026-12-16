@@ -298,6 +298,41 @@ H.test("titres de missions : <= LengthLimits.title dans les 6 langues (aucun rog
 	H.ok(checked >= 25, "titres de missions contrôlés : " .. checked)
 end)
 
+H.test("Glisse : clés glisse.* complètes (6 langues, marqueurs identiques) pour le HUD et les aides clavier/manette/tactile", function()
+	local keys = {
+		"best",
+		"assist_on",
+		"assist_off",
+		"comfort_on",
+		"comfort_off",
+		"restart",
+		"jump",
+		"crash",
+		"finish",
+		"new_best",
+		"start",
+		"switch",
+		"walk",
+		"trick",
+		"grab",
+		"freestyle",
+		"rewarded",
+		"mode_crash",
+		"mode_air",
+		"mode_skid",
+		"mode_carve",
+		"mode_plow",
+		"help_kb",
+		"help_pad",
+		"help_touch",
+	}
+	for _, key in keys do
+		entryOf("glisse." .. key)
+	end
+	H.eq(text:t("glisse.freestyle", "en", { score = 3500, tricks = 7, reward = "" }), "Freestyle session: 3500 pts (7 tricks)")
+	H.eq(text:t("glisse.finish", "de", { time = "0:42.10" }), "Ziel: 0:42.10")
+end)
+
 H.test("Text : interpolation, repli de langue, choix de langue", function()
 	H.eq(text:t("ui.tuto.progress.label", "en", { n = 3, total = 12 }), "Step 3/12")
 	H.eq(text:t("ui.tuto.progress.label", "de", { n = 1, total = 12 }), "Schritt 1/12")
