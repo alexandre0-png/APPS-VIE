@@ -548,6 +548,8 @@ function Progress.onRunEnd(player, info)
 		Duration = info.Duration,
 		Revived = info.Revived,
 		Coins = math.max(0, info.CoinsRun or 0),
+		-- v103 : « course sans seconde chance » = exploration VALIDE (meme seuil que l'objectif Explorations)
+		MinDistance = Progress.exploreMin(data, info.Island or Progress.activeIsland(data)),
 	})
 	DataService.markDirty(player)
 	Progress.checkLevels(player)
@@ -731,14 +733,34 @@ end
 -- Ouverture d'une zone du zoo-bateau. Retourne true si ouverte (le serveur reconstruit alors le bateau).
 -- Une visite du zoo (ouverture du bateau par le bouton ZOO) compte pour l'objectif Visits.
 -- Compteurs V2 : une exploration terminee, une capture, et le meilleur nombre d'especes montees dans une exploration.
-function Progress.addExploration(player, island)
+-- Retours v103 : `distance` (m, valeur serveur) donnee = l'exploration ne compte que si elle atteint le seuil de l'ile au
+-- niveau courant (ProgressionTables.minExploreDistance) ; sinon un message l'explique. Le compteur GLOBAL (statistiques,
+-- tutoriel, « a deja joue ») compte toute course, comme avant. Sans distance (anciens appels) : compte toujours.
+-- Retourne true si l'exploration compte pour l'ile.
+function Progress.addExploration(player, island, distance)
 	local data = DataService.data(player)
-	if data then
-		data.Explorations = math.min((data.Explorations or 0) + 1, 1000000)
-		IslandProgress.recordExploration(data, island or Progress.activeIsland(data))
-		DataService.markDirty(player)
-		Progress.checkLevels(player)
+	if not data then
+		return false
 	end
+	local isl = island or Progress.activeIsland(data)
+	data.Explorations = math.min((data.Explorations or 0) + 1, 1000000) -- statistique globale : toute course hors tutoriel
+	if distance ~= nil then
+		local level = Progress.exploreLevelOf(data, isl)
+		if not ProgressionTables.countsAsExploration(isl, level, distance) then
+			local min = ProgressionTables.minExploreDistance(isl, level)
+			notify(
+				player,
+				"Message",
+				string.format("Course trop courte : une exploration compte à partir de %d m", min)
+			)
+			DataService.markDirty(player)
+			return false
+		end
+	end
+	IslandProgress.recordExploration(data, isl)
+	DataService.markDirty(player)
+	Progress.checkLevels(player)
+	return true
 end
 
 -- Espece RENCONTREE (a portee de vue, decidee par le serveur) : une fois par espece. Retourne true si nouvelle.
@@ -999,6 +1021,18 @@ function Progress.exploreLevels(data)
 		out[ORDER[1]] = 1
 	end
 	return out
+end
+
+-- Niveau courant (1 a 5) d'une ile pour le seuil d'exploration valide : ile terminee = 5, ile non commencee = 1.
+function Progress.exploreLevelOf(data, island)
+	local ok, levels = pcall(Progress.exploreLevels, data)
+	local level = ok and type(levels) == "table" and levels[island] or 1
+	return math.clamp(tonumber(level) or 1, 1, 5)
+end
+
+-- Seuil (m) d'une exploration valide sur `island` pour ce profil (ProgressionTables.ExploreMinDistance).
+function Progress.exploreMin(data, island)
+	return ProgressionTables.minExploreDistance(island, Progress.exploreLevelOf(data, island))
 end
 
 local function levelName(level)

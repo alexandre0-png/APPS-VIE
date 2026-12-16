@@ -87,22 +87,24 @@ check(
 )
 -- quelques valeurs du document (section 3)
 check(
-	"Savane 2 : 5 explorations, 1 habitat niveau 2 (tables v95)",
+	-- v103 (« plus d'explorations ») : Savane 2 = 7 explorations cumulees (5 de plus que le niveau 1 au lieu de 3, x1,67)
+	"Savane 2 : 7 explorations, 1 habitat niveau 2 (tables v103)",
 	(function()
 		local ok1, ok2 = false, false
 		for _, o in ipairs(Tables.Savanna.Levels[2].Objectives) do
-			ok1 = ok1 or (o.Kind == "Explorations" and o.Target == 5)
+			ok1 = ok1 or (o.Kind == "Explorations" and o.Target == 7)
 			ok2 = ok2 or (o.Kind == "HabitatsAtLevel" and o.Target == 1 and o.Min == 2)
 		end
 		return ok1 and ok2
 	end)()
 )
 check(
-	"Antique 5 : 220 explorations, 255 000 pieces (tables v95 : x3,4 explorations, x3 pieces)",
+	-- v103 : Antique 5 = 358 explorations cumulees (increments 24/50/70/88/126 au lieu de 22/33/45/50/70) ; pieces inchangees
+	"Antique 5 : 358 explorations, 255 000 pieces (tables v103 : explorations relevees, pieces inchangees)",
 	(function()
 		local a, b = false, false
 		for _, o in ipairs(Tables.Antique.Levels[5].Objectives) do
-			a = a or (o.Kind == "Explorations" and o.Target == 220)
+			a = a or (o.Kind == "Explorations" and o.Target == 358)
 			b = b or (o.Kind == "CoinsEarned" and o.Target == 255000)
 		end
 		return a and b
@@ -242,7 +244,7 @@ do
 	local g = LevelRewards.process(data, ctx())
 	check("process : niveau 1 verse (150)", #g == 1 and g[1].Level == 1 and data.Coins == 150)
 	check("process : idempotent (rappel = rien)", #LevelRewards.process(data, ctx()) == 0 and data.Coins == 150)
-	st.Explorations, st.SpeciesDiscovered, st.SpeciesCaptured = 5, 4, 3
+	st.Explorations, st.SpeciesDiscovered, st.SpeciesCaptured = 7, 4, 3 -- v103 : Savane 2 = 7 explorations (5 avant)
 	st.RunCounts.Distance["500"] = 1
 	g = LevelRewards.process(data, ctx())
 	check("process : niveau 2 refuse sans habitat niveau 2", #g == 0 and data.Coins == 150)
@@ -253,7 +255,7 @@ do
 		#g == 1 and g[1].Level == 2 and data.Coins == 400 and data.LevelCrates["Amelioree@Savanna"] == 1
 	)
 	-- niveaux enchaines : tout est valide d'un coup, dans l'ordre, une fois chacun
-	st.Explorations, st.SpeciesCaptured, st.SpeciesDiscovered = 35, 8, 9
+	st.Explorations, st.SpeciesCaptured, st.SpeciesDiscovered = 52, 8, 9 -- v103 : Savane 4 = 52 explorations (35 avant)
 	st.RunMax = { DistinctAnimals = 5, CleanRuns = 5 }
 	st.RunCounts.Distance["1000"] = 4
 	st.VariantsDiscovered = 1
@@ -264,7 +266,7 @@ do
 		"process : niveaux 3 et 4 verses d'un coup",
 		#g == 2 and g[1].Level == 3 and g[2].Level == 4 and data.Coins == 400 + 400 + 600
 	)
-	st.Explorations, st.SpeciesCaptured, st.SpeciesDiscovered = 70, 9, 10
+	st.Explorations, st.SpeciesCaptured, st.SpeciesDiscovered = 112, 9, 10 -- v103 : Savane 5 = 112 explorations (70 avant)
 	st.RunMax.DistinctAnimals = 6
 	st.RunCounts.Distance["1500"] = 3
 	st.VariantsDiscovered, st.CoinsEarned = 3, 12000
