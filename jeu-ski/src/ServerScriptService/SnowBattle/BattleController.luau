@@ -364,6 +364,18 @@ function Controller:tick(now: number)
 					m.core:setPosition(k, pos)
 				end
 			end
+			-- état personnel (vie, munitions, scores, zone) : valeurs serveur, diffusées à StatusInterval
+			if now - (m.lastStatus or -math.huge) >= self.d.cfg.StatusInterval then
+				m.lastStatus = now
+				for _, k in m.core.order do
+					if m.core.players[k].connected then
+						local snap = m.core:snapshot(k, now)
+						if snap then
+							self.d.send(k, "BattleEvent", snap)
+						end
+					end
+				end
+			end
 			for _, ev in m.core:update(now) do
 				if ev.type == "round_start" then
 					-- nouvelle manche : tout le monde repart de son point d'apparition (téléportation légitime)

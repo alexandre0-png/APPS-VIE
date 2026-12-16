@@ -381,7 +381,7 @@ do
 	local sum = Validator.finishRun(run, 40, 1)
 	check("résumé : startedAt", sum.startedAt == 12.5)
 	local srv = fs.readFile("src/ServerScriptService/Glisse/GlisseServer.server.luau")
-	local ia, ib = srv:find("FreestyleApi%.endSession%(player%)"), srv:find("if hasCloseWindow and rootNow then")
+	local ia, ib = srv:find("FreestyleApi%.endSession%(player, true%)"), srv:find("if hasCloseWindow and rootNow then")
 	check("session freestyle terminée avant toute téléportation", ia ~= nil and ib ~= nil and ia < ib)
 	check("retour au départ : piste accessible seulement (canEnterTrack)", srv:find("Progression%.canEnterTrack") ~= nil and srv:find("canEnter%(player, pad:GetAttribute") ~= nil)
 end
@@ -397,6 +397,261 @@ do
 		local r = Validator.lineResidual(ts, vs)
 		check(string.format("lineResidual droite parfaite à t0 = %g : résidu < 0,01", base), r < 0.01, r)
 	end
+end
+
+-- Registre tour 2 (F6) : téléportation serveur (place() d'un concours) -> ni figure gratuite ni rejet
+do
+	local G = Config.world.gravity
+	-- saut honnête : vol balistique de `dur` s, rotation `spin` rad, à partir de t0 (au sol avant et après)
+	local function jump(run, t0, dur, spin, yaw0)
+		local evs = {}
+		local n = math.floor(dur * 30)
+		local vy = G * dur / 2
+		for i = 1, n do
+			local t = i / 30
+			for _, e in Validator.runPush(run, { t = t0 + t, x = 0, y = vy * t - G * t * t / 2, z = -40 * t, groundY = 0, yaw = yaw0 + spin * t / dur }) do
+				table.insert(evs, e)
+			end
+		end
+		for _, e in Validator.runPush(run, { t = t0 + dur + 0.02, x = 0, y = 0, z = -40 * (dur + 0.02), groundY = 0, yaw = yaw0 + spin }) do
+			table.insert(evs, e)
+		end
+		return evs
+	end
+	local function count(evs, kind)
+		local c = 0
+		for _, e in evs do
+			if (kind == "trick" and e.trick) or e.type == kind then
+				c += 1
+			end
+		end
+		return c
+	end
+	-- (a) session commencée EN L'AIR (placement 3 studs au-dessus du sol) avec un cap rétabli de 180° pendant la chute
+	local run = Validator.newRun(Config, Tricks, "snowboard", 0, "settle-a")
+	local evs = {}
+	for i = 0, 8 do
+		local t = i / 30
+		local y = math.max(0, 3 - G * t * t / 2)
+		for _, e in Validator.runPush(run, { t = t, x = 0, y = y, z = 0, groundY = 0, yaw = math.min(math.pi, i * 0.6) }) do
+			table.insert(evs, e)
+		end
+	end
+	check("placement en l'air + cap rétabli : aucune figure", count(evs, "trick") == 0)
+	check("placement en l'air : aucun rejet (pas de faux signalement)", count(evs, "rejected") == 0)
+	check("vrai saut après appui au sol : figure comptée", count(jump(run, 1, 0.8, math.pi, math.pi), "trick") == 1)
+	-- (b) téléportation serveur EN PLEIN VOL : la phase en cours est abandonnée, sans figure ni rejet
+	local run2 = Validator.newRun(Config, Tricks, "snowboard", 0, "settle-b")
+	Validator.runPush(run2, { t = 0, x = 0, y = 0, z = 0, groundY = 0, yaw = 0 })
+	local evs2 = {}
+	for i = 1, 10 do
+		local t = i / 30
+		for _, e in Validator.runPush(run2, { t = t, x = 0, y = 20 * t - G * t * t / 2, z = -40 * t, groundY = 0, yaw = i * 0.3 }) do
+			table.insert(evs2, e)
+		end
+	end
+	Validator.settle(run2.tracker, 0.34 + Config.freestyle.settleSeconds)
+	for i = 0, 5 do -- nouvelle position (saut de 500 studs), chute de 3 studs puis sol
+		local t = 0.4 + i / 30
+		for _, e in Validator.runPush(run2, { t = t, x = 500, y = math.max(0, 3 - G * (i / 30) ^ 2 / 2), z = 500, groundY = 0, yaw = math.pi }) do
+			table.insert(evs2, e)
+		end
+	end
+	check("téléportation en plein vol : aucune figure", count(evs2, "trick") == 0)
+	check("téléportation en plein vol : aucun rejet", count(evs2, "rejected") == 0)
+	check("stabilisation : pas de phase en l'air avant settleSeconds", run2.tracker.settling == true)
+	Validator.runPush(run2, { t = 0.4 + Config.freestyle.settleSeconds + 0.1, x = 500, y = 0, z = 500, groundY = 0, yaw = math.pi })
+	check("stabilisation levée au premier appui après le délai", run2.tracker.settling == false)
+	check("saut suivant compté normalement", count(jump(run2, 2, 0.8, math.pi, math.pi), "trick") == 1)
+	local srv = (require("@lune/fs").readFile("src/ServerScriptService/Glisse/FreestyleService.server.luau"))
+	check("service : Repositioned -> Validator.settle", srv:find("Repositioned:connect") ~= nil and srv:find("Validator%.settle%(r%.run%.tracker") ~= nil)
+end
+
+-- QA stabilisation (cas limites) -----------------------------------------------------------------------------------
+do
+	local G = Config.world.gravity
+	local S = Config.freestyle.settleSeconds
+	local function collect(run, samples)
+		local evs = {}
+		for _, s in samples do
+			for _, e in Validator.runPush(run, s) do
+				table.insert(evs, e)
+			end
+		end
+		return evs
+	end
+	local function count(evs, kind)
+		local c = 0
+		for _, e in evs do
+			if (kind == "trick" and e.trick) or e.type == kind then
+				c += 1
+			end
+		end
+		return c
+	end
+	-- vol balistique honnête démarrant à t0 (dernier sol = t0), rotation `spin`, réception au sol
+	local function flight(t0, dur, spin, yaw0, x0)
+		local out = {}
+		local vy = G * dur / 2
+		for i = 1, math.floor(dur * 30) do
+			local t = i / 30
+			table.insert(out, { t = t0 + t, x = x0 or 0, y = vy * t - G * t * t / 2, z = -40 * t, groundY = 0, yaw = yaw0 + spin * t / dur })
+		end
+		table.insert(out, { t = t0 + dur + 0.02, x = x0 or 0, y = 0, z = -40 * (dur + 0.02), groundY = 0, yaw = yaw0 + spin })
+		return out
+	end
+
+	-- 1. session qui démarre au sol puis saut immédiat (échantillon suivant déjà en l'air)
+	local r1 = Validator.newRun(Config, Tricks, "snowboard", 0, "qa-s1")
+	local e1 = collect(r1, { { t = 0, x = 0, y = 0, z = 0, groundY = 0, yaw = 0 } })
+	check("QA1 premier échantillon au sol : stabilisation levée", r1.tracker.settling == false and #e1 == 0)
+	local f1 = collect(r1, flight(0, 0.8, PI, 0))
+	check("QA1 saut immédiat après le 1er appui : figure comptée", count(f1, "trick") == 1 and count(f1, "rejected") == 0)
+
+	-- 1b. session qui démarre EN L'AIR sans sol (groundY absent = raycast raté) : jamais de phase, jamais de rejet
+	local r1b = Validator.newRun(Config, Tricks, "ski", 0, "qa-s1b")
+	local s1b = {}
+	for i = 0, 60 do
+		table.insert(s1b, { t = i / 30, x = 0, y = 50, z = 0, groundY = nil, yaw = i })
+	end
+	local e1b = collect(r1b, s1b)
+	check("QA1b vol stationnaire sans sol pendant la stabilisation : ni figure ni rejet", #e1b == 0 and r1b.tracker.settling == true)
+
+	-- 2. Repositioned répété : chaque appel repousse la fin de stabilisation
+	local r2 = Validator.newRun(Config, Tricks, "snowboard", 0, "qa-s2")
+	collect(r2, { { t = 0, x = 0, y = 0, z = 0, groundY = 0, yaw = 0 } })
+	Validator.settle(r2.tracker, 1 + S)
+	collect(r2, { { t = 1 + S - 0.05, x = 0, y = 0, z = 0, groundY = 0, yaw = 0 } })
+	Validator.settle(r2.tracker, 1.4 + S) -- 2e téléportation juste avant la fin
+	collect(r2, { { t = 1 + S + 0.01, x = 0, y = 0, z = 0, groundY = 0, yaw = 0 } })
+	check("QA2 Repositioned répété : le 2e délai s'applique", r2.tracker.settling == true)
+	for _ = 1, 5 do
+		Validator.settle(r2.tracker, 1.4 + S) -- rafale d'appels identiques : idempotent
+	end
+	check("QA2 rafale de settle : état cohérent", r2.tracker.settling and r2.tracker.phase == nil and not r2.tracker.inAir and r2.tracker.last == nil)
+	collect(r2, { { t = 1.4 + S, x = 0, y = 0, z = 0, groundY = 0, yaw = 0 } })
+	check("QA2 appui à settleUntil exact (>=) : stabilisation levée", r2.tracker.settling == false)
+	local f2 = collect(r2, flight(1.4 + S, 0.8, PI, 0))
+	check("QA2 saut suivant compté", count(f2, "trick") == 1)
+	-- untilT non fini : repli -inf (premier appui suffit), pas d'erreur
+	Validator.settle(r2.tracker, 0 / 0)
+	check("QA2 settle(NaN) -> settleUntil = -inf", r2.tracker.settleUntil == -math.huge and r2.tracker.settling)
+	Validator.settle(r2.tracker, math.huge)
+	check("QA2 settle(+inf) -> repli -inf (pas de blocage définitif)", r2.tracker.settleUntil == -math.huge)
+
+	-- 3. settle pendant un crash / crash pendant la stabilisation
+	local r3 = Validator.newRun(Config, Tricks, "snowboard", 0, "qa-s3")
+	collect(r3, { { t = 0, x = 0, y = 0, z = 0, groundY = 0, yaw = 0 } })
+	collect(r3, flight(0, 0.8, PI, 0)) -- figure en combo (pas encore encaissée)
+	local comboBefore = Tricks.comboValue(r3.session)
+	collect(r3, { { t = 0.9, x = 0, y = 0, z = -40, groundY = 0, yaw = PI, crashed = true } })
+	Validator.settle(r3.tracker, 0.95 + S)
+	local e3 = collect(r3, {
+		{ t = 1.0, x = 9, y = 3, z = 9, groundY = 0, yaw = 0, crashed = true },
+		{ t = 1.0 + S, x = 9, y = 0, z = 9, groundY = 0, yaw = 0, crashed = true }, -- toujours à terre après le délai
+	})
+	check("QA3 crash pendant la stabilisation : événement crash, pas de rejet", count(e3, "crash") == 2 and count(e3, "rejected") == 0, comboBefore)
+	check("QA3 un échantillon « crashed » ne lève pas la stabilisation", r3.tracker.settling == true)
+	collect(r3, { { t = 1.1 + S, x = 9, y = 0, z = 9, groundY = 0, yaw = 0 } })
+	check("QA3 relevé au sol après le délai : stabilisation levée", r3.tracker.settling == false)
+	check("QA3 saut suivant compté", count(collect(r3, flight(1.1 + S, 0.8, PI, 0, 9)), "trick") == 1)
+
+	-- 4. horloge non croissante pendant la stabilisation
+	local r4 = Validator.newRun(Config, Tricks, "snowboard", 0, "qa-s4")
+	collect(r4, { { t = 5, x = 0, y = 0, z = 0, groundY = 0, yaw = 0 } })
+	Validator.settle(r4.tracker, 2) -- horloge de settle EN ARRIÈRE de la dernière mesure (last remis à nil)
+	collect(r4, { { t = 1, x = 0, y = 0, z = 0, groundY = 0, yaw = 0 } })
+	check("QA4 échantillon antérieur au settleUntil : stabilisation maintenue", r4.tracker.settling == true)
+	collect(r4, { { t = 0.5, x = 0, y = 0, z = 0, groundY = 0, yaw = 0 }, { t = 1, x = 0, y = 0, z = 0, groundY = 0, yaw = 0 } })
+	check("QA4 horloge qui recule / répétée : ignorée", r4.tracker.last.t == 1 and r4.tracker.settling == true)
+	collect(r4, { { t = 2, x = 0, y = 0, z = 0, groundY = 0, yaw = 0 } })
+	check("QA4 appui à t = settleUntil après échantillons ignorés : levée", r4.tracker.settling == false)
+	local e4 = collect(r4, { { t = 0 / 0, x = 0, y = 9, z = 0, groundY = 0, yaw = 0 }, { t = 1.5, x = 0, y = 9, z = 0, groundY = 0, yaw = 0 } })
+	check("QA4 NaN puis retour arrière après levée : aucun décollage", #e4 == 0 and not r4.tracker.inAir)
+
+	-- 5. grab annoncé pendant la stabilisation : refusé (aucune phase)
+	local r5 = Validator.newRun(Config, Tricks, "snowboard", 0, "qa-s5")
+	collect(r5, { { t = 0, x = 0, y = 0, z = 0, groundY = 0, yaw = 0 } })
+	collect(r5, { { t = 1 / 30, x = 0, y = 3, z = 0, groundY = 0, yaw = 0 }, { t = 2 / 30, x = 0, y = 4, z = 0, groundY = 0, yaw = 0 } })
+	local okBefore = Validator.claimGrab(r5.tracker, "method", 0.5, 2 / 30)
+	Validator.settle(r5.tracker, 0.1 + S)
+	local ok5, why5 = Validator.claimGrab(r5.tracker, "method", 0.5, 0.1)
+	check("QA5 grab accepté en vol puis settle : phase (et grab) abandonnés", okBefore == true and r5.tracker.phase == nil)
+	check("QA5 grab pendant la stabilisation : refusé not_airborne", ok5 == false and why5 == "not_airborne", why5)
+	collect(r5, { { t = 0.2, x = 0, y = 3, z = 0, groundY = 0, yaw = 0 } })
+	check("QA5 toujours en l'air pendant la stabilisation : grab refusé", (Validator.claimGrab(r5.tracker, "method", 0.5, 0.2)) == false)
+
+	-- 6. tricheur : effacer un rejet en cours par un Repositioned
+	local r6 = Validator.newRun(Config, Tricks, "snowboard", 0, "qa-s6")
+	collect(r6, { { t = 0, x = 0, y = 0, z = 0, groundY = 0, yaw = 0 } })
+	local cheat = {}
+	for i = 1, 10 do -- rotation impossible (3 rad par échantillon) : phase marquée bad = spin_rate
+		table.insert(cheat, { t = i / 30, x = 0, y = 40 * (i / 30) - G * (i / 30) ^ 2 / 2, z = 0, groundY = 0, yaw = (i * 3) % (2 * PI) })
+	end
+	collect(r6, cheat)
+	check("QA6 rotation impossible détectée en cours de phase", r6.tracker.phase ~= nil and r6.tracker.phase.bad == "spin_rate")
+	local bad6 = Validator.settle(r6.tracker, 0.34 + S)
+	check("QA6 settle rend la raison du rejet en cours (à compter par le service)", bad6 == "spin_rate", bad6)
+	local e6 = collect(r6, { { t = 0.4, x = 0, y = 0, z = 0, groundY = 0, yaw = 0 }, { t = 0.4 + S, x = 0, y = 0, z = 0, groundY = 0, yaw = 0 } })
+	-- runPush ne compte pas l'abandon (le service compte la valeur rendue par settle, sans AntiExploit.flag)
+	check("QA6 aucun événement rejected émis par l'abandon", count(e6, "rejected") == 0 and next(r6.rejected) == nil)
+	check("QA6 aucune figure ni score obtenus par l'abandon", #r6.landed == 0 and r6.session.score == 0 and Tricks.comboValue(r6.session) == 0)
+	-- après levée, la même triche est de nouveau rejetée
+	local cheat2 = {}
+	for i = 1, 10 do
+		local t = 0.4 + S + i / 30
+		table.insert(cheat2, { t = t, x = 0, y = 40 * (i / 30) - G * (i / 30) ^ 2 / 2, z = 0, groundY = 0, yaw = (i * 3) % (2 * PI) })
+	end
+	table.insert(cheat2, { t = 0.4 + S + 0.7, x = 0, y = 0, z = 0, groundY = 0, yaw = 0 })
+	local e6b = collect(r6, cheat2)
+	check("QA6 triche suivante rejetée normalement", count(e6b, "rejected") == 1 and r6.rejected.spin_rate == 1)
+end
+
+-- Revue sécurité : correction AntiExploit en plein vol -> le rejet déjà constaté est rendu ; abandon en l'air = combo perdu
+do
+	local run = Validator.newRun(Config, Tricks, "ski", 0, "settle-bad")
+	Validator.runPush(run, { t = 0, x = 0, y = 0, z = 0, groundY = 0, yaw = 0 })
+	Validator.runPush(run, { t = 0.1, x = 0, y = 3, z = -4, groundY = 0, yaw = 0 })
+	Validator.runPush(run, { t = 0.2, x = 0, y = 5, z = -8, groundY = 0, yaw = 3 }) -- rotation impossible
+	check("phase marquée spin_rate", run.tracker.phase ~= nil and run.tracker.phase.bad == "spin_rate")
+	check("settle rend la raison du rejet abandonné", Validator.settle(run.tracker, 1) == "spin_rate")
+	check("settle au sol : aucune raison", Validator.settle(run.tracker, 1) == nil)
+	local srv = (require("@lune/fs").readFile("src/ServerScriptService/Glisse/FreestyleService.server.luau"))
+	check("service : rejet abandonné compté dans run.rejected", srv:find("local bad = Validator%.settle") ~= nil and srv:find("r%.run%.rejected%[bad%]") ~= nil)
+	check("service : correction non serveur tracée (rejected.reposition)", srv:find('reason ~= "server"') ~= nil and srv:find("rejected%.reposition") ~= nil)
+	check("service : abandon en l'air -> combo perdu", srv:find("interrupted and r%.run%.tracker%.inAir") ~= nil)
+	check("service : changement de discipline = interrompu", srv:find("finishRun%(player, now, false, true%)") ~= nil)
+	-- combo perdu par onCrash (même chemin que finishRun interrompu en l'air)
+	local sess = Tricks.newSession(Config.tricks)
+	Tricks.onLand(sess, 1, { airTime = 0.8, airYaw = math.pi, quality = 1 })
+	Tricks.onCrash(sess)
+	check("combo non encaissé après abandon en l'air", sess.score == 0, sess.score)
+end
+
+-- QA : téléportation AVANT la création de session (flush puis place()) -> la nouvelle session hérite du délai
+do
+	local srv = (require("@lune/fs").readFile("src/ServerScriptService/Glisse/FreestyleService.server.luau"))
+	check("service : Repositioned mémorisé sans session", srv:find("lastRepositioned%[player%] = os%.clock%(%)") ~= nil)
+	check("service : nouvelle session stabilisée si téléportation récente", srv:find("Validator%.settle%(r%.run%.tracker, rep %+ fc%.settleSeconds%)") ~= nil)
+	check("service : purge au départ", srv:find("lastRepositioned%[player%] = nil") ~= nil)
+	-- échantillon au sol périmé (ancienne position) puis spawn en l'air avec cap rétabli : ni figure ni rejet
+	local run = Validator.newRun(Config, Tricks, "snowboard", 10, "stale")
+	Validator.settle(run.tracker, 10 + Config.freestyle.settleSeconds)
+	local G = Config.world.gravity
+	local evs = Validator.runPush(run, { t = 10.0, x = -200, y = 0, z = 0, groundY = 0, yaw = 0 })
+	for i = 1, 8 do
+		local t = i / 30
+		for _, e in Validator.runPush(run, { t = 10 + t, x = 0, y = math.max(0, 3 - G * t * t / 2), z = 0, groundY = 0, yaw = math.pi }) do
+			table.insert(evs, e)
+		end
+	end
+	local bad = 0
+	for _, e in evs do
+		if e.type == "rejected" or e.trick then
+			bad += 1
+		end
+	end
+	check("sol périmé + spawn en l'air : ni rejet ni figure", bad == 0, bad)
 end
 
 print(string.format("glisse_freestyle : %d réussis, %d échecs", passed, failed))

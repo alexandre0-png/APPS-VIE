@@ -122,7 +122,9 @@ function Service.init(deps)
 		respawn = function(key, pos)
 			local player = playersByKey[key]
 			if player then
-				Teleport.to(antiExploit, player, pos, nil)
+				Teleport.to(antiExploit, player, pos, nil, function(p, cf)
+					router.fire(Names.PositionCorrected, p, cf, "server")
+				end)
 			end
 		end,
 		progression = progression or {

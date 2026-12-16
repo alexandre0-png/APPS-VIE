@@ -69,6 +69,41 @@ do
 	)
 end
 
+-- Notification du joueur (DescentResult) ---------------------------------------------------------------------------
+do
+	local Defs = require("../src/ReplicatedStorage/Remotes/Definitions")
+	check("remote DescentResult déclarée, serveur -> client", Defs.Names.DescentResult == "DescentResult" and Defs.Definitions.DescentResult.direction == "s2c")
+	local track = { id = "verte_prairie", difficulty = "green", race = { parTime = { fast = 18, slow = 70 } } }
+	local summary = { trackId = "verte_prairie", distance = 700, durationSec = 40, valid = true }
+	local req = { activity = "descent", difficulty = 0.1, factor = 0.9, result = "finish", content = "verte_prairie", durationSec = 40 }
+	local job = DescentRewards.prepare(summary, req, track, true)
+	local ok = DescentRewards.result(summary, job, { ok = true, granted = { coins = 120, xp = 72, tokens = 0, reputation = 1 } })
+	check("descente payée : gains et record", ok ~= nil and ok.rewarded and ok.coins == 120 and ok.xp == 72 and ok.record and ok.reason == nil and ok.kind == "descent")
+	check("charge utile sans table du client : discoveries vide", ok ~= nil and #ok.discoveries == 0 and ok.cooldownSec == 0)
+	local cd = DescentRewards.result({ valid = true, trackId = "verte_prairie", cooldownSec = 42.2 }, nil, nil)
+	check("délai entre deux descentes : raison cooldown et secondes", cd ~= nil and cd.rewarded == false and cd.reason == "cooldown" and cd.cooldownSec == 42)
+	check("descente valide sans requête (sous le seuil) : too_short", (DescentRewards.result(summary, nil, nil) or {}).reason == "too_short")
+	check("simple fin de glisse invalide sans délai : pas de notification", DescentRewards.result({ valid = false }, nil, nil) == nil)
+	local capped = DescentRewards.result(summary, job, { ok = true, granted = { coins = 0, xp = 0, tokens = 0, reputation = 0 } })
+	check("plafond journalier : daily_cap", capped ~= nil and capped.rewarded == false and capped.reason == "daily_cap")
+	check("échec du versement : error", (DescentRewards.result(summary, job, { ok = false, err = "write_failed" }) or {}).reason == "error")
+	check("durée refusée par Payout : too_short", (DescentRewards.result(summary, job, { ok = false, err = "too_short" }) or {}).reason == "too_short")
+	check("doublon (txId rejoué) : aucune notification", DescentRewards.result(summary, job, { ok = true, duplicate = true, granted = {} }) == nil)
+	local weird = DescentRewards.result(summary, job, { ok = true, granted = { coins = 0 / 0, xp = -5, tokens = 1e12 } })
+	check("valeurs aberrantes bornées (NaN, négatif, énorme)", weird ~= nil and weird.coins == 0 and weird.xp == 0 and weird.tokens == 1e5)
+	check("raisons connues du client", DescentRewards.Reasons.cooldown and DescentRewards.Reasons.daily_cap and DescentRewards.Reasons.too_short)
+	local d = DescentRewards.discovery({ id = "belvedere", nameKey = "poi.belvedere.name" }, { ok = true, granted = { coins = 150, xp = 90 } })
+	check(
+		"découverte de point d'intérêt",
+		d ~= nil and d.kind == "poi" and d.rewarded and d.coins == 150 and d.discoveries[1].id == "belvedere" and d.discoveries[1].nameKey == "poi.belvedere.name"
+	)
+	check(
+		"découverte non payée : aucune notification",
+		DescentRewards.discovery({ id = "x" }, { ok = false }) == nil and DescentRewards.discovery({ id = "x" }, { ok = true, duplicate = true }) == nil
+	)
+	check("intervalle de notification positif", DescentConfig.NotifyMinInterval > 0)
+end
+
 -- Exploration -----------------------------------------------------------------------------------------------------
 do
 	local pois = {

@@ -55,7 +55,7 @@ local MIN_RUN = Economy.AntiFarm.minRunSeconds
 
 local function world(opts)
 	opts = opts or {}
-	local w = { t = 1000000, sent = {}, reports = {}, missions = {}, books = {}, positions = {}, respawns = {}, speed = {}, teleports = {} }
+	local w = { t = 1000000, sent = {}, reports = {}, missions = {}, books = {}, positions = {}, respawns = {}, speed = {}, teleports = {}, locked = {}, lockLog = {} }
 	local track = F.track(opts.race)
 	local prepared = { id = "fixture", difficulty = "blue", race = track.race }
 	w.deps = {
@@ -86,6 +86,10 @@ local function world(opts)
 		end,
 		teleport = function(key, pos, lookAt)
 			w.teleports[key] = { pos = pos, lookAt = lookAt }
+		end,
+		setLocked = function(key, value)
+			w.locked[key] = value
+			table.insert(w.lockLog, { key = key, value = value, t = w.t })
 		end,
 		send = function(key, remote, payload)
 			table.insert(w.sent, { key = key, remote = remote, payload = payload })
@@ -276,6 +280,32 @@ H.test("départ : placement sur la ligne (téléportation légitime), emplacemen
 	end
 end)
 
+H.test("verrou de départ : immobile pendant le compte à rebours, libéré au signal ; libéré si le joueur quitte", function()
+	local w = world()
+	w.c:join("1", "fixture", "classic")
+	w.t += 2
+	w.c:join("2", "fixture", "classic")
+	w.run(w.t + F.cfg.LobbySeconds + 0.5, 0.1)
+	H.eq(w.locked["1"], true, "verrouillé au placement")
+	H.eq(w.locked["2"], true)
+	local goAt = w.c:raceOf("1").core.goAt
+	H.ok(w.t < goAt, "toujours en compte à rebours")
+	w.c:leave("2")
+	H.eq(w.locked["2"], false, "quitter pendant le compte à rebours libère")
+	w.run(goAt + 0.4, 0.1)
+	H.eq(w.locked["1"], false, "libéré au signal de départ")
+	local unlockedAt
+	for _, e in w.lockLog do
+		if e.key == "1" and e.value == false then
+			unlockedAt = e.t
+		end
+	end
+	H.ok(unlockedAt >= goAt - 1e-6 and unlockedAt <= goAt + 0.4, "jamais libéré avant le signal")
+	-- fin de course : plus de verrou résiduel
+	w.run(w.t + 90, 0.1, driver(w, { ["1"] = 38 }))
+	H.eq(w.locked["1"], false)
+end)
+
 H.test("participation trop courte : pas de récompense, mission quand même ; erreur Progression sans plantage", function()
 	local w = world()
 	w.c:join("1", "fixture", "time_trial")
@@ -419,7 +449,7 @@ local function battleWorld(modes)
 			return "ski"
 		end,
 		send = function(key, remote, payload)
-			table.insert(w.sent, { key = key, remote = remote, payload = payload })
+			table.insert(w.sent, { key = key, remote = remote, payload = payload, t = w.t })
 		end,
 		playerOf = function(key)
 			return { key = key }
@@ -623,6 +653,37 @@ H.test("bonus de progression : jamais appliqué aux classements, records ni requ
 				H.ok(not string.find(f, "mult") and not string.find(f, "bonus"), "aucun champ multiplicateur : " .. field)
 			end
 		end
+	end
+end)
+
+H.test("bataille : état personnel diffusé à 4 Hz maximum (valeurs serveur), aucun tir sans match", function()
+	local w = battleWorld()
+	for _, k in { "1", "2", "3" } do
+		w.c:join(k, "ffa")
+		w.positions[k] = v(1000 + tonumber(k) * 300, 1, 1000)
+		w.t += w.cfg.ActionCooldown + 0.01
+	end
+	w.run(w.t + w.cfg.LobbySeconds + w.cfg.CountdownSeconds + 3, 0.05)
+	local statuses = {}
+	for _, s in w.sent do
+		if s.key == "1" and s.remote == "BattleEvent" and s.payload.type == "status" then
+			table.insert(statuses, s.payload)
+		end
+	end
+	H.ok(#statuses >= 4, "diffusion régulière")
+	local last = statuses[#statuses]
+	H.eq(last.hp, w.cfg.MaxHealth)
+	H.eq(last.maxAmmo, w.cfg.Snowball.MaxAmmo)
+	H.ok(last.phase == "running" or last.phase == "countdown")
+	-- fréquence : deux états consécutifs sont séparés d'au moins StatusInterval (un pas de simulation de tolérance)
+	local times = {}
+	for _, s in w.sent do
+		if s.key == "1" and s.remote == "BattleEvent" and s.payload.type == "status" then
+			table.insert(times, s.t)
+		end
+	end
+	for i = 2, #times do
+		H.ok(times[i] - times[i - 1] >= w.cfg.StatusInterval - 0.051, "écart " .. (times[i] - times[i - 1]))
 	end
 end)
 

@@ -80,14 +80,16 @@ end
 
 local runs: { [Player]: any } = {}
 
-local function finishRun(player: Player, now: number, died: boolean?)
+-- interrupted : fin provoquée par le joueur (changement de discipline, retour au départ, fin de glisse) ; en plein vol,
+-- le combo en cours est PERDU (sinon encaisser juste avant une mauvaise réception éviterait la chute).
+local function finishRun(player: Player, now: number, died: boolean?, interrupted: boolean?)
 	local r = runs[player]
 	runs[player] = nil
 	if not r then
 		return
 	end
-	if died then
-		Tricks.onCrash(r.run.session) -- mort ou reset : le combo en cours est perdu, pas encaissé
+	if died or (interrupted and r.run.tracker.inAir) then
+		Tricks.onCrash(r.run.session) -- mort, reset ou abandon en l'air : le combo en cours est perdu, pas encaissé
 	end
 	local summary, plan = Validator.finishRun(r.run, now, player.UserId)
 	-- délai serveur entre deux sessions récompensées (anti-enchaînement : jetons, réputation, missions)
@@ -177,6 +179,7 @@ local function sample(player: Player, r: any, now: number)
 	end
 end
 
+local lastRepositioned: { [Player]: number } = {} -- os.clock() de la dernière téléportation serveur / correction
 local acc = 0
 RunService.Heartbeat:Connect(function(dt: number)
 	acc += dt
@@ -195,7 +198,7 @@ RunService.Heartbeat:Connect(function(dt: number)
 		local r = runs[player]
 		if not riding then
 			if r then
-				finishRun(player, now, humanoid == nil or humanoid.Health <= 0)
+				finishRun(player, now, humanoid == nil or humanoid.Health <= 0, true)
 			end
 		elseif root then
 			local zone = zoneAt(root.Position)
@@ -207,10 +210,14 @@ RunService.Heartbeat:Connect(function(dt: number)
 					outsideSince = nil :: number?,
 				}
 				runs[player] = r
+				local rep = lastRepositioned[player]
+				if rep and now - rep < fc.settleSeconds then
+					Validator.settle(r.run.tracker, rep + fc.settleSeconds)
+				end
 			end
 			if r then
 				if r.run.discipline ~= discipline then
-					finishRun(player, now) -- changement de discipline : nouvelle session à la prochaine image
+					finishRun(player, now, false, true) -- changement de discipline : nouvelle session à la prochaine image
 				else
 					sample(player, r, now)
 					r.outsideSince = if zone then nil else (r.outsideSince or now)
@@ -234,9 +241,30 @@ if RemoteRouter then
 	end)
 end
 
-Api._end = function(player: Player)
+-- Téléportation faite par le serveur (closeWindow) ou correction AntiExploit : la session continue, mais la phase en
+-- l'air en cours est abandonnée et le suivi attend un échantillon au sol (place() d'un concours = pas de figure gratuite).
+if AntiExploit and AntiExploit.Repositioned and type(AntiExploit.Repositioned.connect) == "function" then
+	AntiExploit.Repositioned:connect(function(player: Player, _cf: any, reason: any)
+		-- mémorisé même sans session : place() d'un concours téléporte APRÈS la fin de session (flush), la session
+		-- suivante naît alors avec le même délai de stabilisation (échantillon au sol périmé ignoré)
+		lastRepositioned[player] = os.clock()
+		local r = runs[player]
+		if r then
+			local bad = Validator.settle(r.run.tracker, os.clock() + fc.settleSeconds)
+			if bad then
+				r.run.rejected[bad] = (r.run.rejected[bad] or 0) + 1 -- rejet déjà constaté : compté malgré l'abandon
+			end
+			if reason ~= "server" then
+				-- correction d'anomalie (vitesse, téléportation) pendant la session : tracée dans le résumé
+				r.run.rejected.reposition = (r.run.rejected.reposition or 0) + 1
+			end
+		end
+	end)
+end
+
+Api._end = function(player: Player, interrupted: boolean?)
 	if runs[player] then
-		finishRun(player, os.clock())
+		finishRun(player, os.clock(), false, interrupted == true)
 	end
 end
 Api._live = function(player: Player): any
@@ -256,5 +284,6 @@ Players.PlayerRemoving:Connect(function(player: Player)
 	-- départ : session abandonnée sans récompense (la sauvegarde du joueur est en cours de libération)
 	runs[player] = nil
 	lastPaid[player] = nil
+	lastRepositioned[player] = nil
 	Api.clear(player)
 end)

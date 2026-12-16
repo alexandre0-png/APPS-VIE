@@ -101,6 +101,10 @@ function RaceService.init(deps)
 	if not progression then
 		warn("[Competitions] Progression.reportPlan indisponible : les courses ne verseront aucune récompense")
 	end
+	-- Le client (Glisse) applique le CFrame reçu et repart de là : sans message, la glisse réécrit sa propre position.
+	local function notifyClient(player: Player, cframe: CFrame)
+		router.fire(Names.PositionCorrected, player, cframe, "server")
+	end
 	local trackCache = {}
 	local includeDev = RunService:IsStudio()
 
@@ -160,10 +164,18 @@ function RaceService.init(deps)
 			end
 			return res == true
 		end,
+		-- Verrou de départ : attribut RaceLocked (lu par GlisseClient : physique suspendue) pendant le compte à rebours
+		setLocked = function(key, value)
+			local player = playersByKey[key]
+			local character = player and player.Character
+			if character then
+				character:SetAttribute("RaceLocked", value)
+			end
+		end,
 		teleport = function(key, pos, lookAt)
 			local player = playersByKey[key]
 			if player then
-				Teleport.to(deps.antiExploit, player, pos, lookAt)
+				Teleport.to(deps.antiExploit, player, pos, lookAt, notifyClient)
 			end
 		end,
 		send = function(key, remote, payload)
@@ -244,7 +256,7 @@ function RaceService.init(deps)
 			teleport = function(key, pos, lookAt)
 				local player = playersByKey[key]
 				if player then
-					Teleport.to(deps.antiExploit, player, pos, lookAt)
+					Teleport.to(deps.antiExploit, player, pos, lookAt, notifyClient)
 				end
 			end,
 			progression = progression or {
