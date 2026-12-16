@@ -24,7 +24,7 @@ Economy.AntiFarm = {
 
 -- Récompense unique de fin de tutoriel (Economy.grant, raison "onboarding"). Valeur proposée à l'agent central :
 -- sans elle, un débutant met ~16 min à s'acheter le 1er équipement standard (cible : <= 12 min).
-Economy.Onboarding = { tutorialCoins = 150, tutorialXp = 60 }
+Economy.Onboarding = { tutorialCoins = 150, tutorialXp = 60, minSeconds = 30 } -- minSeconds : durée minimale entre « active » et « done » (mesurée serveur)
 
 -- Budgets de pièces par type de mission (validés par tools/lib/validate_missions.luau).
 Economy.MissionBudget = {

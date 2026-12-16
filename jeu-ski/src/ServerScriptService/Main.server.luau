@@ -37,6 +37,7 @@ local Competitions = safeRequire("Competitions")
 local SnowBattle = safeRequire("SnowBattle")
 local Events = safeRequire("Events")
 local PlayerSettings = safeRequire("PlayerSettings")
+local Descent = safeRequire("Descent")
 
 start("RemoteRouter", RemoteRouter, function()
 	RemoteRouter.init({
@@ -70,6 +71,8 @@ start("Progression", Progression, function()
 		missions = Missions,
 		-- multiplicateur des passes (activité obligatoire) ; absent si Boutique n'a pas démarré
 		multiplier = Boutique and Boutique.GamePasses and Boutique.GamePasses.multiplier,
+		-- points de saison (Boutique) : gagnés par l'activité en jeu, jamais par un achat
+		season = Boutique and Boutique.Season,
 	})
 end)
 start("Missions", Missions, function()
@@ -78,7 +81,16 @@ start("Missions", Missions, function()
 end)
 start("PlayerSettings", PlayerSettings, function()
 	assert(PlayerData and RemoteRouter, "PlayerData et RemoteRouter requis")
-	PlayerSettings.init({ playerData = PlayerData, router = RemoteRouter })
+	PlayerSettings.init({
+		playerData = PlayerData,
+		router = RemoteRouter,
+		-- prime de tutoriel (une seule fois, durée minimale mesurée serveur)
+		onTutorialState = Progression and Progression.onTutorialState,
+	})
+end)
+start("Descent", Descent, function()
+	assert(PlayerData and Progression, "PlayerData et Progression requis")
+	Descent.init({ playerData = PlayerData, progression = Progression, missions = Missions })
 end)
 start("Analytics", Analytics, function()
 	Analytics.init({ router = RemoteRouter })
