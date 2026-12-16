@@ -55,35 +55,39 @@ def cabin():
 
 STEEL = "8D949C"; CONC = "A7A49C"; REDB = "C23127"
 
-def pylon(name, W, H, tiers):
-    reset()
+def pylon(name, W, H, tiers, lod=0):
+    reset(); SG = 28 if not lod else 6
     hm = H - 3.2                      # sommet du mat
     r0 = W * 0.30; r1 = W * 0.17      # rayon base / sommet du mat tubulaire conique
-    rbox("Beton", CONC, "pierre", (0, 0, 0.9), (W * 0.98, W * 0.98, 1.8), 0.2, seg=3)
-    for sx in (-1, 1):
+    rbox("Beton", CONC, "pierre", (0, 0, 0.9), (W * 0.98, W * 0.98, 1.8), 0.2 if not lod else 0.0, seg=3)
+    for sx in ((-1, 1) if not lod else ()):
         for sy in (-1, 1): cyl("Boulon", STEEL, "metal", (sx * W * 0.36, sy * W * 0.36, 1.95), 0.12, 0.3, seg=8)
-    cyl("Platine", STEEL, "metal", (0, 0, 2.0), W * 0.38, 0.28, seg=24)
+    if not lod: cyl("Platine", STEEL, "metal", (0, 0, 2.0), W * 0.38, 0.28, seg=24)
     # mat conique en viroles bridees
     n = tiers
     for i in range(n):
         za = 2.1 + (hm - 2.1) * i / n; zb = 2.1 + (hm - 2.1) * (i + 1) / n
         ra = r0 + (r1 - r0) * i / n; rb = r0 + (r1 - r0) * (i + 1) / n
         band = (i % 4 == 1)
-        cyl("Mat", REDB if (band and i > n * 0.45) else STEEL, None if (band and i > n * 0.45) else "metal", ((0), (0), (za + zb) / 2), ra, zb - za, seg=28, r2=rb)
-        cyl("Bride", STEEL, "metal", (0, 0, zb), rb * 1.16, 0.18, seg=28)
+        cyl("Mat", REDB if (band and i > n * 0.45) else STEEL, None if (band and i > n * 0.45) else "metal", ((0), (0), (za + zb) / 2), ra, zb - za, seg=SG, r2=rb)
+        if not lod: cyl("Bride", STEEL, "metal", (0, 0, zb), rb * 1.16, 0.18, seg=28)
     # echelle de securite + crinoline cote -Y
+    if lod: return pylon_head(name, W, H, hm, lod)
     yl = -r0 * 0.95
     for sx in (-1, 1): rod("Echelle", STEEL, "metal", (sx * 0.28, yl - 0.1, 2.3), (sx * 0.28, yl + 0.0 - (r0 - r1) * 0.0, hm - 1.0), 0.05, seg=6)
     z = 2.6
     while z < hm - 1.2:
         rod("Echelon", STEEL, "metal", (-0.28, yl - 0.1, z), (0.28, yl - 0.1, z), 0.035, seg=5); z += 0.9
+    return pylon_head(name, W, H, hm, 0, r0=r0, r1=r1)
+
+def pylon_head(name, W, H, hm, lod, r0=None, r1=None):
     # plateforme de maintenance avec garde-corps
     zp = hm - 1.2
-    cyl("Plateforme", STEEL, "metal", (0, 0, zp), W * 0.48, 0.14, seg=24)
-    for k in range(16):
+    cyl("Plateforme", STEEL, "metal", (0, 0, zp), W * 0.48, 0.14, seg=24 if not lod else 8)
+    for k in range(16 if not lod else 0):
         a = 2 * math.pi * k / 16
         rod("Garde-corps", STEEL, "metal", (math.cos(a) * W * 0.47, math.sin(a) * W * 0.47, zp), (math.cos(a) * W * 0.47, math.sin(a) * W * 0.47, zp + 1.0), 0.04, seg=5)
-    for zz in (zp + 0.55, zp + 1.0):
+    for zz in ((zp + 0.55, zp + 1.0) if not lod else ()):
         cyl("Garde-corps", STEEL, "metal", (0, 0, zz), W * 0.47, 0.06, seg=16, caps=False)
     # tete : traverse + deux batteries de galets (fermeture/balancier)
     zt = hm + 0.1
@@ -92,17 +96,45 @@ def pylon(name, W, H, tiers):
         xs = sx * W * 0.3
         rbox("Balancier", DARKM, "metal", (xs, 0, zt + 0.95), (0.5, 3.3, 0.45), 0.1, seg=3)
         rod("Fourche", STEEL, "metal", (xs, 0, zt + 0.3), (xs, 0, zt + 0.7), 0.14, seg=8)
-        for j in range(5):
-            yj = (j - 2) * 0.66
-            cyl("Galet", RUB, "caoutchouc", (xs, yj, zt + 1.45), 0.34, 0.42, seg=16, rot=(0, math.pi / 2, 0))
-            cyl("Moyeu", STEEL, "metal", (xs, yj, zt + 1.45), 0.12, 0.5, seg=8, rot=(0, math.pi / 2, 0))
-        for yy in (-1.4, 1.4): rbox("Garde-cable", STEEL, "metal", (xs, yy, zt + 1.9), (0.5, 0.12, 0.7), 0.03, seg=2)
+        for j in range(5 if not lod else 2):
+            yj = ((j - 2) * 0.66) if not lod else (j - 0.5) * 1.3
+            cyl("Galet", RUB, "caoutchouc", (xs, yj, zt + 1.45), 0.34, 0.42, seg=16 if not lod else 6, rot=(0, math.pi / 2, 0))
+            if not lod: cyl("Moyeu", STEEL, "metal", (xs, yj, zt + 1.45), 0.12, 0.5, seg=8, rot=(0, math.pi / 2, 0))
+        for yy in ((-1.4, 1.4) if not lod else ()): rbox("Garde-cable", STEEL, "metal", (xs, yy, zt + 1.9), (0.5, 0.12, 0.7), 0.03, seg=2)
     box("Balise", REDB, None, (0, 0, hm + 2.6), (0.5, 0.5, 0.6))
     export(name, (W, H, W), views=[(-35, 14)])
 
 def pylon_a(): pylon("Pylon_Lift_A", 4, 40, 12)
 def pylon_b(): pylon("Pylon_Lift_B", 5, 55, 15)
+def pylon_a1(): pylon("Pylon_Lift_A_LOD1", 4, 40, 3, 1)
+def pylon_b1(): pylon("Pylon_Lift_B_LOD1", 5, 55, 3, 1)
 
-ALL = {"Gondola_Cabin": cabin, "Pylon_Lift_A": pylon_a, "Pylon_Lift_B": pylon_b}
+SEATB = "23262C"
+
+def chair(name, W):
+    """siege fixe a pince, avec bulle ouvrante abaissee : coque rembourree, barre de securite, repose-pieds, suspente en Y et pince"""
+    reset(); hw = W / 2
+    rbox("Assise", SEATB, "toile", (0, -0.2, 1.55), (W - 0.5, 2.2, 0.5), 0.16, seg=4)
+    rbox("Dossier", SEATB, "toile", (0, 1.15, 2.85), (W - 0.5, 0.6, 2.3), 0.2, seg=4)
+    rbox("Dossier", SEATB, "toile", (0, 1.05, 4.05), (W - 0.9, 0.5, 0.35), 0.12, seg=3)
+    for sx in (-1, 1):
+        x = sx * (hw - 0.15)
+        rbox("Accoudoir", DARKM, "caoutchouc", (x, 0.0, 2.55), (0.4, 2.6, 0.28), 0.1, seg=3)
+        rod("Cadre", ALU, "metal", (x, 1.3, 0.9), (x, 1.3, 4.4), 0.16, seg=10)
+        rod("Cadre", ALU, "metal", (x, -1.3, 2.55), (x, -1.3, 0.4), 0.13, seg=8)
+        rod("Cadre", ALU, "metal", (x, -1.3, 2.55), (x, 1.3, 2.55), 0.13, seg=8)
+        rod("Pivot", ALU, "metal", (x, 1.3, 4.4), (0, 1.3, 6.3), 0.14, 0.12, seg=8)
+    rod("Repose", ALU, "metal", (-hw + 0.15, -1.3, 0.4), (hw - 0.15, -1.3, 0.4), 0.12, seg=8)
+    rbox("Repose-pieds", RUB, "caoutchouc", (0, -1.3, 0.45), (W - 0.8, 0.9, 0.12), 0.04, seg=2)
+    rod("Barre", ALU, "metal", (-hw + 0.1, -1.55, 3.9), (hw - 0.1, -1.55, 3.9), 0.12, seg=8)
+    for sx in (-1, 1): rod("Barre", ALU, "metal", (sx * (hw - 0.1), -1.55, 3.9), (sx * (hw - 0.2), -0.6, 4.6), 0.1, seg=6)
+    rod("Suspente", ALU, "metal", (0, 1.3, 6.2), (0, 1.3, 7.0), 0.3, 0.26, seg=10)
+    rbox("Pince", DARKM, "metal", (0, 1.3, 7.15), (1.0, 1.6, 0.8), 0.18, seg=4)
+    cyl("Pince", DARKM, "metal", (0, 1.3, 7.55), 0.4, 0.3, seg=14, rot=(math.pi / 2, 0, 0))
+    export(name, (W, 7, 4), views=[(-35, 18)])
+
+ALL = {"Gondola_Cabin": cabin, "Pylon_Lift_A": pylon_a, "Pylon_Lift_B": pylon_b,
+       "Pylon_Lift_A_LOD1": pylon_a1, "Pylon_Lift_B_LOD1": pylon_b1,
+       "Chair_3": lambda: chair("Chair_3", 7), "Chair_4": lambda: chair("Chair_4", 9), "Chair_6": lambda: chair("Chair_6", 13)}
 if __name__ == "__main__":
     for k in (sys.argv[1:] or ALL): ALL[k]()
