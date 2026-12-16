@@ -9,6 +9,7 @@ local HubGuide = require("../src/ReplicatedStorage/WildRush/HubGuide")
 local HudLayout = require("../src/ReplicatedStorage/WildRush/HudLayout")
 local RunReveal = require("../src/ReplicatedStorage/WildRush/RunReveal")
 local MapModel = require("../src/StarterPlayer/StarterPlayerScripts/MapModel")
+local MapAtlas = require("../src/ReplicatedStorage/WildRush/MapAtlas")
 
 local passed, failed = 0, 0
 local function check(name, cond)
@@ -104,6 +105,8 @@ for _, inset in ipairs({ 36, 58 }) do
 		check(tag .. " : marges egales gauche / droite", math.abs(P.x - (w - P.right)) <= 1)
 		local M = MapModel.layout(w, h, inset)
 		check(tag .. " : carte sous la barre Roblox", M.PanelY >= inset)
+		local V = MapAtlas.layout(w, h, { top = inset }, {})
+		check(tag .. " : carte visuelle sous la barre Roblox", V.Panel.y >= inset and V.Panel.y + V.Panel.h <= h)
 		local Z = HudLayout.bottomSheet(w, h, { top = inset }, 0.62)
 		check(tag .. " : zoo (panneau du bas) sous la barre Roblox", Z.y >= inset)
 	end
@@ -119,7 +122,9 @@ do
 		check("S2 : " .. name .. " pose son panneau par HudLayout.panel (zone sure)", src(name):find("HudLayout.panel(", 1, true) ~= nil)
 	end
 	check("S2 : Zoo : inset reel (plus de 58 en dur)", src("ZooUI"):find("{ top = 58 }, self.detail", 1, true) == nil)
-	check("S2 : Carte : inset reel", src("MapUI"):find("UiKit.insets().top", 1, true) ~= nil)
+	-- carte visuelle (2026-12-16) : MapUI passe TOUS les insets reels (barre, encoches, marge TV) a MapAtlas.layout
+	-- (avant : seulement .top a MapModel.layout) ; la position sous la barre est verifiee par cartevisuelle.luau.
+	check("S2 : Carte : inset reel", src("MapUI"):find("MapAtlas.layout(size.X, size.Y, UiKit.insets()", 1, true) ~= nil)
 	check("S2 : une seule lecture des insets (UiKit.insets)", src("WildRushClient.client"):find("local readInsets = UiKit.insets", 1, true) ~= nil)
 	check("S14 : bandeau « Mode test Studio » cache sous un panneau ou l'ecran de fin", src("WildRushClient.client"):find("and not hubState.anyPanel()\n\t\tand not (endScreenUI", 1, true) ~= nil)
 end

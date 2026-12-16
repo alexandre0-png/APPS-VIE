@@ -719,7 +719,7 @@ local albumUI = require(Scripts:WaitForChild("AlbumUI")).new(gui, {
 		hubState.closePanels()
 	end,
 })
--- Ecrans dedies (modules MapUI et MissionsUI) : la carte (trajet jaune, checklist) et le bloc-notes des missions.
+-- Ecrans dedies (modules MapUI et MissionsUI) : la carte visuelle des 5 iles (fiche par ile) et le bloc-notes des missions.
 local mapUI = MapUI.new(gui, {
 	formatObjective = QuestModel.formatObjective,
 	onClose = function()
@@ -959,7 +959,7 @@ hubState.padNav = (function()
 				elseif hubState.panelMode == "missions" then
 					return "missions", PadNavM.pickButton(missionsUI.pad)
 				elseif mapUI:IsOpen() then
-					return "map", PadNavM.pickButton(mapUI.screen)
+					return mapUI:PadContext(), mapUI:PadTarget() -- carte : l'ile actuelle (cycle des iles) ; fiche : Y aller
 				elseif hubPanel:IsOpen() then
 					return "panel", PadNavM.pickButton(hubPanel.panel)
 				elseif hubMode and not inRun and playButton.Visible then
@@ -976,6 +976,9 @@ hubState.padNav = (function()
 					return true
 				elseif context == "guide" then
 					return false -- B passe la carte du guide (gestionnaire Echap / B ci-dessous)
+				elseif context == "mapsheet" then
+					mapUI:CloseSheet() -- B ferme d'abord la fiche d'ile, puis (second appui) la carte
+					return true
 				elseif context ~= "hub" and context ~= "end" then
 					hubState.closePanels()
 					return true
@@ -997,6 +1000,8 @@ pcall(function()
 		local isBack = input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB
 		if isBack and hubState.guide and hubState.guide:IsOpen() then
 			hubState.guide:_advance("skip") -- carte du guide ouverte : Echap / B la passent
+		elseif input.KeyCode == Enum.KeyCode.Escape and mapUI:SheetOpen() then
+			mapUI:CloseSheet() -- fiche d'ile ouverte : Echap la ferme, la carte reste
 		elseif input.KeyCode == Enum.KeyCode.Escape and hubState.anyPanel() then
 			hubState.closePanels()
 		end
