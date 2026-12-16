@@ -163,7 +163,17 @@ function Agenda.build(Config, Rewards, SD, now, opts)
 		local a, b = limitedWindow(Rewards, e, today, now)
 		if a then
 			local sp = type(e.species) == "number" and Config.PETS[e.species] or nil
-			local reward = type(sp) == "table" and (" Espèce exclusive : " .. tostring(sp.name) .. " (plumes d'événement).") or ""
+			local reward = ""
+			if type(sp) == "table" then
+				-- 2026-12-16 : rareté Exclusif = œuf contre plumes d'événement ; autre rareté (Divin #75 / #76) = tirage normal de son œuf, pendant la fenêtre seulement
+				local tn = Config.TIERS and Config.TIERS[sp.tier] and Config.TIERS[sp.tier].name or ""
+				local ex = Config.PLUMES and Config.PLUMES.exclusiveName or "Exclusif"
+				if tn == ex then
+					reward = " Espèce exclusive : " .. tostring(sp.name) .. " (plumes d'événement)."
+				else
+					reward = " Espèce exclusive : " .. tostring(sp.name) .. " (œuf " .. tn .. ", seulement pendant l'événement)."
+				end
+			end
 			out[#out + 1] = entry("limited_" .. tostring(e.id), "event", "🎉", tostring(e.name), "Du " .. Agenda.dateLabel(Rewards, a) .. " au " .. Agenda.dateLabel(Rewards, b - 1) .. "." .. reward, a, b, now)
 		end
 	end

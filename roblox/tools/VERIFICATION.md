@@ -14,6 +14,20 @@
 | Les mêmes tests avec Lune | `lune run roblox/tests/run.luau` | Exécuté par l'autre environnement (454 réussis à l'époque, selon son rapport ; non relancé avec les nouveaux tests) ; non exécutable ici. |
 | Playtest Roblox Studio (2 joueurs) | voir `publication/LISTING.md` §5 | **Non fait.** Tout ce qui touche au rendu, au réseau, aux DataStore et aux achats n'a été que relu. |
 
+## Passe « rétention : Divins d'événement, défi du jour, ouverture d'œuf, mesures » (2026-12-16)
+
+Exécuté (commande lancée, résultat observé) :
+- `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : « Aucun problème détecté ». Avant la correction finale : 1 échec (`bestiaire_v2` attendait 6 Divins hors événement ; c'est 4 maintenant que 75 et 76 sont des espèces d'événement). Test adapté (4 hors fenêtre, 5 avec le printemps, 76 absent hors été), puis tout relancé.
+- `python3 roblox/tests/run_retention.py` : 39 réussies, 0 échec (DailyDex, Telemetry rétention, ReturnNotice, CalendarOpenFx.plan / dayClaimed). Mutants faits à la main (garantie, rareté cible) : 2 échecs signalés chacun.
+- Suites ciblées : lot11 (88), economie_fin (28), calendrier_visuel (52), agenda (43), showcase (85), volgardes (52), lot18 (49), bestiaire_v2 (35) : 0 échec.
+- `python3 roblox/tools/sim_economy.py jeu 300 10` avant / après : jalons de rareté et de maison identiques (Divin compris). `fin 25 5` : 24m02 / 8,1 h / 4,0 j / 14,0 j (86 espèces), dans les bandes.
+- `stylua --check` (2.7.0) : OK sur DailyDex, ReturnNotice, CalendarOpenFx, CalendarUi, retention.luau. Telemetry.lua et Agenda.lua avaient déjà des écarts de format avant cette passe : pas reformatés en entier, pour garder un diff ciblé.
+- `rojo build` sur default.project.json et hub.project.json : OK.
+
+Non exécuté : selene (le std Roblox ne se télécharge pas : « error when getting API dump ») ; Lune (pas de runner autonome pour ces tests) ; AnalyticsService réel (coupé en Studio et en tests, par construction).
+
+À tester dans Studio : voir `A_FAIRE_UTILISATEUR.md`, section « 0unvicies ».
+
 ## Passe « éclosion 3D + animations » (2026-12-11, branche claude/jeu1-eclosion-3d)
 
 Outils installés par `scripts/setup-roblox-toolchain.sh` (branche main) dans `~/.roblox-tools/bin`, réellement lancés :
