@@ -300,7 +300,7 @@ k(
 	"mission.daily.slalom_clean.title",
 	"Slalom sans porte manquée",
 	"Slalom with no missed gate",
-	"Slalom sin puertas falladas",
+	"Slalom sin fallar puertas",
 	"Slalom ohne verpasstes Tor",
 	"Slalom sem falhar portas",
 	"Slalom senza porte saltate"
@@ -319,56 +319,24 @@ k("mission.career.first_win.title", "Première victoire", "First win", "Primera 
 k("mission.career.black_clear.title", "Dompter une piste noire", "Clear a black run", "Domina una pista negra", "Schwarze Piste meistern", "Domina uma pista preta", "Domina una pista nera")
 k("mission.career.explorer_20.title", "Explorateur : 20 lieux", "Explorer: 20 places", "Explorador: 20 lugares", "Entdecker: 20 Orte", "Explorador: 20 locais", "Esploratore: 20 luoghi")
 k("mission.career.tricks_500.title", "500 figures réussies", "Land 500 tricks", "500 trucos realizados", "500 Tricks gelandet", "500 manobras feitas", "500 figure eseguite")
-k(
-	"mission.career.rank_amateur.title",
-	"Atteindre le rang Amateur",
-	"Reach Amateur rank",
-	"Alcanza el rango Aficionado",
-	"Rang Amateur erreichen",
-	"Alcança o rank Amador",
-	"Raggiungi il rango Amatore"
-)
+k("mission.career.rank_amateur.title", "Atteindre le rang Amateur", "Reach Amateur rank", "Rango Aficionado", "Rang Amateur erreichen", "Alcança o rank Amador", "Raggiungi il rango Amatore")
 k(
 	"mission.career.rank_confirmed.title",
 	"Atteindre le rang Confirmé",
 	"Reach Confirmed rank",
 	"Alcanza el rango Avanzado",
-	"Rang Fortgeschritten erreichen",
+	"Rang Fortgeschritten",
 	"Alcança o rank Confirmado",
 	"Raggiungi il rango Esperto"
 )
-k(
-	"mission.career.rank_expert.title",
-	"Atteindre le rang Expert",
-	"Reach Expert rank",
-	"Alcanza el rango Experto",
-	"Rang Experte erreichen",
-	"Alcança o rank Especialista",
-	"Raggiungi il rango Professionista"
-)
-k(
-	"mission.career.rank_champion.title",
-	"Atteindre le rang Champion",
-	"Reach Champion rank",
-	"Alcanza el rango Campeón",
-	"Rang Champion erreichen",
-	"Alcança o rank Campeão",
-	"Raggiungi il rango Campione"
-)
+k("mission.career.rank_expert.title", "Atteindre le rang Expert", "Reach Expert rank", "Alcanza el rango Experto", "Rang Experte erreichen", "Rank Especialista", "Rango Professionista")
+k("mission.career.rank_champion.title", "Atteindre le rang Champion", "Reach Champion rank", "Alcanza el rango Campeón", "Rang Champion erreichen", "Alcança o rank Campeão", "Rango Campione")
 k("mission.career.rank_elite.title", "Atteindre le rang Élite", "Reach Elite rank", "Alcanza el rango Élite", "Rang Elite erreichen", "Alcança o rank Elite", "Raggiungi il rango Élite")
 k("mission.sponsor.cime.intro.title", "Cime : premier défi", "Cime: first challenge", "Cime: primer reto", "Cime: erste Aufgabe", "Cime: primeiro desafio", "Cime: prima sfida")
 k("mission.sponsor.cime.pro.title", "Cime : défi pro", "Cime: pro challenge", "Cime: reto pro", "Cime: Profi-Aufgabe", "Cime: desafio pro", "Cime: sfida pro")
 k("mission.sponsor.glacier.intro.title", "Glacier : premier défi", "Glacier: first challenge", "Glacier: primer reto", "Glacier: erste Aufgabe", "Glacier: primeiro desafio", "Glacier: prima sfida")
 k("mission.sponsor.aurore.intro.title", "Aurore : premier défi", "Aurore: first challenge", "Aurore: primer reto", "Aurore: erste Aufgabe", "Aurore: primeiro desafio", "Aurore: prima sfida")
-k(
-	"mission.sponsor.glacier.pro.title",
-	"Glacier : contrat pro",
-	"Glacier: pro contract",
-	"Glacier: contrato profesional",
-	"Glacier: Profivertrag",
-	"Glacier: contrato profissional",
-	"Glacier: contratto pro"
-)
+k("mission.sponsor.glacier.pro.title", "Glacier : contrat pro", "Glacier: pro contract", "Glacier: contrato pro", "Glacier: Profivertrag", "Glacier: contrato pro", "Glacier: contratto pro")
 k("mission.sponsor.aurore.pro.title", "Aurore : ambassadeur", "Aurore: ambassador", "Aurore: embajador", "Aurore: Botschafter", "Aurore: embaixador", "Aurore: ambasciatore")
 k("rank.beginner", "Débutant", "Beginner", "Principiante", "Anfänger", "Iniciante", "Principiante")
 k("rank.amateur", "Amateur", "Amateur", "Aficionado", "Amateur", "Amador", "Amatore")

@@ -280,6 +280,20 @@ H.test("événements : chaque événement du calendrier a son nom traduit (6 lan
 	H.ok(n >= 1, "événements lus : " .. n)
 end)
 
+H.test("titres de missions : <= LengthLimits.title dans les 6 langues (aucun rognage)", function()
+	local checked = 0
+	for key, entry in LocaleUI do
+		if string.find(key, "^mission%.") and string.find(key, "%.title$") then
+			for _, lang in Locale.Languages do
+				local l = len(entry[lang])
+				H.ok(l <= UI.LengthLimits.title, string.format("%s %s : %d > %d (%s)", key, lang, l, UI.LengthLimits.title, entry[lang]))
+			end
+			checked += 1
+		end
+	end
+	H.ok(checked >= 25, "titres de missions contrôlés : " .. checked)
+end)
+
 H.test("Text : interpolation, repli de langue, choix de langue", function()
 	H.eq(text:t("ui.tuto.progress.label", "en", { n = 3, total = 12 }), "Step 3/12")
 	H.eq(text:t("ui.tuto.progress.label", "de", { n = 1, total = 12 }), "Schritt 1/12")
