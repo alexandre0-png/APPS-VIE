@@ -212,6 +212,8 @@ Objectif : décrire chaque piste en données (une source de vérité), la valide
 
 - **Secteur Mélèzes (étape 4)** : plateaux `melezes_gare` (3 320, 480, 1 900) et `melezes_sommet` (3 640, 700, 780) ; `telecabine_village` (village → gare, licence `blue`, `gateTrack bleue_vallee`) et `telesiege_melezes` (gare → sommet, `gateTrack bleue_meleze`) OUVERTES ; 3 bleues Mélèze Doré / Cime des Mélèzes / Combe Blanche (~1 124 studs, sommet → gare, bosse/saut) + `bleue_vallee` « La Vallée » (1 766 studs, gare → village = retour obligatoire). Altitudes ajustées par rapport au plan (gare 480, sommet 700) pour tenir la pente bleue <= 0,24. Pentes constantes par construction. `tests/world.luau` : graphe d'accès (marche, ski, remontées) — du village on atteint toutes les zones et chaque zone ramène au village (aucun cul-de-sac). Reste du secteur : rouges, Étoile (nocturne bleue), snowpark.
 
+- **Exploration (points d'intérêt)** : `Config/Exploration.List` (9 points, fichier GÉNÉRÉ par `tools/gen_exploration.luau` depuis `tools/lib/exploration_sites.luau`, sol réel + 3 studs) : belvédère, clairière, sentiers, arène, gare et sommet des Mélèzes, cachette de la Combe, belvédère de la Vallée ; `value` 0,15 → 0,75 (valeurs proposées, Économie les ajuste). Aucun point sur l'axe d'une piste (le centre de la piste ne découvre rien), tous dans une zone accessible, rayons disjoints, textes 6 langues (`poi.<id>.name`). `lift_ridden` : émis par LiftService à l'arrivée réelle en gare haute (serveur).
+
 ## Records (Compétitions) — à définir
 
 ### Compétitions — 2e vague (manches, classements globaux, départ téléporté)
