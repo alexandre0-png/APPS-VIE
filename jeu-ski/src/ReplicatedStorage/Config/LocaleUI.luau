@@ -457,7 +457,7 @@ k(
 	"Se compra con monedas del juego. Ningún objeto mejora la velocidad.",
 	"Kauf mit im Spiel verdienten Münzen. Kein Gegenstand erhöht das Tempo.",
 	"Compra com moedas ganhas a jogar. Nenhum item melhora a velocidade.",
-	"Acquisti con monete guadagnate giocando. Nessun oggetto aumenta la velocità."
+	"Acquisti con monete di gioco. Nessun oggetto aumenta la velocità."
 )
 k("ui.equip.equip.btn", "Équiper", "Equip", "Equipar", "Anlegen", "Equipar", "Equipaggia")
 k("ui.equip.unequip.btn", "Retirer", "Remove", "Quitar", "Ablegen", "Remover", "Rimuovi")
