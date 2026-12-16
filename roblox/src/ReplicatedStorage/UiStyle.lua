@@ -23,28 +23,32 @@ UiStyle.SPACING = { xs = 4, sm = 6, md = 10, lg = 16 }
 -- Bordures.
 UiStyle.STROKE = { panel = 2, button = 2, glossy = 3 }
 
--- Palette commune (RGB 0-255). Les valeurs historiques de Client.client.lua sont gardées ; seul le texte des boutons désactivés est éclairci (contraste).
+-- Palette commune (RGB 0-255). Refonte des menus v4 (retour Studio du 2026-12-16) : fond sombre PROFOND (bleu nuit) au lieu du vert, cartes plus
+-- claires que le fond (card, cardHi), liseré doux (line) ; chaque catégorie de menu a sa couleur d'accent (UiStyle.ACCENT). Mêmes clés qu'avant.
 UiStyle.COLORS = {
-	bg = { 15, 42, 27 },
-	panel = { 29, 77, 51 },
-	pill = { 10, 30, 20 },
-	yellow = { 255, 210, 63 },
-	text = { 244, 255, 246 },
-	muted = { 159, 199, 173 },
+	bg = { 14, 17, 34 },
+	panel = { 32, 38, 70 },
+	pill = { 9, 11, 24 },
+	card = { 26, 31, 60 },
+	cardHi = { 42, 50, 92 },
+	line = { 78, 90, 140 },
+	yellow = { 255, 205, 72 },
+	text = { 242, 244, 255 },
+	muted = { 168, 178, 214 },
 	red = { 255, 107, 107 },
-	green = { 91, 227, 125 },
-	dis = { 75, 91, 81 },
-	dark = { 43, 34, 0 },
-	disText = { 205, 218, 210 },
+	green = { 96, 226, 140 },
+	dis = { 58, 63, 88 },
+	dark = { 26, 20, 6 },
+	disText = { 200, 204, 224 },
 }
 
 -- Couples (texte, fond) réellement utilisés par les panneaux : contraste >= MIN_CONTRAST exigé.
 UiStyle.MIN_CONTRAST = 4.5
 UiStyle.PAIRS = {
-	{ "text", "bg" }, { "text", "panel" }, { "text", "pill" }, { "text", "dis" },
-	{ "muted", "bg" }, { "muted", "panel" }, { "muted", "pill" },
-	{ "yellow", "bg" }, { "yellow", "panel" }, { "yellow", "pill" },
-	{ "green", "bg" }, { "green", "panel" }, { "green", "pill" },
+	{ "text", "bg" }, { "text", "panel" }, { "text", "pill" }, { "text", "dis" }, { "text", "card" }, { "text", "cardHi" },
+	{ "muted", "bg" }, { "muted", "panel" }, { "muted", "pill" }, { "muted", "card" }, { "muted", "cardHi" },
+	{ "yellow", "bg" }, { "yellow", "panel" }, { "yellow", "pill" }, { "yellow", "card" },
+	{ "green", "bg" }, { "green", "panel" }, { "green", "pill" }, { "green", "card" },
 	{ "dark", "yellow" }, { "dark", "green" }, { "dark", "red" },
 	{ "disText", "dis" },
 }
@@ -576,7 +580,7 @@ end
 -- reste >= 44 px réels. Téléphone plafonné à 0,9 (le HUD ne grossit jamais sur un grand téléphone), tablette à 1,0, bureau à 1,25, console (télé, vue de loin)
 -- de 1,0 à 1,3 avec une marge de 24 px (zone sûre des téléviseurs). Plus gros texte du HUD : HUD_TEXT px de conception -> <= 22 px réels
 -- sur téléphone (0,9 x 24), <= 32 px ailleurs (1,3 x 24).
-UiStyle.HUD_TEXT = 24 -- plus grande TextSize du HUD mis à l'échelle (compteur de pièces, icône de vitesse)
+UiStyle.HUD_TEXT = 24 -- plus grande TextSize du HUD mis à l'échelle (valeur de l'écusson de pièces)
 UiStyle.SCALE = {
 	ref = { 900, 520 },
 	phone = { min = 0.85, max = 0.9, edge = 8, gap = 10 },
@@ -648,13 +652,14 @@ function UiStyle.deviceProfile(cls, vw, vh, measured)
 end
 
 -- Sobriété au départ : le rail se dévoile avec l'avancement (jamais pendant une action). Étape 1 (premier lancement, avant la première éclosion) :
--- pièces, objectif et « Plus » seulement (réglages, arrêter le tutoriel). Étape 2 (première éclosion) : + Boutique, Pets, Missions, compteur de vitesse.
+-- pièces, objectif et « Plus » seulement (réglages, arrêter le tutoriel). Étape 2 (première éclosion) : + Boutique, Pets, Missions.
 -- Étape 3 (étape « combat » du tutoriel, tutoriel fini ou passé, profil existant, joueur expérimenté ou 10 min de session) : tout (Combat, Robux).
+-- Retour Studio du 2026-12-16 : le compteur « VITESSE » du HUD est SUPPRIMÉ (la vitesse reste un système de jeu ; sa valeur est lue dans « Plus »).
 UiStyle.REVEAL = {
 	stages = {
 		{ more = true },
-		{ more = true, shop = true, dex = true, quests = true, speed = true },
-		{ more = true, shop = true, dex = true, quests = true, speed = true, combat = true, robux = true },
+		{ more = true, shop = true, dex = true, quests = true },
+		{ more = true, shop = true, dex = true, quests = true, combat = true, robux = true },
 	},
 	safetySeconds = 600, -- filet : jamais bloqué en sobriété plus de 10 min
 	veteranHatched = 5, -- tutoriel rejoué par un joueur qui a déjà des pets : tout reste visible
@@ -886,6 +891,171 @@ function UiStyle.hatchFit(vw, vh, cls)
 		out.text = { rarity = 16, name = 24, sub = 14, extra = 13, next = 17, all = 16, skip = 18, hint = 16 }
 	end
 	return out
+end
+
+---------------------------------------------------------------- Refonte des menus v4 (retour Studio du 2026-12-16) : système visuel, PUR et testé (tests/menus_v4.luau)
+-- Fond sombre profond (COLORS.bg / card) + UNE couleur d'accent par catégorie ; dégradés (UIGradient) et liserés doux (UIStroke) décrits ici en RGB,
+-- états survol / appui / désactivé, ouverture et fermeture courtes et annulables, UNE police (Gotham) en 3 tailles. Le client ne fait qu'appliquer.
+UiStyle.ACCENT = {
+	shop = { 255, 196, 64 }, -- boutique (or)
+	robux = { 96, 226, 140 }, -- boutique Robux (vert)
+	pass = { 184, 148, 255 }, -- passe de combat (violet)
+	packs = { 255, 154, 84 }, -- packs (orange)
+	hatch = { 96, 210, 255 }, -- couveuse, activités (cyan)
+	bonus = { 96, 210, 255 },
+	quests = { 255, 130, 176 }, -- missions (rose)
+	dex = { 120, 196, 255 }, -- collection (bleu)
+	top = { 255, 214, 110 },
+	combat = { 255, 120, 104 },
+	more = { 200, 206, 236 }, -- Plus, Corbeau, Kiosque : neutre clair
+}
+-- Une police (Gotham), 3 tailles de conception : titre, corps (boutons, noms), légende (prix secondaire, compteurs). <= 22 px réels sur téléphone (x 0,9 max)
+-- et <= 32 px ailleurs ; jamais sous TEXT_MIN (12).
+UiStyle.TYPE = { title = 22, body = 15, caption = 12 }
+-- Mouvement : ouverture 0,16 s (échelle 0,95 -> 1, sans rebond > 1,05), fermeture 0,12 s, survol 0,08 s ; toute animation est annulée par la suivante.
+UiStyle.MOTION = { open = 0.16, close = 0.12, from = 0.95, hover = 0.08, press = 0.95, hoverScale = 1.03, maxScale = 1.05 }
+
+local function clamp255(v)
+	return math.max(0, math.min(255, math.floor(v + 0.5)))
+end
+-- Couleur éclaircie (k > 0, vers le blanc) ou assombrie (k < 0, vers le noir), k dans [-1, 1]. Entrée invalide : gris moyen.
+function UiStyle.shade(c, k)
+	if not isRgb(c) then
+		return { 128, 128, 128 }
+	end
+	local t = (type(k) == "number" and k == k) and math.max(-1, math.min(1, k)) or 0
+	local out = {}
+	for i = 1, 3 do
+		if t >= 0 then
+			out[i] = clamp255(c[i] + (255 - c[i]) * t)
+		else
+			out[i] = clamp255(c[i] * (1 + t))
+		end
+	end
+	return out
+end
+-- Mélange de deux couleurs (t = 0 : a, t = 1 : b).
+function UiStyle.mix(a, b, t)
+	if not (isRgb(a) and isRgb(b)) then
+		return isRgb(a) and a or { 128, 128, 128 }
+	end
+	local k = (type(t) == "number" and t == t) and math.max(0, math.min(1, t)) or 0
+	return { clamp255(a[1] + (b[1] - a[1]) * k), clamp255(a[2] + (b[2] - a[2]) * k), clamp255(a[3] + (b[3] - a[3]) * k) }
+end
+-- Accent d'une catégorie (clé de UiStyle.ACCENT), repli : or de la boutique.
+function UiStyle.accentOf(key)
+	return UiStyle.ACCENT[key] or UiStyle.ACCENT.shop
+end
+-- Accent d'une fenêtre selon son onglet et son filtre : la boutique change de teinte avec l'onglet (Robux vert, Passe violet), le filtre Packs est orange,
+-- Bonus > Activités (couveuse, coffres) est cyan. Retourne un triplet RGB.
+function UiStyle.panelAccent(name, tab, cat)
+	if name == "shop" then
+		if tab == "pass" then
+			return UiStyle.ACCENT.pass
+		elseif tab == "robux" then
+			return cat == "packs" and UiStyle.ACCENT.packs or UiStyle.ACCENT.robux
+		end
+		return UiStyle.ACCENT.shop
+	elseif name == "bonus" then
+		return tab == "act" and UiStyle.ACCENT.hatch or UiStyle.ACCENT.bonus
+	end
+	return UiStyle.ACCENT[name] or UiStyle.ACCENT.more
+end
+-- Dégradé vertical (haut -> bas) d'une surface. kind : "panel" (fond de fenêtre), "header" (bandeau de titre teinté), "card" (carte d'objet),
+-- "tile" (case d'icône teintée), "primary" (bouton principal, couleur d'accent), "ghost" (bouton secondaire), "rail" (bouton du rail).
+-- Retourne { top = rgb, bottom = rgb, rotation = 90 }.
+function UiStyle.gradient(kind, accent)
+	local C = UiStyle.COLORS
+	local a = isRgb(accent) and accent or UiStyle.ACCENT.shop
+	local top, bottom
+	if kind == "panel" then
+		top, bottom = UiStyle.shade(C.bg, 0.06), C.bg
+	elseif kind == "header" then
+		top, bottom = UiStyle.mix(C.panel, a, 0.28), C.panel
+	elseif kind == "card" then
+		top, bottom = C.cardHi, C.card
+	elseif kind == "tile" then
+		top, bottom = UiStyle.mix(C.card, a, 0.35), UiStyle.mix(C.bg, a, 0.12)
+	elseif kind == "primary" then
+		top, bottom = UiStyle.shade(a, 0.16), UiStyle.shade(a, -0.1)
+	elseif kind == "rail" then
+		top, bottom = C.cardHi, C.pill
+	else -- ghost
+		top, bottom = UiStyle.shade(C.panel, 0.08), C.card
+	end
+	return { top = top, bottom = bottom, rotation = 90 }
+end
+-- État visuel d'un bouton. kind : "primary" (accent plein, texte sombre), "ghost" (sombre, texte clair), "danger" (rouge). st : "idle" | "hover" |
+-- "press" | "disabled". Retourne { bg, text, stroke (RGB), strokeT (transparence du liseré), scale }. Le texte garde >= 4,5:1 sur le fond dans tous les états.
+function UiStyle.buttonState(kind, st, accent)
+	local C, M = UiStyle.COLORS, UiStyle.MOTION
+	if st == "disabled" then
+		return { bg = C.dis, text = C.disText, stroke = C.dis, strokeT = 0.6, scale = 1 }
+	end
+	local base, text
+	if kind == "primary" then
+		base, text = isRgb(accent) and accent or UiStyle.ACCENT.shop, C.dark
+	elseif kind == "danger" then
+		base, text = C.red, C.dark
+	else
+		base, text = C.panel, C.text
+	end
+	if st == "hover" then
+		return { bg = UiStyle.shade(base, 0.12), text = text, stroke = UiStyle.shade(base, 0.45), strokeT = 0.1, scale = M.hoverScale }
+	elseif st == "press" then
+		return { bg = UiStyle.shade(base, -0.12), text = text, stroke = UiStyle.shade(base, 0.2), strokeT = 0.3, scale = M.press }
+	end
+	return { bg = base, text = text, stroke = UiStyle.shade(base, 0.3), strokeT = 0.45, scale = 1 }
+end
+
+-- Écusson de monnaie du HUD (remplace la gélule noire à liseré doré et la pièce ronde) : médaille HEXAGONALE en relief (contour, bord, face, facette,
+-- reflet), à gauche, posée sur une plaque arrondie en dégradé bleu nuit ; valeur en gros, « +N/s » en petit dessous. Tout tient dans le rectangle
+-- Layout.pillCoins (w x h, px de conception) : aucun débordement sur la barre Roblox ni sur les autres éléments (Layout le prouve sur 8 écrans).
+-- Hexagone à côtés plats en haut et en bas = trois rectangles de largeur `side` et de hauteur side x racine(3), tournés de 0, 60 et 120 degrés.
+UiStyle.COIN_BADGE = { medalH = 42, plateInset = 6, plateR = 14, value = 24, rate = 12, layers = { 3, 0, -3, -9 } }
+function UiStyle.hexRects(side)
+	local s = (type(side) == "number" and side == side and side > 0) and side or 10
+	local h = s * math.sqrt(3)
+	return { { w = s, h = h, rot = 0 }, { w = s, h = h, rot = 60 }, { w = s, h = h, rot = 120 } }, 2 * s, h
+end
+-- Rectangles (px de conception, relatifs à l'écusson) : { medal = {x, y, w, h, side}, plate, value, rate, text = {value, rate} }.
+function UiStyle.coinBadge(w, h)
+	local B = UiStyle.COIN_BADGE
+	local W = (type(w) == "number" and w == w and w >= 80) and w or 196
+	local Hh = (type(h) == "number" and h == h and h >= 40) and h or 52
+	local mh = math.min(B.medalH, Hh - 4)
+	local side = mh / math.sqrt(3)
+	local mw = 2 * side
+	local medal = { x = 2, y = (Hh - mh) / 2, w = mw, h = mh, side = side }
+	local px = math.floor(medal.x + mw / 2)
+	local plate = { x = px, y = B.plateInset, w = W - px, h = Hh - 2 * B.plateInset }
+	local tx = math.ceil(medal.x + mw + 6)
+	local value = { x = tx, y = plate.y + 1, w = W - tx - 8, h = 24 }
+	local rate = { x = tx, y = value.y + value.h, w = W - tx - 8, h = math.max(12, plate.y + plate.h - (value.y + value.h)) } -- juste sous la valeur, sans recouvrement
+	return { medal = medal, plate = plate, value = value, rate = rate, text = { value = B.value, rate = B.rate } }
+end
+
+-- Garde-fou (retour Studio du 2026-12-16, capture 3 : grandes formes translucides en « W / X » au premier plan, NON reproduit hors de Studio) : un
+-- décor d'interface PASSIF (aucun texte, aucune entrée), semi-transparent, TOURNÉ (les effets d'éclosion et de révélation : rayons, ailes, éclats ;
+-- ClipsDescendants ne coupe pas un enfant tourné) qui couvre une grande part de l'écran et vit bien au-delà d'un effet normal est masqué.
+-- o = { w, h (px absolus), sw, sh (écran), transparency, rotation (degrés), age (s), hasText, interactive }. Retourne vrai si l'objet doit être masqué.
+UiStyle.FX_GUARD = { areaFrac = 0.3, minAge = 6, tMin = 0.05, tMax = 0.97 }
+function UiStyle.fxOrphan(o)
+	local G = UiStyle.FX_GUARD
+	if type(o) ~= "table" or o.hasText == true or o.interactive == true then
+		return false
+	end
+	local function n(x)
+		return (type(x) == "number" and x == x and x ~= math.huge and x ~= -math.huge) and x or 0
+	end
+	local sw, sh = n(o.sw), n(o.sh)
+	if sw <= 0 or sh <= 0 then
+		return false
+	end
+	local t, rot, age = n(o.transparency), n(o.rotation) % 90, n(o.age)
+	local tilted = rot > 0.5 and rot < 89.5
+	local cover = (math.max(0, n(o.w)) * math.max(0, n(o.h))) / (sw * sh)
+	return tilted and t > G.tMin and t < G.tMax and cover >= G.areaFrac and age >= G.minAge
 end
 
 return UiStyle

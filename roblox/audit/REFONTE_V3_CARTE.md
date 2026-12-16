@@ -181,3 +181,23 @@ Analyse statique et runtime factice uniquement : rien n'a été vu dans Studio.
 | Hors carte | salles à pièges du Château dans le vide à x = 470, salon à 300 studs en l'air, visibles de loin | dossier `CastleRun` + `Culling.offMapZones` : masqués localement au-delà de 170 studs (aucun point de la zone jouable n'est assez proche) |
 
 `tests/carte.luau` : 47 contrôles (24 -> 47), dont un démarrage réel du serveur dans le runtime factice.
+
+## 6. Passe 4 (2026-12-16) : ponts propres, identité de chaque zone (directives `audit/DIRECTIVES_DECOR_V4.md`)
+
+Analyse statique, tests purs et runtime factice uniquement : rien n'a été vu dans Studio.
+
+| Point | Avant | Après |
+|---|---|---|
+| Pont du Nord | modèle Blender `props.bridge_rail` mis à l'échelle par-dessus le pont procédural (lisses croisées et qui dépassent, rails au sol à travers les planches), planches procédurales qui se recouvrent de 0,1, largeur 6 | `Shared/BridgeKit` : planches jointives (jeu 0,1) de la largeur du tablier, 2 garde-corps parallèles à 5 poteaux par côté, lisses finies dans les poteaux, culées sur les berges, pieux ; largeur 10, passage libre 8,8 ; plus de modèle Blender |
+| Ponton du lac | planches et pieux libres | même kit : garde-corps à une lisse, culée côté rive, ouvert au bout |
+| Hub | modèle `scn_pont_pierre` de 40 studs sur une mare de 18 | pont de bois procédural 26 x 10 (`Config.HubBridge`) ; z-fighting poteaux / lisses détecté par le test du hub puis corrigé |
+| Arène | sable uni | motif (anneaux, emblème) + 4 braseros devant le mur |
+| Marché | stands, kiosque, halle | + arche « Marché », fontaine, 4 jardinières, caisses |
+| Bases | plateformes nues côté place | portail, clôtures basses, potagers, couleur d'accent par base (hors emprise des agrandissements) |
+| Forêt | arbres seuls | ruines, tour de guet, souches, tronc, champignons |
+| Zed (Feu) | plateau d'herbe verte, falaise grise | cendre et basalte, braseros, fissures de lave, cristaux braise, basalte (et au pied du pont de pierre), volcan en fond |
+| Gus (Glace) | fermes vertes | neige, mare gelée, cristaux de glace, sapins enneigés en lisière, toit enneigé, haies givrées |
+| Mara (Nature) | troncs morts, tombes, champignons | + grand arbre à racines et lianes, champignons luminescents, cristaux verts, brume verte |
+| Parts | Builder.build 1 042 | Builder.build 1 086 (≤ 1 100) + identité des zones 329 (budget séparé 380) ; pic du test bout en bout 2 366 -> 2 685 (plafond 7 000) |
+
+Placement : chaque kit est validé avant la pose (chemins à 5 studs sauf poteaux d'arche hors chemin, eau, zones de jeu, nids, postes, pièges, entrées, haies et murs, bord de falaise, décor existant, autres kits, budget). Le serveur pose exactement le plan pur vérifié par les tests (mêmes évitements). `tests/carte.luau` : 65 contrôles (47 -> 65).

@@ -210,7 +210,11 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 	local NPC = { id = nil, foe = nil }
 	local TUTO = { step = 0, done = false, frame = nil }
 	local OnbMod = type(fx) == "table" and fx.Onboarding or nil
-	local FX = { on = type(fx) == "table" and Config.BATTLE_FX ~= nil and Config.BATTLE_FX.Enabled == true, hits = { 0, 0 } }
+	-- audit des animations : le compteur de coups s'appelait aussi FX.hits, comme la fonction des effets de type ; au premier « start » la table écrasait la
+	-- fonction et `pcall(FX.hits, ...)` échouait sans bruit : AUCUN effet de type (ni son d'attaque en scène) ne jouait. Compteur renommé FX.count.
+	local FX = { on = type(fx) == "table" and Config.BATTLE_FX ~= nil and Config.BATTLE_FX.Enabled == true, count = { 0, 0 } }
+	-- réglage « effets réduits partout » (Config.REVEAL.forceReduced) : ni secousse, ni gonflement, ni voile plein écran pendant le combat
+	FX.reduceMotion = type(Config.REVEAL) == "table" and Config.REVEAL.forceReduced == true
 	function FX.sound(key)
 		if type(fx) == "table" and type(fx.sound) == "function" and key then
 			pcall(fx.sound, key)
@@ -234,6 +238,7 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 	local PREFS = type(fx) == "table" and type(fx.prefs) == "table" and fx.prefs or {}
 	PREFS.speed, PREFS.seen = PREFS.speed or 1, PREFS.seen or 0
 	local SC = { scene = nil, delay = 0, events = nil } -- refonte : scène face à face (nil = ancien panneau compact)
+	local END = { token = 0, run = nil, pick = nil } -- écran de fin différé jusqu'à la fin du dernier coup (audit des animations)
 	local function clear()
 		for _, w in ipairs(widgets) do
 			pcall(function()
@@ -255,7 +260,15 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 	end
 
 	-- Lot 10 : intro de combat (plan pur IntroPlan, exécuté par BattleIntro) ; sans module : son de début seulement.
+	function FX.stopIntro()
+		local h = FX.introH
+		FX.introH = nil
+		if type(h) == "table" and type(h.stop) == "function" then
+			pcall(h.stop)
+		end
+	end
 	function FX.intro(p)
+		FX.stopIntro()
 		if not (FX.on and Config.BATTLE_FX.intro and fx.IntroPlan and fx.BattleIntro and type(p.view) == "table") then
 			FX.sound("battle_start")
 			return
@@ -282,7 +295,7 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 			mode = p.duel and "duel" or (p.pvp and "pvp" or (p.npc and "npc" or "tower")), countdown = false, advantage = (mu and fu) and Battle.typeMul(mu.type, fu.type) or 1,
 			me = meInfo, foe = foeInfo,
 		}, { fmtOdds = fx.Odds and fx.Odds.label or nil })
-		fx.BattleIntro.play(gui, plan, {
+		FX.introH = fx.BattleIntro.play(gui, plan, { -- poignée gardée : l'intro s'arrête si la scène se ferme ou si un autre combat commence
 			thumbnail = function(uid)
 				return "rbxthumb://type=AvatarHeadShot&id=" .. tostring(uid) .. "&w=150&h=150"
 			end,
@@ -293,26 +306,58 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 	end
 
 	-- Lot 10 : effets d'attaque par type pour les coups d'un tour (décalés de 0,6 s), texte d'efficacité sur la cible.
+	-- audit des animations : les effets de type suivent la MÊME chronologie que la scène (BattleLayout.timeline : vitesse 1x / 2x / 3x, case plus longue après un
+	-- spécial), sont annulés par « Passer » (FX.skip : effets en cours arrêtés, effets programmés oubliés) et par la fermeture de la scène ; en scène face à face ils
+	-- sont dessinés SOUS les cartes de PV (plan 4 de la racine de la scène), voile plein écran plafonné (éteint en effets réduits), trace au sol écourtée à 1 s.
+	FX.gen, FX.live = 0, {}
+	function FX.skip()
+		FX.gen = FX.gen + 1
+		for _, h in ipairs(FX.live) do
+			pcall(h.stop)
+		end
+		FX.live = {}
+	end
 	function FX.hits(events)
 		if not (FX.on and Config.BATTLE_FX.typeFx and fx.TypeFx and fx.TypeFxData) then
 			return
 		end
+		local BLm = fx.BattleLayout
+		local times = {}
+		if BLm and type(BLm.timeline) == "function" then
+			for _, it in ipairs(BLm.timeline(events, PREFS.speed).items) do
+				times[it.index] = it.at
+			end
+		end
+		local gen, scene0 = FX.gen, SC.scene
+		local live = {}
+		for _, h in ipairs(FX.live) do -- on ne garde que les effets encore en cours (liste bornée)
+			if not h.isDone() then
+				live[#live + 1] = h
+			end
+		end
+		FX.live = live
 		local k = 0
-		for _, ev in ipairs(events or {}) do
+		for i, ev in ipairs(events or {}) do
 			if type(ev) == "table" and ev.t == "hit" and (ev.side == 1 or ev.side == 2) then
-				FX.hits[ev.side] = FX.hits[ev.side] + 1
+				FX.count[ev.side] = FX.count[ev.side] + 1
 				local special = ev.special == true -- FUSION 12A : le spécial est porté par l'événement du moteur (charge 5/5), plus un coup sur 5
 				local typ = Battle.SPECIES_TYPE[ev.p]
 				local data = fx.TypeFxData.get(typ)
 				local readySoon = ev.side == 1 and ev.charge == 4 -- FUSION 12A : prêt au prochain coup
 				local mul = ev.mul
-				task.delay(0.6 * k, function()
+				task.delay(times[i] or (0.6 * k), function()
+					if FX.gen ~= gen or SC.scene ~= scene0 then -- « Passer », ou scène fermée / remplacée entre-temps : rien ne s'affiche
+						return
+					end
 					pcall(function()
 						local mine, theirs, shakeFrame
+						local parent, extra = gui, nil
 						if SC.scene then -- scène face à face : positions projetées au-dessus des deux créatures
 							local mx, my = SC.scene.anchor(1)
 							local tx, ty = SC.scene.anchor(2)
-							mine, theirs, shakeFrame = Vector2.new(mx, my), Vector2.new(tx, ty), nil -- v3 : aucune secousse de la scène (caméra stable, lisible)
+							mine, theirs, shakeFrame = Vector2.new(mx, my), Vector2.new(tx, ty), nil -- v3 : la scène gère elle-même sa secousse (monde 3D seul, plafonnée)
+							parent = SC.scene.root
+							extra = { zIndex = 4, flashMax = 0.35, noFlash = FX.reduceMotion == true, maxLinger = 1, speed = PREFS.speed }
 						else
 							local ap, sz = ui.panel.AbsolutePosition, ui.panel.AbsoluteSize
 							local bodyY = ap.Y + 74
@@ -324,12 +369,19 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 						if ev.side == 2 then
 							from, to = theirs, mine
 						end
-						fx.TypeFx.play(gui, data, special, {
-							from = from, to = to, reduced = fx.reduced == true, shakeFrame = shakeFrame,
+						local po = {
+							from = from, to = to, reduced = fx.reduced == true, shakeFrame = FX.reduceMotion ~= true and shakeFrame or nil,
 							sound = function(key)
 								FX.sound(key == "special" and "special_hit" or Config.ATK_SOUND[typ])
 							end,
-						})
+						}
+						for kk, vv in pairs(extra or {}) do
+							po[kk] = vv
+						end
+						local h = fx.TypeFx.play(parent, data, special, po)
+						if type(h) == "table" and type(h.stop) == "function" and type(h.isDone) == "function" and #FX.live < 16 then
+							FX.live[#FX.live + 1] = h
+						end
 						local text, rgb = fx.TypeFxData.efficacy(mul)
 						if text and not SC.scene then -- en scène face à face, le message de type est affiché par la scène (avant le nombre)
 							fx.TypeFx.floatText(gui, text, rgb, to.X, to.Y - 28)
@@ -750,6 +802,8 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 		return type(fx) == "table" and fx.BattleScene ~= nil and fx.BattleLayout ~= nil and not (Config.BATTLE_FX and Config.BATTLE_FX.scene == false)
 	end
 	function SC.close()
+		pcall(FX.stopIntro) -- jamais une intro orpheline au-dessus d'un écran sans combat
+		pcall(FX.skip) -- effets de type en cours ou programmés : arrêtés avec la scène
 		if SC.scene then
 			pcall(SC.scene.destroy)
 			SC.scene = nil
@@ -790,8 +844,16 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 			reduced = fx.reduced == true, iconUrl = fx.iconUrl, sound = FX.sound,
 			attackSounds = not (FX.on and Config.BATTLE_FX.typeFx and fx.TypeFx and fx.TypeFxData), -- sinon les effets de type jouent déjà le son d'attaque (jamais deux fois)
 			speed = PREFS.speed, canSkip = fx.BattleLayout.skipAvailable(PREFS.seen),
+			-- retours de jeu (flash, gonflement, secousse légère) : Config.BATTLE_FX.punch / shake = false les coupent ; « effets réduits partout » les réduit
+			punch = Config.BATTLE_FX == nil or Config.BATTLE_FX.punch ~= false, shake = Config.BATTLE_FX == nil or Config.BATTLE_FX.shake ~= false, reduceMotion = FX.reduceMotion,
 			onSpeed = function(v)
 				PREFS.speed = v
+			end,
+			onSkip = function() -- « Passer » : les effets de type s'arrêtent aussi, et un écran de fin en attente s'affiche aussitôt
+				pcall(FX.skip)
+				if END.run then
+					pcall(END.run)
+				end
 			end,
 			specialState = function(u)
 				return BattleUi.specialState(Config, Battle, u)
@@ -863,6 +925,14 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 		clear()
 		ui.panel.Visible = true
 		ui.info.Text = ""
+		if not FX.reduceMotion then -- ouverture du résultat : 0,95 -> 1 en 0,18 s (référence §1.5 : pas de rebond), une seule échelle réutilisée
+			pcall(function()
+				FX.panelScale = FX.panelScale or make("UIScale", { Name = "ResultScale", Scale = 1 }, ui.panel)
+				local tw = TweenService:Create(FX.panelScale, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 })
+				FX.panelScale.Scale = 0.95
+				tw:Play()
+			end)
+		end
 		add(label(ui.body, { Size = UDim2.new(1, 0, 1, -52), TextSize = 16, TextWrapped = true, Text = msg, ZIndex = 32 }))
 		if waitPick then
 			return -- le serveur envoie ensuite { k = "pick" } ; « Continuer » n'apparaît qu'après le choix
@@ -1088,6 +1158,7 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 				return
 			end
 			if p.k == "start" then
+				END.token, END.run, END.pick = END.token + 1, nil, nil -- un nouveau combat annule un écran de fin encore en attente
 				DU.on, DU.chosen = p.duel == true, false
 				LV.queued, LV.note = false, nil
 				if p.duel then
@@ -1102,7 +1173,7 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 					ui.panel.Visible = true
 					render()
 				end
-				FX.hits = { 0, 0 }
+				FX.count = { 0, 0 }
 				pcall(FX.intro, p)
 			elseif p.k == "turn" then
 				DU.chosen = false
@@ -1120,7 +1191,11 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 				end
 			elseif p.k == "pick" then
 				if type(p.cards) == "table" and #p.cards >= 1 and #p.cards <= 5 then
-					showPick(p)
+					if END.run then -- l'écran de fin attend encore la fin du dernier coup : le choix s'affiche juste après lui
+						END.pick = p
+					else
+						showPick(p)
+					end
 				end
 			elseif p.k == "picked" then
 				showPicked(p)
@@ -1170,20 +1245,53 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 				if r.limited then
 					lines[#lines + 1] = "Limite de récompenses de répétition atteinte aujourd'hui."
 				end
-				if SC.scene then -- la scène reste en fond, assombrie, derrière l'écran de résultat et les cartes de récompense
-					if type(p.view) == "table" and type(p.view.sides) == "table" then
-						pcall(SC.scene.update, p.view, { delay = 0.8 })
-					end
-					pcall(SC.scene.setDim, true)
-				end
 				if type(fx) == "table" and fx.BattleLayout and type(fx.BattleLayout.endSummary) == "function" then -- v3 : fin sobre, récompenses en 3 lignes au plus
 					lines = fx.BattleLayout.endSummary(lines)
 				end
-				showResult(table.concat(lines, "\n"), p.pick == true)
-				FX.sound(p.win and "battle_win" or "battle_lose")
-				local trophy = FX.icon(ui.body, p.win and "ui_trophee" or "ui_victoire_defaite", 4, 4, 40)
-				if trophy then
-					add(trophy)
+				local function show()
+					if SC.scene then -- la scène reste en fond, assombrie, derrière l'écran de résultat et les cartes de récompense
+						if type(p.view) == "table" and type(p.view.sides) == "table" then
+							pcall(SC.scene.update, p.view, { delay = 0.8 })
+						end
+						pcall(SC.scene.setDim, true)
+					end
+					showResult(table.concat(lines, "\n"), p.pick == true)
+					FX.sound(p.win and "battle_win" or "battle_lose")
+					local trophy = FX.icon(ui.body, p.win and "ui_trophee" or "ui_victoire_defaite", 4, 4, 40)
+					if trophy then
+						add(trophy)
+					end
+				end
+				-- audit des animations : l'écran de fin attend que le coup final (recul, nombre, chute K.O.) soit visible, au plus 3 s ; « Passer » l'affiche aussitôt.
+				-- Avant, le résultat et l'assombrissement recouvraient l'animation du dernier coup. Un choix de récompense reçu pendant l'attente passe après.
+				local wait = 0
+				if SC.scene and type(fx) == "table" and fx.BattleLayout and type(fx.BattleLayout.endWait) == "function" and type(SC.scene.busyUntil) == "function" then
+					wait = fx.BattleLayout.endWait(SC.scene.busyUntil(), os.clock())
+				end
+				END.token = END.token + 1
+				END.pick = nil
+				if wait > 0.05 then
+					local token = END.token
+					END.run = function()
+						if END.token ~= token or END.run == nil then
+							return
+						end
+						END.run = nil
+						show()
+						local pk = END.pick
+						END.pick = nil
+						if pk then
+							showPick(pk)
+						end
+					end
+					task.delay(wait, function()
+						if END.run then
+							pcall(END.run)
+						end
+					end)
+				else
+					END.run = nil
+					show()
 				end
 			end
 		end)

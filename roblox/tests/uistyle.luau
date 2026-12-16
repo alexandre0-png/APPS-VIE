@@ -53,7 +53,7 @@ return function(env)
 	check("le contrôle détecte un couple illisible (gris sur gris)", U.contrast({ 120, 120, 120 }, { 100, 100, 100 }) < 4.5)
 	check("palette convertie par Color3 injecté (même RGB)", (function()
 		local P = U.palette(C3.Color3)
-		return math.abs(P.text.R - 244 / 255) < 1e-9 and math.abs(P.bg.G - 42 / 255) < 1e-9 and P.disText ~= nil
+		return math.abs(P.text.R - U.COLORS.text[1] / 255) < 1e-9 and math.abs(P.bg.G - U.COLORS.bg[2] / 255) < 1e-9 and P.disText ~= nil and P.card ~= nil
 	end)())
 	check("icônes : une seule famille, Config.ICONS (lot 27) ; clé inconnue refusée", U.icon(Config, "egg_r3") == "egg_r3" and U.icon(Config, "inconnue") == nil and U.icon(nil, "egg_r3") == nil)
 	check("ombres : bandes bas (+ droite pour le panneau)", #U.shadowStrips("card") == 1 and #U.shadowStrips("panel") == 2)

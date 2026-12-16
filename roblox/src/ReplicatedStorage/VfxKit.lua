@@ -330,6 +330,9 @@ function VfxKit.new(Config, Easing)
 			if plan.highlight and opts and opts.target then
 				local hl = Instance.new("Highlight")
 				hl.FillTransparency = 0.8
+				pcall(function()
+					hl.DepthMode = Enum.HighlightDepthMode.Occluded -- retour Studio du 2026-12-16 : jamais de silhouette translucide par-dessus le décor
+				end)
 				hl.OutlineTransparency = 0.2
 				hl.FillColor = env.color(plan.pieces[1] and plan.pieces[1].color[1] or 255, plan.pieces[1] and plan.pieces[1].color[2] or 255, plan.pieces[1] and plan.pieces[1].color[3] or 255)
 				hl.Parent = opts.target

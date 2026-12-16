@@ -1876,6 +1876,7 @@ do
 		game = { GetService = function() return { AddTag = function() end } end },
 	}
 	local Scenery = luau.load(fs.readFile("roblox/src/ServerScriptService/Scenery.lua"), { debugName = "Scenery", environment = env })()
+	Scenery.BridgeKit = luau.load(fs.readFile("roblox/src/ReplicatedStorage/BridgeKit.lua"), { debugName = "BridgeKit" })() -- PASSE 4 DÉCOR : pas de `require` hors Roblox
 	local made = 0
 	local function mk(props)
 		made = made + 1
@@ -2027,6 +2028,7 @@ do
 	local env = f.env
 	env.script = { Parent = {} }
 	local HubWorld = luau.load(fs.readFile("roblox/src/Hub/ServerScriptService/HubWorld.lua"), { debugName = "HubWorld", environment = env })()
+	HubWorld.BridgeKit = luau.load(fs.readFile("roblox/src/ReplicatedStorage/BridgeKit.lua"), { debugName = "BridgeKit" })() -- PASSE 4 DÉCOR
 	local ok, world = pcall(HubWorld.build, Config)
 	check("HubWorld.build : s'exécute sans erreur" .. (ok and "" or " : " .. tostring(world)), ok)
 	if ok then
@@ -6209,13 +6211,15 @@ do
 	end
 	check("Village du hub : " .. #Config.HubScenery .. " éléments, aucun recouvrement, hors place et portails (marge min " .. string.format("%.1f", worst) .. ") " .. why, hubOk)
 	local pond = Config.HubPond
-	local bridge
+	-- PASSE 4 DÉCOR : le modèle scn_pont_pierre (40 studs sur une mare de 18) est remplacé par un pont de bois procédural (Shared/BridgeKit)
+	local hb = Config.HubBridge
+	local stoneLeft = false
 	for _, e in ipairs(Config.HubScenery) do
 		if e[1] == "scn_pont_pierre" then
-			bridge = e
+			stoneLeft = true
 		end
 	end
-	check("Hub : le pont de pierre (40 de long) enjambe la mare (" .. pond.w .. " de large) et est centré dessus", bridge ~= nil and D.scn_pont_pierre.len > pond.w and bridge[2] == pond.x and bridge[3] == pond.z)
+	check("Hub : pont de bois (Config.HubBridge, " .. tostring(hb and hb.len) .. " studs) centré sur la mare, en travers de sa petite largeur (" .. pond.d .. "), culées sur l'herbe ; plus de modèle de pont de pierre", hb ~= nil and not stoneLeft and hb.x == pond.x and hb.z == pond.z and hb.axis == "NS" and hb.len >= pond.d + 2 * 2.5 + 2 and hb.w >= 8)
 	local ringN = 0
 	for _, e in ipairs(Config.HubScenery) do
 		if e[5] then
@@ -11617,7 +11621,7 @@ end)()
 		opts.hook = opts.hook or loopGuard
 		return newRuntime(opts)
 	end }
-	for _, name in ipairs({ "lot13", "lot13_e2e", "lot14", "lot14_e2e", "evolution", "evolveui", "battlestates", "economie_fin", "retention" }) do -- retention : rétention (2026-12-16, run_retention.py) ; economie_fin : économie et finalité (2026-12-14, run_economie_fin.py) -- lot 14 : classé en direct (Ranked pur + PvpLive avec faux nuage, puis vrai Main) ; idée 2 : évolution des pets (pur + vrai Main)
+	for _, name in ipairs({ "lot13", "lot13_e2e", "lot14", "lot14_e2e", "evolution", "evolveui", "battlestates", "economie_fin", "retention", "combat_anim" }) do -- combat_anim : audit des animations de combat (2026-12-16, run_combat_anim.py) ; retention : rétention (2026-12-16, run_retention.py) ; economie_fin : économie et finalité (2026-12-14, run_economie_fin.py) -- lot 14 : classé en direct (Ranked pur + PvpLive avec faux nuage, puis vrai Main) ; idée 2 : évolution des pets (pur + vrai Main)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()
@@ -11654,7 +11658,7 @@ end)()
 	end }
 	luau.load(fs.readFile("roblox/tests/graphics.luau"), { debugName = "graphics" })()(env)
 	-- Graphismes 4 à 6 (halos d'œufs, effets d'éclosion, style d'interface) : aussi lançables seuls (run_eggaura.py, ...).
-	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "refonte_ui", "ui_adaptatif", "retour_studio", "calendrier_visuel", "loading", "monde", "carte", "textures", "modeles", "bestiaire_v2", "icons", "lotb", "lot19", "lot20", "garde_echelle" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
+	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "refonte_ui", "ui_adaptatif", "retour_studio", "calendrier_visuel", "loading", "monde", "carte", "textures", "modeles", "bestiaire_v2", "icons", "lotb", "lot19", "lot20", "garde_echelle", "menus_v4" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()

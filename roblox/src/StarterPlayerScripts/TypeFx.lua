@@ -62,12 +62,20 @@ function TypeFx.play(parent, def, special, opts)
 		end
 		return main
 	end
+	-- audit des animations (2026-12-16) : opts.speed (1..3) divise TOUTES les durées (même cadence que la scène en 2x / 3x) ; opts.zIndex impose le plan de tous
+	-- les objets (scène face à face : sous les cartes de PV, qui ne sont jamais masquées) ; opts.flashMax plafonne le voile plein écran, opts.noFlash l'éteint
+	-- (effets réduits) ; opts.maxLinger écourte la trace au sol.
+	local sp = math.max(1, math.min(3, num(opts.speed, 1)))
+	local zFix = num(opts.zIndex, nil)
+	local function later(sec, fn)
+		return task.delay(math.max(0, num(sec, 0)) / sp, fn)
+	end
 	local function tween(obj, seconds, goal, style, dir)
 		if TweenService == nil then
 			return
 		end
 		pcall(function()
-			TweenService:Create(obj, TweenInfo.new(math.max(seconds, 0.05), style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), goal):Play()
+			TweenService:Create(obj, TweenInfo.new(math.max(seconds / sp, 0.03), style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), goal):Play()
 		end)
 	end
 	-- objet compté (1 par n) ; décorations non comptées
@@ -79,6 +87,9 @@ function TypeFx.play(parent, def, special, opts)
 		local o = Instance.new(class)
 		for k, v in pairs(props) do
 			o[k] = v
+		end
+		if zFix then
+			o.ZIndex = zFix
 		end
 		o.Parent = root
 		return o
@@ -117,16 +128,17 @@ function TypeFx.play(parent, def, special, opts)
 	local x2, y2 = pt(opts.to, W * 0.75, H * 0.5)
 	local dx, dy = x2 - x1, y2 - y1
 	local reduced = opts.reduced == true
+	local linger = math.min(num(fx.linger, 0), math.max(0, num(opts.maxLinger, 99)))
 
 	local P = {} -- primitives : chacune crée exactement L.n objets
 	function P.shoot(L, n)
 		for i = 1, n do
 			local o = glyph(L.glyph or "●", num(L.size, 24), x1, y1, { Rotation = 0 })
 			local spread = (i - (n + 1) / 2) * 14
-			task.delay((i - 1) * 0.05, function()
+			later((i - 1) * 0.05, function()
 				if alive then
 					tween(o, math.max(L.d - (i - 1) * 0.05, 0.1), { Position = UDim2.fromOffset(x2, y2 + spread), Rotation = L.spin and 360 or 0 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-					task.delay(math.max(L.d - (i - 1) * 0.05, 0.1), function()
+					later(math.max(L.d - (i - 1) * 0.05, 0.1), function()
 						if alive then
 							tween(o, 0.1, { TextTransparency = 1 })
 						end
@@ -149,7 +161,7 @@ function TypeFx.play(parent, def, special, opts)
 			local base = math.atan(dy / (dx == 0 and 1e-6 or dx)) + (dx < 0 and math.pi or 0)
 			local a = base + spreadAngle
 			local o = glyph(L.glyph or "●", num(L.size, 24), x1, y1, { TextTransparency = 0.1 })
-			task.delay((i - 1) * 0.04, function()
+			later((i - 1) * 0.04, function()
 				if alive then
 					tween(o, math.max(L.d - (i - 1) * 0.04, 0.1), { Position = UDim2.fromOffset(x1 + math.cos(a) * len * 0.9, y1 + math.sin(a) * len * 0.9), TextTransparency = 1, Size = UDim2.fromOffset(46, 46) })
 				end
@@ -168,7 +180,7 @@ function TypeFx.play(parent, def, special, opts)
 				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset((px + nx) / 2, (py + ny) / 2), Size = UDim2.fromOffset(len + 2, 4), BackgroundColor3 = L.color == "dark" and colorOf("dark") or main,
 				Rotation = math.deg(math.atan(sdy / (sdx == 0 and 1e-6 or sdx))), BorderSizePixel = 0, ZIndex = 95, BackgroundTransparency = 1,
 			})
-			task.delay((i - 1) * (L.d / n) * 0.6, function()
+			later((i - 1) * (L.d / n) * 0.6, function()
 				if alive then
 					seg.BackgroundTransparency = 0
 					tween(seg, math.max(L.d * 0.5, 0.1), { BackgroundTransparency = 1 })
@@ -195,7 +207,7 @@ function TypeFx.play(parent, def, special, opts)
 			})
 			deco("UICorner", { CornerRadius = UDim.new(L.glyph == "spike" and 0.1 or 0.4, 0) }, c)
 			tween(c, L.d * 0.5, { Size = UDim2.fromOffset(width, height) }, Enum.EasingStyle.Back)
-			task.delay(L.d, function()
+			later(L.d, function()
 				if alive then
 					tween(c, 0.25, { BackgroundTransparency = 1 })
 				end
@@ -207,7 +219,7 @@ function TypeFx.play(parent, def, special, opts)
 			local r = ob("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x2, y2 + 30), Size = UDim2.fromOffset(30, 10), BackgroundTransparency = 1, ZIndex = 93 })
 			deco("UICorner", { CornerRadius = UDim.new(0.5, 0) }, r)
 			local stroke = deco("UIStroke", { Color = main, Thickness = 5, Transparency = 0.1 }, r)
-			task.delay((i - 1) * 0.22, function()
+			later((i - 1) * 0.22, function()
 				if alive then
 					tween(r, math.max(L.d - (i - 1) * 0.22, 0.2), { Size = UDim2.fromOffset(280 + i * 50, 90 + i * 16) }, Enum.EasingStyle.Quint)
 					tween(stroke, math.max(L.d - (i - 1) * 0.22, 0.2), { Transparency = 1 })
@@ -216,7 +228,11 @@ function TypeFx.play(parent, def, special, opts)
 		end
 	end
 	function P.flash(L, n)
-		local f = ob("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = main:Lerp(Color3.new(1, 1, 1), 0.5), BackgroundTransparency = 1 - num(L.alpha, 0.4), BorderSizePixel = 0, ZIndex = 99 })
+		local alpha = math.min(num(L.alpha, 0.4), num(opts.flashMax, 1))
+		if opts.noFlash == true then
+			alpha = 0 -- effets réduits : le voile existe (coût identique) mais reste invisible
+		end
+		local f = ob("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = main:Lerp(Color3.new(1, 1, 1), 0.5), BackgroundTransparency = 1 - alpha, BorderSizePixel = 0, ZIndex = 99 })
 		tween(f, math.max(L.d, 0.1), { BackgroundTransparency = 1 })
 	end
 	function P.runes(L, n)
@@ -224,7 +240,7 @@ function TypeFx.play(parent, def, special, opts)
 			local a = (i / n) * math.pi * 2
 			local r = glyph(RUNES[(i - 1) % #RUNES + 1], 22, x1 + math.cos(a) * 70, y1 + 36 + math.sin(a) * 22, { TextTransparency = 1, ZIndex = 90 })
 			tween(r, 0.25, { TextTransparency = 0.05 })
-			task.delay(math.max(L.d - 0.25, 0.1), function()
+			later(math.max(L.d - 0.25, 0.1), function()
 				if alive then
 					tween(r, 0.25, { TextTransparency = 1 })
 				end
@@ -237,7 +253,7 @@ function TypeFx.play(parent, def, special, opts)
 		})
 		deco("UICorner", { CornerRadius = UDim.new(0.5, 0) }, d)
 		tween(d, L.d, { Size = UDim2.fromOffset(160, 50), BackgroundTransparency = 0.5 })
-		task.delay(num(fx.linger, 0) + L.d, function()
+		later(linger + L.d, function()
 			if alive then
 				tween(d, 0.3, { BackgroundTransparency = 1 })
 			end
@@ -261,7 +277,7 @@ function TypeFx.play(parent, def, special, opts)
 			deco("UICorner", { CornerRadius = UDim.new(0.5, 0) }, link)
 			deco("UIStroke", { Color = main, Thickness = 4 }, link)
 			tween(link, L.d * 0.7, { Position = UDim2.fromOffset(x2 + math.cos(a) * 30, y2 + math.sin(a) * 20) }, Enum.EasingStyle.Back)
-			task.delay(L.d, function()
+			later(L.d, function()
 				if alive then
 					tween(link, 0.25, { Rotation = 300 })
 				end
@@ -278,7 +294,7 @@ function TypeFx.play(parent, def, special, opts)
 		tween(b, L.d, { Size = UDim2.fromOffset(len, 22), BackgroundTransparency = 1 })
 	end
 
-	local total = num(fx.d, 0.5) + num(fx.linger, 0)
+	local total = num(fx.d, 0.5) + linger
 	local function finish()
 		if done then
 			return
@@ -303,7 +319,7 @@ function TypeFx.play(parent, def, special, opts)
 		root.BackgroundTransparency = 1
 		root.BorderSizePixel = 0
 		root.Active = false
-		root.ZIndex = 90
+		root.ZIndex = zFix or 90
 		root.Parent = parent
 		for i = 1, #fx.layers do
 			local L = fx.layers[i]
@@ -323,12 +339,12 @@ function TypeFx.play(parent, def, special, opts)
 				if t <= 0 then
 					go()
 				else
-					task.delay(t, go)
+					later(t, go)
 				end
 			end
 		end
 		-- secousse du cadre de combat pendant le spécial
-		local shakeT = num(fx.shake, 0)
+		local shakeT = num(fx.shake, 0) / sp
 		if shakeT > 0 and opts.shakeFrame ~= nil then
 			local f = opts.shakeFrame
 			local okPos, orig = pcall(function()
@@ -353,7 +369,7 @@ function TypeFx.play(parent, def, special, opts)
 		if type(opts.sound) == "function" then
 			pcall(opts.sound, special and "special" or "attack")
 		end
-		task.delay(total + TypeFx.MARGIN, finish)
+		later(total + TypeFx.MARGIN, finish)
 	end)
 	if not ok then
 		finish()

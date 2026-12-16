@@ -1034,33 +1034,249 @@ function BattleLayout.soundKey(Config, key)
 	return key
 end
 
+---------------------------------------------------------------- audit des animations (2026-12-16) : séquencement d'un tour, retours de jeu, narration
+-- Une seule chronologie pour TOUT ce qui accompagne un tour (scène : élan, recul, nombres, chute K.O. ; sons ; effets de type de BattleUi) : jamais de décalage
+-- entre l'effet de type et l'élan, même en 2x / 3x (avant : les effets de type restaient sur 0,6 s fixes).
+BattleLayout.STEP = 0.6 -- écart entre deux coups (1x)
+BattleLayout.SPECIAL_STEP = 1.0 -- un spécial (effet de type de 1,2 s) occupe une case plus longue : le coup suivant ne le recouvre plus
+BattleLayout.IMPACT = 0.16 -- l'impact (recul, nombre, PV) arrive 0,16 s après le début de l'élan
+BattleLayout.HIT_SECONDS = 0.96 -- durée visible d'un coup : impact 0,16 s + nombre flottant 0,8 s (règle : un coup dure 0,6 à 1,2 s)
+BattleLayout.KO_DELAY = 0.3 -- la chute du pet K.O. commence après le recul (impact + 0,3 s)
+BattleLayout.KO_SECONDS = 0.35
+BattleLayout.TAIL = 0.2 -- marge après le dernier coup avant le remplacement d'une créature
+BattleLayout.TURN_MAX = 4 -- un tour complet ne dépasse jamais 4 s à 1x (référence §3.3) : au-delà, toute la chronologie est resserrée
+BattleLayout.END_WAIT_MAX = 3 -- l'écran de fin attend la fin des coups du dernier tour, au plus 3 s (« Passer » l'affiche aussitôt)
+
+-- Chronologie d'un tour : { items = { { index, cue, at, impact, ko, koAt } }, total } (secondes réelles, vitesse comprise). Un coup ou un soin occupe une case
+-- (STEP, SPECIAL_STEP pour un spécial) ; garde, changement et K.O. d'équipe se jouent au début de la case courante (comme avant). `ko` = la cible d'un coup tombe à
+-- 0 PV (champ `hp` du moteur) : sa chute est programmée à koAt. `total` = délai avant le remplacement d'une créature (dernier coup + TAIL, chute K.O. comprise).
+function BattleLayout.timeline(events, speed)
+	local items = {}
+	local t, lastEnd = 0, 0
+	for i, ev in ipairs(type(events) == "table" and events or {}) do
+		local cue = BattleLayout.cue(ev)
+		if cue then
+			local it = { index = i, cue = cue, at = t, impact = t + BattleLayout.IMPACT }
+			if cue.anim == "attack" then
+				lastEnd = math.max(lastEnd, t + BattleLayout.HIT_SECONDS)
+			end
+			if ev.t == "hit" and isNum(ev.hp) and ev.hp <= 0 then
+				it.ko = cue.target
+				it.koAt = it.impact + BattleLayout.KO_DELAY
+				lastEnd = math.max(lastEnd, it.koAt + BattleLayout.KO_SECONDS)
+			end
+			items[#items + 1] = it
+			if cue.anim == "attack" or cue.anim == "heal" then
+				t = t + (cue.special == true and BattleLayout.SPECIAL_STEP or BattleLayout.STEP)
+			end
+		end
+	end
+	local total = 0
+	if #items > 0 then
+		total = t + BattleLayout.TAIL -- comme avant : fin de la dernière case + 0,2 s
+		for _, it in ipairs(items) do
+			if it.koAt then
+				total = math.max(total, it.koAt + BattleLayout.KO_SECONDS)
+			end
+		end
+	end
+	-- jamais plus de TURN_MAX (1x) : resserrement proportionnel de toute la chronologie
+	local k = 1
+	if math.max(total, lastEnd) > BattleLayout.TURN_MAX then
+		k = BattleLayout.TURN_MAX / math.max(total, lastEnd)
+	end
+	local sp = isNum(speed) and clamp(speed, 1, 3) or 1
+	for _, it in ipairs(items) do
+		it.at = it.at * k / sp
+		it.impact = it.impact * k / sp
+		if it.koAt then
+			it.koAt = it.koAt * k / sp
+		end
+	end
+	return { items = items, total = total * k / sp, visible = math.max(total, lastEnd) * k / sp }
+end
+
+-- Réglages des retours de jeu (punch) : { flash, pop, shake = amplitude en px }. o = { punch (false = tout coupé, comportement d'avant), shake (false = pas de secousse),
+-- reduced (mobile : secousse à 60 %), reduceMotion (réglage « effets réduits partout », Config.REVEAL.forceReduced : ni secousse ni gonflement, flash conservé) }.
+BattleLayout.PUNCH = { shakeMax = 5, shakeSeconds = 0.22, mobileShake = 0.6, heavyFrac = 0.25, popHeavy = 1.35, popLight = 1.15, popSeconds = 0.14 }
+function BattleLayout.punchSettings(o)
+	local t = type(o) == "table" and o or {}
+	if t.punch == false then
+		return { on = false, flash = false, pop = false, shake = 0 }
+	end
+	local P = BattleLayout.PUNCH
+	local amp = P.shakeMax
+	if t.shake == false or t.reduceMotion == true then
+		amp = 0
+	elseif t.reduced == true then
+		amp = P.shakeMax * P.mobileShake
+	end
+	return { on = true, flash = true, pop = t.reduceMotion ~= true, shake = amp }
+end
+
+-- Poids d'un coup : "heavy" (spécial, super efficace, K.O., ou au moins 25 % des PV max de la cible), "light" (autre coup), nil (pas un coup).
+function BattleLayout.hitWeight(ev, maxHp)
+	if type(ev) ~= "table" or (ev.t ~= "hit" and ev.t ~= "splash") then
+		return nil
+	end
+	if ev.t == "splash" then
+		return "light"
+	end
+	local dmg = isNum(ev.dmg) and ev.dmg or 0
+	if ev.special == true or (isNum(ev.mul) and ev.mul >= 1.5 - 1e-9) or (isNum(ev.hp) and ev.hp <= 0) then
+		return "heavy"
+	end
+	if isNum(maxHp) and maxHp > 0 and dmg >= BattleLayout.PUNCH.heavyFrac * maxHp then
+		return "heavy"
+	end
+	return "light"
+end
+
+-- Amplitude de secousse (px) d'un coup : seulement les gros coups ; K.O. ou super efficace = pleine amplitude, autre gros coup = 70 % ; plafonnée à shakeMax.
+function BattleLayout.shakeAmp(weight, settings, ev)
+	local s = type(settings) == "table" and settings or {}
+	if weight ~= "heavy" or not isNum(s.shake) or s.shake <= 0 then
+		return 0
+	end
+	local strong = type(ev) == "table" and ((isNum(ev.hp) and ev.hp <= 0) or (isNum(ev.mul) and ev.mul >= 1.5 - 1e-9))
+	return math.min(BattleLayout.PUNCH.shakeMax, s.shake * (strong and 1 or 0.7))
+end
+
+-- Décalage (px) de la scène 3D à l'instant t d'une secousse de durée dur et d'amplitude amp : oscillation amortie, |dx|, |dy| <= amp <= shakeMax, nul hors de [0, dur[.
+-- Seul le monde 3D bouge (le ViewportFrame déborde de 5 px de chaque côté) : cartes, PV et boutons restent immobiles et lisibles.
+function BattleLayout.shakeOffset(t, dur, amp)
+	if not (isNum(t) and isNum(dur) and isNum(amp)) or dur <= 0 or amp <= 0 or t < 0 or t >= dur then
+		return 0, 0
+	end
+	local a = math.min(amp, BattleLayout.PUNCH.shakeMax)
+	local k = a * (1 - t / dur)
+	return clamp(math.sin(t * 71) * k, -a, a), clamp(math.cos(t * 53) * k * 0.6, -a, a)
+end
+
+-- Gonflement d'un nombre flottant à l'instant a (0..1) : taille de texte de base x (peak -> 1), ralentissement quadratique, jamais au-dessus de POP_MAX (22 px :
+-- aucun texte flottant du combat ne dépasse la taille des textes de la scène v3) ni en dessous de la taille de base.
+BattleLayout.POP_MAX = 22
+function BattleLayout.popSize(base, peak, a, small)
+	local b = isNum(base) and base or 18
+	local p = isNum(peak) and clamp(peak, 1, 1.5) or 1
+	local k = isNum(a) and clamp(a, 0, 1) or 1
+	local cap = math.min(BattleLayout.POP_MAX, small == true and BattleLayout.TEXT_MAX.mobile or BattleLayout.TEXT_MAX.pc)
+	return math.max(b, math.min(cap, b * (1 + (p - 1) * (1 - k) * (1 - k))))
+end
+
+-- Largeur estimée (px) d'une étiquette flottante (caractères UTF-8 x 0,62 x taille + 8), bornée 40..220.
+function BattleLayout.popupWidth(text, size)
+	local s = type(text) == "string" and text or ""
+	local n = 0
+	for i = 1, #s do
+		local b = string.byte(s, i)
+		if b < 128 or b >= 192 then
+			n = n + 1
+		end
+	end
+	local sz = isNum(size) and size or 18
+	return clamp(math.floor(n * sz * 0.62 + 8), 40, 220)
+end
+
+-- Position d'une étiquette flottante (centre x, y ; largeur w, hauteur h ; elle monte de `rise` px) : déplacée pour que TOUT son trajet reste dans la zone utile et
+-- ne recouvre ni une carte de PV, ni la grille d'actions, ni la narration (les effets ne masquent jamais les barres de vie). Retourne x, y corrigés.
+function BattleLayout.popupBox(R, x, y, w, h, rise)
+	if type(R) ~= "table" or type(R.area) ~= "table" or not (isNum(x) and isNum(y)) then
+		return x, y
+	end
+	local ww, hh, rr = isNum(w) and w or 120, isNum(h) and h or 32, isNum(rise) and math.max(0, rise) or 0
+	local obstacles = {}
+	for _, o in ipairs({ R.foeCard, R.meCard, R.grid, R.fullLog }) do
+		if type(o) == "table" then
+			obstacles[#obstacles + 1] = o
+		end
+	end
+	local a = R.area
+	local function box(cx, cy)
+		return rect(cx - ww / 2, cy - rr - hh / 2, ww, hh + rr)
+	end
+	local function fit(cx, cy)
+		local cx2 = clamp(cx, a.x + ww / 2, math.max(a.x + ww / 2, a.x + a.w - ww / 2))
+		local cy2 = clamp(cy, a.y + rr + hh / 2, math.max(a.y + rr + hh / 2, a.y + a.h - hh / 2))
+		return cx2, cy2
+	end
+	local function clear(cx, cy)
+		local b = box(cx, cy)
+		for _, o in ipairs(obstacles) do
+			if BattleLayout.overlap(b, o) then
+				return false
+			end
+		end
+		return true
+	end
+	local cx, cy = fit(x, y)
+	if clear(cx, cy) then
+		return cx, cy
+	end
+	-- candidats : au-dessus / au-dessous / à gauche / à droite de chaque obstacle touché ; le plus proche qui est libre et dans la zone
+	local best, bestD
+	for _, o in ipairs(obstacles) do
+		local cands = {
+			{ cx, o.y - 2 - hh / 2 }, { cx, o.y + o.h + 2 + rr + hh / 2 },
+			{ o.x - 2 - ww / 2, cy }, { o.x + o.w + 2 + ww / 2, cy },
+		}
+		for _, c in ipairs(cands) do
+			local fx, fy = fit(c[1], c[2])
+			if clear(fx, fy) then
+				local d = (fx - x) * (fx - x) + (fy - y) * (fy - y)
+				if bestD == nil or d < bestD then
+					best, bestD = { fx, fy }, d
+				end
+			end
+		end
+	end
+	if best then
+		return best[1], best[2]
+	end
+	return cx, cy
+end
+
+-- Machine à écrire à TEMPS RÉEL : nombre de coupures affichées après `elapsed` secondes (vitesse comprise). À 30 FPS la ligne finit à la même heure qu'à 60 FPS
+-- (avant : une étape par image, donc une ligne deux fois plus lente sur un téléphone à 30 FPS).
+function BattleLayout.typeIndex(elapsed, n, speed)
+	local count = isNum(n) and math.max(0, math.floor(n)) or 0
+	if count == 0 then
+		return 0
+	end
+	local sp = isNum(speed) and clamp(speed, 1, 3) or 1
+	local e = isNum(elapsed) and math.max(0, elapsed) or 0
+	return clamp(math.floor(e * sp / BattleLayout.TYPE_STEP) + 1, 1, count)
+end
+
+-- Attente de l'écran de fin : temps restant des coups du dernier tour (busyUntil - now), entre 0 et END_WAIT_MAX.
+function BattleLayout.endWait(busyUntil, now)
+	if not (isNum(busyUntil) and isNum(now)) then
+		return 0
+	end
+	return clamp(busyUntil - now, 0, BattleLayout.END_WAIT_MAX)
+end
+
 -- Son de chaque action d'un tour : attaque = son du type de l'attaquant (Config.ATK_SOUND), spécial = special_hit, changement de pet = click. Soin, garde, K.O., étourdissement :
 -- aucun son n'existe dans Config.SOUNDS, donc silence (rien d'inventé). opts = { typeOf = fn(espèce) -> type, speed, attackSounds = false pour laisser les effets de type jouer
--- les attaques }. Retourne { { at = secondes, key, kind } } aux mêmes instants que les animations de BattleScene.cues (un coup ou un soin tous les 0,6 s à 1x).
+-- les attaques }. Retourne { { at = secondes, key, kind } } aux mêmes instants que les animations de BattleScene.cues (BattleLayout.timeline : un coup ou un soin tous
+-- les 0,6 s à 1x, 1,0 s après un spécial).
 function BattleLayout.soundPlan(Config, events, opts)
 	local o = type(opts) == "table" and opts or {}
 	local out = {}
-	local step = BattleLayout.animSeconds(0.6, o.speed)
-	local k = 0
-	for _, ev in ipairs(type(events) == "table" and events or {}) do
-		local cue = BattleLayout.cue(ev)
-		if cue then
-			local at = step * k
-			local key, kind
-			if cue.anim == "attack" and cue.special == true then
-				key, kind = BattleLayout.soundKey(Config, "special_hit"), "special"
-			elseif cue.anim == "attack" and ev.t == "hit" and o.attackSounds ~= false then
-				local typ = type(o.typeOf) == "function" and o.typeOf(ev.p) or nil
-				key, kind = BattleLayout.soundKey(Config, type(Config) == "table" and type(Config.ATK_SOUND) == "table" and Config.ATK_SOUND[typ] or nil), "attack"
-			elseif cue.anim == "swap" and ev.forced ~= true then
-				key, kind = BattleLayout.soundKey(Config, "click"), "swap"
-			end
-			if key then
-				out[#out + 1] = { at = at, key = key, kind = kind }
-			end
-			if cue.anim == "attack" or cue.anim == "heal" then
-				k = k + 1
-			end
+	local tl = BattleLayout.timeline(events, o.speed)
+	for _, it in ipairs(tl.items) do
+		local ev, cue = events[it.index], it.cue
+		local key, kind
+		if cue.anim == "attack" and cue.special == true then
+			key, kind = BattleLayout.soundKey(Config, "special_hit"), "special"
+		elseif cue.anim == "attack" and ev.t == "hit" and o.attackSounds ~= false then
+			local typ = type(o.typeOf) == "function" and o.typeOf(ev.p) or nil
+			key, kind = BattleLayout.soundKey(Config, type(Config) == "table" and type(Config.ATK_SOUND) == "table" and Config.ATK_SOUND[typ] or nil), "attack"
+		elseif cue.anim == "swap" and ev.forced ~= true then
+			key, kind = BattleLayout.soundKey(Config, "click"), "swap"
+		end
+		if key then
+			out[#out + 1] = { at = it.at, key = key, kind = kind }
 		end
 	end
 	return out

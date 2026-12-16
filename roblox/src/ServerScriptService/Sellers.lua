@@ -326,14 +326,16 @@ local function addBillboard(et, v, D, Config)
 			Name = name, Position = UDim2.new(0.03, 0, y, 0), Size = UDim2.new(0.94, 0, h, 0), BackgroundTransparency = 1, Text = text, TextSize = size, TextScaled = true,
 			Font = Enum.Font.GothamBold, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd,
 		}, box)
-		mk("UITextSizeConstraint", { MaxTextSize = size, MinTextSize = 6 }, l)
+		mk("UITextSizeConstraint", { MaxTextSize = size, MinTextSize = 9 }, l) -- retour Studio du 2026-12-16 : plancher 9 (avant 6 : illisible)
 		return l
 	end
-	local title = line("Icone", v.emoji .. " " .. v.title, 0.02, 0.3, 28, rgb(v.color))
+	-- Retour Studio du 2026-12-16 : 3 lignes au plus (SellersData.LINES) : titre, prix court, accroche courte (<= TAG_MAX caractères).
+	local L = D.LINES
+	local title = line(L[1][1], v.emoji .. " " .. v.title, L[1][2], L[1][3], L[1][4], rgb(v.color))
 	title:SetAttribute("CompactFill", true) -- carte réduite : le titre occupe toute la carte (le client restaure sa place en carte complète)
 	-- polish : 8 vendeurs autour du kiosque = 8 grandes cartes superposées. Le client (LabelFocus, tag FocusLabel) ne garde la carte complète que
 	-- pour le vendeur le plus proche ; les autres se réduisent au titre (CompactH) et cachent les lignes marquées Detail.
-	for _, d in ipairs({ line("Prix", D.priceLine(v, Config), 0.33, 0.22, 20, Color3.fromRGB(255, 255, 255)), line("Exemple1", v.lines[1], 0.56, 0.2, 16, Color3.fromRGB(215, 215, 225)), line("Exemple2", v.lines[2], 0.77, 0.2, 16, Color3.fromRGB(215, 215, 225)) }) do
+	for _, d in ipairs({ line(L[2][1], D.priceShort(v, Config), L[2][2], L[2][3], L[2][4], Color3.fromRGB(255, 255, 255)), line(L[3][1], v.tag or v.lines[1], L[3][2], L[3][3], L[3][4], Color3.fromRGB(215, 215, 225)) }) do
 		d:SetAttribute("Detail", true)
 	end
 	gui:SetAttribute("FocusStuds", true)

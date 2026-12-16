@@ -28,6 +28,30 @@ local function part(props, parent)
 	return p
 end
 
+-- PASSE 4 DÉCOR : pont de bois de la mare décrit par Shared/BridgeKit (même module que la carte du jeu). Les tests hors Roblox l'injectent
+-- (HubWorld.BridgeKit) faute de `require`.
+function HubWorld.kit()
+	if HubWorld.BridgeKit then
+		return HubWorld.BridgeKit
+	end
+	local ok, mod = pcall(function()
+		return require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("BridgeKit"))
+	end)
+	if ok and type(mod) == "table" then
+		HubWorld.BridgeKit = mod
+	end
+	return HubWorld.BridgeKit
+end
+
+-- Plan pur du pont de la mare (Config.HubBridge) : nil si pas de pont configuré ou module absent.
+function HubWorld.bridgePlan(Config)
+	local b, kit = Config.HubBridge, HubWorld.kit()
+	if type(b) ~= "table" or not kit then
+		return nil
+	end
+	return kit.wood({ x = b.x, z = b.z, axis = b.axis, len = b.len, w = b.w, deckTop = b.deckTop or 0.7, piles = b.piles, bedY = -0.1, groundY = 0 })
+end
+
 local function cylinder(props, parent) -- cylindre à axe vertical
 	props.Shape = Enum.PartType.Cylinder
 	local h, d = props.Height, props.Diameter
@@ -359,6 +383,19 @@ function HubWorld.build(Config)
 	-- (verre bleu-vert, transparence 0,3), dessus à 0,2, bas enfoncé dans le sol (ni plaque qui flotte, ni dessous dans le plan de l'herbe).
 	local pond = Config.HubPond
 	part({ Name = "Pond", Size = Vector3.new(pond.w, 0.3, pond.d), Position = Vector3.new(pond.x, 0.05, pond.z), Color = Color3.fromRGB(84, 150, 158), Material = Enum.Material.Glass, Transparency = 0.3, CanCollide = false, CanQuery = false }, world)
+	-- PASSE 4 DÉCOR : pont de bois procédural sur la mare (avant : modèle Blender scn_pont_pierre de 40 studs posé sur une mare de 18) ; planches
+	-- jointives, garde-corps parallèles à poteaux réguliers, culées sur l'herbe des deux rives, pieux dans le fond
+	local bp = HubWorld.bridgePlan(Config)
+	for _, sp in ipairs(bp and bp.specs or {}) do
+		local c = sp.color
+		local bpart = part({ Name = sp.name, Size = Vector3.new(sp.size[1], sp.size[2], sp.size[3]), CFrame = CFrame.new(sp.pos[1], sp.pos[2], sp.pos[3]) * CFrame.Angles(0, sp.yaw, 0), Color = Color3.fromRGB(c[1], c[2], c[3]), Material = Enum.Material[sp.mat], CanCollide = sp.collide ~= false, Transparency = sp.transp or 0 }, world)
+		if sp.canQuery == false then
+			bpart.CanQuery = false
+		end
+		if sp.canTouch == false then
+			bpart.CanTouch = false
+		end
+	end
 
 	-- Fontaine centrale
 	local fBase = cylinder({ Name = "FountainBase", Height = 2.4, Diameter = 16, Position = Vector3.new(0, 1.2, 0), Color = Color3.fromRGB(170, 170, 178), Material = Enum.Material.Marble }, world)

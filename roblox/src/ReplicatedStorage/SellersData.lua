@@ -29,35 +29,39 @@ SellersData.COOLDOWN = 0.8
 -- Étiquette flottante (refonte v3) : taille fixe EN STUDS (elle rapetisse avec la distance, jamais géante de loin), 2,5 studs de haut au plus,
 -- visible jusqu'à 40 studs, jamais au premier plan (AlwaysOnTop faux : elle ne passe plus par-dessus le décor ni les autres cartes).
 -- compact = hauteur (studs) de la carte réduite au titre (vendeurs qui ne sont pas le plus proche, voir LabelFocus.layout côté client).
-SellersData.BILLBOARD = { maxDistance = 40, width = 5.4, height = 2.5, compact = 0.9, offsetY = 3.4, studs = true }
+-- Retour Studio du 2026-12-16 (« texte minuscule illisible ») : 3 lignes au plus (titre, prix court, accroche <= TAG_MAX caractères) au lieu de 4,
+-- carte plus large (7 studs) : à 12 studs sur un téléphone (~21 px par stud), titre ~19 px, prix ~15 px, accroche ~13 px (>= 12 px).
+SellersData.BILLBOARD = { maxDistance = 40, width = 7, height = 2.5, compact = 0.9, offsetY = 3.4, studs = true }
+SellersData.TAG_MAX = 18
+SellersData.LINES = { { "Icone", 0.04, 0.36, 28 }, { "Prix", 0.42, 0.28, 22 }, { "Accroche", 0.72, 0.24, 18 } } -- nom, y, hauteur (fractions), taille max (px)
 
 -- Les 8 vendeurs, dans l'ordre d'affichage des onglets de la boutique. `tab` = identifiant de l'onglet à ouvrir (= id de la catégorie) ;
 -- `asset` = id du modèle Blender (clé Config.Assets.models.hub.<key>) ; `keys` = achats (Config.PRODUCTS / Config.PASSES) de la catégorie ;
 -- `lines` = 2 exemples courts (sans prix, sans urgence). Les prix affichés sont calculés sur les achats réellement disponibles (id > 0).
 SellersData.VENDORS = {
-	{ id = "eggs", tab = "eggs", key = "vendor_eggs", asset = 138633300069014, emoji = "🥚", title = "Œufs", color = { 255, 214, 120 },
+	{ id = "eggs", tab = "eggs", tag = "Créature au choix", key = "vendor_eggs", asset = 138633300069014, emoji = "🥚", title = "Œufs", color = { 255, 214, 120 },
 		lines = { "Œufs garantis : tu choisis la créature", "Contenu exact, affiché avant l'achat" },
 		keys = { "EggR2", "EggR3", "EggR4", "EggR5", "ExclusiveEgg", "EggR7", "EggSecret", "EggExclusive", "EggDivine" } },
-	{ id = "luck", tab = "luck", key = "vendor_luck", asset = 137414127061497, emoji = "👟", title = "Confort & boosts", color = { 120, 220, 120 },
+	{ id = "luck", tab = "luck", tag = "Potions et confort", key = "vendor_luck", asset = 137414127061497, emoji = "👟", title = "Confort & boosts", color = { 120, 220, 120 },
 		lines = { "Potions de pièces, passes de confort", "Contenu exact, affiché avant l'achat" },
 		keys = { "LuckPotionMini", "LuckPotion", "GoldenBelt", "ServerLuck", "DoubleLuck", "Lucky", "Fast", "Speed", "PrivateBelt", "Lucky2" } },
-	{ id = "coins", tab = "coins", key = "vendor_coins", asset = 82919202214027, emoji = "🪙", title = "Pièces", color = { 255, 200, 60 },
+	{ id = "coins", tab = "coins", tag = "Sacs de pièces", key = "vendor_coins", asset = 82919202214027, emoji = "🪙", title = "Pièces", color = { 255, 200, 60 },
 		lines = { "Sacs de pièces", "Revenus x2 pour toujours" },
 		keys = { "CoinPackS", "CoinPack", "Coins2x" } },
-	{ id = "base", tab = "base", key = "vendor_base", asset = 79064954843258, emoji = "🏠", title = "Base & confort", color = { 150, 200, 255 },
+	{ id = "base", tab = "base", tag = "Places et sac", key = "vendor_base", asset = 79064954843258, emoji = "🏠", title = "Base & confort", color = { 150, 200, 255 },
 		lines = { "Emplacements, sac d'œufs, calendrier", "Du confort pour ta base" },
 		keys = { "StreakRestore", "CalendarCatchup", "InstantHatch", "EggBagPlus", "ExtraSlots", "Collector", "VipBase" } },
-	{ id = "combat", tab = "combat", key = "vendor_combat", asset = 105059296701916, emoji = "⚔️", title = "Combat & vol", color = { 255, 140, 110 },
+	{ id = "combat", tab = "combat", tag = "Tickets, corbeaux", key = "vendor_combat", asset = 105059296701916, emoji = "⚔️", title = "Combat & vol", color = { 255, 140, 110 },
 		lines = { "Tickets d'arène, relance, corbeaux", "Aucune force n'est vendue" },
 		keys = { "ArenaTickets", "Revive", "RemoteSteal", "RemoteStealPack", -- lot 22 : protections de base (vendues dans le panneau Protections, rattachées à ce vendeur « vol »)
 			"ProtFence", "ProtAlarm", "ProtDoor", "ProtCamera", "ProtLaser", "ProtGuard", "ProtEFence" } },
-	{ id = "pass", tab = "pass", key = "vendor_pass", asset = 72959276245033, emoji = "🏅", title = "Passe de combat", color = { 200, 150, 255 },
+	{ id = "pass", tab = "pass", tag = "30 paliers/saison", key = "vendor_pass", asset = 72959276245033, emoji = "🏅", title = "Passe de combat", color = { 200, 150, 255 },
 		lines = { "Piste gratuite et piste premium", "30 paliers par saison" },
 		keys = { "SeasonPremium", "SeasonUpgradePlus", "SeasonPremiumPlus" } },
-	{ id = "packs", tab = "packs", key = "vendor_packs", asset = 80912619819088, emoji = "🎁", title = "Packs", color = { 255, 170, 90 },
+	{ id = "packs", tab = "packs", tag = "Packs et coffres", key = "vendor_packs", asset = 80912619819088, emoji = "🎁", title = "Packs", color = { 255, 170, 90 },
 		lines = { "Pack de départ, Pack Légende", "Coffre royal" },
 		keys = { "StarterPack", "BundleLegend", "BundleRoyalNoPass", "BundleRoyal" } },
-	{ id = "cosmetics", tab = "cosmetics", key = "vendor_cosmetics", asset = 82243751363820, emoji = "🎭", title = "Cosmétiques", color = { 255, 150, 200 },
+	{ id = "cosmetics", tab = "cosmetics", tag = "Poses de victoire", key = "vendor_cosmetics", asset = 82243751363820, emoji = "🎭", title = "Cosmétiques", color = { 255, 150, 200 },
 		lines = { "Poses de victoire", "Purement visuel" },
 		keys = { "EmoteVictory1", "EmoteVictory2", "EmoteVictory3", "EmoteVictory4", "EmoteVictory5", "EmoteVictory6" } },
 }
@@ -165,6 +169,18 @@ function SellersData.priceLine(vendor, Config)
 		return vendor.title .. " : " .. SellersData.fmtR(lo) .. " R$"
 	end
 	return vendor.title .. " : de " .. SellersData.fmtR(lo) .. " à " .. SellersData.fmtR(hi) .. " R$"
+end
+
+-- Prix COURT du panneau flottant (le titre nomme déjà le vendeur) : « 399 à 799 R$ », « 19 R$ », « Bientôt ».
+function SellersData.priceShort(vendor, Config)
+	local lo, hi, n = SellersData.priceRange(vendor, Config)
+	if n == 0 or lo == nil then
+		return "Bientôt"
+	end
+	if lo == hi then
+		return SellersData.fmtR(lo) .. " R$"
+	end
+	return SellersData.fmtR(lo) .. " à " .. SellersData.fmtR(hi) .. " R$"
 end
 
 -- Texte complet de l'étiquette (SurfaceGui de la planche) : emoji + titre.

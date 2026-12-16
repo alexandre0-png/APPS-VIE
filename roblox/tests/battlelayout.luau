@@ -818,6 +818,7 @@ return function(env)
 		-- fin : victoire avec cartes de récompense (3 cartes), puis choix, puis « Continuer »
 		local win = st.winner == 1
 		send(H, { k = "end", win = win, rewards = { coins = 100 }, pick = win, duel = kind == 1 or nil, pvp = kind >= 2 and kind <= 3 or nil, view = Battle.view(st) })
+		RT.step(L.END_WAIT_MAX + 0.1) -- audit des animations : l'écran de fin attend la fin du dernier coup (au plus END_WAIT_MAX)
 		if H.ui.panel.Visible == true and #findAll(H.gui, "BattleScene") == 1 then
 			T.panelShownAtEnd = T.panelShownAtEnd + 1
 		end
@@ -993,6 +994,7 @@ return function(env)
 			local logText = findAll(gui, "LogText")[1] and findAll(gui, "LogText")[1].Text or ""
 			local oneLine = string.find(logText, "\n", 1, true) == nil and logText ~= ""
 			RT.fire(RB, "OnClientEvent", { k = "end", win = st.winner == 1, rewards = { coins = 120, egg = 2, potion = true }, xp = 7, view = Battle.view(st) })
+			RT.step(L.END_WAIT_MAX + 0.1) -- audit des animations : écran de fin différé jusqu'à la fin du dernier coup
 			local recap
 			for _, d in ipairs(ui.body:GetDescendants()) do
 				if d.ClassName == "TextLabel" and type(d.Text) == "string" and (string.find(d.Text, "Victoire", 1, true) or string.find(d.Text, "Défaite", 1, true)) then
