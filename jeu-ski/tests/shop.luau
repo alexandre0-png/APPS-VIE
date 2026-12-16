@@ -176,7 +176,7 @@ H.test("catalogue : objets season/vip/bundle/reward rattachés à une source ré
 	end
 end)
 
-H.test("Products : aucun produit en vente, ids factices, aucun achat de vitesse, un seul produit > 300 R$", function()
+H.test("Products : aucun produit en vente, ids factices, aucun achat de vitesse, aucun produit > 300 R$", function()
 	local over = 0
 	for _, group in { Products.GamePasses, Products.DevProducts, Products.Bundles } do
 		for key, p in group do
@@ -187,8 +187,8 @@ H.test("Products : aucun produit en vente, ids factices, aucun achat de vitesse,
 			end
 		end
 	end
-	H.eq(over, 1, "seul le Season Pass premium dépasse 300 R$ (confirmation requise)")
-	H.ok(Products.Bundles.season_pass_premium.robux > Products.ConfirmAboveRobux)
+	H.eq(over, 0, "aucun produit ne dépasse 300 R$ (Season Pass ramené à 299 le 2026-12-16 ; au-delà, confirmation requise)")
+	H.eq(Products.Bundles.season_pass_premium.robux, 299)
 	-- Aucune vente de pièces (décision centrale) : ni pack, ni pièces dans un pack cosmétique.
 	H.eq(next(Products.DevProducts), nil, "aucun pack de pièces")
 	for key, b in Products.Bundles do
