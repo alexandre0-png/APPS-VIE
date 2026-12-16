@@ -1,6 +1,6 @@
 # Produits Robux — proposition (session Boutique)
 
-**Statut : PROPOSITION. Rien n'est créé sur Roblox, rien n'est en vente** (`id = 0`, `onSale = false` dans `Config/Products`). Les ids sont à saisir après création par l'utilisateur. Tout prix > 300 R$ exige sa confirmation produit par produit.
+**Statut : PROPOSITION. Rien n'est créé sur Roblox, rien n'est en vente** (`id = 0`, `onSale = false` dans `Config/Products`). Les ids sont à saisir après création par l'utilisateur.
 
 Principes : aucun pay-to-win (aucun produit ne touche vitesse, puissance ni résultat de course), aucun hasard payant, aucun prix barré ni fausse rareté, aucun palier de saison achetable. Les objets vendus sont cosmétiques (`Config/Items`, la rareté est visuelle).
 
@@ -8,11 +8,11 @@ Principes : aucun pay-to-win (aucun produit ne touche vitesse, puissance ni rés
 |---|---|---|---|---|---|---|
 | 1 | Station VIP | Passe | 299 | 5 objets cosmétiques VIP, 6 emplacements de tenues (au lieu de 3), accès salon VIP, couleurs personnalisées | à confirmer (proposition) | VIP Station, VIP Premium, salon VIP, animations, slots équipement, personnalisation avancée (6 passes → 1) |
 | 2 | Double progression | Passe | 299 | XP ×2 et pièces ×1,5 **uniquement en roam** (descente libre et exploration) ; jamais sur les classements, records, courses, slaloms, freestyle, batailles ni missions (test `tests/shop.luau`) ; bornés par `Economy.MaxMultiplier` et les plafonds journaliers | à confirmer | Double XP + pièces +50 % (2 → 1) |
-| 3 | Season Pass premium | Produit dév. | 299 | Piste premium de la saison courante (récompenses visibles avant achat, paliers déjà atteints récupérables) | à confirmer (399 → 299, décision 2026-12-16) | identique |
+| 3 | Season Pass premium | Produit dév. | 399 | Piste premium de la saison courante (récompenses visibles avant achat, paliers déjà atteints récupérables) | à confirmer | identique |
 | 4 | Pack Départ | Produit dév. | 99 | **Cosmétiques seulement, aucune pièce** : veste, casque et masque « Pathfinder » (rareté rare, visuelle) | à confirmer | Starter |
 | 5 | Pack Montagne | Produit dév. | 249 | **Cosmétiques seulement, aucune pièce** : skis, snowboard, sac, effet de glisse et badge « Massif » (rareté épique/rare, visuelle ; mêmes performances que les objets de départ) | à confirmer | Mountain |
 
-Statut des prix : TOUS sont des propositions. Aucun n'est créé ni validé ; l'utilisateur confirme chaque produit avant toute création, et tout prix > 300 R$ exige sa confirmation produit par produit (aucun produit actuel : Season Pass ramené à 299).
+Statut des prix : TOUS sont des propositions. Aucun n'est créé ni validé ; l'utilisateur confirme chaque produit avant toute création, la limite de 300 R$ est supprimée (instruction de l'utilisateur, 2026-12-16).
 
 **Retirés (décision centrale 2026-12-14)** : tous les packs de pièces (1 000 / 5 000 / 12 000 / 30 000 / 75 000) et les pièces incluses dans les packs : les pièces ne servent qu'au cosmétique et au confort, et aucune vente de pièces n'est proposée pour l'instant. Retirés aussi : pack Ultimate (499 R$, redondant), abonnement Winter Club (à étudier plus tard). 5 produits au lieu de 20.
 

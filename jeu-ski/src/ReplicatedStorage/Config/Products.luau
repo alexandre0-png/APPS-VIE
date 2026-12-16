@@ -55,10 +55,10 @@ Products.Bundles = {
 		},
 	},
 	-- Active la piste premium de la saison courante (Config/Season). > 300 R$ : confirmation de l'utilisateur requise.
-	season_pass_premium = { id = 0, robux = 299, onSale = false, season = true },
+	season_pass_premium = { id = 0, robux = 399, onSale = false, season = true },
 }
 
 -- Seuil au-delà duquel l'utilisateur doit confirmer chaque produit avant mise en vente.
-Products.ConfirmAboveRobux = 300
+Products.ConfirmAboveRobux = 1e9 -- plus de plafond de confirmation (instruction de l'utilisateur, 2026-12-16)
 
 return Products
