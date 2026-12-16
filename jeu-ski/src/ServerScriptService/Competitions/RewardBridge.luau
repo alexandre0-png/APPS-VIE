@@ -20,9 +20,17 @@ function Bridge.raceContext(entry, ctx)
 	if entry.status ~= "finished" or not entry.rawTime then
 		return nil, "not_finished"
 	end
-	-- seuil par piste (track.minRunSeconds, arbitré par Économie) sinon seuil global ; sinon des pistes courtes (temps d'or ≤ 20 s)
-	-- ne paieraient jamais leurs vainqueurs
-	if entry.rawTime < (ctx.track.minRunSeconds or ctx.minRunSeconds) then
+	-- Durée minimale PAR PISTE (arbitrage Économie) : Economy.minRunSecondsFor(temps d'or) quand elle est fournie (ctx.minRunFor),
+	-- sinon seuil de piste explicite, sinon seuil global. Les pistes courtes (temps d'or ≤ 20 s) paient ainsi leurs vainqueurs.
+	local gold = ctx.track.race and ctx.track.race.parTime and ctx.track.race.parTime.fast
+	local minRun = ctx.track.minRunSeconds or ctx.minRunSeconds
+	if ctx.minRunFor and type(gold) == "number" then
+		local ok, v = pcall(ctx.minRunFor, gold)
+		if ok and type(v) == "number" then
+			minRun = v
+		end
+	end
+	if entry.rawTime < minRun then
 		return nil, "too_short"
 	end
 	return {
@@ -31,6 +39,7 @@ function Bridge.raceContext(entry, ctx)
 		difficultyColor = ctx.track.difficulty,
 		discipline = ctx.discipline or ctx.bridge.DefaultDiscipline,
 		trackId = ctx.track.id,
+		goldSeconds = gold, -- temps d'or : Payout revalide la durée minimale avec ce même seuil
 		night = ctx.track.night == true, -- missions « course de nuit »
 	}
 end

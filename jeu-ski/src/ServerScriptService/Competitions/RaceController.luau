@@ -323,6 +323,7 @@ local function finalize(self, race, now: number)
 			mode = race.mode,
 			discipline = e.meta and e.meta.discipline,
 			minRunSeconds = d.minRunSeconds,
+			minRunFor = d.minRunFor, -- Economy.minRunSecondsFor (seuil par piste), optionnel
 			bridge = d.bridgeCfg,
 		}
 		local rewardOutcome

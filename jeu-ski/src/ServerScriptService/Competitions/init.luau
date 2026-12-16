@@ -115,6 +115,7 @@ function RaceService.init(deps)
 		bridgeCfg = Competitions.Bridge,
 		limits = Limits.Movement,
 		minRunSeconds = EconomyConfig.AntiFarm.minRunSeconds,
+		minRunFor = EconomyConfig.minRunSecondsFor, -- nil tant que Économie n'est pas intégrée : seuil global
 		modules = {
 			RaceCore = RaceCore,
 			TrackValidator = TrackValidator,
