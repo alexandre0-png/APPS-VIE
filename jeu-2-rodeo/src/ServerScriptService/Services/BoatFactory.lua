@@ -33,6 +33,7 @@ local PartColor = require(WildRush:WaitForChild("PartColor"))
 local ZooHerd = require(WildRush:WaitForChild("ZooHerd"))
 local DeckDecor = require(WildRush:WaitForChild("DeckDecor"))
 local Theme = require(WildRush:WaitForChild("Theme"))
+local Strings = require(WildRush:WaitForChild("Strings"))
 
 -- Police des etiquettes 3D (Theme.Font.Label3D), repli GothamBold.
 local function labelFont()
@@ -259,7 +260,7 @@ local function penText(kind, entry, meta)
 	if kind == "animal" then
 		local cfg = AnimalConfig.Animals[entry.Species]
 		local name = cfg and cfg.DisplayName or tostring(entry.Species)
-		return string.upper(name) .. "  " .. meta.Label, Color3.fromRGB(70, 64, 58)
+		return Strings.upper(name) .. " · " .. meta.Label, Color3.fromRGB(70, 64, 58)
 	elseif kind == "locked" then
 		return "???", Color3.fromRGB(130, 130, 130)
 	end
@@ -972,13 +973,13 @@ function BoatFactory.syncPenLevels(model, layout): boolean
 			if type(owned) == "number" then
 				textLabel.Text = ZooHerd.signText(
 					name,
-					"Nv." .. t.New,
+					"Niv. " .. t.New,
 					owned,
 					pen:GetAttribute("VariantsTotal") or owned,
 					pen:GetAttribute("HerdHidden") or 0
 				)
 			else
-				textLabel.Text = string.upper(name) .. "  Nv." .. t.New
+				textLabel.Text = Strings.upper(name) .. " · Niv. " .. t.New
 			end
 		end
 		if ZooDeck.penStage(t.Old) ~= ZooDeck.penStage(t.New) then

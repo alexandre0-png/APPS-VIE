@@ -281,7 +281,7 @@ function ZooDeck.penPlan(entry: any, staged: boolean?)
 	spec(list, "Sign", { 3.2, 1.2, 0.25 }, { ZooDeck.SignX, 2.6, H + 0.6 }, C.Sign)
 	local label
 	if kind == "animal" then
-		label = "Nv." .. tostring(level)
+		label = "Niv. " .. tostring(level)
 	elseif kind == "locked" then
 		label = "???"
 	else

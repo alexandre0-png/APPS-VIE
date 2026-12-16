@@ -307,7 +307,7 @@ function PenSelect:_placeFocus()
 	if not self.focus then
 		local b = self:_new("TextButton")
 		b.Name = PenSelect.FOCUS
-		b.Text = "A : voir l'enclos"
+		b.Text = "A : voir l’habitat"
 		b.TextScaled = true
 		b.AnchorPoint = Vector2.new(0.5, 1)
 		b.Size = UDim2.fromOffset(200, 46)

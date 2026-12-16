@@ -164,7 +164,7 @@ do
 	local total, exploOk, sigOk, monoOk, reachOk, upOk = 0, true, true, true, true, true
 	for _, id in ipairs(Islands.Order) do
 		local t = Tables.Islands[id]
-		check(id .. " : table valide", #Objectives.validateIsland(t) == 0)
+		check(id .. " : table valide", #Objectives.validateIsland(t) == 0)
 		local prev = 0
 		for i = 1, 5 do
 			local e = objectiveOf(t.Levels[i], "Explorations")
@@ -382,7 +382,7 @@ do
 		goulot = goulot and share <= 0.15
 		print(
 			string.format(
-				"  bot %s : %d courses (paye sans compter) / %d (avec ses pieces, +%.1f %%), habitats %d pieces",
+				"  bot %s : %d courses (paye sans compter) / %d (avec ses pieces, +%.1f %%), habitats %d pieces",
 				id,
 				f.Runs,
 				p.Runs,
@@ -394,7 +394,7 @@ do
 	check("bot : les 25 niveaux atteignables (habitats compris), avec ou sans compter ses pieces", allDone)
 	check("bot : habitats et zones finances au rythme des courses (goulot <= 15 % par ile)", goulot)
 	check(
-		"bot : 1 400 a 1 750 courses pour les 25 niveaux (" .. totPaid .. ", ~70-88 h a 3 min)",
+		"bot : 1 400 a 1 750 courses pour les 25 niveaux (" .. totPaid .. ", ~70-88 h a 3 min)",
 		totPaid >= 1400 and totPaid <= 1750
 	)
 	check("bot : Savane 2 demande l'habitat Buffle niveau 2 (80 pieces)", paid.Savanna.Spent >= 80)
@@ -576,7 +576,7 @@ do
 		for _, e in ipairs(Perks.levels(sp.Id)) do
 			for _, old in ipairs({
 				"cavalcade",
-				"s'énerve",
+				"s’énerve",
 				"Obtiens",
 				"percheront",
 				"dans l'eau",
@@ -656,10 +656,10 @@ end
 do
 	local lv = { Kind = "HabitatLevel", Species = "Elephant", SpeciesName = "Éléphant", Target = 3, Have = 1 }
 	local up = { Kind = "HabitatUpgrades", Target = 8, Have = 5 }
-	check("QuestModel : habitat nomme", QuestModel.formatObjective(lv) == "Habitat Éléphant niveau 3 : 1/3")
-	check("QuestModel : ameliorations", QuestModel.formatObjective(up) == "Améliorations d'habitats : 5/8")
+	check("QuestModel : habitat nomme", QuestModel.formatObjective(lv) == "Habitat Éléphant niveau 3 : 1/3")
+	check("QuestModel : ameliorations", QuestModel.formatObjective(up) == "Améliorations d’habitats : 5/8")
 	check("HubGuide : habitat nomme", HubGuide.shortObjective(lv) == "Habitat Éléphant au niveau 3 1/3")
-	check("HubGuide : ameliorations", HubGuide.shortObjective(up) == "Améliore 8 fois tes habitats de l'île 5/8")
+	check("HubGuide : ameliorations", HubGuide.shortObjective(up) == "Améliore 8 fois tes habitats de l’île 5/8")
 	check(
 		"HubGuide : sans nom affiche, repli sur l'identifiant",
 		HubGuide.shortObjective({ Kind = "HabitatLevel", Species = "Hippo", Target = 4 }):find("Hippo", 1, true) ~= nil
@@ -677,12 +677,12 @@ do
 	local objs = { up, lv }
 	check(
 		"ZooUIModel : fiche de l'Elephant = son objectif nomme",
-		ZooUIModel.habitatGoal(objs, "Elephant") == "Objectif de l'île : niveau 3 (1/3)"
+		ZooUIModel.habitatGoal(objs, "Elephant") == "Objectif de l’île : niveau 3 (1/3)"
 	)
 	check(
 		"ZooUIModel : autre espece de l'ile = ameliorations",
 		ZooUIModel.habitatGoal(objs, "Zebra", "Savanna", IslandProgress.islandOfSpecies)
-			== "Objectif de l'île : 5/8 améliorations d'habitats"
+			== "Objectif de l’île : 5/8 améliorations d’habitats"
 	)
 	check(
 		"ZooUIModel : espece d'une autre ile = rien",

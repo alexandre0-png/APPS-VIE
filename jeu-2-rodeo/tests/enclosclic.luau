@@ -65,8 +65,9 @@ do
 		"enclos verrouille : condition ile / niveau / distance",
 		text:find("Débloque cette espèce", 1, true) == 1
 			and text:find("Savane", 1, true) ~= nil
-			and text:find("niveau d'exploration 3", 1, true) ~= nil
-			and text:find("1000 m", 1, true) ~= nil
+			-- volet ecritures : « niveau » (glossaire), milliers et unite a espace insecable
+			and text:find("niveau 3", 1, true) ~= nil
+			and text:find("1 000 m", 1, true) ~= nil
 	)
 	local leak = false
 	for _, v in ipairs(Variants.List.Giraffe or {}) do
@@ -182,7 +183,7 @@ do
 	check(
 		"habitat : prochaine amelioration",
 		ZooUIModel.nextPerkText({ Rows = { { State = "next", Level = 4, Text = "Abri" } } })
-			== "Prochaine amélioration (Lv 4) : Abri"
+			== "Prochaine amélioration (niv. 4) : Abri" -- volet ecritures : « niv. » au lieu de « Lv »
 	)
 	check("habitat : niveau max", ZooUIModel.nextPerkText({ Rows = {} }):find("débloqués", 1, true) ~= nil)
 	local entries = AlbumModel.entries({ Discovered = { "Buffalo" }, Variants = { "Buffalo_Base", "Buffalo_Dore" } })

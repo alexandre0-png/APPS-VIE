@@ -145,7 +145,7 @@ local function pluralWord(w)
 	return w .. "s"
 end
 
-local STOP_WORDS = { des = true, du = true, de = true, ["d'"] = true, la = true, le = true }
+local STOP_WORDS = { des = true, du = true, de = true, ["d'"] = true, ["d’"] = true, la = true, le = true }
 
 -- Pluriel d'un nom (premier mot, plus ses adjectifs, jusqu'a un « de/des/du » ; mot compose a trait d'union : tete seule).
 local function plural(name)
@@ -214,7 +214,7 @@ function Perks.nameForms(speciesId)
 		Plural = plur,
 		Feminine = fem,
 		Un = (fem and "une " or "un ") .. singular, -- « un buffle », « une autruche »
-		De = (elides(plur, speciesId) and "d'" or "de ") .. plur, -- « de buffles », « d'éléphants »
+		De = (elides(plur, speciesId) and "d’" or "de ") .. plur, -- « de buffles », « d'éléphants »
 		Il = fem and "elle" or "il",
 		Nouveau = (fem and "une nouvelle " or (elides(singular, speciesId) and "un nouvel " or "un nouveau "))
 			.. singular,
@@ -255,7 +255,7 @@ function T.crates(f, n)
 	return string.format("En selle sur %s, chaque caisse rapporte %dx plus", f.Un, n)
 end
 function T.tickets(f)
-	return string.format("Les %s rapportent 50 %% de billets en plus au zoo", f.Plural)
+	return string.format("Les %s rapportent 50 %% de billets en plus au zoo", f.Plural)
 end
 function T.coinsAction(_, phrase)
 	return "Gagne des pièces bonus " .. phrase
@@ -297,7 +297,7 @@ Perks.Actions = {
 	Sprint = "en sprintant après un bond",
 	Water = "en traversant des rivières",
 	Pounce = "en bondissant",
-	Eat = "en mangeant d'autres animaux", -- Lion (niveau 7)
+	Eat = "en mangeant d’autres animaux", -- Lion (niveau 7)
 	Stomp = "en piétinant",
 	Magic = "en déployant sa magie",
 	Skitter = "en détalant",
@@ -391,28 +391,28 @@ local function powerEntry(id, sp, level)
 	local text
 	local pct = math.floor(v * 100 + 0.5)
 	if cap == "CoinBonus" then
-		text = string.format("Lorsque tu chevauches %s, les pièces d'or valent +%d %%", f.Un, pct)
+		text = string.format("Lorsque tu chevauches %s, les pièces valent +%d %%", f.Un, pct)
 	elseif cap == "LateralSpeed" then
-		text = string.format("Lorsque tu chevauches %s, ta vitesse latérale monte à +%d %%", f.Un, pct)
+		text = string.format("Lorsque tu chevauches %s, ta vitesse latérale monte à +%d %%", f.Un, pct)
 	elseif cap == "HighJump" then
 		text = string.format("Les sauts sur %s montent encore plus haut (hauteur ×%s)", f.Un, num(v))
 	elseif cap == "BreakWood" then
-		text = string.format("Les %s cassent %d %% des obstacles en bois", f.Plural, pct)
+		text = string.format("Les %s cassent %d %% des obstacles en bois", f.Plural, pct)
 	elseif cap == "BreakObstacle" then
-		text = string.format("Les %s cassent %d %% des obstacles", f.Plural, pct)
+		text = string.format("Les %s cassent %d %% des obstacles", f.Plural, pct)
 	elseif cap == "ChargeBreak" then
-		text = string.format("En charge, les %s cassent %d %% des obstacles", f.Plural, pct)
+		text = string.format("En charge, les %s cassent %d %% des obstacles", f.Plural, pct)
 	elseif cap == "StartBoost" then
 		if tier == 1 then
-			text = string.format("Chevauche %s : +%d %% de vitesse au départ", f.Un, pct)
+			text = string.format("Chevauche %s : +%d %% de vitesse au départ", f.Un, pct)
 		else
-			text = string.format("Chevauche %s : le boost de départ dure %s s", f.Un, num(d))
+			text = string.format("Chevauche %s : le boost de départ dure %s s", f.Un, num(d))
 		end
 	elseif cap == "LeapSprint" then
 		if tier == 1 then
-			text = string.format("Chevauche %s : le bond te donne +%d %% de vitesse", f.Un, pct)
+			text = string.format("Chevauche %s : le bond te donne +%d %% de vitesse", f.Un, pct)
 		else
-			text = string.format("Chevauche %s : le sprint après un bond dure %s s", f.Un, num(d))
+			text = string.format("Chevauche %s : le sprint après un bond dure %s s", f.Un, num(d))
 		end
 	else
 		text = string.format("Le pouvoir %s se renforce", f.De)
@@ -473,7 +473,7 @@ local function familyEntry(f, sp)
 	elseif kind == "AirLasso" then
 		return {
 			Slot = "Bonus",
-			Text = string.format("Après un saut depuis %s, ton lasso s'élargit (×1,5)", f.Un),
+			Text = string.format("Après un saut depuis %s, ton lasso s’élargit (×1,5)", f.Un),
 			Effects = { LassoRangeMult = 1.5, LassoAirOnly = true },
 		}
 	elseif kind == "Smash" then
@@ -605,7 +605,7 @@ local EXCEPTIONS = {
 			-- borne par LIMITS.JumpDistanceMult) ; aucune modification de la physique du vol (Flight).
 			return {
 				Slot = "PowerUp",
-				Text = "Quand tu t'élances d'un vautour, ton vol plané dure 15 % de plus",
+				Text = "Quand tu t’élances d’un vautour, ton vol plané dure 15 % de plus",
 				Effects = { PowerKind = "DiveSteady", PowerTier = 2, DiveSteady = true },
 			}
 		end,
@@ -754,7 +754,7 @@ local EXCEPTIONS = {
 		[5] = function()
 			return {
 				Slot = "PowerUp",
-				Text = "Le lion peut dévorer n'importe quel animal",
+				Text = "Le lion peut dévorer n’importe quel animal",
 				Effects = { PowerKind = "EatAnything", PowerTier = 2, EatAnything = true },
 			}
 		end,

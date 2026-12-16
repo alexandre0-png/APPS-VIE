@@ -8,6 +8,12 @@
 -- demi-marge MinGap / 2 au bord : deux animaux restent toujours a au moins MinGap l'un de l'autre, sans chevauchement.
 -- Si les cellules sont trop petites, les animaux sont reduits (au plus jusqu'a MinScale) ; en dessous, moins d'animaux
 -- sont montres (le panneau affiche « +k »). Une cellule trop petite pour marcher => animal immobile (HubScene.StillHalf).
+local Strings = (function()
+	if script and script.Parent then
+		return require(script.Parent:WaitForChild("Strings"))
+	end
+	return require("./Strings")
+end)()
 local ZooHerd = {}
 
 ZooHerd.MaxPerPen = 6 -- animaux affiches au plus par enclos (les autres variantes possedees : « +k » sur le panneau)
@@ -158,7 +164,7 @@ end
 -- Texte du panneau d'un enclos capture : nom de l'espece + niveau, puis « variantes n/m » et « +k » si des variantes
 -- possedees ne sont pas montrees.
 function ZooHerd.signText(speciesName: string, levelLabel: string, owned: number, total: number, hidden: number): string
-	local line = string.upper(tostring(speciesName)) .. "  " .. tostring(levelLabel)
+	local line = Strings.upper(speciesName) .. " · " .. tostring(levelLabel)
 	local n = math.max(math.floor(finite(owned, 0)), 0)
 	local m = math.max(math.floor(finite(total, 0)), 0)
 	if m <= 0 then

@@ -38,7 +38,7 @@ local expected = {
 	GreatWall = 9, -- + Chameau
 }
 for island, n in pairs(expected) do
-	check(island .. " : " .. n .. " especes", #ZooData.SpeciesByIsland[island] == n)
+	check(island .. " : " .. n .. " especes", #ZooData.SpeciesByIsland[island] == n)
 end
 local seen, allValid = {}, true
 for _, sp in ipairs(ZooData.Species) do
@@ -282,7 +282,7 @@ do
 			and Zoo.nextUpgradeCost("Giraffe", 1) ~= nil
 	)
 	for id, rarity in pairs(Zoo.CONFIG.Species) do
-		check("Zoo.CONFIG " .. id .. " : meme rarete que ZooData", ZooData.SpeciesById[id].Class == rarity)
+		check("Zoo.CONFIG " .. id .. " : meme rarete que ZooData", ZooData.SpeciesById[id].Class == rarity)
 	end
 end
 
@@ -355,7 +355,7 @@ check(
 local pd = Habitats.describe("Buffalo", { level = 3, decor = {} })
 check(
 	"describe : perk du niveau suivant (niv. 4)",
-	pd.Perk ~= nil and pd.Perk.Level == 4 and pd.Perk.Text:find("50 %%") ~= nil and pd.Perks.Level == 3
+	pd.Perk ~= nil and pd.Perk.Level == 4 and pd.Perk.Text:find("50 %%") ~= nil and pd.Perks.Level == 3
 )
 check("describe niveau 9 : plus de perk suivant", Habitats.describe("Buffalo", { level = 9, decor = {} }).Perk == nil)
 check(

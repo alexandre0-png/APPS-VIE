@@ -59,7 +59,7 @@ Hub.Zones = {
 		Species = { "Deer", "Horse", "Monkey", "Panda" },
 	},
 	{ Id = "Arctic", Name = "Toundra arctique", Cost = 30000, Upgrades = 9, Species = {}, Soon = true },
-	{ Id = "Aquatic", Name = "Zone aquatique", Cost = 70000, Upgrades = 14, Species = {}, Soon = true },
+	{ Id = "Aquatic", Name = "Océan mystérieux", Cost = 70000, Upgrades = 14, Species = {}, Soon = true },
 }
 
 -- D9 : un seul habitat ouvert au premier lancement (le Buffle, monture de départ) ; les autres s'ouvrent à la capture.
@@ -129,12 +129,12 @@ end
 Hub.Reasons = {
 	ok = "disponible",
 	unlocked = "ouverte",
-	previous_locked = "zone précédente fermée",
+	previous_locked = "île précédente fermée",
 	not_enough_coins = "pièces insuffisantes",
 	upgrades_missing = "améliorations insuffisantes",
-	objectives_missing = "objectifs de l'île non terminés",
+	objectives_missing = "objectifs de l’île non terminés",
 	coming_soon = "bientôt",
-	unknown_zone = "zone inconnue",
+	unknown_zone = "île inconnue",
 }
 
 function Hub.zoneById(id: any)
@@ -213,7 +213,7 @@ function Hub.status(id: any, list: any, coins: number, upgrades: number, done: a
 	end
 	out.Label = Hub.Reasons[out.Reason]
 	if out.Reason == "objectives_missing" then
-		out.Label = out.Label .. " : " .. zone.Name -- l'ile concernee
+		out.Label = out.Label .. " : " .. zone.Name -- l'ile concernee
 	end
 	return out
 end

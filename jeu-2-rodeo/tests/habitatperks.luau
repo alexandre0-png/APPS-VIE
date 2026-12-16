@@ -212,7 +212,7 @@ check(
 	"describe : Level, Slot, Text, Effects, Cumulative, Fixed",
 	d.Level == 4
 		and d.Slot == "Tickets"
-		and d.Text:find("50 %%") ~= nil
+		and d.Text:find("50 %%") ~= nil
 		and d.Effects.TicketMult == 1.5
 		and d.Cumulative.Level == 4
 		and d.Fixed == true
@@ -246,7 +246,7 @@ check(
 		[1] = "En plein saut, les buffles sauvages glissent vers ton lasso",
 		[2] = "Tu tiens 2 secondes de plus sur un buffle avant sa colère",
 		[3] = "Quand tu atterris sur un buffle, il fonce tout droit et balaie ce qui se trouve devant lui",
-		[4] = "Les buffles rapportent 50 % de billets en plus au zoo",
+		[4] = "Les buffles rapportent 50 % de billets en plus au zoo",
 		[5] = "La charge du buffle dure deux fois plus longtemps",
 		[7] = "Gagne des pièces bonus en faisant des ruades",
 		[8] = "Les buffles rares apparaissent 2x plus souvent",
@@ -259,8 +259,8 @@ check(
 		[1] = "Les vautours apparaissent 2x plus souvent en course",
 		[2] = "Ton lasso attrape les vautours en vol de plus loin (×1,2)",
 		[3] = "En selle sur un vautour, chaque caisse rapporte 5x plus",
-		[4] = "Les vautours rapportent 50 % de billets en plus au zoo",
-		[5] = "Quand tu t'élances d'un vautour, ton vol plané dure 15 % de plus",
+		[4] = "Les vautours rapportent 50 % de billets en plus au zoo",
+		[5] = "Quand tu t’élances d’un vautour, ton vol plané dure 15 % de plus",
 		[6] = "Tes sauts depuis un vautour portent plus loin (×1,25)",
 		[7] = "Gagne des pièces bonus en sautant depuis son dos",
 		[8] = "Les vautours rares apparaissent 2x plus souvent",
@@ -273,7 +273,7 @@ check(
 		[1] = "Les éléphants apparaissent 2x plus souvent en course",
 		[2] = "Tu tiens 1 seconde de plus sur un éléphant avant sa colère",
 		[3] = "Les éléphants réduisent les rochers en miettes",
-		[4] = "Les éléphants rapportent 50 % de billets en plus au zoo",
+		[4] = "Les éléphants rapportent 50 % de billets en plus au zoo",
 		[5] = "Quand tu atterris sur un éléphant, il charge un court instant et écarte animaux et obstacles",
 		[6] = "En plein saut, les éléphants sauvages glissent vers ton lasso",
 		[7] = "Gagne des pièces bonus en pulvérisant des obstacles",
@@ -287,9 +287,9 @@ check(
 		[1] = "Les gorilles apparaissent 3x plus souvent en course",
 		[2] = "Un coup de poing du gorille brise les obstacles fragiles",
 		[3] = "Le gorille frappe encore plus fort",
-		[4] = "Les gorilles rapportent 50 % de billets en plus au zoo",
+		[4] = "Les gorilles rapportent 50 % de billets en plus au zoo",
 		[5] = "Tu tiens 2 secondes de plus sur un gorille avant sa colère",
-		[6] = "Après un saut depuis un gorille, ton lasso s'élargit (×1,5)",
+		[6] = "Après un saut depuis un gorille, ton lasso s’élargit (×1,5)",
 		[7] = "Chaque coup du gorille rapporte des pièces",
 		[8] = "Les gorilles rares apparaissent 2x plus souvent",
 		[9] = "Fait apparaître un nouveau gorille rare en course",
@@ -301,7 +301,7 @@ check(
 		[1] = "Les autruches apparaissent 3x plus souvent en course",
 		[2] = "Tu tiens 2 secondes de plus sur une autruche avant sa colère",
 		[3] = "En selle sur une autruche, chaque caisse rapporte 3x plus",
-		[4] = "Les autruches rapportent 50 % de billets en plus au zoo",
+		[4] = "Les autruches rapportent 50 % de billets en plus au zoo",
 		[5] = "À pleine vitesse sur une autruche, un simple frôlement est pardonné (un choc franc reste mortel)",
 		[6] = "Tes sauts depuis une autruche portent plus loin (×1,3)",
 		[7] = "Gagne des pièces bonus en te déplaçant à la vitesse max",
@@ -339,10 +339,10 @@ check(
 		[1] = "Les lions apparaissent 3x plus souvent en course",
 		[2] = "Chaque animal dévoré calme le lion plus longtemps",
 		[3] = "Le lion peut dévorer les autres lions",
-		[4] = "Les lions rapportent 50 % de billets en plus au zoo",
-		[5] = "Le lion peut dévorer n'importe quel animal",
+		[4] = "Les lions rapportent 50 % de billets en plus au zoo",
+		[5] = "Le lion peut dévorer n’importe quel animal",
 		[6] = "Les repas calment le lion encore plus longtemps",
-		[7] = "Gagne des pièces bonus en mangeant d'autres animaux",
+		[7] = "Gagne des pièces bonus en mangeant d’autres animaux",
 	})
 )
 check("Lion : pas la faute de gabarit « dans lions »", not texts5("Lion")[7]:find("dans lions", 1, true))
@@ -387,7 +387,7 @@ check(
 	"nameForms Elephant",
 	f.Singular == "éléphant"
 		and f.Plural == "éléphants"
-		and f.De == "d'éléphants"
+		and f.De == "d’éléphants"
 		and f.Un == "un éléphant"
 		and f.Feminine == false
 )
@@ -398,7 +398,7 @@ check(
 	Perks.nameForms("Bat").Plural == "chauves-souris"
 		and Perks.nameForms("Horse").Plural == "chevaux"
 		and Perks.nameForms("SnowOwl").De == "de harfangs des neiges"
-		and Perks.nameForms("Hyena").De == "d'hyènes"
+		and Perks.nameForms("Hyena").De == "d’hyènes"
 )
 
 print(("habitatperks : %d OK, %d echec(s)"):format(passed, failed))

@@ -234,7 +234,7 @@ do
 	)
 	check(
 		"modele : bandeau « 1 jeton d'amélioration (jusqu'au niveau 4) »",
-		ZooUIModel.tokenBand(v).Text == "1 jeton d'amélioration (jusqu'au niveau 4)"
+		ZooUIModel.tokenBand(v).Text == "1 jeton d’amélioration (jusqu’au niveau 4)"
 	)
 	check(
 		"modele : sans jeton, ni bandeau ni bouton",
@@ -255,7 +255,7 @@ do
 	)
 	check(
 		"message : jeton utilise",
-		ZooUIModel.resultText({ Ok = true, Action = "useToken", Level = 3 }) == "Jeton utilisé : habitat au niveau 3 !"
+		ZooUIModel.resultText({ Ok = true, Action = "useToken", Level = 3 }) == "Jeton utilisé : habitat au niveau 3 !"
 	)
 	check(
 		"message : refus lisibles",
@@ -713,7 +713,7 @@ do
 			for _, o in ipairs(obstacles) do
 				-- les feuillages sont en hauteur (>= 3 studs) : seuls les elements plus hauts qu'eux comptent
 				if (o.N ~= "Leaves" or it.T + 0.6 > 3) and rectsOverlap(r, o, 0.05) then
-					okPlace, why = false, "procedural sur " .. o.N .. " : " .. it.N
+					okPlace, why = false, "procedural sur " .. o.N .. " : " .. it.N
 				end
 			end
 		end
@@ -945,7 +945,7 @@ do
 	local label = pens[1]:FindFirstChild("PenLabel")
 	check(
 		"panneau mis a jour (Nv.6)",
-		label ~= nil and label:FindFirstChildOfClass("TextLabel").Text:find("Nv.6", 1, true) ~= nil
+		label ~= nil and label:FindFirstChildOfClass("TextLabel").Text:find("Niv. 6", 1, true) ~= nil
 	)
 	local beforeCount = boat:GetAttribute("PartCount")
 	check(

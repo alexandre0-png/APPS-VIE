@@ -105,8 +105,8 @@ do
 		monotone = monotone and #list >= prev
 		prev = #list
 		check(
-			"niveau " .. lv .. " : enclos d'animal, etiquette Nv." .. lv,
-			meta.Kind == "animal" and meta.Label == "Nv." .. lv
+			"niveau " .. lv .. " : enclos d'animal, etiquette Niv. " .. lv,
+			meta.Kind == "animal" and meta.Label == "Niv. " .. lv -- volet ecritures : « Niv. » partout
 		)
 	end
 	check(

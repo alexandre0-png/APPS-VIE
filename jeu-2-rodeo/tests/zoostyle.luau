@@ -75,9 +75,9 @@ do
 	end
 	check("identifiants uniques, styles connus, prix coherents", allValid)
 	for _, st in ipairs(ZooData.Styles) do
-		check("style " .. st .. " : une barriere", known[st].fence)
-		check("style " .. st .. " : au moins 2 decors d'enclos", known[st].habitat >= 2)
-		check("style " .. st .. " : au moins 1 objet de zoo", known[st].zoo >= 1)
+		check("style " .. st .. " : une barriere", known[st].fence)
+		check("style " .. st .. " : au moins 2 decors d’enclos", known[st].habitat >= 2)
+		check("style " .. st .. " : au moins 1 objet de zoo", known[st].zoo >= 1)
 	end
 	check(
 		"sols presents",
@@ -289,7 +289,7 @@ do
 	)
 	check(
 		"message de renommage",
-		Model.resultText({ Ok = true, Action = "rename", Name = "Savane" }) == "Zoo renommé : Savane"
+		Model.resultText({ Ok = true, Action = "rename", Name = "Savane" }) == "Zoo renommé : Savane"
 	)
 	check("message de style", Model.resultText({ Ok = true, Action = "setStyle" }) == "Style appliqué")
 	for _, reason in ipairs({

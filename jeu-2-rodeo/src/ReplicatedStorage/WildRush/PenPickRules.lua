@@ -3,15 +3,17 @@
 -- invisible par enclos ; ces regles decident : geste valide (toucher bref, clic sans glisser), interface touchee (aucun
 -- clic transmis a la scene), surbrillance unique, cycle manette, et ce qu'affiche un enclos verrouille ou libre.
 -- Aucune donnee reseau : tout vient des attributs du modele Pen (Kind, Species, Level, Slot) deja repliques.
-local SpawnProgression, IslandProgress, Islands
+local SpawnProgression, IslandProgress, Islands, Strings
 if script and script.Parent then
 	SpawnProgression = require(script.Parent:WaitForChild("SpawnProgression"))
 	IslandProgress = require(script.Parent:WaitForChild("IslandProgress"))
 	Islands = require(script.Parent:WaitForChild("Islands"))
+	Strings = require(script.Parent:WaitForChild("Strings"))
 else
 	SpawnProgression = require("./SpawnProgression")
 	IslandProgress = require("./IslandProgress")
 	Islands = require("./Islands")
+	Strings = require("./Strings")
 end
 
 local PenPickRules = {}
@@ -63,12 +65,13 @@ end
 function PenPickRules.unlockText(species): string
 	local island = type(species) == "string" and IslandProgress.islandOfSpecies(species) or nil
 	if not island then
-		return "Débloque cette espèce : capture-la en course."
+		return "Débloque cette espèce : capture-la en course."
 	end
 	local e = SpawnProgression.entry(species)
-	local where = string.format("île %s, niveau d'exploration %d", Islands.name(island), e.MinLevel or 1)
-	local dist = (e.MinDist or 0) > 0 and string.format(", après %d m", e.MinDist) or ", dès le départ"
-	return "Débloque cette espèce : capture-la en course (" .. where .. dist .. ")."
+	local where = string.format("île %s, niveau %d", Islands.name(island), e.MinLevel or 1)
+	local dist = (e.MinDist or 0) > 0 and string.format(", dès %s m", Strings.number(e.MinDist))
+		or ", dès le départ"
+	return "Débloque cette espèce : capture-la en course (" .. where .. dist .. ")."
 end
 
 -- Ce qu'ouvre un enclos d'apres les attributs de son modele Pen. Retour :

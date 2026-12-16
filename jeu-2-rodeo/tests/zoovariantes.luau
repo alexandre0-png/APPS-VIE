@@ -171,11 +171,11 @@ do
 	-- panneau
 	check(
 		"panneau : espece, niveau, compteur",
-		ZooHerd.signText("Buffle", "Nv.3", 3, 9, 0) == "BUFFLE  Nv.3\nvariantes 3/9"
+		ZooHerd.signText("Buffle", "Niv. 3", 3, 9, 0) == "BUFFLE · Niv. 3\nvariantes 3/9"
 	)
 	check(
 		"panneau : +k si des variantes ne sont pas montrees",
-		ZooHerd.signText("Buffle", "Nv.3", 9, 9, 3):find("+3", 1, true) ~= nil
+		ZooHerd.signText("Buffle", "Niv. 3", 9, 9, 3):find("+3", 1, true) ~= nil
 	)
 end
 

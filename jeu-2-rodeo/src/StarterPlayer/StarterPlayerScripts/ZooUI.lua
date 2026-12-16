@@ -16,6 +16,7 @@ local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local ZooData = require(WildRush:WaitForChild("ZooData"))
 local Model = require(WildRush:WaitForChild("ZooUIModel"))
 local Theme = require(WildRush:WaitForChild("Theme"))
+local Strings = require(WildRush:WaitForChild("Strings"))
 local Launch = require(WildRush:WaitForChild("Launch"))
 local HudLayout = require(WildRush:WaitForChild("HudLayout"))
 local MenuModel = require(WildRush:WaitForChild("MenuModel"))
@@ -528,7 +529,7 @@ end
 -- condition courte, gros bouton OK. Aucune donnee du serveur, aucune espece revelee.
 function ZooUI:RenderPenCard()
 	local info = self.penCard
-	self.title.Text = "ENCLOS"
+	self.title.Text = "HABITAT"
 	local W = self:CardW()
 	local box = card(self.content, "PenCard", 1, 168, SLATE)
 	local disc = MenuKit.shape(box, "PenBadge", ROW, { x = 14, y = 14, w = 72, h = 72 }, 999)
@@ -827,10 +828,10 @@ function ZooUI:RenderMenu()
 	order += 1
 	local nameRow = self:Row(
 		order,
-		"Nom : "
+		"Nom : "
 			.. id.Name
 			.. string.format(
-				" (renommage%s restant%s : %d)",
+				" (renommage%s restant%s : %d)",
 				id.Credits > 1 and "s" or "",
 				id.Credits > 1 and "s" or "",
 				id.Credits
@@ -858,7 +859,7 @@ function ZooUI:RenderMenu()
 		self:Send({ action = "rename", name = box.Text })
 	end)
 	order += 1
-	self:Row(order, "Style du zoo : " .. id.ThemeName, {
+	self:Row(order, "Style du zoo : " .. id.ThemeName, {
 		{
 			text = "CHANGER",
 			enabled = id.NextTheme ~= nil,
@@ -869,7 +870,7 @@ function ZooUI:RenderMenu()
 	}, 44)
 	for _, line in ipairs(m.Lines) do
 		order += 1
-		self:Row(order, string.format("%s : %s", line[1], line[2]), nil, 40)
+		self:Row(order, string.format("%s : %s", line[1], line[2]), nil, 40)
 	end
 	-- mini-graphique : revenus des 7 derniers jours
 	order += 1
@@ -880,7 +881,7 @@ function ZooUI:RenderMenu()
 	chart.BackgroundColor3 = ROW
 	chart.Parent = self.content
 	round(chart, 10)
-	label(chart, "Revenus : 7 derniers jours", UDim2.new(0.02, 0, 0, 0), UDim2.new(0.96, 0, 0.25, 0))
+	label(chart, "Revenus : 7 derniers jours", UDim2.new(0.02, 0, 0, 0), UDim2.new(0.96, 0, 0.25, 0))
 	for i, ratio in ipairs(m.Bars) do
 		local bar = Instance.new("Frame")
 		bar.Name = "Bar" .. i
@@ -893,11 +894,11 @@ function ZooUI:RenderMenu()
 	order += 1
 	self:Row(
 		order,
-		string.format("Coffre du zoo niveau %d : plafond hors ligne %s", m.Chest, Model.duration(m.OfflineCap)),
+		string.format("Réserve hors ligne (niv. %d) : %s au plus", m.Chest, Model.duration(m.OfflineCap)),
 		m.ChestNextCost
 				and {
 					{
-						text = m.ChestLocked and ("Verrouillé : " .. (m.ChestIsland or ""))
+						text = m.ChestLocked and ("Verrouillé : " .. (m.ChestIsland or ""))
 							or ("AMÉLIORER " .. Model.number(m.ChestNextCost)),
 						enabled = not m.ChestLocked,
 						onClick = function()
@@ -939,7 +940,7 @@ function ZooUI:RenderZones(order)
 		MenuKit.icon(row, "ZoneIcon", "carte", Theme.Palette.Olive, { x = 10, y = 12, w = 48, h = 48 }, "Z")
 		local bw = zone.CanUnlock and math.clamp(math.floor(W * 0.34), 110, 190) or 0
 		local textW = math.max(60, W - 72 - (bw > 0 and bw + 12 or 10))
-		local name = MenuKit.line(row, "ZoneName", "Zone " .. tostring(zone.Name), 20, TITLE)
+		local name = MenuKit.line(row, "ZoneName", "Île " .. tostring(zone.Name), 20, TITLE)
 		MenuKit.place(name, { x = 68, y = 8, w = textW, h = 28 })
 		if zone.Unlocked then
 			MenuKit.pill(row, "ZoneState", "ready", { x = 68, y = 38, w = math.min(textW, 110), h = 24 }, "OUVERTE")
@@ -1511,7 +1512,7 @@ function ZooUI:RenderDecor()
 		self:RenderHabitats()
 		return
 	end
-	self.title.Text = "DÉCORER : " .. string.upper(d.Name)
+	self.title.Text = "DÉCORER : " .. Strings.upper(d.Name)
 	local order = 0
 	self:Row(order, "Retour à la liste des habitats", {
 		{
@@ -1534,7 +1535,7 @@ function ZooUI:RenderDecor()
 	}, 44)
 	for _, c in ipairs(d.Current) do
 		order += 1
-		self:Row(order, "Posé : " .. c.Name, {
+		self:Row(order, "Posé : " .. c.Name, {
 			{
 				text = "RETIRER",
 				enabled = true,
@@ -1547,7 +1548,7 @@ function ZooUI:RenderDecor()
 	end
 	for _, a in ipairs(d.Available) do
 		order += 1
-		self:Row(order, string.format("%s  (x%d, style %s)", a.Name, a.Owned, a.Style or "—"), {
+		self:Row(order, string.format("%s (x%d, style %s)", a.Name, a.Owned, a.Style or "—"), {
 			{
 				text = "POSER",
 				enabled = not d.Full,
@@ -1559,7 +1560,7 @@ function ZooUI:RenderDecor()
 	end
 	if #d.Available == 0 then
 		order += 1
-		self:Row(order, "Aucune décoration d'enclos possédée : va à la BOUTIQUE ou au CALENDRIER.")
+		self:Row(order, "Aucune décoration d’habitat : trouve-en à la boutique ou au calendrier.")
 	end
 end
 
@@ -1623,7 +1624,7 @@ function ZooUI:RenderBuild()
 		self.cursor = Model.moveCursor(self.cursor, dx, dz, size)
 		self:Render()
 	end
-	self:Row(order, string.format("Case choisie : %d, %d (grille %dx%d)", self.cursor.x, self.cursor.z, size, size), {
+	self:Row(order, string.format("Case choisie : %d, %d (grille %dx%d)", self.cursor.x, self.cursor.z, size, size), {
 		{
 			text = "◀",
 			enabled = true,
@@ -1664,7 +1665,7 @@ function ZooUI:RenderBuild()
 		local fixed = ZooData.DecorationById[sel.id] and ZooData.DecorationById[sel.id].Kind == "gate"
 		self:Row(
 			order,
-			"Sélection : "
+			"Sélection : "
 				.. Model.itemName(sel.id)
 				.. (sel.species and (" (" .. Model.speciesName(sel.species) .. ")") or ""),
 			{
@@ -1700,12 +1701,12 @@ function ZooUI:RenderBuild()
 	-- pose d'un objet possede
 	order += 1
 	local placeable = Model.placeable(self.view)
-	self:Row(order, "Objets à poser (choisis puis pose sur la case choisie) :", nil, 36)
+	self:Row(order, "Objets à poser (choisis puis pose sur la case choisie) :", nil, 36)
 	for _, p in ipairs(placeable) do
 		order += 1
 		local stock = p.Unlimited and "illimité" or ("x" .. p.Owned)
 		local chosen = self.selectedItem == p.Id
-		self:Row(order, string.format("%s  (%s, %dx%d)%s", p.Name, stock, p.W, p.H, chosen and "  ◀ choisi" or ""), {
+		self:Row(order, string.format("%s (%s, %dx%d)%s", p.Name, stock, p.W, p.H, chosen and "  ◀ choisi" or ""), {
 			{
 				text = chosen and "POSER ICI" or "CHOISIR",
 				enabled = true,
@@ -1726,16 +1727,22 @@ function ZooUI:RenderBuild()
 	local unplaced = Model.unplaced(self.view)
 	if #unplaced > 0 then
 		order += 1
-		self:Row(order, string.format("%d enclos non posé(s) : les visiteurs ne les voient pas.", #unplaced), {
+		self:Row(
+			order,
+			#unplaced > 1
+					and string.format("%d habitats pas encore posés : les visiteurs ne les voient pas.", #unplaced)
+				or "1 habitat pas encore posé : les visiteurs ne le voient pas.",
 			{
-				text = "POSER AUTO",
-				enabled = true,
-				color = GREEN,
-				onClick = function()
-					self:Send({ action = "autoPlace" })
-				end,
-			},
-		})
+				{
+					text = "POSER AUTO",
+					enabled = true,
+					color = GREEN,
+					onClick = function()
+						self:Send({ action = "autoPlace" })
+					end,
+				},
+			}
+		)
 	end
 	local gate
 	for _, item in ipairs(self.view.Layout.Items) do
@@ -1746,7 +1753,7 @@ function ZooUI:RenderBuild()
 	end
 	for _, g in ipairs(Model.gates(self.view, gate and gate.id)) do
 		order += 1
-		self:Row(order, "Changer l'entrée : " .. g.Name, {
+		self:Row(order, "Changer l’entrée : " .. g.Name, {
 			{
 				text = "CHANGER",
 				enabled = true,
@@ -1764,7 +1771,7 @@ function ZooUI:RenderShop()
 	self.title.Text = "BOUTIQUE"
 	local coins = self.getCoins()
 	for i, r in ipairs(Model.shop(self.view, coins)) do
-		local text = string.format("%s  [%s]  possédé : %d\n%s", r.Name, r.Style or "—", r.Owned, r.Label)
+		local text = string.format("%s [%s] possédé : %d\n%s", r.Name, r.Style or "—", r.Owned, r.Label)
 		local buttons = nil
 		if r.Robux then
 			buttons = { { text = "R$ BIENTÔT", enabled = false } }
@@ -1788,11 +1795,11 @@ end
 
 function ZooUI:RenderCalendar()
 	local cal = Model.calendar(self.view, self.getCoins())
-	self.title.Text = string.format("CALENDRIER : CYCLE %d", cal.Cycle or 1)
+	self.title.Text = string.format("CALENDRIER : CYCLE %d", cal.Cycle or 1)
 	self:Row(
 		0,
 		string.format(
-			"Jour %d sur 30 — renouvellement dans %d jour(s). Les objets obtenus sont conservés.",
+			"Jour %d/30 : nouveau cycle dans %d j. Tes objets restent à toi.",
 			cal.Today or 1,
 			cal.DaysLeft or 0
 		),
@@ -1800,7 +1807,8 @@ function ZooUI:RenderCalendar()
 		44
 	)
 	for _, r in ipairs(cal.Rows) do
-		local text = string.format("Jour %d : %s (%s)%s", r.Day, r.Name, r.Theme, r.Today and "  ◀ aujourd'hui" or "")
+		local text =
+			string.format("Jour %d : %s (%s)%s", r.Day, r.Name, r.Theme, r.Today and "  ◀ aujourd’hui" or "")
 		if r.Note then
 			text ..= "\n" .. r.Note
 		end

@@ -87,7 +87,7 @@ check(
 		return not st.CanUnlock
 			and st.Reason == "objectives_missing"
 			and st.Island == "Jungle"
-			and st.Label == Hub.Reasons.objectives_missing .. " : Jungle"
+			and st.Label == Hub.Reasons.objectives_missing .. " : Jungle"
 	end)()
 )
 check(
@@ -95,7 +95,7 @@ check(
 	not Hub.status("Jungle", { "Savanna" }, 99999, 99).CanUnlock
 		and not Hub.status("Jungle", { "Savanna" }, 99999, 99, {}).CanUnlock
 )
-check("texte de la raison", Hub.Reasons.objectives_missing == "objectifs de l'île non terminés")
+check("texte de la raison", Hub.Reasons.objectives_missing == "objectifs de l’île non terminés")
 check(
 	"ile terminee isolee ne saute pas la zone precedente",
 	Hub.status("Glacier", { "Savanna" }, 99999, 99, { Glacier = true, Jungle = true }).Reason == "previous_locked"
@@ -118,10 +118,10 @@ for _, id in ipairs({ "Arctic", "Aquatic" }) do
 	local allDone = { Savanna = true, Jungle = true, Glacier = true, Polar = true, Antique = true }
 	local prev = { "Savanna", "Jungle", "Glacier", "Polar", "Antique" }
 	local st = Hub.status(id, prev, 1e9, 99, allDone)
-	check(id .. " : bientot, non achetable", not st.CanUnlock and st.Reason == "coming_soon" and st.Soon == true)
-	check(id .. " : libelle bientot", st.Label == "bientôt")
+	check(id .. " : bientot, non achetable", not st.CanUnlock and st.Reason == "coming_soon" and st.Soon == true)
+	check(id .. " : libelle bientot", st.Label == "bientôt")
 	check(
-		id .. " : unlock refuse, solde et liste inchanges",
+		id .. " : unlock refuse, solde et liste inchanges",
 		(function()
 			local ok, reason, coins, list = Hub.unlock(prev, id, 1e9, 99, allDone)
 			return not ok and reason == "coming_soon" and coins == 1e9 and list == prev
@@ -182,7 +182,7 @@ check("cinq zones ouvertes", #owned == 5)
 check("cout total exact (4000+10000+16000+24000, couts v95)", bank == 100000 - 54000)
 for _, id in ipairs({ "Arctic", "Aquatic" }) do
 	local okz, reason = Hub.unlock(owned, id, 1e9, 99, allDone)
-	check("zone " .. id .. " : refusee « bientot »", not okz and reason == "coming_soon")
+	check("zone " .. id .. " : refusee « bientot »", not okz and reason == "coming_soon")
 end
 check("toujours cinq zones apres refus", #owned == 5)
 

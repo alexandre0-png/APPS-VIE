@@ -176,7 +176,7 @@ do
 	for chest, hours in ipairs({ 4, 5, 6 }) do
 		local res, p = capped(chest - 1)
 		check(
-			("30 jours absent, coffre %d : plafond %d h, gain = %d h x 50 %%"):format(chest - 1, hours, hours),
+			("30 jours absent, coffre %d : plafond %d h, gain = %d h x 50 %%"):format(chest - 1, hours, hours),
 			res ~= nil
 				and res.capped
 				and res.minutes == hours * 60
@@ -273,7 +273,7 @@ do
 		Model.returnMessage({ Offline = { absentMinutes = 372, earned = 1234, capped = true, capMinutes = 240 } })
 	check(
 		"message de retour : duree, gain, plafond",
-		msg ~= nil and msg:find("6 h 12") ~= nil and msg:find("Plafond de 4 h") ~= nil
+		msg ~= nil and msg:find("6 h 12", 1, true) ~= nil and msg:find("Plafond de 4 h") ~= nil
 	)
 	check(
 		"message de retour : absent sans gain = rien",

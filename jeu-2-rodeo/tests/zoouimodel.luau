@@ -40,13 +40,13 @@ check(
 	"nombre : valeurs invalides",
 	Model.number(0 / 0) == "0" and Model.number("x") == "0" and Model.number(math.huge) == "0"
 )
-check("pourcentage", Model.percent(0.05) == "5 %" and Model.percent(1) == "100 %" and Model.percent(0 / 0) == "0 %")
+check("pourcentage", Model.percent(0.05) == "5 %" and Model.percent(1) == "100 %" and Model.percent(0 / 0) == "0 %")
 check(
 	"noms : espece et objet",
 	Model.speciesName("Lion") == "Lion"
 		and Model.speciesName("Ostrich") == "Autruche"
 		and Model.itemName("lamp") == "Lampadaire"
-		and Model.itemName("pen") == "Enclos"
+		and Model.itemName("pen") == "Habitat" -- glossaire : « habitat »
 )
 
 -- messages : tous les motifs du serveur ont un texte francais
@@ -101,7 +101,7 @@ check(
 )
 check(
 	"resultat : encaissement",
-	Model.resultText({ Ok = true, Action = "collect", Gained = 1234 }) == "Recette encaissée : +1\u{00A0}234 pièces"
+	Model.resultText({ Ok = true, Action = "collect", Gained = 1234 }) == "Recette encaissée : +1\u{00A0}234 pièces"
 )
 check("resultat : nil sans erreur", Model.resultText(nil) == "")
 
@@ -146,7 +146,7 @@ check(
 	"habitats : amelioration possible avec assez de pieces, pas sans",
 	rows[1].CanUpgrade == true and Model.habitats(view, 0)[1].CanUpgrade == false
 )
-check("habitats : apercu avant/apres", rows[1].Upgrade ~= nil and rows[1].Upgrade:find("→") ~= nil)
+check("habitats : apercu avant/apres", rows[1].Upgrade ~= nil and rows[1].Upgrade:find("revenu de ", 1, true) ~= nil) -- volet ecritures : « de X à Y » (« → » absent de FredokaOne)
 check(
 	"habitats : resume niveau, revenu, bonus, capacite",
 	rows[1].Summary:find("niv. 1") ~= nil
@@ -186,7 +186,8 @@ Habitats.unlock(cut, "Buffalo")
 local viewCut = Actions.view(cut, { now = T0 })
 check(
 	"habitats : enclos non pose signale",
-	Model.habitats(viewCut, 0)[1].Warning ~= nil and Model.habitats(viewCut, 0)[1].Warning:find("non posé") ~= nil
+	Model.habitats(viewCut, 0)[1].Warning ~= nil
+		and Model.habitats(viewCut, 0)[1].Warning:find("pas encore posé") ~= nil
 )
 Layout.autoPlaceAll(cut)
 for _, it in ipairs(cut.layout.items) do
@@ -197,7 +198,7 @@ for _, it in ipairs(cut.layout.items) do
 end
 check(
 	"habitats : enclos inaccessible signale",
-	Model.habitats(Actions.view(cut, { now = T0 }), 0)[1].Warning:find("inaccessible") ~= nil
+	Model.habitats(Actions.view(cut, { now = T0 }), 0)[1].Warning:find("isolé") ~= nil
 )
 -- audit G3 : sans CONSTRUIRE (ZOO_TABS_ADVANCED faux), les avertissements ne renvoient ni aux allees ni a la pose
 do
@@ -208,8 +209,8 @@ do
 	local wNot = Model.habitats(viewCut, 0)[1].Warning or ""
 	check(
 		"habitats (sortie basique) : avertissements sans allee, sans CONSTRUIRE, sans onglet masque",
-		wCut:find("inaccessible") ~= nil
-			and wNot:find("non posé") ~= nil
+		wCut:find("isolé") ~= nil
+			and wNot:find("pas encore posé") ~= nil
 			and not (wCut .. wNot):lower():find("allée")
 			and not (wCut .. wNot):lower():find("construire")
 			and not (wCut .. wNot):lower():find("relie")
@@ -398,7 +399,7 @@ do
 		"detail : 9 lignes de Lv 9 a Lv 1",
 		d ~= nil and #d.Rows == 9 and d.Rows[1].Level == 9 and d.Rows[9].Level == 1
 	)
-	check("detail : texte « Lv n / 9 »", d ~= nil and d.LevelText == string.format("Lv %d / 9", lvl))
+	check("detail : texte « Niv. n/9 »", d ~= nil and d.LevelText == string.format("Niv. %d/9", lvl))
 	local counts = { current = 0, reached = 0, next = 0, locked = 0 }
 	local okStates = d ~= nil
 	for _, r in ipairs(d.Rows) do
@@ -420,7 +421,7 @@ do
 	)
 	check(
 		"detail : cout = prix serveur, texte du bouton",
-		d.NextCost == B.PrixAmelioration and d.UpgradeText == "AMÉLIORER : " .. Model.number(B.PrixAmelioration)
+		d.NextCost == B.PrixAmelioration and d.UpgradeText == "AMÉLIORER : " .. Model.number(B.PrixAmelioration)
 	)
 	check("detail : grise sans assez de pieces", d.CanUpgrade == false and d.Missing == B.PrixAmelioration)
 	local nextRow
@@ -501,7 +502,7 @@ do
 		timeout.Kind == "unavailable"
 			and timeout.CanRetry == true
 			and timeout.Title == "ZOO"
-			and timeout.Text == "Zoo indisponible : la sauvegarde n'a pas pu être chargée"
+			and timeout.Text == "Zoo indisponible : la sauvegarde n’a pas pu être chargée"
 	)
 	check("panneau : delai de 4 s", Model.VIEW_TIMEOUT == 4)
 	check(
@@ -525,7 +526,7 @@ do
 	check(
 		"panneau : mode test Studio = pret + banniere",
 		Model.panelState(eph, 0).Kind == "ready"
-			and Model.panelState(eph, 0).Banner == "Mode test Studio : rien n'est sauvegardé"
+			and Model.panelState(eph, 0).Banner == "Mode test Studio : rien n’est sauvegardé"
 	)
 	-- lisibilite : texte blanc / jaune sur le fond sombre et sur les lignes (fond = contour eclairci de 8 %)
 	local bg, white, gold = Theme.Palette.Outline, Theme.Palette.White, Theme.Palette.GuideYellow
