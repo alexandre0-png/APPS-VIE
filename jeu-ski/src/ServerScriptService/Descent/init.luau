@@ -38,7 +38,7 @@ local function allowed(player: Player): (boolean, string?)
 	if not char then
 		return false, nil
 	end
-	local discipline = char:GetAttribute(Limits.GlideAttribute)
+	local discipline = char:GetAttribute(Limits.Movement.GlideAttribute)
 	if discipline == nil or discipline == "none" then
 		return false, nil
 	end
