@@ -54,6 +54,17 @@ Suivis par `H.known` dans `tests/qa_integration.luau` (affichés à chaque exéc
 Corrigés depuis le tour 2 : verrou par joueur sur `reportActivity`, prime `first_time` en attente et reprise (chargement, rapport), versement principal d'abord, `pb` limité à la descente, `seenC` sans ids de match, txId `:ft` ≤ 64, EconomyCore annule l'écriture `economy` si le solde échoue (Technique).
 Restes faibles d'Économie corrigés (c8d8e4eb) : txId de repli déterministe `ft:<activité>:<contenu>:<UserId>`, purge des ids de match dans `seenC`. Reste fonctionnel (Compétitions) : aucun appel à `reportPlan`.
 
+### Compétitions — tour 1 QA + sécurité (2026-12-16, 35a988c6 puis dab91826) — aucun critique
+Déjà corrigé par Compétitions depuis 35a988c6 : départ placé par téléportation serveur (Teleport + closeWindow) ; fenêtre libre de 3 s en bataille supprimée.
+| Sév. | Session | Défaut |
+|---|---|---|
+| élevée | Compétitions | RaceCore.luau:357 : `lastPos` mis à jour avant le verdict de vraisemblance + 2 échantillons tolérés → record/victoire par téléportation près des portes (plancher : legMin en ligne droite seulement) |
+| moyenne | Compétitions | `finalize` ré-entrant si `reportPlan` cède (RaceResult/records rejoués ; crédit protégé par txId) — suivi H.known |
+| moyenne | Compétitions | Délai solo contourné par un 2e compte inactif ; bonus de place plein en duel complice |
+| moyenne | Compétitions + Économie | Batailles sans anti-répétition (`content = match:<id>`) : farm à 4 complices jusqu'aux plafonds |
+| moyenne | Compétitions | `RaceService.reposition` sans appelant : brancher sur `AntiExploit.Repositioned` (signal ajouté par Technique) et le retour au départ Glisse |
+| faible | Compétitions | Arène NoGlide sur les parts solides (inefficace : prévoir une boîte englobante) — suivi H.known ; `lastAction`/`lastReward` non purgés ; saturation de MaxConcurrentRaces par join/leave ; discipline toujours « ski » ; `Arenas = {}` (aucune bataille jouable) |
+
 ### Avant une version testable en Studio (inventaire Technique, 2026-12-16, sur 35a988c6)
 Prêt côté code (logique testée sous Lune, rien d'exécuté en Studio) : socle (données, économie, remotes, anti-triche), glisse, 7 pistes (6 vertes Prairie + piste d'essai dev), 3 remontées actives (téléski Écureuils, tapis Petit Pas, tapis Flocon) + 5 fermées, village (bâtiments de remplacement), courses/batailles/événements versant via `reportPlan`, boutique serveur, missions (écran client), réglages et tutoriel.
 Manque, par priorité :
