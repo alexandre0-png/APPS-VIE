@@ -8,9 +8,13 @@ local UI = require("../src/ReplicatedStorage/Config/UI")
 local PisteTest = require("../src/ReplicatedStorage/Config/Tracks/PisteTest")
 local Tracks = { List = { PisteTest } }
 local MapLayout = require("../src/ReplicatedStorage/Config/MapLayout")
+local Missions = require("../src/ReplicatedStorage/Config/Missions")
+local Progression = require("../src/ReplicatedStorage/Config/Progression")
+local Items = require("../src/ReplicatedStorage/Config/Items")
 local Text = require("../src/ReplicatedStorage/Shared/UI/Text")
 
 Locale.merge(LocaleUI)
+Locale.merge(require("../src/ReplicatedStorage/Config/LocaleWorld")) -- noms du monde (Montagne) : tracés, remontées, lieux de la carte
 local text = Text.new(Locale)
 
 local function len(s: string): number
@@ -177,6 +181,79 @@ H.test("aucun texte visible en dur dans le code UI (Text = « lettres »)", func
 		end
 	end
 	H.ok(#offenders == 0, table.concat(offenders, "\n"))
+end)
+
+H.test("missions et rangs de l'économie : toutes les clés de titre traduites (6 langues)", function()
+	local n = 0
+	for _, list in { Missions.Daily, Missions.Weekly, Missions.Career } do
+		for _, m in list do
+			entryOf(m.titleKey)
+			n += 1
+		end
+	end
+	for _, m in Missions.Sponsor do
+		entryOf(m.titleKey)
+		n += 1
+	end
+	for _, sponsor in Missions.Sponsors do
+		entryOf(sponsor.nameKey)
+	end
+	for _, r in Progression.Ranks do
+		entryOf(r.nameKey)
+	end
+	H.ok(n >= 20, "missions lues : " .. n)
+	for _, kind in { "daily", "weekly", "career", "sponsor" } do
+		entryOf("ui.missions." .. kind .. ".title")
+	end
+end)
+
+H.test("boutique, équipement, saison : clés de texte du catalogue présentes (6 langues)", function()
+	for _, slot in Items.SlotOrder do
+		entryOf("slot." .. slot)
+	end
+	for _, r in Items.Rarities do
+		entryOf("rarity." .. r)
+	end
+	for _, item in Items.List do
+		if item.nameKey then
+			entryOf(item.nameKey)
+		end
+	end
+	for _, key in { "shop.bought", "season.claimed", "season.s1.name", "shop.err.insufficient_funds", "shop.err.already_owned", "season.err.locked" } do
+		entryOf(key)
+	end
+end)
+
+H.test("erreurs de Compétitions : chaque code d'erreur des contrôleurs a sa clé race.error.* / battle.error.* (6 langues)", function()
+	local function codes(path)
+		local source = fs.readFile(path)
+		local block = string.match(source, "Controller%.Errors = (%b{})")
+		H.ok(block ~= nil, "bloc Errors introuvable : " .. path)
+		local out = {}
+		for code in string.gmatch(block, '"([a-z_]+)"') do
+			table.insert(out, code)
+		end
+		return out
+	end
+	local racePath = if fs.isDir("src") then "src/ServerScriptService/Competitions/RaceController.luau" else "jeu-ski/src/ServerScriptService/Competitions/RaceController.luau"
+	local battlePath = if fs.isDir("src") then "src/ServerScriptService/SnowBattle/BattleController.luau" else "jeu-ski/src/ServerScriptService/SnowBattle/BattleController.luau"
+	local nRace, nBattle = 0, 0
+	for _, code in codes(racePath) do
+		entryOf("race.error." .. code)
+		nRace += 1
+	end
+	for _, code in codes(battlePath) do
+		entryOf("battle.error." .. code)
+		nBattle += 1
+	end
+	H.ok(nRace >= 8 and nBattle >= 5, "codes lus : " .. nRace .. "/" .. nBattle)
+	for _, code in { "progression_unavailable", "progression_error" } do
+		entryOf("race.error." .. code)
+	end
+	entryOf("battle.error.progression_unavailable")
+	for _, mode in { "time_trial", "classic", "slalom" } do
+		entryOf("ui.race.mode_" .. mode .. ".btn")
+	end
 end)
 
 H.test("Text : interpolation, repli de langue, choix de langue", function()

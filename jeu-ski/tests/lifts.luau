@@ -36,7 +36,7 @@ end
 for _, l in ipairs(all) do
 	if not l.devOnly then
 		-- Ouvertes : seulement celles dont le secteur est construit et validé (Prairie : téléski des Écureuils).
-		local built = l.id == "teleski_ecureuils"
+		local built = l.id == "teleski_ecureuils" or l.id == "tapis_petitpas" or l.id == "tapis_flocon"
 		check(l.id .. (if built then " ouverte (secteur Prairie construit)" else " fermée tant que son secteur n'est pas validé"), (l.enabled == true) == built)
 	end
 end
@@ -182,6 +182,20 @@ for t = 0, 1200, 2 do
 	end
 end
 check("aucun siège attribué deux fois", not clash)
+
+-- 8b. Gares piétonnes : zone NoGlide autour des deux gares de chaque remontée.
+for _, l in ipairs(all) do
+	for _, side in ipairs({ "bottom", "top" }) do
+		local b = LiftLogic.stationBox(l, side)
+		local p = l[side]
+		check(l.id .. " " .. side .. " : gare dans la zone NoGlide", math.abs(p.x - b.cx) <= b.sx / 2 and p.y >= b.cy - b.sy / 2 and p.y <= b.cy + b.sy / 2 and math.abs(p.z - b.cz) <= b.sz / 2)
+		-- la sortie (exitDistance 14) reste dans la zone
+		local P0 = LiftLogic.prepare(l)
+		local ex = p.x + (if side == "top" then P0.dirX * 14 else -P0.dirX * 8)
+		local ez = p.z + (if side == "top" then P0.dirZ * 14 else -P0.dirZ * 8)
+		check(l.id .. " " .. side .. " : point de sortie dans la zone", math.abs(ex - b.cx) <= b.sx / 2 and math.abs(ez - b.cz) <= b.sz / 2)
+	end
+end
 
 -- 9. Le validateur rejette les défauts.
 local function mut(f: (any) -> ()): number

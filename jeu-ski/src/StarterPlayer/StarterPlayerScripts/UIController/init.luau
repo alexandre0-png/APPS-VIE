@@ -32,7 +32,13 @@ local Remotes = require(ReplicatedStorage.Remotes.Client)
 local HudView = require(script.HudView)
 local MenuView = require(script.MenuView)
 local MapScreen = require(script.Screens.MapScreen)
+local MissionsScreen = require(script.Screens.MissionsScreen)
+local PlayScreen = require(script.Screens.PlayScreen)
 local ProfileScreen = require(script.Screens.ProfileScreen)
+local EquipmentScreen = require(script.Screens.EquipmentScreen)
+local SeasonScreen = require(script.Screens.SeasonScreen)
+local ShopScreen = require(script.Screens.ShopScreen)
+local RaceOverlay = require(script.RaceOverlay)
 local SettingsApply = require(script.SettingsApply)
 local SettingsScreen = require(script.Screens.SettingsScreen)
 local State = require(script.State)
@@ -51,7 +57,7 @@ local hud = HudModel.new(UI.Hud)
 local tutorial: any = nil
 local settingChanged = Signal.new()
 local renderers: { [string]: any } = {}
-local views: { hud: any, menu: any, tutorial: any, toast: any }? = nil
+local views: { hud: any, menu: any, tutorial: any, toast: any, race: any }? = nil
 local started = false
 local lastInput: string? = nil
 local profileKey = ""
@@ -166,10 +172,22 @@ local function destroyViews()
 		views.hud.destroy()
 		views.menu.destroy()
 		views.tutorial.destroy()
+		views.race.destroy()
 		if views.toast.gui then
 			views.toast.gui:Destroy()
 		end
 		views = nil
+	end
+end
+
+-- Envoi d'un RemoteEvent c2s sans jamais lever d'erreur (remote absente = rien).
+local function fireRemote(name: string, ...: any)
+	if not Names[name] then
+		return
+	end
+	local ok, remote = pcall(Remotes.get, Names[name])
+	if ok then
+		(remote :: RemoteEvent):FireServer(...)
 	end
 end
 
@@ -192,6 +210,26 @@ local function buildViews()
 				end
 			end,
 		})
+	end
+	renderers.missions = function(container: Instance, c)
+		return MissionsScreen.render(container, c, { toast = showToast })
+	end
+	renderers.play = function(container: Instance, c)
+		return PlayScreen.render(container, c, {
+			join = function(trackId: string, mode: string)
+				fireRemote("RaceJoin", trackId, mode)
+				menu:close()
+			end,
+		})
+	end
+	renderers.shop = function(container: Instance, c)
+		return ShopScreen.render(container, c, { toast = showToast })
+	end
+	renderers.equipment = function(container: Instance, c)
+		return EquipmentScreen.render(container, c, { toast = showToast })
+	end
+	renderers.season = function(container: Instance, c)
+		return SeasonScreen.render(container, c, { toast = showToast })
 	end
 	renderers.profile = function(container: Instance, c)
 		return ProfileScreen.render(container, c)
@@ -223,6 +261,11 @@ local function buildViews()
 		menu = MenuView.build(ctx, menu, { renderers = renderers }),
 		tutorial = TutorialView.build(ctx, tutorialModel, { chooseDiscipline = chooseDiscipline }),
 		toast = { gui = toastGui, show = Toast.attach(ctx, toastGui) },
+		race = RaceOverlay.build(ctx, {
+			leave = function()
+				fireRemote("RaceLeave")
+			end,
+		}),
 	}
 	views.menu.focusCurrent()
 end
@@ -299,6 +342,41 @@ local function bindRemotes()
 			(remote :: RemoteEvent).OnClientEvent:Connect(function(wallet: any)
 				State.setWallet(wallet)
 			end)
+		end
+	end)
+	task.spawn(function()
+		if Names.RaceState then
+			local ok, remote = pcall(Remotes.get, Names.RaceState)
+			if ok then
+				(remote :: RemoteEvent).OnClientEvent:Connect(function(state: any)
+					if views then
+						views.race.setState(state, hud)
+					end
+					if type(state) == "table" and state.phase == "running" and tutorial then
+						tutorial:notify("start_run")
+					end
+				end)
+			end
+		end
+		if Names.RaceResult then
+			local ok, remote = pcall(Remotes.get, Names.RaceResult)
+			if ok then
+				(remote :: RemoteEvent).OnClientEvent:Connect(function(result: any)
+					if views then
+						views.race.showResult(result, hud)
+					end
+				end)
+			end
+		end
+	end)
+	task.spawn(function()
+		if Names.InventoryChanged then
+			local ok, remote = pcall(Remotes.get, Names.InventoryChanged)
+			if ok then
+				(remote :: RemoteEvent).OnClientEvent:Connect(function(inventory: any, equipped: any)
+					State.setInventory(inventory, equipped)
+				end)
+			end
 		end
 	end)
 	task.spawn(function()
@@ -505,6 +583,23 @@ function UIController.start()
 	started = true
 	State.platform = detectPlatform()
 	SettingsApply.all(State.settings)
+	-- Services serveur présents dans l'intégration (remotes déclarées) : leurs écrans deviennent actifs.
+	if Names.RequestMissions and Names.ClaimMission then
+		UIController.registerService("missions")
+	end
+	if Names.RaceJoin and Names.RaceLeave then
+		UIController.registerService("play")
+		UIController.registerService("competitions")
+	end
+	if Names.ShopBuyItem then
+		UIController.registerService("shop")
+	end
+	if Names.EquipItem and Names.UnequipSlot then
+		UIController.registerService("equipment")
+	end
+	if Names.SeasonPreview and Names.SeasonClaim then
+		UIController.registerService("season")
+	end
 	buildViews()
 	bindInputs()
 	bindRemotes()

@@ -1,0 +1,363 @@
+-- BattleController : orchestration serveur des batailles de neige (file d'attente, matchmaking, arènes, simulation,
+-- réapparitions, résultats, récompenses). Sans API Roblox : environnement injecté, testé sous Lune avec des faux.
+--
+-- deps = { now, cfg = Config/Competitions.Battle, mmCfg = Config/Competitions.Matchmaking, bridgeCfg, minRunSeconds,
+--   modules = { BattleCore, ProjectilePool, Ballistics, ZoneControl, Matchmaker, Geometry, BattleRewards, RewardBridge },
+--   positionOf(key) -> position serveur | nil, levelOf(key) -> number, discipline(key) -> string?,
+--   send(key, remoteName, payload), playerOf(key), raycast(a, b) -> point | nil,
+--   respawn(key, pos), setInMatch(key, bool) (attribut de personnage InMatch pour AntiExploit), progression = { reportPlan } }
+
+local Controller = {}
+Controller.__index = Controller
+
+Controller.Errors = {
+	Cooldown = "cooldown",
+	Busy = "already_in_battle",
+	BadMode = "bad_mode",
+	NoArena = "no_arena",
+	TooManyMatches = "too_many_matches",
+	NotInBattle = "not_in_battle",
+}
+
+function Controller.new(deps)
+	local self = setmetatable({}, Controller)
+	self.d = deps
+	self.queues = {} -- [mode] = { { key, level, queuedAt } }
+	self.matches = {}
+	self.byPlayer = {} -- [key] = "queue:<mode>" | matchId
+	self.lastAction = {}
+	self.counter = 0
+	self.stats = { matches = 0, ended = 0, rewarded = 0, throws = 0, rejectedThrows = 0 }
+	return self
+end
+
+local function allow(self, key, action, now): boolean
+	local a = self.lastAction[key]
+	if not a then
+		a = {}
+		self.lastAction[key] = a
+	end
+	if a[action] and now - a[action] < self.d.cfg.ActionCooldown then
+		return false
+	end
+	a[action] = now
+	return true
+end
+
+local function arenaFor(self, mode: string, index: number)
+	local list = {}
+	for _, a in self.d.cfg.Arenas do
+		for _, m in a.modes or {} do
+			if m == mode then
+				table.insert(list, a)
+				break
+			end
+		end
+	end
+	if #list == 0 then
+		return nil
+	end
+	return list[(index % #list) + 1]
+end
+
+function Controller:join(key: any, mode: any)
+	local now = self.d.now()
+	local E = Controller.Errors
+	if type(key) ~= "string" or type(mode) ~= "string" or not self.d.cfg.ModeRules[mode] then
+		return false, E.BadMode
+	end
+	if not allow(self, key, "join", now) then
+		return false, E.Cooldown
+	end
+	if self.byPlayer[key] then
+		return false, E.Busy
+	end
+	if not arenaFor(self, mode, 0) then
+		return false, E.NoArena
+	end
+	local q = self.queues[mode]
+	if not q then
+		q = {}
+		self.queues[mode] = q
+	end
+	table.insert(q, { key = key, level = self.d.levelOf(key), queuedAt = now })
+	self.byPlayer[key] = "queue:" .. mode
+	self.d.send(key, "BattleState", { phase = "queued", mode = mode })
+	return true
+end
+
+local function setInMatch(self, key: string, value: boolean)
+	if self.d.setInMatch then
+		self.d.setInMatch(key, value)
+	end
+end
+
+local function dropMatch(self, m)
+	for _, k in m.core.order do
+		if self.byPlayer[k] == m.id then
+			self.byPlayer[k] = nil
+			setInMatch(self, k, false)
+		end
+	end
+	self.matches[m.id] = nil
+end
+
+function Controller:leave(key: string)
+	local where = self.byPlayer[key]
+	if not where then
+		return false, Controller.Errors.NotInBattle
+	end
+	self.byPlayer[key] = nil
+	local mode = string.match(where, "^queue:(.+)$")
+	if mode then
+		local q = self.queues[mode] or {}
+		for i, e in q do
+			if e.key == key then
+				table.remove(q, i)
+				break
+			end
+		end
+		return true
+	end
+	setInMatch(self, key, false)
+	local m = self.matches[where]
+	if m then
+		m.core:removePlayer(key)
+	end
+	return true
+end
+
+function Controller:requestLeave(key: string)
+	if not allow(self, key, "leave", self.d.now()) then
+		return false, Controller.Errors.Cooldown
+	end
+	return self:leave(key)
+end
+
+local function spawnFor(m, key)
+	local p = m.core.players[key]
+	local arena = m.arena
+	local list = (p and p.team and arena.teamSpawns and arena.teamSpawns[p.team]) or arena.spawns or {}
+	if #list == 0 then
+		return nil
+	end
+	m.spawnIndex += 1
+	return list[((m.spawnIndex - 1) % #list) + 1]
+end
+
+local function createMatch(self, mode: string, group, now: number)
+	local M = self.d.modules
+	self.counter += 1
+	local id = string.format("b%d_%d", self.counter, math.floor(now))
+	local arena = arenaFor(self, mode, self.counter)
+	local core = M.BattleCore.new({
+		geo = M.Geometry,
+		cfg = self.d.cfg,
+		mode = mode,
+		pool = M.ProjectilePool.new(self.d.cfg.Pool.Size, self.d.cfg.Pool.MaxActivePerPlayer),
+		ballistics = M.Ballistics,
+		zonesModule = M.ZoneControl,
+		matchmaker = M.Matchmaker,
+		arena = arena,
+		raycast = self.d.raycast,
+		matchId = id,
+	})
+	if not core then
+		return nil
+	end
+	local m = { id = id, core = core, mode = mode, arena = arena, createdAt = now, lastUpdate = -math.huge, spawnIndex = 0 }
+	for _, k in group do
+		core:addPlayer(k, self.d.levelOf(k), now)
+		self.byPlayer[k] = id
+		setInMatch(self, k, true)
+	end
+	local ok = core:start(now)
+	if not ok then
+		dropMatch(self, m)
+		return nil
+	end
+	self.matches[id] = m
+	self.stats.matches += 1
+	for _, k in group do
+		local pos = spawnFor(m, k)
+		if pos then
+			self.d.respawn(k, pos)
+		end
+		self.d.send(k, "BattleState", { phase = "countdown", matchId = id, mode = mode, goAt = core.goAt, team = core.players[k].team })
+	end
+	return m
+end
+
+local function formGroups(self, mode: string, now: number)
+	local q = self.queues[mode]
+	if not q or #q == 0 then
+		return
+	end
+	local rules = self.d.cfg.ModeRules[mode]
+	local oldest = math.huge
+	for _, e in q do
+		oldest = math.min(oldest, e.queuedAt)
+	end
+	if #q < rules.maxPlayers and now - oldest < self.d.cfg.LobbySeconds then
+		return -- on laisse la file se remplir
+	end
+	local active = 0
+	for _ in self.matches do
+		active += 1
+	end
+	local groups = self.d.modules.Matchmaker.form(q, now, self.d.mmCfg, rules.minPlayers, rules.maxPlayers)
+	for _, group in groups do
+		if active >= self.d.cfg.MaxConcurrentMatches then
+			break
+		end
+		local taken = {}
+		for _, k in group do
+			taken[k] = true
+		end
+		local rest = {}
+		for _, e in q do
+			if not taken[e.key] then
+				table.insert(rest, e)
+			end
+		end
+		self.queues[mode] = rest
+		q = rest
+		if createMatch(self, mode, group, now) then
+			active += 1
+		else
+			for _, k in group do
+				self.byPlayer[k] = nil
+				setInMatch(self, k, false)
+			end
+		end
+	end
+end
+
+-- Tir demandé (direction + charge). Tout est revalidé par le cœur (cadence, munitions, norme, pool, état).
+-- Vrai si le joueur est dans un match en cours (pour reposer l'attribut après une réapparition du personnage).
+function Controller:isInMatch(key: string): boolean
+	local where = self.byPlayer[key]
+	return where ~= nil and self.matches[where] ~= nil
+end
+
+function Controller:throw(key: string, dir, charge)
+	local m = self.byPlayer[key] and self.matches[self.byPlayer[key]]
+	if not m then
+		return false, Controller.Errors.NotInBattle
+	end
+	local now = self.d.now()
+	local pos = self.d.positionOf(key)
+	if pos then
+		m.core:setPosition(key, pos) -- origine du tir = position serveur actuelle
+	end
+	local ok, ev = m.core:throw(key, dir, charge, now)
+	if not ok then
+		self.stats.rejectedThrows += 1
+		return false, ev
+	end
+	self.stats.throws += 1
+	for _, k in m.core.order do
+		self.d.send(k, "BattleEvent", ev)
+	end
+	return true
+end
+
+local function finalize(self, m, now: number)
+	local d = self.d
+	local M = d.modules
+	local results = m.core:results()
+	self.stats.ended += 1
+	local plans = M.BattleRewards.plan(results, { cfg = d.cfg, matchSeconds = (m.core.endAt or now) - (m.core.goAt or now) })
+	local planByKey = {}
+	for _, p in plans do
+		planByKey[p.key] = p
+	end
+	for _, e in results.players do
+		local ctx = {
+			mode = m.mode,
+			matchId = m.id,
+			minRunSeconds = d.minRunSeconds,
+			bridge = d.bridgeCfg,
+			discipline = d.discipline(e.key),
+		}
+		local plan = planByKey[e.key]
+		local rewarded = false
+		if plan then
+			local rctx = M.RewardBridge.battleContext(e, ctx)
+			local player = d.playerOf(e.key)
+			if rctx and player then
+				local ok, res = pcall(d.progression.reportPlan, player, plan, rctx)
+				rewarded = ok and res ~= nil and res.ok == true
+				if rewarded then
+					self.stats.rewarded += 1
+				end
+				-- classement global : seules les victoires de participants valides (même condition que la récompense)
+				if plan.win and d.boards then
+					pcall(d.boards.addBattleWin, d.boards, m.mode, e.key, now)
+				end
+			end
+		end
+		d.send(e.key, "BattleState", {
+			phase = "ended",
+			matchId = m.id,
+			mode = m.mode,
+			rank = e.rank,
+			win = e.win,
+			score = e.score,
+			eliminations = e.eliminations,
+			deaths = e.deaths,
+			aborted = results.aborted,
+			draw = results.draw,
+			reward = rewarded,
+		})
+	end
+	dropMatch(self, m)
+end
+
+function Controller:tick(now: number)
+	for mode in self.d.cfg.ModeRules do
+		formGroups(self, mode, now)
+	end
+	local list = {}
+	for _, m in self.matches do
+		table.insert(list, m)
+	end
+	for _, m in list do
+		if now - m.lastUpdate >= self.d.cfg.UpdateInterval then
+			m.lastUpdate = now
+			for _, k in m.core.order do
+				local pos = self.d.positionOf(k)
+				if pos then
+					m.core:setPosition(k, pos)
+				end
+			end
+			for _, ev in m.core:update(now) do
+				if ev.type == "round_start" then
+					-- nouvelle manche : tout le monde repart de son point d'apparition (téléportation légitime)
+					for _, k in m.core.order do
+						local pos = spawnFor(m, k)
+						if pos and m.core.players[k].connected then
+							self.d.respawn(k, pos)
+						end
+					end
+				end
+				if ev.type == "respawn" then
+					local pos = spawnFor(m, ev.player)
+					if pos then
+						self.d.respawn(ev.player, pos)
+					end
+				end
+				if ev.type ~= "impact" or ev.reason ~= "expired" then
+					for _, k in m.core.order do
+						self.d.send(k, "BattleEvent", ev)
+					end
+				end
+			end
+			if m.core.phase == "ended" then
+				finalize(self, m, now)
+			end
+		end
+	end
+end
+
+return Controller

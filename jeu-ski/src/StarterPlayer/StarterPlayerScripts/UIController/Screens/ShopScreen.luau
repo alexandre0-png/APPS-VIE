@@ -1,0 +1,165 @@
+-- Screens/ShopScreen : boutique en pièces (objets source « shop »). Le client n'envoie que l'identifiant de l'objet
+-- (ShopBuyItem) ; le prix affiché vient de Config/Prices, le serveur valide et débite. Aucun achat Robux ici.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local ItemPricing = require(ReplicatedStorage.Shared.ItemPricing)
+local ShopModel = require(ReplicatedStorage.Shared.UI.ShopModel)
+local Items = require(ReplicatedStorage.Config.Items)
+local Locale = require(ReplicatedStorage.Config.Locale)
+local Prices = require(ReplicatedStorage.Config.Prices)
+local Net = require(script.Parent.Parent.Net)
+local State = require(script.Parent.Parent.State)
+local Theme = require(script.Parent.Parent.Theme)
+local W = require(script.Parent.Parent.Widgets)
+
+local ShopScreen = {}
+local c = Theme.c
+
+local RARITY_COLOR = {
+	common = Color3.fromRGB(190, 200, 214),
+	uncommon = Color3.fromRGB(110, 210, 130),
+	rare = Color3.fromRGB(90, 160, 255),
+	epic = Color3.fromRGB(190, 120, 255),
+	legendary = Color3.fromRGB(255, 190, 70),
+}
+
+-- env : { toast(text) }
+function ShopScreen.render(container: Instance, ctx, env)
+	local root = W.frame(container, { Size = UDim2.fromScale(1, 1), Name = "Shop" })
+	W.padding(root, ctx.size(10))
+	W.list(root, true, ctx.size(6))
+	local slotBar = W.scroll(root, { sizeUDim = UDim2.new(1, 0, 0, ctx.size(52)), name = "SlotBar" })
+	slotBar.ScrollingDirection = Enum.ScrollingDirection.X
+	slotBar.AutomaticCanvasSize = Enum.AutomaticSize.X
+	slotBar.CanvasSize = UDim2.new()
+	slotBar.LayoutOrder = 1
+	W.list(slotBar, false, ctx.size(6))
+	W.label(ctx, root, { text = ctx.t("ui.shop.coins_only.hint"), size = 15, color = c.TextDim, height = 22, order = 2 })
+	local listArea = W.frame(root, { Size = UDim2.new(1, 0, 1, -(ctx.size(52) + ctx.px(22) + ctx.size(12))), LayoutOrder = 3, Name = "ListArea" })
+	local list = W.scroll(listArea, { name = "Items" })
+	W.list(list, true, ctx.size(6))
+
+	local selectedSlot = nil
+	local busy = false
+
+	local function priceOf(item)
+		return ItemPricing.priceOf(Prices, item)
+	end
+
+	local function name(item): string
+		return ShopModel.displayName(item, ctx.t)
+	end
+
+	local draw
+
+	local function buy(id: string)
+		if busy then
+			return
+		end
+		busy = true
+		task.spawn(function()
+			local ok, result = Net.invoke("ShopBuyItem", id)
+			busy = false
+			local success = ok and type(result) == "table" and result.ok == true
+			local message
+			if success then
+				message = ctx.t("shop.bought")
+			else
+				local err = if ok and type(result) == "table" then result.err else nil
+				message = ctx.t(ShopModel.errorKey(err, function(key)
+					return Locale.Strings[key] ~= nil
+				end))
+			end
+			if env and env.toast then
+				env.toast(message)
+			end
+		end)
+	end
+
+	local function rebuildBar(entries)
+		for _, child in slotBar:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		W.button(ctx, slotBar, {
+			text = ctx.t("ui.shop.all.btn"),
+			kind = if selectedSlot == nil then "toggleOn" else "flat",
+			sizeUDim = UDim2.new(0, ctx.size(90), 1, 0),
+			order = 0,
+			name = "SlotAll",
+			onClick = function()
+				selectedSlot = nil
+				draw()
+			end,
+		})
+		for i, slot in ShopModel.slotsWithEntries(Items, entries) do
+			W.button(ctx, slotBar, {
+				text = ctx.t("slot." .. slot),
+				kind = if selectedSlot == slot then "toggleOn" else "flat",
+				sizeUDim = UDim2.new(0, ctx.size(150), 1, 0),
+				order = i,
+				name = "Slot_" .. slot,
+				onClick = function()
+					selectedSlot = slot
+					draw()
+				end,
+			})
+		end
+	end
+
+	draw = function()
+		local entries = ShopModel.entries(Items, priceOf, State.inventory)
+		rebuildBar(entries)
+		for _, child in list:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		local shown = ShopModel.filterBySlot(entries, selectedSlot)
+		if #shown == 0 then
+			W.label(ctx, list, { text = ctx.t("ui.shop.empty.body"), size = 18, color = c.TextDim, height = 50 })
+			return
+		end
+		for i, e in shown do
+			local row = W.frame(list, { Size = UDim2.new(1, 0, 0, ctx.size(64)), BackgroundColor3 = c.Panel, LayoutOrder = i, Name = "Item_" .. e.id })
+			W.corner(row, 8)
+			W.padding(row, 6)
+			local btnW = ctx.size(130)
+			local title = W.label(ctx, row, { text = name(e.item), size = 20, bold = true, sizeUDim = UDim2.new(1, -(btnW + 8), 0, ctx.px(26)), name = "Name" })
+			title.TextColor3 = RARITY_COLOR[e.rarity] or c.Text
+			W.label(ctx, row, {
+				text = ctx.t("rarity." .. e.rarity) .. "  ·  " .. string.format("%s %d", ctx.t("ui.profile.coins.label"), e.price),
+				size = 15,
+				color = c.TextDim,
+				sizeUDim = UDim2.new(1, -(btnW + 8), 0, ctx.px(20)),
+				position = UDim2.new(0, 0, 0, ctx.px(28)),
+				name = "Detail",
+			})
+			W.button(ctx, row, {
+				text = if e.owned then ctx.t("ui.shop.owned.tag") else ctx.t("ui.shop.buy.btn"),
+				kind = if e.owned then "flat" else "primary",
+				disabled = e.owned,
+				sizeUDim = UDim2.new(0, btnW, 1, 0),
+				position = UDim2.new(1, -btnW, 0, 0),
+				name = "Buy",
+				onClick = function()
+					buy(e.id)
+				end,
+			})
+		end
+	end
+
+	draw()
+	local conn = State.changed:connect(function(kind)
+		if kind == "inventory" or kind == "profile" then
+			draw()
+		end
+	end)
+	return function()
+		conn.disconnect()
+		root:Destroy()
+	end
+end
+
+return ShopScreen

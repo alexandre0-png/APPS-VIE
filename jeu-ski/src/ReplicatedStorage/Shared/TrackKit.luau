@@ -308,6 +308,14 @@ local DIFFICULTIES = { green = true, blue = true, red = true, black = true, free
 -- Pente maximale (dénivelé/distance sur 12 studs) tolérée sur la descente chronométrée, par difficulté.
 TrackKit.MAX_SLOPE = { green = 0.16, blue = 0.24, red = 0.32, black = 0.5, freeride = 0.6 }
 
+-- Licence de Config/Progression.Licenses requise pour une piste : nocturne → "night", sinon la couleur de difficulté.
+function TrackKit.requiredLicense(track: any): string
+	if track.night then
+		return "night"
+	end
+	return track.difficulty
+end
+
 -- Section `race` attendue par Compétitions (Config/Tracks.List[i].race), dérivée de la géométrie (une seule source de vérité).
 -- Vecteurs {X,Y,Z} ; `gates` = portes de slalom {a={X,Z}, b={X,Z}, y} issues de track.gates ({id, s, halfWidth}) si présentes.
 function TrackKit.race(prep: Prepared): any

@@ -167,6 +167,14 @@ if okUI then
 	Locale.merge(uiStrings)
 end
 
+-- Noms du monde (session Montagne) : pistes, remontées, lieux de carte.
+local okWorld, worldStrings = pcall(function()
+	return require(script.Parent.LocaleWorld)
+end)
+if okWorld then
+	Locale.merge(worldStrings)
+end
+
 -- Retourne le texte de `key` dans `lang`, sinon dans la langue par défaut, sinon la clé elle-même.
 function Locale.get(key: string, lang: string?): string
 	local entry = Locale.Strings[key]

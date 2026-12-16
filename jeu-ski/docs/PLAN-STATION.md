@@ -127,5 +127,6 @@ En attendant, la génération utilise des **repères de remplacement** (arbres e
 
 ## 10. Avancement (mise à jour)
 - **Prairie, étape 1 faite** : 3 vertes + retour village + téléski des Écureuils (coordonnées réelles dans `Config/Tracks/*.luau`, `Config/Lifts.luau`, `Config/World.luau` ; elles remplacent l'approximation du §3-4 : plateau de départ (2 700, 235, 2 600), plaine de base (2 700, 135, 3 345), téléski (2 900, 135, 3 345) → (2 860, 235, 2 580)).
-- **Reste Prairie** : nursery (`verte_petitpas` + tapis Le Petit Pas), 2e tapis, 2 nocturnes (verte Veillée, bleue Étoile). Puis Mélèzes (7 bleues + 6 rouges, télécabine + télésiège), Park, Expert (noires), Freeride : ordre qualité (~10 pistes excellentes d'abord).
+- **Prairie terminée (étape 2)** : nursery (`verte_petitpas` + tapis Le Petit Pas), nocturne verte Veillée + tapis Le Flocon (coordonnées dans `Config/*`). La nocturne bleue Étoile suit avec les Mélèzes. Puis Mélèzes (7 bleues + 6 rouges, télécabine + télésiège), Park, Expert (noires), Freeride : ordre qualité (~10 pistes excellentes d'abord).
 - **Décor Blender** : voir `Config/DecorModels.luau` (40 pièces max par modèle, `Nom__RRGGBB`).
+- **Demandes en attente** : (Compétitions) pistes avec `gates` (slalom) et au moins une arène de bataille taguée NoGlide avec apparitions d'équipes et zones ; (Interface) MapLayout fourni pour la Prairie ; (Économie) `Progression.canEnterTrack` branché dans LiftService (`gateTrack`).

@@ -2,8 +2,7 @@
 local fs = require("@lune/fs")
 local H = require("./lib/harness")
 local UI = require("../src/ReplicatedStorage/Config/UI")
-local PisteTest = require("../src/ReplicatedStorage/Config/Tracks/PisteTest")
-local Tracks = { List = { PisteTest } }
+local Tracks = { List = require("../tools/lib/track_registry").all() } -- pistes réelles (registre Lune de Montagne)
 local MapLayout = require("../src/ReplicatedStorage/Config/MapLayout")
 local Menu = require("../src/ReplicatedStorage/Shared/UI/Menu")
 local Hud = require("../src/ReplicatedStorage/Shared/UI/Hud")
@@ -11,6 +10,13 @@ local Tutorial = require("../src/ReplicatedStorage/Shared/UI/Tutorial")
 local Settings = require("../src/ReplicatedStorage/Shared/UI/Settings")
 local MapModel = require("../src/ReplicatedStorage/Shared/UI/MapModel")
 local Layout = require("../src/ReplicatedStorage/Shared/UI/Layout")
+local MissionsModel = require("../src/ReplicatedStorage/Shared/UI/MissionsModel")
+local ShopModel = require("../src/ReplicatedStorage/Shared/UI/ShopModel")
+local SeasonModel = require("../src/ReplicatedStorage/Shared/UI/SeasonModel")
+local ItemPricing = require("../src/ReplicatedStorage/Shared/ItemPricing")
+local Prices = require("../src/ReplicatedStorage/Config/Prices")
+local Items = require("../src/ReplicatedStorage/Config/Items")
+local RaceModel = require("../src/ReplicatedStorage/Shared/UI/RaceModel")
 local Platform = require("../src/ReplicatedStorage/Shared/UI/Platform")
 
 ----------------------------------------------------------------------------------------------------
@@ -499,6 +505,164 @@ H.test("modèles purs : aucun accès Roblox (game, Instance, script) dans src/Re
 		H.ok(not string.find(code, "[^%w_]script[^%w_]"), name .. " : script")
 		H.ok(not string.find(code, "require%("), name .. " : require entre modèles interdit (injection)")
 	end
+end)
+
+H.test("missions : validation de la vue serveur, tri, récompenses affichées, compte à rebours", function()
+	local view = {
+		resets = { daily = 10800, weekly = "x" },
+		missions = {
+			{ id = "daily.b", kind = "daily", status = "active", titleKey = "t", step = 1, steps = 1, progress = 5, target = 3, reward = { coins = 10.7, xp = -4, unlock = "skin" } },
+			{ id = "daily.a", kind = "daily", status = "ready", titleKey = "t", step = 2, steps = 3, progress = 0 / 0, target = 0, reward = {} },
+			{ id = "x", kind = "pirate", status = "active", titleKey = "t" },
+			{ id = "career.c", kind = "career", status = "gagné", titleKey = "t" },
+			"corrompu",
+		},
+	}
+	local m = MissionsModel.normalize(view)
+	H.eq(m.count, 2, "entrées invalides rejetées")
+	H.eq(m.groups.daily[1].id, "daily.a", "prête en premier")
+	H.eq(m.groups.daily[2].progress, 3, "progression bornée à la cible")
+	H.eq(m.groups.daily[2].fraction, 1)
+	H.eq(m.groups.daily[1].progress, 0, "NaN neutralisé")
+	H.eq(m.groups.daily[1].target, 1, "cible nulle remplacée")
+	H.eq(m.resets.weekly, nil)
+	local parts = MissionsModel.rewardParts(m.groups.daily[2].reward)
+	H.eq(#parts, 2)
+	H.eq(parts[1].key, "coins")
+	H.eq(parts[1].amount, 10)
+	H.eq(parts[2].key, "unlock")
+	H.eq(MissionsModel.countdown(10800, 0), "3h 00m")
+	H.eq(MissionsModel.countdown(3700, 3600), "0h 01m")
+	H.eq(MissionsModel.countdown(100, 500), "0h 00m")
+	H.eq(MissionsModel.countdown(nil, 0), nil)
+	H.eq(MissionsModel.normalize("rien").count, 0)
+end)
+
+H.test("boutique : catalogue réel, prix issus de Config, tri, objets possédés, aucune statistique de puissance", function()
+	local priceOf = function(item)
+		return ItemPricing.priceOf(Prices, item)
+	end
+	local entries = ShopModel.entries(Items, priceOf, { ski_allmountain = true })
+	H.ok(#entries > 20, "catalogue en pièces : " .. #entries)
+	local owned = 0
+	for i, e in entries do
+		H.ok(type(e.price) == "number" and e.price > 0 and e.price == math.floor(e.price), e.id)
+		H.eq(e.item.source, "shop")
+		if e.owned then
+			owned += 1
+			H.eq(e.id, "ski_allmountain")
+		end
+		if i > 1 and entries[i - 1].slot == e.slot then
+			H.ok(entries[i - 1].price <= e.price, "tri par prix dans " .. e.slot)
+		end
+	end
+	H.eq(owned, 1)
+	local slots = ShopModel.slotsWithEntries(Items, entries)
+	H.ok(#slots >= 5)
+	for _, e in ShopModel.filterBySlot(entries, "skis") do
+		H.eq(e.slot, "skis")
+	end
+	H.eq(#ShopModel.filterBySlot(entries, nil), #entries)
+	local t = function(key)
+		return key
+	end
+	H.eq(ShopModel.displayName({ slot = "skis", name = "Arc" }, t), "slot.skis Arc")
+	H.eq(ShopModel.displayName({ slot = "emote", name = "", nameKey = "emote.wave" }, t), "emote.wave")
+end)
+
+H.test("équipement : compatibilité par discipline, clés multiples (emotes), clé d'équipement, erreurs serveur", function()
+	local inv = { ski_starter = true, board_starter = true, helmet_starter = true, emote_wave = true, emote_cheer = true }
+	local eq = { skis = "ski_starter", emote1 = "emote_wave" }
+	local ski = ShopModel.equipment(Items, inv, eq, "ski")
+	local board = ShopModel.equipment(Items, inv, eq, "snowboard")
+	local function has(rows, slot)
+		for _, r in rows do
+			if r.slot == slot then
+				return r
+			end
+		end
+		return nil
+	end
+	H.ok(has(ski, "skis") and not has(ski, "snowboard"), "skis seulement en ski")
+	H.ok(has(board, "snowboard") and not has(board, "skis"), "snowboard seulement en snowboard")
+	H.ok(has(ski, "helmet") and has(board, "helmet"), "casque pour les deux")
+	local emotes = has(ski, "emote")
+	H.eq(ShopModel.isEquipped(emotes, "emote_wave"), "emote1")
+	H.eq(ShopModel.isEquipped(emotes, "emote_cheer"), nil)
+	H.eq(ShopModel.equipKey(emotes, "emote_cheer"), "emote2", "première clé libre")
+	H.eq(ShopModel.equipKey(emotes, "emote_wave"), "emote1", "déjà équipé : même clé")
+	H.eq(ShopModel.equipKey(has(ski, "skis"), "ski_starter"), "skis")
+	local known = function(key)
+		return key == "shop.err.insufficient_funds" or key == "season.err.locked"
+	end
+	H.eq(ShopModel.errorKey("insufficient_funds", known), "shop.err.insufficient_funds")
+	H.eq(ShopModel.errorKey("shop.err.insufficient_funds", known), "shop.err.insufficient_funds")
+	H.eq(ShopModel.errorKey("season.err.locked", known), "season.err.locked")
+	H.eq(ShopModel.errorKey("inconnu", known), "ui.common.error.body")
+	H.eq(ShopModel.errorKey(nil, known), "ui.common.error.body")
+	H.eq(ShopModel.errorKey({}, known), "ui.common.error.body")
+end)
+
+H.test("saison : validation de l'aperçu serveur, progression, récupération uniquement si atteint et possédé", function()
+	local preview = {
+		nameKey = "season.s1.name",
+		tiers = 30,
+		pointsPerTier = 100,
+		points = 250,
+		tier = 2,
+		premium = false,
+		endsAt = 0,
+		rows = {
+			{ tier = 3, free = { coins = 150 }, premium = { item = "x" }, reached = false },
+			{ tier = 1, free = { coins = 100 }, premium = { coins = 99 }, reached = true, freeClaimed = true },
+			{ tier = 2, free = { coins = 0 }, premium = { coins = 50 }, reached = true },
+			{ tier = 99, free = { coins = 1 }, reached = true },
+			"corrompu",
+		},
+	}
+	local s = SeasonModel.normalize(preview)
+	H.eq(#s.rows, 3, "palier hors plage et entrées corrompues rejetés")
+	H.eq(s.rows[1].tier, 1, "tri par palier")
+	H.eq(s.pointsToNext, 50)
+	H.eq(s.fraction, 0.5)
+	H.ok(not s.hasEnd, "pas de compte à rebours sans date de fin")
+	H.ok(not SeasonModel.canClaim(s, s.rows[1], "free"), "déjà récupéré")
+	H.ok(not SeasonModel.canClaim(s, s.rows[3], "free"), "palier non atteint")
+	H.ok(not SeasonModel.canClaim(s, s.rows[1], "premium"), "premium non possédé")
+	H.eq(s.rows[2].free, nil, "récompense nulle ignorée")
+	preview.premium = true
+	local p = SeasonModel.normalize(preview)
+	H.ok(SeasonModel.canClaim(p, p.rows[2], "premium"), "premium possédé et atteint")
+	H.ok(not SeasonModel.canClaim(p, p.rows[3], "premium"), "non atteint")
+	H.eq(SeasonModel.normalize("x"), nil)
+	H.eq(SeasonModel.normalize({ nameKey = "k" }), nil)
+	preview.points = 0 / 0
+	H.eq(SeasonModel.normalize(preview).points, 0)
+end)
+
+H.test("course : modes proposés, état et résultat validés, décompte, aucun montant", function()
+	H.eq(table.concat(RaceModel.modesFor({}), ","), "time_trial,classic")
+	H.eq(table.concat(RaceModel.modesFor({ gates = { { s = 10 } } }), ","), "time_trial,classic,slalom")
+	local st = RaceModel.normalizeState({ phase = "countdown", raceId = "r1", goAt = 105.2, runners = 4.9, evil = 1 })
+	H.eq(st.phase, "countdown")
+	H.eq(st.runners, 4)
+	H.eq(st.evil, nil)
+	H.eq(RaceModel.normalizeState({ phase = "triche", raceId = "r1" }), nil)
+	H.eq(RaceModel.normalizeState({ phase = "lobby" }), nil)
+	H.eq(RaceModel.normalizeState("x"), nil)
+	H.eq(RaceModel.secondsUntil(105.2, 100), 6)
+	H.eq(RaceModel.secondsUntil(99, 100), 0)
+	H.eq(RaceModel.secondsUntil(nil, 100), nil)
+	H.eq(RaceModel.secondsUntil(0 / 0, 100), nil)
+	local r = RaceModel.normalizeResult({ raceId = "r1", status = "finished", rank = 2, runners = 5, time = 61.5, penalty = 2, personalBest = true, reward = true, coins = 9999 })
+	H.eq(r.rank, 2)
+	H.eq(r.time, 61.5)
+	H.ok(r.reward and r.personalBest and not r.dayBest)
+	H.eq(r.coins, nil, "aucun montant relayé")
+	local dq = RaceModel.normalizeResult({ raceId = "r1", status = "dq", time = 5 })
+	H.eq(dq.time, nil, "pas de temps pour un disqualifié")
+	H.eq(RaceModel.normalizeResult({ raceId = "r1", status = "bizarre" }).status, "dnf")
+	H.eq(RaceModel.normalizeResult({}), nil)
 end)
 
 H.finish("ui_models")

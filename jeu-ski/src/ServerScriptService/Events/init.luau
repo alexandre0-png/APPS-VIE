@@ -1,0 +1,60 @@
+-- EventService (Roblox) : horloge UTC → annonces / compte à rebours / départ / fin d'événements automatiques.
+-- Tous les serveurs lisent la même config et la même horloge : aucune coordination réseau. NON testé en Studio.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Config = ReplicatedStorage.Config
+local Competitions = require(Config.Competitions)
+local EventsConfig = require(Config.Events)
+local Names = require(ReplicatedStorage.Remotes.Definitions).Names
+
+local EventSchedule = require(script.EventSchedule)
+
+local Service = {}
+
+local scheduler
+local defs = {}
+local running = {} -- [eventId] = { startAt, endAt }
+
+-- Événements en cours (pour l'interface et les services de course/bataille).
+function Service.active()
+	return running
+end
+
+function Service.upcoming(withinSeconds: number, limit: number)
+	return EventSchedule.upcoming(defs, os.time(), withinSeconds, limit)
+end
+
+function Service.init(deps)
+	local router = deps.router
+	local entries = EventsConfig.Schedule or EventsConfig.Rotation or {}
+	for _, entry in entries do
+		local def, err = EventSchedule.normalize(entry, Competitions.EventRuntime)
+		if def then
+			table.insert(defs, def)
+		else
+			warn("[Events] entrée ignorée : " .. tostring(err))
+		end
+	end
+	scheduler = EventSchedule.newScheduler(defs, Competitions.EventRuntime)
+	local last = 0
+	RunService.Heartbeat:Connect(function()
+		local now = os.time()
+		if now == last then
+			return
+		end
+		last = now
+		for _, a in scheduler:tick(now) do
+			if a.type == "start" then
+				running[a.id] = { startAt = a.startAt, endAt = a.endAt }
+			elseif a.type == "end" then
+				running[a.id] = nil
+			end
+			if a.type ~= "skipped" then
+				router.fireAll(Names.EventAnnounce, a)
+			end
+		end
+	end)
+end
+
+return Service

@@ -1,0 +1,49 @@
+-- RewardBridge : construit le contexte serveur de `Progression.reportPlan(player, plan, ctx)` pour une course ou une bataille.
+-- Logique pure. AUCUN montant, AUCUNE valeur de client : place, durée, piste viennent du serveur.
+-- Contrat (docs/INTERFACES.md, Économie) : plan = entrée de RaceRewards.plan / BattleRewards.plan ;
+--   ctx = { content, durationSec, difficultyColor?, discipline?, trackId?, score?, night?, distance? }.
+-- Progression applique anti-répétition, premières fois, durée minimale, jetons/réputation, multiplicateurs de passes
+-- PAR TYPE d'activité, puis Economy.grant avec plan.txId, et émet l'événement de mission. Les Compétitions ne versent jamais directement.
+-- minRunSeconds est aussi vérifié ici (défense en profondeur : aucun appel pour une participation trop courte).
+
+local Bridge = {}
+
+local function clip(s: string, n: number): string
+	if #s > n then
+		return string.sub(s, 1, n)
+	end
+	return s
+end
+
+-- Course : entry = résultat RaceCore, ctx = { track, mode, discipline?, minRunSeconds, bridge }. Retour : ctx de reportPlan ou nil, raison.
+function Bridge.raceContext(entry, ctx)
+	if entry.status ~= "finished" or not entry.rawTime then
+		return nil, "not_finished"
+	end
+	if entry.rawTime < ctx.minRunSeconds then
+		return nil, "too_short"
+	end
+	return {
+		content = clip(ctx.track.id .. ":" .. ctx.mode, ctx.bridge.MaxContentLength),
+		durationSec = entry.rawTime,
+		difficultyColor = ctx.track.difficulty,
+		discipline = ctx.discipline or ctx.bridge.DefaultDiscipline,
+		trackId = ctx.track.id,
+		night = ctx.track.night == true, -- missions « course de nuit »
+	}
+end
+
+-- Bataille : entry = joueur de BattleCore:results(), ctx = { mode, matchId, minRunSeconds, bridge, discipline? }.
+function Bridge.battleContext(entry, ctx)
+	if entry.activeSeconds < ctx.minRunSeconds then
+		return nil, "too_short"
+	end
+	return {
+		content = clip("match:" .. ctx.matchId, ctx.bridge.MaxContentLength),
+		durationSec = entry.activeSeconds,
+		discipline = ctx.discipline or ctx.bridge.DefaultDiscipline,
+		score = entry.score,
+	}
+end
+
+return Bridge

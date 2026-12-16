@@ -13,7 +13,7 @@ local ShopCore = require("../src/ServerScriptService/Boutique/ShopCore")
 local SeasonCore = require("../src/ServerScriptService/Boutique/SeasonCore")
 local GamePassCore = require("../src/ServerScriptService/Boutique/GamePassCore")
 
-local ItemPricing = require("../src/ServerScriptService/Boutique/ItemPricing")
+local ItemPricing = require("../src/ReplicatedStorage/Shared/ItemPricing")
 local inv = InventoryCore.new(Items)
 
 local function isInt(n)

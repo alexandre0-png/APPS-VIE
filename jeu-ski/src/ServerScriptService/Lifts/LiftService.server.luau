@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local LiftLogic = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LiftLogic")) :: any
 local Lifts = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Lifts")) :: any
+local Limits = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Limits")) :: any
 
 -- Pylônes et câbles se posent par raycast sur le terrain : attendre la fin de MountainBootstrap.
 while not Workspace:GetAttribute("TerrainReady") do
@@ -114,6 +115,14 @@ local function build(lift: any): LiftRuntime
 	prompt:SetAttribute("LiftId", lift.id)
 	prompt:SetAttribute("TextKey", "lift.board")
 
+	-- Gares piétonnes : zones sans glisse (tag NoGlide) autour des deux gares.
+	for _, side in ipairs({ "bottom", "top" }) do
+		local nb = LiftLogic.stationBox(lift, side)
+		local z = part("NoGlide_" .. side, Vector3.new(nb.sx, nb.sy, nb.sz), CFrame.new(nb.cx, nb.cy, nb.cz), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, folder)
+		z.Transparency = 1
+		CollectionService:AddTag(z, Limits.NoGlideTag)
+	end
+
 	local topPad = part("StationTop", Vector3.new(14, 1, 14), CFrame.lookAt(top, top + dir) * CFrame.new(0, 0.5, 0), Color3.fromRGB(60, 60, 66), Enum.Material.Metal, folder)
 	topPad:SetAttribute("PlaceholderLiftStation", true)
 
@@ -175,6 +184,20 @@ do
 	end
 end
 
+-- Progression (licences par niveau) et Missions : dépendances optionnelles (le service reste utilisable sans elles en Studio).
+local function optionalModule(name: string): any
+	local mod = game:GetService("ServerScriptService"):FindFirstChild(name)
+	if mod then
+		local ok, res = pcall(require, mod)
+		if ok then
+			return res
+		end
+	end
+	return nil
+end
+local Progression = optionalModule("Progression")
+local Missions = optionalModule("Missions")
+
 local function setOnLift(userId: number, value: boolean)
 	local player = Players:GetPlayerByUserId(userId)
 	local char = player and player.Character
@@ -183,7 +206,36 @@ local function setOnLift(userId: number, value: boolean)
 	end
 end
 
+-- Déclaration du trajet à AntiExploit (QA 2026-12-14) : le client déplace le personnage le long du câble, ce qui dépasse la vitesse
+-- « à pied » ; sans déclaration le serveur recale le joueur. La fenêtre est BORNÉE (durée restante du trajet + marge, plafond) et
+-- OUVERTE seulement quand le déplacement commence (pas pendant l'attente à la gare, où la marche reste contrôlée).
+local WINDOW_MARGIN = 3 -- secondes après l'arrivée prévue
+local WINDOW_CAP = 130 -- plafond absolu : un trajet dure au plus 120 s (validé par LiftLogic.validate) + marge
+local WINDOW_LEAD = 1 -- ouverture 1 s avant l'embarquement (l'échantillonnage AntiExploit tourne toutes les 0,5 s)
+local windowOpen: { [number]: boolean } = {}
+
+local function closeRideWindow(userId: number)
+	if not windowOpen[userId] then
+		return
+	end
+	windowOpen[userId] = nil
+	local player = Players:GetPlayerByUserId(userId)
+	local root = player and rootOf(player)
+	if player and root and AntiExploit and AntiExploit.closeWindow then
+		AntiExploit.closeWindow(player, root.CFrame) -- référence = position actuelle : ferme toute fenêtre restante
+	end
+end
+
+local function openRideWindow(player: Player, rider: any, t: number)
+	if windowOpen[player.UserId] or not (AntiExploit and AntiExploit.allowMovement) then
+		return
+	end
+	windowOpen[player.UserId] = true
+	AntiExploit.allowMovement(player, LiftLogic.movementWindow(rider, t, WINDOW_MARGIN, WINDOW_CAP))
+end
+
 local function clearRide(userId: number)
+	closeRideWindow(userId) -- fin garantie : arrivée, éjection, mort, respawn, départ du joueur
 	ridingLift[userId] = nil
 	setOnLift(userId, false)
 end
@@ -221,6 +273,25 @@ local function tryBoard(player: Player, liftId: string)
 	local root = rootOf(player)
 	if not root then
 		return
+	end
+	-- Porte d'accès (Progression, décision serveur) : piste desservie (niveau du secteur + licence + nocturne) puis licence de la remontée.
+	-- Le client n'apprend que le motif (LiftEnd "licence") ; le niveau minimal est publié sur le joueur (attribut LiftDeniedMinLevel).
+	player:SetAttribute("LiftDeniedMinLevel", nil)
+	if Progression then
+		local gate = rt.lift.gateTrack
+		if gate and Progression.canEnterTrack then
+			local ok, res = pcall(Progression.canEnterTrack, player, gate)
+			if ok and type(res) == "table" and not res.ok then
+				player:SetAttribute("LiftDeniedMinLevel", res.minLevel)
+				EndEvent:FireClient(player, liftId, "licence")
+				return
+			end
+		end
+		local license = rt.lift.license
+		if license and Progression.hasLicense and not Progression.hasLicense(player, license) then
+			EndEvent:FireClient(player, liftId, "licence")
+			return
+		end
 	end
 	local b = rt.lift.bottom
 	if (root.Position - Vector3.new(b.x, b.y, b.z)).Magnitude > BOARD_DISTANCE + 6 then
@@ -291,6 +362,9 @@ task.spawn(function()
 				local player = Players:GetPlayerByUserId(rider.userId)
 				if player then
 					endRide(player, rt, "arrived", rt.exit)
+					if Missions and Missions.report then
+						pcall(Missions.report, player, "lift_ridden", { distance = rt.P.length })
+					end
 				else
 					clearRide(rider.userId)
 				end
@@ -298,6 +372,9 @@ task.spawn(function()
 			for userId, rider in pairs(rt.state.riders) do
 				local player = Players:GetPlayerByUserId(userId)
 				local root = player and rootOf(player)
+				if player and root and t >= rider.boardT - WINDOW_LEAD then
+					openRideWindow(player, rider, t)
+				end
 				if not player or not root then
 					LiftLogic.release(rt.state, userId)
 					clearRide(userId)

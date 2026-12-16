@@ -1,0 +1,41 @@
+# Checklist de playtest Studio — Compétitions (courses, batailles, événements)
+Statut : PRÉPARÉE, NON EXÉCUTÉE (aucun test Studio avant la version finale). Tout ce qui suit reste « code écrit / tests Lune verts / non testé Studio ».
+Prérequis : build Rojo `jeu-ski/default.project.json`, mode Studio (les pistes `devOnly` sont visibles), 2 clients (Test > Clients and Servers) puis 6 clients pour la charge.
+
+## A. Démarrage serveur
+1. Sortie : `[Main] Competitions prêt`, `SnowBattle prêt`, `Events prêt` ; aucun `ÉCHEC require`. Avertissement attendu tant que `Progression.reportActivity` n'est pas branché : « Progression.reportActivity indisponible ».
+2. Remotes présentes sous `ReplicatedStorage.Remotes` : RaceJoin, RaceLeave, BattleJoin, BattleLeave, ThrowSnowball, RaceState, RaceResult, BattleState, BattleEvent, EventAnnounce.
+
+## B. Courses (piste_test)
+1. `RaceJoin("piste_test","time_trial")` depuis un client : RaceState `lobby` puis `countdown` (goAt ≈ +5 s). Courir : événements `checkpoint` ×4 puis `finish` ; RaceResult avec temps, `personalBest = true`.
+2. Même demande en rafale (> 1 par 1,5 s) : refus `race.error.cooldown` ; rejoin pendant la course : `already_in_race`.
+3. `RaceJoin(...,"slalom")` : `mode_unavailable` (aucune porte déclarée). Piste inconnue : `unknown_track`.
+4. Raccourci (quitter l'axe, sauter un point de contrôle, rejoindre l'arrivée) : pas d'arrivée ; la course se clôt en DNF au délai.
+5. Téléportation (commande d'admin, ou tomber hors piste et se faire recaler) : segment ignoré ; 3 anomalies = disqualification. Vérifier qu'une chute légitime suivie de `RaceService.reposition` ne disqualifie pas.
+6. Vitesse : relever en glisse la vitesse maximale réelle et la comparer à `GlisseConfig.world.maxSpeed` × `Limits.Movement.Tolerance` (faux DQ si la physique dépasse). Fréquence d'échantillonnage 5 Hz : temps stable à ± 0,05 s sur 5 passages identiques.
+7. Course à 2+ clients (`classic`) : même lobby, départ commun, classement, égalité. Un client quitte en cours de course : DNF, l'autre termine.
+8. Records : relancer plusieurs fois ; `personalBest/dayBest/weekBest` ; quitter et revenir : le record persiste (section `stats.records`).
+9. Récompenses : tant que Progression n'expose pas `reportActivity`, aucune pièce ; après branchement : un seul versement par arrivée (txId), pas de versement < 20 s de course, solo : un versement par fenêtre sauf record personnel.
+
+## C. Batailles (nécessite une arène, absente de ce lot)
+1. Renseigner `Config/Competitions.Battle.Arenas` (spawns, zones) ; sans arène, `BattleJoin` répond `no_arena`.
+2. 3+ clients `BattleJoin("ffa")` : match après `LobbySeconds`, placement sur les spawns, compte à rebours, protection 3 s.
+3. `ThrowSnowball` : projectile visible chez tous (rejouer `Ballistics` côté client depuis l'événement `throw`), touches, dégâts 20 → 5 touches pour éliminer, réapparition 2,5 s + protection, tir ami sans effet en équipes.
+4. Latence 100–200 ms (Network Simulator) : ressenti des touches (aucune compensation de latence).
+5. `fort_capture` / `koth` : rayons de zones, jauge de capture, zone contestée, points par seconde.
+6. Fin de match, récompenses (AFK et < 3 tirs exclus), départ de joueurs, pool vidé (`SnowBattle.stats()`).
+
+## D. Événements automatiques
+1. `Events.init` : avec `Config/Events.Rotation`, annonce 10/5/1 min avant, compte à rebours 10..1, `start`, `end` diffusés via EventAnnounce.
+2. Deux serveurs lancés à des instants différents : mêmes occurrences (horloge UTC). Serveur lancé en cours d'événement : `start` avec `late = true` si ≥ 120 s restantes.
+
+## E. Charge et robustesse
+1. 40 joueurs : coût du tick de courses (échantillonnage 5 Hz × coureurs) et de batailles (30 Hz) ; `Analytics.snapshot()`.
+2. Aucune fuite : après 10 courses et 3 matchs, `controller.races`/`matches` vides, pool à 0.
+3. Client malveillant : appels `RaceJoin`/`ThrowSnowball` hors schéma, rafales, Vector3 NaN : refus par RemoteRouter, infractions comptées.
+
+## F. 2e vague (à jouer, non exécuté)
+1. Placement au départ : les 3+ coureurs apparaissent côte à côte sur la ligne face au premier point, sans correction de position AntiExploit ni faux départ.
+2. Manches (`teams`) : manche gagnée au score ou au temps, entracte de 8 s, remise en place de tous, scores remis à zéro, annonce de la manche suivante ; victoire à 2 manches ; 1-1 puis égalité = nul ; départ d'un camp entier = interruption sans récompense.
+3. Classements globaux : `RequestRaceBoard` / `RequestBattleBoard` renvoient le top 20 ; un meilleur temps remplace l'ancien, un moins bon est ignoré ; deux serveurs voient le même classement après ≤ 30 s ; budget DataStore (Analytics) raisonnable sous 40 joueurs.
+4. Freestyle : en attente du contrat de score de tricks de Glisse.
