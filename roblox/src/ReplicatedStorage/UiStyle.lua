@@ -393,7 +393,12 @@ UiStyle.RAIL = {
 	{ key = "more", icon = "", word = "Plus", iconKey = "ui_etoile" },
 }
 -- Entrées rangées dans « Plus » (jamais sur le rail).
-UiStyle.MORE_HUB = { { key = "bonus", icon = "", word = "Bonus", iconKey = "r_cadeau" }, { key = "top", icon = "", word = "Top", iconKey = "ui_trophee" } }
+-- Retour Studio (calendrier visuel) : tuile « Calendrier » qui ouvre directement Bonus > Calendrier (panel / tab), avec sa propre pastille « récompense à prendre ».
+UiStyle.MORE_HUB = {
+	{ key = "bonus", icon = "", word = "Bonus", iconKey = "r_cadeau" },
+	{ key = "cal", icon = "", word = "Calendrier", iconKey = "r_calendrier", panel = "bonus", tab = "cal" },
+	{ key = "top", icon = "", word = "Top", iconKey = "ui_trophee" },
+}
 -- Vrai si un rail respecte la règle (<= RAIL_MAX, mots <= RAIL_WORD caractères, sans espace, clés uniques, « more » présent).
 function UiStyle.railOk(rail)
 	if type(rail) ~= "table" or #rail == 0 or #rail > UiStyle.RAIL_MAX then

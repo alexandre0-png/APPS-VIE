@@ -86,7 +86,7 @@ return function(env)
 	check("Filtre : " .. T.nLit .. " chaînes des interfaces (jeu, hub, messages serveur) ne gardent que des glyphes sûrs" .. (#T.badLit == 0 and "" or " : " .. table.concat(T.badLit, " | ")), #T.badLit == 0 and T.nLit > 1000)
 	-- Sources réécrites par ce retour : AUCUN glyphe hors liste sûre dans le code (pas seulement après filtrage).
 	T.clean = {}
-	for _, f in ipairs({ "ReplicatedStorage/ShopView.lua", "ReplicatedStorage/ShopInfo.lua", "ReplicatedStorage/Shop.lua", "ReplicatedStorage/AssetReportUi.lua", "ReplicatedStorage/Layout.lua", "Hub/StarterPlayerScripts/HubClient.client.lua", "Hub/ServerScriptService/Hub.server.lua", "Hub/ServerScriptService/HubWorld.lua" }) do
+	for _, f in ipairs({ "ReplicatedStorage/CalendarView.lua", "StarterPlayerScripts/CalendarUi.lua", "ReplicatedStorage/ShopView.lua", "ReplicatedStorage/ShopInfo.lua", "ReplicatedStorage/Shop.lua", "ReplicatedStorage/AssetReportUi.lua", "ReplicatedStorage/Layout.lua", "Hub/StarterPlayerScripts/HubClient.client.lua", "Hub/ServerScriptService/Hub.server.lua", "Hub/ServerScriptService/HubWorld.lua" }) do
 		for _, s in ipairs(literals(fs.readFile("roblox/src/" .. f))) do
 			local g = U.badGlyph(s)
 			if g then
