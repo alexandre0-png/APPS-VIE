@@ -31,8 +31,11 @@ local Remotes = require(ReplicatedStorage.Remotes.Client)
 
 local HudView = require(script.HudView)
 local MenuView = require(script.MenuView)
+local EventsModel = require(Shared.UI.EventsModel)
+local EventsScreen = require(script.Screens.EventsScreen)
 local MapScreen = require(script.Screens.MapScreen)
 local MissionsScreen = require(script.Screens.MissionsScreen)
+local BoardsScreen = require(script.Screens.BoardsScreen)
 local PlayScreen = require(script.Screens.PlayScreen)
 local ProfileScreen = require(script.Screens.ProfileScreen)
 local EquipmentScreen = require(script.Screens.EquipmentScreen)
@@ -220,7 +223,19 @@ local function buildViews()
 				fireRemote("RaceJoin", trackId, mode)
 				menu:close()
 			end,
+			joinBattle = if Names.BattleJoin
+				then function(mode: string)
+					fireRemote("BattleJoin", mode)
+					menu:close()
+				end
+				else nil,
 		})
+	end
+	renderers.leaderboards = function(container: Instance, c)
+		return BoardsScreen.render(container, c)
+	end
+	renderers.events = function(container: Instance, c)
+		return EventsScreen.render(container, c)
 	end
 	renderers.shop = function(container: Instance, c)
 		return ShopScreen.render(container, c, { toast = showToast })
@@ -264,6 +279,9 @@ local function buildViews()
 		race = RaceOverlay.build(ctx, {
 			leave = function()
 				fireRemote("RaceLeave")
+			end,
+			leaveBattle = function()
+				fireRemote("BattleLeave")
 			end,
 		}),
 	}
@@ -354,6 +372,34 @@ local function bindRemotes()
 					end
 					if type(state) == "table" and state.phase == "running" and tutorial then
 						tutorial:notify("start_run")
+					end
+				end)
+			end
+		end
+		if Names.BattleState then
+			local ok, remote = pcall(Remotes.get, Names.BattleState)
+			if ok then
+				(remote :: RemoteEvent).OnClientEvent:Connect(function(state: any)
+					if views then
+						views.race.setBattleState(state)
+					end
+				end)
+			end
+		end
+		if Names.EventAnnounce then
+			local ok, remote = pcall(Remotes.get, Names.EventAnnounce)
+			if ok then
+				(remote :: RemoteEvent).OnClientEvent:Connect(function(raw: any)
+					local a = EventsModel.normalizeAnnounce(raw)
+					local nameKey = if a then "event." .. a.id .. ".name" else nil
+					if not a or not nameKey or not Locale.Strings[nameKey] then
+						return
+					end
+					local name = text:t(nameKey, State.language)
+					if a.type == "announce" and a.minutes then
+						showToast(text:t("ui.events.announce.label", State.language, { name = name, n = a.minutes }))
+					elseif a.type == "start" then
+						showToast(text:t("ui.events.start.label", State.language, { name = name }))
 					end
 				end)
 			end
@@ -591,6 +637,14 @@ function UIController.start()
 		UIController.registerService("play")
 		UIController.registerService("competitions")
 	end
+	if Names.BattleJoin and Names.BattleLeave then
+		UIController.registerService("snowbattle")
+	end
+	if Names.RequestRaceBoard and Names.RequestBattleBoard then
+		UIController.registerService("leaderboards")
+	end
+	-- Écran Événements : écran écrit (EventsScreen), service à déclarer dès que la remote RequestEvents existe
+	-- (UIController.registerService("events")) ; en attendant il reste « bientôt ».
 	if Names.ShopBuyItem then
 		UIController.registerService("shop")
 	end

@@ -2,6 +2,7 @@
 -- Sélection au pointeur/tactile (canvas) ou via la liste (manette, clavier). Les zones non découvertes sont voilées.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Players = game:GetService("Players")
 local MapLayout = require(ReplicatedStorage.Config.MapLayout)
 local RunService = game:GetService("RunService")
 local TracksConfig = require(ReplicatedStorage.Config.Tracks)
@@ -169,7 +170,7 @@ function MapScreen.render(container: Instance, ctx, env)
 
 	redraw = function()
 		for _, child in canvas:GetChildren() do
-			if child:IsA("GuiObject") then
+			if child:IsA("GuiObject") and child.Name ~= "You" then
 				child:Destroy()
 			end
 		end
@@ -252,6 +253,36 @@ function MapScreen.render(container: Instance, ctx, env)
 		end
 	end)
 
+	-- Repère « vous êtes ici » (carte plein écran seulement) : position monde -> coordonnées normalisées via MapLayout.World.
+	local me = W.create("Frame", {
+		Name = "You",
+		BackgroundColor3 = c.Text,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(16, 16),
+		ZIndex = 9,
+		Visible = false,
+	}, canvas)
+	W.corner(me, 8)
+	W.stroke(me, c.Accent, 3)
+	local alive = true
+	task.spawn(function()
+		while alive do
+			local world = MapLayout.World
+			local character = Players.LocalPlayer.Character
+			local body = character and character:FindFirstChild("HumanoidRootPart")
+			if world and body and body:IsA("BasePart") then
+				local nx = (body.Position.X - world.minX) / (world.maxX - world.minX)
+				local ny = (body.Position.Z - world.minZ) / (world.maxZ - world.minZ)
+				me.Visible = nx >= 0 and nx <= 1 and ny >= 0 and ny <= 1
+				me.Position = UDim2.fromScale(nx, ny)
+			else
+				me.Visible = false
+			end
+			task.wait(0.5)
+		end
+	end)
+
 	info.Text = describe(nil)
 	rebuildLists()
 	task.defer(redraw)
@@ -260,6 +291,7 @@ function MapScreen.render(container: Instance, ctx, env)
 	end
 
 	return function()
+		alive = false
 		inputConn:Disconnect()
 		sizeConn:Disconnect()
 		stateConn.disconnect()
