@@ -1,7 +1,6 @@
--- BattleRewards : plan de récompenses d'un match de bataille (logique pure). Aucun montant ici : le service appelle
--- Economy.rewardFor(rewardKey, quality, multiplier) puis Economy.grant(player, rewardKey, amounts, { txId }).
+-- BattleRewards : plan de récompenses d'un match de bataille (logique pure). Aucun montant ici : le service transmet
+-- chaque plan à Progression.reportPlan(player, plan, ctx) (ctx : RewardBridge), jamais d'Economy.grant direct.
 -- Conditions anti-AFK / anti-farm : durée de match, joueurs minimum, présence active et tirs minimum.
-
 local BattleRewards = {}
 
 function BattleRewards.txId(matchId: string, key: string): string
