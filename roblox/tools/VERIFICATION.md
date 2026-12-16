@@ -26,6 +26,18 @@ Exécuté (commande lancée, résultat observé) :
 Non exécuté : selene (« failed to collect roblox standard library: error when getting API dump », réseau) ; Lune (les tests passent par lupa) ; rendu réel des dégradés, des hexagones tournés, des infobulles et des panneaux 3D (Studio requis).
 
 À tester dans Studio : voir `A_FAIRE_UTILISATEUR.md`, section « 0duovicies ».
+## Passe « audit des animations de combat » (2026-12-16)
+
+Exécuté (commande lancée, résultat observé) :
+- `python3 roblox/tests/run_combat_anim.py` : 57 réussies, 0 échec (chronologie sur 40 vrais combats du moteur, retours de jeu, placement des étiquettes sur 17 écrans, narration 30 / 60 FPS, BattleScene / BattleUi / TypeFx dans le runtime factice). Mutant fait à la main (bug FX.hits réintroduit) : 3 échecs signalés.
+- `run_battlestates.py` 101/0, `run_battlelayout.py` 151/0, `run_refonte_ui.py` 56/0, `run_lot10.py` 113/0.
+- `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : « Aucun problème détecté », tests compris (run_tests.py : 6906 réussis, 0 échoué). Avant la correction finale : 1 problème (la fonction locale `delay(` de TypeFx était prise pour l'API dépréciée `delay` ; renommée `later`), puis tout relancé.
+- `stylua --check` (2.7.0) : `tests/combat_anim.luau` formaté et OK. BattleLayout, BattleScene, BattleUi, TypeFx avaient déjà des écarts de format avant cette passe : pas reformatés en entier (diff ciblé).
+- `rojo build default.project.json` : OK.
+
+Non exécuté : selene (std Roblox non téléchargeable, voir passes précédentes) ; Lune.
+
+À tester dans Studio : `audit/COMBAT_ANIMATIONS.md` §6 et `A_FAIRE_UTILISATEUR.md`.
 
 ## Passe « rétention : Divins d'événement, défi du jour, ouverture d'œuf, mesures » (2026-12-16)
 

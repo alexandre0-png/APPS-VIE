@@ -3110,7 +3110,7 @@ Config.HATCH_FX = { Enabled = true, replaceCine = true, billboardSeconds = 6 }
 -- Éclosion 3D (StarterPlayerScripts/Hatch3D + Shared/Hatch3DPlan) : scène 3D indépendante (ViewportFrame) à la place de l'écran 2D de HatchFx ; une erreur
 -- coupe la 3D pour la session et rend la main à l'écran 2D. false : écran 2D seul (comportement d'avant).
 Config.HATCH_3D = { Enabled = true }
-Config.BATTLE_FX = { Enabled = true, intro = true, typeFx = true, specialEvery = 5, scene = true } -- scene : combat en vue face à face (BattleScene) ; false = ancien panneau compact
+Config.BATTLE_FX = { Enabled = true, intro = true, typeFx = true, specialEvery = 5, scene = true, punch = true, shake = true } -- scene : combat en vue face à face (BattleScene) ; false = ancien panneau compact ; punch : retours de jeu (flash du pet touché, gonflement des nombres, secousse légère du monde 3D sur gros coup), false = comportement d'avant ; shake = false : pas de secousse (Config.REVEAL.forceReduced coupe aussi secousse et gonflement)
 -- Données des effets par type (ReplicatedStorage/TypeFx, partagé) ; absent hors de Roblox (tests purs) : le client relit alors le module directement.
 do
 	local ok, mod = pcall(function()

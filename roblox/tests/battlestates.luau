@@ -317,7 +317,7 @@ return function(env)
 	}
 	local plan = L.soundPlan(Config, evs, { typeOf = typeOf, speed = 1 })
 	check("Plan d'un tour : attaque = son du type de l'attaquant (" .. tostring(plan[1] and plan[1].key) .. "), spécial = special_hit, changement voulu = click ; soin, garde, K.O., changement forcé : silence (aucun son n'existe)", #plan == 3 and plan[1].kind == "attack" and plan[1].key == Config.ATK_SOUND[Battle.SPECIES_TYPE[6]] and plan[2].key == "special_hit" and plan[3].key == "click")
-	check("Instants alignés sur les animations : 0 s, 0,6 s, puis 1,2 s (le changement voulu passe après les 2 coups) ; vitesse 2x : moitié ; croissants", plan[1].at == 0 and math.abs(plan[2].at - 0.6) < 1e-9 and math.abs(plan[3].at - 1.2) < 1e-9 and math.abs(L.soundPlan(Config, evs, { typeOf = typeOf, speed = 2 })[2].at - 0.3) < 1e-9)
+	check("Instants alignés sur les animations (BattleLayout.timeline) : 0 s, 0,6 s, puis 1,6 s (le changement voulu passe après les 2 coups ; un spécial occupe 1,0 s, audit des animations 2026-12-16) ; vitesse 2x : moitié ; croissants", plan[1].at == 0 and math.abs(plan[2].at - 0.6) < 1e-9 and math.abs(plan[3].at - 1.6) < 1e-9 and math.abs(L.soundPlan(Config, evs, { typeOf = typeOf, speed = 2 })[2].at - 0.3) < 1e-9)
 	check("attackSounds = false (les effets de type jouent déjà l'attaque) : plus de son d'attaque, le spécial et le changement restent", (function()
 		local p2 = L.soundPlan(Config, evs, { typeOf = typeOf, attackSounds = false })
 		return #p2 == 2 and p2[1].key == "special_hit" and p2[2].key == "click"
