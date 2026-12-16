@@ -131,6 +131,17 @@ do
 	check("temps NaN refusé", not Policy.rewardAllowed(paid, "descent", 0 / 0, 3.5, 0.75))
 end
 
+-- 6. Un seul chemin de versement : la Glisse mesure, Économie verse
+do
+	local fs = require("@lune/fs")
+	local svc = fs.readFile("src/ServerScriptService/Glisse/DescentService.server.luau")
+	local code = svc:gsub("%-%-[^\n]*", "")
+	check("DescentService ne verse rien (pas de reportActivity / grant)", code:find("reportActivity") == nil and code:find("%.grant%(") == nil)
+	check("DescentService émet la mesure", svc:find("Api%.descentFinished:fire%(player, summary, req%)") ~= nil)
+	local api = fs.readFile("src/ServerScriptService/Glisse/DescentApi.luau")
+	check("DescentApi sans setHandler (pas de second chemin)", api:find("setHandler") == nil)
+end
+
 print(string.format("glisse_descente : %d réussis, %d échecs", passed, failed))
 if failed > 0 then
 	error("tests en échec")

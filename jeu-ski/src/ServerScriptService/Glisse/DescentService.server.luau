@@ -1,32 +1,20 @@
 --!strict
 -- DescentService : descente libre mesurée par le serveur. Tout skieur sur une piste de Config/Tracks est échantillonné
 -- (10 Hz, position des pieds) ; DescentValidator mesure la progression le long de l'axe, le temps et la validité.
--- Fin de descente -> DescentApi.descentFinished ; versement par Progression.reportActivity (activité « descent »),
--- sauf si la session Économie a posé DescentApi.setHandler. Aucune valeur ne vient du client.
+-- Fin de descente -> DescentApi.descentFinished (MESURE SEULE). Aucun versement ici : le service Descent de la
+-- session Économie consomme la mesure et appelle Progression.reportActivity. Aucune valeur ne vient du client.
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local ServerScriptService = game:GetService("ServerScriptService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Modules.Glisse.GlisseConfig)
-local Rewards = require(ReplicatedStorage.Config.Rewards)
 local Descent = require(script.Parent.DescentValidator)
 local Policy = require(script.Parent.GlissePolicy)
 local Equipment = require(script.Parent.GlisseEquipment)
 local Api = require(script.Parent.DescentApi)
-
-local function optional(name: string): any
-	local inst = ServerScriptService:FindFirstChild(name)
-	if not inst then
-		return nil
-	end
-	local ok, mod = pcall(require, inst)
-	return if ok then mod else nil
-end
-local Progression = optional("Progression")
 
 local TrackKit, tracks, trackDifficulty = nil, {}, {}
 do
@@ -50,7 +38,6 @@ end
 
 local dc = Config.descent
 local runs: { [Player]: any } = {}
-local lastPaid: { [Player]: { [string]: number } } = {}
 
 local function trackAt(feet: Vector3): (any?, number?)
 	if not TrackKit then
@@ -80,32 +67,8 @@ local function finish(player: Player, reason: string?)
 		discipline = character and character:GetAttribute("GlisseDiscipline"),
 		userId = player.UserId,
 	})
-	local paid = lastPaid[player] or {}
-	lastPaid[player] = paid
-	if req then
-		local cycle = Rewards.Activities.descent and Rewards.Activities.descent.cycleMinutes
-		local ok, wait = Policy.rewardAllowed(paid, "descent", os.clock(), cycle, Config.rewardCycleFraction)
-		if ok then
-			Policy.markRewarded(paid, "descent", os.clock())
-		else
-			summary.cooldownSec = math.ceil(wait)
-			req = nil
-		end
-	end
 	task.spawn(function()
 		Api.descentFinished:fire(player, summary, req)
-		local handler = Api.handler
-		if handler then
-			local ok, err = pcall(handler, player, summary, req)
-			if not ok then
-				warn("[Descente] handler Économie : " .. tostring(err))
-			end
-		elseif req and Progression and type(Progression.reportActivity) == "function" and player.Parent then
-			local ok, err = pcall(Progression.reportActivity, player, req)
-			if not ok then
-				warn("[Descente] reportActivity : " .. tostring(err))
-			end
-		end
 	end)
 end
 
@@ -159,5 +122,4 @@ end
 
 Players.PlayerRemoving:Connect(function(player: Player)
 	runs[player] = nil
-	lastPaid[player] = nil
 end)
