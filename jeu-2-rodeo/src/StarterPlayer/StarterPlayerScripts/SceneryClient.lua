@@ -9,6 +9,8 @@
 --   et presents, sinon formes procedurales low poly colorees (aucun crash si absents).
 -- Entrees : attributs du joueur poses par Track (RunSeed, RunZones, TrackOriginX, RunCourseEnd = mur transversal de la
 -- course de tutoriel) ; mode "run" / "hub" (WildRushClient).
+-- Graphismes 2 : sol en degrade (chemin de galop, bandes de bord, dalles), aretes des strates, oiseaux d'ambiance en vol
+-- (Scenery.birdPose, PC) et herbes qui bougent (Scenery.swayAngles, PC : DeviceProfile.QUALITY.High.GrassSway).
 -- Aucune regle de jeu : le decor est sans collision (CanCollide / CanQuery / CanTouch = false). Les falaises « bloquent »
 -- par construction : leur pied est toujours au-dela de la borne laterale du serveur (FieldHalf, Behaviour.bounds).
 local Players = game:GetService("Players")
@@ -56,8 +58,13 @@ local state = {
 	HorizonColors = nil,
 	HorizonZone = nil,
 	Far = nil, -- { Items = { { Item, Parts = { { Part, Shape, Local, Key } }, Z } }, Cost = n } : lointain v95
+	Birds = nil, -- graphismes 2 : { Items = { { Left = Part, Right = Part } }, Cost = n } : oiseaux d'ambiance (PC)
 	Conn = nil,
 	AssetInfo = {},
+	SwayOn = false, -- graphismes 2 : herbes qui bougent (DeviceProfile.QUALITY[q].GrassSway)
+	Sway = {}, -- [entry] = true : touffes construites a animer
+	SwayClock = 0,
+	SwayTick = 0,
 }
 
 -- PIECES ---------------------------------------------------------------------------------------------------------------
@@ -247,6 +254,11 @@ local function buildItem(entry)
 			entry.Cost = asset.Cost
 			state.Alive += asset.Cost
 			entry.Built = true
+			if state.SwayOn and kind.Sway then
+				entry.SwayPivot = CFrame.new(origin + Vector3.new(item.X, item.Y, item.Z))
+				entry.SwayBase = asset.Model:GetPivot()
+				state.Sway[entry] = true
+			end
 			return
 		end
 	end
@@ -263,12 +275,21 @@ local function buildItem(entry)
 	entry.Cost = #entry.Parts
 	state.Alive += entry.Cost
 	entry.Built = true
+	if state.SwayOn and kind.Sway then
+		entry.SwayPivot = CFrame.new(origin + Vector3.new(item.X, item.Y, item.Z))
+		for _, p in ipairs(entry.Parts) do
+			p.Base = p.Part.CFrame
+		end
+		state.Sway[entry] = true
+	end
 end
 
 local function unbuildItem(entry)
 	if not entry.Built then
 		return
 	end
+	state.Sway[entry] = nil
+	entry.SwayPivot, entry.SwayBase = nil, nil
 	if entry.Asset then
 		entry.Asset.Model.Parent = nil
 		state.AssetPool[entry.Asset.Key] = state.AssetPool[entry.Asset.Key] or {}
@@ -308,7 +329,9 @@ local function clearAll()
 		dropSegment(index)
 	end
 	state.Queue, state.QueueHead = {}, 1
-	state.Alive = (state.Horizon and state.Horizon.Cost or 0) + (state.Far and state.Far.Cost or 0)
+	state.Alive = (state.Horizon and state.Horizon.Cost or 0)
+		+ (state.Far and state.Far.Cost or 0)
+		+ (state.Birds and state.Birds.Cost or 0)
 end
 
 local function clearHorizon()
@@ -333,6 +356,15 @@ local function clearHorizon()
 		end
 		state.Alive -= far.Cost
 		state.Far = nil
+	end
+	local birds = state.Birds
+	if birds then
+		for _, b in ipairs(birds.Items) do
+			release("Block", b.Left)
+			release("Block", b.Right)
+		end
+		state.Alive -= birds.Cost
+		state.Birds = nil
 	end
 end
 
@@ -411,6 +443,85 @@ local function buildHorizon()
 	end
 	state.Far = far
 	state.Alive += far.Cost
+	-- oiseaux d'ambiance en vol (graphismes 2, PC : Budgets.High.Birds) : deux ailes plates sombres par oiseau
+	local nBirds = state.Budget.Birds or 0
+	if nBirds > 0 then
+		local B = Scenery.Birds
+		local birds = { Items = {}, Cost = 0 }
+		for _ = 1, nBirds do
+			local wings = {}
+			for _, side in ipairs({ "Left", "Right" }) do
+				local part = acquire("Block")
+				part.Size = Vector3.new(B.Span, B.Thick, B.Chord)
+				part.CastShadow = false
+				part.Transparency = 0
+				part.Material = Enum.Material.SmoothPlastic
+				part.Parent = state.Folder
+				wings[side] = part
+				birds.Cost += 1
+			end
+			table.insert(birds.Items, wings)
+		end
+		state.Birds = birds
+		state.Alive += birds.Cost
+	end
+end
+
+-- Oiseaux : pose relative au cavalier (Scenery.birdPose : toujours au-dessus des falaises), ailes battant autour du corps.
+local function updateBirds(pos, zone)
+	local birds = state.Birds
+	if not birds then
+		return
+	end
+	local B = Scenery.Birds
+	local t = os.clock()
+	local color = rgb(Scenery.partColor(zone, "Bird", 1))
+	for i, wings in ipairs(birds.Items) do
+		local pose = Scenery.birdPose(state.Seed or 0, i, t)
+		local body = CFrame.new(pos.X + pose.X, pose.Y, pos.Z + pose.Z) * CFrame.Angles(0, pose.Yaw, 0)
+		wings.Left.CFrame = body * CFrame.Angles(0, 0, -pose.Flap) * CFrame.new(-B.Span / 2, 0, 0)
+		wings.Right.CFrame = body * CFrame.Angles(0, 0, pose.Flap) * CFrame.new(B.Span / 2, 0, 0)
+		wings.Left.Color = color
+		wings.Right.Color = color
+	end
+end
+
+-- Herbes qui bougent (graphismes 2, PC) : inclinaison douce autour du pied de chaque touffe proche (Scenery.swayAngles),
+-- a Scenery.Sway.Hz, au plus Sway.Limit touffes par passe ; aucune collision, aucune regle de jeu.
+local function updateSway(dt, pos)
+	if not state.SwayOn then
+		return
+	end
+	local S = Scenery.Sway
+	state.SwayClock += dt
+	state.SwayTick += dt
+	if state.SwayTick < 1 / S.Hz then
+		return
+	end
+	state.SwayTick = 0
+	local t = state.SwayClock
+	local n = 0
+	for entry in pairs(state.Sway) do
+		if n >= S.Limit then
+			break
+		end
+		local item = entry.Item
+		if entry.SwayPivot and math.abs(item.Z - pos.Z) <= S.Reach then
+			n += 1
+			local ax, az = Scenery.swayAngles(t, item.X, item.Z)
+			local pivot = entry.SwayPivot
+			local tilt = pivot * CFrame.Angles(ax, 0, az) * pivot:Inverse()
+			if entry.Asset and entry.SwayBase then
+				entry.Asset.Model:PivotTo(tilt * entry.SwayBase)
+			else
+				for _, p in ipairs(entry.Parts) do
+					if p.Base then
+						p.Part.CFrame = tilt * p.Base
+					end
+				end
+			end
+		end
+	end
 end
 
 -- Lointain : chaque objet garde sa place dans le monde ; il n'est deplace (et recolore selon la zone) que lorsqu'il sort de
@@ -590,8 +701,11 @@ local function step(dt)
 		refreshSegments(z)
 	end
 	drain()
-	updateHorizon(dt, pos, Scenery.zoneAtZ(z, state.Zones, GameConfig))
+	local zone = Scenery.zoneAtZ(z, state.Zones, GameConfig)
+	updateHorizon(dt, pos, zone)
 	updateFar(pos)
+	updateBirds(pos, zone)
+	updateSway(dt, pos)
 end
 
 -- API ----------------------------------------------------------------------------------------------------------------------------------
@@ -606,6 +720,7 @@ function SceneryClient.start(player)
 	local profile = DeviceProfile.fromServices(UserInputService, nil, workspace.CurrentCamera)
 	state.Quality = profile.Settings.Scenery
 	state.Budget = Scenery.Budgets[state.Quality]
+	state.SwayOn = profile.Settings.GrassSway == true and state.Quality == "High" -- jamais sur mobile
 	local folder = Instance.new("Folder")
 	folder.Name = "WildRushScenery"
 	folder.Parent = workspace
@@ -659,7 +774,16 @@ function SceneryClient.stats()
 		Built = built,
 		Segments = segs,
 		Budget = state.Budget.Parts,
-		Horizon = (state.Horizon and state.Horizon.Cost or 0) + (state.Far and state.Far.Cost or 0),
+		Horizon = (state.Horizon and state.Horizon.Cost or 0)
+			+ (state.Far and state.Far.Cost or 0)
+			+ (state.Birds and state.Birds.Cost or 0),
+		Sway = (function()
+			local n = 0
+			for _ in pairs(state.Sway) do
+				n += 1
+			end
+			return n
+		end)(),
 	}
 end
 

@@ -200,10 +200,23 @@ function ObstacleLook.diff(c1: { number }, c2: { number }): (number, number, num
 	return math.abs(l1 - l2), math.sqrt((l1 - l2) ^ 2 + dc ^ 2), dc
 end
 
--- Teintes du sol vues autour des obstacles (Scenery.Biomes[zone].Ground) : base, traces, taches, fissures.
+-- Teintes du sol vues autour des obstacles (Scenery.Biomes[zone].Ground) : base, traces, taches, fissures ; graphismes 2 :
+-- chemin de galop (Lane), bande de bord (Edge) et dalles du motif de l'ile (Tile, Tile2).
 function ObstacleLook.floorTones(ground): { { number } }
 	local out = {}
-	for _, key in ipairs({ "Base", "Path", "Dark", "Light", "Patch", "Patch2", "Crack" }) do
+	for _, key in ipairs({
+		"Base",
+		"Path",
+		"Dark",
+		"Light",
+		"Patch",
+		"Patch2",
+		"Crack",
+		"Lane",
+		"Edge",
+		"Tile",
+		"Tile2",
+	}) do
 		if ground[key] then
 			table.insert(out, ground[key])
 		end

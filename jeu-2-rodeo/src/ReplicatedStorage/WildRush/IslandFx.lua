@@ -7,6 +7,8 @@
 -- aucun asset tiers.
 -- Budgets (verifies par tests/graphismes.luau) : debit <= Budgets[q].MaxRate particules/s, vie <= MaxLifetime s, donc au
 -- plus MaxRate * MaxLifetime particules vivantes (PC 84, mobile 30) ; mobile = debit x RateScale.
+-- Graphismes 2 : debits releves d'une particule/s par ile (camera plus reculee : la meteo couvre plus de sol visible),
+-- toujours sous les plafonds (PC 14/s, mobile 5/s) ; pollen plus dore, feuilles un peu plus opaques.
 local IslandFx = {}
 
 -- Plaque d'emission (studs : largeur X, profondeur Z), hauteur au-dessus du cavalier et avance vers -Z (devant lui).
@@ -31,7 +33,7 @@ IslandFx.Zones = {
 		Weather = {
 			Kind = "Pollen",
 			Texture = SOFT,
-			Rate = 4,
+			Rate = 5,
 			Lifetime = { 4, 6 },
 			Speed = { 1, 3 },
 			Fall = 0.6,
@@ -41,8 +43,8 @@ IslandFx.Zones = {
 			Size = 0.6,
 			Alpha = 0.35,
 			Light = 0.3,
-			Color = { 255, 232, 150 },
-			Color2 = { 255, 250, 210 },
+			Color = { 255, 224, 130 }, -- graphismes 2 : pollen plus dore (avant 255,232,150)
+			Color2 = { 255, 246, 196 },
 		},
 	},
 	Jungle = {
@@ -50,7 +52,7 @@ IslandFx.Zones = {
 		Weather = {
 			Kind = "Leaves",
 			Texture = SOFT,
-			Rate = 6,
+			Rate = 7,
 			Lifetime = { 4, 6 },
 			Speed = { 2, 4 },
 			Fall = 2.2,
@@ -58,7 +60,7 @@ IslandFx.Zones = {
 			Spread = 40,
 			Spin = 120,
 			Size = 1.0,
-			Alpha = 0.15,
+			Alpha = 0.1, -- graphismes 2 : feuilles un peu plus lisibles (avant 0,15)
 			Light = 0,
 			Color = { 96, 168, 64 },
 			Color2 = { 170, 196, 70 },
@@ -69,7 +71,7 @@ IslandFx.Zones = {
 		Weather = {
 			Kind = "Snow",
 			Texture = SOFT,
-			Rate = 10,
+			Rate = 11,
 			Lifetime = { 4, 6 },
 			Speed = { 3, 5 },
 			Fall = 2.5,
@@ -88,7 +90,7 @@ IslandFx.Zones = {
 		Weather = {
 			Kind = "Snow",
 			Texture = SOFT,
-			Rate = 13,
+			Rate = 14,
 			Lifetime = { 4, 6 },
 			Speed = { 3, 6 },
 			Fall = 3,
@@ -107,7 +109,7 @@ IslandFx.Zones = {
 		Weather = {
 			Kind = "Petals",
 			Texture = SOFT,
-			Rate = 3,
+			Rate = 4,
 			Lifetime = { 4, 6 },
 			Speed = { 1, 3 },
 			Fall = 1.4,
@@ -126,7 +128,7 @@ IslandFx.Zones = {
 		Weather = {
 			Kind = "Petals",
 			Texture = SOFT,
-			Rate = 5,
+			Rate = 6,
 			Lifetime = { 4, 6 },
 			Speed = { 1, 3 },
 			Fall = 1.4,

@@ -10,6 +10,10 @@
 -- (SunRays) ; repli mobile : ni Bloom, ni SunRays, ni nuages (forQuality). Champs ajoutes :
 --   ColorShiftTop / ColorShiftBottom (RGB), Exposure (ExposureCompensation), SunRays { Intensity, Spread },
 --   Clouds { Cover, Density, Color } (Cover 0 = nuages coupes).
+-- Graphismes 2 (camera 40 deg / FOV 38 : plus de ciel, de lointain et d'ombres a l'ecran) : soleil par ile
+--   Sun { Latitude (Lighting.GeographicLatitude : hauteur et direction du soleil a heure figee), Size (Sky.SunAngularSize) },
+--   grading modere par ile (ColorCorrection : teinte, saturation +0,02, contraste 0,05 -> 0,07 : formes plus nettes, ombres
+--   lisibles), nuages un peu plus clairsemes (le ciel reste lisible), exposition savane 0,12 -> 0,10 (sable moins brule).
 local LightingProfiles = {}
 
 -- Copie profonde.
@@ -39,6 +43,8 @@ local NEUTRAL = {
 	Exposure = 0,
 	SunRays = { Intensity = 0, Spread = 0.5 },
 	Clouds = { Cover = 0, Density = 0, Color = { 255, 255, 255 } },
+	-- graphismes 2 : soleil (Lighting.GeographicLatitude, Sky.SunAngularSize) ; valeurs par defaut de Roblox = aucun effet
+	Sun = { Latitude = 41.73, Size = 21 },
 }
 
 local function profile(p)
@@ -66,7 +72,7 @@ LightingProfiles.Zones = {
 		OutdoorAmbient = { 186, 170, 142 },
 		ColorShiftTop = { 255, 232, 190 },
 		ColorShiftBottom = { 96, 80, 56 },
-		Exposure = 0.12,
+		Exposure = 0.1,
 		Atmosphere = {
 			Density = 0.26,
 			Offset = 0.2,
@@ -75,10 +81,11 @@ LightingProfiles.Zones = {
 			Haze = 1.2,
 			Glare = 0.1,
 		},
-		ColorCorrection = { Tint = { 255, 247, 230 }, Saturation = 0.15, Contrast = 0.05 },
+		ColorCorrection = { Tint = { 255, 244, 224 }, Saturation = 0.17, Contrast = 0.07 },
+		Sun = { Latitude = 28, Size = 16 }, -- soleil haut au sud : ombres courtes vers le cavalier
 		Bloom = { Intensity = 0.22, Size = 24, Threshold = 1.2 },
 		SunRays = { Intensity = 0.04, Spread = 0.45 },
-		Clouds = { Cover = 0.5, Density = 0.4, Color = { 255, 250, 240 } },
+		Clouds = { Cover = 0.45, Density = 0.4, Color = { 255, 250, 240 } },
 	}),
 	-- Jungle : lumiere filtree verte et humide, ombres plus marquees mais jamais noires, vert sature
 	Jungle = profile({
@@ -97,7 +104,8 @@ LightingProfiles.Zones = {
 			Haze = 1.8,
 			Glare = 0,
 		},
-		ColorCorrection = { Tint = { 232, 255, 228 }, Saturation = 0.18, Contrast = 0.05 },
+		ColorCorrection = { Tint = { 236, 255, 228 }, Saturation = 0.19, Contrast = 0.07 },
+		Sun = { Latitude = 12, Size = 14 }, -- tropiques : soleil presque au zenith
 		Bloom = { Intensity = 0.25, Size = 20, Threshold = 1.2 },
 		SunRays = { Intensity = 0.05, Spread = 0.4 },
 		Clouds = { Cover = 0.62, Density = 0.5, Color = { 236, 246, 236 } },
@@ -119,7 +127,8 @@ LightingProfiles.Zones = {
 			Haze = 1.6,
 			Glare = 0.35,
 		},
-		ColorCorrection = { Tint = { 234, 242, 255 }, Saturation = 0.1, Contrast = 0.05 },
+		ColorCorrection = { Tint = { 234, 242, 255 }, Saturation = 0.12, Contrast = 0.07 },
+		Sun = { Latitude = 50, Size = 12 }, -- matin d'altitude : petit soleil vif
 		Bloom = { Intensity = 0.35, Size = 24, Threshold = 1.0 },
 		SunRays = { Intensity = 0.05, Spread = 0.5 },
 		Clouds = { Cover = 0.55, Density = 0.45, Color = { 246, 250, 255 } },
@@ -141,7 +150,8 @@ LightingProfiles.Zones = {
 			Haze = 1.8,
 			Glare = 0.1,
 		},
-		ColorCorrection = { Tint = { 236, 240, 255 }, Saturation = 0.08, Contrast = 0.04 },
+		ColorCorrection = { Tint = { 240, 240, 255 }, Saturation = 0.1, Contrast = 0.06 },
+		Sun = { Latitude = 64, Size = 24 }, -- soleil polaire bas et large : ombres longues
 		Bloom = { Intensity = 0.38, Size = 26, Threshold = 1.0 },
 		SunRays = { Intensity = 0.06, Spread = 0.55 },
 		Clouds = { Cover = 0.45, Density = 0.35, Color = { 255, 240, 246 } },
@@ -163,7 +173,8 @@ LightingProfiles.Zones = {
 			Haze = 1.2,
 			Glare = 0.4,
 		},
-		ColorCorrection = { Tint = { 255, 249, 234 }, Saturation = 0.14, Contrast = 0.05 },
+		ColorCorrection = { Tint = { 255, 247, 230 }, Saturation = 0.16, Contrast = 0.07 },
+		Sun = { Latitude = 37, Size = 16 }, -- plein midi mediterraneen
 		Bloom = { Intensity = 0.32, Size = 22, Threshold = 1.05 },
 		SunRays = { Intensity = 0.04, Spread = 0.4 },
 		Clouds = { Cover = 0.38, Density = 0.3, Color = { 255, 252, 246 } },
@@ -185,7 +196,8 @@ LightingProfiles.Zones = {
 			Haze = 1.8,
 			Glare = 0.15,
 		},
-		ColorCorrection = { Tint = { 255, 242, 226 }, Saturation = 0.14, Contrast = 0.05 },
+		ColorCorrection = { Tint = { 255, 238, 218 }, Saturation = 0.16, Contrast = 0.07 },
+		Sun = { Latitude = 40, Size = 20 }, -- fin d'apres-midi : soleil ambre plus large
 		Bloom = { Intensity = 0.30, Size = 24, Threshold = 1.1 },
 		SunRays = { Intensity = 0.06, Spread = 0.5 },
 		Clouds = { Cover = 0.5, Density = 0.4, Color = { 255, 244, 232 } },

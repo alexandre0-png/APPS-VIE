@@ -120,6 +120,12 @@ for name, r in pairs(ids) do
 		byId[tonumber(r.assetId)] = name
 	end
 end
+-- lot graphismes2 (5 decors de course, blender/v5_graphismes2.py) : memes exigences (Approved dans le fichier d'ids du lot)
+for name, r in pairs(serde.decode("json", fs.readFile("art/out/graphismes2/ids_graphismes2.json"))) do
+	if r.moderation == "Approved" and r.assetId then
+		byId[tonumber(r.assetId)] = name
+	end
+end
 local legacy = {}
 for _, v in pairs(Assets.Legacy.Decor) do
 	legacy[v] = true

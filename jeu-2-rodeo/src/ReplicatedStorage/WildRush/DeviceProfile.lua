@@ -45,6 +45,8 @@ DeviceProfile.QUALITY = {
 		Bloom = false,
 		SunRays = false,
 		Clouds = false,
+		GrassSway = false, -- graphismes 2 : herbes immobiles (aucune mise a jour de CFrame)
+		Birds = false, -- graphismes 2 : pas d'oiseaux en vol (Scenery.Budgets.Low.Birds = 0)
 	},
 	High = {
 		Scenery = "High",
@@ -54,6 +56,8 @@ DeviceProfile.QUALITY = {
 		Bloom = true,
 		SunRays = true,
 		Clouds = true,
+		GrassSway = true,
+		Birds = true,
 	},
 }
 

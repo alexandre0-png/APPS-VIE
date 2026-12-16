@@ -72,6 +72,7 @@ Scenery.Budgets = {
 		FarTiles = 4,
 		FarAhead = 450,
 		Hills = 8,
+		Birds = 3, -- graphismes 2 : oiseaux d'ambiance en vol (2 pieces chacun), PC seulement
 	},
 	Low = {
 		Parts = 180,
@@ -83,6 +84,7 @@ Scenery.Budgets = {
 		FarTiles = 3,
 		FarAhead = 330,
 		Hills = 0,
+		Birds = 0,
 	},
 }
 Scenery.ShapeTris = { Block = 12, Cyl = 80, Ball = 600 } -- estimations (a mesurer dans Studio)
@@ -207,6 +209,11 @@ local BASE_PALETTE = {
 	Metal = { 104, 108, 120 },
 	Blossom = { 236, 170, 196 },
 	Blossom2 = { 248, 204, 218 },
+	-- graphismes 2 : fleurs des touffes (FlowerTuft), oiseaux d'ambiance en vol ; Lip (arete eclaircie des strates) et
+	-- Fringe (frange de vegetation / neige au bord des terrasses) sont derives des falaises de chaque ile (voir plus bas)
+	Bloom = { 252, 214, 76 },
+	Bloom2 = { 250, 246, 232 },
+	Bird = { 46, 40, 40 },
 }
 
 local function palette(overrides)
@@ -221,19 +228,30 @@ local function palette(overrides)
 end
 
 -- Sol d'une zone : Base = GameConfig.ZoneColors ; Patch = taches pixelisees (teinte patchTint), Crack = fissures.
-local function ground(zone: string, accent, light, verge, patchTint, crackTint)
+-- Graphismes 2 (camera 40 deg, plus plate : on voit ~250 studs de sol) : `g2` = teintes du degrade de sol par ile :
+--   Lane = chemin de galop / terre battue au centre du couloir, Edge = bande de bord (vers l'herbe, le sable, la neige ou la
+--   pierre des falaises), Tile / Tile2 = dalles du motif de l'ile (Slabs). Toutes restent a l'ecart des obstacles mortels
+--   (ObstacleLook.floorTones les inclut : DL* >= seuils, tests/obstaclelook.luau et tests/graphismes2.luau).
+-- La bordure (Verge) est assombrie de VergeShade : ombre douce au pied des falaises, sans piece de plus.
+Scenery.VergeShade = 0.1
+local function ground(zone: string, accent, light, verge, patchTint, crackTint, g2)
 	local base = GameConfig.ZoneColors[zone]
 	local tint = patchTint or { 112, 132, 60 }
+	g2 = g2 or {}
 	return {
 		Base = base,
 		Path = mix(base, { 255, 246, 224 }, 0.32), -- poussiere claire (traces)
 		Dark = mix(base, { 20, 18, 14 }, 0.16),
 		Light = light or mix(base, { 255, 255, 255 }, 0.14),
 		Accent = accent,
-		Verge = verge,
+		Verge = verge and mix(verge, { 24, 22, 18 }, Scenery.VergeShade),
 		Patch = mix(base, tint, 0.42),
 		Patch2 = mix(base, tint, 0.26),
 		Crack = mix(base, crackTint or { 70, 58, 44 }, 0.2),
+		Lane = mix(base, g2.Lane or { 176, 140, 96 }, 0.45),
+		Edge = mix(base, g2.Edge or verge or base, 0.3),
+		Tile = mix(base, g2.Tile or { 230, 222, 200 }, 0.5),
+		Tile2 = mix(base, g2.Tile2 or { 150, 140, 120 }, 0.5),
 	}
 end
 
@@ -242,7 +260,12 @@ end
 Scenery.Biomes = {
 	-- Savane : falaises rouge-brun et orange en strates, herbe vert clair au sommet, acacias et baobabs voxel, termitieres.
 	Savanna = {
-		Ground = ground("Savanna", { 150, 150, 70 }, nil, { 150, 168, 82 }), -- bordure herbeuse au pied des falaises
+		Ground = ground("Savanna", { 150, 150, 70 }, nil, { 150, 168, 82 }, nil, nil, {
+			Lane = { 170, 128, 80 }, -- terre battue rousse
+			Edge = { 150, 168, 82 }, -- herbe vers les falaises
+			Tile = { 164, 120, 78 }, -- plaques de boue sechee
+			Tile2 = { 214, 200, 150 },
+		}), -- bordure herbeuse au pied des falaises
 		Palette = palette({
 			Leaf = { 150, 200, 86 }, -- vert tendre des houppiers voxel
 			Leaf2 = { 126, 178, 72 },
@@ -256,13 +279,13 @@ Scenery.Biomes = {
 			Far = { 170, 112, 80 },
 			Far2 = { 192, 136, 96 },
 			Cap = { 160, 206, 100 },
-			Wall1 = { 178, 94, 64 },
-			Wall2 = { 200, 116, 76 },
-			Wall3 = { 160, 82, 56 },
+			Wall1 = { 182, 96, 64 }, -- graphismes 2 : strates plus contrastees (avant 178,94,64 / 200,116,76 / 160,82,56)
+			Wall2 = { 214, 134, 86 },
+			Wall3 = { 154, 76, 52 },
 			WallTop = { 160, 206, 100 },
 			Pebble = { 180, 172, 128 }, -- retours3 : caillou de DECOR discret (proche du sol, neutre) ; les rochers mortels sont ardoise
 		}),
-		Plane1 = { { "Pebble", 5 }, { "Tuft", 3 }, { "GrassTuft", 3 } },
+		Plane1 = { { "Pebble", 4 }, { "Tuft", 3 }, { "GrassTuft", 3 }, { "FlowerTuft", 2 } },
 		Plane2 = {
 			{ "AcaciaA", 3 },
 			{ "AcaciaB", 3 },
@@ -308,6 +331,7 @@ Scenery.Biomes = {
 			-- Art V3 (decor Blender, lot decor) : modeles approuves, repli procedural conserve
 			Baobab = "baobab",
 			GrassTuft = "grass_tuft",
+			FlowerTuft = "flower_tuft", -- graphismes 2
 			TermiteSmall = "termite_small",
 			TermiteTall = "termite_tall",
 			Bush = "bush",
@@ -315,7 +339,12 @@ Scenery.Biomes = {
 	},
 	-- Jungle : parois vertes et vegetales, lianes, arbres denses.
 	Jungle = {
-		Ground = ground("Jungle", { 36, 84, 46 }, { 78, 138, 70 }, { 44, 96, 48 }, { 40, 90, 40 }),
+		Ground = ground("Jungle", { 36, 84, 46 }, { 78, 138, 70 }, { 44, 96, 48 }, { 40, 90, 40 }, nil, {
+			Lane = { 120, 98, 62 }, -- boue tassee
+			Edge = { 44, 96, 48 },
+			Tile = { 92, 118, 96 }, -- pierres moussues
+			Tile2 = { 150, 150, 104 },
+		}),
 		Palette = palette({
 			Leaf = { 60, 132, 62 },
 			Leaf2 = { 84, 156, 74 },
@@ -328,14 +357,14 @@ Scenery.Biomes = {
 			Far = { 66, 110, 96 },
 			Far2 = { 84, 128, 106 },
 			Cap = { 98, 152, 112 },
-			Wall1 = { 92, 118, 66 },
-			Wall2 = { 112, 140, 78 },
-			Wall3 = { 76, 100, 58 },
+			Wall1 = { 92, 118, 66 }, -- graphismes 2 (avant Wall2 112,140,78 / Wall3 76,100,58)
+			Wall2 = { 120, 150, 82 },
+			Wall3 = { 70, 94, 54 },
 			WallTop = { 86, 152, 72 },
 			Vine = { 44, 96, 44 },
 			Pebble = { 100, 122, 88 }, -- retours3 : caillou moussu discret
 		}),
-		Plane1 = { { "Tuft", 4 }, { "Fern", 3 }, { "Pebble", 2 }, { "GrassTuft", 3 } },
+		Plane1 = { { "Tuft", 4 }, { "Fern", 3 }, { "Pebble", 2 }, { "GrassTuft", 3 }, { "FlowerTuft", 1 } },
 		Plane2 = {
 			{ "JungleTree", 4 },
 			{ "JungleTreeTall", 3 },
@@ -355,6 +384,7 @@ Scenery.Biomes = {
 			JungleTreeTall = "palm",
 			Bush = "bush",
 			GrassTuft = "grass_tuft", -- v95 : herbes approuvees (les cailloux restent proceduraux : teinte de la jungle)
+			FlowerTuft = "flower_tuft", -- graphismes 2
 		},
 	},
 	-- Montagnes glacees : roche grise bleutee en strates, neige au sommet, epiceas, pics de glace.
@@ -365,7 +395,13 @@ Scenery.Biomes = {
 			{ 214, 228, 238 },
 			{ 150, 166, 178 },
 			{ 236, 244, 252 },
-			{ 90, 104, 122 }
+			{ 90, 104, 122 },
+			{
+				Lane = { 232, 238, 246 }, -- neige tassee
+				Edge = { 150, 166, 178 }, -- pierre au pied
+				Tile = { 214, 232, 246 }, -- plaques de glace
+				Tile2 = { 150, 170, 192 },
+			}
 		),
 		Palette = palette({
 			Leaf = { 58, 98, 82 }, -- epicea
@@ -381,9 +417,9 @@ Scenery.Biomes = {
 			Hill = { 120, 134, 140 },
 			Far = { 118, 130, 150 },
 			Far2 = { 150, 162, 182 },
-			Wall1 = { 124, 136, 154 },
-			Wall2 = { 146, 158, 176 },
-			Wall3 = { 108, 120, 140 },
+			Wall1 = { 120, 132, 152 }, -- graphismes 2 (avant 124,136,154 / 146,158,176 / 108,120,140)
+			Wall2 = { 152, 166, 186 },
+			Wall3 = { 100, 112, 134 },
 			WallTop = { 238, 244, 252 },
 			Pebble = { 150, 166, 182 }, -- retours3 : caillou de decor discret (les eboulis mortels sont brun sombre)
 		}),
@@ -398,12 +434,26 @@ Scenery.Biomes = {
 			-- camp reste au sommet, avec une voie de wagonnet
 			{ "Lantern", 1 },
 		},
-		Plane3 = { { "Pine", 3 }, { "RockBig", 1 }, { "GroundTile", 2 }, { "Campfire", 1 }, { "Rails", 1 } },
+		Plane3 = {
+			{ "Pine", 3 },
+			{ "RockBig", 1 },
+			{ "GroundTile", 2 },
+			{ "Campfire", 1 },
+			{ "Rails", 1 },
+			{ "BackRock", 2 }, -- graphismes 2 : rochers de fond enneiges (silhouettes plus hautes)
+			{ "IceSpike", 1 },
+		},
 		Dense = 1,
 		TopMaterial = "Snow",
 		PropAssets = { Minecart = "minecart", Campfire = "campfire", Lantern = "lantern", Rails = "rails" },
 		Tile = "ice",
-		Assets = { RockBig = "rock_a", RockSmall = "rock_b", Pine = "pine_snow" },
+		Assets = {
+			RockBig = "rock_a",
+			RockSmall = "rock_b",
+			Pine = "pine_snow",
+			IceSpike = "ice_crystal", -- graphismes 2
+			BackRock = "rock_snow",
+		},
 	},
 	-- Terrains polaires : banquise blanche et bleu clair, congeres, pics de glace.
 	Polar = {
@@ -413,7 +463,13 @@ Scenery.Biomes = {
 			{ 248, 252, 255 },
 			{ 218, 232, 246 },
 			{ 246, 250, 255 },
-			{ 120, 160, 200 }
+			{ 120, 160, 200 },
+			{
+				Lane = { 252, 253, 255 }, -- piste de neige damee
+				Edge = { 218, 232, 246 },
+				Tile = { 228, 242, 255 }, -- plaques de banquise
+				Tile2 = { 176, 206, 236 },
+			}
 		),
 		Palette = palette({
 			Leaf = { 80, 120, 104 },
@@ -429,9 +485,9 @@ Scenery.Biomes = {
 			Hill = { 230, 240, 250 },
 			Far = { 186, 204, 226 },
 			Far2 = { 212, 226, 242 },
-			Wall1 = { 202, 222, 240 },
-			Wall2 = { 226, 238, 250 },
-			Wall3 = { 182, 206, 230 },
+			Wall1 = { 196, 218, 238 }, -- graphismes 2 (avant 202,222,240 / 226,238,250 / 182,206,230)
+			Wall2 = { 228, 240, 252 },
+			Wall3 = { 170, 198, 226 },
 			WallTop = { 250, 252, 255 },
 			Pebble = { 168, 194, 220 },
 		}),
@@ -447,17 +503,22 @@ Scenery.Biomes = {
 			{ "Lantern", 1 },
 			{ "Crate", 1 },
 		},
-		Plane3 = { { "Snowdrift", 3 }, { "IceSpike", 2 }, { "GroundTile", 2 } },
+		Plane3 = { { "Snowdrift", 3 }, { "IceSpike", 2 }, { "GroundTile", 2 }, { "BackRock", 1 } },
 		Dense = 1,
 		WallMaterial = "Glacier",
 		TopMaterial = "Snow",
 		PropAssets = { Campfire = "campfire", Flag = "flag", Lantern = "lantern", Crate = "crate" },
 		Tile = "ice",
-		Assets = { Pine = "pine_snow" },
+		Assets = { Pine = "pine_snow", IceSpike = "ice_crystal", BackRock = "rock_snow" }, -- graphismes 2 : cristaux, rochers
 	},
 	-- Antique, Olympe : marbre beige en strates, colonnes et portiques, oliviers.
 	Olympus = {
-		Ground = ground("Olympus", { 196, 176, 132 }, { 240, 232, 214 }, { 186, 170, 124 }, { 150, 160, 96 }),
+		Ground = ground("Olympus", { 196, 176, 132 }, { 240, 232, 214 }, { 186, 170, 124 }, { 150, 160, 96 }, nil, {
+			Lane = { 192, 164, 120 }, -- voie poudreuse
+			Edge = { 186, 170, 124 },
+			Tile = { 242, 236, 222 }, -- dalles de marbre
+			Tile2 = { 200, 186, 154 },
+		}),
 		Palette = palette({
 			Leaf = { 132, 156, 84 }, -- olivier
 			Leaf2 = { 156, 176, 100 },
@@ -472,15 +533,16 @@ Scenery.Biomes = {
 			Hill = { 168, 160, 104 },
 			Far = { 168, 158, 136 },
 			Far2 = { 196, 186, 164 },
-			Wall1 = { 224, 212, 184 },
-			Wall2 = { 238, 230, 210 },
-			Wall3 = { 206, 192, 162 },
+			Wall1 = { 222, 208, 178 }, -- graphismes 2 (avant 224,212,184 / 238,230,210 / 206,192,162)
+			Wall2 = { 242, 234, 214 },
+			Wall3 = { 198, 182, 150 },
 			WallTop = { 158, 178, 104 },
 			Pebble = { 204, 188, 152 },
 		}),
-		Plane1 = { { "Pebble", 4 }, { "Tuft", 3 }, { "GrassTuft", 1 } },
+		Plane1 = { { "Pebble", 4 }, { "Tuft", 3 }, { "GrassTuft", 1 }, { "FlowerTuft", 2 } },
 		Plane2 = {
 			{ "Pillar", 4 },
+			{ "BrokenColumn", 2 }, -- graphismes 2 : colonnes brisees
 			{ "AcaciaSmall", 3 },
 			{ "Arch", 2 },
 			{ "RockBig", 1 },
@@ -488,15 +550,34 @@ Scenery.Biomes = {
 			{ "Bush", 2 }, -- v95 : maquis (modele bush) et cypres (modele pine)
 			{ "Pine", 1 },
 		},
-		Plane3 = { { "Pillar", 2 }, { "AcaciaSmall", 3 }, { "GroundTile", 2 }, { "Bush", 2 } },
+		Plane3 = {
+			{ "Pillar", 2 },
+			{ "AcaciaSmall", 3 },
+			{ "GroundTile", 2 },
+			{ "Bush", 2 },
+			{ "BrokenColumn", 1 },
+			{ "BackRock", 1 },
+		},
 		Dense = 1,
 		PropAssets = { Barrels = "barrels" },
 		Tile = "grass",
-		Assets = { GrassTuft = "grass_tuft", Bush = "bush", Pine = "pine" },
+		Assets = {
+			GrassTuft = "grass_tuft",
+			Bush = "bush",
+			Pine = "pine",
+			FlowerTuft = "flower_tuft", -- graphismes 2
+			BrokenColumn = "column_broken",
+			BackRock = "rock_back",
+		},
 	},
 	-- Antique, Grande Muraille : pierre claire en strates (gradins de la muraille), herbe jade, bambous et pins.
 	GreatWall = {
-		Ground = ground("GreatWall", { 110, 140, 96 }, { 196, 192, 176 }, { 104, 136, 88 }, { 80, 130, 76 }),
+		Ground = ground("GreatWall", { 110, 140, 96 }, { 196, 192, 176 }, { 104, 136, 88 }, { 80, 130, 76 }, nil, {
+			Lane = { 172, 150, 108 }, -- route de terre
+			Edge = { 104, 136, 88 }, -- herbe jade
+			Tile = { 176, 170, 152 }, -- pavage
+			Tile2 = { 126, 122, 108 },
+		}),
 		Palette = palette({
 			Leaf = { 80, 138, 88 }, -- jade
 			Leaf2 = { 112, 162, 100 },
@@ -509,13 +590,13 @@ Scenery.Biomes = {
 			Hill = { 92, 136, 84 },
 			Far = { 106, 128, 116 },
 			Far2 = { 132, 154, 136 },
-			Wall1 = { 172, 166, 150 },
-			Wall2 = { 194, 188, 172 },
-			Wall3 = { 152, 146, 132 },
+			Wall1 = { 170, 164, 148 }, -- graphismes 2 (avant 172,166,150 / 194,188,172 / 152,146,132)
+			Wall2 = { 198, 192, 176 },
+			Wall3 = { 142, 136, 122 },
 			WallTop = { 108, 160, 98 },
 			Pebble = { 132, 128, 118 },
 		}),
-		Plane1 = { { "Tuft", 3 }, { "GrassTuft", 3 }, { "Pebble", 2 } },
+		Plane1 = { { "Tuft", 3 }, { "GrassTuft", 3 }, { "Pebble", 2 }, { "FlowerTuft", 2 } },
 		Plane2 = {
 			{ "JungleTreeTall", 3 },
 			{ "Pine", 3 },
@@ -525,7 +606,14 @@ Scenery.Biomes = {
 			{ "Flag", 1 },
 			{ "Lantern", 1 },
 		},
-		Plane3 = { { "Mesa", 2 }, { "Pine", 3 }, { "Cherry", 1 }, { "GroundTile", 1 }, { "Bush", 1 } },
+		Plane3 = {
+			{ "Mesa", 2 },
+			{ "Pine", 3 },
+			{ "Cherry", 1 },
+			{ "GroundTile", 1 },
+			{ "Bush", 1 },
+			{ "BackRock", 2 },
+		},
 		Dense = 1,
 		PropAssets = { Flag = "flag", Lantern = "lantern" },
 		Tile = "grass",
@@ -536,6 +624,8 @@ Scenery.Biomes = {
 			Cherry = "cherry",
 			Bush = "bush",
 			GrassTuft = "grass_tuft",
+			FlowerTuft = "flower_tuft", -- graphismes 2
+			BackRock = "rock_back",
 		},
 	},
 	-- EN SOMMEIL (plus en course ; biomes gardes pour les archives et une eventuelle reprise).
@@ -631,6 +721,24 @@ Scenery.Biomes = {
 	},
 }
 
+-- Graphismes 2 : couleurs derivees des falaises de chaque ile (si la palette ne les donne pas) : Lip = arete eclaircie des
+-- strates (Wall2 vers un blanc chaud), Fringe = frange du bord des terrasses (vegetation plus sombre que l'herbe du sommet,
+-- neige plus claire sur les iles froides).
+for _, biome in pairs(Scenery.Biomes) do
+	local pal = biome.Palette
+	pal.Lip = pal.Lip or mix(pal.Wall2, { 255, 248, 232 }, 0.38)
+	if biome.TopMaterial == "Snow" then
+		pal.Fringe = pal.Fringe or mix(pal.WallTop, pal.Wall1, 0.35) -- corniche de neige ombree (bleutee)
+	else
+		pal.Fringe = pal.Fringe or mix(pal.WallTop, { 34, 62, 28 }, 0.28)
+	end
+end
+-- fleurs des touffes par ile (repli procedural ; le modele garde ses propres couleurs)
+Scenery.Biomes.Olympus.Palette.Bloom = { 250, 246, 236 }
+Scenery.Biomes.Olympus.Palette.Bloom2 = { 236, 132, 168 }
+Scenery.Biomes.GreatWall.Palette.Bloom = { 244, 150, 186 }
+Scenery.Biomes.Jungle.Palette.Bloom = { 244, 128, 70 }
+
 -- Couleur RGB d'une cle de palette (nuance `shade` autour de 1).
 function Scenery.partColor(zone: string, key: string, shade: number?)
 	local biome = Scenery.Biomes[zone] or Scenery.Biomes.Savanna
@@ -686,6 +794,16 @@ K.Fern = {
 	Parts = {
 		P("Block", { 0, 1, 0 }, { 0.3, 2, 3.4 }, { 20, 0, 0 }, "Leaf2"),
 		P("Block", { 0, 1, 0 }, { 3.4, 2, 0.3 }, { 0, 0, 20 }, "Leaf"),
+	},
+}
+-- graphismes 2 : touffe fleurie (modele Blender flower_tuft si approuve, sinon cette recette) ; detail minuscule du plan 1
+K.FlowerTuft = {
+	Asset = true,
+	Plane = 1,
+	Parts = {
+		P("Block", { 0, 0.45, 0 }, { 1.6, 0.9, 1.6 }, nil, "Leaf2"),
+		P("Block", { 0.35, 1.05, 0.25 }, { 0.5, 0.3, 0.5 }, nil, "Bloom"),
+		P("Block", { -0.4, 0.95, -0.3 }, { 0.45, 0.3, 0.45 }, nil, "Bloom2"),
 	},
 }
 
@@ -878,6 +996,8 @@ K.Pine = {
 	},
 }
 K.IceSpike = {
+	Asset = true, -- graphismes 2 : cristaux de glace Blender (ice_crystal) si le biome le mappe, sinon cette recette
+	AssetH = 6.6, -- le modele (plus trapu que la recette) est mis a 6,6 x echelle : il tient dans l'emprise reservee
 	Plane = 2,
 	Parts = {
 		P("Block", { 0, 4, 0 }, { 2.2, 8, 2.2 }, nil, "Crystal"),
@@ -891,6 +1011,29 @@ K.Mesa = {
 		P("Block", { 0, 7, 0 }, { 30, 14, 24 }, nil, "Rock"),
 		P("Block", { 0, 17, 0 }, { 24, 6, 20 }, nil, "Rock2"),
 		P("Block", { 0, 21.5, 0 }, { 18, 3, 15 }, nil, "Cap"),
+	},
+}
+-- graphismes 2 : rocher de fond en strates (sommets des falaises : silhouettes plus hautes, variete de hauteur) ; modeles
+-- rock_back (pierre et mousse) / rock_snow (granit enneige) ; la recette reserve l'emprise du modele (R >= demi-diagonale)
+K.BackRock = {
+	Asset = true,
+	Plane = 2,
+	Scale = { 0.9, 1.3 },
+	Parts = {
+		P("Block", { 0, 2.6, 0 }, { 6.6, 5.2, 6.6 }, nil, "Rock"),
+		P("Block", { 0.4, 6.8, 0.2 }, { 4.4, 3.2, 4.4 }, nil, "Rock2"),
+		P("Block", { 0.6, 9.4, 0.3 }, { 3, 2, 3 }, nil, "Cap"),
+	},
+}
+-- graphismes 2 : colonne brisee (Olympe : plaine et terrasses), modele column_broken
+K.BrokenColumn = {
+	Asset = true,
+	Plane = 2,
+	Scale = { 0.85, 1.15 },
+	Parts = {
+		P("Block", { 0, 0.45, 0 }, { 4.6, 0.9, 4.6 }, nil, "Rock2"),
+		P("Block", { 0, 4.2, 0 }, { 3, 6.6, 3 }, nil, "Rock"),
+		P("Block", { 2.6, 0.8, 1.6 }, { 1.6, 1.6, 1.6 }, nil, "Rock"),
 	},
 }
 
@@ -1119,14 +1262,48 @@ K.Trail = {
 	Aligned = true, -- toujours dans l'axe de la course
 	Scale = { 0.8, 1.3 },
 	Parts = {
-		P("Block", { -0.9, 0.0125, 0 }, { 1.1, 0.025, 16 }, nil, "Dark"),
-		P("Block", { 0.9, 0.0125, 2.5 }, { 1.1, 0.025, 13 }, nil, "Dark"),
+		-- graphismes 2 : dessus 0,05 (au-dessus du chemin de galop Lane, 0,03)
+		P("Block", { -0.9, 0.025, 0 }, { 1.1, 0.05, 16 }, nil, "Dark"),
+		P("Block", { 0.9, 0.025, 2.5 }, { 1.1, 0.05, 13 }, nil, "Dark"),
 	},
 }
 -- v95 : bordure herbeuse au pied des falaises (bloc Box plat : largeur et longueur portees par l'objet, dessus 6 cm)
 K.Verge = { Plane = 0, Flat = true, Box = true, Parts = { P("Block", { 0, 0, 0 }, { 1, 1, 1 }, nil, "Verge") } }
 Scenery.VergeWidth = 3.2
 Scenery.VergeTop = 0.06
+
+-- GRAPHISMES 2 : sol en degrade (camera 40 deg plus plate : ~250 studs de sol visibles devant) ---------------------------
+-- Chemin de galop / terre battue au centre du couloir (Lane : bande principale + debord irregulier), bande de bord vers
+-- les falaises (EdgeBand), motif de dalles de l'ile (Slabs : 2 x 2 dalles plates, joints = sol de base). Tout est plat
+-- (dessus <= FlatTop) : aucune marche dans la zone de jeu, aucune collision.
+K.Lane = { Plane = 0, Flat = true, Box = true, Parts = { P("Block", { 0, 0, 0 }, { 1, 1, 1 }, nil, "Lane") } }
+K.EdgeBand = { Plane = 0, Flat = true, Box = true, Parts = { P("Block", { 0, 0, 0 }, { 1, 1, 1 }, nil, "Edge") } }
+K.Slabs = {
+	Plane = 0,
+	Flat = true,
+	Scale = { 0.85, 1.2 },
+	Parts = {
+		P("Block", { -2, 0.035, -2 }, { 3.5, 0.07, 3.5 }, nil, "Tile"),
+		P("Block", { 2, 0.035, -2 }, { 3.5, 0.07, 3.5 }, nil, "Tile2"),
+		P("Block", { -2, 0.035, 2 }, { 3.5, 0.07, 3.5 }, nil, "Tile2"),
+		P("Block", { 2.1, 0.035, 2.2 }, { 3.3, 0.07, 3.1 }, nil, "Tile"),
+	},
+}
+Scenery.Lane = {
+	Width = 13, -- bande principale (couloirs : 48 studs ; le chemin couvre le tiers central)
+	Top = 0.03,
+	SpurWidth = 3.5, -- debord irregulier d'un cote (bord de chemin non rectiligne)
+	SpurMin = 40,
+	SpurMax = 80,
+	Drift = 1.2, -- decalage lateral maximal de la bande principale (fonction continue de la distance)
+	DriftLength = 200,
+}
+Scenery.Edge = { Width = 5, Top = 0.03 }
+-- Falaises : arete eclaircie (Lip, sur la premiere strate) et frange de terrasse (Fringe, au bord de l'herbe / la neige du
+-- sommet) : bandes posees SUR le dessus d'un bloc, au bord interieur, plus etroites que le recul de la strate suivante
+-- (Canyon.CONFIG.SetbackMin) : jamais dans un mur, jamais dans la zone de jeu.
+K.Lip = { Plane = 5, Box = true, Parts = { P("Block", { 0, 0, 0 }, { 1, 1, 1 }, nil, "Lip") } }
+Scenery.Lip = { Width = 1.3, H = 0.4, FringeWidth = 1.8, FringeH = 0.55 }
 
 -- plan 4 (v95) : lointain. Plaine basse au-dela des falaises (Box : dalles <= 190 studs, jamais « geantes » pour
 -- RenderDiag) et collines arrondies posees dessus.
@@ -1162,6 +1339,23 @@ for name, kind in pairs(K) do
 	kind.Tiny = kind.Plane == 1 and h * kind.Scale[2] <= Scenery.TinyHeight and r * kind.Scale[2] <= Scenery.TinyReach
 end
 Scenery.Kinds = K
+
+-- GRAPHISMES 2 : herbes qui bougent (PC seulement : DeviceProfile.QUALITY[q].GrassSway). Inclinaison douce autour du pied,
+-- angle borne par Sway.Max (radians), frequence lente, phase propre a chaque touffe (position) : aucune regle de jeu,
+-- aucune collision ; au plus Sway.Limit touffes animees, mises a jour a Sway.Hz.
+Scenery.Sway = { Max = 0.09, Freq = 0.55, Limit = 40, Hz = 15, Reach = 160 }
+for _, name in ipairs({ "Tuft", "GrassTuft", "Fern", "FlowerTuft" }) do
+	K[name].Sway = true
+end
+function Scenery.swayAngles(t: number, x: number, z: number): (number, number)
+	local S = Scenery.Sway
+	local phase = (x * 0.37 + z * 0.11) % (2 * math.pi)
+	local gust = 0.65 + 0.35 * math.sin(t * 0.23 + z * 0.013)
+	local w = 2 * math.pi * S.Freq
+	local ax = S.Max * gust * math.sin(t * w + phase)
+	local az = S.Max * 0.45 * gust * math.sin(t * w * 0.7 + phase * 1.3)
+	return ax, az
+end
 
 -- Accents (props du lot art3, tuiles, termitieres et cerisiers isoles) : au plus MaxAccents par segment, plaine et sommet
 -- confondus (v95 : la plaine plus dense reste sobre ; au-dela, on retire un type de vegetation / roche).
@@ -1286,12 +1480,13 @@ function Scenery.ringSize(): number
 	return Scenery.Behind + Scenery.Ahead + 1
 end
 
--- Horizon = anneau de montagnes + lointain v95 (dalles de plaine lointaine des deux cotes, collines).
+Scenery.BirdParts = 2 -- deux ailes par oiseau d'ambiance (Scenery.birdPose)
+-- Horizon = anneau de montagnes + lointain v95 (dalles de plaine lointaine des deux cotes, collines) + oiseaux en vol.
 local function horizonCost(quality: string)
 	local b = Scenery.Budgets[quality]
 	local kind = K[b.HorizonKind]
-	local farParts = 2 * (b.FarTiles or 0) + (b.Hills or 0) * #K.Hill.Parts
-	local farTris = 2 * (b.FarTiles or 0) * 12 + (b.Hills or 0) * K.Hill.Tris
+	local farParts = 2 * (b.FarTiles or 0) + (b.Hills or 0) * #K.Hill.Parts + (b.Birds or 0) * Scenery.BirdParts
+	local farTris = 2 * (b.FarTiles or 0) * 12 + (b.Hills or 0) * K.Hill.Tris + (b.Birds or 0) * Scenery.BirdParts * 12
 	return b.Horizon * #kind.Parts + farParts, b.Horizon * kind.Tris + farTris
 end
 
@@ -1351,16 +1546,25 @@ end
 -- Densites par qualite : Plain = objets du plan 2 par cote, Tiny = details du plan 1 (toute la plaine), Top = objets
 -- du plan 3 par cote, Patches / Cracks = dalles de sol, Vines = chance d'une liane par tranche de paroi (si le biome en a).
 -- v95 : Trails = traces de galop par segment ; Verge = bordure herbeuse au pied de chaque tranche de falaise.
+-- Graphismes 2 : Lanes = bandes du chemin de galop (1 = bande principale, 2 = + debord irregulier), Edges = bandes de bord
+-- vers les falaises, Lips / Fringes = chance d'une arete eclaircie (premiere strate) / d'une frange de terrasse par tranche
+-- de falaise, Slabs = motifs de dalles de l'ile par segment. PC : taches 4 -> 3 et details 8-12 -> 6-10 pour faire place
+-- (budget 600 inchange) ; mobile : chemin principal seulement (budget 180 inchange).
 local DENSITY = {
 	High = {
 		Plain = { 3, 4 },
-		Tiny = { 8, 12 },
+		Tiny = { 6, 10 },
 		Top = { 1, 2 },
-		Patches = 4,
+		Patches = 3,
 		Cracks = 2,
 		Vines = 0.5,
 		Trails = 2,
 		Verge = true,
+		Lanes = 2,
+		Edges = true,
+		Lips = 0.35,
+		Fringes = 0.3,
+		Slabs = 1,
 	},
 	Low = {
 		Plain = { 1, 2 },
@@ -1371,6 +1575,11 @@ local DENSITY = {
 		Vines = 0,
 		Trails = 0,
 		Verge = true,
+		Lanes = 1,
+		Edges = false,
+		Lips = 0,
+		Fringes = 0,
+		Slabs = 0,
 	},
 }
 Scenery.Density = DENSITY
@@ -1403,6 +1612,14 @@ end
 -- Bord interieur des falaises vu depuis le centre, sur l'emprise [d0, d1] : (gauche, droite) en |x|.
 local function plainBounds(blocks, d0, d1)
 	return Canyon.innerOver(blocks, -1, d0, d1), Canyon.innerOver(blocks, 1, d0, d1)
+end
+
+-- Decalage lateral du chemin de galop a la distance dist (fonction continue, |x| <= Lane.Drift) : le chemin n'est jamais
+-- une regle droite, et deux segments voisins se raccordent a moins de Drift * L / DriftLength studs pres.
+function Scenery.laneX(seed: number, dist: number): number
+	local LN = Scenery.Lane
+	local phase = ((math.floor(math.abs(seed)) % 997) / 997) * 2 * math.pi
+	return LN.Drift * math.sin(dist / LN.DriftLength + phase)
 end
 
 -- Plan d'un segment : liste d'objets { Kind, Plane, Zone, Side, X, Z, Y, Rot, Scale, Shade, Rx, Rz, ... }.
@@ -1510,6 +1727,118 @@ function Scenery.segmentPlan(seed: number, index: number, cfg, opts)
 					Rz = 0.7,
 					Color = "Vine",
 				})
+			end
+		end
+	end
+
+	-- 5 bis (graphismes 2). aretes eclaircies des strates et franges des terrasses (graine propre : le reste du plan ne change
+	-- pas) ; bande posee SUR le dessus du bloc, au bord interieur, plus etroite que le recul de la strate suivante.
+	local lips = {}
+	do
+		local rng = newRng(seed, index, 4)
+		local LP = Scenery.Lip
+		for _, b in ipairs(blocks) do
+			if b.Side ~= 0 then
+				local roll = rng:NextNumber()
+				local isTop = b.Tier == "Top"
+				local want = (b.Tier == 1 and roll < (dens.Lips or 0)) or (isTop and roll < (dens.Fringes or 0))
+				if want then
+					local w = isTop and LP.FringeWidth or LP.Width
+					local h = isTop and LP.FringeH or LP.H
+					local d = b.D1 - b.D0
+					table.insert(lips, {
+						Kind = "Lip",
+						Plane = 5,
+						Zone = ownZone,
+						Side = b.Side,
+						X = b.Side * (b.Inner + w / 2),
+						Z = -(b.D0 + b.D1) / 2,
+						Y = b.Top,
+						Rot = 0,
+						Scale = 1,
+						Shade = 0.97 + 0.06 * rng:NextNumber(),
+						W = w,
+						H = h,
+						D = d,
+						Top = b.Top + h,
+						Inner = b.Inner,
+						Rx = w / 2,
+						Rz = d / 2,
+						Color = isTop and "Fringe" or "Lip",
+					})
+				end
+			end
+		end
+	end
+
+	-- 0 bis (graphismes 2). chemin de galop au centre du couloir et bandes de bord vers les falaises (plats, graine propre)
+	local lanes, edges = {}, {}
+	do
+		local d0, d1 = start, start + L
+		if closeAt then
+			d1 = math.min(d1, closeAt)
+		end
+		if d1 - d0 > 1 and (dens.Lanes or 0) > 0 then
+			local LN = Scenery.Lane
+			local rng = newRng(seed, index, 43)
+			local mid = (d0 + d1) / 2
+			local x = Scenery.laneX(seed, mid)
+			local function band(bx, bz, w, d)
+				table.insert(lanes, {
+					Kind = "Lane",
+					Plane = 0,
+					Zone = ownZone,
+					Side = 0,
+					X = bx,
+					Z = -bz,
+					Y = 0,
+					Rot = 0,
+					Scale = 1,
+					Shade = 1,
+					W = w,
+					H = LN.Top,
+					D = d,
+					Top = LN.Top,
+					Rx = w / 2,
+					Rz = d / 2,
+					Color = "Lane",
+				})
+			end
+			band(x, mid, LN.Width, d1 - d0)
+			if dens.Lanes >= 2 then
+				local len = math.min(LN.SpurMin + rng:NextNumber() * (LN.SpurMax - LN.SpurMin), d1 - d0)
+				local s0 = d0 + rng:NextNumber() * (d1 - d0 - len)
+				local sd = rng:NextNumber() < 0.5 and -1 or 1
+				-- meme teinte et meme hauteur que la bande principale (chevauchement de 0,5 : aucun scintillement visible)
+				band(x + sd * (LN.Width / 2 + LN.SpurWidth / 2 - 0.5), s0 + len / 2, LN.SpurWidth, len)
+			end
+		end
+		if d1 - d0 > 1 and dens.Edges then
+			local E = Scenery.Edge
+			for _, side in ipairs({ -1, 1 }) do
+				local inner = Canyon.innerOver(blocks, side, d0, d1)
+				local outer = inner - Scenery.VergeWidth - 0.04
+				if inner < math.huge and outer - E.Width >= Scenery.Lane.Width / 2 + Scenery.Lane.SpurWidth + 2 then
+					table.insert(edges, {
+						Kind = "EdgeBand",
+						Plane = 0,
+						Zone = ownZone,
+						Side = side,
+						X = side * (outer - E.Width / 2),
+						Z = -(d0 + d1) / 2,
+						Y = 0,
+						Rot = 0,
+						Scale = 1,
+						Shade = 1,
+						W = E.Width,
+						H = E.Top,
+						D = d1 - d0,
+						Top = E.Top,
+						Rx = E.Width / 2,
+						Rz = (d1 - d0) / 2,
+						Color = "Edge",
+					})
+				end
 			end
 		end
 	end
@@ -1665,12 +1994,25 @@ function Scenery.segmentPlan(seed: number, index: number, cfg, opts)
 		local trng = newRng(seed, index, 41) -- graine propre : les autres dalles restent celles d'avant v95
 		for _ = 1, dens.Trails or 0 do
 			placeFloor(trails, "Trail", trng, 0, trng:NextNumber())
+			-- graphismes 2 : les traces de galop suivent le chemin de terre battue (ornieres), a +-4 studs de son axe
+			local tr = trails[#trails]
+			if tr and not tr.OnLane then
+				tr.OnLane = true
+				tr.X = Scenery.laneX(seed, -tr.Z) + (trng:NextNumber() * 2 - 1) * 4
+			end
 		end
 		local n = rng:NextInteger(dens.Tiny[1], dens.Tiny[2])
 		for _ = 1, n do
 			local roll = rng:NextNumber()
 			local zone = blendedZone(index, rng:NextNumber() * L, zones, c, roll)
 			placeFloor(tiny, pickWeighted(Scenery.Biomes[zone].Plane1, rng), rng, 1, roll)
+		end
+	end
+	local slabs = {}
+	do
+		local srng = newRng(seed, index, 42) -- graphismes 2 : motif de dalles de l'ile (graine propre)
+		for _ = 1, dens.Slabs or 0 do
+			placeFloor(slabs, "Slabs", srng, 0, srng:NextNumber())
 		end
 	end
 
@@ -1691,13 +2033,17 @@ function Scenery.segmentPlan(seed: number, index: number, cfg, opts)
 	end
 	try(walls)
 	try(tops)
+	try(lanes) -- graphismes 2 : le chemin de galop passe avant le reste du sol (toujours pose, mobile compris)
 	try(plain)
 	try(verges)
+	try(edges)
 	try(patches)
 	try(cracks)
 	try(summit)
-	try(tiny)
+	try(lips)
 	try(trails)
+	try(slabs)
+	try(tiny)
 	try(vines)
 	return items
 end
@@ -1725,6 +2071,48 @@ end
 
 function Scenery.horizonCost(quality: string)
 	return horizonCost(quality)
+end
+
+-- OISEAUX D'AMBIANCE EN VOL (graphismes 2) ------------------------------------------------------------------------------
+-- Quelques oiseaux planent en cercles lents devant le cavalier et l'accompagnent (repere relatif au cavalier : ils suivent
+-- sa course, comme des rapaces qui planent au-dessus du troupeau). Toujours AU-DESSUS des falaises (Alt >= sommet le plus
+-- haut + marge) : jamais dans un mur ni dans la zone de jeu ; aucune collision ; PC seulement (Budgets.Low.Birds = 0).
+-- Pose : { X, Y, Z } relatifs au cavalier (Y au-dessus du sol), Yaw (rad, cap de vol), Flap (rad, angle des ailes).
+Scenery.Birds = {
+	AltMin = 44,
+	AltVar = 14,
+	AheadMin = 70, -- centre du cercle devant le cavalier (-Z), dans le champ de la camera (~250 studs devant)
+	AheadVar = 120,
+	SideMax = 60, -- |x| du centre du cercle (au-dessus de la plaine ou des falaises)
+	Radius = { 14, 26 },
+	Speed = 0.22, -- rad/s sur le cercle
+	FlapMax = 0.55,
+	Span = 2.4, -- longueur d'une aile (studs)
+	Chord = 1.0,
+	Thick = 0.18,
+}
+local function birdHash(seed: number, i: number, k: number): number
+	local v = math.sin((seed % 9973) * 0.731 + i * 12.9898 + k * 78.233) * 43758.5453
+	return v - math.floor(v)
+end
+function Scenery.birdPose(seed: number, i: number, t: number)
+	local B = Scenery.Birds
+	local r = B.Radius[1] + birdHash(seed, i, 1) * (B.Radius[2] - B.Radius[1])
+	local cx = (birdHash(seed, i, 2) * 2 - 1) * B.SideMax
+	local cz = -(B.AheadMin + birdHash(seed, i, 3) * B.AheadVar)
+	local dir = birdHash(seed, i, 4) < 0.5 and -1 or 1
+	local a = birdHash(seed, i, 5) * 2 * math.pi + dir * B.Speed * t
+	local alt = B.AltMin + birdHash(seed, i, 6) * B.AltVar + 2 * math.sin(t * 0.4 + i)
+	-- battements par salves (planer la plupart du temps) : |Flap| <= FlapMax
+	local burst = math.max(0, math.sin(t * 0.5 + i * 1.7))
+	local flap = B.FlapMax * (0.15 + 0.85 * burst) * math.sin(t * 7 + i)
+	return {
+		X = cx + math.cos(a) * r,
+		Y = alt,
+		Z = cz + math.sin(a) * r,
+		Yaw = dir == 1 and (math.pi - a) or -a, -- cap = tangente au cercle (avant du modele : -Z)
+		Flap = flap,
+	}
 end
 
 -- LOINTAIN (v95) ------------------------------------------------------------------------------------------------------------

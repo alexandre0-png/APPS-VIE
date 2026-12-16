@@ -537,4 +537,13 @@ Assets.AnimalHeight = {
 	Flamingo = 5.0,
 }
 
+-- Graphismes 2 (passe graphique des courses) : 5 petits decors de course Blender (blender/v5_graphismes2.py, ids « Approved »
+-- dans art/out/graphismes2/ids_graphismes2.json) branches par AFFECTATION de cles (Assets.Decor n'est pas redeclare) ;
+-- copies dans WildRushDecor par le serveur comme les autres cles Decor ; repli procedural dans Scenery.Kinds.
+Assets.Decor.flower_tuft = 87815394984489 -- decor_flower_tuft (FlowerTuft)
+Assets.Decor.rock_back = 78792109949817 -- decor_rock_back (BackRock : pierre et mousse)
+Assets.Decor.rock_snow = 126170200616434 -- decor_rock_snow (BackRock : granit enneige)
+Assets.Decor.ice_crystal = 71716025553759 -- decor_ice_crystal (IceSpike)
+Assets.Decor.column_broken = 130269783763726 -- decor_column_broken (BrokenColumn)
+
 return Assets

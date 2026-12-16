@@ -7,6 +7,8 @@
 -- v95 (R10) : teinte solaire (ColorShift_Top/Bottom), exposition, SunRays discrets (PC), nuages Terrain.Clouds (PC) et
 -- FX d'ambiance de l'ile en course (IslandFx : pollen, feuilles, neige, petales) : UN emetteur de particules au-dessus du
 -- cavalier, debit plafonne (mobile : debit reduit, IslandFx.Budgets). Rien n'est replique, aucune regle de jeu.
+-- Graphismes 2 : soleil par ile (Lighting.GeographicLatitude, Sky.SunAngularSize : LightingProfiles Sun), grading modere ;
+-- au hub, latitude et taille du soleil d'origine du lieu (relevees au demarrage).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -96,6 +98,17 @@ local function snapshotHub(lighting)
 		p.OutdoorAmbient = toRgb(o)
 	end
 	number("ExposureCompensation", "Exposure")
+	local okL, lat = pcall(function()
+		return lighting.GeographicLatitude
+	end)
+	local sky = lighting:FindFirstChildOfClass("Sky")
+	local okS, size = pcall(function()
+		return sky and sky.SunAngularSize
+	end)
+	p.Sun = {
+		Latitude = (okL and type(lat) == "number") and lat or p.Sun.Latitude,
+		Size = (okS and type(size) == "number") and size or p.Sun.Size,
+	}
 	for prop, key in pairs({ ColorShift_Top = "ColorShiftTop", ColorShift_Bottom = "ColorShiftBottom" }) do
 		local ok, c = pcall(function()
 			return lighting[prop]
@@ -156,6 +169,12 @@ local function apply(p)
 	end
 	if type(p.Exposure) == "number" then
 		set(lighting, "ExposureCompensation", p.Exposure)
+	end
+	if p.Sun then
+		set(lighting, "GeographicLatitude", p.Sun.Latitude)
+		if state.Sky then
+			set(state.Sky, "SunAngularSize", p.Sun.Size)
+		end
 	end
 	local rays = state.SunRays
 	if rays and p.SunRays then
