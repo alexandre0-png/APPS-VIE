@@ -25,15 +25,44 @@ local function count(t)
 	return n
 end
 
--- Complète un état chargé depuis une sauvegarde ancienne ou altérée.
+-- Complète et assainit un état chargé depuis une sauvegarde ancienne ou altérée (entrées invalides supprimées).
 function Payout.normalize(st)
-	st.recent = type(st.recent) == "table" and st.recent or {}
-	st.seenA = type(st.seenA) == "table" and st.seenA or {}
-	st.seenC = type(st.seenC) == "table" and st.seenC or {}
+	local recent = {}
+	if type(st.recent) == "table" then
+		for _, e in st.recent do
+			if type(e) == "table" and type(e.c) == "string" and type(e.t) == "number" and e.t == e.t then
+				table.insert(recent, { c = e.c, t = e.t })
+			end
+		end
+	end
+	st.recent = recent
+	local function flags(src)
+		local out = {}
+		if type(src) == "table" then
+			for k, v in src do
+				if type(k) == "string" and v == true then
+					out[k] = true
+				end
+			end
+		end
+		return out
+	end
+	st.seenA = flags(st.seenA)
+	-- Anciennes sauvegardes : les ids de match de bataille ("match:<id>") n'ont pas à être mémorisés ; on les purge
+	-- et on borne la liste pour que la prime de piste reste versable.
+	local seenC, n = {}, 0
+	for k in flags(st.seenC) do
+		if string.sub(k, 1, 6) ~= "match:" and n < MAX_SEEN_CONTENT then
+			seenC[k] = true
+			n += 1
+		end
+	end
+	st.seenC = seenC
 	return st
 end
 
 -- cfg = { Rewards, Economy } ; now = secondes Unix.
+-- req.result : finish | podium | win | pb (record personnel, descente).
 -- Retour : nil, raison  |  { amounts = { coins, tokens, xp, reputation }, reputation, firstTime, baseCoins, repeatMultiplier }
 function Payout.compute(cfg, st, req, now: number)
 	local Rewards, AF = cfg.Rewards, cfg.Economy.AntiFarm
@@ -50,7 +79,9 @@ function Payout.compute(cfg, st, req, now: number)
 	local difficulty = type(req.difficulty) == "number" and req.difficulty == req.difficulty and req.difficulty or 0
 	local factor = type(req.factor) == "number" and req.factor == req.factor and req.factor or 0
 	local result = req.result
-	if result ~= "finish" and result ~= "podium" and result ~= "win" then
+	-- « pb » (record personnel) n'existe que pour la descente ; tout résultat inconnu vaut « finish »
+	local valid = result == "finish" or result == "podium" or result == "win" or (result == "pb" and req.activity == "descent")
+	if not valid then
 		result = "finish"
 	end
 	Payout.normalize(st)
@@ -58,6 +89,8 @@ function Payout.compute(cfg, st, req, now: number)
 	-- exploration : une seule récompense par point d'intérêt
 	local oneTime = model.oneTimePerContent == true
 	local alreadySeen = st.seenC[req.content] == true
+	local trackContent = oneTime or model.firstOnContent > 0 -- ids de match (bataille) : jamais mémorisés
+	local contentFull = count(st.seenC) >= MAX_SEEN_CONTENT
 	local base = 0
 	if not (oneTime and alreadySeen) then
 		base = Rewards.payout(req.activity, difficulty, factor)
@@ -83,7 +116,7 @@ function Payout.compute(cfg, st, req, now: number)
 		if not st.seenA[req.activity] then
 			firstTime += model.firstTime
 		end
-		if not alreadySeen then
+		if not alreadySeen and not contentFull then
 			firstTime += math.floor(model.min * model.firstOnContent)
 		end
 	end
@@ -99,7 +132,7 @@ function Payout.compute(cfg, st, req, now: number)
 			table.remove(kept, 1)
 		end
 		st.seenA[req.activity] = true
-		if count(st.seenC) < MAX_SEEN_CONTENT then
+		if oneTime or (trackContent and not contentFull) then
 			st.seenC[req.content] = true
 		end
 	end
@@ -112,6 +145,38 @@ function Payout.compute(cfg, st, req, now: number)
 		baseCoins = coins,
 		repeatMultiplier = repeatMult,
 	}
+end
+
+-- Sépare le versement en grants : l'activité (soumise aux plafonds journaliers) et les premières fois (raison
+-- "first_time", hors plafonds). `amounts` = montants après multiplicateurs ; paid = résultat de compute.
+-- Retour : liste { reason, amounts, txId } sans montant nul ; vide si rien à verser.
+function Payout.splitGrants(paid, amounts, activity: string, txId: string?)
+	local main = table.clone(amounts)
+	local ft = 0
+	local base = paid.amounts.coins
+	if paid.firstTime > 0 and base > 0 and (main.coins or 0) > 0 then
+		ft = math.min(main.coins, math.floor(paid.firstTime * main.coins / base + 0.5))
+		main.coins -= ft
+	end
+	local out = {}
+	local function nonZero(t)
+		local r, any = {}, false
+		for k, v in t do
+			if v > 0 then
+				r[k] = v
+				any = true
+			end
+		end
+		return any and r or nil
+	end
+	local m = nonZero(main)
+	if m then
+		table.insert(out, { reason = activity, amounts = m, txId = txId })
+	end
+	if ft > 0 then
+		table.insert(out, { reason = "first_time", amounts = { coins = ft }, txId = if txId then string.sub(txId, 1, 61) .. ":ft" else nil })
+	end
+	return out
 end
 
 return Payout

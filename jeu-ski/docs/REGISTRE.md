@@ -34,12 +34,25 @@ Suivis par `H.known` dans `tests/qa_integration.luau` (affichés à chaque exéc
 | élevée (fonctionnelle) | Compétitions | Aucun service n'appelle `Progression.reportPlan` / `RaceRewards.plan` / `BattleRewards.plan` ; Competitions et SnowBattle non démarrés dans Main |
 | ~~moyenne~~ corrigé 5828a3d + aaf… | Glisse (+ Montagne, Compétitions) | Retour au départ refusé si siège, `InMatch`, zone `NoGlide`, hors piste ou `OnLift` (attribut serveur posé par LiftService, intégration Technique). Reste à poser : tag `NoGlide` (Montagne : village ; Compétitions : arènes) et `InMatch` (Compétitions) |
 | ~~moyenne~~ corrigé 94ec398 | Boutique | `GamePassCore.multiplier` : `appliesTo` désormais obligatoire (sinon 1) |
-| moyenne | Économie | État anti-farm écrit avant `Economy.grant` (premières fois perdues si échec, répétition comptée sur doublon) |
-| moyenne | Économie | Premières fois non exemptées du plafond dur (contrairement aux commentaires) |
-| moyenne | Économie | Contre-la-montre / slalom solo : `placeFactor` 1 contourne `SoloQualityCap` (Adapter.luau:33) |
-| faible | Économie | Maîtrise calculée sur l'XP multipliée par le passe ; jalon marqué même si le versement échoue ; entrée `recent` sans `t` fait lever Payout ; réputation `pb` jamais versée |
+| ~~moyenne~~ corrigé d520f45d | Économie | État anti-farm écrit avant `Economy.grant` (premières fois perdues si échec, répétition comptée sur doublon) |
+| ~~moyenne~~ corrigé d520f45d | Économie | Premières fois non exemptées du plafond dur (contrairement aux commentaires) |
+| ~~moyenne~~ corrigé d520f45d | Économie | Contre-la-montre / slalom solo : `placeFactor` 1 contourne `SoloQualityCap` (Adapter.luau:33) |
+| ~~faible~~ corrigé d520f45d | Économie | Maîtrise calculée sur l'XP multipliée par le passe ; jalon marqué même si le versement échoue ; entrée `recent` sans `t` fait lever Payout ; réputation `pb` jamais versée |
 | ~~faible~~ corrigé 94ec398 | Boutique | txId de remboursement : GUID unique entre serveurs |
 | ~~faible~~ corrigé 5828a3d | Glisse | Mode dégradé : closeWindow à l'arrivée |
+
+### Tour 2 (2026-12-14, sur d5ca03c2) — aucun critique
+| Sév. | Session | Défaut |
+|---|---|---|
+| élevée (latente : pas encore d'appelant) | Économie | `Progression.reportActivity` : état anti-farm non réservé de façon atomique (Multipliers peut céder la main) → deux rapports simultanés : exploration / first_time payés deux fois |
+| moyenne | Économie | `seenC` plein (400, ids de match) : firstOnContent reversé indéfiniment, hors plafond |
+| moyenne | Économie | Succès partiel des grants (`race` / `first_time`) : premières fois ou gains d'activité perdus (suivi H.known) |
+| faible | Économie | txId `:ft` tronqué à 58 car. ; jalons en attente non repris à la connexion ; `pb` accepté pour toutes les activités |
+| ~~faible~~ corrigé 73e06cd | Glisse | Échec de chargement des pistes visible au démarrage |
+
+### Tour 3 (dernier, 2026-12-14, acf65a73 + Économie c987a0ef) — aucun critique ni élevé
+Corrigés depuis le tour 2 : verrou par joueur sur `reportActivity`, prime `first_time` en attente et reprise (chargement, rapport), versement principal d'abord, `pb` limité à la descente, `seenC` sans ids de match, txId `:ft` ≤ 64, EconomyCore annule l'écriture `economy` si le solde échoue (Technique).
+Restes faibles d'Économie corrigés (c8d8e4eb) : txId de repli déterministe `ft:<activité>:<contenu>:<UserId>`, purge des ids de match dans `seenC`. Reste fonctionnel (Compétitions) : aucun appel à `reportPlan`.
 
 ## Systèmes et statuts (cadrage initial)
 Jalon Phase 1 : Jalon Phase 1 = prototype de glisse jouable (une piste, ski, snowboard, caméra, commandes PC/mobile/manette, chrono, chute) pour valider les sensations avant de construire la montagne.

@@ -25,6 +25,51 @@ local function walletOf(player: Player)
 	return deps.economy.getBalance(player) or { xp = 0, reputation = 0 }
 end
 
+-- Verse les montants en attente : jalons de maîtrise (raison "mission:", exemptée des plafonds) et primes de première
+-- fois dont le versement avait échoué (raison "first_time"). Idempotents (txId) ; une entrée n'est retirée qu'après
+-- un versement réussi, un échec est retenté au prochain appel et au chargement du profil.
+function Progression.payPendingMilestones(player: Player)
+	if not deps.playerData.isLoaded(player) then
+		return
+	end
+	local section = deps.playerData.get(player, "progression") or {}
+	for key, m in section.pendingMilestones or {} do
+		local txId = string.sub(string.format("mastery:%s:%d", key, player.UserId), 1, 64)
+		local r = deps.economy.grant(player, "mission:mastery." .. key, { coins = m.coins }, { txId = txId })
+		if r.ok then
+			deps.playerData.update(player, "progression", function(sec)
+				sec.pendingMilestones[key] = nil
+				sec.unlocks = sec.unlocks or {}
+				sec.unlocks[m.unlock] = true
+			end)
+		end
+	end
+	for key, p in section.pendingFirst or {} do
+		local r = deps.economy.grant(player, "first_time", { coins = p.coins }, { txId = p.txId })
+		if r.ok then
+			deps.playerData.update(player, "progression", function(sec)
+				sec.pendingFirst[key] = nil
+			end)
+		end
+	end
+end
+
+-- Verrou par joueur : deux rapports d'activité du même joueur ne se chevauchent jamais (les appels Boutique et
+-- Economy peuvent suspendre l'exécution). Les appels suivants attendent leur tour.
+local locks: { [Player]: boolean } = {}
+local function withLock(player: Player, fn)
+	while locks[player] and player.Parent do
+		task.wait()
+	end
+	locks[player] = true
+	local ok, res = pcall(fn)
+	locks[player] = nil
+	if not ok then
+		error(res, 0)
+	end
+	return res
+end
+
 -- Annonce niveaux, rangs et paliers de réputation ; verse les jalons de maîtrise ; alimente les missions de carrière.
 -- before = wallet avant le versement. discipline/xpGain servent à la maîtrise.
 local function finish(player: Player, discipline: string?, before, xpGain: number)
@@ -37,10 +82,10 @@ local function finish(player: Player, discipline: string?, before, xpGain: numbe
 		events.tierReached = if tierBefore ~= tierAfter then tierAfter else nil
 	end
 	if discipline and xpGain > 0 then
-		local milestones = {}
 		deps.playerData.update(player, "progression", function(section)
 			section.mastery = section.mastery or core:newRecord().mastery
 			section.rewardedMilestones = section.rewardedMilestones or {}
+			section.pendingMilestones = section.pendingMilestones or {}
 			local rec = {
 				xp = 0,
 				level = 1,
@@ -48,18 +93,12 @@ local function finish(player: Player, discipline: string?, before, xpGain: numbe
 				mastery = section.mastery,
 				rewardedMilestones = section.rewardedMilestones,
 			}
-			milestones = core:addMasteryXp(rec, discipline, xpGain).masteryMilestones
+			for _, m in core:addMasteryXp(rec, discipline, xpGain).masteryMilestones do
+				section.pendingMilestones[string.format("%s.%d", m.discipline, m.level)] = { coins = m.coins, unlock = m.unlock }
+			end
 		end)
-		-- Jalons : pièces via la raison "mission:" (exemptée des plafonds, idempotente par jalon) + déblocage cosmétique.
-		for _, m in milestones do
-			local txId = string.format("mastery:%s:%d:%d", m.discipline, m.level, player.UserId)
-			deps.economy.grant(player, string.format("mission:mastery.%s.%d", m.discipline, m.level), { coins = m.coins }, { txId = string.sub(txId, 1, 64) })
-			deps.playerData.update(player, "progression", function(section)
-				section.unlocks = section.unlocks or {}
-				section.unlocks[m.unlock] = true
-			end)
-		end
 	end
+	Progression.payPendingMilestones(player)
 	local level = ProgressionConfig.levelFromXp(after.xp or 0)
 	if deps.router and player.Parent and (#events.levelsGained > 0 or repGain > 0) then
 		deps.router.fire(Names.ProgressionChanged, player, {
@@ -86,33 +125,78 @@ end
 
 -- Récompense d'une participation mesurée côté serveur.
 -- req = { activity, difficulty, factor, result, content, durationSec, discipline?, txId? }. Retour : { ok, granted?, err? }
+-- Sous verrou par joueur. Multiplicateurs de passes résolus AVANT la lecture de l'état anti-farm ; l'état est calculé
+-- sur une copie puis enregistré seulement si le versement principal réussit. Premières fois : versement séparé
+-- « first_time », mis en attente s'il échoue.
 function Progression.reportActivity(player: Player, req)
 	if not deps.playerData.isLoaded(player) then
 		return { ok = false, err = "not_loaded" }
 	end
-	local paid, why
-	local ok = deps.playerData.update(player, "progression", function(section)
-		section.af = Payout.normalize(section.af or Payout.newState())
-		paid, why = Payout.compute(payoutCfg, section.af, req, os.time())
+	return withLock(player, function()
+		if not deps.playerData.isLoaded(player) then
+			return { ok = false, err = "not_loaded" }
+		end
+		-- Passes (Boutique) : résolus d'abord (appel pouvant suspendre), jamais par défaut ; fonction pure ensuite.
+		local resolved: { [string]: number } = {}
+		if deps.multiplier and type(req) == "table" and type(req.activity) == "string" then
+			for _, currency in Multipliers.Currencies do
+				resolved[currency] = deps.multiplier(player, currency, req.activity)
+			end
+		end
+		local section = deps.playerData.get(player, "progression") or {}
+		local state = Payout.normalize(section.af or Payout.newState()) -- copie : PlayerData.get renvoie une copie
+		local paid, why = Payout.compute(payoutCfg, state, req, os.time())
+		if not paid then
+			return { ok = false, err = why }
+		end
+		local before = walletOf(player)
+		local amounts = Multipliers.apply(paid.amounts, req.activity, deps.multiplier and function(currency)
+			return resolved[currency]
+		end)
+		local txId = if type(req.txId) == "string" then string.sub(req.txId, 1, 64) else nil
+		local grants = Payout.splitGrants(paid, amounts, req.activity, txId)
+		for _, g in grants do
+			if g.reason == "first_time" and not g.txId then
+				-- Sans txId d'appelant : identifiant déterministe (une prime par activité/contenu/joueur), donc idempotent.
+				g.txId = string.sub(string.format("ft:%s:%s:%d", req.activity, req.content, player.UserId), 1, 64)
+			end
+		end
+		if #grants == 0 then
+			return { ok = true, granted = {}, skipped = "nothing_to_grant" } -- ex. point d'exploration déjà visité
+		end
+		-- Le versement principal d'abord : s'il échoue ou s'il est déjà versé (txId rejoué), rien d'autre n'est tenté
+		-- et rien n'est enregistré. La prime de première fois n'est versée qu'après un principal réussi.
+		local granted = { coins = 0, tokens = 0, xp = 0, reputation = 0 }
+		local firstFailed = nil
+		for _, g in grants do
+			local r = deps.economy.grant(player, g.reason, g.amounts, if g.txId then { txId = g.txId } else nil)
+			if g.reason == "first_time" then
+				if not r.ok then
+					firstFailed = g
+				elseif not r.duplicate then
+					granted.coins += r.granted.coins or 0
+				end
+			elseif not r.ok then
+				return { ok = false, err = r.err }
+			elseif r.duplicate then
+				return { ok = true, granted = {}, duplicate = true }
+			else
+				for currency, n in r.granted do
+					granted[currency] = (granted[currency] or 0) + n
+				end
+			end
+		end
+		deps.playerData.update(player, "progression", function(sec)
+			sec.af = state
+			if firstFailed then
+				sec.pendingFirst = sec.pendingFirst or {}
+				sec.pendingFirst[firstFailed.txId] = { coins = firstFailed.amounts.coins, txId = firstFailed.txId }
+			end
+		end)
+		-- La maîtrise reçoit l'XP de base : jamais l'XP déjà multipliée par un passe.
+		finish(player, req.discipline, before, paid.amounts.xp)
+		return { ok = true, granted = granted, detail = paid }
 	end)
-	if not ok or not paid then
-		return { ok = false, err = why or "write_failed" }
-	end
-	local before = walletOf(player)
-	local opts = if type(req.txId) == "string" then { txId = string.sub(req.txId, 1, 64) } else nil
-	-- Passes (Boutique) : multiplicateur selon la monnaie ET le type d'activité (appliesTo), jamais par défaut.
-	local amounts = Multipliers.apply(paid.amounts, req.activity, deps.multiplier and function(currency, activity)
-		return deps.multiplier(player, currency, activity)
-	end)
-	local granted = deps.economy.grant(player, req.activity, amounts, opts)
-	if not granted.ok then
-		return { ok = false, err = granted.err }
-	end
-	if granted.duplicate then
-		return { ok = true, granted = granted.granted, duplicate = true }
-	end
-	finish(player, req.discipline, before, granted.granted.xp or 0)
-	return { ok = true, granted = granted.granted, detail = paid }
 end
 
 -- Point d'entrée des Compétitions : plan (RaceRewards/BattleRewards) + contexte serveur -> récompense + événement de mission.
@@ -173,6 +257,12 @@ end
 function Progression.init(init)
 	deps = init
 	assert(deps.playerData and deps.economy, "Progression : playerData et economy requis")
+	-- Reprise des versements restés en attente (jalons, premières fois) dès que le profil est chargé.
+	if deps.playerData.Loaded then
+		deps.playerData.Loaded:connect(function(player)
+			Progression.payPendingMilestones(player)
+		end)
+	end
 end
 
 return Progression

@@ -189,7 +189,11 @@ do
 		trackArea = Zones.newTrackArea(Config, TrackKit, Tracks.list(allowDev))
 	end)
 	if not ok then
-		warn("[Glisse] pistes non chargées pour le contrôle du retour au départ : " .. tostring(err))
+		-- Sans pistes, onTrack est toujours faux : le retour au départ serait refusé partout. Erreur visible (rouge
+		-- dans la sortie) levée dans un fil séparé : le script continue (remotes, équipement), cf. Pieges n°1.
+		local msg = "[Glisse] ERREUR : pistes non chargées, retour au départ indisponible : " .. tostring(err)
+		task.spawn(error, msg, 0)
+		Workspace:SetAttribute("GlisseTracksError", tostring(err))
 	end
 end
 local devTrackModel: Model? = nil
