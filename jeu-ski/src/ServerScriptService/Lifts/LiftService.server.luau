@@ -285,10 +285,16 @@ local function endRide(player: Player, rt: LiftRuntime, reason: string, place: V
 	end
 	local root = rootOf(player)
 	if root and place then
-		-- sortie orientée dans le sens de la montée (vers la piste) ; le client est prévenu (recalage de glisse sans faux positif)
-		root.CFrame = CFrame.lookAt(place, place + rt.dir)
-		root.AssemblyLinearVelocity = Vector3.zero
-		CorrectedEvent:FireClient(player, root.CFrame, "teleport")
+		-- Sortie orientée dans le sens de la montée (vers la piste). Contrat de contrôle du personnage (Technique) : tout déplacement
+		-- serveur passe par AntiExploit.reposition (notifie la glisse client via PositionCorrected, impose la référence, aucune infraction).
+		local exitCFrame = CFrame.lookAt(place, place + rt.dir)
+		local moved = AntiExploit and AntiExploit.reposition and AntiExploit.reposition(player, exitCFrame, if reason == "arrived" then "lift_exit" else "lift_board")
+		if not moved then
+			-- repli (AntiExploit absent : Studio isolé) : déplacement direct + signal au client
+			root.CFrame = exitCFrame
+			root.AssemblyLinearVelocity = Vector3.zero
+			CorrectedEvent:FireClient(player, root.CFrame, "teleport")
+		end
 	end
 	closeRideWindow(player.UserId)
 	EndEvent:FireClient(player, rt.lift.id, reason)
