@@ -164,8 +164,9 @@ end
 -- Chute dans le vide : une seule demande au serveur (qui l'accepte hors piste et sans délai), et la physique continue
 -- de tourner (jamais de personnage figé) ; sans réponse, la chute va jusqu'à la hauteur de destruction (réapparition).
 -- Retour : true s'il faut envoyer la demande maintenant.
-function Rules.voidRescue(f: any, now: number): boolean
-	if f.voidAsked then
+-- retryAfter : nouvel essai possible après ce délai si le premier a été refusé ou est resté sans réponse.
+function Rules.voidRescue(f: any, now: number, retryAfter: number?): boolean
+	if f.voidAsked and (retryAfter == nil or now - f.sentAt < retryAfter or (f.pending and now - f.sentAt < retryAfter)) then
 		return false
 	end
 	f.voidAsked = true

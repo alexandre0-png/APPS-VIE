@@ -377,20 +377,29 @@ end
 
 -- Retire la glisse. toWalk : rend les contrôles Roblox et l'animation (à pied) ; sinon le personnage reste sous le
 -- contrôle d'un autre système (remontée, siège), qui gère lui-même PlatformStand.
+-- Rend la marche (contrôles Roblox, animation, PlatformStand) ; sans effet de bord si elle est déjà rendue. Appelée
+-- même quand la glisse est déjà retirée (fin de remontée directement en zone piétonne, siège puis zone).
+local function restoreWalk(s: any)
+	s.humanoid.PlatformStand = false
+	local animate = s.character:FindFirstChild("Animate")
+	if animate and animate:IsA("LocalScript") then
+		animate.Enabled = true
+	end
+	playerModuleControls(true)
+end
+
 local function unmountRide(toWalk: boolean)
 	local s = session
-	if not s or not s.mounted then
+	if not s then
+		return
+	end
+	if toWalk then
+		restoreWalk(s)
+	end
+	if not s.mounted then
 		return
 	end
 	s.mounted = false
-	if toWalk then
-		s.humanoid.PlatformStand = false
-		local animate = s.character:FindFirstChild("Animate")
-		if animate and animate:IsA("LocalScript") then
-			animate.Enabled = true
-		end
-		playerModuleControls(true)
-	end
 	for _, st in { Enum.HumanoidStateType.FallingDown, Enum.HumanoidStateType.Ragdoll, Enum.HumanoidStateType.GettingUp } do
 		s.humanoid:SetStateEnabled(st, true)
 	end
@@ -424,7 +433,8 @@ local function applyRideState()
 	if shouldRide then
 		mountRide()
 	else
-		unmountRide(block == nil or Rules.blockIsWalk(block))
+		-- à pied et siège : contrôles rendus (sauter pour quitter un siège) ; remontée : LiftClient garde la main
+		unmountRide(block ~= "lift")
 		if wasRiding then
 			cancelChrono()
 			Rules.cancelRestart(restartFlow)
@@ -619,6 +629,8 @@ task.spawn(function()
 	end
 end)
 
+local evaluateContextNow: (any) -> () -- défini après le test de zone
+
 local function onCharacter(character: Model)
 	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
 	local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
@@ -672,17 +684,12 @@ local function onCharacter(character: Model)
 		end
 	end)
 	settings.riding = false -- le serveur met tout nouveau personnage à pied : applyRideState renvoie l'état voulu
+	evaluateContextNow(session) -- réapparition au village : à pied d'emblée, sans glisse furtive ni message
 	applyRideState()
 	if not settings.riding then
 		fireDiscipline()
 	end
 end
-
-player.CharacterAdded:Connect(onCharacter)
-if player.Character then
-	task.spawn(onCharacter, player.Character)
-end
-readSettings()
 
 -- Resynchronisation de la discipline (M4) : un envoi refusé par la limite de débit laisserait le serveur dans un
 -- autre état que le client (mauvais groupe de collision, mauvaise limite AntiExploit). Contrôle toutes les 2 s.
@@ -724,23 +731,35 @@ local function inNoGlide(pos: Vector3): boolean
 	return false
 end
 
--- Contexte du personnage -> suspension éventuelle. Attributs lus à chaque image (le signal de départ d'une course est
--- appliqué sans délai) ; zones NoGlide balayées toutes les zoneCheckInterval s ; sortie de zone avec hystérésis.
-local function checkContext(s: any, dt: number)
+local function contextOf(s: any): string?
 	local liftAttr = Config.tracks.liftAttr
-	s.zoneCheck -= dt
-	if s.zoneCheck <= 0 then
-		s.zoneCheck = Config.net.zoneCheckInterval
-		s.inZone = inNoGlide(s.root.Position - Vector3.new(0, s.rootOffset, 0))
-		s.zoneTick = true
-	end
-	local reason = Rules.ridingBlock({
+	return Rules.ridingBlock({
 		onLift = s.character:GetAttribute(liftAttr) == true or player:GetAttribute(liftAttr) == true,
 		seated = s.humanoid.SeatPart ~= nil,
 		raceLocked = s.character:GetAttribute("RaceLocked") == true,
 		inMatch = s.character:GetAttribute(Limits.InMatchAttribute) == true,
 		noGlide = s.inZone == true,
 	})
+end
+
+-- Contexte immédiat (nouveau personnage) : zone balayée tout de suite, suspension fixée sans hystérésis ni message.
+evaluateContextNow = function(s: any)
+	s.inZone = inNoGlide(s.root.Position - Vector3.new(0, s.rootOffset, 0))
+	s.zoneCheck = Config.net.zoneCheckInterval
+	block = contextOf(s)
+	pendingClear = 0
+end
+
+-- Contexte du personnage -> suspension éventuelle. Attributs lus à chaque image (le signal de départ d'une course est
+-- appliqué sans délai) ; zones NoGlide balayées toutes les zoneCheckInterval s ; sortie de zone avec hystérésis.
+local function checkContext(s: any, dt: number)
+	s.zoneCheck -= dt
+	if s.zoneCheck <= 0 then
+		s.zoneCheck = Config.net.zoneCheckInterval
+		s.inZone = inNoGlide(s.root.Position - Vector3.new(0, s.rootOffset, 0))
+		s.zoneTick = true
+	end
+	local reason = contextOf(s)
 	local tick = s.zoneTick
 	s.zoneTick = false
 	if reason == block then
@@ -763,6 +782,14 @@ local function checkContext(s: any, dt: number)
 	end
 	applyRideState()
 end
+
+-- Personnages : branchés APRÈS toutes les définitions (onCharacter appelle evaluateContextNow ; un personnage déjà
+-- présent est traité immédiatement)
+player.CharacterAdded:Connect(onCharacter)
+if player.Character then
+	task.spawn(onCharacter, player.Character)
+end
+readSettings()
 
 local UP = Vector3.yAxis
 local tumble = 0
@@ -798,6 +825,12 @@ RunService.PreSimulation:Connect(function(dt: number)
 		s.params.FilterDescendantsInstances = list
 		camera:setIgnore(list)
 	end
+	-- déplacement imposé par le serveur depuis la dernière image : adopté (jamais annulé par la physique locale)
+	local st = s.state
+	if s.lastWritten and Rules.externalMove(Config, (s.root.Position - s.lastWritten).Magnitude, st.speed, dt) then
+		placeAtRoot(s.root.CFrame, true)
+		st = s.state
+	end
 	-- verrou de départ (« hold ») : glisse installée mais figée sur la ligne, vitesse nulle, aucune entrée
 	if Rules.blockKind(block) == "hold" then
 		local hold = s.state
@@ -811,12 +844,6 @@ RunService.PreSimulation:Connect(function(dt: number)
 		s.lastWritten = s.root.Position
 		s.audio:update(nil, dt)
 		return
-	end
-	-- déplacement imposé par le serveur depuis la dernière image : adopté (jamais annulé par la physique locale)
-	local st = s.state
-	if s.lastWritten and Rules.externalMove(Config, (s.root.Position - s.lastWritten).Magnitude, st.speed, dt) then
-		placeAtRoot(s.root.CFrame, true)
-		st = s.state
 	end
 
 	local raw = controls:read()
@@ -838,7 +865,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 	end
 	-- chute dans le vide : une demande de secours au serveur ; la simulation continue (réapparition au pire)
 	if st.pos.Y < Workspace.FallenPartsDestroyHeight + Config.net.voidMargin then
-		if remoteRestart and Rules.voidRescue(restartFlow, os.clock()) then
+		if remoteRestart and Rules.voidRescue(restartFlow, os.clock(), Config.net.voidCooldown) then
 			remoteRestart:FireServer()
 		elseif not remoteRestart then
 			local pos, yaw = startPoint()

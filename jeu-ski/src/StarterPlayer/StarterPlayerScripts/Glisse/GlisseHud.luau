@@ -346,7 +346,8 @@ function GlisseHud:update(_dt: number, view: any)
 		self.bar.Size = UDim2.fromScale(st, 1)
 		self.bar.BackgroundColor3 = Color3.fromRGB(255 - math.floor(165 * st), 90 + math.floor(130 * st), 90)
 	else
-		self:_set(self.info, t("ui.glisse.walking.label", { key = view.walkKey }))
+		-- remontée / siège : rien à proposer (G y est sans effet)
+		self:_set(self.info, if view.canToggle == false then "" else t("ui.glisse.walking.label", { key = view.walkKey }))
 	end
 	-- actions
 	self:_set(self.bRestart, t("ui.glisse.restart.btn"))

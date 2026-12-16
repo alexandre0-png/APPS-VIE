@@ -154,7 +154,11 @@ Non testé Studio : tout le rendu (HUD, menu, carte, réglages, tutoriel), navig
 | HUD | Interface affiche chrono, vitesse et discipline : Glisse appelle `UIController.Hud.setSpeed` (chaque image), `startTimer` / `stopTimer` / `resetTimer` aux portes. Glisse garde : messages en file (priorité, fondu), stabilité, état de neige, boutons Recommencer et À pied / Chausser, boutons tactiles, aide selon le périphérique. Textes : `Config/LocaleUI`, clés `ui.glisse.*` (6 langues). |
 | Tutoriel | `UIController.notifyAction("turn" | "brake" | "jump" | "start_run" | "choose_discipline")`. |
 | Audio | `GlisseAudio` (SoundGroup `Effects`), identifiants dans `GlisseConfig.audio` ; sons manquants : `docs/SONS_GLISSE.md`. |
-| Manette | L3 ou croix bas : déchausser / rechausser. |
+| Manette | L3 : déchausser / rechausser (la croix reste à la navigation de l'interface). |
+| Pause unique | `GlisseClientRules.ridingBlock` + `blockKind` : « release » (remontée `OnLift`, siège : contrôles rendus pour un siège), « hold » (`RaceLocked` de Compétitions : glisse figée sur la ligne, vitesse nulle, relâchée sans délai), « walk » (NoGlide, InMatch). Un déplacement serveur est adopté AVANT le gel. |
+| Menu ouvert | `Ski_MenuOpen` (Interface) : pas de pause (multijoueur), commandes neutralisées et freinage doux progressif (`GlisseConfig.menuBrake`), jamais de chute ; relâché à la fermeture. Quasi-arrêt sur pente douce ; sur pente raide, ralentissement seulement. |
+| HUD officiel | `Ski_OfficialHud` : chrono, vitesse et aide du prototype masqués ; boutons et messages sous `Ski_TopRightInset`. |
+| Démarrage | `tests/glisse_client_start.luau` : vrai GlisseClient et vraies dépendances sur moteur factice (remontée, verrou, zone, refus, recalage, menu, réglages, réapparition). |
 
 ## Freestyle : score de figures (session Glisse) — logique testée sous Lune, colle Roblox NON testée en Studio
 Principe : le score est **mesuré par le serveur**. Dans une zone taguée `FreestyleZone` (CollectionService, volume = boîte de la pièce ; nom de tag `GlisseConfig.freestyle.zoneTag`), `ServerScriptService/Glisse/FreestyleService` échantillonne chaque skieur à 30 Hz (position et orientation de la HumanoidRootPart, sol par raycast serveur), `FreestyleValidator` (pur) détecte les phases en l'air, les valide et les note avec `Modules/Glisse/GlisseTricks` (pur, partagé). Le client n'envoie que l'annonce d'un grab.
