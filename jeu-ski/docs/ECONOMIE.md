@@ -67,3 +67,8 @@ Interfaces détaillées : `docs/INTERFACES.md`. Limites : missions prêtes non r
 - Sponsors : chaque sponsor a une mission d'entrée à son palier et une suite (Cime, Glacier, Aurore) ; déblocages cosmétiques uniques ; tests de cohérence.
 - Saisons et événements : tests de cohérence avec les récompenses (clés connues, points, plafonds, multiplicateur d'événement <= MaxMultiplier, saison terminable en 10 à 30 jours). Aucune valeur en Robux.
 - Tests : `tests/economy_data.test.luau` (135).
+
+## 9. Blocants de la 1re version testable (part Économie)
+- Descente libre et exploration : service `Descent` (voir INTERFACES.md), 26 tests (`tests/descent.test.luau`).
+- Prime de tutoriel : branchée sur `SetTutorialState` via `Progression.onTutorialState` ; une fois, idempotente, durée minimale de 30 s mesurée serveur (anti-validation immédiate) ; 4 tests dans `tests/qa_integration.luau`.
+- Points de saison : `Progression.seasonPoints` après chaque versement d'activité et chaque mission quotidienne/hebdomadaire ; plafond quotidien et paliers restent ceux de `Season` (Boutique), sans effet des passes.

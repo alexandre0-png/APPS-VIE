@@ -124,6 +124,17 @@ local function finish(player: Player, discipline: string?, before, xpGain: numbe
 	return events
 end
 
+-- Points de saison (Boutique) : décidés par le serveur selon l'activité, jamais multipliés par un passe.
+local function seasonPoints(player: Player, activityKey: string)
+	if deps.season and deps.season.onActivity then
+		local ok, err = pcall(deps.season.onActivity, player, activityKey)
+		if not ok then
+			warn("[Progression] points de saison : " .. tostring(err))
+		end
+	end
+end
+Progression.seasonPoints = seasonPoints
+
 -- Récompense d'une participation mesurée côté serveur.
 -- req = { activity, difficulty, factor, result, content, durationSec, discipline?, txId? }. Retour : { ok, granted?, err? }
 -- Sous verrou par joueur. Multiplicateurs de passes résolus AVANT la lecture de l'état anti-farm ; l'état est calculé
@@ -196,8 +207,67 @@ function Progression.reportActivity(player: Player, req)
 		end)
 		-- La maîtrise reçoit l'XP de base : jamais l'XP déjà multipliée par un passe.
 		finish(player, req.discipline, before, paid.amounts.xp)
+		seasonPoints(player, req.activity)
 		return { ok = true, granted = granted, detail = paid }
 	end)
+end
+
+-- Record personnel d'une descente (secondes). Retour : true si un record précédent existait et vient d'être battu.
+-- Un premier passage enregistre la référence sans compter comme record.
+function Progression.recordBest(player: Player, key: string, seconds: number): boolean
+	if type(seconds) ~= "number" or seconds ~= seconds or seconds <= 0 then
+		return false
+	end
+	local improved = false
+	deps.playerData.update(player, "progression", function(sec)
+		sec.bests = sec.bests or {}
+		local old = sec.bests[key]
+		if old == nil then
+			sec.bests[key] = seconds
+		elseif seconds < old then
+			sec.bests[key] = seconds
+			improved = true
+		end
+	end)
+	return improved
+end
+
+-- Points d'intérêt déjà découverts (copie) et marquage persistant.
+function Progression.visitedSet(player: Player): { [string]: boolean }
+	local sec = deps.playerData.get(player, "progression") or {}
+	return sec.pois or {}
+end
+
+function Progression.markVisited(player: Player, poiId: string)
+	deps.playerData.update(player, "progression", function(sec)
+		sec.pois = sec.pois or {}
+		sec.pois[poiId] = true
+	end)
+end
+
+-- État du tutoriel (« new » | « active » | « done » | « skipped ») transmis par PlayerSettings. La prime n'est versée
+-- qu'à « done », une seule fois (txId), et seulement après une durée minimale depuis « active » mesurée côté serveur.
+function Progression.onTutorialState(player: Player, status: string)
+	if not deps.playerData.isLoaded(player) then
+		return
+	end
+	if status == "active" then
+		deps.playerData.update(player, "progression", function(sec)
+			sec.tutorialStartedAt = sec.tutorialStartedAt or os.time()
+		end)
+	elseif status == "done" then
+		local sec = deps.playerData.get(player, "progression") or {}
+		local started = sec.tutorialStartedAt
+		if sec.tutorialRewarded or not started or os.time() - started < EconomyConfig.Onboarding.minSeconds then
+			return
+		end
+		local r = Progression.completeTutorial(player)
+		if r.ok then
+			deps.playerData.update(player, "progression", function(s)
+				s.tutorialRewarded = true
+			end)
+		end
+	end
 end
 
 -- Point d'entrée des Compétitions : plan (RaceRewards/BattleRewards) + contexte serveur -> récompense + événement de mission.
