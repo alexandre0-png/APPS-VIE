@@ -20,6 +20,7 @@ local Names = {
 	DataReady = "DataReady", -- (snapshot public) profil chargé
 	WalletChanged = "WalletChanged", -- (wallet, delta, reason) soldes mis à jour
 	Notify = "Notify", -- (localeKey) message système
+	DescentResult = "DescentResult", -- (résultat) fin de descente libre ou découverte de point d'intérêt : gains, record, délai, raison
 	MissionsUpdated = "MissionsUpdated", -- (vue des missions) progression ou nouvelles missions (Économie)
 	ProgressionChanged = "ProgressionChanged", -- (résumé { level, rank, reputation, levelsGained, ranksReached }) (Économie)
 	InventoryChanged = "InventoryChanged", -- (inventory, equipped) après achat/équipement (session Boutique)
@@ -75,6 +76,7 @@ local Definitions = {
 	[Names.DataReady] = { kind = "Event", direction = "s2c" },
 	[Names.WalletChanged] = { kind = "Event", direction = "s2c" },
 	[Names.Notify] = { kind = "Event", direction = "s2c" },
+	[Names.DescentResult] = { kind = "Event", direction = "s2c" },
 	[Names.MissionsUpdated] = { kind = "Event", direction = "s2c" },
 	[Names.ProgressionChanged] = { kind = "Event", direction = "s2c" },
 	[Names.ClaimMission] = {
