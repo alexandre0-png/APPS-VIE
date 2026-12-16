@@ -1,8 +1,7 @@
--- Descent (service serveur) : récompense la descente libre et l'exploration à partir de données SERVEUR uniquement
--- (position du personnage échantillonnée toutes les 0,5 s, horloge serveur, attributs posés par le serveur).
+-- Descent (service serveur) : récompense la descente libre (mesurée par la Glisse) et l'exploration (position serveur
+-- échantillonnée toutes les 0,5 s) à partir de données SERVEUR uniquement.
 -- Aucune remote : le client ne peut rien déclarer. Versements : Progression.reportActivity (anti-répétition,
 -- plafonds, premières fois, passes, saison) ; événements de mission : Missions.report.
-local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -11,19 +10,16 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Config = ReplicatedStorage.Config
 local DescentConfig = require(Config.Descent)
 local Exploration = require(Config.Exploration)
-local Limits = require(Config.Limits)
 local EconomyConfig = require(Config.Economy)
-local ProgressionConfig = require(Config.Progression)
 
-local DescentCore = require(script.DescentCore)
+local DescentRewards = require(script.DescentRewards)
 local ExplorationCore = require(script.ExplorationCore)
 
 local Descent = {}
 
 local deps: any = {}
-local core
 local geo
-local tracksById: { [string]: any } = {}
+local explorer
 local visitedCache: { [Player]: { [string]: boolean } } = {}
 local acc = 0
 
@@ -32,49 +28,33 @@ local function rootOf(player: Player)
 	return char and char:FindFirstChild("HumanoidRootPart")
 end
 
--- Le joueur glisse-t-il vraiment (attribut posé par le serveur Glisse), hors remontée, match et zone NoGlide ?
-local function allowed(player: Player): (boolean, string?)
-	local char = player.Character
-	if not char then
-		return false, nil
+-- Descente libre : mesurée par la session Glisse (DescentService + DescentValidator, position serveur à 10 Hz).
+-- Ce service consomme DescentApi.descentFinished (mesure seule) et verse : record personnel, Progression.reportActivity
+-- (anti-répétition, plafonds, premières fois, passes, saison) puis événement de mission.
+local function onDescent(player: Player, summary, req)
+	if not req then
+		return
 	end
-	local discipline = char:GetAttribute(Limits.Movement.GlideAttribute)
-	if discipline == nil or discipline == "none" then
-		return false, nil
-	end
-	if char:GetAttribute("OnLift") or char:GetAttribute(Limits.InMatchAttribute) then
-		return false, nil
-	end
-	if CollectionService:HasTag(char, Limits.NoGlideTag) then
-		return false, nil
-	end
-	return true, tostring(discipline)
-end
-
-local function onDescent(player: Player, ev, discipline: string?)
-	local track = tracksById[ev.trackId]
+	local Tracks = require(Config.Tracks)
+	local track = Tracks.get(summary.trackId)
 	if not track then
 		return
 	end
-	local best = deps.progression.recordBest(player, "descent:" .. ev.trackId, ev.durationSec)
-	local res = deps.progression.reportActivity(player, {
-		activity = "descent",
-		difficulty = ProgressionConfig.TrackDifficulty[track.difficulty] or 0,
-		factor = if best then 1 else 0,
-		result = if best then "pb" else "finish",
-		content = "descent:" .. ev.trackId,
-		durationSec = ev.durationSec,
-		discipline = discipline,
-		txId = string.sub(string.format("descent:%s:%d:%d", ev.trackId, player.UserId, math.floor(os.time())), 1, 64),
-	})
-	if res.ok and deps.missions then
-		deps.missions.report(player, "descent_finished", {
-			difficulty = track.difficulty,
-			discipline = discipline,
-			trackId = ev.trackId,
-			night = track.night == true,
-			distance = ev.distance,
-		})
+	-- Record : lu avant, enregistré SEULEMENT après un versement réussi (aucun record pour une descente non payée) ;
+	-- la référence d'un 1er passage est plafonnée au temps de référence lent de la piste.
+	local key = "descent:" .. summary.trackId
+	local improved = summary.valid == true and deps.progression.isRecord(player, key, summary.durationSec, DescentConfig.MinImprovementSeconds)
+	local job = DescentRewards.prepare(summary, req, track, improved)
+	if not job then
+		return
+	end
+	local res = deps.progression.reportActivity(player, job.req)
+	if res.ok and not res.duplicate then
+		local slow = track.race and track.race.parTime and track.race.parTime.slow
+		deps.progression.recordBest(player, key, summary.durationSec, slow, DescentConfig.MinImprovementSeconds)
+		if deps.missions then
+			deps.missions.report(player, job.event, job.payload)
+		end
 	end
 end
 
@@ -99,7 +79,10 @@ local function onDiscover(player: Player, poi)
 			deps.missions.report(player, "poi_discovered", { poiId = poi.id })
 		end
 	else
-		visited[poi.id] = nil -- réessai à la prochaine visite
+		-- Échec du versement : nouvel essai après RetrySeconds seulement (pas de rapport toutes les 0,5 s).
+		task.delay(DescentConfig.RetrySeconds, function()
+			visited[poi.id] = nil
+		end)
 	end
 end
 
@@ -107,19 +90,12 @@ local function step()
 	local now = workspace:GetServerTimeNow()
 	for _, player in Players:GetPlayers() do
 		local root = rootOf(player)
-		if root and deps.playerData.isLoaded(player) then
+		local visited = visitedCache[player]
+		if root and visited and deps.playerData.isLoaded(player) then
 			local pos = { X = root.Position.X, Y = root.Position.Y, Z = root.Position.Z }
-			local ok, discipline = allowed(player)
-			local ev = core:sample(player.UserId, pos, now, ok)
-			if ev then
-				task.spawn(onDescent, player, ev, discipline)
-			end
-			local visited = visitedCache[player]
-			if visited then
-				local poi = ExplorationCore.find(geo, Exploration.List, Exploration.DefaultRadius, pos, visited)
-				if poi then
-					task.spawn(onDiscover, player, poi)
-				end
+			local poi = explorer:sample(player.UserId, pos, now, Exploration.List, visited)
+			if poi then
+				task.spawn(onDiscover, player, poi)
 			end
 		end
 	end
@@ -129,23 +105,43 @@ function Descent.init(init)
 	deps = init
 	assert(deps.playerData and deps.progression, "Descent : playerData et progression requis")
 	geo = require(ServerScriptService.Competitions.Geometry)
-	local Tracks = require(Config.Tracks)
-	local list = {}
-	for _, def in Tracks.list(RunService:IsStudio()) do
-		if def.race and def.difficulty then
-			table.insert(list, def)
-			tracksById[def.id] = def
-		end
+	-- Vitesse maximale de glisse : GlisseConfig.world.maxSpeed (comme AntiExploit), repli Limits.Movement.GlideFallbackSpeed.
+	local maxSpeed = deps.glideMax
+	if maxSpeed == nil then
+		local ok, glisse = pcall(function()
+			return require(ReplicatedStorage.Modules.Glisse.GlisseConfig)
+		end)
+		maxSpeed = ok and glisse.world and glisse.world.maxSpeed or require(Config.Limits).Movement.GlideFallbackSpeed
 	end
-	local glideMax = deps.glideMax or Limits.Movement.GlideFallbackSpeed
-	core = DescentCore.new({ geo = geo, tracks = list, cfg = DescentConfig, maxSpeed = glideMax })
+	explorer = ExplorationCore.new({
+		geo = geo,
+		maxSpeed = maxSpeed,
+		speedTolerance = DescentConfig.SpeedTolerance,
+		confirmSamples = DescentConfig.ConfirmSamples,
+		defaultRadius = Exploration.DefaultRadius,
+	})
 	deps.playerData.Loaded:connect(function(player)
 		visitedCache[player] = deps.progression.visitedSet(player)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		visitedCache[player] = nil
-		core:forget(player.UserId)
+		explorer:forget(player.UserId)
 	end)
+	-- Descente mesurée par la Glisse : ce service est le seul chemin de versement vers Progression.
+	local apiNode = ServerScriptService:FindFirstChild("Glisse") and ServerScriptService.Glisse:FindFirstChild("DescentApi")
+	if apiNode then
+		local ok, api = pcall(require, apiNode)
+		if ok then
+			-- DescentApi = mesure seule : le versement passe uniquement par ce service.
+			api.descentFinished:connect(function(player, summary, req)
+				onDescent(player, summary, req)
+			end)
+		else
+			warn("[Descent] DescentApi indisponible : " .. tostring(api))
+		end
+	else
+		warn("[Descent] Glisse.DescentApi absent : aucune descente libre ne sera récompensée")
+	end
 	RunService.Heartbeat:Connect(function(dt)
 		acc += dt
 		if acc >= DescentConfig.SampleInterval then

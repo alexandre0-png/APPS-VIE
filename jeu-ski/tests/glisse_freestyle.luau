@@ -321,6 +321,71 @@ do
 	check("API : handler retiré au départ", svc:find("Api%.clear%(player%)") ~= nil)
 end
 
+-- 10. Revue sécurité freestyle (2026-12-16)
+do
+	local fs = require("@lune/fs")
+	-- chute constatée par le serveur : réception de travers = combo perdu, même si le client ne déclare rien
+	local run = Validator.newRun(Config, Tricks, "ski", 0, "crash")
+	Tricks.onLand(run.session, 0.2, { airTime = 0.9, airYaw = PI * 2, quality = 1 })
+	local evs = {}
+	for i = 0, 40 do
+		local t = 0.5 + i / 30
+		local tt = t - 0.6
+		local inAir = tt > 0 and tt < 0.8
+		local y = if inAir then 0.5 * G * 0.8 * tt - 0.5 * G * tt * tt else 0
+		-- trajectoire vers -Z, skis tournés de 90° (sans rotation progressive) à la réception
+		local yaw = math.clamp((tt - 0.3) / 0.4, 0, 1) * PI / 2 -- skis tournés progressivement à 90° avant la réception
+		for _, e in Validator.runPush(run, { t = t, x = 0, y = math.max(0, y), z = -t * 30, groundY = 0, yaw = yaw }) do
+			table.insert(evs, e.type)
+		end
+	end
+	check("chute serveur : réception de travers -> crash", table.find(evs, "crash") ~= nil, table.concat(evs, ","))
+	check("chute serveur : combo précédent perdu", Tricks.comboValue(run.session) == 0)
+	-- déplacement latéral téléporté en l'air avec une hauteur parabolique : rejeté
+	local lat, lr = cheatRun(function(t)
+		local tt = t - 0.5
+		local inAir = tt > 0 and tt < 0.8
+		local y = if inAir then 0.5 * G * 0.8 * tt - 0.5 * G * tt * tt else 0
+		local x = if inAir and tt > 0.4 then 25 else 0
+		return { t = t, x = x, y = math.max(0, y), z = -t * 30, groundY = 0, yaw = if inAir then tt / 0.8 * 2 * PI else 2 * PI }
+	end)
+	check("triche : téléportation latérale en l'air rejetée", lat.score == 0 and table.find(lr, "ballistic") ~= nil, table.concat(lr, ","))
+	check("droite : résidu nul sur un mouvement uniforme", Validator.lineResidual({ 0, 0.1, 0.2, 0.3 }, { 1, 2, 3, 4 }) < 1e-9)
+	local svc = fs.readFile("src/ServerScriptService/Glisse/FreestyleService.server.luau")
+	check("délai serveur entre sessions récompensées", svc:find('Policy%.rewardAllowed%(paid, "freestyle"') ~= nil)
+	check("missions trick_landed plafonnées par session", svc:find("maxMissionTricksPerSession") ~= nil)
+	check("mort : combo perdu avant la fin de session", svc:find("Tricks%.onCrash%(r%.run%.session%)") ~= nil)
+	check("versement hors de la boucle d'échantillonnage", svc:find("task%.spawn%(function%(%)%s+local rewarded") ~= nil)
+	check("contenu d'anti-répétition commun", svc:find("content = fc%.contentKey") ~= nil)
+	check("zones en cache", svc:find("GetInstanceAddedSignal") ~= nil)
+end
+
+-- 11. Revue sécurité Technique (2026-12-16)
+do
+	local fs = require("@lune/fs")
+	-- un grab seul ne qualifie jamais une figure (petit saut + grab déclaré = rien)
+	check("grab seul sur petit saut : pas de figure", Tricks.evaluate(tc, { airTime = 0.5, airYaw = 0, grab = "method", grabHold = 0.4 }) == nil)
+	check("grab + rotation : figure", Tricks.evaluate(tc, { airTime = 0.5, airYaw = PI, grab = "method", grabHold = 0.4 }) ~= nil)
+	-- plafond de grabs comptés par session
+	local sess = Tricks.newSession(tc)
+	local withGrab = 0
+	for i = 1, tc.maxGrabsPerSession + 5 do
+		local tr = Tricks.onLand(sess, i * 1.0, { airTime = 0.9, airYaw = PI * 2, grab = "method", grabHold = 0.5, quality = 1 })
+		if tr and tr.grab then
+			withGrab += 1
+		end
+	end
+	check("grabs comptés plafonnés par session", withGrab == tc.maxGrabsPerSession, withGrab)
+	-- résumé avec instant de début
+	local run = Validator.newRun(Config, Tricks, "ski", 12.5, "s")
+	local sum = Validator.finishRun(run, 40, 1)
+	check("résumé : startedAt", sum.startedAt == 12.5)
+	local srv = fs.readFile("src/ServerScriptService/Glisse/GlisseServer.server.luau")
+	local ia, ib = srv:find("FreestyleApi%.endSession%(player%)"), srv:find("if hasCloseWindow and rootNow then")
+	check("session freestyle terminée avant toute téléportation", ia ~= nil and ib ~= nil and ia < ib)
+	check("retour au départ : piste accessible seulement (canEnterTrack)", srv:find("Progression%.canEnterTrack") ~= nil and srv:find("canEnter%(player, pad:GetAttribute") ~= nil)
+end
+
 print(string.format("glisse_freestyle : %d réussis, %d échecs", passed, failed))
 if failed > 0 then
 	error("tests en échec")

@@ -300,7 +300,7 @@ k(
 	"mission.daily.slalom_clean.title",
 	"Slalom sans porte manquée",
 	"Slalom with no missed gate",
-	"Slalom sin puertas falladas",
+	"Slalom sin fallar puertas",
 	"Slalom ohne verpasstes Tor",
 	"Slalom sem falhar portas",
 	"Slalom senza porte saltate"
@@ -313,62 +313,30 @@ k("mission.weekly.races_15.title", "Terminer 15 courses", "Finish 15 races", "Te
 k("mission.weekly.podiums_5.title", "Faire 5 podiums", "Reach 5 podiums", "Logra 5 podios", "5 Podiumsplätze", "Alcança 5 pódios", "Ottieni 5 podi")
 k("mission.weekly.battles_5.title", "Faire 5 batailles", "Play 5 snow battles", "Juega 5 batallas", "5 Schlachten spielen", "Joga 5 batalhas", "Gioca 5 battaglie")
 k("mission.weekly.distance_20km.title", "Parcourir 20 km", "Ride 20 km", "Recorre 20 km", "20 km zurücklegen", "Percorre 20 km", "Percorri 20 km")
-k("mission.weekly.explore_5.title", "Découvrir 5 lieux", "Discover 5 places", "Descubre 5 lugares", "5 Orte entdecken", "Descobre 5 locais", "Scopri 5 luoghi")
+k("mission.weekly.lifts_25.title", "Prendre 25 remontées", "Ride 25 lifts", "Toma 25 remontes", "25 Lifte nehmen", "Apanha 25 telecadeiras", "Prendi 25 impianti")
 k("mission.weekly.freestyle_5.title", "5 sessions freestyle", "5 freestyle sessions", "5 sesiones freestyle", "5 Freestyle-Runs", "5 sessões freestyle", "5 sessioni freestyle")
 k("mission.career.first_win.title", "Première victoire", "First win", "Primera victoria", "Erster Sieg", "Primeira vitória", "Prima vittoria")
 k("mission.career.black_clear.title", "Dompter une piste noire", "Clear a black run", "Domina una pista negra", "Schwarze Piste meistern", "Domina uma pista preta", "Domina una pista nera")
-k("mission.career.explorer_20.title", "Explorateur : 20 lieux", "Explorer: 20 places", "Explorador: 20 lugares", "Entdecker: 20 Orte", "Explorador: 20 locais", "Esploratore: 20 luoghi")
+k("mission.career.explorer_9.title", "Explorateur : 9 lieux", "Explorer: 9 places", "Explorador: 9 lugares", "Entdecker: 9 Orte", "Explorador: 9 locais", "Esploratore: 9 luoghi")
 k("mission.career.tricks_500.title", "500 figures réussies", "Land 500 tricks", "500 trucos realizados", "500 Tricks gelandet", "500 manobras feitas", "500 figure eseguite")
-k(
-	"mission.career.rank_amateur.title",
-	"Atteindre le rang Amateur",
-	"Reach Amateur rank",
-	"Alcanza el rango Aficionado",
-	"Rang Amateur erreichen",
-	"Alcança o rank Amador",
-	"Raggiungi il rango Amatore"
-)
+k("mission.career.rank_amateur.title", "Atteindre le rang Amateur", "Reach Amateur rank", "Rango Aficionado", "Rang Amateur erreichen", "Alcança o rank Amador", "Raggiungi il rango Amatore")
 k(
 	"mission.career.rank_confirmed.title",
 	"Atteindre le rang Confirmé",
 	"Reach Confirmed rank",
 	"Alcanza el rango Avanzado",
-	"Rang Fortgeschritten erreichen",
+	"Rang Fortgeschritten",
 	"Alcança o rank Confirmado",
 	"Raggiungi il rango Esperto"
 )
-k(
-	"mission.career.rank_expert.title",
-	"Atteindre le rang Expert",
-	"Reach Expert rank",
-	"Alcanza el rango Experto",
-	"Rang Experte erreichen",
-	"Alcança o rank Especialista",
-	"Raggiungi il rango Professionista"
-)
-k(
-	"mission.career.rank_champion.title",
-	"Atteindre le rang Champion",
-	"Reach Champion rank",
-	"Alcanza el rango Campeón",
-	"Rang Champion erreichen",
-	"Alcança o rank Campeão",
-	"Raggiungi il rango Campione"
-)
+k("mission.career.rank_expert.title", "Atteindre le rang Expert", "Reach Expert rank", "Alcanza el rango Experto", "Rang Experte erreichen", "Rank Especialista", "Rango Professionista")
+k("mission.career.rank_champion.title", "Atteindre le rang Champion", "Reach Champion rank", "Alcanza el rango Campeón", "Rang Champion erreichen", "Alcança o rank Campeão", "Rango Campione")
 k("mission.career.rank_elite.title", "Atteindre le rang Élite", "Reach Elite rank", "Alcanza el rango Élite", "Rang Elite erreichen", "Alcança o rank Elite", "Raggiungi il rango Élite")
 k("mission.sponsor.cime.intro.title", "Cime : premier défi", "Cime: first challenge", "Cime: primer reto", "Cime: erste Aufgabe", "Cime: primeiro desafio", "Cime: prima sfida")
 k("mission.sponsor.cime.pro.title", "Cime : défi pro", "Cime: pro challenge", "Cime: reto pro", "Cime: Profi-Aufgabe", "Cime: desafio pro", "Cime: sfida pro")
 k("mission.sponsor.glacier.intro.title", "Glacier : premier défi", "Glacier: first challenge", "Glacier: primer reto", "Glacier: erste Aufgabe", "Glacier: primeiro desafio", "Glacier: prima sfida")
 k("mission.sponsor.aurore.intro.title", "Aurore : premier défi", "Aurore: first challenge", "Aurore: primer reto", "Aurore: erste Aufgabe", "Aurore: primeiro desafio", "Aurore: prima sfida")
-k(
-	"mission.sponsor.glacier.pro.title",
-	"Glacier : contrat pro",
-	"Glacier: pro contract",
-	"Glacier: contrato profesional",
-	"Glacier: Profivertrag",
-	"Glacier: contrato profissional",
-	"Glacier: contratto pro"
-)
+k("mission.sponsor.glacier.pro.title", "Glacier : contrat pro", "Glacier: pro contract", "Glacier: contrato pro", "Glacier: Profivertrag", "Glacier: contrato pro", "Glacier: contratto pro")
 k("mission.sponsor.aurore.pro.title", "Aurore : ambassadeur", "Aurore: ambassador", "Aurore: embajador", "Aurore: Botschafter", "Aurore: embaixador", "Aurore: ambasciatore")
 k("rank.beginner", "Débutant", "Beginner", "Principiante", "Anfänger", "Iniciante", "Principiante")
 k("rank.amateur", "Amateur", "Amateur", "Aficionado", "Amateur", "Amador", "Amatore")
@@ -771,5 +739,91 @@ k(
 )
 k("ui.events.announce.label", "{name} dans {n} min", "{name} in {n} min", "{name} en {n} min", "{name} in {n} Min.", "{name} em {n} min", "{name} tra {n} min")
 k("ui.events.start.label", "{name} commence !", "{name} is starting!", "¡{name} empieza!", "{name} beginnt!", "{name} começou!", "{name} inizia!")
+
+-- Freestyle ---------------------------------------------------------------------------------------
+k(
+	"freestyle.error.cooldown",
+	"Attends un instant avant de relancer.",
+	"Wait a moment before trying again.",
+	"Espera un momento antes de volver a intentarlo.",
+	"Warte kurz, bevor du es erneut versuchst.",
+	"Espera um momento antes de tentar de novo.",
+	"Attendi un momento prima di riprovare."
+)
+k(
+	"freestyle.error.already_in_contest",
+	"Tu es déjà inscrit à un concours.",
+	"You are already in a contest.",
+	"Ya estás inscrito en un concurso.",
+	"Du nimmst bereits an einem Wettbewerb teil.",
+	"Já estás inscrito num concurso.",
+	"Sei già iscritto a un concorso."
+)
+k(
+	"freestyle.error.no_zone",
+	"Aucune zone de freestyle disponible pour le moment.",
+	"No freestyle zone available right now.",
+	"No hay zona de freestyle disponible ahora.",
+	"Gerade keine Freestyle-Zone verfügbar.",
+	"Sem zona de freestyle disponível de momento.",
+	"Nessuna zona freestyle disponibile al momento."
+)
+k(
+	"freestyle.error.too_many_contests",
+	"Trop de concours en cours. Réessaie bientôt.",
+	"Too many contests running. Try again soon.",
+	"Demasiados concursos en curso. Inténtalo pronto.",
+	"Zu viele Wettbewerbe laufen. Versuche es bald erneut.",
+	"Demasiados concursos em curso. Tenta em breve.",
+	"Troppi concorsi in corso. Riprova a breve."
+)
+k(
+	"freestyle.error.not_in_contest",
+	"Tu n'es inscrit à aucun concours.",
+	"You are not in a contest.",
+	"No estás inscrito en ningún concurso.",
+	"Du nimmst an keinem Wettbewerb teil.",
+	"Não estás inscrito em nenhum concurso.",
+	"Non sei iscritto a nessun concorso."
+)
+k("freestyle.error.full", "Le concours est complet.", "The contest is full.", "El concurso está completo.", "Der Wettbewerb ist voll.", "O concurso está cheio.", "Il concorso è al completo.")
+k(
+	"freestyle.error.contest_not_open",
+	"Ce concours n'accepte plus d'inscriptions.",
+	"This contest is no longer open.",
+	"Este concurso ya no admite inscripciones.",
+	"Dieser Wettbewerb nimmt keine Anmeldungen mehr an.",
+	"Este concurso já não aceita inscrições.",
+	"Questo concorso non accetta più iscrizioni."
+)
+k("ui.play.freestyle.title", "Freestyle", "Freestyle", "Freestyle", "Freestyle", "Freestyle", "Freestyle")
+k("ui.freestyle.join.btn", "Rejoindre le concours", "Join the contest", "Unirse al concurso", "Mitmachen", "Entrar no concurso", "Partecipa al concorso")
+k("ui.freestyle.leave.btn", "Quitter le concours", "Leave contest", "Salir del concurso", "Wettbewerb verlassen", "Sair do concurso", "Esci dal concorso")
+k(
+	"ui.freestyle.round.label",
+	"Manche {round}/{rounds} · {time}",
+	"Round {round}/{rounds} · {time}",
+	"Ronda {round}/{rounds} · {time}",
+	"Runde {round}/{rounds} · {time}",
+	"Ronda {round}/{rounds} · {time}",
+	"Manche {round}/{rounds} · {time}"
+)
+k("ui.freestyle.collecting.label", "Calcul des scores…", "Tallying scores…", "Calculando puntos…", "Punkte werden berechnet…", "A calcular pontos…", "Calcolo dei punteggi…")
+k("ui.freestyle.result.title", "Concours terminé", "Contest over", "Concurso terminado", "Wettbewerb beendet", "Concurso terminado", "Concorso terminato")
+k("ui.freestyle.session.title", "Session freestyle", "Freestyle session", "Sesión freestyle", "Freestyle-Session", "Sessão freestyle", "Sessione freestyle")
+k("ui.freestyle.total.label", "Total : {n} points", "Total: {n} points", "Total: {n} puntos", "Gesamt: {n} Punkte", "Total: {n} pontos", "Totale: {n} punti")
+k("ui.freestyle.score.label", "Score : {n}", "Score: {n}", "Puntos: {n}", "Punkte: {n}", "Pontos: {n}", "Punti: {n}")
+k("ui.freestyle.tricks.label", "Figures : {n}", "Tricks: {n}", "Trucos: {n}", "Tricks: {n}", "Manobras: {n}", "Figure: {n}")
+k("ui.freestyle.combos.label", "Combos : {n}", "Combos: {n}", "Combos: {n}", "Combos: {n}", "Combos: {n}", "Combo: {n}")
+k("ui.freestyle.bestcombo.label", "Meilleur combo : {n}", "Best combo: {n}", "Mejor combo: {n}", "Bester Combo: {n}", "Melhor combo: {n}", "Miglior combo: {n}")
+k(
+	"ui.freestyle.livebanner.hint",
+	"Manche {round}/{rounds} · {time} · Total {total}",
+	"Round {round}/{rounds} · {time} · Total {total}",
+	"Ronda {round}/{rounds} · {time} · Total {total}",
+	"Runde {round}/{rounds} · {time} · Gesamt {total}",
+	"Ronda {round}/{rounds} · {time} · Total {total}",
+	"Manche {round}/{rounds} · {time} · Totale {total}"
+)
 
 return Strings

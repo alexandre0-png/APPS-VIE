@@ -35,6 +35,8 @@ local function optional(name: string): any
 	return mod
 end
 local RemoteRouter = optional("RemoteRouter")
+local Progression = optional("Progression")
+local FreestyleApi = require(script.Parent.FreestyleApi)
 local AntiExploit = optional("AntiExploit")
 
 -- Groupes de collision (matrice dans GlissePolicy.collisions)
@@ -70,11 +72,21 @@ local function applyDiscipline(player: Player, discipline: string)
 end
 
 -- Départ imposé par le serveur (CFrame aux pieds, regard dans le sens de la descente) ------------------------------
-local function startCFrame(near: Vector3?): CFrame?
-	-- 1. Piste Montagne : plateforme taguée TrackSpawn (la plus proche du joueur), regard vers sa porte de départ
+-- Accès à une piste (licence, niveau) : Progression.canEnterTrack(player, trackId).ok ; sans service ou sans piste
+-- identifiée (piste d'essai), accès libre.
+local function canEnter(player: Player?, trackId: any): boolean
+	if player == nil or type(trackId) ~= "string" or not Progression or type(Progression.canEnterTrack) ~= "function" then
+		return true
+	end
+	local ok, res = pcall(Progression.canEnterTrack, player, trackId)
+	return ok and type(res) == "table" and res.ok == true
+end
+
+local function startCFrame(near: Vector3?, player: Player?): CFrame?
+	-- 1. Piste Montagne : plateforme taguée TrackSpawn (la plus proche, ACCESSIBLE au joueur), regard vers sa porte
 	local best, bestD = nil, math.huge
 	for _, pad in CollectionService:GetTagged(Config.tracks.spawnTag) do
-		if pad:IsA("BasePart") and pad:IsDescendantOf(Workspace) then
+		if pad:IsA("BasePart") and pad:IsDescendantOf(Workspace) and canEnter(player, pad:GetAttribute(Config.tracks.trackIdAttr)) then
 			local d = if near then (pad.Position - near).Magnitude else 0
 			if d < bestD then
 				best, bestD = pad, d
@@ -243,7 +255,7 @@ end
 local function onRestart(player: Player)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local target = startCFrame(root and root.Position)
+	local target = startCFrame(root and root.Position, player)
 	local st = restartStateOf(player)
 	local info = restartInfo(player, character)
 	info.hasStart = target ~= nil
@@ -262,6 +274,8 @@ local function onRestart(player: Player)
 		return
 	end
 	local rootNow = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	-- une session freestyle ne survit jamais à une téléportation (manche de concours bornée)
+	FreestyleApi.endSession(player)
 	if hasCloseWindow and rootNow then
 		-- Téléportation serveur, sans aucune fenêtre libre : référence AntiExploit = départ.
 		local ref = rootRefAt(character, target)

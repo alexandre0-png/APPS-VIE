@@ -412,6 +412,7 @@ GlisseConfig.tricks = {
 		method = 140,
 	},
 	grabMinHold = 0.25, -- s de maintien pour compter un grab
+	maxGrabsPerSession = 10, -- grabs comptés par session (déclaratifs : non vérifiables par le serveur)
 	airPointsPerSecond = 120, -- au-delà de minAirTime
 	switchBonus = 0.15, -- fraction ajoutée pour une réception en switch
 	sketchyQuality = 0.35, -- qualité de réception sous laquelle la figure vaut moitié
@@ -436,11 +437,32 @@ GlisseConfig.freestyle = {
 	fitMaxResidual = 1.5, -- studs : écart max d'un échantillon à la parabole ajustée
 	spinRateTolerance = 0.25, -- vitesse de rotation max = (airSpinRate + airYawRate) × 1,25
 	maxAirTime = 4, -- s : au-delà, phase rejetée
-	idleEndSeconds = 3, -- hors zone ou au sol sans figure pendant ce temps -> fin de session
+	idleEndSeconds = 3, -- hors de la zone pendant ce temps -> fin de session
 	maxRunSeconds = 180,
-	minRunSeconds = 10, -- durée minimale pour une récompense
+	minRunSeconds = 20, -- durée minimale pour une récompense (= Economy.AntiFarm.minRunSeconds, vérifié par test)
 	minRewardScore = 300,
 	grabRemoteMaxHold = 3, -- s (borne de l'argument de la remote GlisseTrickGrab)
+	horizontalMaxResidual = 3.0, -- studs : en l'air, x/z doivent suivre une droite (déplacement latéral téléporté rejeté)
+	maxMissionTricksPerSession = 20, -- événements de mission trick_landed par session (anti-farm)
+	contentKey = "snowpark", -- contenu commun pour l'anti-répétition (alterner les zones ne remet pas à zéro)
+}
+
+-- Délai serveur entre deux récompenses d'une même activité de glisse (anti-enchaînement de sessions) ---------------
+-- délai = Config/Rewards.Activities[activité].cycleMinutes × 60 × fraction.
+GlisseConfig.rewardCycleFraction = 0.75
+
+-- Descente libre mesurée par le serveur (DescentValidator / DescentService) -> Progression « descent » -------------
+GlisseConfig.descent = {
+	sampleRate = 10, -- Hz
+	maxHeightAboveTrack = 30, -- studs (sauts tolérés)
+	offTrackSeconds = 3, -- hors piste plus longtemps -> fin de descente
+	speedTolerance = 1.3, -- progression max par échantillon = maxSpeed × dt × 1,3 + stepSlack
+	stepSlack = 4,
+	maxRunSeconds = 600,
+	minRunSeconds = 20, -- = Economy.AntiFarm.minRunSeconds
+	minFraction = 0.25, -- part minimale de la piste parcourue pour une récompense
+	startWindow = 60, -- studs depuis le départ pour une descente « complète »
+	minPace = 0.5, -- borne basse du facteur de régularité (temps moyen / temps réel)
 }
 
 -- Effets visuels locaux (projections, nuage de poudreuse, traces) --------------------------------------------------

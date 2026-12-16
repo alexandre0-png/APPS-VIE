@@ -238,6 +238,10 @@ H.test("erreurs de Compétitions : chaque code d'erreur des contrôleurs a sa cl
 	end
 	local racePath = if fs.isDir("src") then "src/ServerScriptService/Competitions/RaceController.luau" else "jeu-ski/src/ServerScriptService/Competitions/RaceController.luau"
 	local battlePath = if fs.isDir("src") then "src/ServerScriptService/SnowBattle/BattleController.luau" else "jeu-ski/src/ServerScriptService/SnowBattle/BattleController.luau"
+	local freestylePath = if fs.isDir("src") then "src/ServerScriptService/Competitions/FreestyleController.luau" else "jeu-ski/src/ServerScriptService/Competitions/FreestyleController.luau"
+	for _, code in codes(freestylePath) do
+		entryOf("freestyle.error." .. code)
+	end
 	local nRace, nBattle = 0, 0
 	for _, code in codes(racePath) do
 		entryOf("race.error." .. code)
@@ -274,6 +278,20 @@ H.test("événements : chaque événement du calendrier a son nom traduit (6 lan
 		n += 1
 	end
 	H.ok(n >= 1, "événements lus : " .. n)
+end)
+
+H.test("titres de missions : <= LengthLimits.title dans les 6 langues (aucun rognage)", function()
+	local checked = 0
+	for key, entry in LocaleUI do
+		if string.find(key, "^mission%.") and string.find(key, "%.title$") then
+			for _, lang in Locale.Languages do
+				local l = len(entry[lang])
+				H.ok(l <= UI.LengthLimits.title, string.format("%s %s : %d > %d (%s)", key, lang, l, UI.LengthLimits.title, entry[lang]))
+			end
+			checked += 1
+		end
+	end
+	H.ok(checked >= 25, "titres de missions contrôlés : " .. checked)
 end)
 
 H.test("Text : interpolation, repli de langue, choix de langue", function()

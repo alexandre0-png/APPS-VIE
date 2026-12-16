@@ -70,6 +70,32 @@ function Validator.fitParabola(ts: { number }, ys: { number }): (number?, number
 	return 2 * C, maxRes
 end
 
+-- Écart max à la droite des moindres carrés v(t) = a + b t (déplacement horizontal en l'air).
+function Validator.lineResidual(ts: { number }, vs: { number }): number
+	local n = #ts
+	if n < 3 then
+		return 0
+	end
+	local st, sv, stt, stv = 0, 0, 0, 0
+	for i = 1, n do
+		st += ts[i]
+		sv += vs[i]
+		stt += ts[i] * ts[i]
+		stv += ts[i] * vs[i]
+	end
+	local d = n * stt - st * st
+	if math.abs(d) < 1e-12 then
+		return 0
+	end
+	local b = (n * stv - st * sv) / d
+	local a = (sv - b * st) / n
+	local m = 0
+	for i = 1, n do
+		m = math.max(m, math.abs(vs[i] - (a + b * ts[i])))
+	end
+	return m
+end
+
 -- Vitesse de rotation aérienne maximale tolérée (rad/s) pour une discipline.
 function Validator.maxSpinRate(cfg: any, discipline: string): number
 	local d = cfg.disciplines[discipline] or cfg.disciplines.ski
@@ -119,6 +145,8 @@ function Validator.push(tr: any, s: any): { any }
 			t0 = t0,
 			ts = { s.t },
 			ys = { s.y },
+			xs = { s.x },
+			zs = { s.z },
 			yaw = s.yaw,
 			airYaw = wrap(s.yaw - yaw0),
 			grab = nil,
@@ -138,6 +166,8 @@ function Validator.push(tr: any, s: any): { any }
 		p.yaw = s.yaw
 		table.insert(p.ts, s.t)
 		table.insert(p.ys, s.y)
+		table.insert(p.xs, s.x)
+		table.insert(p.zs, s.z)
 		if s.t - p.t0 > fc.maxAirTime then
 			p.bad = p.bad or "air_too_long"
 		end
@@ -164,6 +194,10 @@ function Validator.push(tr: any, s: any): { any }
 			if accel == nil or math.abs(accel + G) > fc.gravityTolerance * G or (residual or math.huge) > fc.fitMaxResidual then
 				reason = "ballistic"
 			end
+			-- en l'air, le déplacement horizontal suit presque une droite (traînée et contrôle aérien faibles)
+			if not reason and (Validator.lineResidual(p.ts, p.xs) > fc.horizontalMaxResidual or Validator.lineResidual(p.ts, p.zs) > fc.horizontalMaxResidual) then
+				reason = "ballistic"
+			end
 		end
 		if reason then
 			table.insert(events, { type = "rejected", t = s.t, reason = reason })
@@ -183,6 +217,12 @@ function Validator.push(tr: any, s: any): { any }
 					end
 					quality = math.max(0, 1 - mis / d.maxLandYaw)
 				end
+			end
+			if quality <= 0 then
+				-- réception de travers : chute constatée par le serveur (indépendante de l'état déclaré par le client)
+				table.insert(events, { type = "crash", t = s.t, serverDetected = true })
+				tr.last = s
+				return events
 			end
 			table.insert(events, {
 				type = "land",
@@ -272,6 +312,7 @@ end
 function Validator.finishRun(run: any, now: number, userId: number): (any, any?)
 	local summary = run.Tricks.finish(run.session)
 	summary.durationSec = math.max(0, now - run.startedAt)
+	summary.startedAt = run.startedAt
 	summary.rejected = run.rejected
 	summary.discipline = run.discipline
 	local fc = run.cfg.freestyle

@@ -65,13 +65,28 @@ Déjà corrigé par Compétitions depuis 35a988c6 : départ placé par télépor
 | moyenne | Compétitions | `RaceService.reposition` sans appelant : brancher sur `AntiExploit.Repositioned` (signal ajouté par Technique) et le retour au départ Glisse |
 | faible | Compétitions | Arène NoGlide sur les parts solides (inefficace : prévoir une boîte englobante) — suivi H.known ; `lastAction`/`lastReward` non purgés ; saturation de MaxConcurrentRaces par join/leave ; discipline toujours « ski » ; `Arenas = {}` (aucune bataille jouable) |
 
+### Compétitions tour 2 + freestyle / RequestEvents / arène / Mélèzes (2026-12-16, intégration sur Compétitions 46374901, Économie 22a8ebca)
+`check-game` vert : 56 contrôles, 0 défaut connu. Tests ajoutés : `qa_freestyle.luau` (13), `qa_descent.luau` réécrit par Économie pour Descent via `Glisse.DescentApi` (27).
+| Sév. | Session | Défaut | État |
+|---|---|---|---|
+| critique | Compétitions (intégration) | `canEnterTrack` lu comme booléen → toute inscription de course refusée | corrigé (Technique 4638b47d, repris par Compétitions) + test de contrat |
+| élevée | Compétitions | DQ d'un coureur honnête après gel réseau (référence figée) | corrigé 585745b7 (`lag_recovery`) |
+| élevée (latente) | Compétitions + Glisse | Session freestyle non bornée à la manche (figures du lobby comptées ; `place()` = 180 gratuit) | F6 passe : corrigé côté lobby ; `place()`/`startedAt` à confirmer par Glisse |
+| moyenne | Compétitions | Double comptage via `Repositioned`, cumul course + bataille | corrigé 585745b7 (déduplication 1 s, exclusion mutuelle `Activity`) |
+| moyenne | Glisse | Grab déclaré par le client qualifie seul une figure | ouvert (envoyé) |
+| moyenne | Glisse | `GlisseRestart` vers le TrackSpawn le plus proche sans `canEnterTrack` (licence contournée) | ouvert (envoyé) |
+| moyenne | Compétitions | `release()` freestyle retire le handler d'un autre concours ; join sans exclusion course/InMatch/OnLift | à vérifier (Activity partagée) |
+| faible | Compétitions | `MaxSuspicious` compte tous les rejets ; clés de contenu `snowpark:`/`freestyle:` ; cache RequestEvents | cache fait ; reste à vérifier |
+| info | Montagne | `Freestyle.Zones = {}` : concours freestyle inaccessibles en jeu | ouvert |
+| info | Interface | Service « events » non déclaré dans UIController : écran Événements « bientôt » | ouvert |
+
 ### Avant une version testable en Studio (inventaire Technique, 2026-12-16, sur 35a988c6)
 Prêt côté code (logique testée sous Lune, rien d'exécuté en Studio) : socle (données, économie, remotes, anti-triche), glisse, 7 pistes (6 vertes Prairie + piste d'essai dev), 3 remontées actives (téléski Écureuils, tapis Petit Pas, tapis Flocon) + 5 fermées, village (bâtiments de remplacement), courses/batailles/événements versant via `reportPlan`, boutique serveur, missions (écran client), réglages et tutoriel.
 Manque, par priorité :
-1. **Descente libre et exploration non récompensées** : personne n'appelle `Progression.reportActivity` pour `descent` (fin de piste hors course) ni pour `exploration` (points d'intérêt), ni `Missions.report` pour `descent_finished`, `lift_ridden`, `poi_discovered`, `trick_landed`. → Montagne/Glisse : détection serveur de fin de piste et de point d'intérêt (portes `TrackGate` existantes).
+1. ~~Descente libre et exploration non récompensées~~ : branchées (Descent via `Glisse.DescentApi`, exploration par POI, Économie 0c6efa92/22a8ebca) ; à vérifier en Studio. Ancien constat : : personne n'appelle `Progression.reportActivity` pour `descent` (fin de piste hors course) ni pour `exploration` (points d'intérêt), ni `Missions.report` pour `descent_finished`, `lift_ridden`, `poi_discovered`, `trick_landed`. → Montagne/Glisse : détection serveur de fin de piste et de point d'intérêt (portes `TrackGate` existantes).
 2. ~~Écrans client manquants~~ : les 10 écrans sont montés (Interface 8e59c9f7) ; l'écran Événements attend la remote `RequestEvents` (Compétitions).
-3. **Tutoriel** : `Progression.completeTutorial` (prime `onboarding`) n'est appelé nulle part ; à brancher quand `SetTutorialState(done)` arrive (Technique peut le faire dans PlayerSettings, sur accord central).
-4. **Season Pass** : `SeasonPassService.onActivity` n'est appelé par aucune activité (points de saison jamais gagnés).
+3. ~~Tutoriel~~ (fait : prime via `onTutorialState`) : `Progression.completeTutorial` (prime `onboarding`) n'est appelé nulle part ; à brancher quand `SetTutorialState(done)` arrive (Technique peut le faire dans PlayerSettings, sur accord central).
+4. ~~Season Pass~~ (points de saison branchés par Économie) : `SeasonPassService.onActivity` n'est appelé par aucune activité (points de saison jamais gagnés).
 5. **Rendu** : aucun modèle 3D importé (bâtiments, remontées, décor = parts de remplacement) ; tester d'abord le gameplay avec ces repères.
 6. **Produits Robux** : non créés (ids 0, rien en vente) — normal pour un test privé.
 7. Checklist de playtest Compétitions existante : `docs/CHECKLIST-PLAYTEST-COMPETITIONS.md` ; points Studio listés dans les tours QA (retour au départ, remontées et AntiExploit, double arrivée avec passe, reconnexion DataStore).

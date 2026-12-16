@@ -1,0 +1,142 @@
+--!strict
+-- DescentValidator : descente libre MESURÉE PAR LE SERVEUR, logique pure (tests/glisse_descente.luau).
+-- Entrée : échantillons serveur des pieds { t, x, y, z } ; la piste est projetée par TrackKit (injecté).
+-- Mesures : progression le long de l'axe (s), distance utile = s max atteint - s de départ, temps, vitesse moyenne.
+-- Validité :
+--   - le joueur reste dans la largeur jouable de la piste et près de sa surface (sauts tolérés jusqu'à
+--     descent.maxHeightAboveTrack) ; hors piste plus de descent.offTrackSeconds -> fin de descente ;
+--   - progression par échantillon bornée par la vitesse max de glisse (× tolérance) : un saut de position
+--     (retour au départ, téléportation, triche) termine la descente AVANT ce saut, sans compter la progression illégale ;
+--   - vitesse moyenne ≤ world.maxSpeed ; distance et durée minimales pour une récompense.
+-- Sortie : résumé + requête prête pour Progression.reportActivity (activité « descent »).
+
+local Descent = {}
+
+local function finite(x: any): boolean
+	return type(x) == "number" and x == x and x ~= math.huge and x ~= -math.huge
+end
+
+local function clamp(x: number, a: number, b: number): number
+	if x < a then
+		return a
+	elseif x > b then
+		return b
+	end
+	return x
+end
+
+-- Une descente commence quand un skieur est sur une piste ; tracks = { { def, prep } }.
+function Descent.newRun(cfg: any, TrackKit: any, track: any, prep: any, now: number, s0: number, runId: string): any
+	return {
+		cfg = cfg,
+		TrackKit = TrackKit,
+		track = track,
+		prep = prep,
+		startedAt = now,
+		lastT = now,
+		lastS = s0,
+		startS = s0,
+		maxS = s0,
+		offSince = nil :: number?,
+		ended = nil :: string?,
+		lastValidT = now,
+		runId = runId,
+		suspicious = 0,
+	}
+end
+
+-- Échantillon ; retour : nil (continue) ou raison de fin : "finished" | "off_track" | "jump" | "timeout".
+function Descent.push(run: any, s: any): string?
+	if run.ended then
+		return run.ended
+	end
+	local dc = run.cfg.descent
+	if not (finite(s.t) and finite(s.x) and finite(s.y) and finite(s.z)) or s.t <= run.lastT then
+		return nil
+	end
+	local pr = run.TrackKit.project(run.prep, s.x, s.z)
+	local inside = pr.dist <= run.track.bounds.playableHalfWidth
+	if inside then
+		local h = run.TrackKit.heightAt(run.prep, s.x, s.z)
+		inside = s.y - h <= dc.maxHeightAboveTrack and s.y - h >= -dc.maxHeightAboveTrack
+	end
+	run.lastT = s.t
+	-- saut de position le long de l'axe, mesuré seulement sur la piste (hors piste, la projection n'est pas fiable)
+	-- et borné par le temps écoulé depuis la dernière position valide : fin AVANT le saut
+	if inside then
+		local maxStep = run.cfg.world.maxSpeed * (s.t - run.lastValidT) * dc.speedTolerance + dc.stepSlack
+		if math.abs(pr.s - run.lastS) > maxStep then
+			run.ended = "jump"
+			if math.abs(pr.s - run.lastS) > maxStep * 3 then
+				run.suspicious += 1
+			end
+			return run.ended
+		end
+	end
+	if inside then
+		run.offSince = nil
+		run.lastS = pr.s
+		if pr.s > run.maxS then
+			run.maxS = pr.s
+		end
+		run.lastValidT = s.t
+		if pr.s >= run.prep.length then
+			run.ended = "finished"
+			return run.ended
+		end
+	else
+		run.offSince = run.offSince or s.t
+		if s.t - run.offSince > dc.offTrackSeconds then
+			run.ended = "off_track"
+			return run.ended
+		end
+	end
+	if s.t - run.startedAt > dc.maxRunSeconds then
+		run.ended = "timeout"
+		return run.ended
+	end
+	return nil
+end
+
+-- Résumé et requête Progression.reportActivity (nil si non récompensable).
+function Descent.finish(run: any, reason: string?, ctx: any): (any, any?)
+	local dc = run.cfg.descent
+	local length = math.max(1, run.prep.length)
+	local distance = math.max(0, run.maxS - run.startS)
+	local duration = math.max(0, run.lastValidT - run.startedAt)
+	local avgSpeed = if duration > 0 then distance / duration else 0
+	local fraction = clamp(distance / length, 0, 1)
+	local completed = (reason or run.ended) == "finished" and run.startS <= dc.startWindow
+	local summary = {
+		trackId = run.track.id,
+		distance = distance,
+		durationSec = duration,
+		avgSpeed = avgSpeed,
+		fraction = fraction,
+		completed = completed,
+		reason = reason or run.ended or "ended",
+		suspicious = run.suspicious,
+		valid = avgSpeed <= run.cfg.world.maxSpeed and run.suspicious == 0,
+	}
+	if not summary.valid or fraction < dc.minFraction or duration < dc.minRunSeconds then
+		return summary, nil
+	end
+	-- qualité : part de piste parcourue × régularité (temps moyen de la piste / temps réel, borné)
+	local par = if finite(run.track.avgTimeSec) and run.track.avgTimeSec > 0 then run.track.avgTimeSec * fraction else duration
+	local pace = clamp(par / math.max(duration, 1), dc.minPace, 1)
+	local factor = clamp(fraction * pace, 0, 1)
+	local req = {
+		activity = "descent",
+		difficulty = (ctx.trackDifficulty or {})[run.track.difficulty or ""] or 0,
+		factor = factor,
+		result = "finish",
+		content = string.sub(tostring(run.track.id), 1, 64),
+		durationSec = math.floor(duration),
+		discipline = ctx.discipline,
+		txId = string.sub(string.format("descent:%s:%d", run.runId, ctx.userId or 0), 1, 64),
+	}
+	summary.factor = factor
+	return summary, req
+end
+
+return Descent
