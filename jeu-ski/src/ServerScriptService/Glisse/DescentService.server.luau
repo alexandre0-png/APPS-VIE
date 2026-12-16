@@ -69,6 +69,13 @@ local function finish(player: Player, reason: string?)
 	})
 	task.spawn(function()
 		Api.descentFinished:fire(player, summary, req)
+		local handler = Api.handler -- service Descent d'Économie (versement) ; rien n'est versé ici
+		if handler then
+			local ok, err = pcall(handler, player, summary, req)
+			if not ok then
+				warn("[Descente] handler Économie : " .. tostring(err))
+			end
+		end
 	end)
 end
 
