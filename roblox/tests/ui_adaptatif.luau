@@ -179,9 +179,347 @@ return function(env)
 	check("exclusion mutuelle : les notifications attendent le bandeau (ZoneBannerUntil), le bandeau attend la notification (ToastBusyUntil)", has(T.cli, 'player:GetAttribute("ZoneBannerUntil")') and has(T.cli, 'player:SetAttribute("ToastBusyUntil", toastQ.busyUntil)') and has(T.amb, 'player:GetAttribute("ToastBusyUntil")') and has(T.amb, 'player:SetAttribute("ZoneBannerUntil"'))
 	check("plus de ligne « Inactif » au centre de l'écran : état affiché dans la pastille des pièces", has(T.cli, 'coinsSmall.Text = "En pause : bouge !"') and has(T.cli, "idleLabel.Visible = false"))
 	check("carte « gains d'absence » placée par Layout (plus de position fixe au centre) ; l'offre attend qu'elle soit fermée", has(T.cli, "L15.awayCard.Position = UDim2.fromOffset(ex.away.x, ex.away.y)") and has(T.cli, "if L15.awayCard and L15.awayCard.Visible then"))
-	check("Client : profil d'appareil recalculé à chaque changement de taille (rotation), rail en grille (UIGridLayout)", has(T.cli, "L15.device = L10.UiStyle.deviceProfile(cls, w, h)") and has(T.cli, "Layout.rects(w, h, math.max(1, navShown), Layout.topPad(cut), L15.device)") and has(T.cli, 'L15.navGrid = make("UIGridLayout"'))
+	check("Client : profil d'appareil recalculé à chaque changement de taille (rotation), rail en grille (UIGridLayout)", has(T.cli, "L15.device = L10.UiStyle.deviceProfile(cls, w, h") and has(T.cli, "Layout.rects(w, h, math.max(1, navShown), Layout.topPad(cut), L15.device)") and has(T.cli, 'L15.navGrid = make("UIGridLayout"'))
 	T.hub = fs.readFile("roblox/src/Hub/StarterPlayerScripts/HubClient.client.lua")
 	check("Hub : même facteur d'échelle central (UiStyle.uiScale) ; liste des parties jamais plus haute que l'écran", has(T.hub, "UiStyle.uiScale(w, h, UiStyle.deviceClass(") and has(T.hub, "local ph = math.max(120, math.min(260, dh - top - 52 - e - 52))"))
+
+	---------------------------------------------------------------- UI adaptative 2 : libellés du rail, commandes tactiles réelles, écrans plein écran
+	local function railButtons(nav, n)
+		local out = {}
+		local B, g = Layout.NAV_BUTTON, nav.gap or Layout.NAV_GAP
+		for i = 1, n do
+			if nav.dir == "h" then
+				out[i] = { x = nav.x + (i - 1) * (B + g), y = nav.y, w = B, h = B }
+			else
+				local rows = nav.rows or n
+				local col, row = math.floor((i - 1) / rows), (i - 1) % rows
+				out[i] = { x = nav.x + col * (B + g), y = nav.y + row * (B + g), w = B, h = B }
+			end
+		end
+		return out
+	end
+	local function inside(a, W, Hh, x0, y0)
+		x0, y0 = x0 or 0, y0 or 0
+		return a.w > 0 and a.h > 0 and a.x >= x0 - 1e-6 and a.y >= y0 - 1e-6 and a.x + a.w <= W + 1e-6 and a.y + a.h <= Hh + 1e-6
+	end
+	local function pairsOverlap(list)
+		local bad = {}
+		for i = 1, #list do
+			for j = i + 1, #list do
+				if Layout.overlap(list[i][2], list[j][2]) then
+					bad[#bad + 1] = list[i][1] .. "/" .. list[j][1]
+				end
+			end
+		end
+		return bad
+	end
+
+	suite("UI adaptative 2 : libellés du rail lisibles (icône seule + étiquette, ou mot >= 12 px)")
+	T.m1, T.n1 = U.railLabelMode("phone", 0.9)
+	T.m2, T.n2 = U.railLabelMode("desktop", 1.25)
+	T.m3 = U.railLabelMode("tablet", 1.0)
+	T.m4 = U.railLabelMode("desktop", 0.85)
+	T.m5, T.n5 = U.railLabelMode("console", 1.3)
+	check("téléphone et tablette : icône seule ; petit bureau (0,85) : icône seule ; bureau 1,25 et console 1,3 : mot >= 12 px réels qui tient dans la case",
+		T.m1 == "icon" and T.m3 == "icon" and T.m4 == "icon" and T.m2 == "word" and T.n2 * 1.25 >= 12 and T.m5 == "word" and T.n5 * 1.3 >= 12 and U.textWidth("Boutique", T.n2) <= U.RAIL_LABEL.cellW)
+	check("avant : mot de 11 px de conception réduit jusqu'à 8 px -> 9,4 px réels au mieux sur téléphone (x 0,85), sous le plancher de 12 px", 11 * 0.85 < 12 and U.TEXT_MIN == 12)
+	check("échelle invalide (NaN, 0) : sans erreur, mode icône sur téléphone", U.railLabelMode("phone", 0 / 0) == "icon" and U.railLabelMode("phone", 0) == "icon")
+	T.rf = {}
+	T.rrep = {}
+	for _, v in ipairs(T.VP) do
+		local gw, gh, cut = gui(v)
+		local prof = U.deviceProfile(v[4], gw, gh)
+		local n = railCount(3)
+		local r, sc, dw, dh = Layout.rects(gw, gh, n, Layout.topPad(cut), prof)
+		local mode, need = U.railLabelMode(prof.class, sc)
+		local res = Layout.reserved(gw, gh, sc, prof)
+		local btns = railButtons(r.nav, n)
+		local maxPx = (v[4] == "phone") and 22 or 32
+		local i = 0
+		for _, rr in ipairs(U.RAIL) do
+			if U.revealVisible(rr.key, 3) then
+				i = i + 1
+				local tip = U.railTip(rr.word, r.nav.dir, sc, i, n)
+				local tr = U.tipRect(btns[i], tip)
+				if not inside(tr, dw, dh) then
+					T.rf[#T.rf + 1] = v[1] .. " : étiquette « " .. rr.word .. " » hors de l'écran"
+				end
+				for rk, z in pairs(res) do
+					if Layout.overlap(tr, z) then
+						T.rf[#T.rf + 1] = v[1] .. " : étiquette « " .. rr.word .. " » dans le coin " .. rk
+					end
+				end
+				if tip.text * sc < 14 - 1e-6 or tip.text * sc > maxPx + 1e-6 then
+					T.rf[#T.rf + 1] = v[1] .. " : étiquette de " .. tip.text * sc .. " px"
+				end
+				if U.textWidth(rr.word, tip.text) > tip.w then
+					T.rf[#T.rf + 1] = v[1] .. " : mot plus large que son étiquette"
+				end
+			end
+		end
+		if mode == "word" and need * sc < 12 - 1e-6 then
+			T.rf[#T.rf + 1] = v[1] .. " : mot sous 12 px"
+		end
+		T.rrep[v[1]] = { mode = mode, px = mode == "word" and need * sc or nil, before = 11 * sc }
+	end
+	check("8 écrans : étiquettes dans l'écran, hors des coins du joystick et du saut, texte 14 px réels (<= 22 sur téléphone), mot affiché >= 12 px" .. (#T.rf == 0 and "" or " : " .. table.concat(T.rf, " ; ", 1, math.min(#T.rf, 5))), #T.rf == 0)
+	check("modes par écran : icône seule sur les 4 téléphones et la tablette, mot sur PC 1366, PC 1920 et console", T.rrep["téléphone paysage 640x360"].mode == "icon" and T.rrep["téléphone paysage à encoche 844x390"].mode == "icon" and T.rrep["téléphone portrait 360x640"].mode == "icon"
+		and T.rrep["tablette 1024x768"].mode == "icon" and T.rrep["PC 1366x768"].mode == "word" and T.rrep["PC 1920x1080"].mode == "word" and T.rrep["console 1920x1080 (télé)"].mode == "word")
+	check("Client : mode recalculé à chaque mise en page, étiquette au toucher long / survol / manette / dévoilement, un toucher long n'ouvre pas le menu", has(T.cli, "L15.rail.mode, L15.rail.need = L10.UiStyle.railLabelMode(cls, scale)")
+		and has(T.cli, "L15.hookRailTip(b, n[1])") and has(T.cli, 'L15.hookRailTip(btn, "combat")') and has(T.cli, "if L15.rail and L15.rail.longPressed == n[1] then") and has(T.cli, "L15.showRailTip(n[1], T.reveal)")
+		and has(T.cli, "btn.SelectionGained:Connect(function()") and has(T.cli, "ni.ChildAdded:Connect(function() -- UI adaptative 2"))
+
+	suite("UI adaptative 2 : coins du joystick et du saut d'après la position RÉELLE des commandes tactiles (repli sur l'estimation)")
+	-- PlayerModule de Roblox, petit écran : joystick classique 90 px en (35, H - 110), saut 70 px en (W - 95, H - 90)
+	T.mc = { fw = 640, fh = 360, stick = { x = 35, y = 250, w = 90, h = 90 }, jump = { x = 545, y = 270, w = 70, h = 70 } }
+	T.tr = U.touchReserve("phone", T.mc)
+	check("joystick classique et saut mesurés : coins de 137 x 122 et 107 x 102 px (bord + 12 px de marge), source « measured »", T.tr.joy[1] == 137 and T.tr.joy[2] == 122 and T.tr.jump[1] == 107 and T.tr.jump[2] == 102 and T.tr.source.joy == "measured" and T.tr.source.jump == "measured")
+	T.tr = U.touchReserve("phone", { fw = 640, fh = 360, dynamic = true, stick = T.mc.stick, jump = T.mc.jump })
+	check("joystick DYNAMIQUE (il se pose où l'on touche) : coin estimé 150 x 150 gardé ; saut mesuré", T.tr.joy[1] == 150 and T.tr.joy[2] == 150 and T.tr.source.joy == "estimate" and T.tr.source.jump == "measured")
+	T.bad = {
+		{ fw = 640, fh = 360, stick = { x = 0 / 0, y = 250, w = 90, h = 90 }, jump = { x = 545, y = 270, w = -5, h = 70 } },
+		{ fw = 640, fh = 360, stick = { x = 600, y = 250, w = 90, h = 90 }, jump = { x = 100, y = 10, w = 500, h = 340 } },
+		{ fw = 0 / 0, fh = 360, stick = T.mc.stick, jump = T.mc.jump },
+		"n'importe quoi",
+	}
+	T.okBad = true
+	for _, m in ipairs(T.bad) do
+		local r = U.touchReserve("phone", m)
+		if r.joy[1] ~= 150 or r.jump[1] ~= 150 or r.source.joy ~= "estimate" or r.source.jump ~= "estimate" then
+			T.okBad = false
+		end
+	end
+	check("mesure invalide (NaN, taille négative, hors du cadre, trop grande, cadre inconnu) : repli sûr sur l'estimation ; aucun coin pour le bureau", T.okBad and U.touchReserve("desktop", T.mc) == nil and U.touchReserve("phone", nil).joy[1] == 150)
+	T.tf = {}
+	for _, v in ipairs(T.VP) do
+		if v[4] == "phone" or v[4] == "tablet" then
+			local gw, gh, cut = gui(v)
+			local small = math.min(v[2], v[3]) < 500
+			local js, jb = small and 90 or 120, small and 70 or 120
+			local m = { fw = v[2], fh = v[3], stick = { x = js / 2 - 10, y = v[3] - js - 20, w = js, h = js }, jump = small and { x = v[2] - 95, y = v[3] - 90, w = jb, h = jb } or { x = v[2] - 170, y = v[3] - 210, w = jb, h = jb } }
+			local prof = U.deviceProfile(v[4], gw, gh, m)
+			for _, stage in ipairs({ 1, 3 }) do
+				local n = railCount(stage)
+				local r, sc, dw, dh, ex = Layout.rects(gw, gh, n, Layout.topPad(cut), prof)
+				local res = Layout.reserved(gw, gh, sc, prof)
+				local list = {}
+				for k, rc in pairs(r) do
+					if k ~= "offer" and k ~= "hint" then
+						list[#list + 1] = { k, rc }
+					end
+				end
+				list[#list + 1] = { "skip", ex.skip }
+				list[#list + 1] = { "tools", ex.tools }
+				list[#list + 1] = { "hint", r.hint }
+				table.sort(list, function(a, b)
+					return a[1] < b[1]
+				end)
+				for _, it in ipairs(list) do
+					if not inside(it[2], dw, dh) then
+						T.tf[#T.tf + 1] = v[1] .. " : " .. it[1] .. " hors de l'écran"
+					end
+					for rk, z in pairs(res) do
+						if Layout.overlap(it[2], z) then
+							T.tf[#T.tf + 1] = v[1] .. " / étape " .. stage .. " : " .. it[1] .. " dans le coin " .. rk
+						end
+					end
+				end
+				local bad = pairsOverlap(list)
+				for _, b in ipairs(bad) do
+					T.tf[#T.tf + 1] = v[1] .. " / étape " .. stage .. " : " .. b
+				end
+			end
+		end
+	end
+	check("disposition tactile avec les coins MESURÉS (4 téléphones, tablette ; étapes 1 et 3) : dans l'écran, aucun chevauchement, coins libres" .. (#T.tf == 0 and "" or " : " .. table.concat(T.tf, " ; ", 1, math.min(#T.tf, 5))), #T.tf == 0)
+	check("Client : TouchGui lu sans attente (TouchControlFrame, ThumbstickFrame, DynamicThumbstickFrame, JumpButton), mise en page refaite quand il change", has(T.cli, 'tg:FindFirstChild("TouchControlFrame")') and has(T.cli, 'fr:FindFirstChild("JumpButton")') and has(T.cli, 'fr:FindFirstChild("DynamicThumbstickFrame")')
+		and has(T.cli, 'L10.UiStyle.deviceProfile(cls, w, h, (cls == "phone" or cls == "tablet") and L15.touchMeasure() or nil)') and has(T.cli, "fr.ChildAdded:Connect(function(c)"))
+
+	suite("UI adaptative 2 : écrans plein écran sur 8 écrans (menu / boutique / passe / packs / couveuse, équipe de l'arène, échanges, éclosion 3D, combat)")
+	-- onglets du menu (libellés après le filtre de glyphes : emojis retirés) ; Boutique d'après ShopView
+	T.SV = luau.load(fs.readFile("roblox/src/ReplicatedStorage/ShopView.lua"), { debugName = "ShopView" })()
+	T.tabSets = { { "Œufs", "Pets", "Boosts", "Titres", "Index", "Succès" }, { "Histoire", "Énigme", "Quotidiennes" }, { "Bonus", "Calendrier", "Agenda", "Activités" }, {} }
+	for _, t in ipairs(T.SV.TABS) do
+		T.tabSets[4][#T.tabSets[4] + 1] = t[2]
+	end
+	T.sf = {}
+	T.srep = {}
+	T.BLm = BL
+	for _, v in ipairs(T.VP) do
+		local gw, gh = gui(v)
+		local cls = v[4]
+		local landPhone = cls == "phone" and v[2] > v[3]
+		local tag = v[1]
+		-- menu (cadre commun : boutique, passe, packs, couveuse, bonus) : Size = fraction de la zone, UISizeConstraint 560 x 470
+		local f = U.screenFrac("panel", gw, gh, cls)
+		local pw, ph = math.min(560, gw * f[1]), math.min(470, gh * f[2])
+		if landPhone and (pw > 0.7 * gw + 1e-6 or ph > 0.8 * gh + 1e-6) then
+			T.sf[#T.sf + 1] = tag .. " : menu > 70 % x 80 %"
+		end
+		local hd = U.panelHeader(cls, true)
+		local close = { x = pw - 10 - 44, y = 4, w = 44, h = 44 }
+		local tabs = { x = hd.tabs.x, y = hd.tabs.y, w = pw + hd.tabs.wOff, h = hd.tabs.h }
+		local scrollR = { x = 10, y = hd.scrollY, w = pw - 20, h = ph - hd.scrollY - 10 }
+		local hl = { { "onglets", tabs }, { "croix", close }, { "liste", scrollR } }
+		if hd.title then
+			hl[#hl + 1] = { "titre", { x = 16, y = 8, w = pw - 70, h = 34 } }
+		end
+		for _, b in ipairs(pairsOverlap(hl)) do
+			T.sf[#T.sf + 1] = tag .. " : menu " .. b
+		end
+		if scrollR.h < 0.5 * ph - 1e-6 then
+			T.sf[#T.sf + 1] = tag .. " : liste du menu < 50 % de la fenêtre"
+		end
+		if v[2] > v[3] then -- paysage (le jeu force le paysage sur téléphone) : chaque onglet tient en 12 px
+			for _, set in ipairs(T.tabSets) do
+				local tw = tabs.w / #set - 6
+				for _, lab in ipairs(set) do
+					if U.textWidth(lab, 12) + 8 > tw + 1e-6 then
+						T.sf[#T.sf + 1] = tag .. " : onglet « " .. lab .. " » sous 12 px"
+					end
+				end
+			end
+		end
+		-- équipe de l'arène
+		local F = U.teamFit(gw, gh, cls)
+		if F.w > gw or F.h > gh or (landPhone and (F.w > 0.7 * gw + 1e-6 or F.h > 0.8 * gh + 1e-6)) then
+			T.sf[#T.sf + 1] = tag .. " : équipe trop grande"
+		end
+		for _, b in ipairs(pairsOverlap({ { "titre", F.title }, { "info", F.info }, { "corps", F.body } })) do
+			T.sf[#T.sf + 1] = tag .. " : équipe " .. b
+		end
+		if not inside(F.body, F.w, F.h) then
+			T.sf[#T.sf + 1] = tag .. " : corps de l'équipe hors de la fenêtre"
+		end
+		local W = F.body.w - ((F.canvasH > F.body.h) and 6 or 0)
+		local R = BL.teamRects(W, F.canvasH)
+		local tl = { { "auto", R.auto }, { "liste", R.list }, { "aide", R.help }, { "défense", R.defense }, { "classé", R.ranked }, { "‹", R.prev }, { "étage", R.floor }, { "›", R.next }, { "combattre", R.fight } }
+		for i = 1, 3 do
+			tl[#tl + 1] = { "place" .. i, R.slots[i] }
+		end
+		for _, it in ipairs(tl) do
+			if not inside(it[2], W, F.canvasH) then
+				T.sf[#T.sf + 1] = tag .. " : équipe, " .. it[1] .. " hors du contenu"
+			end
+		end
+		for _, b in ipairs(pairsOverlap(tl)) do
+			T.sf[#T.sf + 1] = tag .. " : équipe " .. b
+		end
+		for _, k in ipairs({ "prev", "next", "fight", "defense", "ranked" }) do
+			if R[k].h < 44 then
+				T.sf[#T.sf + 1] = tag .. " : bouton d'équipe < 44 px"
+			end
+		end
+		-- échanges
+		local tw, th = U.screenFit("trade", gw, gh, cls)
+		local TR = U.tradeRects(tw, th)
+		if landPhone and (tw > 0.7 * gw + 1e-6 or th > 0.8 * gh + 1e-6) then
+			T.sf[#T.sf + 1] = tag .. " : échange > 70 % x 80 %"
+		end
+		local wl = { { "titre", TR.title }, { "corps", TR.body }, { "pièces", TR.coins }, { "confirmer", TR.confirm }, { "annuler", TR.cancel } }
+		for _, it in ipairs(wl) do
+			if not inside(it[2], tw, th) then
+				T.sf[#T.sf + 1] = tag .. " : échange, " .. it[1] .. " hors de la fenêtre"
+			end
+		end
+		for _, b in ipairs(pairsOverlap(wl)) do
+			T.sf[#T.sf + 1] = tag .. " : échange " .. b
+		end
+		local cl = { { "ton offre", TR.cols[1] }, { "son offre", TR.cols[2] }, { "consigne", TR.hint }, { "inventaire", TR.inv } }
+		for _, it in ipairs(cl) do
+			if not inside(it[2], tw, TR.canvasH) then
+				T.sf[#T.sf + 1] = tag .. " : échange, " .. it[1] .. " hors du contenu"
+			end
+		end
+		for _, b in ipairs(pairsOverlap(cl)) do
+			T.sf[#T.sf + 1] = tag .. " : échange " .. b
+		end
+		if TR.inv.h < U.TRADE.cell[2] or TR.confirm.h < 44 or TR.coins.h < 44 then
+			T.sf[#T.sf + 1] = tag .. " : inventaire d'échange < 1 rangée ou bouton < 44 px"
+		end
+		local kw, kh = U.screenFit("picker", gw, gh, cls)
+		if landPhone and (kw > 0.7 * gw + 1e-6 or kh > 0.8 * gh + 1e-6) then
+			T.sf[#T.sf + 1] = tag .. " : liste des joueurs > 70 % x 80 %"
+		end
+		-- éclosion 3D (plein écran, IgnoreGuiInset) : zone = écran entier
+		local Hf = U.hatchFit(v[2], v[3], cls)
+		local sa = Hf.safe
+		for _, it in ipairs({ { "carte", Hf.card }, { "passer", Hf.skip }, { "astuce", Hf.hint } }) do
+			if not inside(it[2], v[2] - sa.r, v[3] - sa.b, sa.l, 0) then
+				T.sf[#T.sf + 1] = tag .. " : éclosion, " .. it[1] .. " hors de la zone sûre"
+			end
+		end
+		if Hf.skip.y < U.HATCH.top or Layout.overlap(Hf.skip, Hf.card) or Layout.overlap(Hf.skip, Hf.hint) then
+			T.sf[#T.sf + 1] = tag .. " : éclosion, « Passer » sous la barre Roblox ou sur la carte"
+		end
+		local rl = {}
+		for _, k in ipairs({ "rarity", "name", "sub", "extra", "next", "all" }) do
+			rl[#rl + 1] = { k, Hf.rows[k] }
+			if not inside(Hf.rows[k], Hf.card.w, Hf.card.h) then
+				T.sf[#T.sf + 1] = tag .. " : éclosion, " .. k .. " hors de la carte"
+			end
+		end
+		for _, b in ipairs(pairsOverlap(rl)) do
+			T.sf[#T.sf + 1] = tag .. " : éclosion " .. b
+		end
+		local tmax = (cls == "phone") and 22 or 32
+		for k, px in pairs(Hf.text) do
+			if px > tmax or px < 12 then
+				T.sf[#T.sf + 1] = tag .. " : éclosion, texte " .. k .. " = " .. px .. " px"
+			end
+		end
+		if Hf.rows.next.h < 44 or Hf.rows.all.h < 44 or Hf.skip.h < 44 then
+			T.sf[#T.sf + 1] = tag .. " : éclosion, bouton < 44 px"
+		end
+		if cls == "phone" and (Hf.card.w > 0.7 * v[2] + 1e-6 or Hf.card.h > 0.35 * v[3] + 1e-6) then
+			T.sf[#T.sf + 1] = tag .. " : éclosion, légende trop grande sur téléphone"
+		end
+		-- combat (scène face à face, BattleLayout) : inchangé, vérifié ici sur les mêmes écrans
+		local B = BL.rects(v[2], v[3], { l = v[5], t = v[7], r = v[6], b = v[8] })
+		local bl = { { "carte adverse", B.foeCard }, { "carte joueur", B.meCard }, { "journal", B.log }, { "vitesse", B.speed }, { "passer", B.skip }, { "boutons", B.grid } }
+		for _, b in ipairs(pairsOverlap(bl)) do
+			T.sf[#T.sf + 1] = tag .. " : combat " .. b
+		end
+		for _, k in ipairs({ "attack", "special", "swap", "flee" }) do
+			if B.actions[k].h < 44 then
+				T.sf[#T.sf + 1] = tag .. " : combat, bouton < 44 px"
+			end
+		end
+		if BL.textSize("title", B.small) > (B.small and 22 or 32) then
+			T.sf[#T.sf + 1] = tag .. " : combat, titre trop grand"
+		end
+		local oldTH = math.min(620, 0.9 * gh)
+		T.srep[#T.srep + 1] = string.format("%s : menu %.0f %% x %.0f %% (liste %d px) ; équipe %dx%d (corps %d px, contenu %d) ; échange %dx%d (inventaire %d px, avant %d) ; éclosion légende %dx%d, nom %d px",
+			tag, 100 * pw / gw, 100 * ph / gh, math.floor(scrollR.h), F.w, F.h, math.floor(F.body.h), F.canvasH, tw, th, math.floor(TR.inv.h), math.floor(math.max(0, 0.64 * oldTH - 150)), Hf.card.w, Hf.card.h, Hf.text.name)
+	end
+	check("8 écrans : menu, équipe, échanges, liste des joueurs, éclosion 3D et combat dans l'écran, sans chevauchement, téléphone en paysage <= 70 % x 80 %, boutons >= 44 px, textes 12-22 px sur téléphone" .. (#T.sf == 0 and "" or " : " .. table.concat(T.sf, " ; ", 1, math.min(#T.sf, 6))), #T.sf == 0)
+	check("avant / après : sur téléphone 640x360 l'inventaire d'échange passait de 4 px (invisible) à au moins une rangée complète (104 px)", math.max(0, 0.64 * math.min(620, 0.9 * 302) - 150) < 30 and U.tradeRects(U.screenFit("trade", 640, 302, "phone")).inv.h >= 104)
+	check("bureau et tablette : menu, équipe et échange gardent leurs tailles d'origine (560 x 470, écran - 16 px / 520 x 420, 96 % x 90 % / 760 x 620)", (function()
+		local f = U.screenFrac("panel", 1366, 710, "desktop")
+		local g = U.screenFrac("panel", 1024, 710, "tablet")
+		local w1, h1 = U.screenFit("team", 1366, 710, "desktop")
+		local w2, h2 = U.screenFit("trade", 1920, 1022, "desktop")
+		local w3, h3 = U.screenFit("team", 480, 300, "desktop")
+		return f[1] == 0.7 and f[2] == 0.8 and g[1] == 0.92 and g[2] == 0.88 and w1 == 520 and h1 == 420 and w2 == 760 and h2 == 620 and w3 == 464 and h3 == 284
+	end)())
+	T.bui = fs.readFile("roblox/src/StarterPlayerScripts/BattleUi.lua")
+	T.tui = fs.readFile("roblox/src/StarterPlayerScripts/TradeUi.lua")
+	T.h3 = fs.readFile("roblox/src/StarterPlayerScripts/Hatch3D.lua")
+	check("branchements : menu (screenFrac + panelHeader), équipe (teamFit + corps à défilement), échanges (screenFit + tradeRects + corps à défilement), éclosion (hatchFit)",
+		has(T.cli, 'L10.UiStyle.screenFrac("panel", w, h, cls)') and has(T.cli, "L10.UiStyle.panelHeader(L15.panelCls, tabs ~= nil)") and has(T.bui, "FIT.UiS.teamFit(a.X, a.Y, cls)") and has(T.bui, 'local body = make("ScrollingFrame"')
+		and has(T.tui, "UiStyle.tradeRects(w, h)") and has(T.tui, 'S.body = make("ScrollingFrame"') and has(T.h3, "US.hatchFit(a.X, a.Y, deps.deviceClass(a.X, a.Y))") and has(T.cli, "UiStyle = L10.UiStyle, -- UI adaptative 2 : légende"))
+	check("popups empilés : l'invitation d'échange attend la fermeture du menu, de l'arène ou de l'éclosion (au lieu de se poser dessus) ; boutons de 44 px", has(T.tui, "S.invite.Visible = inv ~= nil and not S.open and not otherWindowOpen()") and has(T.tui, "elseif #S.invites > 0 and not S.invite.Visible and not otherWindowOpen() then")
+		and has(T.tui, 'Size = UDim2.new(0.5, -15, 0, 44)'))
+	check("textes bornés : vignettes d'échange en texte ajusté BORNÉ (plus de TextScaled sans limite), consigne d'inventaire >= 12 px, onglets du menu >= 12 px", not has(T.tui, "TextScaled = true") and has(T.tui, "13, 12) -- UI adaptative 2 : 2 lignes") and has(T.cli, "L10.fit(b, L10.UiStyle.TEXT.tab, 12)"))
+	print("    ÉCRANS PLEIN ÉCRAN (px réels)")
+	for _, line in ipairs(T.srep) do
+		print("    - " .. line)
+	end
+	print("    LIBELLÉS DU RAIL (avant : mot de 11 px de conception, réduit jusqu'à 8)")
+	for _, v in ipairs(T.VP) do
+		local r = T.rrep[v[1]]
+		print(string.format("    - %s : avant %.1f px réels au mieux -> %s", v[1], r.before, r.mode == "word" and string.format("mot de %.1f px", r.px) or "icône seule + étiquette de 14 px (toucher long)"))
+	end
 
 	---------------------------------------------------------------- Audit chiffré (affiché, pas de condition) : avant / après par appareil
 	print("    AUDIT UI (px réels ; surface = éléments persistants / zone de l'interface)")
@@ -238,8 +576,8 @@ return function(env)
 				end
 			end
 		end
-		local modalW = math.min(560, gw * ((prof.touch and U.MODAL.phone or U.MODAL.desk)[1]))
-		local modalH = math.min(470, gh * ((prof.touch and U.MODAL.phone or U.MODAL.desk)[2]))
+		local modalW = math.min(560, gw * U.screenFrac("panel", gw, gh, v[4])[1]) -- UI adaptative 2 : <= 70 % x 80 % sur téléphone en paysage
+		local modalH = math.min(470, gh * U.screenFrac("panel", gw, gh, v[4])[2])
 		local B = BL.rects(v[2], v[3], { l = v[5], t = v[7], r = v[6], b = v[8] })
 		local battle = BL.textCoverage(B) + B.grid.w * B.grid.h / (B.vw * B.vh)
 		local pk = U.popFit(gw, gh)

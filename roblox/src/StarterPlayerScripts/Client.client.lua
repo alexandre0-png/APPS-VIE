@@ -138,6 +138,8 @@ L15.SeasonData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("
 -- Retour Studio (« calendrier pas visuel ») : modèle pur de l'écran (CalendarView) et son rendu (CalendarUi). Rangés dans L15 (limite de 200 variables locales).
 L15.CalendarView = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CalendarView"))
 L15.CalendarUi = require(script.Parent:WaitForChild("CalendarUi"))
+L15.DailyDex = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DailyDex")) -- 2026-12-16 : défi des espèces du jour (modèle d'affichage pur, état décidé par le serveur)
+L15.CalendarOpenFx = require(script.Parent:WaitForChild("CalendarOpenFx")) -- 2026-12-16 : ouverture d'œuf quand un jour du calendrier est récupéré (client seulement)
 local fmt = Config.fmt
 
 local COL = L10.UiStyle.palette(Color3) -- graphismes 6 : palette commune (ReplicatedStorage/UiStyle, contraste texte / fond >= 4,5:1 vérifié par test)
@@ -793,6 +795,10 @@ function L10.hatch3d(info, def, r, o)
 				Plan = require(Shared:WaitForChild("Hatch3DPlan")),
 				PetAnim = require(Shared:WaitForChild("PetAnim")),
 				playerGui = player:WaitForChild("PlayerGui"),
+				UiStyle = L10.UiStyle, -- UI adaptative 2 : légende et boutons à la taille de l'appareil (UiStyle.hatchFit)
+				deviceClass = function(w, h)
+					return L10.UiStyle.deviceClass(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled, UserInputService.GamepadEnabled, w, h)
+				end,
 				RS = ReplicatedStorage,
 				RunService = RunService,
 				UserInputService = UserInputService,
@@ -1473,13 +1479,18 @@ function render()
 
 	local tabs = tabsDef[panel.name]
 	tabsFrame.Visible = tabs ~= nil
-	scroll.Position = tabs and UDim2.fromOffset(10, 86) or UDim2.fromOffset(10, 50)
-	scroll.Size = tabs and UDim2.new(1, -20, 1, -96) or UDim2.new(1, -20, 1, -60)
+	-- UI adaptative 2 : sur téléphone (fenêtre basse), les onglets prennent la place du titre (UiStyle.panelHeader) : la liste gagne 36 px
+	local hd = L10.UiStyle.panelHeader(L15.panelCls, tabs ~= nil)
+	titleLbl.Visible = hd.title
+	tabsFrame.Position = UDim2.fromOffset(hd.tabs.x, hd.tabs.y)
+	tabsFrame.Size = UDim2.new(1, hd.tabs.wOff, 0, hd.tabs.h)
+	scroll.Position = UDim2.fromOffset(10, hd.scrollY)
+	scroll.Size = UDim2.new(1, -20, 1, -(hd.scrollY + 10))
 	if tabs then
 		for _, t in ipairs(tabs) do
 			local on = panel.tab == t[1]
 			local b = make("TextButton", { Size = UDim2.new(1 / #tabs, -6, 1, 0), BackgroundColor3 = on and COL.yellow or COL.panel, Text = t[2], Font = FONT, TextSize = L10.UiStyle.TEXT.tab, TextColor3 = on and COL.dark or COL.muted }, tabsFrame)
-			L10.fit(b, L10.UiStyle.TEXT.tab, 9) -- polish : 6 onglets sur téléphone sans débordement, et jamais plus gros que TEXT.tab
+			L10.fit(b, L10.UiStyle.TEXT.tab, 12) -- UI adaptative 2 : jamais sous 12 px (avant 9) ; 6 onglets tiennent sur téléphone en paysage (test ui_adaptatif)
 			make("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) }, b)
 			corner(b, 17)
 			pressFx(b)
@@ -1850,6 +1861,18 @@ function render()
 				end)
 			end
 		end
+		-- 2026-12-16 : défi des espèces du jour (Grand Index) sous les 3 missions : même carte que dans le calendrier ; récompense versée d'office par le serveur
+		local dv = L15.DailyDex.view(Config, state.dd, math.floor(workspace:GetServerTimeNow() / 86400), state.dex, function(i)
+			return L10.IconKeys.species(Config.BESTIARY, i)
+		end)
+		if dv then
+			L15.CalendarUi.dailyCard({
+				parent = scroll, make = make, corner = corner, text = text, COL = COL, FONT = FONT, iconUrl = L10.iconUrl,
+				tierColor = function(t)
+					return (Config.TIERS[t] or Config.TIERS[1]).color
+				end,
+			}, dv)
+		end
 	elseif panel.name == "top" then
 		if not topData then
 			addNote("Chargement du classement…")
@@ -1918,6 +1941,7 @@ function render()
 			end
 			local model = L15.CalendarView.model(Config, cal, { Agenda = L15.Agenda, Rewards = L15.Rewards, Calendar = Calendar, now = now, week = panel.week, sel = panel.sel, dex = state.dex, income = player:GetAttribute("Income") or 0, fmt = fmt, modelKey = modelKey })
 			local events = L15.CalendarView.events(Config, { Rewards = L15.Rewards, SeasonData = L15.SeasonData, Agenda = L15.Agenda, now = now, dex = state.dex, modelKey = modelKey })
+			local daily = L15.DailyDex.view(Config, state.dd, math.floor(now / 86400), state.dex, modelKey) -- 2026-12-16 : défi des espèces du jour (nil sinon)
 			local drawn = model and L15.CalendarUi.render({
 				parent = scroll, make = make, corner = corner, text = text, pressFx = pressFx, COL = COL, FONT = FONT, iconUrl = L10.iconUrl,
 				tierColor = function(t)
@@ -1941,7 +1965,7 @@ function render()
 					panel.week, panel.sel = w, nil
 					render()
 				end,
-			}, model, events) or nil
+			}, model, events, daily) or nil
 			L15.calCountdown = drawn and drawn.countdown or nil
 			-- rattrapage d'un jour manqué (jour choisi) : grâce, 3 missions, jeton payant (jamais pour un tirage)
 			local sel = model and model.detail and model.detail.d or cal.idx or 1
@@ -2313,12 +2337,21 @@ for i, n in ipairs(navDefs) do
 		L10.fit(ni, 22, 12)
 		L10.iconImage(ni, n[4]) -- retour Studio : icône en image (Config.ICONS), plus d'emoji
 		L10.fit(text(b, { Name = "NavWord", Size = UDim2.new(1, -4, 0, 14), Position = UDim2.fromOffset(2, 33), Text = n[3], TextSize = 11, TextColor3 = navText }), 11, 8)
+		ni.ChildAdded:Connect(function() -- UI adaptative 2 : l'icône publiée arrive après coup -> icône seule si le mode le demande
+			if L15.applyRailLabels then
+				L15.applyRailLabels()
+			end
+		end)
 	end
 	local dot = make("Frame", { Size = UDim2.fromOffset(13, 13), Position = UDim2.new(1, -14, 0, 1), BackgroundColor3 = COL.red, Visible = false, ZIndex = 5 }, b)
 	corner(dot, 7)
 	navDots[n[1]] = dot
 	if b:IsA("TextButton") then
 		b.Activated:Connect(function()
+			if L15.rail and L15.rail.longPressed == n[1] then -- UI adaptative 2 : un toucher long montre le nom du bouton, il n'ouvre rien
+				L15.rail.longPressed = nil
+				return
+			end
 			if n[1] == "robux" then
 				L15.openRobux()
 			else
@@ -2329,6 +2362,137 @@ for i, n in ipairs(navDefs) do
 end
 navDots.bonus = navDots.more -- Bonus est rangé dans « Plus » : sa pastille s'affiche sur « Plus »
 navDots.top = navDots.more
+-- UI adaptative 2 : libellés du rail lisibles (>= 12 px réels). UiStyle.railLabelMode : sur téléphone, tablette et petit bureau, le mot passerait sous 12 px
+-- (avant : 11 px de conception x 0,85 = 9 px, réduit jusqu'à 7 px) -> ICÔNE SEULE, plus grande ; le mot s'affiche dans une étiquette (UiStyle.railTip, 14 px
+-- réels) au toucher long (0,4 s, sans ouvrir le menu), au survol de la souris, à la sélection à la manette et à l'arrivée d'un bouton (dévoilement, un à la
+-- fois). Bureau assez grand et console (échelle >= 1,2) : mot sous l'icône comme avant, >= 12 px. Sans icône publiée, le bouton garde son mot.
+L15.rail = { mode = "word", need = 11, dir = "v", tipToken = {}, longPressed = nil, pressing = nil, tipHeld = nil }
+function L15.railHasIcon(b)
+	local ni = b:FindFirstChild("NavIcon", true)
+	return ni ~= nil and (ni:FindFirstChild("IconImage") ~= nil or ni.Text ~= "")
+end
+function L15.applyRailLabels()
+	local R = L15.rail
+	for _, n in ipairs(navDefs) do
+		local b = navBar:FindFirstChild("Nav_" .. n[1])
+		local ni, nw = b and b:FindFirstChild("NavIcon", true), b and b:FindFirstChild("NavWord", true)
+		if ni and nw then
+			local iconOnly = R.mode == "icon" and L15.railHasIcon(b)
+			nw.Visible = not iconOnly
+			if iconOnly then
+				ni.Position, ni.Size = UDim2.fromOffset(7, 7), UDim2.new(1, -14, 1, -14)
+			else
+				ni.Position, ni.Size = UDim2.fromOffset(0, 2), UDim2.new(1, 0, 0, 30)
+				L10.fit(nw, 11, R.mode == "word" and R.need or 8)
+			end
+		end
+	end
+end
+function L15.hideRailTip(key, after)
+	local R = L15.rail
+	local b = navBar:FindFirstChild("Nav_" .. key)
+	local lbl = b and b:FindFirstChild("RailTip")
+	if not lbl then
+		return
+	end
+	local tok = (R.tipToken[key] or 0) + 1
+	R.tipToken[key] = tok
+	task.delay(math.max(0, after or 0), function()
+		if R.tipToken[key] == tok and lbl.Parent then
+			lbl.Visible = false
+		end
+	end)
+end
+function L15.showRailTip(key, seconds)
+	local R = L15.rail
+	local b = navBar:FindFirstChild("Nav_" .. key)
+	if not (b and b.Visible) then
+		return
+	end
+	local idx, count, word = 0, 0, nil
+	for _, n in ipairs(navDefs) do
+		local o = navBar:FindFirstChild("Nav_" .. n[1])
+		if o and o.Visible then
+			count += 1
+			if n[1] == key then
+				idx, word = count, n[3]
+			end
+		end
+	end
+	local tip = L10.UiStyle.railTip(word, R.dir, hudScale.Scale, idx, count)
+	local lbl = b:FindFirstChild("RailTip")
+	if not lbl then
+		lbl = text(b, { Name = "RailTip", BackgroundColor3 = COL.dark, BackgroundTransparency = 0.08, TextColor3 = COL.text, ZIndex = 8, Active = false })
+		corner(lbl, 8)
+	end
+	lbl.AnchorPoint = Vector2.new(tip.anchor[1], tip.anchor[2])
+	lbl.Position = UDim2.new(tip.pos[1], tip.pos[2], tip.pos[3], tip.pos[4])
+	lbl.Size = UDim2.fromOffset(tip.w, tip.h)
+	lbl.TextSize = tip.text
+	lbl.Text = word or ""
+	lbl.Visible = true
+	R.tipToken[key] = (R.tipToken[key] or 0) + 1
+	if seconds then
+		L15.hideRailTip(key, seconds)
+	end
+end
+function L15.hookRailTip(btn, key)
+	local R = L15.rail
+	local press = 0
+	local function isPress(input)
+		local t = input.UserInputType
+		return t == Enum.UserInputType.Touch or t == Enum.UserInputType.MouseButton1
+	end
+	btn.InputBegan:Connect(function(input)
+		if not isPress(input) then
+			return
+		end
+		press += 1
+		local my = press
+		R.longPressed, R.pressing = nil, key
+		task.delay(L10.UiStyle.RAIL_TIP.hold, function()
+			if press == my and R.pressing == key then
+				R.longPressed, R.tipHeld = key, key
+				L15.showRailTip(key)
+			end
+		end)
+	end)
+	btn.InputEnded:Connect(function(input)
+		if not isPress(input) then
+			return
+		end
+		press += 1 -- un relâchement avant 0,4 s annule l'étiquette
+		if R.pressing == key then
+			R.pressing = nil
+		end
+		if R.tipHeld == key then
+			R.tipHeld = nil
+			L15.hideRailTip(key, 1.2)
+		end
+	end)
+	btn.MouseEnter:Connect(function()
+		if R.mode == "icon" and not UserInputService.TouchEnabled then
+			L15.showRailTip(key)
+		end
+	end)
+	btn.MouseLeave:Connect(function()
+		if not UserInputService.TouchEnabled then
+			L15.hideRailTip(key, 0)
+		end
+	end)
+	btn.SelectionGained:Connect(function()
+		L15.showRailTip(key)
+	end)
+	btn.SelectionLost:Connect(function()
+		L15.hideRailTip(key, 0)
+	end)
+end
+for _, n in ipairs(navDefs) do
+	local b = navBar:FindFirstChild("Nav_" .. n[1])
+	if b and b:IsA("TextButton") then
+		L15.hookRailTip(b, n[1])
+	end
+end
 -- UI adaptative : sobriété au départ (UiStyle.revealStage, testé) : au premier lancement, pièces + objectif + « Plus » seulement ; Boutique, Pets,
 -- Missions et la vitesse arrivent après la première éclosion ; Combat et Robux à l'étape « combat » du tutoriel (ou tutoriel fini / passé, profil existant,
 -- 10 min de session). Chaque arrivée : un petit rebond du bouton et UNE notification (file unique). Les pastilles : 2 au plus, jamais sur un bouton caché.
@@ -2363,6 +2527,18 @@ function L15.applyReveal()
 		end
 		if L15.applyLayout then
 			L15.applyLayout() -- le rail se resserre ou s'agrandit (boutons dévoilés seulement)
+		end
+		if prev ~= nil and L15.rail.mode == "icon" then -- UI adaptative 2 : icône seule -> le nom de chaque nouveau bouton s'affiche un instant, un à la fois
+			local from, to = prev, stage
+			task.spawn(function()
+				local T = L10.UiStyle.RAIL_TIP
+				for _, n in ipairs(navDefs) do
+					if L10.UiStyle.revealVisible(n[1], to) and not L10.UiStyle.revealVisible(n[1], from) then
+						L15.showRailTip(n[1], T.reveal)
+						task.wait(T.reveal + 0.1)
+					end
+				end
+			end)
 		end
 	end
 	R.known = R.known or st ~= nil
@@ -2415,6 +2591,9 @@ function L15.dockArena()
 	L10.fit(ni, 22, 12)
 	L10.iconImage(ni, "ui_epee") -- retour Studio : épée en image (l'emoji ⚔️ s'affichait « ▯ »)
 	L10.fit(text(btn, { Name = "NavWord", Size = UDim2.new(1, -4, 0, 14), Position = UDim2.fromOffset(2, 33), Text = "Combat", TextSize = 11 }), 11, 8)
+	ni.ChildAdded:Connect(L15.applyRailLabels)
+	L15.hookRailTip(btn, "combat") -- UI adaptative 2 : étiquette « Combat » (toucher long, survol, manette)
+	L15.applyRailLabels()
 	return true
 end
 
@@ -2669,6 +2848,70 @@ hudParts.objective, hudParts.carry, hudParts.banner, hudParts.toasts, hudParts.h
 -- Place tout le HUD selon la taille réelle de l'écran (recalculé quand la fenêtre change : rotation, redimensionnement de Studio).
 -- Retour Studio : la taille de référence est la ZONE de l'interface (gui.AbsoluteSize, déjà sous la barre Roblox grâce à CoreUISafeInsets) ; si elle
 -- n'a pas été réduite, Layout.topPad décale le haut du HUD de la hauteur de la barre (58 px) : compteurs jamais sous les boutons Roblox.
+-- UI adaptative 2 : position réelle des commandes tactiles de Roblox (TouchGui du PlayerModule : ThumbstickFrame / DynamicThumbstickFrame, JumpButton), lue
+-- sans attente, en px relatifs au cadre TouchControlFrame ; nil si elles n'existent pas (pas encore créées, clavier). Une mise en page est refaite (0,3 s) quand
+-- elles apparaissent ou changent (personnage qui réapparaît, rotation).
+function L15.touchSoon()
+	if L15.touchPending then
+		return
+	end
+	L15.touchPending = true
+	task.delay(0.3, function()
+		L15.touchPending = false
+		if L15.applyLayout then
+			L15.applyLayout()
+		end
+	end)
+end
+function L15.hookTouchGui(fr)
+	if L15.touchHooked == fr then
+		return
+	end
+	L15.touchHooked = fr
+	local function watchJump(c)
+		if c.Name == "JumpButton" and c:IsA("GuiObject") then
+			c:GetPropertyChangedSignal("Visible"):Connect(L15.touchSoon)
+		end
+	end
+	for _, c in ipairs(fr:GetChildren()) do
+		watchJump(c)
+	end
+	fr.ChildAdded:Connect(function(c)
+		watchJump(c)
+		L15.touchSoon()
+	end)
+	fr.ChildRemoved:Connect(L15.touchSoon)
+	fr:GetPropertyChangedSignal("AbsoluteSize"):Connect(L15.touchSoon)
+end
+function L15.touchMeasure()
+	local ok, m = pcall(function()
+		local pg = player:FindFirstChildOfClass("PlayerGui")
+		local tg = pg and pg:FindFirstChild("TouchGui")
+		local fr = tg and tg:FindFirstChild("TouchControlFrame")
+		if not (fr and fr:IsA("GuiObject")) then
+			return nil
+		end
+		L15.hookTouchGui(fr)
+		local fp, fs = fr.AbsolutePosition, fr.AbsoluteSize
+		local function rel(o)
+			if o and o:IsA("GuiObject") and o.Visible then
+				local p, sz = o.AbsolutePosition, o.AbsoluteSize
+				return { x = p.X - fp.X, y = p.Y - fp.Y, w = sz.X, h = sz.Y }
+			end
+			return nil
+		end
+		local dyn = fr:FindFirstChild("DynamicThumbstickFrame")
+		return { fw = fs.X, fh = fs.Y, stick = rel(fr:FindFirstChild("ThumbstickFrame")), dynamic = dyn ~= nil and dyn:IsA("GuiObject") and dyn.Visible, jump = rel(fr:FindFirstChild("JumpButton")) }
+	end)
+	return ok and m or nil
+end
+pcall(function()
+	player:WaitForChild("PlayerGui").ChildAdded:Connect(function(c)
+		if c.Name == "TouchGui" then
+			L15.touchSoon()
+		end
+	end)
+end)
 local function applyLayout()
 	local cam = workspace.CurrentCamera
 	local vs = cam and cam.ViewportSize or Vector2.new(900, 520)
@@ -2686,7 +2929,11 @@ local function applyLayout()
 	-- UI adaptative : classe d'appareil (téléphone, tablette, bureau, console) et facteur d'échelle CENTRAL (UiStyle.deviceProfile) ; recalculé à chaque
 	-- changement de taille (rotation, fenêtre). Le rail ne compte que les boutons déjà dévoilés (sobriété au départ, L15.applyReveal).
 	local cls = L10.UiStyle.deviceClass(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled, UserInputService.GamepadEnabled, vs.X, vs.Y)
-	L15.device = L10.UiStyle.deviceProfile(cls, w, h)
+	-- UI adaptative 2 : coins du joystick et du saut d'après la position RÉELLE des commandes tactiles (TouchGui), repli sur l'estimation (UiStyle.touchReserve)
+	L15.device = L10.UiStyle.deviceProfile(cls, w, h, (cls == "phone" or cls == "tablet") and L15.touchMeasure() or nil)
+	L15.panelCls = cls
+	local pf = L10.UiStyle.screenFrac("panel", w, h, cls) -- UI adaptative 2 : menu <= 70 % x 80 % sur téléphone en paysage (le monde reste visible)
+	panelFrame.Size = UDim2.fromScale(pf[1], pf[2])
 	local navShown = 0
 	for _, c in ipairs(navBar:GetChildren()) do
 		if c:IsA("GuiObject") and c.Visible then
@@ -2716,6 +2963,9 @@ local function applyLayout()
 	L15.navGrid.CellPadding = UDim2.fromOffset(nv.gap or Layout.NAV_GAP, nv.gap or Layout.NAV_GAP)
 	L15.navGrid.FillDirection = nv.dir == "h" and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical
 	L15.navGrid.FillDirectionMaxCells = math.max(1, (nv.dir == "h" and nv.cols or nv.rows) or navShown)
+	L15.rail.mode, L15.rail.need = L10.UiStyle.railLabelMode(cls, scale)
+	L15.rail.dir = nv.dir or "v"
+	L15.applyRailLabels()
 	-- cibles tactiles : 52 px de conception (44 px réels à l'échelle plancher) pour Passer, la porte et le ✕ de l'offre
 	local T = ex.target or 44
 	L15.skipBtn.Size = UDim2.fromOffset(58, T)
@@ -2846,7 +3096,17 @@ task.spawn(function()
 	end
 end)
 RState.OnClientEvent:Connect(function(snap)
+	local prevCal = state and state.cal or nil
 	state = snap
+	local claimedDay = L15.CalendarOpenFx.dayClaimed(prevCal, snap.cal) -- 2026-12-16 : jour du calendrier confirmé par le serveur -> ouverture d'œuf
+	if claimedDay then
+		L15.CalendarOpenFx.play({
+			parent = gui, make = make, corner = corner, text = text, tween = TweenService, COL = COL,
+			tierColor = function(t)
+				return (Config.TIERS[t] or Config.TIERS[1]).color
+			end,
+		}, L15.CalendarOpenFx.caption(Config, claimedDay))
+	end
 	if henUi then
 		pcall(henUi.onState, snap)
 	end
@@ -4138,6 +4398,10 @@ pcall(function()
 		IntroPlan = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("IntroPlan")),
 		BattleIntro = require(script.Parent:WaitForChild("BattleIntro")),
 		TypeFx = require(script.Parent:WaitForChild("TypeFx")),
+		UiStyle = L10.UiStyle, -- UI adaptative 2 : fenêtre d'équipe à la taille de l'appareil (UiStyle.teamFit)
+		deviceClass = function(w, h)
+			return L10.UiStyle.deviceClass(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled, UserInputService.GamepadEnabled, w, h)
+		end,
 		TypeFxData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TypeFx")),
 		BattleLayout = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("BattleLayout")), -- refonte du combat : scène face à face (disposition pure + instances)
 		BattleScene = require(script.Parent:WaitForChild("BattleScene")),

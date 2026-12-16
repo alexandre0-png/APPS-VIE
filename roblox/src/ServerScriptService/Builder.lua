@@ -1632,6 +1632,26 @@ end
 ---------------------------------------------------------------- Lot modèles texturés (étape 5) : porte, portail et pads des maisons entrables
 -- Pads des emplacements : `pads` = HouseLayout.compute(...).pads (positions locales x, z et hauteur y du plancher / du SlotPet) ou nil (positions
 -- habituelles Config.padLocal). Déplace pad, cadre ; masque la dalle de piédestal d'un pad déplacé. plot.padsChanged = true si un pad a bougé.
+-- PASSE 3 MONDE (budget de Parts) : la dalle de piédestal d'un emplacement (cylindre de 0,5, centré à PEDESTAL_Y) est ENTIÈREMENT sous le dessus de
+-- la plateforme de la base (dessus à platformTop = 1) : 20 Parts invisibles par base (100 sur la carte), et au niveau 1 la rangée du fond dépassait de
+-- 1,3 stud sous l'arrière de la plateforme (liseré de marbre au ras de l'herbe). Une dalle n'est posée que si son dessus dépasse la plateforme. Pur.
+-- Diamètre de la barrière d'un domaine verrouillé : 2r + 2 ; pour un domaine posé sur le plateau du château (C = Map2.castle), borné pour que le disque reste
+-- 0,5 stud en deçà du muret de chaque bord du plateau. Pur, testé (tests/carte.luau).
+function Builder.gateDiameter(t, C)
+	local d = t.r * 2 + 2
+	if C and t.x >= C.x0 and t.x <= C.x1 and t.z >= C.z0 and t.z <= C.z1 then
+		local edge = math.min(t.x - C.x0, C.x1 - t.x, t.z - C.z0, C.z1 - t.z) - 0.5 - (Scenery.PLATEAU_WALL and Scenery.PLATEAU_WALL.t or 0) -- en deçà du muret
+		d = math.min(d, 2 * edge)
+	end
+	return d
+end
+Builder.CASTLE_ENTRY_PARTS = { CastleEntry = true, CastleGatePillar = true, CastleGateTop = true, CastleBoard = true } -- portique du Château, à la porte du donjon
+Builder.PEDESTAL_Y = 0.62
+Builder.PEDESTAL_H = 0.5
+function Builder.pedestalVisible(platformTop)
+	return Builder.PEDESTAL_Y + Builder.PEDESTAL_H / 2 > (platformTop or 1) + 0.01
+end
+
 function Builder.layoutPads(plot, pads)
 	if not (plot and plot.pads and plot.cf) then
 		return
@@ -3076,7 +3096,10 @@ function Builder.build()
 				-- le client ne la fait plus pulser) et ce qu'on voit est la haie basse et, à l'entrée, un portail de bois fermé (Scenery.enclosure).
 				-- Sans haie (citadelle de Zed : le plateau et ses remparts la bordent), la barrière reste à peine visible, gris pierre (jamais un mur invisible).
 				local gateT = hedged and 1 or 0.85
-				local gate = part({ Name = "ZoneGate", Size = Vector3.new(12, t.r * 2 + 2, t.r * 2 + 2), CFrame = CFrame.new(t.x, 6, t.z) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = hedged and Color3.fromRGB(96, 70, 46) or Color3.fromRGB(150, 146, 136), Material = Enum.Material.SmoothPlastic, Transparency = gateT, CastShadow = false }, folder)
+				-- PASSE 3 MONDE : sur le plateau du château (Zed), le disque de la barrière ne dépasse plus de la falaise (rayon r + 1 = 39 : il sortait de
+				-- 4 studs côté sud, plaque grise translucide de 12 de haut au pied de la falaise) ; ailleurs inchangé (Builder.gateDiameter, pur)
+				local gd = Builder.gateDiameter(t, M2.castle)
+				local gate = part({ Name = "ZoneGate", Size = Vector3.new(12, gd, gd), CFrame = CFrame.new(t.x, 6, t.z) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = hedged and Color3.fromRGB(96, 70, 46) or Color3.fromRGB(150, 146, 136), Material = Enum.Material.SmoothPlastic, Transparency = gateT, CastShadow = false }, folder)
 				gate:SetAttribute("Rival", t.rival)
 				gate:SetAttribute("Chapter", zone.chapter)
 				gate:SetAttribute("Steady", true)
@@ -3209,11 +3232,11 @@ function Builder.build()
 			local pad = part({ Name = "Pad" .. idx, Size = Vector3.new(8, 0.4, 8), CFrame = cf * CFrame.new(lx, 1.2, lz), Color = Color3.fromRGB(255, 255, 255), Transparency = 0.7, CanCollide = false }, model)
 			local lockText = sign(pad, "🔒", Color3.new(1, 1, 1), 2.5, 80)
 			pads[idx] = { part = pad, lock = lockText.Parent, frame = frame, content = nil }
-			if Config.Map.pedestals then
-				sceneryParts += Scenery.pedestal(sceneryHelpers, (cf * CFrame.new(lx, 0.62, lz)).Position, model, nil, 8.6, true)
+			if Config.Map.pedestals and Builder.pedestalVisible(1) then
+				sceneryParts += Scenery.pedestal(sceneryHelpers, (cf * CFrame.new(lx, Builder.PEDESTAL_Y, lz)).Position, model, nil, 8.6, true)
 			end
 		end
-		if Config.Map.pedestals then
+		if Config.Map.pedestals and Builder.pedestalVisible(1) then
 			pcall(function() -- lot modèles texturés : chaque dalle de piédestal rattachée au pad le plus proche (masquée si le pad est déplacé dans une maison)
 				for _, c in ipairs(model:GetChildren()) do
 					if c.Name == "PedestalSlab" then
@@ -3274,7 +3297,17 @@ function Builder.build()
 		return count
 	end)
 	deco("castle", function()
-		local cw, cn = Scenery.castle(sceneryHelpers, world, Castle, doorPos)
+		-- PASSE 3 MONDE : les salles à pièges (hors carte, à l'est) vont dans le dossier CastleRun, masqué de loin côté client (Culling.offMapZones) ;
+		-- l'entrée posée à la porte du donjon (portique, invite, tableau des temps) reste dans World, visible sur la carte
+		local run = Instance.new("Folder")
+		run.Name = "CastleRun"
+		run.Parent = world
+		local cw, cn = Scenery.castle(sceneryHelpers, run, Castle, doorPos)
+		for _, c in ipairs(run:GetChildren()) do
+			if Builder.CASTLE_ENTRY_PARTS[c.Name] then
+				c.Parent = world
+			end
+		end
 		result.castle = cw
 		builtCastle = cw
 		return cn

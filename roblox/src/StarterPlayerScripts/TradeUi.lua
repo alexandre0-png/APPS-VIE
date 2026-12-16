@@ -95,9 +95,10 @@ function TradeUi.start(ctx)
 			make("UIAspectRatioConstraint", { AspectRatio = 1 }, dot)
 			corner(dot, 999)
 		end
-		label(f, T.itemTitle(Config, it), 11, { Size = UDim2.new(0.94, 0, 0.26, 0), Position = UDim2.new(0.03, 0, 0.64, 0), TextXAlignment = Enum.TextXAlignment.Center, TextScaled = true })
+		-- UI adaptative 2 : texte ajusté BORNÉ (avant : TextScaled sans limite, illisible ou énorme selon la case)
+		UiStyle.fit(Instance, label(f, T.itemTitle(Config, it), 13, { Size = UDim2.new(0.94, 0, 0.26, 0), Position = UDim2.new(0.03, 0, 0.64, 0), TextXAlignment = Enum.TextXAlignment.Center }), 13, 11)
 		if sub then
-			label(f, sub, 10, { Size = UDim2.new(0.94, 0, 0.12, 0), Position = UDim2.new(0.03, 0, 0.88, 0), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = COL.muted, TextScaled = true })
+			UiStyle.fit(Instance, label(f, sub, 12, { Size = UDim2.new(0.94, 0, 0.12, 0), Position = UDim2.new(0.03, 0, 0.88, 0), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = COL.muted }), 12, 10)
 		end
 		return f
 	end
@@ -106,13 +107,13 @@ function TradeUi.start(ctx)
 	local okBuild = pcall(function()
 		S.root = make("ScreenGui", { Name = "TradeUi", ResetOnSpawn = false, DisplayOrder = 40, IgnoreGuiInset = false }, ctx.gui.Parent or ctx.gui)
 		-- invitation reçue
-		S.invite = make("Frame", { Name = "Invite", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 70), Size = UDim2.new(0.9, 0, 0, 96), BackgroundColor3 = COL.panel, Visible = false, ZIndex = 50 }, S.root)
-		make("UISizeConstraint", { MaxSize = Vector2.new(420, 96) }, S.invite)
+		S.invite = make("Frame", { Name = "Invite", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 70), Size = UDim2.new(0.9, 0, 0, 100), BackgroundColor3 = COL.panel, Visible = false, ZIndex = 50 }, S.root)
+		make("UISizeConstraint", { MaxSize = Vector2.new(420, 100) }, S.invite)
 		corner(S.invite, 14)
 		make("UIStroke", { Color = COL.pick, Thickness = 2 }, S.invite)
 		S.inviteText = label(S.invite, "", 16, { Size = UDim2.new(1, -20, 0, 40), Position = UDim2.new(0, 10, 0, 6) })
-		S.inviteYes = button(S.invite, "Accepter", COL.ok, { Size = UDim2.new(0.5, -15, 0, 40), Position = UDim2.new(0, 10, 1, -48) })
-		S.inviteNo = button(S.invite, "Refuser", COL.cancel, { Size = UDim2.new(0.5, -15, 0, 40), Position = UDim2.new(0.5, 5, 1, -48) })
+		S.inviteYes = button(S.invite, "Accepter", COL.ok, { Size = UDim2.new(0.5, -15, 0, 44), Position = UDim2.new(0, 10, 1, -50) }) -- UI adaptative 2 : 44 px (était 40)
+		S.inviteNo = button(S.invite, "Refuser", COL.cancel, { Size = UDim2.new(0.5, -15, 0, 44), Position = UDim2.new(0.5, 5, 1, -50) })
 		-- liste des joueurs proches
 		S.picker = make("Frame", { Name = "Picker", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0.9, 0, 0.6, 0), BackgroundColor3 = COL.panel, Visible = false, ZIndex = 50, Active = true }, S.root)
 		make("UISizeConstraint", { MaxSize = Vector2.new(440, 420) }, S.picker)
@@ -129,9 +130,12 @@ function TradeUi.start(ctx)
 		corner(S.win, 16)
 		make("UIStroke", { Color = COL.stroke, Thickness = 3 }, S.win)
 		S.title = label(S.win, "Échange", 20, { Size = UDim2.new(1, -24, 0, 30), Position = UDim2.new(0, 12, 0, 6) })
+		-- UI adaptative 2 : titre fixe, CORPS À DÉFILEMENT (les deux offres, la consigne, l'inventaire), boutons fixes en bas ; positions de UiStyle.tradeRects
+		-- (appliquées par fitWindow). Avant : sur téléphone l'inventaire mesurait 0,64 x H - 150 px, soit 4 à 24 px (invisible).
+		S.body = make("ScrollingFrame", { Name = "Corps", BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.new(1, 0, 1, -96), Position = UDim2.new(0, 0, 0, 38), CanvasSize = UDim2.new(0, 0, 1, 0), ScrollBarThickness = 5, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 51, Selectable = false }, S.win)
 		local cols = {}
 		for k = 1, 2 do
-			local col = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(0.5, -18, 0.36, 0), Position = UDim2.new(k == 1 and 0 or 0.5, 12, 0, 40), ZIndex = 51 }, S.win)
+			local col = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(0.5, -18, 0.36, 0), Position = UDim2.new(k == 1 and 0 or 0.5, 12, 0, 40), ZIndex = 51 }, S.body)
 			local head = label(col, k == 1 and "Ton offre" or "Son offre", 15, { Size = UDim2.new(1, 0, 0, 22) })
 			local status = label(col, "", 13, { Size = UDim2.new(1, 0, 0, 18), Position = UDim2.new(0, 0, 1, -18), TextColor3 = COL.muted })
 			local grid = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -44), Position = UDim2.new(0, 0, 0, 24), ZIndex = 51 }, col)
@@ -139,8 +143,8 @@ function TradeUi.start(ctx)
 			cols[k] = { frame = col, head = head, status = status, grid = grid }
 		end
 		S.cols = cols
-		UiStyle.fit(Instance, label(S.win, "Ton inventaire : touche un pet ou un œuf pour l'ajouter ou le retirer (" .. T.CONFIG.maxItems .. " au plus).", 13, { Size = UDim2.new(1, -24, 0, 20), Position = UDim2.new(0, 12, 0.36, 46), TextColor3 = COL.muted }), 13, 9) -- polish : une ligne, sans débordement sur téléphone
-		S.inv = make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.new(1, -24, 0.64, -150), Position = UDim2.new(0, 12, 0.36, 68), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 6, ZIndex = 51, Selectable = false }, S.win)
+		S.invHint = UiStyle.fit(Instance, label(S.body, "Ton inventaire : touche un pet ou un œuf pour l'ajouter ou le retirer (" .. T.CONFIG.maxItems .. " au plus).", 13, { Size = UDim2.new(1, -24, 0, 34), Position = UDim2.new(0, 12, 0.36, 46), TextColor3 = COL.muted }), 13, 12) -- UI adaptative 2 : 2 lignes, jamais sous 12 px (avant 9)
+		S.inv = make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.new(1, -24, 0.64, -150), Position = UDim2.new(0, 12, 0.36, 68), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 6, ZIndex = 51, Selectable = false }, S.body)
 		make("UIGridLayout", { CellSize = UDim2.fromOffset(92, 104), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }, S.inv)
 		S.coinsBox = make("TextBox", { Font = FONT, TextSize = 16, Text = "", PlaceholderText = "Pièces (facultatif)", ClearTextOnFocus = false, BackgroundColor3 = COL.card, TextColor3 = COL.text, Size = UDim2.new(0.3, -10, 0, 44), Position = UDim2.new(0, 12, 1, -54), ZIndex = 52, Selectable = true }, S.win)
 		corner(S.coinsBox, 10)
@@ -152,6 +156,60 @@ function TradeUi.start(ctx)
 			S.root:Destroy()
 		end)
 		return nil
+	end
+
+	---------------------------------------------------------------- UI adaptative 2 : tailles d'après l'appareil (UiStyle.screenFit / tradeRects)
+	-- Téléphone en paysage : fenêtre d'échange et liste des joueurs <= 70 % x 80 % de la zone de l'interface, contenu qui défile ; ailleurs, tailles d'origine.
+	local function placeR(o, r)
+		o.Position, o.Size = UDim2.fromOffset(r.x, r.y), UDim2.fromOffset(r.w, r.h)
+	end
+	local function fitWindow()
+		pcall(function()
+			local a = S.root.AbsoluteSize
+			if a.X < 50 or a.Y < 50 or type(UiStyle.tradeRects) ~= "function" then
+				return
+			end
+			local cls = UiStyle.deviceClass(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled, UserInputService.GamepadEnabled, a.X, a.Y)
+			local w, h = UiStyle.screenFit("trade", a.X, a.Y, cls)
+			S.win.Size = UDim2.fromOffset(w, h)
+			local pw, ph = UiStyle.screenFit("picker", a.X, a.Y, cls)
+			S.picker.Size = UDim2.fromOffset(pw, ph)
+			S.invite.Size = UDim2.new(cls == "phone" and 0.7 or 0.9, 0, 0, 100)
+			local R = UiStyle.tradeRects(w, h)
+			placeR(S.title, R.title)
+			placeR(S.body, R.body)
+			S.body.CanvasSize = R.canvasH > R.body.h + 0.5 and UDim2.fromOffset(0, R.canvasH) or UDim2.new(0, 0, 1, 0)
+			for k = 1, 2 do
+				placeR(S.cols[k].frame, R.cols[k])
+			end
+			placeR(S.invHint, R.hint)
+			placeR(S.inv, R.inv)
+			placeR(S.coinsBox, R.coins)
+			placeR(S.confirm, R.confirm)
+			placeR(S.cancelBtn, R.cancel)
+		end)
+	end
+	fitWindow()
+	pcall(function()
+		S.root:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitWindow)
+	end)
+	-- Polish (popups empilés) : une invitation reçue pendant qu'une AUTRE fenêtre est ouverte (menu, arène, éclosion) attend sa fermeture au lieu de se poser
+	-- dessus (elle expire côté serveur après Trade.CONFIG.inviteTtl secondes ; le serveur prévient alors par « inviteGone »).
+	local function otherWindowOpen()
+		local ok, res = pcall(function()
+			local pg = ctx.gui.Parent
+			local panel = ctx.gui:FindFirstChild("Panel")
+			if panel and panel:IsA("GuiObject") and panel.Visible then
+				return true
+			end
+			local arena = pg and pg:FindFirstChild("ArenaPanel", true)
+			if arena and arena:IsA("GuiObject") and arena.Visible then
+				return true
+			end
+			local h3 = pg and pg:FindFirstChild("Hatch3D")
+			return h3 ~= nil and h3:IsA("ScreenGui") and h3.Enabled == true
+		end)
+		return ok and res == true
 	end
 
 	---------------------------------------------------------------- envoi de l'offre (regroupé : au plus un envoi toutes les 0,3 s)
@@ -271,7 +329,10 @@ function TradeUi.start(ctx)
 	end
 	local function showInvite()
 		local inv = S.invites[#S.invites]
-		S.invite.Visible = inv ~= nil and not S.open
+		S.invite.Visible = inv ~= nil and not S.open and not otherWindowOpen()
+		if S.invite.Visible and S.picker.Visible then
+			S.picker.Visible = false -- une invitation arrive pendant le choix d'un joueur : elle remplace la liste (jamais l'une sur l'autre)
+		end
 		if inv then
 			S.inviteText.Text = tostring(inv.name or "Un joueur") .. " te propose un échange."
 			pcall(function()
@@ -418,6 +479,8 @@ function TradeUi.start(ctx)
 			task.wait(0.25)
 			if S.open then
 				pcall(renderConfirm)
+			elseif #S.invites > 0 and not S.invite.Visible and not otherWindowOpen() then
+				pcall(showInvite) -- UI adaptative 2 : l'invitation en attente s'affiche dès que l'autre fenêtre se ferme
 			end
 		end
 	end)

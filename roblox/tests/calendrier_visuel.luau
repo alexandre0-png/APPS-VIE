@@ -34,6 +34,7 @@ return function(env)
 	local Agenda = load("ReplicatedStorage/Agenda.lua", "Agenda")
 	local CV = load("ReplicatedStorage/CalendarView.lua", "CalendarView")
 	local IK = load("ReplicatedStorage/IconKeys.lua", "IconKeys")
+	local DDX = load("ReplicatedStorage/DailyDex.lua", "DailyDex") -- 2026-12-16 : carte du défi des espèces du jour
 	local DAY = 86400
 	T.now = 20801 * DAY + 10 * 3600 + 15 * 60 -- 14/12/2026 10:15 UTC (jour 20801)
 	local modelKey = function(i)
@@ -284,10 +285,11 @@ return function(env)
 		T.ev[1].active and find("saison1").active and find("saison1").species[1].idx == 74
 	)
 	check(
-		"espèce sans étiquette d'événement (printemps : n° 75) : tirage normal avec la part STANDARD de sa rareté, 1 espèce sur n",
+		"Divin d'événement (printemps : n° 75, exclusif depuis le 2026-12-16) : « seulement pendant l'événement », part STANDARD de sa rareté, 1 espèce sur n (fenêtre ouverte)",
 		(function()
 			local s = find("spring").species[1]
-			return s.idx == 75 and not s.exclusive and has(s.how, CV.pct(Config.ODDS.STANDARD[10])) and has(s.how, "1 espèce sur " .. #Config.speciesPool(10))
+			return s.idx == 75 and s.exclusive and has(s.how, "Seulement pendant l'événement") and has(s.how, CV.pct(Config.ODDS.STANDARD[10])) and has(s.how, "1 espèce sur " .. #Config.speciesPool(10, { spring = true }))
+				and #Config.speciesPool(10, { spring = true }) == #Config.speciesPool(10) + 1 and not has(s.how, "toute l'année")
 		end)()
 	)
 	check(
@@ -400,7 +402,7 @@ return function(env)
 		return o
 	end
 	local COL = U.palette(E.Color3)
-	local function renderAt(width, cal, published, mo)
+	local function renderAt(width, cal, published, mo, daily)
 		local root = { ClassName = "ScrollingFrame", Name = "Scroll", children = {} }
 		local fired = { claim = {}, sel = {}, week = {} }
 		local ctx = {
@@ -439,7 +441,7 @@ return function(env)
 		}
 		local m = mo or model(cal)
 		local ev = CV.events(Config, { Rewards = Rewards, SeasonData = SD, Agenda = Agenda, now = T.now, dex = dex, modelKey = modelKey })
-		local ok, res = pcall(CUI.render, ctx, m, ev)
+		local ok, res = pcall(CUI.render, ctx, m, ev, daily)
 		return { ok = ok, err = not ok and tostring(res) or nil, out = ok and res or nil, root = root, fired = fired, width = width, model = m }
 	end
 	-- Rectangles absolus : enfants directs empilés verticalement (UIListLayout du panneau, écart 6 px) ; dessous, Position/Size/AnchorPoint résolus.
@@ -563,9 +565,19 @@ return function(env)
 			end
 		end
 	end
+	-- 2026-12-16 : la moitié des cas avec la carte du défi des espèces du jour (en cours, garantie 2/5 ; ou réussi)
+	local today = math.floor(T.now / DAY)
+	T.ddIn = DDX.view(Config, { d = today, t = 3, s = DDX.pick(Config, today, 3, dex), g = 2, st = 0 }, today, dex, modelKey)
+	T.ddDone = DDX.view(Config, { d = today, t = 2, s = DDX.pick(Config, today, 2, dex), g = 0, st = 2 }, today, dex, modelKey)
+	for k, cs in ipairs(T.cases) do
+		cs.daily = (k % 3 == 1) and T.ddIn or ((k % 3 == 2) and T.ddDone or nil)
+	end
 	T.fails = {}
 	for _, cs in ipairs(T.cases) do
-		local r = renderAt(cs.w, view(cs.st, cs.idx), cs.pub)
+		local r = renderAt(cs.w, view(cs.st, cs.idx), cs.pub, nil, cs.daily)
+		if cs.daily and not (r.ok and r.out and r.out.daily) then
+			T.fails[#T.fails + 1] = "carte du défi absente"
+		end
 		local tag = cs.w .. " px, icônes " .. (cs.pub and "publiées" or "absentes") .. ", jour " .. cs.idx
 		if not r.ok then
 			T.fails[#T.fails + 1] = tag .. " : erreur " .. tostring(r.err)
@@ -590,6 +602,21 @@ return function(env)
 		#T.fails == 0
 	)
 
+	T.rd = renderAt(487, T.cal, true, nil, T.ddIn)
+	T.rd0 = renderAt(487, T.cal, true, nil, nil)
+	check("Défi des espèces du jour : carte « CalDaily » de 3 vignettes (silhouettes « ??? » si non découvertes), garantie 2/5, AUCUN bouton (récompense versée par le serveur) ; absente sans défi",
+		T.rd.ok and T.rd.out.daily ~= nil and T.rd.out.daily.Name == "CalDaily" and (function()
+			local n, btn = 0, 0
+			for _, o in ipairs(all(T.rd.out.daily)) do
+				if o.Name == "DailyCell" then
+					n = n + 1
+				end
+				if o.ClassName == "TextButton" then
+					btn = btn + 1
+				end
+			end
+			return n == 3 and btn == 0
+		end)() and T.ddIn.guaranteeText:find("2/5", 1, true) ~= nil and T.rd0.ok and T.rd0.out.daily == nil)
 	T.r = renderAt(532, T.cal, false)
 	T.a = audit(T.r)
 	check("7 cases « CalDay » avec attributs Day / State conformes au serveur", #T.a.days == 7 and (function()

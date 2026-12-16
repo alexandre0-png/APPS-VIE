@@ -165,3 +165,19 @@ haies (≤ 6 studs, pas de rouge, pas sur un chemin, rien de coupé), halle (sol
 Défauts trouvés par ce script puis corrigés : barrières contre meules et tombes, nénuphars et roseaux flottants, sentiers `Court` et `MillLake`
 qui finissaient dans l'herbe (cabane déplacée au bout du sentier, porte face à lui), grange de Gus coupée par la haie, champignon dans une tombe,
 touffes sous des rochers, rocher du village sur une touffe, grappe de fleurs à 4,8 studs d'un chemin, cœur de lave enterré dans le plateau.
+
+## 5. Passe 3 (2026-12-16) : hub, budget, contour du plateau, « truc blanc »
+
+Analyse statique et runtime factice uniquement : rien n'a été vu dans Studio.
+
+| Point | Avant | Après |
+|---|---|---|
+| Hub : emprise | disque de 420, murs à ±212, arbres jusqu'à 190 du centre, décor catalogue jusqu'à 175 | sol carré 300 x 300, murs et plafond dans l'emprise, tout dedans (décor catalogue ramené par `HubWorld.fitSpot`) |
+| Hub : relief | 12 sphères vertes de 120 à 200 studs (jusqu'à 48 de haut) | 15 calottes basses (6 à 9 studs), verts de la lisière de la carte, `HubWorld.hillPlan` |
+| Hub : chemins | place en pavés, anneau en ardoise, pas japonais flottants (0,35 à 0,5) et cachés sous la place | un seul matériau (`PATH_STYLE`), pas japonais au sol, aucun sous la place, aucun recouvrement |
+| Hub : défauts | anneaux de portail flottants (0,2), arrivée dans le plan de la place, mare flottante, panneau Château en l'air, panneau contre un banc | tous corrigés ; contrôles coplanaires et « Part flottante » sur toutes les Parts du hub |
+| Parts de la carte | 1 135 mesurées (la note 1 183 n'était plus à jour) | 1 042 : 100 dalles de piédestal enfouies retirées, +7 pour le muret et l'avancée |
+| Plateau de Zed | falaise nue ; sentier `Court` qui débordait de 3 studs dans le vide ; barrière grise qui sortait de 4 studs de la falaise | muret de 1,6 sur les 4 côtés, ouvert aux accès ; avancée de falaise sous le sentier ; barrière bornée au plateau |
+| Hors carte | salles à pièges du Château dans le vide à x = 470, salon à 300 studs en l'air, visibles de loin | dossier `CastleRun` + `Culling.offMapZones` : masqués localement au-delà de 170 studs (aucun point de la zone jouable n'est assez proche) |
+
+`tests/carte.luau` : 47 contrôles (24 -> 47), dont un démarrage réel du serveur dans le runtime factice.

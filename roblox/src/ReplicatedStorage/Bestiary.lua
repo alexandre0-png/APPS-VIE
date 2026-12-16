@@ -8,7 +8,7 @@
 --   color  : couleur du corps du pet PROCÉDURAL (repli) ;  ears : none | round | long | point | floppy ;
 --   extra  : beak | tail | mane | horn | wings | tentacles | antenna | none  (anciens) ou shell | wings2 | heads3 | segments | crystals | chains | halo (lot 11) ;
 --   extra2 : second extra optionnel (même vocabulaire) ;  accent : couleur secondaire (rayures, carapace, cristaux...) ;  glow : l'accent est lumineux (Neon) ;
---   scale  : taille propre de l'espèce pour le repli procédural (1 par défaut, 0,8 à 1,3) ;  event : espèce d'événement (R9) ;
+--   scale  : taille propre de l'espèce pour le repli procédural (1 par défaut, 0,8 à 1,3) ;  event : espèce d'événement (R9, ou Divin exclusif à sa fenêtre : #75 spring, #76 summer) ;
 --   model  : nom Blender du modèle (Assets-crees.md, lots 22 à 26) ; l'identifiant est dans Bestiary.ASSET_IDS[indice].
 local Bestiary = {}
 
@@ -600,6 +600,7 @@ Bestiary.PETS = {
 		accent = Color3.fromRGB(255, 210, 74),
 		glow = true,
 		scale = 1.2,
+		event = "spring", -- 2026-12-16 : exclusive au Printemps en fleurs (Config.EVENTS_CAL), décision déléguée par le propriétaire
 		model = "pet_seraphin_lion",
 	},
 	{
@@ -614,6 +615,7 @@ Bestiary.PETS = {
 		accent = Color3.fromRGB(255, 230, 128),
 		glow = true,
 		scale = 1.25,
+		event = "summer", -- 2026-12-16 : exclusive à la Fête de l'été (Config.EVENTS_CAL)
 		model = "pet_dragon_celeste",
 	},
 	{

@@ -2385,9 +2385,14 @@ end
 -- 100 % de ce total, portés par le succès « index » (Config.ACHIEVEMENTS : réclamation serveur, titres, récompense Config.achReward). Les dernières
 -- espèces Secret et Divin demandent plusieurs œufs (tirage d'espèce uniforme) : c'est le PUITS de fin de partie, prix fixes de la boutique.
 -- targetHours : bandes mesurées par tools/sim_economy.py fin (bestiaire réel, couveuse de collection) et vérifiées par tests/economie_fin.luau.
--- shares : 38 / 61 / 79 / 100 % (88 espèces en jeu -> 34 / 54 / 70 / 88) : un palier dans la 1re session, le 1er jour, la 1re semaine, en 2 à 3 semaines.
+-- shares : 38 / 61 / 79 / 100 % (86 espèces depuis le 2026-12-16, Divins #75 / #76 devenus exclusifs à leur événement -> 33 / 53 / 68 / 86 ; avant : 88 -> 34 / 54 / 70 / 88) : un palier dans la 1re session, le 1er jour, la 1re semaine, en 2 à 3 semaines.
 -- targetHours : bandes de la MÉDIANE (heures de jeu actif) mesurées sur le joueur de référence (Economy.refOpts + couveuse de collection).
 Config.INDEX = { shares = { 0.38, 0.61, 0.79, 1 }, targetHours = { { 0.25, 1 }, { 4, 16 }, { 48, 168 }, { 240, 600 } } }
+-- 2026-12-16 : DÉFI DES ESPÈCES DU JOUR (ReplicatedStorage/DailyDex, serveur autoritaire) : 3 espèces du Grand Index d'une rareté INFÉRIEURE à la meilleure
+-- rareté découverte (œuf <= budgetSeconds de revenu, au plus maxTier), rotation par jour UTC du serveur ; réussi par 1 de ces espèces ou `guarantee` éclosions
+-- de la rareté cible ou mieux ; récompense versée d'office = pièces d'une mission du jour (rewardIncomeSeconds de revenu, plancher QUEST_FLOOR) + 1 œuf de la
+-- rareté cible. Proposé après le tutoriel et minPlayed secondes de jeu (après l'œuf Épique offert à 270 s) : courbe d'accroche inchangée.
+Config.DAILY_DEX = { picks = 3, guarantee = 5, budgetSeconds = 600, maxTier = 8, minPlayed = 360, rewardIncomeSeconds = 150 }
 -- Espèce comptée au Grand Index (indice de Config.PETS) : pas d'étiquette d'événement, rareté vendue en pièces dans la boutique.
 function Config.indexSpecies(p)
 	local def = type(p) == "number" and Config.PETS[p] or nil
