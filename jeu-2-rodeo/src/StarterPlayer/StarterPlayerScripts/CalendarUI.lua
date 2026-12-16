@@ -14,6 +14,7 @@ local ZStack = require(WildRush:WaitForChild("ZStack"))
 local UIImageKit = require(WildRush:WaitForChild("UIImageKit"))
 local RC = require(WildRush:WaitForChild("ReturnCalendar"))
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
+local MenuKit = require(WildRush:WaitForChild("MenuKit")) -- interieur des panneaux (icones, barre de serie, etat vide)
 
 local CalendarUI = {}
 CalendarUI.__index = CalendarUI
@@ -54,6 +55,8 @@ function CalendarUI.new(gui, deps)
 	-- bandeau d'infos : serie (gauche), prochain jour et horloge serveur (droite)
 	local info = UiKit.card(root, "Info", UiKit.UI.PanelDeep)
 	self.info = info
+	-- serie : icone etoile + « Série : n jours » + barre vers le prochain bonus ; horloge du serveur a droite
+	self.streakIcon = MenuKit.icon(info, "StreakIcon", "etoile", Theme.UI.Coin, nil, "+")
 	self.streakLabel = UiKit.text(info, "Streak", "", 18, UiKit.UI.Text)
 	self.clockLabel = UiKit.text(info, "Clock", "", 18, UiKit.UI.TextMuted, Enum.TextXAlignment.Right)
 
@@ -226,10 +229,15 @@ function CalendarUI:Layout()
 		return { x = P.Body.x + r.x, y = P.Body.y + r.y, w = r.w, h = r.h }
 	end
 	UiKit.place(self.info, at(L.Info))
-	local half = math.floor((L.Info.w - 24) / 2)
-	UiKit.place(self.streakLabel, { x = 12, y = 0, w = half, h = L.Info.h })
+	self.narrowInfo = L.Info.w < 420 -- telephone : l'horloge prend plus de place, textes plus courts
+	local half = math.floor((L.Info.w - 24) * (self.narrowInfo and 0.42 or 0.55))
+	local is = math.min(30, L.Info.h - 16)
+	UiKit.place(self.streakIcon, { x = 10, y = 8, w = is, h = is })
+	UiKit.place(self.streakLabel, { x = 16 + is, y = 2, w = half - is - 6, h = L.Info.h - 4 })
+	self.streakBarRect = { x = 16 + is, y = L.Info.h - 24, w = half - is - 6, h = 18 }
 	UiKit.place(self.clockLabel, { x = 12 + half, y = 0, w = L.Info.w - 24 - half, h = L.Info.h })
-	self.streakLabel.TextSize, self.clockLabel.TextSize = L.TextSize, L.TextSize
+	local ts = math.max(L.TextSize, MenuKit.minText())
+	self.streakLabel.TextSize, self.clockLabel.TextSize = ts, MenuKit.minText() -- horloge : information secondaire
 	UiKit.place(self.grid, at(L.Grid))
 	self.grid.CanvasSize = UDim2.fromOffset(0, L.CanvasH)
 	UiKit.place(self.claim, at(L.Button))
@@ -253,11 +261,25 @@ local function cellFor(self, day)
 	if stroke then
 		stroke.Name = "Edge"
 	end
+	-- relief : levre sombre en bas de la case (comme les boutons) ; numero du jour en haut a gauche
+	local lip = Instance.new("Frame")
+	lip.Name = "Lip"
+	lip.BackgroundColor3 = UiKit.UI.PanelEdge
+	lip.BackgroundTransparency = 0.45
+	lip.BorderSizePixel = 0
+	lip.Active = false
+	lip.AnchorPoint = Vector2.new(0, 1)
+	lip.Position = UDim2.new(0, 0, 1, 0)
+	lip.Size = UDim2.new(1, 0, 0, 4)
+	lip.Parent = c
+	UiKit.round(lip, 10)
 	local num = UiKit.text(c, "Num", "J" .. day, 16, UiKit.WHITE, Enum.TextXAlignment.Left)
+	num.TextWrapped = false
 	num.Position = UDim2.fromOffset(6, 2)
-	num.Size = UDim2.new(1, -12, 0, 18)
+	num.Size = UDim2.new(1, -12, 0, 20)
 	local coins = UiKit.text(c, "Coins", "", 16, UiKit.UI.Coin, Enum.TextXAlignment.Center)
-	coins.Position = UDim2.new(0, 2, 1, -22)
+	coins.TextWrapped = false
+	coins.Position = UDim2.new(0, 2, 1, -24)
 	coins.Size = UDim2.new(1, -4, 0, 20)
 	-- decor offert : pot de peinture (image Blender) ou petit losange dessine ; jour fait : coche ; futur : cadenas
 	local decor = UIImageKit.image(c, "DecorIcon", "pot_peinture", UDim2.new(1, -12, 0, 12), UDim2.fromOffset(20, 20))
@@ -294,7 +316,7 @@ function CalendarUI:Tick()
 	local elapsed = os.clock() - self.receivedAt
 	local left = (v.NextDayIn or 0) - elapsed
 	self.clockLabel.Text = string.format(
-		"Jour suivant dans %s\nServeur : %s",
+		self.narrowInfo and "Suivant : %s\n%s" or "Jour suivant : %s\nServeur : %s",
 		RC.durationText(left),
 		RC.utcText((v.ServerTime or 0) + elapsed)
 	)
@@ -311,22 +333,48 @@ end
 function CalendarUI:Render()
 	local L = self:Layout()
 	local v = self.view
+	if self.streakBar then
+		self.streakBar:Destroy()
+		self.streakBar = nil
+	end
 	if not v or type(v.Days) ~= "table" then
 		self.clockLabel.Text = ""
 		self.streakLabel.Text = self.lastMessage or "Chargement…"
 		self.claim.Text = "CHARGEMENT…"
 		UiKit.setButtonKind(self.claim, "Off", false)
 		self.claim.Active = true
+		-- etat d'attente illustre dans la grille (jamais une zone vide)
+		if not self.emptyState then
+			local gw, gh = L.Grid.w, math.max(L.Grid.h, 120)
+			self.emptyState =
+				MenuKit.empty(self.grid, "EmptyState", "calendar", { x = 0, y = 0, w = gw, h = math.min(gh, 170) })
+		end
+		self.emptyState.Visible = true
 		return
+	end
+	if self.emptyState then
+		self.emptyState:Destroy()
+		self.emptyState = nil
 	end
 	self.selected = self.selected or RC.defaultDay(v)
 	local streakText = v.Streak > 0 and string.format("Série : %d jour%s", v.Streak, v.Streak > 1 and "s" or "")
-		or "Série : réclame aujourd'hui pour commencer"
+		or "Série : réclame aujourd'hui"
 	local nb = v.NextBonus
 	if nb and nb.Coins > 0 then
-		streakText ..= string.format("\nBonus à %d jours : +%d", nb.At, nb.Coins)
+		streakText ..= string.format(" · bonus %d j", nb.At)
 	end
-	self.streakLabel.Text = self.lastMessage and (self.lastMessage .. "\n" .. streakText:match("^[^\n]*")) or streakText
+	self.streakLabel.Text = self.lastMessage and (self.lastMessage .. "\n" .. streakText) or streakText
+	-- barre de serie vers le prochain bonus (icone de piece), seulement sans message et si la case est assez haute
+	local sb = self.streakBarRect
+	if not self.lastMessage and nb and nb.Coins > 0 and sb and sb.w >= 90 and L.Info.h >= 52 then
+		self.streakLabel.Text = streakText:match("^[^·]*"):gsub("%s+$", "") -- le bonus est dit par la barre (n/N + piece)
+		self.streakLabel.TextWrapped = false
+		self.streakLabel.TextTruncate = Enum.TextTruncate.AtEnd
+		self.streakLabel.TextSize = MenuKit.minText()
+		self.streakLabel.Size = UDim2.fromOffset(sb.w, L.Info.h - 28)
+		self.streakBar =
+			MenuKit.segBar(self.info, "StreakBar", v.Streak, nb.At, sb, { reward = "piece", textSize = 16 })
+	end
 	self:Tick()
 	for _, d in ipairs(v.Days) do
 		local c = cellFor(self, d.Day)
@@ -335,7 +383,7 @@ function CalendarUI:Render()
 		c.button.BackgroundColor3 = COLORS[d.Status] or COLORS.locked
 		c.button.BackgroundTransparency = d.Status == "locked" and 0.25 or 0
 		c.coins.Text = "+" .. HudText.coins(d.Coins)
-		c.coins.TextSize = L.TextSize > 18 and 18 or 16
+		c.coins.TextSize = math.max(L.TextSize > 18 and 18 or 16, MenuKit.minText())
 		c.decor.Visible = d.Decor ~= nil or d.Exclusive ~= nil
 		if c.done then
 			c.done.Visible = d.Status == "claimed"

@@ -1152,6 +1152,31 @@ if ShopUI then
 	LaunchM.Flags.SOON_ITEMS = soonBefore
 end
 
+-- ===== 6. CALENDRIER =====
+local CalendarUI = client("CalendarUI")
+if CalendarUI then
+	for _, sc in ipairs(SCREENS) do
+		setDevice(sc)
+		local gui = newGui()
+		local cal = CalendarUI.new(gui, { send = function() end, onClose = function() end })
+		cal:Open()
+		local tag = "calendrier " .. sc.tag
+		audit(tag .. " chargement", sc, cal.root)
+		check(tag .. " : attente illustree", hasEmpty(cal.root))
+		local days = {}
+		for d = 1, 30 do
+			days[d] = { Day = d, Status = d <= 2 and "claimed" or (d == 3 and "ready" or "locked"), Coins = 40 + d, Today = d == 3, Decor = d == 6 and "lamp" or nil }
+		end
+		cal:OnView({ Return = { Days = days, Today = 3, Streak = 2, NextDayIn = 3600, ServerTime = 1700000000, NextBonus = { At = 7, Coins = 100 } } })
+		advance(0.05)
+		audit(tag, sc, cal.root)
+		check(tag .. " : plus d'attente une fois la vue recue", not hasEmpty(cal.root))
+		check(tag .. " : serie avec icone", cal.root:FindFirstChild("StreakIcon", true) ~= nil and cal.streakLabel.Text:find("Série : 2 jours", 1, true) == 1)
+		cal:Close()
+		gui.Parent = nil
+	end
+end
+
 print(string.format("menusinterieur : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then
 	process.exit(1)
