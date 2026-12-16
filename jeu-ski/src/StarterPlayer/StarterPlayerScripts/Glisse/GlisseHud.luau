@@ -293,7 +293,32 @@ function GlisseHud:message(key: string, ...: any)
 	self.toastTime = 2.2
 end
 
+-- HUD officiel actif (attribut Ski_OfficialHud posé par l'interface) : vitesse, chrono, meilleur temps et aide sont
+-- affichés UNE seule fois (HudView) ; ce HUD de prototype garde stabilité, messages, réglages et commandes tactiles,
+-- repoussés hors de l'emplacement du bouton Menu / Quitter.
+function GlisseHud:_applyOfficial(official: boolean)
+	if self.official == official then
+		return
+	end
+	self.official = official
+	local gui = self.gui
+	for _, name in { "Chrono", "Meilleur", "Vitesse", "Aide" } do
+		local el = gui:FindFirstChild(name)
+		if el and el:IsA("GuiObject") then
+			el.Visible = not official
+		end
+	end
+	local panel = gui:FindFirstChild("Reglages")
+	if panel and panel:IsA("GuiObject") then
+		local inset = Players.LocalPlayer:GetAttribute("Ski_TopRightInset")
+		panel.Position = if official then UDim2.new(1, -12, 0, if type(inset) == "number" then inset else 140) else UDim2.new(1, -12, 0, 12)
+	end
+	local below = Players.LocalPlayer:GetAttribute("Ski_TopRightInset")
+	self.toast.Position = if official then UDim2.new(0.5, 0, 0, if type(below) == "number" then below + 20 else 160) else UDim2.new(0.5, 0, 0, 90)
+end
+
 function GlisseHud:update(dt: number, s: any?, chronoText: string, bestText: string, settings: any)
+	self:_applyOfficial(Players.LocalPlayer:GetAttribute("Ski_OfficialHud") == true)
 	self.chrono.Text = chronoText
 	self.best.Text = string.format(TEXTS.best, bestText)
 	self.bDisc.Text = TEXTS[settings.discipline] or settings.discipline

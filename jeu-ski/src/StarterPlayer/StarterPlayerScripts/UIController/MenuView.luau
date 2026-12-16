@@ -2,8 +2,11 @@
 -- Classements, Profil, Paramètres). Un écran sans service affiche l'état « bientôt » : aucune action, aucun achat possible.
 -- Navigable au pointeur, au tactile (cibles >= 56 px), au clavier et à la manette (sélection native + chaîne explicite).
 local GuiService = game:GetService("GuiService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local Players = game:GetService("Players")
 
+local UI = require(ReplicatedStorage.Config.UI)
 local State = require(script.Parent.State)
 local Theme = require(script.Parent.Theme)
 local W = require(script.Parent.Widgets)
@@ -37,14 +40,16 @@ function MenuView.build(ctx, menu, env)
 	openButton.AnchorPoint = Vector2.new(1, 0)
 
 	-- Plein écran du menu
-	local overlay = W.frame(gui, {
+	local overlay = W.create("CanvasGroup", {
 		Name = "Overlay",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = c.Background,
 		BackgroundTransparency = 0.02,
+		BorderSizePixel = 0,
+		GroupTransparency = 1,
 		Visible = false,
 		Active = true,
-	})
+	}, gui)
 	W.padding(overlay, margin)
 
 	local headerH = ctx.size(56)
@@ -170,14 +175,46 @@ function MenuView.build(ctx, menu, env)
 		end
 	end
 
+	local fading = false
 	local function refresh()
-		overlay.Visible = menu.isOpen
+		-- Les commandes de glisse (Controls) se taisent tant que le menu est ouvert.
+		Players.LocalPlayer:SetAttribute("Ski_MenuOpen", menu.isOpen)
+		-- Fondu d'ouverture / fermeture (instantané si « réduire les effets »).
+		if menu.isOpen ~= overlay.Visible then
+			ctx.sound(if menu.isOpen then "ui_open" else "ui_close")
+		end
+		if menu.isOpen then
+			overlay.Visible = true
+			if ctx.reduceMotion() then
+				overlay.GroupTransparency = 0
+			else
+				TweenService:Create(overlay, TweenInfo.new(UI.Anim.Fast), { GroupTransparency = 0 }):Play()
+			end
+		elseif overlay.Visible then
+			if ctx.reduceMotion() then
+				overlay.Visible = false
+				clearContent()
+			else
+				fading = true
+				local tween = TweenService:Create(overlay, TweenInfo.new(UI.Anim.Fast), { GroupTransparency = 1 })
+				tween.Completed:Connect(function()
+					fading = false
+					if not menu.isOpen then
+						overlay.Visible = false
+						clearContent() -- le contenu reste affiché pendant le fondu, vidé ensuite
+					end
+				end)
+				tween:Play()
+			end
+		end
 		openButton.Visible = not menu.isOpen
 		if not menu.isOpen then
 			if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(overlay) then
 				GuiService.SelectedObject = nil
 			end
-			clearContent()
+			if not fading then
+				clearContent()
+			end
 			renderedId = nil
 			return
 		end
@@ -214,6 +251,7 @@ function MenuView.build(ctx, menu, env)
 	end
 
 	function view.destroy()
+		Players.LocalPlayer:SetAttribute("Ski_MenuOpen", false)
 		menu.onChange = nil
 		walletConn.disconnect()
 		clearContent()

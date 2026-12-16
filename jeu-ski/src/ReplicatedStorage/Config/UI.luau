@@ -119,7 +119,7 @@ UI.Controls = {
 	accelerate = { kb = "W / ↑", pad = "RT", touch = "@ui.input.touch_accelerate.label" },
 	turn = { kb = "A / D / ← / →", pad = "LS", touch = "@ui.input.touch_turn.label" },
 	brake = { kb = "S / ↓", pad = "LT", touch = "@ui.input.touch_brake.label" },
-	jump = { kb = "Espace", pad = "A", touch = "@ui.input.touch_jump.label" },
+	jump = { kb = "@ui.input.key_space.label", pad = "A", touch = "@ui.input.touch_jump.label" },
 }
 
 ----------------------------------------------------------------------------------------------------

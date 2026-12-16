@@ -41,6 +41,8 @@ function ShopScreen.render(container: Instance, ctx, env)
 
 	local selectedSlot = nil
 	local busy = false
+	local alive = true
+	local flash = {} -- [itemId] = texte d'erreur serveur affiché sur le bouton quelques secondes
 
 	local function priceOf(item)
 		return ItemPricing.priceOf(Prices, item)
@@ -57,9 +59,11 @@ function ShopScreen.render(container: Instance, ctx, env)
 			return
 		end
 		busy = true
+		draw() -- boutons d'achat grisés pendant l'appel (pas de double achat)
 		task.spawn(function()
 			local ok, result = Net.invoke("ShopBuyItem", id)
 			busy = false
+			draw()
 			local success = ok and type(result) == "table" and result.ok == true
 			local message
 			if success then
@@ -69,6 +73,15 @@ function ShopScreen.render(container: Instance, ctx, env)
 				message = ctx.t(ShopModel.errorKey(err, function(key)
 					return Locale.Strings[key] ~= nil
 				end))
+				-- l'erreur apparaît aussi sur le bouton concerné (en plus du toast)
+				flash[id] = message
+				draw()
+				task.delay(2.5, function()
+					flash[id] = nil
+					if alive then
+						draw()
+					end
+				end)
 			end
 			if env and env.toast then
 				env.toast(message)
@@ -137,9 +150,13 @@ function ShopScreen.render(container: Instance, ctx, env)
 				name = "Detail",
 			})
 			W.button(ctx, row, {
-				text = if e.owned then ctx.t("ui.shop.owned.tag") else ctx.t("ui.shop.buy.btn"),
+				text = if e.owned
+					then ctx.t("ui.shop.owned.tag")
+					elseif flash[e.id] then flash[e.id]
+					elseif busy then (if Locale.Strings["shop.in_progress"] then ctx.t("shop.in_progress") else "…")
+					else ctx.t("ui.shop.buy.btn"),
 				kind = if e.owned then "flat" else "primary",
-				disabled = e.owned,
+				disabled = e.owned or busy,
 				sizeUDim = UDim2.new(0, btnW, 1, 0),
 				position = UDim2.new(1, -btnW, 0, 0),
 				name = "Buy",
@@ -157,6 +174,7 @@ function ShopScreen.render(container: Instance, ctx, env)
 		end
 	end)
 	return function()
+		alive = false
 		conn.disconnect()
 		root:Destroy()
 	end

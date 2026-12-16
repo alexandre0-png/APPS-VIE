@@ -29,6 +29,7 @@ local Locale = require(Config.Locale)
 local UI = require(Config.UI)
 local Remotes = require(ReplicatedStorage.Remotes.Client)
 
+local GlisseBridge = require(script.GlisseBridge)
 local HudView = require(script.HudView)
 local MenuView = require(script.MenuView)
 local EventsModel = require(Shared.UI.EventsModel)
@@ -42,10 +43,13 @@ local EquipmentScreen = require(script.Screens.EquipmentScreen)
 local SeasonScreen = require(script.Screens.SeasonScreen)
 local ShopScreen = require(script.Screens.ShopScreen)
 local RaceOverlay = require(script.RaceOverlay)
+local RewardModel = require(Shared.UI.RewardModel)
+local RewardFeed = require(script.RewardFeed)
 local SettingsApply = require(script.SettingsApply)
 local SettingsScreen = require(script.Screens.SettingsScreen)
 local State = require(script.State)
 local Toast = require(script.Toast)
+local UISounds = require(script.UISounds)
 local TutorialView = require(script.TutorialView)
 
 local Names = Remotes.Names
@@ -105,14 +109,22 @@ local function buildCtx()
 	function ctx.lang(): string
 		return State.language
 	end
+	function ctx.sound(name: string)
+		UISounds.play(name, State.settings.reduce_effects == true)
+	end
 	function ctx.reduceMotion(): boolean
 		return State.settings.reduce_effects == true or State.settings.reduce_camera_motion == true
 	end
 	return ctx
 end
 
+-- Code de langue courant publié pour les autres scripts client (bandeau d'embarquement, etc.).
+local function publishLanguage()
+	player:SetAttribute("Ski_Language", State.language)
+end
+
 local function keyOf(ctx): string
-	return string.format("%s|%s|%d|%s", ctx.profile.platform, tostring(ctx.profile.compact), math.floor(ctx.profile.scale * 10), State.language)
+	return string.format("%d|%.2f|%s|%d|%s", ctx.profile.minSize, ctx.profile.focusBoost, tostring(ctx.profile.compact), math.floor(ctx.profile.scale * 10), State.language)
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -155,6 +167,7 @@ local function setLanguage(code: string)
 		return
 	end
 	State.language = code
+	publishLanguage()
 	State.persistLanguage(code)
 	State.changed:fire("language")
 	rebuild()
@@ -204,11 +217,29 @@ local function fireRemote(name: string, ...: any)
 	end
 end
 
-local function showToast(message: string)
-	if views then
-		views.toast.show(message)
-	end
+local function playSound(name: string)
+	UISounds.play(name, State.settings.reduce_effects == true)
 end
+
+local function showToast(message: string, isError: boolean?): TextLabel?
+	if views then
+		playSound(if isError then "ui_erreur" else "toast")
+		return views.toast.show(message)
+	end
+	return nil
+end
+
+local feed = RewardFeed.new({
+	show = function(message: string)
+		return showToast(message) :: any
+	end,
+	t = function(key: string, params: { [string]: any }?)
+		return text:t(key, State.language, params)
+	end,
+	reduceMotion = function()
+		return State.settings.reduce_effects == true or State.settings.reduce_camera_motion == true
+	end,
+})
 
 local function buildViews()
 	destroyViews()
@@ -306,6 +337,8 @@ local function buildViews()
 	}
 	views.menu.focusCurrent()
 	views.hud.setVisible(replay.hudVisible)
+	-- Bas (en pixels) des boutons Menu et Quitter : le panneau Réglages de la glisse se place dessous.
+	player:SetAttribute("Ski_TopRightInset", ctx.size(52) + ctx.size(48) + ctx.px(24))
 	if replay.race then
 		views.race.setState(replay.race, hud)
 	end
@@ -348,14 +381,21 @@ local function createTutorial(skipRebuild: boolean?)
 end
 
 local function applyProfile(snapshot: any)
+	local firstLoad = tutorial == nil
+	local previousLanguage = State.language
 	State.applySnapshot(snapshot, function(saved: string?, localeId: string?)
 		return text:pickLanguage(saved, localeId)
 	end)
 	SettingsApply.all(State.settings)
+	publishLanguage()
 	HudModel.setDiscipline(hud, State.discipline)
 	player:SetAttribute("Ski_Discipline", State.discipline)
 	createTutorial(true)
-	rebuild() -- langue/réglages du profil
+	-- Une seule reconstruction : au premier profil (tutoriel créé) ou si la langue change ; jamais menu ouvert ni en course.
+	local busy = menu.isOpen or replay.race ~= nil or replay.battle ~= nil or replay.freestyle ~= nil
+	if firstLoad or (State.language ~= previousLanguage and not busy) then
+		rebuild()
+	end
 end
 
 local function loadProfile()
@@ -389,9 +429,36 @@ local function bindRemotes()
 	task.spawn(function()
 		local ok, remote = pcall(Remotes.get, Names.WalletChanged)
 		if ok then
-			(remote :: RemoteEvent).OnClientEvent:Connect(function(wallet: any)
+			(remote :: RemoteEvent).OnClientEvent:Connect(function(wallet: any, delta: any, reason: any)
 				State.setWallet(wallet)
+				feed.pushWallet(delta, reason)
+				if next(RewardModel.gains(delta, reason)) ~= nil then
+					playSound("piece")
+				end
 			end)
+		end
+	end)
+	task.spawn(function()
+		if Names.LiftRide then
+			local ok, remote = pcall(Remotes.get, Names.LiftRide)
+			if ok then
+				(remote :: RemoteEvent).OnClientEvent:Connect(function()
+					playSound("embarquement") -- début de trajet en remontée (annoncé par le serveur)
+				end)
+			end
+		end
+	end)
+	task.spawn(function()
+		if Names.ProgressionChanged then
+			local ok, remote = pcall(Remotes.get, Names.ProgressionChanged)
+			if ok then
+				(remote :: RemoteEvent).OnClientEvent:Connect(function(summary: any)
+					feed.pushProgression(summary)
+					if next(RewardModel.progression(summary)) ~= nil then
+						playSound("niveau")
+					end
+				end)
+			end
 		end
 	end)
 	task.spawn(function()
@@ -437,6 +504,7 @@ local function bindRemotes()
 					if a.type == "announce" and a.minutes then
 						showToast(text:t("ui.events.announce.label", State.language, { name = name, n = a.minutes }))
 					elseif a.type == "start" then
+						playSound("cloche")
 						showToast(text:t("ui.events.start.label", State.language, { name = name }))
 					end
 				end)
@@ -506,7 +574,7 @@ local function bindRemotes()
 				else
 					-- clé absente : message générique plutôt que rien (la clé est journalisée pour la corriger)
 					warn("[UI] clé Notify absente : " .. string.sub(key, 1, 80))
-					showToast(text:t("notify.generic", State.language))
+					showToast(text:t("notify.generic", State.language), true)
 				end
 			end)
 		end
@@ -576,7 +644,7 @@ local function watchLayout()
 				candidate = nil
 			elseif key ~= candidate then
 				candidate = key -- anti-rebond : la nouvelle mise en page doit rester stable 0,25 s
-			elseif not (replay.race or replay.battle or replay.freestyle) then
+			elseif not (menu.isOpen or replay.race or replay.battle or replay.freestyle) then
 				candidate = nil
 				rebuild() -- jamais en pleine course : le bandeau et le bouton Quitter restent intacts
 			end
@@ -712,6 +780,29 @@ function UIController.start()
 	started = true
 	State.platform = detectPlatform()
 	SettingsApply.all(State.settings)
+	player:SetAttribute("Ski_MenuOpen", false)
+	publishLanguage()
+	GlisseBridge.start({
+		setSpeed = function(studsPerSecond: number)
+			UIController.Hud.setSpeed(studsPerSecond)
+		end,
+		setDiscipline = function(discipline: string)
+			UIController.Hud.setDiscipline(discipline)
+		end,
+		startTimer = function()
+			UIController.Hud.startTimer()
+		end,
+		finishTimer = function(seconds: number)
+			HudModel.startTimer(hud, os.clock() - seconds)
+			HudModel.stopTimer(hud, os.clock())
+		end,
+		notify = function(action: string)
+			UIController.notifyAction(action)
+		end,
+		isFreeMode = function(): boolean
+			return hud.mode == "free" and replay.race == nil and replay.battle == nil and replay.freestyle == nil
+		end,
+	})
 	-- Services serveur présents dans l'intégration (remotes déclarées) : leurs écrans deviennent actifs.
 	if Names.RequestMissions and Names.ClaimMission then
 		UIController.registerService("missions")
@@ -738,7 +829,13 @@ function UIController.start()
 	if Names.SeasonPreview and Names.SeasonClaim then
 		UIController.registerService("season")
 	end
-	buildViews()
+	-- Le HUD de prototype de la glisse ne masque ses doublons (vitesse, chrono, aide) qu'une fois le HUD officiel construit.
+	local built = pcall(buildViews)
+	if built then
+		player:SetAttribute("Ski_OfficialHud", true)
+	else
+		warn("[UI] construction de l'interface échouée : le HUD de prototype reste visible")
+	end
 	bindInputs()
 	bindRemotes()
 	loadProfile()
