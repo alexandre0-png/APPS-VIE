@@ -157,3 +157,16 @@ Réellement lancés :
 - `stylua` 2.7.0 (installé par `scripts/setup-roblox-toolchain.sh` dans `~/.roblox-tools/bin`) : **exécuté** sur les 3 fichiers nouveaux (`CalendarView.lua`, `CalendarUi.lua`, `tests/calendrier_visuel.luau`), formatés puis `stylua --check` OK. Les autres fichiers ne sont pas reformatés (diff limité).
 - `selene` 0.33.0 : **lancé, échec** « failed to collect roblox standard library: error when getting API dump » (dump de l'API non téléchargeable ici). Rojo, Lune : non installés (script d'installation interrompu à 300 s), **non exécutés**.
 - Non testé : rendu réel dans Studio (polices, images d'œufs et de pets, pulsation, tailles au doigt) : voir `A_FAIRE_UTILISATEUR.md` §0vicies.
+
+
+## Passe « monde 3 : hub, budget de Parts, muret du plateau, zones hors carte » (2026-12-16)
+
+| Commande | Résultat |
+|---|---|
+| `git tag backup/jeu3-monde3-2026-12-16` | Exécuté avant les modifications. |
+| `python3 roblox/tests/run_carte.py` | **Exécuté : 47 réussis, 0 échec** (24 avant la passe). Test de mutation : piédestaux réactivés, dossier CastleRun retiré, pas japonais remontés à 0,5, poteaux du panneau retirés, ouverture de la cascade fermée : 5 contrôles échouent comme prévu. |
+| `python3 roblox/tools/run_tests.py` | **Exécuté : 6789 réussis, 0 échec.** Une première exécution avait trouvé 2 échecs (masquage des domaines : la caméra lue à chaque tour faisait échouer le tour) ; corrigé (caméra lue seulement en mode Scriptable), puis relancé. |
+| `python3 roblox/tools/build_place.py` | Exécuté après la dernière modification de code (ChipeOeufs.rbxlx, Hub.rbxlx). |
+| `python3 roblox/tools/check.py` | **Exécuté après la correction : « Aucun problème détecté ».** (La première exécution signalait 1 problème : les 2 tests en échec ci-dessus.) |
+| stylua, selene, rojo, Lune, luau-analyze | **Non exécutés** : absents de l'environnement (`which` ne trouve aucun d'eux). |
+| Playtest Studio | **Non fait** : rendu du hub, muret, masquage des salles du Château et cinématique sont seulement relus (scénarios dans `A_FAIRE_UTILISATEUR.md`). |

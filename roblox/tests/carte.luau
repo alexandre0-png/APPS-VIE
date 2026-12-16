@@ -567,4 +567,480 @@ return function(env)
 	end
 	local sec = M2.security
 	check("Marché : vendeurs (" .. (okL and #layout.list or 0) .. ") et comptoir Sécurité accessibles (aucun sur la ligne des cloisons : " .. blockedV .. ")", okL and blockedV == 0 and dist(sec.x, sec.z, hl.x, hl.z) > hl.r + sec.r)
+	---------------------------------------------------------------- 6. Hub (PASSE 3) : 300 x 300, collines basses, un seul matériau de chemin, ni chevauchement ni Part flottante
+	suite("Hub (passe 3) : emprise 300 x 300, collines basses (palette de la carte), un seul matériau de chemin, aucune surface coplanaire, aucune Part flottante")
+	do
+		-- Roblox factice avec de VRAIES rotations (lookAt, Angles, produit) : les piliers, linteaux et pierres sont mesurés à leur place réelle
+		local function v3(x, y, z)
+			return setmetatable({ X = x, Y = y, Z = z }, {
+				__add = function(a, b) return v3(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end,
+				__sub = function(a, b) return v3(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end,
+				__mul = function(a, b) return type(b) == "number" and v3(a.X * b, a.Y * b, a.Z * b) or v3(a.X * b.X, a.Y * b.Y, a.Z * b.Z) end,
+			})
+		end
+		local CFM = {}
+		local function mkcf(px, py, pz, R)
+			local c = setmetatable({ X = px, Y = py, Z = pz, R = R, Position = v3(px, py, pz) }, CFM)
+			return c
+		end
+		local I3 = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } }
+		local function mm(A, B)
+			local C = { {}, {}, {} }
+			for i = 1, 3 do
+				for j = 1, 3 do
+					C[i][j] = A[i][1] * B[1][j] + A[i][2] * B[2][j] + A[i][3] * B[3][j]
+				end
+			end
+			return C
+		end
+		CFM.__mul = function(a, b)
+			if getmetatable(b) == CFM then
+				local R = a.R
+				return mkcf(a.X + R[1][1] * b.X + R[1][2] * b.Y + R[1][3] * b.Z, a.Y + R[2][1] * b.X + R[2][2] * b.Y + R[2][3] * b.Z, a.Z + R[3][1] * b.X + R[3][2] * b.Y + R[3][3] * b.Z, mm(a.R, b.R))
+			end
+			local R = a.R
+			return v3(a.X + R[1][1] * b.X + R[1][2] * b.Y + R[1][3] * b.Z, a.Y + R[2][1] * b.X + R[2][2] * b.Y + R[2][3] * b.Z, a.Z + R[3][1] * b.X + R[3][2] * b.Y + R[3][3] * b.Z)
+		end
+		CFM.__add = function(a, v) return mkcf(a.X + v.X, a.Y + v.Y, a.Z + v.Z, a.R) end
+		local CFrameH = {
+			new = function(x, y, z)
+				if type(x) == "table" then
+					return mkcf(x.X, x.Y, x.Z, I3)
+				end
+				return mkcf(x or 0, y or 0, z or 0, I3)
+			end,
+			Angles = function(rx, ry, rz)
+				local cx, sx, cy, sy, cz, sz = math.cos(rx), math.sin(rx), math.cos(ry), math.sin(ry), math.cos(rz), math.sin(rz)
+				local Rx = { { 1, 0, 0 }, { 0, cx, -sx }, { 0, sx, cx } }
+				local Ry = { { cy, 0, sy }, { 0, 1, 0 }, { -sy, 0, cy } }
+				local Rz = { { cz, -sz, 0 }, { sz, cz, 0 }, { 0, 0, 1 } }
+				return mkcf(0, 0, 0, mm(mm(Rx, Ry), Rz))
+			end,
+			lookAt = function(at, target)
+				local lx, ly, lz = target.X - at.X, target.Y - at.Y, target.Z - at.Z
+				local l = math.sqrt(lx * lx + ly * ly + lz * lz)
+				lx, ly, lz = lx / l, ly / l, lz / l
+				local rx, ry, rz = -lz, 0, lx -- look x up(0,1,0)
+				local rl = math.sqrt(rx * rx + rz * rz)
+				rx, rz = rx / rl, rz / rl
+				local ux, uy, uz = ry * lz - rz * ly, rz * lx - rx * lz, rx * ly - ry * lx
+				return mkcf(at.X, at.Y, at.Z, { { rx, ux, -lx }, { ry, uy, -ly }, { rz, uz, -lz } })
+			end,
+		}
+		local hubParts = {}
+		local function hInst(class)
+			local o = { ClassName = class, attrs = {}, Transparency = 0 }
+			function o:SetAttribute(k, v) self.attrs[k] = v end
+			function o:GetAttribute(k) return self.attrs[k] end
+			function o:FindFirstChildOfClass() return nil end
+			function o:FindFirstChild() return nil end
+			if class == "Part" or class == "SpawnLocation" then
+				hubParts[#hubParts + 1] = o
+			end
+			return o
+		end
+		local lightingStub = hInst("Lighting")
+		local hubEnv = {
+			Color3 = color3, Vector3 = { new = function(x, y, z) return v3(x or 0, y or 0, z or 0) end }, Vector2 = { new = function(x, y) return { X = x, Y = y } end },
+			CFrame = CFrameH, Enum = setmetatable({}, enumMeta), Instance = { new = hInst },
+			UDim2 = { fromOffset = function() return {} end, fromScale = function() return {} end, new = function() return {} end },
+			ColorSequence = { new = function() return {} end }, NumberRange = { new = function() return {} end }, NumberSequence = { new = function() return {} end },
+			Random = { new = function(seed)
+				local st = seed or 1
+				local function nxt()
+					st = (st * 16807) % 2147483647
+					return st / 2147483647
+				end
+				return { NextNumber = function(_, a, b) return a + nxt() * (b - a) end, NextInteger = function(_, a, b) return math.floor(a + nxt() * (b - a + 1)) end }
+			end },
+			game = { GetService = function(_, name)
+				if name == "Lighting" then
+					return lightingStub
+				end
+				return { AddTag = function() end }
+			end },
+			workspace = {},
+		}
+		local HubWorld = load("roblox/src/Hub/ServerScriptService/HubWorld.lua", "HubWorld", hubEnv)
+		local okH, hw = pcall(HubWorld.build, Config)
+		check("Hub : HubWorld.build s'exécute avec le Roblox factice" .. (okH and "" or " : " .. tostring(hw)), okH)
+		-- boîte englobante monde d'une Part (cylindre : boîte de la Part tournée ; boule : sphère)
+		local function box(p)
+			local c = p.CFrame or mkcf(p.Position.X, p.Position.Y, p.Position.Z, I3)
+			local s = p.Size
+			if p.Shape == "PartType.Ball" then
+				local r = s.X / 2
+				return { x0 = c.X - r, x1 = c.X + r, y0 = c.Y - r, y1 = c.Y + r, z0 = c.Z - r, z1 = c.Z + r, ball = true, cx = c.X, cy = c.Y, cz = c.Z, r = r }
+			end
+			local R = c.R
+			local ex = math.abs(R[1][1]) * s.X / 2 + math.abs(R[1][2]) * s.Y / 2 + math.abs(R[1][3]) * s.Z / 2
+			local ey = math.abs(R[2][1]) * s.X / 2 + math.abs(R[2][2]) * s.Y / 2 + math.abs(R[2][3]) * s.Z / 2
+			local ez = math.abs(R[3][1]) * s.X / 2 + math.abs(R[3][2]) * s.Y / 2 + math.abs(R[3][3]) * s.Z / 2
+			local upright = math.abs(R[2][1]) > 0.99 or math.abs(R[2][2]) > 0.99 -- faces haut / bas horizontales (bloc droit ou cylindre debout)
+			return { x0 = c.X - ex, x1 = c.X + ex, y0 = c.Y - ey, y1 = c.Y + ey, z0 = c.Z - ez, z1 = c.Z + ez, flat = upright, cx = c.X, cz = c.Z, cyl = p.Shape == "PartType.Cylinder", d = math.max(s.Y, s.Z) }
+		end
+		local HALF = HubWorld.HALF
+		local outside, floating, coplanar, hillsBad, pathMats, bigBalls = {}, {}, {}, {}, {}, 0
+		local hills, visible = {}, {}
+		for _, p in ipairs(hubParts) do
+			p.box = box(p)
+			if p.Transparency < 1 then
+				visible[#visible + 1] = p
+			end
+		end
+		for _, p in ipairs(hubParts) do
+			local b = p.box
+			if p.Name == "Hill" then
+				hills[#hills + 1] = p
+				local top = b.y1
+				local col = p.Color
+				local okCol = false
+				for _, hc in ipairs(HubWorld.HILL_COLORS) do
+					if math.abs(col.R * 255 - hc[1]) < 0.5 and math.abs(col.G * 255 - hc[2]) < 0.5 and math.abs(col.B * 255 - hc[3]) < 0.5 then
+						okCol = true
+					end
+				end
+				if top > 10 or not okCol or p.Material ~= "Material.Grass" then
+					hillsBad[#hillsBad + 1] = string.format("colline (%.0f, %.0f) haut %.1f", b.cx, b.cz, top)
+				end
+			elseif b.ball and b.r > 4 and p.Name ~= "Leaves" then
+				bigBalls = bigBalls + 1
+			end
+			if b.x0 < -HALF - 0.01 or b.x1 > HALF + 0.01 or b.z0 < -HALF - 0.01 or b.z1 > HALF + 0.01 then
+				outside[#outside + 1] = string.format("%s (%.0f, %.0f)", tostring(p.Name), (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2)
+			end
+			if p.Name == "Plaza" or p.Name == "PlazaRing" or p.Name == "PathStone" then
+				pathMats[tostring(p.Material)] = true
+			end
+		end
+		local function touches(a, b, tol)
+			return a.x0 <= b.x1 + tol and b.x0 <= a.x1 + tol and a.y0 <= b.y1 + tol and b.y0 <= a.y1 + tol and a.z0 <= b.z1 + tol and b.z0 <= a.z1 + tol
+		end
+		for _, p in ipairs(visible) do
+			local b = p.box
+			if b.y0 > 0.05 then
+				local held = false
+				for _, q in ipairs(hubParts) do
+					if q ~= p and q.Name ~= "Fireflies" and touches(b, q.box, 0.05) then
+						held = true
+					end
+				end
+				if not held then
+					floating[#floating + 1] = string.format("%s (%.0f, %.1f, %.0f)", tostring(p.Name), b.cx, b.y0, b.cz)
+				end
+			end
+		end
+		-- surfaces coplanaires : deux dessus (ou deux dessous visibles à travers une Part translucide) dans le même plan, emprises qui se recouvrent
+		local function footOverlap(a, b)
+			if a.cyl and b.cyl then
+				return dist(a.cx, a.cz, b.cx, b.cz) < (a.d + b.d) / 2 - 0.01
+			end
+			return a.x0 < b.x1 - 0.01 and b.x0 < a.x1 - 0.01 and a.z0 < b.z1 - 0.01 and b.z0 < a.z1 - 0.01
+		end
+		for i = 1, #visible do
+			local a = visible[i]
+			for j = i + 1, #visible do
+				local b = visible[j]
+				local A, B2 = a.box, b.box
+				if A.flat and B2.flat and footOverlap(A, B2) then
+					local same = math.abs(A.y1 - B2.y1) < 0.01 or math.abs(A.y0 - B2.y0) < 0.01 and A.y0 > 0.01
+					local seeThrough = (a.Transparency > 0 and math.abs(A.y0 - B2.y1) < 0.01) or (b.Transparency > 0 and math.abs(B2.y0 - A.y1) < 0.01)
+					if same or seeThrough then
+						coplanar[#coplanar + 1] = string.format("%s / %s (%.0f, %.0f)", tostring(a.Name), tostring(b.Name), A.cx, A.cz)
+					end
+				end
+			end
+		end
+		local ground
+		for _, p in ipairs(hubParts) do
+			if p.Name == "Ground" then
+				ground = p
+			end
+		end
+		report("hub : Parts hors de l'emprise 300 x 300", outside)
+		report("hub : Parts flottantes", floating)
+		report("hub : surfaces coplanaires qui se recouvrent", coplanar)
+		report("hub : collines hors palette ou trop hautes", hillsBad)
+		local matN = 0
+		for _ in pairs(pathMats) do
+			matN = matN + 1
+		end
+		print("  [carte] hub : " .. #hubParts .. " Parts, " .. #hills .. " collines")
+		check("Hub : sol de " .. (ground and ground.Size.X or 0) .. " x " .. (ground and ground.Size.Z or 0) .. " studs (≤ 300 x 300) ; aucune Part hors de l'emprise (" .. #outside .. ")", ground ~= nil and ground.Size.X <= 300 and ground.Size.Z <= 300 and #outside == 0)
+		check("Hub : plus aucune grosse sphère verte (" .. bigBalls .. ") ; " .. #hills .. " collines basses (≥ 8, ≤ 10 studs, verts de la lisière de la carte, herbe) (" .. #hillsBad .. " hors règle)", bigBalls == 0 and #hills >= 8 and #hillsBad == 0)
+		check("Hub : collines entières dans l'emprise (sphère comprise, rien ne dépasse sous le bord du sol)", (function()
+			for _, hl in ipairs(hills) do
+				local b = hl.box
+				if math.abs(b.cx) + b.r > HALF or math.abs(b.cz) + b.r > HALF then
+					return false
+				end
+			end
+			return true
+		end)())
+		check("Hub : un seul matériau pour la place, son anneau et les pas japonais (" .. matN .. ")", matN == 1 and pathMats["Material." .. Config.PATH_STYLE.material] == true)
+		check("Hub : aucune surface coplanaire qui se recouvre (z-fighting) (" .. #coplanar .. ")", #coplanar == 0)
+		check("Hub : aucune Part visible flottante (bas au-dessus du sol sans appui) (" .. #floating .. ")", #floating == 0)
+		-- décor catalogue (prévu pour l'ancien hub de 420) ramené dans l'emprise, hors des portails, de la place, des pas japonais et des collines
+		local res = HubWorld.reserved(Config)
+		local hillPlan = HubWorld.hillPlan(Config)
+		local scnBad = {}
+		for _, e in ipairs(Config.HubScenery) do
+			local d = Config.Assets.sceneryDims[e[1]]
+			local r = d and d.r or 5
+			local x, z = HubWorld.fitSpot(e[2], e[3], r)
+			if math.abs(x) + r > HALF - HubWorld.WALL_T or math.abs(z) + r > HALF - HubWorld.WALL_T then
+				scnBad[#scnBad + 1] = e[1] .. " hors emprise"
+			end
+			for _, c in ipairs(HubWorld.portalCenters(#Config.Game.Sizes)) do
+				if dist(x, z, c.x, c.z) < 12 + r then
+					scnBad[#scnBad + 1] = e[1] .. " sur un portail"
+				end
+			end
+			if dist(x, z, 0, 0) < HubWorld.PLAZA_R + r then
+				scnBad[#scnBad + 1] = e[1] .. " sur la place"
+			end
+			for _, st in ipairs(HubWorld.pathStones(#Config.Game.Sizes)) do
+				if dist(x, z, st.x, st.z) < r + HubWorld.STONE_D / 2 then
+					scnBad[#scnBad + 1] = e[1] .. " sur un pas japonais"
+				end
+			end
+			for _, hl in ipairs(hillPlan) do
+				if dist(x, z, hl.x, hl.z) < r + hl.r then
+					scnBad[#scnBad + 1] = e[1] .. " sur une colline"
+				end
+			end
+		end
+		report("hub : décor catalogue mal placé", scnBad)
+		check("Hub : décor catalogue (" .. #Config.HubScenery .. " modèles) ramené dans l'emprise, hors des portails, de la place, des chemins et des collines (" .. #scnBad .. ")", #scnBad == 0 and #res > 20)
+		local treesBad = 0
+		for _, p in ipairs(hubParts) do
+			if p.Name == "Trunk" then
+				for _, st in ipairs(HubWorld.pathStones(#Config.Game.Sizes)) do
+					if dist(p.box.cx, p.box.cz, st.x, st.z) < 4 then
+						treesBad = treesBad + 1
+					end
+				end
+			end
+		end
+		check("Hub : aucun arbre sur un pas japonais (" .. treesBad .. ") ; filet anti-chute du hub à l'échelle (Spawn.PRESETS.hub.half " .. "≤ 160)", treesBad == 0 and load("roblox/src/ReplicatedStorage/Spawn.lua", "Spawn").PRESETS.hub.half <= 160)
+		check("Hub : fitSpot ramène un point hors emprise dans l'emprise et laisse un point intérieur intact ; entrée invalide -> centre", (function()
+			local x, z = HubWorld.fitSpot(0, 165, 5)
+			local a, b = HubWorld.fitSpot(10, 20, 5)
+			local n1, n2 = HubWorld.fitSpot(nil, 3, 1)
+			return math.abs(z) + 5 <= HALF - HubWorld.WALL_T and x == 0 and a == 10 and b == 20 and n1 == 0 and n2 == 0
+		end)())
+	end
+	---------------------------------------------------------------- 7. Plateau du château (PASSE 3) : muret du contour, avancée sous le chemin qui débordait
+	suite("Carte (passe 3) : contour du plateau de Zed (muret sobre, accès ouverts), avancée sous le sentier Court, barrière de Zed dans le plateau")
+	local C, H = M2.castle, M2.castle.h
+	local edges = Scenery.plateauEdges(Config, G)
+	local PW = Scenery.PLATEAU_WALL
+	local wallBad, wallHits = {}, {}
+	local onPlateau = {}
+	for _, o in ipairs(objects) do
+		if G.onPlateau(o.x, o.z) then
+			onPlateau[#onPlateau + 1] = o
+		end
+	end
+	local sb
+	for _, b in ipairs(G.bridges) do
+		if b.stone then
+			sb = b
+		end
+	end
+	local L = G.landing
+	for _, w in ipairs(edges.walls) do
+		local mx, mz = (w[1] + w[3]) / 2, (w[2] + w[4]) / 2
+		-- sur le bord (dans la bande de 1,2 stud intérieure), jamais devant le pont, le palier, la cascade ni sur un chemin du plateau
+		local inBand = (math.abs(mz - C.z1) <= PW.t or math.abs(mz - C.z0) <= PW.t or math.abs(mx - C.x0) <= PW.t or math.abs(mx - C.x1) <= PW.t)
+		if not inBand then
+			wallBad[#wallBad + 1] = string.format("muret hors du bord (%.0f, %.0f)", mx, mz)
+		end
+		if MapGeo.distToSegment(sb.x, C.z1, w[1], w[2], w[3], w[4]) < sb.w / 2 + 0.5 then
+			wallBad[#wallBad + 1] = "muret devant le pont de pierre"
+		end
+		if MapGeo.distToSegment(L.x1, (L.z0 + L.z1) / 2, w[1], w[2], w[3], w[4]) < (L.z1 - L.z0) / 2 + 0.5 then
+			wallBad[#wallBad + 1] = "muret entre le palier et le plateau"
+		end
+		if MapGeo.distToSegment(M2.waterfall.x, C.z1, w[1], w[2], w[3], w[4]) < 3.5 then
+			wallBad[#wallBad + 1] = "muret devant la cascade"
+		end
+		for _, pth in ipairs(M2.paths) do
+			if (pth.y or 0) == H then
+				local half = pth.kind == "minor" and M2.minorHalf or M2.pathHalf
+				for q = 1, #pth.pts - 1 do
+					local a, b = pth.pts[q], pth.pts[q + 1]
+					-- dalle du chemin = rectangle (extrémités carrées) ; muret échantillonné tous les 0,5 stud
+					local sl = dist(a[1], a[2], b[1], b[2])
+					local ux, uz = (b[1] - a[1]) / sl, (b[2] - a[2]) / sl
+					local wl = dist(w[1], w[2], w[3], w[4])
+					local hit = false
+					for k = 0, math.ceil(wl / 0.5) do
+						local f = math.min(1, k * 0.5 / wl)
+						local px, pz = w[1] + (w[3] - w[1]) * f - a[1], w[2] + (w[4] - w[2]) * f - a[2]
+						local along, across = px * ux + pz * uz, math.abs(-px * uz + pz * ux)
+						if along > -PW.t / 2 and along < sl + PW.t / 2 and across < half + PW.t / 2 then
+							hit = true
+						end
+					end
+					if hit then
+						wallBad[#wallBad + 1] = "muret sur le chemin " .. pth.name
+					end
+				end
+			end
+		end
+		for _, o in ipairs(onPlateau) do
+			if MapGeo.distToSegment(o.x, o.z, w[1], w[2], w[3], w[4]) < o.r + PW.t / 2 then
+				wallHits[#wallHits + 1] = string.format("%s (%.0f, %.0f)", o.src, o.x, o.z)
+			end
+		end
+	end
+	report("muret du plateau mal placé", wallBad)
+	report("objets coupés par le muret du plateau", wallHits)
+	local sides = {}
+	for _, w in ipairs(edges.walls) do
+		sides[w.side] = true
+	end
+	check("Plateau : muret sur les 4 côtés (" .. #edges.walls .. " tronçons), " .. PW.h .. " de haut (≤ 2 : s'enjambe d'un saut), pierre sobre", #edges.walls >= 4 and sides.N and sides.S and sides.E and sides.W and PW.h <= 2 and PW.color[1] < 200)
+	check("Plateau : muret ouvert devant le pont, le palier, la cascade et les chemins du plateau (" .. #wallBad .. ")", #wallBad == 0)
+	check("Plateau : aucun objet de décor coupé par le muret (" .. #wallHits .. ")", #wallHits == 0)
+	-- le sentier Court débordait de 3 studs dans le vide : chaque point de sa bande hors du plateau est porté (avancée, tablier du pont, palier)
+	local unsupported = 0
+	for _, pth in ipairs(M2.paths) do
+		if (pth.y or 0) == H then
+			local half = pth.kind == "minor" and M2.minorHalf or M2.pathHalf
+			for q = 1, #pth.pts - 1 do
+				local a, b = pth.pts[q], pth.pts[q + 1]
+				local len = dist(a[1], a[2], b[1], b[2])
+				local ux, uz = (b[1] - a[1]) / len, (b[2] - a[2]) / len
+				for k = 0, 20 do
+					for _, off in ipairs({ -half + 0.2, 0, half - 0.2 }) do
+						local x, z = a[1] + ux * len * k / 20 - uz * off, a[2] + uz * len * k / 20 + ux * off
+						local held = G.onPlateau(x, z) or (math.abs(x - sb.x) <= sb.w / 2 and z <= sb.z + sb.len / 2 + 1 and z >= C.z1 - 0.01)
+						for _, l in ipairs(edges.ledges) do
+							if x >= l.x0 - 0.01 and x <= l.x1 + 0.01 and z >= l.z0 - 0.01 and z <= l.z1 + 0.01 then
+								held = true
+							end
+						end
+						if not held then
+							unsupported = unsupported + 1
+						end
+					end
+				end
+			end
+		end
+	end
+	check("Plateau : les chemins du plateau ne débordent plus dans le vide (" .. #edges.ledges .. " avancée(s) de falaise ; points sans appui : " .. unsupported .. ")", unsupported == 0 and #edges.ledges >= 1)
+	check("Plateau : les avancées ne touchent ni le pont, ni le palier, ni l'eau", (function()
+		for _, l in ipairs(edges.ledges) do
+			if l.x0 < sb.x + sb.w / 2 or (l.x0 < L.x1 and l.z1 > L.z0 and l.z0 < L.z1) then
+				return false
+			end
+			for _, cx in ipairs({ l.x0, l.x1 }) do
+				for _, cz in ipairs({ l.z0, l.z1 }) do
+					if G.waterEdgeDist(cx, cz, true) < 1 then
+						return false
+					end
+				end
+			end
+		end
+		return true
+	end)())
+
+	---------------------------------------------------------------- 8. Démarrage réel (PASSE 3) : budget de Parts, plateau, rien de visible hors du sol de la carte
+	suite("Carte (passe 3) : budget de Parts de la carte (≤ 1100), aucune Part enfouie inutile, rien de visible hors carte sauf zones masquées de loin")
+	local RT = env.newRuntime and env.newRuntime({ fs = fs, luau = luau, placeId = Config.Game.Places.game })
+	if RT then
+		local main = RT.buildTree("roblox/src", false)
+		RT.task.spawn(function()
+			RT.runScript(main)
+		end)
+		RT.step(2)
+		local built
+		for _, line in ipairs(RT.prints) do
+			local n = line:match("%[Builder%] carte construite : (%d+) Parts")
+			if n then
+				built = tonumber(n)
+			end
+		end
+		check("Budget : carte procédurale de " .. tostring(built) .. " Parts (cible ≤ 1100, budget " .. Config.Map.budgetParts .. ")", built ~= nil and built <= 1100)
+		local function props(d)
+			return rawget(d, "__props")
+		end
+		local function posOf(d)
+			local pr = props(d)
+			return pr.Position or (pr.CFrame and pr.CFrame.Position)
+		end
+		local world = RT.workspace:FindFirstChild("World")
+		local slabs, zedGate, plateauWalls, runFolder = 0, nil, 0, world and world:FindFirstChild("CastleRun")
+		local entryInWorld = 0
+		for _, d in ipairs(world and world:GetChildren() or {}) do
+			local nm = props(d).Name
+			if nm == "CastleEntry" or nm == "CastleGatePillar" or nm == "CastleGateTop" or nm == "CastleBoard" then
+				entryInWorld = entryInWorld + 1
+			end
+		end
+		for _, d in ipairs(world and world:GetDescendants() or {}) do
+			if d:IsA("BasePart") then
+				local nm = props(d).Name
+				if nm == "PedestalSlab" then
+					slabs = slabs + 1
+				elseif nm == "PlateauWall" then
+					plateauWalls = plateauWalls + 1
+				elseif nm == "ZoneGate" and props(d.Parent).Name == "Rival_Zed" then
+					zedGate = d
+				end
+			end
+		end
+		check("Budget : aucune dalle de piédestal enfouie dans la plateforme des bases (" .. slabs .. ", avant : 100 Parts invisibles)", slabs == 0)
+		check("Plateau : " .. plateauWalls .. " tronçons de muret posés au démarrage réel (comme le plan pur : " .. (#edges.walls + #edges.ledges) .. ")", plateauWalls == #edges.walls + #edges.ledges)
+		local zt = G.terr("zed")
+		local zs = zedGate and props(zedGate).Size
+		local zr = zs and zs.Y / 2
+		check("Barrière de Zed : disque (rayon " .. tostring(zr) .. ") entièrement dans le plateau, en deçà du muret (ne sort plus de la falaise)", zr ~= nil and zt.x - zr >= C.x0 + PW.t and zt.x + zr <= C.x1 - PW.t and zt.z - zr >= C.z0 + PW.t and zt.z + zr <= C.z1 - PW.t)
+		-- « truc blanc au milieu de nulle part » : aucune Part visible dont le centre est hors du sol de la carte (520 x 760), sauf dans une zone hors carte
+		-- masquée de loin (Culling.offMapZones) ; ces zones sont masquées depuis TOUT point de la zone jouable
+		local CullingM = load("roblox/src/ReplicatedStorage/Culling.lua", "Culling")
+		local CastleM = load("roblox/src/ReplicatedStorage/Castle.lua", "Castle")
+		local HallM = load("roblox/src/ReplicatedStorage/CastleHall.lua", "CastleHall")
+		local zonesOff = CullingM.offMapZones(CastleM, HallM)
+		local stray, inRunOut = {}, 0
+		local gw, gd = M2.backdrop.w / 2, M2.backdrop.d / 2
+		for _, d in ipairs(RT.workspace:GetDescendants()) do
+			if d:IsA("BasePart") and (props(d).Transparency or 0) < 1 then
+				local p = posOf(d)
+				if p and (math.abs(p.X) > gw + 1 or math.abs(p.Z) > gd + 1) then
+					local covered = false
+					local a = d.Parent
+					while a and a ~= RT.workspace do
+						for _, z in ipairs(zonesOff) do
+							if props(a).Name == z.name then
+								covered = true
+								if CullingM.distanceToRect(p.X, p.Z, z) > 0 then
+									inRunOut = inRunOut + 1 -- dans le dossier masqué mais hors de son emprise : ne serait jamais réaffiché
+								end
+							end
+						end
+						a = a.Parent
+					end
+					if not covered then
+						stray[#stray + 1] = string.format("%s (%.0f, %.0f, %.0f)", props(d).Name, p.X, p.Y, p.Z)
+					end
+				end
+			end
+		end
+		report("Parts visibles hors du sol de la carte (non masquées)", stray)
+		local B2 = M2.bounds
+		local nearest = math.huge
+		for _, z in ipairs(zonesOff) do
+			for _, c in ipairs({ { B2.x0, B2.z0 }, { B2.x1, B2.z0 }, { B2.x0, B2.z1 }, { B2.x1, B2.z1 }, { B2.x1, (B2.z0 + B2.z1) / 2 }, { (B2.x0 + B2.x1) / 2, B2.z1 } }) do
+				nearest = math.min(nearest, CullingM.distanceToRect(c[1], c[2], z))
+			end
+		end
+		check("Hors carte : aucune Part visible hors du sol de la carte sans masquage de loin (" .. #stray .. ") ; salles du Château dans le dossier CastleRun (" .. tostring(runFolder ~= nil) .. "), portique resté sur la carte (" .. entryInWorld .. "/5)", #stray == 0 and runFolder ~= nil and entryInWorld == 5 and inRunOut == 0)
+		check(string.format("Hors carte : salles et salon du Château masqués depuis toute la zone jouable (au plus près : %.0f studs > cullAt %d)", nearest, Config.Culling.cullAt), nearest > Config.Culling.cullAt)
+		check("Culling : distance à un rectangle (0 dedans, exacte dehors) ; zones rectangulaires et circulaires", CullingM.distanceToRect(5, 5, { x0 = 0, x1 = 10, z0 = 0, z1 = 10 }) == 0 and CullingM.distanceToRect(13, 14, { x0 = 0, x1 = 10, z0 = 0, z1 = 10 }) == 5 and CullingM.distanceToZone(20, 0, { x = 0, z = 0, radius = 5 }) == 15)
+		local srcCull = fs.readFile("roblox/src/StarterPlayerScripts/Culling.client.lua")
+		check("Culling (client) : zones hors carte branchées, distance au personnage OU à la caméra de cinématique (Scriptable seulement), contrôle ≤ 0,25 s", srcCull:find("Culling.offMapZones(", 1, true) ~= nil and srcCull:find("cam.CameraType ~= Enum.CameraType.Scriptable", 1, true) ~= nil and srcCull:find("math.min(d, Culling.distanceToZone(camPos.X, camPos.Z, zone))", 1, true) ~= nil and srcCull:find("math.min(Config.Culling.interval, 0.25)", 1, true) ~= nil)
+	end
 end
