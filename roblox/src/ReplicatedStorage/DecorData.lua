@@ -111,7 +111,7 @@ F.grand_oeuf = { id = 105937533403248, prevId = 140225439366673, pulse = "Runes_
 -- (sol, inscription, pied de drapeau au ras du sol) : « inscription Arène sous le sol ». Le bas du modèle est maintenant au-dessus du sable.
 -- Lot 19 : nouveau colisée, ouverture (arc triomphal) sur -Z : le code tourne déjà -Z vers l'entrée de l'arène ; ancien modèle en repli (prevId).
 -- Lot 20 : colisée refait (3 pièces Murs / Gradins / Sable, pierre claire, ouverture sur -Z) ; le colisée du lot 19 devient le repli (prevId).
-F.arena_colosseum = { id = 82892534145235, prevId = 88938422442726, lot = 15, cap = 300, zone = "arena", y0 = 0.3, share = 0.30, hide = { "ArenaWall", "ArenaSteps" }, dims = { 70.8, 21, 70.8 } }
+F.arena_colosseum = { id = 82892534145235, prevId = 88938422442726, lot = 15, cap = 300, zone = "arena", y0 = 0.3, share = 0.30, hide = { "ArenaWall", "ArenaSteps", "ArenaPattern" }, dims = { 70.8, 21, 70.8 } }
 
 ---------------------------------------------------------------- Lot 16 : accessoires de marché
 -- Étals décoratifs (sans fonction de jeu) en couronne de la place, de face vers le centre ; les 3 étals interactifs procéduraux restent intacts.

@@ -1876,6 +1876,7 @@ do
 		game = { GetService = function() return { AddTag = function() end } end },
 	}
 	local Scenery = luau.load(fs.readFile("roblox/src/ServerScriptService/Scenery.lua"), { debugName = "Scenery", environment = env })()
+	Scenery.BridgeKit = luau.load(fs.readFile("roblox/src/ReplicatedStorage/BridgeKit.lua"), { debugName = "BridgeKit" })() -- PASSE 4 DÉCOR : pas de `require` hors Roblox
 	local made = 0
 	local function mk(props)
 		made = made + 1
@@ -2027,6 +2028,7 @@ do
 	local env = f.env
 	env.script = { Parent = {} }
 	local HubWorld = luau.load(fs.readFile("roblox/src/Hub/ServerScriptService/HubWorld.lua"), { debugName = "HubWorld", environment = env })()
+	HubWorld.BridgeKit = luau.load(fs.readFile("roblox/src/ReplicatedStorage/BridgeKit.lua"), { debugName = "BridgeKit" })() -- PASSE 4 DÉCOR
 	local ok, world = pcall(HubWorld.build, Config)
 	check("HubWorld.build : s'exécute sans erreur" .. (ok and "" or " : " .. tostring(world)), ok)
 	if ok then
@@ -6209,13 +6211,15 @@ do
 	end
 	check("Village du hub : " .. #Config.HubScenery .. " éléments, aucun recouvrement, hors place et portails (marge min " .. string.format("%.1f", worst) .. ") " .. why, hubOk)
 	local pond = Config.HubPond
-	local bridge
+	-- PASSE 4 DÉCOR : le modèle scn_pont_pierre (40 studs sur une mare de 18) est remplacé par un pont de bois procédural (Shared/BridgeKit)
+	local hb = Config.HubBridge
+	local stoneLeft = false
 	for _, e in ipairs(Config.HubScenery) do
 		if e[1] == "scn_pont_pierre" then
-			bridge = e
+			stoneLeft = true
 		end
 	end
-	check("Hub : le pont de pierre (40 de long) enjambe la mare (" .. pond.w .. " de large) et est centré dessus", bridge ~= nil and D.scn_pont_pierre.len > pond.w and bridge[2] == pond.x and bridge[3] == pond.z)
+	check("Hub : pont de bois (Config.HubBridge, " .. tostring(hb and hb.len) .. " studs) centré sur la mare, en travers de sa petite largeur (" .. pond.d .. "), culées sur l'herbe ; plus de modèle de pont de pierre", hb ~= nil and not stoneLeft and hb.x == pond.x and hb.z == pond.z and hb.axis == "NS" and hb.len >= pond.d + 2 * 2.5 + 2 and hb.w >= 8)
 	local ringN = 0
 	for _, e in ipairs(Config.HubScenery) do
 		if e[5] then

@@ -2157,6 +2157,154 @@ function Builder.dressGraphics(_assets)
 	return created, stats
 end
 
+-- PASSE 4 DÉCOR : identité visuelle des zones (Shared/ZoneDecor, plan pur), budget SÉPARÉ Config.ZONE_DECOR.budgetParts. Appelé APRÈS le décor fin
+-- et le relief, AVANT Builder.dressDecor (l'ancre arena_colosseum masque alors aussi ArenaPattern). Évite tout le décor déjà planifié (Placement,
+-- Decor.plan avec les emprises des vendeurs, objets des domaines réellement posés, secrets, cabane) ; retire l'herbe du sol vivant sous les kits.
+-- Les kits d'un domaine vont dans « ZoneDecor_<clé> » (masqué de loin avec le territoire, Culling.client) ; les autres dans « ZoneDecor ».
+-- Retourne (Parts posées, kits posés).
+Builder.ZONE_ROOTS = { BarnWalls = true, HayBale = true, ScarecrowPole = true, DeadTrunk = true, MushroomStem = true, Tombstone = true, WitchPond = true, ObsidianSpire = true, LavaPool = true }
+function Builder.dressZones(_assets)
+	local created, kits = 0, 0
+	local okZ, errZ = pcall(function()
+		local ZC = Config.ZONE_DECOR
+		if not (ZC and ZC.enabled) then
+			return
+		end
+		local world = workspace:FindFirstChild("World")
+		if not world then
+			return
+		end
+		for _, d in ipairs(world:GetChildren()) do
+			if d.Name == "ZoneDecor" or d.Name:sub(1, 10) == "ZoneDecor_" then
+				d:Destroy()
+			end
+		end
+		local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+		local ZoneDecorMod = require(Shared:WaitForChild("ZoneDecor"))
+		local DecorData = require(Shared:WaitForChild("DecorData"))
+		local G = MapGeoMod.new(Config)
+		local P = PlacementMod.new(Config)
+		local avoid = {}
+		local function push(x, z, r)
+			avoid[#avoid + 1] = { x = x, z = z, r = r }
+		end
+		local plan = P.plan()
+		for _, it in ipairs(plan.items) do
+			push(it.x, it.z, it.r)
+		end
+		for _, t in ipairs(plan.forest) do
+			push(t.x, t.z, t.r)
+		end
+		for _, it in ipairs(P.scenery(plan.items)) do
+			push(it.x, it.z, it.r)
+		end
+		for _, it in ipairs(P.decor(plan.items)) do
+			push(it.x, it.z, it.r)
+		end
+		local occupied = {}
+		pcall(function()
+			local SD = require(Shared:WaitForChild("SellersData"))
+			occupied = SD.footprints(SD.layout(Config.Map2, require(Shared:WaitForChild("KioskData")), { decor = DecorData }))
+		end)
+		for _, f in ipairs(occupied) do
+			push(f.x, f.z, f.r)
+		end
+		task.wait()
+		local okD, dplan = pcall(DecorMod.plan, G, Config, DecorData, { placement = P, occupied = occupied })
+		task.wait()
+		if okD and dplan then
+			for _, sl in ipairs(dplan.slots) do
+				if not sl.anchor then
+					push(sl.x, sl.z, sl.r)
+				end
+			end
+		end
+		for _, t in ipairs(G.terrs) do
+			local folder = world:FindFirstChild(Config.territoryFolder(t.key))
+			for _, d in ipairs(folder and folder:GetDescendants() or {}) do
+				if d:IsA("BasePart") and Builder.ZONE_ROOTS[d.Name] then
+					local sz = d.Size
+					local r
+					if d.Shape == Enum.PartType.Ball then
+						r = sz.X / 2
+					elseif d.Shape == Enum.PartType.Cylinder then
+						r = math.max(sz.Y, sz.Z) / 2
+					else
+						r = math.sqrt(sz.X * sz.X + sz.Z * sz.Z) / 2
+					end
+					push(d.Position.X, d.Position.Z, r)
+				end
+			end
+		end
+		for _, sct in ipairs(Config.SECRETS or {}) do
+			push(sct.x, sct.z, 6)
+		end
+		local zplan = ZoneDecorMod.plan(Config, G, { avoid = avoid, traps = TrapsMod, clear = MapGeoMod.PATH_CLEAR, budget = ZC.budgetParts, yield = function()
+			task.wait()
+		end })
+		local folders = {}
+		local function folderFor(k)
+			local name = k.terr and ("ZoneDecor_" .. k.terr) or "ZoneDecor"
+			if not folders[name] then
+				local f = Instance.new("Folder")
+				f.Name = name
+				f.Parent = world
+				folders[name] = f
+			end
+			return folders[name]
+		end
+		local h = { part = part }
+		for _, k in ipairs(zplan.kits) do
+			local parent = folderFor(k)
+			for _, sp in ipairs(k.specs) do
+				if created >= ZC.budgetParts then
+					break
+				end
+				local p = Scenery.specPart(h, sp, parent)
+				created = created + 1
+				if sp.light then
+					local l = Instance.new("PointLight")
+					l.Range, l.Brightness, l.Color = sp.light.range, sp.light.brightness, c3(sp.light.color)
+					l.Parent = p
+				end
+				if sp.fx then
+					local e = Instance.new("ParticleEmitter")
+					e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+					e.LightEmission = (sp.fx == "ember") and 0.8 or 0
+					e.Color = ColorSequence.new(c3(sp.color))
+					e.Rate = (sp.fx == "mist") and 3 or 4
+					e.Lifetime = NumberRange.new(2, 4)
+					e.Speed = NumberRange.new(0.5, (sp.fx == "smoke") and 4 or 1.5)
+					e.Size = NumberSequence.new((sp.fx == "mist") and 5 or 1.4, (sp.fx == "mist") and 9 or 0.2)
+					e.Transparency = NumberSequence.new((sp.fx == "mist") and 0.75 or 0.4, 1)
+					e.Parent = p
+				end
+				if sp.label then
+					local dl = sign(p, sp.label, Color3.fromRGB(255, 226, 150), 0, 220)
+					dl.TextSize = 20
+				end
+			end
+			kits = kits + 1
+		end
+		pcall(function() -- herbe et fleurs du sol vivant restées sous un kit : retirées (aucun chevauchement)
+			local gg = world:FindFirstChild("GraphicsGround")
+			if gg then
+				for _, d in ipairs(gg:GetChildren()) do
+					if (d.Name == "GfxTuft" or d.Name == "GfxFlower") and d:IsA("BasePart") and GraphicsMod.underSolid(zplan.kits, d.Position.X, d.Position.Z, 1.5) then
+						d:Destroy()
+					end
+				end
+			end
+		end)
+		Builder.zoneStats = { parts = created, kits = kits, byZone = zplan.byZone }
+		DebugLog.print(("[Assets] identité des zones : %d kits, %d Parts (budget %d)"):format(kits, created, ZC.budgetParts))
+	end)
+	if not okZ then
+		logWarn("Builder", "identité des zones : " .. tostring(errZ))
+	end
+	return created, kits
+end
+
 -- Chemins sinueux Blender (tuiles droites/virages bordés de pierres, touffes sur les bords) posés sur les polylignes de Config.Map2.paths ; les pavés
 -- procéduraux (PathStone) proches d'une polyligne habillée sont retirés (jamais de superposition). Retourne (tuiles posées, Parts utilisées).
 function Builder.dressPaths(assets)
@@ -3644,8 +3792,10 @@ function Builder.dressWorld(assets)
 		for _, it in ipairs(plan.items) do
 			put(it.kind, it.x, it.z, it.rot, nil, it.y, styleOf[it])
 		end
-		for _, b in ipairs(plan.bridges) do
-			put("bridge", b.x, b.z, b.rot, b.length)
+		if Config.Assets.bridgeModel == true then -- PASSE 4 DÉCOR : désactivé (le modèle se superposait au pont procédural de Shared/BridgeKit)
+			for _, b in ipairs(plan.bridges) do
+				put("bridge", b.x, b.z, b.rot, b.length)
+			end
 		end
 	end)
 	return ok and total or 0, placed
