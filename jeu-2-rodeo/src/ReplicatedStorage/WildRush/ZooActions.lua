@@ -77,6 +77,7 @@ Actions.Known = {
 	"setTheme",
 	"rename",
 	"chestUpgrade",
+	"useToken", -- P3 : jeton d'amelioration gratuit (niveaux 2 et 4 d'une ile), habitat de l'ile, jusqu'au niveau 4
 }
 
 local known = {}
@@ -113,6 +114,13 @@ function Actions.handle(state, req, ctx)
 	elseif a == "upgrade" then
 		local r = Habitats.upgrade(state, req.species, coins)
 		return r.ok and ok(r.coins, { level = r.level, cost = r.cost }) or fail(r.reason, coins)
+	elseif a == "useToken" then
+		-- seul l'identifiant d'espece est lu : ni niveau, ni cle de jeton, ni cout venant du client
+		local r = ZooState.useToken(state, req.species)
+		if not r.ok then
+			return fail(r.reason, coins)
+		end
+		return ok(coins, { level = r.level, receipt = r.receipt, cost = 0 })
 	elseif a == "chestUpgrade" then
 		local level = state.chest or 0
 		local cost = Visitors.CHEST_COSTS[level + 1]
@@ -244,6 +252,7 @@ function Actions.view(state, ctx)
 		d.Placed = Layout.penOf(state, id) ~= nil
 		d.Preview = Habitats.preview(id, h.level)
 		d.Styles = Habitats.styles(state, id)
+		d.TokenOk = ZooState.canUseToken(state, id) == true -- un jeton de son ile peut monter cet habitat (<= niveau 4)
 		habitats[id] = d
 	end
 	local items = {}
@@ -267,6 +276,15 @@ function Actions.view(state, ctx)
 		end)(),
 		-- « Calendrier de retour » : vue simplifiee (pieces au mult. serveur, serie, horloge serveur), sans offre Robux
 		Return = ReturnCalendar.view(state, ctx.now, ctx.rewardMult),
+		-- jetons d'amelioration (P3) : total disponible, par ile, plafond de niveau (affichage ; le serveur revalide tout)
+		Tokens = (function()
+			local by = {}
+			for _, key in ipairs(ZooState.tokenKeys(state)) do
+				local island = ZooState.parseTokenKey(key)
+				by[island] = (by[island] or 0) + 1
+			end
+			return { Total = ZooState.refreshTokens(state), ByIsland = by, MaxLevel = ZooState.TOKEN_MAX_LEVEL }
+		end)(),
 		Name = state.name,
 		Theme = state.theme,
 		Themes = Layout.themes(state),

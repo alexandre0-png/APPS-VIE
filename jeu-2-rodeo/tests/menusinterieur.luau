@@ -917,6 +917,10 @@ for _, id in ipairs({ "Buffalo", "Zebra", "Lion" }) do
 end
 ZLay.autoPlaceAll(zs)
 ZVis.advance(zs, t0 + 3600, ZState.rng(9))
+-- P3 (IMPL-HABITATS-P3) : 2 jetons d'amelioration de la Savane => bandeau en tete du zoo et bouton « Utiliser un jeton »
+-- sur l'ecran d'habitat, audites sur tous les ecrans avec le reste
+ZState.grantToken(zs, "Savanna", 2)
+ZState.grantToken(zs, "Savanna", 4)
 local zview = ZAct.view(zs, { now = t0 + 8 * 86400, active = 3 })
 local emptyState = ZState.new(t0)
 local emptyView = ZAct.view(emptyState, { now = t0 + 60, active = 3 })
@@ -959,10 +963,13 @@ if ZooUI then
 		audit(tag .. " MON ZOO", sc, ui.root)
 		check(tag .. " : recette en grand avec icone et pastille PRET", ui.root:FindFirstChild("CashAmount", true) ~= nil and ui.root:FindFirstChild("CoinIcon", true) ~= nil)
 		check(tag .. " : cartes d'habitat avec portrait", ui.root:FindFirstChild("Habitat_Buffalo", true) ~= nil and ui.root:FindFirstChild("Habitat_Buffalo", true):FindFirstChild("Portrait") ~= nil)
+		local band = ui.root:FindFirstChild("TokenBand", true)
+		check(tag .. " : bandeau des jetons en tete du zoo (2 jetons)", band ~= nil and band:FindFirstChild("TokenText").Text:find("2 jetons", 1, true) == 1 and band:FindFirstChild("TokenIcon") ~= nil)
 		check(tag .. " : zone fermee = cadenas + condition", ui.root:FindFirstChild("Zone_Glacier", true) ~= nil and ui.root:FindFirstChild("Zone_Glacier", true):FindFirstChild("ZoneLock") ~= nil)
 		ui:SetTab("habitats")
 		advance(0.3)
 		audit(tag .. " HABITATS", sc, ui.root)
+		check(tag .. " : bandeau des jetons en tete des habitats", ui.root:FindFirstChild("TokenBand", true) ~= nil)
 		local hb = ui.root:FindFirstChild("Habitat_Buffalo", true)
 		check(tag .. " : AMELIORER avec cout et pastille POSSIBLE", hb:FindFirstChild("Upgrade") ~= nil and hb:FindFirstChild("UpgradeHint") ~= nil)
 		local segs = 0
@@ -982,6 +989,12 @@ if ZooUI then
 		advance(0.3)
 		audit(tag .. " Habitat des X", sc, ui.root)
 		local goal = ui.root:FindFirstChild("HabitatGoal", true)
+		local tokenButton = ui.root:FindFirstChild("TokenButton", true)
+		check(tag .. " : bouton « Utiliser un jeton (niveau 2) » actif", tokenButton ~= nil and tokenButton.Active == true and tokenButton.Text == "Utiliser un jeton (niveau 2)")
+		local sent = #log
+		ui.lastSend = nil
+		tokenButton.Activated:Fire()
+		check(tag .. " : jeton = intention useToken + espece seule", #log == sent + 1 and log[#log].action == "useToken" and log[#log].species == "Buffalo" and log[#log].level == nil)
 		check(tag .. " : bandeau d'objectif « Objectif : niveau 3 » 1/3", goal ~= nil and goal:FindFirstChild("GoalText").Text == "Objectif : niveau 3" and goal:FindFirstChild("GoalBar"):GetAttribute("Have") == 1 and goal:FindFirstChild("GoalBar"):GetAttribute("Target") == 3)
 		ui.detail = "Zebra"
 		ui:Render()

@@ -32,6 +32,17 @@ LevelRewards.LEVELS_PER_ISLAND = 5
 LevelRewards.BASE_COINS = { 150, 250, 400, 600, 1500 }
 -- Palier de caisse par niveau ("" = aucune). Paliers : Amelioree, Rare, Legendaire.
 LevelRewards.CRATES = { "", "Amelioree", "Rare", "Rare", "Legendaire" }
+-- P3 (Jeu-2-Rodeo-IMPL-HABITATS-P3.md) : niveaux qui donnent un JETON d'amelioration d'habitat (gratuit, sans tirage,
+-- utilisable jusqu'au niveau 4 d'un habitat de l'ile : ZooState.useToken) et niveau qui livre le DECOR de fin d'ile
+-- (ZooData.BonusDecor["IslandDone_<ile>"]). Les deux vivent dans le zoo (ZooState) : ZooService.syncLevelRewards les livre
+-- d'apres les drapeaux LevelClaimed (idempotent : cle par ile et niveau), y compris aux anciens profils deja valides.
+LevelRewards.TOKEN_LEVELS = { [2] = true, [4] = true }
+LevelRewards.DECOR_LEVEL = 5
+
+-- Cle de livraison du decor de fin d'ile (ZooData.BonusDecor).
+function LevelRewards.islandDecorKey(island: string): string
+	return "IslandDone_" .. tostring(island)
+end
 
 -- Multiplicateur d'argent d'une ile de progression (celui de sa premiere zone de course ; 1 si inconnue).
 function LevelRewards.islandMult(island: string): number
@@ -55,7 +66,28 @@ function LevelRewards.reward(island: any, level: any): any
 		Coins = math.floor(base * LevelRewards.islandMult(island) + 1e-6),
 		Crate = crate ~= "" and crate or nil,
 		Final = level == LevelRewards.LEVELS_PER_ISLAND,
+		Token = LevelRewards.TOKEN_LEVELS[level] == true, -- jeton d'amelioration (livre au zoo)
+		Decor = level == LevelRewards.DECOR_LEVEL and LevelRewards.islandDecorKey(island) or nil, -- decor de fin d'ile
 	}
+end
+
+-- Recompenses du ZOO dues d'apres les niveaux valides (drapeaux LevelClaimed, migration comprise) : { Tokens = { { Island,
+-- Level } }, Decors = { cle } }. Pur ; le zoo les livre une seule fois chacune (ZooState.grantToken / grantBonus).
+function LevelRewards.zooGrants(data: any): any
+	local out = { Tokens = {}, Decors = {} }
+	for _, island in ipairs(Islands.Order) do
+		for level = 1, LevelRewards.LEVELS_PER_ISLAND do
+			if LevelRewards.isClaimed(data, island, level) then
+				if LevelRewards.TOKEN_LEVELS[level] then
+					table.insert(out.Tokens, { Island = island, Level = level })
+				end
+				if level == LevelRewards.DECOR_LEVEL then
+					table.insert(out.Decors, LevelRewards.islandDecorKey(island))
+				end
+			end
+		end
+	end
+	return out
 end
 
 -- Ce niveau est-il deja valide (et sa recompense versee, ou ignoree par la migration) ?

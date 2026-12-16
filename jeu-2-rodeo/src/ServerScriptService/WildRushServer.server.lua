@@ -176,12 +176,13 @@ ZooActionRemote.OnServerEvent:Connect(function(player, request)
 	-- Effets de bord communs a toutes les actions du zoo (B2) : solde a jour cote client, mission « Ameliorer un habitat »,
 	-- bateau reconstruit (niveaux et enclos visibles). Rien ne vient du client : seul le resultat du serveur compte.
 	if result and result.ok and request.action ~= "view" then
-		if request.action == "upgrade" then
+		local levelUp = request.action == "upgrade" or request.action == "useToken" -- jeton gratuit (P3) : meme effet
+		if levelUp then
 			Progress.event(player, { type = "habitat_upgrade" })
-		end
-		if
-			request.action == "upgrade"
-			or request.action == "autoPlace"
+			Progress.checkLevels(player) -- objectif d'habitat rempli : niveau d'ile valide tout de suite
+			markHubDirty(player, "levels") -- panneau, niveau et stade d'enclos sur place si possible (sinon reconstruction)
+		elseif
+			request.action == "autoPlace"
 			or request.action == "place"
 			or request.action == "move"
 			or request.action == "remove"
@@ -1045,12 +1046,19 @@ end
 
 -- decorOnly : seuls les decors gagnes du pont ont pu changer => mise a jour sur place du bateau courant (jamais pendant
 -- une construction : le plan est alors relu par une nouvelle passe).
+-- decorOnly = "levels" (amelioration, jeton : P3) : niveaux et stades d'enclos mis a jour sur place
+-- (BoatFactory.syncPenLevels) ; si une reconstruction est necessaire (apparence du diorama changee...), bateau a refaire.
 function markHubDirty(player, decorOnly)
 	local hub = hubs[player]
 	if not hub then
 		return
 	end
-	if decorOnly and hub.Model and not hub.Building then
+	if decorOnly == "levels" and hub.Model and not hub.Building and not hub.Dirty then
+		local ok, done = pcall(BoatFactory.syncPenLevels, hub.Model, Progress.hubLayout(player))
+		if ok and done then
+			return
+		end
+	elseif decorOnly == true and hub.Model and not hub.Building then
 		pcall(BoatFactory.syncDeckDecor, hub.Model, ZooService.get(player))
 		return
 	end

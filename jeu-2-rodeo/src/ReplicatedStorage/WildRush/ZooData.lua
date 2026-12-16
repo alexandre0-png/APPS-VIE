@@ -446,12 +446,70 @@ ZooData.Decorations = {
 		Attract = 0,
 		Size = { 2, 1 },
 	},
+	-- Decors de FIN D'ILE (P3) : un par ile, livre une seule fois a la validation du niveau 5 de l'ile (ou a la connexion
+	-- suivante pour un joueur qui l'avait deja valide), cle "IslandDone_<ile>" de ZooData.BonusDecor. Visibles sur le pont
+	-- (DeckDecor : baobab, pyramide, moulin, phare, temple approuves). Cosmetiques purs, jamais vendus.
+	{
+		Id = "deco_island_savanna",
+		Name = "Baobab du roi de la Savane",
+		Kind = "zoo",
+		Style = "safari",
+		Price = 0,
+		Exclusive = "IslandDone_Savanna",
+		Attract = 0,
+		Size = { 2, 2 },
+	},
+	{
+		Id = "deco_island_jungle",
+		Name = "Pyramide de la Jungle",
+		Kind = "zoo",
+		Style = "tropical",
+		Price = 0,
+		Exclusive = "IslandDone_Jungle",
+		Attract = 0,
+		Size = { 2, 2 },
+	},
+	{
+		Id = "deco_island_glacier",
+		Name = "Moulin des cimes glacées",
+		Kind = "zoo",
+		Style = "winter",
+		Price = 0,
+		Exclusive = "IslandDone_Glacier",
+		Attract = 0,
+		Size = { 2, 2 },
+	},
+	{
+		Id = "deco_island_polar",
+		Name = "Phare polaire",
+		Kind = "zoo",
+		Style = "winter",
+		Price = 0,
+		Exclusive = "IslandDone_Polar",
+		Attract = 0,
+		Size = { 2, 2 },
+	},
+	{
+		Id = "deco_island_antique",
+		Name = "Temple antique",
+		Kind = "zoo",
+		Style = "luxury",
+		Price = 0,
+		Exclusive = "IslandDone_Antique",
+		Attract = 0,
+		Size = { 2, 2 },
+	},
 }
 -- Cle de livraison -> decor exclusif. FirstRodeoPack : achat du Pack Premier Rodeo (profil.OneTimePacks) ; CalendarDay30 :
 -- recompense du jour 30 du calendrier (premier cycle, jamais plus d'un exemplaire).
 ZooData.BonusDecor = {
 	FirstRodeoPack = "deco_rodeo_first",
 	CalendarDay30 = "deco_cycle_day30",
+	IslandDone_Savanna = "deco_island_savanna",
+	IslandDone_Jungle = "deco_island_jungle",
+	IslandDone_Glacier = "deco_island_glacier",
+	IslandDone_Polar = "deco_island_polar",
+	IslandDone_Antique = "deco_island_antique",
 }
 -- Cles de ZooData.BonusDecor qui se deduisent d'un achat enregistre au profil (OneTimePacks) : rattrapage a la connexion.
 ZooData.BonusFromPack = { FirstRodeoPack = true }

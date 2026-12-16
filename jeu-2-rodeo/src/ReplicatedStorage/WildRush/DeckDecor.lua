@@ -46,6 +46,12 @@ DeckDecor.ModelParts = {
 	["Tiles/sand"] = 3,
 	["Tiles/grass"] = 5,
 	["Tiles/ice"] = 3,
+	-- decors de fin d'ile (P3)
+	["Decor/baobab"] = 4,
+	["Buildings/pyramid"] = 5,
+	["Buildings/windmill"] = 6,
+	["Buildings/lighthouse"] = 7,
+	["Buildings/temple"] = 4,
 }
 
 -- Correspondance id de decoration -> representation sur le pont.
@@ -119,6 +125,53 @@ DeckDecor.Map = {
 	-- exclusifs
 	deco_rodeo_first = m("Props", "flag", "Decor", 3.6, "S", 0.85, 0.32, "post", { Col = { 200, 70, 60 } }),
 	deco_cycle_day30 = m("Props", "finish_arch", "Decor", 4.0, "L", 2.9, 0.3, "arch", { Col = { 242, 198, 72 } }),
+	-- decors de fin d'ile (P3, niveau 5 de chaque ile) : batiments et arbre approuves ; 3 grandes places (baobab, pyramide,
+	-- temple) + 2 petites (moulin, phare miniatures) : avec l'Arche du jour 30, les 4 grandes places suffisent toujours
+	deco_island_savanna = m("Decor", "baobab", "Decor", 6.0, "L", 2.4, 2.3, "tree", { Col = { 120, 160, 70 } }),
+	deco_island_jungle = m(
+		"Buildings",
+		"pyramid",
+		"Structure",
+		5.0,
+		"L",
+		2.52,
+		2.52,
+		"house",
+		{ Col = { 214, 186, 120 } }
+	),
+	deco_island_glacier = m(
+		"Buildings",
+		"windmill",
+		"Structure",
+		1.9,
+		"S",
+		0.97,
+		0.95,
+		"house",
+		{ Col = { 214, 236, 248 } }
+	),
+	deco_island_polar = m(
+		"Buildings",
+		"lighthouse",
+		"Structure",
+		1.9,
+		"S",
+		0.97,
+		0.9,
+		"post",
+		{ Col = { 230, 80, 70 } }
+	),
+	deco_island_antique = m(
+		"Buildings",
+		"temple",
+		"Structure",
+		5.6,
+		"L",
+		2.85,
+		2.05,
+		"house",
+		{ Col = { 236, 230, 214 } }
+	),
 }
 
 local function finite(v: any, fallback: number): number

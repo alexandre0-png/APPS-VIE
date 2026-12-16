@@ -893,12 +893,15 @@ function Progress.checkLevels(player)
 		return {} -- gel : niveaux verses a la reprise du verrou (Progress.onLockRecovered)
 	end
 	local granted = LevelRewards.process(data, Progress.levelContext(data, false))
+	ZooService.syncLevelRewards(player) -- P3 : jetons (niveaux 2, 4) et decor de fin d'ile (5), une fois, rattrapage compris
 	if #granted > 0 then
 		DataService.markDirty(player)
 		task.spawn(DataService.save, player)
 		for _, r in ipairs(granted) do
 			-- une caisse gagnee s'ouvre sur la carte (lot 6) : elle est annoncee, avec son contenu fixe
 			local crate = r.Crate and (" + caisse " .. LevelCrates.Names[r.Crate] .. " (à ouvrir sur la carte)") or ""
+			crate ..= r.Token and " + jeton d'amélioration d'habitat" or ""
+			crate ..= r.Decor and " + décor exclusif (sur le pont)" or ""
 			notify(
 				player,
 				"Message",
