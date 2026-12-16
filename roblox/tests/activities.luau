@@ -310,8 +310,8 @@ return function(env)
 	print("    rythme avec activités (Légendaire, s, sans -> avec) : " .. table.concat(T.rows, " ; "))
 	check(string.format("Légendaire (%d graines) avec activités au pire cas des plafonds : rapport médian %.2f (avance < 25 %%), extrêmes %.2f à %.2f (bande x0,5 à x2)", T.SEEDS, T.rq.med, T.rq.min, T.rq.max == math.huge and -1 or T.rq.max),
 		T.rq.missing == 0 and T.rq.med > 0.75 and T.rq.med <= 1.25 and T.rq.min >= 0.5 and T.rq.max <= 2)
-	check(string.format("Légendaire avec activités (%d graines) dans la bande de rythme de run.luau (2 h 30 à 3 h 30) : médiane %.0f s (±25 %%), extrêmes %.0f à %.0f s (x0,5 à x2)", T.SEEDS, T.bq.med, T.bq.min, T.bq.max == math.huge and -1 or T.bq.max),
-		T.bq.missing == 0 and T.bq.med >= 0.75 * 9000 and T.bq.med <= 1.25 * 12600 and T.bq.min >= 0.5 * 9000 and T.bq.max <= 2 * 12600)
+	check(string.format("Légendaire avec activités (%d graines) dans la bande du Légendaire (45 min à 1 h 30, cible « vers 1 h » du 2026-12-14) : médiane %.0f s (±25 %%), extrêmes %.0f à %.0f s (x0,5 à x2)", T.SEEDS, T.bq.med, T.bq.min, T.bq.max == math.huge and -1 or T.bq.max),
+		T.bq.missing == 0 and T.bq.med >= 0.75 * 2700 and T.bq.med <= 1.25 * 5400 and T.bq.min >= 0.5 * 2700 and T.bq.max <= 2 * 5400)
 
 	---------------------------------------------------------------- 8. Bout en bout : vrai Main.server.lua + Data.lua
 	suite("Lot 23 : bout en bout (vrai Main.server.lua + Data.lua) : carte au trésor, plafonds, plusieurs joueurs, boss, couveuse, reconnexion, migration")

@@ -519,8 +519,9 @@ return function(env)
 	---------------------------------------------------------------- 11. Calendrier : réclamer chaque jour et chaque jalon, jamais deux fois
 	suite("Vague 1 (11) : calendrier : la carte du jour réclame ; chaque jour (1 à 30, jalons compris) se réclame UNE fois")
 	T.clientC = T.src("StarterPlayerScripts/Client.client.lua")
-	check("Client : bouton « Réclamer » en HAUT du calendrier dès qu'un jour est à réclamer", T.clientC:find('Name = "CalClaim"', 1, true) ~= nil and T.clientC:find("🎁 Récupérer", 1, true) ~= nil) -- refonte v3 : un seul gros bouton « Récupérer »
-	check("Client : toucher la carte du jour (état « t ») envoie calClaim (avant : simple sélection)", T.clientC:find('if st == "t" then\n\t\t\t\t\t\tRAction:FireServer("calClaim", { day = day.d, how = "today" })', 1, true) ~= nil) -- refonte v3 : 7 cases (Agenda.week)
+	T.calUiC = T.src("StarterPlayerScripts/CalendarUi.lua") -- retour Studio (calendrier visuel) : écran construit par CalendarUi
+	check("Client : bouton « Récupérer » en HAUT du calendrier dès qu'un jour est à réclamer", T.calUiC:find('"CalClaim"', 1, true) ~= nil and T.calUiC:find('"Récupérer le jour "', 1, true) ~= nil and T.clientC:find('RAction:FireServer("calClaim", { day = day, how = "today" })', 1, true) ~= nil) -- un seul gros bouton
+	check("Client : toucher la carte du jour (état « t ») envoie calClaim (avant : simple sélection)", T.calUiC:find('if c.state == "today" and m.canClaim then\n\t\t\t\tctx.onClaim(c.d)', 1, true) ~= nil) -- 7 cases (Agenda.week via CalendarView)
 	if T.sb then
 		T.dc = T.sb.data
 		T.dc.played = 1e6

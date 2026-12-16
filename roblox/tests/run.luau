@@ -350,7 +350,7 @@ end)())
 
 -- Succès à paliers -----------------------------------------------------------------------------------
 check("succès définis", #Config.ACHIEVEMENTS >= 4)
-local statNames = { hatched = true, stolen = true, species = true, rb = true, puzzles = true, tower = true }
+local statNames = { hatched = true, stolen = true, species = true, rb = true, puzzles = true, tower = true, index = true } -- index : Grand Index (2026-12-14)
 for _, a in ipairs(Config.ACHIEVEMENTS) do
 	check("succès " .. a.id .. " : statistique connue", statNames[a.stat] == true)
 	check("succès " .. a.id .. " : 4 paliers", #a.goals == #Config.ACH_REWARD.coins and #a.goals == #Config.ACH_REWARD.mins)
@@ -1184,7 +1184,8 @@ do
 		check("Rythme (lot 9) : première éclosion entre 10 et 15 s sur les " .. SEEDS .. " graines (" .. tostring(runs[1].firstHatch) .. " s)", fh and Config.FIRST_EGG_SECONDS == 12)
 		-- Maisons : LARGE pour le niveau 2 (chance des premiers œufs) et les niveaux 4, 6, 7 (le score avance par paliers et stagne entre deux : quelques
 		-- graines sur 20 restent longtemps sur un plateau ; écart du lot 9 toujours documenté). Médiane à ±25 % pour TOUS les niveaux, 7 compris.
-		local house = { { 6, 6 * H, "6 h", LARGE }, { 7, 2 * D, "≈ 2 jours", LARGE }, { 8, 10 * D, "≈ 10 jours", SERRE } }
+		-- 2026-12-14 (économie et finalité) : maisons 6 et 7 mesurées sur le joueur de référence (tests/economie_fin.luau) ; ici, maison 8 seule (jeu réel historique).
+		local house = { { 8, 10 * D, "≈ 10 jours", SERRE } }
 		for _, c in ipairs(house) do
 			local vals = {}
 			for seed = 1, SEEDS do
@@ -1215,26 +1216,9 @@ do
 		end)
 		check("Début de partie (projection, " .. SEEDS .. " graines) : pièces en poche à 5 min, médiane " .. math.floor(c5.med) .. " dans 300 à 1 500 ; premier œuf Commun acheté avant 5 min sur chaque graine (max " .. fmtT(e1.max ~= math.huge and math.floor(e1.max) or nil) .. ")",
 			c5.missing == 0 and c5.med >= 300 and c5.med <= 1500 and e1.missing == 0 and e1.max <= 300)
-		local earlyPets = { { 2, 600, 1200, "Peu commun vers 15 min (10 à 20 min)", LARGE }, { 3, 2400, 3600, "Rare 40 à 60 min", LARGE }, { 4, 5400, 9000, "Épique 1 h 30 à 2 h 30", LARGE }, { 5, 9000, 12600, "Légendaire 2 h 30 à 3 h 30", SERRE } }
-		for _, c in ipairs(earlyPets) do
-			local st = col(function(L)
-				return L.firstPetTier[c[1]]
-			end)
-			check("Rythme (début de partie, projection, " .. SEEDS .. " graines) : premier pet " .. c[4] .. " : médiane à ±25 %, extrêmes x" .. c[5][1] .. " à x" .. c[5][2] .. " : " .. qtxt(st), inBands(st, c[2], c[3], c[5]))
-		end
-		local earlyHouse = { { 2, 180, "3 min", LARGE }, { 3, 1380, "23 min", SERRE }, { 4, 3600, "1 h", LARGE }, { 5, 5400, "1 h 30", SERRE } }
-		for _, c in ipairs(earlyHouse) do
-			local st = col(function(L)
-				return L.baseLevelAt[c[1]]
-			end)
-			check("Rythme (début de partie, projection, " .. SEEDS .. " graines) : maison niveau " .. c[1] .. " en " .. c[3] .. " : médiane à ±25 %, extrêmes x" .. c[4][1] .. " à x" .. c[4][2] .. " : " .. qtxt(st), inBands(st, c[2], c[2], c[4]))
-		end
-		local s1 = true
-		for seed = 1, SEEDS do
-			local L = early[seed]
-			s1 = s1 and (L.baseLevelAt[3] or 1e9) <= 30 * 60 and (L.firstPetTier[2] or 1e9) <= 20 * 60 and (L.firstPetTier[3] or 0) >= 20 * 60
-		end
-		check("Première session (30 min, projection) : maison niveau 3 et premier Peu commun obtenus, pas encore de Rare avant 20 min, sur les " .. SEEDS .. " graines (l'énigme du jour reste à vérifier en jeu)", s1)
+		-- 2026-12-14 (économie et finalité, décision du propriétaire) : les jalons du début (Peu commun, Rare, 1er / 2e Épique, Légendaire, maisons 2 à 7)
+		-- ont de nouvelles cibles, mesurées sur le JOUEUR DE RÉFÉRENCE (bestiaire réel, épargne, œufs offerts : Economy.refOpts) dans tests/economie_fin.luau.
+		-- Les anciennes bandes (robot qui rachète, projection : Rare 40-60 min, Légendaire 2 h 30-3 h 30) sont retirées.
 		check("Niveaux 7 et 8 : Légendaire puis Mythique découverts exigés ; seuils de maison croissants (seuls les seuils se règlent, jamais les poids de rareté)", Config.BASE_LEVELS2[7].needTier == 5 and Config.BASE_LEVELS2[8].needTier == 6 and Config.BASE_WEIGHTS2[7] == 700 and Config.BASE_WEIGHTS2[3] == 4)
 		print("  [lot 9] rythme mesuré (graines 1 à " .. SEEDS .. ") : Rare " .. qtxt(stats((function()
 			local v = {}
@@ -3937,7 +3921,7 @@ do
 			unlocked += 1
 		end
 	end
-	check("Titres : 24 titres (6 succès x 4 paliers), débloqués d'après les statistiques (Éleveur I-II, Collectionneur I)", #ti == 24 and unlocked == 3 and ti[1].unlocked and ti[2].unlocked and not ti[3].unlocked)
+	check("Titres : 28 titres (7 succès x 4 paliers, Grand Index compris), débloqués d'après les statistiques (Éleveur I-II, Collectionneur I)", #ti == 28 and unlocked == 3 and ti[1].unlocked and ti[2].unlocked and not ti[3].unlocked)
 	local saved = { Config.PASSES.Lucky.id, Config.PASSES.Coins2x.id }
 	Config.PASSES.Lucky.id, Config.PASSES.Coins2x.id = 0, 0
 	check("Offre : jamais proposée tant que l'achat n'est pas disponible (ID 0)", Config.boostOffer("rare", {}, 1000, nil, 0, 0) == nil)
@@ -9028,7 +9012,7 @@ do
 	-- titre
 	local tl = Config.allTitles({ hatched = 0, fragments = 6 })
 	local tl7 = Config.allTitles({ hatched = 0, fragments = 7 })
-	check("Titres : Config.titles garde ses 24 titres ; Config.allTitles ajoute « Ami de la Mère Poule » (25e), débloqué à 7 fragments", #Config.titles({}) == 24 and #tl == 25 and tl[25].name == "🐔 Ami de la Mère Poule" and not tl[25].unlocked and tl7[25].unlocked)
+	check("Titres : Config.titles a 28 titres (Grand Index : 2026-12-14) ; Config.allTitles ajoute « Ami de la Mère Poule » (29e), débloqué à 7 fragments", #Config.titles({}) == 28 and #tl == 29 and tl[29].name == "🐔 Ami de la Mère Poule" and not tl[29].unlocked and tl7[29].unlocked)
 	-- guidage : Mère Poule, puis quart de carte, puis plume, puis Grand Œuf
 	local gHen = Riddle.guide(Config, { avail = true, step = 0, spots = {} }, 0, 0)
 	local HP, BE = Config.Map2.hen, Config.Map2.bigEgg
@@ -11227,6 +11211,13 @@ end)()
 				n = n + 1
 			end
 		end
+		-- 2026-12-14 : œuf rangé dans le sac ou le coffre de débordement (base pleine, p. ex. après l'œuf « premier pic ») : compté aussi (jamais perdu)
+		if t ~= nil then
+			for _, bt in ipairs(type(d.eggBag) == "table" and d.eggBag or {}) do
+				n = n + ((bt == t or (type(bt) == "table" and bt.t == t)) and 1 or 0)
+			end
+			n = n + (type(d.overflow) == "table" and (d.overflow[tostring(t)] or 0) or 0)
+		end
 		return n
 	end
 	local function save(uid, v)
@@ -11626,7 +11617,7 @@ end)()
 		opts.hook = opts.hook or loopGuard
 		return newRuntime(opts)
 	end }
-	for _, name in ipairs({ "lot13", "lot13_e2e", "lot14", "lot14_e2e", "evolution", "evolveui", "battlestates" }) do -- lot 14 : classé en direct (Ranked pur + PvpLive avec faux nuage, puis vrai Main) ; idée 2 : évolution des pets (pur + vrai Main)
+	for _, name in ipairs({ "lot13", "lot13_e2e", "lot14", "lot14_e2e", "evolution", "evolveui", "battlestates", "economie_fin" }) do -- economie_fin : économie et finalité (2026-12-14, run_economie_fin.py) -- lot 14 : classé en direct (Ranked pur + PvpLive avec faux nuage, puis vrai Main) ; idée 2 : évolution des pets (pur + vrai Main)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()
@@ -11663,7 +11654,7 @@ end)()
 	end }
 	luau.load(fs.readFile("roblox/tests/graphics.luau"), { debugName = "graphics" })()(env)
 	-- Graphismes 4 à 6 (halos d'œufs, effets d'éclosion, style d'interface) : aussi lançables seuls (run_eggaura.py, ...).
-	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "refonte_ui", "retour_studio", "loading", "monde", "carte", "textures", "modeles", "bestiaire_v2", "icons", "lotb", "lot19", "lot20", "garde_echelle" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
+	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "refonte_ui", "ui_adaptatif", "retour_studio", "calendrier_visuel", "loading", "monde", "carte", "textures", "modeles", "bestiaire_v2", "icons", "lotb", "lot19", "lot20", "garde_echelle" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()

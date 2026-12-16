@@ -863,7 +863,9 @@ function Fake.runtime(opts)
 		game = game, workspace = ws, task = task, require = function(o) return RT.require(o) end,
 		Instance = { new = function(class) return instance(class) end },
 		Vector3 = { new = function(x, y, z) return vec(x or 0, y or 0, z or 0) end, zero = vec(0, 0, 0), one = vec(1, 1, 1), yAxis = vec(0, 1, 0) },
-		Vector2 = { new = function(x, y) return { X = x or 0, Y = y or 0 } end },
+		Vector2 = { new = function(x, y) return { X = x or 0, Y = y or 0 } end, zero = { X = 0, Y = 0 } },
+		-- UI adaptative : Rect (emplacement des messages UiMsgSlot, attribut local)
+		Rect = { new = function(x0, y0, x1, y1) return { Min = { X = x0 or 0, Y = y0 or 0 }, Max = { X = x1 or 0, Y = y1 or 0 }, Width = (x1 or 0) - (x0 or 0), Height = (y1 or 0) - (y0 or 0) } end },
 		CFrame = {
 			new = function(x, y, z)
 				if type(x) == "table" and x.X then return cf(x.X, x.Y, x.Z) end

@@ -135,6 +135,9 @@ L15.PetRank = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Pet
 L15.Agenda = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Agenda"))
 L15.Rewards = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Rewards"))
 L15.SeasonData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SeasonData"))
+-- Retour Studio (« calendrier pas visuel ») : modèle pur de l'écran (CalendarView) et son rendu (CalendarUi). Rangés dans L15 (limite de 200 variables locales).
+L15.CalendarView = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CalendarView"))
+L15.CalendarUi = require(script.Parent:WaitForChild("CalendarUi"))
 local fmt = Config.fmt
 
 local COL = L10.UiStyle.palette(Color3) -- graphismes 6 : palette commune (ReplicatedStorage/UiStyle, contraste texte / fond >= 4,5:1 vérifié par test)
@@ -323,7 +326,7 @@ local function pill(y, icon, tint)
 			ci.Position = UDim2.fromOffset(8, 7)
 		end
 	else
-		text(f, { Position = UDim2.fromOffset(8, 0), Size = UDim2.fromOffset(38, 52), Text = icon, TextSize = 28, TextColor3 = tint })
+		text(f, { Position = UDim2.fromOffset(8, 0), Size = UDim2.fromOffset(38, 52), Text = icon, TextSize = 24, TextColor3 = tint }) -- UI adaptative : 24 (UiStyle.HUD_TEXT) : <= 22 px réels sur téléphone, <= 32 ailleurs
 	end
 	local big = text(f, { Position = UDim2.fromOffset(50, 4), Size = UDim2.new(1, -56, 0, 28), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 24, Text = "0", TextStrokeTransparency = 0.6 })
 	local small = text(f, { Position = UDim2.fromOffset(50, 31), Size = UDim2.new(1, -56, 0, 16), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 13, TextColor3 = COL.muted, Text = "" })
@@ -428,11 +431,13 @@ local function toastPrio(msg)
 	return 1
 end
 local function toastPump()
-	local blocked = player:GetAttribute("CineActive") == true
+	-- UI adaptative : le bandeau de zone (Ambience) partage l'emplacement des notifications : elles attendent sa fin (ZoneBannerUntil, attribut local)
+	local blocked = player:GetAttribute("CineActive") == true or os.clock() < (tonumber(player:GetAttribute("ZoneBannerUntil")) or 0)
 	if not blocked and os.clock() >= toastQ.busyUntil then
 		local e = L10.UiStyle.toastNext(toastQ.q, os.clock())
 		if e then
 			toastQ.busyUntil = os.clock() + math.max(L10.UiStyle.TOAST.seconds, L15.Onboarding.readSeconds(L10.UiStyle.toastText(e))) + 0.15
+			player:SetAttribute("ToastBusyUntil", toastQ.busyUntil) -- lu par Ambience : pas de bandeau de zone par-dessus une notification
 			toastShow(L10.UiStyle.toastText(e), e.extra)
 		end
 	end
@@ -634,7 +639,14 @@ local function revealCard(info, viaFx, quiet)
 	popName.TextColor3 = tier.color
 	popInfo.Text = tier.name .. "  ·  +" .. fmt(info.inc) .. "/s"
 	pop.Visible = true
-	popScale.Scale = 0.2
+	-- UI adaptative : la carte (340 x 240 px) tient dans l'écran (elle dépassait en haut sur téléphone en paysage) : échelle et centre de UiStyle.popFit
+	pcall(function()
+		local a = gui.AbsoluteSize
+		local k, cy = L10.UiStyle.popFit(a.X, a.Y)
+		L15.popK = k
+		pop.Position = UDim2.new(0.5, 0, 0, cy)
+	end)
+	popScale.Scale = 0.2 * (L15.popK or 1)
 	-- Révélation par rareté : style calculé (Reveal.style) d'après la rareté et la probabilité réelle « 1 sur N » envoyée par le serveur.
 	local oneIn = type(info.oneIn) == "number" and info.oneIn > 0 and info.oneIn or nil
 	-- lot 10 : compteur de référence figé par le serveur (Odds.label, identique pour tous) ; repli sur la probabilité réelle si le serveur ne l'a pas envoyé
@@ -687,7 +699,7 @@ local function revealCard(info, viaFx, quiet)
 			hum.CameraOffset = Vector3.zero
 		end)
 	end
-	TweenService:Create(popScale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	TweenService:Create(popScale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = L15.popK or 1 }):Play()
 	task.delay(st.secret and 3.4 or (short and 2 or 2.6), function()
 		if token == popToken then
 			pop.Visible = false
@@ -1115,12 +1127,24 @@ function L15.renderHub()
 		pressFx(b)
 		L10.iconImage(text(b, { Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 4), Text = h.icon, TextSize = 24 }), h.iconKey)
 		text(b, { Size = UDim2.new(1, -8, 0, 20), Position = UDim2.fromOffset(4, 38), Text = h.word, TextSize = L10.UiStyle.TEXT.button })
-		local ready = h.key == "bonus" and state and (state.dailyReady or (type(state.cal) == "table" and state.cal.canToday == true) or (L15.claimable ~= nil and L15.claimable(state)))
+		-- pastille « récompense à prendre » : Bonus (série, quêtes bonus / semaine), Calendrier (jour à réclamer) ; chaque tuile la sienne
+		local ready = state and ((h.key == "bonus" and (state.dailyReady or (L15.claimable ~= nil and L15.claimable(state)))) or (h.key == "cal" and type(state.cal) == "table" and state.cal.canToday == true))
 		if ready then
-			corner(make("Frame", { Size = UDim2.fromOffset(14, 14), Position = UDim2.new(1, -18, 0, 4), BackgroundColor3 = COL.red, ZIndex = 5 }, b), 7)
+			corner(make("Frame", { Name = "Dot", Size = UDim2.fromOffset(14, 14), Position = UDim2.new(1, -18, 0, 4), BackgroundColor3 = COL.red, ZIndex = 5 }, b), 7)
 		end
 		b.Activated:Connect(function()
-			openPanel(h.key)
+			if h.panel then -- tuile raccourci (Calendrier) : le panneau Bonus s'ouvre directement sur son onglet
+				openPanel(h.panel)
+				if panel and panel.name == h.panel then
+					panel.tab = h.tab
+					if h.tab == "cal" then
+						playSound("calendar_open")
+					end
+					render()
+				end
+			else
+				openPanel(h.key)
+			end
 		end)
 	end
 end
@@ -1572,7 +1596,7 @@ function render()
 		for k in pairs(state.dex) do
 			got += 1
 		end
-		addNote("📖 INDEX " .. got .. "/" .. #Config.PETS .. " · les espèces non obtenues restent grisées (❓).")
+		addNote("📖 INDEX " .. got .. "/" .. #Config.PETS .. " · Grand Index " .. Config.indexCount(state.dex) .. "/" .. Config.indexTotal() .. " (espèces obtenables en pièces : succès « Grand Index ») · les espèces non obtenues restent grisées (❓).")
 		addRow({ icon = "🏆", title = "Classement de mes pets", desc = "Tes pets classés par puissance, rareté, PV, ATQ, VIT ou type.", btn = "Voir", btnColor = COL.green, onClick = function()
 			panel.tab = "rank" -- lot 20
 			render()
@@ -1879,127 +1903,76 @@ function render()
 			end
 		end
 	elseif panel.name == "bonus" and panel.tab == "cal" then
-		-- Refonte v3 : calendrier TRÈS VISUEL (Agenda.week, pur) : jauge de série, 7 cases (une semaine, celle du jour par défaut ; ◀ ▶ pour les autres),
-		-- jour courant en surbrillance, chaque case = icône + nombre court ; un seul gros bouton « Récupérer ». Tout est décidé par le serveur (calClaim).
+		-- Retour Studio (« pas du tout visuel ») : écran VISUEL construit par CalendarUi à partir du modèle pur CalendarView (œufs dessinés ou PNG, pets possibles,
+		-- silhouettes des espèces non découvertes, état de chaque case, grand prix à 3 / 7 jours, espèces d'événement). Toute réclamation : action serveur calClaim.
 		local cal, CC = state.cal, Config.CALENDAR
 		if type(cal) ~= "table" then
-			addNote("📅 Chargement…")
+			addNote("Chargement du calendrier…")
 		else
-			local wk = L15.Agenda.week(Config, cal, panel.week)
 			if not cal.eligible then
-				addNote(cal.reason == "age" and ("🔒 Compte de " .. CC.minAccountAgeDays .. " jour minimum") or ("🔒 Encore " .. (cal.playLeft or CC.minPlayMinutes) .. " min de jeu"))
+				addNote(cal.reason == "age" and ("Calendrier : compte Roblox de " .. CC.minAccountAgeDays .. " jour minimum.") or ("Calendrier : encore " .. (cal.playLeft or CC.minPlayMinutes) .. " min de jeu pour le débloquer."))
 			end
-			-- jauge de série (7 jours = pleine) et avancement du cycle
-			local barF = make("Frame", { Size = UDim2.new(1, -8, 0, 44), BackgroundColor3 = COL.bg }, scroll)
-			corner(barF, L10.UiStyle.RADIUS.card)
-			text(barF, { Position = UDim2.fromOffset(10, 0), Size = UDim2.new(0.5, -10, 0, 26), TextXAlignment = Enum.TextXAlignment.Left, TextSize = L10.UiStyle.TEXT.heading, TextColor3 = COL.yellow, Text = "🔥 " .. wk.streak })
-			text(barF, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 0), Size = UDim2.new(0.5, -10, 0, 26), TextXAlignment = Enum.TextXAlignment.Right, TextSize = L10.UiStyle.TEXT.body, TextColor3 = COL.muted, Text = "📅 " .. wk.idx .. "/" .. wk.total })
-			local barBg = make("Frame", { Position = UDim2.fromOffset(10, 28), Size = UDim2.new(1, -20, 0, 9), BackgroundColor3 = COL.panel }, barF)
-			corner(barBg, 5)
-			corner(make("Frame", { Name = "StreakFill", Size = UDim2.fromScale(math.max(0.02, wk.streakFrac), 1), BackgroundColor3 = COL.green }, barBg), 5)
-			-- navigation de semaine (44 px) : ◀ Semaine N/5 ▶
-			local nav = make("Frame", { Size = UDim2.new(1, -8, 0, 44), BackgroundTransparency = 1 }, scroll)
-			local function weekBtn(label, x, anchor, delta)
-				local on = (wk.week + delta) >= 1 and (wk.week + delta) <= wk.weeks
-				local b = make("TextButton", { AnchorPoint = Vector2.new(anchor, 0), Position = UDim2.new(x, 0, 0, 0), Size = UDim2.fromOffset(44, 44), Selectable = true, Text = label, Font = FONT, TextSize = 18, BackgroundColor3 = on and COL.panel or COL.dis, TextColor3 = on and COL.text or COL.disText, AutoButtonColor = on }, nav)
-				corner(b, L10.UiStyle.RADIUS.button)
-				if on then
-					pressFx(b)
-					b.Activated:Connect(function()
-						panel.week, panel.sel = wk.week + delta, nil
-						render()
+			local now = workspace:GetServerTimeNow()
+			local modelKey = function(i)
+				return L10.IconKeys.species(Config.BESTIARY, i)
+			end
+			local model = L15.CalendarView.model(Config, cal, { Agenda = L15.Agenda, Rewards = L15.Rewards, Calendar = Calendar, now = now, week = panel.week, sel = panel.sel, dex = state.dex, income = player:GetAttribute("Income") or 0, fmt = fmt, modelKey = modelKey })
+			local events = L15.CalendarView.events(Config, { Rewards = L15.Rewards, SeasonData = L15.SeasonData, Agenda = L15.Agenda, now = now, dex = state.dex, modelKey = modelKey })
+			local drawn = model and L15.CalendarUi.render({
+				parent = scroll, make = make, corner = corner, text = text, pressFx = pressFx, COL = COL, FONT = FONT, iconUrl = L10.iconUrl,
+				tierColor = function(t)
+					return (Config.TIERS[t] or Config.TIERS[1]).color
+				end,
+				pulse = function(s) -- contour de la case du jour qui « respire » ; tween annulé quand le rendu suivant détruit la case (aucune fuite)
+					local tw = TweenService:Create(s, TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.6 })
+					tw:Play()
+					s.Destroying:Connect(function()
+						tw:Cancel()
 					end)
-				end
-			end
-			weekBtn("◀", 0, 0, -1)
-			weekBtn("▶", 1, 1, 1)
-			text(nav, { Position = UDim2.fromOffset(52, 0), Size = UDim2.new(1, -104, 1, 0), TextSize = L10.UiStyle.TEXT.heading, Text = "Semaine " .. wk.week .. "/" .. wk.weeks })
-			-- les 7 cases
-			local grid = make("Frame", { Name = "CalWeek", Size = UDim2.new(1, -8, 0, 84), BackgroundTransparency = 1 }, scroll)
-			make("UIGridLayout", { CellSize = UDim2.new(1 / L15.Agenda.WEEK, -5, 0, 84), CellPadding = UDim2.fromOffset(5, 0), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
-			local legTier = Config.TIERS[CC.rewards[CC.legendaryDay].egg]
-			for _, day in ipairs(wk.days) do
-				local rw = CC.rewards[day.d]
-				local st = day.st
-				local col = st == "c" and COL.dis or (st == "t" and COL.green or (st == "m" and Color3.fromRGB(120, 60, 60) or COL.panel))
-				local b = make("TextButton", { Name = "CalDay", LayoutOrder = day.d, Selectable = true, BackgroundColor3 = col, Text = "", AutoButtonColor = true }, grid)
-				corner(b, L10.UiStyle.RADIUS.button)
-				pressFx(b)
-				local dark = st == "t"
-				text(b, { Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 16), TextSize = L10.UiStyle.TEXT.small, Text = "J" .. day.d, TextColor3 = dark and COL.dark or COL.muted })
-				local url = L10.iconUrl(L10.calIcon(rw))
-				if st == "c" then
-					text(b, { Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 36), TextSize = 24, Text = "✅" })
-				elseif url then
-					make("ImageLabel", { BackgroundTransparency = 1, Image = url, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 18), Size = UDim2.fromOffset(36, 36), ScaleType = Enum.ScaleType.Fit }, b)
-				else
-					local emo = rw.draw and "🎲" or (rw.egg and "🥚" or (rw.cosm and CC.cosmetics[rw.cosm].emoji or (rw.title and "🏷" or ((rw.plumes and "🪶") or (rw.tokens and "⚔️") or (rw.scrolls and "📜") or "🪙"))))
-					text(b, { Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 36), TextSize = 24, Text = emo })
-				end
-				L10.fit(text(b, { Position = UDim2.fromOffset(2, 58), Size = UDim2.new(1, -4, 0, 20), TextSize = L10.UiStyle.TEXT.body, Text = day.short, TextColor3 = dark and COL.dark or COL.text }), L10.UiStyle.TEXT.body, 8)
-				if day.legendary then
-					make("UIStroke", { Color = legTier.color, Thickness = 3 }, b)
-				elseif day.today then
-					make("UIStroke", { Color = COL.yellow, Thickness = 3 }, b)
-				elseif panel.sel == day.d then
-					make("UIStroke", { Color = COL.text, Thickness = 2 }, b)
-				end
-				b.Activated:Connect(function()
-					panel.sel = day.d
-					if st == "t" then
-						RAction:FireServer("calClaim", { day = day.d, how = "today" }) -- toucher la case du jour la réclame (le serveur valide)
-					end
+				end,
+				onClaim = function(day)
+					RAction:FireServer("calClaim", { day = day, how = "today" }) -- le serveur valide (jour UTC, éligibilité, plafonds, place pour l'œuf)
+				end,
+				onSelect = function(day)
+					panel.sel = day
 					render()
-				end)
-			end
-			-- un seul bouton « Récupérer », dès qu'un jour est à réclamer
-			local todayIdx = string.find(cal.states, "t", 1, true)
-			if todayIdx and cal.eligible then
-				local claim = make("TextButton", { Name = "CalClaim", Size = UDim2.new(1, -8, 0, 56), Selectable = true, BackgroundColor3 = COL.green, Text = "🎁 Récupérer", Font = L10.UiStyle.font(Enum, "title"), TextSize = L10.UiStyle.TEXT.title, TextColor3 = COL.dark, AutoButtonColor = true }, scroll)
-				corner(claim, L10.UiStyle.RADIUS.card)
-				pressFx(claim)
-				claim.Activated:Connect(function()
-					RAction:FireServer("calClaim", { day = todayIdx, how = "today" })
-				end)
-			end
-			-- détail de la carte choisie (par défaut : le jour à réclamer, sinon le jour en cours)
-			local sel = panel.sel or cal.idx
-			sel = math.min(CC.days, math.max(1, sel))
-			local sst = string.sub(cal.states, sel, sel)
-			local random = CC.rewards[sel].draw == true
-			addRow({
-				icon = sst == "c" and "✅" or (sst == "m" and "⏳" or (sst == "t" and "🎁" or "🔜")), title = "Jour " .. sel .. (sst == "t" and " : aujourd'hui" or (sst == "m" and " : manqué" or (sst == "c" and " : réclamé" or ""))),
-				desc = Calendar.rewardText(Config, sel), btn = sst == "t" and "Réclamer" or nil, btnColor = COL.green,
-				onClick = sst == "t" and function()
-					RAction:FireServer("calClaim", { day = sel, how = "today" })
-				end or nil,
-			})
+				end,
+				onWeek = function(w)
+					panel.week, panel.sel = w, nil
+					render()
+				end,
+			}, model, events) or nil
+			L15.calCountdown = drawn and drawn.countdown or nil
+			-- rattrapage d'un jour manqué (jour choisi) : grâce, 3 missions, jeton payant (jamais pour un tirage)
+			local sel = model and model.detail and model.detail.d or cal.idx or 1
+			local sst = type(cal.states) == "string" and string.sub(cal.states, sel, sel) or "f"
+			local random = CC.rewards[sel] and CC.rewards[sel].draw == true
 			if sst == "m" then
 				local grace, qc, catch = cal.grace or 0, cal.qc or 0, cal.catch or 0
-				addRow({ icon = "🛡", title = "Jour de grâce (" .. grace .. " disponible)", desc = "Gratuit : 1 jour manqué pardonné toutes les " .. CC.graceEvery .. " jours.", btn = grace > 0 and "Rattraper" or "Aucun", btnColor = grace > 0 and COL.green or COL.dis,
+				addRow({ icon = "", iconKey = "ui_bouclier", title = "Jour de grâce (" .. grace .. " disponible)", desc = "Gratuit : 1 jour manqué pardonné toutes les " .. CC.graceEvery .. " jours.", btn = grace > 0 and "Rattraper" or "Aucun", btnColor = grace > 0 and COL.green or COL.dis,
 					onClick = grace > 0 and function()
 						RAction:FireServer("calClaim", { day = sel, how = "grace" })
 					end or nil })
-				addRow({ icon = "🎯", title = "3 missions (" .. math.min(qc, CC.catchupQuests) .. "/" .. CC.catchupQuests .. ")", desc = "Réclame " .. CC.catchupQuests .. " missions du jour : elles paient ce rattrapage.", btn = qc >= CC.catchupQuests and "Rattraper" or "…", btnColor = qc >= CC.catchupQuests and COL.green or COL.dis,
+				addRow({ icon = "", iconKey = "r_parchemin_xp", title = "3 missions (" .. math.min(qc, CC.catchupQuests) .. "/" .. CC.catchupQuests .. ")", desc = "Réclame " .. CC.catchupQuests .. " missions du jour : elles paient ce rattrapage.", btn = qc >= CC.catchupQuests and "Rattraper" or "…", btnColor = qc >= CC.catchupQuests and COL.green or COL.dis,
 					onClick = qc >= CC.catchupQuests and function()
 						RAction:FireServer("calClaim", { day = sel, how = "quest" })
 					end or nil })
 				local def = Config.PRODUCTS.CalendarCatchup
 				if random then -- lot 18 : aucun hasard payant, pour tous les comptes
-					addNote("🎁 Ce jour contient un tirage gratuit : il se rattrape avec le jour de grâce ou 3 missions, jamais avec un achat.")
+					addNote("Ce jour contient un tirage gratuit : il se rattrape avec le jour de grâce ou 3 missions, jamais avec un achat.")
 				elseif catch > 0 then
-					addRow({ icon = "📅", title = "Rattrapage (" .. catch .. ")", desc = "Utilise un rattrapage déjà acheté.", btn = "Utiliser", btnColor = COL.green, onClick = function()
+					addRow({ icon = "", iconKey = "r_calendrier", title = "Rattrapage (" .. catch .. ")", desc = "Utilise un rattrapage déjà acheté.", btn = "Utiliser", btnColor = COL.green, onClick = function()
 						RAction:FireServer("calClaim", { day = sel, how = "paid" })
 					end })
 				elseif def and Config.purchasable(def) then
-					addRow({ icon = def.emoji, title = def.name .. " : " .. def.robux .. " R$", desc = def.desc, btn = "Acheter", btnColor = COL.green, onClick = function()
+					addRow({ icon = "", iconKey = "r_calendrier", title = def.name .. " : " .. def.robux .. " R$", desc = def.desc, btn = "Acheter", btnColor = COL.green, onClick = function()
 						RAction:FireServer("shopBuy", "CalendarCatchup") -- lot 16 : le serveur vérifie avant l'invite
 					end })
 				else
-					addRow({ icon = "📅", title = "Rattrapage payant", desc = "Bientôt disponible.", btn = "Bientôt", btnColor = COL.dis })
+					addRow({ icon = "", iconKey = "r_calendrier", title = "Rattrapage payant", desc = "Bientôt disponible.", btn = "Bientôt", btnColor = COL.dis })
 				end
 			end
-			text(scroll, { Name = "CalBag", Size = UDim2.new(1, -8, 0, 28), TextSize = L10.UiStyle.TEXT.rowTitle, TextColor3 = COL.muted, Text = "📜 " .. (cal.scrolls or 0) .. "    🪶 " .. (cal.plumes or 0) .. "    ⚔️ " .. (cal.ftokens or 0) })
+			text(scroll, { Name = "CalBag", Size = UDim2.new(1, -8, 0, 28), TextSize = L10.UiStyle.TEXT.rowTitle, TextColor3 = COL.muted, Text = "Parchemins " .. (cal.scrolls or 0) .. " · Plumes " .. (cal.plumes or 0) .. " · Jetons " .. (cal.ftokens or 0) })
 		end
 	elseif panel.name == "bonus" then
 		if L15.renderBonus then
@@ -2321,7 +2294,9 @@ for _, r in ipairs(L10.UiStyle.RAIL) do
 	navDefs[#navDefs + 1] = { r.key, r.icon, r.word, r.iconKey }
 end
 local navBar = make("Frame", { Size = UDim2.fromOffset(Layout.NAV_BUTTON, #navDefs * (Layout.NAV_BUTTON + Layout.NAV_GAP) - Layout.NAV_GAP), BackgroundTransparency = 1 }, hudRoot)
-make("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, Padding = UDim.new(0, Layout.NAV_GAP), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, navBar)
+-- UI adaptative : grille (colonne au bureau, barre horizontale entre joystick et saut sur téléphone en paysage, 1-2 colonnes sur tablette) réglée par applyLayout
+-- d'après Layout.rects (nav.dir / cols / rows / gap) ; les boutons pas encore dévoilés (Visible = false) ne prennent aucune case.
+L15.navGrid = make("UIGridLayout", { CellSize = UDim2.fromOffset(Layout.NAV_BUTTON, Layout.NAV_BUTTON), CellPadding = UDim2.fromOffset(Layout.NAV_GAP, Layout.NAV_GAP), FillDirection = Enum.FillDirection.Vertical, FillDirectionMaxCells = #navDefs, SortOrder = Enum.SortOrder.LayoutOrder }, navBar)
 local navDots = {}
 for i, n in ipairs(navDefs) do
 	local gold = n[1] == "robux"
@@ -2354,6 +2329,57 @@ for i, n in ipairs(navDefs) do
 end
 navDots.bonus = navDots.more -- Bonus est rangé dans « Plus » : sa pastille s'affiche sur « Plus »
 navDots.top = navDots.more
+-- UI adaptative : sobriété au départ (UiStyle.revealStage, testé) : au premier lancement, pièces + objectif + « Plus » seulement ; Boutique, Pets,
+-- Missions et la vitesse arrivent après la première éclosion ; Combat et Robux à l'étape « combat » du tutoriel (ou tutoriel fini / passé, profil existant,
+-- 10 min de session). Chaque arrivée : un petit rebond du bouton et UNE notification (file unique). Les pastilles : 2 au plus, jamais sur un bouton caché.
+L15.joinT = os.clock()
+L15.reveal = { stage = nil }
+function L15.applyReveal()
+	local st = state
+	local stage = L10.UiStyle.revealStage({ known = st ~= nil, onb = (st and type(st.onb) == "table") and st.onb.index or nil, hatched = st and st.hatched or 0, played = os.clock() - L15.joinT })
+	local R = L15.reveal
+	if R.stage and stage < R.stage then
+		stage = R.stage -- jamais de retour en arrière dans la session (tutoriel rejoué : les boutons déjà là restent)
+	end
+	if R.stage ~= stage then
+		local prev = R.known and R.stage or nil -- avant le premier état serveur : pas de rebond ni de « Nouveau » (joueur existant qui arrive)
+		R.stage = stage
+		for _, n in ipairs(navDefs) do
+			local b = navBar:FindFirstChild("Nav_" .. n[1])
+			if b then
+				local show = L10.UiStyle.revealVisible(n[1], stage)
+				local sc = b:FindFirstChildOfClass("UIScale")
+				if show and not b.Visible and prev ~= nil and sc then
+					sc.Scale = 0.5
+					TweenService:Create(sc, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+				end
+				b.Visible = show
+			end
+		end
+		speedFrame.Visible = L10.UiStyle.revealVisible("speed", stage)
+		local words = L10.UiStyle.revealNew(prev, stage) -- vide quand prev = nil
+		if #words > 0 then
+			toast("Nouveau dans le menu : " .. table.concat(words, ", "))
+		end
+		if L15.applyLayout then
+			L15.applyLayout() -- le rail se resserre ou s'agrandit (boutons dévoilés seulement)
+		end
+	end
+	R.known = R.known or st ~= nil
+	local want, vis = {}, {}
+	for _, n in ipairs(navDefs) do
+		local d, b = navDots[n[1]], navBar:FindFirstChild("Nav_" .. n[1])
+		want[n[1]] = d ~= nil and d.Visible
+		vis[n[1]] = b ~= nil and b.Visible
+	end
+	local shown = L10.UiStyle.dotsShown(want, vis)
+	for k, on in pairs(shown) do
+		if navDots[k] and navDots[k].Visible ~= on then
+			navDots[k].Visible = on
+		end
+	end
+end
+L15.applyReveal()
 -- Boutique Robux en 1 clic : panneau Boutique ouvert directement sur l'onglet « R$ Robux » (un 2e appui le referme).
 function L15.openRobux()
 	if panel and panel.name == "shop" and panel.tab == "robux" then
@@ -2409,7 +2435,8 @@ objCard.Activated:Connect(function()
 end)
 -- Refonte du début de jeu : « Passer › » est À DROITE de la carte (il ne recouvre plus son texte) : zone d'appui 58 x 44, pastille visible « Pill » 54 x 26.
 -- UN appui saute l'étape en cours seulement (onbNext, le serveur accepte une demande par seconde) ; « Arrêter » tout le tutoriel est dans le menu Plus.
-local skipBtn = make("TextButton", { Name = "SkipHit", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(1, 4, 0, 0), Size = UDim2.fromOffset(58, 44), BackgroundTransparency = 1, Text = "", Visible = false, ZIndex = 3 }, objCard)
+local skipBtn = make("TextButton", { Name = "SkipHit", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(1, 4, 0, 0), Size = UDim2.fromOffset(58, 44), BackgroundTransparency = 1, Text = "", Visible = false, ZIndex = 3 }, objCard) -- hauteur 52 sur tactile (44 px réels après l'échelle), réglée par applyLayout
+L15.skipBtn = skipBtn
 local skipPill = make("TextLabel", { Name = "Pill", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.fromOffset(54, 26), BackgroundColor3 = COL.panel, Text = "Passer ›", Font = FONT, TextSize = 12, TextColor3 = COL.text, Active = false, ZIndex = 4 }, skipBtn)
 corner(skipPill, 9)
 local refreshObjective
@@ -2507,7 +2534,7 @@ end
 local offerCard = text(hudRoot, { Size = UDim2.fromOffset(260, 44), TextSize = 14, TextColor3 = COL.dark, BackgroundColor3 = COL.green, BackgroundTransparency = 0, TextWrapped = true, Text = "", Visible = false })
 offerCard.Active = true
 corner(offerCard, 12)
-make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 44) }, offerCard) -- polish : le texte ne passe plus sous le ✕
+L15.offerPad = make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 44) }, offerCard) -- polish : le texte ne passe plus sous le ✕
 L10.fit(offerCard, 14, 10)
 -- lot 26 (P4-6) : ✕ = zone d'appui 44 x 44 (toute la hauteur de la carte, à droite), pastille visible de 26 px conservée (enfant « Face »)
 local offerClose = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(44, 44), BackgroundTransparency = 1, Text = "", ZIndex = 3 }, offerCard)
@@ -2519,6 +2546,7 @@ local function hideOffer()
 	offerCard.Visible = false
 end
 local offerBtn = make("TextButton", { BackgroundTransparency = 1, Size = UDim2.new(1, -44, 1, 0), Text = "", ZIndex = 2 }, offerCard)
+L15.offerClose, L15.offerBtn = offerClose, offerBtn -- UI adaptative : ✕ et zone d'appui redimensionnés par applyLayout (44 px réels sur tactile)
 local offerMode = "bonus" -- "bonus" (achat de boost) ou "revive" (relance au château)
 offerBtn.Activated:Connect(function()
 	hideOffer()
@@ -2557,6 +2585,9 @@ offerClose.Activated:Connect(function()
 end)
 -- Écran plein en cours (cinématique, éclosion 3D) : aucun autre message important ne s'ouvre par-dessus.
 function L15.overlayBusy()
+	if L15.awayCard and L15.awayCard.Visible then
+		return true -- UI adaptative : sur tactile, la carte « gains d'absence » occupe la même place que l'offre : l'offre attend
+	end
 	if player:GetAttribute("CineActive") == true then
 		return true
 	end
@@ -2652,23 +2683,59 @@ local function applyLayout()
 	if okA and type(aw) == "number" and type(ah) == "number" and aw >= 50 and ah >= 50 then
 		w, h, cut = aw, ah, vs.Y - ah
 	end
-	local rects, scale, dw, dh = Layout.rects(w, h, #navDefs, Layout.topPad(cut))
+	-- UI adaptative : classe d'appareil (téléphone, tablette, bureau, console) et facteur d'échelle CENTRAL (UiStyle.deviceProfile) ; recalculé à chaque
+	-- changement de taille (rotation, fenêtre). Le rail ne compte que les boutons déjà dévoilés (sobriété au départ, L15.applyReveal).
+	local cls = L10.UiStyle.deviceClass(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled, UserInputService.GamepadEnabled, vs.X, vs.Y)
+	L15.device = L10.UiStyle.deviceProfile(cls, w, h)
+	local navShown = 0
+	for _, c in ipairs(navBar:GetChildren()) do
+		if c:IsA("GuiObject") and c.Visible then
+			navShown += 1
+		end
+	end
+	local rects, scale, dw, dh, ex = Layout.rects(w, h, math.max(1, navShown), Layout.topPad(cut), L15.device)
 	hudScale.Scale = scale
 	hudRoot.Size = UDim2.fromOffset(dw, dh)
 	if L15.toolsFrame then -- retour Studio : sous la colonne de gauche (plus d'ancrage au milieu de l'écran qui chevauchait la vitesse et l'objectif)
-		local tr = Layout.tools(rects)
+		local tr = ex.tools -- Layout.tools(rects) au bureau ; sur tactile, place calculée par Layout.touchRects
 		L15.toolsFrame.Position = UDim2.fromOffset(tr.x, tr.y)
+		L15.toolsFrame.Size = UDim2.fromOffset(tr.w, tr.h)
 	end
 	for name, obj in pairs(hudParts) do
 		local r = rects[name]
 		if r then
 			obj.Position = UDim2.fromOffset(r.x, r.y)
-			if name == "banner" or name == "hint" or name == "toasts" or name == "offer" then
-				obj.Size = UDim2.fromOffset(r.w, r.h)
+			if name ~= "nav" then
+				obj.Size = UDim2.fromOffset(r.w, r.h) -- UI adaptative : tailles du profil (pastilles plus étroites sur téléphone)
 			end
 		end
 	end
+	L15.coinsRect = rects.pillCoins
+	local nv = rects.nav
+	navBar.Size = UDim2.fromOffset(nv.w, nv.h)
+	L15.navGrid.CellPadding = UDim2.fromOffset(nv.gap or Layout.NAV_GAP, nv.gap or Layout.NAV_GAP)
+	L15.navGrid.FillDirection = nv.dir == "h" and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical
+	L15.navGrid.FillDirectionMaxCells = math.max(1, (nv.dir == "h" and nv.cols or nv.rows) or navShown)
+	-- cibles tactiles : 52 px de conception (44 px réels à l'échelle plancher) pour Passer, la porte et le ✕ de l'offre
+	local T = ex.target or 44
+	L15.skipBtn.Size = UDim2.fromOffset(58, T)
+	L15.offerClose.Size = UDim2.fromOffset(T, T)
+	L15.offerBtn.Size = UDim2.new(1, -T, 1, 0)
+	L15.offerPad.PaddingRight = UDim.new(0, T)
+	if L15.doorBtn then
+		L15.doorBtn.Size = UDim2.fromOffset(160, T)
+		L15.freshLabel.Position = UDim2.fromOffset(0, T + 6)
+	end
+	if L15.awayCard then -- carte « gains d'absence » : place libre calculée (en haut au centre, ou à la place du conseil sur tactile)
+		L15.awayCard.AnchorPoint = Vector2.zero
+		L15.awayCard.Position = UDim2.fromOffset(ex.away.x, ex.away.y)
+		L15.awayCard.Size = UDim2.fromOffset(ex.away.w, ex.away.h)
+	end
+	-- emplacement UNIQUE des messages passagers (notifications et bandeau de zone d'Ambience), en px réels dans le repère de l'interface (attribut LOCAL)
+	local m = ex.msg
+	player:SetAttribute("UiMsgSlot", Rect.new(m.x * scale, m.y * scale, (m.x + m.w) * scale, (m.y + m.h) * scale))
 end
+L15.applyLayout = applyLayout
 applyLayout()
 local function watchViewport()
 	local cam = workspace.CurrentCamera
@@ -2723,9 +2790,15 @@ awayCard.Activated:Connect(function()
 	RAction:FireServer("claimAway")
 	awayCard.Visible = false
 end)
+L15.awayCard = awayCard
+-- UI adaptative : l'état « inactif » ne prend plus une ligne au centre de l'écran (elle chevauchait l'objectif sur téléphone) : il s'affiche dans la
+-- pastille des pièces (« En pause : bouge ! » à la place du revenu, en orange), là où le joueur regarde ses gains.
 local idleLabel = text(hudRoot, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 108), Size = UDim2.fromOffset(300, 22), TextSize = 14, TextColor3 = Color3.fromRGB(255, 220, 140), Text = "💤 Inactif : revenus en pause (bouge pour reprendre)", Visible = false })
 player:GetAttributeChangedSignal("Idle"):Connect(function()
-	idleLabel.Visible = player:GetAttribute("Idle") == true
+	idleLabel.Visible = false
+	if L15.refreshStats then
+		L15.refreshStats()
+	end
 end)
 -- Boutons de base (lot 4) : « Fermer la porte » (durée selon le niveau, recharge 60 s) et « Je suis prêt pour le PvP » (fin de la protection débutant, 🐣) ;
 -- compte à rebours de fraîcheur de l'œuf porté (Légendaire+ chez Zed). Le client n'envoie que des intentions : le serveur décide.
@@ -2741,6 +2814,8 @@ end)
 -- Retour Studio : la bulle verte « Je suis prêt pour le PvP » (proposition de combat permanente) n'est plus sur le HUD : elle est rangée dans « Plus »
 -- (ligne « Protection débutant », visible seulement tant que la protection dure). Même remote newbieOff, le serveur décide.
 local freshLabel = text(toolsFrame, { Position = UDim2.fromOffset(0, 50), Size = UDim2.fromOffset(160, 24), TextSize = 14, TextColor3 = Color3.fromRGB(160, 220, 255), Text = "", Visible = false })
+L15.doorBtn, L15.freshLabel = doorBtn, freshLabel
+applyLayout() -- UI adaptative : porte de 52 px de conception sur tactile (44 px réels)
 task.spawn(function()
 	while true do
 		local nowRaw = workspace:GetServerTimeNow()
@@ -3368,6 +3443,10 @@ local function refreshStats()
 	end
 	coinsBig.Text = fmt(shownCoins)
 	coinsSmall.Text = "+" .. fmt(player:GetAttribute("Income") or 0) .. "/s"
+	if player:GetAttribute("Idle") == true then
+		coinsSmall.Text = "En pause : bouge !" -- UI adaptative : remplace la ligne « Inactif » du centre de l'écran
+	end
+	coinsSmall.TextColor3 = player:GetAttribute("Idle") == true and Color3.fromRGB(255, 190, 110) or COL.muted
 	speedBig.Text = fmt(math.floor(player:GetAttribute("Speed") or 0))
 	for b, cost in pairs(costBtns) do
 		if b.Parent then
@@ -3385,8 +3464,11 @@ player:GetAttributeChangedSignal("Coins"):Connect(function()
 	if delta > math.max((player:GetAttribute("Income") or 0) * 2.5, 8) then
 		coinsScale.Scale = 1.18
 		TweenService:Create(coinsScale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-		local f = text(hudRoot, { Position = UDim2.fromOffset(212, 16), Size = UDim2.fromOffset(120, 30), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 22, TextColor3 = COL.green, Text = "+" .. fmt(delta), TextStrokeTransparency = 0.3 })
-		TweenService:Create(f, TweenInfo.new(1.1), { Position = UDim2.fromOffset(212, -6), TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		-- UI adaptative : « +N » accroché au coin droit de la pastille des pièces (il passait sur la pastille de vitesse, rangée à droite sur téléphone)
+		local cr = L15.coinsRect or { x = 8, y = 8, w = 196 }
+		local fx, fy = cr.x + cr.w - 84, cr.y + 2
+		local f = text(hudRoot, { Position = UDim2.fromOffset(fx, fy), Size = UDim2.fromOffset(80, 24), TextXAlignment = Enum.TextXAlignment.Right, TextSize = 18, TextColor3 = COL.green, Text = "+" .. fmt(delta), TextStrokeTransparency = 0.3, ZIndex = 6 })
+		TweenService:Create(f, TweenInfo.new(1.1), { Position = UDim2.fromOffset(fx, fy - 10), TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
 		Debris:AddItem(f, 1.2)
 	end
 end)
@@ -3394,6 +3476,7 @@ for _, a in ipairs({ "Coins", "Income", "Speed" }) do
 	player:GetAttributeChangedSignal(a):Connect(refreshStats)
 end
 refreshStats()
+L15.refreshStats = refreshStats -- UI adaptative : rappelé quand l'état « inactif » change
 -- Compteur de pièces qui défile vers sa valeur (Easing.rollTo, approche exponentielle) au lieu de sauter.
 task.spawn(function()
 	while true do
@@ -3453,6 +3536,7 @@ task.spawn(function()
 				end
 			end
 			navDots.dex.Visible = achReady
+			L15.applyReveal() -- UI adaptative : dévoilement progressif du rail et 2 pastilles au plus
 			updateRuneLabels()
 			carryLbl.Visible = state.carry > 0
 			carryLbl.Text = "🥚 " .. state.carry .. "/" .. state.carryCap
@@ -3465,6 +3549,9 @@ task.spawn(function()
 				tryOffer("milestone")
 			end
 			lastMilestone = ms
+			if L15.calCountdown and L15.calCountdown.Parent and panel and panel.name == "bonus" and panel.tab == "cal" then -- calendrier : compte à rebours vivant (heure du serveur)
+				L15.calCountdown.Text = "Nouveau jour dans " .. L15.Agenda.countdown(L15.CalendarView.secondsToNextDay(workspace:GetServerTimeNow()))
+			end
 			L15.agendaT = (L15.agendaT or 0) + 0.5
 			if L15.agendaT >= 20 then -- agenda ouvert : les comptes à rebours sont recalculés toutes les 20 s
 				L15.agendaT = 0

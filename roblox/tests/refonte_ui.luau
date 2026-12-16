@@ -147,7 +147,7 @@ return function(env)
 				end
 			end
 		end
-		return #U.MORE_HUB == 2
+		return #U.MORE_HUB == 3 -- retour Studio (calendrier visuel) : Bonus, Calendrier, Top
 	end)())
 	check("Client : rail construit depuis UiStyle.RAIL, R$ ouvre la boutique sur l'onglet Robux en 1 clic, ⚔️ rangé dans la case Combat", has(T.cli, "for _, r in ipairs(L10.UiStyle.RAIL) do") and has(T.cli, "function L15.openRobux()") and has(T.cli, 'panel.tab, panel.card = "robux", nil') and has(T.cli, "function L15.dockArena()"))
 	-- retour Studio : bandeau doré supprimé (sans fonction), onglet « Robux » en texte seul, protections = carte du filtre Base (tests/retour_studio.luau)
@@ -197,7 +197,10 @@ return function(env)
 		end
 		return true
 	end)())
-	check("Client : calendrier = 7 cases (Agenda.week) + un bouton « Récupérer », plus de grille de 30 cartes", has(T.cli, "L15.Agenda.week(Config, cal, panel.week)") and has(T.cli, 'Text = "🎁 Récupérer"') and not has(T.cli, "grille des 30 cartes"))
+	-- retour Studio (calendrier visuel) : les 7 cases (Agenda.week) sont construites par CalendarView.model + CalendarUi (tests/calendrier_visuel.luau)
+	T.calUi = fs.readFile("roblox/src/StarterPlayerScripts/CalendarUi.lua")
+	T.calView = fs.readFile("roblox/src/ReplicatedStorage/CalendarView.lua")
+	check("Client : calendrier = 7 cases (Agenda.week via CalendarView) + un seul bouton « Récupérer », plus de grille de 30 cartes", has(T.cli, "L15.CalendarView.model(Config, cal, { Agenda = L15.Agenda") and has(T.calView, "A.week(Config, cal, o.week)") and has(T.calUi, '"Récupérer le jour "') and not has(T.cli, "grille des 30 cartes"))
 	check("Client : missions = Agenda.missions (3 cartes à jauge)", has(T.cli, "L15.Agenda.missions(state.quests"))
 	check("modules purs : pas de += / continue", not has(fs.readFile("roblox/src/ReplicatedStorage/Agenda.lua"), " += ") and not has(fs.readFile("roblox/src/ReplicatedStorage/LabelFocus.lua"), " += ") and not has(fs.readFile("roblox/src/ReplicatedStorage/UiStyle.lua"), "continue"))
 end

@@ -393,7 +393,12 @@ UiStyle.RAIL = {
 	{ key = "more", icon = "", word = "Plus", iconKey = "ui_etoile" },
 }
 -- Entrées rangées dans « Plus » (jamais sur le rail).
-UiStyle.MORE_HUB = { { key = "bonus", icon = "", word = "Bonus", iconKey = "r_cadeau" }, { key = "top", icon = "", word = "Top", iconKey = "ui_trophee" } }
+-- Retour Studio (calendrier visuel) : tuile « Calendrier » qui ouvre directement Bonus > Calendrier (panel / tab), avec sa propre pastille « récompense à prendre ».
+UiStyle.MORE_HUB = {
+	{ key = "bonus", icon = "", word = "Bonus", iconKey = "r_cadeau" },
+	{ key = "cal", icon = "", word = "Calendrier", iconKey = "r_calendrier", panel = "bonus", tab = "cal" },
+	{ key = "top", icon = "", word = "Top", iconKey = "ui_trophee" },
+}
 -- Vrai si un rail respecte la règle (<= RAIL_MAX, mots <= RAIL_WORD caractères, sans espace, clés uniques, « more » présent).
 function UiStyle.railOk(rail)
 	if type(rail) ~= "table" or #rail == 0 or #rail > UiStyle.RAIL_MAX then
@@ -546,6 +551,131 @@ function UiStyle.guardGlyphs(root)
 		end)
 	end)
 	return fixed
+end
+
+---------------------------------------------------------------- UI adaptative (mission « UI adaptative ») : PUR, entrées UserInputService passées en argument
+-- Classe d'appareil : "phone" (tactile sans clavier, plus petit côté < 500 px), "tablet" (tactile, plus grand), "console" (manette seule), "desktop".
+UiStyle.DEVICE = { phoneMinDim = 500 }
+local function posNum(v, def)
+	if type(v) == "number" and v == v and v > 0 and v < 1e6 then
+		return v
+	end
+	return def
+end
+function UiStyle.deviceClass(touch, keyboard, gamepad, vw, vh)
+	local minDim = math.min(posNum(vw, 900), posNum(vh, 520))
+	if touch == true and keyboard ~= true then
+		return (minDim < UiStyle.DEVICE.phoneMinDim) and "phone" or "tablet"
+	end
+	if gamepad == true and keyboard ~= true and touch ~= true then
+		return "console"
+	end
+	return "desktop"
+end
+-- Facteur d'échelle CENTRAL de l'interface fixe : min(vw / 900, vh / 520) borné par classe. Plancher 0,85 partout : le bouton du rail (52 px de conception)
+-- reste >= 44 px réels. Téléphone plafonné à 0,9 (le HUD ne grossit jamais sur un grand téléphone), tablette à 1,0, bureau à 1,25, console (télé, vue de loin)
+-- de 1,0 à 1,3 avec une marge de 24 px (zone sûre des téléviseurs). Plus gros texte du HUD : HUD_TEXT px de conception -> <= 22 px réels
+-- sur téléphone (0,9 x 24), <= 32 px ailleurs (1,3 x 24).
+UiStyle.HUD_TEXT = 24 -- plus grande TextSize du HUD mis à l'échelle (compteur de pièces, icône de vitesse)
+UiStyle.SCALE = {
+	ref = { 900, 520 },
+	phone = { min = 0.85, max = 0.9, edge = 8, gap = 10 },
+	tablet = { min = 0.85, max = 1.0, edge = 10, gap = 10 },
+	desktop = { min = 0.85, max = 1.25, edge = 8, gap = 4 },
+	console = { min = 1.0, max = 1.3, edge = 24, gap = 6 }, -- 1,3 x 24 px (plus gros texte du HUD) = 31 px <= 32
+}
+function UiStyle.uiScale(vw, vh, cls)
+	local p = UiStyle.SCALE[cls] or UiStyle.SCALE.desktop
+	local s = math.min(posNum(vw, 900) / UiStyle.SCALE.ref[1], posNum(vh, 520) / UiStyle.SCALE.ref[2])
+	return math.max(p.min, math.min(p.max, s))
+end
+-- Coins réservés aux commandes tactiles de Roblox (px réels, largeur x hauteur) : joystick en bas à gauche, saut en bas à droite (plus grand sur tablette).
+UiStyle.TOUCH_RESERVE = { phone = { joy = { 150, 150 }, jump = { 150, 150 } }, tablet = { joy = { 180, 180 }, jump = { 180, 220 } } }
+-- Profil complet lu par Layout.rects : { class, touch, scale, edge, gap, joy, jump }.
+function UiStyle.deviceProfile(cls, vw, vh)
+	local c = UiStyle.SCALE[cls] and cls or "desktop"
+	local p = UiStyle.SCALE[c]
+	local res = UiStyle.TOUCH_RESERVE[c]
+	return { class = c, touch = res ~= nil, scale = UiStyle.uiScale(vw, vh, c), edge = p.edge, gap = p.gap, joy = res and res.joy or nil, jump = res and res.jump or nil }
+end
+
+-- Sobriété au départ : le rail se dévoile avec l'avancement (jamais pendant une action). Étape 1 (premier lancement, avant la première éclosion) :
+-- pièces, objectif et « Plus » seulement (réglages, arrêter le tutoriel). Étape 2 (première éclosion) : + Boutique, Pets, Missions, compteur de vitesse.
+-- Étape 3 (étape « combat » du tutoriel, tutoriel fini ou passé, profil existant, joueur expérimenté ou 10 min de session) : tout (Combat, Robux).
+UiStyle.REVEAL = {
+	stages = {
+		{ more = true },
+		{ more = true, shop = true, dex = true, quests = true, speed = true },
+		{ more = true, shop = true, dex = true, quests = true, speed = true, combat = true, robux = true },
+	},
+	safetySeconds = 600, -- filet : jamais bloqué en sobriété plus de 10 min
+	veteranHatched = 5, -- tutoriel rejoué par un joueur qui a déjà des pets : tout reste visible
+	combatStep = 5, -- index de l'étape « premier combat » (Onboarding.STEPS)
+	hatchStep = 4, -- index de l'étape qui suit l'éclosion
+}
+-- info = { onb = index d'étape du tutoriel (nil = fini / passé / profil existant), hatched = éclosions, played = secondes de session, known = état reçu }.
+function UiStyle.revealStage(info)
+	local R = UiStyle.REVEAL
+	if type(info) ~= "table" or info.known == false then
+		return 1 -- état serveur pas encore reçu : sobre par défaut (jamais un menu complet qui se vide ensuite)
+	end
+	local hatched = (type(info.hatched) == "number" and info.hatched == info.hatched) and info.hatched or 0
+	local played = (type(info.played) == "number" and info.played == info.played) and info.played or 0
+	if type(info.onb) ~= "number" or hatched >= R.veteranHatched or played >= R.safetySeconds or info.onb >= R.combatStep then
+		return 3
+	end
+	if info.onb >= R.hatchStep or hatched >= 1 then
+		return 2
+	end
+	return 1
+end
+function UiStyle.revealVisible(key, stage)
+	local st = UiStyle.REVEAL.stages[(type(stage) == "number" and stage >= 1 and stage <= 3) and math.floor(stage) or 3]
+	return st[key] == true
+end
+-- Mots des boutons dévoilés en passant de l'étape `from` à `to` (ordre du rail) : pour UNE notification « Nouveau : ... ».
+function UiStyle.revealNew(from, to, rail)
+	local out = {}
+	if type(from) ~= "number" or type(to) ~= "number" or to <= from then
+		return out
+	end
+	for _, r in ipairs(rail or UiStyle.RAIL) do
+		if UiStyle.revealVisible(r.key, to) and not UiStyle.revealVisible(r.key, from) then
+			out[#out + 1] = r.word
+		end
+	end
+	return out
+end
+
+-- Pastilles du rail : jamais sur un bouton caché, 2 au plus en même temps (REFONTE_V3 §2), par priorité d'action (récompense à réclamer d'abord).
+UiStyle.DOTS_MAX = 2
+UiStyle.DOT_ORDER = { "quests", "more", "dex", "shop", "combat", "robux" }
+function UiStyle.dotsShown(want, visible)
+	local out, n = {}, 0
+	for _, k in ipairs(UiStyle.DOT_ORDER) do
+		local on = type(want) == "table" and want[k] == true and (type(visible) ~= "table" or visible[k] ~= false) and n < UiStyle.DOTS_MAX
+		if on then
+			n = n + 1
+		end
+		out[k] = on
+	end
+	return out
+end
+
+-- Carte d'éclosion 2D (340 x 240 px) : échelle et centre vertical pour qu'elle tienne dans l'écran (<= 80 % de la hauteur, <= 90 % de la largeur),
+-- centrée à 30 % de la hauteur quand c'est possible ; petit écran (plus petit côté < 500 px) : <= 0,78 pour que le nom (28 px) reste <= 22 px réels.
+-- Retourne (échelle <= 1, centreY en px).
+UiStyle.POP = { w = 340, h = 240, hFrac = 0.8, wFrac = 0.9, yFrac = 0.3, margin = 4, smallMax = 0.78 }
+function UiStyle.popFit(vw, vh)
+	local P = UiStyle.POP
+	local w, h = posNum(vw, 900), posNum(vh, 520)
+	local k = math.min(1, P.hFrac * h / P.h, P.wFrac * w / P.w)
+	if math.min(w, h) < UiStyle.DEVICE.phoneMinDim then
+		k = math.min(k, P.smallMax)
+	end
+	local half = P.h * k / 2
+	local cy = math.max(P.yFrac * h, half + P.margin)
+	return k, math.min(cy, h - half - P.margin)
 end
 
 return UiStyle

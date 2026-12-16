@@ -4,6 +4,10 @@ Usage : python3 roblox/tools/sim_economy.py [mode] [heures]
   rythme [300] [N] : jalons des graines 1 à N (5 par défaut ; premier pet par rareté, niveaux de maison, première éclosion), jeu réel
                   (boutique seule, aucune vente aléatoire), espèces actuelles ; graines 1 à 5 = tests/run.luau, au-delà = contrôle de robustesse
   reel [300] [N] : alias de rythme (jeu réel)
+  jeu [300] [N] : bestiaire RÉEL du jeu (ReplicatedStorage/Bestiary.lua, 88 espèces hors événement, comme Config au chargement en jeu) : jalons,
+                  revenu, pièces en poche, dépenses par poste (améliorations / œufs) ; mode de référence de l'audit « économie et finalité »
+  fin [45] [N]  : fin de partie (jours) avec le bestiaire réel ET la couveuse de collection (Economy.lua opts.collect) : paliers du Grand Index
+                  (Config.INDEX), revenu et pièces dormantes par jour, part des dépenses ; cibles de Config.INDEX.targetHours
   proj [720] [N] : même chose avec la projection du lot 11 (espèces virtuelles pour Peu commun, Secret, Exclusif, Divin)
   ref [300] [N]  : ancien calibrage AVEC le flux de référence (lots 8A à 16, tapis retiré du jeu), pour comparaison seulement
   bonus         : gains de progression (premier Légendaire / Mythique) de la potion et du pass Chance cumulés (BOOST_CAP)
@@ -41,6 +45,17 @@ lua.globals().src = {k: conv(rd(v)) for k, v in {"c": "roblox/src/ReplicatedStor
 lua.execute("Config = load(src.c)() ; Rules = load(src.r)().new(Config) ; E = load(src.e)() ; Heist = load(src.h)()")
 G = lua.globals()
 C = G.Config
+lua.globals().bsrc = conv(rd("roblox/src/ReplicatedStorage/Bestiary.lua"))
+lua.execute("Bestiary = load(bsrc)() ; HIST_PETS = Config.PETS")
+
+
+CIBLES = ("cibles du propriétaire (2026-12-14, joueur de référence, tests/economie_fin.luau) : pièces à 5 min 300-1 500 ; Peu commun ou Rare <= 3 min ;\n"
+          "  Rare avant le 1er Épique ; 1er Épique 5-7 min ; 2e Épique 15-30 min ; Légendaire 45-80 min ; Mythique 4-9 h ; Ultra Rare 2-4 j ; Secret 2,5-4,5 j ;\n"
+          "  Divin 10-19 j ; maison 7 1-2,5 j ; maison 8 6-10 j ; aucun creux > 30 min avant le Légendaire ; aucun mur > x4 entre deux paliers")
+
+
+def use_bestiary(on):  # même règle que Config au chargement en jeu : les 18 premières entrées du bestiaire = liste historique
+    lua.execute("Config.PETS = " + ("Bestiary.PETS" if on else "HIST_PETS"))
 
 
 def sim(hours, **o):
@@ -67,8 +82,54 @@ if mode in ("rythme", "proj", "reel", "ref"):
         pets = " ".join(f"r{i}:{fmt(L.firstPetTier[i])}" for i in range(1, 11) if L.firstPetTier[i])
         house = " ".join(f"{i}:{fmt(L.baseLevelAt[i])}" for i in range(2, 9) if L.baseLevelAt[i])
         print(f"graine {seed} : 1re éclosion {fmt(L.firstHatch)} | pets {pets} | maison {house} | revenu final {L.final.income:,.0f}/s")
-    print("cibles : éclosion 10-15 s ; Rare 3 min ; Épique 15 min ; Légendaire 1h30-2h ; Mythique 6-10 h ; Ultra Rare 2-3 j ; Secret 1-2 semaines ; Divin 12-19 j (prix fixe en boutique, décision utilisateur)")
-    print("maison : niv.2 3 min ; 3 12 min ; 4 40 min ; 5 2 h ; 6 6 h ; 7 ≈ 2 j ; 8 ≈ 10 j")
+    print("NB : mode historique (18 espèces, robot du lot 9 qui rachète, sans œufs offerts) : garde-fous de tests/run.luau seulement (Mythique, Ultra Rare,")
+    print("  maison 8, Secret, Divin, règle 3). La COURBE CIBLE du propriétaire se lit avec le mode « jeu » (bestiaire réel, joueur de référence).")
+elif mode == "jeu":
+    hours = float(sys.argv[2]) if len(sys.argv) > 2 else 300
+    nseeds = int(sys.argv[3]) if len(sys.argv) > 3 else 5
+    use_bestiary(True)
+    for seed in range(1, nseeds + 1):
+        L = G.E.simulate(C, G.Rules, hours * 60, G.E.refOpts(C, seed))  # joueur de référence (Economy.refOpts : épargne, œufs offerts)
+        pets = " ".join(f"r{i}:{fmt(L.firstPetTier[i])}" for i in range(1, 11) if L.firstPetTier[i])
+        house = " ".join(f"{i}:{fmt(L.baseLevelAt[i])}" for i in range(2, 9) if L.baseLevelAt[i])
+        c5 = L.marks[300].coins if L.marks[300] else 0
+        print(f"graine {seed} : 5 min {c5:,.0f} pièces | pets {pets} | maison {house}")
+        f = L.final
+        tot = L.spentUp + L.spentEgg
+        print(f"   fin ({fmt(hours * 3600)}) : revenu {f.income:,.0f}/s, en poche {f.coins:,.3g} (= {f.coins / max(f.income, 1) / 3600:,.1f} h de revenu), "
+              f"espèces {f.dex}/88, dépenses améliorations {L.spentUp / max(tot, 1) * 100:.2f} % / œufs {L.spentEgg / max(tot, 1) * 100:.2f} %")
+    print(CIBLES)
+    use_bestiary(False)
+elif mode == "fin":
+    days = float(sys.argv[2]) if len(sys.argv) > 2 else 45
+    nseeds = int(sys.argv[3]) if len(sys.argv) > 3 else 5
+    use_bestiary(True)
+    IX = C.INDEX
+    gl = C.indexGoals()  # bestiaire réel actif : 88 espèces -> 22 / 44 / 66 / 88
+    goals = [gl[i] for i in range(1, len(gl) + 1)]
+    per = [[] for _ in goals]
+    for seed in range(1, nseeds + 1):
+        L = G.E.simulate(C, G.Rules, days * 24 * 60, G.E.refOpts(C, seed, lua.table(collect=lua.table(share=0.25), crest=0.5)))
+        at = [L.speciesAt[g] for g in goals]
+        for i, x in enumerate(at):
+            per[i].append(x)
+        row = []
+        for d in (2, 5, 10, 20, 30, 45):
+            m = L.marks[d * 86400]
+            if m and d <= days:
+                row.append(f"j{d} {m.income:,.3g}/s {m.species} esp. poche {m.coins / max(m.income, 1) / 3600:,.0f} h")
+        tot = L.spentUp + L.spentEgg + L.spentCollect + (L.spentCrest or 0)
+        crest = L.crestAt or {}
+        cl = " ".join(f"{k}:{fmt(crest[k])}" for k in (1, 3, 5, 7, 10) if crest[k])
+        print(f"   Blason du Nid : {cl or 'aucun'} ; part des dépenses {(L.spentCrest or 0) / max(tot, 1) * 100:.0f} %")
+        print(f"graine {seed} : Index " + " / ".join(f"{g}:{fmt(x)}" for g, x in zip(goals, at)) + f" | œufs de collection {L.collectEggs}, {L.spentCollect / max(tot, 1) * 100:.0f} % des dépenses")
+        print("   " + " | ".join(row))
+    tgt = [IX.targetHours[i] for i in range(1, len(goals) + 1)]
+    for i, g in enumerate(goals):
+        v = [x for x in per[i] if x]
+        med = statistics.median(v) if len(v) == len(per[i]) else None
+        print(f"palier {i + 1} ({g} espèces) : médiane {fmt(med)}" + f" ; cible (médiane) {fmt(tgt[i][1] * 3600)} à {fmt(tgt[i][2] * 3600)}" + (f" ; {len(per[i]) - len(v)} graine(s) sans palier" if len(v) < len(per[i]) else ""))
+    use_bestiary(False)
 elif mode == "bonus":
     def mean(**o):
         t5 = t6 = 0
