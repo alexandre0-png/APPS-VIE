@@ -74,7 +74,7 @@ end
 
 -- Prépare l'axe : sous-échantillonnage Catmull-Rom puis rééchantillonnage à pas constant (distance 3D).
 function TrackKit.prepare(track: any, step: number?): Prepared
-	local stepV = step or 2
+	local stepV = math.max(step or 2, 0.5) -- un pas nul ou négatif bouclerait sans fin
 	local pts: { Point } = track.trace
 	local n = #pts
 	assert(n >= 4, "trace : 4 points minimum")

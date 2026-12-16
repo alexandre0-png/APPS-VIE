@@ -220,9 +220,16 @@ local function closeRideWindow(userId: number)
 	end
 	windowOpen[userId] = nil
 	local player = Players:GetPlayerByUserId(userId)
-	local root = player and rootOf(player)
-	if player and root and AntiExploit and AntiExploit.closeWindow then
+	if not player or not AntiExploit then
+		return
+	end
+	-- Racine du personnage SANS test de santé : un joueur mort pendant le trajet doit aussi fermer sa fenêtre.
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root and AntiExploit.closeWindow then
 		AntiExploit.closeWindow(player, root.CFrame) -- référence = position actuelle : ferme toute fenêtre restante
+	elseif AntiExploit.clearWindow then
+		AntiExploit.clearWindow(player) -- plus de personnage : fenêtre remise à zéro sans référence
 	end
 end
 
@@ -234,26 +241,29 @@ local function openRideWindow(player: Player, rider: any, t: number)
 	AntiExploit.allowMovement(player, LiftLogic.movementWindow(rider, t, WINDOW_MARGIN, WINDOW_CAP))
 end
 
-local function clearRide(userId: number)
-	closeRideWindow(userId) -- fin garantie : arrivée, éjection, mort, respawn, départ du joueur
+-- Fin d'état de trajet. `deferWindow` : l'appelant ferme la fenêtre lui-même APRÈS sa téléportation de sortie (endRide).
+local function clearRide(userId: number, deferWindow: boolean?)
+	if not deferWindow then
+		closeRideWindow(userId) -- fin garantie : arrivée, éjection, mort, respawn, départ du joueur
+	end
 	ridingLift[userId] = nil
 	setOnLift(userId, false)
 end
 
 local function endRide(player: Player, rt: LiftRuntime, reason: string, place: Vector3?)
-	clearRide(player.UserId)
+	-- Téléportation d'abord, fermeture de la fenêtre ensuite (une seule fois, à la position de sortie imposée par le serveur).
+	clearRide(player.UserId, true)
 	rt.strikes[player.UserId] = nil
 	if player.Parent == nil then
+		windowOpen[player.UserId] = nil
 		return
 	end
 	local root = rootOf(player)
 	if root and place then
 		root.CFrame = CFrame.new(place)
 		root.AssemblyLinearVelocity = Vector3.zero
-		if AntiExploit and AntiExploit.closeWindow then
-			AntiExploit.closeWindow(player, root.CFrame)
-		end
 	end
+	closeRideWindow(player.UserId)
 	EndEvent:FireClient(player, rt.lift.id, reason)
 end
 
@@ -277,18 +287,32 @@ local function tryBoard(player: Player, liftId: string)
 	-- Porte d'accès (Progression, décision serveur) : piste desservie (niveau du secteur + licence + nocturne) puis licence de la remontée.
 	-- Le client n'apprend que le motif (LiftEnd "licence") ; le niveau minimal est publié sur le joueur (attribut LiftDeniedMinLevel).
 	player:SetAttribute("LiftDeniedMinLevel", nil)
-	if Progression then
-		local gate = rt.lift.gateTrack
-		if gate and Progression.canEnterTrack then
-			local ok, res = pcall(Progression.canEnterTrack, player, gate)
-			if ok and type(res) == "table" and not res.ok then
-				player:SetAttribute("LiftDeniedMinLevel", res.minLevel)
-				EndEvent:FireClient(player, liftId, "licence")
-				return
+	-- Fermé par défaut : une remontée qui exige une licence ou une piste desservie n'est JAMAIS ouverte si Progression est absent
+	-- ou en erreur (échec d'un contrôle d'accès = refus, pas d'embarquement par défaut).
+	local gate, license = rt.lift.gateTrack, rt.lift.license
+	if gate or license then
+		local allowed = false
+		if Progression then
+			allowed = true
+			if gate then
+				if not Progression.canEnterTrack then
+					allowed = false
+				else
+					local ok, res = pcall(Progression.canEnterTrack, player, gate)
+					if not ok or type(res) ~= "table" then
+						allowed = false
+					elseif ok and type(res) == "table" and not res.ok then
+						allowed = false
+						player:SetAttribute("LiftDeniedMinLevel", res.minLevel)
+					end
+				end
+			end
+			if allowed and license then
+				local ok, has = pcall(Progression.hasLicense, player, license)
+				allowed = ok and has == true
 			end
 		end
-		local license = rt.lift.license
-		if license and Progression.hasLicense and not Progression.hasLicense(player, license) then
+		if not allowed then
 			EndEvent:FireClient(player, liftId, "licence")
 			return
 		end
@@ -337,10 +361,11 @@ local function release(userId: number)
 		end
 		clearRide(userId)
 	end
-	lastRequest[userId] = nil
 end
 Players.PlayerRemoving:Connect(function(player)
 	release(player.UserId)
+	lastRequest[player.UserId] = nil -- le cooldown survit au respawn, il est purgé au départ du joueur
+	windowOpen[player.UserId] = nil
 end)
 local function watchCharacter(player: Player)
 	player.CharacterRemoving:Connect(function()
@@ -361,9 +386,17 @@ task.spawn(function()
 			for _, rider in ipairs(LiftLogic.update(rt.state, t)) do
 				local player = Players:GetPlayerByUserId(rider.userId)
 				if player then
-					endRide(player, rt, "arrived", rt.exit)
-					if Missions and Missions.report then
-						pcall(Missions.report, player, "lift_ridden", { distance = rt.P.length })
+					-- Arrivée RÉELLE : le personnage doit se trouver à la gare haute (écart attendu/réel dans la tolérance) ; sinon pas de
+					-- récompense ni de téléportation de sortie (client qui n'a pas suivi le câble).
+					local root = rootOf(player)
+					local e = LiftLogic.riderPosition(rt.P, rider, rider.arrivalT)
+					if root and (root.Position - Vector3.new(e.x, e.y, e.z)).Magnitude <= DESYNC_TOLERANCE then
+						endRide(player, rt, "arrived", rt.exit)
+						if Missions and Missions.report then
+							pcall(Missions.report, player, "lift_ridden", { distance = rt.P.length })
+						end
+					else
+						endRide(player, rt, "desync", rt.bottomExit)
 					end
 				else
 					clearRide(rider.userId)
@@ -377,7 +410,11 @@ task.spawn(function()
 				end
 				if not player or not root then
 					LiftLogic.release(rt.state, userId)
+					rt.strikes[userId] = nil
 					clearRide(userId)
+					if player then
+						EndEvent:FireClient(player, rt.lift.id, "closed") -- mort en trajet : le client cesse de déplacer le corps
+					end
 				elseif t < rider.boardT then
 					local b = rt.lift.bottom
 					if (root.Position - Vector3.new(b.x, b.y, b.z)).Magnitude > WAIT_ABANDON then
@@ -387,15 +424,11 @@ task.spawn(function()
 				else
 					local e = LiftLogic.riderPosition(rt.P, rider, t)
 					local d = (root.Position - Vector3.new(e.x, e.y, e.z)).Magnitude
-					if d > DESYNC_TOLERANCE then
-						local s = (rt.strikes[userId] or 0) + 1
-						rt.strikes[userId] = s
-						if s >= DESYNC_STRIKES then
-							LiftLogic.release(rt.state, userId)
-							endRide(player, rt, "desync", rt.bottomExit)
-						end
-					else
-						rt.strikes[userId] = 0
+					local s, eject = LiftLogic.strikeUpdate(rt.strikes[userId] or 0, d > DESYNC_TOLERANCE, DESYNC_STRIKES)
+					rt.strikes[userId] = s
+					if eject then
+						LiftLogic.release(rt.state, userId)
+						endRide(player, rt, "desync", rt.bottomExit)
 					end
 				end
 			end

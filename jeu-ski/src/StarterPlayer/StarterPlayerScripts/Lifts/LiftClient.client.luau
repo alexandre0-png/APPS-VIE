@@ -39,8 +39,11 @@ local function stop(reason: string)
 end
 
 RideEvent.OnClientEvent:Connect(function(info)
+	if type(info) ~= "table" then
+		return
+	end
 	local lift = Lifts.get(info.liftId)
-	if type(info) ~= "table" or not lift then
+	if not lift then
 		return
 	end
 	if conn then
