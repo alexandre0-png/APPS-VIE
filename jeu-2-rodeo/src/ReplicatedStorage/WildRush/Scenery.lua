@@ -260,7 +260,7 @@ Scenery.Biomes = {
 			Wall2 = { 200, 116, 76 },
 			Wall3 = { 160, 82, 56 },
 			WallTop = { 160, 206, 100 },
-			Pebble = { 172, 86, 58 },
+			Pebble = { 180, 172, 128 }, -- retours3 : caillou de DECOR discret (proche du sol, neutre) ; les rochers mortels sont ardoise
 		}),
 		Plane1 = { { "Pebble", 5 }, { "Tuft", 3 }, { "GrassTuft", 3 } },
 		Plane2 = {
@@ -308,7 +308,6 @@ Scenery.Biomes = {
 			-- Art V3 (decor Blender, lot decor) : modeles approuves, repli procedural conserve
 			Baobab = "baobab",
 			GrassTuft = "grass_tuft",
-			Pebble = "pebbles",
 			TermiteSmall = "termite_small",
 			TermiteTall = "termite_tall",
 			Bush = "bush",
@@ -334,7 +333,7 @@ Scenery.Biomes = {
 			Wall3 = { 76, 100, 58 },
 			WallTop = { 86, 152, 72 },
 			Vine = { 44, 96, 44 },
-			Pebble = { 112, 104, 88 },
+			Pebble = { 100, 122, 88 }, -- retours3 : caillou moussu discret
 		}),
 		Plane1 = { { "Tuft", 4 }, { "Fern", 3 }, { "Pebble", 2 }, { "GrassTuft", 3 } },
 		Plane2 = {
@@ -386,7 +385,7 @@ Scenery.Biomes = {
 			Wall2 = { 146, 158, 176 },
 			Wall3 = { 108, 120, 140 },
 			WallTop = { 238, 244, 252 },
-			Pebble = { 120, 130, 146 },
+			Pebble = { 150, 166, 182 }, -- retours3 : caillou de decor discret (les eboulis mortels sont brun sombre)
 		}),
 		Plane1 = { { "Pebble", 4 }, { "IceChip", 3 }, { "Tuft", 1 } },
 		Plane2 = {
@@ -493,7 +492,7 @@ Scenery.Biomes = {
 		Dense = 1,
 		PropAssets = { Barrels = "barrels" },
 		Tile = "grass",
-		Assets = { GrassTuft = "grass_tuft", Pebble = "pebbles", Bush = "bush", Pine = "pine" },
+		Assets = { GrassTuft = "grass_tuft", Bush = "bush", Pine = "pine" },
 	},
 	-- Antique, Grande Muraille : pierre claire en strates (gradins de la muraille), herbe jade, bambous et pins.
 	GreatWall = {
@@ -537,7 +536,6 @@ Scenery.Biomes = {
 			Cherry = "cherry",
 			Bush = "bush",
 			GrassTuft = "grass_tuft",
-			Pebble = "pebbles",
 		},
 	},
 	-- EN SOMMEIL (plus en course ; biomes gardes pour les archives et une eventuelle reprise).
@@ -657,11 +655,14 @@ end
 local K = {}
 
 -- plan 1 : details minuscules (Tiny : autorises dans les couloirs, sans collision)
+-- retours3 (« les pierres ne sont pas assez voyantes ») : le caillou de DECOR (non mortel) reste discret pour ne jamais
+-- passer pour un rocher-obstacle : petit et plat (<= 0,6 x 0,27 stud), teinte proche du sol (ObstacleLook.Thresholds
+-- .Pebble), sans contour ni ombre ; plus de modele « pebbles » (cailloux rouges du kit) dans les couloirs.
 K.Pebble = {
 	Plane = 1,
 	Asset = true,
-	Scale = { 0.6, 1.3 },
-	Parts = { P("Block", { 0, 0.35, 0 }, { 0.7, 0.7, 0.7 }, nil, "Pebble") },
+	Scale = { 0.5, 0.85 },
+	Parts = { P("Block", { 0, 0.16, 0 }, { 0.7, 0.32, 0.6 }, nil, "Pebble") },
 }
 K.IceChip =
 	{ Plane = 1, Scale = { 0.7, 1.3 }, Parts = { P("Block", { 0, 0.45, 0 }, { 0.9, 0.9, 0.9 }, nil, "Crystal") } }
