@@ -46,6 +46,7 @@ function Adapter.toRequest(cfg, plan, ctx)
 		result = result,
 		content = ctx.content,
 		durationSec = ctx.durationSec,
+		goldSeconds = ctx.goldSeconds, -- temps d'or de la piste (serveur) : seuil de durée minimale par piste
 		discipline = ctx.discipline,
 		txId = plan.txId,
 	}

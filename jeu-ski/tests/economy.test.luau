@@ -69,6 +69,29 @@ do
 	check("réputation sans lien avec les pièces", Economy.Currencies[1] == "coins" and Economy.Currencies[2] == "tokens")
 end
 
+-- Durée minimale par piste : les pistes courtes restent rémunérées à un rythme normal
+do
+	local f = Economy.minRunSecondsFor
+	check("temps d'or 11 s -> plancher 8 s", f(11) == 8)
+	check("temps d'or 18 s -> 10 s", f(18) == 10)
+	check("temps d'or 20 s -> 12 s", f(20) == 12)
+	check("temps d'or 40 s -> plafonné à 20 s", f(40) == Economy.AntiFarm.minRunSeconds)
+	check("temps d'or 300 s -> 20 s", f(300) == 20)
+	check("sans temps d'or -> 20 s", f(nil) == 20)
+	check("temps d'or invalide (NaN, négatif, infini) -> 20 s", f(0 / 0) == 20 and f(-5) == 20 and f(math.huge) == 20 and f(0) == 20)
+	check("jamais sous le plancher ni au-dessus du plafond", f(1) == Economy.AntiFarm.minRunFloor and f(1e9) <= Economy.AntiFarm.minRunSeconds)
+	local Payout = require("../src/ServerScriptService/Progression/Payout")
+	local cfgP = { Rewards = Rewards, Economy = Economy }
+	local function run(dur, gold)
+		return Payout.compute(cfgP, Payout.newState(), { activity = "race", difficulty = 0, factor = 0, result = "finish", content = "t:c", durationSec = dur, goldSeconds = gold }, 1000)
+	end
+	check("piste courte (or 18 s) : 12 s rémunérés", run(12, 18) ~= nil)
+	check("piste courte : 9 s refusés (seuil 10 s)", select(2, run(9, 18)) == "too_short")
+	check("sans temps d'or : 12 s refusés (seuil 20 s)", select(2, run(12, nil)) == "too_short")
+	check("un temps d'or falsifié ne descend pas sous le plancher", select(2, run(5, 1)) == "too_short" and run(8, 1) ~= nil)
+	check("durée inchangée sur piste longue (or 60 s : seuil 20 s)", select(2, run(19, 60)) == "too_short" and run(20, 60) ~= nil)
+end
+
 -- Fourchettes de récompenses conformes au cahier des charges.
 do
 	local a = Rewards.Activities

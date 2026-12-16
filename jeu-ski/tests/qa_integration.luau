@@ -1282,6 +1282,18 @@ H.test("tutoriel : action observée AVANT done -> prime au done, jamais deux foi
 	H.eq(store.p.wallet.coins - before, EconomyConfig.Onboarding.tutorialCoins, "idempotent par txId")
 end)
 
+H.test("tutoriel : profil déjà « done » avant la prime (état persistant) -> prime à la première action réelle", function()
+	local P, player, data, _, store, sig = loadProgressionCo()
+	data.progression.tutorial = { status = "done", index = 12 }
+	sig.loaded[1](player)
+	H.eq(store.p, nil, "done persistant sans action : rien")
+	H.ok(P.reportActivity(player, req("race", { txId = "race:O4:42" })).ok)
+	H.ok(data.progression.tutorialRewarded, "prime versée avec la première action")
+	local coins = store.p.wallet.coins
+	sig.loaded[1](player)
+	H.eq(store.p.wallet.coins, coins, "une seule fois")
+end)
+
 H.test("tutoriel : en cours posé avant le versement, repris au chargement si le plantage a eu lieu entre les deux", function()
 	local _, player, data, _, store, sig = loadProgressionCo()
 	data.progression.tutorialDone = true

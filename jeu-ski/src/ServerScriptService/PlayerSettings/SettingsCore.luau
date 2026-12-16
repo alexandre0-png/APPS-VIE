@@ -56,12 +56,11 @@ function SettingsCore.tutorialState(status: string, index: number, maxIndex: num
 end
 
 -- Transition MONOTONE de l'état du tutoriel : jamais de retour en arrière (« done » et « skipped » sont terminaux),
--- avancée par étapes (au plus `maxJump` étapes d'un coup : le client regroupe ses envois sur 0,6 s), « done » seulement
--- depuis « active » à la dernière étape (index = maxIndex), « skipped » depuis « new » ou « active » sans changer d'étape.
+-- l'étape ne diminue jamais ; aucun saut d'étapes n'est interdit (le client regroupe ses envois et un « done » ou une
+-- étape perdus ne doivent pas bloquer la prime : elle exige de toute façon une action réelle observée côté serveur).
+-- « done » : depuis « new » ou « active », à la dernière étape ; « skipped » : sans changer d'étape.
 -- current = { status, index } enregistré ou nil. Retour : nouvel état, ou nil, raison (rejet silencieux côté service).
-SettingsCore.MaxTutorialJump = 3
-
-function SettingsCore.advanceTutorial(current, status: string, index: number, maxIndex: number, maxJump: number?)
+function SettingsCore.advanceTutorial(current, status: string, index: number, maxIndex: number)
 	local target, why = SettingsCore.tutorialState(status, index, maxIndex)
 	if not target then
 		return nil, why
@@ -73,23 +72,18 @@ function SettingsCore.advanceTutorial(current, status: string, index: number, ma
 	if cur.status == "done" or cur.status == "skipped" then
 		return nil, "état terminal"
 	end
-	local jump = maxJump or SettingsCore.MaxTutorialJump
-	local delta = target.index - cur.index
 	if status == "new" then
 		return nil, "retour en arrière"
 	elseif status == "active" then
-		if delta < 0 or delta > jump then
-			return nil, "étape non consécutive"
+		if target.index < cur.index then
+			return nil, "retour en arrière"
 		end
 	elseif status == "done" then
-		if cur.status ~= "active" and cur.status ~= "new" then
-			return nil, "transition refusée"
-		end
-		if target.index ~= maxIndex or maxIndex - cur.index > jump then
+		if target.index ~= maxIndex then
 			return nil, "étape finale non atteinte"
 		end
 	elseif status == "skipped" then
-		if delta ~= 0 then
+		if target.index ~= cur.index then
 			return nil, "étape modifiée"
 		end
 	end

@@ -62,7 +62,8 @@ function Payout.normalize(st)
 end
 
 -- cfg = { Rewards, Economy } ; now = secondes Unix.
--- req.result : finish | podium | win | pb (record personnel, descente).
+-- req.result : finish | podium | win | pb (record personnel, descente). req.goldSeconds (optionnel, fourni par le
+-- serveur : temps d'or de la piste) abaisse le seuil de durée minimale des pistes courtes (Economy.minRunSecondsFor).
 -- Retour : nil, raison  |  { amounts = { coins, tokens, xp, reputation }, reputation, firstTime, baseCoins, repeatMultiplier }
 function Payout.compute(cfg, st, req, now: number)
 	local Rewards, AF = cfg.Rewards, cfg.Economy.AntiFarm
@@ -73,7 +74,7 @@ function Payout.compute(cfg, st, req, now: number)
 	if type(req.content) ~= "string" or #req.content == 0 or #req.content > 64 then
 		return nil, "invalid_content"
 	end
-	if type(req.durationSec) ~= "number" or req.durationSec ~= req.durationSec or req.durationSec < AF.minRunSeconds then
+	if type(req.durationSec) ~= "number" or req.durationSec ~= req.durationSec or req.durationSec < cfg.Economy.minRunSecondsFor(req.goldSeconds) then
 		return nil, "too_short"
 	end
 	local difficulty = type(req.difficulty) == "number" and req.difficulty == req.difficulty and req.difficulty or 0

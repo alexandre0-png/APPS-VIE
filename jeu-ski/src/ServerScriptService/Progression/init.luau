@@ -20,6 +20,8 @@ local Progression = {}
 
 local core = ProgressionCore.new({ Progression = ProgressionConfig, Rewards = Rewards })
 local deps: any = {}
+local markObserved: (Player) -> () -- définis avec la prime de tutoriel (plus bas)
+local tryTutorialReward: (Player) -> ()
 local payoutCfg = { Rewards = Rewards, Economy = EconomyConfig }
 
 local function walletOf(player: Player)
@@ -44,6 +46,15 @@ function Progression.payPendingMilestones(player: Player)
 				sec.unlocks[m.unlock] = true
 			end)
 		end
+	end
+	-- Profil déjà « done » (état enregistré par PlayerSettings avant la mise en place de la prime, ou « done » perdu) :
+	-- la condition « tutoriel terminé » se déduit de l'état persistant.
+	if not section.tutorialDone and section.tutorial and section.tutorial.status == "done" then
+		deps.playerData.update(player, "progression", function(sec)
+			sec.tutorialDone = true
+		end)
+		tryTutorialReward(player)
+		section = deps.playerData.get(player, "progression") or {}
 	end
 	if section.tutorialPending and not section.tutorialRewarded then
 		Progression.finishTutorial(player)
@@ -128,7 +139,6 @@ local function finish(player: Player, discipline: string?, before, xpGain: numbe
 end
 
 -- Points de saison (Boutique) : décidés par le serveur selon l'activité, jamais multipliés par un passe.
-local markObserved: (Player) -> () -- défini avec la prime de tutoriel (plus bas)
 
 local function seasonPoints(player: Player, activityKey: string)
 	if deps.season and deps.season.onActivity then
@@ -276,7 +286,7 @@ end
 -- terminé (« done », SetTutorialState) ET le serveur a observé une action réelle du joueur (première récompense
 -- d'activité versée : course, descente validée par la Glisse, point d'intérêt découvert...). Un client qui envoie
 -- « active » puis « done » sans jouer ne touche rien. « skipped » ne verse rien.
-local function tryTutorialReward(player: Player)
+tryTutorialReward = function(player: Player)
 	local sec = deps.playerData.get(player, "progression") or {}
 	if sec.tutorialRewarded or not sec.tutorialDone or not sec.observedAction then
 		return

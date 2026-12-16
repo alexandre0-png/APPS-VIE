@@ -55,6 +55,7 @@ do
 	end
 	for color, license in Progression.TrackLicense do
 		check("licence existante pour " .. color, Progression.Licenses[license] ~= nil)
+		check("difficulté de récompense pour " .. color, type(Progression.TrackDifficulty[color]) == "number" and Progression.TrackDifficulty[color] > 0)
 	end
 	-- Pistes réelles du dépôt : toutes ont une difficulté connue et sont accessibles au bon niveau
 	local tracksDir = ROOT .. "/ReplicatedStorage/Config/Tracks"

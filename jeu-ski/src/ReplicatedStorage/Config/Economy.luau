@@ -19,7 +19,9 @@ Economy.AntiFarm = {
 	dailyCoinHardCap = 16000, -- au-delà : 0 pièce d'activité (missions et premières fois exclues)
 	dailyTokenCap = 40,
 	dailyReputationCap = 150,
-	minRunSeconds = 20, -- une participation plus courte ne rapporte rien (validation serveur)
+	minRunSeconds = 20, -- une participation plus courte ne rapporte rien (validation serveur) ; plafond du seuil par piste
+	minRunFloor = 8, -- seuil par piste jamais en dessous de cette valeur (secondes)
+	minRunGoldFraction = 0.6, -- seuil par piste = fraction du temps d'or, borné par [minRunFloor, minRunSeconds]
 }
 
 -- Récompense unique de fin de tutoriel (Economy.grant, raison "onboarding"). Valeur proposée à l'agent central :
@@ -58,6 +60,18 @@ Economy.GrantableStats = { "xp", "reputation" }
 
 -- Solde d'un nouveau joueur.
 Economy.StartingBalances = { coins = 0, tokens = 0, xp = 0, reputation = 0 }
+
+-- Durée minimale d'une participation rémunérée. Sans temps d'or (bataille, exploration, freestyle) : minRunSeconds.
+-- Pour une course ou une descente : min(minRunSeconds, floor(minRunGoldFraction x temps d'or)), plancher minRunFloor ;
+-- les pistes courtes (temps d'or <= 20 s) restent donc rémunérées à un rythme normal. goldSeconds vient du SERVEUR
+-- (medals.gold de la piste), jamais du client.
+function Economy.minRunSecondsFor(goldSeconds: number?): number
+	local af = Economy.AntiFarm
+	if type(goldSeconds) ~= "number" or goldSeconds ~= goldSeconds or goldSeconds <= 0 or goldSeconds == math.huge then
+		return af.minRunSeconds
+	end
+	return math.max(af.minRunFloor, math.min(af.minRunSeconds, math.floor(af.minRunGoldFraction * goldSeconds)))
+end
 
 -- Plafonds journaliers UTC appliqués aux versements d'activité (missions, premières fois et achats exemptés).
 Economy.DailyCaps = {

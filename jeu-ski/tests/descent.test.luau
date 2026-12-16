@@ -26,7 +26,7 @@ end
 
 -- Descente mesurée par la Glisse -> requête de récompense -------------------------------------------------------------
 do
-	local track = { id = "verte_prairie", difficulty = "green", night = false }
+	local track = { id = "verte_prairie", difficulty = "green", night = false, race = { parTime = { fast = 18, slow = 70 } } }
 	local summary = { trackId = "verte_prairie", distance = 700, durationSec = 40, valid = true, completed = true }
 	local req = { activity = "descent", difficulty = 0.1, factor = 0.9, result = "finish", content = "verte_prairie", durationSec = 40, discipline = "ski", txId = "descent:g:1" }
 	local job = DescentRewards.prepare(summary, req, track, false)
@@ -39,6 +39,7 @@ do
 	)
 	local pb = DescentRewards.prepare(summary, req, track, true)
 	check("record battu : résultat pb et facteur plein", pb ~= nil and pb.req.result == "pb" and pb.req.factor == 1)
+	check("temps d'or de la piste transmis (seuil par piste)", job ~= nil and job.req.goldSeconds == 18)
 	check("descente invalide : rien", DescentRewards.prepare({ valid = false }, req, track, false) == nil)
 	check("sans requête (non récompensable) : rien", DescentRewards.prepare(summary, nil, track, false) == nil)
 	check("piste inconnue : rien", DescentRewards.prepare(summary, req, nil :: any, false) == nil)

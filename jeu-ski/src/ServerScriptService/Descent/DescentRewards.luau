@@ -12,6 +12,8 @@ function DescentRewards.prepare(summary, req, track, improved: boolean)
 		return nil
 	end
 	local out = table.clone(req)
+	-- temps d'or de la piste (serveur) : seuil de durée minimale par piste (Economy.minRunSecondsFor)
+	out.goldSeconds = track.race and track.race.parTime and track.race.parTime.fast or nil
 	if improved then
 		out.result = "pb"
 		out.factor = 1
