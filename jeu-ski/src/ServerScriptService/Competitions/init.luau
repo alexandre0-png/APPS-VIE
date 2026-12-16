@@ -133,8 +133,15 @@ function RaceService.init(deps)
 			if not player or not progression or type(progression.canEnterTrack) ~= "function" then
 				return true -- contrat non disponible : pas de restriction supplémentaire
 			end
-			local ok, allowed = pcall(progression.canEnterTrack, player, trackId)
-			return ok and allowed == true
+			local ok, res = pcall(progression.canEnterTrack, player, trackId)
+			-- contrat Progression : { ok, reason, minLevel } (un booléen est aussi accepté)
+			if not ok then
+				return false
+			end
+			if type(res) == "table" then
+				return res.ok == true
+			end
+			return res == true
 		end,
 		teleport = function(key, pos, lookAt)
 			local player = playersByKey[key]
@@ -204,6 +211,12 @@ function RaceService.init(deps)
 			end,
 			playerOf = function(key)
 				return playersByKey[key]
+			end,
+			-- joueur déjà occupé ailleurs (bataille en cours, remontée) : le concours ne le téléporte pas
+			isBusy = function(key)
+				local player = playersByKey[key]
+				local character = player and player.Character
+				return character ~= nil and (character:GetAttribute(Limits.InMatchAttribute) == true or character:GetAttribute("OnLift") == true)
 			end,
 			teleport = function(key, pos, lookAt)
 				local player = playersByKey[key]

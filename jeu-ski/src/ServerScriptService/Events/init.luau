@@ -14,6 +14,8 @@ local Service = {}
 
 local scheduler
 local defs = {}
+local upcomingCache = nil -- calendrier public mis en cache (pas de recalcul par appel client)
+local UPCOMING_CACHE_SECONDS = 60
 local running = {} -- [eventId] = { startAt, endAt }
 
 -- Événements en cours (pour l'interface et les services de course/bataille).
@@ -38,7 +40,11 @@ function Service.init(deps)
 	end
 	router.onInvoke(Names.RequestEvents, function(_player: Player)
 		-- calendrier public des 7 prochains jours (20 entrées maximum) : lecture seule, aucune donnée de joueur
-		return EventSchedule.upcoming(defs, os.time(), 7 * 86400, 20)
+		local now = os.time()
+		if not upcomingCache or now - upcomingCache.at >= UPCOMING_CACHE_SECONDS then
+			upcomingCache = { at = now, list = EventSchedule.upcoming(defs, now, 7 * 86400, 20) }
+		end
+		return upcomingCache.list
 	end)
 	scheduler = EventSchedule.newScheduler(defs, Competitions.EventRuntime)
 	local last = 0

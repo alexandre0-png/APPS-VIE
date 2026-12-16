@@ -374,4 +374,66 @@ H.test("arènes de Montagne : format attendu par BattleCore, modes valides, spaw
 	H.ok(m.scores.a > 5, "points de colline : " .. tostring(m.scores.a))
 end)
 
+H.test("handler posé au départ (pas au lobby) ; sessions antérieures vidées et ignorées avant chaque manche", function()
+	local calls = {}
+	local w = world({
+		summaries = {
+			["1"] = function()
+				calls["1"] = (calls["1"] or 0) + 1
+				return { score = calls["1"] * 100, factor = 0.5, durationSec = cfg.RunSeconds, bestCombo = 10, suspicious = 0 }
+			end,
+			["2"] = function()
+				calls["2"] = (calls["2"] or 0) + 1
+				return { score = calls["2"] * 100, factor = 0.5, durationSec = cfg.RunSeconds, bestCombo = 10, suspicious = 0 }
+			end,
+			["3"] = summary(50),
+		},
+	})
+	for _, k in { "1", "2", "3" } do
+		w.c:join(k)
+		w.t += 2
+		H.eq(w.handlers[k], nil, "lobby : Glisse verse normalement (aucun handler)")
+	end
+	w.run(w.t + cfg.LobbySeconds + 1)
+	H.ok(w.handlers["1"], "handler posé au départ")
+	-- le vidage de départ a appelé endSession (1 appel pour chaque joueur) sans que son résumé soit enregistré
+	H.eq(calls["1"], 1, "vidage avant la 1re manche")
+	local core
+	for _, c in w.c.contests do
+		core = c.core
+	end
+	H.eq(core.players["1"].runs[1], nil, "résumé du vidage ignoré")
+	w.run(w.t + cfg.RunSeconds + cfg.SummaryGraceSeconds + 1)
+	H.eq(core.players["1"].runs[1].score, 200, "la manche compte le résumé de la fin de manche (2e appel), pas celui du vidage")
+	w.run(w.t + cfg.IntermissionSeconds + 1)
+	H.eq(calls["1"], 3, "vidage avant la 2e manche")
+end)
+
+H.test("figures suspectes : seuls spin_rate et air_too_long comptent ; joueur déjà occupé refusé", function()
+	local w = world({
+		summaries = {
+			["1"] = summary(6000, { rejected = { ballistic = 9 }, suspicious = 9 }),
+			["2"] = summary(5000, { rejected = { spin_rate = 3 }, suspicious = 3 }),
+			["3"] = summary(4000),
+		},
+	})
+	play(w, { "1", "2", "3" })
+	local by = {}
+	for _, r in w.reports do
+		by[r.key] = r
+	end
+	H.ok(by["1"], "rejets balistiques seuls : pas de disqualification")
+	H.eq(by["2"], nil, "rotation impossible répétée : disqualifié")
+	H.ok(by["3"])
+	H.eq(by["1"].ctx.content, "snowpark:snowpark", "même clé de contenu que les sessions libres de Glisse")
+	local w2 = world({ summaries = {} })
+	w2.deps.isBusy = function()
+		return true
+	end
+	w2.c = Controller.new(w2.deps)
+	local ok, err = w2.c:join("1")
+	H.ok(not ok)
+	H.eq(err, "already_in_contest")
+end)
+
 H.finish("freestyle")

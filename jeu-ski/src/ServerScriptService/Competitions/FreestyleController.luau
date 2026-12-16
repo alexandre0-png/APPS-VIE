@@ -96,6 +96,37 @@ local function pushLive(self, c, now: number)
 	end
 end
 
+-- Pose le handler de concours (Glisse ne verse plus rien) de chaque joueur connecté : au DÉPART du concours seulement, pour
+-- que les sessions libres du lobby soient récompensées normalement par Glisse.
+local function arm(self, c)
+	for _, k in c.core.order do
+		local p = c.core.players[k]
+		local player = self.d.playerOf(k)
+		if p.connected and player then
+			self.d.api.setContestHandler(player, function(summary)
+				if c.flushing then
+					return -- session antérieure à la manche : ignorée
+				end
+				c.core:recordRun(k, summary)
+			end)
+		end
+	end
+end
+
+-- Termine toute session de freestyle en cours AVANT la téléportation de départ de manche : les figures du lobby, de
+-- l'entracte ou du placement ne comptent pas (le résumé reçu pendant le vidage est ignoré).
+local function flush(self, c)
+	c.flushing = true
+	for _, k in c.core.order do
+		local p = c.core.players[k]
+		local player = self.d.playerOf(k)
+		if p.connected and player then
+			pcall(self.d.api.endSession, player)
+		end
+	end
+	c.flushing = false
+end
+
 local function place(self, c)
 	local spawns = c.zone.spawns or {}
 	if #spawns == 0 then
@@ -110,9 +141,12 @@ end
 
 local function release(self, c)
 	for _, k in c.core.order do
-		local player = self.d.playerOf(k)
-		if player then
-			self.d.api.setContestHandler(player, nil)
+		-- seuls les joueurs encore rattachés à CE concours perdent leur handler (un joueur parti vers un autre concours le garde)
+		if self.byPlayer[k] == c.id then
+			local player = self.d.playerOf(k)
+			if player then
+				self.d.api.setContestHandler(player, nil)
+			end
 		end
 		if self.byPlayer[k] == c.id then
 			self.byPlayer[k] = nil
@@ -136,7 +170,7 @@ function Controller:join(key: any)
 	if not allow(self, key, "join", now) then
 		return false, E.Cooldown
 	end
-	if self.byPlayer[key] or (self.d.activity and self.d.activity:current(key) ~= nil) then
+	if self.byPlayer[key] or (self.d.activity and self.d.activity:current(key) ~= nil) or (self.d.isBusy and self.d.isBusy(key)) then
 		return false, E.Busy
 	end
 	local zone = self.d.cfg.Zones[1]
@@ -165,13 +199,6 @@ function Controller:join(key: any)
 	self.byPlayer[key] = c.id
 	if self.d.activity then
 		self.d.activity:claim(key, "freestyle")
-	end
-	local player = self.d.playerOf(key)
-	if player then
-		-- Glisse ne verse rien pendant un concours : le résumé de chaque manche arrive ici.
-		self.d.api.setContestHandler(player, function(summary)
-			c.core:recordRun(key, summary)
-		end)
 	end
 	self.d.send(key, "FreestyleState", { phase = "lobby", contestId = c.id, startsAt = c.core.createdAt + self.d.cfg.LobbySeconds })
 	return true, c.id
@@ -236,7 +263,8 @@ local function finalize(self, c, now: number)
 				solo = solo,
 			}
 			local ctx = {
-				content = string.sub("freestyle:" .. c.zone.id, 1, d.bridgeCfg.MaxContentLength),
+				-- même clé de contenu que les sessions libres de Glisse (anti-répétition commune)
+				content = string.sub("snowpark:" .. c.zone.id, 1, d.bridgeCfg.MaxContentLength),
 				durationSec = e.durationSec,
 				discipline = e.discipline or d.bridgeCfg.DefaultDiscipline, -- mesurée par Glisse (serveur)
 				trackId = c.zone.id,
@@ -278,6 +306,8 @@ function Controller:tick(now: number)
 				local ok, endsAt = core:start(now)
 				if ok then
 					self.openLobby = if self.openLobby == c.id then nil else self.openLobby
+					arm(self, c)
+					flush(self, c)
 					place(self, c)
 					broadcast(self, c, { phase = "running", contestId = c.id, round = core.round, rounds = self.d.cfg.Rounds, runEndsAt = endsAt })
 				else
@@ -300,6 +330,7 @@ function Controller:tick(now: number)
 						end
 					end
 				elseif a.type == "run_start" then
+					flush(self, c)
 					place(self, c)
 					broadcast(self, c, { phase = "running", contestId = c.id, round = a.round, rounds = self.d.cfg.Rounds, runEndsAt = core.runEndsAt })
 				end
