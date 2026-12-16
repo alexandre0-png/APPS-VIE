@@ -13,6 +13,7 @@ local Progression = require("../src/ReplicatedStorage/Config/Progression")
 local Text = require("../src/ReplicatedStorage/Shared/UI/Text")
 
 Locale.merge(LocaleUI)
+Locale.merge(require("../src/ReplicatedStorage/Config/LocaleWorld")) -- noms du monde (Montagne) : tracés, remontées, lieux de la carte
 local text = Text.new(Locale)
 
 local function len(s: string): number

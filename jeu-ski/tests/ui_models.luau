@@ -2,8 +2,7 @@
 local fs = require("@lune/fs")
 local H = require("./lib/harness")
 local UI = require("../src/ReplicatedStorage/Config/UI")
-local PisteTest = require("../src/ReplicatedStorage/Config/Tracks/PisteTest")
-local Tracks = { List = { PisteTest } }
+local Tracks = { List = require("../tools/lib/track_registry").all() } -- pistes réelles (registre Lune de Montagne)
 local MapLayout = require("../src/ReplicatedStorage/Config/MapLayout")
 local Menu = require("../src/ReplicatedStorage/Shared/UI/Menu")
 local Hud = require("../src/ReplicatedStorage/Shared/UI/Hud")

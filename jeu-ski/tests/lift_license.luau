@@ -15,6 +15,26 @@ H.test("Progression.hasLicense existe et LiftService l'appelle avant de réserve
 	H.ok(gate ~= nil and board ~= nil and gate < board, "la porte précède LiftLogic.board")
 end)
 
+H.test("canEnterTrack utilisé pour les remontées qui desservent une piste, avant LiftLogic.board", function()
+	local gate = string.find(lift, "Progression.canEnterTrack, player, gate", 1, true)
+	local board = string.find(lift, "LiftLogic.board(rt.state", 1, true)
+	H.ok(gate ~= nil and board ~= nil and gate < board, "porte canEnterTrack avant la réservation")
+	H.ok(string.find(lift, "LiftDeniedMinLevel", 1, true), "niveau minimal publié pour le panneau « Fermé »")
+end)
+
+H.test("gateTrack des remontées : piste existante", function()
+	local Registry = require("../tools/lib/track_registry")
+	local ids = {}
+	for _, t in ipairs(Registry.all()) do
+		ids[t.id] = true
+	end
+	for _, l in ipairs(Lifts.list(true)) do
+		if l.gateTrack then
+			H.ok(ids[l.gateTrack], l.id .. " : " .. l.gateTrack)
+		end
+	end
+end)
+
 H.test("refus de licence signalé au client sans réserver de siège", function()
 	H.ok(string.find(lift, 'EndEvent:FireClient(player, liftId, "licence")', 1, true), "raison licence")
 end)

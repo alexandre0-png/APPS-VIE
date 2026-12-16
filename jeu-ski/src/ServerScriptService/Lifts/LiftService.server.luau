@@ -274,11 +274,24 @@ local function tryBoard(player: Player, liftId: string)
 	if not root then
 		return
 	end
-	-- Porte de licence (night, blue, red…) : débloquée par le niveau ; la décision est serveur, le client n'en sait que le motif.
-	local license = rt.lift.license
-	if license and Progression and Progression.hasLicense and not Progression.hasLicense(player, license) then
-		EndEvent:FireClient(player, liftId, "licence")
-		return
+	-- Porte d'accès (Progression, décision serveur) : piste desservie (niveau du secteur + licence + nocturne) puis licence de la remontée.
+	-- Le client n'apprend que le motif (LiftEnd "licence") ; le niveau minimal est publié sur le joueur (attribut LiftDeniedMinLevel).
+	player:SetAttribute("LiftDeniedMinLevel", nil)
+	if Progression then
+		local gate = rt.lift.gateTrack
+		if gate and Progression.canEnterTrack then
+			local ok, res = pcall(Progression.canEnterTrack, player, gate)
+			if ok and type(res) == "table" and not res.ok then
+				player:SetAttribute("LiftDeniedMinLevel", res.minLevel)
+				EndEvent:FireClient(player, liftId, "licence")
+				return
+			end
+		end
+		local license = rt.lift.license
+		if license and Progression.hasLicense and not Progression.hasLicense(player, license) then
+			EndEvent:FireClient(player, liftId, "licence")
+			return
+		end
 	end
 	local b = rt.lift.bottom
 	if (root.Position - Vector3.new(b.x, b.y, b.z)).Magnitude > BOARD_DISTANCE + 6 then
