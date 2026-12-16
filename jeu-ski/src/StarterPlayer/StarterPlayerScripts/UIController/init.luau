@@ -43,6 +43,7 @@ local EquipmentScreen = require(script.Screens.EquipmentScreen)
 local SeasonScreen = require(script.Screens.SeasonScreen)
 local ShopScreen = require(script.Screens.ShopScreen)
 local RaceOverlay = require(script.RaceOverlay)
+local RewardFeed = require(script.RewardFeed)
 local SettingsApply = require(script.SettingsApply)
 local SettingsScreen = require(script.Screens.SettingsScreen)
 local State = require(script.State)
@@ -113,7 +114,7 @@ local function buildCtx()
 end
 
 local function keyOf(ctx): string
-	return string.format("%s|%s|%d|%s", ctx.profile.platform, tostring(ctx.profile.compact), math.floor(ctx.profile.scale * 10), State.language)
+	return string.format("%d|%.2f|%s|%d|%s", ctx.profile.minSize, ctx.profile.focusBoost, tostring(ctx.profile.compact), math.floor(ctx.profile.scale * 10), State.language)
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -205,11 +206,24 @@ local function fireRemote(name: string, ...: any)
 	end
 end
 
-local function showToast(message: string)
+local function showToast(message: string): TextLabel?
 	if views then
-		views.toast.show(message)
+		return views.toast.show(message)
 	end
+	return nil
 end
+
+local feed = RewardFeed.new({
+	show = function(message: string)
+		return showToast(message) :: any
+	end,
+	t = function(key: string, params: { [string]: any }?)
+		return text:t(key, State.language, params)
+	end,
+	reduceMotion = function()
+		return State.settings.reduce_effects == true or State.settings.reduce_camera_motion == true
+	end,
+})
 
 local function buildViews()
 	destroyViews()
@@ -349,6 +363,8 @@ local function createTutorial(skipRebuild: boolean?)
 end
 
 local function applyProfile(snapshot: any)
+	local firstLoad = tutorial == nil
+	local previousLanguage = State.language
 	State.applySnapshot(snapshot, function(saved: string?, localeId: string?)
 		return text:pickLanguage(saved, localeId)
 	end)
@@ -356,7 +372,11 @@ local function applyProfile(snapshot: any)
 	HudModel.setDiscipline(hud, State.discipline)
 	player:SetAttribute("Ski_Discipline", State.discipline)
 	createTutorial(true)
-	rebuild() -- langue/réglages du profil
+	-- Une seule reconstruction : au premier profil (tutoriel créé) ou si la langue change ; jamais menu ouvert ni en course.
+	local busy = menu.isOpen or replay.race ~= nil or replay.battle ~= nil or replay.freestyle ~= nil
+	if firstLoad or (State.language ~= previousLanguage and not busy) then
+		rebuild()
+	end
 end
 
 local function loadProfile()
@@ -390,9 +410,20 @@ local function bindRemotes()
 	task.spawn(function()
 		local ok, remote = pcall(Remotes.get, Names.WalletChanged)
 		if ok then
-			(remote :: RemoteEvent).OnClientEvent:Connect(function(wallet: any)
+			(remote :: RemoteEvent).OnClientEvent:Connect(function(wallet: any, delta: any, reason: any)
 				State.setWallet(wallet)
+				feed.pushWallet(delta, reason)
 			end)
+		end
+	end)
+	task.spawn(function()
+		if Names.ProgressionChanged then
+			local ok, remote = pcall(Remotes.get, Names.ProgressionChanged)
+			if ok then
+				(remote :: RemoteEvent).OnClientEvent:Connect(function(summary: any)
+					feed.pushProgression(summary)
+				end)
+			end
 		end
 	end)
 	task.spawn(function()
@@ -499,8 +530,13 @@ local function bindRemotes()
 		local ok, remote = pcall(Remotes.get, Names.Notify)
 		if ok then
 			(remote :: RemoteEvent).OnClientEvent:Connect(function(key: any)
-				if type(key) == "string" and Locale.Strings[key] then
+				if type(key) ~= "string" then
+					return
+				end
+				if Locale.Strings[key] then
 					showToast(text:t(key, State.language))
+				elseif string.find(key, "%.error%.") then
+					showToast(text:t("ui.common.error.body", State.language)) -- code d'erreur inconnu : message générique
 				end
 			end)
 		end
@@ -570,7 +606,7 @@ local function watchLayout()
 				candidate = nil
 			elseif key ~= candidate then
 				candidate = key -- anti-rebond : la nouvelle mise en page doit rester stable 0,25 s
-			elseif not (replay.race or replay.battle or replay.freestyle) then
+			elseif not (menu.isOpen or replay.race or replay.battle or replay.freestyle) then
 				candidate = nil
 				rebuild() -- jamais en pleine course : le bandeau et le bouton Quitter restent intacts
 			end

@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local UI = require(ReplicatedStorage.Config.UI)
+local State = require(script.Parent.State)
 local Theme = require(script.Parent.Theme)
 local W = require(script.Parent.Widgets)
 
@@ -55,7 +56,7 @@ function TutorialView.build(ctx, tutorial, env)
 
 	local function hintText(step): string
 		local controls = UI.Controls[step.hint]
-		local raw = controls and controls[ctx.profile.platform] or ""
+		local raw = controls and controls[State.platform] or ""
 		return ctx.t("ui.tuto.input.hint", { input = ctx.text:resolve(raw, ctx.lang()) })
 	end
 

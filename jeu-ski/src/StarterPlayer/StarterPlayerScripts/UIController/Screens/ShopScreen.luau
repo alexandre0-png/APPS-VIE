@@ -57,9 +57,11 @@ function ShopScreen.render(container: Instance, ctx, env)
 			return
 		end
 		busy = true
+		draw() -- boutons d'achat grisés pendant l'appel (pas de double achat)
 		task.spawn(function()
 			local ok, result = Net.invoke("ShopBuyItem", id)
 			busy = false
+			draw()
 			local success = ok and type(result) == "table" and result.ok == true
 			local message
 			if success then
@@ -139,7 +141,7 @@ function ShopScreen.render(container: Instance, ctx, env)
 			W.button(ctx, row, {
 				text = if e.owned then ctx.t("ui.shop.owned.tag") else ctx.t("ui.shop.buy.btn"),
 				kind = if e.owned then "flat" else "primary",
-				disabled = e.owned,
+				disabled = e.owned or busy,
 				sizeUDim = UDim2.new(0, btnW, 1, 0),
 				position = UDim2.new(1, -btnW, 0, 0),
 				name = "Buy",

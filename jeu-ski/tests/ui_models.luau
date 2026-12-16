@@ -21,6 +21,7 @@ local BoardModel = require("../src/ReplicatedStorage/Shared/UI/BoardModel")
 local BattleModel = require("../src/ReplicatedStorage/Shared/UI/BattleModel")
 local EventsModel = require("../src/ReplicatedStorage/Shared/UI/EventsModel")
 local FreestyleModel = require("../src/ReplicatedStorage/Shared/UI/FreestyleModel")
+local RewardModel = require("../src/ReplicatedStorage/Shared/UI/RewardModel")
 local Platform = require("../src/ReplicatedStorage/Shared/UI/Platform")
 
 ----------------------------------------------------------------------------------------------------
@@ -774,6 +775,24 @@ H.test("schéma SetTutorialState : l'index maximal couvre toutes les étapes du 
 	local def = Definitions.Definitions[Definitions.Names.SetTutorialState]
 	H.ok(def ~= nil, "remote SetTutorialState déclarée")
 	H.ok(#UI.Tutorial.Steps <= def.args[2].max, "étapes " .. #UI.Tutorial.Steps .. " > max " .. tostring(def.args[2].max))
+end)
+
+H.test("gains : seuls les gains positifs du serveur sont affichés (dépenses, remboursements, valeurs invalides ignorés)", function()
+	local g = RewardModel.gains({ coins = 120.7, xp = 60, tokens = 0, evil = 99 }, "race")
+	H.eq(g.coins, 120)
+	H.eq(g.xp, 60)
+	H.eq(g.tokens, nil)
+	H.eq(g.evil, nil)
+	H.eq(next(RewardModel.gains({ coins = -500 }, "shop_item")), nil)
+	H.eq(next(RewardModel.gains({ coins = 500 }, "refund")), nil)
+	H.eq(next(RewardModel.gains({ coins = 0 / 0, xp = math.huge }, "x")), nil)
+	H.eq(next(RewardModel.gains("x", "x")), nil)
+	local p = RewardModel.progression({ level = 8.9, levelsGained = { 8 }, ranksReached = { "amateur" } })
+	H.eq(p.level, 8)
+	H.eq(p.rankId, "amateur")
+	H.eq(RewardModel.progression({ level = 8, levelsGained = {}, ranksReached = {} }).level, nil)
+	H.eq(RewardModel.progression({ ranksReached = { { id = "expert" } } }).rankId, "expert")
+	H.eq(RewardModel.progression(nil).level, nil)
 end)
 
 H.finish("ui_models")
