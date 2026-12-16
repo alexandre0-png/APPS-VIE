@@ -772,4 +772,81 @@ k(
 k("ui.events.announce.label", "{name} dans {n} min", "{name} in {n} min", "{name} en {n} min", "{name} in {n} Min.", "{name} em {n} min", "{name} tra {n} min")
 k("ui.events.start.label", "{name} commence !", "{name} is starting!", "¡{name} empieza!", "{name} beginnt!", "{name} começou!", "{name} inizia!")
 
+-- Freestyle ---------------------------------------------------------------------------------------
+k(
+	"freestyle.error.cooldown",
+	"Attends un instant avant de relancer.",
+	"Wait a moment before trying again.",
+	"Espera un momento antes de volver a intentarlo.",
+	"Warte kurz, bevor du es erneut versuchst.",
+	"Espera um momento antes de tentar de novo.",
+	"Attendi un momento prima di riprovare."
+)
+k(
+	"freestyle.error.already_in_contest",
+	"Tu es déjà inscrit à un concours.",
+	"You are already in a contest.",
+	"Ya estás inscrito en un concurso.",
+	"Du nimmst bereits an einem Wettbewerb teil.",
+	"Já estás inscrito num concurso.",
+	"Sei già iscritto a un concorso."
+)
+k(
+	"freestyle.error.no_zone",
+	"Aucune zone de freestyle disponible pour le moment.",
+	"No freestyle zone available right now.",
+	"No hay zona de freestyle disponible ahora.",
+	"Gerade keine Freestyle-Zone verfügbar.",
+	"Sem zona de freestyle disponível de momento.",
+	"Nessuna zona freestyle disponibile al momento."
+)
+k(
+	"freestyle.error.too_many_contests",
+	"Trop de concours en cours. Réessaie bientôt.",
+	"Too many contests running. Try again soon.",
+	"Demasiados concursos en curso. Inténtalo pronto.",
+	"Zu viele Wettbewerbe laufen. Versuche es bald erneut.",
+	"Demasiados concursos em curso. Tenta em breve.",
+	"Troppi concorsi in corso. Riprova a breve."
+)
+k(
+	"freestyle.error.not_in_contest",
+	"Tu n'es inscrit à aucun concours.",
+	"You are not in a contest.",
+	"No estás inscrito en ningún concurso.",
+	"Du nimmst an keinem Wettbewerb teil.",
+	"Não estás inscrito em nenhum concurso.",
+	"Non sei iscritto a nessun concorso."
+)
+k("freestyle.error.full", "Le concours est complet.", "The contest is full.", "El concurso está completo.", "Der Wettbewerb ist voll.", "O concurso está cheio.", "Il concorso è al completo.")
+k(
+	"freestyle.error.contest_not_open",
+	"Ce concours n'accepte plus d'inscriptions.",
+	"This contest is no longer open.",
+	"Este concurso ya no admite inscripciones.",
+	"Dieser Wettbewerb nimmt keine Anmeldungen mehr an.",
+	"Este concurso já não aceita inscrições.",
+	"Questo concorso non accetta più iscrizioni."
+)
+k("ui.play.freestyle.title", "Freestyle", "Freestyle", "Freestyle", "Freestyle", "Freestyle", "Freestyle")
+k("ui.freestyle.join.btn", "Rejoindre le concours", "Join the contest", "Unirse al concurso", "Mitmachen", "Entrar no concurso", "Partecipa al concorso")
+k("ui.freestyle.leave.btn", "Quitter le concours", "Leave contest", "Salir del concurso", "Wettbewerb verlassen", "Sair do concurso", "Esci dal concorso")
+k(
+	"ui.freestyle.round.label",
+	"Manche {round}/{rounds} · {time}",
+	"Round {round}/{rounds} · {time}",
+	"Ronda {round}/{rounds} · {time}",
+	"Runde {round}/{rounds} · {time}",
+	"Ronda {round}/{rounds} · {time}",
+	"Manche {round}/{rounds} · {time}"
+)
+k("ui.freestyle.collecting.label", "Calcul des scores…", "Tallying scores…", "Calculando puntos…", "Punkte werden berechnet…", "A calcular pontos…", "Calcolo dei punteggi…")
+k("ui.freestyle.result.title", "Concours terminé", "Contest over", "Concurso terminado", "Wettbewerb beendet", "Concurso terminado", "Concorso terminato")
+k("ui.freestyle.session.title", "Session freestyle", "Freestyle session", "Sesión freestyle", "Freestyle-Session", "Sessão freestyle", "Sessione freestyle")
+k("ui.freestyle.total.label", "Total : {n} points", "Total: {n} points", "Total: {n} puntos", "Gesamt: {n} Punkte", "Total: {n} pontos", "Totale: {n} punti")
+k("ui.freestyle.score.label", "Score : {n}", "Score: {n}", "Puntos: {n}", "Punkte: {n}", "Pontos: {n}", "Punti: {n}")
+k("ui.freestyle.tricks.label", "Figures : {n}", "Tricks: {n}", "Trucos: {n}", "Tricks: {n}", "Manobras: {n}", "Figure: {n}")
+k("ui.freestyle.combos.label", "Combos : {n}", "Combos: {n}", "Combos: {n}", "Combos: {n}", "Combos: {n}", "Combo: {n}")
+k("ui.freestyle.bestcombo.label", "Meilleur combo : {n}", "Best combo: {n}", "Mejor combo: {n}", "Bester Combo: {n}", "Melhor combo: {n}", "Miglior combo: {n}")
+
 return Strings

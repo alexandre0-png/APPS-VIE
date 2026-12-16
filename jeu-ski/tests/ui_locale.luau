@@ -238,6 +238,10 @@ H.test("erreurs de Compétitions : chaque code d'erreur des contrôleurs a sa cl
 	end
 	local racePath = if fs.isDir("src") then "src/ServerScriptService/Competitions/RaceController.luau" else "jeu-ski/src/ServerScriptService/Competitions/RaceController.luau"
 	local battlePath = if fs.isDir("src") then "src/ServerScriptService/SnowBattle/BattleController.luau" else "jeu-ski/src/ServerScriptService/SnowBattle/BattleController.luau"
+	local freestylePath = if fs.isDir("src") then "src/ServerScriptService/Competitions/FreestyleController.luau" else "jeu-ski/src/ServerScriptService/Competitions/FreestyleController.luau"
+	for _, code in codes(freestylePath) do
+		entryOf("freestyle.error." .. code)
+	end
 	local nRace, nBattle = 0, 0
 	for _, code in codes(racePath) do
 		entryOf("race.error." .. code)

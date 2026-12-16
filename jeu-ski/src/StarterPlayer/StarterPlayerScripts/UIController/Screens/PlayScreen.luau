@@ -78,6 +78,18 @@ function PlayScreen.render(container: Instance, ctx, env)
 			})
 		end
 	end
+	-- Concours de freestyle : inscription sans argument (FreestyleJoin) ; zone, manches et score sont décidés par le serveur.
+	if env.joinFreestyle then
+		W.label(ctx, scroll, { text = ctx.t("ui.play.freestyle.title"), size = 24, bold = true, color = c.Accent, height = 34, order = 600 })
+		W.button(ctx, scroll, {
+			text = ctx.t("ui.freestyle.join.btn"),
+			kind = "primary",
+			sizeUDim = UDim2.new(1, 0, 0, ctx.size(52)),
+			order = 601,
+			name = "JoinFreestyle",
+			onClick = env.joinFreestyle,
+		})
+	end
 	return function()
 		scroll:Destroy()
 	end

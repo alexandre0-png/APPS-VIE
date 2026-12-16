@@ -223,6 +223,12 @@ local function buildViews()
 				fireRemote("RaceJoin", trackId, mode)
 				menu:close()
 			end,
+			joinFreestyle = if Names.FreestyleJoin
+				then function()
+					fireRemote("FreestyleJoin")
+					menu:close()
+				end
+				else nil,
 			joinBattle = if Names.BattleJoin
 				then function(mode: string)
 					fireRemote("BattleJoin", mode)
@@ -282,6 +288,9 @@ local function buildViews()
 			end,
 			leaveBattle = function()
 				fireRemote("BattleLeave")
+			end,
+			leaveFreestyle = function()
+				fireRemote("FreestyleLeave")
 			end,
 		}),
 	}
@@ -400,6 +409,26 @@ local function bindRemotes()
 						showToast(text:t("ui.events.announce.label", State.language, { name = name, n = a.minutes }))
 					elseif a.type == "start" then
 						showToast(text:t("ui.events.start.label", State.language, { name = name }))
+					end
+				end)
+			end
+		end
+		if Names.FreestyleState then
+			local ok, remote = pcall(Remotes.get, Names.FreestyleState)
+			if ok then
+				(remote :: RemoteEvent).OnClientEvent:Connect(function(state: any)
+					if views then
+						views.race.setFreestyleState(state)
+					end
+				end)
+			end
+		end
+		if Names.FreestyleResult then
+			local ok, remote = pcall(Remotes.get, Names.FreestyleResult)
+			if ok then
+				(remote :: RemoteEvent).OnClientEvent:Connect(function(result: any)
+					if views then
+						views.race.showFreestyleResult(result)
 					end
 				end)
 			end
@@ -643,8 +672,9 @@ function UIController.start()
 	if Names.RequestRaceBoard and Names.RequestBattleBoard then
 		UIController.registerService("leaderboards")
 	end
-	-- Écran Événements : écran écrit (EventsScreen), service à déclarer dès que la remote RequestEvents existe
-	-- (UIController.registerService("events")) ; en attendant il reste « bientôt ».
+	if Names.RequestEvents then
+		UIController.registerService("events")
+	end
 	if Names.ShopBuyItem then
 		UIController.registerService("shop")
 	end

@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 
 local Hud = require(ReplicatedStorage.Shared.UI.Hud)
 local BattleModel = require(ReplicatedStorage.Shared.UI.BattleModel)
+local FreestyleModel = require(ReplicatedStorage.Shared.UI.FreestyleModel)
 local RaceModel = require(ReplicatedStorage.Shared.UI.RaceModel)
 local TracksConfig = require(ReplicatedStorage.Config.Tracks)
 local UI = require(ReplicatedStorage.Config.UI)
@@ -15,7 +16,7 @@ local W = require(script.Parent.Widgets)
 local RaceOverlay = {}
 local c = Theme.c
 
--- env : { leave(), leaveBattle() }
+-- env : { leave(), leaveBattle(), leaveFreestyle() }
 function RaceOverlay.build(ctx, env)
 	local gui = W.create("ScreenGui", {
 		Name = "SkiRace",
@@ -40,6 +41,7 @@ function RaceOverlay.build(ctx, env)
 
 	local state = nil -- dernier RaceState normalisé
 	local battle = nil -- dernier BattleState normalisé (queued | countdown)
+	local freestyle = nil -- dernier FreestyleState normalisé (lobby | running | collecting)
 	local checkpointTotal = 0 -- nombre de points de contrôle de la piste en cours (config)
 	local splitText = nil -- temps intermédiaire affiché brièvement
 
@@ -50,8 +52,10 @@ function RaceOverlay.build(ctx, env)
 		name = "Leave",
 		visible = false,
 		onClick = function()
-			if battle and not state then
+			if not state and battle then
 				env.leaveBattle()
+			elseif not state and freestyle then
+				env.leaveFreestyle()
 			else
 				env.leave()
 			end
@@ -82,6 +86,24 @@ function RaceOverlay.build(ctx, env)
 	end
 
 	local function refresh()
+		if freestyle and not state and not battle then
+			local text = nil
+			if freestyle.phase == "lobby" then
+				local s = RaceModel.secondsUntil(freestyle.startsAt, serverNow())
+				text = if s then ctx.t("ui.race.lobby.label", { s = s }) else nil
+			elseif freestyle.phase == "running" and freestyle.round and freestyle.rounds then
+				local s = RaceModel.secondsUntil(freestyle.runEndsAt, serverNow()) or 0
+				text = ctx.t("ui.freestyle.round.label", { round = freestyle.round, rounds = freestyle.rounds, time = Hud.formatTime(UI.Hud, s) })
+			elseif freestyle.phase == "collecting" then
+				text = ctx.t("ui.freestyle.collecting.label")
+			end
+			banner.Visible = text ~= nil
+			if text ~= lastText then
+				lastText = text
+				bannerText.Text = text or ""
+			end
+			return
+		end
 		if battle and not state then
 			local text = nil
 			if battle.phase == "queued" then
@@ -149,7 +171,7 @@ function RaceOverlay.build(ctx, env)
 			end
 		end
 		local inRace = s.phase == "lobby" or s.phase == "countdown" or s.phase == "running" or s.phase == "event"
-		leave.Visible = inRace or battle ~= nil
+		leave.Visible = inRace or battle ~= nil or freestyle ~= nil
 		if s.phase == "running" and s.goAt then
 			Hud.setMode(hud, "race")
 			if checkpointTotal > 0 then
@@ -228,6 +250,109 @@ function RaceOverlay.build(ctx, env)
 			card.Visible = true
 		end
 		refresh()
+	end
+
+	local function resetCard()
+		for _, child in card:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+	end
+
+	-- FreestyleState brut : inscription, manches (compte à rebours de manche), calcul, classement final.
+	function view.setFreestyleState(raw: any)
+		local f = FreestyleModel.normalizeState(raw)
+		if not f then
+			return
+		end
+		if f.phase == "lobby" or f.phase == "running" or f.phase == "collecting" then
+			freestyle = f
+			leave.Visible = true
+		elseif f.phase == "cancelled" then
+			freestyle = nil
+			leave.Visible = false
+			lastText = ctx.t("ui.race.cancelled.label")
+			bannerText.Text = lastText
+			banner.Visible = true
+			task.delay(3, function()
+				if not freestyle then
+					banner.Visible = false
+				end
+			end)
+			return
+		elseif f.phase == "ended" then
+			freestyle = nil
+			leave.Visible = false
+			banner.Visible = false
+			resetCard()
+			local order = 0
+			local function line(text: string, size: number, color: Color3?, bold: boolean?)
+				order += 1
+				W.label(ctx, card, { text = text, size = size, color = color or c.Text, bold = bold, height = size + 10, order = order })
+			end
+			line(ctx.t("ui.freestyle.result.title"), 30, c.Accent, true)
+			if f.status == "dq" or f.status == "dnf" then
+				line(ctx.t(if f.status == "dq" then "ui.race.dq.label" else "ui.race.dnf.label"), 24, c.Danger, true)
+			else
+				if f.rank and f.players then
+					line(ctx.t("ui.race.rank.label", { rank = f.rank, total = f.players }), 26, c.Text, true)
+				end
+				if f.total then
+					line(ctx.t("ui.freestyle.total.label", { n = f.total }), 22)
+				end
+				if f.reward then
+					line(ctx.t("ui.race.reward.label"), 18, c.TextDim)
+				end
+			end
+			order += 1
+			W.button(ctx, card, {
+				text = ctx.t("ui.race.close.btn"),
+				kind = "primary",
+				sizeUDim = UDim2.new(1, 0, 0, ctx.size(48)),
+				order = order,
+				name = "Close",
+				onClick = function()
+					card.Visible = false
+				end,
+			})
+			card.Visible = true
+		end
+		refresh()
+	end
+
+	-- FreestyleResult brut : résumé validé d'une session (score mesuré par le serveur).
+	function view.showFreestyleResult(raw: any)
+		local r = FreestyleModel.normalizeResult(raw)
+		if not r or freestyle then
+			return -- pendant un concours, le classement final remplace les résumés de manche
+		end
+		resetCard()
+		local order = 0
+		local function line(text: string, size: number, color: Color3?, bold: boolean?)
+			order += 1
+			W.label(ctx, card, { text = text, size = size, color = color or c.Text, bold = bold, height = size + 10, order = order })
+		end
+		line(ctx.t("ui.freestyle.session.title"), 30, c.Accent, true)
+		line(ctx.t("ui.freestyle.score.label", { n = r.score }), 26, c.Text, true)
+		line(ctx.t("ui.freestyle.tricks.label", { n = r.tricks }), 18, c.TextDim)
+		line(ctx.t("ui.freestyle.combos.label", { n = r.combos }), 18, c.TextDim)
+		line(ctx.t("ui.freestyle.bestcombo.label", { n = r.bestCombo }), 18, c.TextDim)
+		if r.rewarded then
+			line(ctx.t("ui.race.reward.label"), 18, c.TextDim)
+		end
+		order += 1
+		W.button(ctx, card, {
+			text = ctx.t("ui.race.close.btn"),
+			kind = "primary",
+			sizeUDim = UDim2.new(1, 0, 0, ctx.size(48)),
+			order = order,
+			name = "Close",
+			onClick = function()
+				card.Visible = false
+			end,
+		})
+		card.Visible = true
 	end
 
 	function view.showResult(raw: any, hud)
