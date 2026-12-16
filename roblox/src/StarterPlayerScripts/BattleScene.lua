@@ -27,6 +27,10 @@ function BattleScene.create(o)
 	if type(o.speed) == "number" then
 		S.speed = math.max(1, math.min(3, math.floor(o.speed)))
 	end
+	-- audit des animations : retours de jeu (flash du pet touché, gonflement des nombres, secousse légère du monde 3D sur gros coup), coupables (o.punch = false,
+	-- o.shake = false) et réduits par « effets réduits » (o.reduceMotion : ni secousse ni gonflement ; o.reduced, mobile : secousse à 60 %)
+	S.punch = type(o.Layout.punchSettings) == "function" and o.Layout.punchSettings({ punch = o.punch, shake = o.shake, reduced = o.reduced, reduceMotion = o.reduceMotion })
+		or { on = false, flash = false, pop = false, shake = 0 }
 	local cap = L.MAX_INSTANCES
 	local TweenService
 	pcall(function()
@@ -404,6 +408,19 @@ function BattleScene.create(o)
 			end
 			return CFrame.lookAt(Vector3.new(from.x, y, from.z), Vector3.new(to.x, y, to.z))
 		end
+		-- Couleurs d'origine de toutes les pièces d'une créature (au plus 48), relevées UNE fois à la construction : le flash du coup reçu les rend toujours exactes,
+		-- même si deux coups se chevauchent (jamais un blanc pris pour la couleur d'origine).
+		function S.partColors(model)
+			local list = {}
+			pcall(function()
+				for _, d in ipairs(model:GetDescendants()) do
+					if #list < 48 and d:IsA("BasePart") then
+						list[#list + 1] = { part = d, color = d.Color }
+					end
+				end
+			end)
+			return list
+		end
 		-- Modèle Blender du pet (mobs, étape 1) : copie légère publiée par le serveur dans ReplicatedStorage.PetModels (ou o.petModels, tests), clonée,
 		-- comptée dans le plafond (Model + descendants), mise à la hauteur de combat (BattleLayout.modelHeight), pivot au centre posé sur le socle.
 		-- Nil (repli procédural) si absent, trop lourd, hors budget ou illisible.
@@ -467,7 +484,7 @@ function BattleScene.create(o)
 					S.peak = S.used
 				end
 				made = nil
-				return { model = model, body = body, base = base, lift = lift, count = n, busy = 0, color = color, source = "model" }
+				return { model = model, body = body, base = base, lift = lift, count = n, busy = 0, color = color, source = "model", parts = S.partColors(model) }
 			end)
 			if made ~= nil then -- refusé ou erreur après la copie : la copie (jamais comptée) est détruite
 				pcall(function()
@@ -534,7 +551,7 @@ function BattleScene.create(o)
 			end
 			local base = S.faceCF(side, lift)
 			model:PivotTo(base)
-			return { model = model, body = body, base = base, lift = lift, count = S.used - before, busy = 0, color = col, source = "procedural" }
+			return { model = model, body = body, base = base, lift = lift, count = S.used - before, busy = 0, color = col, source = "procedural", parts = S.partColors(model) }
 		end
 		local function destroyPuppet(pz)
 			if pz and pz.anim then
@@ -865,7 +882,11 @@ function BattleScene.create(o)
 		end
 		task.spawn(function()
 			for li, text in ipairs(list) do
-				for _, cut in ipairs(L.typeCuts(text)) do
+				-- audit des animations : avancée à TEMPS RÉEL (BattleLayout.typeIndex) : même durée à 30 FPS qu'à 60 FPS, plusieurs caractères par image si besoin
+				local cuts = L.typeCuts(text)
+				local t0 = os.clock()
+				local shown = 0
+				while shown < #cuts do
 					if not S.alive or S.logToken ~= token then
 						return
 					end
@@ -873,8 +894,11 @@ function BattleScene.create(o)
 						S.log.Text = list[#list]
 						return
 					end
-					S.log.Text = string.sub(text, 1, cut)
-					task.wait(L.TYPE_STEP / S.speed)
+					shown = type(L.typeIndex) == "function" and L.typeIndex(os.clock() - t0, #cuts, S.speed) or (shown + 1)
+					S.log.Text = string.sub(text, 1, cuts[shown])
+					if shown < #cuts then
+						task.wait(L.TYPE_STEP / S.speed)
+					end
 				end
 				if li < #list then
 					task.wait(LOG_HOLD / S.speed)
@@ -1188,9 +1212,15 @@ function BattleScene.create(o)
 						task.delay(delay, function()
 							if S.alive and S.swapToken[side] == token then
 								old.busy = old.busy + 1
+								local from = old.base -- pet K.O. déjà couché : il s'enfonce depuis sa pose (jamais de retour brusque debout)
+								if old.fainted then
+									pcall(function()
+										from = old.model:GetPivot()
+									end)
+								end
 								animate(0.22, function(a)
 									if old.model and old.model.Parent then
-										old.model:PivotTo(old.base * CFrame.new(0, -3 * a, 0))
+										old.model:PivotTo(CFrame.new(0, -3 * a, 0) * from)
 									end
 									if a >= 1 then
 										swapIn()
@@ -1242,21 +1272,34 @@ function BattleScene.create(o)
 	end
 
 	-- Étiquette flottante au-dessus d'une créature (nombre de dégâts ou message de type) ; au plus MAX_POPUPS à la fois, détruite après 0,8 s au plus
-	local function popup(side, text, color, size, rise, lift)
+	-- audit des animations : l'étiquette est placée (BattleLayout.popupBox) pour que tout son trajet évite les cartes de PV, la grille d'actions et la narration,
+	-- et gonfle brièvement à l'apparition (`pop` = facteur de taille de départ, 1 = aucun ; taille plafonnée par BattleLayout.TEXT_MAX)
+	local function popup(side, text, color, size, rise, lift, pop)
 		if S.popups >= L.MAX_POPUPS or not S.alive then
 			return
 		end
 		S.popups = S.popups + 1
 		local x, y = scene.anchor(side)
+		local sz = size or 24
+		local small = S.rects and S.rects.small == true
+		local peak = (S.punch.pop and type(pop) == "number") and pop or 1
+		local w = type(L.popupWidth) == "function" and L.popupWidth(text, sz * peak) or 200
+		y = y - (lift or 14)
+		if type(L.popupBox) == "function" and S.rects then
+			x, y = L.popupBox(S.rects, x, y, w, 32, rise or 40)
+		end
 		local ok, lbl = pcall(function()
-			return make("TextLabel", { Name = "Popup", BackgroundTransparency = 1, Font = FONT, TextSize = size or 24, Text = text, TextColor3 = rgb(color), TextStrokeTransparency = 0.2, TextStrokeColor3 = Color3.fromRGB(10, 14, 18), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y - (lift or 14)), Size = UDim2.fromOffset(200, 32), ZIndex = 9 }, S.root)
+			return make("TextLabel", { Name = "Popup", BackgroundTransparency = 1, Font = FONT, TextSize = peak > 1 and L.popSize(sz, peak, 0, small) or sz, Text = text, TextColor3 = rgb(color), TextStrokeTransparency = 0.2, TextStrokeColor3 = Color3.fromRGB(10, 14, 18), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, 32), ZIndex = 9 }, S.root)
 		end)
 		if not ok then
 			S.popups = S.popups - 1
 			return
 		end
 		local dur = L.animSeconds(0.8, S.speed)
-		tween(lbl, dur, { Position = UDim2.fromOffset(x, y - (lift or 14) - (rise or 40)), TextTransparency = 1, TextStrokeTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		if peak > 1 then -- gonflement 0,14 s (taille de texte : aucune instance de plus)
+			tween(lbl, L.animSeconds(L.PUNCH.popSeconds, S.speed), { TextSize = sz }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		end
+		tween(lbl, dur, { Position = UDim2.fromOffset(x, y - (rise or 40)), TextTransparency = 1, TextStrokeTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		task.delay(dur + 0.05, function()
 			pcall(function()
 				lbl:Destroy()
@@ -1289,20 +1332,89 @@ function BattleScene.create(o)
 		if not (pz and pz.model) then
 			return
 		end
+		if pz.fainted then -- déjà à terre (coup de trop dans le même tour) : pas de recul qui le remettrait debout
+			return
+		end
 		pz.busy = pz.busy + 1
-		pcall(function()
-			pz.body.Color = Color3.fromRGB(255, 255, 255)
-		end)
+		-- flash blanc du pet touché : TOUTES ses pièces (couleurs relevées à la construction) si les retours de jeu sont actifs, sinon le corps seul (comportement d'avant)
+		local flashAll = S.punch.flash and type(pz.parts) == "table" and #pz.parts > 0
+		local function paint(white)
+			if flashAll then
+				for _, e in ipairs(pz.parts) do
+					pcall(function()
+						e.part.Color = white and Color3.fromRGB(255, 255, 255) or e.color
+					end)
+				end
+			else
+				pcall(function()
+					pz.body.Color = white and Color3.fromRGB(255, 255, 255) or pz.color
+				end)
+			end
+		end
+		paint(true)
+		local restored = false
 		local mo = (type(L.familyMotion) == "function" and L.familyMotion(pz.family)) or { recoil = 0.4, shake = 28 }
 		S.playAnim(pz, "Hurt")
 		animate(0.3, function(a)
-			if pz.model and pz.model.Parent then
+			if pz.model and pz.model.Parent and not pz.fainted then
 				pz.model:PivotTo(pz.base * CFrame.new(math.sin(a * mo.shake) * mo.recoil * (1 - a), 0, 0))
 			end
-			if a >= 0.35 then
+			if a >= 0.35 and not restored then
+				restored = true
+				paint(false)
+			end
+			if a >= 1 then
+				pz.busy = math.max(0, pz.busy - 1)
+			end
+		end)
+	end
+	-- Secousse légère du MONDE 3D seulement (ViewportFrame, qui déborde de 5 px) sur un gros coup : amplitude plafonnée à 5 px, 0,22 s, une seule à la fois ;
+	-- « Passer », la fin ou la destruction remettent la scène à sa place. Cartes, PV, boutons et narration ne bougent jamais.
+	function S.shake(amp)
+		if not (type(amp) == "number" and amp > 0 and S.alive and S.vp) then
+			return
+		end
+		S.shakeToken = (S.shakeToken or 0) + 1
+		local token, gen = S.shakeToken, S.skipGen
+		local dur = math.max(0.05, L.animSeconds(L.PUNCH.shakeSeconds, S.speed))
+		task.spawn(function()
+			local t0 = os.clock()
+			while S.alive and S.shakeToken == token and S.skipGen == gen do
+				local t = os.clock() - t0
+				if t >= dur then
+					break
+				end
+				local dx, dy = L.shakeOffset(t, dur, amp)
 				pcall(function()
-					pz.body.Color = pz.color
+					S.vp.Position = UDim2.fromOffset(-5 + dx, -5 + dy)
 				end)
+				task.wait(0.016)
+			end
+			if S.alive and S.shakeToken == token then
+				pcall(function()
+					S.vp.Position = UDim2.fromOffset(-5, -5)
+				end)
+			end
+		end)
+	end
+	-- Chute du pet K.O. : animation Faint (PetAnim) si elle existe, sinon repli : il bascule sur le côté et s'enfonce un peu (0,35 s). Il reste couché (pas de
+	-- balancement) jusqu'au remplacement ou à la fin du combat. Jamais deux fois.
+	function S.faint(side)
+		local pz = S.puppets[side]
+		if not (pz and pz.model) or pz.fainted then
+			return
+		end
+		pz.fainted = true
+		if S.playAnim(pz, "Faint") then
+			pz.animLive = true
+			return
+		end
+		pz.busy = pz.busy + 1
+		local dir = side == 1 and 1 or -1
+		animate(L.KO_SECONDS, function(a)
+			local e = 1 - (1 - a) * (1 - a)
+			if pz.model and pz.model.Parent then
+				pz.model:PivotTo(pz.base * CFrame.new(0, -0.6 * e, 0) * CFrame.Angles(0, 0, dir * math.rad(80) * e))
 			end
 			if a >= 1 then
 				pz.busy = math.max(0, pz.busy - 1)
@@ -1329,10 +1441,15 @@ function BattleScene.create(o)
 	-- cible, nombre de dégâts coloré par efficacité avec icône et début du défilement des PV. Coups décalés (cadence de BattleLayout, divisée par la vitesse). « Passer »
 	-- annule ce qui n'a pas démarré. Retourne la durée totale (s) pour différer le remplacement d'une créature. Ne touche JAMAIS au serveur ni au minuteur du tour.
 	function scene.cues(events)
-		local k = 0
 		local gen = S.skipGen
 		S.hitAt = {}
-		local step = L.animSeconds(0.6, S.speed)
+		local tl = L.timeline(events, S.speed) -- chronologie partagée avec les sons et les effets de type de BattleUi
+		local lv = S.lastView
+		local function maxHpOf(side)
+			local sd = lv and lv.sides and lv.sides[side]
+			local u = sd and sd.units and sd.units[sd.active]
+			return u and u.maxHp or nil
+		end
 		-- sons du tour (Config.SOUNDS seulement) : attaque = son du type, spécial = special_hit, changement voulu = click ; BattleUi laisse les effets de type jouer les attaques (attackSounds = false)
 		for _, sn in ipairs(L.soundPlan(Config, events, { typeOf = function(p) return Battle.SPECIES_TYPE and Battle.SPECIES_TYPE[p] or nil end, speed = S.speed, attackSounds = o.attackSounds ~= false })) do
 			task.delay(sn.at, function()
@@ -1341,14 +1458,16 @@ function BattleScene.create(o)
 				end
 			end)
 		end
-		for _, ev in ipairs(events or {}) do
-			local cue = L.cue(ev)
-			if cue then
-				local at = step * k
-				local impact = at + L.animSeconds(0.16, S.speed)
+		for _, it in ipairs(tl.items) do
+			local ev, cue = events[it.index], it.cue
+			do
+				local at, impact = it.at, it.impact
 				if cue.anim == "attack" and S.hitAt[cue.target] == nil then
 					S.hitAt[cue.target] = impact
 				end
+				local weight = L.hitWeight(ev, maxHpOf(cue.target))
+				local amp = L.shakeAmp(weight, S.punch, ev)
+				local pop = weight == "heavy" and L.PUNCH.popHeavy or L.PUNCH.popLight
 				task.delay(at, function()
 					if not S.alive or S.skipGen ~= gen then
 						return
@@ -1356,23 +1475,29 @@ function BattleScene.create(o)
 					pcall(function()
 						if cue.anim == "attack" then
 							lunge(cue.actor, cue.special)
-							if cue.message then
-								popup(cue.target, cue.message.icon .. " " .. cue.message.text, cue.message.rgb, L.textSize("message", S.rects and S.rects.small), 22, 50)
+							if cue.message then -- « ▲ Super efficace ! » / « ▼ Peu efficace » : affiché AVANT le nombre, au-dessus de la cible
+								popup(cue.target, cue.message.icon .. " " .. cue.message.text, cue.message.rgb, L.textSize("message", S.rects and S.rects.small), 22, 50, L.PUNCH.popLight)
 							end
-							task.delay(L.animSeconds(0.16, S.speed), function()
+							task.delay(impact - at, function()
 								if S.alive and S.skipGen == gen then
 									pcall(recoil, cue.target)
 									if cue.popup then
-										pcall(popup, cue.popup.side, cue.popup.text, cue.popup.rgb, cue.special and L.textSize("popup", false) or L.textSize("popup", true), 32, 14)
+										pcall(popup, cue.popup.side, cue.popup.text, cue.popup.rgb, cue.special and L.textSize("popup", false) or L.textSize("popup", true), 32, 14, pop)
+									end
+									if amp > 0 then
+										pcall(S.shake, amp)
 									end
 								end
 							end)
-						elseif cue.anim == "ko" then -- lot 19 : la créature K.O. s'effondre (Faint tient la pose jusqu'au remplacement)
-							local pz = S.puppets[cue.actor]
-							if pz and S.playAnim(pz, "Faint") then
-								pz.fainted = true
-								pz.animLive = true
+							if it.koAt then -- la cible tombe à 0 PV : elle s'effondre après le recul (avant : elle restait debout jusqu'au remplacement)
+								task.delay(it.koAt - at, function()
+									if S.alive and S.skipGen == gen then
+										pcall(S.faint, it.ko)
+									end
+								end)
 							end
+						elseif cue.anim == "ko" then -- lot 19 : l'équipe est à terre ; la créature s'effondre (Faint, ou repli) si ce n'est pas déjà fait
+							S.faint(cue.actor)
 						elseif cue.anim == "guard" then
 							-- lot 20 : posture de défense de l'espèce (PetAnimMotion : garde, esquive ou bouclier) ; sans module ni animateur : le petit saut d'origine
 							if not S.playAnim(S.puppets[cue.actor], "Defend") then
@@ -1389,12 +1514,10 @@ function BattleScene.create(o)
 						end
 					end)
 				end)
-				if cue.anim == "attack" or cue.anim == "heal" then
-					k = k + 1
-				end
 			end
 		end
-		return step * k + L.animSeconds(0.2, S.speed)
+		S.busyUntil = os.clock() + tl.visible
+		return math.max(tl.total, L.animSeconds(L.TAIL, S.speed))
 	end
 
 	-- Ordre du tour : 3 pastilles (emoji du pet qui agit) sous la carte adverse ; la première est mise en avant.
@@ -1434,6 +1557,17 @@ function BattleScene.create(o)
 	end
 	function scene.skip() -- termine immédiatement les animations en cours (le jeu et le serveur ne sont pas concernés)
 		S.skipGen = S.skipGen + 1
+		S.busyUntil = 0
+	end
+	-- Instant (os.clock) où les coups du dernier tour auront fini d'être visibles (0 si rien ne joue) : BattleUi attend jusque-là avant l'écran de fin.
+	function scene.busyUntil()
+		return S.busyUntil or 0
+	end
+	function scene.speed()
+		return S.speed
+	end
+	function scene.punch() -- réglages effectifs des retours de jeu (lecture seule, tests)
+		return S.punch
 	end
 	S.canSkip = o.canSkip == true
 
