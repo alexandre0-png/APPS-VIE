@@ -337,6 +337,65 @@ function RC.buttonText(view, day)
 	return "JOUR " .. d.Day .. " : REVIENS PLUS TARD", false
 end
 
+-- Retours v103 (U2) : un refus n'est JAMAIS silencieux. Message court pour chaque raison du serveur (ZooResult.Reason)
+-- et pour un clic local sur un jour non reclamable. Toujours une chaine non vide (raison inconnue : message generique).
+RC.REASON_TEXT = {
+	already_claimed = "Déjà réclamé !",
+	not_yet = "Reviens demain : ce jour n'est pas encore ouvert.",
+	clock_back = "Horloge du serveur en retard : réessaie plus tard.",
+	credits_paused = "Sauvegarde indisponible, réessaie dans un instant.",
+	save_unavailable = "Sauvegarde indisponible, réessaie.",
+	save_failed = "Sauvegarde indisponible, réessaie.",
+	loading = "Chargement de ta sauvegarde… réessaie dans un instant.",
+	busy = "Un instant… réessaie.",
+	timeout = "Pas de réponse du serveur : réessaie.",
+	bad_day = "Jour invalide.",
+	left = "Réclamation annulée.",
+}
+RC.DEFAULT_REFUSAL = "Réclamation impossible pour le moment : réessaie."
+
+function RC.reasonText(reason)
+	return RC.REASON_TEXT[reason] or RC.DEFAULT_REFUSAL
+end
+
+-- Message d'un resultat de reclamation (ZooResult) : gain ou raison du refus. nil si ce n'est pas une reclamation.
+function RC.resultText(res)
+	if type(res) ~= "table" or res.Action ~= "returnClaim" then
+		return nil
+	end
+	if res.Ok then
+		local msg = "+" .. tostring(math.max(0, math.floor(tonumber(res.Gained) or 0))) .. " pièces"
+		if (tonumber(res.StreakBonus) or 0) > 0 then
+			msg ..= " (bonus de série !)"
+		end
+		return msg
+	end
+	return RC.reasonText(res.Reason)
+end
+
+-- Clic sur RECLAMER (ou sur une case) quand le jour choisi n'est pas reclamable : explication locale, sans demande au
+-- serveur. Retour : texte ou nil (jour reclamable : la demande part).
+function RC.clickText(view, day)
+	if type(view) ~= "table" or type(view.Days) ~= "table" then
+		return RC.REASON_TEXT.loading
+	end
+	if view.ClockBack then
+		return RC.REASON_TEXT.clock_back
+	end
+	local d = view.Days[day]
+	if not d then
+		return RC.REASON_TEXT.bad_day
+	elseif d.Status == "ready" then
+		return nil
+	elseif d.Status == "claimed" then
+		return string.format("Jour %d déjà réclamé !", d.Day)
+	end
+	if day == (tonumber(view.Today) or 0) + 1 then
+		return "Reviens demain : jour suivant dans " .. RC.durationText(view.NextDayIn)
+	end
+	return RC.REASON_TEXT.not_yet
+end
+
 -- Mise en page LOCALE du corps du panneau (HudLayout.panel().Body) : bandeau d'infos, grille de 30 cases (defilante si
 -- besoin), bouton principal. Toutes les cases >= 44 px ; colonnes : 7 (une semaine par ligne) si la place le permet,
 -- sinon 6 puis 5. Retour : { Info, Grid, Button, Cols, Rows, Cell, CellH, Gap, CanvasH, TextSize }.

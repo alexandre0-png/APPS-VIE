@@ -156,7 +156,8 @@ function HubGuide.cardRect(viewW, viewH, top, target)
 			local alt = card == lower and upper or lower
 			if not overlaps(alt, target) then
 				card = alt
-			elseif target.right and target.right + m + cw <= w - m then
+			elseif target.right and w - m - (target.right + m) >= 240 then
+				-- (retours v103 U3 : tuiles plus larges) carte a droite de la cible, resserree jusqu'a 240 px
 				card = rect(target.right + m, card.y, math.min(cw, w - m - target.right - m), ch)
 			end
 		end
@@ -246,6 +247,40 @@ function HubGuide.tracker(progress, badges)
 		return { Text = "Niveau fini : ouvre la carte !", Target = "Map" }
 	end
 	return { Text = "Objectif : fais une course !", Target = "Play" }
+end
+
+-- PULSATION DU BOUTON UTILE (retours v103, U1) -----------------------------------------------------------------------
+-- Avant : le contour jaune pulsait EN PERMANENCE sur la cible du tracker (ex. Calendrier tant qu'un jour etait a prendre),
+-- y compris pendant les cartes de l'accueil des menus (deux anneaux a la fois). Regle : la pulsation est BREVE
+-- (PULSE_SECONDS apres un changement de consigne), jamais pendant une carte du guide ni sous un panneau, et jamais
+-- relancee pour une consigne deja montree (cle « muette » posee a la fermeture d'une carte).
+HubGuide.PULSE_SECONDS = 4
+
+-- st : etat persistant { key, since, muted } (table du client) ; target : cible du tracker (ou nil) ; key : texte +
+-- cible de la consigne ; blocked : carte du guide ouverte, panneau ouvert, tracker cache. Retour : cible a faire pulser
+-- (ou nil) et secondes restantes.
+function HubGuide.pulseStep(st, target, key, now, blocked)
+	if type(st) ~= "table" or type(now) ~= "number" then
+		return nil, 0
+	end
+	if key ~= st.key then
+		st.key, st.since = key, now
+	end
+	if blocked or target == nil or st.muted == key then
+		return nil, 0
+	end
+	local left = HubGuide.PULSE_SECONDS - (now - (st.since or now))
+	if left <= 0 then
+		return nil, 0
+	end
+	return target, left
+end
+
+-- Fin d'une carte du guide (Passer, derniere carte) : la consigne courante ne pulse plus (aucun anneau ne subsiste).
+function HubGuide.mutePulse(st)
+	if type(st) == "table" then
+		st.muted = st.key
+	end
 end
 
 -- PREMIERE VARIANTE ---------------------------------------------------------------------------------------------

@@ -93,17 +93,42 @@ end
 HudLayout.HubButtons = {
 	-- libelle seul (casse mixte, comme la reference) ; l'icone est DESSINEE par le client (UiKit.icon), aucun emoji
 	{ Id = "Zoo", Label = "Zoo" },
-	{ Id = "Missions", Label = "Missions" },
+	{ Id = "Missions", Label = "Missions", Split = "Mis-\nsions" },
 	{ Id = "Collection", Label = "Album" },
 	{ Id = "Map", Label = "Carte" },
-	{ Id = "Shop", Label = "Boutique" },
+	{ Id = "Shop", Label = "Boutique", Split = "Bou-\ntique" },
 	-- calendrier de retour (cadeau du jour, serie) : 6e tuile, la colonne passe sur 2 colonnes (3 + 3) si besoin
-	{ Id = "Calendar", Label = "Calendrier" },
+	{ Id = "Calendar", Label = "Calendrier", Split = "Calen-\ndrier" },
 }
 HudLayout.SaveUnavailableText = "Sauvegarde indisponible : cette partie ne sera pas enregistrée"
 HudLayout.MinTouch = 44 -- taille tactile minimale (px)
 HudLayout.LabelText = 16 -- police des libelles sous les icones (px, jamais moins)
 HudLayout.CompactSide = 500 -- petit cote (px) en dessous duquel le bateau passe en mode telephone compact
+
+-- LARGEUR D'UNE ETIQUETTE (retours v103, U3) : estimation PRUDENTE (police grasse de type Gotham, contour compris),
+-- en px, d'un texte d'une ligne a la taille `size`. Sert a ne jamais laisser deborder un libelle de tuile sur la tuile
+-- voisine (« Mission/Boutique », « Album/Calendrier » se chevauchaient : libelle de 16 px plus large que la tuile).
+local NARROW =
+	{ i = 0.32, l = 0.32, j = 0.34, t = 0.42, f = 0.4, r = 0.42, ["."] = 0.3, [","] = 0.3, ["'"] = 0.28, [" "] = 0.3 }
+local WIDE = { m = 0.92, w = 0.88, M = 0.95, W = 0.98 }
+function HudLayout.labelWidth(text: any, size: number?): number
+	local s = math.max(finite(size, HudLayout.LabelText), 1)
+	local em = 0
+	for _, code in utf8.codes(tostring(text or "")) do
+		local ch = utf8.char(code)
+		if NARROW[ch] then
+			em += NARROW[ch]
+		elseif WIDE[ch] then
+			em += WIDE[ch]
+		elseif ch:match("^%u$") then
+			em += 0.74
+		else
+			em += 0.64
+		end
+	end
+	return math.ceil(em * s) + 2 -- + contour du texte
+end
+HudLayout.LabelPad = 6 -- marge totale (px) entre le libelle et les bords de sa tuile
 
 -- Zone du bouton de saut tactile Roblox (TouchJump) : taille 70 si le petit cote <= 500 px, 120 sinon ;
 -- position (1, -(1.5 * taille - 10)) en x, (1, -taille - 20) (petit) ou (1, -1.75 * taille) (grand) en y.
@@ -193,45 +218,98 @@ function HudLayout.hub(viewW: number, viewH: number, insets: any, opts: any)
 		local rows = math.ceil(n / cols)
 		return cell, rows, rows * cell + (rows - 1) * gap
 	end
-	local cols = 1
-	local cell, rows, colH = columns(icon, 1)
+	-- U3 : largeur de chaque colonne = max(icone, libelle le plus large de la colonne + marge) : un libelle tient
+	-- toujours dans SA tuile (icone carree centree), jamais sur la voisine. Si la colonne deviendrait trop large pour
+	-- l'ecran (telephone), les libelles longs passent sur DEUX lignes coupees (« Calen-/drier »), toujours a 16 px.
+	local function labelOf(def, twoLines)
+		return (twoLines and def.Split) or def.Label
+	end
+	local function colWidths(size, cols, rowsN, twoLines)
+		local widths = {}
+		for i, def in ipairs(HudLayout.HubButtons) do
+			local c = cols == 1 and 1 or (math.floor((i - 1) / rowsN) + 1)
+			local need = 0
+			for line in string.gmatch(labelOf(def, twoLines), "[^\n]+") do
+				need = math.max(need, HudLayout.labelWidth(line, HudLayout.LabelText) + HudLayout.LabelPad)
+			end
+			widths[c] = math.max(widths[c] or size, size, need)
+		end
+		return widths
+	end
 	local limit = bottom
 	if portrait then
 		-- en portrait la colonne longe la pile JOUER : elle s'arrete au-dessus d'elle
 		limit = bottom - stackH - 8
 	end
-	if colTop + colH > limit and not portrait then
-		-- paysage (PC) : la 6e tuile (Calendrier) ne doit pas faire passer la colonne sur deux ; on reduit d'abord un
-		-- peu les tuiles (jamais sous 60 px) ; si cela ne suffit pas, deux colonnes avec la taille d'origine
-		local tryIcon = icon
-		while colTop + colH > limit and tryIcon > 60 do
-			tryIcon -= 2
-			cell, rows, colH = columns(tryIcon, 1)
+	local cols, cell, rows, colH
+	local function fit()
+		cols = 1
+		cell, rows, colH = columns(icon, 1)
+		if colTop + colH > limit and not portrait then
+			-- paysage (PC) : la 6e tuile (Calendrier) ne doit pas faire passer la colonne sur deux ; on reduit d'abord un
+			-- peu les tuiles (jamais sous 60 px) ; si cela ne suffit pas, deux colonnes avec la taille d'origine
+			local tryIcon = icon
+			while colTop + colH > limit and tryIcon > 60 do
+				tryIcon -= 2
+				cell, rows, colH = columns(tryIcon, 1)
+			end
+			if colTop + colH <= limit then
+				icon = tryIcon
+			else
+				cell, rows, colH = columns(icon, 1)
+			end
 		end
-		if colTop + colH <= limit then
-			icon = tryIcon
-		else
-			cell, rows, colH = columns(icon, 1)
+		if colTop + colH > limit then
+			cols = 2
+			cell, rows, colH = columns(icon, 2)
+			while colTop + colH > limit and icon > HudLayout.MinTouch do
+				icon -= 2
+				cell, rows, colH = columns(icon, 2)
+			end
 		end
 	end
-	if colTop + colH > limit then
-		cols = 2
-		cell, rows, colH = columns(icon, 2)
-		while colTop + colH > limit and icon > HudLayout.MinTouch do
-			icon -= 2
-			cell, rows, colH = columns(icon, 2)
+	local icon0 = icon
+	fit()
+	local twoLines = false
+	local widths = colWidths(icon, cols, rows, false)
+	local total = 0
+	for _, cw2 in ipairs(widths) do
+		total += cw2
+	end
+	if total + (cols - 1) * gap > math.floor(w * (portrait and 0.36 or 0.24)) then
+		twoLines = true
+		labelH = 2 * HudLayout.LabelText + 4
+		icon = icon0
+		fit()
+		widths = colWidths(icon, cols, rows, true)
+		if colTop + colH > limit then
+			-- deux lignes ne tiennent pas en hauteur (petit paysage) : une ligne, colonnes plus larges
+			twoLines = false
+			labelH = HudLayout.LabelText + 2
+			icon = icon0
+			fit()
+			widths = colWidths(icon, cols, rows, false)
 		end
 	end
 	out.IconSize = icon
 	out.LabelSize = HudLayout.LabelText
+	out.LabelLines = twoLines and 2 or 1
+	out.LabelH = labelH
 	out.Columns = cols
 	out.Buttons = {}
+	out.Labels = {}
+	local colX, colW = {}, 0
+	for c = 1, cols do
+		colX[c] = left + colW + (c > 1 and gap or 0)
+		colW = colX[c] - left + widths[c]
+	end
+	out.ColumnWidths = widths
 	for i, def in ipairs(HudLayout.HubButtons) do
 		local c = cols == 1 and 0 or math.floor((i - 1) / rows)
 		local r = cols == 1 and (i - 1) or ((i - 1) % rows)
-		out.Buttons[def.Id] = rect(left + c * (icon + gap), colTop + r * (cell + gap), icon, cell)
+		out.Buttons[def.Id] = rect(colX[c + 1], colTop + r * (cell + gap), widths[c + 1], cell)
+		out.Labels[def.Id] = labelOf(def, twoLines)
 	end
-	local colW = cols * icon + (cols - 1) * gap
 	out.Column = rect(left, colTop, colW, colH)
 	out.Row = out.Column -- (compatibilite : ancien nom de la rangee)
 	local contentX = out.Column.right + m -- tout ce qui suit reste a droite des colonnes

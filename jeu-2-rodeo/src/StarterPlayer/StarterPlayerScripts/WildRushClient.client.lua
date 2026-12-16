@@ -704,6 +704,9 @@ local calendarUI = require(Scripts:WaitForChild("CalendarUI")).new(gui, {
 	onClose = function()
 		hubState.closePanels()
 	end,
+	toast = function(msg) -- refus explique localement (jour deja pris, futur, pas de reponse) : jamais de silence
+		toast.Show(msg, 2.5)
+	end,
 })
 local hubPanel = HubPanel.new(gui, {
 	onClose = function()
@@ -1561,11 +1564,12 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		zooUI:OnView(data)
 		calendarUI:OnView(data)
 	elseif action == "ZooResult" then
-		zooUI:OnResult(data)
+		-- calendrier d'abord (U2) : une erreur de l'ecran du zoo ne doit jamais avaler le message de la reclamation
 		local calendarMsg = calendarUI:OnResult(data)
 		if calendarMsg then
 			toast.Show(calendarMsg, 2.5)
 		end
+		pcall(zooUI.OnResult, zooUI, data)
 	elseif action == "MissionsDone" then
 		playSound("Mission")
 		hubMenu:MarkMissions() -- pastille sur MISSIONS au lieu d'un bandeau en course

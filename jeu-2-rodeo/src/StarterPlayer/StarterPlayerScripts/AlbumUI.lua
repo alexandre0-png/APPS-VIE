@@ -350,6 +350,14 @@ function AlbumUI:_cell(entry, x, y, g)
 		end
 	else
 		silhouette(photo)
+		if entry.Locked then
+			-- U4 (retours v103) : espece d'une ile pas encore ouverte : silhouette « ? » et l'ile a debloquer, jamais sa peau
+			local lock = UiKit.text(photo, "Locked", "Île fermée", 16, UiKit.WHITE, Enum.TextXAlignment.Center)
+			lock.TextWrapped = false
+			lock.TextTruncate = Enum.TextTruncate.AtEnd
+			lock.Position = UDim2.new(0, 2, 1, -22)
+			lock.Size = UDim2.new(1, -4, 0, 20)
+		end
 	end
 	local name = UiKit.text(card, "Name", entry.Name, 16, UiKit.UI.CardText, Enum.TextXAlignment.Center)
 	name.TextStrokeTransparency = 1
