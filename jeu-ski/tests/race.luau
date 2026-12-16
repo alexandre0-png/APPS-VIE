@@ -74,7 +74,7 @@ H.test("raccourci : sauter un point de contrôle empêche l'arrivée", function(
 	H.eq(race:runner("a").cp, 1, "un seul point validé")
 end)
 
-H.test("téléportation : segment ignoré, 3e infraction = disqualification", function()
+H.test("téléportation : disqualification immédiate, aucun point de contrôle validé par le saut", function()
 	local race, goAt = F.started("classic", { "a" })
 	race:update(goAt)
 	race:sample("a", F.posAt(0), goAt - 1)
@@ -83,12 +83,63 @@ H.test("téléportation : segment ignoré, 3e infraction = disqualification", fu
 	local evs = race:sample("a", F.posAt(510), goAt + 0.5)
 	H.eq(#F.find(evs, "checkpoint"), 0, "rien validé par le bond")
 	H.eq(race:runner("a").cp, 0)
-	H.eq(race:runner("a").status, "running")
-	race:sample("a", F.posAt(1010 - 500), goAt + 0.75) -- retour : autre bond
-	race:sample("a", F.posAt(900), goAt + 1.0)
-	race:sample("a", F.posAt(10), goAt + 1.25)
 	H.eq(race:runner("a").status, "dq")
 	H.eq(race:runner("a").reason, "implausible_movement")
+end)
+
+H.test("vitesse anormale : la référence n'avance pas (un saut ne devient jamais la base), tolérance limitée", function()
+	local race, goAt = F.started("classic", { "a" })
+	race:update(goAt)
+	race:sample("a", F.posAt(0), goAt - 1)
+	race:sample("a", F.posAt(10), goAt + 0.25)
+	local before = race:runner("a").lastPos
+	-- 120 studs en 0,25 s : trop rapide mais sous la distance de téléportation
+	race:sample("a", F.posAt(130), goAt + 0.5)
+	H.eq(race:runner("a").lastPos, before, "référence conservée")
+	H.eq(race:runner("a").implausible, 1)
+	H.eq(race:runner("a").status, "running")
+	-- retour à une trajectoire plausible depuis l'ancienne référence : accepté
+	race:sample("a", F.posAt(14), goAt + 0.75)
+	H.eq(race:runner("a").status, "running")
+	-- la tricherie répétée finit en disqualification, sans que les sauts avancent le coureur
+	race:sample("a", F.posAt(140), goAt + 1.0)
+	race:sample("a", F.posAt(270), goAt + 1.25)
+	race:sample("a", F.posAt(400), goAt + 1.5)
+	H.eq(race:runner("a").status, "dq")
+	H.eq(race:runner("a").cp, 0)
+end)
+
+H.test("plancher de temps : un temps très inférieur au temps de référence est refusé", function()
+	local track = F.track()
+	track.race.parTime = { fast = 30, slow = 60 }
+	local race, goAt = F.started("classic", { "a" }, { track = track })
+	race:update(goAt)
+	race:sample("a", F.posAt(0), goAt - 1)
+	F.drive(race, "a", 0, 950, 90, goAt, 0.25) -- 9,9 s < 30 × 0,6
+	H.eq(race:runner("a").status, "dq")
+	H.eq(race:runner("a").reason, "impossible_time")
+end)
+
+H.test("correction AntiExploit pendant la course : légitime = sans effet, teleport = disqualification", function()
+	local race, goAt = F.started("classic", { "a", "b" })
+	race:update(goAt)
+	race:sample("a", F.posAt(0), goAt - 1)
+	race:sample("b", F.posAt(0), goAt - 1)
+	race:reposition("a", F.posAt(5), goAt + 1, "server")
+	H.eq(race:runner("a").implausible, 0)
+	race:reposition("a", F.posAt(5), goAt + 2, "speed")
+	H.eq(race:runner("a").implausible, 1)
+	race:reposition("b", F.posAt(5), goAt + 2, "teleport")
+	H.eq(race:runner("b").status, "dq")
+end)
+
+H.test("clôture dès que tous ont abandonné, même pendant le compte à rebours", function()
+	local race = F.started("classic", { "a", "b" })
+	race:removeRunner("a")
+	race:removeRunner("b")
+	local evs = race:update(1001)
+	H.eq(#F.find(evs, "closed"), 1)
+	H.eq(race.phase, "closed")
 end)
 
 H.test("vitesse impossible soutenue : disqualifié", function()

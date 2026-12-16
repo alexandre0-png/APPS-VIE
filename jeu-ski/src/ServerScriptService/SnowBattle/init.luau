@@ -141,6 +141,7 @@ function Service.init(deps)
 	Players.PlayerRemoving:Connect(function(player)
 		local key = keyOf(player)
 		controller:leave(key)
+		controller:forget(key)
 		playersByKey[key] = nil
 	end)
 
@@ -157,23 +158,50 @@ function Service.init(deps)
 		controller:throw(keyOf(player), dir, charge)
 	end)
 
-	-- Parts d'arène taguées NoGlide : AntiExploit y applique la limite de vitesse « à pied ».
+	-- Zone NoGlide : une boîte englobante INVISIBLE et non solide au-dessus de l'arène, taguée NoGlide (comme VillageKit) ;
+	-- AntiExploit teste « point dans la boîte de la part », donc le tag sur les parts solides ne couvrirait pas un joueur debout.
 	local function tagArena(arenaId: string)
 		local folder = workspace:FindFirstChild("BattleArenas")
 		local arena = folder and folder:FindFirstChild(arenaId)
 		if not arena then
 			return
 		end
-		local function tag(inst: Instance)
-			if inst:IsA("BasePart") then
-				CollectionService:AddTag(inst, Limits.NoGlideTag)
+		local lo, hi
+		local function extend(part: BasePart)
+			local half = part.Size / 2
+			for _, sx in { -1, 1 } do
+				for _, sy in { -1, 1 } do
+					for _, sz in { -1, 1 } do
+						local p = part.CFrame:PointToWorldSpace(Vector3.new(half.X * sx, half.Y * sy, half.Z * sz))
+						lo = if lo then Vector3.new(math.min(lo.X, p.X), math.min(lo.Y, p.Y), math.min(lo.Z, p.Z)) else p
+						hi = if hi then Vector3.new(math.max(hi.X, p.X), math.max(hi.Y, p.Y), math.max(hi.Z, p.Z)) else p
+					end
+				end
 			end
 		end
-		tag(arena)
 		for _, d in arena:GetDescendants() do
-			tag(d)
+			if d:IsA("BasePart") and not CollectionService:HasTag(d, Limits.NoGlideTag) then
+				extend(d)
+			end
 		end
-		arena.DescendantAdded:Connect(tag)
+		if arena:IsA("BasePart") then
+			extend(arena)
+		end
+		if not lo or not hi then
+			return
+		end
+		local box = Instance.new("Part")
+		box.Name = "NoGlideBox"
+		box.Anchored = true
+		box.CanCollide = false
+		box.CanQuery = false
+		box.CanTouch = false
+		box.Transparency = 1
+		local height = (hi.Y - lo.Y) + Competitions.Battle.NoGlideHeadroom
+		box.Size = Vector3.new(hi.X - lo.X, height, hi.Z - lo.Z)
+		box.CFrame = CFrame.new((lo.X + hi.X) / 2, lo.Y + height / 2, (lo.Z + hi.Z) / 2)
+		box.Parent = arena
+		CollectionService:AddTag(box, Limits.NoGlideTag)
 	end
 	for _, a in Competitions.Battle.Arenas do
 		tagArena(a.id)

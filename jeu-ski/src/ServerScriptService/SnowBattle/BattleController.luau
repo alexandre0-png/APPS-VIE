@@ -27,6 +27,7 @@ function Controller.new(deps)
 	self.byPlayer = {} -- [key] = "queue:<mode>" | matchId
 	self.lastAction = {}
 	self.counter = 0
+	self.lastPurge = 0
 	self.stats = { matches = 0, ended = 0, rewarded = 0, throws = 0, rejectedThrows = 0 }
 	return self
 end
@@ -125,6 +126,10 @@ function Controller:leave(key: string)
 		m.core:removePlayer(key)
 	end
 	return true
+end
+
+function Controller:forget(key: string)
+	self.lastAction[key] = nil
 end
 
 function Controller:requestLeave(key: string)
@@ -264,6 +269,8 @@ end
 
 local function finalize(self, m, now: number)
 	local d = self.d
+	-- Le match est retiré AVANT tout paiement : un tick suivant ne le rejouera pas si reportPlan cède la main.
+	dropMatch(self, m)
 	local M = d.modules
 	local results = m.core:results()
 	self.stats.ended += 1
@@ -276,6 +283,7 @@ local function finalize(self, m, now: number)
 		local ctx = {
 			mode = m.mode,
 			matchId = m.id,
+			arenaId = m.arena and m.arena.id,
 			minRunSeconds = d.minRunSeconds,
 			bridge = d.bridgeCfg,
 			discipline = d.discipline(e.key),
@@ -311,10 +319,23 @@ local function finalize(self, m, now: number)
 			reward = rewarded,
 		})
 	end
-	dropMatch(self, m)
 end
 
 function Controller:tick(now: number)
+	if now - self.lastPurge >= 30 then
+		self.lastPurge = now
+		for key, a in self.lastAction do
+			local fresh = false
+			for _, t in a do
+				if now - t < self.d.cfg.ActionCooldown then
+					fresh = true
+				end
+			end
+			if not fresh then
+				self.lastAction[key] = nil
+			end
+		end
+	end
 	for mode in self.d.cfg.ModeRules do
 		formGroups(self, mode, now)
 	end
