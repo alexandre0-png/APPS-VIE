@@ -12,11 +12,18 @@ function GamePassCore.new(deps)
 	return setmetatable({
 		deps = deps,
 		cache = {}, -- [userId] = { [key] = { owned = bool, at = t } }
+		gone = {}, -- [userId] = true : joueur parti, ne plus écrire dans le cache (appels asynchrones en vol)
 	}, GamePassCore)
 end
 
 function GamePassCore:forget(userId: number)
 	self.cache[userId] = nil
+	self.gone[userId] = true
+end
+
+-- Joueur (re)connecté : le cache peut de nouveau être alimenté.
+function GamePassCore:join(userId: number)
+	self.gone[userId] = nil
 end
 
 -- Retour : true | false | nil (inconnu : erreur API).
@@ -26,23 +33,28 @@ function GamePassCore:owns(userId: number, key: string, force: boolean?): boolea
 	if not pass or pass.id == 0 then
 		return false -- non créé : personne ne le possède
 	end
-	local perUser = self.cache[userId]
-	if not perUser then
-		perUser = {}
-		self.cache[userId] = perUser
-	end
+	local perUser = self.cache[userId] or {}
 	local entry = perUser[key]
 	if entry and entry.owned then
 		return true
 	end
-	if entry and not force and d.now() - entry.at < (d.negativeTtl or 60) then
+	-- `force` ne contourne pas un résultat négatif de moins de forceMinAge secondes (quota d'API).
+	local ttl = if force then (d.forceMinAge or 10) else (d.negativeTtl or 60)
+	if entry and not entry.unknown and d.now() - entry.at < ttl then
 		return false
+	end
+	-- Erreur API récente : ne pas rebloquer chaque appelant pendant failTtl secondes (réponse « inconnu » immédiate).
+	if entry and entry.unknown and d.now() - entry.at < (d.failTtl or 15) then
+		return nil
 	end
 	local delay = 1
 	for attempt = 1, 4 do
 		local ok, result = pcall(d.ownsAsync, userId, pass.id)
 		if ok then
-			perUser[key] = { owned = result == true, at = d.now() }
+			if not self.gone[userId] then
+				self.cache[userId] = self.cache[userId] or perUser
+				perUser[key] = { owned = result == true, at = d.now() }
+			end
 			return result == true
 		end
 		if d.log then
@@ -53,12 +65,19 @@ function GamePassCore:owns(userId: number, key: string, force: boolean?): boolea
 			delay *= 2
 		end
 	end
+	if not self.gone[userId] then
+		self.cache[userId] = self.cache[userId] or perUser
+		perUser[key] = { owned = false, unknown = true, at = d.now() }
+	end
 	return nil
 end
 
 -- Confirmation d'achat reçue du serveur Roblox (PromptGamePassPurchaseFinished) : on note la possession puis on
 -- revérifie sans attendre.
 function GamePassCore:onPurchased(userId: number, passId: number)
+	if self.gone[userId] then
+		return nil
+	end
 	for key, pass in self.deps.passes do
 		if pass.id ~= 0 and pass.id == passId then
 			local perUser = self.cache[userId] or {}
