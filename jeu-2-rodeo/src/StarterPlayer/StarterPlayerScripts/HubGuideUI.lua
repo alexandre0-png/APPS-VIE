@@ -140,9 +140,23 @@ function HubGuideUI:_setPulse(targetId)
 		pcall(self.pulse.Destroy, self.pulse)
 		self.pulse = nil
 	end
+	-- contours propres de la tuile coupes pendant la pulsation, puis rendus (audit v106, question 4 d'IMPL-BOUTONS :
+	-- deux UIStroke sur le meme objet, un seul est dessine ; l'anneau pouvait donc ne pas se voir)
+	for _, st in ipairs(self.hiddenStrokes or {}) do
+		pcall(function()
+			st.Enabled = true
+		end)
+	end
+	self.hiddenStrokes = {}
 	self.pulseOn = targetId
 	local target = targetId and self.deps.getTarget and self.deps.getTarget(targetId) or nil
 	if target then
+		for _, c in ipairs(target:GetChildren()) do
+			if c:IsA("UIStroke") and c.Name ~= "GuidePulse" and c.Enabled ~= false then
+				c.Enabled = false
+				table.insert(self.hiddenStrokes, c)
+			end
+		end
 		local s = Instance.new("UIStroke")
 		s.Name = "GuidePulse"
 		s.Color = HubGuideUI.PULSE_COLOR

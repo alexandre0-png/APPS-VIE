@@ -822,13 +822,19 @@ if HubGuideUI then
 		end
 		return n
 	end
+	-- audit v106 : la tuile a deja son propre contour (UiKit) ; deux UIStroke sur un objet, un seul est dessine
+	local own = Inst.new("UIStroke")
+	own.Name = "TileStroke"
+	own.Parent = target
 	guide.pulseOn = nil
 	guide:_setPulse("Missions")
 	check("pulsation : un seul contour sur la cible", pulses() == 1)
+	check("pulsation : contour propre de la tuile coupe pendant la pulsation", own.Enabled == false)
 	guide:_setPulse("Missions")
 	check("pulsation : jamais deux contours empiles", pulses() == 1)
 	guide:Update({}, {}, false, false, true)
 	check("pulsation : bateau masque (panneau, course) -> contour retire", pulses() == 0)
+	check("pulsation retiree : contour propre de la tuile rendu", own.Enabled == true)
 	gui.Parent = nil
 end
 
