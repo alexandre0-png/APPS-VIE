@@ -10,6 +10,7 @@ local Tracks = { List = { PisteTest } }
 local MapLayout = require("../src/ReplicatedStorage/Config/MapLayout")
 local Missions = require("../src/ReplicatedStorage/Config/Missions")
 local Progression = require("../src/ReplicatedStorage/Config/Progression")
+local Items = require("../src/ReplicatedStorage/Config/Items")
 local Text = require("../src/ReplicatedStorage/Shared/UI/Text")
 
 Locale.merge(LocaleUI)
@@ -202,6 +203,23 @@ H.test("missions et rangs de l'économie : toutes les clés de titre traduites (
 	H.ok(n >= 20, "missions lues : " .. n)
 	for _, kind in { "daily", "weekly", "career", "sponsor" } do
 		entryOf("ui.missions." .. kind .. ".title")
+	end
+end)
+
+H.test("boutique, équipement, saison : clés de texte du catalogue présentes (6 langues)", function()
+	for _, slot in Items.SlotOrder do
+		entryOf("slot." .. slot)
+	end
+	for _, r in Items.Rarities do
+		entryOf("rarity." .. r)
+	end
+	for _, item in Items.List do
+		if item.nameKey then
+			entryOf(item.nameKey)
+		end
+	end
+	for _, key in { "shop.bought", "season.claimed", "season.s1.name", "shop.err.insufficient_funds", "shop.err.already_owned", "season.err.locked" } do
+		entryOf(key)
 	end
 end)
 

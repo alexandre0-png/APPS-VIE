@@ -21,6 +21,8 @@ local State = {
 	wallet = { coins = 0, tokens = 0, xp = 0 },
 	discovered = {}, -- { [zoneId] = true } ; autorité = serveur (snapshot.progression.discovered)
 	discipline = "ski", -- préférence locale (Équipement/Glisse la consomment via l'attribut Ski_Discipline)
+	inventory = {}, -- { [itemId] = true } ; serveur = autorité (InventoryChanged)
+	equipped = {}, -- { [clé d'emplacement] = itemId }
 	tutorialSaved = nil,
 	profileLoaded = false,
 }
@@ -95,6 +97,7 @@ function State.applySnapshot(snapshot: any, pickLanguage: (string?, string?) -> 
 				xp = tonumber(snapshot.wallet.xp) or 0,
 			}
 		end
+		State.setInventory(snapshot.inventory, snapshot.equipped, true)
 		local progression = snapshot.progression
 		if type(progression) == "table" then
 			if type(progression.discovered) == "table" then
@@ -112,6 +115,29 @@ function State.applySnapshot(snapshot: any, pickLanguage: (string?, string?) -> 
 	end
 	State.profileLoaded = true
 	State.changed:fire("profile")
+end
+
+-- Copie défensive de l'inventaire et de l'équipement reçus du serveur (formes inattendues ignorées).
+function State.setInventory(inventory: any, equipped: any, silent: boolean?)
+	local inv, eq = {}, {}
+	if type(inventory) == "table" then
+		for id, v in inventory do
+			if type(id) == "string" and v == true then
+				inv[id] = true
+			end
+		end
+	end
+	if type(equipped) == "table" then
+		for key, id in equipped do
+			if type(key) == "string" and type(id) == "string" then
+				eq[key] = id
+			end
+		end
+	end
+	State.inventory, State.equipped = inv, eq
+	if not silent then
+		State.changed:fire("inventory")
+	end
 end
 
 function State.setWallet(wallet: any)

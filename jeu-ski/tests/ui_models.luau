@@ -12,6 +12,11 @@ local Settings = require("../src/ReplicatedStorage/Shared/UI/Settings")
 local MapModel = require("../src/ReplicatedStorage/Shared/UI/MapModel")
 local Layout = require("../src/ReplicatedStorage/Shared/UI/Layout")
 local MissionsModel = require("../src/ReplicatedStorage/Shared/UI/MissionsModel")
+local ShopModel = require("../src/ReplicatedStorage/Shared/UI/ShopModel")
+local SeasonModel = require("../src/ReplicatedStorage/Shared/UI/SeasonModel")
+local ItemPricing = require("../src/ReplicatedStorage/Shared/ItemPricing")
+local Prices = require("../src/ReplicatedStorage/Config/Prices")
+local Items = require("../src/ReplicatedStorage/Config/Items")
 local Platform = require("../src/ReplicatedStorage/Shared/UI/Platform")
 
 ----------------------------------------------------------------------------------------------------
@@ -531,6 +536,108 @@ H.test("missions : validation de la vue serveur, tri, récompenses affichées, c
 	H.eq(MissionsModel.countdown(100, 500), "0h 00m")
 	H.eq(MissionsModel.countdown(nil, 0), nil)
 	H.eq(MissionsModel.normalize("rien").count, 0)
+end)
+
+H.test("boutique : catalogue réel, prix issus de Config, tri, objets possédés, aucune statistique de puissance", function()
+	local priceOf = function(item)
+		return ItemPricing.priceOf(Prices, item)
+	end
+	local entries = ShopModel.entries(Items, priceOf, { ski_allmountain = true })
+	H.ok(#entries > 20, "catalogue en pièces : " .. #entries)
+	local owned = 0
+	for i, e in entries do
+		H.ok(type(e.price) == "number" and e.price > 0 and e.price == math.floor(e.price), e.id)
+		H.eq(e.item.source, "shop")
+		if e.owned then
+			owned += 1
+			H.eq(e.id, "ski_allmountain")
+		end
+		if i > 1 and entries[i - 1].slot == e.slot then
+			H.ok(entries[i - 1].price <= e.price, "tri par prix dans " .. e.slot)
+		end
+	end
+	H.eq(owned, 1)
+	local slots = ShopModel.slotsWithEntries(Items, entries)
+	H.ok(#slots >= 5)
+	for _, e in ShopModel.filterBySlot(entries, "skis") do
+		H.eq(e.slot, "skis")
+	end
+	H.eq(#ShopModel.filterBySlot(entries, nil), #entries)
+	local t = function(key)
+		return key
+	end
+	H.eq(ShopModel.displayName({ slot = "skis", name = "Arc" }, t), "slot.skis Arc")
+	H.eq(ShopModel.displayName({ slot = "emote", name = "", nameKey = "emote.wave" }, t), "emote.wave")
+end)
+
+H.test("équipement : compatibilité par discipline, clés multiples (emotes), clé d'équipement, erreurs serveur", function()
+	local inv = { ski_starter = true, board_starter = true, helmet_starter = true, emote_wave = true, emote_cheer = true }
+	local eq = { skis = "ski_starter", emote1 = "emote_wave" }
+	local ski = ShopModel.equipment(Items, inv, eq, "ski")
+	local board = ShopModel.equipment(Items, inv, eq, "snowboard")
+	local function has(rows, slot)
+		for _, r in rows do
+			if r.slot == slot then
+				return r
+			end
+		end
+		return nil
+	end
+	H.ok(has(ski, "skis") and not has(ski, "snowboard"), "skis seulement en ski")
+	H.ok(has(board, "snowboard") and not has(board, "skis"), "snowboard seulement en snowboard")
+	H.ok(has(ski, "helmet") and has(board, "helmet"), "casque pour les deux")
+	local emotes = has(ski, "emote")
+	H.eq(ShopModel.isEquipped(emotes, "emote_wave"), "emote1")
+	H.eq(ShopModel.isEquipped(emotes, "emote_cheer"), nil)
+	H.eq(ShopModel.equipKey(emotes, "emote_cheer"), "emote2", "première clé libre")
+	H.eq(ShopModel.equipKey(emotes, "emote_wave"), "emote1", "déjà équipé : même clé")
+	H.eq(ShopModel.equipKey(has(ski, "skis"), "ski_starter"), "skis")
+	local known = function(key)
+		return key == "shop.err.insufficient_funds" or key == "season.err.locked"
+	end
+	H.eq(ShopModel.errorKey("insufficient_funds", known), "shop.err.insufficient_funds")
+	H.eq(ShopModel.errorKey("shop.err.insufficient_funds", known), "shop.err.insufficient_funds")
+	H.eq(ShopModel.errorKey("season.err.locked", known), "season.err.locked")
+	H.eq(ShopModel.errorKey("inconnu", known), "ui.common.error.body")
+	H.eq(ShopModel.errorKey(nil, known), "ui.common.error.body")
+	H.eq(ShopModel.errorKey({}, known), "ui.common.error.body")
+end)
+
+H.test("saison : validation de l'aperçu serveur, progression, récupération uniquement si atteint et possédé", function()
+	local preview = {
+		nameKey = "season.s1.name",
+		tiers = 30,
+		pointsPerTier = 100,
+		points = 250,
+		tier = 2,
+		premium = false,
+		endsAt = 0,
+		rows = {
+			{ tier = 3, free = { coins = 150 }, premium = { item = "x" }, reached = false },
+			{ tier = 1, free = { coins = 100 }, premium = { coins = 99 }, reached = true, freeClaimed = true },
+			{ tier = 2, free = { coins = 0 }, premium = { coins = 50 }, reached = true },
+			{ tier = 99, free = { coins = 1 }, reached = true },
+			"corrompu",
+		},
+	}
+	local s = SeasonModel.normalize(preview)
+	H.eq(#s.rows, 3, "palier hors plage et entrées corrompues rejetés")
+	H.eq(s.rows[1].tier, 1, "tri par palier")
+	H.eq(s.pointsToNext, 50)
+	H.eq(s.fraction, 0.5)
+	H.ok(not s.hasEnd, "pas de compte à rebours sans date de fin")
+	H.ok(not SeasonModel.canClaim(s, s.rows[1], "free"), "déjà récupéré")
+	H.ok(not SeasonModel.canClaim(s, s.rows[3], "free"), "palier non atteint")
+	H.ok(not SeasonModel.canClaim(s, s.rows[1], "premium"), "premium non possédé")
+	H.eq(s.rows[2].free, nil, "récompense nulle ignorée")
+	preview.premium = true
+	local p = SeasonModel.normalize(preview)
+	H.ok(SeasonModel.canClaim(p, p.rows[2], "premium"), "premium possédé et atteint")
+	H.ok(not SeasonModel.canClaim(p, p.rows[3], "premium"), "non atteint")
+	H.eq(SeasonModel.normalize("x"), nil)
+	H.eq(SeasonModel.normalize({ nameKey = "k" }), nil)
+	preview.points = 0 / 0
+	H.eq(SeasonModel.normalize(preview).points, 0)
 end)
 
 H.finish("ui_models")

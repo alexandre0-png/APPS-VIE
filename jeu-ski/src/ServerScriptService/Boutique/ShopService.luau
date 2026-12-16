@@ -4,7 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Items = require(ReplicatedStorage.Config.Items)
 local Prices = require(ReplicatedStorage.Config.Prices)
-local ItemPricing = require(script.Parent.ItemPricing)
+local ItemPricing = require(ReplicatedStorage.Shared.ItemPricing)
 local ShopConfig = require(ReplicatedStorage.Config.Shop)
 local ShopCore = require(script.Parent.ShopCore)
 

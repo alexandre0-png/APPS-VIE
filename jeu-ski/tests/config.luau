@@ -9,7 +9,7 @@ local Products = require("../src/ReplicatedStorage/Config/Products")
 local Events = require("../src/ReplicatedStorage/Config/Events")
 local Locale = require("../src/ReplicatedStorage/Config/Locale")
 local ReasonTable = require("../src/ServerScriptService/Economy/ReasonTable")
-local ItemPricing = require("../src/ServerScriptService/Boutique/ItemPricing")
+local ItemPricing = require("../src/ReplicatedStorage/Shared/ItemPricing")
 
 local currencies = {}
 for _, c in Economy.Currencies do
