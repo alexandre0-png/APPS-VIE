@@ -1238,7 +1238,7 @@ H.test("chaîne réelle : 80 courses gagnées dans la journée -> plafonds soupl
 	H.ok(store.p.wallet.coins >= daily.coins + 200, "premières fois versées en plus (hors compteur du jour)")
 end)
 
-H.test("RewardBridge transmet `night` : les missions de sponsor « course de nuit » ne progressent jamais", function()
+H.test("RewardBridge transmet `night` (les missions de sponsor « course de nuit » peuvent progresser)", function()
 	local nightTrack = { id = "nocturne_veillee", difficulty = "green", night = true, race = classicTrack.race }
 	local ctx = raceCtx({ key = "u42", status = "finished", time = 30, rawTime = 30, rank = 1 }, "classic", nightTrack)
 	H.eq(ctx.night, true, "ctx.night absent (RewardBridge.luau : raceContext ne copie pas track.night)")
