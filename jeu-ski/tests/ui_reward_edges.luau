@@ -15,7 +15,7 @@ H.test("reward : entrées hostiles ignorées, plafond d'affichage respecté", fu
 	H.eq(RewardModel.progression({ ranksReached = { { id = 3 } } }).rankId, nil)
 end)
 
-H.known("roblox-game-dev", "gain fractionnaire (0 < n < 1) ne doit pas produire un toast « +0 »", function()
+H.test("gain fractionnaire (0 < n < 1) ne doit pas produire un toast « +0 »", function()
 	H.eq(RewardModel.gains({ coins = 0.4 }, "race").coins, nil)
 end)
 
