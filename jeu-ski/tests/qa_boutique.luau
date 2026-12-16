@@ -465,7 +465,7 @@ local function yieldingCore(opts)
 	end
 end
 
-H.known("qa-boutique", "pending : vérification lancée AVANT l'achat, cache VIDE : la réponse périmée « non » écrase le drapeau (régression du correctif « relire le cache »)", function()
+H.test("pending : vérification lancée AVANT l'achat, cache VIDE : la réponse périmée « non » écrase le drapeau (régression du correctif « relire le cache »)", function()
 	-- GamePassCore.luau:55-58 : current[key] = { owned = false } remplace { owned = true, pending = true } créé par onPurchased.
 	local core, _, start = yieldingCore()
 	local v = start(1, "b") -- API suspendue
@@ -476,7 +476,7 @@ H.known("qa-boutique", "pending : vérification lancée AVANT l'achat, cache VID
 	H.eq(core.cache[1].b.pending, true, "drapeau conservé")
 end)
 
-H.known("qa-boutique", "pending : réponse périmée « non » d'une vérification antérieure écrase l'achat annoncé (cache déjà alimenté)", function()
+H.test("pending : réponse périmée « non » d'une vérification antérieure écrase l'achat annoncé (cache déjà alimenté)", function()
 	-- GamePassCore.luau:54-57 : perUser est la table partagée ; une vérification partie avant onPurchased écrit
 	-- { owned = false } par-dessus { owned = true, pending = true } -> pass non reconnu 60 s (pas de re-vérification forcée avant 10 s).
 	local core, _, start = yieldingCore()
@@ -488,7 +488,7 @@ H.known("qa-boutique", "pending : réponse périmée « non » d'une vérificati
 	H.eq(core.cache[1].b.owned, true, "l'achat annoncé doit survivre à une réponse antérieure à l'achat")
 end)
 
-H.known("qa-boutique", "GamePassCore : un positif confirmé est définitif, même si une 2e vérification concurrente répond « non » ensuite", function()
+H.test("GamePassCore : un positif confirmé est définitif, même si une 2e vérification concurrente répond « non » ensuite", function()
 	-- GamePassCore.luau:56 écrit sans comparer à l'entrée courante ; l'en-tête promet « possession définitive pour la session ».
 	local core, _, start = yieldingCore()
 	local v1 = start(1, "a")
@@ -498,7 +498,7 @@ H.known("qa-boutique", "GamePassCore : un positif confirmé est définitif, mêm
 	H.eq(core:owns(1, "a"), true, "positif écrasé par une réponse tardive")
 end)
 
-H.known("qa-boutique", "pending : N vérifications concurrentes = 1 seul appel API (quota)", function()
+H.test("pending : N vérifications concurrentes = 1 seul appel API (quota)", function()
 	-- GamePassCore.luau:43 : une entrée pending contourne tout TTL ; chaque multiplier()/owns() simultané rappelle l'API.
 	local core, _, start, calls = yieldingCore()
 	core:onPurchased(1, 2)
@@ -508,7 +508,7 @@ H.known("qa-boutique", "pending : N vérifications concurrentes = 1 seul appel A
 	H.eq(calls(), 1, "appels API simultanés")
 end)
 
-H.known("qa-boutique", "pending + API en erreur : pas de re-blocage de 7 s à chaque appel (failTtl ignoré)", function()
+H.test("pending + API en erreur : pas de re-blocage de 7 s à chaque appel (failTtl ignoré)", function()
 	-- GamePassCore.luau:47 ne protège que `unknown` ; une entrée pending en erreur retente 4 fois (1+2+4 s d'attente)
 	-- à CHAQUE appel -> multiplier() sur le chemin de récompense et prompt() (force) bloquent 7 s à chaque fois.
 	local core, clock = yieldingCore({ fail = true })
@@ -567,7 +567,7 @@ H.test("confirm : API muette -> false, possession annoncée gardée pending (mul
 	H.eq(core.cache[1].b.owned, true)
 end)
 
-H.known("qa-boutique", "confirm : propagation > 40 s -> objets du passe jamais accordés avant reconnexion", function()
+H.test("confirm : propagation > 40 s -> objets du passe jamais accordés avant reconnexion", function()
 	-- GamePassService.luau:92-96 : syncItems n'est appelé que si confirm() réussit dans les 70 s (0/10/20/40 + attentes) ;
 	-- au-delà, le multiplicateur finit par marcher (TTL négatif 60 s) mais syncItems ne rejoue qu'au Loaded suivant.
 	local core = confirmCore(75)

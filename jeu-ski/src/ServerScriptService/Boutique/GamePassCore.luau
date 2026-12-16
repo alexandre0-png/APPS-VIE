@@ -13,6 +13,7 @@ function GamePassCore.new(deps)
 		deps = deps,
 		cache = {}, -- [userId] = { [key] = { owned = bool, at = t } }
 		seq = 0, -- ordre des vérifications et des achats annoncés (réponses périmées)
+		flying = {}, -- [userId:clé] = true pendant un appel API
 		gone = {}, -- [userId] = true : joueur parti, ne plus écrire dans le cache (appels asynchrones en vol)
 	}, GamePassCore)
 end
@@ -27,6 +28,17 @@ function GamePassCore:join(userId: number)
 	self.gone[userId] = nil
 end
 
+local function cachedAnswer(entry): boolean?
+	if entry == nil then
+		return nil
+	elseif entry.owned then
+		return true
+	elseif entry.unknown then
+		return nil
+	end
+	return false
+end
+
 -- Retour : true | false | nil (inconnu : erreur API).
 function GamePassCore:owns(userId: number, key: string, force: boolean?): boolean?
 	local d = self.deps
@@ -34,51 +46,82 @@ function GamePassCore:owns(userId: number, key: string, force: boolean?): boolea
 	if not pass or pass.id == 0 then
 		return false -- non créé : personne ne le possède
 	end
-	local perUser = self.cache[userId] or {}
-	local entry = perUser[key]
+	local entry = self.cache[userId] and self.cache[userId][key]
 	if entry and entry.owned and not entry.pending then
-		return true
+		return true -- une possession confirmée est définitive pour la session
 	end
 	-- `force` ne contourne pas un résultat négatif de moins de forceMinAge secondes (quota d'API).
 	local ttl = if force then (d.forceMinAge or 10) else (d.negativeTtl or 60)
 	if entry and not entry.unknown and not entry.pending and d.now() - entry.at < ttl then
 		return false
 	end
-	-- Erreur API récente : ne pas rebloquer chaque appelant pendant failTtl secondes (réponse « inconnu » immédiate).
-	if entry and entry.unknown and d.now() - entry.at < (d.failTtl or 15) then
+	-- Erreur API récente : réponse immédiate pendant failTtl secondes au lieu de rebloquer chaque appelant (7 s d'attente).
+	local failTtl = d.failTtl or 15
+	if entry and entry.unknown and d.now() - entry.at < failTtl then
 		return nil
 	end
+	if entry and entry.pending and entry.failAt and d.now() - entry.failAt < failTtl then
+		return true -- achat annoncé, API muette depuis peu : possession annoncée conservée sans nouvel appel
+	end
+	-- Un seul appel API en vol par joueur et par passe : les autres attendent son résultat (quota d'API).
+	local flightKey = userId .. ":" .. key
+	if self.flying[flightKey] then
+		local waited = 0
+		while self.flying[flightKey] and waited < 12 do
+			d.wait(0.25)
+			waited += 0.25
+		end
+		return cachedAnswer(self.cache[userId] and self.cache[userId][key])
+	end
+	self.flying[flightKey] = true
 	self.seq += 1
 	local ticket = self.seq
 	local delay = 1
+	local result
+	local succeeded = false
 	for attempt = 1, 4 do
-		local ok, result = pcall(d.ownsAsync, userId, pass.id)
+		local ok, value = pcall(d.ownsAsync, userId, pass.id)
 		if ok then
-			if not self.gone[userId] then
-				-- relire le cache APRÈS l'appel asynchrone (onPurchased a pu créer une autre table entre-temps)
-				local current = self.cache[userId] or {}
-				self.cache[userId] = current
-				local latest = current[key]
-				if result ~= true and latest and latest.pending and latest.seq > ticket then
-					return true -- réponse « non » calculée AVANT l'achat annoncé : ne pas écraser, confirm() revérifiera
-				end
-				current[key] = { owned = result == true, at = d.now() }
-			end
-			return result == true
+			succeeded = true
+			result = value == true
+			break
 		end
 		if d.log then
-			d.log("warn", "UserOwnsGamePassAsync " .. key .. " essai " .. attempt .. " : " .. tostring(result))
+			d.log("warn", "UserOwnsGamePassAsync " .. key .. " essai " .. attempt .. " : " .. tostring(value))
 		end
 		if attempt < 4 then
 			d.wait(delay)
 			delay *= 2
 		end
 	end
-	if entry and entry.owned and entry.pending then
+	self.flying[flightKey] = nil
+	-- Écritures APRÈS l'appel asynchrone : relire le cache (onPurchased / forget ont pu passer entre-temps).
+	local gone = self.gone[userId]
+	local current = self.cache[userId]
+	local latest = current and current[key]
+	if succeeded then
+		if gone then
+			return result
+		end
+		if not result then
+			if latest and latest.owned and not latest.pending then
+				return true -- positif confirmé par une autre vérification : jamais écrasé
+			end
+			if latest and latest.pending and latest.seq > ticket then
+				return true -- « non » calculé AVANT l'achat annoncé : ne pas écraser, confirm() revérifiera
+			end
+		end
+		current = self.cache[userId] or {}
+		self.cache[userId] = current
+		current[key] = { owned = result, at = d.now() }
+		return result
+	end
+	if latest and latest.owned and latest.pending then
+		latest.failAt = d.now()
 		return true -- achat annoncé par le serveur Roblox, vérification impossible pour l'instant : on la retentera
 	end
-	if not self.gone[userId] then
-		local current = self.cache[userId] or {}
+	if not gone then
+		current = self.cache[userId] or {}
 		self.cache[userId] = current
 		current[key] = { owned = false, unknown = true, at = d.now() }
 	end
@@ -103,12 +146,12 @@ function GamePassCore:onPurchased(userId: number, passId: number)
 	return nil
 end
 
--- Après un achat annoncé : revérifie auprès de l'API aux instants 0, 10, 20 et 40 s (la propagation Roblox peut retarder
+-- Après un achat annoncé : revérifie auprès de l'API aux instants 0, 10, 20, 40, 60 et 90 s (la propagation Roblox peut retarder
 -- UserOwnsGamePassAsync). Retour : true dès que la possession est CONFIRMÉE par l'API ; false sinon (refus, remboursement,
 -- joueur parti, API muette pendant toute la durée).
 function GamePassCore:confirm(userId: number, key: string): boolean
 	local d = self.deps
-	for _, delay in { 0, 10, 20, 40 } do
+	for _, delay in { 0, 10, 20, 40, 60, 90 } do
 		if delay > 0 then
 			d.wait(delay)
 		end

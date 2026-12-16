@@ -1,6 +1,6 @@
-# Produits Robux — proposition (session Boutique)
+# Produits Robux (session Boutique)
 
-**Statut : PROPOSITION. Rien n'est créé sur Roblox, rien n'est en vente** (`id = 0`, `onSale = false` dans `Config/Products`). Les ids sont à saisir après création par l'utilisateur.
+**Statut (2026-12-16) : les 5 produits sont EN VENTE** sur l'ordre explicite de l'utilisateur (« publie en live »), avec les ids réels de `Config/Products` (`onSale = true` ; le repasser à `false` coupe l'achat côté serveur). Le tableau ci-dessous décrit leur contenu ; l'expérience reste privée tant que sa visibilité n'est pas changée.
 
 Principes : aucun pay-to-win (aucun produit ne touche vitesse, puissance ni résultat de course), aucun hasard payant, aucun prix barré ni fausse rareté, aucun palier de saison achetable. Les objets vendus sont cosmétiques (`Config/Items`, la rareté est visuelle).
 
