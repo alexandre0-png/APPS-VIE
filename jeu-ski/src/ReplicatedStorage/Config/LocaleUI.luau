@@ -526,6 +526,15 @@ k(
 	"Sei già in una gara."
 )
 k("race.error.unknown_track", "Piste inconnue.", "Unknown track.", "Pista desconocida.", "Unbekannte Piste.", "Pista desconhecida.", "Pista sconosciuta.")
+k(
+	"race.error.track_locked",
+	"Piste verrouillée : niveau ou licence requis.",
+	"Track locked: level or licence required.",
+	"Pista bloqueada: nivel o licencia requeridos.",
+	"Piste gesperrt: Stufe oder Lizenz erforderlich.",
+	"Pista bloqueada: nível ou licença necessários.",
+	"Pista bloccata: livello o licenza richiesti."
+)
 k("race.error.bad_mode", "Mode de course invalide.", "Invalid race mode.", "Modo de carrera no válido.", "Ungültiger Rennmodus.", "Modo de corrida inválido.", "Modalità di gara non valida.")
 k(
 	"race.error.mode_unavailable",
