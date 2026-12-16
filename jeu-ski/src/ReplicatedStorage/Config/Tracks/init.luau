@@ -15,6 +15,7 @@ local defs: { any } = {
 	require(script.BleueCime),
 	require(script.BleueCombe),
 	require(script.BleueVallee),
+	require(script.SnowparkLePark),
 }
 
 local Tracks: any = {}

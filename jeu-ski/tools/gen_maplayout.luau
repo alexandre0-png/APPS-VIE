@@ -30,7 +30,7 @@ end
 grow(Village.center.x - Village.halfSize.x, Village.center.z - Village.halfSize.z, 0)
 grow(Village.center.x + Village.halfSize.x, Village.center.z + Village.halfSize.z, 0)
 for _, a in ipairs(World.plains) do
-	if a.id == Arenas[1].plain or string.sub(a.id, 1, 8) == "melezes_" then
+	if a.id == Arenas[1].plain or string.sub(a.id, 1, 8) == "melezes_" or string.sub(a.id, 1, 5) == "park_" then
 		grow(a.cx - a.halfX, a.cz - a.halfZ, 0)
 		grow(a.cx + a.halfX, a.cz + a.halfZ, 0)
 	end
@@ -166,6 +166,23 @@ do
 			nz(mz0),
 			Layout.round((mx1 - mx0) / (W.maxX - W.minX)),
 			Layout.round((mz1 - mz0) / (W.maxZ - W.minZ))
+		)
+	)
+end
+do
+	-- Zone Park : plateaux park_* et piste du snowpark.
+	local qx0, qx1, qz0, qz1 = math.huge, -math.huge, math.huge, -math.huge
+	for _, pl in ipairs(World.plains) do
+		if string.sub(pl.id, 1, 5) == "park_" then
+			qx0, qx1, qz0, qz1 = math.min(qx0, pl.cx - pl.halfX), math.max(qx1, pl.cx + pl.halfX), math.min(qz0, pl.cz - pl.halfZ), math.max(qz1, pl.cz + pl.halfZ)
+		end
+	end
+	add(
+		('\t{ id = "park", nameKey = "map.zone.park.name", rect = { x = %.4f, y = %.4f, w = %.4f, h = %.4f } },'):format(
+			nx(qx0),
+			nz(qz0),
+			Layout.round((qx1 - qx0) / (W.maxX - W.minX)),
+			Layout.round((qz1 - qz0) / (W.maxZ - W.minZ))
 		)
 	)
 end

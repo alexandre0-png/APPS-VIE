@@ -151,6 +151,17 @@ MapLayout.TrackPaths = {
 		{ 0.6131, 0.8110 },
 		{ 0.6096, 0.8155 },
 	},
+	snowpark_lepark = {
+		{ 0.2260, 0.2262 },
+		{ 0.2293, 0.2466 },
+		{ 0.2329, 0.2670 },
+		{ 0.2321, 0.2874 },
+		{ 0.2278, 0.3077 },
+		{ 0.2254, 0.3281 },
+		{ 0.2281, 0.3486 },
+		{ 0.2316, 0.3689 },
+		{ 0.2329, 0.3780 },
+	},
 }
 
 MapLayout.Lifts = {
@@ -158,6 +169,7 @@ MapLayout.Lifts = {
 	{ id = "tapis_petitpas", type = "carpet", nameKey = "lift.tapis_petitpas.name", from = { 0.1199, 0.9271 }, to = { 0.1199, 0.8512 } },
 	{ id = "telecabine_village", type = "gondola", nameKey = "lift.telecabine_village.name", from = { 0.4726, 0.8393 }, to = { 0.4726, 0.3631 } },
 	{ id = "telesiege_melezes", type = "chairlift", nameKey = "lift.telesiege_melezes.name", from = { 0.7603, 0.3705 }, to = { 0.9384, 0.0327 } },
+	{ id = "telesiege_park", type = "chairlift", nameKey = "lift.telesiege_park.name", from = { 0.3014, 0.3914 }, to = { 0.2740, 0.2188 } },
 	{ id = "teleski_ecureuils", type = "tbar", nameKey = "lift.teleski_ecureuils.name", from = { 0.3014, 0.7932 }, to = { 0.2740, 0.5655 } },
 }
 
@@ -170,6 +182,7 @@ MapLayout.Zones = {
 	{ id = "village", nameKey = "map.zone.village.name", rect = { x = 0.3356, y = 0.8095, w = 0.3425, h = 0.1190 } },
 	{ id = "prairie", nameKey = "map.zone.prairie.name", rect = { x = 0.0171, y = 0.0149, w = 0.9760, h = 0.9762 } },
 	{ id = "melezes", nameKey = "map.zone.melezes.name", rect = { x = 0.4178, y = 0.0089, w = 0.5616, h = 0.3854 } },
+	{ id = "park", nameKey = "map.zone.park.name", rect = { x = 0.1712, y = 0.2009, w = 0.2055, h = 0.2039 } },
 	{ id = "arene", nameKey = "map.zone.arene.name", rect = { x = 0.8425, y = 0.8423, w = 0.1507, h = 0.0536 } },
 }
 

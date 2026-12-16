@@ -304,16 +304,46 @@ function TrackKit.heightAt(prep: Prepared, x: number, z: number): (number, strin
 	return h, mat
 end
 
-local DIFFICULTIES = { green = true, blue = true, red = true, black = true, freeride = true }
+local DIFFICULTIES = { green = true, blue = true, red = true, black = true, freeride = true, snowpark = true }
 -- Pente maximale (dénivelé/distance sur 12 studs) tolérée sur la descente chronométrée, par difficulté.
-TrackKit.MAX_SLOPE = { green = 0.16, blue = 0.24, red = 0.32, black = 0.5, freeride = 0.6 }
+TrackKit.MAX_SLOPE = { green = 0.16, blue = 0.24, red = 0.32, black = 0.5, freeride = 0.6, snowpark = 0.24 }
 
 -- Licence de Config/Progression.Licenses requise pour une piste : nocturne → "night", sinon la couleur de difficulté.
 function TrackKit.requiredLicense(track: any): string
 	if track.night then
 		return "night"
 	end
+	if track.difficulty == "snowpark" then
+		return "park" -- Config/Progression.TrackLicense.snowpark
+	end
 	return track.difficulty
+end
+
+-- Snowpark : zone de freestyle (boîte AABB couvrant la piste de s = -30 à longueur + 10, de -4 sous la piste à +38 au-dessus pour les
+-- sauts) et points d'apparition de concours (8, sur la ligne de départ, +3 studs). Les parts `FreestyleZone` sont des boîtes alignées.
+function TrackKit.park(prep: Prepared): any
+	local t = prep.track
+	local b = t.bounds
+	local minX, maxX, minZ, maxZ, minY, maxY = math.huge, -math.huge, math.huge, -math.huge, math.huge, -math.huge
+	local s = -30.0
+	while s <= prep.length + 10 do
+		for _, lat in ipairs({ -b.pisteHalfWidth, 0, b.pisteHalfWidth }) do
+			local w = TrackKit.worldPoint(prep, s, lat)
+			minX, maxX, minZ, maxZ = math.min(minX, w.x), math.max(maxX, w.x), math.min(minZ, w.z), math.max(maxZ, w.z)
+			minY, maxY = math.min(minY, w.y), math.max(maxY, w.y)
+		end
+		s += 6
+	end
+	local spawns = {}
+	for _, lat in ipairs({ -21, -15, -9, -3, 3, 9, 15, 21 }) do
+		local w = TrackKit.worldPoint(prep, -18, lat)
+		table.insert(spawns, { X = w.x, Y = w.y + 3, Z = w.z })
+	end
+	return {
+		id = t.park.zoneId,
+		box = { cx = (minX + maxX) / 2, cy = (minY - 4 + maxY + 38) / 2, cz = (minZ + maxZ) / 2, sx = maxX - minX + 4, sy = maxY - minY + 42, sz = maxZ - minZ + 4 },
+		spawns = spawns,
+	}
 end
 
 -- Section `race` attendue par Compétitions (Config/Tracks.List[i].race), dérivée de la géométrie (une seule source de vérité).
@@ -505,6 +535,18 @@ function TrackKit.validate(track: any): { string }
 			if z.s0 < o[2] and z.s1 > o[1] then
 				err(z.id .. " chevauche une feature")
 			end
+		end
+	end
+	-- snowpark : difficulté « snowpark » ssi champ park (zone de freestyle) ; au moins 3 sauts/bosses pour un parc
+	if (track.difficulty == "snowpark") ~= (track.park ~= nil) then
+		err("difficulty = snowpark et champ park vont ensemble")
+	end
+	if track.park then
+		if type(track.park.zoneId) ~= "string" or not string.match(track.park.zoneId, "^[%w_]+$") then
+			err("park.zoneId requis (identifiant sans espace : nom de la part FreestyleZone)")
+		end
+		if #track.features < 3 then
+			err("un snowpark a au moins 3 reliefs (sauts/bosses)")
 		end
 	end
 	-- portes de slalom (optionnelles)
