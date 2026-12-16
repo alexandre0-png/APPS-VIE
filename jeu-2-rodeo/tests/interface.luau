@@ -85,23 +85,23 @@ for _, path in ipairs({
 					local model, parts = fakeModel(entry.pieces)
 					local n, mode = VariantPalette.recolor(model, species, v, fromRGB)
 					check(
-						string.format("%s %s : au moins une piece recoloree (%d, %s)", species, v.Key, n, mode),
+						string.format("%s %s : au moins une piece recoloree (%d, %s)", species, v.Key, n, mode),
 						n >= 1
 					)
 					if VariantPalette.get(species, v.Key) and next(VariantPalette.get(species, v.Key)) then
-						check(species .. " " .. v.Key .. " : palette V5 par piece utilisee", mode == "palette")
+						check(species .. " " .. v.Key .. " : palette V5 par piece utilisee", mode == "palette")
 					end
 					-- repli : noms sans suffixe (import qui perd « __RRGGBB ») -> reconnu par la couleur
 					local stripped = fakeModel(entry.pieces, true)
 					local n2 = VariantPalette.recolor(stripped, species, v, fromRGB)
-					check(species .. " " .. v.Key .. " : noms sans suffixe -> encore recolore (" .. n2 .. ")", n2 >= 1)
+					check(species .. " " .. v.Key .. " : noms sans suffixe -> encore recolore (" .. n2 .. ")", n2 >= 1)
 					local _ = parts
 				end
 			end
 			-- variante de base : rien ne change
 			local model = fakeModel(entry.pieces)
 			local n0 = VariantPalette.recolor(model, species, Variants.List[species][1], fromRGB)
-			check(species .. " Base : aucune piece changee", n0 == 0)
+			check(species .. " Base : aucune piece changee", n0 == 0)
 		end
 	end
 end
@@ -159,7 +159,7 @@ do
 	for _, e in ipairs(entries) do
 		if not e.Captured then
 			unknown += 1
-			check(e.Id .. " : non decouverte = « ? »", e.Name == "?" or e.State == "seen")
+			check(e.Id .. " : non decouverte = « ? »", e.Name == "?" or e.State == "seen")
 		end
 	end
 	check("album : especes non decouvertes en silhouette", unknown >= 30)
@@ -247,11 +247,11 @@ do
 	)
 	for _, name in ipairs({ "MissionsUI", "HubPanel", "CrateUI", "AlbumUI", "MapUI", "ZooUI" }) do
 		local s = src(name)
-		check(name .. " : croix de fermeture (closeImage ou croix dessinee)", s:find("closeImage", 1, true) ~= nil)
+		check(name .. " : croix de fermeture (closeImage ou croix dessinee)", s:find("closeImage", 1, true) ~= nil)
 	end
 	for _, name in ipairs({ "MissionsUI", "HubPanel", "CrateUI" }) do
 		check(
-			name .. " : contenu empile au-dessus du panneau (ZStack)",
+			name .. " : contenu empile au-dessus du panneau (ZStack)",
 			src(name):find("ZStack.watch(", 1, true) ~= nil
 		)
 	end
@@ -288,14 +288,14 @@ do
 			local tag = w .. "x" .. h .. (touch and " tactile" or "")
 			local H = HudLayout.hub(w, h, { top = 58, bottom = touch and 20 or 0 }, { touch = touch })
 			local compact = math.min(w, h) <= HudLayout.CompactSide
-			check(tag .. " : mode compact = telephone", H.Compact == compact)
+			check(tag .. " : mode compact = telephone", H.Compact == compact)
 			if compact then
-				check(tag .. " : tuiles compactes 44..54 px", H.IconSize >= 44 and H.IconSize <= 54)
-				check(tag .. " : pas de logo sur telephone", H.Logo == nil)
+				check(tag .. " : tuiles compactes 44..54 px", H.IconSize >= 44 and H.IconSize <= 54)
+				check(tag .. " : pas de logo sur telephone", H.Logo == nil)
 			end
-			check(tag .. " : bouton « ? Aide » >= 44 px de haut, large", H.Help.h >= 44 and H.Help.w >= 88)
+			check(tag .. " : bouton « ? Aide » >= 44 px de haut, large", H.Help.h >= 44 and H.Help.w >= 88)
 			local T = H.Tracker
-			check(tag .. " : tracker dans l'ecran", T and T.x >= 0 and T.right <= w and T.y >= 0 and T.bottom <= h)
+			check(tag .. " : tracker dans l’ecran", T and T.x >= 0 and T.right <= w and T.y >= 0 and T.bottom <= h)
 			local others = {
 				Play = H.Play,
 				MountPicker = H.MountPicker,
@@ -317,8 +317,8 @@ do
 					clash = k
 				end
 			end
-			check(tag .. " : tracker sans chevauchement (" .. tostring(clash) .. ")", clash == nil)
-			check(tag .. " : texte du tracker >= 16 px", H.TrackerTextSize >= 16)
+			check(tag .. " : tracker sans chevauchement (" .. tostring(clash) .. ")", clash == nil)
+			check(tag .. " : texte du tracker >= 16 px", H.TrackerTextSize >= 16)
 			-- cartes du guide : jamais sur le bouton explique, boutons >= 44 px
 			for _, card in ipairs(HubGuide.CARDS) do
 				-- Retention : la carte « Coffre gratuit » vise le bouton coffre de la barre du haut (H.Chest)
@@ -326,7 +326,7 @@ do
 					or card.Target == "Coins" and H.CoinsPlus
 					or card.Target == "Chest" and H.Chest
 					or H.Buttons[card.Target]
-				check(tag .. " " .. card.Id .. " : cible connue", target ~= nil)
+				check(tag .. " " .. card.Id .. " : cible connue", target ~= nil)
 				local L = HubGuide.cardRect(w, h, 58, target)
 				-- audit v106 (echec isole 1/17 « 640x360 Shop » signale par IMPL-BOUTONS, jamais reproduit : 40 relances et
 				-- 4 commits anciens verts ; HudLayout.hub et HubGuide.cardRect sont purs, sans hasard, horloge ni pairs) :
@@ -335,12 +335,12 @@ do
 				local function r2s(r)
 					return r and string.format("%d,%d %dx%d", r.x, r.y, r.w, r.h) or "nil"
 				end
-				check(tag .. " " .. card.Id .. " : carte calculee de facon deterministe", r2s(L.Card) == r2s(L2.Card))
+				check(tag .. " " .. card.Id .. " : carte calculee de facon deterministe", r2s(L.Card) == r2s(L2.Card))
 				check(
 					tag
 						.. " "
 						.. card.Id
-						.. " : carte hors de la cible (carte "
+						.. " : carte hors de la cible (carte "
 						.. r2s(L.Card)
 						.. ", cible "
 						.. r2s(target)
@@ -348,11 +348,11 @@ do
 					target == nil or not HudLayout.overlaps(L.Card, target)
 				)
 				check(
-					tag .. " " .. card.Id .. " : boutons >= 44 px",
+					tag .. " " .. card.Id .. " : boutons >= 44 px",
 					L.Next.h >= 44 and L.Skip.h >= 44 and L.Next.w >= 44
 				)
 				check(
-					tag .. " " .. card.Id .. " : carte dans l'ecran",
+					tag .. " " .. card.Id .. " : carte dans l’ecran",
 					L.Card.x >= 0 and L.Card.right <= w and L.Card.bottom <= h
 				)
 			end
@@ -372,7 +372,7 @@ do
 					bad = k
 				end
 			end
-			check(tag .. " : tracker de course sans chevauchement (" .. tostring(bad) .. ")", bad == nil)
+			check(tag .. " : tracker de course sans chevauchement (" .. tostring(bad) .. ")", bad == nil)
 		end
 	end
 	-- Calendrier de retour (Jeu-2-Rodeo-IMPL-CALENDRIER.md) : une 8e carte « Calendrier » (avant Pieces). Retention
@@ -388,7 +388,7 @@ do
 			and HubGuide.CARDS[9].Id == "Coins"
 	)
 	for _, c in ipairs(HubGuide.CARDS) do
-		check("carte " .. c.Id .. " : texte court", #c.Text <= HubGuide.MAX_TEXT)
+		check("carte " .. c.Id .. " : texte court", #c.Text <= HubGuide.MAX_TEXT)
 	end
 	local st = { Index = 1, Done = false }
 	for _ = 1, 8 do
@@ -396,7 +396,7 @@ do
 	end
 	check(
 		"accueil : 9e carte = « Compris ! »",
-		st.Index == 9 and not st.Done and HubGuide.nextLabel(9) == "Compris !" and HubGuide.nextLabel(8) == "Suivant"
+		st.Index == 9 and not st.Done and HubGuide.nextLabel(9) == "Compris !" and HubGuide.nextLabel(8) == "Suivant"
 	)
 	check("accueil : fin apres la derniere", HubGuide.step(st, "next").Done)
 	check("accueil : Passer termine tout de suite", HubGuide.step({ Index = 2 }, "skip").Done)
@@ -417,7 +417,7 @@ do
 	local t = HubGuide.tracker(p, MenuModel.hubBadges(p))
 	check(
 		"tracker : « Objectif : Capture 1 animal 0/1 ! » sur JOUER",
-		t.Text == "Objectif : Capture 1 animal 0/1 !" and t.Target == "Play"
+		t.Text == "Objectif : Capture 1 animal 0/1 !" and t.Target == "Play"
 	)
 	check("tracker : recette du zoo d'abord", HubGuide.tracker(p, { Zoo = true }).Target == "Zoo")
 	check("tracker : mission a reclamer", HubGuide.tracker(p, { Missions = true }).Target == "Missions")
@@ -425,7 +425,7 @@ do
 	check("tracker : texte court", #t.Text <= 60)
 	check(
 		"objectif court : distance",
-		HubGuide.shortObjective({ Kind = "RunDistance", Min = 1500, Have = 0 }) == "Cours 1\u{00A0}500 m"
+		HubGuide.shortObjective({ Kind = "RunDistance", Min = 1500, Have = 0 }) == "Cours 1\u{00A0}500 m"
 	)
 	-- premiere variante
 	local v = HubGuide.newVariant({ "Buffalo_Base" }, { "Buffalo_Base", "Buffalo_Dore" }, Variants.ById)

@@ -23,15 +23,15 @@ PauseRules.ClearSide = 6 -- studs : demi-largeur du couloir examine
 -- Raisons de refus (cle courte envoyee au client, texte dans Reasons).
 PauseRules.Reasons = {
 	inactive = "Pas de course en cours.",
-	tutorial = "Pas de pause pendant l'entraînement.",
-	revive = "Pas de pause pendant « Continuer ? ».",
+	tutorial = "Pas de pause pendant l’entraînement.",
+	revive = "Pas de pause pendant « Continuer ? ».",
 	paused = "Déjà en pause.",
-	air = "Pas de pause en l'air.",
-	landing = "Pas de pause à l'atterrissage.",
+	air = "Pas de pause en l’air.",
+	landing = "Pas de pause à l’atterrissage.",
 	protect = "Pas de pause pendant la protection.",
 	anger = "Pas de pause pendant la colère.",
 	boss = "Pas de pause contre le boss.",
-	danger = "Obstacle trop proche !",
+	danger = "Obstacle trop proche !",
 	limit = "Plus de pause pour cette course.",
 	wait = "Pause bientôt disponible.",
 }

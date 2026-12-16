@@ -3,7 +3,7 @@
 -- { ProductId, Price, CoinCost, CoinAvailable, Seconds, Max, Left }. Le serveur controle et debite seul.
 local ReviveView = {}
 
-ReviveView.Title = "Continuer ?"
+ReviveView.Title = "Continuer ?"
 ReviveView.Rewind = 40 -- metres de retour en arriere affiches (= Revive.BACK, regle R30 ; informatif)
 
 local function num(v: any, fallback: number): number
@@ -33,8 +33,8 @@ function ReviveView.model(info: any, left: number)
 		Sub = string.format("Reprise %d\u{00A0}m en arrière (%d/%d)", ReviveView.Rewind, used, max),
 		Buy = {
 			Visible = info.ProductId ~= nil,
-			Caption = "REVIVE",
-			Text = price > 0 and string.format("%d\u{00A0}R$", math.floor(price)) or "REVIVE",
+			Caption = "REPRENDRE",
+			Text = price > 0 and string.format("%d\u{00A0}R$", math.floor(price)) or "REPRENDRE",
 		},
 		Coins = {
 			Visible = type(cost) == "number",

@@ -20,7 +20,7 @@ Guide.COUNT = 3
 Guide.FINISHED = 14 -- valeur de Step quand le tutoriel est termine (egale a Profile.TUTORIAL_DONE)
 Guide.MAX_FLAGS = 8
 Guide.MINI_FLAG = "Mini" -- profil cree pour le tutoriel minimal (voir MIGRATION ci-dessus)
-Guide.BRAVO = "Bravo !" -- message de fin (affiche par le client au retour au hub)
+Guide.BRAVO = "Bravo !" -- message de fin (affiche par le client au retour au hub)
 Guide.MAX_WORDS = 8 -- une bulle ne depasse jamais ce nombre de mots
 -- Animal a lasser du tutoriel (retour v95, R3) : TOUJOURS le Buffle, monture de depart deja possedee. Le tutoriel apprend le
 -- geste de capture sans jamais debloquer une autre espece (l'Autruche etait offerte sans capture reelle en course : un
@@ -33,13 +33,13 @@ Guide.LESSON_FALLBACK = "Buffalo"
 -- les deux autres causes de mort (refonte A) : percuter un rocher ou un animal. La colere ne tue jamais : jamais citee.
 -- Lu par Controls.HELP. kind = "Pc" | "Touch" | "Pad".
 Guide.HELP = {
-	Pc = "Espace : sauter. Retombe sur un animal, sinon tu perds.\nA / D : évite rochers, animaux · Espace en l'air : plonger",
-	Touch = "Glisse en haut : sauter. Retombe sur un animal, sinon perdu.\nGlisse : évite rochers, animaux · Touche en l'air : plonger",
-	Pad = "A : sauter. Retombe sur un animal, sinon tu perds.\nStick : évite rochers, animaux · X en l'air : plonger",
+	Pc = "Espace : sauter. Retombe sur un animal, sinon tu perds.\nA / D : évite rochers et animaux · Espace en l’air : plonger",
+	Touch = "Glisse en haut : sauter. Retombe sur un animal, sinon perdu.\nGlisse : évite rochers, animaux · Touche en l’air : plonger",
+	Pad = "A : sauter. Retombe sur un animal, sinon tu perds.\nStick : évite rochers et animaux · X en l’air : plonger",
 }
 Guide.HELP_MAX_LINE = 60
 -- Rappel unique (3 s) a la premiere vraie course de la session (hors tutoriel, ou un saut libre fait perdre).
-Guide.RULE_REMINDER = "Retombe sur un animal !"
+Guide.RULE_REMINDER = "Retombe sur un animal !"
 Guide.RULE_REMINDER_SECONDS = 3
 
 -- Texte du rappel a montrer au depart d'une course, ou nil. memo (table du client) retient qu'il a deja ete montre.
@@ -81,9 +81,9 @@ Guide.STEPS = {
 		Text = pcText(
 			-- textes EXACTS des commandes reelles (Controls) : saut au geste explicite, plongeon en l'air (vocabulaire
 			-- unique « plonger » pour l'action de vol, audit G7)
-			"Espace : saute. En l'air, Espace : plonge",
-			"Saute (glisse en haut), puis touche : plonge",
-			"A : saute. En l'air, X : plonge"
+			"Espace : saute. En l’air, Espace : plonge",
+			"Saute (glisse en haut), puis touche : plonge",
+			"A : saute. En l’air, X : plonge"
 		),
 	},
 	{

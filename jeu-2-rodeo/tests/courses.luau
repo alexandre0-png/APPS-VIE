@@ -306,10 +306,11 @@ check(
 -- cumul : les multiplicateurs de variante ne s'additionnent pas a ceux d'ile, ils se multiplient une seule fois
 check(
 	"noms des paliers de variante",
-	V.RarityNames.Common == "Normale"
-		and V.RarityNames.Uncommon == "Insolite"
-		and V.RarityNames.Epic == "Précieuse"
-		and V.RarityNames.Legendary == "Mythique"
+	-- volet ecritures : une seule echelle de rarete (celle des especes, au feminin) au lieu de Normale/Insolite/Mythique
+	V.RarityNames.Common == "Commune"
+		and V.RarityNames.Uncommon == "Peu commune"
+		and V.RarityNames.Epic == "Épique"
+		and V.RarityNames.Legendary == "Légendaire"
 )
 -- une variante ne multiplie pas les especes : Dex et Variants gardent 31 especes de course
 check("variante possedee non sur-proposee", V.OwnedBoost == 1)

@@ -344,7 +344,7 @@ do
 	local sm = RunSummary.build(ended, before, after, 700)
 	check(
 		"fin : titre selon la raison",
-		sm.Title == "CHOC CONTRE UN OBSTACLE !" and RunSummary.title(nil) == "FIN DE COURSE"
+		sm.Title == "CHOC CONTRE UN OBSTACLE !" and RunSummary.title(nil) == "FIN DE COURSE"
 	)
 	check(
 		"fin : caisses et pieces lues dans Breakdown",
@@ -371,14 +371,14 @@ do
 	check(
 		"fin : lignes distance / caisses / total / captures / saison",
 		byLabel["DISTANCE"] == "812\u{00A0}m"
-			and byLabel["CAISSES D'ARGENT"] == "6 · +120"
+			and byLabel["CAISSES DE PIÈCES"] == "6 · +120"
 			and byLabel["TOTAL PIÈCES"] == "+170"
 			and byLabel["CAPTURES"] == "2"
 			and byLabel["POINTS DE SAISON"] == "+80"
 	)
 	check(
 		"fin : lignes missions et habitats si > 0",
-		byLabel["MISSIONS"] == "+40" and byLabel["HABITATS"] == "+10" and byLabel["NOUVEAU RECORD !"] ~= nil
+		byLabel["MISSIONS"] == "+40" and byLabel["HABITATS"] == "+10" and byLabel["NOUVEAU RECORD !"] ~= nil
 	)
 	local start = RunSummary.rows(sm, 0)
 	check(
@@ -428,8 +428,8 @@ do
 	check("fin : milliers et metres au format unique", RunSummary.meters(12500) == "12\u{00A0}500\u{00A0}m")
 	check(
 		"fin : nom reel du boss dans le titre",
-		RunSummary.title("Boss", "Elephant ancestral") == "ELEPHANT ANCESTRAL T'A ÉCRASÉ !"
-			and RunSummary.title("Boss") == "LE BOSS T'A ÉCRASÉ !"
+		RunSummary.title("Boss", "Elephant ancestral") == "ELEPHANT ANCESTRAL T’A ÉCRASÉ !"
+			and RunSummary.title("Boss") == "LE BOSS T’A ÉCRASÉ !"
 	)
 	check(
 		"fin : message vide = valeurs a zero",

@@ -102,7 +102,7 @@ HudLayout.HubButtons = {
 	-- calendrier de retour (cadeau du jour, serie) : 6e tuile, la colonne passe sur 2 colonnes (3 + 3) si besoin
 	{ Id = "Calendar", Label = "Calendrier", Split = "Calen-\ndrier" },
 }
-HudLayout.SaveUnavailableText = "Sauvegarde indisponible : cette partie ne sera pas enregistrée"
+HudLayout.SaveUnavailableText = "Sauvegarde indisponible : progression non enregistrée"
 HudLayout.MinTouch = 44 -- taille tactile minimale (px)
 HudLayout.LabelText = 16 -- police des libelles sous les icones (px, jamais moins)
 HudLayout.CompactSide = 500 -- petit cote (px) en dessous duquel le bateau passe en mode telephone compact

@@ -141,7 +141,7 @@ function PauseUI:OnServer(data)
 	local state = data.State
 	if state == "paused" then
 		local left = tonumber(data.Left) or 0
-		self.Info.Text = left > 0 and string.format("Pauses restantes : %d", left) or "Dernière pause de la course"
+		self.Info.Text = left > 0 and string.format("Pauses restantes : %d", left) or "Dernière pause de la course"
 		self:Show("paused")
 	elseif state == "countdown" then
 		self:Show("countdown")

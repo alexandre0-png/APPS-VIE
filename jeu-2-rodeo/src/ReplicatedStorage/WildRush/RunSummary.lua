@@ -2,14 +2,20 @@
 -- Il ne decide de rien : il met en forme le message serveur « RunEnded » (Breakdown reel : Crates, CrateCoins, MissionCoins,
 -- PerkCoins, Total, Mult, Zone) et compare deux vues « Progress » (avant la course / apres) pour montrer les points de saison
 -- gagnes et les objectifs de niveau qui ont avance. Toute valeur absente est omise ou remplacee par 0 : jamais d'erreur.
+local Strings = (function()
+	if script and script.Parent then
+		return require(script.Parent:WaitForChild("Strings"))
+	end
+	return require("./Strings")
+end)()
 local RunSummary = {}
 
 -- Pas de raison « colere » : la colere pleine fait seulement se secouer la monture (la course continue).
 RunSummary.Reasons = {
-	Boss = "LE BOSS T'A ÉCRASÉ !", -- nom reel du boss ajoute par title() quand le serveur le donne
-	Missed = "ANIMAL RATÉ : TU TOMBES !", -- cause (a) : retombee sans animal
-	Obstacle = "CHOC CONTRE UN OBSTACLE !",
-	Animal = "CHOC CONTRE UN ANIMAL !",
+	Boss = "LE BOSS T’A ÉCRASÉ !", -- nom reel du boss ajoute par title() quand le serveur le donne
+	Missed = "ANIMAL RATÉ : TU TOMBES !", -- cause (a) : retombee sans animal
+	Obstacle = "CHOC CONTRE UN OBSTACLE !",
+	Animal = "CHOC CONTRE UN ANIMAL !",
 }
 RunSummary.COUNT_TIME = 1.2 -- s : duree du compte a rebours des chiffres
 RunSummary.MAX_OBJECTIVES = 4
@@ -23,7 +29,7 @@ end
 
 function RunSummary.title(reason: string?, bossName: string?): string
 	if reason == "Boss" and type(bossName) == "string" and bossName ~= "" then
-		return string.upper(bossName) .. " T'A ÉCRASÉ !"
+		return Strings.upper(bossName) .. " T’A ÉCRASÉ !"
 	end
 	return RunSummary.Reasons[reason or ""] or "FIN DE COURSE"
 end
@@ -125,12 +131,12 @@ function RunSummary.rows(summary, t: number?, opts: any?)
 	local rows = {
 		{ Label = "DISTANCE", Value = RunSummary.meters(count(summary.Distance)), Color = "White" },
 		{
-			Label = summary.NewRecord and "NOUVEAU RECORD !" or "RECORD",
+			Label = summary.NewRecord and "NOUVEAU RECORD !" or "RECORD",
 			Value = RunSummary.meters(summary.NewRecord and count(summary.Distance) or summary.Best),
 			Color = summary.NewRecord and "Gold" or "White",
 		},
 		{
-			Label = "CAISSES D'ARGENT",
+			Label = "CAISSES DE PIÈCES",
 			Value = string.format("%d · +%s", summary.Crates, RunSummary.number(count(summary.CrateCoins))),
 			Color = "Gold",
 		},
@@ -165,7 +171,7 @@ end
 function RunSummary.objectiveLines(summary, kindName: ((string) -> string)?): { string }
 	local lines = {}
 	if summary.LevelUp then
-		table.insert(lines, "NIVEAU SUIVANT DÉBLOQUÉ !")
+		table.insert(lines, "NIVEAU SUIVANT DÉBLOQUÉ !")
 	end
 	for _, o in ipairs(summary.Objectives) do
 		if #lines >= RunSummary.MAX_OBJECTIVES then
@@ -174,7 +180,7 @@ function RunSummary.objectiveLines(summary, kindName: ((string) -> string)?): { 
 		local name = kindName and kindName(o.Kind) or o.Kind
 		local prog = o.Target and string.format("%d/%d", o.Have, o.Target) or tostring(o.Have)
 		local star = o.Done and "  (FAIT)" or ""
-		table.insert(lines, string.format("%s  +%d  (%s)%s", name, o.Gain, prog, star))
+		table.insert(lines, string.format("%s +%d (%s)%s", name, o.Gain, prog, star))
 	end
 	return lines
 end

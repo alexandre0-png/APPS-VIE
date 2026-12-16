@@ -26,7 +26,7 @@ for _, size in ipairs({ { 390, 844 }, { 430, 932 }, { 820, 1180 }, { 1920, 1080 
 	local rig = CameraRig.rig(w, h)
 	local state = CameraRig.newState()
 	local pose = CameraRig.step(state, { x = 5, y = 4, z = -200 }, 1 / 60, rig)
-	local label = string.format("%dx%d : ", w, h)
+	local label = string.format("%dx%d : ", w, h)
 	-- derriere (+Z) et au-dessus, elevation = PitchDeg, cap -Z (pas de rotation libre)
 	local dz = pose.Position.z - pose.Look.z
 	local dy = pose.Position.y - pose.Look.y
@@ -65,11 +65,11 @@ for _, size in ipairs({ { 390, 844 }, { 430, 932 }, { 820, 1180 }, { 1920, 1080 
 	local rx = CameraRig.project(pose, rig.Aspect, { x = 5 + half, y = 4, z = -200 })
 	if rig.Portrait then
 		check(
-			label .. "portrait : 66 studs de large tiennent a l'ecran",
+			label .. "portrait : 66 studs de large tiennent a l’ecran",
 			lx ~= nil and rx ~= nil and lx >= -0.01 and rx <= 1.01
 		)
 		check(
-			label .. "portrait : plaine pas trop zoomee (66 studs ~ toute la largeur)",
+			label .. "portrait : plaine pas trop zoomee (66 studs ~ toute la largeur)",
 			rx ~= nil and lx ~= nil and (rx - lx) > 0.9
 		)
 		-- lisibilite : la monture + lasso (5,5 studs) fait au moins ~1/12 de la largeur d'ecran
@@ -77,12 +77,12 @@ for _, size in ipairs({ { 390, 844 }, { 430, 932 }, { 820, 1180 }, { 1920, 1080 
 		local bx = CameraRig.project(pose, rig.Aspect, { x = 5 + 2.75, y = 4, z = -200 })
 		check(
 			-- refonte A (R11) : camera reculee de 12 % : le cavalier fait 1/12 / 1,12 de la largeur (~1/13,4)
-			label .. "portrait : cavalier >= 1/12 de la largeur d'ecran (/ RaceZoomOut)",
+			label .. "portrait : cavalier >= 1/12 de la largeur d’ecran (/ RaceZoomOut)",
 			ax ~= nil and bx ~= nil and bx - ax >= 1 / 12 / CameraRig.RaceZoomOut - 0.005
 		)
 	else
 		check(
-			label .. "paysage : au moins 52 studs de profondeur visibles",
+			label .. "paysage : au moins 52 studs de profondeur visibles",
 			rig.Distance >= CameraRig.MinVisibleDepth / (2 * math.tan(math.rad(rig.Fov) / 2)) - 1e-6
 		)
 	end
@@ -94,21 +94,21 @@ for _, size in ipairs({ { 390, 844 }, { 430, 932 }, { 820, 1180 }, { 1920, 1080 
 		local fl = CameraRig.project(pose, rig.Aspect, { x = 5 - C.WallMin, y = 0, z = -200 + dz })
 		local fr = CameraRig.project(pose, rig.Aspect, { x = 5 + C.WallMin, y = 0, z = -200 + dz })
 		check(
-			label .. "pied des falaises (WallMin) a l'ecran des deux cotes (dz " .. dz .. ")",
+			label .. "pied des falaises (WallMin) a l’ecran des deux cotes (dz " .. dz .. ")",
 			fl ~= nil and fr ~= nil and fl > 0 and fl < 0.5 and fr > 0.5 and fr < 1
 		)
 	end
 	local gl = CameraRig.project(pose, rig.Aspect, { x = 5 - C.WallMax, y = 0, z = -200 })
 	local gr = CameraRig.project(pose, rig.Aspect, { x = 5 + C.WallMax, y = 0, z = -200 })
 	check(
-		label .. "bord le plus recule (WallMax) a l'ecran aussi",
+		label .. "bord le plus recule (WallMax) a l’ecran aussi",
 		gl ~= nil and gr ~= nil and gl > -0.02 and gr < 1.02
 	)
 	-- l'avant de la piste (30 studs devant) est bien visible, dans la moitie haute
 	-- refonte A (R11) : camera reculee de 12 % : le meme point d'ecran est 30 x 1,12 studs devant
 	local _, ay = CameraRig.project(pose, rig.Aspect, { x = 5, y = 4, z = -200 - 30 * CameraRig.RaceZoomOut })
 	check(
-		label .. "30 studs (x RaceZoomOut) devant le cavalier : visible, en haut de l'ecran",
+		label .. "30 studs (x RaceZoomOut) devant le cavalier : visible, en haut de l’ecran",
 		ay ~= nil and ay > 0 and ay < 0.5
 	)
 end
@@ -150,7 +150,7 @@ do
 	local _, sy = CameraRig.project(pose, rig.Aspect, { x = 0, y = 4, z = z })
 	check(
 		-- retours v95 (R10) : plage recentree sur RiderScreenY 0,55 (avant 0,6-0,78 autour de 0,68) ; meme largeur
-		"suivi : apres 3 s de course le cavalier reste pres de RiderScreenY (0.47-0.65)",
+		"suivi : apres 3 s de course le cavalier reste pres de RiderScreenY (0.47-0.65)",
 		sy ~= nil and sy > CameraRig.RiderScreenY - 0.08 and sy < CameraRig.RiderScreenY + 0.10
 	)
 	check("suivi : la camera a avance", pose.Look.z < startLook - 100)
@@ -195,11 +195,11 @@ end
 -- 3. HUD : mise en page sous les insets ----------------------------------------------------------------------------------
 for _, size in ipairs({ { 390, 844 }, { 360, 640 }, { 932, 430 }, { 1920, 1080 } }) do
 	local w, h = size[1], size[2]
-	local label = string.format("%dx%d : ", w, h)
+	local label = string.format("%dx%d : ", w, h)
 	for _, insetTop in ipairs({ 0, 36, 58, 90 }) do
 		local L = HudLayout.compute(w, h, { top = insetTop, left = 0, right = 0 })
-		check(label .. "inset " .. insetTop .. " : distance sous la barre", L.Distance.y >= insetTop)
-		check(label .. "inset " .. insetTop .. " : pause sous la barre", L.Pause.y >= insetTop)
+		check(label .. "inset " .. insetTop .. " : distance sous la barre", L.Distance.y >= insetTop)
+		check(label .. "inset " .. insetTop .. " : pause sous la barre", L.Pause.y >= insetTop)
 	end
 	local L = HudLayout.compute(w, h, { top = 58, left = 12, right = 20 })
 	check(label .. "distance en haut a gauche", L.Distance.x >= 12 and L.Distance.right < w / 2)
@@ -212,7 +212,7 @@ for _, size in ipairs({ { 390, 844 }, { 360, 640 }, { 932, 430 }, { 1920, 1080 }
 			and L.SmallSize < L.DistanceSize
 	)
 	check(label .. "distance en gros", L.DistanceSize >= 26)
-	check(label .. "aide « ? » a gauche de la pause sans chevauchement", L.Help.right < L.Pause.x)
+	check(label .. "aide « ? » a gauche de la pause sans chevauchement", L.Help.right < L.Pause.x)
 	check(label .. "colere sous la pause", L.Anger.y >= L.Pause.bottom and L.Anger.right <= w)
 	check(
 		label .. "message dans l'ecran, sous tous les compteurs",
@@ -242,7 +242,7 @@ do
 			local needed = 20 + math.floor(b.textSize * 1.25) * math.ceil(long / perLine) + 12
 			check(
 				string.format(
-					"bulle %dx%d bouton=%s : hauteur suffisante pour tout le texte",
+					"bulle %dx%d bouton=%s : hauteur suffisante pour tout le texte",
 					size[1],
 					size[2],
 					tostring(hasButton)
@@ -261,7 +261,7 @@ do
 		{ ProductId = 99, Price = 45, CoinCost = 900, CoinAvailable = true, Seconds = 7, Max = 3, Left = 3 },
 		7
 	)
-	check("revive : titre et grand chiffre", m.Title == "Continuer ?" and m.CountText == "7" and m.Count == 7)
+	check("revive : titre et grand chiffre", m.Title == "Continuer ?" and m.CountText == "7" and m.Count == 7)
 	check("revive : bouton Robux a gauche avec le prix", m.Buy.Visible == true and m.Buy.Text == "45\u{00A0}R$")
 	check(
 		"revive : bouton pieces avec le prix, actif",
@@ -269,7 +269,7 @@ do
 	)
 	check(
 		-- refonte A (R30) : la reapparition se fait desormais 40 m en arriere (Revive.BACK)
-		"revive : ligne d'info reprise 40 m et compteur de revive 1/3",
+		"revive : ligne d’info reprise 40 m et compteur de revive 1/3",
 		m.Sub:find("40\u{00A0}m") ~= nil and m.Sub:find("1/3") ~= nil
 	)
 	local poor =
@@ -297,7 +297,7 @@ do
 	for _, size in ipairs({ { 360, 640 }, { 390, 844 }, { 1920, 1080 } }) do
 		local v = ReviveView.layout(size[1], size[2])
 		check(
-			string.format("revive %dx%d : panneau dans l'ecran, boutons tactiles >= 48 px", size[1], size[2]),
+			string.format("revive %dx%d : panneau dans l’ecran, boutons tactiles >= 48 px", size[1], size[2]),
 			v.Panel.w <= size[1] and v.Panel.h <= size[2] * 0.7 and v.ButtonH >= 48 and v.CountSize >= 40
 		)
 	end

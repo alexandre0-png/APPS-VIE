@@ -183,11 +183,11 @@ gui.Parent = player:WaitForChild("PlayerGui")
 -- HUD minimal (reference mobile) : distance en gros texte blanc a contour sombre, total de pieces en haut a droite.
 -- Les positions viennent de HudLayout (pixels, sous la barre Roblox) : voir layoutHud plus bas.
 local hud = {}
-hud.Coins = UiKit.hudText(gui, "Coins", "PIÈCES : 0")
+hud.Coins = UiKit.hudText(gui, "Coins", "PIÈCES : 0")
 hud.Coins.TextColor3 = Color3.fromRGB(255, 214, 64)
 hud.Distance = UiKit.hudText(gui, "Distance", HudLayout.distanceText(0))
 hud.Distance.Visible = false -- visible seulement en course et sur l'ecran de fin
-hud.Season = UiKit.hudText(gui, "Gems", "SAISON : 0") -- compteur de saison : drapeau Launch SEASON_COUNTER
+hud.Season = UiKit.hudText(gui, "Gems", "SAISON : 0") -- compteur de saison : drapeau Launch SEASON_COUNTER
 hud.Season.Visible = false
 -- gain recent « (+3) » sous le total en course (apparait a chaque gain, quelques secondes, puis s'efface)
 local coinsHud = { Value = 0, Token = 0 }
@@ -307,7 +307,7 @@ function anger.Tantrum(duration)
 	anger.Set(0)
 	anger.Token += 1
 	local token = anger.Token
-	anger.Text.Text = "ÇA SECOUE !"
+	anger.Text.Text = "ÇA SECOUE !"
 	task.delay(duration, function()
 		if anger.Token == token then
 			anger.Text.Text = "COLÈRE"
@@ -340,7 +340,7 @@ local playButton = UiKit.button(gui, "Play", "JOUER", UDim2.new(0.35, 0, 0.42, 0
 local bossButton = UiKit.button(
 	gui,
 	"BossButton",
-	"BOSS : VERROUILLÉ",
+	"BOSS : VERROUILLÉ",
 	UDim2.new(0.35, 0, 0.57, 0),
 	UDim2.new(0.3, 0, 0.08, 0),
 	Color3.fromRGB(90, 90, 90)
@@ -1169,7 +1169,7 @@ bossButton.Activated:Connect(function()
 	else
 		toast.Show(
 			string.format(
-				"BOSS : TERMINE L'ÎLE (%d/%d OBJECTIFS)",
+				"BOSS : TERMINE L’ÎLE (%d/%d OBJECTIFS)",
 				lastProgress and lastProgress.BossOwned or 0,
 				lastProgress and lastProgress.BossNeeded or 1
 			)
@@ -1513,7 +1513,7 @@ function hubState.applyRaceHud(mode)
 end
 function hubState.refreshSavePill()
 	if hubState.ephemeral and not hubState.saveFailed then
-		savePill.Text = "Mode test Studio : rien n'est sauvegardé"
+		savePill.Text = "Mode test Studio : rien n’est sauvegardé"
 		savePill.BackgroundColor3 = UiKit.UI.PanelDeep -- style unique des menus (retour v98 S14), discret
 	else
 		savePill.Text = HudLayout.SaveUnavailableText
@@ -1611,15 +1611,15 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		end)
 		hubState.mount.update()
 		setCoins(data.Coins)
-		hud.Season.Text = "SAISON : " .. HudText.coins(data.SeasonPoints or 0)
+		hud.Season.Text = "SAISON : " .. HudText.coins(data.SeasonPoints or 0)
 		hubState.badges = hubMenu:Update(data) -- pastilles rouges (missions a reclamer, caisses a ouvrir, recette du zoo)
 		-- premiere variante capturee : carte au retour au bateau (hubState.guideSync, audit v97 : les captures arrivent EN
 		-- course, la comparaison avec la vue precedente ne voyait donc jamais la nouvelle variante une fois au bateau)
 		if data.BossUnlocked then
-			bossButton.Text = "BOSS : " .. QuestModel.upper(tostring(data.BossName or "Lion ancestral"))
+			bossButton.Text = "BOSS : " .. QuestModel.upper(tostring(data.BossName or "Lion ancestral"))
 			bossButton.BackgroundColor3 = Color3.fromRGB(190, 60, 45)
 		else
-			bossButton.Text = string.format("BOSS : %d/%d OBJECTIFS", data.BossOwned or 0, data.BossNeeded or 1)
+			bossButton.Text = string.format("BOSS : %d/%d OBJECTIFS", data.BossOwned or 0, data.BossNeeded or 1)
 			bossButton.BackgroundColor3 = Color3.fromRGB(90, 90, 90)
 		end
 		hubState.renderPanels()
@@ -1812,8 +1812,8 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		endFlight()
 		landing("remount")
 		-- pendant l'entrainement, la bulle remplace le message : le rate s'affiche DANS la bulle (audit G5)
-		if not tutorialUI:Flash("RATÉ : DE RETOUR EN SELLE", 1.6) then
-			toast.Show("RATÉ : DE RETOUR EN SELLE")
+		if not tutorialUI:Flash("RATÉ : DE RETOUR EN SELLE", 1.6) then
+			toast.Show("RATÉ : DE RETOUR EN SELLE")
 		end
 	elseif action == "Rope" then
 		playSound("Lasso")
@@ -1847,11 +1847,11 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 			raceFX:Announce(data)
 			-- un seul toast, une seule apparition du nom : nouvelle espece > nouvelle variante
 			if data.NewSpecies == true then
-				toast.Show("NOUVELLE ESPÈCE : " .. QuestModel.upper(tostring(data.DisplayName or data.Animal or "?")))
+				toast.Show("NOUVELLE ESPÈCE : " .. QuestModel.upper(tostring(data.DisplayName or data.Animal or "?")))
 				raceFX:StartDiscovery(data)
 			else
 				toast.Show(
-					"NOUVELLE VARIANTE : " .. QuestModel.upper(tostring(data.VariantName or data.DisplayName or ""))
+					"NOUVELLE VARIANTE : " .. QuestModel.upper(tostring(data.VariantName or data.DisplayName or ""))
 				)
 			end
 		end
@@ -1891,11 +1891,11 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		end
 		local left = tonumber(data.Remaining) or 0
 		toast.Show(
-			data.Free and "C'EST REPARTI !"
-				or string.format("C'EST REPARTI ! (%d restante%s)", left, left > 1 and "s" or "")
+			data.Free and "C’EST REPARTI !"
+				or string.format("C’EST REPARTI ! (%d restante%s)", left, left > 1 and "s" or "")
 		)
 	elseif action == "Zone" then
-		toast.Show("NOUVELLE ÎLE : " .. QuestModel.upper(tostring(data)))
+		toast.Show("NOUVELLE ÎLE : " .. QuestModel.upper(tostring(data)))
 	elseif action == "Boss" then
 		local text, sound = bossHud:OnEvent(data)
 		if sound then
@@ -1912,7 +1912,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		if data.Phase == "Defeated" then
 			tameRing:Complete()
 			setCoins(data.Coins)
-			toast.Show(string.format("BOSS CAPTURÉ ! +%s PIÈCES", HudText.coins(data.Reward or 0)), 2)
+			toast.Show(string.format("BOSS CAPTURÉ ! +%s PIÈCES", HudText.coins(data.Reward or 0)), 2)
 			local r = data.Rewards
 			-- ouverture annoncee seulement pour l'ile de course reellement ouverte par ce boss (r.Unlocks du serveur)
 			local unlockText = r

@@ -89,13 +89,13 @@ local DEVICES = {
 for _, d in ipairs(DEVICES) do
 	local name, caps, class, input, quality = d[1], d[2], d[3], d[4], d[5]
 	local p = DeviceProfile.classify(caps)
-	check(name .. " : classe " .. class .. " (lu " .. tostring(p.Class) .. ")", p.Class == class)
-	check(name .. " : support " .. input .. " (lu " .. tostring(p.Input) .. ")", p.Input == input)
-	check(name .. " : qualite " .. quality, p.Quality == quality and p.Settings == DeviceProfile.QUALITY[quality])
-	check(name .. " : marge TV seulement sur console", (p.SafeMargin > 0) == (p.Class == "Console"))
-	check(name .. " : orientation", p.Orientation == ((caps.ViewW < caps.ViewH) and "Portrait" or "Landscape"))
+	check(name .. " : classe " .. class .. " (lu " .. tostring(p.Class) .. ")", p.Class == class)
+	check(name .. " : support " .. input .. " (lu " .. tostring(p.Input) .. ")", p.Input == input)
+	check(name .. " : qualite " .. quality, p.Quality == quality and p.Settings == DeviceProfile.QUALITY[quality])
+	check(name .. " : marge TV seulement sur console", (p.SafeMargin > 0) == (p.Class == "Console"))
+	check(name .. " : orientation", p.Orientation == ((caps.ViewW < caps.ViewH) and "Portrait" or "Landscape"))
 	check(
-		name .. " : Mobile = tactile sans clavier (= Scenery.isMobile)",
+		name .. " : Mobile = tactile sans clavier (= Scenery.isMobile)",
 		p.Mobile == Scenery.isMobile(caps.Touch, caps.Keyboard)
 	)
 end
@@ -156,7 +156,7 @@ for key, entry in pairs(DeviceProfile.TEXT) do
 	for _, kind in ipairs(DeviceProfile.KINDS) do
 		local t = DeviceProfile.text(key, kind)
 		check(
-			key .. "/" .. kind .. " : texte present et court (<= 40)",
+			key .. "/" .. kind .. " : texte present et court (<= 40)",
 			type(t) == "string" and #t > 0 and utf8.len(t) <= 40
 		)
 		local found = false
@@ -165,13 +165,13 @@ for key, entry in pairs(DeviceProfile.TEXT) do
 				found = true
 			end
 		end
-		check(key .. "/" .. kind .. " : nomme une commande de cet appareil (" .. tostring(t) .. ")", found)
+		check(key .. "/" .. kind .. " : nomme une commande de cet appareil (" .. tostring(t) .. ")", found)
 	end
 	check(
-		key .. " : trois textes differents",
+		key .. " : trois textes differents",
 		entry.Pc ~= entry.Touch and entry.Touch ~= entry.Pad and entry.Pc ~= entry.Pad
 	)
-	check(key .. " : le texte tactile ne cite jamais une touche clavier", not (entry.Touch:find("Espace", 1, true)))
+	check(key .. " : le texte tactile ne cite jamais une touche clavier", not (entry.Touch:find("Espace", 1, true)))
 end
 check("texte inconnu = nil", DeviceProfile.text("Inexistant", "Pc") == nil)
 check("support inconnu = texte PC", DeviceProfile.text("Jump", "Wii") == DeviceProfile.TEXT.Jump.Pc)
@@ -181,16 +181,16 @@ check(
 	"HELP Touch : Glisse, jamais Espace",
 	Guide.HELP.Touch:find("Glisse", 1, true) ~= nil and not Guide.HELP.Touch:find("Espace", 1, true)
 )
-check("HELP Pad : A et X", Guide.HELP.Pad:find("A :", 1, true) ~= nil and Guide.HELP.Pad:find("X", 1, true) ~= nil)
+check("HELP Pad : A et X", Guide.HELP.Pad:find("A :", 1, true) ~= nil and Guide.HELP.Pad:find("X", 1, true) ~= nil)
 for _, step in ipairs(Guide.STEPS) do
 	if step.Text then
 		local pc, touch, pad = Guide.text(step, "Pc"), Guide.text(step, "Touch"), Guide.text(step, "Pad")
-		check("tutoriel " .. step.Id .. " : trois textes", pc ~= touch and touch ~= pad)
+		check("tutoriel " .. step.Id .. " : trois textes", pc ~= touch and touch ~= pad)
 		check(
-			"tutoriel " .. step.Id .. " : tactile sans touche clavier",
+			"tutoriel " .. step.Id .. " : tactile sans touche clavier",
 			not touch:find("Espace", 1, true) and not touch:find("A / D", 1, true)
 		)
-		check("tutoriel " .. step.Id .. " : manette sans Espace", not pad:find("Espace", 1, true))
+		check("tutoriel " .. step.Id .. " : manette sans Espace", not pad:find("Espace", 1, true))
 	end
 end
 -- le plongeon cite par le texte de manette (X) est bien gere par Controls ; le saut Pad (A) aussi
@@ -219,7 +219,7 @@ check("TutorialUI : bulle reecrite si l'appareil change", tutorial:find("LastInp
 local client = read("src/StarterPlayer/StarterPlayerScripts/WildRushClient.client.lua")
 check(
 	"client : consigne de cible par appareil (plus de « TOUCHE » en dur)",
-	not client:find('"CIBLE : TOUCHE POUR PLONGER"', 1, true) and client:find('Controls.text("Target"', 1, true) ~= nil
+	not client:find('"CIBLE : TOUCHE POUR PLONGER"', 1, true) and client:find('Controls.text("Target"', 1, true) ~= nil
 )
 check("client : aide reecrite si l'appareil change", client:find("LastInputTypeChanged", 1, true) ~= nil)
 check("client : PadNav couvre la pause (A = REPRENDRE)", client:find('return "pause", pauseUI.Resume', 1, true) ~= nil)
@@ -316,7 +316,7 @@ end
 -- anti-rebond
 for _, kind in ipairs(DeviceProfile.KINDS) do
 	local d = DeviceProfile.DEBOUNCE[kind]
-	check("anti-rebond " .. kind .. " dans [0,1 ; 0,5] s", type(d) == "number" and d >= 0.1 and d <= 0.5)
+	check("anti-rebond " .. kind .. " dans [0,1 ; 0,5] s", type(d) == "number" and d >= 0.1 and d <= 0.5)
 end
 check(
 	"Controls : repetition du saut au glisser = DEBOUNCE.Touch",
@@ -350,7 +350,7 @@ local RULE_FILES = {
 for _, name in ipairs(RULE_FILES) do
 	local src = read("src/ReplicatedStorage/WildRush/" .. name .. ".lua")
 	check(
-		name .. " : ne lit ni DeviceProfile ni le support d'entree",
+		name .. " : ne lit ni DeviceProfile ni le support d’entree",
 		src ~= ""
 			and not src:find("DeviceProfile", 1, true)
 			and not src:find("WRInput", 1, true)
@@ -364,7 +364,7 @@ for _, path in ipairs({
 }) do
 	local src = read(path)
 	check(
-		path .. " : ne lit pas DeviceProfile",
+		path .. " : ne lit pas DeviceProfile",
 		src ~= "" and not src:find("DeviceProfile", 1, true) and not src:find("WRInput", 1, true)
 	)
 end
@@ -430,17 +430,17 @@ for _, sc in ipairs(SCREENS) do
 	local w, h = p.ViewW, p.ViewH
 	local ins = DeviceProfile.safeInsets(base, w, h, p)
 	check(
-		name .. " : insets jamais reduits",
+		name .. " : insets jamais reduits",
 		ins.top >= base.top and ins.left >= base.left and ins.bottom >= base.bottom
 	)
 	if p.Class == "Console" then
 		check(
-			name .. " : marge TV 5 % par bord",
+			name .. " : marge TV 5 % par bord",
 			ins.left >= math.floor(w * 0.05) and ins.top >= math.floor(h * 0.05) and ins.bottom >= math.floor(h * 0.05)
 		)
 	else
 		check(
-			name .. " : hors console, insets Roblox inchanges",
+			name .. " : hors console, insets Roblox inchanges",
 			ins.left == base.left and ins.bottom == base.bottom and ins.top == base.top
 		)
 	end
@@ -459,62 +459,62 @@ for _, sc in ipairs(SCREENS) do
 		"Animal",
 	}) do
 		check(
-			name .. " : HUD " .. key .. " dans l'ecran et la zone sure",
+			name .. " : HUD " .. key .. " dans l'ecran et la zone sure",
 			inside(L[key], w, h, ins) and L[key].y >= ins.top
 		)
 	end
 	check(
-		name .. " : pause >= cible minimale (" .. p.MinTarget .. ")",
+		name .. " : pause >= cible minimale (" .. p.MinTarget .. ")",
 		L.Pause.w >= math.max(p.MinTarget, HudLayout.MinTouch) and L.Pause.h >= HudLayout.MinTouch
 	)
 	check(
-		name .. " : textes HUD >= minimum de l'appareil (" .. p.MinText .. ")",
+		name .. " : textes HUD >= minimum de l’appareil (" .. p.MinText .. ")",
 		L.SmallSize >= p.MinText and L.DistanceSize >= p.MinText
 	)
-	check(name .. " : distance et total de pieces sans chevauchement", not HudLayout.overlaps(L.Distance, L.CoinsTop))
+	check(name .. " : distance et total de pieces sans chevauchement", not HudLayout.overlaps(L.Distance, L.CoinsTop))
 	local skip = HudLayout.skip(L)
-	check(name .. " : PASSER dans l'ecran", inside(skip, w, h, ins))
+	check(name .. " : PASSER dans l’ecran", inside(skip, w, h, ins))
 	-- bateau
 	local H = HudLayout.hub(w, h, ins, { touch = false })
 	for id, r in pairs(H.Buttons) do
-		check(name .. " : bouton du bateau " .. id .. " dans la zone sure", inside(r, w, h, ins) and r.y >= ins.top)
+		check(name .. " : bouton du bateau " .. id .. " dans la zone sure", inside(r, w, h, ins) and r.y >= ins.top)
 	end
-	check(name .. " : icones du bateau >= 44 px", H.IconSize >= HudLayout.MinTouch)
+	check(name .. " : icones du bateau >= 44 px", H.IconSize >= HudLayout.MinTouch)
 	for _, key in ipairs({ "Play", "MountPicker", "BossLine", "Help", "Coins", "CoinsPlus" }) do
-		check(name .. " : bateau " .. key .. " dans la zone sure", inside(H[key], w, h, ins))
+		check(name .. " : bateau " .. key .. " dans la zone sure", inside(H[key], w, h, ins))
 	end
-	check(name .. " : JOUER >= cible minimale", H.Play.h >= math.max(p.MinTarget, 44))
-	check(name .. " : JOUER ne touche pas la colonne", not HudLayout.overlaps(H.Play, H.Column))
+	check(name .. " : JOUER >= cible minimale", H.Play.h >= math.max(p.MinTarget, 44))
+	check(name .. " : JOUER ne touche pas la colonne", not HudLayout.overlaps(H.Play, H.Column))
 	-- panneau central (missions, boutique, album, fin de course)
 	for _, opts in ipairs({
 		{ frac = 0.62, maxW = 760, maxH = 640 },
 		{ frac = 0.96, maxW = 980, maxH = 640, minH = 300 },
 	}) do
 		local P = HudLayout.panel(w, h, ins, opts)
-		check(name .. " : panneau dans la zone sure", P.y >= ins.top and inside(P, w, h, ins))
+		check(name .. " : panneau dans la zone sure", P.y >= ins.top and inside(P, w, h, ins))
 		check(
-			name .. " : croix et boutons >= cible minimale",
+			name .. " : croix et boutons >= cible minimale",
 			P.Close.w >= math.max(p.MinTarget, 44) and P.ButtonH >= math.max(p.MinTarget, 44)
 		)
 		check(
-			name .. " : texte des panneaux >= minimum de l'appareil",
+			name .. " : texte des panneaux >= minimum de l’appareil",
 			P.BodySize >= p.MinText and P.TitleSize >= p.MinText
 		)
-		check(name .. " : croix dans le panneau", P.Close.x + P.Close.w <= P.w and P.Close.x >= 0)
+		check(name .. " : croix dans le panneau", P.Close.x + P.Close.w <= P.w and P.Close.x >= 0)
 	end
 	-- feuille du bas (zoo)
 	local S = HudLayout.bottomSheet(w, h, ins, 0.5)
 	check(
-		name .. " : feuille du zoo dans l'ecran, sous la barre",
+		name .. " : feuille du zoo dans l’ecran, sous la barre",
 		S.y >= ins.top and S.x >= 0 and S.x + S.w <= w and S.y + S.h <= h
 	)
 	-- bulle du tutoriel
 	local b = Guide.bubbleBox(w, h, 40)
-	check(name .. " : bulle du tutoriel jamais plus large que l'ecran", b.w <= w and b.textSize >= 14)
+	check(name .. " : bulle du tutoriel jamais plus large que l’ecran", b.w <= w and b.textSize >= 14)
 	-- camera par orientation
 	local rig = CameraRig.rig(w, h)
-	check(name .. " : camera " .. p.Orientation, rig.Portrait == (p.Orientation == "Portrait"))
-	check(name .. " : camera, sol visible devant >= MinSeeAhead", rig.SeeAhead >= CameraRig.Profile.MinSeeAhead - 0.5)
+	check(name .. " : camera " .. p.Orientation, rig.Portrait == (p.Orientation == "Portrait"))
+	check(name .. " : camera, sol visible devant >= MinSeeAhead", rig.SeeAhead >= CameraRig.Profile.MinSeeAhead - 0.5)
 end
 check(
 	"profils camera portrait et paysage separes",
@@ -560,10 +560,10 @@ check("mobile : ni Bloom, ni SunRays, ni nuages", not low.Bloom and not low.SunR
 for _, path in ipairs({ "SceneryClient", "BiomeLighting", "AnimalAnimator", "LaunchCannon" }) do
 	local src = read("src/StarterPlayer/StarterPlayerScripts/" .. path .. ".lua")
 	check(
-		path .. " : qualite lue par DeviceProfile (selecteur unique)",
+		path .. " : qualite lue par DeviceProfile (selecteur unique)",
 		src:find("DeviceProfile.fromServices", 1, true) ~= nil
 	)
-	check(path .. " : plus de test TouchEnabled disperse", not src:find("TouchEnabled", 1, true))
+	check(path .. " : plus de test TouchEnabled disperse", not src:find("TouchEnabled", 1, true))
 end
 for _, t in ipairs({ true, false }) do
 	for _, k in ipairs({ true, false }) do

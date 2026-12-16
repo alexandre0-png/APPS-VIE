@@ -4,6 +4,7 @@
 -- avec le NOM REEL du boss (jamais « LION » en dur).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GameConfig = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("GameConfig"))
+local Strings = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("Strings"))
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
 
 local BossHud = {}
@@ -64,7 +65,7 @@ function BossHud:Clear()
 end
 
 function BossHud:Name()
-	return string.upper(tostring(self.state.Name or "LE BOSS"))
+	return Strings.upper(self.state.Name or "LE BOSS")
 end
 
 -- Ligne courte : « LION ANCESTRAL · PHASE 1/3 · BOSS 3 · TOI 3 » ; l'epreuve passe par les toasts.
@@ -105,11 +106,11 @@ function BossHud:OnEvent(data)
 	if phase == "Start" then
 		self.state = { Name = data.Name, Stage = 0, Stages = data.Stages or 3, Hp = 0, Hearts = data.Hearts or 3 }
 		self:Render()
-		return self:Name() .. " ARRIVE !"
+		return self:Name() .. " ARRIVE !"
 	elseif phase == "Stage" then
 		st.Stage, st.Stages, st.Hp, st.Trial = data.Stage or 1, data.Stages or 3, data.Hp or 0, nil
 		self:Render()
-		return string.format("PHASE %d : %s", data.Stage or 1, string.upper(tostring(data.Name or st.Name or "")))
+		return string.format("PHASE %d : %s", data.Stage or 1, Strings.upper(data.Name or st.Name or ""))
 	elseif phase == "Telegraph" or phase == "Feint" then
 		local set = {}
 		for _, lane in ipairs(data.Lanes or {}) do
@@ -122,11 +123,11 @@ function BossHud:OnEvent(data)
 		self.lanes = { Lanes = set, T0 = os.clock(), Time = time or 1.4, Charging = false }
 		self.strip.Visible = true
 		if phase == "Feint" then
-			return "FEINTE : LES COULOIRS CHANGENT !"
+			return "FEINTE : LES COULOIRS CHANGENT !"
 		elseif data.Aim == "aimed" then
-			return self:Name() .. " TE VISE : BOUGE !"
+			return self:Name() .. " TE VISE : BOUGE !"
 		end
-		return "QUITTE LES COULOIRS ROUGES !"
+		return "QUITTE LES COULOIRS ROUGES !"
 	elseif phase == "Charge" then
 		local info = self.lanes
 		if info then
@@ -143,11 +144,11 @@ function BossHud:OnEvent(data)
 		self:ClearLanes()
 		st.Trial = data
 		self:Render()
-		return string.format("SAUTE SUR UN ANIMAL %s !", string.upper(tostring(data.NeedLabel or data.Need or "")))
+		return string.format("SAUTE SUR UN ANIMAL %s !", Strings.upper(data.NeedLabel or data.Need or ""))
 	elseif phase == "TrialResult" then
 		st.Trial = nil
 		self:Render()
-		return data.Ok and "BONNE MONTURE : LE BOSS ENCAISSE !" or "MAUVAISE MONTURE : TU ES BLESSÉ !"
+		return data.Ok and "BONNE MONTURE : LE BOSS ENCAISSE !" or "MAUVAISE MONTURE : TU ES BLESSÉ !"
 	elseif phase == "Damage" then
 		st.Hp = data.Hp or 0
 		self:Render()
@@ -158,7 +159,7 @@ function BossHud:OnEvent(data)
 		self:ClearLanes()
 		st.Trial = nil
 		self:Render()
-		return self:Name() .. " RECULE : CHOISIS TA MONTURE !"
+		return self:Name() .. " RECULE : CHOISIS TA MONTURE !"
 	elseif phase == "Defeated" then
 		self:Clear()
 		return nil, "BossDefeated"

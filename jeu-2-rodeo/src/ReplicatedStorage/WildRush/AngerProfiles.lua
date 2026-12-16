@@ -32,7 +32,7 @@ local function buck(duration, jolt, hz, style, label, shake)
 		Jolt = jolt, -- amplitude laterale (studs) des ruades
 		Hz = hz,
 		Style = style, -- "jerky" (seches, irregulieres) ou "hops" (3 petits bonds + 1 grand)
-		Label = label or "ÇA RUE !",
+		Label = label or "ÇA RUE !",
 		Shake = shake or 0.35,
 	}
 end
@@ -42,7 +42,7 @@ local function throw(mult, peak, label)
 		Duration = 1.0,
 		DistanceMult = mult,
 		Peak = peak,
-		Label = label or "PROJETÉ !",
+		Label = label or "PROJETÉ !",
 		Shake = 0.5,
 	}
 end
@@ -52,7 +52,7 @@ local function sprint(mult, label)
 		Duration = 3,
 		SpeedMult = mult,
 		Ramp = 1.5,
-		Label = label or "IL S'EMBALLE !",
+		Label = label or "IL S’EMBALLE !",
 		Shake = 0.25,
 	}
 end
@@ -62,7 +62,7 @@ local function swoop(amp, hz, duration)
 		Duration = duration or 2.5,
 		Amplitude = amp,
 		Hz = hz,
-		Label = "IL PIQUE !",
+		Label = "IL PIQUE !",
 		Shake = 0.3,
 	}
 end
@@ -73,7 +73,7 @@ local function eat(slow, toss)
 		SpeedMult = slow or 0.6,
 		TossMult = toss or 0.8, -- projection courte (x la portee d'un saut)
 		TossPeak = 1.5, -- et haute
-		Label = "IL SE CABRE !",
+		Label = "IL SE CABRE !",
 		Shake = 0.45,
 	}
 end
@@ -82,62 +82,62 @@ local BUCK = buck(1.6, 1.2, 2.2, "jerky")
 
 AngerProfiles.Table = {
 	-- Savane
-	Buffalo = buck(1.6, 1.4, 2.5, "jerky", "ÇA RUE !", 0.4), -- ruades seches de taureau
-	Zebra = buck(2.0, 1.0, 1.6, "hops", "RUADES !", 0.35), -- 3 petits bonds puis un grand saut
-	Hyena = buck(1.4, 1.2, 3.0, "jerky", "ÇA MORD !", 0.3), -- (hors reference) secousses nerveuses
-	Elephant = throw(1.4, nil, "COUP DE TROMPE !"), -- s'arrete et projette loin devant
-	Giraffe = throw(1.5, 1.3, "CATAPULTE !"), -- fouette du cou : plus loin et plus haut
-	Ostrich = sprint(1.4, "ELLE S'EMBALLE !"), -- accelere de plus en plus
+	Buffalo = buck(1.6, 1.4, 2.5, "jerky", "ÇA RUE !", 0.4), -- ruades seches de taureau
+	Zebra = buck(2.0, 1.0, 1.6, "hops", "RUADES !", 0.35), -- 3 petits bonds puis un grand saut
+	Hyena = buck(1.4, 1.2, 3.0, "jerky", "ÇA MORD !", 0.3), -- (hors reference) secousses nerveuses
+	Elephant = throw(1.4, nil, "COUP DE TROMPE !"), -- s'arrete et projette loin devant
+	Giraffe = throw(1.5, 1.3, "CATAPULTE !"), -- fouette du cou : plus loin et plus haut
+	Ostrich = sprint(1.4, "ELLE S’EMBALLE !"), -- accelere de plus en plus
 	Cheetah = sprint(1.35), -- (hors reference) coureur
 	Vulture = swoop(6, 1.2),
 	Flamingo = swoop(5, 1.7, 2), -- battements d'ailes affoles, courts
 	Lion = eat(0.6, 0.8),
 	Leopard = eat(0.65, 0.75), -- (hors reference) felin predateur
 	-- Jungle
-	Gorilla = buck(1.6, 1.4, 1.8, "jerky", "IL SE DÉCHAÎNE !", 0.45),
+	Gorilla = buck(1.6, 1.4, 1.8, "jerky", "IL SE DÉCHAÎNE !", 0.45),
 	Crocodile = eat(0.55, 0.7), -- alligator : predateur
-	Boar = buck(1.4, 1.2, 3.0, "hops", "ÇA RUE !", 0.35),
+	Boar = buck(1.4, 1.2, 3.0, "hops", "ÇA RUE !", 0.35),
 	Parrot = swoop(5, 1.4),
 	Toucan = swoop(5, 1.4),
-	Hippo = throw(1.25, nil, "IL CHARGE !"),
+	Hippo = throw(1.25, nil, "IL CHARGE !"),
 	Tiger = eat(0.6, 0.8),
-	Rhino = throw(1.3, nil, "IL CHARGE !"),
+	Rhino = throw(1.3, nil, "IL CHARGE !"),
 	Jaguar = eat(0.65, 0.75),
 	Anaconda = eat(0.55, 0.7),
 	-- Montagnes glacees
-	Goat = buck(1.6, 1.2, 2.6, "hops", "ÇA SAUTE !", 0.35),
-	Llama = throw(1.2, 1.2, "IL CRACHE !"),
+	Goat = buck(1.6, 1.2, 2.6, "hops", "ÇA SAUTE !", 0.35),
+	Llama = throw(1.2, 1.2, "IL CRACHE !"),
 	Fox = buck(1.2, 1.0, 3.0, "jerky"),
-	Wolf = sprint(1.35, "IL S'EMBALLE !"),
+	Wolf = sprint(1.35, "IL S’EMBALLE !"),
 	Yak = throw(1.3),
-	Moose = sprint(1.3, "IL S'EMBALLE !"),
-	Bison = throw(1.2, nil, "COUP DE TÊTE !"), -- charge tete baissee : projette devant
+	Moose = sprint(1.3, "IL S’EMBALLE !"),
+	Bison = throw(1.2, nil, "COUP DE TÊTE !"), -- charge tete baissee : projette devant
 	Lynx = eat(0.7, 0.7),
 	Bear = eat(0.55, 0.8),
 	Eagle = swoop(6, 1.2),
 	-- Terrains polaires
-	Seal = buck(1.4, 1.0, 2.0, "hops", "ÇA GLISSE !", 0.3),
+	Seal = buck(1.4, 1.0, 2.0, "hops", "ÇA GLISSE !", 0.3),
 	Reindeer = buck(1.6, 1.2, 2.2, "hops"),
 	ArcticFox = buck(1.2, 1.0, 3.0, "jerky"),
-	Hare = buck(1.4, 1.0, 2.8, "hops", "ÇA BONDIT !", 0.3),
+	Hare = buck(1.4, 1.0, 2.8, "hops", "ÇA BONDIT !", 0.3),
 	Walrus = throw(1.25),
-	KingPenguin = buck(1.4, 0.8, 2.4, "hops", "ÇA GLISSE !", 0.3),
-	MuskOx = throw(1.2, nil, "COUP DE TÊTE !"),
+	KingPenguin = buck(1.4, 0.8, 2.4, "hops", "ÇA GLISSE !", 0.3),
+	MuskOx = throw(1.2, nil, "COUP DE TÊTE !"),
 	SnowOwl = swoop(6, 1.2),
-	EmperorPenguin = buck(1.4, 0.8, 2.2, "hops", "ÇA GLISSE !", 0.3),
+	EmperorPenguin = buck(1.4, 0.8, 2.2, "hops", "ÇA GLISSE !", 0.3),
 	PolarBear = eat(0.55, 0.8),
 	-- Antique (Olympe + Grande Muraille)
-	Deer = sprint(1.3, "ELLE S'EMBALLE !"), -- biche : coureuse
-	Tortoise = throw(1.2, 1.2, "CARAPACE !"),
-	Minotaur = throw(1.35, nil, "COUP DE CORNES !"),
+	Deer = sprint(1.3, "ELLE S’EMBALLE !"), -- biche : coureuse
+	Tortoise = throw(1.2, 1.2, "CARAPACE !"),
+	Minotaur = throw(1.35, nil, "COUP DE CORNES !"),
 	Hydra = throw(1.4, 1.3),
-	Horse = buck(1.6, 1.2, 2.2, "hops", "IL SE CABRE !", 0.4),
-	Camel = throw(1.25, 1.1, "IL CRACHE !"), -- reference : animal « lanceur »
-	Monkey = buck(1.4, 1.2, 3.0, "jerky", "IL S'AGITE !", 0.3),
-	Rooster = buck(1.2, 0.8, 3.0, "hops", "COCORICO !", 0.25),
+	Horse = buck(1.6, 1.2, 2.2, "hops", "IL SE CABRE !", 0.4),
+	Camel = throw(1.25, 1.1, "IL CRACHE !"), -- reference : animal « lanceur »
+	Monkey = buck(1.4, 1.2, 3.0, "jerky", "IL S’AGITE !", 0.3),
+	Rooster = buck(1.2, 0.8, 3.0, "hops", "COCORICO !", 0.25),
 	Crane = swoop(5, 1.2),
-	Pangolin = sprint(1.3, "IL ROULE !"),
-	Panda = buck(1.6, 1.0, 1.8, "jerky", "IL BOUDE !", 0.35),
+	Pangolin = sprint(1.3, "IL ROULE !"),
+	Panda = buck(1.6, 1.0, 1.8, "jerky", "IL BOUDE !", 0.35),
 	Kirin = throw(1.4, 1.3),
 	ChineseDragon = eat(0.6, 0.9), -- reference : un dragon en colere se comporte comme un predateur
 }

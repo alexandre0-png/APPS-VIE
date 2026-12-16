@@ -38,7 +38,7 @@ for _, sz in ipairs(SIZES) do
 	local w, h = sz[1], sz[2]
 	for _, touch in ipairs({ false, true }) do
 		for _, insetTop in ipairs({ 36, 58, 72 }) do
-			local label = string.format("%s %dx%d tactile=%s inset=%d : ", sz[3], w, h, tostring(touch), insetTop)
+			local label = string.format("%s %dx%d tactile=%s inset=%d : ", sz[3], w, h, tostring(touch), insetTop)
 			local H = HudLayout.hub(w, h, { top = insetTop, left = 0, right = 0, bottom = touch and 20 or 0 }, {
 				touch = touch,
 			})
@@ -81,7 +81,7 @@ for _, sz in ipairs(SIZES) do
 					outside = k
 				end
 			end
-			check(label .. "tout dans l'ecran (" .. tostring(outside) .. ")", outside == nil)
+			check(label .. "tout dans l’ecran (" .. tostring(outside) .. ")", outside == nil)
 			local under = true
 			for _, k in ipairs({ "Coins", "Season", "SavePill", "Help" }) do
 				under = under and rects[k].y >= insetTop
@@ -100,7 +100,7 @@ for _, sz in ipairs(SIZES) do
 			end
 			-- 6 tuiles depuis le Calendrier de retour (avant 5) : meme exigence de taille et de colonne
 			check(label .. "6 boutons-icones en colonne a gauche, >= 44 px", count == 6 and minSide >= 44 and column)
-			check(label .. "libelle sous l'icone >= 16 px", H.LabelSize >= 16)
+			check(label .. "libelle sous l’icone >= 16 px", H.LabelSize >= 16)
 			check(
 				label .. "colonne(s) a gauche, sous la barre du haut",
 				H.Column.x <= 30 and H.Column.y >= H.Coins.bottom
@@ -137,7 +137,7 @@ end
 check("valeurs absurdes : repli sans erreur", HudLayout.hub(0 / 0, nil :: any, { top = -3 } :: any, nil).Play.h >= 52)
 check(
 	"texte de la pastille : clair",
-	HudLayout.SaveUnavailableText == "Sauvegarde indisponible : cette partie ne sera pas enregistrée"
+	HudLayout.SaveUnavailableText == "Sauvegarde indisponible : progression non enregistrée" -- volet ecritures : plus court, sans « partie »
 )
 
 -- 2. HUD DE COURSE MASQUE AU BATEAU ----------------------------------------------------------------------------------
@@ -210,7 +210,7 @@ do
 	local ball = boxes[3]
 	local d = math.sqrt((old.x - ball.x) ^ 2 + (old.y - ball.y) ^ 2 + (old.z - ball.z) ^ 2)
 	check(
-		string.format("CAUSE : l'ancienne camera du bateau est DANS le ballon (distance %.1f < rayon %d)", d, ball.r),
+		string.format("CAUSE : l’ancienne camera du bateau est DANS le ballon (distance %.1f < rayon %d)", d, ball.r),
 		d < ball.r
 	)
 	check(
@@ -333,7 +333,7 @@ for stage = 1, 3 do
 					wide = wide and half >= 22
 				end
 			end
-			local label = string.format("asset etape %d sens %d, %s (%d positions) : ", stage, sign, sz[3], n)
+			local label = string.format("asset etape %d sens %d, %s (%d positions) : ", stage, sign, sz[3], n)
 			check(label .. "au moins 8 positions du pont testees", n >= 8)
 			check(label .. "aucune piece du bateau ni falaise entre la camera et le cavalier", allClear)
 			check(label .. "cavalier au centre de l'ecran", centred)
@@ -427,7 +427,7 @@ do
 	)
 	check(
 		"carte : boss de chaque ile",
-		rows[1].BossText == "Boss : Lion ancestral" and rows[2].BossText == "Boss : Anaconda ancestrale"
+		rows[1].BossText == "Boss : Lion ancestral" and rows[2].BossText == "Boss : Anaconda ancestrale"
 	)
 	local fresh = MapModel.islandRows({}, { names = names })
 	check(
@@ -440,7 +440,7 @@ do
 	for _, sz in ipairs(SIZES) do
 		local L = MapModel.layout(sz[1], sz[2])
 		check(
-			string.format("carte %s : une colonne, police >= 18, titre >= 24, fermer >= 48 px, dans l'ecran", sz[3]),
+			string.format("carte %s : une colonne, police >= 18, titre >= 24, fermer >= 48 px, dans l’ecran", sz[3]),
 			L.Columns == 1
 				and L.BodySize >= 18
 				and L.TitleSize >= 24
@@ -451,7 +451,7 @@ do
 				and L.PanelY + L.PanelH <= sz[2]
 		)
 		if sz[2] > sz[1] then
-			check("carte " .. sz[3] .. " : portrait, presque toute la largeur", L.PanelW >= sz[1] * 0.9)
+			check("carte " .. sz[3] .. " : portrait, presque toute la largeur", L.PanelW >= sz[1] * 0.9)
 		end
 	end
 end

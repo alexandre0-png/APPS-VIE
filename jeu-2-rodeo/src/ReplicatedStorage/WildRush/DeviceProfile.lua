@@ -192,22 +192,26 @@ end
 -- CONSIGNES PAR APPAREIL (une seule table ; Guide.HELP et les etapes du tutoriel restent la reference des courses).
 -- Les commandes citees sont celles que Controls gere reellement.
 DeviceProfile.TEXT = {
-	Jump = { Pc = "Espace : sauter", Touch = "Glisse vers le haut : sauter", Pad = "A : sauter" },
+	Jump = { Pc = "Espace : sauter", Touch = "Glisse vers le haut : sauter", Pad = "A : sauter" },
 	Steer = {
-		Pc = "A / D ou flèches : esquiver",
+		Pc = "A / D ou flèches : esquiver",
 		Touch = "Glisse à gauche / droite",
-		Pad = "Stick ou croix : esquiver",
+		Pad = "Stick ou croix : esquiver",
 	},
-	Dive = { Pc = "Espace en l'air : plonger", Touch = "Touche en l'air : plonger", Pad = "X en l'air : plonger" },
+	Dive = {
+		Pc = "Espace en l’air : plonger",
+		Touch = "Touche en l’air : plonger",
+		Pad = "X en l’air : plonger",
+	},
 	Target = {
-		Pc = "CIBLE : ESPACE POUR PLONGER",
-		Touch = "CIBLE : TOUCHE POUR PLONGER",
-		Pad = "CIBLE : X POUR PLONGER",
+		Pc = "CIBLE : ESPACE POUR PLONGER",
+		Touch = "CIBLE : TOUCHE POUR PLONGER",
+		Pad = "CIBLE : X POUR PLONGER",
 	},
-	Pause = { Pc = "P : pause", Touch = "II : pause", Pad = "Menu : pause" },
-	Resume = { Pc = "P ou Entrée : reprendre", Touch = "Touche REPRENDRE", Pad = "A : reprendre" },
-	Back = { Pc = "Échap : fermer", Touch = "Touche X pour fermer", Pad = "B : fermer" },
-	GuideNav = { Pc = "Clique sur Suivant", Touch = "Touche Suivant", Pad = "A : suivant · B : passer" },
+	Pause = { Pc = "P : pause", Touch = "II : pause", Pad = "Menu : pause" },
+	Resume = { Pc = "P ou Entrée : reprendre", Touch = "Touche REPRENDRE", Pad = "A : reprendre" },
+	Back = { Pc = "Échap : fermer", Touch = "Touche X pour fermer", Pad = "B : fermer" },
+	GuideNav = { Pc = "Clique sur Suivant", Touch = "Touche Suivant", Pad = "A : suivant · B : passer" },
 }
 
 function DeviceProfile.text(key: string, kind: any): string?

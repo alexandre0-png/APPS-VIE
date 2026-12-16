@@ -217,7 +217,7 @@ function EndScreenUI:RenderRows(t)
 		self.rows = {}
 		local ROW_ICON = {
 			["DISTANCE"] = "fleche_droite",
-			["CAISSES D'ARGENT"] = "caisse_argent",
+			["CAISSES DE PIÈCES"] = "caisse_argent",
 			["MISSIONS"] = "missions",
 			["HABITATS"] = "zoo_maison",
 			["TOTAL PIÈCES"] = "piece",
@@ -283,7 +283,7 @@ function EndScreenUI:RenderQuests()
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.Text = QuestModel.title(level, GameConfig.ZoneNames)
 	if summary.LevelUp then
-		title.Text = "NIVEAU SUIVANT DÉBLOQUÉ ! " .. title.Text
+		title.Text = "NIVEAU SUIVANT DÉBLOQUÉ ! " .. title.Text
 	end
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.Name = "QuestList"

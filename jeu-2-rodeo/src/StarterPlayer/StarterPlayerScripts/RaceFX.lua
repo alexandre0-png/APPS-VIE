@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local Theme = require(WildRush:WaitForChild("Theme"))
+local Strings = require(WildRush:WaitForChild("Strings"))
 local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local Launch = require(WildRush:WaitForChild("Launch"))
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
@@ -35,9 +36,9 @@ end
 -- Texte de l'annonce (pur) : la rarete s'ajoute des Rare.
 function RaceFX.announceText(data): string
 	if type(data) == "table" and RARITY_NAMED[data.Rarity] then
-		return "CAPTURE " .. string.upper(tostring(data.RarityName or data.Rarity)) .. " !"
+		return "CAPTURE " .. Strings.upper(data.RarityName or data.Rarity) .. " !"
 	end
-	return "CAPTURÉ !"
+	return "CAPTURÉ !"
 end
 
 local function band(gui, name, y)
