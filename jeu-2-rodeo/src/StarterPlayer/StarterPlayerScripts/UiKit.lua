@@ -148,24 +148,6 @@ function UiKit.text(parent, name, text, size, color, align)
 	return l
 end
 
--- Ombre douce : cadre sombre transparent decale sous l'objet (meme arrondi), pose comme frere juste derriere lui.
-function UiKit.shadow(obj, radius)
-	local s = Instance.new("Frame")
-	s.Name = (obj.Name or "Obj") .. "Shadow"
-	s.BackgroundColor3 = UiKit.UI.Shadow
-	s.BackgroundTransparency = Theme.ShadowTransparency
-	s.BorderSizePixel = 0
-	s.Active = false
-	s.Position = obj.Position + UDim2.fromOffset(0, Theme.ShadowOffset)
-	s.Size = obj.Size
-	s.AnchorPoint = obj.AnchorPoint
-	s.ZIndex = math.max(1, (obj.ZIndex or 1) - 1)
-	s.Visible = obj.Visible
-	s.Parent = obj.Parent
-	UiKit.round(s, radius or Theme.Radius.Panel)
-	return s
-end
-
 -- Panneau bleu-gris arrondi a bord sombre (toucher bloque : rien ne traverse vers JOUER).
 function UiKit.panel(parent, name, color)
 	local f = Instance.new("Frame")
@@ -336,34 +318,6 @@ function UiKit.chevron(parent, dir, color)
 	shape(holder, "Top", c, UDim2.fromScale(x, 0.3), UDim2.fromScale(0.9, 0.2), dir < 0 and -45 or 45, 3)
 	shape(holder, "Bottom", c, UDim2.fromScale(x, 0.7), UDim2.fromScale(0.9, 0.2), dir < 0 and 45 or -45, 3)
 	return holder
-end
-
--- Segment hexagonal (barre de niveau de l'habitat) : rectangle + deux losanges aux extremites (pointes).
-function UiKit.hexSegment(parent, name, filled, pos, size)
-	local color = filled and UiKit.UI.Segment or UiKit.UI.SegmentOff
-	local seg = Instance.new("Frame")
-	seg.Name = name
-	seg.BackgroundColor3 = color
-	seg.BorderSizePixel = 0
-	seg.Active = false
-	seg.Position = pos
-	seg.Size = size
-	seg.Parent = parent
-	for i, x in ipairs({ 0, 1 }) do
-		local tip = Instance.new("Frame")
-		tip.Name = i == 1 and "TipL" or "TipR"
-		tip.BackgroundColor3 = color
-		tip.BorderSizePixel = 0
-		tip.Active = false
-		tip.AnchorPoint = Vector2.new(0.5, 0.5)
-		tip.Position = UDim2.fromScale(x, 0.5)
-		tip.Size = UDim2.fromScale(0.7071, 0.7071)
-		tip.SizeConstraint = Enum.SizeConstraint.RelativeYY
-		tip.Rotation = 45
-		tip.ZIndex = seg.ZIndex
-		tip.Parent = seg
-	end
-	return seg
 end
 
 -- Icones des boutons du bateau : image Blender (UiKit.IconImages) si approuvee, sinon dessin en Frame (formes simples,

@@ -228,9 +228,4 @@ function WildMotion.caps(states, playerSpeed: number, boost: number?)
 	return out
 end
 
--- Vitesse d'animation (0..1, meme echelle que la monture : vitesse / MaxSpeed) : la cadence suit la vitesse reelle.
-function WildMotion.animSpeed(st, maxSpeed: number): number
-	return math.clamp((st.speed or 0) / math.max(maxSpeed or 80, 1), 0, 1)
-end
-
 return WildMotion

@@ -1,5 +1,5 @@
 -- VariantPalette : recoloration PAR PIECE d'un modele d'animal selon sa variante (regle R23 ; logique PURE, Lune).
--- Le serveur tire la variante (Variants.pick, rarete croissante avec la distance) puis colore le modele (AssetLoader.colorizeVariant) ;
+-- Le serveur tire la variante (Variants.pick, rarete croissante avec la distance) puis colore le modele (AssetLoader.applyVariant -> VariantPalette.recolor) ;
 -- le modele colore est replique au client (attributs VariantId / VariantPalette / VariantGlow pour les effets locaux).
 -- Regles par piece (nom Blender sans suffixe, PartColor.baseName) :
 --   * variante de base (cle « Base ») : couleurs d'origine du modele, rien ne change ;

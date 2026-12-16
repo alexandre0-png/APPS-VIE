@@ -171,16 +171,6 @@ function AlbumUI:_clearViewports()
 	self.spinners = {}
 end
 
-function AlbumUI:ViewportCount()
-	local n = 0
-	for _, vf in ipairs(self.viewports) do
-		if vf.Parent ~= nil then
-			n += 1
-		end
-	end
-	return n
-end
-
 local function fallbackModel(colors)
 	local model = Instance.new("Model")
 	local palette = {

@@ -41,15 +41,6 @@ function Habitats.isKnown(id)
 	return type(id) == "string" and species(id) ~= nil
 end
 
-function Habitats.islandMults(id)
-	local sp = species(id)
-	if not sp then
-		return nil
-	end
-	local _, island = ZooData.islandIndex(sp.Island)
-	return island
-end
-
 -- Revenu potentiel (pieces/min) pour une espece et un niveau.
 function Habitats.income(id, level)
 	local sp = species(id)
