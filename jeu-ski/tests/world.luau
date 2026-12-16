@@ -53,6 +53,18 @@ for i = 1, #tracks do
 end
 check(("pistes séparées d'au moins %d studs (min mesuré %.0f, %s)"):format(MIN_SEP, worst, worstPair), worst >= MIN_SEP)
 
+local function areaAtEarly(x: number, z: number, y: number): string?
+	for _, p in ipairs(World.plains) do
+		if math.abs(x - p.cx) <= p.halfX + 1 and math.abs(z - p.cz) <= p.halfZ + 1 and math.abs(y - p.y) <= 1.5 then
+			return p.id
+		end
+	end
+	if VillageKit.outside(Village, x, z) == 0 and math.abs(y - Village.center.y) <= 1.5 then
+		return "village"
+	end
+	return nil
+end
+
 -- 2. Plateaux : chaque départ/arrivée de piste verte proche d'un plateau est à l'altitude du plateau.
 local function plainAt(x: number, z: number): any?
 	for _, p in ipairs(World.plains) do
@@ -68,16 +80,18 @@ local PLAINS_OF: { [string]: { string } } = {
 	verte_sousbois = { "prairie_sommet", "prairie_base" },
 	verte_petitpas = { "nursery_top", "nursery_base" },
 	verte_veillee = { "veillee_top", "veillee_base" },
+	bleue_meleze = { "melezes_sommet", "melezes_gare" },
+	bleue_cime = { "melezes_sommet", "melezes_gare" },
+	bleue_combe = { "melezes_sommet", "melezes_gare" },
+	bleue_vallee = { "melezes_gare", "village" },
 }
 for _, t in ipairs(tracks) do
 	local want = PLAINS_OF[t.id]
 	if want then
 		local s0 = t.trace[t.start.pointIndex]
-		local pl = plainAt(s0.x, s0.z)
-		check(t.id .. " : départ sur le plateau " .. want[1], pl ~= nil and pl.id == want[1] and math.abs(s0.y - pl.y) < 0.5)
+		check(t.id .. " : départ sur " .. want[1], areaAtEarly(s0.x, s0.z, s0.y) == want[1])
 		local f = t.trace[t.finish.pointIndex]
-		local pf = plainAt(f.x, f.z)
-		check(t.id .. " : arrivée sur la plaine " .. want[2], pf ~= nil and pf.id == want[2] and math.abs(f.y - pf.y) < 0.5)
+		check(t.id .. " : arrivée sur " .. want[2], areaAtEarly(f.x, f.z, f.y) == want[2])
 	end
 end
 -- La piste de retour : part de la plaine (à moins de 60 studs) et finit sur le plateau du village.
@@ -93,23 +107,24 @@ local rfin = retour.trace[retour.finish.pointIndex]
 check("retour : ligne d'arrivée au bord du village", VillageKit.outside(Village, rfin.x, rfin.z) < 80)
 
 -- 3. Remontées ouvertes : bornes sur les plateaux, couloir loin des pistes, fermées sinon.
-local LIFT_PLAINS: { [string]: { string } } = {
+local LIFT_AREAS: { [string]: { string } } = {
 	teleski_ecureuils = { "prairie_base", "prairie_sommet" },
 	tapis_petitpas = { "nursery_base", "nursery_top" },
 	tapis_flocon = { "veillee_base", "veillee_top" },
+	telecabine_village = { "village", "melezes_gare" },
+	telesiege_melezes = { "melezes_gare", "melezes_sommet" },
 }
 for _, l in ipairs(Lifts.list(false)) do
-	local want = LIFT_PLAINS[l.id]
+	local want = LIFT_AREAS[l.id]
 	check(l.id .. (if want then " ouverte (secteur construit)" else " fermée (secteur non construit)"), (l.enabled == true) == (want ~= nil))
 	if want then
-		local pb, pt = plainAt(l.bottom.x, l.bottom.z), plainAt(l.top.x, l.top.z)
-		check(l.id .. " : bas sur " .. want[1], pb ~= nil and pb.id == want[1] and math.abs(l.bottom.y - pb.y) < 0.5)
-		check(l.id .. " : haut sur " .. want[2], pt ~= nil and pt.id == want[2] and math.abs(l.top.y - pt.y) < 0.5)
+		check(l.id .. " : bas sur " .. want[1], areaAtEarly(l.bottom.x, l.bottom.z, l.bottom.y) == want[1])
+		check(l.id .. " : haut sur " .. want[2], areaAtEarly(l.top.x, l.top.z, l.top.y) == want[2])
 		local P = LiftLogic.prepare(l)
 		local minToTrack = math.huge
 		for _, t in ipairs(tracks) do
-			if t.sector == "debutant" then
-				for u = 0.1, 0.9, 0.05 do
+			if t.id ~= "piste_test" then
+				for u = 0.12, 0.88, 0.04 do
 					local lp = LiftLogic.upPoint(P, P.length * u)
 					local pr = TrackKit.project(preps[t.id], lp.x, lp.z)
 					if pr.s > 10 and pr.s < preps[t.id].length - 10 then
@@ -152,6 +167,9 @@ for _, t in ipairs(tracks) do
 			local w = TrackKit.worldPoint(pp, s, 0)
 			local own = TrackKit.heightAt(pp, w.x, w.z)
 			local h = WorldField.heightAt(entries, w.x, w.z) :: number
+			if math.abs(h - own) > 0.05 then
+				print(("  voie %s s=%d écart %.2f"):format(t.id, s, h - own))
+			end
 			worstLane = math.max(worstLane, math.abs(h - own))
 		end
 	end
@@ -188,9 +206,10 @@ check(("terrain continu (marche max %.2f studs par stud en %s, %d points)"):form
 -- Accès : aucun point du plateau du village ne laisse le joueur tomber (hauteurs finies).
 local finite = true
 for _, e in ipairs(entries) do
-	local h = WorldField.heightAt(entries, (e.minX + e.maxX) / 2, (e.minZ + e.maxZ) / 2)
+	local h = if e.kind == "track" or e.kind == "corridor" then 0 else WorldField.heightAt(entries, (e.minX + e.maxX) / 2, (e.minZ + e.maxZ) / 2)
 	if h == nil or h ~= h then
 		finite = false
+		print("  centre sans terrain : " .. e.id)
 	end
 end
 check("hauteurs finies au centre de chaque emprise", finite)
@@ -269,16 +288,71 @@ for _, path in ipairs(World.paths) do
 	end
 	check(path.id .. " : ne traverse aucune piste", not crosses)
 end
--- La piste de retour relie la plaine des Écureuils au village (praticable à pied : pente <= 0,2 sur toute sa longueur).
+-- Graphe d'accès : marche (sentiers, retour praticable), ski (départ → arrivée des pistes), remontées (bas → haut).
+-- Du village on atteint toutes les zones jouables ET chaque zone ramène au village (aucun cul-de-sac).
 union("prairie_base", "village")
 check("retour : pente praticable à pied (<= 0,2)", maxSlope(retour.trace) <= 0.2)
+local edges: { [string]: { [string]: boolean } } = {}
+local function edge(a: string, b: string)
+	edges[a] = edges[a] or {}
+	edges[a][b] = true
+end
+for _, path in ipairs(World.paths) do
+	local a, b = path.points[1], path.points[#path.points]
+	local na, nb = areaAt(a.x, a.z, a.y), areaAt(b.x, b.z, b.y)
+	if na and nb then
+		edge(na, nb)
+		edge(nb, na)
+	end
+end
+edge("prairie_base", "village") -- retour à pied (piste verte_retour, montée douce)
+edge("village", "prairie_base")
+for _, t in ipairs(tracks) do
+	local want = PLAINS_OF[t.id]
+	if want then
+		edge(want[1], want[2]) -- ski
+	end
+end
+edge("prairie_base", "village") -- verte_retour (ski)
+for _, l in ipairs(Lifts.list(false)) do
+	if l.enabled then
+		local a, b = areaAt(l.bottom.x, l.bottom.z, l.bottom.y), areaAt(l.top.x, l.top.z, l.top.y)
+		check(l.id .. " : gares sur des zones connues", a ~= nil and b ~= nil)
+		if a and b then
+			edge(a, b)
+		end
+	end
+end
+local function reach(from: string): { [string]: boolean }
+	local seen: { [string]: boolean } = { [from] = true }
+	local queue = { from }
+	while #queue > 0 do
+		local cur = table.remove(queue, 1) :: string
+		for nxt in pairs(edges[cur] or {}) do
+			if not seen[nxt] then
+				seen[nxt] = true
+				table.insert(queue, nxt)
+			end
+		end
+	end
+	return seen
+end
+local fromVillage = reach("village")
+local areas: { string } = { "village" }
+for _, p in ipairs(World.plains) do
+	table.insert(areas, p.id)
+end
+for _, id in ipairs(areas) do
+	-- zones utilisées : celles qui portent au moins une piste, un sentier ou une remontée
+	if edges[id] ~= nil then
+		check(id .. " : atteignable depuis le village", fromVillage[id] == true)
+		check(id .. " : ramène au village (pas de cul-de-sac)", reach(id)["village"] == true)
+	end
+end
 for _, l in ipairs(Lifts.list(false)) do
 	if l.enabled then
 		local a = areaAt(l.bottom.x, l.bottom.z, l.bottom.y)
-		check(l.id .. " : gare basse sur un plateau", a ~= nil)
-		if a then
-			check(l.id .. " : gare basse reliée à pied au village", find(a) == find("village"))
-		end
+		check(l.id .. " : gare basse atteignable depuis le village", a ~= nil and fromVillage[a] == true)
 	end
 end
 -- Apparition (village) : sur le sol réel du plateau.

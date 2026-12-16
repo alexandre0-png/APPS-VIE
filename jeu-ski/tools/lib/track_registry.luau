@@ -9,6 +9,10 @@ function Registry.all(): { any }
 		require("../../src/ReplicatedStorage/Config/Tracks/VerteRetour"),
 		require("../../src/ReplicatedStorage/Config/Tracks/VertePetitPas"),
 		require("../../src/ReplicatedStorage/Config/Tracks/VerteVeillee"),
+		require("../../src/ReplicatedStorage/Config/Tracks/BleueMeleze"),
+		require("../../src/ReplicatedStorage/Config/Tracks/BleueCime"),
+		require("../../src/ReplicatedStorage/Config/Tracks/BleueCombe"),
+		require("../../src/ReplicatedStorage/Config/Tracks/BleueVallee"),
 	}
 end
 return Registry

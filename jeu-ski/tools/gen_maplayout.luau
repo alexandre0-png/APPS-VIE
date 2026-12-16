@@ -7,6 +7,7 @@ local Lifts = require("../src/ReplicatedStorage/Config/Lifts")
 local World = require("../src/ReplicatedStorage/Config/World")
 local Registry = require("./lib/track_registry")
 local Layout = require("./lib/maplayout_rules")
+local Arenas = require("../src/ReplicatedStorage/Config/Arenas")
 
 local tracks = {}
 for _, t in ipairs(Registry.all()) do
@@ -28,6 +29,12 @@ for _, t in ipairs(tracks) do
 end
 grow(Village.center.x - Village.halfSize.x, Village.center.z - Village.halfSize.z, 0)
 grow(Village.center.x + Village.halfSize.x, Village.center.z + Village.halfSize.z, 0)
+for _, a in ipairs(World.plains) do
+	if a.id == Arenas[1].plain or string.sub(a.id, 1, 8) == "melezes_" then
+		grow(a.cx - a.halfX, a.cz - a.halfZ, 0)
+		grow(a.cx + a.halfX, a.cz + a.halfZ, 0)
+	end
+end
 for _, l in ipairs(Layout.openLifts(Lifts)) do
 	grow(l.bottom.x, l.bottom.z, 20)
 	grow(l.top.x, l.top.z, 20)
@@ -135,6 +142,49 @@ add(
 		Layout.round((pz1 - pz0) / (W.maxZ - W.minZ))
 	)
 )
+do
+	-- Zone Mélèzes : emprise des pistes du secteur « melezes » et de ses plateaux.
+	local mx0, mx1, mz0, mz1 = math.huge, -math.huge, math.huge, -math.huge
+	for _, t in ipairs(tracks) do
+		if t.sector == "melezes" then
+			local p = TrackKit.prepare(t, 8)
+			for _, s in ipairs(p.samples) do
+				if s.z <= 2000 then
+					mx0, mx1, mz0, mz1 = math.min(mx0, s.x), math.max(mx1, s.x), math.min(mz0, s.z), math.max(mz1, s.z)
+				end
+			end
+		end
+	end
+	for _, pl in ipairs(World.plains) do
+		if string.sub(pl.id, 1, 8) == "melezes_" then
+			mx0, mx1, mz0, mz1 = math.min(mx0, pl.cx - pl.halfX), math.max(mx1, pl.cx + pl.halfX), math.min(mz0, pl.cz - pl.halfZ), math.max(mz1, pl.cz + pl.halfZ)
+		end
+	end
+	add(
+		('\t{ id = "melezes", nameKey = "map.zone.melezes.name", rect = { x = %.4f, y = %.4f, w = %.4f, h = %.4f } },'):format(
+			nx(mx0),
+			nz(mz0),
+			Layout.round((mx1 - mx0) / (W.maxX - W.minX)),
+			Layout.round((mz1 - mz0) / (W.maxZ - W.minZ))
+		)
+	)
+end
+do
+	local pl
+	for _, a in ipairs(World.plains) do
+		if a.id == Arenas[1].plain then
+			pl = a
+		end
+	end
+	add(
+		('\t{ id = "arene", nameKey = "map.zone.arene.name", rect = { x = %.4f, y = %.4f, w = %.4f, h = %.4f } },'):format(
+			nx(pl.cx - pl.halfX),
+			nz(pl.cz - pl.halfZ),
+			Layout.round(2 * pl.halfX / (W.maxX - W.minX)),
+			Layout.round(2 * pl.halfZ / (W.maxZ - W.minZ))
+		)
+	)
+end
 add("}")
 add("")
 add("return MapLayout")

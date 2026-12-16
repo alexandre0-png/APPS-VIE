@@ -28,7 +28,7 @@ local function rootOf(player: Player)
 end
 
 -- Descente libre : mesurée par la session Glisse (DescentService + DescentValidator, position serveur à 10 Hz).
--- Ce service prend la main sur le versement (DescentApi.setHandler) : record personnel, Progression.reportActivity
+-- Ce service consomme DescentApi.descentFinished (mesure seule) et verse : record personnel, Progression.reportActivity
 -- (anti-répétition, plafonds, premières fois, passes, saison) puis événement de mission.
 local function onDescent(player: Player, summary, req)
 	if not req then
@@ -102,12 +102,13 @@ function Descent.init(init)
 	Players.PlayerRemoving:Connect(function(player)
 		visitedCache[player] = nil
 	end)
-	-- Descente mesurée par la Glisse : on prend la main sur le versement (une seule voie vers Progression).
+	-- Descente mesurée par la Glisse : ce service est le seul chemin de versement vers Progression.
 	local apiNode = ServerScriptService:FindFirstChild("Glisse") and ServerScriptService.Glisse:FindFirstChild("DescentApi")
 	if apiNode then
 		local ok, api = pcall(require, apiNode)
 		if ok then
-			api.setHandler(function(player, summary, req)
+			-- DescentApi = mesure seule : le versement passe uniquement par ce service.
+			api.descentFinished:connect(function(player, summary, req)
 				onDescent(player, summary, req)
 			end)
 		else
