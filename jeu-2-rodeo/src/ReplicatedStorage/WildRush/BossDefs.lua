@@ -79,7 +79,7 @@ BossDefs.Islands = {
 			Rank = 3,
 			Height = 11,
 			Needs = { { "High" }, { "Heavy", "Swift" }, { "Swift", "High", "Heavy" } },
-			Moves = { "Sept têtes", "Marée venimeuse", "Renaissance de l'hydre" },
+			Moves = { "Sept têtes", "Marée venimeuse", "Renaissance de l’hydre" },
 		},
 	},
 	Jungle = {
@@ -123,7 +123,7 @@ BossDefs.Islands = {
 			Rank = 3,
 			Height = 9,
 			Needs = { { "Heavy" }, { "Swift", "High" }, { "High", "Heavy", "Swift" } },
-			Moves = { "Charge des cornes", "Ruée du canyon", "Fureur de l'Oryx" },
+			Moves = { "Charge des cornes", "Ruée du canyon", "Fureur de l’Oryx" },
 		},
 	},
 	PurpleCanyon = {
@@ -135,7 +135,7 @@ BossDefs.Islands = {
 			Rank = 3,
 			Height = 8,
 			Needs = { { "Swift" }, { "Heavy", "High" }, { "Swift", "High", "Heavy" } },
-			Moves = { "Bond des falaises", "Écho de cristal", "Griffes d'améthyste" },
+			Moves = { "Bond des falaises", "Écho de cristal", "Griffes d’améthyste" },
 		},
 	},
 	Snow = {
@@ -289,7 +289,7 @@ BossDefs.Islands = {
 			Rank = 1,
 			Height = 8,
 			Needs = { { "High" }, { "Swift" } },
-			Moves = { "Serres", "Vent d'orage" },
+			Moves = { "Serres", "Vent d’orage" },
 		},
 		{
 			Id = "PhoenixAncestral",
@@ -346,7 +346,7 @@ BossDefs.Islands = {
 	},
 }
 
-local PHASE_NAMES = { "L'assaut", "La traque", "La furie" }
+local PHASE_NAMES = { "L’assaut", "La traque", "La furie" }
 local AIMS = { "random", "aimed", "feint" }
 local HP = { { 2, 3 }, { 2, 3, 3 }, { 3, 3, 4 } } -- points de vie par phase, selon le rang
 local HEARTS = { 4, 3, 3 }
@@ -391,7 +391,7 @@ function BossDefs.build(island: string, def)
 		})
 		table.insert(phases, {
 			Id = i,
-			Name = PHASE_NAMES[math.min(i, 3)] .. " : " .. def.Moves[i],
+			Name = PHASE_NAMES[math.min(i, 3)] .. " : " .. def.Moves[i],
 			Behaviour = aim,
 			Hp = HP[def.Rank][i],
 			Pattern = pattern,

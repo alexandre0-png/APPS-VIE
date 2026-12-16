@@ -222,7 +222,7 @@ ZooData.Decorations = {
 	{ Id = "tree_palm", Name = "Palmier", Kind = "habitat", Style = "tropical", Price = 110, Attract = 2 },
 	{ Id = "tree_pine", Name = "Sapin givré", Kind = "habitat", Style = "winter", Price = 130, Attract = 2 },
 	{ Id = "rock_big", Name = "Gros rocher", Kind = "habitat", Style = "natural", Price = 80, Attract = 1 },
-	{ Id = "pond", Name = "Point d'eau", Kind = "habitat", Style = "natural", Price = 220, Attract = 4 },
+	{ Id = "pond", Name = "Point d’eau", Kind = "habitat", Style = "natural", Price = 220, Attract = 4 },
 	{ Id = "shelter", Name = "Abri", Kind = "habitat", Style = "safari", Price = 260, Attract = 3 },
 	{ Id = "sign_name", Name = "Panneau du nom", Kind = "habitat", Style = "modern", Price = 50, Attract = 1 },
 	{
@@ -416,7 +416,7 @@ ZooData.Decorations = {
 	},
 	{
 		Id = "tree_garden",
-		Name = "Arbre d'allée",
+		Name = "Arbre d’allée",
 		Kind = "zoo",
 		Style = "natural",
 		Price = 50,

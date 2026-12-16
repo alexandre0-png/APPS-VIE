@@ -238,7 +238,7 @@ Tables.JungleLevelNames = {
 	"Rivière aux hippopotames",
 	"Lianes et marais",
 	"Cœur de la jungle",
-	"L'anaconda ancestrale",
+	"L’anaconda ancestrale",
 }
 
 function Tables.buildJungle(capSpecies: boolean, capRuns: boolean, limit: number?)
@@ -366,9 +366,9 @@ end
 
 -- Noms des 5 niveaux (document economie V2, sections 3.3 a 3.5).
 Tables.LevelNames = {
-	Glacier = { "Contreforts", "Cols venteux", "Glaciers suspendus", "Crête des aigles", "L'aigle ancestral" },
-	Polar = { "Premières neiges", "La banquise", "Aurores", "Blizzard", "L'ours polaire ancestral" },
-	Antique = { "Les ruines", "La Grande Muraille", "Le temple", "Le labyrinthe", "L'hydre ancestrale" },
+	Glacier = { "Contreforts", "Cols venteux", "Glaciers suspendus", "Crête des aigles", "L’aigle ancestral" },
+	Polar = { "Premières neiges", "La banquise", "Aurores", "Blizzard", "L’ours polaire ancestral" },
+	Antique = { "Les ruines", "La Grande Muraille", "Le temple", "Le labyrinthe", "L’hydre ancestrale" },
 }
 
 local FULL = {

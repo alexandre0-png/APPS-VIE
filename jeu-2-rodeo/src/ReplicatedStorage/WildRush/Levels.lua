@@ -11,7 +11,7 @@ Levels.Islands = {
 		Levels = {
 			{ Id = 1, Name = "Premiers pas", Objectives = { { Kind = "IslandSpecies" } } },
 			{ Id = 2, Name = "Le troupeau", Objectives = { { Kind = "IslandSpecies" } } },
-			{ Id = 3, Name = "Point d'eau", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 3, Name = "Point d’eau", Objectives = { { Kind = "IslandSpecies" } } },
 			{ Id = 4, Name = "Grande migration", Objectives = { { Kind = "IslandSpecies" } } },
 			{ Id = 5, Name = "Le buffle alpha", Objectives = { { Kind = "IslandSpecies" } } },
 		},
@@ -26,7 +26,7 @@ Levels.Islands = {
 			{ Id = 2, Name = "Le fleuve", Objectives = { { Kind = "IslandSpecies" } } },
 			{ Id = 3, Name = "Les lianes", Objectives = { { Kind = "IslandSpecies" } } },
 			{ Id = 4, Name = "Le territoire du tigre", Objectives = { { Kind = "IslandSpecies" } } },
-			{ Id = 5, Name = "L'anaconda ancestral", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 5, Name = "L’anaconda ancestral", Objectives = { { Kind = "IslandSpecies" } } },
 		},
 	},
 	-- Iles 3 a 5 (lot 3) : Montagnes glacees, Terrains polaires, Antique (noms de niveau : ProgressionTables.LevelNames).
@@ -38,7 +38,7 @@ Levels.Islands = {
 			{ Id = 2, Name = "Cols venteux", Objectives = { { Kind = "IslandSpecies" } } },
 			{ Id = 3, Name = "Glaciers suspendus", Objectives = { { Kind = "IslandSpecies" } } },
 			{ Id = 4, Name = "Crête des aigles", Objectives = { { Kind = "IslandSpecies" } } },
-			{ Id = 5, Name = "L'aigle ancestral", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 5, Name = "L’aigle ancestral", Objectives = { { Kind = "IslandSpecies" } } },
 		},
 	},
 	{
@@ -49,7 +49,7 @@ Levels.Islands = {
 			{ Id = 2, Name = "La banquise", Objectives = { { Kind = "IslandSpecies" } } },
 			{ Id = 3, Name = "Aurores", Objectives = { { Kind = "IslandSpecies" } } },
 			{ Id = 4, Name = "Blizzard", Objectives = { { Kind = "IslandSpecies" } } },
-			{ Id = 5, Name = "L'ours polaire ancestral", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 5, Name = "L’ours polaire ancestral", Objectives = { { Kind = "IslandSpecies" } } },
 		},
 	},
 	{
@@ -60,7 +60,7 @@ Levels.Islands = {
 			{ Id = 2, Name = "La Grande Muraille", Objectives = { { Kind = "IslandSpecies" } } },
 			{ Id = 3, Name = "Le temple", Objectives = { { Kind = "IslandSpecies" } } },
 			{ Id = 4, Name = "Le labyrinthe", Objectives = { { Kind = "IslandSpecies" } } },
-			{ Id = 5, Name = "L'hydre ancestrale", Objectives = { { Kind = "IslandSpecies" } } },
+			{ Id = 5, Name = "L’hydre ancestrale", Objectives = { { Kind = "IslandSpecies" } } },
 		},
 	},
 }

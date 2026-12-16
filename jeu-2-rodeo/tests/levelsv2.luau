@@ -28,9 +28,9 @@ end
 local total = 0
 for _, id in ipairs(Islands.Order) do
 	local t = Tables.Islands[id]
-	check(id .. " : table V2 (5 niveaux numerotes)", t ~= nil and #t.Levels == 5 and t.Levels[5].Id == 5)
+	check(id .. " : table V2 (5 niveaux numerotes)", t ~= nil and #t.Levels == 5 and t.Levels[5].Id == 5)
 	total += #t.Levels
-	check(id .. " : table valide", #Objectives.validateIsland(t) == 0)
+	check(id .. " : table valide", #Objectives.validateIsland(t) == 0)
 	-- monotonie : une meme sorte d'objectif ne baisse jamais d'un niveau au suivant (cible, puis seuil)
 	local last = {}
 	local monotone, thresholdsOk, boss = true, true, 0
@@ -55,15 +55,15 @@ for _, id in ipairs(Islands.Order) do
 			end
 			if o.Kind == "BossDefeated" then
 				boss += 1
-				check(id .. " : boss uniquement au niveau 5", i == 5)
+				check(id .. " : boss uniquement au niveau 5", i == 5)
 			end
 		end
 	end
-	check(id .. " : objectifs monotones (jamais plus faciles au niveau suivant) et especes atteignables", monotone)
-	check(id .. " : seuils par exploration pris en charge par le profil", thresholdsOk)
-	check(id .. " : un seul boss, au niveau 5", boss == 1)
+	check(id .. " : objectifs monotones (jamais plus faciles au niveau suivant) et especes atteignables", monotone)
+	check(id .. " : seuils par exploration pris en charge par le profil", thresholdsOk)
+	check(id .. " : un seul boss, au niveau 5", boss == 1)
 	check(
-		id .. " : nombre d'explorations croissant",
+		id .. " : nombre d’explorations croissant",
 		(function()
 			local prev = 0
 			for _, level in ipairs(t.Levels) do
@@ -83,14 +83,14 @@ end
 check("25 niveaux au total", total == 25)
 check(
 	"noms de niveau presents",
-	Tables.Savanna.Levels[1].Name == "Découverte" and Tables.Antique.Levels[5].Name == "L'hydre ancestrale"
+	Tables.Savanna.Levels[1].Name == "Découverte" and Tables.Antique.Levels[5].Name == "L’hydre ancestrale"
 )
 -- quelques valeurs du document (section 3)
 check(
 	-- v103 (« plus d'explorations ») : Savane 2 = 7 explorations cumulees (5 de plus que le niveau 1 au lieu de 3, x1,67)
 	-- IMPL-HABITATS-NIVEAUX : l'objectif « 1 habitat au niveau 2 » devient « habitat Buffle au niveau 2 » (le Buffle est
 	-- possede des le depart : meme amelioration simple, mais nommee comme dans le jeu de reference)
-	"Savane 2 : 7 explorations, habitat Buffle niveau 2 (tables v103 + habitats)",
+	"Savane 2 : 7 explorations, habitat Buffle niveau 2 (tables v103 + habitats)",
 	(function()
 		local ok1, ok2 = false, false
 		for _, o in ipairs(Tables.Savanna.Levels[2].Objectives) do
@@ -102,7 +102,7 @@ check(
 )
 check(
 	-- v103 : Antique 5 = 358 explorations cumulees (increments 24/50/70/88/126 au lieu de 22/33/45/50/70) ; pieces inchangees
-	"Antique 5 : 358 explorations, 255 000 pieces (tables v103 : explorations relevees, pieces inchangees)",
+	"Antique 5 : 358 explorations, 255 000 pieces (tables v103 : explorations relevees, pieces inchangees)",
 	(function()
 		local a, b = false, false
 		for _, o in ipairs(Tables.Antique.Levels[5].Objectives) do

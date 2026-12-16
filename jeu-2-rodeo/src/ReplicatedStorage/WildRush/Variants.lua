@@ -256,7 +256,7 @@ local DATA = {
 		{ "Dore", "Tigre Doré", "Uncommon", { 235, 185, 80 }, { 120, 75, 30 } },
 		{ "Sable", "Tigre des Sables", "Uncommon", { 215, 190, 140 }, { 110, 85, 55 } },
 		{ "Blanc", "Tigre Blanc", "Rare", { 245, 245, 240 }, { 80, 95, 130 } },
-		{ "Noir", "Tigre d'Ébène", "Rare", { 45, 42, 48 }, { 120, 110, 130 } },
+		{ "Noir", "Tigre d’Ébène", "Rare", { 45, 42, 48 }, { 120, 110, 130 } },
 		{ "Cuivre", "Tigre Cuivré", "Rare", { 190, 100, 50 }, { 70, 35, 20 } },
 		{ "Azur", "Tigre Azur", "Epic", { 80, 160, 235 }, { 25, 50, 110 } },
 		{ "Braise", "Tigre Braise", "Epic", { 235, 70, 40 }, { 255, 200, 60 } },
