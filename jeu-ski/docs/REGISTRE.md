@@ -95,8 +95,8 @@ Corrigés pendant le tour :
 - Freestyle.Zones branchée sur FreestyleZones : les concours sont joignables.
 | Sév. | Session | Défaut restant |
 |---|---|---|
-| moyenne (latente) | Glisse | G4 `FreestyleValidator.lineResidual` (79-98) : temps non centré ; si `os.clock()` serveur est grand (~semaines), sauts honnêtes rejetés « ballistic » + signalés. Centrer t comme `fitParabola`. À mesurer en Studio |
-| faible | Glisse | D3 arrêt immobile sur la piste compté dans la durée payée (borné par le délai de 157,5 s) |
+| ~~moyenne~~ corrigé 8679962 | Glisse | G4 `FreestyleValidator.lineResidual` (79-98) : temps non centré ; si `os.clock()` serveur est grand (~semaines), sauts honnêtes rejetés « ballistic » + signalés. Centrer t comme `fitParabola`. À mesurer en Studio |
+| ~~faible~~ corrigé 8679962 | Glisse | D3 arrêt immobile sur la piste compté dans la durée payée (borné par le délai de 157,5 s) |
 | info | Glisse / Compétitions | contrat `canEnterTrack` : Glisse exige `{ok=true}`, Compétitions accepte aussi `true` |
 
 ### Avant une version testable en Studio (inventaire Technique, 2026-12-16, sur 35a988c6)

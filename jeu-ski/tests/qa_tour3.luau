@@ -385,7 +385,7 @@ H.test("G3 figure honnête avec grab (360 + method, grand vol 0° + indy) toujou
 	H.eq(select(2, FsValidator.claimGrab(e.tracker, "indy", 1, 1)), "already_grabbed")
 end)
 
-H.known("Glisse", "G4 FreestyleValidator.lineResidual stable quand os.clock est grand (horloge serveur de plusieurs semaines)", function()
+H.test("G4 FreestyleValidator.lineResidual stable quand os.clock est grand (horloge serveur de plusieurs semaines)", function()
 	-- trajectoire horizontale PARFAITEMENT rectiligne (30 studs/s, 27 échantillons à 30 Hz), décalée dans le temps
 	local worst, at = 0, 0
 	for _, off in { 1e5, 1e6, 3e6, 5e6, 7e6 } do
@@ -1421,7 +1421,7 @@ H.test("D2 une descente complète au rythme de référence (avgTimeSec et temps 
 	H.eq(#bad, 0, "pistes où une descente complète honnête ne rapporte rien : " .. table.concat(bad, " ; "))
 end)
 
-H.known("Glisse", "D3 l'attente immobile sur la piste ne compte pas dans la durée récompensée (sinon 25 % de piste en 3 s + arrêt = payé)", function()
+H.test("D3 l'attente immobile sur la piste ne compte pas dans la durée récompensée (sinon 25 % de piste en 3 s + arrêt = payé)", function()
 	local tr = trackById("bleue_vallee")
 	local L = tr.prep.length
 	local tMin = minFor(tr)
