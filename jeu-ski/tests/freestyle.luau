@@ -548,6 +548,11 @@ H.test("durée minimale par piste : Economy.minRunSecondsFor(temps d'or), goldSe
 	H.eq(RewardBridge.raceContext({ status = "finished", rawTime = 3 }, ctxFor(5)), nil, "plancher 8 s")
 	H.ok(RewardBridge.raceContext({ status = "finished", rawTime = 9 }, ctxFor(5)), "plancher 8 s : 9 s payé")
 	H.eq(RewardBridge.raceContext({ status = "finished", rawTime = 19 }, ctxFor(90)), nil, "piste longue : plafond 20 s")
+	-- surcharge explicite de la piste : prioritaire sur la règle
+	local o = ctxFor(18)
+	o.track.minRunSeconds = 14
+	H.eq(RewardBridge.raceContext({ status = "finished", rawTime = 11 }, o), nil, "surcharge 14 s > règle 10 s")
+	H.ok(RewardBridge.raceContext({ status = "finished", rawTime = 15 }, o))
 	-- sans fonction fournie (Économie non intégrée) : seuil global, goldSeconds tout de même transmis
 	local c = ctxFor(18)
 	c.minRunFor = nil

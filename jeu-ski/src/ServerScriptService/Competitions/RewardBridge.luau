@@ -23,12 +23,15 @@ function Bridge.raceContext(entry, ctx)
 	-- Durée minimale PAR PISTE (arbitrage Économie) : Economy.minRunSecondsFor(temps d'or) quand elle est fournie (ctx.minRunFor),
 	-- sinon seuil de piste explicite, sinon seuil global. Les pistes courtes (temps d'or ≤ 20 s) paient ainsi leurs vainqueurs.
 	local gold = ctx.track.race and ctx.track.race.parTime and ctx.track.race.parTime.fast
-	local minRun = ctx.track.minRunSeconds or ctx.minRunSeconds
+	local minRun = ctx.minRunSeconds
 	if ctx.minRunFor and type(gold) == "number" then
 		local ok, v = pcall(ctx.minRunFor, gold)
 		if ok and type(v) == "number" then
 			minRun = v
 		end
+	end
+	if ctx.track.minRunSeconds then
+		minRun = ctx.track.minRunSeconds -- surcharge explicite de la piste (prioritaire sur la règle)
 	end
 	if entry.rawTime < minRun then
 		return nil, "too_short"
