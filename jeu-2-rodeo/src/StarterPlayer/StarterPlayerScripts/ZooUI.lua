@@ -464,6 +464,7 @@ function ZooUI:Open()
 	self.openedAt = os.clock()
 	self:SetMessage("")
 	self.root.Visible = true
+	MenuKit.popIn(self.root) -- ouverture courte, echelle finale forcee
 	self.token += 1
 	self:Send({ action = "view" })
 	self:Render()
@@ -953,7 +954,23 @@ end
 function ZooUI:RenderHabitats()
 	self.title.Text = "HABITATS"
 	self.fresh, self.freshFor = nil, nil -- liste des habitats : la prochaine ouverture d'un habitat relit les nouveautes
-	self:RenderHabitatCards(0, true)
+	local order = self:RenderHabitatCards(0, true)
+	-- consigne courte adaptee a l'appareil (souris, toucher, manette) sous la liste
+	if Model.habitats(self.view, self.getCoins())[1] then
+		local hint = label(
+			self.content,
+			MenuKit.hint("Open") .. " pour voir son habitat",
+			UDim2.new(),
+			UDim2.new(1, -12, 0, 28),
+			{
+				color = rgb(UI.TextMuted),
+				align = Enum.TextXAlignment.Center,
+				max = 18,
+			}
+		)
+		hint.Name = "Hint"
+		hint.LayoutOrder = order + 1
+	end
 end
 
 -- Portrait de l'espece d'un habitat (image UIImages.Species, sinon couleur de base du catalogue et initiale).

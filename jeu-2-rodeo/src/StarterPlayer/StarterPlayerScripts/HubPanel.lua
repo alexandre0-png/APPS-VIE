@@ -143,6 +143,7 @@ function HubPanel:Open(mode, progress)
 	self.mode = mode
 	self:Layout()
 	self:Render(progress)
+	MenuKit.popIn(self.panel) -- ouverture courte, echelle finale forcee
 end
 
 function HubPanel:Close()

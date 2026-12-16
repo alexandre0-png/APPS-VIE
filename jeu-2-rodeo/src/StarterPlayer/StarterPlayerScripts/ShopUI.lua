@@ -771,6 +771,8 @@ function ShopUI:Open()
 		self:_build()
 	end
 	self.root.Visible = true
+	MenuKit.popIn(self.panel) -- ouverture courte, echelle finale forcee
+	self.message.Text = MenuKit.hint("Open") -- consigne adaptee a l'appareil, remplacee par les messages d'achat
 	if self.deps.requestProgress then
 		self.deps.requestProgress()
 	end

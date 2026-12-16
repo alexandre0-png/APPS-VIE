@@ -248,6 +248,9 @@ function MissionsUI:IsOpen()
 end
 
 function MissionsUI:Open(progress)
+	if not self.open then
+		MenuKit.popIn(self.pad) -- ouverture courte, echelle finale forcee
+	end
 	self.open = true
 	self.pad.Visible = true
 	if progress ~= nil and progress ~= self.progress then

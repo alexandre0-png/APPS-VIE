@@ -972,6 +972,11 @@ if ZooUI then
 			end
 		end
 		check(tag .. " : niveau en 9 segments sur la carte", segs == 9)
+		local hint = ui.root:FindFirstChild("Hint", true)
+		local want = sc.tv and "A : ouvrir" or (sc.touch and "Touche une carte" or "Clique sur une carte")
+		check(tag .. " : consigne adaptee a l'appareil (" .. want .. ")", hint ~= nil and hint.Text:find(want, 1, true) == 1)
+		local os1 = ui.root:FindFirstChild("OpenScale")
+		check(tag .. " : animation d'ouverture courte, echelle finale forcee", os1 ~= nil and os1.Scale == 1)
 		ui.detail, ui.detailMode = "Buffalo", "habitat"
 		ui:Render()
 		advance(0.3)
