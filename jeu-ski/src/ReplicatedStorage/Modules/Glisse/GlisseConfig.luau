@@ -463,6 +463,7 @@ GlisseConfig.descent = {
 	minRunGoldFraction = 0.6, -- seuil par piste = max(minRunFloor, min(20, floor(0,6 × temps d'or))) (règle Économie)
 	minRunFloor = 8,
 	minFraction = 0.25, -- part minimale de la piste parcourue pour une récompense
+	minProgressSpeed = 2, -- studs/s le long de la piste : en dessous, l'intervalle ne compte pas dans la durée
 	startWindow = 60, -- studs depuis le départ pour une descente « complète »
 	minPace = 0.5, -- borne basse du facteur de régularité (temps moyen / temps réel)
 }

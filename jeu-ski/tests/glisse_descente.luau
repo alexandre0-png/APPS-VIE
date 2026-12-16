@@ -119,6 +119,23 @@ do
 	check("descente courte (5 s, 100 studs) : pas de récompense", req == nil)
 end
 
+-- 4bis. Arrêt immobile sur la piste : non compté dans la durée payée (QA D3)
+do
+	local run = Descent.newRun(Config, TrackKit, PisteTest, prep, 0, 0, "idle")
+	local t = 0
+	for i = 1, 50 do -- 5 s à 20 studs/s
+		t = i / 10
+		local p = TrackKit.pointAt(prep, i * 2)
+		Descent.push(run, { t = t, x = p.x, y = p.y, z = p.z })
+	end
+	local p = TrackKit.pointAt(prep, 100)
+	for i = 1, 1200 do -- 120 s immobile
+		Descent.push(run, { t = t + i / 10, x = p.x, y = p.y, z = p.z })
+	end
+	local summary = Descent.finish(run, "ended", ctxD)
+	check("arrêt de 120 s exclu de la durée (≈ 5 s comptées)", summary.durationSec > 4.5 and summary.durationSec < 5.5, summary.durationSec)
+end
+
 -- 5. Délai entre deux récompenses (freestyle et descente)
 do
 	local paid = {}

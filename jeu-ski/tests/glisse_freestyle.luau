@@ -386,6 +386,19 @@ do
 	check("retour au départ : piste accessible seulement (canEnterTrack)", srv:find("Progression%.canEnterTrack") ~= nil and srv:find("canEnter%(player, pad:GetAttribute") ~= nil)
 end
 
+-- QA G4 : droite parfaite à horloge serveur élevée -> résidu nul (temps centré)
+do
+	for _, base in { 0, 2e6, 7e6 } do
+		local ts, vs = {}, {}
+		for i = 0, 20 do
+			ts[#ts + 1] = base + i / 30
+			vs[#vs + 1] = 40 * (i / 30) + 3
+		end
+		local r = Validator.lineResidual(ts, vs)
+		check(string.format("lineResidual droite parfaite à t0 = %g : résidu < 0,01", base), r < 0.01, r)
+	end
+end
+
 print(string.format("glisse_freestyle : %d réussis, %d échecs", passed, failed))
 if failed > 0 then
 	error("tests en échec")
