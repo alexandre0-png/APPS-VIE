@@ -183,7 +183,7 @@ H.test("Products : aucun produit en vente, ids factices, aucun achat de vitesse,
 	for _, group in { Products.GamePasses, Products.DevProducts, Products.Bundles } do
 		for key, p in group do
 			H.eq(p.onSale, false, key .. " onSale")
-			H.eq(p.id, 0, key .. " id")
+			H.eq(type(p.id), "number", key .. " id numérique (créé sur Roblox le 2026-12-16, onSale reste false)")
 			if p.robux > Products.ConfirmAboveRobux then
 				over += 1
 			end
