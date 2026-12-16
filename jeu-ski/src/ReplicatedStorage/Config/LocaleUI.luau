@@ -738,4 +738,38 @@ k(
 )
 k("ui.boards.loading.body", "Chargement…", "Loading…", "Cargando…", "Wird geladen…", "A carregar…", "Caricamento…")
 
+-- Événements ---------------------------------------------------------------------------------------
+k("event.flash_race.name", "Course éclair", "Flash race", "Carrera relámpago", "Blitzrennen", "Corrida relâmpago", "Gara lampo")
+k("event.snowball_frenzy.name", "Frénésie de boules de neige", "Snowball frenzy", "Frenesí de bolas de nieve", "Schneeball-Rausch", "Frenesim de bolas de neve", "Frenesia di palle di neve")
+k(
+	"ui.events.running.label",
+	"En cours · fin dans {time}",
+	"Live · ends in {time}",
+	"En curso · termina en {time}",
+	"Läuft · endet in {time}",
+	"Em curso · termina em {time}",
+	"In corso · termina tra {time}"
+)
+k("ui.events.upcoming.label", "Commence dans {time}", "Starts in {time}", "Empieza en {time}", "Beginnt in {time}", "Começa em {time}", "Inizia tra {time}")
+k(
+	"ui.events.empty.body",
+	"Aucun événement prévu pour le moment.",
+	"No events scheduled right now.",
+	"No hay eventos programados ahora.",
+	"Gerade keine Events geplant.",
+	"Sem eventos agendados de momento.",
+	"Nessun evento in programma al momento."
+)
+k(
+	"ui.events.error.body",
+	"Calendrier indisponible pour le moment.",
+	"Calendar unavailable right now.",
+	"Calendario no disponible ahora.",
+	"Kalender gerade nicht verfügbar.",
+	"Calendário indisponível agora.",
+	"Calendario non disponibile al momento."
+)
+k("ui.events.announce.label", "{name} dans {n} min", "{name} in {n} min", "{name} en {n} min", "{name} in {n} Min.", "{name} em {n} min", "{name} tra {n} min")
+k("ui.events.start.label", "{name} commence !", "{name} is starting!", "¡{name} empieza!", "{name} beginnt!", "{name} começou!", "{name} inizia!")
+
 return Strings

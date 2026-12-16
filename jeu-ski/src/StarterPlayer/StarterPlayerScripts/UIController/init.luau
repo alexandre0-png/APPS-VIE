@@ -31,6 +31,8 @@ local Remotes = require(ReplicatedStorage.Remotes.Client)
 
 local HudView = require(script.HudView)
 local MenuView = require(script.MenuView)
+local EventsModel = require(Shared.UI.EventsModel)
+local EventsScreen = require(script.Screens.EventsScreen)
 local MapScreen = require(script.Screens.MapScreen)
 local MissionsScreen = require(script.Screens.MissionsScreen)
 local BoardsScreen = require(script.Screens.BoardsScreen)
@@ -232,6 +234,9 @@ local function buildViews()
 	renderers.leaderboards = function(container: Instance, c)
 		return BoardsScreen.render(container, c)
 	end
+	renderers.events = function(container: Instance, c)
+		return EventsScreen.render(container, c)
+	end
 	renderers.shop = function(container: Instance, c)
 		return ShopScreen.render(container, c, { toast = showToast })
 	end
@@ -377,6 +382,24 @@ local function bindRemotes()
 				(remote :: RemoteEvent).OnClientEvent:Connect(function(state: any)
 					if views then
 						views.race.setBattleState(state)
+					end
+				end)
+			end
+		end
+		if Names.EventAnnounce then
+			local ok, remote = pcall(Remotes.get, Names.EventAnnounce)
+			if ok then
+				(remote :: RemoteEvent).OnClientEvent:Connect(function(raw: any)
+					local a = EventsModel.normalizeAnnounce(raw)
+					local nameKey = if a then "event." .. a.id .. ".name" else nil
+					if not a or not nameKey or not Locale.Strings[nameKey] then
+						return
+					end
+					local name = text:t(nameKey, State.language)
+					if a.type == "announce" and a.minutes then
+						showToast(text:t("ui.events.announce.label", State.language, { name = name, n = a.minutes }))
+					elseif a.type == "start" then
+						showToast(text:t("ui.events.start.label", State.language, { name = name }))
 					end
 				end)
 			end
@@ -620,6 +643,8 @@ function UIController.start()
 	if Names.RequestRaceBoard and Names.RequestBattleBoard then
 		UIController.registerService("leaderboards")
 	end
+	-- Écran Événements : écran écrit (EventsScreen), service à déclarer dès que la remote RequestEvents existe
+	-- (UIController.registerService("events")) ; en attendant il reste « bientôt ».
 	if Names.ShopBuyItem then
 		UIController.registerService("shop")
 	end

@@ -19,6 +19,7 @@ local Items = require("../src/ReplicatedStorage/Config/Items")
 local RaceModel = require("../src/ReplicatedStorage/Shared/UI/RaceModel")
 local BoardModel = require("../src/ReplicatedStorage/Shared/UI/BoardModel")
 local BattleModel = require("../src/ReplicatedStorage/Shared/UI/BattleModel")
+local EventsModel = require("../src/ReplicatedStorage/Shared/UI/EventsModel")
 local Platform = require("../src/ReplicatedStorage/Shared/UI/Platform")
 
 ----------------------------------------------------------------------------------------------------
@@ -708,6 +709,34 @@ H.test("bataille : état validé, issue (victoire, défaite, nul, interrompu), a
 	H.eq(BattleModel.outcome({ aborted = true, win = true }), "aborted")
 	H.eq(BattleModel.outcome({ draw = true }), "draw")
 	H.eq(BattleModel.outcome({}), "lose")
+end)
+
+H.test("événements : occurrences validées, en cours d'abord, terminées ignorées, décomptes, annonces", function()
+	local now = 1000
+	local list = {
+		{ id = "b", startAt = 1600, endAt = 1900, activity = { type = "battle" } },
+		{ id = "a", startAt = 1300, endAt = 1600, activity = { type = "race" } },
+		{ id = "live", startAt = 900, endAt = 1100 },
+		{ id = "past", startAt = 100, endAt = 200 },
+		{ id = "bad", startAt = 5, endAt = 3 },
+		{ id = 5, startAt = 1, endAt = 2 },
+		"x",
+	}
+	local rows = EventsModel.normalize(list, now)
+	H.eq(#rows, 3)
+	H.eq(rows[1].id, "live")
+	H.ok(rows[1].running)
+	H.eq(rows[2].id, "a")
+	H.eq(rows[2].kind, "race")
+	H.eq(rows[3].id, "b")
+	H.eq(#EventsModel.normalize("x", now), 0)
+	H.eq(EventsModel.countdown(4600, 1000), "1h 00m")
+	H.eq(EventsModel.countdown(1250, 1000), "4m 10s")
+	H.eq(EventsModel.countdown(10, 1000), "0m 00s")
+	local a = EventsModel.normalizeAnnounce({ type = "announce", id = "flash_race", minutes = 5.9 })
+	H.eq(a.minutes, 5)
+	H.eq(EventsModel.normalizeAnnounce({ type = "hack", id = "x" }), nil)
+	H.eq(EventsModel.normalizeAnnounce({ type = "start" }), nil)
 end)
 
 H.finish("ui_models")

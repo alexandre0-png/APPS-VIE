@@ -11,6 +11,7 @@ local MapLayout = require("../src/ReplicatedStorage/Config/MapLayout")
 local Missions = require("../src/ReplicatedStorage/Config/Missions")
 local Progression = require("../src/ReplicatedStorage/Config/Progression")
 local Items = require("../src/ReplicatedStorage/Config/Items")
+local EventsConfig = require("../src/ReplicatedStorage/Config/Events")
 local Text = require("../src/ReplicatedStorage/Shared/UI/Text")
 
 Locale.merge(LocaleUI)
@@ -264,6 +265,15 @@ H.test("erreurs de Compétitions : chaque code d'erreur des contrôleurs a sa cl
 	for _, p in { "day", "week", "all" } do
 		entryOf("ui.boards." .. p .. ".btn")
 	end
+end)
+
+H.test("événements : chaque événement du calendrier a son nom traduit (6 langues)", function()
+	local n = 0
+	for _, e in EventsConfig.Schedule or EventsConfig.Rotation or {} do
+		entryOf("event." .. e.id .. ".name")
+		n += 1
+	end
+	H.ok(n >= 1, "événements lus : " .. n)
 end)
 
 H.test("Text : interpolation, repli de langue, choix de langue", function()
