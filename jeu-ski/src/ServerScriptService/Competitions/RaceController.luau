@@ -39,6 +39,7 @@ function Controller.new(deps)
 	self.lastAction = {} -- [key] = { [action] = t }
 	self.lastReward = {} -- [key] = { ["track:mode"] = t } récompense solo
 	self.counter = 0
+	self.lastPurge = 0
 	self.registry = deps.modules.Records.newRegistry(deps.cfg.LeaderboardSize)
 	self.stats = { created = 0, finished = 0, cancelled = 0, rewarded = 0, rejected = 0 }
 	return self
@@ -260,6 +261,8 @@ end
 
 local function finalize(self, race, now: number)
 	local d = self.d
+	-- La course est retirée AVANT tout paiement : si reportPlan cède la main, un tick suivant ne la rejouera pas.
+	dropRace(self, race)
 	local M = d.modules
 	local results = race.core:results()
 	self.stats.finished += 1
@@ -323,7 +326,7 @@ local function finalize(self, race, now: number)
 					rewardOutcome = if ok then res else { ok = false, err = "progression_error" }
 					if ok and res and res.ok then
 						self.stats.rewarded += 1
-						if race.solo or #results == 1 then
+						if plan.solo then
 							self.lastReward[e.key] = self.lastReward[e.key] or {}
 							self.lastReward[e.key][soloKey] = now
 						end
@@ -350,11 +353,14 @@ local function finalize(self, race, now: number)
 			runners = #results,
 		})
 	end
-	dropRace(self, race)
 end
 
 -- À appeler à chaque pas (≈ 10 Hz suffit : l'échantillonnage est limité par cfg.SampleInterval).
 function Controller:tick(now: number)
+	if now - self.lastPurge >= 30 then
+		self.lastPurge = now
+		self:purge(now)
+	end
 	local list = {}
 	for _, race in self.races do
 		table.insert(list, race)
@@ -383,11 +389,41 @@ function Controller:tick(now: number)
 	end
 end
 
--- Repositionnement légitime (chute, remise sur la piste) : n'est pas une triche de déplacement.
-function Controller:reposition(key: string, pos, now: number)
+-- Repositionnement : reason "server" = légitime (départ, chute) ; "speed"/"upward"/"teleport" = correction AntiExploit
+-- (compte comme infraction dans la course).
+function Controller:reposition(key: string, pos, now: number, reason: string?)
 	local race = self.byPlayer[key] and self.races[self.byPlayer[key]]
 	if race then
-		race.core:reposition(key, pos, now)
+		race.core:reposition(key, pos, now, reason)
+	end
+end
+
+-- Purge mémoire : cadences d'action et délais solo expirés (appelée depuis tick, et à la déconnexion pour lastAction).
+function Controller:forget(key: string)
+	self.lastAction[key] = nil
+end
+
+function Controller:purge(now: number)
+	for key, a in self.lastAction do
+		local fresh = false
+		for _, t in a do
+			if now - t < self.d.cfg.ActionCooldown then
+				fresh = true
+			end
+		end
+		if not fresh then
+			self.lastAction[key] = nil
+		end
+	end
+	for key, byTrack in self.lastReward do
+		for k, t in byTrack do
+			if now - t >= self.d.cfg.Reward.SoloCooldownSeconds then
+				byTrack[k] = nil
+			end
+		end
+		if next(byTrack) == nil then
+			self.lastReward[key] = nil
+		end
 	end
 end
 

@@ -33,7 +33,9 @@ function RaceRewards.plan(results, opts)
 			finishers += 1
 		end
 	end
-	local solo = rules.solo == true or #results == 1
+	-- Peloton trop petit (course solo, duel complice, second compte inactif) : traité comme solo : qualité plafonnée,
+	-- délai entre récompenses et aucun rang transmis (pas de bonus de victoire plein).
+	local solo = rules.solo == true or finishers < rc.MinFieldForPodium
 	local par = opts.race and opts.race.parTime
 	for _, e in results do
 		if e.status ~= "finished" then
@@ -72,6 +74,7 @@ function RaceRewards.plan(results, opts)
 					txId = RaceRewards.txId(opts.raceId, e.key),
 					rank = if solo then nil else e.rank, -- solo : pas de rang transmis (Progression le convertirait en bonus de victoire plein)
 					podium = podium == true,
+					solo = solo,
 					result = if solo then "finish" elseif e.rank == 1 and podium then "win" elseif podium then "podium" else "finish",
 				})
 			end
