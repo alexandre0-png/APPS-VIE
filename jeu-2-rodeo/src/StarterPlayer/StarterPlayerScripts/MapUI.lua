@@ -372,9 +372,13 @@ function MapUI.new(gui, deps)
 			)
 			UiKit.shape(chest, "Clasp", GOLD, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.2, 0.3), 0, 3)
 		end
-		rb.Activated:Connect(function()
-			self:CloseSheet() -- l'ecran des caisses passe devant la carte, jamais sous la fiche
-		end)
+		-- l'ecran des caisses passe devant la carte, jamais sous la fiche : on enveloppe Show (un seul gestionnaire
+		-- d'activation par bouton, celui de CrateUI : IMPL-BOUTONS)
+		local crateShow = self.rewards.Show
+		self.rewards.Show = function(crates, ...)
+			self:CloseSheet()
+			return crateShow(crates, ...)
+		end
 	end
 
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
