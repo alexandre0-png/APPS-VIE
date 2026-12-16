@@ -39,7 +39,8 @@ function Bridge.battleContext(entry, ctx)
 		return nil, "too_short"
 	end
 	return {
-		content = clip("match:" .. ctx.matchId, ctx.bridge.MaxContentLength),
+		-- contenu stable (mode + arène) : l'anti-répétition de Progression s'applique, pas de farm entre complices avec des matchs « neufs »
+		content = clip("battle:" .. ctx.mode .. ":" .. tostring(ctx.arenaId or "none"), ctx.bridge.MaxContentLength),
 		durationSec = entry.activeSeconds,
 		discipline = ctx.discipline or ctx.bridge.DefaultDiscipline,
 		score = entry.score,

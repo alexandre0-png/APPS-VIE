@@ -896,6 +896,7 @@ local function loadProgressionCo(opts)
 		multiplier = opts.multiplier or function()
 			return 1
 		end,
+		season = opts.season,
 	})
 	return Progression, player, data, calls, store, sig, stats
 end
@@ -1242,6 +1243,94 @@ H.test("RewardBridge transmet `night` (les missions de sponsor « course de nuit
 	local nightTrack = { id = "nocturne_veillee", difficulty = "green", night = true, race = classicTrack.race }
 	local ctx = raceCtx({ key = "u42", status = "finished", time = 30, rawTime = 30, rank = 1 }, "classic", nightTrack)
 	H.eq(ctx.night, true, "ctx.night absent (RewardBridge.luau : raceContext ne copie pas track.night)")
+end)
+
+----------------------------------------------------------------------------------------------------
+-- Descente libre, exploration, tutoriel, saison (blocants d'une 1re version testable)
+----------------------------------------------------------------------------------------------------
+H.test("tutoriel : prime 150 pièces + 60 XP versée une seule fois, après la durée minimale depuis « active »", function()
+	local P, player, data, _, store = loadProgressionCo()
+	P.onTutorialState(player, "done")
+	H.eq(store.p, nil, "« done » sans « active » : aucune prime")
+	P.onTutorialState(player, "active")
+	P.onTutorialState(player, "done")
+	H.eq(store.p, nil, "« done » immédiat : aucune prime (durée minimale)")
+	data.progression.tutorialStartedAt = os.time() - EconomyConfig.Onboarding.minSeconds - 1
+	P.onTutorialState(player, "skipped")
+	H.eq(store.p, nil, "« skipped » : aucune prime")
+	P.onTutorialState(player, "done")
+	H.eq(store.p.wallet.coins, EconomyConfig.Onboarding.tutorialCoins, "150 pièces")
+	H.eq(store.p.wallet.xp, EconomyConfig.Onboarding.tutorialXp, "60 XP")
+	P.onTutorialState(player, "done")
+	P.onTutorialState(player, "done")
+	H.eq(store.p.wallet.coins, EconomyConfig.Onboarding.tutorialCoins, "une seule fois")
+	data.progression.tutorialRewarded = nil -- profil restauré : le txId empêche tout de même un second versement
+	P.onTutorialState(player, "done")
+	H.eq(store.p.wallet.coins, EconomyConfig.Onboarding.tutorialCoins, "idempotent par txId")
+end)
+
+H.test("saison : points d'activité gagnés par reportActivity (clé de l'activité), jamais par un multiplicateur de passe", function()
+	local keys = {}
+	local P, player = loadProgressionCo({
+		season = {
+			onActivity = function(_, key)
+				table.insert(keys, key)
+				return 1
+			end,
+		},
+		multiplier = function()
+			return 2
+		end,
+	})
+	H.ok(P.reportActivity(player, req("race", { txId = "race:S1:42" })).ok)
+	H.ok(P.reportActivity(player, req("descent", { result = "finish", content = "d:1" })).ok)
+	H.eq(keys[1], "race")
+	H.eq(keys[2], "descent")
+	H.eq(#keys, 2, "un appel par activité versée")
+	-- rejeu du même txId : aucun point de plus
+	H.ok(P.reportActivity(player, req("race", { txId = "race:S1:42" })).duplicate)
+	H.eq(#keys, 2, "pas de point sur un doublon")
+	-- erreur de la saison : la récompense reste acquise
+	local P2, player2, _, _, store2 = loadProgressionCo({
+		season = {
+			onActivity = function()
+				error("saison indisponible")
+			end,
+		},
+	})
+	H.ok(P2.reportActivity(player2, req("race", { txId = "race:S2:42" })).ok)
+	H.ok(store2.p.wallet.coins > 0, "pièces versées malgré l'erreur de saison")
+end)
+
+H.test("descente libre : record personnel (1er passage = référence), réputation pb versée", function()
+	local P, player, data = loadProgressionCo()
+	H.eq(P.recordBest(player, "descent:t1", 40), false, "1er passage : référence, pas un record")
+	H.eq(P.recordBest(player, "descent:t1", 45), false, "plus lent")
+	H.eq(P.recordBest(player, "descent:t1", 38), true, "record battu")
+	H.eq(data.progression.bests["descent:t1"], 38)
+	H.eq(P.recordBest(player, "descent:t1", 0 / 0), false, "NaN ignoré")
+	H.eq(P.recordBest(player, "descent:t1", -3), false, "négatif ignoré")
+	local r = P.reportActivity(player, { activity = "descent", difficulty = 0.3, factor = 1, result = "pb", content = "descent:t1", durationSec = 38, txId = "descent:t1:42:1" })
+	H.ok(r.ok, tostring(r.err))
+	H.eq(r.granted.reputation, Rewards.Activities.descent.reputation.pb, "réputation pb")
+end)
+
+H.test("exploration : un point visité n'est récompensé qu'une fois, persistant", function()
+	local P, player, data, calls = loadProgressionCo()
+	local rq = { activity = "exploration", difficulty = 0.5, factor = 0, result = "finish", content = "poi:belvedere", durationSec = EconomyConfig.AntiFarm.minRunSeconds, txId = "poi:belvedere:42" }
+	local first = P.reportActivity(player, rq)
+	H.ok(first.ok and first.granted.coins >= 100, "première découverte")
+	P.markVisited(player, "belvedere")
+	H.eq(P.visitedSet(player).belvedere, true, "persisté")
+	local n = #calls
+	local again = P.reportActivity(player, rq)
+	H.ok(again.ok, tostring(again.err))
+	H.eq(#calls, n, "aucun nouveau versement (même txId, point déjà vu)")
+	rq.txId = "poi:belvedere:42:bis"
+	local replay = P.reportActivity(player, rq)
+	H.ok(replay.ok and replay.skipped == "nothing_to_grant", "sans txId identique : toujours rien (oneTimePerContent)")
+	H.eq(#calls, n, "toujours aucun versement")
+	H.ok(data.progression.af.seenC["poi:belvedere"], "mémorisé dans l'état anti-farm")
 end)
 
 H.finish("qa_integration")

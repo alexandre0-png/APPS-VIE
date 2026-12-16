@@ -48,6 +48,10 @@ function PlayerSettings.init(deps)
 		PlayerData.update(player, "progression", function(progression)
 			progression.tutorial = state
 		end)
+		-- Prime de tutoriel (Économie) : décidée et dédupliquée côté serveur par Progression.onTutorialState.
+		if deps.onTutorialState then
+			deps.onTutorialState(player, state.status)
+		end
 	end)
 end
 
