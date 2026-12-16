@@ -1111,6 +1111,47 @@ if AlbumUI then
 	end
 end
 
+-- ===== 5. BOUTIQUE =====
+local ShopUI = client("ShopUI")
+if ShopUI then
+	local LaunchM = fakeRequire(wr:FindFirstChild("Launch"))
+	local soonBefore = LaunchM.Flags.SOON_ITEMS
+	LaunchM.Flags.SOON_ITEMS = true -- articles « Bientôt » visibles : cartes dans tous les etats
+	for _, sc in ipairs(SCREENS) do
+		setDevice(sc)
+		local gui = newGui()
+		local shop = ShopUI.new(gui, {
+			getProgress = function()
+				return { OwnedPasses = {}, Skins = {}, Board = {} }
+			end,
+			onEquip = function() end,
+		})
+		shop:Open()
+		advance(0.1)
+		local tag = "boutique " .. sc.tag
+		audit(tag, sc, shop.panel)
+		local cards = 0
+		for _, d in ipairs(shop.grid:GetChildren()) do
+			if tostring(d.Name):sub(1, 5) == "Card_" then
+				cards += 1
+				check(tag .. " : carte " .. d.Name .. " : nom, prix, bouton", d:FindFirstChild("Name") ~= nil and d:FindFirstChild("PriceBadge") ~= nil and d:FindFirstChild("Action") ~= nil)
+			end
+		end
+		check(tag .. " : au moins une carte", cards >= 1)
+		for _, tabB in ipairs(shop.tabBar:GetChildren()) do
+			if tabB:IsA("TextButton") and tabB.Visible then
+				tabB.Activated:Fire()
+				advance(0.05)
+				audit(tag .. " onglet " .. tostring(tabB.Name), sc, shop.panel)
+				break
+			end
+		end
+		shop:Close()
+		gui.Parent = nil
+	end
+	LaunchM.Flags.SOON_ITEMS = soonBefore
+end
+
 print(string.format("menusinterieur : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then
 	process.exit(1)
