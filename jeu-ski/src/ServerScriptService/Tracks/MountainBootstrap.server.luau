@@ -41,3 +41,25 @@ if okS and swapped > 0 then
 	print(("[Decor] %d repères remplacés par des modèles"):format(swapped))
 end
 Workspace:SetAttribute("TerrainReady", true)
+
+-- Modèles Blender téléversés : chargement asynchrone (ne bloque pas les joueurs), puis remplacement des repères au fil de l'eau.
+task.defer(function()
+	local okL, DecorLoader = pcall(function()
+		return require(script.Parent:WaitForChild("DecorLoader"))
+	end)
+	local okA, assets = pcall(function()
+		return require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("DecorAssets"))
+	end)
+	if not (okL and okA) then
+		return
+	end
+	local lifts = Workspace:FindFirstChild("Lifts")
+	pcall(function()
+		(DecorLoader :: any).start(assets, function()
+			pcall(DecorSwap.swapAll, Workspace)
+			if lifts then
+				pcall(DecorSwap.swapAll, lifts)
+			end
+		end)
+	end)
+end)
