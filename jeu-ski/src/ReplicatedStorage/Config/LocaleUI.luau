@@ -438,4 +438,72 @@ k(
 	"Ricompensa non disponibile ora."
 )
 
+-- Boutique, équipement, saison --------------------------------------------------------------------
+k(
+	"ui.common.error.body",
+	"Action impossible pour le moment.",
+	"Action not possible right now.",
+	"Acción no posible ahora.",
+	"Aktion gerade nicht möglich.",
+	"Ação indisponível de momento.",
+	"Azione non possibile al momento."
+)
+k("ui.shop.buy.btn", "Acheter", "Buy", "Comprar", "Kaufen", "Comprar", "Acquista")
+k("ui.shop.owned.tag", "Possédé", "Owned", "Tienes", "Besitzt", "Tens", "Posseduto")
+k("ui.shop.all.btn", "Tout", "All", "Todo", "Alle", "Tudo", "Tutto")
+k(
+	"ui.shop.empty.body",
+	"Aucun objet en vente pour le moment.",
+	"No items for sale right now.",
+	"No hay objetos a la venta ahora.",
+	"Gerade keine Gegenstände im Angebot.",
+	"Sem itens à venda de momento.",
+	"Nessun oggetto in vendita al momento."
+)
+k(
+	"ui.shop.coins_only.hint",
+	"Achats en pièces gagnées en jouant. Aucun objet n'améliore la vitesse.",
+	"Bought with coins earned by playing. No item improves speed.",
+	"Se compra con monedas del juego. Ningún objeto mejora la velocidad.",
+	"Kauf mit im Spiel verdienten Münzen. Kein Gegenstand erhöht das Tempo.",
+	"Compra com moedas ganhas a jogar. Nenhum item melhora a velocidade.",
+	"Acquisti con monete di gioco. Nessun oggetto aumenta la velocità."
+)
+k("ui.equip.equip.btn", "Équiper", "Equip", "Equipar", "Anlegen", "Equipar", "Equipaggia")
+k("ui.equip.unequip.btn", "Retirer", "Remove", "Quitar", "Ablegen", "Remover", "Rimuovi")
+k("ui.equip.equipped.tag", "Équipé", "Equipped", "Puesto", "Angelegt", "Equipado", "Equipaggiato")
+k(
+	"ui.equip.empty.body",
+	"Tu ne possèdes aucun objet pour cette discipline.",
+	"You own no items for this discipline.",
+	"No tienes objetos para esta disciplina.",
+	"Du besitzt keine Gegenstände für diese Disziplin.",
+	"Não tens itens para esta disciplina.",
+	"Non possiedi oggetti per questa disciplina."
+)
+k("ui.season.tier.label", "Palier {n}/{total}", "Tier {n}/{total}", "Nivel {n}/{total}", "Stufe {n}/{total}", "Nível {n}/{total}", "Livello {n}/{total}")
+k(
+	"ui.season.next.label",
+	"{n} points avant le palier suivant",
+	"{n} points to next tier",
+	"{n} puntos para el siguiente nivel",
+	"{n} Punkte bis zur nächsten Stufe",
+	"{n} pontos para o próximo nível",
+	"{n} punti al livello successivo"
+)
+k("ui.season.free.label", "Gratuit", "Free", "Gratis", "Kostenlos", "Grátis", "Gratuito")
+k("ui.season.premium.label", "Premium", "Premium", "Premium", "Premium", "Premium", "Premium")
+k("ui.season.claim.btn", "Récupérer", "Claim", "Reclamar", "Abholen", "Resgatar", "Riscuoti")
+k("ui.season.claimed.tag", "Récupéré", "Claimed", "Reclamado", "Abgeholt", "Resgatado", "Riscosso")
+k("ui.season.locked.tag", "Verrouillé", "Locked", "Bloqueado", "Gesperrt", "Bloqueado", "Bloccato")
+k(
+	"ui.season.error.body",
+	"Impossible de charger la saison. Réessaie plus tard.",
+	"Could not load the season. Try again later.",
+	"No se pudo cargar la temporada. Inténtalo más tarde.",
+	"Saison konnte nicht geladen werden. Versuche es später erneut.",
+	"Não foi possível carregar a temporada. Tenta mais tarde.",
+	"Impossibile caricare la stagione. Riprova più tardi."
+)
+
 return Strings

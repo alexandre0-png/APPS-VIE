@@ -34,6 +34,9 @@ local MenuView = require(script.MenuView)
 local MapScreen = require(script.Screens.MapScreen)
 local MissionsScreen = require(script.Screens.MissionsScreen)
 local ProfileScreen = require(script.Screens.ProfileScreen)
+local EquipmentScreen = require(script.Screens.EquipmentScreen)
+local SeasonScreen = require(script.Screens.SeasonScreen)
+local ShopScreen = require(script.Screens.ShopScreen)
 local SettingsApply = require(script.SettingsApply)
 local SettingsScreen = require(script.Screens.SettingsScreen)
 local State = require(script.State)
@@ -197,6 +200,15 @@ local function buildViews()
 	renderers.missions = function(container: Instance, c)
 		return MissionsScreen.render(container, c, { toast = showToast })
 	end
+	renderers.shop = function(container: Instance, c)
+		return ShopScreen.render(container, c, { toast = showToast })
+	end
+	renderers.equipment = function(container: Instance, c)
+		return EquipmentScreen.render(container, c, { toast = showToast })
+	end
+	renderers.season = function(container: Instance, c)
+		return SeasonScreen.render(container, c, { toast = showToast })
+	end
 	renderers.profile = function(container: Instance, c)
 		return ProfileScreen.render(container, c)
 	end
@@ -303,6 +315,16 @@ local function bindRemotes()
 			(remote :: RemoteEvent).OnClientEvent:Connect(function(wallet: any)
 				State.setWallet(wallet)
 			end)
+		end
+	end)
+	task.spawn(function()
+		if Names.InventoryChanged then
+			local ok, remote = pcall(Remotes.get, Names.InventoryChanged)
+			if ok then
+				(remote :: RemoteEvent).OnClientEvent:Connect(function(inventory: any, equipped: any)
+					State.setInventory(inventory, equipped)
+				end)
+			end
 		end
 	end)
 	task.spawn(function()
@@ -512,6 +534,15 @@ function UIController.start()
 	-- Services serveur présents dans l'intégration (remotes déclarées) : leurs écrans deviennent actifs.
 	if Names.RequestMissions and Names.ClaimMission then
 		UIController.registerService("missions")
+	end
+	if Names.ShopBuyItem then
+		UIController.registerService("shop")
+	end
+	if Names.EquipItem and Names.UnequipSlot then
+		UIController.registerService("equipment")
+	end
+	if Names.SeasonPreview and Names.SeasonClaim then
+		UIController.registerService("season")
 	end
 	buildViews()
 	bindInputs()

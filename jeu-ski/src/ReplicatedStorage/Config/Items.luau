@@ -4,7 +4,7 @@
 --   * La rareté (common..legendary) est VISUELLE : aucun objet n'a de statistique, de vitesse ou de puissance.
 --     Aucun champ de performance n'existe ici ; tests/shop.luau le vérifie. Le prix est indépendant de la rareté.
 --   * Pas de prix ici (une seule définition, session Économie) : le prix en pièces d'un objet source = "shop" vient de
---     Boutique/ItemPricing.priceOf(Prices, item) = Prices.priceOf(palier, emplacement). `tier` = palier de prix ;
+--     Shared/ItemPricing.priceOf (module partagé : l'interface affiche le prix, le serveur décide)(Prices, item) = Prices.priceOf(palier, emplacement). `tier` = palier de prix ;
 --     il ne donne AUCUNE puissance dans ce catalogue.
 --   * Les noms de modèles (`name`) sont des noms propres non traduits ; l'interface affiche
 --     Locale("slot.<slot>") .. " " .. name. Titres et emotes utilisent `nameKey` (traduits).
