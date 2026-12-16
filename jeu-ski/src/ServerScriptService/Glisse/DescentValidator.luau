@@ -112,15 +112,17 @@ function Descent.goldSeconds(track: any): number?
 	return nil
 end
 
--- Durée minimale d'une descente récompensable, PAR PISTE (arbitrage Économie 2026-12-16) :
--- Economy.minRunSecondsFor(or) = max(8, min(20, floor(0,6 × or))) ; descent.minRunSeconds est le plafond.
--- economyRule : Config/Economy.minRunSecondsFor si disponible (même formule en repli, Payout revalide de son côté).
-function Descent.minRunSeconds(cfg: any, track: any, _fraction: number?, economyRule: ((number) -> number)?): number
+-- Durée minimale d'une descente récompensable, PAR PISTE (arbitrage final Économie 2026-12-16) :
+-- Economy.minRunSecondsFor(or × part parcourue) = max(8, min(20, floor(0,6 × or × part))) ; Payout revalide avec le
+-- même goldSeconds (= or × part, transmis dans summary.goldSeconds). descent.minRunSeconds est le plafond.
+-- economyRule : Config/Economy.minRunSecondsFor si disponible (même formule en repli).
+function Descent.minRunSeconds(cfg: any, track: any, fraction: number?, economyRule: ((number) -> number)?): number
 	local dc = cfg.descent
-	local gold = Descent.goldSeconds(track)
-	if gold == nil then
+	local full = Descent.goldSeconds(track)
+	if full == nil then
 		return dc.minRunSeconds
 	end
+	local gold = full * clamp(if finite(fraction) then fraction :: number else 1, 0, 1)
 	local rule = economyRule or function(g: number): number
 		return math.max(dc.minRunFloor, math.min(dc.minRunSeconds, math.floor(dc.minRunGoldFraction * g)))
 	end
@@ -148,7 +150,8 @@ function Descent.finish(run: any, reason: string?, ctx: any): (any, any?)
 		valid = avgSpeed <= run.cfg.world.maxSpeed and run.suspicious == 0,
 	}
 	summary.minRunSeconds = Descent.minRunSeconds(run.cfg, run.track, fraction, ctx.economyRule)
-	summary.goldSeconds = Descent.goldSeconds(run.track)
+	local fullGold = Descent.goldSeconds(run.track)
+	summary.goldSeconds = if fullGold then fullGold * fraction else nil -- référence de Payout (or × part parcourue)
 	if not summary.valid or fraction < dc.minFraction or duration < summary.minRunSeconds then
 		return summary, nil
 	end
