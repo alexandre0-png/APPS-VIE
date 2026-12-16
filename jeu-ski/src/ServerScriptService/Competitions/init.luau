@@ -8,6 +8,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = ReplicatedStorage.Config
 local Competitions = require(Config.Competitions)
+local FreestyleZones = require(Config.FreestyleZones)
 local EconomyConfig = require(Config.Economy)
 local Limits = require(Config.Limits)
 local Tracks = require(Config.Tracks)
@@ -191,13 +192,16 @@ function RaceService.init(deps)
 			freestyleApi = if ok then mod else nil
 		end
 	end
+	local freestyleCfg = table.clone(Competitions.Freestyle)
+	freestyleCfg.Zones = FreestyleZones
 	if freestyleApi then
 		freestyle = FreestyleController.new({
 			activity = activity,
 			now = function()
 				return workspace:GetServerTimeNow()
 			end,
-			cfg = Competitions.Freestyle,
+			-- zones de concours livrées par Montagne (Config/FreestyleZones, fichier généré)
+			cfg = freestyleCfg,
 			bridgeCfg = Competitions.Bridge,
 			minRunSeconds = EconomyConfig.AntiFarm.minRunSeconds,
 			modules = { ContestCore = FreestyleContestCore },

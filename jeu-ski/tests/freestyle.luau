@@ -9,6 +9,8 @@ local Competitions = require("../src/ReplicatedStorage/Config/Competitions")
 local Defs = require("../src/ReplicatedStorage/Remotes/Definitions")
 local Arenas = require("../src/ReplicatedStorage/Config/Arenas")
 local Economy = require("../src/ReplicatedStorage/Config/Economy")
+local FreestyleZones = require("../src/ReplicatedStorage/Config/FreestyleZones")
+local fs = require("@lune/fs")
 
 local cfg = Competitions.Freestyle
 
@@ -434,6 +436,50 @@ H.test("figures suspectes : seuls spin_rate et air_too_long comptent ; joueur d�
 	local ok, err = w2.c:join("1")
 	H.ok(not ok)
 	H.eq(err, "already_in_contest")
+end)
+
+-- Identifiants de pistes déclarés dans Config/Tracks (lus dans les fichiers : le registre utilise `script`, absent sous Lune).
+local TRACK_DIR = if fs.isDir("src") then "src/ReplicatedStorage/Config/Tracks" else "jeu-ski/src/ReplicatedStorage/Config/Tracks"
+local trackIds = {}
+for _, name in fs.readDir(TRACK_DIR) do
+	if name ~= "init.luau" then
+		local id = string.match(fs.readFile(TRACK_DIR .. "/" .. name), '\n%s*id = "([%w_]+)"')
+		if id then
+			trackIds[id] = true
+		end
+	end
+end
+
+H.test("zones de freestyle (Montagne) : 8 emplacements valides, piste existante, jouables par le contrôleur", function()
+	H.ok(#FreestyleZones >= 1)
+	local ids = {}
+	for _, z in FreestyleZones do
+		H.ok(type(z.id) == "string" and z.id ~= "" and not ids[z.id], "id unique " .. tostring(z.id))
+		ids[z.id] = true
+		H.eq(#z.spawns, 8, z.id .. " : 8 emplacements")
+		for i, p in z.spawns do
+			H.ok(type(p.X) == "number" and type(p.Y) == "number" and type(p.Z) == "number", z.id .. " emplacement " .. i)
+			H.ok(p.X == p.X and p.Y == p.Y and p.Z == p.Z and math.abs(p.X) < 1e5 and math.abs(p.Z) < 1e5)
+		end
+		H.ok(trackIds[z.trackId], z.id .. " : piste « " .. tostring(z.trackId) .. " » inexistante")
+	end
+	-- un concours complet sur la vraie zone : les 3 joueurs sont placés sur des emplacements distincts de la zone
+	local w = world({ summaries = { ["1"] = summary(6000), ["2"] = summary(5000), ["3"] = summary(4000) } })
+	w.deps.cfg.Zones = FreestyleZones
+	w.c = Controller.new(w.deps)
+	for _, k in { "1", "2", "3" } do
+		w.c:join(k)
+		w.t += 2
+	end
+	w.run(w.t + cfg.LobbySeconds + 1)
+	local seen = {}
+	for _, k in { "1", "2", "3" } do
+		local pos = w.teleports[k]
+		H.ok(pos, "placé " .. k)
+		local key = pos.X .. ":" .. pos.Z
+		H.ok(not seen[key], "emplacements distincts")
+		seen[key] = true
+	end
 end)
 
 H.finish("freestyle")
