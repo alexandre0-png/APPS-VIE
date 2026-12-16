@@ -91,6 +91,7 @@ function GamePassService.init(deps)
 		end
 	end)
 	deps.playerData.Loaded:connect(function(player)
+		core:join(player.UserId)
 		task.spawn(GamePassService.syncItems, player)
 	end)
 	Players.PlayerRemoving:Connect(function(player)

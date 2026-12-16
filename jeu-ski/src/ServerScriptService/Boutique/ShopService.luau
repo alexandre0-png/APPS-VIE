@@ -26,6 +26,9 @@ function ShopService.init(deps)
 		priceOf = function(item)
 			return ItemPricing.priceOf(Prices, item)
 		end,
+		log = function(_level, msg)
+			warn("[Boutique] " .. msg)
+		end,
 		newId = function()
 			return HttpService:GenerateGUID(false)
 		end,

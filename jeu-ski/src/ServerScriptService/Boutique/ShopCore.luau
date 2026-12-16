@@ -24,6 +24,7 @@ local E = ShopCore.Errors
 --   spend(player, coins) -> ok, err?           (Economy.spend "shop_item")
 --   refund(player, coins, txId) -> ok          (Economy.grant "refund")
 --   newId() -> identifiant unique entre serveurs (GUID) pour le txId de remboursement
+--   log(level, msg)? journal des anomalies (exception, remboursement échoué)
 --   now() -> secondes ; cooldown (secondes)
 function ShopCore.new(deps)
 	return setmetatable({
@@ -65,22 +66,44 @@ function ShopCore:buy(player, itemId: string)
 	end
 	self.busy[player] = true
 	self.last[player] = now
-	local ok, err = d.spend(player, price)
-	if not ok then
-		self.busy[player] = nil
-		if err == "insufficient_funds" then
+	-- Exécution protégée : une exception ne doit ni bloquer le joueur (busy) ni laisser un débit sans objet.
+	local spent, added = false, false
+	local okCall, success, failure = pcall(function()
+		local ok, err = d.spend(player, price)
+		if not ok then
+			return false, err
+		end
+		spent = true
+		local a, e = d.addItem(player, itemId)
+		if a then
+			added = true
+			return true
+		end
+		return false, e
+	end)
+	self.busy[player] = nil
+	if okCall and success then
+		return true, nil, price
+	end
+	if not spent then
+		if okCall and failure == "insufficient_funds" then
+			self.last[player] = nil -- un refus de fonds ne déclenche pas le délai entre achats
 			return false, E.INSUFFICIENT_FUNDS
 		end
-		return false, err or E.NOT_LOADED
+		if not okCall and d.log then
+			d.log("error", "achat " .. itemId .. " : exception avant débit : " .. tostring(success))
+		end
+		return false, if okCall then (failure or E.NOT_LOADED) else E.NOT_LOADED
 	end
-	local added, addErr = d.addItem(player, itemId)
-	if not added then
-		d.refund(player, price, "shopref:" .. d.newId())
-		self.busy[player] = nil
-		return false, addErr or E.NOT_LOADED
+	-- Débité : si l'objet est tout de même possédé (exception après l'ajout), l'achat est réussi ; sinon remboursement.
+	if added or d.owns(player, itemId) == true then
+		return true, nil, price
 	end
-	self.busy[player] = nil
-	return true, nil, price
+	local okRefund, refunded = pcall(d.refund, player, price, "shopref:" .. d.newId())
+	if (not okRefund or not refunded) and d.log then
+		d.log("error", "achat " .. itemId .. " : REMBOURSEMENT ÉCHOUÉ (" .. price .. " pièces), à rembourser manuellement")
+	end
+	return false, if okCall then (failure or E.NOT_LOADED) else E.NOT_LOADED
 end
 
 return ShopCore
