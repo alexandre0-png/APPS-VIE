@@ -38,6 +38,7 @@ function Boards.new(opts)
 		wait = opts.wait or function() end,
 		cacheSeconds = opts.cacheSeconds or 30,
 		maxTime = opts.maxTime or 3600,
+		maxScore = opts.maxScore or 100000,
 		cache = {},
 		stats = { writes = 0, failures = 0, reads = 0, cacheHits = 0 },
 	}, Boards)
@@ -71,6 +72,32 @@ function Boards:submitRaceTime(trackId: any, mode: any, playerKey: any, seconds:
 		local ok = writeWithRetry(self, board, playerKey, function(old)
 			if old == nil or ms < old then
 				return ms
+			end
+			return nil
+		end)
+		if ok then
+			done += 1
+			self.cache[board] = nil
+		end
+	end
+	return done
+end
+
+-- Score de freestyle d'un concours (meilleur score seul, jour/semaine/global). Retour : tableaux mis à jour.
+function Boards:submitScore(zoneId: any, playerKey: any, score: any, now: number): number
+	if type(zoneId) ~= "string" or type(playerKey) ~= "string" or playerKey == "" then
+		return 0
+	end
+	if type(score) ~= "number" or score ~= score or score <= 0 or score > self.maxScore then
+		return 0
+	end
+	local value = math.floor(score)
+	local done = 0
+	for period in PERIODS do
+		local board = Boards.boardName("freestyle", zoneId, nil, period, now)
+		local ok = writeWithRetry(self, board, playerKey, function(old)
+			if old == nil or value > old then
+				return value
 			end
 			return nil
 		end)
@@ -127,6 +154,16 @@ function Boards:topRace(trackId: string, mode: string, period: string, now: numb
 	local n = math.clamp(count or 20, 1, 100)
 	return read(self, Boards.boardName("race", trackId, mode, period, now), true, n, now, function(ms)
 		return ms / 1000
+	end)
+end
+
+function Boards:topFreestyle(zoneId: string, period: string, now: number, count: number?)
+	if not PERIODS[period] or type(zoneId) ~= "string" then
+		return nil
+	end
+	local n = math.clamp(count or 20, 1, 100)
+	return read(self, Boards.boardName("freestyle", zoneId, nil, period, now), false, n, now, function(v)
+		return v
 	end)
 end
 

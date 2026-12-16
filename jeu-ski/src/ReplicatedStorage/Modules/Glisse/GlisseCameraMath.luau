@@ -96,6 +96,9 @@ function CameraMath.update(cam: any, cfg: any, s: any, reduced: boolean, dt: num
 	if hs > 2 then
 		local velYaw = math.atan2(-vx, -vz)
 		local t = clamp(hs / p.velocityBlendSpeed, 0, 1)
+		if not s.grounded then
+			t = 1 -- en l'air : la caméra suit la trajectoire, pas la rotation de figure
+		end
 		targetYaw = s.yaw + wrapAngle(velYaw - s.yaw) * t
 	end
 	if s.crashed then

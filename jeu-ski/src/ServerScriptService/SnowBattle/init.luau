@@ -8,6 +8,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = ReplicatedStorage.Config
 local Competitions = require(Config.Competitions)
+local ArenasConfig = require(Config.Arenas)
 local EconomyConfig = require(Config.Economy)
 local Limits = require(Config.Limits)
 local Names = require(ReplicatedStorage.Remotes.Definitions).Names
@@ -56,6 +57,9 @@ function Service.init(deps)
 	local router = deps.router
 	local antiExploit = deps.antiExploit
 	local progression = deps.progression or optionalService("Progression", "reportPlan")
+	-- arènes livrées par Montagne (Config/Arenas) injectées dans la config de bataille
+	local battleCfg = table.clone(Competitions.Battle)
+	battleCfg.Arenas = ArenasConfig
 	local rayParams = RaycastParams.new()
 	rayParams.FilterType = Enum.RaycastFilterType.Exclude
 	rayParams.CollisionGroup = "Default"
@@ -65,7 +69,7 @@ function Service.init(deps)
 		now = function()
 			return workspace:GetServerTimeNow()
 		end,
-		cfg = Competitions.Battle,
+		cfg = battleCfg,
 		mmCfg = Competitions.Matchmaking,
 		bridgeCfg = Competitions.Bridge,
 		minRunSeconds = EconomyConfig.AntiFarm.minRunSeconds,
@@ -203,7 +207,7 @@ function Service.init(deps)
 		box.Parent = arena
 		CollectionService:AddTag(box, Limits.NoGlideTag)
 	end
-	for _, a in Competitions.Battle.Arenas do
+	for _, a in battleCfg.Arenas do
 		tagArena(a.id)
 	end
 

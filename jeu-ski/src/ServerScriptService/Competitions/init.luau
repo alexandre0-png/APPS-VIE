@@ -15,6 +15,8 @@ local TrackKit = require(ReplicatedStorage.Shared.TrackKit)
 local Names = require(ReplicatedStorage.Remotes.Definitions).Names
 
 local RaceController = require(script.RaceController)
+local FreestyleController = require(script.FreestyleController)
+local FreestyleContestCore = require(script.FreestyleContestCore)
 local GlobalBoards = require(script.GlobalBoards)
 local OrderedStoreAdapter = require(script.OrderedStoreAdapter)
 local Teleport = require(script.Teleport)
@@ -30,6 +32,7 @@ local Plausibility = require(ServerScriptService.AntiExploit.Plausibility)
 local RaceService = {}
 
 local controller
+local freestyle
 local boards
 local playersByKey = {}
 
@@ -167,6 +170,61 @@ function RaceService.init(deps)
 		},
 	})
 
+	-- Concours de freestyle : le score vient de Glisse (FreestyleApi) ; inactif si l'API est absente.
+	local freestyleApi = deps.freestyleApi
+	if freestyleApi == nil then
+		local glisse = ServerScriptService:FindFirstChild("Glisse")
+		local apiModule = glisse and glisse:FindFirstChild("FreestyleApi")
+		if apiModule and apiModule:IsA("ModuleScript") then
+			local ok, mod = pcall(require, apiModule)
+			freestyleApi = if ok then mod else nil
+		end
+	end
+	if freestyleApi then
+		freestyle = FreestyleController.new({
+			now = function()
+				return workspace:GetServerTimeNow()
+			end,
+			cfg = Competitions.Freestyle,
+			bridgeCfg = Competitions.Bridge,
+			minRunSeconds = EconomyConfig.AntiFarm.minRunSeconds,
+			modules = { ContestCore = FreestyleContestCore },
+			api = freestyleApi,
+			boards = boards,
+			send = function(key, remote, payload)
+				local player = playersByKey[key]
+				if player then
+					router.fire(remote, player, payload)
+				end
+			end,
+			playerOf = function(key)
+				return playersByKey[key]
+			end,
+			teleport = function(key, pos, lookAt)
+				local player = playersByKey[key]
+				if player then
+					Teleport.to(deps.antiExploit, player, pos, lookAt)
+				end
+			end,
+			progression = progression or {
+				reportPlan = function()
+					return { ok = false, err = "progression_unavailable" }
+				end,
+			},
+		})
+		router.on(Names.FreestyleJoin, function(player: Player)
+			local ok, err = freestyle:join(keyOf(player))
+			if not ok then
+				router.fire(Names.Notify, player, "freestyle.error." .. tostring(err))
+			end
+		end)
+		router.on(Names.FreestyleLeave, function(player: Player)
+			freestyle:requestLeave(keyOf(player))
+		end)
+	else
+		warn("[Competitions] FreestyleApi indisponible : concours de freestyle désactivés")
+	end
+
 	local function register(player: Player)
 		playersByKey[keyOf(player)] = player
 	end
@@ -178,6 +236,10 @@ function RaceService.init(deps)
 		local key = keyOf(player)
 		controller:leave(key)
 		controller:forget(key)
+		if freestyle then
+			freestyle:leave(key)
+			freestyle:forget(key)
+		end
 		playersByKey[key] = nil
 	end)
 
@@ -214,9 +276,16 @@ function RaceService.init(deps)
 		accumulator += dt
 		if accumulator >= 0.1 then
 			accumulator = 0
-			local ok, err = pcall(controller.tick, controller, workspace:GetServerTimeNow())
+			local now = workspace:GetServerTimeNow()
+			local ok, err = pcall(controller.tick, controller, now)
 			if not ok then
 				warn("[Competitions] tick : " .. tostring(err))
+			end
+			if freestyle then
+				local ok2, err2 = pcall(freestyle.tick, freestyle, now)
+				if not ok2 then
+					warn("[Competitions] freestyle : " .. tostring(err2))
+				end
 			end
 		end
 	end)

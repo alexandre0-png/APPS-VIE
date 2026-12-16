@@ -75,7 +75,7 @@ GlisseConfig.disciplines = {
 		flatTurn = 0.85, -- part du pivot disponible skis à plat (le ski tourne même sans carre franche)
 		airYawRate = 1.6, -- lacet aérien au stick sans figure (rad/s) : contrôle limité
 		airAlignRate = 0.8, -- réalignement passif sur la trajectoire en l'air (rad/s)
-		airSpinRate = 5.2, -- lacet aérien des figures (entrée « spin », réservée au TrickSystem)
+		airSpinRate = 7.2, -- lacet aérien des figures (entrée « spin ») : 360° en ~0,85 s (tremplin moyen ~0,9 s de vol)
 		airControlAccel = 5, -- contrôle latéral aérien (studs/s²), volontairement faible
 		allowSwitchLanding = false,
 		maxLandYaw = math.rad(55), -- désalignement max à la réception
@@ -127,7 +127,7 @@ GlisseConfig.disciplines = {
 		flatTurn = 0.45, -- planche à plat : le virage attend la prise de carre (sensation de transition)
 		airYawRate = 2.2,
 		airAlignRate = 0.6,
-		airSpinRate = 7.0,
+		airSpinRate = 8.4, -- 360° en ~0,75 s
 		airControlAccel = 4,
 		allowSwitchLanding = true, -- planche symétrique : réception en switch possible
 		maxLandYaw = math.rad(60),
@@ -395,6 +395,67 @@ GlisseConfig.trackZones = {
 	},
 }
 GlisseConfig.trackZoneMargin = 4 -- studs ajoutés aux boîtes englobantes des zones (tolérance de projection)
+
+-- Freestyle : figures, combos, validation serveur (GlisseTricks pur ; FreestyleValidator côté serveur) ---------------
+-- Points de figure = valeur interne de score (pas une monnaie). La récompense passe par Progression.reportPlan
+-- (activité « freestyle », montants dans Config/Rewards) à partir du score VALIDÉ PAR LE SERVEUR.
+GlisseConfig.tricks = {
+	minAirTime = 0.35, -- s : en dessous, pas de figure (petit saut)
+	spinTolerance = math.rad(40), -- rotation acceptée à ± cette marge d'un multiple de 180°
+	spins = { [180] = 100, [360] = 250, [540] = 450, [720] = 700, [900] = 1000, [1080] = 1400 },
+	maxSpinDeg = 1080,
+	grabs = { -- nom interne -> points (le nom affiché vient de Locale, clé trick.grab.<nom>)
+		mute = 80,
+		indy = 80,
+		nose = 100,
+		tail = 100,
+		method = 140,
+	},
+	grabMinHold = 0.25, -- s de maintien pour compter un grab
+	airPointsPerSecond = 120, -- au-delà de minAirTime
+	switchBonus = 0.15, -- fraction ajoutée pour une réception en switch
+	sketchyQuality = 0.35, -- qualité de réception sous laquelle la figure vaut moitié
+	maxTrickScore = 3000,
+	combo = {
+		window = 2.5, -- s entre une réception et le décollage suivant pour enchaîner
+		multPerTrick = 0.25, -- multiplicateur : 1 + 0,25 par figure après la première
+		maxMult = 3,
+		maxTricks = 8, -- au-delà, les figures s'additionnent sans augmenter le multiplicateur
+	},
+	maxRunScore = 20000, -- plafond de score par session freestyle
+	runParScore = 6000, -- score donnant factor = 1 pour Progression (0..1, borné)
+}
+
+-- Session freestyle côté serveur (zone de snowpark, échantillonnage, plausibilité) ----------------------------------
+GlisseConfig.freestyle = {
+	zoneTag = "FreestyleZone", -- pièces (CollectionService) délimitant un snowpark ; volume = boîte de la pièce
+	sampleRate = 30, -- Hz d'échantillonnage serveur pendant une session
+	airHeight = 1.2, -- studs au-dessus du sol (raycast serveur) pour considérer le joueur en l'air
+	minAirSamples = 5, -- échantillons en l'air minimum pour valider une phase (ajustement parabolique)
+	gravityTolerance = 0.35, -- accélération verticale ajustée = -gravité ± 35 %
+	fitMaxResidual = 1.5, -- studs : écart max d'un échantillon à la parabole ajustée
+	spinRateTolerance = 0.25, -- vitesse de rotation max = (airSpinRate + airYawRate) × 1,25
+	maxAirTime = 4, -- s : au-delà, phase rejetée
+	idleEndSeconds = 3, -- hors zone ou au sol sans figure pendant ce temps -> fin de session
+	maxRunSeconds = 180,
+	minRunSeconds = 10, -- durée minimale pour une récompense
+	minRewardScore = 300,
+	grabRemoteMaxHold = 3, -- s (borne de l'argument de la remote GlisseTrickGrab)
+}
+
+-- Effets visuels locaux (projections, nuage de poudreuse, traces) --------------------------------------------------
+GlisseConfig.effects = {
+	sprayRate = 120, -- particules/s à intensité 1
+	powder = { poudreuse = 1.0, profonde = 1.4, fraiche = 0.4 }, -- intensité du nuage de poudreuse par neige
+	powderRate = 70, -- particules/s du nuage à vitesse de référence
+	powderRefSpeed = 50,
+	landBurst = 10, -- particules à la réception (+ 0,4 par studs/s d'impact)
+	landBurstPowderMult = 2.5,
+	trailMinSpeed = 6, -- studs/s : traces visibles au-dessus
+	trailLifetime = 2.5, -- s
+	trailWidth = 0.35,
+	trailTransparency = { damee = 0.7, glacee = 0.9, artificielle = 0.8, default = 0.45 }, -- marques plus nettes en neige molle
+}
 
 -- Chrono local d'essai ---------------------------------------------------------------------------------
 GlisseConfig.chrono = {

@@ -23,7 +23,11 @@ local TEXTS = {
 	start = "Départ !",
 	switch = "Réception switch",
 	walk = "À pied (G pour rechausser)",
-	help = "Q/D virer · Z vitesse · S frein · Espace saut · R recommencer · 1/2 discipline · B assistance · C caméra",
+	help = "Q/D virer · Z vitesse · S frein · Espace saut · Maj+Q/D rotation · F grab · R recommencer · 1/2 discipline · B assistance · C caméra",
+	trickButton = "Figure",
+	grabButton = "Grab",
+	freestyle = "Session freestyle : %d pts (%d figures)%s",
+	rewarded = " · récompense versée",
 }
 
 -- 1 stud ≈ 0,28 m (convention Roblox) : studs/s -> km/h
@@ -197,6 +201,35 @@ function GlisseHud.new(cfg: any, controls: any, onAction: (string) -> ()): any
 			end
 		end)
 		jump.Parent = gui
+		-- boutons de figure (maintenir) : au-dessus du saut
+		local function holdButton(name: string, text: string, offsetX: number, field: string)
+			local b = Instance.new("TextButton")
+			b.Name = name
+			b.AnchorPoint = Vector2.new(1, 1)
+			b.Position = UDim2.new(1, -30 - offsetX, 1, -150)
+			b.Size = UDim2.fromOffset(72, 72)
+			b.BackgroundColor3 = Color3.fromRGB(240, 245, 255)
+			b.BackgroundTransparency = 0.45
+			b.Text = text
+			b.Font = Enum.Font.GothamBold
+			b.TextSize = 16
+			local cc = Instance.new("UICorner")
+			cc.CornerRadius = UDim.new(1, 0)
+			cc.Parent = b
+			b.InputBegan:Connect(function(i)
+				if i.UserInputType == Enum.UserInputType.Touch then
+					controls[field] = true
+				end
+			end)
+			b.InputEnded:Connect(function(i)
+				if i.UserInputType == Enum.UserInputType.Touch then
+					controls[field] = false
+				end
+			end)
+			b.Parent = gui
+		end
+		holdButton("Figure", TEXTS.trickButton, 0, "touchTrick")
+		holdButton("Grab", TEXTS.grabButton, 84, "touchGrab")
 		local r = cfg.input.touchJoystickRadius
 		stickBase = Instance.new("Frame")
 		stickBase.Size = UDim2.fromOffset(r * 2, r * 2)
@@ -238,6 +271,20 @@ function GlisseHud.new(cfg: any, controls: any, onAction: (string) -> ()): any
 		stickBase = stickBase,
 		stickKnob = stickKnob,
 	}, GlisseHud)
+end
+
+-- Texte libre (figures) : réutilise la ligne de message éphémère.
+function GlisseHud:text(txt: string)
+	self.toast.Text = txt
+	self.toastTime = 1.8
+end
+
+function GlisseHud:freestyleResult(res: any)
+	if type(res) ~= "table" or type(res.score) ~= "number" then
+		return
+	end
+	self.toast.Text = string.format(TEXTS.freestyle, res.score, tonumber(res.tricks) or 0, if res.rewarded == true then TEXTS.rewarded else "")
+	self.toastTime = 3.5
 end
 
 function GlisseHud:message(key: string, ...: any)

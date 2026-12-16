@@ -1,0 +1,328 @@
+-- Tests des concours de freestyle (cœur + contrôleur avec fausse FreestyleApi), calendrier RequestEvents, arènes réelles.
+local H = require("./lib/harness")
+local B = require("./lib/battle_fixture")
+local Core = require("../src/ServerScriptService/Competitions/FreestyleContestCore")
+local Controller = require("../src/ServerScriptService/Competitions/FreestyleController")
+local Boards = require("../src/ServerScriptService/Competitions/GlobalBoards")
+local ES = require("../src/ServerScriptService/Events/EventSchedule")
+local Competitions = require("../src/ReplicatedStorage/Config/Competitions")
+local Defs = require("../src/ReplicatedStorage/Remotes/Definitions")
+local Arenas = require("../src/ReplicatedStorage/Config/Arenas")
+local Economy = require("../src/ReplicatedStorage/Config/Economy")
+
+local cfg = Competitions.Freestyle
+
+local function world(opts)
+	opts = opts or {}
+	local c = table.clone(cfg)
+	c.Zones = if opts.noZone then {} else { { id = "snowpark", spawns = { { X = 0, Y = 5, Z = 0 }, { X = 10, Y = 5, Z = 0 } } } }
+	local w = { t = 5000000, sent = {}, reports = {}, teleports = {}, handlers = {}, ended = {}, summaries = opts.summaries or {} }
+	w.api = {
+		setContestHandler = function(player, fn)
+			w.handlers[player.key] = fn
+		end,
+		endSession = function(player)
+			table.insert(w.ended, player.key)
+			local s = w.summaries[player.key]
+			if s and w.handlers[player.key] then
+				w.handlers[player.key](s(), nil)
+			end
+		end,
+	}
+	local store = {}
+	w.boards = Boards.new({
+		cacheSeconds = 0,
+		adapter = {
+			update = function(board, key, fn)
+				store[board] = store[board] or {}
+				local new = fn(store[board][key])
+				if new ~= nil then
+					store[board][key] = new
+				end
+				return true
+			end,
+			top = function(board, asc, n)
+				local rows = {}
+				for k, v in store[board] or {} do
+					table.insert(rows, { key = k, value = v })
+				end
+				table.sort(rows, function(a, b)
+					return if asc then a.value < b.value else a.value > b.value
+				end)
+				while #rows > n do
+					table.remove(rows)
+				end
+				return rows
+			end,
+		},
+	})
+	w.deps = {
+		now = function()
+			return w.t
+		end,
+		cfg = c,
+		bridgeCfg = Competitions.Bridge,
+		minRunSeconds = Economy.AntiFarm.minRunSeconds,
+		modules = { ContestCore = Core },
+		api = w.api,
+		boards = w.boards,
+		send = function(key, remote, payload)
+			table.insert(w.sent, { key = key, remote = remote, payload = payload })
+		end,
+		playerOf = function(key)
+			return { key = key }
+		end,
+		teleport = function(key, pos)
+			w.teleports[key] = pos
+		end,
+		progression = {
+			reportPlan = function(player, plan, ctx)
+				table.insert(w.reports, { key = player.key, plan = plan, ctx = ctx })
+				return { ok = true }
+			end,
+		},
+	}
+	w.c = Controller.new(w.deps)
+	function w.run(untilT, dt)
+		while w.t < untilT do
+			w.t += dt or 0.5
+			w.c:tick(w.t)
+		end
+	end
+	function w.last(key)
+		for i = #w.sent, 1, -1 do
+			if w.sent[i].key == key then
+				return w.sent[i].payload
+			end
+		end
+	end
+	return w
+end
+
+local function summary(score, extra)
+	local s = { score = score, factor = math.min(1, score / 8000), durationSec = cfg.RunSeconds, bestCombo = math.floor(score / 4), suspicious = 0, discipline = "snowboard" }
+	for k, v in extra or {} do
+		s[k] = v
+	end
+	return function()
+		return s
+	end
+end
+
+local function play(w, keys)
+	for _, k in keys do
+		H.ok(w.c:join(k))
+		w.t += cfg.ActionCooldown + 0.01
+	end
+	w.run(w.t + cfg.LobbySeconds + 1)
+	w.run(w.t + (cfg.RunSeconds + cfg.SummaryGraceSeconds + cfg.IntermissionSeconds + 2) * cfg.Rounds)
+end
+
+H.test("concours : classement par total des manches, rangs, récompenses via reportPlan (rang 1 = win, 2-3 = podium)", function()
+	local w = world({
+		summaries = {
+			["1"] = summary(6000),
+			["2"] = summary(9000),
+			["3"] = summary(3000),
+			["4"] = summary(500),
+		},
+	})
+	play(w, { "1", "2", "3", "4" })
+	H.eq(next(w.c.contests), nil, "concours nettoyé")
+	H.eq(#w.reports, 4)
+	local by = {}
+	for _, r in w.reports do
+		by[r.key] = r
+	end
+	H.eq(by["2"].plan.result, "win")
+	H.eq(by["2"].plan.rank, 1)
+	H.eq(by["1"].plan.result, "podium")
+	H.eq(by["3"].plan.result, "podium")
+	H.eq(by["4"].plan.result, "finish")
+	H.eq(by["2"].plan.rewardKey, "freestyle")
+	H.ok(by["2"].plan.txId == "freestyle:" .. w.reports[1].plan.txId:match("freestyle:(.-):") .. ":2")
+	H.eq(by["2"].ctx.score, 9000 * cfg.Rounds, "total de 2 manches")
+	H.eq(by["2"].ctx.discipline, "snowboard", "discipline mesurée par Glisse")
+	H.eq(by["2"].ctx.trackId, "snowpark")
+	H.ok(by["2"].ctx.durationSec >= Economy.AntiFarm.minRunSeconds)
+	for _, k in { "1", "2", "3", "4" } do
+		H.eq(w.handlers[k], nil, "handler de concours retiré")
+	end
+	local top = w.boards:topFreestyle("snowpark", "all", w.t)
+	H.eq(top[1].key, "2")
+	H.eq(top[1].value, 9000 * cfg.Rounds)
+	H.ok(w.last("2").reward)
+end)
+
+H.test("peloton trop petit (duel, complices) : traité comme solo, qualité plafonnée, aucun rang", function()
+	local w = world({ summaries = { ["1"] = summary(20000, { factor = 1 }), ["2"] = summary(10) } })
+	play(w, { "1", "2" })
+	H.eq(#w.reports, 2)
+	for _, r in w.reports do
+		H.eq(r.plan.rank, nil)
+		H.eq(r.plan.result, "finish")
+		H.ok(r.plan.quality <= cfg.SoloQualityCap)
+		H.ok(r.plan.solo)
+	end
+end)
+
+H.test("anti-triche : figures suspectes cumulées = disqualifié ; manche sans résumé = 0 ; score hors bornes refusé", function()
+	local w = world({
+		summaries = {
+			["1"] = summary(6000),
+			["2"] = summary(15000, { suspicious = 2 }), -- 2 par manche × 2 manches = 4 > MaxSuspicious
+			["3"] = summary(3000),
+			["4"] = summary(cfg.MaxRunScore + 1), -- invalide
+			-- "5" ne répond jamais (aucun résumé)
+		},
+	})
+	play(w, { "1", "2", "3", "4", "5" })
+	local by = {}
+	for _, r in w.reports do
+		by[r.key] = r
+	end
+	H.eq(by["2"], nil, "disqualifié : aucune récompense")
+	H.eq(by["4"], nil, "score invalide : 0 point, aucune récompense")
+	H.eq(by["5"], nil, "sans résumé : aucune récompense")
+	H.ok(by["1"] and by["3"])
+	H.eq(w.last("2").status, "dq")
+	H.eq(w.last("5").total, 0)
+	-- le tricheur n'entre pas au classement global
+	local top = w.boards:topFreestyle("snowpark", "all", w.t)
+	for _, row in top do
+		H.ok(row.key ~= "2" and row.key ~= "4")
+	end
+end)
+
+H.test("une manche trop courte ne rapporte rien (minRunSeconds) ; départ en cours de concours = incomplet", function()
+	local w = world({ summaries = { ["1"] = summary(6000, { durationSec = 5 }), ["2"] = summary(5000), ["3"] = summary(4000) } })
+	play(w, { "1", "2", "3" })
+	local keys = {}
+	for _, r in w.reports do
+		keys[r.key] = true
+	end
+	H.ok(not keys["1"], "durée insuffisante")
+	H.ok(keys["2"] and keys["3"])
+	local w2 = world({ summaries = { ["1"] = summary(6000), ["2"] = summary(5000), ["3"] = summary(4000) } })
+	for _, k in { "1", "2", "3" } do
+		w2.c:join(k)
+		w2.t += 2
+	end
+	w2.run(w2.t + cfg.LobbySeconds + 1)
+	w2.c:leave("3")
+	w2.run(w2.t + (cfg.RunSeconds + cfg.SummaryGraceSeconds + cfg.IntermissionSeconds + 2) * cfg.Rounds)
+	local got = {}
+	for _, r in w2.reports do
+		got[r.key] = true
+	end
+	H.ok(not got["3"], "parti : pas de récompense")
+end)
+
+H.test("validations : zone absente, cooldown, déjà inscrit, plafond de concours, pas de finalisation rejouée", function()
+	local E = Controller.Errors
+	local w0 = world({ noZone = true })
+	local ok, err = w0.c:join("1")
+	H.ok(not ok)
+	H.eq(err, E.NoZone)
+	local w = world({ summaries = { ["1"] = summary(6000), ["2"] = summary(5000), ["3"] = summary(4000) } })
+	H.ok(w.c:join("1"))
+	ok, err = w.c:join("1")
+	H.eq(err, E.Cooldown)
+	w.t += 2
+	ok, err = w.c:join("1")
+	H.eq(err, E.Busy)
+	H.ok(not w.c:join(5))
+	-- lobby unique rempli : au plus MaxPlayers
+	for i = 2, cfg.MaxPlayers + 2 do
+		w.t += 2
+		w.c:join(tostring(i))
+	end
+	H.ok(#w.c.contests[w.c.openLobby].core.order <= cfg.MaxPlayers)
+	-- finalisation non ré-entrante
+	local w2 = world({ summaries = { ["1"] = summary(6000), ["2"] = summary(5000), ["3"] = summary(4000) } })
+	local calls = 0
+	w2.deps.progression = {
+		reportPlan = function(player, plan, ctx)
+			calls += 1
+			table.insert(w2.reports, { key = player.key, plan = plan, ctx = ctx })
+			w2.c:tick(w2.t + 0.1)
+			return { ok = true }
+		end,
+	}
+	w2.c = Controller.new(w2.deps)
+	play(w2, { "1", "2", "3" })
+	H.eq(calls, 3)
+end)
+
+H.test("cœur : manche enregistrée une seule fois, lobby : retrait sans trace, démarrage minimum", function()
+	local core = Core.new(cfg, "t")
+	H.ok(core:addPlayer("a", 0))
+	local ok, err = core:start(1)
+	H.ok(not ok)
+	H.eq(err, "not_enough_players")
+	H.ok(core:addPlayer("b", 0))
+	H.ok(not core:addPlayer("b", 0))
+	core:removePlayer("b")
+	H.eq(#core.order, 1)
+	core:addPlayer("b", 0)
+	H.ok(core:start(1))
+	H.ok(core:recordRun("a", { score = 100, factor = 0.1, durationSec = 90, suspicious = 0 }))
+	H.ok(not core:recordRun("a", { score = 99999, factor = 1, durationSec = 90 }), "doublon refusé")
+	H.ok(not core:recordRun("ghost", { score = 1 }))
+	H.eq(core:results(), nil, "pas de résultats avant la fin")
+end)
+
+H.test("RequestEvents : lecture seule, limitée, sans argument ; calendrier à 7 jours borné à 20 entrées et trié", function()
+	local d = Defs.Definitions.RequestEvents
+	H.eq(d.kind, "Function")
+	H.eq(d.direction, "c2s")
+	H.eq(#d.args, 0)
+	H.ok(d.rate.max <= 6 and d.rate.per >= 30)
+	local RT = Competitions.EventRuntime
+	local defs = {}
+	for i = 1, 8 do
+		local def = assert(ES.normalize({ id = "e" .. i, recurrence = { type = "interval", everyMinutes = 10 + i, offsetMinutes = i }, durationMinutes = 5 }, RT))
+		table.insert(defs, def)
+	end
+	local up = ES.upcoming(defs, 1796601600, 7 * 86400, 20)
+	H.eq(#up, 20)
+	for i = 2, #up do
+		H.ok(up[i - 1].startAt <= up[i].startAt)
+	end
+	for _, e in up do
+		H.ok(e.startAt <= 1796601600 + 7 * 86400)
+	end
+end)
+
+H.test("arènes de Montagne : format attendu par BattleCore, modes valides, spawns suffisants, capture de fort et colline jouables", function()
+	H.ok(#Arenas >= 1)
+	for _, a in Arenas do
+		H.ok(type(a.id) == "string" and #a.modes > 0 and #a.spawns >= 1)
+		for _, m in a.modes do
+			H.ok(Competitions.Battle.ModeRules[m], "mode inconnu " .. m)
+		end
+		for _, z in a.zones or {} do
+			H.ok(z.pos and z.pos.X and z.pos.Z, "zone " .. tostring(z.id))
+		end
+		H.ok(#a.teamSpawns[1] >= 3 and #a.teamSpawns[2] >= 3)
+	end
+	-- match koth sur la colline réelle : un joueur seul dans la zone marque
+	local arena = Arenas[1]
+	local hill
+	for _, z in arena.zones do
+		if z.captureSeconds == 0 then
+			hill = z
+		end
+	end
+	H.ok(hill, "colline à contrôle instantané")
+	local players = {
+		{ key = "a", pos = { X = hill.pos.X, Y = hill.pos.Y, Z = hill.pos.Z } },
+		{ key = "b", pos = { X = hill.pos.X + 500, Y = hill.pos.Y, Z = hill.pos.Z } },
+		{ key = "c", pos = { X = hill.pos.X - 500, Y = hill.pos.Y, Z = hill.pos.Z } },
+	}
+	local m, _, t = B.running("koth", players, { arena = arena })
+	B.run(m, t, t + 10, 0.25)
+	H.ok(m.scores.a > 5, "points de colline : " .. tostring(m.scores.a))
+end)
+
+H.finish("freestyle")

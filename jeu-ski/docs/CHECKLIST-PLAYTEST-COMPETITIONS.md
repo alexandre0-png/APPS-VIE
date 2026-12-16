@@ -39,3 +39,9 @@ Prérequis : build Rojo `jeu-ski/default.project.json`, mode Studio (les pistes 
 2. Manches (`teams`) : manche gagnée au score ou au temps, entracte de 8 s, remise en place de tous, scores remis à zéro, annonce de la manche suivante ; victoire à 2 manches ; 1-1 puis égalité = nul ; départ d'un camp entier = interruption sans récompense.
 3. Classements globaux : `RequestRaceBoard` / `RequestBattleBoard` renvoient le top 20 ; un meilleur temps remplace l'ancien, un moins bon est ignoré ; deux serveurs voient le même classement après ≤ 30 s ; budget DataStore (Analytics) raisonnable sous 40 joueurs.
 4. Freestyle : en attente du contrat de score de tricks de Glisse.
+
+## G. 3e vague (à jouer, non exécuté)
+1. Slalom sur `verte_prairie` (8 portes en chicane) : portes franchies sans pénalité, porte manquée +5 s, > 4 manquées = disqualifié ; aucun décalage entre `offset` de Montagne et le franchissement mesuré.
+2. Arène de neige (`Workspace.BattleArenas.arene_neige` posée par ArenaBuilder) : 4 modes jouables ; spawns d'équipe symétriques ; `NoGlideBox` couvre le sol et un saut ; `InMatch` posé/retiré ; forts et colline capturés avec les rayons réels.
+3. Concours de freestyle : nécessite `Freestyle.Zones` (parc) ; 3+ joueurs, 2 manches, résumés de Glisse reçus à `endSession`, classement, récompenses (win/podium), disqualification d'un joueur aux figures suspectes, départ en cours de concours.
+4. `RequestEvents` : calendrier à 7 jours cohérent avec `Config/Events` ; deux serveurs voient les mêmes occurrences.
