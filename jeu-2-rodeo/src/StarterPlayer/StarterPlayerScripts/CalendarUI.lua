@@ -19,6 +19,7 @@ local CalendarUI = {}
 CalendarUI.__index = CalendarUI
 
 local Z = 30 -- comme les autres panneaux du bateau (sous le guide, 70)
+CalendarUI.PENDING_TIMEOUT = 6 -- s : reclamation sans reponse du serveur -> bouton rendu (IMPL-BOUTONS)
 
 local COLORS = {
 	ready = UiKit.rgb(Theme.Buttons.Play.Face),
@@ -96,6 +97,7 @@ function CalendarUI:Open()
 	self.open = true
 	self.root.Visible = true
 	self.pending = nil
+	self.openedStamp = (self.openedStamp or 0) + 1
 	UiKit.popIn(self.root)
 	self:Render()
 	if self.deps.send then
@@ -158,10 +160,17 @@ end
 function CalendarUI:Claim(day)
 	local v = self.view
 	local d = v and day and v.Days and v.Days[day]
-	if not d or d.Status ~= "ready" or self.pending then
+	-- demande en cours : bloquee au plus PENDING_TIMEOUT s (retour v103 : sans reponse du serveur, le bouton restait
+	-- sur « … » jusqu'a la reouverture du panneau)
+	if self.pending and os.clock() - (self.pendingAt or 0) < CalendarUI.PENDING_TIMEOUT then
+		return false
+	end
+	self.pending = nil
+	if not d or d.Status ~= "ready" then
 		return false
 	end
 	self.pending = day
+	self.pendingAt = os.clock()
 	self.claim.Text = "…"
 	if self.deps.send then
 		self.deps.send({ action = "returnClaim", day = day })
@@ -306,7 +315,12 @@ function CalendarUI:Render()
 	-- jour d'aujourd'hui visible dans la grille defilante
 	local today = RC.cellRect(L, v.Today)
 	local gridH = L.Grid.h
-	if today.bottom > gridH then
+	-- retour v103 (IMPL-BOUTONS) : defilement vers aujourd'hui seulement a l'ouverture ou quand le jour change ; avant,
+	-- chaque rendu (toucher d'une case, nouvelle vue) ramenait la grille sur aujourd'hui et la case visee bougeait
+	-- sous le doigt (le second toucher tombait sur une autre case)
+	local scrollKey = tostring(v.Today) .. "|" .. tostring(self.openedStamp)
+	if today.bottom > gridH and self.scrolledKey ~= scrollKey then
+		self.scrolledKey = scrollKey
 		self.grid.CanvasPosition = Vector2.new(0, math.max(0, today.bottom - gridH))
 	end
 	local textValue, enabled = RC.buttonText(v, self.selected)
@@ -317,7 +331,8 @@ function CalendarUI:Render()
 	if v.ClockBack then
 		textValue, enabled = "HORLOGE DU SERVEUR EN RETARD", false
 	end
-	self.claim.Text = self.pending and "…" or textValue
+	local waiting = self.pending ~= nil and os.clock() - (self.pendingAt or 0) < CalendarUI.PENDING_TIMEOUT
+	self.claim.Text = waiting and "…" or textValue
 	UiKit.setButtonKind(self.claim, enabled and "Play" or "Off", enabled)
 	ZStack.fix(self.root)
 end

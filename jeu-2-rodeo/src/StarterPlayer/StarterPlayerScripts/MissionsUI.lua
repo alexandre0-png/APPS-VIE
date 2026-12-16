@@ -16,6 +16,7 @@ local UIImageKit = require(WildRush:WaitForChild("UIImageKit")) -- images Blende
 local ZStack = require(WildRush:WaitForChild("ZStack")) -- croix toujours au-dessus de la feuille (ZIndex Global)
 local HudLayout = require(WildRush:WaitForChild("HudLayout")) -- zone sure commune des panneaux (retour v98 S2)
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
+local ButtonGuard = require(WildRush:WaitForChild("ButtonGuard")) -- anti-rebond de RECLAMER (IMPL-BOUTONS)
 
 local MissionsUI = {}
 MissionsUI.__index = MissionsUI
@@ -104,6 +105,7 @@ end
 -- deps = { onClaim = fn(id), onRefresh = fn(), onClose = fn(), getCoins = fn() -> number }
 function MissionsUI.new(gui, deps)
 	local self = setmetatable({ deps = deps, tab = "daily", open = false, progress = nil, receivedAt = 0 }, MissionsUI)
+	self.guard = ButtonGuard.new() -- RECLAMER : une demande par mission par fenetre (double clic = un seul envoi)
 
 	-- Retour v98 S2 (capture : panneau sur la barre Roblox, rectangle gris flou en haut, mise en page brouillonne) :
 	--   * panneau pose par MissionsUI:Layout (HudLayout.panel) : toujours SOUS la barre Roblox, marges egales ;
@@ -471,7 +473,11 @@ function MissionsUI:Render()
 			UDim2.new(0.68, 0, 0.5, -26),
 			UDim2.new(0.3, 0, 0, 52),
 			function()
-				if row.canClaim and self.deps.onClaim then
+				if
+					row.canClaim
+					and self.deps.onClaim
+					and self.guard:try("Claim:" .. tostring(row.id), ButtonGuard.WINDOW.Claim)
+				then
 					self.deps.onClaim(row.id)
 				end
 			end

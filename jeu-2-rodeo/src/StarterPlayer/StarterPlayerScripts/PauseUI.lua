@@ -8,6 +8,7 @@ local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local PauseRules = require(WildRush:WaitForChild("PauseRules"))
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
 local DeviceProfile = require(WildRush:WaitForChild("DeviceProfile"))
+local ButtonGuard = require(WildRush:WaitForChild("ButtonGuard"))
 
 -- Support actuel (DeviceProfile, dernier type d'entree) : la consigne de reprise suit l'appareil.
 local function inputKind(): string
@@ -26,6 +27,7 @@ function PauseUI.new(gui, deps)
 	local self = setmetatable({}, PauseUI)
 	self.Deps = deps or {}
 	self.State = "running"
+	self.Guard = ButtonGuard.new() -- anti-rebond : « II », REPRENDRE, P, Entree, B (retour v103, IMPL-BOUTONS)
 	local veil = Instance.new("Frame")
 	veil.Name = "PauseVeil"
 	veil.BackgroundColor3 = Color3.fromRGB(10, 14, 24)
@@ -79,6 +81,10 @@ function PauseUI.new(gui, deps)
 end
 
 function PauseUI:Request(want: boolean)
+	-- une seule demande par sens dans la fenetre (double clic, touche + bouton) ; le serveur reste seul juge
+	if not self.Guard:try(want and "Pause" or "Resume", ButtonGuard.WINDOW.Pause) then
+		return
+	end
 	if self.Deps.Request then
 		pcall(self.Deps.Request, want)
 	end
