@@ -57,7 +57,7 @@ Voir `Jeu-2-Rodeo-PLAN-REFONTE.md` (lots numérotés, dépendances, ordre).
 3. « Espèce compliquée n'existe pas » : quelle espèce/fonction est visée ? (par défaut : retirer les espèces fantaisie des îles tardives qui ne sont pas dans la liste de base).
 
 ## Décisions prises par l'assistant (mandat « prends les décisions », 2026-12-17)
-- Cercle de capture : dessiné seulement pour une NOUVELLE ESPÈCE (et le boss). Espèce déjà capturée : aucun cercle, même si la variante est nouvelle ; la minuterie serveur reste silencieuse (missions « Capturer N » inchangées) ; l'annonce « CAPTURÉ ! » et l'étiquette NOUVEAU restent pour une nouvelle variante.
+- Cercle de capture : dessiné pour une NOUVELLE ESPÈCE ou une NOUVELLE VARIANTE (une variante compte comme une espèce à part, décision de l'utilisateur du 2026-12-17) et pour le boss. Animal dont l'espèce ET la variante sont déjà capturées : aucun cercle, minuterie serveur silencieuse (missions « Capturer N » inchangées), pas d'annonce « CAPTURÉ ! ».
 - Atterrissage : aucune espèce exclue (R7), vautour en vol compris.
 - Explorations : on garde 1 298 (≈ 70 h) et on AJOUTE les objectifs d'habitats du wiki ; on ne réduit pas à 670.
 - « Y aller » de la carte : seulement pour l'île en cours (le serveur lance la course sans choix d'île).

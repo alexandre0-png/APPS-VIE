@@ -87,19 +87,20 @@ function Capture.cancel(st, reason: string): boolean
 	return false
 end
 
--- Cercle de capture DESSINE ? (decision v108) : seulement pour une NOUVELLE ESPECE (ou un boss). Une espece deja capturee
--- se monte sans cercle, meme si la variante est nouvelle (l'annonce « CAPTURÉ ! » et l'etiquette NOUVEAU restent pour la
--- variante) ; la regle serveur ne change pas (minuterie TameTime silencieuse : missions « Capturer N », annulation au saut).
--- data : message Mounted (NewSpecies calcule par le serveur). owned (optionnel) : especes deja capturees cote client
--- (NewBadge), repli si le serveur n'a pas envoye NewSpecies. Sans information : cercle dessine.
+-- Cercle de capture DESSINE ? (decision v110) : pour une NOUVEAUTE = espece OU variante jamais capturee (une variante
+-- compte comme une espece a part, comme dans le jeu d'origine) ; boss : toujours. Un animal deja possede (espece ET
+-- variante) se monte sans cercle ; la regle serveur ne change pas (minuterie TameTime silencieuse : missions
+-- « Capturer N », annulation au saut). data : message Mounted (New = variante jamais capturee, NewSpecies, calcules par
+-- le serveur). owned (optionnel) : especes deja capturees cote client (NewBadge), repli si le serveur n'a pas envoye
+-- New. Sans information : cercle dessine.
 function Capture.showRing(data, owned): boolean
 	if type(data) ~= "table" or data.Boss == true then
 		return true
 	end
-	if data.NewSpecies == true then
+	if data.New == true or data.NewSpecies == true then
 		return true
 	end
-	if data.NewSpecies == false then
+	if data.New == false then
 		return false
 	end
 	if type(owned) == "table" and type(data.Animal) == "string" and owned[data.Animal] then
