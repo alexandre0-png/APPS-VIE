@@ -700,6 +700,9 @@ end, {
 	getVariants = function()
 		return lastProgress and lastProgress.Variants or {}
 	end,
+	getLevel = function() -- objectifs du niveau d'ile (bandeau « Objectif : … n/N » de l'ecran d'habitat)
+		return lastProgress and lastProgress.Level, lastProgress and lastProgress.Island
+	end,
 	onPlay = function() -- bouton Jouer de l'ecran d'habitat : meme demande que JOUER au bateau
 		hubState.closePanels()
 		hubState.requestRun(nil)

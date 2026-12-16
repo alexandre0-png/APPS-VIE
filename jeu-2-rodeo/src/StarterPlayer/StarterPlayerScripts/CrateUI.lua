@@ -12,6 +12,7 @@ local LevelCrates = require(WildRush:WaitForChild("LevelCrates"))
 local UIImageKit = require(WildRush:WaitForChild("UIImageKit"))
 local ZStack = require(WildRush:WaitForChild("ZStack"))
 local MapModel = require(script.Parent:WaitForChild("MapModel"))
+local MenuKit = require(WildRush:WaitForChild("MenuKit")) -- interieur des panneaux (cartes, icones, etats vides)
 
 local CrateUI = {}
 CrateUI.__index = CrateUI
@@ -56,8 +57,8 @@ local function text(parent, props)
 	l.ZIndex = props.z or 21
 	styleText(l)
 	local c = Instance.new("UITextSizeConstraint")
-	c.MinTextSize = Theme.MinText
-	c.MaxTextSize = math.max(props.max or 22, Theme.MinText)
+	c.MinTextSize = math.max(Theme.MinText, MenuKit.minText()) -- 16 px, 18 px sur console
+	c.MaxTextSize = math.max(props.max or 22, c.MinTextSize)
 	c.Parent = l
 	l.Parent = parent
 	return l
@@ -73,7 +74,7 @@ local function button(parent, label, color, position, size)
 	b.ZIndex = 22
 	styleText(b)
 	local c = Instance.new("UITextSizeConstraint")
-	c.MinTextSize = Theme.MinText
+	c.MinTextSize = math.max(Theme.MinText, MenuKit.minText())
 	c.MaxTextSize = 24
 	c.Parent = b
 	b.Parent = parent
@@ -98,7 +99,7 @@ local function scroller(parent, name, position, size)
 	f.ZIndex = 21
 	f.Parent = parent
 	local rows = Instance.new("UIListLayout")
-	rows.Padding = UDim.new(0, 4)
+	rows.Padding = UDim.new(0, 8)
 	rows.SortOrder = Enum.SortOrder.LayoutOrder
 	rows.Parent = f
 	return f
@@ -130,27 +131,37 @@ function CrateUI.new(parent, deps)
 	end)
 	self.openButton = open
 
+	-- Ecran (menus interieur) : en-tete (coffre + « Récompenses » + croix), ligne de resultat, scene d'ouverture, cartes
+	-- des caisses a ouvrir (icone, texte, OUVRIR), cartes des niveaux valides, FERMER. Mise en page en pixels
+	-- (CrateUI:Layout, a l'ouverture et a chaque mise a jour) : deux colonnes sur grand ecran, une colonne sur telephone.
 	local panel = Instance.new("Frame")
 	panel.Name = "RewardsPanel"
 	panel.Size = UDim2.new(1, 0, 1, 0)
 	panel.BackgroundColor3 = PANEL
 	panel.ZIndex = 20
 	panel.Visible = false
+	panel.Active = true -- rien ne traverse vers la carte dessous
 	panel.Parent = parent
 	round(panel, 16)
+	local edge = Instance.new("UIStroke")
+	edge.Color = rgb(Theme.UI.PanelEdge)
+	edge.Thickness = Theme.Stroke.Panel
+	edge.Parent = panel
 	self.panel = panel
 
-	text(panel, {
+	self.headerIcon = MenuKit.icon(panel, "HeaderIcon", "coffre_ferme", Theme.Buttons.Gold.Face, nil, "$")
+	self.titleLabel = text(panel, {
 		text = "RÉCOMPENSES",
-		position = UDim2.new(0.03, 0, 0.02, 0),
-		size = UDim2.new(0.6, 0, 0.09, 0),
+		position = UDim2.new(),
+		size = UDim2.new(),
 		max = 30,
 		color = YELLOW,
 	})
+	self.titleLabel.Name = "Title"
 	self.result = text(panel, {
 		text = "",
-		position = UDim2.new(0.03, 0, 0.11, 0),
-		size = UDim2.new(0.94, 0, 0.07, 0),
+		position = UDim2.new(),
+		size = UDim2.new(),
 		max = 22,
 		color = YELLOW,
 	})
@@ -159,27 +170,30 @@ function CrateUI.new(parent, deps)
 	-- scene d'ouverture : la caisse dessinee (corps, couvercle, lueur) et le gain
 	local stage = Instance.new("Frame")
 	stage.Name = "Stage"
-	stage.Position = UDim2.new(0.62, 0, 0.2, 0)
-	stage.Size = UDim2.new(0.35, 0, 0.5, 0)
-	stage.BackgroundColor3 = DARK
-	stage.BackgroundTransparency = 0.4
+	stage.BackgroundColor3 = rgb(Theme.UI.PanelDeep)
+	stage.BackgroundTransparency = 0
 	stage.ZIndex = 21
 	stage.Parent = panel
-	round(stage, 12)
+	round(stage, 14)
+	local stageEdge = Instance.new("UIStroke")
+	stageEdge.Color = rgb(Theme.UI.PanelEdge)
+	stageEdge.Thickness = 2
+	stageEdge.Parent = stage
 	local glow = Instance.new("Frame")
 	glow.Name = "Glow"
 	glow.AnchorPoint = Vector2.new(0.5, 0.5)
-	glow.Position = UDim2.new(0.5, 0, 0.5, 0)
-	glow.Size = UDim2.new(0.9, 0, 0.9, 0)
+	glow.Position = UDim2.new(0.5, 0, 0.58, 0)
+	glow.Size = UDim2.new(0.7, 0, 0.7, 0)
+	glow.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	glow.BackgroundColor3 = YELLOW
 	glow.BackgroundTransparency = 1
 	glow.ZIndex = 21
 	glow.Parent = stage
-	round(glow, 80)
+	round(glow, 999)
 	local box = Instance.new("Frame")
 	box.Name = "Crate"
 	box.AnchorPoint = Vector2.new(0.5, 0.5)
-	box.Position = UDim2.new(0.5, 0, 0.6, 0)
+	box.Position = UDim2.new(0.5, 0, 0.66, 0)
 	box.Size = UDim2.new(0.5, 0, 0.32, 0)
 	box.BackgroundColor3 = OCHRE
 	box.ZIndex = 22
@@ -196,9 +210,9 @@ function CrateUI.new(parent, deps)
 	round(lid, 6)
 	self.gain = text(stage, {
 		text = "",
-		position = UDim2.new(0.05, 0, 0.05, 0),
-		size = UDim2.new(0.9, 0, 0.2, 0),
-		max = 26,
+		position = UDim2.new(0.05, 0, 0.04, 0),
+		size = UDim2.new(0.9, 0, 0.26, 0),
+		max = 30,
 		color = YELLOW,
 		align = Enum.TextXAlignment.Center,
 		z = 24,
@@ -206,32 +220,24 @@ function CrateUI.new(parent, deps)
 	self.gain.Name = "Gain"
 	self.stage, self.glow, self.box, self.lid = stage, glow, box, lid
 
-	text(panel, {
-		text = "Caisses à ouvrir (contenu fixe)",
-		position = UDim2.new(0.03, 0, 0.19, 0),
-		size = UDim2.new(0.56, 0, 0.06, 0),
-		max = 20,
-	})
-	self.crateList = scroller(panel, "CrateList", UDim2.new(0.03, 0, 0.26, 0), UDim2.new(0.56, 0, 0.26, 0))
-	text(panel, {
-		text = "Niveaux validés",
-		position = UDim2.new(0.03, 0, 0.54, 0),
-		size = UDim2.new(0.56, 0, 0.06, 0),
-		max = 20,
-	})
-	self.historyList = scroller(panel, "HistoryList", UDim2.new(0.03, 0, 0.61, 0), UDim2.new(0.94, 0, 0.27, 0))
-	local close = button(panel, "FERMER", BRICK, UDim2.new(0.62, 0, 0.9, 0), UDim2.new(0.35, 0, 0.08, 0))
+	self.crateHead = MenuKit.section(panel, "CrateSection", "Caisses à ouvrir", nil, 18)
+	self.crateList = scroller(panel, "CrateList", UDim2.new(), UDim2.new())
+	self.historyHead = MenuKit.section(panel, "HistorySection", "Niveaux validés", nil, 18)
+	self.historyList = scroller(panel, "HistoryList", UDim2.new(), UDim2.new())
+	local close = button(panel, "FERMER", rgb(Theme.Buttons.Back.Face), UDim2.new(), UDim2.new())
 	close.Name = "RewardsClose"
 	close.Activated:Connect(function()
 		self:Close()
 	end)
+	self.closeBottom = close
 	-- croix de fermeture en haut a droite (retour v95 R11 : meme geste sur tous les panneaux), 52 px
-	local cross = button(panel, "X", BRICK, UDim2.new(1, -60, 0, 6), UDim2.fromOffset(52, 52))
+	local cross = button(panel, "X", rgb(Theme.Buttons.Red.Face), UDim2.new(1, -60, 0, 6), UDim2.fromOffset(52, 52))
 	cross.Name = "Close"
 	UIImageKit.closeImage(cross)
 	cross.Activated:Connect(function()
 		self:Close()
 	end)
+	self.cross = cross
 	ZStack.watch(panel)
 
 	-- reponse du serveur : le resultat est affiche et conserve (aucun autre message ne l'efface)
@@ -247,8 +253,58 @@ function CrateUI.new(parent, deps)
 	return self
 end
 
+-- Mise en page en pixels dans le panneau (taille reelle du panneau). Grand ecran (>= 640 px) : caisses a gauche, scene
+-- a droite, niveaux valides dessous ; telephone : scene, caisses, niveaux, en une colonne. FERMER en bas.
+function CrateUI:Layout()
+	local size = self.panel.AbsoluteSize
+	local W, H = math.max(size.X, 260), math.max(size.Y, 260)
+	local m = 12
+	local minT = math.max(Theme.MinText, MenuKit.minText())
+	local function put(obj, x, y, w, h)
+		obj.Position = UDim2.fromOffset(x, y)
+		obj.Size = UDim2.fromOffset(math.max(0, w), math.max(0, h))
+	end
+	put(self.headerIcon, m, 10, 44, 44)
+	put(self.titleLabel, m + 52, 10, W - 2 * m - 52 - 60, 44)
+	put(self.cross, W - 60, 6, 52, 52)
+	put(self.result, m, 62, W - 2 * m, minT + 10)
+	local top = 62 + minT + 16
+	local bottomH = 52
+	put(self.closeBottom, m, H - bottomH - m, W - 2 * m, bottomH)
+	local avail = H - top - bottomH - 2 * m
+	local wide = W >= 640
+	local secH = 28
+	if wide then
+		local leftW = math.floor((W - 3 * m) * 0.6)
+		local rightW = W - 3 * m - leftW
+		local upper = math.floor(avail * 0.55)
+		put(self.crateHead, m, top, leftW, secH)
+		put(self.crateList, m, top + secH + 4, leftW, upper - secH - 4)
+		put(self.stage, 2 * m + leftW, top, rightW, upper)
+		local hy = top + upper + m
+		put(self.historyHead, m, hy, W - 2 * m, secH)
+		put(self.historyList, m, hy + secH + 4, W - 2 * m, top + avail - (hy + secH + 4))
+	else
+		local stageH = math.clamp(math.floor(avail * 0.26), 90, 160)
+		put(self.stage, m, top, W - 2 * m, stageH)
+		local rest = avail - stageH - m
+		local crateH = math.floor(rest * 0.55)
+		local y = top + stageH + m
+		put(self.crateHead, m, y, W - 2 * m, secH)
+		put(self.crateList, m, y + secH + 4, W - 2 * m, crateH - secH - 4)
+		y += crateH + 4
+		put(self.historyHead, m, y, W - 2 * m, secH)
+		put(self.historyList, m, y + secH + 4, W - 2 * m, top + avail - (y + secH + 4))
+	end
+	self.listW = (wide and math.floor((W - 3 * m) * 0.6) or (W - 2 * m)) - 10
+	self.historyW = W - 2 * m - 10
+end
+
 function CrateUI:Show()
 	self.panel.Visible = true
+	self:Layout()
+	self:Update({ Crates = self.crates, LevelHistory = self.history })
+	MenuKit.popIn(self.panel)
 end
 
 function CrateUI:Close()
@@ -326,44 +382,109 @@ function CrateUI:Update(progress)
 	self.crates = progress and progress.Crates or {}
 	self.history = progress and progress.LevelHistory or {}
 	self.openButton.Text = MapModel.rewardsButtonText(self.crates)
+	if self.panel.Visible then
+		self:Layout()
+	end
+	local minT = math.max(Theme.MinText, MenuKit.minText())
+	local listW = math.max(220, self.listW or 300)
 	clear(self.crateList)
+	-- caisses : carte (icone de coffre, texte de la caisse, OUVRIR) ; le texte complet vient de MapModel.crateRow
 	for i, crate in ipairs(self.crates) do
-		local row = Instance.new("Frame")
+		local bw = math.clamp(math.floor(listW * 0.3), 96, 150)
+		local rowH = math.max(64, 2 * minT + 24)
+		local row = MenuKit.card(self.crateList, "Crate_" .. tostring(crate.Key), nil, rgb(Theme.UI.Card))
 		row.LayoutOrder = i
-		row.Size = UDim2.new(1, -10, 0, 52) -- bouton OUVRIR >= 44 px
-		row.BackgroundTransparency = 1
-		row.ZIndex = 21
-		row.Parent = self.crateList
-		text(row, {
+		row.Size = UDim2.fromOffset(listW, rowH)
+		MenuKit.icon(
+			row,
+			"CrateIcon",
+			"coffre_ferme",
+			Theme.Buttons.Gold.Face,
+			{ x = 8, y = math.floor((rowH - 44) / 2), w = 44, h = 44 },
+			"$"
+		)
+		local t = text(row, {
 			text = MapModel.crateRow(crate),
-			position = UDim2.new(0, 0, 0, 0),
-			size = UDim2.new(0.68, 0, 1, 0),
-			max = 18,
+			position = UDim2.fromOffset(60, 6),
+			size = UDim2.fromOffset(listW - 60 - bw - 18, rowH - 12),
+			max = 20,
+			color = rgb(Theme.UI.CardText),
 		})
-		local b = button(row, "OUVRIR", GREEN, UDim2.new(0.7, 0, 0.05, 0), UDim2.new(0.29, 0, 0.9, 0))
+		t.TextStrokeTransparency = 1
+		local b = button(
+			row,
+			"OUVRIR",
+			GREEN,
+			UDim2.fromOffset(listW - bw - 10, math.floor((rowH - 46) / 2)),
+			UDim2.fromOffset(bw, 46)
+		)
 		b.Name = "Open_" .. tostring(crate.Key)
 		b.Activated:Connect(function()
 			self:Request(crate.Key)
 		end)
 	end
 	if #self.crates == 0 then
-		local none = text(self.crateList, {
-			text = "Aucune caisse en attente.",
-			position = UDim2.new(0, 0, 0, 0),
-			size = UDim2.new(1, -10, 0, 30),
-			max = 18,
-		})
+		local none = MenuKit.card(self.crateList, "NoCrate", nil, rgb(Theme.UI.PanelDeep), { lip = 0 })
 		none.LayoutOrder = 1
+		none.Size = UDim2.fromOffset(listW, 2 * minT + 28)
+		none:SetAttribute("Empty", "crates")
+		MenuKit.icon(
+			none,
+			"EmptyIcon",
+			"coffre_ouvert",
+			Theme.UI.CardDull,
+			{ x = 10, y = math.floor((2 * minT + 28 - 40) / 2), w = 40, h = 40 },
+			"0"
+		)
+		local et = MenuKit.line(none, "EmptyTitle", MenuKit.Style.EMPTY_TITLE, minT + 2, rgb(Theme.UI.TitleText))
+		et.Position = UDim2.fromOffset(58, 4)
+		et.Size = UDim2.fromOffset(listW - 66, minT + 8)
+		local el = text(none, {
+			text = "Aucune caisse en attente.",
+			position = UDim2.fromOffset(58, minT + 12),
+			size = UDim2.fromOffset(listW - 66, minT + 10),
+			max = 18,
+			color = rgb(Theme.UI.TextMuted),
+		})
+		el.Name = "EmptyLine"
 	end
 	clear(self.historyList)
+	-- niveaux valides : carte (trophee, texte « Île · Niveau n : +x pièces + caisse »)
+	local hw = math.max(220, self.historyW or 300)
 	for i, entry in ipairs(self.history) do
-		local line = text(self.historyList, {
+		local rowH = 2 * minT + 16
+		local row = MenuKit.card(self.historyList, "Level_" .. i, nil, rgb(Theme.UI.PanelDeep), { lip = 3 })
+		row.LayoutOrder = i
+		row.Size = UDim2.fromOffset(hw, rowH)
+		MenuKit.icon(
+			row,
+			"LevelIcon",
+			"trophee",
+			Theme.UI.Coin,
+			{ x = 8, y = math.floor((rowH - 30) / 2), w = 30, h = 30 },
+			"v"
+		)
+		text(row, {
 			text = MapModel.historyLine(entry, LevelCrates.Names),
-			position = UDim2.new(0, 0, 0, 0),
-			size = UDim2.new(1, -10, 0, 26),
+			position = UDim2.fromOffset(46, 4),
+			size = UDim2.fromOffset(hw - 56, rowH - 8),
 			max = 18,
 		})
-		line.LayoutOrder = i
+	end
+	if #self.history == 0 then
+		local none = MenuKit.card(self.historyList, "NoHistory", nil, rgb(Theme.UI.PanelDeep), { lip = 0 })
+		none.LayoutOrder = 1
+		none.Size = UDim2.fromOffset(hw, minT + 20)
+		local l = MenuKit.line(
+			none,
+			"EmptyHistory",
+			MenuKit.Style.empty("history").Line,
+			minT,
+			rgb(Theme.UI.TextMuted),
+			Enum.TextXAlignment.Center
+		)
+		l.Position = UDim2.fromOffset(8, 0)
+		l.Size = UDim2.fromOffset(hw - 16, minT + 20)
 	end
 end
 

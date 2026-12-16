@@ -14,6 +14,7 @@ local Variants = require(WildRush:WaitForChild("Variants"))
 local Skins = require(WildRush:WaitForChild("Skins"))
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
 local QuestModel = require(script.Parent:WaitForChild("QuestModel"))
+local MenuKit = require(WildRush:WaitForChild("MenuKit")) -- interieur des panneaux (portraits, icones, etat vide)
 
 local HubPanel = {}
 HubPanel.__index = HubPanel
@@ -98,17 +99,19 @@ function HubPanel:Clear()
 	end
 end
 
-function HubPanel:Row(order, text, buttonText, onClick, enabled)
-	local row = Instance.new("Frame")
-	row.Name = "Row" .. order
+-- Ligne (menus interieur) : carte sombre a relief, icone ou portrait a gauche (decorate(row) facultatif), texte, bouton.
+function HubPanel:Row(order, text, buttonText, onClick, enabled, decorate)
+	local row = MenuKit.card(self.list, "Row" .. order, nil, ROW, { lip = 4 })
 	row.LayoutOrder = order
-	row.Size = UDim2.new(1, -12, 0, 56)
-	row.BackgroundColor3 = ROW
-	row.Parent = self.list
-	UiKit.round(row, 10)
+	row.Size = UDim2.new(1, -12, 0, 60)
+	local left = 0
+	if decorate then
+		decorate(row)
+		left = 56
+	end
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.new(buttonText and 0.62 or 0.96, 0, 1, 0)
-	label.Position = UDim2.new(0.02, 0, 0, 0)
+	label.Size = UDim2.new(buttonText and 0.62 or 0.96, -left, 1, -4)
+	label.Position = UDim2.new(0.02, left, 0, 0)
 	label.BackgroundTransparency = 1
 	label.TextColor3 = UiKit.WHITE
 	label.TextScaled = true
@@ -124,10 +127,11 @@ function HubPanel:Row(order, text, buttonText, onClick, enabled)
 			"Action",
 			buttonText,
 			UDim2.new(0.65, 0, 0, 6),
-			UDim2.new(0.34, 0, 0, 44),
-			enabled and Color3.fromRGB(45, 125, 190) or Color3.fromRGB(80, 80, 80)
+			UDim2.new(0.34, -6, 0, 46),
+			enabled and UiKit.rgb(Theme.Buttons.Blue.Face) or UiKit.rgb(Theme.Buttons.Off.Face)
 		)
 		button.AutoButtonColor = enabled
+		button.Active = enabled == true -- Active suit l'etat (IMPL-BOUTONS)
 		if enabled then
 			button.Activated:Connect(onClick)
 		end
@@ -139,6 +143,7 @@ function HubPanel:Open(mode, progress)
 	self.mode = mode
 	self:Layout()
 	self:Render(progress)
+	MenuKit.popIn(self.panel) -- ouverture courte, echelle finale forcee
 end
 
 function HubPanel:Close()
@@ -179,16 +184,37 @@ function HubPanel:RenderSkins(progress)
 	end
 	self.skinSpecies = math.clamp(self.skinSpecies, 1, #speciesList)
 	local species = speciesList[self.skinSpecies]
-	self:Row(1, "ÎLE : " .. QuestModel.upper(GameConfig.ZoneNames[island] or island), "SUIVANTE", function()
-		self.skinIsland = self.skinIsland % #islands + 1
-		self.skinSpecies = 1
-		self:Render(progress)
-	end, true)
+	self:Row(
+		1,
+		"ÎLE : " .. QuestModel.upper(GameConfig.ZoneNames[island] or island),
+		"SUIVANTE",
+		function()
+			self.skinIsland = self.skinIsland % #islands + 1
+			self.skinSpecies = 1
+			self:Render(progress)
+		end,
+		true,
+		function(row)
+			MenuKit.icon(row, "IslandIcon", "carte", Theme.Palette.Olive, { x = 8, y = 8, w = 44, h = 44 }, "I")
+		end
+	)
 	local speciesInfo = AnimalConfig.Animals[species]
-	self:Row(2, "ANIMAL : " .. (speciesInfo and speciesInfo.DisplayName or species), "CHANGER", function()
-		self.skinSpecies = self.skinSpecies % #speciesList + 1
-		self:Render(progress)
-	end, true)
+	self:Row(
+		2,
+		"ANIMAL : " .. (speciesInfo and speciesInfo.DisplayName or species),
+		"CHANGER",
+		function()
+			self.skinSpecies = self.skinSpecies % #speciesList + 1
+			self:Render(progress)
+		end,
+		true,
+		function(row)
+			MenuKit.portrait(row, "Portrait", species, { x = 6, y = 6, w = 48, h = 48 }, {
+				color = speciesInfo and speciesInfo.Color or nil,
+				initial = speciesInfo and speciesInfo.DisplayName and string.sub(speciesInfo.DisplayName, 1, 1) or nil,
+			})
+		end
+	)
 	local ownedSkins = progress.Skins or {}
 	local equipped = progress.EquippedSkins or {}
 	local row = 2
@@ -196,13 +222,40 @@ function HubPanel:RenderSkins(progress)
 		if Skins.canEquip(ownedSkins, species, skin.Id) then
 			row += 1
 			local isOn = equipped[species] == skin.Id
-			self:Row(row, skin.Name .. (isOn and " (ÉQUIPÉ)" or ""), isOn and "RETIRER" or "ÉQUIPER", function()
-				self.deps.equipSkin(species, (not isOn) and skin.Id or nil)
-			end, true)
+			self:Row(
+				row,
+				skin.Name .. (isOn and " (ÉQUIPÉ)" or ""),
+				isOn and "RETIRER" or "ÉQUIPER",
+				function()
+					self.deps.equipSkin(species, (not isOn) and skin.Id or nil)
+				end,
+				true,
+				function(r)
+					MenuKit.icon(
+						r,
+						"SkinIcon",
+						"pot_peinture",
+						Theme.Palette.Pink,
+						{ x = 8, y = 8, w = 44, h = 44 },
+						"S"
+					)
+				end
+			)
 		end
 	end
 	if row == 2 then
-		self:Row(3, "Aucun skin pour cet animal : la boutique en propose.")
+		-- etat vide illustre : « Rien pour le moment » + « La boutique propose des skins. »
+		local box = MenuKit.card(self.list, "Row3", nil, ROW, { lip = 0 })
+		box.LayoutOrder = 3
+		box.Size = UDim2.new(1, -12, 0, 170)
+		local w = math.max(200, self.panel.AbsoluteSize.X * 0.96 - 32)
+		MenuKit.empty(
+			box,
+			"EmptyState",
+			"skins",
+			{ x = 10, y = 8, w = w, h = 154 },
+			"Aucun skin pour cet animal : la boutique en propose."
+		)
 	end
 end
 

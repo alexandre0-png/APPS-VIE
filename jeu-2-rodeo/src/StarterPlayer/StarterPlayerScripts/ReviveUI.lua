@@ -54,10 +54,10 @@ local function actionButton(parent, name, color, round)
 	caption.Name = "Caption"
 	caption.BackgroundTransparency = 1
 	caption.Position = UDim2.new(0, 4, 0, 3)
-	caption.Size = UDim2.new(1, -8, 0.4, 0)
+	caption.Size = UDim2.new(1, -8, 0.5, -3) -- deux lignes possibles (« SECONDE CHANCE » sur un telephone)
 	caption.TextColor3 = UiKit.WHITE
 	caption.TextScaled = false
-	caption.TextSize = 16
+	caption.TextSize = UiKit.minText() -- 16 px, 18 px sur console
 	caption.Font = UiKit.FONT
 	caption.TextWrapped = true
 	caption.ZIndex = 22
@@ -114,6 +114,7 @@ function ReviveUI.new(gui, deps)
 	skip.BackgroundColor3 = UiKit.rgb(Theme.Buttons.Red.Face)
 	skip.TextColor3 = UiKit.WHITE
 	skip.TextScaled = true
+	UiKit.limitText(skip, UiKit.MIN_TEXT, 32) -- croix lisible, jamais sous la police minimale
 	skip.Font = UiKit.FONT
 	skip.Active = true
 	skip.ZIndex = 23

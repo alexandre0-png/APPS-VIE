@@ -450,6 +450,13 @@ end
 -- valides comptent. Priorite : « habitat de CETTE espece au niveau N », puis « N ameliorations d'habitats de l'ile »
 -- (seulement si l'espece est de l'ile : islandOf(speciesId) == island, island optionnel). Pur : l'interface l'affiche.
 function Model.habitatGoal(objectives, speciesId, island, islandOf)
+	local g = Model.habitatGoalInfo(objectives, speciesId, island, islandOf)
+	return g and g.Long or nil
+end
+
+-- Meme choix que habitatGoal, en donnees : { Kind, Text (court, bandeau « Objectif : … »), Long (texte d'origine),
+-- Have, Target } ou nil. Sert au bandeau d'objectif de l'ecran d'habitat (barre n/N).
+function Model.habitatGoalInfo(objectives, speciesId, island, islandOf)
 	if type(objectives) ~= "table" or type(speciesId) ~= "string" then
 		return nil
 	end
@@ -457,12 +464,15 @@ function Model.habitatGoal(objectives, speciesId, island, islandOf)
 	for _, o in ipairs(objectives) do
 		if type(o) == "table" and not o.Done then
 			if o.Kind == "HabitatLevel" and o.Species == speciesId then
-				return string.format(
-					"Objectif de l'île : niveau %d (%d/%d)",
-					tonumber(o.Target) or 0,
-					math.min(tonumber(o.Have) or 0, tonumber(o.Target) or 0),
-					tonumber(o.Target) or 0
-				)
+				local target = tonumber(o.Target) or 0
+				local have = math.min(tonumber(o.Have) or 0, target)
+				return {
+					Kind = "HabitatLevel",
+					Text = string.format("Objectif : niveau %d", target),
+					Long = string.format("Objectif de l'île : niveau %d (%d/%d)", target, have, target),
+					Have = have,
+					Target = target,
+				}
 			elseif o.Kind == "HabitatUpgrades" and upgrades == nil then
 				upgrades = o
 			end
@@ -470,11 +480,15 @@ function Model.habitatGoal(objectives, speciesId, island, islandOf)
 	end
 	local sameIsland = island == nil or type(islandOf) ~= "function" or islandOf(speciesId) == island
 	if upgrades and sameIsland then
-		return string.format(
-			"Objectif de l'île : %d/%d améliorations d'habitats",
-			math.min(tonumber(upgrades.Have) or 0, tonumber(upgrades.Target) or 0),
-			tonumber(upgrades.Target) or 0
-		)
+		local target = tonumber(upgrades.Target) or 0
+		local have = math.min(tonumber(upgrades.Have) or 0, target)
+		return {
+			Kind = "HabitatUpgrades",
+			Text = "Objectif : améliorations d'habitats",
+			Long = string.format("Objectif de l'île : %d/%d améliorations d'habitats", have, target),
+			Have = have,
+			Target = target,
+		}
 	end
 	return nil
 end
