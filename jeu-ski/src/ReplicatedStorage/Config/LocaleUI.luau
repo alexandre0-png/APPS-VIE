@@ -862,4 +862,47 @@ k("ui.input.key_space.label", "Espace", "Space", "Espacio", "Leertaste", "Espaç
 
 k("ui.race.false_start.label", "Faux départ !", "False start!", "¡Salida falsa!", "Fehlstart!", "Falsa partida!", "Falsa partenza!")
 
+-- Fin de descente / découverte (DescentResult) -----------------------------------------------------
+k("descent.result.done", "Descente terminée", "Run complete", "Descenso terminado", "Abfahrt beendet", "Descida concluída", "Discesa completata")
+k("descent.result.record", "Nouveau record personnel !", "New personal best!", "¡Nuevo récord personal!", "Neuer persönlicher Rekord!", "Novo recorde pessoal!", "Nuovo record personale!")
+k("descent.result.reputation", "+{n} réputation", "+{n} reputation", "+{n} reputación", "+{n} Ruf", "+{n} reputação", "+{n} reputazione")
+k(
+	"descent.result.cooldown",
+	"Prochaine récompense dans {s} s",
+	"Next reward in {s} s",
+	"Próxima recompensa en {s} s",
+	"Nächste Belohnung in {s} s",
+	"Próxima recompensa em {s} s",
+	"Prossima ricompensa tra {s} s"
+)
+k(
+	"descent.result.too_short",
+	"Descente trop courte : pas de récompense",
+	"Run too short: no reward",
+	"Descenso demasiado corto: sin recompensa",
+	"Abfahrt zu kurz: keine Belohnung",
+	"Descida demasiado curta: sem recompensa",
+	"Discesa troppo breve: nessuna ricompensa"
+)
+k(
+	"descent.result.daily_cap",
+	"Plafond du jour atteint : plus de gains aujourd'hui",
+	"Daily limit reached: no more rewards today",
+	"Límite diario alcanzado: sin más recompensas hoy",
+	"Tageslimit erreicht: heute keine Belohnungen mehr",
+	"Limite diário atingido: sem mais recompensas hoje",
+	"Limite giornaliero raggiunto: niente più ricompense oggi"
+)
+k(
+	"descent.result.error",
+	"Récompense indisponible pour le moment",
+	"Reward unavailable right now",
+	"Recompensa no disponible ahora",
+	"Belohnung gerade nicht verfügbar",
+	"Recompensa indisponível agora",
+	"Ricompensa non disponibile ora"
+)
+k("descent.result.poi", "Lieu découvert : {name}", "Place discovered: {name}", "Lugar descubierto: {name}", "Ort entdeckt: {name}", "Local descoberto: {name}", "Luogo scoperto: {name}")
+k("descent.result.poi_generic", "Nouveau lieu découvert", "New place discovered", "Nuevo lugar descubierto", "Neuer Ort entdeckt", "Novo local descoberto", "Nuovo luogo scoperto")
+
 return Strings
