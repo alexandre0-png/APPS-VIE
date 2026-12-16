@@ -238,6 +238,28 @@ local function inNoGlideZone(pos: Vector3): boolean
 	return false
 end
 
+-- Course ou concours en cours (Competitions/Activity, exclusion mutuelle course/bataille/freestyle) : retour au départ
+-- refusé (une téléportation en course disqualifierait le joueur ; en concours, elle figerait la manche). Résolu au
+-- premier besoin (Competitions est initialisé par Main après le chargement des scripts).
+local competitionsActivity: any = nil
+local function inCompetition(player: Player): boolean
+	if competitionsActivity == nil then
+		local inst = ServerScriptService:FindFirstChild("Competitions")
+		if inst and inst:IsA("ModuleScript") then
+			local ok, mod = pcall(require, inst)
+			if ok and type(mod) == "table" and type(mod.activity) == "function" then
+				local ok2, act = pcall(mod.activity)
+				competitionsActivity = if ok2 and type(act) == "table" then act else nil
+			end
+		end
+	end
+	if competitionsActivity == nil or type(competitionsActivity.current) ~= "function" then
+		return false
+	end
+	local ok, cur = pcall(competitionsActivity.current, competitionsActivity, tostring(player.UserId))
+	return ok and cur ~= nil
+end
+
 -- Contexte serveur du joueur pour GlissePolicy (tous les champs sont des booléens : rien n'est laissé « inconnu »).
 local function restartInfo(player: Player, character: Model?): any
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -250,6 +272,7 @@ local function restartInfo(player: Player, character: Model?): any
 		seated = humanoid ~= nil and humanoid.SeatPart ~= nil,
 		onLift = (character ~= nil and character:GetAttribute(liftAttr) == true) or player:GetAttribute(liftAttr) == true,
 		inMatch = character ~= nil and character:GetAttribute(Limits.InMatchAttribute) == true,
+		inCompetition = inCompetition(player),
 		noGlide = feet ~= nil and inNoGlideZone(feet),
 		onTrack = feet ~= nil and onTrackAt(feet),
 	}
@@ -278,7 +301,7 @@ local function onRestart(player: Player)
 	end
 	local rootNow = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	-- une session freestyle ne survit jamais à une téléportation (manche de concours bornée)
-	FreestyleApi.endSession(player)
+	FreestyleApi.endSession(player, true)
 	if hasCloseWindow and rootNow then
 		-- Téléportation serveur, sans aucune fenêtre libre : référence AntiExploit = départ.
 		local ref = rootRefAt(character, target)

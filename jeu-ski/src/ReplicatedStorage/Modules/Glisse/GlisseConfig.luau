@@ -438,6 +438,7 @@ GlisseConfig.freestyle = {
 	spinRateTolerance = 0.25, -- vitesse de rotation max = (airSpinRate + airYawRate) × 1,25
 	maxAirTime = 4, -- s : au-delà, phase rejetée
 	idleEndSeconds = 3, -- hors de la zone pendant ce temps -> fin de session
+	settleSeconds = 0.5, -- après une téléportation serveur : pas de phase en l'air avant ce délai ET un appui au sol
 	maxRunSeconds = 180,
 	minRunSeconds = 20, -- durée minimale pour une récompense (= Economy.AntiFarm.minRunSeconds, vérifié par test)
 	minRewardScore = 300,
