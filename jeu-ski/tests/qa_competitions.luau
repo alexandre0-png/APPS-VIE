@@ -936,4 +936,300 @@ H.test("Records.submit : temps invalides refusés, égalité non record, périod
 	H.eq(b:rankOf("b"), nil, "taille bornée")
 end)
 
+----------------------------------------------------------------------------------------------------
+-- Tour 2 (2026-12-16, 67dce68e) : corrections depuis b7f61867 (RaceCore, reposition, finalize, peloton, purge)
+----------------------------------------------------------------------------------------------------
+local function coreRun(mode, keys, opts)
+	local race, goAt = F.started(mode, keys, opts)
+	race:update(goAt)
+	return race, goAt
+end
+
+H.test("T2 RaceCore : un échantillon « teleport » disqualifie immédiatement", function()
+	local race = coreRun("classic", { "a", "b" })
+	local _, t = F.drive(race, "a", 0, 100, 40, race.goAt, 0.2)
+	local evs = race:sample("a", F.posAt(400), t + 0.2) -- 300 studs en 0,2 s > MaxTeleportDistance × Tolerance
+	H.eq(F.find(evs, "ignored")[1].reason, "teleport")
+	H.eq(#F.find(evs, "dq"), 1, "événement dq")
+	H.eq(race:runner("a").status, "dq")
+	H.eq(race:runner("a").reason, "implausible_movement")
+	H.eq(race:runner("a").implausible, 1, "DQ dès la 1re occurrence")
+	H.eq(race:runner("b").status, "waiting", "l'autre coureur n'est pas touché")
+end)
+
+H.test("T2 RaceCore : « speed » puis « upward » isolés -> référence figée, pas de porte/contrôle crédité, arrivée normale", function()
+	local race = coreRun("classic", { "a", "b" })
+	local r = race.runners["a"]
+	local _, t = F.drive(race, "a", 0, 280, 100, race.goAt, 0.2)
+	-- pic de 80 studs en 0,2 s (400 studs/s, < 187,5 studs) qui franchirait le contrôle à 300
+	local evs = race:sample("a", F.posAt(360), t + 0.2)
+	H.eq(F.find(evs, "ignored")[1].reason, "speed")
+	H.eq(#F.find(evs, "checkpoint"), 0, "le pic ne crédite pas le contrôle")
+	H.eq(r.lastPos.Z, 280, "référence non avancée (position)")
+	H.eq(r.lastT, t, "référence non avancée (temps)")
+	H.eq(r.cp, 0)
+	-- retour à la trajectoire réelle (280 + 100 × 0,4 = 320) : mesuré depuis la référence figée = 100 studs/s, accepté
+	local evs2 = race:sample("a", F.posAt(320), t + 0.4)
+	H.eq(#F.find(evs2, "ignored"), 0, "retour à la normale accepté")
+	H.eq(#F.find(evs2, "checkpoint"), 1, "contrôle crédité par le segment honnête")
+	local _, t2 = F.drive(race, "a", 320, 500, 100, t + 0.4, 0.2)
+	local up = F.posAt(520)
+	up.Y += 40 -- 200 studs/s vers le haut > MaxUpwardSpeed × Tolerance
+	H.eq(F.find(race:sample("a", up, t2 + 0.2), "ignored")[1].reason, "upward")
+	F.drive(race, "a", 540, 900, 100, t2 + 0.4, 0.2)
+	H.eq(r.status, "finished", "coureur honnête arrivé")
+	H.eq(r.implausible, 2)
+	H.ok(r.rawTime > 8.8 and r.rawTime < 9.05, "temps serveur ≈ 9 s (rayon d'arrivée 12) : " .. tostring(r.rawTime))
+	-- 3e anomalie (> MaxImplausibleSamples) : DQ
+	local race2 = coreRun("classic", { "a", "b" })
+	local _, u = F.drive(race2, "a", 0, 100, 100, race2.goAt, 0.2)
+	for i = 1, 3 do
+		race2:sample("a", F.posAt(100 + 80 * i), u + 0.2 * i)
+	end
+	H.eq(race2:runner("a").status, "dq", "3 échantillons « speed » consécutifs")
+end)
+
+-- Lag réseau réaliste : la position serveur d'un personnage possédé par le client se fige pendant le décrochage puis
+-- rattrape d'un coup. Avec la référence figée, chaque échantillon suivant est mesuré depuis l'ancienne position : la
+-- vitesse apparente reste au-dessus du seuil pendant plusieurs échantillons (5 Hz) -> 3 anomalies -> DQ.
+H.known("Compétitions (claude/ski-competitions)", "T2 RaceCore : coureur honnête à 100 studs/s figé 0,6 s par un lag puis rattrapage : ni DQ ni bloqué", function()
+	local race = coreRun("classic", { "a", "b" })
+	local r = race.runners["a"]
+	local _, t = F.drive(race, "a", 0, 200, 100, race.goAt, 0.2)
+	for i = 1, 3 do
+		race:sample("a", F.posAt(200), t + 0.2 * i) -- position figée (aucun paquet reçu)
+	end
+	local ignoredReasons = {}
+	for _, e in F.find(F.drive(race, "a", 200 + 100 * 0.8, 900, 100, t + 0.8, 0.2), "ignored") do
+		table.insert(ignoredReasons, e.reason)
+	end
+	H.ok(r.status == "finished", string.format("statut %s (%s) après lag ; ignorés : %s", r.status, tostring(r.reason), table.concat(ignoredReasons, ",")))
+end)
+
+H.test("T2 RaceCore : plancher parTime.fast × ParFloorFactor -> impossible_time (et temps au-dessus accepté)", function()
+	local track = F.track({ parTime = { fast = 20, slow = 60 } }) -- plancher 12 s
+	local race = coreRun("classic", { "a", "b" }, { track = track })
+	H.ok(9 >= race.minTime * F.cfg.MinTimeFraction, "le temps physique minimal seul n'aurait pas rejeté 9 s")
+	F.drive(race, "a", 0, 900, 100, race.goAt, 0.2) -- 9 s
+	H.eq(race:runner("a").status, "dq")
+	H.eq(race:runner("a").reason, "impossible_time")
+	F.drive(race, "b", 0, 900, 70, race.goAt, 0.2) -- 12,86 s
+	H.eq(race:runner("b").status, "finished")
+	-- piste sans parTime : pas de plancher, pas d'erreur
+	local noPar = F.track()
+	noPar.race.parTime = nil
+	local race3 = coreRun("classic", { "a", "b" }, { track = noPar })
+	F.drive(race3, "a", 0, 900, 100, race3.goAt, 0.2)
+	H.eq(race3:runner("a").status, "finished")
+end)
+
+H.test("T2 reposition(reason) : « server » neutre, correction comptée, « teleport » = DQ ; un recalage ne saute pas de porte", function()
+	local track = F.track({ gates = F.slalomGates(4) }) -- portes à z = 100, 150, 200, 250
+	local race = coreRun("slalom", { "a" }, { track = track })
+	local r = race.runners["a"]
+	local _, t = F.drive(race, "a", 0, 60, 40, race.goAt, 0.2)
+	race:reposition("a", F.posAt(60), t, "server")
+	race:reposition("a", F.posAt(60), t, nil)
+	H.eq(r.implausible, 0, "server / nil : légitime")
+	-- triche : pic par-dessus les portes 1-2, ignoré, puis AntiExploit recale à la dernière position valide
+	local evs = race:sample("a", F.posAt(160), t + 0.2)
+	H.eq(#F.find(evs, "gate_passed"), 0, "le pic ne valide aucune porte")
+	H.eq(r.nextGate, 1)
+	race:reposition("a", F.posAt(60), t + 0.3, "speed")
+	H.eq(r.implausible, 2, "échantillon + recalage")
+	H.eq(r.status, "running")
+	F.drive(race, "a", 60, 900, 40, t + 0.4, 0.2)
+	H.eq(r.status, "finished")
+	H.eq(r.gatesPassed, 4)
+	H.eq(r.gatesMissed, 0)
+	-- un repositionnement « server » au-delà des portes : portes comptées manquées (pénalité), jamais passées
+	local race2 = coreRun("slalom", { "a" }, { track = track })
+	local r2 = race2.runners["a"]
+	local _, u = F.drive(race2, "a", 0, 60, 40, race2.goAt, 0.2)
+	race2:reposition("a", F.posAt(300), u + 0.2, "server")
+	F.drive(race2, "a", 300, 900, 40, u + 0.2, 0.2)
+	H.eq(r2.gatesPassed, 0)
+	H.eq(r2.gatesMissed, 4)
+	H.eq(r2.penalty, 4 * F.cfg.MissedGatePenalty)
+	-- « teleport » : DQ immédiate ; « upward » x3 : DQ
+	local race3 = coreRun("classic", { "a", "b" })
+	race3:reposition("a", F.posAt(0), race3.goAt, "teleport")
+	H.eq(race3:runner("a").status, "dq")
+	for _ = 1, 3 do
+		race3:reposition("b", F.posAt(0), race3.goAt, "upward")
+	end
+	H.eq(race3:runner("b").status, "dq")
+	-- coureur arrivé : un recalage après l'arrivée ne le disqualifie pas
+	race:reposition("a", F.posAt(900), t + 60, "teleport")
+	H.eq(r.status, "finished", "arrivé : statut figé")
+	-- contrôleur : le motif est transmis ; joueur hors course = sans effet
+	local w = raceWorld(chain())
+	w.speeds["1"], w.speeds["2"] = 0, 0
+	assert(w.c:join("1", "fixture", "classic"))
+	w.t += 2
+	assert(w.c:join("2", "fixture", "classic"))
+	w.run(w.t + F.cfg.LobbySeconds + 0.5, 0.1)
+	w.c:reposition("1", F.posAt(0), w.t, "teleport")
+	w.c:reposition("2", F.posAt(0), w.t, "server")
+	w.c:reposition("inconnu", F.posAt(0), w.t, "teleport")
+	H.eq(w.c:raceOf("1").core:runner("1").status, "dq")
+	H.eq(w.c:raceOf("2").core:runner("2").implausible, 0)
+end)
+
+H.test("T2 finalize : reportPlan ok=false ou erreur -> un seul appel, RaceResult envoyé (reward=false), les autres payés", function()
+	local ch = chain()
+	local calls = {}
+	local real = ch.progression.reportPlan
+	ch.progression.reportPlan = function(player, plan, ctx)
+		local key = tostring(player.UserId)
+		calls[key] = (calls[key] or 0) + 1
+		if key == "2" then
+			return { ok = false, err = "store_error" }
+		elseif key == "3" then
+			error("Progression a levé une erreur")
+		end
+		return real(player, plan, ctx)
+	end
+	local w = raceWorld(ch)
+	w.race("classic", { ["1"] = 40, ["2"] = 38, ["3"] = 36, ["4"] = 33 })
+	w.run(w.t + 30, 0.1)
+	for _, k in { "1", "2", "3", "4" } do
+		H.eq(calls[k], 1, "un seul reportPlan pour " .. k)
+		H.eq(#w.all(k, "RaceResult"), 1, "un seul RaceResult pour " .. k)
+	end
+	H.eq(w.last("1", "RaceResult").reward, true)
+	H.eq(w.last("2", "RaceResult").reward, false, "échec signalé")
+	H.eq(w.last("3", "RaceResult").reward, false, "erreur signalée")
+	H.eq(w.last("4", "RaceResult").reward, true, "le suivant est payé malgré l'erreur précédente")
+	H.eq(#ch.credited("2", "race"), 0)
+	H.eq(#ch.credited("3", "race"), 0)
+	H.eq(#ch.credited("4", "race"), 1)
+	H.eq(w.c:raceOf("1"), nil, "course retirée")
+	H.eq(w.c.stats.finished, 1)
+	H.ok(w.books["2"] and w.books["2"]["fixture:classic"], "record conservé malgré l'échec de récompense")
+	-- solo en échec : pas de délai posé (rien n'a été versé), la course suivante retente sans doublon
+	local ch2 = chain()
+	local fail = true
+	local real2 = ch2.progression.reportPlan
+	ch2.progression.reportPlan = function(player, plan, ctx)
+		if fail then
+			return { ok = false, err = "store_error" }
+		end
+		return real2(player, plan, ctx)
+	end
+	local w2 = raceWorld(ch2)
+	w2.race("time_trial", { ["5"] = 40 }, 40)
+	H.eq(w2.c.lastReward["5"], nil, "échec : aucun délai solo")
+	fail = false
+	w2.race("time_trial", { ["5"] = 40 }, 40)
+	H.eq(#ch2.credited("5", "race"), 1, "versé une seule fois à la course suivante")
+end)
+
+H.test("T2 peloton < MinFieldForPodium : solo (qualité <= cap, rang nil, résultat finish) et délai entre courses", function()
+	H.eq(F.cfg.Reward.MinFieldForPodium, 3)
+	local ch = chain()
+	local w = raceWorld(ch)
+	w.race("classic", { ["1"] = 40, ["2"] = 36 })
+	for _, k in { "1", "2" } do
+		local rs = ch.reportsOf(k)
+		H.eq(#rs, 1)
+		H.eq(rs[1].plan.rank, nil, "rang non transmis " .. k)
+		H.eq(rs[1].plan.result, "finish")
+		H.eq(rs[1].plan.solo, true)
+		H.ok(rs[1].plan.quality <= F.cfg.Reward.SoloQualityCap, "qualité plafonnée " .. k)
+	end
+	H.eq(w.last("1", "RaceResult").rank, 1, "rang affiché au joueur")
+	H.eq(ch.wallet("1").tokens, ch.wallet("2").tokens, "aucun bonus de victoire")
+	w.race("classic", { ["1"] = 40, ["2"] = 36 }) -- mêmes temps, sans record : bloqué par le délai
+	H.eq(#ch.reportsOf("1"), 1, "délai solo (duel)")
+	H.eq(#ch.reportsOf("2"), 1)
+	-- 4 inscrits dont 2 inactifs (DNF) : 2 arrivants -> solo
+	local ch2 = chain()
+	local w2 = raceWorld(ch2)
+	w2.race("classic", { ["1"] = 40, ["2"] = 36, ["3"] = 0, ["4"] = 0 }, 100)
+	H.eq(ch2.reportsOf("1")[1].plan.rank, nil, "comptes inactifs ne gonflent pas le peloton")
+	H.eq(ch2.reportsOf("1")[1].plan.result, "finish")
+	H.eq(#ch2.reportsOf("3"), 0)
+end)
+
+H.test("T2 bataille : contenu battle:ffa:a1 stable -> anti-répétition 1 puis 0,8 entre deux matchs", function()
+	local ch = chain()
+	battleWorld(ch).play({ "1", "2", "3", "4" })
+	-- second match : nouveau contrôleur de fixture, horloge et compteur décalés (sinon même matchId, artefact de fixture)
+	local w2 = battleWorld(ch)
+	w2.t += 100
+	w2.c.counter = 10
+	w2.play({ "1", "2", "3", "4" })
+	local rs = ch.reportsOf("1")
+	H.eq(#rs, 2)
+	H.eq(rs[1].ctx.content, "battle:ffa:a1")
+	H.eq(rs[2].ctx.content, "battle:ffa:a1")
+	H.ok(rs[1].plan.txId ~= rs[2].plan.txId, "txId distincts")
+	local g = ch.credited("1", "battle")
+	H.eq(#g, 2)
+	H.eq(rs[1].plan.quality, rs[2].plan.quality, "même qualité : seule l'anti-répétition diffère")
+	H.eq(g[2].amounts.coins, math.floor(g[1].amounts.coins * EconomyConfig.AntiFarm.repeatMultiplier[2] + 0.5), "x0,8")
+	assertCaps(ch)
+end)
+
+H.test("T2 purge/forget : cadences et délais solo expirés libérés (course et bataille)", function()
+	local ch = chain()
+	local w = raceWorld(ch)
+	w.race("time_trial", { ["1"] = 40 }, 40)
+	H.ok(w.c.lastReward["1"], "délai solo posé après la course")
+	H.eq(w.c.lastAction["1"], nil, "cadence expirée purgée pendant la course (purge toutes les 30 s)")
+	w.run(w.t + 31, 0.5)
+	H.ok(w.c.lastReward["1"], "délai solo encore actif conservé")
+	w.run(w.t + F.cfg.Reward.SoloCooldownSeconds, 1)
+	H.eq(w.c.lastReward["1"], nil, "délai solo expiré purgé")
+	assert(w.c:join("2", "fixture", "classic"))
+	H.ok(w.c.lastAction["2"])
+	w.c:forget("2")
+	H.eq(w.c.lastAction["2"], nil, "forget")
+	H.ok(w.c:raceOf("2"), "forget ne retire pas de la course (leave le fait)")
+	-- bataille
+	local bw = battleWorld(chain())
+	assert(bw.c:join("7", "ffa"))
+	H.ok(bw.c.lastAction["7"])
+	bw.c:forget("7")
+	H.eq(bw.c.lastAction["7"], nil)
+	bw.t += 2
+	assert(bw.c:join("8", "ffa"))
+	bw.t += 31
+	bw.c:tick(bw.t)
+	bw.t += 31
+	bw.c:tick(bw.t)
+	H.eq(bw.c.lastAction["8"], nil, "purge bataille")
+end)
+
+H.test("T2 tous abandonnent pendant le compte à rebours : course close (all_done), retirée, aucun versement", function()
+	local ch = chain()
+	local w = raceWorld(ch)
+	w.speeds["1"], w.speeds["2"] = 0, 0
+	assert(w.c:join("1", "fixture", "classic"))
+	w.t += 2
+	assert(w.c:join("2", "fixture", "classic"))
+	w.run(w.t + F.cfg.LobbySeconds + 0.2, 0.1)
+	local race = w.c:raceOf("1")
+	H.eq(race.core.phase, "countdown")
+	w.c:leave("1")
+	w.c:leave("2")
+	w.run(w.t + 0.2, 0.1)
+	H.eq(race.core.phase, "closed")
+	H.eq(race.core.closeReason, "all_done")
+	H.eq(next(w.c.races), nil, "course retirée")
+	H.eq(#ch.reports, 0)
+	H.eq(w.last("1", "RaceResult").status, "dnf")
+	-- un seul part : la course continue
+	local w2 = raceWorld(chain())
+	w2.speeds["1"], w2.speeds["2"] = 0, 0
+	assert(w2.c:join("1", "fixture", "classic"))
+	w2.t += 2
+	assert(w2.c:join("2", "fixture", "classic"))
+	w2.run(w2.t + F.cfg.LobbySeconds + 0.2, 0.1)
+	w2.c:leave("1")
+	w2.run(w2.t + 1, 0.1)
+	H.ok(w2.c:raceOf("2"), "course maintenue avec un coureur")
+end)
+
 H.finish("qa_competitions")
