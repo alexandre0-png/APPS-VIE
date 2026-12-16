@@ -1228,6 +1228,69 @@ if CrateUI then
 	end
 end
 
+-- ===== 8. FIN DE COURSE, « CONTINUER ? », SKINS (HubPanel) =====
+local EndScreenUI = client("EndScreenUI")
+local ReviveUI = client("ReviveUI")
+local HubPanel = client("HubPanel")
+for _, sc in ipairs(SCREENS) do
+	setDevice(sc)
+	if EndScreenUI then
+		local gui = newGui()
+		local es = EndScreenUI.new(gui, {
+			getProgress = function()
+				return nil
+			end,
+			zooEnabled = function()
+				return true
+			end,
+			onRetry = function() end,
+			onHub = function() end,
+			onMount = function() end,
+			onZoo = function() end,
+		})
+		es:Layout()
+		es:Reset({ Coins = 1330 }, 700)
+		es:Show({ Reason = "obstacle", Distance = 812, Breakdown = { Crates = 6, CrateCoins = 120, MissionCoins = 40, PerkCoins = 10, Total = 170 }, Captures = 2, Coins = 1500 })
+		advance(2)
+		local tag = "fin " .. sc.tag
+		audit(tag, sc, es.frame)
+		check(tag .. " : carte vedette (distance + pieces avec icone)", es.frame:FindFirstChild("HeroCard") ~= nil and es.frame:FindFirstChild("CoinIcon") ~= nil)
+		local iconRows = 0
+		for _, r in ipairs(es.stats:GetChildren()) do
+			if r:FindFirstChild("Icon") then
+				iconRows += 1
+			end
+		end
+		check(tag .. " : lignes du resume avec icones", iconRows >= 3)
+		es:Hide()
+		gui.Parent = nil
+	end
+	if ReviveUI then
+		local gui = newGui()
+		local rv = ReviveUI.new(gui, { onBuy = function() end, onCoins = function() end, onSkip = function() end })
+		rv:Show({ Seconds = 10, CoinCost = 100, Coins = 500, CanCoins = true, ProductId = 1 })
+		advance(0.4)
+		local panel = rv.panel or rv.box or rv.frame
+		if panel then
+			audit("continuer " .. sc.tag, sc, panel)
+		else
+			check("continuer " .. sc.tag .. " : panneau trouve", false)
+		end
+		rv:Hide()
+		gui.Parent = nil
+	end
+	if HubPanel then
+		local gui = newGui()
+		local hp = HubPanel.new(gui, { onClose = function() end, equipSkin = function() end })
+		hp:Open("skins", { Skins = { "LionAncestral_Or" }, EquippedSkins = {} })
+		advance(0.1)
+		audit("skins " .. sc.tag, sc, hp.panel)
+		check("skins " .. sc.tag .. " : etat vide illustre (aucun skin pour l'animal)", hasEmpty(hp.panel))
+		hp:Close()
+		gui.Parent = nil
+	end
+end
+
 print(string.format("menusinterieur : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then
 	process.exit(1)

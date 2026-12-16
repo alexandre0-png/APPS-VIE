@@ -14,6 +14,7 @@ local HudLayout = require(WildRush:WaitForChild("HudLayout"))
 local ZStack = require(WildRush:WaitForChild("ZStack")) -- contenu au-dessus du panneau (ScreenGui en ZIndex Global)
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
 local QuestModel = require(script.Parent:WaitForChild("QuestModel"))
+local MenuKit = require(WildRush:WaitForChild("MenuKit")) -- interieur des panneaux (carte vedette, icones des lignes)
 
 local EndScreenUI = {}
 EndScreenUI.__index = EndScreenUI
@@ -57,7 +58,13 @@ function EndScreenUI.new(gui, deps)
 	UiKit.stroke(frame, Theme.Stroke.Panel, UiKit.UI.PanelEdge)
 	self.frame = frame
 	self.title = textLabel(frame, "Title", UDim2.new(0.04, 0, 0.02, 0), UDim2.new(0.92, 0, 0.09, 0))
+	-- carte vedette (menus interieur) : la distance en grand et le gain de pieces avec l'icone de piece ; trophee si record
+	self.hero = MenuKit.card(frame, "HeroCard", nil, UiKit.UI.Panel)
+	self.heroIcon = MenuKit.icon(frame, "HeroIcon", "fleche_droite", Theme.Buttons.Blue.Face, nil, "m")
+	self.recordIcon = MenuKit.icon(frame, "RecordIcon", "trophee", Theme.UI.Coin, nil, "!")
+	self.recordIcon.Visible = false
 	self.distance = textLabel(frame, "Distance", UDim2.new(0.04, 0, 0.12, 0), UDim2.new(0.92, 0, 0.07, 0))
+	self.coinIcon = MenuKit.icon(frame, "CoinIcon", "piece", Theme.UI.Coin, nil, "$")
 	self.coins = textLabel(frame, "Coins", UDim2.new(0.04, 0, 0.19, 0), UDim2.new(0.92, 0, 0.065, 0), COLORS.Gold)
 	local stats = Instance.new("ScrollingFrame") -- defile si l'ecran est petit : jamais de debordement
 	stats.Name = "Stats"
@@ -71,6 +78,7 @@ function EndScreenUI.new(gui, deps)
 	stats.Parent = frame
 	local rowsLayout = Instance.new("UIListLayout")
 	rowsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	rowsLayout.Padding = UDim.new(0, 4)
 	rowsLayout.Parent = stats
 	self.stats = stats
 
@@ -134,7 +142,36 @@ function EndScreenUI:Layout()
 	local P = HudLayout.panel(size.X, size.Y, UiKit.insets(), { frac = 0.62, maxW = 760, maxH = 640 })
 	frame.Position = UDim2.fromOffset(P.x, P.y)
 	frame.Size = UDim2.fromOffset(P.w, P.h)
-	local h = math.max(math.floor(P.h * 0.11), 48)
+	local W, H = P.w, P.h
+	local h = math.max(math.floor(H * 0.11), 48)
+	-- menus interieur : titre, carte vedette (distance en grand, pieces), lignes du resume, objectifs, boutons (pixels)
+	local m = 12
+	local titleH = math.clamp(math.floor(H * 0.09), 30, 52)
+	local heroY = 8 + titleH + 4
+	local heroH = math.clamp(math.floor(H * 0.17), 60, 112)
+	local function put(obj, x, y, w, hh)
+		obj.Position = UDim2.fromOffset(x, y)
+		obj.Size = UDim2.fromOffset(math.max(0, w), math.max(0, hh))
+	end
+	put(self.title, m, 8, W - 2 * m, titleH)
+	put(self.hero, m, heroY, W - 2 * m, heroH)
+	local is = math.min(heroH - 16, 64)
+	put(self.heroIcon, m + 10, heroY + math.floor((heroH - is) / 2), is, is)
+	put(self.recordIcon, m + 10, heroY + math.floor((heroH - is) / 2), is, is)
+	local tx = m + 10 + is + 10
+	local tw = W - tx - m - 10
+	local distH = math.floor((heroH - 10) * 0.56)
+	put(self.distance, tx, heroY + 4, tw, distH)
+	local coinS = math.min(heroH - distH - 12, 28)
+	put(self.coinIcon, tx, heroY + 6 + distH + math.floor((heroH - distH - 12 - coinS) / 2), coinS, coinS)
+	put(self.coins, tx + coinS + 6, heroY + 6 + distH, tw - coinS - 6, heroH - distH - 12)
+	local btnY = H - (h + 12)
+	local statsY = heroY + heroH + 8
+	local remaining = btnY - 8 - statsY
+	local statsH = math.floor(remaining * 0.55)
+	put(self.stats, m, statsY, W - 2 * m, statsH)
+	put(self.board, m, statsY + statsH + 6, W - 2 * m, btnY - 8 - (statsY + statsH + 6))
+	self.rowW = W - 2 * m - 10
 	local buttons = { self.retry, self.hub }
 	if self.extra then
 		table.insert(buttons, self.mount)
@@ -150,6 +187,7 @@ function EndScreenUI:Layout()
 		local bw = w * P.w
 		local len = math.max(utf8.len(b.Text) or #b.Text, 1)
 		b.TextSize = math.clamp(math.min(math.floor(h * 0.42), math.floor(bw / (len * 0.62))), 14, 32)
+		b.TextSize = math.max(b.TextSize, math.min(MenuKit.minText(), math.floor(bw / (len * 0.62))))
 	end
 end
 
@@ -177,16 +215,37 @@ function EndScreenUI:RenderRows(t)
 			end
 		end
 		self.rows = {}
+		local ROW_ICON = {
+			["DISTANCE"] = "fleche_droite",
+			["CAISSES D'ARGENT"] = "caisse_argent",
+			["MISSIONS"] = "missions",
+			["HABITATS"] = "zoo_maison",
+			["TOTAL PIÈCES"] = "piece",
+			["CAPTURES"] = "patte",
+			["POINTS DE SAISON"] = "etoile",
+		}
 		for i = 1, #rows do
+			-- ligne du resume : bande sombre arrondie, icone, libelle a gauche, valeur a droite
 			local row = Instance.new("Frame")
 			row.Name = "Row" .. i
 			row.LayoutOrder = i
-			row.Size = UDim2.new(1, -8, 0, 30)
-			row.BackgroundTransparency = 1
+			row.Size = UDim2.new(0, self.rowW or 300, 0, 34)
+			row.BackgroundColor3 = UiKit.UI.Panel
+			row.BackgroundTransparency = 0.35
+			row.BorderSizePixel = 0
 			row.Parent = self.stats
-			local name = textLabel(row, "Label", UDim2.new(0, 0, 0, 0), UDim2.new(0.6, 0, 1, 0))
+			UiKit.round(row, 10)
+			MenuKit.icon(
+				row,
+				"Icon",
+				ROW_ICON[rows[i].Label] or "etoile",
+				Theme.UI.CardDull,
+				{ x = 6, y = 4, w = 26, h = 26 },
+				""
+			)
+			local name = textLabel(row, "Label", UDim2.fromOffset(38, 2), UDim2.new(0.62, -38, 1, -4))
 			name.TextXAlignment = Enum.TextXAlignment.Left
-			local value = textLabel(row, "Value", UDim2.new(0.6, 0, 0, 0), UDim2.new(0.4, 0, 1, 0))
+			local value = textLabel(row, "Value", UDim2.new(0.62, 0, 0, 2), UDim2.new(0.38, -8, 1, -4))
 			value.TextXAlignment = Enum.TextXAlignment.Right
 			self.rows[i] = { Label = name, Value = value }
 		end
@@ -266,6 +325,8 @@ function EndScreenUI:Refresh()
 		RunSummary.meters(summary.Best)
 	)
 	self.distance.TextColor3 = summary.NewRecord and COLORS.Gold or COLORS.White
+	self.recordIcon.Visible = summary.NewRecord == true -- trophee a la place de la fleche quand le record tombe
+	self.heroIcon.Visible = summary.NewRecord ~= true
 	self.coins.Text =
 		string.format("+%s PIÈCES (TOTAL %s)", HudText.coins(summary.Total), HudText.coins(summary.Wallet))
 	local t = 1
