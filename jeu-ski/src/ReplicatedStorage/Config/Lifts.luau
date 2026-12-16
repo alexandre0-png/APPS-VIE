@@ -112,8 +112,10 @@ local Lifts = {
 		type = "chair",
 		sector = "park",
 		license = "park",
-		bottom = { x = 2500, y = 330, z = 2900 },
-		top = { x = 2650, y = 430, z = 2450 },
+		gateTrack = "snowpark_lepark",
+		enabled = true, -- dessert le snowpark Le Park (construit et validé)
+		bottom = { x = 2900, y = 480, z = 1995 },
+		top = { x = 2860, y = 580, z = 1415 },
 		speed = 14,
 		interval = 6,
 		seats = 3,

@@ -15,6 +15,7 @@ local DIFFICULTY_COLOR: { [string]: Color3 } = {
 	red = Color3.fromRGB(210, 50, 50),
 	black = Color3.fromRGB(25, 25, 25),
 	freeride = Color3.fromRGB(240, 130, 30),
+	snowpark = Color3.fromRGB(40, 200, 190),
 }
 local KIND_COLOR: { [string]: Color3 } = {
 	finish = Color3.fromRGB(200, 40, 40),

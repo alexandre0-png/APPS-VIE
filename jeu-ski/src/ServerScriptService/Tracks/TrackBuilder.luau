@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local TrackKit = require(Shared:WaitForChild("TrackKit")) :: any
 
 local SignBuilder = require(script.Parent:WaitForChild("SignBuilder")) :: any
+local ParkBuilder = require(script.Parent:WaitForChild("ParkBuilder")) :: any
 local SECTION = 150 -- longueur (s) d'un tronçon de décor/repères
 
 local TrackBuilder = {}
@@ -185,6 +186,9 @@ function TrackBuilder.build(trackId: string): Folder
 	SignBuilder.buildTrack(prep, root)
 	if track.lit then
 		SignBuilder.buildLamps(prep, root)
+	end
+	if track.park then
+		ParkBuilder.build(prep, root)
 	end
 	root:SetAttribute("Built", true)
 	return root

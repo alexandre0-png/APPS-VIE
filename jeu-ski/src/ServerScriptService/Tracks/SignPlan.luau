@@ -9,6 +9,7 @@ SignPlan.DIFFICULTY = {
 	red = { label = "Rouge", glyph = "◆", labelKey = "difficulty.red" },
 	black = { label = "Noire", glyph = "◆◆", labelKey = "difficulty.black" },
 	freeride = { label = "Freeride", glyph = "▲", labelKey = "difficulty.freeride" },
+	snowpark = { label = "Snowpark", glyph = "★", labelKey = "difficulty.snowpark" },
 }
 
 local HAZARD_LABEL = {

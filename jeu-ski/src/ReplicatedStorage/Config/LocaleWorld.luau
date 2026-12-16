@@ -23,6 +23,8 @@ k("track.bleue_cime.name", "Cime des Mélèzes", "Larch Summit", "Cima de los Al
 k("track.bleue_combe.name", "Combe Blanche", "White Hollow", "Hondonada Blanca", "Weiße Mulde", "Vale Branco", "Conca Bianca")
 k("track.bleue_vallee.name", "La Vallée", "The Valley Run", "El Valle", "Talabfahrt", "A Descida do Vale", "La Valle")
 
+same("track.snowpark_lepark.name", "Le Park")
+
 -- Remontées
 k("lift.teleski_test.name", "Téléski d'essai", "Test T-bar", "Telesquí de prueba", "Testlift", "Teleski de teste", "Skilift di prova")
 k("lift.tapis_petitpas.name", "Le Petit Pas", "First Steps Carpet", "Cinta Primeros Pasos", "Zauberteppich Erste Schritte", "Tapete Primeiros Passos", "Tappeto Primi Passi")
@@ -34,6 +36,17 @@ same("lift.telesiege_park.name", "Le Park")
 k("lift.telesiege_crete.name", "Crête Blanche", "White Ridge", "Cresta Blanca", "Weißer Grat", "Crista Branca", "Cresta Bianca")
 k("lift.teleski_couloir.name", "Le Couloir", "The Couloir", "El Corredor", "Die Rinne", "O Corredor", "Il Canalone")
 
+-- Points d'exploration (Config/Exploration)
+k("poi.belvedere_prairie.name", "Belvédère de la Prairie", "Prairie Lookout", "Mirador de la Pradera", "Aussichtspunkt Prärie", "Miradouro da Pradaria", "Belvedere della Prateria")
+k("poi.clairiere_ecureuils.name", "Clairière des Écureuils", "Squirrel Glade", "Claro de las Ardillas", "Eichhörnchen-Lichtung", "Clareira dos Esquilos", "Radura degli Scoiattoli")
+k("poi.sentier_veillee.name", "Sentier de la Veillée", "Evening Trail", "Sendero de la Velada", "Abendpfad", "Trilho do Serão", "Sentiero della Serata")
+k("poi.sentier_nursery.name", "Sentier de la nursery", "Nursery Trail", "Sendero de iniciación", "Anfängerpfad", "Trilho de iniciação", "Sentiero dei principianti")
+k("poi.arene_neige.name", "Arène de neige", "Snow Arena", "Arena de nieve", "Schneearena", "Arena de neve", "Arena di neve")
+k("poi.gare_melezes.name", "Gare des Mélèzes", "Larch Station", "Estación de los Alerces", "Lärchenstation", "Estação dos Lariços", "Stazione dei Larici")
+k("poi.cachette_combe.name", "Cachette de la Combe", "Hollow Hideout", "Escondite de la Hondonada", "Versteck der Mulde", "Esconderijo do Vale", "Nascondiglio della Conca")
+k("poi.sommet_melezes.name", "Sommet des Mélèzes", "Larch Peak", "Cumbre de los Alerces", "Lärchengipfel", "Pico dos Lariços", "Vetta dei Larici")
+k("poi.vallee_belvedere.name", "Belvédère de la Vallée", "Valley Overlook", "Mirador del Valle", "Talblick", "Miradouro do Vale", "Belvedere della Valle")
+
 -- Arènes de bataille de neige
 k("arena.arene_neige.name", "Arène de neige", "Snow Arena", "Arena de nieve", "Schneearena", "Arena de neve", "Arena di neve")
 
@@ -43,6 +56,7 @@ k("map.poi.vip.name", "Salon VIP", "VIP Lounge", "Salón VIP", "VIP-Lounge", "Sa
 k("map.zone.village.name", "Village", "Village", "Pueblo", "Dorf", "Aldeia", "Villaggio")
 k("map.zone.arene.name", "Arène de neige", "Snow Arena", "Arena de nieve", "Schneearena", "Arena de neve", "Arena di neve")
 k("map.zone.melezes.name", "Mélèzes", "The Larches", "Los Alerces", "Die Lärchen", "Os Lariços", "I Larici")
+k("map.zone.park.name", "Le Park", "The Park", "El Parque", "Der Park", "O Parque", "Il Parco")
 k("map.zone.prairie.name", "Prairie", "The Prairie", "La Pradera", "Die Prärie", "A Pradaria", "La Prateria")
 
 return Strings

@@ -1,0 +1,95 @@
+--!strict
+-- Le Park : snowpark (3 tables de saut + rouleau) du secteur Park (télésiège Le Park), zone de freestyle `le_park`.
+-- Temps/médailles recalés sur la simulation (tools/recalibrate_times.luau). Voir docs/PLAN-STATION.md §3-5.
+return {
+	id = "snowpark_lepark",
+	name = "Le Park",
+	nameKey = "track.snowpark_lepark.name",
+	difficulty = "snowpark",
+	sector = "park",
+	loadAtStart = true,
+	seed = 20260310,
+
+	length = 521, -- studs, départ → arrivée (validé contre la géométrie par tests/tracks.luau)
+	drop = 100,
+	avgTimeSec = 11, -- recalé sur la simulation de glisse (tools/banc_pistes.luau : moyenne ski/snowboard)
+
+	trace = {
+		{ x = 2790, y = 580, z = 1380 },
+		{ x = 2790, y = 580, z = 1440 },
+		{ x = 2796, y = 563, z = 1525 },
+		{ x = 2801, y = 547, z = 1610 },
+		{ x = 2794, y = 530, z = 1695 },
+		{ x = 2789, y = 513, z = 1780 },
+		{ x = 2794, y = 497, z = 1865 },
+		{ x = 2800, y = 480, z = 1950 },
+		{ x = 2800, y = 480, z = 2010 },
+		{ x = 2800, y = 482, z = 2060 },
+	},
+	start = { pointIndex = 2, halfWidth = 16 },
+	finish = { pointIndex = 8, halfWidth = 22 },
+
+	bounds = {
+		pisteHalfWidth = 22,
+		playableHalfWidth = 34,
+		sideBank = 3,
+		ridgeHeight = 30,
+		ridgeRamp = 14,
+		outOfBounds = "respawnLastCheckpoint",
+	},
+
+	minCheckpointGap = 60,
+	checkpoints = {
+		{ id = "cp1", s = 180, halfWidth = 26 },
+		{ id = "cp2", s = 360, halfWidth = 26 },
+	},
+
+	features = {
+		{
+			id = "jump1",
+			kind = "tabletop",
+			s = 90,
+			rampLength = 18,
+			tableLength = 14,
+			landingLength = 28,
+			height = 3.0,
+			halfWidth = 10,
+			taper = 6,
+		},
+		{
+			id = "jump2",
+			kind = "tabletop",
+			s = 210,
+			rampLength = 18,
+			tableLength = 14,
+			landingLength = 28,
+			height = 3.5,
+			halfWidth = 10,
+			taper = 6,
+		},
+		{
+			id = "jump3",
+			kind = "tabletop",
+			s = 330,
+			rampLength = 18,
+			tableLength = 14,
+			landingLength = 28,
+			height = 4.0,
+			halfWidth = 10,
+			taper = 6,
+		},
+		{ id = "bump1", kind = "bump", s = 445, length = 22, height = 2.2, halfWidth = 14, taper = 6 },
+	},
+	zones = {},
+	park = { zoneId = "le_park" }, -- zone de freestyle (TrackKit.park) : part FreestyleZone + apparitions de concours
+
+	objectives = {
+		{ id = "finish", kind = "finish" },
+		{ id = "allCheckpoints", kind = "checkpoints" },
+		{ id = "medal", kind = "time" },
+	},
+	medals = { gold = 11, silver = 13, bronze = 18 }, -- or = ski simulé + 5 %, argent = moyenne + 15 %, bronze = moyenne + 60 %
+	reward = { key = "descent" },
+
+	decor = { treeBandMin = 8, treeBandMax = 70, treeSpacing = 18, treeJitter = 6 },
+}

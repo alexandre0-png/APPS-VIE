@@ -14,7 +14,7 @@ return {
 	-- Mesures (validées contre la géométrie par tests/tracks.luau, tolérance 2 %).
 	length = 1209, -- studs, départ → arrivée le long de l'axe
 	drop = 206, -- studs
-	avgTimeSec = 45, -- provisoire (~27 studs/s de moyenne), à recaler avec la Glisse
+	avgTimeSec = 27, -- recalé sur la simulation de glisse (tools/banc_pistes.luau : moyenne ski/snowboard)
 
 	-- Axe : points de contrôle {x,y,z}, spline Catmull-Rom. Le sens de la descente est +z.
 	-- [1] aire de départ (plate) · [2] LIGNE DE DÉPART · [3..13] descente · [14] LIGNE D'ARRIVÉE · [15] run-out plat · [16] contre-pente.
@@ -96,7 +96,7 @@ return {
 		{ id = "allCheckpoints", kind = "checkpoints" },
 		{ id = "medal", kind = "time" }, -- seuils dans `medals`
 	},
-	medals = { gold = 38, silver = 46, bronze = 60 }, -- secondes
+	medals = { gold = 26, silver = 31, bronze = 43 }, -- or = ski simulé + 5 %, argent = moyenne + 15 %, bronze = moyenne + 60 %
 
 	-- Récompense : seule la clé est ici ; la valeur vit dans Config/Rewards (Économie), versée via Economy.grant (Technique).
 	reward = { key = "descent" },
