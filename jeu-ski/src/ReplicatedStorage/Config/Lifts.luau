@@ -78,8 +78,10 @@ local Lifts = {
 		type = "gondola",
 		sector = "village",
 		license = "blue",
+		gateTrack = "bleue_vallee", -- piste desservie (niveau du secteur Mélèzes)
+		enabled = true, -- gare intermédiaire, 4 pistes bleues et retour vallée construits et validés
 		bottom = { x = 3150, y = 120, z = 3500 }, -- y = plateau du village (120)
-		top = { x = 3300, y = 480, z = 1900 },
+		top = { x = 3150, y = 480, z = 1900 }, -- plateau de la gare intermédiaire (480)
 		speed = 21,
 		interval = 10,
 		seats = 8,
@@ -93,8 +95,10 @@ local Lifts = {
 		type = "chair",
 		sector = "melezes",
 		license = "blue",
-		bottom = { x = 3300, y = 480, z = 1900 },
-		top = { x = 3500, y = 820, z = 1200 },
+		gateTrack = "bleue_meleze",
+		enabled = true, -- dessert les 3 bleues Mélèze Doré, Cime des Mélèzes, Combe Blanche
+		bottom = { x = 3570, y = 480, z = 1925 },
+		top = { x = 3830, y = 700, z = 790 },
 		speed = 18,
 		interval = 6,
 		seats = 4,
