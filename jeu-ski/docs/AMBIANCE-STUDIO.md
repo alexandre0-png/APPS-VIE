@@ -1,0 +1,54 @@
+# Ambiances : vérification visuelle dans Studio
+
+Statut : tout le code est vérifié par tests logiques (Lune) et analyse statique uniquement. Aucun rendu, aucune performance ni aucun appareil mobile n'a été testé. Les couleurs, expositions et densités de `Config/Ambiences.luau` sont des valeurs de départ inspirées de photos alpines, à régler à l'œil. Cette checklist est le seul critère pour déclarer le rendu acceptable.
+
+## Mise en place
+- Lancer une partie (Play Solo) ; forcer une ambiance en commande serveur : `require(game.ServerScriptService.Ambience).setOverride("night", 600)`, puis `clearOverride()`.
+- Tester deux profils : PC (qualité 4) et mobile (émulateur Studio ou téléphone, qualité 2 par défaut, puis 1). Changer la qualité dans les réglages pendant l'ambiance.
+- Ouvrir la fenêtre « Rendering Stats » pour la mémoire et le nombre de particules.
+
+## Par ambiance (PC puis mobile)
+| Ambiance | À contrôler |
+|---|---|
+| `day` | ciel bleu profond sans être saturé, neige au soleil non brûlée (pas de blanc écrasé), ombres bleutées, quelques nuages |
+| `high_altitude` | ciel plus sombre et très limpide, contraste fort, presque aucun nuage |
+| `sunset` | lumière ambre/rose sur les crêtes, ombres bleutées, peu de nuages colorés, lampadaires à demi allumés (0,6) |
+| `fog` | brouillard laiteux (visibilité environ 60 à 100 m), aucun soleil visible, lumière plate, pas de halo gris sale |
+| `snowfall` | ciel couvert dense, flocons lisibles sans masquer le jeu, visibilité de piste suffisante |
+| `night` | bleu nuit, neige lisible sans éclairage, étoiles et lune visibles, lampes, fenêtres et enseignes allumées |
+
+## Transitions
+- Enchaîner chaque paire de la rotation (override successifs) : pas de saut de ciel, de clignotement de lampes ni de passage du soleil par la nuit ; transition de 20 s fluide.
+- Changer de qualité en pleine transition : bascule propre, sans doublon d'objets (`Lighting` ne doit contenir qu'un Atmosphere, un Sky, et les `Ski_*`).
+
+## Nuit et éclairages
+- Taguer à la main quelques parts dans le décor : `NightLamp` (avec un PointLight), `NightWindow`, `NightSign`. Vérifier : fondu de 1,5 s, couleur d'origine et matériau restaurés au retour du jour, restauration aussi si le tag est retiré.
+- Plafonds : en qualité 2, pas plus de 8 lumières et 48 surfaces Neon allumées autour de la caméra (compter dans l'Explorer ou avec une commande de debug) ; les plus proches d'abord ; en se déplaçant, la sélection suit sans à-coup.
+- Attribut `Ski_Night` de `ReplicatedStorage` (panneau Properties, côté client) : vrai de `sunset` à `night`, faux le jour ; pas de bascule répétée près du seuil.
+- Streaming : s'éloigner puis revenir, les lampes se rallument sans erreur dans la sortie.
+- Lumière tardive : avec StreamingEnabled, une lampe taguée dont la PointLight arrive après le tag est mise en attente puis enregistrée (relance à 2 Hz) ; vérifier qu'elle s'allume bien la nuit.
+- Plafond de suivi : `Night.MaxRecords` (600) ; au-delà, un seul avertissement `[NightLights]` dans la sortie et les éléments suivants sont ignorés.
+- Un `NightWindow` dont un autre script a changé le matériau n'est pas écrasé au retour du jour.
+- Changer la caméra courante (cinématique, respawn) pendant `snowfall` : la neige continue sans plaque orpheline sous l'ancienne caméra.
+
+## Neige
+- Densité par niveau de qualité 1 à 4 et avec « Réduire les effets » ; le nombre de flocons ne dépasse jamais le plafond (240, 500, 900, 1200).
+- Aucune plaque orpheline sous la caméra après un respawn ; les flocons ne suivent pas la caméra comme un nuage rigide ; le débit s'estompe pendant la transition.
+- Texture : `sparkles_main.dds` peut rendre des étincelles plutôt que des flocons ronds ; si c'est le cas, à remplacer par une texture fournie par l'utilisateur (aucune n'est inventée).
+
+## Performance
+- Mobile milieu de gamme : 30 images/s tenues en `snowfall`, `fog` et `night` en pleine zone de village. Relever : FPS, mémoire, nombre de lumières actives.
+- Comparer avec nuages désactivés (qualité 1) et `Haze` réduit : confirmer que le gain justifie les profils actuels.
+
+## Ciel
+- Tester un skybox photo : renseigner `Ambiences.SkyTextures.<id>` avec des assets dont l'utilisateur détient les droits ; vérifier le retour au ciel par défaut sur une ambiance sans texture.
+- `Lighting.FogEnd` n'est pas utilisé : si un voile gênant apparaît malgré l'Atmosphere, c'est le point à examiner.
+
+## Non testé à ce jour
+Tout le rendu (couleurs, exposition, nuages, étoiles, fondu des lumières, Neon, particules), l'effet de la qualité mobile, la performance réelle, la compatibilité manette et mobile des réglages, StreamingEnabled en conditions réelles, `luau-analyze` (outil absent de l'environnement).
+
+## Défauts bas connus (non bloquants, revue 2026-12-16)
+- `NightLights` : une lampe taguée déjà allumée à l'origine reste à Brightness 0 après la première nuit ; poser les `NightLamp` éteintes (comme SignBuilder).
+- Une instance portant deux tags `Night*` n'est suivie que sous le premier.
+- `AmbienceCore.validate` ne contrôle pas `Snow.HeightAbove`, `Night.Tags` ni `ReduceEffects.disable` (config livrée par le développeur).
+- `Ski_Night` vaut nil (et non false) tant que la première bascule n'a pas eu lieu.

@@ -8,7 +8,7 @@ Cible : une vraie station alpine photographiée (Courchevel, Val Thorens, Tignes
 - Limite Roblox : pas de volumétrique natif complet, pas de neige déformable. Le plafond réaliste est : `Lighting.Technology = Future`, `Atmosphere`, `Sky`, `Bloom`/`ColorCorrection`/`SunRays`/`DepthOfField`, SurfaceAppearance PBR (albedo, normal, roughness, metalness), terrain `Snow`/`Glacier`/`Rock`, décals de traces, particules de neige.
 
 ## Chantiers (propriétaire → livrable)
-1. **Éclairage et ambiances** (Technique, nouvelle session « Ambiances » en P2) : 6 presets (jour bleu, haute altitude froide, coucher de soleil, brouillard épais, chutes de neige, nuit éclairée), transitions, réglage qualité mobile.
+1. **Éclairage et ambiances** (Technique, session « Ambiances ») : 6 presets implémentés (jour bleu, haute altitude froide, coucher de soleil, brouillard épais, chutes de neige, nuit éclairée) avec ciel, nuages, neige bornée, éclairages de nuit par tags, transitions et profils qualité mobile. État : code et tests logiques seulement ; AUCUN rendu n'a été vérifié dans Studio, le photoréalisme n'est donc pas acquis (valeurs de départ à régler à l'œil, skybox photo à fournir). Checklist : `docs/AMBIANCE-STUDIO.md`.
 2. **Matériaux PBR** (Blender, session de gestion) : refaire textures neige/roche/bois/béton/verre/métal en PBR 1024–2048, bake normal map, SurfaceAppearance.
 3. **Modèles** : arbres à feuillage dense (cartes alpha + neige fondue dans la silhouette), falaises sculptées (displacement + bake), bâtiments avec architecture savoyarde réelle (balcons, bardage, béton, verre), remontées conformes (pylônes à galets, télécabines Poma/Doppelmayr).
 4. **Terrain et pistes** (Montagne) : matériaux Snow/Rock selon pente, damage en bandes, traces, relief de crêtes.
