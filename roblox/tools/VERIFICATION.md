@@ -138,3 +138,14 @@ Réellement lancés (lupa ; stylua, selene, rojo, Lune non exécutés dans cette
 - `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` (367 s, tests compris) après la dernière modification : ✅ « Aucun problème détecté ».
 - Chaîne d'outils installée (`scripts/setup-roblox-toolchain.sh` : stylua, selene, lune, rojo dans ~/.roblox-tools) : `rojo build default.project.json` et `rojo build hub.project.json` : construits sans erreur ; `stylua --check` sur les fichiers touchés : seules restent les différences déjà présentes avant la mission (fichiers non reformatés exprès pour éviter les conflits avec les autres agents) ; `selene` : non exécuté, il n'a pas pu télécharger le dump de l'API Roblox (réseau) ; Lune installé mais suite non relancée avec lui (lupa utilisé).
 - Non vérifiable hors Studio : tailles réelles des coins du joystick et du saut (estimées 150 x 150 / 180 x 220 px), valeurs exactes de `gui.AbsoluteSize` avec CoreUISafeInsets sur chaque appareil, rendu des polices, UIGridLayout du rail en barre horizontale, rotation à chaud, manette sur console. Voir `A_FAIRE_UTILISATEUR.md` §0vicies.
+## Passe « économie et finalité » (2026-12-16)
+
+Réellement lancés :
+- `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : « Aucun problème détecté » (135 fichiers, 532 chemins require ; avertissements de locaux inutilisés antérieurs : dexTop, padCFrame), tests de logique inclus et réussis.
+- `python3 roblox/tests/run_economie_fin.py` : 28 réussis, 0 échec ; murs par graine x2,8 à x3,5.
+- `python3 roblox/tools/sim_economy.py jeu` et `fin 25 5` (avant sur le tag `backup/jeu3-eco-2026-12-14`, puis après) : chiffres dans `audit/ECONOMIE_FINALITE.md`.
+- `rojo build` de `default`, `game` et `hub.project.json` : OK.
+- `stylua --check` sur les 6 fichiers touchés : des écarts, mais ils existaient déjà avant la passe (fichiers jamais formatés) ; non reformatés.
+- `selene` : non exécutable (dump de l'API Roblox non téléchargeable).
+- `lune run tests/economie_fin.luau` : ne produit aucune sortie (le test attend l'environnement `script`/`require` fourni par le runner lupa). Ce n'est donc pas une validation : le runner lupa fait foi.
+- Non fait : playtest Studio (œuf Rare puis Épique offert, Grand Index, Blason).

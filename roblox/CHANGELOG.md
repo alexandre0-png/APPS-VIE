@@ -34,6 +34,15 @@ Demande : aucune friction, rien qui se superpose, moins d'éléments au départ,
 
 Inchangés et mesurés : fenêtre des panneaux (boutique, packs, passe, couveuse, bonus : même cadre, <= 92 % x 88 % tactile, plafond 560 x 470) 65-77 % de l'écran sur téléphone, 13-36 % ailleurs ; combat (`BattleLayout`) 24-34 % sur téléphone, 7-13 % ailleurs.
 Limites : zone du personnage relâchée sur téléphone en paysage (haut à 40 % au lieu de 32 %) et non exigée en portrait (le jeu est en paysage par défaut sur téléphone : `ScreenOrientation` LandscapeSensor) ; tailles des coins réservés estimées (non mesurées sur appareil) ; étiquettes 3D, écran d'éclosion 3D et combat non modifiés.
+## ÉCONOMIE ET FINALITÉ : COURBE D'ACCROCHE, GRAND INDEX, BLASON DU NID (2026-12-16, branche worktree) : rien n'a été vu dans Studio
+
+Demande : « Vois pour l'économie et la finalité ». Cibles du propriétaire : premier Épique entre la 5e et la 7e minute, 2e vers 20 min, Légendaire vers 1 h, haut de gamme vers 3 jours, profil neuf sous 1 500 pièces à 5 min. Détail et justification : `audit/ECONOMIE_FINALITE.md`.
+- **Prix du début** (`Config.EGG_PRICE`) : Peu commun / Rare / Épique / Légendaire / Mythique passent de 3 500 / 20 000 / 100 000 / 5,5 M / … à 1 000 / 4 000 / 25 000 / 2,5 M / 460 M. Prix au-delà inchangés. Maison 6 à 4 200 points (5 100), maison 8 à 60 000 (54 000) pour ne pas avancer le sommet.
+- **Œuf de bienvenue Rare** (`Config.WELCOME.eggTier = 3`, toujours après le tutoriel) et **Épique offert une seule fois** (`Config.FIRST_EPIC`, `K8.firstEpic`) à 270 s de jeu, jamais pendant le tutoriel. Il n'est pas donné si le joueur a déjà un Épique ou mieux ou 60 éclosions. Champ sauvegardé `fe` (0 = ancien profil, jamais admissible ; 1 = en attente ; 2 = traité, posé AVANT le don). Lecture rétrocompatible dans `Data.lua`.
+- **Grand Index** : succès `index` à 4 paliers (34 / 54 / 70 / 88 espèces hors événement), compté côté serveur (`statValues.index = Config.indexCount(d.dex)`) ; « Grand Index X/88 » dans l'onglet collection.
+- **Blason du Nid** : amélioration de prestige (10 niveaux, 1e12 x 2,2^n), sans aucun effet de jeu, affichée sur le panneau de la base (`Config.crestText`) et conservée à la renaissance. C'est un puits pour les milliards dormants de fin de partie.
+- **Outils** : joueur de référence `Economy.refOpts` (épargne, œufs offerts), modes `sim_economy.py jeu` et `fin`, constante `CIBLES`. Test permanent `tests/economie_fin.luau` (28 assertions, 10 graines pour le début et 5 pour 25 jours). Les anciennes bandes du début de `run.luau` (Rare 40-60 min en projection) sont remplacées. Mises à jour : `lot15.luau` (prix), `activities.luau` (bande du Légendaire), `Config.PRICING.timeToAffordCoin`.
+- Mesures, médiane sur 5 graines (avant -> après) : 1er Épique 1,2 h -> 6 min ; 2e Épique 1,4 h -> 23 min ; Légendaire 3,1 h -> 1,1 h ; Mythique 10,5 h -> 7,0 h ; Ultra Rare 2,9 -> 2,6 j ; Secret 3,4 -> 3,1 j ; Divin 11,9 -> 11,3 j ; pièces à 5 min 142 -> 458.
 
 ## LOT TAILLE 2 : ŒUF PORTÉ, PLAFONDS DURCIS, LARGEUR, DIAGNOSTIC (2026-12-14, branche worktree) : rien n'a été vu dans Studio
 

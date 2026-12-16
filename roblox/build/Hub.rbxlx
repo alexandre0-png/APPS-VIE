@@ -523,7 +523,10 @@ Config.START_COINS = 50
 -- carte « pièces » de la tour (500 -> 100). Les parts proportionnelles au revenu (minutes de revenu) sont inchangées. Mesures : RYTHME_NOTES.md.
 Config.QUEST_FLOOR = 60 -- plancher d'une mission du jour (ancien : 250) ; récompense = max(QUEST_FLOOR, 150 s de revenu)
 Config.FIRST_EGG_SECONDS = 12 -- lot 9 : l'œuf de départ (gratuit) éclot en 12 s (cible : première éclosion entre 10 et 15 s)
-Config.EGG_PRICE = { 45, 3500, 20000, 100000, 5500000, 460000000, 42933105815, 45000000000, 0, 1080000000000 } -- lot 9 : 10 raretés recalibrées (tests/Economy.lua, tools/sim_economy.py) ; Exclusif (9) jamais en pièces ; lot 16 : Mythique et Ultra Rare réajustés (RYTHME_NOTES.md) ; sans tapis : Rare 220 -> 132, Secret 75 Md -> 45 Md, Divin 1,8 T -> 1,08 T (anciens prix effectifs du tapis, x 0,6 ; prix validés par la règle (3), affichés par le kiosque) ; lot Mythique (2026-12-13) : Légendaire 7,5 M -> 5,5 M et Mythique 610 M -> 460 M (premier Mythique 11-17 h -> 6-12,3 h, médiane 9,3 h sur 15 graines ; Mythique < 0,7 x 683 M : acheté avant le Festin 15)
+-- ÉCONOMIE ET FINALITÉ (2026-12-14, décision du propriétaire : accrocher dans les premières minutes puis durcir en douceur, audit/ECONOMIE_FINALITE.md) :
+-- Peu commun / Rare / Épique / Légendaire 3 500 / 20 000 / 100 000 / 5,5 M -> 1 000 / 4 000 / 25 000 / 2,5 M ; Mythique, Ultra Rare, Secret, Divin INCHANGÉS
+-- (règle (3) tenue sur 20 graines : Mythique 249 R$ >= x4,2). Œufs offerts : Config.WELCOME.eggTier (Rare), Config.FIRST_EPIC (Épique « premier pic »).
+Config.EGG_PRICE = { 45, 1000, 4000, 25000, 2500000, 460000000, 42933105815, 45000000000, 0, 1080000000000 } -- lot 9 : 10 raretés recalibrées (tests/Economy.lua, tools/sim_economy.py) ; Exclusif (9) jamais en pièces ; lot 16 : Mythique et Ultra Rare réajustés (RYTHME_NOTES.md) ; sans tapis : Rare 220 -> 132, Secret 75 Md -> 45 Md, Divin 1,8 T -> 1,08 T (anciens prix effectifs du tapis, x 0,6 ; prix validés par la règle (3), affichés par le kiosque) ; lot Mythique (2026-12-13) : Légendaire 7,5 M -> 5,5 M et Mythique 610 M -> 460 M (premier Mythique 11-17 h -> 6-12,3 h, médiane 9,3 h sur 15 graines ; Mythique < 0,7 x 683 M : acheté avant le Festin 15)
 -- La boutique d'œufs vend les raretés 1 à SHOP_MAX_TIER (offres fixes : rareté et prix affichés, aucun tirage payant).
 Config.SHOP_MAX_TIER = 10 -- mission Monde : la boutique d'œufs vend toutes les raretés payables en pièces (prix 0 = jamais en pièces : Exclusif)
 Config.HATCH = { 18, 20, 20, 106.14, 450, 527, 560, 600, 600, 900 } -- secondes (lot 9 : recalibrées ; l'œuf de départ éclot en Config.FIRST_EGG_SECONDS ; lot 16 : Épique, Mythique, Ultra Rare ; sans tapis : Rare 30 -> 20 s)
@@ -840,6 +843,7 @@ function Config.rebirthCost(rb)
 	return 5e7 * 7 ^ rb
 end
 
+Config.CREST = { base = 1e12, growth = 2.2, max = 10 } -- Blason du Nid (puits de fin de partie, voir l'amélioration « crest »)
 Config.UPGRADES = {
 	{ key = "slots", name = "Emplacements", emoji = "🏠", max = 8, cost = function(l) return 500 * 6 ^ l end,
 		desc = function(l) return (4 + l) .. " → " .. (5 + l) .. " emplacements" end },
@@ -857,7 +861,20 @@ Config.UPGRADES = {
 		desc = function(l) return "Revenus +" .. (20 * l) .. "% → +" .. (20 * (l + 1)) .. "%" end },
 	{ key = "lock", name = "Verrou", emoji = "🔒", max = 6, cost = function(l) return 300 * 3.5 ^ l end,
 		desc = function(l) return "Œufs protégés " .. (Config.SHIELD_BASE + Config.SHIELD_PER_LEVEL * l) .. "s → " .. (Config.SHIELD_BASE + Config.SHIELD_PER_LEVEL * (l + 1)) .. "s" end },
+	-- ÉCONOMIE ET FINALITÉ (2026-12-14) : puits de FIN DE PARTIE, prestige SANS effet de jeu (ni revenu, ni chance, ni combat : non pay-to-win, aucune
+	-- spirale). Plafonné à Config.CREST.max niveaux ; affiché sur le panneau de la base (Config.crestText) ; survit à la renaissance. Coûts mesurés
+	-- par tools/sim_economy.py fin (premier niveau vers la fin du Grand Index, dernier en plusieurs mois de jeu actif) : audit/ECONOMIE_FINALITE.md.
+	{ key = "crest", name = "Blason du Nid", emoji = "🛡️", max = Config.CREST.max, cost = function(l) return Config.CREST.base * Config.CREST.growth ^ l end,
+		desc = function(l) return "Prestige seulement (aucun bonus) : blason " .. l .. " → " .. (l + 1) .. " sur ton panneau" end },
 }
+-- Texte ajouté au panneau de la base : vide au niveau 0.
+function Config.crestText(level)
+	local l = type(level) == "number" and level == level and math.floor(math.min(math.max(level, 0), Config.CREST.max)) or 0
+	if l <= 0 then
+		return ""
+	end
+	return " · Blason " .. l
+end
 
 function Config.upgrade(key)
 	for _, u in ipairs(Config.UPGRADES) do
@@ -1160,10 +1177,10 @@ Config.COIN_PACK_MIN = 5000
 -- de vérité, le kiosque affiche exactement le prix de la boutique ; testé par tests/run.luau). Lot Mythique (2026-12-13) : temps mesurés dans le JEU RÉEL
 -- (boutique seule, opts.stream = false) et non plus sur le flux de référence retiré du jeu.
 Config.PRICING_REF = { secondsPerRobux = Config.COIN_PACK_MINUTES * 60 / Config.PRODUCTS.CoinPack.robux, minRatio = 4, maxRatio = 12 }
-Config.PRICING = {
-	ExclusiveEgg = { tier = 6, coinCost = Config.EGG_PRICE[6], robuxCost = 249, where = "boutique", timeToAffordCoin = { beginner = 23540, mid = 4410, advanced = 540 } },
-	EggSecret = { tier = 8, coinCost = Config.EGG_PRICE[8], robuxCost = 1499, where = "boutique", timeToAffordCoin = { beginner = 185160, mid = 152340, advanced = 47160 } },
-	EggDivine = { tier = 10, coinCost = Config.EGG_PRICE[10], robuxCost = 6999, where = "boutique", timeToAffordCoin = { beginner = 784560, mid = 748920, advanced = 459900 } },
+Config.PRICING = { -- 2026-12-14 : timeToAffordCoin recalculés (tools/sim_economy.py prix) après la courbe du début (économie et finalité)
+	ExclusiveEgg = { tier = 6, coinCost = Config.EGG_PRICE[6], robuxCost = 249, where = "boutique", timeToAffordCoin = { beginner = 17410, mid = 4050, advanced = 420 } },
+	EggSecret = { tier = 8, coinCost = Config.EGG_PRICE[8], robuxCost = 1499, where = "boutique", timeToAffordCoin = { beginner = 143210, mid = 110860, advanced = 35880 } },
+	EggDivine = { tier = 10, coinCost = Config.EGG_PRICE[10], robuxCost = 6999, where = "boutique", timeToAffordCoin = { beginner = 672180, mid = 636840, advanced = 407460 } },
 	EggExclusive = { tier = 9, coinCost = nil, robuxCost = 3499, where = "jamais en pièces", timeToAffordCoin = nil },
 }
 function Config.timeRobux(robux)
@@ -2715,8 +2732,61 @@ function Config.puzzleCoins(income)
 	return math.floor(math.max(Config.PUZZLE_FLOOR, income * Config.PUZZLE_MINS * 60))
 end
 
+---------------------------------------------------------------- Grand Index (ÉCONOMIE ET FINALITÉ, 2026-12-14, audit/ECONOMIE_FINALITE.md)
+-- But à long terme du joueur : compléter le Grand Index = toutes les espèces OBTENABLES EN PIÈCES (hors espèces d'événement, hors raretés jamais
+-- vendues en pièces : Exclusif). Aucune espèce payante ni limitée dans le temps n'est exigée (non pay-to-win, pas de FOMO). Paliers = 25 / 50 / 75 /
+-- 100 % de ce total, portés par le succès « index » (Config.ACHIEVEMENTS : réclamation serveur, titres, récompense Config.achReward). Les dernières
+-- espèces Secret et Divin demandent plusieurs œufs (tirage d'espèce uniforme) : c'est le PUITS de fin de partie, prix fixes de la boutique.
+-- targetHours : bandes mesurées par tools/sim_economy.py fin (bestiaire réel, couveuse de collection) et vérifiées par tests/economie_fin.luau.
+-- shares : 38 / 61 / 79 / 100 % (88 espèces en jeu -> 34 / 54 / 70 / 88) : un palier dans la 1re session, le 1er jour, la 1re semaine, en 2 à 3 semaines.
+-- targetHours : bandes de la MÉDIANE (heures de jeu actif) mesurées sur le joueur de référence (Economy.refOpts + couveuse de collection).
+Config.INDEX = { shares = { 0.38, 0.61, 0.79, 1 }, targetHours = { { 0.25, 1 }, { 4, 16 }, { 48, 168 }, { 240, 600 } } }
+-- Espèce comptée au Grand Index (indice de Config.PETS) : pas d'étiquette d'événement, rareté vendue en pièces dans la boutique.
+function Config.indexSpecies(p)
+	local def = type(p) == "number" and Config.PETS[p] or nil
+	if type(def) ~= "table" or def.event ~= nil then
+		return false
+	end
+	local price = Config.EGG_PRICE[def.tier]
+	return type(price) == "number" and price > 0
+end
+function Config.indexTotal()
+	local n = 0
+	for i = 1, #Config.PETS do
+		if Config.indexSpecies(i) then
+			n = n + 1
+		end
+	end
+	return n
+end
+-- Nombre d'espèces du Grand Index découvertes ; dex = profil.dex ({ ["indice"] = { n, b } }, clés texte) ; entrée invalide = 0.
+function Config.indexCount(dex)
+	local n = 0
+	if type(dex) ~= "table" then
+		return 0
+	end
+	for i = 1, #Config.PETS do
+		if dex[tostring(i)] ~= nil and Config.indexSpecies(i) then
+			n = n + 1
+		end
+	end
+	return n
+end
+-- Seuils des paliers (strictement croissants, dernier = total). Calculés au chargement, après le bestiaire.
+function Config.indexGoals()
+	local total = Config.indexTotal()
+	local out, prev = {}, 0
+	for i, sh in ipairs(Config.INDEX.shares) do
+		local g = (i == #Config.INDEX.shares) and total or math.ceil(total * sh)
+		g = math.max(g, prev + 1)
+		out[i] = g
+		prev = g
+	end
+	return out
+end
+
 ---------------------------------------------------------------- Succès à paliers (récompenses permanentes de progression)
--- stat : hatched | stolen | species | rb | puzzles. goals : seuils des paliers successifs.
+-- stat : hatched | stolen | species | rb | puzzles | tower | index. goals : seuils des paliers successifs.
 Config.ACHIEVEMENTS = {
 	{ id = "hatched", name = "Éleveur", emoji = "🐣", stat = "hatched", unit = "œufs éclos", goals = { 10, 50, 250, 1000 } },
 	{ id = "stolen", name = "Chipeur", emoji = "🧤", stat = "stolen", unit = "œufs chipés", goals = { 10, 50, 200, 800 } },
@@ -2724,6 +2794,7 @@ Config.ACHIEVEMENTS = {
 	{ id = "rebirth", name = "Renaissant", emoji = "🌅", stat = "rb", unit = "renaissances", goals = { 1, 2, 4, 8 } },
 	{ id = "tower", name = "Dresseur", emoji = "⚔️", stat = "tower", unit = "étages de la tour", goals = { 5, 10, 20, 30 } },
 	{ id = "puzzle", name = "Déchiffreur", emoji = "🔮", stat = "puzzles", unit = "énigmes résolues", goals = { 1, 5, 15, 40 } },
+	{ id = "index", name = "Grand Index", emoji = "📖", stat = "index", unit = "espèces du Grand Index", goals = Config.indexGoals() }, -- 2026-12-14 : finalité (Config.INDEX)
 }
 Config.ACH_REWARD = { coins = { 100, 1500, 50000, 500000 }, mins = { 1, 5, 20, 60 } } -- 2026-12-13 : planchers des paliers 1 et 2 : 500 -> 100, 5 000 -> 1 500 (EARLY_ECONOMY)
 
@@ -3052,7 +3123,12 @@ Config.VIGILANCE = { perSteal = 0.15, max = 0.45, window = 60, decay = 30 } -- +
 -- en Robux : l'invite ouvre l'onglet des œufs de la boutique (produits garantis existants).
 Config.CAROUSEL = { x = 0, z = 0, ringR = 8, platformR = 12.5, degPerSec = 16, range = 24, eggY = 4.2 }
 -- Œuf de bienvenue : donné directement dans la base `delay` secondes après l'arrivée, une fois par profil (champ wg), tant que hatched < maxHatched.
-Config.WELCOME = { delay = 20, maxHatched = 5 }
+-- 2026-12-14 (économie et finalité) : eggTier 1 -> 3, l'œuf de bienvenue est RARE (un pet Rare dans les 2-3 premières minutes, juste après le tutoriel).
+Config.WELCOME = { delay = 20, maxHatched = 5, eggTier = 3 }
+-- Œuf « premier pic » (2026-12-14, décision du propriétaire) : UN œuf Épique offert une seule fois par profil (champ fe), donné par le serveur après la fin
+-- du tutoriel et au plus tôt à `atPlayed` secondes de jeu cumulé (éclosion vers la 6e minute). Seulement pour un profil qui n'a encore aucun pet Épique ou
+-- mieux et moins de `maxHatched` éclosions (anciens profils : rien, champ posé). Aucune pièce : le compteur du début n'est pas gonflé.
+Config.FIRST_EPIC = { tier = 4, atPlayed = 270, maxHatched = 60 }
 -- Portage : vitesse selon la rareté de l'œuf porté (produit pour plusieurs œufs, plancher 0,70).
 Config.CARRY = { weight = { 1, 1, 1, 0.95, 0.9, 0.85, 0.8, 0.78, 0.78, 0.75 }, floor = 0.7, beamTier = 5, beamRange = 120 }
 -- LOT TAILLE 2 (retour Studio : l'œuf porté masquait la vue) : œuf porté de `height` studs (coque ; modèle entier <= maxH x maxW), tenu `gap` studs
@@ -3158,9 +3234,9 @@ Config.BASE_LEVELS2 = {
 	{ score = 337, name = "Maison-Tour", emoji = "🏡", model = "l3", size = 58, slots = 1, income = 0.10, lock = 25 },
 	{ score = 1092, name = "Maison à l'auvent", emoji = "🏠", model = "l4", size = 60, slots = 2, income = 0.15, lock = 30 },
 	{ score = 1866, name = "Maison au garage", emoji = "🏘️", model = "l5", size = 64, slots = 2, income = 0.20, lock = 35 },
-	{ score = 5100, name = "Villa moderne", emoji = "🏢", model = "l6", size = 66, slots = 3, income = 0.30, lock = 40 },
+	{ score = 4200, name = "Villa moderne", emoji = "🏢", model = "l6", size = 66, slots = 3, income = 0.30, lock = 40 }, -- 2026-12-14 : 5 100 -> 4 200 (palier intermédiaire entre Légendaire et Mythique : aucun mur > x4, tests/economie_fin.luau)
 	{ score = 20500, name = "Grande villa", emoji = "🏰", model = "l7", size = 68, slots = 3, income = 0.40, lock = 50, needTier = 5 }, -- 2026-12-13 : 18 500 -> 20 500 (maison 7 gardée vers 2 jours après le début ralenti : EARLY_ECONOMY)
-	{ score = 54000, name = "Château doré", emoji = "👑", model = "l8", size = 72, slots = 4, income = 0.50, lock = 60, needTier = 6 },
+	{ score = 60000, name = "Château doré", emoji = "👑", model = "l8", size = 72, slots = 4, income = 0.50, lock = 60, needTier = 6 }, -- 2026-12-14 : 54 000 -> 60 000 (début plus rapide : maison 8 gardée vers 8 jours, pas avancée)
 }
 -- Montée de niveau de la maison (D.4) : durée totale 4,5 s, phases ① échafaudage 0,8 s ② poussière + onde 0,4 s ③ échange ancienne/nouvelle maison 1,5 s ④ fête 1,8 s.
 -- `hide` = profondeur (studs) où la nouvelle maison attend sous le sol ; `announceFrom` = niveau à partir duquel tout le serveur est prévenu.
