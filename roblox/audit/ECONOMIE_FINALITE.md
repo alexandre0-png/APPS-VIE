@@ -7,7 +7,7 @@ Reproduire : `python3 roblox/tools/sim_economy.py jeu` (début) et `python3 robl
 
 1. Le joueur Roblox doit être accroché vite : Rare offert juste après le tutoriel, Épique offert vers 5-7 min (une seule fois, serveur).
 2. Ensuite, chaque rareté coûte de 1,5 à 2,5 fois plus de temps que la précédente, sans mur supérieur à x4.
-3. But long terme : le **Grand Index** (88 espèces hors événement), un succès à 4 paliers (34 / 54 / 70 / 88) branché sur les succès existants (titres, récompenses ACH_REWARD).
+3. But long terme : le **Grand Index** (88 espèces hors événement ; 86 depuis le 2026-12-16), un succès à 4 paliers (34 / 54 / 70 / 88) branché sur les succès existants (titres, récompenses ACH_REWARD).
 4. Les paliers visent environ 15 min-1 h, 4-16 h, 2-7 jours et 10-25 jours, donc toujours un palier proche.
 5. Le Divin (11 jours environ) et la maison 8 (7 jours environ) restent les sommets de rareté et de base.
 6. Le **Blason du Nid** est un puits de prestige plafonné (10 niveaux, 1e12 x 2,2^n). Il n'a aucun effet de jeu : affiché sur le panneau de la base et gardé à la renaissance.
@@ -54,6 +54,11 @@ Leviers : prix des œufs Peu commun / Rare / Épique / Légendaire 3 500 / 20 00
 - **Emballement constaté** : après environ 20 j, revenu de 0,4 à 2e9 /s et 30 à 130 h de revenu en poche ; plus rien à acheter une fois le Divin et les améliorations au maximum. Réponse : le Grand Index (tirages d'espèces manquantes Secret / Divin, puits naturel) et le Blason (puits plafonné, sans effet). Le Blason n'est acheté qu'après le premier Divin (vérifié par le test) et n'atteint jamais le niveau 10 en 25 jours.
 - **Achats inutiles** : les œufs Commun deviennent triviaux dès 30 min. C'est voulu (base du Grand Index), sans effet sur l'économie.
 - **Dépenses** : environ 99,5 % en œufs. Les améliorations restent un poste mineur (moins de 15 % du prix de l'œuf suivant dans le modèle).
+
+## Mise à jour du 2026-12-16 (mission rétention)
+
+- Séraphin-lion (#75) et Dragon céleste (#76) sont exclusifs à leur événement (printemps, été) : **le Grand Index passe de 88 à 86 espèces**, paliers 33 / 53 / 68 / 86 (mêmes parts). Mesure `sim_economy.py fin 25 5` : médianes 24m02 / 8,1 h / 4,0 j / 14,0 j, dans les bandes. Jalons de rareté et de maison de `sim_economy.py jeu 300 10` strictement identiques (Divin 11,3 j médiane, œuf Divin au même prix).
+- Défi des espèces du jour (`DailyDex`) : objectif « atteignable aujourd'hui » de la règle 8, récompense = une mission du jour + un œuf d'une rareté inférieure à la meilleure du joueur (n'avance jamais la courbe).
 
 ## Écarts restants
 

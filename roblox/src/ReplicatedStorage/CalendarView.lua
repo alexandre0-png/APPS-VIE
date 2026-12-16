@@ -415,7 +415,8 @@ local function dateLabel(Rewards, ts)
 end
 
 -- Comment obtenir l'espèce `idx` et avec quelle chance, d'après les règles EXISTANTES (aucune valeur nouvelle) :
---   espèce à étiquette `event` (rareté Exclusif) : seulement pendant sa fenêtre ; œuf Exclusif contre Config.PLUMES.exclusiveCost plumes d'événement
+--   espèce à étiquette `event` (rareté Exclusif) : seulement pendant sa fenêtre ; (autre rareté, Divin #75 / #76 : tirage normal pendant la fenêtre seulement)
+--   œuf Exclusif contre Config.PLUMES.exclusiveCost plumes d'événement
 --   (maxExclusivePerEvent par événement), espèce tirée parmi les n espèces Exclusif ouvertes (1 sur n) ;
 --   espèce sans étiquette : tirage normal toute l'année, part de sa rareté dans la table standard (Config.ODDS.STANDARD), puis 1 espèce sur n.
 function CalendarView.speciesHow(Config, idx, open)
@@ -428,6 +429,11 @@ function CalendarView.speciesHow(Config, idx, open)
 	if p.event ~= nil then
 		local P = Config.PLUMES or {}
 		local one = n > 0 and CalendarView.pct(100 / n) or "0 %"
+		if tierName ~= (P.exclusiveName or "Exclusif") then
+			-- 2026-12-16 : espèce d'événement d'une rareté vendue (Divin #75 printemps, #76 été) : tirage normal de son œuf, PENDANT la fenêtre seulement
+			local we = Config.ODDS and Config.ODDS.STANDARD and Config.ODDS.STANDARD[p.tier] or 0
+			return { exclusive = true, n = n, text = "Seulement pendant l'événement : rareté " .. tierName .. " " .. CalendarView.pct(we) .. ", 1 espèce sur " .. math.max(1, n) }
+		end
 		return {
 			exclusive = true,
 			n = n,

@@ -27,7 +27,7 @@ local Defense = require(game:GetService("ReplicatedStorage"):WaitForChild("Share
 local HatchFloor = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HatchFloor")) -- éclosion 3D : plancher d'animation (champ hf)
 local ZoneIntro = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ZoneIntro")) -- mission vol/gardiens : identifiants des cinématiques de zone (d.cine)
 local TradeMod = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Trade")) -- lot 21 : compteurs des échanges entre joueurs (champ trade)
-local Act = { R = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ActivitiesRules")), D = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ActivitiesData")) } -- lot 23 : activités (champ act : compteurs du jour, œuf de la couveuse)
+local Act = { R = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ActivitiesRules")), D = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ActivitiesData")), DailyDex = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("DailyDex")) } -- lot 23 : activités (champ act : compteurs du jour, œuf de la couveuse)
 -- Avertissement court « [Module] message » sans spam (Shared/LogLine, fenêtre partagée par tout le serveur) ; non bloquant (FindFirstChild) ;
 -- repli : warn brut au même format si le module est introuvable (tests hors Roblox).
 local logLine = nil
@@ -226,6 +226,7 @@ function Data.default()
 		hf = HatchFloor.START, -- éclosion 3D : plancher d'animation (rareté à partir de laquelle la scène 3D complète est jouée ; Rare puis Épique), sans changement de version
 		heist = { cd = {}, day = 0, cl = 0 }, -- mission vol/gardiens : fin des délais de vol par territoire (os.time), jour UTC et nombre d'œufs Légendaire du Château (Heist.sanitize), sans changement de version
 		wg = false, -- mission Monde : œuf de bienvenue déjà donné (sans changement de version)
+		dd = nil, -- 2026-12-16 : défi des espèces du jour (DailyDex : { d, t, s, g, st }) ; absent = aucun défi encore (sans changement de version)
 		fe = 0, -- 2026-12-14 : œuf « premier pic » (Config.FIRST_EPIC) : 0 jamais (ancien profil), 1 en attente, 2 traité (sans changement de version : absent = 0)
 		sec = {}, -- mission Monde : modules de sécurité possédés { alarm = true, ... } (Security.sanitize), sans changement de version
 		prot = { lv = {}, wear = {}, rb = {}, day = 0, rn = 0 }, -- lot 22 : protections achetables (niveaux, charges, niveaux payés en Robux, achats Robux du jour) (Defense.sanitize), sans changement de version
@@ -514,6 +515,7 @@ local function merge(saved)
 	d.heist = Heist.sanitize(Config, saved.heist, os.time()) -- mission vol/gardiens : champ facultatif (absent = aucun délai en cours)
 	d.wg = saved.wg == true
 	d.fe = (saved.fe == 1 or saved.fe == 2) and saved.fe or 0
+	d.dd = Act.DailyDex.sanitize(Config, saved.dd) -- 2026-12-16 : défi des espèces du jour (absent ou invalide = nil : un défi neuf sera créé par le serveur)
 	d.sec = Security.sanitize(Config, saved.sec) -- mission Monde : champ facultatif (absent = aucun module)
 	d.prot = Defense.sanitize(Config, saved.prot, d.sec) -- lot 22 : champ facultatif (absent = aucune protection ; un module legacy `sec` compte comme niveau 1), idempotent
 	if type(saved.ach) == "table" then

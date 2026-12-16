@@ -27,9 +27,11 @@ local HenQuest = require(script.Parent:WaitForChild("HenQuest")) -- énigme de l
 local Rules = require(script.Parent:WaitForChild("Rules")).new(Config) -- règles pures (tirages, revenus), testées avec Lune
 local tele = (function() -- lot 9 : 12 métriques AnalyticsService (pcall, 1 événement / s / joueur) ; une seule variable locale (limite de 200)
 	local svc = nil
-	pcall(function()
-		svc = game:GetService("AnalyticsService")
-	end)
+	if not game:GetService("RunService"):IsStudio() then -- 2026-12-16 : aucune mesure envoyée depuis Studio (tests de l'auteur hors statistiques)
+		pcall(function()
+			svc = game:GetService("AnalyticsService")
+		end)
+	end
 	return require(script.Parent:WaitForChild("Telemetry")).new(svc)
 end)()
 
@@ -615,6 +617,7 @@ local function snapshot(s)
 		srv = Lot7.serverBuffs and Lot7.serverBuffs() or { luck = 0 },
 		cal = Lot7.Cal.snapshot and Lot7.Cal.snapshot(s) or nil, -- lot 9b : vue du calendrier (le jour est décidé ICI, jamais par le client)
 		l16 = Lot7.L16.view and Lot7.L16.view(s) or nil, -- lot 16 : achats uniques, saison (résumé), débordement, Double chance, pose, tickets d'arène
+		dd = d.dd, -- 2026-12-16 : défi des espèces du jour (état serveur ; affichage par DailyDex.view côté client)
 		onb = L15.Onb.view(s.data.onb, os.time()), -- lot 17 : étape de l'onboarding { index, total, text, target, prog, goal } ; nil = terminé, passé ou coupé
 	}
 end
@@ -1330,6 +1333,9 @@ function hatch(s, i, quiet)
 		if Config.TIERS[p.tier] and Config.TIERS[p.tier].name == "Légendaire" then
 			s.l16Legend = os.time() -- lot 16 : première éclosion Légendaire (déclencheur d'offre « Double chance », valable 10 min)
 			Lot7.L16.event(s, "firstLegend")
+			tele.retention(s.player, "first_legendary", d.played) -- 2026-12-16 : entonnoir Retention, étape 3
+		elseif Config.TIERS[p.tier] and Config.TIERS[p.tier].name == "Épique" then
+			tele.retention(s.player, "first_epic", d.played) -- 2026-12-16 : entonnoir Retention, étape 2
 		end
 	end
 	tele.log(s.player, "hatch_tier", 1, "_r" .. p.tier)
@@ -1359,6 +1365,9 @@ function hatch(s, i, quiet)
 	end
 	refreshPad(s, i, not quiet)
 	qp(s, "hatch", 1)
+	if K8.ddHatch then
+		K8.ddHatch(s, p.p) -- 2026-12-16 : défi des espèces du jour (DailyDex, décidé ici)
+	end
 	local def = Config.PETS[p.p]
 	L15.onHatch(s, def.tier) -- lot 15 : quête bonus « éclosion Épique+ », calme des PNJ après une grande révélation
 	sp(s, "hatch", 1)
@@ -3000,6 +3009,9 @@ local function slowTick(dt)
 			d.played += dt -- temps de jeu cumulé (secondes, sauvegardé) : protection débutant
 			refreshNewbie(s)
 			Lot7.Cal.tick(s)
+			if K8.ddTick then
+				K8.ddTick(s) -- 2026-12-16 : défi des espèces du jour (création au changement de jour UTC)
+			end
 			L15.tick(s, dt) -- lot 15 : jour UTC (compteurs PNJ, semaine, plumes), rencontres de PNJ toutes les 5 s, offres expirées
 			local inc = income(s)
 			local active = os.clock() - s.lastActive <= Config.IDLE.seconds
@@ -3181,6 +3193,47 @@ function K8.firstEpic(player, s)
 	sync(s)
 end
 
+---------------------------------------------------------------- Défi des espèces du jour (2026-12-16, Grand Index)
+-- Règles pures : Shared/DailyDex. Le serveur décide de tout : jour UTC du serveur, rareté et espèces cibles, comptage à l'éclosion (hatch), récompense
+-- versée d'office à la réussite (aucune action client, donc aucun remote à valider). Une seule notification par événement : « nouveau défi » (seulement
+-- en cours de session, jamais à l'arrivée où d'autres messages s'affichent déjà) et « défi réussi ». Fonctions rangées dans K8 (limite de 200 locales).
+K8.DailyDex = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DailyDex"))
+function K8.ddTick(s)
+	local d = s.data
+	if not K8.DailyDex.eligible(Config, d.played, K8.introBusy(s)) then
+		return
+	end
+	local nst, changed = K8.DailyDex.ensure(Config, d.dd, os.time() // 86400, Config.dexTopTier(d.dex), income(s), d.dex)
+	if not changed then
+		return
+	end
+	d.dd = nst
+	if os.clock() - (s.joinClock or os.clock()) > 60 then
+		local tn = Config.TIERS[nst.t] and Config.TIERS[nst.t].name or ""
+		notify(s.player, "Nouveau défi du jour : fais éclore une des 3 espèces " .. tn .. " (Missions).", "event")
+	end
+	sync(s)
+end
+function K8.ddHatch(s, petIdx)
+	local d = s.data
+	local r = K8.DailyDex.onHatch(Config, d.dd, os.time() // 86400, petIdx)
+	if r ~= "done" then
+		return
+	end
+	local rw = K8.DailyDex.reward(Config, d.dd, income(s))
+	d.coins += rw.coins
+	local tn = Config.TIERS[rw.egg] and Config.TIERS[rw.egg].name or ""
+	local where = L15.storeEggs and L15.storeEggs(s, { rw.egg }, "g") or nil
+	local eggText
+	if where then
+		eggText = " et un œuf " .. tn .. ((where[1] == "bag") and " (sac d'œufs)" or "")
+	else
+		eggText = giveEgg(s, rw.egg, "g") and (" et un œuf " .. tn) or " (base pleine : œuf converti en pièces)"
+	end
+	tele.retention(s.player, "daily_dex_done", d.dd.t, d.dd.how == "species" and "_species" or "_guarantee")
+	notify(s.player, "Défi du jour réussi : +" .. Config.fmt(rw.coins) .. " pièces" .. eggText .. ". Nouveau défi demain.", "claim")
+end
+
 ---------------------------------------------------------------- Actions du client
 local actions = {}
 
@@ -3302,6 +3355,7 @@ function L15.onb(s, kind, arg, facts)
 		if info == "done" then
 			notify(s.player, "🎉 Tutoriel terminé : à toi de jouer !", "buy")
 			tele.event(s.player, "onboarding", "tut_done")
+			tele.retention(s.player, "tutorial_end", d.played, "_done") -- 2026-12-16 : entonnoir Retention, étape 1
 		else
 			tele.event(s.player, "onboarding", "tut_step" .. tostring(d.onb.step)) -- étape atteinte (2 à 5) ; noms fermés dans Telemetry.ONBOARDING
 		end
@@ -3325,6 +3379,7 @@ end
 function actions.onbSkip(s)
 	if L15.Onb.skip(s.data.onb) then
 		tele.event(s.player, "onboarding", "tut_skip")
+		tele.retention(s.player, "tutorial_end", s.data.played, "_skip") -- 2026-12-16 : fin du tutoriel par « Arrêter »
 		RState:FireClient(s.player, snapshot(s))
 	end
 end
@@ -3340,6 +3395,7 @@ function actions.onbNext(s)
 	if advanced then
 		tele.event(s.player, "onboarding", info == "done" and "tut_done" or "tut_next")
 		if info == "done" then
+			tele.retention(s.player, "tutorial_end", s.data.played, "_done") -- 2026-12-16 : entonnoir Retention, étape 1
 			notify(s.player, "🎉 Tutoriel terminé : à toi de jouer !", "buy")
 		end
 		RState:FireClient(s.player, snapshot(s))
@@ -7286,6 +7342,12 @@ local function onJoin(player)
 		if back then
 			tele.log(player, "retention_day" .. back)
 		end
+		if d.lastSeen ~= today then
+			local days, sfx = tele.returnBucket(d.firstSeen, today)
+			if days then
+				tele.retention(player, "return_day", days, sfx) -- 2026-12-16 : jour de retour (une fois par jour UTC)
+			end
+		end
 		d.lastSeen = today
 		if Config.SHOWCASE.enabled then -- idée 3 : propriétaire de la vitrine du jour dont le bonus n'a pas été enregistré (arrêt serveur) : accordé une fois, ce jour seulement
 			task.spawn(function()
@@ -7511,8 +7573,12 @@ Players.PlayerRemoving:Connect(function(player)
 	step("L16.leave", Lot7.L16.leave, s) -- lot 16 : état des offres et des pauses du joueur libéré (aucune fuite)
 	L15.books[player] = nil -- lot 15 : carnet d'offres libéré (pas de fuite mémoire) ; les compteurs du profil restent (aucune rencontre relancée en se reconnectant)
 	step("tele", function()
+		local early = tele.earlyLeave(s.data.played) -- 2026-12-16 : départ avant 10 min de jeu cumulé
+		if early then
+			tele.retention(player, "early_leave", s.data.played, L15.Onb.active(s.data.onb) and "_tut" or "")
+		end
 		tele.log(player, "session_length", os.clock() - (s.joinClock or os.clock()))
-		tele.flush(player)
+		tele.flush(player, early and 2 or 1)
 	end)
 	step("Live.onLeave", Lot7.Live.onLeave, s) -- lot 14 : retrait de la file ; combat en direct en cours = forfait écrit dans le profil AVANT la sauvegarde ci-dessous
 	step("onLeave", Lot7.onLeave, s) -- annule tout vol de corbeau en cours (jeton rendu au voleur AVANT la sauvegarde), vide les états du joueur

@@ -4,7 +4,7 @@ Usage : python3 roblox/tools/sim_economy.py [mode] [heures]
   rythme [300] [N] : jalons des graines 1 à N (5 par défaut ; premier pet par rareté, niveaux de maison, première éclosion), jeu réel
                   (boutique seule, aucune vente aléatoire), espèces actuelles ; graines 1 à 5 = tests/run.luau, au-delà = contrôle de robustesse
   reel [300] [N] : alias de rythme (jeu réel)
-  jeu [300] [N] : bestiaire RÉEL du jeu (ReplicatedStorage/Bestiary.lua, 88 espèces hors événement, comme Config au chargement en jeu) : jalons,
+  jeu [300] [N] : bestiaire RÉEL du jeu (ReplicatedStorage/Bestiary.lua, 86 espèces du Grand Index depuis le 2026-12-16, comme Config au chargement en jeu) : jalons,
                   revenu, pièces en poche, dépenses par poste (améliorations / œufs) ; mode de référence de l'audit « économie et finalité »
   fin [45] [N]  : fin de partie (jours) avec le bestiaire réel ET la couveuse de collection (Economy.lua opts.collect) : paliers du Grand Index
                   (Config.INDEX), revenu et pièces dormantes par jour, part des dépenses ; cibles de Config.INDEX.targetHours
@@ -97,7 +97,7 @@ elif mode == "jeu":
         f = L.final
         tot = L.spentUp + L.spentEgg
         print(f"   fin ({fmt(hours * 3600)}) : revenu {f.income:,.0f}/s, en poche {f.coins:,.3g} (= {f.coins / max(f.income, 1) / 3600:,.1f} h de revenu), "
-              f"espèces {f.dex}/88, dépenses améliorations {L.spentUp / max(tot, 1) * 100:.2f} % / œufs {L.spentEgg / max(tot, 1) * 100:.2f} %")
+              f"espèces {f.dex}/{C.indexTotal()}, dépenses améliorations {L.spentUp / max(tot, 1) * 100:.2f} % / œufs {L.spentEgg / max(tot, 1) * 100:.2f} %")
     print(CIBLES)
     use_bestiary(False)
 elif mode == "fin":
@@ -105,7 +105,7 @@ elif mode == "fin":
     nseeds = int(sys.argv[3]) if len(sys.argv) > 3 else 5
     use_bestiary(True)
     IX = C.INDEX
-    gl = C.indexGoals()  # bestiaire réel actif : 88 espèces -> 22 / 44 / 66 / 88
+    gl = C.indexGoals()  # bestiaire réel actif : 86 espèces -> 33 / 53 / 68 / 86 (Config.INDEX.shares)
     goals = [gl[i] for i in range(1, len(gl) + 1)]
     per = [[] for _ in goals]
     for seed in range(1, nseeds + 1):

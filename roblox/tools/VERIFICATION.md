@@ -14,6 +14,20 @@
 | Les mêmes tests avec Lune | `lune run roblox/tests/run.luau` | Exécuté par l'autre environnement (454 réussis à l'époque, selon son rapport ; non relancé avec les nouveaux tests) ; non exécutable ici. |
 | Playtest Roblox Studio (2 joueurs) | voir `publication/LISTING.md` §5 | **Non fait.** Tout ce qui touche au rendu, au réseau, aux DataStore et aux achats n'a été que relu. |
 
+## Passe « rétention : Divins d'événement, défi du jour, ouverture d'œuf, mesures » (2026-12-16)
+
+Exécuté (commande lancée, résultat observé) :
+- `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : « Aucun problème détecté ». Avant la correction finale : 1 échec (`bestiaire_v2` attendait 6 Divins hors événement ; c'est 4 maintenant que 75 et 76 sont des espèces d'événement). Test adapté (4 hors fenêtre, 5 avec le printemps, 76 absent hors été), puis tout relancé.
+- `python3 roblox/tests/run_retention.py` : 39 réussies, 0 échec (DailyDex, Telemetry rétention, ReturnNotice, CalendarOpenFx.plan / dayClaimed). Mutants faits à la main (garantie, rareté cible) : 2 échecs signalés chacun.
+- Suites ciblées : lot11 (88), economie_fin (28), calendrier_visuel (52), agenda (43), showcase (85), volgardes (52), lot18 (49), bestiaire_v2 (35) : 0 échec.
+- `python3 roblox/tools/sim_economy.py jeu 300 10` avant / après : jalons de rareté et de maison identiques (Divin compris). `fin 25 5` : 24m02 / 8,1 h / 4,0 j / 14,0 j (86 espèces), dans les bandes.
+- `stylua --check` (2.7.0) : OK sur DailyDex, ReturnNotice, CalendarOpenFx, CalendarUi, retention.luau. Telemetry.lua et Agenda.lua avaient déjà des écarts de format avant cette passe : pas reformatés en entier, pour garder un diff ciblé.
+- `rojo build` sur default.project.json et hub.project.json : OK.
+
+Non exécuté : selene (le std Roblox ne se télécharge pas : « error when getting API dump ») ; Lune (pas de runner autonome pour ces tests) ; AnalyticsService réel (coupé en Studio et en tests, par construction).
+
+À tester dans Studio : voir `A_FAIRE_UTILISATEUR.md`, section « 0unvicies ».
+
 ## Passe « éclosion 3D + animations » (2026-12-11, branche claude/jeu1-eclosion-3d)
 
 Outils installés par `scripts/setup-roblox-toolchain.sh` (branche main) dans `~/.roblox-tools/bin`, réellement lancés :
@@ -157,3 +171,26 @@ Réellement lancés :
 - `stylua` 2.7.0 (installé par `scripts/setup-roblox-toolchain.sh` dans `~/.roblox-tools/bin`) : **exécuté** sur les 3 fichiers nouveaux (`CalendarView.lua`, `CalendarUi.lua`, `tests/calendrier_visuel.luau`), formatés puis `stylua --check` OK. Les autres fichiers ne sont pas reformatés (diff limité).
 - `selene` 0.33.0 : **lancé, échec** « failed to collect roblox standard library: error when getting API dump » (dump de l'API non téléchargeable ici). Rojo, Lune : non installés (script d'installation interrompu à 300 s), **non exécutés**.
 - Non testé : rendu réel dans Studio (polices, images d'œufs et de pets, pulsation, tailles au doigt) : voir `A_FAIRE_UTILISATEUR.md` §0vicies.
+
+## Passe « UI adaptative 2 : rail lisible, commandes tactiles réelles, écrans plein écran » (2026-12-16, branche worktree-agent-a67b43b477d74a479)
+- Tag de sauvegarde avant intervention : `backup/jeu3-ui2-20261216`.
+- `python3 roblox/tests/run_ui_adaptatif.py` : **47 réussis, 0 échec** (30 avant). Mutants faits à la main dans une copie de travail (fenêtre téléphone 80 % x 85 %, inventaire d'échange qui recouvre la consigne, nom de l'éclosion à 24 px + bouton déplacé, étiquette du rail centrée sur le premier bouton, joystick dynamique traité comme mesuré) : **5 sur 5 détectés**.
+- `run_uistyle.py` (45, deux contrôles mis à jour : onglets à 12 px ; BattleUi reçoit UiStyle injecté sans le requérir), `run_battlelayout.py` (151), `run_trade.py` (108), `run_hatch3d.py` (137), `run_refonte_ui.py` (56), `run_vague1.py` (46), `run_retour_studio.py` (37), `run_lot26.py` (73) : 0 échec.
+- `python3 roblox/tools/run_tests.py` (suite complète, 400 s) : **6783 réussis, 0 échoué**.
+- `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : relancés après la dernière modification de code : **« Aucun problème détecté »** (les « ! » listés sont antérieurs : API de téléportation, actions envoyées via `fire` de BattleUi).
+- `rojo build default.project.json` (rojo de `~/.roblox-tools/bin`) : **exécuté, OK**.
+- `stylua --check` : exécuté sur les 6 fichiers touchés ; écarts surtout ANTÉRIEURS (lignes longues et tables sur une ligne, style du dépôt), et quelques lignes longues du nouveau code alignées sur ce style ; non reformaté (consigne : pas de reformatage de fichier entier). Hatch3D.lua : conforme.
+- `selene` : lancé, échec « failed to collect roblox standard library » (dump de l'API non téléchargeable ici) : non exécuté.
+- Non testé : rendu réel dans Studio et au doigt (étiquette au toucher long, ordre réel InputEnded / Activated, position réelle du TouchGui sur appareil, défilement imbriqué de l'arène et de l'échange, légende d'éclosion sous l'encoche) : voir `A_FAIRE_UTILISATEUR.md` §0unvicies.
+
+## Passe « monde 3 : hub, budget de Parts, muret du plateau, zones hors carte » (2026-12-16)
+
+| Commande | Résultat |
+|---|---|
+| `git tag backup/jeu3-monde3-2026-12-16` | Exécuté avant les modifications. |
+| `python3 roblox/tests/run_carte.py` | **Exécuté : 47 réussis, 0 échec** (24 avant la passe). Test de mutation : piédestaux réactivés, dossier CastleRun retiré, pas japonais remontés à 0,5, poteaux du panneau retirés, ouverture de la cascade fermée : 5 contrôles échouent comme prévu. |
+| `python3 roblox/tools/run_tests.py` | **Exécuté : 6789 réussis, 0 échec.** Une première exécution avait trouvé 2 échecs (masquage des domaines : la caméra lue à chaque tour faisait échouer le tour) ; corrigé (caméra lue seulement en mode Scriptable), puis relancé. |
+| `python3 roblox/tools/build_place.py` | Exécuté après la dernière modification de code (ChipeOeufs.rbxlx, Hub.rbxlx). |
+| `python3 roblox/tools/check.py` | **Exécuté après la correction : « Aucun problème détecté ».** (La première exécution signalait 1 problème : les 2 tests en échec ci-dessus.) |
+| stylua, selene, rojo, Lune, luau-analyze | **Non exécutés** : absents de l'environnement (`which` ne trouve aucun d'eux). |
+| Playtest Studio | **Non fait** : rendu du hub, muret, masquage des salles du Château et cinématique sont seulement relus (scénarios dans `A_FAIRE_UTILISATEUR.md`). |

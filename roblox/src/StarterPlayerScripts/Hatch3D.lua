@@ -39,6 +39,7 @@ function Hatch3D.new(deps)
 	local conns = {}
 	local btnSkip
 	local gui, bg, glow, vp, cam, scene, flash, sparksF, hint, card, lblRarity, lblName, lblSub, lblExtra, btnNext, btnAll
+	local FIT = { y = -16 } -- UI adaptative 2 : décalage bas de la carte (marge + barre d'accueil de l'iPhone), réglé par fitLayout
 
 	local function safe(fn, ...)
 		if type(fn) == "function" then
@@ -274,6 +275,43 @@ function Hatch3D.new(deps)
 			if k == Enum.KeyCode.Space or k == Enum.KeyCode.Return or k == Enum.KeyCode.ButtonA then
 				H.skip()
 			end
+		end)
+	end
+
+	---------------------------------------------------------------- UI adaptative 2 : légende, « Passer » et astuce à la taille de l'appareil (UiStyle.hatchFit)
+	-- Téléphone : carte compacte (<= 70 % de la largeur, 112 px : texte à gauche, boutons empilés à droite), nom <= 22 px, « Passer » sous la barre Roblox,
+	-- marges d'encoche ; partout : boutons de 44 px (avant 40). Sans deps.UiStyle / deps.deviceClass (tests) : disposition d'origine.
+	local function fitLayout()
+		local US = deps.UiStyle
+		if not (US and type(US.hatchFit) == "function" and type(deps.deviceClass) == "function" and gui and card) then
+			return
+		end
+		pcall(function()
+			local a = gui.AbsoluteSize
+			if a.X < 50 or a.Y < 50 then
+				return
+			end
+			local F = US.hatchFit(a.X, a.Y, deps.deviceClass(a.X, a.Y))
+			local function put(o, r)
+				o.AnchorPoint = Vector2.new(0, 0)
+				o.Position, o.Size = UDim2.fromOffset(r.x, r.y), UDim2.fromOffset(r.w, r.h)
+			end
+			FIT.y = -(F.safe.b + US.HATCH.margin)
+			card.Size = UDim2.fromOffset(F.card.w, F.card.h)
+			if card.Position.Y.Scale < 1.2 then -- carte déjà affichée (rotation) : recalée tout de suite
+				card.Position = UDim2.new(0.5, 0, 1, FIT.y)
+			end
+			put(lblRarity, F.rows.rarity)
+			put(lblName, F.rows.name)
+			put(lblSub, F.rows.sub)
+			put(lblExtra, F.rows.extra)
+			put(btnNext, F.rows.next)
+			put(btnAll, F.rows.all)
+			put(btnSkip, F.skip)
+			put(hint, F.hint)
+			lblRarity.TextSize, lblName.TextSize, lblSub.TextSize, lblExtra.TextSize = F.text.rarity, F.text.name, F.text.sub, F.text.extra
+			btnNext.TextSize, btnAll.TextSize, btnSkip.TextSize, hint.TextSize = F.text.next, F.text.all, F.text.skip, F.text.hint
+			lblName.TextTruncate, lblSub.TextTruncate = Enum.TextTruncate.AtEnd, Enum.TextTruncate.AtEnd
 		end)
 	end
 
@@ -581,7 +619,7 @@ function Hatch3D.new(deps)
 			safe(item.onSeen)
 		end
 		card.Position = UDim2.new(0.5, 0, 1.5, 0)
-		tween(card, plan.mode == "burst" and 0.15 or 0.35, { Position = UDim2.new(0.5, 0, 1, -16) }, Enum.EasingStyle.Back)
+		tween(card, plan.mode == "burst" and 0.15 or 0.35, { Position = UDim2.new(0.5, 0, 1, FIT.y) }, Enum.EasingStyle.Back)
 	end
 
 	local function sound(event)
@@ -790,6 +828,11 @@ function Hatch3D.new(deps)
 			btnSkip.Visible = true
 			cur.egg = setupEgg(item)
 			cur.pet = setupPet(item)
+			fitLayout()
+			if not FIT.conn and deps.UiStyle then -- rotation pendant l'éclosion : la légende suit
+				FIT.conn = gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitLayout)
+				conns[#conns + 1] = FIT.conn
+			end
 			gui.Enabled = true
 			if not stepConn then
 				stepConn = RunService.RenderStepped:Connect(loop)
@@ -910,6 +953,7 @@ function Hatch3D.new(deps)
 			c:Disconnect()
 		end
 		conns = {}
+		FIT.conn = nil
 		if gui then
 			gui:Destroy()
 			gui = nil

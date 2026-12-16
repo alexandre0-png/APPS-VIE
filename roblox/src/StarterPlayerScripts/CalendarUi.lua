@@ -14,9 +14,12 @@
 --     ctx = { parent, make, corner, text, pressFx (facultatif), COL, FONT, iconUrl = fn(key) -> url | nil, onClaim = fn(day), onSelect = fn(day), onWeek = fn(w),
 --             pulse = fn(uiStroke) (facultatif), tierColor = fn(tier) -> Color3 }
 --     Retourne { countdown = étiquette du compte à rebours (ou nil), cells = { [jour] = bouton } }.
+--   CalendarUi.render(ctx, model, events, daily) : daily = DailyDex.view (2026-12-16, défi des espèces du jour) ; carte placée sous le bouton « Récupérer ».
+--   CalendarUi.dailyCard(ctx, daily) : la même carte seule (onglet Missions). Aucune action : la récompense est versée d'office par le serveur.
 local CalendarUi = {}
 
-CalendarUi.SIZE = { header = 70, prize = 132, nav = 44, cell = 118, claim = 56, chipRow = 34, petTile = 50, petRow = 92, drawRow = 104, eventHead = 46, eventRow = 66, bag = 34 }
+CalendarUi.SIZE =
+	{ header = 70, prize = 132, nav = 44, cell = 118, claim = 56, chipRow = 34, petTile = 50, petRow = 92, drawRow = 104, eventHead = 46, eventRow = 66, bag = 34, daily = 132, dailyPet = 44 }
 CalendarUi.TEXT = { big = 20, heading = 17, body = 14, small = 12 }
 
 local function U2(xs, xo, ys, yo)
@@ -185,8 +188,37 @@ local function petRow(ctx, parent, egg0, y)
 	return S.petRow
 end
 
+---------------------------------------------------------------- Défi des espèces du jour (2026-12-16)
+-- Carte compacte : titre + rareté, 3 vignettes (vrai pet si découvert, silhouette « ??? » sinon), consigne, garantie (jauge). Hauteur fixe SIZE.daily.
+function CalendarUi.dailyCard(ctx, v)
+	if type(v) ~= "table" or type(v.species) ~= "table" then
+		return nil
+	end
+	local S, T, COL = CalendarUi.SIZE, CalendarUi.TEXT, ctx.COL
+	local f = card(ctx, "CalDaily", S.daily, v.done and COL.green or ctx.tierColor(v.tier))
+	label(ctx, f, "DailyTitle", UDim2.fromOffset(12, 6), U2(0.62, -12, 0, 22), v.title, T.body, v.done and COL.green or COL.yellow)
+	label(ctx, f, "DailyTier", U2(0.62, 0, 0, 6), U2(0.38, -12, 0, 22), v.tierName, T.small, ctx.tierColor(v.tier), Enum.TextXAlignment.Right)
+	local P = S.dailyPet
+	local strip = ctx.make("Frame", { Name = "DailyPets", Position = UDim2.fromOffset(8, 30), Size = U2(1, -16, 0, P + 18), BackgroundTransparency = 1 }, f)
+	local n = math.max(#v.species, 3)
+	for i, sp in ipairs(v.species) do
+		local cell = ctx.make("Frame", { Name = "DailyCell", Position = U2((i - 1) / n, 2, 0, 0), Size = U2(1 / n, -4, 1, 0), BackgroundTransparency = 1 }, strip)
+		petPic(ctx, cell, sp, P, U2(0.5, -P / 2, 0, 0))
+		label(ctx, cell, "DailyName", UDim2.fromOffset(0, P + 2), U2(1, 0, 0, 16), sp.name, T.small, sp.known and COL.text or COL.muted, Enum.TextXAlignment.Center)
+	end
+	local y = 30 + P + 20
+	label(ctx, f, "DailyText", UDim2.fromOffset(12, y), U2(1, -24, 0, 16), (not v.done and v.newText ~= "") and v.newText or v.text, T.small, COL.text)
+	if not v.done then
+		local barBg = ctx.make("Frame", { Name = "DailyBar", Position = UDim2.fromOffset(12, y + 22), Size = U2(0.35, -12, 0, 8), BackgroundColor3 = COL.bg }, f)
+		ctx.corner(barBg, 4)
+		ctx.corner(ctx.make("Frame", { Name = "DailyFill", Size = UDim2.fromScale(math.max(0.02, v.frac), 1), BackgroundColor3 = COL.yellow }, barBg), 4)
+		label(ctx, f, "DailyGuarantee", U2(0.35, 4, 0, y + 18), U2(0.65, -16, 0, 16), v.guaranteeText, T.small, COL.muted)
+	end
+	return f
+end
+
 ---------------------------------------------------------------- Rendu
-function CalendarUi.render(ctx, m, events)
+function CalendarUi.render(ctx, m, events, daily)
 	local S, T, COL = CalendarUi.SIZE, CalendarUi.TEXT, ctx.COL
 	local out = { cells = {} }
 	if type(m) ~= "table" then
@@ -326,6 +358,7 @@ function CalendarUi.render(ctx, m, events)
 		claim.TextSize = T.big
 		out.claim = claim
 	end
+	out.daily = CalendarUi.dailyCard(ctx, daily) -- 2026-12-16 : défi des espèces du jour (nil si aucun défi aujourd'hui)
 
 	-- 5. Détail du jour choisi
 	local d = m.detail

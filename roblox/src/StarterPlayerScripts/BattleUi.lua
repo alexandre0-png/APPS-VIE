@@ -159,12 +159,51 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 		local closeFace = make("TextLabel", { Name = "Face", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(30, 26), Text = "✕", Font = FONT, TextSize = 14, TextColor3 = Color3.fromRGB(10, 30, 15), BackgroundColor3 = Color3.fromRGB(255, 99, 99), Active = false, ZIndex = 33 }, close)
 		make("UICorner", { CornerRadius = UDim.new(0, 10) }, closeFace)
 		local info = label(panel, { Position = UDim2.fromOffset(10, 34), Size = UDim2.new(1, -20, 0, 36), TextSize = 14, TextWrapped = true, Text = "", TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 31 })
-		local body = make("Frame", { Position = UDim2.fromOffset(10, 74), Size = UDim2.new(1, -20, 1, -84), BackgroundTransparency = 1, ZIndex = 31 }, panel)
+		-- UI adaptative 2 : corps à DÉFILEMENT interne (sur téléphone la fenêtre fait <= 70 % x 80 % : l'écran d'équipe, qui demande 228 px, défile au lieu de
+		-- déborder). CanvasSize (0, 0, 1, 0) = hauteur de la vue : rien ne change tant que le contenu tient (bureau, tablette, autres écrans du combat).
+		local body = make("ScrollingFrame", { Position = UDim2.fromOffset(10, 74), Size = UDim2.new(1, -20, 1, -84), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 5, CanvasSize = UDim2.new(0, 0, 1, 0), ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 31 }, panel)
 		return { open = open, panel = panel, title = title, close = close, info = info, body = body }
 	end)
 	if not ok then
 		return nil
 	end
+	-- UI adaptative 2 : taille de la fenêtre d'après l'appareil (UiStyle.teamFit : téléphone <= 70 % x 80 %, ailleurs comme avant : écran - 16 px, 520 x 420 au plus).
+	-- Sans fx.UiStyle / fx.deviceClass (tests anciens) : disposition d'origine inchangée.
+	local FIT = { UiS = type(fx) == "table" and fx.UiStyle or nil, cls = nil }
+	function FIT.apply()
+		if not (FIT.UiS and type(FIT.UiS.teamFit) == "function" and type(fx.deviceClass) == "function") then
+			return false
+		end
+		local okF = pcall(function()
+			local a = gui.AbsoluteSize
+			if a.X < 50 or a.Y < 50 then
+				return
+			end
+			local cls = fx.deviceClass(a.X, a.Y)
+			local F = FIT.UiS.teamFit(a.X, a.Y, cls)
+			FIT.cls = cls
+			ui.panel.Size = UDim2.fromOffset(F.w, F.h)
+			ui.title.Position, ui.title.Size = UDim2.fromOffset(F.title.x, F.title.y), UDim2.fromOffset(F.title.w, F.title.h)
+			ui.info.Position, ui.info.Size = UDim2.fromOffset(F.info.x, F.info.y), UDim2.fromOffset(F.info.w, F.info.h)
+			ui.info.TextSize = cls == "phone" and 13 or 14
+			ui.body.Position, ui.body.Size = UDim2.fromOffset(F.body.x, F.body.y), UDim2.fromOffset(F.body.w, F.body.h)
+		end)
+		return okF
+	end
+	-- Hauteur du contenu du corps : nil = hauteur de la vue (pas de défilement) ; n = n px (l'écran d'équipe sur une petite fenêtre).
+	function FIT.canvas(h)
+		pcall(function()
+			if type(h) == "number" and h > ui.body.AbsoluteSize.Y + 0.5 then
+				ui.body.CanvasSize = UDim2.fromOffset(0, math.ceil(h))
+			else
+				ui.body.CanvasSize = UDim2.new(0, 0, 1, 0)
+			end
+		end)
+	end
+	FIT.apply()
+	pcall(function()
+		gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(FIT.apply)
+	end)
 	local floor, team, mode = 1, {}, "team"
 	-- Retour Studio : combat proposé par un PNJ sans équipe -> le serveur envoie { k = "needTeam", id } et le sélecteur s'ouvre (NPC.id : offre à relancer).
 	-- TUTO : mini-tutoriel du TOUT PREMIER combat (Onboarding.FIGHT_STEPS, 3 étapes, passable, jamais bloquant), vu une fois par profil (cine.fightTuto).
@@ -202,6 +241,7 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 			end)
 		end
 		widgets = {}
+		FIT.canvas(nil) -- UI adaptative 2 : chaque écran repart d'un corps sans défilement (l'écran d'équipe remet sa hauteur)
 	end
 	local function add(w)
 		widgets[#widgets + 1] = w
@@ -470,11 +510,18 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 				W, H = a.X, a.Y
 			end
 		end)
+		if FIT.cls and H < 228 then
+			W = W - 6 -- le corps va défiler : place pour la barre de défilement
+		end
 		local R = BL.teamRects(W, H)
 		local function px(r)
 			return UDim2.fromOffset(r.x, r.y), UDim2.fromOffset(r.w, r.h)
 		end
 		local root = add(make("Frame", { Name = "TeamPicker", Size = UDim2.fromOffset(R.list.w, math.max(H, R.prev.y + R.prev.h)), BackgroundTransparency = 1, ZIndex = 31 }, ui.body))
+		FIT.canvas(math.max(H, R.prev.y + R.prev.h)) -- UI adaptative 2 : fenêtre basse (téléphone) -> le corps défile, rien ne déborde
+		pcall(function()
+			ui.body.CanvasPosition = FIT.keep or Vector2.new(0, 0) -- toucher un pet ne ramène pas la liste en haut
+		end)
 		local function setTeam(list)
 			team = list
 			fire("setTeam", team)
@@ -766,6 +813,10 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 	end
 
 	function render()
+		FIT.keep = nil
+		pcall(function()
+			FIT.keep = ui.body.CanvasPosition
+		end)
 		clear()
 		if mode == "battle" then
 			if SC.scene then
