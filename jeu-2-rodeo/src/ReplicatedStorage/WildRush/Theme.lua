@@ -8,22 +8,12 @@ Theme.Palette = {
 	Olive = { 107, 125, 52 }, -- herbe vert olive
 	Ochre = { 196, 140, 70 }, -- sol ocre
 	Brick = { 176, 71, 44 }, -- canyon rouge brique
-	SkyBlue = { 110, 190, 235 }, -- bleu ciel
 	White = { 255, 255, 255 }, -- texte
 	Outline = { 34, 24, 16 }, -- contour sombre (fond des panneaux et contour du texte)
 	GuidePurple = { 128, 70, 176 }, -- bulle du guide (violet)
 	GuideYellow = { 255, 214, 64 }, -- texte du guide (jaune)
 	Pink = { 230, 110, 170 }, -- barre de dompte (rose)
-	Cyan = { 150, 228, 238 }, -- lignes d'avantage d'habitat (cyan clair)
-	CyanDull = { 108, 146, 158 }, -- niveaux pas encore atteints (cyan terne)
-	SlateBlue = { 84, 108, 130 }, -- panneau gris-bleu de l'ecran « Habitat des X »
-	-- Bloc-notes des missions (bleu a pince, papier creme) et carte d'ile (mer, ile grise, trajet jaune)
-	PadBlue = { 52, 104, 176 }, -- couverture du bloc-notes
-	PadPaper = { 246, 240, 222 }, -- feuille
-	PadClip = { 170, 176, 188 }, -- pince metal
-	PadInk = { 52, 40, 30 }, -- texte sur la feuille
-	TabYellow = { 244, 196, 56 }, -- onglet actif
-	TabBlue = { 70, 130, 210 }, -- onglet inactif
+	-- Carte d'ile (mer, trajet jaune, etapes)
 	Sea = { 62, 142, 204 }, -- fond de mer de la carte
 	PathYellow = { 248, 206, 72 }, -- trajet entre les etapes
 	CheckGreen = { 76, 184, 92 }, -- case cochee, objectif termine
@@ -62,7 +52,6 @@ Theme.UI = {
 	Coin = { 255, 206, 64 }, -- pieces
 	Badge = { 230, 46, 46 }, -- pastille rouge de notification
 	Veil = { 12, 18, 28 }, -- voile derriere un panneau plein ecran
-	Shadow = { 0, 0, 0 }, -- ombre douce
 	Segment = { 150, 236, 248 }, -- segment de niveau atteint
 	SegmentOff = { 50, 64, 80 }, -- segment de niveau futur
 }
@@ -83,8 +72,6 @@ Theme.Stroke = { Panel = 3, Card = 2, Title = 2 }
 Theme.MinText = 16 -- aucune police de menu sous 16 px
 Theme.MinTouch = 44 -- aucune cible tactile sous 44 px
 Theme.OpenTime = 0.16 -- animation d'ouverture courte (s)
-Theme.ShadowOffset = 4 -- ombre douce decalee (px)
-Theme.ShadowTransparency = 0.65
 
 -- Tailles de police des menus (px) selon la hauteur de l'ecran : jamais sous Theme.MinText.
 -- kind = "Title" | "Big" | "Body" | "Small" | "Button".

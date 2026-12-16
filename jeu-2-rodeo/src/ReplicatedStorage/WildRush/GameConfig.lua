@@ -404,7 +404,6 @@ local GameConfig = {
 		MountStopDecel = 120, -- R6 : la monture quittee freine jusqu'a l'arret (studs/s par s : ~0,3 s depuis 38)
 		Grace = 0.2, -- delai de grace apres la fin de l'arc : le plongeon reste possible (le cavalier glisse) avant l'atterrissage
 		HoldDecay = 2, -- le maintien redescend 2x plus vite qu'il ne monte quand on relache ou que la cible sort de la zone
-		FallTime = 0.9, -- duree de la chute montree avant l'ecran de fin
 		LassoDelay = 0.12, -- pas de plongeon ni de freinage avant ce delai apres le saut
 		LandingGuard = 0.05, -- ... ni dans les derniers instants
 		HoldScale = 0.05, -- maintien requis = TameTime * HoldScale (v87 : quasi immediat, 0,08 a 0,15 s)
