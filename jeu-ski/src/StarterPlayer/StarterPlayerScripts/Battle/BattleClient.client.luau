@@ -20,6 +20,7 @@ local Names = Remotes.Names
 local BattleHudModel = require(ReplicatedStorage.Shared.UI.BattleHudModel)
 local SnowBallistics = require(ReplicatedStorage.Shared.SnowBallistics)
 local Text = require(ReplicatedStorage.Shared.UI.Text)
+local SoundBank = require(script.Parent.SoundBank)
 
 Locale.merge(LocaleUI)
 
@@ -38,31 +39,11 @@ local function serverNow(): number
 end
 
 ----------------------------------------------------------------------------------------------------
--- Sons (Config : id 0 = silencieux). Les ids manquants sont listés une seule fois dans la sortie.
+-- Sons : clés de Config/Competitions.BattleHud.Sounds -> ids de Config/Sounds (absent / 0 / non approuvé = silencieux)
 ----------------------------------------------------------------------------------------------------
-local sounds = {}
-local missing = {}
-for name, id in hudCfg.Sounds do
-	if id == 0 then
-		table.insert(missing, name)
-	else
-		local s = Instance.new("Sound")
-		s.Name = "Battle_" .. name
-		s.SoundId = "rbxassetid://" .. tostring(id)
-		s.Volume = 0.6
-		s.Parent = player:WaitForChild("PlayerGui")
-		sounds[name] = s
-	end
-end
-if #missing > 0 then
-	table.sort(missing)
-	print("[BattleClient] sons non fournis (silencieux) : " .. table.concat(missing, ", "))
-end
+local bank = SoundBank.new()
 local function play(name: string)
-	local s = sounds[name]
-	if s then
-		s:Play()
-	end
+	bank:play(hudCfg.Sounds[name])
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -333,6 +314,9 @@ local function onBattleEvent(ev: any)
 		play("throw")
 	elseif kind == "impact" and ev.pos and typeof(ev.pos) == "Vector3" then
 		emitAt(ev.pos, if ev.reason == "player" then 16 else 9)
+		if ev.reason ~= "expired" then
+			play("impact")
+		end
 	elseif kind == "hit" then
 		if ev.attacker == me then
 			play("hit")
@@ -348,7 +332,9 @@ local function onBattleEvent(ev: any)
 		play("eliminated")
 	elseif kind == "respawn" and ev.player == me then
 		play("respawn")
-	elseif kind == "go" or kind == "round_start" then
+	elseif kind == "go" then
+		play("go")
+	elseif kind == "round_start" then
 		play("roundStart")
 	end
 end
@@ -356,9 +342,27 @@ end
 local battleEvent = Remotes.get(Names.BattleEvent) :: RemoteEvent
 battleEvent.OnClientEvent:Connect(onBattleEvent)
 local battleState = Remotes.get(Names.BattleState) :: RemoteEvent
+-- Compte à rebours de départ (BattleState countdown { goAt }) : un son par seconde (3-2-1), puis « go » via l'événement serveur.
+local countdownToken = 0
 battleState.OnClientEvent:Connect(function(state: any)
-	if type(state) == "table" and state.phase == "ended" and state.win == true then
+	if type(state) ~= "table" then
+		return
+	end
+	if state.phase == "ended" and state.win == true then
 		play("win")
+	elseif state.phase == "countdown" and type(state.goAt) == "number" then
+		countdownToken += 1
+		local token = countdownToken
+		for n = 3, 1, -1 do
+			local delay = state.goAt - n - serverNow()
+			if delay > -0.2 then
+				task.delay(math.max(0, delay), function()
+					if token == countdownToken then
+						play("countdown" .. n)
+					end
+				end)
+			end
+		end
 	end
 end)
 
