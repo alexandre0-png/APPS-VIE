@@ -36,6 +36,10 @@ function Service.init(deps)
 			warn("[Events] entrée ignorée : " .. tostring(err))
 		end
 	end
+	router.onInvoke(Names.RequestEvents, function(_player: Player)
+		-- calendrier public des 7 prochains jours (20 entrées maximum) : lecture seule, aucune donnée de joueur
+		return EventSchedule.upcoming(defs, os.time(), 7 * 86400, 20)
+	end)
 	scheduler = EventSchedule.newScheduler(defs, Competitions.EventRuntime)
 	local last = 0
 	RunService.Heartbeat:Connect(function()

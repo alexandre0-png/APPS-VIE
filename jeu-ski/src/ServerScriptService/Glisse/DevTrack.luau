@@ -166,6 +166,18 @@ function DevTrack.build(cfg: any): Model?
 			kick.Color = TINT.artificielle
 			kick:SetAttribute("SnowType", "artificielle")
 			kick.Parent = model
+			-- zone freestyle (score mesuré par le serveur) autour du tremplin et de sa réception
+			local zone = part({
+				Name = "SnowparkEssai",
+				Size = Vector3.new(width, 60, 160),
+				CFrame = surf * CFrame.new(0, 20, -slopeLen / 2 + 60),
+				Transparency = 1,
+				CanCollide = false,
+				CanQuery = false,
+				CanTouch = false,
+			})
+			game:GetService("CollectionService"):AddTag(zone, cfg.freestyle.zoneTag)
+			zone.Parent = model
 		elseif snow == "fraiche" then
 			-- obstacles (chute si on les percute vite)
 			for k = 1, 4 do

@@ -194,6 +194,28 @@ Competitions.Battle = {
 }
 
 ----------------------------------------------------------------------------------------------------
+-- CONCOURS DE FREESTYLE (le score de tricks est mesuré par Glisse : FreestyleApi ; ici seulement l'organisation)
+----------------------------------------------------------------------------------------------------
+Competitions.Freestyle = {
+	Rounds = 2, -- manches par concours ; le total des scores valides classe
+	RunSeconds = 90, -- durée d'une manche
+	IntermissionSeconds = 10,
+	LobbySeconds = 20,
+	SummaryGraceSeconds = 6, -- attente du résumé de session de Glisse après la fin d'une manche (sinon score 0)
+	MinPlayers = 2,
+	MaxPlayers = 12,
+	MinPlayersForRewards = 3, -- en dessous : traité comme solo (qualité plafonnée, pas de rang) — même règle que les courses
+	MaxSuspicious = 2, -- figures suspectes cumulées avant disqualification du concours
+	MaxRunScore = 20000, -- plafond de score par manche (cohérent avec Glisse tricks.maxRunScore)
+	MaxConcurrentContests = 2,
+	ActionCooldown = 1.5,
+	SoloQualityCap = 0.7,
+	-- Zones de concours (parc à figures, session Montagne) : { id, spawns = { {X,Y,Z}, ... } }. Aucune zone livrée :
+	-- FreestyleJoin répond « no_zone » tant que la liste est vide.
+	Zones = {},
+}
+
+----------------------------------------------------------------------------------------------------
 -- PONT VERS PROGRESSION (contexte de Progression.reportPlan ; aucun montant)
 ----------------------------------------------------------------------------------------------------
 Competitions.Bridge = {
