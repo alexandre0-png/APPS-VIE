@@ -1,5 +1,5 @@
 --!strict
--- Tests Lune du service Descent (descente libre et exploration) : logique pure DescentCore / ExplorationCore.
+-- Tests Lune du service Descent (descente libre et exploration) : logique pure DescentRewards / ExplorationCore.
 local Geometry = require("../src/ServerScriptService/Competitions/Geometry")
 local DescentRewards = require("../src/ServerScriptService/Descent/DescentRewards")
 local Payout = require("../src/ServerScriptService/Progression/Payout")
@@ -119,6 +119,14 @@ do
 		end
 	end
 	check("téléportation de point en point : aucune découverte", #multi == 0, table.concat(multi, ","))
+	-- téléportation verticale (même X/Z) pour entrer dans le rayon : refusée (vitesse 3D)
+	local tv = tracker()
+	local vert
+	tv:sample("h", v(100, 600, 100), 100, pois, {})
+	for i = 1, 6 do
+		vert = vert or tv:sample("h", v(100, 50, 100), 100 + i * 0.5, pois, {})
+	end
+	check("téléportation verticale dans le rayon : aucune découverte", vert == nil)
 	-- apparition dans le rayon (respawn) : pas de récompense sans entrée
 	local t5 = tracker()
 	local spawn
