@@ -50,10 +50,9 @@ SHARED = [("Config", "Config.lua"), ("Easing", "Easing.lua"), ("Cinema", "Cinema
           ("Trade", "Trade.lua"),  # lot 21 : échanges entre joueurs (règles pures)
           ("TourPlan", "TourPlan.lua"), ("TooltipsData", "TooltipsData.lua"), ("PetGaze", "PetGaze.lua"),  # lot 24 : visite guidée des 10 lieux, infobulles (purs)
           ("HatchFloor", "HatchFloor.lua"),  # éclosion 3D : plancher d'animation par joueur (règle pure, validée par le serveur)
-          ("EggTimer", "EggTimer.lua"),
-          ("ArenaGate", "ArenaGate.lua"),
+          ("EggTimer", "EggTimer.lua"),  # audit perf serveur #12 : compte à rebours des œufs posés calculé par le client (pur)
+          ("ArenaGate", "ArenaGate.lua"),  # refonte v3 : géométrie pure de l'entrée de l'arène (couloir, couronnes ouvertes, panneau)
           ("DailyDex", "DailyDex.lua")]  # 2026-12-16 : défi des espèces du jour (règles pures, serveur autoritaire)
-#  # refonte v3 : géométrie pure de l'entrée de l'arène (couloir, couronnes ouvertes, panneau)  # audit perf serveur #12 : compte à rebours des œufs posés calculé par le client (pur)
 
 # Garde-fou : un module en double dans SHARED créait deux ModuleScript du même nom (WaitForChild prend le premier au hasard), et un module de
 # src/ReplicatedStorage absent de la liste manquerait dans la place. Les deux cas arrêtent la construction.
@@ -104,7 +103,7 @@ game_tree = [
         item("ModuleScript", "Protections", read("ServerScriptService/Protections.lua")),  # lot 22 : protections de base achetables (pièces + Robux)
         item("ModuleScript", "AntiTeleport", read("ServerScriptService/AntiTeleport.lua")),  # audit sécurité : règles pures du contrôle de déplacement
         item("ModuleScript", "Telemetry", read("ServerScriptService/Telemetry.lua")),  # lot 9 : mesures AnalyticsService
-        item("ModuleScript", "ReturnNotice", read("ServerScriptService/ReturnNotice.lua"))]),  # 2026-12-16 : notification de retour (logique pure, NON branchée, aucun envoi)  # lot 9 : mesures AnalyticsService
+        item("ModuleScript", "ReturnNotice", read("ServerScriptService/ReturnNotice.lua"))]),  # 2026-12-16 : notification de retour (logique pure, NON branchée, aucun envoi)
     item("StarterPlayer", "StarterPlayer", children=[
         item("StarterPlayerScripts", "StarterPlayerScripts", children=[
             item("LocalScript", "Client", read("StarterPlayerScripts/Client.client.lua")),
@@ -135,8 +134,8 @@ game_tree = [
             item("ModuleScript", "EvolveUi", read("StarterPlayerScripts/EvolveUi.lua")),  # lot 17 (idée 2) : écran Évoluer
             item("ModuleScript", "TradeUi", read("StarterPlayerScripts/TradeUi.lua")),  # lot 21 : interface des échanges
             item("ModuleScript", "ActivitiesUi", read("StarterPlayerScripts/ActivitiesUi.lua")),  # lot 23 : panneau Activités, barre du boss
-            item("ModuleScript", "CalendarUi", read("StarterPlayerScripts/CalendarUi.lua")),
-            item("ModuleScript", "CalendarOpenFx", read("StarterPlayerScripts/CalendarOpenFx.lua")),  # 2026-12-16 : ouverture d'œuf au jour du calendrier récupéré  # retour Studio : écran visuel du calendrier (Bonus > Calendrier)
+            item("ModuleScript", "CalendarUi", read("StarterPlayerScripts/CalendarUi.lua")),  # retour Studio : écran visuel du calendrier (Bonus > Calendrier)
+            item("ModuleScript", "CalendarOpenFx", read("StarterPlayerScripts/CalendarOpenFx.lua")),  # 2026-12-16 : ouverture d'œuf au jour du calendrier récupéré
             item("ModuleScript", "CoinIcon", read("StarterPlayerScripts/CoinIcon.lua"))])]),
 ]
 

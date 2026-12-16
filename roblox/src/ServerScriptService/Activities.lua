@@ -680,7 +680,6 @@ function Activities.start(ctx)
 		local a = act(s)
 		local uid = s.player.UserId
 		local inc = ctx.income(s)
-		local dexTop = Config.dexTopTier(s.data.dex)
 		local mapS = { day = a.mp, cap = D.MAP.perDay, r = D.MAP.zoneR, nextAt = (a.mapAt or 0) > 0 and (a.mapAt + D.MAP.cooldown) or nil }
 		if a.map then
 			local m = a.map

@@ -23,7 +23,7 @@ return function(env)
 		end
 	end
 	check("Aucun niveau de maison ne porte alarme, chien de garde ni bonus de bouclier", not T.bad)
-	check("Config.INTRUDER ne contient plus ni chien (dogMul) ni alarme intégrée", Config.INTRUDER.dogMul == nil and Config.INTRUDER.alarmCooldown == nil and Config.INTRUDER.dogSeconds == nil)
+	check("Config.INTRUDER (ancien chien dogMul, alarme intégrée) n'existe plus", Config.INTRUDER == nil)
 	T.main = T.src("ServerScriptService/Main.server.lua")
 	check("Main ne lit plus lv.alarm / lv.guardDog / shieldBonus", not T.main:find("lv.alarm", 1, true) and not T.main:find("lv.guardDog", 1, true) and not T.main:find("shieldBonus", 1, true))
 
