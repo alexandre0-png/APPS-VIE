@@ -389,8 +389,19 @@ return function(env)
 	check("Œuf Secret : 8 espèces (5 + Sphinx, Wendigo, Fenrir), chacune ~1/8 sur 80 000 tirages", T.ok and (T.byP[87] or 0) > 0 and (T.byP[89] or 0) > 0)
 	T.pool9 = full.speciesPool(9, nil)
 	T.pool10 = full.speciesPool(10, nil)
-	check("Exclusif : toujours 3 espèces d'événement (aucune nouvelle, hors fenêtre : aucune tirable) ; Divin : 6 espèces dont Dragon squelette et Faucheur",
-		#T.pool9 == 0 and #full.speciesPool(9, { halloween = true }) == 1 and #T.pool10 == 6 and T.pool10[5] == 90 and T.pool10[6] == 91)
+	-- 2026-12-16 : Séraphin-lion (75, printemps) et Dragon céleste (76, été) sont exclusifs à leur événement
+	T.pool10s = full.speciesPool(10, { spring = true })
+	T.has = function(t, v)
+		for _, x in ipairs(t) do
+			if x == v then
+				return true
+			end
+		end
+		return false
+	end
+	check("Exclusif : toujours 3 espèces d'événement (aucune nouvelle, hors fenêtre : aucune tirable) ; Divin : 4 espèces hors événement dont Dragon squelette et Faucheur, +Séraphin-lion au printemps",
+		#T.pool9 == 0 and #full.speciesPool(9, { halloween = true }) == 1 and #T.pool10 == 4 and T.pool10[3] == 90 and T.pool10[4] == 91
+			and #T.pool10s == 5 and T.has(T.pool10s, 75) and not T.has(T.pool10, 76))
 	check("Raretés par effectif : Légendaire 11, Mythique 12, Ultra Rare 11", #full.speciesPool(5) == 11 and #full.speciesPool(6) == 12 and #full.speciesPool(7) == 11)
 	-- consommateurs : combat, revente, vitrine, compteur
 	local Battle = loadMod("roblox/src/ReplicatedStorage/Battle.lua", "Battle", {

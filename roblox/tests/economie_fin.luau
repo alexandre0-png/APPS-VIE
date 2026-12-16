@@ -45,10 +45,10 @@ return function(env)
 			excl = excl + 1
 		end
 	end
-	check("Grand Index : " .. total .. " espèces, aucune espèce d'événement ni de rareté jamais vendue en pièces (Exclusif) : non pay-to-win, pas de FOMO", total == 88 and ev == 0 and excl == 0)
+	check("Grand Index : " .. total .. " espèces, aucune espèce d'événement ni de rareté jamais vendue en pièces (Exclusif) : non pay-to-win, pas de FOMO (86 depuis que les Divins #75 / #76 sont exclusifs à leur événement)", total == 86 and ev == 0 and excl == 0 and not Config.indexSpecies(75) and not Config.indexSpecies(76))
 	local a = Config.achievement("index")
 	local g = Config.indexGoals()
-	check("Succès « Grand Index » : stat index, 4 paliers 34 / 54 / 70 / 88 (dernier = total), croissants, récompense par Config.achReward", a ~= nil and a.stat == "index" and #a.goals == 4 and a.goals[1] == 34 and a.goals[2] == 54 and a.goals[3] == 70 and a.goals[4] == total and g[4] == total and #Config.ACH_REWARD.coins == 4)
+	check("Succès « Grand Index » : stat index, 4 paliers 33 / 53 / 68 / 86 (dernier = total), croissants, récompense par Config.achReward", a ~= nil and a.stat == "index" and #a.goals == 4 and a.goals[1] == 33 and a.goals[2] == 53 and a.goals[3] == 68 and a.goals[4] == total and g[4] == total and #Config.ACH_REWARD.coins == 4)
 	local dex = {}
 	for i, p in ipairs(Config.PETS) do
 		dex[tostring(i)] = { n = 1, b = 1 }

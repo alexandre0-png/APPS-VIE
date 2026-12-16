@@ -138,6 +138,8 @@ L15.SeasonData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("
 -- Retour Studio (« calendrier pas visuel ») : modèle pur de l'écran (CalendarView) et son rendu (CalendarUi). Rangés dans L15 (limite de 200 variables locales).
 L15.CalendarView = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CalendarView"))
 L15.CalendarUi = require(script.Parent:WaitForChild("CalendarUi"))
+L15.DailyDex = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DailyDex")) -- 2026-12-16 : défi des espèces du jour (modèle d'affichage pur, état décidé par le serveur)
+L15.CalendarOpenFx = require(script.Parent:WaitForChild("CalendarOpenFx")) -- 2026-12-16 : ouverture d'œuf quand un jour du calendrier est récupéré (client seulement)
 local fmt = Config.fmt
 
 local COL = L10.UiStyle.palette(Color3) -- graphismes 6 : palette commune (ReplicatedStorage/UiStyle, contraste texte / fond >= 4,5:1 vérifié par test)
@@ -1859,6 +1861,18 @@ function render()
 				end)
 			end
 		end
+		-- 2026-12-16 : défi des espèces du jour (Grand Index) sous les 3 missions : même carte que dans le calendrier ; récompense versée d'office par le serveur
+		local dv = L15.DailyDex.view(Config, state.dd, math.floor(workspace:GetServerTimeNow() / 86400), state.dex, function(i)
+			return L10.IconKeys.species(Config.BESTIARY, i)
+		end)
+		if dv then
+			L15.CalendarUi.dailyCard({
+				parent = scroll, make = make, corner = corner, text = text, COL = COL, FONT = FONT, iconUrl = L10.iconUrl,
+				tierColor = function(t)
+					return (Config.TIERS[t] or Config.TIERS[1]).color
+				end,
+			}, dv)
+		end
 	elseif panel.name == "top" then
 		if not topData then
 			addNote("Chargement du classement…")
@@ -1927,6 +1941,7 @@ function render()
 			end
 			local model = L15.CalendarView.model(Config, cal, { Agenda = L15.Agenda, Rewards = L15.Rewards, Calendar = Calendar, now = now, week = panel.week, sel = panel.sel, dex = state.dex, income = player:GetAttribute("Income") or 0, fmt = fmt, modelKey = modelKey })
 			local events = L15.CalendarView.events(Config, { Rewards = L15.Rewards, SeasonData = L15.SeasonData, Agenda = L15.Agenda, now = now, dex = state.dex, modelKey = modelKey })
+			local daily = L15.DailyDex.view(Config, state.dd, math.floor(now / 86400), state.dex, modelKey) -- 2026-12-16 : défi des espèces du jour (nil sinon)
 			local drawn = model and L15.CalendarUi.render({
 				parent = scroll, make = make, corner = corner, text = text, pressFx = pressFx, COL = COL, FONT = FONT, iconUrl = L10.iconUrl,
 				tierColor = function(t)
@@ -1950,7 +1965,7 @@ function render()
 					panel.week, panel.sel = w, nil
 					render()
 				end,
-			}, model, events) or nil
+			}, model, events, daily) or nil
 			L15.calCountdown = drawn and drawn.countdown or nil
 			-- rattrapage d'un jour manqué (jour choisi) : grâce, 3 missions, jeton payant (jamais pour un tirage)
 			local sel = model and model.detail and model.detail.d or cal.idx or 1
@@ -3081,7 +3096,17 @@ task.spawn(function()
 	end
 end)
 RState.OnClientEvent:Connect(function(snap)
+	local prevCal = state and state.cal or nil
 	state = snap
+	local claimedDay = L15.CalendarOpenFx.dayClaimed(prevCal, snap.cal) -- 2026-12-16 : jour du calendrier confirmé par le serveur -> ouverture d'œuf
+	if claimedDay then
+		L15.CalendarOpenFx.play({
+			parent = gui, make = make, corner = corner, text = text, tween = TweenService, COL = COL,
+			tierColor = function(t)
+				return (Config.TIERS[t] or Config.TIERS[1]).color
+			end,
+		}, L15.CalendarOpenFx.caption(Config, claimedDay))
+	end
 	if henUi then
 		pcall(henUi.onState, snap)
 	end
