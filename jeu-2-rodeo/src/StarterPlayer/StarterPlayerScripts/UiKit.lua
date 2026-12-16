@@ -235,9 +235,9 @@ function UiKit.setButtonKind(b, kind, enabled)
 	local colors = Theme.buttonColors(kind, enabled)
 	b.BackgroundColor3 = UiKit.rgb(colors.Face)
 	b.AutoButtonColor = enabled ~= false
-	-- retours v103 (U2) : l'aspect « desactive » ne coupe jamais le clic. Dans Roblox, un GuiButton Active=false ne
-	-- declenche plus Activated : le bouton RECLAMER du calendrier (cree desactive) restait muet pour toujours.
-	b.Active = true
+	-- retour v103 : Active suit l'etat (un bouton desactive ne declenche pas Activated). Le bouton RECLAMER du calendrier
+	-- reste cliquable parce que CalendarUI remet explicitement Active = true apres setButtonKind (explications au clic).
+	b.Active = enabled ~= false
 	local lip = b:FindFirstChild("Lip")
 	if lip then
 		lip.BackgroundColor3 = UiKit.rgb(colors.Edge)

@@ -144,11 +144,11 @@ do
 		"U2 cause : RECLAMER n'est plus cree desactive (Active=false = Activated muet dans Roblox)",
 		src:find('bigButton(root, "ClaimButton", "CHARGEMENT…", "Play", false', 1, true) == nil
 	)
-	local kit = fs.readFile("src/StarterPlayer/StarterPlayerScripts/UiKit.lua")
-	local body = kit:match("function UiKit.setButtonKind.-\nend")
+	-- fusion v103 : UiKit.setButtonKind suit l'etat (Active = enabled, IMPL-BOUTONS) ; RECLAMER reste cliquable parce que
+	-- CalendarUI remet Active = true apres chaque setButtonKind (un jour non reclamable donne une explication au clic).
 	check(
-		"U2 : setButtonKind ne coupe jamais le clic (Active = true)",
-		body ~= nil and body:find("b.Active = true", 1, true) ~= nil
+		"U2 : CalendarUI remet Active = true apres setButtonKind (toujours cliquable)",
+		src:find("self.claim.Active = true", 1, true) ~= nil
 	)
 	-- tout message de refus : non vide
 	for _, r in ipairs({

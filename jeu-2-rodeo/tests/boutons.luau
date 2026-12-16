@@ -562,10 +562,21 @@ if CalendarUI then
 	check("calendrier : bouton en attente « … »", cal.claim.Text == "…")
 	advance(CalendarUI.PENDING_TIMEOUT + 0.2)
 	cal.claim.Activated:Fire()
-	check("calendrier : sans reponse, le bouton est rendu apres le delai (etat occupe libere)", #sent == n0 + 2)
+	-- fusion v103 : le chien de garde (REPLY_TIMEOUT) peut envoyer une demande de vue ; on ne compte que les reclamations
+	local function claims()
+		local n = 0
+		for _, r in ipairs(sent) do
+			if r.action == "returnClaim" then
+				n += 1
+			end
+		end
+		return n
+	end
+	local c0 = claims() - 1 -- reclamations avant la premiere de ce bloc
+	check("calendrier : sans reponse, le bouton est rendu apres le delai (etat occupe libere)", claims() == c0 + 2)
 	cal:OnResult({ Action = "returnClaim", Ok = false, Reason = "credits_paused" })
 	cal.claim.Activated:Fire()
-	check("calendrier : apres une erreur du serveur, nouvelle tentative possible", #sent == n0 + 3)
+	check("calendrier : apres une erreur du serveur, nouvelle tentative possible", claims() == c0 + 3)
 	-- defilement : un toucher de case ne ramene plus la grille sur aujourd'hui
 	cal.grid.CanvasPosition = roblox.Vector2.new(0, 37)
 	cal:Render()

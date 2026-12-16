@@ -189,9 +189,11 @@ function CalendarUI:OnResult(res)
 end
 
 function CalendarUI:Claim(day)
-	if self.pending then
-		return false -- une demande en cours : un double clic n'envoie rien de plus
+	-- demande en cours : bloquee au plus PENDING_TIMEOUT s (sans reponse du serveur, le bouton est rendu)
+	if self.pending and os.clock() - (self.pendingAt or 0) < CalendarUI.PENDING_TIMEOUT then
+		return false -- un double clic n'envoie rien de plus
 	end
+	self.pending = nil
 	local v = self.view
 	day = day or (v and RC.defaultDay(v))
 	local why = RC.clickText(v, day)
