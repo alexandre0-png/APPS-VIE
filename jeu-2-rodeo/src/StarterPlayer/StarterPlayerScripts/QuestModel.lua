@@ -137,6 +137,8 @@ QuestModel.KIND_NAME = {
 	RunSurvival = "Survie",
 	CleanRuns = "Courses sans seconde chance",
 	HabitatsAtLevel = "Habitats",
+	HabitatUpgrades = "Améliorations d'habitats",
+	HabitatLevel = "Habitat",
 	IslandSpecies = "Espèces de l'île",
 	Captures = "Captures",
 	Species = "Espèces",
@@ -165,6 +167,11 @@ end
 
 function QuestModel.formatObjective(o: any): string
 	local name = QuestModel.kindName(o.Kind)
+	if o.Kind == "HabitatLevel" then
+		-- « Habitat Éléphant niveau 3 : 1/3 » (Have = niveau actuel de l'habitat, 0 tant que l'espece n'est pas capturee)
+		local species = tostring(o.SpeciesName or o.Species or "?")
+		return string.format("%s %s niveau %s : %s", name, species, thousands(o.Target or 0), QuestModel.progText(o))
+	end
 	if o.Min and o.Min > 0 and o.Kind ~= "CleanRuns" then
 		if o.Kind == "HabitatsAtLevel" then
 			name = string.format("%s niveau %d", name, o.Min)

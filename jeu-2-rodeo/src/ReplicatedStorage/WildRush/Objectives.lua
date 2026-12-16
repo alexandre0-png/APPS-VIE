@@ -13,7 +13,11 @@ Objectives.CUMULATIVE = {
 	CoinsEarned = true, -- pieces gagnees depuis le debut (jamais diminuees par les depenses)
 	BossDefeated = true, -- 0 ou 1
 	HabitatsAtLevel = true, -- habitats de l'ile au niveau >= Min (etat : HabitatLevels = niveaux des habitats de l'ile)
+	-- Ameliorations d'habitats (IMPL-HABITATS-NIVEAUX, d'apres le wiki : « ameliorer les habitats de l'ile N fois ») :
+	HabitatUpgrades = true, -- somme des ameliorations des habitats de l'ile : somme (niveau - 1) ; Target = N
+	HabitatLevel = true, -- habitat d'UNE espece (Species) au niveau >= Target ; Have = son niveau (0 tant qu'il n'existe pas)
 }
+Objectives.MAX_HABITAT_LEVEL = 9 -- = Habitats.MAX_LEVEL (verifie par test ; Objectives reste sans dependance)
 -- Par exploration : Min = seuil dans UNE exploration, Target = nombre d'explorations requises.
 Objectives.PER_RUN = {
 	RunDistinctAnimals = "DistinctAnimals", -- animaux differents montes dans une meme exploration
@@ -101,6 +105,19 @@ function Objectives.progress(objective, state)
 					have += 1
 				end
 			end
+		elseif objective.Kind == "HabitatUpgrades" then
+			-- niveaux bornes 1..9 (une valeur invalide ne compte pas) : une amelioration = un niveau au-dessus du premier
+			for _, level in ipairs(state.HabitatLevels or {}) do
+				if type(level) == "number" and level == level then
+					have += math.clamp(math.floor(level), 1, Objectives.MAX_HABITAT_LEVEL) - 1
+				end
+			end
+		elseif objective.Kind == "HabitatLevel" then
+			local bySpecies = type(state.HabitatBySpecies) == "table" and state.HabitatBySpecies or {}
+			local level = type(objective.Species) == "string" and bySpecies[objective.Species] or nil
+			if type(level) == "number" and level == level then
+				have = math.clamp(math.floor(level), 0, Objectives.MAX_HABITAT_LEVEL)
+			end
 		else
 			have = state[objective.Kind] or 0
 		end
@@ -123,6 +140,7 @@ function Objectives.levelStatus(level, state)
 			Done = done,
 			Stars = Objectives.stars(have, target),
 			Min = objective.Min, -- seuil par exploration (m, secondes, animaux, changements) ou niveau d'habitat, pour l'affichage
+			Species = objective.Species, -- HabitatLevel : espece de l'habitat demande (nom affiche ajoute par le serveur)
 		})
 		if not done then
 			allDone = false
@@ -172,6 +190,18 @@ function Objectives.validateIsland(island): { string }
 			end
 			if o.Kind == "HabitatsAtLevel" and (type(o.Min) ~= "number" or o.Min < 1) then
 				table.insert(errors, string.format("niveau %d : niveau d'habitat manquant", i))
+			end
+			if
+				o.Kind == "HabitatLevel"
+				and (
+					type(o.Species) ~= "string"
+					or #o.Species == 0
+					or type(o.Target) ~= "number"
+					or o.Target < 2
+					or o.Target > Objectives.MAX_HABITAT_LEVEL
+				)
+			then
+				table.insert(errors, string.format("niveau %d : habitat d'espece invalide", i))
 			end
 			if Objectives.PER_RUN[o.Kind] and o.Kind ~= "CleanRuns" and (type(o.Min) ~= "number" or o.Min < 0) then
 				table.insert(errors, string.format("niveau %d : seuil Min manquant pour %s", i, tostring(o.Kind)))

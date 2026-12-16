@@ -579,6 +579,7 @@ local function startTantrum(run)
 	run.Anger = 0
 	run.AngerWarned = nil
 	run.Tantrums = (run.Tantrums or 0) + 1
+	perkAction(run, "Buck") -- habitat niveau 7 « pieces en faisant des ruades » (herbivores) : la secousse de colere
 	-- effet propre a l'espece (refonte B, AngerProfiles) : ruade, projection vers l'avant, sprint, oscillation, repas
 	run.AngerFx = AngerProfiles.start(run.Animal, animalOf(run, run.Animal))
 	if run.AngerFx.Effect == "throw" then
@@ -2126,7 +2127,8 @@ end
 -- ANIMAUX SAUVAGES (regle A, cause b) : percuter un animal sans le chevaucher tue. Un animal capture, le vol (l'atterrissage
 -- decide), la charge de la monture (l'animal est ecarte), le tutoriel et l'instant de l'atterrissage ne tuent pas.
 -- Retourne l'animal mortel ou nil.
-local function stepAnimalContacts(run, mountDef)
+local function stepAnimalContacts(run, mountDef, hitCfg)
+	hitCfg = hitCfg or GameConfig -- frolement pardonne (SafeCollision) : marge laterale bornee, PerkRuntime.hitCfg
 	local charging = run.ChargeT ~= nil and run.ChargeT > 0
 	local landing = os.clock() - (run.LastLand or -math.huge) < GameConfig.SwitchTime
 	for _, seg in ipairs(run.Track:LiveSegments()) do
@@ -2134,7 +2136,7 @@ local function stepAnimalContacts(run, mountDef)
 			if
 				not spec.Taken
 				and math.abs(spec.Z - run.Z) < 12
-				and Rules.animalHit(run.X, run.Z, mountDef, spec, Animals[spec.Name], GameConfig)
+				and Rules.animalHit(run.X, run.Z, mountDef, spec, Animals[spec.Name], hitCfg)
 			then
 				local verdict = Rules.animalContact({
 					Taken = spec.Taken,
@@ -2331,13 +2333,20 @@ local function stepRun(run, dt)
 	updateBossVisuals(run)
 	local y = run.Flight and run.Flight.Height or jumpY(run)
 	local crashed = false
+	-- Autruche niveau 5 (SafeCollision) : a pleine vitesse, marge d'effleurement laterale elargie et bornee pour les chocs
+	-- mortels (obstacles, animaux) ; un choc franc tue toujours. Calcule ici, cote serveur, depuis le zoo serveur.
+	local hitCfg = flying and GameConfig
+		or PerkRuntime.hitCfg(
+			GameConfig,
+			PerkRuntime.grazeWidth(run.Perks[run.Animal], run.Speed, Rules.speed(animal.Speed, math.huge, GameConfig))
+		)
 
 	for _, seg in ipairs(run.Track:LiveSegments()) do
 		for _, o in ipairs(seg.Obstacles) do
 			if
 				not o.Destroyed
 				and math.abs(o.Z - run.Z) < 12
-				and Rules.obstacleHit(run.X, run.Z, y, o, GameConfig, animal)
+				and Rules.obstacleHit(run.X, run.Z, y, o, hitCfg, animal)
 			then
 				local roll = Variants.roll(run.Runs * 1000 + math.floor(o.X), math.floor(o.Z), 5)
 				if run.Protect then
@@ -2405,7 +2414,7 @@ local function stepRun(run, dt)
 
 	local killer = nil
 	if not crashed and not run.Flight then
-		killer = stepAnimalContacts(run, animal)
+		killer = stepAnimalContacts(run, animal, hitCfg)
 	end
 	if killer then
 		run.KillZ = killer.Z

@@ -1,6 +1,9 @@
 -- HabitatPerks : avantages des 9 NIVEAUX d'un habitat (logique PURE, aucun service Roblox, aucun effet en course ici).
--- Le jeu de reference suit des niveaux fixes pour toutes les especes (4, 8, 9) et des niveaux a theme commun
--- (1 frequence, 2 temps avant colere, 3 pouvoir, 5 pouvoir ameliore, 6 colere/bonus, 7 pieces d'action).
+-- Structure reprise du jeu de reference (regles seulement, textes ecrits avec nos mots) : niveaux fixes pour toutes les
+-- especes (4 billets, 7 pieces d'action, 8 rares x2, 9 variante rare) et niveaux a theme commun (1 frequence, 2 temps
+-- avant colere, 3 pouvoir, 5 pouvoir ameliore, 6 avantage de FAMILLE d'especes : IMPL-HABITATS-NIVEAUX).
+-- Chaque effet affiche est branche en course (PerkRuntime + WildRushServer) ; un effet sans support en course n'est
+-- jamais affiche (WaterSpeedBonus, LowerPerches, SmashElephants retires : voir les commentaires des niveaux concernes).
 -- Ce module ne fait que DECRIRE ces avantages (texte francais + table d'effets typee) : le serveur (course) et l'interface
 -- s'y branchent plus tard. Aucune valeur n'est lue du client ; toutes sont bornees (voir HabitatPerks.LIMITS).
 --
@@ -44,7 +47,7 @@ Perks.LIMITS = {
 	LassoRangeMult = 1.5,
 	JumpDistanceMult = 1.5,
 	ChargeDurationMult = 2,
-	WaterSpeedBonus = 0.5,
+	WaterSpeedBonus = 0.5, -- retire des textes (aucune eau en course) : toujours 0, borne gardee pour la compatibilite
 	PowerDuration = 8, -- secondes
 	ExtraRareVariants = 1,
 }
@@ -240,33 +243,48 @@ end
 
 -- TEXTES GENERIQUES ------------------------------------------------------------------------------------------------
 
+-- Textes ecrits avec nos mots (IMPL-HABITATS-NIVEAUX : conformite, aucun texte du jeu de reference recopie).
 local T = {}
 function T.spawn(f, n)
-	return string.format("%dx plus %s dans la cavalcade", n, f.De)
+	return string.format("Les %s apparaissent %dx plus souvent en course", f.Plural, n)
 end
 function T.anger(f, n)
-	return string.format("Chevauche %s %s de plus avant qu'%s ne s'énerve", f.Un, seconds(n), f.Il)
+	return string.format("Tu tiens %s de plus sur %s avant sa colère", seconds(n), f.Un)
 end
 function T.crates(f, n)
-	return string.format("Lorsque tu chevauches %s, les caisses valent %dx plus", f.Un, n)
+	return string.format("En selle sur %s, chaque caisse rapporte %dx plus", f.Un, n)
 end
 function T.tickets(f)
-	return string.format("Obtiens 50 %% de billets en plus des %s", f.Plural)
+	return string.format("Les %s rapportent 50 %% de billets en plus au zoo", f.Plural)
 end
 function T.coinsAction(_, phrase)
-	return "Obtiens des pièces bonus " .. phrase
+	return "Gagne des pièces bonus " .. phrase
 end
 function T.rareMult(f)
-	return string.format("2x plus %s rares dans la cavalcade", f.De)
+	return string.format("Les %s rares apparaissent 2x plus souvent", f.Plural)
 end
 function T.extraRare(f)
-	return string.format("Ajoute %s rare à la cavalcade", f.Nouveau)
+	return string.format("Fait apparaître %s rare en course", f.Nouveau)
 end
 function T.extraCoins(f, n)
-	return string.format("Obtiens %d pièces bonus à chaque fois que tu chevauches %s", n, f.Un)
+	return string.format("Gagne %d pièces bonus chaque fois que tu montes %s", n, f.Un)
 end
 
--- Actions des pieces bonus (niveau 7) : identifiant -> fin de phrase.
+-- Actions des pieces bonus (niveau 7) : identifiant -> fin de phrase. Seules les actions de Perks.WIRED_ACTIONS sont
+-- declenchees par le serveur (WildRushServer : perkAction / repas du Lion) ; les autres restent decrites pour compatibilite
+-- mais aucune espece ne les recoit (IMPL-HABITATS-NIVEAUX : un niveau 7 promis doit payer en course).
+Perks.WIRED_ACTIONS = {
+	Buck = true, -- secousse de colere (startTantrum)
+	Strafe = true, -- changement de couloir
+	TopSpeed = true, -- vitesse max de l'espece
+	Smash = true, -- obstacle brise (casse, charge)
+	Punch = true, -- idem (gorille)
+	Jump = true, -- obstacle franchi en sautant
+	Sprint = true, -- atterrissage sur l'espece (bond)
+	Pounce = true, -- idem
+	Hop = true, -- saut depuis le dos de l'espece (JumpRemote)
+	Eat = true, -- repas du Lion
+}
 Perks.Actions = {
 	Buck = "en faisant des ruades",
 	Dive = "en descendant en piqué",
@@ -283,7 +301,7 @@ Perks.Actions = {
 	Stomp = "en piétinant",
 	Magic = "en déployant sa magie",
 	Skitter = "en détalant",
-	Hop = "en faisant des bonds",
+	Hop = "en sautant depuis son dos",
 	Slither = "en rampant à toute vitesse",
 }
 local ACTION_BY_CAPACITY = {
@@ -293,22 +311,24 @@ local ACTION_BY_CAPACITY = {
 	BreakWood = "Smash",
 	BreakObstacle = "Smash",
 	ChargeBreak = "Smash",
-	StartBoost = "Start",
+	StartBoost = "TopSpeed", -- « demarrer en trombe » n'est pas un evenement serveur : vitesse max a la place
 	LeapSprint = "Sprint",
-	WaterCrossing = "Water",
+	WaterCrossing = "Strafe", -- aucune riviere en course : changement de couloir a la place
 }
 local ACTION_BY_GROUP = {
 	Herbivore = "Buck",
 	BigCat = "Pounce",
 	Predator = "Pounce",
-	Flying = "Dive",
-	Aquatic = "Water",
-	Reptile = "Slither",
+	-- IMPL-HABITATS-NIVEAUX : piqué, nage, reptation, pietinement, magie et course d'insecte n'existent pas en course ;
+	-- chaque famille recoit une action declenchee par le serveur (Perks.WIRED_ACTIONS)
+	Flying = "Hop",
+	Aquatic = "Strafe",
+	Reptile = "Strafe",
 	Primate = "Punch",
 	Marsupial = "Hop",
-	Dinosaur = "Stomp",
-	Fantasy = "Magic",
-	Insect = "Skitter",
+	Dinosaur = "Smash",
+	Fantasy = "Hop",
+	Insect = "Strafe",
 }
 -- Pieces bonus par action selon la classe d'habitat (borne par LIMITS.CoinBonusValue).
 local COIN_BY_CLASS = { Common = 1, Uncommon = 2, Rare = 3, Epic = 5, Legendary = 8 }
@@ -350,7 +370,9 @@ local function powerEntry(id, sp, level)
 	local cat = Catalog.get(id)
 	local tier = level == 3 and 1 or 2
 	local slot = level == 3 and "Power" or "PowerUp"
-	if not cat then
+	-- Traversee de l'eau (WaterCrossing) : il n'y a aucune eau en course (Capacity : « pas d'effet tant qu'il n'y a pas
+	-- d'eau »), un bonus de vitesse dans l'eau serait une promesse vide : ces especes prennent le repli des caisses.
+	if not cat or cat.CapacityId == "WaterCrossing" then
 		-- Repli generique : caisses x N en chevauchant l'espece (borne par LIMITS.CrateMult).
 		local n = math.min(CRATES_BY_CLASS[sp.Class][tier], Perks.LIMITS.CrateMult)
 		return {
@@ -365,9 +387,7 @@ local function powerEntry(id, sp, level)
 	if d then
 		effects.PowerDuration = d
 	end
-	if extra then
-		effects.WaterSpeedBonus = extra
-	end
+	local _ = extra -- WaterCrossing traite plus haut (repli des caisses)
 	local text
 	local pct = math.floor(v * 100 + 0.5)
 	if cap == "CoinBonus" then
@@ -394,12 +414,8 @@ local function powerEntry(id, sp, level)
 		else
 			text = string.format("Chevauche %s : le sprint après un bond dure %s s", f.Un, num(d))
 		end
-	else -- WaterCrossing
-		text = string.format(
-			"Lorsque tu chevauches %s, tu gardes plus de vitesse dans l'eau (+%d %%)",
-			f.Un,
-			math.floor(extra * 100 + 0.5)
-		)
+	else
+		text = string.format("Le pouvoir %s se renforce", f.De)
 	end
 	return { Slot = slot, Text = text, Effects = effects }
 end
@@ -424,6 +440,56 @@ local function firstRareVariant(id)
 end
 Perks.firstRareVariant = firstRareVariant
 
+-- NIVEAU 6 : avantage propre a la FAMILLE (ZooData.Groups), uniquement des effets deja branches en course : aimant en
+-- l'air (AirMagnet), lasso pour attraper l'espece (LassoRangeMult), lasso agrandi en l'air (LassoAirOnly), saut plus long
+-- (JumpDistanceMult), casse des obstacles cassables (SmashObstacles). La frequence d'apparition est l'avantage du niveau 1.
+Perks.FAMILY_LEVEL6 = {
+	Herbivore = "Magnet",
+	Aquatic = "Magnet",
+	Fantasy = "Magnet",
+	BigCat = "Lasso",
+	Predator = "Lasso",
+	Primate = "AirLasso",
+	Flying = "Jump",
+	Marsupial = "Jump",
+	Insect = "Jump",
+	Reptile = "Smash",
+	Dinosaur = "Smash",
+}
+local function familyEntry(f, sp)
+	local kind = Perks.FAMILY_LEVEL6[sp.Group] or "Jump"
+	if kind == "Magnet" then
+		return {
+			Slot = "Magnet",
+			Text = string.format("En plein saut, les %s sauvages glissent vers ton lasso", f.Plural),
+			Effects = { AirMagnet = true },
+		}
+	elseif kind == "Lasso" then
+		return {
+			Slot = "Bonus",
+			Text = string.format("Ton lasso attrape les %s de plus loin (×1,25)", f.Plural),
+			Effects = { LassoRangeMult = 1.25 },
+		}
+	elseif kind == "AirLasso" then
+		return {
+			Slot = "Bonus",
+			Text = string.format("Après un saut depuis %s, ton lasso s'élargit (×1,5)", f.Un),
+			Effects = { LassoRangeMult = 1.5, LassoAirOnly = true },
+		}
+	elseif kind == "Smash" then
+		return {
+			Slot = "Smash",
+			Text = string.format("En selle sur %s, tu brises les obstacles fragiles", f.Un),
+			Effects = { SmashObstacles = true },
+		}
+	end
+	return {
+		Slot = "Bonus",
+		Text = string.format("Tes sauts depuis %s portent plus loin (×1,25)", f.Un),
+		Effects = { JumpDistanceMult = 1.25 },
+	}
+end
+
 local function genericEntry(id, sp, level)
 	local f = Perks.nameForms(id)
 	local common = ZooData.ClassIndex[sp.Class] <= 2 -- Common / Uncommon
@@ -438,22 +504,7 @@ local function genericEntry(id, sp, level)
 	elseif level == 4 then
 		return { Slot = "Tickets", Text = T.tickets(f), Effects = { TicketMult = 1.5 } }
 	elseif level == 6 then
-		local class = sp.Class
-		if class == "Rare" then
-			return {
-				Slot = "Bonus",
-				Text = "Un lasso plus grand pour attraper les " .. f.Plural,
-				Effects = { LassoRangeMult = 1.25 },
-			}
-		elseif class == "Epic" then
-			return {
-				Slot = "Bonus",
-				Text = string.format("Saute plus loin lorsque tu chevauches %s", f.Un),
-				Effects = { JumpDistanceMult = 1.25 },
-			}
-		end
-		local n = class == "Legendary" and 2 or 1
-		return { Slot = "Anger", Text = T.anger(f, n), Effects = { AngerBonusSeconds = n } }
+		return familyEntry(f, sp)
 	elseif level == 7 then
 		local action = actionOf(id, sp)
 		return {
@@ -477,14 +528,18 @@ local function genericEntry(id, sp, level)
 	return { Slot = "Coins", Text = T.extraCoins(f, coins), Effects = { CoinBonusPerRide = coins } }
 end
 
--- EXCEPTIONS : les 6 especes des captures du jeu de reference (textes reproduits tels quels) ---------------------------------
--- Les niveaux 4, 8 et 9 restent ceux du generique (fixes pour toutes les especes). Chaque fonction recoit les accords.
--- Niveau 9 de Vautour et Autruche : le texte de la capture (« Ajoute un nouveau X rare ») est conserve, mais ces deux
--- especes n'ont encore qu'une variante (aucune rare) : l'effet reste donc le repli en pieces (CoinBonusPerRide), et
--- ExtraRareVariants vaut 0 tant qu'une variante rare n'existe pas dans Variants.lua (alors genericEntry la prend seule).
+-- EXCEPTIONS : 6 especes au parcours propre (structure inspiree du jeu de reference ; TOUS les textes sont reformules avec
+-- nos mots, aucun texte d'origine n'est repris). Les niveaux 4, 8 et 9 restent ceux du generique (fixes pour toutes les
+-- especes). Chaque fonction recoit les accords.
+-- Niveau 9 de Vautour et Autruche : ces deux especes n'ont encore qu'une variante (aucune rare) : l'effet reste le repli en
+-- pieces (CoinBonusPerRide) avec le texte de la variante rare tant qu'une variante rare n'existe pas dans Variants.lua.
 local function keepExtraRareText(f, id, sp)
 	local e = genericEntry(id, sp, 9)
 	return { Slot = e.Slot, Text = T.extraRare(f), Effects = e.Effects }
+end
+
+local function family6(f, id)
+	return familyEntry(f, ZooData.SpeciesById[id])
 end
 
 local EXCEPTIONS = {
@@ -492,7 +547,7 @@ local EXCEPTIONS = {
 		[1] = function(f)
 			return {
 				Slot = "Magnet",
-				Text = "Pendant que tu es en l'air, les " .. f.Plural .. " se déplacent vers ton lasso",
+				Text = "En plein saut, les " .. f.Plural .. " sauvages glissent vers ton lasso",
 				Effects = { AirMagnet = true },
 			}
 		end,
@@ -502,14 +557,14 @@ local EXCEPTIONS = {
 		[3] = function()
 			return {
 				Slot = "Power",
-				Text = "Atterrir sur un buffle le fait charger droit devant, pulvérisant tout sur son passage",
+				Text = "Quand tu atterris sur un buffle, il fonce tout droit et balaie ce qui se trouve devant lui",
 				Effects = { PowerKind = "ChargeOnLand", PowerTier = 1, ChargeOnLand = true },
 			}
 		end,
 		[5] = function()
 			return {
 				Slot = "PowerUp",
-				Text = "Les charges réussies sur buffle durent 2x plus longtemps",
+				Text = "La charge du buffle dure deux fois plus longtemps",
 				Effects = { PowerKind = "ChargeOnLand", PowerTier = 2, ChargeDurationMult = 2 },
 			}
 		end,
@@ -529,10 +584,13 @@ local EXCEPTIONS = {
 			return { Slot = "Spawn", Text = T.spawn(f, 2), Effects = { SpawnMult = 2 } }
 		end,
 		[2] = function()
+			-- Le jeu de reference fait percher les vautours plus bas (plus faciles a attraper). Chez nous les vautours
+			-- VOLENT toujours (R3) et restent atterrissables (R7) : pas de perchoir. Meme intention, effet deja branche :
+			-- le lasso attrape les vautours de plus loin (PerkRuntime.targetRangeMults). LowerPerches est retire.
 			return {
-				Slot = "Perch",
-				Text = "Les vautours sauvages se percheront sur des rochers plus bas",
-				Effects = { LowerPerches = true },
+				Slot = "Bonus",
+				Text = "Ton lasso attrape les vautours en vol de plus loin (×1,2)",
+				Effects = { LassoRangeMult = 1.2 },
 			}
 		end,
 		[3] = function(f)
@@ -543,20 +601,22 @@ local EXCEPTIONS = {
 			}
 		end,
 		[5] = function()
+			-- DiveSteady : en course, un vol qui part d'un vautour plane plus longtemps (PerkRuntime.leapOpts, x1,15,
+			-- borne par LIMITS.JumpDistanceMult) ; aucune modification de la physique du vol (Flight).
 			return {
 				Slot = "PowerUp",
-				Text = "En piqué, les vautours volent de manière constante plus longtemps",
+				Text = "Quand tu t'élances d'un vautour, ton vol plané dure 15 % de plus",
 				Effects = { PowerKind = "DiveSteady", PowerTier = 2, DiveSteady = true },
 			}
 		end,
 		[6] = function(f)
-			return { Slot = "Anger", Text = T.anger(f, 1), Effects = { AngerBonusSeconds = 1 } }
+			return family6(f, "Vulture")
 		end,
 		[7] = function(f)
 			return {
 				Slot = "Coins",
-				Text = T.coinsAction(f, Perks.Actions.Dive),
-				Effects = { CoinBonusAction = "Dive", CoinBonusValue = COIN_BY_CLASS.Rare },
+				Text = T.coinsAction(f, Perks.Actions.Hop),
+				Effects = { CoinBonusAction = "Hop", CoinBonusValue = COIN_BY_CLASS.Rare },
 			}
 		end,
 		[9] = function(f, id, sp)
@@ -573,19 +633,23 @@ local EXCEPTIONS = {
 		[3] = function()
 			return {
 				Slot = "Power",
-				Text = "Permet aux éléphants de pulvériser les rochers",
+				Text = "Les éléphants réduisent les rochers en miettes",
 				Effects = { PowerKind = "SmashRocks", PowerTier = 1, SmashRocks = true },
 			}
 		end,
 		[5] = function()
+			-- Le jeu de reference laisse l'elephant ecraser les autres elephants : chez nous ce serait une immunite contre
+			-- la cause de mort (b) (percuter un animal). Remplace par la charge a l'atterrissage, deja branchee et bornee
+			-- (2 s, PerkRuntime.CHARGE_MAX_SECONDS) : elle ecarte animaux et obstacles comme celle du Buffle. SmashElephants
+			-- est retire.
 			return {
 				Slot = "PowerUp",
-				Text = "Permet aux éléphants de pulvériser d'autres éléphants",
-				Effects = { PowerKind = "SmashRocks", PowerTier = 2, SmashElephants = true },
+				Text = "Quand tu atterris sur un éléphant, il charge un court instant et écarte animaux et obstacles",
+				Effects = { PowerKind = "SmashRocks", PowerTier = 2, ChargeOnLand = true },
 			}
 		end,
 		[6] = function(f)
-			return { Slot = "Anger", Text = T.anger(f, 1), Effects = { AngerBonusSeconds = 1 } }
+			return family6(f, "Elephant")
 		end,
 		[7] = function(f)
 			return {
@@ -602,31 +666,27 @@ local EXCEPTIONS = {
 		[2] = function()
 			return {
 				Slot = "Smash",
-				Text = "Les coups de gorille détruisent les obstacles",
+				Text = "Un coup de poing du gorille brise les obstacles fragiles",
 				Effects = { SmashObstacles = true },
 			}
 		end,
 		[3] = function()
 			return {
 				Slot = "Power",
-				Text = "Grands coups",
+				Text = "Le gorille frappe encore plus fort",
 				Effects = { PowerKind = "BigPunch", PowerTier = 1, BigPunch = true },
 			}
 		end,
 		[5] = function(f)
 			return { Slot = "Anger", Text = T.anger(f, 2), Effects = { AngerBonusSeconds = 2 } }
 		end,
-		[6] = function()
-			return {
-				Slot = "Bonus",
-				Text = "Un grand lasso pour les sauts en l'air",
-				Effects = { LassoRangeMult = 1.5, LassoAirOnly = true },
-			}
+		[6] = function(f)
+			return family6(f, "Gorilla") -- Primates : lasso agrandi apres un saut (x1,5)
 		end,
 		[7] = function()
 			return {
 				Slot = "Coins",
-				Text = "Les coups de gorille font gagner des pièces",
+				Text = "Chaque coup du gorille rapporte des pièces",
 				Effects = { CoinBonusAction = "Punch", CoinBonusValue = COIN_BY_CLASS.Common },
 			}
 		end,
@@ -646,18 +706,18 @@ local EXCEPTIONS = {
 			}
 		end,
 		[5] = function()
-			-- La capture montre une CONTRAINTE (« à grande vitesse, les autruches t'éjecteront en cas de collision ») :
-			-- on la remplace par le bonus positif equivalent (aucune ejection).
+			-- SafeCollision : marge d'effleurement LATERALE elargie et bornee a pleine vitesse (PerkRuntime.grazeWidth,
+			-- au plus PerkRuntime.GRAZE.Width studs) ; un choc franc (frontal ou central) reste mortel : jamais une immunite.
 			return {
 				Slot = "PowerUp",
-				Text = "À grande vitesse, les autruches ne t'éjectent plus en cas de collision",
+				Text = "À pleine vitesse sur une autruche, un simple frôlement est pardonné (un choc franc reste mortel)",
 				Effects = { PowerKind = "SafeCollision", PowerTier = 2, SafeCollision = true },
 			}
 		end,
 		[6] = function()
 			return {
 				Slot = "Bonus",
-				Text = "Saute plus loin des autruches",
+				Text = "Tes sauts depuis une autruche portent plus loin (×1,3)",
 				Effects = { JumpDistanceMult = 1.3 },
 			}
 		end,
@@ -677,36 +737,35 @@ local EXCEPTIONS = {
 			return { Slot = "Spawn", Text = T.spawn(f, 3), Effects = { SpawnMult = 3 } }
 		end,
 		[2] = function()
-			-- La capture parle de lions « contents plus longtemps » apres avoir mange : temps de colere retire par animal mange.
+			-- temps de colere retire par animal mange
 			return {
 				Slot = "EatAnger",
-				Text = "S'ils mangent des animaux, les lions seront contents plus longtemps",
+				Text = "Chaque animal dévoré calme le lion plus longtemps",
 				Effects = { AngerOnEatSeconds = 2 },
 			}
 		end,
 		[3] = function()
 			return {
 				Slot = "Power",
-				Text = "Permet aux lions de manger d'autres lions",
+				Text = "Le lion peut dévorer les autres lions",
 				Effects = { PowerKind = "EatSameSpecies", PowerTier = 1, EatSameSpecies = true },
 			}
 		end,
 		[5] = function()
 			return {
 				Slot = "PowerUp",
-				Text = "Permet aux lions de manger n'importe quoi",
+				Text = "Le lion peut dévorer n'importe quel animal",
 				Effects = { PowerKind = "EatAnything", PowerTier = 2, EatAnything = true },
 			}
 		end,
 		[6] = function()
 			return {
 				Slot = "EatAnger",
-				Text = "S'ils mangent des animaux, les lions seront contents plus longtemps",
+				Text = "Les repas calment le lion encore plus longtemps",
 				Effects = { AngerOnEatSeconds = 2 },
 			}
 		end,
 		[7] = function(f)
-			-- Le gabarit de la capture contient une faute (« dans lions ») : non reproduite.
 			return {
 				Slot = "Coins",
 				Text = T.coinsAction(f, Perks.Actions.Eat),

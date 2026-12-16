@@ -49,9 +49,10 @@ do
 	for level = 2, 9 do
 		table.insert(got, ZooIncome.upgradeCost("Buffalo", level))
 	end
+	-- courbe allegee (IMPL-HABITATS-NIVEAUX) : avant 80,160,280,480,800,1280,2000,3200 (total 8 280) ; meme controle exact
 	check(
-		"couts Savane Commun 80,160,280,480,800,1280,2000,3200",
-		table.concat(got, ",") == "80,160,280,480,800,1280,2000,3200"
+		"couts Savane Commun 80,160,240,360,520,720,1040,1440",
+		table.concat(got, ",") == "80,160,240,360,520,720,1040,1440"
 	)
 	check(
 		"niveau 1 et 10 : pas de cout",

@@ -12,6 +12,7 @@ local SpawnProgression = require("../src/ReplicatedStorage/WildRush/SpawnProgres
 local MissionCycle = require("../src/ReplicatedStorage/WildRush/MissionCycle")
 local Islands = require("../src/ReplicatedStorage/WildRush/Islands")
 local Dex = require("../src/ReplicatedStorage/WildRush/Dex")
+local Habitats = require("../src/ReplicatedStorage/WildRush/Habitats")
 
 local passed, failed = 0, 0
 local function check(name: string, cond: boolean)
@@ -223,11 +224,44 @@ local function playIsland(id)
 		else
 			short += 1
 		end
-		-- habitats demandes par le niveau courant (le bot paie)
+		-- habitats demandes par le niveau courant (le bot paie ; IMPL-HABITATS-NIVEAUX : habitat nomme au niveau N, puis
+		-- N ameliorations des habitats de l'ile, par l'amelioration la moins chere ; le financement est verifie par
+		-- tests/habitatsniveaux.luau et economy_sim --section habitats)
 		for _, o in ipairs(Tables.Islands[id].Levels[level].Objectives) do
 			if o.Kind == "HabitatsAtLevel" then
 				for _, name in ipairs(data.CapturedSpecies) do
 					habitat[name] = math.max(habitat[name] or 1, o.Min)
+				end
+			elseif o.Kind == "HabitatLevel" and table.find(data.CapturedSpecies, o.Species) then
+				habitat[o.Species] = math.max(habitat[o.Species] or 1, o.Target)
+			end
+		end
+		for _, o in ipairs(Tables.Islands[id].Levels[level].Objectives) do
+			if o.Kind == "HabitatUpgrades" then
+				local function total()
+					local n = 0
+					for _, name in ipairs(data.CapturedSpecies) do
+						if IslandProgress.islandOfSpecies(name) == id then
+							n += (habitat[name] or 1) - 1
+						end
+					end
+					return n
+				end
+				while total() < o.Target do
+					local best, bestCost
+					for _, name in ipairs(data.CapturedSpecies) do
+						local lv = habitat[name] or 1
+						local c = IslandProgress.islandOfSpecies(name) == id
+							and lv < 9
+							and Habitats.upgradeCost(name, lv + 1)
+						if c and (bestCost == nil or c < bestCost) then
+							best, bestCost = name, c
+						end
+					end
+					if not best then
+						break
+					end
+					habitat[best] = (habitat[best] or 1) + 1
 				end
 			end
 		end

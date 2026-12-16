@@ -914,6 +914,13 @@ end
 -- la progression ne recule jamais, meme si les quotas changent.
 local function levelStatus(level, st, cleared)
 	local status = Objectives.levelStatus(level, st)
+	for _, item in ipairs(status.Items) do
+		if item.Species then
+			-- HabitatLevel : nom affiche de l'espece (le client met en forme sans table d'especes)
+			local sp = Dex.speciesById(item.Species)
+			item.SpeciesName = sp and sp.Name or item.Species
+		end
+	end
 	if cleared and not status.Done then
 		for _, item in ipairs(status.Items) do
 			item.Have, item.Done, item.Stars = item.Target, true, 3

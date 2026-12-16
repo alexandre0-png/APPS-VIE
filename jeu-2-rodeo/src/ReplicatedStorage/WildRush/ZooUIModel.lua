@@ -445,6 +445,40 @@ function Model.habitatDetail(view, speciesId, coins)
 	return detail
 end
 
+-- Objectif de niveau d'ile lie a un habitat (IMPL-HABITATS-NIVEAUX) : texte court pour la fiche de l'habitat, ou nil.
+-- objectives = objectifs du niveau courant envoyes par le serveur (progress.Level.Objectives) ; seuls les objectifs non
+-- valides comptent. Priorite : « habitat de CETTE espece au niveau N », puis « N ameliorations d'habitats de l'ile »
+-- (seulement si l'espece est de l'ile : islandOf(speciesId) == island, island optionnel). Pur : l'interface l'affiche.
+function Model.habitatGoal(objectives, speciesId, island, islandOf)
+	if type(objectives) ~= "table" or type(speciesId) ~= "string" then
+		return nil
+	end
+	local upgrades
+	for _, o in ipairs(objectives) do
+		if type(o) == "table" and not o.Done then
+			if o.Kind == "HabitatLevel" and o.Species == speciesId then
+				return string.format(
+					"Objectif de l'île : niveau %d (%d/%d)",
+					tonumber(o.Target) or 0,
+					math.min(tonumber(o.Have) or 0, tonumber(o.Target) or 0),
+					tonumber(o.Target) or 0
+				)
+			elseif o.Kind == "HabitatUpgrades" and upgrades == nil then
+				upgrades = o
+			end
+		end
+	end
+	local sameIsland = island == nil or type(islandOf) ~= "function" or islandOf(speciesId) == island
+	if upgrades and sameIsland then
+		return string.format(
+			"Objectif de l'île : %d/%d améliorations d'habitats",
+			math.min(tonumber(upgrades.Have) or 0, tonumber(upgrades.Target) or 0),
+			tonumber(upgrades.Target) or 0
+		)
+	end
+	return nil
+end
+
 -- Decorations d'un habitat : liste actuelle (avec index pour retirer) et decorations possedees posables.
 function Model.habitatDecor(view, speciesId)
 	local h = view.Habitats and view.Habitats[speciesId]

@@ -9,6 +9,7 @@
 --   PerkRuntime.effectiveAnimal(animal, perk) -> copie de config PAR COURSE (colere, capacite, casse) ; `animal` lui-meme si pas d'avantage
 --   PerkRuntime.variantPerk(perk)             -> { RareMult, ExtraRareVariantId } pour Variants.pick, ou nil si neutre
 --   PerkRuntime.leapOpts(perk) / targetRangeMults(perks) / chargeDuration(perk) / magnetX(...) : vol, lasso, charge, aimant
+--   PerkRuntime.grazeWidth(perk, speed, top) / hitCfg(cfg, graze) : frolement pardonne (Autruche, borne, jamais immunite)
 --   PerkRuntime.newLedger() / grant(ledger, n) : pieces bonus d'une course, plafonnees par Economy.MaxCoinsPerRun
 --   PerkRuntime.actionCoins / rideBonus / crateExtra / actionReady / newActionState : pieces d'actions et de chevauchee
 --   PerkRuntime.eatRule / newEatState / eatContact / tryEat / angerAfterEat : mecanique « MANGER » (Lion, habitat >= 3)
@@ -42,6 +43,14 @@ PerkRuntime.ACTION_DEFAULT = 0.5
 -- distance <= Radius (studs). Tout est decide cote serveur, aucun input client.
 PerkRuntime.EAT = { Interval = 0.5, MaxPerRun = 40, RangeZ = 6, Radius = 9 }
 PerkRuntime.TOP_SPEED_RATIO = 0.98 -- vitesse max : au moins 98 % de la vitesse plafond de l'espece
+-- VOL PLANE (Vautour niveau 5, DiveSteady) : un vol qui part de l'espece dure x Glide (allonge la distance du saut), borne
+-- par LIMITS.JumpDistanceMult ; la physique du vol (Flight) n'est pas modifiee, seule la duree du bond l'est (leapOpts).
+PerkRuntime.GLIDE = 1.15
+-- FROLEMENT PARDONNE (Autruche niveau 5, SafeCollision) : a pleine vitesse (>= SpeedRatio de la vitesse plafond de la
+-- monture), la demi-largeur du corps du cavalier dans les tests de choc MORTEL est reduite de Width studs (cote LATERAL
+-- seulement : la longueur, donc la fenetre de choc frontal, ne change pas). Jamais une immunite : MinHalfWidth garde un
+-- coeur de corps, un obstacle ou un animal pris de face tue toujours (tests/habitatsniveaux.luau).
+PerkRuntime.GRAZE = { Width = 0.35, SpeedRatio = 0.85, MinHalfWidth = 0.8 }
 
 local LIM = HabitatPerks.LIMITS
 local CAPS = HabitatPerks.POWER_CAPS
@@ -223,6 +232,9 @@ function PerkRuntime.leapOpts(perk)
 		return nil
 	end
 	local d = bounded(perk.JumpDistanceMult, 1, LIM.JumpDistanceMult, 1)
+	if perk.DiveSteady == true then
+		d = math.min(math.max(d, PerkRuntime.GLIDE), LIM.JumpDistanceMult) -- vol plane du Vautour (niveau 5)
+	end
 	local r = perk.LassoAirOnly and bounded(perk.LassoRangeMult, 1, LIM.LassoRangeMult, 1) or 1
 	if d <= 1 and r <= 1 then
 		return nil
@@ -266,6 +278,46 @@ function PerkRuntime.magnetX(x, x0, targetX, dz, dt, fieldHalf)
 	local nx = x + math.clamp(targetX - x, -step, step)
 	nx = math.clamp(nx, x0 - m.MaxDrift, x0 + m.MaxDrift)
 	return math.clamp(nx, -fieldHalf, fieldHalf)
+end
+
+-- FROLEMENT PARDONNE (SafeCollision) ----------------------------------------------------------------------------------
+
+-- Reduction laterale (studs) de la demi-largeur du cavalier pour les chocs mortels : Width si l'avantage est actif ET la
+-- monture a au moins SpeedRatio de sa vitesse plafond, sinon 0. Toutes les entrees sont relues/bornees (serveur seul).
+function PerkRuntime.grazeWidth(perk, speed, topSpeed)
+	if type(perk) ~= "table" or perk.SafeCollision ~= true then
+		return 0
+	end
+	local top = finiteOr(topSpeed, 0)
+	if top <= 0 or finiteOr(speed, 0) < top * PerkRuntime.GRAZE.SpeedRatio then
+		return 0
+	end
+	return PerkRuntime.GRAZE.Width
+end
+
+local hitCfgCache = setmetatable({}, { __mode = "k" })
+
+-- Config de choc avec la marge d'effleurement : copie de cfg dont Hitbox.BodyHalfWidth est reduit de `graze` (borne a
+-- [0, GRAZE.Width] et a GRAZE.MinHalfWidth). graze <= 0 : cfg lui-meme (comportement strictement ancien). Mise en cache.
+function PerkRuntime.hitCfg(cfg, graze)
+	graze = math.clamp(finiteOr(graze, 0), 0, PerkRuntime.GRAZE.Width)
+	if graze <= 0 or type(cfg) ~= "table" or type(cfg.Hitbox) ~= "table" then
+		return cfg
+	end
+	local byCfg = hitCfgCache[cfg]
+	if not byCfg then
+		byCfg = {}
+		hitCfgCache[cfg] = byCfg
+	end
+	local cached = byCfg[graze]
+	if cached then
+		return cached
+	end
+	local hitbox = shallowCopy(cfg.Hitbox)
+	hitbox.BodyHalfWidth = math.max(PerkRuntime.GRAZE.MinHalfWidth, cfg.Hitbox.BodyHalfWidth - graze)
+	cached = setmetatable({ Hitbox = hitbox }, { __index = cfg })
+	byCfg[graze] = cached
+	return cached
 end
 
 -- PIECES BONUS ----------------------------------------------------------------------------------------------------------

@@ -187,6 +187,7 @@ local VERB = {
 	RunDistinctAnimals = { "Monte %s animal en 1 course", "Monte %s animaux en 1 course" },
 	RunDistinctSpecies = { "Monte %s espèce en 1 course", "Monte %s espèces en 1 course" },
 	HabitatsAtLevel = { "Améliore %s habitat", "Améliore %s habitats" },
+	HabitatUpgrades = { "Améliore %s fois tes habitats de l'île", "Améliore %s fois tes habitats de l'île" },
 	CleanRuns = { "Fais %s course sans seconde chance", "Fais %s courses sans seconde chance" },
 	BossDefeated = { "Bats le boss", "Bats le boss" },
 	Boss = { "Bats le boss", "Bats le boss" },
@@ -202,6 +203,16 @@ end
 function HubGuide.shortObjective(o): string
 	if type(o) ~= "table" then
 		return ""
+	end
+	if o.Kind == "HabitatLevel" then
+		-- « Habitat Buffle au niveau 2 1/2 » (Target = niveau demande, Have = niveau actuel)
+		return string.format(
+			"Habitat %s au niveau %s %s/%s",
+			tostring(o.SpeciesName or o.Species or "?"),
+			num(o.Target or 2),
+			num(math.min(tonumber(o.Have) or 0, tonumber(o.Target) or 0)),
+			num(o.Target or 2)
+		)
 	end
 	local v = VERB[o.Kind]
 	local amount = (o.Kind == "RunDistance" or o.Kind == "RunSurvival") and (o.Min or o.Target) or (o.Target or o.Min)
@@ -220,6 +231,9 @@ function HubGuide.shortObjective(o): string
 	end
 	return text
 end
+
+-- Objectifs qui s'avancent au zoo (ameliorations d'habitats) : le tracker fait pulser le bouton Zoo.
+HubGuide.HABITAT_KINDS = { HabitatsAtLevel = true, HabitatUpgrades = true, HabitatLevel = true }
 
 -- Tracker du bateau et de la course. badges : MenuModel.hubBadges. Retour : { Text, Target } ; Target = bouton a
 -- faire pulser (Id de HudLayout.HubButtons ou « Play »). Une seule consigne a la fois, la plus utile d'abord.
@@ -240,7 +254,9 @@ function HubGuide.tracker(progress, badges)
 	local level = type(p.Level) == "table" and p.Level or nil
 	for _, o in ipairs(level and type(level.Objectives) == "table" and level.Objectives or {}) do
 		if type(o) == "table" and not o.Done then
-			return { Text = "Objectif : " .. HubGuide.shortObjective(o) .. " !", Target = "Play" }
+			-- objectif d'habitat : c'est au zoo qu'on l'avance (bouton Zoo), pas en course
+			local target = HubGuide.HABITAT_KINDS[o.Kind] and "Zoo" or "Play"
+			return { Text = "Objectif : " .. HubGuide.shortObjective(o) .. " !", Target = target }
 		end
 	end
 	if level and level.Done then

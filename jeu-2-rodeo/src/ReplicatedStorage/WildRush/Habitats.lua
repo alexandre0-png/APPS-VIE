@@ -17,8 +17,9 @@ end
 
 local Habitats = {}
 
--- 9 niveaux (jeu de reference). Les niveaux 1 a 5 sont INCHANGES (revenus, couts, capacites, bonus) : les joueurs existants
--- gardent exactement leurs habitats ; les niveaux 6 a 9 s'ajoutent au-dessus.
+-- 9 niveaux (jeu de reference). Les joueurs existants gardent exactement leurs habitats (niveau acquis = acquis). Les couts
+-- d'amelioration ont baisse a partir du niveau 4 (ZooIncome.COST_FACTOR, IMPL-HABITATS-NIVEAUX) : rien n'est rembourse,
+-- rien n'est repaye ; revenus, capacites et bonus sont inchanges.
 Habitats.MAX_LEVEL = 9
 Habitats.LEGACY_MAX_LEVEL = 5 -- ancien plafond (reference pour les formules normalisees sur 5 niveaux, ex. Satisfaction)
 Habitats.LevelNames =
