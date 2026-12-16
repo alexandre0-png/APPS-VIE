@@ -744,6 +744,59 @@ H.test("passes : achat annoncé = possédé en attente, revérifié par l'API (r
 	H.eq(err.cache[1].double_progress.pending, true)
 end)
 
+H.test("passes : confirm() revérifie jusqu'à ce que l'API confirme (propagation retardée), sinon false", function()
+	-- l'API répond non au début puis oui (propagation Roblox)
+	local clock = H.clock(1000)
+	local apiSaysYes = false
+	local calls = 0
+	local core = GamePassCore.new({
+		passes = { station_vip = { id = 11 } },
+		ownsAsync = function()
+			calls += 1
+			return apiSaysYes
+		end,
+		now = clock.now,
+		wait = function(s)
+			clock.wait(s)
+			if clock.t >= 1000 + 18 then
+				apiSaysYes = true
+			end
+		end,
+	})
+	core:onPurchased(1, 11)
+	H.eq(core:confirm(1, "station_vip"), true, "confirmé après propagation")
+	H.eq(core.cache[1].station_vip.pending, nil)
+	H.ok(calls >= 2, "revérifié plusieurs fois")
+	-- jamais confirmé (achat remboursé)
+	local never = GamePassCore.new({
+		passes = { station_vip = { id = 11 } },
+		ownsAsync = function()
+			return false
+		end,
+		now = clock.now,
+		wait = clock.wait,
+	})
+	never:onPurchased(1, 11)
+	H.eq(never:confirm(1, "station_vip"), false)
+	H.eq(never:owns(1, "station_vip"), false, "pas de possession fantôme")
+	-- joueur parti pendant la confirmation
+	local leaving
+	leaving = GamePassCore.new({
+		passes = { station_vip = { id = 11 } },
+		ownsAsync = function()
+			return false
+		end,
+		now = clock.now,
+		wait = function(s)
+			clock.wait(s)
+			leaving:forget(1)
+		end,
+	})
+	leaving:onPurchased(1, 11)
+	H.eq(leaving:confirm(1, "station_vip"), false)
+	H.eq(leaving.cache[1], nil, "aucune entrée orpheline")
+end)
+
 H.test("passes : achat confirmé, multiplicateurs bornés par MaxMultiplier, oubli au départ", function()
 	local owned = {}
 	local core = passes(owned)

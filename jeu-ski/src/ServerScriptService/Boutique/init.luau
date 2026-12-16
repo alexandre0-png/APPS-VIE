@@ -64,7 +64,20 @@ function Boutique.init(deps)
 		local ok, err = Boutique.Inventory.applyOutfit(player, index)
 		return result(ok, err)
 	end)
+	local lastPrompt = {} -- [player] = os.clock() de la dernière fenêtre d'achat demandée
+	game:GetService("Players").PlayerRemoving:Connect(function(player)
+		lastPrompt[player] = nil
+	end)
 	router.on(Names.PromptPurchase, function(player, kind, key)
+		if type(kind) ~= "string" or type(key) ~= "string" then
+			return
+		end
+		-- Une seule fenêtre d'achat à la fois par joueur (pas de double paiement par double clic).
+		local now = os.clock()
+		if lastPrompt[player] and now - lastPrompt[player] < 1.5 then
+			return
+		end
+		lastPrompt[player] = now
 		local ok, err
 		if kind == "gamepass" then
 			ok, err = Boutique.GamePasses.prompt(player, key)

@@ -12,6 +12,7 @@ function GamePassCore.new(deps)
 	return setmetatable({
 		deps = deps,
 		cache = {}, -- [userId] = { [key] = { owned = bool, at = t } }
+		seq = 0, -- ordre des vérifications et des achats annoncés (réponses périmées)
 		gone = {}, -- [userId] = true : joueur parti, ne plus écrire dans le cache (appels asynchrones en vol)
 	}, GamePassCore)
 end
@@ -47,13 +48,21 @@ function GamePassCore:owns(userId: number, key: string, force: boolean?): boolea
 	if entry and entry.unknown and d.now() - entry.at < (d.failTtl or 15) then
 		return nil
 	end
+	self.seq += 1
+	local ticket = self.seq
 	local delay = 1
 	for attempt = 1, 4 do
 		local ok, result = pcall(d.ownsAsync, userId, pass.id)
 		if ok then
 			if not self.gone[userId] then
-				self.cache[userId] = self.cache[userId] or perUser
-				perUser[key] = { owned = result == true, at = d.now() }
+				-- relire le cache APRÈS l'appel asynchrone (onPurchased a pu créer une autre table entre-temps)
+				local current = self.cache[userId] or {}
+				self.cache[userId] = current
+				local latest = current[key]
+				if result ~= true and latest and latest.pending and latest.seq > ticket then
+					return true -- réponse « non » calculée AVANT l'achat annoncé : ne pas écraser, confirm() revérifiera
+				end
+				current[key] = { owned = result == true, at = d.now() }
 			end
 			return result == true
 		end
@@ -69,8 +78,9 @@ function GamePassCore:owns(userId: number, key: string, force: boolean?): boolea
 		return true -- achat annoncé par le serveur Roblox, vérification impossible pour l'instant : on la retentera
 	end
 	if not self.gone[userId] then
-		self.cache[userId] = self.cache[userId] or perUser
-		perUser[key] = { owned = false, unknown = true, at = d.now() }
+		local current = self.cache[userId] or {}
+		self.cache[userId] = current
+		current[key] = { owned = false, unknown = true, at = d.now() }
 	end
 	return nil
 end
@@ -85,11 +95,33 @@ function GamePassCore:onPurchased(userId: number, passId: number)
 		if pass.id ~= 0 and pass.id == passId then
 			local perUser = self.cache[userId] or {}
 			self.cache[userId] = perUser
-			perUser[key] = { owned = true, pending = true, at = self.deps.now() }
+			self.seq += 1
+			perUser[key] = { owned = true, pending = true, at = self.deps.now(), seq = self.seq }
 			return key
 		end
 	end
 	return nil
+end
+
+-- Après un achat annoncé : revérifie auprès de l'API aux instants 0, 10, 20 et 40 s (la propagation Roblox peut retarder
+-- UserOwnsGamePassAsync). Retour : true dès que la possession est CONFIRMÉE par l'API ; false sinon (refus, remboursement,
+-- joueur parti, API muette pendant toute la durée).
+function GamePassCore:confirm(userId: number, key: string): boolean
+	local d = self.deps
+	for _, delay in { 0, 10, 20, 40 } do
+		if delay > 0 then
+			d.wait(delay)
+		end
+		if self.gone[userId] then
+			return false
+		end
+		self:owns(userId, key, true)
+		local entry = self.cache[userId] and self.cache[userId][key]
+		if entry and entry.owned and not entry.pending then
+			return true
+		end
+	end
+	return false
 end
 
 -- Multiplicateur cumulé pour une monnaie ET une activité, borné par maxMultiplier. 1 si aucun passe, si le passe n'a pas
