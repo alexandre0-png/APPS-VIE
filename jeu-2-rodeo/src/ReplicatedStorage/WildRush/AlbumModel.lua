@@ -149,11 +149,14 @@ function AlbumModel.variantCounter(entry)
 end
 
 -- TOUTES les variantes d'une espece pour la fiche detaillee (retour v95 R9) : possedees en couleur, les autres en
--- silhouette « ? ». Ligne : { Id, Key, Name, Owned, Rarity, Badge, Colors }.
-function AlbumModel.variantRows(entry)
+-- silhouette « ? ». Ligne : { Id, Key, Name, Owned, Rarity, Badge, Colors, New }.
+-- Enclos cliquables (D2c, D2d) : fresh = ensemble des ids possedes pas encore vus (VariantSeen) -> New ; une espece NON
+-- capturee ne revele aucune rarete de variante (pastille de rarete retiree, silhouette « ? » seule).
+function AlbumModel.variantRows(entry, fresh)
 	if type(entry) ~= "table" then
 		return {}
 	end
+	local isFresh = type(fresh) == "table" and fresh or {}
 	-- U4 : aucune variante (rare, legendaire...) en vitrine pour une espece non possedee : la fiche n'a pas de bande
 	if not entry.Captured then
 		return {}
@@ -172,9 +175,10 @@ function AlbumModel.variantRows(entry)
 			Name = have and v.Name or AlbumModel.UNKNOWN_NAME,
 			Owned = have,
 			Rarity = v.Rarity,
-			Badge = AlbumModel.badgeFor(v.Rarity),
+			Badge = (have or entry.Captured == true) and AlbumModel.badgeFor(v.Rarity) or nil,
 			Colors = v.Colors,
 			Variant = v,
+			New = have and isFresh[v.Id] == true,
 		})
 	end
 	return out

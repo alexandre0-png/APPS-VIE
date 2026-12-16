@@ -14,6 +14,7 @@ local RunService = game:GetService("RunService")
 
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local AlbumModel = require(WildRush:WaitForChild("AlbumModel"))
+local VariantSeen = require(WildRush:WaitForChild("VariantSeen")) -- variantes pas encore vues : « NOUVEAU » (D2c)
 local ShopPreview = require(WildRush:WaitForChild("ShopPreview"))
 local VariantPalette = require(WildRush:WaitForChild("VariantPalette"))
 local Theme = require(WildRush:WaitForChild("Theme"))
@@ -376,6 +377,17 @@ function AlbumUI:_cell(entry, x, y, g)
 		pill.Size = UDim2.fromOffset(math.min(g.Cell - 8, 96), 22)
 		UiKit.round(pill, 10)
 	end
+	if captured and entry.HasNew then
+		-- D2c : variante capturee pas encore vue (enclos, habitat ou fiche jamais ouverts depuis)
+		local tag = UiKit.text(card, "NewTag", "NOUVEAU", 16, UiKit.WHITE, Enum.TextXAlignment.Center)
+		tag.BackgroundTransparency = 0
+		tag.BackgroundColor3 = Color3.fromRGB(230, 36, 36)
+		tag.TextWrapped = false
+		tag.AnchorPoint = Vector2.new(1, 0)
+		tag.Position = UDim2.new(1, -4, 0, 4)
+		tag.Size = UDim2.fromOffset(math.min(g.Cell - 8, 92), 22)
+		UiKit.round(tag, 10)
+	end
 	if captured and entry.VariantsTotal > 1 then
 		local vc = UiKit.text(
 			photo,
@@ -431,7 +443,10 @@ end
 local function signature(entries, island, page, w, h)
 	local parts = { island, tostring(page), tostring(w), tostring(h) }
 	for _, e in ipairs(entries) do
-		table.insert(parts, e.State .. (e.Badge or "") .. e.VariantsOwned .. ":" .. e.HabitatLevel)
+		table.insert(
+			parts,
+			e.State .. (e.Badge or "") .. e.VariantsOwned .. ":" .. e.HabitatLevel .. (e.HasNew and "N" or "")
+		)
 	end
 	return table.concat(parts, "|")
 end
@@ -442,6 +457,10 @@ function AlbumUI:Render(progress, force)
 		return
 	end
 	local entries = AlbumModel.entries(progress)
+	local ownedList = type(progress) == "table" and progress.Variants or {}
+	for _, e in ipairs(entries) do
+		e.HasNew = e.Captured and VariantSeen.hasNew(VariantSeen.shared, ownedList, e.Id) or false
+	end
 	local size = self.gui.AbsoluteSize
 	local sig = signature(entries, self.island, self.page, size.X, size.Y)
 	if not force and sig == self.signature then
@@ -554,7 +573,13 @@ function AlbumUI:ShowDetail(entry, variant)
 	end
 	-- TOUTES les variantes de l'espece (retour v95 R9) : pastilles de couleur pour les variantes possedees (clic =
 	-- apercu), silhouette « ? » pour les autres ; un seul compteur et une legende courte (variantes groupees par espece).
-	local rows = AlbumModel.variantRows(entry)
+	-- D2c : la fiche montre une fois les variantes nouvelles, puis elles sont vues (enclos et habitat compris)
+	if self.freshFor ~= entry.Id then
+		self.freshFor = entry.Id
+		local ownedList = type(self.progress) == "table" and self.progress.Variants or {}
+		self.fresh = VariantSeen.setOf(VariantSeen.consume(VariantSeen.shared, ownedList, entry.Id))
+	end
+	local rows = AlbumModel.variantRows(entry, self.fresh)
 	if #rows > 1 then
 		local head = UiKit.text(detail, "VariantCounter", AlbumModel.variantCounter(entry), 18, UiKit.UI.Coin)
 		head.Position = UDim2.new(0, 12, frac, 6)
@@ -616,6 +641,16 @@ function AlbumUI:ShowDetail(entry, variant)
 				)
 				dot.Name = "Rarity"
 			end
+			if row.New then
+				local tag = UiKit.text(chip, "NewTag", "NOUVEAU", 16, UiKit.WHITE, Enum.TextXAlignment.Center)
+				tag.BackgroundTransparency = 0
+				tag.BackgroundColor3 = Color3.fromRGB(230, 36, 36)
+				tag.TextWrapped = false
+				tag.TextScaled = true
+				tag.Position = UDim2.fromOffset(2, 2)
+				tag.Size = UDim2.new(1, -4, 0, 18)
+				UiKit.round(tag, 6)
+			end
 			local n =
 				UiKit.text(chip, "Name", row.Owned and row.Name or "?", 16, UiKit.WHITE, Enum.TextXAlignment.Center)
 			n.TextWrapped = false
@@ -639,6 +674,7 @@ function AlbumUI:ShowDetail(entry, variant)
 end
 
 function AlbumUI:HideDetail()
+	self.freshFor, self.fresh = nil, nil
 	self.selected = nil
 	self.selectedVariant = nil
 	self.detail.Visible = false
@@ -661,6 +697,7 @@ function AlbumUI:Open(progress)
 end
 
 function AlbumUI:Close()
+	self.freshFor, self.fresh = nil, nil
 	self.open = false
 	self.selected = nil
 	self.root.Visible = false

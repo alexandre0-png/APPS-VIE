@@ -572,7 +572,7 @@ if CalendarUI then
 		end
 		return n
 	end
-	local c0 = claims() - 1 -- reclamations avant la premiere de ce bloc
+	local c0 = claims() - 2 -- reclamations avant la premiere de ce bloc (deux deja envoyees : avant et apres le delai)
 	check("calendrier : sans reponse, le bouton est rendu apres le delai (etat occupe libere)", claims() == c0 + 2)
 	cal:OnResult({ Action = "returnClaim", Ok = false, Reason = "credits_paused" })
 	cal.claim.Activated:Fire()
