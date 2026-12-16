@@ -39,7 +39,7 @@ local hRidge = VillageKit.heightAt(Village, c.x + Village.halfSize.x + Village.b
 check("crête >= 40 studs au-dessus du plateau", hRidge - c.y >= 40)
 check("monotone vers l'extérieur", VillageKit.heightAt(Village, c.x + 300, c.z) < VillageKit.heightAt(Village, c.x + 330, c.z))
 local _, mat = VillageKit.heightAt(Village, c.x + 400, c.z)
-check("roche hors cuvette", mat == "Rock")
+check("neige hors cuvette (la roche vient de la pente, TerrainPlan.shade)", mat == "Snow")
 
 -- Écriture par blocs : étendue couvre plateau + cuvette, tableaux cohérents.
 local pad = Village.basin.ramp + TerrainPlan.MARGIN
