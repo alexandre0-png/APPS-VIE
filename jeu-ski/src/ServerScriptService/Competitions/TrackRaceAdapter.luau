@@ -57,7 +57,7 @@ function Adapter.prepare(track, trackKit, cfg)
 	if not race then
 		return nil, err
 	end
-	return { id = track.id, difficulty = track.difficulty, devOnly = track.devOnly, race = race }
+	return { id = track.id, difficulty = track.difficulty, devOnly = track.devOnly, night = track.night == true, race = race }
 end
 
 return Adapter

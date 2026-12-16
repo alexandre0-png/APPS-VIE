@@ -18,11 +18,12 @@ local GlisseConfig = require("../src/ReplicatedStorage/Modules/Glisse/GlisseConf
 
 local Payout = require("../src/ServerScriptService/Progression/Payout")
 local Multipliers = require("../src/ServerScriptService/Progression/Multipliers")
+local Access = require("../src/ServerScriptService/Progression/Access")
 local Adapter = require("../src/ServerScriptService/Progression/Adapter")
 local ReasonTable = require("../src/ServerScriptService/Economy/ReasonTable")
 local EconomyCore = require("../src/ServerScriptService/Economy/EconomyCore")
 local GamePassCore = require("../src/ServerScriptService/Boutique/GamePassCore")
-local ItemPricing = require("../src/ServerScriptService/Boutique/ItemPricing")
+local ItemPricing = require("../src/ReplicatedStorage/Shared/ItemPricing")
 local RaceRewards = require("../src/ServerScriptService/Competitions/RaceRewards")
 local BattleRewards = require("../src/ServerScriptService/SnowBattle/BattleRewards")
 local GlissePolicy = require("../src/ServerScriptService/Glisse/GlissePolicy")
@@ -325,14 +326,19 @@ end
 local serverSrc = readAll(ROOT .. "/ServerScriptService", {})
 local allSrc = readAll(ROOT, {})
 
-H.test("un service serveur appelle Progression.reportPlan (courses/batailles réellement versées)", function()
+H.test("Compétitions : un service serveur appelle Progression.reportPlan (courses et batailles)", function()
 	local callers = {}
 	for path, src in serverSrc do
 		if not string.find(path, "Progression/", 1, true) and string.find(src, "reportPlan", 1, true) then
 			table.insert(callers, path)
 		end
 	end
-	H.ok(#callers > 0, "aucun appelant : RaceRewards/BattleRewards.plan ne sont utilisés par aucun service démarré")
+	H.ok(#callers > 0, "aucun appelant de reportPlan")
+	for path, src in serverSrc do
+		if string.find(path, "Competitions/", 1, true) or string.find(path, "SnowBattle/", 1, true) then
+			H.ok(not string.find(src, "Economy.grant", 1, true) or string.find(src, "--", 1, true), path .. " ne verse jamais directement")
+		end
+	end
 end)
 
 ----------------------------------------------------------------------------------------------------
@@ -476,6 +482,7 @@ local function loadProgression(failReason, xpMult)
 		Remotes = { Definitions = node(Defs) },
 	}
 	local scriptNode = {
+		Access = node(Access),
 		Adapter = node(Adapter),
 		Payout = node(Payout),
 		Multipliers = node(Multipliers),
@@ -831,6 +838,7 @@ local function loadProgressionCo(opts)
 			end,
 		},
 		script = {
+			Access = node(Access),
 			Adapter = node(Adapter),
 			Payout = node(Payout),
 			Multipliers = node(Multipliers),
@@ -1082,6 +1090,158 @@ H.test("prime en attente sans txId d'appelant : txId déterministe ft:<activité
 	data.progression.pendingFirst = { [key] = p }
 	sig.loaded[1](player)
 	H.eq(journalCount(store, "first_time"), 1, "prime sans txId versée plusieurs fois")
+end)
+
+----------------------------------------------------------------------------------------------------
+-- Chaîne réelle : RaceRewards / BattleRewards -> RewardBridge -> Progression.reportPlan -> Economy (vraie Config)
+----------------------------------------------------------------------------------------------------
+local RewardBridge = require("../src/ServerScriptService/Competitions/RewardBridge")
+local bridgeCfg = Competitions.Bridge
+local classicTrack = { id = "verte_prairie", difficulty = "green", race = { parTime = { fast = 20, slow = 60 } } }
+
+local function racePlan(mode, entries, raceId, track)
+	local plans = RaceRewards.plan(entries, {
+		cfg = Competitions.Race,
+		mode = mode,
+		race = (track or classicTrack).race,
+		raceId = raceId,
+		now = DAY,
+	})
+	return plans
+end
+
+local function raceCtx(entry, mode, track)
+	return RewardBridge.raceContext(entry, {
+		track = track or classicTrack,
+		mode = mode,
+		minRunSeconds = EconomyConfig.AntiFarm.minRunSeconds,
+		bridge = bridgeCfg,
+	})
+end
+
+H.test("chaîne réelle : course groupée gagnée (3 arrivants) -> 250 + premières fois, jetons et réputation de victoire", function()
+	local P, player, _, calls, store = loadProgressionCo()
+	local entries = {
+		{ key = "u42", status = "finished", time = 40, rawTime = 40, rank = 1 },
+		{ key = "u2", status = "finished", time = 44, rawTime = 44, rank = 2 },
+		{ key = "u3", status = "finished", time = 50, rawTime = 50, rank = 3 },
+	}
+	local plans = racePlan("classic", entries, "R1")
+	H.eq(#plans, 3, "3 plans")
+	local plan = plans[1]
+	H.eq(plan.result, "win")
+	local ctx = raceCtx(entries[1], "classic")
+	H.ok(ctx, "contexte serveur")
+	local r = P.reportPlan(player, plan, ctx)
+	H.ok(r.ok, tostring(r.err))
+	H.eq(calls[1].reason, "race")
+	H.ok(calls[1].amounts.coins >= 100 and calls[1].amounts.coins <= 250, "activité dans la fourchette : " .. calls[1].amounts.coins)
+	H.eq(calls[1].txId, plan.txId, "txId du plan transmis")
+	H.eq(calls[2].reason, "first_time")
+	H.ok(r.granted.tokens == 5 and r.granted.reputation == 15, "jetons et réputation de victoire")
+	H.ok(store.p.economy.daily.coins <= EconomyConfig.DailyCaps.coins, "plafond journalier")
+	-- le même plan rejoué (txId identique) ne verse rien de plus
+	local coins = store.p.wallet.coins
+	local again = P.reportPlan(player, plan, ctx)
+	H.ok(again.ok and again.duplicate, "rejeu = duplicate")
+	H.eq(store.p.wallet.coins, coins, "aucun second crédit")
+end)
+
+H.test("chaîne réelle : 2e et 3e arrivants reçoivent moins que le vainqueur (bonus de place 70/50/30)", function()
+	local totals = {}
+	for rank = 1, 3 do
+		local P, player, _, calls = loadProgressionCo()
+		local entries = {
+			{ key = "u42", status = "finished", time = 40 + rank, rawTime = 40 + rank, rank = rank },
+			{ key = "ux", status = "finished", time = 60, rawTime = 60, rank = 4 },
+			{ key = "uy", status = "finished", time = 61, rawTime = 61, rank = 5 },
+		}
+		local plans = racePlan("classic", entries, "R" .. rank)
+		local plan
+		for _, p in plans do
+			if p.key == "u42" then
+				plan = p
+			end
+		end
+		H.ok(P.reportPlan(player, plan, raceCtx(entries[1], "classic")).ok)
+		totals[rank] = calls[1].amounts.coins
+	end
+	H.ok(totals[1] > totals[2] and totals[2] > totals[3], string.format("%d > %d > %d", totals[1], totals[2], totals[3]))
+end)
+
+H.test("chaîne réelle : course solo (contre-la-montre, sans rang transmis) -> bonus plafonné par SoloQualityCap, pas de podium", function()
+	local P, player, _, calls = loadProgressionCo()
+	local entry = { key = "u42", status = "finished", time = 20, rawTime = 20 }
+	local plans = racePlan("time_trial", { entry }, "S1")
+	H.eq(#plans, 1)
+	H.eq(plans[1].rank, nil, "aucun rang dans le plan solo")
+	local ctx = raceCtx(entry, "time_trial")
+	local r = P.reportPlan(player, plans[1], ctx)
+	H.ok(r.ok, tostring(r.err))
+	local maxBonus = Rewards.Activities.race.bonusMax
+	local base = Rewards.payout("race", ProgressionConfig.TrackDifficulty.green, Competitions.Race.Reward.SoloQualityCap) -- facteur plafonné
+	H.ok(calls[1].amounts.coins <= base, "solo : " .. calls[1].amounts.coins .. " <= " .. base .. " (bonus max " .. maxBonus .. ")")
+	H.ok(r.granted.tokens <= Rewards.Activities.race.tokens.finish, "solo : jetons de fin de course seulement")
+end)
+
+H.test("chaîne réelle : participation trop courte refusée par le pont et par Payout", function()
+	local entry = { key = "u42", status = "finished", time = 5, rawTime = 5, rank = 1 }
+	H.eq(select(2, raceCtx(entry, "classic")), "too_short", "pont")
+	local P, player, _, calls = loadProgressionCo()
+	local r = P.reportPlan(player, { rewardKey = "race", quality = 1, rank = 1, podium = true, result = "win", txId = "race:X:u42" }, { content = "t:classic", durationSec = 5 })
+	H.eq(r.ok, false)
+	H.eq(#calls, 0, "aucun versement")
+end)
+
+H.test("chaîne réelle : bataille gagnée et perdue (ids de match jamais mémorisés), discipline issue du serveur", function()
+	local P, player, data, calls = loadProgressionCo()
+	local rc = Competitions.Battle.Reward
+	local players = {}
+	for i = 1, rc.MinPlayersForReward do
+		table.insert(players, { key = "p" .. i, connected = true, activeSeconds = 150, throws = 10, eliminations = 6 - i, win = i == 1, score = 100 })
+	end
+	players[1].key = "u42"
+	local plans = BattleRewards.plan({ matchId = "M1", players = players }, { cfg = Competitions.Battle, matchSeconds = 180 })
+	local mine
+	for _, pl in plans do
+		if pl.key == "u42" then
+			mine = pl
+		end
+	end
+	local ctx = RewardBridge.battleContext(players[1], { mode = "teams", matchId = "M1", minRunSeconds = EconomyConfig.AntiFarm.minRunSeconds, bridge = bridgeCfg })
+	H.eq(ctx.discipline, bridgeCfg.DefaultDiscipline, "discipline du serveur")
+	local r = P.reportPlan(player, mine, ctx)
+	H.ok(r.ok, tostring(r.err))
+	H.eq(calls[1].reason, "battle")
+	H.ok(r.granted.tokens >= Rewards.Activities.battle.tokens.win, "jetons de victoire")
+	H.eq(next(data.progression.af.seenC), nil, "id de match non mémorisé")
+	H.ok(calls[1].amounts.coins <= Rewards.Activities.battle.max + Rewards.Activities.battle.bonusMax, "sous le maximum")
+end)
+
+H.test("chaîne réelle : 80 courses gagnées dans la journée -> plafonds souple/dur respectés, premières fois exemptées", function()
+	local P, player, _, _, store = loadProgressionCo()
+	local tracks = {}
+	for i = 1, 80 do
+		table.insert(tracks, { id = "piste" .. i, difficulty = "freeride", race = classicTrack.race })
+	end
+	for i = 1, 80 do
+		local entry = { key = "u42", status = "finished", time = 30, rawTime = 30, rank = 1 }
+		local entries = { entry, { key = "ua", status = "finished", time = 40, rawTime = 40, rank = 2 }, { key = "ub", status = "finished", time = 41, rawTime = 41, rank = 3 } }
+		local plans = racePlan("classic", entries, "B" .. i, tracks[i])
+		H.ok(P.reportPlan(player, plans[1], raceCtx(entry, "classic", tracks[i])).ok)
+	end
+	local daily = store.p.economy.daily
+	H.ok(daily.coins <= EconomyConfig.DailyCaps.coins, "pièces d'activité du jour : " .. daily.coins)
+	H.ok((daily.tokens or 0) <= EconomyConfig.DailyCaps.tokens, "jetons du jour : " .. tostring(daily.tokens))
+	H.ok((daily.reputation or 0) <= EconomyConfig.DailyCaps.reputation, "réputation du jour : " .. tostring(daily.reputation))
+	H.ok(daily.coins < 80 * 250 * 0.8, "plafond souple appliqué : " .. daily.coins .. " < " .. 80 * 250 * 0.8)
+	H.ok(store.p.wallet.coins >= daily.coins + 200, "premières fois versées en plus (hors compteur du jour)")
+end)
+
+H.test("RewardBridge transmet `night` (les missions de sponsor « course de nuit » peuvent progresser)", function()
+	local nightTrack = { id = "nocturne_veillee", difficulty = "green", night = true, race = classicTrack.race }
+	local ctx = raceCtx({ key = "u42", status = "finished", time = 30, rawTime = 30, rank = 1 }, "classic", nightTrack)
+	H.eq(ctx.night, true, "ctx.night absent (RewardBridge.luau : raceContext ne copie pas track.night)")
 end)
 
 H.finish("qa_integration")

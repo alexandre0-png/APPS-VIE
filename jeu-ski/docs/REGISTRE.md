@@ -54,6 +54,28 @@ Suivis par `H.known` dans `tests/qa_integration.luau` (affichés à chaque exéc
 Corrigés depuis le tour 2 : verrou par joueur sur `reportActivity`, prime `first_time` en attente et reprise (chargement, rapport), versement principal d'abord, `pb` limité à la descente, `seenC` sans ids de match, txId `:ft` ≤ 64, EconomyCore annule l'écriture `economy` si le solde échoue (Technique).
 Restes faibles d'Économie corrigés (c8d8e4eb) : txId de repli déterministe `ft:<activité>:<contenu>:<UserId>`, purge des ids de match dans `seenC`. Reste fonctionnel (Compétitions) : aucun appel à `reportPlan`.
 
+### Compétitions — tour 1 QA + sécurité (2026-12-16, 35a988c6 puis dab91826) — aucun critique
+Déjà corrigé par Compétitions depuis 35a988c6 : départ placé par téléportation serveur (Teleport + closeWindow) ; fenêtre libre de 3 s en bataille supprimée.
+| Sév. | Session | Défaut |
+|---|---|---|
+| élevée | Compétitions | RaceCore.luau:357 : `lastPos` mis à jour avant le verdict de vraisemblance + 2 échantillons tolérés → record/victoire par téléportation près des portes (plancher : legMin en ligne droite seulement) |
+| moyenne | Compétitions | `finalize` ré-entrant si `reportPlan` cède (RaceResult/records rejoués ; crédit protégé par txId) — suivi H.known |
+| moyenne | Compétitions | Délai solo contourné par un 2e compte inactif ; bonus de place plein en duel complice |
+| moyenne | Compétitions + Économie | Batailles sans anti-répétition (`content = match:<id>`) : farm à 4 complices jusqu'aux plafonds |
+| moyenne | Compétitions | `RaceService.reposition` sans appelant : brancher sur `AntiExploit.Repositioned` (signal ajouté par Technique) et le retour au départ Glisse |
+| faible | Compétitions | Arène NoGlide sur les parts solides (inefficace : prévoir une boîte englobante) — suivi H.known ; `lastAction`/`lastReward` non purgés ; saturation de MaxConcurrentRaces par join/leave ; discipline toujours « ski » ; `Arenas = {}` (aucune bataille jouable) |
+
+### Avant une version testable en Studio (inventaire Technique, 2026-12-16, sur 35a988c6)
+Prêt côté code (logique testée sous Lune, rien d'exécuté en Studio) : socle (données, économie, remotes, anti-triche), glisse, 7 pistes (6 vertes Prairie + piste d'essai dev), 3 remontées actives (téléski Écureuils, tapis Petit Pas, tapis Flocon) + 5 fermées, village (bâtiments de remplacement), courses/batailles/événements versant via `reportPlan`, boutique serveur, missions (écran client), réglages et tutoriel.
+Manque, par priorité :
+1. **Descente libre et exploration non récompensées** : personne n'appelle `Progression.reportActivity` pour `descent` (fin de piste hors course) ni pour `exploration` (points d'intérêt), ni `Missions.report` pour `descent_finished`, `lift_ridden`, `poi_discovered`, `trick_landed`. → Montagne/Glisse : détection serveur de fin de piste et de point d'intérêt (portes `TrackGate` existantes).
+2. **Écrans client manquants** (Interface) : `play` (rejoindre course/bataille via RaceJoin/BattleJoin), `shop` + `equipment` (remotes Boutique prêtes), `season`, `events`, `leaderboards`. Sans eux, la boutique, le Season Pass et les compétitions ne sont pas utilisables par un joueur.
+3. **Tutoriel** : `Progression.completeTutorial` (prime `onboarding`) n'est appelé nulle part ; à brancher quand `SetTutorialState(done)` arrive (Technique peut le faire dans PlayerSettings, sur accord central).
+4. **Season Pass** : `SeasonPassService.onActivity` n'est appelé par aucune activité (points de saison jamais gagnés).
+5. **Rendu** : aucun modèle 3D importé (bâtiments, remontées, décor = parts de remplacement) ; tester d'abord le gameplay avec ces repères.
+6. **Produits Robux** : non créés (ids 0, rien en vente) — normal pour un test privé.
+7. Checklist de playtest Compétitions existante : `docs/CHECKLIST-PLAYTEST-COMPETITIONS.md` ; points Studio listés dans les tours QA (retour au départ, remontées et AntiExploit, double arrivée avec passe, reconnexion DataStore).
+
 ## Systèmes et statuts (cadrage initial)
 Jalon Phase 1 : Jalon Phase 1 = prototype de glisse jouable (une piste, ski, snowboard, caméra, commandes PC/mobile/manette, chrono, chute) pour valider les sensations avant de construire la montagne.
 
