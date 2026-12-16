@@ -184,10 +184,17 @@ local function destroyViews()
 end
 
 -- Envoi d'un RemoteEvent c2s sans jamais lever d'erreur (remote absente = rien).
+local lastFired: { [string]: number } = {}
 local function fireRemote(name: string, ...: any)
 	if not Names[name] then
 		return
 	end
+	-- Anti-rebond : un double clic n'envoie qu'un événement (les remotes de file sont limitées à 3 par 10 s).
+	local now = os.clock()
+	if lastFired[name] and now - lastFired[name] < 0.6 then
+		return
+	end
+	lastFired[name] = now
 	local ok, remote = pcall(Remotes.get, Names[name])
 	if ok then
 		(remote :: RemoteEvent):FireServer(...)

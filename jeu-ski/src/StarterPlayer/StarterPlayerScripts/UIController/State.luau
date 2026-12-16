@@ -77,10 +77,20 @@ function State.persistTutorial(saved: { status: string, index: number })
 	end
 end
 
+local languagePending = nil
+
 function State.persistLanguage(lang: string)
-	local ok, remote = pcall(Remotes.get, Names.SetLanguage)
-	if ok then
-		(remote :: RemoteEvent):FireServer(lang)
+	local first = languagePending == nil
+	languagePending = lang
+	if first then
+		task.delay(0.6, function()
+			local code = languagePending
+			languagePending = nil
+			local ok, remote = pcall(Remotes.get, Names.SetLanguage)
+			if ok and code then
+				(remote :: RemoteEvent):FireServer(code)
+			end
+		end)
 	end
 end
 

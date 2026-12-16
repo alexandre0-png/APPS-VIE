@@ -769,4 +769,11 @@ H.test("freestyle : états du concours et résumé de session validés, aucun mo
 	H.eq(FreestyleModel.normalizeResult({ score = -5 }).score, 0)
 end)
 
+H.test("schéma SetTutorialState : l'index maximal couvre toutes les étapes du tutoriel (pas de dérive)", function()
+	local Definitions = require("../src/ReplicatedStorage/Remotes/Definitions")
+	local def = Definitions.Definitions[Definitions.Names.SetTutorialState]
+	H.ok(def ~= nil, "remote SetTutorialState déclarée")
+	H.ok(#UI.Tutorial.Steps <= def.args[2].max, "étapes " .. #UI.Tutorial.Steps .. " > max " .. tostring(def.args[2].max))
+end)
+
 H.finish("ui_models")
