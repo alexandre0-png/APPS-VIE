@@ -64,6 +64,9 @@ local views: { hud: any, menu: any, tutorial: any, toast: any, race: any }? = ni
 local started = false
 local lastInput: string? = nil
 local profileKey = ""
+-- Derniers états serveur de course / bataille / freestyle et visibilité du HUD : rejoués après une reconstruction de
+-- l'interface (rotation, changement de plateforme ou de langue) pour ne pas perdre bandeau, bouton Quitter et chrono.
+local replay: { race: any, battle: any, freestyle: any, freestyleLive: any, hudVisible: boolean } = { race = nil, battle = nil, freestyle = nil, freestyleLive = nil, hudVisible = true }
 
 ----------------------------------------------------------------------------------------------------
 -- Contexte de mise en page (recalculé quand l'appareil, la rotation ou la taille change)
@@ -302,6 +305,19 @@ local function buildViews()
 		}),
 	}
 	views.menu.focusCurrent()
+	views.hud.setVisible(replay.hudVisible)
+	if replay.race then
+		views.race.setState(replay.race, hud)
+	end
+	if replay.battle then
+		views.race.setBattleState(replay.battle)
+	end
+	if replay.freestyle then
+		views.race.setFreestyleState(replay.freestyle, hud)
+		if replay.freestyleLive then
+			views.race.setFreestyleState(replay.freestyleLive, hud)
+		end
+	end
 end
 
 rebuild = function()
@@ -383,6 +399,9 @@ local function bindRemotes()
 			local ok, remote = pcall(Remotes.get, Names.RaceState)
 			if ok then
 				(remote :: RemoteEvent).OnClientEvent:Connect(function(state: any)
+					if type(state) == "table" and state.phase ~= "event" then
+						replay.race = if state.phase == "cancelled" then nil else state
+					end
 					if views then
 						views.race.setState(state, hud)
 					end
@@ -396,6 +415,9 @@ local function bindRemotes()
 			local ok, remote = pcall(Remotes.get, Names.BattleState)
 			if ok then
 				(remote :: RemoteEvent).OnClientEvent:Connect(function(state: any)
+					if type(state) == "table" then
+						replay.battle = if state.phase == "queued" or state.phase == "countdown" then state else nil
+					end
 					if views then
 						views.race.setBattleState(state)
 					end
@@ -424,6 +446,16 @@ local function bindRemotes()
 			local ok, remote = pcall(Remotes.get, Names.FreestyleState)
 			if ok then
 				(remote :: RemoteEvent).OnClientEvent:Connect(function(state: any)
+					if type(state) == "table" then
+						if state.phase == "live" then
+							replay.freestyleLive = state
+						elseif state.phase == "lobby" or state.phase == "running" or state.phase == "collecting" then
+							replay.freestyle = state
+							replay.freestyleLive = nil
+						else
+							replay.freestyle, replay.freestyleLive = nil, nil
+						end
+					end
 					if views then
 						views.race.setFreestyleState(state, hud)
 					end
@@ -444,6 +476,7 @@ local function bindRemotes()
 			local ok, remote = pcall(Remotes.get, Names.RaceResult)
 			if ok then
 				(remote :: RemoteEvent).OnClientEvent:Connect(function(result: any)
+					replay.race = nil
 					if views then
 						views.race.showResult(result, hud)
 					end
@@ -527,12 +560,18 @@ end
 -- Reconstruit l'interface si la plateforme, l'orientation ou la langue changent (vérifié 4 fois par seconde).
 local function watchLayout()
 	task.spawn(function()
+		local candidate = nil
 		while true do
 			task.wait(0.25)
 			State.platform = detectPlatform()
-			local ctx = buildCtx()
-			if keyOf(ctx) ~= profileKey then
-				rebuild()
+			local key = keyOf(buildCtx())
+			if key == profileKey then
+				candidate = nil
+			elseif key ~= candidate then
+				candidate = key -- anti-rebond : la nouvelle mise en page doit rester stable 0,25 s
+			elseif not (replay.race or replay.battle or replay.freestyle) then
+				candidate = nil
+				rebuild() -- jamais en pleine course : le bandeau et le bouton Quitter restent intacts
 			end
 		end
 	end)
@@ -596,6 +635,7 @@ UIController.Hud = {
 		HudModel.setCheckpoint(hud, index, total, distanceStuds)
 	end,
 	setVisible = function(visible: boolean)
+		replay.hudVisible = visible
 		if views then
 			views.hud.setVisible(visible)
 		end

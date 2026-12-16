@@ -215,7 +215,7 @@ function MapScreen.render(container: Instance, ctx, env)
 					Size = UDim2.fromOffset(z.rect.w * size.X, z.rect.h * size.Y),
 					ZIndex = 6,
 				}, canvas)
-				W.create("TextLabel", {
+				local mark = W.create("TextLabel", {
 					BackgroundTransparency = 1,
 					Size = UDim2.fromScale(1, 1),
 					Text = "?",
@@ -224,6 +224,7 @@ function MapScreen.render(container: Instance, ctx, env)
 					FontFace = Theme.fontBold,
 					ZIndex = 7,
 				}, fog)
+				W.create("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 40 }, mark)
 			end
 		end
 		progress.Text = if model.zoneCount > 0 then ctx.t("ui.map.discovered.label") .. " · " .. ctx.t("ui.map.progress.label", { n = model.discoveredCount, total = model.zoneCount }) else ""
@@ -248,6 +249,19 @@ function MapScreen.render(container: Instance, ctx, env)
 	local stateConn = State.changed:connect(function(kind)
 		if kind == "discovered" or kind == "profile" then
 			model = MapModel.build(Tracks, MapLayout, UI, State.discovered)
+			-- la sélection pointe sur l'ancien modèle : on la retrouve par identifiant dans le nouveau
+			if selected then
+				local found = nil
+				for _, list in { model.runs, model.lifts, model.pois } do
+					for _, entity in list do
+						if entity.id == selected.id and entity.kind == selected.kind then
+							found = entity
+						end
+					end
+				end
+				selected = found
+				info.Text = describe(selected)
+			end
 			rebuildLists()
 			redraw()
 		end

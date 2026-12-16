@@ -80,13 +80,19 @@ function SettingsScreen.render(container: Instance, ctx, env)
 			position = UDim2.new(1, -valueW, 0, 0),
 			name = "Value",
 		})
-		local track = W.frame(area, {
-			Size = UDim2.new(1, -(btnW * 2 + valueW + 16), 0, math.max(10, ctx.size(14))),
-			Position = UDim2.new(0, btnW + 8, 0.5, 0),
+		-- Zone de capture tactile (hauteur >= cible minimale) autour de la piste visuelle.
+		local hit = W.frame(area, {
+			Size = UDim2.new(1, -(btnW * 2 + valueW + 16), 1, 0),
+			Position = UDim2.new(0, btnW + 8, 0, 0),
+			Name = "SliderHit",
+			Active = true,
+		})
+		local track = W.frame(hit, {
+			Size = UDim2.new(1, 0, 0, math.max(10, ctx.px(14))),
+			Position = UDim2.new(0, 0, 0.5, 0),
 			AnchorPoint = Vector2.new(0, 0.5),
 			BackgroundColor3 = c.PanelAlt,
 			Name = "Track",
-			Active = true,
 		})
 		W.corner(track, 8)
 		local fill = W.frame(track, { Size = UDim2.fromScale(0, 1), BackgroundColor3 = c.Accent, Name = "Fill" })
@@ -98,7 +104,7 @@ function SettingsScreen.render(container: Instance, ctx, env)
 		end
 		table.insert(
 			connections,
-			track.InputBegan:Connect(function(input: InputObject)
+			hit.InputBegan:Connect(function(input: InputObject)
 				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 					dragging = true
 					setFromX(input.Position.X)
@@ -161,8 +167,7 @@ function SettingsScreen.render(container: Instance, ctx, env)
 		table.insert(updaters, function()
 			for i, option in s.options do
 				local selected = State.settings[key] == option
-				buttons[i].BackgroundColor3 = if selected then c.Accent else c.PanelAlt
-				buttons[i].TextColor3 = if selected then c.AccentText else c.Text
+				W.paint(buttons[i], if selected then c.Accent else c.PanelAlt, if selected then c.AccentText else c.Text)
 			end
 		end)
 	end
@@ -182,8 +187,7 @@ function SettingsScreen.render(container: Instance, ctx, env)
 		table.insert(updaters, function()
 			local on = State.settings[key] == true
 			btn.Text = if on then ctx.t("ui.common.on.btn") else ctx.t("ui.common.off.btn")
-			btn.BackgroundColor3 = if on then c.Accent else c.PanelAlt
-			btn.TextColor3 = if on then c.AccentText else c.Text
+			W.paint(btn, if on then c.Accent else c.PanelAlt, if on then c.AccentText else c.Text)
 		end)
 	end
 
@@ -223,8 +227,7 @@ function SettingsScreen.render(container: Instance, ctx, env)
 	table.insert(updaters, function()
 		for code, btn in langButtons do
 			local selected = State.language == code
-			btn.BackgroundColor3 = if selected then c.Accent else c.PanelAlt
-			btn.TextColor3 = if selected then c.AccentText else c.Text
+			W.paint(btn, if selected then c.Accent else c.PanelAlt, if selected then c.AccentText else c.Text)
 		end
 	end)
 
