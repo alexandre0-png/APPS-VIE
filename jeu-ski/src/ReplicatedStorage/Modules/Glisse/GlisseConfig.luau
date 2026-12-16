@@ -412,6 +412,7 @@ GlisseConfig.tricks = {
 		method = 140,
 	},
 	grabMinHold = 0.25, -- s de maintien pour compter un grab
+	maxGrabsPerSession = 10, -- grabs comptés par session (déclaratifs : non vérifiables par le serveur)
 	airPointsPerSecond = 120, -- au-delà de minAirTime
 	switchBonus = 0.15, -- fraction ajoutée pour une réception en switch
 	sketchyQuality = 0.35, -- qualité de réception sous laquelle la figure vaut moitié
