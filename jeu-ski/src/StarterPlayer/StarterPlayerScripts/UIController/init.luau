@@ -230,7 +230,7 @@ local function buildViews()
 		})
 	end
 	renderers.leaderboards = function(container: Instance, c)
-		return BoardsScreen.render(container, c, {})
+		return BoardsScreen.render(container, c)
 	end
 	renderers.shop = function(container: Instance, c)
 		return ShopScreen.render(container, c, { toast = showToast })

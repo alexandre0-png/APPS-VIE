@@ -6,7 +6,6 @@ local RunService = game:GetService("RunService")
 
 local BoardModel = require(ReplicatedStorage.Shared.UI.BoardModel)
 local Hud = require(ReplicatedStorage.Shared.UI.Hud)
-local RaceModel = require(ReplicatedStorage.Shared.UI.RaceModel)
 local TracksConfig = require(ReplicatedStorage.Config.Tracks)
 local UI = require(ReplicatedStorage.Config.UI)
 local Net = require(script.Parent.Parent.Net)
@@ -19,7 +18,7 @@ local CACHE_SECONDS = 30
 local cache = {} -- partagé entre ouvertures : [clé] = { at, rows }
 local names = {} -- [userId] = nom résolu
 
-function BoardsScreen.render(container: Instance, ctx, env)
+function BoardsScreen.render(container: Instance, ctx)
 	local root = W.frame(container, { Size = UDim2.fromScale(1, 1), Name = "Boards" })
 	W.padding(root, ctx.size(10))
 	W.list(root, true, ctx.size(6))
