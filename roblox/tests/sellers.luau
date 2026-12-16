@@ -349,10 +349,10 @@ return function(env)
 				end
 			end
 		end
-		return n == 8 * 5
+		return n == 8 * 4 -- par vendeur : étiquette de la planche + 3 lignes du panneau (retour Studio du 2026-12-16 : 4 lignes -> 3)
 	end)())
 	-- Refonte v3 : les panneaux des vendeurs sont en STUDS (<= 2,5 de haut), jamais au premier plan, visibles jusqu'à 40 studs, textes bornés.
-	check("Billboard : 40 studs, pas au premier plan, taille en studs (<= 2,5 de haut), icône + nom + prix + 2 exemples", (function()
+	check("Billboard : 40 studs, pas au premier plan, taille en studs (<= 2,5 de haut), 3 lignes (icône + nom, prix court, accroche <= 18 caractères)", (function()
 		for _, id in ipairs(wanted) do
 			local v = D.vendor(id)
 			local g = info.vendors[id].billboard
@@ -360,10 +360,15 @@ return function(env)
 				return false
 			end
 			local fond = g:FindFirstChild("Fond")
-			if fond == nil or fond:FindFirstChild("Icone").Text ~= v.emoji .. " " .. v.title or fond:FindFirstChild("Prix").Text ~= D.priceLine(v, Config) then
+			if fond == nil or fond:FindFirstChild("Icone").Text ~= v.emoji .. " " .. v.title or fond:FindFirstChild("Prix").Text ~= D.priceShort(v, Config) then
 				return false
 			end
-			if fond:FindFirstChild("Exemple1").Text ~= v.lines[1] or fond:FindFirstChild("Exemple2").Text ~= v.lines[2] or fond:FindFirstChild("Icone").TextSize < 24 or fond:FindFirstChild("Prix").TextSize < 18 or fond:FindFirstChild("Icone").TextSize > 32 or fond:FindFirstChild("Icone").TextScaled ~= true then
+			local tagLen = 0
+			for _ in string.gmatch(v.tag or "", "[\1-\127\194-\244][\128-\191]*") do
+				tagLen = tagLen + 1
+			end
+			if fond:FindFirstChild("Accroche") == nil or fond:FindFirstChild("Accroche").Text ~= v.tag or tagLen == 0 or tagLen > D.TAG_MAX or fond:FindFirstChild("Exemple1") ~= nil or fond:FindFirstChild("Exemple2") ~= nil
+				or fond:FindFirstChild("Icone").TextSize < 24 or fond:FindFirstChild("Prix").TextSize < 18 or fond:FindFirstChild("Icone").TextSize > 32 or fond:FindFirstChild("Icone").TextScaled ~= true then
 				return false
 			end
 		end

@@ -23,7 +23,6 @@ end
 -- Retour Studio : hauteur de la barre Roblox (menu, chat, micro : 58 px réels avec l'interface actuelle). Le HUD (ScreenInsets = CoreUISafeInsets)
 -- commence normalement SOUS elle ; si la zone de l'interface n'a pas été réduite (réglage absent, ancien client), topPad la dégage quand même.
 Layout.TOP_BAR = 58
-Layout.COMPACT_H = 470 -- hauteur de conception sous laquelle la vitesse se range à droite des pièces
 Layout.TOOLS = { w = 160, h = 74, gap = 6 } -- boutons de base (porte + fraîcheur de l'œuf), sous la colonne de gauche (Layout.tools)
 -- Marge haute à AJOUTER (px réels) : cut = hauteur que la zone sûre a déjà retirée à l'écran (viewport - zone de l'interface). Jamais négative.
 function Layout.topPad(cut)
@@ -58,15 +57,11 @@ function Layout.rects(vw, vh, navCount, topPad, prof)
 	local toastsTop, toastsH = top + 46, 76
 	local right = (nav.y < toastsTop + toastsH) and (nav.x - e) or (dw - e)
 	local toastsW = math.min(240, right - (e + 196 + e))
-	-- Retour Studio : écran bas (téléphone en paysage, dh < COMPACT_H) : le compteur de vitesse passe À DROITE des pièces (une rangée) au lieu
-	-- d'empiler 4 blocs à gauche (la vitesse chevauchait l'objectif et les boutons de base).
-	local compact = dh < Layout.COMPACT_H
-	local col = compact and 0 or 58
+	-- Retour Studio du 2026-12-16 : plus de compteur de vitesse (supprimé du HUD) : l'objectif monte juste sous l'écusson des pièces.
 	local r = {
 		pillCoins = { x = e, y = top, w = 196, h = 52 },
-		pillSpeed = compact and { x = e + 202, y = top, w = 196, h = 52 } or { x = e, y = top + 58, w = 196, h = 52 },
-		objective = { x = e, y = top + col + 60, w = 196, h = 78 },
-		carry = { x = e, y = top + col + 146, w = 170, h = 26 },
+		objective = { x = e, y = top + 60, w = 196, h = 78 },
+		carry = { x = e, y = top + 146, w = 170, h = 26 },
 		hp = { x = e, y = dh - e - 44 - 28, w = 170, h = 22 }, -- au-dessus des conseils, bas gauche (jamais au centre)
 		banner = { x = dw - e - rightW, y = top, w = rightW, h = 40 },
 		toasts = { x = right - toastsW, y = toastsTop, w = toastsW, h = toastsH },
@@ -84,7 +79,7 @@ end
 function Layout.extras(r, dw, e, profile)
 	local o = r.objective
 	local skip = { x = o.x + o.w + 4, y = o.y, w = 58, h = 44 }
-	local leftEdge = math.max(skip.x + skip.w, r.pillSpeed.x + r.pillSpeed.w) + e
+	local leftEdge = math.max(skip.x + skip.w, r.pillCoins.x + r.pillCoins.w) + e
 	local span = r.banner.x - e - leftEdge
 	local away
 	if span >= 220 then
@@ -101,7 +96,7 @@ end
 -- * coins réservés (REFONTE_V3_REFERENCES §1.2) : bas-gauche (joystick) et bas-droite (saut), en px réels dans prof.joy / prof.jump : aucun élément dedans ;
 -- * cibles du rail espacées de prof.gap (>= 8 px réels) ;
 -- * profil « haut » (tablette, téléphone en portrait) : colonne de gauche comme au bureau, rail en colonne(s) à droite AU-DESSUS du bouton de saut ;
--- * profil « bas » (téléphone en paysage, zone de 300 px de haut environ) : une rangée en haut (pièces, vitesse, objectif, Passer), rail en barre
+-- * profil « bas » (téléphone en paysage, zone de 300 px de haut environ) : une rangée en haut (pièces, objectif, Passer), rail en barre
 --   horizontale centrée en bas ENTRE le joystick et le saut, bannière d'événement et notifications en haut à droite.
 Layout.TOUCH_PILL = { phone = 150, tablet = 196 }
 Layout.TARGET_TOUCH = 52 -- cible tactile en px de conception : 52 x 0,85 (échelle plancher) = 44 px réels
@@ -130,7 +125,6 @@ function Layout.touchRects(vw, vh, navCount, topPad, prof)
 	local ow = Layout.TOUCH_OBJ[prof.class] or 196
 	local r = {}
 	r.pillCoins = { x = e, y = top, w = pw, h = 52 }
-	r.pillSpeed = { x = e + pw + 6, y = top, w = pw, h = 52 }
 	-- profil « haut » si la colonne de gauche (objectif, œuf porté, boutons de base) et le conseil tiennent au-dessus du joystick
 	local T = Layout.TARGET_TOUCH
 	local toolsH = Layout.TOOLS_TOUCH_H
@@ -151,7 +145,7 @@ function Layout.touchRects(vw, vh, navCount, topPad, prof)
 		r.hint = { x = e, y = hintY, w = hw, h = T }
 		r.hp = { x = e, y = hintY - 28, w = 170, h = 22 }
 		-- bannière et notifications : en haut à droite s'il y a la place, sinon empilées dans la colonne de gauche sous les boutons de base
-		local leftEdge = math.max(r.pillSpeed.x + pw, skip.x + skip.w) + e
+		local leftEdge = math.max(r.pillCoins.x + pw, skip.x + skip.w) + e
 		local rightW = math.min(330, dw - e - leftEdge)
 		if rightW >= 180 then
 			r.banner = { x = dw - e - rightW, y = top, w = rightW, h = 40 }
@@ -170,10 +164,11 @@ function Layout.touchRects(vw, vh, navCount, topPad, prof)
 		ex.skip, ex.tools, ex.target = skip, tools, T
 		return r, s, dw, dh, ex
 	end
-	-- profil « bas » : rangée du haut
-	r.objective = { x = e + 2 * (pw + 6), y = top, w = ow, h = 78 }
+	-- profil « bas » : rangée du haut. Sans compteur de vitesse (retour Studio du 2026-12-16), l'objectif se range juste après la colonne de l'œuf porté
+	-- (170 px) ; la bannière et les notifications restent à leur place d'avant (à droite, hors de la zone du personnage).
+	r.objective = { x = math.max(e + pw + 6, e + 170 + e), y = top, w = ow, h = 78 }
 	skip = { x = r.objective.x + ow + 4, y = top, w = 58, h = T }
-	local rowRight = skip.x + skip.w
+	local rowRight = math.max(skip.x + skip.w, e + 2 * (pw + 6) + ow + 4 + 58)
 	r.carry = { x = e, y = top + 58, w = 170, h = 26 }
 	local tools = { x = e, y = top + 88, w = Layout.TOOLS.w, h = toolsH }
 	-- rail : barre horizontale centrée entre le joystick et le saut ; sinon colonne(s) à droite au-dessus du saut

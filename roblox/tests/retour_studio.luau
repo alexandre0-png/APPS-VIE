@@ -97,7 +97,7 @@ return function(env)
 	check("Boutique, rapport d'assets, disposition et hub : aucune chaîne avec un glyphe hors liste sûre" .. (#T.clean == 0 and "" or " : " .. table.concat(T.clean, " | ")), #T.clean == 0)
 	check("Filtre branché : PlayerGui et workspace (jeu et hub)", has(T.cli, "L10.UiStyle.guardGlyphs(player:WaitForChild(\"PlayerGui\"))") and has(T.cli, "L10.UiStyle.guardGlyphs(workspace)") and has(T.hub, "UiStyle.guardGlyphs(player:WaitForChild(\"PlayerGui\"))") and has(T.hub, "UiStyle.guardGlyphs(workspace)"))
 	check("Bouton de fermeture : croix DESSINÉE (deux barres), plus de glyphe « ✕ » (jeu et hub)", has(T.cli, 'Name = "Cross"') and has(T.hub, 'Name = "Cross"') and not has(codeOf(T.cli), 'Text = "✕"') and not has(codeOf(T.hub), 'Text = "✕"'))
-	check("HUD : pièce dessinée (CoinIcon) à la place de 🪙, plus de « 🪙 » dans la boutique ni le HUD", has(T.cli, 'pill(8, "coin", COL.yellow)') and has(T.cli, "CoinIcon.build(f, 1, 38)") and not has(codeOf(T.cli), '"🪙 " .. fmt(coins())'))
+	check("HUD : monnaie DESSINÉE (écusson CurrencyBadge, refonte v4) à la place de 🪙, plus de « 🪙 » dans la boutique ni le HUD", has(T.cli, "CurrencyBadge.build(f, {") and has(T.cli, "local coinsBig, coinsSmall, coinsScale, coinsFrame = coinBadge()") and not has(codeOf(T.cli), '"🪙 " .. fmt(coins())'))
 	check("Rail et « Plus » : icônes en image (Config.ICONS), aucun emoji de repli", (function()
 		for _, r in ipairs(U.RAIL) do
 			if U.badGlyph(r.icon) or (r.key ~= "robux" and not (type(r.iconKey) == "string" and Config.ICONS[r.iconKey])) then
@@ -172,12 +172,12 @@ return function(env)
 			local vh = dev[2] - cut
 			local r, s, _, dh = Layout.rects(dev[1], vh, 6, Layout.topPad(cut))
 			local barBottom = 58 - cut -- bas de la barre Roblox dans le repère de la zone de l'interface (px réels)
-			for _, name in ipairs({ "pillCoins", "pillSpeed", "objective", "banner" }) do
+			for _, name in ipairs({ "pillCoins", "objective", "banner" }) do
 				if r[name].y * s < barBottom + 4 then
 					T.lay[#T.lay + 1] = dev[1] .. "x" .. dev[2] .. "/" .. cut .. ":" .. name .. " sous la barre"
 				end
 			end
-			local top = { "pillCoins", "pillSpeed", "objective", "carry" }
+			local top = { "pillCoins", "objective", "carry" }
 			for i = 1, #top do
 				for j = i + 1, #top do
 					if Layout.overlap(r[top[i]], r[top[j]]) then
@@ -189,18 +189,18 @@ return function(env)
 				end
 			end
 			local tools = Layout.tools(r) -- boutons de base (porte) : sous la colonne, sans chevauchement (barre de vie : seulement si la place existe)
-			for _, other in ipairs({ "pillCoins", "pillSpeed", "objective", "carry", "banner", "nav", "hint", "toasts" }) do
+			for _, other in ipairs({ "pillCoins", "objective", "carry", "banner", "nav", "hint", "toasts" }) do
 				if Layout.overlap(tools, r[other]) then
 					T.lay[#T.lay + 1] = dev[1] .. "x" .. dev[2] .. "/" .. cut .. ":tools/" .. other
 				end
 			end
 		end
 	end
-	check("Disposition (téléphone 800x360, bureau, tablette ; zone réduite ou non) : compteurs, vitesse, objectif et bannière sous la barre, sans chevauchement" .. (#T.lay == 0 and "" or " : " .. table.concat(T.lay, ", ")), #T.lay == 0)
-	check("Téléphone en paysage : vitesse à droite des pièces (une rangée), bureau : colonne", (function()
+	check("Disposition (téléphone 800x360, bureau, tablette ; zone réduite ou non) : écusson des pièces, objectif et bannière sous la barre, sans chevauchement" .. (#T.lay == 0 and "" or " : " .. table.concat(T.lay, ", ")), #T.lay == 0)
+	check("Retour Studio du 2026-12-16 : plus de compteur de vitesse dans la disposition ; l'objectif suit directement l'écusson des pièces", (function()
 		local rp = Layout.rects(800, 302, 6, 0)
 		local rd = Layout.rects(1920, 1022, 6, 0)
-		return rp.pillSpeed.y == rp.pillCoins.y and rp.pillSpeed.x > rp.pillCoins.x + rp.pillCoins.w and rd.pillSpeed.x == rd.pillCoins.x and rd.pillSpeed.y > rd.pillCoins.y
+		return rp.pillSpeed == nil and rd.pillSpeed == nil and rd.objective.y > rd.pillCoins.y + rd.pillCoins.h and rd.objective.y - (rd.pillCoins.y + rd.pillCoins.h) <= 12
 	end)())
 	check("Client : boutons de base placés par Layout (Layout.tools au bureau, Layout.touchRects sur tactile ; plus d'ancrage au milieu de l'écran)", has(T.cli, "local tr = ex.tools") and has(fs.readFile("roblox/src/ReplicatedStorage/Layout.lua"), "tools = Layout.tools(r)") and not has(T.cli, "Position = UDim2.new(0, 10, 0.5, 70)"))
 	check("Client : disposition calculée sur la zone de l'interface (gui.AbsoluteSize) avec Layout.topPad, recalculée quand elle change", has(T.cli, "Layout.rects(w, h, math.max(1, navShown), Layout.topPad(cut), L15.device)") and has(T.cli, 'gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(applyLayout)') and has(T.hub, "Layout.topPad(cut)"))

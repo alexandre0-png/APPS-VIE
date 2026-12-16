@@ -62,9 +62,11 @@ TooltipsData.BY_TEXT = {
 	{ prefix = "accepter", title = "Accepter", text = "Accepte l'invitation de ce joueur.", icon = "ui_coeur" },
 	{ prefix = "refuser", title = "Refuser", text = "Décline l'invitation : l'autre joueur est prévenu.", icon = "ui_cadenas" },
 	{ prefix = "confirmer", title = "Confirmer", text = "Valide ton choix. Un échange ne se fait que si les deux joueurs confirment.", icon = "ui_coeur" },
-	-- protections
-	{ prefix = "pieces", title = "Protection en pièces", text = "Achète le niveau suivant en pièces (la maison doit avoir le niveau requis).", icon = "ui_bouclier" },
-	{ prefix = "robux", title = "Achat en Robux", text = "Roblox demande ta confirmation, puis le serveur vérifie l'achat.", icon = "ui_bouclier" },
+	-- protections : SEULEMENT les boutons d'achat du comptoir (« Pièces : 800 », « Robux : R$ 45 »). Retour Studio du 2026-12-16 : la règle « pieces »
+	-- reconnaissait aussi la puce de filtre « Pièces » de la boutique (et « robux » l'onglet « Robux ») : l'infobulle « Protection en pièces » s'affichait
+	-- par-dessus la boutique. Le deux-points fait maintenant partie du préfixe.
+	{ prefix = "pieces :", title = "Protection en pièces", text = "Achète le niveau suivant en pièces (la maison doit avoir le niveau requis).", icon = "ui_bouclier" },
+	{ prefix = "robux :", title = "Achat en Robux", text = "Roblox demande ta confirmation, puis le serveur vérifie l'achat.", icon = "ui_bouclier" },
 }
 
 -- Minuscules sans accents (lettres françaises courantes), espaces de tête retirés.
@@ -141,6 +143,37 @@ function TooltipsData.place(target, size, screen)
 	x = math.max(m, math.min(x, sw - w - m))
 	y = math.max(m, math.min(y, sh - h - m))
 	return math.floor(x), math.floor(y)
+end
+
+-- Retour Studio du 2026-12-16 : UNE infobulle à la fois, jamais orpheline. Règles pures appliquées par Tooltips.client.lua.
+-- Afficher ? ctx = { cine = cinématique en cours, modalOpen = une fenêtre est ouverte, inModal = le bouton est DANS cette fenêtre, onScreen = bouton visible }.
+-- Une fenêtre ouverte (boutique, protections...) : aucune infobulle d'un bouton du HUD ou du monde par-dessus ; et dans la fenêtre, seulement à la manette
+-- (sélection) : à la souris et au toucher, les cartes portent déjà leur texte (l'infobulle couvrait les onglets).
+function TooltipsData.canShow(ctx, mode)
+	if type(ctx) ~= "table" or ctx.cine == true or ctx.onScreen == false then
+		return false
+	end
+	if ctx.modalOpen == true then
+		return ctx.inModal == true and mode == "select"
+	end
+	return true
+end
+-- Masquer ? st = { attached = bouton encore dans l'interface, visible = bouton et ses parents visibles, hovering = souris dessus (mode survol),
+-- modalChanged = une fenêtre s'est ouverte / fermée ou a changé d'onglet depuis l'affichage, elapsed = secondes depuis l'affichage }, mode = "hover" |
+-- "press" | "select". Retourne vrai si l'infobulle doit disparaître tout de suite.
+TooltipsData.HOVER_MAX = 8 -- filet : même souris immobile, une infobulle de survol ne reste pas plus de 8 s
+function TooltipsData.shouldHide(st, mode)
+	if type(st) ~= "table" then
+		return true
+	end
+	if st.attached ~= true or st.visible ~= true or st.modalChanged == true then
+		return true
+	end
+	local t = (type(st.elapsed) == "number" and st.elapsed == st.elapsed) and st.elapsed or math.huge
+	if mode == "hover" then
+		return st.hovering ~= true or t > TooltipsData.HOVER_MAX
+	end
+	return t > TooltipsData.SHOW_MAX
 end
 
 return TooltipsData

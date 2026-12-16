@@ -115,6 +115,8 @@ game_tree = [
             item("LocalScript", "EggAura", read("StarterPlayerScripts/EggAura.client.lua")),  # lot graphismes 4 : halos d'œufs, bulles de protection (aucune PointLight)
             item("LocalScript", "EnvAnim", read("StarterPlayerScripts/EnvAnim.client.lua")),  # lot 25 : environnement vivant (client seulement)
             item("LocalScript", "Tooltips", read("StarterPlayerScripts/Tooltips.client.lua")),  # lot 24 : infobulles (survol, appui long, manette)
+            item("LocalScript", "UiGuard", read("StarterPlayerScripts/UiGuard.client.lua")),  # menus v4 : garde-fou des décors d'interface translucides orphelins
+            item("ModuleScript", "CurrencyBadge", read("StarterPlayerScripts/CurrencyBadge.lua")),  # menus v4 : écusson de monnaie dessiné (requis par Client)
             item("LocalScript", "PetGaze", read("StarterPlayerScripts/PetGaze.client.lua")),  # lot 26 : regard des pets vers le joueur proche (client seulement)
             item("LocalScript", "ProtectionsUi", read("StarterPlayerScripts/ProtectionsUi.client.lua")),  # lot 22 : boutique des protections (menu de la base)
             item("LocalScript", "ArenaEntry", read("StarterPlayerScripts/ArenaEntry.client.lua")),  # refonte v3 : colisée estompé quand la caméra est dans l'entrée
