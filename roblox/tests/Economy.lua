@@ -41,6 +41,24 @@ function Economy.projectedPets(Config)
 	return out
 end
 
+-- 2026-12-14 (économie et finalité) : JOUEUR DE RÉFÉRENCE des cibles du propriétaire (tests/economie_fin.luau, tools/sim_economy.py jeu / fin) :
+-- jeu réel sans tapis, joueur qui épargne vers l'œuf suivant (saveRatio 6, saveUp), œufs offerts par le serveur au début : œuf de bienvenue
+-- (Config.WELCOME : 20 s, rareté eggTier, éclosion FIRST_EGG_SECONDS ; en jeu il attend la fin du tutoriel) et œuf « premier pic » (Config.FIRST_EPIC,
+-- à atPlayed s de jeu). Le bestiaire réel (Bestiary.PETS dans Config.PETS) est à charger par l'appelant, comme Config le fait en jeu.
+function Economy.refOpts(Config, seed, extra)
+	local o = { seed = seed, stream = false, saveRatio = 6, saveUp = true, gifts = {} }
+	if Config.WELCOME and Config.WELCOME.eggTier then
+		o.gifts[#o.gifts + 1] = { at = Config.WELCOME.delay, tier = Config.WELCOME.eggTier, hatch = Config.FIRST_EGG_SECONDS }
+	end
+	if Config.FIRST_EPIC then
+		o.gifts[#o.gifts + 1] = { at = Config.FIRST_EPIC.atPlayed, tier = Config.FIRST_EPIC.tier }
+	end
+	for k, v in pairs(extra or {}) do
+		o[k] = v
+	end
+	return o
+end
+
 function Economy.simulate(Config, Rules, minutes, opts)
 	opts = opts or {}
 	if opts.projected then
@@ -83,6 +101,15 @@ function Economy.run(Config, Rules, minutes, opts)
 		seed3 = (seed3 * 48271) % 2147483647
 		return seed3 / 2147483647
 	end
+	-- Économie et finalité (2026-12-14) : quatrième flux, réservé à la couveuse de collection (opts.collect). Sans elle, jamais consommé.
+	local seed4 = ((opts.seed or 12345) * 15485863 + 11) % 2147483647
+	if seed4 == 0 then
+		seed4 = 1
+	end
+	local function rnd4()
+		seed4 = (seed4 * 48271) % 2147483647
+		return seed4 / 2147483647
+	end
 	local up = {}
 	for _, u in ipairs(Config.UPGRADES) do
 		up[u.key] = 0
@@ -90,10 +117,13 @@ function Economy.run(Config, Rules, minutes, opts)
 	local coins, hatched, pity = Config.START_COINS or 50, 0, 0
 	local earned = 0 -- pièces gagnées depuis le début (revenu + reventes), pour les temps de gain
 	local slots = { { k = "e", t = 1, ends = Config.FIRST_EGG_SECONDS or 6 } } -- œuf de départ gratuit (Data.default)
-	local log = { marks = {}, firstEggTier = {}, firstUp = {}, spent = {}, firstPetTier = {}, baseLevelAt = {}, afford = {}, earnedAt = {} }
+	local log = { marks = {}, firstEggTier = {}, firstUp = {}, spent = {}, firstPetTier = {}, baseLevelAt = {}, afford = {}, earnedAt = {}, speciesAt = {}, tierTimes = {} }
+	-- Économie et finalité (2026-12-14) : dépenses par poste (pièces), sans effet sur les décisions du robot (mesures identiques au bit près).
+	log.spentUp, log.spentEgg, log.spentCollect = 0, 0, 0
 	local baseScore = 0
 	local dex, species = {}, 0
 	local dexN = {}
+	local collectEgg = nil -- couveuse de collection (opts.collect)
 	local level = 1
 	local function cap()
 		return Rules.capacity(up, level)
@@ -218,7 +248,7 @@ function Economy.run(Config, Rules, minutes, opts)
 	-- >= TIER_GATE.pillar (Ultra Rare 42,9 Md -> Secret 45 Md : premier Secret inchangé) : règle inactive, mesures identiques au bit près. Flux de référence (stream vrai) : comportement d'origine. opts.churn = true rétablit l'ancien robot (comparaison).
 	-- Modèle du robot seulement : le jeu n'est pas touché.
 	local noChurn = not useBelt and opts.churn ~= true
-	local SAVE_RATIO = 2
+	local SAVE_RATIO = opts.saveRatio or 2 -- 2026-12-14 : réglable (tools/sim_economy.py jeu : robot qui épargne vers le Rare, écart Peu commun 3 500 -> Rare 20 000 = x5,7)
 	local function saveFor(tier)
 		if tier >= Config.TIER_GATE.pillar then
 			return false -- dès Mythique, règle « joueur riche » ci-dessous : le robot continue d'éclore la même rareté (inchangé)
@@ -230,6 +260,16 @@ function Economy.run(Config, Rules, minutes, opts)
 		end
 		return false
 	end
+	-- 2026-12-14 : avec opts.saveUp, le joueur riche ne rachète pas sa rareté (taille, mutation) tant qu'une rareté supérieure vendue en pièces
+	-- n'a jamais été achetée : il épargne pour elle (sinon, Mythique moins cher que 0,5 % des pièces = rachat sans fin, Ultra Rare jamais atteint).
+	local function aimAbove(tier)
+		for u = tier + 1, shopMax do
+			if Config.tierLive(u) and (Config.EGG_PRICE[u] or 0) > 0 and log.firstEggTier[u] == nil then
+				return true
+			end
+		end
+		return false
+	end
 	local function makeRoom(tier, doSell, price)
 		local i = freeSlot()
 		if not i and sellPets then
@@ -237,7 +277,7 @@ function Economy.run(Config, Rules, minutes, opts)
 			-- lot 9 : le robot continue d'éclore (comme un joueur réel qui fait grandir sa maison) : il revend son pet le plus faible si ce pet rapporte
 			-- moins que le seuil, OU s'il est d'une rareté inférieure à celle de l'œuf, OU (dès Mythique) de la même rareté quand l'œuf coûte moins de 0,5 % de ses pièces
 			-- (le joueur riche continue d'éclore pour une meilleure taille ou mutation ; opts.hatchHappy, vrai par défaut)
-			if wi and ((wv < sellBelow(tier) and not (noChurn and Config.PETS[slots[wi].p].tier >= tier and saveFor(tier))) or (hatchHappy and (Config.PETS[slots[wi].p].tier < tier or (Config.PETS[slots[wi].p].tier == tier and tier >= Config.TIER_GATE.pillar and (price or math.huge) <= 0.005 * coins)))) then
+			if wi and ((wv < sellBelow(tier) and not (noChurn and Config.PETS[slots[wi].p].tier >= tier and saveFor(tier))) or (hatchHappy and (Config.PETS[slots[wi].p].tier < tier or (Config.PETS[slots[wi].p].tier == tier and tier >= Config.TIER_GATE.pillar and (price or math.huge) <= 0.005 * coins and not (opts.saveUp and aimAbove(tier)))))) then
 				if doSell then
 					local v = Config.sellValue(slots[wi].p, slots[wi].s, slots[wi].m)
 					coins = coins + v
@@ -424,6 +464,20 @@ function Economy.run(Config, Rules, minutes, opts)
 				end
 			end
 		end
+		-- 2026-12-14 (économie et finalité) : œufs OFFERTS par le serveur (opts.gifts = { { at = s de jeu, tier, hatch = s facultatif } }, cf.
+		-- Config.FIRST_GIFTS : œuf de bienvenue Peu commun, œuf « premier pic » Épique). Posé dans un emplacement libre, sinon à la place du pet le plus faible.
+		if opts.gifts then
+			log.giftAt = log.giftAt or {}
+			for gi, g in ipairs(opts.gifts) do
+				if not log.giftAt[gi] and t >= g.at then
+					local i = freeSlot() or weakest()
+					if i then
+						slots[i] = { k = "e", t = g.tier, ends = t + (g.hatch or Rules.hatchTime(g.tier, up.inc, false)) }
+						log.giftAt[gi] = t
+					end
+				end
+			end
+		end
 		-- éclosions
 		for i = 1, cap() do
 			local sl = slots[i]
@@ -438,6 +492,11 @@ function Economy.run(Config, Rules, minutes, opts)
 				end
 				slots[i] = { k = "p", p = r.p, s = r.s, m = r.m }
 				log.firstPetTier[r.tier] = log.firstPetTier[r.tier] or t
+				local tl = log.tierTimes[r.tier] or {} -- 2026-12-14 : 3 premières éclosions de chaque rareté (2e Épique, ...)
+				if #tl < 3 then
+					tl[#tl + 1] = t
+				end
+				log.tierTimes[r.tier] = tl
 				baseScore = baseScore + Config.baseGain(r.tier)
 				local key = tostring(r.p)
 				dexN[key] = { n = (dexN[key] and dexN[key].n or 0) + 1 }
@@ -449,11 +508,91 @@ function Economy.run(Config, Rules, minutes, opts)
 				if not dex[r.p] then
 					dex[r.p] = true
 					species = species + 1
+					log.speciesAt[species] = t
 				end
+			end
+		end
+		-- Économie et finalité (2026-12-14) : COUVEUSE DE COLLECTION facultative (opts.collect = { share = part des pièces au plus, 0,25 par défaut }).
+		-- Modèle d'un joueur qui complète le Grand Index : une couveuse à part (n'occupe aucun emplacement), un œuf à la fois, de la rareté la plus BASSE
+		-- qui a encore une espèce non découverte (hors événement : Config.speciesPool sans fenêtre ouverte), payé au prix de la boutique s'il tient dans
+		-- `share` des pièces ; à l'éclosion, l'espèce entre au Grand Index (bonus de collection compris) et le pet est revendu (Config.sellValue).
+		-- Flux aléatoire séparé (rnd4) : sans opts.collect, rien ne change.
+		if opts.collect then
+			local cl = opts.collect
+			log.collectEggs = log.collectEggs or 0
+			if collectEgg and t >= collectEgg.ends then
+				local r = Rules.rollPet(collectEgg.t, Config.effectiveUp(collectEgg.t, upPts + up.luck, Config.dexTopTier(dexN)), false, rnd4, false)
+				local key = tostring(r.p)
+				dexN[key] = { n = (dexN[key] and dexN[key].n or 0) + 1 }
+				log.firstPetTier[r.tier] = log.firstPetTier[r.tier] or t
+				if not dex[r.p] then
+					dex[r.p] = true
+					species = species + 1
+					log.speciesAt[species] = t
+				end
+				local v = Config.sellValue(r.p, r.s, r.m)
+				coins = coins + v
+				earned = earned + v
+				collectEgg = nil
+			end
+			if not collectEgg then
+				for ct = 1, shopMax do
+					local price = Config.EGG_PRICE[ct] or 0
+					if price > 0 and price <= coins * (cl.share or 0.25) then
+						local missing = false
+						for _, id in ipairs(Config.speciesPool(ct, nil)) do
+							if not dex[id] then
+								missing = true
+								break
+							end
+						end
+						if missing then
+							coins = coins - price
+							log.spentCollect = log.spentCollect + price
+							log.collectEggs = log.collectEggs + 1
+							collectEgg = { t = ct, ends = t + Rules.hatchTime(ct, up.inc, false) }
+							break
+						end
+					end
+				end
+			end
+		end
+		-- 2026-12-14 : BLASON DU NID (opts.crest = part des pièces au plus) : prestige sans effet de jeu, acheté seulement quand toutes les raretés
+		-- vendues en pièces ont été achetées (fin de partie) ; log.crestAt[niveau] = instant d'achat, log.spentCrest = pièces absorbées.
+		if opts.crest and up.crest ~= nil and not aimAbove(0) then
+			local u = Config.upgrade("crest")
+			log.crestAt = log.crestAt or {}
+			log.spentCrest = log.spentCrest or 0
+			while up.crest < u.max and u.cost(up.crest) <= coins * opts.crest do
+				local c = u.cost(up.crest)
+				coins = coins - c
+				log.spentCrest = log.spentCrest + c
+				up.crest = up.crest + 1
+				log.crestAt[up.crest] = t
 			end
 		end
 		-- achats : améliorations d'abord si elles coûtent moins de 80 % des pièces, puis le meilleur œuf abordable
 		local acted = true
+		-- 2026-12-14 (économie et finalité) : opts.saveUp = joueur qui ÉPARGNE vers l'œuf suivant. Tant que la rareté publiée suivante n'a jamais été
+		-- achetée et coûte au plus SAVE_RATIO fois l'œuf le plus cher déjà acheté, il ne paie une amélioration que si elle coûte au plus `upShare`
+		-- (0,15) du prix de cet œuf cible. Absent : robot historique (toutes les mesures de tests/run.luau inchangées au bit près).
+		local upLimit = math.huge
+		if opts.saveUp then
+			local top = 0
+			for tt = 1, shopMax do
+				if log.firstEggTier[tt] then
+					top = tt
+				end
+			end
+			for u2 = top + 1, shopMax do
+				if Config.tierLive(u2) and (Config.EGG_PRICE[u2] or 0) > 0 then
+					if top > 0 and Config.EGG_PRICE[u2] <= SAVE_RATIO * Config.EGG_PRICE[top] then
+						upLimit = (opts.upShare or 0.15) * Config.EGG_PRICE[u2]
+					end
+					break
+				end
+			end
+		end
 		while acted do
 			acted = false
 			local bestU, bestUCost
@@ -461,22 +600,36 @@ function Economy.run(Config, Rules, minutes, opts)
 				local u = Config.upgrade(key)
 				if up[key] < u.max then
 					local c = u.cost(up[key])
-					if c <= coins and c <= coins * 0.8 and (not bestUCost or c < bestUCost) then
+					if c <= coins and c <= coins * 0.8 and c <= upLimit and (not bestUCost or c < bestUCost) then
 						bestU, bestUCost = key, c
 					end
 				end
 			end
 			if bestU and (bestU ~= "luck" or coins > 3000) then
 				coins = coins - bestUCost
+				log.spentUp = log.spentUp + bestUCost
 				up[bestU] = up[bestU] + 1
 				log.firstUp[bestU .. up[bestU]] = log.firstUp[bestU .. up[bestU]] or t
 				acted = true
 			else
 				local bestT = shopBest()
+				-- 2026-12-14 (opts.saveUp, dès Mythique) : base pleine et rareté déjà achetée, alors que la rareté supérieure jamais achetée coûte au plus SAVE_RATIO
+				-- fois plus : il épargne au lieu de racheter (sinon Ultra Rare 42,9 Md, Secret 45 Md : le Secret n'est jamais atteint).
+				if bestT >= Config.TIER_GATE.pillar and opts.saveUp and log.firstEggTier[bestT] and not freeSlot() then
+					for u = bestT + 1, shopMax do
+						if Config.tierLive(u) and (Config.EGG_PRICE[u] or 0) > 0 then
+							if log.firstEggTier[u] == nil and Config.EGG_PRICE[u] <= SAVE_RATIO * Config.EGG_PRICE[bestT] then
+								bestT = 0
+							end
+							break
+						end
+					end
+				end
 				if bestT > 0 then
 					local i = makeRoom(bestT, true, Config.EGG_PRICE[bestT])
 					if i then
 						coins = coins - Config.EGG_PRICE[bestT]
+						log.spentEgg = log.spentEgg + Config.EGG_PRICE[bestT]
 						slots[i] = { k = "e", t = bestT, ends = t + Rules.hatchTime(bestT, up.inc, false) }
 						log.firstEggTier[bestT] = log.firstEggTier[bestT] or t
 						acted = true
@@ -546,7 +699,7 @@ function Economy.run(Config, Rules, minutes, opts)
 			log.firstIncome1000 = t
 		end
 	end
-	log.final = { coins = coins, income = income(), hatched = hatched, up = up, species = species, level = level, score = baseScore, cap = cap(), earned = earned }
+	log.final = { coins = coins, dex = species, income = income(), hatched = hatched, up = up, species = species, level = level, score = baseScore, cap = cap(), earned = earned }
 	return log
 end
 

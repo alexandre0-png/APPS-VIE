@@ -34,6 +34,7 @@ SHARED = [("Config", "Config.lua"), ("Easing", "Easing.lua"), ("Cinema", "Cinema
           ("Graphics", "Graphics.lua"),  # lot graphismes : lumière unifiée, styles d'arbres, sol, LOD (planificateur pur)
           ("Onboarding", "Onboarding.lua"),  # lot 17 : onboarding des 5 premières minutes (règles pures)
           ("Agenda", "Agenda.lua"),  # agenda : événements et récompenses à venir (pur)
+          ("CalendarView", "CalendarView.lua"),  # retour Studio : modèle d'affichage visuel du calendrier (œufs, pets possibles, grand prix, espèces d'événement), pur
           ("ActivitiesData", "ActivitiesData.lua"), ("ActivitiesRules", "ActivitiesRules.lua"),  # lot 23 : activités (coffres, boss, couveuse) : données et règles pures
           ("Showcase", "Showcase.lua"),  # lot 17 (idée 3) : vitrine du pet du jour (règles pures, DataStore injecté)
           ("UiStyle", "UiStyle.lua"), ("DebugLog", "DebugLog.lua"), ("LogLine", "LogLine.lua"),  # graphismes 6 : style d'interface commun (pur) ; DebugLog : journal de démarrage (Studio ou Config.DEBUG_LOG) ; LogLine : warn court « [Module] message » sans spam
@@ -128,6 +129,7 @@ game_tree = [
             item("ModuleScript", "EvolveUi", read("StarterPlayerScripts/EvolveUi.lua")),  # lot 17 (idée 2) : écran Évoluer
             item("ModuleScript", "TradeUi", read("StarterPlayerScripts/TradeUi.lua")),  # lot 21 : interface des échanges
             item("ModuleScript", "ActivitiesUi", read("StarterPlayerScripts/ActivitiesUi.lua")),  # lot 23 : panneau Activités, barre du boss
+            item("ModuleScript", "CalendarUi", read("StarterPlayerScripts/CalendarUi.lua")),  # retour Studio : écran visuel du calendrier (Bonus > Calendrier)
             item("ModuleScript", "CoinIcon", read("StarterPlayerScripts/CoinIcon.lua"))])]),
 ]
 
