@@ -1737,6 +1737,10 @@ local function finishCapture(run, spec)
 		DisplayName = animal.DisplayName,
 		VariantName = variant.Name,
 		Rarity = variant.Rarity,
+		-- retours v103 : le client ne dessine le cercle que pour une nouveaute (Capture.showRing) ; la minuterie serveur
+		-- (TameTime) est la meme dans tous les cas
+		New = not (data and table.find(data.Variants, variant.Id) ~= nil),
+		NewSpecies = not (data and table.find(data.Discovered, name) ~= nil),
 		TameTime = run.Taming.Need,
 		Coins = data and data.Coins or 0,
 		Pos = run.Track:WorldPosition(spec.X, 2, spec.Z),
@@ -2309,8 +2313,9 @@ local function stepRun(run, dt)
 		run.X,
 		run.Z,
 		dt,
-		run.Flight and run.Flight.Speed or run.Speed
-	) -- sauvages : 20-45 % de cette vitesse
+		run.Flight and run.Flight.Speed or run.Speed,
+		run.Distance
+	) -- sauvages : 20-45 % de cette vitesse (x1,4 -> x1 sur les 500 premiers metres)
 	run.Track:Update(run.Z)
 	stepEat(run)
 	stepSeen(run, dt)

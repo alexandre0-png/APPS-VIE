@@ -87,6 +87,27 @@ function Capture.cancel(st, reason: string): boolean
 	return false
 end
 
+-- Cercle de capture DESSINE ? (retours v103) : seulement pour une NOUVEAUTE (espece ou variante jamais capturee : la meme
+-- condition que l'annonce « CAPTURÉ ! », RaceFX.shouldAnnounce). Un animal deja possede se monte sans cercle ; la regle
+-- serveur ne change pas (minuterie TameTime silencieuse : missions « Capturer N », annulation au saut). Boss : toujours.
+-- data : message Mounted (New = variante jamais capturee, NewSpecies, calcules par le serveur). owned (optionnel) : especes
+-- deja capturees cote client (NewBadge), repli si le serveur n'a pas envoye New. Sans information : cercle dessine.
+function Capture.showRing(data, owned): boolean
+	if type(data) ~= "table" or data.Boss == true then
+		return true
+	end
+	if data.New == true or data.NewSpecies == true then
+		return true
+	end
+	if data.New == false then
+		return false
+	end
+	if type(owned) == "table" and type(data.Animal) == "string" and owned[data.Animal] then
+		return false
+	end
+	return true
+end
+
 -- Couleur du cercle selon la progression : rouge -> jaune -> vert (r, g, b 0-255).
 function Capture.ringColor(ratio: number): (number, number, number)
 	local u = math.clamp(finite(ratio) and ratio or 0, 0, 1)

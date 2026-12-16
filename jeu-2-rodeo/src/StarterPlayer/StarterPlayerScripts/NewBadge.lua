@@ -187,6 +187,12 @@ function NewBadge.setOwned(list, variantList)
 	start()
 end
 
+-- Especes deja capturees (nil tant que la collection n'est pas recue) : le cercle de capture s'en sert en repli
+-- (Capture.showRing, retours v103).
+function NewBadge.owned()
+	return ready and owned or nil
+end
+
 -- Capture d'une espece en course : l'etiquette disparait tout de suite (sans attendre la mise a jour du profil).
 function NewBadge.markOwned(species, variantId)
 	if type(species) == "string" then
