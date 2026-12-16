@@ -770,6 +770,8 @@ hubState.guide = (function()
 					return playButton
 				elseif id == "Coins" then
 					return hubMenu.plus
+				elseif id == "Chest" then
+					return hubMenu.chest -- coffre gratuit (Retention) : bouton de la barre du haut
 				end
 				return hubMenu.buttons[id]
 			end,
@@ -1076,6 +1078,10 @@ hubButtons.Collection.Activated:Connect(function()
 end)
 hubButtons.Calendar.Activated:Connect(function()
 	hubState.openPanel("calendar")
+end)
+-- COFFRE GRATUIT (Retention) : seule l'intention part ; montant, minuteur et verrous sont decides par le serveur
+hubMenu.chest.Activated:Connect(function()
+	Remotes:WaitForChild("ZooAction"):FireServer({ action = "freeChest" })
 end)
 bossButton.Activated:Connect(function()
 	if lastProgress and lastProgress.BossUnlocked then

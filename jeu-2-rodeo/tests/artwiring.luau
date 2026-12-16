@@ -319,7 +319,9 @@ do
 	local lockedOk = false
 	for _, c in ipairs(boat:GetChildren()) do
 		if c.Name == "Pen" and c:GetAttribute("Kind") == "locked" then
-			lockedOk = c:FindFirstChild("Tarp") ~= nil and c:FindFirstChild("Padlock") ~= nil and c:FindFirstChild("Ground") ~= nil
+			lockedOk = c:FindFirstChild("Tarp") ~= nil
+				and c:FindFirstChild("Padlock") ~= nil
+				and c:FindFirstChild("Ground") ~= nil
 		end
 	end
 	check("sans modele : parcelle ??? procedurale sous bache, cadenas (retours v98 S14)", lockedOk)
@@ -396,8 +398,19 @@ do
 			else
 				-- retour v95 R4 : la pile commence au tracker d'objectif (sauf tracker partage avec le message)
 				local stackTop = H.TrackerShared and H.MountPicker.y or math.min(H.Tracker.y, H.MountPicker.y)
-				check(tag .. " : sans logo, pile JOUER inchangee (tracker compris)", H.ControlsTop == stackTop)
-				check(tag .. " : sans logo seulement en mode telephone ou faute de place", H.Compact or H.FreeBottom - H.FreeTop < h * 0.4)
+				-- Retention (Jeu-2-Rodeo-IMPL-RETENTION.md) : le bandeau « Animal de la semaine » fait partie de la pile du
+				-- bas (en portrait, juste au-dessus du tracker) ; le haut de la pile le comprend donc. Meme exigence.
+				if H.Weekly then
+					stackTop = math.min(stackTop, H.Weekly.y)
+				end
+				check(
+					tag .. " : sans logo, pile JOUER inchangee (tracker et bandeau compris)",
+					H.ControlsTop == stackTop
+				)
+				check(
+					tag .. " : sans logo seulement en mode telephone ou faute de place",
+					H.Compact or H.FreeBottom - H.FreeTop < h * 0.4
+				)
 			end
 		end
 	end

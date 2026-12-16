@@ -7,7 +7,7 @@ Python 3 standard, aucune dependance. Reproductible : graine fixe (SEED).
 Usage :
     python3 tools/economy_sim.py            # toutes les sections
     python3 tools/economy_sim.py --section levels
-Sections : constants, runs, crates, zoo, offline, balance, rarity, levels, sims, global, luasync, all
+Sections : constants, runs, crates, zoo, offline, balance, rarity, levels, sims, global, luasync, retention, all
 (luasync : verifie que le bloc V2 de src/ReplicatedStorage/WildRush/ProgressionTables.lua = LEVELS ci-dessous ; code retour 1 sinon ;
  `--section luasync --write` reecrit le bloc)
 
@@ -1051,12 +1051,50 @@ def section_luasync():
         sys.exit(1)
 
 
+def _lua_list(text, name):
+    import re
+    m = re.search(name.replace(".", r"\.") + r"\s*=\s*\{([^}]*)\}", text)
+    return [int(x) for x in m.group(1).split(",") if x.strip()]
+
+
+def section_retention():
+    """Retention (Jeu-2-Rodeo-IMPL-RETENTION.md) : coffre gratuit et bonus de l'animal de la semaine, lus dans Retention.lua.
+    Code retour 1 si un montant sort des bornes : coffre entre 1/3 et 1/2 d'une course de debutant, bonus <= une course,
+    et le coffre seul (6 par jour, chaque jour) ne paie jamais la zone suivante en moins de 10 jours ni plus de 65 % de son
+    prix en 7 jours (la zone exige en plus les 5 niveaux de son ile : les pieces seules n'ouvrent rien)."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    text = open(os.path.join(here, "..", "src", "ReplicatedStorage", "WildRush", "Retention.lua"), encoding="utf-8").read()
+    chest = _lua_list(text, "Retention.CHEST_COINS")
+    bonus = _lua_list(text, "Retention.WEEK_BONUS")
+    ref = _lua_list(text, "Retention.BEGINNER_RUN")
+    next_zone = [4000, 10000, 16000, 24000, 30000]  # Hub.Zones : Jungle, Glacier, Polar, Antique, puis Arctic (bientot)
+    print("## Retention : coffre gratuit (toutes les 4 h) et bonus de l'animal de la semaine\n")
+    rows, ok = [], True
+    for i, island in enumerate(ISLANDS):
+        run = expected_run("Debutant", island)["total"]
+        share = chest[i] / run
+        per_day = 6 * chest[i]
+        days = next_zone[i] / per_day
+        week_share = 7 * per_day / next_zone[i]
+        good = (1 / 3 <= share <= 1 / 2) and bonus[i] <= run and days >= 10 and week_share <= 0.65 and abs(run - ref[i]) <= 1
+        ok = ok and good
+        rows.append([island, fmt(run), fmt(chest[i]), f"{share:.2f}".replace(".", ","), fmt(bonus[i]),
+                     f"{bonus[i] / run:.2f}".replace(".", ","), fmt(per_day), f"{days:.1f}".replace(".", ","),
+                     f"{100 * week_share:.0f} %", "OK" if good else "HORS BORNES"])
+    print(table(["Ile", "Course debutant", "Coffre", "Coffre / course", "Bonus semaine", "Bonus / course",
+                 "Coffres max / jour", "Jours de coffres pour la zone suivante", "7 jours / prix zone", "Etat"], rows))
+    print()
+    print("retention : OK" if ok else "retention : HORS BORNES")
+    if not ok:
+        sys.exit(1)
+
+
 SECTIONS = {
     "constants": section_constants, "runs": section_runs, "secondchance": section_secondchance, "crates": section_crates, "zoo": section_zoo,
     "offline": section_offline, "balance": section_balance, "rarity": section_rarity, "levels": section_levels,
     "sims": section_sims, "global": section_global,
 }
-OPTIONAL = {"luasync": section_luasync}  # hors « all » (lit le code)
+OPTIONAL = {"luasync": section_luasync, "retention": section_retention}  # hors « all » (lit le code)
 
 if __name__ == "__main__":
     wanted = "all"

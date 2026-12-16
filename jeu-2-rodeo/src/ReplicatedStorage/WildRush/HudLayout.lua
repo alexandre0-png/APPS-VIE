@@ -144,10 +144,28 @@ function HudLayout.hub(viewW: number, viewH: number, insets: any, opts: any)
 	out.SmallSize = small
 	local barH = HudLayout.MinTouch
 	local plus = HudLayout.MinTouch
-	local cw = math.max(math.min(math.floor(small * 8), out.Help.x - 8 - left - plus - 4), 60)
+	-- (le compteur laisse ~70 px au bouton du coffre gratuit, sans descendre sous min(8 x texte, 96) px)
+	local coinsRoom = out.Help.x - 8 - left - plus - 4
+	local cw =
+		math.max(math.min(math.floor(small * 8), coinsRoom - 70), math.min(math.floor(small * 8), 96, coinsRoom), 60)
 	out.Coins = rect(left, top, cw, barH)
 	out.CoinsPlus = rect(out.Coins.right + 4, top, plus, barH)
 	out.Season = rect(left, out.Coins.bottom, cw, math.floor(small * 1.3))
+	-- COFFRE GRATUIT (Retention) : bouton de la barre du haut, entre le « + » et l'aide, >= 44 px. Etroit (telephone) :
+	-- icone en haut et minuteur dessous (texte 14 px) ; large : icone a gauche et minuteur a droite. nil si pas la place.
+	local chestX = out.CoinsPlus.right + 6
+	local chestW = math.min(out.Help.x - 6 - chestX, 132)
+	if not portrait then
+		-- paysage : la pastille de sauvegarde garde sa place sur la ligne du haut (>= 240 px) ; le coffre se resserre
+		-- jusqu'a 100 px (mode large) pour la lui laisser
+		local keep = out.Help.x - 8 - m - 240 - chestX
+		chestW = math.max(math.min(chestW, keep), math.min(chestW, 100))
+	end
+	if chestW >= HudLayout.MinTouch then
+		out.Chest = rect(chestX, top, chestW, out.Help.h) -- hauteur de l'aide (>= 44 px ; 56 px sur grand ecran / TV)
+		out.ChestWide = chestW >= 100
+		out.ChestTextSize = out.ChestWide and math.max(small - 2, 16) or 14
+	end
 
 	-- colonne(s) de boutons-icones a gauche, sous la barre du haut
 	local gap = math.clamp(math.floor(m * 0.7), 6, 12)
@@ -254,6 +272,28 @@ function HudLayout.hub(viewW: number, viewH: number, insets: any, opts: any)
 	end
 	out.TrackerTextSize = math.max(small, 16)
 	out.BossTextSize = math.max(small - 2, 13)
+	-- ANIMAL DE LA SEMAINE (Retention) : bandeau d'UNE ligne colle au tracker (portrait : juste au-dessus ; paysage : juste
+	-- dessous, a hauteur de la ligne du boss). Absent (nil) si l'ecran fait moins de 360 px de large ou si le tracker
+	-- partage la ligne du message (paysage serre) : le telephone n'est jamais surcharge.
+	-- (paysage : exactement la hauteur de la ligne du boss, qui tient toujours sous JOUER ; portrait : >= 22 px)
+	local weekH = portrait and math.max(bossH, 22) or bossH
+	local weekSize = math.min(math.max(small - 2, 14), math.floor(weekH / 1.3))
+	if w >= 360 and out.Tracker then
+		local T = out.Tracker
+		local cand
+		if portrait then
+			cand = rect(T.x, T.y - 4 - weekH, T.w, weekH)
+		else
+			cand = rect(T.x, T.bottom + 4, T.w, weekH)
+			if cand.bottom > bottom or (jump and HudLayout.overlaps(cand, jump)) then
+				cand = nil
+			end
+		end
+		if cand then
+			out.Weekly = cand
+			out.WeeklyTextSize = weekSize
+		end
+	end
 
 	-- pastille de sauvegarde : une ligne, a droite des colonnes, sous la barre du haut ET sous le bouton d'aide
 	local pillSize = math.max(small - 3, 12)
@@ -263,15 +303,18 @@ function HudLayout.hub(viewW: number, viewH: number, insets: any, opts: any)
 	local pillTop = math.max(out.Season.bottom, out.Help.bottom) + 6
 	out.SavePill = rect(contentX + math.floor((areaW - pw) / 2), pillTop, pw, math.floor(pillSize * 1.6))
 	-- paysage : la pastille tient sur la ligne de la barre du haut (entre le « + » et l'aide)
-	local rowRoom = out.Help.x - 8 - (out.CoinsPlus.right + m)
+	local barRight = out.Chest and out.Chest.right or out.CoinsPlus.right -- (le coffre gratuit fait partie de la barre)
+	local rowRoom = out.Help.x - 8 - (barRight + m)
 	-- paysage serre (bouton de saut a droite, pas de place a cote de JOUER) : le tracker partage la ligne du message
 	-- court (TrackerShared : le client le masque pendant qu'un message s'affiche) ; la vue 3D garde sa place
 	local shared = out.Tracker == nil
 	local stackTop = shared and out.MountPicker.y or math.min(out.Tracker.y, out.MountPicker.y)
+	if out.Weekly then
+		stackTop = math.min(stackTop, out.Weekly.y)
+	end
 	if not portrait and rowRoom >= 240 then
 		local pw2 = math.min(rowRoom, 560)
-		out.SavePill =
-			rect(out.CoinsPlus.right + m + math.floor((rowRoom - pw2) / 2), top, pw2, math.floor(pillSize * 1.6))
+		out.SavePill = rect(barRight + m + math.floor((rowRoom - pw2) / 2), top, pw2, math.floor(pillSize * 1.6))
 	end
 
 	-- message court (notifications du bateau) : a droite des colonnes, sous la pastille, au-dessus de la pile JOUER

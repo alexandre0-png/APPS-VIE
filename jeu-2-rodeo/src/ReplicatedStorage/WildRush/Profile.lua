@@ -82,6 +82,8 @@ Profile.SERVER_ONLY = {
 	FirstSeen = true,
 	Challenges = true,
 	OneTimePacks = true,
+	FreeChestAt = true, -- coffre gratuit (Retention) : heure serveur de la derniere reclamation
+	WeeklyPickClaimed = true, -- animal de la semaine (Retention) : numero de semaine UTC deja payee
 }
 
 local function deepCopy(value)
@@ -230,6 +232,8 @@ function Profile.default()
 		FirstSeen = 0,
 		Challenges = { Day = 0, Progress = {}, Claimed = {} },
 		OneTimePacks = {},
+		FreeChestAt = 0, -- coffre gratuit (Retention) : 0 = jamais reclame (pret tout de suite)
+		WeeklyPickClaimed = 0, -- animal de la semaine (Retention) : numero de semaine UTC du dernier bonus
 		Explorations = 0,
 		Captures = 0,
 		BestRides = 0,
@@ -630,6 +634,9 @@ function Profile.sanitize(data)
 		FirstSeen = boundedInt(src.FirstSeen, Profile.MAX_TIME, 0),
 		Challenges = Profile.cleanChallenges(src.Challenges),
 		OneTimePacks = cleanNames(src.OneTimePacks, nil, 8),
+		-- champs plats additifs (retention : coffre gratuit, animal de la semaine) ; absents des anciens profils = 0
+		FreeChestAt = boundedInt(src.FreeChestAt, Profile.MAX_TIME, 0),
+		WeeklyPickClaimed = boundedInt(src.WeeklyPickClaimed, 1e7, 0),
 		Explorations = boundedInt(src.Explorations, 1000000, 0),
 		Captures = boundedInt(src.Captures, 1000000, 0),
 		BestRides = boundedInt(src.BestRides, 1000, 0),
