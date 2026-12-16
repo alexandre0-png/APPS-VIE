@@ -33,6 +33,18 @@ Progression.Licenses = {
 	pro = { minLevel = 35, gates = { "competition.pro" } },
 }
 
+-- Accès aux pistes. Une piste exige : la licence de sa couleur (TrackLicense), la licence « night » si `night = true`,
+-- et le niveau minimal de son secteur (Sectors, optionnel). Niveau seul : aucun achat, aucun Robux.
+-- Les identifiants de secteur sont ceux de Config/Tracks (`sector`) ; un secteur absent d'ici n'ajoute aucune exigence.
+Progression.TrackLicense = { green = "green", blue = "blue", red = "red", black = "black", freeride = "freeride", snowpark = "park" }
+Progression.Sectors = {
+	debutant = { minLevel = 1 },
+	melezes = { minLevel = 5 },
+	park = { minLevel = 3 },
+	aiguille = { minLevel = 22 },
+	face_est = { minLevel = 28 },
+}
+
 -- Maîtrise par discipline : round(base * m^exponent) XP de maîtrise pour passer du niveau m à m+1.
 -- XP de maîtrise = XP gagnée dans la discipline * ratio.
 Progression.Mastery = {

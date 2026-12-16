@@ -15,12 +15,47 @@ local BattleRewards = require("../src/ServerScriptService/SnowBattle/BattleRewar
 local Competitions = require("../src/ReplicatedStorage/Config/Competitions")
 local Economy = require("../src/ReplicatedStorage/Config/Economy")
 
+local GlobalBoards = require("../src/ServerScriptService/Competitions/GlobalBoards")
+
+local function memBoards()
+	local data = {}
+	return GlobalBoards.new({
+		cacheSeconds = 0,
+		adapter = {
+			update = function(board, key, fn)
+				data[board] = data[board] or {}
+				local new = fn(data[board][key])
+				if new ~= nil then
+					data[board][key] = new
+				end
+				return true
+			end,
+			top = function(board, ascending, count)
+				local rows = {}
+				for k, v in data[board] or {} do
+					table.insert(rows, { key = k, value = v })
+				end
+				table.sort(rows, function(a, b)
+					if ascending then
+						return a.value < b.value
+					end
+					return a.value > b.value
+				end)
+				while #rows > count do
+					table.remove(rows)
+				end
+				return rows
+			end,
+		},
+	})
+end
+
 local v = F.v
 local MIN_RUN = Economy.AntiFarm.minRunSeconds
 
 local function world(opts)
 	opts = opts or {}
-	local w = { t = 1000000, sent = {}, reports = {}, missions = {}, books = {}, positions = {}, respawns = {}, speed = {} }
+	local w = { t = 1000000, sent = {}, reports = {}, missions = {}, books = {}, positions = {}, respawns = {}, speed = {}, teleports = {} }
 	local track = F.track(opts.race)
 	local prepared = { id = "fixture", difficulty = "blue", race = track.race }
 	w.deps = {
@@ -49,6 +84,9 @@ local function world(opts)
 		discipline = function()
 			return "ski"
 		end,
+		teleport = function(key, pos, lookAt)
+			w.teleports[key] = { pos = pos, lookAt = lookAt }
+		end,
 		send = function(key, remote, payload)
 			table.insert(w.sent, { key = key, remote = remote, payload = payload })
 		end,
@@ -70,6 +108,7 @@ local function world(opts)
 			end,
 		},
 	}
+	w.deps.boards = memBoards()
 	w.c = RaceController.new(w.deps)
 	-- avance l'horloge de dt en appelant tick à chaque pas ; positions pilotées par w.pos(key, t)
 	function w.run(untilT, dt, drive)
@@ -137,6 +176,62 @@ H.test("course classique complète : lobby, départ, arrivée, records, récompe
 	H.ok(ctx.durationSec >= MIN_RUN)
 	H.eq(w.books["1"]["fixture:classic"].best, r1.time)
 	H.ok(r1.reward)
+	local top = w.deps.boards:topRace("fixture", "classic", "all", w.t, 10)
+	H.eq(#top, 2, "classement global alimenté")
+	H.eq(top[1].key, "1")
+	H.eq(top[1].value, r1.time)
+end)
+
+H.test("accès piste : refus avant inscription si Progression.canEnterTrack le refuse ; contexte de récompense avec nuit", function()
+	local w = world()
+	w.deps.canEnter = function(key)
+		return key ~= "1"
+	end
+	w.c = RaceController.new(w.deps)
+	local ok, err = w.c:join("1", "fixture", "classic")
+	H.ok(not ok)
+	H.eq(err, "track_locked")
+	H.eq(w.c:raceOf("1"), nil, "aucune inscription")
+	H.ok(w.c:join("2", "fixture", "classic"))
+	local night = RewardBridge.raceContext(
+		{ status = "finished", rawTime = 60 },
+		{ track = { id = "n", difficulty = "blue", night = true }, mode = "classic", minRunSeconds = 20, bridge = Competitions.Bridge }
+	)
+	H.eq(night.night, true)
+	local day = RewardBridge.raceContext({ status = "finished", rawTime = 60 }, { track = { id = "d", difficulty = "blue" }, mode = "classic", minRunSeconds = 20, bridge = Competitions.Bridge })
+	H.eq(day.night, false)
+end)
+
+H.test("départ : placement sur la ligne (téléportation légitime), emplacements distincts, aucun faux départ ni disqualification", function()
+	local w = world()
+	w.c:join("1", "fixture", "classic")
+	w.t += 2
+	w.c:join("2", "fixture", "classic")
+	w.t += 2
+	w.c:join("3", "fixture", "classic")
+	w.run(w.t + F.cfg.LobbySeconds + 1, 0.1)
+	local a, b, c = w.teleports["1"], w.teleports["2"], w.teleports["3"]
+	H.ok(a and b and c, "les trois coureurs sont placés")
+	local start = F.track().race.start
+	local xs = { a.pos.X, b.pos.X, c.pos.X }
+	table.sort(xs)
+	H.ok(xs[1] < xs[2] and xs[2] < xs[3], "emplacements distincts")
+	H.ok(xs[3] - xs[1] <= 8.001, "largeur de départ 4 studs par coureur")
+	for _, t in { a, b, c } do
+		H.eq(t.pos.Z, start.Z)
+		H.eq(t.pos.Y, start.Y)
+		H.ok(t.lookAt.Z > start.Z, "face au premier point de contrôle")
+	end
+	local race = w.c:raceOf("1")
+	-- le cœur repart de la ligne : un mouvement ultérieur depuis ces positions n'est pas une téléportation
+	for _, k in { "1", "2", "3" } do
+		w.positions[k] = w.teleports[k].pos
+	end
+	w.run(w.t + F.cfg.CountdownSeconds + 1, 0.1)
+	for _, k in { "1", "2", "3" } do
+		H.eq(race.core:runner(k).implausible, 0)
+		H.eq(race.core:runner(k).falseStart, false)
+	end
 end)
 
 H.test("participation trop courte : pas de récompense, mission quand même ; erreur Progression sans plantage", function()
@@ -303,6 +398,7 @@ local function battleWorld(modes)
 		},
 	}
 	w.cfg = cfg
+	w.deps.boards = memBoards()
 	w.c = BattleController.new(w.deps)
 	function w.run(untilT, dt, each)
 		while w.t < untilT do

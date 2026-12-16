@@ -297,6 +297,16 @@ Missions.Sponsor = {
 		estimatedMinutes = 70,
 	},
 	{
+		id = "sponsor.glacier.pro",
+		kind = "sponsor",
+		sponsor = "glacier",
+		titleKey = "mission.sponsor.glacier.pro.title",
+		requires = { reputationTier = "famous", missionDone = "sponsor.glacier.intro" },
+		steps = { { id = "s1", event = "freestyle_scored", target = 5, conditions = { minScore = 3000 } } },
+		reward = { coins = 2000, xp = 1500, tokens = 5, reputation = 90, unlock = "cosmetic.sponsor.glacier.gloves" },
+		estimatedMinutes = 90,
+	},
+	{
 		id = "sponsor.aurore.intro",
 		kind = "sponsor",
 		sponsor = "aurore",
@@ -308,6 +318,19 @@ Missions.Sponsor = {
 		},
 		reward = { coins = 2800, xp = 2000, tokens = 8, reputation = 120, unlock = "cosmetic.sponsor.aurore.goggles" },
 		estimatedMinutes = 120,
+	},
+	{
+		id = "sponsor.aurore.pro",
+		kind = "sponsor",
+		sponsor = "aurore",
+		titleKey = "mission.sponsor.aurore.pro.title",
+		requires = { reputationTier = "legend", missionDone = "sponsor.aurore.intro" },
+		steps = {
+			{ id = "s1", event = "race_finished", target = 3, conditions = { placeMax = 3, night = true } },
+			{ id = "s2", event = "battle_finished", target = 5, conditions = { win = true } },
+		},
+		reward = { coins = 3000, xp = 2500, tokens = 10, reputation = 150, unlock = "title.aurore_ambassador" },
+		estimatedMinutes = 150,
 	},
 }
 

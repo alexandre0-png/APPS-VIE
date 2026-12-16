@@ -41,6 +41,8 @@ local Names = {
 	ThrowSnowball = "ThrowSnowball", -- (direction unitaire, charge 0..1) intention de tir ; origine, vitesse et dégâts décidés par le serveur
 	ClaimMission = "ClaimMission", -- Function (missionId) -> ok, raison ; le serveur lit la récompense dans la config
 	RequestMissions = "RequestMissions", -- Function () -> vue des missions
+	RequestRaceBoard = "RequestRaceBoard", -- Function (trackId, mode, period) -> liste { rank, key, value } classement global course
+	RequestBattleBoard = "RequestBattleBoard", -- Function (mode, period) -> liste { rank, key, value } victoires de bataille
 	RequestProfile = "RequestProfile", -- Function () -> snapshot public
 	ClientPerfReport = "ClientPerfReport", -- (fps, pingMs, memoryMb, qualityLevel)
 	SetLanguage = "SetLanguage", -- (langCode)
@@ -121,6 +123,26 @@ local Definitions = {
 		args = {
 			{ type = "Vector3", maxMagnitude = 1.5 },
 			{ type = "number", min = 0, max = 1 },
+		},
+	},
+
+	[Names.RequestRaceBoard] = {
+		kind = "Function",
+		direction = "c2s",
+		rate = { max = 6, per = 30 },
+		args = {
+			{ type = "string", maxLen = 48 },
+			{ type = "string", maxLen = 16, enum = { "classic", "slalom", "time_trial", "cross" } },
+			{ type = "string", maxLen = 8, enum = { "day", "week", "all" } },
+		},
+	},
+	[Names.RequestBattleBoard] = {
+		kind = "Function",
+		direction = "c2s",
+		rate = { max = 6, per = 30 },
+		args = {
+			{ type = "string", maxLen = 16, enum = { "ffa", "teams", "fort_capture", "koth" } },
+			{ type = "string", maxLen = 8, enum = { "day", "week", "all" } },
 		},
 	},
 

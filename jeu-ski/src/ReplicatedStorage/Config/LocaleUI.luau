@@ -360,6 +360,16 @@ k("mission.sponsor.cime.intro.title", "Cime : premier défi", "Cime: first chall
 k("mission.sponsor.cime.pro.title", "Cime : défi pro", "Cime: pro challenge", "Cime: reto pro", "Cime: Profi-Aufgabe", "Cime: desafio pro", "Cime: sfida pro")
 k("mission.sponsor.glacier.intro.title", "Glacier : premier défi", "Glacier: first challenge", "Glacier: primer reto", "Glacier: erste Aufgabe", "Glacier: primeiro desafio", "Glacier: prima sfida")
 k("mission.sponsor.aurore.intro.title", "Aurore : premier défi", "Aurore: first challenge", "Aurore: primer reto", "Aurore: erste Aufgabe", "Aurore: primeiro desafio", "Aurore: prima sfida")
+k(
+	"mission.sponsor.glacier.pro.title",
+	"Glacier : contrat pro",
+	"Glacier: pro contract",
+	"Glacier: contrato profesional",
+	"Glacier: Profivertrag",
+	"Glacier: contrato profissional",
+	"Glacier: contratto pro"
+)
+k("mission.sponsor.aurore.pro.title", "Aurore : ambassadeur", "Aurore: ambassador", "Aurore: embajador", "Aurore: Botschafter", "Aurore: embaixador", "Aurore: ambasciatore")
 k("rank.beginner", "Débutant", "Beginner", "Principiante", "Anfänger", "Iniciante", "Principiante")
 k("rank.amateur", "Amateur", "Amateur", "Aficionado", "Amateur", "Amador", "Amatore")
 k("rank.confirmed", "Confirmé", "Confirmed", "Avanzado", "Fortgeschritten", "Confirmado", "Esperto")
