@@ -143,6 +143,37 @@ do
 	check("DescentService appelle le handler d'Économie", svc:find("pcall%(handler, player, summary, req%)") ~= nil)
 end
 
+-- 7. Revue Technique tour 3
+do
+	local fs = require("@lune/fs")
+	local defs = {}
+	for _, name in fs.readDir("src/ReplicatedStorage/Config/Tracks") do
+		if name ~= "init.luau" and name:match("%.luau$") then
+			table.insert(defs, (require("../src/ReplicatedStorage/Config/Tracks/" .. name:gsub("%.luau$", ""))))
+		end
+	end
+	check("pistes lues", #defs >= 10, #defs)
+	local okAll, worst = true, ""
+	for _, def in defs do
+		if def.medals and def.medals.gold then
+			local m = Descent.minRunSeconds(Config, def, 1)
+			if m >= def.medals.gold then
+				okAll, worst = false, def.id .. " " .. m .. " >= " .. def.medals.gold
+			end
+		end
+	end
+	check("seuil par piste : une descente au temps d'or reste payable sur toutes les pistes", okAll, worst)
+	check("seuil plafonné à minRunSeconds", Descent.minRunSeconds(Config, { medals = { gold = 300 } }, 1) == Config.descent.minRunSeconds)
+	check("seuil sans médailles = minRunSeconds", Descent.minRunSeconds(Config, {}, 1) == Config.descent.minRunSeconds)
+	local svc = fs.readFile("src/ServerScriptService/Glisse/DescentService.server.luau")
+	check("descente : délai serveur entre deux descentes récompensables", svc:find('Policy%.rewardAllowed%(paid, "descent"') ~= nil)
+	check("descente : startedAtServer (GetServerTimeNow)", svc:find("startedAtServer = Workspace:GetServerTimeNow%(%)") ~= nil)
+	local fsvc = fs.readFile("src/ServerScriptService/Glisse/FreestyleService.server.luau")
+	check("freestyle : startedAtServer (GetServerTimeNow)", fsvc:find("startedAtServer = Workspace:GetServerTimeNow%(%)") ~= nil and fsvc:find("summary%.startedAtServer") ~= nil)
+	local srv = fs.readFile("src/ServerScriptService/Glisse/GlisseServer.server.luau")
+	check("accès piste : refus si Progression absent", srv:find("return false %-%- piste identifiée mais accès invérifiable") ~= nil)
+end
+
 print(string.format("glisse_descente : %d réussis, %d échecs", passed, failed))
 if failed > 0 then
 	error("tests en échec")

@@ -72,11 +72,14 @@ local function applyDiscipline(player: Player, discipline: string)
 end
 
 -- Départ imposé par le serveur (CFrame aux pieds, regard dans le sens de la descente) ------------------------------
--- Accès à une piste (licence, niveau) : Progression.canEnterTrack(player, trackId).ok ; sans service ou sans piste
--- identifiée (piste d'essai), accès libre.
+-- Accès à une piste (licence, niveau) : Progression.canEnterTrack(player, trackId).ok. Piste sans identifiant (piste
+-- d'essai) : libre ; piste identifiée mais service Progression absent : refus.
 local function canEnter(player: Player?, trackId: any): boolean
-	if player == nil or type(trackId) ~= "string" or not Progression or type(Progression.canEnterTrack) ~= "function" then
-		return true
+	if type(trackId) ~= "string" then
+		return true -- piste d'essai sans identifiant
+	end
+	if player == nil or not Progression or type(Progression.canEnterTrack) ~= "function" then
+		return false -- piste identifiée mais accès invérifiable : refus
 	end
 	local ok, res = pcall(Progression.canEnterTrack, player, trackId)
 	return ok and type(res) == "table" and res.ok == true

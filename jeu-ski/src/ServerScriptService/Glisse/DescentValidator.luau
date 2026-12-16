@@ -98,6 +98,17 @@ function Descent.push(run: any, s: any): string?
 	return nil
 end
 
+-- Durée minimale d'une descente récompensable, PAR PISTE : les pistes courtes (temps d'or ≤ 20 s) restent payables.
+-- = min(descent.minRunSeconds, medals.gold × minRunGoldFraction × part parcourue) ; sans médailles : minRunSeconds.
+function Descent.minRunSeconds(cfg: any, track: any, fraction: number): number
+	local dc = cfg.descent
+	local gold = track.medals and track.medals.gold
+	if not finite(gold) or gold <= 0 then
+		return dc.minRunSeconds
+	end
+	return math.min(dc.minRunSeconds, gold * dc.minRunGoldFraction * clamp(fraction, 0, 1))
+end
+
 -- Résumé et requête Progression.reportActivity (nil si non récompensable).
 function Descent.finish(run: any, reason: string?, ctx: any): (any, any?)
 	local dc = run.cfg.descent
@@ -118,7 +129,8 @@ function Descent.finish(run: any, reason: string?, ctx: any): (any, any?)
 		suspicious = run.suspicious,
 		valid = avgSpeed <= run.cfg.world.maxSpeed and run.suspicious == 0,
 	}
-	if not summary.valid or fraction < dc.minFraction or duration < dc.minRunSeconds then
+	summary.minRunSeconds = Descent.minRunSeconds(run.cfg, run.track, fraction)
+	if not summary.valid or fraction < dc.minFraction or duration < summary.minRunSeconds then
 		return summary, nil
 	end
 	-- qualité : part de piste parcourue × régularité (temps moyen de la piste / temps réel, borné)

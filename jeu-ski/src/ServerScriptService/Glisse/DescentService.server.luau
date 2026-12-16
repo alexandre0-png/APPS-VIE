@@ -15,6 +15,7 @@ local Descent = require(script.Parent.DescentValidator)
 local Policy = require(script.Parent.GlissePolicy)
 local Equipment = require(script.Parent.GlisseEquipment)
 local Api = require(script.Parent.DescentApi)
+local Rewards = require(ReplicatedStorage.Config.Rewards)
 
 local TrackKit, tracks, trackDifficulty = nil, {}, {}
 do
@@ -38,6 +39,7 @@ end
 
 local dc = Config.descent
 local runs: { [Player]: any } = {}
+local lastPaid: { [Player]: { [string]: number } } = {}
 
 local function trackAt(feet: Vector3): (any?, number?)
 	if not TrackKit then
@@ -67,6 +69,20 @@ local function finish(player: Player, reason: string?)
 		discipline = character and character:GetAttribute("GlisseDiscipline"),
 		userId = player.UserId,
 	})
+	-- délai serveur entre deux descentes récompensables (boucle descente + retour au départ)
+	if req then
+		local paid = lastPaid[player] or {}
+		lastPaid[player] = paid
+		local cycle = Rewards.Activities.descent and Rewards.Activities.descent.cycleMinutes
+		local ok, wait = Policy.rewardAllowed(paid, "descent", os.clock(), cycle, Config.rewardCycleFraction)
+		if ok then
+			Policy.markRewarded(paid, "descent", os.clock())
+		else
+			summary.cooldownSec = math.ceil(wait)
+			req = nil
+		end
+	end
+	summary.startedAtServer = r.startedAtServer
 	task.spawn(function()
 		Api.descentFinished:fire(player, summary, req)
 		local handler = Api.handler -- service Descent d'Économie (versement) ; rien n'est versé ici
@@ -107,7 +123,10 @@ RunService.Heartbeat:Connect(function(dt: number)
 			if not r then
 				local t, s0 = trackAt(feet)
 				if t and s0 then
-					runs[player] = { run = Descent.newRun(Config, TrackKit, t.def, t.prep, now, s0, HttpService:GenerateGUID(false)) }
+					runs[player] = {
+						run = Descent.newRun(Config, TrackKit, t.def, t.prep, now, s0, HttpService:GenerateGUID(false)),
+						startedAtServer = Workspace:GetServerTimeNow(),
+					}
 				end
 			else
 				local reason = Descent.push(r.run, { t = now, x = feet.X, y = feet.Y, z = feet.Z })
@@ -129,4 +148,5 @@ end
 
 Players.PlayerRemoving:Connect(function(player: Player)
 	runs[player] = nil
+	lastPaid[player] = nil
 end)
