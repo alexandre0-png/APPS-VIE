@@ -87,19 +87,19 @@ function Capture.cancel(st, reason: string): boolean
 	return false
 end
 
--- Cercle de capture DESSINE ? (retours v103) : seulement pour une NOUVEAUTE (espece ou variante jamais capturee : la meme
--- condition que l'annonce « CAPTURÉ ! », RaceFX.shouldAnnounce). Un animal deja possede se monte sans cercle ; la regle
--- serveur ne change pas (minuterie TameTime silencieuse : missions « Capturer N », annulation au saut). Boss : toujours.
--- data : message Mounted (New = variante jamais capturee, NewSpecies, calcules par le serveur). owned (optionnel) : especes
--- deja capturees cote client (NewBadge), repli si le serveur n'a pas envoye New. Sans information : cercle dessine.
+-- Cercle de capture DESSINE ? (decision v108) : seulement pour une NOUVELLE ESPECE (ou un boss). Une espece deja capturee
+-- se monte sans cercle, meme si la variante est nouvelle (l'annonce « CAPTURÉ ! » et l'etiquette NOUVEAU restent pour la
+-- variante) ; la regle serveur ne change pas (minuterie TameTime silencieuse : missions « Capturer N », annulation au saut).
+-- data : message Mounted (NewSpecies calcule par le serveur). owned (optionnel) : especes deja capturees cote client
+-- (NewBadge), repli si le serveur n'a pas envoye NewSpecies. Sans information : cercle dessine.
 function Capture.showRing(data, owned): boolean
 	if type(data) ~= "table" or data.Boss == true then
 		return true
 	end
-	if data.New == true or data.NewSpecies == true then
+	if data.NewSpecies == true then
 		return true
 	end
-	if data.New == false then
+	if data.NewSpecies == false then
 		return false
 	end
 	if type(owned) == "table" and type(data.Animal) == "string" and owned[data.Animal] then

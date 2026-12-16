@@ -182,10 +182,13 @@ else
 end
 -- v103 : regle pure Capture.showRing (repli sur la collection du client si le serveur n'envoie pas New)
 check("showRing : boss toujours dessine", CaptureRules.showRing({ Boss = true, New = false }))
+-- decision v108 (remplace v103) : le cercle ne concerne que les NOUVELLES ESPECES ; une nouvelle variante d'une espece
+-- deja possedee se monte sans cercle (annonce et etiquette NOUVEAU gardees)
 check(
-	"showRing : nouvelle variante d'une espece possedee : dessine",
-	CaptureRules.showRing({ Animal = "Buffalo", New = true, NewSpecies = false })
+	"showRing : nouvelle variante d'une espece possedee : pas de cercle (decision v108)",
+	not CaptureRules.showRing({ Animal = "Buffalo", New = true, NewSpecies = false })
 )
+check("showRing : nouvelle espece : cercle", CaptureRules.showRing({ Animal = "Zebra", New = true, NewSpecies = true }))
 check(
 	"showRing : repli, espece possedee cote client : rien",
 	not CaptureRules.showRing({ Animal = "Buffalo" }, { Buffalo = true })
