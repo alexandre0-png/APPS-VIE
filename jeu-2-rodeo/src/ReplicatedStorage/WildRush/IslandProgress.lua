@@ -97,7 +97,9 @@ local function clampInt(value: any, max: number): number
 end
 
 -- Une exploration terminee sur `island` : compteur, pieces gagnees (ramassees + bonus de fin) et meilleurs resultats.
--- info : { Distance, DistinctAnimals, Swaps, Duration, Revived, Coins }. Retourne true si enregistree.
+-- info : { Distance, DistinctAnimals, Swaps, Duration, Revived, Coins, MinDistance? }. Retourne true si enregistree.
+-- MinDistance (v103, ProgressionTables.minExploreDistance) : une course plus courte ne compte pas comme « course sans
+-- seconde chance » (CleanRuns), comme pour l'objectif Explorations ; absent = 1 m (comportement d'avant).
 function IslandProgress.recordRunEnd(data: any, island: string, info: any): boolean
 	local e = writable(data, island)
 	if not e then
@@ -110,7 +112,8 @@ function IslandProgress.recordRunEnd(data: any, island: string, info: any): bool
 	rm.Distance = math.max(rm.Distance, clampInt(info.Distance, Profile.MAX_DISTANCE))
 	rm.Swaps = math.max(rm.Swaps, clampInt(info.Swaps, 1000))
 	rm.Survival = math.max(rm.Survival, clampInt(info.Duration, 1000000))
-	if clampInt(info.Distance, Profile.MAX_DISTANCE) >= 1 and not info.Revived then
+	local cleanMin = math.max(1, type(info.MinDistance) == "number" and info.MinDistance or 1)
+	if clampInt(info.Distance, Profile.MAX_DISTANCE) >= cleanMin and not info.Revived then
 		rm.CleanRuns = math.min(rm.CleanRuns + 1, 1000000)
 	end
 	-- « N explorations d'au moins X m / K changements » (lot 4) : une exploration compte pour chaque seuil qu'elle atteint.

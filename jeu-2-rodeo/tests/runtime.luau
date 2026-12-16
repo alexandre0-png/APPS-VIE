@@ -825,6 +825,17 @@ check("la course se termine (obstacle/chute) en moins de 120 s sans pilotage", e
 if ended then
 	check("RunEnded : raison valide (jamais la colere)", ended.Reason == "Obstacle" or ended.Reason == "Missed")
 	check("RunEnded : distance positive", ended.Distance > 0)
+	-- v103 : une course sous le seuil d'exploration (Savane 1 : 150 m) n'est pas comptee et le dit ; au-dela, aucun message
+	local tooShort = 0
+	for _, e in ipairs(events(alice, "Message")) do
+		if tostring(e[3]):find("Course trop courte", 1, true) then
+			tooShort += 1
+		end
+	end
+	check(
+		"RunEnded : message « course trop courte » seulement sous 150 m",
+		(tooShort == 0) or (tooShort == 1 and ended.Distance < 150)
+	)
 end
 check("aucune erreur de course (pcall Heartbeat)", #warnings == 0)
 if #warnings > 0 then
@@ -1290,13 +1301,14 @@ local SAVANNA_TEN =
 	{ "Buffalo", "Zebra", "Elephant", "Giraffe", "Lion", "Ostrich", "Vulture", "Leopard", "Hyena", "Cheetah" }
 -- tables v95 (R12) : niveau 5 de la Savane rempli HORS boss = 70 explorations, 12 000 pieces, 6 animaux montes dans une
 -- course, 3 courses de 1 500 m, 3 variantes de Savane (les niveaux 1 a 4 sont acquis par la migration des anciennes regles)
+-- v103 (« plus d'explorations ») : le niveau 5 demande 112 explorations cumulees (70 avant) ; le reste est inchange.
 local function savannaL5Stats()
 	return {
 		Savanna = {
-			Explorations = 70,
+			Explorations = 112,
 			CoinsEarned = 12000,
 			RunMax = { DistinctAnimals = 6, Distance = 1500, Swaps = 0, Survival = 0, CleanRuns = 5 },
-			DistRuns = { ["300"] = 70, ["500"] = 70, ["1000"] = 10, ["1500"] = 3 },
+			DistRuns = { ["300"] = 112, ["500"] = 112, ["1000"] = 10, ["1500"] = 3 },
 		},
 	}
 end
@@ -6010,10 +6022,10 @@ do
 			CoinsEarned = 12000,
 			RunMax = { DistinctAnimals = 10, Distance = 3000, Swaps = 10, Survival = 60, CleanRuns = 3 },
 			-- tables v95 (R12) : niveau 5 de la Jungle = 160 explorations, 36 000 pieces, 10 explorations de 3 000 m, 6 avec 10
-			-- changements (etait 40 / 12 000 / 5 / 3)
+			-- changements (etait 40 / 12 000 / 5 / 3) ; v103 : 260 explorations cumulees (160 avant), le reste inchange
 			IslandStats = {
 				Jungle = {
-					Explorations = 160,
+					Explorations = 260,
 					CoinsEarned = 36000,
 					RunMax = { DistinctAnimals = 10, Distance = 3000, Swaps = 10, Survival = 60, CleanRuns = 8 },
 					DistRuns = { ["3000"] = 10 },

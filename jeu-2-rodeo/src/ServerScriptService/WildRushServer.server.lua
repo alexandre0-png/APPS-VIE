@@ -1468,7 +1468,7 @@ local function endRunRewards(run, reason, distance)
 	end
 	if data and not run.Tutorial then
 		data.BestDistance = math.max(data.BestDistance, math.min(distance, Profile.MAX_DISTANCE))
-		Progress.addExploration(player, run.ProgIsland)
+		Progress.addExploration(player, run.ProgIsland, distance) -- v103 : compte seulement au-dela du seuil de l'ile
 		DataService.markDirty(player)
 	end
 	return tonumber(bonus) or 0
