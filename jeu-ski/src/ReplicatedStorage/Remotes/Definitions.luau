@@ -27,7 +27,18 @@ local Names = {
 	LiftRide = "LiftRide", -- ({ liftId, boardT, arrivalT, seat, carrier }) début de trajet en remontée (session Montagne)
 	PositionCorrected = "PositionCorrected", -- (cframe: CFrame, reason: "speed"|"upward"|"teleport") recalage AntiExploit : le client réinitialise sa glisse à cette position
 	LiftEnd = "LiftEnd", -- (liftId, reason : "arrived" | "desync" | "left" | "closed") fin de trajet
+	-- Compétitions (session Compétitions) : états et résultats poussés par le serveur
+	RaceState = "RaceState", -- ({ phase = "lobby"|"countdown"|"running"|"event"|"cancelled", raceId, ... }) cycle d'une course
+	RaceResult = "RaceResult", -- ({ raceId, rank, time, penalty, status, personalBest, dayBest, weekBest, reward }) résultat final
+	BattleState = "BattleState", -- ({ phase = "queued"|"countdown"|"ended", matchId, mode, ... })
+	BattleEvent = "BattleEvent", -- (événement de simulation : throw, hit, impact, eliminated, respawn, zone_*, go, ended)
+	EventAnnounce = "EventAnnounce", -- ({ type = "announce"|"countdown"|"start"|"end", id, startAt UTC, minutes?, seconds? })
 	-- c2s
+	RaceJoin = "RaceJoin", -- (trackId, mode) demande de participation à une course
+	RaceLeave = "RaceLeave", -- () abandon
+	BattleJoin = "BattleJoin", -- (mode) file d'attente de bataille
+	BattleLeave = "BattleLeave", -- ()
+	ThrowSnowball = "ThrowSnowball", -- (direction unitaire, charge 0..1) intention de tir ; origine, vitesse et dégâts décidés par le serveur
 	ClaimMission = "ClaimMission", -- Function (missionId) -> ok, raison ; le serveur lit la récompense dans la config
 	RequestMissions = "RequestMissions", -- Function () -> vue des missions
 	RequestProfile = "RequestProfile", -- Function () -> snapshot public
@@ -77,6 +88,41 @@ local Definitions = {
 	[Names.LiftEnd] = { kind = "Event", direction = "s2c" },
 	-- AntiExploit : recalage de position (le client propriétaire de la physique doit l'appliquer à son contrôleur).
 	[Names.PositionCorrected] = { kind = "Event", direction = "s2c" },
+
+	[Names.RaceState] = { kind = "Event", direction = "s2c" },
+	[Names.RaceResult] = { kind = "Event", direction = "s2c" },
+	[Names.BattleState] = { kind = "Event", direction = "s2c" },
+	[Names.BattleEvent] = { kind = "Event", direction = "s2c" },
+	[Names.EventAnnounce] = { kind = "Event", direction = "s2c" },
+
+	[Names.RaceJoin] = {
+		kind = "Event",
+		direction = "c2s",
+		rate = { max = 3, per = 10 },
+		args = {
+			{ type = "string", maxLen = 48 },
+			{ type = "string", maxLen = 16, enum = { "classic", "slalom", "time_trial", "cross" } },
+		},
+	},
+	[Names.RaceLeave] = { kind = "Event", direction = "c2s", rate = { max = 3, per = 10 }, args = {} },
+	[Names.BattleJoin] = {
+		kind = "Event",
+		direction = "c2s",
+		rate = { max = 3, per = 10 },
+		args = {
+			{ type = "string", maxLen = 16, enum = { "ffa", "teams", "fort_capture", "koth" } },
+		},
+	},
+	[Names.BattleLeave] = { kind = "Event", direction = "c2s", rate = { max = 3, per = 10 }, args = {} },
+	[Names.ThrowSnowball] = {
+		kind = "Event",
+		direction = "c2s",
+		rate = { max = 4, per = 1 }, -- au-delà de la cadence de jeu (1 tir / 0,55 s) : la cadence réelle est imposée par BattleCore
+		args = {
+			{ type = "Vector3", maxMagnitude = 1.5 },
+			{ type = "number", min = 0, max = 1 },
+		},
+	},
 
 	[Names.RequestProfile] = {
 		kind = "Function",

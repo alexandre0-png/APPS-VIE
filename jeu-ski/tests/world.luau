@@ -62,14 +62,22 @@ local function plainAt(x: number, z: number): any?
 	end
 	return nil
 end
+local PLAINS_OF: { [string]: { string } } = {
+	verte_ecureuils = { "prairie_sommet", "prairie_base" },
+	verte_prairie = { "prairie_sommet", "prairie_base" },
+	verte_sousbois = { "prairie_sommet", "prairie_base" },
+	verte_petitpas = { "nursery_top", "nursery_base" },
+	verte_veillee = { "veillee_top", "veillee_base" },
+}
 for _, t in ipairs(tracks) do
-	if t.sector == "debutant" and t.id ~= "verte_retour" then
+	local want = PLAINS_OF[t.id]
+	if want then
 		local s0 = t.trace[t.start.pointIndex]
 		local pl = plainAt(s0.x, s0.z)
-		check(t.id .. " : départ sur le plateau de départ", pl ~= nil and pl.id == "prairie_sommet" and math.abs(s0.y - pl.y) < 0.5)
+		check(t.id .. " : départ sur le plateau " .. want[1], pl ~= nil and pl.id == want[1] and math.abs(s0.y - pl.y) < 0.5)
 		local f = t.trace[t.finish.pointIndex]
 		local pf = plainAt(f.x, f.z)
-		check(t.id .. " : arrivée sur la plaine de base", pf ~= nil and pf.id == "prairie_base" and math.abs(f.y - pf.y) < 0.5)
+		check(t.id .. " : arrivée sur la plaine " .. want[2], pf ~= nil and pf.id == want[2] and math.abs(f.y - pf.y) < 0.5)
 	end
 end
 -- La piste de retour : part de la plaine (à moins de 60 studs) et finit sur le plateau du village.
@@ -84,31 +92,36 @@ check("retour : finit dans le village", VillageKit.outside(Village, rf.x, rf.z) 
 local rfin = retour.trace[retour.finish.pointIndex]
 check("retour : ligne d'arrivée au bord du village", VillageKit.outside(Village, rfin.x, rfin.z) < 80)
 
--- 3. Remontée de la Prairie : ouverte, bornes sur les plateaux, loin des pistes.
-local ec = Lifts.get("teleski_ecureuils") :: any
-check("écureuils ouverte (secteur construit)", ec.enabled == true)
-local pb, pt = plainAt(ec.bottom.x, ec.bottom.z), plainAt(ec.top.x, ec.top.z)
-check("bas du téléski sur la plaine de base", pb ~= nil and pb.id == "prairie_base" and math.abs(ec.bottom.y - pb.y) < 0.5)
-check("haut du téléski sur le plateau de départ", pt ~= nil and pt.id == "prairie_sommet" and math.abs(ec.top.y - pt.y) < 0.5)
-local P = LiftLogic.prepare(ec)
-local minToTrack = math.huge
-for _, t in ipairs(tracks) do
-	if t.sector == "debutant" then
-		for u = 0.1, 0.9, 0.05 do
-			local lp = LiftLogic.upPoint(P, P.length * u)
-			local pr = TrackKit.project(preps[t.id], lp.x, lp.z)
-			if pr.s > 10 and pr.s < preps[t.id].length - 10 then
-				minToTrack = math.min(minToTrack, pr.dist)
+-- 3. Remontées ouvertes : bornes sur les plateaux, couloir loin des pistes, fermées sinon.
+local LIFT_PLAINS: { [string]: { string } } = {
+	teleski_ecureuils = { "prairie_base", "prairie_sommet" },
+	tapis_petitpas = { "nursery_base", "nursery_top" },
+	tapis_flocon = { "veillee_base", "veillee_top" },
+}
+for _, l in ipairs(Lifts.list(false)) do
+	local want = LIFT_PLAINS[l.id]
+	check(l.id .. (if want then " ouverte (secteur construit)" else " fermée (secteur non construit)"), (l.enabled == true) == (want ~= nil))
+	if want then
+		local pb, pt = plainAt(l.bottom.x, l.bottom.z), plainAt(l.top.x, l.top.z)
+		check(l.id .. " : bas sur " .. want[1], pb ~= nil and pb.id == want[1] and math.abs(l.bottom.y - pb.y) < 0.5)
+		check(l.id .. " : haut sur " .. want[2], pt ~= nil and pt.id == want[2] and math.abs(l.top.y - pt.y) < 0.5)
+		local P = LiftLogic.prepare(l)
+		local minToTrack = math.huge
+		for _, t in ipairs(tracks) do
+			if t.sector == "debutant" then
+				for u = 0.1, 0.9, 0.05 do
+					local lp = LiftLogic.upPoint(P, P.length * u)
+					local pr = TrackKit.project(preps[t.id], lp.x, lp.z)
+					if pr.s > 10 and pr.s < preps[t.id].length - 10 then
+						minToTrack = math.min(minToTrack, pr.dist)
+					end
+				end
 			end
 		end
+		check(("%s : couloir hors des pistes (min %.0f > 34+8)"):format(l.id, minToTrack), minToTrack > 42)
 	end
 end
-check(("couloir du téléski hors des pistes (min %.0f > 34+8)"):format(minToTrack), minToTrack > 42)
-for _, l in ipairs(Lifts.list(true)) do
-	if not l.devOnly and l.id ~= "teleski_ecureuils" then
-		check(l.id .. " reste fermée", l.enabled == false)
-	end
-end
+local ec = Lifts.get("teleski_ecureuils") :: any
 
 -- 4. Champ composite : lanes des pistes intactes, continuité, plateaux plats, village plat.
 local entries = {}

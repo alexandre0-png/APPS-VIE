@@ -1,7 +1,7 @@
--- RaceRewards : plan de récompenses d'une course (logique pure). Ne verse RIEN et ne contient AUCUN montant :
--- le service appelle ensuite Economy.rewardFor(rewardKey, quality, multiplier) puis Economy.grant(player, rewardKey,
--- amounts, { txId = plan.txId }). Les clés viennent de Config/Competitions.Race.ModeRules, les fourchettes de Config/Rewards.
-
+-- RaceRewards : plan de récompenses d'une course (logique pure). Ne verse RIEN et ne contient AUCUN montant.
+-- Le service transmet chaque plan à Progression.reportPlan(player, plan, ctx) (ctx : RewardBridge) ; Progression applique
+-- anti-répétition, passes par type d'activité, durée minimale, puis Economy.grant avec plan.txId.
+-- Les clés viennent de Config/Competitions.Race.ModeRules, les fourchettes de Config/Rewards.
 local RaceRewards = {}
 
 local function clamp01(x: number): number
@@ -70,7 +70,7 @@ function RaceRewards.plan(results, opts)
 					rewardKey = rewardKey,
 					quality = clamp01(quality),
 					txId = RaceRewards.txId(opts.raceId, e.key),
-					rank = e.rank,
+					rank = if solo then nil else e.rank, -- solo : pas de rang transmis (Progression le convertirait en bonus de victoire plein)
 					podium = podium == true,
 					result = if solo then "finish" elseif e.rank == 1 and podium then "win" elseif podium then "podium" else "finish",
 				})

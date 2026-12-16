@@ -71,6 +71,26 @@ check("flèches cohérentes avec le virage, côté extérieur", okSide)
 local again = SignPlan.forTrack(TrackKit.prepare(PisteTest, 2), TrackKit)
 check("déterministe", #again == #signs and again[#again].id == signs[#signs].id)
 
+-- Lampadaires (pistes éclairées) : hors du ruban, dans la zone jouable, alternés, nombre borné, éclairage des deux côtés.
+local Veillee = require("../src/ReplicatedStorage/Config/Tracks/VerteVeillee")
+local vp = TrackKit.prepare(Veillee, 2)
+local lamps = SignPlan.lamps(vp, 40)
+local vb = Veillee.bounds
+local lampOk, sides = true, { [-1] = 0, [1] = 0 }
+for i, l in ipairs(lamps) do
+	if math.abs(l.lateral) <= vb.pisteHalfWidth or math.abs(l.lateral) > vb.playableHalfWidth or l.s <= 0 or l.s >= vp.length then
+		lampOk = false
+	end
+	sides[if l.lateral < 0 then -1 else 1] += 1
+	if i > 1 and lamps[i - 1].lateral == l.lateral then
+		lampOk = false
+	end
+end
+check("lampadaires hors ruban, dans la zone jouable et dans la piste", lampOk)
+check("lampadaires des deux côtés", sides[-1] >= 3 and sides[1] >= 3)
+check(("budget de lumières (%d <= 20)"):format(#lamps), #lamps >= 6 and #lamps <= 20)
+check("Veillée déclarée nocturne et éclairée", Veillee.night == true and Veillee.lit == true)
+
 print(("signs : %d panneaux, %d OK, %d échec(s)"):format(#signs, passed, failed))
 if failed > 0 then
 	process.exit(1)
