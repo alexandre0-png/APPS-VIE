@@ -34,6 +34,17 @@ same("lift.telesiege_park.name", "Le Park")
 k("lift.telesiege_crete.name", "Crête Blanche", "White Ridge", "Cresta Blanca", "Weißer Grat", "Crista Branca", "Cresta Bianca")
 k("lift.teleski_couloir.name", "Le Couloir", "The Couloir", "El Corredor", "Die Rinne", "O Corredor", "Il Canalone")
 
+-- Points d'exploration (Config/Exploration)
+k("poi.belvedere_prairie.name", "Belvédère de la Prairie", "Prairie Lookout", "Mirador de la Pradera", "Aussichtspunkt Prärie", "Miradouro da Pradaria", "Belvedere della Prateria")
+k("poi.clairiere_ecureuils.name", "Clairière des Écureuils", "Squirrel Glade", "Claro de las Ardillas", "Eichhörnchen-Lichtung", "Clareira dos Esquilos", "Radura degli Scoiattoli")
+k("poi.sentier_veillee.name", "Sentier de la Veillée", "Evening Trail", "Sendero de la Velada", "Abendpfad", "Trilho do Serão", "Sentiero della Serata")
+k("poi.sentier_nursery.name", "Sentier de la nursery", "Nursery Trail", "Sendero de iniciación", "Anfängerpfad", "Trilho de iniciação", "Sentiero dei principianti")
+k("poi.arene_neige.name", "Arène de neige", "Snow Arena", "Arena de nieve", "Schneearena", "Arena de neve", "Arena di neve")
+k("poi.gare_melezes.name", "Gare des Mélèzes", "Larch Station", "Estación de los Alerces", "Lärchenstation", "Estação dos Lariços", "Stazione dei Larici")
+k("poi.cachette_combe.name", "Cachette de la Combe", "Hollow Hideout", "Escondite de la Hondonada", "Versteck der Mulde", "Esconderijo do Vale", "Nascondiglio della Conca")
+k("poi.sommet_melezes.name", "Sommet des Mélèzes", "Larch Peak", "Cumbre de los Alerces", "Lärchengipfel", "Pico dos Lariços", "Vetta dei Larici")
+k("poi.vallee_belvedere.name", "Belvédère de la Vallée", "Valley Overlook", "Mirador del Valle", "Talblick", "Miradouro do Vale", "Belvedere della Valle")
+
 -- Arènes de bataille de neige
 k("arena.arene_neige.name", "Arène de neige", "Snow Arena", "Arena de nieve", "Schneearena", "Arena de neve", "Arena di neve")
 
