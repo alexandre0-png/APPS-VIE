@@ -1356,4 +1356,15 @@ H.test("exploration : un point visité n'est récompensé qu'une fois, persistan
 	H.ok(data.progression.af.seenC["poi:belvedere"], "mémorisé dans l'état anti-farm")
 end)
 
+H.test("contrat canEnterTrack : Progression renvoie une table et ses appelants lisent .ok", function()
+	local prog = fs.readFile(ROOT .. "/ServerScriptService/Progression/init.luau")
+	H.ok(string.find(prog, "return { ok = ok, reason = reason", 1, true), "Progression.canEnterTrack renvoie { ok, ... }")
+	for _, path in { "/ServerScriptService/Competitions/init.luau", "/ServerScriptService/Lifts/LiftService.server.luau" } do
+		local src = fs.readFile(ROOT .. path)
+		local code = string.gsub(src, "%-%-[^\n]*", "")
+		H.ok(not string.find(code, "allowed == true", 1, true), path .. " : comparaison booléenne interdite")
+		H.ok(string.find(code, 'type(res) == "table"', 1, true), path .. " : lit res.ok")
+	end
+end)
+
 H.finish("qa_integration")

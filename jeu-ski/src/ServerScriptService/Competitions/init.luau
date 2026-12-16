@@ -129,8 +129,9 @@ function RaceService.init(deps)
 			if not player or not progression or type(progression.canEnterTrack) ~= "function" then
 				return true -- contrat non disponible : pas de restriction supplémentaire
 			end
-			local ok, allowed = pcall(progression.canEnterTrack, player, trackId)
-			return ok and allowed == true
+			local ok, res = pcall(progression.canEnterTrack, player, trackId)
+			-- Contrat Économie : canEnterTrack renvoie { ok, reason, minLevel } (pas un booléen).
+			return ok and type(res) == "table" and res.ok == true
 		end,
 		teleport = function(key, pos, lookAt)
 			local player = playersByKey[key]
