@@ -104,6 +104,7 @@ local function finishRun(player: Player, now: number, died: boolean?)
 		end
 	end
 	summary.zone = r.zoneName
+	summary.startedAtServer = r.startedAtServer -- Workspace:GetServerTimeNow() (comparable aux manches de Compétitions)
 	local contest = Api.contestHandler(player)
 	-- versement et notification hors de la boucle d'échantillonnage (reportPlan peut suspendre)
 	task.spawn(function()
@@ -201,6 +202,7 @@ RunService.Heartbeat:Connect(function(dt: number)
 			if zone and not r then
 				r = {
 					run = Validator.newRun(Config, Tricks, discipline :: string, now, HttpService:GenerateGUID(false)),
+					startedAtServer = Workspace:GetServerTimeNow(), -- même horloge que Compétitions
 					zoneName = string.sub(zone.Name, 1, 40),
 					outsideSince = nil :: number?,
 				}
