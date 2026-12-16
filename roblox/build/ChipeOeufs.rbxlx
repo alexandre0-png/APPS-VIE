@@ -4057,10 +4057,6 @@ function Easing.travelDir(dx, dz, dt, minSpeed)
 	return dx / d, dz / d
 end
 
-function Easing.lerp(a, b, t)
-	return a + (b - a) * t
-end
-
 -- Animations d'interface -------------------------------------------------------------------------------------------------------
 -- Compteur qui défile : rapproche `shown` de `target` (approche exponentielle, jamais de dépassement, arrêt exact). dt en secondes.
 function Easing.rollTo(shown, target, dt)
@@ -17466,17 +17462,6 @@ function V.seasonDay(v)
 		return ""
 	end
 	return V.clip("XP du jour " .. math.floor(num(v.dayXp, 0)) .. "/" .. math.floor(num(v.dailyCap, 0)), V.HEAD_MAX)
-end
-
--- Tous les textes visibles d'une liste de cartes (vérification V.clean / glyphes sûrs).
-function V.gridTexts(cards)
-	local out = {}
-	for _, c in ipairs(cards or {}) do
-		out[#out + 1] = c.title
-		out[#out + 1] = c.price
-		out[#out + 1] = c.btn
-	end
-	return out
 end
 
 return V
@@ -31008,28 +30993,6 @@ function PetAnim:Step(dt)
 			local r = self.random
 			self.idleTimer = 6 + r() * 6
 			self:Play(PetAnim.FIDGETS[r(1, #PetAnim.FIDGETS)])
-		end
-	end
-end
-
--- Repos immédiat (toutes les pièces à leur pose de repos, racine comprise) et état Idle.
-function PetAnim:Reset()
-	self.state, self.t, self.variant = "Idle", 0, nil
-	self.stopAt, self.after = nil, nil
-	if self.root == nil then
-		return
-	end
-	local rootCf = self.root.CFrame
-	if self.lastG then
-		rootCf = rootCf * self.lastG:Inverse()
-		self.root.CFrame = rootCf
-		self.lastG = nil
-	end
-	for _, d in ipairs(self.parts) do
-		if d.m then
-			d.m.Transform = CFrame.new()
-		elseif d.p.Parent then
-			d.p.CFrame = rootCf * d.rest
 		end
 	end
 end
@@ -52817,7 +52780,6 @@ function Activities.start(ctx)
 		local a = act(s)
 		local uid = s.player.UserId
 		local inc = ctx.income(s)
-		local dexTop = Config.dexTopTier(s.data.dex)
 		local mapS = { day = a.mp, cap = D.MAP.perDay, r = D.MAP.zoneR, nextAt = (a.mapAt or 0) > 0 and (a.mapAt + D.MAP.cooldown) or nil }
 		if a.map then
 			local m = a.map
@@ -56848,25 +56810,6 @@ function L10.oddsText(o)
 	end
 	return "—"
 end
--- Clé d'icône d'une récompense du calendrier (tirage, œuf de rareté, cosmétique, titre, plumes, jetons, parchemins, pièces).
-function L10.calIcon(rw)
-	if rw.draw then
-		return "r_mystere"
-	elseif rw.egg then
-		return "egg_r" .. rw.egg
-	elseif rw.cosm then
-		return "r_cosmetique_traine"
-	elseif rw.title then
-		return "r_titre"
-	elseif rw.plumes then
-		return "r_plume"
-	elseif rw.tokens then
-		return "r_jeton_combat"
-	elseif rw.scrolls then
-		return "r_parchemin_xp"
-	end
-	return (rw.c or 0) >= 40 and "r_coins_l" or ((rw.c or 0) >= 15 and "r_coins_m" or "r_coins_s")
-end
 -- Icône d'interface (Config.ICONS) : URL d'image publiée par le serveur (attribut du dossier ReplicatedStorage.Icons), sinon nil (l'appelant garde son emoji).
 function L10.iconUrl(key)
 	if not L10.UiStyle.icon(Config, key) then
@@ -57377,16 +57320,6 @@ local function vfxEnv()
 		end,
 		tween = TweenService, debris = Debris, parent = workspace, delay = task.delay, color = Color3.fromRGB,
 	}
-end
-local function padCFrame(slot)
-	local pc = player:GetAttribute("PlotCF")
-	if typeof(pc) == "CFrame" and type(slot) == "number" then
-		local lx, lz = Config.padLocal(slot)
-		return pc * CFrame.new(lx, 0.4, lz)
-	end
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	return root and (root.CFrame * CFrame.new(0, -2.6, -6)) or nil
 end
 local function playVfxAt(names, tier, cf)
 	if not Config.animEnabled("vfx3d") or not cf then

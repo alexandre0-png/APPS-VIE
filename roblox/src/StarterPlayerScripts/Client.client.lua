@@ -45,25 +45,6 @@ function L10.oddsText(o)
 	end
 	return "—"
 end
--- Clé d'icône d'une récompense du calendrier (tirage, œuf de rareté, cosmétique, titre, plumes, jetons, parchemins, pièces).
-function L10.calIcon(rw)
-	if rw.draw then
-		return "r_mystere"
-	elseif rw.egg then
-		return "egg_r" .. rw.egg
-	elseif rw.cosm then
-		return "r_cosmetique_traine"
-	elseif rw.title then
-		return "r_titre"
-	elseif rw.plumes then
-		return "r_plume"
-	elseif rw.tokens then
-		return "r_jeton_combat"
-	elseif rw.scrolls then
-		return "r_parchemin_xp"
-	end
-	return (rw.c or 0) >= 40 and "r_coins_l" or ((rw.c or 0) >= 15 and "r_coins_m" or "r_coins_s")
-end
 -- Icône d'interface (Config.ICONS) : URL d'image publiée par le serveur (attribut du dossier ReplicatedStorage.Icons), sinon nil (l'appelant garde son emoji).
 function L10.iconUrl(key)
 	if not L10.UiStyle.icon(Config, key) then
@@ -574,16 +555,6 @@ local function vfxEnv()
 		end,
 		tween = TweenService, debris = Debris, parent = workspace, delay = task.delay, color = Color3.fromRGB,
 	}
-end
-local function padCFrame(slot)
-	local pc = player:GetAttribute("PlotCF")
-	if typeof(pc) == "CFrame" and type(slot) == "number" then
-		local lx, lz = Config.padLocal(slot)
-		return pc * CFrame.new(lx, 0.4, lz)
-	end
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	return root and (root.CFrame * CFrame.new(0, -2.6, -6)) or nil
 end
 local function playVfxAt(names, tier, cf)
 	if not Config.animEnabled("vfx3d") or not cf then

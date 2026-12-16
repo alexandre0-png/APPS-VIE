@@ -33,10 +33,6 @@ function Easing.travelDir(dx, dz, dt, minSpeed)
 	return dx / d, dz / d
 end
 
-function Easing.lerp(a, b, t)
-	return a + (b - a) * t
-end
-
 -- Animations d'interface -------------------------------------------------------------------------------------------------------
 -- Compteur qui défile : rapproche `shown` de `target` (approche exponentielle, jamais de dépassement, arrêt exact). dt en secondes.
 function Easing.rollTo(shown, target, dt)
