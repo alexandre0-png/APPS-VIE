@@ -184,6 +184,20 @@ do
 	end
 end
 
+-- Progression (licences par niveau) et Missions : dépendances optionnelles (le service reste utilisable sans elles en Studio).
+local function optionalModule(name: string): any
+	local mod = game:GetService("ServerScriptService"):FindFirstChild(name)
+	if mod then
+		local ok, res = pcall(require, mod)
+		if ok then
+			return res
+		end
+	end
+	return nil
+end
+local Progression = optionalModule("Progression")
+local Missions = optionalModule("Missions")
+
 local function setOnLift(userId: number, value: boolean)
 	local player = Players:GetPlayerByUserId(userId)
 	local char = player and player.Character
@@ -260,6 +274,12 @@ local function tryBoard(player: Player, liftId: string)
 	if not root then
 		return
 	end
+	-- Porte de licence (night, blue, red…) : débloquée par le niveau ; la décision est serveur, le client n'en sait que le motif.
+	local license = rt.lift.license
+	if license and Progression and Progression.hasLicense and not Progression.hasLicense(player, license) then
+		EndEvent:FireClient(player, liftId, "licence")
+		return
+	end
 	local b = rt.lift.bottom
 	if (root.Position - Vector3.new(b.x, b.y, b.z)).Magnitude > BOARD_DISTANCE + 6 then
 		return -- trop loin (le prompt garantit ~10 studs, marge pour la latence)
@@ -329,6 +349,9 @@ task.spawn(function()
 				local player = Players:GetPlayerByUserId(rider.userId)
 				if player then
 					endRide(player, rt, "arrived", rt.exit)
+					if Missions and Missions.report then
+						pcall(Missions.report, player, "lift_ridden", { distance = rt.P.length })
+					end
 				else
 					clearRide(rider.userId)
 				end

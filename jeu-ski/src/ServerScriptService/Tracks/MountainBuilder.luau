@@ -34,6 +34,10 @@ function MountainBuilder.entries(includeDev: boolean): { any }
 			table.insert(entries, WorldField.corridorEntry(lift, World.corridor.halfWidth, World.corridor.clearance))
 		end
 	end
+	-- Sentiers en dernier : à la même couche que les couloirs de remontée, le dernier appliqué domine (le sentier reste praticable).
+	for _, path in ipairs(World.paths) do
+		table.insert(entries, WorldField.pathEntry(path))
+	end
 	return entries
 end
 
