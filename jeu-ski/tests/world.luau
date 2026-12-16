@@ -84,6 +84,7 @@ local PLAINS_OF: { [string]: { string } } = {
 	bleue_cime = { "melezes_sommet", "melezes_gare" },
 	bleue_combe = { "melezes_sommet", "melezes_gare" },
 	bleue_vallee = { "melezes_gare", "village" },
+	snowpark_lepark = { "park_sommet", "park_base" },
 }
 for _, t in ipairs(tracks) do
 	local want = PLAINS_OF[t.id]
@@ -113,6 +114,7 @@ local LIFT_AREAS: { [string]: { string } } = {
 	tapis_flocon = { "veillee_base", "veillee_top" },
 	telecabine_village = { "village", "melezes_gare" },
 	telesiege_melezes = { "melezes_gare", "melezes_sommet" },
+	telesiege_park = { "park_base", "park_sommet" },
 }
 for _, l in ipairs(Lifts.list(false)) do
 	local want = LIFT_AREAS[l.id]

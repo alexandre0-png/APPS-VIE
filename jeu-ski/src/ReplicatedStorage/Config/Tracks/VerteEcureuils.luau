@@ -12,7 +12,7 @@ return {
 
 	length = 721, -- studs, départ → arrivée (validé contre la géométrie par tests/tracks.luau)
 	drop = 100,
-	avgTimeSec = 36, -- provisoire (~20 studs/s), à recaler avec la Glisse
+	avgTimeSec = 19, -- recalé sur la simulation de glisse (tools/banc_pistes.luau : moyenne ski/snowboard)
 
 	trace = {
 		{ x = 2570, y = 235, z = 2540 },
@@ -57,7 +57,7 @@ return {
 		{ id = "allCheckpoints", kind = "checkpoints" },
 		{ id = "medal", kind = "time" },
 	},
-	medals = { gold = 30, silver = 36, bronze = 50 },
+	medals = { gold = 18, silver = 21, bronze = 30 }, -- or = ski simulé + 5 %, argent = moyenne + 15 %, bronze = moyenne + 60 %
 	reward = { key = "descent" },
 
 	decor = { treeBandMin = 8, treeBandMax = 70, treeSpacing = 18, treeJitter = 6 },

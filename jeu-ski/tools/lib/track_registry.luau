@@ -13,6 +13,7 @@ function Registry.all(): { any }
 		require("../../src/ReplicatedStorage/Config/Tracks/BleueCime"),
 		require("../../src/ReplicatedStorage/Config/Tracks/BleueCombe"),
 		require("../../src/ReplicatedStorage/Config/Tracks/BleueVallee"),
+		require("../../src/ReplicatedStorage/Config/Tracks/SnowparkLePark"),
 	}
 end
 return Registry
