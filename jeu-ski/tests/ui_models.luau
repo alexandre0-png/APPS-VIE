@@ -18,6 +18,8 @@ local ItemPricing = require("../src/ReplicatedStorage/Shared/ItemPricing")
 local Prices = require("../src/ReplicatedStorage/Config/Prices")
 local Items = require("../src/ReplicatedStorage/Config/Items")
 local RaceModel = require("../src/ReplicatedStorage/Shared/UI/RaceModel")
+local BoardModel = require("../src/ReplicatedStorage/Shared/UI/BoardModel")
+local BattleModel = require("../src/ReplicatedStorage/Shared/UI/BattleModel")
 local Platform = require("../src/ReplicatedStorage/Shared/UI/Platform")
 
 ----------------------------------------------------------------------------------------------------
@@ -664,6 +666,49 @@ H.test("course : modes proposés, état et résultat validés, décompte, aucun 
 	H.eq(dq.time, nil, "pas de temps pour un disqualifié")
 	H.eq(RaceModel.normalizeResult({ raceId = "r1", status = "bizarre" }).status, "dnf")
 	H.eq(RaceModel.normalizeResult({}), nil)
+end)
+
+H.test("classements : lignes validées, triées, bornées à 20, cache de 30 s", function()
+	local raw = {}
+	for i = 1, 30 do
+		table.insert(raw, { rank = 31 - i, key = tostring(1000 + i), value = i * 1000 })
+	end
+	table.insert(raw, { rank = 0, key = "1", value = 1 })
+	table.insert(raw, { rank = 1, key = "abc", value = 0 / 0 })
+	table.insert(raw, { rank = 2, key = "7", value = -5 })
+	table.insert(raw, "corrompu")
+	local rows = BoardModel.normalize(raw)
+	H.eq(#rows, 20)
+	H.eq(rows[1].rank, 1)
+	H.eq(rows[1].userId, 1030)
+	for i = 2, #rows do
+		H.ok(rows[i - 1].rank <= rows[i].rank)
+	end
+	H.eq(#BoardModel.normalize("x"), 0)
+	H.eq(#BoardModel.normalize(nil), 0)
+	H.eq(BoardModel.raceSeconds(61500), 61.5)
+	H.eq(Hud.formatTime(UI.Hud, BoardModel.raceSeconds(61500)), "1:01.50")
+	H.eq(BoardModel.cacheKey("race", "t", "classic", "day"), "race|t|classic|day")
+	H.ok(BoardModel.isFresh({ at = 100 }, 120, 30))
+	H.ok(not BoardModel.isFresh({ at = 100 }, 131, 30))
+	H.ok(not BoardModel.isFresh(nil, 0, 30))
+	H.eq(#BoardModel.Periods, 3)
+end)
+
+H.test("bataille : état validé, issue (victoire, défaite, nul, interrompu), aucun montant", function()
+	local q = BattleModel.normalize({ phase = "queued", mode = "ffa" })
+	H.eq(q.phase, "queued")
+	H.eq(BattleModel.normalize({ phase = "inconnue" }), nil)
+	H.eq(BattleModel.normalize("x"), nil)
+	local e = BattleModel.normalize({ phase = "ended", win = true, rank = 1.9, score = -3, eliminations = 4, deaths = 0 / 0, reward = true, coins = 500 })
+	H.eq(e.rank, 1)
+	H.eq(e.score, 0)
+	H.eq(e.deaths, nil)
+	H.eq(e.coins, nil)
+	H.eq(BattleModel.outcome(e), "win")
+	H.eq(BattleModel.outcome({ aborted = true, win = true }), "aborted")
+	H.eq(BattleModel.outcome({ draw = true }), "draw")
+	H.eq(BattleModel.outcome({}), "lose")
 end)
 
 H.finish("ui_models")

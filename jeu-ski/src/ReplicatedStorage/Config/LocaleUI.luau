@@ -673,4 +673,50 @@ k("ui.race.weekbest.label", "Record semaine", "Week best", "Récord semanal", "W
 k("ui.race.reward.label", "Récompense versée", "Reward granted", "Recompensa entregada", "Belohnung erhalten", "Recompensa entregue", "Ricompensa assegnata")
 k("ui.race.close.btn", "OK", "OK", "OK", "OK", "OK", "OK")
 
+-- Bataille, classements ---------------------------------------------------------------------------
+k(
+	"race.error.track_locked",
+	"Cette piste n'est pas encore débloquée.",
+	"This track is not unlocked yet.",
+	"Esta pista aún no está desbloqueada.",
+	"Diese Piste ist noch nicht freigeschaltet.",
+	"Esta pista ainda não está desbloqueada.",
+	"Questa pista non è ancora sbloccata."
+)
+k("ui.battle.mode_ffa.btn", "Chacun pour soi", "Free for all", "Todos contra todos", "Jeder gegen jeden", "Todos contra todos", "Tutti contro tutti")
+k("ui.battle.mode_teams.btn", "Équipes", "Teams", "Equipos", "Teams", "Equipas", "Squadre")
+k("ui.battle.mode_fort_capture.btn", "Capture de fort", "Fort capture", "Captura de fuerte", "Fort erobern", "Captura de forte", "Cattura del forte")
+k("ui.battle.mode_koth.btn", "Roi de la colline", "King of the hill", "Rey de la colina", "König des Hügels", "Rei da colina", "Re della collina")
+k("ui.play.races.title", "Courses", "Races", "Carreras", "Rennen", "Corridas", "Gare")
+k("ui.play.battle.title", "Bataille de neige", "Snow battle", "Batalla de nieve", "Schneeballschlacht", "Batalha de neve", "Battaglia di neve")
+k("ui.battle.queued.label", "Recherche d'adversaires…", "Looking for opponents…", "Buscando rivales…", "Gegner werden gesucht…", "À procura de adversários…", "Ricerca avversari…")
+k("ui.battle.leave.btn", "Quitter la file", "Leave queue", "Salir de la cola", "Suche abbrechen", "Sair da fila", "Esci dalla coda")
+k("ui.battle.result.title", "Bataille terminée", "Battle over", "Batalla terminada", "Schlacht beendet", "Batalha terminada", "Battaglia finita")
+k("ui.battle.win.label", "Victoire !", "Victory!", "¡Victoria!", "Sieg!", "Vitória!", "Vittoria!")
+k("ui.battle.lose.label", "Défaite", "Defeat", "Derrota", "Niederlage", "Derrota", "Sconfitta")
+k("ui.battle.draw.label", "Match nul", "Draw", "Empate", "Unentschieden", "Empate", "Pareggio")
+k("ui.battle.aborted.label", "Match interrompu", "Match interrupted", "Partida interrumpida", "Match abgebrochen", "Partida interrompida", "Partita interrotta")
+k("ui.battle.rank.label", "Place {n}", "Place {n}", "Puesto {n}", "Platz {n}", "Lugar {n}", "Posto {n}")
+k("ui.battle.score.label", "Score : {n}", "Score: {n}", "Puntos: {n}", "Punkte: {n}", "Pontos: {n}", "Punti: {n}")
+k("ui.battle.elims.label", "Éliminations : {n}", "Eliminations: {n}", "Eliminaciones: {n}", "Eliminierungen: {n}", "Eliminações: {n}", "Eliminazioni: {n}")
+k("ui.battle.deaths.label", "Éliminé : {n} fois", "Eliminated: {n} times", "Eliminado: {n} veces", "Ausgeschieden: {n}-mal", "Eliminado: {n} vezes", "Eliminato: {n} volte")
+k("ui.boards.race.btn", "Courses", "Races", "Carreras", "Rennen", "Corridas", "Gare")
+k("ui.boards.battle.btn", "Batailles", "Battles", "Batallas", "Schlachten", "Batalhas", "Battaglie")
+k("ui.boards.day.btn", "Jour", "Day", "Día", "Tag", "Dia", "Giorno")
+k("ui.boards.week.btn", "Semaine", "Week", "Semana", "Woche", "Semana", "Settimana")
+k("ui.boards.all.btn", "Global", "All time", "Total", "Gesamt", "Total", "Totale")
+k("ui.boards.you.tag", "Toi", "You", "Tú", "Du", "Tu", "Tu")
+k("ui.boards.wins.label", "{n} victoires", "{n} wins", "{n} victorias", "{n} Siege", "{n} vitórias", "{n} vittorie")
+k("ui.boards.empty.body", "Aucun résultat pour l'instant.", "No results yet.", "Aún no hay resultados.", "Noch keine Ergebnisse.", "Ainda sem resultados.", "Ancora nessun risultato.")
+k(
+	"ui.boards.error.body",
+	"Classement indisponible pour le moment.",
+	"Leaderboard unavailable right now.",
+	"Clasificación no disponible ahora.",
+	"Rangliste gerade nicht verfügbar.",
+	"Classificação indisponível agora.",
+	"Classifica non disponibile al momento."
+)
+k("ui.boards.loading.body", "Chargement…", "Loading…", "Cargando…", "Wird geladen…", "A carregar…", "Caricamento…")
+
 return Strings

@@ -253,6 +253,16 @@ H.test("erreurs de Compétitions : chaque code d'erreur des contrôleurs a sa cl
 	for _, mode in { "time_trial", "classic", "slalom" } do
 		entryOf("ui.race.mode_" .. mode .. ".btn")
 	end
+	entryOf("race.error.track_locked")
+	for _, mode in { "ffa", "teams", "fort_capture", "koth" } do
+		entryOf("ui.battle.mode_" .. mode .. ".btn")
+	end
+	for _, k in { "win", "lose", "draw", "aborted" } do
+		entryOf("ui.battle." .. k .. ".label")
+	end
+	for _, p in { "day", "week", "all" } do
+		entryOf("ui.boards." .. p .. ".btn")
+	end
 end)
 
 H.test("Text : interpolation, repli de langue, choix de langue", function()

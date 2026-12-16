@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Hud = require(ReplicatedStorage.Shared.UI.Hud)
+local BattleModel = require(ReplicatedStorage.Shared.UI.BattleModel)
 local RaceModel = require(ReplicatedStorage.Shared.UI.RaceModel)
 local UI = require(ReplicatedStorage.Config.UI)
 local Theme = require(script.Parent.Theme)
@@ -13,7 +14,7 @@ local W = require(script.Parent.Widgets)
 local RaceOverlay = {}
 local c = Theme.c
 
--- env : { leave() }
+-- env : { leave(), leaveBattle() }
 function RaceOverlay.build(ctx, env)
 	local gui = W.create("ScreenGui", {
 		Name = "SkiRace",
@@ -36,13 +37,22 @@ function RaceOverlay.build(ctx, env)
 	W.padding(banner, 6)
 	local bannerText = W.label(ctx, banner, { text = "", size = 30, bold = true, alignX = Enum.TextXAlignment.Center, sizeUDim = UDim2.fromScale(1, 1) })
 
+	local state = nil -- dernier RaceState normalisé
+	local battle = nil -- dernier BattleState normalisé (queued | countdown)
+
 	local leave = W.button(ctx, gui, {
 		text = ctx.t("ui.race.leave.btn"),
 		sizeUDim = UDim2.new(0, ctx.size(150), 0, ctx.size(48)),
 		position = UDim2.new(1, -ctx.px(8), 0, ctx.size(52) + ctx.px(16)),
 		name = "Leave",
 		visible = false,
-		onClick = env.leave,
+		onClick = function()
+			if battle and not state then
+				env.leaveBattle()
+			else
+				env.leave()
+			end
+		end,
 	})
 	leave.AnchorPoint = Vector2.new(1, 0)
 
@@ -60,7 +70,6 @@ function RaceOverlay.build(ctx, env)
 	W.padding(card, ctx.size(12))
 	W.list(card, true, ctx.size(6))
 
-	local state = nil -- dernier RaceState normalisé
 	local lastText = nil
 
 	local view = { gui = gui }
@@ -70,6 +79,21 @@ function RaceOverlay.build(ctx, env)
 	end
 
 	local function refresh()
+		if battle and not state then
+			local text = nil
+			if battle.phase == "queued" then
+				text = ctx.t("ui.battle.queued.label")
+			elseif battle.phase == "countdown" then
+				local s = RaceModel.secondsUntil(battle.goAt, serverNow())
+				text = if s and s > 0 then ctx.t("ui.race.countdown.label", { s = s }) else ctx.t("ui.race.go.label")
+			end
+			banner.Visible = text ~= nil
+			if text ~= lastText then
+				lastText = text
+				bannerText.Text = text or ""
+			end
+			return
+		end
 		if not state or state.phase == "event" then
 			return
 		end
@@ -105,7 +129,7 @@ function RaceOverlay.build(ctx, env)
 			state = s
 		end
 		local inRace = s.phase == "lobby" or s.phase == "countdown" or s.phase == "running" or s.phase == "event"
-		leave.Visible = inRace
+		leave.Visible = inRace or battle ~= nil
 		if s.phase == "running" and s.goAt then
 			Hud.setMode(hud, "race")
 			Hud.startTimer(hud, os.clock() - (serverNow() - s.goAt))
@@ -118,6 +142,66 @@ function RaceOverlay.build(ctx, env)
 					banner.Visible = false
 				end
 			end)
+		end
+		refresh()
+	end
+
+	-- Reçoit un BattleState brut : file d'attente, décompte, puis fiche de fin de match.
+	function view.setBattleState(raw: any)
+		local b = BattleModel.normalize(raw)
+		if not b then
+			return
+		end
+		if b.phase == "queued" or b.phase == "countdown" then
+			battle = b
+			leave.Visible = true
+			leave:SetAttribute("Mode", "battle")
+		elseif b.phase == "ended" then
+			battle = nil
+			leave.Visible = false
+			banner.Visible = false
+			for _, child in card:GetChildren() do
+				if child:IsA("GuiObject") then
+					child:Destroy()
+				end
+			end
+			local order = 0
+			local function line(text: string, size: number, color: Color3?, bold: boolean?)
+				order += 1
+				W.label(ctx, card, { text = text, size = size, color = color or c.Text, bold = bold, height = size + 10, order = order })
+			end
+			line(ctx.t("ui.battle.result.title"), 30, c.Accent, true)
+			local outcome = BattleModel.outcome(b)
+			line(ctx.t("ui.battle." .. outcome .. ".label"), 26, if outcome == "win" then c.Focus else c.Text, true)
+			if outcome ~= "aborted" then
+				if b.rank then
+					line(ctx.t("ui.battle.rank.label", { n = b.rank }), 20)
+				end
+				if b.score then
+					line(ctx.t("ui.battle.score.label", { n = b.score }), 18, c.TextDim)
+				end
+				if b.eliminations then
+					line(ctx.t("ui.battle.elims.label", { n = b.eliminations }), 18, c.TextDim)
+				end
+				if b.deaths then
+					line(ctx.t("ui.battle.deaths.label", { n = b.deaths }), 18, c.TextDim)
+				end
+				if b.reward then
+					line(ctx.t("ui.race.reward.label"), 18, c.TextDim)
+				end
+			end
+			order += 1
+			W.button(ctx, card, {
+				text = ctx.t("ui.race.close.btn"),
+				kind = "primary",
+				sizeUDim = UDim2.new(1, 0, 0, ctx.size(48)),
+				order = order,
+				name = "Close",
+				onClick = function()
+					card.Visible = false
+				end,
+			})
+			card.Visible = true
 		end
 		refresh()
 	end
