@@ -336,3 +336,12 @@ Limites : `Exploration.List` vide tant que Montagne n'a pas posé de points ; di
 - **Freestyle :** `FreestyleJoin` vérifie la licence de la piste du parc (`canEnter(key, zone.trackId)`, même contrat `{ ok }` que les courses) → `no_license` ; `isBusy` (bataille, télésiège) est re-contrôlé à chaque placement : un joueur occupé est retiré du concours sans téléportation. Contenu de récompense = `GlisseConfig.freestyle.contentKey` (`snowpark`), identique aux sessions libres (une seule échelle d'anti-répétition).
 
 - **Durée minimale par piste (arbitrage Économie) :** `RewardBridge.raceContext` compare `rawTime` à `Economy.minRunSecondsFor(track.race.parTime.fast)` (`max(8, min(20, floor(0,6 × temps d'or)))`, fonction injectée par `Competitions/init` ; absente tant que la branche Économie n'est pas intégrée → seuil global 20 s) et ajoute `goldSeconds` (temps d'or) au `ctx` de `reportPlan`. Les batailles gardent 20 s, sans `goldSeconds`.
+
+## Ambiances et éclairage (Technique) — `Config/Ambiences`, `Shared/AmbienceCore`, `ServerScriptService/Ambience`, `StarterPlayerScripts/Ambience`
+- **Serveur :** `Ambience.init()` (démarré par Main) publie `ReplicatedStorage.Ski_Ambience` (id) et `Ski_AmbienceAt` (heure serveur du changement), selon une rotation déterministe sur l'heure serveur (`AmbienceCore.scheduleAt`, cycle d'environ 58 min). `Ambience.setOverride(id, secondes ≤ 3600)` / `clearOverride()` servent aux événements et sont appelables côté serveur uniquement. Aucune remote.
+- **Six ambiances :** `day`, `high_altitude`, `sunset`, `fog`, `snowfall`, `night`. Chacune définit Lighting, Atmosphere, Sky, Bloom, ColorCorrection, SunRays, DepthOfField et la neige (couleurs en `{ r, g, b }`). Champs et bornes sont validés par `AmbienceCore.validate`, testé dans `tests/ambience.luau`.
+- **Client :** `AmbienceController` résout l'ambiance avec le profil qualité (`Ski_Quality` 1..4, `Ski_ReduceEffects`, posés par SettingsApply) et l'applique avec une transition de 20 s.
+  - Post-traitements possédés : `Lighting.Ski_*`, attribut `SkiAmbience`. SettingsApply ne les touche pas.
+  - Atmosphere et Sky existants du décor sont réutilisés.
+  - Neige : émetteur local `Ski_SnowCanopy` sous la caméra.
+- **Pour Montagne / Interface :** les éclairages artificiels de nuit (village, pistes) sont à poser par Montagne, en PointLight/SpotLight allumés quand `Ski_Ambience == "night"`. Aucun ciel texturé n'est fourni (Sky par défaut) : un skybox photo, avec ses assets, reste à livrer.

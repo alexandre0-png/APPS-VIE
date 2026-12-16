@@ -28,7 +28,8 @@ end
 local function applyPostEffects(enabled: boolean)
 	local function handle(container: Instance)
 		for _, child in container:GetChildren() do
-			if child:IsA("PostEffect") then
+			-- les post-traitements de l'ambiance (attribut SkiAmbience) sont gérés par AmbienceController selon Ski_Quality
+			if child:IsA("PostEffect") and child:GetAttribute("SkiAmbience") ~= true then
 				if originalPostEnabled[child] == nil then
 					originalPostEnabled[child] = child.Enabled
 				end
