@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local Hud = require(ReplicatedStorage.Shared.UI.Hud)
 local BattleModel = require(ReplicatedStorage.Shared.UI.BattleModel)
 local RaceModel = require(ReplicatedStorage.Shared.UI.RaceModel)
+local TracksConfig = require(ReplicatedStorage.Config.Tracks)
 local UI = require(ReplicatedStorage.Config.UI)
 local Theme = require(script.Parent.Theme)
 local W = require(script.Parent.Widgets)
@@ -39,6 +40,8 @@ function RaceOverlay.build(ctx, env)
 
 	local state = nil -- dernier RaceState normalisé
 	local battle = nil -- dernier BattleState normalisé (queued | countdown)
+	local checkpointTotal = 0 -- nombre de points de contrôle de la piste en cours (config)
+	local splitText = nil -- temps intermédiaire affiché brièvement
 
 	local leave = W.button(ctx, gui, {
 		text = ctx.t("ui.race.leave.btn"),
@@ -108,6 +111,8 @@ function RaceOverlay.build(ctx, env)
 			local s = RaceModel.secondsUntil(state.goAt, serverNow())
 			if s and s == 0 and serverNow() - (state.goAt or 0) < 1.5 then
 				text = ctx.t("ui.race.go.label")
+			elseif splitText then
+				text = splitText
 			end
 		elseif state.phase == "cancelled" then
 			text = ctx.t("ui.race.cancelled.label")
@@ -128,12 +133,31 @@ function RaceOverlay.build(ctx, env)
 		if s.phase ~= "event" then
 			state = s
 		end
+		if s.phase == "lobby" and s.trackId then
+			local track = TracksConfig.get(s.trackId)
+			checkpointTotal = if track and type(track.checkpoints) == "table" then #track.checkpoints else 0
+		end
+		-- Progression : le serveur confirme chaque point franchi ; le HUD montre le prochain et le temps intermédiaire.
+		if s.phase == "event" and s.event and s.event.type == "checkpoint" and checkpointTotal > 0 then
+			local index = tonumber(s.event.index) or 0
+			Hud.setCheckpoint(hud, math.min(index + 1, checkpointTotal), checkpointTotal, nil)
+			if tonumber(s.event.t) then
+				splitText = Hud.formatTime(UI.Hud, s.event.t)
+				task.delay(2.5, function()
+					splitText = nil
+				end)
+			end
+		end
 		local inRace = s.phase == "lobby" or s.phase == "countdown" or s.phase == "running" or s.phase == "event"
 		leave.Visible = inRace or battle ~= nil
 		if s.phase == "running" and s.goAt then
 			Hud.setMode(hud, "race")
+			if checkpointTotal > 0 then
+				Hud.setCheckpoint(hud, 1, checkpointTotal, nil)
+			end
 			Hud.startTimer(hud, os.clock() - (serverNow() - s.goAt))
 		elseif s.phase == "cancelled" then
+			Hud.setCheckpoint(hud, nil, nil, nil)
 			Hud.resetTimer(hud)
 			Hud.setMode(hud, "free")
 			task.delay(3, function()
@@ -212,6 +236,7 @@ function RaceOverlay.build(ctx, env)
 			return
 		end
 		Hud.stopTimer(hud, os.clock())
+		Hud.setCheckpoint(hud, nil, nil, nil)
 		Hud.setMode(hud, "free")
 		leave.Visible = false
 		state = nil
