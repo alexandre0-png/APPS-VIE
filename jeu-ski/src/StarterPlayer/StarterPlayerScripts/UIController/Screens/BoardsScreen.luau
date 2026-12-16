@@ -17,6 +17,7 @@ local c = Theme.c
 local CACHE_SECONDS = 30
 local cache = {} -- partagé entre ouvertures : [clé] = { at, rows }
 local names = {} -- [userId] = nom résolu
+local resolving = {} -- [userId] = { labels } requêtes de nom en vol (dédoublonnage)
 
 function BoardsScreen.render(container: Instance, ctx)
 	local root = W.frame(container, { Size = UDim2.fromScale(1, 1), Name = "Boards" })
@@ -84,14 +85,22 @@ function BoardsScreen.render(container: Instance, ctx)
 			return
 		end
 		label.Text = "…"
+		if resolving[row.userId] then
+			table.insert(resolving[row.userId], label)
+			return
+		end
+		resolving[row.userId] = { label }
 		task.spawn(function()
 			local ok, name = pcall(function()
 				return Players:GetNameFromUserIdAsync(row.userId)
 			end)
 			names[row.userId] = if ok and type(name) == "string" then name else tostring(row.userId)
-			if alive and label.Parent then
-				label.Text = names[row.userId]
+			for _, l in resolving[row.userId] do
+				if l.Parent then
+					l.Text = names[row.userId]
+				end
 			end
+			resolving[row.userId] = nil
 		end)
 	end
 
@@ -158,6 +167,11 @@ function BoardsScreen.render(container: Instance, ctx)
 		requestId += 1
 		local mine = requestId
 		task.spawn(function()
+			-- Anti-rebond : la limite serveur est de 6 appels / 30 s ; on n'interroge qu'une fois les clics calmés.
+			task.wait(0.5)
+			if not alive or mine ~= requestId then
+				return
+			end
 			local ok, result
 			if kind == "race" then
 				ok, result = Net.invoke("RequestRaceBoard", a, b, period)

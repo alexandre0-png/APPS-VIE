@@ -111,6 +111,14 @@ function TutorialView.build(ctx, tutorial, env)
 		if built ~= sig then
 			built = sig
 			clearButtons()
+			local count = 1 -- « Passer » toujours présent
+			if v.id == "discipline" then
+				count += 2
+			end
+			if v.canContinue then
+				count += 1
+			end
+			local width = UDim2.new(1 / count, -4, 1, 0)
 			local order = 0
 			if v.id == "discipline" then
 				for _, d in { "ski", "snowboard" } do
@@ -118,7 +126,7 @@ function TutorialView.build(ctx, tutorial, env)
 					W.button(ctx, buttons, {
 						text = ctx.t("ui.discipline." .. d .. ".btn"),
 						kind = "primary",
-						sizeUDim = UDim2.new(0.3, -4, 1, 0),
+						sizeUDim = width,
 						order = order,
 						name = "Discipline_" .. d,
 						onClick = function()
@@ -132,7 +140,7 @@ function TutorialView.build(ctx, tutorial, env)
 				W.button(ctx, buttons, {
 					text = ctx.t("ui.common.next.btn"),
 					kind = "primary",
-					sizeUDim = UDim2.new(0.3, -4, 1, 0),
+					sizeUDim = width,
 					order = order,
 					name = "Next",
 					onClick = function()
@@ -143,7 +151,7 @@ function TutorialView.build(ctx, tutorial, env)
 			order += 1
 			W.button(ctx, buttons, {
 				text = ctx.t("ui.tuto.skip_all.btn"),
-				sizeUDim = UDim2.new(0.4, -4, 1, 0),
+				sizeUDim = width,
 				order = order,
 				name = "SkipAll",
 				onClick = function()

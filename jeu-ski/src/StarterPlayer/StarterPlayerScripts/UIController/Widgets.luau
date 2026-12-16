@@ -126,8 +126,7 @@ function W.button(ctx, parent: Instance, props: { [string]: any })
 	end)
 	if not disabled then
 		local kind = props.kind or "flat"
-		local base = bg
-		local hover = base:Lerp(c.Text, 0.12)
+		btn:SetAttribute("Rest", bg)
 		local function tweenTo(color: Color3)
 			if ctx.reduceMotion() then
 				btn.BackgroundColor3 = color
@@ -135,11 +134,14 @@ function W.button(ctx, parent: Instance, props: { [string]: any })
 				TweenService:Create(btn, TweenInfo.new(0.1), { BackgroundColor3 = color }):Play()
 			end
 		end
+		-- La couleur de repos est lue à chaque survol : un écran qui recolore le bouton (onglet courant, option
+		-- choisie) la met à jour avec W.paint, sinon le fond reviendrait à l'ancienne couleur sous un texte inadapté.
 		btn.MouseEnter:Connect(function()
-			tweenTo(hover)
+			local rest = btn:GetAttribute("Rest") or bg
+			tweenTo(rest:Lerp(c.Text, 0.12))
 		end)
 		btn.MouseLeave:Connect(function()
-			tweenTo(base)
+			tweenTo(btn:GetAttribute("Rest") or bg)
 		end)
 		if props.onClick then
 			btn.Activated:Connect(props.onClick)
@@ -148,6 +150,13 @@ function W.button(ctx, parent: Instance, props: { [string]: any })
 		btn:SetAttribute("Kind", kind)
 	end
 	return btn
+end
+
+-- Recolore un bouton (fond + texte) et mémorise la couleur de repos du survol.
+function W.paint(btn: TextButton, background: Color3, textColor: Color3)
+	btn.BackgroundColor3 = background
+	btn.TextColor3 = textColor
+	btn:SetAttribute("Rest", background)
 end
 
 -- Zone défilante verticale.

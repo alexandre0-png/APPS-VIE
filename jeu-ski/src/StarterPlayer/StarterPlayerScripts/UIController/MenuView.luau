@@ -95,6 +95,7 @@ function MenuView.build(ctx, menu, env)
 	-- Boutons de navigation (un par écran, ordre du modèle)
 	local navButtons = {}
 	local navTags = {}
+	local navNames = {} -- étiquettes de nom (le texte du bouton est vide : nom et « bientôt » sur deux lignes)
 	for i, entry in menu:list() do
 		local btn = W.button(ctx, nav, {
 			text = ctx.t("ui.nav." .. entry.id .. ".btn"),
@@ -106,15 +107,23 @@ function MenuView.build(ctx, menu, env)
 				menu:select(entry.id)
 			end,
 		})
-		btn.TextXAlignment = Enum.TextXAlignment.Left
+		btn.Text = ""
 		navButtons[entry.id] = btn
+		local nameLabel = W.label(ctx, btn, {
+			text = ctx.t("ui.nav." .. entry.id .. ".btn"),
+			size = 22,
+			bold = true,
+			color = c.Text,
+			sizeUDim = UDim2.fromScale(1, 1),
+			name = "NavName",
+		})
+		navNames[entry.id] = nameLabel
 		local tag = W.label(ctx, btn, {
 			text = ctx.t("ui.soon.tag"),
 			size = 14,
 			color = c.Focus,
-			alignX = Enum.TextXAlignment.Right,
-			sizeUDim = UDim2.new(0.4, 0, 1, 0),
-			position = UDim2.new(0.6, 0, 0, 0),
+			sizeUDim = UDim2.new(1, 0, 0.36, 0),
+			position = UDim2.new(0, 0, 0.64, 0),
 			name = "SoonTag",
 		})
 		navTags[entry.id] = tag
@@ -175,8 +184,9 @@ function MenuView.build(ctx, menu, env)
 		for id, btn in navButtons do
 			local isCurrent = id == menu.current
 			local soon = menu:status(id) == "soon"
-			btn.BackgroundColor3 = if isCurrent then c.Accent else c.PanelAlt
-			btn.TextColor3 = if isCurrent then c.AccentText else (if soon then c.TextDim else c.Text)
+			W.paint(btn, if isCurrent then c.Accent else c.PanelAlt, if isCurrent then c.AccentText else c.Text)
+			navNames[id].TextColor3 = if isCurrent then c.AccentText else (if soon then c.TextDim else c.Text)
+			navNames[id].Size = if soon then UDim2.new(1, 0, 0.64, 0) else UDim2.fromScale(1, 1)
 			navTags[id].Visible = soon
 			navTags[id].TextColor3 = if isCurrent then c.AccentText else c.Focus
 		end

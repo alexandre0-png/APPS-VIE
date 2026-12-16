@@ -1,0 +1,55 @@
+-- Shared/UI/FreestyleModel : états du concours de freestyle (FreestyleState) et résultat de session (FreestyleResult). Pur.
+-- Le score est MESURÉ par le serveur (Glisse) ; ici : validation de forme et formatage seulement. Aucun montant.
+
+local FreestyleModel = {}
+
+local function isFinite(n: any): boolean
+	return type(n) == "number" and n == n and n ~= math.huge and n ~= -math.huge
+end
+
+local PHASES = { lobby = true, running = true, live = true, collecting = true, ended = true, cancelled = true }
+
+local function count(n: any): number?
+	return if isFinite(n) then math.max(0, math.floor(n)) else nil
+end
+
+-- FreestyleState reçu (non fiable) -> vue ou nil.
+function FreestyleModel.normalizeState(state: any)
+	if type(state) ~= "table" or not PHASES[state.phase] then
+		return nil
+	end
+	local status = if state.status == "finished" or state.status == "dnf" or state.status == "dq" then state.status else nil
+	return {
+		phase = state.phase,
+		contestId = if type(state.contestId) == "string" then state.contestId else nil,
+		startsAt = if isFinite(state.startsAt) then state.startsAt else nil,
+		runEndsAt = if isFinite(state.runEndsAt) then state.runEndsAt else nil,
+		round = count(state.round),
+		rounds = count(state.rounds),
+		rank = count(state.rank),
+		status = status,
+		total = count(state.total),
+		-- score en direct (phase « live », mesuré par le serveur) : tous facultatifs
+		score = count(state.score),
+		combo = if isFinite(state.combo) then math.max(0, state.combo) else nil,
+		tricksLanded = count(state.tricksLanded),
+		players = count(state.players),
+		reward = state.reward == true,
+	}
+end
+
+-- FreestyleResult reçu -> { score, tricks, combos, bestCombo, rewarded } ou nil.
+function FreestyleModel.normalizeResult(result: any)
+	if type(result) ~= "table" or not isFinite(result.score) then
+		return nil
+	end
+	return {
+		score = count(result.score) or 0,
+		tricks = count(result.tricks) or 0,
+		combos = count(result.combos) or 0,
+		bestCombo = count(result.bestCombo) or 0,
+		rewarded = result.rewarded == true,
+	}
+end
+
+return FreestyleModel

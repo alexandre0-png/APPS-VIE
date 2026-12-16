@@ -16,7 +16,23 @@ function EventsScreen.render(container: Instance, ctx)
 	W.list(scroll, true, ctx.size(6))
 	local alive = true
 	local rows = nil
+	local details = {} -- [id] = label de décompte (mise à jour sans reconstruire les lignes)
+	local signature = ""
 	local failed = false
+
+	local function detailText(e, now: number): string
+		return if e.running
+			then ctx.t("ui.events.running.label", { time = EventsModel.countdown(e.endAt, now) })
+			else ctx.t("ui.events.upcoming.label", { time = EventsModel.countdown(e.startAt, now) })
+	end
+
+	local function signatureOf(list): string
+		local parts = {}
+		for _, e in list do
+			table.insert(parts, e.id .. e.startAt .. tostring(e.running))
+		end
+		return table.concat(parts, "|")
+	end
 
 	local function draw()
 		if not alive then
@@ -39,14 +55,14 @@ function EventsScreen.render(container: Instance, ctx)
 			return
 		end
 		local now = workspace:GetServerTimeNow()
+		details = {}
+		signature = signatureOf(rows)
 		for i, e in rows do
 			local line = W.frame(scroll, { Size = UDim2.new(1, 0, 0, ctx.size(64)), BackgroundColor3 = c.Panel, LayoutOrder = i, Name = "Event_" .. e.id })
 			W.corner(line, 8)
 			W.padding(line, 6)
 			W.label(ctx, line, { text = ctx.t("event." .. e.id .. ".name"), size = 20, bold = true, sizeUDim = UDim2.new(1, 0, 0, ctx.px(28)), name = "Name" })
-			local detail = if e.running
-				then ctx.t("ui.events.running.label", { time = EventsModel.countdown(e.endAt, now) })
-				else ctx.t("ui.events.upcoming.label", { time = EventsModel.countdown(e.startAt, now) })
+			local detail = detailText(e, now)
 			local label = W.label(ctx, line, {
 				text = detail,
 				size = 16,
@@ -56,6 +72,7 @@ function EventsScreen.render(container: Instance, ctx)
 				name = "Detail",
 			})
 			label.Name = "Detail"
+			details[e.id .. e.startAt] = label
 		end
 	end
 
@@ -78,8 +95,18 @@ function EventsScreen.render(container: Instance, ctx)
 		while alive do
 			task.wait(1)
 			if raw then
-				rows = EventsModel.normalize(raw, workspace:GetServerTimeNow())
-				draw()
+				local now = workspace:GetServerTimeNow()
+				rows = EventsModel.normalize(raw, now)
+				if signatureOf(rows) ~= signature then
+					draw() -- une occurrence a commencé ou disparu : reconstruction
+				else
+					for _, e in rows do
+						local label = details[e.id .. e.startAt]
+						if label then
+							label.Text = detailText(e, now)
+						end
+					end
+				end
 			end
 		end
 	end)
