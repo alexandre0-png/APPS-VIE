@@ -11,6 +11,10 @@ local defs: { any } = {
 	require(script.VerteRetour),
 	require(script.VertePetitPas),
 	require(script.VerteVeillee),
+	require(script.BleueMeleze),
+	require(script.BleueCime),
+	require(script.BleueCombe),
+	require(script.BleueVallee),
 }
 
 local Tracks: any = {}

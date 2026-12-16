@@ -16,6 +16,8 @@ return {
 		{ id = "nursery_top", name = "Départ de la nursery", cx = 2585, cz = 3535, halfX = 65, halfZ = 32, y = 152 },
 		{ id = "nursery_base", name = "Base de la nursery", cx = 2590, cz = 3805, halfX = 70, halfZ = 35, y = 132 },
 		{ id = "veillee_top", name = "Départ de la Veillée", cx = 2800, cz = 3605, halfX = 80, halfZ = 30, y = 152 },
+		{ id = "melezes_gare", name = "Gare intermédiaire des Mélèzes", cx = 3320, cz = 1900, halfX = 250, halfZ = 105, y = 480 },
+		{ id = "melezes_sommet", name = "Sommet des Mélèzes", cx = 3640, cz = 780, halfX = 250, halfZ = 50, y = 700 },
 		{ id = "arene_neige", name = "Arène de neige", cx = 3800, cz = 3600, halfX = 110, halfZ = 90, y = 120 },
 		{ id = "veillee_base", name = "Base de la Veillée", cx = 2800, cz = 3925, halfX = 70, halfZ = 35, y = 130 },
 	},

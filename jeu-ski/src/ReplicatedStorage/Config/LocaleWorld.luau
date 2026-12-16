@@ -18,6 +18,11 @@ k("track.verte_retour.name", "Retour au Village", "Back to Village", "Regreso al
 k("track.verte_petitpas.name", "Le Petit Pas", "First Steps", "Primeros Pasos", "Erste Schritte", "Primeiros Passos", "Primi Passi")
 k("track.verte_veillee.name", "Veillée", "Evening Glow", "Velada", "Abendlicht", "Serão", "Serata")
 
+k("track.bleue_meleze.name", "Mélèze Doré", "Golden Larch", "Alerce Dorado", "Goldlärche", "Lariço Dourado", "Larice Dorato")
+k("track.bleue_cime.name", "Cime des Mélèzes", "Larch Summit", "Cima de los Alerces", "Lärchengipfel", "Cume dos Lariços", "Cima dei Larici")
+k("track.bleue_combe.name", "Combe Blanche", "White Hollow", "Hondonada Blanca", "Weiße Mulde", "Vale Branco", "Conca Bianca")
+k("track.bleue_vallee.name", "La Vallée", "The Valley Run", "El Valle", "Talabfahrt", "A Descida do Vale", "La Valle")
+
 -- Remontées
 k("lift.teleski_test.name", "Téléski d'essai", "Test T-bar", "Telesquí de prueba", "Testlift", "Teleski de teste", "Skilift di prova")
 k("lift.tapis_petitpas.name", "Le Petit Pas", "First Steps Carpet", "Cinta Primeros Pasos", "Zauberteppich Erste Schritte", "Tapete Primeiros Passos", "Tappeto Primi Passi")
@@ -37,6 +42,7 @@ k("map.poi.village.name", "Village", "Village", "Pueblo", "Dorf", "Aldeia", "Vil
 k("map.poi.vip.name", "Salon VIP", "VIP Lounge", "Salón VIP", "VIP-Lounge", "Salão VIP", "Salotto VIP")
 k("map.zone.village.name", "Village", "Village", "Pueblo", "Dorf", "Aldeia", "Villaggio")
 k("map.zone.arene.name", "Arène de neige", "Snow Arena", "Arena de nieve", "Schneearena", "Arena de neve", "Arena di neve")
+k("map.zone.melezes.name", "Mélèzes", "The Larches", "Los Alerces", "Die Lärchen", "Os Lariços", "I Larici")
 k("map.zone.prairie.name", "Prairie", "The Prairie", "La Pradera", "Die Prärie", "A Pradaria", "La Prateria")
 
 return Strings
