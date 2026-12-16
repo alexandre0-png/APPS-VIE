@@ -205,3 +205,22 @@ Objectif : décrire chaque piste en données (une source de vérité), la valide
 - **Limite connue (décision centrale 2026-12-16) :** pas de compensation de latence pour les touches de boules de neige ; acceptable pour le prototype, à revoir si le playtest 100–200 ms montre des touches ressenties comme injustes.
 - **À venir :** freestyle (score de tricks fourni par Glisse : contrat attendu), arène de bataille et `track.gates` (Montagne), clés Locale `race.error.*` / `battle.error.*` (Interface).
 - Tests ajoutés : `tests/boards.luau` (6), manches dans `tests/battle.luau` (22 au total), départ dans `tests/controllers.luau` (12).
+
+### Compétitions — formes exactes des messages de course (pour le HUD)
+Remote `RaceState` (s2c, `RemoteEvent`), toujours une table `{ phase, raceId, ... }`. Horloges : `startsAt`, `goAt` en secondes serveur (`Workspace:GetServerTimeNow()`, synchronisé côté client). Messages envoyés seulement aux inscrits de la course.
+| `phase` | Champs | Quand |
+|---|---|---|
+| `"lobby"` | `trackId`, `mode`, `startsAt` | à l'inscription (une fois) ; en course solo le départ suit aussitôt |
+| `"countdown"` | `goAt`, `runners` (nombre) | départ fixé : placement sur la ligne, compte à rebours (`CountdownSeconds`, 5 s) ; pour un départ individuel (slalom) le départ propre du coureur est décalé de `startInterval` × son rang |
+| `"running"` | `goAt` | signal de départ passé |
+| `"event"` | `event = { type, key, ... }` | événement de progression du coureur destinataire (voir ci-dessous) |
+| `"cancelled"` | — | lobby annulé (nombre de coureurs insuffisant) |
+
+`event` (toujours `type` et `key` = UserId en texte du coureur) :
+- `checkpoint` : `{ index, lap, t }` — `index` entier ∈ [1, nombre de points de contrôle de la piste] (ordre obligatoire, jamais deux fois le même par tour), `lap` entier ∈ [1, tours], `t` secondes depuis SON départ, arrondi à la milliseconde, ∈ ]0, `MaxRaceSeconds`=600]. Fréquence : au plus un par franchissement, donc ≤ (points × tours) par course et par coureur (4 sur `piste_test`) ; jamais de flux continu. Le chrono d'affichage se calcule côté client à partir de `goAt` ; l'événement sert à afficher le temps intermédiaire et à confirmer la validation (le serveur reste seul juge).
+- `lap` : `{ lap }` (nouveau tour entamé).
+- `gate_passed` / `gate_missed` : `{ gate }` (index de porte, slalom) ; une porte manquée ajoute `MissedGatePenalty` (5 s) au temps final.
+- `false_start` : `{ penalty }` (secondes, 2).
+- `dq` : `{ reason }` ∈ `implausible_movement`, `impossible_split`, `impossible_time`, `invalid_sample`, `too_many_gaps`, `too_many_missed_gates`.
+- `finish` : `{ time, rawTime, penalty }` (secondes, ms) ; le rang et les records arrivent dans `RaceResult`.
+`RaceResult` (s2c) : `{ raceId, trackId, mode, rank?, status = "finished"|"dnf"|"dq", reason?, time?, penalty?, personalBest, dayBest, weekBest, reward (booléen : versement accepté par Progression), runners }`. `rank` absent si `dnf`/`dq`. Textes d'erreur d'inscription : `Notify` avec la clé `race.error.<code>`.
