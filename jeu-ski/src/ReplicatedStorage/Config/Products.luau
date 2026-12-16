@@ -1,6 +1,6 @@
 -- Config/Products : passes et produits Robux, module UNIQUE des ids (CDC-SYNTHESE ; proposition détaillée : docs/PRODUITS-ROBUX.md).
--- CRÉÉS sur Roblox le 2026-12-16 (univers 10785783231, icônes téléversées) mais RIEN N'EST EN VENTE : onSale = false partout et isForSale = false côté Roblox. La mise en vente exige un ordre
--- explicite de l'utilisateur ; tout prix > ConfirmAboveRobux exige sa confirmation produit par produit.
+-- EN VENTE depuis le 2026-12-16 sur l'ordre explicite de l'utilisateur (« publie en live ») : onSale = true ici et isForSale = true côté Roblox
+-- (univers 10785783231). Mettre onSale = false ici coupe l'achat côté serveur même si Roblox le propose. L'expérience reste privée tant que sa visibilité n'est pas changée.
 -- Aucun produit ne donne de vitesse, de puissance, de hasard payant ni d'objet utilisable seulement avec Robux
 -- dans une épreuve : les objets vendus sont cosmétiques (Config/Items) ou du confort (emplacements de tenues).
 -- Prix en Robux = valeurs PROPOSÉES, à valider par l'utilisateur.
@@ -13,7 +13,7 @@ Products.GamePasses = {
 	station_vip = {
 		id = 2124996002,
 		robux = 299,
-		onSale = false,
+		onSale = true,
 		perks = { outfitSlots = 6, lounge = true, customColors = true },
 		items = { "helmet_vip", "bag_vip", "poles_vip", "emote_vip", "badge_vip" },
 	},
@@ -22,7 +22,7 @@ Products.GamePasses = {
 	double_progress = {
 		id = 2123943525,
 		robux = 299,
-		onSale = false,
+		onSale = true,
 		multiplier = { xp = 2, coins = 1.5 },
 		-- Ne s'applique QU'À ces activités (descente libre, exploration). Jamais aux classements, records ni récompenses
 		-- de compétition ou de bataille : GamePassService.multiplier(player, monnaie, activité) renvoie 1 ailleurs.
@@ -39,13 +39,13 @@ Products.Bundles = {
 	starter = {
 		id = 3746939836,
 		robux = 99,
-		onSale = false,
+		onSale = true,
 		items = { "jacket_pack_start", "helmet_pack_start", "goggles_pack_start" },
 	},
 	mountain = {
 		id = 3746939837,
 		robux = 249,
-		onSale = false,
+		onSale = true,
 		items = {
 			"ski_pack_mountain",
 			"board_pack_mountain",
@@ -55,7 +55,7 @@ Products.Bundles = {
 		},
 	},
 	-- Active la piste premium de la saison courante (Config/Season). > 300 R$ : confirmation de l'utilisateur requise.
-	season_pass_premium = { id = 3746939835, robux = 399, onSale = false, season = true },
+	season_pass_premium = { id = 3746939835, robux = 399, onSale = true, season = true },
 }
 
 -- Seuil au-delà duquel l'utilisateur doit confirmer chaque produit avant mise en vente.

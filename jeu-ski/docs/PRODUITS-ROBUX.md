@@ -22,8 +22,8 @@ Statut des prix : TOUS sont des propositions. Aucun n'est créé ni validé ; l'
 
 **Procédure de création (par l'utilisateur, après confirmation)** : créer chaque passe/produit dans le Creator Hub, copier l'id dans `Config/Products`, passer `onSale = true` seulement sur ordre explicite, puis la phrase « publie en live » pour toute mise en vente publique.
 
-## CRÉÉS sur Roblox le 2026-12-16 (univers 10785783231) — HORS VENTE
-Tous créés par Open Cloud, icônes 512×512 téléversées (`assets/icones/`, script `assets/src/gen_icones_produits.py`), `isForSale = false` côté Roblox et `onSale = false` dans `Config/Products`.
+## EN VENTE depuis le 2026-12-16 (univers 10785783231) — ordre « publie en live » de l'utilisateur
+Tous créés par Open Cloud, icônes 512×512 téléversées (`assets/icones/`, script `assets/src/gen_icones_produits.py`), `isForSale = true` côté Roblox (vérifié par lecture de l'API) et `onSale = true` dans `Config/Products`.
 | Produit | Type | id | Prix R$ |
 |---|---|---|---|
 | Station VIP | Passe | 2124996002 | 299 |
@@ -31,4 +31,4 @@ Tous créés par Open Cloud, icônes 512×512 téléversées (`assets/icones/`, 
 | Season Pass Premium | Produit développeur | 3746939835 | 399 |
 | Pack Départ | Produit développeur | 3746939836 | 99 |
 | Pack Montagne | Produit développeur | 3746939837 | 249 |
-**Mise en vente** : sur la phrase exacte « publie en live » de l'utilisateur, je passe `isForSale = true` (passes : PATCH du pass ; produits : PATCH `isForSale=true`) et `onSale = true` dans `Config/Products`. L'expérience reste privée tant que sa visibilité n'est pas changée par l'utilisateur dans le Creator Hub (l'API ne la change pas).
+**Retrait de la vente** : `isForSale = false` côté Roblox (PATCH) et `onSale = false` dans `Config/Products`. **Visibilité** : l'expérience reste privée tant que l'utilisateur ne la rend pas publique dans le Creator Hub (l'API ne le fait pas) : tant qu'elle est privée, personne d'autre ne peut acheter. Le fichier de place n'a pas été republié par cette étape.
