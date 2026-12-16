@@ -36259,7 +36259,7 @@ function Lot7.dropSlot(s, i)
 end
 Lot7.PASSIVE = {
 
- sync = true, shopEv = true, seasonView = true, top = true, ravenList = true, cineSeen = true, evoPreview = true, onbSkip = true, onbNext = true, onbSeen = true, onbReplay = true, hatchSeen = true }
+ sync = true, shopEv = true, seasonView = true, top = true, ravenList = true, cineSeen = true, evoPreview = true, onbSkip = true, onbNext = true, onbReplay = true, hatchSeen = true }
 
 function hatch(s, i, quiet)
 	local d = s.data
@@ -38376,13 +38376,8 @@ function actions.onbNext(s)
 	end
 end
 
--- Tutoriel unifié : accusé d'ouverture d'un écran (liste blanche Onboarding.SEEN). Le client ne fournit AUCUN fait : le serveur revérifie lui-même l'éclosion.
-function actions.onbSeen(s, id)
-	if type(id) ~= "string" or #id > 16 then
-		return
-	end
-	L15.onb(s, "seen", id, { hatched = s.data.hatched })
-end
+-- Nettoyage 2026-12-16 : l'action « onbSeen » (accusé d'écran) est retirée : aucun client ne l'envoyait et Onboarding.SEEN est vide (aucune étape
+-- n'attend d'accusé). Une action inconnue est ignorée par le routeur ; l'événement pur « seen » d'Onboarding reste disponible s'il faut la rebrancher.
 
 -- Tutoriel unifié : « Rejouer le tutoriel » (bouton du menu Plus). Seulement si la séquence est terminée ou passée ; une demande toutes les 5 s au plus.
 function actions.onbReplay(s)
