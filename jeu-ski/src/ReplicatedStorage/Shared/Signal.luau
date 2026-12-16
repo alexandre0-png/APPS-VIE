@@ -11,17 +11,18 @@ end
 function Signal:connect(fn)
 	local entry = { fn = fn, connected = true }
 	table.insert(self._listeners, entry)
-	return {
-		disconnect = function()
-			entry.connected = false
-			local list = self._listeners
-			for i = #list, 1, -1 do
-				if list[i] == entry then
-					table.remove(list, i)
-				end
+	local connection = {}
+	function connection.disconnect()
+		entry.connected = false
+		local list = self._listeners
+		for i = #list, 1, -1 do
+			if list[i] == entry then
+				table.remove(list, i)
 			end
-		end,
-	}
+		end
+	end
+	connection.Disconnect = connection.disconnect -- convention Roblox (RBXScriptConnection)
+	return connection
 end
 
 function Signal:fire(...)
@@ -43,5 +44,10 @@ end
 function Signal:count(): number
 	return #self._listeners
 end
+
+-- Alias à la convention Roblox (RBXScriptSignal) : un appelant qui écrit :Connect / :Fire ne doit pas planter
+-- (Competitions/init appelait Repositioned:Connect, inexistant -> erreur à l'init des courses).
+Signal.Connect = Signal.connect
+Signal.Fire = Signal.fire
 
 return Signal

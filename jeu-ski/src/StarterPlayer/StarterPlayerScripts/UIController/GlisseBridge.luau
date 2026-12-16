@@ -28,8 +28,11 @@ function GlisseBridge.start(env)
 					startedRun = true
 					env.notify("start_run")
 				end
-			elseif event.type == "chrono_finish" and env.isFreeMode() and tonumber(event.time) then
-				env.finishTimer(tonumber(event.time) :: number)
+			elseif event.type == "chrono_finish" and env.isFreeMode() then
+				local seconds = tonumber(event.time)
+				if seconds and seconds == seconds and seconds >= 0 and seconds < 36000 then
+					env.finishTimer(seconds)
+				end
 			elseif event.type == "jump" or event.type == "takeoff" then
 				env.notify("jump")
 			end

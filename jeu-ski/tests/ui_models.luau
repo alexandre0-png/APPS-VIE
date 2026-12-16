@@ -786,6 +786,8 @@ H.test("gains : seuls les gains positifs du serveur sont affichés (dépenses, r
 	H.eq(next(RewardModel.gains({ coins = -500 }, "shop_item")), nil)
 	H.eq(next(RewardModel.gains({ coins = 500 }, "refund")), nil)
 	H.eq(next(RewardModel.gains({ coins = 0 / 0, xp = math.huge }, "x")), nil)
+	H.eq(RewardModel.gains({ coins = 1e300 }, "x").coins, 1e9, "valeur démesurée plafonnée")
+	H.eq(RewardModel.progression({ level = 1e300, levelsGained = { 1 } }).level, 1e9)
 	H.eq(next(RewardModel.gains("x", "x")), nil)
 	local p = RewardModel.progression({ level = 8.9, levelsGained = { 8 }, ranksReached = { "amateur" } })
 	H.eq(p.level, 8)

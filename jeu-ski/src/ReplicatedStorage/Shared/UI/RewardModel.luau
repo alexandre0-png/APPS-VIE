@@ -4,6 +4,7 @@
 local RewardModel = {}
 
 RewardModel.Currencies = { "coins", "tokens", "xp" }
+RewardModel.MaxShown = 1e9 -- plafond d'affichage : une valeur démesurée ne doit jamais faire échouer un formatage
 
 local function isFinite(n: any): boolean
 	return type(n) == "number" and n == n and n ~= math.huge and n ~= -math.huge
@@ -18,7 +19,7 @@ function RewardModel.gains(delta: any, reason: any): { [string]: number }
 	for _, currency in RewardModel.Currencies do
 		local n = delta[currency]
 		if isFinite(n) and n > 0 then
-			out[currency] = math.floor(n)
+			out[currency] = math.floor(math.min(n, RewardModel.MaxShown))
 		end
 	end
 	return out
@@ -31,7 +32,7 @@ function RewardModel.progression(summary: any)
 		return out
 	end
 	if type(summary.levelsGained) == "table" and #summary.levelsGained > 0 and isFinite(summary.level) then
-		out.level = math.floor(summary.level)
+		out.level = math.floor(math.clamp(summary.level, 0, RewardModel.MaxShown))
 	end
 	if type(summary.ranksReached) == "table" and #summary.ranksReached > 0 then
 		local last = summary.ranksReached[#summary.ranksReached]

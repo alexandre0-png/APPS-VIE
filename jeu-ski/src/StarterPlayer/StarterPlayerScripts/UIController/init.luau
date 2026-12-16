@@ -535,8 +535,10 @@ local function bindRemotes()
 				end
 				if Locale.Strings[key] then
 					showToast(text:t(key, State.language))
-				elseif string.find(key, "%.error%.") then
-					showToast(text:t("ui.common.error.body", State.language)) -- code d'erreur inconnu : message générique
+				else
+					-- clé absente : message générique plutôt que rien (la clé est journalisée pour la corriger)
+					warn("[UI] clé Notify absente : " .. string.sub(key, 1, 80))
+					showToast(text:t("notify.generic", State.language))
 				end
 			end)
 		end

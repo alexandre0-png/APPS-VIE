@@ -35,8 +35,8 @@ function RewardFeed.new(deps)
 			return
 		end
 		local label = deps.show(format(totals, if deps.reduceMotion() then 1 else 0))
-		if deps.reduceMotion() then
-			return
+		if not label or deps.reduceMotion() then
+			return -- interface pas encore construite, ou sans animation
 		end
 		task.spawn(function()
 			local elapsed = 0

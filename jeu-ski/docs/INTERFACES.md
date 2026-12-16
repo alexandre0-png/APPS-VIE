@@ -343,3 +343,20 @@ Limites : `Exploration.List` vide tant que Montagne n'a pas posé de points ; di
   - Atmosphere et Sky existants du décor sont réutilisés.
   - Neige : émetteur local `Ski_SnowCanopy` sous la caméra.
 - **Pour Montagne / Interface :** les éclairages artificiels de nuit (village, pistes) sont à poser par Montagne, en PointLight/SpotLight allumés quand `Ski_Ambience == "night"`. Aucun ciel texturé n'est fourni (Sky par défaut) : un skybox photo, avec ses assets, reste à livrer.
+
+## Contrat de contrôle du personnage : repositionnement serveur (Technique, 2026-12-16)
+Problème corrigé : un déplacement serveur (remontée, départ de course, apparition de bataille, placement de concours) était écrasé par la glisse client, qui réécrit `root.CFrame` à chaque image. AntiExploit recalait ensuite le joueur et lui comptait une infraction « movement » alors qu'il était honnête.
+- **API unique (serveur) :** `AntiExploit.reposition(player, cframe, reason) -> boolean`. Elle :
+  - fait quitter un siège non voulu, annule la vitesse, puis `PivotTo(cframe)` ;
+  - impose la référence (`closeWindow`, qui émet `Repositioned(player, cf, "server")`) ;
+  - notifie le client par `PositionCorrected(cframe, reason)` ;
+  - attend l'accusé client.
+  
+  `reason` doit figurer dans `Limits.Movement.RepositionReasons` : `glisse_restart`, `lift_board`, `lift_exit`, `race_start`, `battle_spawn`, `contest_place`, `spawn` (plus `speed`, `upward` et `teleport`, réservés aux recalages AntiExploit). Une raison inconnue fait renvoyer false, sans déplacement.
+- **Accusé et grâce :** tant que le client n'est pas vu à moins de `RepositionAckRadius` (12 studs) de la cible, ses échantillons sont ignorés, sans infraction ni recalage, au plus `RepositionGraceSeconds` (1,5 s). À l'expiration, le contrôle normal reprend depuis la référence imposée : un client qui n'obéit pas est recalé comme avant. La grâce ne donne aucun déplacement gratuit. Les recalages AntiExploit utilisent la même attente (plus d'infraction en cascade due aux paquets en vol).
+- **Client (Glisse) :** sur `PositionCorrected`, réinitialiser l'état de glisse à `cframe`, vitesse nulle, sans jamais réécrire l'ancienne position. Quand l'attribut `OnLift` du personnage est vrai, suspendre la glisse (ne plus écrire `root.CFrame`) jusqu'à `LiftEnd`.
+- **À appliquer** (suivi par `H.known` dans `tests/anti_exploit.luau`) :
+  - Compétitions : `Teleport.to` appelle `antiExploit.reposition(player, cf, "race_start" | "battle_spawn" | "contest_place")` ;
+  - Montagne : LiftService appelle `reposition(..., "lift_board" | "lift_exit")`. Pour l'embarquement, appeler reposition puis asseoir le joueur (reposition le fait quitter un siège) ;
+  - Glisse : gestion de `OnLift`, et `GlisseServer` peut remplacer son couple PivotTo + closeWindow par `reposition(..., "glisse_restart")`.
+- **Messages système (`Notify`) :** une clé absente affiche `notify.generic` (6 langues) et est journalisée côté client. `tests/notify_keys.luau` vérifie que chaque code d'erreur émis (`race.error.*`, `freestyle.error.*`, `battle.error.*`, `shop.err.*`) a sa clé, et qu'aucun émetteur de `Notify` n'est hors recensement.
