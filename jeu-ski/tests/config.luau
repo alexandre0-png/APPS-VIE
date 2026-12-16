@@ -93,11 +93,11 @@ H.test("Prices/Items : ids uniques, emplacements connus, prix (Prices.priceOf) d
 	end
 end)
 
-H.test("Products : RIEN EN VENTE (id = 0 et onSale = false partout)", function()
+H.test("Products : les 5 produits sont créés et en vente (ordre utilisateur 2026-12-16)", function()
 	for _, group in { Products.GamePasses, Products.DevProducts, Products.Bundles } do
 		for key, p in group do
-			H.eq(p.onSale, false, key .. " onSale")
-			H.eq(type(p.id), "number", key .. " id numérique (créé sur Roblox le 2026-12-16, onSale reste false)")
+			H.eq(p.onSale, true, key .. " onSale")
+			H.eq(type(p.id), "number", key .. " id numérique (créé sur Roblox le 2026-12-16)")
 			H.ok(isInt(p.robux) and p.robux > 0, key .. " prix")
 		end
 	end

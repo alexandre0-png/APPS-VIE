@@ -176,12 +176,12 @@ H.test("catalogue : objets season/vip/bundle/reward rattachés à une source ré
 	end
 end)
 
-H.test("Products : aucun produit en vente, ids factices, aucun achat de vitesse, aucun plafond de confirmation de prix", function()
+H.test("Products : tous en vente (ordre utilisateur 2026-12-16), ids réels, aucun achat de vitesse, aucun plafond de confirmation de prix", function()
 	local over = 0
 	for _, group in { Products.GamePasses, Products.DevProducts, Products.Bundles } do
 		for key, p in group do
-			H.eq(p.onSale, false, key .. " onSale")
-			H.eq(type(p.id), "number", key .. " id numérique (créé sur Roblox le 2026-12-16, onSale reste false)")
+			H.eq(p.onSale, true, key .. " onSale")
+			H.eq(type(p.id), "number", key .. " id numérique (créé sur Roblox le 2026-12-16)")
 			if p.robux > Products.ConfirmAboveRobux then
 				over += 1
 			end
