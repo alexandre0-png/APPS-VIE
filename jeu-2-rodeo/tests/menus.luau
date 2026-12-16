@@ -234,7 +234,8 @@ do
 	end
 	local ui = fs.readFile("src/StarterPlayer/StarterPlayerScripts/MapUI.lua")
 	check("carte : chemin entre les iles", ui:find('"Link_"', 1, true) ~= nil)
-	check("carte : cadenas dessine sur une ile verrouillee", ui:find("lockOverlay(art)", 1, true) ~= nil)
+	-- carte visuelle (2026-12-16) : lockOverlay(parent, voile, taille) ; l'ile verrouillee pose son cadenas sur son dessin
+	check("carte : cadenas dessine sur une ile verrouillee", ui:find("lockOverlay(art, false", 1, true) ~= nil)
 	check("carte : un seul ecran scrollable", ui:find('"IslandList"', 1, true) ~= nil)
 end
 

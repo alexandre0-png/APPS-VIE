@@ -3555,6 +3555,37 @@ do
 			end
 			return false
 		end
+		-- CARTE VISUELLE (2026-12-16) : les 5 iles sont dessinees ensemble ; le detail du niveau (prochain arret,
+		-- recompense, checklist, etapes, Y aller) est dans la FICHE de l'ile, ouverte en touchant l'ile. Les verifications
+		-- d'avant restent identiques, mais apres le toucher de l'ile actuelle (avant : detail sous la grande carte).
+		check(
+			"client : carte visuelle : 5 iles visibles, Savane ouverte (actuelle), Jungle verrouillee, fiche fermee",
+			(function()
+				local n = 0
+				for _, id in ipairs({ "Savanna", "Jungle", "Glacier", "Polar", "Antique" }) do
+					local b = mapScreen:FindFirstChild("Island_" .. id, true)
+					n += (b ~= nil and b.Visible ~= false) and 1 or 0
+				end
+				local sheet = mapScreen:FindFirstChild("IslandSheet", true)
+				return n == 5
+					and mapScreen:FindFirstChild("Island_Savanna", true):GetAttribute("IslandState") == "open"
+					and mapScreen:FindFirstChild("Island_Jungle", true):GetAttribute("IslandState") == "locked"
+					and sheet ~= nil
+					and sheet.Visible == false
+					and not mapText("Prochain arrêt")
+			end)()
+		)
+		check(
+			"client : carte visuelle : compteurs du bandeau, bouton coffre compact, croix",
+			mapScreen:FindFirstChild("Counter_Explorations", true) ~= nil
+				and mapScreen:FindFirstChild("Counter_Captured", true) ~= nil
+				and mapScreen:FindFirstChild("RewardsButton", true) ~= nil
+				and mapScreen:FindFirstChild("RewardsButton", true).TextTransparency == 1
+				and mapScreen:FindFirstChild("Back") ~= nil
+		)
+		mapScreen:FindFirstChild("Island_Savanna", true).Activated:Fire()
+		advance(0.01)
+		check("client : toucher l'ile ouvre sa fiche", mapScreen:FindFirstChild("IslandSheet", true).Visible == true)
 		check(
 			"client : carte : Prochain arret et recompense d'exploration",
 			mapText("Prochain arrêt : Exploration 2") and mapText("Récompense d'exploration : +50 pièces")
@@ -3585,6 +3616,45 @@ do
 		mapScreen:FindFirstChild("Back", true).Activated:Fire()
 		advance(0.01)
 		check("client : RETOUR ferme la carte", mapScreen.Visible == false and panel.Visible == false)
+		-- CARTE VISUELLE : rendu reel du client (faux Instances) sur 5 ecrans : panneau sous la barre et dans l'ecran,
+		-- 5 iles dans la toile sans se chevaucher, toile defilee au plus d'un tiers de la carte.
+		for _, sz in ipairs({ { 360, 640 }, { 390, 844 }, { 844, 390 }, { 768, 1024 }, { 1920, 1080 } }) do
+			rawget(gui, "_props").AbsoluteSize = roblox.Vector2.new(sz[1], sz[2])
+			gui:FindFirstChild("MapButton").Activated:Fire()
+			advance(0.01)
+			local function rectOf(o)
+				local p, z, a = o.Position, o.Size, o.AnchorPoint
+				local ax, ay = a and a.X or 0, a and a.Y or 0
+				return { x = p.X.Offset - ax * z.X.Offset, y = p.Y.Offset - ay * z.Y.Offset, w = z.X.Offset, h = z.Y.Offset }
+			end
+			local sc = rectOf(mapScreen)
+			local list = mapScreen:FindFirstChild("IslandList")
+			local lr = rectOf(list)
+			local canvas = list.CanvasSize
+			local ok = mapScreen.Visible == true and sc.y >= 36 and sc.x >= 0 and sc.x + sc.w <= sz[1] and sc.y + sc.h <= sz[2]
+			ok = ok and lr.x >= 0 and lr.y >= 0 and lr.x + lr.w <= sc.w and lr.y + lr.h <= sc.h
+			local rects = {}
+			for _, id in ipairs({ "Savanna", "Jungle", "Glacier", "Polar", "Antique" }) do
+				local b = list:FindFirstChild("Island_" .. id)
+				local r = b and rectOf(b)
+				ok = ok and r ~= nil and r.x >= 0 and r.y >= 0 and r.x + r.w <= canvas.X.Offset and r.y + r.h <= canvas.Y.Offset
+				table.insert(rects, r or { x = 0, y = 0, w = 0, h = 0 })
+			end
+			for i = 1, #rects do
+				for j = i + 1, #rects do
+					local a1, b1 = rects[i], rects[j]
+					if a1.x < b1.x + b1.w and b1.x < a1.x + a1.w and a1.y < b1.y + b1.h and b1.y < a1.y + a1.h then
+						ok = false
+					end
+				end
+			end
+			local extra = math.max(canvas.X.Offset - lr.w, canvas.Y.Offset - lr.h, 0)
+			ok = ok and extra <= math.max(lr.w, lr.h) / 3
+			check(string.format("client : carte visuelle %dx%d : panneau, toile et 5 iles sans chevauchement", sz[1], sz[2]), ok)
+			mapScreen:FindFirstChild("Back").Activated:Fire()
+			advance(0.01)
+		end
+		rawget(gui, "_props").AbsoluteSize = roblox.Vector2.new(800, 600)
 		-- CAISSES DE NIVEAU (lot 6) : bouton Recompenses, bouton OUVRIR, animation, resultat et liste persistants
 		do
 			local OpenCrate, CrateResult = Remotes.OpenCrate, Remotes.CrateResult
@@ -3642,6 +3712,8 @@ do
 					and rewardsPanel ~= nil
 					and rewardsPanel.Visible == false
 			)
+			mapScreen:FindFirstChild("Island_Savanna", true).Activated:Fire() -- fiche de l'ile (carte visuelle)
+			advance(0.01)
 			check(
 				"client : la carte annonce la caisse du niveau",
 				labelWith(mapScreen, "Récompense du niveau : +150 pièces") ~= nil
