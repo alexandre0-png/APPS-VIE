@@ -11,6 +11,7 @@ local Tutorial = require("../src/ReplicatedStorage/Shared/UI/Tutorial")
 local Settings = require("../src/ReplicatedStorage/Shared/UI/Settings")
 local MapModel = require("../src/ReplicatedStorage/Shared/UI/MapModel")
 local Layout = require("../src/ReplicatedStorage/Shared/UI/Layout")
+local MissionsModel = require("../src/ReplicatedStorage/Shared/UI/MissionsModel")
 local Platform = require("../src/ReplicatedStorage/Shared/UI/Platform")
 
 ----------------------------------------------------------------------------------------------------
@@ -499,6 +500,37 @@ H.test("modèles purs : aucun accès Roblox (game, Instance, script) dans src/Re
 		H.ok(not string.find(code, "[^%w_]script[^%w_]"), name .. " : script")
 		H.ok(not string.find(code, "require%("), name .. " : require entre modèles interdit (injection)")
 	end
+end)
+
+H.test("missions : validation de la vue serveur, tri, récompenses affichées, compte à rebours", function()
+	local view = {
+		resets = { daily = 10800, weekly = "x" },
+		missions = {
+			{ id = "daily.b", kind = "daily", status = "active", titleKey = "t", step = 1, steps = 1, progress = 5, target = 3, reward = { coins = 10.7, xp = -4, unlock = "skin" } },
+			{ id = "daily.a", kind = "daily", status = "ready", titleKey = "t", step = 2, steps = 3, progress = 0 / 0, target = 0, reward = {} },
+			{ id = "x", kind = "pirate", status = "active", titleKey = "t" },
+			{ id = "career.c", kind = "career", status = "gagné", titleKey = "t" },
+			"corrompu",
+		},
+	}
+	local m = MissionsModel.normalize(view)
+	H.eq(m.count, 2, "entrées invalides rejetées")
+	H.eq(m.groups.daily[1].id, "daily.a", "prête en premier")
+	H.eq(m.groups.daily[2].progress, 3, "progression bornée à la cible")
+	H.eq(m.groups.daily[2].fraction, 1)
+	H.eq(m.groups.daily[1].progress, 0, "NaN neutralisé")
+	H.eq(m.groups.daily[1].target, 1, "cible nulle remplacée")
+	H.eq(m.resets.weekly, nil)
+	local parts = MissionsModel.rewardParts(m.groups.daily[2].reward)
+	H.eq(#parts, 2)
+	H.eq(parts[1].key, "coins")
+	H.eq(parts[1].amount, 10)
+	H.eq(parts[2].key, "unlock")
+	H.eq(MissionsModel.countdown(10800, 0), "3h 00m")
+	H.eq(MissionsModel.countdown(3700, 3600), "0h 01m")
+	H.eq(MissionsModel.countdown(100, 500), "0h 00m")
+	H.eq(MissionsModel.countdown(nil, 0), nil)
+	H.eq(MissionsModel.normalize("rien").count, 0)
 end)
 
 H.finish("ui_models")

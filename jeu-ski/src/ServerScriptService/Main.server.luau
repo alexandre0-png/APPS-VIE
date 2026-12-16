@@ -94,10 +94,15 @@ start("Analytics", Analytics, function()
 end)
 start("Competitions", Competitions, function()
 	assert(PlayerData, "PlayerData requis")
-	Competitions.init({ playerData = PlayerData, router = RemoteRouter })
+	Competitions.init({ playerData = PlayerData, router = RemoteRouter, antiExploit = AntiExploit, progression = Progression })
 end)
 start("SnowBattle", SnowBattle, function()
-	SnowBattle.init({ router = RemoteRouter, antiExploit = AntiExploit })
+	SnowBattle.init({
+		router = RemoteRouter,
+		antiExploit = AntiExploit,
+		progression = Progression,
+		boards = Competitions and Competitions.boards(),
+	})
 end)
 start("Events", Events, function()
 	Events.init({ router = RemoteRouter })
