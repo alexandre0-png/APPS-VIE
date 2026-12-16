@@ -60,7 +60,13 @@ end)
 H.test("sans activité ou passe non possédé : x1", function()
 	H.eq(pay(base, nil).coins, 100, "sans activité")
 	H.eq(pay(base, "descent", core(false, owned)).xp, 60, "non possédé")
-	H.eq(pay(base, "descent", core(true, Products.GamePasses)).xp, 60, "passes réels non créés (id 0)")
+	local unborn = {}
+	for key, def in Products.GamePasses do
+		local copy = table.clone(def)
+		copy.id = 0
+		unborn[key] = copy
+	end
+	H.eq(pay(base, "descent", core(true, unborn)).xp, 60, "passes non créés (id 0) : jamais actifs")
 end)
 
 H.test("missions : leur versement ne passe pas par les multiplicateurs", function()

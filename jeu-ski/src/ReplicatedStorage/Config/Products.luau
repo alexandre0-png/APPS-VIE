@@ -1,5 +1,5 @@
 -- Config/Products : passes et produits Robux, module UNIQUE des ids (CDC-SYNTHESE ; proposition détaillée : docs/PRODUITS-ROBUX.md).
--- RIEN N'EST EN VENTE : id = 0 (non créé sur Roblox) et onSale = false partout. La mise en vente exige un ordre
+-- CRÉÉS sur Roblox le 2026-12-16 (univers 10785783231, icônes téléversées) mais RIEN N'EST EN VENTE : onSale = false partout et isForSale = false côté Roblox. La mise en vente exige un ordre
 -- explicite de l'utilisateur ; tout prix > ConfirmAboveRobux exige sa confirmation produit par produit.
 -- Aucun produit ne donne de vitesse, de puissance, de hasard payant ni d'objet utilisable seulement avec Robux
 -- dans une épreuve : les objets vendus sont cosmétiques (Config/Items) ou du confort (emplacements de tenues).
@@ -11,7 +11,7 @@ local Products = {}
 Products.GamePasses = {
 	-- Fusionne VIP Station, VIP Premium, salon VIP, animations, emplacements d'équipement, personnalisation avancée.
 	station_vip = {
-		id = 0,
+		id = 2124996002,
 		robux = 299,
 		onSale = false,
 		perks = { outfitSlots = 6, lounge = true, customColors = true },
@@ -20,7 +20,7 @@ Products.GamePasses = {
 	-- Fusionne Double XP et +50 % pièces. Multiplicateurs bornés par Economy.MaxMultiplier (tests/config.luau)
 	-- et par les plafonds journaliers d'Economy (aucun contournement du plafond anti-farm).
 	double_progress = {
-		id = 0,
+		id = 2123943525,
 		robux = 299,
 		onSale = false,
 		multiplier = { xp = 2, coins = 1.5 },
@@ -37,13 +37,13 @@ Products.DevProducts = {}
 -- Packs cosmétiques et Season Pass premium (produits développeur ; contenu affiché AVANT l'achat par l'interface).
 Products.Bundles = {
 	starter = {
-		id = 0,
+		id = 3746939836,
 		robux = 99,
 		onSale = false,
 		items = { "jacket_pack_start", "helmet_pack_start", "goggles_pack_start" },
 	},
 	mountain = {
-		id = 0,
+		id = 3746939837,
 		robux = 249,
 		onSale = false,
 		items = {
@@ -55,7 +55,7 @@ Products.Bundles = {
 		},
 	},
 	-- Active la piste premium de la saison courante (Config/Season). > 300 R$ : confirmation de l'utilisateur requise.
-	season_pass_premium = { id = 0, robux = 399, onSale = false, season = true },
+	season_pass_premium = { id = 3746939835, robux = 399, onSale = false, season = true },
 }
 
 -- Seuil au-delà duquel l'utilisateur doit confirmer chaque produit avant mise en vente.

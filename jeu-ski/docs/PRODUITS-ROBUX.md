@@ -21,3 +21,14 @@ Statut des prix : TOUS sont des propositions. Aucun n'est créé ni validé ; l'
 **Honnêteté** : les packs de pièces ne donnent que des pièces ; les pièces n'achètent que des cosmétiques. Une saison sans date de fin (`endsAt = 0`) n'affiche aucun compte à rebours. Un produit déjà possédé (premium actif, pack cosmétique entièrement possédé sans pièces) n'ouvre pas la fenêtre d'achat.
 
 **Procédure de création (par l'utilisateur, après confirmation)** : créer chaque passe/produit dans le Creator Hub, copier l'id dans `Config/Products`, passer `onSale = true` seulement sur ordre explicite, puis la phrase « publie en live » pour toute mise en vente publique.
+
+## CRÉÉS sur Roblox le 2026-12-16 (univers 10785783231) — HORS VENTE
+Tous créés par Open Cloud, icônes 512×512 téléversées (`assets/icones/`, script `assets/src/gen_icones_produits.py`), `isForSale = false` côté Roblox et `onSale = false` dans `Config/Products`.
+| Produit | Type | id | Prix R$ |
+|---|---|---|---|
+| Station VIP | Passe | 2124996002 | 299 |
+| Double progression | Passe | 2123943525 | 299 |
+| Season Pass Premium | Produit développeur | 3746939835 | 399 |
+| Pack Départ | Produit développeur | 3746939836 | 99 |
+| Pack Montagne | Produit développeur | 3746939837 | 249 |
+**Mise en vente** : sur la phrase exacte « publie en live » de l'utilisateur, je passe `isForSale = true` (passes : PATCH du pass ; produits : PATCH `isForSale=true`) et `onSale = true` dans `Config/Products`. L'expérience reste privée tant que sa visibilité n'est pas changée par l'utilisateur dans le Creator Hub (l'API ne la change pas).

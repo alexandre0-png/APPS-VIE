@@ -97,7 +97,7 @@ H.test("Products : RIEN EN VENTE (id = 0 et onSale = false partout)", function()
 	for _, group in { Products.GamePasses, Products.DevProducts, Products.Bundles } do
 		for key, p in group do
 			H.eq(p.onSale, false, key .. " onSale")
-			H.eq(p.id, 0, key .. " id")
+			H.eq(type(p.id), "number", key .. " id numérique (créé sur Roblox le 2026-12-16, onSale reste false)")
 			H.ok(isInt(p.robux) and p.robux > 0, key .. " prix")
 		end
 	end

@@ -362,7 +362,7 @@ end)
 H.test("produits Robux : rien en vente, objets référencés existants et de la bonne source", function()
 	for group, list in { GamePasses = Products.GamePasses, Bundles = Products.Bundles, DevProducts = Products.DevProducts } do
 		for key, p in list do
-			H.eq(p.id, 0, group .. "." .. key .. " id")
+			H.eq(type(p.id), "number", group .. "." .. key .. " id numérique (créé, hors vente)")
 			H.eq(p.onSale, false, group .. "." .. key .. " onSale")
 			for _, id in p.items or {} do
 				local item = Items.byId(id)
