@@ -117,9 +117,12 @@ do
 	local client = fs.readFile("src/StarterPlayer/StarterPlayerScripts/WildRushClient.client.lua")
 	check(
 		"S9 : collection transmise a l'etiquette (Progress)",
-		client:find(".setOwned(data.Discovered)", 1, true) ~= nil
+		client:find(".setOwned(data.Discovered, data.Variants)", 1, true) ~= nil -- + variantes (enclos-clic D2a)
 	)
-	check("S9 : capture = plus d'etiquette sur l'espece", client:find(".markOwned(data.Animal)", 1, true) ~= nil)
+	check(
+		"S9 : capture = plus d'etiquette sur l'espece",
+		client:find(".markOwned(data.Animal, data.VariantId)", 1, true) ~= nil
+	)
 end
 
 -- S11 : animal deja possede : ni annonce, ni toast, ni recompense

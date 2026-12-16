@@ -8,10 +8,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Rules = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("NewBadgeRules"))
+local VariantSeen = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("VariantSeen"))
 
 local NewBadge = {}
 local BADGE = "WRNewBadge"
 local owned, ready = {}, false
+local variants = Rules.variantSet(nil) -- variantes possedees (enclos cliquables D2a : « NOUVELLE VARIANTE »)
 local tracked = {} -- [model] = BillboardGui ou false
 local folder, addedConn = nil, nil
 local started = false
@@ -30,7 +32,7 @@ local function drop(model)
 	tracked[model] = nil
 end
 
-local function makeBadge(model: Model)
+local function makeBadge(model: Model, text: string)
 	local adornee = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
 	if not adornee then
 		return nil
@@ -40,7 +42,7 @@ local function makeBadge(model: Model)
 	local bb = Instance.new("BillboardGui")
 	bb.Name = BADGE
 	bb.Adornee = adornee
-	bb.Size = UDim2.fromOffset(120, 32)
+	bb.Size = UDim2.fromOffset(text == Rules.VARIANT_TEXT and 190 or 120, 32)
 	local y = math.max(above, 1) + Rules.Above
 	if model:FindFirstChild("VariantLabel") then
 		y = math.max(y, 11.5) -- forme de repli : etiquette de variante a +9 studs, NOUVEAU juste au-dessus
@@ -53,7 +55,7 @@ local function makeBadge(model: Model)
 	label.Name = "Text"
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Text = Rules.TEXT
+	label.Text = text
 	label.TextScaled = true
 	label.Font = Enum.Font.GothamBlack
 	local c = Rules.COLOR
@@ -120,13 +122,26 @@ function NewBadge.scan()
 			drop(model)
 		else
 			local parent = model.Parent
-			local want = Rules.wanted(model:GetAttribute("AnimalName"), owned, ready, {
-				Mount = model:GetAttribute("WRMount") == true,
-				Runaway = model.Name == "Runaway",
-				Boss = parent ~= nil and parent.Name == "Boss",
-			})
+			local want = Rules.textFor(
+				model:GetAttribute("AnimalName"),
+				model:GetAttribute("VariantId"),
+				owned,
+				variants,
+				ready,
+				{
+					Mount = model:GetAttribute("WRMount") == true,
+					Runaway = model.Name == "Runaway",
+					Boss = parent ~= nil and parent.Name == "Boss",
+				}
+			)
+			local label = bb and bb:FindFirstChild("Text")
+			if bb and want and label and label.Text ~= want then
+				bb:Destroy() -- NOUVEAU -> NOUVELLE VARIANTE (espece capturee pendant la course) : une seule etiquette
+				tracked[model] = false
+				bb = nil
+			end
 			if want and not bb then
-				bb = makeBadge(model)
+				bb = makeBadge(model, want)
 				tracked[model] = bb or false
 			elseif not want and bb then
 				bb:Destroy()
@@ -160,18 +175,24 @@ local function start()
 	end)
 end
 
--- Collection recue du serveur (liste des especes capturees).
-function NewBadge.setOwned(list)
+-- Collection recue du serveur (liste des especes capturees ; variantes possedees : Progress.Variants). La premiere vue
+-- fixe aussi la reference des variantes « vues » (VariantSeen : etiquettes NOUVEAU des enclos, de l'habitat, de l'album).
+function NewBadge.setOwned(list, variantList)
 	owned = Rules.ownedSet(list)
+	if variantList ~= nil then
+		variants = Rules.variantSet(variantList)
+		VariantSeen.observe(VariantSeen.shared, variantList)
+	end
 	ready = true
 	start()
 end
 
 -- Capture d'une espece en course : l'etiquette disparait tout de suite (sans attendre la mise a jour du profil).
-function NewBadge.markOwned(species)
+function NewBadge.markOwned(species, variantId)
 	if type(species) == "string" then
 		owned[species] = true
 	end
+	Rules.addVariant(variants, variantId)
 end
 
 return NewBadge

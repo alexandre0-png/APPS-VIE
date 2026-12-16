@@ -22,6 +22,7 @@ local MenuModel = require(WildRush:WaitForChild("MenuModel"))
 local Variants = require(WildRush:WaitForChild("Variants"))
 local HabitatPerks = require(WildRush:WaitForChild("HabitatPerks"))
 local UIImageKit = require(WildRush:WaitForChild("UIImageKit")) -- images Blender (UIImages), repli sur le dessin
+local VariantSeen = require(WildRush:WaitForChild("VariantSeen")) -- variantes « vues » (etiquettes NOUVEAU, D2)
 
 local ZooUI = {}
 ZooUI.__index = ZooUI
@@ -235,6 +236,8 @@ function ZooUI.new(gui, remote, getCoins, opts)
 	self.open = false
 	self.detail = nil -- espece dont on affiche l'ecran « Habitat des X »
 	self.detailMode = "habitat" -- "habitat" (ecran Habitat des X), "perks" (Avantages Lv 9 -> 1) ou "decor"
+	self.penCard = nil -- enclos « ??? » ou parcelle libre touche dans la scene 3D (OpenPen)
+	self.fresh, self.freshFor = nil, nil -- variantes nouvelles affichees sur l'ecran d'habitat de freshFor
 	self.selectedUid = nil
 	self.selectedItem = nil -- objet de zoo choisi pour la pose
 	self.cursor = { x = 4, z = 6 }
@@ -465,10 +468,76 @@ function ZooUI:Close()
 	self.open = false
 	self.token += 1
 	self.root.Visible = false
+	self.penCard = nil
+	self.fresh, self.freshFor = nil, nil
+end
+
+-- ENCLOS CLIQUABLES (D1) : ouverture depuis un enclos de la scene 3D (PenSelect). info = PenPickRules.info :
+--   Kind "animal" -> ecran « Habitat des X » (detail + detailMode, API exposee par la refonte C2) ; info.Fresh = variantes
+--   qui etaient nouvelles (etiquettes NOUVEAU, deja marquees vues par l'appelant) ;
+--   Kind "locked" / "free" -> carte simple (titre, condition de deblocage, OK) sans aucune donnee du serveur.
+-- Cout reseau nul : la vue du zoo deja recue est reutilisee (aucune demande, aucun rafraichissement periodique) ; une seule
+-- demande « view » si aucune vue n'a jamais ete recue. Le serveur repousse la vue apres chaque action (Ameliorer).
+function ZooUI:OpenPen(info)
+	if type(info) ~= "table" then
+		return false
+	end
+	self.penCard = nil
+	self.selectedItem = nil
+	if info.Kind == "animal" and type(info.Species) == "string" then
+		self.tab = "habitats"
+		self.detail = info.Species
+		self.detailMode = "habitat"
+		self.fresh, self.freshFor = info.Fresh or {}, info.Species
+	else
+		self.penCard = info
+		self.detail = nil
+		self.detailMode = "habitat"
+	end
+	self.open = true
+	self.openedAt = os.clock()
+	self:SetMessage("")
+	self.root.Visible = true
+	self.token += 1
+	if self.view == nil and self.penCard == nil then
+		self:Send({ action = "view" })
+		self:WatchTimeout()
+	end
+	self:Render()
+	return true
+end
+
+-- Carte d'un enclos verrouille (« ??? » + condition, sans nom ni variante) ou d'une parcelle libre.
+function ZooUI:RenderPenCard()
+	local info = self.penCard
+	self.title.Text = "ENCLOS"
+	local box = card(self.content, "PenCard", 1, 150, SLATE)
+	local t = label(
+		box,
+		tostring(info.Title or "?"),
+		UDim2.fromOffset(12, 8),
+		UDim2.new(1, -24, 0, 44),
+		{ color = TITLE, align = Enum.TextXAlignment.Center, max = 34 }
+	)
+	t.Name = "PenTitle"
+	local text = label(
+		box,
+		table.concat(type(info.Lines) == "table" and info.Lines or {}, "\n"),
+		UDim2.fromOffset(12, 58),
+		UDim2.new(1, -24, 1, -66),
+		{ align = Enum.TextXAlignment.Center, max = 22 }
+	)
+	text.Name = "PenText"
+	local ok = button(self.content, "OK", UDim2.new(), UDim2.new(1, -12, 0, 60), BLUE, true, function()
+		self:Close()
+	end)
+	ok.Name = "PenOk"
+	ok.LayoutOrder = 2
 end
 
 function ZooUI:SetTab(id)
 	self.tab = id
+	self.penCard = nil
 	self.detail = nil
 	self.detailMode = "habitat"
 	self.selectedItem = nil
@@ -609,6 +678,13 @@ function ZooUI:RenderNow()
 	end
 	self:Layout()
 	self:Clear()
+	if self.penCard then
+		self.tabBar.Visible = false
+		self.content.Visible = true
+		self.stateFrame.Visible = false
+		self:RenderPenCard()
+		return
+	end
 	local state = Model.panelState(self.view, self:Waited())
 	local ready = state.Kind == "ready"
 	self.tabBar.Visible = ready
@@ -842,6 +918,7 @@ end
 
 function ZooUI:RenderHabitats()
 	self.title.Text = "HABITATS"
+	self.fresh, self.freshFor = nil, nil -- liste des habitats : la prochaine ouverture d'un habitat relit les nouveautes
 	self:RenderHabitatCards(0, true)
 end
 
@@ -1030,6 +1107,49 @@ function ZooUI:RenderHabitat()
 	)
 	inc.Name = "IncomeText"
 
+	-- D2c : variantes possedees, « NOUVEAU » sur celles pas encore vues ; regarder cet habitat les rend vues (une fois)
+	local ownedList = self.opts.getVariants and self.opts.getVariants() or {}
+	if self.freshFor ~= d.Id then
+		self.freshFor = d.Id
+		self.fresh = VariantSeen.consume(VariantSeen.shared, ownedList, d.Id)
+	end
+	local chips = Model.variantChips(ownedList, d.Id, self.fresh)
+	if #chips > 0 then
+		order += 1
+		local rows = math.ceil(#chips / 2)
+		local vbox = card(self.content, "HabitatVariants", order, 12 + rows * 38, SLATE)
+		local grid = Instance.new("UIGridLayout")
+		grid.CellSize = UDim2.new(0.5, -8, 0, 32)
+		grid.CellPadding = UDim2.fromOffset(6, 6)
+		grid.SortOrder = Enum.SortOrder.LayoutOrder
+		grid.Parent = vbox
+		local pad = Instance.new("UIPadding")
+		pad.PaddingTop, pad.PaddingLeft = UDim.new(0, 6), UDim.new(0, 6)
+		pad.Parent = vbox
+		for i, c in ipairs(chips) do
+			local chip = Instance.new("Frame")
+			chip.Name = "Variant_" .. c.Id
+			chip.LayoutOrder = i
+			chip.BackgroundColor3 = ROW
+			chip.BorderSizePixel = 0
+			chip.Parent = vbox
+			round(chip, 8)
+			local n =
+				label(chip, c.Name, UDim2.fromOffset(6, 2), UDim2.new(c.New and 0.62 or 1, -8, 1, -4), { max = 18 })
+			n.Name = "VariantName"
+			if c.New then
+				local tag = label(chip, "NOUVEAU", UDim2.new(0.62, 0, 0, 3), UDim2.new(0.38, -4, 1, -6), {
+					align = Enum.TextXAlignment.Center,
+					max = 16,
+				})
+				tag.Name = "NewTag"
+				tag.BackgroundTransparency = 0
+				tag.BackgroundColor3 = Color3.fromRGB(230, 36, 36) -- meme rouge que l'etiquette de course
+				round(tag, 6)
+			end
+		end
+	end
+
 	-- niveau : pastille « Niveau n » et barre de 9 segments hexagonaux
 	order += 1
 	local levelBox = card(self.content, "HabitatLevel", order, 96, SLATE)
@@ -1047,6 +1167,14 @@ function ZooUI:RenderHabitat()
 	local bar = segmentBar(levelBox, d.Level, d.MaxLevel)
 	bar.Position = UDim2.new(0, 8, 0, 44)
 	bar.Size = UDim2.new(1, -16, 0, 44)
+
+	-- D1 : ce que fait la prochaine amelioration (texte de HabitatPerks), avant le bouton et son cout
+	order += 1
+	local nextBox = card(self.content, "HabitatNext", order, 58, SLATE)
+	local nextText = label(nextBox, Model.nextPerkText(d), UDim2.fromOffset(12, 4), UDim2.new(1, -24, 1, -8), {
+		max = 20,
+	})
+	nextText.Name = "NextPerk"
 
 	-- amelioration (prix) ou « Niveau max »
 	order += 1

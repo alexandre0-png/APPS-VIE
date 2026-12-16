@@ -1617,6 +1617,7 @@ do
 		"PauseUI",
 		"NewBadge",
 		"CalendarUI", -- calendrier de retour (nouveau module client, charge par le client complet)
+		"PenSelect", -- enclos cliquables (IMPL-ENCLOS-CLIC), charge par le client complet
 	}) do
 		local inst = Inst.new("ModuleScript")
 		inst.Name = name
@@ -3941,6 +3942,105 @@ do
 					"zoo ui : Retour de l'ecran revient a la liste",
 					click("Retour") and zroot:FindFirstChild("HabitatTitle", true) == nil and find("AMÉLIORER") ~= nil
 				)
+			end
+			-- ENCLOS CLIQUABLES (IMPL-ENCLOS-CLIC, D1/D2c) : ZooUI:OpenPen sur faux Instances (rendu JAMAIS vu)
+			do
+				local ZooUIClass = fakeRequire(zooUiInst)
+				local pgui = Inst.new("ScreenGui")
+				local premote = Inst.new("RemoteEvent")
+				local function fired()
+					return #(rawget(premote, "_firedServer") or {})
+				end
+				local owned = { "Buffalo_Base", "Buffalo_Dore" }
+				local pui = ZooUIClass.new(pgui, premote, function()
+					return 100000
+				end, {
+					getVariants = function()
+						return owned
+					end,
+				})
+				pui:OnView(zview) -- vue deja recue (le panneau du zoo l'a demandee avant)
+				local f0 = fired()
+				pui:OpenPen({ Kind = "animal", Species = "Buffalo", Fresh = { "Buffalo_Dore" } })
+				local proot = pui.root
+				check(
+					"enclos-clic : clic d'enclos = ecran Habitat des X, sans aucune demande au serveur (vue deja recue)",
+					proot.Visible == true
+						and fired() == f0
+						and proot:FindFirstChild("HabitatTitle", true) ~= nil
+						and proot:FindFirstChild("HabitatTitle", true).Text:find("Habitat des ", 1, true) == 1
+				)
+				local np = proot:FindFirstChild("NextPerk", true)
+				check(
+					"enclos-clic : l'ecran dit ce que fait la prochaine amelioration, avec AMELIORER et son cout",
+					np ~= nil
+						and np.Text:find("Prochaine amélioration (Lv ", 1, true) == 1
+						and proot:FindFirstChild("UpgradeTop", true) ~= nil
+						and proot:FindFirstChild("PerksButton", true) ~= nil
+				)
+				local dore = proot:FindFirstChild("Variant_Buffalo_Dore", true)
+				local base = proot:FindFirstChild("Variant_Buffalo_Base", true)
+				check(
+					"enclos-clic : variantes possedees listees, NOUVEAU seulement sur la nouvelle",
+					dore ~= nil
+						and dore:FindFirstChild("NewTag") ~= nil
+						and base ~= nil
+						and base:FindFirstChild("NewTag") == nil
+						and proot:FindFirstChild("Variant_Buffalo_Soleil", true) == nil
+				)
+				local upgrade = proot:FindFirstChild("UpgradeTop", true)
+				upgrade.Activated:Fire()
+				advance(0.25)
+				local log = rawget(premote, "_firedServer") or {}
+				check(
+					"enclos-clic : AMELIORER passe par le chemin existant (intention upgrade, validee par le serveur)",
+					log[#log] ~= nil and log[#log][1].action == "upgrade" and log[#log][1].species == "Buffalo"
+				)
+				pui:Close()
+				check(
+					"enclos-clic : fermeture propre (panneau cache, nouveautes oubliees)",
+					proot.Visible == false and pui.penCard == nil and pui.freshFor == nil
+				)
+				pui:OpenPen({
+					Kind = "locked",
+					Title = "???",
+					Lines = { "Débloque cette espèce : capture-la en course." },
+				})
+				check(
+					"enclos-clic : enclos verrouille = « ??? » + condition, sans onglets ni demande",
+					proot:FindFirstChild("PenTitle", true) ~= nil
+						and proot:FindFirstChild("PenTitle", true).Text == "???"
+						and proot:FindFirstChild("PenText", true).Text:find("Débloque cette espèce", 1, true) == 1
+						and pui.tabBar.Visible == false
+						and proot:FindFirstChild("HabitatTitle", true) == nil
+						and fired() == #log
+				)
+				proot:FindFirstChild("PenOk", true).Activated:Fire()
+				check("enclos-clic : OK ferme la carte de l'enclos", proot.Visible == false)
+				pui:OpenPen({ Kind = "free", Title = "Parcelle libre", Lines = { "x" } })
+				check(
+					"enclos-clic : parcelle libre",
+					proot:FindFirstChild("PenTitle", true).Text == "Parcelle libre" and fired() == #log
+				)
+				pui:SetTab("menu")
+				check("enclos-clic : changer d'onglet quitte la carte d'enclos", pui.penCard == nil)
+				pui:Close()
+				-- jamais de vue recue : une seule demande, puis l'ecran d'habitat a l'arrivee de la vue
+				local cold = ZooUIClass.new(Inst.new("ScreenGui"), premote, function()
+					return 0
+				end, {})
+				local c0 = fired()
+				cold:OpenPen({ Kind = "animal", Species = "Buffalo" })
+				check(
+					"enclos-clic : sans vue en memoire, une seule demande « view »",
+					fired() == c0 + 1 and (rawget(premote, "_firedServer"))[c0 + 1][1].action == "view"
+				)
+				cold:OnView(zview)
+				check(
+					"enclos-clic : la vue arrivee affiche l'habitat de l'enclos",
+					cold.root:FindFirstChild("HabitatTitle", true) ~= nil
+				)
+				cold:Close()
 			end
 			-- construire
 			zroot:FindFirstChild("Tabs"):FindFirstChild("Tab_build").Activated:Fire()

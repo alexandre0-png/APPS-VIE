@@ -1661,6 +1661,7 @@ local function commitCapture(run, taming)
 		Animal = name,
 		DisplayName = animal.DisplayName,
 		VariantName = variant.Name,
+		VariantId = variant.Id, -- enclos cliquables D2a : plus de « NOUVELLE VARIANTE » sur cette variante (client)
 		Rarity = variant.Rarity,
 		RarityName = GameConfig.Variants.RarityNames[variant.Rarity],
 		New = isNew,

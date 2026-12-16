@@ -925,6 +925,54 @@ for _, ui in ipairs({ zooUI, shopUI }) do
 		hubState.sync()
 	end
 end
+-- ENCLOS CLIQUABLES (D1/D2, IMPL-ENCLOS-CLIC) : clic, toucher ou manette sur un enclos du bateau -> ecran « Habitat des
+-- X » de ZooUI (enclos verrouille / libre : carte simple) ; etiquettes NOUVEAU des variantes pas encore vues. Aucun
+-- reseau ; rien quand l'interface est touchee ou qu'un panneau est ouvert (JOUER visible = bateau selectionnable).
+hubState.pens = (function()
+	local ok, module = pcall(function()
+		local uis = game:GetService("UserInputService")
+		return require(Scripts:WaitForChild("PenSelect", 10)).start({
+			player = player,
+			gui = gui,
+			UserInputService = uis,
+			RunService = RunService,
+			inHub = function()
+				return hubMode and not inRun
+			end,
+			canPick = function()
+				return hubMode and not inRun and playButton.Visible
+			end,
+			isPanelOpen = function()
+				return zooUI:IsOpen()
+			end,
+			open = function(info)
+				hubState.closePanels()
+				zooUI:OpenPen(info)
+				hubState.sync()
+			end,
+			getVariants = function()
+				return lastProgress and lastProgress.Variants or {}
+			end,
+			guiAt = function(x, y)
+				local pg = player:FindFirstChildOfClass("PlayerGui")
+				return pg and pg:GetGuiObjectsAtPosition(x, y) or {}
+			end,
+			isMouse = function()
+				local okT, t = pcall(function()
+					return uis:GetLastInputType()
+				end)
+				return not okT or t == Enum.UserInputType.MouseMovement or t == Enum.UserInputType.MouseButton1
+			end,
+			sync = function()
+				hubState.sync()
+			end,
+		})
+	end)
+	if not ok then
+		warn("[WildRush] PenSelect indisponible : " .. tostring(module))
+	end
+	return ok and module or nil
+end)()
 -- MANETTE (audit G2) : selection posee sur le bouton principal de l'ecran (JOUER, REJOUER, seconde chance, panneau) ;
 -- A active, B ferme le panneau ou refuse le revive ; rien quand le dernier type d'entree n'est pas une manette.
 hubState.padNav = (function()
@@ -962,6 +1010,8 @@ hubState.padNav = (function()
 					return "map", PadNavM.pickButton(mapUI.screen)
 				elseif hubPanel:IsOpen() then
 					return "panel", PadNavM.pickButton(hubPanel.panel)
+				elseif hubState.pens and hubState.pens:PadTarget() then
+					return "pens", hubState.pens:PadTarget() -- enclos choisi aux gachettes : A ouvre, B rend JOUER
 				elseif hubMode and not inRun and playButton.Visible then
 					return "hub", playButton
 				end
@@ -976,6 +1026,9 @@ hubState.padNav = (function()
 					return true
 				elseif context == "guide" then
 					return false -- B passe la carte du guide (gestionnaire Echap / B ci-dessous)
+				elseif context == "pens" then
+					hubState.pens:ClearPad()
+					return true
 				elseif context ~= "hub" and context ~= "end" then
 					hubState.closePanels()
 					return true
@@ -1524,7 +1577,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		lastProgress = data
 		-- especes deja capturees : plus de « NOUVEAU » au-dessus de leurs animaux sauvages (v98 S9, local, sans reseau)
 		pcall(function()
-			require(Scripts:WaitForChild("NewBadge")).setOwned(data.Discovered)
+			require(Scripts:WaitForChild("NewBadge")).setOwned(data.Discovered, data.Variants)
 		end)
 		hubState.mount.update()
 		setCoins(data.Coins)
@@ -1752,7 +1805,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		tameRing:Complete()
 		setCoins(data.Coins)
 		pcall(function()
-			require(Scripts:WaitForChild("NewBadge")).markOwned(data.Animal) -- plus de « NOUVEAU » sur cette espece
+			require(Scripts:WaitForChild("NewBadge")).markOwned(data.Animal, data.VariantId) -- ni NOUVEAU ni variante
 		end)
 		if RaceFX.shouldAnnounce(data) then
 			playSound("Capture")
