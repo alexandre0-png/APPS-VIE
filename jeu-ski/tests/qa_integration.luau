@@ -325,7 +325,7 @@ end
 local serverSrc = readAll(ROOT .. "/ServerScriptService", {})
 local allSrc = readAll(ROOT, {})
 
-H.known("Compétitions", "[DÉFAUT] un service serveur appelle Progression.reportPlan (courses/batailles réellement versées)", function()
+H.test("un service serveur appelle Progression.reportPlan (courses/batailles réellement versées)", function()
 	local callers = {}
 	for path, src in serverSrc do
 		if not string.find(path, "Progression/", 1, true) and string.find(src, "reportPlan", 1, true) then

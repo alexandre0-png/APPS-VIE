@@ -31,8 +31,9 @@ local Lifts = {
 		nameKey = "lift.tapis_petitpas.name",
 		type = "carpet",
 		sector = "debutant",
-		bottom = { x = 2750, y = 125, z = 3500 },
-		top = { x = 2750, y = 150, z = 3380 },
+		enabled = true, -- dessert la nursery (verte_petitpas, construite et validée)
+		bottom = { x = 2635, y = 132, z = 3795 },
+		top = { x = 2635, y = 152, z = 3540 },
 		speed = 7,
 		interval = 1.5,
 		seats = 1,
@@ -44,8 +45,9 @@ local Lifts = {
 		nameKey = "lift.tapis_flocon.name",
 		type = "carpet",
 		sector = "debutant",
-		bottom = { x = 2900, y = 135, z = 3350 },
-		top = { x = 2900, y = 165, z = 3200 },
+		enabled = true, -- dessert la piste nocturne verte_veillee (construite et validée)
+		bottom = { x = 2850, y = 130, z = 3925 },
+		top = { x = 2850, y = 152, z = 3610 },
 		speed = 7,
 		interval = 1.5,
 		seats = 1,

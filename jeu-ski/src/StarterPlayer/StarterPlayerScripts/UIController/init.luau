@@ -32,6 +32,7 @@ local Remotes = require(ReplicatedStorage.Remotes.Client)
 local HudView = require(script.HudView)
 local MenuView = require(script.MenuView)
 local MapScreen = require(script.Screens.MapScreen)
+local MissionsScreen = require(script.Screens.MissionsScreen)
 local ProfileScreen = require(script.Screens.ProfileScreen)
 local SettingsApply = require(script.SettingsApply)
 local SettingsScreen = require(script.Screens.SettingsScreen)
@@ -192,6 +193,9 @@ local function buildViews()
 				end
 			end,
 		})
+	end
+	renderers.missions = function(container: Instance, c)
+		return MissionsScreen.render(container, c, { toast = showToast })
 	end
 	renderers.profile = function(container: Instance, c)
 		return ProfileScreen.render(container, c)
@@ -505,6 +509,10 @@ function UIController.start()
 	started = true
 	State.platform = detectPlatform()
 	SettingsApply.all(State.settings)
+	-- Services serveur présents dans l'intégration (remotes déclarées) : leurs écrans deviennent actifs.
+	if Names.RequestMissions and Names.ClaimMission then
+		UIController.registerService("missions")
+	end
 	buildViews()
 	bindInputs()
 	bindRemotes()

@@ -103,5 +103,39 @@ function SignBuilder.buildTrack(prep: any, root: Folder)
 	group.Parent = root
 end
 
+-- Lampadaires de remplacement des pistes éclairées : lumière DÉSACTIVÉE (attribut Night = false) ; le futur cycle jour/nuit
+-- active les lampes taguées `NightLamp`. Au plus ~16 lumières par piste (budget perf).
+function SignBuilder.buildLamps(prep: any, root: Folder)
+	local CollectionService = game:GetService("CollectionService")
+	local group = Instance.new("Model")
+	group.Name = "Lamps"
+	group.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	for i, l in ipairs(SignPlan.lamps(prep, 40)) do
+		local w = TrackKit.worldPoint(prep, l.s, l.lateral)
+		local ground = TrackKit.heightAt(prep, w.x, w.z)
+		local post = Instance.new("Part")
+		post.Name = "Lamp_" .. i
+		post.Anchored = true
+		post.CanCollide = false
+		post.CanQuery = false
+		post.CanTouch = false
+		post.Size = Vector3.new(0.6, 14, 0.6)
+		post.CFrame = CFrame.new(w.x, ground + 7, w.z)
+		post.Color = Color3.fromRGB(70, 70, 76)
+		post.Material = Enum.Material.Metal
+		post:SetAttribute("ModelName", "Lamp_Night")
+		local bulb = Instance.new("PointLight")
+		bulb.Range = 30
+		bulb.Brightness = 1.5
+		bulb.Color = Color3.fromRGB(255, 226, 170)
+		bulb.Shadows = false
+		bulb.Enabled = false
+		bulb.Parent = post
+		CollectionService:AddTag(post, "NightLamp")
+		post.Parent = group
+	end
+	group.Parent = root
+end
+
 SignBuilder.KIND_COLOR = KIND_COLOR
 return SignBuilder

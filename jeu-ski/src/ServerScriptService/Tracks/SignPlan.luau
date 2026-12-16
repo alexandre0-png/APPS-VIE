@@ -131,4 +131,19 @@ function SignPlan.forTrack(prep: any, TrackKit: any): { Sign }
 	return out
 end
 
+-- Lampadaires d'une piste éclairée (track.lit) : un de chaque côté tous les `spacing` studs, juste hors du ruban de piste.
+-- Alternés (gauche/droite décalés) pour éclairer toute la largeur ; hors aprons.
+function SignPlan.lamps(prep: any, spacing: number): { { s: number, lateral: number } }
+	local out = {}
+	local offset = prep.track.bounds.pisteHalfWidth + 2
+	local s = 20.0
+	local left = true
+	while s < prep.length - 10 do
+		table.insert(out, { s = s, lateral = if left then -offset else offset })
+		left = not left
+		s += spacing / 2
+	end
+	return out
+end
+
 return SignPlan

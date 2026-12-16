@@ -182,6 +182,26 @@ H.test("course classique complète : lobby, départ, arrivée, records, récompe
 	H.eq(top[1].value, r1.time)
 end)
 
+H.test("accès piste : refus avant inscription si Progression.canEnterTrack le refuse ; contexte de récompense avec nuit", function()
+	local w = world()
+	w.deps.canEnter = function(key)
+		return key ~= "1"
+	end
+	w.c = RaceController.new(w.deps)
+	local ok, err = w.c:join("1", "fixture", "classic")
+	H.ok(not ok)
+	H.eq(err, "track_locked")
+	H.eq(w.c:raceOf("1"), nil, "aucune inscription")
+	H.ok(w.c:join("2", "fixture", "classic"))
+	local night = RewardBridge.raceContext(
+		{ status = "finished", rawTime = 60 },
+		{ track = { id = "n", difficulty = "blue", night = true }, mode = "classic", minRunSeconds = 20, bridge = Competitions.Bridge }
+	)
+	H.eq(night.night, true)
+	local day = RewardBridge.raceContext({ status = "finished", rawTime = 60 }, { track = { id = "d", difficulty = "blue" }, mode = "classic", minRunSeconds = 20, bridge = Competitions.Bridge })
+	H.eq(day.night, false)
+end)
+
 H.test("départ : placement sur la ligne (téléportation légitime), emplacements distincts, aucun faux départ ni disqualification", function()
 	local w = world()
 	w.c:join("1", "fixture", "classic")

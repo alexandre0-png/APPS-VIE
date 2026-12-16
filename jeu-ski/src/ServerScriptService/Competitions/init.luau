@@ -121,6 +121,14 @@ function RaceService.init(deps)
 			return nil
 		end,
 		glideMax = glideMax,
+		canEnter = function(key, trackId)
+			local player = playersByKey[key]
+			if not player or not progression or type(progression.canEnterTrack) ~= "function" then
+				return true -- contrat non disponible : pas de restriction supplémentaire
+			end
+			local ok, allowed = pcall(progression.canEnterTrack, player, trackId)
+			return ok and allowed == true
+		end,
 		teleport = function(key, pos, lookAt)
 			local player = playersByKey[key]
 			if player then

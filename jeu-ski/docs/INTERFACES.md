@@ -190,6 +190,12 @@ Objectif : décrire chaque piste en données (une source de vérité), la valide
 - **Décor** : `Config/DecorModels.luau` = liste des 33 modèles Blender (40 pièces max, pièces `Nom__RRGGBB`, taille cible en studs), tests/decor.luau vérifie noms, tailles et cohérence avec les placeholders du village.
 - **Outils** : `tools/measure_tracks.luau [id]` (longueur, dénivelé, pente max, rayon mini, tronçons droits) pour poser `length`/`drop`/`features`.
 
+- **Zones sans glisse (NoGlide)** : tout le plateau du village (`VillageKit.noGlideBox`, part `NoGlideZone`) et les deux gares de chaque remontée (`LiftLogic.stationBox`, parts `NoGlide_bottom/top`) portent le tag `Limits.NoGlideTag`. Toute remontée passe par `LiftService` et hérite du contrat `OnLift` (attribut serveur posé pendant l'attente et le trajet, `closeWindow` à la sortie) : aucune remontée à venir n'a de chemin séparé.
+
+- **Trajet déclaré à AntiExploit** : `LiftService` ouvre `AntiExploit.allowMovement` pour la durée restante du trajet + 3 s (plafond 130 s, `LiftLogic.movementWindow`), 1 s avant l'embarquement effectif (pas pendant l'attente). `clearRide` ferme la fenêtre (`closeWindow` à la position actuelle) pour toute fin : arrivée, éjection, mort/respawn, départ, joueur absent. Limite connue : si le personnage est déjà détruit à la mort, la fenêtre reste ouverte au plus jusqu'à l'arrivée prévue + 3 s. Test : `tests/lift_antiexploit.luau`.
+
+- **Prairie complète (5 vertes)** : + `verte_petitpas` (265 studs, nursery, tapis Le Petit Pas ouvert) et `verte_veillee` (317 studs, **nocturne** : `night = true`, `lit = true`, tapis Le Flocon ouvert). Lampadaires de remplacement tagués `NightLamp` (PointLight désactivée) : le cycle jour/nuit (session Météo) active les lampes ; accès nocturne à régler par `track.night` (Config/Progression). Plateaux ajoutés dans `Config/World` (nursery_top/base, veillee_top/base).
+
 ## Records (Compétitions) — à définir
 
 ### Compétitions — 2e vague (manches, classements globaux, départ téléporté)

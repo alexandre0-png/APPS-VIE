@@ -8,7 +8,7 @@
 --   modules = { RaceCore, TrackValidator, RaceRewards, RewardBridge, Records, Geometry, Plausibility },
 --   getTrack = (trackId) -> piste préparée { id, difficulty, race } | nil,
 --   positionOf = (key) -> position serveur | nil,       discipline = (key) -> string?,       glideMax = () -> number?,
---   send = (key, remoteName, payload), teleport = (key, pos, lookAt) -> place le personnage sur la ligne de départ (AntiExploit),                  recordsGet = (key) -> carnet | nil,
+--   canEnter = (key, trackId) -> boolean (optionnel : accès à la piste), send = (key, remoteName, payload), teleport = (key, pos, lookAt) -> place le personnage sur la ligne de départ (AntiExploit),                  recordsGet = (key) -> carnet | nil,
 --   boards? = GlobalBoards (classements globaux),
 --   recordsUpdate = (key, fn(carnet)) -> boolean,       progression = { reportPlan }, (Progression émet les événements de mission),
 --   playerOf = (key) -> objet joueur (transmis tel quel à progression),
@@ -21,6 +21,7 @@ Controller.Errors = {
 	Cooldown = "cooldown",
 	Busy = "already_in_race",
 	UnknownTrack = "unknown_track",
+	Locked = "track_locked",
 	BadMode = "bad_mode",
 	ModeUnavailable = "mode_unavailable",
 	TooManyRaces = "too_many_races",
@@ -127,6 +128,10 @@ function Controller:join(key: string, trackId: any, mode: any)
 	end
 	if not self.d.modules.TrackValidator.validate(track, mode, self.d.cfg, self.d.modules.Geometry) then
 		return false, E.ModeUnavailable
+	end
+	-- licence / niveau requis pour la piste (Progression.canEnterTrack) : refus avant toute inscription
+	if self.d.canEnter and not self.d.canEnter(key, trackId) then
+		return false, E.Locked
 	end
 	local lobbyKey = trackId .. ":" .. mode
 	local race = self.openLobby[lobbyKey] and self.races[self.openLobby[lobbyKey]]

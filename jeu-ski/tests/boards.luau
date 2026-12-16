@@ -161,4 +161,32 @@ H.test("victoires de bataille : compteur par mode et période, tri décroissant"
 	H.eq(b:addBattleWin("teams", "", MONDAY), 0)
 end)
 
+H.test("remotes de classement : lecture seule, limitées, arguments énumérés, aucune donnée personnelle hors UserId", function()
+	local Defs = require("../src/ReplicatedStorage/Remotes/Definitions")
+	for _, name in { "RequestRaceBoard", "RequestBattleBoard" } do
+		local d = Defs.Definitions[name]
+		H.ok(d, name)
+		H.eq(d.kind, "Function")
+		H.eq(d.direction, "c2s")
+		H.ok(d.rate.max <= 6 and d.rate.per >= 30, "anti-spam")
+		for _, a in d.args do
+			H.eq(a.type, "string")
+			H.ok(a.maxLen and a.maxLen <= 48, "longueur bornée")
+		end
+	end
+	H.eq(#Defs.Definitions.RequestBattleBoard.args, 2)
+	H.eq(#Defs.Definitions.RequestRaceBoard.args, 3)
+	-- une ligne de classement ne contient que rang, clé (UserId) et valeur
+	local st = fakeStore()
+	local b = Boards.new({ adapter = st.adapter })
+	b:submitRaceTime("t", "classic", "42", 30, MONDAY)
+	local row = b:topRace("t", "classic", "all", MONDAY + 1)[1]
+	local fields = 0
+	for k in row do
+		fields += 1
+		H.ok(k == "rank" or k == "key" or k == "value", "champ inattendu : " .. k)
+	end
+	H.eq(fields, 3)
+end)
+
 H.finish("boards")
