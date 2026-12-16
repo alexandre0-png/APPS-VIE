@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Config = ReplicatedStorage.Config
+local Names = require(ReplicatedStorage.Remotes.Definitions).Names
 local DescentConfig = require(Config.Descent)
 local Exploration = require(Config.Exploration)
 local EconomyConfig = require(Config.Economy)
@@ -31,13 +32,29 @@ end
 -- Descente libre : mesurée par la session Glisse (DescentService + DescentValidator, position serveur à 10 Hz).
 -- Ce service consomme DescentApi.descentFinished (mesure seule) et verse : record personnel, Progression.reportActivity
 -- (anti-répétition, plafonds, premières fois, passes, saison) puis événement de mission.
-local function onDescent(player: Player, summary, req)
-	if not req then
+-- Notification du joueur (événement serveur -> client DescentResult) : valeurs issues du serveur uniquement, au plus un
+-- envoi par seconde et par joueur pour un même type (anti-spam), jamais de nombre décidé par le client.
+local lastSent: { [Player]: { [string]: number } } = {}
+local function notify(player: Player, payload)
+	if not payload or not deps.router or player.Parent == nil then
 		return
 	end
+	local sent = lastSent[player] or {}
+	lastSent[player] = sent
+	local now = os.clock()
+	if sent[payload.kind] and now - sent[payload.kind] < DescentConfig.NotifyMinInterval then
+		return
+	end
+	sent[payload.kind] = now
+	deps.router.fire(Names.DescentResult, player, payload)
+end
+
+local function onDescent(player: Player, summary, req)
 	local Tracks = require(Config.Tracks)
-	local track = Tracks.get(summary.trackId)
-	if not track then
+	local track = type(summary) == "table" and Tracks.get(summary.trackId) or nil
+	if not req or not track then
+		-- Non récompensable (délai entre deux descentes, durée sous le seuil...) : le joueur en est informé.
+		notify(player, DescentRewards.result(summary, nil, nil))
 		return
 	end
 	-- Record : lu avant, enregistré SEULEMENT après un versement réussi (aucun record pour une descente non payée) ;
@@ -46,9 +63,11 @@ local function onDescent(player: Player, summary, req)
 	local improved = summary.valid == true and deps.progression.isRecord(player, key, summary.durationSec, DescentConfig.MinImprovementSeconds)
 	local job = DescentRewards.prepare(summary, req, track, improved)
 	if not job then
+		notify(player, DescentRewards.result(summary, nil, nil))
 		return
 	end
 	local res = deps.progression.reportActivity(player, job.req)
+	notify(player, DescentRewards.result(summary, job, res))
 	if res.ok and not res.duplicate then
 		local slow = track.race and track.race.parTime and track.race.parTime.slow
 		deps.progression.recordBest(player, key, summary.durationSec, slow, DescentConfig.MinImprovementSeconds)
@@ -74,6 +93,7 @@ local function onDiscover(player: Player, poi)
 		txId = string.sub(string.format("poi:%s:%d", poi.id, player.UserId), 1, 64),
 	})
 	if res.ok then
+		notify(player, DescentRewards.discovery(poi, res))
 		deps.progression.markVisited(player, poi.id)
 		if deps.missions then
 			deps.missions.report(player, "poi_discovered", { poiId = poi.id })
@@ -126,6 +146,7 @@ function Descent.init(init)
 	Players.PlayerRemoving:Connect(function(player)
 		visitedCache[player] = nil
 		explorer:forget(player.UserId)
+		lastSent[player] = nil
 	end)
 	-- Descente mesurée par la Glisse : ce service est le seul chemin de versement vers Progression.
 	local apiNode = ServerScriptService:FindFirstChild("Glisse") and ServerScriptService.Glisse:FindFirstChild("DescentApi")

@@ -343,3 +343,11 @@ Limites : `Exploration.List` vide tant que Montagne n'a pas posé de points ; di
   - Atmosphere et Sky existants du décor sont réutilisés.
   - Neige : émetteur local `Ski_SnowCanopy` sous la caméra.
 - **Pour Montagne / Interface :** les éclairages artificiels de nuit (village, pistes) sont à poser par Montagne, en PointLight/SpotLight allumés quand `Ski_Ambience == "night"`. Aucun ciel texturé n'est fourni (Sky par défaut) : un skybox photo, avec ses assets, reste à livrer.
+
+## Événement `DescentResult` (Économie -> Interface) : notification de fin de descente libre et de découverte
+Remote `DescentResult` (Event, serveur -> client, déclarée dans `Remotes/Definitions`), émise par `Descent` via `RemoteRouter.fire`, au plus 1 envoi par seconde et par joueur et par type (`Config/Descent.NotifyMinInterval`). Toutes les valeurs viennent du serveur (versement réel d'`Economy.grant`, mesure de la Glisse) ; aucun nombre n'est décidé ou recalculé par le client, aucun texte n'est envoyé (clés de Locale et codes).
+Charge utile : `{ kind = "descent" | "poi", rewarded: boolean, coins, xp, tokens, reputation (entiers >= 0, bornés), record: boolean, cooldownSec (entier, 0 si aucun délai), reason?: "cooldown" | "too_short" | "invalid" | "daily_cap" | "error", discoveries: { { id, nameKey } }, trackId? }`.
+- Descente payée : `rewarded = true`, gains réels, `record = true` si record personnel battu (résultat `pb`).
+- Descente non payée : `rewarded = false` + `reason` : `cooldown` (délai entre deux descentes, `cooldownSec` = secondes restantes), `too_short` (durée sous le seuil de la piste), `daily_cap` (plafond journalier atteint : gains nuls), `error` (versement impossible). Une simple fin de glisse invalide sans délai n'envoie rien ; un doublon non plus.
+- Point d'intérêt découvert : `kind = "poi"`, `rewarded = true`, gains, `discoveries = { { id, nameKey } }` (nom via `nameKey`, Locale).
+Pour l'interface : toast ou popup, textes par `reason` (clés à créer : `descent.result.*`), gains formatés par le client sans recalcul ; le compte à rebours `cooldownSec` est indicatif.
