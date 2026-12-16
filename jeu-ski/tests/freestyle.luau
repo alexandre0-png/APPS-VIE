@@ -563,4 +563,21 @@ H.test("durée minimale par piste : Economy.minRunSecondsFor(temps d'or), goldSe
 	H.eq(RewardBridge.battleContext({ activeSeconds = 19 }, { mode = "ffa", matchId = "m", minRunSeconds = 20, bridge = Competitions.Bridge }), nil)
 end)
 
+H.test("durée minimale : la vraie Economy.minRunSecondsFor (config intégrée) est utilisée par le pont", function()
+	local EconomyConfig = require("../src/ReplicatedStorage/Config/Economy")
+	H.eq(type(EconomyConfig.minRunSecondsFor), "function", "fonction d'Économie intégrée")
+	local RewardBridge = require("../src/ServerScriptService/Competitions/RewardBridge")
+	local ctx = {
+		track = { id = "t", difficulty = "green", race = { parTime = { fast = 18, slow = 40 } } },
+		mode = "classic",
+		minRunSeconds = Economy.AntiFarm.minRunSeconds,
+		minRunFor = EconomyConfig.minRunSecondsFor,
+		bridge = Competitions.Bridge,
+	}
+	local need = EconomyConfig.minRunSecondsFor(18)
+	H.ok(need < Economy.AntiFarm.minRunSeconds, "piste courte : seuil abaissé (" .. need .. " s)")
+	H.ok(RewardBridge.raceContext({ status = "finished", rawTime = need + 0.5 }, ctx), "vainqueur d'une piste courte payé")
+	H.eq(RewardBridge.raceContext({ status = "finished", rawTime = need - 0.5 }, ctx), nil)
+end)
+
 H.finish("freestyle")

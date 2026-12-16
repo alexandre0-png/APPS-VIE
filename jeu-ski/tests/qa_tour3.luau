@@ -402,7 +402,15 @@ H.test("G4 FreestyleValidator.lineResidual stable quand os.clock est grand (horl
 			end
 		end
 	end
-	H.ok(worst <= GlisseConfig.freestyle.horizontalMaxResidual, string.format("résidu %.2f studs (seuil %.1f) pour une droite parfaite à t ~ %.0e s : saut honnête rejeté « ballistic » + AntiExploit.flag", worst, GlisseConfig.freestyle.horizontalMaxResidual, at))
+	H.ok(
+		worst <= GlisseConfig.freestyle.horizontalMaxResidual,
+		string.format(
+			"résidu %.2f studs (seuil %.1f) pour une droite parfaite à t ~ %.0e s : saut honnête rejeté « ballistic » + AntiExploit.flag",
+			worst,
+			GlisseConfig.freestyle.horizontalMaxResidual,
+			at
+		)
+	)
 end)
 
 ----------------------------------------------------------------------------------------------------
@@ -1013,9 +1021,12 @@ local function loadCompetitions(players, progression)
 				return now.t
 			end,
 		},
-		task = { wait = function() end, spawn = function(f, ...)
-			f(...)
-		end },
+		task = {
+			wait = function() end,
+			spawn = function(f, ...)
+				f(...)
+			end,
+		},
 		warn = function() end,
 	}
 	local RaceService = luau.load(fs.readFile(ROOT .. "/ServerScriptService/Competitions/init.luau"), { debugName = "Competitions", environment = env })()
@@ -1598,9 +1609,21 @@ H.test("D5 récompense par minute de descente (tableau ; signale les pistes aber
 		local tMin = minFor(tr)
 		local _, honest = ride(tr, { { 0, L, tr.def.avgTimeSec } })
 		local bounded = pay / math.max(cycle, tMin) * 60
-		print(string.format("    [D5] %-16s %-8s L=%5.0f avg=%3d or=%3d seuil=%2d s paye=%d %s ; %.0f pièces/min de piste, %.0f/min avec le délai",
-			tr.def.id, tr.def.difficulty, L, tr.def.avgTimeSec, tr.def.medals.gold, tMin, pay,
-			if honest then "payée au rythme moyen" else "NON payée", pay / math.max(tMin, tr.def.avgTimeSec) * 60, bounded))
+		print(
+			string.format(
+				"    [D5] %-16s %-8s L=%5.0f avg=%3d or=%3d seuil=%2d s paye=%d %s ; %.0f pièces/min de piste, %.0f/min avec le délai",
+				tr.def.id,
+				tr.def.difficulty,
+				L,
+				tr.def.avgTimeSec,
+				tr.def.medals.gold,
+				tMin,
+				pay,
+				if honest then "payée au rythme moyen" else "NON payée",
+				pay / math.max(tMin, tr.def.avgTimeSec) * 60,
+				bounded
+			)
+		)
 		H.ok(pay <= Rewards.maxPayout("descent"))
 		H.ok(bounded <= race, tr.def.id .. " : rythme borné supérieur à une course")
 	end
