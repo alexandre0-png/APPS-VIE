@@ -72,7 +72,7 @@ function Boutique.init(deps)
 			ok, err = Boutique.Products.prompt(player, key)
 		end
 		if not ok then
-			router.fire(Names.Notify, player, ErrorCodes.key(err))
+			router.fire(Names.Notify, player, "shop.err." .. ErrorCodes.code(err))
 		end
 	end)
 	router.onInvoke(Names.SeasonClaim, function(player, track, tier)

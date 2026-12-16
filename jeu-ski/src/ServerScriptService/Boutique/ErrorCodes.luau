@@ -29,6 +29,14 @@ ErrorCodes.Season = {
 	claimed = true,
 }
 
+-- Retour : code de boutique connu ("shop.err." .. code existe toujours), sinon "unavailable".
+function ErrorCodes.code(err: any): string
+	if type(err) == "string" and ErrorCodes.Shop[err] then
+		return err
+	end
+	return "unavailable"
+end
+
 -- Retour : clé de Locale. `scope` = "shop" (défaut) ou "season".
 function ErrorCodes.key(err: any, scope: string?): string
 	if type(err) == "string" then
