@@ -6,12 +6,16 @@
 -- CollectionButton, MapButton, ShopButton, CalendarButton) : le client et les tests les retrouvent par leur nom.
 -- Images Blender (UIImages) : icones des tuiles (UiKit.icon), piece du compteur et logo WILD RUSH au-dessus de la pile
 -- JOUER (HudLayout.hub().Logo, seulement s'il reste assez de vue 3D) ; sans image approuvee, dessins d'origine / rien.
+-- Retention (Jeu-2-Rodeo-IMPL-RETENTION.md) : bouton « coffre gratuit » de la barre du haut (FreeChestButton : image
+-- coffre_ferme / coffre_ouvert, minuteur, pastille rouge quand il est pret ; n'envoie qu'une intention) et bandeau d'une
+-- ligne « Animal de la semaine » colle au tracker (WeeklyBanner) ; tous deux masques hors du bateau (course, panneaux).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local HudLayout = require(WildRush:WaitForChild("HudLayout"))
 local MenuModel = require(WildRush:WaitForChild("MenuModel"))
 local Launch = require(WildRush:WaitForChild("Launch"))
 local Theme = require(WildRush:WaitForChild("Theme"))
+local Retention = require(WildRush:WaitForChild("Retention"))
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
 
 local HubMenu = {}
@@ -74,7 +78,120 @@ function HubMenu.new(gui)
 		logo.Visible = false
 	end
 	self.logo = logo
+	-- coffre gratuit : TextButton (selectionnable a la manette par la navigation native, PadNav), >= 44 px (HudLayout)
+	local chest = Instance.new("TextButton")
+	chest.Name = "FreeChestButton"
+	chest.Text = ""
+	chest.AutoButtonColor = true
+	chest.BackgroundColor3 = UiKit.UI.PanelEdge
+	chest.BackgroundTransparency = 0.25
+	chest.BorderSizePixel = 0
+	chest.Visible = false
+	chest.Parent = gui
+	UiKit.round(chest, 12)
+	UiKit.stroke(chest, 2, UiKit.rgb(Theme.UI.Coin))
+	local art = Instance.new("Frame")
+	art.Name = "ChestArt"
+	art.BackgroundTransparency = 1
+	art.Active = false
+	art.Parent = chest
+	local closed = UiKit.image(art, "ChestClosed", "coffre_ferme")
+	local opened = UiKit.image(art, "ChestOpen", "coffre_ouvert")
+	if not closed then
+		-- sans image approuvee : petit coffre dessine (corps + couvercle), aucune nouvelle texture
+		closed = UiKit.shape(
+			art,
+			"ChestClosed",
+			UiKit.rgb({ 170, 110, 50 }),
+			UDim2.fromScale(0.5, 0.6),
+			UDim2.fromScale(0.8, 0.5),
+			0,
+			4
+		)
+		UiKit.shape(closed, "Lid", UiKit.rgb(Theme.UI.Coin), UDim2.fromScale(0.5, 0.05), UDim2.new(1, 0, 0, 4), 0)
+	end
+	local timer = Instance.new("TextLabel")
+	timer.Name = "ChestTimer"
+	timer.BackgroundTransparency = 1
+	timer.Active = false
+	timer.TextScaled = false
+	timer.TextWrapped = false
+	timer.TextColor3 = UiKit.WHITE
+	timer.Text = ""
+	UiKit.styleText(timer)
+	timer.Parent = chest
+	self.chest = chest
+	self.chestParts = { art = art, closed = closed, opened = opened, timer = timer }
+	self.badges.Chest = UiKit.badge(chest, 16)
+	-- bandeau « Animal de la semaine » : une ligne, aucun clic capte
+	local week = Instance.new("TextLabel")
+	week.Name = "WeeklyBanner"
+	week.Active = false
+	week.BackgroundColor3 = UiKit.UI.PanelEdge
+	week.BackgroundTransparency = 0.3
+	week.BorderSizePixel = 0
+	week.TextColor3 = UiKit.rgb(Theme.UI.Coin)
+	week.TextScaled = false
+	week.TextWrapped = false
+	week.TextTruncate = Enum.TextTruncate.AtEnd
+	week.Text = ""
+	week.Visible = false
+	UiKit.styleText(week)
+	week.Parent = gui
+	UiKit.round(week, 8)
+	self.week = week
 	return self
+end
+
+-- Contenu du coffre selon sa place : etroit = icone en haut + minuteur dessous ; large = icone a gauche + minuteur.
+function HubMenu:_layoutChest(H)
+	local r = H.Chest
+	if not r then
+		return
+	end
+	applyRect(self.chest, r)
+	local p = self.chestParts
+	p.timer.TextSize = H.ChestTextSize or 14
+	if H.ChestWide then
+		local side = r.h - 6
+		p.art.Position = UDim2.fromOffset(4, 3)
+		p.art.Size = UDim2.fromOffset(side, side)
+		p.timer.Position = UDim2.fromOffset(side + 8, 0)
+		p.timer.Size = UDim2.new(1, -(side + 12), 1, 0)
+		p.timer.TextXAlignment = Enum.TextXAlignment.Left
+	else
+		local th = (H.ChestTextSize or 14) + 2
+		p.art.Position = UDim2.fromOffset(2, 1)
+		p.art.Size = UDim2.new(1, -4, 0, math.max(r.h - th - 2, 16))
+		p.timer.Position = UDim2.new(0, 0, 1, -th)
+		p.timer.Size = UDim2.new(1, 0, 0, th)
+		p.timer.TextXAlignment = Enum.TextXAlignment.Center
+	end
+end
+
+-- Minuteur du coffre (compte a rebours local depuis la derniere vue du serveur) et texte du bandeau de la semaine.
+function HubMenu:_refreshRetention()
+	local c = self.chestInfo
+	local ready = false
+	if c then
+		local left = c.clockBack and math.huge or math.max(0, c.readyAt - os.clock())
+		ready = c.ready or left <= 0
+		self.chestParts.timer.Text = c.clockBack and "Plus tard" or Retention.chestText(ready and 0 or left)
+	else
+		self.chestParts.timer.Text = ""
+	end
+	local p = self.chestParts
+	if p.opened then
+		p.opened.Visible = not ready
+		p.closed.Visible = ready
+	end
+	self.badges.Chest.Visible = ready
+	local H, info = self.layout, self.weekInfo
+	if H and H.Weekly and info then
+		local size = H.WeeklyTextSize or 14
+		self.week.TextSize = size
+		self.week.Text = Retention.bannerText(info.Name, math.floor((H.Weekly.w - 12) / (size * 0.55)), info.Claimed)
+	end
 end
 
 function HubMenu:Layout(H)
@@ -90,6 +207,11 @@ function HubMenu:Layout(H)
 	end
 	if H.CoinsPlus then
 		applyRect(self.plus, H.CoinsPlus)
+	end
+	self.layout = H
+	self:_layoutChest(H)
+	if H.Weekly then
+		applyRect(self.week, H.Weekly)
 	end
 	self.logoRoom = H.Logo ~= nil
 	if self.logo and H.Logo then
@@ -107,6 +229,13 @@ function HubMenu:SetVisible(on, zooEnabled)
 	end
 	self.plus.Visible = on
 	self.shown = on
+	-- coffre et bandeau : seulement au bateau (masques en course, sous un panneau, sur l'ecran de fin)
+	local H = self.layout
+	self.chest.Visible = on and H ~= nil and H.Chest ~= nil
+	self.week.Visible = on and H ~= nil and H.Weekly ~= nil and self.weekInfo ~= nil
+	if on then
+		self:_refreshRetention()
+	end
 	if self.logo then
 		self.logo.Visible = on and self.logoRoom == true
 	end
@@ -119,6 +248,18 @@ function HubMenu:Update(progress)
 		dot.Visible = flags[id] == true
 	end
 	self.extra.missionsDone = false
+	local p = type(progress) == "table" and progress or {}
+	local fc = type(p.FreeChest) == "table" and p.FreeChest or nil
+	self.chestInfo = fc
+			and {
+				ready = fc.Ready == true,
+				clockBack = fc.ClockBack == true,
+				readyAt = os.clock() + math.max(0, tonumber(fc.ReadyIn) or 0),
+			}
+		or nil
+	local wa = type(p.WeekAnimal) == "table" and p.WeekAnimal or nil
+	self.weekInfo = wa and { Name = tostring(wa.Name or wa.Species or "?"), Claimed = wa.Claimed == true } or nil
+	self:_refreshRetention()
 	return flags
 end
 

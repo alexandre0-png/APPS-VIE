@@ -6,11 +6,20 @@ local MenuModel = {}
 --   Missions : une mission quotidienne (ou hebdomadaire si le drapeau est allume) est a reclamer ;
 --   Map      : une caisse de niveau attend d'etre ouverte (Crates) ;
 --   Zoo      : la recette du zoo est a encaisser (somme des Pending des habitats >= 1) ;
---   Calendar : un jour du calendrier de retour est a reclamer (Calendar.Ready >= 1, compte par le serveur).
+--   Calendar : un jour du calendrier de retour est a reclamer (Calendar.Ready >= 1, compte par le serveur) ;
+--   Chest    : le coffre gratuit est pret (FreeChest.Ready, horloge serveur ; bouton de la barre du haut, Retention).
 -- extra = { missionsDone = true } : annonce serveur « MissionsDone » recue depuis la derniere vue.
 function MenuModel.hubBadges(progress, extra, weekly)
 	local p = type(progress) == "table" and progress or {}
-	local out = { Zoo = false, Missions = false, Collection = false, Map = false, Shop = false, Calendar = false }
+	local out = {
+		Zoo = false,
+		Missions = false,
+		Collection = false,
+		Map = false,
+		Shop = false,
+		Calendar = false,
+		Chest = false,
+	}
 	local function claimable(list)
 		for _, m in ipairs(type(list) == "table" and list or {}) do
 			if type(m) == "table" and m.status == "claimable" then
@@ -36,6 +45,7 @@ function MenuModel.hubBadges(progress, extra, weekly)
 	end
 	out.Zoo = cash >= 1
 	out.Calendar = type(p.Calendar) == "table" and (tonumber(p.Calendar.Ready) or 0) >= 1
+	out.Chest = type(p.FreeChest) == "table" and p.FreeChest.Ready == true
 	return out
 end
 

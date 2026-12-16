@@ -321,8 +321,10 @@ do
 			check(tag .. " : texte du tracker >= 16 px", H.TrackerTextSize >= 16)
 			-- cartes du guide : jamais sur le bouton explique, boutons >= 44 px
 			for _, card in ipairs(HubGuide.CARDS) do
+				-- Retention : la carte « Coffre gratuit » vise le bouton coffre de la barre du haut (H.Chest)
 				local target = card.Target == "Play" and H.Play
 					or card.Target == "Coins" and H.CoinsPlus
+					or card.Target == "Chest" and H.Chest
 					or H.Buttons[card.Target]
 				check(tag .. " " .. card.Id .. " : cible connue", target ~= nil)
 				local L = HubGuide.cardRect(w, h, 58, target)
@@ -358,22 +360,28 @@ do
 			check(tag .. " : tracker de course sans chevauchement (" .. tostring(bad) .. ")", bad == nil)
 		end
 	end
-	-- Calendrier de retour (Jeu-2-Rodeo-IMPL-CALENDRIER.md) : une 8e carte « Calendrier » (avant Pieces). Le nombre attendu
-	-- passe de 7 a 8 ; aucune autre exigence n'est relachee (chaque carte reste courte, la derniere dit « Compris ! »).
+	-- Calendrier de retour (Jeu-2-Rodeo-IMPL-CALENDRIER.md) : une 8e carte « Calendrier » (avant Pieces). Retention
+	-- (Jeu-2-Rodeo-IMPL-RETENTION.md) : une 9e carte « Coffre gratuit » (apres Calendrier, avant Pieces). Le nombre attendu
+	-- passe de 8 a 9 ; aucune autre exigence n'est relachee (chaque carte reste courte, la derniere dit « Compris ! »).
 	check(
-		"accueil : 8 cartes (Jouer, Zoo, Carte, Missions, Boutique, Album, Calendrier, Pieces)",
-		#HubGuide.CARDS == 8 and HubGuide.CARDS[7].Id == "Calendar" and HubGuide.CARDS[7].Target == "Calendar"
+		"accueil : 9 cartes (Jouer, Zoo, Carte, Missions, Boutique, Album, Calendrier, Coffre, Pieces)",
+		#HubGuide.CARDS == 9
+			and HubGuide.CARDS[7].Id == "Calendar"
+			and HubGuide.CARDS[7].Target == "Calendar"
+			and HubGuide.CARDS[8].Id == "Chest"
+			and HubGuide.CARDS[8].Target == "Chest"
+			and HubGuide.CARDS[9].Id == "Coins"
 	)
 	for _, c in ipairs(HubGuide.CARDS) do
 		check("carte " .. c.Id .. " : texte court", #c.Text <= HubGuide.MAX_TEXT)
 	end
 	local st = { Index = 1, Done = false }
-	for _ = 1, 7 do
+	for _ = 1, 8 do
 		st = HubGuide.step(st, "next")
 	end
 	check(
-		"accueil : 8e carte = « Compris ! »",
-		st.Index == 8 and not st.Done and HubGuide.nextLabel(8) == "Compris !"
+		"accueil : 9e carte = « Compris ! »",
+		st.Index == 9 and not st.Done and HubGuide.nextLabel(9) == "Compris !" and HubGuide.nextLabel(8) == "Suivant"
 	)
 	check("accueil : fin apres la derniere", HubGuide.step(st, "next").Done)
 	check("accueil : Passer termine tout de suite", HubGuide.step({ Index = 2 }, "skip").Done)

@@ -30,6 +30,7 @@ local Access = require(WildRush:WaitForChild("Access"))
 local RunMissions = require(WildRush:WaitForChild("RunMissions"))
 local Skins = require(WildRush:WaitForChild("Skins"))
 local SeasonPass = require(WildRush:WaitForChild("SeasonPass"))
+local Retention = require(WildRush:WaitForChild("Retention")) -- animal de la semaine, coffre gratuit (retention)
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local ZooService = require(script.Parent:WaitForChild("ZooService"))
@@ -121,6 +122,7 @@ function Progress.attach(player)
 		local played = (data.Explorations or 0) > 0 or (data.Captures or 0) > 0 or (data.CoinsEarned or 0) > 0
 		data.FirstSeen = played and math.max(1, t - 365 * 86400) or t
 	end
+	Retention.clampFuture(data, t) -- coffre gratuit : un FreeChestAt absurde (futur lointain) est ramene a maintenant
 	states[player] = {
 		Zoo = zoo,
 		Board = MissionBoard.fromSaved(data.Missions, t, tierOf(data)),
@@ -248,6 +250,8 @@ function Progress.view(player)
 	local owned, total = Variants.ownedCount(data.Variants, "Buffalo")
 	local nextBossId, nextBossStatus = Progress.nextBoss(data)
 	local upgrades = Hub.upgradeCount(zoo)
+	local okRet, retention = pcall(Retention.view, data, Progress.exploreLevels(data), t, rankOf(data))
+	retention = okRet and retention or {}
 	return {
 		Level = Progress.levelInfo(player),
 		Map = Progress.levelPath(player),
@@ -294,6 +298,8 @@ function Progress.view(player)
 		Crates = LevelCrates.view(data), -- caisses de niveau a ouvrir (lot 6)
 		Calendar = ZooService.calendarBadge(player), -- calendrier de retour : { Ready, Streak } (pastille du bateau)
 		LevelHistory = LevelRewards.history(data), -- niveaux valides et recompenses (liste persistante)
+		WeekAnimal = retention.WeekAnimal, -- animal de la semaine : { Species, Name, EndsIn, Bonus, Claimed } (Retention)
+		FreeChest = retention.FreeChest, -- coffre gratuit : { Ready, ReadyIn, Amount, ClockBack } (horloge serveur)
 	}
 end
 
@@ -367,10 +373,89 @@ function Progress.onCapture(player, name, animal, variant, knownVariant)
 			variants = #(data.Variants or {}),
 		})
 	end
+	Progress.weeklyCapture(player, name)
 	-- v95 (R9) : l'explication de la premiere variante est la carte du bateau (HubGuideUI, drapeau Tutorial.Flags
 	-- « VariantIntro », remote Guide « Seen »). Audit v97 : l'ancien doublon serveur (message en course + ecriture dans
 	-- l'ancien champ GuideDone) est retire : une seule explication, aucune ecriture de profil hors Tutorial.Flags.
 	Progress.push(player)
+end
+
+-- RETENTION (Jeu-2-Rodeo-IMPL-RETENTION.md) ------------------------------------------------------------------------
+
+-- Poids d'especes d'une course : ceux du zoo (ZooService.spawnWeights, nil possible) + animal de la semaine (x2,5, borne a 3).
+-- L'animal vient du progres du joueur (Progress.exploreLevels) : jamais une espece non debloquee.
+function Progress.weekWeights(data, weights)
+	if type(data) ~= "table" then
+		return weights
+	end
+	local ok, species = pcall(Retention.weeklySpecies, Progress.exploreLevels(data), clock())
+	return Retention.applyWeekly(weights, ok and species or nil)
+end
+
+-- Capture : premier animal de la semaine capture dans la semaine = petit bonus fixe (une fois par semaine UTC). Verrou de
+-- session non confirme : rien n'est paye ni marque (le bonus reste disponible a la prochaine capture de l'espece).
+function Progress.weeklyCapture(player, name)
+	local data = DataService.data(player)
+	if not data or type(name) ~= "string" or not DataService.canCredit(player) then
+		return nil
+	end
+	local now = clock()
+	local receipt = Retention.claimWeekly(data, name, Progress.exploreLevels(data), now, rankOf(data))
+	if not receipt then
+		return nil
+	end
+	local ok = pcall(function()
+		data.Coins = math.min(data.Coins, Profile.MAX_COINS)
+		DataService.markDirty(player)
+	end)
+	if not ok then
+		Retention.undo(data, receipt) -- echec apres l'ecriture du suivi : la reclamation est annulee exactement
+		return nil
+	end
+	task.spawn(DataService.save, player)
+	local sp = Dex.speciesById(name)
+	notify(player, "Message", Retention.weeklyMessage(sp and sp.Name or name, receipt.Gained))
+	return receipt
+end
+
+-- Coffre gratuit : le client n'envoie que l'intention (remote ZooAction { action = "freeChest" }). Cadence propre
+-- (Retention.CLAIM_INTERVAL), verrou de session (canCredit), horloge serveur, anti-recul (clock_back), pas de cumul.
+-- FreeChestAt est ecrit AVANT le credit (meme document que les pieces : une sauvegarde les ecrit ensemble) ; un echec
+-- apres l'ecriture annule exactement la reclamation (Retention.undo). Retour : { ok, reason?, gained? }.
+local lastChest = setmetatable({}, { __mode = "k" })
+function Progress.claimChest(player)
+	local data = DataService.data(player)
+	if not data or not states[player] then
+		return { ok = false, reason = "profil_absent" }
+	end
+	local c = os.clock()
+	if c - (lastChest[player] or -math.huge) < Retention.CLAIM_INTERVAL then
+		return { ok = false, reason = "busy" }
+	end
+	lastChest[player] = c
+	if creditsPaused(player) then
+		Progress.push(player)
+		return { ok = false, reason = "credits_paused" }
+	end
+	local receipt, reason = Retention.claimChest(data, clock(), rankOf(data))
+	if not receipt then
+		notify(player, "Message", Retention.REASON_TEXT[reason] or "Coffre indisponible.")
+		Progress.push(player)
+		return { ok = false, reason = reason }
+	end
+	local ok = pcall(function()
+		data.Coins = math.min(data.Coins, Profile.MAX_COINS)
+		DataService.markDirty(player)
+	end)
+	if not ok then
+		Retention.undo(data, receipt)
+		Progress.push(player)
+		return { ok = false, reason = "server_error" }
+	end
+	task.spawn(DataService.save, player)
+	notify(player, "Message", Retention.chestMessage(receipt.Gained))
+	Progress.push(player)
+	return { ok = true, gained = receipt.Gained }
 end
 
 -- Tirage des variantes d'une course (Track:SetContext) : gate "intro" tant que le joueur debute (aucune ile terminee et

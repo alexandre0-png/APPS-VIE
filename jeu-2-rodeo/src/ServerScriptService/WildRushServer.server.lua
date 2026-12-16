@@ -167,6 +167,11 @@ ZooActionRemote.OnServerEvent:Connect(function(player, request)
 	if type(request) ~= "table" then
 		return
 	end
+	if request.action == "freeChest" then
+		-- coffre gratuit (Retention, profil) : seule l'intention compte ; montant, horloge et cadence viennent du serveur
+		Progress.claimChest(player)
+		return
+	end
 	local result = ZooService.handle(player, request)
 	-- Effets de bord communs a toutes les actions du zoo (B2) : solde a jour cote client, mission « Ameliorer un habitat »,
 	-- bateau reconstruit (niveaux et enclos visibles). Rien ne vient du client : seul le resultat du serveur compte.
@@ -2629,7 +2634,9 @@ local function startRun(player, mode)
 	if run.Tutorial then
 		run.Track:Reset(os.time() + player.UserId + run.Runs * 977, nil, run.Cfg, TutorialCourse.newGenerator(run.Cfg))
 	else
-		run.Track:Reset(os.time() + player.UserId + run.Runs * 977, ZooService.spawnWeights(player, run.Perks), run.Cfg)
+		-- poids du zoo + animal de la semaine (Retention : espece deja debloquee, x2,5 borne a 3 comme les avantages)
+		local weights = Progress.weekWeights(data, ZooService.spawnWeights(player, run.Perks))
+		run.Track:Reset(os.time() + player.UserId + run.Runs * 977, weights, run.Cfg)
 	end
 	run.X, run.Z, run.Vel, run.Dir = 0, 0, 0, 0
 	run.Distance, run.CoinsRun, run.Captures, run.DistReported = 0, 0, 0, 0

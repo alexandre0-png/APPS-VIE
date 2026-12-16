@@ -245,6 +245,10 @@ function SaveMerge.merge(Profile, mine, stored)
 		snapshot.FirstSeen = firstStored
 	end
 	snapshot.OneTimePacks = union(Profile, snapshot.OneTimePacks or {}, current.OneTimePacks or {}, 8)
+	-- Retention (champs plats) : coffre gratuit = reclamation la plus RECENTE (maximum : jamais de coffre ressuscite par une
+	-- ecriture tardive) ; animal de la semaine = semaine payee la plus recente (maximum : jamais deux bonus la meme semaine).
+	snapshot.FreeChestAt = math.max(snapshot.FreeChestAt or 0, current.FreeChestAt or 0)
+	snapshot.WeeklyPickClaimed = math.max(snapshot.WeeklyPickClaimed or 0, current.WeeklyPickClaimed or 0)
 	-- Missions (lot 7) : succes reclames = union, progression = maximum ; quotidiennes / hebdomadaires : la cle de jour ou de
 	-- semaine la plus recente l'emporte, a cle egale reclamations en union (jamais deux versements).
 	local msMine, msStored = snapshot.Missions, current.Missions
