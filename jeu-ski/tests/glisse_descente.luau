@@ -163,6 +163,20 @@ do
 		end
 	end
 	check("seuil par piste : une descente au temps d'or reste payable sur toutes les pistes", okAll, worst)
+	-- règle Économie : max(8, min(20, floor(0,6 × or)))
+	check("règle Économie : or 11 s -> 8 s", Descent.minRunSeconds(Config, { medals = { gold = 11 } }) == 8)
+	check("règle Économie : or 18 s -> 10 s", Descent.minRunSeconds(Config, { medals = { gold = 18 } }) == 10)
+	check("règle Économie : or 31 s -> 18 s", Descent.minRunSeconds(Config, { medals = { gold = 31 } }) == 18)
+	check("règle Économie : race.parTime.fast prioritaire", Descent.minRunSeconds(Config, { race = { parTime = { fast = 20 } }, medals = { gold = 31 } }) == 12)
+	check("règle fournie par Économie utilisée", Descent.minRunSeconds(Config, { medals = { gold = 31 } }, 1, function()
+		return 5
+	end) == 5)
+	local EconomyCfg2 = require("../src/ReplicatedStorage/Config/Economy")
+	if type(EconomyCfg2.minRunSecondsFor) == "function" then
+		for _, g in { 11, 18, 21, 26, 31, 60 } do
+			check("même résultat qu'Economy.minRunSecondsFor (" .. g .. " s)", Descent.minRunSeconds(Config, { medals = { gold = g } }) == math.min(20, EconomyCfg2.minRunSecondsFor(g)))
+		end
+	end
 	check("seuil plafonné à minRunSeconds", Descent.minRunSeconds(Config, { medals = { gold = 300 } }, 1) == Config.descent.minRunSeconds)
 	check("seuil sans médailles = minRunSeconds", Descent.minRunSeconds(Config, {}, 1) == Config.descent.minRunSeconds)
 	local svc = fs.readFile("src/ServerScriptService/Glisse/DescentService.server.luau")

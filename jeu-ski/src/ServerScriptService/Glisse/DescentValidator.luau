@@ -98,15 +98,33 @@ function Descent.push(run: any, s: any): string?
 	return nil
 end
 
--- Durée minimale d'une descente récompensable, PAR PISTE : les pistes courtes (temps d'or ≤ 20 s) restent payables.
--- = min(descent.minRunSeconds, medals.gold × minRunGoldFraction × part parcourue) ; sans médailles : minRunSeconds.
-function Descent.minRunSeconds(cfg: any, track: any, fraction: number): number
-	local dc = cfg.descent
+-- Temps d'or d'une piste : race.parTime.fast, sinon medals.gold, sinon nil.
+function Descent.goldSeconds(track: any): number?
+	local race = track.race
+	local fast = race and race.parTime and race.parTime.fast
+	if finite(fast) and fast > 0 then
+		return fast
+	end
 	local gold = track.medals and track.medals.gold
-	if not finite(gold) or gold <= 0 then
+	if finite(gold) and gold > 0 then
+		return gold
+	end
+	return nil
+end
+
+-- Durée minimale d'une descente récompensable, PAR PISTE (arbitrage Économie 2026-12-16) :
+-- Economy.minRunSecondsFor(or) = max(8, min(20, floor(0,6 × or))) ; descent.minRunSeconds est le plafond.
+-- economyRule : Config/Economy.minRunSecondsFor si disponible (même formule en repli, Payout revalide de son côté).
+function Descent.minRunSeconds(cfg: any, track: any, _fraction: number?, economyRule: ((number) -> number)?): number
+	local dc = cfg.descent
+	local gold = Descent.goldSeconds(track)
+	if gold == nil then
 		return dc.minRunSeconds
 	end
-	return math.min(dc.minRunSeconds, gold * dc.minRunGoldFraction * clamp(fraction, 0, 1))
+	local rule = economyRule or function(g: number): number
+		return math.max(dc.minRunFloor, math.min(dc.minRunSeconds, math.floor(dc.minRunGoldFraction * g)))
+	end
+	return math.min(dc.minRunSeconds, rule(gold))
 end
 
 -- Résumé et requête Progression.reportActivity (nil si non récompensable).
@@ -129,7 +147,8 @@ function Descent.finish(run: any, reason: string?, ctx: any): (any, any?)
 		suspicious = run.suspicious,
 		valid = avgSpeed <= run.cfg.world.maxSpeed and run.suspicious == 0,
 	}
-	summary.minRunSeconds = Descent.minRunSeconds(run.cfg, run.track, fraction)
+	summary.minRunSeconds = Descent.minRunSeconds(run.cfg, run.track, fraction, ctx.economyRule)
+	summary.goldSeconds = Descent.goldSeconds(run.track)
 	if not summary.valid or fraction < dc.minFraction or duration < summary.minRunSeconds then
 		return summary, nil
 	end
