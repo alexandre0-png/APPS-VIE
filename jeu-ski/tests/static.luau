@@ -172,4 +172,26 @@ H.test("le client ne référence pas les services serveur", function()
 	end
 end)
 
+H.test("champs de Config/Limits référencés existent (ex. Limits.Movement.GlideAttribute)", function()
+	local Limits = require("../src/ReplicatedStorage/Config/Limits")
+	local missing = {}
+	for _, file in files do
+		local code = string.gsub(file.source, "%-%-[^\n]*", "")
+		for path in string.gmatch(code, "%f[%w_]Limits%.([%w_%.]+)") do
+			local node = Limits
+			for part in string.gmatch(path, "[%w_]+") do
+				if type(node) == "table" then
+					node = node[part]
+				else
+					node = nil
+				end
+			end
+			if node == nil then
+				table.insert(missing, file.path .. " : Limits." .. path)
+			end
+		end
+	end
+	H.ok(#missing == 0, "champs absents :\n" .. table.concat(missing, "\n"))
+end)
+
 H.finish("static")

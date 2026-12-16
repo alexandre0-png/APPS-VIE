@@ -108,6 +108,9 @@ function Missions.claim(player: Player, missionId: any): (boolean, string?)
 		end)
 	end
 	deps.progression.afterExternalGrant(player, before)
+	if def and (def.kind == "daily" or def.kind == "weekly") then
+		deps.progression.seasonPoints(player, "mission_" .. def.kind)
+	end
 	push(player)
 	return true, nil
 end
