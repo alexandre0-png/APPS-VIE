@@ -1111,7 +1111,7 @@ check(
 
 -- une amelioration sans assez de pieces est refusee ; le solde ne change pas
 local coinsBefore = lastProgress(alice).Coins
-fire(Remotes.ZooUpgrade, alice, "Buffalo")
+fire(Remotes.ZooAction, alice, { action = "upgrade", species = "Buffalo" })
 advance(0.5)
 local afterFail = lastProgress(alice)
 local BUFFALO_L2 = 80 -- Habitats.upgradeCost("Buffalo", 2) : classe Common x ile 1 x niveau 2
@@ -1149,7 +1149,7 @@ coinsBefore = afterFail.Coins
 -- arguments hostiles sur les nouveaux remotes
 for _, bad in ipairs({ "x", 0 / 0, math.huge, {}, true, "Dragon", "../Coins" }) do
 	advance(0.3)
-	fire(Remotes.ZooUpgrade, alice, bad)
+	fire(Remotes.ZooAction, alice, { action = "upgrade", species = bad })
 	fire(Remotes.MissionClaim, alice, bad)
 end
 advance(1)
@@ -1172,7 +1172,7 @@ for _, h in pairs(lastProgress(alice).Zoo) do
 	pending += h.Pending
 end
 advance(0.5)
-fire(Remotes.ZooCollect, alice, 999999)
+fire(Remotes.ZooAction, alice, { action = "collect", gained = 999999 })
 advance(0.5)
 local gained = lastProgress(alice).Coins - coinsBefore
 check(
@@ -4909,13 +4909,13 @@ do
 		r ~= nil and r.Ok == true and r.Cost == 320 and coinsOf(zed) == coins0 - 320
 	)
 	check("zoo : habitat Lion niveau 2 dans la vue", zview(zed).Habitats.Lion.Niveau == 2)
-	-- ancien remote ZooUpgrade redirige vers le zoo evolutif
+	-- second habitat (ancien remote ZooUpgrade supprime en v107 : le zoo n'a plus qu'une entree, ZooAction)
 	advance(0.3)
 	local coins1 = coinsOf(zed)
-	fire(Remotes.ZooUpgrade, zed, "Buffalo")
+	fire(Remotes.ZooAction, zed, { action = "upgrade", species = "Buffalo" })
 	advance(0.4)
 	check(
-		"zoo : ZooUpgrade (ancienne interface) passe par le zoo evolutif",
+		"zoo : ZooAction upgrade Buffalo (prix serveur 80)",
 		zview(zed).Habitats.Buffalo.Niveau == 2 and coinsOf(zed) == coins1 - 80
 	)
 

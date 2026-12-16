@@ -137,8 +137,6 @@ local JumpRemote = createRemote("Jump")
 local TameRemote = createRemote("Tame")
 local RunRemote = createRemote("Run")
 local UpdateRemote = createRemote("Update")
-local ZooUpgradeRemote = createRemote("ZooUpgrade")
-local ZooCollectRemote = createRemote("ZooCollect")
 local MissionClaimRemote = createRemote("MissionClaim")
 local ProgressRequestRemote = createRemote("ProgressRequest")
 local HubEnterRemote = createRemote("HubEnter")
@@ -198,14 +196,6 @@ ZooActionRemote.OnServerEvent:Connect(function(player, request)
 	end
 end)
 
-ZooUpgradeRemote.OnServerEvent:Connect(function(player, species)
-	if type(species) == "string" then
-		Progress.upgrade(player, species)
-	end
-end)
-ZooCollectRemote.OnServerEvent:Connect(function(player)
-	Progress.collect(player)
-end)
 MissionClaimRemote.OnServerEvent:Connect(function(player, id)
 	if type(id) == "string" then
 		Progress.claim(player, id)
