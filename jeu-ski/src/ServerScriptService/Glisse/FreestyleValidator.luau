@@ -76,12 +76,19 @@ function Validator.lineResidual(ts: { number }, vs: { number }): number
 	if n < 3 then
 		return 0
 	end
+	-- temps centré (comme fitParabola) : sinon un os.clock() serveur élevé ruine la précision (QA G4)
+	local t0 = 0
+	for i = 1, n do
+		t0 += ts[i]
+	end
+	t0 /= n
 	local st, sv, stt, stv = 0, 0, 0, 0
 	for i = 1, n do
-		st += ts[i]
+		local t = ts[i] - t0
+		st += t
 		sv += vs[i]
-		stt += ts[i] * ts[i]
-		stv += ts[i] * vs[i]
+		stt += t * t
+		stv += t * vs[i]
 	end
 	local d = n * stt - st * st
 	if math.abs(d) < 1e-12 then
@@ -91,7 +98,7 @@ function Validator.lineResidual(ts: { number }, vs: { number }): number
 	local a = (sv - b * st) / n
 	local m = 0
 	for i = 1, n do
-		m = math.max(m, math.abs(vs[i] - (a + b * ts[i])))
+		m = math.max(m, math.abs(vs[i] - (a + b * (ts[i] - t0))))
 	end
 	return m
 end

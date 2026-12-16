@@ -40,6 +40,7 @@ function Descent.newRun(cfg: any, TrackKit: any, track: any, prep: any, now: num
 		offSince = nil :: number?,
 		ended = nil :: string?,
 		lastValidT = now,
+		movingTime = 0, -- durée comptée : seulement les intervalles où le skieur progresse (QA D3)
 		runId = runId,
 		suspicious = 0,
 	}
@@ -75,6 +76,10 @@ function Descent.push(run: any, s: any): string?
 	end
 	if inside then
 		run.offSince = nil
+		local dt = s.t - run.lastValidT
+		if pr.s - run.lastS >= dc.minProgressSpeed * dt then
+			run.movingTime += dt
+		end
 		run.lastS = pr.s
 		if pr.s > run.maxS then
 			run.maxS = pr.s
@@ -134,7 +139,7 @@ function Descent.finish(run: any, reason: string?, ctx: any): (any, any?)
 	local dc = run.cfg.descent
 	local length = math.max(1, run.prep.length)
 	local distance = math.max(0, run.maxS - run.startS)
-	local duration = math.max(0, run.lastValidT - run.startedAt)
+	local duration = math.max(0, run.movingTime) -- arrêts immobiles exclus de la durée payée
 	local avgSpeed = if duration > 0 then distance / duration else 0
 	local fraction = clamp(distance / length, 0, 1)
 	local completed = (reason or run.ended) == "finished" and run.startS <= dc.startWindow
