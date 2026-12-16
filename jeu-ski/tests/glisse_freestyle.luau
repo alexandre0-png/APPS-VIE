@@ -310,6 +310,17 @@ do
 	check("caméra en l'air : suit la trajectoire, pas la rotation", math.abs(Physics.wrapAngle(out.yaw)) < 0.05, out.yaw)
 end
 
+-- 9. API serveur pour Compétitions (vérification statique du branchement)
+do
+	local fs = require("@lune/fs")
+	local svc = fs.readFile("src/ServerScriptService/Glisse/FreestyleService.server.luau")
+	check("API : sessionFinished émis", svc:find("Api%.sessionFinished:fire%(player, summary, plan%)") ~= nil)
+	check("API : trickLanded émis", svc:find("Api%.trickLanded:fire%(player, e%.trick%)") ~= nil)
+	local ci, pi = svc:find("local contest = Api%.contestHandler%(player%)"), svc:find("elseif plan and Progression")
+	check("API : concours prioritaire sur le versement libre (pas de double récompense)", ci ~= nil and pi ~= nil and ci < pi)
+	check("API : handler retiré au départ", svc:find("Api%.clear%(player%)") ~= nil)
+end
+
 print(string.format("glisse_freestyle : %d réussis, %d échecs", passed, failed))
 if failed > 0 then
 	error("tests en échec")

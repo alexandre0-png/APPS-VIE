@@ -21,6 +21,7 @@ local Names = require(ReplicatedStorage.Remotes.Definitions).Names
 local Validator = require(script.Parent.FreestyleValidator)
 local Policy = require(script.Parent.GlissePolicy)
 local Equipment = require(script.Parent.GlisseEquipment)
+local Api = require(script.Parent.FreestyleApi)
 
 local function optional(name: string): any
 	local inst = ServerScriptService:FindFirstChild(name)
@@ -70,8 +71,16 @@ local function finishRun(player: Player, now: number)
 		return
 	end
 	local summary, plan = Validator.finishRun(r.run, now, player.UserId)
+	summary.zone = r.zoneName
 	local rewarded = false
-	if plan and Progression and type(Progression.reportPlan) == "function" then
+	local contest = Api.contestHandler(player)
+	if contest then
+		-- concours : la compétition classe et récompense elle-même (aucun versement ici)
+		local ok, err = pcall(contest, summary, plan)
+		if not ok then
+			warn("[Freestyle] handler de concours : " .. tostring(err))
+		end
+	elseif plan and Progression and type(Progression.reportPlan) == "function" then
 		local ok, res = pcall(Progression.reportPlan, player, plan, {
 			content = "snowpark:" .. r.zoneName,
 			durationSec = math.floor(summary.durationSec),
@@ -83,6 +92,7 @@ local function finishRun(player: Player, now: number)
 			warn("[Freestyle] reportPlan : " .. tostring(res))
 		end
 	end
+	Api.sessionFinished:fire(player, summary, plan)
 	if RemoteRouter then
 		RemoteRouter.fire(Names.FreestyleResult, player, {
 			score = summary.score,
@@ -116,6 +126,9 @@ local function sample(player: Player, r: any, now: number)
 		crashed = character:GetAttribute("GlisseState") == 2,
 	})
 	for _, e in events do
+		if e.trick then
+			Api.trickLanded:fire(player, e.trick)
+		end
 		if e.trick and Missions and type(Missions.report) == "function" then
 			pcall(Missions.report, player, "trick_landed", { discipline = discipline })
 		elseif e.type == "rejected" and SUSPICIOUS[e.reason] and AntiExploit then
@@ -179,7 +192,26 @@ if RemoteRouter then
 	end)
 end
 
+Api._end = function(player: Player)
+	if runs[player] then
+		finishRun(player, os.clock())
+	end
+end
+Api._live = function(player: Player): any
+	local r = runs[player]
+	if not r then
+		return nil
+	end
+	return {
+		score = r.run.session.score,
+		combo = Tricks.comboValue(r.run.session),
+		tricksLanded = r.run.session.tricksLanded,
+		startedAt = r.run.startedAt,
+	}
+end
+
 Players.PlayerRemoving:Connect(function(player: Player)
 	-- départ : session abandonnée sans récompense (la sauvegarde du joueur est en cours de libération)
 	runs[player] = nil
+	Api.clear(player)
 end)
