@@ -289,9 +289,7 @@ function TrackKit.heightAt(prep: Prepared, x: number, z: number): (number, strin
 		local over = d - b.playableHalfWidth
 		h += b.ridgeHeight * smooth(over / b.ridgeRamp) + math.min(over, 120) * 0.25
 		h += (TrackKit.noise(x, z, track.seed, 9) - 0.5) * 3 * smooth(over / b.ridgeRamp)
-		if over > 3 then
-			mat = "Rock"
-		end
+		-- matériau : neige ; la roche vient de la pente (TerrainPlan.shade)
 	else
 		for _, f in ipairs(track.features) do
 			h += featureOffset(f, pr.s, math.abs(pr.lateral))
@@ -299,6 +297,9 @@ function TrackKit.heightAt(prep: Prepared, x: number, z: number): (number, strin
 		local zone = TrackKit.zoneAt(track, pr.s, pr.lateral)
 		if zone then
 			h += (TrackKit.noise(x, z, track.seed + 7, 5) - 0.5) * zone.roughness
+		elseif d <= b.pisteHalfWidth then
+			-- piste damée : bandes de 12 studs alternées le long de l'axe (« corduroy » de la dameuse)
+			mat = if (math.floor((pr.lateral + 6) / 12) % 2) == 0 then "GroomA" else "GroomB"
 		end
 	end
 	return h, mat
