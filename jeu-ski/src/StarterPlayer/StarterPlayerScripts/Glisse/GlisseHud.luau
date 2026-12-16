@@ -310,9 +310,11 @@ function GlisseHud:_applyOfficial(official: boolean)
 	end
 	local panel = gui:FindFirstChild("Reglages")
 	if panel and panel:IsA("GuiObject") then
-		panel.Position = if official then UDim2.new(1, -12, 0, 140) else UDim2.new(1, -12, 0, 12)
+		local inset = Players.LocalPlayer:GetAttribute("Ski_TopRightInset")
+		panel.Position = if official then UDim2.new(1, -12, 0, if type(inset) == "number" then inset else 140) else UDim2.new(1, -12, 0, 12)
 	end
-	self.toast.Position = if official then UDim2.new(0.5, 0, 0, 160) else UDim2.new(0.5, 0, 0, 90)
+	local below = Players.LocalPlayer:GetAttribute("Ski_TopRightInset")
+	self.toast.Position = if official then UDim2.new(0.5, 0, 0, if type(below) == "number" then below + 20 else 160) else UDim2.new(0.5, 0, 0, 90)
 end
 
 function GlisseHud:update(dt: number, s: any?, chronoText: string, bestText: string, settings: any)

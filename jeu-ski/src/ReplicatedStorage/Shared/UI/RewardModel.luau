@@ -18,7 +18,7 @@ function RewardModel.gains(delta: any, reason: any): { [string]: number }
 	end
 	for _, currency in RewardModel.Currencies do
 		local n = delta[currency]
-		if isFinite(n) and n > 0 then
+		if isFinite(n) and n >= 1 then -- un gain fractionnaire (< 1) ne s'affiche pas (« +0 »)
 			out[currency] = math.floor(math.min(n, RewardModel.MaxShown))
 		end
 	end

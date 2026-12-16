@@ -139,6 +139,7 @@ function W.button(ctx, parent: Instance, props: { [string]: any })
 		-- Pas de survol au tactile : MouseEnter se déclenche au toucher sans MouseLeave et laisserait le bouton éclairci.
 		if ctx.profile.platform ~= "touch" then
 			btn.MouseEnter:Connect(function()
+				ctx.sound("ui_hover")
 				local rest = btn:GetAttribute("Rest") or bg
 				tweenTo(rest:Lerp(c.Text, 0.12))
 			end)
@@ -165,7 +166,10 @@ function W.button(ctx, parent: Instance, props: { [string]: any })
 			pressTo(1)
 		end)
 		if props.onClick then
-			btn.Activated:Connect(props.onClick)
+			btn.Activated:Connect(function(...)
+				ctx.sound("ui_click")
+				props.onClick(...)
+			end)
 		end
 		-- (kind conservé pour d'éventuels états futurs)
 		btn:SetAttribute("Kind", kind)

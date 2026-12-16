@@ -175,10 +175,14 @@ function MenuView.build(ctx, menu, env)
 		end
 	end
 
+	local fading = false
 	local function refresh()
 		-- Les commandes de glisse (Controls) se taisent tant que le menu est ouvert.
 		Players.LocalPlayer:SetAttribute("Ski_MenuOpen", menu.isOpen)
 		-- Fondu d'ouverture / fermeture (instantané si « réduire les effets »).
+		if menu.isOpen ~= overlay.Visible then
+			ctx.sound(if menu.isOpen then "ui_open" else "ui_close")
+		end
 		if menu.isOpen then
 			overlay.Visible = true
 			if ctx.reduceMotion() then
@@ -189,11 +193,15 @@ function MenuView.build(ctx, menu, env)
 		elseif overlay.Visible then
 			if ctx.reduceMotion() then
 				overlay.Visible = false
+				clearContent()
 			else
+				fading = true
 				local tween = TweenService:Create(overlay, TweenInfo.new(UI.Anim.Fast), { GroupTransparency = 1 })
 				tween.Completed:Connect(function()
+					fading = false
 					if not menu.isOpen then
 						overlay.Visible = false
+						clearContent() -- le contenu reste affiché pendant le fondu, vidé ensuite
 					end
 				end)
 				tween:Play()
@@ -204,7 +212,9 @@ function MenuView.build(ctx, menu, env)
 			if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(overlay) then
 				GuiService.SelectedObject = nil
 			end
-			clearContent()
+			if not fading then
+				clearContent()
+			end
 			renderedId = nil
 			return
 		end
@@ -241,6 +251,7 @@ function MenuView.build(ctx, menu, env)
 	end
 
 	function view.destroy()
+		Players.LocalPlayer:SetAttribute("Ski_MenuOpen", false)
 		menu.onChange = nil
 		walletConn.disconnect()
 		clearContent()

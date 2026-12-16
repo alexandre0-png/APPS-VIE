@@ -22,6 +22,8 @@ local BattleModel = require("../src/ReplicatedStorage/Shared/UI/BattleModel")
 local EventsModel = require("../src/ReplicatedStorage/Shared/UI/EventsModel")
 local FreestyleModel = require("../src/ReplicatedStorage/Shared/UI/FreestyleModel")
 local RewardModel = require("../src/ReplicatedStorage/Shared/UI/RewardModel")
+local SoundModel = require("../src/ReplicatedStorage/Shared/UI/SoundModel")
+local SoundsConfig = require("../src/ReplicatedStorage/Config/Sounds")
 local Platform = require("../src/ReplicatedStorage/Shared/UI/Platform")
 
 ----------------------------------------------------------------------------------------------------
@@ -795,6 +797,24 @@ H.test("gains : seuls les gains positifs du serveur sont affichés (dépenses, r
 	H.eq(RewardModel.progression({ level = 8, levelsGained = {}, ranksReached = {} }).level, nil)
 	H.eq(RewardModel.progression({ ranksReached = { { id = "expert" } } }).rankId, "expert")
 	H.eq(RewardModel.progression(nil).level, nil)
+end)
+
+H.test("sons d'interface : ids uniquement via Config/Sounds, id 0 / absent ignoré, survols coupés par « réduire les effets »", function()
+	for name in SoundModel.Names do
+		local entry = SoundsConfig[name]
+		H.ok(entry ~= nil, "son absent de Config/Sounds : " .. name)
+		local info = SoundModel.resolve(SoundsConfig, name, false)
+		H.ok(info ~= nil and string.sub(info.assetId, 1, 13) == "rbxassetid://", name)
+		H.ok(info.volume >= 0 and info.volume <= 1)
+	end
+	local fake = { ui_click = { id = 0, vol = 0.5 }, ui_hover = { id = 123, vol = 9 }, toast = { id = 0 / 0 }, piece = { id = 12.5 } }
+	H.eq(SoundModel.resolve(fake, "ui_click", false), nil, "id 0 ignoré")
+	H.eq(SoundModel.resolve(fake, "toast", false), nil, "NaN ignoré")
+	H.eq(SoundModel.resolve(fake, "piece", false), nil, "id non entier ignoré")
+	H.eq(SoundModel.resolve(fake, "ui_hover", false).volume, 1, "volume borné")
+	H.eq(SoundModel.resolve(fake, "ui_hover", true), nil, "survol coupé si effets réduits")
+	H.eq(SoundModel.resolve(fake, "inconnu", false), nil)
+	H.eq(SoundModel.resolve(nil, "ui_click", false), nil)
 end)
 
 H.finish("ui_models")

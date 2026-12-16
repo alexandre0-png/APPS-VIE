@@ -43,11 +43,13 @@ local EquipmentScreen = require(script.Screens.EquipmentScreen)
 local SeasonScreen = require(script.Screens.SeasonScreen)
 local ShopScreen = require(script.Screens.ShopScreen)
 local RaceOverlay = require(script.RaceOverlay)
+local RewardModel = require(Shared.UI.RewardModel)
 local RewardFeed = require(script.RewardFeed)
 local SettingsApply = require(script.SettingsApply)
 local SettingsScreen = require(script.Screens.SettingsScreen)
 local State = require(script.State)
 local Toast = require(script.Toast)
+local UISounds = require(script.UISounds)
 local TutorialView = require(script.TutorialView)
 
 local Names = Remotes.Names
@@ -106,6 +108,9 @@ local function buildCtx()
 	end
 	function ctx.lang(): string
 		return State.language
+	end
+	function ctx.sound(name: string)
+		UISounds.play(name, State.settings.reduce_effects == true)
 	end
 	function ctx.reduceMotion(): boolean
 		return State.settings.reduce_effects == true or State.settings.reduce_camera_motion == true
@@ -206,8 +211,13 @@ local function fireRemote(name: string, ...: any)
 	end
 end
 
-local function showToast(message: string): TextLabel?
+local function playSound(name: string)
+	UISounds.play(name, State.settings.reduce_effects == true)
+end
+
+local function showToast(message: string, isError: boolean?): TextLabel?
 	if views then
+		playSound(if isError then "ui_erreur" else "toast")
 		return views.toast.show(message)
 	end
 	return nil
@@ -321,6 +331,8 @@ local function buildViews()
 	}
 	views.menu.focusCurrent()
 	views.hud.setVisible(replay.hudVisible)
+	-- Bas (en pixels) des boutons Menu et Quitter : le panneau Réglages de la glisse se place dessous.
+	player:SetAttribute("Ski_TopRightInset", ctx.size(52) + ctx.size(48) + ctx.px(24))
 	if replay.race then
 		views.race.setState(replay.race, hud)
 	end
@@ -413,6 +425,9 @@ local function bindRemotes()
 			(remote :: RemoteEvent).OnClientEvent:Connect(function(wallet: any, delta: any, reason: any)
 				State.setWallet(wallet)
 				feed.pushWallet(delta, reason)
+				if next(RewardModel.gains(delta, reason)) ~= nil then
+					playSound("piece")
+				end
 			end)
 		end
 	end)
@@ -422,6 +437,9 @@ local function bindRemotes()
 			if ok then
 				(remote :: RemoteEvent).OnClientEvent:Connect(function(summary: any)
 					feed.pushProgression(summary)
+					if next(RewardModel.progression(summary)) ~= nil then
+						playSound("niveau")
+					end
 				end)
 			end
 		end
@@ -538,7 +556,7 @@ local function bindRemotes()
 				else
 					-- clé absente : message générique plutôt que rien (la clé est journalisée pour la corriger)
 					warn("[UI] clé Notify absente : " .. string.sub(key, 1, 80))
-					showToast(text:t("notify.generic", State.language))
+					showToast(text:t("notify.generic", State.language), true)
 				end
 			end)
 		end
@@ -744,7 +762,6 @@ function UIController.start()
 	started = true
 	State.platform = detectPlatform()
 	SettingsApply.all(State.settings)
-	player:SetAttribute("Ski_OfficialHud", true) -- le HUD de prototype de la glisse masque ses doublons (vitesse, chrono, aide)
 	player:SetAttribute("Ski_MenuOpen", false)
 	GlisseBridge.start({
 		setSpeed = function(studsPerSecond: number)
@@ -764,7 +781,7 @@ function UIController.start()
 			UIController.notifyAction(action)
 		end,
 		isFreeMode = function(): boolean
-			return hud.mode == "free"
+			return hud.mode == "free" and replay.race == nil and replay.battle == nil and replay.freestyle == nil
 		end,
 	})
 	-- Services serveur présents dans l'intégration (remotes déclarées) : leurs écrans deviennent actifs.
@@ -793,7 +810,13 @@ function UIController.start()
 	if Names.SeasonPreview and Names.SeasonClaim then
 		UIController.registerService("season")
 	end
-	buildViews()
+	-- Le HUD de prototype de la glisse ne masque ses doublons (vitesse, chrono, aide) qu'une fois le HUD officiel construit.
+	local built = pcall(buildViews)
+	if built then
+		player:SetAttribute("Ski_OfficialHud", true)
+	else
+		warn("[UI] construction de l'interface échouée : le HUD de prototype reste visible")
+	end
 	bindInputs()
 	bindRemotes()
 	loadProfile()

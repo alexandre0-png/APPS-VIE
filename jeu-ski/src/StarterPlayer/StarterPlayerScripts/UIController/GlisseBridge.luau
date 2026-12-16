@@ -33,7 +33,7 @@ function GlisseBridge.start(env)
 				if seconds and seconds == seconds and seconds >= 0 and seconds < 36000 then
 					env.finishTimer(seconds)
 				end
-			elseif event.type == "jump" or event.type == "takeoff" then
+			elseif event.type == "jump" then
 				env.notify("jump")
 			end
 		end)
