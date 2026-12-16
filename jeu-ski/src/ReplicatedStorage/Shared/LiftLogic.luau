@@ -295,6 +295,9 @@ function LiftLogic.validate(lift: any): { string }
 	if type(lift.sector) ~= "string" then
 		err("sector requis (débutant / intermediaire / expert / village / dev)")
 	end
+	if lift.license ~= nil and type(lift.license) ~= "string" then
+		err("license doit être un identifiant de licence (Config/Progression.Licenses)")
+	end
 	if lift.enabled ~= nil and type(lift.enabled) ~= "boolean" then
 		err("enabled doit être un booléen")
 	end

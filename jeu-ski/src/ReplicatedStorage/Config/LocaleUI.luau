@@ -360,6 +360,16 @@ k("mission.sponsor.cime.intro.title", "Cime : premier défi", "Cime: first chall
 k("mission.sponsor.cime.pro.title", "Cime : défi pro", "Cime: pro challenge", "Cime: reto pro", "Cime: Profi-Aufgabe", "Cime: desafio pro", "Cime: sfida pro")
 k("mission.sponsor.glacier.intro.title", "Glacier : premier défi", "Glacier: first challenge", "Glacier: primer reto", "Glacier: erste Aufgabe", "Glacier: primeiro desafio", "Glacier: prima sfida")
 k("mission.sponsor.aurore.intro.title", "Aurore : premier défi", "Aurore: first challenge", "Aurore: primer reto", "Aurore: erste Aufgabe", "Aurore: primeiro desafio", "Aurore: prima sfida")
+k(
+	"mission.sponsor.glacier.pro.title",
+	"Glacier : contrat pro",
+	"Glacier: pro contract",
+	"Glacier: contrato profesional",
+	"Glacier: Profivertrag",
+	"Glacier: contrato profissional",
+	"Glacier: contratto pro"
+)
+k("mission.sponsor.aurore.pro.title", "Aurore : ambassadeur", "Aurore: ambassador", "Aurore: embajador", "Aurore: Botschafter", "Aurore: embaixador", "Aurore: ambasciatore")
 k("rank.beginner", "Débutant", "Beginner", "Principiante", "Anfänger", "Iniciante", "Principiante")
 k("rank.amateur", "Amateur", "Amateur", "Aficionado", "Amateur", "Amador", "Amatore")
 k("rank.confirmed", "Confirmé", "Confirmed", "Avanzado", "Fortgeschritten", "Confirmado", "Esperto")
@@ -516,6 +526,15 @@ k(
 	"Sei già in una gara."
 )
 k("race.error.unknown_track", "Piste inconnue.", "Unknown track.", "Pista desconocida.", "Unbekannte Piste.", "Pista desconhecida.", "Pista sconosciuta.")
+k(
+	"race.error.track_locked",
+	"Piste verrouillée : niveau ou licence requis.",
+	"Track locked: level or licence required.",
+	"Pista bloqueada: nivel o licencia requeridos.",
+	"Piste gesperrt: Stufe oder Lizenz erforderlich.",
+	"Pista bloqueada: nível ou licença necessários.",
+	"Pista bloccata: livello o licenza richiesti."
+)
 k("race.error.bad_mode", "Mode de course invalide.", "Invalid race mode.", "Modo de carrera no válido.", "Ungültiger Rennmodus.", "Modo de corrida inválido.", "Modalità di gara non valida.")
 k(
 	"race.error.mode_unavailable",

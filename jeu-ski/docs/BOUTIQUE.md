@@ -27,6 +27,6 @@
 4. Ids à 0, `onSale = false`, aucun produit Roblox créé, aucune mise en vente. Pas de test Studio avant la version finale.
 
 ## Points encore ouverts (Économie)
-- Prix du catalogue : `Prices.priceOf(palier, groupe)` via `Shared/ItemPricing`, sans poids propre à la Boutique. Règle (décision centrale 2026-12-14) : un emplacement absent de `Prices.SlotWeights` prend le poids de la catégorie équivalente : véhicule = skis, snowboard, effet de glisse ; boots = chaussures et fixations ; jacket = veste, pantalon, sac ; gloves = gants et bâtons ; helmet = casque, accessoire, emote ; goggles = masque. La rareté ne modifie pas le prix.
+- Prix du catalogue : `Prices.priceOf(palier, groupe)` via `Shared/ItemPricing` (ReplicatedStorage, module pur ; le serveur reste seul juge à l'achat), sans poids propre à la Boutique. Règle (décision centrale 2026-12-14) : un emplacement absent de `Prices.SlotWeights` prend le poids de la catégorie équivalente : véhicule = skis, snowboard, effet de glisse ; boots = chaussures et fixations ; jacket = veste, pantalon, sac ; gloves = gants et bâtons ; helmet = casque, accessoire, emote ; goggles = masque. La rareté ne modifie pas le prix.
 - `progression.outfits` / `progression.season` : sous-clés de la section partagée `progression`.
 - Double progression : `appliesTo = { descent, exploration }` (roam seulement) ; `GamePassService.multiplier(player, monnaie, activité)` renvoie 1 pour toute autre activité, y compris sans activité. Les autres sessions DOIVENT passer l'activité. Test : `tests/shop.luau` (« Double progression »).

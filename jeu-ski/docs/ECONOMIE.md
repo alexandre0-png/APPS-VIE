@@ -61,3 +61,9 @@ Le socle (`claude/ski-integration`) applique les plafonds journaliers (souple pa
 - `Progression` : `reportActivity`, `completeTutorial`, `payProEntry`, `summary`, `hasLicense` (niveau dérivé de `wallet.xp`, réputation = `wallet.reputation`).
 - `Missions` : `report`, `view`, `claim`, remotes `ClaimMission` et `RequestMissions` ; versement par `Economy.grant("mission:<id>")` idempotent.
 Interfaces détaillées : `docs/INTERFACES.md`. Limites : missions prêtes non réclamées perdues au changement de jour ; aucune UI ; glue Roblox non testée en Studio.
+
+## 8. Reprise 2e vague : accès aux pistes, sponsors, saisons, événements
+- Accès : `Progression/Access` (pur) + `Config/Progression.TrackLicense` et `Sectors`. Une piste exige la licence de sa couleur, la licence `night` si `night = true` et le niveau de son secteur ; niveau seul, aucun achat. Secteurs : débutant 1, parc 3, Mélèzes 5, Aiguille 22, Face Est 28 (le champ `sector` des pistes doit utiliser ces identifiants : `debutant`, `melezes`, `park`, `aiguille`, `face_est`).
+- Sponsors : chaque sponsor a une mission d'entrée à son palier et une suite (Cime, Glacier, Aurore) ; déblocages cosmétiques uniques ; tests de cohérence.
+- Saisons et événements : tests de cohérence avec les récompenses (clés connues, points, plafonds, multiplicateur d'événement <= MaxMultiplier, saison terminable en 10 à 30 jours). Aucune valeur en Robux.
+- Tests : `tests/economy_data.test.luau` (135).

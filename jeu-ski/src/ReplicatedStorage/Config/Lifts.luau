@@ -1,6 +1,7 @@
 --!strict
 -- Config/Lifts : une définition par remontée. Unités : studs ; vitesse en studs/s ; interval = secondes entre deux porteurs.
 -- `enabled = false` tant que le secteur desservi n'est pas validé (aucune zone inachevée accessible). `devOnly` : jamais en build joueur.
+-- `gateTrack` (optionnel) : piste desservie, accès décidé par Progression.canEnterTrack (niveau + licence + nocturne). `license` (optionnel) : licence de Config/Progression.Licenses exigée pour embarquer (déblocage par niveau, jamais payant).
 -- Les coordonnées viennent de docs/PLAN-STATION.md §4. `arch` = bombement de la ligne (studs) pour dégager le terrain, à régler dans Studio.
 local function lift(def: any): any
 	def.enabled = def.enabled or false
@@ -45,6 +46,8 @@ local Lifts = {
 		nameKey = "lift.tapis_flocon.name",
 		type = "carpet",
 		sector = "debutant",
+		license = "night",
+		gateTrack = "verte_veillee", -- piste desservie : Progression.canEnterTrack(player, gateTrack) (licence + niveau du secteur)
 		enabled = true, -- dessert la piste nocturne verte_veillee (construite et validée)
 		bottom = { x = 2850, y = 130, z = 3925 },
 		top = { x = 2850, y = 152, z = 3610 },
@@ -74,6 +77,7 @@ local Lifts = {
 		nameKey = "lift.telecabine_village.name",
 		type = "gondola",
 		sector = "village",
+		license = "blue",
 		bottom = { x = 3150, y = 120, z = 3500 }, -- y = plateau du village (120)
 		top = { x = 3300, y = 480, z = 1900 },
 		speed = 21,
@@ -87,7 +91,8 @@ local Lifts = {
 		name = "Les Mélèzes",
 		nameKey = "lift.telesiege_melezes.name",
 		type = "chair",
-		sector = "intermediaire",
+		sector = "melezes",
+		license = "blue",
 		bottom = { x = 3300, y = 480, z = 1900 },
 		top = { x = 3500, y = 820, z = 1200 },
 		speed = 18,
@@ -101,7 +106,8 @@ local Lifts = {
 		name = "Le Park",
 		nameKey = "lift.telesiege_park.name",
 		type = "chair",
-		sector = "intermediaire",
+		sector = "park",
+		license = "park",
 		bottom = { x = 2500, y = 330, z = 2900 },
 		top = { x = 2650, y = 430, z = 2450 },
 		speed = 14,
@@ -115,7 +121,8 @@ local Lifts = {
 		name = "Crête Blanche",
 		nameKey = "lift.telesiege_crete.name",
 		type = "chair",
-		sector = "expert",
+		sector = "aiguille",
+		license = "red",
 		bottom = { x = 3500, y = 820, z = 1200 },
 		top = { x = 3650, y = 1250, z = 500 },
 		speed = 18,
@@ -129,7 +136,8 @@ local Lifts = {
 		name = "Le Couloir",
 		nameKey = "lift.teleski_couloir.name",
 		type = "drag",
-		sector = "expert",
+		sector = "aiguille",
+		license = "black",
 		bottom = { x = 3650, y = 1250, z = 500 },
 		top = { x = 3700, y = 1500, z = -150 },
 		speed = 12,

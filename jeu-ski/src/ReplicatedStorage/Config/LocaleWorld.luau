@@ -1,0 +1,38 @@
+--!strict
+-- Config/LocaleWorld : noms des lieux du monde (pistes, remontées, points d'intérêt, zones de carte). Session Montagne.
+-- Fusionné dans Config/Locale.Strings comme LocaleUI. Forme compacte : k(clé, fr, en, es, de, pt, it). Les noms propres restent identiques.
+local Strings: { [string]: { [string]: string } } = {}
+
+local function k(key: string, fr: string, en: string, es: string, de: string, pt: string, it: string)
+	Strings[key] = { fr = fr, en = en, es = es, de = de, pt = pt, it = it }
+end
+local function same(key: string, name: string)
+	k(key, name, name, name, name, name, name)
+end
+
+-- Pistes (la piste d'essai « track.piste_test.name » est dans LocaleUI).
+same("track.verte_ecureuils.name", "Les Écureuils")
+k("track.verte_prairie.name", "La Prairie", "The Prairie", "La Pradera", "Die Prärie", "A Pradaria", "La Prateria")
+k("track.verte_sousbois.name", "Sous-Bois", "Woodland", "Bajo el Bosque", "Im Unterholz", "Sob a Floresta", "Sottobosco")
+k("track.verte_retour.name", "Retour au Village", "Back to Village", "Regreso al Pueblo", "Zurück ins Dorf", "Regresso à Aldeia", "Ritorno al Villaggio")
+k("track.verte_petitpas.name", "Le Petit Pas", "First Steps", "Primeros Pasos", "Erste Schritte", "Primeiros Passos", "Primi Passi")
+k("track.verte_veillee.name", "Veillée", "Evening Glow", "Velada", "Abendlicht", "Serão", "Serata")
+
+-- Remontées
+k("lift.teleski_test.name", "Téléski d'essai", "Test T-bar", "Telesquí de prueba", "Testlift", "Teleski de teste", "Skilift di prova")
+k("lift.tapis_petitpas.name", "Le Petit Pas", "First Steps Carpet", "Cinta Primeros Pasos", "Zauberteppich Erste Schritte", "Tapete Primeiros Passos", "Tappeto Primi Passi")
+k("lift.tapis_flocon.name", "Le Flocon", "The Snowflake", "El Copo", "Die Schneeflocke", "O Floco", "Il Fiocco")
+same("lift.teleski_ecureuils.name", "Les Écureuils")
+k("lift.telecabine_village.name", "Express du Village", "Village Express", "Exprés del Pueblo", "Dorf-Express", "Expresso da Aldeia", "Espresso del Villaggio")
+same("lift.telesiege_melezes.name", "Les Mélèzes")
+same("lift.telesiege_park.name", "Le Park")
+k("lift.telesiege_crete.name", "Crête Blanche", "White Ridge", "Cresta Blanca", "Weißer Grat", "Crista Branca", "Cresta Bianca")
+k("lift.teleski_couloir.name", "Le Couloir", "The Couloir", "El Corredor", "Die Rinne", "O Corredor", "Il Canalone")
+
+-- Carte : lieux et zones
+k("map.poi.village.name", "Village", "Village", "Pueblo", "Dorf", "Aldeia", "Villaggio")
+k("map.poi.vip.name", "Salon VIP", "VIP Lounge", "Salón VIP", "VIP-Lounge", "Salão VIP", "Salotto VIP")
+k("map.zone.village.name", "Village", "Village", "Pueblo", "Dorf", "Aldeia", "Villaggio")
+k("map.zone.prairie.name", "Prairie", "The Prairie", "La Pradera", "Die Prärie", "A Pradaria", "La Prateria")
+
+return Strings
