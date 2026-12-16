@@ -17,3 +17,28 @@ Lecture : à 50 joueurs, une vague de sauvegarde auto coûte ~6 ms CPU répartis
 Les seuils du test (grant < 500 µs, chargement/sauvegarde < 2 ms, filtre remote < 50 µs) détectent une régression d'un ordre de grandeur, pas une variation de machine.
 
 À mesurer en Studio / live (non fait) : FPS serveur à 40-50 puis 100 joueurs, budget `UpdateAsync` pendant les vagues de sauvegarde, mémoire serveur après plusieurs heures, FPS/ping clients par palier de qualité.
+
+## Budget de rendu (direction photoréaliste, 2026-12-16) — cibles, rien de mesuré en Studio
+Réglages posés dans `default.project.json` :
+- `Lighting.Technology = Future` (non modifiable par script). Le coût de Future est réduit automatiquement par le moteur sur les appareils faibles.
+- `Workspace.StreamingEnabled = true`, `StreamingTargetRadius = 1024`, `StreamingMinRadius = 256`, `StreamOutBehavior = Opportunistic` et `ModelStreamingBehavior = Improved`.
+
+Plafonds par modèle importé (à vérifier par lot, avec `docs/GUIDE-IMPORT-MODELES.md`) :
+| Élément | LOD0 | LOD1 | LOD2 | Textures PBR (SurfaceAppearance) |
+|---|---|---|---|---|
+| Bâtiment du village | ≤ 6 k triangles | ≤ 1,5 k | ≤ 300 | 1 jeu par matériau, 1024² (2048² seulement pour façades proches) |
+| Remontée : pylône ou cabine | ≤ 3 k | ≤ 600 | ≤ 200 | 1024² |
+| Sapin (instancié) | ≤ 1,2 k (cartes alpha) | ≤ 300 | imposteur ≤ 50 | atlas 1024² partagé |
+| Falaise ou rocher | ≤ 5 k | ≤ 1,2 k | ≤ 300 | 2048² (normal bakée) |
+| Accessoire (panneau, banc) | ≤ 800 | — | — | 512² |
+
+Règles :
+- Un MeshPart par matériau ; `RenderFidelity = Automatic` (LOD du moteur) ; `CollisionFidelity = Box` ou Hull, jamais PreciseConvexDecomposition sur le décor.
+- Un seul `SurfaceAppearance` partagé par matériau : réutiliser l'asset, ne pas dupliquer.
+- Budget global visé dans un rayon de 1024 studs : ≤ 1,5 M triangles et ≤ 400 Mo de mémoire graphique sur PC, ≤ 600 k triangles sur mobile, ce que le streaming et le LOD rendent atteignable. Ces cibles sont à mesurer avec le MicroProfiler et la console développeur (F9) au premier lot importé.
+- Ombres : `CastShadow = false` sur les petits accessoires et les feuillages lointains.
+- Post-traitements selon le profil qualité de `Config/Ambiences.QualityProfiles` :
+  - mobile (niveau 2) : correction colorimétrique seule ;
+  - bas (niveau 1) : aucun post-traitement ;
+  - ultra (niveau 4) : tous.
+- Neige : émetteur unique autour de la caméra, densité × `snowScale` du profil (0,2 à 1), × 0,25 si « Réduire les effets ».
