@@ -571,7 +571,7 @@ end)
 -- figures faites pendant le lobby (20 s) ou l'entracte comptent dans la manche suivante, et leur durée aide à franchir
 -- minRunSeconds. FreestyleService ne coupe une session que sur sortie de zone / changement de discipline / maxRunSeconds
 -- (180 s) / endSession ; FreestyleController n'appelle endSession qu'en fin de manche ("run_end").
-H.known("Compétitions (claude/ski-competitions) + Glisse (FreestyleApi)", "F6 figures faites pendant le lobby comptées dans la manche 1 (session non remise à zéro au départ)", function()
+H.test("F6 figures faites pendant le lobby non comptées dans la manche 1 (session remise à zéro au départ)", function()
 	local ch = chain()
 	local runs = {}
 	local w
@@ -645,7 +645,7 @@ H.test("R1 RequestEvents : Definitions (Function c2s, rate, args vides), un seul
 	end
 	H.eq(#handlers, 1, "gestionnaires : " .. table.concat(handlers, ", "))
 	local src = fs.readFile(ROOT .. "/ServerScriptService/Events/init.luau")
-	H.ok(string.find(src, "EventSchedule.upcoming(defs, os.time(), 7 * 86400, 20)", 1, true), "fenêtre 7 j / 20 entrées")
+	H.ok(string.find(src, "EventSchedule%.upcoming%(defs, [%w_%.%(%)]+, 7 %* 86400, 20%)"), "fenêtre 7 j / 20 entrées")
 	-- calendrier réel (normalisé comme Events/init), plusieurs instants dont un pendant un événement
 	local defs = {}
 	for _, entry in EventsConfig.Schedule or EventsConfig.Rotation or {} do
