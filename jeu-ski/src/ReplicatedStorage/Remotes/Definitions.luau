@@ -26,7 +26,8 @@ local Names = {
 	SeasonChanged = "SeasonChanged", -- (aperçu du Season Pass) points, premium ou récompense récupérée
 	LiftRide = "LiftRide", -- ({ liftId, boardT, arrivalT, seat, carrier }) début de trajet en remontée (session Montagne)
 	PositionCorrected = "PositionCorrected", -- (cframe: CFrame, reason: "speed"|"upward"|"teleport") recalage AntiExploit : le client réinitialise sa glisse à cette position
-	LiftEnd = "LiftEnd", -- (liftId, reason : "arrived" | "desync" | "left" | "closed") fin de trajet
+	LiftEnd = "LiftEnd", -- (liftId, reason : "arrived" | "desync" | "left" | "closed" | "complet" | "licence" | "cancelled") fin de trajet ou refus
+	LiftCancel = "LiftCancel", -- () c2s : annule une attente d'embarquement (avant le départ du siège ; refusé en trajet), validé par le serveur
 	-- Compétitions (session Compétitions) : états et résultats poussés par le serveur
 	RaceState = "RaceState", -- ({ phase = "lobby"|"countdown"|"running"|"event"|"cancelled", raceId, ... }) cycle d'une course
 	RaceResult = "RaceResult", -- ({ raceId, rank, time, penalty, status, personalBest, dayBest, weekBest, reward }) résultat final
@@ -94,6 +95,7 @@ local Definitions = {
 	-- Remontées : l'embarquement passe par un ProximityPrompt serveur, aucune requête client nécessaire.
 	[Names.LiftRide] = { kind = "Event", direction = "s2c" },
 	[Names.LiftEnd] = { kind = "Event", direction = "s2c" },
+	[Names.LiftCancel] = { kind = "Event", direction = "c2s", rate = { max = 6, per = 10 }, args = {} },
 	-- AntiExploit : recalage de position (le client propriétaire de la physique doit l'appliquer à son contrôleur).
 	[Names.PositionCorrected] = { kind = "Event", direction = "s2c" },
 

@@ -63,8 +63,11 @@ local bot = LiftLogic.upPoint(P, 0)
 check("arc 0 à la gare basse", math.abs(bot.x - drag.bottom.x) < 1e-6 and math.abs(bot.z - drag.bottom.z) < 1e-6)
 local top = LiftLogic.upPoint(P, P.length)
 check("arc L à la gare haute", math.abs(top.x - drag.top.x) < 1e-6 and math.abs(top.y - drag.top.y) < 1e-6)
-local mid = LiftLogic.upPoint(P, P.length / 2)
-check("arche : la ligne dépasse la corde au milieu", mid.y > (drag.bottom.y + drag.top.y) / 2 + 2)
+local midGondola = LiftLogic.upPoint(gondola, gondola.length / 2)
+local gl = Lifts.get("telecabine_village") :: any
+check("arche (télécabine) : la ligne dépasse la corde au milieu", midGondola.y > (gl.bottom.y + gl.top.y) / 2 + 2)
+local midDrag = LiftLogic.upPoint(P, P.length / 2)
+check("téléski : aucune arche, le passager suit le sol", math.abs(midDrag.y - (drag.bottom.y + drag.top.y) / 2) < 1)
 
 -- 4. Embarquement : siège réservé dans le prochain porteur, arrivée = embarquement + durée.
 local st = LiftLogic.new(P, 0)
@@ -76,7 +79,7 @@ check("arrivée = embarquement + durée de trajet", math.abs(r1.arrivalT - r1.bo
 local atBoard = LiftLogic.riderPosition(P, r1, r1.boardT)
 check("passager à la gare basse au départ", math.abs(atBoard.x - drag.bottom.x) < 1e-6)
 local atEnd = LiftLogic.riderPosition(P, r1, r1.arrivalT)
-check("passager à la gare haute à l'arrivée", math.abs(atEnd.x - drag.top.x) < 1e-6 and math.abs(atEnd.y - drag.top.y) < 1e-6)
+check("passager à la gare haute à l'arrivée (pieds au niveau du quai)", math.abs(atEnd.x - drag.top.x) < 1e-6 and math.abs(atEnd.y - (drag.top.y + drag.seatHeight)) < 1e-6)
 -- le porteur réservé est bien à la gare basse à l'instant d'embarquement
 local cp = LiftLogic.carrierPosition(P, r1.carrier, r1.boardT, 0)
 check("le porteur réservé passe à la gare basse", math.abs(cp.x - drag.bottom.x) < 1e-3 and math.abs(cp.z - drag.bottom.z) < 1e-3)

@@ -231,6 +231,28 @@ function LiftLogic.movementWindow(rider: Rider, t: number, margin: number, cap: 
 	return math.clamp(remaining + margin, 0, cap)
 end
 
+-- Géométrie verticale : la ligne `bottom → top` (+ arche) est le CHEMIN DES PIEDS du passager (riderPosition = chemin + seatHeight, soit
+-- seatHeight = 3,2 : racine du personnage 3,2 studs au-dessus des pieds) ; aux gares les pieds sont donc au niveau du quai.
+-- Le câble passe au-dessus : hauteur du câble par rapport au chemin (0 = pas de câble, tapis roulant).
+local CABLE_RISE = { gondola = 11.5, chair = 9.5, drag = 11, carpet = 0 }
+function LiftLogic.cableRise(lift: any): number
+	return CABLE_RISE[lift.type] or 0
+end
+
+-- Dégagement du terrain sous le chemin des pieds : cabines et sièges survolent le sol (dégagement du couloir), téléskis et tapis
+-- suivent le sol (pieds à 0,2 stud de la neige, aucune arche).
+function LiftLogic.groundClearance(lift: any, corridorClearance: number): number
+	if lift.type == "drag" or lift.type == "carpet" then
+		return 0.2
+	end
+	return corridorClearance
+end
+
+-- Annulation possible tant que le siège n'est pas parti (t < boardT) ; jamais en trajet.
+function LiftLogic.canCancel(rider: Rider?, t: number): boolean
+	return rider ~= nil and t == t and t < rider.boardT
+end
+
 -- Contrôle de désynchronisation : compteur de manquements avec DÉCROISSANCE (un bon échantillon retire 1, il ne remet pas à zéro) :
 -- alterner mauvais/bons échantillons ne contourne pas l'éjection. Retourne (nouveau compteur, éjecter).
 function LiftLogic.strikeUpdate(strikes: number, outOfTolerance: boolean, limit: number): (number, boolean)

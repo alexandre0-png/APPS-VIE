@@ -25,7 +25,50 @@ k("track.bleue_vallee.name", "La Vallée", "The Valley Run", "El Valle", "Talabf
 
 same("track.snowpark_lepark.name", "Le Park")
 
--- Remontées
+-- Remontées : prompt, bandeau d'attente, toasts de refus/fin (clés lift.*)
+k("lift.board", "Monter", "Board", "Subir", "Einsteigen", "Embarcar", "Sali")
+k("lift.hud.next", "Prochain siège dans {n} s", "Next seat in {n} s", "Próximo asiento en {n} s", "Nächster Sitz in {n} s", "Próximo assento em {n} s", "Prossimo posto tra {n} s")
+k("lift.cancel.btn", "Annuler", "Cancel", "Cancelar", "Abbrechen", "Cancelar", "Annulla")
+k(
+	"lift.err.complet",
+	"Remontée complète, réessaie dans un instant.",
+	"Lift is full, try again in a moment.",
+	"Remonte llena, inténtalo en un momento.",
+	"Lift voll, versuche es gleich noch einmal.",
+	"Remontada cheia, tenta novamente daqui a pouco.",
+	"Impianto pieno, riprova tra poco."
+)
+k(
+	"lift.err.licence",
+	"Niveau ou licence insuffisant pour cette remontée.",
+	"Level or licence too low for this lift.",
+	"Nivel o licencia insuficiente para esta remonte.",
+	"Level oder Lizenz für diesen Lift zu niedrig.",
+	"Nível ou licença insuficiente para esta remontada.",
+	"Livello o licenza insufficiente per questo impianto."
+)
+k(
+	"lift.err.left",
+	"Tu t'es éloigné de la gare : embarquement annulé.",
+	"You moved away from the station: boarding cancelled.",
+	"Te alejaste de la estación: embarque cancelado.",
+	"Du hast die Station verlassen: Einstieg abgebrochen.",
+	"Afastaste-te da estação: embarque cancelado.",
+	"Ti sei allontanato dalla stazione: imbarco annullato."
+)
+k(
+	"lift.err.desync",
+	"Trajet interrompu : retour à la gare.",
+	"Ride interrupted: back to the station.",
+	"Trayecto interrumpido: vuelta a la estación.",
+	"Fahrt unterbrochen: zurück zur Station.",
+	"Trajeto interrompido: volta à estação.",
+	"Corsa interrotta: ritorno alla stazione."
+)
+k("lift.err.closed", "Remontée fermée.", "Lift closed.", "Remonte cerrada.", "Lift geschlossen.", "Remontada fechada.", "Impianto chiuso.")
+k("lift.ok.cancelled", "Embarquement annulé.", "Boarding cancelled.", "Embarque cancelado.", "Einstieg abgebrochen.", "Embarque cancelado.", "Imbarco annullato.")
+
+-- Remontées (noms)
 k("lift.teleski_test.name", "Téléski d'essai", "Test T-bar", "Telesquí de prueba", "Testlift", "Teleski de teste", "Skilift di prova")
 k("lift.tapis_petitpas.name", "Le Petit Pas", "First Steps Carpet", "Cinta Primeros Pasos", "Zauberteppich Erste Schritte", "Tapete Primeiros Passos", "Tappeto Primi Passi")
 k("lift.tapis_flocon.name", "Le Flocon", "The Snowflake", "El Copo", "Die Schneeflocke", "O Floco", "Il Fiocco")

@@ -42,7 +42,7 @@ H.test("accès fermé par défaut : Progression absent ou en erreur = refus (pas
 end)
 
 H.test("refus de licence signalé au client sans réserver de siège", function()
-	H.ok(string.find(lift, 'EndEvent:FireClient(player, liftId, "licence")', 1, true), "raison licence")
+	H.ok(string.find(lift, 'refuse(player, liftId, "licence")', 1, true), "raison licence")
 end)
 
 H.test("événement de mission lift_ridden à l'arrivée (mesuré serveur)", function()

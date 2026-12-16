@@ -1,0 +1,97 @@
+--!strict
+-- DecorSwap : remplace les repères procéduraux (attribut ModelName) par les modèles Blender LORSQU'ILS EXISTENT dans
+-- ServerStorage.DecorModels (à remplir en important les FBX de jeu-ski/assets/fbx_v2/ dans Studio, noms = Config/DecorModels).
+-- Repli procédural conservé : modèle absent, taille hors catalogue (DecorFit) ou erreur → le repère reste, rien ne casse.
+-- Aucun identifiant d'asset n'est référencé (rien n'est téléversé). NON TESTÉ DANS STUDIO.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local DecorFit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DecorFit")) :: any
+local DecorModels = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("DecorModels")) :: any
+
+local DecorSwap = {}
+
+local sizes: { [string]: { number } } = {}
+for _, m in ipairs(DecorModels.Models) do
+	sizes[m.name] = m.size
+end
+
+-- Gabarit utilisable (clonable, taille conforme) ou nil.
+local function template(name: string): Model?
+	local lib = ServerStorage:FindFirstChild("DecorModels")
+	local t = lib and lib:FindFirstChild(name)
+	local expected = sizes[name]
+	if not t or not expected then
+		return nil
+	end
+	local size
+	if t:IsA("Model") then
+		size = t:GetExtentsSize()
+	elseif t:IsA("BasePart") then
+		size = t.Size
+	else
+		return nil
+	end
+	local ok = DecorFit.fit({ size.X, size.Y, size.Z }, expected)
+	if not ok then
+		warn(("[DecorSwap] %s : taille %.1f×%.1f×%.1f hors catalogue, repli procédural"):format(name, size.X, size.Y, size.Z))
+		return nil
+	end
+	return t :: any
+end
+
+-- Remplace `placeholder` (Part, ou Model avec PrimaryPart) : le modèle est posé au sol, centre de base sous le repère, même orientation.
+-- Retourne true si le remplacement a eu lieu.
+function DecorSwap.swap(placeholder: Instance, modelName: string): boolean
+	local t = template(modelName)
+	if not t then
+		return false
+	end
+	local cf: CFrame, sizeY: number
+	if placeholder:IsA("Model") and placeholder.PrimaryPart then
+		cf, sizeY = placeholder.PrimaryPart.CFrame, placeholder.PrimaryPart.Size.Y
+	elseif placeholder:IsA("BasePart") then
+		cf, sizeY = placeholder.CFrame, placeholder.Size.Y
+	else
+		return false
+	end
+	local ok = pcall(function()
+		local clone = t:Clone()
+		clone.Name = modelName
+		local place = DecorFit.placement(modelName)
+		-- centre de la base du repère, décalé latéralement et tourné selon le calage du modèle (gares : axe X le long de la ligne)
+		local base = cf * CFrame.new(place.shift, -sizeY / 2, 0) * CFrame.Angles(0, math.rad(place.yaw), 0)
+		if clone:IsA("Model") then
+			clone:PivotTo(base)
+		else
+			(clone :: any).CFrame = base * CFrame.new(0, (clone :: any).Size.Y / 2, 0)
+		end
+		clone:SetAttribute("SwappedFrom", placeholder.Name)
+		clone.Parent = placeholder.Parent
+	end)
+	if not ok then
+		return false
+	end
+	-- Le repère procédural disparaît visuellement (il reste en place : collisions, logique et repli éventuel inchangés).
+	for _, p in ipairs(if placeholder:IsA("Model") then placeholder:GetDescendants() else { placeholder }) do
+		if p:IsA("BasePart") then
+			p.Transparency = 1
+		end
+	end
+	placeholder:SetAttribute("Swapped", true)
+	return true
+end
+
+-- Parcourt `root` : tout Model/Part portant ModelName reçoit son modèle s'il existe. Retourne le nombre de remplacements.
+function DecorSwap.swapAll(root: Instance): number
+	local n = 0
+	for _, inst in ipairs(root:GetDescendants()) do
+		local name = inst:GetAttribute("ModelName")
+		if type(name) == "string" and not inst:GetAttribute("Swapped") and DecorSwap.swap(inst, name) then
+			n += 1
+		end
+	end
+	return n
+end
+
+return DecorSwap
