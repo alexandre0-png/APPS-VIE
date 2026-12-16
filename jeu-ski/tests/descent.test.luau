@@ -1,11 +1,13 @@
 --!strict
 -- Tests Lune du service Descent (descente libre et exploration) : logique pure DescentCore / ExplorationCore.
 local Geometry = require("../src/ServerScriptService/Competitions/Geometry")
-local DescentCore = require("../src/ServerScriptService/Descent/DescentCore")
+local DescentRewards = require("../src/ServerScriptService/Descent/DescentRewards")
+local Payout = require("../src/ServerScriptService/Progression/Payout")
+local Economy = require("../src/ReplicatedStorage/Config/Economy")
+local Missions = require("../src/ReplicatedStorage/Config/Missions")
 local ExplorationCore = require("../src/ServerScriptService/Descent/ExplorationCore")
 local DescentConfig = require("../src/ReplicatedStorage/Config/Descent")
 local Exploration = require("../src/ReplicatedStorage/Config/Exploration")
-local Limits = require("../src/ReplicatedStorage/Config/Limits")
 local Rewards = require("../src/ReplicatedStorage/Config/Rewards")
 
 local passed, failed = 0, 0
@@ -22,87 +24,46 @@ local function v(x: number, y: number, z: number)
 	return { X = x, Y = y, Z = z }
 end
 
--- Piste fictive rectiligne de 600 studs (axe Z), 2 points de contrôle, temps de référence rapide 30 s.
-local track = {
-	id = "piste_fixture",
-	difficulty = "blue",
-	race = {
-		start = v(0, 100, 0),
-		checkpoints = { { pos = v(0, 80, 200), radius = 20 }, { pos = v(0, 60, 400), radius = 20 } },
-		finish = { pos = v(0, 40, 600), radius = 24 },
-		parTime = { fast = 30, slow = 90 },
-	},
-}
-local maxSpeed = Limits.Movement.GlideFallbackSpeed
-
-local function newCore()
-	return DescentCore.new({ geo = Geometry, tracks = { track }, cfg = DescentConfig, maxSpeed = maxSpeed })
-end
-
--- Joue une descente à vitesse constante `speed` (studs/s) le long de l'axe Z, échantillons toutes les 0,5 s.
-local function ride(core, key, speed: number, t0: number, allowedFn: ((number) -> boolean)?, zFrom: number?, zTo: number?)
-	local events = {}
-	local z, t = zFrom or -10, t0
-	while z <= (zTo or 640) do
-		local ev = core:sample(key, v(0, 100 - z / 10, z), t, if allowedFn then allowedFn(z) else true)
-		if ev then
-			table.insert(events, ev)
-		end
-		z += speed * 0.5
-		t += 0.5
-	end
-	return events
-end
-
+-- Descente mesurée par la Glisse -> requête de récompense -------------------------------------------------------------
 do
-	local evs = ride(newCore(), "p1", 20, 1000)
-	check("descente complète : un seul événement", #evs == 1, tostring(#evs))
-	check("événement : piste, durée, distance", evs[1] ~= nil and evs[1].trackId == "piste_fixture" and evs[1].durationSec > 25 and evs[1].distance > 590)
-	check("durée plausible (~30 s à 20 studs/s)", evs[1] ~= nil and evs[1].durationSec >= 25 and evs[1].durationSec <= 40)
-	check("trop rapide (temps < 0,9 x référence) : refusée", #ride(newCore(), "p2", 36, 1000) == 0)
-	check("vitesse impossible (téléportation) : abandonnée", #ride(newCore(), "p3", maxSpeed * 4, 1000) == 0)
-	-- point de contrôle manqué (contourné en douceur par le côté, à 100 studs de l'axe, sans téléportation) : aucune récompense
-	local core = newCore()
-	local missed = {}
-	local z, t = -10, 1000
-	while z <= 640 do
-		local x = if z > 100 and z < 300 then 100 * math.sin((z - 100) / 200 * math.pi) else 0
-		local ev = core:sample("p4", v(x, 100 - z / 10, z), t, true)
-		if ev then
-			table.insert(missed, ev)
-		end
-		z += 10
-		t += 0.5
-	end
-	check("point de contrôle manqué : aucune récompense", #missed == 0)
-	local straight = ride(newCore(), "p4b", 20, 1000)
-	check("même parcours sans détour : récompensé (le test distingue les deux cas)", #straight == 1)
-	-- remontée / match / zone NoGlide : descente abandonnée
-	local blocked = ride(newCore(), "p5", 20, 1000, function(z)
-		return not (z > 100 and z < 140)
-	end)
-	check("passage en remontée ou NoGlide : abandon", #blocked == 0)
-	check("hors glisse : aucun événement", #ride(newCore(), "p6", 20, 1000, function()
-		return false
-	end) == 0)
-	-- deux joueurs indépendants
-	local shared = newCore()
-	local a, b = ride(shared, "a", 20, 1000), ride(shared, "b", 20, 1000)
-	check("joueurs indépendants", #a == 1 and #b == 1)
-	-- relance au départ : la dernière descente compte
-	local restart = newCore()
-	ride(restart, "r", 20, 1000, nil, -10, 300)
-	local again = ride(restart, "r", 20, 1100, nil, -10, 640)
-	check("relance au départ : une seule récompense", #again == 1)
-	-- données invalides
-	local c = newCore()
-	check("position NaN ignorée", c:sample("n", v(0 / 0, 0, 0), 1, true) == nil)
-	check("temps non croissant ignoré", c:sample("n", v(0, 0, 0), 5, true) == nil and c:sample("n", v(0, 0, 1), 4, true) == nil)
-	c:forget("n")
-	check("forget", true)
-	-- durée maximale
-	local slow = ride(newCore(), "s", 0.5, 1000, nil, -10, 640)
-	check("descente interminable (> MaxSeconds) : abandonnée", #slow == 0)
+	local track = { id = "verte_prairie", difficulty = "green", night = false }
+	local summary = { trackId = "verte_prairie", distance = 700, durationSec = 40, valid = true, completed = true }
+	local req = { activity = "descent", difficulty = 0.1, factor = 0.9, result = "finish", content = "verte_prairie", durationSec = 40, discipline = "ski", txId = "descent:g:1" }
+	local job = DescentRewards.prepare(summary, req, track, false)
+	check("descente valide : requête et événement", job ~= nil and job.req.activity == "descent" and job.event == "descent_finished")
+	check("requête non modifiée sans record", job ~= nil and job.req.result == "finish" and job.req.factor == 0.9)
+	check("l'original n'est pas modifié", req.result == "finish")
+	check(
+		"charge utile de la mission",
+		job ~= nil and job.payload.difficulty == "green" and job.payload.distance == 700 and job.payload.trackId == "verte_prairie" and job.payload.night == false and job.payload.discipline == "ski"
+	)
+	local pb = DescentRewards.prepare(summary, req, track, true)
+	check("record battu : résultat pb et facteur plein", pb ~= nil and pb.req.result == "pb" and pb.req.factor == 1)
+	check("descente invalide : rien", DescentRewards.prepare({ valid = false }, req, track, false) == nil)
+	check("sans requête (non récompensable) : rien", DescentRewards.prepare(summary, nil, track, false) == nil)
+	check("piste inconnue : rien", DescentRewards.prepare(summary, req, nil :: any, false) == nil)
+	local night = DescentRewards.prepare(summary, req, { id = "veillee", difficulty = "green", night = true }, false)
+	check("piste nocturne : night transmis", night ~= nil and night.payload.night == true)
+	check("événement connu de Config/Missions", Missions.Events[job.event] ~= nil)
+	-- la requête passe Payout sans erreur et reste sous le plafond de la raison
+	local paid = Payout.compute({ Rewards = Rewards, Economy = Economy }, Payout.newState(), pb.req, 1000000)
+	check("Payout accepte la requête de descente (pb)", paid ~= nil and paid.reputation == Rewards.Activities.descent.reputation.pb)
+	-- répétition : jetons et réputation réduits comme les pièces
+	local st = Payout.newState()
+	local race = { activity = "race", difficulty = 0, factor = 1, result = "win", content = "t:c", durationSec = 60 }
+	local first = Payout.compute({ Rewards = Rewards, Economy = Economy }, st, race, 1000000)
+	local second = Payout.compute({ Rewards = Rewards, Economy = Economy }, st, race, 1000060)
+	local third = Payout.compute({ Rewards = Rewards, Economy = Economy }, st, race, 1000120)
+	check(
+		"jetons de répétition réduits",
+		first.amounts.tokens == 5 and second.amounts.tokens == 4 and third.amounts.tokens == 3,
+		string.format("%d %d %d", first.amounts.tokens, second.amounts.tokens, third.amounts.tokens)
+	)
+	check(
+		"réputation de répétition réduite",
+		first.reputation == 15 and second.reputation == 12 and third.reputation == 9,
+		string.format("%d %d %d", first.reputation, second.reputation, third.reputation)
+	)
 end
 
 -- Exploration -----------------------------------------------------------------------------------------------------
@@ -134,9 +95,6 @@ end
 -- Config -----------------------------------------------------------------------------------------------------------
 do
 	check("échantillonnage <= 1 s", DescentConfig.SampleInterval > 0 and DescentConfig.SampleInterval <= 1)
-	check("rayon de départ positif", DescentConfig.StartRadius > 0)
-	check("fraction de temps minimale dans ]0,1]", DescentConfig.MinTimeFraction > 0 and DescentConfig.MinTimeFraction <= 1)
-	check("tolérance de vitesse >= 1", DescentConfig.SpeedTolerance >= 1)
 end
 
 print(string.format("%d tests réussis, %d échecs", passed, failed))

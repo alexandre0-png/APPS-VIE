@@ -69,6 +69,6 @@ Interfaces détaillées : `docs/INTERFACES.md`. Limites : missions prêtes non r
 - Tests : `tests/economy_data.test.luau` (135).
 
 ## 9. Blocants de la 1re version testable (part Économie)
-- Descente libre et exploration : service `Descent` (voir INTERFACES.md), 26 tests (`tests/descent.test.luau`).
+- Descente libre : mesurée par la Glisse (`DescentApi`), versée par `Descent` via `Progression.reportActivity` ; exploration : service `Descent` ; 21 tests (`tests/descent.test.luau`). Jetons et réputation sont désormais réduits par la répétition comme les pièces.
 - Prime de tutoriel : branchée sur `SetTutorialState` via `Progression.onTutorialState` ; une fois, idempotente, durée minimale de 30 s mesurée serveur (anti-validation immédiate) ; 4 tests dans `tests/qa_integration.luau`.
 - Points de saison : `Progression.seasonPoints` après chaque versement d'activité et chaque mission quotidienne/hebdomadaire ; plafond quotidien et paliers restent ceux de `Season` (Boutique), sans effet des passes.
