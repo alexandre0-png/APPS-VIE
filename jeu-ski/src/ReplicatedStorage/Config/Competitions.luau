@@ -92,7 +92,7 @@ Competitions.Battle = {
 
 	ModeRules = {
 		ffa = { teams = 0, minPlayers = 3, maxPlayers = 16, timeLimit = 240, scoreLimit = 20 },
-		teams = { teams = 2, minPlayers = 4, maxPlayers = 16, timeLimit = 300, scoreLimit = 40 },
+		teams = { teams = 2, minPlayers = 4, maxPlayers = 16, timeLimit = 120, scoreLimit = 15, rounds = 3 }, -- limites PAR MANCHE ; 2 manches gagnantes
 		fort_capture = {
 			teams = 2,
 			minPlayers = 4,
@@ -106,6 +106,7 @@ Competitions.Battle = {
 
 	LobbySeconds = 25,
 	CountdownSeconds = 5,
+	Rounds = { IntermissionSeconds = 8 }, -- entracte entre deux manches (modes à plusieurs manches)
 
 	-- Personnage
 	MaxHealth = 100,

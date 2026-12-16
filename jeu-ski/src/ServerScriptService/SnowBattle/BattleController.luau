@@ -291,6 +291,10 @@ local function finalize(self, m, now: number)
 				if rewarded then
 					self.stats.rewarded += 1
 				end
+				-- classement global : seules les victoires de participants valides (même condition que la récompense)
+				if plan.win and d.boards then
+					pcall(d.boards.addBattleWin, d.boards, m.mode, e.key, now)
+				end
 			end
 		end
 		d.send(e.key, "BattleState", {
@@ -328,6 +332,15 @@ function Controller:tick(now: number)
 				end
 			end
 			for _, ev in m.core:update(now) do
+				if ev.type == "round_start" then
+					-- nouvelle manche : tout le monde repart de son point d'apparition (téléportation légitime)
+					for _, k in m.core.order do
+						local pos = spawnFor(m, k)
+						if pos and m.core.players[k].connected then
+							self.d.respawn(k, pos)
+						end
+					end
+				end
 				if ev.type == "respawn" then
 					local pos = spawnFor(m, ev.player)
 					if pos then

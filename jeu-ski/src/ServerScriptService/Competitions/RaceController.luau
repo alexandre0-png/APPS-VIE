@@ -8,7 +8,8 @@
 --   modules = { RaceCore, TrackValidator, RaceRewards, RewardBridge, Records, Geometry, Plausibility },
 --   getTrack = (trackId) -> piste préparée { id, difficulty, race } | nil,
 --   positionOf = (key) -> position serveur | nil,       discipline = (key) -> string?,       glideMax = () -> number?,
---   send = (key, remoteName, payload),                  recordsGet = (key) -> carnet | nil,
+--   canEnter = (key, trackId) -> boolean (optionnel : accès à la piste), send = (key, remoteName, payload), teleport = (key, pos, lookAt) -> place le personnage sur la ligne de départ (AntiExploit),                  recordsGet = (key) -> carnet | nil,
+--   boards? = GlobalBoards (classements globaux),
 --   recordsUpdate = (key, fn(carnet)) -> boolean,       progression = { reportPlan }, (Progression émet les événements de mission),
 --   playerOf = (key) -> objet joueur (transmis tel quel à progression),
 -- }
@@ -20,6 +21,7 @@ Controller.Errors = {
 	Cooldown = "cooldown",
 	Busy = "already_in_race",
 	UnknownTrack = "unknown_track",
+	Locked = "track_locked",
 	BadMode = "bad_mode",
 	ModeUnavailable = "mode_unavailable",
 	TooManyRaces = "too_many_races",
@@ -127,6 +129,10 @@ function Controller:join(key: string, trackId: any, mode: any)
 	if not self.d.modules.TrackValidator.validate(track, mode, self.d.cfg, self.d.modules.Geometry) then
 		return false, E.ModeUnavailable
 	end
+	-- licence / niveau requis pour la piste (Progression.canEnterTrack) : refus avant toute inscription
+	if self.d.canEnter and not self.d.canEnter(key, trackId) then
+		return false, E.Locked
+	end
 	local lobbyKey = trackId .. ":" .. mode
 	local race = self.openLobby[lobbyKey] and self.races[self.openLobby[lobbyKey]]
 	if race and (race.core.phase ~= "lobby" or race.solo) then
@@ -157,9 +163,36 @@ function Controller:join(key: string, trackId: any, mode: any)
 	return true, race.id
 end
 
+-- Emplacements de départ : sur la ligne, répartis latéralement (4 studs), face au premier point à franchir.
+function Controller.startSlots(race, count: number)
+	local geo_start = race.track.race.start
+	local target = (race.track.race.checkpoints[1] and race.track.race.checkpoints[1].pos) or race.track.race.finish.pos
+	local dx, dz = target.X - geo_start.X, target.Z - geo_start.Z
+	local len = math.sqrt(dx * dx + dz * dz)
+	if len < 1e-6 then
+		dx, dz, len = 0, 1, 1
+	end
+	local fx, fz = dx / len, dz / len
+	local rx, rz = fz, -fx -- perpendiculaire (droite)
+	local slots = {}
+	for i = 1, count do
+		local offset = (i - (count + 1) / 2) * 4
+		slots[i] = { X = geo_start.X + rx * offset, Y = geo_start.Y, Z = geo_start.Z + rz * offset }
+	end
+	return slots, target
+end
+
 function Controller:startRace(race, now: number)
 	local ok, goAt = race.core:start(now)
 	if ok then
+		-- Placement sur la ligne : téléportation légitime (fenêtre AntiExploit ouverte par deps.teleport), le cœur repart de là.
+		if self.d.teleport then
+			local slots, lookAt = Controller.startSlots(race, #race.core.order)
+			for i, key in race.core.order do
+				self.d.teleport(key, slots[i], lookAt)
+				race.core:reposition(key, slots[i], now)
+			end
+		end
 		if self.openLobby[race.trackId .. ":" .. race.mode] == race.id then
 			self.openLobby[race.trackId .. ":" .. race.mode] = nil
 		end
@@ -241,6 +274,9 @@ local function finalize(self, race, now: number)
 			if result and result.accepted then
 				flags[e.key] = result
 				self.registry.submit(race.trackId, race.mode, e.key, e.time, now)
+				if d.boards then
+					pcall(d.boards.submitRaceTime, d.boards, race.trackId, race.mode, e.key, e.time, now)
+				end
 			end
 		end
 	end

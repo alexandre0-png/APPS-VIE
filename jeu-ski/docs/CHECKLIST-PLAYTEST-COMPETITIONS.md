@@ -33,3 +33,9 @@ Prérequis : build Rojo `jeu-ski/default.project.json`, mode Studio (les pistes 
 1. 40 joueurs : coût du tick de courses (échantillonnage 5 Hz × coureurs) et de batailles (30 Hz) ; `Analytics.snapshot()`.
 2. Aucune fuite : après 10 courses et 3 matchs, `controller.races`/`matches` vides, pool à 0.
 3. Client malveillant : appels `RaceJoin`/`ThrowSnowball` hors schéma, rafales, Vector3 NaN : refus par RemoteRouter, infractions comptées.
+
+## F. 2e vague (à jouer, non exécuté)
+1. Placement au départ : les 3+ coureurs apparaissent côte à côte sur la ligne face au premier point, sans correction de position AntiExploit ni faux départ.
+2. Manches (`teams`) : manche gagnée au score ou au temps, entracte de 8 s, remise en place de tous, scores remis à zéro, annonce de la manche suivante ; victoire à 2 manches ; 1-1 puis égalité = nul ; départ d'un camp entier = interruption sans récompense.
+3. Classements globaux : `RequestRaceBoard` / `RequestBattleBoard` renvoient le top 20 ; un meilleur temps remplace l'ancien, un moins bon est ignoré ; deux serveurs voient le même classement après ≤ 30 s ; budget DataStore (Analytics) raisonnable sous 40 joueurs.
+4. Freestyle : en attente du contrat de score de tricks de Glisse.

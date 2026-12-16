@@ -29,6 +29,7 @@ function Bridge.raceContext(entry, ctx)
 		difficultyColor = ctx.track.difficulty,
 		discipline = ctx.discipline or ctx.bridge.DefaultDiscipline,
 		trackId = ctx.track.id,
+		night = ctx.track.night == true, -- missions « course de nuit »
 	}
 end
 
