@@ -26,7 +26,7 @@ function F.track(extra)
 			finish = { pos = v(0, 40, 900) },
 			gates = {},
 			laps = 1,
-			parTime = { fast = 20, slow = 60 },
+			parTime = { fast = 10, slow = 60 },
 		},
 	}
 	if extra then

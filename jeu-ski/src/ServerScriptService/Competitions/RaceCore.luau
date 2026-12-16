@@ -172,7 +172,7 @@ function RaceCore:update(now: number)
 		self.phase = "running"
 		table.insert(events, { type = "go", at = self.goAt })
 	end
-	if self.phase == "running" then
+	if self.phase == "countdown" or self.phase == "running" then
 		local lastStart = self.goAt
 		for _, key in self.order do
 			lastStart = math.max(lastStart, self.runners[key].startAt)
@@ -186,6 +186,8 @@ function RaceCore:update(now: number)
 		end
 		if active == 0 then
 			close(self, now, "all_done", events)
+		elseif self.phase == "countdown" then
+			return events -- les autres fins ne s'appliquent qu'une fois la course lancée
 		elseif now - lastStart > self.cfg.MaxRaceSeconds then
 			close(self, now, "timeout", events)
 		elseif self.firstFinishAt and now - self.firstFinishAt > self.cfg.CloseAfterFirstFinishSeconds then
@@ -200,9 +202,16 @@ end
 ----------------------------------------------------------------------------------------------------
 
 -- Téléportation légitime (réapparition après chute) : la prochaine mesure repart de cette position sans segment.
-function RaceCore:reposition(key: string, pos, t: number)
+-- reason : motif d'une correction AntiExploit ("speed" | "upward" | "teleport") = infraction comptée ; "server" = légitime.
+function RaceCore:reposition(key: string, pos, t: number, reason: string?)
 	local r = self.runners[key]
 	if r then
+		if reason == "speed" or reason == "upward" or reason == "teleport" then
+			r.implausible += 1
+			if reason == "teleport" or r.implausible > self.cfg.MaxImplausibleSamples then
+				disqualify(r, "implausible_movement", {})
+			end
+		end
 		r.lastPos = pos
 		r.lastT = t
 		if r.status == "waiting" then
@@ -263,7 +272,8 @@ local function finishRunner(self, r, finishT: number, events)
 		r.nextGate = #self.gates + 1
 	end
 	local raw = finishT - r.startAt
-	if raw < self.minTime * self.cfg.MinTimeFraction then
+	local par = self.race.parTime
+	if raw < self.minTime * self.cfg.MinTimeFraction or (par and par.fast and raw < par.fast * self.cfg.ParFloorFactor) then
 		disqualify(r, "impossible_time", events)
 		return
 	end
@@ -393,9 +403,11 @@ function RaceCore:sample(key: string, pos, t: number)
 	-- Vraisemblance du déplacement (mêmes seuils que l'anti-triche de mouvement).
 	local verdict = self.plaus.check({ pos = prevPos, t = prevT }, { pos = pos, t = t }, self.limits, self.glideMax)
 	if verdict ~= "ok" then
+		-- La référence NE avance PAS : un saut ne devient jamais la nouvelle base d'un mouvement « valide ».
+		r.lastPos, r.lastT = prevPos, prevT
 		r.implausible += 1
 		table.insert(events, { type = "ignored", key = key, reason = verdict })
-		if r.implausible > self.cfg.MaxImplausibleSamples then
+		if verdict == "teleport" or r.implausible > self.cfg.MaxImplausibleSamples then
 			disqualify(r, "implausible_movement", events)
 		end
 		return events
