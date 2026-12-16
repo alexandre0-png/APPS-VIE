@@ -1,0 +1,3 @@
+297a298,299
+>     if pn in ("Caisse", "Toit", "Peint"): rough = 0.28; pb.inputs["Coat Weight"].default_value = 0.6; pb.inputs["Coat Roughness"].default_value = 0.1
+>     if pn == "Alu": rough, metal = 0.32, 0.9

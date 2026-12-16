@@ -16,3 +16,8 @@ Cible : une vraie station alpine photographiée (Courchevel, Val Thorens, Tignes
 
 ## Livraison
 Par lots (village, remontées, forêt, falaises, sommet), chaque lot testé dans Studio par l'utilisateur avant le lot suivant. Rien n'est promis comme photoréaliste avant ce test visuel.
+
+## Lot 1 — remontées (en cours, 2026-12-16)
+- **Gondola_Cabin v2** : `assets/fbx_v2/Gondola_Cabin.fbx` (15 pièces, 2792 triangles, 8×9×8 studs), source `assets/src/make_lift_pbr.py` (+ `lib_ski.diff` : peinture vernie, alu brossé). Caisse arrondie peinte, pare-chocs caoutchouc, montants alu, joints de portes, banquettes, toit bombé, fourche de suspente et pince. Rendus : `assets/apercu/Gondola_Cabin_v0/v1.png`.
+- **Limites reconnues** : l'empreinte reste carrée (spec 8×9×8 de `DecorModels`) ; le vitrage est un volume plein, pas encore une coque fine ; aucune texture PBR (normal/roughness) générée, couleurs unies + matériaux de rendu Blender. Ce n'est pas encore du photoréalisme, c'est la première étape géométrique.
+- **Reste du lot** : `Pylon_Lift_A/B` (treillis à poulies), `Chair_3/4/6`, `Gondola_StationBottom/Top`, `Dragline_Plate`, `Carpet_*`, puis le jeu de textures PBR (acier, peinture, caoutchouc, béton) en 1024².
