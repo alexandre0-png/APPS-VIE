@@ -496,4 +496,181 @@ k(
 	"Impossibile caricare la stagione. Riprova più tardi."
 )
 
+-- Courses : erreurs serveur (Notify), lobby, résultats ------------------------------------------
+k(
+	"race.error.cooldown",
+	"Attends un instant avant de relancer.",
+	"Wait a moment before trying again.",
+	"Espera un momento antes de volver a intentarlo.",
+	"Warte kurz, bevor du es erneut versuchst.",
+	"Espera um momento antes de tentar de novo.",
+	"Attendi un momento prima di riprovare."
+)
+k(
+	"race.error.already_in_race",
+	"Tu es déjà dans une course.",
+	"You are already in a race.",
+	"Ya estás en una carrera.",
+	"Du bist bereits in einem Rennen.",
+	"Já estás numa corrida.",
+	"Sei già in una gara."
+)
+k("race.error.unknown_track", "Piste inconnue.", "Unknown track.", "Pista desconocida.", "Unbekannte Piste.", "Pista desconhecida.", "Pista sconosciuta.")
+k("race.error.bad_mode", "Mode de course invalide.", "Invalid race mode.", "Modo de carrera no válido.", "Ungültiger Rennmodus.", "Modo de corrida inválido.", "Modalità di gara non valida.")
+k(
+	"race.error.mode_unavailable",
+	"Ce mode n'est pas disponible sur cette piste.",
+	"This mode is not available on this track.",
+	"Este modo no está disponible en esta pista.",
+	"Dieser Modus ist auf dieser Piste nicht verfügbar.",
+	"Este modo não está disponível nesta pista.",
+	"Questa modalità non è disponibile su questa pista."
+)
+k(
+	"race.error.too_many_races",
+	"Trop de courses en cours. Réessaie bientôt.",
+	"Too many races running. Try again soon.",
+	"Demasiadas carreras en curso. Inténtalo pronto.",
+	"Zu viele Rennen laufen. Versuche es bald erneut.",
+	"Demasiadas corridas em curso. Tenta em breve.",
+	"Troppe gare in corso. Riprova a breve."
+)
+k(
+	"race.error.not_in_race",
+	"Tu n'es dans aucune course.",
+	"You are not in a race.",
+	"No estás en ninguna carrera.",
+	"Du bist in keinem Rennen.",
+	"Não estás em nenhuma corrida.",
+	"Non sei in nessuna gara."
+)
+k(
+	"race.error.race_not_open",
+	"Cette course n'accepte plus de participants.",
+	"This race is no longer open.",
+	"Esta carrera ya no admite participantes.",
+	"Dieses Rennen nimmt keine Teilnehmer mehr an.",
+	"Esta corrida já não aceita participantes.",
+	"Questa gara non accetta più partecipanti."
+)
+k("race.error.full", "La course est complète.", "The race is full.", "La carrera está completa.", "Das Rennen ist voll.", "A corrida está cheia.", "La gara è al completo.")
+k(
+	"race.error.progression_unavailable",
+	"Récompenses indisponibles pour le moment.",
+	"Rewards unavailable right now.",
+	"Recompensas no disponibles ahora.",
+	"Belohnungen gerade nicht verfügbar.",
+	"Recompensas indisponíveis agora.",
+	"Ricompense non disponibili ora."
+)
+k(
+	"race.error.progression_error",
+	"Récompenses indisponibles pour le moment.",
+	"Rewards unavailable right now.",
+	"Recompensas no disponibles ahora.",
+	"Belohnungen gerade nicht verfügbar.",
+	"Recompensas indisponíveis agora.",
+	"Ricompense non disponibili ora."
+)
+k(
+	"battle.error.cooldown",
+	"Attends un instant avant de relancer.",
+	"Wait a moment before trying again.",
+	"Espera un momento antes de volver a intentarlo.",
+	"Warte kurz, bevor du es erneut versuchst.",
+	"Espera um momento antes de tentar de novo.",
+	"Attendi un momento prima di riprovare."
+)
+k(
+	"battle.error.already_in_battle",
+	"Tu es déjà dans une bataille.",
+	"You are already in a battle.",
+	"Ya estás en una batalla.",
+	"Du bist bereits in einer Schlacht.",
+	"Já estás numa batalha.",
+	"Sei già in una battaglia."
+)
+k(
+	"battle.error.bad_mode",
+	"Mode de bataille invalide.",
+	"Invalid battle mode.",
+	"Modo de batalla no válido.",
+	"Ungültiger Schlachtmodus.",
+	"Modo de batalha inválido.",
+	"Modalità di battaglia non valida."
+)
+k(
+	"battle.error.no_arena",
+	"Aucune arène libre pour le moment.",
+	"No free arena right now.",
+	"No hay arena libre ahora.",
+	"Gerade keine freie Arena.",
+	"Sem arena livre de momento.",
+	"Nessuna arena libera al momento."
+)
+k(
+	"battle.error.too_many_matches",
+	"Trop de batailles en cours. Réessaie bientôt.",
+	"Too many battles running. Try again soon.",
+	"Demasiadas batallas en curso. Inténtalo pronto.",
+	"Zu viele Schlachten laufen. Versuche es bald erneut.",
+	"Demasiadas batalhas em curso. Tenta em breve.",
+	"Troppe battaglie in corso. Riprova a breve."
+)
+k(
+	"battle.error.not_in_battle",
+	"Tu n'es dans aucune bataille.",
+	"You are not in a battle.",
+	"No estás en ninguna batalla.",
+	"Du bist in keiner Schlacht.",
+	"Não estás em nenhuma batalha.",
+	"Non sei in nessuna battaglia."
+)
+k(
+	"battle.error.progression_unavailable",
+	"Récompenses indisponibles pour le moment.",
+	"Rewards unavailable right now.",
+	"Recompensas no disponibles ahora.",
+	"Belohnungen gerade nicht verfügbar.",
+	"Recompensas indisponíveis agora.",
+	"Ricompense non disponibili ora."
+)
+k("ui.race.mode_time_trial.btn", "Contre-la-montre", "Time trial", "Contrarreloj", "Zeitfahren", "Contrarrelógio", "A cronometro")
+k("ui.race.mode_classic.btn", "Course", "Race", "Carrera", "Rennen", "Corrida", "Gara")
+k("ui.race.mode_slalom.btn", "Slalom", "Slalom", "Slalom", "Slalom", "Slalom", "Slalom")
+k("ui.race.leave.btn", "Abandonner", "Leave race", "Abandonar", "Aufgeben", "Abandonar", "Abbandona")
+k(
+	"ui.race.hint",
+	"Choisis une piste et un mode de course.",
+	"Pick a track and a race mode.",
+	"Elige una pista y un modo de carrera.",
+	"Wähle eine Piste und einen Rennmodus.",
+	"Escolhe uma pista e um modo de corrida.",
+	"Scegli una pista e una modalità di gara."
+)
+k(
+	"ui.race.empty.body",
+	"Aucune piste disponible pour une course.",
+	"No track available for a race.",
+	"No hay pistas disponibles para una carrera.",
+	"Keine Piste für ein Rennen verfügbar.",
+	"Sem pistas disponíveis para uma corrida.",
+	"Nessuna pista disponibile per una gara."
+)
+k("ui.race.lobby.label", "Départ dans {s} s", "Starting in {s} s", "Salida en {s} s", "Start in {s} s", "Partida em {s} s", "Partenza tra {s} s")
+k("ui.race.countdown.label", "{s}", "{s}", "{s}", "{s}", "{s}", "{s}")
+k("ui.race.go.label", "Partez !", "Go!", "¡Ya!", "Los!", "Já!", "Via!")
+k("ui.race.cancelled.label", "Course annulée", "Race cancelled", "Carrera cancelada", "Rennen abgebrochen", "Corrida cancelada", "Gara annullata")
+k("ui.race.result.title", "Résultat", "Result", "Resultado", "Ergebnis", "Resultado", "Risultato")
+k("ui.race.rank.label", "Place {rank}/{total}", "Place {rank}/{total}", "Puesto {rank}/{total}", "Platz {rank}/{total}", "Lugar {rank}/{total}", "Posto {rank}/{total}")
+k("ui.race.time.label", "Temps : {time}", "Time: {time}", "Tiempo: {time}", "Zeit: {time}", "Tempo: {time}", "Tempo: {time}")
+k("ui.race.penalty.label", "Pénalité : +{s} s", "Penalty: +{s} s", "Penalización: +{s} s", "Strafe: +{s} s", "Penalização: +{s} s", "Penalità: +{s} s")
+k("ui.race.dnf.label", "Non classé", "Did not finish", "No clasificado", "Nicht gewertet", "Não classificado", "Non classificato")
+k("ui.race.dq.label", "Disqualifié", "Disqualified", "Descalificado", "Disqualifiziert", "Desqualificado", "Squalificato")
+k("ui.race.pb.label", "Record perso", "Personal best", "Mejor marca", "Persönlicher Rekord", "Melhor marca", "Record personale")
+k("ui.race.daybest.label", "Record du jour", "Day best", "Récord del día", "Tagesrekord", "Recorde do dia", "Record del giorno")
+k("ui.race.weekbest.label", "Record semaine", "Week best", "Récord semanal", "Wochenrekord", "Recorde semanal", "Record settimana")
+k("ui.race.reward.label", "Récompense versée", "Reward granted", "Recompensa entregada", "Belohnung erhalten", "Recompensa entregue", "Ricompensa assegnata")
+k("ui.race.close.btn", "OK", "OK", "OK", "OK", "OK", "OK")
+
 return Strings

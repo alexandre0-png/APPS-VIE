@@ -223,6 +223,38 @@ H.test("boutique, équipement, saison : clés de texte du catalogue présentes (
 	end
 end)
 
+H.test("erreurs de Compétitions : chaque code d'erreur des contrôleurs a sa clé race.error.* / battle.error.* (6 langues)", function()
+	local function codes(path)
+		local source = fs.readFile(path)
+		local block = string.match(source, "Controller%.Errors = (%b{})")
+		H.ok(block ~= nil, "bloc Errors introuvable : " .. path)
+		local out = {}
+		for code in string.gmatch(block, '"([a-z_]+)"') do
+			table.insert(out, code)
+		end
+		return out
+	end
+	local racePath = if fs.isDir("src") then "src/ServerScriptService/Competitions/RaceController.luau" else "jeu-ski/src/ServerScriptService/Competitions/RaceController.luau"
+	local battlePath = if fs.isDir("src") then "src/ServerScriptService/SnowBattle/BattleController.luau" else "jeu-ski/src/ServerScriptService/SnowBattle/BattleController.luau"
+	local nRace, nBattle = 0, 0
+	for _, code in codes(racePath) do
+		entryOf("race.error." .. code)
+		nRace += 1
+	end
+	for _, code in codes(battlePath) do
+		entryOf("battle.error." .. code)
+		nBattle += 1
+	end
+	H.ok(nRace >= 8 and nBattle >= 5, "codes lus : " .. nRace .. "/" .. nBattle)
+	for _, code in { "progression_unavailable", "progression_error" } do
+		entryOf("race.error." .. code)
+	end
+	entryOf("battle.error.progression_unavailable")
+	for _, mode in { "time_trial", "classic", "slalom" } do
+		entryOf("ui.race.mode_" .. mode .. ".btn")
+	end
+end)
+
 H.test("Text : interpolation, repli de langue, choix de langue", function()
 	H.eq(text:t("ui.tuto.progress.label", "en", { n = 3, total = 12 }), "Step 3/12")
 	H.eq(text:t("ui.tuto.progress.label", "de", { n = 1, total = 12 }), "Schritt 1/12")
