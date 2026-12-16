@@ -1248,25 +1248,50 @@ end)
 ----------------------------------------------------------------------------------------------------
 -- Descente libre, exploration, tutoriel, saison (blocants d'une 1re version testable)
 ----------------------------------------------------------------------------------------------------
-H.test("tutoriel : prime 150 pièces + 60 XP versée une seule fois, après la durée minimale depuis « active »", function()
-	local P, player, data, _, store = loadProgressionCo()
-	P.onTutorialState(player, "done")
-	H.eq(store.p, nil, "« done » sans « active » : aucune prime")
+H.test("tutoriel : prime versée une seule fois, seulement après done ET une action observée côté serveur", function()
+	local P, player, _, _, store = loadProgressionCo()
 	P.onTutorialState(player, "active")
 	P.onTutorialState(player, "done")
-	H.eq(store.p, nil, "« done » immédiat : aucune prime (durée minimale)")
-	data.progression.tutorialStartedAt = os.time() - EconomyConfig.Onboarding.minSeconds - 1
+	H.eq(store.p, nil, "active puis done sans jouer : aucune prime")
+	local r = P.reportActivity(player, req("descent", { result = "finish", content = "d:1", txId = "descent:o1:42" }))
+	H.ok(r.ok, tostring(r.err))
+	local walletAfter = store.p.wallet.coins
+	H.ok(walletAfter >= EconomyConfig.Onboarding.tutorialCoins, "prime versée avec la première action réelle")
+	P.onTutorialState(player, "done")
+	P.onTutorialState(player, "done")
+	H.eq(store.p.wallet.coins, walletAfter, "une seule fois")
+end)
+
+H.test("tutoriel : skipped ne verse rien, même après une action observée", function()
+	local P, player, _, _, store = loadProgressionCo()
 	P.onTutorialState(player, "skipped")
-	H.eq(store.p, nil, "« skipped » : aucune prime")
+	H.ok(P.reportActivity(player, req("race", { txId = "race:O3:42" })).ok)
+	local race = store.p.wallet.coins
+	H.ok(race < EconomyConfig.Onboarding.tutorialCoins + 475, "aucune prime de tutoriel")
+end)
+
+H.test("tutoriel : action observée AVANT done -> prime au done, jamais deux fois", function()
+	local P, player, data, _, store = loadProgressionCo()
+	H.ok(P.reportActivity(player, req("race", { txId = "race:O2:42" })).ok)
+	local before = store.p.wallet.coins
 	P.onTutorialState(player, "done")
-	H.eq(store.p.wallet.coins, EconomyConfig.Onboarding.tutorialCoins, "150 pièces")
-	H.eq(store.p.wallet.xp, EconomyConfig.Onboarding.tutorialXp, "60 XP")
+	H.eq(store.p.wallet.coins - before, EconomyConfig.Onboarding.tutorialCoins, "150 pièces à done")
+	H.ok(data.progression.tutorialRewarded, "marqué versé")
+	data.progression.tutorialRewarded = nil -- profil restauré : le txId empêche un second versement
 	P.onTutorialState(player, "done")
-	P.onTutorialState(player, "done")
+	H.eq(store.p.wallet.coins - before, EconomyConfig.Onboarding.tutorialCoins, "idempotent par txId")
+end)
+
+H.test("tutoriel : en cours posé avant le versement, repris au chargement si le plantage a eu lieu entre les deux", function()
+	local _, player, data, _, store, sig = loadProgressionCo()
+	data.progression.tutorialDone = true
+	data.progression.observedAction = true
+	data.progression.tutorialPending = true
+	sig.loaded[1](player)
+	H.eq(store.p.wallet.coins, EconomyConfig.Onboarding.tutorialCoins, "versé à la reprise")
+	H.ok(data.progression.tutorialRewarded and not data.progression.tutorialPending, "marqué versé")
+	sig.loaded[1](player)
 	H.eq(store.p.wallet.coins, EconomyConfig.Onboarding.tutorialCoins, "une seule fois")
-	data.progression.tutorialRewarded = nil -- profil restauré : le txId empêche tout de même un second versement
-	P.onTutorialState(player, "done")
-	H.eq(store.p.wallet.coins, EconomyConfig.Onboarding.tutorialCoins, "idempotent par txId")
 end)
 
 H.test("saison : points d'activité gagnés par reportActivity (clé de l'activité), jamais par un multiplicateur de passe", function()
@@ -1300,17 +1325,6 @@ H.test("saison : points d'activité gagnés par reportActivity (clé de l'activi
 	})
 	H.ok(P2.reportActivity(player2, req("race", { txId = "race:S2:42" })).ok)
 	H.ok(store2.p.wallet.coins > 0, "pièces versées malgré l'erreur de saison")
-end)
-
-H.test("tutoriel : « en cours » posé avant le versement, repris au chargement si le plantage a eu lieu entre les deux", function()
-	local P, player, data, _, store, sig = loadProgressionCo()
-	data.progression.tutorialStartedAt = os.time() - EconomyConfig.Onboarding.minSeconds - 1
-	data.progression.tutorialPending = true -- plantage après la marque, avant le versement
-	sig.loaded[1](player)
-	H.eq(store.p.wallet.coins, EconomyConfig.Onboarding.tutorialCoins, "versé à la reprise")
-	H.ok(data.progression.tutorialRewarded and not data.progression.tutorialPending, "marqué versé")
-	sig.loaded[1](player)
-	H.eq(store.p.wallet.coins, EconomyConfig.Onboarding.tutorialCoins, "une seule fois")
 end)
 
 H.test("record de descente : référence plafonnée, amélioration minimale, isRecord sans écriture", function()

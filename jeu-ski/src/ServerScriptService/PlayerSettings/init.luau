@@ -6,6 +6,11 @@ local Names = require(ReplicatedStorage.Remotes.Definitions).Names
 local SettingsCore = require(script.SettingsCore)
 
 local PlayerSettings = {}
+PlayerSettings.rejected = 0 -- demandes refusées (clé inconnue, valeur invalide, transition de tutoriel interdite)
+
+function PlayerSettings.stats()
+	return { rejected = PlayerSettings.rejected }
+end
 
 local DEFAULT_TUTORIAL_STEPS = 12 -- borne du schéma de la remote si Config.UI est absent
 
@@ -30,9 +35,11 @@ function PlayerSettings.init(deps)
 	end
 
 	router.on(Names.SetSetting, function(player, key, n)
-		local value, why = SettingsCore.decode(spec, key, n)
+		-- Liste blanche (Config.UI.Settings.Spec) : une clé inconnue ou une valeur invalide est rejetée en silence et
+		-- comptée ; la clé fournie par le client n'est jamais journalisée (pas d'injection dans les logs).
+		local value = SettingsCore.decode(spec, key, n)
 		if value == nil then
-			warn(string.format("[PlayerSettings] %s : SetSetting(%s) refusé : %s", player.Name, key, tostring(why)))
+			PlayerSettings.rejected += 1
 			return
 		end
 		PlayerData.update(player, "settings", function(settings)
@@ -41,16 +48,22 @@ function PlayerSettings.init(deps)
 	end)
 
 	router.on(Names.SetTutorialState, function(player, status, index)
-		local state = SettingsCore.tutorialState(status, index, maxSteps)
-		if not state then
+		-- État monotone : jamais de retour en arrière, avancée par étapes (SettingsCore.advanceTutorial).
+		local accepted = nil
+		PlayerData.update(player, "progression", function(progression)
+			accepted = SettingsCore.advanceTutorial(progression.tutorial, status, index, maxSteps)
+			if accepted then
+				progression.tutorial = accepted
+			end
+		end)
+		if not accepted then
+			PlayerSettings.rejected += 1
 			return
 		end
-		PlayerData.update(player, "progression", function(progression)
-			progression.tutorial = state
-		end)
-		-- Prime de tutoriel (Économie) : décidée et dédupliquée côté serveur par Progression.onTutorialState.
+		-- Prime de tutoriel (Économie) : décidée et dédupliquée côté serveur par Progression.onTutorialState
+		-- (exige en plus une action réelle observée côté serveur).
 		if deps.onTutorialState then
-			deps.onTutorialState(player, state.status)
+			deps.onTutorialState(player, accepted.status)
 		end
 	end)
 end
