@@ -30,6 +30,7 @@ local ZooIncome = require(WildRush:WaitForChild("ZooIncome"))
 local Variants = require(WildRush:WaitForChild("Variants"))
 local Hub = require(WildRush:WaitForChild("Hub"))
 local ReturnCalendar = require(WildRush:WaitForChild("ReturnCalendar"))
+local LevelRewards = require(WildRush:WaitForChild("LevelRewards"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local PassVerify = require(script.Parent:WaitForChild("PassVerify"))
@@ -54,6 +55,7 @@ do
 end
 
 local REQUEST_INTERVAL = 0.15
+local TOKEN_INTERVAL = 1 -- jeton d'amelioration (P3) : une utilisation par seconde au plus, et une seule a la fois
 
 function ZooService.init(sender)
 	notify = sender
@@ -421,7 +423,8 @@ function ZooService.spawnWeights(player, perks)
 end
 
 -- Actions qui creditent des pieces : refusees tant que DataService.canCredit est faux (verrou de session).
-local CREDIT_ACTIONS = { collect = true, calendarClaim = true, calendarReward = true, returnClaim = true }
+local CREDIT_ACTIONS =
+	{ collect = true, calendarClaim = true, calendarReward = true, returnClaim = true, useToken = true }
 local CALENDAR_PAY = { calendarClaim = true, calendarReward = true, returnClaim = true }
 
 -- « Calendrier de retour » : resume pour la pastille rouge du bateau (Progress.view). nil si le zoo n'est pas pret.
@@ -502,6 +505,15 @@ function ZooService.handle(player, request)
 		end
 		rec.LastCalendar = c
 	end
+	if request.action == "useToken" then
+		-- jeton (P3) : cadence propre et une seule utilisation a la fois (ecriture de la sauvegarde en cours)
+		local c = os.clock()
+		if rec.Collecting or c - (rec.LastToken or -math.huge) < TOKEN_INTERVAL then
+			notify(player, "ZooResult", { Action = request.action, Ok = false, Reason = "busy" })
+			return { ok = false, reason = "busy" }
+		end
+		rec.LastToken = c
+	end
 	if CREDIT_ACTIONS[request.action] and not DataService.canCredit(player) then
 		-- verrou de session non confirme : aucun encaissement ni recompense (la caisse et le jour restent intacts)
 		notify(player, "ZooResult", { Action = request.action, Ok = false, Reason = "credits_paused" })
@@ -536,6 +548,24 @@ function ZooService.handle(player, request)
 		end
 		if not saved then
 			rec.State.cash = math.min(rec.State.cash + result.gained / (rec.DoubleZoo and 2 or 1), ZooState.MAX_CASH)
+			result = { ok = false, reason = "save_failed", coins = data.Coins }
+		end
+	end
+	if result.ok and request.action == "useToken" then
+		-- jeton consomme + niveau monte : ECRITS avant d'etre confirmes (meme regle que le calendrier). Echec d'ecriture :
+		-- annulation exacte (jeton rendu, niveau d'avant), rien n'est perdu ni double.
+		rec.Collecting = true
+		local waitUntil = os.clock() + 10
+		while rec.Saving and os.clock() < waitUntil do
+			task.wait(0.1)
+		end
+		local saved = ZooService.save(player)
+		if saved and records[player] ~= rec then
+			rec.Collecting = false
+			return { ok = false, reason = "left" }
+		end
+		if not saved then
+			ZooState.undoToken(rec.State, result.receipt)
 			result = { ok = false, reason = "save_failed", coins = data.Coins }
 		end
 	end
@@ -589,6 +619,7 @@ function ZooService.handle(player, request)
 		Reason = result.reason,
 		Gained = result.gained,
 		Cost = result.cost,
+		Level = result.level,
 		Uid = result.uid,
 		Item = result.item, -- calendrier de retour : decor offert, serie et bonus (affichage seulement)
 		Streak = result.streak,
@@ -597,6 +628,36 @@ function ZooService.handle(player, request)
 	})
 	ZooService.push(player)
 	return result
+end
+
+-- Recompenses de niveau livrees au ZOO (P3) : jetons d'amelioration (niveaux 2 et 4) et decor de fin d'ile (niveau 5),
+-- d'apres les drapeaux LevelClaimed du profil (LevelRewards.zooGrants). Idempotent (une cle par ile et niveau) : appele par
+-- Progress.checkLevels a chaque verification, donc aussi a la connexion (rattrapage d'un profil qui avait deja valide ces
+-- niveaux). Rien pendant un gel du verrou de session ni si le zoo n'est pas pret. Retour : nombre de livraisons.
+function ZooService.syncLevelRewards(player)
+	local rec = records[player]
+	local data = liveData(player)
+	if not rec or not data or rec.Failed or rec.Loading or not DataService.canCredit(player) then
+		return 0
+	end
+	local grants = LevelRewards.zooGrants(data)
+	local n = 0
+	for _, t in ipairs(grants.Tokens) do
+		if ZooState.grantToken(rec.State, t.Island, t.Level) then
+			n += 1
+		end
+	end
+	for _, key in ipairs(grants.Decors) do
+		if ZooState.grantBonus(rec.State, key) then
+			n += 1
+		end
+	end
+	if n > 0 then
+		rec.Dirty = true
+		task.spawn(ZooService.save, player)
+		ZooService.push(player)
+	end
+	return n
 end
 
 -- CHANGEMENT DE NOM DU ZOO ------------------------------------------------------------------------------

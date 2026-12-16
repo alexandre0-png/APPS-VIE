@@ -218,7 +218,7 @@ do
 		boat:find("ZooDeck.boatPlan(rows, tier)", 1, true) ~= nil
 			and boat:find("ZooDeck.cannonPlan(rows)", 1, true) ~= nil
 			and boat:find("ZooDeck.skyPlan(rows", 1, true) ~= nil
-			and boat:find("ZooDeck.penPlan(entry)", 1, true) ~= nil
+			and boat:find("ZooDeck.penPlan(entry", 1, true) ~= nil -- P3 : penPlan(entry, true) (stades)
 			and boat:find("buildHull(model", 1, true) ~= nil
 	)
 	check(

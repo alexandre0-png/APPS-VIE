@@ -169,6 +169,8 @@ function Model.resultText(res)
 			return string.format("Recette encaissée : +%s pièces", Model.number(res.Gained or 0))
 		elseif res.Action == "upgrade" then
 			return string.format("Habitat amélioré (-%s pièces)", Model.number(res.Cost or 0))
+		elseif res.Action == "useToken" then
+			return string.format("Jeton utilisé : habitat au niveau %d !", tonumber(res.Level) or 0)
 		elseif res.Action == "buy" or res.Action == "calendarBuy" then
 			return string.format("Achat effectué (-%s pièces)", Model.number(res.Cost or 0))
 		elseif res.Action == "clean" then
@@ -432,6 +434,12 @@ function Model.habitatDetail(view, speciesId, coins)
 	if cost then
 		detail.UpgradeText = "AMÉLIORER : " .. Model.number(cost)
 	end
+	-- jeton d'amelioration (P3) : propose seulement si le serveur dit qu'un jeton de l'ile peut monter cet habitat
+	local tokenMax = view.Tokens and view.Tokens.MaxLevel or 4
+	detail.TokenOk = h.TokenOk == true and level < tokenMax
+	if detail.TokenOk then
+		detail.TokenText = string.format("Utiliser un jeton (niveau %d)", level + 1)
+	end
 	for _, row in ipairs(Model.perkLevels(speciesId, level)) do
 		row.State = perkState(row)
 		row.Locked = row.State == "locked"
@@ -443,6 +451,24 @@ function Model.habitatDetail(view, speciesId, coins)
 		table.insert(detail.Rows, row)
 	end
 	return detail
+end
+
+-- Bandeau des jetons d'amelioration (P3) en tete du zoo : nil sans jeton ; sinon { Total, Text }.
+function Model.tokenBand(view)
+	local t = view and view.Tokens
+	local n = t and type(t.Total) == "number" and t.Total == t.Total and math.floor(t.Total) or 0
+	if n <= 0 then
+		return nil
+	end
+	return {
+		Total = n,
+		Text = string.format(
+			"%d jeton%s d'amélioration (jusqu'au niveau %d)",
+			n,
+			n > 1 and "s" or "",
+			t.MaxLevel or 4
+		),
+	}
 end
 
 -- Objectif de niveau d'ile lie a un habitat (IMPL-HABITATS-NIVEAUX) : texte court pour la fiche de l'habitat, ou nil.

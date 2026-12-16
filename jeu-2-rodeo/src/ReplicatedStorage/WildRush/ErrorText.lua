@@ -63,6 +63,8 @@ ErrorText.REASONS = {
 	name_not_paid = "Le changement de nom n'est pas débloqué.",
 	purchase_started = "Termine l'achat : le nom sera appliqué ensuite.",
 	busy = "Une action est déjà en cours.",
+	no_token = "Aucun jeton d'amélioration pour cette île.",
+	token_max_level = "Un jeton monte un habitat jusqu'au niveau 4 seulement.",
 	-- recus Robux, mode test
 	already_rewarded = "Récompense déjà reçue.",
 	bad_receipt = "Achat non reconnu, réessaie.",

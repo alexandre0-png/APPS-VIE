@@ -199,7 +199,9 @@ end
 
 -- Plan d'une parcelle (repere : centre de la parcelle, y = 0 dessus du pont). Retour : specs, meta
 -- meta = { Kind, Level, Label, Wander = rectangle de promenade (sans l'animal : voir wanderRect) }.
-function ZooDeck.penPlan(entry: any)
+-- staged = true (BoatFactory, P3) : le foin / rocher / buisson (niveau 7) et le fanion (niveau 9) procéduraux sont omis,
+-- remplacés par les stades visuels d'enclos (ZooDeck.penStagePlan, props Blender) : même budget de pièces par enclos.
+function ZooDeck.penPlan(entry: any, staged: boolean?)
 	local kind = ZooDeck.kindOf(entry)
 	local level = ZooDeck.levelOf(entry)
 	local f = ZooDeck.features(level)
@@ -265,12 +267,12 @@ function ZooDeck.penPlan(entry: any)
 	for t = 1, f.Trees do
 		tree(list, spots[t][1], spots[t][2], style.Leaf)
 	end
-	if f.Decor then
+	if f.Decor and not staged then
 		spec(list, "Hay", { 1.8, 1.2, 1.2 }, { -5.6, 1.2, 0.4 }, C.Hay, { M = "Fabric" })
 		spec(list, "Rock", { 1.6, 1.0, 1.4 }, { 5.8, 1.1, -0.8 }, C.Rock, { M = "Slate" })
 		spec(list, "Bush", { 1.6, 1.2, 1.6 }, { 1.8, 1.2, -6.2 }, C.Flower, { M = "Grass" })
 	end
-	if f.Flag then
+	if f.Flag and not staged then
 		spec(list, "FlagPole", { 0.3, 4, 0.3 }, { 6.6, 2.6, -6.6 }, C.White)
 		spec(list, "Flag", { 0.12, 1.2, 1.8 }, { 6.6, 4.0, -5.7 }, C.Gold, { M = "Fabric" })
 	end
@@ -623,6 +625,224 @@ function ZooDeck.penArtPlan(entry: any)
 		end
 	end
 	return out, meta
+end
+
+-- STADES VISUELS D'ENCLOS (P3, Jeu-2-Rodeo-IMPL-HABITATS-P3.md) ----------------------------------------------------------
+-- Comme le jeu d'origine, l'enclos change a chaque palier d'habitat : 4 stades (niveaux 1, 4, 7, 9). Le stade 1 n'ajoute
+-- rien ; 2 = petite pancarte + touffes d'herbe ; 3 = jeune arbre + rocher ; 4 = lanterne + fleurs. Props Blender approuves
+-- (Assets.Props / Decor : sign, grass_tuft, pine, rock_b, lantern ; fleurs procedurales), repli procedural sinon.
+-- Place : bande ARRIERE de l'enclos (cote proue, derriere l'animal vu de la camera), dans la cloture, hors du centre libre
+-- (rayon PenArt.Free) et hors de la zone de promenade : pour un diorama, la zone des animaux (penArtRegion) perd cette
+-- bande des le stade 2 ; pour l'enclos procedural, wanderRect l'exclut deja des le niveau 4 (abri). Un stade n'est pas
+-- cumulatif (budget) : il remplace le precedent, l'apparence du diorama change en meme temps (niveaux 4 et 7).
+-- Budget : diorama le plus lourd de l'apparence (20 / 26 / 30) + panneau 2 + stade <= PenBudget ; procedural (sans
+-- foin / fanion) + stade <= PenBudget (tests/habitatsp3.luau).
+ZooDeck.StageLevels = { 1, 4, 7, 9 }
+ZooDeck.StageBand = 0.7 -- profondeur (studs) de la bande arriere retiree a la zone des animaux d'un diorama (stade >= 2)
+ZooDeck.StageFenceGap = 0.05 -- un element de stade d'un diorama s'adosse a la cloture arriere a 0,05 stud pres
+ZooDeck.StageBudget = { 0, 10, 6, 6 } -- pieces au plus par stade (marge du budget d'enclos a ce stade)
+
+-- Stade visuel (1 a 4) d'un niveau d'habitat ; 0 pour une parcelle sans animal (niveau 0).
+function ZooDeck.penStage(level: number): number
+	local lv = math.floor(finite(level, 0))
+	if lv < 1 then
+		return 0
+	end
+	local st = 1
+	for i, l in ipairs(ZooDeck.StageLevels) do
+		if lv >= l then
+			st = i
+		end
+	end
+	return st
+end
+
+-- Elements des stades : G / K = groupe et cle d'Assets (nil : procedural seul), F = famille du garde-fou (Decor : T =
+-- hauteur), Half = demi-emprise XZ (>= emprise reelle du manifeste), Parts = pieces du modele (manifest_decor.json),
+-- Sh = forme de repli. Positions par type d'enclos (repere de la parcelle, facade vers la camera) : Art = diorama (bande
+-- arriere, adosse a la cloture, sur le sol du diorama), Proc = enclos procedural (entre l'abri et l'arbre, z < -3,6).
+local STAGE_ITEMS = {
+	[2] = {
+		{
+			N = "StageSign",
+			G = "Props",
+			K = "sign",
+			T = 1.4,
+			Half = { 0.78, 0.1 },
+			Parts = 3,
+			Sh = "post",
+			Art = { 0 },
+			Proc = { 1.5, -4.2 },
+		},
+		{
+			N = "StageTuft",
+			G = "Decor",
+			K = "grass_tuft",
+			T = 0.9,
+			Half = { 0.33, 0.38 },
+			Parts = 2,
+			Sh = "tuft",
+			Art = { -2.2 },
+			Proc = { 0.45, -6.3 },
+		},
+		{
+			N = "StageTuft",
+			G = "Decor",
+			K = "grass_tuft",
+			T = 0.9,
+			Half = { 0.33, 0.38 },
+			Parts = 2,
+			Sh = "tuft",
+			Art = { 2.2 },
+			Proc = { 2.8, -6.3 },
+		},
+	},
+	[3] = {
+		{
+			N = "StageTree",
+			G = "Decor",
+			K = "pine",
+			T = 1.3,
+			Half = { 0.55, 0.55 },
+			Parts = 3,
+			Sh = "tree",
+			Art = { -3.0 },
+			Proc = { 0.5, -5.6 },
+		},
+		{
+			N = "StageRock",
+			G = "Decor",
+			K = "rock_b",
+			T = 0.5,
+			Half = { 0.5, 0.41 },
+			Parts = 2,
+			Sh = "rock",
+			Art = { 2.6 },
+			Proc = { 2.5, -4.6 },
+		},
+	},
+	[4] = {
+		{
+			N = "StageLantern",
+			G = "Props",
+			K = "lantern",
+			T = 2.6,
+			Half = { 0.6, 0.31 },
+			Parts = 4,
+			Sh = "lantern",
+			Art = { -2.4 },
+			Proc = { 1.0, -5.4 },
+		},
+		{
+			N = "StageFlowers",
+			T = 0.8,
+			Half = { 0.5, 0.4 },
+			Parts = 2,
+			Sh = "flowers",
+			Art = { 2.4 },
+			Proc = { 2.6, -4.6 },
+		},
+	},
+}
+ZooDeck.StageItems = STAGE_ITEMS
+
+-- Elements du stade d'un niveau, poses pour un diorama (art = true, scale = studs/m du diorama : sol a PenArt.Top * scale)
+-- ou un enclos procedural (sol a 0,6). Retour : liste { N, G, K, F, T, Half, Parts, Sh, x, z, y, Yaw } (copies).
+function ZooDeck.penStagePlan(level: number, art: boolean?, scale: number?)
+	local out = {}
+	local items = STAGE_ITEMS[ZooDeck.penStage(level)]
+	if not items then
+		return out
+	end
+	local y = art and ZooDeck.PenArt.Top * math.max(finite(scale, 0), 0) or 0.6
+	for _, it in ipairs(items) do
+		local pos = it.Proc
+		if art then
+			-- diorama : adosse a la cloture arriere (cote proue), dans la cloture, quelle que soit l'echelle (+-3 %)
+			local fence = ZooDeck.PenArt.Fence * math.max(finite(scale, 0), 0)
+			pos = { it.Art[1], -(fence - ZooDeck.StageFenceGap - it.Half[2]) }
+		end
+		table.insert(out, {
+			N = it.N,
+			G = it.G,
+			K = it.K,
+			F = "Decor",
+			T = it.T,
+			Half = { it.Half[1], it.Half[2] },
+			Parts = it.Parts,
+			Sh = it.Sh,
+			x = pos[1],
+			z = pos[2],
+			y = y,
+			Yaw = math.pi, -- facade vers la camera (+Z)
+		})
+	end
+	return out
+end
+
+-- Pieces declarees d'un stade (somme des modeles ; le repli n'en a jamais plus).
+function ZooDeck.stageParts(level: number): number
+	local n = 0
+	for _, it in ipairs(STAGE_ITEMS[ZooDeck.penStage(level)] or {}) do
+		n += it.Parts
+	end
+	return n
+end
+
+-- Zone du CORPS des animaux d'un diorama (repere de la parcelle) : interieur de la cloture (marge FenceMargin), moins la
+-- bande arriere des stades des le stade 2 (aucun animal du troupeau ne s'y pose : ZooHerd).
+function ZooDeck.penArtRegion(scale: number, level: number?)
+	local half = math.max(ZooDeck.PenArt.Fence * math.max(finite(scale, 0), 0) - ZooDeck.FenceMargin, 0)
+	if ZooDeck.penStage(level or 0) < 2 then
+		return { cx = 0, cz = 0, hx = half, hz = half }
+	end
+	local band = math.min(ZooDeck.StageBand, half)
+	return { cx = 0, cz = band / 2, hx = half, hz = half - band / 2 }
+end
+
+-- Repli procedural d'un element de stade (specs, repere de la parcelle) : dans sa demi-emprise, jamais plus de pieces
+-- que le modele, pose sur le sol it.y.
+function ZooDeck.stageFallback(it: any)
+	local list = {}
+	if type(it) ~= "table" or type(it.Half) ~= "table" then
+		return list
+	end
+	local hx, hz = it.Half[1], it.Half[2]
+	local x, z, y = finite(it.x, 0), finite(it.z, 0), finite(it.y, 0)
+	local h = math.max(finite(it.T, 1), 0.2)
+	local sh = it.Sh
+	if sh == "post" then
+		spec(list, "StagePole", { 0.2, h, 0.2 }, { x, y + h / 2, z }, C.Wood, { M = "Wood" })
+		spec(
+			list,
+			"StageBoard",
+			{ 2 * hx * 0.9, h * 0.4, math.max(2 * hz * 0.8, 0.12) },
+			{ x, y + h * 0.75, z },
+			C.Sign
+		)
+	elseif sh == "tuft" then
+		spec(list, "StageTuft", { 2 * hx * 0.9, h, 2 * hz * 0.9 }, { x, y + h / 2, z }, { 126, 184, 92 }, {
+			M = "Grass",
+			Sh = "Ball",
+		})
+	elseif sh == "tree" then
+		local w = 2 * math.min(hx, hz) * 0.9
+		spec(list, "StageTrunk", { 0.25, h * 0.4, 0.25 }, { x, y + h * 0.2, z }, C.Trunk, { M = "Wood" })
+		spec(list, "StageLeaf", { w, h * 0.6, w }, { x, y + h * 0.7, z }, { 72, 140, 84 }, { M = "Grass" })
+	elseif sh == "rock" then
+		spec(list, "StageRock", { 2 * hx * 0.9, h, 2 * hz * 0.9 }, { x, y + h / 2, z }, C.Rock, { M = "Slate" })
+	elseif sh == "lantern" then
+		spec(list, "StagePole", { 0.25, h * 0.8, 0.25 }, { x, y + h * 0.4, z }, C.Dark, { M = "Metal" })
+		spec(list, "StageLamp", { 2 * hz * 0.9, h * 0.2, 2 * hz * 0.9 }, { x, y + h * 0.9, z }, C.Gold, {
+			M = "Neon",
+		})
+	elseif sh == "flowers" then
+		local r = 2 * math.min(hx, hz) * 0.8
+		local off = math.max(hx - r / 2 - 0.01, 0)
+		spec(list, "StageFlower", { r, h * 0.6, r }, { x - off, y + h * 0.3, z }, C.Flower, { Sh = "Ball" })
+		spec(list, "StageFlower", { r, h * 0.6, r }, { x + off, y + h * 0.3, z }, C.Gold, { Sh = "Ball" })
+	end
+	return list
 end
 
 -- DECOR DU PONT (Assets.Buildings / Props / Tiles, lot art3) --------------------------------------------------------------

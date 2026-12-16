@@ -750,6 +750,22 @@ end
 
 -- ONGLET ZOO ---------------------------------------------------------------------------------------------
 
+-- Bandeau des jetons d'amelioration (P3) en tete du zoo (onglets Zoo et Habitats) : icone et « n jetons
+-- d'amelioration (jusqu'au niveau 4) ». Rien sans jeton. Retour : dernier ordre utilise.
+function ZooUI:TokenBand(order)
+	local band = Model.tokenBand(self.view)
+	if not band then
+		return order
+	end
+	order += 1
+	local W = self:CardW()
+	local f = card(self.content, "TokenBand", order, 64, ROW)
+	MenuKit.icon(f, "TokenIcon", "billet_zoo", UI.Coin, { x = 10, y = 12, w = 40, h = 40 }, "J")
+	local t = label(f, band.Text, UDim2.fromOffset(58, 4), UDim2.fromOffset(W - 68, 56), { color = GOLD, max = 20 })
+	t.Name = "TokenText"
+	return order
+end
+
 function ZooUI:RenderMenu()
 	self.title.Text = "MON ZOO"
 	local m = Model.menu(self.view)
@@ -760,6 +776,7 @@ function ZooUI:RenderMenu()
 		order += 1
 		self:Row(order, m.ReturnMessage, {})
 	end
+	order = self:TokenBand(order)
 	-- recette a encaisser EN GROS : grande piece, « Recette du zoo » (petit), montant (grand), ENCAISSER (gros bouton
 	-- vert) avec la pastille « PRÊT » quand il y a quelque chose a encaisser (menus interieur)
 	order += 1
@@ -954,7 +971,7 @@ end
 function ZooUI:RenderHabitats()
 	self.title.Text = "HABITATS"
 	self.fresh, self.freshFor = nil, nil -- liste des habitats : la prochaine ouverture d'un habitat relit les nouveautes
-	local order = self:RenderHabitatCards(0, true)
+	local order = self:RenderHabitatCards(self:TokenBand(0), true)
 	-- consigne courte adaptee a l'appareil (souris, toucher, manette) sous la liste
 	if Model.habitats(self.view, self.getCoins())[1] then
 		local hint = label(
@@ -1338,6 +1355,24 @@ function ZooUI:RenderHabitat()
 			align = Enum.TextXAlignment.Center,
 			max = 34,
 		})
+	end
+
+	-- jeton d'amelioration gratuit (P3) : seulement si un jeton de l'ile peut monter cet habitat (niveau < 4)
+	if d.TokenOk then
+		order += 1
+		local tokenButton = button(
+			self.content,
+			d.TokenText,
+			UDim2.new(),
+			UDim2.new(1, -12, 0, 56),
+			BLUE,
+			true,
+			function()
+				self:Send({ action = "useToken", species = d.Id })
+			end
+		)
+		tokenButton.Name = "TokenButton"
+		tokenButton.LayoutOrder = order
 	end
 
 	-- Avantages (liste Lv 9 -> Lv 1) ; DECORER seulement avec la partie avancee du zoo

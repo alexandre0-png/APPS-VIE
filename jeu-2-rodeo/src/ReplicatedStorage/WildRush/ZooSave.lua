@@ -60,6 +60,9 @@ function ZooSave.serialize(state)
 		calendar = ZooState.deepCopy(state.calendar),
 		robuxGrants = ZooState.deepCopy(state.robuxGrants),
 		bonusGrants = ZooState.deepCopy(state.bonusGrants),
+		tokenGrants = ZooState.deepCopy(state.tokenGrants or {}),
+		tokenUsed = ZooState.deepCopy(state.tokenUsed or {}),
+		UpgradeTokens = ZooState.refreshTokens(state), -- informatif : toujours recalcule au chargement
 	}
 	for id, h in pairs(state.habitats) do
 		out.habitats[id] = { level = h.level, decor = ZooState.deepCopy(h.decor), style = h.style }
@@ -257,6 +260,17 @@ function ZooSave.deserialize(data, now)
 			end
 		end
 	end
+	-- jetons d'amelioration (P3) : cles validees ; absents des anciennes sauvegardes (aucun jeton) ; UpgradeTokens recalcule
+	for _, field in ipairs({ "tokenGrants", "tokenUsed" }) do
+		if type(data[field]) == "table" then
+			for key, v in pairs(data[field]) do
+				if v == true and ZooState.parseTokenKey(key) ~= nil then
+					state[field][key] = true
+				end
+			end
+		end
+	end
+	ZooState.refreshTokens(state)
 	if type(data.robuxGrants) == "table" then
 		for receipt, key in pairs(data.robuxGrants) do
 			if
@@ -365,6 +379,14 @@ function ZooSave.merge(mine, storedData, now, frozen)
 	for key in pairs(stored.bonusGrants) do
 		merged.bonusGrants[key] = true
 	end
+	-- jetons : livraisons et utilisations ne font que grandir (union) ; disponibles = livres - utilises (jamais un jeton
+	-- depense rendu par une ecriture en retard, jamais un jeton livre perdu)
+	for _, field in ipairs({ "tokenGrants", "tokenUsed" }) do
+		for key in pairs(stored[field]) do
+			merged[field][key] = true
+		end
+	end
+	ZooState.refreshTokens(merged)
 	-- historique : maximum par jour et par champ
 	for day, d in pairs(stored.stats.days) do
 		local cur = merged.stats.days[day]
