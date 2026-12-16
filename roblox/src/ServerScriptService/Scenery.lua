@@ -27,6 +27,73 @@ local function light(parent, color, range, brightness)
 	return l
 end
 
+-- PASSE 4 DÉCOR : ponts et pontons de bois décrits par Shared/BridgeKit (pur, partagé avec le hub). Résolu au premier usage ; les tests hors
+-- Roblox l'injectent (Scenery.BridgeKit = module chargé) faute de `require`.
+function Scenery.kit()
+	if Scenery.BridgeKit then
+		return Scenery.BridgeKit
+	end
+	local ok, mod = pcall(function()
+		return require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("BridgeKit"))
+	end)
+	if ok and type(mod) == "table" then
+		Scenery.BridgeKit = mod
+	end
+	return Scenery.BridgeKit
+end
+
+-- Plans purs des ponts de bois et des pontons (utilisés par la construction ET par tests/carte.luau) ; nil sans BridgeKit.
+function Scenery.woodBridgePlan(b, M2)
+	local kit = Scenery.kit()
+	if not kit or b.stone then
+		return nil
+	end
+	local rv = M2.rivers[b.river]
+	local half = rv and rv.width / 2 or 4
+	return kit.wood({ x = b.x, z = b.z, axis = b.axis, len = b.len, w = b.w, deckTop = Scenery.DECK_TOP, piles = { -(half - 1.5), half - 1.5 }, guardH = Scenery.RAIL_H, bedY = Scenery.BED_TOP })
+end
+
+function Scenery.dockPlan(dk)
+	local kit = Scenery.kit()
+	local len = math.sqrt((dk.bx - dk.ax) ^ 2 + (dk.bz - dk.az) ^ 2)
+	if not kit or len <= 1 then
+		return nil
+	end
+	local ux, uz = (dk.bx - dk.ax) / len, (dk.bz - dk.az) / len
+	return kit.wood({ name = "Dock", x = (dk.ax + dk.bx) / 2, z = (dk.az + dk.bz) / 2, ux = ux, uz = uz, len = len, w = dk.w, deckTop = Scenery.DECK_TOP, abutments = "start",
+		guards = false, postH = 2.4, railLevels = { 1 }, postEvery = 6, piles = { len / 2 - 0.8, len / 2 - 5 }, groundY = Scenery.SHORE_TOP, bedY = Scenery.BED_TOP })
+end
+
+-- Spec pure (BridgeKit, ZoneDecor) -> Part. shape "Block" | "Ball" | "Cylinder" (cylindre debout : size = { diamètre, hauteur, - }).
+-- CFrame = position * rotation verticale (yaw) * inclinaison (rx, rz). Retourne la Part.
+function Scenery.specPart(h, sp, parent)
+	local c = sp.color or { 200, 200, 200 }
+	local props = { Name = sp.name, Color = Color3.fromRGB(c[1], c[2], c[3]), Material = Enum.Material[sp.mat or "SmoothPlastic"], CanCollide = sp.collide ~= false, Transparency = sp.transp or 0 }
+	if sp.canQuery == false then
+		props.CanQuery = false
+	end
+	if sp.canTouch == false then
+		props.CanTouch = false
+	end
+	if sp.shadow == false then
+		props.CastShadow = false
+	end
+	local p, s = sp.pos, sp.size
+	local cf = CFrame.new(p[1], p[2], p[3]) * CFrame.Angles(0, sp.yaw or 0, 0) * CFrame.Angles(sp.rx or 0, 0, sp.rz or 0)
+	if sp.shape == "Cylinder" then
+		props.Shape = Enum.PartType.Cylinder
+		props.Size = Vector3.new(s[2], s[1], s[1])
+		cf = cf * CFrame.Angles(0, 0, math.pi / 2)
+	else
+		if sp.shape == "Ball" then
+			props.Shape = Enum.PartType.Ball
+		end
+		props.Size = Vector3.new(s[1], s[2], s[3])
+	end
+	props.CFrame = cf
+	return h.part(props, parent)
+end
+
 local function emitter(parent, color, rate, speed, life, size, accel)
 	local e = Instance.new("ParticleEmitter")
 	e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
@@ -247,6 +314,7 @@ Scenery.BANK_W = 3
 local BED = Color3.fromRGB(58, 92, 88)
 local GRAVEL = Color3.fromRGB(140, 134, 118)
 Scenery.RAIL_H = 3.2 -- VAGUE 1 : hauteur des garde-corps des ponts (solides)
+Scenery.DECK_TOP = 0.7 -- PASSE 4 DÉCOR : dessus du tablier des ponts et pontons de bois (eau à 0,2, chemins à 0,14 : petite marche franchissable)
 -- VAGUE 1 (eau, niveau 1 : 0 Part de plus) : plaques d'eau en verre translucide avec un léger reflet ; elles restent SANS collision (on entre et on
 -- sort de l'eau à pied, aucun mur invisible) ; la texture d'eau se pose sur la face plate des cylindres (voir Builder.dressTextures).
 Scenery.WATER_REFLECT = 0.12
@@ -463,21 +531,15 @@ function Scenery.rivers(h, parent, cfg, G)
 			h.part({ Name = "RiverWall", Size = Vector3.new(b.w + 2, pierH, 1.5), Position = Vector3.new(rx, pierH / 2, rz), Color = rgb(120, 116, 112), Material = Enum.Material.Slate, CanQuery = false }, parent)
 			n += 4
 		else
-			local planks = 5
-			local step = b.len / planks
-			local py = b.river == 1 and 0.55 or 0.75 -- tablier au-dessus de l'eau du cours d'eau franchi
-			for k = 0, planks - 1 do
-				local off = (k - (planks - 1) / 2) * step
-				h.part({ Name = "BridgePlank", Size = ns and Vector3.new(b.w, 0.45, step + 0.1) or Vector3.new(step + 0.1, 0.45, b.w), Position = Vector3.new(b.x + dx * off, py, b.z + dz * off), Color = rgb(150, 104, 62), Material = Enum.Material.WoodPlanks }, parent)
-				n += 1
-			end
-			-- VAGUE 1 : main courante visible à 2,4 au-dessus du tablier et garde-corps invisible SOLIDE de 3,2 (avant : rails sans collision,
-			-- on tombait dans l'eau sur les côtés)
-			for _, side in ipairs({ -1, 1 }) do
-				local rx, rz = b.x + dz * side * (b.w / 2 - 0.2), b.z + dx * side * (b.w / 2 - 0.2)
-				h.part({ Name = "BridgeRail", Size = ns and Vector3.new(0.35, 0.35, b.len) or Vector3.new(b.len, 0.35, 0.35), Position = Vector3.new(rx, py + 2.4, rz), Color = rgb(120, 82, 48), Material = Enum.Material.Wood, CanCollide = false }, parent)
-				h.part({ Name = "BridgeGuard", Size = ns and Vector3.new(0.4, Scenery.RAIL_H, b.len) or Vector3.new(b.len, Scenery.RAIL_H, 0.4), Position = Vector3.new(rx, py + 0.225 + Scenery.RAIL_H / 2, rz), Transparency = 1, CanCollide = true, CanQuery = false, CanTouch = false }, parent)
-				n += 2
+			-- PASSE 4 DÉCOR : pont de bois propre (Shared/BridgeKit) : planches jointives de la largeur du tablier, deux garde-corps parallèles à
+			-- poteaux réguliers, culées sur les berges, pieux dans le lit, garde-corps invisibles solides sur la ligne des poteaux. Plus de modèle
+			-- Blender posé par-dessus (Builder.dressWorld : Config.Assets.bridgeModel = false), plus de planches qui se recouvrent.
+			local built = Scenery.woodBridgePlan(b, M2)
+			if built then
+				for _, sp in ipairs(built.specs) do
+					Scenery.specPart(h, sp, parent)
+					n += 1
+				end
 			end
 		end
 	end
@@ -502,16 +564,16 @@ function Scenery.lakes(h, parent, cfg, G)
 	if fp then
 		pond("FallPool", fp.x, fp.z, fp.r, 1.5)
 	end
+	-- PASSE 4 DÉCOR : ponton de bois (Shared/BridgeKit) : planches jointives, garde-corps à une lisse sur les deux bords, culée côté rive, pieux
+	-- dans le lit ; ouvert côté rive (accès) et au bout (rien qui barre l'eau). Tablier à Scenery.DECK_TOP comme les ponts.
 	for _, dk in ipairs(G.docks) do
-		-- tablier bas (dessus 0,75) et deux pilotis au bout, plantés dans le lit : le ponton enjambe l'eau au lieu de flotter dessus
-		flatSeg(h, { Name = "Dock", Color = rgb(150, 104, 62), Material = Enum.Material.WoodPlanks }, parent, dk.ax, dk.az, dk.bx, dk.bz, dk.w, 0.55, 0.4)
-		local len = math.sqrt((dk.bx - dk.ax) ^ 2 + (dk.bz - dk.az) ^ 2)
-		local ux, uz = (dk.bx - dk.ax) / len, (dk.bz - dk.az) / len
-		for _, side in ipairs({ -1, 1 }) do
-			local px, pz = dk.bx - ux * 0.6 - uz * side * (dk.w / 2 - 0.4), dk.bz - uz * 0.6 + ux * side * (dk.w / 2 - 0.4)
-			h.part({ Name = "DockPile", Size = Vector3.new(0.6, 1.2, 0.6), Position = Vector3.new(px, 0.0, pz), Color = rgb(110, 78, 50), Material = Enum.Material.Wood }, parent)
+		local built = Scenery.dockPlan(dk)
+		if built then
+			for _, sp in ipairs(built.specs) do
+				Scenery.specPart(h, sp, parent)
+				n += 1
+			end
 		end
-		n += 3
 	end
 	local cab = M2.cabin
 	h.part({ Name = "CabinWalls", Size = Vector3.new(cab.w, 7, cab.d), Position = Vector3.new(cab.x, 3.5, cab.z), Color = rgb(150, 104, 62), Material = Enum.Material.WoodPlanks }, parent)
@@ -576,7 +638,7 @@ end
 -- segments sur un cercle de rayon r + 1, ouverte à l'entrée et partout où un chemin passe à moins de 2 studs (on ne coupe jamais un chemin). Domaine
 -- verrouillé (Mara) : portail de bois à l'entrée (deux poteaux, linteau à 5,6, vantail « ZoneGateDoor » que Builder rattache à la barrière ZoneGate).
 -- La cour de Zed a déjà son mur et sa herse (castlePlateau) : rien ici. Hauteur maximale 6. Retourne le nombre de Parts.
-Scenery.HEDGE = { gus = { h = 3.5, col = { 78, 138, 64 } }, mara = { h = 4.5, col = { 52, 96, 58 } }, gap = 10, seg = 14 }
+Scenery.HEDGE = { gus = { h = 3.5, col = { 104, 150, 122 } }, mara = { h = 4.5, col = { 52, 96, 58 } }, gap = 10, seg = 14 }
 function Scenery.enclosure(h, t, parent, cfg, G)
 	local zoneKey = cfg.Map.zoneKeys[t.rival]
 	local st = Scenery.HEDGE[zoneKey]
@@ -638,6 +700,8 @@ function Scenery.gus(h, t, parent, rng, y0)
 		P({ Name = "BarnWalls", Size = Vector3.new(14, 8, 11), Position = Vector3.new(bx, y0 + 4, bz), Color = rgb(168, 52, 46), Material = Enum.Material.WoodPlanks })
 		for _, side in ipairs({ -1, 1 }) do
 			P({ Name = "BarnRoof", Size = Vector3.new(8, 0.8, 12.5), CFrame = CFrame.new(bx + side * 3.4, y0 + 9.6, bz) * CFrame.Angles(0, 0, -side * 0.62), Color = rgb(96, 70, 52), Material = Enum.Material.Wood })
+			-- PASSE 4 DÉCOR : domaine de la Glace (ferme enneigée) : neige sur chaque pan du toit (0,05 de débord, au-dessus du pan : pas de z-fighting)
+			P({ Name = "BarnSnow", Size = Vector3.new(7.6, 0.3, 12.6), CFrame = CFrame.new(bx + side * 3.4, y0 + 9.6, bz) * CFrame.Angles(0, 0, -side * 0.62) * CFrame.new(0, 0.55, 0), Color = rgb(228, 236, 244), Material = Enum.Material.Snow, CanCollide = false })
 		end
 		P({ Name = "BarnDoor", Size = Vector3.new(4.6, 6, 0.5), Position = Vector3.new(bx + 7.2, y0 + 3, bz), Color = rgb(235, 225, 205), Material = Enum.Material.Wood, CanCollide = false })
 	end
@@ -1089,8 +1153,8 @@ function Scenery.castlePlateau(h, parent, cfg, G)
 		return h.part(props, parent)
 	end
 	local w, d = C.x1 - C.x0, C.z1 - C.z0
-	P({ Name = "CastleCliff", Size = Vector3.new(w, H + 1.5, d), Position = Vector3.new((C.x0 + C.x1) / 2, (H - 0.5 - 2) / 2, (C.z0 + C.z1) / 2), Color = rgb(128, 122, 118), Material = Enum.Material.Slate })
-	P({ Name = "CastlePlateau", Size = Vector3.new(w - 1, 0.5, d - 1), Position = Vector3.new((C.x0 + C.x1) / 2, H - 0.25, (C.z0 + C.z1) / 2), Color = rgb(108, 150, 84), Material = Enum.Material.Grass })
+	P({ Name = "CastleCliff", Size = Vector3.new(w, H + 1.5, d), Position = Vector3.new((C.x0 + C.x1) / 2, (H - 0.5 - 2) / 2, (C.z0 + C.z1) / 2), Color = rgb(92, 80, 78), Material = Enum.Material.Slate }) -- PASSE 4 DÉCOR : domaine du Feu (Zed) : falaise de basalte sombre
+	P({ Name = "CastlePlateau", Size = Vector3.new(w - 1, 0.5, d - 1), Position = Vector3.new((C.x0 + C.x1) / 2, H - 0.25, (C.z0 + C.z1) / 2), Color = rgb(96, 84, 78), Material = Enum.Material.Ground }) -- cendre (ex-herbe verte)
 	-- PASSE 3 MONDE : muret sobre sur le contour et avancées sous les chemins qui débordaient (Scenery.plateauEdges, pur)
 	local PW = Scenery.PLATEAU_WALL
 	local edges = Scenery.plateauEdges(cfg, G)
@@ -1101,7 +1165,7 @@ function Scenery.castlePlateau(h, parent, cfg, G)
 		P({ Name = "PlateauWall", Size = Vector3.new(PW.t, PW.h, len), CFrame = CFrame.lookAt(Vector3.new((w[1] + w[3]) / 2, cy, (w[2] + w[4]) / 2), Vector3.new(w[3], cy, w[4])), Color = wallCol, Material = Enum.Material.Slate })
 	end
 	for _, l in ipairs(edges.ledges) do
-		P({ Name = "CastleLedge", Size = Vector3.new(l.x1 - l.x0, H + 2, l.z1 - l.z0), Position = Vector3.new((l.x0 + l.x1) / 2, (H - 2) / 2, (l.z0 + l.z1) / 2), Color = rgb(128, 122, 118), Material = Enum.Material.Slate })
+		P({ Name = "CastleLedge", Size = Vector3.new(l.x1 - l.x0, H + 2, l.z1 - l.z0), Position = Vector3.new((l.x0 + l.x1) / 2, (H - 2) / 2, (l.z0 + l.z1) / 2), Color = rgb(92, 80, 78), Material = Enum.Material.Slate })
 		local w = l.wall
 		local len = math.sqrt((w[3] - w[1]) ^ 2 + (w[4] - w[2]) ^ 2)
 		P({ Name = "PlateauWall", Size = Vector3.new(0.6, PW.h, len), CFrame = CFrame.lookAt(Vector3.new((w[1] + w[3]) / 2, H + PW.h / 2, (w[2] + w[4]) / 2), Vector3.new(w[3], H + PW.h / 2, w[4])), Color = wallCol, Material = Enum.Material.Slate })

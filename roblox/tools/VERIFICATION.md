@@ -194,3 +194,15 @@ Réellement lancés :
 | `python3 roblox/tools/check.py` | **Exécuté après la correction : « Aucun problème détecté ».** (La première exécution signalait 1 problème : les 2 tests en échec ci-dessus.) |
 | stylua, selene, rojo, Lune, luau-analyze | **Non exécutés** : absents de l'environnement (`which` ne trouve aucun d'eux). |
 | Playtest Studio | **Non fait** : rendu du hub, muret, masquage des salles du Château et cinématique sont seulement relus (scénarios dans `A_FAIRE_UTILISATEUR.md`). |
+
+## Passe « décor 4 : ponts propres, identité de chaque zone » (2026-12-16)
+
+| Commande | Résultat |
+|---|---|
+| `git tag backup/jeu3-decor4-2026-12-16` | Exécuté avant les modifications. |
+| `python3 roblox/tests/run_carte.py` | **Exécuté : 65 réussis, 0 échec** (47 avant la passe). Mutation faite à la main (planches à jeu négatif, lisses au ras des poteaux) : 3 contrôles échouent comme prévu (ponts de la carte, pont du hub, z-fighting du hub), puis fichier restauré. |
+| `run_decor.py`, `run_graphics.py`, `run_monde.py`, `run_envanim.py`, `run_modeles.py`, `run_textures.py`, `run_garde_echelle.py` | **Exécutés : 0 échec** (90, 54, 60, 58, 139, 33, 75 réussis). Pic de Parts du test bout en bout : 2 685 avec 5 joueurs (2 366 avant), plafond 7 000. |
+| `python3 roblox/tools/build_place.py` | Exécuté après la dernière modification de code (ChipeOeufs.rbxlx, Hub.rbxlx ; BridgeKit et ZoneDecor ajoutés à la liste SHARED). |
+| `python3 roblox/tools/check.py` | **Exécuté : « Aucun problème détecté »** (7 min 38 s, suite complète comprise). |
+| stylua, selene, rojo, Lune, luau-analyze | **Non exécutés** : absents de l'environnement (`which` ne trouve aucun d'eux). |
+| Playtest Studio | **Non fait** : rendu des ponts et des zones seulement relu et mesuré sur les plans (scénarios dans `A_FAIRE_UTILISATEUR.md`). |

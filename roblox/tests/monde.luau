@@ -92,6 +92,7 @@ return function(env)
 	end
 	local Scenery = load("roblox/src/ServerScriptService/Scenery.lua", "Scenery", T.sceneryEnv)
 	T.Scenery = Scenery
+	Scenery.BridgeKit = load("roblox/src/ReplicatedStorage/BridgeKit.lua", "BridgeKit") -- PASSE 4 DÉCOR : pas de `require` hors Roblox
 
 	---------------------------------------------------------------- 1. Poche du château : mur médian, garde-corps, sauvetage
 	suite("Vague 1 (1) : poche du château / Zed : plus de mur médian, aucune poche, garde-corps solides, sauvetage « eau / poche »")

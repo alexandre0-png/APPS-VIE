@@ -32,6 +32,7 @@ SHARED = [("Config", "Config.lua"), ("Easing", "Easing.lua"), ("Cinema", "Cinema
           ("Heist", "Heist.lua"), ("GuardAI", "GuardAI.lua"), ("ZoneIntro", "ZoneIntro.lua"), ("CastleHall", "CastleHall.lua"), ("Security", "Security.lua"), ("Defense", "Defense.lua"),  # missions vol/gardiens et Monde (purs) ; lot 22 : protections achetables (pur)
           ("BattleLayout", "BattleLayout.lua"),  # refonte du combat : disposition pure de la scène face à face
           ("Graphics", "Graphics.lua"),  # lot graphismes : lumière unifiée, styles d'arbres, sol, LOD (planificateur pur)
+          ("BridgeKit", "BridgeKit.lua"), ("ZoneDecor", "ZoneDecor.lua"),  # passe 4 décor : ponts et pontons de bois (carte et hub), identité des zones (purs)
           ("Onboarding", "Onboarding.lua"),  # lot 17 : onboarding des 5 premières minutes (règles pures)
           ("Agenda", "Agenda.lua"),  # agenda : événements et récompenses à venir (pur)
           ("CalendarView", "CalendarView.lua"),  # retour Studio : modèle d'affichage visuel du calendrier (œufs, pets possibles, grand prix, espèces d'événement), pur

@@ -98,6 +98,8 @@ return function(env)
 		return { part = mk, ball = mk, tree = function() end, torch = function() end, sign = function() return nil end, planItems = T.planItems }
 	end
 	local Scenery = load("roblox/src/ServerScriptService/Scenery.lua", "Scenery", sceneryEnv)
+	local BridgeKit = load("roblox/src/ReplicatedStorage/BridgeKit.lua", "BridgeKit")
+	Scenery.BridgeKit = BridgeKit -- PASSE 4 DÉCOR : pas de `require` hors Roblox
 	-- géométrie d'une Part factice : centre, bas, haut, rayon d'emprise (cylindre couché : l'axe est Size.X)
 	local function geo(p)
 		local pos = p.Position or (p.CFrame and p.CFrame.Position)
@@ -195,6 +197,48 @@ return function(env)
 	end
 	local cab = M2.cabin
 	add("cabane", cab.x, cab.z, math.sqrt(cab.w ^ 2 + cab.d ^ 2) / 2, 0, { sign = true }) -- destination du sentier du lac (sa porte est au bout) : pas de dégagement exigé
+	-- PASSE 4 DÉCOR : identité des zones (Shared/ZoneDecor), avec les MÊMES évitements que Builder.dressZones : tout le décor ci-dessus (hors herbe
+	-- du sol vivant, retirée sous les kits) et les emprises des vendeurs ; les kits entrent ensuite dans l'inventaire (mêmes contrôles que le reste).
+	local ZoneDecor = load("roblox/src/ReplicatedStorage/ZoneDecor.lua", "ZoneDecor")
+	local Traps = load("roblox/src/ReplicatedStorage/Traps.lua", "Traps")
+	local zAvoid = {}
+	for _, o in ipairs(objects) do
+		if not o.o.ground then
+			zAvoid[#zAvoid + 1] = { x = o.x, z = o.z, r = o.r }
+		end
+	end
+	for _, f in ipairs(okL and SellersData.footprints(layout) or {}) do
+		zAvoid[#zAvoid + 1] = f
+	end
+	local zplan = ZoneDecor.plan(Config, G, { avoid = zAvoid, traps = Traps, clear = CLEAR })
+	T.zplan, T.ZoneDecor = zplan, ZoneDecor
+	do
+		local kept = {}
+		for _, o in ipairs(objects) do
+			if not (o.o.ground and Graphics.underSolid(zplan.kits, o.x, o.z, 1.5)) then
+				kept[#kept + 1] = o
+			end
+		end
+		objects = kept
+	end
+	for _, k in ipairs(zplan.kits) do
+		if k.sign then
+			for _, pt in ipairs(k.posts or {}) do
+				add("zone:" .. k.zone .. ":" .. k.kind .. ":poteau", pt[1], pt[2], 0.6, nil, { sign = true })
+			end
+		elseif not k.background then
+			add("zone:" .. k.zone .. ":" .. k.kind, k.x, k.z, k.r, nil, { flat = k.flat, domain = k.terr ~= nil })
+		end
+	end
+	print(string.format("  [carte] identité des zones : %d kits, %d Parts (budget %d) ; refusés : %d", #zplan.kits, zplan.parts, zplan.budget, #zplan.rejected))
+	do
+		local keys = {}
+		for k, n in pairs(zplan.byKind) do
+			keys[#keys + 1] = k .. " " .. n
+		end
+		table.sort(keys)
+		print("  [carte] kits par zone : " .. table.concat(keys, ", "))
+	end
 	print("  [carte] décor inventorié : " .. #objects .. " objets (plan, forêts, village, décor fin, Decor, domaines, secrets, cabane)")
 
 	---------------------------------------------------------------- 1. Décor et chemins
@@ -420,6 +464,260 @@ return function(env)
 			local rv = M2.rivers[b.river]
 			if b.len < rv.width + 2 * Scenery.BANK_W then
 				return false
+			end
+		end
+		return true
+	end)())
+	-- PASSE 4 DÉCOR (« pont de bois cassé ») : contrôle PERMANENT de chaque pont de bois et ponton, carte ET hub, sur les plans purs de BridgeKit
+	-- (repère local du pont : s le long, n en travers ; size = { travers, hauteur, long }). Mesuré : planches dans l'emprise, même largeur, même
+	-- hauteur, jointives sans se recouvrir ; poteaux réguliers et symétriques ; deux lisses parallèles par niveau ; rien hors de l'emprise ; rien
+	-- en travers du tablier au-dessus des planches (entrées ouvertes) ; aucune paire de faces coplanaires de même sens qui se recouvrent.
+	local function bridgeIssues(b, label, needClear)
+		local bad = {}
+		local function flag(msg)
+			bad[#bad + 1] = label .. " : " .. msg
+		end
+		local E = 1e-6
+		local planks, posts, rails = {}, { [-1] = {}, [1] = {} }, {}
+		for _, sp in ipairs(b.specs) do
+			local sx, sy, sz = sp.size[1], sp.size[2], sp.size[3]
+			if math.abs(sp.s) + sz / 2 > b.len / 2 + E or math.abs(sp.n) + sx / 2 > b.w / 2 + E then
+				flag(sp.name .. " hors de l'emprise")
+			end
+			if math.abs(sp.yaw - b.frame.yaw) > E then
+				flag(sp.name .. " pas dans l'axe du pont")
+			end
+			if sp.role == "plank" then
+				planks[#planks + 1] = sp
+			elseif sp.role == "post" then
+				local t = posts[sp.n > 0 and 1 or -1]
+				t[#t + 1] = sp.s
+			elseif sp.role == "rail" then
+				rails[#rails + 1] = sp
+			end
+			if sp.role ~= "plank" and sp.role ~= "abutment" and sp.y - sy / 2 >= b.deckTop - E and sx > 0.8 then
+				flag(sp.name .. " barre le tablier")
+			end
+		end
+		table.sort(planks, function(a, c) return a.s < c.s end)
+		if #planks < 2 then
+			flag("moins de 2 planches")
+		end
+		for k, pl in ipairs(planks) do
+			if math.abs(pl.size[1] - b.w) > E or math.abs(pl.y - planks[1].y) > E or math.abs(pl.size[3] - planks[1].size[3]) > E then
+				flag("planche " .. k .. " décalée (largeur, hauteur ou longueur différente)")
+			end
+			if math.abs(pl.n) > E then
+				flag("planche " .. k .. " décalée sur le côté")
+			end
+			local nx = planks[k + 1]
+			if nx then
+				local jeu = (nx.s - nx.size[3] / 2) - (pl.s + pl.size[3] / 2)
+				if jeu < 0.02 or jeu > 0.3 then
+					flag(string.format("planches %d/%d : jeu %.2f (recouvrement ou trou)", k, k + 1, jeu))
+				end
+			end
+		end
+		if #posts[-1] ~= #posts[1] or #posts[1] < 2 then
+			flag("poteaux en nombre différent des deux côtés")
+		else
+			table.sort(posts[-1])
+			table.sort(posts[1])
+			local step = posts[1][2] - posts[1][1]
+			for k = 1, #posts[1] do
+				if math.abs(posts[1][k] - posts[-1][k]) > E or (k > 1 and math.abs(posts[1][k] - posts[1][k - 1] - step) > 1e-4) then
+					flag("poteaux irréguliers ou non symétriques")
+					break
+				end
+			end
+		end
+		local levels = {}
+		for _, r in ipairs(rails) do
+			local key = string.format("%.3f", r.y)
+			levels[key] = levels[key] or {}
+			table.insert(levels[key], r)
+		end
+		local nLevels = 0
+		for _, lv in pairs(levels) do
+			nLevels = nLevels + 1
+			if #lv ~= 2 or math.abs(lv[1].n + lv[2].n) > E or math.abs(lv[1].s - lv[2].s) > E or math.abs(lv[1].size[3] - lv[2].size[3]) > E then
+				flag("lisses d'un niveau non appariées (2 parallèles symétriques attendues)")
+			end
+		end
+		if nLevels < 1 then
+			flag("aucune lisse")
+		end
+		if needClear and b.clear < 8 then
+			flag(string.format("passage libre %.1f < 8", b.clear))
+		end
+		-- z-fighting : deux faces de même sens dans le même plan, avec une aire commune
+		local vis = {}
+		for _, sp in ipairs(b.specs) do
+			if (sp.transp or 0) < 1 then
+				vis[#vis + 1] = { { sp.n - sp.size[1] / 2, sp.n + sp.size[1] / 2 }, { sp.y - sp.size[2] / 2, sp.y + sp.size[2] / 2 }, { sp.s - sp.size[3] / 2, sp.s + sp.size[3] / 2 }, sp.name }
+			end
+		end
+		local zf = 0
+		for i = 1, #vis do
+			for j = i + 1, #vis do
+				local A, B = vis[i], vis[j]
+				for ax = 1, 3 do
+					local o1, o2 = ax % 3 + 1, (ax + 1) % 3 + 1
+					local ov1 = math.min(A[o1][2], B[o1][2]) - math.max(A[o1][1], B[o1][1])
+					local ov2 = math.min(A[o2][2], B[o2][2]) - math.max(A[o2][1], B[o2][1])
+					if ov1 > 0.01 and ov2 > 0.01 and (math.abs(A[ax][1] - B[ax][1]) < 0.005 or math.abs(A[ax][2] - B[ax][2]) < 0.005) then
+						zf = zf + 1
+					end
+				end
+			end
+		end
+		if zf > 0 then
+			flag(zf .. " faces coplanaires qui se recouvrent")
+		end
+		return bad
+	end
+	local brBad, brN = {}, 0
+	local function addIssues(list)
+		for _, m in ipairs(list) do
+			brBad[#brBad + 1] = m
+		end
+	end
+	for _, b in ipairs(G.bridges) do
+		if not b.stone then
+			local bp = Scenery.woodBridgePlan(b, M2)
+			if bp then
+				brN = brN + 1
+				addIssues(bridgeIssues(bp, "pont " .. tostring(b.name), true))
+				-- culées sur les berges : leur bord intérieur reste hors de l'eau de la rivière enjambée
+				local rv = M2.rivers[b.river]
+				for _, sp in ipairs(bp.specs) do
+					if sp.role == "abutment" and math.abs(sp.s) - sp.size[3] / 2 < rv.width / 2 then
+						brBad[#brBad + 1] = "pont " .. tostring(b.name) .. " : culée dans l'eau"
+					end
+				end
+			end
+		end
+	end
+	for k, dk in ipairs(G.docks) do
+		local bp = Scenery.dockPlan(dk)
+		if bp then
+			brN = brN + 1
+			addIssues(bridgeIssues(bp, "ponton " .. k, false))
+			local lk = M2.lakes[dk.lake]
+			for _, sp in ipairs(bp.specs) do
+				if sp.role == "abutment" and lk then
+					-- extrémité intérieure de la culée (côté lac) : sur la rive de gravier ou hors du lac, jamais dans l'eau profonde
+					local inner = sp.s + sp.size[3] / 2
+					local px, pz = bp.center[1] + bp.frame.ux * inner, bp.center[2] + bp.frame.uz * inner
+					if dist(px, pz, lk.x, lk.z) < lk.r - 1.5 then
+						brBad[#brBad + 1] = "ponton " .. k .. " : culée dans le lac"
+					end
+				end
+			end
+		end
+	end
+	T.bridgeIssues = bridgeIssues
+	check("Ponts : " .. brN .. " ponts de bois et pontons propres (planches jointives dans l'emprise, poteaux réguliers, lisses parallèles, entrées ouvertes, passage ≥ 8 sur les ponts, culées hors de l'eau, aucun z-fighting) (" .. #brBad .. (#brBad > 0 and " : " .. table.concat(brBad, " ; ", 1, math.min(4, #brBad)) or "") .. ")", brN >= 2 and #brBad == 0)
+	check("Ponts : plus de modèle Blender posé sur le pont procédural (Config.Assets.bridgeModel = false, propsPlan.bridge = 0)", Config.Assets.bridgeModel == false and (Config.Assets.propsPlan or {}).bridge == 0)
+
+	---------------------------------------------------------------- PASSE 4 DÉCOR : identité par zone (Shared/ZoneDecor), mesurée sur le plan pur
+	suite("Carte (passe 4) : identité visuelle de chaque zone, palettes distinctes, budget séparé, posé au sol, rien sur une zone de jeu")
+	local zp, ZD = T.zplan, T.ZoneDecor
+	local function cnt(z, k)
+		return ZD.count(zp, z, k)
+	end
+	check("Arène : motif de sable (" .. cnt("arena", "pattern") .. ") et braseros devant le mur (" .. cnt("arena", "brazier") .. " ≥ 3)", cnt("arena", "pattern") == 1 and cnt("arena", "brazier") >= 3)
+	check("Marché : arche d'entrée à enseigne (" .. cnt("market", "arch") .. "), fontaine (" .. cnt("market", "fountain") .. "), jardinières (" .. cnt("market", "planter") .. " ≥ 3), caisses (" .. cnt("market", "crates") .. ")", cnt("market", "arch") == 1 and cnt("market", "fountain") == 1 and cnt("market", "planter") >= 3 and cnt("market", "crates") >= 1)
+	check("Bases : un portail par base (" .. cnt("base", "gate") .. "/" .. #G.bases .. "), clôtures (" .. cnt("base", "fence") .. " ≥ 6), potagers (" .. cnt("base", "garden") .. " ≥ 3)", cnt("base", "gate") == #G.bases and cnt("base", "fence") >= 6 and cnt("base", "garden") >= 3)
+	check("Forêt : ruines (" .. cnt("forest", "ruins") .. "), tour de guet (" .. cnt("forest", "watchtower") .. "), souches, troncs et champignons (" .. (cnt("forest", "stump") + cnt("forest", "log") + cnt("forest", "mushrooms")) .. " ≥ 5)", cnt("forest", "ruins") >= 1 and cnt("forest", "watchtower") == 1 and cnt("forest", "stump") + cnt("forest", "log") + cnt("forest", "mushrooms") >= 5)
+	check("Feu (Zed) : braseros (" .. cnt("fire", "brazier") .. " ≥ 3), fissures de lave (" .. cnt("fire", "lava") .. " ≥ 4), cristaux braise (" .. cnt("fire", "crystals") .. " ≥ 2), basalte (" .. cnt("fire", "rock") .. " ≥ 2), volcan en fond (" .. cnt("fire", "volcano") .. ")", cnt("fire", "brazier") >= 3 and cnt("fire", "lava") >= 4 and cnt("fire", "crystals") >= 2 and cnt("fire", "rock") >= 2 and cnt("fire", "volcano") == 1)
+	check("Nature (Mara) : grand arbre (" .. cnt("nature", "bigTree") .. "), champignons luminescents (" .. cnt("nature", "mushrooms") .. " ≥ 3), cristaux verts (" .. cnt("nature", "crystals") .. "), brume (" .. cnt("nature", "mist") .. ")", cnt("nature", "bigTree") == 1 and cnt("nature", "mushrooms") >= 3 and cnt("nature", "crystals") >= 1 and cnt("nature", "mist") >= 1)
+	check("Glace (Gus) : chaque ferme a de la neige (≥ 3 plaques), un cristal et des sapins enneigés en lisière (≥ 2) ; au moins une mare gelée", (function()
+		local per = {}
+		for _, k in ipairs(zp.kits) do
+			if k.zone == "ice" then
+				local key = k.terr
+				if k.kind == "fir" then
+					local best, bd = nil, math.huge
+					for _, t in ipairs(G.terrs) do
+						if t.key:sub(1, 3) == "gus" and dist(k.x, k.z, t.x, t.z) < bd then
+							best, bd = t.key, dist(k.x, k.z, t.x, t.z)
+						end
+					end
+					key = best
+				end
+				per[key] = per[key] or {}
+				per[key][k.kind] = (per[key][k.kind] or 0) + 1
+			end
+		end
+		local gus = 0
+		for _, t in ipairs(G.terrs) do
+			if t.key:sub(1, 3) == "gus" then
+				gus = gus + 1
+				local c = per[t.key] or {}
+				if (c.snow or 0) < 3 or (c.crystals or 0) < 1 or (c.fir or 0) < 2 then
+					return false
+				end
+			end
+		end
+		return gus == 2 and cnt("ice", "pond") >= 1
+	end)())
+	local mf, mi, mn = ZD.meanColor(zp, "fire"), ZD.meanColor(zp, "ice"), ZD.meanColor(zp, "nature")
+	local function cdist(a, b)
+		return math.sqrt((a[1] - b[1]) ^ 2 + (a[2] - b[2]) ^ 2 + (a[3] - b[3]) ^ 2)
+	end
+	check(string.format("Palettes : Feu sombre et chaud (%.0f, %.0f, %.0f), Glace claire et froide (%.0f, %.0f, %.0f), Nature verte (%.0f, %.0f, %.0f), deux à deux distinctes (> 60)", mf[1], mf[2], mf[3], mi[1], mi[2], mi[3], mn[1], mn[2], mn[3]),
+		mf[1] > mf[3] + 10 and mf[1] + mf[2] + mf[3] < 400 and mi[3] >= mi[1] and math.min(mi[1], mi[2], mi[3]) > 120 and mn[2] > mn[1] + 15 and mn[2] > mn[3] and cdist(mf, mi) > 60 and cdist(mf, mn) > 60 and cdist(mi, mn) > 60)
+	local srcSc = fs.readFile("roblox/src/ServerScriptService/Scenery.lua")
+	check("Feu : plateau du château en cendre et falaise de basalte (plus d'herbe verte), pavage de la cour assombri ; Glace : neige sur le toit de la grange, haies givrées",
+		srcSc:find('Name = "CastlePlateau"', 1, true) ~= nil and srcSc:find("Color = rgb(108, 150, 84), Material = Enum.Material.Grass", 1, true) == nil and srcSc:find('Name = "BarnSnow"', 1, true) ~= nil and Scenery.HEDGE.gus.col[3] > Scenery.HEDGE.gus.col[1])
+	-- règles de pose : au sol, aucune Part sous le sol ni flottante, aucun lampadaire ni drapeau, budget séparé, lumières comptées
+	local floatBad, nameBad, lights = {}, {}, 0
+	for _, k in ipairs(zp.kits) do
+		local minB = math.huge
+		for _, sp in ipairs(k.specs) do
+			local hgt = sp.size[2]
+			minB = math.min(minB, sp.ly - hgt / 2)
+			if sp.name:find("Flag") or sp.name:find("Lamp") or sp.name:find("Banner") then
+				nameBad[#nameBad + 1] = sp.name
+			end
+			if sp.light then
+				lights = lights + 1
+			end
+		end
+		if minB < -0.3 or minB > 0.3 then
+			floatBad[#floatBad + 1] = string.format("%s:%s bas %.2f", k.zone, k.kind, minB)
+		end
+	end
+	check("Identité des zones : chaque kit posé sur son sol (bas à ±0,3 : " .. #floatBad .. (#floatBad > 0 and " : " .. table.concat(floatBad, ", ", 1, math.min(3, #floatBad)) or "") .. ") ; aucun lampadaire ni drapeau (" .. #nameBad .. ")", #floatBad == 0 and #nameBad == 0)
+	check("Identité des zones : " .. zp.parts .. " Parts (budget séparé Config.ZONE_DECOR " .. Config.ZONE_DECOR.budgetParts .. ") ; " .. lights .. " PointLight (≤ 12, le client n'en allume que " .. Config.GRAPHICS.perf.maxPointLights .. ")",
+		zp.parts <= Config.ZONE_DECOR.budgetParts and lights <= 12)
+	local A2 = Config.Assets
+	local total = 1200 + 600 + Config.propsWorstCase() + 12 * Config.PLOT_COUNT * A2.propsMaxParts.nest + A2.decorBudgetParts + A2.decorFallbackParts + A2.groveBudgetParts + A2.hubShopBudgetParts + A2.modelsMaxParts["hub.kiosk"] + Config.ZONE_DECOR.budgetParts
+	check("Budget total : formule de tests/run.luau + identité des zones = " .. total .. " ≤ " .. Config.Map.totalBudgetParts, total <= Config.Map.totalBudgetParts)
+	check("Culling : le décor d'identité d'un domaine (ZoneDecor_<clé>) est masqué de loin avec le territoire ; l'arène Blender masque aussi le motif de sable",
+		fs.readFile("roblox/src/StarterPlayerScripts/Culling.client.lua"):find('"ZoneDecor_" .. key', 1, true) ~= nil and table.concat(DecorData.families.arena_colosseum.hide, ","):find("ArenaPattern", 1, true) ~= nil)
+	check("Identité des zones : arches et portails à cheval sur le chemin, poteaux hors du chemin ; volcan hors de la zone jouable, sous 40 studs", (function()
+		for _, k in ipairs(zp.kits) do
+			if k.sign then
+				for _, pt in ipairs(k.posts or {}) do
+					if G.pathEdgeDist(pt[1], pt[2]) < 0.8 then
+						return false
+					end
+				end
+				if G.pathEdgeDist(k.x, k.z) > 0 then
+					return false
+				end
+			end
+			if k.kind == "volcano" then
+				local B = M2.bounds
+				local top = 0
+				for _, sp in ipairs(k.specs) do
+					top = math.max(top, sp.ly + sp.size[2] / 2)
+				end
+				if not (k.z + k.r < B.z0 or k.z - k.r > B.z1 or k.x + k.r < B.x0 or k.x - k.r > B.x1) or top > 40 then
+					return false
+				end
 			end
 		end
 		return true
@@ -662,7 +960,21 @@ return function(env)
 			workspace = {},
 		}
 		local HubWorld = load("roblox/src/Hub/ServerScriptService/HubWorld.lua", "HubWorld", hubEnv)
+		HubWorld.BridgeKit = BridgeKit -- PASSE 4 DÉCOR : pont de la mare
 		local okH, hw = pcall(HubWorld.build, Config)
+		check("Hub : pont de bois de la mare propre (mêmes contrôles que les ponts de la carte) et culées sur l'herbe, hors de la mare", (function()
+			local bp = HubWorld.bridgePlan(Config)
+			if not bp or #T.bridgeIssues(bp, "hub", true) > 0 then
+				return false
+			end
+			local P = Config.HubPond
+			for _, sp in ipairs(bp.specs) do
+				if sp.role == "abutment" and math.abs(sp.s) - sp.size[3] / 2 < P.d / 2 then
+					return false
+				end
+			end
+			return bp.len >= P.d + 7
+		end)())
 		check("Hub : HubWorld.build s'exécute avec le Roblox factice" .. (okH and "" or " : " .. tostring(hw)), okH)
 		-- boîte englobante monde d'une Part (cylindre : boîte de la Part tournée ; boule : sphère)
 		local function box(p)
@@ -971,7 +1283,47 @@ return function(env)
 			local pr = props(d)
 			return pr.Position or (pr.CFrame and pr.CFrame.Position)
 		end
+		-- PASSE 4 DÉCOR : laisse le chargement des assets aller jusqu'à Builder.dressZones (journal « identité des zones »), au plus 40 pas
+		local function zoneLogged()
+			for _, line in ipairs(RT.prints) do
+				if line:find("identité des zones", 1, true) then
+					return line
+				end
+			end
+			return nil
+		end
+		local steps = 0
+		while not zoneLogged() and steps < 40 do
+			RT.step(1)
+			steps = steps + 1
+		end
+		T.zoneLine = zoneLogged()
 		local world = RT.workspace:FindFirstChild("World")
+		T.worldParts, T.zoneParts = 0, 0
+		for _, d in ipairs(world and world:GetDescendants() or {}) do
+			local cls = rawget(d, "ClassName") or (props(d) or {}).ClassName
+			if cls == "Part" or cls == "WedgePart" or cls == "MeshPart" then
+				T.worldParts = T.worldParts + 1
+			end
+		end
+		print(string.format("  [carte] démarrage réel : Builder.build %s Parts ; World entier %d Parts", tostring(built), T.worldParts))
+		-- PASSE 4 DÉCOR : au démarrage réel, Builder.dressZones pose exactement le plan pur (mêmes évitements), dans les dossiers attendus
+		local zk, zp = (T.zoneLine or ""):match("(%d+) kits?, (%d+) Parts")
+		local zFolders, zPartsReal = {}, 0
+		for _, d in ipairs(world and world:GetChildren() or {}) do
+			local nm = props(d).Name
+			if nm == "ZoneDecor" or nm:sub(1, 10) == "ZoneDecor_" then
+				zFolders[nm] = true
+				for _, x in ipairs(d:GetDescendants()) do
+					if (props(x) or {}).ClassName == "Part" then
+						zPartsReal = zPartsReal + 1
+					end
+				end
+			end
+		end
+		print(string.format("  [carte] démarrage réel : identité des zones %s kits, %s Parts (%d Parts dans les dossiers ZoneDecor)", tostring(zk), tostring(zp), zPartsReal))
+		check("Identité des zones : posée au démarrage réel comme le plan pur (" .. tostring(zk) .. " kits / " .. #T.zplan.kits .. ", " .. zPartsReal .. " Parts / " .. T.zplan.parts .. ") dans ZoneDecor et ZoneDecor_<domaine> (Feu, Nature, Glace x2)",
+			tonumber(zk) == #T.zplan.kits and zPartsReal == T.zplan.parts and zFolders.ZoneDecor and zFolders.ZoneDecor_zed and zFolders.ZoneDecor_mara and zFolders.ZoneDecor_gusNW and zFolders.ZoneDecor_gusSW)
 		local slabs, zedGate, plateauWalls, runFolder = 0, nil, 0, world and world:FindFirstChild("CastleRun")
 		local entryInWorld = 0
 		for _, d in ipairs(world and world:GetChildren() or {}) do
