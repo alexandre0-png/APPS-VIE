@@ -53,6 +53,21 @@ local function rootOf(player: Player): BasePart?
 	return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
+-- Clé de contenu des sessions libres de Glisse (une seule échelle d'anti-répétition freestyle).
+local function freestyleContentKey(): string
+	local node: Instance? = ReplicatedStorage
+	for _, name in { "Modules", "Glisse", "GlisseConfig" } do
+		node = node and node:FindFirstChild(name)
+	end
+	if node and node:IsA("ModuleScript") then
+		local ok, cfg = pcall(require, node)
+		if ok and type(cfg) == "table" and cfg.freestyle and type(cfg.freestyle.contentKey) == "string" then
+			return cfg.freestyle.contentKey
+		end
+	end
+	return "snowpark"
+end
+
 local function glideMax(): number?
 	local node: Instance? = ReplicatedStorage
 	for _, name in Limits.Movement.GlideConfigPath do
@@ -90,6 +105,22 @@ function RaceService.init(deps)
 	local includeDev = RunService:IsStudio()
 
 	boards = GlobalBoards.new({ adapter = OrderedStoreAdapter.new(), wait = task.wait })
+	local function canEnterTrack(key: string, trackId: string): boolean
+		local player = playersByKey[key]
+		if not player or not progression or type(progression.canEnterTrack) ~= "function" then
+			return true -- contrat non disponible : pas de restriction supplémentaire
+		end
+		local ok, res = pcall(progression.canEnterTrack, player, trackId)
+		-- contrat Progression : { ok, reason, minLevel } (un booléen est aussi accepté)
+		if not ok then
+			return false
+		end
+		if type(res) == "table" then
+			return res.ok == true
+		end
+		return res == true
+	end
+
 	controller = RaceController.new({
 		boards = boards,
 		activity = activity,
@@ -129,21 +160,7 @@ function RaceService.init(deps)
 			return nil
 		end,
 		glideMax = glideMax,
-		canEnter = function(key, trackId)
-			local player = playersByKey[key]
-			if not player or not progression or type(progression.canEnterTrack) ~= "function" then
-				return true -- contrat non disponible : pas de restriction supplémentaire
-			end
-			local ok, res = pcall(progression.canEnterTrack, player, trackId)
-			-- contrat Progression : { ok, reason, minLevel } (un booléen est aussi accepté)
-			if not ok then
-				return false
-			end
-			if type(res) == "table" then
-				return res.ok == true
-			end
-			return res == true
-		end,
+		canEnter = canEnterTrack,
 		teleport = function(key, pos, lookAt)
 			local player = playersByKey[key]
 			if player then
@@ -216,6 +233,8 @@ function RaceService.init(deps)
 			playerOf = function(key)
 				return playersByKey[key]
 			end,
+			canEnter = canEnterTrack,
+			contentKey = freestyleContentKey(),
 			-- joueur déjà occupé ailleurs (bataille en cours, remontée) : le concours ne le téléporte pas
 			isBusy = function(key)
 				local player = playersByKey[key]

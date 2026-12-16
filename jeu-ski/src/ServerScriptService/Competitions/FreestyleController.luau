@@ -5,7 +5,7 @@
 --
 -- deps = { now, cfg = Config/Competitions.Freestyle, bridgeCfg, minRunSeconds, modules = { ContestCore },
 --   api = { setContestHandler(player, fn?), endSession(player), getLive(player) } (FreestyleApi), send(key, remote, payload),
---   playerOf(key), teleport(key, pos, lookAt?), progression = { reportPlan }, boards? = GlobalBoards }
+--   contentKey? (GlisseConfig.freestyle.contentKey), canEnter?(key, trackId), isBusy?(key), playerOf(key), teleport(key, pos, lookAt?), progression = { reportPlan }, boards? = GlobalBoards }
 
 local Controller = {}
 Controller.__index = Controller
@@ -18,6 +18,7 @@ Controller.Errors = {
 	NotInContest = "not_in_contest",
 	Full = "full",
 	NotOpen = "contest_not_open",
+	NoLicense = "no_license",
 }
 
 function Controller.new(deps)
@@ -134,7 +135,13 @@ local function place(self, c)
 	end
 	for i, k in c.core.order do
 		if c.core.players[k].connected then
-			self.d.teleport(k, spawns[((i - 1) % #spawns) + 1], nil)
+			-- re-contrôle au placement : un joueur monté entre-temps au télésiège (ou entré en bataille) n'est pas arraché
+			-- de son siège ; il est retiré du concours
+			if self.d.isBusy and self.d.isBusy(k) then
+				self:leave(k)
+			else
+				self.d.teleport(k, spawns[((i - 1) % #spawns) + 1], nil)
+			end
 		end
 	end
 end
@@ -176,6 +183,10 @@ function Controller:join(key: any)
 	local zone = self.d.cfg.Zones[1]
 	if not zone then
 		return false, E.NoZone
+	end
+	-- licence / niveau de la piste du parc : sinon le concours téléporterait au parc en contournant le télésiège
+	if self.d.canEnter and not self.d.canEnter(key, zone.trackId) then
+		return false, E.NoLicense
 	end
 	local c = self.openLobby and self.contests[self.openLobby]
 	if c and c.core.phase ~= "lobby" then
@@ -263,8 +274,8 @@ local function finalize(self, c, now: number)
 				solo = solo,
 			}
 			local ctx = {
-				-- même clé de contenu que les sessions libres de Glisse (anti-répétition commune)
-				content = string.sub("snowpark:" .. c.zone.id, 1, d.bridgeCfg.MaxContentLength),
+				-- clé de contenu COMMUNE avec les sessions libres de Glisse (GlisseConfig.freestyle.contentKey) : une seule échelle de dégressivité
+				content = string.sub(d.contentKey or "snowpark", 1, d.bridgeCfg.MaxContentLength),
 				durationSec = e.durationSec,
 				discipline = e.discipline or d.bridgeCfg.DefaultDiscipline, -- mesurée par Glisse (serveur)
 				trackId = c.zone.id,

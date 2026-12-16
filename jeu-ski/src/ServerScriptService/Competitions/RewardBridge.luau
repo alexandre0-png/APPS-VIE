@@ -20,7 +20,9 @@ function Bridge.raceContext(entry, ctx)
 	if entry.status ~= "finished" or not entry.rawTime then
 		return nil, "not_finished"
 	end
-	if entry.rawTime < ctx.minRunSeconds then
+	-- seuil par piste (track.minRunSeconds, arbitré par Économie) sinon seuil global ; sinon des pistes courtes (temps d'or ≤ 20 s)
+	-- ne paieraient jamais leurs vainqueurs
+	if entry.rawTime < (ctx.track.minRunSeconds or ctx.minRunSeconds) then
 		return nil, "too_short"
 	end
 	return {
