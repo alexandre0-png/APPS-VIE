@@ -118,6 +118,7 @@ local animator = GlisseAnimator.new(Config, Pose)
 local othersFx = GlisseEffects.Others.new(Config)
 local restartFlow = Rules.newRestart()
 local tutorial = Rules.newTutorial()
+local menuBrake = Rules.newMenuBrake()
 local remoteDiscipline: RemoteEvent? = nil
 local remoteState: RemoteEvent? = nil
 local remoteRestart: RemoteEvent? = nil
@@ -820,6 +821,8 @@ RunService.PreSimulation:Connect(function(dt: number)
 
 	local raw = controls:read()
 	local inp = GlisseInput.update(inputState, raw, dt)
+	-- menu ouvert : pas de pause (multijoueur), commandes neutralisées et freinage doux jusqu'à l'arrêt
+	Rules.menuInput(menuBrake, Config, inp, player:GetAttribute("Ski_MenuOpen") == true, dt)
 	tricks:update(raw, inp, st, dt) -- rotation de figure (modificateur) et grab
 	inp.spin = Runtime.spinAxis
 	Runtime.spinAxis = 0 -- consommée à chaque image (le TrickSystem la renouvelle)

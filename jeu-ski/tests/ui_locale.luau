@@ -260,6 +260,10 @@ H.test("erreurs de Compétitions : chaque code d'erreur des contrôleurs a sa cl
 		entryOf("ui.race.mode_" .. mode .. ".btn")
 	end
 	entryOf("race.error.track_locked")
+	for _, key in { "done", "record", "reputation", "cooldown", "too_short", "daily_cap", "error", "poi", "poi_generic" } do
+		entryOf("descent.result." .. key)
+	end
+	entryOf("ui.race.false_start.label")
 	for _, mode in { "ffa", "teams", "fort_capture", "koth" } do
 		entryOf("ui.battle.mode_" .. mode .. ".btn")
 	end

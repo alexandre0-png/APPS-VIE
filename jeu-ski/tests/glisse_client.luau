@@ -160,6 +160,51 @@ do
 	check("en l'air : ni virage ni frein", none.turn == nil and none.brake == nil)
 end
 
+-- 5bis. Menu ouvert : freinage doux jusqu'à l'arrêt, jamais de chute provoquée ------------------------------------------
+do
+	local m = Rules.newMenuBrake()
+	local inp = Rules.menuInput(m, Config, { steer = 1, tuck = 1, brake = 0, jump = true, spin = 1 }, true, 0.5)
+	check("menu : commandes neutralisées", inp.steer == 0 and inp.tuck == 0 and inp.jump == false and inp.spin == 0)
+	check("menu : frein progressif", inp.brake > 0 and inp.brake < Config.menuBrake.max)
+	for _ = 1, 100 do
+		Rules.menuInput(m, Config, {}, true, 0.1)
+	end
+	check("menu : frein plafonné", m.level == Config.menuBrake.max)
+	local after = Rules.menuInput(m, Config, { steer = 0.5, brake = 0 }, false, 1 / 60)
+	check("menu fermé : frein relâché aussitôt", m.level == 0 and after.brake == 0 and after.steer == 0.5)
+	-- vraie physique : de 90 studs/s, menu ouvert 25 s, sur plusieurs pentes
+	for _, deg in { 8, 15, 25, 35 } do
+		for _, disc in { "ski", "snowboard" } do
+			local ctx = Physics.newContext(Config, V, disc, "off")
+			local slope = Terrain.slope(Config, deg)
+			local st = Physics.newState(ctx, V.new(0, 0, 0), 0)
+			local dir = V.new(0, -math.sin(math.rad(deg)), -math.cos(math.rad(deg)))
+			st.vel = dir * 90
+			st.speed = 90
+			local mb = Rules.newMenuBrake()
+			local crashes, maxSpeed = 0, 0
+			local input = GlisseInput.new(Config)
+			for _ = 1, 25 * 60 do
+				local i = GlisseInput.update(input, {}, 1 / 60)
+				Rules.menuInput(mb, Config, i, true, 1 / 60)
+				for _, e in Physics.step(ctx, st, i, slope, 1 / 60) do
+					if e.type == "crash" then
+						crashes += 1
+					end
+				end
+				maxSpeed = math.max(maxSpeed, st.speed)
+			end
+			check(string.format("menu %s %d° : aucune chute", disc, deg), crashes == 0, crashes)
+			if deg <= 15 then
+				-- pentes douces : quasi-arrêt (au pas) ; le frein seul ne peut pas immobiliser sur une pente raide
+				check(string.format("menu %s %d° : quasi-arrêt (< 5 studs/s)", disc, deg), st.speed < 5, st.speed)
+			else
+				check(string.format("menu %s %d° : ralenti nettement (< 50 %%)", disc, deg), st.speed < 45, st.speed)
+			end
+		end
+	end
+end
+
 -- 6. File de messages ----------------------------------------------------------------------------------------------
 do
 	local q = Messages.new(Config)

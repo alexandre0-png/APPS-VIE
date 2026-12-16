@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local TrackKit = require(Shared:WaitForChild("TrackKit")) :: any
 local VillageKit = require(Shared:WaitForChild("VillageKit")) :: any
 local WorldField = require(Shared:WaitForChild("WorldField")) :: any
+local LiftLogic = require(Shared:WaitForChild("LiftLogic")) :: any
 local Tracks = require(Config:WaitForChild("Tracks")) :: any
 local Lifts = require(Config:WaitForChild("Lifts")) :: any
 local Village = require(Config:WaitForChild("Village")) :: any
@@ -38,7 +39,7 @@ function MountainBuilder.entries(includeDev: boolean): { any }
 	end
 	for _, lift in ipairs(Lifts.list(includeDev)) do
 		if lift.enabled then
-			table.insert(entries, WorldField.corridorEntry(lift, World.corridor.halfWidth, World.corridor.clearance))
+			table.insert(entries, WorldField.corridorEntry(lift, World.corridor.halfWidth, LiftLogic.groundClearance(lift, World.corridor.clearance)))
 		end
 	end
 	-- Sentiers en dernier : à la même couche que les couloirs de remontée, le dernier appliqué domine (le sentier reste praticable).

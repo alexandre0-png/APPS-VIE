@@ -253,6 +253,9 @@ function GlisseHud.new(deps: any): any
 		bar = bar,
 		barBack = barBack,
 		toast = toast,
+		panel = panel,
+		official = nil :: boolean?,
+		inset = nil :: number?,
 		bRestart = bRestart,
 		bRide = bRide,
 		help = help,
@@ -269,7 +272,7 @@ end
 -- Le HUD Interface apparaît après coup : les libellés du prototype disparaissent.
 function GlisseHud:setExternal(on: boolean)
 	self.external = on
-	self.legacy.Visible = not on
+	self.official = nil -- réévalué à la prochaine image
 end
 
 function GlisseHud:_set(obj: any, text: string)
@@ -304,7 +307,26 @@ end
 local MODE = { crash = "ui.glisse.mode_crash.tag", air = "ui.glisse.mode_air.tag", skid = "ui.glisse.mode_skid.tag", carve = "ui.glisse.mode_carve.tag", plow = "ui.glisse.mode_plow.tag" }
 
 -- view = { state, riding, discipline, chronoText, bestText, source ("keyboard"|"gamepad"|"touch"), walkKey }
+-- HUD officiel (attribut Ski_OfficialHud posé par Interface) : vitesse, chrono, meilleur temps et aide n'y sont affichés
+-- qu'une fois (HudView) ; ici restent stabilité, messages, actions et commandes tactiles, placés sous les boutons
+-- Menu / Quitter (attribut Ski_TopRightInset = y de leur bord inférieur).
+function GlisseHud:_applyOfficial()
+	local lp = Players.LocalPlayer
+	local official = lp:GetAttribute("Ski_OfficialHud") == true or self.external
+	local insetAttr = lp:GetAttribute("Ski_TopRightInset")
+	local inset = if type(insetAttr) == "number" and insetAttr == insetAttr then math.clamp(insetAttr, 0, 600) else nil
+	if official == self.official and inset == self.inset then
+		return
+	end
+	self.official, self.inset = official, inset
+	self.legacy.Visible = not official
+	local y = if official then (inset or 140) else 56
+	self.panel.Position = UDim2.new(1, -12, 0, y + 6)
+	self.toast.Position = UDim2.new(0.5, 0, 0, if official then (inset or 140) + 20 else 96)
+end
+
 function GlisseHud:update(_dt: number, view: any)
+	self:_applyOfficial()
 	local t = self.t
 	local s = view.state
 	local riding = view.riding and s ~= nil
@@ -333,7 +355,7 @@ function GlisseHud:update(_dt: number, view: any)
 	self.bRide.Visible = view.canToggle ~= false
 	-- aide selon le périphérique
 	local src = view.source
-	self.help.Visible = src ~= "touch"
+	self.help.Visible = src ~= "touch" and not self.official
 	if src == "gamepad" then
 		self:_set(self.help, t("ui.glisse.help_pad.hint") .. "\n" .. t("ui.glisse.help_pad2.hint"))
 	else

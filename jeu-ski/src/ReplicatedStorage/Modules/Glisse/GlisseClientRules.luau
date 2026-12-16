@@ -174,6 +174,29 @@ function Rules.voidRescue(f: any, now: number): boolean
 	return true
 end
 
+-- Menu ouvert pendant la glisse (attribut Ski_MenuOpen) -------------------------------------------------------------
+-- Pas de pause (multijoueur) : commandes neutralisées et freinage doux, progressif, jusqu'à l'arrêt ; relâché dès la
+-- fermeture. m = { level } ; modifie inp en place et le renvoie.
+function Rules.newMenuBrake(): any
+	return { level = 0 }
+end
+
+function Rules.menuInput(m: any, cfg: any, inp: any, menuOpen: boolean, dt: number): any
+	local mc = cfg.menuBrake
+	dt = if finite(dt) then clamp(dt, 0, 0.1) else 0
+	if not menuOpen then
+		m.level = 0
+		return inp
+	end
+	m.level = math.min(mc.max, m.level + mc.ramp * dt)
+	inp.steer = 0
+	inp.tuck = 0
+	inp.spin = 0
+	inp.jump = false
+	inp.brake = math.max(inp.brake or 0, m.level)
+	return inp
+end
+
 -- Tutoriel -----------------------------------------------------------------------------------------------------------
 function Rules.newTutorial(): any
 	return { turn = 0, brake = 0, last = {} :: { [string]: number }, clock = 0 }

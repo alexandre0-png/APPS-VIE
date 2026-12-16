@@ -10,8 +10,10 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local LiftLogic = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LiftLogic")) :: any
+local DecorFit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DecorFit")) :: any
 local Lifts = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Lifts")) :: any
 local Limits = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Limits")) :: any
+local Names = (require(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Definitions")) :: any).Names
 
 -- Pylônes et câbles se posent par raycast sur le terrain : attendre la fin de MountainBootstrap.
 while not Workspace:GetAttribute("TerrainReady") do
@@ -41,6 +43,8 @@ local function remote(name: string): RemoteEvent
 	return r :: RemoteEvent
 end
 local RideEvent = remote("LiftRide") -- serveur → client : { liftId, boardT, arrivalT, seat, carrier }
+local NotifyEvent = remote("Notify") -- (clé de Locale) : toast localisé côté client (UIController)
+local CorrectedEvent = remote("PositionCorrected") -- (cframe, raison) : le client réinitialise sa glisse (téléportation de sortie)
 local EndEvent = remote("LiftEnd") -- serveur → client : liftId, reason ("arrived" | "desync" | "left" | "closed")
 
 type LiftRuntime = {
@@ -50,6 +54,7 @@ type LiftRuntime = {
 	folder: Folder,
 	exit: Vector3,
 	bottomExit: Vector3,
+	dir: Vector3,
 	strikes: { [number]: number },
 }
 local runtimes: { [string]: LiftRuntime } = {}
@@ -103,10 +108,13 @@ local function build(lift: any): LiftRuntime
 	local pad = part("StationBottom", Vector3.new(14, 1, 14), look * CFrame.new(0, 0.5, 0), Color3.fromRGB(60, 60, 66), Enum.Material.Metal, folder)
 	pad.CanQuery = true
 	pad:SetAttribute("PlaceholderLiftStation", true)
-	pad:SetAttribute("ModelName", lift.type == "gondola" and "Gondola_StationBottom" or "Pylon_Lift_A")
+	local stationModel = DecorFit.stationModel(lift.type, "bottom")
+	if stationModel then
+		pad:SetAttribute("ModelName", stationModel)
+	end
 	CollectionService:AddTag(pad, "LiftBoard")
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Monter"
+	prompt.ActionText = "Monter" -- repli ; LiftHud (client) remplace par le texte localisé (clé lift.board)
 	prompt.ObjectText = lift.name
 	prompt.HoldDuration = 0
 	prompt.MaxActivationDistance = 10
@@ -126,23 +134,29 @@ local function build(lift: any): LiftRuntime
 	local topPad = part("StationTop", Vector3.new(14, 1, 14), CFrame.lookAt(top, top + dir) * CFrame.new(0, 0.5, 0), Color3.fromRGB(60, 60, 66), Enum.Material.Metal, folder)
 	topPad:SetAttribute("PlaceholderLiftStation", true)
 
-	-- Pylônes et câble (segments de ~90 studs) : sol par raycast sur le terrain.
-	local n = math.max(2, math.ceil(P.length / 90))
-	local prev: Vector3? = nil
-	for i = 0, n do
-		local pt = LiftLogic.upPoint(P, P.length * i / n)
-		local pos = Vector3.new(pt.x, pt.y, pt.z)
-		if i > 0 and i < n then
-			local gy = groundY(pt.x, pt.y - 40, pt.z)
-			local h = math.max(pt.y - gy, 4)
-			part("Pylon", Vector3.new(2.5, h, 2.5), CFrame.new(pt.x, gy + h / 2, pt.z), Color3.fromRGB(110, 110, 118), Enum.Material.Metal, folder):SetAttribute("PlaceholderLiftPylon", true)
+	-- Pylônes et câble (segments de ~90 studs) : sol par raycast sur le terrain. Le câble passe LiftLogic.cableRise au-dessus du chemin
+	-- des pieds ; un tapis roulant n'a ni câble ni pylône.
+	local rise = LiftLogic.cableRise(lift)
+	if rise > 0 then
+		local n = math.max(2, math.ceil(P.length / 90))
+		local prev: Vector3? = nil
+		for i = 0, n do
+			local pt = LiftLogic.upPoint(P, P.length * i / n)
+			local pos = Vector3.new(pt.x, pt.y + rise, pt.z)
+			if i > 0 and i < n then
+				local gy = groundY(pt.x, pt.y - 40, pt.z)
+				local h = math.max(pos.Y - gy, 4)
+				local pylon = part("Pylon", Vector3.new(2.5, h, 2.5), CFrame.new(pt.x, gy + h / 2, pt.z), Color3.fromRGB(110, 110, 118), Enum.Material.Metal, folder)
+				pylon:SetAttribute("PlaceholderLiftPylon", true)
+				pylon:SetAttribute("ModelName", DecorFit.pylonModel(h)) -- remplacé par le modèle Blender s'il existe (DecorSwap)
+			end
+			if prev then
+				local mid = (prev + pos) / 2
+				local len = (pos - prev).Magnitude
+				part("Cable", Vector3.new(0.3, 0.3, len), CFrame.lookAt(mid, pos), Color3.fromRGB(40, 40, 44), Enum.Material.Metal, folder)
+			end
+			prev = pos
 		end
-		if prev then
-			local mid = (prev + pos) / 2
-			local len = (pos - prev).Magnitude
-			part("Cable", Vector3.new(0.3, 0.3, len), CFrame.lookAt(mid, pos), Color3.fromRGB(40, 40, 44), Enum.Material.Metal, folder)
-		end
-		prev = pos
 	end
 
 	local exitDist = lift.exitDistance or 14
@@ -250,21 +264,53 @@ local function clearRide(userId: number, deferWindow: boolean?)
 	setOnLift(userId, false)
 end
 
+-- Toasts localisés (Notify → UIController) selon le motif de fin ; le niveau minimal est publié en attribut du joueur.
+local END_TOAST = {
+	complet = "lift.err.complet",
+	licence = "lift.err.licence",
+	left = "lift.err.left",
+	desync = "lift.err.desync",
+	closed = "lift.err.closed",
+	cancelled = "lift.ok.cancelled",
+}
+
 local function endRide(player: Player, rt: LiftRuntime, reason: string, place: Vector3?)
 	-- Téléportation d'abord, fermeture de la fenêtre ensuite (une seule fois, à la position de sortie imposée par le serveur).
 	clearRide(player.UserId, true)
 	rt.strikes[player.UserId] = nil
+	player:SetAttribute("LiftBoardAt", nil)
 	if player.Parent == nil then
 		windowOpen[player.UserId] = nil
 		return
 	end
 	local root = rootOf(player)
 	if root and place then
-		root.CFrame = CFrame.new(place)
-		root.AssemblyLinearVelocity = Vector3.zero
+		-- Sortie orientée dans le sens de la montée (vers la piste). Contrat de contrôle du personnage (Technique) : tout déplacement
+		-- serveur passe par AntiExploit.reposition (notifie la glisse client via PositionCorrected, impose la référence, aucune infraction).
+		local exitCFrame = CFrame.lookAt(place, place + rt.dir)
+		local moved = AntiExploit and AntiExploit.reposition and AntiExploit.reposition(player, exitCFrame, if reason == "arrived" then "lift_exit" else "lift_board")
+		if not moved then
+			-- repli (AntiExploit absent : Studio isolé) : déplacement direct + signal au client
+			root.CFrame = exitCFrame
+			root.AssemblyLinearVelocity = Vector3.zero
+			CorrectedEvent:FireClient(player, root.CFrame, "teleport")
+		end
 	end
 	closeRideWindow(player.UserId)
 	EndEvent:FireClient(player, rt.lift.id, reason)
+	local toast = END_TOAST[reason]
+	if toast then
+		NotifyEvent:FireClient(player, toast)
+	end
+end
+
+-- Refus d'embarquement (aucun siège réservé) : motif au client + toast.
+local function refuse(player: Player, liftId: string, reason: string)
+	EndEvent:FireClient(player, liftId, reason)
+	local toast = END_TOAST[reason]
+	if toast then
+		NotifyEvent:FireClient(player, toast)
+	end
 end
 
 local function tryBoard(player: Player, liftId: string)
@@ -313,7 +359,7 @@ local function tryBoard(player: Player, liftId: string)
 			end
 		end
 		if not allowed then
-			EndEvent:FireClient(player, liftId, "licence")
+			refuse(player, liftId, "licence")
 			return
 		end
 	end
@@ -323,12 +369,39 @@ local function tryBoard(player: Player, liftId: string)
 	end
 	local rider, why = LiftLogic.board(rt.state, Workspace:GetServerTimeNow(), player.UserId)
 	if not rider then
-		EndEvent:FireClient(player, liftId, why or "complet")
+		refuse(player, liftId, why or "complet")
 		return
 	end
 	ridingLift[player.UserId] = liftId
 	setOnLift(player.UserId, true)
+	player:SetAttribute("LiftBoardAt", rider.boardT) -- horloge serveur du départ du siège : bandeau « Prochain siège dans X s »
 	RideEvent:FireClient(player, { liftId = liftId, boardT = rider.boardT, arrivalT = rider.arrivalT, seat = rider.seat, carrier = rider.carrier })
+end
+
+-- Annulation d'une attente (avant le départ du siège) : décision serveur, réutilise LiftLogic.release ; jamais en trajet.
+local function cancelWait(player: Player)
+	local liftId = ridingLift[player.UserId]
+	local rt = liftId and runtimes[liftId]
+	if not rt then
+		return
+	end
+	local rider = rt.state.riders[player.UserId]
+	if not LiftLogic.canCancel(rider, Workspace:GetServerTimeNow()) then
+		return -- déjà parti : une fois embarqué on ne descend plus (le trajet se termine à l'arrivée)
+	end
+	LiftLogic.release(rt.state, player.UserId)
+	endRide(player, rt, "cancelled", nil)
+end
+do
+	local router = optionalModule("RemoteRouter")
+	if router and router.on then
+		local ok, err = pcall(function()
+			router.on(Names.LiftCancel, cancelWait)
+		end)
+		if not ok then
+			warn("[Lifts] LiftCancel non branchée : " .. tostring(err))
+		end
+	end
 end
 
 local allowDev = RunService:IsStudio() or Workspace:GetAttribute("DevTracks") == true
@@ -347,6 +420,16 @@ for _, def in ipairs(Lifts.list(allowDev)) do
 		else
 			warn(("[Lifts] échec de construction de %s : %s"):format(def.id, tostring(res)))
 		end
+	end
+end
+
+-- Modèles Blender (ServerStorage.DecorModels) sur les gares et pylônes construits ci-dessus ; repli procédural conservé.
+do
+	local ok, DecorSwap = pcall(function()
+		return require(game:GetService("ServerScriptService"):WaitForChild("Tracks"):WaitForChild("DecorSwap"))
+	end)
+	if ok and DecorSwap then
+		pcall(DecorSwap.swapAll, liftsFolder)
 	end
 end
 
@@ -414,6 +497,7 @@ task.spawn(function()
 					clearRide(userId)
 					if player then
 						EndEvent:FireClient(player, rt.lift.id, "closed") -- mort en trajet : le client cesse de déplacer le corps
+						player:SetAttribute("LiftBoardAt", nil)
 					end
 				elseif t < rider.boardT then
 					local b = rt.lift.bottom

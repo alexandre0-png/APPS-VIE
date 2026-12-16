@@ -10,6 +10,7 @@ local Tracks = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Tr
 local MountainBuilder = require(script.Parent:WaitForChild("MountainBuilder")) :: any
 local TrackBuilder = require(script.Parent:WaitForChild("TrackBuilder")) :: any
 local ArenaBuilder = require(script.Parent:WaitForChild("ArenaBuilder")) :: any
+local DecorSwap = require(script.Parent:WaitForChild("DecorSwap")) :: any
 local VillageBuilder = require(ServerScriptService:WaitForChild("Village"):WaitForChild("VillageBuilder")) :: any
 
 local allowDev = RunService:IsStudio() or Workspace:GetAttribute("DevTracks") == true
@@ -34,4 +35,31 @@ local okA, errA = pcall(ArenaBuilder.buildAll)
 if not okA then
 	warn("[Arenas] échec de construction : " .. tostring(errA))
 end
+-- Remplacement des repères procéduraux par les modèles Blender présents dans ServerStorage.DecorModels (repli procédural sinon).
+local okS, swapped = pcall(DecorSwap.swapAll, Workspace)
+if okS and swapped > 0 then
+	print(("[Decor] %d repères remplacés par des modèles"):format(swapped))
+end
 Workspace:SetAttribute("TerrainReady", true)
+
+-- Modèles Blender téléversés : chargement asynchrone (ne bloque pas les joueurs), puis remplacement des repères au fil de l'eau.
+task.defer(function()
+	local okL, DecorLoader = pcall(function()
+		return require(script.Parent:WaitForChild("DecorLoader"))
+	end)
+	local okA, assets = pcall(function()
+		return require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("DecorAssets"))
+	end)
+	if not (okL and okA) then
+		return
+	end
+	local lifts = Workspace:FindFirstChild("Lifts")
+	pcall(function()
+		(DecorLoader :: any).start(assets, function()
+			pcall(DecorSwap.swapAll, Workspace)
+			if lifts then
+				pcall(DecorSwap.swapAll, lifts)
+			end
+		end)
+	end)
+end)

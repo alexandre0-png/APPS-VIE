@@ -136,15 +136,40 @@ function W.button(ctx, parent: Instance, props: { [string]: any })
 		end
 		-- La couleur de repos est lue à chaque survol : un écran qui recolore le bouton (onglet courant, option
 		-- choisie) la met à jour avec W.paint, sinon le fond reviendrait à l'ancienne couleur sous un texte inadapté.
-		btn.MouseEnter:Connect(function()
-			local rest = btn:GetAttribute("Rest") or bg
-			tweenTo(rest:Lerp(c.Text, 0.12))
+		-- Pas de survol au tactile : MouseEnter se déclenche au toucher sans MouseLeave et laisserait le bouton éclairci.
+		if ctx.profile.platform ~= "touch" then
+			btn.MouseEnter:Connect(function()
+				ctx.sound("ui_hover")
+				local rest = btn:GetAttribute("Rest") or bg
+				tweenTo(rest:Lerp(c.Text, 0.12))
+			end)
+			btn.MouseLeave:Connect(function()
+				tweenTo(btn:GetAttribute("Rest") or bg)
+			end)
+		end
+		-- Effet d'appui : léger rétrécissement tant que le bouton est enfoncé (sans animation si « réduire les effets »).
+		local press = W.create("UIScale", { Scale = 1 }, btn)
+		local function pressTo(scale: number)
+			if ctx.reduceMotion() then
+				press.Scale = 1
+			else
+				TweenService:Create(press, TweenInfo.new(0.08), { Scale = scale }):Play()
+			end
+		end
+		btn.MouseButton1Down:Connect(function()
+			pressTo(0.96)
 		end)
-		btn.MouseLeave:Connect(function()
-			tweenTo(btn:GetAttribute("Rest") or bg)
+		btn.MouseButton1Up:Connect(function()
+			pressTo(1)
+		end)
+		btn.InputEnded:Connect(function()
+			pressTo(1)
 		end)
 		if props.onClick then
-			btn.Activated:Connect(props.onClick)
+			btn.Activated:Connect(function(...)
+				ctx.sound("ui_click")
+				props.onClick(...)
+			end)
 		end
 		-- (kind conservé pour d'éventuels états futurs)
 		btn:SetAttribute("Kind", kind)

@@ -531,6 +531,12 @@ GlisseConfig.net = {
 	zoneCheckInterval = 0.25, -- s : contrôle client des zones sans glisse / remontée / match
 }
 
+-- Menu ouvert pendant la glisse : freinage doux jusqu'à l'arrêt (jamais de chute provoquée) ------------------------------
+GlisseConfig.menuBrake = {
+	ramp = 0.35, -- niveau de frein gagné par seconde
+	max = 0.85, -- niveau de frein maximal (1 = frein à fond)
+}
+
 -- Tutoriel (UIController.notifyAction) : gestes reconnus pendant la glisse --------------------------------------------
 GlisseConfig.tutorial = {
 	turnInput = 0.5, -- |virage| minimal
