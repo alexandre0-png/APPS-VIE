@@ -13,7 +13,9 @@ function DescentRewards.prepare(summary, req, track, improved: boolean)
 	end
 	local out = table.clone(req)
 	-- temps d'or de la piste (serveur) : seuil de durée minimale par piste (Economy.minRunSecondsFor)
-	out.goldSeconds = track.race and track.race.parTime and track.race.parTime.fast or nil
+	-- temps d'or : celui de la mesure de la Glisse (proportionnel à la part de piste parcourue) sinon celui de la piste ;
+	-- Payout revalide avec la MÊME valeur que celle qui a servi à proposer la requête.
+	out.goldSeconds = if type(summary.goldSeconds) == "number" and summary.goldSeconds > 0 then summary.goldSeconds else track.race and track.race.parTime and track.race.parTime.fast or nil
 	if improved then
 		out.result = "pb"
 		out.factor = 1

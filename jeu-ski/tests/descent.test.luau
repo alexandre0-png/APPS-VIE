@@ -40,6 +40,8 @@ do
 	local pb = DescentRewards.prepare(summary, req, track, true)
 	check("record battu : résultat pb et facteur plein", pb ~= nil and pb.req.result == "pb" and pb.req.factor == 1)
 	check("temps d'or de la piste transmis (seuil par piste)", job ~= nil and job.req.goldSeconds == 18)
+	local partial = DescentRewards.prepare({ valid = true, trackId = "verte_prairie", distance = 350, durationSec = 9, goldSeconds = 9 }, req, track, false)
+	check("descente partielle : temps d'or de la mesure (proportionnel)", partial ~= nil and partial.req.goldSeconds == 9)
 	check("descente invalide : rien", DescentRewards.prepare({ valid = false }, req, track, false) == nil)
 	check("sans requête (non récompensable) : rien", DescentRewards.prepare(summary, nil, track, false) == nil)
 	check("piste inconnue : rien", DescentRewards.prepare(summary, req, nil :: any, false) == nil)
