@@ -16,3 +16,14 @@ Cible : une vraie station alpine photographiée (Courchevel, Val Thorens, Tignes
 
 ## Livraison
 Par lots (village, remontées, forêt, falaises, sommet), chaque lot testé dans Studio par l'utilisateur avant le lot suivant. Rien n'est promis comme photoréaliste avant ce test visuel.
+
+## Lot 1 — remontées (en cours, 2026-12-16)
+- **Gondola_Cabin v2** : `assets/fbx_v2/Gondola_Cabin.fbx` (15 pièces, 2792 triangles, 8×9×8 studs), source `assets/src/make_lift_pbr.py` (+ `lib_ski.diff` : peinture vernie, alu brossé). Caisse arrondie peinte, pare-chocs caoutchouc, montants alu, joints de portes, banquettes, toit bombé, fourche de suspente et pince. Rendus : `assets/apercu/Gondola_Cabin_v0/v1.png`.
+- **Limites reconnues** : l'empreinte reste carrée (spec 8×9×8 de `DecorModels`) ; le vitrage est un volume plein, pas encore une coque fine ; aucune texture PBR (normal/roughness) générée, couleurs unies + matériaux de rendu Blender. Ce n'est pas encore du photoréalisme, c'est la première étape géométrique.
+- **Pylon_Lift_A/B v2** : `assets/fbx_v2/` (17 pièces chacun ; 5162 et 6056 triangles, au-dessus du budget d'origine de 3 k : à couvrir par un LOD1 ≤ 600 avant intégration). Mât tubulaire conique en viroles bridées, fondation béton avec platine et boulons, échelle de sécurité, plateforme à garde-corps, traverse avec deux balanciers à 5 galets caoutchouc chacun, bande rouge de balisage et balise. Tailles 4×40×4 et 5×55×5 respectées.
+- **Textures PBR** : `assets/textures_pbr/` (acier, peinture, caoutchouc_pbr, béton ; albedo, normal, roughness, metalness en 1024², tuilables), générées par `assets/src/make_textures_pbr.py`. Procédurales : elles ne sont pas encore posées sur les FBX (à faire dans Studio via SurfaceAppearance, avec la teinte `Color3` de la pièce pour la peinture). Visuel non vérifié en jeu.
+- **Pylon_Lift_A/B_LOD1** : 516 triangles, 8 pièces (mât à 6 pans, 2 galets par balancier, sans garde-corps ni échelle).
+- **Chair_3/4/6 v2** : 11 pièces, 1084 triangles chacun, 7/9/13 × 7 × 4 studs. Assise et dossier rembourrés, accoudoirs, repose-pieds caoutchouc, barre de sécurité, cadre alu, suspente en V et pince.
+- **Gondola_Cabin_LOD1** : 9 pièces, 748 triangles (cible 600 : un peu au-dessus).
+- **Gares (constat, non corrigé)** : `Gondola_Station*` v1 garde son défaut « intérieur non contrôlé » ; incohérence relevée dans le code Blender : ouvertures de passage centrées en y = 0 aux deux extrémités, mais rail de câble en y = ∓9 et roue de renvoi de rayon 9 à x = ±10. À vérifier avec `LiftService` avant de refaire les gares (le tracé réel des cabines fait foi). `Dragline_Plate` et `Carpet_*` v1 restent, déjà détaillés.
+- **Reste du lot** : refonte des gares (béton, acier, façade vitrée, roue de renvoi cohérente avec LiftService).
