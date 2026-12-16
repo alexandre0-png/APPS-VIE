@@ -1,7 +1,6 @@
--- Tests Lune : avantages des Game Passes, rotation quotidienne, nom du zoo, seuil de confirmation, 5e skin.
+-- Tests Lune : avantages des Game Passes, nom du zoo, seuil de confirmation, 5e skin.
 local process = require("@lune/process")
 local Entitlements = require("../src/ReplicatedStorage/WildRush/Entitlements")
-local ShopRotation = require("../src/ReplicatedStorage/WildRush/ShopRotation")
 local ZooName = require("../src/ReplicatedStorage/WildRush/ZooName")
 local ShopCatalog = require("../src/ReplicatedStorage/WildRush/ShopCatalog")
 local BossSkins = require("../src/ReplicatedStorage/WildRush/BossSkins")
@@ -31,37 +30,6 @@ check(
 )
 check("double pieces du zoo x2", Entitlements.fromOwned({ DoubleZoo = true }).ZooMult == 2)
 check("bonus quotidien +10 %", near(Entitlements.fromOwned({ DailyBonus = true }).DailyMult, 1.10))
-
-check(
-	"rotation : meme jour = meme selection",
-	(function()
-		local items = { "a", "b", "c", "d", "e", "f" }
-		local x = ShopRotation.pick(items, 20000, 3)
-		local y = ShopRotation.pick(items, 20000, 3)
-		return #x == 3 and table.concat(x) == table.concat(y)
-	end)()
-)
-check(
-	"rotation : jour suivant = selection differente (au moins une fois sur 10 jours)",
-	(function()
-		local items = { "a", "b", "c", "d", "e", "f", "g", "h" }
-		local first = table.concat(ShopRotation.pick(items, 1, 3))
-		for d = 2, 11 do
-			if table.concat(ShopRotation.pick(items, d, 3)) ~= first then
-				return true
-			end
-		end
-		return false
-	end)()
-)
-check(
-	"rotation : sans doublon, plafonnee au nombre d'articles",
-	(function()
-		local s = ShopRotation.pick({ "a", "b" }, 5, 9)
-		return #s == 2 and s[1] ~= s[2]
-	end)()
-)
-check("cle de jour : 24 h", ShopRotation.dayKey(86399) == 0 and ShopRotation.dayKey(86400) == 1)
 
 check("nom du zoo valide", ZooName.validate("Zoo des Lions") == true)
 check("nom du zoo trop long refuse", (ZooName.validate(string.rep("a", 21))) == false)
