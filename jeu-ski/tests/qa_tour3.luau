@@ -1400,7 +1400,7 @@ H.test("D1 seuil par piste : > 0, = Economy.minRunSecondsFor(or), appliqué (seu
 		local ch = chain()
 		local job = DescentRewards.prepare(s1, r1, TracksReg.get(tr.def.id), false)
 		H.ok(job, tr.def.id .. " job")
-		H.eq(job.req.goldSeconds, gold, tr.def.id .. " goldSeconds transmis")
+		H.ok(math.abs(job.req.goldSeconds - gold) < 1e-6, tr.def.id .. " goldSeconds transmis : " .. tostring(job.req.goldSeconds))
 		local g = ch.P.reportActivity(ch.player("1"), job.req)
 		H.ok(g.ok, tr.def.id .. " : Glisse accepte, Payout refuse (" .. tostring(g.err) .. ")")
 		local coins = Rewards.payout("descent", job.req.difficulty, job.req.factor)

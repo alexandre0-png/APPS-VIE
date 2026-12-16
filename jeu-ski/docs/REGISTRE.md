@@ -80,6 +80,25 @@ Déjà corrigé par Compétitions depuis 35a988c6 : départ placé par télépor
 | info | Montagne | `Freestyle.Zones = {}` : concours freestyle inaccessibles en jeu | ouvert |
 | info | Interface | Service « events » non déclaré dans UIController : écran Événements « bientôt » | ouvert |
 
+### Tour 3 (dernier) QA + sécurité (2026-12-16) — 0 critique, 0 élevé restant
+Intégration : Économie 61e199dc, Glisse 7d75fc21, Compétitions e3fa83f6, Montagne 88009c41, Interface 0e19b6d8. `check-game` vert : 60 contrôles. Tests ajoutés : `qa_tour3.luau` (24 réussis, 2 défauts connus).
+Corrigés pendant le tour : 
+- É1 (élevé) : 7 pistes vertes au temps d'or ≤ 20 s ne payaient rien. Règle unique désormais : `Economy.minRunSecondsFor(or) = max(8, min(20, floor(0,6 × or)))`, appliquée par Glisse, Compétitions et Payout.
+- M1 : délai entre récompenses de descente (157,5 s).
+- M2 : licence exigée pour un concours au Park.
+- M3 : clé `snowpark` commune.
+- F1 : isBusy revérifié au placement.
+- F2 : canEnter fermé si Progression est absent.
+- F3 : `startedAtServer`.
+- F4 : tutorialDone au chargement.
+- F5 : difficulté snowpark.
+- Freestyle.Zones branchée sur FreestyleZones : les concours sont joignables.
+| Sév. | Session | Défaut restant |
+|---|---|---|
+| moyenne (latente) | Glisse | G4 `FreestyleValidator.lineResidual` (79-98) : temps non centré ; si `os.clock()` serveur est grand (~semaines), sauts honnêtes rejetés « ballistic » + signalés. Centrer t comme `fitParabola`. À mesurer en Studio |
+| faible | Glisse | D3 arrêt immobile sur la piste compté dans la durée payée (borné par le délai de 157,5 s) |
+| info | Glisse / Compétitions | contrat `canEnterTrack` : Glisse exige `{ok=true}`, Compétitions accepte aussi `true` |
+
 ### Avant une version testable en Studio (inventaire Technique, 2026-12-16, sur 35a988c6)
 Prêt côté code (logique testée sous Lune, rien d'exécuté en Studio) : socle (données, économie, remotes, anti-triche), glisse, 7 pistes (6 vertes Prairie + piste d'essai dev), 3 remontées actives (téléski Écureuils, tapis Petit Pas, tapis Flocon) + 5 fermées, village (bâtiments de remplacement), courses/batailles/événements versant via `reportPlan`, boutique serveur, missions (écran client), réglages et tutoriel.
 Manque, par priorité :
