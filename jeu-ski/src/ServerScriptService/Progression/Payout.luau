@@ -122,8 +122,9 @@ function Payout.compute(cfg, st, req, now: number)
 	end
 
 	-- jetons et réputation selon le résultat (plafonds quotidiens : Economy)
-	local tokens = if base > 0 and model.tokens and model.tokens[result] then model.tokens[result] else 0
-	local reputation = if base > 0 and model.reputation[result] then model.reputation[result] else 0
+	-- La répétition réduit aussi les jetons et la réputation (arrondi inférieur) : farmer une piste ne rapporte pas plus.
+	local tokens = if base > 0 and model.tokens and model.tokens[result] then math.floor(model.tokens[result] * repeatMult) else 0
+	local reputation = if base > 0 and model.reputation[result] then math.floor(model.reputation[result] * repeatMult) else 0
 
 	-- mise à jour de l'état (après tous les calculs)
 	if base > 0 then

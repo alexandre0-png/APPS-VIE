@@ -45,6 +45,9 @@ function Progression.payPendingMilestones(player: Player)
 			end)
 		end
 	end
+	if section.tutorialPending and not section.tutorialRewarded then
+		Progression.finishTutorial(player)
+	end
 	for key, p in section.pendingFirst or {} do
 		local r = deps.economy.grant(player, "first_time", { coins = p.coins }, { txId = p.txId })
 		if r.ok then
@@ -212,9 +215,20 @@ function Progression.reportActivity(player: Player, req)
 	end)
 end
 
--- Record personnel d'une descente (secondes). Retour : true si un record précédent existait et vient d'être battu.
--- Un premier passage enregistre la référence sans compter comme record.
-function Progression.recordBest(player: Player, key: string, seconds: number): boolean
+-- Record personnel d'une descente (secondes). `isRecord` lit sans écrire : vrai si un record précédent existe et que
+-- `seconds` le bat d'au moins minImprovement (le 1er passage sert de référence, pas de record).
+-- `recordBest` enregistre (appelé APRÈS un versement réussi) ; la référence d'un premier passage est plafonnée par `cap`
+-- (temps de référence lent de la piste) pour qu'une première descente volontairement lente ne fabrique pas de records.
+function Progression.isRecord(player: Player, key: string, seconds: number, minImprovement: number?): boolean
+	if type(seconds) ~= "number" or seconds ~= seconds or seconds <= 0 then
+		return false
+	end
+	local sec = deps.playerData.get(player, "progression") or {}
+	local old = sec.bests and sec.bests[key]
+	return old ~= nil and seconds < old - (minImprovement or 0)
+end
+
+function Progression.recordBest(player: Player, key: string, seconds: number, cap: number?, minImprovement: number?): boolean
 	if type(seconds) ~= "number" or seconds ~= seconds or seconds <= 0 then
 		return false
 	end
@@ -223,8 +237,8 @@ function Progression.recordBest(player: Player, key: string, seconds: number): b
 		sec.bests = sec.bests or {}
 		local old = sec.bests[key]
 		if old == nil then
-			sec.bests[key] = seconds
-		elseif seconds < old then
+			sec.bests[key] = if cap and cap > 0 then math.min(seconds, cap) else seconds
+		elseif seconds < old - (minImprovement or 0) then
 			sec.bests[key] = seconds
 			improved = true
 		end
@@ -245,6 +259,16 @@ function Progression.markVisited(player: Player, poiId: string)
 	end)
 end
 
+function Progression.finishTutorial(player: Player)
+	local r = Progression.completeTutorial(player)
+	if r.ok then
+		deps.playerData.update(player, "progression", function(s)
+			s.tutorialRewarded = true
+			s.tutorialPending = nil
+		end)
+	end
+end
+
 -- État du tutoriel (« new » | « active » | « done » | « skipped ») transmis par PlayerSettings. La prime n'est versée
 -- qu'à « done », une seule fois (txId), et seulement après une durée minimale depuis « active » mesurée côté serveur.
 function Progression.onTutorialState(player: Player, status: string)
@@ -261,12 +285,12 @@ function Progression.onTutorialState(player: Player, status: string)
 		if sec.tutorialRewarded or not started or os.time() - started < EconomyConfig.Onboarding.minSeconds then
 			return
 		end
-		local r = Progression.completeTutorial(player)
-		if r.ok then
-			deps.playerData.update(player, "progression", function(s)
-				s.tutorialRewarded = true
-			end)
-		end
+		-- « en cours » posé AVANT le versement : un plantage entre le versement et la marque « versé » est repris au
+		-- chargement (le txId rend la reprise idempotente).
+		deps.playerData.update(player, "progression", function(s)
+			s.tutorialPending = true
+		end)
+		Progression.finishTutorial(player)
 	end
 end
 

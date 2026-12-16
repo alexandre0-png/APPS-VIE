@@ -1,13 +1,18 @@
 --!strict
--- Config/Descent : paramètres de détection des descentes libres et de l'exploration (service Descent, serveur).
+-- Config/Descent : paramètres du service Descent (exploration et prise en main des descentes mesurées par la Glisse).
 -- Aucun montant ici : les récompenses viennent de Config/Rewards (activités `descent` et `exploration`).
+-- La mesure de la descente (distance, temps, validité) est définie par Config Glisse (`descent`), pas ici.
 local Descent = {}
 
-Descent.SampleInterval = 0.5 -- secondes entre deux échantillons de position serveur
-Descent.StartRadius = 20 -- studs : franchir le départ d'une piste lance la descente
-Descent.MaxSeconds = 900 -- au-delà, la descente est abandonnée
-Descent.MinSeconds = 20 -- sécurité absolue (Economy.AntiFarm.minRunSeconds s'applique aussi)
-Descent.MinTimeFraction = 0.9 -- temps minimal = ce ratio x temps de référence rapide de la piste
-Descent.SpeedTolerance = 1.5 -- facteur sur la vitesse maximale de glisse avant de déclarer une téléportation
+Descent.SampleInterval = 0.5 -- secondes entre deux échantillons de position serveur (exploration)
+
+-- Exploration : validation d'une découverte (position serveur uniquement).
+Descent.ConfirmSamples = 2 -- échantillons consécutifs dans le rayon après une entrée plausible
+Descent.SpeedTolerance = 1.5 -- facteur sur la vitesse de glisse maximale (GlisseConfig.world.maxSpeed) avant « téléportation »
+Descent.RetrySeconds = 30 -- délai avant de retenter le rapport d'un point dont le versement a échoué
+
+-- Records de descente : la référence d'un 1er passage est plafonnée au temps de référence lent de la piste, et une
+-- amélioration doit dépasser ce seuil (secondes) pour compter comme record (évite les records en série).
+Descent.MinImprovementSeconds = 0.5
 
 return Descent
