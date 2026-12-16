@@ -15,6 +15,9 @@ local TrackKit = require(ReplicatedStorage.Shared.TrackKit)
 local Names = require(ReplicatedStorage.Remotes.Definitions).Names
 
 local RaceController = require(script.RaceController)
+local GlobalBoards = require(script.GlobalBoards)
+local OrderedStoreAdapter = require(script.OrderedStoreAdapter)
+local Teleport = require(script.Teleport)
 local Geometry = require(script.Geometry)
 local TrackValidator = require(script.TrackValidator)
 local TrackRaceAdapter = require(script.TrackRaceAdapter)
@@ -27,6 +30,7 @@ local Plausibility = require(ServerScriptService.AntiExploit.Plausibility)
 local RaceService = {}
 
 local controller
+local boards
 local playersByKey = {}
 
 local function keyOf(player: Player): string
@@ -78,7 +82,9 @@ function RaceService.init(deps)
 	local trackCache = {}
 	local includeDev = RunService:IsStudio()
 
+	boards = GlobalBoards.new({ adapter = OrderedStoreAdapter.new(), wait = task.wait })
 	controller = RaceController.new({
+		boards = boards,
 		now = function()
 			return workspace:GetServerTimeNow()
 		end,
@@ -115,6 +121,12 @@ function RaceService.init(deps)
 			return nil
 		end,
 		glideMax = glideMax,
+		teleport = function(key, pos, lookAt)
+			local player = playersByKey[key]
+			if player then
+				Teleport.to(deps.antiExploit, player, pos, lookAt)
+			end
+		end,
 		send = function(key, remote, payload)
 			local player = playersByKey[key]
 			if player then
@@ -166,6 +178,13 @@ function RaceService.init(deps)
 			router.fire(Names.Notify, player, "race.error." .. tostring(err))
 		end
 	end)
+	-- Classements globaux (lecture seule, mise en cache côté GlobalBoards pour économiser le budget DataStore).
+	router.onInvoke(Names.RequestRaceBoard, function(_player: Player, trackId: string, mode: string, period: string)
+		return boards:topRace(trackId, mode, period, os.time(), 20) or {}
+	end)
+	router.onInvoke(Names.RequestBattleBoard, function(_player: Player, mode: string, period: string)
+		return boards:topBattle(mode, period, os.time(), 20) or {}
+	end)
 	router.on(Names.RaceLeave, function(player: Player)
 		controller:requestLeave(keyOf(player))
 	end)
@@ -192,6 +211,11 @@ end
 
 function RaceService.stats()
 	return controller and controller.stats or {}
+end
+
+-- Classements globaux partagés avec SnowBattle (victoires de bataille).
+function RaceService.boards()
+	return boards
 end
 
 return RaceService

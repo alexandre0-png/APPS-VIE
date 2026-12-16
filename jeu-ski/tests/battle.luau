@@ -522,4 +522,94 @@ H.test("récompenses de bataille : conditions de participation, gagnant, qualit�
 	H.eq(s3[1].reason, "too_few_players")
 end)
 
+local function fourTeams()
+	local players = {}
+	for i = 1, 4 do
+		table.insert(players, { key = "p" .. i, level = i, pos = v(i * 300, 1, 0) })
+	end
+	return B.running("teams", players)
+end
+
+H.test("manches : fin de manche au score, entracte, reprise remise à zéro, victoire en 2 manches", function()
+	local m, pool, t = fourTeams()
+	H.eq(m.rounds, 3)
+	H.eq(m.round, 1)
+	-- l'équipe 1 atteint la limite de score de manche
+	m.scores[1] = cfg.ModeRules.teams.scoreLimit
+	local evs = m:update(t + 0.05)
+	local re = B.find(evs, "round_end")[1]
+	H.ok(re, "fin de manche")
+	H.eq(re.winner, 1)
+	H.eq(re.wins[1], 1)
+	H.eq(m.phase, "intermission")
+	-- pendant l'entracte : aucun tir, pool vide
+	local ok, err = m:throw("p1", v(0, 1, 0), 1, t + 1)
+	H.ok(not ok)
+	H.eq(err, "not_running")
+	H.eq(pool.active, 0)
+	-- manche 2 après l'entracte
+	local evs2 = B.run(m, t + 0.05, t + 0.05 + cfg.Rounds.IntermissionSeconds + 0.2, 0.1)
+	H.eq(B.count(evs2, "round_start"), 1)
+	H.eq(m.round, 2)
+	H.eq(m.phase, "running")
+	H.eq(m.scores[1], 0)
+	H.eq(m.scores[2], 0)
+	for _, k in m.order do
+		local p = m.players[k]
+		H.ok(p.alive and p.hp == cfg.MaxHealth and p.ammo == sb.MaxAmmo)
+		H.ok(m:isProtected(p, m.roundStart + 0.1), "protection de début de manche")
+	end
+	-- victoire d'équipe 1 : 2 manches gagnées, match terminé sans 3e manche
+	m.scores[1] = cfg.ModeRules.teams.scoreLimit
+	local t3 = m.roundStart + 20
+	local evs3 = m:update(t3)
+	H.eq(B.find(evs3, "ended")[1].reason, "rounds")
+	local res = m:results()
+	H.eq(res.roundsPlayed, 2)
+	H.eq(res.roundWins[1], 2)
+	H.ok(not res.draw)
+	H.eq(res.winners[1], 1)
+	for _, p in res.players do
+		H.eq(p.win, p.faction == 1)
+	end
+end)
+
+H.test("manches : 1-1 puis dernière manche à égalité = match nul ; manche nulle ne donne aucun point", function()
+	local m, _, t = fourTeams()
+	-- manche 1 : équipe 1 ; manche 2 : équipe 2 ; manche 3 : égalité au temps
+	m.scores[1] = cfg.ModeRules.teams.scoreLimit
+	m:update(t + 0.05)
+	local _, t2 = B.run(m, t + 0.05, t + 0.05 + cfg.Rounds.IntermissionSeconds + 0.2, 0.1)
+	m.scores[2] = cfg.ModeRules.teams.scoreLimit
+	m:update(t2 + 1)
+	local _, t3 = B.run(m, t2 + 1, t2 + 1 + cfg.Rounds.IntermissionSeconds + 0.2, 0.1)
+	H.eq(m.round, 3)
+	local evs = B.run(m, t3, t3 + cfg.ModeRules.teams.timeLimit + 1, 0.25)
+	local last = B.find(evs, "round_end")[1]
+	H.eq(last.winner, nil, "manche nulle")
+	H.eq(B.find(evs, "ended")[1].reason, "rounds")
+	local res = m:results()
+	H.ok(res.draw)
+	for _, p in res.players do
+		H.ok(not p.win)
+	end
+	H.eq(res.roundWins[1], 1)
+	H.eq(res.roundWins[2], 1)
+end)
+
+H.test("manches : départ de tout un camp pendant l'entracte = match interrompu", function()
+	local m, _, t = fourTeams()
+	m.scores[1] = cfg.ModeRules.teams.scoreLimit
+	m:update(t + 0.05)
+	H.eq(m.phase, "intermission")
+	for _, k in m.order do
+		if m.players[k].team == 2 then
+			m:removePlayer(k)
+		end
+	end
+	local evs = m:update(t + 1)
+	H.eq(B.find(evs, "ended")[1].reason, "not_enough_players")
+	H.ok(m:results().aborted)
+end)
+
 H.finish("battle")

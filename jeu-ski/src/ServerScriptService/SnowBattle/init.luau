@@ -13,6 +13,7 @@ local Limits = require(Config.Limits)
 local Names = require(ReplicatedStorage.Remotes.Definitions).Names
 
 local BattleController = require(script.BattleController)
+local Teleport = require(ServerScriptService.Competitions.Teleport)
 local BattleCore = require(script.BattleCore)
 local ProjectilePool = require(script.ProjectilePool)
 local Ballistics = require(script.Ballistics)
@@ -60,6 +61,7 @@ function Service.init(deps)
 	rayParams.CollisionGroup = "Default"
 
 	controller = BattleController.new({
+		boards = deps.boards,
 		now = function()
 			return workspace:GetServerTimeNow()
 		end,
@@ -114,12 +116,8 @@ function Service.init(deps)
 		end,
 		respawn = function(key, pos)
 			local player = playersByKey[key]
-			local character = player and player.Character
-			if character then
-				if antiExploit then
-					antiExploit.allowMovement(player, 3)
-				end
-				character:PivotTo(CFrame.new(pos.X, pos.Y + 3, pos.Z))
+			if player then
+				Teleport.to(antiExploit, player, pos, nil)
 			end
 		end,
 		progression = progression or {

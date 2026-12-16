@@ -50,6 +50,9 @@ function Battle.new(opts)
 	self.feed = {} -- [killer][victim] = éliminations comptées
 	self.lastUpdate = nil
 	self.goAt, self.endAt, self.endReason = nil, nil, nil
+	-- manches : round = manche courante ; roundStart = début de la manche ; roundWins[faction] = manches gagnées
+	self.round, self.roundStart, self.roundWins, self.rounds = 1, nil, {}, rules.rounds or 1
+	self.intermissionUntil = nil
 	self.stats = { elapsed = 0 }
 	return self
 end
@@ -187,6 +190,7 @@ function Battle:start(now: number)
 	for _, k in self.order do
 		local p = self.players[k]
 		self.scores[factionOf(self, p)] = 0
+		self.roundWins[factionOf(self, p)] = 0
 	end
 	if self.zones then
 		self.zones:reset()
@@ -378,23 +382,9 @@ local function endMatch(self, now: number, reason: string, events)
 	table.insert(events, { type = "ended", reason = reason })
 end
 
-local function checkEnd(self, now: number, events)
-	if self.phase ~= "running" then
-		return
-	end
-	if now - self.goAt >= self.rules.timeLimit then
-		endMatch(self, now, "time", events)
-		return
-	end
-	for _, score in self.scores do
-		if score >= self.rules.scoreLimit then
-			endMatch(self, now, "score", events)
-			return
-		end
-	end
-	-- trop peu de joueurs connectés pour un match valide
-	local factions = {}
-	local count = 0
+-- Au moins deux camps connectés : sinon le match est interrompu (aucune récompense).
+local function enoughPlayers(self): boolean
+	local factions, count = {}, 0
 	for _, k in self.order do
 		local p = self.players[k]
 		if p.connected then
@@ -404,8 +394,89 @@ local function checkEnd(self, now: number, events)
 	for _ in factions do
 		count += 1
 	end
-	if count < 2 then
+	return count >= 2
+end
+
+local function roundWinner(self)
+	local best, winner, tie = -1, nil, false
+	for f, score in self.scores do
+		if score > best then
+			best, winner, tie = score, f, false
+		elseif score == best then
+			tie = true
+		end
+	end
+	return if tie then nil else winner
+end
+
+-- Fin de manche : désigne le vainqueur, puis termine le match (majorité atteinte ou dernière manche) ou ouvre l'entracte.
+local function endRound(self, now: number, reason: string, events)
+	local winner = roundWinner(self)
+	if winner ~= nil then
+		self.roundWins[winner] = (self.roundWins[winner] or 0) + 1
+	end
+	table.insert(events, { type = "round_end", round = self.round, winner = winner, reason = reason, wins = table.clone(self.roundWins) })
+	if self.rounds <= 1 then
+		endMatch(self, now, reason, events)
+		return
+	end
+	local majority = math.floor(self.rounds / 2) + 1
+	local decided = false
+	for _, w in self.roundWins do
+		if w >= majority then
+			decided = true
+		end
+	end
+	if decided or self.round >= self.rounds then
+		endMatch(self, now, "rounds", events)
+		return
+	end
+	self.pool:releaseAll()
+	self.phase = "intermission"
+	self.intermissionUntil = now + self.cfg.Rounds.IntermissionSeconds
+end
+
+local function startNextRound(self, now: number, events)
+	self.round += 1
+	self.roundStart = now
+	self.phase = "running"
+	self.intermissionUntil = nil
+	for f in self.scores do
+		self.scores[f] = 0
+	end
+	for _, k in self.order do
+		local p = self.players[k]
+		if p.connected then
+			p.alive = true
+			p.hp = self.cfg.MaxHealth
+			p.ammo = self.cfg.Snowball.MaxAmmo
+			p.respawnAt = nil
+			p.protectedUntil = now + self.cfg.Respawn.ProtectionSeconds
+		end
+	end
+	if self.zones then
+		self.zones:reset()
+	end
+	table.insert(events, { type = "round_start", round = self.round, rounds = self.rounds })
+end
+
+local function checkEnd(self, now: number, events)
+	if self.phase ~= "running" then
+		return
+	end
+	if not enoughPlayers(self) then
 		endMatch(self, now, "not_enough_players", events)
+		return
+	end
+	if now - self.roundStart >= self.rules.timeLimit then
+		endRound(self, now, "time", events)
+		return
+	end
+	for _, score in self.scores do
+		if score >= self.rules.scoreLimit then
+			endRound(self, now, "score", events)
+			return
+		end
 	end
 end
 
@@ -424,10 +495,19 @@ function Battle:update(now: number)
 				local p = self.players[k]
 				p.protectedUntil = math.max(p.protectedUntil, now + self.cfg.Respawn.ProtectionSeconds)
 			end
-			table.insert(events, { type = "go", at = self.goAt })
+			self.roundStart = self.goAt
+			table.insert(events, { type = "go", at = self.goAt, round = 1, rounds = self.rounds })
 		else
 			return events
 		end
+	end
+	if self.phase == "intermission" then
+		if not enoughPlayers(self) then
+			endMatch(self, now, "not_enough_players", events)
+		elseif now >= self.intermissionUntil then
+			startNextRound(self, now, events)
+		end
+		return events
 	end
 	local cfg = self.cfg
 	-- joueurs : munitions, régénération, réapparition, temps de présence
@@ -500,7 +580,8 @@ function Battle:results()
 			level = p.level,
 			faction = factionOf(self, p),
 			score = math.floor(p.score),
-			factionScore = math.floor(self.scores[factionOf(self, p)] or 0),
+			-- manches : le classement d'équipe est le nombre de manches gagnées ; sinon le score de la partie
+			factionScore = if self.rounds > 1 then (self.roundWins[factionOf(self, p)] or 0) else math.floor(self.scores[factionOf(self, p)] or 0),
 			eliminations = p.eliminations,
 			deaths = p.deaths,
 			throws = p.throws,
@@ -553,6 +634,9 @@ function Battle:results()
 		e.win = not aborted and not draw and e.faction == winnerList[1]
 	end
 	return {
+		rounds = self.rounds,
+		roundsPlayed = self.round,
+		roundWins = table.clone(self.roundWins),
 		winners = winnerList,
 		draw = draw,
 		aborted = aborted,

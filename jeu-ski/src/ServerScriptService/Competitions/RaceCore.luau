@@ -205,6 +205,9 @@ function RaceCore:reposition(key: string, pos, t: number)
 	if r then
 		r.lastPos = pos
 		r.lastT = t
+		if r.status == "waiting" then
+			r.originPos = pos -- nouvelle ligne de départ : le faux départ se mesure depuis ici
+		end
 	end
 end
 
