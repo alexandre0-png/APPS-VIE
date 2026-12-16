@@ -432,6 +432,16 @@ local function bindRemotes()
 		end
 	end)
 	task.spawn(function()
+		if Names.LiftRide then
+			local ok, remote = pcall(Remotes.get, Names.LiftRide)
+			if ok then
+				(remote :: RemoteEvent).OnClientEvent:Connect(function()
+					playSound("embarquement") -- début de trajet en remontée (annoncé par le serveur)
+				end)
+			end
+		end
+	end)
+	task.spawn(function()
 		if Names.ProgressionChanged then
 			local ok, remote = pcall(Remotes.get, Names.ProgressionChanged)
 			if ok then
@@ -487,6 +497,7 @@ local function bindRemotes()
 					if a.type == "announce" and a.minutes then
 						showToast(text:t("ui.events.announce.label", State.language, { name = name, n = a.minutes }))
 					elseif a.type == "start" then
+						playSound("cloche")
 						showToast(text:t("ui.events.start.label", State.language, { name = name }))
 					end
 				end)
