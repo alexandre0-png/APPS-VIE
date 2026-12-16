@@ -1,5 +1,5 @@
 # Checklist test Studio — version figée (à exécuter par l'utilisateur ; RIEN n'est testé à ce jour)
-Version figée : `claude/ski-integration` @ 488f314 (check-game 77 contrôles OK, 0 défaut connu ouvert), fichier de place prêt : `jeu-ski/build/SkiSnowBattle_488f314.rbxl` (branche `claude/ski-jeu3`, construit par `rojo build`, 600 Ko, terrain généré au lancement). Cocher avec le résultat réel, noter chaque erreur d'Output telle quelle.
+Version figée : `claude/ski-integration` @ 148ea45 (check-game 77 contrôles OK, 0 défaut connu ouvert), fichier de place prêt : `jeu-ski/build/SkiSnowBattle_148ea45.rbxl` (branche `claude/ski-jeu3`, construit par `rojo build`, 600 Ko, terrain généré au lancement). Cocher avec le résultat réel, noter chaque erreur d'Output telle quelle.
 
 ## Comment lancer
 1. Ouvrir le .rbxl dans Roblox Studio (Fichier > Ouvrir depuis le fichier). Pour tester sauvegardes et achats : Paramètres du jeu > Sécurité > « Activer l'accès Studio aux services d'API » (sinon les sauvegardes DataStore échouent, ce qui est normal hors publication).
