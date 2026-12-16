@@ -13,6 +13,18 @@ local UiKit = {}
 UiKit.MIN_TOUCH = 44
 UiKit.MIN_TEXT = 16 -- refonte C2 : aucune police sous 16 px
 
+-- Police minimale de l'appareil (menus interieur) : 16 px, 18 px sur console / televiseur (DeviceProfile).
+function UiKit.minText()
+	local ok, form = pcall(function()
+		return DeviceProfile.fromServices(
+			game:GetService("UserInputService"),
+			game:GetService("GuiService"),
+			workspace.CurrentCamera
+		).Form
+	end)
+	return (ok and form == "TV") and math.max(18, UiKit.MIN_TEXT) or UiKit.MIN_TEXT
+end
+
 UiKit.FONT = (function()
 	local ok, font = pcall(function()
 		return Enum.Font[Theme.Font]
@@ -51,8 +63,8 @@ end
 -- Texte mis a l'echelle, borne : jamais sous MIN_TEXT (lisible sur telephone), jamais enorme.
 function UiKit.limitText(obj, minSize, maxSize)
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MinTextSize = minSize or UiKit.MIN_TEXT
-	limit.MaxTextSize = maxSize or 40
+	limit.MinTextSize = math.max(minSize or UiKit.MIN_TEXT, UiKit.minText())
+	limit.MaxTextSize = math.max(maxSize or 40, limit.MinTextSize)
 	limit.Parent = obj
 	return limit
 end
@@ -126,7 +138,7 @@ function UiKit.text(parent, name, text, size, color, align)
 	l.BackgroundTransparency = 1
 	l.Text = text or ""
 	l.TextScaled = false
-	l.TextSize = math.max(Theme.MinText, size or Theme.MinText)
+	l.TextSize = math.max(Theme.MinText, size or Theme.MinText, UiKit.minText())
 	l.TextWrapped = true
 	l.TextColor3 = color or UiKit.UI.Text
 	l.TextXAlignment = align or Enum.TextXAlignment.Left
@@ -208,7 +220,7 @@ function UiKit.bigButton(parent, name, text, kind, enabled, size)
 	b.BorderSizePixel = 0
 	b.TextColor3 = UiKit.WHITE
 	b.TextScaled = false
-	b.TextSize = math.max(Theme.MinText, size or 22)
+	b.TextSize = math.max(Theme.MinText, size or 22, UiKit.minText())
 	b.TextWrapped = true
 	b.AutoButtonColor = enabled ~= false
 	b.Active = enabled ~= false

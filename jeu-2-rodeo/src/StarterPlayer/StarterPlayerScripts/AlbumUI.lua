@@ -20,6 +20,7 @@ local VariantPalette = require(WildRush:WaitForChild("VariantPalette"))
 local Theme = require(WildRush:WaitForChild("Theme"))
 local HudLayout = require(WildRush:WaitForChild("HudLayout")) -- zone sure commune (retour v98 S2)
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
+local MenuKit = require(WildRush:WaitForChild("MenuKit")) -- interieur des panneaux (puces, cadres de rarete, etat vide)
 
 local AlbumUI = {}
 AlbumUI.__index = AlbumUI
@@ -39,6 +40,9 @@ local function setZ(root)
 				node = node.Parent
 			end
 			d.ZIndex = Z + depth
+			if d:IsA("GuiButton") and string.sub(d.Name, 1, 5) == "Open_" then
+				d.ZIndex = Z + depth + 8 -- zone tactile transparente d'une vignette : au-dessus de la photo et des pastilles
+			end
 		end
 	end
 end
@@ -85,7 +89,10 @@ function AlbumUI.new(gui, deps)
 	local title, titleText = UiKit.titleBar(panel, "AlbumTitle", "Album", 26)
 	title.Position = UDim2.fromOffset(12, 10)
 	self.titleBar, self.titleText = title, titleText
-	self.counter = UiKit.text(panel, "Counter", "", 18, UiKit.UI.Coin, Enum.TextXAlignment.Left)
+	-- compteur « n/N découvertes » en haut, avec l'icone de l'album et une barre en segments (menus interieur)
+	self.counterIcon = MenuKit.icon(panel, "CounterIcon", "album", Theme.UI.Coin, nil, "A")
+	self.counter = UiKit.text(panel, "Counter", "", 20, UiKit.UI.Coin, Enum.TextXAlignment.Left)
+	self.counter.TextWrapped = false
 	self.close = closeButton(panel, function()
 		if self.deps.onClose then
 			self.deps.onClose()
@@ -115,7 +122,12 @@ function AlbumUI.new(gui, deps)
 	grid.BackgroundTransparency = 1
 	grid.Parent = panel
 	self.grid = grid
-	self.empty = UiKit.text(panel, "Empty", AlbumModel.EMPTY_TEXT, 22, UiKit.UI.TitleText, Enum.TextXAlignment.Center)
+	-- etat vide illustre (aucune espece capturee) : bandeau au-dessus de la grille (les silhouettes restent visibles)
+	self.empty = MenuKit.card(panel, "Empty", nil, UiKit.UI.PanelDeep, { lip = 0 })
+	self.empty:SetAttribute("Empty", "album")
+	self.emptyIcon = MenuKit.icon(self.empty, "EmptyIcon", "album", Theme.UI.Coin, nil, "A")
+	self.emptyTitle = MenuKit.line(self.empty, "EmptyTitle", MenuKit.Style.EMPTY_TITLE, 20, UiKit.UI.TitleText)
+	self.emptyLine = MenuKit.line(self.empty, "EmptyLine", AlbumModel.EMPTY_TEXT, 16, UiKit.UI.TextMuted)
 	self.empty.Visible = false
 	local pager = Instance.new("Frame")
 	pager.Name = "Pager"
@@ -292,18 +304,55 @@ function AlbumUI:Layout()
 	self.panel.Position = UDim2.fromOffset(px, py)
 	self.panel.Size = UDim2.fromOffset(pw, ph)
 	local m = 12
+	local minT = MenuKit.minText()
+	-- ecran bas (telephone en paysage) : compteur dans la ligne du titre, filtres juste dessous (la grille garde sa place)
+	local compact = ph < 440
+	self.compact = compact
 	self.close.Position = UDim2.new(1, -(52 + m), 0, m - 2)
-	self.titleBar.Size = UDim2.fromOffset(math.min(pw - 52 - 3 * m, 360), 48)
-	self.titleText.TextSize = Theme.textSize("Title", h)
-	self.counter.Position = UDim2.fromOffset(m + 4, 62)
-	self.counter.Size = UDim2.new(1, -2 * m, 0, 24)
-	self.tabs.Position = UDim2.fromOffset(m, 90)
+	local titleW = math.min(pw - 52 - 3 * m, compact and 200 or 360)
+	self.titleBar.Size = UDim2.fromOffset(titleW, 48)
+	self.titleText.TextSize = math.max(Theme.textSize("Title", h), minT)
+	-- compteur : icone, « n/N découvertes », barre (si la place le permet)
+	local cx, cy = m, 64
+	if compact then
+		cx, cy = m + titleW + 10, 19
+	end
+	self.counterIcon.Position = UDim2.fromOffset(cx, cy)
+	self.counterIcon.Size = UDim2.fromOffset(30, 30)
+	self.counter.TextSize = math.max(20, minT)
+	local room = compact and (pw - 52 - 2 * m - 10 - cx - 38) or (pw - 2 * m - 38)
+	local cw = math.max(60, math.min(room, 260))
+	self.counter.Position = UDim2.fromOffset(cx + 38, cy)
+	self.counter.Size = UDim2.fromOffset(cw, 30)
+	self.counterBarRect = compact and { w = 0 }
+		or { x = m + 38 + cw + 8, y = cy + 6, w = pw - (m + 38 + cw + 8) - m, h = 18 }
+	local tabsY = compact and 62 or 100
+	self.tabs.Position = UDim2.fromOffset(m, tabsY)
 	self.tabs.Size = UDim2.new(1, -2 * m, 0, 52)
-	local gridTop, pagerH = 150, 56
+	local gridTop, pagerH = tabsY + 60, 56
+	self.gridTop, self.pagerH = gridTop, pagerH
 	self.grid.Position = UDim2.fromOffset(m, gridTop)
 	self.grid.Size = UDim2.new(1, -2 * m, 1, -(gridTop + pagerH + m))
-	self.empty.Position = UDim2.fromOffset(m, gridTop)
-	self.empty.Size = UDim2.new(1, -2 * m, 0, 40)
+	if compact then
+		-- ecran bas : le bandeau vide prend la ligne des pages, entre les fleches (la grille garde sa hauteur)
+		self.empty.Position = UDim2.new(0, m + 72, 1, -(pagerH + m - 4))
+		self.empty.Size = UDim2.new(1, -2 * m - 144, 0, pagerH - 8)
+		self.emptyIcon.Position = UDim2.fromOffset(6, 6)
+		self.emptyIcon.Size = UDim2.fromOffset(pagerH - 20, pagerH - 20)
+		self.emptyTitle.Position = UDim2.fromOffset(pagerH - 8, 0)
+		self.emptyTitle.Size = UDim2.new(1, -(pagerH - 4), 1, 0)
+		self.emptyLine.Visible = false
+	else
+		self.empty.Position = UDim2.fromOffset(m, gridTop)
+		self.empty.Size = UDim2.new(1, -2 * m, 0, 62)
+		self.emptyIcon.Position = UDim2.fromOffset(10, 11)
+		self.emptyIcon.Size = UDim2.fromOffset(40, 40)
+		self.emptyTitle.Position = UDim2.fromOffset(58, 4)
+		self.emptyTitle.Size = UDim2.new(1, -66, 0, 28)
+		self.emptyLine.Position = UDim2.fromOffset(58, 32)
+		self.emptyLine.Size = UDim2.new(1, -66, 0, 26)
+		self.emptyLine.Visible = true
+	end
 	self.pager.Position = UDim2.new(0, m, 1, -(pagerH + m - 4))
 	self.pager.Size = UDim2.new(1, -2 * m, 0, pagerH - 4)
 	self.prev.Size = UDim2.fromOffset(64, pagerH - 8)
@@ -313,7 +362,24 @@ function AlbumUI:Layout()
 	self.pageText.Size = UDim2.new(1, -144, 1, -6)
 	self.detail.Position = UDim2.fromOffset(m, 62)
 	self.detail.Size = UDim2.new(1, -2 * m, 1, -(62 + m))
-	return AlbumModel.grid(pw - 2 * m, ph - gridTop - pagerH - m)
+	return AlbumUI.fitGrid(
+		AlbumModel.grid(pw - 2 * m, ph - gridTop - pagerH - m),
+		pw - 2 * m,
+		ph - gridTop - pagerH - m
+	)
+end
+
+-- Grille qui tient en hauteur : si une rangee ne tient pas (telephone en paysage), vignettes plus petites (>= 64 px)
+-- et plus de colonnes, toujours <= MAX_VIEWPORTS - 1 par page.
+function AlbumUI.fitGrid(g, w, h)
+	if g.CellH <= h then
+		return g
+	end
+	local cell = math.max(64, math.floor(h - 26))
+	local cols = math.clamp(math.floor((w + g.Gap) / (cell + g.Gap)), 1, 8)
+	cell = math.min(cell, math.floor((w - (cols - 1) * g.Gap) / cols))
+	local perPage = math.min(cols, AlbumModel.MAX_VIEWPORTS - 1)
+	return { Columns = cols, Cell = cell, CellH = cell + 26, Gap = g.Gap, PerPage = perPage }
 end
 
 -- ===== rendu =====
@@ -335,6 +401,15 @@ function AlbumUI:_cell(entry, x, y, g)
 	local card = UiKit.card(self.grid, "Cell_" .. entry.Id, captured and UiKit.UI.Card or UiKit.UI.CardDull)
 	card.Position = UDim2.fromOffset(x, y)
 	card.Size = UDim2.fromOffset(g.Cell, g.CellH)
+	-- cadre de rarete (menus interieur) : contour epais de la couleur de la rarete possedee la plus haute ; espece
+	-- capturee sans rarete : contour vert ; non capturee : contour sombre fin (aucune rarete revelee)
+	local edge = card:FindFirstChildOfClass("UIStroke")
+	if edge then
+		local badgeInfo = captured and AlbumModel.badgeFor(entry.TopRarity) or nil
+		edge.Color = badgeInfo and UiKit.rgb(badgeInfo.Color)
+			or (captured and UiKit.rgb(Theme.Palette.CheckGreen) or UiKit.UI.PanelEdge)
+		edge.Thickness = captured and 3 or 2
+	end
 	local photo = Instance.new("Frame")
 	photo.Name = "Photo"
 	photo.BackgroundColor3 = captured and Color3.fromRGB(196, 232, 250) or Color3.fromRGB(80, 96, 112)
@@ -359,6 +434,17 @@ function AlbumUI:_cell(entry, x, y, g)
 			lock.Position = UDim2.new(0, 2, 1, -22)
 			lock.Size = UDim2.new(1, -4, 0, 20)
 		end
+	end
+	if captured then
+		-- pastille « capturé » (coche) en bas a gauche de la photo
+		MenuKit.icon(
+			photo,
+			"CapturedMark",
+			"coche",
+			Theme.Palette.CheckGreen,
+			{ x = 2, y = g.Cell - 12 - 26, w = 24, h = 24 },
+			"v"
+		)
 	end
 	local name = UiKit.text(card, "Name", entry.Name, 16, UiKit.UI.CardText, Enum.TextXAlignment.Center)
 	name.TextStrokeTransparency = 1
@@ -397,8 +483,8 @@ function AlbumUI:_cell(entry, x, y, g)
 			UiKit.WHITE,
 			Enum.TextXAlignment.Right
 		)
-		vc.Position = UDim2.new(0, 4, 1, -22)
-		vc.Size = UDim2.new(1, -8, 0, 20)
+		vc.Position = UDim2.new(0, 28, 1, -22)
+		vc.Size = UDim2.new(1, -32, 0, 20)
 	end
 	local hit = Instance.new("TextButton")
 	hit.Name = "Open_" .. entry.Id
@@ -418,19 +504,25 @@ function AlbumUI:_renderTabs(entries)
 			c:Destroy()
 		end
 	end
+	-- puces de filtre (menus interieur) : pilule arrondie, doree pour l'ile choisie, bleue sinon ; « Savane 2/11 »
 	for i, f in ipairs(AlbumModel.filters(entries)) do
 		local on = f.Id == self.island
-		local b = UiKit.bigButton(
-			self.tabs,
-			"Filter_" .. f.Id,
-			string.format("%s %d/%d", f.Name, f.Have, f.Total),
-			on and "Gold" or "Blue",
-			true,
-			18
-		)
+		local label = string.format("%s %d/%d", f.Name, f.Have, f.Total)
+		local size = math.max(18, MenuKit.minText())
+		local b = MenuKit.button(self.tabs, "Filter_" .. f.Id, label, on and "Gold" or "Blue", true, nil, size)
+		b.Position = UDim2.new()
 		b.TextWrapped = false
 		b.LayoutOrder = i
-		b.Size = UDim2.fromOffset(math.max(120, 12 * #f.Name + 64), 44)
+		b.Size = UDim2.fromOffset(math.max(110, MenuKit.Style.textWidth(label, size) + 28), 44)
+		local corner = b:FindFirstChildOfClass("UICorner")
+		if corner then
+			corner.CornerRadius = UDim.new(0, 22)
+		end
+		local stroke = b:FindFirstChildOfClass("UIStroke")
+		if stroke and on then
+			stroke.Color = UiKit.WHITE
+			stroke.Thickness = 3
+		end
 		b.Activated:Connect(function()
 			self.island = f.Id
 			self.page = 1
@@ -478,11 +570,27 @@ function AlbumUI:Render(progress, force)
 	local have, total, text = AlbumModel.counter(entries)
 	self.counter.Text = text
 	self.empty.Visible = have == 0
+	if self.counterBar then
+		self.counterBar:Destroy()
+		self.counterBar = nil
+	end
+	if self.counterBarRect and self.counterBarRect.w >= 80 then
+		self.counterBar = MenuKit.segBar(self.panel, "CounterBar", have, total, self.counterBarRect, { text = false })
+	end
 	self:_renderTabs(entries)
+	local top = 0
+	self.pageText.Visible = not (have == 0 and self.compact)
+	if have == 0 and not self.compact then
+		-- bandeau vide au-dessus : la grille perd sa hauteur (jamais de vignette sous le bas du panneau)
+		top = 72
+		local pw = self.panel.Size.X.Offset
+		local ph = self.panel.Size.Y.Offset
+		local gh = ph - self.gridTop - self.pagerH - 12 - top
+		g = AlbumUI.fitGrid(AlbumModel.grid(pw - 24, gh), pw - 24, gh)
+	end
 	local list = AlbumModel.filter(entries, self.island)
 	local pageList, page, pages = AlbumModel.page(list, self.page, g.PerPage)
 	self.page = page
-	local top = have == 0 and 44 or 0
 	for i, e in ipairs(pageList) do
 		local col = (i - 1) % g.Columns
 		local row = math.floor((i - 1) / g.Columns)
@@ -542,19 +650,34 @@ function AlbumUI:ShowDetail(entry, variant)
 	detail.Visible = true
 	self.grid.Visible = false
 	self.pager.Visible = false
-	-- ecran bas (telephone en paysage) : photo plus basse, legende masquee, pour garder Retour visible
-	local dh = detail.AbsoluteSize.Y
-	local frac = dh < 420 and 0.42 or 0.6
+	self.tabs.Visible = false -- la fiche couvre les puces de filtre : cachees (aucun bouton sous la fiche)
+	self.empty.Visible = false
+	-- Fiche (menus interieur) : contenu dans une zone defilante au-dessus de Retour ; grand ecran : photo a gauche,
+	-- titre et lignes (avec icones) a droite ; telephone : photo en haut, puis le reste. Variantes dessous.
+	local dw, dh = detail.AbsoluteSize.X, detail.AbsoluteSize.Y
+	local minT = MenuKit.minText()
+	local body = Instance.new("ScrollingFrame")
+	body.Name = "DetailScroll"
+	body.BackgroundTransparency = 1
+	body.BorderSizePixel = 0
+	body.ScrollBarThickness = 6
+	body.ScrollingDirection = Enum.ScrollingDirection.Y
+	body.Position = UDim2.fromOffset(0, 0)
+	body.Size = UDim2.new(1, 0, 1, -76)
+	body.Parent = detail
+	local bw = dw - 24 -- largeur utile
+	local wide = dw >= 520
+	local photoS = wide and math.min(math.floor(bw * 0.4), 260) or math.clamp(math.floor((dh - 76) * 0.34), 90, 200)
 	local big = Instance.new("Frame")
 	big.Name = "BigPhoto"
 	big.BackgroundColor3 = entry.Captured and Color3.fromRGB(196, 232, 250) or Color3.fromRGB(80, 96, 112)
 	big.BorderSizePixel = 0
-	big.Position = UDim2.fromOffset(12, 12)
-	big.Size = UDim2.new(0.42, -12, frac, -12)
-	big.SizeConstraint = Enum.SizeConstraint.RelativeXY
-	big.Parent = detail
+	big.Position = UDim2.fromOffset(wide and 12 or math.floor((dw - photoS) / 2), 12)
+	big.Size = UDim2.fromOffset(photoS, photoS)
+	big.Parent = body
 	UiKit.round(big, 14)
-	UiKit.stroke(big, 2, UiKit.UI.PanelEdge)
+	local rarity = entry.Captured and AlbumModel.badgeFor(entry.TopRarity) or nil
+	UiKit.stroke(big, 3, rarity and UiKit.rgb(rarity.Color) or UiKit.UI.PanelEdge)
 	if entry.Captured then
 		local shown = self.selectedVariant or bestVariant(entry)
 		if not ((shown == nil or shown.Key == "Base") and speciesImage(big, entry)) then
@@ -563,14 +686,34 @@ function AlbumUI:ShowDetail(entry, variant)
 	else
 		silhouette(big)
 	end
-	local title = UiKit.text(detail, "DetailTitle", d.Title, 26, UiKit.UI.TitleText)
-	title.Position = UDim2.new(0.42, 12, 0, 12)
-	title.Size = UDim2.new(0.58, -24, 0, 40)
-	for i, line in ipairs(d.Lines) do
-		local l = UiKit.text(detail, "Line" .. i, line, 18, UiKit.UI.Text)
-		l.Position = UDim2.new(0.42, 12, 0, 56 + (i - 1) * 30)
-		l.Size = UDim2.new(0.58, -24, 0, 28)
+	local tx, ty, tw = 12, photoS + 20, bw
+	if wide then
+		tx, ty, tw = photoS + 24, 12, dw - photoS - 36
 	end
+	local title = UiKit.text(body, "DetailTitle", d.Title, math.max(26, minT), UiKit.UI.TitleText)
+	title.TextWrapped = false
+	title.TextTruncate = Enum.TextTruncate.AtEnd
+	title.Position = UDim2.fromOffset(tx, ty)
+	title.Size = UDim2.fromOffset(tw, 40)
+	ty += 44
+	if rarity then
+		MenuKit.pill(body, "RarityPill", "max", { x = tx, y = ty, w = math.min(tw, 150), h = 26 }, rarity.Text)
+		ty += 32
+	end
+	local LINE_ICON =
+		{ ["Rareté"] = "etoile", ["Île"] = "carte", ["Variantes"] = "patte", ["Habitat"] = "zoo_maison" }
+	for i, line in ipairs(d.Lines) do
+		local key = line:match("^([^%s:]+)")
+		local iconName = LINE_ICON[key] or (d.Locked and "cadenas" or "question")
+		MenuKit.icon(body, "LineIcon" .. i, iconName, Theme.UI.CardDull, { x = tx, y = ty + 3, w = 26, h = 26 }, "?")
+		local lh = (MenuKit.Style.textWidth(line, minT) * 0.84 > tw - 34) and 2 * minT + 12 or 32
+		local l = UiKit.text(body, "Line" .. i, line, math.max(18, minT), UiKit.UI.Text)
+		l.TextSize = lh > 32 and minT or math.max(18, minT)
+		l.Position = UDim2.fromOffset(tx + 34, ty)
+		l.Size = UDim2.fromOffset(tw - 34, lh)
+		ty += lh + 2
+	end
+	local y = math.max(ty, photoS + 12) + 10
 	-- TOUTES les variantes de l'espece (retour v95 R9) : pastilles de couleur pour les variantes possedees (clic =
 	-- apercu), silhouette « ? » pour les autres ; un seul compteur et une legende courte (variantes groupees par espece).
 	-- D2c : la fiche montre une fois les variantes nouvelles, puis elles sont vues (enclos et habitat compris)
@@ -581,9 +724,11 @@ function AlbumUI:ShowDetail(entry, variant)
 	end
 	local rows = AlbumModel.variantRows(entry, self.fresh)
 	if #rows > 1 then
-		local head = UiKit.text(detail, "VariantCounter", AlbumModel.variantCounter(entry), 18, UiKit.UI.Coin)
-		head.Position = UDim2.new(0, 12, frac, 6)
-		head.Size = UDim2.new(1, -24, 0, 24)
+		local head =
+			UiKit.text(body, "VariantCounter", AlbumModel.variantCounter(entry), math.max(18, minT), UiKit.UI.Coin)
+		head.Position = UDim2.fromOffset(12, y)
+		head.Size = UDim2.fromOffset(bw, 26)
+		y += 30
 		local strip = Instance.new("ScrollingFrame")
 		strip.Name = "VariantStrip"
 		strip.BackgroundTransparency = 1
@@ -592,9 +737,10 @@ function AlbumUI:ShowDetail(entry, variant)
 		strip.ScrollingDirection = Enum.ScrollingDirection.X
 		strip.AutomaticCanvasSize = Enum.AutomaticSize.X
 		strip.CanvasSize = UDim2.new(0, 0, 0, 0)
-		strip.Position = UDim2.new(0, 12, frac, 32)
-		strip.Size = UDim2.new(1, -24, 0, 76)
-		strip.Parent = detail
+		strip.Position = UDim2.fromOffset(12, y)
+		strip.Size = UDim2.fromOffset(bw, 80)
+		strip.Parent = body
+		y += 84
 		local list = Instance.new("UIListLayout")
 		list.FillDirection = Enum.FillDirection.Horizontal
 		list.Padding = UDim.new(0, 8)
@@ -606,12 +752,17 @@ function AlbumUI:ShowDetail(entry, variant)
 			chip.LayoutOrder = i
 			chip.Text = ""
 			chip.AutoButtonColor = row.Owned
-			chip.Size = UDim2.fromOffset(64, 68)
+			chip.Active = row.Owned == true -- Active suit l'etat : une variante non possedee n'est pas cliquable
+			chip.Size = UDim2.fromOffset(72, 72)
 			chip.BackgroundColor3 = row.Owned and UiKit.rgb(row.Colors.Main) or Color3.fromRGB(28, 34, 44)
 			chip.Parent = strip
-			UiKit.round(chip, 10)
+			UiKit.round(chip, 12)
 			local shown = self.selectedVariant or bestVariant(entry)
-			UiKit.stroke(chip, (shown and shown.Id == row.Id) and 4 or 2, UiKit.UI.PanelEdge)
+			UiKit.stroke(
+				chip,
+				(shown and shown.Id == row.Id) and 4 or 2,
+				(shown and shown.Id == row.Id) and UiKit.WHITE or UiKit.UI.PanelEdge
+			)
 			if row.Owned then
 				UiKit.shape(
 					chip,
@@ -647,25 +798,30 @@ function AlbumUI:ShowDetail(entry, variant)
 				tag.BackgroundColor3 = Color3.fromRGB(230, 36, 36)
 				tag.TextWrapped = false
 				tag.TextScaled = true
+				UiKit.limitText(tag, MenuKit.minText(), 16)
 				tag.Position = UDim2.fromOffset(2, 2)
-				tag.Size = UDim2.new(1, -4, 0, 18)
+				tag.Size = UDim2.new(1, -4, 0, 20)
 				UiKit.round(tag, 6)
 			end
 			local n =
 				UiKit.text(chip, "Name", row.Owned and row.Name or "?", 16, UiKit.WHITE, Enum.TextXAlignment.Center)
 			n.TextWrapped = false
 			n.TextTruncate = Enum.TextTruncate.AtEnd
-			n.Position = UDim2.new(0, 2, 1, -20)
-			n.Size = UDim2.new(1, -4, 0, 18)
+			n.Position = UDim2.new(0, 2, 1, -22)
+			n.Size = UDim2.new(1, -4, 0, 20)
 		end
-		local legend = UiKit.text(detail, "Legend", AlbumModel.LEGEND, 16, UiKit.UI.TextMuted)
+		local legend = UiKit.text(body, "Legend", AlbumModel.LEGEND, 16, UiKit.UI.TextMuted)
 		legend.TextWrapped = true
-		legend.Position = UDim2.new(0, 12, frac, 112)
-		legend.Size = UDim2.new(1, -24, 0, 40)
-		legend.Visible = dh >= 420
+		local legendH = math.ceil(MenuKit.Style.textWidth(AlbumModel.LEGEND, minT) * 0.84 / math.max(1, bw))
+				* (minT + 4)
+			+ 4
+		legend.Position = UDim2.fromOffset(12, y)
+		legend.Size = UDim2.fromOffset(bw, legendH)
+		y += legendH + 6
 	end
+	body.CanvasSize = UDim2.fromOffset(0, y + 8)
 	local back = UiKit.bigButton(detail, "Back", "Retour", "Back", true, 24)
-	back.Position = UDim2.new(0, 12, 1, -68)
+	back.Position = UDim2.new(0, 12, 1, -66)
 	back.Size = UDim2.new(1, -24, 0, 56)
 	back.Activated:Connect(function()
 		self:HideDetail()
@@ -680,6 +836,7 @@ function AlbumUI:HideDetail()
 	self.detail.Visible = false
 	self.grid.Visible = true
 	self.pager.Visible = true
+	self.tabs.Visible = true
 	self:Render(self.progress, true) -- la grille retrouve ses apercus (budget de page)
 end
 
@@ -689,6 +846,7 @@ function AlbumUI:Open(progress)
 	self.detail.Visible = false
 	self.grid.Visible = true
 	self.pager.Visible = true
+	self.tabs.Visible = true
 	self.root.Visible = true
 	self.signature = nil
 	self:Render(progress, true)

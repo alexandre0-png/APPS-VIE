@@ -406,17 +406,14 @@ function MissionsUI:Render()
 	if not progress then
 		local box = card(scroll, 1, 168, rgb(Theme.UI.PanelDeep))
 		box.Name = "Loading"
-		local t = text(
-			box,
-			{
-				text = "Chargement…",
-				color = WHITE,
-				stroke = true,
-				position = UDim2.fromOffset(12, 0),
-				size = UDim2.new(1, -24, 1, 0),
-				align = Enum.TextXAlignment.Center,
-			}
-		)
+		local t = text(box, {
+			text = "Chargement…",
+			color = WHITE,
+			stroke = true,
+			position = UDim2.fromOffset(12, 0),
+			size = UDim2.new(1, -24, 1, 0),
+			align = Enum.TextXAlignment.Center,
+		})
 		t.Name = "LoadingText"
 		return
 	end

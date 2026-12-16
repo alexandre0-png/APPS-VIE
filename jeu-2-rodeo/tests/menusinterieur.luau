@@ -609,11 +609,27 @@ local function isAncestor(a, b) -- a ancetre de b
 	end
 	return false
 end
+local function scrollers(obj, stop)
+	local out, v, h = {}, false, false
+	local node = rawget(obj, "_parent")
+	while node ~= nil and node ~= stop do
+		if rawget(node, "_class") == "ScrollingFrame" then
+			table.insert(out, node)
+			if rawget(node, "_props").ScrollingDirection == roblox.Enum.ScrollingDirection.X then
+				h = true
+			else
+				v = true
+			end
+		end
+		node = rawget(node, "_parent")
+	end
+	return out, v, h
+end
 local function scrollerOf(obj, stop)
 	local node = rawget(obj, "_parent")
 	while node ~= nil and node ~= stop do
 		if rawget(node, "_class") == "ScrollingFrame" then
-			return node
+			return node, rawget(node, "_props").ScrollingDirection == roblox.Enum.ScrollingDirection.X
 		end
 		node = rawget(node, "_parent")
 	end
@@ -639,13 +655,17 @@ local function activationHandlers(button)
 	end
 	return n
 end
-local function within(r, b, tol, horizontalOnly)
+-- mode : nil = les deux axes, true = largeur seulement (liste verticale), "y" = hauteur seulement (bande horizontale)
+local function within(r, b, tol, mode)
 	tol = tol or 1
 	local okX = r.x >= b.x - tol and r.x + r.w <= b.x + b.w + tol
-	if horizontalOnly then
+	local okY = r.y >= b.y - tol and r.y + r.h <= b.y + b.h + tol
+	if mode == "y" then
+		return okY
+	elseif mode then
 		return okX
 	end
-	return okX and r.y >= b.y - tol and r.y + r.h <= b.y + b.h + tol
+	return okX and okY
 end
 local function textMin(obj)
 	local p = rawget(obj, "_props")
@@ -713,12 +733,15 @@ local function audit(tag, sc, panel, opts)
 			local r = absRect(d)
 			local p = rawget(d, "_props")
 			if r.w > 0.5 and r.h > 0.5 then
-				local scroller = scrollerOf(d, panel)
+				local scroller, horiz = scrollerOf(d, panel)
 				local box = scroller and absRect(scroller) or P
-				if not within(r, { x = 0, y = 0, w = SCREEN.w, h = SCREEN.h }, 1, scroller ~= nil) then
+				local mode = scroller and (horiz and "y" or true) or nil
+				local allS, anyV, anyH = scrollers(d, panel)
+				local smode = (anyV and anyH) and "skip" or (anyV and true or (anyH and "y" or nil))
+				if smode ~= "skip" and not within(r, { x = 0, y = 0, w = SCREEN.w, h = SCREEN.h }, 1, smode) then
 					table.insert(outScreen, p.Name)
 				end
-				if not within(r, box, 2, scroller ~= nil) and not (opts.allowOutside or {})[p.Name] then
+				if not within(r, box, 2, mode) and not (opts.allowOutside or {})[p.Name] then
 					table.insert(outPanel, p.Name)
 				end
 				local isText = (cls == "TextLabel" or cls == "TextButton" or cls == "TextBox")
@@ -726,6 +749,8 @@ local function audit(tag, sc, panel, opts)
 					local par = rawget(d, "_parent")
 					local pr = absRect(par)
 					local parentScroll = rawget(par, "_class") == "ScrollingFrame"
+						and (rawget(par, "_props").ScrollingDirection == roblox.Enum.ScrollingDirection.X and "y" or true)
+						or nil
 					if GUI[rawget(par, "_class")] and not within(r, pr, 2, parentScroll) then
 						table.insert(outParent, p.Name .. "<" .. tostring(rawget(par, "_props").Name))
 					end
@@ -737,7 +762,17 @@ local function audit(tag, sc, panel, opts)
 						table.insert(unfit, p.Name .. "[" .. tostring(p.Text):sub(1, 24) .. "]")
 					end
 				end
-				if cls == "TextButton" or cls == "ImageButton" then
+				-- contenu d'une liste defilante : seule la partie dans la fenetre est visible (et cliquable)
+				local vis = r
+				for _, sc2 in ipairs(allS) do
+					local sr = absRect(sc2)
+					local x1, y1 = math.max(vis.x, sr.x), math.max(vis.y, sr.y)
+					local x2, y2 = math.min(vis.x + vis.w, sr.x + sr.w), math.min(vis.y + vis.h, sr.y + sr.h)
+					vis = { x = x1, y = y1, w = math.max(0, x2 - x1), h = math.max(0, y2 - y1) }
+				end
+				if vis.w < 1 or vis.h < 1 then
+					-- hors de la fenetre de defilement : ni bouton ni fond a comparer
+				elseif cls == "TextButton" or cls == "ImageButton" then
 					local h = activationHandlers(d)
 					if h > 1 then
 						table.insert(multi, p.Name)
@@ -749,10 +784,10 @@ local function audit(tag, sc, panel, opts)
 						if math.min(r.w, r.h) < 44 then
 							table.insert(smallBtn, p.Name .. string.format("(%dx%d)", r.w, r.h))
 						end
-						table.insert(buttons, { d = d, r = r })
+						table.insert(buttons, { d = d, r = vis })
 					end
 				elseif (p.BackgroundTransparency or 0) < 0.5 or cls == "ImageLabel" then
-					table.insert(solids, { d = d, r = r })
+					table.insert(solids, { d = d, r = vis })
 				end
 			end
 		end
@@ -1022,6 +1057,56 @@ if MissionsUI then
 		audit(tag .. " vide", sc, mui.pad)
 		check(tag .. " : liste vide illustree", hasEmpty(mui.pad))
 		mui:Close()
+		gui.Parent = nil
+	end
+end
+
+-- ===== 4. ALBUM =====
+local AlbumUI = client("AlbumUI")
+if AlbumUI then
+	local ALBUM = {
+		Discovered = { "Buffalo", "Zebra" },
+		Seen = { "Elephant" },
+		Variants = { "Buffalo_Base", "Buffalo_Dore", "Zebra_Base" },
+		OpenIslands = { "Savanna" },
+		Zoo = {},
+	}
+	for _, sc in ipairs(SCREENS) do
+		setDevice(sc)
+		local gui = newGui()
+		local album = AlbumUI.new(gui, { onClose = function() end })
+		album:Open(ALBUM)
+		advance(0.3)
+		local tag = "album " .. sc.tag
+		audit(tag .. " grille", sc, album.panel)
+		local counter = album.panel:FindFirstChild("Counter")
+		check(tag .. " : compteur n/54 en haut", counter ~= nil and counter.Text:find("/54", 1, true) ~= nil)
+		local chip = album.panel:FindFirstChild("Filter_Savanna", true)
+		check(tag .. " : filtres par ile en puces", chip ~= nil and chip:FindFirstChildOfClass("UICorner").CornerRadius.Offset >= 20)
+		local zebra = album.panel:FindFirstChild("Cell_Zebra", true)
+		check(tag .. " : vignette capturee : cadre colore et coche", zebra ~= nil and zebra:FindFirstChildOfClass("UIStroke").Thickness == 3 and zebra:FindFirstChild("CapturedMark", true) ~= nil)
+		local goril = album.panel:FindFirstChild("Cell_Gorilla", true)
+		if goril then
+			check(tag .. " : espece d'ile fermee : silhouette « ? », aucun nom, cadre neutre", goril:FindFirstChild("Unknown", true) ~= nil and goril:FindFirstChild("PhotoImage", true) == nil and goril:FindFirstChild("Name").Text == "?")
+		end
+		album.panel:FindFirstChild("Open_Buffalo", true).Activated:Fire()
+		advance(0.1)
+		audit(tag .. " fiche", sc, album.panel)
+		check(tag .. " : fiche : titre, lignes avec icones, variantes", album.detail:FindFirstChild("DetailTitle", true) ~= nil and album.detail:FindFirstChild("LineIcon1", true) ~= nil and album.detail:FindFirstChild("VariantStrip", true) ~= nil)
+		album:HideDetail()
+		album.panel:FindFirstChild("Filter_Jungle", true).Activated:Fire()
+		advance(0.1)
+		album.panel:FindFirstChild("Open_Gorilla", true).Activated:Fire()
+		advance(0.1)
+		audit(tag .. " fiche verrouillee", sc, album.panel)
+		check(tag .. " : fiche verrouillee : « ? », aucune variante", album.detail:FindFirstChild("DetailTitle", true).Text == "?" and album.detail:FindFirstChild("VariantStrip", true) == nil)
+		album:HideDetail()
+		album:Close()
+		album:Open({ Discovered = {}, Seen = {}, Variants = {}, OpenIslands = { "Savanna" }, Zoo = {} })
+		advance(0.3)
+		audit(tag .. " vide", sc, album.panel)
+		check(tag .. " : album vide illustre", album.empty.Visible == true and hasEmpty(album.panel))
+		album:Close()
 		gui.Parent = nil
 	end
 end
