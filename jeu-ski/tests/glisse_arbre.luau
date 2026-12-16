@@ -164,6 +164,11 @@ for _, pair in
 		{ "GuiButton", "AutoButtonColor" },
 		{ "UICorner", "CornerRadius" },
 		{ "WeldConstraint", "Part0" },
+		{ "Trail", "Lifetime" },
+		{ "Trail", "MinLength" },
+		{ "Trail", "FaceCamera" },
+		{ "Trail", "WidthScale" },
+		{ "Trail", "Attachment0" },
 	}
 do
 	check("propriété " .. pair[1] .. "." .. pair[2], hasProp(pair[1], pair[2]))

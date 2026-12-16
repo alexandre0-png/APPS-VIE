@@ -1,0 +1,296 @@
+--!strict
+-- FreestyleValidator : score freestyle MESURÉ PAR LE SERVEUR, logique pure (tests/glisse_freestyle.luau).
+-- Entrée : échantillons serveur de la HumanoidRootPart { t, x, y, z, groundY, yaw, crashed } (yaw = orientation
+-- de déplacement, déjà corrigée de la posture du corps). Aucune valeur de score ne vient du client.
+-- Contrôles anti-triche par phase en l'air :
+--   - durée bornée (freestyle.maxAirTime) et assez d'échantillons (sinon pas de figure, sans sanction) ;
+--   - trajectoire verticale ajustée par une parabole : accélération ≈ -gravité de glisse, résidu borné
+--     (un vol stationnaire, une montée continue ou une téléportation sont rejetés) ;
+--   - vitesse de rotation bornée par (airSpinRate + airYawRate) de la discipline × tolérance ;
+--   - grab : seulement s'il est annoncé PENDANT une phase en l'air vue par le serveur, une fois par phase, maintien
+--     borné par la durée observée.
+-- Score : GlisseTricks (combos bornés, plafond de session). Récompense : plan pour Progression.reportPlan.
+
+local Validator = {}
+
+local PI = math.pi
+
+local function finite(x: any): boolean
+	return type(x) == "number" and x == x and x ~= math.huge and x ~= -math.huge
+end
+
+local function wrap(a: number): number
+	a = (a + PI) % (2 * PI)
+	if a < 0 then
+		a += 2 * PI
+	end
+	return a - PI
+end
+
+-- Ajustement y = a + b t + c t² (moindres carrés). Retour : accélération 2c, résidu max ; nil si mal conditionné.
+function Validator.fitParabola(ts: { number }, ys: { number }): (number?, number?)
+	local n = #ts
+	if n < 3 then
+		return nil, nil
+	end
+	-- centrage du temps pour la stabilité numérique
+	local tm = 0
+	for i = 1, n do
+		tm += ts[i]
+	end
+	tm /= n
+	local S0, S1, S2, S3, S4, Y0, Y1, Y2 = n, 0, 0, 0, 0, 0, 0, 0
+	for i = 1, n do
+		local t = ts[i] - tm
+		local t2 = t * t
+		S1 += t
+		S2 += t2
+		S3 += t2 * t
+		S4 += t2 * t2
+		Y0 += ys[i]
+		Y1 += ys[i] * t
+		Y2 += ys[i] * t2
+	end
+	-- résolution 3x3 par Cramer
+	local function det3(a, b, c, d, e, f, g, h, i)
+		return a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g)
+	end
+	local D = det3(S0, S1, S2, S1, S2, S3, S2, S3, S4)
+	if math.abs(D) < 1e-9 or not finite(D) then
+		return nil, nil
+	end
+	local A = det3(Y0, S1, S2, Y1, S2, S3, Y2, S3, S4) / D
+	local B = det3(S0, Y0, S2, S1, Y1, S3, S2, Y2, S4) / D
+	local C = det3(S0, S1, Y0, S1, S2, Y1, S2, S3, Y2) / D
+	local maxRes = 0
+	for i = 1, n do
+		local t = ts[i] - tm
+		maxRes = math.max(maxRes, math.abs(ys[i] - (A + B * t + C * t * t)))
+	end
+	return 2 * C, maxRes
+end
+
+-- Vitesse de rotation aérienne maximale tolérée (rad/s) pour une discipline.
+function Validator.maxSpinRate(cfg: any, discipline: string): number
+	local d = cfg.disciplines[discipline] or cfg.disciplines.ski
+	return (d.airSpinRate + d.airYawRate) * (1 + cfg.freestyle.spinRateTolerance)
+end
+
+-- Suivi des phases en l'air --------------------------------------------------------------------------------------
+function Validator.newTracker(cfg: any, discipline: string): any
+	return {
+		cfg = cfg,
+		discipline = discipline,
+		inAir = false,
+		phase = nil :: any,
+		last = nil :: any,
+	}
+end
+
+-- Pousse un échantillon. Retour : liste d'événements
+--   { type = "takeoff", t } | { type = "land", t, air = {airTime, airYaw, switch, quality, grab?, grabHold?} }
+--   | { type = "rejected", t, reason } | { type = "crash", t }
+function Validator.push(tr: any, s: any): { any }
+	local events = {}
+	local cfg = tr.cfg
+	local fc = cfg.freestyle
+	if not (finite(s.t) and finite(s.x) and finite(s.y) and finite(s.z) and finite(s.yaw)) then
+		return events -- échantillon invalide ignoré
+	end
+	if tr.last and s.t <= tr.last.t then
+		return events -- horloge non croissante
+	end
+	if s.crashed then
+		if tr.inAir then
+			tr.inAir, tr.phase = false, nil
+		end
+		table.insert(events, { type = "crash", t = s.t })
+		tr.last = s
+		return events
+	end
+	local height = if finite(s.groundY) then s.y - s.groundY else math.huge
+	local airborne = height > fc.airHeight
+	if airborne and not tr.inAir then
+		tr.inAir = true
+		local t0 = if tr.last then tr.last.t else s.t
+		-- la rotation commence au décollage physique, avant le seuil de hauteur : départ au lacet du dernier sol
+		local yaw0 = if tr.last then tr.last.yaw else s.yaw
+		tr.phase = {
+			t0 = t0,
+			ts = { s.t },
+			ys = { s.y },
+			yaw = s.yaw,
+			airYaw = wrap(s.yaw - yaw0),
+			grab = nil,
+			grabHold = 0,
+			bad = nil,
+		}
+		table.insert(events, { type = "takeoff", t = t0 })
+	elseif airborne and tr.inAir then
+		local p = tr.phase
+		local dt = s.t - tr.last.t
+		local d = wrap(s.yaw - p.yaw)
+		-- saut de lacet impossible entre deux échantillons
+		if math.abs(d) > Validator.maxSpinRate(cfg, tr.discipline) * dt * 1.5 + 0.35 then
+			p.bad = p.bad or "spin_rate"
+		end
+		p.airYaw += d
+		p.yaw = s.yaw
+		table.insert(p.ts, s.t)
+		table.insert(p.ys, s.y)
+		if s.t - p.t0 > fc.maxAirTime then
+			p.bad = p.bad or "air_too_long"
+		end
+	elseif not airborne and tr.inAir then
+		local p = tr.phase
+		tr.inAir, tr.phase = false, nil
+		p.airYaw += wrap(s.yaw - p.yaw) -- fin de rotation sous le seuil de hauteur, jusqu'au contact
+		local airTime = s.t - p.t0
+		local reason = p.bad
+		if not reason and airTime > fc.maxAirTime then
+			reason = "air_too_long"
+		end
+		if not reason and math.abs(p.airYaw) / math.max(airTime, 1e-3) > Validator.maxSpinRate(cfg, tr.discipline) then
+			reason = "spin_rate"
+		end
+		if not reason then
+			if #p.ts < fc.minAirSamples then
+				-- trop peu d'échantillons : saut trop court ou réseau lent. Pas de figure, pas de sanction.
+				tr.last = s
+				return events
+			end
+			local accel, residual = Validator.fitParabola(p.ts, p.ys)
+			local G = cfg.world.gravity
+			if accel == nil or math.abs(accel + G) > fc.gravityTolerance * G or (residual or math.huge) > fc.fitMaxResidual then
+				reason = "ballistic"
+			end
+		end
+		if reason then
+			table.insert(events, { type = "rejected", t = s.t, reason = reason })
+		else
+			-- réception : orientation vs direction de déplacement (horizontale) juste avant le contact
+			local switched, quality = false, 1
+			local prev = tr.last
+			if prev then
+				local vx, vz = s.x - prev.x, s.z - prev.z
+				if vx * vx + vz * vz > 1e-4 then
+					local travel = math.atan2(-vx, -vz)
+					local mis = math.abs(wrap(travel - s.yaw))
+					local d = cfg.disciplines[tr.discipline] or cfg.disciplines.ski
+					if d.allowSwitchLanding and mis > PI / 2 then
+						mis = PI - mis
+						switched = true
+					end
+					quality = math.max(0, 1 - mis / d.maxLandYaw)
+				end
+			end
+			table.insert(events, {
+				type = "land",
+				t = s.t,
+				air = {
+					airTime = airTime,
+					airYaw = p.airYaw,
+					switch = switched,
+					quality = quality,
+					grab = p.grab,
+					grabHold = p.grabHold,
+				},
+			})
+		end
+	end
+	tr.last = s
+	return events
+end
+
+-- Grab annoncé par le client : accepté seulement pendant une phase en l'air observée, une fois par phase.
+function Validator.claimGrab(tr: any, name: any, hold: any, now: number): (boolean, string?)
+	local tc = tr.cfg.tricks
+	if type(name) ~= "string" or tc.grabs[name] == nil then
+		return false, "unknown_grab"
+	end
+	if not tr.inAir or tr.phase == nil then
+		return false, "not_airborne"
+	end
+	local p = tr.phase
+	if p.grab ~= nil then
+		return false, "already_grabbed"
+	end
+	if not finite(hold) or hold < 0 then
+		return false, "invalid_hold"
+	end
+	local observed = now - p.t0
+	p.grab = name
+	p.grabHold = math.min(hold, math.max(0, observed))
+	return true, nil
+end
+
+-- Session freestyle ----------------------------------------------------------------------------------------------
+-- Tricks : module GlisseTricks (injecté). runId : identifiant unique serveur (txId de la récompense).
+function Validator.newRun(cfg: any, Tricks: any, discipline: string, now: number, runId: string): any
+	return {
+		cfg = cfg,
+		Tricks = Tricks,
+		tracker = Validator.newTracker(cfg, discipline),
+		session = Tricks.newSession(cfg.tricks),
+		startedAt = now,
+		lastActivity = now,
+		runId = runId,
+		discipline = discipline,
+		rejected = {} :: { [string]: number },
+		landed = {} :: { any },
+	}
+end
+
+-- Pousse un échantillon dans la session. Retour : événements (avec trick évalué pour « land »).
+function Validator.runPush(run: any, s: any): { any }
+	local out = {}
+	for _, e in Validator.push(run.tracker, s) do
+		if e.type == "takeoff" then
+			run.Tricks.onTakeoff(run.session, e.t)
+		elseif e.type == "land" then
+			local trick = run.Tricks.onLand(run.session, e.t, e.air)
+			if trick then
+				e.trick = trick
+				run.lastActivity = e.t
+				table.insert(run.landed, trick)
+			end
+		elseif e.type == "crash" then
+			run.Tricks.onCrash(run.session)
+		elseif e.type == "rejected" then
+			run.rejected[e.reason] = (run.rejected[e.reason] or 0) + 1
+		end
+		table.insert(out, e)
+	end
+	if finite(s.t) then
+		run.Tricks.tick(run.session, s.t)
+	end
+	return out
+end
+
+-- Fin de session : résumé et plan de récompense (nil si rien à récompenser).
+-- plan = { rewardKey = "freestyle", quality = factor, result = "finish", txId } pour Progression.reportPlan.
+function Validator.finishRun(run: any, now: number, userId: number): (any, any?)
+	local summary = run.Tricks.finish(run.session)
+	summary.durationSec = math.max(0, now - run.startedAt)
+	summary.rejected = run.rejected
+	summary.discipline = run.discipline
+	local fc = run.cfg.freestyle
+	local suspicious = 0
+	for reason, n in run.rejected do
+		if reason ~= "undersampled" then
+			suspicious += n
+		end
+	end
+	summary.suspicious = suspicious
+	if summary.durationSec < fc.minRunSeconds or summary.score < fc.minRewardScore then
+		return summary, nil
+	end
+	return summary, {
+		rewardKey = "freestyle",
+		quality = summary.factor,
+		result = "finish",
+		txId = string.sub(string.format("freestyle:%s:%d", run.runId, userId), 1, 64),
+	}
+end
+
+return Validator
