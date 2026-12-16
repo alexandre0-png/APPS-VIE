@@ -41,6 +41,10 @@ local Names = {
 	ThrowSnowball = "ThrowSnowball", -- (direction unitaire, charge 0..1) intention de tir ; origine, vitesse et dégâts décidés par le serveur
 	ClaimMission = "ClaimMission", -- Function (missionId) -> ok, raison ; le serveur lit la récompense dans la config
 	RequestMissions = "RequestMissions", -- Function () -> vue des missions
+	FreestyleJoin = "FreestyleJoin", -- () inscription au concours de freestyle
+	FreestyleLeave = "FreestyleLeave", -- ()
+	FreestyleState = "FreestyleState", -- (s2c) { phase, contestId, round?, rounds?, runEndsAt?, ... } cycle du concours
+	RequestEvents = "RequestEvents", -- Function () -> calendrier des événements des 7 prochains jours (≤ 20)
 	RequestRaceBoard = "RequestRaceBoard", -- Function (trackId, mode, period) -> liste { rank, key, value } classement global course
 	RequestBattleBoard = "RequestBattleBoard", -- Function (mode, period) -> liste { rank, key, value } victoires de bataille
 	RequestProfile = "RequestProfile", -- Function () -> snapshot public
@@ -128,6 +132,10 @@ local Definitions = {
 		},
 	},
 
+	[Names.FreestyleState] = { kind = "Event", direction = "s2c" },
+	[Names.FreestyleJoin] = { kind = "Event", direction = "c2s", rate = { max = 3, per = 10 }, args = {} },
+	[Names.FreestyleLeave] = { kind = "Event", direction = "c2s", rate = { max = 3, per = 10 }, args = {} },
+	[Names.RequestEvents] = { kind = "Function", direction = "c2s", rate = { max = 6, per = 30 }, args = {} },
 	[Names.RequestRaceBoard] = {
 		kind = "Function",
 		direction = "c2s",
