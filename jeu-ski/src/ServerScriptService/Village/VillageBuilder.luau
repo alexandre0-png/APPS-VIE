@@ -10,6 +10,7 @@ local Config = ReplicatedStorage:WaitForChild("Config")
 local VillageKit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("VillageKit")) :: any
 local Village = require(Config:WaitForChild("Village")) :: any
 local Lifts = require(Config:WaitForChild("Lifts")) :: any
+local Limits = require(Config:WaitForChild("Limits")) :: any
 local Tracks = ServerScriptService:WaitForChild("Tracks")
 local SignBuilder = require(Tracks:WaitForChild("SignBuilder")) :: any
 
@@ -48,6 +49,16 @@ function VillageBuilder.build(): Folder
 	logic.Name = "Logic"
 	logic.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	logic.Parent = root
+
+	-- Zone sans glisse : tout le plateau est piéton (AntiExploit applique la vitesse « à pied », retour au départ refusé).
+	local ng = VillageKit.noGlideBox(Village)
+	local noGlide = box("NoGlideZone", Vector3.new(ng.sx, ng.sy, ng.sz), CFrame.new(ng.cx, ng.cy, ng.cz), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, logic, false)
+	noGlide.Transparency = 1
+	noGlide.CanCollide = false
+	noGlide.CanQuery = false
+	noGlide.CanTouch = false
+	noGlide.CastShadow = false
+	CollectionService:AddTag(noGlide, Limits.NoGlideTag)
 
 	-- Place centrale.
 	local pz = Village.plaza
