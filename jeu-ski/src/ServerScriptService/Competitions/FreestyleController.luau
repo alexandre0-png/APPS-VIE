@@ -4,7 +4,7 @@
 -- reçoit aucune valeur du client. Récompenses : Progression.reportPlan uniquement (plan + ctx mesurés côté serveur).
 --
 -- deps = { now, cfg = Config/Competitions.Freestyle, bridgeCfg, minRunSeconds, modules = { ContestCore },
---   api = { setContestHandler(player, fn?), endSession(player) } (FreestyleApi), send(key, remote, payload),
+--   api = { setContestHandler(player, fn?), endSession(player), getLive(player) } (FreestyleApi), send(key, remote, payload),
 --   playerOf(key), teleport(key, pos, lookAt?), progression = { reportPlan }, boards? = GlobalBoards }
 
 local Controller = {}
@@ -57,6 +57,41 @@ local function broadcast(self, c, payload)
 	for _, k in c.core.order do
 		if c.core.players[k].connected then
 			self.d.send(k, "FreestyleState", payload)
+		end
+	end
+end
+
+-- Score et combo en direct (valeurs SERVEUR de FreestyleApi.getLive), diffusés à 2 Hz maximum par concours.
+local LIVE_INTERVAL = 0.5
+
+local function pushLive(self, c, now: number)
+	if now - (c.lastLive or -math.huge) < LIVE_INTERVAL then
+		return
+	end
+	c.lastLive = now
+	for _, k in c.core.order do
+		local p = c.core.players[k]
+		local player = self.d.playerOf(k)
+		if p.connected and player then
+			local ok, live = pcall(self.d.api.getLive, player)
+			if ok and type(live) == "table" then
+				local banked = 0
+				for round, run in p.runs do
+					if round < c.core.round then
+						banked += run.score
+					end
+				end
+				self.d.send(k, "FreestyleState", {
+					phase = "live",
+					contestId = c.id,
+					round = c.core.round,
+					score = live.score or 0,
+					combo = live.combo or 0,
+					tricksLanded = live.tricksLanded or 0,
+					total = banked + (live.score or 0),
+					runEndsAt = c.core.runEndsAt,
+				})
+			end
 		end
 	end
 end
@@ -242,6 +277,9 @@ function Controller:tick(now: number)
 				end
 			end
 		else
+			if core.phase == "running" then
+				pushLive(self, c, now)
+			end
 			for _, a in core:update(now) do
 				if a.type == "run_end" then
 					broadcast(self, c, { phase = "collecting", contestId = c.id, round = a.round })

@@ -17,7 +17,11 @@ local function world(opts)
 	local c = table.clone(cfg)
 	c.Zones = if opts.noZone then {} else { { id = "snowpark", spawns = { { X = 0, Y = 5, Z = 0 }, { X = 10, Y = 5, Z = 0 } } } }
 	local w = { t = 5000000, sent = {}, reports = {}, teleports = {}, handlers = {}, ended = {}, summaries = opts.summaries or {} }
+	w.live = {}
 	w.api = {
+		getLive = function(player)
+			return w.live[player.key]
+		end,
 		setContestHandler = function(player, fn)
 			w.handlers[player.key] = fn
 		end,
@@ -152,6 +156,51 @@ H.test("concours : classement par total des manches, rangs, récompenses via rep
 	H.eq(top[1].key, "2")
 	H.eq(top[1].value, 9000 * cfg.Rounds)
 	H.ok(w.last("2").reward)
+end)
+
+H.test("FreestyleState « live » : score, combo et total serveur, 2 Hz maximum, seulement pendant une manche", function()
+	local w = world({ summaries = { ["1"] = summary(6000), ["2"] = summary(5000) } })
+	w.c:join("1")
+	w.t += 2
+	w.c:join("2")
+	w.live["1"] = { score = 1200, combo = 350, tricksLanded = 4, startedAt = 0 }
+	w.live["2"] = { score = 0, combo = 0, tricksLanded = 0, startedAt = 0 }
+	-- avant le départ : aucun message live
+	w.run(w.t + cfg.LobbySeconds - 3, 0.1)
+	for _, s in w.sent do
+		H.ok(s.payload.phase ~= "live", "pas de live en lobby")
+	end
+	w.run(w.t + 6, 0.1) -- départ puis quelques secondes de manche
+	local lives = {}
+	for _, s in w.sent do
+		if s.key == "1" and s.payload.phase == "live" then
+			table.insert(lives, s.payload)
+		end
+	end
+	H.ok(#lives >= 2, "diffusion régulière")
+	local p = lives[#lives]
+	H.eq(p.score, 1200)
+	H.eq(p.combo, 350)
+	H.eq(p.tricksLanded, 4)
+	H.eq(p.total, 1200)
+	H.eq(p.round, 1)
+	H.ok(p.runEndsAt and p.contestId)
+	-- fréquence : 6 s de simulation à 0,1 s => au plus ~2 messages/s
+	H.ok(#lives <= 2 * 7, "au plus 2 Hz : " .. #lives)
+	-- manche 2 : total = score encaissé de la manche 1 + score courant
+	w.run(w.t + cfg.RunSeconds + cfg.SummaryGraceSeconds + cfg.IntermissionSeconds + 5, 0.5)
+	w.live["1"] = { score = 300, combo = 0, tricksLanded = 1, startedAt = 0 }
+	w.run(w.t + 2, 0.5)
+	local last
+	for i = #w.sent, 1, -1 do
+		local s = w.sent[i]
+		if s.key == "1" and s.payload.phase == "live" then
+			last = s.payload
+			break
+		end
+	end
+	H.eq(last.round, 2)
+	H.eq(last.total, 6000 + 300, "score de la manche 1 encaissé + score courant")
 end)
 
 H.test("peloton trop petit (duel, complices) : traité comme solo, qualité plafonnée, aucun rang", function()
