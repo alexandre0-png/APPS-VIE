@@ -1,0 +1,57 @@
+-- UIController/GlisseBridge : relie l'API publique de la glisse (GlisseRuntime : état, discipline, événements) au HUD officiel.
+-- Vitesse, discipline et chrono viennent de la glisse (lecture seule) ; rien n'est décidé ici : le chrono affiché est cosmétique,
+-- les temps officiels et les récompenses restent côté serveur. Tolérant : sans glisse (Studio sans prototype), ne fait rien.
+local RunService = game:GetService("RunService")
+
+local GlisseBridge = {}
+
+-- env : { setSpeed(studsPerSecond), setDiscipline(d), startTimer(), finishTimer(seconds), notify(action), isFreeMode() }
+function GlisseBridge.start(env)
+	task.spawn(function()
+		local glisse = script.Parent.Parent:WaitForChild("Glisse", 20)
+		local module = glisse and glisse:WaitForChild("GlisseRuntime", 20)
+		if not module then
+			return
+		end
+		local ok, Runtime = pcall(require, module)
+		if not ok or type(Runtime) ~= "table" or not Runtime.events then
+			return
+		end
+		local startedRun = false
+		Runtime.events:connect(function(event: any)
+			if type(event) ~= "table" then
+				return
+			end
+			if event.type == "chrono_start" and env.isFreeMode() then
+				env.startTimer()
+				if not startedRun then
+					startedRun = true
+					env.notify("start_run")
+				end
+			elseif event.type == "chrono_finish" and env.isFreeMode() and tonumber(event.time) then
+				env.finishTimer(tonumber(event.time) :: number)
+			elseif event.type == "jump" or event.type == "takeoff" then
+				env.notify("jump")
+			end
+		end)
+		-- Lecture de l'état à chaque image : vitesse, discipline, détection virage / freinage pour le tutoriel.
+		RunService.Heartbeat:Connect(function()
+			local state = Runtime.getState()
+			if state and type(state.speed) == "number" then
+				env.setSpeed(state.speed)
+				if state.carving or state.skidding then
+					env.notify("turn")
+				end
+				if state.plowing then
+					env.notify("brake")
+				end
+			end
+			local discipline = Runtime.getDiscipline()
+			if discipline == "ski" or discipline == "snowboard" then
+				env.setDiscipline(discipline)
+			end
+		end)
+	end)
+end
+
+return GlisseBridge

@@ -171,6 +171,8 @@ function MenuView.build(ctx, menu, env)
 	end
 
 	local function refresh()
+		-- Les commandes de glisse (Controls) se taisent tant que le menu est ouvert.
+		Players.LocalPlayer:SetAttribute("Ski_MenuOpen", menu.isOpen)
 		overlay.Visible = menu.isOpen
 		openButton.Visible = not menu.isOpen
 		if not menu.isOpen then

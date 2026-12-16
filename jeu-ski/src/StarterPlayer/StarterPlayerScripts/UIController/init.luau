@@ -29,6 +29,7 @@ local Locale = require(Config.Locale)
 local UI = require(Config.UI)
 local Remotes = require(ReplicatedStorage.Remotes.Client)
 
+local GlisseBridge = require(script.GlisseBridge)
 local HudView = require(script.HudView)
 local MenuView = require(script.MenuView)
 local EventsModel = require(Shared.UI.EventsModel)
@@ -705,6 +706,29 @@ function UIController.start()
 	started = true
 	State.platform = detectPlatform()
 	SettingsApply.all(State.settings)
+	player:SetAttribute("Ski_OfficialHud", true) -- le HUD de prototype de la glisse masque ses doublons (vitesse, chrono, aide)
+	player:SetAttribute("Ski_MenuOpen", false)
+	GlisseBridge.start({
+		setSpeed = function(studsPerSecond: number)
+			UIController.Hud.setSpeed(studsPerSecond)
+		end,
+		setDiscipline = function(discipline: string)
+			UIController.Hud.setDiscipline(discipline)
+		end,
+		startTimer = function()
+			UIController.Hud.startTimer()
+		end,
+		finishTimer = function(seconds: number)
+			HudModel.startTimer(hud, os.clock() - seconds)
+			HudModel.stopTimer(hud, os.clock())
+		end,
+		notify = function(action: string)
+			UIController.notifyAction(action)
+		end,
+		isFreeMode = function(): boolean
+			return hud.mode == "free"
+		end,
+	})
 	-- Services serveur présents dans l'intégration (remotes déclarées) : leurs écrans deviennent actifs.
 	if Names.RequestMissions and Names.ClaimMission then
 		UIController.registerService("missions")

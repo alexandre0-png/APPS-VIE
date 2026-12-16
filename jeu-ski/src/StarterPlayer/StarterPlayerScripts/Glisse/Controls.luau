@@ -7,6 +7,7 @@
 -- Clavier figures : Maj gauche = figure (le virage devient rotation en l'air), F = grab.
 -- Tactile : joystick dynamique sur la moitié gauche, bouton saut, glisser à droite = caméra.
 
+local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 
@@ -47,6 +48,10 @@ function Controls:_connect()
 	table.insert(
 		c,
 		UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+			-- Menu principal ouvert (attribut posé par l'interface) : aucune commande de glisse, aucune action (Q/E, M, R, 1/2…).
+			if Players.LocalPlayer:GetAttribute("Ski_MenuOpen") == true then
+				return
+			end
 			if input.UserInputType == Enum.UserInputType.Touch then
 				self.lastSource = "touch"
 				if processed then
@@ -113,7 +118,7 @@ end
 
 -- Entrée brute de l'image courante (voir GlisseInput).
 function Controls:read(): any
-	if not self.enabled or UserInputService:GetFocusedTextBox() or GuiService.MenuIsOpen then
+	if not self.enabled or UserInputService:GetFocusedTextBox() or GuiService.MenuIsOpen or Players.LocalPlayer:GetAttribute("Ski_MenuOpen") == true then
 		return { source = self.lastSource }
 	end
 	local function key(...: Enum.KeyCode): boolean
