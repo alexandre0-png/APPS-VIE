@@ -88,12 +88,14 @@ check(
 -- quelques valeurs du document (section 3)
 check(
 	-- v103 (« plus d'explorations ») : Savane 2 = 7 explorations cumulees (5 de plus que le niveau 1 au lieu de 3, x1,67)
-	"Savane 2 : 7 explorations, 1 habitat niveau 2 (tables v103)",
+	-- IMPL-HABITATS-NIVEAUX : l'objectif « 1 habitat au niveau 2 » devient « habitat Buffle au niveau 2 » (le Buffle est
+	-- possede des le depart : meme amelioration simple, mais nommee comme dans le jeu de reference)
+	"Savane 2 : 7 explorations, habitat Buffle niveau 2 (tables v103 + habitats)",
 	(function()
 		local ok1, ok2 = false, false
 		for _, o in ipairs(Tables.Savanna.Levels[2].Objectives) do
 			ok1 = ok1 or (o.Kind == "Explorations" and o.Target == 7)
-			ok2 = ok2 or (o.Kind == "HabitatsAtLevel" and o.Target == 1 and o.Min == 2)
+			ok2 = ok2 or (o.Kind == "HabitatLevel" and o.Target == 2 and o.Species == "Buffalo")
 		end
 		return ok1 and ok2
 	end)()
@@ -248,7 +250,9 @@ do
 	st.RunCounts.Distance["500"] = 1
 	g = LevelRewards.process(data, ctx())
 	check("process : niveau 2 refuse sans habitat niveau 2", #g == 0 and data.Coins == 150)
+	-- IMPL-HABITATS-NIVEAUX : habitat Buffle niveau 2 (nomme) ; les listes de niveaux restent pour HabitatUpgrades
 	st.HabitatLevels = { 2 }
+	st.HabitatBySpecies = { Buffalo = 2 }
 	g = LevelRewards.process(data, ctx())
 	check(
 		"process : niveau 2 verse (250 + caisse Amelioree)",
@@ -259,7 +263,10 @@ do
 	st.RunMax = { DistinctAnimals = 5, CleanRuns = 5 }
 	st.RunCounts.Distance["1000"] = 4
 	st.VariantsDiscovered = 1
-	st.HabitatLevels = { 2, 2 }
+	-- IMPL-HABITATS-NIVEAUX : Savane 4 = habitat Elephant niveau 3 + 8 ameliorations (Buffle 3, Elephant 3, Zebre 3,
+	-- Girafe 2, Autruche 2 : 2 + 2 + 2 + 1 + 1 = 8) ; avant : 2 habitats au niveau 2
+	st.HabitatLevels = { 3, 3, 3, 2, 2 }
+	st.HabitatBySpecies = { Buffalo = 3, Elephant = 3, Zebra = 3, Giraffe = 2, Ostrich = 2 }
 	st.BossDefeated = false
 	g = LevelRewards.process(data, ctx())
 	check(
@@ -270,6 +277,17 @@ do
 	st.RunMax.DistinctAnimals = 6
 	st.RunCounts.Distance["1500"] = 3
 	st.VariantsDiscovered, st.CoinsEarned = 3, 12000
+	-- IMPL-HABITATS-NIVEAUX : Savane 5 = 20 ameliorations d'habitats (19 ici : refuse, puis 20 : accepte hors boss)
+	st.HabitatLevels = { 4, 4, 4, 3, 3, 3, 2, 2, 2, 1 } -- 3+3+3+2+2+2+1+1+1 = 18
+	check(
+		"Savane 5 : incomplet (hors boss) sous 20 ameliorations",
+		not Objectives.doneExcept(Tables.Savanna.Levels[5], st, "BossDefeated")
+	)
+	st.HabitatLevels = { 4, 4, 4, 3, 3, 3, 3, 3, 2, 1 } -- 20
+	check(
+		"Savane 5 : complet (hors boss) a 20 ameliorations",
+		Objectives.doneExcept(Tables.Savanna.Levels[5], st, "BossDefeated")
+	)
 	check("process : le niveau 5 attend le boss", #LevelRewards.process(data, ctx()) == 0 and data.Coins == 1400)
 	st.BossDefeated = true
 	g = LevelRewards.process(data, ctx())

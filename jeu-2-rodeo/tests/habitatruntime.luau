@@ -542,14 +542,16 @@ check(
 
 local ostrich6 = PerkRuntime.fromState(stateWith({ Ostrich = 6 })).Ostrich
 local gor6 = PerkRuntime.fromState(stateWith({ Gorilla = 6 })).Gorilla
-local rhino6 = PerkRuntime.fromState(stateWith({ Rhino = 6 })).Rhino
+-- IMPL-HABITATS-NIVEAUX : le niveau 6 suit la FAMILLE ; le Rhinoceros (grand herbivore) prend l'aimant en l'air, le lasso
+-- par espece passe aux grands felins (Tigre, Rare) : meme controle sur une espece de la famille concernee
+local rhino6 = PerkRuntime.fromState(stateWith({ Tiger = 6 })).Tiger
 local o = PerkRuntime.leapOpts(ostrich6)
 check("saut plus loin : Autruche niveau 6 = x1,3", o ~= nil and o.DistanceMult == 1.3 and o.RangeMult == 1)
 local og = PerkRuntime.leapOpts(gor6)
 check("lasso en l'air : Gorille niveau 6 = cercle x1,5", og ~= nil and og.RangeMult == 1.5)
 check(
-	"lasso sur espece cible : Rhinoceros niveau 6 = portee par espece, pas de cercle global",
-	PerkRuntime.leapOpts(rhino6) == nil and PerkRuntime.targetRangeMults({ Rhino = rhino6 }).Rhino == 1.25
+	"lasso sur espece cible : Tigre niveau 6 = portee par espece, pas de cercle global",
+	PerkRuntime.leapOpts(rhino6) == nil and PerkRuntime.targetRangeMults({ Tiger = rhino6 }).Tiger == 1.25
 )
 check(
 	"lasso par espece : le Gorille (en l'air) n'y figure pas",

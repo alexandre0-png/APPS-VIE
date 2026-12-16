@@ -37,7 +37,10 @@ ZooIncome.ISLAND = {
 }
 -- Couts d'amelioration (§4.1) : UPGRADE_BASE x COST_ISLAND x COST_FACTOR, arrondi a 10.
 ZooIncome.UPGRADE_BASE = { Common = 80, Uncommon = 120, Rare = 200, Epic = 320, Legendary = 520 }
-ZooIncome.COST_FACTOR = { [2] = 1, [3] = 2, [4] = 3.5, [5] = 6, [6] = 10, [7] = 16, [8] = 25, [9] = 40 }
+-- Courbe allegee (IMPL-HABITATS-NIVEAUX, 2026-12-16) : total x57 la base au lieu de x103,5 (1, 2, 3,5, 6, 10, 16, 25, 40
+-- avant). Les ameliorations d'habitats comptent dans le passage de niveau : chaque niveau doit rester finançable au rythme
+-- des courses. Copie de tools/economy_sim.py COST_FACTOR (verifie par --section luasync). Une baisse ne rembourse rien.
+ZooIncome.COST_FACTOR = { [2] = 1, [3] = 2, [4] = 3, [5] = 4.5, [6] = 6.5, [7] = 9, [8] = 13, [9] = 18 }
 ZooIncome.COST_ISLAND = {
 	Savanna = 1,
 	Jungle = 1.5,

@@ -412,7 +412,9 @@ Tables.Legacy = {
 --   Explorations / SpeciesDiscovered (= rencontrees) / SpeciesCaptured / VariantsDiscovered / CoinsEarned : cumuls de l'ile ;
 --   RunDistinctAnimals Min = N animaux montes dans UNE exploration ; RunDistance Min = m, Target = N explorations ;
 --   RunSwaps Min = K changements, Target = N explorations ; RunSurvival Min = s ; CleanRuns : sans seconde chance ;
---   HabitatsAtLevel Min = niveau, Target = N habitats de l'ile ; BossDefeated : boss final (niveau 5).
+--   HabitatsAtLevel Min = niveau, Target = N habitats de l'ile ; BossDefeated : boss final (niveau 5) ;
+--   HabitatUpgrades Target = N ameliorations des habitats de l'ile (somme niveau - 1) ; HabitatLevel Species, Target =
+--   habitat d'une espece au niveau >= Target (IMPL-HABITATS-NIVEAUX).
 -- Jamais d'espece Legendaire obligatoire (regle de rarete) ; les cibles d'especes restent atteignables (tests).
 -- ====================================================================================================================
 -- BEGIN V2 DATA
@@ -428,7 +430,7 @@ local V2_OBJECTIVES = {
 			{ Kind = "SpeciesDiscovered", Target = 4 },
 			{ Kind = "SpeciesCaptured", Target = 3 },
 			{ Kind = "RunDistance", Min = 500, Target = 1 },
-			{ Kind = "HabitatsAtLevel", Min = 2, Target = 1 },
+			{ Kind = "HabitatLevel", Species = "Buffalo", Target = 2 },
 		},
 		{
 			{ Kind = "Explorations", Target = 18 },
@@ -445,7 +447,8 @@ local V2_OBJECTIVES = {
 			{ Kind = "RunDistance", Min = 1000, Target = 4 },
 			{ Kind = "CleanRuns", Target = 5 },
 			{ Kind = "VariantsDiscovered", Target = 1 },
-			{ Kind = "HabitatsAtLevel", Min = 2, Target = 2 },
+			{ Kind = "HabitatLevel", Species = "Elephant", Target = 3 },
+			{ Kind = "HabitatUpgrades", Target = 8 },
 		},
 		{
 			{ Kind = "Explorations", Target = 112 },
@@ -455,6 +458,7 @@ local V2_OBJECTIVES = {
 			{ Kind = "RunDistance", Min = 1500, Target = 3 },
 			{ Kind = "VariantsDiscovered", Target = 3 },
 			{ Kind = "CoinsEarned", Target = 12000 },
+			{ Kind = "HabitatUpgrades", Target = 20 },
 			{ Kind = "BossDefeated", Target = 1 },
 		},
 	},
@@ -465,6 +469,7 @@ local V2_OBJECTIVES = {
 			{ Kind = "SpeciesCaptured", Target = 3 },
 			{ Kind = "RunDistinctAnimals", Min = 4, Target = 1 },
 			{ Kind = "CoinsEarned", Target = 2250 },
+			{ Kind = "HabitatUpgrades", Target = 2 },
 		},
 		{
 			{ Kind = "Explorations", Target = 53 },
@@ -473,7 +478,8 @@ local V2_OBJECTIVES = {
 			{ Kind = "RunDistinctAnimals", Min = 5, Target = 1 },
 			{ Kind = "CoinsEarned", Target = 6000 },
 			{ Kind = "RunDistance", Min = 1000, Target = 4 },
-			{ Kind = "HabitatsAtLevel", Min = 2, Target = 1 },
+			{ Kind = "HabitatLevel", Species = "Gorilla", Target = 3 },
+			{ Kind = "HabitatUpgrades", Target = 6 },
 		},
 		{
 			{ Kind = "Explorations", Target = 100 },
@@ -483,6 +489,7 @@ local V2_OBJECTIVES = {
 			{ Kind = "CoinsEarned", Target = 12000 },
 			{ Kind = "RunDistance", Min = 1500, Target = 6 },
 			{ Kind = "RunSurvival", Min = 45, Target = 1 },
+			{ Kind = "HabitatUpgrades", Target = 12 },
 		},
 		{
 			{ Kind = "Explorations", Target = 161 },
@@ -493,7 +500,8 @@ local V2_OBJECTIVES = {
 			{ Kind = "RunDistance", Min = 2000, Target = 10 },
 			{ Kind = "CleanRuns", Target = 8 },
 			{ Kind = "VariantsDiscovered", Target = 3 },
-			{ Kind = "HabitatsAtLevel", Min = 3, Target = 2 },
+			{ Kind = "HabitatLevel", Species = "Hippo", Target = 4 },
+			{ Kind = "HabitatUpgrades", Target = 18 },
 		},
 		{
 			{ Kind = "Explorations", Target = 260 },
@@ -504,6 +512,7 @@ local V2_OBJECTIVES = {
 			{ Kind = "RunDistance", Min = 3000, Target = 10 },
 			{ Kind = "RunSwaps", Min = 10, Target = 6 },
 			{ Kind = "VariantsDiscovered", Target = 5 },
+			{ Kind = "HabitatUpgrades", Target = 26 },
 			{ Kind = "BossDefeated", Target = 1 },
 		},
 	},
@@ -513,6 +522,7 @@ local V2_OBJECTIVES = {
 			{ Kind = "SpeciesDiscovered", Target = 4 },
 			{ Kind = "SpeciesCaptured", Target = 3 },
 			{ Kind = "CoinsEarned", Target = 4500 },
+			{ Kind = "HabitatUpgrades", Target = 2 },
 		},
 		{
 			{ Kind = "Explorations", Target = 53 },
@@ -521,7 +531,8 @@ local V2_OBJECTIVES = {
 			{ Kind = "RunDistinctAnimals", Min = 5, Target = 1 },
 			{ Kind = "RunDistance", Min = 1500, Target = 4 },
 			{ Kind = "CoinsEarned", Target = 13500 },
-			{ Kind = "HabitatsAtLevel", Min = 3, Target = 1 },
+			{ Kind = "HabitatLevel", Species = "Goat", Target = 3 },
+			{ Kind = "HabitatUpgrades", Target = 6 },
 		},
 		{
 			{ Kind = "Explorations", Target = 100 },
@@ -531,6 +542,7 @@ local V2_OBJECTIVES = {
 			{ Kind = "RunDistance", Min = 2000, Target = 6 },
 			{ Kind = "RunSurvival", Min = 60, Target = 1 },
 			{ Kind = "CoinsEarned", Target = 27000 },
+			{ Kind = "HabitatUpgrades", Target = 12 },
 		},
 		{
 			{ Kind = "Explorations", Target = 170 },
@@ -539,7 +551,8 @@ local V2_OBJECTIVES = {
 			{ Kind = "RunDistance", Min = 2000, Target = 10 },
 			{ Kind = "VariantsDiscovered", Target = 4 },
 			{ Kind = "CoinsEarned", Target = 48000 },
-			{ Kind = "HabitatsAtLevel", Min = 3, Target = 3 },
+			{ Kind = "HabitatLevel", Species = "Yak", Target = 4 },
+			{ Kind = "HabitatUpgrades", Target = 18 },
 		},
 		{
 			{ Kind = "Explorations", Target = 260 },
@@ -549,6 +562,7 @@ local V2_OBJECTIVES = {
 			{ Kind = "RunDistance", Min = 2500, Target = 10 },
 			{ Kind = "VariantsDiscovered", Target = 6 },
 			{ Kind = "CoinsEarned", Target = 72000 },
+			{ Kind = "HabitatUpgrades", Target = 26 },
 			{ Kind = "BossDefeated", Target = 1 },
 		},
 	},
@@ -558,6 +572,7 @@ local V2_OBJECTIVES = {
 			{ Kind = "SpeciesDiscovered", Target = 4 },
 			{ Kind = "SpeciesCaptured", Target = 4 },
 			{ Kind = "CoinsEarned", Target = 15000 },
+			{ Kind = "HabitatUpgrades", Target = 2 },
 		},
 		{
 			{ Kind = "Explorations", Target = 67 },
@@ -566,7 +581,8 @@ local V2_OBJECTIVES = {
 			{ Kind = "RunDistinctAnimals", Min = 6, Target = 1 },
 			{ Kind = "RunDistance", Min = 2000, Target = 4 },
 			{ Kind = "CoinsEarned", Target = 36000 },
-			{ Kind = "HabitatsAtLevel", Min = 3, Target = 2 },
+			{ Kind = "HabitatLevel", Species = "Seal", Target = 3 },
+			{ Kind = "HabitatUpgrades", Target = 7 },
 		},
 		{
 			{ Kind = "Explorations", Target = 121 },
@@ -576,6 +592,7 @@ local V2_OBJECTIVES = {
 			{ Kind = "RunDistance", Min = 2500, Target = 6 },
 			{ Kind = "RunSurvival", Min = 75, Target = 1 },
 			{ Kind = "CoinsEarned", Target = 75000 },
+			{ Kind = "HabitatUpgrades", Target = 13 },
 		},
 		{
 			{ Kind = "Explorations", Target = 200 },
@@ -585,7 +602,8 @@ local V2_OBJECTIVES = {
 			{ Kind = "VariantsDiscovered", Target = 5 },
 			{ Kind = "CleanRuns", Target = 12 },
 			{ Kind = "CoinsEarned", Target = 120000 },
-			{ Kind = "HabitatsAtLevel", Min = 4, Target = 3 },
+			{ Kind = "HabitatLevel", Species = "Walrus", Target = 5 },
+			{ Kind = "HabitatUpgrades", Target = 20 },
 		},
 		{
 			{ Kind = "Explorations", Target = 308 },
@@ -595,6 +613,7 @@ local V2_OBJECTIVES = {
 			{ Kind = "RunDistance", Min = 3500, Target = 10 },
 			{ Kind = "VariantsDiscovered", Target = 7 },
 			{ Kind = "CoinsEarned", Target = 180000 },
+			{ Kind = "HabitatUpgrades", Target = 28 },
 			{ Kind = "BossDefeated", Target = 1 },
 		},
 	},
@@ -604,6 +623,7 @@ local V2_OBJECTIVES = {
 			{ Kind = "SpeciesDiscovered", Target = 4 },
 			{ Kind = "SpeciesCaptured", Target = 4 },
 			{ Kind = "CoinsEarned", Target = 21000 },
+			{ Kind = "HabitatUpgrades", Target = 2 },
 		},
 		{
 			{ Kind = "Explorations", Target = 74 },
@@ -612,7 +632,8 @@ local V2_OBJECTIVES = {
 			{ Kind = "RunDistinctAnimals", Min = 6, Target = 1 },
 			{ Kind = "RunDistance", Min = 2500, Target = 4 },
 			{ Kind = "CoinsEarned", Target = 54000 },
-			{ Kind = "HabitatsAtLevel", Min = 3, Target = 2 },
+			{ Kind = "HabitatLevel", Species = "Horse", Target = 3 },
+			{ Kind = "HabitatUpgrades", Target = 7 },
 		},
 		{
 			{ Kind = "Explorations", Target = 144 },
@@ -622,6 +643,7 @@ local V2_OBJECTIVES = {
 			{ Kind = "RunDistance", Min = 3000, Target = 6 },
 			{ Kind = "RunSurvival", Min = 90, Target = 1 },
 			{ Kind = "CoinsEarned", Target = 105000 },
+			{ Kind = "HabitatUpgrades", Target = 14 },
 		},
 		{
 			{ Kind = "Explorations", Target = 232 },
@@ -630,7 +652,8 @@ local V2_OBJECTIVES = {
 			{ Kind = "RunDistance", Min = 3500, Target = 10 },
 			{ Kind = "VariantsDiscovered", Target = 6 },
 			{ Kind = "CoinsEarned", Target = 165000 },
-			{ Kind = "HabitatsAtLevel", Min = 4, Target = 4 },
+			{ Kind = "HabitatLevel", Species = "Tortoise", Target = 5 },
+			{ Kind = "HabitatUpgrades", Target = 22 },
 		},
 		{
 			{ Kind = "Explorations", Target = 358 },
@@ -640,6 +663,7 @@ local V2_OBJECTIVES = {
 			{ Kind = "RunDistance", Min = 4000, Target = 10 },
 			{ Kind = "VariantsDiscovered", Target = 8 },
 			{ Kind = "CoinsEarned", Target = 255000 },
+			{ Kind = "HabitatUpgrades", Target = 30 },
 			{ Kind = "BossDefeated", Target = 1 },
 		},
 	},

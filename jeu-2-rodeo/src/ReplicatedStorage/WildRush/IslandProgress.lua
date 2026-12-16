@@ -183,10 +183,11 @@ function IslandProgress.state(data: any, island: string, bossDefeated: boolean, 
 			variants += 1
 		end
 	end
-	local habitats = {}
+	local habitats, bySpecies = {}, {}
 	for species, level in pairs(type(habitatLevels) == "table" and habitatLevels or {}) do
 		if type(level) == "number" and IslandProgress.islandOfSpecies(species) == island then
 			table.insert(habitats, level)
+			bySpecies[species] = level -- objectif « habitat de l'espece X au niveau N » (HabitatLevel)
 		end
 	end
 	local e = IslandProgress.read(data, island)
@@ -200,7 +201,8 @@ function IslandProgress.state(data: any, island: string, bossDefeated: boolean, 
 		BossDefeated = bossDefeated == true,
 		RunMax = e.RunMax,
 		RunCounts = { Distance = e.DistRuns, Swaps = e.SwapRuns },
-		HabitatLevels = habitats,
+		HabitatLevels = habitats, -- « N habitats au niveau L » et « N ameliorations d'habitats » (HabitatUpgrades)
+		HabitatBySpecies = bySpecies,
 	}
 end
 

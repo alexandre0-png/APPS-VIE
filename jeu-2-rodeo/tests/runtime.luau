@@ -1314,6 +1314,52 @@ local function savannaL5Stats()
 end
 local SAVANNA_L5_VARIANTS = { "Buffalo_Base", "Buffalo_Cendre", "Buffalo_Roux", "Buffalo_Dore" }
 
+-- IMPL-HABITATS-NIVEAUX : les niveaux demandent des ameliorations d'habitats (Savane 2 : Buffle niveau 2 ; Savane 4 :
+-- Elephant niveau 3 et 8 ameliorations ; Savane 5 : 20 ameliorations ; Jungle 5 : 26 ameliorations, Hippopotame 4,
+-- Gorille 3). Un profil « niveau rempli » a donc aussi un zoo sauvegarde a la hauteur (store du zoo, comme 6i).
+local function zooHabitats(levels)
+	local out = {}
+	for id, level in pairs(levels) do
+		out[id] = { level = level, decor = {}, style = "safari" }
+	end
+	return out
+end
+local SAVANNA_ZOO_20 = { -- 3+3+3+2+2+2+2+1+1+1 = 20 ameliorations
+	Buffalo = 4,
+	Zebra = 4,
+	Elephant = 4,
+	Giraffe = 3,
+	Ostrich = 3,
+	Hyena = 3,
+	Lion = 3,
+	Vulture = 2,
+	Leopard = 2,
+	Cheetah = 2,
+}
+local JUNGLE_ZOO_26 = { -- 6 x 3 + 4 x 2 = 26 ameliorations
+	Gorilla = 4,
+	Hippo = 4,
+	Crocodile = 4,
+	Boar = 4,
+	Parrot = 4,
+	Toucan = 4,
+	Tiger = 3,
+	Rhino = 3,
+	Jaguar = 3,
+	Anaconda = 3,
+}
+local function seedZoo(userId, levels)
+	dsData["WildRush_Zoo_V1"] = dsData["WildRush_Zoo_V1"] or {}
+	dsData["WildRush_Zoo_V1"]["Zoo_" .. userId] = {
+		version = 1,
+		habitats = zooHabitats(levels),
+		inventory = {},
+		cash = 0,
+		lastTick = 1700000000 + math.floor(now),
+		ticket = 0,
+	}
+end
+
 -- profil dont le niveau 5 de la savane est rempli HORS boss (le boss est la derniere condition du niveau)
 local function unlockBoss(userId, extra)
 	dsData["WildRush_PlayerData_V2"] = dsData["WildRush_PlayerData_V2"] or {}
@@ -1333,6 +1379,7 @@ local function unlockBoss(userId, extra)
 		profile[k] = v
 	end
 	dsData["WildRush_PlayerData_V2"]["Player_" .. userId] = profile
+	seedZoo(userId, SAVANNA_ZOO_20) -- IMPL-HABITATS-NIVEAUX : 20 ameliorations de Savane (niveau 5 hors boss)
 end
 
 -- niveau 5 non rempli : la mission boss est refusee (course normale, aucun boss)
@@ -4014,7 +4061,10 @@ do
 				click("GRATUIT") and lastZoo().action == "calendarClaim" and lastZoo().day == 1
 			)
 			-- calendrier de retour : l'offre Robux du jour 6 est masquee (« BIENTÔT » au lieu de « PAYANT R$ »)
-			check("zoo ui : 30 jours listes", find("JOUR 10") ~= nil and find("BIENTÔT") ~= nil and find("PAYANT R$") == nil)
+			check(
+				"zoo ui : 30 jours listes",
+				find("JOUR 10") ~= nil and find("BIENTÔT") ~= nil and find("PAYANT R$") == nil
+			)
 			-- retour serveur
 			UpdateRemote.OnClientEvent:Fire(
 				"ZooResult",
@@ -4050,7 +4100,10 @@ do
 				UpdateRemote.OnClientEvent:Fire("Progress", { Coins = 100000, Calendar = { Ready = 2, Streak = 1 } })
 				advance(0.05)
 				local badge = calBtn and calBtn:FindFirstChild("Badge")
-				check("calendrier ui : pastille rouge quand un jour est a reclamer", badge ~= nil and badge.Visible == true)
+				check(
+					"calendrier ui : pastille rouge quand un jour est a reclamer",
+					badge ~= nil and badge.Visible == true
+				)
 				calBtn.Activated:Fire()
 				advance(0.1)
 				local cpanel = gui:FindFirstChild("CalendarPanel")
@@ -5840,6 +5893,15 @@ do
 	local function store(userId, profile)
 		dsData["WildRush_PlayerData_V2"] = dsData["WildRush_PlayerData_V2"] or {}
 		dsData["WildRush_PlayerData_V2"]["Player_" .. userId] = profile
+		-- IMPL-HABITATS-NIVEAUX : zoo a la hauteur des niveaux remplis (Savane 20, Jungle 26 ameliorations)
+		local levels = {}
+		for id, l in pairs(SAVANNA_ZOO_20) do
+			levels[id] = l
+		end
+		for id, l in pairs(JUNGLE_ZOO_26) do
+			levels[id] = l
+		end
+		seedZoo(userId, levels)
 	end
 	local savannaDone = { "BuffleAlpha", "ElephantAncestral", "LionAncestral" }
 	local function with(list, ...)

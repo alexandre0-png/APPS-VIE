@@ -1,5 +1,5 @@
 -- Tests Lune : HabitatPerks (9 niveaux d'habitat pour les 117 especes, textes, effets cumules, bornes anti-abus,
--- textes exacts des 6 especes des captures du jeu de reference, niveaux fixes 4 / 8 / 9).
+-- textes reformules des 6 especes a exceptions, niveaux fixes 4 / 8 / 9).
 local process = require("@lune/process")
 local ZooData = require("../src/ReplicatedStorage/WildRush/ZooData")
 local Dex = require("../src/ReplicatedStorage/WildRush/Dex")
@@ -170,7 +170,7 @@ check(
 	eff("Giraffe", 7).CoinBonusAction == "Jump"
 		and eff("Kangaroo", 7).CoinBonusAction == "Hop"
 		and eff("Eagle", 7).CoinBonusAction == "Jump"
-		and eff("Pteranodon", 7).CoinBonusAction == "Dive"
+		and eff("Pteranodon", 7).CoinBonusAction == "Hop" -- IMPL-HABITATS-NIVEAUX : le pique n'existe pas en course
 )
 check(
 	"Lv9 espece a variante unique : pieces a la place",
@@ -236,70 +236,77 @@ local function same(id, expect)
 	end
 	return true
 end
+-- IMPL-HABITATS-NIVEAUX (conformite) : les textes ne reprennent plus ceux du jeu de reference ; ils sont reformules avec
+-- nos mots (meme sens). Controle exact conserve sur les nouveaux textes ; les effets controles plus bas sont inchanges, sauf
+-- Vautour 2 (lasso au lieu des perchoirs), Vautour 5 (vol plane branche), Elephant 5 (charge au lieu d'une immunite),
+-- Vautour / Elephant 6 (avantage de famille) et Vautour 7 (action « saut » declenchee par le serveur).
 check(
-	"Buffle : textes exacts",
+	"Buffle : textes reformules",
 	same("Buffalo", {
-		[1] = "Pendant que tu es en l'air, les buffles se déplacent vers ton lasso",
-		[2] = "Chevauche un buffle 2 secondes de plus avant qu'il ne s'énerve",
-		[3] = "Atterrir sur un buffle le fait charger droit devant, pulvérisant tout sur son passage",
-		[4] = "Obtiens 50 % de billets en plus des buffles",
-		[5] = "Les charges réussies sur buffle durent 2x plus longtemps",
-		[7] = "Obtiens des pièces bonus en faisant des ruades",
-		[8] = "2x plus de buffles rares dans la cavalcade",
-		[9] = "Ajoute un nouveau buffle rare à la cavalcade",
+		[1] = "En plein saut, les buffles sauvages glissent vers ton lasso",
+		[2] = "Tu tiens 2 secondes de plus sur un buffle avant sa colère",
+		[3] = "Quand tu atterris sur un buffle, il fonce tout droit et balaie ce qui se trouve devant lui",
+		[4] = "Les buffles rapportent 50 % de billets en plus au zoo",
+		[5] = "La charge du buffle dure deux fois plus longtemps",
+		[7] = "Gagne des pièces bonus en faisant des ruades",
+		[8] = "Les buffles rares apparaissent 2x plus souvent",
+		[9] = "Fait apparaître un nouveau buffle rare en course",
 	})
 )
 check(
-	"Vautour : textes exacts",
+	"Vautour : textes reformules",
 	same("Vulture", {
-		[1] = "2x plus de vautours dans la cavalcade",
-		[2] = "Les vautours sauvages se percheront sur des rochers plus bas",
-		[3] = "Lorsque tu chevauches un vautour, les caisses valent 5x plus",
-		[4] = "Obtiens 50 % de billets en plus des vautours",
-		[5] = "En piqué, les vautours volent de manière constante plus longtemps",
-		[7] = "Obtiens des pièces bonus en descendant en piqué",
-		[8] = "2x plus de vautours rares dans la cavalcade",
-		[9] = "Ajoute un nouveau vautour rare à la cavalcade",
+		[1] = "Les vautours apparaissent 2x plus souvent en course",
+		[2] = "Ton lasso attrape les vautours en vol de plus loin (×1,2)",
+		[3] = "En selle sur un vautour, chaque caisse rapporte 5x plus",
+		[4] = "Les vautours rapportent 50 % de billets en plus au zoo",
+		[5] = "Quand tu t'élances d'un vautour, ton vol plané dure 15 % de plus",
+		[6] = "Tes sauts depuis un vautour portent plus loin (×1,25)",
+		[7] = "Gagne des pièces bonus en sautant depuis son dos",
+		[8] = "Les vautours rares apparaissent 2x plus souvent",
+		[9] = "Fait apparaître un nouveau vautour rare en course",
 	})
 )
 check(
-	"Éléphant : textes exacts",
+	"Éléphant : textes reformules",
 	same("Elephant", {
-		[1] = "2x plus d'éléphants dans la cavalcade",
-		[2] = "Chevauche un éléphant 1 seconde de plus avant qu'il ne s'énerve",
-		[3] = "Permet aux éléphants de pulvériser les rochers",
-		[4] = "Obtiens 50 % de billets en plus des éléphants",
-		[5] = "Permet aux éléphants de pulvériser d'autres éléphants",
-		[7] = "Obtiens des pièces bonus en pulvérisant des obstacles",
-		[8] = "2x plus d'éléphants rares dans la cavalcade",
-		[9] = "Ajoute un nouvel éléphant rare à la cavalcade",
+		[1] = "Les éléphants apparaissent 2x plus souvent en course",
+		[2] = "Tu tiens 1 seconde de plus sur un éléphant avant sa colère",
+		[3] = "Les éléphants réduisent les rochers en miettes",
+		[4] = "Les éléphants rapportent 50 % de billets en plus au zoo",
+		[5] = "Quand tu atterris sur un éléphant, il charge un court instant et écarte animaux et obstacles",
+		[6] = "En plein saut, les éléphants sauvages glissent vers ton lasso",
+		[7] = "Gagne des pièces bonus en pulvérisant des obstacles",
+		[8] = "Les éléphants rares apparaissent 2x plus souvent",
+		[9] = "Fait apparaître un nouvel éléphant rare en course",
 	})
 )
 check(
-	"Gorille : textes exacts",
+	"Gorille : textes reformules",
 	same("Gorilla", {
-		[1] = "3x plus de gorilles dans la cavalcade",
-		[2] = "Les coups de gorille détruisent les obstacles",
-		[3] = "Grands coups",
-		[4] = "Obtiens 50 % de billets en plus des gorilles",
-		[5] = "Chevauche un gorille 2 secondes de plus avant qu'il ne s'énerve",
-		[6] = "Un grand lasso pour les sauts en l'air",
-		[7] = "Les coups de gorille font gagner des pièces",
-		[8] = "2x plus de gorilles rares dans la cavalcade",
-		[9] = "Ajoute un nouveau gorille rare à la cavalcade",
+		[1] = "Les gorilles apparaissent 3x plus souvent en course",
+		[2] = "Un coup de poing du gorille brise les obstacles fragiles",
+		[3] = "Le gorille frappe encore plus fort",
+		[4] = "Les gorilles rapportent 50 % de billets en plus au zoo",
+		[5] = "Tu tiens 2 secondes de plus sur un gorille avant sa colère",
+		[6] = "Après un saut depuis un gorille, ton lasso s'élargit (×1,5)",
+		[7] = "Chaque coup du gorille rapporte des pièces",
+		[8] = "Les gorilles rares apparaissent 2x plus souvent",
+		[9] = "Fait apparaître un nouveau gorille rare en course",
 	})
 )
 check(
-	"Autruche : textes exacts (5 : contrainte remplacee par un bonus)",
+	"Autruche : textes reformules (5 : frolement pardonne, jamais une immunite)",
 	same("Ostrich", {
-		[1] = "3x plus d'autruches dans la cavalcade",
-		[2] = "Chevauche une autruche 2 secondes de plus avant qu'elle ne s'énerve",
-		[3] = "Lorsque tu chevauches une autruche, les caisses valent 3x plus",
-		[4] = "Obtiens 50 % de billets en plus des autruches",
-		[6] = "Saute plus loin des autruches",
-		[7] = "Obtiens des pièces bonus en te déplaçant à la vitesse max",
-		[8] = "2x plus d'autruches rares dans la cavalcade",
-		[9] = "Ajoute une nouvelle autruche rare à la cavalcade",
+		[1] = "Les autruches apparaissent 3x plus souvent en course",
+		[2] = "Tu tiens 2 secondes de plus sur une autruche avant sa colère",
+		[3] = "En selle sur une autruche, chaque caisse rapporte 3x plus",
+		[4] = "Les autruches rapportent 50 % de billets en plus au zoo",
+		[5] = "À pleine vitesse sur une autruche, un simple frôlement est pardonné (un choc franc reste mortel)",
+		[6] = "Tes sauts depuis une autruche portent plus loin (×1,3)",
+		[7] = "Gagne des pièces bonus en te déplaçant à la vitesse max",
+		[8] = "Les autruches rares apparaissent 2x plus souvent",
+		[9] = "Fait apparaître une nouvelle autruche rare en course",
 	})
 )
 check(
@@ -327,15 +334,15 @@ check(
 
 -- LION : regles exactes de la capture « Habitat des Lion » -------------------------------------------------------
 check(
-	"Lion : textes exacts",
+	"Lion : textes reformules",
 	same("Lion", {
-		[1] = "3x plus de lions dans la cavalcade",
-		[2] = "S'ils mangent des animaux, les lions seront contents plus longtemps",
-		[3] = "Permet aux lions de manger d'autres lions",
-		[4] = "Obtiens 50 % de billets en plus des lions",
-		[5] = "Permet aux lions de manger n'importe quoi",
-		[6] = "S'ils mangent des animaux, les lions seront contents plus longtemps",
-		[7] = "Obtiens des pièces bonus en mangeant d'autres animaux",
+		[1] = "Les lions apparaissent 3x plus souvent en course",
+		[2] = "Chaque animal dévoré calme le lion plus longtemps",
+		[3] = "Le lion peut dévorer les autres lions",
+		[4] = "Les lions rapportent 50 % de billets en plus au zoo",
+		[5] = "Le lion peut dévorer n'importe quel animal",
+		[6] = "Les repas calment le lion encore plus longtemps",
+		[7] = "Gagne des pièces bonus en mangeant d'autres animaux",
 	})
 )
 check("Lion : pas la faute de gabarit « dans lions »", not texts5("Lion")[7]:find("dans lions", 1, true))
