@@ -20,6 +20,7 @@ local FreestyleContestCore = require(script.FreestyleContestCore)
 local GlobalBoards = require(script.GlobalBoards)
 local OrderedStoreAdapter = require(script.OrderedStoreAdapter)
 local Teleport = require(script.Teleport)
+local Activity = require(script.Activity)
 local Geometry = require(script.Geometry)
 local TrackValidator = require(script.TrackValidator)
 local TrackRaceAdapter = require(script.TrackRaceAdapter)
@@ -31,6 +32,8 @@ local Plausibility = require(ServerScriptService.AntiExploit.Plausibility)
 
 local RaceService = {}
 
+-- Registre d'activité partagé avec SnowBattle (exclusion mutuelle course / bataille / freestyle).
+local activity = Activity.new()
 local controller
 local freestyle
 local boards
@@ -88,6 +91,7 @@ function RaceService.init(deps)
 	boards = GlobalBoards.new({ adapter = OrderedStoreAdapter.new(), wait = task.wait })
 	controller = RaceController.new({
 		boards = boards,
+		activity = activity,
 		now = function()
 			return workspace:GetServerTimeNow()
 		end,
@@ -130,8 +134,14 @@ function RaceService.init(deps)
 				return true -- contrat non disponible : pas de restriction supplémentaire
 			end
 			local ok, res = pcall(progression.canEnterTrack, player, trackId)
-			-- Contrat Économie : canEnterTrack renvoie { ok, reason, minLevel } (pas un booléen).
-			return ok and type(res) == "table" and res.ok == true
+			-- contrat Progression : { ok, reason, minLevel } (un booléen est aussi accepté)
+			if not ok then
+				return false
+			end
+			if type(res) == "table" then
+				return res.ok == true
+			end
+			return res == true
 		end,
 		teleport = function(key, pos, lookAt)
 			local player = playersByKey[key]
@@ -183,6 +193,7 @@ function RaceService.init(deps)
 	end
 	if freestyleApi then
 		freestyle = FreestyleController.new({
+			activity = activity,
 			now = function()
 				return workspace:GetServerTimeNow()
 			end,
@@ -200,6 +211,12 @@ function RaceService.init(deps)
 			end,
 			playerOf = function(key)
 				return playersByKey[key]
+			end,
+			-- joueur déjà occupé ailleurs (bataille en cours, remontée) : le concours ne le téléporte pas
+			isBusy = function(key)
+				local player = playersByKey[key]
+				local character = player and player.Character
+				return character ~= nil and (character:GetAttribute(Limits.InMatchAttribute) == true or character:GetAttribute("OnLift") == true)
 			end,
 			teleport = function(key, pos, lookAt)
 				local player = playersByKey[key]
@@ -249,7 +266,9 @@ function RaceService.init(deps)
 	local antiExploit = deps.antiExploit
 	if antiExploit and antiExploit.Repositioned then
 		antiExploit.Repositioned:Connect(function(player: Player, cframe: CFrame, reason: string)
-			if controller then
+			-- « server » n'est PAS accepté ici : une téléportation légitime passe par la ligne de départ du contrôleur ou par
+			-- RaceService.reposition (retour au départ Glisse) ; sinon un autre service déplacerait gratuitement la référence.
+			if controller and reason ~= "server" then
 				controller:reposition(keyOf(player), cframe.Position, workspace:GetServerTimeNow(), reason)
 			end
 		end)
@@ -297,6 +316,11 @@ function RaceService.reposition(player: Player, pos: Vector3)
 	if controller then
 		controller:reposition(keyOf(player), pos, workspace:GetServerTimeNow(), "server")
 	end
+end
+
+-- Registre d'activité (exclusion mutuelle) pour les autres services de compétition.
+function RaceService.activity()
+	return activity
 end
 
 function RaceService.stats()

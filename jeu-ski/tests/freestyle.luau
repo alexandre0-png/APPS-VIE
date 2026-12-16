@@ -17,7 +17,11 @@ local function world(opts)
 	local c = table.clone(cfg)
 	c.Zones = if opts.noZone then {} else { { id = "snowpark", spawns = { { X = 0, Y = 5, Z = 0 }, { X = 10, Y = 5, Z = 0 } } } }
 	local w = { t = 5000000, sent = {}, reports = {}, teleports = {}, handlers = {}, ended = {}, summaries = opts.summaries or {} }
+	w.live = {}
 	w.api = {
+		getLive = function(player)
+			return w.live[player.key]
+		end,
 		setContestHandler = function(player, fn)
 			w.handlers[player.key] = fn
 		end,
@@ -152,6 +156,51 @@ H.test("concours : classement par total des manches, rangs, récompenses via rep
 	H.eq(top[1].key, "2")
 	H.eq(top[1].value, 9000 * cfg.Rounds)
 	H.ok(w.last("2").reward)
+end)
+
+H.test("FreestyleState « live » : score, combo et total serveur, 2 Hz maximum, seulement pendant une manche", function()
+	local w = world({ summaries = { ["1"] = summary(6000), ["2"] = summary(5000) } })
+	w.c:join("1")
+	w.t += 2
+	w.c:join("2")
+	w.live["1"] = { score = 1200, combo = 350, tricksLanded = 4, startedAt = 0 }
+	w.live["2"] = { score = 0, combo = 0, tricksLanded = 0, startedAt = 0 }
+	-- avant le départ : aucun message live
+	w.run(w.t + cfg.LobbySeconds - 3, 0.1)
+	for _, s in w.sent do
+		H.ok(s.payload.phase ~= "live", "pas de live en lobby")
+	end
+	w.run(w.t + 6, 0.1) -- départ puis quelques secondes de manche
+	local lives = {}
+	for _, s in w.sent do
+		if s.key == "1" and s.payload.phase == "live" then
+			table.insert(lives, s.payload)
+		end
+	end
+	H.ok(#lives >= 2, "diffusion régulière")
+	local p = lives[#lives]
+	H.eq(p.score, 1200)
+	H.eq(p.combo, 350)
+	H.eq(p.tricksLanded, 4)
+	H.eq(p.total, 1200)
+	H.eq(p.round, 1)
+	H.ok(p.runEndsAt and p.contestId)
+	-- fréquence : 6 s de simulation à 0,1 s => au plus ~2 messages/s
+	H.ok(#lives <= 2 * 7, "au plus 2 Hz : " .. #lives)
+	-- manche 2 : total = score encaissé de la manche 1 + score courant
+	w.run(w.t + cfg.RunSeconds + cfg.SummaryGraceSeconds + cfg.IntermissionSeconds + 5, 0.5)
+	w.live["1"] = { score = 300, combo = 0, tricksLanded = 1, startedAt = 0 }
+	w.run(w.t + 2, 0.5)
+	local last
+	for i = #w.sent, 1, -1 do
+		local s = w.sent[i]
+		if s.key == "1" and s.payload.phase == "live" then
+			last = s.payload
+			break
+		end
+	end
+	H.eq(last.round, 2)
+	H.eq(last.total, 6000 + 300, "score de la manche 1 encaissé + score courant")
 end)
 
 H.test("peloton trop petit (duel, complices) : traité comme solo, qualité plafonnée, aucun rang", function()
@@ -323,6 +372,68 @@ H.test("arènes de Montagne : format attendu par BattleCore, modes valides, spaw
 	local m, _, t = B.running("koth", players, { arena = arena })
 	B.run(m, t, t + 10, 0.25)
 	H.ok(m.scores.a > 5, "points de colline : " .. tostring(m.scores.a))
+end)
+
+H.test("handler posé au départ (pas au lobby) ; sessions antérieures vidées et ignorées avant chaque manche", function()
+	local calls = {}
+	local w = world({
+		summaries = {
+			["1"] = function()
+				calls["1"] = (calls["1"] or 0) + 1
+				return { score = calls["1"] * 100, factor = 0.5, durationSec = cfg.RunSeconds, bestCombo = 10, suspicious = 0 }
+			end,
+			["2"] = function()
+				calls["2"] = (calls["2"] or 0) + 1
+				return { score = calls["2"] * 100, factor = 0.5, durationSec = cfg.RunSeconds, bestCombo = 10, suspicious = 0 }
+			end,
+			["3"] = summary(50),
+		},
+	})
+	for _, k in { "1", "2", "3" } do
+		w.c:join(k)
+		w.t += 2
+		H.eq(w.handlers[k], nil, "lobby : Glisse verse normalement (aucun handler)")
+	end
+	w.run(w.t + cfg.LobbySeconds + 1)
+	H.ok(w.handlers["1"], "handler posé au départ")
+	-- le vidage de départ a appelé endSession (1 appel pour chaque joueur) sans que son résumé soit enregistré
+	H.eq(calls["1"], 1, "vidage avant la 1re manche")
+	local core
+	for _, c in w.c.contests do
+		core = c.core
+	end
+	H.eq(core.players["1"].runs[1], nil, "résumé du vidage ignoré")
+	w.run(w.t + cfg.RunSeconds + cfg.SummaryGraceSeconds + 1)
+	H.eq(core.players["1"].runs[1].score, 200, "la manche compte le résumé de la fin de manche (2e appel), pas celui du vidage")
+	w.run(w.t + cfg.IntermissionSeconds + 1)
+	H.eq(calls["1"], 3, "vidage avant la 2e manche")
+end)
+
+H.test("figures suspectes : seuls spin_rate et air_too_long comptent ; joueur déjà occupé refusé", function()
+	local w = world({
+		summaries = {
+			["1"] = summary(6000, { rejected = { ballistic = 9 }, suspicious = 9 }),
+			["2"] = summary(5000, { rejected = { spin_rate = 3 }, suspicious = 3 }),
+			["3"] = summary(4000),
+		},
+	})
+	play(w, { "1", "2", "3" })
+	local by = {}
+	for _, r in w.reports do
+		by[r.key] = r
+	end
+	H.ok(by["1"], "rejets balistiques seuls : pas de disqualification")
+	H.eq(by["2"], nil, "rotation impossible répétée : disqualifié")
+	H.ok(by["3"])
+	H.eq(by["1"].ctx.content, "snowpark:snowpark", "même clé de contenu que les sessions libres de Glisse")
+	local w2 = world({ summaries = {} })
+	w2.deps.isBusy = function()
+		return true
+	end
+	w2.c = Controller.new(w2.deps)
+	local ok, err = w2.c:join("1")
+	H.ok(not ok)
+	H.eq(err, "already_in_contest")
 end)
 
 H.finish("freestyle")

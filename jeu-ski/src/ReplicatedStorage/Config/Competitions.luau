@@ -54,6 +54,7 @@ Competitions.Race = {
 	ParFloorFactor = 0.6, -- plancher : un temps < parTime.fast × ce facteur est refusé (record impossible)
 	MinTimeFraction = 0.9, -- le temps final ne peut pas être inférieur à ce ratio du temps physique minimal
 	MaxImplausibleSamples = 2, -- échantillons implausibles (téléportation/vitesse) tolérés avant disqualification
+	IncidentDedupSeconds = 1, -- une correction AntiExploit dans cette fenêtre d'un incident déjà compté par un échantillon n'est pas recomptée
 	MaxSampleGap = 3, -- secondes : écart maximal entre deux échantillons pour raccorder un segment (sinon « trou »)
 	MaxGapsAllowed = 3, -- trous d'échantillonnage tolérés (déconnexion/lag) avant disqualification
 
@@ -172,6 +173,7 @@ Competitions.Battle = {
 
 	-- Exploitation serveur
 	MaxConcurrentMatches = 3,
+	NoGlideMargin = 30, -- studs autour des points d'apparition et des zones de l'arène couverts par la boîte NoGlide
 	NoGlideHeadroom = 40, -- studs au-dessus de l'arène couverts par la boîte NoGlide (le personnage est ~3 studs au-dessus du sol)
 	ActionCooldown = 1.5, -- join/leave : délai minimal par joueur
 	UpdateInterval = 1 / 30, -- pas de simulation serveur
@@ -205,6 +207,8 @@ Competitions.Freestyle = {
 	MinPlayers = 2,
 	MaxPlayers = 12,
 	MinPlayersForRewards = 3, -- en dessous : traité comme solo (qualité plafonnée, pas de rang) — même règle que les courses
+	SuspiciousReasons = { spin_rate = true, air_too_long = true }, -- rejets de Glisse comptés comme tricherie (pas les rejets « ballistic »)
+	CheckSummaryStart = false, -- refuser un résumé dont startedAt précède la manche (à activer quand Glisse confirme l'horloge de startedAt)
 	MaxSuspicious = 2, -- figures suspectes cumulées avant disqualification du concours
 	MaxRunScore = 20000, -- plafond de score par manche (cohérent avec Glisse tricks.maxRunScore)
 	MaxConcurrentContests = 2,

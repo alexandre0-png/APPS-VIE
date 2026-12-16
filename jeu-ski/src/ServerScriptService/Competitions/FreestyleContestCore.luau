@@ -94,6 +94,12 @@ function Core:recordRun(key: string, summary)
 	if p.runs[self.round] then
 		return false -- une seule manche enregistrée par manche (anti-doublon)
 	end
+	-- (option) résumé d'une session antérieure à la manche : refusé quand Glisse fournit `startedAt` sur la même horloge
+	if self.cfg.CheckSummaryStart and type(summary) == "table" and isNum(summary.startedAt) then
+		if summary.startedAt < self.runEndsAt - self.cfg.RunSeconds - 1 then
+			return false
+		end
+	end
 	local ok = type(summary) == "table" and isNum(summary.score) and summary.score >= 0 and summary.score <= self.cfg.MaxRunScore
 	local run = {
 		score = if ok then math.floor(summary.score) else 0,
@@ -103,7 +109,15 @@ function Core:recordRun(key: string, summary)
 		discipline = if ok and type(summary.discipline) == "string" then summary.discipline else nil,
 		invalid = not ok,
 	}
-	if type(summary) == "table" and isNum(summary.suspicious) and summary.suspicious > 0 then
+	-- Figures suspectes : seuls les rejets de type triche (rotation, durée de vol) comptent ; les rejets balistiques d'un
+	-- joueur honnête (latence) ne mènent pas à la disqualification. Sans détail `rejected`, on retient le compteur de Glisse.
+	if type(summary) == "table" and type(summary.rejected) == "table" then
+		for reason, n in summary.rejected do
+			if self.cfg.SuspiciousReasons[reason] and isNum(n) and n > 0 then
+				p.suspicious += math.floor(n)
+			end
+		end
+	elseif type(summary) == "table" and isNum(summary.suspicious) and summary.suspicious > 0 then
 		p.suspicious += math.floor(summary.suspicious)
 	end
 	if not ok then

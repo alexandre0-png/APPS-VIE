@@ -114,6 +114,7 @@ start("SnowBattle", SnowBattle, function()
 		antiExploit = AntiExploit,
 		progression = Progression,
 		boards = Competitions and Competitions.boards(),
+		activity = Competitions and Competitions.activity(),
 	})
 end)
 start("Events", Events, function()

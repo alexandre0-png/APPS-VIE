@@ -130,7 +130,19 @@ H.test("correction AntiExploit pendant la course : légitime = sans effet, telep
 	race:reposition("a", F.posAt(5), goAt + 2, "speed")
 	H.eq(race:runner("a").implausible, 1)
 	race:reposition("b", F.posAt(5), goAt + 2, "teleport")
-	H.eq(race:runner("b").status, "dq")
+	H.ok(race:runner("b").status ~= "dq", "une correction AntiExploit passe par le compteur, pas de DQ immédiate")
+	H.eq(race:runner("b").implausible, 1)
+	race:reposition("b", F.posAt(5), goAt + 3, "teleport")
+	race:reposition("b", F.posAt(5), goAt + 4, "teleport")
+	H.eq(race:runner("b").status, "dq", "3 corrections = disqualifié")
+	-- dédoublonnage : un incident déjà compté par un échantillon n'est pas recompté par la correction qui le suit
+	local race2 = F.started("classic", { "c" })
+	race2:update(1005)
+	race2:sample("c", F.posAt(0), 1004)
+	race2:sample("c", F.posAt(10), 1005.25)
+	race2:sample("c", F.posAt(130), 1005.5) -- anomalie de vitesse comptée
+	race2:reposition("c", F.posAt(10), 1005.6, "speed")
+	H.eq(race2:runner("c").implausible, 1, "même incident : compté une seule fois")
 end)
 
 H.test("clôture dès que tous ont abandonné, même pendant le compte à rebours", function()
@@ -459,6 +471,35 @@ H.test("borne de temps minimale cohérente avec la vitesse maximale", function()
 	local race = F.newRace("classic")
 	-- 900 studs, trois rayons de 12 : (900 - 36)/(125 × 1,25) ≈ 5,5 s
 	H.ok(race.minTime > 4.5 and race.minTime < 7, "minTime = " .. race.minTime)
+end)
+
+H.test("gel réseau : le coureur honnête repart sans disqualification ; le sauteur-immobile est limité par le compteur", function()
+	-- honnête : position figée 0,8 s à 100 studs/s puis rattrapage, 1 seule infraction, puis arrivée
+	local race, goAt = F.started("classic", { "a", "b" })
+	race:update(goAt)
+	race:sample("a", F.posAt(0), goAt - 1)
+	local _, t = F.drive(race, "a", 0, 200, 100, goAt, 0.2)
+	for i = 1, 3 do
+		race:sample("a", F.posAt(200), t + 0.2 * i)
+	end
+	F.drive(race, "a", 280, 950, 100, t + 0.8, 0.2)
+	H.eq(race:runner("a").status, "finished", tostring(race:runner("a").reason))
+	H.ok(race:runner("a").implausible <= 1, "une seule infraction par épisode : " .. race:runner("a").implausible)
+	-- tricheur : saute de 120 studs puis reste immobile (récupération), en boucle : jamais de crédit de segment, DQ au 3e saut
+	race:sample("b", F.posAt(0), goAt - 1)
+	local tt = goAt
+	local d = 0
+	for _ = 1, 4 do
+		tt += 0.2
+		d += 120
+		race:sample("b", F.posAt(d), tt) -- saut
+		tt += 0.2
+		race:sample("b", F.posAt(d), tt) -- immobile : plausible entre échantillons -> récupération
+		tt += 0.2
+		race:sample("b", F.posAt(d), tt)
+	end
+	H.eq(race:runner("b").status, "dq")
+	H.eq(race:runner("b").cp, 0, "aucun point de contrôle crédité par les sauts")
 end)
 
 H.finish("race")
