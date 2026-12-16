@@ -3000,15 +3000,8 @@ do
 			end
 			check("client : corde animee affichee (" .. ropeParts .. " segments)", ropeParts >= 10)
 			-- refonte B : l'atterrissage (Mounted) retire les effets de vol ; la capture (Captured) vient apres le cercle
-			UpdateRemote.OnClientEvent:Fire(
-				"Mounted",
-				{ Animal = "Zebra", DisplayName = "Zebre", TameTime = 3, Coins = 100, Pos = wild:GetPivot().Position }
-			)
-			-- retours v95 (R7) : le cercle de capture se dessine a l'atterrissage, sans condition d'espece (le client ne
-			-- connait pas la collection : nouvelle ou deja possedee, meme message Mounted, meme cercle)
-			for _ = 1, 3 do
-				advance(1 / 60)
-			end
+			-- retours v103 (remplace R7 v95 pour l'affichage) : le cercle de capture n'est DESSINE que pour une nouveaute
+			-- (Mounted.New, calcule par le serveur) ; un animal deja possede se monte sans cercle (minuterie serveur inchangee)
 			local function ringVisible()
 				local ringFolder = workspace:FindFirstChild("TameRing")
 				local seen = 0
@@ -3019,7 +3012,33 @@ do
 				end
 				return seen
 			end
-			check("client R7 : cercle de capture dessine a l'atterrissage (28 segments)", ringVisible() == 28)
+			UpdateRemote.OnClientEvent:Fire("Mounted", {
+				Animal = "Zebra",
+				DisplayName = "Zebre",
+				TameTime = 3,
+				New = true,
+				NewSpecies = true,
+				Coins = 100,
+				Pos = wild:GetPivot().Position,
+			})
+			for _ = 1, 3 do
+				advance(1 / 60)
+			end
+			check("client v103 : espece NOUVELLE : cercle de capture dessine (28 segments)", ringVisible() == 28)
+			UpdateRemote.OnClientEvent:Fire("TameCancel", { Animal = "Zebra", Reason = "released" })
+			UpdateRemote.OnClientEvent:Fire("Mounted", {
+				Animal = "Zebra",
+				DisplayName = "Zebre",
+				TameTime = 3,
+				New = false,
+				NewSpecies = false,
+				Coins = 100,
+				Pos = wild:GetPivot().Position,
+			})
+			for _ = 1, 3 do
+				advance(1 / 60)
+			end
+			check("client v103 : espece DEJA possedee : aucun cercle dessine", ringVisible() == 0)
 			UpdateRemote.OnClientEvent:Fire("Captured", {
 				Animal = "Zebra",
 				DisplayName = "Zebre",
@@ -3037,6 +3056,7 @@ do
 				"client S11 : capture d'un animal deja possede : aucune annonce « CAPTURÉ ! »",
 				workspace:FindFirstChild("CaptureAnnounce") == nil
 			)
+			check("client v103 : capture d'un animal deja possede : aucun eclat du cercle", ringVisible() == 0)
 			UpdateRemote.OnClientEvent:Fire("Captured", {
 				Animal = "Zebra",
 				DisplayName = "Zebre",
@@ -4002,7 +4022,10 @@ do
 				click("GRATUIT") and lastZoo().action == "calendarClaim" and lastZoo().day == 1
 			)
 			-- calendrier de retour : l'offre Robux du jour 6 est masquee (« BIENTÔT » au lieu de « PAYANT R$ »)
-			check("zoo ui : 30 jours listes", find("JOUR 10") ~= nil and find("BIENTÔT") ~= nil and find("PAYANT R$") == nil)
+			check(
+				"zoo ui : 30 jours listes",
+				find("JOUR 10") ~= nil and find("BIENTÔT") ~= nil and find("PAYANT R$") == nil
+			)
 			-- retour serveur
 			UpdateRemote.OnClientEvent:Fire(
 				"ZooResult",
@@ -4038,7 +4061,10 @@ do
 				UpdateRemote.OnClientEvent:Fire("Progress", { Coins = 100000, Calendar = { Ready = 2, Streak = 1 } })
 				advance(0.05)
 				local badge = calBtn and calBtn:FindFirstChild("Badge")
-				check("calendrier ui : pastille rouge quand un jour est a reclamer", badge ~= nil and badge.Visible == true)
+				check(
+					"calendrier ui : pastille rouge quand un jour est a reclamer",
+					badge ~= nil and badge.Visible == true
+				)
 				calBtn.Activated:Fire()
 				advance(0.1)
 				local cpanel = gui:FindFirstChild("CalendarPanel")

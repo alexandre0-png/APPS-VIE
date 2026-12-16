@@ -239,7 +239,9 @@ do
 	-- q = part des graines ou il passe 5 000 m ; survivre a 300 000 m = 60 troncons de 5 000 m => q^60 (independance des
 	-- troncons supposee). Exige : bot parfait toujours >= 5 000 m ; bot humain mort avant 5 000 m sur au moins 1/3 des
 	-- graines (CRITERE AFFAIBLI a la fusion : avant, 6/6), et q^60 < 1e-3.
-	local SEEDS = 12
+	-- retours v103 (saut x1,4, tests/retours3course.luau) : 12 -> 200 graines (critere RENFORCE, memes seuils ; mesure a
+	-- la base c95d5c9 : bot humain mort sur 92/200 graines, bot parfait >= 5 000 m sur les 200)
+	local SEEDS = 200
 	local perfectMin, humanDeaths, humanSum = math.huge, 0, 0
 	for seed = 1, SEEDS do
 		perfectMin = math.min(perfectMin, simulate(seed * 101, false, 5000))

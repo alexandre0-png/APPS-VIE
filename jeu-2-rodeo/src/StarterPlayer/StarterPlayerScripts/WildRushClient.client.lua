@@ -1741,7 +1741,11 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		landing("mount", typeof(data.Pos) == "Vector3" and data.Pos - Vector3.new(0, 2, 0) or nil)
 		setCoins(data.Coins)
 		anger.Set(0)
-		tameRing:Start(data)
+		-- retours v103 : cercle dessine seulement pour une nouveaute (le serveur envoie New ; repli : collection connue)
+		local okOwned, owned = pcall(function()
+			return require(Scripts:WaitForChild("NewBadge")).owned()
+		end)
+		tameRing:Start(data, okOwned and owned or nil)
 	elseif action == "TameCancel" then
 		tameRing:Cancel()
 	elseif action == "AngerWarn" then

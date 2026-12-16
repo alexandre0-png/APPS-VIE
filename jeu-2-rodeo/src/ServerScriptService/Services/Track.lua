@@ -549,10 +549,11 @@ local function shadowOf(model)
 	return shadow
 end
 
-function Track:Animate(t, px, pz, dt, playerSpeed)
+function Track:Animate(t, px, pz, dt, playerSpeed, distance)
 	local step = self.LastT and math.min(t - self.LastT, 0.1) or 0
 	self.LastT = t
 	local speed = playerSpeed or 0
+	local boost = WildMotion.earlyBoost(distance) -- retours v103 : sauvages plus vifs au depart (x1,4 -> x1 a 500 m)
 	local moving = {}
 	for _, slot in ipairs(self.Slots) do
 		local seg = slot.Seg
@@ -581,7 +582,7 @@ function Track:Animate(t, px, pz, dt, playerSpeed)
 	for i, a in ipairs(moving) do
 		states[i] = a.BState
 	end
-	local caps = WildMotion.caps(states, speed)
+	local caps = WildMotion.caps(states, speed, boost)
 	for _, a in ipairs(moving) do
 		local st = a.BState
 		local near = {}
@@ -595,7 +596,7 @@ function Track:Animate(t, px, pz, dt, playerSpeed)
 				end
 			end
 		end
-		WildMotion.step(st, step, speed, near, caps[st])
+		WildMotion.step(st, step, speed, near, caps[st], boost)
 		a.X, a.Z = st.x, st.z
 		-- orientation douce vers le sens de deplacement (max ~35 deg)
 		local targetYaw = -math.clamp((st.vx or 0) * 0.06, -0.6, 0.6)
