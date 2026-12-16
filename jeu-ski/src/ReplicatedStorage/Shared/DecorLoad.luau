@@ -9,6 +9,11 @@ DecorLoad.BASE_DELAY = 2 -- s ; 2, 4 puis abandon (le repli procédural reste)
 DecorLoad.MAX_DELAY = 8
 DecorLoad.PARALLEL = 4 -- chargements simultanés maximum
 DecorLoad.TIMEOUT = 20 -- s par tentative
+DecorLoad.MAX_PARTS = 200 -- pièces (BasePart) maximum par modèle chargé ; au-delà : repli procédural
+
+function DecorLoad.acceptableParts(count: number): boolean
+	return type(count) == "number" and count == count and count >= 1 and count <= DecorLoad.MAX_PARTS
+end
 
 -- Groupes chargés en premier : ce que le joueur voit dès l'arrivée au village et sur les remontées.
 local PRIORITY = { "Gondola_", "Chair_", "Carpet_", "Dragline_", "Pylon_Lift_A", "Pylon_Lift_B", "Chalet_", "Sign_Trail_" }

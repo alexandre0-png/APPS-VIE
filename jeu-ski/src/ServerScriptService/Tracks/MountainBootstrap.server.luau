@@ -53,13 +53,18 @@ task.defer(function()
 	if not (okL and okAssets) then
 		return
 	end
-	local lifts = Workspace:FindFirstChild("Lifts")
+	-- Un seul parcours du Workspace par seconde au plus (41 modèles ne doivent pas déclencher 41 parcours complets).
+	local pending = false
 	pcall(function()
 		(DecorLoader :: any).start(assets, function()
-			pcall(DecorSwap.swapAll, Workspace)
-			if lifts then
-				pcall(DecorSwap.swapAll, lifts)
+			if pending then
+				return
 			end
+			pending = true
+			task.delay(1, function()
+				pending = false
+				pcall(DecorSwap.swapAll, Workspace) -- couvre aussi Workspace.Lifts
+			end)
 		end)
 	end)
 end)

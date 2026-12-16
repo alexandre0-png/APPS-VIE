@@ -33,8 +33,8 @@ end
 -- Teinte des pièces `Nom__RRGGBB` (Roblox ignore les couleurs du FBX).
 local function tint(model: Instance)
 	for _, p in ipairs(model:GetDescendants()) do
-		if p:IsA("LuaSourceContainer") then
-			p:Destroy() -- un modèle de décor n'exécute jamais de code
+		if p:IsA("LuaSourceContainer") or p:IsA("ProximityPrompt") or p:IsA("ClickDetector") or p:IsA("Sound") then
+			p:Destroy() -- un modèle de décor n'exécute pas de code, n'est pas interactif et n'émet aucun son
 		elseif p:IsA("BasePart") then
 			local r, g, b = DecorLoad.parseColor(p.Name)
 			if r and g and b then
@@ -114,6 +114,17 @@ function DecorLoader.start(assets: { [string]: number }, onBatch: ((number) -> (
 			local ok = pcall(function()
 				local model = loadWithRetry(entry.name, entry.id)
 				if not model then
+					return
+				end
+				local count = 0
+				for _, d in ipairs(model:GetDescendants()) do
+					if d:IsA("BasePart") then
+						count += 1
+					end
+				end
+				if not DecorLoad.acceptableParts(count) then
+					warn(("[DecorLoader] %s : %d pièces (max %d), repli procédural"):format(entry.name, count, DecorLoad.MAX_PARTS))
+					model:Destroy()
 					return
 				end
 				model.Name = entry.name

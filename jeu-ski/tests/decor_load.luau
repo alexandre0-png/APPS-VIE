@@ -69,4 +69,11 @@ H.test("chargeur : pcall, délai, repli, pas de blocage du démarrage", function
 	local start = boot:find("DecorLoader", 1, true)
 	H.ok(ready ~= nil and start ~= nil and ready < start, "TerrainReady avant le chargement")
 end)
+H.test("plafond de pièces", function()
+	H.ok(DecorLoad.acceptableParts(1) and DecorLoad.acceptableParts(200))
+	H.ok(not DecorLoad.acceptableParts(0) and not DecorLoad.acceptableParts(201) and not DecorLoad.acceptableParts(0 / 0))
+	H.ok(loader:find("acceptableParts", 1, true) ~= nil and loader:find("ProximityPrompt", 1, true) ~= nil, "plafond et filtres dans le chargeur")
+	H.ok(boot:find("task.delay(1", 1, true) ~= nil, "swapAll regroupé")
+end)
+
 H.finish("decor_load")
