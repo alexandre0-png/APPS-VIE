@@ -1,4 +1,5 @@
 -- Tests du modèle de HUD de bataille (client, pur) : événements serveur non fiables, projectiles, killfeed, expiration, parité balistique.
+local fs = require("@lune/fs")
 local H = require("./lib/harness")
 local Model = require("../src/ReplicatedStorage/Shared/UI/BattleHudModel")
 local SnowBallistics = require("../src/ReplicatedStorage/Shared/SnowBallistics")
@@ -163,6 +164,24 @@ H.test("bannières : départ, manche, fin ; expirent ; la fin vide les projectil
 	H.eq(#m.order, 0)
 	m:expire(60 + hud.BannerSeconds + 1)
 	H.eq(m.banner, nil)
+end)
+
+H.test("sons : uniquement des CLÉS de Config/Sounds (jamais d'id), toutes présentes dans le catalogue quand il est intégré", function()
+	local keys = {}
+	for name, key in hud.Sounds do
+		H.eq(type(key), "string", name .. " : clé de Config/Sounds attendue (pas d'id)")
+		keys[name] = key
+	end
+	for _, needed in { "throw", "hit", "hurt", "eliminated", "roundStart", "win", "impact", "countdown3", "countdown2", "countdown1", "go", "checkpoint", "finish" } do
+		H.ok(keys[needed], "son " .. needed .. " configuré")
+	end
+	local path = if fs.isDir("src") then "src/ReplicatedStorage/Config/Sounds.luau" else "jeu-ski/src/ReplicatedStorage/Config/Sounds.luau"
+	if fs.isFile(path) then
+		local src = fs.readFile(path)
+		for name, key in keys do
+			H.ok(string.find(src, "\n\t" .. key .. " = {", 1, true), name .. " : clé « " .. key .. " » absente de Config/Sounds")
+		end
+	end
 end)
 
 H.finish("battle_client")
