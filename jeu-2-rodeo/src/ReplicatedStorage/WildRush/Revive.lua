@@ -138,7 +138,7 @@ function Revive.buyAndRevive(
 	if not ok then
 		return false, cost
 	end
-	local revived, err = pcall(reviveFn)
+	local revived = pcall(reviveFn)
 	if not revived then
 		data.Coins = (data.Coins or 0) + cost -- remboursement : delta inverse du debit
 		return false, "error"

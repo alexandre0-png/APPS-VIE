@@ -247,7 +247,6 @@ function Progress.view(player)
 		end
 	end
 	local board = MissionBoard.view(st.Board, t, data.MuleUntil, tierOf(data))
-	local owned, total = Variants.ownedCount(data.Variants, "Buffalo")
 	local nextBossId, nextBossStatus = Progress.nextBoss(data)
 	local upgrades = Hub.upgradeCount(zoo)
 	local okRet, retention = pcall(Retention.view, data, Progress.weekLevels(data), t, rankOf(data))
