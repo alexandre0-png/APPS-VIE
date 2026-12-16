@@ -16,6 +16,11 @@ Limits.Movement = {
 	StrikesBeforeCorrection = 2, -- échantillons suspects consécutifs avant de remettre le joueur à la dernière position valide
 }
 
+-- Zones où la glisse n'a pas lieu d'être (village, arènes de bataille) : parts taguées côté serveur. Dedans, la limite
+-- « à pied » s'applique quelle que soit la discipline déclarée. Attribut de personnage InMatch = true : idem (batailles).
+Limits.NoGlideTag = "NoGlide"
+Limits.InMatchAttribute = "InMatch"
+
 -- Tag CollectionService posé côté serveur sur les sièges de confiance (remontées) : contrôle de mouvement suspendu.
 Limits.TrustedSeatTag = "TrustedSeat"
 

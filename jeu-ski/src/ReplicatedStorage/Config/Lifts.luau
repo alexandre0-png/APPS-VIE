@@ -57,8 +57,9 @@ local Lifts = {
 		nameKey = "lift.teleski_ecureuils.name",
 		type = "drag",
 		sector = "debutant",
-		bottom = { x = 2600, y = 150, z = 3300 },
-		top = { x = 2650, y = 270, z = 2800 },
+		enabled = true, -- dessert les pistes vertes de la Prairie (toutes construites et validées)
+		bottom = { x = 2900, y = 135, z = 3345 },
+		top = { x = 2860, y = 235, z = 2580 },
 		speed = 11,
 		interval = 6,
 		seats = 1,

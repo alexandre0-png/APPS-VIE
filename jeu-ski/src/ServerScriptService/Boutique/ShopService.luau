@@ -1,4 +1,5 @@
 -- ShopService : boutique en pièces (aucun Robux). Achat serveur-autoritatif via ShopCore + Economy.spend + InventoryService.
+local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Items = require(ReplicatedStorage.Config.Items)
@@ -24,6 +25,9 @@ function ShopService.init(deps)
 		catalog = Items,
 		priceOf = function(item)
 			return ItemPricing.priceOf(Prices, item)
+		end,
+		newId = function()
+			return HttpService:GenerateGUID(false)
 		end,
 		cooldown = ShopConfig.PurchaseCooldown,
 		now = os.clock,

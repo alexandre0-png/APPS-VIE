@@ -12,6 +12,11 @@ local Workspace = game:GetService("Workspace")
 local LiftLogic = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LiftLogic")) :: any
 local Lifts = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Lifts")) :: any
 
+-- Pylônes et câbles se posent par raycast sur le terrain : attendre la fin de MountainBootstrap.
+while not Workspace:GetAttribute("TerrainReady") do
+	task.wait(0.5)
+end
+
 local BOARD_DISTANCE = 16 -- studs max entre le joueur et la gare basse pour monter
 local DESYNC_TOLERANCE = 22 -- écart attendu/réel toléré en trajet (studs)
 local DESYNC_STRIKES = 4 -- contrôles consécutifs (0,5 s) avant éjection
@@ -37,7 +42,15 @@ end
 local RideEvent = remote("LiftRide") -- serveur → client : { liftId, boardT, arrivalT, seat, carrier }
 local EndEvent = remote("LiftEnd") -- serveur → client : liftId, reason ("arrived" | "desync" | "left" | "closed")
 
-type LiftRuntime = { lift: any, P: any, state: any, folder: Folder, exit: Vector3, bottomExit: Vector3, strikes: { [number]: number } }
+type LiftRuntime = {
+	lift: any,
+	P: any,
+	state: any,
+	folder: Folder,
+	exit: Vector3,
+	bottomExit: Vector3,
+	strikes: { [number]: number },
+}
 local runtimes: { [string]: LiftRuntime } = {}
 local ridingLift: { [number]: string } = {}
 local lastRequest: { [number]: number } = {}
@@ -129,7 +142,15 @@ local function build(lift: any): LiftRuntime
 	local bx = b - dir * 8
 	local bottomExit = Vector3.new(bx.X, groundY(bx.X, b.Y, bx.Z) + 3, bx.Z)
 	folder:SetAttribute("Ready", true)
-	return { lift = lift, P = P, state = LiftLogic.new(P, t0), folder = folder, exit = exit, bottomExit = bottomExit, strikes = {} }
+	return {
+		lift = lift,
+		P = P,
+		state = LiftLogic.new(P, t0),
+		folder = folder,
+		exit = exit,
+		bottomExit = bottomExit,
+		strikes = {},
+	}
 end
 
 local function rootOf(player: Player): BasePart?
@@ -141,8 +162,34 @@ local function rootOf(player: Player): BasePart?
 	return char:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
+-- Intégration Technique (2026-12-14, demande Glisse) : état de remontée publié côté SERVEUR sur le personnage
+-- (attribut OnLift, nom = GlisseConfig.tracks.liftAttr) ; le retour au départ de la Glisse le refuse pendant l'attente
+-- et le trajet. Téléportation de sortie déclarée à AntiExploit (closeWindow) pour éviter un recalage.
+local LIFT_ATTR = "OnLift"
+local AntiExploit = nil
+do
+	local mod = game:GetService("ServerScriptService"):FindFirstChild("AntiExploit")
+	if mod then
+		local ok, res = pcall(require, mod)
+		AntiExploit = if ok then res else nil
+	end
+end
+
+local function setOnLift(userId: number, value: boolean)
+	local player = Players:GetPlayerByUserId(userId)
+	local char = player and player.Character
+	if char then
+		char:SetAttribute(LIFT_ATTR, if value then true else nil)
+	end
+end
+
+local function clearRide(userId: number)
+	ridingLift[userId] = nil
+	setOnLift(userId, false)
+end
+
 local function endRide(player: Player, rt: LiftRuntime, reason: string, place: Vector3?)
-	ridingLift[player.UserId] = nil
+	clearRide(player.UserId)
 	rt.strikes[player.UserId] = nil
 	if player.Parent == nil then
 		return
@@ -151,6 +198,9 @@ local function endRide(player: Player, rt: LiftRuntime, reason: string, place: V
 	if root and place then
 		root.CFrame = CFrame.new(place)
 		root.AssemblyLinearVelocity = Vector3.zero
+		if AntiExploit and AntiExploit.closeWindow then
+			AntiExploit.closeWindow(player, root.CFrame)
+		end
 	end
 	EndEvent:FireClient(player, rt.lift.id, reason)
 end
@@ -182,6 +232,7 @@ local function tryBoard(player: Player, liftId: string)
 		return
 	end
 	ridingLift[player.UserId] = liftId
+	setOnLift(player.UserId, true)
 	RideEvent:FireClient(player, { liftId = liftId, boardT = rider.boardT, arrivalT = rider.arrivalT, seat = rider.seat, carrier = rider.carrier })
 end
 
@@ -213,7 +264,7 @@ local function release(userId: number)
 			LiftLogic.release(rt.state, userId)
 			rt.strikes[userId] = nil
 		end
-		ridingLift[userId] = nil
+		clearRide(userId)
 	end
 	lastRequest[userId] = nil
 end
@@ -241,7 +292,7 @@ task.spawn(function()
 				if player then
 					endRide(player, rt, "arrived", rt.exit)
 				else
-					ridingLift[rider.userId] = nil
+					clearRide(rider.userId)
 				end
 			end
 			for userId, rider in pairs(rt.state.riders) do
@@ -249,7 +300,7 @@ task.spawn(function()
 				local root = player and rootOf(player)
 				if not player or not root then
 					LiftLogic.release(rt.state, userId)
-					ridingLift[userId] = nil
+					clearRide(userId)
 				elseif t < rider.boardT then
 					local b = rt.lift.bottom
 					if (root.Position - Vector3.new(b.x, b.y, b.z)).Magnitude > WAIT_ABANDON then

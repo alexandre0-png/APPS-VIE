@@ -14,18 +14,45 @@ Mis à jour par l'agent central ; section « Intégration » tenue par la sessio
 Plus tard (P2, pas encore créées) : PNJ/IA, Audio, Météo/jour-nuit, Social/clubs. Modélisation 3D Blender : cette session de gestion (brief dans `ARCHITECTURE.md`).
 
 ## Intégration (branche `claude/ski-integration`) — état au 2026-12-14
-Fusionné : socle Technique, Montagne (87fa9bf), Économie (2447a4c), Compétitions (a4a33bd), Boutique (68415bc). Non fusionné : Glisse (attente correction de 3 défauts de sécurité), Interface.
+Fusionné (dernières versions) : socle Technique, Montagne 0ceb9b5a, Économie 9df0c73d, Compétitions a4a33bd, Boutique be827b0, Interface a59b0389, Glisse 7ff8d05. En attente de fusion : Glisse 3c1c647 (zones deepSnow).
 Contrôle : `scripts/check-game.sh jeu-ski` vert (stylua, selene std hors-ligne, rojo build, toutes les suites Lune). Rien n'est testé dans Roblox Studio (décision : pas de test Studio avant la version finale). Rien n'est publié ; aucun produit créé, tout `onSale = false`.
 
 | Système | Session | Statut |
 |---|---|---|
 | PlayerData, Economy, Remotes/RemoteRouter, AntiExploit, Analytics, PlayerSettings | Technique | En revue (code écrit + intégré + tests Lune) ; À tester (Studio) |
 | Pistes, terrain, remontées, village, signalétique | Montagne | Intégré, tests Lune ; À tester (Studio) |
-| Valeurs économiques, Progression, Missions | Économie | Intégré, tests Lune ; liaison Missions → Economy.grant à écrire |
-| Courses, batailles, événements, records, matchmaking | Compétitions | Intégré, tests Lune ; À tester (Studio) |
+| Valeurs économiques, Progression, Missions | Économie | Intégré (services branchés dans Main), tests Lune ; À tester (Studio) |
+| Courses, batailles, événements, records, matchmaking | Compétitions | Logique intégrée + tests Lune ; **colle Roblox non écrite : aucune course ni bataille ne verse de récompense en jeu** (À développer) |
 | Boutique, inventaire, reçus idempotents, Season Pass | Boutique | Intégré, tests Lune ; produits non créés |
-| Glisse (physique, caméra, contrôles) | Glisse | En attente (sécurité) |
-| HUD, menu, carte, tutoriel, réglages | Interface | En attente de fusion |
+| Glisse (physique, caméra, contrôles) | Glisse | Intégré, tests Lune (2 tours QA/sécurité) ; À tester (Studio) |
+| HUD, menu, carte, tutoriel, réglages | Interface | Intégré, tests Lune ; À tester (Studio) |
+
+### Défauts connus (revue QA + sécurité de l'intégration, 2026-12-14, tour 1) — aucun critique
+Suivis par `H.known` dans `tests/qa_integration.luau` (affichés à chaque exécution, ne bloquent pas la suite).
+| Sév. | Session | Défaut |
+|---|---|---|
+| élevée (fonctionnelle) | Compétitions | Aucun service n'appelle `Progression.reportPlan` / `RaceRewards.plan` / `BattleRewards.plan` ; Competitions et SnowBattle non démarrés dans Main |
+| ~~moyenne~~ corrigé 5828a3d + aaf… | Glisse (+ Montagne, Compétitions) | Retour au départ refusé si siège, `InMatch`, zone `NoGlide`, hors piste ou `OnLift` (attribut serveur posé par LiftService, intégration Technique). Reste à poser : tag `NoGlide` (Montagne : village ; Compétitions : arènes) et `InMatch` (Compétitions) |
+| ~~moyenne~~ corrigé 94ec398 | Boutique | `GamePassCore.multiplier` : `appliesTo` désormais obligatoire (sinon 1) |
+| ~~moyenne~~ corrigé d520f45d | Économie | État anti-farm écrit avant `Economy.grant` (premières fois perdues si échec, répétition comptée sur doublon) |
+| ~~moyenne~~ corrigé d520f45d | Économie | Premières fois non exemptées du plafond dur (contrairement aux commentaires) |
+| ~~moyenne~~ corrigé d520f45d | Économie | Contre-la-montre / slalom solo : `placeFactor` 1 contourne `SoloQualityCap` (Adapter.luau:33) |
+| ~~faible~~ corrigé d520f45d | Économie | Maîtrise calculée sur l'XP multipliée par le passe ; jalon marqué même si le versement échoue ; entrée `recent` sans `t` fait lever Payout ; réputation `pb` jamais versée |
+| ~~faible~~ corrigé 94ec398 | Boutique | txId de remboursement : GUID unique entre serveurs |
+| ~~faible~~ corrigé 5828a3d | Glisse | Mode dégradé : closeWindow à l'arrivée |
+
+### Tour 2 (2026-12-14, sur d5ca03c2) — aucun critique
+| Sév. | Session | Défaut |
+|---|---|---|
+| élevée (latente : pas encore d'appelant) | Économie | `Progression.reportActivity` : état anti-farm non réservé de façon atomique (Multipliers peut céder la main) → deux rapports simultanés : exploration / first_time payés deux fois |
+| moyenne | Économie | `seenC` plein (400, ids de match) : firstOnContent reversé indéfiniment, hors plafond |
+| moyenne | Économie | Succès partiel des grants (`race` / `first_time`) : premières fois ou gains d'activité perdus (suivi H.known) |
+| faible | Économie | txId `:ft` tronqué à 58 car. ; jalons en attente non repris à la connexion ; `pb` accepté pour toutes les activités |
+| ~~faible~~ corrigé 73e06cd | Glisse | Échec de chargement des pistes visible au démarrage |
+
+### Tour 3 (dernier, 2026-12-14, acf65a73 + Économie c987a0ef) — aucun critique ni élevé
+Corrigés depuis le tour 2 : verrou par joueur sur `reportActivity`, prime `first_time` en attente et reprise (chargement, rapport), versement principal d'abord, `pb` limité à la descente, `seenC` sans ids de match, txId `:ft` ≤ 64, EconomyCore annule l'écriture `economy` si le solde échoue (Technique).
+Restes faibles d'Économie corrigés (c8d8e4eb) : txId de repli déterministe `ft:<activité>:<contenu>:<UserId>`, purge des ids de match dans `seenC`. Reste fonctionnel (Compétitions) : aucun appel à `reportPlan`.
 
 ## Systèmes et statuts (cadrage initial)
 Jalon Phase 1 : Jalon Phase 1 = prototype de glisse jouable (une piste, ski, snowboard, caméra, commandes PC/mobile/manette, chrono, chute) pour valider les sensations avant de construire la montagne.

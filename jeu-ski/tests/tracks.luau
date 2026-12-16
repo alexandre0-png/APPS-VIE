@@ -3,6 +3,8 @@
 local process = require("@lune/process")
 local TrackKit = require("../src/ReplicatedStorage/Shared/TrackKit")
 local PisteTest = require("../src/ReplicatedStorage/Config/Tracks/PisteTest")
+local Registry = require("../tools/lib/track_registry")
+local Rewards = require("../src/ReplicatedStorage/Config/Rewards")
 
 local passed, failed = 0, 0
 local function check(name: string, cond: boolean)
@@ -41,6 +43,28 @@ local tf = PisteTest.trace[PisteTest.finish.pointIndex]
 check("ligne d'arrivée = point de contrôle 14", math.abs(pf.x - tf.x) < 0.5 and math.abs(pf.z - tf.z) < 0.5)
 check("longueur mesurée ≈ déclarée (2 %)", math.abs(prep.length - PisteTest.length) <= PisteTest.length * 0.02)
 check("dénivelé mesuré ≈ déclaré (2 %)", math.abs(prep.drop - PisteTest.drop) <= PisteTest.drop * 0.02)
+
+-- 1b. Toutes les pistes du registre : valides, clé de récompense existante, section race dérivée cohérente.
+local ids: { [string]: boolean } = {}
+for _, t in ipairs(Registry.all()) do
+	local e = TrackKit.validate(t)
+	for _, m in ipairs(e) do
+		print("  erreur : " .. m)
+	end
+	check(t.id .. " valide", #e == 0)
+	check(t.id .. " : id unique", not ids[t.id])
+	ids[t.id] = true
+	check(t.id .. " : récompense = activité de Config/Rewards", Rewards.Activities[t.reward.key] ~= nil)
+	local pp = TrackKit.prepare(t, 2)
+	local race = TrackKit.race(pp)
+	check(t.id .. " : race.start valide", type(race.start.X) == "number" and type(race.start.Y) == "number" and type(race.start.Z) == "number")
+	check(t.id .. " : race.checkpoints = checkpoints", #race.checkpoints == #t.checkpoints and race.checkpoints[1].radius == t.checkpoints[1].halfWidth)
+	check(t.id .. " : race.finish.pos sur l'arrivée", math.abs(race.finish.pos.X - t.trace[t.finish.pointIndex].x) < 0.5 and math.abs(race.finish.pos.Z - t.trace[t.finish.pointIndex].z) < 0.5)
+	check(t.id .. " : race.parTime fast<slow", race.parTime.fast < race.parTime.slow and race.laps == 1)
+	if t.difficulty == "green" then
+		check(t.id .. " : secteur débutant", t.sector == "debutant")
+	end
+end
 
 -- 2. Points de contrôle : sur l'axe, dans les limites, ordre croissant.
 local prev = 0
@@ -166,6 +190,12 @@ check("rejette récompense absente", #mutate(function(t)
 end) > 0)
 check("rejette axe montant", #mutate(function(t)
 	t.trace[6].y = t.trace[5].y + 20
+end) > 0)
+check("rejette pente trop forte pour une verte", #mutate(function(t)
+	t.difficulty = "green"
+end) > 0)
+check("rejette portes de slalom invalides", #mutate(function(t)
+	t.gates = { { id = "g1", s = 5000, halfWidth = 5 } }
 end) > 0)
 check("rejette départ après arrivée", #mutate(function(t)
 	t.start.pointIndex = 14

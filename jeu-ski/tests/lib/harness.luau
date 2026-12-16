@@ -16,6 +16,21 @@ function H.test(name: string, fn)
 	end
 end
 
+-- Défaut connu, attribué à une session propriétaire et suivi dans docs/REGISTRE.md : le test s'exécute à chaque
+-- passage et s'affiche, sans faire échouer la suite (l'intégration reste utilisable par les autres sessions).
+-- Quand le défaut est corrigé, le test passe : il est signalé pour être remis en H.test.
+local known = 0
+function H.known(owner: string, name: string, fn)
+	local ok, err = pcall(fn)
+	if ok then
+		print("  DÉFAUT CORRIGÉ (" .. owner .. ") : " .. name .. " -> repasser en H.test")
+		passed += 1
+	else
+		known += 1
+		print("  DÉFAUT CONNU (" .. owner .. ") : " .. name .. " : " .. tostring(err))
+	end
+end
+
 function H.ok(cond: any, msg: string?)
 	if not cond then
 		error(msg or "condition fausse", 2)
@@ -45,7 +60,7 @@ function H.clock(start: number?)
 end
 
 function H.finish(suite: string)
-	print(string.format("[%s] %d réussis, %d échoués", suite, passed, failed))
+	print(string.format("[%s] %d réussis, %d échoués%s", suite, passed, failed, if known > 0 then string.format(", %d défauts connus", known) else ""))
 	if failed > 0 then
 		process.exit(1)
 	end

@@ -305,6 +305,36 @@ function TrackKit.heightAt(prep: Prepared, x: number, z: number): (number, strin
 end
 
 local DIFFICULTIES = { green = true, blue = true, red = true, black = true, freeride = true }
+-- Pente maximale (dénivelé/distance sur 12 studs) tolérée sur la descente chronométrée, par difficulté.
+TrackKit.MAX_SLOPE = { green = 0.16, blue = 0.24, red = 0.32, black = 0.5, freeride = 0.6 }
+
+-- Section `race` attendue par Compétitions (Config/Tracks.List[i].race), dérivée de la géométrie (une seule source de vérité).
+-- Vecteurs {X,Y,Z} ; `gates` = portes de slalom {a={X,Z}, b={X,Z}, y} issues de track.gates ({id, s, halfWidth}) si présentes.
+function TrackKit.race(prep: Prepared): any
+	local t = prep.track
+	local function pos(s: number, lateral: number): { X: number, Y: number, Z: number }
+		local w = TrackKit.worldPoint(prep, s, lateral)
+		return { X = w.x, Y = w.y, Z = w.z }
+	end
+	local race: any = {
+		start = pos(0, 0),
+		checkpoints = {},
+		finish = { pos = pos(prep.length, 0), radius = t.finish.halfWidth },
+		laps = 1,
+		parTime = { fast = t.medals.gold, slow = t.medals.bronze },
+	}
+	for _, cp in ipairs(t.checkpoints) do
+		table.insert(race.checkpoints, { pos = pos(cp.s, 0), radius = cp.halfWidth })
+	end
+	if t.gates and #t.gates > 0 then
+		race.gates = {}
+		for _, g in ipairs(t.gates) do
+			local a, b = pos(g.s, -g.halfWidth), pos(g.s, g.halfWidth)
+			table.insert(race.gates, { a = { X = a.X, Z = a.Z }, b = { X = b.X, Z = b.Z }, y = a.Y })
+		end
+	end
+	return race
+end
 
 -- Valide une définition de piste. Retourne la liste des erreurs (vide = OK).
 function TrackKit.validate(track: any): { string }
@@ -362,6 +392,19 @@ function TrackKit.validate(track: any): { string }
 				break
 			end
 		end
+	end
+	-- pente maximale selon la difficulté
+	local maxSlope = TrackKit.MAX_SLOPE[track.difficulty]
+	local worst = 0
+	for sx = 0, prep.length - 12, 6 do
+		local a, c = TrackKit.pointAt(prep, sx), TrackKit.pointAt(prep, sx + 12)
+		local run = math.sqrt((c.x - a.x) ^ 2 + (c.z - a.z) ^ 2)
+		if run > 0 then
+			worst = math.max(worst, (a.y - c.y) / run)
+		end
+	end
+	if worst > maxSlope then
+		err(("pente max %.2f > %.2f (%s)"):format(worst, maxSlope, track.difficulty))
 	end
 	-- limites
 	local b = track.bounds
@@ -454,6 +497,14 @@ function TrackKit.validate(track: any): { string }
 				err(z.id .. " chevauche une feature")
 			end
 		end
+	end
+	-- portes de slalom (optionnelles)
+	local gprev = -1
+	for i, g in ipairs(track.gates or {}) do
+		if not (g.s > gprev and g.s > 0 and g.s < prep.length and g.halfWidth > 0 and g.halfWidth <= b.pisteHalfWidth) then
+			err("gates[" .. i .. "] invalide (s croissant dans ]0,longueur[, halfWidth <= pisteHalfWidth)")
+		end
+		gprev = g.s
 	end
 	-- objectifs : médailles décroissantes, temps plausibles
 	local o = track.medals

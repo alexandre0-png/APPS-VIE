@@ -283,7 +283,7 @@ function Sim.simulate(profile: Profile, opts: { days: number, hoursPerDay: numbe
 				durationSec = cycle * 60,
 			}, (clock + played) * 60)
 			-- plafonds d'Economy.grant (mêmes formules que EconomyCore : plafond souple par tranche, puis plafond dur)
-			local raw = paid.amounts.coins
+			local raw = paid.baseCoins -- les premières fois sont versées à part (raison first_time), hors plafonds
 			local soft = Economy.DailySoftCaps.coins
 			local full = math.clamp(soft.cap - coinsToday, 0, raw)
 			local coins = full + math.floor((raw - full) * soft.multiplier)
@@ -291,9 +291,8 @@ function Sim.simulate(profile: Profile, opts: { days: number, hoursPerDay: numbe
 			if coins < raw then
 				hitCap = true
 			end
-			local bonus = math.min(paid.firstTime, coins)
-			coins -= bonus
-			coinsToday += coins + bonus
+			local bonus = paid.firstTime
+			coinsToday += coins
 			local tokens = math.min(paid.amounts.tokens, math.max(0, Economy.DailyCaps.tokens - tokensToday))
 			tokensToday += tokens
 			local rep = math.min(paid.reputation, math.max(0, Economy.DailyCaps.reputation - repToday))

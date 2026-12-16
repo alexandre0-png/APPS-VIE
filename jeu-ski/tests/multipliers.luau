@@ -1,79 +1,78 @@
--- Intégration passes x activités : le multiplicateur d'un passe ne s'applique qu'aux activités de son appliesTo,
--- et seulement si l'activité est transmise (Progression -> Multipliers -> Boutique.GamePasses.multiplier).
+-- Intégration passes x activités (Boutique GamePassCore + Progression/Multipliers + câblage Main) :
+-- descente x2 (XP) / x1,5 (pièces) avec Double progression, course x1, réputation et missions jamais multipliées.
+local fs = require("@lune/fs")
 local H = require("./lib/harness")
 local Multipliers = require("../src/ServerScriptService/Progression/Multipliers")
 local GamePassCore = require("../src/ServerScriptService/Boutique/GamePassCore")
 local Products = require("../src/ReplicatedStorage/Config/Products")
 local EconomyConfig = require("../src/ReplicatedStorage/Config/Economy")
 
--- Copie des passes réels avec des ids fictifs (non créés en vrai) : tous possédés par le joueur de test.
-local passes = {}
-for key, pass in Products.GamePasses do
-	local p = table.clone(pass)
-	p.id = 1
-	passes[key] = p
-end
+local ROOT = if fs.isDir("src") then "src" else "jeu-ski/src"
 local clock = H.clock(0)
-local core = GamePassCore.new({
-	passes = passes,
-	ownsAsync = function()
-		return true
-	end,
-	now = clock.now,
-	wait = clock.wait,
-	maxMultiplier = EconomyConfig.MaxMultiplier,
-})
-local function fn(currency, activity)
-	return core:multiplier(1, currency, activity)
-end
 
-local multiplied = {}
-for key, pass in Products.GamePasses do
-	if pass.multiplier then
-		for _, a in pass.appliesTo or {} do
-			multiplied[a] = true
-		end
-	end
-end
-
-H.test("au moins un passe multiplicateur déclaré avec appliesTo", function()
-	H.ok(next(multiplied) ~= nil, "aucun appliesTo")
-end)
-
-H.test("activité couverte : montants multipliés (borné par MaxMultiplier)", function()
-	local activity = next(multiplied)
-	local out = Multipliers.apply({ coins = 100, xp = 60, tokens = 2 }, activity, fn)
-	H.ok(out.coins > 100 or out.xp > 60, "au moins une valeur multipliée")
-	H.ok(out.coins <= 100 * EconomyConfig.MaxMultiplier and out.xp <= 60 * EconomyConfig.MaxMultiplier, "borné")
-	H.eq(out.tokens, 2, "jetons jamais multipliés")
-end)
-
-H.test("activité non couverte (course) : aucun multiplicateur", function()
-	H.ok(not multiplied.race, "la course ne doit pas être dans appliesTo")
-	local out = Multipliers.apply({ coins = 100, xp = 60 }, "race", fn)
-	H.eq(out.coins, 100, "pièces")
-	H.eq(out.xp, 60, "xp")
-end)
-
-H.test("activité absente : multiplicateur 1 (jamais par défaut)", function()
-	local out = Multipliers.apply({ coins = 100, xp = 60 }, nil, fn)
-	H.eq(out.coins, 100, "sans activité")
-	H.eq(core:multiplier(1, "coins", nil), 1, "GamePassCore sans activité")
-end)
-
-H.test("passes non créés (id = 0) : personne ne les possède, multiplicateur 1", function()
-	local real = GamePassCore.new({
-		passes = Products.GamePasses,
+-- Passes réels avec ids fictifs (aucun n'est créé en vrai) : le joueur de test les possède tous.
+local function core(ownAll: boolean, passes)
+	return GamePassCore.new({
+		passes = passes,
 		ownsAsync = function()
-			return true
+			return ownAll
 		end,
 		now = clock.now,
 		wait = clock.wait,
 		maxMultiplier = EconomyConfig.MaxMultiplier,
 	})
-	for a in multiplied do
-		H.eq(real:multiplier(1, "coins", a), 1, a)
-	end
+end
+local owned = {}
+for key, pass in Products.GamePasses do
+	owned[key] = table.clone(pass)
+	owned[key].id = 1
+end
+local gp = core(true, owned)
+
+-- Reproduit l'appel de Progression.reportActivity : multiplicateur par monnaie ET par activité.
+local function pay(amounts, activity, g)
+	return (Multipliers.apply(amounts, activity, function(currency, act)
+		return (g or gp):multiplier(1, currency, act)
+	end))
+end
+
+local base = { coins = 100, xp = 60, tokens = 2, reputation = 5 }
+local dp = Products.GamePasses.double_progress
+
+H.test("descente : XP x2 et pièces x1,5 (Double progression)", function()
+	local out = pay(base, "descent")
+	H.eq(out.xp, math.floor(60 * dp.multiplier.xp), "xp")
+	H.eq(out.coins, math.floor(100 * dp.multiplier.coins), "pièces")
+	H.eq(dp.multiplier.xp, 2, "Double progression = x2 XP")
+end)
+
+H.test("course : x1 (hors appliesTo)", function()
+	local out = pay(base, "race")
+	H.eq(out.coins, 100, "pièces")
+	H.eq(out.xp, 60, "xp")
+	H.eq(out.tokens, 2, "jetons")
+end)
+
+H.test("réputation jamais multipliée, même sur une activité couverte", function()
+	H.eq(pay(base, "descent").reputation, 5, "réputation")
+end)
+
+H.test("sans activité ou passe non possédé : x1", function()
+	H.eq(pay(base, nil).coins, 100, "sans activité")
+	H.eq(pay(base, "descent", core(false, owned)).xp, 60, "non possédé")
+	H.eq(pay(base, "descent", core(true, Products.GamePasses)).xp, 60, "passes réels non créés (id 0)")
+end)
+
+H.test("missions : leur versement ne passe pas par les multiplicateurs", function()
+	local missions = fs.readFile(ROOT .. "/ServerScriptService/Missions/init.luau")
+	H.ok(not string.find(missions, "multiplier"), "Missions ne lit aucun multiplicateur")
+	local progression = fs.readFile(ROOT .. "/ServerScriptService/Progression/init.luau")
+	H.ok(string.find(progression, "Multipliers.apply(paid.amounts, req.activity", 1, true), "Progression transmet l'activité")
+end)
+
+H.test("câblage : Main passe GamePasses.multiplier à Progression", function()
+	local main = fs.readFile(ROOT .. "/ServerScriptService/Main.server.luau")
+	H.ok(string.find(main, "multiplier = Boutique and Boutique.GamePasses and Boutique.GamePasses.multiplier", 1, true), "Main")
 end)
 
 H.finish("multipliers")

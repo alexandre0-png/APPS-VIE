@@ -173,12 +173,13 @@ do
 	end
 	check("débutant gratuit", Prices.priceOf("starter", "vehicle") == 0)
 	check("prestige cosmétique", Prices.Tiers.prestige.cosmeticOnly == true)
-	-- Décision centrale « zéro pay-to-win » (2026-12-14, Prices version Boutique) : aucun palier ne porte de puissance.
 	local noPower = true
 	for _, t in Prices.Tiers do
-		noPower = noPower and t.power == nil
+		if t.power ~= nil or t.speed ~= nil or t.grip ~= nil then
+			noPower = false
+		end
 	end
-	check("aucune puissance par palier", noPower)
+	check("aucune statistique de glisse liée aux paliers (zéro pay-to-win)", noPower)
 	check("le moins cher des standards dans 500-1500", Prices.priceOf("standard", "helmet") == 500)
 end
 

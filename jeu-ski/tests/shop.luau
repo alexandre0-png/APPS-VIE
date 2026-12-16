@@ -368,6 +368,10 @@ local function shop(opts)
 		priceOf = function(item)
 			return ItemPricing.priceOf(Prices, item)
 		end,
+		newId = function()
+			state.guid = (state.guid or 0) + 1
+			return (opts.serverId or "A") .. "-" .. state.guid
+		end,
 		cooldown = ShopConfig.PurchaseCooldown,
 		now = function()
 			return state.clock
@@ -427,6 +431,20 @@ H.test("boutique : refus (inconnu, hors boutique, déjà possédé, fonds, non c
 	H.eq(select(2, core:buy("p", "ski_aurora")), "insufficient_funds", "26000 > solde")
 	local c2 = shop({ unloaded = true })
 	H.eq(select(2, c2:buy("p", "ski_allmountain")), "not_loaded")
+end)
+
+H.test("boutique : txId de remboursement unique entre serveurs (GUID) et entre achats", function()
+	local a, sa = shop({ addFails = true, serverId = "A" })
+	local b, sb = shop({ addFails = true, serverId = "B" })
+	a:buy("p", "ski_allmountain")
+	sa.clock += 5
+	a:buy("p", "ski_allmountain")
+	b:buy("p", "ski_allmountain")
+	local ids = {}
+	for _, id in { sa.refunds[1], sa.refunds[2], sb.refunds[1] } do
+		H.ok(id ~= nil and not ids[id], "txId unique " .. tostring(id))
+		ids[id] = true
+	end
 end)
 
 H.test("boutique : remboursement si l'ajout à l'inventaire échoue ; délai entre achats", function()
@@ -593,7 +611,10 @@ H.test("passes : achat confirmé, multiplicateurs bornés par MaxMultiplier, oub
 	core:forget(1)
 	H.eq(core:multiplier(1, "xp", "descent"), 1)
 	local big = GamePassCore.new({
-		passes = { a = { id = 1, multiplier = { xp = 2 } }, b = { id = 2, multiplier = { xp = 2 } } }, -- sans appliesTo (cas limite du plafond)
+		passes = {
+			a = { id = 1, multiplier = { xp = 2 }, appliesTo = { "descent" } },
+			b = { id = 2, multiplier = { xp = 2 }, appliesTo = { "descent" } },
+		}, -- cas limite du plafond
 		ownsAsync = function()
 			return true
 		end,
@@ -604,6 +625,20 @@ H.test("passes : achat confirmé, multiplicateurs bornés par MaxMultiplier, oub
 		maxMultiplier = 3,
 	})
 	H.eq(big:multiplier(1, "xp", "descent"), 3, "borné à 3")
+	-- passe sans appliesTo : jamais de multiplicateur (pas de valeur par défaut)
+	local open = GamePassCore.new({
+		passes = { a = { id = 1, multiplier = { xp = 2 } } },
+		ownsAsync = function()
+			return true
+		end,
+		now = function()
+			return 0
+		end,
+		wait = function() end,
+		maxMultiplier = 3,
+	})
+	H.eq(open:multiplier(1, "xp", "descent"), 1, "sans appliesTo : 1")
+	H.eq(open:multiplier(1, "xp"), 1)
 end)
 
 H.finish("shop")

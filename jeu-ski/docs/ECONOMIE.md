@@ -25,7 +25,7 @@ Règle testée : aucune activité n'a une moyenne ni un maximum par minute supé
 - **Réputation** : Inconnu 0, Local 300, Reconnu 1 500, Célèbre 5 000, Légende 15 000. Gagnée en compétition et sponsors, ouvre les sponsors, donne des titres. Sans lien avec les pièces.
 
 ## 3. Prix des paliers (fourchette du CDC, poids par emplacement)
-prix = palier.min + (palier.max − palier.min) × poids (casque 0, lunettes 0,1, gants 0,15, chaussures 0,5, veste 0,6, ski/board 1), arrondi à 50. Prestige : `power = 0`, visuel uniquement.
+prix = palier.min + (palier.max − palier.min) × poids (casque 0, lunettes 0,1, gants 0,15, chaussures 0,5, veste 0,6, ski/board 1), arrondi à 50. Aucune statistique de glisse n'est liée au prix ni au palier (arbitrage central : zéro pay-to-win) ; prestige visuel uniquement.
 | Palier | Casque | Ski/board | Kit complet | Débutant : 1er objet / kit | Moyen : 1er / kit | Expert : 1er / kit |
 |---|---|---|---|---|---|---|
 | Standard | 500 | 1 500 | 5 350 | 11 min (médiane 15 graines ; 16 min sur la graine du rapport) / 2,7 h | 8 min / 2,0 h | 7 min / 2,0 h |
@@ -50,10 +50,13 @@ Clés Locale à fournir : `mission.<id>.title`, `rank.*`, `sponsor.*`.
 3. Inflation : droit d'inscription pro (`Economy.ProEntry`, 5 % du gain moyen = 7 pièces, licence pro, course et slalom) et collections saisonnières en pièces (`Prices.Cosmetics`). Pièces uniquement, jamais de Robux, aucun avantage de performance.
    Mesure : les droits pro ne retirent que 4 800 à 10 200 pièces en 90 jours (2 % du revenu) ; l'expert garde encore ~73 h de revenu non dépensé. Les droits seuls ne suffisent pas ; le puits dominant sera la collection saisonnière (24 articles). Décision centrale : 24 articles par saison de 30 jours (800-6000 pièces, cosmétique pur, aucun avantage de performance, droits pro inchangés). Effet mesuré : revenu non dépensé de l'expert 73 h -> 51,5 h, moyen 31 h -> 19 h. À réviser sur données réelles.
 4. Écart expert/débutant ×2,9 par heure d'activité ; borne testée ×3,2.
-5. `Prices.Tiers[].power` (0-4) est transmis à Glisse ; le plafond d'effet (jamais la vitesse maximale) appartient à Glisse.
+5. Arbitrage central : palier « starter », aucun champ de performance dans `Prices.Tiers` (test dédié).
 
 ## 7. Phase B : services branchés sur le socle Technique
 Le socle (`claude/ski-integration`) applique les plafonds journaliers (souple par tranche, dur, jetons, réputation) dans `Economy.grant` ; les services n'y touchent pas. Le simulateur reproduit ces formules (`tools/lib/simcore.luau`) et appelle `Payout` pour l'anti-répétition, donc sans logique dupliquée.
+- Corrections QA d'intégration (aaf5b10c) : état anti-farm enregistré seulement si le versement réussit ; premières fois versées à part (raison `first_time`, hors plafonds journaliers, plafond par versement dérivé de `Rewards`) ; bonus de place plafonné par la qualité du plan en solo ; maîtrise alimentée par l'XP de base (jamais l'XP multipliée) et jalons conservés en attente jusqu'au versement ; sauvegarde altérée assainie (`normalize`) ; réputation `pb` des descentes versée ; exploration déjà visitée : aucun versement.
+- Revue sécurité tour 2 : `reportActivity` sous verrou par joueur, passes résolus avant la lecture de l'état anti-farm, état enregistré seulement après le versement principal ; primes de première fois en échec mises en attente (`pendingFirst`) et reprises au chargement et à chaque rapport ; ids de match jamais mémorisés ; `txId` de la prime tronqué à 61 caractères ; `duplicate` jugé sur le seul versement principal.
+- Complément QA tour 2 : le versement principal passe d'abord ; s'il échoue ou si le `txId` est rejoué, la prime de première fois n'est pas tentée et aucun état n'est enregistré ; si la prime échoue après un principal réussi, elle est mise en attente et reprise. Résultat `pb` limité à la descente (ailleurs = `finish`).
 - `Payout` (pur) : anti-répétition par contenu, premières fois, exploration unique, durée minimale, jetons et réputation selon le résultat.
 - `Progression` : `reportActivity`, `completeTutorial`, `payProEntry`, `summary`, `hasLicense` (niveau dérivé de `wallet.xp`, réputation = `wallet.reputation`).
 - `Missions` : `report`, `view`, `claim`, remotes `ClaimMission` et `RequestMissions` ; versement par `Economy.grant("mission:<id>")` idempotent.
