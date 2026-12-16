@@ -580,4 +580,34 @@ H.test("durée minimale : la vraie Economy.minRunSecondsFor (config intégrée) 
 	H.eq(RewardBridge.raceContext({ status = "finished", rawTime = need - 0.5 }, ctx), nil)
 end)
 
+H.test("vidage asynchrone : un résumé livré APRÈS le vidage (task.spawn) est écarté grâce à startedAtServer", function()
+	local w = world({ summaries = { ["1"] = summary(6000), ["2"] = summary(5000), ["3"] = summary(4000) } })
+	local queue = {}
+	w.api.endSession = function(player)
+		-- Glisse livre le résumé plus tard (sans que la flag de vidage soit encore levée)
+		table.insert(queue, player.key)
+	end
+	w.c = Controller.new(w.deps)
+	for _, k in { "1", "2", "3" } do
+		w.c:join(k)
+		w.t += 2
+	end
+	w.run(w.t + cfg.LobbySeconds + 1)
+	local core
+	for _, c in w.c.contests do
+		core = c.core
+	end
+	H.ok(#queue >= 3, "vidage demandé")
+	-- livraison tardive des résumés du vidage : session démarrée avant la manche
+	for _, k in queue do
+		w.handlers[k]({ score = 9999, factor = 1, durationSec = 90, suspicious = 0, startedAtServer = w.t - 60 })
+	end
+	for _, k in { "1", "2", "3" } do
+		H.eq(core.players[k].runs[1], nil, "résumé du vidage écarté : " .. k)
+	end
+	-- résumé réel de la manche : accepté
+	w.handlers["1"]({ score = 1234, factor = 0.2, durationSec = 90, suspicious = 0, startedAtServer = w.t })
+	H.eq(core.players["1"].runs[1].score, 1234)
+end)
+
 H.finish("freestyle")
