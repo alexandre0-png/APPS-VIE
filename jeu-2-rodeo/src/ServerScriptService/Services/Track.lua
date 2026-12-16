@@ -22,6 +22,7 @@ local AnimalRig = require(script.Parent:WaitForChild("AnimalRig"))
 local ModelCache = require(script.Parent:WaitForChild("ModelCache"))
 local AssetGauge = require(WildRush:WaitForChild("AssetGauge"))
 local SeatPose = require(WildRush:WaitForChild("SeatPose"))
+local ObstacleLook = require(WildRush:WaitForChild("ObstacleLook"))
 
 local L = GameConfig.SegmentLength
 
@@ -215,15 +216,47 @@ local function hideSlot(slot)
 	end
 end
 
+local function material(name)
+	local ok, value = pcall(function()
+		return Enum.Material[name]
+	end)
+	return ok and value or Enum.Material.SmoothPlastic
+end
+
+-- Aides de lisibilite (retours3, ObstacleLook) : liseré clair sur l'arete superieure avant (Tier1, DANS la boite de
+-- collision) et ombre de pied sombre a plat (Tier2). Aucune collision, aucune requete (CanQuery = false des la creation).
+local function styleAids(o, origin, look, cylinder, tier1, tier2)
+	local aids = ObstacleLook.aids(o, cylinder)
+	local function place(part, spec, color)
+		part.Size = Vector3.new(spec.Size[1], spec.Size[2], spec.Size[3])
+		part.CFrame = CFrame.new(origin + Vector3.new(spec.Pos[1], spec.Pos[2], spec.Pos[3]))
+		part.Color = rgb(color)
+		part.Transparency = 0
+	end
+	place(tier1, aids.Rim, look.Rim)
+	tier1.Material = Enum.Material.SmoothPlastic
+	place(tier2, aids.Foot, look.Foot)
+	tier2.Material = Enum.Material.SmoothPlastic
+	tier2.Transparency = ObstacleLook.FootAlpha
+	tier2.CastShadow = false
+end
+
 local function styleObstacle(part, o, origin)
 	local kind = GameConfig.Obstacles[o.Zone][o.Kind]
+	-- palette dediee par ile (corps sombre de teinte opposee au sol), matiere Slate des pierres ; repli = GameConfig
+	local look = ObstacleLook.get(o.Zone, o.Kind, kind)
 	local mesh = part:FindFirstChild("Shape")
-	mesh.MeshType = MESHES[kind.Mesh] or Enum.MeshType.Brick
-	part.Color = rgb(kind.Color)
+	mesh.MeshType = MESHES[look.Mesh] or Enum.MeshType.Brick
+	part.Color = rgb(look.Body)
+	part.Material = material(look.Material)
+	-- AmbientFauna : un oiseau ne se perche que sur un sommet (gradins, couronne), jamais sur l'ombre de pied
+	part:SetAttribute("Perch", not look.Aids)
 	local base = CFrame.new(origin + Vector3.new(o.X, o.H / 2, o.Z))
 	local tier1, tier2 = part:FindFirstChild("Tier1"), part:FindFirstChild("Tier2")
 	if tier1 and tier2 then
 		tier1.Transparency, tier2.Transparency = 1, 1
+		tier1.Material, tier2.Material = part.Material, part.Material
+		tier2.CastShadow = true
 	end
 	if kind.Voxel and tier1 and tier2 then
 		-- termitiere voxel : base (45 % de la hauteur) puis deux etages plus etroits et decales ; la collision reste
@@ -236,18 +269,14 @@ local function styleObstacle(part, o, origin)
 		tier1.CFrame = CFrame.new(origin.X + o.X + o.W * 0.1, floorY + h1 + h2 / 2, origin.Z + o.Z + o.D * 0.05)
 		tier2.Size = Vector3.new(o.W * 0.32, h3, o.D * 0.5)
 		tier2.CFrame = CFrame.new(origin.X + o.X + o.W * 0.2, floorY + h1 + h2 + h3 / 2, origin.Z + o.Z + o.D * 0.1)
-		local shade = Color3.fromRGB(
-			math.floor(kind.Color[1] * 0.92),
-			math.floor(kind.Color[2] * 0.92),
-			math.floor(kind.Color[3] * 0.92)
-		)
+		local shade = part.Color:Lerp(Color3.new(0, 0, 0), 0.08)
 		tier1.Color, tier2.Color = shade, part.Color
 		tier1.Transparency, tier2.Transparency = 0, 0
 	elseif kind.Tree and tier1 and tier2 then
 		-- acacia (refonte B, R8) : couronne plate verte (piece principale, largeur = emprise W de collision) + tronc etroit ;
 		-- la collision reste celle des donnees (W x D x H)
 		local trunkH = o.H * 0.62
-		local canopy = kind.Canopy or { 96, 140, 60 }
+		local canopy = look.Accent or { 96, 140, 60 }
 		local green = Color3.fromRGB(canopy[1], canopy[2], canopy[3])
 		part.Color = green
 		part.Size = Vector3.new(o.W, o.H * 0.24, o.D)
@@ -256,14 +285,20 @@ local function styleObstacle(part, o, origin)
 		tier1.CFrame = CFrame.new(origin + Vector3.new(o.X, trunkH / 2, o.Z))
 		tier2.Size = Vector3.new(o.W * 0.7, o.H * 0.14, o.D * 0.7)
 		tier2.CFrame = CFrame.new(origin + Vector3.new(o.X + o.W * 0.1, trunkH + o.H * 0.31, o.Z - o.D * 0.1))
-		tier1.Color, tier2.Color = rgb(kind.Color), green:Lerp(Color3.new(1, 1, 1), 0.08)
+		tier1.Color, tier2.Color = rgb(look.Body), green:Lerp(Color3.new(1, 1, 1), 0.08)
 		tier1.Transparency, tier2.Transparency = 0, 0
-	elseif kind.Mesh == "CylinderX" then
+	elseif look.Mesh == "CylinderX" then
 		part.Size = Vector3.new(o.H, o.W, o.H)
 		part.CFrame = base * CFrame.Angles(0, 0, math.pi / 2)
+		if look.Aids and tier1 and tier2 then
+			styleAids(o, origin, look, true, tier1, tier2)
+		end
 	else
 		part.Size = Vector3.new(o.W, o.H, o.D)
 		part.CFrame = base
+		if look.Aids and tier1 and tier2 then
+			styleAids(o, origin, look, false, tier1, tier2)
+		end
 	end
 end
 
