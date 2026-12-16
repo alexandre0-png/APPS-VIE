@@ -313,11 +313,11 @@ k("mission.weekly.races_15.title", "Terminer 15 courses", "Finish 15 races", "Te
 k("mission.weekly.podiums_5.title", "Faire 5 podiums", "Reach 5 podiums", "Logra 5 podios", "5 Podiumsplätze", "Alcança 5 pódios", "Ottieni 5 podi")
 k("mission.weekly.battles_5.title", "Faire 5 batailles", "Play 5 snow battles", "Juega 5 batallas", "5 Schlachten spielen", "Joga 5 batalhas", "Gioca 5 battaglie")
 k("mission.weekly.distance_20km.title", "Parcourir 20 km", "Ride 20 km", "Recorre 20 km", "20 km zurücklegen", "Percorre 20 km", "Percorri 20 km")
-k("mission.weekly.explore_5.title", "Découvrir 5 lieux", "Discover 5 places", "Descubre 5 lugares", "5 Orte entdecken", "Descobre 5 locais", "Scopri 5 luoghi")
+k("mission.weekly.lifts_25.title", "Prendre 25 remontées", "Ride 25 lifts", "Toma 25 remontes", "25 Lifte nehmen", "Apanha 25 telecadeiras", "Prendi 25 impianti")
 k("mission.weekly.freestyle_5.title", "5 sessions freestyle", "5 freestyle sessions", "5 sesiones freestyle", "5 Freestyle-Runs", "5 sessões freestyle", "5 sessioni freestyle")
 k("mission.career.first_win.title", "Première victoire", "First win", "Primera victoria", "Erster Sieg", "Primeira vitória", "Prima vittoria")
 k("mission.career.black_clear.title", "Dompter une piste noire", "Clear a black run", "Domina una pista negra", "Schwarze Piste meistern", "Domina uma pista preta", "Domina una pista nera")
-k("mission.career.explorer_20.title", "Explorateur : 20 lieux", "Explorer: 20 places", "Explorador: 20 lugares", "Entdecker: 20 Orte", "Explorador: 20 locais", "Esploratore: 20 luoghi")
+k("mission.career.explorer_9.title", "Explorateur : 9 lieux", "Explorer: 9 places", "Explorador: 9 lugares", "Entdecker: 9 Orte", "Explorador: 9 locais", "Esploratore: 9 luoghi")
 k("mission.career.tricks_500.title", "500 figures réussies", "Land 500 tricks", "500 trucos realizados", "500 Tricks gelandet", "500 manobras feitas", "500 figure eseguite")
 k(
 	"mission.career.rank_amateur.title",

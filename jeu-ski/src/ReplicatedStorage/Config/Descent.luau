@@ -6,4 +6,13 @@ local Descent = {}
 
 Descent.SampleInterval = 0.5 -- secondes entre deux échantillons de position serveur (exploration)
 
+-- Exploration : validation d'une découverte (position serveur uniquement).
+Descent.ConfirmSamples = 2 -- échantillons consécutifs dans le rayon après une entrée plausible
+Descent.SpeedTolerance = 1.5 -- facteur sur la vitesse de glisse maximale (GlisseConfig.world.maxSpeed) avant « téléportation »
+Descent.RetrySeconds = 30 -- délai avant de retenter le rapport d'un point dont le versement a échoué
+
+-- Records de descente : la référence d'un 1er passage est plafonnée au temps de référence lent de la piste, et une
+-- amélioration doit dépasser ce seuil (secondes) pour compter comme record (évite les records en série).
+Descent.MinImprovementSeconds = 0.5
+
 return Descent

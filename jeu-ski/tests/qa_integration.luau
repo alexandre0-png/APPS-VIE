@@ -1302,6 +1302,29 @@ H.test("saison : points d'activité gagnés par reportActivity (clé de l'activi
 	H.ok(store2.p.wallet.coins > 0, "pièces versées malgré l'erreur de saison")
 end)
 
+H.test("tutoriel : « en cours » posé avant le versement, repris au chargement si le plantage a eu lieu entre les deux", function()
+	local P, player, data, _, store, sig = loadProgressionCo()
+	data.progression.tutorialStartedAt = os.time() - EconomyConfig.Onboarding.minSeconds - 1
+	data.progression.tutorialPending = true -- plantage après la marque, avant le versement
+	sig.loaded[1](player)
+	H.eq(store.p.wallet.coins, EconomyConfig.Onboarding.tutorialCoins, "versé à la reprise")
+	H.ok(data.progression.tutorialRewarded and not data.progression.tutorialPending, "marqué versé")
+	sig.loaded[1](player)
+	H.eq(store.p.wallet.coins, EconomyConfig.Onboarding.tutorialCoins, "une seule fois")
+end)
+
+H.test("record de descente : référence plafonnée, amélioration minimale, isRecord sans écriture", function()
+	local P, player, data = loadProgressionCo()
+	H.eq(P.isRecord(player, "d", 30), false, "aucune référence")
+	P.recordBest(player, "d", 300, 90) -- 1re descente volontairement lente : référence plafonnée à 90 s
+	H.eq(data.progression.bests.d, 90)
+	H.eq(P.isRecord(player, "d", 89.8, 0.5), false, "amélioration trop faible")
+	H.eq(P.isRecord(player, "d", 80, 0.5), true)
+	H.eq(data.progression.bests.d, 90, "isRecord n'écrit pas")
+	H.eq(P.recordBest(player, "d", 80, 90, 0.5), true)
+	H.eq(data.progression.bests.d, 80)
+end)
+
 H.test("descente libre : record personnel (1er passage = référence), réputation pb versée", function()
 	local P, player, data = loadProgressionCo()
 	H.eq(P.recordBest(player, "descent:t1", 40), false, "1er passage : référence, pas un record")

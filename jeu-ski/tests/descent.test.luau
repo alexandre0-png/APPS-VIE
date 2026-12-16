@@ -72,29 +72,105 @@ do
 		{ id = "belvedere", pos = v(100, 50, 100), radius = 30, value = 0.5 },
 		{ id = "lac", pos = v(500, 10, 500), value = 0.2 },
 	}
+	local function tracker()
+		return ExplorationCore.new({ geo = Geometry, maxSpeed = 100, speedTolerance = 1.5, confirmSamples = 2, defaultRadius = 24 })
+	end
+	-- marche d'approche : (x, z) d'arrivée par pas de 0,5 s
+	local function walk(t, key, from, to, steps, visited, t0)
+		local found
+		for i = 0, steps do
+			local f = i / steps
+			local hit = t:sample(key, v(from[1] + (to[1] - from[1]) * f, 50, from[2] + (to[2] - from[2]) * f), t0 + i * 0.5, pois, visited)
+			found = found or hit
+		end
+		return found
+	end
 	local visited: { [string]: boolean } = {}
-	check("hors rayon : rien", ExplorationCore.find(Geometry, pois, 24, v(200, 50, 100), visited) == nil)
-	local hit = ExplorationCore.find(Geometry, pois, 24, v(110, 50, 110), visited)
-	check("dans le rayon : point trouvé", hit ~= nil and hit.id == "belvedere")
+	local t1 = tracker()
+	local hit = walk(t1, "a", { 0, 100 }, { 100, 100 }, 10, visited, 100)
+	check("entrée plausible puis 2 échantillons dans le rayon : découverte", hit ~= nil and hit.id == "belvedere")
+	-- rester sur place ne redécouvre rien une fois marqué
 	visited.belvedere = true
-	check("point déjà visité : ignoré", ExplorationCore.find(Geometry, pois, 24, v(110, 50, 110), visited) == nil)
-	check("rayon par défaut", ExplorationCore.find(Geometry, pois, 24, v(510, 10, 510), visited) ~= nil)
-	check("position invalide ignorée", ExplorationCore.find(Geometry, pois, 24, v(0 / 0, 0, 0), visited) == nil)
+	check("point déjà visité : ignoré", walk(tracker(), "a2", { 0, 100 }, { 100, 100 }, 10, visited, 100) == nil)
+	-- un seul échantillon dans le rayon : pas de découverte
+	local t2 = tracker()
+	t2:sample("b", v(0, 50, 100), 100, pois, {})
+	check("un seul échantillon dans le rayon : rien", t2:sample("b", v(80, 50, 100), 100.5, pois, {}) == nil)
+	-- téléportation directement dans le rayon puis immobilité : rien
+	local t3 = tracker()
+	local tele
+	t3:sample("c", v(2000, 50, 2000), 100, pois, {})
+	for i = 1, 6 do
+		tele = tele or t3:sample("c", v(100, 50, 100), 100 + i * 0.5, pois, {})
+	end
+	check("téléportation dans le rayon puis immobilité : aucune découverte", tele == nil)
+	-- téléportation de point en point : rien
+	local t4 = tracker()
+	local multi = {}
+	local seq = { v(100, 50, 100), v(500, 10, 500), v(100, 50, 100), v(500, 10, 500) }
+	local clock = 100
+	for i = 1, #seq do
+		for _ = 1, 4 do
+			local h = t4:sample("d", seq[i], clock, pois, {})
+			clock += 0.5
+			if h then
+				table.insert(multi, h.id)
+			end
+		end
+	end
+	check("téléportation de point en point : aucune découverte", #multi == 0, table.concat(multi, ","))
+	-- apparition dans le rayon (respawn) : pas de récompense sans entrée
+	local t5 = tracker()
+	local spawn
+	for i = 0, 6 do
+		spawn = spawn or t5:sample("e", v(110, 50, 110), 100 + i * 0.5, pois, {})
+	end
+	check("apparition dans le rayon sans entrée : rien", spawn == nil)
+	-- sortie puis nouvelle entrée plausible : découverte
+	local out
+	local t6 = tracker()
+	for i = 0, 6 do
+		out = out or t6:sample("f", v(110, 50, 110), 100 + i * 0.5, pois, {})
+	end
+	out = out or walk(t6, "f", { 110, 110 }, { 300, 300 }, 20, {}, 110)
+	out = out or walk(t6, "f", { 300, 300 }, { 110, 110 }, 20, {}, 125)
+	check("sortie puis ré-entrée plausible : découverte", out ~= nil and out.id == "belvedere")
+	check("position invalide ignorée", tracker():sample("g", v(0 / 0, 0, 0), 1, pois, {}) == nil)
+	local tf = tracker()
+	tf:forget("g")
+	check("forget", true)
 	-- données de la config réelle : points uniques, valeurs bornées, récompense d'exploration définie
 	local seen: { [string]: boolean } = {}
+	local total = 0
 	for _, poi in Exploration.List do
 		check("POI " .. poi.id .. " unique", not seen[poi.id])
 		seen[poi.id] = true
 		check("POI " .. poi.id .. " valeur [0,1]", poi.value >= 0 and poi.value <= 1)
 		check("POI " .. poi.id .. " clé de nom", type(poi.nameKey) == "string")
+		total += Rewards.payout("exploration", poi.value, 0)
 	end
 	check("rayon par défaut positif", Exploration.DefaultRadius > 0)
 	check("exploration : récompense unique par point", Rewards.Activities.exploration.oneTimePerContent == true)
+	check("exploration : total de la liste raisonnable (< prix d'un kit standard)", total < 5350, tostring(total))
+	for _, m in Missions.Career do
+		for _, step in m.steps do
+			if step.event == "poi_discovered" then
+				check("mission " .. m.id .. " atteignable (cible <= nombre de POI)", step.target <= #Exploration.List, step.target .. " > " .. #Exploration.List)
+			end
+		end
+	end
+	for _, m in Missions.Weekly do
+		for _, step in m.steps do
+			check("hebdomadaire " .. m.id .. " ne dépend pas de POI uniques", step.event ~= "poi_discovered")
+		end
+	end
 end
 
 -- Config -----------------------------------------------------------------------------------------------------------
 do
 	check("échantillonnage <= 1 s", DescentConfig.SampleInterval > 0 and DescentConfig.SampleInterval <= 1)
+	check("confirmation >= 2 échantillons", DescentConfig.ConfirmSamples >= 2)
+	check("délai de nouvel essai >= 10 s", DescentConfig.RetrySeconds >= 10)
 end
 
 print(string.format("%d tests réussis, %d échecs", passed, failed))

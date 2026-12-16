@@ -19,6 +19,7 @@ local Descent = {}
 
 local deps: any = {}
 local geo
+local explorer
 local visitedCache: { [Player]: { [string]: boolean } } = {}
 local acc = 0
 
@@ -39,17 +40,21 @@ local function onDescent(player: Player, summary, req)
 	if not track then
 		return
 	end
-	local improved = false
-	if summary.valid == true then
-		improved = deps.progression.recordBest(player, "descent:" .. summary.trackId, summary.durationSec)
-	end
+	-- Record : lu avant, enregistré SEULEMENT après un versement réussi (aucun record pour une descente non payée) ;
+	-- la référence d'un 1er passage est plafonnée au temps de référence lent de la piste.
+	local key = "descent:" .. summary.trackId
+	local improved = summary.valid == true and deps.progression.isRecord(player, key, summary.durationSec, DescentConfig.MinImprovementSeconds)
 	local job = DescentRewards.prepare(summary, req, track, improved)
 	if not job then
 		return
 	end
 	local res = deps.progression.reportActivity(player, job.req)
-	if res.ok and not res.duplicate and deps.missions then
-		deps.missions.report(player, job.event, job.payload)
+	if res.ok and not res.duplicate then
+		local slow = track.race and track.race.parTime and track.race.parTime.slow
+		deps.progression.recordBest(player, key, summary.durationSec, slow, DescentConfig.MinImprovementSeconds)
+		if deps.missions then
+			deps.missions.report(player, job.event, job.payload)
+		end
 	end
 end
 
@@ -74,17 +79,21 @@ local function onDiscover(player: Player, poi)
 			deps.missions.report(player, "poi_discovered", { poiId = poi.id })
 		end
 	else
-		visited[poi.id] = nil -- réessai à la prochaine visite
+		-- Échec du versement : nouvel essai après RetrySeconds seulement (pas de rapport toutes les 0,5 s).
+		task.delay(DescentConfig.RetrySeconds, function()
+			visited[poi.id] = nil
+		end)
 	end
 end
 
 local function step()
+	local now = workspace:GetServerTimeNow()
 	for _, player in Players:GetPlayers() do
 		local root = rootOf(player)
 		local visited = visitedCache[player]
 		if root and visited and deps.playerData.isLoaded(player) then
 			local pos = { X = root.Position.X, Y = root.Position.Y, Z = root.Position.Z }
-			local poi = ExplorationCore.find(geo, Exploration.List, Exploration.DefaultRadius, pos, visited)
+			local poi = explorer:sample(player.UserId, pos, now, Exploration.List, visited)
 			if poi then
 				task.spawn(onDiscover, player, poi)
 			end
@@ -96,11 +105,27 @@ function Descent.init(init)
 	deps = init
 	assert(deps.playerData and deps.progression, "Descent : playerData et progression requis")
 	geo = require(ServerScriptService.Competitions.Geometry)
+	-- Vitesse maximale de glisse : GlisseConfig.world.maxSpeed (comme AntiExploit), repli Limits.Movement.GlideFallbackSpeed.
+	local maxSpeed = deps.glideMax
+	if maxSpeed == nil then
+		local ok, glisse = pcall(function()
+			return require(ReplicatedStorage.Modules.Glisse.GlisseConfig)
+		end)
+		maxSpeed = ok and glisse.world and glisse.world.maxSpeed or require(Config.Limits).Movement.GlideFallbackSpeed
+	end
+	explorer = ExplorationCore.new({
+		geo = geo,
+		maxSpeed = maxSpeed,
+		speedTolerance = DescentConfig.SpeedTolerance,
+		confirmSamples = DescentConfig.ConfirmSamples,
+		defaultRadius = Exploration.DefaultRadius,
+	})
 	deps.playerData.Loaded:connect(function(player)
 		visitedCache[player] = deps.progression.visitedSet(player)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		visitedCache[player] = nil
+		explorer:forget(player.UserId)
 	end)
 	-- Descente mesurée par la Glisse : ce service est le seul chemin de versement vers Progression.
 	local apiNode = ServerScriptService:FindFirstChild("Glisse") and ServerScriptService.Glisse:FindFirstChild("DescentApi")
