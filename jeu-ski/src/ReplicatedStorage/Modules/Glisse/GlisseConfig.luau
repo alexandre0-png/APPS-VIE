@@ -302,6 +302,8 @@ GlisseConfig.crash = {
 -- Assistance débutant (facultative, désactivée par défaut, réglable par le joueur) -----------------
 GlisseConfig.assist = {
 	enabledByDefault = false,
+	-- réglage du menu (attribut joueur Ski_Assist) -> niveau 0..1 ; chaque aide est interpolée (1 = valeurs ci-dessous)
+	levels = { off = 0, light = 0.5, strong = 1 },
 	speedCap = 70,
 	stabilityRecoverMult = 2.0,
 	crashThresholdMult = 1.5, -- impacts tolérés ×1,5
@@ -325,6 +327,8 @@ GlisseConfig.input = {
 
 -- Caméra ----------------------------------------------------------------------------------------------
 GlisseConfig.camera = {
+	sensitivityMin = 0.25, -- réglage « Sensibilité caméra » (attribut Ski_CameraSensitivity, mêmes bornes que Config/UI)
+	sensitivityMax = 2,
 	baseDistance = 12,
 	distancePerSpeed = 0.05,
 	maxDistance = 19,
@@ -520,6 +524,61 @@ GlisseConfig.net = {
 	restartPollInterval = 0.1, -- s : contrôle serveur de l'arrivée pendant la fenêtre
 	restartArmTimeout = 10, -- s : demande réservée mais jamais armée (chargement bloqué) -> abandonnée
 	restartAckTimeout = 3, -- s : sans réponse (refus : délai, à pied), le client peut redemander
+	externalMoveMin = 10, -- studs : écart minimal entre la CFrame écrite et la CFrame lue pour un déplacement serveur
+	voidMargin = 60, -- studs au-dessus de FallenPartsDestroyHeight : chute dans le vide (retour au départ de secours)
+	voidServerMargin = 140, -- idem côté serveur : marge élargie (la position répliquée a du retard sur une chute rapide)
+	zoneCheckInterval = 0.25, -- s : contrôle client des zones sans glisse / remontée / match
+}
+
+-- Tutoriel (UIController.notifyAction) : gestes reconnus pendant la glisse --------------------------------------------
+GlisseConfig.tutorial = {
+	turnInput = 0.5, -- |virage| minimal
+	turnMinSpeed = 4, -- studs/s
+	turnHold = 0.4, -- s maintenus
+	brakeInput = 0.5,
+	brakeMinSpeed = 2,
+	brakeHold = 0.3,
+	renotify = 1.0, -- s entre deux notifications d'un même geste
+}
+
+-- Messages du HUD de glisse (file avec priorité et fondu, GlisseMessages) ---------------------------------------------
+GlisseConfig.hudMessages = {
+	priorities = { finish = 5, newBest = 5, denied = 4, crash = 4, freestyle = 3, start = 3, trick = 2, switch = 1, info = 1 },
+	durations = { finish = 3, newBest = 3.5, denied = 2.5, crash = 2, freestyle = 3.5, start = 1.6, trick = 1.8, switch = 1.4 },
+	defaultDuration = 2.2,
+	fadeIn = 0.15,
+	fadeOut = 0.45,
+	maxQueue = 3,
+}
+
+-- Audio de glisse (GlisseAudio, SoundGroup « Effects » réglé par le volume des effets du menu) -------------------------
+-- id vide = son manquant : silence, liste dans docs/SONS_GLISSE.md. Sons « rbxasset:// » : fichiers intégrés au moteur
+-- Roblox (aucun asset tiers), présence à confirmer dans Studio.
+GlisseConfig.audio = {
+	soundGroup = "Effects",
+	windMinSpeed = 8, -- studs/s : en dessous, pas de vent
+	windRefSpeed = 100, -- studs/s : vent à plein volume
+	windAirBoost = 1.2,
+	carveMinSpeed = 6,
+	smoothing = 8, -- 1/s : lissage des volumes en boucle
+	sounds = {
+		wind = { id = "rbxasset://sounds/action_falling.mp3", volume = 0.35, looped = true },
+		carve = { id = "", volume = 0.5, looped = true },
+		skid = { id = "", volume = 0.55, looped = true },
+		takeoff = { id = "rbxasset://sounds/action_jump.mp3", volume = 0.35 },
+		land = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.6 },
+		crash = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.9, pitch = 0.7 },
+		gateStart = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.5 },
+		gateFinish = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.6, pitch = 1.25 },
+	},
+}
+
+-- Effet léger des AUTRES skieurs (projections, local, aucun réseau) ---------------------------------------------------
+GlisseConfig.othersEffects = {
+	rateFactor = 0.35, -- fraction du débit de projections du joueur local
+	maxDistance = 220, -- studs : au-delà, aucun effet
+	updateInterval = 0.1, -- s
+	minSpeed = 6, -- studs/s
 }
 
 return GlisseConfig

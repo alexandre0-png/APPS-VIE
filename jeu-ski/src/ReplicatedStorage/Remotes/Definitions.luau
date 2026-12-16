@@ -67,6 +67,7 @@ local Names = {
 	GlisseSetState = "GlisseSetState", -- (code) 0 glisse, 1 air, 2 chute : pose visible des autres
 	GlisseRestart = "GlisseRestart", -- () demande de retour au départ (refusée si mort, à pied, en attente ou trop rapprochée)
 	GlisseRestartOk = "GlisseRestartOk", -- s2c (startCFrame) départ imposé par le serveur ; le client s'y place
+	GlisseRestartDenied = "GlisseRestartDenied", -- s2c (raison: string, attente: number) refus motivé (message localisé côté client)
 	GlisseTrickGrab = "GlisseTrickGrab", -- (grab, maintien s) annonce d'un grab en l'air ; le serveur décide s'il compte
 	FreestyleResult = "FreestyleResult", -- s2c ({score, tricks, combos, bestCombo, rewarded}) fin de session freestyle
 }
@@ -216,6 +217,7 @@ local Definitions = {
 		args = {},
 	},
 	[Names.GlisseRestartOk] = { kind = "Event", direction = "s2c" },
+	[Names.GlisseRestartDenied] = { kind = "Event", direction = "s2c" },
 	[Names.GlisseTrickGrab] = {
 		kind = "Event",
 		direction = "c2s",

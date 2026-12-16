@@ -109,7 +109,7 @@ do
 	check("E2 : le serveur n'impose plus « ski » au spawn", server:find('SetAttribute%("GlisseDiscipline", "ski"%)') == nil)
 	check("E2 : le serveur utilise spawnDiscipline", server:find("Policy%.spawnDiscipline%(%)") ~= nil)
 	local client = fs.readFile("src/StarterPlayer/StarterPlayerScripts/Glisse/GlisseClient.client.luau")
-	check("E2 : le client confirme « none » au spawn s'il est à pied", client:find('remoteDiscipline:FireServer%("none"%)') ~= nil)
+	check("E2 : le client confirme « none » au spawn s'il est à pied", client:find("if not settings%.riding then%s+fireDiscipline%(%)") ~= nil and client:find('if settings%.riding then settings%.discipline else "none"') ~= nil)
 end
 
 -- Recalage AntiExploit (PositionCorrected) ---------------------------------------------------------------------------
@@ -118,7 +118,7 @@ do
 	check("recalage : remote PositionCorrected déclarée s2c", N.PositionCorrected ~= nil and Defs.Definitions[N.PositionCorrected].direction == "s2c")
 	local client = fs.readFile("src/StarterPlayer/StarterPlayerScripts/Glisse/GlisseClient.client.luau")
 	check("recalage : le client écoute PositionCorrected", client:find("RNames%.PositionCorrected") ~= nil)
-	check("recalage : le client réinitialise son état physique (placeAtRoot)", client:find("placeAtRoot%(cf%)") ~= nil)
+	check("recalage : le client réinitialise son état physique (placeAtRoot)", client:find("placeAtRoot%(cf, false%)") ~= nil)
 end
 
 -- Contre-revue (tour 1) : H1, H2, M1, F2, F4 ------------------------------------------------------------------------
@@ -197,6 +197,23 @@ do
 	check("contexte : course ou concours en cours refusé", why({ inCompetition = true }) == "in_competition")
 	check("contexte : zone NoGlide refusée", why({ noGlide = true }) == "no_glide_zone")
 	check("contexte : hors piste (village) refusé", why({ onTrack = false }) == "off_track")
+	-- chute dans le vide : secours hors piste et sans délai, mais jamais depuis une remontée / un match / une compétition
+	check("vide : hors piste accepté", why({ onTrack = false, inVoid = true }) == nil)
+	check("vide : remontée toujours refusée", why({ inVoid = true, onLift = true }) == "on_lift")
+	check("vide : compétition toujours refusée", why({ inVoid = true, inCompetition = true }) == "in_competition")
+	do
+		local stv = Policy.newRestartState()
+		local vinfo = table.clone(base)
+		vinfo.inVoid = true
+		vinfo.onTrack = false
+		local ok1 = Policy.requestRestart(stv, 0, vinfo, net)
+		Policy.cancelRestart(stv)
+		local ok2 = Policy.requestRestart(stv, 0.5, vinfo, net)
+		check("vide : délai entre deux demandes ignoré", ok1 and ok2)
+		Policy.cancelRestart(stv)
+		local normal = table.clone(base)
+		check("hors vide : délai rétabli", not (Policy.requestRestart(stv, 1, normal, net)))
+	end
 	check("contexte : sur piste accepté", why({}) == nil)
 	-- le contexte est revérifié à l'armement (après le chargement de zone)
 	local st = Policy.newRestartState()
@@ -205,12 +222,13 @@ do
 	check("contexte : assis pendant le chargement -> annulé", not ok and w == "seated" and st.pending == nil, w)
 	-- le serveur renseigne toujours tous les champs (booléens)
 	local server = fs.readFile("src/ServerScriptService/Glisse/GlisseServer.server.luau")
-	for _, field in { "seated", "onLift", "inMatch", "inCompetition", "noGlide", "onTrack" } do
+	for _, field in { "seated", "onLift", "inMatch", "inCompetition", "noGlide", "onTrack", "inVoid" } do
 		check("serveur : champ " .. field .. " renseigné", server:find("\n\t\t" .. field .. " = ") ~= nil)
 	end
 	check("serveur : échec de chargement des pistes visible (erreur non fatale)", server:find("task%.spawn%(error, msg, 0%)") ~= nil and server:find("GlisseTracksError") ~= nil)
 	check("serveur : compétition lue dans Competitions.activity():current(UserId)", server:find("mod%.activity") ~= nil and server:find("tostring%(player%.UserId%)") ~= nil)
 	check("serveur : retour au départ = fin de session freestyle interrompue", server:find("FreestyleApi%.endSession%(player, true%)") ~= nil)
+	check("serveur : refus motivé envoyé (GlisseRestartDenied)", server:find("deny%(player, why") ~= nil and server:find("deny%(player, whyArm") ~= nil)
 	check("serveur : SeatPart contrôlé", server:find("humanoid%.SeatPart ~= nil") ~= nil)
 	check("serveur : closeWindow aussi à l'arrivée en mode dégradé", server:find('verdict == "arrived"') ~= nil and server:find("AntiExploit%.closeWindow%(player, root%.CFrame%)") ~= nil)
 	-- zone de piste : sur la neige oui, au-dessus (remontée) non, à côté (village) non

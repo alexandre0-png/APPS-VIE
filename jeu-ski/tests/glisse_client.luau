@@ -1,0 +1,245 @@
+-- Client de glisse, logique pure : réglages (attributs Ski_*), suspension (remontée, zone, match), déplacement serveur,
+-- cycle du retour au départ (refus motivé, délai, vide), tutoriel, file de messages du HUD, mixage audio, assistance
+-- à trois niveaux dans la physique. Aucune API Roblox ici : le câblage est contrôlé par lecture des sources.
+local fs = require("@lune/fs")
+local Terrain = require("./lib/Terrain")
+local Config = require("../src/ReplicatedStorage/Modules/Glisse/GlisseConfig")
+local Physics = require("../src/ReplicatedStorage/Modules/Glisse/GlissePhysics")
+local GlisseInput = require("../src/ReplicatedStorage/Modules/Glisse/GlisseInput")
+local Rules = require("../src/ReplicatedStorage/Modules/Glisse/GlisseClientRules")
+local Messages = require("../src/ReplicatedStorage/Modules/Glisse/GlisseMessages")
+local Mix = require("../src/ReplicatedStorage/Modules/Glisse/GlisseAudioMix")
+local V = Terrain.V
+
+local passed, failed = 0, 0
+local function check(name: string, cond: boolean, detail: any?)
+	if cond then
+		passed += 1
+	else
+		failed += 1
+		print("ECHEC : " .. name .. (if detail ~= nil then " -> " .. tostring(detail) else ""))
+	end
+end
+
+-- 1. Réglages ------------------------------------------------------------------------------------------------------
+do
+	local s = Rules.settingsFrom(Config, {
+		Ski_Discipline = "snowboard",
+		Ski_Assist = "strong",
+		Ski_CameraSensitivity = 5,
+		Ski_ReduceCameraMotion = true,
+		Ski_ReduceEffects = true,
+		Ski_ParticleScale = 0.24,
+	})
+	check("réglages : discipline lue", s.discipline == "snowboard")
+	check("réglages : assistance lue", s.assist == "strong")
+	check("réglages : sensibilité bornée", s.cameraSensitivity == Config.camera.sensitivityMax)
+	check("réglages : caméra réduite", s.reduceCamera == true)
+	check("réglages : particules", math.abs(s.particleScale - 0.24) < 1e-9)
+	local bad = Rules.settingsFrom(Config, { Ski_Discipline = "luge", Ski_Assist = "max", Ski_CameraSensitivity = 0 / 0, Ski_ParticleScale = math.huge })
+	check("réglages invalides : discipline ignorée", bad.discipline == nil)
+	check("réglages invalides : assistance ignorée", bad.assist == nil)
+	check("réglages invalides : sensibilité neutre", bad.cameraSensitivity == 1)
+	check("réglages invalides : particules pleines", bad.particleScale == 1)
+	check("réglages absents : table vide acceptée", Rules.settingsFrom(Config, nil).cameraSensitivity == 1)
+	check("réduction sans échelle : 0,3", Rules.settingsFrom(Config, { Ski_ReduceEffects = true }).particleScale == 0.3)
+end
+
+-- 2. Assistance à trois niveaux (physique) ----------------------------------------------------------------------------
+do
+	check("niveau off = 0", Physics.assistLevel(Config, "off") == 0)
+	check("niveau light = 0,5", Physics.assistLevel(Config, "light") == 0.5)
+	check("niveau strong = 1", Physics.assistLevel(Config, "strong") == 1)
+	check("booléen true = 1 (compatibilité)", Physics.assistLevel(Config, true) == 1)
+	check("inconnu = 0", Physics.assistLevel(Config, "turbo") == 0 and Physics.assistLevel(Config, 0 / 0) == 0)
+	-- plafond de vitesse interpolé : off > light > strong
+	local function capAt(level: any): number
+		local ctx = Physics.newContext(Config, V, "ski", level)
+		local slope = Terrain.slope(Config, 30)
+		local st = Physics.newState(ctx, V.new(0, 0, 0), 0)
+		st.vel = V.new(0, 0, -110)
+		st.speed = 110
+		Physics.step(ctx, st, { steer = 0, tuck = 0, brake = 0, jump = false }, slope, 1 / 60)
+		return st.vel.Magnitude
+	end
+	local off, light, strong = capAt("off"), capAt("light"), capAt("strong")
+	check("plafond : strong au plafond débutant", strong <= Config.assist.speedCap + 1e-3, strong)
+	check("plafond : light entre les deux", light > strong + 1 and light < off - 1, light)
+	local ctx = Physics.newContext(Config, V, "ski", "off")
+	Physics.setAssist(ctx, "strong")
+	check("setAssist : niveau changé en cours de descente", ctx.assistK == 1 and ctx.assist == true)
+	-- virages clavier : rampe intermédiaire en « light »
+	local function rampAfter(assist: any): number
+		local s = GlisseInput.new(Config)
+		s.assist = assist
+		local out = GlisseInput.update(s, { right = true }, 0.1)
+		return out.steer
+	end
+	local r0, r5, r1 = rampAfter(false), rampAfter(0.5), rampAfter(1)
+	check("rampe clavier : light entre off et strong", r5 < r0 and r5 > r1, string.format("%.3f %.3f %.3f", r0, r5, r1))
+end
+
+-- 3. Suspension et déplacement serveur ---------------------------------------------------------------------------------
+do
+	check("remontée : suspension dure", Rules.ridingBlock({ onLift = true, noGlide = true }) == "lift")
+	check("siège : suspension dure", Rules.ridingBlock({ seated = true }) == "seated")
+	check("match : à pied", Rules.ridingBlock({ inMatch = true }) == "match" and Rules.blockIsWalk("match"))
+	check("zone sans glisse : à pied", Rules.ridingBlock({ noGlide = true }) == "zone" and Rules.blockIsWalk("zone"))
+	check("remontée : pas « à pied »", not Rules.blockIsWalk("lift"))
+	check("libre : rien", Rules.ridingBlock({}) == nil)
+	check("déplacement serveur détecté (50 studs)", Rules.externalMove(Config, 50, 30, 1 / 60))
+	check("intégration normale non détectée (2 studs)", not Rules.externalMove(Config, 2, 120, 1 / 60))
+	check("vitesse énorme : seuil élargi", not Rules.externalMove(Config, 40, 1000, 1 / 60))
+	check("écart NaN : ignoré", not Rules.externalMove(Config, 0 / 0, 10, 1 / 60))
+end
+
+-- 4. Retour au départ ---------------------------------------------------------------------------------------------
+do
+	local net = Config.net
+	local f = Rules.newRestart()
+	check("sans socle : replacement local", Rules.requestRestart(f, 0, net, false) == "local")
+	check("première demande : envoi", Rules.requestRestart(f, 0, net, true) == "send")
+	check("demande en cours : attente", Rules.requestRestart(f, 1, net, true) == "busy")
+	check("sans réponse après le délai : renvoi possible", Rules.requestRestart(f, net.restartAckTimeout + 0.1, net, true) == "send")
+	local key, params = Rules.restartDenied(f, 4, "cooldown", 3.2)
+	check("refus délai : message « patiente »", key == "ui.glisse.restart_wait.hint" and params.s == 4, key)
+	local r, wait = Rules.requestRestart(f, 5, net, true)
+	check("pendant le délai annoncé : pas de renvoi, secondes restantes", r == "cooldown" and wait == 3, tostring(r) .. " " .. tostring(wait))
+	check("après le délai : envoi", Rules.requestRestart(f, 7.3, net, true) == "send")
+	check("refus remontée : message dédié", (Rules.deniedMessage("on_lift", 0)) == "ui.glisse.restart_lift.hint")
+	check("refus compétition : message dédié", (Rules.deniedMessage("in_competition", 0)) == "ui.glisse.restart_competition.hint")
+	check("refus inconnu : message générique", (Rules.deniedMessage("???", nil)) == "ui.glisse.restart_denied.hint")
+	local _, p2 = Rules.restartDenied(Rules.newRestart(), 0, "cooldown", math.huge)
+	check("délai infini : borné et message lisible", p2.s == 1)
+	-- vide : une seule demande, puis plus rien (la physique continue, jamais figée)
+	local v = Rules.newRestart()
+	check("vide : première image -> demande", Rules.voidRescue(v, 0))
+	check("vide : images suivantes -> pas de rafale", not Rules.voidRescue(v, 0.1) and not Rules.voidRescue(v, 5))
+	Rules.restartAck(v)
+	check("vide : après accusé, nouvelle chute -> nouvelle demande", Rules.voidRescue(v, 10))
+	Rules.cancelRestart(v)
+	check("annulation (réapparition) : état propre", v.pending == false and v.voidAsked == false)
+end
+
+-- 5. Tutoriel -------------------------------------------------------------------------------------------------------
+do
+	local t = Rules.newTutorial()
+	local st = { grounded = true, crashed = false, speed = 20 }
+	local got = {}
+	for _ = 1, 40 do
+		for _, a in Rules.tutorialUpdate(t, Config, { steer = 0.8, brake = 0 }, st, 1 / 60, {}) do
+			got[a] = (got[a] or 0) + 1
+		end
+	end
+	check("virage maintenu : « turn » notifié une fois", got.turn == 1, got.turn)
+	local t2 = Rules.newTutorial()
+	local b = {}
+	for _ = 1, 30 do
+		for _, a in Rules.tutorialUpdate(t2, Config, { steer = 0, brake = 1 }, st, 1 / 60, {}) do
+			b[a] = true
+		end
+	end
+	check("freinage : « brake »", b.brake == true)
+	local j = Rules.tutorialUpdate(Rules.newTutorial(), Config, { steer = 0, brake = 0 }, st, 1 / 60, { { type = "jump" } })
+	check("saut : « jump »", j[1] == "jump")
+	local none = {}
+	local t3 = Rules.newTutorial()
+	for _ = 1, 60 do
+		for _, a in Rules.tutorialUpdate(t3, Config, { steer = 1, brake = 1 }, { grounded = false, speed = 30 }, 1 / 60, {}) do
+			none[a] = true
+		end
+	end
+	check("en l'air : ni virage ni frein", none.turn == nil and none.brake == nil)
+end
+
+-- 6. File de messages ----------------------------------------------------------------------------------------------
+do
+	local q = Messages.new(Config)
+	Messages.push(q, "trick", 0, nil, nil, "Back 360")
+	local m, a = Messages.update(q, 0.05)
+	check("message affiché avec fondu d'entrée", m ~= nil and m.text == "Back 360" and a > 0 and a < 1)
+	Messages.push(q, "crash", 0.1, "ui.glisse.crash.hint")
+	m = Messages.update(q, 0.2)
+	check("plus prioritaire : remplace", m.kind == "crash")
+	Messages.push(q, "switch", 0.3, "ui.glisse.switch.hint")
+	m = Messages.update(q, 0.4)
+	check("moins prioritaire : attend", m.kind == "crash" and #q.queue == 1)
+	m = Messages.update(q, 0.1 + Config.hudMessages.durations.crash + 0.01)
+	check("puis s'affiche à la fin du précédent", m ~= nil and m.kind == "switch")
+	local q2 = Messages.new(Config)
+	Messages.push(q2, "denied", 0, "ui.glisse.restart_wait.hint", { s = 3 })
+	Messages.push(q2, "denied", 1, "ui.glisse.restart_wait.hint", { s = 3 })
+	check("doublon : prolongé, pas dupliqué", #q2.queue == 0 and (Messages.update(q2, 3)) ~= nil)
+	for i = 1, 10 do
+		Messages.push(q2, "info", 3, "k" .. i)
+	end
+	check("file bornée", #q2.queue <= Config.hudMessages.maxQueue)
+	local _, fade = Messages.update(q2, 1 + Config.hudMessages.durations.denied - Config.hudMessages.fadeIn - 0.1)
+	check("fondu de sortie", fade < 1 and fade > 0, fade)
+	Messages.clear(q2)
+	check("vidée", (Messages.update(q2, 100)) == nil)
+end
+
+-- 7. Mixage audio --------------------------------------------------------------------------------------------------
+do
+	local still = Mix.loops(Config, { speed = 0, grounded = true })
+	check("arrêt : pas de vent", still.wind.volume == 0)
+	local fast = Mix.loops(Config, { speed = 120, grounded = true, carving = true, edge = 0.8 })
+	check("pleine vitesse : vent plein", fast.wind.volume == 1)
+	check("carving : son de carre", fast.carve.volume > 0.5 and fast.skid.volume == 0)
+	local skid = Mix.loops(Config, { speed = 40, grounded = true, skidding = true, skid = 0.6 })
+	check("dérapage : son de dérapage", skid.skid.volume > 0 and skid.carve.volume == 0)
+	local air = Mix.loops(Config, { speed = 60, grounded = false })
+	check("en l'air : pas de neige", air.carve.volume == 0 and air.skid.volume == 0)
+	local crash = Mix.loops(Config, { speed = 60, grounded = true, crashed = true, carving = true, edge = 1 })
+	check("chute : pas de carre", crash.carve.volume == 0)
+	check("NaN : silence", Mix.loops(Config, { speed = 0 / 0 }).wind.volume == 0)
+	check("réception -> land", (Mix.oneShot(Config, { type = "land", impact = 40 })) == "land")
+	check("chute -> crash", (Mix.oneShot(Config, { type = "crash" })) == "crash")
+	check("porte de départ -> gateStart", (Mix.oneShot(Config, { type = "chrono_start" })) == "gateStart")
+	check("événement sans son -> nil", (Mix.oneShot(Config, { type = "collide" })) == nil)
+	check("son manquant (id vide) : indisponible", not Mix.available(Config, "carve"))
+	for name, s in Config.audio.sounds do
+		check("son " .. name .. " : id texte", type(s.id) == "string")
+		check("son " .. name .. " : pas d'id en dur hors config (rbxasset ou vide)", s.id == "" or s.id:find("^rbxasset://") ~= nil or s.id:find("^rbxassetid://%d+$") ~= nil, s.id)
+	end
+	-- chaque son manquant est listé pour l'utilisateur
+	local doc = fs.readFile("docs/SONS_GLISSE.md")
+	for name, s in Config.audio.sounds do
+		if s.id == "" then
+			check("son manquant " .. name .. " listé dans docs/SONS_GLISSE.md", doc:find("`" .. name .. "`") ~= nil)
+		end
+	end
+end
+
+-- 8. Câblage du client (lecture des sources) -------------------------------------------------------------------------
+do
+	local dir = "src/StarterPlayer/StarterPlayerScripts/Glisse/"
+	local client = fs.readFile(dir .. "GlisseClient.client.luau")
+	check("client : attributs Ski_* écoutés", client:find("GetAttributeChangedSignal") ~= nil and client:find("Ski_Assist") ~= nil)
+	check("client : remontée -> suspension", client:find("Rules%.ridingBlock") ~= nil and client:find("liftAttr") ~= nil)
+	check("client : déplacement serveur adopté", client:find("Rules%.externalMove") ~= nil)
+	check("client : refus de retour au départ affiché", client:find("GlisseRestartDenied") ~= nil and client:find("Rules%.restartDenied") ~= nil)
+	check("client : chute dans le vide sans blocage", client:find("Rules%.voidRescue") ~= nil)
+	check("client : chrono annulé à la réapparition, à pied et au replacement", client:find("Chrono%.cancel%(chrono%)") ~= nil and select(2, client:gsub("cancelChrono%(%)", "")) >= 4)
+	check("client : demande de retour au départ annulée à la réapparition", client:find("hud:clearMessages%(%)") ~= nil and select(2, client:gsub("Rules%.cancelRestart%(restartFlow%)", "")) >= 2)
+	check("client : portes par signaux (plus de balayage périodique)", client:find("GetInstanceAddedSignal") ~= nil)
+	check("client : tutoriel notifié", client:find("notifyAction") ~= nil and client:find("Rules%.tutorialUpdate") ~= nil)
+	check("client : HUD Interface alimenté", client:find("setSpeed") ~= nil and client:find("startTimer") ~= nil)
+	check("client : audio branché", client:find("GlisseAudio") ~= nil)
+	local hud = fs.readFile(dir .. "GlisseHud.luau")
+	check("HUD : textes localisés (plus de table TEXTS en dur)", hud:find("local TEXTS = {") == nil)
+	check("HUD : file de messages", hud:find("Messages%.update") ~= nil)
+	local controls = fs.readFile(dir .. "Controls.luau")
+	check("manette : déchausser / rechausser", controls:find("ButtonL3") ~= nil or controls:find("DPadDown") ~= nil)
+	local audio = fs.readFile(dir .. "GlisseAudio.luau")
+	check("audio : SoundGroup configurable", audio:find("SoundGroup") ~= nil and audio:find("Mix%.available") ~= nil)
+	local server = fs.readFile("src/ServerScriptService/Glisse/GlisseServer.server.luau")
+	check("serveur : refus motivé", server:find("Names%.GlisseRestartDenied") ~= nil)
+	check("serveur : secours dans le vide", server:find("inVoid") ~= nil)
+end
+
+print(string.format("glisse_client : %d réussis, %d échecs", passed, failed))
+if failed > 0 then
+	error("tests en échec")
+end

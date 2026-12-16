@@ -469,9 +469,9 @@ do
 	end)
 	check("snowboard (switch, en vol, dérapage 86°) -> ski : état fini", ok4)
 	check("snowboard -> ski : pas de récupération NaN", count(e4, "nan_recovered") == 0)
-	-- assistance activée en pleine vitesse (ctx.assist muté comme le fait le client) : vitesse ramenée au plafond
+	-- assistance activée en pleine vitesse (Physics.setAssist, comme le fait le client) : vitesse ramenée au plafond
 	local c5, s5 = startOn(Terrain.slope(Config, 30), "ski", 100)
-	c5.assist = true
+	Physics.setAssist(c5, "strong")
 	Physics.step(c5, s5, NO, Terrain.slope(Config, 30), 1 / 60)
 	check("assistance activée à 100 studs/s : plafond débutant appliqué", s5.vel.Magnitude <= Config.assist.speedCap + 1e-3, s5.vel.Magnitude)
 	-- discipline inconnue refusée

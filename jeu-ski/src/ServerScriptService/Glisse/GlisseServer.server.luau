@@ -275,7 +275,17 @@ local function restartInfo(player: Player, character: Model?): any
 		inCompetition = inCompetition(player),
 		noGlide = feet ~= nil and inNoGlideZone(feet),
 		onTrack = feet ~= nil and onTrackAt(feet),
+		-- sous le monde (chute dans le vide) : retour au départ de secours, sans délai ni contrôle de piste
+		inVoid = feet ~= nil and feet.Y < (tonumber(Workspace.FallenPartsDestroyHeight) or -500) + Config.net.voidServerMargin,
 	}
+end
+
+-- Refus motivé (message localisé côté client) ; attente = secondes avant la prochaine demande possible.
+local function deny(player: Player, reason: string?, st: any)
+	if RemoteRouter and reason and reason ~= "invalid" then
+		local wait = if reason == "cooldown" then math.max(0, st.nextAllowed - os.clock()) else 0
+		pcall(RemoteRouter.fire, Names.GlisseRestartDenied, player, reason, math.ceil(wait))
+	end
 end
 
 local function onRestart(player: Player)
@@ -285,8 +295,9 @@ local function onRestart(player: Player)
 	local st = restartStateOf(player)
 	local info = restartInfo(player, character)
 	info.hasStart = target ~= nil
-	local ok, _, token = Policy.requestRestart(st, os.clock(), info, Config.net)
+	local ok, why, token = Policy.requestRestart(st, os.clock(), info, Config.net)
 	if not ok or not target or not character or not token then
+		deny(player, why or "no_start", st)
 		return
 	end
 	-- Charger la zone de départ chez le client AVANT de le déplacer (StreamingEnabled) ; peut suspendre.
@@ -296,7 +307,9 @@ local function onRestart(player: Player)
 	-- Revérification après la suspension (mort, réapparition, retour à pied, annulation, délai dépassé)
 	local after = restartInfo(player, player.Character)
 	after.sameCharacter = player.Parent ~= nil and player.Character == character
-	if not Policy.armRestart(st, token, os.clock(), after, Config.net) then
+	local armed, whyArm = Policy.armRestart(st, token, os.clock(), after, Config.net)
+	if not armed then
+		deny(player, whyArm, st)
 		return
 	end
 	local rootNow = character:FindFirstChild("HumanoidRootPart") :: BasePart?

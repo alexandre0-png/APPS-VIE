@@ -75,8 +75,8 @@ function GlissePolicy.contextBlock(info: any): string?
 		return "in_competition"
 	elseif info.noGlide then
 		return "no_glide_zone"
-	elseif info.onTrack == false then
-		return "off_track"
+	elseif info.onTrack == false and not info.inVoid then
+		return "off_track" -- chute dans le vide : secours accepté hors piste
 	end
 	return nil
 end
@@ -103,8 +103,8 @@ function GlissePolicy.requestRestart(st: any, now: number, info: any, net: any):
 	if st.pending ~= nil then
 		return false, "pending", nil -- jamais de prolongation d'une fenêtre ouverte
 	end
-	if now < st.nextAllowed then
-		return false, "cooldown", nil
+	if now < st.nextAllowed and not info.inVoid then
+		return false, "cooldown", nil -- chute dans le vide : jamais bloquée par le délai (aucun gain : départ accessible)
 	end
 	st.token = (st.token or 0) + 1
 	st.pending = { token = st.token, deadline = nil :: number?, reservedAt = now }
