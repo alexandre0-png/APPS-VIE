@@ -425,16 +425,32 @@ local CREDIT_ACTIONS = { collect = true, calendarClaim = true, calendarReward = 
 local CALENDAR_PAY = { calendarClaim = true, calendarReward = true, returnClaim = true }
 
 -- « Calendrier de retour » : resume pour la pastille rouge du bateau (Progress.view). nil si le zoo n'est pas pret.
+-- Retours v103 (U2) : la pastille reflete EXACTEMENT ce que returnClaim accepterait maintenant : 0 si les credits sont
+-- geles (verrou de session, DataService.canCredit faux) ou si l'horloge serveur est en arriere (clock_back).
 function ZooService.calendarBadge(player)
 	local rec = records[player]
-	if not rec or rec.Failed or rec.Loading then
+	if not rec or rec.Failed or rec.Loading or not liveData(player) then
 		return nil
 	end
-	local ok, ready = pcall(ReturnCalendar.readyCount, rec.State, os.time())
+	local now = os.time()
+	local ok, ready = pcall(ReturnCalendar.readyCount, rec.State, now)
 	if not ok then
 		return nil
 	end
-	return { Ready = ready, Streak = ReturnCalendar.liveStreak(rec.State, os.time()) }
+	local paused = not DataService.canCredit(player)
+	local clockBack = now < (ReturnCalendar.ensure(rec.State).lastAt or 0)
+	return {
+		Ready = (paused or clockBack) and 0 or ready,
+		Streak = ReturnCalendar.liveStreak(rec.State, now),
+		Paused = paused or nil,
+	}
+end
+
+-- Refus explicite d'une reclamation du calendrier (jamais de silence cote client).
+local function refuseClaim(player, request, reason)
+	if type(request) == "table" and request.action == "returnClaim" then
+		notify(player, "ZooResult", { Action = "returnClaim", Ok = false, Reason = reason })
+	end
 end
 
 -- Demande du client : { action = "...", ... }. Seuls les identifiants et cases sont lus.
@@ -442,6 +458,7 @@ function ZooService.handle(player, request)
 	local rec = records[player]
 	local data = liveData(player)
 	if not rec then
+		refuseClaim(player, request, "loading") -- zoo pas encore attache (chargement de la sauvegarde)
 		return
 	end
 	if not data then
@@ -453,10 +470,12 @@ function ZooService.handle(player, request)
 			notify(player, "ZooResult", { Action = request.action, Ok = false, Reason = "save_unavailable" })
 			return { ok = false, reason = "save_unavailable" }
 		end
+		refuseClaim(player, request, "loading")
 		return
 	end
 	local t = os.clock()
 	if t - rec.LastRequest < REQUEST_INTERVAL then
+		refuseClaim(player, request, "busy") -- demande trop rapprochee : refusee, mais le client le sait
 		return
 	end
 	rec.LastRequest = t

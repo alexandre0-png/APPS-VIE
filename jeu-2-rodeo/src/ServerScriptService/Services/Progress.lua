@@ -250,7 +250,7 @@ function Progress.view(player)
 	local owned, total = Variants.ownedCount(data.Variants, "Buffalo")
 	local nextBossId, nextBossStatus = Progress.nextBoss(data)
 	local upgrades = Hub.upgradeCount(zoo)
-	local okRet, retention = pcall(Retention.view, data, Progress.exploreLevels(data), t, rankOf(data))
+	local okRet, retention = pcall(Retention.view, data, Progress.weekLevels(data), t, rankOf(data))
 	retention = okRet and retention or {}
 	return {
 		Level = Progress.levelInfo(player),
@@ -298,6 +298,7 @@ function Progress.view(player)
 		Crates = LevelCrates.view(data), -- caisses de niveau a ouvrir (lot 6)
 		Calendar = ZooService.calendarBadge(player), -- calendrier de retour : { Ready, Streak } (pastille du bateau)
 		LevelHistory = LevelRewards.history(data), -- niveaux valides et recompenses (liste persistante)
+		OpenIslands = Progress.openIslands(data), -- iles ouvertes en course (album : especes des autres iles verrouillees)
 		WeekAnimal = retention.WeekAnimal, -- animal de la semaine : { Species, Name, EndsIn, Bonus, Claimed } (Retention)
 		FreeChest = retention.FreeChest, -- coffre gratuit : { Ready, ReadyIn, Amount, ClockBack } (horloge serveur)
 	}
@@ -388,7 +389,7 @@ function Progress.weekWeights(data, weights)
 	if type(data) ~= "table" then
 		return weights
 	end
-	local ok, species = pcall(Retention.weeklySpecies, Progress.exploreLevels(data), clock())
+	local ok, species = pcall(Retention.weeklySpecies, Progress.weekLevels(data), clock())
 	return Retention.applyWeekly(weights, ok and species or nil)
 end
 
@@ -400,7 +401,7 @@ function Progress.weeklyCapture(player, name)
 		return nil
 	end
 	local now = clock()
-	local receipt = Retention.claimWeekly(data, name, Progress.exploreLevels(data), now, rankOf(data))
+	local receipt = Retention.claimWeekly(data, name, Progress.weekLevels(data), now, rankOf(data))
 	if not receipt then
 		return nil
 	end
@@ -1035,6 +1036,26 @@ function Progress.exploreMin(data, island)
 	return ProgressionTables.minExploreDistance(island, Progress.exploreLevelOf(data, island))
 end
 
+-- Niveaux d'exploration des iles OUVERTES en course (Access.isOpen) : base de l'animal de la semaine (retours v103, U4).
+-- exploreLevels marque aussi « terminee » (99) une ile dont le trophee final est possede sans qu'elle soit ouverte
+-- (anciennes sauvegardes) ; ses especes n'apparaissent pas en course (Access.zones) : jamais animal de la semaine.
+function Progress.weekLevels(data)
+	return Retention.openLevels(Progress.exploreLevels(data), function(island)
+		return Access.isOpen(island, data)
+	end)
+end
+
+-- Iles ouvertes en course (ordre de progression) : l'album verrouille les especes des autres iles (U4).
+function Progress.openIslands(data)
+	local out = {}
+	for _, island in ipairs(ORDER) do
+		if Access.isOpen(island, data) then
+			table.insert(out, island)
+		end
+	end
+	return out
+end
+
 local function levelName(level)
 	return level.Name or ("Niveau " .. tostring(level.Id))
 end
@@ -1194,7 +1215,7 @@ function Progress.hubLayout(player)
 	local slots = Progress.activeIsland(data) == ProgressionTables.Order[1] and Levels.penSlots(level.Id)
 		or Levels.allPenSlots()
 	-- v95 (R6) : enclos « ??? » seulement pour les especes debloquables au niveau d'exploration actuel de leur ile
-	local levels = Progress.exploreLevels(data)
+	local levels = Progress.weekLevels(data) -- U4 : iles ouvertes seulement (jamais d'enclos « ??? » inatteignable)
 	entries = Hub.penEntries(data.HubZones, zooOf(player, st).habitats, function(species)
 		local island = IslandProgress.islandOfSpecies(species)
 		return island ~= nil and levels[island] ~= nil and SpawnProgression.discoverable(species, levels[island])

@@ -737,6 +737,14 @@ function FakeServer.new(opts)
 	function world.setDsFailName(v)
 		dsFailName = v
 	end
+	-- mode test Studio : RunService:IsStudio() (nil = methode absente) et acces API refuse (StudioAccessToApisNotAllowed)
+	function world.setStudio(flag, denied)
+		studioFlag = flag
+		dsDenied = denied == true
+	end
+	function world.dsWriteAttempts()
+		return dsWriteAttempts
+	end
 	function world.dsWrites()
 		return dsWrites
 	end
@@ -748,6 +756,19 @@ function FakeServer.new(opts)
 		assert(inst, "module introuvable : " .. path)
 		return fakeRequire(inst)
 	end
+	-- module CLIENT (StarterPlayerScripts) charge sur les memes faux Instances (tests de bout en bout client -> serveur)
+	local clientFolder = nil
+	function world.clientModule(name)
+		if not clientFolder then
+			clientFolder = Inst.new("Folder")
+			clientFolder.Name = "StarterPlayerScripts"
+			mount(clientFolder, ROOT .. "StarterPlayer/StarterPlayerScripts")
+		end
+		local inst = clientFolder:FindFirstChild(name)
+		assert(inst, "module client introuvable : " .. name)
+		return fakeRequire(inst)
+	end
+	world.Inst = Inst
 	-- joueur cree sans etre connecte (le test choisit quand il rejoint)
 	function world.join(userId, name)
 		local p = makePlayer(userId, name)
@@ -765,6 +786,9 @@ function FakeServer.new(opts)
 		return c
 	end
 
+	if opts.studio ~= nil then
+		world.setStudio(opts.studio, opts.apiDenied)
+	end
 	local GameConfigModule = world.module("WildRush/GameConfig")
 	GameConfigModule.TestUnlockAll = false
 	GameConfigModule.Tutorial.Enabled = opts.tutorial == true

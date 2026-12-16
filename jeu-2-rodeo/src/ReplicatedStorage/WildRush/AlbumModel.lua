@@ -73,6 +73,10 @@ function AlbumModel.entries(progress)
 	local seen = set(p.Seen)
 	local owned = set(p.Variants)
 	local zoo = type(p.Zoo) == "table" and p.Zoo or {}
+	-- retours v103 (U4) : iles ouvertes en course (vue Progress.OpenIslands). Une espece NON capturee d'une ile fermee est
+	-- « locked » : silhouette « ? », aucun nom, aucune variante, et la fiche dit quelle ile debloquer. Sans la liste (vue
+	-- ancienne) : comportement d'avant.
+	local open = type(p.OpenIslands) == "table" and set(p.OpenIslands) or nil
 	local out = {}
 	for _, sp in ipairs(AlbumModel.species()) do
 		local list = Variants.List[sp.Id] or {}
@@ -92,11 +96,12 @@ function AlbumModel.entries(progress)
 		end
 		local habitat = type(zoo[sp.Id]) == "table" and zoo[sp.Id] or nil
 		local captured = discovered[sp.Id] == true or have > 0 or habitat ~= nil
-		local state = captured and "captured" or (seen[sp.Id] and "seen" or "unknown")
+		local locked = not captured and open ~= nil and open[sp.Island] ~= true
+		local state = captured and "captured" or (locked and "locked" or (seen[sp.Id] and "seen" or "unknown"))
 		local main = list[1] and list[1].Colors.Main or { 160, 160, 160 }
 		table.insert(out, {
 			Id = sp.Id,
-			Name = state == "unknown" and AlbumModel.UNKNOWN_NAME or sp.Name,
+			Name = (state == "unknown" or state == "locked") and AlbumModel.UNKNOWN_NAME or sp.Name,
 			RealName = sp.Name,
 			Island = sp.Island,
 			IslandName = sp.IslandName,
@@ -104,6 +109,7 @@ function AlbumModel.entries(progress)
 			RarityName = sp.RarityName,
 			State = state,
 			Captured = captured,
+			Locked = locked,
 			VariantsOwned = math.max(have, captured and 1 or 0),
 			VariantsTotal = math.max(#list, 1),
 			Variants = ownedList,
@@ -146,6 +152,10 @@ end
 -- silhouette « ? ». Ligne : { Id, Key, Name, Owned, Rarity, Badge, Colors }.
 function AlbumModel.variantRows(entry)
 	if type(entry) ~= "table" then
+		return {}
+	end
+	-- U4 : aucune variante (rare, legendaire...) en vitrine pour une espece non possedee : la fiche n'a pas de bande
+	if not entry.Captured then
 		return {}
 	end
 	local owned = {}
@@ -254,10 +264,28 @@ function AlbumModel.grid(width, height)
 	return { Columns = cols, Cell = cell, CellH = cellH, Gap = gap, PerPage = perPage }
 end
 
+-- Texte d'une espece d'une ile pas encore ouverte (U4).
+function AlbumModel.lockedText(entry)
+	return string.format(
+		"Débloque l'île %s pour la rencontrer.",
+		tostring(type(entry) == "table" and entry.IslandName or "?")
+	)
+end
+
 -- Fiche detaillee (clic sur une vignette) : lignes de texte (nom, rarete, capture, habitat, variantes).
 function AlbumModel.detail(entry)
 	if type(entry) ~= "table" then
 		return nil
+	end
+	if entry.Locked then
+		return {
+			Title = AlbumModel.UNKNOWN_NAME,
+			Lines = {
+				AlbumModel.lockedText(entry),
+				"Île : " .. tostring(entry.IslandName),
+			},
+			Locked = true,
+		}
 	end
 	if not entry.Captured then
 		return {

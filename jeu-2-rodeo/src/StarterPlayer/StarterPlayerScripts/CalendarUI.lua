@@ -67,7 +67,11 @@ function CalendarUI.new(gui, deps)
 	grid.Parent = root
 	self.grid = grid
 
-	local claim = UiKit.bigButton(root, "ClaimButton", "CHARGEMENT…", "Play", false, 20)
+	-- retours v103 (U2, cause) : le bouton etait cree « desactive » (bigButton enabled=false => Active=false) et rien ne le
+	-- reactivait ; dans Roblox un GuiButton Active=false ne declenche JAMAIS Activated : RECLAMER ne faisait rien. Il est
+	-- maintenant toujours actif ; un clic sur un jour non reclamable affiche une explication (RC.clickText).
+	local claim = UiKit.bigButton(root, "ClaimButton", "CHARGEMENT…", "Play", true, 20)
+	claim.Active = true
 	claim.TextScaled = true
 	UiKit.limitText(claim, Theme.MinText, 24)
 	claim.Activated:Connect(function()
@@ -83,6 +87,7 @@ function CalendarUI.new(gui, deps)
 			task.wait(1)
 			if self.open then
 				self:Tick()
+				self:Watchdog()
 			end
 		end
 	end)
@@ -93,16 +98,55 @@ function CalendarUI:IsOpen()
 	return self.open
 end
 
+CalendarUI.REPLY_TIMEOUT = 5 -- s sans reponse a une reclamation : message + nouvelle demande de vue
+CalendarUI.VIEW_TIMEOUT = 4 -- s sans vue a l'ouverture : message + nouvelle demande
+
+-- Filet : jamais d'attente muette. Reclamation sans reponse ou vue absente : message clair et nouvelle demande de vue.
+function CalendarUI:Watchdog(now)
+	now = now or os.clock()
+	if self.pending and now - (self.pendingAt or now) >= CalendarUI.REPLY_TIMEOUT then
+		self.pending = nil
+		self:_say(RC.reasonText("timeout"))
+		self:_askView(now)
+		return "timeout"
+	end
+	if not self.view and now - (self.viewAskedAt or now) >= CalendarUI.VIEW_TIMEOUT then
+		self:_say(RC.reasonText("loading"))
+		self:_askView(now)
+		return "noview"
+	end
+	return nil
+end
+
+function CalendarUI:_askView(now)
+	self.viewAskedAt = now or os.clock()
+	if self.deps.send then
+		self.deps.send({ action = "view" })
+	end
+end
+
+-- Message visible dans le panneau (et en notification par le client via deps.toast).
+function CalendarUI:_say(msg)
+	self.lastMessage = msg
+	if msg and self.deps.toast then
+		pcall(self.deps.toast, msg)
+	end
+	if self.open then
+		self:Render()
+	end
+	return msg
+end
+
 function CalendarUI:Open()
 	self.open = true
 	self.root.Visible = true
 	self.pending = nil
 	self.openedStamp = (self.openedStamp or 0) + 1
+	self.lastMessage = nil
+	self.viewAskedAt = os.clock()
 	UiKit.popIn(self.root)
 	self:Render()
-	if self.deps.send then
-		self.deps.send({ action = "view" }) -- vue fraiche du serveur (jour, serie, horloge)
-	end
+	self:_askView() -- vue fraiche du serveur (jour, serie, horloge)
 end
 
 function CalendarUI:Close()
@@ -129,27 +173,14 @@ function CalendarUI:OnView(view)
 	end
 end
 
--- Resultat d'une reclamation : message court (le rendu suit la nouvelle vue du serveur).
+-- Resultat d'une reclamation : message court, TOUJOURS (gain ou raison du refus, RC.resultText) ; le rendu suit la
+-- nouvelle vue du serveur.
 function CalendarUI:OnResult(res)
-	if type(res) ~= "table" or res.Action ~= "returnClaim" then
+	local msg = RC.resultText(res)
+	if msg == nil then
 		return nil
 	end
 	self.pending = nil
-	local msg
-	if res.Ok then
-		msg = "+" .. HudText.coins(res.Gained or 0) .. " pièces"
-		if (res.StreakBonus or 0) > 0 then
-			msg ..= " (bonus de série !)"
-		end
-	elseif res.Reason == "clock_back" then
-		msg = "Horloge du serveur en retard : réessaie plus tard."
-	elseif res.Reason == "credits_paused" then
-		msg = "Récompenses en pause (synchronisation), réessaie dans un instant."
-	elseif res.Reason == "busy" then
-		msg = nil -- double clic : rien a dire
-	else
-		msg = "Réclamation impossible pour le moment."
-	end
 	self.lastMessage = msg
 	if self.open then
 		self:Render()
@@ -158,15 +189,18 @@ function CalendarUI:OnResult(res)
 end
 
 function CalendarUI:Claim(day)
-	local v = self.view
-	local d = v and day and v.Days and v.Days[day]
-	-- demande en cours : bloquee au plus PENDING_TIMEOUT s (retour v103 : sans reponse du serveur, le bouton restait
-	-- sur « … » jusqu'a la reouverture du panneau)
-	if self.pending and os.clock() - (self.pendingAt or 0) < CalendarUI.PENDING_TIMEOUT then
-		return false
+	if self.pending then
+		return false -- une demande en cours : un double clic n'envoie rien de plus
 	end
-	self.pending = nil
-	if not d or d.Status ~= "ready" then
+	local v = self.view
+	day = day or (v and RC.defaultDay(v))
+	local why = RC.clickText(v, day)
+	if why then
+		-- jour non reclamable (deja pris, futur, vue absente) : explication locale, jamais de silence
+		if not v then
+			self:_askView()
+		end
+		self:_say(why)
 		return false
 	end
 	self.pending = day
@@ -238,8 +272,8 @@ local function cellFor(self, day)
 	local lock = UIImageKit.image(c, "LockIcon", "cadenas", UDim2.fromScale(0.5, 0.48), UDim2.fromScale(0.36, 0.36))
 	c.Activated:Connect(function()
 		local d = self.view and self.view.Days and self.view.Days[day]
-		if d and d.Status == "ready" and self.selected == day then
-			self:Claim(day) -- second toucher sur le jour choisi : reclamation directe
+		if d and self.selected == day then
+			self:Claim(day) -- second toucher sur le jour choisi : reclamation directe (ou explication du refus)
 		else
 			self.selected = day
 			self:Render()
@@ -276,10 +310,11 @@ function CalendarUI:Render()
 	local L = self:Layout()
 	local v = self.view
 	if not v or type(v.Days) ~= "table" then
-		self.streakLabel.Text = "Chargement…"
 		self.clockLabel.Text = ""
+		self.streakLabel.Text = self.lastMessage or "Chargement…"
 		self.claim.Text = "CHARGEMENT…"
 		UiKit.setButtonKind(self.claim, "Off", false)
+		self.claim.Active = true
 		return
 	end
 	self.selected = self.selected or RC.defaultDay(v)
@@ -334,6 +369,7 @@ function CalendarUI:Render()
 	local waiting = self.pending ~= nil and os.clock() - (self.pendingAt or 0) < CalendarUI.PENDING_TIMEOUT
 	self.claim.Text = waiting and "…" or textValue
 	UiKit.setButtonKind(self.claim, enabled and "Play" or "Off", enabled)
+	self.claim.Active = true -- toujours cliquable : un jour non reclamable donne une explication (U2)
 	ZStack.fix(self.root)
 end
 
