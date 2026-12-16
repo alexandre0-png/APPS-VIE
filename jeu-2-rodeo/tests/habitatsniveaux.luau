@@ -299,9 +299,11 @@ local function playAll(counted: boolean)
 			end
 			return n
 		end
+		local perLevel = { 0, 0, 0, 0, 0 }
 		while current() <= 5 and runs < 4000 do
 			local level = current()
 			runs += 1
+			perLevel[level] += 1
 			local d = PATTERN[(runs - 1) % #PATTERN + 1]
 			local captured = false
 			for _, name in ipairs(speciesOf[id]) do
@@ -361,7 +363,7 @@ local function playAll(counted: boolean)
 				purse += g.Coins
 			end
 		end
-		result[id] = { Done = current() == 6, Runs = runs, Spent = spent }
+		result[id] = { Done = current() == 6, Runs = runs, Spent = spent, PerLevel = perLevel }
 		prevId = id
 	end
 	return result
@@ -396,6 +398,21 @@ do
 		totPaid >= 1400 and totPaid <= 1750
 	)
 	check("bot : Savane 2 demande l'habitat Buffle niveau 2 (80 pieces)", paid.Savanna.Spent >= 80)
+	-- audit v106 : aucun niveau TRIVIAL (retours v95 R12 / v98 S4 « niveau 1 -> 2 trop vite ») : courses jouees par niveau
+	local trivial, lines = {}, {}
+	for _, id in ipairs(Islands.Order) do
+		local pl = paid[id].PerLevel
+		table.insert(lines, id .. " " .. table.concat(pl, "/"))
+		for lv = 1, 5 do
+			-- plancher : 2 courses au niveau 1 de la Savane (intro), 4 ensuite, et au moins 8 sur les iles suivantes
+			local floor = id == "Savanna" and (lv == 1 and 2 or 4) or 8
+			if pl[lv] < floor then
+				table.insert(trivial, id .. lv .. "=" .. pl[lv])
+			end
+		end
+	end
+	print("  courses par niveau (avec ses pieces) : " .. table.concat(lines, " ; "))
+	check("bot : aucun niveau trivial (" .. table.concat(trivial, ",") .. ")", #trivial == 0)
 end
 
 -- 5. EFFETS D'HABITAT BRANCHES ----------------------------------------------------------------------------------------

@@ -405,14 +405,6 @@ function MapAtlas.grey(c)
 end
 
 -- ===== CONTENU DES ILES =====
-local function setOf(list)
-	local out = {}
-	for _, v in ipairs(type(list) == "table" and list or {}) do
-		out[v] = true
-	end
-	return out
-end
-
 -- Especes d'une ile pour la carte : { Id, Name, State ("captured"|"seen"|"unknown"), Color, Image }. Ile verrouillee :
 -- tout en silhouette (« ? », sans image ni couleur). Jamais de variante : couleur de base, aucun badge.
 function MapAtlas.speciesOf(entries, islandId, locked)

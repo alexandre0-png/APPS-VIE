@@ -1021,11 +1021,23 @@ function MapUI:CloseSheet()
 end
 
 -- Manette (PadNav) : contexte et bouton a selectionner. Carte : l'ile actuelle ; fiche : « Y aller » sinon la croix.
+-- Ecran « Recompenses » (caisses) ouvert par-dessus la carte (audit v106 : la manette restait sur une ile cachee
+-- derriere lui, A ouvrait une fiche et B fermait toute la carte).
+function MapUI:RewardsOpen()
+	return self.open and self.rewards ~= nil and self.rewards:IsOpen()
+end
+
 function MapUI:PadContext()
+	if self:RewardsOpen() then
+		return "maprewards"
+	end
 	return self:SheetOpen() and "mapsheet" or "map"
 end
 
 function MapUI:PadTarget()
+	if self:RewardsOpen() then
+		return self.rewards:PadTarget()
+	end
 	if self:SheetOpen() then
 		return self.playButton or self.sheetClose
 	end

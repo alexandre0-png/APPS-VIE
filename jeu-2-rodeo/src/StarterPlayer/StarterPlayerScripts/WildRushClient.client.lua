@@ -1046,6 +1046,9 @@ hubState.padNav = (function()
 				elseif context == "mapsheet" then
 					mapUI:CloseSheet() -- B ferme d'abord la fiche d'ile, puis (second appui) la carte
 					return true
+				elseif context == "maprewards" then
+					mapUI.rewards:Close() -- B ferme l'ecran des caisses, la carte reste
+					return true
 				elseif context ~= "hub" and context ~= "end" then
 					hubState.closePanels()
 					return true
@@ -1067,6 +1070,8 @@ pcall(function()
 		local isBack = input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB
 		if isBack and hubState.guide and hubState.guide:IsOpen() then
 			hubState.guide:_advance("skip") -- carte du guide ouverte : Echap / B la passent
+		elseif input.KeyCode == Enum.KeyCode.Escape and mapUI:RewardsOpen() then
+			mapUI.rewards:Close() -- ecran des caisses ouvert : Echap le ferme, la carte reste
 		elseif input.KeyCode == Enum.KeyCode.Escape and mapUI:SheetOpen() then
 			mapUI:CloseSheet() -- fiche d'ile ouverte : Echap la ferme, la carte reste
 		elseif input.KeyCode == Enum.KeyCode.Escape and hubState.anyPanel() then

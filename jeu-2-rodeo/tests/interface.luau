@@ -328,8 +328,23 @@ do
 					or H.Buttons[card.Target]
 				check(tag .. " " .. card.Id .. " : cible connue", target ~= nil)
 				local L = HubGuide.cardRect(w, h, 58, target)
+				-- audit v106 (echec isole 1/17 « 640x360 Shop » signale par IMPL-BOUTONS, jamais reproduit : 40 relances et
+				-- 4 commits anciens verts ; HudLayout.hub et HubGuide.cardRect sont purs, sans hasard, horloge ni pairs) :
+				-- calcul refait une seconde fois et compare, rectangles imprimes en cas d'echec pour le diagnostic.
+				local L2 = HubGuide.cardRect(w, h, 58, target)
+				local function r2s(r)
+					return r and string.format("%d,%d %dx%d", r.x, r.y, r.w, r.h) or "nil"
+				end
+				check(tag .. " " .. card.Id .. " : carte calculee de facon deterministe", r2s(L.Card) == r2s(L2.Card))
 				check(
-					tag .. " " .. card.Id .. " : carte hors de la cible",
+					tag
+						.. " "
+						.. card.Id
+						.. " : carte hors de la cible (carte "
+						.. r2s(L.Card)
+						.. ", cible "
+						.. r2s(target)
+						.. ")",
 					target == nil or not HudLayout.overlaps(L.Card, target)
 				)
 				check(

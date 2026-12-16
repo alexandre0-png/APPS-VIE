@@ -420,15 +420,6 @@ function ShopUI:_renderTabs(tabs)
 	end
 end
 
-local STATE_COLOR = {
-	available = GREEN,
-	owned = GREY,
-	locked = GREY,
-	soon = GREY,
-	off_sale = GREY,
-	unavailable = GREY,
-}
-
 local STATE_PILL = { owned = "owned", locked = "locked", soon = "soon", off_sale = "soon", unavailable = "soon" }
 
 -- Carte de produit (menus interieur) : apercu 3D sur un socle, pastille d'etat sur l'apercu (possede, verrouille avec

@@ -13,7 +13,6 @@
 -- (Scenery.birdPose, PC) et herbes qui bougent (Scenery.swayAngles, PC : DeviceProfile.QUALITY.High.GrassSway).
 -- Aucune regle de jeu : le decor est sans collision (CanCollide / CanQuery / CanTouch = false). Les falaises « bloquent »
 -- par construction : leur pied est toujours au-dela de la borne laterale du serveur (FieldHalf, Behaviour.bounds).
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -28,7 +27,6 @@ local DeviceProfile = require(WildRush:WaitForChild("DeviceProfile"))
 
 local SceneryClient = {}
 
-local L = GameConfig.SegmentLength
 local RAD = math.pi / 180
 local MANAGE_INTERVAL = 0.2
 local CULL_INTERVAL = 0.5

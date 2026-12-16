@@ -14,7 +14,6 @@
 --     sans monture visible : rien. La camera n'est jamais touchee (Focus calcule avant ces decalages).
 -- Degradation : sans monture, sans joints R15 (R6) ou racine non ancree (ejection, physique), on ne touche a rien.
 -- NON TESTE hors Studio : axes des Motor6D R15, ordre d'execution face a l'Animator, rendu des selles.
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")

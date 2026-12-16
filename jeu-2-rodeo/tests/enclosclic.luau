@@ -545,6 +545,40 @@ do
 	)
 end
 
+-- 7b. audit v106 : bateau RECONSTRUIT avec les memes especes et niveaux (deplacer un enclos, reconstruction du serveur)
+-- : les pieces de selection suivent les NOUVEAUX modeles (avant : tostring(Instance) = « Pen » pour tous, signature
+-- identique, references vers des modeles detruits et pieces a l'ancienne place).
+do
+	local w = newWorld()
+	w.sel:Step(0.016)
+	local old = w.sel.pens[3]
+	local boat2 = roblox.Instance.new("Model")
+	boat2.Name = "Boat1"
+	for _, p in ipairs(w.boat:GetChildren()) do
+		local c = p:Clone()
+		if c.Name == "Pen" and c:GetAttribute("Slot") == 3 then
+			c:SetAttribute("Slot", 4) -- parcelle libre deplacee (ordre des enclos inchange)
+		end
+		c.Parent = boat2
+	end
+	w.boat:Destroy()
+	w.boat = boat2
+	w.sel.scanT = 0
+	w.sel:Step(0.016)
+	local fresh = true
+	for part, pen in pairs(w.sel.parts) do
+		fresh = fresh and pen.Parent == boat2 and part:GetAttribute("PenSlot") == pen:GetAttribute("Slot")
+	end
+	check(
+		"bateau reconstruit (memes especes) : enclos relus, plus aucun modele detruit",
+		fresh and w.sel.pens[3] ~= old
+	)
+	check(
+		"bateau reconstruit : la piece suit l'enclos deplace (Slot 4)",
+		tap(w, 400, 0) ~= nil and tap(w, 300, 0) == nil
+	)
+end
+
 -- 8. BRANCHEMENTS (sources) -------------------------------------------------------------------------------------------
 do
 	local client = fs.readFile("src/StarterPlayer/StarterPlayerScripts/WildRushClient.client.lua")

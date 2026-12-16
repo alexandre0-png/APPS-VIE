@@ -128,6 +128,21 @@ function PenSelect:_boat()
 	return hubs and player and hubs:FindFirstChild("Boat" .. tostring(player.UserId)) or nil
 end
 
+-- Numero unique d'une Instance (table a cles faibles : rien n'est retenu apres destruction).
+function PenSelect:_uid(inst): string
+	if inst == nil then
+		return "nil"
+	end
+	self.uids = self.uids or setmetatable({}, { __mode = "k" })
+	local id = self.uids[inst]
+	if not id then
+		self.nextUid = (self.nextUid or 0) + 1
+		id = self.nextUid
+		self.uids[inst] = id
+	end
+	return tostring(id)
+end
+
 -- Pieces de selection : une par modele Pen du bateau (recreees seulement si le bateau ou ses enclos changent).
 function PenSelect:Rebuild()
 	local boat = self:_boat()
@@ -142,11 +157,20 @@ function PenSelect:Rebuild()
 	table.sort(pens, function(a, b)
 		return (a:GetAttribute("Slot") or 0) < (b:GetAttribute("Slot") or 0)
 	end)
-	local sig = { tostring(boat) }
+	-- audit v106 : tostring(Instance) rend son NOM (« Pen » pour tous) ; un bateau reconstruit (deplacer / retirer un
+	-- enclos, retour au bateau) avec les memes especes et niveaux gardait l'ancienne signature : pieces de selection a
+	-- l'ancienne place et references vers des modeles detruits. Chaque Instance recoit un numero unique (table faible).
+	local sig = { self:_uid(boat) }
 	for _, p in ipairs(pens) do
 		table.insert(
 			sig,
-			tostring(p) .. ":" .. tostring(p:GetAttribute("Kind")) .. ":" .. tostring(p:GetAttribute("Level"))
+			self:_uid(p)
+				.. ":"
+				.. tostring(p:GetAttribute("Slot"))
+				.. ":"
+				.. tostring(p:GetAttribute("Kind"))
+				.. ":"
+				.. tostring(p:GetAttribute("Level"))
 		)
 	end
 	local signature = table.concat(sig, "|")
@@ -154,6 +178,9 @@ function PenSelect:Rebuild()
 		return false
 	end
 	self.signature = signature
+	if self.opened and self.opened.Parent == nil then
+		self.opened = nil -- enclos ouvert detruit par la reconstruction : plus de surbrillance sur un modele mort
+	end
 	for part in pairs(self.parts) do
 		part:Destroy()
 	end

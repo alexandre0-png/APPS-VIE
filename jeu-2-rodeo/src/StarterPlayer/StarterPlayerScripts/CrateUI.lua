@@ -316,6 +316,18 @@ function CrateUI:IsOpen()
 	return self.panel.Visible
 end
 
+-- Manette (audit v106) : premier OUVRIR visible de la liste des caisses, sinon FERMER.
+function CrateUI:PadTarget()
+	local best
+	for _, b in ipairs(self.crateList:GetChildren()) do
+		local open = b:FindFirstChildWhichIsA("GuiButton")
+		if open and open.Visible ~= false and (best == nil or (b.LayoutOrder or 0) < (best.order or 0)) then
+			best = { button = open, order = b.LayoutOrder or 0 }
+		end
+	end
+	return best and best.button or self.closeBottom
+end
+
 -- Demande d'ouverture : une seule a la fois (le serveur reste l'autorite, il refuse de toute facon une caisse absente).
 function CrateUI:Request(key)
 	if self.pending then
