@@ -7,6 +7,7 @@ local Lifts = require("../src/ReplicatedStorage/Config/Lifts")
 local World = require("../src/ReplicatedStorage/Config/World")
 local Registry = require("./lib/track_registry")
 local Layout = require("./lib/maplayout_rules")
+local Arenas = require("../src/ReplicatedStorage/Config/Arenas")
 
 local tracks = {}
 for _, t in ipairs(Registry.all()) do
@@ -28,6 +29,12 @@ for _, t in ipairs(tracks) do
 end
 grow(Village.center.x - Village.halfSize.x, Village.center.z - Village.halfSize.z, 0)
 grow(Village.center.x + Village.halfSize.x, Village.center.z + Village.halfSize.z, 0)
+for _, a in ipairs(World.plains) do
+	if a.id == Arenas[1].plain then
+		grow(a.cx - a.halfX, a.cz - a.halfZ, 0)
+		grow(a.cx + a.halfX, a.cz + a.halfZ, 0)
+	end
+end
 for _, l in ipairs(Layout.openLifts(Lifts)) do
 	grow(l.bottom.x, l.bottom.z, 20)
 	grow(l.top.x, l.top.z, 20)
@@ -135,6 +142,22 @@ add(
 		Layout.round((pz1 - pz0) / (W.maxZ - W.minZ))
 	)
 )
+do
+	local pl
+	for _, a in ipairs(World.plains) do
+		if a.id == Arenas[1].plain then
+			pl = a
+		end
+	end
+	add(
+		('\t{ id = "arene", nameKey = "map.zone.arene.name", rect = { x = %.4f, y = %.4f, w = %.4f, h = %.4f } },'):format(
+			nx(pl.cx - pl.halfX),
+			nz(pl.cz - pl.halfZ),
+			Layout.round(2 * pl.halfX / (W.maxX - W.minX)),
+			Layout.round(2 * pl.halfZ / (W.maxZ - W.minZ))
+		)
+	)
+end
 add("}")
 add("")
 add("return MapLayout")

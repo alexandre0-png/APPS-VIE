@@ -317,7 +317,7 @@ function TrackKit.requiredLicense(track: any): string
 end
 
 -- Section `race` attendue par Compétitions (Config/Tracks.List[i].race), dérivée de la géométrie (une seule source de vérité).
--- Vecteurs {X,Y,Z} ; `gates` = portes de slalom {a={X,Z}, b={X,Z}, y} issues de track.gates ({id, s, halfWidth}) si présentes.
+-- Vecteurs {X,Y,Z} ; `gates` = portes de slalom {a={X,Z}, b={X,Z}, y} issues de track.gates ({id, s, halfWidth, offset?}) ; `offset` = décalage latéral du centre de la porte si présentes.
 function TrackKit.race(prep: Prepared): any
 	local t = prep.track
 	local function pos(s: number, lateral: number): { X: number, Y: number, Z: number }
@@ -337,7 +337,8 @@ function TrackKit.race(prep: Prepared): any
 	if t.gates and #t.gates > 0 then
 		race.gates = {}
 		for _, g in ipairs(t.gates) do
-			local a, b = pos(g.s, -g.halfWidth), pos(g.s, g.halfWidth)
+			local off = g.offset or 0
+			local a, b = pos(g.s, off - g.halfWidth), pos(g.s, off + g.halfWidth)
 			table.insert(race.gates, { a = { X = a.X, Z = a.Z }, b = { X = b.X, Z = b.Z }, y = a.Y })
 		end
 	end
@@ -509,8 +510,11 @@ function TrackKit.validate(track: any): { string }
 	-- portes de slalom (optionnelles)
 	local gprev = -1
 	for i, g in ipairs(track.gates or {}) do
-		if not (g.s > gprev and g.s > 0 and g.s < prep.length and g.halfWidth > 0 and g.halfWidth <= b.pisteHalfWidth) then
-			err("gates[" .. i .. "] invalide (s croissant dans ]0,longueur[, halfWidth <= pisteHalfWidth)")
+		if not (g.s > gprev and g.s > 0 and g.s < prep.length and g.halfWidth > 0 and math.abs(g.offset or 0) + g.halfWidth <= b.pisteHalfWidth) then
+			err("gates[" .. i .. "] invalide (s croissant dans ]0,longueur[, |offset| + halfWidth <= pisteHalfWidth)")
+		end
+		if i > 1 and g.s - gprev < 15 then
+			err("gates[" .. i .. "] trop proche de la précédente (< 15 studs)")
 		end
 		gprev = g.s
 	end

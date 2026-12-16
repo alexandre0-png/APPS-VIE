@@ -1,7 +1,7 @@
 -- TrackRaceAdapter : dérive la section `race` (voir TrackValidator) depuis une piste de Config/Tracks (données Montagne),
 -- sans dupliquer ses mesures. Logique pure ; TrackKit est injecté (Shared/TrackKit).
 -- Utilise : track.start/finish (halfWidth), track.checkpoints ({ s, halfWidth }), track.medals ({ gold, bronze }),
--- et, facultatif, track.gates = { { s, halfWidth } } pour le slalom (absent : slalom indisponible sur la piste).
+-- et, facultatif, track.gates = { { s, halfWidth, offset? } } pour le slalom (absent : slalom indisponible sur la piste).
 -- Les abscisses s sont celles de TrackKit (s = 0 à la ligne de départ, `prep.length` à l'arrivée).
 
 local Adapter = {}
@@ -40,8 +40,9 @@ function Adapter.toRace(track, trackKit, cfg)
 	for _, g in track.gates or {} do
 		local c = trackKit.pointAt(prep, g.s)
 		local hw = g.halfWidth or 8
-		local a = trackKit.worldPoint(prep, g.s, -hw)
-		local b = trackKit.worldPoint(prep, g.s, hw)
+		local off = g.offset or 0 -- décalage latéral du centre (Montagne : slalom en chicane)
+		local a = trackKit.worldPoint(prep, g.s, off - hw)
+		local b = trackKit.worldPoint(prep, g.s, off + hw)
 		table.insert(race.gates, { a = { X = a.x, Z = a.z }, b = { X = b.x, Z = b.z }, y = c.y })
 	end
 	if track.medals and track.medals.gold and track.medals.bronze then
