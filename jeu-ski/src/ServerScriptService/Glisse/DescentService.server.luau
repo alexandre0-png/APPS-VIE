@@ -16,6 +16,14 @@ local Policy = require(script.Parent.GlissePolicy)
 local Equipment = require(script.Parent.GlisseEquipment)
 local Api = require(script.Parent.DescentApi)
 local Rewards = require(ReplicatedStorage.Config.Rewards)
+-- règle de durée minimale par piste d'Économie (Config/Economy.minRunSecondsFor) si disponible
+local economyRule: ((number) -> number)? = nil
+do
+	local ok, EconomyConfig = pcall(require, ReplicatedStorage.Config.Economy)
+	if ok and type(EconomyConfig) == "table" and type(EconomyConfig.minRunSecondsFor) == "function" then
+		economyRule = EconomyConfig.minRunSecondsFor
+	end
+end
 
 local TrackKit, tracks, trackDifficulty = nil, {}, {}
 do
@@ -68,6 +76,7 @@ local function finish(player: Player, reason: string?)
 		trackDifficulty = trackDifficulty,
 		discipline = character and character:GetAttribute("GlisseDiscipline"),
 		userId = player.UserId,
+		economyRule = economyRule,
 	})
 	-- délai serveur entre deux descentes récompensables (boucle descente + retour au départ)
 	if req then

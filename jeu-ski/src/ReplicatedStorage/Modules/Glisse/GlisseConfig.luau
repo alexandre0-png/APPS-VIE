@@ -459,8 +459,9 @@ GlisseConfig.descent = {
 	speedTolerance = 1.3, -- progression max par échantillon = maxSpeed × dt × 1,3 + stepSlack
 	stepSlack = 4,
 	maxRunSeconds = 600,
-	minRunSeconds = 20, -- = Economy.AntiFarm.minRunSeconds (plafond du seuil ; voir minRunGoldFraction)
-	minRunGoldFraction = 0.75, -- seuil par piste = min(minRunSeconds, temps d'or × 0,75 × part parcourue)
+	minRunSeconds = 20, -- plafond du seuil (= Economy.AntiFarm.minRunSeconds)
+	minRunGoldFraction = 0.6, -- seuil par piste = max(minRunFloor, min(20, floor(0,6 × temps d'or))) (règle Économie)
+	minRunFloor = 8,
 	minFraction = 0.25, -- part minimale de la piste parcourue pour une récompense
 	startWindow = 60, -- studs depuis le départ pour une descente « complète »
 	minPace = 0.5, -- borne basse du facteur de régularité (temps moyen / temps réel)
