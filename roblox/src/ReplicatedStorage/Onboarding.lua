@@ -41,7 +41,7 @@ Onboarding.STEPS = {
 	{ id = "egg", kind = "tick", target = "home", old = { "egg", "gift" }, text = "🏠 Rapporte ton œuf dans ta base.", hint = "🏠 Suis le rayon jaune : ta base t'attend." },
 	{ id = "hatch", kind = "tick", target = "home", old = { "hatch" }, text = "🐣 Ton œuf éclot : touche-le pour l'aider !", hint = "🐣 Reste près de ton œuf : il éclot bientôt." },
 	{ id = "economy", kind = "earn", target = "home", old = { "economy", "income", "dex", "house" }, text = "🪙 Tes pets gagnent des pièces : bouge un peu.", hint = "💤 Les pièces tombent si tu es actif : bouge !" },
-	{ id = "arena", kind = "arena", target = "arena", old = { "arena" }, text = "⚔️ Touche ⚔️ à droite et lance l'étage 1.", hint = "⚔️ Bouton ⚔️ : choisis un pet puis Combattre." },
+	{ id = "arena", kind = "arena", target = "arena", old = { "arena" }, text = "⚔️ Touche Combat dans le menu, lance l'étage 1.", hint = "⚔️ Bouton ⚔️ : choisis un pet puis Combattre." },
 }
 
 -- Lisibilité des messages d'aide (retour Studio : « le texte passe trop vite ») : durée d'affichage minimale d'un message = 1,5 s + 0,06 s par caractère,

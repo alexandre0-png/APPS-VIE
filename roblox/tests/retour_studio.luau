@@ -202,8 +202,8 @@ return function(env)
 		local rd = Layout.rects(1920, 1022, 6, 0)
 		return rp.pillSpeed.y == rp.pillCoins.y and rp.pillSpeed.x > rp.pillCoins.x + rp.pillCoins.w and rd.pillSpeed.x == rd.pillCoins.x and rd.pillSpeed.y > rd.pillCoins.y
 	end)())
-	check("Client : boutons de base placés par Layout.tools (plus d'ancrage au milieu de l'écran)", has(T.cli, "local tr = Layout.tools(rects)") and not has(T.cli, "Position = UDim2.new(0, 10, 0.5, 70)"))
-	check("Client : disposition calculée sur la zone de l'interface (gui.AbsoluteSize) avec Layout.topPad, recalculée quand elle change", has(T.cli, "Layout.rects(w, h, #navDefs, Layout.topPad(cut))") and has(T.cli, 'gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(applyLayout)') and has(T.hub, "Layout.topPad(cut)"))
+	check("Client : boutons de base placés par Layout (Layout.tools au bureau, Layout.touchRects sur tactile ; plus d'ancrage au milieu de l'écran)", has(T.cli, "local tr = ex.tools") and has(fs.readFile("roblox/src/ReplicatedStorage/Layout.lua"), "tools = Layout.tools(r)") and not has(T.cli, "Position = UDim2.new(0, 10, 0.5, 70)"))
+	check("Client : disposition calculée sur la zone de l'interface (gui.AbsoluteSize) avec Layout.topPad, recalculée quand elle change", has(T.cli, "Layout.rects(w, h, math.max(1, navShown), Layout.topPad(cut), L15.device)") and has(T.cli, 'gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(applyLayout)') and has(T.hub, "Layout.topPad(cut)"))
 	check("Bulle verte « Je suis prêt pour le PvP » retirée du HUD, rangée dans « Plus » (Protection débutant, remote newbieOff inchangé)", not has(codeOf(T.cli), "Je suis prêt pour le PvP") and not has(T.cli, "newbieBtn") and has(T.cli, 'title = "Protection débutant"') and has(T.cli, 'RAction:FireServer("newbieOff")'))
 
 	---------------------------------------------------------------- 5. Hub : panneau « Lancer une partie »

@@ -7132,12 +7132,21 @@ function Layout.topPad(cut)
 end
 
 -- Rectangles { x, y, w, h } en pixels de conception pour une zone d'interface de vw x vh pixels réels. topPad (px réels, défaut 0) : décalage vertical
--- des éléments du HAUT (compteurs, objectif, bannière, notifications) pour ne jamais passer sous la barre Roblox. Retourne (rects, scale, dw, dh).
-function Layout.rects(vw, vh, navCount, topPad)
+-- des éléments du HAUT (compteurs, objectif, bannière, notifications) pour ne jamais passer sous la barre Roblox. Retourne (rects, scale, dw, dh, extra).
+-- UI adaptative : `prof` (facultatif) = profil d'appareil de UiStyle.deviceProfile (classe, échelle, marge, zones tactiles réservées). Sans profil, ou
+-- bureau / console : disposition historique (colonne de menu en bas à droite). Téléphone / tablette : Layout.touchRects (coins du joystick et du saut libres).
+-- extra = { skip, tools, away, msg, profile } : bouton « Passer › », boutons de base, carte « gains d'absence », emplacement des messages passagers.
+function Layout.rects(vw, vh, navCount, topPad, prof)
 	navCount = navCount or 6
+	if type(prof) == "table" and prof.touch == true then
+		return Layout.touchRects(vw, vh, navCount, topPad, prof)
+	end
 	local s = Layout.scaleFor(vw, vh)
+	if type(prof) == "table" and type(prof.scale) == "number" and prof.scale == prof.scale then
+		s = math.max(Layout.MIN_SCALE, prof.scale)
+	end
 	local dw, dh = vw / s, vh / s
-	local e = Layout.EDGE
+	local e = (type(prof) == "table" and type(prof.edge) == "number") and prof.edge or Layout.EDGE -- console : marge de télévision
 	local top = e + ((type(topPad) == "number" and topPad > 0) and topPad / s or 0)
 	local navH = navCount * Layout.NAV_BUTTON + (navCount - 1) * Layout.NAV_GAP
 	local navW = Layout.NAV_BUTTON
@@ -7163,7 +7172,144 @@ function Layout.rects(vw, vh, navCount, topPad)
 		hint = { x = e, y = dh - e - 44, w = math.min(260, dw - navW - 3 * e - 8), h = 44 },
 		offer = { x = e, y = dh - e - 44, w = math.min(260, dw - navW - 3 * e - 8), h = 44 }, -- offre d'achat non bloquante : prend la place du conseil (jamais les deux)
 	}
-	return r, s, dw, dh
+	nav.dir, nav.cols, nav.rows, nav.gap = "v", 1, navCount, Layout.NAV_GAP
+	return r, s, dw, dh, Layout.extras(r, dw, e, "desk")
+end
+
+-- UI adaptative : éléments placés hors de la table historique (pour ne pas changer les anciens tests) : « Passer › » (58 x 44, à droite de l'objectif),
+-- boutons de base (Layout.tools), carte « gains pendant ton absence » (en haut au centre entre la colonne de gauche et la bannière, sinon à la place du
+-- conseil), emplacement des messages passagers `msg` (notifications ET bandeau de zone : un seul à la fois, voir Client / Ambience).
+function Layout.extras(r, dw, e, profile)
+	local o = r.objective
+	local skip = { x = o.x + o.w + 4, y = o.y, w = 58, h = 44 }
+	local leftEdge = math.max(skip.x + skip.w, r.pillSpeed.x + r.pillSpeed.w) + e
+	local span = r.banner.x - e - leftEdge
+	local away
+	if span >= 220 then
+		local w = math.min(300, span)
+		away = { x = leftEdge + (span - w) / 2, y = r.pillCoins.y, w = w, h = 44 }
+	else
+		away = { x = r.hint.x, y = r.hint.y, w = r.hint.w, h = r.hint.h }
+	end
+	local t = r.toasts
+	return { skip = skip, tools = Layout.tools(r), away = away, msg = { x = t.x, y = t.y, w = t.w, h = t.h }, profile = profile, target = 44 }
+end
+
+-- UI adaptative : disposition TACTILE (téléphone, tablette). Unités de conception (px réels = px de conception x échelle).
+-- * coins réservés (REFONTE_V3_REFERENCES §1.2) : bas-gauche (joystick) et bas-droite (saut), en px réels dans prof.joy / prof.jump : aucun élément dedans ;
+-- * cibles du rail espacées de prof.gap (>= 8 px réels) ;
+-- * profil « haut » (tablette, téléphone en portrait) : colonne de gauche comme au bureau, rail en colonne(s) à droite AU-DESSUS du bouton de saut ;
+-- * profil « bas » (téléphone en paysage, zone de 300 px de haut environ) : une rangée en haut (pièces, vitesse, objectif, Passer), rail en barre
+--   horizontale centrée en bas ENTRE le joystick et le saut, bannière d'événement et notifications en haut à droite.
+Layout.TOUCH_PILL = { phone = 150, tablet = 196 }
+Layout.TARGET_TOUCH = 52 -- cible tactile en px de conception : 52 x 0,85 (échelle plancher) = 44 px réels
+Layout.TOOLS_TOUCH_H = Layout.TARGET_TOUCH + 6 + 24 -- porte (52) + fraîcheur de l'œuf (24)
+-- Zone du personnage sur un téléphone en paysage (caméra au-dessus et derrière lui : il occupe le bas du centre) : haut abaissé à 40 %.
+Layout.CENTER_SHORT = { x0 = 0.32, x1 = 0.68, y0 = 0.40, y1 = 0.75 }
+Layout.TOUCH_OBJ = { phone = 170, tablet = 196 }
+local function railGrid(n, rowsMax, B, g)
+	local rows = math.max(1, math.min(n, rowsMax))
+	local cols = math.ceil(n / rows)
+	rows = math.ceil(n / cols)
+	return cols, rows, cols * B + (cols - 1) * g, rows * B + (rows - 1) * g
+end
+function Layout.touchRects(vw, vh, navCount, topPad, prof)
+	local n = math.max(1, math.floor(navCount or 6))
+	local s = math.max(Layout.MIN_SCALE, (type(prof.scale) == "number" and prof.scale == prof.scale) and prof.scale or Layout.scaleFor(vw, vh))
+	local dw, dh = vw / s, vh / s
+	local e = (type(prof.edge) == "number" and prof.edge or Layout.EDGE)
+	local g = (type(prof.gap) == "number" and prof.gap or 10)
+	local B = Layout.NAV_BUTTON
+	local top = e + ((type(topPad) == "number" and topPad > 0) and topPad / s or 0)
+	local joy = type(prof.joy) == "table" and prof.joy or { 150, 150 }
+	local jump = type(prof.jump) == "table" and prof.jump or { 150, 150 }
+	local joyW, joyH, jumpW, jumpH = joy[1] / s, joy[2] / s, jump[1] / s, jump[2] / s
+	local pw = Layout.TOUCH_PILL[prof.class] or 196
+	local ow = Layout.TOUCH_OBJ[prof.class] or 196
+	local r = {}
+	r.pillCoins = { x = e, y = top, w = pw, h = 52 }
+	r.pillSpeed = { x = e + pw + 6, y = top, w = pw, h = 52 }
+	-- profil « haut » si la colonne de gauche (objectif, œuf porté, boutons de base) et le conseil tiennent au-dessus du joystick
+	local T = Layout.TARGET_TOUCH
+	local toolsH = Layout.TOOLS_TOUCH_H
+	local tallBottom = top + 58 + 78 + 8 + 26 + 6 + toolsH
+	local hintY = dh - joyH - e - T
+	local navBottom = dh - jumpH - e
+	local cols1 = railGrid(n, math.floor((navBottom - top + g) / (B + g)), B, g)
+	local profile = (hintY - 28 - e >= tallBottom + e and cols1 <= 2) and "touchTall" or "touchShort"
+	local nav, skip
+	if profile == "touchTall" then
+		local cols, rows, nw, nh = railGrid(n, math.floor((navBottom - top + g) / (B + g)), B, g)
+		nav = { x = dw - e - nw, y = navBottom - nh, w = nw, h = nh, dir = "v", cols = cols, rows = rows, gap = g }
+		r.objective = { x = e, y = top + 58, w = ow, h = 78 }
+		skip = { x = e + ow + 4, y = top + 58, w = 58, h = T }
+		r.carry = { x = e, y = top + 144, w = 170, h = 26 }
+		local tools = { x = e, y = top + 176, w = Layout.TOOLS.w, h = toolsH }
+		local hw = math.min(260, nav.x - 2 * e)
+		r.hint = { x = e, y = hintY, w = hw, h = T }
+		r.hp = { x = e, y = hintY - 28, w = 170, h = 22 }
+		-- bannière et notifications : en haut à droite s'il y a la place, sinon empilées dans la colonne de gauche sous les boutons de base
+		local leftEdge = math.max(r.pillSpeed.x + pw, skip.x + skip.w) + e
+		local rightW = math.min(330, dw - e - leftEdge)
+		if rightW >= 180 then
+			r.banner = { x = dw - e - rightW, y = top, w = rightW, h = 40 }
+			local tTop = top + 46
+			local right = (nav.y < tTop + 76 + e) and (nav.x - e) or (dw - e)
+			local tw = math.min(240, right - leftEdge)
+			r.toasts = { x = right - tw, y = tTop, w = tw, h = 76 }
+		else
+			local y0 = tools.y + tools.h + e
+			local w = math.min(260, nav.x - 2 * e)
+			r.banner = { x = e, y = y0, w = w, h = 40 }
+			r.toasts = { x = e, y = y0 + 46, w = math.min(240, w), h = 76 }
+		end
+		r.nav, r.offer = nav, { x = r.hint.x, y = r.hint.y, w = r.hint.w, h = r.hint.h }
+		local ex = Layout.extras(r, dw, e, profile)
+		ex.skip, ex.tools, ex.target = skip, tools, T
+		return r, s, dw, dh, ex
+	end
+	-- profil « bas » : rangée du haut
+	r.objective = { x = e + 2 * (pw + 6), y = top, w = ow, h = 78 }
+	skip = { x = r.objective.x + ow + 4, y = top, w = 58, h = T }
+	local rowRight = skip.x + skip.w
+	r.carry = { x = e, y = top + 58, w = 170, h = 26 }
+	local tools = { x = e, y = top + 88, w = Layout.TOOLS.w, h = toolsH }
+	-- rail : barre horizontale centrée entre le joystick et le saut ; sinon colonne(s) à droite au-dessus du saut
+	local x0, x1 = joyW + e, dw - jumpW - e
+	local barW = n * B + (n - 1) * g
+	if barW <= x1 - x0 then
+		nav = { x = x0 + (x1 - x0 - barW) / 2, y = dh - e - B, w = barW, h = B, dir = "h", cols = n, rows = 1, gap = g }
+	else
+		local cols, rows, nw, nh = railGrid(n, math.floor((navBottom - top - 52 - e + g) / (B + g)), B, g)
+		nav = { x = dw - e - nw, y = navBottom - nh, w = nw, h = nh, dir = "v", cols = cols, rows = rows, gap = g }
+	end
+	local rx = rowRight + e
+	local rw = math.max(120, (nav.dir == "v" and nav.y < top + 46 + 76 + e) and (nav.x - e - rx) or (dw - e - rx))
+	r.banner = { x = rx, y = top, w = math.min(330, rw), h = 40 }
+	r.hp = { x = rx, y = top + 46, w = math.min(170, rw), h = 22 } -- barre de vie sous la bannière (plus bas, elle mordait sur le personnage)
+	local tw = math.min(240, rw)
+	r.toasts = { x = rx + math.min(330, rw) - tw, y = top + 74, w = tw, h = 76 }
+	local hx = e + 170 + e
+	r.hint = { x = hx, y = top + 78 + 4, w = math.max(120, math.min(260, rx - e - hx)), h = T }
+	r.offer = { x = r.hint.x, y = r.hint.y, w = r.hint.w, h = r.hint.h }
+	r.nav = nav
+	local ex = Layout.extras(r, dw, e, profile)
+	ex.skip, ex.tools, ex.target = skip, tools, T
+	ex.away = { x = r.hint.x, y = r.hint.y, w = r.hint.w, h = r.hint.h }
+	return r, s, dw, dh, ex
+end
+
+-- Zones tactiles réservées en px de conception (bas-gauche joystick, bas-droite saut) pour un profil tactile ; {} sinon.
+function Layout.reserved(vw, vh, s, prof)
+	if type(prof) ~= "table" or prof.touch ~= true then
+		return {}
+	end
+	local dw, dh = vw / s, vh / s
+	local j, k = prof.joy or { 150, 150 }, prof.jump or { 150, 150 }
+	return {
+		joystick = { x = 0, y = dh - j[2] / s, w = j[1] / s, h = j[2] / s },
+		jump = { x = dw - k[1] / s, y = dh - k[2] / s, w = k[1] / s, h = k[2] / s },
+	}
 end
 
 -- Retour Studio : boutons de base (porte, fraîcheur de l'œuf porté) juste sous le bloc « œuf porté » de la colonne de gauche.
@@ -7176,6 +7322,16 @@ local function overlap(a, b)
 	return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
 end
 Layout.overlap = overlap
+
+-- UI adaptative : zone du personnage pour un profil donné (s = échelle réellement appliquée) ; nil en portrait tactile (écran étroit : le personnage
+-- est au centre mais la colonne de gauche occupe forcément la moitié de la largeur ; règle « aucun chevauchement » et coins réservés seulement).
+function Layout.centerFor(vw, vh, s, profile)
+	if profile == "touchTall" and vh > vw then
+		return nil
+	end
+	local c = (profile == "touchShort") and Layout.CENTER_SHORT or Layout.CENTER
+	return { x = c.x0 * vw / s, y = c.y0 * vh / s, w = (c.x1 - c.x0) * vw / s, h = (c.y1 - c.y0) * vh / s }
+end
 
 -- Zone centrale à garder libre, en pixels de conception pour cet écran.
 function Layout.centerRect(vw, vh)
@@ -23777,7 +23933,7 @@ Onboarding.STEPS = {
 	{ id = "egg", kind = "tick", target = "home", old = { "egg", "gift" }, text = "🏠 Rapporte ton œuf dans ta base.", hint = "🏠 Suis le rayon jaune : ta base t'attend." },
 	{ id = "hatch", kind = "tick", target = "home", old = { "hatch" }, text = "🐣 Ton œuf éclot : touche-le pour l'aider !", hint = "🐣 Reste près de ton œuf : il éclot bientôt." },
 	{ id = "economy", kind = "earn", target = "home", old = { "economy", "income", "dex", "house" }, text = "🪙 Tes pets gagnent des pièces : bouge un peu.", hint = "💤 Les pièces tombent si tu es actif : bouge !" },
-	{ id = "arena", kind = "arena", target = "arena", old = { "arena" }, text = "⚔️ Touche ⚔️ à droite et lance l'étage 1.", hint = "⚔️ Bouton ⚔️ : choisis un pet puis Combattre." },
+	{ id = "arena", kind = "arena", target = "arena", old = { "arena" }, text = "⚔️ Touche Combat dans le menu, lance l'étage 1.", hint = "⚔️ Bouton ⚔️ : choisis un pet puis Combattre." },
 }
 
 -- Lisibilité des messages d'aide (retour Studio : « le texte passe trop vite ») : durée d'affichage minimale d'un message = 1,5 s + 0,06 s par caractère,
@@ -25834,6 +25990,131 @@ function UiStyle.guardGlyphs(root)
 		end)
 	end)
 	return fixed
+end
+
+---------------------------------------------------------------- UI adaptative (mission « UI adaptative ») : PUR, entrées UserInputService passées en argument
+-- Classe d'appareil : "phone" (tactile sans clavier, plus petit côté < 500 px), "tablet" (tactile, plus grand), "console" (manette seule), "desktop".
+UiStyle.DEVICE = { phoneMinDim = 500 }
+local function posNum(v, def)
+	if type(v) == "number" and v == v and v > 0 and v < 1e6 then
+		return v
+	end
+	return def
+end
+function UiStyle.deviceClass(touch, keyboard, gamepad, vw, vh)
+	local minDim = math.min(posNum(vw, 900), posNum(vh, 520))
+	if touch == true and keyboard ~= true then
+		return (minDim < UiStyle.DEVICE.phoneMinDim) and "phone" or "tablet"
+	end
+	if gamepad == true and keyboard ~= true and touch ~= true then
+		return "console"
+	end
+	return "desktop"
+end
+-- Facteur d'échelle CENTRAL de l'interface fixe : min(vw / 900, vh / 520) borné par classe. Plancher 0,85 partout : le bouton du rail (52 px de conception)
+-- reste >= 44 px réels. Téléphone plafonné à 0,9 (le HUD ne grossit jamais sur un grand téléphone), tablette à 1,0, bureau à 1,25, console (télé, vue de loin)
+-- de 1,0 à 1,3 avec une marge de 24 px (zone sûre des téléviseurs). Plus gros texte du HUD : HUD_TEXT px de conception -> <= 22 px réels
+-- sur téléphone (0,9 x 24), <= 32 px ailleurs (1,3 x 24).
+UiStyle.HUD_TEXT = 24 -- plus grande TextSize du HUD mis à l'échelle (compteur de pièces, icône de vitesse)
+UiStyle.SCALE = {
+	ref = { 900, 520 },
+	phone = { min = 0.85, max = 0.9, edge = 8, gap = 10 },
+	tablet = { min = 0.85, max = 1.0, edge = 10, gap = 10 },
+	desktop = { min = 0.85, max = 1.25, edge = 8, gap = 4 },
+	console = { min = 1.0, max = 1.3, edge = 24, gap = 6 }, -- 1,3 x 24 px (plus gros texte du HUD) = 31 px <= 32
+}
+function UiStyle.uiScale(vw, vh, cls)
+	local p = UiStyle.SCALE[cls] or UiStyle.SCALE.desktop
+	local s = math.min(posNum(vw, 900) / UiStyle.SCALE.ref[1], posNum(vh, 520) / UiStyle.SCALE.ref[2])
+	return math.max(p.min, math.min(p.max, s))
+end
+-- Coins réservés aux commandes tactiles de Roblox (px réels, largeur x hauteur) : joystick en bas à gauche, saut en bas à droite (plus grand sur tablette).
+UiStyle.TOUCH_RESERVE = { phone = { joy = { 150, 150 }, jump = { 150, 150 } }, tablet = { joy = { 180, 180 }, jump = { 180, 220 } } }
+-- Profil complet lu par Layout.rects : { class, touch, scale, edge, gap, joy, jump }.
+function UiStyle.deviceProfile(cls, vw, vh)
+	local c = UiStyle.SCALE[cls] and cls or "desktop"
+	local p = UiStyle.SCALE[c]
+	local res = UiStyle.TOUCH_RESERVE[c]
+	return { class = c, touch = res ~= nil, scale = UiStyle.uiScale(vw, vh, c), edge = p.edge, gap = p.gap, joy = res and res.joy or nil, jump = res and res.jump or nil }
+end
+
+-- Sobriété au départ : le rail se dévoile avec l'avancement (jamais pendant une action). Étape 1 (premier lancement, avant la première éclosion) :
+-- pièces, objectif et « Plus » seulement (réglages, arrêter le tutoriel). Étape 2 (première éclosion) : + Boutique, Pets, Missions, compteur de vitesse.
+-- Étape 3 (étape « combat » du tutoriel, tutoriel fini ou passé, profil existant, joueur expérimenté ou 10 min de session) : tout (Combat, Robux).
+UiStyle.REVEAL = {
+	stages = {
+		{ more = true },
+		{ more = true, shop = true, dex = true, quests = true, speed = true },
+		{ more = true, shop = true, dex = true, quests = true, speed = true, combat = true, robux = true },
+	},
+	safetySeconds = 600, -- filet : jamais bloqué en sobriété plus de 10 min
+	veteranHatched = 5, -- tutoriel rejoué par un joueur qui a déjà des pets : tout reste visible
+	combatStep = 5, -- index de l'étape « premier combat » (Onboarding.STEPS)
+	hatchStep = 4, -- index de l'étape qui suit l'éclosion
+}
+-- info = { onb = index d'étape du tutoriel (nil = fini / passé / profil existant), hatched = éclosions, played = secondes de session, known = état reçu }.
+function UiStyle.revealStage(info)
+	local R = UiStyle.REVEAL
+	if type(info) ~= "table" or info.known == false then
+		return 1 -- état serveur pas encore reçu : sobre par défaut (jamais un menu complet qui se vide ensuite)
+	end
+	local hatched = (type(info.hatched) == "number" and info.hatched == info.hatched) and info.hatched or 0
+	local played = (type(info.played) == "number" and info.played == info.played) and info.played or 0
+	if type(info.onb) ~= "number" or hatched >= R.veteranHatched or played >= R.safetySeconds or info.onb >= R.combatStep then
+		return 3
+	end
+	if info.onb >= R.hatchStep or hatched >= 1 then
+		return 2
+	end
+	return 1
+end
+function UiStyle.revealVisible(key, stage)
+	local st = UiStyle.REVEAL.stages[(type(stage) == "number" and stage >= 1 and stage <= 3) and math.floor(stage) or 3]
+	return st[key] == true
+end
+-- Mots des boutons dévoilés en passant de l'étape `from` à `to` (ordre du rail) : pour UNE notification « Nouveau : ... ».
+function UiStyle.revealNew(from, to, rail)
+	local out = {}
+	if type(from) ~= "number" or type(to) ~= "number" or to <= from then
+		return out
+	end
+	for _, r in ipairs(rail or UiStyle.RAIL) do
+		if UiStyle.revealVisible(r.key, to) and not UiStyle.revealVisible(r.key, from) then
+			out[#out + 1] = r.word
+		end
+	end
+	return out
+end
+
+-- Pastilles du rail : jamais sur un bouton caché, 2 au plus en même temps (REFONTE_V3 §2), par priorité d'action (récompense à réclamer d'abord).
+UiStyle.DOTS_MAX = 2
+UiStyle.DOT_ORDER = { "quests", "more", "dex", "shop", "combat", "robux" }
+function UiStyle.dotsShown(want, visible)
+	local out, n = {}, 0
+	for _, k in ipairs(UiStyle.DOT_ORDER) do
+		local on = type(want) == "table" and want[k] == true and (type(visible) ~= "table" or visible[k] ~= false) and n < UiStyle.DOTS_MAX
+		if on then
+			n = n + 1
+		end
+		out[k] = on
+	end
+	return out
+end
+
+-- Carte d'éclosion 2D (340 x 240 px) : échelle et centre vertical pour qu'elle tienne dans l'écran (<= 80 % de la hauteur, <= 90 % de la largeur),
+-- centrée à 30 % de la hauteur quand c'est possible ; petit écran (plus petit côté < 500 px) : <= 0,78 pour que le nom (28 px) reste <= 22 px réels.
+-- Retourne (échelle <= 1, centreY en px).
+UiStyle.POP = { w = 340, h = 240, hFrac = 0.8, wFrac = 0.9, yFrac = 0.3, margin = 4, smallMax = 0.78 }
+function UiStyle.popFit(vw, vh)
+	local P = UiStyle.POP
+	local w, h = posNum(vw, 900), posNum(vh, 520)
+	local k = math.min(1, P.hFrac * h / P.h, P.wFrac * w / P.w)
+	if math.min(w, h) < UiStyle.DEVICE.phoneMinDim then
+		k = math.min(k, P.smallMax)
+	end
+	local half = P.h * k / 2
+	local cy = math.max(P.yFrac * h, half + P.margin)
+	return k, math.min(cy, h - half - P.margin)
 end
 
 return UiStyle
@@ -53799,7 +54080,7 @@ local function pill(y, icon, tint)
 			ci.Position = UDim2.fromOffset(8, 7)
 		end
 	else
-		text(f, { Position = UDim2.fromOffset(8, 0), Size = UDim2.fromOffset(38, 52), Text = icon, TextSize = 28, TextColor3 = tint })
+		text(f, { Position = UDim2.fromOffset(8, 0), Size = UDim2.fromOffset(38, 52), Text = icon, TextSize = 24, TextColor3 = tint }) -- UI adaptative : 24 (UiStyle.HUD_TEXT) : <= 22 px réels sur téléphone, <= 32 ailleurs
 	end
 	local big = text(f, { Position = UDim2.fromOffset(50, 4), Size = UDim2.new(1, -56, 0, 28), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 24, Text = "0", TextStrokeTransparency = 0.6 })
 	local small = text(f, { Position = UDim2.fromOffset(50, 31), Size = UDim2.new(1, -56, 0, 16), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 13, TextColor3 = COL.muted, Text = "" })
@@ -53904,11 +54185,13 @@ local function toastPrio(msg)
 	return 1
 end
 local function toastPump()
-	local blocked = player:GetAttribute("CineActive") == true
+	-- UI adaptative : le bandeau de zone (Ambience) partage l'emplacement des notifications : elles attendent sa fin (ZoneBannerUntil, attribut local)
+	local blocked = player:GetAttribute("CineActive") == true or os.clock() < (tonumber(player:GetAttribute("ZoneBannerUntil")) or 0)
 	if not blocked and os.clock() >= toastQ.busyUntil then
 		local e = L10.UiStyle.toastNext(toastQ.q, os.clock())
 		if e then
 			toastQ.busyUntil = os.clock() + math.max(L10.UiStyle.TOAST.seconds, L15.Onboarding.readSeconds(L10.UiStyle.toastText(e))) + 0.15
+			player:SetAttribute("ToastBusyUntil", toastQ.busyUntil) -- lu par Ambience : pas de bandeau de zone par-dessus une notification
 			toastShow(L10.UiStyle.toastText(e), e.extra)
 		end
 	end
@@ -54110,7 +54393,14 @@ local function revealCard(info, viaFx, quiet)
 	popName.TextColor3 = tier.color
 	popInfo.Text = tier.name .. "  ·  +" .. fmt(info.inc) .. "/s"
 	pop.Visible = true
-	popScale.Scale = 0.2
+	-- UI adaptative : la carte (340 x 240 px) tient dans l'écran (elle dépassait en haut sur téléphone en paysage) : échelle et centre de UiStyle.popFit
+	pcall(function()
+		local a = gui.AbsoluteSize
+		local k, cy = L10.UiStyle.popFit(a.X, a.Y)
+		L15.popK = k
+		pop.Position = UDim2.new(0.5, 0, 0, cy)
+	end)
+	popScale.Scale = 0.2 * (L15.popK or 1)
 	-- Révélation par rareté : style calculé (Reveal.style) d'après la rareté et la probabilité réelle « 1 sur N » envoyée par le serveur.
 	local oneIn = type(info.oneIn) == "number" and info.oneIn > 0 and info.oneIn or nil
 	-- lot 10 : compteur de référence figé par le serveur (Odds.label, identique pour tous) ; repli sur la probabilité réelle si le serveur ne l'a pas envoyé
@@ -54163,7 +54453,7 @@ local function revealCard(info, viaFx, quiet)
 			hum.CameraOffset = Vector3.zero
 		end)
 	end
-	TweenService:Create(popScale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	TweenService:Create(popScale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = L15.popK or 1 }):Play()
 	task.delay(st.secret and 3.4 or (short and 2 or 2.6), function()
 		if token == popToken then
 			pop.Visible = false
@@ -55797,7 +56087,9 @@ for _, r in ipairs(L10.UiStyle.RAIL) do
 	navDefs[#navDefs + 1] = { r.key, r.icon, r.word, r.iconKey }
 end
 local navBar = make("Frame", { Size = UDim2.fromOffset(Layout.NAV_BUTTON, #navDefs * (Layout.NAV_BUTTON + Layout.NAV_GAP) - Layout.NAV_GAP), BackgroundTransparency = 1 }, hudRoot)
-make("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, Padding = UDim.new(0, Layout.NAV_GAP), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, navBar)
+-- UI adaptative : grille (colonne au bureau, barre horizontale entre joystick et saut sur téléphone en paysage, 1-2 colonnes sur tablette) réglée par applyLayout
+-- d'après Layout.rects (nav.dir / cols / rows / gap) ; les boutons pas encore dévoilés (Visible = false) ne prennent aucune case.
+L15.navGrid = make("UIGridLayout", { CellSize = UDim2.fromOffset(Layout.NAV_BUTTON, Layout.NAV_BUTTON), CellPadding = UDim2.fromOffset(Layout.NAV_GAP, Layout.NAV_GAP), FillDirection = Enum.FillDirection.Vertical, FillDirectionMaxCells = #navDefs, SortOrder = Enum.SortOrder.LayoutOrder }, navBar)
 local navDots = {}
 for i, n in ipairs(navDefs) do
 	local gold = n[1] == "robux"
@@ -55830,6 +56122,57 @@ for i, n in ipairs(navDefs) do
 end
 navDots.bonus = navDots.more -- Bonus est rangé dans « Plus » : sa pastille s'affiche sur « Plus »
 navDots.top = navDots.more
+-- UI adaptative : sobriété au départ (UiStyle.revealStage, testé) : au premier lancement, pièces + objectif + « Plus » seulement ; Boutique, Pets,
+-- Missions et la vitesse arrivent après la première éclosion ; Combat et Robux à l'étape « combat » du tutoriel (ou tutoriel fini / passé, profil existant,
+-- 10 min de session). Chaque arrivée : un petit rebond du bouton et UNE notification (file unique). Les pastilles : 2 au plus, jamais sur un bouton caché.
+L15.joinT = os.clock()
+L15.reveal = { stage = nil }
+function L15.applyReveal()
+	local st = state
+	local stage = L10.UiStyle.revealStage({ known = st ~= nil, onb = (st and type(st.onb) == "table") and st.onb.index or nil, hatched = st and st.hatched or 0, played = os.clock() - L15.joinT })
+	local R = L15.reveal
+	if R.stage and stage < R.stage then
+		stage = R.stage -- jamais de retour en arrière dans la session (tutoriel rejoué : les boutons déjà là restent)
+	end
+	if R.stage ~= stage then
+		local prev = R.known and R.stage or nil -- avant le premier état serveur : pas de rebond ni de « Nouveau » (joueur existant qui arrive)
+		R.stage = stage
+		for _, n in ipairs(navDefs) do
+			local b = navBar:FindFirstChild("Nav_" .. n[1])
+			if b then
+				local show = L10.UiStyle.revealVisible(n[1], stage)
+				local sc = b:FindFirstChildOfClass("UIScale")
+				if show and not b.Visible and prev ~= nil and sc then
+					sc.Scale = 0.5
+					TweenService:Create(sc, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+				end
+				b.Visible = show
+			end
+		end
+		speedFrame.Visible = L10.UiStyle.revealVisible("speed", stage)
+		local words = L10.UiStyle.revealNew(prev, stage) -- vide quand prev = nil
+		if #words > 0 then
+			toast("Nouveau dans le menu : " .. table.concat(words, ", "))
+		end
+		if L15.applyLayout then
+			L15.applyLayout() -- le rail se resserre ou s'agrandit (boutons dévoilés seulement)
+		end
+	end
+	R.known = R.known or st ~= nil
+	local want, vis = {}, {}
+	for _, n in ipairs(navDefs) do
+		local d, b = navDots[n[1]], navBar:FindFirstChild("Nav_" .. n[1])
+		want[n[1]] = d ~= nil and d.Visible
+		vis[n[1]] = b ~= nil and b.Visible
+	end
+	local shown = L10.UiStyle.dotsShown(want, vis)
+	for k, on in pairs(shown) do
+		if navDots[k] and navDots[k].Visible ~= on then
+			navDots[k].Visible = on
+		end
+	end
+end
+L15.applyReveal()
 -- Boutique Robux en 1 clic : panneau Boutique ouvert directement sur l'onglet « R$ Robux » (un 2e appui le referme).
 function L15.openRobux()
 	if panel and panel.name == "shop" and panel.tab == "robux" then
@@ -55885,7 +56228,8 @@ objCard.Activated:Connect(function()
 end)
 -- Refonte du début de jeu : « Passer › » est À DROITE de la carte (il ne recouvre plus son texte) : zone d'appui 58 x 44, pastille visible « Pill » 54 x 26.
 -- UN appui saute l'étape en cours seulement (onbNext, le serveur accepte une demande par seconde) ; « Arrêter » tout le tutoriel est dans le menu Plus.
-local skipBtn = make("TextButton", { Name = "SkipHit", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(1, 4, 0, 0), Size = UDim2.fromOffset(58, 44), BackgroundTransparency = 1, Text = "", Visible = false, ZIndex = 3 }, objCard)
+local skipBtn = make("TextButton", { Name = "SkipHit", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(1, 4, 0, 0), Size = UDim2.fromOffset(58, 44), BackgroundTransparency = 1, Text = "", Visible = false, ZIndex = 3 }, objCard) -- hauteur 52 sur tactile (44 px réels après l'échelle), réglée par applyLayout
+L15.skipBtn = skipBtn
 local skipPill = make("TextLabel", { Name = "Pill", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.fromOffset(54, 26), BackgroundColor3 = COL.panel, Text = "Passer ›", Font = FONT, TextSize = 12, TextColor3 = COL.text, Active = false, ZIndex = 4 }, skipBtn)
 corner(skipPill, 9)
 local refreshObjective
@@ -55983,7 +56327,7 @@ end
 local offerCard = text(hudRoot, { Size = UDim2.fromOffset(260, 44), TextSize = 14, TextColor3 = COL.dark, BackgroundColor3 = COL.green, BackgroundTransparency = 0, TextWrapped = true, Text = "", Visible = false })
 offerCard.Active = true
 corner(offerCard, 12)
-make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 44) }, offerCard) -- polish : le texte ne passe plus sous le ✕
+L15.offerPad = make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 44) }, offerCard) -- polish : le texte ne passe plus sous le ✕
 L10.fit(offerCard, 14, 10)
 -- lot 26 (P4-6) : ✕ = zone d'appui 44 x 44 (toute la hauteur de la carte, à droite), pastille visible de 26 px conservée (enfant « Face »)
 local offerClose = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(44, 44), BackgroundTransparency = 1, Text = "", ZIndex = 3 }, offerCard)
@@ -55995,6 +56339,7 @@ local function hideOffer()
 	offerCard.Visible = false
 end
 local offerBtn = make("TextButton", { BackgroundTransparency = 1, Size = UDim2.new(1, -44, 1, 0), Text = "", ZIndex = 2 }, offerCard)
+L15.offerClose, L15.offerBtn = offerClose, offerBtn -- UI adaptative : ✕ et zone d'appui redimensionnés par applyLayout (44 px réels sur tactile)
 local offerMode = "bonus" -- "bonus" (achat de boost) ou "revive" (relance au château)
 offerBtn.Activated:Connect(function()
 	hideOffer()
@@ -56033,6 +56378,9 @@ offerClose.Activated:Connect(function()
 end)
 -- Écran plein en cours (cinématique, éclosion 3D) : aucun autre message important ne s'ouvre par-dessus.
 function L15.overlayBusy()
+	if L15.awayCard and L15.awayCard.Visible then
+		return true -- UI adaptative : sur tactile, la carte « gains d'absence » occupe la même place que l'offre : l'offre attend
+	end
 	if player:GetAttribute("CineActive") == true then
 		return true
 	end
@@ -56128,23 +56476,59 @@ local function applyLayout()
 	if okA and type(aw) == "number" and type(ah) == "number" and aw >= 50 and ah >= 50 then
 		w, h, cut = aw, ah, vs.Y - ah
 	end
-	local rects, scale, dw, dh = Layout.rects(w, h, #navDefs, Layout.topPad(cut))
+	-- UI adaptative : classe d'appareil (téléphone, tablette, bureau, console) et facteur d'échelle CENTRAL (UiStyle.deviceProfile) ; recalculé à chaque
+	-- changement de taille (rotation, fenêtre). Le rail ne compte que les boutons déjà dévoilés (sobriété au départ, L15.applyReveal).
+	local cls = L10.UiStyle.deviceClass(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled, UserInputService.GamepadEnabled, vs.X, vs.Y)
+	L15.device = L10.UiStyle.deviceProfile(cls, w, h)
+	local navShown = 0
+	for _, c in ipairs(navBar:GetChildren()) do
+		if c:IsA("GuiObject") and c.Visible then
+			navShown += 1
+		end
+	end
+	local rects, scale, dw, dh, ex = Layout.rects(w, h, math.max(1, navShown), Layout.topPad(cut), L15.device)
 	hudScale.Scale = scale
 	hudRoot.Size = UDim2.fromOffset(dw, dh)
 	if L15.toolsFrame then -- retour Studio : sous la colonne de gauche (plus d'ancrage au milieu de l'écran qui chevauchait la vitesse et l'objectif)
-		local tr = Layout.tools(rects)
+		local tr = ex.tools -- Layout.tools(rects) au bureau ; sur tactile, place calculée par Layout.touchRects
 		L15.toolsFrame.Position = UDim2.fromOffset(tr.x, tr.y)
+		L15.toolsFrame.Size = UDim2.fromOffset(tr.w, tr.h)
 	end
 	for name, obj in pairs(hudParts) do
 		local r = rects[name]
 		if r then
 			obj.Position = UDim2.fromOffset(r.x, r.y)
-			if name == "banner" or name == "hint" or name == "toasts" or name == "offer" then
-				obj.Size = UDim2.fromOffset(r.w, r.h)
+			if name ~= "nav" then
+				obj.Size = UDim2.fromOffset(r.w, r.h) -- UI adaptative : tailles du profil (pastilles plus étroites sur téléphone)
 			end
 		end
 	end
+	L15.coinsRect = rects.pillCoins
+	local nv = rects.nav
+	navBar.Size = UDim2.fromOffset(nv.w, nv.h)
+	L15.navGrid.CellPadding = UDim2.fromOffset(nv.gap or Layout.NAV_GAP, nv.gap or Layout.NAV_GAP)
+	L15.navGrid.FillDirection = nv.dir == "h" and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical
+	L15.navGrid.FillDirectionMaxCells = math.max(1, (nv.dir == "h" and nv.cols or nv.rows) or navShown)
+	-- cibles tactiles : 52 px de conception (44 px réels à l'échelle plancher) pour Passer, la porte et le ✕ de l'offre
+	local T = ex.target or 44
+	L15.skipBtn.Size = UDim2.fromOffset(58, T)
+	L15.offerClose.Size = UDim2.fromOffset(T, T)
+	L15.offerBtn.Size = UDim2.new(1, -T, 1, 0)
+	L15.offerPad.PaddingRight = UDim.new(0, T)
+	if L15.doorBtn then
+		L15.doorBtn.Size = UDim2.fromOffset(160, T)
+		L15.freshLabel.Position = UDim2.fromOffset(0, T + 6)
+	end
+	if L15.awayCard then -- carte « gains d'absence » : place libre calculée (en haut au centre, ou à la place du conseil sur tactile)
+		L15.awayCard.AnchorPoint = Vector2.zero
+		L15.awayCard.Position = UDim2.fromOffset(ex.away.x, ex.away.y)
+		L15.awayCard.Size = UDim2.fromOffset(ex.away.w, ex.away.h)
+	end
+	-- emplacement UNIQUE des messages passagers (notifications et bandeau de zone d'Ambience), en px réels dans le repère de l'interface (attribut LOCAL)
+	local m = ex.msg
+	player:SetAttribute("UiMsgSlot", Rect.new(m.x * scale, m.y * scale, (m.x + m.w) * scale, (m.y + m.h) * scale))
 end
+L15.applyLayout = applyLayout
 applyLayout()
 local function watchViewport()
 	local cam = workspace.CurrentCamera
@@ -56199,9 +56583,15 @@ awayCard.Activated:Connect(function()
 	RAction:FireServer("claimAway")
 	awayCard.Visible = false
 end)
+L15.awayCard = awayCard
+-- UI adaptative : l'état « inactif » ne prend plus une ligne au centre de l'écran (elle chevauchait l'objectif sur téléphone) : il s'affiche dans la
+-- pastille des pièces (« En pause : bouge ! » à la place du revenu, en orange), là où le joueur regarde ses gains.
 local idleLabel = text(hudRoot, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 108), Size = UDim2.fromOffset(300, 22), TextSize = 14, TextColor3 = Color3.fromRGB(255, 220, 140), Text = "💤 Inactif : revenus en pause (bouge pour reprendre)", Visible = false })
 player:GetAttributeChangedSignal("Idle"):Connect(function()
-	idleLabel.Visible = player:GetAttribute("Idle") == true
+	idleLabel.Visible = false
+	if L15.refreshStats then
+		L15.refreshStats()
+	end
 end)
 -- Boutons de base (lot 4) : « Fermer la porte » (durée selon le niveau, recharge 60 s) et « Je suis prêt pour le PvP » (fin de la protection débutant, 🐣) ;
 -- compte à rebours de fraîcheur de l'œuf porté (Légendaire+ chez Zed). Le client n'envoie que des intentions : le serveur décide.
@@ -56217,6 +56607,8 @@ end)
 -- Retour Studio : la bulle verte « Je suis prêt pour le PvP » (proposition de combat permanente) n'est plus sur le HUD : elle est rangée dans « Plus »
 -- (ligne « Protection débutant », visible seulement tant que la protection dure). Même remote newbieOff, le serveur décide.
 local freshLabel = text(toolsFrame, { Position = UDim2.fromOffset(0, 50), Size = UDim2.fromOffset(160, 24), TextSize = 14, TextColor3 = Color3.fromRGB(160, 220, 255), Text = "", Visible = false })
+L15.doorBtn, L15.freshLabel = doorBtn, freshLabel
+applyLayout() -- UI adaptative : porte de 52 px de conception sur tactile (44 px réels)
 task.spawn(function()
 	while true do
 		local nowRaw = workspace:GetServerTimeNow()
@@ -56844,6 +57236,10 @@ local function refreshStats()
 	end
 	coinsBig.Text = fmt(shownCoins)
 	coinsSmall.Text = "+" .. fmt(player:GetAttribute("Income") or 0) .. "/s"
+	if player:GetAttribute("Idle") == true then
+		coinsSmall.Text = "En pause : bouge !" -- UI adaptative : remplace la ligne « Inactif » du centre de l'écran
+	end
+	coinsSmall.TextColor3 = player:GetAttribute("Idle") == true and Color3.fromRGB(255, 190, 110) or COL.muted
 	speedBig.Text = fmt(math.floor(player:GetAttribute("Speed") or 0))
 	for b, cost in pairs(costBtns) do
 		if b.Parent then
@@ -56861,8 +57257,11 @@ player:GetAttributeChangedSignal("Coins"):Connect(function()
 	if delta > math.max((player:GetAttribute("Income") or 0) * 2.5, 8) then
 		coinsScale.Scale = 1.18
 		TweenService:Create(coinsScale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-		local f = text(hudRoot, { Position = UDim2.fromOffset(212, 16), Size = UDim2.fromOffset(120, 30), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 22, TextColor3 = COL.green, Text = "+" .. fmt(delta), TextStrokeTransparency = 0.3 })
-		TweenService:Create(f, TweenInfo.new(1.1), { Position = UDim2.fromOffset(212, -6), TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		-- UI adaptative : « +N » accroché au coin droit de la pastille des pièces (il passait sur la pastille de vitesse, rangée à droite sur téléphone)
+		local cr = L15.coinsRect or { x = 8, y = 8, w = 196 }
+		local fx, fy = cr.x + cr.w - 84, cr.y + 2
+		local f = text(hudRoot, { Position = UDim2.fromOffset(fx, fy), Size = UDim2.fromOffset(80, 24), TextXAlignment = Enum.TextXAlignment.Right, TextSize = 18, TextColor3 = COL.green, Text = "+" .. fmt(delta), TextStrokeTransparency = 0.3, ZIndex = 6 })
+		TweenService:Create(f, TweenInfo.new(1.1), { Position = UDim2.fromOffset(fx, fy - 10), TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
 		Debris:AddItem(f, 1.2)
 	end
 end)
@@ -56870,6 +57269,7 @@ for _, a in ipairs({ "Coins", "Income", "Speed" }) do
 	player:GetAttributeChangedSignal(a):Connect(refreshStats)
 end
 refreshStats()
+L15.refreshStats = refreshStats -- UI adaptative : rappelé quand l'état « inactif » change
 -- Compteur de pièces qui défile vers sa valeur (Easing.rollTo, approche exponentielle) au lieu de sauter.
 task.spawn(function()
 	while true do
@@ -56929,6 +57329,7 @@ task.spawn(function()
 				end
 			end
 			navDots.dex.Visible = achReady
+			L15.applyReveal() -- UI adaptative : dévoilement progressif du rail et 2 pastilles au plus
 			updateRuneLabels()
 			carryLbl.Visible = state.carry > 0
 			carryLbl.Text = "🥚 " .. state.carry .. "/" .. state.carryCap
@@ -59460,6 +59861,7 @@ local bannerGui = Instance.new("ScreenGui")
 bannerGui.Name = "ZoneBanner"
 bannerGui.ResetOnSpawn = false
 bannerGui.IgnoreGuiInset = false
+bannerGui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- UI adaptative : même repère que le HUD (emplacement des messages UiMsgSlot)
 bannerGui.DisplayOrder = 5
 local bannerFrame = Instance.new("Frame")
 bannerFrame.AnchorPoint = Vector2.new(0.5, 0)
@@ -59504,13 +59906,27 @@ local function bannerCtx()
 	return {
 		cine = player:GetAttribute("CineActive") == true,
 		tutorial = player:GetAttribute("TutoActive") == true,
-		banner = os.clock() < bannerUntil,
+		banner = os.clock() < bannerUntil or os.clock() < (tonumber(player:GetAttribute("ToastBusyUntil")) or 0), -- UI adaptative : une notification occupe l'emplacement
 		modal = (panel ~= nil and panel.Visible) or (type(modal) == "string" and UiStyle.RELEASING[modal] == true),
 	}
 end
 
+local bannerRetry = { zone = nil }
 local function showBanner(zone)
 	local b = Config.zoneBanner(zone)
+	local ctx = bannerCtx()
+	-- UI adaptative : une notification est à l'écran (emplacement unique des messages) : le bandeau attend sa fin (une seule nouvelle tentative, <= 4 s)
+	local toastWait = (tonumber(player:GetAttribute("ToastBusyUntil")) or 0) - os.clock()
+	if b and not bannerSeen[zone] and toastWait > 0 and toastWait <= 4 and bannerRetry.zone ~= zone and not ctx.cine and not ctx.tutorial and not ctx.modal then
+		bannerRetry.zone = zone
+		task.delay(toastWait + 0.2, function()
+			if current == zone then
+				showBanner(zone)
+			end
+			bannerRetry.zone = nil
+		end)
+		return
+	end
 	if not b or not UiStyle.bannerShould(bannerSeen, zone, bannerCtx()) then
 		return
 	end
@@ -59521,6 +59937,15 @@ local function showBanner(zone)
 	local r = UiStyle.bannerRect(vs.X, vs.Y)
 	local B = UiStyle.BANNER
 	bannerFrame.Size = UDim2.fromOffset(r.w, r.h)
+	-- UI adaptative : le bandeau s'affiche dans l'emplacement unique des messages passagers publié par Client (jamais sur le HUD ni sur une notification)
+	local slot = player:GetAttribute("UiMsgSlot")
+	if typeof(slot) == "Rect" and slot.Width >= 60 and slot.Height >= 20 then
+		local w = math.min(r.w, slot.Width)
+		bannerFrame.AnchorPoint = Vector2.new(0, 0)
+		bannerFrame.Position = UDim2.fromOffset(math.floor(slot.Min.X + (slot.Width - w) / 2), math.floor(slot.Min.Y))
+		bannerFrame.Size = UDim2.fromOffset(w, math.min(r.h, slot.Height))
+	end
+	player:SetAttribute("ZoneBannerUntil", os.clock() + UiStyle.bannerDuration()) -- les notifications attendent la fin du bandeau
 	bTitleCap.MaxTextSize = r.text
 	bTitle.Text = b.title
 	bTitle.TextColor3 = b.color

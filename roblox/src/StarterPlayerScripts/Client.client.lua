@@ -323,7 +323,7 @@ local function pill(y, icon, tint)
 			ci.Position = UDim2.fromOffset(8, 7)
 		end
 	else
-		text(f, { Position = UDim2.fromOffset(8, 0), Size = UDim2.fromOffset(38, 52), Text = icon, TextSize = 28, TextColor3 = tint })
+		text(f, { Position = UDim2.fromOffset(8, 0), Size = UDim2.fromOffset(38, 52), Text = icon, TextSize = 24, TextColor3 = tint }) -- UI adaptative : 24 (UiStyle.HUD_TEXT) : <= 22 px réels sur téléphone, <= 32 ailleurs
 	end
 	local big = text(f, { Position = UDim2.fromOffset(50, 4), Size = UDim2.new(1, -56, 0, 28), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 24, Text = "0", TextStrokeTransparency = 0.6 })
 	local small = text(f, { Position = UDim2.fromOffset(50, 31), Size = UDim2.new(1, -56, 0, 16), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 13, TextColor3 = COL.muted, Text = "" })
@@ -428,11 +428,13 @@ local function toastPrio(msg)
 	return 1
 end
 local function toastPump()
-	local blocked = player:GetAttribute("CineActive") == true
+	-- UI adaptative : le bandeau de zone (Ambience) partage l'emplacement des notifications : elles attendent sa fin (ZoneBannerUntil, attribut local)
+	local blocked = player:GetAttribute("CineActive") == true or os.clock() < (tonumber(player:GetAttribute("ZoneBannerUntil")) or 0)
 	if not blocked and os.clock() >= toastQ.busyUntil then
 		local e = L10.UiStyle.toastNext(toastQ.q, os.clock())
 		if e then
 			toastQ.busyUntil = os.clock() + math.max(L10.UiStyle.TOAST.seconds, L15.Onboarding.readSeconds(L10.UiStyle.toastText(e))) + 0.15
+			player:SetAttribute("ToastBusyUntil", toastQ.busyUntil) -- lu par Ambience : pas de bandeau de zone par-dessus une notification
 			toastShow(L10.UiStyle.toastText(e), e.extra)
 		end
 	end
@@ -634,7 +636,14 @@ local function revealCard(info, viaFx, quiet)
 	popName.TextColor3 = tier.color
 	popInfo.Text = tier.name .. "  ·  +" .. fmt(info.inc) .. "/s"
 	pop.Visible = true
-	popScale.Scale = 0.2
+	-- UI adaptative : la carte (340 x 240 px) tient dans l'écran (elle dépassait en haut sur téléphone en paysage) : échelle et centre de UiStyle.popFit
+	pcall(function()
+		local a = gui.AbsoluteSize
+		local k, cy = L10.UiStyle.popFit(a.X, a.Y)
+		L15.popK = k
+		pop.Position = UDim2.new(0.5, 0, 0, cy)
+	end)
+	popScale.Scale = 0.2 * (L15.popK or 1)
 	-- Révélation par rareté : style calculé (Reveal.style) d'après la rareté et la probabilité réelle « 1 sur N » envoyée par le serveur.
 	local oneIn = type(info.oneIn) == "number" and info.oneIn > 0 and info.oneIn or nil
 	-- lot 10 : compteur de référence figé par le serveur (Odds.label, identique pour tous) ; repli sur la probabilité réelle si le serveur ne l'a pas envoyé
@@ -687,7 +696,7 @@ local function revealCard(info, viaFx, quiet)
 			hum.CameraOffset = Vector3.zero
 		end)
 	end
-	TweenService:Create(popScale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	TweenService:Create(popScale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = L15.popK or 1 }):Play()
 	task.delay(st.secret and 3.4 or (short and 2 or 2.6), function()
 		if token == popToken then
 			pop.Visible = false
@@ -2321,7 +2330,9 @@ for _, r in ipairs(L10.UiStyle.RAIL) do
 	navDefs[#navDefs + 1] = { r.key, r.icon, r.word, r.iconKey }
 end
 local navBar = make("Frame", { Size = UDim2.fromOffset(Layout.NAV_BUTTON, #navDefs * (Layout.NAV_BUTTON + Layout.NAV_GAP) - Layout.NAV_GAP), BackgroundTransparency = 1 }, hudRoot)
-make("UIListLayout", { FillDirection = Enum.FillDirection.Vertical, Padding = UDim.new(0, Layout.NAV_GAP), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, navBar)
+-- UI adaptative : grille (colonne au bureau, barre horizontale entre joystick et saut sur téléphone en paysage, 1-2 colonnes sur tablette) réglée par applyLayout
+-- d'après Layout.rects (nav.dir / cols / rows / gap) ; les boutons pas encore dévoilés (Visible = false) ne prennent aucune case.
+L15.navGrid = make("UIGridLayout", { CellSize = UDim2.fromOffset(Layout.NAV_BUTTON, Layout.NAV_BUTTON), CellPadding = UDim2.fromOffset(Layout.NAV_GAP, Layout.NAV_GAP), FillDirection = Enum.FillDirection.Vertical, FillDirectionMaxCells = #navDefs, SortOrder = Enum.SortOrder.LayoutOrder }, navBar)
 local navDots = {}
 for i, n in ipairs(navDefs) do
 	local gold = n[1] == "robux"
@@ -2354,6 +2365,57 @@ for i, n in ipairs(navDefs) do
 end
 navDots.bonus = navDots.more -- Bonus est rangé dans « Plus » : sa pastille s'affiche sur « Plus »
 navDots.top = navDots.more
+-- UI adaptative : sobriété au départ (UiStyle.revealStage, testé) : au premier lancement, pièces + objectif + « Plus » seulement ; Boutique, Pets,
+-- Missions et la vitesse arrivent après la première éclosion ; Combat et Robux à l'étape « combat » du tutoriel (ou tutoriel fini / passé, profil existant,
+-- 10 min de session). Chaque arrivée : un petit rebond du bouton et UNE notification (file unique). Les pastilles : 2 au plus, jamais sur un bouton caché.
+L15.joinT = os.clock()
+L15.reveal = { stage = nil }
+function L15.applyReveal()
+	local st = state
+	local stage = L10.UiStyle.revealStage({ known = st ~= nil, onb = (st and type(st.onb) == "table") and st.onb.index or nil, hatched = st and st.hatched or 0, played = os.clock() - L15.joinT })
+	local R = L15.reveal
+	if R.stage and stage < R.stage then
+		stage = R.stage -- jamais de retour en arrière dans la session (tutoriel rejoué : les boutons déjà là restent)
+	end
+	if R.stage ~= stage then
+		local prev = R.known and R.stage or nil -- avant le premier état serveur : pas de rebond ni de « Nouveau » (joueur existant qui arrive)
+		R.stage = stage
+		for _, n in ipairs(navDefs) do
+			local b = navBar:FindFirstChild("Nav_" .. n[1])
+			if b then
+				local show = L10.UiStyle.revealVisible(n[1], stage)
+				local sc = b:FindFirstChildOfClass("UIScale")
+				if show and not b.Visible and prev ~= nil and sc then
+					sc.Scale = 0.5
+					TweenService:Create(sc, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+				end
+				b.Visible = show
+			end
+		end
+		speedFrame.Visible = L10.UiStyle.revealVisible("speed", stage)
+		local words = L10.UiStyle.revealNew(prev, stage) -- vide quand prev = nil
+		if #words > 0 then
+			toast("Nouveau dans le menu : " .. table.concat(words, ", "))
+		end
+		if L15.applyLayout then
+			L15.applyLayout() -- le rail se resserre ou s'agrandit (boutons dévoilés seulement)
+		end
+	end
+	R.known = R.known or st ~= nil
+	local want, vis = {}, {}
+	for _, n in ipairs(navDefs) do
+		local d, b = navDots[n[1]], navBar:FindFirstChild("Nav_" .. n[1])
+		want[n[1]] = d ~= nil and d.Visible
+		vis[n[1]] = b ~= nil and b.Visible
+	end
+	local shown = L10.UiStyle.dotsShown(want, vis)
+	for k, on in pairs(shown) do
+		if navDots[k] and navDots[k].Visible ~= on then
+			navDots[k].Visible = on
+		end
+	end
+end
+L15.applyReveal()
 -- Boutique Robux en 1 clic : panneau Boutique ouvert directement sur l'onglet « R$ Robux » (un 2e appui le referme).
 function L15.openRobux()
 	if panel and panel.name == "shop" and panel.tab == "robux" then
@@ -2409,7 +2471,8 @@ objCard.Activated:Connect(function()
 end)
 -- Refonte du début de jeu : « Passer › » est À DROITE de la carte (il ne recouvre plus son texte) : zone d'appui 58 x 44, pastille visible « Pill » 54 x 26.
 -- UN appui saute l'étape en cours seulement (onbNext, le serveur accepte une demande par seconde) ; « Arrêter » tout le tutoriel est dans le menu Plus.
-local skipBtn = make("TextButton", { Name = "SkipHit", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(1, 4, 0, 0), Size = UDim2.fromOffset(58, 44), BackgroundTransparency = 1, Text = "", Visible = false, ZIndex = 3 }, objCard)
+local skipBtn = make("TextButton", { Name = "SkipHit", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(1, 4, 0, 0), Size = UDim2.fromOffset(58, 44), BackgroundTransparency = 1, Text = "", Visible = false, ZIndex = 3 }, objCard) -- hauteur 52 sur tactile (44 px réels après l'échelle), réglée par applyLayout
+L15.skipBtn = skipBtn
 local skipPill = make("TextLabel", { Name = "Pill", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.fromOffset(54, 26), BackgroundColor3 = COL.panel, Text = "Passer ›", Font = FONT, TextSize = 12, TextColor3 = COL.text, Active = false, ZIndex = 4 }, skipBtn)
 corner(skipPill, 9)
 local refreshObjective
@@ -2507,7 +2570,7 @@ end
 local offerCard = text(hudRoot, { Size = UDim2.fromOffset(260, 44), TextSize = 14, TextColor3 = COL.dark, BackgroundColor3 = COL.green, BackgroundTransparency = 0, TextWrapped = true, Text = "", Visible = false })
 offerCard.Active = true
 corner(offerCard, 12)
-make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 44) }, offerCard) -- polish : le texte ne passe plus sous le ✕
+L15.offerPad = make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 44) }, offerCard) -- polish : le texte ne passe plus sous le ✕
 L10.fit(offerCard, 14, 10)
 -- lot 26 (P4-6) : ✕ = zone d'appui 44 x 44 (toute la hauteur de la carte, à droite), pastille visible de 26 px conservée (enfant « Face »)
 local offerClose = make("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(44, 44), BackgroundTransparency = 1, Text = "", ZIndex = 3 }, offerCard)
@@ -2519,6 +2582,7 @@ local function hideOffer()
 	offerCard.Visible = false
 end
 local offerBtn = make("TextButton", { BackgroundTransparency = 1, Size = UDim2.new(1, -44, 1, 0), Text = "", ZIndex = 2 }, offerCard)
+L15.offerClose, L15.offerBtn = offerClose, offerBtn -- UI adaptative : ✕ et zone d'appui redimensionnés par applyLayout (44 px réels sur tactile)
 local offerMode = "bonus" -- "bonus" (achat de boost) ou "revive" (relance au château)
 offerBtn.Activated:Connect(function()
 	hideOffer()
@@ -2557,6 +2621,9 @@ offerClose.Activated:Connect(function()
 end)
 -- Écran plein en cours (cinématique, éclosion 3D) : aucun autre message important ne s'ouvre par-dessus.
 function L15.overlayBusy()
+	if L15.awayCard and L15.awayCard.Visible then
+		return true -- UI adaptative : sur tactile, la carte « gains d'absence » occupe la même place que l'offre : l'offre attend
+	end
 	if player:GetAttribute("CineActive") == true then
 		return true
 	end
@@ -2652,23 +2719,59 @@ local function applyLayout()
 	if okA and type(aw) == "number" and type(ah) == "number" and aw >= 50 and ah >= 50 then
 		w, h, cut = aw, ah, vs.Y - ah
 	end
-	local rects, scale, dw, dh = Layout.rects(w, h, #navDefs, Layout.topPad(cut))
+	-- UI adaptative : classe d'appareil (téléphone, tablette, bureau, console) et facteur d'échelle CENTRAL (UiStyle.deviceProfile) ; recalculé à chaque
+	-- changement de taille (rotation, fenêtre). Le rail ne compte que les boutons déjà dévoilés (sobriété au départ, L15.applyReveal).
+	local cls = L10.UiStyle.deviceClass(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled, UserInputService.GamepadEnabled, vs.X, vs.Y)
+	L15.device = L10.UiStyle.deviceProfile(cls, w, h)
+	local navShown = 0
+	for _, c in ipairs(navBar:GetChildren()) do
+		if c:IsA("GuiObject") and c.Visible then
+			navShown += 1
+		end
+	end
+	local rects, scale, dw, dh, ex = Layout.rects(w, h, math.max(1, navShown), Layout.topPad(cut), L15.device)
 	hudScale.Scale = scale
 	hudRoot.Size = UDim2.fromOffset(dw, dh)
 	if L15.toolsFrame then -- retour Studio : sous la colonne de gauche (plus d'ancrage au milieu de l'écran qui chevauchait la vitesse et l'objectif)
-		local tr = Layout.tools(rects)
+		local tr = ex.tools -- Layout.tools(rects) au bureau ; sur tactile, place calculée par Layout.touchRects
 		L15.toolsFrame.Position = UDim2.fromOffset(tr.x, tr.y)
+		L15.toolsFrame.Size = UDim2.fromOffset(tr.w, tr.h)
 	end
 	for name, obj in pairs(hudParts) do
 		local r = rects[name]
 		if r then
 			obj.Position = UDim2.fromOffset(r.x, r.y)
-			if name == "banner" or name == "hint" or name == "toasts" or name == "offer" then
-				obj.Size = UDim2.fromOffset(r.w, r.h)
+			if name ~= "nav" then
+				obj.Size = UDim2.fromOffset(r.w, r.h) -- UI adaptative : tailles du profil (pastilles plus étroites sur téléphone)
 			end
 		end
 	end
+	L15.coinsRect = rects.pillCoins
+	local nv = rects.nav
+	navBar.Size = UDim2.fromOffset(nv.w, nv.h)
+	L15.navGrid.CellPadding = UDim2.fromOffset(nv.gap or Layout.NAV_GAP, nv.gap or Layout.NAV_GAP)
+	L15.navGrid.FillDirection = nv.dir == "h" and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical
+	L15.navGrid.FillDirectionMaxCells = math.max(1, (nv.dir == "h" and nv.cols or nv.rows) or navShown)
+	-- cibles tactiles : 52 px de conception (44 px réels à l'échelle plancher) pour Passer, la porte et le ✕ de l'offre
+	local T = ex.target or 44
+	L15.skipBtn.Size = UDim2.fromOffset(58, T)
+	L15.offerClose.Size = UDim2.fromOffset(T, T)
+	L15.offerBtn.Size = UDim2.new(1, -T, 1, 0)
+	L15.offerPad.PaddingRight = UDim.new(0, T)
+	if L15.doorBtn then
+		L15.doorBtn.Size = UDim2.fromOffset(160, T)
+		L15.freshLabel.Position = UDim2.fromOffset(0, T + 6)
+	end
+	if L15.awayCard then -- carte « gains d'absence » : place libre calculée (en haut au centre, ou à la place du conseil sur tactile)
+		L15.awayCard.AnchorPoint = Vector2.zero
+		L15.awayCard.Position = UDim2.fromOffset(ex.away.x, ex.away.y)
+		L15.awayCard.Size = UDim2.fromOffset(ex.away.w, ex.away.h)
+	end
+	-- emplacement UNIQUE des messages passagers (notifications et bandeau de zone d'Ambience), en px réels dans le repère de l'interface (attribut LOCAL)
+	local m = ex.msg
+	player:SetAttribute("UiMsgSlot", Rect.new(m.x * scale, m.y * scale, (m.x + m.w) * scale, (m.y + m.h) * scale))
 end
+L15.applyLayout = applyLayout
 applyLayout()
 local function watchViewport()
 	local cam = workspace.CurrentCamera
@@ -2723,9 +2826,15 @@ awayCard.Activated:Connect(function()
 	RAction:FireServer("claimAway")
 	awayCard.Visible = false
 end)
+L15.awayCard = awayCard
+-- UI adaptative : l'état « inactif » ne prend plus une ligne au centre de l'écran (elle chevauchait l'objectif sur téléphone) : il s'affiche dans la
+-- pastille des pièces (« En pause : bouge ! » à la place du revenu, en orange), là où le joueur regarde ses gains.
 local idleLabel = text(hudRoot, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 108), Size = UDim2.fromOffset(300, 22), TextSize = 14, TextColor3 = Color3.fromRGB(255, 220, 140), Text = "💤 Inactif : revenus en pause (bouge pour reprendre)", Visible = false })
 player:GetAttributeChangedSignal("Idle"):Connect(function()
-	idleLabel.Visible = player:GetAttribute("Idle") == true
+	idleLabel.Visible = false
+	if L15.refreshStats then
+		L15.refreshStats()
+	end
 end)
 -- Boutons de base (lot 4) : « Fermer la porte » (durée selon le niveau, recharge 60 s) et « Je suis prêt pour le PvP » (fin de la protection débutant, 🐣) ;
 -- compte à rebours de fraîcheur de l'œuf porté (Légendaire+ chez Zed). Le client n'envoie que des intentions : le serveur décide.
@@ -2741,6 +2850,8 @@ end)
 -- Retour Studio : la bulle verte « Je suis prêt pour le PvP » (proposition de combat permanente) n'est plus sur le HUD : elle est rangée dans « Plus »
 -- (ligne « Protection débutant », visible seulement tant que la protection dure). Même remote newbieOff, le serveur décide.
 local freshLabel = text(toolsFrame, { Position = UDim2.fromOffset(0, 50), Size = UDim2.fromOffset(160, 24), TextSize = 14, TextColor3 = Color3.fromRGB(160, 220, 255), Text = "", Visible = false })
+L15.doorBtn, L15.freshLabel = doorBtn, freshLabel
+applyLayout() -- UI adaptative : porte de 52 px de conception sur tactile (44 px réels)
 task.spawn(function()
 	while true do
 		local nowRaw = workspace:GetServerTimeNow()
@@ -3368,6 +3479,10 @@ local function refreshStats()
 	end
 	coinsBig.Text = fmt(shownCoins)
 	coinsSmall.Text = "+" .. fmt(player:GetAttribute("Income") or 0) .. "/s"
+	if player:GetAttribute("Idle") == true then
+		coinsSmall.Text = "En pause : bouge !" -- UI adaptative : remplace la ligne « Inactif » du centre de l'écran
+	end
+	coinsSmall.TextColor3 = player:GetAttribute("Idle") == true and Color3.fromRGB(255, 190, 110) or COL.muted
 	speedBig.Text = fmt(math.floor(player:GetAttribute("Speed") or 0))
 	for b, cost in pairs(costBtns) do
 		if b.Parent then
@@ -3385,8 +3500,11 @@ player:GetAttributeChangedSignal("Coins"):Connect(function()
 	if delta > math.max((player:GetAttribute("Income") or 0) * 2.5, 8) then
 		coinsScale.Scale = 1.18
 		TweenService:Create(coinsScale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-		local f = text(hudRoot, { Position = UDim2.fromOffset(212, 16), Size = UDim2.fromOffset(120, 30), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 22, TextColor3 = COL.green, Text = "+" .. fmt(delta), TextStrokeTransparency = 0.3 })
-		TweenService:Create(f, TweenInfo.new(1.1), { Position = UDim2.fromOffset(212, -6), TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		-- UI adaptative : « +N » accroché au coin droit de la pastille des pièces (il passait sur la pastille de vitesse, rangée à droite sur téléphone)
+		local cr = L15.coinsRect or { x = 8, y = 8, w = 196 }
+		local fx, fy = cr.x + cr.w - 84, cr.y + 2
+		local f = text(hudRoot, { Position = UDim2.fromOffset(fx, fy), Size = UDim2.fromOffset(80, 24), TextXAlignment = Enum.TextXAlignment.Right, TextSize = 18, TextColor3 = COL.green, Text = "+" .. fmt(delta), TextStrokeTransparency = 0.3, ZIndex = 6 })
+		TweenService:Create(f, TweenInfo.new(1.1), { Position = UDim2.fromOffset(fx, fy - 10), TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
 		Debris:AddItem(f, 1.2)
 	end
 end)
@@ -3394,6 +3512,7 @@ for _, a in ipairs({ "Coins", "Income", "Speed" }) do
 	player:GetAttributeChangedSignal(a):Connect(refreshStats)
 end
 refreshStats()
+L15.refreshStats = refreshStats -- UI adaptative : rappelé quand l'état « inactif » change
 -- Compteur de pièces qui défile vers sa valeur (Easing.rollTo, approche exponentielle) au lieu de sauter.
 task.spawn(function()
 	while true do
@@ -3453,6 +3572,7 @@ task.spawn(function()
 				end
 			end
 			navDots.dex.Visible = achReady
+			L15.applyReveal() -- UI adaptative : dévoilement progressif du rail et 2 pastilles au plus
 			updateRuneLabels()
 			carryLbl.Visible = state.carry > 0
 			carryLbl.Text = "🥚 " .. state.carry .. "/" .. state.carryCap

@@ -96,16 +96,20 @@ local function applyLayout()
 	if okA and type(aw) == "number" and type(ah) == "number" and aw >= 50 and ah >= 50 then
 		w, h, cut = aw, ah, vs.Y - ah
 	end
-	local s = Layout.scaleFor(w, h)
+	-- UI adaptative : même facteur d'échelle central que le jeu (UiStyle.uiScale : téléphone <= 0,9, tablette <= 1,0, bureau <= 1,25, console <= 1,5)
+	local UIS = game:GetService("UserInputService")
+	local s = UiStyle.uiScale(w, h, UiStyle.deviceClass(UIS.TouchEnabled, UIS.KeyboardEnabled, UIS.GamepadEnabled, vs.X, vs.Y))
 	scale.Scale = s
-	local dw = w / s
-	root.Size = UDim2.fromOffset(dw, h / s)
+	local dw, dh = w / s, h / s
+	root.Size = UDim2.fromOffset(dw, dh)
 	local e = Layout.EDGE
 	local top = e + Layout.topPad(cut) / s
+	-- liste des parties : jamais plus haute que l'écran (téléphone en paysage : ~300 px), le message tient dessous
+	local ph = math.max(120, math.min(260, dh - top - 52 - e - 52))
 	friendsBtn.Position = UDim2.fromOffset(dw - e, top)
 	panel.Position = UDim2.fromOffset(dw - e, top + 52)
-	panel.Size = UDim2.fromOffset(math.min(300, dw - 2 * e), 260)
-	msg.Position = UDim2.fromOffset(dw - e, top + 52 + (panel.Visible and 268 or 0))
+	panel.Size = UDim2.fromOffset(math.min(300, dw - 2 * e), ph)
+	msg.Position = UDim2.fromOffset(dw - e, top + 52 + (panel.Visible and ph + 8 or 0))
 	msg.Size = UDim2.fromOffset(math.min(300, dw - 2 * e), 44)
 end
 applyLayout()

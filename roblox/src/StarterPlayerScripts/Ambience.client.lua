@@ -21,6 +21,7 @@ local bannerGui = Instance.new("ScreenGui")
 bannerGui.Name = "ZoneBanner"
 bannerGui.ResetOnSpawn = false
 bannerGui.IgnoreGuiInset = false
+bannerGui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- UI adaptative : même repère que le HUD (emplacement des messages UiMsgSlot)
 bannerGui.DisplayOrder = 5
 local bannerFrame = Instance.new("Frame")
 bannerFrame.AnchorPoint = Vector2.new(0.5, 0)
@@ -65,13 +66,27 @@ local function bannerCtx()
 	return {
 		cine = player:GetAttribute("CineActive") == true,
 		tutorial = player:GetAttribute("TutoActive") == true,
-		banner = os.clock() < bannerUntil,
+		banner = os.clock() < bannerUntil or os.clock() < (tonumber(player:GetAttribute("ToastBusyUntil")) or 0), -- UI adaptative : une notification occupe l'emplacement
 		modal = (panel ~= nil and panel.Visible) or (type(modal) == "string" and UiStyle.RELEASING[modal] == true),
 	}
 end
 
+local bannerRetry = { zone = nil }
 local function showBanner(zone)
 	local b = Config.zoneBanner(zone)
+	local ctx = bannerCtx()
+	-- UI adaptative : une notification est à l'écran (emplacement unique des messages) : le bandeau attend sa fin (une seule nouvelle tentative, <= 4 s)
+	local toastWait = (tonumber(player:GetAttribute("ToastBusyUntil")) or 0) - os.clock()
+	if b and not bannerSeen[zone] and toastWait > 0 and toastWait <= 4 and bannerRetry.zone ~= zone and not ctx.cine and not ctx.tutorial and not ctx.modal then
+		bannerRetry.zone = zone
+		task.delay(toastWait + 0.2, function()
+			if current == zone then
+				showBanner(zone)
+			end
+			bannerRetry.zone = nil
+		end)
+		return
+	end
 	if not b or not UiStyle.bannerShould(bannerSeen, zone, bannerCtx()) then
 		return
 	end
@@ -82,6 +97,15 @@ local function showBanner(zone)
 	local r = UiStyle.bannerRect(vs.X, vs.Y)
 	local B = UiStyle.BANNER
 	bannerFrame.Size = UDim2.fromOffset(r.w, r.h)
+	-- UI adaptative : le bandeau s'affiche dans l'emplacement unique des messages passagers publié par Client (jamais sur le HUD ni sur une notification)
+	local slot = player:GetAttribute("UiMsgSlot")
+	if typeof(slot) == "Rect" and slot.Width >= 60 and slot.Height >= 20 then
+		local w = math.min(r.w, slot.Width)
+		bannerFrame.AnchorPoint = Vector2.new(0, 0)
+		bannerFrame.Position = UDim2.fromOffset(math.floor(slot.Min.X + (slot.Width - w) / 2), math.floor(slot.Min.Y))
+		bannerFrame.Size = UDim2.fromOffset(w, math.min(r.h, slot.Height))
+	end
+	player:SetAttribute("ZoneBannerUntil", os.clock() + UiStyle.bannerDuration()) -- les notifications attendent la fin du bandeau
 	bTitleCap.MaxTextSize = r.text
 	bTitle.Text = b.title
 	bTitle.TextColor3 = b.color

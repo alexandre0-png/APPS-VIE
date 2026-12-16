@@ -12,6 +12,18 @@ Seulement ce que je ne peux pas faire à ta place : il faut ton compte Roblox, S
 
 Les cases sont à cocher au fur et à mesure.
 
+## 0vicies. UI adaptative par appareil et sobriété au départ (2026-12-14) : rien n'a été vu dans Studio
+Studio > onglet Test > Appareil (émulateur), avec un **compte neuf** ou l'attribut `ChipeTestIntro` coché sur Workspace (tutoriel depuis l'étape 1).
+- [ ] **Téléphone en paysage** (iPhone 14 / 844x390 et iPhone SE / 667x375) : en haut une seule rangée (pièces, carte « Étape 1/5 », « Passer ») ; en bas, une barre de boutons centrée ENTRE le joystick et le bouton de saut, sans toucher ni l'un ni l'autre ; au départ, un seul bouton (« Plus »). Aucun texte au-dessus de ~22 px, tout lisible. Tourne l'appareil (paysage gauche / droite) : rien ne se décale de travers.
+- [ ] **Dévoilement progressif** : après la première éclosion, Boutique, Pets, Missions et la vitesse apparaissent avec un petit rebond et UNE notification « Nouveau dans le menu : Boutique, Pets, Missions » ; à l'étape « combat », Combat et Robux. Avec ton profil habituel (tutoriel déjà fini) : les 6 boutons sont là dès l'arrivée, sans notification.
+- [ ] **Tablette** (iPad / 1024x768) : colonne de gauche, boutons du menu en colonne à droite AU-DESSUS du bouton de saut (rien sous le pouce droit), conseil / offre au-dessus du joystick.
+- [ ] **Téléphone en portrait** (360x640, si tu forces l'orientation) : rien ne se chevauche, rien dans les coins du joystick et du saut (le jeu reste en paysage par défaut sur téléphone).
+- [ ] **PC 1366x768 et 1920x1080** : disposition habituelle (menu en colonne en bas à droite) ; au premier lancement seulement « Plus », puis les autres boutons arrivent.
+- [ ] **Console / manette** (Studio : émulateur « Xbox One » ou une manette sans clavier) : HUD un peu plus grand (x1,3), marges plus larges, navigation à la manette dans le menu toujours possible.
+- [ ] **Un seul message à la fois** : entre dans le domaine de Gus pendant qu'une notification est affichée : le bandeau « domaine de Gus » attend qu'elle disparaisse puis s'affiche AU MÊME ENDROIT (en haut à droite), jamais par-dessus le HUD. Reste immobile 1 à 2 min : « En pause : bouge ! » s'affiche dans la pastille des pièces (plus de ligne au milieu de l'écran).
+- [ ] **Cibles tactiles** (téléphone) : « Passer », « Fermer la porte » et la croix d'une offre se touchent facilement du pouce (>= 44 px) ; au plus 2 pastilles rouges sur le menu en même temps.
+- [ ] **Éclosion sans écran 3D** (si la carte 2D s'affiche) : sur téléphone en paysage, la carte d'éclosion tient entière dans l'écran.
+
 ## 0novodecies. Œuf porté et taille des pets, lot taille 2 (2026-12-14) : rien n'a été vu dans Studio
 - [ ] **Œuf porté** (Studio, Play) : vole ou achète un œuf et porte-le : un petit œuf (~1 stud, environ la taille de ta tête) juste au-dessus de la tête, sans lumière ; aucun halo pour un Commun / Peu commun, un léger halo coloré (pas plus large que l'œuf et la moitié de ta tête) à partir de Rare ; plus aucune bulle ni poussin 🐣 au-dessus. Porte 2 ou 3 œufs : ils s'empilent sans traverser la tête. Avec un œuf Légendaire ou plus, un 2e joueur (Test > Serveur local) voit toujours la colonne de lumière ; toi, non. Le badge 🐣 des débutants n'est plus visible que par les AUTRES joueurs : dis-moi si tu veux le revoir sur toi.
 - [ ] **Taille des pets** (remplace le test « Taille des pets HORS de la maison » ci-dessous) : un Commun posé <= 2,5 studs (moitié de toi), le plus grand <= 3,4 ; aucun pet plus large que 1,3 fois ce plafond (regarde surtout grenouille, tortue, éléphant, serpents). Suiveur nettement plus petit (<= 1,5 stud).
