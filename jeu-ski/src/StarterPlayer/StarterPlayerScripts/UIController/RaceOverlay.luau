@@ -8,6 +8,7 @@ local Hud = require(ReplicatedStorage.Shared.UI.Hud)
 local BattleModel = require(ReplicatedStorage.Shared.UI.BattleModel)
 local FreestyleModel = require(ReplicatedStorage.Shared.UI.FreestyleModel)
 local RaceModel = require(ReplicatedStorage.Shared.UI.RaceModel)
+local TrackKit = require(ReplicatedStorage.Shared.TrackKit)
 local TracksConfig = require(ReplicatedStorage.Config.Tracks)
 local UI = require(ReplicatedStorage.Config.UI)
 local Theme = require(script.Parent.Theme)
@@ -43,6 +44,9 @@ function RaceOverlay.build(ctx, env)
 	local battle = nil -- dernier BattleState normalisé (queued | countdown)
 	local freestyle = nil -- dernier FreestyleState normalisé (lobby | running | collecting)
 	local checkpointTotal = 0 -- nombre de points de contrôle de la piste en cours (config)
+	local trackPrep = nil -- géométrie de la piste en cours (TrackKit.prepare), pour la distance au prochain point
+	local trackAbscissas = {} -- abscisses s des points de contrôle puis de l'arrivée
+	local nextIndex = 1 -- prochain point de contrôle à franchir (confirmé par le serveur)
 	local splitText = nil -- temps intermédiaire affiché brièvement
 
 	local leave = W.button(ctx, gui, {
@@ -158,11 +162,23 @@ function RaceOverlay.build(ctx, env)
 		if s.phase == "lobby" and s.trackId then
 			local track = TracksConfig.get(s.trackId)
 			checkpointTotal = if track and type(track.checkpoints) == "table" then #track.checkpoints else 0
+			trackPrep, trackAbscissas, nextIndex = nil, {}, 1
+			if track and checkpointTotal > 0 then
+				local okPrep, prep = pcall(TrackKit.prepare, track)
+				if okPrep then
+					trackPrep = prep
+					for i, cp in track.checkpoints do
+						trackAbscissas[i] = cp.s
+					end
+					trackAbscissas[checkpointTotal + 1] = prep.length -- arrivée
+				end
+			end
 		end
 		-- Progression : le serveur confirme chaque point franchi ; le HUD montre le prochain et le temps intermédiaire.
 		if s.phase == "event" and s.event and s.event.type == "checkpoint" and checkpointTotal > 0 then
 			local index = tonumber(s.event.index) or 0
-			Hud.setCheckpoint(hud, math.min(index + 1, checkpointTotal), checkpointTotal, nil)
+			nextIndex = math.min(index + 1, checkpointTotal)
+			Hud.setCheckpoint(hud, nextIndex, checkpointTotal, nil)
 			if tonumber(s.event.t) then
 				splitText = Hud.formatTime(UI.Hud, s.event.t)
 				task.delay(2.5, function()
@@ -173,6 +189,7 @@ function RaceOverlay.build(ctx, env)
 		local inRace = s.phase == "lobby" or s.phase == "countdown" or s.phase == "running" or s.phase == "event"
 		leave.Visible = inRace or battle ~= nil or freestyle ~= nil
 		if s.phase == "running" and s.goAt then
+			nextIndex = 1
 			Hud.setMode(hud, "race")
 			if checkpointTotal > 0 then
 				Hud.setCheckpoint(hud, 1, checkpointTotal, nil)
@@ -415,6 +432,27 @@ function RaceOverlay.build(ctx, env)
 		})
 		card.Visible = true
 	end
+
+	-- Distance (studs) au prochain point de contrôle : position locale du joueur -> point de la piste (géométrie de la config).
+	local lastDistanceAt = 0
+	local function updateDistance(hud)
+		local now = os.clock()
+		if now - lastDistanceAt < 0.25 or not trackPrep or not state or state.phase ~= "running" then
+			return
+		end
+		lastDistanceAt = now
+		local s = trackAbscissas[nextIndex]
+		local character = Players.LocalPlayer.Character
+		local body = character and character:FindFirstChild("HumanoidRootPart")
+		if s and body and body:IsA("BasePart") then
+			local okAt, p = pcall(TrackKit.pointAt, trackPrep, s)
+			if okAt then
+				local d = (body.Position - Vector3.new(p.x, p.y, p.z)).Magnitude
+				Hud.setCheckpoint(hud, nextIndex, checkpointTotal, d)
+			end
+		end
+	end
+	view.updateDistance = updateDistance
 
 	local conn = RunService.RenderStepped:Connect(refresh)
 	function view.destroy()

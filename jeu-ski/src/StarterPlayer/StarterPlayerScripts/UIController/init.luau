@@ -690,6 +690,11 @@ function UIController.start()
 	loadProfile()
 	watchLayout()
 	RunService.Heartbeat:Connect(tutorialTick)
+	RunService.Heartbeat:Connect(function()
+		if views then
+			views.race.updateDistance(hud)
+		end
+	end)
 	-- Si aucun profil n'arrive (Studio hors-ligne), le tutoriel est tout de même proposé.
 	task.delay(20, createTutorial)
 end
