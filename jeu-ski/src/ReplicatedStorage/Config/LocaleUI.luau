@@ -682,6 +682,26 @@ k("ui.battle.result.title", "Bataille terminée", "Battle over", "Batalla termin
 k("ui.battle.win.label", "Victoire !", "Victory!", "¡Victoria!", "Sieg!", "Vitória!", "Vittoria!")
 k("ui.battle.lose.label", "Défaite", "Defeat", "Derrota", "Niederlage", "Derrota", "Sconfitta")
 k("ui.battle.draw.label", "Match nul", "Draw", "Empate", "Unentschieden", "Empate", "Pareggio")
+k(
+	"ui.battle.hud.eliminated.label",
+	"Éliminé · retour dans {s} s",
+	"Eliminated · back in {s}s",
+	"Eliminado · vuelves en {s} s",
+	"Ausgeschieden · zurück in {s} s",
+	"Eliminado · voltas em {s} s",
+	"Eliminato · rientro tra {s} s"
+)
+k("ui.battle.hud.ring_out.label", "Hors de la zone !", "Outside the zone!", "¡Fuera de la zona!", "Außerhalb der Zone!", "Fora da zona!", "Fuori dalla zona!")
+k("ui.battle.hud.round.label", "Manche {n}/{total}", "Round {n}/{total}", "Ronda {n}/{total}", "Runde {n}/{total}", "Ronda {n}/{total}", "Round {n}/{total}")
+k("ui.battle.hud.round_start.label", "Manche {n} !", "Round {n}!", "¡Ronda {n}!", "Runde {n}!", "Ronda {n}!", "Round {n}!")
+k("ui.battle.hud.go.label", "C'est parti !", "Go!", "¡Ya!", "Los!", "Já!", "Via!")
+k("ui.battle.hud.round_won.label", "Manche remportée", "Round won", "Ronda ganada", "Runde gewonnen", "Ronda ganha", "Round vinto")
+k("ui.battle.hud.round_over.label", "Fin de manche", "Round over", "Fin de ronda", "Rundenende", "Fim de ronda", "Fine round")
+k("ui.battle.hud.ammo.label", "Boules {n}/{max}", "Snowballs {n}/{max}", "Bolas {n}/{max}", "Schneebälle {n}/{max}", "Bolas {n}/{max}", "Palle {n}/{max}")
+k("ui.battle.hud.score.label", "Score {n}", "Score {n}", "Puntos {n}", "Punkte {n}", "Pontos {n}", "Punti {n}")
+k("ui.battle.hud.protected.label", "Protégé", "Protected", "Protegido", "Geschützt", "Protegido", "Protetto")
+k("ui.battle.hud.throw.btn", "Lancer", "Throw", "Lanzar", "Werfen", "Lançar", "Lancia")
+k("ui.battle.hud.fort.label", "Fort {name}", "Fort {name}", "Fuerte {name}", "Fort {name}", "Forte {name}", "Forte {name}")
 k("ui.battle.aborted.label", "Match interrompu", "Match interrupted", "Partida interrumpida", "Match abgebrochen", "Partida interrompida", "Partita interrotta")
 k("ui.battle.rank.label", "Place {n}", "Place {n}", "Puesto {n}", "Platz {n}", "Lugar {n}", "Posto {n}")
 k("ui.battle.score.label", "Score : {n}", "Score: {n}", "Puntos: {n}", "Punkte: {n}", "Pontos: {n}", "Punti: {n}")

@@ -1,7 +1,9 @@
 --!strict
 -- GlisseClientRules : décisions PURES du client de glisse (testées sous Lune, aucune API Roblox).
 --   settingsFrom    attributs joueur Ski_* (posés par Interface/SettingsApply) -> réglages effectifs de la glisse
---   ridingBlock     contexte où la physique de glisse doit se taire (remontée, siège, zone sans glisse, match)
+--   ridingBlock     contexte où la physique de glisse doit se taire (remontée, siège, verrou de départ, zone, match)
+--   blockKind       UN SEUL mécanisme de pause, trois façons : « release » (un autre système déplace le personnage),
+--                   « hold » (glisse figée sur place, verrou de départ de course), « walk » (passage à pied)
 --   externalMove    le serveur a déplacé le personnage (remontée, départ de course, apparition) : on s'y resynchronise
 --   restart*        cycle d'une demande de retour au départ (accusé, refus motivé, délai, chute dans le vide)
 --   tutorial*       détection des gestes du tutoriel (virer, freiner, sauter)
@@ -40,14 +42,17 @@ function Rules.settingsFrom(cfg: any, attrs: any): any
 end
 
 -- Contexte ---------------------------------------------------------------------------------------------------------
--- info = { onLift, seated, noGlide, inMatch } (booléens). Raison qui suspend la glisse, ou nil.
+-- info = { onLift, seated, raceLocked, noGlide, inMatch } (booléens). Raison qui suspend la glisse, ou nil.
 --   « lift » / « seated » : le serveur (ou un siège) déplace le personnage, la physique ne doit plus écrire la CFrame ;
+--   « locked »            : compte à rebours d'une course (attribut RaceLocked) : immobile sur la ligne, glisse prête ;
 --   « zone » / « match »  : passage automatique à pied (village, gares, arènes de bataille).
 function Rules.ridingBlock(info: any): string?
 	if info.onLift then
 		return "lift"
 	elseif info.seated then
 		return "seated"
+	elseif info.raceLocked then
+		return "locked"
 	elseif info.inMatch then
 		return "match"
 	elseif info.noGlide then
@@ -56,10 +61,35 @@ function Rules.ridingBlock(info: any): string?
 	return nil
 end
 
--- Une suspension « dure » (remontée, siège) laisse le personnage sous le contrôle du serveur ; une suspension de zone
--- remet le joueur à pied (contrôles Roblox).
+local KIND = { lift = "release", seated = "release", locked = "hold", zone = "walk", match = "walk" }
+
+-- Façon de suspendre : nil (aucune suspension), « release », « hold » ou « walk ».
+function Rules.blockKind(reason: string?): string?
+	return if reason then KIND[reason] or "release" else nil
+end
+
+-- Une suspension de zone remet le joueur à pied (contrôles Roblox).
 function Rules.blockIsWalk(reason: string?): boolean
-	return reason == "zone" or reason == "match"
+	return Rules.blockKind(reason) == "walk"
+end
+
+-- La glisse reste installée (figée) pendant une suspension « hold » ; sinon seulement sans suspension.
+function Rules.keepsRide(reason: string?): boolean
+	local k = Rules.blockKind(reason)
+	return k == nil or k == "hold"
+end
+
+-- Sortie de suspension : immédiate, sauf en sortie de zone (2 contrôles consécutifs, pas de bascule en bord de zone).
+function Rules.exitNeedsConfirm(previous: string?): boolean
+	return previous == "zone"
+end
+
+-- Recalage PositionCorrected : la CFrame reçue est celle du CORPS (planche de profil) pour les corrections AntiExploit
+-- et le retour au départ ; pour les autres déplacements serveur (départ de course, apparition, remontée) son LookVector
+-- est la direction de la descente.
+local BODY_REASONS = { speed = true, upward = true, teleport = true, glisse_restart = true }
+function Rules.correctionIsBody(reason: any): boolean
+	return reason == nil or BODY_REASONS[reason] == true
 end
 
 -- Déplacement imposé par le serveur entre deux images : la HumanoidRootPart n'est plus là où le contrôleur l'a posée.

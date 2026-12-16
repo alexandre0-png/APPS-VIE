@@ -138,5 +138,38 @@ function SignBuilder.buildLamps(prep: any, root: Folder)
 	group.Parent = root
 end
 
+-- Traces de ski (lot 1 photoréalisme) : fines bandes sombres le long du damage, posées sur le sol réel, regroupées en un Model Atomic.
+function SignBuilder.buildMarks(prep: any, root: Folder)
+	local MarkPlan = require(script.Parent:WaitForChild("MarkPlan")) :: any
+	local group = Instance.new("Model")
+	group.Name = "SkiMarks"
+	group.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	for _, line in ipairs(MarkPlan.lines(prep)) do
+		local prev: Vector3? = nil
+		for _, pt in ipairs(line.points) do
+			local w = TrackKit.worldPoint(prep, pt[1], pt[2])
+			local pos = Vector3.new(w.x, TrackKit.heightAt(prep, w.x, w.z) + 0.05, w.z)
+			if prev then
+				local mid = (prev + pos) / 2
+				local seg = Instance.new("Part")
+				seg.Name = "SkiMark"
+				seg.Anchored = true
+				seg.CanCollide = false
+				seg.CanQuery = false
+				seg.CanTouch = false
+				seg.CastShadow = false
+				seg.Size = Vector3.new(0.35, 0.08, (pos - prev).Magnitude + 0.1)
+				seg.CFrame = CFrame.lookAt(mid, pos)
+				seg.Color = Color3.fromRGB(196, 207, 222)
+				seg.Material = Enum.Material.Snow
+				seg.Transparency = 0.25
+				seg.Parent = group
+			end
+			prev = pos
+		end
+	end
+	group.Parent = root
+end
+
 SignBuilder.KIND_COLOR = KIND_COLOR
 return SignBuilder

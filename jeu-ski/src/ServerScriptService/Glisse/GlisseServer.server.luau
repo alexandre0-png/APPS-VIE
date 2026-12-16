@@ -276,7 +276,10 @@ local function restartInfo(player: Player, character: Model?): any
 		noGlide = feet ~= nil and inNoGlideZone(feet),
 		onTrack = feet ~= nil and onTrackAt(feet),
 		-- sous le monde (chute dans le vide) : retour au départ de secours, sans délai ni contrôle de piste
-		inVoid = feet ~= nil and feet.Y < (tonumber(Workspace.FallenPartsDestroyHeight) or -500) + Config.net.voidServerMargin,
+		-- jamais en mode dégradé (fenêtre libre non refermable : pas d'exemption de délai)
+		inVoid = (hasCloseWindow or (AntiExploit ~= nil and type(AntiExploit.reposition) == "function"))
+			and feet ~= nil
+			and feet.Y < (tonumber(Workspace.FallenPartsDestroyHeight) or -500) + Config.net.voidServerMargin,
 	}
 end
 
@@ -315,6 +318,18 @@ local function onRestart(player: Player)
 	local rootNow = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	-- une session freestyle ne survit jamais à une téléportation (manche de concours bornée)
 	FreestyleApi.endSession(player, true)
+	-- Contrat de contrôle (socle) : AntiExploit.reposition déplace, impose la référence et prévient le client
+	-- (PositionCorrected) ; seul moyen de déplacer un joueur quand il existe.
+	if AntiExploit and type(AntiExploit.reposition) == "function" and rootNow then
+		local okMove, moved = pcall(AntiExploit.reposition, player, rootRefAt(character, target), "glisse_restart")
+		if okMove and moved then
+			Policy.cancelRestart(st) -- terminé (le délai entre deux demandes reste actif)
+			if RemoteRouter then
+				RemoteRouter.fire(Names.GlisseRestartOk, player, target)
+			end
+			return
+		end
+	end
 	if hasCloseWindow and rootNow then
 		-- Téléportation serveur, sans aucune fenêtre libre : référence AntiExploit = départ.
 		local ref = rootRefAt(character, target)

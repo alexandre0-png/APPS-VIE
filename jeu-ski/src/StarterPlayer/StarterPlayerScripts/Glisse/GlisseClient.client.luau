@@ -195,9 +195,9 @@ task.spawn(function()
 	-- Recalage AntiExploit (CFrame de la HumanoidRootPart) : on repart de là, vitesse nulle
 	local corrected = getRemote(RNames.PositionCorrected)
 	if corrected then
-		corrected.OnClientEvent:Connect(function(cf: any)
+		corrected.OnClientEvent:Connect(function(cf: any, reason: any)
 			if typeof(cf) == "CFrame" then
-				placeAtRoot(cf, false)
+				placeAtRoot(cf, not Rules.correctionIsBody(reason))
 			end
 		end)
 	end
@@ -404,7 +404,7 @@ end
 -- Applique l'état effectif : glisse seulement si le joueur la veut et qu'aucun contexte ne l'interdit.
 local function applyRideState()
 	local s = session
-	local shouldRide = settings.wantRide and block == nil
+	local shouldRide = settings.wantRide and Rules.keepsRide(block)
 	local wasRiding = settings.riding
 	settings.riding = shouldRide
 	Runtime._discipline = if shouldRide then settings.discipline else "none"
@@ -571,7 +571,7 @@ local function onAction(action: string)
 		end
 	elseif action == "toggleRide" then
 		if block ~= nil and not Rules.blockIsWalk(block) then
-			return -- remontée / siège : rien à faire
+			return -- remontée, siège ou départ de course : rien à faire
 		end
 		settings.wantRide = not settings.wantRide
 		if settings.wantRide and block ~= nil then
@@ -714,24 +714,35 @@ local function inNoGlide(pos: Vector3): boolean
 	return false
 end
 
--- Contexte du personnage -> suspension éventuelle (contrôlé toutes les zoneCheckInterval s, sortie avec hystérésis).
-local function checkContext(s: any)
+-- Contexte du personnage -> suspension éventuelle. Attributs lus à chaque image (le signal de départ d'une course est
+-- appliqué sans délai) ; zones NoGlide balayées toutes les zoneCheckInterval s ; sortie de zone avec hystérésis.
+local function checkContext(s: any, dt: number)
 	local liftAttr = Config.tracks.liftAttr
-	local feet = s.root.Position - Vector3.new(0, s.rootOffset, 0)
+	s.zoneCheck -= dt
+	if s.zoneCheck <= 0 then
+		s.zoneCheck = Config.net.zoneCheckInterval
+		s.inZone = inNoGlide(s.root.Position - Vector3.new(0, s.rootOffset, 0))
+		s.zoneTick = true
+	end
 	local reason = Rules.ridingBlock({
 		onLift = s.character:GetAttribute(liftAttr) == true or player:GetAttribute(liftAttr) == true,
 		seated = s.humanoid.SeatPart ~= nil,
+		raceLocked = s.character:GetAttribute("RaceLocked") == true,
 		inMatch = s.character:GetAttribute(Limits.InMatchAttribute) == true,
-		noGlide = inNoGlide(feet),
+		noGlide = s.inZone == true,
 	})
+	local tick = s.zoneTick
+	s.zoneTick = false
 	if reason == block then
 		pendingClear = 0
 		return
 	end
-	if reason == nil then
-		pendingClear += 1
+	if reason == nil and Rules.exitNeedsConfirm(block) then
+		if tick then
+			pendingClear += 1
+		end
 		if pendingClear < 2 then
-			return -- sortie confirmée au contrôle suivant (pas de bascule en bord de zone)
+			return -- sortie de zone confirmée au contrôle suivant (pas de bascule en bord de zone)
 		end
 	end
 	pendingClear = 0
@@ -754,11 +765,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 	if not s or not s.root.Parent or s.humanoid.Health <= 0 then
 		return
 	end
-	s.zoneCheck -= dt
-	if s.zoneCheck <= 0 then
-		s.zoneCheck = Config.net.zoneCheckInterval
-		checkContext(s)
-	end
+	checkContext(s, dt)
 	if gatesDirty then
 		gatesDirty = false
 		s.gates = findGates()
@@ -776,6 +783,20 @@ RunService.PreSimulation:Connect(function(dt: number)
 		local list = characterList()
 		s.params.FilterDescendantsInstances = list
 		camera:setIgnore(list)
+	end
+	-- verrou de départ (« hold ») : glisse installée mais figée sur la ligne, vitesse nulle, aucune entrée
+	if Rules.blockKind(block) == "hold" then
+		local hold = s.state
+		hold.vel = Vector3.zero
+		hold.speed = 0
+		s.root.AssemblyLinearVelocity = Vector3.zero
+		s.root.AssemblyAngularVelocity = Vector3.zero
+		if s.lastWritten then
+			s.root.CFrame = s.root.CFrame - s.root.Position + s.lastWritten
+		end
+		s.lastWritten = s.root.Position
+		s.audio:update(nil, dt)
+		return
 	end
 	-- déplacement imposé par le serveur depuis la dernière image : adopté (jamais annulé par la physique locale)
 	local st = s.state

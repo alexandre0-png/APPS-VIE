@@ -41,7 +41,7 @@ local chunks = TerrainPlan.run(prep, TrackKit, function(c)
 				if (occ <= 0) ~= (mat == "Air") then
 					matOk = false
 				end
-				if mat ~= "Air" and mat ~= "Snow" and mat ~= "Rock" then
+				if mat ~= "Air" and mat ~= "Snow" and mat ~= "Rock" and mat ~= "Glacier" and mat ~= "Slate" then
 					matOk = false
 				end
 				if occ > 0 then

@@ -103,12 +103,17 @@ function GlissePolicy.requestRestart(st: any, now: number, info: any, net: any):
 	if st.pending ~= nil then
 		return false, "pending", nil -- jamais de prolongation d'une fenêtre ouverte
 	end
-	if now < st.nextAllowed and not info.inVoid then
-		return false, "cooldown", nil -- chute dans le vide : jamais bloquée par le délai (aucun gain : départ accessible)
+	if now < st.nextAllowed then
+		-- chute dans le vide : délai réduit (net.voidCooldown) mais jamais nul (pas de téléporteur en rafale)
+		local last = st.lastReservedAt or -math.huge
+		if not info.inVoid or now - last < net.voidCooldown then
+			return false, "cooldown", nil
+		end
 	end
 	st.token = (st.token or 0) + 1
 	st.pending = { token = st.token, deadline = nil :: number?, reservedAt = now }
 	st.nextAllowed = now + math.max(net.restartCooldown, net.restartAllowSeconds)
+	st.lastReservedAt = now
 	return true, nil, st.token
 end
 

@@ -122,7 +122,7 @@ function Service.init(deps)
 		respawn = function(key, pos)
 			local player = playersByKey[key]
 			if player then
-				Teleport.to(antiExploit, player, pos, nil)
+				Teleport.to(antiExploit, player, pos, nil, "battle_spawn")
 			end
 		end,
 		progression = progression or {

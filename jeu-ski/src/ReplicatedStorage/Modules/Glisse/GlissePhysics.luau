@@ -240,7 +240,8 @@ end
 local function speedCap(ctx: any): number
 	local cap = ctx.cfg.world.maxSpeed
 	if (ctx.assistK or 0) > 0 then
-		cap = math.min(cap, lerp(cap, ctx.cfg.assist.speedCap, ctx.assistK))
+		-- plafond débutant ENTIER dès qu'une aide est active (équité en course : aucune aide sans contrepartie)
+		cap = math.min(cap, ctx.cfg.assist.speedCap)
 	end
 	return cap
 end

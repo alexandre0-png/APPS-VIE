@@ -177,6 +177,21 @@ function InventoryCore:applyOutfit(outfits, index: number, inv, equipped, maxSlo
 			end
 		end
 	end
+	-- Un même objet n'occupe qu'un emplacement (cas : entrée invalide qui conserve l'équipement courant d'un emote
+	-- placé ailleurs par la tenue) : on garde la première occurrence par ordre alphabétique des clés.
+	local keys = {}
+	for key in result do
+		table.insert(keys, key)
+	end
+	table.sort(keys)
+	local seen = {}
+	for _, key in keys do
+		if seen[result[key]] then
+			result[key] = nil
+		else
+			seen[result[key]] = true
+		end
+	end
 	for key in equipped do
 		equipped[key] = nil
 	end

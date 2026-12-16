@@ -64,7 +64,7 @@ do
 	end
 	local off, light, strong = capAt("off"), capAt("light"), capAt("strong")
 	check("plafond : strong au plafond débutant", strong <= Config.assist.speedCap + 1e-3, strong)
-	check("plafond : light entre les deux", light > strong + 1 and light < off - 1, light)
+	check("plafond : light = plafond débutant entier (équité en course)", light <= Config.assist.speedCap + 1e-3 and off > light + 1, light)
 	local ctx = Physics.newContext(Config, V, "ski", "off")
 	Physics.setAssist(ctx, "strong")
 	check("setAssist : niveau changé en cours de descente", ctx.assistK == 1 and ctx.assist == true)
@@ -87,6 +87,14 @@ do
 	check("zone sans glisse : à pied", Rules.ridingBlock({ noGlide = true }) == "zone" and Rules.blockIsWalk("zone"))
 	check("remontée : pas « à pied »", not Rules.blockIsWalk("lift"))
 	check("libre : rien", Rules.ridingBlock({}) == nil)
+	-- un seul mécanisme de pause : release (remontée, siège), hold (verrou de départ), walk (zone, match)
+	check("verrou de départ : hold", Rules.ridingBlock({ raceLocked = true }) == "locked" and Rules.blockKind("locked") == "hold")
+	check("remontée prioritaire sur le verrou", Rules.ridingBlock({ raceLocked = true, onLift = true }) == "lift")
+	check("hold garde la glisse installée", Rules.keepsRide("locked") and Rules.keepsRide(nil))
+	check("release / walk retirent la glisse", not Rules.keepsRide("lift") and not Rules.keepsRide("zone"))
+	check("sortie de zone : confirmée ; sortie de verrou : immédiate", Rules.exitNeedsConfirm("zone") and not Rules.exitNeedsConfirm("locked") and not Rules.exitNeedsConfirm("lift"))
+	check("recalage AntiExploit et retour au départ : CFrame du corps", Rules.correctionIsBody("speed") and Rules.correctionIsBody("glisse_restart") and Rules.correctionIsBody(nil))
+	check("placement serveur (course, apparition) : direction de la descente", not Rules.correctionIsBody("server") and not Rules.correctionIsBody("lift_exit"))
 	check("déplacement serveur détecté (50 studs)", Rules.externalMove(Config, 50, 30, 1 / 60))
 	check("intégration normale non détectée (2 studs)", not Rules.externalMove(Config, 2, 120, 1 / 60))
 	check("vitesse énorme : seuil élargi", not Rules.externalMove(Config, 40, 1000, 1 / 60))
@@ -219,6 +227,11 @@ do
 	check("client : attributs Ski_* écoutés", client:find("GetAttributeChangedSignal") ~= nil and client:find("Ski_Assist") ~= nil)
 	check("client : remontée -> suspension", client:find("Rules%.ridingBlock") ~= nil and client:find("liftAttr") ~= nil)
 	check("client : déplacement serveur adopté", client:find("Rules%.externalMove") ~= nil)
+	check(
+		"client : verrou de départ par le mécanisme de pause unique",
+		client:find('"RaceLocked"') ~= nil and client:find('Rules%.blockKind%(block%) == "hold"') ~= nil and select(2, client:gsub("RaceLocked", "")) == 1
+	)
+	check("client : raison de PositionCorrected prise en compte", client:find("Rules%.correctionIsBody%(reason%)") ~= nil)
 	check("client : refus de retour au départ affiché", client:find("GlisseRestartDenied") ~= nil and client:find("Rules%.restartDenied") ~= nil)
 	check("client : chute dans le vide sans blocage", client:find("Rules%.voidRescue") ~= nil)
 	check("client : chrono annulé à la réapparition, à pied et au replacement", client:find("Chrono%.cancel%(chrono%)") ~= nil and select(2, client:gsub("cancelChrono%(%)", "")) >= 4)

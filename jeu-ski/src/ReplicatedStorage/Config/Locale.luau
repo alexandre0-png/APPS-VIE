@@ -90,6 +90,15 @@ Locale.Strings["title.freestyler"] = T("Freestyler", "Freestyler", "Freestyler",
 Locale.Strings["title.explorer"] = T("Explorateur", "Explorer", "Explorador", "Entdecker", "Explorador", "Esploratore")
 Locale.Strings["title.s1"] = T("Saison Un", "Season One", "Temporada Uno", "Saison Eins", "Temporada Um", "Stagione Uno")
 Locale.Strings["season.s1.name"] = T("Saison 1", "Season 1", "Temporada 1", "Saison 1", "Temporada 1", "Stagione 1")
+-- Repli du client quand une clé de Notify n'existe pas (aucune erreur silencieuse ; la clé manquante est journalisée).
+Locale.Strings["notify.generic"] = T(
+	"Action impossible pour le moment.",
+	"That action isn't possible right now.",
+	"No es posible hacer eso ahora.",
+	"Das ist gerade nicht möglich.",
+	"Não é possível fazer isso agora.",
+	"Non è possibile farlo adesso."
+)
 Locale.Strings["shop.err.unknown_item"] = T("Objet inconnu.", "Unknown item.", "Objeto desconocido.", "Unbekannter Gegenstand.", "Item desconhecido.", "Oggetto sconosciuto.")
 Locale.Strings["shop.err.not_for_sale"] = T(
 	"Cet objet ne s'achète pas avec des pièces.",
@@ -148,6 +157,31 @@ Locale.Strings["season.err.premium"] = T(
 Locale.Strings["season.err.claimed"] =
 	T("Récompense déjà récupérée.", "Reward already claimed.", "Recompensa ya reclamada.", "Belohnung bereits abgeholt.", "Recompensa já recebida.", "Ricompensa già riscattata.")
 Locale.Strings["season.claimed"] = T("Récompense récupérée.", "Reward claimed.", "Recompensa reclamada.", "Belohnung abgeholt.", "Recompensa recebida.", "Ricompensa riscattata.")
+Locale.Strings["shop.in_progress"] = T("En cours…", "In progress…", "En curso…", "Wird verarbeitet…", "Em curso…", "In corso…")
+Locale.Strings["shop.err.unavailable"] = T(
+	"Indisponible pour le moment, réessaie.",
+	"Unavailable right now, please try again.",
+	"No disponible ahora, inténtalo de nuevo.",
+	"Gerade nicht verfügbar, versuche es erneut.",
+	"Indisponível de momento, tenta novamente.",
+	"Non disponibile al momento, riprova."
+)
+Locale.Strings["shop.err.over_max_balance"] = T(
+	"Ton solde de pièces serait trop élevé.",
+	"Your coin balance would be too high.",
+	"Tu saldo de monedas sería demasiado alto.",
+	"Dein Münzguthaben wäre zu hoch.",
+	"O teu saldo de moedas ficaria demasiado alto.",
+	"Il tuo saldo di monete sarebbe troppo alto."
+)
+Locale.Strings["season.err.bad_tier"] = T(
+	"Ce palier n'a pas de récompense.",
+	"This tier has no reward.",
+	"Este nivel no tiene recompensa.",
+	"Diese Stufe hat keine Belohnung.",
+	"Este nível não tem recompensa.",
+	"Questo livello non ha ricompense."
+)
 
 -- Fusionne un lot de textes (sans écraser les clés existantes).
 function Locale.merge(strings: { [string]: { [string]: string } })

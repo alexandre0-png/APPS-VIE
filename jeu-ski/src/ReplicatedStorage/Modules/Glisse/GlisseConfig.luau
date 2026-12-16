@@ -526,6 +526,7 @@ GlisseConfig.net = {
 	restartAckTimeout = 3, -- s : sans réponse (refus : délai, à pied), le client peut redemander
 	externalMoveMin = 10, -- studs : écart minimal entre la CFrame écrite et la CFrame lue pour un déplacement serveur
 	voidMargin = 60, -- studs au-dessus de FallenPartsDestroyHeight : chute dans le vide (retour au départ de secours)
+	voidCooldown = 2, -- s : délai minimal entre deux secours dans le vide (le délai normal ne s'applique pas)
 	voidServerMargin = 140, -- idem côté serveur : marge élargie (la position répliquée a du retard sur une chute rapide)
 	zoneCheckInterval = 0.25, -- s : contrôle client des zones sans glisse / remontée / match
 }
