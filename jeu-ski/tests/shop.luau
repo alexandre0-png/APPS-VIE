@@ -201,6 +201,21 @@ H.test("Products : tous en vente (ordre utilisateur 2026-12-16), ids réels, auc
 	end
 end)
 
+H.test("Season Pass : aucun palier ni saut de palier à vendre (seule la piste premium se débloque)", function()
+	for group, products in { GamePasses = Products.GamePasses, DevProducts = Products.DevProducts, Bundles = Products.Bundles } do
+		for key, p in products do
+			H.ok(not string.find(key, "tier") and not string.find(key, "skip") and not string.find(key, "level"), group .. "." .. key)
+			H.eq(p.points, nil, key .. " ne vend pas de points de saison")
+			H.eq(p.tiers, nil, key .. " ne vend pas de paliers")
+		end
+	end
+	H.ok(Products.Bundles.season_pass_premium.season, "le produit saison ne fait qu'ouvrir la piste premium")
+	H.eq(Products.Bundles.season_pass_premium.items, nil)
+	H.eq(Products.Bundles.season_pass_premium.grant, nil)
+	H.eq(SeasonCore.new(Season).addTier, nil)
+	H.eq(SeasonCore.new(Season).setPoints, nil)
+end)
+
 H.test("Double progression : ne s'applique ni aux classements, ni aux records, ni aux compétitions/batailles (roam seulement)", function()
 	local roam = { descent = true, exploration = true }
 	local forbidden = { "race", "slalom", "freestyle", "battle", "mission_daily", "mission_weekly" }
