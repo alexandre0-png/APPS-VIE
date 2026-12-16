@@ -47,10 +47,10 @@ task.defer(function()
 	local okL, DecorLoader = pcall(function()
 		return require(script.Parent:WaitForChild("DecorLoader"))
 	end)
-	local okA, assets = pcall(function()
+	local okAssets, assets = pcall(function()
 		return require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("DecorAssets"))
 	end)
-	if not (okL and okA) then
+	if not (okL and okAssets) then
 		return
 	end
 	local lifts = Workspace:FindFirstChild("Lifts")

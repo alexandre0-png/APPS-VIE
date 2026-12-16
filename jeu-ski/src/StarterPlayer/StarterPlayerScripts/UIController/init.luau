@@ -43,6 +43,7 @@ local EquipmentScreen = require(script.Screens.EquipmentScreen)
 local SeasonScreen = require(script.Screens.SeasonScreen)
 local ShopScreen = require(script.Screens.ShopScreen)
 local RaceOverlay = require(script.RaceOverlay)
+local DescentModel = require(Shared.UI.DescentModel)
 local RewardModel = require(Shared.UI.RewardModel)
 local RewardFeed = require(script.RewardFeed)
 local SettingsApply = require(script.SettingsApply)
@@ -436,6 +437,29 @@ local function bindRemotes()
 					playSound("piece")
 				end
 			end)
+		end
+	end)
+	task.spawn(function()
+		if Names.DescentResult then
+			local ok, remote = pcall(Remotes.get, Names.DescentResult)
+			if ok then
+				(remote :: RemoteEvent).OnClientEvent:Connect(function(payload: any)
+					local view = DescentModel.normalize(payload)
+					if not view then
+						return
+					end
+					for _, m in DescentModel.messages(view) do
+						local params = m.params or {}
+						if m.nameKey then
+							params = { name = if Locale.Strings[m.nameKey] then text:t(m.nameKey, State.language) else "?" }
+						end
+						if m.sound then
+							playSound(m.sound)
+						end
+						showToast(text:t(m.key, State.language, params), m.sound == "ui_erreur")
+					end
+				end)
+			end
 		end
 	end)
 	task.spawn(function()

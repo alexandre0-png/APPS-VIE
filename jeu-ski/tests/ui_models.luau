@@ -24,6 +24,7 @@ local FreestyleModel = require("../src/ReplicatedStorage/Shared/UI/FreestyleMode
 local RewardModel = require("../src/ReplicatedStorage/Shared/UI/RewardModel")
 local SoundModel = require("../src/ReplicatedStorage/Shared/UI/SoundModel")
 local SoundsConfig = require("../src/ReplicatedStorage/Config/Sounds")
+local DescentModel = require("../src/ReplicatedStorage/Shared/UI/DescentModel")
 local Platform = require("../src/ReplicatedStorage/Shared/UI/Platform")
 
 ----------------------------------------------------------------------------------------------------
@@ -815,6 +816,34 @@ H.test("sons d'interface : ids uniquement via Config/Sounds, id 0 / absent ignor
 	H.eq(SoundModel.resolve(fake, "ui_hover", true), nil, "survol coupé si effets réduits")
 	H.eq(SoundModel.resolve(fake, "inconnu", false), nil)
 	H.eq(SoundModel.resolve(nil, "ui_click", false), nil)
+end)
+
+H.test("fin de descente : charge utile validée, messages par raison, gains non dupliqués", function()
+	H.eq(DescentModel.normalize("x"), nil)
+	H.eq(DescentModel.normalize({ kind = "autre" }), nil)
+	local paid = DescentModel.normalize({ kind = "descent", rewarded = true, coins = 80, xp = 40, reputation = 5.7, record = true })
+	local m = DescentModel.messages(paid)
+	H.eq(m[1].key, "descent.result.record")
+	H.eq(m[2].key, "descent.result.reputation")
+	H.eq(m[2].params.n, 5)
+	H.eq(#m, 2, "pièces et XP ne sont pas repris (WalletChanged)")
+	local plain = DescentModel.messages(DescentModel.normalize({ kind = "descent", rewarded = true }))
+	H.eq(plain[1].key, "descent.result.done")
+	H.eq(#plain, 1)
+	local cd = DescentModel.messages(DescentModel.normalize({ kind = "descent", rewarded = false, reason = "cooldown", cooldownSec = 42.9 }))
+	H.eq(cd[1].key, "descent.result.cooldown")
+	H.eq(cd[1].params.s, 42)
+	H.eq(cd[1].sound, "ui_erreur")
+	for _, r in DescentModel.Reasons do
+		H.eq(DescentModel.messages(DescentModel.normalize({ kind = "descent", rewarded = false, reason = r }))[1].key, "descent.result." .. r)
+	end
+	H.eq(#DescentModel.messages(DescentModel.normalize({ kind = "descent", rewarded = false, reason = "invalid" })), 0)
+	H.eq(#DescentModel.messages(DescentModel.normalize({ kind = "descent", rewarded = false, reason = "pirate" })), 0)
+	local poi = DescentModel.messages(DescentModel.normalize({ kind = "poi", rewarded = true, discoveries = { { id = "a", nameKey = "x.y" }, { nameKey = 5 }, "z" } }))
+	H.eq(#poi, 1)
+	H.eq(poi[1].nameKey, "x.y")
+	H.eq(DescentModel.messages(DescentModel.normalize({ kind = "poi", rewarded = true }))[1].key, "descent.result.poi_generic")
+	H.eq(DescentModel.normalize({ kind = "descent", reputation = 1e300 }).reputation, 1e9)
 end)
 
 H.finish("ui_models")
