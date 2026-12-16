@@ -1177,6 +1177,57 @@ if CalendarUI then
 	end
 end
 
+-- ===== 7. CAISSES / RECOMPENSES =====
+local CrateUI = client("CrateUI")
+local HudLayoutM = require("../src/ReplicatedStorage/WildRush/HudLayout")
+if CrateUI then
+	local CRATES = {
+		Crates = {
+			{ Key = "Rare@Jungle", Tier = "Rare", Name = "Rare", Island = "Jungle", IslandName = "Jungle", Count = 2, Coins = 300 },
+			{ Key = "Base@Savanna", Tier = "Base", Name = "Simple", Island = "Savanna", IslandName = "Savane", Count = 1, Coins = 120 },
+		},
+		LevelHistory = {
+			{ Island = "Jungle", IslandName = "Jungle", Level = 3, Coins = 800, Crate = "Rare" },
+			{ Island = "Savanna", IslandName = "Savane", Level = 5, Coins = 500 },
+		},
+	}
+	for _, sc in ipairs(SCREENS) do
+		setDevice(sc)
+		local gui = newGui()
+		local screen = Inst.new("Frame")
+		screen.Name = "MapScreen"
+		local P = HudLayoutM.panel(sc.w, sc.h, { top = 58 }, { frac = 0.96, maxW = 1100, maxH = 900 })
+		screen.Position = roblox.UDim2.fromOffset(P.x, P.y)
+		screen.Size = roblox.UDim2.fromOffset(P.w, P.h)
+		screen.Parent = gui
+		local opened = {}
+		local cu = CrateUI.new(screen, {
+			open = function(k)
+				table.insert(opened, k)
+			end,
+		})
+		cu:Update(CRATES)
+		cu:Show()
+		advance(0.3)
+		local tag = "caisses " .. sc.tag
+		audit(tag, sc, cu.panel, { root = cu.panel })
+		local row = cu.panel:FindFirstChild("Crate_Rare@Jungle", true)
+		check(tag .. " : caisse en carte avec icone et OUVRIR", row ~= nil and row:FindFirstChild("CrateIcon") ~= nil and row:FindFirstChild("Open_Rare@Jungle") ~= nil)
+		row:FindFirstChild("Open_Rare@Jungle").Activated:Fire()
+		check(tag .. " : OUVRIR envoie la cle", opened[1] == "Rare@Jungle")
+		cu:OnResult({ Ok = true, Key = "Rare@Jungle", Tier = "Rare", Island = "Jungle", Coins = 300 })
+		advance(2.5)
+		check(tag .. " : gain affiche apres l'animation", cu.gain.Text == "+300 pièces")
+		audit(tag .. " apres ouverture", sc, cu.panel)
+		cu:Update({ Crates = {}, LevelHistory = {} })
+		advance(0.05)
+		audit(tag .. " vide", sc, cu.panel)
+		check(tag .. " : aucune caisse = etat vide illustre", hasEmpty(cu.panel))
+		cu:Close()
+		gui.Parent = nil
+	end
+end
+
 print(string.format("menusinterieur : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then
 	process.exit(1)
