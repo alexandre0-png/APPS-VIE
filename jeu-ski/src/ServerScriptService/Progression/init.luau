@@ -10,6 +10,7 @@ local ProgressionConfig = require(Config.Progression)
 local Rewards = require(Config.Rewards)
 local EconomyConfig = require(Config.Economy)
 
+local Access = require(script.Access)
 local Adapter = require(script.Adapter)
 local Payout = require(script.Payout)
 local Multipliers = require(script.Multipliers)
@@ -231,6 +232,26 @@ function Progression.summary(player: Player)
 		reputationTier = ProgressionConfig.reputationTier(wallet.reputation or 0),
 		licenses = core:licenses({ level = level }),
 	}
+end
+
+-- Accès à une piste (Config/Tracks) : { ok, reason?, minLevel? }. À appeler côté serveur avant un départ de course,
+-- une téléportation de remontée ou l'ouverture d'un secteur ; jamais un résultat fourni par le client.
+function Progression.canEnterTrack(player: Player, trackId: string)
+	local track = require(Config.Tracks).get(trackId)
+	local level = ProgressionConfig.levelFromXp(walletOf(player).xp or 0)
+	local ok, reason, minLevel = Access.check({ Progression = ProgressionConfig }, level, track)
+	return { ok = ok, reason = reason, minLevel = minLevel }
+end
+
+-- Liste d'accès pour l'interface (carte, office des pistes) : { { id, ok, reason?, minLevel } }, joueur seulement.
+function Progression.trackAccess(player: Player)
+	local out = {}
+	local level = ProgressionConfig.levelFromXp(walletOf(player).xp or 0)
+	for _, track in require(Config.Tracks).list(false) do
+		local ok, reason, minLevel = Access.check({ Progression = ProgressionConfig }, level, track)
+		table.insert(out, { id = track.id, ok = ok, reason = reason, minLevel = minLevel })
+	end
+	return out
 end
 
 function Progression.hasLicense(player: Player, licenseId: string): boolean

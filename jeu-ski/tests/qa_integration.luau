@@ -18,6 +18,7 @@ local GlisseConfig = require("../src/ReplicatedStorage/Modules/Glisse/GlisseConf
 
 local Payout = require("../src/ServerScriptService/Progression/Payout")
 local Multipliers = require("../src/ServerScriptService/Progression/Multipliers")
+local Access = require("../src/ServerScriptService/Progression/Access")
 local Adapter = require("../src/ServerScriptService/Progression/Adapter")
 local ReasonTable = require("../src/ServerScriptService/Economy/ReasonTable")
 local EconomyCore = require("../src/ServerScriptService/Economy/EconomyCore")
@@ -476,6 +477,7 @@ local function loadProgression(failReason, xpMult)
 		Remotes = { Definitions = node(Defs) },
 	}
 	local scriptNode = {
+		Access = node(Access),
 		Adapter = node(Adapter),
 		Payout = node(Payout),
 		Multipliers = node(Multipliers),
@@ -831,6 +833,7 @@ local function loadProgressionCo(opts)
 			end,
 		},
 		script = {
+			Access = node(Access),
 			Adapter = node(Adapter),
 			Payout = node(Payout),
 			Multipliers = node(Multipliers),
