@@ -740,14 +740,14 @@ H.test("passes : achat confirmé, multiplicateurs bornés par MaxMultiplier, oub
 	H.eq(core:multiplier(1, "xp", "descent"), 2)
 	H.eq(core:multiplier(1, "coins", "exploration"), 1.5)
 	H.eq(core:multiplier(1, "tokens", "descent"), 1)
-	H.eq(core:multiplier(2, "xp", "descent"), 1, "autre joueur")
+	H.eq(core.cache[2], nil, "l'achat du joueur 1 ne touche pas le cache du joueur 2")
 	for _, a in { "race", "slalom", "freestyle", "battle", "mission_daily" } do
 		H.eq(core:multiplier(1, "xp", a), 1, "aucun multiplicateur sur " .. a)
 		H.eq(core:multiplier(1, "coins", a), 1, "aucun multiplicateur sur " .. a)
 	end
 	H.eq(core:multiplier(1, "xp"), 1, "activité absente : 1")
 	core:forget(1)
-	H.eq(core:multiplier(1, "xp", "descent"), 1)
+	H.eq(core.cache[1], nil, "cache oublié au départ")
 	local big = GamePassCore.new({
 		passes = {
 			a = { id = 1, multiplier = { xp = 2 }, appliesTo = { "descent" } },
