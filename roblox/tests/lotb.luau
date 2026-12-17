@@ -444,8 +444,8 @@ return function(env)
 	check(string.format("Géant et Colossal séparés : Colossal >= 1,08 x Géant pour toutes les espèces (min %.3f)", T.minRatio), T.minRatio >= 1.08)
 	check(string.format("Petits visibles : plus petit pet = %.2f studs (>= plancher %.1f) ; plus grand = %.2f (<= %.1f)", T.minH, H.petFloor, T.maxH, H.petHard), T.minH >= H.petFloor - 1e-9 and T.minH >= 1 and T.maxH <= H.petHard + 1e-9)
 	check("Une souris Colossale reste plus petite qu'un dragon Colossal (plus d'égalité au plafond)", Config.petTargetHeight(Config.PETS[idx("Souris")].tier, 1.7, idx("Souris")) < Config.petTargetHeight(Config.PETS[idx("Dragon céleste")].tier, 1.7, idx("Dragon céleste")))
-	local function capOf(n) -- lot taille : plafond de l'espèce, borné par le plafond de sa rareté (Config.petCeiling « base »)
-		return math.min(Config.PET_HEIGHT_CAP[n] or H.petHard, Config.petCeiling("base", Config.PETS[idx(n)].tier), H.petHard)
+	local function capOf(n) -- lot taille : plafond de l'espèce, borné par le plafond de sa rareté (courbe de forme : Config.petCeiling « shape » ; le monde applique ensuite worldK, retours Studio 4)
+		return math.min(Config.PET_HEIGHT_CAP[n] or H.petHard, Config.petCeiling("shape", Config.PETS[idx(n)].tier), H.petHard)
 	end
 	check("Espèces larges (Dragon, Kraken, Baleine des étoiles, Minotaure) plafonnées plus bas (3,2), puis par le plafond de leur rareté (lot taille)", math.abs(Config.petHeightCap(idx("Dragon")) - capOf("Dragon")) < 1e-9 and capOf("Dragon") <= 3.2
 		and math.abs(Config.petHeightCap(idx("Kraken")) - capOf("Kraken")) < 1e-9 and math.abs(Config.petHeightCap(idx("Baleine des étoiles")) - capOf("Baleine des étoiles")) < 1e-9
@@ -460,6 +460,6 @@ return function(env)
 	local body = (a and b) and string.sub(src, a, b) or ""
 	check("Builder.mutateModel : aucune mise à l'échelle (ScaleTo, Size) : une mutation (néon, doré...) ne grandit jamais un pet", #body > 0 and not string.find(body, "ScaleTo", 1, true) and not string.find(body, ".Size", 1, true))
 	check("Builder : modèle Blender ajusté à Config.petTargetHeight(rareté, échelle, ESPÈCE) ; forme 2 bornée par Config.petEvolvedScale ; pet procédural aux mêmes proportions",
-		string.find(src, "Config.petTargetHeight(Config.PETS[petIdx].tier, size.scale, petIdx)", 1, true) ~= nil and string.find(src, "Config.petEvolvedScale(petIdx, size.scale)", 1, true) ~= nil
+		string.find(src, "Config.petWorldHeight(Config.PETS[petIdx].tier, size.scale, petIdx)", 1, true) ~= nil and string.find(src, "Config.petEvolvedScale(petIdx, size.scale)", 1, true) ~= nil
 			and string.find(src, "Config.petTargetHeight(def.tier, size.scale, petIdx) / Config.petTargetHeight(def.tier, 1, petIdx)", 1, true) ~= nil)
 end

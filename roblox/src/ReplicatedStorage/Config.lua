@@ -1303,15 +1303,32 @@ Config.PET_HEIGHT_CAP = {
 -- LOT TAILLE 2 (retour Studio « animaux trop gros », grenouille géante) : LARGEUR / PROFONDEUR (plus grande arête horizontale) <= spanK (1,3) x le
 -- plafond de hauteur du contexte (Config.petSpanCeiling) : la hauteur seule ne suffit pas pour les pets plats et larges (tortue, grenouille, éléphant).
 -- Combat, éclosion et vitrines (ViewportFrame, cadrés par leur caméra) gardent leurs propres règles (BattleLayout, Hatch3DPlan).
-Config.PET_CEILING = { player = 5, low = 2.5, high = 3.4, highTier = 6, baseMax = 3.5, followerLow = 2, followerHigh = 3, followerK = 0.45, spanK = 1.3 }
+-- RETOURS STUDIO 4 (« les pets sont TOUJOURS trop gros ») : plafonds du monde baissés de 25 % (posé 2,5 -> 1,9 Commun, 3,4 -> 2,55 Mythique et
+-- au-delà, jamais > 2,65 ; suiveur 2 -> 1,5 et 3 -> 2,25) ET hauteur posée dans le monde = hauteur cible x worldK (0,75) : les pets de taille Normale
+-- rapetissent aussi (avant, le plafond ne touchait que les grandes tailles). Proportions par rareté et par taille conservées (même facteur pour tous).
+-- shapeLow / shapeHigh / shapeMax : anciens plafonds, gardés pour la FORME de la courbe des tailles (Config.petTargetHeight, Config.petHeightCap) que
+-- lit aussi le combat (BattleLayout : hauteur de combat = hauteur cible x MODEL_K) : le combat ne change pas.
+Config.PET_CEILING = { player = 5, low = 1.9, high = 2.55, highTier = 6, baseMax = 2.65, followerLow = 1.5, followerHigh = 2.25, followerK = 0.45, spanK = 1.3,
+	worldK = 0.75, shapeLow = 2.5, shapeHigh = 3.4, shapeMax = 3.5 }
 function Config.petCeiling(ctx, tier)
 	local C = Config.PET_CEILING
 	local t = (type(tier) == "number" and tier == tier) and tier or 1
 	local k = math.min(math.max((t - 1) / math.max(C.highTier - 1, 1), 0), 1)
 	if ctx == "follower" then
 		return C.followerLow + (C.followerHigh - C.followerLow) * k
+	elseif ctx == "shape" then -- courbe des tailles (hors monde) : anciens plafonds
+		return math.min(C.shapeLow + (C.shapeHigh - C.shapeLow) * k, C.shapeMax)
 	end
 	return math.min(C.low + (C.high - C.low) * k, C.baseMax)
+end
+-- RETOURS STUDIO 4 : hauteur d'un pet POSÉ DANS LE MONDE (base, enclos, parc ; le suiveur en dérive) et son plafond d'espèce. Pur, testé.
+function Config.petWorldHeight(tier, sizeScale, petIdx)
+	local t = (type(tier) == "number" and tier == tier) and tier or 1
+	return math.min(Config.petTargetHeight(t, sizeScale, petIdx) * Config.PET_CEILING.worldK, Config.petCeiling("base", t))
+end
+function Config.petWorldCap(petIdx)
+	local def = type(petIdx) == "number" and Config.PETS[petIdx] or nil
+	return math.min(Config.petHeightCap(petIdx) * Config.PET_CEILING.worldK, Config.petCeiling("base", def and def.tier or 1))
 end
 -- LOT TAILLE 2 : plafond de LARGEUR / PROFONDEUR (studs) d'un pet dans un contexte = spanK x plafond de hauteur. Pur, testé.
 function Config.petSpanCeiling(ctx, tier)
@@ -1323,8 +1340,8 @@ function Config.petHeightCap(petIdx, tier)
 	local def = type(petIdx) == "number" and Config.PETS[petIdx] or nil
 	local c = def and Config.PET_HEIGHT_CAP[def.name] or H.petHard
 	local t = tier or (def and def.tier) or nil
-	if t then -- lot taille : plafond de la rareté (Commun 2,5 ... Mythique et au-delà 3,4)
-		c = math.min(c, Config.petCeiling("base", t))
+	if t then -- lot taille : plafond de la rareté (Commun 2,5 ... Mythique et au-delà 3,4) ; RETOURS STUDIO 4 : courbe « shape » (monde : petWorldCap)
+		c = math.min(c, Config.petCeiling("shape", t))
 	end
 	return math.min(c, H.petHard)
 end
@@ -1372,7 +1389,7 @@ end
 function Config.petHeight(ctx, petIdx, sizeScale, form)
 	local def = Config.PETS[petIdx]
 	local tier = def and def.tier or 1
-	local h = Config.petTargetHeight(tier, sizeScale, def and petIdx or nil)
+	local h = Config.petTargetHeight(tier, sizeScale, def and petIdx or nil) * Config.PET_CEILING.worldK -- RETOURS STUDIO 4 : hauteur du monde
 	if form == 2 and def then
 		h = h * Config.petEvolvedScale(petIdx, sizeScale)
 	end
@@ -2777,7 +2794,9 @@ Config.VIGILANCE = { perSteal = 0.15, max = 0.45, window = 60, decay = 30 } -- +
 -- Carrousel d'œufs (mission Monde, décision utilisateur : aucune vente aléatoire) : un anneau d'œufs de TOUTES les raretés tourne au centre de la place. Chaque œuf est une OFFRE FIXE (jamais un tirage : le prix et la rareté sont affichés, la rotation est purement visuelle et le serveur ne lit
 -- jamais la position de l'œuf, seulement sa rareté et la distance au centre). Pièces : achat direct de la rareté choisie ; Exclusif (jamais en pièces) et achats
 -- en Robux : l'invite ouvre l'onglet des œufs de la boutique (produits garantis existants).
-Config.CAROUSEL = { x = 0, z = 0, ringR = 8, platformR = 12.5, degPerSec = 16, range = 24, eggY = 4.2 }
+-- RETOURS STUDIO 4 (« les trucs au milieu qui tournent, qui relient toutes les bases, sont gros ») : emprise ramenée à 60 % en largeur (socle r 12,5 -> 7,5,
+-- soit 36 % de la surface ; anneau 8 -> 5), œufs à 60 % de leur hauteur de rareté (eggScale), pilier et étiquettes réduits. Les offres sont inchangées.
+Config.CAROUSEL = { x = 0, z = 0, ringR = 5, platformR = 7.5, degPerSec = 16, range = 24, eggY = 2.9, eggScale = 0.6, pillar = { w = 1.4, h = 4.4 }, labelY = 2.2, labelDist = 45, oldPlatformR = 12.5 }
 -- Œuf de bienvenue : donné directement dans la base `delay` secondes après l'arrivée, une fois par profil (champ wg), tant que hatched < maxHatched.
 -- 2026-12-14 (économie et finalité) : eggTier 1 -> 3, l'œuf de bienvenue est RARE (un pet Rare dans les 2-3 premières minutes, juste après le tutoriel).
 Config.WELCOME = { delay = 20, maxHatched = 5, eggTier = 3 }

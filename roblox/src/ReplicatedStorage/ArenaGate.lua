@@ -14,7 +14,7 @@ ArenaGate.PASSAGE = { width = 14, height = 18, minWidth = 10, minHeight = 12, ma
 ArenaGate.PYLON = { size = 4, height = 20, lateralMin = 13 }
 ArenaGate.LINTEL = { y = 19.4, thick = 1.6, depth = 2 }
 ArenaGate.STONE = { 186, 174, 154 } -- pierre claire non saturée (luminance 175)
-ArenaGate.BOARD = { text = "Arène des pets", w = 7, h = 2.6, d = 0.4, y = 5.4, out = 6, side = 5 }
+ArenaGate.BOARD = { text = "Arène des pets", w = 7, h = 2.6, d = 0.4, y = 5.4, out = 6, side = 8, postGap = 0.4 } -- RETOURS STUDIO 4 : side 5 -> 8 (planche à 6,5 studs du bord du chemin), deux poteaux hors de la planche
 ArenaGate.MAX_LUMA = 230
 
 -- Luminance perçue (0-255) d'une couleur { r, g, b } (Rec. 709).
@@ -169,6 +169,9 @@ function ArenaGate.plan(A)
 	local bo = A.r + B.out
 	local bl = P.width / 2 + B.side
 	out.board = { x = A.x + ux * bo - nx * bl, z = A.z + uz * bo - nz * bl, y = B.y, w = B.w, h = B.h, d = B.d, text = B.text, faceX = ux, faceZ = uz }
+	-- deux poteaux aux bouts de la planche (largeur w le long de la normale), jamais à travers le texte
+	local po = B.w / 2 + B.postGap
+	out.boardPosts = { { x = out.board.x + nx * po, z = out.board.z + nz * po }, { x = out.board.x - nx * po, z = out.board.z - nz * po } }
 	return out
 end
 
@@ -185,7 +188,9 @@ function ArenaGate.solidBoxes(A)
 		for _, py in ipairs(p.pylons) do
 			boxes[#boxes + 1] = { name = "ArenaPylon", cx = py.x, cz = py.z, ax = 1, az = 0, hu = py.size / 2, hv = py.size / 2, top = py.height }
 		end
-		boxes[#boxes + 1] = { name = "ArenaSign", cx = p.board.x, cz = p.board.z, ax = 1, az = 0, hu = 0.5, hv = 0.5, top = 8 }
+		for _, pp in ipairs(p.boardPosts) do
+			boxes[#boxes + 1] = { name = "ArenaSign", cx = pp.x, cz = pp.z, ax = 1, az = 0, hu = 0.4, hv = 0.4, top = 8 }
+		end
 	end
 	return boxes
 end

@@ -832,7 +832,7 @@ local function setNestEgg(n, tier)
 		return
 	end
 	local egg = Builder.egg(tier, true)
-	egg.CFrame = CFrame.new(n.pos)
+	egg.CFrame = CFrame.new(n.ground and (n.ground + Vector3.new(0, Builder.nestEggY(tier), 0)) or n.pos) -- retours Studio 4 : posé dans la paille du nid
 	egg:SetAttribute("Guarded", Config.TERR[n.terr] ~= nil and (Config.TERR[n.terr].guards or 0) > 0) -- lot graphismes 4 : bulle « nid surveillé » côté client
 	egg.Parent = n.folder
 	n.eggPart = egg

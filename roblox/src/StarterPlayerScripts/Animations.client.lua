@@ -576,7 +576,7 @@ RunService.RenderStepped:Connect(function()
 			else
 				local steady = gate:GetAttribute("Steady") == true -- PASSE 2 MONDE : barrière invisible / vantail de bois : aucune pulsation
 				if gs ~= "closed" then
-					gate.CanCollide = true
+					gate.CanCollide = gate:GetAttribute("Visual") ~= true -- RETOURS STUDIO 4 : le vantail de bois (Visual) ne bloque jamais : seule la barrière invisible bloque
 					local lbl = gate:FindFirstChild("Label")
 					if lbl then
 						lbl.Enabled = true

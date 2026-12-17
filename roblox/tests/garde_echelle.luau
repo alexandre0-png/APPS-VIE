@@ -167,10 +167,12 @@ return function(env)
 	suite("Lot taille : plafonds absolus par contexte (joueur R15 = 5 studs)")
 	local HL = load("roblox/src/ReplicatedStorage/HouseLayout.lua", "HouseLayout")
 	local P = Config.Assets.targetHeights.player
-	check("Plafonds (lot taille 2) : posé / monde Commun 2,5 (50 %) -> Mythique et au-delà 3,4 (68 %) <= 3,5 (70 %) ; suiveur Commun 2,0 (40 %) -> 3,0 (60 %)",
-		near(Config.petCeiling("base", 1), 2.5) and near(Config.petCeiling("base", 6), 3.4) and near(Config.petCeiling("base", 10), 3.4) and Config.petCeiling("base", 10) <= 0.7 * P
-			and near(Config.petCeiling("world", 1), 2.5) and near(Config.petCeiling("world", 6), 3.4) and near(Config.petCeiling("follower", 1), 2) and near(Config.petCeiling("follower", 10), 3)
-			and Config.petCeiling("follower", 1) <= 0.4 * P + 1e-9 and Config.petCeiling("follower", 10) <= 0.6 * P + 1e-9 and Config.petCeiling("base", 3) < Config.petCeiling("base", 4))
+	-- RETOURS STUDIO 4 (« pets toujours trop gros ») : plafonds du monde baissés de 25 % (lot taille 2 : 2,5 -> 3,4 posé, 2 -> 3 suiveur)
+	check("Plafonds (retours Studio 4, -25 %) : posé / monde Commun 1,9 (38 %) -> Mythique et au-delà 2,55 (51 %) <= 2,65 ; suiveur Commun 1,5 (30 %) -> 2,25 (45 %) ; hauteur du monde x 0,75",
+		near(Config.petCeiling("base", 1), 1.9) and near(Config.petCeiling("base", 6), 2.55) and near(Config.petCeiling("base", 10), 2.55) and Config.petCeiling("base", 10) <= 0.53 * P
+			and near(Config.petCeiling("world", 1), 1.9) and near(Config.petCeiling("world", 6), 2.55) and near(Config.petCeiling("follower", 1), 1.5) and near(Config.petCeiling("follower", 10), 2.25)
+			and Config.petCeiling("follower", 1) <= 0.3 * P + 1e-9 and Config.petCeiling("follower", 10) <= 0.45 * P + 1e-9 and Config.petCeiling("base", 3) < Config.petCeiling("base", 4)
+			and near(Config.petCeiling("base", 1), 0.76 * 2.5, 0.01) and near(Config.petCeiling("follower", 10), 0.75 * 3) and Config.PET_CEILING.worldK == 0.75)
 	T.ctx = { base = 0, follower = 0, commonBase = 0, commonFollower = 0, evo = 0 }
 	T.ctxOk, T.why = true, ""
 	for idx = 1, #Config.PETS do
@@ -197,8 +199,9 @@ return function(env)
 		#Config.PETS, T.ctx.base, math.floor(T.ctx.base / P * 100 + 0.5), T.ctx.evo, T.ctxOk and "" or " : " .. T.why), T.ctxOk and T.ctx.base <= 0.7 * P + 1e-9 and T.ctx.evo <= 0.7 * P + 1e-9)
 	check(string.format("Communs : posé <= 2,5 = 50 %% (max %.2f = %d %%), suiveur <= 40 %% (max %.2f) ; tout suiveur <= 60 %% (max %.2f)", T.ctx.commonBase, math.floor(T.ctx.commonBase / P * 100 + 0.5), T.ctx.commonFollower, T.ctx.follower),
 		T.ctx.commonBase <= 0.5 * P + 1e-9 and T.ctx.commonFollower <= 0.4 * P + 1e-9 and T.ctx.follower <= 0.6 * P + 1e-9)
-	check("Taille Normale et proportions entre raretés inchangées (Commun 1,7, Divin 2,5) ; espèces larges toujours <= 3,2", near(Config.petHeight("base", 1, 1), 1.7)
-		and near(Config.petTargetHeight(10, 1), 2.5) and Config.petHeightCap(1) <= 2.5 + 1e-9)
+	check("Taille Normale au monde x 0,75 (Commun 1,7 -> 1,275 ; Divin 2,5 -> 1,875), proportions entre raretés inchangées ; courbe de forme (combat) intacte (Commun 1,7, Divin 2,5)",
+		near(Config.petHeight("base", 1, 1), 1.275) and near(Config.petWorldHeight(10, 1), 1.875) and near(Config.petTargetHeight(10, 1), 2.5) and Config.petHeightCap(1) <= 2.5 + 1e-9
+		and near(Config.petWorldHeight(10, 1) / Config.petWorldHeight(1, 1), 2.5 / 1.7) and Config.petWorldCap(1) <= 1.9 + 1e-9)
 
 	suite("Lot taille : cause racine (mesure dans le repère d'une pièce tournée par l'import FBX)")
 	-- Faux modèle « importé » : GetExtentsSize s'aligne sur une pièce tournée de 90° (Y = profondeur du monde) ; GetBoundingBox (pivot aligné) donne
@@ -238,7 +241,7 @@ return function(env)
 	T.cpBody = T.cp and string.sub(T.b, T.cp, (string.find(T.b, "\nend\n", T.cp, true) or #T.b)) or ""
 	T.iA, T.iF = string.find(T.cpBody, "AssetsMod.alignPivot(clone)", 1, true), string.find(T.cpBody, "AssetsMod.fitHeight(clone, height, AssetsMod.worldBox)", 1, true)
 	check("Builder (customPet) : pivot aligné et orientation corrigée AVANT la mesure ; hauteur et garde-fou sur la boîte alignée", T.iA ~= nil and T.iF ~= nil and T.iA < T.iF
-		and string.find(T.cpBody, "AssetsMod.petLimits(height, Config.petHeightCap(petIdx)), AssetsMod.worldBox)", 1, true) ~= nil)
+		and string.find(T.cpBody, "AssetsMod.petLimits(height, Config.petWorldCap(petIdx)), AssetsMod.worldBox)", 1, true) ~= nil and string.find(T.cpBody, "Config.petWorldHeight(Config.PETS[petIdx].tier, size.scale, petIdx)", 1, true) ~= nil)
 	check("Builder : pet procédural mesuré et plafonné (avant : aucune mesure), forme 2 revérifiée pour tous, suiveur plafonné (Config.petCeiling follower)",
 		string.find(T.b, "local okC, fC = AssetsMod.clampModel(model, AssetsMod.petLimits(", 1, true) ~= nil and string.find(T.b, "AssetsMod.petLimits(cap, cap), AssetsMod.worldBox)", 1, true) ~= nil
 			and string.find(T.b, 'maxHeight = Config.petCeiling("follower", tierF), maxSpan = Config.petSpanCeiling("follower", tierF), minFactor = 0 }, AssetsMod.worldBox)', 1, true) ~= nil)
@@ -246,12 +249,12 @@ return function(env)
 	T.worst = 0
 	for idx = 1, #Config.PETS do
 		local def = Config.PETS[idx]
-		local R = 0.9 * (Config.petTargetHeight(def.tier, 1.7, idx) / Config.petTargetHeight(def.tier, 1, idx)) * math.min(math.max(def.scale or 1, 0.7), 1.3)
+		local R = 0.9 * Config.PET_CEILING.worldK * (Config.petTargetHeight(def.tier, 1.7, idx) / Config.petTargetHeight(def.tier, 1, idx)) * math.min(math.max(def.scale or 1, 0.7), 1.3)
 		local h = 3.8 * R
-		local fC = math.min(1, Config.petHeightCap(idx) / h)
+		local fC = math.min(1, Config.petWorldCap(idx) / h)
 		T.worst = math.max(T.worst, h * fC)
 	end
-	check(string.format("Pet procédural Colossal (pire forme 3,8 R) : ramené sous le plafond de rareté (max %.2f studs ; sans plafond : jusqu'à ~7,5)", T.worst), T.worst <= 3.4 + 1e-9)
+	check(string.format("Pet procédural Colossal (pire forme 3,8 R) : ramené sous le plafond de rareté du monde (max %.2f studs <= 2,55 ; sans plafond : jusqu'à ~7,5)", T.worst), T.worst <= 2.55 + 1e-9)
 	T.hp = load("roblox/src/ReplicatedStorage/Hatch3DPlan.lua", "Hatch3DPlan")
 	check("Éclosion (cadrée par sa caméra) : hauteur 2,6 x taille bornée [0,7 ; 1,4] -> <= 3,64 studs, emprise <= 3 h", type(T.hp.PET_HEIGHT) == "number" and T.hp.PET_HEIGHT * 1.4 <= 3.64 + 1e-9)
 	check("Combat (ViewportFrame cadré) : hauteur bornée par BattleLayout [MODEL_MIN_H ; MODEL_MAX_H]", type(BL.MODEL_MAX_H) == "number" and BL.MODEL_MAX_H <= 6)
@@ -278,8 +281,8 @@ return function(env)
 	T.ca = string.find(T.b, "function Builder.carousel", 1, true)
 	T.caBody = T.ca and string.sub(T.b, T.ca, (string.find(T.b, "\nend\n", T.ca, true) or #T.b)) or ""
 	check("Carrousel : modèle Blender de la rareté (dressEgg, comme Builder.egg), sinon UNE Part ovale (SpecialMesh sphère 2,4 x 3,2) ; plus de Part « Ball » ; aucune PointLight ; reconstruit à l'arrivée des modèles",
-		string.find(T.caBody, "if dress == true and dressEgg(egg, t) then", 1, true) ~= nil and string.find(T.b, "Builder.carousel(world, true)", 1, true) ~= nil and string.find(T.caBody, "PartType.Ball", 1, true) == nil and string.find(T.caBody, "PointLight", 1, true) == nil
-			and string.find(T.caBody, "Vector3.new(2.4, 3.2, 2.4)", 1, true) ~= nil
+		string.find(T.caBody, "if dress == true and dressEgg(egg, t, { height = Config.eggHeight(t) * es, maxSize = { w = mx.w * es, h = mx.h * es } }) then", 1, true) ~= nil and string.find(T.b, "Builder.carousel(world, true)", 1, true) ~= nil and string.find(T.caBody, "PartType.Ball", 1, true) == nil and string.find(T.caBody, "PointLight", 1, true) == nil
+			and string.find(T.caBody, "Vector3.new(2.4 * es, 3.2 * es, 2.4 * es)", 1, true) ~= nil
 			and string.find(fs.readFile("roblox/src/ServerScriptService/Main.server.lua"), "pcall(Builder.refreshCarousel)", 1, true) ~= nil)
 
 	---------------------------------------------------------------- LOT TAILLE 2 : plafonds durcis, largeur, œuf porté, diagnostic Studio
@@ -291,13 +294,13 @@ return function(env)
 	T.simOk, T.simWhy, T.simN = true, "", 0
 	for idx = 1, #Config.PETS do
 		local def = Config.PETS[idx]
-		local cap = Config.petHeightCap(idx)
+		local cap = Config.petWorldCap(idx) -- RETOURS STUDIO 4 : chaîne du monde (Builder : petWorldHeight / petWorldCap)
 		for _, sz in ipairs(Config.SIZE_ORDER) do
 			local sc = Config.SIZES[sz].scale
 			for form = 1, 2 do
 				for _, r in ipairs(T.ratios) do
 					local m = fake(r, 1, 1)
-					local h = Config.petTargetHeight(def.tier, sc, idx)
+					local h = Config.petWorldHeight(def.tier, sc, idx)
 					local okFit = AM.fitHeight(m, h, AM.worldBox)
 					local okG = okFit and AM.clampModel(m, AM.petLimits(h, cap), AM.worldBox)
 					if okG then -- (refus : pet procédural, plafonné à part plus haut)
@@ -342,7 +345,7 @@ return function(env)
 	end
 	check("Ordre relatif conservé : plafonds croissants avec la rareté (posé et suiveur), suiveur toujours sous le posé ; largeur = 1,3 x hauteur plafond",
 		T.mono and Config.petCeiling("follower", 1) < Config.petCeiling("base", 1) and Config.petCeiling("follower", 10) < Config.petCeiling("base", 10)
-			and near(Config.petSpanCeiling("follower", 1), 2.6) and near(Config.petSpanCeiling("base", 10), 4.42) and Config.PET_CEILING.spanK == 1.3 and AM.GUARD.petSpanCapK == 1.3)
+			and near(Config.petSpanCeiling("follower", 1), 1.95) and near(Config.petSpanCeiling("base", 10), 3.315) and Config.PET_CEILING.spanK == 1.3 and AM.GUARD.petSpanCapK == 1.3)
 	T.frog = fake(4, 1, 3.5) -- « grenouille géante » : 4 x plus large que haute
 	AM.fitHeight(T.frog, 1.7, AM.worldBox)
 	AM.clampModel(T.frog, AM.petLimits(1.7, Config.petHeightCap(1)), AM.worldBox)

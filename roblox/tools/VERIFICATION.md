@@ -14,6 +14,16 @@
 | Les mêmes tests avec Lune | `lune run roblox/tests/run.luau` | Exécuté par l'autre environnement (454 réussis à l'époque, selon son rapport ; non relancé avec les nouveaux tests) ; non exécutable ici. |
 | Playtest Roblox Studio (2 joueurs) | voir `publication/LISTING.md` §5 | **Non fait.** Tout ce qui touche au rendu, au réseau, aux DataStore et aux achats n'a été que relu. |
 
+## Passe « retours Studio 4 : monde » (2026-12-17)
+
+Exécuté (commande lancée, résultat observé) :
+- `python3 roblox/tests/run_carte.py` : 71 assertions, 0 échec (nouvelle suite « couloirs de circulation libres », carrousel, nids, œufs de nid). Chaque nouveau test a d'abord échoué sur l'état fautif (poteaux du portail des bases sur les routes, torches de Gus ouest dans le sentier, vantail de Mara solide, œuf de nid à 3,2 du sol) avant correction.
+- `python3 roblox/tests/run_garde_echelle.py` : 75 / 0 ; `run_lotb.py` : 44 / 0 ; `run_monde.py` : 60 / 0 ; `run_modeles.py` : 139 / 0.
+- Premier `check.py` complet : 3 échecs (tests anciens lisant les valeurs changées : chaîne des nids, plafond par espèce, chaîne du pet Blender) : tests adaptés, relancé (résultat ci-dessous).
+- `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : « ✅ Aucun problème détecté » (tests lupa compris ; le premier passage en avait compté 6957 réussis, 3 échoués).
+
+Non exécuté : stylua, selene, rojo, Lune (non relancés dans cette passe). Aucun playtest Studio : rendu, collisions réelles et tailles vues à l'écran restent à confirmer (`A_FAIRE_UTILISATEUR.md`, section 0trevicies).
+
 ## Passe « nettoyage du code mort, passe 2 » (2026-12-16)
 
 Exécuté (commande lancée, résultat observé) :

@@ -1656,15 +1656,32 @@ Config.PET_HEIGHT_CAP = {
 -- LOT TAILLE 2 (retour Studio « animaux trop gros », grenouille géante) : LARGEUR / PROFONDEUR (plus grande arête horizontale) <= spanK (1,3) x le
 -- plafond de hauteur du contexte (Config.petSpanCeiling) : la hauteur seule ne suffit pas pour les pets plats et larges (tortue, grenouille, éléphant).
 -- Combat, éclosion et vitrines (ViewportFrame, cadrés par leur caméra) gardent leurs propres règles (BattleLayout, Hatch3DPlan).
-Config.PET_CEILING = { player = 5, low = 2.5, high = 3.4, highTier = 6, baseMax = 3.5, followerLow = 2, followerHigh = 3, followerK = 0.45, spanK = 1.3 }
+-- RETOURS STUDIO 4 (« les pets sont TOUJOURS trop gros ») : plafonds du monde baissés de 25 % (posé 2,5 -> 1,9 Commun, 3,4 -> 2,55 Mythique et
+-- au-delà, jamais > 2,65 ; suiveur 2 -> 1,5 et 3 -> 2,25) ET hauteur posée dans le monde = hauteur cible x worldK (0,75) : les pets de taille Normale
+-- rapetissent aussi (avant, le plafond ne touchait que les grandes tailles). Proportions par rareté et par taille conservées (même facteur pour tous).
+-- shapeLow / shapeHigh / shapeMax : anciens plafonds, gardés pour la FORME de la courbe des tailles (Config.petTargetHeight, Config.petHeightCap) que
+-- lit aussi le combat (BattleLayout : hauteur de combat = hauteur cible x MODEL_K) : le combat ne change pas.
+Config.PET_CEILING = { player = 5, low = 1.9, high = 2.55, highTier = 6, baseMax = 2.65, followerLow = 1.5, followerHigh = 2.25, followerK = 0.45, spanK = 1.3,
+	worldK = 0.75, shapeLow = 2.5, shapeHigh = 3.4, shapeMax = 3.5 }
 function Config.petCeiling(ctx, tier)
 	local C = Config.PET_CEILING
 	local t = (type(tier) == "number" and tier == tier) and tier or 1
 	local k = math.min(math.max((t - 1) / math.max(C.highTier - 1, 1), 0), 1)
 	if ctx == "follower" then
 		return C.followerLow + (C.followerHigh - C.followerLow) * k
+	elseif ctx == "shape" then -- courbe des tailles (hors monde) : anciens plafonds
+		return math.min(C.shapeLow + (C.shapeHigh - C.shapeLow) * k, C.shapeMax)
 	end
 	return math.min(C.low + (C.high - C.low) * k, C.baseMax)
+end
+-- RETOURS STUDIO 4 : hauteur d'un pet POSÉ DANS LE MONDE (base, enclos, parc ; le suiveur en dérive) et son plafond d'espèce. Pur, testé.
+function Config.petWorldHeight(tier, sizeScale, petIdx)
+	local t = (type(tier) == "number" and tier == tier) and tier or 1
+	return math.min(Config.petTargetHeight(t, sizeScale, petIdx) * Config.PET_CEILING.worldK, Config.petCeiling("base", t))
+end
+function Config.petWorldCap(petIdx)
+	local def = type(petIdx) == "number" and Config.PETS[petIdx] or nil
+	return math.min(Config.petHeightCap(petIdx) * Config.PET_CEILING.worldK, Config.petCeiling("base", def and def.tier or 1))
 end
 -- LOT TAILLE 2 : plafond de LARGEUR / PROFONDEUR (studs) d'un pet dans un contexte = spanK x plafond de hauteur. Pur, testé.
 function Config.petSpanCeiling(ctx, tier)
@@ -1676,8 +1693,8 @@ function Config.petHeightCap(petIdx, tier)
 	local def = type(petIdx) == "number" and Config.PETS[petIdx] or nil
 	local c = def and Config.PET_HEIGHT_CAP[def.name] or H.petHard
 	local t = tier or (def and def.tier) or nil
-	if t then -- lot taille : plafond de la rareté (Commun 2,5 ... Mythique et au-delà 3,4)
-		c = math.min(c, Config.petCeiling("base", t))
+	if t then -- lot taille : plafond de la rareté (Commun 2,5 ... Mythique et au-delà 3,4) ; RETOURS STUDIO 4 : courbe « shape » (monde : petWorldCap)
+		c = math.min(c, Config.petCeiling("shape", t))
 	end
 	return math.min(c, H.petHard)
 end
@@ -1725,7 +1742,7 @@ end
 function Config.petHeight(ctx, petIdx, sizeScale, form)
 	local def = Config.PETS[petIdx]
 	local tier = def and def.tier or 1
-	local h = Config.petTargetHeight(tier, sizeScale, def and petIdx or nil)
+	local h = Config.petTargetHeight(tier, sizeScale, def and petIdx or nil) * Config.PET_CEILING.worldK -- RETOURS STUDIO 4 : hauteur du monde
 	if form == 2 and def then
 		h = h * Config.petEvolvedScale(petIdx, sizeScale)
 	end
@@ -3130,7 +3147,9 @@ Config.VIGILANCE = { perSteal = 0.15, max = 0.45, window = 60, decay = 30 } -- +
 -- Carrousel d'œufs (mission Monde, décision utilisateur : aucune vente aléatoire) : un anneau d'œufs de TOUTES les raretés tourne au centre de la place. Chaque œuf est une OFFRE FIXE (jamais un tirage : le prix et la rareté sont affichés, la rotation est purement visuelle et le serveur ne lit
 -- jamais la position de l'œuf, seulement sa rareté et la distance au centre). Pièces : achat direct de la rareté choisie ; Exclusif (jamais en pièces) et achats
 -- en Robux : l'invite ouvre l'onglet des œufs de la boutique (produits garantis existants).
-Config.CAROUSEL = { x = 0, z = 0, ringR = 8, platformR = 12.5, degPerSec = 16, range = 24, eggY = 4.2 }
+-- RETOURS STUDIO 4 (« les trucs au milieu qui tournent, qui relient toutes les bases, sont gros ») : emprise ramenée à 60 % en largeur (socle r 12,5 -> 7,5,
+-- soit 36 % de la surface ; anneau 8 -> 5), œufs à 60 % de leur hauteur de rareté (eggScale), pilier et étiquettes réduits. Les offres sont inchangées.
+Config.CAROUSEL = { x = 0, z = 0, ringR = 5, platformR = 7.5, degPerSec = 16, range = 24, eggY = 2.9, eggScale = 0.6, pillar = { w = 1.4, h = 4.4 }, labelY = 2.2, labelDist = 45, oldPlatformR = 12.5 }
 -- Œuf de bienvenue : donné directement dans la base `delay` secondes après l'arrivée, une fois par profil (champ wg), tant que hatched < maxHatched.
 -- 2026-12-14 (économie et finalité) : eggTier 1 -> 3, l'œuf de bienvenue est RARE (un pet Rare dans les 2-3 premières minutes, juste après le tutoriel).
 Config.WELCOME = { delay = 20, maxHatched = 5, eggTier = 3 }
@@ -6528,6 +6547,88 @@ function MapGeo.new(Config, fresh)
 			end
 		end
 		return bestTot, bestOff
+	end
+
+	---------------------------------------------------------------- RETOURS STUDIO 4 : torches et panneau d'entrée des domaines hors des couloirs
+	-- Avant : torches à entrée ± 4 studs EN X et panneau à + 8 en X, quelle que soit l'orientation du chemin : sur le sentier de Gus (ouest),
+	-- torche et panneau plantés dans le chemin (« des panneaux bloquent les chemins »). Ici : approche = du point le plus proche du réseau de
+	-- chemins jusqu'à l'entrée ; torches de part et d'autre de l'entrée (tangente au bord du domaine, juste à l'intérieur) et panneau à l'extérieur,
+	-- tous à au moins ENTRY_CLEAR studs du bord d'un chemin et de l'approche (bout de l'objet compris), au même niveau de sol que l'entrée.
+	-- Retourne { approach = { ax, az, bx, bz } | nil, torches = { {x, z}, {x, z} }, sign = { x, z, fx, fz } (planche face à (fx, fz)), clear }.
+	G.ENTRY_CLEAR = 3
+	G.SIGN_HALF = 3.5 -- demi-largeur de la planche du panneau de difficulté (7 studs)
+	function G.entryApproach(t)
+		local best, bx, bz = math.huge, nil, nil
+		for _, s in ipairs(G.pathSegs) do
+			local dx, dz = s[3] - s[1], s[4] - s[2]
+			local l2 = dx * dx + dz * dz
+			local u = l2 > 0 and math.max(0, math.min(1, ((t.entry.x - s[1]) * dx + (t.entry.z - s[2]) * dz) / l2)) or 0
+			local px, pz = s[1] + dx * u, s[2] + dz * u
+			local d = dist(px, pz, t.entry.x, t.entry.z)
+			if d < best then
+				best, bx, bz = d, px, pz
+			end
+		end
+		if bx and best > 0.5 and best < 30 then
+			return { bx, bz, t.entry.x, t.entry.z }
+		end
+		return nil
+	end
+	function G.entryProps(t)
+		local ex, ez = t.entry.x, t.entry.z
+		local ox, oz = ex - t.x, ez - t.z
+		local ol = math.sqrt(ox * ox + oz * oz)
+		if ol < 1e-6 then
+			ox, oz, ol = 0, 1, 1
+		end
+		ox, oz = ox / ol, oz / ol
+		local tx, tz = -oz, ox
+		local ap = G.entryApproach(t)
+		local gy0 = G.groundY(ex, ez)
+		local function clearAt(x, z, r)
+			if G.pathEdgeDist(x, z) < G.ENTRY_CLEAR + r then
+				return false
+			end
+			if ap and distToSegment(x, z, ap[1], ap[2], ap[3], ap[4]) < 3 + G.ENTRY_CLEAR + r then
+				return false
+			end
+			if G.waterEdgeDist(x, z, true) < r + 0.5 then
+				return false
+			end
+			return math.abs(G.groundY(x, z) - gy0) < 0.05
+		end
+		local out = { approach = ap, clear = G.ENTRY_CLEAR }
+		-- torches : à l'intérieur du bord (retrait 1,5 puis 3 puis 4,5), une de chaque côté de l'entrée, écart tangentiel le plus petit dégagé
+		-- (de 6,5 à 10 : au-delà on sortirait de l'ouverture de la haie) ; chaque côté choisi séparément (chemin d'un seul côté : Mara)
+		out.torches = {}
+		for _, side in ipairs({ 1, -1 }) do
+			local found = nil
+			for _, inset in ipairs({ 1.5, 3, 4.5 }) do
+				for k = 6.5, 10, 0.5 do
+					local x, z = ex - ox * inset + tx * side * k, ez - oz * inset + tz * side * k
+					if not found and clearAt(x, z, 0.7) then
+						found = { x, z }
+					end
+				end
+			end
+			out.torches[#out.torches + 1] = found or { ex - ox * 4.5 + tx * side * 10, ez - oz * 4.5 + tz * side * 10 }
+		end
+		-- panneau : à l'extérieur (4 studs) ou, faute de place au même niveau (plateau de Zed), à l'intérieur ; planche tangente au bord
+		for _, radial in ipairs({ 4, -4 }) do
+			for k = 9, 26 do
+				for _, side in ipairs({ 1, -1 }) do
+					if not out.sign then
+						local sx, sz = ex + ox * radial + tx * side * k, ez + oz * radial + tz * side * k
+						local h = G.SIGN_HALF
+						if clearAt(sx, sz, 0.6) and clearAt(sx + tx * h, sz + tz * h, 0.3) and clearAt(sx - tx * h, sz - tz * h, 0.3) then
+							out.sign = { x = sx, z = sz, fx = ox, fz = oz }
+						end
+					end
+				end
+			end
+		end
+		out.sign = out.sign or { x = ex + ox * 4 + tx * 26, z = ez + oz * 4 + tz * 26, fx = ox, fz = oz }
+		return out
 	end
 
 	return G
@@ -24433,6 +24534,9 @@ return BridgeKit
 --   canQuery, canTouch, shadow, light = { range, brightness, color }, fx = "mist" | "ember", label = texte }.
 local ZoneDecor = {}
 
+-- RETOURS STUDIO 4 : clôtures basses des bases à 23,5 studs de l'axe (avant 17,5) : une fois le portail remis dans le bon sens, la clôture droite
+-- traversait la couveuse (Activities : 14 studs à droite de la route, 44 devant la base, rayon 3).
+ZoneDecor.BASE_FENCE_SIDE = 23.5
 ZoneDecor.ZONES = { "arena", "market", "base", "forest", "fire", "ice", "nature", "background" }
 
 -- Palettes (lisibles sur téléphone : contrastes nets, aucune couleur criarde, pas de rouge vif en grand aplat).
@@ -24557,9 +24661,15 @@ function ZoneDecor.plan(Config, G, opts)
 		for _, p in ipairs(t.posts or {}) do
 			reserved[#reserved + 1] = { x = p[1], z = p[2], r = 4, id = "post" }
 		end
-		-- entrée : torches à ±4, panneau à +8, passage
+		-- entrée : passage, torches et panneau (RETOURS STUDIO 4 : positions de MapGeo.entryProps, hors des chemins)
 		reserved[#reserved + 1] = { x = t.entry.x, z = t.entry.z, r = 6, id = "entry" }
-		reserved[#reserved + 1] = { x = t.entry.x + 8, z = t.entry.z, r = 2, id = "entrySign" }
+		if G.entryProps then
+			local ep = G.entryProps(t)
+			for _, tp in ipairs(ep.torches) do
+				reserved[#reserved + 1] = { x = tp[1], z = tp[2], r = 1.5, id = "entryTorch" }
+			end
+			reserved[#reserved + 1] = { x = ep.sign.x, z = ep.sign.z, r = 4, id = "entrySign" }
+		end
 		if opts.traps and opts.traps.layout then
 			local okL, L = pcall(opts.traps.layout, Config, t.key)
 			if okL and L then
@@ -24825,7 +24935,10 @@ function ZoneDecor.plan(Config, G, opts)
 		local function at(a, s)
 			return b.x + fx * a - fz * s, b.z + fz * a + fx * s
 		end
-		local yaw = atan2(-fz, fx) -- axe local X = côté (-fz, fx), axe local Z = avant (fx, fz)
+		-- RETOURS STUDIO 4 (« un truc gêne le chemin à l'entrée de la base ») : avec atan2(-fz, fx), l'axe local X était l'AVANT (fx, fz) : le
+		-- portail était tourné de 90°, ses deux poteaux plantés au milieu de la route (et les clôtures en travers). Avec atan2(fx, fz) (même
+		-- convention que l'arche du marché) : axe local X = côté (fz, -fx), axe local Z = avant (fx, fz) ; poteaux de part et d'autre de la route.
+		local yaw = atan2(fx, fz)
 		local accent = PAL.base.accents[(i - 1) % #PAL.base.accents + 1]
 		local Pb = PAL.base
 		local ga = b.half + 6.4 -- portail et clôtures sur une même ligne, juste hors de l'emprise maximale de la base (agrandissements)
@@ -24841,7 +24954,7 @@ function ZoneDecor.plan(Config, G, opts)
 		end)
 		for _, side in ipairs({ -1, 1 }) do
 			local fa = ga
-			local cx, cz = at(fa, side * 17.5)
+			local cx, cz = at(fa, side * ZoneDecor.BASE_FENCE_SIDE)
 			try(newKit("base", "fence", cx, cz, yaw, 5.2), function(add)
 				for _, ls in ipairs({ -4.75, 0, 4.75 }) do
 					add("BaseFencePost", "Block", 0.5, 2.4, 0.5, ls, 1.2, 0, Pb.dark, "Wood")
@@ -34547,7 +34660,7 @@ ArenaGate.PASSAGE = { width = 14, height = 18, minWidth = 10, minHeight = 12, ma
 ArenaGate.PYLON = { size = 4, height = 20, lateralMin = 13 }
 ArenaGate.LINTEL = { y = 19.4, thick = 1.6, depth = 2 }
 ArenaGate.STONE = { 186, 174, 154 } -- pierre claire non saturée (luminance 175)
-ArenaGate.BOARD = { text = "Arène des pets", w = 7, h = 2.6, d = 0.4, y = 5.4, out = 6, side = 5 }
+ArenaGate.BOARD = { text = "Arène des pets", w = 7, h = 2.6, d = 0.4, y = 5.4, out = 6, side = 8, postGap = 0.4 } -- RETOURS STUDIO 4 : side 5 -> 8 (planche à 6,5 studs du bord du chemin), deux poteaux hors de la planche
 ArenaGate.MAX_LUMA = 230
 
 -- Luminance perçue (0-255) d'une couleur { r, g, b } (Rec. 709).
@@ -34702,6 +34815,9 @@ function ArenaGate.plan(A)
 	local bo = A.r + B.out
 	local bl = P.width / 2 + B.side
 	out.board = { x = A.x + ux * bo - nx * bl, z = A.z + uz * bo - nz * bl, y = B.y, w = B.w, h = B.h, d = B.d, text = B.text, faceX = ux, faceZ = uz }
+	-- deux poteaux aux bouts de la planche (largeur w le long de la normale), jamais à travers le texte
+	local po = B.w / 2 + B.postGap
+	out.boardPosts = { { x = out.board.x + nx * po, z = out.board.z + nz * po }, { x = out.board.x - nx * po, z = out.board.z - nz * po } }
 	return out
 end
 
@@ -34718,7 +34834,9 @@ function ArenaGate.solidBoxes(A)
 		for _, py in ipairs(p.pylons) do
 			boxes[#boxes + 1] = { name = "ArenaPylon", cx = py.x, cz = py.z, ax = 1, az = 0, hu = py.size / 2, hv = py.size / 2, top = py.height }
 		end
-		boxes[#boxes + 1] = { name = "ArenaSign", cx = p.board.x, cz = p.board.z, ax = 1, az = 0, hu = 0.5, hv = 0.5, top = 8 }
+		for _, pp in ipairs(p.boardPosts) do
+			boxes[#boxes + 1] = { name = "ArenaSign", cx = pp.x, cz = pp.z, ax = 1, az = 0, hu = 0.4, hv = 0.4, top = 8 }
+		end
 	end
 	return boxes
 end

@@ -1,3 +1,14 @@
+## 0trevicies. Retours Studio 4 (monde) (2026-12-17) : rien n'a été vu dans Studio
+Studio > Test (1 joueur, puis 2 joueurs).
+- [ ] **Entrées des bases** : marche de la place vers chaque base par sa route : aucun poteau ni panneau au milieu, le portail encadre la route.
+- [ ] **Arène des pets** : le panneau se lit des deux côtés, porté par deux poteaux aux bords (aucun poteau au milieu du texte) ; sors de l'arène sans rien heurter.
+- [ ] **Carrousel** (centre de la place) : nettement plus petit, œufs plus petits, prompts « Acheter » toujours accessibles ; on contourne sans se coincer.
+- [ ] **Mara** (avant le chapitre requis) : le portail de bois est visible mais on ne bute pas dessus ; la barrière invisible bloque toujours l'entrée. Après le chapitre : on entre. Gus et Zed : entrées libres de torches et panneaux.
+- [ ] **Taille des pets** : suiveurs et pets posés environ 25 % plus petits qu'avant, rapports entre raretés inchangés ; combat inchangé.
+- [ ] **Nids des domaines** (enclos sauvage, Gus, Mara, Zed) : chaque œuf repose dans la paille, sans flotter ni s'enfoncer. Œufs de la base : dis-moi précisément lequel est mal posé (emplacement, niveau de maison) si le défaut persiste : le code des pads ne montre pas d'écart.
+- [ ] **Plumes dorées** : après avoir ramassé une plume, plus aucun halo doré à son emplacement. Si « plume d'oreille » désignait autre chose, dis-moi quoi.
+- [ ] **Décider** : les « plumes » du calendrier (sac) n'ont aucun usage : les convertir en plumes d'événement, leur donner un échange, ou les retirer du calendrier ?
+
 ## 0duovicies. Nettoyage du code mort (2026-12-16) : décisions à prendre, rien n'a été vu dans Studio
 
 Détail et preuves : `audit/NETTOYAGE.md`. Aucun comportement n'a changé ; un tour rapide suffit.

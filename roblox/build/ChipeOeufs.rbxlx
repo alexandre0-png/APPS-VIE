@@ -1656,15 +1656,32 @@ Config.PET_HEIGHT_CAP = {
 -- LOT TAILLE 2 (retour Studio « animaux trop gros », grenouille géante) : LARGEUR / PROFONDEUR (plus grande arête horizontale) <= spanK (1,3) x le
 -- plafond de hauteur du contexte (Config.petSpanCeiling) : la hauteur seule ne suffit pas pour les pets plats et larges (tortue, grenouille, éléphant).
 -- Combat, éclosion et vitrines (ViewportFrame, cadrés par leur caméra) gardent leurs propres règles (BattleLayout, Hatch3DPlan).
-Config.PET_CEILING = { player = 5, low = 2.5, high = 3.4, highTier = 6, baseMax = 3.5, followerLow = 2, followerHigh = 3, followerK = 0.45, spanK = 1.3 }
+-- RETOURS STUDIO 4 (« les pets sont TOUJOURS trop gros ») : plafonds du monde baissés de 25 % (posé 2,5 -> 1,9 Commun, 3,4 -> 2,55 Mythique et
+-- au-delà, jamais > 2,65 ; suiveur 2 -> 1,5 et 3 -> 2,25) ET hauteur posée dans le monde = hauteur cible x worldK (0,75) : les pets de taille Normale
+-- rapetissent aussi (avant, le plafond ne touchait que les grandes tailles). Proportions par rareté et par taille conservées (même facteur pour tous).
+-- shapeLow / shapeHigh / shapeMax : anciens plafonds, gardés pour la FORME de la courbe des tailles (Config.petTargetHeight, Config.petHeightCap) que
+-- lit aussi le combat (BattleLayout : hauteur de combat = hauteur cible x MODEL_K) : le combat ne change pas.
+Config.PET_CEILING = { player = 5, low = 1.9, high = 2.55, highTier = 6, baseMax = 2.65, followerLow = 1.5, followerHigh = 2.25, followerK = 0.45, spanK = 1.3,
+	worldK = 0.75, shapeLow = 2.5, shapeHigh = 3.4, shapeMax = 3.5 }
 function Config.petCeiling(ctx, tier)
 	local C = Config.PET_CEILING
 	local t = (type(tier) == "number" and tier == tier) and tier or 1
 	local k = math.min(math.max((t - 1) / math.max(C.highTier - 1, 1), 0), 1)
 	if ctx == "follower" then
 		return C.followerLow + (C.followerHigh - C.followerLow) * k
+	elseif ctx == "shape" then -- courbe des tailles (hors monde) : anciens plafonds
+		return math.min(C.shapeLow + (C.shapeHigh - C.shapeLow) * k, C.shapeMax)
 	end
 	return math.min(C.low + (C.high - C.low) * k, C.baseMax)
+end
+-- RETOURS STUDIO 4 : hauteur d'un pet POSÉ DANS LE MONDE (base, enclos, parc ; le suiveur en dérive) et son plafond d'espèce. Pur, testé.
+function Config.petWorldHeight(tier, sizeScale, petIdx)
+	local t = (type(tier) == "number" and tier == tier) and tier or 1
+	return math.min(Config.petTargetHeight(t, sizeScale, petIdx) * Config.PET_CEILING.worldK, Config.petCeiling("base", t))
+end
+function Config.petWorldCap(petIdx)
+	local def = type(petIdx) == "number" and Config.PETS[petIdx] or nil
+	return math.min(Config.petHeightCap(petIdx) * Config.PET_CEILING.worldK, Config.petCeiling("base", def and def.tier or 1))
 end
 -- LOT TAILLE 2 : plafond de LARGEUR / PROFONDEUR (studs) d'un pet dans un contexte = spanK x plafond de hauteur. Pur, testé.
 function Config.petSpanCeiling(ctx, tier)
@@ -1676,8 +1693,8 @@ function Config.petHeightCap(petIdx, tier)
 	local def = type(petIdx) == "number" and Config.PETS[petIdx] or nil
 	local c = def and Config.PET_HEIGHT_CAP[def.name] or H.petHard
 	local t = tier or (def and def.tier) or nil
-	if t then -- lot taille : plafond de la rareté (Commun 2,5 ... Mythique et au-delà 3,4)
-		c = math.min(c, Config.petCeiling("base", t))
+	if t then -- lot taille : plafond de la rareté (Commun 2,5 ... Mythique et au-delà 3,4) ; RETOURS STUDIO 4 : courbe « shape » (monde : petWorldCap)
+		c = math.min(c, Config.petCeiling("shape", t))
 	end
 	return math.min(c, H.petHard)
 end
@@ -1725,7 +1742,7 @@ end
 function Config.petHeight(ctx, petIdx, sizeScale, form)
 	local def = Config.PETS[petIdx]
 	local tier = def and def.tier or 1
-	local h = Config.petTargetHeight(tier, sizeScale, def and petIdx or nil)
+	local h = Config.petTargetHeight(tier, sizeScale, def and petIdx or nil) * Config.PET_CEILING.worldK -- RETOURS STUDIO 4 : hauteur du monde
 	if form == 2 and def then
 		h = h * Config.petEvolvedScale(petIdx, sizeScale)
 	end
@@ -3130,7 +3147,9 @@ Config.VIGILANCE = { perSteal = 0.15, max = 0.45, window = 60, decay = 30 } -- +
 -- Carrousel d'œufs (mission Monde, décision utilisateur : aucune vente aléatoire) : un anneau d'œufs de TOUTES les raretés tourne au centre de la place. Chaque œuf est une OFFRE FIXE (jamais un tirage : le prix et la rareté sont affichés, la rotation est purement visuelle et le serveur ne lit
 -- jamais la position de l'œuf, seulement sa rareté et la distance au centre). Pièces : achat direct de la rareté choisie ; Exclusif (jamais en pièces) et achats
 -- en Robux : l'invite ouvre l'onglet des œufs de la boutique (produits garantis existants).
-Config.CAROUSEL = { x = 0, z = 0, ringR = 8, platformR = 12.5, degPerSec = 16, range = 24, eggY = 4.2 }
+-- RETOURS STUDIO 4 (« les trucs au milieu qui tournent, qui relient toutes les bases, sont gros ») : emprise ramenée à 60 % en largeur (socle r 12,5 -> 7,5,
+-- soit 36 % de la surface ; anneau 8 -> 5), œufs à 60 % de leur hauteur de rareté (eggScale), pilier et étiquettes réduits. Les offres sont inchangées.
+Config.CAROUSEL = { x = 0, z = 0, ringR = 5, platformR = 7.5, degPerSec = 16, range = 24, eggY = 2.9, eggScale = 0.6, pillar = { w = 1.4, h = 4.4 }, labelY = 2.2, labelDist = 45, oldPlatformR = 12.5 }
 -- Œuf de bienvenue : donné directement dans la base `delay` secondes après l'arrivée, une fois par profil (champ wg), tant que hatched < maxHatched.
 -- 2026-12-14 (économie et finalité) : eggTier 1 -> 3, l'œuf de bienvenue est RARE (un pet Rare dans les 2-3 premières minutes, juste après le tutoriel).
 Config.WELCOME = { delay = 20, maxHatched = 5, eggTier = 3 }
@@ -6528,6 +6547,88 @@ function MapGeo.new(Config, fresh)
 			end
 		end
 		return bestTot, bestOff
+	end
+
+	---------------------------------------------------------------- RETOURS STUDIO 4 : torches et panneau d'entrée des domaines hors des couloirs
+	-- Avant : torches à entrée ± 4 studs EN X et panneau à + 8 en X, quelle que soit l'orientation du chemin : sur le sentier de Gus (ouest),
+	-- torche et panneau plantés dans le chemin (« des panneaux bloquent les chemins »). Ici : approche = du point le plus proche du réseau de
+	-- chemins jusqu'à l'entrée ; torches de part et d'autre de l'entrée (tangente au bord du domaine, juste à l'intérieur) et panneau à l'extérieur,
+	-- tous à au moins ENTRY_CLEAR studs du bord d'un chemin et de l'approche (bout de l'objet compris), au même niveau de sol que l'entrée.
+	-- Retourne { approach = { ax, az, bx, bz } | nil, torches = { {x, z}, {x, z} }, sign = { x, z, fx, fz } (planche face à (fx, fz)), clear }.
+	G.ENTRY_CLEAR = 3
+	G.SIGN_HALF = 3.5 -- demi-largeur de la planche du panneau de difficulté (7 studs)
+	function G.entryApproach(t)
+		local best, bx, bz = math.huge, nil, nil
+		for _, s in ipairs(G.pathSegs) do
+			local dx, dz = s[3] - s[1], s[4] - s[2]
+			local l2 = dx * dx + dz * dz
+			local u = l2 > 0 and math.max(0, math.min(1, ((t.entry.x - s[1]) * dx + (t.entry.z - s[2]) * dz) / l2)) or 0
+			local px, pz = s[1] + dx * u, s[2] + dz * u
+			local d = dist(px, pz, t.entry.x, t.entry.z)
+			if d < best then
+				best, bx, bz = d, px, pz
+			end
+		end
+		if bx and best > 0.5 and best < 30 then
+			return { bx, bz, t.entry.x, t.entry.z }
+		end
+		return nil
+	end
+	function G.entryProps(t)
+		local ex, ez = t.entry.x, t.entry.z
+		local ox, oz = ex - t.x, ez - t.z
+		local ol = math.sqrt(ox * ox + oz * oz)
+		if ol < 1e-6 then
+			ox, oz, ol = 0, 1, 1
+		end
+		ox, oz = ox / ol, oz / ol
+		local tx, tz = -oz, ox
+		local ap = G.entryApproach(t)
+		local gy0 = G.groundY(ex, ez)
+		local function clearAt(x, z, r)
+			if G.pathEdgeDist(x, z) < G.ENTRY_CLEAR + r then
+				return false
+			end
+			if ap and distToSegment(x, z, ap[1], ap[2], ap[3], ap[4]) < 3 + G.ENTRY_CLEAR + r then
+				return false
+			end
+			if G.waterEdgeDist(x, z, true) < r + 0.5 then
+				return false
+			end
+			return math.abs(G.groundY(x, z) - gy0) < 0.05
+		end
+		local out = { approach = ap, clear = G.ENTRY_CLEAR }
+		-- torches : à l'intérieur du bord (retrait 1,5 puis 3 puis 4,5), une de chaque côté de l'entrée, écart tangentiel le plus petit dégagé
+		-- (de 6,5 à 10 : au-delà on sortirait de l'ouverture de la haie) ; chaque côté choisi séparément (chemin d'un seul côté : Mara)
+		out.torches = {}
+		for _, side in ipairs({ 1, -1 }) do
+			local found = nil
+			for _, inset in ipairs({ 1.5, 3, 4.5 }) do
+				for k = 6.5, 10, 0.5 do
+					local x, z = ex - ox * inset + tx * side * k, ez - oz * inset + tz * side * k
+					if not found and clearAt(x, z, 0.7) then
+						found = { x, z }
+					end
+				end
+			end
+			out.torches[#out.torches + 1] = found or { ex - ox * 4.5 + tx * side * 10, ez - oz * 4.5 + tz * side * 10 }
+		end
+		-- panneau : à l'extérieur (4 studs) ou, faute de place au même niveau (plateau de Zed), à l'intérieur ; planche tangente au bord
+		for _, radial in ipairs({ 4, -4 }) do
+			for k = 9, 26 do
+				for _, side in ipairs({ 1, -1 }) do
+					if not out.sign then
+						local sx, sz = ex + ox * radial + tx * side * k, ez + oz * radial + tz * side * k
+						local h = G.SIGN_HALF
+						if clearAt(sx, sz, 0.6) and clearAt(sx + tx * h, sz + tz * h, 0.3) and clearAt(sx - tx * h, sz - tz * h, 0.3) then
+							out.sign = { x = sx, z = sz, fx = ox, fz = oz }
+						end
+					end
+				end
+			end
+		end
+		out.sign = out.sign or { x = ex + ox * 4 + tx * 26, z = ez + oz * 4 + tz * 26, fx = ox, fz = oz }
+		return out
 	end
 
 	return G
@@ -24433,6 +24534,9 @@ return BridgeKit
 --   canQuery, canTouch, shadow, light = { range, brightness, color }, fx = "mist" | "ember", label = texte }.
 local ZoneDecor = {}
 
+-- RETOURS STUDIO 4 : clôtures basses des bases à 23,5 studs de l'axe (avant 17,5) : une fois le portail remis dans le bon sens, la clôture droite
+-- traversait la couveuse (Activities : 14 studs à droite de la route, 44 devant la base, rayon 3).
+ZoneDecor.BASE_FENCE_SIDE = 23.5
 ZoneDecor.ZONES = { "arena", "market", "base", "forest", "fire", "ice", "nature", "background" }
 
 -- Palettes (lisibles sur téléphone : contrastes nets, aucune couleur criarde, pas de rouge vif en grand aplat).
@@ -24557,9 +24661,15 @@ function ZoneDecor.plan(Config, G, opts)
 		for _, p in ipairs(t.posts or {}) do
 			reserved[#reserved + 1] = { x = p[1], z = p[2], r = 4, id = "post" }
 		end
-		-- entrée : torches à ±4, panneau à +8, passage
+		-- entrée : passage, torches et panneau (RETOURS STUDIO 4 : positions de MapGeo.entryProps, hors des chemins)
 		reserved[#reserved + 1] = { x = t.entry.x, z = t.entry.z, r = 6, id = "entry" }
-		reserved[#reserved + 1] = { x = t.entry.x + 8, z = t.entry.z, r = 2, id = "entrySign" }
+		if G.entryProps then
+			local ep = G.entryProps(t)
+			for _, tp in ipairs(ep.torches) do
+				reserved[#reserved + 1] = { x = tp[1], z = tp[2], r = 1.5, id = "entryTorch" }
+			end
+			reserved[#reserved + 1] = { x = ep.sign.x, z = ep.sign.z, r = 4, id = "entrySign" }
+		end
 		if opts.traps and opts.traps.layout then
 			local okL, L = pcall(opts.traps.layout, Config, t.key)
 			if okL and L then
@@ -24825,7 +24935,10 @@ function ZoneDecor.plan(Config, G, opts)
 		local function at(a, s)
 			return b.x + fx * a - fz * s, b.z + fz * a + fx * s
 		end
-		local yaw = atan2(-fz, fx) -- axe local X = côté (-fz, fx), axe local Z = avant (fx, fz)
+		-- RETOURS STUDIO 4 (« un truc gêne le chemin à l'entrée de la base ») : avec atan2(-fz, fx), l'axe local X était l'AVANT (fx, fz) : le
+		-- portail était tourné de 90°, ses deux poteaux plantés au milieu de la route (et les clôtures en travers). Avec atan2(fx, fz) (même
+		-- convention que l'arche du marché) : axe local X = côté (fz, -fx), axe local Z = avant (fx, fz) ; poteaux de part et d'autre de la route.
+		local yaw = atan2(fx, fz)
 		local accent = PAL.base.accents[(i - 1) % #PAL.base.accents + 1]
 		local Pb = PAL.base
 		local ga = b.half + 6.4 -- portail et clôtures sur une même ligne, juste hors de l'emprise maximale de la base (agrandissements)
@@ -24841,7 +24954,7 @@ function ZoneDecor.plan(Config, G, opts)
 		end)
 		for _, side in ipairs({ -1, 1 }) do
 			local fa = ga
-			local cx, cz = at(fa, side * 17.5)
+			local cx, cz = at(fa, side * ZoneDecor.BASE_FENCE_SIDE)
 			try(newKit("base", "fence", cx, cz, yaw, 5.2), function(add)
 				for _, ls in ipairs({ -4.75, 0, 4.75 }) do
 					add("BaseFencePost", "Block", 0.5, 2.4, 0.5, ls, 1.2, 0, Pb.dark, "Wood")
@@ -34547,7 +34660,7 @@ ArenaGate.PASSAGE = { width = 14, height = 18, minWidth = 10, minHeight = 12, ma
 ArenaGate.PYLON = { size = 4, height = 20, lateralMin = 13 }
 ArenaGate.LINTEL = { y = 19.4, thick = 1.6, depth = 2 }
 ArenaGate.STONE = { 186, 174, 154 } -- pierre claire non saturée (luminance 175)
-ArenaGate.BOARD = { text = "Arène des pets", w = 7, h = 2.6, d = 0.4, y = 5.4, out = 6, side = 5 }
+ArenaGate.BOARD = { text = "Arène des pets", w = 7, h = 2.6, d = 0.4, y = 5.4, out = 6, side = 8, postGap = 0.4 } -- RETOURS STUDIO 4 : side 5 -> 8 (planche à 6,5 studs du bord du chemin), deux poteaux hors de la planche
 ArenaGate.MAX_LUMA = 230
 
 -- Luminance perçue (0-255) d'une couleur { r, g, b } (Rec. 709).
@@ -34702,6 +34815,9 @@ function ArenaGate.plan(A)
 	local bo = A.r + B.out
 	local bl = P.width / 2 + B.side
 	out.board = { x = A.x + ux * bo - nx * bl, z = A.z + uz * bo - nz * bl, y = B.y, w = B.w, h = B.h, d = B.d, text = B.text, faceX = ux, faceZ = uz }
+	-- deux poteaux aux bouts de la planche (largeur w le long de la normale), jamais à travers le texte
+	local po = B.w / 2 + B.postGap
+	out.boardPosts = { { x = out.board.x + nx * po, z = out.board.z + nz * po }, { x = out.board.x - nx * po, z = out.board.z - nz * po } }
 	return out
 end
 
@@ -34718,7 +34834,9 @@ function ArenaGate.solidBoxes(A)
 		for _, py in ipairs(p.pylons) do
 			boxes[#boxes + 1] = { name = "ArenaPylon", cx = py.x, cz = py.z, ax = 1, az = 0, hu = py.size / 2, hv = py.size / 2, top = py.height }
 		end
-		boxes[#boxes + 1] = { name = "ArenaSign", cx = p.board.x, cz = p.board.z, ax = 1, az = 0, hu = 0.5, hv = 0.5, top = 8 }
+		for _, pp in ipairs(p.boardPosts) do
+			boxes[#boxes + 1] = { name = "ArenaSign", cx = pp.x, cz = pp.z, ax = 1, az = 0, hu = 0.4, hv = 0.4, top = 8 }
+		end
 	end
 	return boxes
 end
@@ -35804,7 +35922,7 @@ local function setNestEgg(n, tier)
 		return
 	end
 	local egg = Builder.egg(tier, true)
-	egg.CFrame = CFrame.new(n.pos)
+	egg.CFrame = CFrame.new(n.ground and (n.ground + Vector3.new(0, Builder.nestEggY(tier), 0)) or n.pos) -- retours Studio 4 : posé dans la paille du nid
 	egg:SetAttribute("Guarded", Config.TERR[n.terr] ~= nil and (Config.TERR[n.terr].guards or 0) > 0) -- lot graphismes 4 : bulle « nid surveillé » côté client
 	egg.Parent = n.folder
 	n.eggPart = egg
@@ -44316,7 +44434,7 @@ local function customPet(petIdx, size)
 		if not clone:IsA("Model") then
 			error("pas un Model")
 		end
-		local height = Config.petTargetHeight(Config.PETS[petIdx].tier, size.scale, petIdx) -- lot B : plafond de hauteur de l'espèce
+		local height = Config.petWorldHeight(Config.PETS[petIdx].tier, size.scale, petIdx) -- lot B : plafond de hauteur de l'espèce ; RETOURS STUDIO 4 : hauteur du monde (x 0,75)
 		-- LOT TAILLE (cause racine) : pivot remis sur les axes du monde et orientation corrigée AVANT toute mesure ; hauteur mesurée sur la boîte
 		-- ALIGNÉE SUR LE MONDE (Assets.worldBox), jamais dans le repère d'une pièce tournée par l'import (profondeur prise pour la hauteur)
 		if not AssetsMod.alignPivot(clone) then
@@ -44333,7 +44451,7 @@ local function customPet(petIdx, size)
 			error(why)
 		end
 		-- garde-fou (audit modèles) : un modèle plat ou couché a la bonne hauteur mais une emprise géante ; emprise <= min(3 h, 2 x plafond) ; hauteur <= plafond ABSOLU
-		local okG, whyG = AssetsMod.clampModel(clone, AssetsMod.petLimits(height, Config.petHeightCap(petIdx)), AssetsMod.worldBox)
+		local okG, whyG = AssetsMod.clampModel(clone, AssetsMod.petLimits(height, Config.petWorldCap(petIdx)), AssetsMod.worldBox)
 		if not okG then
 			error(whyG)
 		end
@@ -44388,7 +44506,7 @@ local function evolveLook(model, f, lift, labelY, petIdx, size)
 		model:ScaleTo(model:GetScale() * k)
 	end)
 	if petIdx then -- forme agrandie (Blender ET procédural, lot taille) : emprise et hauteur revérifiées sous le plafond de l'espèce, boîte alignée sur le monde
-		local cap = Config.petHeightCap(petIdx)
+		local cap = Config.petWorldCap(petIdx)
 		local okG, f = AssetsMod.clampModel(model, AssetsMod.petLimits(cap, cap), AssetsMod.worldBox)
 		if okG and type(f) == "number" then
 			k = k * f
@@ -44489,7 +44607,7 @@ function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 	end
 	-- lot B : échelle du pet procédural = rapport des hauteurs cibles (taille / Normal) de Config.petTargetHeight : mêmes proportions et même plafond
 	-- par espèce que les modèles Blender (avant : min(scale, 1,6), Géant et Colossal presque identiques)
-	local R = 0.9 * (Config.petTargetHeight(def.tier, size.scale, petIdx) / Config.petTargetHeight(def.tier, 1, petIdx)) * math.min(math.max(def.scale or 1, 0.7), 1.3) -- pet procédural : même échelle réduite que les modèles Blender ; lot 11 : taille propre de l'espèce (def.scale, 1 par défaut)
+	local R = 0.9 * Config.PET_CEILING.worldK * (Config.petTargetHeight(def.tier, size.scale, petIdx) / Config.petTargetHeight(def.tier, 1, petIdx)) * math.min(math.max(def.scale or 1, 0.7), 1.3) -- pet procédural : même échelle réduite que les modèles Blender ; lot 11 : taille propre de l'espèce (def.scale, 1 par défaut)
 	local model = Instance.new("Model")
 	model.Name = "Pet"
 
@@ -44641,8 +44759,8 @@ function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 	-- LOT TAILLE : le pet procédural (corps + oreilles longues, antennes, auréole, tentacules : 2 à 3,8 R de haut) est MESURÉ et ramené sous le plafond
 	-- absolu de sa rareté (Config.petHeightCap) : avant, aucune mesure (Colossal à grandes oreilles et échelle d'espèce 1,3 : jusqu'à ~7,5 studs).
 	local labelY = 2.3 * R + 1.5
-	local procCap = Config.petHeightCap(petIdx)
-	local okC, fC = AssetsMod.clampModel(model, AssetsMod.petLimits(math.min(procCap, Config.petTargetHeight(def.tier, size.scale, petIdx)), procCap), AssetsMod.worldBox)
+	local procCap = Config.petWorldCap(petIdx)
+	local okC, fC = AssetsMod.clampModel(model, AssetsMod.petLimits(math.min(procCap, Config.petWorldHeight(def.tier, size.scale, petIdx)), procCap), AssetsMod.worldBox)
 	if okC and type(fC) == "number" and fC < 1 then
 		lift, labelY = lift * fC, labelY * fC
 	end
@@ -45466,6 +45584,13 @@ function Builder.gateDiameter(t, C)
 		d = math.min(d, 2 * edge)
 	end
 	return d
+end
+-- RETOURS STUDIO 4 (« œufs mal posés ») : hauteur du centre d'un œuf de nid au-dessus du sol du nid. Paille de 0,3 centrée à NEST_STRAW_Y (dessus à
+-- 0,87) ; la coque (Config.eggHeight : 1,8 à 2,8) s'y enfonce de NEST_SINK. Avant : centre à 3,2 du sol, l'œuf flottait de 0,8 à 1,3 stud. Pur, testé.
+Builder.NEST_STRAW_Y = 0.72
+Builder.NEST_SINK = 0.15
+function Builder.nestEggY(tier)
+	return Builder.NEST_STRAW_Y + 0.15 - Builder.NEST_SINK + Config.eggHeight(tier) / 2
 end
 Builder.CASTLE_ENTRY_PARTS = { CastleEntry = true, CastleGatePillar = true, CastleGateTop = true, CastleBoard = true } -- portique du Château, à la porte du donjon
 Builder.PEDESTAL_Y = 0.62
@@ -47037,14 +47162,18 @@ function Builder.build()
 			else
 				logWarn("Builder", "haie du territoire " .. t.key .. " : " .. tostring(nE))
 			end
-			local ex, ez = t.entry.x, t.entry.z
-			torch(Vector3.new(ex - 4, 0, ez), folder)
-			torch(Vector3.new(ex + 4, 0, ez), folder)
+			-- RETOURS STUDIO 4 : torches et panneau hors du chemin et de l'approche (MapGeo.entryProps, pur et testé), au niveau du sol de l'entrée
+			-- (avant : ± 4 et + 8 en X, plantés dans le sentier de Gus ouest ; sous le plateau à Zed)
+			local ep = G.entryProps(t)
+			for _, tp in ipairs(ep.torches) do
+				torch(Vector3.new(tp[1], G.groundY(tp[1], tp[2]) - y0, tp[2]), folder) -- relatif : le dossier est relevé de y0 (liftFolder)
+			end
 			-- REFONTE V3 : UN seul panneau par territoire, à son entrée (nom, étoiles, gardiens) ; l'ancien mât à drapeau planté dans le territoire est retiré
-			local dx, dz = ex + 8, ez
+			local dx, dz = ep.sign.x, ep.sign.z
+			local sy = G.groundY(dx, dz) - y0 -- relatif : le dossier est relevé de y0 (liftFolder)
 			local count = #t.posts
-			local post = part({ Name = "DifficultySign", Size = Vector3.new(0.8, 6, 0.8), Position = Vector3.new(dx, 3, dz), Color = Color3.fromRGB(110, 76, 46), Material = Enum.Material.Wood, CanCollide = false }, folder)
-			local board = part({ Name = "DifficultyBoard", Size = Vector3.new(7, 3, 0.5), Position = Vector3.new(dx, 6.8, dz), Color = Color3.fromRGB(70, 50, 36), Material = Enum.Material.WoodPlanks, CanCollide = false }, folder)
+			local post = part({ Name = "DifficultySign", Size = Vector3.new(0.8, 6, 0.8), Position = Vector3.new(dx, sy + 3, dz), Color = Color3.fromRGB(110, 76, 46), Material = Enum.Material.Wood, CanCollide = false }, folder)
+			local board = part({ Name = "DifficultyBoard", Size = Vector3.new(7, 3, 0.5), CFrame = CFrame.lookAt(Vector3.new(dx, sy + 6.8, dz), Vector3.new(dx + ep.sign.fx, sy + 6.8, dz + ep.sign.fz)), Color = Color3.fromRGB(70, 50, 36), Material = Enum.Material.WoodPlanks, CanCollide = false }, folder)
 			local dl = sign(board, riv.emoji .. " " .. riv.name .. "\n" .. string.rep("⭐", riv.stars) .. string.rep("☆", 5 - riv.stars) .. " · " .. count .. " gardien" .. (count > 1 and "s" or ""), Color3.fromRGB(255, 220, 120), 0, 200)
 			dl.TextSize = 16
 			post.Anchored = true
@@ -47100,12 +47229,17 @@ function Builder.build()
 		end
 		for ni, np in ipairs(t.nests or {}) do
 			local nx, nz = np[1], np[2]
+			-- RETOURS STUDIO 4 : l'œuf du nid repose dans la paille (Builder.nestEggY) au sol DU NID (G.groundY) ; avant il était centré à 3,2 studs du
+			-- sol et flottait de 0,8 à 1,3 stud au-dessus de la paille. Tertre et paille : relatifs au dossier, relevé ensuite de y0 (liftFolder).
+			local ny = G.groundY(nx, nz)
+			local dy = ny - y0
 			-- VAGUE 1 : tertre POSÉ sur l'herbe (centre 0,35, épaisseur 0,7 : bas à 0 ; avant il flottait de 0,65), paille dessus (0,72)
-			local mound = part({ Name = "Nest", Size = Vector3.new(0.7, 6, 6), CFrame = CFrame.new(nx, 0.35, nz) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(120, 84, 56), Material = Enum.Material.Wood, CanCollide = false }, folder)
-			part({ Name = "NestStraw", Size = Vector3.new(0.3, 4.4, 4.4), CFrame = CFrame.new(nx, 0.72, nz) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(226, 196, 120), Material = Enum.Material.Fabric, CanCollide = false }, folder)
-			Scenery.marker(sceneryHelpers, Vector3.new(nx, 0.5 + ni * 0.06, nz), folder, "✋", 8) -- hauteurs distinctes : nids proches (enclos sauvage) sans z-fighting
+			local mound = part({ Name = "Nest", Size = Vector3.new(0.7, 6, 6), CFrame = CFrame.new(nx, dy + 0.35, nz) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(120, 84, 56), Material = Enum.Material.Wood, CanCollide = false }, folder)
+			part({ Name = "NestStraw", Size = Vector3.new(0.3, 4.4, 4.4), CFrame = CFrame.new(nx, dy + Builder.NEST_STRAW_Y, nz) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(226, 196, 120), Material = Enum.Material.Fabric, CanCollide = false }, folder)
+			Scenery.marker(sceneryHelpers, Vector3.new(nx, dy + 0.5 + ni * 0.06, nz), folder, "✋", 8) -- hauteurs distinctes : nids proches (enclos sauvage) sans z-fighting
 			sceneryParts += 1
-			result.nests[#result.nests + 1] = { rival = nestRival, terr = t.key, weights = (not riv) and t.data.weights or nil, pos = Vector3.new(nx, 3.2 + y0, nz), mound = mound, folder = folder, egg = nil, rt = math.random() * 6 }
+			local ground = Vector3.new(nx, ny, nz)
+			result.nests[#result.nests + 1] = { rival = nestRival, terr = t.key, weights = (not riv) and t.data.weights or nil, pos = ground + Vector3.new(0, Builder.nestEggY(Config.TIER_COUNT), 0), ground = ground, mound = mound, folder = folder, egg = nil, rt = math.random() * 6 }
 		end
 		-- gardiens : un par poste ; territoire = disque du territoire (clampToDisc), patrouille de ± patrolHalf autour du poste
 		for _, post in ipairs(t.posts) do
@@ -47749,8 +47883,9 @@ function Builder.carousel(world, dress)
 	end
 	local base = p({ Name = "CarouselBase", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.8, C.platformR * 2, C.platformR * 2), CFrame = CFrame.new(C.x, 0.4, C.z) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(176, 166, 148), Material = Enum.Material.Cobblestone })
 	p({ Name = "CarouselRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, C.platformR * 2 - 1.5, C.platformR * 2 - 1.5), CFrame = CFrame.new(C.x, 0.9, C.z) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(255, 214, 90), Material = Enum.Material.SmoothPlastic, CanCollide = false })
-	local pillar = p({ Name = "CarouselPillar", Size = Vector3.new(2.2, 7, 2.2), Position = Vector3.new(C.x, 4.3, C.z), Color = Color3.fromRGB(120, 96, 70), Material = Enum.Material.Wood })
-	sign(pillar, "🥚 CARROUSEL D'ŒUFS\nChoisis l'œuf que tu veux : prix fixe, jamais un tirage", Color3.fromRGB(255, 232, 160), 6.5, 330).Parent.MaxDistance = 120
+	local PL = C.pillar or { w = 2.2, h = 7 }
+	local pillar = p({ Name = "CarouselPillar", Size = Vector3.new(PL.w, PL.h, PL.w), Position = Vector3.new(C.x, 0.8 + PL.h / 2, C.z), Color = Color3.fromRGB(120, 96, 70), Material = Enum.Material.Wood })
+	sign(pillar, "🥚 CARROUSEL D'ŒUFS\nChoisis l'œuf que tu veux : prix fixe, jamais un tirage", Color3.fromRGB(255, 232, 160), PL.h / 2 + 2.5, 330).Parent.MaxDistance = 120
 	base:SetAttribute("CenterX", C.x)
 	base:SetAttribute("CenterZ", C.z)
 	local tiers = {}
@@ -47767,13 +47902,15 @@ function Builder.carousel(world, dress)
 		-- le halo de rareté est celui d'EggAura (client, plafonné). Reconstruit à l'arrivée des modèles (Builder.refreshCarousel). Le client fait
 		-- tourner la Part : le modèle soudé suit.
 		local look = Config.EggFx.Enabled and Config.eggLook(t) or nil
-		local egg = part({ Name = "CarouselEgg" .. t, Size = Vector3.new(2.4, 3.2, 2.4), Color = look and look.color or Config.TIERS[t].color, Material = look and Enum.Material[look.material] or Enum.Material.SmoothPlastic, CanCollide = false, CanTouch = false }, nil)
+		local es = C.eggScale or 1 -- RETOURS STUDIO 4 : œufs du carrousel réduits (forme procédurale et modèle Blender)
+		local egg = part({ Name = "CarouselEgg" .. t, Size = Vector3.new(2.4 * es, 3.2 * es, 2.4 * es), Color = look and look.color or Config.TIERS[t].color, Material = look and Enum.Material[look.material] or Enum.Material.SmoothPlastic, CanCollide = false, CanTouch = false }, nil)
 		egg:SetAttribute("Tier", t)
 		CollectionService:AddTag(egg, "EggAura")
 		local mesh = Instance.new("SpecialMesh")
 		mesh.MeshType = Enum.MeshType.Sphere
 		mesh.Parent = egg
-		if dress == true and dressEgg(egg, t) then -- jamais pendant Builder.build (budget de Parts de la carte compté juste après)
+		local mx = Config.eggMaxSize()
+		if dress == true and dressEgg(egg, t, { height = Config.eggHeight(t) * es, maxSize = { w = mx.w * es, h = mx.h * es } }) then -- jamais pendant Builder.build (budget de Parts de la carte compté juste après)
 			mesh:Destroy()
 		end
 		egg.CFrame = CFrame.new(C.x + math.cos(a0) * C.ringR, C.eggY, C.z + math.sin(a0) * C.ringR)
@@ -47795,7 +47932,7 @@ function Builder.carousel(world, dress)
 		pr:SetAttribute("Tier", t)
 		pr.Parent = egg
 		CollectionService:AddTag(pr, "EggCarousel")
-		sign(egg, Config.TIERS[t].name .. (price > 0 and (" · " .. Config.fmt(price) .. " 🪙") or " · Robux"), Config.TIERS[t].color, 3.2, 200)
+		sign(egg, Config.TIERS[t].name .. (price > 0 and (" · " .. Config.fmt(price) .. " 🪙") or " · Robux"), Config.TIERS[t].color, C.labelY or 3.2, 200, { maxDist = C.labelDist })
 	end
 	return folder
 end
@@ -49390,7 +49527,7 @@ end
 -- segments sur un cercle de rayon r + 1, ouverte à l'entrée et partout où un chemin passe à moins de 2 studs (on ne coupe jamais un chemin). Domaine
 -- verrouillé (Mara) : portail de bois à l'entrée (deux poteaux, linteau à 5,6, vantail « ZoneGateDoor » que Builder rattache à la barrière ZoneGate).
 -- La cour de Zed a déjà son mur et sa herse (castlePlateau) : rien ici. Hauteur maximale 6. Retourne le nombre de Parts.
-Scenery.HEDGE = { gus = { h = 3.5, col = { 104, 150, 122 } }, mara = { h = 4.5, col = { 52, 96, 58 } }, gap = 10, seg = 14 }
+Scenery.HEDGE = { gus = { h = 3.5, col = { 104, 150, 122 } }, mara = { h = 4.5, col = { 52, 96, 58 } }, gap = 10, seg = 14, gateHalf = 6, gateInset = 1.5 }
 function Scenery.enclosure(h, t, parent, cfg, G)
 	local zoneKey = cfg.Map.zoneKeys[t.rival]
 	local st = Scenery.HEDGE[zoneKey]
@@ -49423,14 +49560,20 @@ function Scenery.enclosure(h, t, parent, cfg, G)
 	local zone = cfg.ZONES and cfg.ZONES[t.rival]
 	if zone and zone.chapter > 0 then
 		local px, pz = -uz, ux -- le long du bord
-		local cx, cz = t.x + ux * R, t.z + uz * R
-		local half = Scenery.HEDGE.gap - 2
+		-- RETOURS STUDIO 4 (« un mur de bois bloque l'accès à Mara ») : portail 1,5 stud en retrait de la haie et ouverture de 12 (avant 16, sur la haie) :
+		-- le poteau ouest était posé sur le sentier du lac (MillLake). Le vantail est purement VISUEL (CanCollide = false, attribut Visual) : seule
+		-- la barrière invisible ZoneGate bloque un joueur qui n'a pas le chapitre ; le client efface le vantail quand le domaine s'ouvre.
+		local cx, cz = t.x + ux * (R - Scenery.HEDGE.gateInset), t.z + uz * (R - Scenery.HEDGE.gateInset)
+		local half = Scenery.HEDGE.gateHalf
 		for _, side in ipairs({ -1, 1 }) do
 			h.part({ Name = "GatePost", Size = Vector3.new(1.2, 5.6, 1.2), Position = Vector3.new(cx + px * side * half, 2.8, cz + pz * side * half), Color = rgb(96, 68, 44), Material = Enum.Material.Wood }, parent)
 			n += 1
 		end
 		h.part({ Name = "GateLintel", Size = Vector3.new(half * 2 + 1.6, 0.8, 1), CFrame = CFrame.lookAt(Vector3.new(cx, 5.6, cz), Vector3.new(cx + ux, 5.6, cz + uz)), Color = rgb(96, 68, 44), Material = Enum.Material.Wood, CanCollide = false }, parent)
-		h.part({ Name = "ZoneGateDoor", Size = Vector3.new(half * 2 - 1.2, 4, 0.5), CFrame = CFrame.lookAt(Vector3.new(cx, 2.2, cz), Vector3.new(cx + ux, 2.2, cz + uz)), Color = rgb(128, 90, 56), Material = Enum.Material.WoodPlanks }, parent)
+		local door = h.part({ Name = "ZoneGateDoor", Size = Vector3.new(half * 2 - 1.2, 4, 0.5), CFrame = CFrame.lookAt(Vector3.new(cx, 2.2, cz), Vector3.new(cx + ux, 2.2, cz + uz)), Color = rgb(128, 90, 56), Material = Enum.Material.WoodPlanks, CanCollide = false }, parent)
+		if door and door.SetAttribute then
+			door:SetAttribute("Visual", true)
+		end
 		n += 2
 	end
 	return n
@@ -49822,6 +49965,22 @@ function Scenery.plateauEdges(cfg, G)
 	if wf then
 		cut("S", wf.x - 4, wf.x + 4)
 	end
+	-- RETOURS STUDIO 4 : muret ouvert devant l'entrée d'un domaine posé au bord du plateau (herse de la cour de Zed : le muret commençait à 2,4
+	-- studs de l'axe d'approche, entre la fin du sentier Court et la herse)
+	for _, t in ipairs(G.terrs or {}) do
+		local e = t.entry
+		if e and e.x >= C.x0 and e.x <= C.x1 and e.z >= C.z0 and e.z <= C.z1 then
+			if math.abs(e.z - C.z1) < 8 then
+				cut("S", e.x - 5, e.x + 5)
+			elseif math.abs(e.z - C.z0) < 8 then
+				cut("N", e.x - 5, e.x + 5)
+			elseif math.abs(e.x - C.x0) < 8 then
+				cut("W", e.z - 5, e.z + 5)
+			elseif math.abs(e.x - C.x1) < 8 then
+				cut("E", e.z - 5, e.z + 5)
+			end
+		end
+	end
 	local ledges = {}
 	for _, pth in ipairs(M2.paths or {}) do
 		if (pth.y or 0) == H then
@@ -50026,9 +50185,13 @@ function Scenery.arena(h, parent, cfg, gate)
 	-- panneau en bois « Arène des pets » sur le côté du chemin : lettres nettes sur une planche opaque (SurfaceGui, deux faces), plus d'étiquette
 	-- flottante corrompue ni de pancarte de modèle texturé
 	local B = P.board
-	h.part({ Name = "ArenaSign", Size = Vector3.new(0.8, B.y + B.h / 2, 0.8), Position = Vector3.new(B.x, (B.y + B.h / 2) / 2, B.z), Color = rgb(90, 60, 40), Material = Enum.Material.Wood }, parent)
+	-- RETOURS STUDIO 4 (« panneaux Arène des pets buggés ») : le poteau unique (0,8) traversait la planche (0,4) en son milieu et coupait le texte
+	-- des deux faces. Deux poteaux AUX BOUTS de la planche, hors de sa largeur ; planche reculée de 3 studs du chemin (ArenaGate.BOARD.side).
+	for _, pp in ipairs(P.boardPosts) do
+		h.part({ Name = "ArenaSign", Size = Vector3.new(0.6, B.y + B.h / 2, 0.6), Position = Vector3.new(pp.x, (B.y + B.h / 2) / 2, pp.z), Color = rgb(90, 60, 40), Material = Enum.Material.Wood }, parent)
+	end
 	local board = h.part({ Name = "ArenaBoard", Size = Vector3.new(B.w, B.h, B.d), CFrame = CFrame.lookAt(Vector3.new(B.x, B.y, B.z), Vector3.new(B.x + B.faceX, B.y, B.z + B.faceZ)), Color = rgb(120, 84, 52), Material = Enum.Material.WoodPlanks, CanCollide = false }, parent)
-	n += 2
+	n += 1 + #P.boardPosts
 	for _, face in ipairs({ "Front", "Back" }) do
 		local g = Instance.new("SurfaceGui")
 		g.Name = "BoardText" .. face
@@ -51181,6 +51344,9 @@ HubShop.MAX_PARTS = { egg_shop = 90, egg_display = 14, price_sign = 8, egg_crate
 -- Taille attendue de chaque modèle (audit/A5_MODELES_MARCHE.md B4/B5) : `span` = plus grande arête horizontale, `height` = hauteur. Avant l'audit
 -- « modèles mal dimensionnés », put() posait le FBX à sa taille NATIVE : livré en centimètres (100 fois trop grand, comme le kiosque et les étals
 -- vendeurs du même envoi), la boutique devenait un mur géant (planche 30 x 5 -> 3000 x 500) et une dalle unie (texture étirée 100 fois : sans détail).
+-- RETOURS STUDIO 4 (« enlève les trucs d'œufs gratuits, sans défenseur ») : les 2 caisses d'œufs posées aux côtés de la boutique sont du décor pur
+-- (aucune invite, aucun gardien, rien à prendre) et se lisaient comme des œufs libres : retirées. Remettre true pour les reposer.
+HubShop.EGG_CRATES = false
 HubShop.SIZE = { egg_shop = { span = 12 }, egg_display = { height = 3.2 }, price_sign = { height = 3 }, egg_crate = { span = 2.5 }, stall = { span = 10 } }
 HubShop.SIZE_TOLERANCE = 0.25 -- à +-25 % de la taille attendue : rendu livré conservé tel quel
 HubShop.SIZE_RATIO = 200 -- au-delà de 200 fois (ou en deçà de 1/200) : dimensions absurdes, modèle refusé (le procédural reste)
@@ -51291,7 +51457,7 @@ function HubShop.layout(Config)
 		out.displays[i] = { tier = t, x = x, z = z }
 		out.signs[i] = { tier = t, x = x + fx * 1.9, z = z + fz * 1.9 }
 	end
-	for i, side in ipairs({ -1, 1 }) do
+	for i, side in ipairs(HubShop.EGG_CRATES and { -1, 1 } or {}) do
 		local lat = math.min(8.2, hl.r * 0.8)
 		out.crates[i] = { x = cx + fx * 2.5 + sx * side * lat, z = cz + fz * 2.5 + sz * side * lat }
 	end
@@ -62122,7 +62288,7 @@ RunService.RenderStepped:Connect(function()
 			else
 				local steady = gate:GetAttribute("Steady") == true -- PASSE 2 MONDE : barrière invisible / vantail de bois : aucune pulsation
 				if gs ~= "closed" then
-					gate.CanCollide = true
+					gate.CanCollide = gate:GetAttribute("Visual") ~= true -- RETOURS STUDIO 4 : le vantail de bois (Visual) ne bloque jamais : seule la barrière invisible bloque
 					local lbl = gate:FindFirstChild("Label")
 					if lbl then
 						lbl.Enabled = true
@@ -72040,6 +72206,10 @@ function HenUi.start(ctx)
 				local dir = f:GetAttribute("Dir")
 				local visible = hen ~= nil and hen.avail == true and num(hen.step) and hen.step <= 1 and not Riddle.hasFeather(num(hen.feathers) and hen.feathers or 0, dir)
 				f.Transparency = visible and 0 or 1
+				local glow = f:FindFirstChildOfClass("PointLight") -- retours Studio 4 : la lueur dorée restait allumée sur une plume masquée (déjà ramassée, énigme fermée)
+				if glow then
+					glow.Enabled = visible
+				end
 				local pr = f:FindFirstChildOfClass("ProximityPrompt")
 				if pr then
 					pr.Enabled = visible
