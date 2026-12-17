@@ -55,6 +55,8 @@ H.test("tous les émetteurs de Notify sont recensés (préfixe connu ou clé lit
 				if not Locale.Strings[literal] then
 					table.insert(unknown, f.path .. " : clé " .. literal)
 				end
+			elseif string.find(f.path, "Lifts/LiftService.server.luau", 1, true) and string.match(arg, "^key%)") then
+				-- relais sendNotify : les clés viennent de END_TOAST, toutes contrôlées dans 6 langues par tests/lift_ux.luau
 			else
 				table.insert(unknown, f.path .. " : argument non analysable " .. arg)
 			end

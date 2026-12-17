@@ -472,4 +472,188 @@ H.test("fermeture : nouveaux chargements refusés, busy() suit chargements et pr
 	H.eq((a:load("u_2", 2)), S.ERROR, "chargement refusé en fermeture")
 end)
 
+-- ===== Verrou court avec battement de cœur (reprise après crash en 60 s, jamais de double écriture) =====
+local function beat(core, clock, seconds, probe)
+	-- Un tick de serveur toutes les 5 s (comme PlayerData/init) : sauvegarde auto puis battement de cœur.
+	for _ = 1, seconds / 5 do
+		clock.advance(5)
+		core:autosaveTick()
+		core:heartbeatTick()
+		if probe then
+			probe()
+		end
+	end
+end
+
+H.test("heartbeat : verrou rafraîchi sans réécrire les données (savedAt et data intacts)", function()
+	local clock = H.clock()
+	local shared = {}
+	local a, store = server(shared, clock, "A")
+	a:load("u_1", 1)
+	a:update("u_1", "stats", function(st)
+		st.runs = 7
+	end)
+	a:save("u_1")
+	local savedAt = shared.u_1.savedAt
+	local lockAt = shared.u_1.lock.at
+	local runsStored = shared.u_1.data.stats.runs
+	a:update("u_1", "stats", function(st)
+		st.runs = 8 -- modifié en mémoire, pas encore écrit
+	end)
+	clock.advance(16)
+	H.eq(a:heartbeatTick(), 1, "un battement dû")
+	H.ok(shared.u_1.lock.at > lockAt, "lock.at avancé")
+	H.eq(shared.u_1.savedAt, savedAt, "savedAt intact")
+	H.eq(shared.u_1.data.stats.runs, runsStored, "le battement n'écrit pas l'instantané local")
+	H.eq(shared.u_1.lock.session, a.profiles.u_1.session, "même session")
+	H.eq(a:heartbeatTick(), 0, "rien de dû juste après")
+	H.ok(store.writes >= 3, "écritures comptées")
+end)
+
+H.test("crash serveur : le profil est repris par B en moins de lockTtl + 1 tick, jamais avant", function()
+	local clock = H.clock()
+	local shared = {}
+	local a = server(shared, clock, "A")
+	local b = server(shared, clock, "B")
+	a:load("u_1", 1)
+	local intruder = server(shared, clock, "X", { lockWait = 0 })
+	local stolen = 0
+	beat(a, clock, 300, function() -- A vit 5 minutes : verrou toujours frais malgré lockTtl = 60 (un tiers ne peut jamais le prendre)
+		if intruder:load("u_1", 1) == S.OK then
+			stolen += 1
+		end
+	end)
+	H.eq(stolen, 0, "aucune prise de verrou pendant que A est vivant")
+	H.ok(a:isLoaded("u_1"), "A toujours propriétaire")
+	local crashAt = shared.u_1.lock.at -- dernier battement avant le crash
+	-- B arrive 30 s après le crash : sans attente (lockWait = 0) il est refusé, le verrou est encore valide
+	clock.advance(30)
+	local impatient = server(shared, clock, "C", { lockWait = 0 })
+	H.eq((impatient:load("u_1", 1)), S.LOCKED, "verrou valide 30 s après le dernier battement")
+	-- B patiente (lockWait = 30) : il obtient le profil dès la péremption (lockTtl après le dernier battement, + un pas de sondage)
+	local st2, p = b:load("u_1", 1)
+	H.eq(st2, S.OK, "repris après péremption")
+	local delay = clock.now() - crashAt
+	H.ok(delay >= b.lockTtl, "jamais avant lockTtl : " .. delay)
+	H.ok(delay <= b.lockTtl + b.lockPoll, "au plus lockTtl + un pas de sondage : " .. delay)
+	H.eq(shared.u_1.lock.job, "B", "verrou de B")
+	H.ok(p ~= nil, "profil B")
+end)
+
+H.test("zombie : A revient après la reprise par B, ni sauvegarde ni battement ne passent, B intact", function()
+	local clock = H.clock()
+	local shared = {}
+	local a = server(shared, clock, "A")
+	local b = server(shared, clock, "B")
+	a:load("u_1", 1)
+	a:update("u_1", "stats", function(st)
+		st.runs = 1
+	end)
+	beat(a, clock, 60)
+	a:update("u_1", "stats", function(st)
+		st.runs = 99 -- jamais sauvegardé
+	end)
+	clock.advance(120) -- A gelé (panne réseau, serveur suspendu) : plus aucun battement
+	H.eq((b:load("u_1", 1)), S.OK, "B reprend")
+	b:update("u_1", "stats", function(st)
+		st.runs = 2
+	end)
+	b:save("u_1")
+	local lost = 0
+	a:on("lost", function()
+		lost += 1
+	end)
+	clock.advance(20)
+	H.eq(a:heartbeat("u_1"), "lost", "battement zombie refusé")
+	H.eq(a:save("u_1"), S.NOT_LOADED, "profil déchargé : plus d'écriture possible")
+	H.eq(lost, 1, "lost émis une fois (kick du joueur)")
+	H.eq(shared.u_1.data.stats.runs, 2, "données de B intactes")
+	H.eq(shared.u_1.lock.job, "B", "verrou de B")
+end)
+
+H.test("zombie dont l'écriture part pendant la reprise : refusée par le contrôle de session", function()
+	local clock = H.clock()
+	local shared = {}
+	local a, aStore = server(shared, clock, "A")
+	local b = server(shared, clock, "B")
+	a:load("u_1", 1)
+	clock.advance(120)
+	-- Entre la lecture et l'écriture de A, B prend le verrou (UpdateAsync rejoue la transformation sur la valeur relue).
+	aStore.yieldInUpdate = true
+	local co = coroutine.create(function()
+		return a:save("u_1")
+	end)
+	coroutine.resume(co)
+	H.eq(coroutine.status(co), "suspended", "écriture de A en vol")
+	H.eq((b:load("u_1", 1)), S.OK, "B prend le verrou périmé")
+	b:update("u_1", "stats", function(st)
+		st.runs = 5
+	end)
+	b:save("u_1")
+	local _, result = coroutine.resume(co)
+	H.eq(result, S.LOST, "A perd")
+	H.eq(shared.u_1.data.stats.runs, 5, "écriture de B conservée")
+end)
+
+H.test("panne courte du store pendant les battements : verrou conservé, battement repris, aucune perte", function()
+	local clock = H.clock()
+	local shared = {}
+	local a, store = server(shared, clock, "A")
+	a:load("u_1", 1)
+	clock.advance(16)
+	store:failNext(2)
+	H.eq(a:heartbeat("u_1"), "ok", "réussit après réessais (2 pannes)")
+	clock.advance(16)
+	store:failNext(100, "503")
+	H.eq(a:heartbeat("u_1"), "error", "panne prolongée : erreur, verrou et profil conservés")
+	H.ok(a:isLoaded("u_1"), "profil chargé")
+	store.failures = 0
+	clock.advance(5)
+	H.eq(a:heartbeatTick(), 1, "battement réessayé au tick suivant")
+	H.ok(shared.u_1.lock.at >= clock.now() - 1, "verrou rafraîchi")
+end)
+
+H.test("battement : jamais pendant une libération ni sur un profil perdu, budget borné (1 écriture / 15 s / joueur)", function()
+	local clock = H.clock()
+	local shared = {}
+	local a, store = server(shared, clock, "A")
+	a:load("u_1", 1)
+	a:load("u_2", 2)
+	local base = store.writes
+	beat(a, clock, 60)
+	local writes = store.writes - base
+	H.ok(writes <= 2 * (60 / 15 + 1), "au plus 1 écriture / 15 s / joueur : " .. writes)
+	H.eq(a:save("u_1", { release = true }), S.OK)
+	H.eq(a:heartbeat("u_1"), "skipped", "profil libéré")
+	H.eq(a:heartbeat("inconnu"), "skipped", "clé inconnue")
+end)
+
+H.test("lockTtl >= 3 x heartbeatInterval (deux battements ratés tolérés) et lockWait raisonnable", function()
+	local clock = H.clock()
+	local a = server({}, clock, "A")
+	H.ok(a.lockTtl >= 3 * a.heartbeatInterval, "marge de battements")
+	H.ok(a.lockTtl <= 90, "reprise après crash <= 90 s")
+	H.ok(a.heartbeatInterval >= 10, "pas de martelage du DataStore (limite d'écriture par clé)")
+end)
+
+H.test("heartbeat concurrent d'une libération : jamais « lost » à tort, données et verrou de la libération intacts", function()
+	local clock = H.clock()
+	local shared = {}
+	local a, store = server(shared, clock, "A")
+	a:load("u_1", 1)
+	clock.advance(16)
+	local lost = 0
+	a:on("lost", function()
+		lost += 1
+	end)
+	store.onUpdate = function()
+		store.onUpdate = nil
+		a:save("u_1", { release = true }) -- libération pendant le battement
+	end
+	local r = a:heartbeat("u_1")
+	H.ok(r == "skipped" or r == "ok", "résultat : " .. tostring(r))
+	H.eq(lost, 0, "aucun lost")
+	H.eq(shared.u_1.lock, nil, "verrou retiré par la libération")
+end)
+
 H.finish("playerdata")

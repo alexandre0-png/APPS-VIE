@@ -49,14 +49,14 @@ H.test("toasts localisés pour chaque motif de refus/fin, en 6 langues", functio
 	for _, lang in ipairs(Locale.Languages) do
 		H.ok(string.find(Locale.Strings["lift.hud.next"][lang], "{n}", 1, true) ~= nil, "paramètre {n} " .. lang)
 	end
-	H.ok(string.find(service, "NotifyEvent:FireClient(player, toast)", 1, true) ~= nil, "toast envoyé via Notify")
+	H.ok(string.find(service, "sendNotify(player, toast)", 1, true) ~= nil, "toast envoyé via Notify")
 end)
 
 H.test("sortie orientée vers la piste et client prévenu (PositionCorrected)", function()
 	H.ok(string.find(service, "CFrame.lookAt(place, place + rt.dir)", 1, true) ~= nil, "orientation")
-	H.ok(string.find(service, 'CorrectedEvent:FireClient(player, root.CFrame, "teleport")', 1, true) ~= nil, "recalage client")
+	H.ok(string.find(service, 'sendCorrected(player, root.CFrame, "teleport")', 1, true) ~= nil, "recalage client")
 	local tp = string.find(service, "CFrame.lookAt(place, place + rt.dir)", 1, true)
-	local corr = string.find(service, "CorrectedEvent:FireClient", 1, true)
+	local corr = string.find(service, "sendCorrected(player, root.CFrame", 1, true)
 	H.ok(tp ~= nil and corr ~= nil and tp < corr, "téléportation avant le signal")
 end)
 
@@ -73,7 +73,7 @@ H.test("bandeau d'attente : lit LiftBoardAt, annule via LiftCancel, texte du pro
 	H.ok(string.find(service, 'player:SetAttribute("LiftBoardAt", rider.boardT)', 1, true) ~= nil, "attribut publié")
 	H.ok(string.find(hud, "LiftBoardAt", 1, true) ~= nil and string.find(hud, "Remotes.Names.LiftCancel", 1, true) ~= nil, "HUD")
 	H.ok(string.find(hud, 'text("lift.board")', 1, true) ~= nil, "prompt localisé")
-	H.ok(string.find(service, "router.on(Names.LiftCancel, cancelWait)", 1, true) ~= nil, "gestionnaire serveur")
+	H.ok(string.find(service, "RemoteRouter.on(Names.LiftCancel, cancelWait)", 1, true) ~= nil, "gestionnaire serveur")
 end)
 
 H.test("règle passager/porteur : chemin = pieds (aux gares au niveau du quai), câble au-dessus, téléskis/tapis au sol", function()

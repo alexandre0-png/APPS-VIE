@@ -104,6 +104,7 @@ local function chain(opts)
 	}
 	local env = {
 		game = {
+			BindToClose = function() end,
 			GetService = function(_, name)
 				if name == "Players" then
 					return { PlayerRemoving = { Connect = function() end } }
@@ -521,6 +522,7 @@ local function loadGlisseServer(o)
 	}
 	local env = {
 		game = {
+			BindToClose = function() end,
 			GetService = function(_, n)
 				return assert(services[n], "service " .. n)
 			end,
@@ -1012,6 +1014,7 @@ local function loadCompetitions(players, progression)
 	local now = { t = 5000000 }
 	local env = {
 		game = {
+			BindToClose = function() end,
 			GetService = function(_, n)
 				return assert(services[n], n)
 			end,
@@ -1493,6 +1496,7 @@ local function loadDescentService()
 	}
 	local env = {
 		game = {
+			BindToClose = function() end,
 			GetService = function(_, n)
 				return assert(services[n], n)
 			end,
@@ -1651,6 +1655,7 @@ local function settingsWorld(ch)
 	}
 	local env = {
 		game = {
+			BindToClose = function() end,
 			GetService = function()
 				return RS
 			end,

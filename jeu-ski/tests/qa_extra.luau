@@ -154,10 +154,10 @@ H.test("verrou qui périme pendant l'attente : le 2e serveur l'obtient avant loc
 	local shared = {}
 	local a = server(shared, clock, "A")
 	a:load("u_1", 1)
-	clock.advance(170)
+	clock.advance(50)
 	local b = server(shared, clock, "B")
 	local st = b:load("u_1", 1)
-	H.eq(st, S.OK, "repris à la péremption (180 s)")
+	H.eq(st, S.OK, "repris à la péremption (60 s)")
 	H.eq(#clock.waits, 2, "deux attentes de 5 s")
 	H.eq(shared.u_1.lock.job, "B", "verrou B")
 end)

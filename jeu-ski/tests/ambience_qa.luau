@@ -1209,8 +1209,8 @@ H.test("tempête dont l'étape est la première, la dernière, ou répétée : p
 	end
 end)
 
-H.known("session-ambiance", "stormPhaseAt devrait afficher « warning » dès l'événement storm_warning même si warningSeconds dépasse l'étape précédente", function()
-	-- cycle 20 min : haute altitude = 207 s ; préavis 300 s : l'annonce part pendant le jour, la phase reste « none » (init.luau : Ski_Storm)
+H.test("stormPhaseAt affiche « warning » dès l'événement storm_warning même si warningSeconds dépasse l'étape précédente", function()
+	-- cycle 20 min : haute altitude = 207 s ; préavis 300 s : la phase suit l annonce (corrigé ; validate refuse ce réglage)
 	local c = evCfg(20, function(x)
 		x.Events.Storm.warningSeconds = 300
 	end)
@@ -1221,7 +1221,7 @@ H.known("session-ambiance", "stormPhaseAt devrait afficher « warning » dès l'
 	end
 end)
 
-H.known("session-ambiance", "validate devrait refuser warningSeconds plus long que l'étape précédant la tempête (phase et toast désynchronisés)", function()
+H.test("validate refuse warningSeconds plus long que l'étape précédant la tempête (phase et toast désynchronisés)", function()
 	local c = evCfg(20, function(x)
 		x.Events.Storm.warningSeconds = 300
 	end)

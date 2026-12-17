@@ -25,14 +25,27 @@ Démarrage à froid (`tests/cold_start.luau`) : les 15 services de Main démarre
 
 **Ménage (2026-12-17)** : branches « nettoyage » des 7 sessions fusionnées ; check-game vert après chacune, cold_start 21/21. Corrigé à l'intégration : Live.wrapMultiplier perdait le joueur (tous les versements auraient échoué).
 
-### Non vert (tenu à jour par Technique)
-| Sév. | Session | Point | Suivi |
-|---|---|---|---|
-| faible | Boutique | Reste de M1 : un LocalScript qui appelle PromptProductPurchase en direct (hors serveur) peut payer un pack déjà possédé ; reçu confirmé sans nouvel effet. Le joueur honnête est protégé (PromptGuard) | accepté, documenté |
-| faible | Technique | Verrou de session : jusqu'à 3 min de « data_locked » après le crash d'un serveur (lockTtl 180 s) ; TOO_LARGE retenté sans troncature | à traiter |
-| faible | Glisse, Montagne, Boutique | Chute freestyle déclarée par le client, délai de paie propre à chaque serveur, fenêtre de remontée large, remotes de LiftService hors routeur, historique de passe avant confirmation | routé |
-| faible | Ambiances | Tempête : phase « warning » et validate désynchronisés si warningSeconds dépasse l'étape précédente (2 H.known, tests/ambience_qa) | H.known |
-| moyen | Montagne | Forêt désormais locale au client (ForestClient, blocs bornés, qualité mobile) : 0 part serveur ; coût client non mesuré | MicroProfiler en Studio |
+### Passe de finition (claude/ski-finition-robustesse, 2026-12-17)
+`scripts/check-game.sh jeu-ski` vert (exit 0) avant et après ; 119 contrôles après (suites ajoutées : lift_remotes, board_resilience, purchase_authority).
+| Point | État | Preuve |
+|---|---|---|
+| Tempête : phase `warning` et `validate` | corrigé | `stormPhaseAt` suit l'annonce même si le préavis dépasse l'étape précédente ; `validate` refuse un préavis plus long que l'étape précédente ; les 2 `H.known` sont des tests (`ambience_qa`) |
+| Défauts bas d'ambiance | liste périmée corrigée dans `AMBIANCE-STUDIO.md` ; le reste est visuel (Studio) | relecture du code |
+| Remotes de LiftService | corrigé : aucune remote créée ni connectée par le service, envois par `RemoteRouter.fire`, `LiftCancel` par `RemoteRouter.on` ; `fire` avant `init` ignoré sans erreur | `tests/lift_remotes.luau`, `lift_ux`, `lift_antiexploit` |
+| Verrou de session | corrigé : `lockTtl` 60 s (180 avant) + battement de cœur 15 s sans réécriture des données ; reprise après crash en 60 à 65 s ; aucune double écriture (contrôle de session à chaque écriture et battement) | `tests/playerdata.luau` (crash/reconnexion, zombie, écriture entrelacée, panne courte, budget, mutation : sans battement 2 tests échouent) |
+| `TOO_LARGE` | accepté : journal et `recentTx` sont déjà bornés, aucune section ne peut approcher 4 Mo en jeu ; pas de troncature automatique (risque de perte de données plus grand que le bénéfice) | relecture |
+| Classements OrderedDataStore, course hebdomadaire | corrigé : écritures asynchrones en file bornée, budgets, lectures dédoublonnées, attente après échec, repli local, vidage à la fermeture ; un DataStore en panne ne bloque plus la fin de course (avant : jusqu'à ~21 s par coureur) ; revue indépendante : écriture en vol marquée (pas de double passe au vidage), retrait par identité, budget épuisé = report sans essai consommé, victoires de bataille au plus une fois (pas de rejeu après erreur), heartbeat concurrent d'une libération ignoré, tableaux lus purgés, bandeau d'attente de remontée effacé au respawn | `tests/board_resilience.luau`, `live`, `boards`, `controllers` |
+| Pack déjà possédé acheté par script local | accepté et documenté (`BOUTIQUE.md`) ; vérifié : aucun code client ne référence MarketplaceService ni n'attribue ; un seul `ProcessReceipt` | `tests/purchase_authority.luau` |
+| Revue transversale | `VipLounge` passe par RemoteRouter et sa boucle est isolée par `pcall` ; boucles Lifts (par remontée et par passager), Événements, Descente, Analytique isolées ; R6 : repli de soudure des skis, animation de glisse ignorée (joints R15 absents) | tests statiques et cold_start (21/21) |
+
+### Reste (Studio ou décision)
+| Sév. | Point | Suivi |
+|---|---|---|
+| faible | Chute freestyle déclarée par le client, délai de paie propre à chaque serveur, fenêtre de remontée large, historique de passe avant confirmation | routé, inchangé |
+| faible | Battements de verrou : horloge murale `os.time` comparée entre serveurs (décalage supposé inférieur à quelques secondes, marge : 60 s de TTL pour 15 s de battement) | à observer en production |
+| faible | Fondus audio/givre par paliers, `render()` d'ambiance sans diff, rayon de brume sans filtre CanCollide | Studio |
+| moyen | Forêt locale au client : coût client non mesuré | MicroProfiler en Studio |
+| moyen | Mobile et manette, R6 réel, 8 joueurs réels, DataStore réel (budgets UpdateAsync avec battements : 4 par minute et par joueur), classements réels, achats réels | Studio, voir `CHECKLIST-TEST-STUDIO.md` |
 
 Écran d'achat livré par Interface (PromptPurchase, SaveOutfit, ApplyOutfit, PurchaseHistory appelés côté client).
 Fusion finale (2026-12-17) : Économie 7751433f, Boutique 68cdcdc0, Compétitions dfc54837, Glisse a5bf9ab3, Ambiances f02d8e41, Interface 4af7ba0c, Montagne 275c43ae. Un seul ForestPlan, aucune remote en double ; 40 clés LocaleUI dupliquées par les fusions retirées (dernière définition gardée) + test anti-doublon.
