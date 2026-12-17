@@ -199,7 +199,7 @@ do
 		progress:find("table.insert(data.GuideDone", 1, true) == nil
 	)
 	local launch = fs.readFile("src/ReplicatedStorage/WildRush/Launch.lua")
-	check("DIAGNOSTICS reste true", launch:find("DIAGNOSTICS = true", 1, true) ~= nil)
+	check("DIAGNOSTICS coupe a la sortie publique", launch:find("DIAGNOSTICS = false", 1, true) ~= nil)
 end
 
 print(string.format("auditv97 : %d OK, %d echec(s)", passed, failed))

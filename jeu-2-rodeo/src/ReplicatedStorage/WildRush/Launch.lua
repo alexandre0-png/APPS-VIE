@@ -19,7 +19,7 @@ Launch.Flags = {
 	SOON_ITEMS = false, -- articles « BIENTÔT » / « INDISPONIBLE » dans les boutiques
 	PURCHASE_BANNERS_IN_MISSIONS = false, -- bannieres d'achat (Mule, offre 7 jours) en tete des missions
 	PAUSE_BUTTON = true, -- bouton « II » en course : PAUSE SOLO validee par le serveur (remote Pause, PauseRules, reprise 3-2-1)
-	DIAGNOSTICS = true, -- RenderDiag / HubDiag dans la console Output (a couper a la derniere publication)
+	DIAGNOSTICS = false, -- RenderDiag / HubDiag dans la console Output (a couper a la derniere publication)
 }
 
 -- Lecture sure : un nom inconnu vaut false (jamais d'erreur, jamais de fonction rallumee par une faute de frappe).

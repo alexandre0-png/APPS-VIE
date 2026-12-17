@@ -147,7 +147,7 @@ do
 	end
 	check("boss : jamais avant 1 500 m (" .. tostring(minStart) .. ")", minStart >= 1500)
 	check("aucune offre Robux du calendrier ouverte", ZooData.CalendarRobuxSale == false)
-	check("DIAGNOSTICS = true", src("ReplicatedStorage/WildRush/Launch.lua"):find("DIAGNOSTICS = true", 1, true) ~= nil)
+	check("DIAGNOSTICS = false (sortie publique)", src("ReplicatedStorage/WildRush/Launch.lua"):find("DIAGNOSTICS = false", 1, true) ~= nil)
 	local okGit, ref =
 		pcall(process.exec, "git", { "show", "9e93032:jeu-2-rodeo/src/ReplicatedStorage/WildRush/ShopCatalog.lua" })
 	if okGit and ref.ok then
