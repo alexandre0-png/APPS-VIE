@@ -3,15 +3,13 @@
 Cette liste ne contient que ce qu'un agent ne peut pas faire à ta place : ton compte Roblox (ahmzk0), Roblox Studio, le Creator Hub et les décisions de mise en ligne.
 Expérience « jeu-neige » : univers **10785783231**, place **89525919353800**. Les points sont dans l'ordre où les faire.
 
-- [ ] **1. Publier la version de la place.**
-  Où : Roblox Studio > Fichier > Ouvrir depuis un fichier, puis `jeu-ski/build/SkiSnowBattle_ea34cc1.rbxl` (prendre le `SkiSnowBattle_*.rbxl` le plus récent, ou celui produit par `rojo build -o ski.rbxl jeu-ski/default.project.json`). Ensuite Fichier > Publier sur Roblox sous… > expérience « jeu-neige » > la place 89525919353800 > Remplacer. Désactiver « Création en équipe » si on te le propose.
-  C'est fait quand : Creator Hub > Créations > jeu-neige > Places > la place > Historique des versions montre une version datée d'aujourd'hui.
+**Déjà fait (2026-12-17) :** la version 4 de la place est publiée en privé (code `claude/ski-integration` 3e5342c3, fichier `build/SkiSnowBattle_ea34cc1.rbxl`). L'expérience reste PRIVÉE.
 
-- [ ] **2. Activer l'accès API aux DataStores (Studio).**
+- [ ] **1. Activer l'accès API aux DataStores (Studio).**
   Où : dans Studio, avec la place publiée ouverte depuis Roblox (onglet Mes jeux) : Accueil > Paramètres du jeu > Sécurité > « Enable Studio Access to API Services » sur On, puis Enregistrer.
   C'est fait quand : au lancement d'un test, Output n'affiche plus `[PlayerData] API DataStore inaccessibles dans Studio : stockage en mémoire, RIEN N'EST SAUVEGARDÉ.`, et des réglages modifiés sont conservés après avoir quitté puis relancé.
 
-- [ ] **3. Vérifier les 5 produits Robux (ils sont EN VENTE).**
+- [ ] **2. Vérifier les 5 produits Robux (ils sont EN VENTE).**
   Où : Creator Hub > Créations > jeu-neige > Monétisation > Passes, puis Produits pour développeurs. Comparer avec `src/ReplicatedStorage/Config/Products.luau` :
 
   | Produit | Type | id | Prix |
@@ -24,22 +22,22 @@ Expérience « jeu-neige » : univers **10785783231**, place **89525919353800**.
 
   C'est fait quand : les 5 existent avec ces ids et ces prix, sont « En vente », et affichent leur icône (les mêmes images que `jeu-ski/assets/icones/*.png`). Une icône en attente de modération ou refusée est à signaler. Pour retirer un produit de la vente, le passer « Hors vente » dans cette page, et prévenir l'agent, qui mettra `onSale = false`.
 
-- [ ] **4. Lancer le test Studio avec la checklist.**
+- [ ] **3. Tester la version 4 publiée avec la checklist Studio.**
   Où : `jeu-ski/docs/CHECKLIST-TEST-STUDIO.md`. Remplir d'abord ses prérequis : connecté en ahmzk0 (sinon les modèles 3D ne se chargent pas), expérience privée, **aucun achat réel**, et Annuler dans chaque fenêtre d'achat.
   C'est fait quand : chaque case est cochée ou annotée, et les erreurs rouges de l'Output ou de F9 ont été copiées telles quelles pour l'agent.
 
-- [ ] **5. Remplir le questionnaire de maturité et de conformité.**
+- [ ] **4. Remplir le questionnaire de maturité et de conformité.**
   Où : Creator Hub > Créations > jeu-neige > Audience > Questionnaire de maturité et de conformité. Répondre honnêtement : bataille de boules de neige sans violence réaliste, achats Robux cosmétiques et de confort, aucun objet aléatoire payant.
   C'est fait quand : la page affiche une classification (par exemple « Minimal » ou « Moyenne ») au lieu de « Non classé ».
 
-- [ ] **6. Vérification d'identité, si Roblox la demande.**
+- [ ] **5. Vérification d'identité, si Roblox la demande.**
   Où : roblox.com > Paramètres > Infos du compte > Vérifier mon âge ou mon identité, si le Creator Hub l'exige pour une étape (publication publique, ventes).
   C'est fait quand : le Creator Hub ne bloque plus l'étape concernée.
 
-- [ ] **7. Icône et vignettes de l'expérience, description.**
+- [ ] **6. Icône et vignettes de l'expérience, description.**
   Où : Creator Hub > jeu-neige > Paramètres > Informations de base (nom, description), puis Icône et Vignettes. Aucun fichier n'est encore prêt dans le dépôt : un agent peut préparer des images, mais c'est toi qui les téléverses.
   C'est fait quand : la page de l'expérience sur roblox.com montre l'icône, au moins une vignette et la description.
 
-- [ ] **8. Décider quand ouvrir l'expérience au public, après le test Studio.**
+- [ ] **7. Décider quand ouvrir l'expérience au public, après le test Studio.**
   Où : Creator Hub > jeu-neige > Paramètres > Visibilité (« Privée » ou « Publique »). L'API ne permet pas de changer la visibilité : seul toi peux le faire, et pas avant d'avoir fini les points 4 et 5. Tant qu'elle est privée, personne d'autre ne peut jouer ni acheter.
   C'est fait quand : la visibilité affiche « Publique » et que le jeu se lance depuis roblox.com avec un autre compte.

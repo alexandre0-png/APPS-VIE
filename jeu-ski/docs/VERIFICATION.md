@@ -21,6 +21,8 @@ NON TESTÉ (Studio / serveur live requis) : colle Roblox (`init.luau` des servic
 `scripts/check-game.sh jeu-ski` : vert, 111 contrôles (stylua, selene, rojo build, suites Lune). Build figé : `build/SkiSnowBattle_ea34cc1.rbxl`.
 Démarrage à froid (`tests/cold_start.luau`) : les 15 services de Main démarrent avec leur vrai code ; 8 joueurs entrent, agissent puis partent sans laisser d'état.
 
+**Publiée :** version 4 de la place 89525919353800 (2026-12-17), code `claude/ski-integration` 3e5342c3, build `build/SkiSnowBattle_ea34cc1.rbxl` (identique au rojo build). Expérience PRIVÉE ; produits en vente. Publication faite par Pilotage sur ordre de l'utilisateur.
+
 ### Non vert (tenu à jour par Technique)
 | Sév. | Session | Point | Suivi |
 |---|---|---|---|
