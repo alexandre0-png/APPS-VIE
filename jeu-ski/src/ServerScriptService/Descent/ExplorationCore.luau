@@ -87,8 +87,9 @@ function Core.book(pois, visited, reward)
 		end
 		table.insert(entries, {
 			id = poi.id,
-			nameKey = poi.nameKey,
-			sector = poi.sector,
+			-- Nom et secteur masqués tant que le point n'est pas découvert (lisibles sur le réseau sinon).
+			nameKey = if discovered then poi.nameKey else nil,
+			sector = if discovered then poi.sector else nil,
 			category = poi.category or "spot",
 			discovered = discovered,
 			reward = reward(poi.value or 0.5),
