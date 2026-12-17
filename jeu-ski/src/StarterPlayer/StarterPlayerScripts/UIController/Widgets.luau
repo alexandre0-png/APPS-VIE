@@ -1070,6 +1070,68 @@ function W.hearts(ctx, parent: Instance, props: { [string]: any })
 end
 
 ----------------------------------------------------------------------------------------------------
+-- États d'écran : chargement (flocon qui tourne), vide, erreur (avec « Réessayer » optionnel).
+-- props : kind ("loading" | "empty" | "error"), text, retryText + onRetry (erreur seulement), sizeUDim, position, anchor, order, name.
+-- Retourne (racine, contrôleur { setText(texte) }). Le flocon ne tourne pas si « réduire les effets ».
+function W.stateView(ctx, parent: Instance, props: { [string]: any })
+	local kind = props.kind or "empty"
+	local root = W.frame(parent, {
+		Name = props.name or "State_" .. kind,
+		Size = props.sizeUDim or UDim2.fromScale(1, 1),
+		Position = props.position or UDim2.new(),
+		AnchorPoint = props.anchor or Vector2.zero,
+		LayoutOrder = props.order or 0,
+	})
+	local column = W.frame(root, {
+		Name = "Column",
+		Size = UDim2.new(0.8, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+	})
+	local layout = W.list(column, true, ctx.px(10), Enum.HorizontalAlignment.Center)
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	local iconName = if kind == "error" then "icon_lock" else "icon_snowflake"
+	local icon = W.icon(column, iconName, {
+		size = ctx.px(56),
+		order = 1,
+		name = "Icon",
+		color = if kind == "error" then Color3.fromRGB(255, 170, 170) elseif kind == "empty" then Color3.fromRGB(200, 215, 235) else nil,
+	})
+	if kind == "loading" and not ctx.reduceMotion() then
+		icon.Rotation = 0
+		local tween = TweenService:Create(icon, TweenInfo.new(2.4, Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1), { Rotation = 360 })
+		tween:Play()
+		icon.Destroying:Connect(function()
+			tween:Cancel()
+		end)
+	end
+	local label = W.label(ctx, column, {
+		text = props.text or "",
+		style = "body",
+		alignX = Enum.TextXAlignment.Center,
+		sizeUDim = UDim2.new(1, 0, 0, ctx.px(48)),
+		order = 2,
+		name = "Text",
+	})
+	if kind == "error" and props.onRetry then
+		W.button(ctx, column, {
+			text = props.retryText or "",
+			kind = "gold",
+			sizeUDim = UDim2.new(0, ctx.size(200), 0, ctx.size(48)),
+			order = 3,
+			name = "Retry",
+			onClick = props.onRetry,
+		})
+	end
+	local ctl = {}
+	function ctl.setText(text: string)
+		label.Text = text
+	end
+	return root, ctl
+end
+
+----------------------------------------------------------------------------------------------------
 -- Zone défilante verticale.
 function W.scroll(parent: Instance, props: { [string]: any }?)
 	local o = props or {}
