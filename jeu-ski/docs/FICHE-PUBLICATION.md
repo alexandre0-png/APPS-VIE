@@ -53,7 +53,73 @@ A big alpine resort with lifts, a living village and 18 runs to ride: green, blu
 No Robux purchase gives speed or any race advantage: only comfort and cosmetics. Play on phone, tablet or PC.
 ```
 
-**ES / DE / PT / IT** : même structure ; à traduire depuis le FR à partir de la section 2 (les clés de ton sont déjà dans `Config/Locale*.luau`). Je les rédige sur demande une fois le contenu validé après votre test, pour ne pas traduire des promesses non confirmées.
+**ES** :
+```
+⛷️ ¡Bienvenido a Ski & Snow Battle!
+
+Una gran estación alpina con remontes, un pueblo con vida y 18 pistas: verdes, azules, rojas, negras y dos corredores freeride.
+
+🏂 Esquí o snowboard: carving, derrapes, nieve polvo, hielo
+🤸 Freestyle: saltos, giros, backflips, frontflips, grabs, rails y cajas, combos con puntuación en directo
+🏁 Carreras cronometradas con puerta de salida, tiempos parciales y podio
+❄️ Batallas de bolas de nieve en la arena
+🎿 Misiones diarias, temporada de 50 niveles, eventos de fin de semana, 20 logros
+🌅 Día, noche, atardecer, niebla y tormentas de nieve
+🛍️ Equipo y atuendos para personalizar
+
+Ninguna compra con Robux da velocidad ni ventaja en carrera: solo comodidad y cosmética. Juega en móvil, tablet u ordenador.
+```
+
+**DE** :
+```
+⛷️ Willkommen bei Ski & Snow Battle!
+
+Ein großes Alpenresort mit Liften, einem lebendigen Dorf und 18 Pisten: grün, blau, rot, schwarz und zwei Freeride-Couloirs.
+
+🏂 Ski oder Snowboard: Carving, Rutschen, Pulverschnee, Eis
+🤸 Freestyle: Sprünge, Drehungen, Backflips, Frontflips, Grabs, Rails und Boxen, Combos mit Live-Punkten
+🏁 Zeitrennen mit Startgate, Zwischenzeiten und Podium
+❄️ Schneeballschlachten in der Arena
+🎿 Tägliche Missionen, Saison mit 50 Stufen, Wochenend-Events, 20 Erfolge
+🌅 Tag, Nacht, Sonnenuntergang, Nebel und Schneestürme
+🛍️ Ausrüstung und Outfits zum Anpassen
+
+Kein Robux-Kauf gibt Tempo oder einen Vorteil im Rennen: nur Komfort und Kosmetik. Spiele auf Handy, Tablet oder PC.
+```
+
+**PT** :
+```
+⛷️ Bem-vindo ao Ski & Snow Battle!
+
+Uma grande estação alpina com teleféricos, uma vila viva e 18 pistas: verdes, azuis, vermelhas, pretas e dois corredores freeride.
+
+🏂 Esqui ou snowboard: carving, derrapagem, neve fofa, gelo
+🤸 Freestyle: saltos, giros, backflips, frontflips, grabs, rails e caixas, combos com pontuação ao vivo
+🏁 Corridas cronometradas com portão de largada, tempos parciais e pódio
+❄️ Batalhas de bolas de neve na arena
+🎿 Missões diárias, temporada de 50 níveis, eventos de fim de semana, 20 conquistas
+🌅 Dia, noite, pôr do sol, neblina e tempestades de neve
+🛍️ Equipamentos e roupas para personalizar
+
+Nenhuma compra com Robux dá velocidade nem vantagem em corrida: só conforto e cosméticos. Jogue no celular, tablet ou PC.
+```
+
+**IT** :
+```
+⛷️ Benvenuto in Ski & Snow Battle!
+
+Un grande comprensorio alpino con impianti di risalita, un villaggio vivo e 18 piste: verdi, blu, rosse, nere e due canali freeride.
+
+🏂 Sci o snowboard: carving, derapate, neve fresca, ghiaccio
+🤸 Freestyle: salti, rotazioni, backflip, frontflip, grab, rail e box, combo con punteggio in tempo reale
+🏁 Gare a tempo con cancelletto di partenza, tempi intermedi e podio
+❄️ Battaglie a palle di neve nell'arena
+🎿 Missioni giornaliere, stagione da 50 livelli, eventi del weekend, 20 obiettivi
+🌅 Giorno, notte, tramonto, nebbia e bufere di neve
+🛍️ Equipaggiamento e look da personalizzare
+
+Nessun acquisto con Robux dà velocità o vantaggi in gara: solo comfort e cosmetici. Gioca su telefono, tablet o PC.
+```
 
 ## 4. Achats (cohérents avec `Config/Products`, tous cosmétiques ou confort)
 | Produit | Type | Prix R$ |
