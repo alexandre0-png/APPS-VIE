@@ -10,11 +10,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Items = require(ReplicatedStorage.Config.Items)
 local ColorsConfig = require(ReplicatedStorage.Config.Colors)
 local AvatarLook = require(ReplicatedStorage.Shared.AvatarLook)
+local GlisseEquipment = require(script.Parent.Parent.Glisse.GlisseEquipment)
 
 local AvatarRenderer = {}
 
 local FOLDER = "BoutiqueLook"
 local ORIG = "BoutiqueOrigColor"
+local SIG = "BoutiqueLookSig" -- signature du dernier rendu complet (posée seulement si toutes les pièces ont pu être ancrées)
 
 local ATTACH = {
 	Head = { "Head" },
@@ -65,13 +67,23 @@ local function tintPart(part: BasePart, color: Color3)
 end
 
 local function recolorVehicle(character: Model, color: Color3?)
+	local hadTint = typeof(character:GetAttribute("BoutiqueVehicleTint")) == "Color3"
 	character:SetAttribute("BoutiqueVehicleTint", color)
 	local folder = character:FindFirstChild("GlisseEquipment")
-	if folder and color then
+	if not folder then
+		return
+	end
+	if color then
 		for _, p in folder:GetChildren() do
 			if p:IsA("BasePart") then
 				p.Color = color
 			end
+		end
+	elseif hadTint then
+		-- objet retiré : les skis/planche reprennent les couleurs provisoires de Glisse (reconstruits sans teinte)
+		local discipline = character:GetAttribute("GlisseDiscipline")
+		if typeof(discipline) == "string" then
+			GlisseEquipment.equip(character, discipline)
 		end
 	end
 end
@@ -85,6 +97,12 @@ function AvatarRenderer.render(player: Player)
 	if equipped == nil then
 		return
 	end
+	-- Rien n'a changé depuis le dernier rendu complet (équipement, couleurs, discipline) : ne rien détruire ni recréer.
+	local signature = AvatarLook.signature(equipped, colors, character:GetAttribute("GlisseDiscipline"))
+	if character:GetAttribute(SIG) == signature then
+		return
+	end
+	character:SetAttribute(SIG, nil)
 	clear(character)
 	local look = AvatarLook.compute(Items, ColorsConfig, equipped, colors or {}, character:GetAttribute("GlisseDiscipline"))
 	for group, color in look.tints do
@@ -100,8 +118,10 @@ function AvatarRenderer.render(player: Player)
 	end
 	recolorVehicle(character, if look.tints.vehicle then rgb(look.tints.vehicle) else nil)
 	if #look.parts == 0 then
+		character:SetAttribute(SIG, signature)
 		return
 	end
+	local missing = false
 	local folder = Instance.new("Folder")
 	folder.Name = FOLDER
 	for _, spec in look.parts do
@@ -124,9 +144,14 @@ function AvatarRenderer.render(player: Player)
 			w.Part1 = part
 			w.Parent = part
 			part.Parent = folder
+		else
+			missing = true -- ancrage absent (apparence pas encore chargée) : pas de signature, un prochain rendu réessaiera
 		end
 	end
 	folder.Parent = character
+	if not missing then
+		character:SetAttribute(SIG, signature)
+	end
 end
 
 -- Planifie un rendu (regroupé : plusieurs changements en une image = un seul rendu).
@@ -159,6 +184,14 @@ function AvatarRenderer.init(deps)
 				end
 			end)
 			character:GetAttributeChangedSignal("GlisseDiscipline"):Connect(function()
+				AvatarRenderer.refresh(player)
+			end)
+		end
+		-- Apparence chargée : les couleurs d'origine peuvent avoir changé, rendu complet à refaire.
+		local appearanceLoaded = player.CharacterAppearanceLoaded
+		if appearanceLoaded then -- (absent des faux joueurs des tests ; toujours présent dans Roblox)
+			appearanceLoaded:Connect(function(character)
+				character:SetAttribute(SIG, nil)
 				AvatarRenderer.refresh(player)
 			end)
 		end

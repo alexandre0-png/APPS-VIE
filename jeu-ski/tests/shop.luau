@@ -748,6 +748,12 @@ H.test("passes : peek lit le cache sans jamais appeler l'API (affichage sans att
 	H.eq(calls(), 1)
 	H.eq(core:peek(1, "station_vip"), true)
 	H.eq(calls(), 1, "peek sans appel")
+	-- achat annoncé mais pas encore vérifié : faux (échec fermé pour une porte)
+	local fresh = passes({ [12] = true })
+	fresh:onPurchased(1, 12)
+	H.eq(fresh:peek(1, "double_progress"), false, "en attente : non confirmé")
+	fresh:owns(1, "double_progress")
+	H.eq(fresh:peek(1, "double_progress"), true, "confirmé par l'API")
 end)
 
 H.test("passes : achat annoncé = possédé en attente, revérifié par l'API (refus/remboursement corrigé, erreur API tolérée)", function()

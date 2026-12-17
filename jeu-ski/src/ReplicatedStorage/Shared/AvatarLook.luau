@@ -67,6 +67,24 @@ end
 
 -- equipped : { [clé] = itemId } ; colors : couleurs EFFECTIVES { jacket?, helmet?, pants? } (vides sans le passe) ;
 -- discipline : "ski" | "snowboard" | nil.
+-- Signature stable de ce qui est rendu (même équipement, mêmes couleurs, même discipline = même texte) : évite de
+-- détruire et recréer les pièces à chaque écriture sans rapport (XP, missions...).
+function AvatarLook.signature(equipped, colors, discipline: string?): string
+	local function sorted(t)
+		local keys = {}
+		for k in t or {} do
+			table.insert(keys, k)
+		end
+		table.sort(keys)
+		local out = {}
+		for _, k in keys do
+			table.insert(out, k .. "=" .. tostring(t[k]))
+		end
+		return table.concat(out, ",")
+	end
+	return (discipline or "-") .. "|" .. sorted(equipped) .. "|" .. sorted(colors)
+end
+
 -- Retour : { tints = { torso?, arms?, legs?, hands?, feet?, vehicle? : rgb }, parts = { { name, attach, shape, size, offset, rgb } } }
 function AvatarLook.compute(items, colorsCfg, equipped, colors, discipline: string?)
 	local tints, parts = {}, {}
@@ -103,7 +121,7 @@ function AvatarLook.compute(items, colorsCfg, equipped, colors, discipline: stri
 	local helmetItem = item("helmet")
 	local helmetColor = paletteRgb(colorsCfg, colors.helmet) or AvatarLook.itemTint(helmetItem)
 	if helmetColor then
-		table.insert(parts, { name = "Casque", attach = "Head", shape = "Ball", size = { 1.35, 0.8, 1.35 }, offset = { 0, 0.32, 0 }, rgb = helmetColor })
+		table.insert(parts, { name = "Casque", attach = "Head", shape = "Block", size = { 1.3, 0.55, 1.3 }, offset = { 0, 0.55, 0 }, rgb = helmetColor })
 	end
 	local goggles = AvatarLook.itemTint(item("goggles"))
 	if goggles then

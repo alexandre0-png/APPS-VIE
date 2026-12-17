@@ -117,4 +117,19 @@ H.test("budget de pièces : jamais plus de MaxParts, priorité casque puis masqu
 	H.eq(small.parts[1].name, "Casque")
 end)
 
+H.test("signature : identique si rien de visible ne change, différente sinon (pas de rendu inutile à chaque gain d'XP)", function()
+	local a = AvatarLook.signature({ helmet = "helmet_fox", jacket = "jacket_taiga" }, { jacket = "c2" }, "ski")
+	local b = AvatarLook.signature({ jacket = "jacket_taiga", helmet = "helmet_fox" }, { jacket = "c2" }, "ski")
+	H.eq(a, b, "indépendante de l'ordre")
+	H.ok(a ~= AvatarLook.signature({ helmet = "helmet_fox", jacket = "jacket_taiga" }, { jacket = "c3" }, "ski"), "couleur")
+	H.ok(a ~= AvatarLook.signature({ helmet = "helmet_fox" }, { jacket = "c2" }, "ski"), "équipement")
+	H.ok(a ~= AvatarLook.signature({ helmet = "helmet_fox", jacket = "jacket_taiga" }, { jacket = "c2" }, "snowboard"), "discipline")
+	H.eq(AvatarLook.signature({}, {}, nil), AvatarLook.signature({}, nil :: any, nil), "vide")
+end)
+
+H.test("casque : forme Block de taille explicite (pas de Ball à taille non cubique)", function()
+	local look = AvatarLook.compute(Items, Colors, { helmet = "helmet_fox" }, {}, "ski")
+	H.eq(look.parts[1].shape, "Block")
+end)
+
 H.finish("avatar_look")
