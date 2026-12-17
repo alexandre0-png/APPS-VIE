@@ -157,7 +157,6 @@ Locale.Strings["season.err.premium"] = T(
 Locale.Strings["season.err.claimed"] =
 	T("Récompense déjà récupérée.", "Reward already claimed.", "Recompensa ya reclamada.", "Belohnung bereits abgeholt.", "Recompensa já recebida.", "Ricompensa già riscattata.")
 Locale.Strings["season.claimed"] = T("Récompense récupérée.", "Reward claimed.", "Recompensa reclamada.", "Belohnung abgeholt.", "Recompensa recebida.", "Ricompensa riscattata.")
-Locale.Strings["shop.in_progress"] = T("En cours…", "In progress…", "En curso…", "Wird verarbeitet…", "Em curso…", "In corso…")
 Locale.Strings["shop.err.unavailable"] = T(
 	"Indisponible pour le moment, réessaie.",
 	"Unavailable right now, please try again.",

@@ -22,7 +22,7 @@
 
 ## Décisions centrales du 2026-12-14 (appliquées)
 1. `Prices.Tiers[*].power` supprimé (Prices, tests/economy.test, docs/ECONOMIE.md) ; un test vérifie qu'aucun palier ne porte de puissance. Aucun achat ne donne de vitesse, adhérence, stabilité ni avantage de course/bataille.
-2. Packs de pièces retirés : `Products.DevProducts = {}`, plus de pièces dans les packs cosmétiques. Le chemin de versement de pièces de `DeveloperProductService`/`ReceiptCore` est conservé (testé avec un produit de test local) pour un futur produit.
+2. Packs de pièces retirés : `Products.DevProducts = {}`, plus de pièces dans les packs cosmétiques. Le chemin de versement de pièces de `DeveloperProductService` a été retiré (ménage 2026-12-17) ; `ReceiptCore` reste générique (attribution injectée) et ses tests utilisent un produit de test local.
 3. Plus de plafond de prix ni de confirmation obligatoire au-delà de 300 R$ (instruction de l'utilisateur, 2026-12-16). Les prix de `PRODUITS-ROBUX.md` restent des propositions.
 4. Ids à 0, `onSale = false`, aucun produit Roblox créé, aucune mise en vente. Pas de test Studio avant la version finale.
 
