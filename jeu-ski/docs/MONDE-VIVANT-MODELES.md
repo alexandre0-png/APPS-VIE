@@ -1,0 +1,25 @@
+# Lot « monde vivant » — 23 nouveaux modèles Blender (2026-12-17, demande utilisateur : plus de maisons, de contenu, d'arbres ; moins aléatoire ; habitations vivantes)
+Téléversés (Models, Approved), ids dans `Config/DecorAssets.luau`. Dimensions = mesures réelles (studs, L × H × P, origine au sol, devant = −Y) à reporter dans `Config/DecorModels.luau` par Montagne (le test de taille tolère 15 %). Pièces `Nom__RRGGBB`, fenêtres lumineuses = pièces `Fenetres` (tag NightWindow côté jeu).
+| Nom | L × H × P | Triangles | Usage |
+|---|---|---|---|
+| Hotel_A | 70,5 × 53,8 × 45,0 | 6 596 | hôtel 4 étages, balcons, auvent, lucarnes — front de place |
+| Hotel_B | 71,0 × 44,9 × 41,1 | 4 834 | hôtel 3 étages + aile — rue principale |
+| Restaurant_Terrasse | 53,5 × 28,4 × 45,2 | 2 504 | restaurant, terrasse bois, parasols, tables |
+| Ecole_Ski | 45,4 × 25,2 × 36,1 | 3 460 | école de ski, fanions, râteliers |
+| Mazot_A / Mazot_B | 18,0 × 16,6 × 16,9 / 15,0 × 16,7 × 14,9 | 1 172 / 1 108 | petits mazots sur pieds de pierre — périphérie, alpages |
+| Refuge_Sommet | 54,5 × 32,0 × 46,5 | 2 036 | refuge/restaurant d'altitude, terrasse, drapeau |
+| Lampadaire | 3,6 × 15,9 × 2,2 | 252 | rues, pistes nocturnes (pièce `Lueur`) |
+| Banc | 7,0 × 4,2 × 2,0 | 176 | place, front de neige |
+| Buches | 6,4 × 5,1 × 3,8 | 592 | tas de bûches près des chalets |
+| BonhommeNeige | 10,2 × 12,7 × 5,9 | 812 | place, jardin des enfants |
+| CanonNeige | 7,2 × 15,4 × 8,3 | 288 | bord de piste (jet à animer en jeu) |
+| Dameuse | 12,2 × 10,0 × 19,3 | 912 | dameuse animée sur les pistes, garée au village |
+| RatelierSkis | 10,0 × 7,2 × 1,4 | 444 | devant location/école/remontées |
+| Banniere | 3,9 × 18,0 × 0,6 | 78 | place, départ de course |
+| Fontaine | 13,6 × 6,6 × 13,6 | 808 | place centrale (gelée) |
+| Rocher_A / B / C | 15,9 × 6,1 × 12,4 · 28,0 × 11,3 × 23,3 · 9,0 × 3,8 × 8,0 | ≈ 6 700 chacun (à décimer en LOD) | blocs enneigés (remplacent les falaises en strates) |
+| Pin_Nain | 7,8 × 5,3 × 8,6 | 664 | limite des arbres |
+| Arbre_Mort | 8,8 × 21,2 × 7,5 | 332 | forêt, bois mort |
+| Souche | 3,4 × 2,8 × 3,4 | 148 | pied de forêt, clairières |
+Source : `assets/src/make_world2.py` (aperçus `assets/apercu/<nom>.png`). Limites : Rocher_* trop lourds (6,7 k tri) pour du semis dense, utiliser en petit nombre ou décimer ; la neige des rochers a quelques trous ; rien vérifié en jeu.
+Règles de placement attendues (Montagne, `Config/WorldLife.luau`) : quartiers et rues (pas de semis aléatoire), hôtels et restaurants autour de la place, chalets/mazots en périphérie, forêt par altitude/pente avec bosquets et clairières, corridors dégagés le long des pistes et des câbles.
