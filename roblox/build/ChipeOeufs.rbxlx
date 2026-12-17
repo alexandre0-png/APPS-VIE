@@ -29043,6 +29043,344 @@ function UiStyle.fxOrphan(o)
 	return tilted and t > G.tMin and t < G.tMax and cover >= G.areaFrac and age >= G.minAge
 end
 
+---------------------------------------------------------------- Identités de menu (refonte v5 : « de vraies identités de menu », un style PAR menu)
+-- Chaque menu garde la même famille de polices (Gotham), la même logique d'espacement et les mêmes contrastes, mais possède sa PROPRE forme :
+-- rayons des coins (cadre, cartes, boutons, onglets), épaisseur du cadre, ornement de cadre (store, reliure, rouleaux, anneaux, crochets...), filet sous le
+-- titre, texture du bandeau, alignement et casse du titre, icône du titre, forme des boutons, des onglets et liseré des cartes. Tout est DONNÉE PURE :
+-- les plans de formes (rectangles et disques, en px, dans le cadre w x h) sont calculés ici et testés (bornes, plafond de formes) ; UiKit les dessine
+-- avec de simples Frames (aucun asset externe). Aucune formule d'économie, aucun remote.
+UiStyle.IDENTITY_MAX_SHAPES = 48
+UiStyle.IDENTITY = {
+	shop = { label = "Étal de marché", accent = "shop", radius = { panel = 10, card = 6, button = 6, tab = 6 }, stroke = 3, ornament = "awning", rule = "double", texture = "stripes", align = "left", caps = true, icon = "coin", button = "block", buttonStroke = 2, tabs = "flag", edge = "left" },
+	dex = { label = "Livre de collection", accent = "dex", radius = { panel = 22, card = 16, button = 14, tab = 14 }, stroke = 2, ornament = "spine", rule = "line", texture = "lines", align = "left", caps = false, icon = "book", button = "pill", buttonStroke = 1, tabs = "pill", edge = "top" },
+	quests = { label = "Parchemin de missions", accent = "quests", radius = { panel = 4, card = 3, button = 4, tab = 3 }, stroke = 2, ornament = "rolls", rule = "dashed", texture = "dots", align = "center", caps = false, icon = "scroll", button = "tag", buttonStroke = 2, tabs = "underline", edge = "left" },
+	top = { label = "Podium", accent = "top", radius = { panel = 14, card = 10, button = 8, tab = 8 }, stroke = 3, ornament = "podium", rule = "thick", texture = "checks", align = "left", caps = true, icon = "trophy", button = "block", buttonStroke = 3, tabs = "square", edge = "none" },
+	kiosk = { label = "Kiosque à fanions", accent = "more", radius = { panel = 16, card = 12, button = 12, tab = 12 }, stroke = 2, ornament = "bunting", rule = "dots", texture = "none", align = "center", caps = true, icon = "ticket", button = "pill", buttonStroke = 2, tabs = "pill", edge = "corner" },
+	raven = { label = "Nuit du corbeau", accent = "pass", radius = { panel = 20, card = 14, button = 10, tab = 10 }, stroke = 1, ornament = "stars", rule = "none", texture = "dots", align = "center", caps = false, icon = "feather", button = "ghost", buttonStroke = 1, tabs = "underline", edge = "none" },
+	more = { label = "Tableau de bord", accent = "more", radius = { panel = 18, card = 16, button = 16, tab = 16 }, stroke = 2, ornament = "dock", rule = "line", texture = "none", align = "left", caps = false, icon = "gear", button = "pill", buttonStroke = 1, tabs = "pill", edge = "none" },
+	bonus = { label = "Fête des bonus", accent = "bonus", radius = { panel = 26, card = 18, button = 18, tab = 18 }, stroke = 2, ornament = "confetti", rule = "dots", texture = "dots", align = "center", caps = true, icon = "gift", button = "pill", buttonStroke = 2, tabs = "pill", edge = "corner" },
+	activities = { label = "Arène de la couveuse", accent = "hatch", radius = { panel = 12, card = 8, button = 8, tab = 8 }, stroke = 3, ornament = "burst", rule = "thick", texture = "stripes", align = "left", caps = true, icon = "bolt", button = "block", buttonStroke = 2, tabs = "flag", edge = "top" },
+	agenda = { label = "Agenda", accent = "quests", radius = { panel = 8, card = 4, button = 6, tab = 4 }, stroke = 1, ornament = "ruler", rule = "line", texture = "lines", align = "left", caps = false, icon = "clock", button = "tag", buttonStroke = 1, tabs = "underline", edge = "left" },
+	calendar = { label = "Calendrier à anneaux", accent = "quests", radius = { panel = 16, card = 10, button = 10, tab = 10 }, stroke = 2, ornament = "rings", rule = "double", texture = "checks", align = "center", caps = true, icon = "calendar", button = "block", buttonStroke = 2, tabs = "square", edge = "top" },
+	combat = { label = "Arène", accent = "combat", radius = { panel = 2, card = 2, button = 2, tab = 2 }, stroke = 3, ornament = "brackets", rule = "thick", texture = "stripes", align = "left", caps = true, icon = "swords", button = "block", buttonStroke = 3, tabs = "flag", edge = "left" },
+	trade = { label = "Comptoir d'échange", accent = "top", radius = { panel = 14, card = 10, button = 10, tab = 10 }, stroke = 2, ornament = "links", rule = "dashed", texture = "none", align = "center", caps = false, icon = "trade", button = "tag", buttonStroke = 2, tabs = "square", edge = "corner" },
+	evolve = { label = "Voie de l'évolution", accent = "dex", radius = { panel = 24, card = 18, button = 20, tab = 20 }, stroke = 2, ornament = "chevrons", rule = "line", texture = "lines", align = "left", caps = false, icon = "up", button = "ghost", buttonStroke = 2, tabs = "pill", edge = "top" },
+	hen = { label = "Nid de la Mère Poule", accent = "packs", radius = { panel = 22, card = 16, button = 18, tab = 18 }, stroke = 2, ornament = "eggs", rule = "none", texture = "dots", align = "center", caps = false, icon = "hen", button = "pill", buttonStroke = 2, tabs = "pill", edge = "none" },
+	protections = { label = "Remparts", accent = "hatch", radius = { panel = 6, card = 4, button = 6, tab = 6 }, stroke = 3, ornament = "merlons", rule = "thick", texture = "checks", align = "left", caps = true, icon = "shield", button = "block", buttonStroke = 3, tabs = "square", edge = "left" },
+}
+UiStyle.IDENTITY_ORDER = { "shop", "dex", "quests", "top", "kiosk", "raven", "more", "bonus", "activities", "agenda", "calendar", "combat", "trade", "evolve", "hen", "protections" }
+UiStyle.BUTTON_SHAPES = { block = true, pill = true, tag = true, ghost = true }
+UiStyle.TAB_SHAPES = { flag = true, pill = true, square = true, underline = true }
+UiStyle.EDGES = { left = true, top = true, corner = true, none = true }
+
+-- Clé d'identité d'une fenêtre du panneau partagé (nom + onglet). Fenêtres à part : "combat", "trade", "evolve", "hen", "protections" passées telles quelles.
+function UiStyle.identityKey(name, tab)
+	if name == "bonus" then
+		if tab == "act" then
+			return "activities"
+		elseif tab == "agenda" then
+			return "agenda"
+		elseif tab == "cal" then
+			return "calendar"
+		end
+		return "bonus"
+	end
+	if type(name) == "string" and UiStyle.IDENTITY[name] ~= nil then
+		return name
+	end
+	return "more"
+end
+-- Identité (table partagée, à ne pas modifier) d'une fenêtre ; retourne aussi sa clé.
+function UiStyle.identityOf(name, tab)
+	local k = UiStyle.identityKey(name, tab)
+	return UiStyle.IDENTITY[k], k
+end
+-- Rayon appliqué à un objet de côté court `minSide` : jamais plus que la moitié (pas de forme dégénérée).
+function UiStyle.identityRadius(id, part, minSide)
+	local r = (type(id) == "table" and type(id.radius) == "table" and type(id.radius[part]) == "number") and id.radius[part] or UiStyle.RADIUS.button
+	local m = (type(minSide) == "number" and minSide == minSide and minSide > 0) and minSide or 9999
+	return math.max(0, math.min(r, math.floor(m / 2)))
+end
+-- Titre mis en forme (casse) : les majuscules accentuées sont gérées par un petit tableau (string.upper ne les touche pas en UTF-8).
+local UP = { ["é"] = "É", ["è"] = "È", ["ê"] = "Ê", ["à"] = "À", ["ô"] = "Ô", ["î"] = "Î", ["ï"] = "Ï", ["ç"] = "Ç", ["û"] = "Û", ["œ"] = "Œ" }
+function UiStyle.identityTitle(id, s)
+	if type(s) ~= "string" then
+		return ""
+	end
+	if type(id) == "table" and id.caps == true then
+		local o = string.upper(s)
+		for k, v in pairs(UP) do
+			o = string.gsub(o, k, v)
+		end
+		return o
+	end
+	return s
+end
+
+-- Plans de formes. Forme : { s = "rect" | "disc", x, y, w, h, tone, a (transparence 0-1), r (rayon de coin px, optionnel), rot (degrés, optionnel) }.
+-- tone : "accent", "hi" (accent éclairci), "lo" (accent assombri), "line", "bg", "text". Tout reste DANS [0, w] x [0, h].
+local function capShapes(list)
+	local M = UiStyle.IDENTITY_MAX_SHAPES
+	local out = {}
+	for i = 1, math.min(#list, M) do
+		out[i] = list[i]
+	end
+	return out
+end
+local function R(x, y, w, h, tone, a, r)
+	return { s = "rect", x = x, y = y, w = w, h = h, tone = tone, a = a or 0, r = r }
+end
+local function D(x, y, d, tone, a)
+	return { s = "disc", x = x, y = y, w = d, h = d, tone = tone, a = a or 0, r = math.floor(d / 2) }
+end
+-- Ornement de cadre `kind` dans un cadre w x h (px). Le contenu (titre à gauche, croix à droite de 54 px, liste sous 86 px) reste dégagé.
+function UiStyle.ornamentPlan(kind, w, h)
+	local W = (type(w) == "number" and w == w and w >= 120) and w or 120
+	local H = (type(h) == "number" and h == h and h >= 120) and h or 120
+	local out = {}
+	if kind == "awning" then -- store de marché : bandes alternées + festons
+		local n = math.max(4, math.min(14, math.floor((W - 24) / 30)))
+		local bw = (W - 24) / n
+		for i = 0, n - 1 do
+			out[#out + 1] = R(12 + i * bw, 0, bw, 7, i % 2 == 0 and "accent" or "text", i % 2 == 0 and 0.05 or 0.35)
+			out[#out + 1] = D(12 + i * bw + bw / 2 - 5, 3, 10, i % 2 == 0 and "accent" or "text", i % 2 == 0 and 0.05 or 0.35)
+		end
+	elseif kind == "spine" then -- livre : dos cousu à gauche + signet
+		out[1] = R(0, 14, 7, H - 28, "lo", 0)
+		local n = math.max(3, math.min(12, math.floor((H - 40) / 36)))
+		for i = 1, n do
+			out[#out + 1] = R(2, 18 + (i - 0.5) * ((H - 36) / n), 3, 10, "hi", 0.1, 1)
+		end
+		out[#out + 1] = R(W - 76, 0, 14, 30, "accent", 0)
+		out[#out + 1] = R(W - 73, 24, 8, 8, "bg", 0.0)
+	elseif kind == "rolls" then -- parchemin : deux rouleaux et leurs embouts
+		out[1] = R(8, 0, W - 16, 8, "hi", 0.1, 4)
+		out[2] = R(8, H - 8, W - 16, 8, "hi", 0.1, 4)
+		out[3] = D(2, 0, 12, "lo", 0)
+		out[4] = D(W - 14, 0, 12, "lo", 0)
+		out[5] = D(2, H - 12, 12, "lo", 0)
+		out[6] = D(W - 14, H - 12, 12, "lo", 0)
+	elseif kind == "podium" then -- classement : trois marches dans le bandeau
+		local bx = math.max(8, W - 130)
+		out[1] = R(bx, 22, 18, 18, "hi", 0.15, 2)
+		out[2] = R(bx + 20, 14, 18, 26, "accent", 0.05, 2)
+		out[3] = R(bx + 40, 26, 18, 14, "lo", 0.1, 2)
+	elseif kind == "bunting" then -- kiosque : guirlande de fanions
+		local n = math.max(5, math.min(16, math.floor((W - 24) / 34)))
+		local bw = (W - 24) / n
+		out[1] = R(12, 2, W - 24, 2, "line", 0.2)
+		for i = 0, n - 1 do
+			out[#out + 1] = R(12 + i * bw + 3, 4, bw - 6, 12, i % 3 == 0 and "accent" or (i % 3 == 1 and "text" or "lo"), 0.15, 2)
+		end
+	elseif kind == "stars" then -- nuit : étoiles et croissant
+		local pts = { { 24, 14, 4 }, { 60, 30, 3 }, { 110, 12, 3 }, { W - 130, 20, 4 }, { W - 100, 34, 3 }, { W - 160, 10, 3 }, { 48, H - 24, 3 }, { W - 40, H - 30, 4 }, { W - 90, H - 18, 3 } }
+		for _, p in ipairs(pts) do
+			if p[1] >= 0 and p[2] >= 0 and p[1] + p[3] <= W and p[2] + p[3] <= H then
+				out[#out + 1] = D(p[1], p[2], p[3], "text", 0.35)
+			end
+		end
+		out[#out + 1] = D(W - 74, 10, 20, "hi", 0.1)
+		out[#out + 1] = D(W - 66, 8, 20, "bg", 0)
+	elseif kind == "dock" then -- plus : grille de 9 points (tiroir d'applications)
+		for gy = 0, 2 do
+			for gx = 0, 2 do
+				out[#out + 1] = D(W - 92 + gx * 10, 14 + gy * 10, 6, "accent", gx == 1 and gy == 1 and 0 or 0.4)
+			end
+		end
+	elseif kind == "confetti" then -- bonus : confettis
+		local n = math.max(6, math.min(18, math.floor(W / 30)))
+		local tones = { "accent", "hi", "text", "lo" }
+		for i = 1, n do
+			local x = 14 + ((i * 53) % math.max(1, W - 120))
+			local y = 4 + ((i * 17) % 34)
+			out[#out + 1] = (i % 2 == 0) and D(x, y, 6, tones[i % 4 + 1], 0.3) or R(x, y, 8, 4, tones[i % 4 + 1], 0.3, 1)
+		end
+	elseif kind == "burst" then -- activités : éclats en losange (rotation 45, petits)
+		local n = math.max(3, math.min(7, math.floor(W / 80)))
+		for i = 1, n do
+			local s = (i % 2 == 0) and 8 or 12
+			local sh = R(math.floor(W * i / (n + 1)) - s / 2, 36 - s / 2, s, s, i % 2 == 0 and "hi" or "accent", 0.35, 1)
+			sh.rot = 45
+			out[#out + 1] = sh
+		end
+	elseif kind == "ruler" then -- agenda : règle graduée sur le bord gauche
+		local n = math.max(4, math.min(30, math.floor((H - 60) / 14)))
+		for i = 0, n - 1 do
+			out[#out + 1] = R(0, 54 + i * 14, i % 5 == 0 and 9 or 5, 2, "accent", i % 5 == 0 and 0.1 or 0.45)
+		end
+	elseif kind == "rings" then -- calendrier : anneaux de reliure en haut
+		local n = math.max(3, math.min(10, math.floor((W - 80) / 52)))
+		local step = (W - 80) / n
+		for i = 0, n - 1 do
+			local x = 40 + i * step + step / 2 - 6
+			out[#out + 1] = D(x, 2, 12, "line", 0)
+			out[#out + 1] = D(x + 3, 5, 6, "bg", 0)
+		end
+	elseif kind == "brackets" then -- combat : crochets d'angle (4 coins) + ruban de danger
+		local L, T = 18, 3
+		out[1] = R(4, 4, L, T, "accent", 0)
+		out[2] = R(4, 4, T, L, "accent", 0)
+		out[3] = R(W - 4 - L, 4, L, T, "accent", 0)
+		out[4] = R(W - 4 - T, 4, T, L, "accent", 0)
+		out[5] = R(4, H - 4 - T, L, T, "accent", 0)
+		out[6] = R(4, H - 4 - L, T, L, "accent", 0)
+		out[7] = R(W - 4 - L, H - 4 - T, L, T, "accent", 0)
+		out[8] = R(W - 4 - T, H - 4 - L, T, L, "accent", 0)
+		local n = math.max(3, math.min(10, math.floor((W - 160) / 24)))
+		for i = 0, n - 1 do
+			out[#out + 1] = R(40 + i * 12, H - 9, 6, 4, i % 2 == 0 and "accent" or "bg", 0.1)
+		end
+	elseif kind == "links" then -- échange : maillons de chaîne alternés en haut
+		local n = math.max(4, math.min(14, math.floor((W - 160) / 26)))
+		local x0 = math.floor((W - n * 20) / 2)
+		for i = 0, n - 1 do
+			out[#out + 1] = R(x0 + i * 20, 2, i % 2 == 0 and 16 or 10, i % 2 == 0 and 8 or 8, i % 2 == 0 and "accent" or "hi", 0.15, 4)
+		end
+	elseif kind == "chevrons" then -- évolution : chevrons montants à droite
+		for i = 0, 3 do
+			out[#out + 1] = R(W - 96 + i * 16, 30 - i * 5, 12, 5, "accent", 0.1 + i * 0.1, 2)
+		end
+	elseif kind == "eggs" then -- poule : rangée d'œufs au nid, en bas
+		local n = math.max(3, math.min(12, math.floor((W - 24) / 44)))
+		local bw = (W - 24) / n
+		for i = 0, n - 1 do
+			out[#out + 1] = R(12 + i * bw + bw / 2 - 6, H - 20, 12, 15, i % 2 == 0 and "text" or "hi", 0.25, 6)
+		end
+	elseif kind == "merlons" then -- protections : créneaux de rempart
+		local n = math.max(5, math.min(18, math.floor((W - 24) / 28)))
+		local bw = (W - 24) / n
+		for i = 0, n - 1 do
+			if i % 2 == 0 then
+				out[#out + 1] = R(12 + i * bw, 0, bw, 7, "lo", 0)
+			end
+		end
+		out[#out + 1] = R(12, 7, W - 24, 3, "lo", 0)
+	end
+	return capShapes(out)
+end
+-- Filet sous le titre (y = ordonnée, inset = marge de chaque côté).
+function UiStyle.rulePlan(kind, w, y, inset)
+	local W = (type(w) == "number" and w == w and w >= 60) and w or 60
+	local I = (type(inset) == "number" and inset == inset and inset >= 0 and inset < W / 3) and inset or 16
+	local Y = (type(y) == "number" and y == y and y >= 0) and y or 44
+	local out = {}
+	local span = W - 2 * I
+	if kind == "line" then
+		out[1] = R(I, Y, span, 2, "accent", 0.1, 1)
+	elseif kind == "double" then
+		out[1] = R(I, Y - 3, span, 2, "accent", 0.1, 1)
+		out[2] = R(I, Y + 1, span, 1, "accent", 0.45)
+	elseif kind == "thick" then
+		out[1] = R(I, Y - 1, span, 4, "accent", 0.05, 1)
+	elseif kind == "dashed" then
+		local n = math.max(2, math.min(24, math.floor(span / 16)))
+		local step = span / n
+		for i = 0, n - 1 do
+			out[#out + 1] = R(I + i * step, Y, step * 0.6, 2, "accent", 0.2)
+		end
+	elseif kind == "dots" then
+		local n = math.max(2, math.min(30, math.floor(span / 14)))
+		local step = span / n
+		for i = 0, n - 1 do
+			out[#out + 1] = D(I + i * step + step / 2 - 2, Y - 1, 4, "accent", 0.25)
+		end
+	end
+	return capShapes(out)
+end
+-- Texture légère du bandeau (hauteur hh) : bandes, points, lignes ou damier, très transparente (jamais sous le texte : contraste inchangé).
+function UiStyle.texturePlan(kind, w, hh)
+	local W = (type(w) == "number" and w == w and w >= 60) and w or 60
+	local H = (type(hh) == "number" and hh == hh and hh >= 20) and hh or 46
+	local out = {}
+	if kind == "stripes" then
+		local n = math.min(30, math.floor(W / 14))
+		for i = 0, n - 1 do
+			if i % 2 == 0 then
+				out[#out + 1] = R(i * (W / n), 0, W / n, H, "text", 0.95)
+			end
+		end
+	elseif kind == "dots" then
+		local cols, rows = math.min(16, math.floor(W / 28)), 2
+		for r = 0, rows - 1 do
+			for c = 0, cols - 1 do
+				out[#out + 1] = D(c * (W / cols) + (r % 2) * 10 + 6, 8 + r * 20, 3, "text", 0.9)
+			end
+		end
+	elseif kind == "lines" then
+		for i = 1, 3 do
+			out[#out + 1] = R(0, i * (H / 4), W, 1, "text", 0.93)
+		end
+	elseif kind == "checks" then
+		local cols = math.min(20, math.floor(W / 24))
+		for r = 0, 1 do
+			for c = 0, cols - 1 do
+				if (r + c) % 2 == 0 then
+					out[#out + 1] = R(c * (W / cols), r * (H / 2), W / cols, H / 2, "text", 0.95)
+				end
+			end
+		end
+	end
+	return capShapes(out)
+end
+-- Liseré de carte (kind "left" | "top" | "corner" | "none") dans une carte w x h : une ou deux formes.
+function UiStyle.edgePlan(kind, w, h, radius)
+	local W = (type(w) == "number" and w == w and w >= 20) and w or 20
+	local H = (type(h) == "number" and h == h and h >= 20) and h or 20
+	local r = (type(radius) == "number" and radius == radius and radius >= 0) and math.min(radius, 12) or 6
+	if kind == "left" then
+		return { R(0, r, 4, H - 2 * r, "accent", 0, 2) }
+	elseif kind == "top" then
+		return { R(r, 0, W - 2 * r, 3, "accent", 0.1, 1) }
+	elseif kind == "corner" then
+		return { D(6, 6, 8, "accent", 0.1) }
+	end
+	return {}
+end
+-- Une forme tient dans le cadre w x h (tolérance 1 px).
+function UiStyle.shapeInside(s, w, h)
+	return type(s) == "table" and s.x >= -1 and s.y >= -1 and s.x + s.w <= w + 1 and s.y + s.h <= h + 1 and s.w > 0 and s.h > 0
+end
+-- Couleurs (RGB) des teintes d'une forme pour un accent donné.
+function UiStyle.toneColor(tone, accent)
+	local a = isRgb(accent) and accent or UiStyle.ACCENT.shop
+	if tone == "hi" then
+		return UiStyle.shade(a, 0.35)
+	elseif tone == "lo" then
+		return UiStyle.shade(a, -0.4)
+	elseif tone == "line" then
+		return UiStyle.COLORS.line
+	elseif tone == "bg" then
+		return UiStyle.COLORS.bg
+	elseif tone == "text" then
+		return UiStyle.COLORS.text
+	end
+	return a
+end
+-- Contraste du texte du titre sur le bandeau de l'identité : texte clair sur dégradé d'en-tête (accent mélangé à 28 % au panneau) >= MIN_CONTRAST.
+function UiStyle.identityContrastOk(key)
+	local id = UiStyle.IDENTITY[key]
+	if id == nil then
+		return false
+	end
+	local g = UiStyle.gradient("header", UiStyle.accentOf(id.accent))
+	return UiStyle.contrast(UiStyle.COLORS.text, g.top) >= UiStyle.MIN_CONTRAST and UiStyle.contrast(UiStyle.COLORS.text, g.bottom) >= UiStyle.MIN_CONTRAST
+end
+-- Texte sombre sur un bouton « primaire » de l'accent de l'identité : >= MIN_CONTRAST dans les trois états.
+function UiStyle.identityButtonOk(key)
+	local id = UiStyle.IDENTITY[key]
+	if id == nil then
+		return false
+	end
+	local a = UiStyle.accentOf(id.accent)
+	for _, st in ipairs({ "idle", "hover", "press" }) do
+		local b = UiStyle.buttonState("primary", st, a)
+		if UiStyle.contrast(b.text, b.bg) < UiStyle.MIN_CONTRAST then
+			return false
+		end
+	end
+	return true
+end
+
 return UiStyle
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX70"><Properties><string name="Name">DebugLog</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/DebugLog
 -- Journal de diagnostic (fenêtre Sortie) : les lignes d'information du démarrage ([Assets], [Textures], [Spawn], [Hub], [HubShop], [Builder],
@@ -59753,6 +60091,77 @@ function L15.applyAccent()
 	end
 end
 
+-- Refonte v5 : identité PROPRE à chaque menu (UiStyle.IDENTITY : forme du cadre, ornement, filet et texture du bandeau, alignement, casse et icône du titre,
+-- coins des onglets, des cartes et des boutons). Appelée à chaque rendu après applyAccent ; purement visuel (aucun remote, achat ni prix touché).
+L15.ident, L15.identKey = L10.UiStyle.IDENTITY.shop, "shop"
+function L15.applyIdentity(hasHeader)
+	local US = L10.UiStyle
+	local id, key = US.identityOf(panel and panel.name, panel and panel.tab)
+	L15.ident, L15.identKey = id, key
+	pcall(function()
+		local cr = panelFrame:FindFirstChildOfClass("UICorner")
+		if cr then
+			cr.CornerRadius = UDim.new(0, id.radius.panel)
+		end
+		local hc = L15.panelHeader:FindFirstChildOfClass("UICorner")
+		if hc then
+			hc.CornerRadius = UDim.new(0, id.radius.panel)
+		end
+		if L15.panelStroke then
+			L15.panelStroke.Thickness = id.stroke
+		end
+		local tc = L15.tabsBack:FindFirstChildOfClass("UICorner")
+		if tc then
+			tc.CornerRadius = UDim.new(0, id.tabs == "pill" and 19 or math.min(19, id.radius.tab + 4))
+		end
+		L15.headerLine.Visible = false -- le filet du bandeau est celui de l'identité (rulePlan)
+		-- titre : casse, alignement, icône dessinée
+		titleLbl.Text = US.identityTitle(id, titles[panel.name] or "")
+		local left = id.align == "left"
+		titleLbl.TextXAlignment = left and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
+		titleLbl.Position = left and UDim2.fromOffset(48, 8) or UDim2.fromOffset(60, 8)
+		titleLbl.Size = left and UDim2.new(1, -102, 0, 34) or UDim2.new(1, -120, 0, 34)
+		L15.titleBar.Visible = left and hasHeader
+		local ic = panelFrame:FindFirstChild("IdTitleIcon")
+		if ic and ic:GetAttribute("IdKey") ~= key then
+			ic:Destroy()
+			ic = nil
+		end
+		if not ic and id.icon then
+			ic = L15.UiKit.icon(panelFrame, id.icon, 26, { position = left and UDim2.fromOffset(14, 10) or UDim2.fromOffset(16, 10), name = "IdTitleIcon" })
+			if ic then
+				ic:SetAttribute("IdKey", key)
+			end
+		end
+		if ic then
+			ic.Visible = hasHeader
+		end
+		-- calque (ornement, filet, texture) : redessiné si l'identité, l'en-tête ou la taille changent
+		local layer = panelFrame:FindFirstChild("IdentityLayer")
+		if not layer or layer:GetAttribute("IdKey") ~= key or layer:GetAttribute("IdHead") ~= hasHeader then
+			layer = L15.UiKit.identityDraw(panelFrame, key, { headH = 46, ruleY = 44, noHeader = not hasHeader })
+			if layer then
+				layer:SetAttribute("IdHead", hasHeader)
+			end
+		end
+		if not L15.identBound then
+			L15.identBound = true
+			local lastW, lastH = 0, 0
+			panelFrame:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+				local sz = panelFrame.AbsoluteSize
+				if panel and (math.abs(sz.X - lastW) >= 4 or math.abs(sz.Y - lastH) >= 4) then
+					lastW, lastH = sz.X, sz.Y
+					local l2 = L15.UiKit.identityDraw(panelFrame, L15.identKey, { headH = 46, ruleY = 44, noHeader = not L15.identHead })
+					if l2 then
+						l2:SetAttribute("IdHead", L15.identHead)
+					end
+				end
+			end)
+		end
+		L15.identHead = hasHeader
+	end)
+end
+
 local function coins()
 	return player:GetAttribute("Coins") or 0
 end
@@ -60520,6 +60929,7 @@ function render()
 	scroll.Size = UDim2.new(1, -20, 1, -(hd.scrollY + 10))
 	-- refonte v4 : teinte de la catégorie, bandeau de titre (jusqu'aux onglets), rail sombre derrière les onglets
 	L15.applyAccent()
+	L15.applyIdentity(hd.title)
 	L15.panelHeader.Visible = hd.title
 	L15.panelHeader.Size = UDim2.new(1, 0, 0, 46)
 	L15.titleBar.Visible = hd.title
@@ -60535,7 +60945,10 @@ function render()
 			local b = make("TextButton", { Size = UDim2.new(1 / #tabs, -6, 1, 0), BackgroundColor3 = on and L15.rgb(L15.accent) or COL.card, BackgroundTransparency = on and 0 or 0.55, Text = t[2], Font = FONT, TextSize = L10.UiStyle.TEXT.tab, TextColor3 = on and COL.dark or COL.muted, AutoButtonColor = false }, tabsFrame)
 			L10.fit(b, L10.UiStyle.TEXT.tab, 12) -- UI adaptative 2 : jamais sous 12 px (avant 9) ; 6 onglets tiennent sur téléphone en paysage (test ui_adaptatif)
 			make("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) }, b)
-			corner(b, 17)
+			corner(b, L15.ident.tabs == "pill" and 17 or L15.ident.radius.tab) -- refonte v5 : forme d'onglet propre au menu
+			if L15.ident.tabs == "underline" and not on then
+				b.BackgroundTransparency = 0.85
+			end
 			pressFx(b)
 			L15.skinButton(b, on and L15.rgb(L10.UiStyle.shade(L15.accent, 0.4)) or COL.line)
 			if (t[1] == "puzzle" and type(state.hen) == "table" and state.hen.alert == true) or (panel.name == "bonus" and ((t[1] == "cal" and type(state.cal) == "table" and state.cal.canToday == true) or (t[1] == "daily" and state.dailyReady))) then -- pastille « 1 » : l'énigme du jour, le calendrier ou le bonus attend
@@ -61249,6 +61662,7 @@ function render()
 		addNote("📖 " .. Config.LORE)
 		addNote("Comment jouer : maintiens le bouton de vol devant un œuf pour le prendre (évite le gardien 🐕), rapporte-le dans ta base, touche-le pour accélérer l'éclosion. Cours sur le terrain d'entraînement pour gagner en vitesse. Les autres joueurs peuvent voler tes œufs non protégés 🛡 !")
 	end
+	pcall(L15.UiKit.restyle, scroll, L15.identKey) -- refonte v5 : coins des cartes et des boutons, liseré de carte de l'identité
 	task.defer(function()
 		scroll.CanvasPosition = keep
 	end)
@@ -67274,6 +67688,150 @@ function UiKit.button(btn, kind, accent, disabled)
 	return btn
 end
 
+---------------------------------------------------------------- Identités de menu (refonte v5) : un style PAR menu (UiStyle.IDENTITY), dessiné en simples Frames
+-- Plans purs de UiStyle (ornement de cadre, filet de titre, texture du bandeau) -> Frames sans entrée (Active = false) dans un calque « IdentityLayer » ;
+-- rayons des coins du cadre, des cartes et des boutons ; liseré de carte. Aucun asset externe, aucun remote. Le calque se redessine si la taille change
+-- (une seule connexion par cadre, détruite avec lui).
+local function drawShapes(layer, list, accent)
+	for _, sh in ipairs(list) do
+		local f = make("Frame", {
+			Name = "IdShape",
+			BackgroundColor3 = rgb(UiStyle.toneColor(sh.tone, accent)),
+			BackgroundTransparency = sh.a or 0,
+			BorderSizePixel = 0,
+			Position = UDim2.fromOffset(math.floor(sh.x + 0.5), math.floor(sh.y + 0.5)),
+			Size = UDim2.fromOffset(math.max(1, math.floor(sh.w + 0.5)), math.max(1, math.floor(sh.h + 0.5))),
+			Rotation = sh.rot or 0,
+			ZIndex = 0,
+			Active = false,
+		}, layer)
+		if sh.r and sh.r > 0 then
+			make("UICorner", { CornerRadius = UDim.new(0, sh.r) }, f)
+		end
+	end
+end
+-- (Re)dessine le calque d'identité de `frame` (taille réelle w x h). opts = { headH = hauteur du bandeau (46), ruleY = ordonnée du filet }.
+function UiKit.identityDraw(frame, key, opts)
+	opts = type(opts) == "table" and opts or {}
+	local id = UiStyle.IDENTITY[key] or UiStyle.IDENTITY.more
+	local accent = UiStyle.accentOf(id.accent)
+	local a = frame.AbsoluteSize
+	local w, h = a.X, a.Y
+	if w < 120 or h < 120 then
+		return nil
+	end
+	local layer = frame:FindFirstChild("IdentityLayer")
+	if layer then
+		layer:ClearAllChildren()
+	else
+		layer = make("Frame", { Name = "IdentityLayer", BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 0, Active = false }, frame)
+	end
+	local headH = opts.headH or 46
+	if not opts.noHeader then
+		drawShapes(layer, UiStyle.texturePlan(id.texture, w, headH), accent)
+		drawShapes(layer, UiStyle.rulePlan(id.rule, w, opts.ruleY or (headH - 2), 16), accent)
+	end
+	drawShapes(layer, UiStyle.ornamentPlan(id.ornament, w, h), accent)
+	layer:SetAttribute("IdKey", key)
+	return layer
+end
+-- Applique l'identité `key` au cadre d'une fenêtre : coins, épaisseur du liseré, calque. Remplace l'appel à UiKit.window pour les fenêtres à part.
+function UiKit.identity(frame, key, opts)
+	pcall(function()
+		local id = UiStyle.IDENTITY[key] or UiStyle.IDENTITY.more
+		local accent = UiStyle.accentOf(id.accent)
+		UiKit.window(frame, accent)
+		local cr = frame:FindFirstChildOfClass("UICorner")
+		if cr then
+			cr.CornerRadius = UDim.new(0, id.radius.panel)
+		end
+		local st = frame:FindFirstChild("SkinStroke")
+		if st then
+			st.Thickness = id.stroke
+		end
+		UiKit.identityDraw(frame, key, opts)
+		if not frame:GetAttribute("IdBound") then
+			frame:SetAttribute("IdBound", true)
+			local lastW, lastH = 0, 0
+			frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+				local s = frame.AbsoluteSize
+				if math.abs(s.X - lastW) >= 4 or math.abs(s.Y - lastH) >= 4 then
+					lastW, lastH = s.X, s.Y
+					pcall(UiKit.identityDraw, frame, frame:FindFirstChild("IdentityLayer") and frame.IdentityLayer:GetAttribute("IdKey") or key, opts)
+				end
+			end)
+		end
+	end)
+	return frame
+end
+local function fixedOffsetH(o)
+	local sz = o.Size
+	if sz.Y.Scale == 0 and sz.Y.Offset > 0 then
+		return sz.Y.Offset
+	end
+	return o.AbsoluteSize.Y
+end
+-- Boutons (forme et liseré) et cartes (coins et liseré d'accent) d'un conteneur, d'après l'identité. Les couleurs ne changent jamais (elles disent
+-- « payable / grisé »). Ignore la croix, les pastilles rondes et les objets marqués IdFixed. Au plus 600 objets examinés.
+function UiKit.restyle(container, key)
+	local id = UiStyle.IDENTITY[key] or UiStyle.IDENTITY.more
+	local accent = UiStyle.accentOf(id.accent)
+	local n = 0
+	local ok = pcall(function()
+		for _, d in ipairs(container:GetDescendants()) do
+			n = n + 1
+			if n > 600 then
+				break
+			end
+			if d:GetAttribute("IdFixed") == nil then
+				if d:IsA("TextButton") and d.Name ~= "Close" then
+					local cr = d:FindFirstChildOfClass("UICorner")
+					local h = fixedOffsetH(d)
+					if cr and h >= 28 and cr.CornerRadius.Scale == 0 and cr.CornerRadius.Offset >= 4 and cr.CornerRadius.Offset <= h / 2 + 1 then
+						local shape = id.button
+						local r = (shape == "pill") and math.floor(h / 2) or UiStyle.identityRadius(id, "button", h)
+						cr.CornerRadius = UDim.new(0, r)
+						local st = d:FindFirstChild("SkinStroke")
+						if st then
+							st.Thickness = id.buttonStroke
+						end
+					end
+				elseif d:IsA("Frame") and d.Name ~= "IdEdge" and d.Name ~= "IdShape" and d.Name ~= "IdentityLayer" and d.BackgroundTransparency < 1 then
+					local p = d.Parent
+					local cr = d:FindFirstChildOfClass("UICorner")
+					local h = fixedOffsetH(d)
+					if cr and p and p:IsA("ScrollingFrame") and h >= 40 and d.AbsoluteSize.X >= 100 and cr.CornerRadius.Scale == 0 and cr.CornerRadius.Offset >= 8 and cr.CornerRadius.Offset <= 20
+						and not d:FindFirstChildOfClass("UIListLayout") and not d:FindFirstChildOfClass("UIGridLayout") then
+						cr.CornerRadius = UDim.new(0, UiStyle.identityRadius(id, "card", h))
+						if id.edge ~= "none" and not d:FindFirstChild("IdEdge") then
+							local box = make("Frame", { Name = "IdEdge", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = d.ZIndex + 1, Active = false, BorderSizePixel = 0 }, d)
+							drawShapes(box, UiStyle.edgePlan(id.edge, math.max(d.AbsoluteSize.X, 100), h, cr.CornerRadius.Offset), accent)
+							for _, c in ipairs(box:GetChildren()) do
+								c.ZIndex = d.ZIndex + 1
+							end
+						end
+					end
+				end
+			end
+		end
+	end)
+	return ok
+end
+-- Restyle à chaque ouverture (Visible -> vrai) d'une fenêtre à part : ses cartes et boutons sont reconstruits à l'ouverture.
+function UiKit.watch(frame, key)
+	if frame:GetAttribute("IdWatch") then
+		return
+	end
+	frame:SetAttribute("IdWatch", true)
+	frame:GetPropertyChangedSignal("Visible"):Connect(function()
+		if frame.Visible then
+			task.defer(function()
+				UiKit.restyle(frame, key)
+			end)
+		end
+	end)
+end
+
 return UiKit
 ]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX130"><Properties><string name="Name">PetGaze</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetGaze   (lot 26, G_SUIVI_DEMANDES P3-5 : les pets regardent le joueur proche)
 -- Hôte Roblox de ReplicatedStorage/PetGaze (pur, testé) : UNE seule boucle à Config.PET_GAZE.hz (<= 10 Hz) qui choisit les pets qui regardent le joueur
@@ -67556,7 +68114,8 @@ corner(closeBtn, UiStyle.CLOSE / 2)
 -- retours Studio 4 : même langage visuel que les menus v4 (UiKit) : cadre de fenêtre en dégradé, liseré d'accent (couveuse / défense : cyan), croix dessinée
 pcall(function()
 	local Kit = require(script.Parent:WaitForChild("UiKit", 5))
-	Kit.window(frame, UiStyle.ACCENT.hatch)
+	Kit.identity(frame, "protections", { headH = 40, ruleY = 40 }) -- refonte v5 : identité « remparts » (créneaux, coins francs, damier)
+	Kit.watch(frame, "protections")
 	if Kit.icon(closeBtn, "cross", 22, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), tint = { 30, 30, 40 }, name = "CloseIcon" }) then
 		closeBtn.Text = "" -- « ✕ » s'affichait « ▯ »
 	end
@@ -68299,6 +68858,11 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 		make("UISizeConstraint", { MaxSize = Vector2.new(520, 420) }, panel) -- v3 : 520 x 420 au plus (écran d'équipe lisible), jamais plus grand que l'écran moins 8 px de chaque côté
 		make("UICorner", { CornerRadius = UDim.new(0, 16) }, panel)
 		make("UIStroke", { Color = Color3.fromRGB(255, 210, 63), Thickness = 3 }, panel)
+		pcall(function() -- refonte v5 : identité « arène » (crochets d'angle, ruban de danger, coins francs, boutons blocs), purement visuelle et facultative
+			local Kit = require(script.Parent:WaitForChild("UiKit", 5))
+			Kit.identity(panel, "combat", { headH = 34, ruleY = 32 })
+			Kit.watch(panel, "combat")
+		end)
 		local title = label(panel, { Position = UDim2.fromOffset(10, 6), Size = UDim2.new(1, -60, 0, 26), TextSize = 18, Text = "⚔️ Arène des pets", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 31 })
 		-- lot 26 (P4-6) : zone d'appui 44 x 44 (transparente), dessin d'origine 30 x 26 conservé dans l'enfant « Face »
 		local close = button(panel, { Position = UDim2.new(1, -47, 0, -3), Size = UDim2.fromOffset(44, 44), Text = "", BackgroundTransparency = 1, ZIndex = 32 })
@@ -74379,6 +74943,11 @@ function HenUi.start(ctx)
 		corner(frame, 16)
 		make("UIStroke", { Color = COL.yellow, Thickness = 2 }, frame)
 		make("UISizeConstraint", { MaxSize = Vector2.new(620, 170) }, frame)
+		pcall(function() -- refonte v5 : identité « nid de la Mère Poule » (rangée d'œufs, coins ronds), purement visuelle et facultative
+			local Kit = require(script.Parent:WaitForChild("UiKit", 5))
+			Kit.identity(frame, "hen", { headH = 30, ruleY = 30, noHeader = true })
+			Kit.watch(frame, "hen")
+		end)
 		overlay = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 21 }, frame)
 		make("TextLabel", { Position = UDim2.fromOffset(8, 10), Size = UDim2.fromOffset(52, 52), BackgroundTransparency = 1, Text = "💬", TextSize = 28, Font = FONT, ZIndex = 22 }, frame) -- refonte v3 : pas d'emoji de créature, <= 28 px
 		nameLbl = make("TextLabel", { Position = UDim2.fromOffset(66, 6), Size = UDim2.new(1, -76, 0, 20), BackgroundTransparency = 1, Text = "Mère Poule", TextSize = 15, Font = FONT, TextColor3 = COL.yellow, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 22 }, frame)
@@ -74888,7 +75457,8 @@ function EvolveUi.start(ctx)
 			S.close.Text = "" -- « ✕ » s'affichait « ▯ »
 		end
 		if Kit then
-			Kit.window(S.root, ctx.UiStyle and ctx.UiStyle.ACCENT and ctx.UiStyle.ACCENT.dex or nil) -- même cadre de fenêtre que les menus v4
+			Kit.identity(S.root, "evolve", { headH = 40, ruleY = 38 }) -- refonte v5 : identité « voie de l'évolution » (chevrons montants, grands coins, boutons fantômes)
+			Kit.watch(S.root, "evolve")
 		end
 		S.list = make("ScrollingFrame", { Name = "PetList", BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, CanvasSize = UDim2.fromOffset(0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 31 }, S.root)
 		make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, S.list)
@@ -75414,8 +75984,10 @@ function TradeUi.start(ctx)
 	if okBuild then
 		pcall(function()
 			local Kit = require(script.Parent:WaitForChild("UiKit", 5))
-			Kit.window(S.win, { 255, 214, 110 })
-			Kit.window(S.picker, { 255, 214, 110 })
+			Kit.identity(S.win, "trade", { headH = 34, ruleY = 32 }) -- refonte v5 : identité « comptoir d'échange » (maillons, filet pointillé, boutons étiquettes)
+			Kit.identity(S.picker, "trade", { headH = 34, ruleY = 32 })
+			Kit.watch(S.win, "trade")
+			Kit.watch(S.picker, "trade")
 			if Kit.icon(S.pickerClose, "cross", 22, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), tint = { 30, 30, 40 }, name = "CloseIcon" }) then
 				S.pickerClose.Text = ""
 			end

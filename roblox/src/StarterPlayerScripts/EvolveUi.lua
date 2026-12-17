@@ -70,7 +70,8 @@ function EvolveUi.start(ctx)
 			S.close.Text = "" -- « ✕ » s'affichait « ▯ »
 		end
 		if Kit then
-			Kit.window(S.root, ctx.UiStyle and ctx.UiStyle.ACCENT and ctx.UiStyle.ACCENT.dex or nil) -- même cadre de fenêtre que les menus v4
+			Kit.identity(S.root, "evolve", { headH = 40, ruleY = 38 }) -- refonte v5 : identité « voie de l'évolution » (chevrons montants, grands coins, boutons fantômes)
+			Kit.watch(S.root, "evolve")
 		end
 		S.list = make("ScrollingFrame", { Name = "PetList", BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, CanvasSize = UDim2.fromOffset(0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 31 }, S.root)
 		make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, S.list)

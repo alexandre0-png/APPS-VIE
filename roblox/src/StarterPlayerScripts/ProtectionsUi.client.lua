@@ -187,7 +187,8 @@ corner(closeBtn, UiStyle.CLOSE / 2)
 -- retours Studio 4 : même langage visuel que les menus v4 (UiKit) : cadre de fenêtre en dégradé, liseré d'accent (couveuse / défense : cyan), croix dessinée
 pcall(function()
 	local Kit = require(script.Parent:WaitForChild("UiKit", 5))
-	Kit.window(frame, UiStyle.ACCENT.hatch)
+	Kit.identity(frame, "protections", { headH = 40, ruleY = 40 }) -- refonte v5 : identité « remparts » (créneaux, coins francs, damier)
+	Kit.watch(frame, "protections")
 	if Kit.icon(closeBtn, "cross", 22, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), tint = { 30, 30, 40 }, name = "CloseIcon" }) then
 		closeBtn.Text = "" -- « ✕ » s'affichait « ▯ »
 	end

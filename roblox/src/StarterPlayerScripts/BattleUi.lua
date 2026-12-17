@@ -153,6 +153,11 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 		make("UISizeConstraint", { MaxSize = Vector2.new(520, 420) }, panel) -- v3 : 520 x 420 au plus (écran d'équipe lisible), jamais plus grand que l'écran moins 8 px de chaque côté
 		make("UICorner", { CornerRadius = UDim.new(0, 16) }, panel)
 		make("UIStroke", { Color = Color3.fromRGB(255, 210, 63), Thickness = 3 }, panel)
+		pcall(function() -- refonte v5 : identité « arène » (crochets d'angle, ruban de danger, coins francs, boutons blocs), purement visuelle et facultative
+			local Kit = require(script.Parent:WaitForChild("UiKit", 5))
+			Kit.identity(panel, "combat", { headH = 34, ruleY = 32 })
+			Kit.watch(panel, "combat")
+		end)
 		local title = label(panel, { Position = UDim2.fromOffset(10, 6), Size = UDim2.new(1, -60, 0, 26), TextSize = 18, Text = "⚔️ Arène des pets", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 31 })
 		-- lot 26 (P4-6) : zone d'appui 44 x 44 (transparente), dessin d'origine 30 x 26 conservé dans l'enfant « Face »
 		local close = button(panel, { Position = UDim2.new(1, -47, 0, -3), Size = UDim2.fromOffset(44, 44), Text = "", BackgroundTransparency = 1, ZIndex = 32 })

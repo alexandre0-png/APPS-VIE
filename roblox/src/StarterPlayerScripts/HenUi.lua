@@ -40,6 +40,11 @@ function HenUi.start(ctx)
 		corner(frame, 16)
 		make("UIStroke", { Color = COL.yellow, Thickness = 2 }, frame)
 		make("UISizeConstraint", { MaxSize = Vector2.new(620, 170) }, frame)
+		pcall(function() -- refonte v5 : identité « nid de la Mère Poule » (rangée d'œufs, coins ronds), purement visuelle et facultative
+			local Kit = require(script.Parent:WaitForChild("UiKit", 5))
+			Kit.identity(frame, "hen", { headH = 30, ruleY = 30, noHeader = true })
+			Kit.watch(frame, "hen")
+		end)
 		overlay = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 21 }, frame)
 		make("TextLabel", { Position = UDim2.fromOffset(8, 10), Size = UDim2.fromOffset(52, 52), BackgroundTransparency = 1, Text = "💬", TextSize = 28, Font = FONT, ZIndex = 22 }, frame) -- refonte v3 : pas d'emoji de créature, <= 28 px
 		nameLbl = make("TextLabel", { Position = UDim2.fromOffset(66, 6), Size = UDim2.new(1, -76, 0, 20), BackgroundTransparency = 1, Text = "Mère Poule", TextSize = 15, Font = FONT, TextColor3 = COL.yellow, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 22 }, frame)

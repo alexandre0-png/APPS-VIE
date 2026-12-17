@@ -155,8 +155,10 @@ function TradeUi.start(ctx)
 	if okBuild then
 		pcall(function()
 			local Kit = require(script.Parent:WaitForChild("UiKit", 5))
-			Kit.window(S.win, { 255, 214, 110 })
-			Kit.window(S.picker, { 255, 214, 110 })
+			Kit.identity(S.win, "trade", { headH = 34, ruleY = 32 }) -- refonte v5 : identité « comptoir d'échange » (maillons, filet pointillé, boutons étiquettes)
+			Kit.identity(S.picker, "trade", { headH = 34, ruleY = 32 })
+			Kit.watch(S.win, "trade")
+			Kit.watch(S.picker, "trade")
 			if Kit.icon(S.pickerClose, "cross", 22, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), tint = { 30, 30, 40 }, name = "CloseIcon" }) then
 				S.pickerClose.Text = ""
 			end
