@@ -17,7 +17,7 @@ end)()
 local ZooHerd = {}
 
 ZooHerd.MaxPerPen = 6 -- animaux affiches au plus par enclos (les autres variantes possedees : « +k » sur le panneau)
-ZooHerd.MinScale = 0.5 -- reduction maximale d'un animal pour tenir a plusieurs dans l'enclos
+ZooHerd.MinScale = 0.7 -- reduction maximale d'un animal (T8 : jamais sous 70 %, avant 50 % ; enclos agrandis)
 ZooHerd.MinGap = 0.5 -- studs : distance minimale entre deux animaux (et demi-marge au bord de la cellule)
 -- Pieces d'animaux de toute la scene du zoo : 24 enclos x 80 (AssetGauge Animal.MaxParts) = le pire cas d'AVANT (un animal
 -- par enclos) ; les animaux en plus ne le depassent jamais (repartition tour par tour, le premier animal d'abord).

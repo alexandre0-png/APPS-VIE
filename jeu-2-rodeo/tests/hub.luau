@@ -208,7 +208,7 @@ check(
 	Hub.upgradeCount(nil) == 0 and Hub.upgradeCount({ habitats = { X = "x" } }) == 0
 )
 
--- grille d'enclos (refonte C1) : 3 colonnes x 8 rangees, pas de 17 studs (enclos 15 + allee 2), meme grille que ZooDeck
+-- grille d'enclos (refonte C1) : 3 colonnes x 8 rangees, meme grille que ZooDeck (T8 : pas de 17 x DeckScale)
 local ZooDeck = require("../src/ReplicatedStorage/WildRush/ZooDeck")
 local same = true
 for i = 1, Hub.MaxPens do
