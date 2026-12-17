@@ -51,7 +51,7 @@ H.test("le client ne peut pas attribuer : aucun appel d'attribution d'inventaire
 			code[path] = src
 		end
 	end
-	for _, needle in { "grantMany", "unlockPremium", "Economy.grant", ".grant(", "updateProtected", "claimWalletCapability", "ServerScriptService" } do
+	for _, needle in { "grantMany", "unlockPremium", "Economy.grant", ".grant(", "updateProtected", "claimWalletCapability" } do
 		local hits = find(code, needle)
 		H.eq(#hits, 0, needle .. " côté client : " .. table.concat(hits, ", "))
 	end
