@@ -77,6 +77,35 @@ WorldLife.Ambient = {
 	maxActiveCannons = 14,
 }
 
+-- Skieurs PNJ : figurants 100 % LOCAUX (aucun serveur, aucune réplication, aucune collision), calculés depuis l'heure serveur (Shared/NpcSkierKit).
+-- Pistes vertes, bleues et rouges ouvertes seulement ; seuls les figurants proches de la caméra existent, jamais plus de `maxActive`.
+WorldLife.NpcSkiers = {
+	enabled = true,
+	maxActive = 12, -- plafond PC ; réduit par l'échelle d'effets (qualité, Ski_ParticleScale, réduction d'effets) : 6 sur mobile (0,5), 2 en qualité basse
+	radius = { pc = 420, mobile = 260 }, -- distance caméra maximale d'un figurant (studs)
+	perTrack = { green = 2, blue = 2, red = 1 }, -- figurants planifiés par piste (au plus 26 définitions au total)
+	speed = { green = 13, blue = 17, red = 21 }, -- studs/s moyens (± 15 % par figurant)
+	restSeconds = 9, -- pause hors de vue entre deux descentes
+	fadeSeconds = 1.5, -- apparition / disparition en fondu aux extrémités
+	weave = { amplitude = 0.45, wavelengthMin = 60, wavelengthMax = 110 }, -- virages : part de la demi-largeur de piste, longueur d'onde (studs)
+	trailMinScale = 0.45, -- traces de ski seulement au-dessus de cette échelle d'effets
+	palette = {
+		{ 214, 66, 58 },
+		{ 52, 112, 196 },
+		{ 240, 170, 40 },
+		{ 70, 160, 96 },
+		{ 150, 90, 170 },
+		{ 235, 235, 240 },
+	},
+}
+
+-- Passagers figurants des remontées (LiftVisuals) : part de porteurs occupés par type de remontée (déterministe), cosmétique local.
+WorldLife.Riders = {
+	enabled = true,
+	occupancy = { gondola = 0.6, chair = 0.7 },
+	palette = { { 214, 66, 58 }, { 52, 112, 196 }, { 240, 170, 40 }, { 70, 160, 96 }, { 150, 90, 170 } },
+}
+
 -- Repères du monde hors village (construits par ServerScriptService/Tracks/LandmarkBuilder, repli procédural + ModelName).
 WorldLife.Landmarks = {
 	-- Refuge d'altitude du sommet des Mélèzes : restaurant/refuge, fenêtres et lampe de nuit. Position et lacet en studs / degrés.
