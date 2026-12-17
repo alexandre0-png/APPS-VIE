@@ -9,6 +9,17 @@
 
 local Hub = {}
 
+local Dex, Islands, SpawnProgression
+if script and script.Parent then
+	Dex = require(script.Parent:WaitForChild("Dex"))
+	Islands = require(script.Parent:WaitForChild("Islands"))
+	SpawnProgression = require(script.Parent:WaitForChild("SpawnProgression"))
+else
+	Dex = require("./Dex")
+	Islands = require("./Islands")
+	SpawnProgression = require("./SpawnProgression")
+end
+
 -- Couts en pieces (retour v95, R11 « on debloque trop facilement ») : x10 / x8,3 / x8,4 / x10 (400 / 1 200 / 1 900 / 2 400
 -- avant). Dimensionnes sur le gain moyen d'une course (tools/economy_sim.py) : Jungle 4 000 = ~10 courses Savane
 -- intermediaire (398) ou ~27 de debutant (146) ; Glacier 10 000 = ~16 courses Montagne (630) ; Polar 16 000 = ~21 courses
@@ -96,34 +107,150 @@ function Hub.penOffset(i: number): (number, number)
 	return Hub.PenColumns[idx % #Hub.PenColumns + 1], Hub.PenRows[math.floor(idx / #Hub.PenColumns) + 1]
 end
 
--- Enclos du bateau (Progress.hubLayout ; logique PURE). Une espece par enclos, dans l'ordre des zones ouvertes :
---   * espece capturee (habitat present) : enclos de l'animal ;
---   * espece pas encore capturee : enclos « ??? » SEULEMENT si elle est debloquable maintenant (discoverable(espece) :
---     elle peut apparaitre en course au niveau d'exploration actuel de son ile ; retour v95 R6 « trop d'enclos ??? ») ;
---     les autres restent cachees (elles apparaitront avec la progression).
--- habitats = { [espece] = { level } } ; discoverable = fonction(espece) -> bool (nil = tout debloquable, ancien affichage).
-function Hub.penEntries(hubZones: any, habitats: any, discoverable: any): { any }
-	local entries = {}
+-- Enclos du bateau (Progress.hubLayout ; logique PURE). Une espece par enclos. Regle (enclos manquants, retour v116
+-- « le jeu bloque a 3 enclos : j'en ai 4 et l'autruche n'apparait pas » ; Jeu-2-Rodeo-IMPL-ENCLOS-MANQUANTS.md) :
+--   * CHAQUE espece capturee (habitat present, espece connue du Dex) a son enclos, SANS exception : quelle que soit sa
+--     zone (ouverte ou non), qu'elle figure ou non dans l'echantillon Hub.Zones[].Species, et quel que soit le niveau
+--     d'ile (avant : seules les 4 especes de l'echantillon d'une zone ouverte avaient un enclos — l'Autruche, absente de
+--     l'echantillon Savane, n'en avait jamais — et la liste etait coupee a Levels.penSlots, 3 au niveau 1) ;
+--   * enclos « ??? » (espece pas encore capturee) EN PLUS, seulement s'il reste des places : au plus
+--     max(0, slots - especes capturees) (slots = Levels.penSlots en Savane, 24 ensuite), pour les especes d'une zone
+--     ouverte qui sont debloquables maintenant (discoverable(espece) ; retour v95 R6), dans l'ordre d'apparition ;
+--   * ordre d'affichage stable : ile (ordre des zones), puis ordre d'apparition en course (SpawnProgression : niveau,
+--     distance), puis le Dex ; un « ??? » capture garde donc sa place. Les parcelles libres ne sont que le reliquat de la
+--     derniere rangee (BoatFactory).
+-- habitats = { [espece] = { level } } ; discoverable = fonction(espece) -> bool (nil = toutes les especes des zones
+-- ouvertes) ; slots = nombre d'enclos vises (nil = sans limite pour les « ??? »).
+local rankOf = nil
+local function ranks()
+	if rankOf then
+		return rankOf
+	end
+	rankOf = {}
+	local dexIndex = {}
+	for i, sp in ipairs(Dex.Species) do
+		dexIndex[sp.Id] = i
+	end
+	for zi, zone in ipairs(Hub.Zones) do
+		for i, species in ipairs(Hub.islandSpecies(zone.Island)) do
+			rankOf[species] = rankOf[species] or zi * 1000 + i
+		end
+	end
+	for _, sp in ipairs(Dex.Species) do
+		rankOf[sp.Id] = rankOf[sp.Id] or 100000 + dexIndex[sp.Id] -- regions en sommeil, iles futures : a la fin
+	end
+	return rankOf
+end
+
+-- Especes d'une ile de course (Dex ; Olympe et Grande Muraille = Antique), hors regions en sommeil, dans l'ordre
+-- d'apparition en course (SpawnProgression : niveau d'exploration, distance, puis ordre du Dex).
+local islandCache = {}
+function Hub.islandSpecies(island: any): { string }
+	if type(island) ~= "string" then
+		return {}
+	end
+	if islandCache[island] then
+		return islandCache[island]
+	end
+	local list = {}
+	for i, sp in ipairs(Dex.Species) do
+		local e = SpawnProgression.entry(sp.Id)
+		if Islands.ofZone(sp.Island) == island and not e.Dormant then
+			table.insert(list, { Id = sp.Id, L = e.MinLevel or 1, D = e.MinDist or 0, I = i })
+		end
+	end
+	table.sort(list, function(a, b)
+		if a.L ~= b.L then
+			return a.L < b.L
+		end
+		if a.D ~= b.D then
+			return a.D < b.D
+		end
+		return a.I < b.I
+	end)
+	local out = {}
+	for _, it in ipairs(list) do
+		table.insert(out, it.Id)
+	end
+	islandCache[island] = out
+	return out
+end
+
+-- Zone du bateau d'une espece (= son ile de course : style et biome de l'enclos) ; nil si l'espece est inconnue.
+function Hub.zoneOfSpecies(species: any): string?
+	local sp = type(species) == "string" and Dex.speciesById(species) or nil
+	return sp and Islands.ofZone(sp.Island) or nil
+end
+
+function Hub.penEntries(hubZones: any, habitats: any, discoverable: any, slots: number?): { any }
+	local rank = ranks()
 	local owned = type(habitats) == "table" and habitats or {}
-	for _, zone in ipairs(Hub.Zones) do
+	local entries = {}
+	for species, h in pairs(owned) do
+		if type(species) == "string" and rank[species] ~= nil then
+			table.insert(entries, {
+				Zone = Hub.zoneOfSpecies(species),
+				Species = species,
+				Captured = true,
+				Level = type(h) == "table" and h.level or 0,
+				Rank = rank[species],
+			})
+		end
+	end
+	local room = math.huge
+	if type(slots) == "number" and slots == slots then
+		room = math.max(0, math.floor(slots) - #entries)
+	end
+	for zi, zone in ipairs(Hub.Zones) do
+		if room <= 0 then
+			break
+		end
 		if Hub.isUnlocked(hubZones, zone.Id) then
 			if #zone.Species == 0 then
-				table.insert(entries, { Zone = zone.Id, Empty = true })
+				table.insert(entries, { Zone = zone.Id, Empty = true, Rank = zi * 1000 + 999 })
+				room -= 1
 			end
-			for _, species in ipairs(zone.Species) do
-				local h = owned[species]
-				if h ~= nil or discoverable == nil or discoverable(species) then
-					table.insert(entries, {
-						Zone = zone.Id,
-						Species = species,
-						Captured = h ~= nil,
-						Level = h and h.level or 0,
-					})
+			for _, species in ipairs(Hub.islandSpecies(zone.Island)) do
+				if room <= 0 then
+					break
+				end
+				if owned[species] == nil and (discoverable == nil or discoverable(species)) then
+					table.insert(
+						entries,
+						{ Zone = zone.Id, Species = species, Captured = false, Level = 0, Rank = rank[species] }
+					)
+					room -= 1
 				end
 			end
 		end
 	end
+	table.sort(entries, function(a, b)
+		if a.Rank ~= b.Rank then
+			return a.Rank < b.Rank
+		end
+		return tostring(a.Species) < tostring(b.Species)
+	end)
 	return entries
+end
+
+-- Au-dela de 24 enclos (54 especes capturables) : PONTS successifs (pages) sur la meme coque de 24 parcelles, jamais plus
+-- de pieces que partBudget(24). Une page montre 23 enclos puis une parcelle « PONT p/n » (Nav) a toucher pour passer au
+-- pont suivant (PenSelect -> HubEnter(page) -> bateau reconstruit). Jusqu'a 24 enclos : une seule page, aucune parcelle
+-- de navigation. Retour : enclos de la page, page (1..pages), pages.
+Hub.PagePens = Hub.MaxPens - 1
+function Hub.deckPage(entries: any, page: any): ({ any }, number, number)
+	local list = type(entries) == "table" and entries or {}
+	if #list <= Hub.MaxPens then
+		return list, 1, 1
+	end
+	local pages = math.ceil(#list / Hub.PagePens)
+	local p = (type(page) == "number" and page == page) and math.clamp(math.floor(page), 1, pages) or 1
+	local out = {}
+	for i = (p - 1) * Hub.PagePens + 1, math.min(p * Hub.PagePens, #list) do
+		table.insert(out, list[i])
+	end
+	table.insert(out, { Empty = true, Nav = { Page = p, Pages = pages, Next = p % pages + 1 } })
+	return out, p, pages
 end
 
 -- Rangees d'annexe : toujours 0 depuis la refonte C1 (le pont procedural s'allonge ; fonction gardee pour compatibilite).

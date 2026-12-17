@@ -14,6 +14,8 @@
 --  * UNE seule surbrillance (Highlight « WRPenHighlight »), jamais permanente : survol / selection manette, ou l'enclos
 --    ouvert tant que son panneau l'est ; retiree a la fermeture, en course, hors du bateau ;
 --  * reseau : AUCUN echange ; attributs Pen deja repliques, ecran ZooUI (vue deja recue), Ameliorer = chemin existant.
+--  * parcelle « PONT p/n » (plus de 24 enclos, Hub.deckPage ; IMPL-ENCLOS-MANQUANTS) : deps.page(info) (le client
+--    renvoie HubEnter(page) : le serveur reconstruit le bateau sur le pont suivant), aucun panneau ouvert.
 -- Dependances injectees (tests/enclosclic.luau : faux objets). NON VERIFIE dans Studio : rayon reel, rendu du Highlight.
 local PenSelect = {}
 PenSelect.__index = PenSelect
@@ -86,6 +88,9 @@ local function attrs(pen)
 		Species = pen:GetAttribute("Species"),
 		Level = pen:GetAttribute("Level"),
 		Slot = pen:GetAttribute("Slot"),
+		Page = pen:GetAttribute("Page"),
+		Pages = pen:GetAttribute("Pages"),
+		PageNext = pen:GetAttribute("PageNext"),
 	}
 end
 
@@ -247,6 +252,16 @@ function PenSelect:Open(pen)
 		return nil
 	end
 	local info = Rules.info(attrs(pen))
+	if info.Kind == "page" then
+		-- parcelle « PONT p/n » : le serveur montre le pont suivant (deps.page -> HubEnter(page)) ; aucun panneau
+		self.pad = nil
+		self.hover = nil
+		self.down = nil
+		if self.deps.page then
+			self.deps.page(info)
+		end
+		return info
+	end
 	if info.Kind == "animal" then
 		local owned = self.deps.getVariants and self.deps.getVariants() or {}
 		info.Fresh = VariantSeen.consume(VariantSeen.shared, owned, info.Species)

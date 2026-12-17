@@ -265,6 +265,10 @@ local function penText(kind, entry, meta)
 		return Strings.upper(name) .. " · " .. meta.Label, Color3.fromRGB(70, 64, 58)
 	elseif kind == "locked" then
 		return "???", Color3.fromRGB(130, 130, 130)
+	elseif kind == "page" then
+		-- parcelle de navigation entre ponts (> 24 enclos, Hub.deckPage) : la toucher montre le pont suivant
+		local nav = entry.Nav
+		return string.format("PONT %d/%d · TOUCHE : SUITE", nav.Page, nav.Pages), Color3.fromRGB(40, 110, 170)
 	end
 	return "LIBRE", Color3.fromRGB(150, 140, 120)
 end
@@ -291,6 +295,10 @@ function BoatFactory.buildPen(parent, plotCenter: Vector3, entry, slot: number)
 		specs, meta = ZooDeck.penArtPlan(entry, side)
 	else
 		specs, meta = ZooDeck.penPlan(entry, true, side) -- foin / fanion remplaces par les stades visuels (P3)
+	end
+	local nav = type(entry) == "table" and type(entry.Nav) == "table" and entry.Nav or nil
+	if nav then
+		meta.Kind = "page" -- parcelle libre d'aspect, panneau « PONT p/n » (enclos manquants : plus de 24 enclos)
 	end
 	local pen = Instance.new("Model")
 	pen.Name = "Pen"
@@ -321,6 +329,11 @@ function BoatFactory.buildPen(parent, plotCenter: Vector3, entry, slot: number)
 	end
 	if entry and entry.Species then
 		pen:SetAttribute("Species", entry.Species)
+	end
+	if nav then
+		pen:SetAttribute("Page", nav.Page)
+		pen:SetAttribute("Pages", nav.Pages)
+		pen:SetAttribute("PageNext", nav.Next)
 	end
 	local text, color = penText(meta.Kind, entry, meta)
 	if parts.Sign then
@@ -954,7 +967,7 @@ function BoatFactory.syncPenLevels(model, layout): boolean
 		local slot = pen.Name == "Pen" and pen:GetAttribute("Slot") or nil
 		if type(slot) == "number" then
 			local e = layout.Entries[slot]
-			local kind = ZooDeck.kindOf(e)
+			local kind = (type(e) == "table" and type(e.Nav) == "table") and "page" or ZooDeck.kindOf(e)
 			if kind ~= pen:GetAttribute("Kind") or (kind == "animal" and e.Species ~= pen:GetAttribute("Species")) then
 				return false
 			end
@@ -1299,6 +1312,19 @@ function BoatFactory.build(origin: Vector3, tier: number, entries, zoo)
 		end
 	end
 	model:SetAttribute("FreePens", free)
+	-- enclos manquants (HubDiag) : enclos d'especes capturees de ce pont, pont affiche / nombre de ponts
+	local captured, nav = 0, nil
+	for i = 1, penCount do
+		local e = list[i]
+		if ZooDeck.kindOf(e) == "animal" then
+			captured += 1
+		elseif type(e) == "table" and type(e.Nav) == "table" then
+			nav = e.Nav
+		end
+	end
+	model:SetAttribute("CapturedPens", captured)
+	model:SetAttribute("DeckPage", nav and nav.Page or 1)
+	model:SetAttribute("DeckPages", nav and nav.Pages or 1)
 	-- retours 2 zoo : toutes les variantes possedees de chaque espece dans son enclos (bornes : ZooHerd)
 	local cam = ZooHerd.cameraPoint(ZooDeck.frame(penCount))
 	local okHerd, animals, animalParts, rigs =

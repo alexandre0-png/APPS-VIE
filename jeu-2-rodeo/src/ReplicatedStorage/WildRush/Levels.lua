@@ -76,7 +76,8 @@ Levels.UnlockOrder = {
 	Antique = { "Deer", "Horse", "Crane", "Panda", "Hydra" },
 }
 
--- Enclos disponibles : 3 au niveau 1, puis +2 par niveau (11 au niveau 5, Savane). PenMax = plafond d'affichage du bateau
+-- Places d'enclos : 3 au niveau 1, puis +2 par niveau (11 au niveau 5, Savane). Depuis les enclos manquants (v116) ce
+-- nombre ne borne QUE les enclos « ??? » : chaque espece capturee a toujours son enclos (Hub.penEntries). PenMax = plafond d'affichage du bateau
 -- (Hub.MaxPens) : apres la Savane tous les enclos des zones achetees sont ouverts.
 Levels.PenBase = 3
 Levels.PenPerLevel = 2

@@ -1142,28 +1142,34 @@ function Progress.unlockZone(player, id)
 	return true
 end
 
--- Disposition du bateau : rang et enclos (une espece par enclos, capturee ou non).
-function Progress.hubLayout(player)
+-- Disposition du bateau : rang et enclos (une espece par enclos, capturee ou non). Enclos manquants (v116,
+-- IMPL-ENCLOS-MANQUANTS) : TOUTES les especes capturees ont leur enclos (Hub.penEntries) ; `slots` (3 / 5 / 7 / 9 / 11
+-- en Savane, 24 ensuite) ne borne plus que les enclos « ??? » en plus. Au-dela de 24 enclos : ponts successifs
+-- (Hub.deckPage ; `page` = pont demande par le joueur, 1 par defaut). Retour : Tier, Level, Entries, Page, Pages, Total.
+function Progress.hubLayout(player, page)
 	local st, data = states[player], DataService.data(player)
 	if not st or not data then
 		return nil
 	end
-	local entries = {}
 	local level = Progress.currentLevel(data)
 	-- Apres la Savane, tous les enclos des zones achetees sont ouverts : changer d'ile ne referme jamais des enclos.
 	local slots = Progress.activeIsland(data) == ProgressionTables.Order[1] and Levels.penSlots(level.Id)
 		or Levels.allPenSlots()
 	-- v95 (R6) : enclos « ??? » seulement pour les especes debloquables au niveau d'exploration actuel de leur ile
 	local levels = Progress.weekLevels(data) -- U4 : iles ouvertes seulement (jamais d'enclos « ??? » inatteignable)
-	entries = Hub.penEntries(data.HubZones, zooOf(player, st).habitats, function(species)
+	local entries = Hub.penEntries(data.HubZones, zooOf(player, st).habitats, function(species)
 		local island = IslandProgress.islandOfSpecies(species)
 		return island ~= nil and levels[island] ~= nil and SpawnProgression.discoverable(species, levels[island])
-	end)
-	local shown = {}
-	for i = 1, math.min(#entries, slots) do
-		shown[i] = entries[i]
-	end
-	return { Tier = Hub.tier(data.HubZones), Level = level.Id, Entries = shown }
+	end, slots)
+	local shown, p, pages = Hub.deckPage(entries, page)
+	return {
+		Tier = Hub.tier(data.HubZones),
+		Level = level.Id,
+		Entries = shown,
+		Page = p,
+		Pages = pages,
+		Total = #entries,
+	}
 end
 
 return Progress

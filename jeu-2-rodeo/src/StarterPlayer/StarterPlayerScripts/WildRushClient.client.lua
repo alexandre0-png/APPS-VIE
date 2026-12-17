@@ -965,6 +965,9 @@ hubState.pens = (function()
 				zooUI:OpenPen(info)
 				hubState.sync()
 			end,
+			page = function(info)
+				HubEnterRemote:FireServer(info.Next) -- pont suivant (> 24 enclos, IMPL-ENCLOS-MANQUANTS)
+			end,
 			getVariants = function()
 				return lastProgress and lastProgress.Variants or {}
 			end,

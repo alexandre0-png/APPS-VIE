@@ -979,7 +979,8 @@ local function refreshHub(player, run)
 		passes += 1
 		hub.Building = true
 		hub.Dirty = false
-		local layout = Progress.hubLayout(player)
+		local layout = Progress.hubLayout(player, hub.Page)
+		hub.Page = layout and layout.Page or 1 -- pont affiche (> 24 enclos : Hub.deckPage), ramene dans 1..Pages
 		-- enclos : TOUTES les variantes possedees de chaque espece (retours 2 zoo ; avant : la plus rare seulement, v95 R9),
 		-- lues dans le profil serveur (aucun champ ni remote en plus) ; VariantId = premier animal (base ou la moins rare).
 		local owned = (DataService.data(player) or {}).Variants
@@ -1042,7 +1043,7 @@ function markHubDirty(player, decorOnly)
 		return
 	end
 	if decorOnly == "levels" and hub.Model and not hub.Building and not hub.Dirty then
-		local ok, done = pcall(BoatFactory.syncPenLevels, hub.Model, Progress.hubLayout(player))
+		local ok, done = pcall(BoatFactory.syncPenLevels, hub.Model, Progress.hubLayout(player, hub.Page))
 		if ok and done then
 			return
 		end
@@ -1138,7 +1139,7 @@ local function safeEnterHub(player)
 	end
 end
 
-HubEnterRemote.OnServerEvent:Connect(function(player)
+HubEnterRemote.OnServerEvent:Connect(function(player, page)
 	if GameConfig.Pause.Zoo then
 		return
 	end
@@ -1148,6 +1149,15 @@ HubEnterRemote.OnServerEvent:Connect(function(player)
 	local current = runs[player]
 	if current and (current.Active or current.Starting or (current.HubEntering or 0) > 0) then
 		return -- audit D7 : ni visite comptee pendant une course, ni bateau reconstruit en double pendant sa construction
+	end
+	-- enclos manquants : pont demande (parcelle « PONT p/n » touchee, > 24 enclos) ; seul un entier borne est lu, le
+	-- serveur le ramene dans 1..Pages (Hub.deckPage) et reconstruit le bateau
+	if current and current.InHub and type(page) == "number" and page == page and hubs[player] then
+		local wanted = math.clamp(math.floor(page), 1, 99)
+		if wanted ~= hubs[player].Page then
+			hubs[player].Page = wanted
+			hubs[player].Dirty = true
+		end
 	end
 	if current and current.InHub then
 		-- deja au hub : pas de visite supplementaire ; mais un bateau en retard (plan change depuis) est reconstruit (B1)

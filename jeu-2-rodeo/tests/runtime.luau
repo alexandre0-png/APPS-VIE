@@ -3706,19 +3706,33 @@ do
 			local function rectOf(o)
 				local p, z, a = o.Position, o.Size, o.AnchorPoint
 				local ax, ay = a and a.X or 0, a and a.Y or 0
-				return { x = p.X.Offset - ax * z.X.Offset, y = p.Y.Offset - ay * z.Y.Offset, w = z.X.Offset, h = z.Y.Offset }
+				return {
+					x = p.X.Offset - ax * z.X.Offset,
+					y = p.Y.Offset - ay * z.Y.Offset,
+					w = z.X.Offset,
+					h = z.Y.Offset,
+				}
 			end
 			local sc = rectOf(mapScreen)
 			local list = mapScreen:FindFirstChild("IslandList")
 			local lr = rectOf(list)
 			local canvas = list.CanvasSize
-			local ok = mapScreen.Visible == true and sc.y >= 36 and sc.x >= 0 and sc.x + sc.w <= sz[1] and sc.y + sc.h <= sz[2]
+			local ok = mapScreen.Visible == true
+				and sc.y >= 36
+				and sc.x >= 0
+				and sc.x + sc.w <= sz[1]
+				and sc.y + sc.h <= sz[2]
 			ok = ok and lr.x >= 0 and lr.y >= 0 and lr.x + lr.w <= sc.w and lr.y + lr.h <= sc.h
 			local rects = {}
 			for _, id in ipairs({ "Savanna", "Jungle", "Glacier", "Polar", "Antique" }) do
 				local b = list:FindFirstChild("Island_" .. id)
 				local r = b and rectOf(b)
-				ok = ok and r ~= nil and r.x >= 0 and r.y >= 0 and r.x + r.w <= canvas.X.Offset and r.y + r.h <= canvas.Y.Offset
+				ok = ok
+					and r ~= nil
+					and r.x >= 0
+					and r.y >= 0
+					and r.x + r.w <= canvas.X.Offset
+					and r.y + r.h <= canvas.Y.Offset
 				table.insert(rects, r or { x = 0, y = 0, w = 0, h = 0 })
 			end
 			for i = 1, #rects do
@@ -3731,7 +3745,14 @@ do
 			end
 			local extra = math.max(canvas.X.Offset - lr.w, canvas.Y.Offset - lr.h, 0)
 			ok = ok and extra <= math.max(lr.w, lr.h) / 3
-			check(string.format("client : carte visuelle %dx%d : panneau, toile et 5 iles sans chevauchement", sz[1], sz[2]), ok)
+			check(
+				string.format(
+					"client : carte visuelle %dx%d : panneau, toile et 5 iles sans chevauchement",
+					sz[1],
+					sz[2]
+				),
+				ok
+			)
 			mapScreen:FindFirstChild("Back").Activated:Fire()
 			advance(0.01)
 		end
@@ -4688,7 +4709,11 @@ do
 	local size2 = flagCount(boat2)
 	check("bateau : un fanion de plus apres ouverture d'une zone", size1 > 0 and size2 == size1 + 1)
 	check(
-		"bateau : niveau 1 = 3 enclos seulement (pas encore 8), parcelles libres pour completer la rangee",
+		-- enclos manquants (v116, IMPL-ENCLOS-MANQUANTS) : avant « niveau 1 = 3 enclos seulement » (liste coupee a
+		-- Levels.penSlots(1) = 3). Ce profil a deja joue : ses 4 habitats d'office (Hub.LegacyStarterSpecies : Buffle,
+		-- Zebre, Elephant, Girafe) sont 4 especes capturees -> 4 enclos (jamais coupes), 0 « ??? » (3 places < 4),
+		-- 2 rangees = 6 parcelles dont 2 libres.
+		"bateau : niveau 1 = chaque espece capturee a son enclos (4, pas 3), parcelles libres pour completer la rangee",
 		(function()
 			local n, free = 0, 0
 			for _, c in ipairs(boat2:GetChildren()) do
@@ -4700,7 +4725,7 @@ do
 					end
 				end
 			end
-			return n == 3 and free == 3 and boat2:GetAttribute("PenCount") == 3
+			return n == 4 and free == 2 and boat2:GetAttribute("PenCount") == 4
 		end)()
 	)
 	-- retour en course depuis le bateau : canon
@@ -6697,7 +6722,11 @@ do
 		{ 9110, { Step = 1, Flags = {}, Replays = 0, Species = "" }, "ancien tutoriel a l'etape 1" },
 		{ 9111, { Step = 2, Flags = {}, Replays = 0, Species = "" }, "ancien tutoriel a l’etape 2 (zoo)" },
 		{ 9112, { Step = 7, Flags = {}, Replays = 0, Species = "Hyena" }, "ancien tutoriel a l’etape 7 (lasso)" },
-		{ 9113, { Step = 11, Flags = {}, Replays = 1, Species = "Ostrich" }, "ancien tutoriel a l’etape 11 (enclos)" },
+		{
+			9113,
+			{ Step = 11, Flags = {}, Replays = 1, Species = "Ostrich" },
+			"ancien tutoriel a l’etape 11 (enclos)",
+		},
 		{
 			9114,
 			{ Step = 13, Flags = { "CoinGrant" }, Replays = 0, Species = "Hyena" },
@@ -6717,7 +6746,10 @@ do
 		fire(RunRemote, old)
 		advance(0.3)
 		local oldStart = events(old, "RunStarted")
-		check("migration : " .. c[3] .. " : JOUER = course normale", #oldStart == 1 and oldStart[1][3].Tutorial ~= true)
+		check(
+			"migration : " .. c[3] .. " : JOUER = course normale",
+			#oldStart == 1 and oldStart[1][3].Tutorial ~= true
+		)
 		leave(old)
 		advance(0.5)
 		check(

@@ -78,11 +78,15 @@ end
 --   { Kind = "animal", Species, Slot }                     -> ecran « Habitat des X » de ZooUI
 --   { Kind = "locked", Title = "???", Lines = { condition } } (aucun nom, aucune variante)
 --   { Kind = "free", Title = "Parcelle libre", Lines = { ... } }
+--   { Kind = "page", Next, Page, Pages }                     -> pont suivant (deps.page ; enclos manquants)
 function PenPickRules.info(attrs)
 	local a = type(attrs) == "table" and attrs or {}
 	local slot = type(a.Slot) == "number" and a.Slot or nil
 	if a.Kind == "animal" and type(a.Species) == "string" and a.Species ~= "" then
 		return { Kind = "animal", Species = a.Species, Slot = slot }
+	elseif a.Kind == "page" and type(a.PageNext) == "number" then
+		-- parcelle « PONT p/n » (plus de 24 enclos, Hub.deckPage) : montre le pont suivant (aucun ecran ZooUI)
+		return { Kind = "page", Slot = slot, Next = a.PageNext, Page = a.Page, Pages = a.Pages }
 	elseif a.Kind == "locked" then
 		return {
 			Kind = "locked",

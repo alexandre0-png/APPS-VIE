@@ -252,7 +252,9 @@ do
 			and not e[2].Captured
 	)
 	local all = Hub.penEntries({ "Savanna" }, { Buffalo = { level = 1 } }, nil)
-	check("enclos : sans filtre, les 4 especes de la zone (ancien affichage)", #all == 4)
+	-- enclos manquants (v116) : les « ??? » viennent de TOUTES les especes de l'ile (Dex, 11 en Savane), plus de
+	-- l'echantillon de 4 de Hub.Zones (l'Autruche n'y etait pas et n'avait jamais d'enclos) : 11 au lieu de 4.
+	check("enclos : sans filtre ni limite, les 11 especes de la Savane", #all == 11)
 	local cap = Hub.penEntries({ "Savanna" }, { Giraffe = { level = 1 } }, function()
 		return false
 	end)
