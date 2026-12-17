@@ -163,6 +163,8 @@ local function sample(player: Player, r: any, now: number)
 		groundY = if hit then hit.Position.Y else nil,
 		yaw = yaw,
 		flip = flip,
+		-- pente du sol sous le joueur (raycast serveur) le long de la trajectoire : retirée du salto au sol, lèvre
+		groundPitch = if hit then Validator.groundPitch(hit.Normal.X, hit.Normal.Y, hit.Normal.Z, yaw) else nil,
 		crashed = character:GetAttribute("GlisseState") == 2,
 	})
 	for _, e in events do

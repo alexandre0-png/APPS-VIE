@@ -467,11 +467,16 @@ GlisseConfig.freestyle = {
 	sampleRate = 30, -- Hz d'échantillonnage serveur pendant une session
 	airHeight = 1.2, -- studs au-dessus du sol (raycast serveur) pour considérer le joueur en l'air
 	minAirSamples = 5, -- échantillons en l'air minimum pour valider une phase (ajustement parabolique)
-	gravityTolerance = 0.35, -- accélération verticale ajustée = -gravité ± 35 %
+	gravityTolerance = 0.2, -- accélération verticale ajustée = -gravité ± 20 % (vol long à gravité réduite refusé)
 	fitMaxResidual = 1.5, -- studs : écart max d'un échantillon à la parabole ajustée
 	spinRateTolerance = 0.25, -- vitesse de rotation max = (airSpinRate + airYawRate) × 1,25
 	maxAirTime = 4, -- s : au-delà, phase rejetée
 	idleEndSeconds = 3, -- hors de la zone pendant ce temps -> fin de session
+	flipReachMargin = 1.1, -- salto max = atteignable (mise en rotation, vitesse max, assistance) × 1,1 + slack
+	flipReachSlack = 0.5, -- rad
+	jumpTolerance = 1.25, -- vitesse verticale au décollage <= jumpMax × 1,25 + vitesse horizontale × sin(lèvre + lipSlack) + vySlack
+	lipSlack = math.rad(12), -- marge sur la pente de lèvre mesurée (échantillon d'avant le décollage)
+	vySlack = 8, -- studs/s
 	flipLandTolerance = 1.6, -- salto : angle résiduel toléré à la réception = maxLandFlip × 1,6 (pentes, échantillonnage)
 	settleSeconds = 0.5, -- après une téléportation serveur : pas de phase en l'air avant ce délai ET un appui au sol
 	maxRunSeconds = 180,

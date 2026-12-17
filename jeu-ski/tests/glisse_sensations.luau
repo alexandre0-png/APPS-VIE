@@ -161,14 +161,37 @@ do
 				table.insert(out, e)
 			end
 		end
-		push({ t = 0, x = 0, y = 0, z = 0, groundY = 0, yaw = 0, flip = 0 })
-		push({ t = 0.02, x = 0, y = 0, z = -0.6, groundY = 0, yaw = 0, flip = 0 })
+		-- lèvre de tremplin à 35° : le corps posé dessus « lit » 35° de salto, retirés par le serveur (groundPitch)
+		local lip = math.rad(35)
+		push({ t = 0, x = 0, y = 0, z = 0, groundY = 0, yaw = 0, flip = lip, groundPitch = lip })
+		push({ t = 0.02, x = 0, y = 0, z = -0.6, groundY = 0, yaw = 0, flip = lip, groundPitch = lip })
 		local n = math.floor(T * 30)
 		for i = 1, n do
 			local t = i / 30
-			push({ t = 0.02 + t, x = 0, y = vy * t - G * t * t / 2, z = -30 * t, groundY = 0, yaw = 0, flip = Physics.wrapAngle(total * t / T) })
+			push({ t = 0.02 + t, x = 0, y = vy * t - G * t * t / 2, z = -60 * t, groundY = 0, yaw = 0, flip = Physics.wrapAngle(total * t / T) })
 		end
-		push({ t = 0.02 + T + 0.03, x = 0, y = 0, z = -30 * (T + 0.03), groundY = 0, yaw = 0, flip = Physics.wrapAngle(landFlip or total) })
+		-- réception sur une pente de 25° (descente) : le corps posé lit -25°, retirés aussi
+		local land = -math.rad(25)
+		push({ t = 0.02 + T + 0.03, x = 0, y = 0, z = -60 * (T + 0.03), groundY = 0, yaw = 0, flip = Physics.wrapAngle((landFlip or total) + land), groundPitch = land })
+		return out
+	end
+	-- faux saut : même vol, mais décollage d'un sol PLAT (aucune lèvre) -> vitesse verticale impossible
+	local function runFlat(T: number)
+		local r = Validator.newRun(Config, Tricks, "ski", 0, "flat")
+		local vy = G * T / 2
+		local out = {}
+		local function push(s)
+			for _, e in Validator.runPush(r, s) do
+				table.insert(out, e)
+			end
+		end
+		push({ t = 0, x = 0, y = 0, z = 0, groundY = 0, yaw = 0, flip = 0, groundPitch = 0 })
+		push({ t = 0.02, x = 0, y = 0, z = -0.6, groundY = 0, yaw = 0, flip = 0, groundPitch = 0 })
+		for i = 1, math.floor(T * 30) do
+			local t = i / 30
+			push({ t = 0.02 + t, x = 0, y = vy * t - G * t * t / 2, z = -20 * t, groundY = 0, yaw = 0, flip = Physics.wrapAngle(2 * PI * t / T) })
+		end
+		push({ t = 0.02 + T + 0.03, x = 0, y = 0, z = -20 * (T + 0.03), groundY = 0, yaw = 0, flip = 0, groundPitch = 0 })
 		return out
 	end
 	local function kinds(out)
@@ -192,6 +215,12 @@ do
 	check("serveur : réception à l'envers -> chute constatée", upside.crash ~= nil and upside.trick == nil)
 	local none = kinds(run(0, 1.2))
 	check("serveur : sans salto, rien de changé (big air)", none.rejected == nil and none.crash == nil)
+	local flat = kinds(runFlat(1.2))
+	check("serveur : faux saut depuis le plat (72 studs/s vers le haut) -> rejet", flat.rejected ~= nil and flat.reason == "ballistic" and flat.trick == nil, flat.reason)
+	check("serveur : salto atteignable borné par la physique", Validator.maxFlipFor(Config, "ski", 0.45) < 2 * PI and Validator.maxFlipFor(Config, "ski", 1.0) > 2 * PI)
+	local svc = (require("@lune/fs").readFile("src/ServerScriptService/Glisse/FreestyleService.server.luau"))
+	check("service : pente du sol toujours mesurée par le serveur (contrôle du décollage actif)", svc:find("groundPitch = if hit then Validator%.groundPitch") ~= nil)
+	check("pente du sol : lèvre montante positive", Validator.groundPitch(0, math.cos(0.5), math.sin(0.5), 0) > 0.49)
 end
 
 -- 5. Chiffres de score flottants -------------------------------------------------------------------------------------

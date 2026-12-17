@@ -67,7 +67,25 @@ function Validator.fitParabola(ts: { number }, ys: { number }): (number?, number
 		local t = ts[i] - tm
 		maxRes = math.max(maxRes, math.abs(ys[i] - (A + B * t + C * t * t)))
 	end
-	return 2 * C, maxRes
+	-- 3e valeur : vitesse verticale de la parabole ajustée à l'instant `atT` (s'il est fourni)
+	return 2 * C, maxRes, B, tm
+end
+
+-- Vitesse verticale (studs/s) de la parabole ajustée à l'instant t.
+function Validator.fitVelocityAt(ts: { number }, ys: { number }, t: number): number?
+	local _, _, B, tm = Validator.fitParabola(ts, ys)
+	local accel = (Validator.fitParabola(ts, ys))
+	if B == nil or accel == nil then
+		return nil
+	end
+	return B + accel * (t - tm)
+end
+
+-- Pente du sol le long de la trajectoire (rad, + = montée), à partir de la normale (raycast serveur) et du lacet :
+-- même convention que le salto lu par orientation (un corps posé sur ce sol « lit » cet angle).
+function Validator.groundPitch(nx: number, ny: number, nz: number, yaw: number): number
+	local fx, fz = -math.sin(yaw), -math.cos(yaw)
+	return math.atan2(-(nx * fx + nz * fz), ny)
 end
 
 -- Écart max à la droite des moindres carrés v(t) = a + b t (déplacement horizontal en l'air).
@@ -135,7 +153,15 @@ end
 
 -- Angle de salto d'un échantillon (rad) : absent = 0 (anciens appelants, tests).
 local function flipOf(s: any): number
-	return if finite(s.flip) then s.flip else 0
+	return if finite(s._flip) then s._flip elseif finite(s.flip) then s.flip else 0
+end
+
+-- Salto atteignable en T secondes de vol : mise en rotation (airFlipAccel), vitesse max, assistance, marge.
+function Validator.maxFlipFor(cfg: any, discipline: string, T: number): number
+	local d = cfg.disciplines[discipline] or cfg.disciplines.ski
+	local rate, accel = d.airFlipRate or 0, math.max(1, d.airFlipAccel or 1)
+	local reach = rate * math.max(0, T - rate / (2 * accel)) + cfg.assist.airFlipAlign * T
+	return reach * cfg.freestyle.flipReachMargin + cfg.freestyle.flipReachSlack
 end
 
 -- Suivi des phases en l'air --------------------------------------------------------------------------------------
@@ -188,6 +214,16 @@ function Validator.push(tr: any, s: any): { any }
 	end
 	local height = if finite(s.groundY) then s.y - s.groundY else math.huge
 	local airborne = height > fc.airHeight
+	-- au sol, le corps suit la pente : l'angle lu est retiré pour ne pas compter la pente comme un salto
+	s = table.clone(s)
+	-- (près du sol, le client peut être déjà droit, en l'air : on garde la lecture la plus proche de 0 entre « posé sur la
+	-- pente » et « droit » ; l'écart possible est borné par la pente, sans intérêt pour un tricheur)
+	local raw = if finite(s.flip) then s.flip else 0
+	if not airborne and finite(s.groundPitch) then
+		local onSlope = wrap(raw - s.groundPitch)
+		raw = if math.abs(onSlope) < math.abs(raw) then onSlope else raw
+	end
+	s._flip = raw
 	if tr.settling then
 		if not airborne and s.t >= tr.settleUntil then
 			tr.settling = false -- référence au sol acquise : le prochain décollage est un vrai saut
@@ -202,6 +238,8 @@ function Validator.push(tr: any, s: any): { any }
 		local yaw0 = if tr.last then tr.last.yaw else s.yaw
 		local flip0 = if tr.last then flipOf(tr.last) else flipOf(s)
 		tr.phase = {
+			-- pente de lèvre : sol du dernier échantillon avant le décollage (mesuré par le serveur)
+			lip = if tr.last and finite(tr.last.groundPitch) then tr.last.groundPitch else nil,
 			flip = flipOf(s),
 			airFlip = wrap(flipOf(s) - flip0),
 			t0 = t0,
@@ -253,8 +291,8 @@ function Validator.push(tr: any, s: any): { any }
 		if not reason and math.abs(p.airYaw) / math.max(airTime, 1e-3) > Validator.maxSpinRate(cfg, tr.discipline) then
 			reason = "spin_rate"
 		end
-		if not reason and math.abs(p.airFlip) / math.max(airTime, 1e-3) > Validator.maxFlipRate(cfg, tr.discipline) + 1e-6 and math.abs(p.airFlip) > 0.5 then
-			reason = "spin_rate"
+		if not reason and math.abs(p.airFlip) > Validator.maxFlipFor(cfg, tr.discipline, airTime) then
+			reason = "spin_rate" -- plus de salto que la physique ne permet en ce temps de vol
 		end
 		if not reason then
 			if #p.ts < fc.minAirSamples then
@@ -266,6 +304,21 @@ function Validator.push(tr: any, s: any): { any }
 			local G = cfg.world.gravity
 			if accel == nil or math.abs(accel + G) > fc.gravityTolerance * G or (residual or math.huge) > fc.fitMaxResidual then
 				reason = "ballistic"
+			end
+			-- décollage atteignable : vitesse verticale <= ollie max + apport de la pente de lèvre (sol mesuré par le serveur)
+			-- (contrôle appliqué quand la pente est mesurée : FreestyleService la fournit toujours, raycast serveur ;
+			-- les appelants sans mesure de sol, comme certains tests de synthèse, en sont exemptés)
+			if not reason and p.lip ~= nil then
+				local vy0 = Validator.fitVelocityAt(p.ts, p.ys, p.t0)
+				local n = #p.ts
+				local span = math.max(1e-3, p.ts[n] - p.ts[1])
+				local hs = math.sqrt(((p.xs[n] - p.xs[1]) / span) ^ 2 + ((p.zs[n] - p.zs[1]) / span) ^ 2)
+				local d = cfg.disciplines[tr.discipline] or cfg.disciplines.ski
+				local lip = math.max(0, p.lip or 0)
+				local maxVy = d.jumpMax * fc.jumpTolerance + hs * math.sin(math.min(lip + fc.lipSlack, math.rad(80))) + fc.vySlack
+				if vy0 == nil or vy0 > maxVy then
+					reason = "ballistic"
+				end
 			end
 			-- en l'air, le déplacement horizontal suit presque une droite (traînée et contrôle aérien faibles)
 			if not reason and (Validator.lineResidual(p.ts, p.xs) > fc.horizontalMaxResidual or Validator.lineResidual(p.ts, p.zs) > fc.horizontalMaxResidual) then

@@ -508,6 +508,9 @@ local function airStep(ctx: any, s: any, inp: Input, h: number)
 	end
 	s.flip += s.flipRate * h
 	s.airFlip += s.flipRate * h
+	if math.abs(s.flipRate) > 0.5 then
+		s.bank = 0 -- pas de roulis pendant un salto (lecture nette du salto par le serveur)
+	end
 	if hd then
 		local r = hd:Cross(ctx.up)
 		s.vel = s.vel + r * (inp.steer * disc.airControlAccel * h)

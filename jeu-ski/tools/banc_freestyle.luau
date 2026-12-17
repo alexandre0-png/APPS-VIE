@@ -68,9 +68,21 @@ local function ride(disc, target, kickH, speed, rate, jitter, flipTarget)
 		if t >= nextS then
 			nextS = t + 1 / rate + (rnd() - 0.5) * jitter
 			local bodyYaw = Policy.bodyYaw(Config, disc)
-			local cf = CFrameT.Angles(0, s.yaw + (if s.switch then PI else 0), 0) * CFrameT.new(0, 3, 0) * CFrameT.Angles(s.flip or 0, 0, 0) * CFrameT.Angles(0, bodyYaw, 0)
+			-- composition EXACTE du client : base = repère physique (normale du sol, inclinaison), puis salto et bodyYaw
+			local _, upV, rightV = Physics.frame(ctx, s)
+			local base = CFrameT.fromMatrix(s.pos, rightV, upV)
+			-- côté du corps comme SnowboardController.bodyYaw : inversé en switch (le serveur, lui, ne connaît pas le switch)
+			local clientBodyYaw = if s.switch then -bodyYaw else bodyYaw
+			local cf = base * CFrameT.new(0, 3, 0) * CFrameT.Angles(s.flip or 0, 0, 0) * CFrameT.Angles(0, clientBodyYaw, 0)
 			local yaw, flipM = Validator.orientation(cf, bodyYaw, CFrameT, V.new(0, 1, 0))
-			for _, e in Validator.runPush(run, { t = t, x = s.pos.X, y = s.pos.Y, z = s.pos.Z, groundY = hf(s.pos.X, s.pos.Z), yaw = yaw, flip = flipM, crashed = s.crashed }) do
+			-- normale du sol sous le joueur (raycast serveur simulé par différences finies du terrain)
+			local x, z = s.pos.X, s.pos.Z
+			local e = 0.5
+			local dhx = (hf(x + e, z) - hf(x - e, z)) / (2 * e)
+			local dhz = (hf(x, z + e) - hf(x, z - e)) / (2 * e)
+			local nrm = V.new(-dhx, 1, -dhz).Unit
+			local gp = Validator.groundPitch(nrm.X, nrm.Y, nrm.Z, yaw)
+			for _, e in Validator.runPush(run, { t = t, x = s.pos.X, y = s.pos.Y, z = s.pos.Z, groundY = hf(s.pos.X, s.pos.Z), yaw = yaw, flip = flipM, groundPitch = gp, crashed = s.crashed }) do
 				if e.type == "rejected" then
 					table.insert(rejected, e.reason)
 				end
