@@ -157,7 +157,6 @@ Locale.Strings["season.err.premium"] = T(
 Locale.Strings["season.err.claimed"] =
 	T("Récompense déjà récupérée.", "Reward already claimed.", "Recompensa ya reclamada.", "Belohnung bereits abgeholt.", "Recompensa já recebida.", "Ricompensa già riscattata.")
 Locale.Strings["season.claimed"] = T("Récompense récupérée.", "Reward claimed.", "Recompensa reclamada.", "Belohnung abgeholt.", "Recompensa recebida.", "Ricompensa riscattata.")
-Locale.Strings["shop.in_progress"] = T("En cours…", "In progress…", "En curso…", "Wird verarbeitet…", "Em curso…", "In corso…")
 Locale.Strings["shop.err.unavailable"] = T(
 	"Indisponible pour le moment, réessaie.",
 	"Unavailable right now, please try again.",
@@ -192,12 +191,12 @@ Locale.Strings["season.err.bad_key"] = T(
 )
 Locale.Strings["product.station_vip.name"] = T("Station VIP", "Resort VIP", "Estación VIP", "Station VIP", "Estação VIP", "Stazione VIP")
 Locale.Strings["product.station_vip.desc"] = T(
-	"Achat unique : 5 objets cosmétiques VIP, 6 emplacements de tenues, accès au salon VIP et couleurs personnalisées. Aucun avantage de performance.",
-	"One-time purchase: 5 VIP cosmetic items, 6 outfit slots, VIP lounge access and custom colors. No performance advantage.",
-	"Compra única: 5 objetos cosméticos VIP, 6 ranuras de atuendo, acceso al salón VIP y colores personalizados. Sin ventaja de rendimiento.",
-	"Einmalkauf: 5 kosmetische VIP-Gegenstände, 6 Outfit-Plätze, Zugang zur VIP-Lounge und eigene Farben. Kein Leistungsvorteil.",
-	"Compra única: 5 itens cosméticos VIP, 6 espaços de visual, acesso ao salão VIP e cores personalizadas. Sem vantagem de desempenho.",
-	"Acquisto unico: 5 oggetti cosmetici VIP, 6 slot outfit, accesso alla lounge VIP e colori personalizzati. Nessun vantaggio prestazionale."
+	"Achat unique : 5 objets cosmétiques VIP et 6 emplacements de tenues au lieu de 3. Aucun avantage de performance.",
+	"One-time purchase: 5 VIP cosmetic items and 6 outfit slots instead of 3. No performance advantage.",
+	"Compra única: 5 objetos cosméticos VIP y 6 ranuras de atuendo en lugar de 3. Sin ventaja de rendimiento.",
+	"Einmalkauf: 5 kosmetische VIP-Gegenstände und 6 Outfit-Plätze statt 3. Kein Leistungsvorteil.",
+	"Compra única: 5 itens cosméticos VIP e 6 espaços de visual em vez de 3. Sem vantagem de desempenho.",
+	"Acquisto unico: 5 oggetti cosmetici VIP e 6 slot outfit invece di 3. Nessun vantaggio prestazionale."
 )
 Locale.Strings["product.double_progress.name"] = T("Double progression", "Double progression", "Doble progresión", "Doppelter Fortschritt", "Progressão em dobro", "Progressione doppia")
 Locale.Strings["product.double_progress.desc"] = T(
@@ -265,6 +264,23 @@ Locale.Strings["shop.err.season_ending"] = T(
 	"A temporada termina em breve: este passe já não está à venda.",
 	"La stagione sta per finire: questo pass non è più in vendita."
 )
+Locale.Strings["color.snow"] = T("Blanc neige", "Snow white", "Blanco nieve", "Schneeweiß", "Branco neve", "Bianco neve")
+Locale.Strings["color.alpine_red"] = T("Rouge alpin", "Alpine red", "Rojo alpino", "Alpenrot", "Vermelho alpino", "Rosso alpino")
+Locale.Strings["color.glacier_blue"] = T("Bleu glacier", "Glacier blue", "Azul glaciar", "Gletscherblau", "Azul glaciar", "Blu ghiacciaio")
+Locale.Strings["color.pine_green"] = T("Vert sapin", "Pine green", "Verde abeto", "Tannengrün", "Verde pinheiro", "Verde abete")
+Locale.Strings["color.sunset_orange"] = T("Orange couchant", "Sunset orange", "Naranja atardecer", "Abendorange", "Laranja pôr do sol", "Arancio tramonto")
+Locale.Strings["color.aurora_violet"] = T("Violet aurore", "Aurora violet", "Violeta aurora", "Polarlicht-Violett", "Violeta aurora", "Viola aurora")
+Locale.Strings["color.graphite"] = T("Graphite", "Graphite", "Grafito", "Graphit", "Grafite", "Grafite")
+Locale.Strings["color.gold"] = T("Or", "Gold", "Oro", "Gold", "Ouro", "Oro")
+Locale.Strings["shop.err.no_pass"] = T(
+	"Réservé au passe Station VIP.",
+	"Reserved for the Resort VIP pass.",
+	"Reservado al pase Estación VIP.",
+	"Dem Stations-VIP-Pass vorbehalten.",
+	"Reservado ao passe Estação VIP.",
+	"Riservato al pass Stazione VIP."
+)
+Locale.Strings["shop.err.bad_color"] = T("Couleur inconnue.", "Unknown color.", "Color desconocido.", "Unbekannte Farbe.", "Cor desconhecida.", "Colore sconosciuto.")
 
 -- Fusionne un lot de textes (sans écraser les clés existantes).
 function Locale.merge(strings: { [string]: { [string]: string } })

@@ -6,11 +6,14 @@ local Items = require(ReplicatedStorage.Config.Items)
 local ShopConfig = require(ReplicatedStorage.Config.Shop)
 local Names = require(ReplicatedStorage.Remotes.Definitions).Names
 local InventoryCore = require(script.Parent.InventoryCore)
+local ColorCore = require(script.Parent.ColorCore)
+local ColorsConfig = require(ReplicatedStorage.Config.Colors)
 
 local InventoryService = {}
 InventoryService.Errors = InventoryCore.Errors
 
 local core = InventoryCore.new(Items)
+local colorCore = ColorCore.new(ColorsConfig)
 local PlayerData
 local router
 local extraOutfitSlots = function(_player: Player): number
@@ -126,6 +129,11 @@ function InventoryService.saveOutfit(player: Player, index: number)
 	local ok, result = PlayerData.update(player, "progression", function(progression)
 		progression.outfits = progression.outfits or {}
 		local success, e = core:saveOutfit(progression.outfits, index, equipped, maxSlots)
+		if success then
+			-- Couleurs de la tenue : copie des couleurs courantes (valides seulement) à côté de la tenue.
+			progression.outfitColors = progression.outfitColors or {}
+			progression.outfitColors[tostring(index)] = colorCore:snapshot(progression.colors)
+		end
 		return { success, e }
 	end)
 	if not ok then
@@ -137,7 +145,7 @@ function InventoryService.saveOutfit(player: Player, index: number)
 	return true
 end
 
-function InventoryService.applyOutfit(player: Player, index: number)
+function InventoryService.applyOutfit(player: Player, index: number, hasPass: boolean?)
 	local inv = PlayerData.get(player, "inventory")
 	local progression = PlayerData.get(player, "progression")
 	if inv == nil or progression == nil then
@@ -153,6 +161,15 @@ function InventoryService.applyOutfit(player: Player, index: number)
 	end
 	if not result[1] then
 		return false, result[2]
+	end
+	-- Couleurs de la tenue : restaurées si le joueur a le passe (sinon conservées en veille, jamais appliquées).
+	if hasPass then
+		PlayerData.update(player, "progression", function(live)
+			local saved = live.outfitColors and live.outfitColors[tostring(index)]
+			if saved then
+				live.colors = colorCore:snapshot(saved)
+			end
+		end)
 	end
 	notifyChanged(player)
 	return true, nil, result[3]
@@ -170,6 +187,30 @@ end
 function InventoryService.outfits(player: Player)
 	local progression = PlayerData.get(player, "progression")
 	return progression and progression.outfits or {}
+end
+
+-- ===== Couleurs personnalisées (passe Station VIP ; hasPass vérifié par l'appelant côté serveur) =====
+
+-- Choisit ou retire (colorId = "none") une couleur. Retour : ok, err?, couleurs effectives.
+function InventoryService.setColor(player: Player, slot: string, colorId: string, hasPass: boolean)
+	local ok, result = PlayerData.update(player, "progression", function(progression)
+		progression.colors = progression.colors or {}
+		local success, e = colorCore:set(progression.colors, slot, colorId, hasPass)
+		return { success, e, colorCore:effective(progression.colors, hasPass) }
+	end)
+	if not ok then
+		return false, tostring(result)
+	end
+	if not result[1] then
+		return false, result[2]
+	end
+	return true, nil, result[3]
+end
+
+-- Couleurs appliquées (vides sans le passe). Pour le rendu du personnage et l'écran Tenues.
+function InventoryService.colors(player: Player, hasPass: boolean)
+	local progression = PlayerData.get(player, "progression")
+	return colorCore:effective(progression and progression.colors, hasPass)
 end
 
 -- Objets de départ et nettoyage au chargement (sanitize n'AJOUTE que des objets à l'inventaire).

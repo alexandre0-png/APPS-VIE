@@ -18,6 +18,8 @@ Products.GamePasses = {
 		id = 2124996002,
 		robux = 299,
 		onSale = true,
+		-- outfitSlots : livré et annoncé. customColors : serveur livré (Config/Colors), NON annoncé tant que le sélecteur et le rendu
+		-- ne sont pas livrés. lounge : salon VIP (Montagne, Boutique.hasVip), NON annoncé tant que non livré.
 		perks = { outfitSlots = 6, lounge = true, customColors = true },
 		items = { "helmet_vip", "bag_vip", "poles_vip", "emote_vip", "badge_vip" },
 	},

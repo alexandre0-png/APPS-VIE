@@ -315,7 +315,6 @@ H.test("erreurs : tout code produit par la Boutique ou l'Economy a une clé de L
 	H.eq(ErrorCodes.key(nil), "shop.err.unavailable")
 	H.eq(ErrorCodes.key({} :: any), "shop.err.unavailable")
 	H.eq(ErrorCodes.key("locked"), "shop.err.unavailable", "code de saison hors portée saison")
-	check("shop.in_progress", "en cours")
 end)
 
 -- ===== InventoryCore =====
