@@ -343,4 +343,17 @@ H.test("neige : reconstruction de la plaque seulement si active, caméra présen
 	H.ok(string.find(ctrl, "snowNeedsRebuild", 1, true) and string.find(ctrl, "lastSnowState", 1, true), "reconstruction + réapplication des réglages")
 end)
 
+H.test("resolve/blend : aurore (nuit seulement, coupée au niveau 1) et limites météo par profil", function()
+	near(Core.resolve(Config, "night", 3, false).aurora, 1, 1e-9)
+	near(Core.resolve(Config, "night", 1, false).aurora, 0, 1e-9, "aurore coupée en qualité 1")
+	near(Core.resolve(Config, "day", 4, false).aurora, 0, 1e-9)
+	near(Core.blend(Core.resolve(Config, "day", 4, false), Core.resolve(Config, "night", 4, false), 0.5).aurora, 0.5, 1e-9)
+	for q = 1, 4 do
+		local l = Core.resolve(Config, "day", q, false).limits
+		H.eq(l.frost, Config.QualityProfiles[q].frost)
+		H.eq(l.weatherHz, Config.QualityProfiles[q].weatherHz)
+		H.eq(l.soundLayers, Config.QualityProfiles[q].soundLayers)
+	end
+end)
+
 H.finish("ambience_sky")
