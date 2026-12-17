@@ -249,6 +249,14 @@ Locale.Strings["shop.robux.unavailable"] =
 Locale.Strings["shop.robux.equip"] = T("Équiper maintenant", "Equip now", "Equipar ahora", "Jetzt ausrüsten", "Equipar agora", "Equipaggia ora")
 Locale.Strings["shop.robux.try"] = T("Essayer", "Try on", "Probar", "Anprobieren", "Experimentar", "Prova")
 Locale.Strings["shop.robux.contents"] = T("Contenu", "Contents", "Contenido", "Inhalt", "Conteúdo", "Contenuto")
+Locale.Strings["shop.err.season_ending"] = T(
+	"La saison se termine bientôt : ce pass n'est plus en vente.",
+	"The season ends soon: this pass is no longer on sale.",
+	"La temporada termina pronto: este pase ya no está a la venta.",
+	"Die Saison endet bald: Dieser Pass ist nicht mehr erhältlich.",
+	"A temporada termina em breve: este passe já não está à venda.",
+	"La stagione sta per finire: questo pass non è più in vendita."
+)
 
 -- Fusionne un lot de textes (sans écraser les clés existantes).
 function Locale.merge(strings: { [string]: { [string]: string } })
