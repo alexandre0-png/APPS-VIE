@@ -53,7 +53,7 @@ function HistoryModel.normalize(raw: any): { any }?
 				id = e.id,
 				kind = if type(e.kind) == "string" and HistoryModel.Kinds[e.kind] then e.kind else "other",
 				key = e.key,
-				robux = math.floor(e.robux),
+				robux = math.floor(math.min(e.robux, 1e9)),
 				at = math.min(math.floor(e.at), HistoryModel.MaxTime),
 				position = position, -- départage stable des horodatages égaux
 			})

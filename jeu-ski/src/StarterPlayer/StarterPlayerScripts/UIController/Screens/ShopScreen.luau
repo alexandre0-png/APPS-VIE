@@ -444,6 +444,21 @@ function ShopScreen.render(container: Instance, ctx, env)
 		name = "ShopTabBar",
 		onSelect = show,
 	})
+	-- Image de bannière en échec (détectée après le préchargement) : elle se masque, les onglets et le contenu remontent.
+	if banner then
+		banner:GetPropertyChangedSignal("Visible"):Connect(function()
+			if banner.Visible then
+				return
+			end
+			local bar = root:FindFirstChild("ShopTabBar")
+			if bar and bar:IsA("GuiObject") then
+				bar.Position = UDim2.fromOffset(pad, pad)
+			end
+			local shifted = tabH + pad * 2
+			host.Position = UDim2.fromOffset(0, shifted)
+			host.Size = UDim2.new(1, 0, 1, -shifted)
+		end)
+	end
 	show(lastTab)
 	return function()
 		alive = false

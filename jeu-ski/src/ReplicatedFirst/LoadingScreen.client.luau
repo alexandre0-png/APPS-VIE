@@ -102,7 +102,6 @@ local function waitModules()
 	local art = config:WaitForChild("ArtAssets", 1)
 	local ok, deps = pcall(function()
 		return {
-			ArtAssets = if art then require(art :: ModuleScript) else nil,
 			UI = require(uiConfig :: ModuleScript),
 			UIAssets = require(assets :: ModuleScript),
 			Locale = require(locale :: ModuleScript),
@@ -110,6 +109,11 @@ local function waitModules()
 			SkinModel = require(skinModel :: ModuleScript),
 		}
 	end)
+	if ok and art then
+		-- séparé : un échec d'ArtAssets ne doit jamais désactiver le chargement
+		local okArt, artModule = pcall(require, art :: ModuleScript)
+		deps.ArtAssets = if okArt then artModule else nil
+	end
 	return if ok then deps else nil
 end
 
