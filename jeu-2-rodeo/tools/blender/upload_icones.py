@@ -4,10 +4,13 @@
 # a ImageLabel.Image ; un upload Image donne directement l'id utilisable en rbxassetid://). ICON_ASSET_TYPE=Decal pour forcer.
 # Un PNG deja televerse avec le meme contenu (sha256) n'est pas renvoye.
 # Usage : python3 tools/blender/upload_icones.py [nom ...]
+# Lot pictos : ICON_LOT=pictos python3 tools/blender/upload_icones.py  (dossier art/out/pictos/, ids_pictos.json,
+# planches exclues ; displayName wildrush_<nom> identique).
 import json, os, subprocess, sys, time, hashlib
 
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "art", "out", "icones")
-OUTJ = os.path.join(ROOT, "ids_icones.json")
+LOT = os.environ.get("ICON_LOT", "icones")
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "art", "out", LOT)
+OUTJ = os.path.join(ROOT, "ids_%s.json" % LOT)
 OWNER = "11905484366"
 ATYPE = os.environ.get("ICON_ASSET_TYPE", "Image")
 
@@ -32,7 +35,7 @@ def sha(p):
     return hashlib.sha256(open(p, "rb").read()).hexdigest()
 
 
-names = sys.argv[1:] or sorted(f[:-4] for f in os.listdir(ROOT) if f.endswith(".png") and f != "icones_planche.png")
+names = sys.argv[1:] or sorted(f[:-4] for f in os.listdir(ROOT) if f.endswith(".png") and "planche" not in f)
 res = json.load(open(OUTJ)) if os.path.exists(OUTJ) else {}
 ops = {}
 for n in names:

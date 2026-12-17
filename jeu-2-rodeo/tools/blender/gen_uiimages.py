@@ -1,4 +1,5 @@
-# Genere src/ReplicatedStorage/WildRush/UIImages.lua a partir de art/out/icones/ids_icones.json (lot art4).
+# Genere src/ReplicatedStorage/WildRush/UIImages.lua a partir de art/out/icones/ids_icones.json (lot art4) et de
+# art/out/pictos/ids_pictos.json (lot pictos, s'il existe). Une seule table UIImages.Icons (jamais redeclaree).
 # Seuls les ids dont la moderation est « Approved » sont ecrits ; les autres restent absents (repli nil cote UI).
 # Usage : python3 tools/blender/gen_uiimages.py
 import json, os
@@ -6,6 +7,10 @@ import json, os
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..")
 IDS = json.load(open(os.path.join(ROOT, "art", "out", "icones", "ids_icones.json")))
+_PJ = os.path.join(ROOT, "art", "out", "pictos", "ids_pictos.json")
+PIDS = json.load(open(_PJ)) if os.path.exists(_PJ) else {}
+_clash = sorted(set(IDS) & set(PIDS))
+assert not _clash, "noms en double entre icones et pictos : %s" % _clash
 OUT = os.path.join(ROOT, "src", "ReplicatedStorage", "WildRush", "UIImages.lua")
 SPECIES = {
     "Buffalo": "buffle", "Zebra": "zebre", "Elephant": "elephant", "Giraffe": "girafe", "Lion": "lion", "Rhino": "rhinoceros",
@@ -14,9 +19,12 @@ SPECIES = {
 }
 
 ok = {k: v for k, v in IDS.items() if v.get("moderation") == "Approved" and v.get("assetId")}
+pok = {k: v for k, v in PIDS.items() if v.get("moderation") == "Approved" and v.get("assetId")}
 lines = [
-    "-- UIImages : images d'interface rendues avec Blender (lot art4, blender/v5_icones.py) et televersees en Image (Open Cloud).",
-    "-- FICHIER GENERE par tools/blender/gen_uiimages.py depuis art/out/icones/ids_icones.json : ne pas editer a la main.",
+    "-- UIImages : images d'interface rendues avec Blender (lot art4 blender/v5_icones.py, lot pictos blender/v5_pictos.py),",
+    "-- televersees en Image (Open Cloud).",
+    "-- FICHIER GENERE par tools/blender/gen_uiimages.py depuis art/out/icones/ids_icones.json et art/out/pictos/ids_pictos.json :",
+    "-- ne pas editer a la main.",
     "-- Seuls les ids « Approved » figurent ici. Repli : UIImages.get(nom) renvoie nil si l'image manque ; l'UI garde",
     "-- alors sa forme dessinee (texte, emoji, Frame). Les grandes images (coffres, caisse, especes) sont en 512 px ;",
     "-- le logo est en 1024x512, la banniere d'evenement en 1024x256 (centre vide pour le texte).",
@@ -26,6 +34,11 @@ lines = [
 ]
 for k in sorted(ok):
     lines.append('\t%s = "rbxassetid://%s",' % (k, ok[k]["assetId"]))
+if pok:
+    lines.append("\t-- lot pictos (blender/v5_pictos.py) : statuts, compteurs, avantages, raretes, biomes, cadres, niveaux, pastilles")
+    lines.append("\t-- (usage de chaque cle : obsidian-studio/Jeux/Jeu-2-Rodeo-IMPL-PICTOS.md)")
+    for k in sorted(pok):
+        lines.append('\t%s = "rbxassetid://%s",' % (k, pok[k]["assetId"]))
 lines += [
     "}",
     "",
@@ -56,4 +69,4 @@ lines += [
     "",
 ]
 open(OUT, "w").write("\n".join(lines))
-print("UIImages.lua :", len(ok), "ids approuves sur", len(IDS))
+print("UIImages.lua :", len(ok), "icones approuvees sur", len(IDS), ";", len(pok), "pictos approuves sur", len(PIDS))

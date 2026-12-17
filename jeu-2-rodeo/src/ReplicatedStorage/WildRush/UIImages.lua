@@ -1,5 +1,7 @@
--- UIImages : images d'interface rendues avec Blender (lot art4, blender/v5_icones.py) et televersees en Image (Open Cloud).
--- FICHIER GENERE par tools/blender/gen_uiimages.py depuis art/out/icones/ids_icones.json : ne pas editer a la main.
+-- UIImages : images d'interface rendues avec Blender (lot art4 blender/v5_icones.py, lot pictos blender/v5_pictos.py),
+-- televersees en Image (Open Cloud).
+-- FICHIER GENERE par tools/blender/gen_uiimages.py depuis art/out/icones/ids_icones.json et art/out/pictos/ids_pictos.json :
+-- ne pas editer a la main.
 -- Seuls les ids « Approved » figurent ici. Repli : UIImages.get(nom) renvoie nil si l'image manque ; l'UI garde
 -- alors sa forme dessinee (texte, emoji, Frame). Les grandes images (coffres, caisse, especes) sont en 512 px ;
 -- le logo est en 1024x512, la banniere d'evenement en 1024x256 (centre vide pour le texte).
@@ -50,6 +52,63 @@ UIImages.Icons = {
 	question = "rbxassetid://88796120554873",
 	trophee = "rbxassetid://121024406320395",
 	zoo_maison = "rbxassetid://140169549051337",
+	-- lot pictos (blender/v5_pictos.py) : statuts, compteurs, avantages, raretes, biomes, cadres, niveaux, pastilles
+	-- (usage de chaque cle : obsidian-studio/Jeux/Jeu-2-Rodeo-IMPL-PICTOS.md)
+	amelioration_possible = "rbxassetid://139245481542449",
+	biome_banquise = "rbxassetid://87119475396575",
+	biome_jungle = "rbxassetid://114922515905459",
+	biome_montagne = "rbxassetid://126965944112310",
+	biome_ruines = "rbxassetid://109471317494363",
+	biome_savane = "rbxassetid://76706075396694",
+	boss_crane = "rbxassetid://119262685932451",
+	cadre_commun = "rbxassetid://125502694827701",
+	cadre_epique = "rbxassetid://71387841785174",
+	cadre_legendaire = "rbxassetid://91682039370557",
+	cadre_rare = "rbxassetid://98176994214007",
+	caisse = "rbxassetid://120503356781156",
+	calendrier = "rbxassetid://87761853338555",
+	distance = "rbxassetid://104810541617997",
+	especes_capturees = "rbxassetid://107172578227247",
+	especes_rencontrees = "rbxassetid://108312446478754",
+	etat_bloque = "rbxassetid://87559028030903",
+	etat_pret = "rbxassetid://92358290485498",
+	etat_termine = "rbxassetid://91729850768695",
+	explorations = "rbxassetid://115305833449010",
+	ile_a_venir = "rbxassetid://71246392749204",
+	ile_actuelle = "rbxassetid://120299777381768",
+	ile_terminee = "rbxassetid://105944377700320",
+	jeton_amelioration = "rbxassetid://74718142847304",
+	mission_hebdo = "rbxassetid://128273885673768",
+	mission_journaliere = "rbxassetid://136181557620003",
+	niveau_1 = "rbxassetid://98132069510308",
+	niveau_2 = "rbxassetid://97357340910498",
+	niveau_3 = "rbxassetid://82950666489921",
+	niveau_4 = "rbxassetid://125988618163629",
+	niveau_5 = "rbxassetid://99773845440688",
+	niveau_6 = "rbxassetid://95617613038751",
+	niveau_7 = "rbxassetid://117142082585801",
+	niveau_8 = "rbxassetid://88043444473129",
+	niveau_9 = "rbxassetid://72289111846746",
+	niveau_habitat = "rbxassetid://89902908883322",
+	niveau_max = "rbxassetid://92347716078021",
+	obj_courir = "rbxassetid://132775228339394",
+	obj_sauter = "rbxassetid://88604037355721",
+	obj_variantes = "rbxassetid://136680659160286",
+	objectif_en_cours = "rbxassetid://129678633895409",
+	objectif_termine = "rbxassetid://130465342230906",
+	perk_aimant = "rbxassetid://81970829072672",
+	perk_bouclier = "rbxassetid://100652966319751",
+	perk_eclair = "rbxassetid://129485694431662",
+	perk_lasso_grand = "rbxassetid://71515303620286",
+	perk_sac_pieces = "rbxassetid://75519234482782",
+	perk_saut = "rbxassetid://103488700870956",
+	pieces_minute = "rbxassetid://97274656913543",
+	rarete_commun = "rbxassetid://97992795607457",
+	rarete_epique = "rbxassetid://132289342621897",
+	rarete_legendaire = "rbxassetid://130764586256242",
+	rarete_rare = "rbxassetid://111261398912923",
+	recompense_prete = "rbxassetid://111296582412288",
+	succes = "rbxassetid://77758155260883",
 }
 
 -- Vignettes d'album par identifiant d'espece du jeu (AnimalConfig).

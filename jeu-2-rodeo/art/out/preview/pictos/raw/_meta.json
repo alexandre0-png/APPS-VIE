@@ -1,0 +1,277 @@
+{
+ "amelioration_possible": {
+  "aspect": 1.0,
+  "group": "etat",
+  "size": 256
+ },
+ "biome_banquise": {
+  "aspect": 1.0,
+  "group": "biome",
+  "size": 512
+ },
+ "biome_jungle": {
+  "aspect": 1.0,
+  "group": "biome",
+  "size": 512
+ },
+ "biome_montagne": {
+  "aspect": 1.0,
+  "group": "biome",
+  "size": 512
+ },
+ "biome_ruines": {
+  "aspect": 1.0,
+  "group": "biome",
+  "size": 512
+ },
+ "biome_savane": {
+  "aspect": 1.0,
+  "group": "biome",
+  "size": 512
+ },
+ "boss_crane": {
+  "aspect": 1.0,
+  "group": "objectif",
+  "size": 256
+ },
+ "cadre_commun": {
+  "aspect": 1.0,
+  "group": "cadre",
+  "size": 512
+ },
+ "cadre_epique": {
+  "aspect": 1.0,
+  "group": "cadre",
+  "size": 512
+ },
+ "cadre_legendaire": {
+  "aspect": 1.0,
+  "group": "cadre",
+  "size": 512
+ },
+ "cadre_rare": {
+  "aspect": 1.0,
+  "group": "cadre",
+  "size": 512
+ },
+ "caisse": {
+  "aspect": 1.0,
+  "group": "menu",
+  "size": 512
+ },
+ "calendrier": {
+  "aspect": 1.0,
+  "group": "menu",
+  "size": 256
+ },
+ "distance": {
+  "aspect": 1.0,
+  "group": "compteur",
+  "size": 256
+ },
+ "especes_capturees": {
+  "aspect": 1.0,
+  "group": "compteur",
+  "size": 256
+ },
+ "especes_rencontrees": {
+  "aspect": 1.0,
+  "group": "compteur",
+  "size": 256
+ },
+ "etat_bloque": {
+  "aspect": 1.0,
+  "group": "pastille",
+  "size": 256
+ },
+ "etat_pret": {
+  "aspect": 1.0,
+  "group": "pastille",
+  "size": 256
+ },
+ "etat_termine": {
+  "aspect": 1.0,
+  "group": "pastille",
+  "size": 256
+ },
+ "explorations": {
+  "aspect": 1.0,
+  "group": "compteur",
+  "size": 256
+ },
+ "ile_a_venir": {
+  "aspect": 1.0,
+  "group": "ile",
+  "size": 256
+ },
+ "ile_actuelle": {
+  "aspect": 1.0,
+  "group": "ile",
+  "size": 256
+ },
+ "ile_terminee": {
+  "aspect": 1.0,
+  "group": "ile",
+  "size": 256
+ },
+ "jeton_amelioration": {
+  "aspect": 1.0,
+  "group": "compteur",
+  "size": 256
+ },
+ "mission_hebdo": {
+  "aspect": 1.0,
+  "group": "menu",
+  "size": 256
+ },
+ "mission_journaliere": {
+  "aspect": 1.0,
+  "group": "menu",
+  "size": 256
+ },
+ "niveau_1": {
+  "aspect": 1.0,
+  "group": "niveau",
+  "size": 256
+ },
+ "niveau_2": {
+  "aspect": 1.0,
+  "group": "niveau",
+  "size": 256
+ },
+ "niveau_3": {
+  "aspect": 1.0,
+  "group": "niveau",
+  "size": 256
+ },
+ "niveau_4": {
+  "aspect": 1.0,
+  "group": "niveau",
+  "size": 256
+ },
+ "niveau_5": {
+  "aspect": 1.0,
+  "group": "niveau",
+  "size": 256
+ },
+ "niveau_6": {
+  "aspect": 1.0,
+  "group": "niveau",
+  "size": 256
+ },
+ "niveau_7": {
+  "aspect": 1.0,
+  "group": "niveau",
+  "size": 256
+ },
+ "niveau_8": {
+  "aspect": 1.0,
+  "group": "niveau",
+  "size": 256
+ },
+ "niveau_9": {
+  "aspect": 1.0,
+  "group": "niveau",
+  "size": 256
+ },
+ "niveau_habitat": {
+  "aspect": 1.0,
+  "group": "compteur",
+  "size": 256
+ },
+ "niveau_max": {
+  "aspect": 1.0,
+  "group": "etat",
+  "size": 256
+ },
+ "obj_courir": {
+  "aspect": 1.0,
+  "group": "objectif",
+  "size": 256
+ },
+ "obj_sauter": {
+  "aspect": 1.0,
+  "group": "objectif",
+  "size": 256
+ },
+ "obj_variantes": {
+  "aspect": 1.0,
+  "group": "objectif",
+  "size": 256
+ },
+ "objectif_en_cours": {
+  "aspect": 1.0,
+  "group": "objectif",
+  "size": 256
+ },
+ "objectif_termine": {
+  "aspect": 1.0,
+  "group": "objectif",
+  "size": 256
+ },
+ "perk_aimant": {
+  "aspect": 1.0,
+  "group": "avantage",
+  "size": 256
+ },
+ "perk_bouclier": {
+  "aspect": 1.0,
+  "group": "avantage",
+  "size": 256
+ },
+ "perk_eclair": {
+  "aspect": 1.0,
+  "group": "avantage",
+  "size": 256
+ },
+ "perk_lasso_grand": {
+  "aspect": 1.0,
+  "group": "avantage",
+  "size": 256
+ },
+ "perk_sac_pieces": {
+  "aspect": 1.0,
+  "group": "avantage",
+  "size": 256
+ },
+ "perk_saut": {
+  "aspect": 1.0,
+  "group": "avantage",
+  "size": 256
+ },
+ "pieces_minute": {
+  "aspect": 1.0,
+  "group": "compteur",
+  "size": 256
+ },
+ "rarete_commun": {
+  "aspect": 1.0,
+  "group": "rarete",
+  "size": 256
+ },
+ "rarete_epique": {
+  "aspect": 1.0,
+  "group": "rarete",
+  "size": 256
+ },
+ "rarete_legendaire": {
+  "aspect": 1.0,
+  "group": "rarete",
+  "size": 256
+ },
+ "rarete_rare": {
+  "aspect": 1.0,
+  "group": "rarete",
+  "size": 256
+ },
+ "recompense_prete": {
+  "aspect": 1.0,
+  "group": "objectif",
+  "size": 256
+ },
+ "succes": {
+  "aspect": 1.0,
+  "group": "menu",
+  "size": 256
+ }
+}

@@ -53,9 +53,12 @@ for _, n in EXPECTED do
 	end
 end
 
--- UIImages ne contient rien d'autre que des ids approuves du JSON
+-- UIImages ne contient rien d'autre que des ids approuves d'un des JSON (icones, ou pictos : tests/art_pictos.luau)
+local pictoIds = if fs.isFile("art/out/pictos/ids_pictos.json")
+	then serde.decode("json", fs.readFile("art/out/pictos/ids_pictos.json"))
+	else {}
 for k, v in UIImages.Icons do
-	local e = ids[k]
+	local e = ids[k] or pictoIds[k]
 	check("UIImages." .. k .. " vient du JSON", e ~= nil and v == "rbxassetid://" .. tostring(e.assetId))
 	check("UIImages." .. k .. " approuve", e ~= nil and e.moderation == "Approved")
 end
