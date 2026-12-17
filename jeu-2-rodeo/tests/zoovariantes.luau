@@ -115,17 +115,19 @@ do
 	check("fit : plafond MaxPerPen (9 voulues -> 6)", k == 6)
 	-- animal enorme : un seul (le premier garde sa place)
 	check("fit : trop gros pour deux -> 1", (ZooHerd.fit(6, 20, regions.art)) == 1)
-	-- buffle procedural (~4 de rayon) dans un diorama : moins de 6 mais au moins 2, echelle >= 0,6
-	local kb, pb = ZooHerd.fit(6, 4, regions.art)
+	-- grand animal dans un diorama : moins de 6 mais au moins 2, echelle >= MinScale. T8 : la parcelle est 1,4 fois plus
+	-- grande (ZooDeck.DeckScale) : rayon d'avant (4) x DeckScale = meme rapport animal / enclos
+	local K = ZooDeck.DeckScale
+	local kb, pb = ZooHerd.fit(6, 4 * K, regions.art)
 	check(
 		"fit : grand animal -> moins d'animaux, reduits au plus a MinScale",
 		kb >= 2 and kb < 6 and pb.Scale >= ZooHerd.MinScale
 	)
 	-- sans reduction possible (MinScale = 1) : jamais plus qu'avec reduction
-	check("fit : sans reduction, pas plus d'animaux", (ZooHerd.fit(6, 4, regions.art, 1)) <= kb)
+	check("fit : sans reduction, pas plus d'animaux", (ZooHerd.fit(6, 4 * K, regions.art, 1)) <= kb)
 
 	-- immobile si la cellule est trop petite
-	local tight = ZooHerd.layout(4, 2.9, regions.art)
+	local tight = ZooHerd.layout(4, 2.9 * K, regions.art) -- T8 : meme rapport rayon / enclos qu'avant (2,9 dans 15)
 	local cell = tight.Cells[1]
 	local rect = { cx = 0, cz = 0, hx = cell.hx, hz = cell.hz }
 	local x1, z1, _, st = HubScene.wanderStep(nil, 1, 0.1, 3, rect)

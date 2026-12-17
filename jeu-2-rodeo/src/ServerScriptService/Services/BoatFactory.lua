@@ -15,6 +15,8 @@
 -- Decors du pont (Jeu-2-Rodeo-IMPL-DECORS-PONT.md) : les decorations POSSEDEES du zoo (etat serveur ZooService, lecture
 -- seule) sont posees sur les places reservees ZooDeck.deckDecorSlots (plan pur DeckDecor : modele approuve ou repli
 -- procedural, sans collision, borne ZooDeck.DeckDecorMax / DeckDecorBudget) ; mise a jour incrementale (syncDeckDecor).
+-- Enclos grands (T8, Jeu-2-Rodeo-IMPL-ENCLOS-GRANDS.md) : plan du pont a l'echelle ZooDeck.DeckScale (coque Blender
+-- comprise), enclos a la taille de la classe de l'espece (ZooDeck.penSizeOf) dans sa parcelle, animaux >= 70 %.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
@@ -214,7 +216,7 @@ function BoatFactory.zooAnimal(species: string, variant)
 		and AssetLoader.guard(AssetLoader.clone(id), "Animal", {
 			Id = id,
 			Target = Assets.AnimalHeight[species] or 5,
-			MaxLen = ZooDeck.PenSize - 6,
+			MaxLen = ZooDeck.AnimalMaxLen, -- 9 : longueur d'avant T8 (les enclos grandissent, pas les animaux)
 		})
 	if model then
 		model.Name = species
@@ -267,23 +269,28 @@ local function penText(kind, entry, meta)
 	return "LIBRE", Color3.fromRGB(150, 140, 120)
 end
 
--- Une parcelle (enclos) : modele « Pen » pose au centre `center` (dessus du pont). Animal promene si capture.
+-- Une parcelle (enclos) : modele « Pen » dans la parcelle de centre `center` (dessus du pont). Animal promene si capture.
+-- T8 : l'enclos a le cote de la classe de l'espece (ZooDeck.penSizeOf), cloture avant alignee sur la parcelle
+-- (ZooDeck.penOffset) ; attributs Center (centre de l'ENCLOS), PenSide (cote), SizeClass.
 -- Parcelle capturee : enclos-diorama Blender du biome de l'habitat (BoatFactory.approvedPen) ; s'il manque ou sort du
 -- gabarit, plan procedural ZooDeck.penPlan inchange. Parcelles libres / ??? (retours v98 S14) : modeles Blender
 -- Assets.PenState (Free = herbe et sillons, Locked = enclos ferme sous bache, cadenas) ; repli procedural ZooDeck.penPlan.
-function BoatFactory.buildPen(parent, center: Vector3, entry, slot: number)
+function BoatFactory.buildPen(parent, plotCenter: Vector3, entry, slot: number)
 	local art, scale, biome
 	local kind = ZooDeck.kindOf(entry)
+	local side = ZooDeck.penSizeOf(entry)
+	local ox, oz = ZooDeck.penOffset(side)
+	local center = plotCenter + Vector3.new(ox, 0, oz)
 	if kind == "animal" then
-		art, scale, biome = BoatFactory.approvedPen(entry)
+		art, scale, biome = BoatFactory.approvedPen(entry, side)
 	else
-		art, scale = BoatFactory.approvedStatePen(kind)
+		art, scale = BoatFactory.approvedStatePen(kind, side)
 	end
 	local specs, meta
 	if art then
-		specs, meta = ZooDeck.penArtPlan(entry)
+		specs, meta = ZooDeck.penArtPlan(entry, side)
 	else
-		specs, meta = ZooDeck.penPlan(entry, true) -- foin / fanion remplaces par les stades visuels (P3)
+		specs, meta = ZooDeck.penPlan(entry, true, side) -- foin / fanion remplaces par les stades visuels (P3)
 	end
 	local pen = Instance.new("Model")
 	pen.Name = "Pen"
@@ -298,12 +305,16 @@ function BoatFactory.buildPen(parent, center: Vector3, entry, slot: number)
 	pen:SetAttribute("Level", meta.Level)
 	pen:SetAttribute("Slot", slot)
 	pen:SetAttribute("Center", center)
+	pen:SetAttribute("PenSide", side)
+	if kind == "animal" then
+		pen:SetAttribute("SizeClass", ZooDeck.sizeClass(entry.Species).Id)
+	end
 	if art and scale then
 		pen:SetAttribute("PenScale", scale)
 	end
 	if meta.Kind == "animal" then
 		-- stade visuel d'enclos (P3) : decor de la bande arriere selon le niveau (rien au stade 1)
-		local okStage, err = pcall(BoatFactory.buildStage, pen, center, meta.Level, art and scale or nil)
+		local okStage, err = pcall(BoatFactory.buildStage, pen, center, meta.Level, art and scale or nil, side)
 		if not okStage then
 			warn("[WildRush] stade d'enclos en erreur :", err)
 		end
@@ -330,9 +341,9 @@ function BoatFactory.buildPen(parent, center: Vector3, entry, slot: number)
 			region = ZooDeck.penArtRegion(scale, meta.Level)
 			fullRegion = ZooDeck.penArtRegion(scale, 0)
 		else
-			rect = ZooDeck.wanderRect(meta.Level, halfLength)
+			rect = ZooDeck.wanderRect(meta.Level, halfLength, side)
 			floor = 0.6 -- sol procedural (epaisseur 0,6)
-			region = ZooDeck.wanderRect(meta.Level, 0) -- corps dans la cloture, hors abri
+			region = ZooDeck.wanderRect(meta.Level, 0, side) -- corps dans la cloture, hors abri
 		end
 		local base = center + Vector3.new(rect.cx, floor, rect.cz)
 		animal:PivotTo(CFrame.new(base))
@@ -611,11 +622,12 @@ end
 -- Enclos-diorama approuve du biome de l'habitat (Assets.penFor : 12 biomes x 3 apparences) pour une parcelle capturee :
 -- garde-fou Structure (plus grande dimension XZ = PenSize +-3 %, avant = Assets.ModelFront). Retour : modele, echelle
 -- (studs/m, ZooDeck.penArtScale), biome ; nil si absent, non charge ou hors gabarit (l'appelant garde l'enclos procedural).
-function BoatFactory.approvedPen(entry)
+function BoatFactory.approvedPen(entry, size: number?)
+	local side = size or ZooDeck.penSizeOf(entry)
 	local biome = ZooDeck.penBiome(entry)
 	local id = Assets.penFor and Assets.penFor(biome, ZooDeck.levelOf(entry))
-	local model, longest = BoatFactory.approvedModel(id, ZooDeck.PenSize, "PenArt")
-	local scale = model and ZooDeck.penArtScale(longest)
+	local model, longest = BoatFactory.approvedModel(id, side, "PenArt")
+	local scale = model and ZooDeck.penArtScale(longest, side)
 	if not scale then
 		if model then
 			model:Destroy()
@@ -628,11 +640,12 @@ end
 
 -- Parcelle sans animal approuvee (Assets.PenState.Free / Locked, meme gabarit que les dioramas : plus grande dimension XZ
 -- = PenSize +-3 %) : modele et echelle, ou nil (l'appelant garde la parcelle procedurale).
-function BoatFactory.approvedStatePen(kind: string)
+function BoatFactory.approvedStatePen(kind: string, size: number?)
+	local side = size or ZooDeck.PenSize
 	local set = Assets.PenState
 	local id = type(set) == "table" and set[kind == "locked" and "Locked" or "Free"] or nil
-	local model, longest = BoatFactory.approvedModel(id, ZooDeck.PenSize, "PenArt")
-	local scale = model and ZooDeck.penArtScale(longest)
+	local model, longest = BoatFactory.approvedModel(id, side, "PenArt")
+	local scale = model and ZooDeck.penArtScale(longest, side)
 	if not scale then
 		if model then
 			model:Destroy()
@@ -644,12 +657,13 @@ function BoatFactory.approvedStatePen(kind: string)
 end
 
 -- Coque d'etape approuvee pour `rows` rangees : modele, etape (Assets.Boat[i]) et echelle (studs/m), ou nil.
+-- T8 : la coque V6 est mise a l'echelle du plan (Assets.StudsPerM x ZooDeck.DeckScale studs par metre).
 function BoatFactory.approvedHull(rows: number)
 	local stage = Assets.Boat[Assets.boatStageForRows(rows)]
 	if type(stage) ~= "table" or type(stage.Rows) ~= "number" or stage.Rows < rows then
 		return nil
 	end
-	local spm = Assets.StudsPerM
+	local spm = Assets.StudsPerM * ZooDeck.DeckScale
 	local model, longest = BoatFactory.approvedModel(stage.Id, ZooDeck.modelTarget(stage.Size, spm), "HullArt")
 	local scale = model and ZooDeck.modelScale(stage.Size, spm, longest)
 	if not scale then
@@ -880,7 +894,7 @@ end
 -- (Re)pose le decor du stade de `level` dans l'enclos `pen` (modele « Stage », un seul : l'ancien est detruit). scale =
 -- echelle du diorama (nil : enclos procedural). Tout est decor (ni collision, ni requete, ni contact). Retour : modele
 -- (nil au stade 1), pieces posees, pieces retirees.
-function BoatFactory.buildStage(pen, center: Vector3, level: number, scale: number?)
+function BoatFactory.buildStage(pen, center: Vector3, level: number, scale: number?, side: number?)
 	local removed = 0
 	for _, c in ipairs(pen:GetChildren()) do
 		if c.Name == "Stage" then
@@ -890,7 +904,7 @@ function BoatFactory.buildStage(pen, center: Vector3, level: number, scale: numb
 	end
 	local stage = ZooDeck.penStage(level)
 	pen:SetAttribute("Stage", stage)
-	local items = ZooDeck.penStagePlan(level, scale ~= nil, scale)
+	local items = ZooDeck.penStagePlan(level, scale ~= nil, scale, side or pen:GetAttribute("PenSide"))
 	if #items == 0 then
 		return nil, 0, removed
 	end
@@ -1242,11 +1256,13 @@ function BoatFactory.build(origin: Vector3, tier: number, entries, zoo)
 	model:SetAttribute("PenCount", penCount)
 	model:SetAttribute("PenSlots", slots)
 	model:SetAttribute("PenSize", ZooDeck.PenSize)
+	model:SetAttribute("DeckScale", ZooDeck.DeckScale)
 	model:SetAttribute("DeckLength", deck.Length)
 
 	-- visiteurs (modeles approuves) sur l'allee de poupe, devant la maison ; garde-fou Visitor ; repli : rien
 	local lastRowZ = (rows - 1) * ZooDeck.RowPitch
-	local visitorX = { -22, -12, 12, 22 }
+	local k = ZooDeck.DeckScale
+	local visitorX = { -22 * k, -12 * k, 12 * k, 22 * k }
 	local visitorIds = { Assets.Visitors.family1, Assets.Visitors.guide, Assets.Visitors.kid, Assets.Visitors.scout }
 	for i, id in ipairs(visitorIds) do
 		local visitor = AssetLoader.clone(id)

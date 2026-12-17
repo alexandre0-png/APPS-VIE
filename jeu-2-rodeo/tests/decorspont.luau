@@ -132,11 +132,15 @@ end
 
 -- 2. PLACES RESERVEES --------------------------------------------------------------------------------------------------
 -- Contour de la coque V6 (blender/v5_bateau.py) : proue x = W (1 - t^1,7)^0,85 sur 18,6 studs.
+-- T8 (enclos grands) : la coque V6 et tout le plan du pont sont a l'echelle ZooDeck.DeckScale ; toutes les cotes de la
+-- coque ci-dessous (rambarde, proue, maison, caisses, boulets, corde, lanternes, axe central) sont multipliees par K ;
+-- les visiteurs gardent leur emprise (ils ne grandissent pas) mais leurs places suivent l'echelle.
+local K = ZooDeck.DeckScale
 local function hullHalf(z, zF)
 	if z >= zF then
 		return ZooDeck.HalfX
 	end
-	local t = math.min((zF - z) / 18.6, 1)
+	local t = math.min((zF - z) / (18.6 * K), 1)
 	return math.max(ZooDeck.HalfX * (1 - t ^ 1.7) ^ 0.85, 0.5)
 end
 do
@@ -145,7 +149,7 @@ do
 		local zF = d.ZFront
 		local slots = ZooDeck.deckDecorSlots(rows)
 		local lastRowZ = (rows - 1) * ZooDeck.RowPitch
-		local hz = d.ZBack - 7
+		local hz = d.ZBack - 7 * K
 		local tag = rows .. " rangees"
 		local nL, nS = 0, 0
 		local okPairs, okPens, okDeck, okProw, okStern, okLane, okProps = true, true, true, true, true, true, true
@@ -156,10 +160,10 @@ do
 			local x, z = ZooDeck.penCenter(i)
 			table.insert(obstacles, { x = x, z = z, hx = ZooDeck.PenHalf + 0.4, hz = ZooDeck.PenHalf + 0.4 })
 		end
-		table.insert(obstacles, { x = 0, z = hz, hx = 8.5, hz = 5.7 })
+		table.insert(obstacles, { x = 0, z = hz, hx = 8.5 * K, hz = 5.7 * K })
 		for _, side in ipairs({ -1, 1 }) do
-			table.insert(obstacles, { x = side * 11.5, z = hz, hx = 2.4, hz = 4.5 })
-			for _, vx in ipairs({ 12, 22 }) do
+			table.insert(obstacles, { x = side * 11.5 * K, z = hz, hx = 2.4 * K, hz = 4.5 * K })
+			for _, vx in ipairs({ 12 * K, 22 * K }) do
 				table.insert(obstacles, { x = side * vx, z = lastRowZ + ZooDeck.PenHalf + 1.8, hx = 3.5, hz = 3.5 })
 			end
 		end
@@ -184,14 +188,14 @@ do
 			end
 			-- sur le pont : rambarde interieure a 27,2 (poteaux procéduraux 27,2 ; V6 en retrait de la coque), proue etroite
 			for _, zz in ipairs({ s.z - s.hz, s.z + s.hz }) do
-				local w = math.min(hullHalf(zz, zF) - 1, 27.2)
+				local w = math.min(hullHalf(zz, zF) - 1, 27.2 * K)
 				if math.abs(s.x) + s.hx > w then
 					okDeck = false
 				end
 			end
 			if s.z - s.hz < zF then
 				-- proue procedurale : pont de 44 studs avec rambardes a +-21,7 entre zF - 8 et zF
-				okDeck = okDeck and s.z - s.hz >= zF - 8 and math.abs(s.x) + s.hx <= 21.3
+				okDeck = okDeck and s.z - s.hz >= zF - 8 * K and math.abs(s.x) + s.hx <= 21.3 * K
 			end
 			okDeck = okDeck and s.z + s.hz <= d.ZBack - 1
 			-- canon (plateau r 6,05 a zF - 11), boulets (-7,3 ; zF - 10,2..-11), corde (7,6 ; zF - 9,5), lanternes (+-21,5 ;
@@ -202,15 +206,15 @@ do
 				return math.sqrt(dx * dx + dz * dz) >= r
 			end
 			okProw = okProw
-				and far(0, zF - 11, 6.05 + 1)
-				and far(-7.3, zF - 10.6, 1.6)
-				and far(7.6, zF - 9.5, 1.5)
-				and far(-21.5, zF - 7.5, 1)
-				and far(21.5, zF - 7.5, 1)
+				and far(0, zF - 11 * K, 6.05 * K + 1)
+				and far(-7.3 * K, zF - 10.6 * K, 1.6 * K)
+				and far(7.6 * K, zF - 9.5 * K, 1.5 * K)
+				and far(-21.5 * K, zF - 7.5 * K, 1 * K)
+				and far(21.5 * K, zF - 7.5 * K, 1 * K)
 			-- jamais a la poupe (maison, mat, haubans a z = derniere rangee + 9, visiteurs)
 			okStern = okStern and s.z + s.hz <= lastRowZ + ZooDeck.PenHalf - 1
 			-- circulation : jamais sur l'axe central (canon, allee) ni a un croisement d'allees transversales
-			okLane = okLane and math.abs(s.x) - s.hx >= 7.5
+			okLane = okLane and math.abs(s.x) - s.hx >= 7.5 * K
 			if s.Class == "S" and s.z > zF + 4 then
 				local inRow = false
 				for r = 0, rows - 1 do

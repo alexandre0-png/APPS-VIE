@@ -65,16 +65,29 @@ do
 		maxParts + #signs <= ZooDeck.PenBudget
 	)
 	-- echelle : refus hors +-3 %, valeur nominale
-	check("penArtScale : 15 studs -> 15 / Span", math.abs(ZooDeck.penArtScale(15) - 15 / ZooDeck.PenArt.Span) < 1e-9)
+	-- T8 (enclos grands) : cote par defaut = parcelle (PenSize 21 ; avant 15) ; un cote de classe se passe en 2e argument
+	check(
+		"penArtScale : PenSize studs -> PenSize / Span",
+		math.abs(ZooDeck.penArtScale(ZooDeck.PenSize) - ZooDeck.PenSize / ZooDeck.PenArt.Span) < 1e-9
+	)
+	check(
+		"penArtScale : cote de classe (17) -> 17 / Span ; 15 pour l'enclos d'origine",
+		math.abs(ZooDeck.penArtScale(17, 17) - 17 / ZooDeck.PenArt.Span) < 1e-9
+			and math.abs(ZooDeck.penArtScale(15, 15) - 15 / ZooDeck.PenArt.Span) < 1e-9
+	)
 	check(
 		"penArtScale : hors gabarit / absurde -> nil",
-		ZooDeck.penArtScale(16) == nil and ZooDeck.penArtScale(0 / 0) == nil and ZooDeck.penArtScale(-1) == nil
+		ZooDeck.penArtScale(ZooDeck.PenSize * 16 / 15) == nil
+			and ZooDeck.penArtScale(16, 15) == nil
+			and ZooDeck.penArtScale(21, 17) == nil
+			and ZooDeck.penArtScale(0 / 0) == nil
+			and ZooDeck.penArtScale(-1) == nil
 	)
 	-- promenade : le CORPS reste dans la cloture, le centre dans le carre libre quand l'animal y tient
 	local s = ZooDeck.penArtScale(ZooDeck.PenSize)
 	local fence = ZooDeck.PenArt.Fence * s - ZooDeck.FenceMargin
 	local allIn, centerFree, moves = true, true, true
-	for h = 0, (ZooDeck.PenSize - 6) / 2, 0.25 do -- zooAnimal : longueur <= PenSize - 6
+	for h = 0, ZooDeck.AnimalMaxLen / 2, 0.25 do -- zooAnimal : longueur <= AnimalMaxLen (9 = 15 - 6, comme avant T8)
 		local r = ZooDeck.penArtWander(h, s)
 		allIn = allIn and r.hx + h <= fence + 1e-9 and r.hz + h <= fence + 1e-9 and r.cx == 0 and r.cz == 0
 		if h <= ZooDeck.PenArt.Free * s - ZooDeck.PenArtMinWander then
@@ -294,7 +307,9 @@ do
 	local tower = props:FindFirstChild("Prop_watchtower")
 	check(
 		"tour de guet posee sur le dessus de la tuile (socle)",
-		tile ~= nil and math.abs(tower:GetPivot().Position.Y - (deckY + ZooDeck.plinthTop("grass", 6))) < 1e-3
+		-- T8 : tuile-socle de 6 x DeckScale studs (decor de poupe a l'echelle du pont)
+		tile ~= nil
+			and math.abs(tower:GetPivot().Position.Y - (deckY + ZooDeck.plinthTop("grass", 6 * ZooDeck.DeckScale))) < 1e-3
 	)
 	check(
 		"pieces de la scene <= budget (decor du pont compris)",

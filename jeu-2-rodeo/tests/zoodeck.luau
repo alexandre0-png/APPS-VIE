@@ -80,10 +80,15 @@ do
 	check("pont : s'allonge avec les rangees", d.Length > d2.Length and d.ZFront == d2.ZFront)
 	check("pont : borne a 8 rangees", ZooDeck.deck(50).Length == d.Length)
 	local f = ZooDeck.frame(1)
-	check("cadrage : 6 parcelles d'un nouveau joueur, centre entre les 2 rangees", f.rows == 2 and f.cz == 8.5)
+	-- T8 (enclos grands) : grille a l'echelle DeckScale (avant : cz == 8,5 et (8 x 17 - 2) x DepthFill, echelle 1)
+	local K = ZooDeck.DeckScale
+	check(
+		"cadrage : 6 parcelles d'un nouveau joueur, centre entre les 2 rangees",
+		f.rows == 2 and math.abs(f.cz - ZooDeck.RowPitch / 2) < 1e-9 and math.abs(f.cz - 8.5 * K) < 1e-9
+	)
 	check(
 		"cadrage : span = profondeur des parcelles x DepthFill",
-		math.abs(ZooDeck.frame(24).span - (8 * 17 - 2) * ZooDeck.DepthFill) < 1e-9
+		math.abs(ZooDeck.frame(24).span - (8 * 17 - 2) * K * ZooDeck.DepthFill) < 1e-9
 	)
 end
 
@@ -200,7 +205,9 @@ do
 					local lim = ZooDeck.PenHalf - ZooDeck.FenceMargin + 1e-9
 					bodyIn = bodyIn and math.abs(dx) + half <= lim and math.abs(dz) + half <= lim
 					if lv >= 4 then
-						outOfShelter = outOfShelter and dz - half >= -3.2 - 1e-9 -- mur avant de l'abri a -3,4
+						-- mur avant de l'abri a -5,2 k + 1,8 (k = cote / 15 ; avant T8 : -3,4 et limite -3,2) : meme marge 0,2
+						local k = ZooDeck.PenSize / ZooDeck.BasePenSize
+						outOfShelter = outOfShelter and dz - half >= -5.2 * k + 2.0 - 1e-9
 					end
 					moved = moved or math.abs(dx - x0) > 0.5 or math.abs(dz - z0) > 0.5
 				end
@@ -351,8 +358,9 @@ for _, case in ipairs({
 		end
 	end
 	check(
-		tag .. string.format(" : recul %.0f dans [60, 220]", pose.Distance),
-		pose.Distance >= 60 and pose.Distance <= 220
+		-- T8 : borne haute = HubCamera.ZooMaxDistance (320, pont x1,4 ; avant 220)
+		tag .. string.format(" : recul %.0f dans [60, %d]", pose.Distance, HubCamera.ZooMaxDistance),
+		pose.Distance >= 60 and pose.Distance <= HubCamera.ZooMaxDistance
 	)
 	local seen = 0
 	for _, p in ipairs(pens) do

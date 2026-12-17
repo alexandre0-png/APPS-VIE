@@ -70,14 +70,17 @@ for name, kind in pairs(MODELS) do
 		check(name .. " : noms Nom__RRGGBB", named)
 		check(name .. " : nombre de noms = nombre de pieces", #m.names == m.parts)
 		if kind == "boat" then
+			-- T8 (enclos grands) : le plan du pont est a l'echelle ZooDeck.DeckScale ; le manifeste garde les cotes d'origine
+			-- (modele Blender inchange, mis a l'echelle a la pose) : cotes du manifeste x DeckScale = plan
+			local K = ZooDeck.DeckScale
 			local d = ZooDeck.deck(m.rows)
 			check(
 				name .. " : helices separees (2 pieces Helice_* par dirigeable)",
-				helices == 4 * ZooDeck.blimpsPerSide(d.Length)
+				helices == 4 * ZooDeck.blimpsPerSide(d.Length / K)
 			)
 			check(
-				name .. " : longueur de pont = plan ZooDeck",
-				near(m.deckLength, d.Length) and near(m.zFront, d.ZFront)
+				name .. " : longueur de pont = plan ZooDeck (x DeckScale)",
+				near(m.deckLength * K, d.Length) and near(m.zFront * K, d.ZFront)
 			)
 		elseif kind == "cannon" then
 			check("canon : pieces Tube et Affut separees", tube and affut)
@@ -157,9 +160,13 @@ check("stageRows : jamais moins que rows(n)", ZooDeck.stageRows(20, 2) == ZooDec
 check("stageRows : entree invalide", ZooDeck.stageRows(1, 0 / 0) == ZooDeck.MinRows)
 
 local spm = Assets.StudsPerM
+-- T8 : la coque est posee a Assets.StudsPerM x ZooDeck.DeckScale studs par metre (BoatFactory.approvedHull) ; tolerances
+-- de pose (proue -2, poupe +2) a la meme echelle
+local spmBoat = spm * ZooDeck.DeckScale
 for i, stage in ipairs(Assets.Boat) do
 	local m = M["boat_s" .. i]
 	if m then
+		local spm = spmBoat
 		local d = ZooDeck.deck(stage.Rows)
 		local target = ZooDeck.modelTarget(stage.Size, spm)
 		local g = ZooDeck.modelGauge(stage.Size, spm)
@@ -181,16 +188,22 @@ for i, stage in ipairs(Assets.Boat) do
 		local zMax = p[3] + stage.Size[3] * spm / 2
 		check(
 			string.format("etape %d : proue a la pointe du plan (%.1f vs %.1f)", i, zMin, d.ProwTip),
-			zMin <= d.ProwTip + 0.05 and zMin >= d.ProwTip - 2
+			zMin <= d.ProwTip + 0.05 and zMin >= d.ProwTip - 2 * ZooDeck.DeckScale
 		)
 		check(
 			string.format("etape %d : poupe au bout du pont (%.1f vs %.1f)", i, zMax, d.ZBack),
-			zMax >= d.ZBack - 0.05 and zMax <= d.ZBack + 2
+			zMax >= d.ZBack - 0.05 and zMax <= d.ZBack + 2 * ZooDeck.DeckScale
 		)
 		check(string.format("etape %d : dessus du pont a y = 0", i), near(p[2] + stage.DeckUp * spm, 0))
+		-- T8 : borne de longueur x DeckScale (avant <= Structure.MaxY 200 a l'echelle 1 ; le garde-fou Structure ne
+		-- borne que la HAUTEUR) ; et toujours sous le seuil BOAT_GIANT du diagnostic du hub (400, RenderDiag.hubVerdict)
 		check(
 			string.format("etape %d : longueur %.0f studs", i, zMax - zMin),
-			zMax - zMin <= AssetGauge.Families.Structure.MaxY
+			zMax - zMin <= AssetGauge.Families.Structure.MaxY * ZooDeck.DeckScale and zMax - zMin < 400
+		)
+		check(
+			string.format("etape %d : hauteur %.0f <= Structure.MaxY", i, stage.Size[2] * spm),
+			stage.Size[2] * spm <= AssetGauge.Families.Structure.MaxY
 		)
 	end
 end

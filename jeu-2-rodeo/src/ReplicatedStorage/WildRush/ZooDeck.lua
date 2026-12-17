@@ -12,17 +12,57 @@
 --   Collide = true (pont seulement), NoShadow = true, Spin = true (pale d'helice, tournee par le client) }.
 local ZooDeck = {}
 
-ZooDeck.Columns = { -17, 0, 17 } -- centres X des 3 colonnes d'enclos
-ZooDeck.RowPitch = 17 -- pas entre deux rangees (enclos 15 + allee 2)
-ZooDeck.PenSize = 15 -- cote interieur d'un enclos (clotures a +-7,5)
+-- ENCLOS GRANDS (T8, retours v112, Jeu-2-Rodeo-IMPL-ENCLOS-GRANDS.md) : « quand toutes les variantes seront dans les
+-- enclos, ce sera trop sature : les faire tous un peu plus grands, en fonction de la taille des especes ». Tout le plan du
+-- pont (parcelles, allees, coque, proue, maison, decor du pont, places des decors gagnes, arriere-plan, ciel) est a
+-- l'echelle uniforme DeckScale du plan d'origine (parcelle 15 -> 21 studs) ; la coque Blender V6 est mise a la meme
+-- echelle (AssetGauge, cible x DeckScale). Ni les animaux, ni les visiteurs, ni le canon de depart (objet de jeu :
+-- LaunchCannon, CannonMuzzle), ni les decors gagnes ne grandissent. Dans sa parcelle, chaque enclos a la taille de la
+-- CLASSE de son espece (ZooDeck.SizeClasses : petit 17, moyen 19, grand / geant 21 = parcelle), cloture avant (cote
+-- camera, panneaux) alignee sur l'allee. Le nombre de pieces ne change pas (budgets identiques).
+ZooDeck.DeckScale = 1.4
+local K = ZooDeck.DeckScale
+ZooDeck.BasePenSize = 15 -- parcelle d'origine (avant T8) : les positions du plan sont celles d'origine x DeckScale
+ZooDeck.Columns = { -17 * K, 0, 17 * K } -- centres X des 3 colonnes d'enclos (+-23,8)
+ZooDeck.RowPitch = 17 * K -- pas entre deux rangees (parcelle 21 + allee 2,8)
+ZooDeck.PenSize = 15 * K -- cote d'une PARCELLE = plus grand enclos (21 studs, clotures a +-10,5)
 ZooDeck.PenHalf = ZooDeck.PenSize / 2
 ZooDeck.MaxRows = 8
 ZooDeck.MinRows = 2 -- un nouveau joueur voit deja 6 parcelles (1 buffle + 5 parcelles libres)
 ZooDeck.MaxPens = #ZooDeck.Columns * ZooDeck.MaxRows -- 24 (= Hub.MaxPens)
-ZooDeck.HalfX = 28 -- demi-largeur du pont (colonnes +-17, demi-enclos 7,5, allee de bord 3,5)
-ZooDeck.FrontPad = 4 -- allee devant la premiere rangee (cote proue)
-ZooDeck.SternPad = 14 -- allee + maison de poupe derriere la derniere rangee
+ZooDeck.HalfX = 28 * K -- demi-largeur du pont (colonnes, demi-parcelle, allee de bord)
+ZooDeck.FrontPad = 4 * K -- allee devant la premiere rangee (cote proue)
+ZooDeck.SternPad = 14 * K -- allee + maison de poupe derriere la derniere rangee
 ZooDeck.FenceMargin = 0.5 -- un animal ne s'approche jamais a moins de 0,5 stud d'une cloture
+-- Longueur max d'un animal du zoo (garde-fou Animal de BoatFactory.zooAnimal) : celle d'avant T8 (parcelle 15 - 6) ; les
+-- enclos grandissent, pas les animaux.
+ZooDeck.AnimalMaxLen = 9
+
+-- CLASSES DE TAILLE (T8) : rayon au sol de l'animal du zoo (distance du pivot au coin le plus loin de sa boite, a la
+-- taille du zoo : hauteur Assets.AnimalHeight, longueur <= AnimalMaxLen), calcule depuis les manifestes des modeles
+-- approuves (art/out/*/manifest_*.json ; tests/enclosgrands.luau verifie la table contre eux), arrondi au 0,05 superieur.
+-- Classe = plus petit enclos ou 6 variantes tiennent a >= 70 % (ZooHerd.MinScale) ; geant : 4 au moins a >= 70 % dans la
+-- parcelle entiere, les autres variantes possedees en « +k » (vitrine : ecran d'habitat).
+ZooDeck.SizeClasses = {
+	{ Id = "S", Name = "petit", MaxRadius = 3.1, Pen = 17 },
+	{ Id = "M", Name = "moyen", MaxRadius = 3.55, Pen = 19 },
+	{ Id = "L", Name = "grand", MaxRadius = 4.0, Pen = 15 * K },
+	{ Id = "G", Name = "geant", MaxRadius = math.huge, Pen = 15 * K },
+}
+ZooDeck.FallbackClass = "L" -- espece absente de la table : grand enclos (jamais trop petit)
+-- stylua: ignore start
+ZooDeck.ZooRadius = {
+	Anaconda = 3.15, ArcticFox = 3.85, Bat = 3.3, Bear = 4.9, Bison = 3.45, Boar = 2.9, Buffalo = 5.1, Camel = 3.4,
+	Cheetah = 3.95, ChineseDragon = 4.75, Crane = 2.9, Crocodile = 5.1, Deer = 2.05, Eagle = 2.6, Elephant = 5.15,
+	EmperorPenguin = 1.7, Falcon = 2.4, Fennec = 3.3, Flamingo = 1.5, Fox = 2.35, Giraffe = 3, Goat = 2.05,
+	Gorilla = 4.1, Hare = 2, Hippo = 5.05, Horse = 4.65, Hydra = 4.8, Hyena = 3.3, Jackal = 3.35, Jaguar = 3.75,
+	KingPenguin = 1.55, Kirin = 4.65, Leopard = 4.2, Lion = 5.15, Llama = 2.1, Lynx = 2.7, Marmot = 3.2, Minotaur = 3.2,
+	Monitor = 4.7, Monkey = 1.6, Moose = 4.45, Mouflon = 2.25, MuskOx = 5.05, Oryx = 2.3, Ostrich = 2, Panda = 4.05,
+	Pangolin = 4.4, Parrot = 1.65, PolarBear = 4.8, Ptarmigan = 2.05, Puma = 4.6, Reindeer = 2.55, Rhino = 4.95,
+	Rooster = 1.9, Seal = 4.7, SnowOwl = 2.25, SnowPanther = 4.6, Tiger = 4.7, Tortoise = 4.05, Toucan = 2.05,
+	Vulture = 5.65, Walrus = 5.35, Wolf = 3.65, Yak = 5, Zebra = 3.4,
+}
+-- stylua: ignore end
 
 -- Budgets de pieces (bornes testees) : enclos le plus riche, bateau le plus long, ciel, canon.
 -- 38 (decors du pont, Jeu-2-Rodeo-IMPL-DECORS-PONT.md ; avant 40) : enclos procedural le plus riche 37 pieces (niveau 9),
@@ -100,6 +140,49 @@ local function spec(list, n, s, p, c, extra)
 	return out
 end
 
+-- Classe de taille d'une espece (table ZooDeck.SizeClasses).
+function ZooDeck.sizeClass(species: any)
+	local r = type(species) == "string" and ZooDeck.ZooRadius[species] or nil
+	if type(r) ~= "number" then
+		for _, c in ipairs(ZooDeck.SizeClasses) do
+			if c.Id == ZooDeck.FallbackClass then
+				return c
+			end
+		end
+	end
+	for _, c in ipairs(ZooDeck.SizeClasses) do
+		if r <= c.MaxRadius then
+			return c
+		end
+	end
+	return ZooDeck.SizeClasses[#ZooDeck.SizeClasses]
+end
+
+-- Cote de l'enclos (studs) d'une parcelle : classe de l'espece capturee ; parcelle ??? ou libre : parcelle entiere (une
+-- parcelle verrouillee ne revele jamais la taille de l'espece). Toujours <= PenSize.
+function ZooDeck.penSizeOf(entry: any): number
+	if ZooDeck.kindOf(entry) ~= "animal" then
+		return ZooDeck.PenSize
+	end
+	return math.min(ZooDeck.sizeClass(entry.Species).Pen, ZooDeck.PenSize)
+end
+
+-- Decalage (x, z) du centre de l'enclos dans sa parcelle : centre en x, cloture avant (cote camera, +Z, panneau) alignee
+-- sur celle de la parcelle.
+function ZooDeck.penOffset(size: number): (number, number)
+	local s = math.clamp(finite(size, ZooDeck.PenSize), 1, ZooDeck.PenSize)
+	return 0, (ZooDeck.PenSize - s) / 2
+end
+
+-- Met une liste de specs a l'echelle k autour de l'origine du plan (tailles et positions) : meme nombre de pieces.
+function ZooDeck.scaleSpecs(list: any, k: number)
+	for _, sp in ipairs(type(list) == "table" and list or {}) do
+		sp.S = { sp.S[1] * k, sp.S[2] * k, sp.S[3] * k }
+		sp.P = { sp.P[1] * k, sp.P[2] * k, sp.P[3] * k }
+	end
+	return list
+end
+
 -- GRILLE -----------------------------------------------------------------------------------------------------------------
 
 -- Rangees affichees pour n enclos (au moins MinRows, au plus MaxRows) ; les places restantes sont des parcelles libres.
@@ -132,14 +215,14 @@ function ZooDeck.deck(rows: number)
 		ZBack = zBack,
 		Length = zBack - zFront,
 		CZ = (zFront + zBack) / 2,
-		ProwTip = zFront - 20, -- bout de la proue (bec)
-		CannonZ = zFront - 11, -- canon de depart pose sur la pointe de la proue
+		ProwTip = zFront - 20 * K, -- bout de la proue (bec)
+		CannonZ = zFront - 11 * K, -- canon de depart pose sur la pointe de la proue
 	}
 end
 
 ZooDeck.FrameUp = 4
 ZooDeck.DepthFill = 1.3 -- la profondeur se raccourcit a ~45 degres : un peu plus de recul pour voir toutes les rangees
-ZooDeck.SignX = -4.5 -- panneau decale a gauche de l'entree : l'axe central de l'allee reste degage
+ZooDeck.SignX = -4.5 -- panneau decale a gauche de l'entree (enclos de 15 ; x cote / 15 au-dela) : l'allee reste degagee
 
 -- Cadrage camera du zoo (HubCamera.frameZoo) : centre (repere de la coque, y = pont) et plus grande dimension des parcelles.
 function ZooDeck.frame(n: number)
@@ -197,37 +280,34 @@ local function tree(list, x, z, leaf)
 	spec(list, "LeavesTop", { 1.8, 1.2, 1.8 }, { x + 0.3, 5.8, z - 0.2 }, leaf, { M = "Grass" })
 end
 
--- Plan d'une parcelle (repere : centre de la parcelle, y = 0 dessus du pont). Retour : specs, meta
--- meta = { Kind, Level, Label, Wander = rectangle de promenade (sans l'animal : voir wanderRect) }.
+-- Plan d'un enclos (repere : CENTRE DE L'ENCLOS, y = 0 dessus du pont). Retour : specs, meta
+-- meta = { Kind, Level, Label, Size, Wander = rectangle de promenade (sans l'animal : voir wanderRect) }.
 -- staged = true (BoatFactory, P3) : le foin / rocher / buisson (niveau 7) et le fanion (niveau 9) procéduraux sont omis,
 -- remplacés par les stades visuels d'enclos (ZooDeck.penStagePlan, props Blender) : même budget de pièces par enclos.
-function ZooDeck.penPlan(entry: any, staged: boolean?)
+-- size (T8) : cote de l'enclos (defaut ZooDeck.penSizeOf(entry)) ; les elements interieurs (abri, mare, arbres, decor,
+-- panneau) gardent leur taille et s'ecartent du centre en proportion (positions de l'enclos de 15 x cote / 15).
+function ZooDeck.penPlan(entry: any, staged: boolean?, size: number?)
 	local kind = ZooDeck.kindOf(entry)
 	local level = ZooDeck.levelOf(entry)
 	local f = ZooDeck.features(level)
 	local style = (type(entry) == "table" and ZooDeck.ZoneStyle[entry.Zone]) or DEFAULT_STYLE
-	local H = ZooDeck.PenHalf
+	local side = math.clamp(finite(size, ZooDeck.penSizeOf(entry)), 1, ZooDeck.PenSize)
+	local H = side / 2
+	local k = side / ZooDeck.BasePenSize -- ecart des elements interieurs (1 pour l'enclos de 15 d'origine)
 	local list = {}
 	local ground = kind == "animal" and style.Ground or (kind == "locked" and C.Locked or C.Free)
-	spec(list, "Ground", { ZooDeck.PenSize, 0.6, ZooDeck.PenSize }, { 0, 0.3, 0 }, ground, {
+	spec(list, "Ground", { side, 0.6, side }, { 0, 0.3, 0 }, ground, {
 		M = kind == "animal" and style.M or (kind == "free" and "Grass" or "SmoothPlastic"),
 	})
 	if kind == "locked" then
 		-- enclos ferme : bache tendue (2 pans en toit) et cadenas dore sur la cloture avant (repli du modele pen_locked)
-		spec(list, "Tarp", { ZooDeck.PenSize - 1, 0.4, ZooDeck.PenSize * 0.56 }, { 0, 3.3, -H * 0.5 }, C.Tarp, {
+		spec(list, "Tarp", { side - 1, 0.4, side * 0.56 }, { 0, 3.3, -H * 0.5 }, C.Tarp, {
 			M = "Fabric",
 		})
-		spec(
-			list,
-			"TarpStripe",
-			{ ZooDeck.PenSize - 1, 0.42, ZooDeck.PenSize * 0.56 },
-			{ 0, 3.3, H * 0.5 },
-			C.TarpStripe,
-			{
-				M = "Fabric",
-			}
-		)
-		spec(list, "Padlock", { 1.0, 0.9, 0.4 }, { 1.2, 1.4, H + 0.35 }, C.Gold, { M = "Metal" })
+		spec(list, "TarpStripe", { side - 1, 0.42, side * 0.56 }, { 0, 3.3, H * 0.5 }, C.TarpStripe, {
+			M = "Fabric",
+		})
+		spec(list, "Padlock", { 1.0, 0.9, 0.4 }, { 1.2 * k, 1.4, H + 0.35 }, C.Gold, { M = "Metal" })
 	end
 	-- cloture : 4 lisses + 4 poteaux d'angle (bois), blanche a deux lisses des le niveau 4
 	local fence = f.WhiteFence and C.White or C.Wood
@@ -237,10 +317,10 @@ function ZooDeck.penPlan(entry: any, staged: boolean?)
 		table.insert(rails, 1.2)
 	end
 	for _, y in ipairs(rails) do
-		spec(list, "Rail", { ZooDeck.PenSize + 0.4, 0.4, 0.4 }, { 0, y, -H }, fence, { M = fm })
-		spec(list, "Rail", { ZooDeck.PenSize + 0.4, 0.4, 0.4 }, { 0, y, H }, fence, { M = fm })
-		spec(list, "Rail", { 0.4, 0.4, ZooDeck.PenSize + 0.4 }, { -H, y, 0 }, fence, { M = fm })
-		spec(list, "Rail", { 0.4, 0.4, ZooDeck.PenSize + 0.4 }, { H, y, 0 }, fence, { M = fm })
+		spec(list, "Rail", { side + 0.4, 0.4, 0.4 }, { 0, y, -H }, fence, { M = fm })
+		spec(list, "Rail", { side + 0.4, 0.4, 0.4 }, { 0, y, H }, fence, { M = fm })
+		spec(list, "Rail", { 0.4, 0.4, side + 0.4 }, { -H, y, 0 }, fence, { M = fm })
+		spec(list, "Rail", { 0.4, 0.4, side + 0.4 }, { H, y, 0 }, fence, { M = fm })
 	end
 	for _, sx in ipairs({ -1, 1 }) do
 		for _, sz in ipairs({ -1, 1 }) do
@@ -252,7 +332,7 @@ function ZooDeck.penPlan(entry: any, staged: boolean?)
 	end
 	if f.Shelter then
 		-- abri : murs creme, toit sombre en gradins (voxel), porte face au centre de l'enclos
-		local x, z = -3.6, -5.2
+		local x, z = -3.6 * k, -5.2 * k
 		spec(list, "ShelterWall", { 6, 3.4, 3.6 }, { x, 2.3, z }, C.Wall)
 		spec(list, "ShelterRoof", { 7, 0.8, 4.6 }, { x, 4.4, z }, C.Roof)
 		spec(list, "ShelterRoof", { 5, 0.8, 3.2 }, { x, 5.2, z }, C.Roof)
@@ -260,25 +340,25 @@ function ZooDeck.penPlan(entry: any, staged: boolean?)
 		spec(list, "ShelterDoor", { 1.6, 2.2, 0.2 }, { x, 1.7, z + 1.85 }, C.Door)
 	end
 	if f.Pond then
-		spec(list, "PondRim", { 5, 0.3, 3.6 }, { 3.8, 0.75, 4.2 }, C.Rim, { M = "Sand" })
-		spec(list, "Water", { 4.2, 0.32, 2.8 }, { 3.8, 0.78, 4.2 }, C.Water, { T = 0.1 })
+		spec(list, "PondRim", { 5, 0.3, 3.6 }, { 3.8 * k, 0.75, 4.2 * k }, C.Rim, { M = "Sand" })
+		spec(list, "Water", { 4.2, 0.32, 2.8 }, { 3.8 * k, 0.78, 4.2 * k }, C.Water, { T = 0.1 })
 	end
 	local spots = { { 5.2, -5.2 }, { -5.4, 4.8 } }
 	for t = 1, f.Trees do
-		tree(list, spots[t][1], spots[t][2], style.Leaf)
+		tree(list, spots[t][1] * k, spots[t][2] * k, style.Leaf)
 	end
 	if f.Decor and not staged then
-		spec(list, "Hay", { 1.8, 1.2, 1.2 }, { -5.6, 1.2, 0.4 }, C.Hay, { M = "Fabric" })
-		spec(list, "Rock", { 1.6, 1.0, 1.4 }, { 5.8, 1.1, -0.8 }, C.Rock, { M = "Slate" })
-		spec(list, "Bush", { 1.6, 1.2, 1.6 }, { 1.8, 1.2, -6.2 }, C.Flower, { M = "Grass" })
+		spec(list, "Hay", { 1.8, 1.2, 1.2 }, { -5.6 * k, 1.2, 0.4 * k }, C.Hay, { M = "Fabric" })
+		spec(list, "Rock", { 1.6, 1.0, 1.4 }, { 5.8 * k, 1.1, -0.8 * k }, C.Rock, { M = "Slate" })
+		spec(list, "Bush", { 1.6, 1.2, 1.6 }, { 1.8 * k, 1.2, -6.2 * k }, C.Flower, { M = "Grass" })
 	end
 	if f.Flag and not staged then
-		spec(list, "FlagPole", { 0.3, 4, 0.3 }, { 6.6, 2.6, -6.6 }, C.White)
-		spec(list, "Flag", { 0.12, 1.2, 1.8 }, { 6.6, 4.0, -5.7 }, C.Gold, { M = "Fabric" })
+		spec(list, "FlagPole", { 0.3, 4, 0.3 }, { 6.6 * k, 2.6, -6.6 * k }, C.White)
+		spec(list, "Flag", { 0.12, 1.2, 1.8 }, { 6.6 * k, 4.0, -5.7 * k }, C.Gold, { M = "Fabric" })
 	end
 	-- panneau devant la cloture avant (cote camera) : nom + niveau, ??? ou LIBRE
-	spec(list, "SignPost", { 0.4, 1.6, 0.4 }, { ZooDeck.SignX, 1.4, H + 0.6 }, C.Wood, { M = "Wood" })
-	spec(list, "Sign", { 3.2, 1.2, 0.25 }, { ZooDeck.SignX, 2.6, H + 0.6 }, C.Sign)
+	spec(list, "SignPost", { 0.4, 1.6, 0.4 }, { ZooDeck.SignX * k, 1.4, H + 0.6 }, C.Wood, { M = "Wood" })
+	spec(list, "Sign", { 3.2, 1.2, 0.25 }, { ZooDeck.SignX * k, 2.6, H + 0.6 }, C.Sign)
 	local label
 	if kind == "animal" then
 		label = "Niv. " .. tostring(level)
@@ -287,19 +367,22 @@ function ZooDeck.penPlan(entry: any, staged: boolean?)
 	else
 		label = "LIBRE"
 	end
-	return list, { Kind = kind, Level = level, Label = label, Shelter = f.Shelter }
+	return list, { Kind = kind, Level = level, Label = label, Shelter = f.Shelter, Size = side }
 end
 
 -- Rectangle de promenade du CENTRE d'un animal de demi-longueur halfLength (le modele tourne : plus grande demi-dimension),
--- repere de la parcelle : { cx, cz, hx, hz }. Jamais a travers une cloture (marge FenceMargin) ni dans l'abri (niveau 4+).
-function ZooDeck.wanderRect(level: number, halfLength: number)
-	local H = ZooDeck.PenHalf
+-- repere de l'enclos : { cx, cz, hx, hz }. Jamais a travers une cloture (marge FenceMargin) ni dans l'abri (niveau 4+).
+-- size (T8) : cote de l'enclos procedural (defaut PenSize) ; l'abri recule avec lui (positions x cote / 15).
+function ZooDeck.wanderRect(level: number, halfLength: number, size: number?)
+	local side = math.clamp(finite(size, ZooDeck.PenSize), 1, ZooDeck.PenSize)
+	local H = side / 2
+	local k = side / ZooDeck.BasePenSize
 	local h = math.max(finite(halfLength, 0), 0)
 	local m = ZooDeck.FenceMargin + h
 	local xMin, xMax = -H + m, H - m
 	local zMin, zMax = -H + m, H - m
 	if ZooDeck.features(level).Shelter then
-		zMin = math.max(zMin, -3.2 + h) -- devant l'abri (mur avant a z = -3,4)
+		zMin = math.max(zMin, -5.2 * k + 2.0 + h) -- devant l'abri (mur avant a z = -5,2 k + 1,8)
 	end
 	local out = { cx = (xMin + xMax) / 2, cz = (zMin + zMax) / 2 }
 	out.hx = math.max((xMax - xMin) / 2, 0)
@@ -314,7 +397,7 @@ function ZooDeck.blimpsPerSide(length: number): number
 	return math.clamp(math.ceil(finite(length, 0) / 55), 1, 3)
 end
 
-local function blimp(list, x, y, z, scale, withStrut)
+local function blimp(list, x, y, z, scale, withStrut, halfX)
 	local s = scale or 1
 	spec(list, "BlimpBody", { 14 * s, 8 * s, 8 * s }, { x, y, z }, C.Blimp, { Sh = "Cylinder", Dir = { 0, 0, 1 } })
 	spec(list, "BlimpBand", { 1.2 * s, 8.6 * s, 8.6 * s }, { x, y, z - 3.6 * s }, C.Band, {
@@ -332,7 +415,7 @@ local function blimp(list, x, y, z, scale, withStrut)
 		spec(list, "Blade", { 0.5, 7, 0.4 }, { x, y, z + 10.4 }, C.Blade, { Spin = true })
 		spec(list, "Blade", { 7, 0.5, 0.4 }, { x, y, z + 10.4 }, C.Blade, { Spin = true })
 		local side = x > 0 and 1 or -1
-		local inner = side * ZooDeck.HalfX
+		local inner = side * (halfX or ZooDeck.HalfX)
 		local outer = x - side * 3.5
 		spec(list, "Strut", { math.abs(outer - inner), 0.8, 0.8 }, { (inner + outer) / 2, y - 1, z }, C.Band, {
 			M = "Wood",
@@ -342,10 +425,11 @@ end
 
 -- Coque voxel en gradins, pont clair, proue en pointe, rambardes blanches, maison de poupe a toit sombre, fanions (un par
 -- zone ouverte, rang `tier`), dirigeables creme sur les flancs. Repere : y = 0 dessus du pont.
+-- T8 : dessine aux cotes d'origine puis mis a l'echelle DeckScale (comme la coque Blender) : memes pieces.
 function ZooDeck.boatPlan(rows: number, tier: number?)
 	local d = ZooDeck.deck(rows)
 	local list = {}
-	local W, L, cz, zF, zB = d.HalfX, d.Length, d.CZ, d.ZFront, d.ZBack
+	local W, L, cz, zF, zB = d.HalfX / K, d.Length / K, d.CZ / K, d.ZFront / K, d.ZBack / K
 	spec(list, "Deck", { 2 * W, 1, L }, { 0, -0.5, cz }, C.Deck, { M = "WoodPlanks", Collide = true })
 	spec(list, "HullBand", { 2 * W + 1, 1.6, L + 1 }, { 0, -1.6, cz }, C.HullBand)
 	spec(list, "Hull", { 2 * W - 4, 2.2, L - 4 }, { 0, -3.5, cz }, C.Hull2)
@@ -397,9 +481,10 @@ function ZooDeck.boatPlan(rows: number, tier: number?)
 	for _, sx in ipairs({ -1, 1 }) do
 		for k = 1, per do
 			local z = zF + L * (k - 0.5) / per
-			blimp(list, sx * (W + 11), 3, z, 1, true)
+			blimp(list, sx * (W + 11), 3, z, 1, true, W)
 		end
 	end
+	ZooDeck.scaleSpecs(list, K)
 	return list, d
 end
 
@@ -445,9 +530,11 @@ ZooDeck.FarShips = 3
 -- Ancres du ciel (meme tirage que skyPlan) : nuages { x, y, z, w } et dirigeables lointains { x, y, z }, repere de la
 -- coque (y = pont). Servent aussi a poser les nuages et dirigeables Blender approuves (Assets.Ambient, BoatFactory).
 -- Contrainte camera : la camera du zoo est au-dessus du cote +Z ; un nuage au-dessus du pont reste loin sur les cotes
--- (|x| >= 75) ; les autres flottent sous le pont.
+-- (|x| >= 75) ; les autres flottent sous le pont. T8 : tirage aux cotes d'origine, x et z a l'echelle DeckScale (le pont
+-- grandit), hauteurs et tailles inchangees.
 function ZooDeck.skyAnchors(rows: number, seed: number?)
 	local d = ZooDeck.deck(rows)
+	local zF, len = d.ZFront / K, d.Length / K
 	local r = rng(seed or 7)
 	local clouds, ships = {}, {}
 	for i = 1, ZooDeck.CloudCount do
@@ -457,21 +544,21 @@ function ZooDeck.skyAnchors(rows: number, seed: number?)
 		if high then
 			x = side * (80 + r() * 70)
 			y = 10 + r() * 25
-			z = d.ZFront - 40 + r() * (d.Length + 60)
+			z = zF - 40 + r() * (len + 60)
 		else
 			x = (r() * 2 - 1) * 160
 			y = -30 - r() * 45
-			z = d.ZFront - 80 + r() * (d.Length + 120)
+			z = zF - 80 + r() * (len + 120)
 		end
 		local w = 14 + r() * 16
-		table.insert(clouds, { x = x, y = y, z = z, w = w })
+		table.insert(clouds, { x = x * K, y = y, z = z * K, w = w })
 	end
 	for i = 1, ZooDeck.FarShips do
 		local side = (i % 2 == 0) and 1 or -1
 		local x = side * (110 + r() * 60)
-		local z = d.ZFront - 60 + r() * (d.Length + 40)
+		local z = zF - 60 + r() * (len + 40)
 		local y = 15 + r() * 25
-		table.insert(ships, { x = x, y = y, z = z })
+		table.insert(ships, { x = x * K, y = y, z = z * K })
 	end
 	return clouds, ships
 end
@@ -595,10 +682,11 @@ function ZooDeck.penBiome(entry: any): string
 end
 
 -- Echelle reelle (studs par metre) d'un enclos-diorama dont la plus grande dimension XZ mesuree vaut `longest` studs ;
--- nil si la mesure sort de +-ModelTolerance autour de PenSize (le modele n'est alors pas utilise).
-function ZooDeck.penArtScale(longest: number): number?
+-- nil si la mesure sort de +-ModelTolerance autour du cote voulu `size` (defaut PenSize ; T8 : cote de la classe).
+function ZooDeck.penArtScale(longest: number, size: number?): number?
 	local m = finite(longest, 0)
-	if m <= 0 or math.abs(m / ZooDeck.PenSize - 1) > ZooDeck.ModelTolerance then
+	local want = finite(size, ZooDeck.PenSize)
+	if m <= 0 or want <= 0 or math.abs(m / want - 1) > ZooDeck.ModelTolerance then
 		return nil
 	end
 	return m / ZooDeck.PenArt.Span
@@ -616,8 +704,8 @@ function ZooDeck.penArtWander(halfLength: number, scale: number)
 end
 
 -- Parcelle a enclos-diorama : seulement le panneau (le modele porte sol, cloture et decor). Meme meta que penPlan.
-function ZooDeck.penArtPlan(entry: any)
-	local specs, meta = ZooDeck.penPlan(entry)
+function ZooDeck.penArtPlan(entry: any, size: number?)
+	local specs, meta = ZooDeck.penPlan(entry, nil, size)
 	local out = {}
 	for _, sp in ipairs(specs) do
 		if sp.N == "SignPost" or sp.N == "Sign" then
@@ -748,15 +836,17 @@ ZooDeck.StageItems = STAGE_ITEMS
 
 -- Elements du stade d'un niveau, poses pour un diorama (art = true, scale = studs/m du diorama : sol a PenArt.Top * scale)
 -- ou un enclos procedural (sol a 0,6). Retour : liste { N, G, K, F, T, Half, Parts, Sh, x, z, y, Yaw } (copies).
-function ZooDeck.penStagePlan(level: number, art: boolean?, scale: number?)
+-- size (T8) : cote de l'enclos procedural (defaut PenSize) : positions de l'enclos de 15 x cote / 15, comme l'abri.
+function ZooDeck.penStagePlan(level: number, art: boolean?, scale: number?, size: number?)
 	local out = {}
 	local items = STAGE_ITEMS[ZooDeck.penStage(level)]
 	if not items then
 		return out
 	end
 	local y = art and ZooDeck.PenArt.Top * math.max(finite(scale, 0), 0) or 0.6
+	local k = math.clamp(finite(size, ZooDeck.PenSize), 1, ZooDeck.PenSize) / ZooDeck.BasePenSize
 	for _, it in ipairs(items) do
-		local pos = it.Proc
+		local pos = { it.Proc[1] * k, it.Proc[2] * k }
 		if art then
 			-- diorama : adosse a la cloture arriere (cote proue), dans la cloture, quelle que soit l'echelle (+-3 %)
 			local fence = ZooDeck.PenArt.Fence * math.max(finite(scale, 0), 0)
@@ -877,11 +967,12 @@ function ZooDeck.mainZone(entries: any): string
 	return zone
 end
 
+-- T8 : places et tailles a l'echelle DeckScale (comme la maison de poupe de la coque, qu'ils encadrent).
 function ZooDeck.deckProps(rows: number, zone: string?)
 	local d = ZooDeck.deck(rows)
-	local hz = d.ZBack - 7
+	local hz = d.ZBack / K - 7
 	local tile = ZooDeck.TileOfZone[zone or ""] or "sand"
-	return {
+	local list = {
 		{
 			Group = "Buildings",
 			Key = "market_stall",
@@ -904,6 +995,10 @@ function ZooDeck.deckProps(rows: number, zone: string?)
 			OnPlinth = true,
 		},
 	}
+	for _, it in ipairs(list) do
+		it.x, it.z, it.Target = it.x * K, it.z * K, it.Target * K
+	end
+	return list
 end
 
 -- Hauteur (studs) du dessus d'une tuile-socle posee avec la plus grande dimension XZ `longest` (studs).
@@ -1010,9 +1105,11 @@ end
 function ZooDeck.backdropPlan(rows: number, zone: string?)
 	local d = ZooDeck.deck(rows)
 	local list = ZooDeck.BackdropOfZone[zone or ""] or ZooDeck.BackdropOfZone.Savanna
+	-- T8 : ecart a l'axe du canon et recul au-dela de la proue a l'echelle DeckScale (la proue grandit) ; ilots inchanges
+	local clear = ZooDeck.BackdropClearX * K
 	local anchors = {
-		{ x = -(ZooDeck.BackdropClearX + ZooDeck.IsletSpan / 2 + 1), z = d.ProwTip - 24 },
-		{ x = ZooDeck.BackdropClearX + ZooDeck.IsletSpan / 2 + 3, z = d.ProwTip - 34 },
+		{ x = -(clear + ZooDeck.IsletSpan / 2 + 1), z = d.ProwTip - 24 * K },
+		{ x = clear + ZooDeck.IsletSpan / 2 + 3, z = d.ProwTip - 34 * K },
 	}
 	local out, used = {}, 0
 	for i, islet in ipairs(list) do
@@ -1081,7 +1178,7 @@ ZooDeck.DeckDecorBudget = 40 -- pieces au plus pour tous les decors gagnes poses
 ZooDeck.DeckDecorMax = 10 -- decors visibles au plus (priorite : rarete puis acquisition la plus recente)
 ZooDeck.DeckDecorBig = { hx = 3, hz = 3 }
 ZooDeck.DeckDecorSmall = { hx = 1, hz = 2.5 }
-ZooDeck.DeckDecorEdgeX = 26
+ZooDeck.DeckDecorEdgeX = 26 * K -- entre les poteaux des parcelles exterieures (24,5 x DeckScale) et la rambarde
 function ZooDeck.deckDecorSlots(rows: number)
 	local d = ZooDeck.deck(rows)
 	local B, S = ZooDeck.DeckDecorBig, ZooDeck.DeckDecorSmall
@@ -1090,14 +1187,15 @@ function ZooDeck.deckDecorSlots(rows: number)
 		table.insert(out, { Class = class, x = x, z = z, hx = r.hx, hz = r.hz, Yaw = math.pi })
 	end
 	-- grandes places : 2 par epaule de la proue (dans l'ordre : interieur gauche, interieur droit, exterieur...)
+	-- T8 : places a l'echelle DeckScale (epaules de la proue, allees), tailles inchangees (les decors ne grandissent pas)
 	for _, x in ipairs({ 11, 17.6 }) do
-		add("L", -x, -12.6, B)
-		add("L", x, -12.6, B)
+		add("L", -x * K, -12.6 * K, B)
+		add("L", x * K, -12.6 * K, B)
 	end
 	-- petites places : allee avant puis le long des rangees, alternees gauche / droite
 	local ex = ZooDeck.DeckDecorEdgeX
-	add("S", -ex, d.ZFront + 2, { hx = S.hx, hz = 1.5 })
-	add("S", ex, d.ZFront + 2, { hx = S.hx, hz = 1.5 })
+	add("S", -ex, d.ZFront + 2 * K, { hx = S.hx, hz = 1.5 })
+	add("S", ex, d.ZFront + 2 * K, { hx = S.hx, hz = 1.5 })
 	for r = 0, d.Rows - 1 do
 		add("S", -ex, r * ZooDeck.RowPitch, S)
 		add("S", ex, r * ZooDeck.RowPitch, S)

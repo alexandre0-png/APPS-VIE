@@ -78,11 +78,16 @@ function Hub.starterSpeciesFor(data, hasZooSave)
 end
 
 -- Enclos visibles (refonte C1, retour v91) : 24 parcelles = 3 colonnes x 8 rangees sur un pont procedural qui s'allonge
--- avec les rangees (ZooDeck : meme grille, enclos de 15 studs). Plus d'annexe : le pont couvre toujours toutes les rangees.
+-- avec les rangees (ZooDeck : meme grille, parcelles de 21 studs depuis T8). Plus d'annexe : le pont couvre toujours toutes les rangees.
 -- Les positions sont purement visuelles (rien n'est sauvegarde par position).
+-- T8 (enclos grands) : meme grille que ZooDeck, a l'echelle ZooDeck.DeckScale (1,4 : parcelles de 21, pas de 23,8).
 Hub.MaxPens = 24
-Hub.PenColumns = { -17, 0, 17 }
-Hub.PenRows = { 0, 17, 34, 51, 68, 85, 102, 119 }
+Hub.DeckScale = 1.4 -- = ZooDeck.DeckScale (tests/hub.luau verifie la grille complete)
+Hub.PenColumns = { -17 * Hub.DeckScale, 0, 17 * Hub.DeckScale }
+Hub.PenRows = {}
+for r = 0, 7 do
+	Hub.PenRows[r + 1] = r * (17 * Hub.DeckScale)
+end
 Hub.DeckRows = 8
 
 -- Decalage (x, z) du centre de l'enclos i (1 a MaxPens) par rapport a l'origine de la coque.
