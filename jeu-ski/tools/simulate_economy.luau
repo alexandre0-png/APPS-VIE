@@ -65,12 +65,13 @@ for _, name in { "novice", "average", "expert" } do
 	print("")
 	print(
 		string.format(
-			"-- %s : %.0f h de jeu, %d pièces gagnées (activités %d, missions %d, premières fois %d), dépensées %d, solde %d",
+			"-- %s : %.0f h de jeu, %d pièces gagnées (activités %d, missions %d, série %d, premières fois %d), dépensées %d, solde %d",
 			name,
 			r.playHours,
 			r.coinsEarned,
 			r.coinsFromActivities,
 			r.coinsFromMissions,
+			r.coinsFromStreak,
 			r.coinsFromFirstTimes,
 			r.coinsSpent,
 			r.balance
