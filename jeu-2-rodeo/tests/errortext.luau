@@ -128,9 +128,9 @@ check(
 		and F.BOSS_LINE_PERMANENT == false
 		and F.SOON_ITEMS == false
 		and F.PURCHASE_BANNERS_IN_MISSIONS == false
-		and F.DIAGNOSTICS == true
+		and F.DIAGNOSTICS == false
 )
-check("drapeau inconnu = false (jamais d'erreur)", Launch.on("NOPE") == false and Launch.on("DIAGNOSTICS") == true)
+check("drapeau inconnu = false (jamais d'erreur)", Launch.on("NOPE") == false and Launch.on("DIAGNOSTICS") == false)
 -- chaque drapeau est reellement lu par le client (sinon il ne servirait a rien)
 do
 	local dir = "src/StarterPlayer/StarterPlayerScripts/"

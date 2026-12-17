@@ -274,7 +274,7 @@ do
 		src("ReplicatedStorage/WildRush/ZooActions.lua"):find("ZooData", 1, true) == nil
 	)
 	-- regles
-	check("DIAGNOSTICS = true", src("ReplicatedStorage/WildRush/Launch.lua"):find("DIAGNOSTICS = true", 1, true) ~= nil)
+	check("DIAGNOSTICS = false", src("ReplicatedStorage/WildRush/Launch.lua"):find("DIAGNOSTICS = false", 1, true) ~= nil)
 	local okGit, ref =
 		pcall(process.exec, "git", { "show", "9e93032:jeu-2-rodeo/src/ReplicatedStorage/WildRush/ShopCatalog.lua" })
 	if okGit and ref.ok then

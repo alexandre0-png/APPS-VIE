@@ -96,6 +96,8 @@ local function boot(opts)
 	opts = opts or {}
 	local seen = {}
 	opts.beforeBoot = function(world)
+		-- les lignes [Revive] n'existent qu'avec le drapeau DIAGNOSTICS (coupe a la sortie publique) : rallume pour ce test
+		world.module("WildRush/Launch").Flags.DIAGNOSTICS = true
 		local Track = world.module("Services/Track")
 		local animate = Track.Animate
 		Track.Animate = function(self, t, px, pz, ...)
