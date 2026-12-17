@@ -27,6 +27,7 @@ local VariantSeen = require(WildRush:WaitForChild("VariantSeen")) -- variantes �
 local MenuKit = require(WildRush:WaitForChild("MenuKit")) -- interieur des panneaux (cartes, portraits, barres, pastilles)
 local IslandProgress = require(WildRush:WaitForChild("IslandProgress")) -- ile d'une espece (bandeau d'objectif)
 local AnimalConfig = require(WildRush:WaitForChild("AnimalConfig")) -- couleur de base (portrait de repli)
+local Catalog = require(WildRush:WaitForChild("Catalog")) -- rarete d'une espece (cadre et gemme du portrait)
 
 local ZooUI = {}
 ZooUI.__index = ZooUI
@@ -761,7 +762,7 @@ function ZooUI:TokenBand(order)
 	order += 1
 	local W = self:CardW()
 	local f = card(self.content, "TokenBand", order, 64, ROW)
-	MenuKit.icon(f, "TokenIcon", "billet_zoo", UI.Coin, { x = 10, y = 12, w = 40, h = 40 }, "J")
+	MenuKit.picto(f, "TokenIcon", "jeton_amelioration", UI.Coin, { x = 10, y = 12, w = 40, h = 40 }, "J")
 	local t = label(f, band.Text, UDim2.fromOffset(58, 4), UDim2.fromOffset(W - 68, 56), { color = GOLD, max = 20 })
 	t.Name = "TokenText"
 	return order
@@ -1001,6 +1002,31 @@ local function habitatPortrait(parent, name, speciesId, r)
 	})
 end
 
+-- Rarete de l'espece (Catalog) : Common .. Legendary.
+local function speciesRarity(speciesId)
+	local sp = Catalog.get(speciesId)
+	return sp and sp.Rarity or "Common"
+end
+
+-- Portrait ENCADRE (menus pictos, T9) : dans la case box, le portrait (box / 1,4) et, par-dessus, le cadre de rarete
+-- cadre_* (1,4 x le portrait : son centre transparent degage tout le portrait).
+local function framedPortrait(parent, name, speciesId, box)
+	local side = math.min(box.w, box.h)
+	local ps = math.floor(side / MenuKit.Style.FRAME_SCALE)
+	local pr = {
+		x = box.x + math.floor((box.w - ps) / 2),
+		y = box.y + math.floor((box.h - ps) / 2),
+		w = ps,
+		h = ps,
+	}
+	local portrait = habitatPortrait(parent, name, speciesId, pr)
+	local frame = MenuKit.rarityFrame(parent, "RarityFrame", speciesRarity(speciesId), pr)
+	if frame then
+		frame.ZIndex = portrait.ZIndex + 2
+	end
+	return portrait, frame
+end
+
 -- Cartes d'habitat (menus interieur) : portrait de l'espece, nom, « Niveau n » + 9 segments, gain en pieces/min avec
 -- l'icone de piece, pastille « POSSIBLE » sous le portrait quand l'amelioration est payable ; withUpgrade = bouton
 -- AMÉLIORER (cout) a droite. Toucher la carte (zone gauche) ouvre l'ecran « Habitat des X ». Liste vide : etat vide
@@ -1024,28 +1050,37 @@ function ZooUI:RenderHabitatCards(order, withUpgrade)
 		local right = withUpgrade and math.clamp(math.floor(W * 0.34), 112, 190) or 30
 		local x0 = 10 + s + 10
 		local tw = math.max(60, W - x0 - right - 16)
-		habitatPortrait(c, "Portrait", h.Id, { x = 10, y = 10, w = s, h = s })
+		framedPortrait(c, "Portrait", h.Id, { x = 10, y = 10, w = s, h = s })
 		if h.CanUpgrade then
 			MenuKit.pill(c, "UpgradeHint", "can", { x = 4, y = s + 14, w = s + 12, h = 22 }, "POSSIBLE")
 		end
 		local name = MenuKit.line(c, "HabitatName", h.Name, 20, DARK, nil, true)
 		MenuKit.place(name, { x = x0, y = 8, w = tw, h = 26 })
-		local lv = MenuKit.line(c, "Level", string.format("Niveau %d", h.Level or 1), 16, DARK, nil, true)
-		local lvW = math.min(92, math.floor(tw * 0.42))
-		MenuKit.place(lv, { x = x0, y = 36, w = lvW, h = 24 })
+		-- niveau : picto « niveau_habitat » + « Niv. n » + 9 segments (icone d'abord, texte court)
+		MenuKit.picto(c, "LevelIcon", "niveau_habitat", UI.Segment, { x = x0, y = 34, w = 28, h = 28 }, "N")
+		local lv = MenuKit.line(c, "Level", string.format("Niv. %d", h.Level or 1), 16, DARK, nil, true)
+		local lvW = math.min(64, math.floor(tw * 0.34))
+		MenuKit.place(lv, { x = x0 + 32, y = 36, w = lvW, h = 24 })
 		local bar = segmentBar(c, h.Level or 1, 9)
-		bar.Position = UDim2.fromOffset(x0 + lvW + 4, 38)
-		bar.Size = UDim2.fromOffset(math.max(40, tw - lvW - 4), 20)
-		local _, income = MenuKit.coins(
-			c,
-			"IncomeBox",
+		bar.Position = UDim2.fromOffset(x0 + 32 + lvW + 4, 38)
+		bar.Size = UDim2.fromOffset(math.max(40, tw - lvW - 36), 20)
+		-- gain : picto « pieces_minute » + « +N pieces/min »
+		local incomeBox = Instance.new("Frame")
+		incomeBox.Name = "IncomeBox"
+		incomeBox.BackgroundTransparency = 1
+		incomeBox.Parent = c
+		MenuKit.place(incomeBox, { x = x0, y = 64, w = tw, h = 28 })
+		MenuKit.picto(incomeBox, "IncomeIcon", "pieces_minute", UI.Coin, { x = 0, y = 0, w = 28, h = 28 }, "$")
+		local income = MenuKit.line(
+			incomeBox,
+			"Income",
 			string.format("+%s pièces/min", Model.number(h.IncomeWithPerks or h.Income or 0)),
-			{ x = x0, y = 64, w = tw, h = 26 },
 			18,
-			DARK
+			DARK,
+			nil,
+			true
 		)
-		income.Name = "Income"
-		income.TextStrokeTransparency = 1
+		MenuKit.place(income, { x = 32, y = 0, w = math.max(20, tw - 32), h = 28 })
 		if h.Warning then
 			local warn = MenuKit.lockLine(
 				c,
@@ -1137,8 +1172,8 @@ function ZooUI:HabitatBanner(order, d)
 	local nav = #rows > 1
 	local left = nav and 60 or 10
 	if W >= 300 then
-		habitatPortrait(banner, "Portrait", d.Id, { x = left, y = 6, w = 52, h = 52 })
-		left += 58
+		framedPortrait(banner, "Portrait", d.Id, { x = left, y = 4, w = 56, h = 56 })
+		left += 60
 	end
 	local bt = label(
 		banner,
@@ -1208,7 +1243,8 @@ function ZooUI:RenderHabitat()
 	if goal then
 		order += 1
 		local g = card(self.content, "HabitatGoal", order, 72, rgb(Theme.Buttons.Gold.Edge))
-		MenuKit.icon(g, "GoalIcon", "trophee", UI.Coin, { x = 10, y = 12, w = 46, h = 46 }, "!")
+		-- objectif d'habitat en picto (niveau_habitat : niveau a atteindre ou ameliorations d'habitats)
+		MenuKit.picto(g, "GoalIcon", "niveau_habitat", UI.Coin, { x = 10, y = 12, w = 46, h = 46 }, "!")
 		local gt = MenuKit.line(g, "GoalText", goal.Text, 18, WHITE)
 		MenuKit.place(gt, { x = 66, y = 6, w = W - 76, h = 26 })
 		MenuKit.segBar(g, "GoalBar", goal.Have, goal.Target, { x = 66, y = 38, w = W - 76, h = 20 }, { color = GOLD })
@@ -1220,7 +1256,7 @@ function ZooUI:RenderHabitat()
 	local owned, total = Variants.ownedCount(self.opts.getVariants and self.opts.getVariants() or {}, d.Id)
 	local forms = HabitatPerks.nameForms(d.Id)
 	local half = math.floor((W - 20) * 0.5)
-	MenuKit.icon(info, "TamedIcon", "patte", Theme.Palette.Ochre, { x = 8, y = 12, w = 30, h = 30 }, "P")
+	MenuKit.picto(info, "TamedIcon", "especes_capturees", Theme.Palette.Ochre, { x = 8, y = 12, w = 30, h = 30 }, "P")
 	local tamed = label(
 		info,
 		MenuModel.tamedText(math.max(owned, 1), total, forms and forms.Singular or d.Name, forms and forms.Plural),
@@ -1229,7 +1265,7 @@ function ZooUI:RenderHabitat()
 		{ max = 20 }
 	)
 	tamed.Name = "Tamed"
-	MenuKit.icon(info, "IncomeIcon", "piece", UI.Coin, { x = 14 + half, y = 12, w = 30, h = 30 }, "$")
+	MenuKit.picto(info, "IncomeIcon", "pieces_minute", UI.Coin, { x = 14 + half, y = 12, w = 30, h = 30 }, "$")
 	local inc = label(
 		info,
 		d.IncomeText,
@@ -1282,14 +1318,43 @@ function ZooUI:RenderHabitat()
 		end
 	end
 
-	-- niveau : pastille « Niveau n » et barre de 9 segments hexagonaux
+	-- menus pictos (T9) : variantes en vignettes colorees (couleur principale de la variante) avec la gemme de leur
+	-- rarete (rarete_*) ; le nom passe a droite de la vignette. Ne touche ni a l'ordre ni a l'etiquette « NOUVEAU ».
+	local vbox = self.content:FindFirstChild("HabitatVariants")
+	for _, c in ipairs(#chips > 0 and chips or {}) do
+		local chip = vbox and vbox:FindFirstChild("Variant_" .. c.Id)
+		if chip then
+			local v = Variants.get(c.Id)
+			local main = v and v.Colors and v.Colors.Main
+			local sw = MenuKit.shape(
+				chip,
+				"Swatch",
+				typeof(main) == "Color3" and main or (type(main) == "table" and rgb(main) or ROW),
+				{ x = 2, y = 2, w = 32, h = 32 },
+				8
+			)
+			MenuKit.stroke(sw, 2, EDGE)
+			MenuKit.gem(sw, "Gem", c.Rarity, { x = 2, y = 2, w = 28, h = 28 })
+			local vn = chip:FindFirstChild("VariantName")
+			if vn then
+				vn.Position = UDim2.fromOffset(40, 2)
+				vn.Size = UDim2.new(c.New and 0.6 or 1, -42, 1, -4)
+			end
+		end
+	end
+
+	-- niveau : picto « niveau_habitat », pastille « Niveau n », puis niveau actuel -> suivant en pictos (niveau_n,
+	-- fleche, niveau_n+1 ; niveau_max au bout) et barre de 9 segments hexagonaux
 	order += 1
 	local levelBox = card(self.content, "HabitatLevel", order, 100, SLATE)
+	local groupW = 36 + 124 + (d.Maxed and 44 or 112)
+	local gx = math.max(6, math.floor((W - groupW) / 2))
+	MenuKit.picto(levelBox, "LevelIcon", "niveau_habitat", UI.Segment, { x = gx, y = 8, w = 32, h = 32 }, "N")
 	local pill = label(
 		levelBox,
 		string.format("Niveau %d", d.Level),
-		UDim2.new(0.5, -75, 0, 8),
-		UDim2.fromOffset(150, 34),
+		UDim2.fromOffset(gx + 36, 8),
+		UDim2.fromOffset(120, 34),
 		{ align = Enum.TextXAlignment.Center, max = 24 }
 	)
 	pill.Name = "LevelText"
@@ -1300,6 +1365,23 @@ function ZooUI:RenderHabitat()
 	pillStroke.Thickness = 2
 	pillStroke.Color = EDGE
 	pillStroke.Parent = pill
+	local px = gx + 36 + 124
+	if d.Maxed then
+		MenuKit.picto(levelBox, "LevelMax", "niveau_max", UI.Coin, { x = px, y = 6, w = 40, h = 36 }, "M")
+	else
+		local key = "niveau_" .. math.clamp(d.Level, 1, 9)
+		local nextKey = "niveau_" .. math.clamp(d.Level + 1, 1, 9)
+		MenuKit.picto(levelBox, "LevelNow", key, UI.Segment, { x = px, y = 8, w = 32, h = 32 }, tostring(d.Level))
+		MenuKit.picto(levelBox, "LevelArrow", "fleche_droite", UI.Coin, { x = px + 38, y = 10, w = 28, h = 28 }, ">")
+		MenuKit.picto(
+			levelBox,
+			"LevelNext",
+			nextKey,
+			UI.SegmentOff,
+			{ x = px + 72, y = 8, w = 32, h = 32 },
+			tostring(d.Level + 1)
+		)
+	end
 	local bar = segmentBar(levelBox, d.Level, d.MaxLevel)
 	bar.Position = UDim2.new(0, 10, 0, 48)
 	bar.Size = UDim2.new(1, -20, 0, 42)
@@ -1307,7 +1389,18 @@ function ZooUI:RenderHabitat()
 	-- D1 : ce que fait la prochaine amelioration (texte de HabitatPerks), avant le bouton et son cout
 	order += 1
 	local nextBox = card(self.content, "HabitatNext", order, 64, SLATE)
-	MenuKit.icon(nextBox, "NextIcon", "etoile", UI.Coin, { x = 10, y = 14, w = 34, h = 34 }, "+")
+	-- picto de l'avantage du prochain niveau (perk_eclair, perk_aimant, perk_lasso_grand, perk_saut, perk_bouclier,
+	-- perk_sac_pieces, coffre...)
+	local perkLevels = HabitatPerks.levels(d.Id) or {}
+	local nextEntry = perkLevels[math.min(d.Level + 1, #perkLevels)]
+	MenuKit.picto(
+		nextBox,
+		"NextIcon",
+		d.Maxed and "niveau_max" or MenuKit.Style.perkIcon(nextEntry),
+		UI.Coin,
+		{ x = 10, y = 14, w = 34, h = 34 },
+		"+"
+	)
 	local nextText = label(nextBox, Model.nextPerkText(d), UDim2.fromOffset(52, 6), UDim2.fromOffset(W - 62, 50), {
 		max = 20,
 	})
@@ -1351,7 +1444,8 @@ function ZooUI:RenderHabitat()
 		end
 	else
 		local maxBox = card(self.content, "MaxLevel", order, 64, SLATE)
-		label(maxBox, "Niveau max", UDim2.fromOffset(10, 4), UDim2.new(1, -20, 1, -8), {
+		MenuKit.picto(maxBox, "MaxIcon", "niveau_max", UI.Coin, { x = 10, y = 10, w = 48, h = 44 }, "M")
+		label(maxBox, "Niveau max", UDim2.fromOffset(64, 4), UDim2.new(1, -74, 1, -8), {
 			color = TITLE,
 			align = Enum.TextXAlignment.Center,
 			max = 34,
@@ -1374,6 +1468,16 @@ function ZooUI:RenderHabitat()
 		)
 		tokenButton.Name = "TokenButton"
 		tokenButton.LayoutOrder = order
+		-- picto du jeton d'amelioration a gauche du libelle
+		local tk = MenuKit.picto(
+			tokenButton,
+			"TokenIcon",
+			"jeton_amelioration",
+			UI.Coin,
+			{ x = 8, y = 10, w = 36, h = 36 },
+			"J"
+		)
+		tk.ZIndex = tokenButton.ZIndex + 1
 	end
 
 	-- Avantages (liste Lv 9 -> Lv 1) ; DECORER seulement avec la partie avancee du zoo
@@ -1453,17 +1557,47 @@ function ZooUI:RenderPerks()
 		end
 		local medal = MenuKit.shape(row, "LevelBadge", r.Locked and GREY or ROW, { x = 8, y = 13, w = 52, h = 52 }, 999)
 		MenuKit.stroke(medal, 2, r.State == "current" and GOLD or EDGE)
+		-- numero du niveau en picto (niveau_n) ; repli : le texte « Niv. n »
+		local lvPicto = UIImageKit.UIImages.get("niveau_" .. r.Level)
+				and MenuKit.picto(
+					medal,
+					"LevelImage",
+					"niveau_" .. r.Level,
+					UI.Segment,
+					{ x = 4, y = 4, w = 44, h = 44 }
+				)
+			or nil
 		local lv = label(medal, r.Label, UDim2.fromOffset(2, 2), UDim2.new(1, -4, 1, -4), {
 			align = Enum.TextXAlignment.Center,
 			max = 20,
 		})
 		lv.Name = "Level"
+		if lvPicto then
+			lv.TextTransparency = 1
+			lv.TextStrokeTransparency = 1
+		end
+		-- picto de l'avantage (eclair, aimant, lasso, saut, bouclier, sac de pieces...) en coin du medaillon (le texte garde toute sa largeur)
+		local entry = (HabitatPerks.levels(d.Id) or {})[r.Level]
+		local perkIcon = MenuKit.picto(
+			row,
+			"PerkIcon",
+			MenuKit.Style.perkIcon(entry),
+			UI.Coin,
+			{ x = 40, y = 44, w = 28, h = 28 },
+			"+"
+		)
+		if r.Locked then
+			local img = perkIcon:FindFirstChild("Image")
+			if img then
+				img.ImageTransparency = 0.45
+			end
+		end
 		local right = r.ButtonText and math.clamp(math.floor(W * 0.34), 110, 180) or 40
 		local tx = label(
 			row,
 			r.Text,
-			UDim2.fromOffset(70, 6),
-			UDim2.fromOffset(math.max(60, W - 70 - right - 12), 66),
+			UDim2.fromOffset(72, 6),
+			UDim2.fromOffset(math.max(60, W - 72 - right - 12), 66),
 			{ color = DARK, plain = true, max = 20 }
 		)
 		tx.Name = "PerkText"
@@ -1484,14 +1618,14 @@ function ZooUI:RenderPerks()
 			)
 			b.Name = "UpgradeRow"
 		elseif r.Locked then
-			MenuKit.lock(row, "LockIcon", { x = W - 38, y = 25, w = 26, h = 28 })
+			MenuKit.picto(row, "LockIcon", "etat_bloque", GREY, { x = W - 40, y = 24, w = 30, h = 30 }, "?")
 		else
-			MenuKit.icon(
+			MenuKit.picto(
 				row,
 				"DoneIcon",
-				"coche",
+				"etat_termine",
 				Theme.Palette.CheckGreen,
-				{ x = W - 40, y = 23, w = 30, h = 30 },
+				{ x = W - 40, y = 24, w = 30, h = 30 },
 				"v"
 			)
 		end

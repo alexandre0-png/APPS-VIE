@@ -206,6 +206,13 @@ function MissionsUI.new(gui, deps)
 			end
 		)
 		b.Name = "Tab_" .. tab.Id
+		-- picto de l'onglet (mission_journaliere, mission_hebdo, succes) devant son libelle
+		local icon = MenuKit.picto(b, "TabIcon", MissionsUI.TAB_ICONS[tab.Id], Theme.UI.Coin, nil, "M")
+		icon.Position = UDim2.new(0, 6, 0.5, -14)
+		icon.Size = UDim2.fromOffset(28, 28)
+		local padding = Instance.new("UIPadding")
+		padding.PaddingLeft = UDim.new(0, 36)
+		padding.Parent = b
 		self.tabButtons[tab.Id] = b
 	end
 
@@ -367,6 +374,9 @@ function MissionsUI:Banner(order, banner)
 	return c
 end
 
+-- Pictos des onglets et en-tetes de liste (lot pictos).
+MissionsUI.TAB_ICONS = { daily = "mission_journaliere", weekly = "mission_hebdo", missions = "succes" }
+
 function MissionsUI:Render()
 	local scroll = self.scroll
 	for _, child in ipairs(scroll:GetChildren()) do
@@ -445,7 +455,15 @@ function MissionsUI:Render()
 		order += 1
 		local c = card(scroll, order, 52, rgb(Theme.UI.PanelDeep))
 		c.Name = "Countdown"
-		MenuKit.icon(c, "TimerIcon", "etoile", Theme.UI.Coin, { x = 10, y = 10, w = 32, h = 32 }, "+")
+		-- picto de la liste (missions du jour / de la semaine / succes) devant le compte a rebours
+		MenuKit.picto(
+			c,
+			"TimerIcon",
+			MissionsUI.TAB_ICONS[self.tab] or "mission_journaliere",
+			Theme.UI.Coin,
+			{ x = 10, y = 10, w = 32, h = 32 },
+			"+"
+		)
 		self.countdownLabel = text(c, {
 			text = countdown,
 			color = WHITE,
@@ -476,8 +494,9 @@ function MissionsUI:Render()
 		local disc = MenuKit.shape(c, "IconDisc", rgb(Theme.UI.PanelDeep), R.Icon, 999)
 		MenuKit.stroke(disc, 2, rgb(Theme.UI.PanelEdge))
 		local ic = MenuStyle.missionIcon(row.id)
-		local inset = math.floor(R.Icon.w * 0.16)
-		MenuKit.icon(
+		-- picto du type de mission (lot pictos : especes_capturees, obj_courir, obj_sauter, explorations...) >= 28 px
+		local inset = math.max(1, math.min(math.floor(R.Icon.w * 0.12), math.floor((R.Icon.w - 28) / 2)))
+		MenuKit.picto(
 			disc,
 			"TypeIcon",
 			ic.Image,
@@ -485,6 +504,19 @@ function MissionsUI:Render()
 			{ x = inset, y = inset, w = R.Icon.w - 2 * inset, h = R.Icon.h - 2 * inset },
 			ic.Glyph
 		)
+		if row.canClaim then
+			-- recompense prete : picto « recompense_prete » en coin du medaillon (en plus de la carte teintee en vert)
+			local bs = math.max(20, math.floor(R.Icon.w * 0.45))
+			local ready = MenuKit.picto(
+				c,
+				"ReadyIcon",
+				"recompense_prete",
+				Theme.UI.Badge,
+				{ x = R.Icon.x + R.Icon.w - bs + 6, y = R.Icon.y + R.Icon.h - bs + 6, w = bs, h = bs },
+				"!"
+			)
+			ready:SetAttribute("PictoBadge", true)
+		end
 		local title = text(c, {
 			text = row.label,
 			position = UDim2.fromOffset(R.Title.x, R.Title.y),
@@ -515,7 +547,8 @@ function MissionsUI:Render()
 			end)
 		else
 			local pr = { x = R.Button.x, y = R.Button.y + math.floor((R.Button.h - 30) / 2), w = R.Button.w, h = 30 }
-			MenuKit.pill(c, "State", row.status == "claimed" and "done" or "soon", pr, row.buttonText)
+			-- FAIT : etat_termine ; EN COURS : objectif_en_cours (sablier) devant le mot
+			MenuKit.pill(c, "State", row.status == "claimed" and "done" or "progress", pr, row.buttonText)
 		end
 	end
 end

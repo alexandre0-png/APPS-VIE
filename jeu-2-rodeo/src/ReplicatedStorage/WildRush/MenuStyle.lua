@@ -78,16 +78,20 @@ function MenuStyle.stars(count, max)
 end
 
 -- Pastilles d'etat : texte court, couleur (RGB), cadenas ou non.
+-- Image = pictogramme UIImages (lot pictos, retour T11) pose DEVANT le mot ; trois silhouettes differentes pour les
+-- etats : etat_pret (sceau), etat_bloque (octogone + cadenas), etat_termine (ecusson + coche). Le mot reste quand la
+-- place le permet ; sinon le picto seul (MenuKit.pill).
 MenuStyle.STATUS = {
 	new = { Text = "NOUVEAU", Color = { 230, 46, 46 } },
-	ready = { Text = "PRÊT", Color = { 76, 184, 92 } },
-	can = { Text = "POSSIBLE", Color = { 76, 184, 92 } },
-	locked = { Text = "VERROUILLÉ", Color = { 96, 98, 106 }, Lock = true },
-	done = { Text = "FAIT", Color = { 70, 150, 222 } },
-	max = { Text = "MAX", Color = { 240, 186, 52 } },
-	owned = { Text = "POSSÉDÉ", Color = { 112, 120, 130 } },
-	soon = { Text = "BIENTÔT", Color = { 112, 120, 130 } },
-	today = { Text = "AUJOURD’HUI", Color = { 240, 186, 52 } },
+	ready = { Text = "PRÊT", Color = { 76, 184, 92 }, Image = "etat_pret" },
+	can = { Text = "POSSIBLE", Color = { 76, 184, 92 }, Image = "amelioration_possible" },
+	locked = { Text = "VERROUILLÉ", Color = { 96, 98, 106 }, Lock = true, Image = "etat_bloque" },
+	done = { Text = "FAIT", Color = { 70, 150, 222 }, Image = "etat_termine" },
+	max = { Text = "MAX", Color = { 240, 186, 52 }, Image = "niveau_max" },
+	owned = { Text = "POSSÉDÉ", Color = { 112, 120, 130 }, Image = "etat_termine" },
+	soon = { Text = "BIENTÔT", Color = { 112, 120, 130 }, Image = "objectif_en_cours" },
+	today = { Text = "AUJOURD’HUI", Color = { 240, 186, 52 }, Image = "calendrier" },
+	progress = { Text = "EN COURS", Color = { 112, 120, 130 }, Image = "objectif_en_cours" },
 }
 function MenuStyle.status(kind)
 	return MenuStyle.STATUS[kind]
@@ -95,23 +99,24 @@ end
 
 -- Icone d'une mission selon son identifiant (id du serveur : d_capture, w_distance, bonus_day...). Retour
 -- { Image = nom UIImages, Color = RGB de repli, Glyph = lettre de repli }. Inconnu : bloc-notes.
+-- Menus pictos (T9 / T11) : pictogrammes du lot pictos par type (IMPL-PICTOS, table « Objectifs et missions »).
 local MISSION_ICONS = {
-	{ "variant", "etoile", { 240, 186, 52 }, "V" },
-	{ "rare", "etoile", { 240, 186, 52 }, "R" },
-	{ "species", "patte", { 196, 140, 70 }, "E" },
-	{ "discover", "patte", { 196, 140, 70 }, "D" },
-	{ "capture", "patte", { 196, 140, 70 }, "C" },
-	{ "crate", "caisse_argent", { 236, 142, 44 }, "$" },
+	{ "variant", "obj_variantes", { 240, 186, 52 }, "V" },
+	{ "rare", "obj_variantes", { 240, 186, 52 }, "R" },
+	{ "species", "especes_rencontrees", { 196, 140, 70 }, "E" },
+	{ "discover", "especes_rencontrees", { 196, 140, 70 }, "D" },
+	{ "capture", "especes_capturees", { 104, 200, 84 }, "C" },
+	{ "crate", "caisse", { 236, 142, 44 }, "$" },
 	{ "coins", "piece", { 255, 206, 64 }, "$" },
-	{ "explore", "carte", { 110, 170, 80 }, "E" },
-	{ "distance", "fleche_droite", { 70, 150, 222 }, "m" },
+	{ "explore", "explorations", { 110, 170, 80 }, "E" },
+	{ "distance", "obj_courir", { 70, 150, 222 }, "m" },
 	{ "survive", "coeur", { 214, 64, 54 }, "s" },
-	{ "swaps", "fleche_droite", { 146, 92, 206 }, "S" },
-	{ "jumps", "fleche_droite", { 146, 92, 206 }, "S" },
-	{ "upgrade", "zoo_maison", { 104, 200, 84 }, "Z" },
-	{ "dailies", "missions", { 52, 104, 176 }, "M" },
+	{ "swaps", "obj_sauter", { 146, 92, 206 }, "S" },
+	{ "jumps", "obj_sauter", { 146, 92, 206 }, "S" },
+	{ "upgrade", "niveau_habitat", { 104, 200, 84 }, "Z" },
+	{ "dailies", "succes", { 52, 104, 176 }, "M" },
 	{ "bonus", "coffre_ferme", { 240, 186, 52 }, "B" },
-	{ "boss", "couronne", { 240, 186, 52 }, "B" },
+	{ "boss", "boss_crane", { 240, 186, 52 }, "B" },
 }
 function MenuStyle.missionIcon(id)
 	local s = type(id) == "string" and string.lower(id) or ""
@@ -123,6 +128,85 @@ function MenuStyle.missionIcon(id)
 	return { Image = "missions", Color = { 52, 104, 176 }, Glyph = "M", Key = "default" }
 end
 
+-- Rarete (Variants / Catalog : Common, Uncommon, Rare, Epic, Legendary) : gemme rarete_* et cadre de portrait cadre_*
+-- (lot pictos). Le cadre est pose ~1,4 fois plus grand que le portrait (centre transparent de 60 %).
+MenuStyle.RARITY = {
+	Common = { Gem = "rarete_commun", Frame = "cadre_commun", Color = { 150, 156, 166 } },
+	Uncommon = { Gem = "rarete_commun", Frame = "cadre_commun", Color = { 104, 200, 84 } },
+	Rare = { Gem = "rarete_rare", Frame = "cadre_rare", Color = { 70, 150, 222 } },
+	Epic = { Gem = "rarete_epique", Frame = "cadre_epique", Color = { 160, 90, 220 } },
+	Legendary = { Gem = "rarete_legendaire", Frame = "cadre_legendaire", Color = { 240, 186, 52 } },
+}
+MenuStyle.FRAME_SCALE = 1.4
+function MenuStyle.rarity(r)
+	return MenuStyle.RARITY[r] or MenuStyle.RARITY.Common
+end
+
+-- Pictogramme d'un avantage d'habitat (HabitatPerks.levels(id)[n] : Slot + Effects) : eclair (vitesse), aimant,
+-- grand lasso, saut, bouclier (casse, resistance), sac de pieces, coffre (caisses), billet, variantes, sablier (colere).
+local PERK_POWER = {
+	LateralSpeed = "perk_eclair",
+	StartBoost = "perk_eclair",
+	LeapSprint = "perk_eclair",
+	ChargeOnLand = "perk_eclair",
+	HighJump = "perk_saut",
+	DiveSteady = "perk_saut",
+	BreakWood = "perk_bouclier",
+	BreakObstacle = "perk_bouclier",
+	ChargeBreak = "perk_bouclier",
+	WaterCrossing = "perk_bouclier",
+	SmashRocks = "perk_bouclier",
+	SafeCollision = "perk_bouclier",
+	BigPunch = "perk_bouclier",
+	EatAnything = "perk_bouclier",
+	EatSameSpecies = "perk_bouclier",
+	CoinBonus = "perk_sac_pieces",
+	CrateMult = "coffre_ferme",
+}
+local PERK_EFFECT = {
+	{ "LassoRangeMult", "perk_lasso_grand" },
+	{ "JumpDistanceMult", "perk_saut" },
+	{ "AirMagnet", "perk_aimant" },
+	{ "SmashObstacles", "perk_bouclier" },
+	{ "CoinBonusAction", "perk_sac_pieces" },
+	{ "CoinBonusPerRide", "perk_sac_pieces" },
+	{ "TicketMult", "billet_zoo" },
+	{ "SpawnMult", "especes_rencontrees" },
+	{ "AngerBonusSeconds", "objectif_en_cours" },
+	{ "AngerOnEatSeconds", "objectif_en_cours" },
+	{ "RareMult", "obj_variantes" },
+	{ "ExtraRareVariants", "obj_variantes" },
+}
+local PERK_SLOT = {
+	Magnet = "perk_aimant",
+	Coins = "perk_sac_pieces",
+	Tickets = "billet_zoo",
+	Spawn = "especes_rencontrees",
+	Anger = "objectif_en_cours",
+	EatAnger = "objectif_en_cours",
+	RareMult = "obj_variantes",
+	RareVariant = "obj_variantes",
+	Smash = "perk_bouclier",
+	Bonus = "coffre_ferme",
+	Power = "perk_eclair",
+	PowerUp = "perk_eclair",
+}
+function MenuStyle.perkIcon(entry)
+	if type(entry) ~= "table" then
+		return "etoile"
+	end
+	local e = type(entry.Effects) == "table" and entry.Effects or {}
+	if e.PowerKind and PERK_POWER[e.PowerKind] then
+		return PERK_POWER[e.PowerKind]
+	end
+	for _, pair in ipairs(PERK_EFFECT) do
+		if e[pair[1]] ~= nil then
+			return pair[2]
+		end
+	end
+	return PERK_SLOT[entry.Slot] or "etoile"
+end
+
 -- Etats vides illustres : titre commun « Rien pour le moment », une ligne propre au panneau, une icone.
 MenuStyle.EMPTY_TITLE = "Rien pour le moment"
 MenuStyle.EMPTY = {
@@ -130,10 +214,10 @@ MenuStyle.EMPTY = {
 	habitats = { Line = "Capture une espèce pour ouvrir son habitat.", Image = "zoo_maison" },
 	album = { Line = "Va en course pour remplir l’album !", Image = "album" },
 	shop = { Line = "La boutique revient bientôt.", Image = "boutique" },
-	crates = { Line = "Valide un niveau pour gagner une caisse.", Image = "coffre_ferme" },
+	crates = { Line = "Valide un niveau pour gagner une caisse.", Image = "caisse" },
 	history = { Line = "Tes niveaux validés apparaîtront ici.", Image = "trophee" },
 	skins = { Line = "La boutique propose des skins.", Image = "pot_peinture" },
-	calendar = { Line = "Chargement du calendrier…", Image = "etoile" },
+	calendar = { Line = "Chargement du calendrier…", Image = "calendrier" },
 }
 function MenuStyle.empty(kind)
 	local e = MenuStyle.EMPTY[kind] or { Line = "", Image = "question" }

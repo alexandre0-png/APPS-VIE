@@ -60,8 +60,8 @@ function EndScreenUI.new(gui, deps)
 	self.title = textLabel(frame, "Title", UDim2.new(0.04, 0, 0.02, 0), UDim2.new(0.92, 0, 0.09, 0))
 	-- carte vedette (menus interieur) : la distance en grand et le gain de pieces avec l'icone de piece ; trophee si record
 	self.hero = MenuKit.card(frame, "HeroCard", nil, UiKit.UI.Panel)
-	self.heroIcon = MenuKit.icon(frame, "HeroIcon", "fleche_droite", Theme.Buttons.Blue.Face, nil, "m")
-	self.recordIcon = MenuKit.icon(frame, "RecordIcon", "trophee", Theme.UI.Coin, nil, "!")
+	self.heroIcon = MenuKit.picto(frame, "HeroIcon", "distance", Theme.Buttons.Blue.Face, nil, "m")
+	self.recordIcon = MenuKit.picto(frame, "RecordIcon", "trophee", Theme.UI.Coin, nil, "!")
 	self.recordIcon.Visible = false
 	self.distance = textLabel(frame, "Distance", UDim2.new(0.04, 0, 0.12, 0), UDim2.new(0.92, 0, 0.07, 0))
 	self.coinIcon = MenuKit.icon(frame, "CoinIcon", "piece", Theme.UI.Coin, nil, "$")
@@ -216,12 +216,13 @@ function EndScreenUI:RenderRows(t)
 		end
 		self.rows = {}
 		local ROW_ICON = {
-			["DISTANCE"] = "fleche_droite",
+			-- pictos du lot pictos (menus pictos) : distance, missions du jour, captures
+			["DISTANCE"] = "distance",
 			["CAISSES DE PIÈCES"] = "caisse_argent",
-			["MISSIONS"] = "missions",
+			["MISSIONS"] = "mission_journaliere",
 			["HABITATS"] = "zoo_maison",
 			["TOTAL PIÈCES"] = "piece",
-			["CAPTURES"] = "patte",
+			["CAPTURES"] = "especes_capturees",
 			["POINTS DE SAISON"] = "etoile",
 		}
 		for i = 1, #rows do
@@ -235,13 +236,13 @@ function EndScreenUI:RenderRows(t)
 			row.BorderSizePixel = 0
 			row.Parent = self.stats
 			UiKit.round(row, 10)
-			MenuKit.icon(
+			MenuKit.picto(
 				row,
 				"Icon",
 				ROW_ICON[rows[i].Label] or "etoile",
 				Theme.UI.CardDull,
-				{ x = 6, y = 4, w = 26, h = 26 },
-				""
+				{ x = 5, y = 3, w = 28, h = 28 },
+				"+"
 			)
 			local name = textLabel(row, "Label", UDim2.fromOffset(38, 2), UDim2.new(0.62, -38, 1, -4))
 			name.TextXAlignment = Enum.TextXAlignment.Left

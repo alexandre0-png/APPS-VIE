@@ -407,10 +407,10 @@ function CrateUI:Update(progress)
 		local row = MenuKit.card(self.crateList, "Crate_" .. tostring(crate.Key), nil, rgb(Theme.UI.Card))
 		row.LayoutOrder = i
 		row.Size = UDim2.fromOffset(listW, rowH)
-		MenuKit.icon(
+		MenuKit.picto( -- carte de caisse : picto « caisse » (lot pictos)
 			row,
 			"CrateIcon",
-			"coffre_ferme",
+			"caisse",
 			Theme.Buttons.Gold.Face,
 			{ x = 8, y = math.floor((rowH - 44) / 2), w = 44, h = 44 },
 			"$"
@@ -468,7 +468,7 @@ function CrateUI:Update(progress)
 		local row = MenuKit.card(self.historyList, "Level_" .. i, nil, rgb(Theme.UI.PanelDeep), { lip = 3 })
 		row.LayoutOrder = i
 		row.Size = UDim2.fromOffset(hw, rowH)
-		MenuKit.icon(
+		MenuKit.picto(
 			row,
 			"LevelIcon",
 			"trophee",
