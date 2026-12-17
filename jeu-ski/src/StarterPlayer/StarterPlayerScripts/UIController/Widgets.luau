@@ -148,7 +148,7 @@ local function setSkinImage(img: ImageLabel, name: string, scale: number)
 end
 
 -- Crée l'habillage `name` dans `parent` (cadre logique = corps, la neige déborde au-dessus). Retourne l'ImageLabel.
--- opts : scale (échelle de découpe), tint, z, name.
+-- scale = échelle de découpe exprimée pour des images 1x (convertie selon la densité du kit) ; opts.absolute = échelle réelle. opts : tint, z, name.
 function W.skin(parent: Instance, name: string, scale: number, opts: { [string]: any }?): ImageLabel
 	local o = opts or {}
 	local img = W.create("ImageLabel", {
@@ -159,7 +159,7 @@ function W.skin(parent: Instance, name: string, scale: number, opts: { [string]:
 		ZIndex = o.z or 1,
 		Active = false,
 	}, parent)
-	setSkinImage(img, name, scale)
+	setSkinImage(img, name, if o.absolute then scale else SkinModel.actualScale(name, Theme.def(name), scale))
 	if Theme.def(name) == nil then
 		applyFallback(img, name)
 	else
@@ -172,6 +172,12 @@ end
 
 ----------------------------------------------------------------------------------------------------
 -- Panneaux
+-- Marges intérieures (px écran) d'un habillage pour une échelle 1x donnée (densité du kit prise en compte).
+function W.insets(name: string, v1Scale: number, factor: number)
+	local def = Theme.def(name)
+	return SkinModel.insets(def or {}, SkinModel.actualScale(name, def, v1Scale), factor)
+end
+
 -- props : variant ("ice" | "frost" | "dark" | "toast"), sizeUDim, position, anchor, order, name, scale (découpe, défaut 0,5 x échelle écran),
 -- inset (fraction des marges de découpe utilisée comme marge intérieure, défaut 0,7), visible.
 -- Retourne (racine, corps) : le contenu se place dans le corps (marges intérieures appliquées).
@@ -191,8 +197,7 @@ function W.panel(ctx, parent: Instance, props: { [string]: any })
 		Visible = props.visible ~= false,
 	})
 	W.skin(root, imageName, scale, { z = 1 })
-	local def = Theme.def(imageName)
-	local ins = SkinModel.insets(def or {}, scale, props.inset or 0.7)
+	local ins = W.insets(imageName, scale, props.inset or 0.7)
 	local body = W.frame(root, { Name = "Body", Size = UDim2.fromScale(1, 1), ZIndex = 2 })
 	W.create("UIPadding", {
 		PaddingLeft = UDim.new(0, math.floor(ins.left)),
@@ -217,7 +222,8 @@ end
 function W.titleBar(ctx, parent: Instance, text: string, props: { [string]: any }?)
 	local o = props or {}
 	local height = o.height or ctx.px(76)
-	local s = height / 150
+	local barDef = Theme.def("title_bar")
+	local s = height / (if barDef and barDef.size then barDef.size[2] else 150)
 	local root = W.frame(parent, {
 		Name = o.name or "TitleBar",
 		Size = o.sizeUDim or UDim2.new(1, 0, 0, height),
@@ -225,7 +231,7 @@ function W.titleBar(ctx, parent: Instance, text: string, props: { [string]: any 
 		AnchorPoint = o.anchor or Vector2.zero,
 		LayoutOrder = o.order or 0,
 	})
-	W.skin(root, "title_bar", s, { z = 1 })
+	W.skin(root, "title_bar", s, { z = 1, absolute = true })
 	local label = W.label(ctx, root, {
 		text = text,
 		size = o.fontSize or 30,
@@ -462,7 +468,9 @@ function W.iconButton(ctx, parent: Instance, props: { [string]: any })
 		Visible = props.visible ~= false,
 	}, parent)
 	newSelectionNone(btn)
-	local skin = W.skin(btn, "round", side / 96, { z = 1 })
+	local roundDef = Theme.def("round")
+	local roundScale = side / (if roundDef and roundDef.size then roundDef.size[1] else 96)
+	local skin = W.skin(btn, "round", roundScale, { z = 1, absolute = true })
 	local icon = W.icon(btn, props.icon or "icon_close", {
 		sizeUDim = UDim2.fromScale(0.52, 0.52),
 		position = UDim2.fromScale(0.5, 0.5),
@@ -476,7 +484,7 @@ function W.iconButton(ctx, parent: Instance, props: { [string]: any })
 	local function show(st: string)
 		state = st
 		local name = if st == "hover" then "round_hover" elseif st == "press" then "round_press" else "round"
-		setSkinImage(skin, name, side / 96)
+		setSkinImage(skin, name, roundScale)
 		icon.Position = UDim2.new(0.5, 0, 0.5, if st == "press" then math.floor(side * 0.06) else 0)
 	end
 	local hovering, focused = false, false
@@ -632,7 +640,8 @@ function W.input(ctx, parent: Instance, props: { [string]: any })
 		Position = props.position or UDim2.new(),
 		LayoutOrder = props.order or 0,
 	})
-	W.skin(holder, "input", height / 72, { z = 1 })
+	local inputDef = Theme.def("input")
+	W.skin(holder, "input", height / (if inputDef and inputDef.size then inputDef.size[2] else 72), { z = 1, absolute = true })
 	local box = W.create("TextBox", {
 		Name = "Box",
 		BackgroundTransparency = 1,
@@ -736,8 +745,9 @@ function W.bar(ctx, parent: Instance, props: { [string]: any })
 	})
 	local s = 0.5 * ctx.profile.scale
 	W.skin(root, "bar_track", s, { z = 1 })
-	local fill = W.skin(root, SkinModel.barFillImage(props.variant), s, { z = 2, name = "Fill" })
-	local minW = 44 * s
+	local fillName = SkinModel.barFillImage(props.variant)
+	local fill = W.skin(root, fillName, s, { z = 2, name = "Fill" })
+	local minW = (SkinModel.minSize(Theme.def(fillName) or {}, SkinModel.actualScale(fillName, Theme.def(fillName), s)))
 	W.create("UISizeConstraint", { MinSize = Vector2.new(minW, 0) }, fill)
 	local ctl = {}
 	local activeTween: Tween? = nil

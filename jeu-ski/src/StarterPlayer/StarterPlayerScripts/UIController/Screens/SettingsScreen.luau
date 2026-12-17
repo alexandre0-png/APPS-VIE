@@ -31,7 +31,7 @@ function SettingsScreen.render(container: Instance, ctx, env)
 	local rowH = ctx.size(54)
 	local rowGap = ctx.px(6)
 	local titleH = ctx.px(30)
-	local insets = SkinModel.insets(Theme.def("panel_frost") or {}, 0.3 * ctx.profile.scale, 0.8)
+	local insets = W.insets("panel_frost", 0.3 * ctx.profile.scale, 0.8)
 
 	-- Carte de groupe : retourne le corps (liste verticale : titre puis contenu).
 	local function groupCard(titleText: string, contentHeight: number): Frame
@@ -137,7 +137,7 @@ function SettingsScreen.render(container: Instance, ctx, env)
 		local skinScale = 0.5 * ctx.profile.scale
 		W.skin(track, "bar_track", skinScale, { z = 1, name = "TrackSkin" })
 		local fill = W.skin(track, "bar_fill", skinScale, { z = 2, name = "Fill" })
-		W.create("UISizeConstraint", { MinSize = Vector2.new(44 * skinScale, 0) }, fill)
+		W.create("UISizeConstraint", { MinSize = Vector2.new(SkinModel.minSize(Theme.def("bar_fill") or {}, SkinModel.actualScale("bar_fill", Theme.def("bar_fill"), skinScale)), 0) }, fill)
 		fill.Position = UDim2.new()
 		local knob = W.icon(track, "slider_knob", {
 			size = knobSize,

@@ -154,4 +154,20 @@ H.test("menu : chaque écran a une icône du kit", function()
 	end
 end)
 
+H.test("skin : densité du kit (1x ou 2x) conserve l'épaisseur des bords à l'écran", function()
+	local def1 = { id = 1, size = { 256, 282 }, slice = { l = 44, t = 66, r = 44, b = 60 }, padTop = 26 }
+	local def2 = { id = 1, size = { 512, 564 }, slice = { l = 88, t = 132, r = 88, b = 120 }, padTop = 52 }
+	H.eq(SkinModel.density("panel_ice", def1), 1)
+	H.eq(SkinModel.density("panel_ice", def2), 2)
+	H.eq(SkinModel.density("panel_ice", nil), 1)
+	local a = SkinModel.insets(def1, SkinModel.actualScale("panel_ice", def1, 0.5), 1)
+	local b = SkinModel.insets(def2, SkinModel.actualScale("panel_ice", def2, 0.5), 1)
+	H.ok(math.abs(a.left - b.left) < 1e-9 and math.abs(a.top - b.top) < 1e-9, "mêmes marges à l'écran")
+	-- boutons : l'échelle dérive de la hauteur du corps, donc indépendante de la densité
+	local b1 = { id = 1, size = { 256, 111 }, padTop = 15 }
+	local b2 = { id = 1, size = { 512, 222 }, padTop = 30 }
+	H.ok(math.abs(SkinModel.scaleForBody(b1, 48) * 2 - SkinModel.scaleForBody(b2, 48) * 4) < 1e-9)
+	H.eq(SkinModel.scaleForBody(b2, 96) * b2.size[2] - SkinModel.scaleForBody(b2, 96) * b2.padTop, 96)
+end)
+
 H.finish("ui_skin")

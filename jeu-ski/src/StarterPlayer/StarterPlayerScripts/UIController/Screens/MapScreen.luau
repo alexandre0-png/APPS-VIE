@@ -8,7 +8,6 @@ local RunService = game:GetService("RunService")
 local TracksConfig = require(ReplicatedStorage.Config.Tracks)
 local UI = require(ReplicatedStorage.Config.UI)
 local MapModel = require(ReplicatedStorage.Shared.UI.MapModel)
-local SkinModel = require(ReplicatedStorage.Shared.UI.SkinModel)
 local State = require(script.Parent.Parent.State)
 local Theme = require(script.Parent.Parent.Theme)
 local W = require(script.Parent.Parent.Widgets)
@@ -80,7 +79,7 @@ function MapScreen.render(container: Instance, ctx, env)
 		name = "DiscoveredBar",
 	})
 	-- Carte d'information (sélection) : panneau clair, texte bleu.
-	local infoInsets = SkinModel.insets(Theme.def("panel_frost") or {}, 0.3 * ctx.profile.scale, 0.8)
+	local infoInsets = W.insets("panel_frost", 0.3 * ctx.profile.scale, 0.8)
 	local _, infoBody = W.card(ctx, sideScroll, {
 		sizeUDim = UDim2.new(1, 0, 0, math.ceil(infoInsets.top + infoInsets.bottom + ctx.px(60))),
 		order = 4,

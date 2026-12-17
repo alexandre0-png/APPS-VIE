@@ -63,6 +63,40 @@ function SkinModel.pressOffset(def: Def?, scale: number): number
 	return if def and def.pressedOffset then def.pressedOffset * scale else 0
 end
 
+-- Largeur (px) des images en 1x : les écrans dimensionnent leurs découpes pour cette densité. Une révision 2x du kit double les tailles
+-- dans Config/UIAssets : density() renvoie 2 et l'échelle réelle de découpe est divisée d'autant (mêmes bords à l'écran).
+local V1_WIDTH: { [string]: number } = {
+	panel_ice = 256,
+	panel_frost = 256,
+	panel_dark = 256,
+	toast = 256,
+	title_bar = 512,
+	input = 256,
+	tab_off = 160,
+	tab_on = 160,
+	bar_track = 256,
+	bar_fill = 256,
+	bar_fill_gold = 256,
+	bar_fill_red = 256,
+	round = 96,
+	round_hover = 96,
+	round_press = 96,
+}
+
+function SkinModel.density(name: string, def: Def?): number
+	local base = V1_WIDTH[name] or 256
+	local size = def and def.size
+	if not size or size[1] <= 0 then
+		return 1
+	end
+	return math.max(size[1] / base, 0.25)
+end
+
+-- Échelle réelle de découpe pour une échelle exprimée en 1x.
+function SkinModel.actualScale(name: string, def: Def?, v1Scale: number): number
+	return v1Scale / SkinModel.density(name, def)
+end
+
 -- Variante visuelle d'un bouton selon le type demandé par l'écran : kind = flat | primary | toggleOn | gold | danger | ice.
 local KIND_VARIANT: { [string]: string } = {
 	flat = "ice",

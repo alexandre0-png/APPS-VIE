@@ -6,7 +6,6 @@ local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local UI = require(ReplicatedStorage.Config.UI)
-local SkinModel = require(ReplicatedStorage.Shared.UI.SkinModel)
 local State = require(script.Parent.State)
 local Theme = require(script.Parent.Theme)
 local W = require(script.Parent.Widgets)
@@ -29,7 +28,7 @@ function TutorialView.build(ctx, tutorial, env)
 	-- Hauteur de la bulle : marges du panneau de glace + contenu affiché (progression et indice absents pendant la proposition).
 	local gap = math.max(2, ctx.px(4))
 	local panelScale = 0.5 * ctx.profile.scale
-	local insets = SkinModel.insets(Theme.def("panel_ice") or {}, panelScale, 0.7)
+	local insets = W.insets("panel_ice", panelScale, 0.7)
 	local LINE = { progress = 22, bar = 22, title = 34, body = 60, hint = 24 }
 	local function heightFor(showProgress: boolean, showHint: boolean): number
 		local total = insets.top + insets.bottom + ctx.px(LINE.title) + ctx.px(LINE.body) + ctx.size(48) + gap * 2
