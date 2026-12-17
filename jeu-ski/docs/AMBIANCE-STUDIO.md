@@ -69,19 +69,14 @@ Statut : tout le code est vérifié par tests logiques (Lune) et analyse statiqu
 ## Non testé à ce jour
 Tout le rendu, les événements et l'annonce de tempête réels (envoi de `Notify`, toast, langues), la reprise à l'arrivée, et tout ce qui précède dans « Météo, vent, intérieur » (météo, vent, détection d'intérieur par raycast, givre, sons, aurore, scintillement) ; tout le rendu (couleurs, exposition, nuages, étoiles, fondu des lumières, Neon, particules), l'effet de la qualité mobile, la performance réelle, la compatibilité manette et mobile des réglages, StreamingEnabled en conditions réelles, `luau-analyze` (outil absent de l'environnement).
 
-## Défauts bas connus (non bloquants, revue 2026-12-16)
-- `NightLights` : une lampe taguée déjà allumée à l'origine reste à Brightness 0 après la première nuit ; poser les `NightLamp` éteintes (comme SignBuilder).
-- Une instance portant deux tags `Night*` n'est suivie que sous le premier.
-- `AmbienceCore.validate` ne contrôle pas `Snow.HeightAbove`, `Night.Tags` ni `ReduceEffects.disable` (config livrée par le développeur).
-- `Ski_Night` vaut nil (et non false) tant que la première bascule n'a pas eu lieu.
+## Défauts bas : état après la passe de finition (2026-12-17)
+Corrigés et couverts par `tests/ambience_qa.luau` : `stormPhaseAt` suit désormais l'annonce même si `warningSeconds` dépasse l'étape précédente ; `validate` refuse un préavis plus long que l'étape précédant la tempête. Les 2 `H.known` correspondants sont devenus des tests.
+Déjà résolus dans le code (la liste précédente était périmée) : `Ski_Night` est écrit à `false` au démarrage de `NightLights.start` ; une lampe déjà allumée par le décor n'est volontairement pas pilotée ; une instance à plusieurs tags `Night*` est suivie par `tagSets` (re-enregistrée sous le tag restant) ; `validate` contrôle `Snow.HeightAbove`, `Night.Tags`, `ReduceEffects.disable`, les noms et clés des couches audio (inconnue ou en double refusée) ; la déclaration anticipée de `applySnow` a bien 3 paramètres.
 
-## Défauts bas connus — lot météo (revue 2026-12-17, non bloquants)
-- `AmbienceCore.validate` accepte deux couches audio de même clé et une couche au nom inconnu (muette) : suivis par `H.known` dans `tests/ambience_qa.luau`.
-- Fondus audio et givre : avancés au rythme `weatherHz` (1 Hz en qualité 1) sans interpolation, donc par paliers possibles : à écouter/voir dans Studio.
-- `AmbienceController` : déclaration anticipée de `applySnow` à 2 paramètres (3 réels) ; `render()` réécrit les propriétés à chaque cycle même sans changement ; le rayon vers le bas ne filtre pas CanCollide/transparence (brume basse).
-
-## Défauts bas connus — lot événements (revue 2026-12-17, non bloquants)
-- `stormPhaseAt` ne regarde que l'étape qui précède la tempête : si `Storm.warningSeconds` dépasse la durée de cette étape, le toast part mais `Ski_Storm` n'affiche `warning` qu'en retard. Config actuelle (58 min, 120 s) non touchée ; suivi par `H.known` dans `tests/ambience_qa.luau`. `validate` devra comparer le préavis à l'étape précédente.
-- `CycleMinutes` minimal valide avec la config actuelle : environ 16 min (la plage annoncée 10..240 est plus large que ce que `validate` accepte).
-- Fenêtres/enseignes en Model : pièces prises en instantané à l'enregistrement (pièces streamées plus tard non pilotées).
-- Fin d'override : un `storm_warning` tombant dans le dernier tick peut être annoncé pendant une tempête déjà active.
+Restent, tous à observer dans Studio (rien à corriger sans rendu) :
+- fondus audio et givre par paliers possibles à `weatherHz` = 1 Hz (qualité 1) ;
+- `render()` réécrit les propriétés à chaque cycle même sans changement (coût à mesurer au MicroProfiler) ;
+- le rayon vers le bas (brume basse) ne filtre pas CanCollide/transparence ;
+- fenêtres/enseignes en Model : pièces prises en instantané à l'enregistrement ;
+- `CycleMinutes` : `validate` accepte 10..240 mais les étapes de moins de 60 s sont refusées, soit environ 16 min au minimum avec la rotation actuelle ;
+- fin d'un override serveur : un `storm_warning` tombant dans le dernier tick peut être annoncé pendant une tempête déjà active (cas d'outil de debug uniquement).

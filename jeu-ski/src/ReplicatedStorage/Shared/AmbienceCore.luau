@@ -239,6 +239,16 @@ local function validateWeatherConfig(cfg, err: (string) -> (), catalog: any)
 				if seconds < 60 then
 					err("Rotation : l'étape " .. tostring(step.id) .. " dure moins de 60 s avec CycleMinutes")
 				end
+				if step.id == st.ambience and type(st.warningSeconds) == "number" then
+					-- préavis : doit tenir dans l'étape qui précède la tempête (même instant d'annonce pour le toast et Ski_Storm)
+					local rot = cfg.Rotation
+					local idx = table.find(rot, step) :: number
+					local prev = rot[if idx > 1 then idx - 1 else #rot]
+					local prevSeconds = if type(prev.minutes) == "number" then prev.minutes * 60 * k else 0
+					if st.warningSeconds > prevSeconds then
+						err("Events.Storm.warningSeconds (" .. st.warningSeconds .. " s) dépasse l'étape précédente " .. tostring(prev.id) .. " (" .. math.floor(prevSeconds) .. " s)")
+					end
+				end
 				if step.id == st.ambience and inRange(st.rampSeconds, 1, 300) and inRange(st.clearingSeconds, 1, 600) and seconds < st.rampSeconds + st.clearingSeconds + 10 then
 					err("Events.Storm : l'étape " .. st.ambience .. " (" .. math.floor(seconds) .. " s) est trop courte pour rampSeconds + clearingSeconds")
 				end
@@ -1055,8 +1065,9 @@ function AmbienceCore.stormPhaseAt(cfg, t: any): (string, number, number)
 	if id == E.ambience then
 		return (if now >= e - E.clearingSeconds then "clearing" else "storm"), s, e
 	end
-	local nid, ns, ne = AmbienceCore.scheduleAt(cfg, e)
-	if nid == E.ambience and now >= ns - E.warningSeconds then
+	-- préavis : l'étape de tempête commence dans warningSeconds au plus, même si ce préavis dépasse l'étape précédente
+	local nid, ns, ne = AmbienceCore.scheduleAt(cfg, now + E.warningSeconds)
+	if nid == E.ambience and ns > now then
 		return "warning", ns, ne
 	end
 	return "none", 0, 0
