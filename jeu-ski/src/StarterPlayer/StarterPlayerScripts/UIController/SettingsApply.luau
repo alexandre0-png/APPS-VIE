@@ -54,6 +54,7 @@ function Apply.all(values: { [string]: any })
 	player:SetAttribute("Ski_ReduceEffects", values.reduce_effects)
 	player:SetAttribute("Ski_ReduceCameraMotion", values.reduce_camera_motion)
 	player:SetAttribute("Ski_Quality", values.graphics_quality)
+	player:SetAttribute("Ski_WeatherFrost", values.weather_frost ~= false) -- lu par Ambience/AmbienceController (givre d'écran)
 	player:SetAttribute("Ski_ParticleScale", Settings.particleScale(UI, values))
 
 	local profile = UI.Quality[values.graphics_quality]

@@ -132,6 +132,15 @@ k(
 	"Riduci movimento camera"
 )
 k("ui.settings.graphics_quality.label", "Qualité graphique", "Graphics quality", "Calidad gráfica", "Grafikqualität", "Qualidade gráfica", "Qualità grafica")
+k(
+	"ui.settings.weather_frost.label",
+	"Givre d'écran en tempête",
+	"Storm frost on screen",
+	"Escarcha de pantalla en tormenta",
+	"Frost am Bildschirmrand im Sturm",
+	"Gelo no ecrã em tempestade",
+	"Brina sullo schermo in tempesta"
+)
 k("ui.settings.quality_low.btn", "Basse", "Low", "Baja", "Niedrig", "Baixa", "Bassa")
 k("ui.settings.quality_medium.btn", "Moyenne", "Medium", "Media", "Mittel", "Média", "Media")
 k("ui.settings.quality_high.btn", "Haute", "High", "Alta", "Hoch", "Alta", "Alta")
