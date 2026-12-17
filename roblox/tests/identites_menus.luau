@@ -231,6 +231,47 @@ return function(env)
 	end
 	check("fenêtres à part câblées : combat, échange (2 cadres), évolution, protections, poule", window("BattleUi.lua", "combat") and window("TradeUi.lua", "trade") and window("EvolveUi.lua", "evolve")
 		and window("ProtectionsUi.client.lua", "protections") and window("HenUi.lua", "hen"))
+	check("Client : applyIdentity ne lit AUCUN local de fichier déclaré plus bas (cause du défaut « titles » : global nil avalé par le pcall)", (function()
+		local lines = {}
+		for line in string.gmatch(cli .. "\n", "([^\n]*)\n") do
+			lines[#lines + 1] = line
+		end
+		local first, last
+		for i, line in ipairs(lines) do
+			if not first and has(line, "function L15.applyIdentity") then
+				first = i
+			elseif first and not last and line == "end" then
+				last = i
+			end
+		end
+		if not first or not last then
+			return false
+		end
+		local declared = {} -- local de colonne 0 -> ligne de déclaration
+		for i, line in ipairs(lines) do
+			local name = string.match(line, "^local ([%a_][%w_]*)")
+			if name and not declared[name] then
+				declared[name] = i
+			end
+		end
+		for i = first, last do
+			local code = string.gsub(lines[i], "%-%-.*$", "")
+			code = string.gsub(code, '"[^"]*"', '""')
+			for pre, word in string.gmatch(code, "([%.:]?)([%a_][%w_]*)") do
+				if pre == "" and declared[word] and declared[word] > i then
+					return false
+				end
+			end
+		end
+		return true
+	end)())
+	check("Client : L15.titles déclaré avant applyIdentity, titleBar non écrasé par le rendu, erreurs d'identité journalisées (warn)", (function()
+		local a = string.find(cli, "L15.titles = {", 1, true)
+		local b = string.find(cli, "function L15.applyIdentity", 1, true)
+		return a ~= nil and b ~= nil and a < b and has(cli, 'L15.titleBar.Visible = hd.title and L15.ident.align == "left"') and has(cli, '"[Identité de menu] "') and has(cli, "[Identité de menu] restyle")
+	end)())
+	check("UiKit : limite de restyle documentée (RESTYLE_MAX >= 1500), erreurs journalisées (warn) dans identity / restyle / redessin", has(kit, "UiKit.RESTYLE_MAX = 4000") and has(kit, "n > UiKit.RESTYLE_MAX")
+		and has(kit, "[UiKit.identity] ") and has(kit, "[UiKit.restyle] ") and has(kit, "redessin"))
 	check("aucun remote ni achat touché par les identités : UiStyle et UiKit ne parlent ni de FireServer ni de MarketplaceService ni de DataStore", (function()
 		local us = fs.readFile("roblox/src/ReplicatedStorage/UiStyle.lua")
 		for _, w in ipairs({ "FireServer", "MarketplaceService", "DataStore", "InvokeServer" }) do

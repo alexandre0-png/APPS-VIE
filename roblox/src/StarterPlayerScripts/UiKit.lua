@@ -311,7 +311,7 @@ function UiKit.identityDraw(frame, key, opts)
 end
 -- Applique l'identité `key` au cadre d'une fenêtre : coins, épaisseur du liseré, calque. Remplace l'appel à UiKit.window pour les fenêtres à part.
 function UiKit.identity(frame, key, opts)
-	pcall(function()
+	local okI, errI = pcall(function()
 		local id = UiStyle.IDENTITY[key] or UiStyle.IDENTITY.more
 		local accent = UiStyle.accentOf(id.accent)
 		UiKit.window(frame, accent)
@@ -331,11 +331,17 @@ function UiKit.identity(frame, key, opts)
 				local s = frame.AbsoluteSize
 				if math.abs(s.X - lastW) >= 4 or math.abs(s.Y - lastH) >= 4 then
 					lastW, lastH = s.X, s.Y
-					pcall(UiKit.identityDraw, frame, frame:FindFirstChild("IdentityLayer") and frame.IdentityLayer:GetAttribute("IdKey") or key, opts)
+					local okD, errD = pcall(UiKit.identityDraw, frame, frame:FindFirstChild("IdentityLayer") and frame.IdentityLayer:GetAttribute("IdKey") or key, opts)
+					if not okD then
+						warn("[UiKit.identity] redessin : " .. tostring(errD))
+					end
 				end
 			end)
 		end
 	end)
+	if not okI then
+		warn("[UiKit.identity] " .. tostring(errI))
+	end
 	return frame
 end
 local function fixedOffsetH(o)
@@ -346,15 +352,16 @@ local function fixedOffsetH(o)
 	return o.AbsoluteSize.Y
 end
 -- Boutons (forme et liseré) et cartes (coins et liseré d'accent) d'un conteneur, d'après l'identité. Les couleurs ne changent jamais (elles disent
--- « payable / grisé »). Ignore la croix, les pastilles rondes et les objets marqués IdFixed. Au plus 600 objets examinés.
+-- « payable / grisé »). Ignore la croix, les pastilles rondes et les objets marqués IdFixed. Au plus UiKit.RESTYLE_MAX (4000) objets examinés ; au-delà, les suivants gardent leur style d'origine (limite documentée et testée).
+UiKit.RESTYLE_MAX = 4000
 function UiKit.restyle(container, key)
 	local id = UiStyle.IDENTITY[key] or UiStyle.IDENTITY.more
 	local accent = UiStyle.accentOf(id.accent)
 	local n = 0
-	local ok = pcall(function()
+	local ok, err = pcall(function()
 		for _, d in ipairs(container:GetDescendants()) do
 			n = n + 1
-			if n > 600 then
+			if n > UiKit.RESTYLE_MAX then
 				break
 			end
 			if d:GetAttribute("IdFixed") == nil then
@@ -389,6 +396,9 @@ function UiKit.restyle(container, key)
 			end
 		end
 	end)
+	if not ok then
+		warn("[UiKit.restyle] " .. tostring(err))
+	end
 	return ok
 end
 -- Restyle à chaque ouverture (Visible -> vrai) d'une fenêtre à part : ses cartes et boutons sont reconstruits à l'ouverture.

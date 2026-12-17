@@ -1073,12 +1073,13 @@ end
 
 -- Refonte v5 : identité PROPRE à chaque menu (UiStyle.IDENTITY : forme du cadre, ornement, filet et texture du bandeau, alignement, casse et icône du titre,
 -- coins des onglets, des cartes et des boutons). Appelée à chaque rendu après applyAccent ; purement visuel (aucun remote, achat ni prix touché).
+L15.titles = { shop = "Boutique", dex = "Collection", quests = "Missions", bonus = "Bonus", top = "Classement", more = "Plus", raven = "Corbeau", kiosk = "Kiosque" }
 L15.ident, L15.identKey = L10.UiStyle.IDENTITY.shop, "shop"
 function L15.applyIdentity(hasHeader)
 	local US = L10.UiStyle
 	local id, key = US.identityOf(panel and panel.name, panel and panel.tab)
 	L15.ident, L15.identKey = id, key
-	pcall(function()
+	local okId, errId = pcall(function()
 		local cr = panelFrame:FindFirstChildOfClass("UICorner")
 		if cr then
 			cr.CornerRadius = UDim.new(0, id.radius.panel)
@@ -1096,7 +1097,7 @@ function L15.applyIdentity(hasHeader)
 		end
 		L15.headerLine.Visible = false -- le filet du bandeau est celui de l'identité (rulePlan)
 		-- titre : casse, alignement, icône dessinée
-		titleLbl.Text = US.identityTitle(id, titles[panel.name] or "")
+		titleLbl.Text = US.identityTitle(id, L15.titles[panel.name] or "")
 		local left = id.align == "left"
 		titleLbl.TextXAlignment = left and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
 		titleLbl.Position = left and UDim2.fromOffset(48, 8) or UDim2.fromOffset(60, 8)
@@ -1140,6 +1141,9 @@ function L15.applyIdentity(hasHeader)
 		end
 		L15.identHead = hasHeader
 	end)
+	if not okId then
+		warn("[Identité de menu] " .. tostring(errId))
+	end
 end
 
 local function coins()
@@ -1290,7 +1294,7 @@ local tabsDef = {
 	quests = { { "story", "Histoire" }, { "puzzle", "Énigme" }, { "daily", "Quotidiennes" } },
 	bonus = { { "daily", "Bonus" }, { "cal", "Calendrier" }, { "agenda", "Agenda" }, { "act", "Activités" } }, -- lot 23 : activités (coffres, boss, couveuse) ; -- lot 9b : calendrier des œufs sur 30 jours ; agenda : événements et récompenses à venir
 }
-local titles = { shop = "Boutique", dex = "Collection", quests = "Missions", bonus = "Bonus", top = "Classement", more = "Plus", raven = "Corbeau", kiosk = "Kiosque" }
+local titles = L15.titles -- déclarée avant applyIdentity (L15.titles)
 local ravenData = nil -- dernière liste de cibles reçue du serveur (lot 7)
 local function agoText(at) -- « il y a 5 min » d'après l'heure du serveur
 	local d = math.max(0, workspace:GetServerTimeNow() - (type(at) == "number" and at or 0))
@@ -1912,7 +1916,7 @@ function render()
 	L15.applyIdentity(hd.title)
 	L15.panelHeader.Visible = hd.title
 	L15.panelHeader.Size = UDim2.new(1, 0, 0, 46)
-	L15.titleBar.Visible = hd.title
+	L15.titleBar.Visible = hd.title and L15.ident.align == "left" -- refonte v5 : ne pas écraser le choix de applyIdentity
 	L15.tabsBack.Visible = tabs ~= nil
 	L15.tabsBack.Position = UDim2.fromOffset(hd.tabs.x - 3, hd.tabs.y - 2)
 	L15.tabsBack.Size = UDim2.new(1, hd.tabs.wOff + 6, 0, hd.tabs.h + 4)
@@ -2642,7 +2646,10 @@ function render()
 		addNote("📖 " .. Config.LORE)
 		addNote("Comment jouer : maintiens le bouton de vol devant un œuf pour le prendre (évite le gardien 🐕), rapporte-le dans ta base, touche-le pour accélérer l'éclosion. Cours sur le terrain d'entraînement pour gagner en vitesse. Les autres joueurs peuvent voler tes œufs non protégés 🛡 !")
 	end
-	pcall(L15.UiKit.restyle, scroll, L15.identKey) -- refonte v5 : coins des cartes et des boutons, liseré de carte de l'identité
+	local okRs, errRs = pcall(L15.UiKit.restyle, scroll, L15.identKey) -- refonte v5 : coins des cartes et des boutons, liseré de carte de l'identité
+	if not okRs then
+		warn("[Identité de menu] restyle : " .. tostring(errRs))
+	end
 	task.defer(function()
 		scroll.CanvasPosition = keep
 	end)
