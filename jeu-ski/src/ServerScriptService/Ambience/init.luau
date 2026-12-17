@@ -112,10 +112,6 @@ function Ambience.clearOverride()
 	publish(desired(now()))
 end
 
-function Ambience.current(): string?
-	return current
-end
-
 -- Un cycle de service (appelé chaque seconde par la boucle ; exposé pour les tests avec une horloge simulée).
 function Ambience.tick(t: number)
 	publish(desired(t))
