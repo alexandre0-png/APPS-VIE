@@ -77,6 +77,7 @@ function Adapter.missionEvent(req, plan, ctx)
 			score = ctx.score,
 			night = ctx.night,
 			distance = ctx.distance,
+			durationSec = ctx.durationSec, -- temps validé par le serveur (course communautaire hebdomadaire)
 		}
 end
 

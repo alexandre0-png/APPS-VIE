@@ -47,6 +47,11 @@ local Names = {
 	MissionClaimed = "MissionClaimed", -- (résultat) s2c : réponse à ClaimMission avec les montants réellement versés
 	MissionReady = "MissionReady", -- (mission) s2c : une mission vient d'être terminée (toast discret, jamais bloquant)
 	RequestStreak = "RequestStreak", -- Function () -> série de connexion { count, claimedToday, rewards, next... }
+	RequestLive = "RequestLive", -- Function () -> { now, xpWeekend, daily, weekly } : événements en direct (lecture seule)
+	ClaimLive = "ClaimLive", -- Function ("daily" | "weekly") -> { ok, reason, granted } : réclamation une fois par jour / semaine
+	LiveReady = "LiveReady", -- s2c { daily?, weekly? } : défi du jour terminé / meilleur temps de la course hebdo amélioré
+	RequestAchievements = "RequestAchievements", -- Function () -> { list = { { id, titleKey, descKey, progress, target, done, item } } }
+	AchievementUnlocked = "AchievementUnlocked", -- s2c { id, titleKey, descKey, item, delivered } : toast de succès
 	RequestHints = "RequestHints", -- Function () -> { [id] = true } : indices contextuels déjà vus (persistés)
 	MarkHint = "MarkHint", -- (id) c2s : enregistre un indice vu (id validé contre UI.Hints.Defs)
 	ClaimStreak = "ClaimStreak", -- Function () -> ok, raison, versé : réclame la récompense de série du jour
@@ -69,6 +74,7 @@ local Names = {
 	SaveOutfit = "SaveOutfit", -- Function (index) enregistre l'équipement actuel
 	ApplyOutfit = "ApplyOutfit", -- Function (index)
 	PromptPurchase = "PromptPurchase", -- Event (kind, key) ouvre la fenêtre d'achat Roblox si le produit est en vente
+	SeasonClaimPast = "SeasonClaimPast", -- Function (clé "<saison>:<piste>:<palier>") récupère une récompense d'une saison terminée
 	SeasonClaim = "SeasonClaim", -- Function (track, tier) récupère une récompense
 	SeasonPreview = "SeasonPreview", -- Function () -> aperçu des deux pistes (avant achat)
 	OutfitsState = "OutfitsState", -- Function () -> { outfits = { ["1".."N"] = { [clé d'emplacement] = itemId } }, slots = N } tenues sauvegardées
@@ -100,6 +106,11 @@ local Definitions = {
 	[Names.MissionReady] = { kind = "Event", direction = "s2c" },
 	[Names.MissionClaimed] = { kind = "Event", direction = "s2c" },
 	[Names.RequestStreak] = { kind = "Function", direction = "c2s", rate = { max = 5, per = 10 }, args = {} },
+	[Names.RequestLive] = { kind = "Function", direction = "c2s", rate = { max = 6, per = 30 }, args = {} },
+	[Names.ClaimLive] = { kind = "Function", direction = "c2s", rate = { max = 6, per = 30 }, args = { { type = "string", maxLen = 6, enum = { "daily", "weekly" } } } },
+	[Names.LiveReady] = { kind = "Event", direction = "s2c" },
+	[Names.RequestAchievements] = { kind = "Function", direction = "c2s", rate = { max = 5, per = 10 }, args = {} },
+	[Names.AchievementUnlocked] = { kind = "Event", direction = "s2c" },
 	[Names.RequestHints] = { kind = "Function", direction = "c2s", rate = { max = 5, per = 10 }, args = {} },
 	[Names.MarkHint] = { kind = "Event", direction = "c2s", rate = { max = 10, per = 10 }, args = { { type = "string", maxLen = 24 } } },
 	[Names.ClaimStreak] = { kind = "Function", direction = "c2s", rate = { max = 5, per = 10 }, args = {} },
@@ -305,6 +316,7 @@ local Definitions = {
 			{ type = "number", min = 1, max = 100, integer = true },
 		},
 	},
+	[Names.SeasonClaimPast] = { kind = "Function", direction = "c2s", rate = { max = 10, per = 10 }, args = { { type = "string", maxLen = 24 } } },
 	[Names.SeasonPreview] = { kind = "Function", direction = "c2s", rate = { max = 5, per = 10 }, args = {} },
 	[Names.OutfitsState] = { kind = "Function", direction = "c2s", rate = { max = 6, per = 10 }, args = {} },
 	[Names.ProductsState] = { kind = "Function", direction = "c2s", rate = { max = 6, per = 10 }, args = {} },
