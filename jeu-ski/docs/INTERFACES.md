@@ -492,6 +492,7 @@ Positions pures dans `Shared/SceneLayout.luau` (testées : `tests/scene_layout.l
 
 **Qualité graphique** : `Scene.detail(Ski_Quality)` ; sous 2 (bas), l'arène n'a ni tribunes, ni drapeaux, ni chapeaux de piquets (reconstruction automatique si le réglage change).
 
+
 ## Succès et saison 1 (Économie)
 **Succès** (`Config/Achievements`, 20, service `Achievements`, cœur pur `AchievementsCore`). Récompense cosmétique seulement (objet Items de source `reward`, clé `reward` = id du succès ; jamais de pièces). Alimentés par `Missions.report` (mêmes événements serveur que les missions). Cibles « toutes les vertes / bleues » dérivées de `Config/Tracks`. Succès nuit/freeride : atteignables seulement quand Montagne livre une piste de nuit ou freeride ; un succès dont la couleur n'a aucune piste est ignoré (jamais obtenu).
 - `RequestAchievements` (Function c2s, 5/10 s, sans argument) → `{ list = { { id, titleKey, descKey, progress, target, done, item } } }`, ordre de la config. Textes `ach.<id>.title` et `ach.<id>.desc` (LocaleUI, 6 langues).
@@ -511,3 +512,4 @@ Config : `Config/LiveEvents` (calendrier et règles), montants dans `Config/Econ
 - Défi quotidien : piste publique tournante (hors snowpark et pistes de développement), terminer une descente ou une course validée dessus ; récompense `Economy.LiveRewards.dailyChallenge` (80 pièces, 80 XP).
 - Course communautaire : une piste par semaine (lundi 00:00 UTC), meilleur temps validé par le serveur (durée 5 s à 3600 s, course seulement), classement partagé par `OrderedDataStore` (repli mémoire du serveur si indisponible) ; participation : `Economy.LiveRewards.weeklyRace` (200 pièces, 150 XP). Aucune récompense de rang à ce stade.
 - Persistance : `PlayerData.progression.live = { daily = { day, trackId, done, claimed }, weekly = { week, trackId, best, claimed } }` (normalisé et borné ; ancien profil sans champ accepté).
+

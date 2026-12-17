@@ -154,7 +154,13 @@ H.test("état initial : possédé, hors vente, disponible ; statuts serveur -> �
 	H.eq(ProductsModel.eventOfStatus("pending"), "purchased")
 	H.eq(ProductsModel.eventOfStatus("granted"), "granted")
 	H.eq(ProductsModel.eventOfStatus("failed"), "failed")
+	H.eq(ProductsModel.eventOfStatus("busy"), "busy")
 	H.eq(ProductsModel.eventOfStatus("bizarre"), nil)
+	-- « busy » : un achat déjà en attente ne sort pas de la confirmation ni ne propose « Réessayer »
+	H.eq(ProductsModel.step(S.LOADING, "busy"), S.CONFIRMING)
+	H.eq(ProductsModel.step(S.CONFIRMING, "busy"), S.CONFIRMING)
+	H.eq(ProductsModel.step(S.IDLE, "busy"), S.IDLE)
+	H.eq(ProductsModel.step(S.OWNED, "busy"), S.OWNED)
 end)
 
 H.test("aperçu : équipement réel + objets essayés, compatibilité ski/snowboard, un objet = un emplacement, bornes", function()

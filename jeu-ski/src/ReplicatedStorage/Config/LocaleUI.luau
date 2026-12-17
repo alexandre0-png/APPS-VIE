@@ -1982,4 +1982,16 @@ k("ui.map.sector_other.label", "Autres zones", "Other areas", "Otras zonas", "We
 
 k("ui.glisse.grind.label", "Grind +{score}", "Grind +{score}", "Grind +{score}", "Grind +{score}", "Grind +{score}", "Grind +{score}")
 
+-- Season Pass : fin de saison ---
+k("ui.products.season_until.label", "Jusqu'au {date}", "Until {date}", "Hasta el {date}", "Bis {date}", "Até {date}", "Fino al {date}")
+k(
+	"ui.products.season_closed.label",
+	"Vente terminée pour cette saison",
+	"Sale ended for this season",
+	"Venta cerrada esta temporada",
+	"Verkauf dieser Saison beendet",
+	"Venda terminada nesta temporada",
+	"Vendita chiusa per questa stagione"
+)
+
 return Strings
