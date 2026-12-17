@@ -447,6 +447,30 @@ GlisseConfig.tricks = {
 	runParScore = 6000, -- score donnant factor = 1 pour Progression (0..1, borné)
 }
 
+-- Mise en page du HUD de glisse (GlisseHudLayout) : calée sous Ski_TopRightInset et hors de la bande des indices ------
+GlisseConfig.hudLayout = {
+	margin = 12,
+	gap = 6,
+	hintBand = { 80, 150 }, -- y occupés par les indices d'Interface (HintView, 88-140 + marge)
+	defaultInset = 124, -- bas des boutons Menu / Quitter si l'attribut Ski_TopRightInset est absent
+	topRightWidth = 220, -- largeur réservée aux boutons Menu / Quitter
+	narrowWidth = 500, -- en dessous : panneau compact, message sous le panneau
+	panelWidth = 150,
+	panelWidthNarrow = 112,
+	buttonHeight = 34,
+	toastHeight = 32,
+	toastMinWidth = 240,
+	toastMaxWidth = 560,
+	helpHeight = 34,
+	infoWidth = 320,
+	infoHeight = 34, -- ligne d'état + barre de stabilité
+	jumpSize = 96,
+	trickSize = 72,
+	scoreWidth = 320,
+	scoreHeight = 200,
+	scoreMinHeight = 100,
+}
+
 -- Chiffres de score flottants (GlisseScoreFx, client) : paliers de couleur et de taille ------------------------------
 GlisseConfig.scoreFx = {
 	tiers = {
