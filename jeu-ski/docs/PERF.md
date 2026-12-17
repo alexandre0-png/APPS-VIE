@@ -49,3 +49,18 @@ Forêt 100 % locale (`StarterPlayerScripts/Forest/ForestClient`), aucune pièce 
 - Plafonds dans `Config/WorldLife.Forest` : `maxItems` 1 700 (PC) / 650 (mobile), `maxChunks` 40, rayon 900 / 540 studs, qualité mobile 0,5, 40 éléments instanciés par image, un seul bloc lancé à la fois.
 - Pièces : repère procédural 1 à 3 pièces par élément (≤ 3 500 pièces au plus dense) ; modèles Blender : LOD0 seulement sous 260 studs (≈ 10 % des éléments), LOD1 sous 620, LOD2 sous 1 500 (jamais instancié au-delà du rayon). À mesurer au MicroProfiler : temps de création par image, mémoire des modèles, FPS mobile.
 - Particules (`Ambient`) : canons ≤ 14 actifs × 90 /s, dameuses 4 × 22 /s ; échelle = min(qualité 0,2/0,5/0,8/1 ; `Ski_ParticleScale` ; 0,3 si réduction d'effets) ; test `tests/ambient.luau` : ≤ 500 particules à la qualité 1.
+
+## Ambiances et tempête (mobile)
+Source : `tests/ambience_budget.luau` (valeurs CALCULÉES depuis `Config/Ambiences`, pire cas sur les 6 ambiances en tempête pleine, sans intérieur, brume basse maximale ; le test échoue si un plafond est dépassé). Niveaux 1 et 2 = mobile.
+
+| Qualité | Flocons simultanés max | Débit max (/s) | Lampes (lumières) | Surfaces Neon | Post-traitements | Nuages | Mises à jour météo (Hz) | Raycasts/s | Couches audio | Cadres de givre |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 (bas) | 216 | 36 | 4 | 24 | 0 | non | 1 | 24 | 2 | 0 (givre coupé) |
+| 2 (mobile par défaut) | 486 | 81 | 8 | 48 | 1 | oui | 2 | 24 | 3 | 4 |
+| 3 (haut) | 864 | 144 | 16 | 100 | 3 | oui | 3 | 24 | 4 | 4 |
+| 4 (ultra) | 1080 | 180 | 32 | 200 | 4 | oui | 4 | 24 | 4 | 4 |
+
+Constantes de tous les niveaux : 1 couche d'`Atmosphere` ; 1 seul émetteur de particules (la neige) ; scintillement et halo = Bloom, SunRays et ColorCorrection existants, 0 particule ; mises à jour de rendu pendant une transition d'ambiance : 15 Hz (`TickSeconds`), sinon `weatherHz` ; raycasts : 4 Hz x 2 sens x 3 tirs au plus = 24 par seconde, tous niveaux ; fondus audio et givre : un Heartbeat connecté seulement pendant un fondu, sans allocation. Rayon de la plaque de neige : 45 / 55 / 70 / 70 studs.
+
+Non mesuré (aucun Studio dans l'environnement) : images par seconde réelles sur mobile en tempête, coût GPU de l'atmosphère, des nuages et des post-traitements, coût réel des particules et des lumières Future, mémoire audio, latence des raycasts. Les plafonds ci-dessus bornent le travail demandé, pas le temps qu'il prend.
+

@@ -60,14 +60,28 @@ local function single(className: string, name: string): Instance
 	return owned(className, name, Lighting)
 end
 
+-- Dernières valeurs écrites par instance : une propriété n'est réécrite que si elle change (render() tourne à 4-15 Hz).
+local appliedProps: { [Instance]: { [string]: any } } = setmetatable({}, { __mode = "k" }) :: any
+local function writeProp(inst: Instance, k: string, value: any)
+	local ok, err = pcall(function()
+		(inst :: any)[k] = value
+	end)
+	if not ok then
+		warn("[Ambience] " .. inst.ClassName .. "." .. k .. " : " .. tostring(err))
+	end
+end
+
 local function setProps(inst: Instance, values: { [string]: any })
+	local cache = appliedProps[inst]
+	if not cache then
+		cache = {}
+		appliedProps[inst] = cache
+	end
 	for k, v in values do
 		local value = if type(v) == "table" then color(v) else v
-		local ok, err = pcall(function()
-			(inst :: any)[k] = value
-		end)
-		if not ok then
-			warn("[Ambience] " .. inst.ClassName .. "." .. k .. " : " .. tostring(err))
+		if cache[k] ~= value then
+			cache[k] = value
+			writeProp(inst, k, value)
 		end
 	end
 end
@@ -122,7 +136,7 @@ local lastSnowRadius = 0
 local lastSnowWind: any = nil
 local snowOffset = Vector3.new(0, Config.Snow.HeightAbove, 0)
 local lastWind = { x = 0, z = 0 }
-local applySnow: (any, number) -> ()
+local applySnow: (any, number, any) -> ()
 local function ensureSnow()
 	local camera = Workspace.CurrentCamera
 	if not camera then
@@ -240,6 +254,7 @@ end
 
 -- Météo lissée, environnement local (intérieur, brume basse) et état affiché ------------------------------------------
 local shown = target() -- ambiance de base affichée (sert de départ à la transition suivante)
+local lastGoalId = shown.id
 local weather = AmbienceCore.weatherAt(Config, shown.id, Workspace:GetServerTimeNow())
 local env = { interior = 0, mist = 0 }
 local interiorState = { covered = false, streak = 0 }
@@ -252,15 +267,15 @@ local function render()
 	return final
 end
 
-NightLights.start()
-render()
-
 local transitionId = 0
-local function transitionTo(goal, alreadyElapsed: number)
+-- Transition de `from` (état affiché par défaut) vers `goal`, déjà avancée de alreadyElapsed secondes ; la durée est celle de
+-- l'événement (lever / coucher plus lents) sauf si elle est imposée (reprise à l'arrivée).
+local function transitionTo(goal, alreadyElapsed: number, fromState: any?, forcedDuration: number?)
 	transitionId += 1
 	local myId = transitionId
-	local from = shown
-	local duration = Config.TransitionSeconds
+	local from = fromState or shown
+	local duration = forcedDuration or AmbienceCore.transitionSeconds(Config, lastGoalId, goal.id)
+	lastGoalId = goal.id
 	if duration <= 0 or alreadyElapsed >= duration then
 		shown = goal
 		transitioning = false
@@ -281,6 +296,21 @@ local function transitionTo(goal, alreadyElapsed: number)
 			task.wait(Config.TickSeconds)
 		end
 	end)
+end
+
+NightLights.start()
+-- Arrivée ou reconnexion en pleine transition : on reprend là où en sont les autres joueurs (état mélangé de la rotation),
+-- sans flash ni saut. Une ambiance imposée par le serveur (override) s'applique directement.
+do
+	local resume = AmbienceCore.resume(Config, ReplicatedStorage:GetAttribute("Ski_Ambience"), Workspace:GetServerTimeNow())
+	if resume.prevId then
+		local prev = AmbienceCore.resolve(Config, resume.prevId, player:GetAttribute("Ski_Quality"), player:GetAttribute("Ski_ReduceEffects") == true, player:GetAttribute("Ski_ParticleScale"))
+		shown = AmbienceCore.blend(prev, shown, resume.elapsed / resume.duration)
+		render()
+		transitionTo(target(), resume.elapsed, prev, resume.duration)
+	else
+		render()
+	end
 end
 
 ReplicatedStorage:GetAttributeChangedSignal("Ski_Ambience"):Connect(function()
@@ -315,6 +345,7 @@ local DOWN = Vector3.new(0, -Config.LowFog.RayLength, 0)
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 rayParams.IgnoreWater = true
+-- pas de RespectCanCollide : castSolid décide lui-même (les zones Interior invisibles ou non solides doivent rester détectables)
 local filterCamera: Instance? = nil
 local filterCharacter: Instance? = nil
 local lastRay = -1e9
@@ -329,8 +360,8 @@ end
 
 local function isTagged(inst: Instance): boolean
 	local node: Instance? = inst
-	for _ = 1, 4 do
-		if not node then
+	for _ = 1, 10 do -- pièce, modèle de gare, dossier : le tag peut être sur un ancêtre (gares du décor remplacé)
+		if not node or node == Workspace then
 			break
 		end
 		if CollectionService:HasTag(node, Config.Interior.Tag) then
@@ -341,19 +372,42 @@ local function isTagged(inst: Instance): boolean
 	return false
 end
 
--- Lectures de raycast (<= Interior.Hz) : toit au-dessus (intérieur) et hauteur au-dessus du sol (brume basse).
+-- Rayon qui traverse ce qui n'est pas solide (CanCollide faux, transparence >= 0.9), sauf les pièces taguées Interior (zones
+-- parfois invisibles). Au plus Interior.MaxCasts tirs. Renvoie la distance totale jusqu'à la première pièce retenue et son tag.
+local function castSolid(origin: Vector3, direction: Vector3): (number?, boolean)
+	local pos, remaining = origin, direction
+	local total = 0
+	for _ = 1, Config.Interior.MaxCasts do
+		local hit = Workspace:Raycast(pos, remaining, rayParams)
+		if not hit then
+			return nil, false
+		end
+		local inst = hit.Instance
+		local tagged = isTagged(inst)
+		if tagged or (inst.CanCollide and inst.Transparency < 0.9) or inst:IsA("Terrain") then
+			return total + hit.Distance, tagged
+		end
+		-- pièce traversée : on repart juste derrière
+		local length = remaining.Magnitude
+		local step = hit.Distance + 0.05
+		if step >= length then
+			return nil, false
+		end
+		local unit = remaining.Unit
+		pos += unit * step
+		remaining = unit * (length - step)
+		total += step
+	end
+	return nil, false
+end
+
+-- Lectures de raycast (<= Interior.Hz) : toit au-dessus, sol sous la caméra (zone taguée) et hauteur au-dessus du sol (brume basse).
 local function sampleEnvironment(camera: Camera): (boolean, number?)
 	refreshFilter(camera)
 	local origin = camera.CFrame.Position
-	local up = Workspace:Raycast(origin, UP, rayParams)
-	local roofDistance: number? = nil
-	local tagged = false
-	if up and up.Instance.CanCollide and up.Instance.Transparency < 0.9 then
-		roofDistance = up.Distance
-		tagged = isTagged(up.Instance)
-	end
-	local down = Workspace:Raycast(origin, DOWN, rayParams)
-	return AmbienceCore.interiorCovered(Config, roofDistance, tagged), if down then down.Distance else nil
+	local roofDistance, roofTagged = castSolid(origin, UP)
+	local floorDistance, floorTagged = castSolid(origin, DOWN)
+	return AmbienceCore.interiorCovered(Config, roofDistance, roofTagged, if floorTagged then floorDistance else nil), floorDistance
 end
 
 local lastTick = os.clock()
@@ -364,7 +418,15 @@ task.spawn(function()
 		local dt = math.min(now - lastTick, 2)
 		lastTick = now
 		local serverNow = Workspace:GetServerTimeNow()
-		weather = AmbienceCore.smoothWeather(weather, AmbienceCore.weatherAt(Config, shown.id, serverNow), dt, Config.Weather.SmoothSeconds)
+		-- tempête et halo : phase publiée par le serveur (Ski_Storm / Ski_StormAt / Ski_StormUntil), intensité calculée ici
+		local phase = ReplicatedStorage:GetAttribute("Ski_Storm")
+		local stormAt, stormUntil = ReplicatedStorage:GetAttribute("Ski_StormAt"), ReplicatedStorage:GetAttribute("Ski_StormUntil")
+		local storm, halo = 0, 0
+		if type(phase) == "string" and type(stormAt) == "number" and type(stormUntil) == "number" then
+			storm = AmbienceCore.stormLevel(Config, phase, serverNow, stormAt, stormUntil)
+			halo = AmbienceCore.haloLevel(Config, phase, serverNow, stormUntil)
+		end
+		weather = AmbienceCore.smoothWeather(weather, AmbienceCore.weatherAt(Config, shown.id, serverNow, storm, halo), dt, Config.Weather.SmoothSeconds)
 		local camera = Workspace.CurrentCamera
 		if camera and now - lastRay >= 1 / Config.Interior.Hz then
 			lastRay = now

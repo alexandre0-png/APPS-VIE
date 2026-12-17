@@ -74,20 +74,21 @@ local function destroy()
 	shownOpacity = -1
 end
 
--- target 0..1 (AmbienceCore.frostLevel) ; dt secondes depuis le dernier appel ; enabled = givre autorisé.
-function FrostOverlay.update(target: number, dt: number, enabled: boolean)
-	if not enabled then
-		level = 0
-		if gui then
-			destroy()
-		end
-		return
+local RunService = game:GetService("RunService")
+local target = 0
+local fadeConnection: RBXScriptConnection? = nil
+
+local function stopFade()
+	if fadeConnection then
+		fadeConnection:Disconnect()
+		fadeConnection = nil
 	end
-	level = AmbienceCore.fadeVolume(level, target, dt, Config.Frost.FadeSeconds)
-	if level <= 0.002 then
-		if gui then
-			destroy() -- rien à montrer : pas d'instance conservée
-		end
+end
+
+local function applyOpacity()
+	if level <= 0.002 and target <= 0.002 then
+		level = 0
+		destroy() -- rien à montrer : pas d'instance conservée
 		return
 	end
 	if not gui and not build() then
@@ -102,8 +103,32 @@ function FrostOverlay.update(target: number, dt: number, enabled: boolean)
 	end
 end
 
+-- Fondu fluide image par image, seulement tant que le niveau n'a pas rejoint sa cible (aucune allocation).
+local function fadeStep(dt: number)
+	level = AmbienceCore.fadeVolume(level, target, dt, Config.Frost.FadeSeconds)
+	applyOpacity()
+	if level == target then
+		stopFade()
+	end
+end
+
+-- targetLevel 0..1 (AmbienceCore.frostLevel), calculé à bas débit par le contrôleur ; enabled = givre autorisé.
+function FrostOverlay.update(targetLevel: number, _dt: number?, enabled: boolean)
+	if not enabled then
+		target, level = 0, 0
+		stopFade()
+		destroy()
+		return
+	end
+	target = math.clamp(if targetLevel == targetLevel then targetLevel else 0, 0, 1)
+	if level ~= target and not fadeConnection then
+		fadeConnection = RunService.Heartbeat:Connect(fadeStep)
+	end
+end
+
 function FrostOverlay.stop()
-	level = 0
+	level, target = 0, 0
+	stopFade()
 	destroy()
 end
 

@@ -322,7 +322,7 @@ H.test("NightLights : plafond, attente des lumières tardives, restauration cond
 	H.ok(string.find(src, "warnedFull", 1, true), "avertissement unique")
 	H.ok(string.find(src, "pending[inst] = kind", 1, true) and string.find(src, "retryPending()", 1, true), "lampe sans lumière en attente puis relancée")
 	H.ok(string.find(src, "next(pending) ~= nil", 1, true), "relance dans la boucle 2 Hz")
-	H.ok(string.find(src, "shouldRestoreNeon(rec.neonApplied", 1, true) and string.find(src, "rec.neonApplied = true", 1, true), "restauration seulement du Neon posé par nous")
+	H.ok(string.find(src, "shouldRestoreNeon(true", 1, true) and string.find(src, "rec.neonApplied = true", 1, true), "restauration seulement du Neon posé par nous")
 	H.ok(string.find(src, "rec.lit = false -- hors portée", 1, true), "filtrage par distance avant sélection")
 	H.ok(string.find(src, "table.clear(pending)", 1, true) and string.find(src, "recordCount = 0", 1, true), "nettoyage à l'arrêt")
 end)
