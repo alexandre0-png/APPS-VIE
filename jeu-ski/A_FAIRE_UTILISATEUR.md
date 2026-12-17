@@ -3,7 +3,7 @@
 Cette liste ne contient que ce qu'un agent ne peut pas faire à ta place : ton compte Roblox (ahmzk0), Roblox Studio, le Creator Hub et les décisions de mise en ligne.
 Expérience « jeu-neige » : univers **10785783231**, place **89525919353800**. Les points sont dans l'ordre où les faire.
 
-**Déjà fait (2026-12-17) :** la version 8 de la place est publiée en privé (code `claude/ski-jeu3` c45f0b5c, `build/SkiSnowBattle_c45f0b5.rbxl`, 130 contrôles verts). L'expérience reste PRIVÉE.
+**Déjà fait (2026-12-17) :** la version 9 de la place est publiée en privé (code `claude/ski-jeu3` 3dd1e25d, `build/SkiSnowBattle_3dd1e25.rbxl`, 130 contrôles verts). L'expérience reste PRIVÉE.
 
 - [ ] **1. Activer l'accès API aux DataStores (Studio).**
   Où : dans Studio, avec la place publiée ouverte depuis Roblox (onglet Mes jeux) : Accueil > Paramètres du jeu > Sécurité > « Enable Studio Access to API Services » sur On, puis Enregistrer.
