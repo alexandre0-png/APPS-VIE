@@ -44,21 +44,6 @@ def restaurant():
         rod("Mat", "8E96A0", "metal", (x, fy - 7, fz + 0.8), (x, fy - 7, fz + 7.2), 0.14, seg=6); cyl("Parasol", ["C4352B", "F2EFE8", "2F6FD0", "E8A21E"][k], "toile", (x, fy - 7, fz + 7.0), 4.2, 1.2, seg=14, r2=0.4)
     chimney(10, 4, ze - 1, zr + 3.0, 3.2); export("Restaurant_Terrasse", None)
 
-def eglise():
-    reset(); W, D = 22, 36; fz = 1.6; wh = 15.0
-    box("Soubassement", "8A857E", "pierre", (0, 2, fz / 2), (W + 1, D + 1, fz), bev=0.1); box("Nef", "D9D3C6", "crepi", (0, 2, fz + wh / 2), (W, D, wh)); zr = fz + wh + 10
-    pignons(-W / 2, W / 2, D / 2, fz + wh, zr, "D9D3C6", "crepi", ycen=2); gable(-W / 2 - 1.5, W / 2 + 1.5, D / 2 + 1.5, fz + wh, zr, 0.8, "4A4F57", "bardeaux", ycen=2)
-    slope_snow(-W / 2 - 1.5, W / 2 + 1.5, D / 2 + 1.5, fz + wh, zr, 0.9, seed=3, cell=3.2, ycen=2)
-    # clocher carré + flèche
-    tx, ty = 0, -D / 2 - 5; box("Clocher", "D9D3C6", "crepi", (tx, ty, fz + 14), (11, 11, 28)); box("Corniche", "8A857E", "pierre", (tx, ty, fz + 28.4), (12.4, 12.4, 1.0))
-    cyl("Fleche", "4A4F57", "bardeaux", (tx, ty, fz + 28.9 + 7), 6.4, 14, seg=4, rot=(0, 0, math.pi / 4), r2=0.0); rod("Croix", "E8C45A", "metal", (tx, ty, fz + 43), (tx, ty, fz + 48), 0.25, seg=6); rod("Croix", "E8C45A", "metal", (tx - 1.4, ty, fz + 46.2), (tx + 1.4, ty, fz + 46.2), 0.2, seg=6)
-    for y in (-1, 1): pass
-    for sx in (-1, 1): box("Fenetres", GLOW, None, (tx + sx * 5.6, ty, fz + 22), (0.12, 3.0, 5.0)); box("Fenetres", GLOW, None, (tx, ty - 5.6, fz + 22), (3.0, 0.12, 5.0))
-    box("Horloge", "F2EFE8", None, (tx, ty - 5.7, fz + 14), (4.4, 0.15, 4.4)); door(tx, ty - 5.5, w=5.0, h=8.0, z0=fz, col="4A2E1E")
-    for sx in (-1, 1):
-        for y in (-8, 2, 12): box("Fenetres", GLOW, None, (sx * (W / 2 + 0.1), y, fz + 8.5), (0.12, 2.6, 6.0)); box("Cadre", "8A857E", "pierre", (sx * (W / 2 + 0.05), y, fz + 8.5), (0.4, 3.4, 6.8))
-    export("Eglise", None)
-
 def ecole_ski():
     reset(); W, D = 38, 26; fz = 2.0
     ze, zr, yo = body(W, D, fz, 10, 3.5, 9.0, roof="2E4E7E", wall="C9A878"); fy = -D / 2
@@ -177,7 +162,7 @@ def souche():
     reset(); cyl("Souche", "7A5A3E", "ecorce", (0, 0, 1.2), 1.7, 2.4, seg=12, r2=1.35); cyl("Coupe", "C9A878", "bois", (0, 0, 2.42), 1.3, 0.05, seg=14)
     snow_slab("Neige", (0, 0, 2.5), (1, 0, 0), (0, 1, 0), 2.6, 2.6, thick=0.3, cell=0.9, sink=0.12, edge=0.5, lump=0.3); export("Souche", None)
 
-ALL = {"Hotel_A": lambda: hotel("Hotel_A", 62, 36, 4, False, 3), "Hotel_B": lambda: hotel("Hotel_B", 48, 32, 3, True, 5), "Restaurant_Terrasse": restaurant, "Eglise": eglise, "Ecole_Ski": ecole_ski,
+ALL = {"Hotel_A": lambda: hotel("Hotel_A", 62, 36, 4, False, 3), "Hotel_B": lambda: hotel("Hotel_B", 48, 32, 3, True, 5), "Restaurant_Terrasse": restaurant,  "Ecole_Ski": ecole_ski,
        "Mazot_A": lambda: mazot("Mazot_A", 14, 12, 3), "Mazot_B": lambda: mazot("Mazot_B", 11, 10, 5), "Refuge_Sommet": refuge, "Lampadaire": lampadaire, "Banc": banc, "Buches": buches,
        "BonhommeNeige": bonhomme, "CanonNeige": canon, "Dameuse": dameuse, "RatelierSkis": ratelier, "Banniere": banniere, "Fontaine": fontaine,
        "Rocher_A": lambda: rocher("Rocher_A", 14, 9, 3), "Rocher_B": lambda: rocher("Rocher_B", 24, 15, 7), "Rocher_C": lambda: rocher("Rocher_C", 8, 5, 11), "Pin_Nain": pin_nain, "Arbre_Mort": arbre_mort, "Souche": souche}

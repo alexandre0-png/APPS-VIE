@@ -24,7 +24,6 @@ local DecorAssets = {
 	Dameuse = 82066087984211,
 	Dragline_Plate = 105876277139042,
 	Ecole_Ski = 86131519533240,
-	Eglise = 89337710101823,
 	Fontaine = 139368613524397,
 	Gondola_Cabin = 108746476165876,
 	Gondola_Cabin_LOD1 = 86681332054871,
