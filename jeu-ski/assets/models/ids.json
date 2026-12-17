@@ -1,0 +1,207 @@
+{
+ "Carpet_Belt": {
+  "id": "87304343447791",
+  "mod": "Approved",
+  "err": null
+ },
+ "Carpet_Canopy": {
+  "id": "137732138801163",
+  "mod": "Approved",
+  "err": null
+ },
+ "Chair_3": {
+  "id": "127519832043264",
+  "mod": "Approved",
+  "err": null
+ },
+ "Chair_4": {
+  "id": "94277517475999",
+  "mod": "Approved",
+  "err": null
+ },
+ "Chair_6": {
+  "id": "94446977661242",
+  "mod": "Approved",
+  "err": null
+ },
+ "Chalet_A": {
+  "id": "76936636676007",
+  "mod": "Approved",
+  "err": null
+ },
+ "Chalet_B": {
+  "id": "133962689634550",
+  "mod": "Approved",
+  "err": null
+ },
+ "Chalet_C": {
+  "id": "76265762302509",
+  "mod": "Approved",
+  "err": null
+ },
+ "Dragline_Plate": {
+  "id": "105876277139042",
+  "mod": "Approved",
+  "err": null
+ },
+ "Gondola_Cabin": {
+  "id": "108746476165876",
+  "mod": "Approved",
+  "err": null
+ },
+ "Gondola_Cabin_LOD1": {
+  "id": "86681332054871",
+  "mod": "Approved",
+  "err": null
+ },
+ "Gondola_StationBottom": {
+  "id": "113702474621743",
+  "mod": "Approved",
+  "err": null
+ },
+ "Gondola_StationTop": {
+  "id": "137195188708650",
+  "mod": "Approved",
+  "err": null
+ },
+ "Lamp_Night": {
+  "id": "98439709892339",
+  "mod": "Approved",
+  "err": null
+ },
+ "Lodge_VIP": {
+  "id": "103313570991677",
+  "mod": "Approved",
+  "err": null
+ },
+ "Net_Fence_8": {
+  "id": "106980222004162",
+  "mod": "Approved",
+  "err": null
+ },
+ "Office_Pistes": {
+  "id": "110338011282668",
+  "mod": "Approved",
+  "err": null
+ },
+ "Pole_Marker": {
+  "id": "110752132292523",
+  "mod": "Approved",
+  "err": null
+ },
+ "Pylon_Lift_A": {
+  "id": "128043397916116",
+  "mod": "Approved",
+  "err": null
+ },
+ "Pylon_Lift_A_LOD1": {
+  "id": "106868106295849",
+  "mod": "Approved",
+  "err": null
+ },
+ "Pylon_Lift_B": {
+  "id": "99336590727582",
+  "mod": "Approved",
+  "err": null
+ },
+ "Pylon_Lift_B_LOD1": {
+  "id": "132138970391610",
+  "mod": "Approved",
+  "err": null
+ },
+ "Rock_Cliff_A": {
+  "id": "103423314036702",
+  "mod": "Approved",
+  "err": null
+ },
+ "Rock_Cliff_B": {
+  "id": "87568003030428",
+  "mod": "Approved",
+  "err": null
+ },
+ "Rock_Cliff_C": {
+  "id": "123894592817926",
+  "mod": "Approved",
+  "err": null
+ },
+ "Shop_Rental": {
+  "id": "126846519075909",
+  "mod": "Approved",
+  "err": null
+ },
+ "Sign_Trail_Black": {
+  "id": "78758025271061",
+  "mod": "Approved",
+  "err": null
+ },
+ "Sign_Trail_Blue": {
+  "id": "88353071910794",
+  "mod": "Approved",
+  "err": null
+ },
+ "Sign_Trail_Freeride": {
+  "id": "100673789106906",
+  "mod": "Approved",
+  "err": null
+ },
+ "Sign_Trail_Green": {
+  "id": "79415519872739",
+  "mod": "Approved",
+  "err": null
+ },
+ "Sign_Trail_Red": {
+  "id": "133294518551894",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Larch_A": {
+  "id": "139693073759641",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Larch_A_LOD1": {
+  "id": "78490458834381",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Larch_B": {
+  "id": "98338112833125",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Larch_B_LOD1": {
+  "id": "126045452646649",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Spruce_A": {
+  "id": "131766715091335",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Spruce_A_LOD1": {
+  "id": "124828856045089",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Spruce_B": {
+  "id": "101068533771701",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Spruce_C": {
+  "id": "71639538880463",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Spruce_C_LOD1": {
+  "id": "116962351450395",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Spruce_B_LOD1": {
+  "id": "77290986879124",
+  "mod": "Approved",
+  "err": null
+ }
+}

@@ -1,0 +1,50 @@
+--!strict
+-- Config/DecorAssets : modèles Blender du décor, téléversés comme Models (Open Cloud) sur le compte du créateur ; tous Approved à l'envoi.
+-- Chargement serveur : InsertService:LoadAsset(id) (le modèle appartient au créateur de l'expérience), à ranger dans ServerStorage/DecorModels/<nom>.
+-- Les noms sont ceux de Config/DecorModels (+ variantes _LOD1). Pièces `Nom__RRGGBB` : la teinte vient du suffixe (Roblox ignore les couleurs du FBX).
+-- Source des ids : assets/models/ids.json (régénérer : python3 assets/src/models_upload_ski.py). Rien n'est vérifié en jeu.
+local DecorAssets = {
+	Carpet_Belt = 87304343447791,
+	Carpet_Canopy = 137732138801163,
+	Chair_3 = 127519832043264,
+	Chair_4 = 94277517475999,
+	Chair_6 = 94446977661242,
+	Chalet_A = 76936636676007,
+	Chalet_B = 133962689634550,
+	Chalet_C = 76265762302509,
+	Dragline_Plate = 105876277139042,
+	Gondola_Cabin = 108746476165876,
+	Gondola_Cabin_LOD1 = 86681332054871,
+	Gondola_StationBottom = 113702474621743,
+	Gondola_StationTop = 137195188708650,
+	Lamp_Night = 98439709892339,
+	Lodge_VIP = 103313570991677,
+	Net_Fence_8 = 106980222004162,
+	Office_Pistes = 110338011282668,
+	Pole_Marker = 110752132292523,
+	Pylon_Lift_A = 128043397916116,
+	Pylon_Lift_A_LOD1 = 106868106295849,
+	Pylon_Lift_B = 99336590727582,
+	Pylon_Lift_B_LOD1 = 132138970391610,
+	Rock_Cliff_A = 103423314036702,
+	Rock_Cliff_B = 87568003030428,
+	Rock_Cliff_C = 123894592817926,
+	Shop_Rental = 126846519075909,
+	Sign_Trail_Black = 78758025271061,
+	Sign_Trail_Blue = 88353071910794,
+	Sign_Trail_Freeride = 100673789106906,
+	Sign_Trail_Green = 79415519872739,
+	Sign_Trail_Red = 133294518551894,
+	Tree_Larch_A = 139693073759641,
+	Tree_Larch_A_LOD1 = 78490458834381,
+	Tree_Larch_B = 98338112833125,
+	Tree_Larch_B_LOD1 = 126045452646649,
+	Tree_Spruce_A = 131766715091335,
+	Tree_Spruce_A_LOD1 = 124828856045089,
+	Tree_Spruce_B = 101068533771701,
+	Tree_Spruce_B_LOD1 = 77290986879124,
+	Tree_Spruce_C = 71639538880463,
+	Tree_Spruce_C_LOD1 = 116962351450395,
+}
+
+return DecorAssets
