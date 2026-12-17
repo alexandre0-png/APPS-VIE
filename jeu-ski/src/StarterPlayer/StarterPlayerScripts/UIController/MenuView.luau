@@ -190,11 +190,29 @@ function MenuView.build(ctx, menu, env)
 		renderedId = id
 		renderedStatus = menu:status(id)
 		local renderer = env.renderers[id]
+		-- Chaque écran est rendu dans un hôte qui apparaît en fondu (transition cohérente entre écrans ; immédiat si « réduire les effets »).
+		local host = W.create("CanvasGroup", {
+			Name = "ScreenHost",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			GroupTransparency = if ctx.reduceMotion() then 0 else 1,
+		}, content)
+		local inner
 		if renderedStatus == "available" and renderer then
-			cleanup = renderer(content, ctx)
+			inner = renderer(host, ctx)
 		else
 			-- Service enregistré sans écran fourni, ou service absent : « bientôt », aucune action.
-			cleanup = SoonScreen.render(content, ctx, id)
+			inner = SoonScreen.render(host, ctx, id)
+		end
+		cleanup = function()
+			if inner then
+				inner()
+			end
+			host:Destroy()
+		end
+		if not ctx.reduceMotion() then
+			TweenService:Create(host, TweenInfo.new(UI.Anim.Fast, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { GroupTransparency = 0 }):Play()
 		end
 		-- chaîne de navigation manette : liste -> contenu
 		local firstSelectable = nil

@@ -15,11 +15,13 @@ local ERROR_TINT = Color3.fromRGB(255, 160, 160)
 function Toast.attach(ctx, host: ScreenGui)
 	local holder = W.frame(host, {
 		Name = "Toasts",
-		Size = UDim2.new(0.6, 0, 0, ctx.px(190)),
-		Position = UDim2.new(0.5, 0, 1, -ctx.px(96)),
-		AnchorPoint = Vector2.new(0.5, 1),
+		Size = UDim2.new(0.34, 0, 0, ctx.px(250)),
+		Position = UDim2.new(0, ctx.px(12), 0.58, 0),
+		AnchorPoint = Vector2.new(0, 0.5),
 	})
-	local layout = W.list(holder, true, ctx.px(14), Enum.HorizontalAlignment.Center)
+	-- Colonne à gauche, au milieu de l'écran : ni la piste (centre), ni le HUD (haut, droite, bas centre), ni les commandes tactiles (bas).
+	W.create("UISizeConstraint", { MaxSize = Vector2.new(ctx.px(380), math.huge) }, holder)
+	local layout = W.list(holder, true, ctx.px(14), Enum.HorizontalAlignment.Left)
 	layout.VerticalAlignment = Enum.VerticalAlignment.Bottom
 	local shown = 0
 	return function(text: string, isError: boolean?): TextLabel

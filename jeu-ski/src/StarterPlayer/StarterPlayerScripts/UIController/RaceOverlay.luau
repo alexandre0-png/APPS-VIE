@@ -491,6 +491,7 @@ function RaceOverlay.build(ctx, env)
 			if okAt then
 				local d = (body.Position - Vector3.new(p.x, p.y, p.z)).Magnitude
 				Hud.setCheckpoint(hud, nextIndex, checkpointTotal, d)
+				Hud.setCompassTarget(hud, p.x, p.z)
 			end
 		end
 	end
