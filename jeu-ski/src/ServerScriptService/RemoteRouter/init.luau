@@ -123,13 +123,24 @@ end
 function RemoteRouter.fire(name: string, player: Player, ...)
 	local d = def(name)
 	assert(d.kind == "Event" and d.direction == "s2c", name .. " n'est pas une RemoteEvent s2c")
-	instances[name]:FireClient(player, ...)
+	local inst = instances[name]
+	if not inst then
+		-- appelé avant RemoteRouter.init (service .server.lua démarré en parallèle de Main) : on ignore plutôt que d'échouer
+		warn("[RemoteRouter] " .. name .. " envoyé avant l'initialisation : ignoré")
+		return
+	end
+	inst:FireClient(player, ...)
 end
 
 function RemoteRouter.fireAll(name: string, ...)
 	local d = def(name)
 	assert(d.kind == "Event" and d.direction == "s2c", name .. " n'est pas une RemoteEvent s2c")
-	instances[name]:FireAllClients(...)
+	local inst = instances[name]
+	if not inst then
+		warn("[RemoteRouter] " .. name .. " envoyé avant l'initialisation : ignoré")
+		return
+	end
+	inst:FireAllClients(...)
 end
 
 function RemoteRouter.stats()

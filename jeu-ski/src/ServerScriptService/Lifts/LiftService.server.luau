@@ -33,26 +33,44 @@ local DESYNC_STRIKES = 3 -- contrôles (0,5 s) avant éjection : la fenêtre Ant
 local BOARD_COOLDOWN = 1 -- secondes entre deux demandes d'un joueur
 local WAIT_ABANDON = 28 -- distance au-delà de laquelle l'attente est annulée
 
--- Remotes : la déclaration officielle est celle de la session Technique ; ici création de repli si absents.
-local function remote(name: string): RemoteEvent
-	local folder = ReplicatedStorage:FindFirstChild("Remotes")
-	if not folder then
-		folder = Instance.new("Folder")
-		folder.Name = "Remotes"
-		folder.Parent = ReplicatedStorage
+-- Remotes : déclarées dans Remotes/Definitions et créées par le RemoteRouter (un seul écrivain d'instances). Ce service ne crée
+-- aucune remote : tout envoi serveur → client passe par RemoteRouter.fire, tout appel client → serveur (LiftCancel) par
+-- RemoteRouter.on (validation des arguments et débit limité par le routeur). L'embarquement n'est pas une remote : il part du
+-- ProximityPrompt (déclenchement serveur), borné par BOARD_COOLDOWN et la distance à la gare.
+local RemoteRouter: any = nil
+do
+	local mod = game:GetService("ServerScriptService"):FindFirstChild("RemoteRouter")
+	if mod then
+		local ok, res = pcall(require, mod)
+		if ok then
+			RemoteRouter = res
+		else
+			warn("[Lifts] RemoteRouter indisponible : " .. tostring(res))
+		end
 	end
-	local r = folder:FindFirstChild(name)
-	if not r then
-		r = Instance.new("RemoteEvent")
-		r.Name = name
-		r.Parent = folder
-	end
-	return r :: RemoteEvent
 end
-local RideEvent = remote("LiftRide") -- serveur → client : { liftId, boardT, arrivalT, seat, carrier }
-local NotifyEvent = remote("Notify") -- (clé de Locale) : toast localisé côté client (UIController)
-local CorrectedEvent = remote("PositionCorrected") -- (cframe, raison) : le client réinitialise sa glisse (téléportation de sortie)
-local EndEvent = remote("LiftEnd") -- serveur → client : liftId, reason ("arrived" | "desync" | "left" | "closed")
+local function send(name: string, player: Player, ...: any)
+	if not RemoteRouter then
+		return
+	end
+	local ok, err = pcall(RemoteRouter.fire, name, player, ...)
+	if not ok then
+		warn("[Lifts] envoi " .. name .. " : " .. tostring(err)) -- jamais d'erreur non protégée dans la boucle 2 Hz
+	end
+end
+-- liftId, boardT, arrivalT, seat, carrier : voir Definitions.Names.LiftRide
+local function sendRide(player: Player, payload: any)
+	send(Names.LiftRide, player, payload)
+end
+local function sendEnd(player: Player, liftId: string, reason: string)
+	send(Names.LiftEnd, player, liftId, reason) -- "arrived" | "desync" | "left" | "closed" | "complet" | "licence" | "cancelled"
+end
+local function sendNotify(player: Player, key: string)
+	send(Names.Notify, player, key) -- clé de Locale : toast localisé côté client (UIController)
+end
+local function sendCorrected(player: Player, cf: CFrame, reason: string)
+	send(Names.PositionCorrected, player, cf, reason) -- le client réinitialise sa glisse (téléportation de sortie)
+end
 
 type LiftRuntime = {
 	lift: any,
@@ -306,23 +324,23 @@ local function endRide(player: Player, rt: LiftRuntime, reason: string, place: V
 			-- repli (AntiExploit absent : Studio isolé) : déplacement direct + signal au client
 			root.CFrame = exitCFrame
 			root.AssemblyLinearVelocity = Vector3.zero
-			CorrectedEvent:FireClient(player, root.CFrame, "teleport")
+			sendCorrected(player, root.CFrame, "teleport")
 		end
 	end
 	closeRideWindow(player.UserId)
-	EndEvent:FireClient(player, rt.lift.id, reason)
+	sendEnd(player, rt.lift.id, reason)
 	local toast = END_TOAST[reason]
 	if toast then
-		NotifyEvent:FireClient(player, toast)
+		sendNotify(player, toast)
 	end
 end
 
 -- Refus d'embarquement (aucun siège réservé) : motif au client + toast.
 local function refuse(player: Player, liftId: string, reason: string)
-	EndEvent:FireClient(player, liftId, reason)
+	sendEnd(player, liftId, reason)
 	local toast = END_TOAST[reason]
 	if toast then
-		NotifyEvent:FireClient(player, toast)
+		sendNotify(player, toast)
 	end
 end
 
@@ -388,7 +406,7 @@ local function tryBoard(player: Player, liftId: string)
 	ridingLift[player.UserId] = liftId
 	setOnLift(player.UserId, true)
 	player:SetAttribute("LiftBoardAt", rider.boardT) -- horloge serveur du départ du siège : bandeau « Prochain siège dans X s »
-	RideEvent:FireClient(player, { liftId = liftId, boardT = rider.boardT, arrivalT = rider.arrivalT, seat = rider.seat, carrier = rider.carrier })
+	sendRide(player, { liftId = liftId, boardT = rider.boardT, arrivalT = rider.arrivalT, seat = rider.seat, carrier = rider.carrier })
 end
 
 -- Annulation d'une attente (avant le départ du siège) : décision serveur, réutilise LiftLogic.release ; jamais en trajet.
@@ -406,14 +424,13 @@ local function cancelWait(player: Player)
 	endRide(player, rt, "cancelled", nil)
 end
 do
-	local router = optionalModule("RemoteRouter")
-	if router and router.on then
-		local ok, err = pcall(function()
-			router.on(Names.LiftCancel, cancelWait)
-		end)
+	if RemoteRouter and RemoteRouter.on then
+		local ok, err = pcall(RemoteRouter.on, Names.LiftCancel, cancelWait)
 		if not ok then
 			warn("[Lifts] LiftCancel non branchée : " .. tostring(err))
 		end
+	else
+		warn("[Lifts] LiftCancel non branchée : RemoteRouter absent")
 	end
 end
 
@@ -515,7 +532,7 @@ task.spawn(function()
 					rt.strikes[userId] = nil
 					clearRide(userId)
 					if player then
-						EndEvent:FireClient(player, rt.lift.id, "closed") -- mort en trajet : le client cesse de déplacer le corps
+						sendEnd(player, rt.lift.id, "closed") -- mort en trajet : le client cesse de déplacer le corps
 						player:SetAttribute("LiftBoardAt", nil)
 					end
 				elseif t < rider.boardT then
