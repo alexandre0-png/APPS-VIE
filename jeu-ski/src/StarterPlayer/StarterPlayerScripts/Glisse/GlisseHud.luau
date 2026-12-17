@@ -236,8 +236,47 @@ function GlisseHud.new(deps: any): any
 	c3.Parent = stickKnob
 	stickKnob.Parent = touchFrame
 
+	-- Score : chiffres flottants (pool borné, mobile) et combo en cours
+	local scoreLayer = Instance.new("Frame")
+	scoreLayer.Name = "Score"
+	scoreLayer.BackgroundTransparency = 1
+	scoreLayer.AnchorPoint = Vector2.new(0.5, 0.5)
+	scoreLayer.Position = UDim2.fromScale(0.5, 0.4)
+	scoreLayer.Size = UDim2.fromOffset(320, 200)
+	scoreLayer.Parent = gui
+	local pool = {}
+	for i = 1, cfg.scoreFx.maxPopups do
+		local l = label(scoreLayer, {
+			Name = "Points" .. i,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.7),
+			Size = UDim2.fromOffset(260, 40),
+			TextSize = 30,
+			TextTransparency = 1,
+			TextStrokeTransparency = 1,
+			Visible = false,
+		})
+		local sc = Instance.new("UIScale")
+		sc.Parent = l
+		table.insert(pool, { label = l, scale = sc, popup = nil :: any, x = 0 })
+	end
+	local combo = label(scoreLayer, {
+		Name = "Combo",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 1),
+		Size = UDim2.fromOffset(320, 28),
+		TextSize = 20,
+		Text = "",
+		Visible = false,
+	})
+
 	gui.Parent = player:WaitForChild("PlayerGui")
 	return setmetatable({
+		ScoreFx = deps.ScoreFx,
+		pool = pool,
+		poolNext = 1,
+		combo = combo,
+		comboInfo = nil :: any,
 		cfg = cfg,
 		controls = controls,
 		Messages = deps.Messages,
@@ -292,8 +331,70 @@ function GlisseHud:text(txt: string)
 	self.Messages.push(self.queue, "trick", os.clock(), nil, nil, txt)
 end
 
+-- Figure réussie : chiffre flottant « +points » (couleur et taille selon le palier) et combo en cours.
+-- info = { name, count, mult, value } (TrickSystem).
+-- scored = false (hors snowpark) : nom de la figure seulement.
+function GlisseHud:trickLanded(trick: any, info: any, scored: boolean?)
+	self:text(info.name)
+	if scored == false then
+		return
+	end
+	self:_popup(trick.points, nil)
+	self.comboInfo = self.ScoreFx.comboText(info.count, info.mult, info.value)
+end
+
+-- Combo encaissé (fin de fenêtre au sol) : grand chiffre et message ; combo perdu (chute) : message rouge.
+function GlisseHud:comboBanked(value: number)
+	self.comboInfo = nil
+	self:_popup(value, "banked")
+	self:message("combo", "ui.glisse.combo_banked.hint", { score = math.floor(value) })
+end
+
+function GlisseHud:comboLost(value: number)
+	self.comboInfo = nil
+	self:message("crash", "ui.glisse.combo_lost.hint", { score = math.floor(value) })
+end
+
+function GlisseHud:_popup(points: number, kind: string?)
+	local slot = self.pool[self.poolNext]
+	self.poolNext = self.poolNext % #self.pool + 1
+	slot.popup = self.ScoreFx.newPopup(self.cfg, points, os.clock())
+	slot.kind = kind
+	slot.x = (self.poolNext % 3 - 1) * 40 -- léger décalage horizontal entre chiffres successifs
+	local tier = self.cfg.scoreFx.tiers[slot.popup.tier]
+	local rgb = if kind == "banked" then { 120, 255, 140 } else tier.rgb
+	slot.label.TextColor3 = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+	slot.label.Text = "+" .. tostring(slot.popup.points)
+	slot.label.Visible = true
+end
+
+function GlisseHud:_updateScore()
+	local now = os.clock()
+	for _, slot in self.pool do
+		local p = slot.popup
+		if p then
+			local a = self.ScoreFx.popupAt(self.cfg, p, now)
+			if a.done then
+				slot.popup = nil
+				slot.label.Visible = false
+			else
+				slot.scale.Scale = a.scale * (if slot.kind == "banked" then 1.25 else 1)
+				slot.label.Position = UDim2.new(0.5, slot.x, 0.7, -a.rise)
+				slot.label.TextTransparency = 1 - a.alpha
+				slot.label.TextStrokeTransparency = 1 - a.alpha * 0.6
+			end
+		end
+	end
+	local c = self.comboInfo
+	self.combo.Visible = c ~= nil and c.count > 1
+	if c and c.count > 1 then
+		self:_set(self.combo, self.t("ui.glisse.combo.label", { mult = c.mult, score = c.value, n = c.count }))
+	end
+end
+
 function GlisseHud:clearMessages()
 	self.Messages.clear(self.queue)
+	self.comboInfo = nil
 end
 
 function GlisseHud:freestyleResult(res: any)
@@ -327,6 +428,7 @@ end
 
 function GlisseHud:update(_dt: number, view: any)
 	self:_applyOfficial()
+	self:_updateScore()
 	local t = self.t
 	local s = view.state
 	local riding = view.riding and s ~= nil

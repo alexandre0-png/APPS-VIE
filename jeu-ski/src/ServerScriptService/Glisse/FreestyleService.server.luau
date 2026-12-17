@@ -16,7 +16,6 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Modules.Glisse.GlisseConfig)
 local Tricks = require(ReplicatedStorage.Modules.Glisse.GlisseTricks)
-local Physics = require(ReplicatedStorage.Modules.Glisse.GlissePhysics)
 local Names = require(ReplicatedStorage.Remotes.Definitions).Names
 local Validator = require(script.Parent.FreestyleValidator)
 local Policy = require(script.Parent.GlissePolicy)
@@ -154,7 +153,8 @@ local function sample(player: Player, r: any, now: number)
 	rayParams.FilterDescendantsInstances = { character }
 	local hit = Workspace:Raycast(feet + Vector3.new(0, 3, 0), Vector3.new(0, -60, 0), rayParams)
 	local discipline = character:GetAttribute("GlisseDiscipline")
-	local yaw = Physics.wrapAngle(Physics.yawOf(root.CFrame.LookVector) - Policy.bodyYaw(Config, discipline))
+	-- lacet et salto lus sur l'axe droit du corps (l'axe avant devient vertical pendant un salto)
+	local yaw, flip = Validator.orientation(root.CFrame, Policy.bodyYaw(Config, discipline), CFrame, Vector3.yAxis)
 	local events = Validator.runPush(r.run, {
 		t = now,
 		x = feet.X,
@@ -162,6 +162,7 @@ local function sample(player: Player, r: any, now: number)
 		z = feet.Z,
 		groundY = if hit then hit.Position.Y else nil,
 		yaw = yaw,
+		flip = flip,
 		crashed = character:GetAttribute("GlisseState") == 2,
 	})
 	for _, e in events do

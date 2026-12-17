@@ -109,6 +109,35 @@ function Validator.maxSpinRate(cfg: any, discipline: string): number
 	return (d.airSpinRate + d.airYawRate) * (1 + cfg.freestyle.spinRateTolerance)
 end
 
+-- Vitesse de salto maximale tolérée (rad/s).
+function Validator.maxFlipRate(cfg: any, discipline: string): number
+	local d = cfg.disciplines[discipline] or cfg.disciplines.ski
+	return (d.airFlipRate or 0) * (1 + cfg.freestyle.spinRateTolerance)
+end
+
+-- Orientation d'un corps de glisseur à partir de la CFrame de sa HumanoidRootPart, écrite par le client comme
+--   base(lacet, inclinaison) * décalage * Angles(salto, 0, 0) * Angles(0, bodyYaw, 0).
+-- Retire bodyYaw (planche de profil) puis lit le lacet sur l'axe DROIT (horizontal pendant un salto, contrairement à
+-- l'axe avant) et le salto comme l'angle du haut du corps autour de cet axe (+ = vers l'arrière).
+-- CFrameT / up : type CFrame et vecteur vertical (injectés : testable sous Lune).
+function Validator.orientation(rootCf: any, bodyYaw: number, CFrameT: any, up: any): (number, number)
+	local travel = rootCf * CFrameT.Angles(0, -(if finite(bodyYaw) then bodyYaw else 0), 0)
+	local r = travel.RightVector
+	local f = up:Cross(r)
+	if f.Magnitude < 1e-6 then
+		local lv = travel.LookVector
+		return math.atan2(-lv.X, -lv.Z), 0
+	end
+	f = f.Unit
+	local u = travel.UpVector
+	return math.atan2(-f.X, -f.Z), math.atan2(-u:Dot(f), u:Dot(up))
+end
+
+-- Angle de salto d'un échantillon (rad) : absent = 0 (anciens appelants, tests).
+local function flipOf(s: any): number
+	return if finite(s.flip) then s.flip else 0
+end
+
 -- Suivi des phases en l'air --------------------------------------------------------------------------------------
 function Validator.newTracker(cfg: any, discipline: string): any
 	return {
@@ -171,7 +200,10 @@ function Validator.push(tr: any, s: any): { any }
 		local t0 = if tr.last then tr.last.t else s.t
 		-- la rotation commence au décollage physique, avant le seuil de hauteur : départ au lacet du dernier sol
 		local yaw0 = if tr.last then tr.last.yaw else s.yaw
+		local flip0 = if tr.last then flipOf(tr.last) else flipOf(s)
 		tr.phase = {
+			flip = flipOf(s),
+			airFlip = wrap(flipOf(s) - flip0),
 			t0 = t0,
 			ts = { s.t },
 			ys = { s.y },
@@ -194,6 +226,13 @@ function Validator.push(tr: any, s: any): { any }
 		end
 		p.airYaw += d
 		p.yaw = s.yaw
+		-- salto : même contrôle de vitesse entre deux échantillons
+		local df = wrap(flipOf(s) - p.flip)
+		if math.abs(df) > Validator.maxFlipRate(cfg, tr.discipline) * dt * 1.5 + 0.35 then
+			p.bad = p.bad or "spin_rate"
+		end
+		p.airFlip += df
+		p.flip = flipOf(s)
 		table.insert(p.ts, s.t)
 		table.insert(p.ys, s.y)
 		table.insert(p.xs, s.x)
@@ -205,12 +244,16 @@ function Validator.push(tr: any, s: any): { any }
 		local p = tr.phase
 		tr.inAir, tr.phase = false, nil
 		p.airYaw += wrap(s.yaw - p.yaw) -- fin de rotation sous le seuil de hauteur, jusqu'au contact
+		p.airFlip += wrap(flipOf(s) - p.flip)
 		local airTime = s.t - p.t0
 		local reason = p.bad
 		if not reason and airTime > fc.maxAirTime then
 			reason = "air_too_long"
 		end
 		if not reason and math.abs(p.airYaw) / math.max(airTime, 1e-3) > Validator.maxSpinRate(cfg, tr.discipline) then
+			reason = "spin_rate"
+		end
+		if not reason and math.abs(p.airFlip) / math.max(airTime, 1e-3) > Validator.maxFlipRate(cfg, tr.discipline) + 1e-6 and math.abs(p.airFlip) > 0.5 then
 			reason = "spin_rate"
 		end
 		if not reason then
@@ -248,6 +291,11 @@ function Validator.push(tr: any, s: any): { any }
 					quality = math.max(0, 1 - mis / d.maxLandYaw)
 				end
 			end
+			-- salto : réception à l'envers constatée par le serveur (angle résiduel hors tolérance)
+			local d = cfg.disciplines[tr.discipline] or cfg.disciplines.ski
+			if math.abs(wrap(p.airFlip)) > (d.maxLandFlip or math.rad(40)) * fc.flipLandTolerance then
+				quality = 0
+			end
 			if quality <= 0 then
 				-- réception de travers : chute constatée par le serveur (indépendante de l'état déclaré par le client)
 				table.insert(events, { type = "crash", t = s.t, serverDetected = true })
@@ -260,6 +308,7 @@ function Validator.push(tr: any, s: any): { any }
 				air = {
 					airTime = airTime,
 					airYaw = p.airYaw,
+					airFlip = p.airFlip,
 					switch = switched,
 					quality = quality,
 					grab = p.grab,

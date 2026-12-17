@@ -78,6 +78,10 @@ function Mix.oneShot(cfg: any, e: any): (string?, number)
 		return "gateSplit", 1
 	elseif e.type == "chrono_finish" then
 		return "gateFinish", 1
+	elseif e.type == "combo_banked" then
+		return "comboBanked", 1
+	elseif e.type == "combo_lost" then
+		return "comboLost", 0.8
 	end
 	return nil, 0
 end
