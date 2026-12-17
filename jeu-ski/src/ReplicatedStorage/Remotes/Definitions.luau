@@ -44,6 +44,13 @@ local Names = {
 	ThrowSnowball = "ThrowSnowball", -- (direction unitaire, charge 0..1) intention de tir ; origine, vitesse et dégâts décidés par le serveur
 	ClaimMission = "ClaimMission", -- Function (missionId) -> ok, raison ; le serveur lit la récompense dans la config
 	RequestMissions = "RequestMissions", -- Function () -> vue des missions
+	MissionClaimed = "MissionClaimed", -- (résultat) s2c : réponse à ClaimMission avec les montants réellement versés
+	MissionReady = "MissionReady", -- (mission) s2c : une mission vient d'être terminée (toast discret, jamais bloquant)
+	RequestStreak = "RequestStreak", -- Function () -> série de connexion { count, claimedToday, rewards, next... }
+	RequestHints = "RequestHints", -- Function () -> { [id] = true } : indices contextuels déjà vus (persistés)
+	MarkHint = "MarkHint", -- (id) c2s : enregistre un indice vu (id validé contre UI.Hints.Defs)
+	ClaimStreak = "ClaimStreak", -- Function () -> ok, raison, versé : réclame la récompense de série du jour
+	RequestDiscoveries = "RequestDiscoveries", -- Function () -> carnet de découvertes
 	FreestyleJoin = "FreestyleJoin", -- () inscription au concours de freestyle
 	FreestyleLeave = "FreestyleLeave", -- ()
 	FreestyleState = "FreestyleState", -- (s2c) { phase, contestId, round?, rounds?, runEndsAt?, ... } cycle du concours
@@ -89,6 +96,13 @@ local Definitions = {
 		rate = { max = 10, per = 10 },
 		args = { { type = "string", maxLen = 64 } },
 	},
+	[Names.MissionReady] = { kind = "Event", direction = "s2c" },
+	[Names.MissionClaimed] = { kind = "Event", direction = "s2c" },
+	[Names.RequestStreak] = { kind = "Function", direction = "c2s", rate = { max = 5, per = 10 }, args = {} },
+	[Names.RequestHints] = { kind = "Function", direction = "c2s", rate = { max = 5, per = 10 }, args = {} },
+	[Names.MarkHint] = { kind = "Event", direction = "c2s", rate = { max = 10, per = 10 }, args = { { type = "string", maxLen = 24 } } },
+	[Names.ClaimStreak] = { kind = "Function", direction = "c2s", rate = { max = 5, per = 10 }, args = {} },
+	[Names.RequestDiscoveries] = { kind = "Function", direction = "c2s", rate = { max = 5, per = 10 }, args = {} },
 	[Names.RequestMissions] = {
 		kind = "Function",
 		direction = "c2s",

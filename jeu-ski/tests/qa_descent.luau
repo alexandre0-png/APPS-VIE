@@ -20,6 +20,8 @@ local Limits = require("../src/ReplicatedStorage/Config/Limits")
 local Defs = require("../src/ReplicatedStorage/Remotes/Definitions")
 
 local Payout = require("../src/ServerScriptService/Progression/Payout")
+local Hints = require("../src/ServerScriptService/Progression/Hints")
+local UIConfig = require("../src/ReplicatedStorage/Config/UI")
 local Multipliers = require("../src/ServerScriptService/Progression/Multipliers")
 local Access = require("../src/ServerScriptService/Progression/Access")
 local Adapter = require("../src/ServerScriptService/Progression/Adapter")
@@ -185,6 +187,7 @@ local function newWorld(opts)
 							Progression = node(ProgressionConfig),
 							Rewards = node(Rewards),
 							Economy = node(EconomyConfig),
+							UI = node(UIConfig),
 						},
 						Remotes = { Definitions = node(Defs) },
 					}
@@ -199,6 +202,7 @@ local function newWorld(opts)
 				Access = node(Access),
 				Adapter = node(Adapter),
 				Payout = node(Payout),
+				Hints = node(Hints),
 				Multipliers = node(Multipliers),
 				ProgressionCore = node(ProgressionCore),
 			},
@@ -295,6 +299,7 @@ local function loadDescent(W)
 				Exploration = node({ DefaultRadius = 24, List = { POI } }),
 				Limits = node(Limits),
 				Economy = node(EconomyConfig),
+				Rewards = node(Rewards),
 				Progression = node(ProgressionConfig),
 				Tracks = node({
 					list = function()
@@ -352,6 +357,10 @@ local function loadDescent(W)
 		router = {
 			fire = function(name, player, payload)
 				table.insert(D.fired, { name = name, player = player, payload = payload })
+			end,
+			onInvoke = function(name, fn)
+				D.invoke = D.invoke or {}
+				D.invoke[name] = fn
 			end,
 		},
 		playerData = W.playerData,
@@ -530,6 +539,22 @@ H.test("DescentResult : découverte de point d'intérêt -> kind poi avec identi
 	H.ok(p.rewarded and p.coins > 0, "gain de découverte")
 	H.eq(p.discoveries[1].id, "belvedere")
 	H.eq(p.discoveries[1].nameKey, "poi.qa")
+end)
+
+H.test("carnet de découvertes : lecture seule, aucune position, récompense annoncée, état persistant", function()
+	local W = newWorld()
+	local D = loadDescent(W)
+	local before = D.invoke.RequestDiscoveries(W.player)
+	H.eq(before.total, 1)
+	H.eq(before.found, 0)
+	H.eq(before.entries[1].discovered, false)
+	H.ok(before.entries[1].reward > 0, "récompense annoncée")
+	H.eq(before.entries[1].pos, nil, "aucune position envoyée")
+	D.visitPoi()
+	local after = D.invoke.RequestDiscoveries(W.player)
+	H.eq(after.found, 1)
+	H.eq(after.entries[1].discovered, true)
+	H.eq(after.entries[1].id, "belvedere")
 end)
 
 H.test("descente invalide ou sans requête (Glisse : < 20 s, hors piste, délai) : rien", function()

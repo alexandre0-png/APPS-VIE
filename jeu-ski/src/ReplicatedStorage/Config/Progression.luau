@@ -33,6 +33,11 @@ Progression.Licenses = {
 	pro = { minLevel = 35, gates = { "competition.pro" } },
 }
 
+-- Série de connexion : une récompense par jour UTC consécutif, cycle de `#rewards` jours (puis recommence au 1er palier
+-- sans perdre la série). Manquer un jour remet la série à 1. Pièces seulement, jamais de Robux, jamais d'avantage de
+-- performance ; versée par Economy.grant (raison "mission:streak.<n>", hors plafonds journaliers, idempotente par jour).
+Progression.Streak = { rewards = { 50, 60, 80, 100, 120, 150, 250 } }
+
 -- Accès aux pistes. Une piste exige : la licence de sa couleur (TrackLicense), la licence « night » si `night = true`,
 -- et le niveau minimal de son secteur (Sectors, optionnel). Niveau seul : aucun achat, aucun Robux.
 -- Les identifiants de secteur sont ceux de Config/Tracks (`sector`) ; un secteur absent d'ici n'ajoute aucune exigence.

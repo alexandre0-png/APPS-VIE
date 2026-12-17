@@ -51,6 +51,18 @@ function Missions.report(player: Player, event: string, payload)
 	end)
 	if ok then
 		push(player)
+		-- Toast discret « mission terminée » : identifiant, clé de titre et récompense lus dans la config (serveur).
+		for _, id in completed do
+			local def = core.byId[id]
+			if def and deps.router and player.Parent then
+				deps.router.fire(Names.MissionReady, player, {
+					id = id,
+					kind = def.kind,
+					titleKey = def.titleKey,
+					reward = table.clone(def.reward),
+				})
+			end
+		end
 	end
 	return completed
 end
@@ -70,7 +82,7 @@ end
 
 -- Réclamation : marque la mission réclamée dans une écriture atomique, puis verse via Economy.grant (txId idempotent).
 -- En cas d'échec du versement, la mission redevient réclamable.
-function Missions.claim(player: Player, missionId: any): (boolean, string?)
+function Missions.claim(player: Player, missionId: any): (boolean, string?, { [string]: number }?)
 	if not deps.playerData.isLoaded(player) then
 		return false, "not_loaded"
 	end
@@ -112,14 +124,33 @@ function Missions.claim(player: Player, missionId: any): (boolean, string?)
 		deps.progression.seasonPoints(player, "mission_" .. def.kind)
 	end
 	push(player)
-	return true, nil
+	-- Montants réellement versés (pour l'animation de réclamation) : copie bornée de la réponse d'Economy.
+	local got = {}
+	for _, key in { "coins", "tokens", "xp", "reputation" } do
+		local n = granted.granted and granted.granted[key]
+		if type(n) == "number" and n == n and n > 0 then
+			got[key] = math.floor(math.min(n, 1e7))
+		end
+	end
+	return true, nil, got
 end
 
 function Missions.init(init)
 	deps = init
 	assert(deps.playerData and deps.economy and deps.router and deps.progression, "Missions : playerData, economy, router et progression requis")
 	deps.router.onInvoke(Names.ClaimMission, function(player, id)
-		return Missions.claim(player, id)
+		-- Retour booléen conservé (écran Missions existant) ; une RemoteFunction ne renvoie que la 1re valeur d'un handler,
+		-- donc les montants réellement versés partent dans l'événement MissionClaimed (animation de réclamation).
+		local ok, why, got = Missions.claim(player, id)
+		if deps.router and player.Parent then
+			deps.router.fire(Names.MissionClaimed, player, {
+				id = if type(id) == "string" then string.sub(id, 1, 64) else "",
+				ok = ok == true,
+				reason = why,
+				granted = got or {},
+			})
+		end
+		return ok
 	end)
 	deps.router.onInvoke(Names.RequestMissions, function(player)
 		return Missions.view(player)

@@ -17,6 +17,8 @@ local Defs = require("../src/ReplicatedStorage/Remotes/Definitions")
 local GlisseConfig = require("../src/ReplicatedStorage/Modules/Glisse/GlisseConfig")
 
 local Payout = require("../src/ServerScriptService/Progression/Payout")
+local Hints = require("../src/ServerScriptService/Progression/Hints")
+local UIConfig = require("../src/ReplicatedStorage/Config/UI")
 local Multipliers = require("../src/ServerScriptService/Progression/Multipliers")
 local Access = require("../src/ServerScriptService/Progression/Access")
 local Adapter = require("../src/ServerScriptService/Progression/Adapter")
@@ -478,13 +480,14 @@ local function loadProgression(failReason, xpMult)
 		return { __mod = mod }
 	end
 	local RS = {
-		Config = { Progression = node(ProgressionConfig), Rewards = node(Rewards), Economy = node(EconomyConfig) },
+		Config = { Progression = node(ProgressionConfig), Rewards = node(Rewards), Economy = node(EconomyConfig), UI = node(UIConfig) },
 		Remotes = { Definitions = node(Defs) },
 	}
 	local scriptNode = {
 		Access = node(Access),
 		Adapter = node(Adapter),
 		Payout = node(Payout),
+		Hints = node(Hints),
 		Multipliers = node(Multipliers),
 		ProgressionCore = node(ProgressionCore),
 	}
@@ -811,7 +814,7 @@ local function loadProgressionCo(opts)
 		return { __mod = mod }
 	end
 	local RS = {
-		Config = { Progression = node(ProgressionConfig), Rewards = node(Rewards), Economy = node(EconomyConfig) },
+		Config = { Progression = node(ProgressionConfig), Rewards = node(Rewards), Economy = node(EconomyConfig), UI = node(UIConfig) },
 		Remotes = { Definitions = node(Defs) },
 	}
 	local stats = { waits = 0 }
@@ -841,6 +844,7 @@ local function loadProgressionCo(opts)
 			Access = node(Access),
 			Adapter = node(Adapter),
 			Payout = node(Payout),
+			Hints = node(Hints),
 			Multipliers = node(Multipliers),
 			ProgressionCore = node(ProgressionCore),
 		},
@@ -1248,6 +1252,75 @@ end)
 ----------------------------------------------------------------------------------------------------
 -- Descente libre, exploration, tutoriel, saison (blocants d'une 1re version testable)
 ----------------------------------------------------------------------------------------------------
+H.test("série de connexion : jour 1, une seule fois par jour, +1 le lendemain, remise à 1 après un jour manqué, cycle de 7", function()
+	local P, player, data, _, store = loadProgressionCo()
+	local rewards = ProgressionConfig.Streak.rewards
+	local today = math.floor(os.time() / 86400)
+	local v0 = P.streakView(player)
+	H.eq(v0.claimedToday, false)
+	H.eq(v0.nextReward, rewards[1], "récompense du jour 1 lue dans la config")
+	local ok, why, got = P.claimStreak(player)
+	H.ok(ok, tostring(why))
+	H.eq(got.coins, rewards[1])
+	H.eq(store.p.wallet.coins, rewards[1])
+	H.eq(select(2, P.claimStreak(player)), "already_claimed", "une seule fois par jour")
+	H.eq(store.p.wallet.coins, rewards[1], "aucun second versement")
+	-- le lendemain : série +1
+	data.progression.streak = { count = 1, lastDay = today - 1 }
+	local v1 = P.streakView(player)
+	H.eq(v1.count, 1)
+	H.eq(v1.nextCount, 2)
+	H.eq(v1.nextReward, rewards[2])
+	H.ok(P.claimStreak(player))
+	H.eq(data.progression.streak.count, 2)
+	-- jour manqué : retour à 1
+	data.progression.streak = { count = 5, lastDay = today - 2 }
+	local v2 = P.streakView(player)
+	H.eq(v2.count, 0, "série expirée")
+	H.eq(v2.nextCount, 1)
+	H.eq(v2.nextReward, rewards[1])
+	-- cycle : le 8e jour revient au 1er palier sans perdre la série
+	data.progression.streak = { count = #rewards, lastDay = today - 1 }
+	local v3 = P.streakView(player)
+	H.eq(v3.nextCount, #rewards + 1)
+	H.eq(v3.position, 1)
+	H.eq(v3.nextReward, rewards[1])
+end)
+
+H.test("série de connexion : versement en échec -> rien d'enregistré ; txId du jour -> jamais deux fois", function()
+	local P, player, data, _, store = loadProgressionCo({ failReason = { ["mission:streak.1"] = 1 } })
+	local ok, why = P.claimStreak(player)
+	H.eq(ok, false)
+	H.eq(why, "grant_failed")
+	H.eq(data.progression.streak, nil, "état non enregistré")
+	H.ok(P.claimStreak(player), "réessai réussi")
+	local coins = store.p.wallet.coins
+	data.progression.streak = nil -- profil restauré : le txId du jour empêche un second versement
+	P.claimStreak(player)
+	H.eq(store.p.wallet.coins, coins, "idempotent par txId")
+end)
+
+H.test("série de connexion : pièces seulement, sous le budget quotidien de missions, sans Robux", function()
+	for _, coins in ProgressionConfig.Streak.rewards do
+		H.ok(coins > 0 and coins <= EconomyConfig.MissionBudget.daily.max, "récompense " .. coins)
+	end
+	local total = 0
+	for _, coins in ProgressionConfig.Streak.rewards do
+		total += coins
+	end
+	H.ok(total / #ProgressionConfig.Streak.rewards < Rewards.average("race"), "moyenne par jour < une course moyenne")
+end)
+
+H.test("missions : toast MissionReady et réclamation avec montants versés (statique)", function()
+	local src = fs.readFile(ROOT .. "/ServerScriptService/Missions/init.luau")
+	H.ok(string.find(src, "Names.MissionReady", 1, true) ~= nil, "MissionReady émise à l'achèvement")
+	H.ok(string.find(src, "return true, nil, got", 1, true) ~= nil, "Missions.claim renvoie les montants versés")
+	H.ok(string.find(src, "Names.MissionClaimed", 1, true) ~= nil, "ClaimMission : montants versés dans l'événement MissionClaimed")
+	H.ok(string.find(src, "		return ok\n", 1, true) ~= nil, "ClaimMission : retour booléen conservé (écran Missions existant)")
+	local prog = fs.readFile(ROOT .. "/ServerScriptService/Progression/init.luau")
+	H.ok(string.find(prog, "return { ok = ok, reason = why, granted = got }", 1, true) ~= nil, "ClaimStreak : réponse unique en table")
+end)
+
 H.test("tutoriel : prime versée une seule fois, seulement après done ET une action observée côté serveur", function()
 	local P, player, _, _, store = loadProgressionCo()
 	P.onTutorialState(player, "active")
