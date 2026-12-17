@@ -1576,4 +1576,16 @@ k("ui.glisse.mode_skid.tag", "Dérapage", "Skidding", "Derrape", "Rutschen", "De
 k("ui.glisse.mode_carve.tag", "Carving", "Carving", "Carving", "Carving", "Carving", "Carving")
 k("ui.glisse.mode_plow.tag", "Chasse-neige", "Snowplough", "Cuña", "Pflug", "Limpa-neves", "Spazzaneve")
 
+k("ui.glisse.combo.label", "Combo ×{mult} · {score}", "Combo ×{mult} · {score}", "Combo ×{mult} · {score}", "Kombo ×{mult} · {score}", "Combo ×{mult} · {score}", "Combo ×{mult} · {score}")
+k("ui.glisse.combo_banked.hint", "Combo validé : +{score}", "Combo landed: +{score}", "Combo validado: +{score}", "Kombo gestanden: +{score}", "Combo validado: +{score}", "Combo valida: +{score}")
+k(
+	"ui.glisse.combo_lost.hint",
+	"Chute : combo perdu ({score})",
+	"Wipeout: combo lost ({score})",
+	"Caída: combo perdido ({score})",
+	"Sturz: Kombo verloren ({score})",
+	"Queda: combo perdido ({score})",
+	"Caduta: combo perso ({score})"
+)
+
 return Strings

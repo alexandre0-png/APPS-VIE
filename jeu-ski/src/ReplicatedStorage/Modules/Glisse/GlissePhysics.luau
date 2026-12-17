@@ -28,6 +28,7 @@ export type Input = {
 	brake: number, -- 0..1
 	jump: boolean, -- maintenu = charge, relâché = ollie ; en chute : se relever
 	spin: number?, -- -1..1 : rotation de figure en l'air (TrickSystem, lot suivant)
+	flip: number?, -- -1..1 : salto en l'air (+1 = backflip, -1 = frontflip), TrickSystem
 }
 
 export type Event = { [string]: any }
@@ -169,6 +170,9 @@ function Physics.newState(ctx: any, pos: Vec, yaw: number?): any
 		grace = 0,
 		airTime = 0,
 		airYaw = 0, -- rotation cumulée en l'air (figures)
+		flip = 0, -- angle de salto courant (rad, + = vers l'arrière), 0 au sol
+		flipRate = 0, -- vitesse de salto courante (rad/s)
+		airFlip = 0, -- salto cumulé en l'air (figures)
 		jumpCharge = 0,
 		jumpHeldPrev = false,
 		yawRate = 0,
@@ -198,7 +202,16 @@ local function restore(s: any, c: any)
 end
 
 local function stateValid(s: any): boolean
-	return finiteV(s.pos) and finiteV(s.vel) and finite(s.yaw) and finite(s.skid) and finite(s.edge) and finite(s.stability) and finite(s.bank)
+	return finiteV(s.pos)
+		and finiteV(s.vel)
+		and finite(s.yaw)
+		and finite(s.skid)
+		and finite(s.edge)
+		and finite(s.stability)
+		and finite(s.bank)
+		and finite(s.flip or 0)
+		and finite(s.flipRate or 0)
+		and finite(s.airFlip or 0)
 end
 
 local function sanitizeInput(input: Input?): Input
@@ -215,6 +228,7 @@ local function sanitizeInput(input: Input?): Input
 		brake = axis(i.brake, 0),
 		jump = i.jump == true,
 		spin = axis(i.spin, -1),
+		flip = axis(i.flip, -1),
 	}
 end
 Physics.sanitizeInput = sanitizeInput
@@ -260,6 +274,11 @@ local function crash(ctx: any, s: any, reason: string, events: { Event })
 	s.carving = false
 	s.skidding = false
 	s.plowing = false
+	-- salto interrompu : le corps n'est plus affiché retourné (ni lu comme tel par le serveur au saut suivant)
+	s.flip, s.flipRate, s.airFlip = 0, 0, 0
+	-- une direction déjà tenue au moment de la chute ne relève pas : il faut un NOUVEL appui (pas d'arrêt net
+	-- involontaire en pleine glissade parce qu'on tenait « avant »)
+	s.getUpHeld = true
 	table.insert(events, { type = "crash", reason = reason, speed = speed })
 end
 
@@ -306,6 +325,9 @@ local function takeoff(s: any, events: { Event })
 	s.grounded = false
 	s.airTime = 0
 	s.airYaw = 0
+	s.airFlip = 0
+	s.flip = 0
+	s.flipRate = 0
 	s.edge = 0
 	table.insert(events, { type = "takeoff", speed = s.vel.Magnitude })
 end
@@ -357,10 +379,15 @@ local function land(ctx: any, s: any, g: GroundSample, n: Vec, height: number, e
 	s.snow = g.snow or s.snow
 	s.grounded = true
 	s.lastImpact = impact
-	local airTime, airYaw = s.airTime, s.airYaw
-	if mis > yawTol or impact > impactTol then
+	local airTime, airYaw, airFlip = s.airTime, s.airYaw, s.airFlip
+	-- salto : réception debout seulement (angle résiduel au plus maxLandFlip, assistance comprise)
+	local flipMis = math.abs(wrapAngle(s.flip))
+	local flipTol = (disc.maxLandFlip or math.rad(40)) * tol
+	s.flip = 0
+	s.flipRate = 0
+	if mis > yawTol or impact > impactTol or flipMis > flipTol then
 		s.vel = vt
-		crash(ctx, s, if mis > yawTol then "reception_travers" else "reception_dure", events)
+		crash(ctx, s, if flipMis > flipTol then "reception_salto" elseif mis > yawTol then "reception_travers" else "reception_dure", events)
 		return
 	end
 	local ratio = clamp(impact / impactTol, 0, 1)
@@ -376,6 +403,8 @@ local function land(ctx: any, s: any, g: GroundSample, n: Vec, height: number, e
 		type = "land",
 		airTime = airTime,
 		airYaw = airYaw,
+		airFlip = airFlip,
+		flipMisalign = flipMis,
 		impact = impact,
 		misalign = mis,
 		switch = switched,
@@ -395,6 +424,9 @@ local function getUp(ctx: any, s: any, n: Vec?, events: { Event })
 	s.crashTimer = 0
 	s.stability = 1
 	s.grace = ctx.cfg.crash.graceTime
+	s.getUpHeld = nil
+	-- vitesse conservée en partie (relevé en mouvement, pas d'arrêt sec), dans l'axe de la ligne de pente
+	local keep = s.vel.Magnitude * ctx.cfg.crash.getUpKeepSpeed
 	s.vel = ctx.zero
 	s.edge = 0
 	s.skid = 0
@@ -406,6 +438,9 @@ local function getUp(ctx: any, s: any, n: Vec?, events: { Event })
 		local d = safeUnit(V.new(gT.X, 0, gT.Z), nil)
 		if d then
 			s.yaw = Physics.yawOf(d)
+			if keep > 0.5 then
+				s.vel = project(Physics.yawVector(V, s.yaw), n) * keep
+			end
 		end
 	end
 	table.insert(events, { type = "getup" })
@@ -440,7 +475,15 @@ local function crashStep(ctx: any, s: any, inp: Input, sample: (Vec) -> GroundSa
 		s.grounded = false
 	end
 	s.pos = s.pos + s.vel * h
-	local pressed = inp.jump and not s.jumpHeldPrev
+	-- se relever : saut, ou un NOUVEL appui dans n'importe quelle direction (avant, arrière, côtés)
+	local dirNow = math.abs(inp.steer) > 0.5 or inp.tuck > 0.5 or inp.brake > 0.5
+	if s.getUpHeld == nil then
+		s.getUpHeld = dirNow -- état de chute posé sans crash() : une direction déjà tenue compte comme tenue
+	end
+	if not dirNow then
+		s.getUpHeld = false
+	end
+	local pressed = (inp.jump and not s.jumpHeldPrev) or (dirNow and not s.getUpHeld)
 	s.jumpHeldPrev = inp.jump
 	local slow = s.vel.Magnitude <= cfg.crash.getUpMaxSpeed
 	if onGround and ((pressed and s.crashTimer >= cfg.crash.minTime) or (slow and s.crashTimer >= cfg.crash.autoGetUpTime)) then
@@ -475,6 +518,26 @@ local function airStep(ctx: any, s: any, inp: Input, h: number)
 		s.airYaw += yawRate * h
 	end
 	s.yawRate = yawRate
+	-- salto : rotation tant que la commande est tenue ; relâchée, la rotation s'amortit (et l'assistance ramène
+	-- vers la position debout la plus proche)
+	local flipIn = inp.flip or 0
+	if math.abs(flipIn) > 0.1 then
+		s.flipRate = approach(s.flipRate, flipIn * disc.airFlipRate, disc.airFlipAccel * h)
+	else
+		s.flipRate = approach(s.flipRate, 0, disc.airFlipAccel * 0.6 * h)
+		local k = ctx.assistK or 0
+		if k > 0 then
+			local nearest = math.floor(s.flip / (2 * PI) + 0.5) * 2 * PI
+			local before = s.flip
+			s.flip = approach(s.flip, nearest, cfg.assist.airFlipAlign * k * h)
+			s.airFlip += s.flip - before
+		end
+	end
+	s.flip += s.flipRate * h
+	s.airFlip += s.flipRate * h
+	if math.abs(s.flipRate) > 0.5 then
+		s.bank = 0 -- pas de roulis pendant un salto (lecture nette du salto par le serveur)
+	end
 	if hd then
 		local r = hd:Cross(ctx.up)
 		s.vel = s.vel + r * (inp.steer * disc.airControlAccel * h)
@@ -803,6 +866,10 @@ function Physics.step(ctx: any, s: any, input: Input?, sample: (Vec) -> GroundSa
 	end)
 	if not ok or not stateValid(s) then
 		restore(s, backup)
+		-- la sauvegarde elle-même peut porter un salto corrompu : remis à zéro (pas de gel répété)
+		if not (finite(s.flip or 0) and finite(s.flipRate or 0) and finite(s.airFlip or 0)) then
+			s.flip, s.flipRate, s.airFlip = 0, 0, 0
+		end
 		s.vel = ctx.zero
 		s.bank = 0
 		table.insert(events, { type = "nan_recovered" })

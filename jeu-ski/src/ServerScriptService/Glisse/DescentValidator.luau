@@ -41,6 +41,10 @@ function Descent.newRun(cfg: any, TrackKit: any, track: any, prep: any, now: num
 		ended = nil :: string?,
 		lastValidT = now,
 		movingTime = 0, -- durée comptée : seulement les intervalles où le skieur progresse (QA D3)
+		maxSpeed = 0, -- vitesse max mesurée entre deux positions valides (studs/s, bornée à world.maxSpeed)
+		lastValidPos = nil :: any,
+		tricksLanded = 0, -- figures VALIDÉES par le serveur pendant la descente (FreestyleApi.trickLanded)
+		trickScore = 0,
 		runId = runId,
 		suspicious = 0,
 	}
@@ -77,6 +81,13 @@ function Descent.push(run: any, s: any): string?
 	if inside then
 		run.offSince = nil
 		local dt = s.t - run.lastValidT
+		local lp = run.lastValidPos
+		if lp and dt > 0 then
+			local dx, dy, dz = s.x - lp.x, s.y - lp.y, s.z - lp.z
+			local v = math.sqrt(dx * dx + dy * dy + dz * dz) / dt
+			run.maxSpeed = math.max(run.maxSpeed, math.min(v, run.cfg.world.maxSpeed))
+		end
+		run.lastValidPos = { x = s.x, y = s.y, z = s.z }
 		if pr.s - run.lastS >= dc.minProgressSpeed * dt then
 			run.movingTime += dt
 		end
@@ -134,6 +145,17 @@ function Descent.minRunSeconds(cfg: any, track: any, fraction: number?, economyR
 	return math.min(dc.minRunSeconds, rule(gold))
 end
 
+-- Figure validée par le serveur pendant la descente (FreestyleApi.trickLanded) : comptée pour le récapitulatif.
+-- Points bornés par tricks.maxTrickScore ; aucun effet sur la récompense de descente.
+function Descent.addTrick(run: any, points: any)
+	if run.ended then
+		return
+	end
+	local p = if finite(points) then clamp(math.floor(points), 0, run.cfg.tricks.maxTrickScore) else 0
+	run.tricksLanded += 1
+	run.trickScore += p
+end
+
 -- Résumé et requête Progression.reportActivity (nil si non récompensable).
 function Descent.finish(run: any, reason: string?, ctx: any): (any, any?)
 	local dc = run.cfg.descent
@@ -147,6 +169,9 @@ function Descent.finish(run: any, reason: string?, ctx: any): (any, any?)
 		trackId = run.track.id,
 		distance = distance,
 		durationSec = duration,
+		maxSpeed = math.floor(run.maxSpeed * 10 + 0.5) / 10,
+		tricksLanded = run.tricksLanded,
+		trickScore = run.trickScore,
 		avgSpeed = avgSpeed,
 		fraction = fraction,
 		completed = completed,

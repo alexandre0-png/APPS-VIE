@@ -80,12 +80,13 @@ function GlisseEffects:setQuality(scale: number, reduced: boolean)
 end
 
 -- amount 0..1 (contrôleur de discipline), airborne, snow (type de neige), speed (studs/s).
-function GlisseEffects:update(amount: number, airborne: boolean, snow: string?, speed: number?)
+-- carving : nuage de poudre ajouté en carre (toutes neiges), plus fort avec la vitesse.
+function GlisseEffects:update(amount: number, airborne: boolean, snow: string?, speed: number?, carving: boolean?)
 	local ec = self.cfg.effects
 	local sp = speed or 0
 	self.snow = snow or self.snow
 	self.pe.Rate = if airborne then 0 else amount * ec.sprayRate * self.quality
-	local powderK = ec.powder[self.snow] or 0
+	local powderK = (ec.powder[self.snow] or 0) + (if carving then ec.carvePowder else 0)
 	self.powder.Rate = if airborne then 0 else powderK * ec.powderRate * math.clamp(sp / ec.powderRefSpeed, 0, 1.5) * self.quality
 	local on = not airborne and sp >= ec.trailMinSpeed and self.quality > 0.25 and not self.reduced
 	self.trail.Enabled = on
@@ -96,8 +97,9 @@ function GlisseEffects:update(amount: number, airborne: boolean, snow: string?, 
 	end
 end
 
--- Gerbe à la réception ou à la chute ; plus forte en poudreuse.
+-- Gerbe à la réception ou à la chute ; plus forte en poudreuse. Bornée (mobile).
 function GlisseEffects:burst(count: number)
+	count = math.clamp(if count == count then count else 0, 0, 80)
 	local ec = self.cfg.effects
 	local k = if (ec.powder[self.snow] or 0) > 0 then ec.landBurstPowderMult else 1
 	self.pe:Emit(math.floor(count * self.quality))
