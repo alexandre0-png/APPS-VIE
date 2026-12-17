@@ -1608,7 +1608,8 @@ return function(env)
 		report("Parts à collision dans un couloir de circulation", blockers)
 		check("Couloirs : aucune Part à collision (hauteur d'avatar) sur un chemin, dans l'entrée de l'arène ou l'approche d'un domaine (" .. #blockers .. (#blockers > 0 and " : " .. table.concat(blockers, " ; ", 1, math.min(4, #blockers)) or "") .. ")", #blockers == 0)
 
-		-- RETOURS STUDIO 4 : carrousel d'œufs réduit (≤ 60 % de l'ancienne emprise), œufs sur la plateforme, place dégagée autour
+		-- RETOURS STUDIO 5 (« je veux que le carrousel soit plus grand ») : emprise ≥ celle d'origine (socle r 12,5, œufs x 1), ≤ la limite de la place
+		-- (20 studs libres autour), œufs sur la plateforme, rien d'autre (Part à collision au-dessus du sol) sur l'emprise du carrousel
 		local function wpos(d) -- Position et CFrame ne sont pas synchronisés dans le Roblox factice : la plus renseignée gagne
 			local pr = props(d)
 			local cfv, pv = pr.CFrame, pr.Position
@@ -1633,9 +1634,32 @@ return function(env)
 				end
 			end
 		end
-		check(string.format("Carrousel : plateforme r %.1f ≤ 60 %% de l'ancienne (%.1f), %d œufs ≤ %.2f de haut (%d trop grands), tous sur la plateforme (%d dehors), place libre autour (r %d)",
-			C.platformR, C.oldPlatformR, cEggs, 3.2 * C.eggScale, cBigEgg, cOut, M2.plaza.r),
-			C.platformR <= 0.6 * C.oldPlatformR + 1e-6 and C.eggScale <= 0.6 + 1e-6 and cEggs >= 5 and cBigEgg == 0 and cOut == 0 and M2.plaza.r - C.platformR >= 20)
+		local cOverlap = {}
+		local function inCar(d)
+			local a = d.Parent
+			while a and a ~= RT.workspace do -- s'arrêter au Workspace (comme footprint) : au-delà, le runtime factice n'a pas de fin de chaîne
+				if a == car then
+					return true
+				end
+				a = a.Parent
+			end
+			return false
+		end
+		for _, d in ipairs(RT.workspace:GetDescendants()) do
+			if d:IsA("BasePart") and props(d).CanCollide ~= false and (props(d).Transparency or 0) < 1 and not inCar(d) then
+				local f = footprint(d)
+				if f and f.top > G.groundY(f.cx, f.cz) + 0.9 and f.bottom < 12 then
+					local reach = math.sqrt(f.hu * f.hu + f.hv * f.hv)
+					if reach < 30 and dist(f.cx, f.cz, C.x, C.z) - reach < C.platformR + 1 then
+						cOverlap[#cOverlap + 1] = string.format("%s (%.0f, %.0f)", props(d).Name or "?", f.cx, f.cz)
+					end
+				end
+			end
+		end
+		check(string.format("Carrousel : plateforme r %.1f ≥ origine (%.1f) et ≤ place r %d - 20, anneau %.1f, %d œufs ≤ %.2f de haut (%d trop grands), tous sur la plateforme (%d dehors), %d objet(s) sur l'emprise%s",
+			C.platformR, C.originPlatformR, M2.plaza.r, C.ringR, cEggs, 3.2 * C.eggScale, cBigEgg, cOut, #cOverlap, #cOverlap > 0 and " : " .. table.concat(cOverlap, " ; ", 1, math.min(4, #cOverlap)) or ""),
+			C.platformR >= C.originPlatformR - 1e-6 and C.eggScale >= 1 - 1e-6 and C.ringR >= 8 - 1e-6 and cEggs >= 5 and cBigEgg == 0 and cOut == 0
+				and M2.plaza.r - C.platformR >= 20 and C.range >= C.ringR + 12 and #cOverlap == 0)
 		-- RETOURS STUDIO 4 : nids des domaines posés au sol du nid (à Zed : sur le plateau, plus enfouis) et œuf posé dans la paille (plus à 3,2 du sol)
 		local BuilderSrc = fs.readFile("roblox/src/ServerScriptService/Builder.lua")
 		local nestN, nestBad, eggN, eggBad = 0, {}, 0, {}

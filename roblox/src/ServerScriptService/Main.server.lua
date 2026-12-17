@@ -840,7 +840,7 @@ local function setNestEgg(n, tier)
 	local pr = Instance.new("ProximityPrompt")
 	pr.ActionText = "Voler l'œuf"
 	pr.ObjectText = "Œuf " .. Config.TIERS[tier].name
-	pr.HoldDuration = Config.stealTime(0, n.terr) -- temps de vol propre au territoire (sauvage 0,8 / Gus 1,3 / Mara 2,2 / Zed 3,5)
+	pr.HoldDuration = Config.stealTime(0, n.terr) -- temps de vol propre au territoire (Gus 1,3 / Mara 2,2 / Zed 3,5)
 	pr.MaxActivationDistance = 10
 	pr.RequiresLineOfSight = false
 	pr:SetAttribute("Terr", n.terr)
@@ -855,7 +855,7 @@ end
 
 for i, n in ipairs(world.nests) do
 	n.index = i
-	setNestEgg(n, wpick(Config.foldWeights(n.weights or Config.RIVALS[n.rival].weights))) -- enclos sauvage : poids propres (Config.TERR.wild)
+	setNestEgg(n, wpick(Config.foldWeights(Config.RIVALS[n.rival].weights)))
 end
 
 ---------------------------------------------------------------- Pads d'une base
@@ -1674,7 +1674,7 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 		setNestEgg(n, nil)
 		Builder.flyEgg(t, n.pos, player.UserId)
 		Builder.burst(n.pos, Config.TIERS[t].color, 14, false)
-		n.rt = Lot7.Heist.respawn(Config, n.terr, rng:NextNumber()) -- Config.TERR[terr].respawn (enfin lu : sauvage 20-30 s, Gus 20-32, Mara 40-70, Zed 60-100)
+		n.rt = Lot7.Heist.respawn(Config, n.terr, rng:NextNumber()) -- Config.TERR[terr].respawn (enfin lu : Gus 20-32 s, Mara 40-70, Zed 60-100)
 		Lot7.Heist.startCooldown(s.data.heist.cd, n.terr, os.time())
 		s.carry[#s.carry + 1] = { t = t, rem = hatchTime(s, t), rival = n.rival, terr = n.terr, nest = n.index, nst = true, fresh = Traps.freshDeadline(Config, t, n.terr, os.clock()), og = "g" } -- vitrine : œuf de nid = gagné en jouant ; nst = pris dans un nid (revente plafonnée)
 		recordSteal(n.terr) -- vigilance : les gardiens de ce territoire voient et entendent plus loin pendant un moment
@@ -2991,7 +2991,7 @@ local function slowTick(dt)
 			if not n.egg then
 				n.rt -= dt
 				if n.rt <= 0 then
-					setNestEgg(n, wpick(Config.foldWeights(n.weights or Config.RIVALS[n.rival].weights)))
+					setNestEgg(n, wpick(Config.foldWeights(Config.RIVALS[n.rival].weights)))
 				end
 			elseif os.clock() - (n.born or 0) > Lot7.Heist.CFG.staleSeconds then -- mission vol/gardiens : œuf intact trop longtemps (verrouillé pour les présents) : nouveau tirage
 				local held = false
@@ -3001,7 +3001,7 @@ local function slowTick(dt)
 					end
 				end
 				if not held then
-					setNestEgg(n, wpick(Config.foldWeights(n.weights or Config.RIVALS[n.rival].weights)))
+					setNestEgg(n, wpick(Config.foldWeights(Config.RIVALS[n.rival].weights)))
 				end
 			end
 		end

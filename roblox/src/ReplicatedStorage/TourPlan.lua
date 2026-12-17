@@ -1,5 +1,5 @@
 -- ModuleScript : ReplicatedStorage/Shared/TourPlan   (lot 24, G_SUIVI_DEMANDES P4-4)
--- PLAN PUR de la CINÉMATIQUE DE DÉPART (visite guidée : 5 lieux essentiels, 14 s ; refonte « début de jeu sans friction », ex-10 lieux en 34 s) : aucun service Roblox, aucune Instance, déterministe, jamais d'erreur.
+-- PLAN PUR de la CINÉMATIQUE DE DÉPART (visite guidée : 4 lieux essentiels, 14 s ; 2026-12-17 : enclos sauvage retiré, ex-5 lieux ; refonte « début de jeu sans friction », ex-10 lieux en 34 s) : aucun service Roblox, aucune Instance, déterministe, jamais d'erreur.
 -- Les positions de caméra sont DÉRIVÉES des repères réels de la carte (Config.Map2, Config.TERR, Config.CAROUSEL, MapGeo.groundY, base du joueur),
 -- jamais écrites en dur ; un repère absent ou invalide prend un repli documenté (REPLI ci-dessous) et le plan reste complet (#ORDER prises).
 -- Passable d'UN appui (toucher, clic, n'importe quelle touche, bouton) dès la première image : skipOnTap = true.
@@ -17,12 +17,12 @@
 local TourPlan = {}
 
 TourPlan.ID = "tour"
-TourPlan.SHOT_SECONDS = 2.8 -- durée d'une prise (5 prises : 14 s, passables à tout moment)
+TourPlan.SHOT_SECONDS = 3.5 -- durée d'une prise (4 prises : 14 s, passables à tout moment ; 2,8 s quand il y en avait 5)
 TourPlan.TEXT_MAX = 84 -- longueur maximale d'un sous-titre (lisible sur téléphone en 2 lignes)
 TourPlan.MAX_TOTAL = 15 -- demande utilisateur : visite de 15 s au plus
--- Ordre de la visite : la base, la boutique, puis l'enclos sauvage (premier vol), les domaines gardés et l'arène. Les autres lieux (maison, vente,
+-- Ordre de la visite : la base, la boutique, les domaines gardés (premier vol chez Gus) et l'arène (l'enclos sauvage est retiré du jeu le 2026-12-17). Les autres lieux (maison, vente,
 -- améliorations, carrousel, kiosque) gardent leur prise calculée dans `build` (plan.extra) mais ne sont plus filmés : le tutoriel y mène au bon moment.
-TourPlan.ORDER = { "base", "shop", "pen", "wild", "arena" }
+TourPlan.ORDER = { "base", "shop", "wild", "arena" }
 TourPlan.PLACES = {
 	base = { title = "Ta base", text = "Voici ta base : rapporte-y tes œufs, ils y éclosent." },
 	house = { title = "Ta maison", text = "Ta maison grandit avec tes pets : plus elle est grande, plus tu gagnes." },
@@ -31,8 +31,7 @@ TourPlan.PLACES = {
 	shop = { title = "La boutique", text = "La halle : œufs, bonus et objets contre tes pièces." },
 	eggs = { title = "Les œufs", text = "Au carrousel, chaque œuf affiche sa rareté et son prix : achète, puis fais éclore." },
 	kiosk = { title = "Le kiosque", text = "Le kiosque et ses vendeurs : chaque étal a sa spécialité." },
-	pen = { title = "L'enclos sauvage", text = "L'enclos sauvage : des œufs sans gardien. Commence ici !" },
-	wild = { title = "Les zones sauvages", text = "Les domaines des brigands : œufs plus rares, gardiens aux aguets !" },
+	wild = { title = "Les zones sauvages", text = "Les domaines des brigands : chipe tes premiers œufs chez Gus, gardiens aux aguets !" },
 	arena = { title = "L'arène", text = "L'arène : fais combattre tes pets et grimpe la tour des Dresseurs." },
 }
 
@@ -186,18 +185,7 @@ function TourPlan.build(Config, geo, base)
 		local p1, p2, lk = framing(x, y, z, 0.5, 1, 30, 12, 5)
 		add("kiosk", p1, p2, lk)
 	end
-	-- 8. Enclos sauvage (Config.TERR.wild, sinon Config.Map2.wildPen).
-	do
-		local terr = type(C.TERR) == "table" and C.TERR.wild or nil
-		local x, z = point(terr)
-		if not x then
-			x, z = landmark("pen", M.wildPen, plazaX + 75, plazaZ - 105)
-		end
-		local y = groundAt(geo, x, z)
-		local p1, p2, lk = framing(x, y, z, plazaX - x, plazaZ - z, 34, 18, 1)
-		add("pen", p1, p2, lk)
-	end
-	-- 9. Zones sauvages : le domaine de Gus le plus proche (Config.TERR.gusNW), vu de haut depuis la place (gardien et nids dans le champ).
+	-- 8. Zones sauvages : le domaine de Gus le plus proche (Config.TERR.gusNW), vu de haut depuis la place (gardien et nids dans le champ).
 	do
 		local terr = type(C.TERR) == "table" and C.TERR.gusNW or nil
 		local x, z = landmark("wild", terr, plazaX - 95, plazaZ - 80)
@@ -205,7 +193,7 @@ function TourPlan.build(Config, geo, base)
 		local p1, p2, lk = framing(x, y, z, plazaX - x, plazaZ - z, 70, 40, 0)
 		add("wild", p1, p2, lk)
 	end
-	-- 10. Arène (Config.Map2.arena), vue depuis son entrée.
+	-- 9. Arène (Config.Map2.arena), vue depuis son entrée.
 	do
 		local a = M.arena
 		local x, z = landmark("arena", a, plazaX - 265, plazaZ + 165)

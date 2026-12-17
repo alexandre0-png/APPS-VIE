@@ -168,11 +168,12 @@ return function(env)
 	local HL = load("roblox/src/ReplicatedStorage/HouseLayout.lua", "HouseLayout")
 	local P = Config.Assets.targetHeights.player
 	-- RETOURS STUDIO 4 (« pets toujours trop gros ») : plafonds du monde baissés de 25 % (lot taille 2 : 2,5 -> 3,4 posé, 2 -> 3 suiveur)
-	check("Plafonds (retours Studio 4, -25 %) : posé / monde Commun 1,9 (38 %) -> Mythique et au-delà 2,55 (51 %) <= 2,65 ; suiveur Commun 1,5 (30 %) -> 2,25 (45 %) ; hauteur du monde x 0,75",
-		near(Config.petCeiling("base", 1), 1.9) and near(Config.petCeiling("base", 6), 2.55) and near(Config.petCeiling("base", 10), 2.55) and Config.petCeiling("base", 10) <= 0.53 * P
-			and near(Config.petCeiling("world", 1), 1.9) and near(Config.petCeiling("world", 6), 2.55) and near(Config.petCeiling("follower", 1), 1.5) and near(Config.petCeiling("follower", 10), 2.25)
-			and Config.petCeiling("follower", 1) <= 0.3 * P + 1e-9 and Config.petCeiling("follower", 10) <= 0.45 * P + 1e-9 and Config.petCeiling("base", 3) < Config.petCeiling("base", 4)
-			and near(Config.petCeiling("base", 1), 0.76 * 2.5, 0.01) and near(Config.petCeiling("follower", 10), 0.75 * 3) and Config.PET_CEILING.worldK == 0.75)
+	-- RETOURS STUDIO 5 (« pets trop grands », encore) : nouvelle baisse de 25 % (x 0,75 sur les plafonds et worldK)
+	check("Plafonds (retours Studio 5, encore -25 %) : posé / monde Commun 1,425 (29 %) -> Mythique et au-delà 1,9125 (38 %) <= 1,9875 ; suiveur Commun 1,125 (23 %) -> 1,6875 (34 %) ; hauteur du monde x 0,5625",
+		near(Config.petCeiling("base", 1), 1.425) and near(Config.petCeiling("base", 6), 1.9125) and near(Config.petCeiling("base", 10), 1.9125) and Config.petCeiling("base", 10) <= 0.4 * P
+			and near(Config.petCeiling("world", 1), 1.425) and near(Config.petCeiling("world", 6), 1.9125) and near(Config.petCeiling("follower", 1), 1.125) and near(Config.petCeiling("follower", 10), 1.6875)
+			and Config.petCeiling("follower", 1) <= 0.23 * P + 1e-9 and Config.petCeiling("follower", 10) <= 0.34 * P + 1e-9 and Config.petCeiling("base", 3) < Config.petCeiling("base", 4)
+			and near(Config.petCeiling("base", 1), 0.75 * 1.9) and near(Config.petCeiling("follower", 10), 0.75 * 2.25) and near(Config.PET_CEILING.baseMax, 0.75 * 2.65) and near(Config.PET_CEILING.worldK, 0.75 * 0.75))
 	T.ctx = { base = 0, follower = 0, commonBase = 0, commonFollower = 0, evo = 0 }
 	T.ctxOk, T.why = true, ""
 	for idx = 1, #Config.PETS do
@@ -199,9 +200,9 @@ return function(env)
 		#Config.PETS, T.ctx.base, math.floor(T.ctx.base / P * 100 + 0.5), T.ctx.evo, T.ctxOk and "" or " : " .. T.why), T.ctxOk and T.ctx.base <= 0.7 * P + 1e-9 and T.ctx.evo <= 0.7 * P + 1e-9)
 	check(string.format("Communs : posé <= 2,5 = 50 %% (max %.2f = %d %%), suiveur <= 40 %% (max %.2f) ; tout suiveur <= 60 %% (max %.2f)", T.ctx.commonBase, math.floor(T.ctx.commonBase / P * 100 + 0.5), T.ctx.commonFollower, T.ctx.follower),
 		T.ctx.commonBase <= 0.5 * P + 1e-9 and T.ctx.commonFollower <= 0.4 * P + 1e-9 and T.ctx.follower <= 0.6 * P + 1e-9)
-	check("Taille Normale au monde x 0,75 (Commun 1,7 -> 1,275 ; Divin 2,5 -> 1,875), proportions entre raretés inchangées ; courbe de forme (combat) intacte (Commun 1,7, Divin 2,5)",
-		near(Config.petHeight("base", 1, 1), 1.275) and near(Config.petWorldHeight(10, 1), 1.875) and near(Config.petTargetHeight(10, 1), 2.5) and Config.petHeightCap(1) <= 2.5 + 1e-9
-		and near(Config.petWorldHeight(10, 1) / Config.petWorldHeight(1, 1), 2.5 / 1.7) and Config.petWorldCap(1) <= 1.9 + 1e-9)
+	check("Taille Normale au monde x 0,5625 (Commun 1,7 -> 0,95625 ; Divin 2,5 -> 1,40625), proportions entre raretés inchangées ; courbe de forme (combat) intacte (Commun 1,7, Divin 2,5)",
+		near(Config.petHeight("base", 1, 1), 0.95625) and near(Config.petWorldHeight(10, 1), 1.40625) and near(Config.petTargetHeight(10, 1), 2.5) and Config.petHeightCap(1) <= 2.5 + 1e-9
+		and near(Config.petWorldHeight(10, 1) / Config.petWorldHeight(1, 1), 2.5 / 1.7) and Config.petWorldCap(1) <= 1.425 + 1e-9)
 
 	suite("Lot taille : cause racine (mesure dans le repère d'une pièce tournée par l'import FBX)")
 	-- Faux modèle « importé » : GetExtentsSize s'aligne sur une pièce tournée de 90° (Y = profondeur du monde) ; GetBoundingBox (pivot aligné) donne
@@ -254,7 +255,7 @@ return function(env)
 		local fC = math.min(1, Config.petWorldCap(idx) / h)
 		T.worst = math.max(T.worst, h * fC)
 	end
-	check(string.format("Pet procédural Colossal (pire forme 3,8 R) : ramené sous le plafond de rareté du monde (max %.2f studs <= 2,55 ; sans plafond : jusqu'à ~7,5)", T.worst), T.worst <= 2.55 + 1e-9)
+	check(string.format("Pet procédural Colossal (pire forme 3,8 R) : ramené sous le plafond de rareté du monde (max %.2f studs <= 1,9125 ; sans plafond : jusqu'à ~7,5)", T.worst), T.worst <= 1.9125 + 1e-9)
 	T.hp = load("roblox/src/ReplicatedStorage/Hatch3DPlan.lua", "Hatch3DPlan")
 	check("Éclosion (cadrée par sa caméra) : hauteur 2,6 x taille bornée [0,7 ; 1,4] -> <= 3,64 studs, emprise <= 3 h", type(T.hp.PET_HEIGHT) == "number" and T.hp.PET_HEIGHT * 1.4 <= 3.64 + 1e-9)
 	check("Combat (ViewportFrame cadré) : hauteur bornée par BattleLayout [MODEL_MIN_H ; MODEL_MAX_H]", type(BL.MODEL_MAX_H) == "number" and BL.MODEL_MAX_H <= 6)
@@ -345,7 +346,7 @@ return function(env)
 	end
 	check("Ordre relatif conservé : plafonds croissants avec la rareté (posé et suiveur), suiveur toujours sous le posé ; largeur = 1,3 x hauteur plafond",
 		T.mono and Config.petCeiling("follower", 1) < Config.petCeiling("base", 1) and Config.petCeiling("follower", 10) < Config.petCeiling("base", 10)
-			and near(Config.petSpanCeiling("follower", 1), 1.95) and near(Config.petSpanCeiling("base", 10), 3.315) and Config.PET_CEILING.spanK == 1.3 and AM.GUARD.petSpanCapK == 1.3)
+			and near(Config.petSpanCeiling("follower", 1), 1.4625) and near(Config.petSpanCeiling("base", 10), 2.48625) and Config.PET_CEILING.spanK == 1.3 and AM.GUARD.petSpanCapK == 1.3)
 	T.frog = fake(4, 1, 3.5) -- « grenouille géante » : 4 x plus large que haute
 	AM.fitHeight(T.frog, 1.7, AM.worldBox)
 	AM.clampModel(T.frog, AM.petLimits(1.7, Config.petHeightCap(1)), AM.worldBox)
