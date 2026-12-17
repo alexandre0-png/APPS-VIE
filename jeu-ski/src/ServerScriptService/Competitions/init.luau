@@ -321,9 +321,17 @@ function RaceService.init(deps)
 	end)
 	-- Classements globaux (lecture seule, mise en cache côté GlobalBoards pour économiser le budget DataStore).
 	router.onInvoke(Names.RequestRaceBoard, function(_player: Player, trackId: string, mode: string, period: string)
+		-- piste inconnue ou de développement : aucune requête DataStore (un id arbitraire ne doit pas consommer le budget de lecture)
+		local def = Tracks.get(trackId)
+		if not def or (def.devOnly and not includeDev) then
+			return {}
+		end
 		return boards:topRace(trackId, mode, period, os.time(), 20) or {}
 	end)
 	router.onInvoke(Names.RequestBattleBoard, function(_player: Player, mode: string, period: string)
+		if Competitions.Battle.ModeRules[mode] == nil then
+			return {}
+		end
 		return boards:topBattle(mode, period, os.time(), 20) or {}
 	end)
 	router.on(Names.RaceLeave, function(player: Player)

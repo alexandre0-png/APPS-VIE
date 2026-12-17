@@ -12,6 +12,14 @@ function Adapter.new()
 	local function store(board: string)
 		local s = stores[board]
 		if not s then
+			-- les noms de tableaux changent avec les périodes : on borne la table (les objets se recréent à la demande)
+			local n = 0
+			for _ in stores do
+				n += 1
+			end
+			if n >= 64 then
+				stores = {}
+			end
 			s = DataStoreService:GetOrderedDataStore("SkiBoards_" .. board)
 			stores[board] = s
 		end
@@ -36,6 +44,10 @@ function Adapter.new()
 				end
 				return true
 			end
+			-- budget DataStore épuisé : écriture différée (l'appelant réessaie avec attente puis abandonne) ; le jeu continue
+			if DataStoreService:GetRequestBudgetForRequestType(Enum.DataStoreRequestType.SetIncrementSortedAsync) < 1 then
+				return false
+			end
 			local ok = pcall(function()
 				store(board):UpdateAsync(key, function(old)
 					return fn(old) -- nil : aucune écriture
@@ -59,6 +71,9 @@ function Adapter.new()
 					table.remove(rows)
 				end
 				return rows
+			end
+			if DataStoreService:GetRequestBudgetForRequestType(Enum.DataStoreRequestType.GetSortedAsync) < 1 then
+				return nil
 			end
 			local ok, pages = pcall(function()
 				return store(board):GetSortedAsync(ascending, count)
