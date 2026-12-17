@@ -443,12 +443,17 @@ local function grindTrack(run: any, s: any): { any }
 	local gc = cfg.grind
 	local g = run.grind
 	local r = s.rail
-	local valid = type(r) == "table" and type(r.id) == "string" and finite(r.along) and not s.crashed and finite(s.t)
+	-- stabilisation (placement de concours, correction AntiExploit) : aucun grind compté
+	local valid = type(r) == "table" and type(r.id) == "string" and finite(r.along) and not s.crashed and finite(s.t) and not run.tracker.settling
 	if g and (not valid or r.id ~= g.id) then
 		-- fin du grind en cours
 		run.grind = nil
 		local duration = g.lastT - g.t0
 		local progress = math.abs(g.lastAlong - g.along0)
+		run.railLast = run.railLast or {}
+		if duration >= gc.minDuration then
+			run.railLast[g.id] = g.lastT -- délai par rail (pas d'allers-retours)
+		end
 		if g.bad then
 			table.insert(out, { type = "rejected", t = s.t, reason = g.bad })
 		elseif duration >= gc.minDuration then
@@ -462,13 +467,45 @@ local function grindTrack(run: any, s: any): { any }
 	end
 	if valid then
 		if g == nil then
-			run.grind = { id = r.id, kind = if r.kind == "box" then "box" else "rail", t0 = s.t, along0 = r.along, lastT = s.t, lastAlong = r.along, bad = nil }
+			-- entrée : depuis les airs (ou déjà au-dessus de la neige), et pas sur un rail repris trop tôt
+			local prev = run.tracker.last
+			local fromAbove = run.tracker.inAir or (prev ~= nil and finite(prev.groundY) and prev.y - prev.groundY > gc.entryAboveSnow)
+			local last = run.railLast and run.railLast[r.id]
+			local bad = nil
+			if not fromAbove then
+				bad = "grind_entry"
+			elseif last and s.t - last < gc.railCooldown then
+				bad = "grind_repeat"
+			end
+			run.grind = { id = r.id, kind = if r.kind == "box" then "box" else "rail", t0 = s.t, along0 = r.along, lastT = s.t, lastAlong = r.along, dir = nil, slope = r.slope, minV = nil, bad = bad }
 		else
 			local dt = s.t - g.lastT
 			if dt > 0 then
-				local v = math.abs(r.along - g.lastAlong) / dt
+				local d = r.along - g.lastAlong
+				local v = math.abs(d) / dt
 				if v > cfg.world.maxSpeed * gc.maxSpeedTolerance + 4 / dt then
 					g.bad = g.bad or "grind_speed"
+				end
+				-- sens de marche fixé au premier vrai déplacement ; demi-tour sur le rail = refus
+				if math.abs(d) > 0.5 then
+					local sgn = if d > 0 then 1 else -1
+					if g.dir == nil then
+						g.dir = sgn
+					elseif sgn ~= g.dir then
+						g.bad = g.bad or "grind_reverse"
+					end
+				end
+				-- vitesse minimale à chaque échantillon (après la mise en place)
+				if s.t - g.t0 > gc.settleTime and v < gc.minSpeed * gc.minSampleSpeedFrac then
+					g.bad = g.bad or "grind_stall"
+				end
+				-- en montée, la vitesse ne peut que baisser (friction + gravité)
+				-- (comparée à la plus faible vitesse mesurée depuis l'entrée : une accélération lente est vue aussi)
+				if g.dir and finite(r.slope) and r.slope * g.dir > 0.05 and g.minV and v > g.minV + gc.climbSlack then
+					g.bad = g.bad or "grind_climb"
+				end
+				if s.t - g.t0 > 0.05 then
+					g.minV = if g.minV then math.min(g.minV, v) else v
 				end
 				g.lastT, g.lastAlong = s.t, r.along
 			end

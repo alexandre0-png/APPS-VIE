@@ -622,8 +622,14 @@ GlisseConfig.grind = {
 	railPointsPerSecond = 260,
 	boxPointsPerSecond = 200,
 	-- serveur (FreestyleValidator) : progression minimale le long du rail et vitesse plausible
-	serverLateral = 1.5, -- studs : tolérance latérale de la mesure serveur (réplication)
-	serverHeight = 1.8, -- studs : tolérance verticale de la mesure serveur
+	serverLateral = 0.5, -- studs au-delà de la largeur utile (réplication)
+	serverBelow = 0.4, -- studs sous le dessus (jamais la neige à côté du rail)
+	serverAbove = 1.2, -- studs au-dessus du dessus
+	entryAboveSnow = 0.3, -- entrée : l'échantillon d'avant doit être en l'air (ou au-dessus de la neige)
+	railCooldown = 8, -- s avant de pouvoir être noté de nouveau sur le même rail
+	settleTime = 0.2, -- s de mise en place avant le contrôle de vitesse par échantillon
+	minSampleSpeedFrac = 0.4, -- vitesse min par échantillon = minSpeed × 0,4
+	climbSlack = 4, -- studs/s : en montée, la vitesse ne peut pas dépasser la plus faible mesurée + ceci
 	minProgressSpeed = 7, -- studs/s moyens le long du rail
 	maxSpeedTolerance = 1.25, -- × world.maxSpeed
 }

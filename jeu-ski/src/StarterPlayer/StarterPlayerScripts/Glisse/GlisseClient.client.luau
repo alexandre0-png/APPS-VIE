@@ -134,7 +134,8 @@ local function draftTarget(s: any, st: any): number
 	for _, p in Players:GetPlayers() do
 		local c = p.Character
 		local r = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if p ~= player and c and r and c:GetAttribute("GlisseDiscipline") ~= "none" and (r.Position - s.root.Position).Magnitude < Config.draft.range * 2 then
+		-- seulement derrière un AUTRE coureur en course (jamais derrière un ami hors course servant de lièvre)
+		if p ~= player and c and r and c:GetAttribute(Config.draft.raceAttr) == true and (r.Position - s.root.Position).Magnitude < Config.draft.range * 2 then
 			table.insert(others, { pos = r.Position, vel = r.AssemblyLinearVelocity })
 		end
 	end

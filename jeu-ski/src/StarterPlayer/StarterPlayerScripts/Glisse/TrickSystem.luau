@@ -147,7 +147,13 @@ function TrickSystem:onEvents(events: { any }, _state: any)
 				})
 			end
 		elseif e.type == "grind_end" and self.Grind then
-			local pts = self.Grind.points(self.cfg, e.duration, e.kind)
+			-- même délai par rail que le serveur (FreestyleValidator) : un rail repris trop tôt ne rapporte rien
+			self.railLast = self.railLast or {}
+			local last = self.railLast[e.railId]
+			local pts = if last and self.time - last < self.cfg.grind.railCooldown then 0 else self.Grind.points(self.cfg, e.duration, e.kind)
+			if e.duration >= self.cfg.grind.minDuration then
+				self.railLast[e.railId] = self.time
+			end
 			local trick = self.Tricks.onGrind(self.session, self.time, e.duration, e.kind, pts)
 			if trick and self.onTrick then
 				local n = #self.session.combo.tricks

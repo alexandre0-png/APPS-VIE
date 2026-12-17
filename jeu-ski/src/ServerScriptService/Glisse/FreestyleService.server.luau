@@ -43,10 +43,13 @@ local Missions = optional("Missions")
 local fc = Config.freestyle
 local Rewards = require(ReplicatedStorage.Config.Rewards)
 local lastPaid: { [Player]: { [string]: number } } = {}
-local SUSPICIOUS = { spin_rate = true, ballistic = true, air_too_long = true, grind_speed = true }
+local SUSPICIOUS = { spin_rate = true, ballistic = true, air_too_long = true, grind_speed = true, grind_climb = true }
 
--- Rails et boîtes (tag Config.grind.tag) : géométrie calculée une fois par pièce (le décor est ancré).
+-- Rails et boîtes (tag Config.grind.tag) : géométrie calculée une fois par pièce. Contrat (docs/INTERFACES.md) : rails
+-- ANCRÉS et figés ; une pièce déplacée est recalculée (changement de CFrame / Size). Liste tenue par signaux (pas de
+-- GetTagged à chaque échantillon).
 local railCache: { [BasePart]: any } = {}
+local railParts: { [BasePart]: boolean } = {}
 local railSeq = 0
 local function railOf(part: BasePart): any?
 	local r = railCache[part]
@@ -57,21 +60,38 @@ local function railOf(part: BasePart): any?
 	end
 	return if r then r else nil
 end
+local function addRail(inst: Instance)
+	if inst:IsA("BasePart") and not railParts[inst] then
+		railParts[inst] = true
+		inst:GetPropertyChangedSignal("CFrame"):Connect(function()
+			railCache[inst] = nil
+		end)
+		inst:GetPropertyChangedSignal("Size"):Connect(function()
+			railCache[inst] = nil
+		end)
+	end
+end
+for _, inst in CollectionService:GetTagged(Config.grind.tag) do
+	addRail(inst)
+end
+CollectionService:GetInstanceAddedSignal(Config.grind.tag):Connect(addRail)
 CollectionService:GetInstanceRemovedSignal(Config.grind.tag):Connect(function(inst)
 	if inst:IsA("BasePart") then
 		railCache[inst] = nil
+		railParts[inst] = nil
 	end
 end)
 
--- Pieds sur un rail (mesure SERVEUR : proximité de la ligne de glisse, pas de déclaration du client).
+-- Pieds sur un rail (mesure SERVEUR) : sur le dessus (jamais à côté, sur la neige), dans la largeur utile, rail dans
+-- le Workspace.
 local function railAt(feet: Vector3): (any?, number?)
 	local gc = Config.grind
-	for _, inst in CollectionService:GetTagged(gc.tag) do
-		if inst:IsA("BasePart") then
+	for inst in railParts do
+		if inst.Parent and inst:IsDescendantOf(Workspace) then
 			local rail = railOf(inst)
 			if rail then
 				local t, lateral, height, along = Grind.project(rail, feet)
-				if t >= 0 and t <= 1 and lateral <= rail.halfWidth + gc.serverLateral and math.abs(height) <= gc.serverHeight then
+				if t >= 0 and t <= 1 and lateral <= rail.halfWidth + gc.serverLateral and height >= -gc.serverBelow and height <= gc.serverAbove then
 					return rail, along
 				end
 			end
@@ -192,14 +212,18 @@ local function sample(player: Player, r: any, now: number)
 	-- lacet et salto lus sur l'axe droit du corps (l'axe avant devient vertical pendant un salto)
 	local yaw, flip = Validator.orientation(root.CFrame, Policy.bodyYaw(Config, discipline), CFrame, Vector3.yAxis)
 	-- sur un rail : le dessus du rail est le sol (pas une phase en l'air) et le grind est suivi par le validateur
-	local rail, along = railAt(feet)
+	-- (dans un snowpark seulement : un rail hors zone n'est jamais noté)
+	local rail, along = nil, nil
+	if zoneAt(feet) then
+		rail, along = railAt(feet)
+	end
 	local events = Validator.runPush(r.run, {
 		t = now,
 		x = feet.X,
 		y = feet.Y,
 		z = feet.Z,
 		groundY = if rail then (rail.p0 + rail.dir * along).Y elseif hit then hit.Position.Y else nil,
-		rail = if rail then { id = rail.id, kind = rail.kind, along = along } else nil,
+		rail = if rail then { id = rail.id, kind = rail.kind, along = along, slope = rail.dir.Y } else nil,
 		yaw = yaw,
 		flip = flip,
 		-- pente du sol sous le joueur (raycast serveur) le long de la trajectoire : retirée du salto au sol, lèvre
@@ -293,6 +317,7 @@ if AntiExploit and AntiExploit.Repositioned and type(AntiExploit.Repositioned.co
 		local r = runs[player]
 		if r then
 			local bad = Validator.settle(r.run.tracker, os.clock() + fc.settleSeconds)
+			r.run.grind = nil -- un grind ne survit pas à une téléportation
 			if bad then
 				r.run.rejected[bad] = (r.run.rejected[bad] or 0) + 1 -- rejet déjà constaté : compté malgré l'abandon
 			end

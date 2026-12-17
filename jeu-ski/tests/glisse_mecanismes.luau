@@ -141,7 +141,9 @@ do
 	end
 	local function railRun(duration: number, speed: number, hz: number, alongFn: ((number) -> number)?)
 		local list = {}
-		table.insert(list, { t = 0, x = 0, y = 0, z = 0, groundY = 0, yaw = 0 })
+		table.insert(list, { t = 0, x = 0, y = 0, z = 2, groundY = 0, yaw = 0 })
+		-- approche aérienne (ollie) au-dessus du rail : l'entrée se fait depuis les airs
+		table.insert(list, { t = 0.05, x = 0, y = 2.8, z = 0.5, groundY = 0, yaw = 0 })
 		local n = math.floor(duration * hz)
 		for i = 0, n do
 			local t = 0.1 + i / hz
@@ -195,6 +197,65 @@ do
 		end
 	end
 	check("banc de triche grind : 0 / 300 accepté", accepted == 0, accepted)
+	-- nouveaux refus (revue sécurité E1/E2/M1)
+	local function seq(samples)
+		return serve(samples)
+	end
+	local function onRail(t, along, extra)
+		local r = { id = "r1", kind = "rail", along = along, slope = 0 }
+		if extra then
+			for k, v in extra do
+				r[k] = v
+			end
+		end
+		return { t = t, x = 0, y = 2, z = -along, groundY = 2, yaw = 0, rail = r }
+	end
+	-- demi-tour sur le rail
+	local rev = { { t = -0.3, x = 0, y = 0, z = 6, groundY = 0, yaw = 0 }, { t = 0, x = 0, y = 2.8, z = 0, groundY = 0, yaw = 0 } }
+	for i = 0, 30 do
+		table.insert(rev, onRail(0.1 + i / 30, 20 * i / 30))
+	end
+	for i = 1, 30 do
+		table.insert(rev, onRail(1.1 + i / 30, 20 - 20 * i / 30))
+	end
+	table.insert(rev, { t = 2.2, x = 0, y = 0, z = 3, groundY = 0, yaw = 0 })
+	check("triche : demi-tour sur le rail -> refusé (grind_reverse)", find(seq(rev), "rejected", "grind_reverse") ~= nil)
+	-- entrée depuis la neige (pieds au niveau du sol juste avant)
+	local snow = { { t = 0, x = 0, y = 0, z = 0, groundY = 0, yaw = 0 } }
+	for i = 0, 30 do
+		table.insert(snow, onRail(0.1 + i / 30, 20 * i / 30))
+	end
+	table.insert(snow, { t = 1.2, x = 0, y = 0, z = -25, groundY = 0, yaw = 0 })
+	check("triche : entrée depuis la neige -> refusé (grind_entry)", find(seq(snow), "rejected", "grind_entry") ~= nil and find(seq(snow), "grind") == nil)
+	-- même rail repris dans le délai
+	local again = { { t = -0.3, x = 0, y = 0, z = 6, groundY = 0, yaw = 0 } }
+	for rep = 0, 1 do
+		local t0 = rep * 2
+		table.insert(again, { t = t0, x = 0, y = 2.8, z = 0, groundY = 0, yaw = 0 })
+		for i = 0, 30 do
+			table.insert(again, onRail(t0 + 0.1 + i / 30, 20 * i / 30))
+		end
+		table.insert(again, { t = t0 + 1.2, x = 0, y = 0, z = -25, groundY = 0, yaw = 0 })
+	end
+	local outAgain = seq(again)
+	local grinds = 0
+	for _, e in outAgain do
+		if e.type == "grind" then
+			grinds += 1
+		end
+	end
+	check("triche : même rail repris dans le délai -> 1 seul grind compté", grinds == 1 and find(outAgain, "rejected", "grind_repeat") ~= nil, grinds)
+	-- montée qui accélère
+	local climb = { { t = -0.3, x = 0, y = 0, z = 6, groundY = 0, yaw = 0 }, { t = 0, x = 0, y = 2.8, z = 0, groundY = 0, yaw = 0 } }
+	for i = 0, 30 do
+		local tt = i / 30
+		table.insert(climb, onRail(0.1 + tt, 10 * tt + 15 * tt * tt, { slope = 0.3 }))
+	end
+	table.insert(climb, { t = 1.2, x = 0, y = 0, z = -25, groundY = 0, yaw = 0 })
+	check("triche : accélération en montée -> refusé (grind_climb)", find(seq(climb), "rejected", "grind_climb") ~= nil)
+	-- bande de mesure serveur : la neige à côté d'un rail (1,3 stud sous le dessus) n'est pas « sur le rail »
+	check("mesure serveur : neige à côté du rail hors bande", -1.3 < -gc.serverBelow and gc.serverAbove <= Config.freestyle.airHeight)
+
 	-- points serveur = points client
 	local e = find(ok, "grind")
 	check("serveur : points = Grind.points(durée mesurée)", e ~= nil and e.trick.points == Grind.points(Config, e.duration, "rail"))
