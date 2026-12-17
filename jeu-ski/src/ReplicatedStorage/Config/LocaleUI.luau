@@ -43,7 +43,6 @@ k("ui.nav.settings.btn", "Paramètres", "Settings", "Ajustes", "Einstellungen", 
 -- HUD ---------------------------------------------------------------------------------------------
 k("ui.hud.discipline_ski.label", "Ski", "Ski", "Esquí", "Ski", "Esqui", "Sci")
 k("ui.hud.discipline_snowboard.label", "Snowboard", "Snowboard", "Snowboard", "Snowboard", "Snowboard", "Snowboard")
-k("ui.hud.time.label", "Temps", "Time", "Tiempo", "Zeit", "Tempo", "Tempo")
 k("ui.hud.score.label", "Score", "Score", "Puntos", "Punkte", "Pontos", "Punti")
 k("ui.hud.combo.label", "Combo", "Combo", "Combo", "Combo", "Combo", "Combo")
 k("ui.hud.rank.label", "Position", "Position", "Posición", "Platz", "Posição", "Posizione")
@@ -74,10 +73,7 @@ k("track.piste_test.name", "Piste d'essai", "Test slope", "Pista de prueba", "Te
 -- Carte -------------------------------------------------------------------------------------------
 k("ui.map.title", "Carte de la station", "Resort map", "Mapa de la estación", "Stationskarte", "Mapa da estância", "Mappa della stazione")
 k("ui.map.filter_all.btn", "Toutes", "All", "Todas", "Alle", "Todas", "Tutte")
-k("ui.map.lifts.label", "Remontées", "Lifts", "Remontes", "Lifte", "Remontes", "Impianti")
-k("ui.map.pois.label", "Points d'intérêt", "Points of interest", "Puntos de interés", "Sehenswürdigkeiten", "Pontos de interesse", "Punti di interesse")
 k("ui.map.discovered.label", "Zones découvertes", "Discovered areas", "Zonas descubiertas", "Entdeckte Gebiete", "Zonas descobertas", "Aree scoperte")
-k("ui.map.undiscovered.label", "Zone inconnue", "Unknown area", "Zona desconocida", "Unbekanntes Gebiet", "Zona desconhecida", "Area sconosciuta")
 k(
 	"ui.map.empty.body",
 	"Aucune piste n'est encore cartographiée.",
@@ -1036,7 +1032,6 @@ k(
 )
 k("ui.play.freestyle.title", "Freestyle", "Freestyle", "Freestyle", "Freestyle", "Freestyle", "Freestyle")
 k("ui.freestyle.join.btn", "Rejoindre le concours", "Join the contest", "Unirse al concurso", "Mitmachen", "Entrar no concurso", "Partecipa al concorso")
-k("ui.freestyle.leave.btn", "Quitter le concours", "Leave contest", "Salir del concurso", "Wettbewerb verlassen", "Sair do concurso", "Esci dal concorso")
 k(
 	"ui.freestyle.round.label",
 	"Manche {round}/{rounds} · {time}",
@@ -1277,24 +1272,6 @@ k(
 )
 k("ui.common.retry.btn", "Réessayer", "Retry", "Reintentar", "Erneut versuchen", "Tentar de novo", "Riprova")
 k("ui.common.loading.body", "Chargement…", "Loading…", "Cargando…", "Wird geladen…", "A carregar…", "Caricamento…")
-k(
-	"ui.common.empty.body",
-	"Rien à afficher pour le moment.",
-	"Nothing to show for now.",
-	"Nada que mostrar por ahora.",
-	"Im Moment gibt es nichts anzuzeigen.",
-	"Nada para mostrar por agora.",
-	"Niente da mostrare per ora."
-)
-k(
-	"ui.hud.compass.label",
-	"Direction du prochain point",
-	"Direction of next checkpoint",
-	"Dirección del siguiente punto",
-	"Richtung des nächsten Punkts",
-	"Direção do próximo ponto",
-	"Direzione del prossimo punto"
-)
 
 -- Menus sans friction : Jouer, Carte, Tutoriel ----------------------------------------------------
 k(
@@ -1518,7 +1495,6 @@ k(
 	"Nuova licenza: piste aperte"
 )
 k("ui.recap.rank.label", "Nouveau rang atteint", "New rank reached", "Nuevo rango alcanzado", "Neuer Rang erreicht", "Novo nível alcançado", "Nuovo grado raggiunto")
-k("ui.recap.dismiss.hint", "Touche pour fermer", "Tap to close", "Toca para cerrar", "Tippen zum Schließen", "Toca para fechar", "Tocca per chiudere")
 
 -- Boutique : onglet Premium (produits Robux) et aperçu sur le personnage ----------------------------
 k("ui.shop.tab_items.btn", "Objets", "Items", "Objetos", "Objekte", "Itens", "Oggetti")

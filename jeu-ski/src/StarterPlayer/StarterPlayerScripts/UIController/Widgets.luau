@@ -1,6 +1,6 @@
 -- UIController/Widgets : fabrique de composants du kit « Hiver » (panneaux de glace, boutons biseautés, onglets, jauges, cœurs).
 -- ctx = { profile, size(base), px(base), font(base), t(key, params), sound(name), reduceMotion(), minFont }. Aucun texte en dur.
--- Contrat : les anciennes fabriques (frame, label, button, scroll, paint) gardent leur signature ; les nouvelles
+-- Contrat : les anciennes fabriques (frame, label, button, scroll) gardent leur signature ; les nouvelles
 -- (panel, card, titleBar, iconButton, icon, tabs, input, toggle, bar, hearts, skin) renvoient l'instance racine puis, si utile, un contrôleur.
 -- Les boutons n'utilisent plus btn.Text : passer par W.setText(btn, texte) et W.setVariant(btn, variante).
 local TweenService = game:GetService("TweenService")
@@ -12,7 +12,6 @@ local SkinModel = require(ReplicatedStorage.Shared.UI.SkinModel)
 local TextModel = require(ReplicatedStorage.Shared.UI.TextModel)
 
 local W = {}
-local c = Theme.c
 local p = Theme.p
 
 function W.create(className: string, props: { [string]: any }, parent: Instance?): any
@@ -179,11 +178,6 @@ end
 -- Majuscules localisées d'un texte (ß -> SS, accents conservés) pour les sous-titres de section.
 function W.upper(text: string): string
 	return TextModel.upper(text)
-end
-
--- Chiffre + unité plus petite (RichText). Le label doit avoir rich = true.
-function W.numberWithUnit(ctx, amount: number, unit: string, baseSize: number): string
-	return TextModel.withUnit(TextModel.number(amount, ctx.lang()), unit, ctx.font(baseSize), UI.Typography.UnitRatio)
 end
 
 -- Animations d'entrée en cours : valeurs d'arrivée mémorisées pour qu'un rejeu en plein fondu ne fige pas un titre à demi transparent.
@@ -688,17 +682,6 @@ function W.setDisabled(btn: Instance, disabled: boolean)
 		btn.Selectable = not disabled
 	end
 	btn:SetAttribute("Dim", disabled)
-end
-
--- Compatibilité : « recolore » un bouton. La couleur d'accent donne la variante dorée, la couleur de danger la rouge, le reste la glace.
-function W.paint(btn: Instance, background: Color3, _textColor: Color3?)
-	local variant = "ice"
-	if background == c.Accent then
-		variant = "gold"
-	elseif background == c.Danger then
-		variant = "red"
-	end
-	W.setVariant(btn, variant)
 end
 
 -- Bouton rond à icône (fermer, aide, réglages…). props : icon, onClick, size (px écran, plancher tactile), name, tint, order, position, anchor.
