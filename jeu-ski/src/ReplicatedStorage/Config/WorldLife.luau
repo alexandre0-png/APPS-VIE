@@ -6,14 +6,14 @@ local WorldLife = {}
 
 -- Repères procéduraux par type d'accessoire.
 WorldLife.Props = {
-	lamp = { model = "Lamp_Night", size = { 2, 18, 2 }, color = { 55, 55, 60 }, material = "Metal" },
-	bench = { model = "Banc", size = { 6, 3, 2 }, color = { 120, 85, 55 }, material = "Wood" },
-	logs = { model = "Buches", size = { 4, 3, 3 }, color = { 110, 78, 50 }, material = "Wood" },
-	snowman = { model = "BonhommeNeige", size = { 3, 5, 3 }, color = { 245, 247, 250 }, material = "Snow" },
-	skirack = { model = "RatelierSkis", size = { 6, 5, 2 }, color = { 90, 70, 50 }, material = "Wood" },
-	banner = { model = "Banniere", size = { 2, 12, 1 }, color = { 190, 40, 40 }, material = "Fabric" },
-	fountain = { model = "Fontaine", size = { 14, 8, 14 }, color = { 170, 175, 185 }, material = "Slate" },
-	groomer = { model = "Dameuse", size = { 10, 6, 16 }, color = { 200, 50, 40 }, material = "Metal" },
+	lamp = { model = "Lampadaire", size = { 3.6, 15.9, 2.2 }, color = { 55, 55, 60 }, material = "Metal" },
+	bench = { model = "Banc", size = { 7, 4.2, 2 }, color = { 120, 85, 55 }, material = "Wood" },
+	logs = { model = "Buches", size = { 6.4, 5.1, 3.8 }, color = { 110, 78, 50 }, material = "Wood" },
+	snowman = { model = "BonhommeNeige", size = { 10.2, 12.7, 5.9 }, color = { 245, 247, 250 }, material = "Snow" },
+	skirack = { model = "RatelierSkis", size = { 10, 7.2, 1.4 }, color = { 90, 70, 50 }, material = "Wood" },
+	banner = { model = "Banniere", size = { 3.9, 18, 0.6 }, color = { 190, 40, 40 }, material = "Fabric" },
+	fountain = { model = "Fontaine", size = { 13.6, 6.6, 13.6 }, color = { 170, 175, 185 }, material = "Slate" },
+	groomer = { model = "Dameuse", size = { 12.2, 10, 19.3 }, color = { 200, 50, 40 }, material = "Metal" },
 	car = { model = nil, size = { 6, 4, 12 }, color = { 70, 90, 120 }, material = "Metal" },
 }
 
@@ -68,7 +68,7 @@ WorldLife.Forest = {
 			min = 90,
 			peak = 280,
 			max = 640,
-			models = { "Tree_Spruce_A", "Tree_Spruce_B", "Tree_Spruce_C", "Tree_Spruce_D", "Tree_Spruce_E" },
+			models = { "Tree_Spruce_A", "Tree_Spruce_B", "Tree_Spruce_C" },
 			height = { 24, 38 },
 			crown = { 30, 70, 48 },
 			trunk = { 74, 52, 34 },
