@@ -64,8 +64,8 @@ return function(env)
 	RT.step(3)
 	local s = hooks.session(T.p1)
 	local d = s and s.data
-	check("Migration v11 -> v12 : pièces, série, éclosions, pets et œufs conservés ; champs du lot 15 assainis (npc neuf, grâce bornée, semaine bornée, plumes bornées, sac filtré)" .. errs(),
-		d ~= nil and d.ver == 14 and d.coins >= 7777 and d.streak == 12 and d.hatched == 40 and d.slots[1].k == "p" and d.slots[3].k == "e" and d.plumes == 7
+	check("Migration v11 -> v12 : pièces, série, éclosions, pets et œufs conservés ; champs du lot 15 assainis (npc neuf, grâce bornée, semaine bornée, plumes d'événement bornées, plumes du calendrier converties en pièces, sac filtré)" .. errs(),
+		d ~= nil and d.ver == 14 and d.coins >= 7777 and d.streak == 12 and d.hatched == 40 and d.slots[1].k == "p" and d.slots[3].k == "e" and d.plumes == nil and d.lcv == 1 -- retours 6 : 7 plumes du calendrier converties (700 pièces)
 		and type(d.npc) == "table" and d.npc.off == false and d.npc.trades == 0 and d.grace.used <= 1 and d.grace.weeks == 0 and d.grace.week == 0
 		and type(d.weekly.prog) == "table" and d.weekly.prog[1] <= cfg.QUESTS.weekly.themes[1].goal and d.event.p <= cfg.PLUMES.balanceCap and d.event.k == ""
 		and #d.eggBag == 2 and d.eggBag[1] == 3 and d.eggBag[2] == 4 and d.xp2Until == 0 and d.seasonXp == 0 and type(d.season) == "table" and #RT.errors == 0)

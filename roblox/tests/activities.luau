@@ -160,8 +160,8 @@ return function(env)
 	T.rf = R.bossReward(D, 400, 40, false, 100)
 	T.rs = R.bossReward(D, 40, 4, true, 100)
 	T.rx = R.bossReward(D, 4000, 400, true, 100)
-	check("Récompense (revenu 100/s) : part pleine + victoire = (0,5 + 1,5) min = 12 000 (100/s) + 1 parchemin ; moitié = 7 500 ; échec = 6 000 sans parchemin ; < 5 coups = rien ; plafonnée",
-		T.rw.coins == 12000 and T.rw.scrolls == 1 and T.rh.coins == 7500 and T.rf.coins == 6000 and T.rf.scrolls == 0 and T.rs.eligible == false and T.rs.coins == 0 and T.rx.coins == 12000)
+	check("Récompense (revenu 100/s) : part pleine + victoire = (0,5 + 1,5) min = 12 000 (100/s) + XP ×2 (10 min) ; moitié = 7 500 ; échec = 6 000 sans XP ×2 ; < 5 coups = rien ; plafonnée",
+		T.rw.coins == 12000 and T.rw.xp2 == D.BOSS.xp2 and T.rw.scrolls == nil and T.rh.coins == 7500 and T.rf.coins == 6000 and T.rf.xp2 == 0 and T.rs.eligible == false and T.rs.coins == 0 and T.rx.coins == 12000)
 	T.sh, T.tot = R.shares({ [1] = { dmg = 30 }, [2] = { dmg = 10 }, [3] = { dmg = 60 } })
 	check("Parts : somme = 1, proportionnelles aux dégâts", math.abs(T.sh[1] + T.sh[2] + T.sh[3] - 1) < 1e-9 and math.abs(T.sh[3] - 0.6) < 1e-9 and T.tot == 100)
 
@@ -515,7 +515,7 @@ return function(env)
 	RT.step(2)
 	T.b = Act.state
 	T.c1 = s1.data.coins
-	T.sc1 = s1.data.scrolls or 0
+	T.sc1 = (type(s1.data.boosts) == "table" and s1.data.boosts.xp2) or 0 -- retours 6 : effet « XP ×2 » (fin) au lieu des parchemins
 	T.n0 = #RT.fired + 1
 	T.api = Act.last
 	check("API serveur exposée aux tests (état du boss : contributions par joueur)", T.api and T.api.state.boss and T.api.state.boss.contrib[23002] and T.api.state.boss.contrib[23002].dmg == 70)
@@ -529,8 +529,8 @@ return function(env)
 	RT.step(0.2)
 	T.msg = notified(T.p1, "Gardien vaincu", T.n0)
 	T.gain = s1.data.coins - T.c1
-	check("Boss vaincu par les coups validés : A récompensé une fois (pièces notifiées EXACTES + 1 parchemin), 1/4 aujourd'hui" .. errs(),
-		T.msg ~= nil and T.gain > 0 and T.msg:find(AR.fmtInt(math.floor(T.gain + 0.5)) .. " pièces", 1, true) ~= nil and (s1.data.scrolls or 0) == T.sc1 + 1 and s1.data.act.bo == 1)
+	check("Boss vaincu par les coups validés : A récompensé une fois (pièces notifiées EXACTES + effet XP ×2), 1/4 aujourd'hui" .. errs(),
+		T.msg ~= nil and T.gain > 0 and T.msg:find(AR.fmtInt(math.floor(T.gain + 0.5)) .. " pièces", 1, true) ~= nil and ((s1.data.boosts or {}).xp2 or 0) > T.sc1 and s1.data.scrolls == nil and s1.data.act.bo == 1)
 	T.n0 = #RT.fired + 1
 	hit(T.p1)
 	check("Après la victoire : plus aucun coup accepté (aucune récompense de plus)", s1.data.act.bo == 1)
@@ -558,12 +558,12 @@ return function(env)
 		hit(T.p2)
 	end
 	T.c1, T.c2 = s1.data.coins, s2.data.coins
-	T.sc1 = s1.data.scrolls or 0
+	T.sc1 = (type(s1.data.boosts) == "table" and s1.data.boosts.xp2) or 0 -- retours 6 : effet « XP ×2 » (fin) au lieu des parchemins
 	T.n0 = #RT.fired + 1
 	RT.now = T.w.endsAt + 2 - 1700000000
 	RT.step(1.2)
-	check("Fin du temps sans victoire : A (6 coups) reçoit la récompense réduite, sans parchemin ; B (3 coups < 5) rien",
-		s1.data.coins > T.c1 and (s1.data.scrolls or 0) == T.sc1 and s1.data.act.bo == 2 and s2.data.coins == T.c2 and notified(T.p2, "au moins 5 coups", T.n0) ~= nil)
+	check("Fin du temps sans victoire : A (6 coups) reçoit la récompense réduite, sans effet XP ×2 ; B (3 coups < 5) rien",
+		s1.data.coins > T.c1 and ((s1.data.boosts or {}).xp2 or 0) == T.sc1 and s1.data.act.bo == 2 and s2.data.coins == T.c2 and notified(T.p2, "au moins 5 coups", T.n0) ~= nil)
 
 	-- Couveuse
 	T.idx = s1.plot and s1.plot.index
@@ -649,7 +649,7 @@ return function(env)
 		end
 		RT.now = T.inc.ends + 1 - 1700000000
 		place(T.p1, T.ix + 2, T.iz)
-		T.sc1 = s1.data.scrolls or 0
+		T.sc1 = (type(s1.data.boosts) == "table" and s1.data.boosts.xp2) or 0 -- retours 6 : effet « XP ×2 » (fin) au lieu des parchemins
 		trigger(T.myInc, T.p1)
 		T.back = nil
 		for i = 1, cfg.SLOTS_MAX do
@@ -661,8 +661,8 @@ return function(env)
 				T.hatchedOne = true
 			end
 		end
-		check("Récupérer : l'œuf revient prêt à éclore (ou a déjà éclos), récompense fixe (1 parchemin), couveuse vide" .. errs(),
-			s1.data.act.inc == nil and (s1.data.scrolls or 0) == T.sc1 + 1 and (T.back ~= nil or T.hatchedOne == true))
+		check("Récupérer : l'œuf revient prêt à éclore (ou a déjà éclos), récompense fixe (effet XP ×2 prolongé), couveuse vide" .. errs(),
+			s1.data.act.inc == nil and ((s1.data.boosts or {}).xp2 or 0) > T.sc1 and s1.data.scrolls == nil and (T.back ~= nil or T.hatchedOne == true))
 		T.incBase = T.myInc and T.myInc.Parent
 		T.incSub = T.incBase and T.incBase:FindFirstChild("ActLabel") and T.incBase:FindFirstChild("ActLabel"):FindFirstChild("Sub")
 		check("Couveuse vidée : IncState = empty, IncTier, IncEnds et IncDur retirés, ligne d'état « Vide : mets un œuf » écrite tout de suite, invite « Mettre un œuf », lampe éteinte",

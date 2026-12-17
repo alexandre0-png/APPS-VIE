@@ -27,6 +27,7 @@ local Defense = require(game:GetService("ReplicatedStorage"):WaitForChild("Share
 local HatchFloor = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HatchFloor")) -- éclosion 3D : plancher d'animation (champ hf)
 local ZoneIntro = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ZoneIntro")) -- mission vol/gardiens : identifiants des cinématiques de zone (d.cine)
 local TradeMod = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Trade")) -- lot 21 : compteurs des échanges entre joueurs (champ trade)
+local LegacyCurrency = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("LegacyCurrency")) -- retours 6 : conversion des monnaies retirées
 local Act = { R = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ActivitiesRules")), D = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ActivitiesData")), DailyDex = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("DailyDex")) } -- lot 23 : activités (champ act : compteurs du jour, œuf de la couveuse)
 -- Avertissement court « [Module] message » sans spam (Shared/LogLine, fenêtre partagée par tout le serveur) ; non bloquant (FindFirstChild) ;
 -- repli : warn brut au même format si le module est introuvable (tests hors Roblox).
@@ -73,6 +74,9 @@ local SAVE_RETRIES = 3
 --   cal (voir Calendar.sanitize : start, cycle, days, grace, catch, qc, dayD, dayN), calStreak (série), calLast (dernier jour UTC réclamé), scrolls (parchemins), plumes,
 --   fightTokens (jetons de combat), cosm { id = true } (cosmétiques), titles.cal10 / cal25 / cal30. Un profil v11 sans ces champs reçoit les valeurs neuves ; un profil
 --   plus ancien passe par la chaîne de migrations puis reçoit les mêmes valeurs neuves.
+-- RETOURS 6 (2026-12-17) : scrolls, plumes et fightTokens RETIRÉS (aucun usage). SANS changement de version : LegacyCurrency.migrate convertit les soldes lus
+--   en pièces (taux fixe Config.DEAD_CURRENCY.migrate : 100 / 100 / 200 pièces par unité), pose lcv (version de la conversion) et lcN (pièces à annoncer).
+--   Un serveur plus ancien relit un profil converti sans ces champs (soldes 0) : aucun double crédit possible.
 -- v12 (LOT 15) : + npc (rencontres PNJ : compteurs du jour, nextAt absolu, réglage off, champion de la semaine, refus), grace (série de 7 jours : grâce de la
 --   semaine, semaines complètes, sauvetage payant), weekly (quêtes de la semaine + quête bonus du jour), event (plumes d'événement et plafonds du jour),
 --   eggBag (sac d'œufs : 10 raretés au plus), xp2Until (effet XP x2), seasonXp (XP de saison, lot 16). Migration v11 -> v12 : aucun champ existant n'est touché (les nouveaux reçoivent leurs valeurs neuves par
@@ -235,9 +239,8 @@ function Data.default()
 		cal = Calendar.newState(Config), -- lot 9b : calendrier de 30 jours (voir Calendar.lua)
 		calStreak = 0, -- lot 9b : série de jours consécutifs réclamés (cycle en cours)
 		calLast = 0, -- lot 9b : dernier jour UTC où une récompense du calendrier a été réclamée
-		scrolls = 0, -- lot 9b : parchemins
-		plumes = 0, -- lot 9b : plumes (monnaie du calendrier, distinctes des plumes de l'énigme)
-		fightTokens = 0, -- lot 9b : jetons de combat
+		lcv = Config.DEAD_CURRENCY.ver, -- retours 6 : version de la conversion des monnaies retirées (parchemins, plumes du calendrier, jetons de combat) ; profil neuf = rien à convertir
+		lcN = 0, -- retours 6 : pièces de la conversion pas encore annoncées au joueur (Main les annonce puis remet 0)
 		cosm = {}, -- lot 9b : cosmétiques obtenus { id = true }
 		npc = Npc.newState(), -- lot 15 : rencontres de PNJ (Npc.sanitize)
 		grace = Rewards.sanitizeGrace(nil), -- lot 15 : série de 7 jours (grâce, semaines complètes, sauvetage) ; distinct de cal.grace
@@ -534,9 +537,12 @@ local function merge(saved)
 	d.cal = Calendar.sanitize(Config, saved.cal)
 	d.calStreak = Calendar.int(saved.calStreak, 0, Config.CALENDAR.days, 0)
 	d.calLast = Calendar.int(saved.calLast, 0, 1e6, 0)
-	d.scrolls = Calendar.int(saved.scrolls, 0, Config.CALENDAR.caps.scrolls, 0)
-	d.plumes = Calendar.int(saved.plumes, 0, Config.CALENDAR.caps.plumes, 0)
-	d.fightTokens = Calendar.int(saved.fightTokens, 0, Config.CALENDAR.caps.tokens, 0)
+	-- retours 6 : parchemins, plumes du calendrier et jetons de combat retirés (aucun usage) ; soldes sauvegardés convertis en pièces au taux fixe
+	-- Config.DEAD_CURRENCY.migrate (LegacyCurrency.migrate, SANS changement de version : champs facultatifs, idempotent car les soldes ne sont plus réécrits).
+	-- Profil d'une version plus récente (lecture seule) : aucune conversion (elle ne serait pas sauvegardée).
+	if not newer then
+		LegacyCurrency.migrate(Config, saved, d)
+	end
 	-- lot 15 : champs assainis par les modules purs (absents, corrompus ou d'une autre forme = valeurs neuves ; relire un profil migré ne change rien)
 	d.npc = Npc.sanitize(saved.npc)
 	d.grace = Rewards.sanitizeGrace(saved.grace)

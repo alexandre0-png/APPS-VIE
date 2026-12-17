@@ -3631,7 +3631,7 @@ function actions.rebirth(s)
 	-- Correctif : remise à zéro par LISTE BLANCHE (le profil n'est plus reconstruit). Repartent de zéro : pièces, améliorations, emplacements de la base (pets
 	-- et œufs posés ; l'œuf de départ gratuit revient), suiveurs, gains hors ligne non récupérés, horodatage des revenus. TOUT le reste survit : achats uniques
 	-- (once, starter), passe de combat (season), calendrier et séries (cal, calStreak, calLast, grace, streak), quêtes (jour, semaine, bonus), plumes d'événement,
-	-- sac d'œufs et coffre de débordement, PNJ, réglages, combat / ligues / duels (battle), jetons, parchemins, plumes, titres, cosmétiques, pose, boosts
+	-- sac d'œufs et coffre de débordement, PNJ, réglages, combat / ligues / duels (battle), jetons du Corbeau, titres, cosmétiques, pose, boosts
 	-- payés ou gagnés, XP de dresseur, tickets d'arène, temps de jeu (protection débutant), reçus, succès, index, journal de vol, Corbeau.
 	-- Lot 17 : onb (onboarding), showcase (vitrine : bonus daté et recharge d'une semaine) et evo (compteur d'évolutions par espèce) ne sont PAS dans la liste :
 	-- ils survivent. Les formes 2 (slot.f) partent avec les pets posés (slots), comme l'XP des pets.
@@ -3838,7 +3838,6 @@ do
 		Calendar.normalize(Config, d.cal, today())
 		local ok, why = eligible(s)
 		local v = Calendar.view(Config, d.cal, today(), ok, why)
-		v.scrolls, v.plumes, v.ftokens = d.scrolls, d.plumes, d.fightTokens
 		v.cosm, v.titles = d.cosm, { cal10 = d.titles.cal10 == true, cal25 = d.titles.cal25 == true, cal30 = d.titles.cal30 == true }
 		v.playLeft = math.max(0, math.ceil(CAL.minPlayMinutes - d.played / 60))
 		v.last = d.calLast
@@ -3878,18 +3877,6 @@ do
 				giveEgg(s, plan.egg, og)
 			end
 			bits[#bits + 1] = "🥚 Œuf " .. Config.TIERS[plan.egg].name .. ((where and where[1] == "bag") and " (rangé dans ton sac d'œufs)" or (where and "" or " (base et sac pleins : converti en pièces)"))
-		end
-		if plan.scrolls > 0 then
-			d.scrolls = math.min(CAL.caps.scrolls, d.scrolls + plan.scrolls)
-			bits[#bits + 1] = "📜 +" .. plan.scrolls
-		end
-		if plan.plumes > 0 then
-			d.plumes = math.min(CAL.caps.plumes, d.plumes + plan.plumes)
-			bits[#bits + 1] = "🪶 +" .. plan.plumes
-		end
-		if plan.tokens > 0 then
-			d.fightTokens = math.min(CAL.caps.tokens, d.fightTokens + plan.tokens)
-			bits[#bits + 1] = "⚔️ +" .. plan.tokens
 		end
 		if plan.cosm and CAL.cosmetics[plan.cosm] then
 			d.cosm[plan.cosm] = true
@@ -6495,12 +6482,6 @@ do
 					end
 				end
 				bits[#bits + 1] = "🥚 " .. (g.n or 1) .. " x Œuf " .. (type(g.label) == "string" and g.label or Config.TIERS[g.tier].name)
-			elseif g.kind == "token" and type(g.n) == "number" then
-				d.fightTokens = math.min(Config.CALENDAR.caps.tokens, d.fightTokens + g.n)
-				bits[#bits + 1] = "⚔️ " .. g.n .. " jeton(s) de combat"
-			elseif g.kind == "scroll" and type(g.n) == "number" then
-				d.scrolls = math.min(Config.CALENDAR.caps.scrolls, d.scrolls + g.n)
-				bits[#bits + 1] = "📜 " .. g.n .. " parchemin(s)"
 			elseif (g.kind == "cosmetic" or g.kind == "aura") and type(g.id) == "string" then
 				d.cosm[g.id] = true
 				bits[#bits + 1] = "🎀 " .. tostring(g.label or g.id)
@@ -7430,6 +7411,10 @@ local function onJoin(player)
 		d.pb = {}
 		refreshAllPads(s)
 		notify(player, "🥚 " .. n .. " œuf(s) en attente d'une ancienne offre ont été rangés dans ta base ou ton sac d'œufs.", "claim")
+	end
+	if (tonumber(d.lcN) or 0) > 0 then -- retours 6 : pièces déjà créditées au chargement (Data.merge -> LegacyCurrency.migrate), annoncées une fois
+		notify(player, require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LegacyCurrency")).notice(d.lcN, Config.fmt), "claim")
+		d.lcN = 0
 	end
 	s.welcome = "wait"
 	task.delay(5, function() -- lot 12 B : reconnexion avec un tirage de cartes en attente : mêmes cartes, temps restant (échu : première carte d'office)

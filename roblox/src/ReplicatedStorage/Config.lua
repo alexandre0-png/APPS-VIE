@@ -3087,11 +3087,12 @@ end
 --   Jour de grâce : 1 jour manqué pardonné (gratuit) toutes les `graceEvery` jours (gagné dès le jour 1, puis aux jours 8, 15, 22, 29). Rattrapage : jour de grâce,
 --   `catchupQuests` missions réclamées (compteur cal.qc), ou 1 jeton payant (CalendarCatchup, 29 R$). Éligibilité : compte Roblox de `minAccountAgeDays` jour(s) et
 --   `minPlayMinutes` min de jeu cumulées (le cycle démarre alors). Récompense d'une carte : c = minutes de revenu en pièces (au moins coinFloor), egg = rareté de l'œuf
---   (placé dans la base : réclamation refusée si elle est pleine), scrolls (parchemins), plumes, tokens (jetons de combat), cosm (cosmétique), title (titre), draw = tirage J30.
+--   (placé dans la base : réclamation refusée si elle est pleine), cosm (cosmétique), title (titre), draw = tirage J30.
+--   Retours 6 (2026-12-17, décision du propriétaire) : parchemins, plumes du calendrier et jetons de combat n'avaient AUCUN usage (aucune dépense côté serveur) ;
+--   retirés. Chaque unité est remplacée par Config.DEAD_CURRENCY.calMinPerUnit minutes de revenu ajoutées à `c` (ex. jour 5 : 2 parchemins + 1 plume -> 15 min).
 Config.CALENDAR = {
 	days = 30, dayCap = 2, monthCap = 30, graceEvery = 7, minAccountAgeDays = 1, minPlayMinutes = 10, catchupQuests = 3, catchupMax = 5, coinFloor = 500,
 	legendaryDay = 3, milestones = { 3, 7, 10, 14, 17, 20, 25, 28, 30 },
-	caps = { scrolls = 9999, plumes = 9999, tokens = 99 },
 	-- Tirage du jour 30 (affiché sur la carte, vérifié sur 1 000 000 tirages à +-0,3 point) : œuf de rareté fixe. Demande utilisateur : 40 % Mythique, 45 % Ultra Rare,
 	-- 15 % Secret. Repli : une rareté sans espèce publiée (Secret avant le lot 11) donne un œuf `drawFallback` (Ultra Rare), jamais un œuf vide ; la carte affiche alors
 	-- les probabilités réelles (40 % Mythique / 60 % Ultra Rare).
@@ -3100,12 +3101,30 @@ Config.CALENDAR = {
 	cosmetics = { ribbon = { name = "Ruban doré", emoji = "🎀" }, cape = { name = "Cape du Couvoir", emoji = "🧣" }, aura = { name = "Aura de braise", emoji = "🔥" }, crown = { name = "Couronne de plumes", emoji = "👑" } },
 	titles = { cal10 = { name = "📅 Habitué du Couvoir", desc = "Jour 10 du calendrier" }, cal25 = { name = "📅 Fidèle du Couvoir", desc = "Jour 25 du calendrier" }, cal30 = { name = "📅 Maître du Calendrier", desc = "Les 30 jours du calendrier" } },
 	rewards = {
-		{ egg = 1, scrolls = 1 }, { c = 8, tokens = 1 }, { egg = 5, plumes = 1 }, { c = 10, scrolls = 1 }, { scrolls = 2, plumes = 1 }, { c = 12, tokens = 1 }, { egg = 3, cosm = "ribbon" },
-		{ c = 12 }, { scrolls = 2, tokens = 1 }, { c = 25, plumes = 2, title = "cal10" }, { c = 15 }, { scrolls = 2 }, { tokens = 2, c = 15 }, { egg = 4, cosm = "cape" },
-		{ c = 20, plumes = 1 }, { scrolls = 3 }, { egg = 4, tokens = 2, plumes = 2 }, { c = 25 }, { scrolls = 3, tokens = 1 }, { egg = 6, cosm = "aura" },
-		{ c = 30 }, { plumes = 2, scrolls = 2 }, { c = 35, tokens = 2 }, { scrolls = 3 }, { egg = 5, title = "cal25", plumes = 3 }, { c = 40 }, { tokens = 3, scrolls = 3 },
-		{ cosm = "crown", plumes = 3, c = 60 }, { c = 60, scrolls = 4 }, { draw = true, title = "cal30", c = 120, plumes = 5 },
+		{ egg = 1, c = 5 }, { c = 13 }, { egg = 5, c = 5 }, { c = 15 }, { c = 15 }, { c = 17 }, { egg = 3, cosm = "ribbon" },
+		{ c = 12 }, { c = 15 }, { c = 35, title = "cal10" }, { c = 15 }, { c = 10 }, { c = 25 }, { egg = 4, cosm = "cape" },
+		{ c = 25 }, { c = 15 }, { egg = 4, c = 20 }, { c = 25 }, { c = 20 }, { egg = 6, cosm = "aura" },
+		{ c = 30 }, { c = 20 }, { c = 45 }, { c = 15 }, { egg = 5, title = "cal25", c = 15 }, { c = 40 }, { c = 30 },
+		{ cosm = "crown", c = 75 }, { c = 80 }, { draw = true, title = "cal30", c = 145 },
 	},
+}
+
+-- MONNAIES RETIRÉES (retours 6, 2026-12-17, décision du propriétaire « prends les décisions et finis ») : parchemins (scrolls), plumes du calendrier (plumes)
+-- et jetons de combat (fightTokens) s'accumulaient dans le sac du calendrier sans AUCUN puits de dépense (vérifié : aucune soustraction côté serveur).
+-- Ne concerne PAS les plumes dorées de l'énigme (objets du monde), les plumes d'événement (event.p, échangées contre l'Œuf Exclusif) ni les jetons du
+-- Corbeau (tokens.remoteSteal) : ces monnaies ont un usage et restent.
+--   calMinPerUnit    : minutes de revenu ajoutées à `c` dans Config.CALENDAR.rewards par unité retirée (plancher du calendrier : coinFloor).
+--   seasonMinPerUnit : minutes de revenu par unité retirée dans les paliers de la passe de combat (SeasonData : plancher COIN_PACK_MIN, comme les autres pièces).
+--   Boss vaincu et couveuse : le « parchemin d'XP » devient l'effet « XP ×2 » qui existe déjà (BattleRewards, data.boosts.xp2 ; durées ActivitiesData
+--     BOSS.xp2 / INCUBATOR.xp2) : aucune pièce de plus, le budget de 22 min de revenu par jour des activités (tests/activities.luau) reste inchangé.
+--   migrate : TAUX FIXE de conversion des soldes déjà sauvegardés (pièces par unité), appliqué UNE fois au chargement par LegacyCurrency.migrate
+--     (marqueur de version du profil : `lcv`). caps = bornes de lecture des anciens soldes (anciens plafonds du calendrier, valeurs corrompues bornées).
+Config.DEAD_CURRENCY = {
+	ver = 1,
+	calMinPerUnit = 5,
+	seasonMinPerUnit = 10,
+	migrate = { scrolls = 100, plumes = 100, fightTokens = 200 },
+	caps = { scrolls = 9999, plumes = 9999, fightTokens = 99 },
 }
 
 -- LOT 10 : compteur « 1 sur N » (module Odds). REF = poids de référence par rareté (en %), alignés sur la table STANDARD (Config.ODDS.STANDARD) pour

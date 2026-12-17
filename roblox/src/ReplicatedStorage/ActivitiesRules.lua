@@ -256,7 +256,7 @@ function R.canDig(D, a, dist)
 	return true, nil
 end
 
--- Texte exact d'une récompense ({ coins, scrolls, egg }) ; tierName(t) donne le nom d'une rareté.
+-- Texte exact d'une récompense ({ coins, xp2 (secondes d'effet « XP ×2 »), egg }) ; tierName(t) donne le nom d'une rareté.
 function R.rewardText(r, tierName)
 	if type(r) ~= "table" then
 		return ""
@@ -268,8 +268,8 @@ function R.rewardText(r, tierName)
 	if isnum(r.egg) then
 		bits[#bits + 1] = "1 œuf " .. tostring(tierName and tierName(r.egg) or r.egg) .. " garanti"
 	end
-	if isnum(r.scrolls) and r.scrolls > 0 then
-		bits[#bits + 1] = r.scrolls .. " parchemin" .. (r.scrolls > 1 and "s" or "") .. " d'XP"
+	if isnum(r.xp2) and r.xp2 > 0 then
+		bits[#bits + 1] = "XP ×2 pendant " .. math.floor(r.xp2 / 60 + 0.5) .. " min"
 	end
 	return table.concat(bits, " + ")
 end
@@ -313,18 +313,18 @@ function R.canHit(D, boss, dist, clock, last, flags)
 	return true, nil
 end
 
--- Récompense de fin de boss pour un joueur : { coins, scrolls, eligible, factor }. dmg = dégâts totaux du joueur sur CE boss, hits = coups acceptés.
+-- Récompense de fin de boss pour un joueur : { coins, xp2, eligible, factor }. dmg = dégâts totaux du joueur sur CE boss, hits = coups acceptés.
 -- Proportionnelle et FIXE : factor = min(1, dmg / hpPerPlayer) ; pièces = revenu x 60 x (baseMin + propMin x factor), x failMul si non vaincu.
 function R.bossReward(D, dmg, hits, defeated, inc)
 	local B = D.BOSS
 	local h = int(hits, 0, 1e6, 0)
 	if h < B.minHits then
-		return { coins = 0, scrolls = 0, eligible = false, factor = 0 }
+		return { coins = 0, xp2 = 0, eligible = false, factor = 0 }
 	end
 	local factor = math.max(0, math.min(1, (isnum(dmg) and dmg or 0) / B.hpPerPlayer))
 	local income = isnum(inc) and math.max(0, inc) or 0
 	local mins = (B.baseMin + B.propMin * factor) * (defeated and 1 or B.failMul)
-	return { coins = math.floor(income * 60 * mins), scrolls = defeated and B.scrolls or 0, eligible = true, factor = factor }
+	return { coins = math.floor(income * 60 * mins), xp2 = defeated and B.xp2 or 0, eligible = true, factor = factor }
 end
 
 -- Part de chaque contributeur (somme = 1 quand total > 0) : { [userId] = part }.

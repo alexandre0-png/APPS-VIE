@@ -1,3 +1,10 @@
+## 0quinvicies. Monnaies sans usage retirées : parchemins, plumes du calendrier, jetons de combat (2026-12-17) : rien n'a été vu dans Studio
+Ta question « plumes du calendrier » est tranchée : retirées (avec les parchemins et les jetons de combat, eux aussi sans usage), leur valeur est versée en pièces. Studio > Test (1 joueur).
+- [ ] **Ancien profil** : avec un compte qui avait des parchemins / plumes / jetons dans le sac du calendrier, entre en jeu : une notification « … convertis en N pièces » s'affiche UNE fois (100 pièces par parchemin ou plume, 200 par jeton) ; reconnecte-toi : plus d'annonce, pièces non recréditées.
+- [ ] **Calendrier** (Bonus > Calendrier) : plus de sac à 3 pastilles sous le calendrier ; les cartes n'affichent plus parchemin / plume / jeton (pièces à la place) ; réclame un jour : la notification ne parle que de pièces, œuf, cosmétique ou titre.
+- [ ] **Passe de combat** : les paliers qui donnaient jetons ou parchemins affichent maintenant « 🪙 N min de revenus ».
+- [ ] **Activités** : boss vaincu et couveuse annoncent « XP ×2 pendant 10 min / 5 min » ; l'effet XP ×2 apparaît dans tes boosts.
+- [ ] **Toujours là** : plumes dorées de l'énigme, plumes d'événement (Œuf Exclusif, menu Bonus pendant un événement), jetons du Corbeau.
 ## 0quatervicies. Enclos sauvage retiré (2026-12-17) : rien n'a été vu dans Studio
 Studio > Test (1 joueur, profil neuf puis profil existant).
 - [ ] **Plus d'enclos** : au nord de la place, à l'ouest de la grande allée (vers x -30, z -140), plus de clôture, de panneau « Enclos sauvage », de nids ni de sentier ; l'herbe et le décor y sont propres (aucun trou, aucun objet flottant).
@@ -18,7 +25,6 @@ Studio > Test (1 joueur, puis 2 joueurs).
 - [ ] **Taille des pets** : suiveurs et pets posés environ 25 % plus petits qu'avant, rapports entre raretés inchangés ; combat inchangé.
 - [ ] **Nids des domaines** (Gus, Mara, Zed) : chaque œuf repose dans la paille, sans flotter ni s'enfoncer. Œufs de la base : dis-moi précisément lequel est mal posé (emplacement, niveau de maison) si le défaut persiste : le code des pads ne montre pas d'écart.
 - [ ] **Plumes dorées** : après avoir ramassé une plume, plus aucun halo doré à son emplacement. Si « plume d'oreille » désignait autre chose, dis-moi quoi.
-- [ ] **Décider** : les « plumes » du calendrier (sac) n'ont aucun usage : les convertir en plumes d'événement, leur donner un échange, ou les retirer du calendrier ?
 ## 0tervicies. Retours Studio 4, interface : icônes dessinées, améliorations, pets, œufs de boutique (2026-12-17) : rien n'a été vu dans Studio
 Studio > Test (PC 1920x1080, puis émulateur iPhone SE 667x375).
 - [ ] **Plus de cubes de couleur** : ouvre Collection (Œufs, Boosts, Titres, Index, Succès), Missions (Histoire, Énigme, Quotidiennes), Bonus (Bonus, Calendrier, Agenda, Activités), Plus, Corbeau : chaque case d'icône montre un dessin (étoile, cadenas, parchemin, coupe, cible…), jamais un carré uni vide ; aucune icône ne déborde de sa case.
@@ -26,7 +32,7 @@ Studio > Test (PC 1920x1080, puis émulateur iPhone SE 667x375).
 - [ ] **Pets** (Collection > Pets, et bouton étincelle à droite de l'écran) : cartes 2 colonnes, liseré à la couleur de la rareté, patte verte si le pet te suit, « Vendre N » ; tri Revenu / Rareté / Emplacement. Sur téléphone, rien ne déborde et rien ne recouvre la carte d'objectif, les notifications ou le rail. Le bouton à droite montre une étincelle dessinée (plus un carré vert vide) ; sa fenêtre s'ouvre avec le cadre des autres menus.
 - [ ] **Œufs de la boutique** : l'œuf au centre du carrousel ressemble à celui du carrousel du monde (même modèle 3D, sinon le motif dessiné de sa rareté). Dis-moi si le cadrage 3D est trop petit / trop grand ou mal orienté (réglage : caméra de `UiKit.egg`).
 - [ ] **Robux** : chaque carte sans image a une icône propre (œuf coloré pour les œufs garantis) ; prix et achats inchangés (fais un achat test de 1 article dans Studio : l'invite Roblox s'ouvre comme avant).
-- [ ] **Textes** : récupère un jour du calendrier : la notification dit « +2 parchemins · +3 plumes · +1 jetons » (selon le jour) ; le sac du calendrier montre 3 pastilles (parchemin, plume, jeton). Les boutons de coût montrent une petite médaille + le nombre, jamais « ▯ ».
+- [ ] **Textes** : (sac du calendrier retiré le 2026-12-17, voir §0quinvicies) Les boutons de coût montrent une petite médaille + le nombre, jamais « ▯ ».
 - [ ] **Plume d'or** : si le bug de la « plume d'or » concernait le jeu lui-même (ramassage d'une des 4 plumes dorées de l'énigme, compteur k/4 qui ne bouge pas), décris-le : cette passe n'a corrigé que l'affichage.
 ## 0tervicies. Retours Studio 4 : choix du combat, animations, arène, récompenses, IA, éclosion (2026-12-17) : rien n'a été vu dans Studio
 Studio > Test (PC, puis émulateur iPhone SE 667x375).

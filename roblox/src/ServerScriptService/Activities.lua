@@ -118,6 +118,7 @@ function Activities.start(ctx)
 	local Config = ctx.Config
 	local D = ctx.D or require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ActivitiesData"))
 	local R = ctx.R or require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ActivitiesRules"))
+	local BR = ctx.BR or require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("BattleRewards")) -- retours 6 : effet « XP ×2 » (applyBoost)
 	local G = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("MapGeo")).new(Config)
 	local clock = ctx.clock or os.time -- secondes UNIX du serveur (UTC)
 	local sessions = ctx.sessions
@@ -185,8 +186,9 @@ function Activities.start(ctx)
 		if R.isnum(r.coins) and r.coins > 0 then
 			d.coins = d.coins + r.coins
 		end
-		if R.isnum(r.scrolls) and r.scrolls > 0 then
-			d.scrolls = math.min(Config.CALENDAR.caps.scrolls, (d.scrolls or 0) + r.scrolls)
+		if R.isnum(r.xp2) and r.xp2 > 0 then -- retours 6 : effet « XP ×2 » (remplace le parchemin, monnaie sans usage) ; prolonge, plafonné à 30 min
+			d.boosts = type(d.boosts) == "table" and d.boosts or {}
+			BR.applyBoost(d.boosts, "xp2", r.xp2, os.time())
 		end
 		local eggNote = ""
 		if R.isnum(r.egg) then
@@ -650,7 +652,7 @@ function Activities.start(ctx)
 			a.inc = nil -- verrou AVANT la remise en place
 			d.slots[free] = { k = "e", t = e.t, ends = now, shield = now + ctx.shieldTime(s), og = e.og, fx = e.fx, nst = e.nst, rv = e.rv, rvAt = e.rvAt }
 			ctx.refreshPad(s, free)
-			grant(s, { scrolls = D.INCUBATOR.scrolls, icon = D.INCUBATOR.icon }, "🐣 Œuf " .. tierName(e.t) .. " sorti de la couveuse, prêt à éclore")
+			grant(s, { xp2 = D.INCUBATOR.xp2, icon = D.INCUBATOR.icon }, "🐣 Œuf " .. tierName(e.t) .. " sorti de la couveuse, prêt à éclore")
 		else
 			local pick, left = R.incubatePick(d.slots, now, ctx.cap(s))
 			local ok, why = R.canIncubate(D, a, pick, dist)
@@ -716,7 +718,7 @@ function Activities.start(ctx)
 		if plotIndex(s) then
 			ix, iz = incPos(plotIndex(s))
 		end
-		local incS = { day = a.cv, cap = D.INCUBATOR.perDay, x = ix, z = iz, reward = R.rewardText({ scrolls = D.INCUBATOR.scrolls }, tierName), factor = D.INCUBATOR.factor, maxSave = D.INCUBATOR.maxSave }
+		local incS = { day = a.cv, cap = D.INCUBATOR.perDay, x = ix, z = iz, reward = R.rewardText({ xp2 = D.INCUBATOR.xp2 }, tierName), factor = D.INCUBATOR.factor, maxSave = D.INCUBATOR.maxSave }
 		if a.inc then
 			incS.state, incS.t, incS.ends = (now >= a.inc.ends) and "ready" or "busy", a.inc.t, a.inc.ends
 		else

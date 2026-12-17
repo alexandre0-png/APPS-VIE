@@ -11011,13 +11011,13 @@ end)()
 			empty = empty + 1
 		end
 	end
-	check("Calendrier : chaque jour a une récompense ; œuf, pièces, parchemins, plumes, jetons, cosmétique, titre, tirage présents", empty == 0 and kinds.egg and kinds.c and kinds.scrolls and kinds.plumes and kinds.tokens and kinds.cosm and kinds.title and kinds.draw)
+	check("Calendrier : chaque jour a une récompense ; œuf, pièces, cosmétique, titre, tirage présents ; plus aucun parchemin, plume ni jeton (retours 6 : monnaies sans usage)", empty == 0 and kinds.egg and kinds.c and not kinds.scrolls and not kinds.plumes and not kinds.tokens and kinds.cosm and kinds.title and kinds.draw)
 	local msOk = true
 	for _, m in ipairs(C.milestones) do
 		local r = C.rewards[m]
 		msOk = msOk and (r.egg ~= nil or r.cosm ~= nil or r.title ~= nil or r.draw ~= nil)
 	end
-	check("Calendrier : chaque jalon porte un œuf, un cosmétique, un titre ou le tirage ; des récompenses entre les jalons", msOk and C.rewards[4].c ~= nil and C.rewards[5].scrolls ~= nil)
+	check("Calendrier : chaque jalon porte un œuf, un cosmétique, un titre ou le tirage ; des récompenses entre les jalons", msOk and C.rewards[4].c ~= nil and C.rewards[5].c ~= nil)
 	check("Calendrier : LEGENDAIRE au jour 3 (œuf rareté 5), texte « Plus que 2 jours ! » dès le jour 1", C.legendaryDay == 3 and C.rewards[3].egg == 5 and Config.TIERS[5].name == "Légendaire" and Cal.legendaryText(Config, 1, false):find("plus que 2 jours !", 1, true) ~= nil and Cal.legendaryText(Config, 0, false):find("plus que 2 jours !", 1, true) ~= nil)
 	check("Calendrier : compte à rebours J2 / J3 / J4 manqué / obtenu", Cal.legendaryText(Config, 2, false):find("plus que 1 jour !", 1, true) ~= nil and Cal.legendaryText(Config, 3, false):find("aujourd'hui", 1, true) ~= nil and Cal.legendaryText(Config, 4, false):find("manqué", 1, true) ~= nil and Cal.legendaryText(Config, 4, true):find("obtenu", 1, true) ~= nil)
 	-- tirage J30 : 40 / 45 / 15 (Mythique / Ultra Rare / Secret) sur 1 000 000 tirages, à +-0,3 point. Générateur Park-Miller (48271, 2^31 - 1) : l'ancien LCG
@@ -11131,7 +11131,7 @@ end)()
 	check("Simulation 62 jours assidus : 62 réclamations, 3 cycles commencés, jamais plus de 30 par cycle", claims == 62 and sim.cycle == 3)
 	-- plan de récompense
 	local p1, p2, p3 = Cal.plan(Config, 1, 0.5, 100), Cal.plan(Config, 2, 0.5, 0), Cal.plan(Config, 30, 0.1, 1000)
-	check("Plan : pièces = minutes de revenu (plancher " .. C.coinFloor .. "), œuf du jour 1, tirage du jour 30 selon le tirage fourni", p1.coins == 0 and p1.egg == 1 and p1.scrolls == 1 and p2.coins == C.coinFloor and p2.tokens == 1 and p3.egg == 6 and p3.drew and p3.title == "cal30" and Cal.plan(Config, 11, 0.5, 100).coins == 90000 and Cal.plan(Config, 31, 0, 0) == nil and Cal.plan(Config, 11, 0.5, 0 / 0).coins == C.coinFloor)
+	check("Plan : pièces = minutes de revenu (plancher " .. C.coinFloor .. "), œuf du jour 1, tirage du jour 30 selon le tirage fourni", p1.coins == 30000 and p1.egg == 1 and p1.scrolls == nil and p2.coins == C.coinFloor and p2.tokens == nil and p3.egg == 6 and p3.drew and p3.title == "cal30" and Cal.plan(Config, 11, 0.5, 100).coins == 90000 and Cal.plan(Config, 31, 0, 0) == nil and Cal.plan(Config, 11, 0.5, 0 / 0).coins == C.coinFloor)
 end)()
 
 ;(function()
@@ -11212,8 +11212,8 @@ end)()
 		RT.removePlayer(p)
 		RT.step(2)
 		local r = ds.data["P_" .. f[1]] and ds.data["P_" .. f[1]].v
-		local ok = r ~= nil and r.ver == 14 and type(r.cal) == "table" and #r.cal.days == 30 and r.cal.start == utc() and r.calStreak <= 30 and r.calLast == 0 and r.scrolls >= 0 and r.plumes <= 9999 and r.fightTokens == 0 and type(r.cosm) == "table" and r.titles.cal10 == false and r.titles.cal25 == false and r.coins >= (f[3].coins or 0) - 1
-		check("Migration calendrier (" .. f[2] .. ") : champs cal / calStreak / calLast / parchemins / plumes / jetons / cosmétiques / titres créés ou assainis, cycle démarré à l'éligibilité, pièces conservées" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), ok and #RT.errors == 0)
+		local ok = r ~= nil and r.ver == 14 and type(r.cal) == "table" and #r.cal.days == 30 and r.cal.start == utc() and r.calStreak <= 30 and r.calLast == 0 and r.scrolls == nil and r.plumes == nil and r.fightTokens == nil and r.lcv == 1 and r.lcN == 0 and type(r.cosm) == "table" and r.titles.cal10 == false and r.titles.cal25 == false and r.coins >= (f[3].coins or 0) - 1
+		check("Migration calendrier (" .. f[2] .. ") : champs cal / calStreak / calLast / cosmétiques / titres créés ou assainis, parchemins / plumes / jetons retirés (retours 6 : convertis en pièces, annonce faite), cycle démarré à l'éligibilité, pièces conservées" .. (#RT.errors == 0 and "" or " : " .. tostring(RT.errors[1])), ok and #RT.errors == 0)
 	end
 	-- 2. réclamations
 	save(9811, { ver = 11, coins = 5000, played = 700, hatched = 3 })
@@ -11221,6 +11221,7 @@ end)()
 	RT.step(3)
 	local s = hooks.session(p)
 	local d = s.data
+	local calCoins0 = d.coins -- retours 6 : le calendrier ne donne plus que des pièces (et œufs, cosmétiques, titres)
 	local v1 = snap(p)
 	check("Calendrier : cycle démarré à l'éligibilité ; vue envoyée : jour 1 sur 30, « Plus que 2 jours ! » visible dès le jour 1", v1 ~= nil and v1.cal.idx == 1 and v1.cal.states:sub(1, 3) == "tff" and v1.cal.canToday and v1.cal.legendary:find("plus que 2 jours !", 1, true) ~= nil)
 	act(p, "calClaim", { day = 2, how = "today" })
@@ -11229,22 +11230,22 @@ end)()
 	act(p, "calClaim", { day = 2, how = "paid" })
 	act(p, "calClaim", "1")
 	act(p, "calClaim", nil)
-	check("Client menteur : jour futur, texte, énorme, mode « paid » sans jeton, argument invalide : rien n'est donné", d.cal.days == string.rep("0", 30) and d.scrolls == 0 and d.plumes == 0 and d.fightTokens == 0 and #RT.errors == 0)
+	check("Client menteur : jour futur, texte, énorme, mode « paid » sans jeton, argument invalide : rien n'est donné", d.cal.days == string.rep("0", 30) and d.coins < calCoins0 + CC.coinFloor and #RT.errors == 0)
 	act(p, "calClaim", { day = 1, how = "today" })
 	act(p, "calClaim", { day = 1, how = "today" })
-	check("Jour 1 : réclamé UNE fois (1 parchemin ; l'œuf Commun placé n'est pas compté : l'œuf de départ éclôt pendant le test), 2e demande refusée, série 1, calLast = aujourd'hui, profil sauvegardé avant l'octroi", d.cal.days:sub(1, 1) == "1" and d.scrolls == 1 and d.calStreak == 1 and d.calLast == utc() and ds.data["P_9811"].v.cal.days:sub(1, 1) == "1")
+	check("Jour 1 : réclamé UNE fois (5 min de revenu, au moins le plancher, une seule fois ; l'œuf Commun placé n'est pas compté : l'œuf de départ éclôt pendant le test), 2e demande refusée, série 1, calLast = aujourd'hui, profil sauvegardé avant l'octroi", d.cal.days:sub(1, 1) == "1" and d.coins >= calCoins0 + CC.coinFloor and d.scrolls == nil and d.calStreak == 1 and d.calLast == utc() and ds.data["P_9811"].v.cal.days:sub(1, 1) == "1")
 	-- deux demandes simultanées (même instant) : verrou
 	nextDay(1)
-	local sc = d.scrolls
+	local sc = d.coins
 	RT.fire(RA, "OnServerEvent", p, "calClaim", { day = 2, how = "today" })
 	RT.fire(RA, "OnServerEvent", p, "calClaim", { day = 2, how = "today" })
 	RT.step(2)
-	check("Anti-double réclamation : deux demandes dans le même instant -> une seule récompense (jour 2 : 1 jeton de combat)", d.fightTokens == 1 and d.cal.days:sub(1, 2) == "11")
-	check("Jour 2 : pièces (>= plancher) et jeton de combat", d.coins >= 5000 + CC.coinFloor and sc == d.scrolls)
+	check("Anti-double réclamation : deux demandes dans le même instant -> une seule récompense (jour 2 : 13 min de revenu, plancher " .. CC.coinFloor .. ")", d.coins - sc >= CC.coinFloor and d.cal.dayN == 1 and d.fightTokens == nil and d.cal.days:sub(1, 2) == "11")
+	check("Jour 2 : pièces (>= plancher), plus aucun jeton de combat (retours 6)", d.coins >= 5000 + CC.coinFloor and d.plumes == nil)
 	nextDay(1)
 	local legBefore = eggsOf(d, 5)
 	act(p, "calClaim", { day = 3, how = "today" })
-	check("Jour 3 : ŒUF LÉGENDAIRE placé dans la base, 1 plume, série 3", eggsOf(d, 5) == legBefore + 1 and d.plumes == 1 and d.calStreak == 3 and notified(p, "Légendaire"))
+	check("Jour 3 : ŒUF LÉGENDAIRE placé dans la base, plus de plume (retours 6 : 5 min de revenu), série 3", eggsOf(d, 5) == legBefore + 1 and d.plumes == nil and d.calStreak == 3 and notified(p, "Légendaire"))
 	-- 3. jours manqués : jours 5 et 6 passent (on est au jour 4 non réclamé) -> jour 6
 	nextDay(3)
 	local v6 = snap(p)
@@ -11596,7 +11597,7 @@ end)()
 		opts.hook = opts.hook or loopGuard
 		return newRuntime(opts)
 	end }
-	for _, name in ipairs({ "lot13", "lot13_e2e", "lot14", "lot14_e2e", "evolution", "evolveui", "battlestates", "economie_fin", "retention", "combat_anim", "ia_combat", "retours4" }) do -- ia_combat + retours4 : retours Studio 4 (2026-12-17, run_ia_combat.py / run_retours4.py) ; combat_anim : audit des animations de combat (2026-12-16, run_combat_anim.py) ; retention : rétention (2026-12-16, run_retention.py) ; economie_fin : économie et finalité (2026-12-14, run_economie_fin.py) -- lot 14 : classé en direct (Ranked pur + PvpLive avec faux nuage, puis vrai Main) ; idée 2 : évolution des pets (pur + vrai Main)
+	for _, name in ipairs({ "lot13", "lot13_e2e", "lot14", "lot14_e2e", "evolution", "evolveui", "battlestates", "economie_fin", "retention", "combat_anim", "ia_combat", "retours4", "monnaies_mortes" }) do -- monnaies_mortes : retours 6 (2026-12-17, run_monnaies_mortes.py) ; ia_combat + retours4 : retours Studio 4 (2026-12-17, run_ia_combat.py / run_retours4.py) ; combat_anim : audit des animations de combat (2026-12-16, run_combat_anim.py) ; retention : rétention (2026-12-16, run_retention.py) ; economie_fin : économie et finalité (2026-12-14, run_economie_fin.py) -- lot 14 : classé en direct (Ranked pur + PvpLive avec faux nuage, puis vrai Main) ; idée 2 : évolution des pets (pur + vrai Main)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()
