@@ -2049,7 +2049,7 @@ k(
 -- Récompense de rang de la semaine écoulée (carte « Votre rang de la semaine dernière », Événements) ---
 k(
 	"ui.live.lastweek.label",
-	"Votre rang de la semaine dernière",
+	"Ton rang de la semaine dernière",
 	"Your rank last week",
 	"Tu puesto de la semana pasada",
 	"Dein Rang der letzten Woche",

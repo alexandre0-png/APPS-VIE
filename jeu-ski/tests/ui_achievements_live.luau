@@ -524,7 +524,7 @@ H.test("écrans : noms de joueurs jamais en RichText, aucune récompense calcul�
 	H.ok(string.find(season, 'Net.invoke("SeasonClaimPast", key)', 1, true) ~= nil)
 end)
 
--- Récompense de rang de la semaine écoulée (carte « Votre rang de la semaine dernière ») -------------------------------
+-- Récompense de rang de la semaine écoulée (carte « Ton rang de la semaine dernière ») -------------------------------
 local function lastWeekPayload(over)
 	local lw = {
 		status = "ready",
@@ -648,7 +648,7 @@ end
 H.test("rang : lignes de la carte selon l'état (vide, rangs pas définitifs, illisible, prête avec ou sans objets)", function()
 	local tx = txFor("fr")
 	H.eq(rowIds(LiveModel.rankRows(nil, tx, nil)), "Title,Empty", "état vide : titre et explication, aucun bouton")
-	H.eq(LiveModel.rankRows(nil, tx, nil)[1].text, "Votre rang de la semaine dernière")
+	H.eq(LiveModel.rankRows(nil, tx, nil)[1].text, "Ton rang de la semaine dernière")
 	local function rows(over, msg)
 		return LiveModel.normalize(livePayload({ lastWeek = lastWeekPayload(over) })).lastWeek, msg
 	end
