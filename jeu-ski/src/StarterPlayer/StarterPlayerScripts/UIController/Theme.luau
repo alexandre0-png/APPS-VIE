@@ -5,6 +5,12 @@ local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UI = require(ReplicatedStorage.Config.UI)
 local UIAssets = require(ReplicatedStorage.Config.UIAssets)
+local failed: { [string]: boolean } = {}
+-- Visuels de présentation (rendus Blender : fonds, bannières) : module généré, facultatif (repli si absent).
+local okArt, ArtAssets = pcall(function()
+	return require(ReplicatedStorage.Config.ArtAssets)
+end)
+local artImages: { [string]: string } = if okArt and type(ArtAssets) == "table" and type(ArtAssets.Images) == "table" then ArtAssets.Images else {}
 
 local Theme = {}
 
@@ -66,6 +72,12 @@ end
 -- Icônes en rendu 3D aux couleurs propres : jamais teintées (ImageColor3 reste blanc).
 Theme.untinted = { icon_crown = true, icon_coin = true }
 
+-- Visuel de présentation (rbxassetid://…) ou nil : fonds d'accueil/chargement, bannières d'écrans.
+function Theme.art(name: string): string?
+	local id = artImages[name]
+	return if type(id) == "string" and id ~= "" and not failed[id] then id else nil
+end
+
 -- Couleur du cadre de repli quand l'image d'un élément est indisponible.
 local FALLBACK = {
 	{ "panel_ice", Color3.fromRGB(62, 128, 205) },
@@ -104,7 +116,6 @@ end
 
 ----------------------------------------------------------------------------------------------------
 -- Préchargement non bloquant + repli des images en échec.
-local failed: { [string]: boolean } = {}
 local pending: { [Instance]: () -> () } = setmetatable({}, { __mode = "k" }) :: any
 local preloadStarted = false
 
@@ -112,21 +123,26 @@ function Theme.isFailed(name: string): boolean
 	return failed[Theme.image(name)] == true
 end
 
--- Enregistre un élément image : `fallback` est appelé si son image échoue (maintenant ou après le préchargement).
-function Theme.track(inst: Instance, name: string, fallback: () -> ())
-	if failed[Theme.image(name)] then
+-- Enregistre un élément image par identifiant de contenu : `fallback` est appelé si son image échoue (maintenant ou après le préchargement).
+-- L'entrée est retirée quand l'instance est détruite (pas de fuite lors des reconstructions d'interface).
+function Theme.trackId(inst: Instance, contentId: string, fallback: () -> ())
+	if failed[contentId] then
 		fallback()
 		return
 	end
 	pending[inst] = function()
-		if failed[Theme.image(name)] then
+		if failed[contentId] then
 			fallback()
 		end
 	end
-	-- La fermeture capture `fallback` (donc l'instance) : retirer l'entrée à la destruction évite de retenir les vues reconstruites.
-	inst.Destroying:Connect(function()
+	inst.Destroying:Once(function()
 		pending[inst] = nil
 	end)
+end
+
+-- Même chose par nom d'image du kit.
+function Theme.track(inst: Instance, name: string, fallback: () -> ())
+	Theme.trackId(inst, Theme.image(name), fallback)
 end
 
 -- Lance le préchargement une seule fois, en tâche de fond.
@@ -138,6 +154,9 @@ function Theme.preload()
 	local ids = {}
 	for name in UIAssets.Images do
 		table.insert(ids, Theme.image(name))
+	end
+	for _, id in artImages do
+		table.insert(ids, id)
 	end
 	task.spawn(function()
 		local ok = pcall(function()

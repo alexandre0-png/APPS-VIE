@@ -71,6 +71,7 @@ local Names = {
 	PromptPurchase = "PromptPurchase", -- Event (kind, key) ouvre la fenêtre d'achat Roblox si le produit est en vente
 	SeasonClaim = "SeasonClaim", -- Function (track, tier) récupère une récompense
 	SeasonPreview = "SeasonPreview", -- Function () -> aperçu des deux pistes (avant achat)
+	OutfitsState = "OutfitsState", -- Function () -> { outfits = { ["1".."N"] = { [clé d'emplacement] = itemId } }, slots = N } tenues sauvegardées
 	ProductsState = "ProductsState", -- Function () -> { owned = { [clé de produit] = true } } possession des 5 produits Robux
 	PurchaseHistory = "PurchaseHistory", -- Function () -> historique d'achats Robux
 	-- Glisse (session Glisse, cosmétique : aucune valeur de jeu)
@@ -305,6 +306,7 @@ local Definitions = {
 		},
 	},
 	[Names.SeasonPreview] = { kind = "Function", direction = "c2s", rate = { max = 5, per = 10 }, args = {} },
+	[Names.OutfitsState] = { kind = "Function", direction = "c2s", rate = { max = 6, per = 10 }, args = {} },
 	[Names.ProductsState] = { kind = "Function", direction = "c2s", rate = { max = 6, per = 10 }, args = {} },
 	[Names.PurchaseHistory] = { kind = "Function", direction = "c2s", rate = { max = 3, per = 10 }, args = {} },
 }

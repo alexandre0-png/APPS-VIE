@@ -165,6 +165,7 @@ function PlayScreen.render(container: Instance, ctx, env)
 		joinButtons = {}
 		sending = false
 		local avail = (if container:IsA("GuiObject") and container.AbsoluteSize.X > 0 then container.AbsoluteSize.X else ctx.px(640)) - ctx.px(24)
+		W.banner(ctx, scroll, "home_bg", { height = ctx.px(120), order = -1 })
 		local logo = W.logo(ctx, scroll, { available = avail, maxWidth = ctx.px(420), order = 0 })
 		logo.AnchorPoint = Vector2.new(0.5, 0)
 		logo.Position = UDim2.new(0.5, 0, 0, 0)

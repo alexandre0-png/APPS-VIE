@@ -46,6 +46,7 @@ local ShopScreen = require(script.Screens.ShopScreen)
 local RaceOverlay = require(script.RaceOverlay)
 local DescentModel = require(Shared.UI.DescentModel)
 local RewardModel = require(Shared.UI.RewardModel)
+local StreakModel = require(Shared.UI.StreakModel)
 local RewardFeed = require(script.RewardFeed)
 local SettingsApply = require(script.SettingsApply)
 local SettingsScreen = require(script.Screens.SettingsScreen)
@@ -96,7 +97,7 @@ end
 local function buildCtx()
 	local camera = workspace.CurrentCamera
 	local viewport = if camera then camera.ViewportSize else Vector2.new(UI.Layout.ReferenceSize.x, UI.Layout.ReferenceSize.y)
-	local profile = Layout.profile(UI.Layout, viewport.X, viewport.Y, State.platform)
+	local profile = Layout.profile(UI.Layout, viewport.X, viewport.Y, State.platform, tonumber(State.settings.text_scale))
 	local ctx = {
 		profile = profile,
 		minFont = UI.Layout.MinFont,
@@ -151,6 +152,8 @@ local function measuredSpeed(): number
 	return 0
 end
 
+local rebuild: () -> ()
+local textScaleToken = 0
 local function setSetting(key: string, value: any)
 	local nextValues, accepted = Settings.set(UI.Settings, State.settings, key, value)
 	if accepted == nil or accepted == State.settings[key] then
@@ -161,9 +164,17 @@ local function setSetting(key: string, value: any)
 	State.persistSetting(key, accepted)
 	State.changed:fire("settings", key)
 	settingChanged:fire(key, accepted)
+	if key == "text_scale" then
+		-- Taille du texte : l'interface est reconstruite à la nouvelle échelle (regroupe les changements rapides du curseur).
+		textScaleToken += 1
+		local token = textScaleToken
+		task.delay(0.4, function()
+			if token == textScaleToken and rebuild then
+				rebuild()
+			end
+		end)
+	end
 end
-
-local rebuild: () -> ()
 
 local function resetSettings()
 	for key, spec in UI.Settings.Spec do
@@ -638,6 +649,27 @@ local function bindRemotes()
 					State.setInventory(inventory, equipped)
 				end)
 			end
+		end
+	end)
+	-- Mission terminée en jeu (MissionReady, serveur) : toast discret avec le titre de la mission, jamais bloquant.
+	task.spawn(function()
+		if not Names.MissionReady then
+			return
+		end
+		local ok, remote = pcall(Remotes.get, Names.MissionReady)
+		if ok then
+			local lastId, lastAt = "", -1e9
+			(remote :: RemoteEvent).OnClientEvent:Connect(function(raw: any)
+				local ready = StreakModel.normalizeReady(raw)
+				if not ready or not Locale.Strings[ready.titleKey] then
+					return -- charge illisible ou clé de titre inconnue : rien à afficher
+				end
+				if ready.id == lastId and os.clock() - lastAt < 3 then
+					return
+				end
+				lastId, lastAt = ready.id, os.clock()
+				showToast(text:t("ui.missions.ready.label", State.language, { title = text:t(ready.titleKey, State.language) }))
+			end)
 		end
 	end)
 	task.spawn(function()

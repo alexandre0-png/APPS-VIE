@@ -133,15 +133,6 @@ k(
 	"Riduci movimento camera"
 )
 k("ui.settings.graphics_quality.label", "Qualité graphique", "Graphics quality", "Calidad gráfica", "Grafikqualität", "Qualidade gráfica", "Qualità grafica")
-k(
-	"ui.settings.weather_frost.label",
-	"Givre d'écran en tempête",
-	"Storm frost on screen",
-	"Escarcha de pantalla en tormenta",
-	"Frost am Bildschirmrand im Sturm",
-	"Gelo no ecrã em tempestade",
-	"Brina sullo schermo in tempesta"
-)
 k("ui.settings.quality_low.btn", "Basse", "Low", "Baja", "Niedrig", "Baixa", "Bassa")
 k("ui.settings.quality_medium.btn", "Moyenne", "Medium", "Media", "Mittel", "Média", "Media")
 k("ui.settings.quality_high.btn", "Haute", "High", "Alta", "Hoch", "Alta", "Alta")
@@ -753,12 +744,12 @@ k("ui.race.close.btn", "OK", "OK", "OK", "OK", "OK", "OK")
 -- Bataille, classements ---------------------------------------------------------------------------
 k(
 	"race.error.track_locked",
-	"Cette piste n'est pas encore débloquée.",
-	"This track is not unlocked yet.",
-	"Esta pista aún no está desbloqueada.",
-	"Diese Piste ist noch nicht freigeschaltet.",
-	"Esta pista ainda não está desbloqueada.",
-	"Questa pista non è ancora sbloccata."
+	"Piste verrouillée : niveau ou licence requis.",
+	"Track locked: level or licence required.",
+	"Pista bloqueada: nivel o licencia requeridos.",
+	"Piste gesperrt: Stufe oder Lizenz erforderlich.",
+	"Pista bloqueada: nível ou licença necessários.",
+	"Pista bloccata: livello o licenza richiesti."
 )
 k("ui.battle.mode_ffa.btn", "Chacun pour soi", "Free for all", "Todos contra todos", "Jeder gegen jeden", "Todos contra todos", "Tutti contro tutti")
 k("ui.battle.mode_teams.btn", "Équipes", "Teams", "Equipos", "Teams", "Equipas", "Squadre")
@@ -787,56 +778,6 @@ k("ui.battle.hud.round_start.label", "Manche {n} !", "Round {n}!", "¡Ronda {n}!
 k("ui.battle.hud.go.label", "C'est parti !", "Go!", "¡Ya!", "Los!", "Já!", "Via!")
 k("ui.battle.hud.round_won.label", "Manche remportée", "Round won", "Ronda ganada", "Runde gewonnen", "Ronda ganha", "Round vinto")
 k("ui.battle.hud.round_over.label", "Fin de manche", "Round over", "Fin de ronda", "Rundenende", "Fim de ronda", "Fine round")
-k(
-	"ui.battle.hud.round_wins.label",
-	"Manches {mine} – {other}",
-	"Rounds {mine} – {other}",
-	"Rondas {mine} – {other}",
-	"Runden {mine} – {other}",
-	"Rondas {mine} – {other}",
-	"Round {mine} – {other}"
-)
-k("ui.battle.hud.recovered.label", "Remis sur le terrain", "Back on the field", "De vuelta al campo", "Zurück im Spielfeld", "De volta ao campo", "Di nuovo in campo")
-k("ui.comp.split.label", "Point {n}", "Checkpoint {n}", "Punto {n}", "Kontrollpunkt {n}", "Ponto {n}", "Punto {n}")
-k("ui.comp.gate_missed.label", "Porte manquée +{s} s", "Gate missed +{s} s", "Puerta fallada +{s} s", "Tor verpasst +{s} s", "Portão perdido +{s} s", "Porta mancata +{s} s")
-k("ui.comp.photo.label", "PHOTO-FINISH", "PHOTO FINISH", "FOTO FINAL", "FOTOFINISH", "FOTO-FINISH", "FOTOFINISH")
-k(
-	"ui.comp.finish.label",
-	"Arrivée · {place}ᵉ · {time}",
-	"Finish · #{place} · {time}",
-	"Meta · {place}.º · {time}",
-	"Ziel · Platz {place} · {time}",
-	"Chegada · {place}.º · {time}",
-	"Arrivo · {place}º · {time}"
-)
-k("ui.comp.record_pb.label", "Record personnel !", "Personal best!", "¡Récord personal!", "Persönliche Bestzeit!", "Recorde pessoal!", "Record personale!")
-k("ui.comp.record_prev.label", "Ancien : {t}", "Previous: {t}", "Anterior: {t}", "Vorher: {t}", "Anterior: {t}", "Precedente: {t}")
-k("ui.comp.podium.label", "Podium", "Podium", "Podio", "Podium", "Pódio", "Podio")
-k("ui.comp.fs.round.label", "Manche {n}/{total}", "Round {n}/{total}", "Ronda {n}/{total}", "Runde {n}/{total}", "Ronda {n}/{total}", "Round {n}/{total}")
-k("ui.comp.fs.score.label", "Score", "Score", "Puntos", "Punkte", "Pontos", "Punti")
-k("ui.comp.fs.total.label", "Total", "Total", "Total", "Gesamt", "Total", "Totale")
-k("ui.comp.fs.jury.label", "Note du jury {n}/100", "Judges' score {n}/100", "Nota del jurado {n}/100", "Jurynote {n}/100", "Nota do júri {n}/100", "Voto della giuria {n}/100")
-k("ui.comp.fs.rank.label", "Rang {n}/{total}", "Rank {n}/{total}", "Puesto {n}/{total}", "Platz {n}/{total}", "Posição {n}/{total}", "Posizione {n}/{total}")
-k("ui.comp.fs.record.label", "Nouveau record du parc !", "New park record!", "¡Nuevo récord del parque!", "Neuer Parkrekord!", "Novo recorde do parque!", "Nuovo record del parco!")
-k("ui.comp.fs.tricks.label", "{n} figures", "{n} tricks", "{n} trucos", "{n} Tricks", "{n} manobras", "{n} acrobazie")
-k(
-	"ui.comp.fs.best.label",
-	"Meilleure figure : {spin}° {grab}",
-	"Best trick: {spin}° {grab}",
-	"Mejor truco: {spin}° {grab}",
-	"Bester Trick: {spin}° {grab}",
-	"Melhor manobra: {spin}° {grab}",
-	"Miglior acrobazia: {spin}° {grab}"
-)
-k("ui.comp.fs.difficulty.label", "Difficulté", "Difficulty", "Dificultad", "Schwierigkeit", "Dificuldade", "Difficoltà")
-k("ui.comp.fs.execution.label", "Exécution", "Execution", "Ejecución", "Ausführung", "Execução", "Esecuzione")
-k("ui.comp.fs.amplitude.label", "Amplitude", "Amplitude", "Amplitud", "Amplitude", "Amplitude", "Ampiezza")
-k("ui.comp.fs.chaining.label", "Enchaînement", "Flow", "Encadenado", "Verkettung", "Encadeamento", "Concatenazione")
-k("ui.comp.fs.medal.gold.label", "Or", "Gold", "Oro", "Gold", "Ouro", "Oro")
-k("ui.comp.fs.medal.silver.label", "Argent", "Silver", "Plata", "Silber", "Prata", "Argento")
-k("ui.comp.fs.medal.bronze.label", "Bronze", "Bronze", "Bronce", "Bronze", "Bronze", "Bronzo")
-k("ui.comp.fs.next.label", "Manche suivante dans {s} s", "Next round in {s} s", "Próxima ronda en {s} s", "Nächste Runde in {s} s", "Próxima ronda em {s} s", "Prossimo round tra {s} s")
-k("ui.comp.fs.close.label", "Fermer", "Close", "Cerrar", "Schließen", "Fechar", "Chiudi")
 k("ui.battle.hud.ammo.label", "Boules {n}/{max}", "Snowballs {n}/{max}", "Bolas {n}/{max}", "Schneebälle {n}/{max}", "Bolas {n}/{max}", "Palle {n}/{max}")
 k("ui.battle.hud.score.label", "Score {n}", "Score {n}", "Puntos {n}", "Punkte {n}", "Pontos {n}", "Punti {n}")
 k("ui.battle.hud.protected.label", "Protégé", "Protected", "Protegido", "Geschützt", "Protegido", "Protetto")
@@ -1423,7 +1364,6 @@ k(
 	"Comando: Select para saltar o tutorial",
 	"Controller: Select per saltare il tutorial"
 )
-
 -- Glisse (session Glisse) : HUD de glisse, retour au départ, aide des commandes --------------------------------------
 k("ui.glisse.restart.btn", "Recommencer", "Restart", "Reiniciar", "Neustart", "Recomeçar", "Ricomincia")
 k("ui.glisse.walk.btn", "À pied", "Walk", "A pie", "Zu Fuß", "A pé", "A piedi")
@@ -1577,18 +1517,6 @@ k("ui.glisse.mode_skid.tag", "Dérapage", "Skidding", "Derrape", "Rutschen", "De
 k("ui.glisse.mode_carve.tag", "Carving", "Carving", "Carving", "Carving", "Carving", "Carving")
 k("ui.glisse.mode_plow.tag", "Chasse-neige", "Snowplough", "Cuña", "Pflug", "Limpa-neves", "Spazzaneve")
 
-k("ui.glisse.combo.label", "Combo ×{mult} · {score}", "Combo ×{mult} · {score}", "Combo ×{mult} · {score}", "Kombo ×{mult} · {score}", "Combo ×{mult} · {score}", "Combo ×{mult} · {score}")
-k("ui.glisse.combo_banked.hint", "Combo validé : +{score}", "Combo landed: +{score}", "Combo validado: +{score}", "Kombo gestanden: +{score}", "Combo validado: +{score}", "Combo valida: +{score}")
-k(
-	"ui.glisse.combo_lost.hint",
-	"Chute : combo perdu ({score})",
-	"Wipeout: combo lost ({score})",
-	"Caída: combo perdido ({score})",
-	"Sturz: Kombo verloren ({score})",
-	"Queda: combo perdido ({score})",
-	"Caduta: combo perso ({score})"
-)
-
 -- Récap de descente (DescentResult enrichi) ---
 k("ui.recap.title.title", "Descente terminée", "Run complete", "Descenso terminado", "Abfahrt beendet", "Descida concluída", "Discesa completata")
 k("ui.recap.distance.label", "Distance", "Distance", "Distancia", "Strecke", "Distância", "Distanza")
@@ -1624,6 +1552,87 @@ k("ui.recap.dismiss.hint", "Touche pour fermer", "Tap to close", "Toca para cerr
 -- Boutique : onglet Premium (produits Robux) et aperçu sur le personnage ----------------------------
 k("ui.shop.tab_items.btn", "Objets", "Items", "Objetos", "Objekte", "Itens", "Oggetti")
 k("ui.shop.tab_premium.btn", "Premium", "Premium", "Premium", "Premium", "Premium", "Premium")
+k("ui.shop.tab_outfits.btn", "Tenues", "Outfits", "Conjuntos", "Outfits", "Looks", "Outfit")
+k("ui.shop.tab_history.btn", "Historique", "History", "Historial", "Verlauf", "Histórico", "Storico")
+
+-- Boutique : onglet Tenues (emplacements d'équipement) et Historique (achats Robux, lecture seule) ----------------
+k(
+	"ui.outfits.hint.hint",
+	"Enregistre ton équipement actuel dans un emplacement.",
+	"Save your current gear in a slot.",
+	"Guarda tu equipo actual en un hueco.",
+	"Speichere deine aktuelle Ausrüstung in einem Platz.",
+	"Guarda o teu equipamento atual numa ranhura.",
+	"Salva l'equipaggiamento attuale in uno slot."
+)
+k("ui.outfits.slot.title", "Tenue {n}", "Outfit {n}", "Conjunto {n}", "Outfit {n}", "Look {n}", "Outfit {n}")
+k("ui.outfits.vip.tag", "Bonus VIP", "VIP bonus", "Bonus VIP", "VIP-Bonus", "Bónus VIP", "Bonus VIP")
+k("ui.outfits.empty.label", "Emplacement vide", "Empty slot", "Hueco vacío", "Leerer Platz", "Ranhura vazia", "Slot vuoto")
+k("ui.outfits.items.label", "{n} objets", "{n} items", "{n} objetos", "{n} Objekte", "{n} itens", "{n} oggetti")
+k("ui.outfits.more.tag", "+{n}", "+{n}", "+{n}", "+{n}", "+{n}", "+{n}")
+k("ui.outfits.save.btn", "Enregistrer", "Save", "Guardar", "Speichern", "Guardar", "Salva")
+k("ui.outfits.saving.btn", "Sauvegarde…", "Saving…", "Guardando…", "Speichert…", "A guardar…", "Salvo…")
+k("ui.outfits.apply.btn", "Appliquer", "Apply", "Aplicar", "Anwenden", "Aplicar", "Applica")
+k("ui.outfits.applying.btn", "Application…", "Applying…", "Aplicando…", "Wird angewendet…", "A aplicar…", "Applico…")
+k(
+	"ui.outfits.confirm.label",
+	"Écraser cette tenue ?",
+	"Overwrite this outfit?",
+	"¿Sobrescribir este conjunto?",
+	"Diesen Outfit-Platz überschreiben?",
+	"Substituir este look?",
+	"Sovrascrivere questo outfit?"
+)
+k("ui.outfits.overwrite.btn", "Écraser", "Overwrite", "Sobrescribir", "Überschreiben", "Substituir", "Sovrascrivi")
+k("ui.outfits.saved.body", "Tenue {n} enregistrée.", "Outfit {n} saved.", "Conjunto {n} guardado.", "Outfit {n} gespeichert.", "Look {n} guardado.", "Outfit {n} salvato.")
+k("ui.outfits.applied.body", "Tenue {n} appliquée.", "Outfit {n} applied.", "Conjunto {n} aplicado.", "Outfit {n} angewendet.", "Look {n} aplicado.", "Outfit {n} applicato.")
+k(
+	"ui.outfits.skipped.body",
+	"Objets ignorés : {n} (non possédés ou retirés).",
+	"Skipped items: {n} (not owned or removed).",
+	"Objetos omitidos: {n} (no los tienes o se retiraron).",
+	"Übersprungene Objekte: {n} (nicht im Besitz oder entfernt).",
+	"Itens ignorados: {n} (não os tens ou foram removidos).",
+	"Oggetti ignorati: {n} (non posseduti o rimossi)."
+)
+k(
+	"ui.outfits.error.body",
+	"Impossible de charger tes tenues.",
+	"Could not load your outfits.",
+	"No se pudieron cargar tus conjuntos.",
+	"Deine Outfits konnten nicht geladen werden.",
+	"Não foi possível carregar os teus looks.",
+	"Impossibile caricare i tuoi outfit."
+)
+k(
+	"ui.history.hint.hint",
+	"Tes 50 derniers achats Robux, du plus récent au plus ancien.",
+	"Your last 50 Robux purchases, newest first.",
+	"Tus últimas 50 compras con Robux, de más reciente a más antigua.",
+	"Deine letzten 50 Robux-Käufe, neueste zuerst.",
+	"As tuas últimas 50 compras com Robux, da mais recente.",
+	"I tuoi ultimi 50 acquisti con Robux, dal più recente."
+)
+k("ui.history.price.tag", "R$ {n}", "R$ {n}", "R$ {n}", "R$ {n}", "R$ {n}", "R$ {n}")
+k("ui.history.unknown.label", "Achat Robux", "Robux purchase", "Compra con Robux", "Robux-Kauf", "Compra com Robux", "Acquisto con Robux")
+k(
+	"ui.history.empty.body",
+	"Aucun achat Robux pour le moment.",
+	"No Robux purchases yet.",
+	"Aún no hay compras con Robux.",
+	"Noch keine Robux-Käufe.",
+	"Ainda sem compras com Robux.",
+	"Ancora nessun acquisto con Robux."
+)
+k(
+	"ui.history.error.body",
+	"Impossible de charger ton historique.",
+	"Could not load your history.",
+	"No se pudo cargar tu historial.",
+	"Dein Verlauf konnte nicht geladen werden.",
+	"Não foi possível carregar o teu histórico.",
+	"Impossibile caricare la cronologia."
+)
 k(
 	"ui.products.fair.hint",
 	"Cosmétiques et confort : aucun avantage en course.",
@@ -1691,5 +1700,157 @@ k(
 	"A tua personagem ainda não está pronta. Tenta novamente daqui a pouco.",
 	"Il tuo personaggio non è ancora pronto. Riprova tra un attimo."
 )
+k(
+	"ui.settings.weather_frost.label",
+	"Givre d'écran en tempête",
+	"Storm frost on screen",
+	"Escarcha de pantalla en tormenta",
+	"Frost am Bildschirmrand im Sturm",
+	"Gelo no ecrã em tempestade",
+	"Brina sullo schermo in tempesta"
+)
+k(
+	"ui.battle.hud.round_wins.label",
+	"Manches {mine} – {other}",
+	"Rounds {mine} – {other}",
+	"Rondas {mine} – {other}",
+	"Runden {mine} – {other}",
+	"Rondas {mine} – {other}",
+	"Round {mine} – {other}"
+)
+k("ui.battle.hud.recovered.label", "Remis sur le terrain", "Back on the field", "De vuelta al campo", "Zurück im Spielfeld", "De volta ao campo", "Di nuovo in campo")
+k("ui.comp.split.label", "Point {n}", "Checkpoint {n}", "Punto {n}", "Kontrollpunkt {n}", "Ponto {n}", "Punto {n}")
+k("ui.comp.gate_missed.label", "Porte manquée +{s} s", "Gate missed +{s} s", "Puerta fallada +{s} s", "Tor verpasst +{s} s", "Portão perdido +{s} s", "Porta mancata +{s} s")
+k("ui.comp.photo.label", "PHOTO-FINISH", "PHOTO FINISH", "FOTO FINAL", "FOTOFINISH", "FOTO-FINISH", "FOTOFINISH")
+k(
+	"ui.comp.finish.label",
+	"Arrivée · {place}ᵉ · {time}",
+	"Finish · #{place} · {time}",
+	"Meta · {place}.º · {time}",
+	"Ziel · Platz {place} · {time}",
+	"Chegada · {place}.º · {time}",
+	"Arrivo · {place}º · {time}"
+)
+k("ui.comp.record_pb.label", "Record personnel !", "Personal best!", "¡Récord personal!", "Persönliche Bestzeit!", "Recorde pessoal!", "Record personale!")
+k("ui.comp.record_prev.label", "Ancien : {t}", "Previous: {t}", "Anterior: {t}", "Vorher: {t}", "Anterior: {t}", "Precedente: {t}")
+k("ui.comp.podium.label", "Podium", "Podium", "Podio", "Podium", "Pódio", "Podio")
+k("ui.comp.fs.round.label", "Manche {n}/{total}", "Round {n}/{total}", "Ronda {n}/{total}", "Runde {n}/{total}", "Ronda {n}/{total}", "Round {n}/{total}")
+k("ui.comp.fs.score.label", "Score", "Score", "Puntos", "Punkte", "Pontos", "Punti")
+k("ui.comp.fs.total.label", "Total", "Total", "Total", "Gesamt", "Total", "Totale")
+k("ui.comp.fs.jury.label", "Note du jury {n}/100", "Judges' score {n}/100", "Nota del jurado {n}/100", "Jurynote {n}/100", "Nota do júri {n}/100", "Voto della giuria {n}/100")
+k("ui.comp.fs.rank.label", "Rang {n}/{total}", "Rank {n}/{total}", "Puesto {n}/{total}", "Platz {n}/{total}", "Posição {n}/{total}", "Posizione {n}/{total}")
+k("ui.comp.fs.record.label", "Nouveau record du parc !", "New park record!", "¡Nuevo récord del parque!", "Neuer Parkrekord!", "Novo recorde do parque!", "Nuovo record del parco!")
+k("ui.comp.fs.tricks.label", "{n} figures", "{n} tricks", "{n} trucos", "{n} Tricks", "{n} manobras", "{n} acrobazie")
+k(
+	"ui.comp.fs.best.label",
+	"Meilleure figure : {spin}° {grab}",
+	"Best trick: {spin}° {grab}",
+	"Mejor truco: {spin}° {grab}",
+	"Bester Trick: {spin}° {grab}",
+	"Melhor manobra: {spin}° {grab}",
+	"Miglior acrobazia: {spin}° {grab}"
+)
+k("ui.comp.fs.difficulty.label", "Difficulté", "Difficulty", "Dificultad", "Schwierigkeit", "Dificuldade", "Difficoltà")
+k("ui.comp.fs.execution.label", "Exécution", "Execution", "Ejecución", "Ausführung", "Execução", "Esecuzione")
+k("ui.comp.fs.amplitude.label", "Amplitude", "Amplitude", "Amplitud", "Amplitude", "Amplitude", "Ampiezza")
+k("ui.comp.fs.chaining.label", "Enchaînement", "Flow", "Encadenado", "Verkettung", "Encadeamento", "Concatenazione")
+k("ui.comp.fs.medal.gold.label", "Or", "Gold", "Oro", "Gold", "Ouro", "Oro")
+k("ui.comp.fs.medal.silver.label", "Argent", "Silver", "Plata", "Silber", "Prata", "Argento")
+k("ui.comp.fs.medal.bronze.label", "Bronze", "Bronze", "Bronce", "Bronze", "Bronze", "Bronzo")
+k("ui.comp.fs.next.label", "Manche suivante dans {s} s", "Next round in {s} s", "Próxima ronda en {s} s", "Nächste Runde in {s} s", "Próxima ronda em {s} s", "Prossimo round tra {s} s")
+k("ui.comp.fs.close.label", "Fermer", "Close", "Cerrar", "Schließen", "Fechar", "Chiudi")
+
+k("ui.glisse.combo.label", "Combo ×{mult} · {score}", "Combo ×{mult} · {score}", "Combo ×{mult} · {score}", "Kombo ×{mult} · {score}", "Combo ×{mult} · {score}", "Combo ×{mult} · {score}")
+k("ui.glisse.combo_banked.hint", "Combo validé : +{score}", "Combo landed: +{score}", "Combo validado: +{score}", "Kombo gestanden: +{score}", "Combo validado: +{score}", "Combo valida: +{score}")
+k(
+	"ui.glisse.combo_lost.hint",
+	"Chute : combo perdu ({score})",
+	"Wipeout: combo lost ({score})",
+	"Caída: combo perdido ({score})",
+	"Sturz: Kombo verloren ({score})",
+	"Queda: combo perdido ({score})",
+	"Caduta: combo perso ({score})"
+)
+
+-- Série de connexion, mission terminée, carnet de découvertes (données d'affichage de l'Économie) ----------------
+k("ui.missions.streak.title", "Série de connexion", "Login streak", "Racha de conexión", "Login-Serie", "Série de acessos", "Serie di accessi")
+k("ui.missions.streak_count.label", "Jours de suite : {n}", "Day streak: {n}", "Días seguidos: {n}", "Tage in Folge: {n}", "Dias seguidos: {n}", "Giorni di fila: {n}")
+k("ui.missions.streak_today.label", "Aujourd'hui : +{n} pièces", "Today: +{n} coins", "Hoy: +{n} monedas", "Heute: +{n} Münzen", "Hoje: +{n} moedas", "Oggi: +{n} monete")
+k(
+	"ui.missions.streak_reset.label",
+	"Prochaine récompense dans {time}",
+	"Next reward in {time}",
+	"Próxima recompensa en {time}",
+	"Nächste Belohnung in {time}",
+	"Próxima recompensa em {time}",
+	"Prossimo premio tra {time}"
+)
+k(
+	"ui.missions.streak_claimed.body",
+	"Série récupérée : +{n} pièces !",
+	"Streak reward claimed: +{n} coins!",
+	"Racha reclamada: +{n} monedas.",
+	"Serie abgeholt: +{n} Münzen!",
+	"Série resgatada: +{n} moedas!",
+	"Serie riscossa: +{n} monete!"
+)
+k(
+	"ui.missions.streak_already.body",
+	"Récompense du jour déjà récupérée.",
+	"Today's reward is already claimed.",
+	"La recompensa de hoy ya se reclamó.",
+	"Heutige Belohnung bereits abgeholt.",
+	"A recompensa de hoje já foi resgatada.",
+	"Il premio di oggi è già stato riscosso."
+)
+k(
+	"ui.missions.streak_error.body",
+	"Impossible de charger la série. Réessaie plus tard.",
+	"Could not load the streak. Try again later.",
+	"No se pudo cargar la racha. Inténtalo más tarde.",
+	"Serie konnte nicht geladen werden. Versuche es später erneut.",
+	"Não foi possível carregar a série. Tenta mais tarde.",
+	"Impossibile caricare la serie. Riprova più tardi."
+)
+k(
+	"ui.missions.ready.label",
+	"Mission terminée : {title}",
+	"Mission complete: {title}",
+	"Misión completada: {title}",
+	"Mission geschafft: {title}",
+	"Missão concluída: {title}",
+	"Missione completata: {title}"
+)
+
+k("ui.map.tab_map.btn", "Carte", "Map", "Mapa", "Karte", "Mapa", "Mappa")
+k("ui.map.tab_book.btn", "Carnet", "Journal", "Diario", "Notizbuch", "Diário", "Taccuino")
+k("ui.map.book.title", "Carnet de découvertes", "Discovery journal", "Diario de descubrimientos", "Entdeckungsbuch", "Diário de descobertas", "Taccuino delle scoperte")
+k("ui.map.book_found.label", "Lieu découvert", "Place discovered", "Lugar descubierto", "Ort entdeckt", "Lugar descoberto", "Luogo scoperto")
+k("ui.map.book_unknown.label", "???", "???", "???", "???", "???", "???")
+k(
+	"ui.map.book_empty.body",
+	"Aucune découverte à afficher pour le moment.",
+	"No discoveries to show yet.",
+	"Aún no hay descubrimientos que mostrar.",
+	"Noch keine Entdeckungen vorhanden.",
+	"Ainda não há descobertas para mostrar.",
+	"Ancora nessuna scoperta da mostrare."
+)
+k(
+	"ui.map.book_error.body",
+	"Impossible de charger le carnet. Réessaie plus tard.",
+	"Could not load the journal. Try again later.",
+	"No se pudo cargar el diario. Inténtalo más tarde.",
+	"Notizbuch konnte nicht geladen werden. Versuche es später erneut.",
+	"Não foi possível carregar o diário. Tenta mais tarde.",
+	"Impossibile caricare il taccuino. Riprova più tardi."
+)
+k("ui.map.sector_debutant.label", "Débutants", "Beginners", "Principiantes", "Anfänger", "Principiantes", "Principianti")
+k("ui.map.sector_village.label", "Village", "Village", "Pueblo", "Dorf", "Aldeia", "Villaggio")
+k("ui.map.sector_melezes.label", "Les Mélèzes", "The Larches", "Los Alerces", "Die Lärchen", "Os Lariços", "I Larici")
+k("ui.map.sector_park.label", "Snowpark", "Snowpark", "Snowpark", "Snowpark", "Snowpark", "Snowpark")
+k("ui.map.sector_aiguille.label", "L'Aiguille", "The Needle", "La Aguja", "Die Nadel", "A Agulha", "L'Ago")
+k("ui.map.sector_face_est.label", "Face Est", "East Face", "Cara Este", "Ostwand", "Face Este", "Parete Est")
+k("ui.map.sector_other.label", "Autres zones", "Other areas", "Otras zonas", "Weitere Gebiete", "Outras zonas", "Altre zone")
 
 return Strings

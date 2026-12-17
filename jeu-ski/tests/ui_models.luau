@@ -519,10 +519,20 @@ H.test("missions : validation de la vue serveur, tri, récompenses affichées, c
 	local view = {
 		resets = { daily = 10800, weekly = "x" },
 		missions = {
-			{ id = "daily.b", kind = "daily", status = "active", titleKey = "t", step = 1, steps = 1, progress = 5, target = 3, reward = { coins = 10.7, xp = -4, unlock = "skin" } },
-			{ id = "daily.a", kind = "daily", status = "ready", titleKey = "t", step = 2, steps = 3, progress = 0 / 0, target = 0, reward = {} },
-			{ id = "x", kind = "pirate", status = "active", titleKey = "t" },
-			{ id = "career.c", kind = "career", status = "gagné", titleKey = "t" },
+			{
+				id = "daily.b",
+				kind = "daily",
+				status = "active",
+				titleKey = "mission.daily.t.title",
+				step = 1,
+				steps = 1,
+				progress = 5,
+				target = 3,
+				reward = { coins = 10.7, xp = -4, unlock = "skin" },
+			},
+			{ id = "daily.a", kind = "daily", status = "ready", titleKey = "mission.daily.t.title", step = 2, steps = 3, progress = 0 / 0, target = 0, reward = {} },
+			{ id = "x", kind = "pirate", status = "active", titleKey = "mission.daily.t.title" },
+			{ id = "career.c", kind = "career", status = "gagné", titleKey = "mission.daily.t.title" },
 			"corrompu",
 		},
 	}

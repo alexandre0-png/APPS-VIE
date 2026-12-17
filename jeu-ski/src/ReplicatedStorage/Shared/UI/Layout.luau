@@ -3,9 +3,11 @@
 local Layout = {}
 
 -- viewport : { x, y } en pixels ; platform : "touch" | "pad" | "kb" ; cfg : Config.UI.Layout.
-function Layout.profile(cfg, viewportX: number, viewportY: number, platform: string)
+-- textScale (réglage « Taille du texte », 0,85 à 1,3, défaut 1) agrandit ou réduit toute l'interface (marges et boîtes incluses : aucun texte coupé).
+function Layout.profile(cfg, viewportX: number, viewportY: number, platform: string, textScale: number?)
 	local rawScale = math.min(viewportX / cfg.ReferenceSize.x, viewportY / cfg.ReferenceSize.y)
-	local scale = math.clamp(rawScale, cfg.MinScale, cfg.MaxScale)
+	local user = if type(textScale) == "number" and textScale == textScale and textScale > 0 then math.clamp(textScale, 0.5, 2) else 1
+	local scale = math.clamp(rawScale * user, cfg.MinScale, cfg.MaxScale)
 	local minSize = if platform == "touch" then cfg.MinTouchSize else cfg.MinPointerSize
 	return {
 		platform = platform,

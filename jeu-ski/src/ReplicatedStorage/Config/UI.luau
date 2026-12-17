@@ -158,6 +158,7 @@ UI.Settings = {
 		"assist",
 		"reduce_effects",
 		"reduce_camera_motion",
+		"text_scale",
 		"graphics_quality",
 		"weather_frost",
 	},
@@ -167,7 +168,7 @@ UI.Settings = {
 			keys = { "volume_music", "volume_sfx", "volume_ambience", "volume_voice", "volume_announcer" },
 		},
 		{ id = "controls", keys = { "camera_sensitivity", "assist" } },
-		{ id = "accessibility", keys = { "reduce_effects", "reduce_camera_motion" } },
+		{ id = "accessibility", keys = { "text_scale", "reduce_effects", "reduce_camera_motion" } },
 		{ id = "graphics", keys = { "graphics_quality", "weather_frost" } },
 	},
 	Spec = {

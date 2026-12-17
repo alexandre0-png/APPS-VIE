@@ -188,6 +188,8 @@ H.test("remotes de l'écran produits déclarées (PurchaseResult s2c, ProductsSt
 	H.eq(Definitions.Definitions[N.PurchaseResult].direction, "s2c")
 	H.eq(Definitions.Definitions[N.ProductsState].direction, "c2s")
 	H.eq(Definitions.Definitions[N.ProductsState].kind, "Function")
+	H.eq(Definitions.Definitions[N.OutfitsState].direction, "c2s")
+	H.eq(Definitions.Definitions[N.OutfitsState].kind, "Function")
 	for _, group in { Products.GamePasses, Products.Bundles } do
 		for key, def in group do
 			for _, bad in { "speed", "power", "grip", "stability", "stats" } do
