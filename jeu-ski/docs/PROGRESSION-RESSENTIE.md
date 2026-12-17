@@ -6,7 +6,7 @@ Tout vient du serveur (aucun nombre décidé ou recalculé par le client). Non t
 | Besoin | Source serveur | Contenu |
 |---|---|---|
 | Récap de descente | `DescentResult` (s2c) | `recap { distance, durationSec, avgSpeed, maxSpeed, tricks, trickScore, bonusFirstTime, bonusRecord, repeatMultiplier }`, gains `coins/xp/tokens/reputation` (total versé), `record`, `cooldownSec`, `reason`, `progress { level, levelBefore, xp, xpIntoLevel, xpIntoLevelBefore, xpToNext, rank, levelsGained, ranksReached, newLicenses }` |
-| Déblocages mis en avant | `progress.newLicenses`, `progress.ranksReached` | licences (donc pistes qui s'ouvrent via `Progression.trackAccess`) et rangs franchis |
+| Déblocages mis en avant | `progress.newLicenses`, `progress.ranksReached` | licences (donc pistes qui s'ouvrent via `Progression.canEnterTrack`) et rangs franchis |
 | Mission terminée en jeu | `MissionReady` (s2c) | `{ id, kind, titleKey, reward }`, toast discret, jamais bloquant |
 | Écran de réclamation | `ClaimMission(id)` (booléen) puis `MissionClaimed` | `MissionClaimed` (s2c) `{ id, ok, reason?, granted { coins, xp, tokens, reputation } }` (montants réels pour l'animation) |
 | Missions du jour/semaine | `RequestMissions` / `MissionsUpdated` | missions, progression, `resets` |
@@ -28,7 +28,7 @@ Notes : `maxSpeed`, `tricks` (= `tricksLanded`) et `trickScore` viennent du `sum
 | 2 | Aucun retour après une descente | corrigé : `DescentResult` (gains, record, délai, raison) | afficher le récap en 3 s, passable d'un tap (Interface) |
 | 3 | Objectif suivant invisible | 500 pièces atteignables en ~3 descentes | afficher « prochain objectif » (barre vers le premier objet à 500) (Interface/Boutique) |
 | 4 | Contre-la-montre solo : délai de 5 min par piste/mode sans gain | `SoloCooldownSeconds = 300` | message explicite dans `RaceResult` ; proposer une autre piste (Compétitions/Interface) |
-| 5 | Pistes bleues à partir du niveau 5 | ~18 min de jeu : le joueur voit des remontées fermées | afficher le niveau requis (`LiftDeniedMinLevel`, `Progression.trackAccess`) et le temps estimé (Interface/Montagne) |
+| 5 | Pistes bleues à partir du niveau 5 | ~18 min de jeu : le joueur voit des remontées fermées | afficher le niveau requis (`LiftDeniedMinLevel`, `Progression.canEnterTrack`) et le temps estimé (Interface/Montagne) |
 | 6 | Répétition de la même piste verte | 2e passage payé 80 %, 3e 60 % | le récap affiche `repeatMultiplier` ; suggérer une autre piste (Interface) |
 | 7 | Premier point d'intérêt | `belvedere_prairie` (130 pièces) près du départ de la Prairie : bon hameçon | l'annoncer sur la carte et dans le carnet (Interface) |
 | 8 | Récompense de série oubliée | réclamation manuelle, 50 pièces le premier jour | toast discret à la connexion (Interface) |

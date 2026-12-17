@@ -44,7 +44,6 @@ WorldLife.Village = {
 -- l'instanciation est LOCALE (StarterPlayerScripts/Forest/ForestClient) : aucun arbre côté serveur, aucun coût réseau.
 WorldLife.Forest = {
 	enabled = true,
-	replacesTrackDecor = true, -- la forêt remplace le semis par bandes de TrackBuilder
 	radius = { pc = 900, mobile = 540 }, -- rayon (studs) autour de la caméra où la forêt existe
 	chunk = 256, -- taille des blocs instanciés ; un seul bloc lancé par image
 	subChunk = 128, -- granularité du calcul du plan (étalé sur plusieurs images)

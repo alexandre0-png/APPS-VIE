@@ -40,7 +40,8 @@ H.test("modèles référencés par les repères existent au catalogue (pylônes,
 		H.ok(st == nil or sizes[st] ~= nil, l.id .. " : gare " .. tostring(st))
 	end
 	for _, b in ipairs(Village.buildings) do
-		H.ok(sizes[b.model] ~= nil, b.id .. " : " .. b.model)
+		-- exception : le salon Station VIP est creux et procédural (lounge = true, aucun modèle plein)
+		H.ok((b.model ~= nil and sizes[b.model] ~= nil) or (b.model == nil and b.lounge == true), b.id .. " : " .. tostring(b.model))
 	end
 	H.eq(DecorFit.carrierModel("chair", 6), "Chair_6")
 	H.eq(DecorFit.carrierModel("chair", 4), "Chair_4")

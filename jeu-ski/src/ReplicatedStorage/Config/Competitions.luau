@@ -304,7 +304,6 @@ Competitions.Matchmaking = {
 	WindowGrowthPerSeconds = 10, -- toutes les N secondes d'attente...
 	WindowGrowthAmount = 3, -- ...l'écart accepté augmente de ce nombre
 	MaxWaitSeconds = 90, -- au-delà : tout niveau accepté
-	TeamBalance = "snake", -- répartition des niveaux entre équipes
 }
 
 ----------------------------------------------------------------------------------------------------

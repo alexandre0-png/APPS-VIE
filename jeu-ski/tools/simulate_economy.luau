@@ -138,10 +138,7 @@ print("== 6. Inflation (pièces non dépensées) ==")
 for _, name in { "novice", "average", "expert" } do
 	local r = results[name]
 	local rate = r.coinsEarned / r.playHours
-	print(
-		string.format("%-8s solde %8d = %.1f h de revenu ; dépensé %d sur %d gagné (%.0f %%)", name, r.balance, r.balance / rate, r.coinsSpent, r.coinsEarned, 100 * r.coinsSpent / r.coinsEarned)
-			.. string.format(" ; droits pro %d", r.coinsFromFees)
-	)
+	print(string.format("%-8s solde %8d = %.1f h de revenu ; dépensé %d sur %d gagné (%.0f %%)", name, r.balance, r.balance / rate, r.coinsSpent, r.coinsEarned, 100 * r.coinsSpent / r.coinsEarned))
 end
 local g = Sim.simulate(Sim.Profiles.grinder_race, { days = 30, hoursPerDay = 6, seed = SEED, missions = false })
 print(

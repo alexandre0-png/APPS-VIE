@@ -33,9 +33,10 @@ local function current(now: number)
 end
 
 -- Multiplicateur combiné pour Progression : passes (fn) + week-end double XP, borné par Economy.MaxMultiplier.
+-- Même signature que GamePasses.multiplier (appel Progression : multiplier(player, currency, activity)).
 function Live.wrapMultiplier(passMultiplier)
-	return function(currency: string, activity: string)
-		local pass = if passMultiplier then passMultiplier(currency, activity) else 1
+	return function(player: Player, currency: string, activity: string)
+		local pass = if passMultiplier then passMultiplier(player, currency, activity) else 1
 		local weekend = LiveCore.xpWeekend(LiveEvents.XpWeekend, nowUtc())
 		return LiveCore.combine(currency, pass, weekend, Economy.MaxMultiplier)
 	end

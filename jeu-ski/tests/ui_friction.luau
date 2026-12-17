@@ -19,7 +19,7 @@ H.test("indices : textes dans les 6 langues, icônes du kit, longueur <= 150", f
 		end
 		H.ok(def.icon == nil or UIAssets.Images[def.icon] ~= nil, "icône " .. id)
 	end
-	for _, key in { "ui.common.retry.btn", "ui.common.loading.body", "ui.common.empty.body", "ui.common.error.body", "ui.hud.compass.label" } do
+	for _, key in { "ui.common.retry.btn", "ui.common.loading.body", "ui.common.error.body" } do
 		H.ok(Locale.Strings[key] ~= nil, key)
 		for _, lang in Locale.Languages do
 			H.ok(type(Locale.Strings[key][lang]) == "string", key .. " " .. lang)

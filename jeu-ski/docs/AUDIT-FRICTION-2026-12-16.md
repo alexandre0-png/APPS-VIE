@@ -1,4 +1,5 @@
 # Audit de friction — 2026-12-16 (lecture du code, claude/ski-integration @ 6df773d ; recoupé @ 4167f07)
+> **Historique** : les points de cet audit ont été traités (contrat de repositionnement, OnLift, sons, client de bataille…). État courant : `docs/VERIFICATION.md`.
 Rien n'est exécuté ni testé en Studio. Les sensations (réactivité, caméra, saccades, mobile/manette) ne se jugent que dans Studio.
 Confirmé par grep : aucun son (`Instance.new("Sound")`, `SoundId`), aucun client de combat (`ThrowSnowball` jamais déclenché), `OnLift` absent du client, `notifyAction` jamais appelé hors UIController.
 

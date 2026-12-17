@@ -128,46 +128,6 @@ local function buildMarkers(prep: any, root: Folder)
 	end
 end
 
--- Décor de remplacement (arbres) : positions déterministes (seed), à remplacer par les modèles Blender via l'attribut ModelName.
-local function buildDecor(prep: any, root: Folder)
-	local track = prep.track
-	local b = track.bounds
-	local d = track.decor
-	local rng = Random.new(track.seed)
-	local sections: { [number]: Model } = {}
-	local first, last = prep.samples[1].s, prep.samples[#prep.samples].s
-	local s = first
-	while s < last do
-		for side = -1, 1, 2 do
-			local lateral = side * (b.playableHalfWidth + d.treeBandMin + rng:NextNumber(0, d.treeBandMax - d.treeBandMin))
-			local ss = s + rng:NextNumber(-d.treeJitter, d.treeJitter)
-			local w = TrackKit.worldPoint(prep, ss, lateral)
-			local pr = TrackKit.project(prep, w.x, w.z)
-			-- ne jamais planter dans la zone jouable (courbes serrées : un autre tronçon de l'axe peut être plus proche)
-			if pr.dist > b.playableHalfWidth + b.ridgeRamp then
-				local gy = TrackKit.heightAt(prep, w.x, w.z)
-				local idx = math.floor((ss - first) / SECTION)
-				local model = sections[idx]
-				if not model then
-					model = sectionModel(root, ("Trees_%d"):format(idx))
-					sections[idx] = model
-				end
-				local height = rng:NextNumber(18, 34)
-				local trunk = makePart("Trunk", Vector3.new(1.6, height * 0.35, 1.6), CFrame.new(w.x, gy + height * 0.175, w.z), Color3.fromRGB(80, 55, 35), Enum.Material.Wood)
-				trunk.CanCollide = true
-				trunk.CanQuery = true
-				local crownSize = height * 0.55 -- une sphère reste uniforme (taille identique sur les 3 axes)
-				local crown = makePart("Crown", Vector3.new(crownSize, crownSize, crownSize), CFrame.new(w.x, gy + height * 0.3 + crownSize / 2, w.z), Color3.fromRGB(34, 78, 52), Enum.Material.Grass)
-				crown.Shape = Enum.PartType.Ball
-				crown.Parent = model
-				trunk.Parent = model
-				model:SetAttribute("PlaceholderTree", true) -- remplaçable par un modèle Blender
-			end
-		end
-		s += d.treeSpacing
-	end
-end
-
 -- Construit une piste. Idempotent : reconstruit le dossier Workspace.Tracks.<id>.
 function TrackBuilder.build(trackId: string): Folder
 	local Tracks = require(Config:WaitForChild("Tracks")) :: any
@@ -188,11 +148,6 @@ function TrackBuilder.build(trackId: string): Folder
 
 	local prep = TrackKit.prepare(track, 4)
 	buildMarkers(prep, root)
-	local life = Config:FindFirstChild("WorldLife")
-	local forest = life and (require(life) :: any).Forest
-	if not (forest and forest.enabled and forest.replacesTrackDecor) then
-		buildDecor(prep, root) -- semis de repli par bandes ; la forêt par règles (ForestBuilder) le remplace sinon
-	end
 	SignBuilder.buildTrack(prep, root)
 	SignBuilder.buildMarks(prep, root)
 	SignBuilder.buildNets(prep, root)

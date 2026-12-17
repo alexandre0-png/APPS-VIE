@@ -6,7 +6,7 @@ Principes : aucun pay-to-win (aucun produit ne touche vitesse, puissance ni rés
 
 | # | Produit | Type | Prix R$ | Contenu | Confirmation | Remplace dans le CDC |
 |---|---|---|---|---|---|---|
-| 1 | Station VIP | Passe | 299 | 5 objets cosmétiques VIP, 6 emplacements de tenues (au lieu de 3), accès salon VIP, couleurs personnalisées | à confirmer (proposition) | VIP Station, VIP Premium, salon VIP, animations, slots équipement, personnalisation avancée (6 passes → 1) |
+| 1 | Station VIP | Passe | 299 | 5 objets cosmétiques VIP et 6 emplacements de tenues (au lieu de 3). **Annoncé uniquement ce qui est livré** : couleurs personnalisées (palette de 8 teintes, serveur prêt, sélecteur et rendu à venir) et salon VIP (Montagne, API `Boutique.hasVip`) seront réaffichés quand ils seront livrés | à confirmer (proposition) | VIP Station, VIP Premium, salon VIP, animations, slots équipement, personnalisation avancée (6 passes → 1) |
 | 2 | Double progression | Passe | 299 | XP ×2 et pièces ×1,5 **uniquement en roam** (descente libre et exploration) ; jamais sur les classements, records, courses, slaloms, freestyle, batailles ni missions (test `tests/shop.luau`) ; bornés par `Economy.MaxMultiplier` et les plafonds journaliers | à confirmer | Double XP + pièces +50 % (2 → 1) |
 | 3 | Season Pass premium | Produit dév. | 399 | Piste premium de la saison courante (récompenses visibles avant achat, paliers déjà atteints récupérables) | à confirmer | identique |
 | 4 | Pack Départ | Produit dév. | 99 | **Cosmétiques seulement, aucune pièce** : veste, casque et masque « Pathfinder » (rareté rare, visuelle) | à confirmer | Starter |

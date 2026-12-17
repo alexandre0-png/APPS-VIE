@@ -1,6 +1,6 @@
 # Forêt de Ski & Snow Battle
 
-Source de vérité : `src/ReplicatedStorage/Config/Forest.luau` (règles) et `Shared/ForestPlan.luau` (module pur, testé par `tests/forest_plan.luau`, 17 contrôles). Rien n'est testé dans Studio.
+Source de vérité : `src/ReplicatedStorage/Config/Forest.luau` (règles) et `Shared/ForestPlan.luau` (module pur, testé par `tests/forest.luau`). Rien n'est testé dans Studio.
 
 ## Principe
 La forêt se calcule, elle ne se sème pas au hasard. `ForestPlan.generate(cfg, env)` produit une liste d'éléments `{kind, species, pos, yaw, scale, tilt}` déterministe pour une seed donnée.

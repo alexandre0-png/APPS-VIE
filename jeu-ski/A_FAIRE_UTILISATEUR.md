@@ -41,3 +41,7 @@ Expérience « jeu-neige » : univers **10785783231**, place **89525919353800**.
 - [ ] **7. Décider quand ouvrir l'expérience au public, après le test Studio.**
   Où : Creator Hub > jeu-neige > Paramètres > Visibilité (« Privée » ou « Publique »). L'API ne permet pas de changer la visibilité : seul toi peux le faire, et pas avant d'avoir fini les points 4 et 5. Tant qu'elle est privée, personne d'autre ne peut jouer ni acheter.
   C'est fait quand : la visibilité affiche « Publique » et que le jeu se lance depuis roblox.com avec un autre compte.
+
+- [ ] **8. Corriger la description du passe « Station VIP » sur Roblox (299 R$, en vente).**
+  Où : Creator Hub > jeu-neige > Monétisation > Passes > Station VIP > description. La description ne doit promettre QUE ce qui existe : « 5 objets cosmétiques VIP et 6 emplacements de tenues au lieu de 3. Aucun avantage de performance. » Retirer toute mention de « salon VIP » et de « couleurs personnalisées » tant qu'elles ne sont pas livrées dans le jeu (l'API ne permet pas de modifier cette description pour l'instant : clé API invalide).
+  C'est fait quand : la page du passe sur roblox.com ne mentionne ni salon VIP ni couleurs personnalisées. Ne pas rester en vente avec une promesse non tenue.
