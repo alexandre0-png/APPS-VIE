@@ -118,8 +118,25 @@ function DeveloperProductService.init(deps)
 			warn("[Reçus] " .. msg)
 		end,
 	})
+	local function keyOfProductId(productId)
+		local p = products[productId]
+		return p and p.key, p and p.def
+	end
+	MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId, productId, isPurchased)
+		local player = Players:GetPlayerByUserId(userId)
+		local key = keyOfProductId(productId)
+		if player and key then
+			deps_.announce(player, "product", key, if isPurchased then "pending" else "cancelled", nil)
+		end
+	end)
 	MarketplaceService.ProcessReceipt = function(info)
 		local result = core:process(info)
+		-- NotProcessedYet : Roblox rappellera ; l'interface reste en « confirmation » (délai d'attente côté client).
+		local key, def = keyOfProductId(info.ProductId)
+		local player = Players:GetPlayerByUserId(info.PlayerId)
+		if player and key then
+			deps_.announce(player, "product", key, if result == ReceiptCore.Result.GRANTED then "granted" else "pending", def and def.items)
+		end
 		if result == ReceiptCore.Result.GRANTED then
 			return Enum.ProductPurchaseDecision.PurchaseGranted
 		end

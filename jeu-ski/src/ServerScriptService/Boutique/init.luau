@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Names = require(ReplicatedStorage.Remotes.Definitions).Names
 local ErrorCodes = require(script.ErrorCodes)
+local Products = require(ReplicatedStorage.Config.Products)
 
 local Boutique = {}
 
@@ -34,12 +35,18 @@ function Boutique.init(deps)
 		return d
 	end
 	-- Ordre : inventaire -> saison -> historique -> passes -> boutique -> produits (ProcessReceipt en dernier).
+	-- Annonce au client l'issue d'un achat Robux (fenêtre fermée, payé, accordé, échec) pour l'écran des produits.
+	local function announce(player, kind, key, status, itemIds)
+		if router and player.Parent then
+			router.fire(Names.PurchaseResult, player, kind, key, status, itemIds or {})
+		end
+	end
 	Boutique.Inventory.init(shared)
 	Boutique.Season.init(with({ inventory = Boutique.Inventory }))
 	Boutique.History.init(shared)
-	Boutique.GamePasses.init(with({ inventory = Boutique.Inventory, history = Boutique.History }))
+	Boutique.GamePasses.init(with({ inventory = Boutique.Inventory, history = Boutique.History, announce = announce }))
 	Boutique.Shop.init(with({ inventory = Boutique.Inventory }))
-	Boutique.Products.init(with({ inventory = Boutique.Inventory, season = Boutique.Season }))
+	Boutique.Products.init(with({ inventory = Boutique.Inventory, season = Boutique.Season, announce = announce }))
 
 	if not router then
 		return
@@ -94,6 +101,32 @@ function Boutique.init(deps)
 	end)
 	router.onInvoke(Names.SeasonPreview, function(player)
 		return Boutique.Season.preview(player)
+	end)
+	router.onInvoke(Names.ProductsState, function(player)
+		-- Possession affichée sur l'écran des produits : passes (vérifiés serveur), Season Pass premium, packs complets.
+		local owned = {}
+		for key in Products.GamePasses do
+			if Boutique.GamePasses.owns(player, key) == true then
+				owned[key] = true
+			end
+		end
+		if Boutique.Season.hasPremium(player) then
+			owned.season_pass_premium = true
+		end
+		for key, def in Products.Bundles do
+			if def.items then
+				local all = true
+				for _, id in def.items do
+					if Boutique.Inventory.owns(player, id) ~= true then
+						all = false
+					end
+				end
+				if all then
+					owned[key] = true
+				end
+			end
+		end
+		return { owned = owned }
 	end)
 	router.onInvoke(Names.PurchaseHistory, function(player)
 		return Boutique.History.list(player, 50)

@@ -24,6 +24,7 @@ local Names = {
 	MissionsUpdated = "MissionsUpdated", -- (vue des missions) progression ou nouvelles missions (Économie)
 	ProgressionChanged = "ProgressionChanged", -- (résumé { level, rank, reputation, levelsGained, ranksReached }) (Économie)
 	InventoryChanged = "InventoryChanged", -- (inventory, equipped) après achat/équipement (session Boutique)
+	PurchaseResult = "PurchaseResult", -- (kind "gamepass"|"product", key, status "cancelled"|"pending"|"granted"|"failed", itemIds) achat Robux
 	SeasonChanged = "SeasonChanged", -- (aperçu du Season Pass) points, premium ou récompense récupérée
 	LiftRide = "LiftRide", -- ({ liftId, boardT, arrivalT, seat, carrier }) début de trajet en remontée (session Montagne)
 	PositionCorrected = "PositionCorrected", -- (cframe: CFrame, reason: Limits.Movement.RepositionReasons) tout déplacement serveur (AntiExploit.reposition) ou recalage : le client réinitialise sa glisse à cette position, jamais ne l'écrase
@@ -63,6 +64,7 @@ local Names = {
 	PromptPurchase = "PromptPurchase", -- Event (kind, key) ouvre la fenêtre d'achat Roblox si le produit est en vente
 	SeasonClaim = "SeasonClaim", -- Function (track, tier) récupère une récompense
 	SeasonPreview = "SeasonPreview", -- Function () -> aperçu des deux pistes (avant achat)
+	ProductsState = "ProductsState", -- Function () -> { owned = { [clé de produit] = true } } possession des 5 produits Robux
 	PurchaseHistory = "PurchaseHistory", -- Function () -> historique d'achats Robux
 	-- Glisse (session Glisse, cosmétique : aucune valeur de jeu)
 	GlisseSetDiscipline = "GlisseSetDiscipline", -- (discipline) équipement et pose visibles des autres
@@ -95,6 +97,7 @@ local Definitions = {
 	},
 	[Names.InventoryChanged] = { kind = "Event", direction = "s2c" },
 	[Names.SeasonChanged] = { kind = "Event", direction = "s2c" },
+	[Names.PurchaseResult] = { kind = "Event", direction = "s2c" },
 	-- Remontées : l'embarquement passe par un ProximityPrompt serveur, aucune requête client nécessaire.
 	[Names.LiftRide] = { kind = "Event", direction = "s2c" },
 	[Names.LiftEnd] = { kind = "Event", direction = "s2c" },
@@ -288,6 +291,7 @@ local Definitions = {
 		},
 	},
 	[Names.SeasonPreview] = { kind = "Function", direction = "c2s", rate = { max = 5, per = 10 }, args = {} },
+	[Names.ProductsState] = { kind = "Function", direction = "c2s", rate = { max = 6, per = 10 }, args = {} },
 	[Names.PurchaseHistory] = { kind = "Function", direction = "c2s", rate = { max = 3, per = 10 }, args = {} },
 }
 

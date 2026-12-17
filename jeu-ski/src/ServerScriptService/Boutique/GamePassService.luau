@@ -84,13 +84,21 @@ function GamePassService.init(deps)
 		if not key then
 			return
 		end
+		if not wasPurchased then
+			deps_.announce(player, "gamepass", key, "cancelled", nil)
+			return
+		end
 		if wasPurchased then
+			deps_.announce(player, "gamepass", key, "pending", nil)
 			core:onPurchased(player.UserId, passId)
 			deps_.history.recordGamePass(player, key, Products.GamePasses[key].robux, passId)
 			-- Vérification serveur répétée (0/10/20/40 s) ; les objets du passe ne sont accordés qu'une fois la possession confirmée.
 			task.spawn(function()
 				if core:confirm(player.UserId, key) and player.Parent then
 					GamePassService.syncItems(player)
+					deps_.announce(player, "gamepass", key, "granted", Products.GamePasses[key].items)
+				else
+					deps_.announce(player, "gamepass", key, "failed", nil)
 				end
 			end)
 		end
