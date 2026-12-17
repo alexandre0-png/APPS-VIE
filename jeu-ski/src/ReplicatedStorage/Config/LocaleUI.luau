@@ -1703,7 +1703,6 @@ k(
 	"Arrivo · {place}º · {time}"
 )
 k("ui.comp.record_pb.label", "Record personnel !", "Personal best!", "¡Récord personal!", "Persönliche Bestzeit!", "Recorde pessoal!", "Record personale!")
-k("ui.comp.record_prev.label", "Ancien : {t}", "Previous: {t}", "Anterior: {t}", "Vorher: {t}", "Anterior: {t}", "Precedente: {t}")
 k("ui.comp.podium.label", "Podium", "Podium", "Podio", "Podium", "Pódio", "Podio")
 k("ui.comp.fs.round.label", "Manche {n}/{total}", "Round {n}/{total}", "Ronda {n}/{total}", "Runde {n}/{total}", "Ronda {n}/{total}", "Round {n}/{total}")
 k("ui.comp.fs.score.label", "Score", "Score", "Puntos", "Punkte", "Pontos", "Punti")

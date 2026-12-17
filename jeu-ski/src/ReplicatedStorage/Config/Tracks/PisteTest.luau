@@ -100,6 +100,4 @@ return {
 
 	-- Récompense : seule la clé est ici ; la valeur vit dans Config/Rewards (Économie), versée via Economy.grant (Technique).
 	reward = { key = "descent" },
-
-	decor = { treeBandMin = 8, treeBandMax = 70, treeSpacing = 16, treeJitter = 6 },
 }
