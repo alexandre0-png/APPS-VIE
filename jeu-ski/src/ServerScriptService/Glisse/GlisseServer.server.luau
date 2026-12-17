@@ -352,7 +352,12 @@ local function onRestart(player: Player)
 	watchArrival(player, character, st, token, target)
 end
 
-devTrackModel = DevTrack.build(Config)
+-- Piste d'essai : Studio ou attribut DevTracks seulement. En production, Workspace.Tracks est encore vide à ce moment
+-- (MountainBootstrap construit les pistes plus tard) : sans ce garde-fou, la piste d'essai et son SpawnLocation isolé
+-- étaient construits à chaque démarrage (revue transversale, C2).
+if RunService:IsStudio() or Workspace:GetAttribute("DevTracks") == true then
+	devTrackModel = DevTrack.build(Config)
+end
 
 if RemoteRouter then
 	-- Les arguments arrivent déjà validés (types, bornes, liste autorisée) et limités en fréquence.

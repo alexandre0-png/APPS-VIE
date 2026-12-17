@@ -1,0 +1,267 @@
+{
+ "slider_knob": {
+  "id": "130351725252439",
+  "mod": "Approved",
+  "err": null
+ },
+ "toggle_off": {
+  "id": "113046982865124",
+  "mod": "Approved",
+  "err": null
+ },
+ "toggle_on": {
+  "id": "95173097763919",
+  "mod": "Approved",
+  "err": null
+ },
+ "heart_empty": {
+  "id": "140157664934416",
+  "mod": "Approved",
+  "err": null
+ },
+ "heart_full": {
+  "id": "95317491069538",
+  "mod": "Approved",
+  "err": null
+ },
+ "heart_half": {
+  "id": "125127190866061",
+  "mod": "Approved",
+  "err": null
+ },
+ "icon_arrow": {
+  "id": "115247776996223",
+  "mod": "Approved",
+  "err": null
+ },
+ "icon_bag": {
+  "id": "121795799701018",
+  "mod": "Approved",
+  "err": null
+ },
+ "icon_board": {
+  "id": "98549283580463",
+  "mod": "Approved",
+  "err": null
+ },
+ "icon_bolt": {
+  "id": "85838691326748",
+  "mod": "Approved",
+  "err": null
+ },
+ "icon_check": {
+  "id": "83050227891148",
+  "mod": "Approved",
+  "err": null
+ },
+ "icon_clock": {
+  "id": "84419033292237",
+  "mod": "Approved",
+  "err": null
+ },
+ "icon_close": {
+  "id": "121836280143879",
+  "mod": "Approved",
+  "err": null
+ },
+ "icon_gear": {
+  "id": "107656701909151",
+  "mod": "Approved",
+  "err": null
+ },
+ "icon_help": {
+  "id": "116332426030969",
+  "mod": "Approved",
+  "err": null
+ },
+ "icon_lift": {
+  "id": "113722163017911",
+  "mod": "Approved",
+  "err": null
+ },
+ "icon_lock": {
+  "id": "126912409366001",
+  "mod": "Approved",
+  "err": null
+ },
+ "icon_map": {
+  "id": "89969096608136",
+  "mod": "Approved",
+  "err": null
+ },
+ "icon_menu": {
+  "id": "133553502507119",
+  "mod": "Approved",
+  "err": null
+ },
+ "icon_plus": {
+  "id": "102850803850132",
+  "mod": "Approved",
+  "err": null
+ },
+ "icon_snowball": {
+  "id": "126640879988501",
+  "mod": "Approved",
+  "err": null
+ },
+ "icon_snowflake": {
+  "id": "84873734400569",
+  "mod": "Approved",
+  "err": null
+ },
+ "icon_sound_off": {
+  "id": "136274982067071",
+  "mod": "Approved",
+  "err": null
+ },
+ "icon_sound_on": {
+  "id": "86926016539557",
+  "mod": "Approved",
+  "err": null
+ },
+ "icon_star": {
+  "id": "110260095712601",
+  "mod": "Approved",
+  "err": null
+ },
+ "icon_trophy": {
+  "id": "122915182004470",
+  "mod": "Approved",
+  "err": null
+ },
+ "input": {
+  "id": "102711852172085",
+  "mod": "Approved",
+  "err": null
+ },
+ "panel_dark": {
+  "id": "89615343142482",
+  "mod": "Approved",
+  "err": null
+ },
+ "panel_frost": {
+  "id": "123632790882051",
+  "mod": "Approved",
+  "err": null
+ },
+ "round": {
+  "id": "131391763759636",
+  "mod": "Approved",
+  "err": null
+ },
+ "round_hover": {
+  "id": "77363198460261",
+  "mod": "Approved",
+  "err": null
+ },
+ "round_press": {
+  "id": "87416511964322",
+  "mod": "Approved",
+  "err": null
+ },
+ "tab_off": {
+  "id": "119861258757753",
+  "mod": "Approved",
+  "err": null
+ },
+ "tab_on": {
+  "id": "139983633222034",
+  "mod": "Approved",
+  "err": null
+ },
+ "toast": {
+  "id": "116854491137930",
+  "mod": "Approved",
+  "err": null
+ },
+ "icon_coin": {
+  "id": "71940198165183",
+  "mod": "Approved",
+  "err": null
+ },
+ "icon_crown": {
+  "id": "118628845484566",
+  "mod": "Reviewing",
+  "err": null
+ },
+ "bar_fill": {
+  "id": "107881230797343",
+  "mod": "Approved",
+  "err": null
+ },
+ "bar_fill_gold": {
+  "id": "137952088015516",
+  "mod": "Approved",
+  "err": null
+ },
+ "bar_fill_red": {
+  "id": "113038226773806",
+  "mod": "Approved",
+  "err": null
+ },
+ "bar_track": {
+  "id": "74994587301327",
+  "mod": "Approved",
+  "err": null
+ },
+ "button_gold": {
+  "id": "138578103208523",
+  "mod": "Approved",
+  "err": null
+ },
+ "button_gold_hover": {
+  "id": "101301468469212",
+  "mod": "Approved",
+  "err": null
+ },
+ "button_gold_press": {
+  "id": "92652683739901",
+  "mod": "Approved",
+  "err": null
+ },
+ "button_ice": {
+  "id": "111955068112685",
+  "mod": "Approved",
+  "err": null
+ },
+ "button_ice_hover": {
+  "id": "138802715313054",
+  "mod": "Approved",
+  "err": null
+ },
+ "button_ice_press": {
+  "id": "74988071908690",
+  "mod": "Approved",
+  "err": null
+ },
+ "button_red": {
+  "id": "78882298734814",
+  "mod": "Approved",
+  "err": null
+ },
+ "button_red_hover": {
+  "id": "101213825079149",
+  "mod": "Approved",
+  "err": null
+ },
+ "button_red_press": {
+  "id": "71334026407900",
+  "mod": "Approved",
+  "err": null
+ },
+ "panel_ice": {
+  "id": "74493671463173",
+  "mod": "Approved",
+  "err": null
+ },
+ "title_bar": {
+  "id": "103363255143261",
+  "mod": "Approved",
+  "err": null
+ },
+ "logo": {
+  "id": "91084013153509",
+  "mod": "Reviewing",
+  "err": null
+ }
+}

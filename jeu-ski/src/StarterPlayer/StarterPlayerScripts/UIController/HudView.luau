@@ -25,34 +25,39 @@ function HudView.build(ctx, hud, env)
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	}, Players.LocalPlayer:WaitForChild("PlayerGui"))
 
-	local function panel(name: string, anchor: Vector2, position: UDim2, size: UDim2): Frame
-		local f = W.frame(gui, {
-			Name = name,
-			AnchorPoint = anchor,
-			Position = position,
-			Size = size,
-			BackgroundColor3 = c.Background,
-			BackgroundTransparency = 0.35,
+	-- Cartes de glace sombre (kit « Hiver ») : le contenu se place dans le corps, la racine sert à la visibilité.
+	local function panel(name: string, anchor: Vector2, position: UDim2, size: UDim2): (Frame, Frame)
+		local root, body = W.panel(ctx, gui, {
+			variant = "dark",
+			name = name,
+			anchor = anchor,
+			position = position,
+			sizeUDim = size,
+			scale = 0.28 * ctx.profile.scale,
+			inset = 0.8,
 		})
-		W.corner(f, 10)
-		W.padding(f, math.max(4, ctx.px(6)))
-		return f
+		for _, child in root:GetChildren() do
+			if child:IsA("ImageLabel") then
+				child.ImageTransparency = 0.12
+			end
+		end
+		return root, body
 	end
 
-	local margin = ctx.px(8)
+	local margin = ctx.px(10)
 	local rowH = 28
 
 	-- Haut gauche : discipline, chrono, rang
-	local tl = panel("TopLeft", Vector2.zero, UDim2.new(0, margin, 0, margin), UDim2.new(0, ctx.px(190), 0, ctx.px(rowH * 3 + 18)))
-	W.list(tl, true, 2)
-	local disciplineLabel = W.label(ctx, tl, { text = "", size = 18, color = c.TextDim, height = rowH, order = 1, name = "Discipline" })
-	local timerLabel = W.label(ctx, tl, { text = "", size = 34, bold = true, height = rowH + 6, order = 2, name = "Timer" })
-	local rankLabel = W.label(ctx, tl, { text = "", size = 18, height = rowH, order = 3, name = "Rank" })
+	local tl, tlBody = panel("TopLeft", Vector2.zero, UDim2.new(0, margin, 0, margin), UDim2.new(0, ctx.px(210), 0, ctx.px(rowH * 3 + 40)))
+	W.list(tlBody, true, 2)
+	local disciplineLabel = W.label(ctx, tlBody, { text = "", size = 18, color = c.TextDim, height = rowH, order = 1, name = "Discipline" })
+	local timerLabel = W.label(ctx, tlBody, { text = "", size = 34, style = "numberBig", height = rowH + 6, order = 2, name = "Timer" })
+	local rankLabel = W.label(ctx, tlBody, { text = "", size = 18, bold = true, height = rowH, order = 3, name = "Rank" })
 
 	-- Haut centre : point de contrôle
-	local top = panel("Checkpoint", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, margin), UDim2.new(0, ctx.px(240), 0, ctx.px(rowH * 2 + 10)))
-	W.list(top, true, 2)
-	local cpTitle = W.label(ctx, top, {
+	local top, topBody = panel("Checkpoint", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, margin), UDim2.new(0, ctx.px(260), 0, ctx.px(rowH * 2 + 30)))
+	W.list(topBody, true, 2)
+	local cpTitle = W.label(ctx, topBody, {
 		text = "",
 		size = 16,
 		color = c.TextDim,
@@ -61,10 +66,10 @@ function HudView.build(ctx, hud, env)
 		alignX = Enum.TextXAlignment.Center,
 		name = "Title",
 	})
-	local cpValue = W.label(ctx, top, {
+	local cpValue = W.label(ctx, topBody, {
 		text = "",
 		size = 24,
-		bold = true,
+		number = true,
 		height = rowH + 4,
 		order = 2,
 		alignX = Enum.TextXAlignment.Center,
@@ -72,9 +77,9 @@ function HudView.build(ctx, hud, env)
 	})
 
 	-- Droite : score + combo
-	local right = panel("Score", Vector2.new(1, 0.5), UDim2.new(1, -margin, 0.5, 0), UDim2.new(0, ctx.px(170), 0, ctx.px(rowH * 3 + 14)))
-	W.list(right, true, 2)
-	local scoreTitle = W.label(ctx, right, {
+	local right, rightBody = panel("Score", Vector2.new(1, 0.5), UDim2.new(1, -margin, 0.5, 0), UDim2.new(0, ctx.px(190), 0, ctx.px(rowH * 3 + 36)))
+	W.list(rightBody, true, 2)
+	local scoreTitle = W.label(ctx, rightBody, {
 		text = "",
 		size = 16,
 		color = c.TextDim,
@@ -83,20 +88,20 @@ function HudView.build(ctx, hud, env)
 		alignX = Enum.TextXAlignment.Right,
 		name = "Title",
 	})
-	local scoreValue = W.label(ctx, right, {
+	local scoreValue = W.label(ctx, rightBody, {
 		text = "",
 		size = 30,
-		bold = true,
+		style = "numberBig",
 		height = rowH + 4,
 		order = 2,
 		alignX = Enum.TextXAlignment.Right,
 		name = "Value",
 	})
-	local comboValue = W.label(ctx, right, {
+	local comboValue = W.label(ctx, rightBody, {
 		text = "",
 		size = 26,
-		bold = true,
-		color = c.Focus,
+		number = true,
+		color = Theme.p.gold,
 		height = rowH,
 		order = 3,
 		alignX = Enum.TextXAlignment.Right,
@@ -105,24 +110,69 @@ function HudView.build(ctx, hud, env)
 	local comboScale = W.create("UIScale", { Scale = 1 }, comboValue)
 
 	-- Bas centre : vitesse
-	local bottom = panel("Speed", Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -margin), UDim2.new(0, ctx.px(180), 0, ctx.px(rowH + 30)))
-	local speedValue = W.label(ctx, bottom, {
+	local bottom, bottomBody = panel("Speed", Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -margin), UDim2.new(0, ctx.px(200), 0, ctx.px(rowH + 52)))
+	local speedValue = W.label(ctx, bottomBody, {
 		text = "",
 		size = 40,
-		bold = true,
+		style = "numberBig",
 		alignX = Enum.TextXAlignment.Center,
-		sizeUDim = UDim2.new(1, 0, 0.7, 0),
+		sizeUDim = UDim2.new(1, 0, 0.68, 0),
 		name = "Value",
 	})
-	W.label(ctx, bottom, {
+	W.label(ctx, bottomBody, {
 		text = UI.Hud.SpeedUnitLabel,
 		size = 16,
 		color = c.TextDim,
 		alignX = Enum.TextXAlignment.Center,
-		sizeUDim = UDim2.new(1, 0, 0.3, 0),
-		position = UDim2.new(0, 0, 0.7, 0),
+		sizeUDim = UDim2.new(1, 0, 0.32, 0),
+		position = UDim2.new(0, 0, 0.68, 0),
 		name = "Unit",
 	})
+
+	-- Boussole discrète sous la carte du point de contrôle : flèche qui indique la direction du prochain point (relative à la caméra).
+	local compassSide = ctx.px(34)
+	local compass = W.frame(gui, {
+		Name = "Compass",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, margin + ctx.px(rowH * 2 + 30) + ctx.px(6)),
+		Size = UDim2.fromOffset(compassSide, compassSide),
+		Visible = false,
+	})
+	local compassArrow = W.icon(compass, "icon_arrow", { size = compassSide, name = "Arrow", color = Theme.p.gold })
+	compassArrow.AnchorPoint = Vector2.new(0.5, 0.5)
+	compassArrow.Position = UDim2.fromScale(0.5, 0.5)
+
+	-- Chiffres flottants de score : +N qui monte et s'efface près du score (jamais plus de 4 à la fois, absent si « réduire les effets »).
+	local floating = 0
+	local function popGain(gain: number)
+		if ctx.reduceMotion() or floating >= 4 then
+			return
+		end
+		floating += 1
+		local label = W.label(ctx, gui, {
+			text = "+" .. ctx.number(gain),
+			style = "price",
+			size = 30,
+			alignX = Enum.TextXAlignment.Center,
+			sizeUDim = UDim2.fromOffset(ctx.px(140), ctx.px(40)),
+			position = UDim2.new(1, -margin - ctx.px(95), 0.5, -ctx.px(90)),
+			anchor = Vector2.new(0.5, 0.5),
+			name = "Gain",
+		})
+		label.ZIndex = 10
+		local info = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		TweenService:Create(label, info, { Position = label.Position - UDim2.fromOffset(0, ctx.px(46)), TextTransparency = 1 }):Play()
+		for _, d in label:GetDescendants() do
+			if d:IsA("UIStroke") then
+				TweenService:Create(d, info, { Transparency = 1 }):Play()
+			end
+		end
+		task.delay(1, function()
+			floating -= 1
+			label:Destroy()
+		end)
+	end
+	local lastScore = 0
 
 	local last = {}
 	local function setText(label: TextLabel, key: string, text: string)
@@ -176,8 +226,29 @@ function HudView.build(ctx, hud, env)
 			end
 			setText(cpValue, "cpv", text)
 		end
+		local gain = Hud.scoreGain(lastScore, hud.score, 1e6)
+		if gain then
+			popGain(gain)
+		end
+		lastScore = hud.score
+		-- boussole : angle de la cible par rapport au regard de la caméra
+		local showCompass = false
+		if hud.compass and hud.checkpoint and visible.checkpoint == true then
+			local camera = workspace.CurrentCamera
+			local character = Players.LocalPlayer.Character
+			local body = character and character:FindFirstChild("HumanoidRootPart")
+			if camera and body and body:IsA("BasePart") then
+				local look = camera.CFrame.LookVector
+				local angle = Hud.compassAngle(look.X, look.Z, body.Position.X, body.Position.Z, hud.compass.x, hud.compass.z)
+				if angle then
+					showCompass = true
+					compassArrow.Rotation = angle - 90 -- l'icône pointe vers la droite à 0°
+				end
+			end
+		end
+		compass.Visible = showCompass
 		setText(scoreTitle, "sct", ctx.t("ui.hud.score.label"))
-		setText(scoreValue, "scv", string.format("%d", hud.score))
+		setText(scoreValue, "scv", ctx.number(hud.score))
 		setText(comboValue, "cbv", ctx.t("ui.hud.combo.label") .. " " .. Hud.formatCombo(hud.combo))
 		if hud.combo ~= lastCombo then
 			if hud.combo > lastCombo and not ctx.reduceMotion() then

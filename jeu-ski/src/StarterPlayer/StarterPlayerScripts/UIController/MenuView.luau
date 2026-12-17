@@ -1,8 +1,10 @@
--- UIController/MenuView : coque du menu principal (Jouer, Carte, Équipement, Boutique, Missions, Événements, Saison,
+-- UIController/MenuView : coque du menu principal en glace (Jouer, Carte, Équipement, Boutique, Missions, Événements, Saison,
 -- Classements, Profil, Paramètres). Un écran sans service affiche l'état « bientôt » : aucune action, aucun achat possible.
 -- Navigable au pointeur, au tactile (cibles >= 56 px), au clavier et à la manette (sélection native + chaîne explicite).
+-- Ouverture : fondu + léger zoom (0,16 s), sans animation si « réduire les effets ».
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Players = game:GetService("Players")
 
@@ -13,9 +15,9 @@ local W = require(script.Parent.Widgets)
 local SoonScreen = require(script.Parent.Screens.SoonScreen)
 
 local MenuView = {}
-local c = Theme.c
+local p = Theme.p
 
--- menu : modèle (Shared/UI/Menu) ; env : { renderers = { [id] = function(container, ctx) -> cleanup? }, getWalletText? }
+-- menu : modèle (Shared/UI/Menu) ; env : { renderers = { [id] = function(container, ctx) -> cleanup? } }
 function MenuView.build(ctx, menu, env)
 	local gui = W.create("ScreenGui", {
 		Name = "SkiMenu",
@@ -25,12 +27,18 @@ function MenuView.build(ctx, menu, env)
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	}, Players.LocalPlayer:WaitForChild("PlayerGui"))
 
-	local margin = ctx.size(8)
+	local iconOf: { [string]: string } = {}
+	for _, entry in UI.Menu.Screens do
+		iconOf[entry.id] = entry.icon
+	end
+
+	local margin = ctx.px(10)
 
 	-- Bouton d'ouverture (toujours présent quand le menu est fermé)
 	local openButton = W.button(ctx, gui, {
 		text = ctx.t("ui.menu.open.btn"),
-		sizeUDim = UDim2.new(0, ctx.size(120), 0, ctx.size(52)),
+		icon = "icon_menu",
+		sizeUDim = UDim2.new(0, ctx.size(150), 0, ctx.size(52)),
 		position = UDim2.new(1, -margin, 0, margin),
 		name = "OpenMenu",
 		onClick = function()
@@ -39,72 +47,109 @@ function MenuView.build(ctx, menu, env)
 	})
 	openButton.AnchorPoint = Vector2.new(1, 0)
 
-	-- Plein écran du menu
+	-- Plein écran du menu : voile bleu nuit + panneau de glace
 	local overlay = W.create("CanvasGroup", {
 		Name = "Overlay",
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = c.Background,
-		BackgroundTransparency = 0.02,
+		BackgroundColor3 = p.navy,
+		BackgroundTransparency = 0.3,
 		BorderSizePixel = 0,
 		GroupTransparency = 1,
 		Visible = false,
 		Active = true,
 	}, gui)
-	W.padding(overlay, margin)
 
-	local headerH = ctx.size(56)
-	local header = W.frame(overlay, { Name = "Header", Size = UDim2.new(1, 0, 0, headerH) })
-	local titleLabel = W.label(ctx, header, {
-		text = "",
-		size = 30,
-		bold = true,
-		sizeUDim = UDim2.new(0.5, 0, 1, 0),
-		name = "Title",
+	local titleH = ctx.px(80)
+	local titleTop = margin + math.ceil(W.titleBarOverflow(titleH))
+	local panelTop = titleTop + math.floor(titleH * 0.5)
+	local panel, panelBody = W.panel(ctx, overlay, {
+		variant = "ice",
+		name = "Window",
+		position = UDim2.new(0, margin, 0, panelTop),
+		sizeUDim = UDim2.new(1, -2 * margin, 1, -(panelTop + margin)),
+		scale = 0.5 * ctx.profile.scale,
+		inset = 0.55,
 	})
-	local walletLabel = W.label(ctx, header, {
-		text = "",
-		size = 18,
-		color = c.TextDim,
-		alignX = Enum.TextXAlignment.Right,
-		sizeUDim = UDim2.new(0.5, -ctx.size(130), 1, 0),
-		position = UDim2.new(0.5, 0, 0, 0),
+	local zoom = W.create("UIScale", { Scale = 1 }, panel)
+
+	-- Bandeau de titre (nom de l'écran courant), portefeuille à gauche, fermeture à droite.
+	local titleBar, titleLabel = W.titleBar(ctx, overlay, "", {
+		height = titleH,
+		sizeUDim = UDim2.new(0.46, 0, 0, titleH),
+		position = UDim2.new(0.5, 0, 0, titleTop),
+		anchor = Vector2.new(0.5, 0),
+		name = "TitleBar",
+	})
+	titleBar.ZIndex = 5
+	W.create("UISizeConstraint", { MaxSize = Vector2.new(ctx.px(520), titleH), MinSize = Vector2.new(ctx.px(220), titleH) }, titleBar)
+	for _, d in titleBar:GetDescendants() do
+		-- L'ombre d'un titre (copie sœur « Shadow ») reste sous son texte : le label la recale lui-même.
+		if d:IsA("GuiObject") and d.Name ~= "Shadow" then
+			d.ZIndex += 4
+		end
+	end
+
+	local walletH = ctx.px(50)
+	local walletRoot, walletBody = W.panel(ctx, overlay, {
+		variant = "dark",
 		name = "Wallet",
+		position = UDim2.new(0, margin * 2, 0, titleTop + math.floor((titleH - walletH) / 2)),
+		sizeUDim = UDim2.new(0, ctx.px(250), 0, walletH),
+		scale = 0.22 * ctx.profile.scale,
+		inset = 0.7,
 	})
-	W.button(ctx, header, {
-		text = ctx.t("ui.common.close.btn"),
-		sizeUDim = UDim2.new(0, ctx.size(120), 1, 0),
-		position = UDim2.new(1, -ctx.size(120), 0, 0),
+	walletRoot.ZIndex = 6
+	local walletList = W.list(walletBody, false, ctx.px(8))
+	walletList.VerticalAlignment = Enum.VerticalAlignment.Center
+	local iconPx = math.floor(walletH * 0.6)
+	W.icon(walletBody, "icon_coin", { size = iconPx, order = 1, name = "CoinIcon" })
+	local coinsLabel = W.label(ctx, walletBody, { text = "0", size = 22, number = true, sizeUDim = UDim2.new(0.4, 0, 1, 0), order = 2, name = "Coins" })
+	W.icon(walletBody, "icon_star", { size = iconPx, order = 3, name = "TokenIcon" })
+	local tokensLabel = W.label(ctx, walletBody, { text = "0", size = 22, number = true, sizeUDim = UDim2.new(0.3, 0, 1, 0), order = 4, name = "Tokens" })
+
+	local closeButton = W.iconButton(ctx, overlay, {
+		icon = "icon_close",
+		size = ctx.size(54),
+		position = UDim2.new(1, -margin * 2, 0, titleTop),
+		anchor = Vector2.new(1, 0),
 		name = "Close",
 		onClick = function()
 			menu:close()
 		end,
 	})
+	closeButton.ZIndex = 6
 
-	local bodyTop = headerH + margin
+	-- Corps : navigation à gauche, contenu (verre sombre) à droite. Le haut est réservé à la moitié basse du bandeau de titre.
+	local top = math.floor(titleH * 0.45)
 	local navWidth = ctx.profile.navWidth
-	local nav = W.scroll(overlay, {
-		sizeUDim = UDim2.new(0, navWidth, 1, -bodyTop),
-		position = UDim2.new(0, 0, 0, bodyTop),
+	local gap = ctx.profile.gap
+	local nav = W.scroll(panelBody, {
+		sizeUDim = UDim2.new(0, navWidth, 1, -top),
+		position = UDim2.new(0, 0, 0, top),
 		name = "Nav",
 	})
-	W.list(nav, true, ctx.profile.gap)
-	local content = W.frame(overlay, {
-		Name = "Content",
-		Size = UDim2.new(1, -(navWidth + margin), 1, -bodyTop),
-		Position = UDim2.new(0, navWidth + margin, 0, bodyTop),
-		BackgroundColor3 = c.Panel,
-		ClipsDescendants = true,
+	nav.ClipsDescendants = false
+	W.list(nav, true, ctx.px(10))
+	W.create("UIPadding", { PaddingTop = UDim.new(0, ctx.px(12)), PaddingBottom = UDim.new(0, ctx.px(8)) }, nav)
+	local contentRoot, content = W.panel(ctx, panelBody, {
+		variant = "dark",
+		name = "Content",
+		sizeUDim = UDim2.new(1, -(navWidth + gap + margin), 1, -top),
+		position = UDim2.new(0, navWidth + gap + margin, 0, top),
+		scale = 0.35 * ctx.profile.scale,
+		inset = 0.7,
 	})
-	W.corner(content, 10)
+	content.ClipsDescendants = true
+	contentRoot.ClipsDescendants = false
 
 	-- Boutons de navigation (un par écran, ordre du modèle)
 	local navButtons = {}
 	local navTags = {}
-	local navNames = {} -- étiquettes de nom (le texte du bouton est vide : nom et « bientôt » sur deux lignes)
 	for i, entry in menu:list() do
 		local btn = W.button(ctx, nav, {
 			text = ctx.t("ui.nav." .. entry.id .. ".btn"),
-			sizeUDim = UDim2.new(1, -ctx.size(4), 0, ctx.size(64)),
+			icon = iconOf[entry.id],
+			sizeUDim = UDim2.new(1, -ctx.px(8), 0, ctx.size(60)),
 			order = i,
 			name = "Nav_" .. entry.id,
 			size = 22,
@@ -112,25 +157,17 @@ function MenuView.build(ctx, menu, env)
 				menu:select(entry.id)
 			end,
 		})
-		btn.Text = ""
 		navButtons[entry.id] = btn
-		local nameLabel = W.label(ctx, btn, {
-			text = ctx.t("ui.nav." .. entry.id .. ".btn"),
-			size = 22,
-			bold = true,
-			color = c.Text,
-			sizeUDim = UDim2.fromScale(1, 1),
-			name = "NavName",
-		})
-		navNames[entry.id] = nameLabel
-		local tag = W.label(ctx, btn, {
+		local tag = W.label(ctx, btn:FindFirstChild("Content") :: Instance, {
 			text = ctx.t("ui.soon.tag"),
 			size = 14,
-			color = c.Focus,
-			sizeUDim = UDim2.new(1, 0, 0.36, 0),
-			position = UDim2.new(0, 0, 0.64, 0),
+			color = p.gold,
+			alignX = Enum.TextXAlignment.Center,
+			sizeUDim = UDim2.new(1, 0, 0.3, 0),
+			position = UDim2.new(0, 0, 0.62, 0),
 			name = "SoonTag",
 		})
+		tag.ZIndex = 4
 		navTags[entry.id] = tag
 		btn.SelectionGained:Connect(function()
 			menu:setFocus(entry.id)
@@ -153,11 +190,29 @@ function MenuView.build(ctx, menu, env)
 		renderedId = id
 		renderedStatus = menu:status(id)
 		local renderer = env.renderers[id]
+		-- Chaque écran est rendu dans un hôte qui apparaît en fondu (transition cohérente entre écrans ; immédiat si « réduire les effets »).
+		local host = W.create("CanvasGroup", {
+			Name = "ScreenHost",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			GroupTransparency = if ctx.reduceMotion() then 0 else 1,
+		}, content)
+		local inner
 		if renderedStatus == "available" and renderer then
-			cleanup = renderer(content, ctx)
+			inner = renderer(host, ctx)
 		else
 			-- Service enregistré sans écran fourni, ou service absent : « bientôt », aucune action.
-			cleanup = SoonScreen.render(content, ctx, id)
+			inner = SoonScreen.render(host, ctx, id)
+		end
+		cleanup = function()
+			if inner then
+				inner()
+			end
+			host:Destroy()
+		end
+		if not ctx.reduceMotion() then
+			TweenService:Create(host, TweenInfo.new(UI.Anim.Fast, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { GroupTransparency = 0 }):Play()
 		end
 		-- chaîne de navigation manette : liste -> contenu
 		local firstSelectable = nil
@@ -175,20 +230,44 @@ function MenuView.build(ctx, menu, env)
 		end
 	end
 
+	-- Compteurs du portefeuille : décompte animé vers la nouvelle valeur, avec rebond à l'arrivée (immédiat si « réduire les effets »).
+	local shown = { coins = 0, tokens = 0 }
+	local cancels: { () -> () } = {}
+	local function setWallet(animate: boolean)
+		for _, cancel in cancels do
+			cancel()
+		end
+		cancels = {}
+		local toCoins, toTokens = State.wallet.coins, State.wallet.tokens
+		local fromCoins, fromTokens = if animate then shown.coins else toCoins, if animate then shown.tokens else toTokens
+		shown.coins, shown.tokens = toCoins, toTokens
+		table.insert(cancels, W.countTo(ctx, coinsLabel, fromCoins, toCoins, ctx.number))
+		table.insert(cancels, W.countTo(ctx, tokensLabel, fromTokens, toTokens, ctx.number))
+	end
+
 	local fading = false
 	local function refresh()
 		-- Les commandes de glisse (Controls) se taisent tant que le menu est ouvert.
 		Players.LocalPlayer:SetAttribute("Ski_MenuOpen", menu.isOpen)
-		-- Fondu d'ouverture / fermeture (instantané si « réduire les effets »).
+		-- Ouverture / fermeture : fondu + léger zoom (instantané si « réduire les effets »).
 		if menu.isOpen ~= overlay.Visible then
 			ctx.sound(if menu.isOpen then "ui_open" else "ui_close")
 		end
+		local info = TweenInfo.new(UI.Anim.Open, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 		if menu.isOpen then
+			if not overlay.Visible then
+				setWallet(false)
+				if not ctx.reduceMotion() then
+					zoom.Scale = 0.94
+				end
+			end
 			overlay.Visible = true
 			if ctx.reduceMotion() then
 				overlay.GroupTransparency = 0
+				zoom.Scale = 1
 			else
-				TweenService:Create(overlay, TweenInfo.new(UI.Anim.Fast), { GroupTransparency = 0 }):Play()
+				TweenService:Create(overlay, info, { GroupTransparency = 0 }):Play()
+				TweenService:Create(zoom, info, { Scale = 1 }):Play()
 			end
 		elseif overlay.Visible then
 			if ctx.reduceMotion() then
@@ -196,7 +275,8 @@ function MenuView.build(ctx, menu, env)
 				clearContent()
 			else
 				fading = true
-				local tween = TweenService:Create(overlay, TweenInfo.new(UI.Anim.Fast), { GroupTransparency = 1 })
+				local tween = TweenService:Create(overlay, info, { GroupTransparency = 1 })
+				TweenService:Create(zoom, info, { Scale = 0.96 }):Play()
 				tween.Completed:Connect(function()
 					fading = false
 					if not menu.isOpen then
@@ -221,14 +301,16 @@ function MenuView.build(ctx, menu, env)
 		for id, btn in navButtons do
 			local isCurrent = id == menu.current
 			local soon = menu:status(id) == "soon"
-			W.paint(btn, if isCurrent then c.Accent else c.PanelAlt, if isCurrent then c.AccentText else c.Text)
-			navNames[id].TextColor3 = if isCurrent then c.AccentText else (if soon then c.TextDim else c.Text)
-			navNames[id].Size = if soon then UDim2.new(1, 0, 0.64, 0) else UDim2.fromScale(1, 1)
+			W.setVariant(btn, if isCurrent then "gold" else "ice")
+			W.setDim(btn, soon and not isCurrent)
+			local name = W.buttonLabel(btn)
+			if name then
+				name.Size = if soon then UDim2.new(name.Size.X.Scale, name.Size.X.Offset, 0.6, 0) else UDim2.new(name.Size.X.Scale, name.Size.X.Offset, 0.82, 0)
+				name.Position = if soon then UDim2.new(name.Position.X.Scale, name.Position.X.Offset, 0.04, 0) else UDim2.new(name.Position.X.Scale, name.Position.X.Offset, 0.09, 0)
+			end
 			navTags[id].Visible = soon
-			navTags[id].TextColor3 = if isCurrent then c.AccentText else c.Focus
 		end
-		titleLabel.Text = ctx.t("ui.nav." .. menu.current .. ".btn")
-		walletLabel.Text = string.format("%s %d   %s %d", ctx.t("ui.profile.coins.label"), State.wallet.coins, ctx.t("ui.profile.tokens.label"), State.wallet.tokens)
+		W.setTitle(ctx, titleLabel, ctx.t("ui.nav." .. menu.current .. ".btn"))
 		if renderedId ~= menu.current or renderedStatus ~= menu:status(menu.current) then
 			renderScreen(menu.current)
 		end
@@ -236,12 +318,35 @@ function MenuView.build(ctx, menu, env)
 
 	local walletConn = State.changed:connect(function(kind)
 		if kind == "wallet" and menu.isOpen then
-			walletLabel.Text = string.format("%s %d   %s %d", ctx.t("ui.profile.coins.label"), State.wallet.coins, ctx.t("ui.profile.tokens.label"), State.wallet.tokens)
+			setWallet(true)
 		end
 	end)
 
 	local view = { gui = gui }
 	menu.onChange = refresh
+
+	-- Manette : les écrans se redessinent (achat, équipement, filtre) en détruisant le bouton sélectionné, ce qui laisse la
+	-- sélection vide. On la redonne au premier bouton du contenu (sinon à l'entrée de navigation courante), au plus 4 fois par seconde.
+	local lastFocusCheck = 0
+	local focusConn = RunService.Heartbeat:Connect(function()
+		if not menu.isOpen or ctx.profile.platform ~= "pad" or GuiService.SelectedObject ~= nil then
+			return
+		end
+		local now = os.clock()
+		if now - lastFocusCheck < 0.25 then
+			return
+		end
+		lastFocusCheck = now
+		for _, d in content:GetDescendants() do
+			if d:IsA("GuiButton") and d.Selectable and d.Visible then
+				GuiService.SelectedObject = d
+				return
+			end
+		end
+		if menu.current and navButtons[menu.current] then
+			GuiService.SelectedObject = navButtons[menu.current]
+		end
+	end)
 
 	-- Sélection initiale à la manette quand le menu s'ouvre.
 	function view.focusCurrent()
@@ -254,6 +359,10 @@ function MenuView.build(ctx, menu, env)
 		Players.LocalPlayer:SetAttribute("Ski_MenuOpen", false)
 		menu.onChange = nil
 		walletConn.disconnect()
+		focusConn:Disconnect()
+		for _, cancel in cancels do
+			cancel()
+		end
 		clearContent()
 		gui:Destroy()
 	end

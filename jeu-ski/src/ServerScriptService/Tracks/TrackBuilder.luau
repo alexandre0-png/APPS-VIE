@@ -182,7 +182,11 @@ function TrackBuilder.build(trackId: string): Folder
 
 	local prep = TrackKit.prepare(track, 4)
 	buildMarkers(prep, root)
-	buildDecor(prep, root)
+	local life = Config:FindFirstChild("WorldLife")
+	local forest = life and (require(life) :: any).Forest
+	if not (forest and forest.enabled and forest.replacesTrackDecor) then
+		buildDecor(prep, root) -- semis de repli par bandes ; la forêt par règles (ForestBuilder) le remplace sinon
+	end
 	SignBuilder.buildTrack(prep, root)
 	SignBuilder.buildMarks(prep, root)
 	if track.lit then
