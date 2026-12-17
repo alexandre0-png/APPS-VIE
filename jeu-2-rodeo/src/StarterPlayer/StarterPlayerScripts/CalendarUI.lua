@@ -56,7 +56,7 @@ function CalendarUI.new(gui, deps)
 	local info = UiKit.card(root, "Info", UiKit.UI.PanelDeep)
 	self.info = info
 	-- serie : icone etoile + « Série : n jours » + barre vers le prochain bonus ; horloge du serveur a droite
-	self.streakIcon = MenuKit.icon(info, "StreakIcon", "etoile", Theme.UI.Coin, nil, "+")
+	self.streakIcon = MenuKit.picto(info, "StreakIcon", "calendrier", Theme.UI.Coin, nil, "+")
 	self.streakLabel = UiKit.text(info, "Streak", "", 18, UiKit.UI.Text)
 	self.clockLabel = UiKit.text(info, "Clock", "", 18, UiKit.UI.TextMuted, Enum.TextXAlignment.Right)
 
@@ -292,8 +292,14 @@ local function cellFor(self, day)
 			45,
 			2
 		)
-	local done = UIImageKit.image(c, "DoneIcon", "coche", UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.5, 0.5))
-	local lock = UIImageKit.image(c, "LockIcon", "cadenas", UDim2.fromScale(0.5, 0.48), UDim2.fromScale(0.36, 0.36))
+	-- etats en pictos a silhouettes differentes (menus pictos, T11) : pret = etat_pret (sceau), fait = etat_termine
+	-- (ecusson), futur = etat_bloque (octogone) ; taille posee au rendu (>= 28 px)
+	local done = UIImageKit.image(c, "DoneIcon", "etat_termine", UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.5, 0.5))
+	local lock = UIImageKit.image(c, "LockIcon", "etat_bloque", UDim2.fromScale(0.5, 0.48), UDim2.fromScale(0.36, 0.36))
+	local ready = UIImageKit.image(c, "ReadyIcon", "etat_pret", UDim2.fromScale(0.5, 0.48), UDim2.fromScale(0.4, 0.4))
+	for key, img in pairs({ etat_termine = done, etat_bloque = lock, etat_pret = ready }) do
+		img:SetAttribute("Picto", key)
+	end
 	c.Activated:Connect(function()
 		local d = self.view and self.view.Days and self.view.Days[day]
 		if d and self.selected == day then
@@ -303,7 +309,16 @@ local function cellFor(self, day)
 			self:Render()
 		end
 	end)
-	c = { button = c, num = num, coins = coins, decor = decor, done = done, lock = lock, stroke = stroke }
+	c = {
+		button = c,
+		num = num,
+		coins = coins,
+		decor = decor,
+		done = done,
+		lock = lock,
+		ready = ready,
+		stroke = stroke,
+	}
 	self.cells[day] = c
 	return c
 end
@@ -388,11 +403,11 @@ function CalendarUI:Render()
 		c.coins.Text = "+" .. HudText.coins(d.Coins)
 		c.coins.TextSize = math.max(L.TextSize > 18 and 18 or 16, MenuKit.minText())
 		c.decor.Visible = d.Decor ~= nil or d.Exclusive ~= nil
-		if c.done then
-			c.done.Visible = d.Status == "claimed"
-		end
-		if c.lock then
-			c.lock.Visible = d.Status == "locked"
+		local ps = math.clamp(math.floor(math.min(r.w, r.h - 44) * 0.9), 28, 44) -- entre le numero et le gain
+		for key, img in pairs({ claimed = c.done, locked = c.lock, ready = c.ready }) do
+			img.Visible = d.Status == key
+			img.Size = UDim2.fromOffset(ps, ps)
+			img.Position = UDim2.new(0.5, 0, 0.5, -2)
 		end
 		if c.stroke then
 			c.stroke.Color = d.Today and COLORS.today or UiKit.UI.PanelEdge
