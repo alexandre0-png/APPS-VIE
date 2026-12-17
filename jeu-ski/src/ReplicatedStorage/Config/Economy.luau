@@ -42,6 +42,13 @@ Economy.MissionMaxCoinsPerMinuteFactor = 1.0
 -- Frais = round(feeRate * gain moyen de l'activité) ; décision agent central : ~5 %.
 Economy.ProEntry = { feeRate = 0.05, activities = { "race", "slalom" }, license = "pro" }
 
+-- Récompenses des activités en direct (Config/LiveEvents) : défi quotidien de piste et course communautaire hebdomadaire.
+-- Une fois par jour / par semaine et par joueur (txId idempotent). Hors plafond journalier comme les missions ; budget : voir docs/ECONOMIE.md.
+Economy.LiveRewards = {
+	dailyChallenge = { coins = 80, xp = 80 },
+	weeklyRace = { coins = 200, xp = 150 },
+}
+
 -- Missions quotidiennes tirées par jour et par type de créneau.
 Economy.DailyMissionSlots = { "easy", "medium", "hard" }
 Economy.WeeklyMissionCount = 3
@@ -95,6 +102,8 @@ Economy.SystemReasons = {
 	refund = { exemptDailyCap = true, maxPerGrant = { coins = 35000, tokens = 100 } },
 	-- Récompenses de paliers du Season Pass (Config/Season, session Boutique) : jamais tronquées par les plafonds journaliers.
 	season_reward = { exemptDailyCap = true, maxPerGrant = { coins = 1000 } },
+	live_daily = { exemptDailyCap = true, maxPerGrant = { coins = Economy.LiveRewards.dailyChallenge.coins, xp = Economy.LiveRewards.dailyChallenge.xp } },
+	live_weekly = { exemptDailyCap = true, maxPerGrant = { coins = Economy.LiveRewards.weeklyRace.coins, xp = Economy.LiveRewards.weeklyRace.xp } },
 	onboarding = {
 		exemptDailyCap = true,
 		maxPerGrant = { coins = Economy.Onboarding.tutorialCoins, xp = Economy.Onboarding.tutorialXp },

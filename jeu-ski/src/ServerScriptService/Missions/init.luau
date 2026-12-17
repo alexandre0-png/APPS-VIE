@@ -43,6 +43,15 @@ function Missions.report(player: Player, event: string, payload)
 	if not deps.playerData.isLoaded(player) then
 		return {}
 	end
+	-- Événements en direct (défi quotidien, course hebdomadaire) : même principe, jamais bloquant.
+	if deps.live then
+		task.spawn(function()
+			local okL, errL = pcall(deps.live.report, player, event, payload)
+			if not okL then
+				warn("[Missions] événements en direct : " .. tostring(errL))
+			end
+		end)
+	end
 	-- Succès (cosmétiques) : mêmes événements serveur ; une erreur des succès n'affecte jamais les missions.
 	if deps.achievements then
 		task.spawn(function()
