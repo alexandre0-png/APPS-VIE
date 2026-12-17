@@ -51,3 +51,12 @@ Prérequis : build Rojo `jeu-ski/default.project.json`, mode Studio (les pistes 
 2. Zone qui rétrécit (mêlée) : avertissement « hors de la zone » et dégâts continus dehors ; cercle visible/lisible (affichage du cercle dans le monde à ajouter si besoin) ; pas de dégâts pendant la protection.
 3. Départ de course : placement sans retour en arrière ni recalage (Glisse applique `PositionCorrected "server"`), coureur immobile pendant le 3-2-1 (attribut `RaceLocked`), libéré pile au signal ; départ individuel du slalom ; quitter pendant le compte à rebours libère.
 4. Latence 100–200 ms sur le lancer ; mobile : bouton « Lancer » accessible au pouce ; manette : gâchette droite.
+
+## I. Lot « compétition lisible » (2026-12-17) — préparé, NON exécuté
+- [ ] Course, 2 passages : au 1er, temps intermédiaires sans écart ; au 2e, écart vert/rouge cohérent avec le 1er passage ; record personnel annoncé avec l'écart à l'ancien.
+- [ ] Slalom : porte manquée = toast orange « +5 s », la course continue, pénalité ajoutée au temps final.
+- [ ] Arrivée à plusieurs : place, écart, « PHOTO-FINISH » si < 0,15 s, confettis ; podium affiché ; lisible sur téléphone (texte ≥ 15 px, pas de chevauchement avec la carte de résultat de l'interface).
+- [ ] Freestyle (≥ 3 joueurs) : carte de manche à l'entracte (compteur, 4 barres de notes, rang), carte finale (médaille, total, record, podium), bouton Fermer, disparition à la manche suivante ; joueur qui quitte en cours : aucun écran orphelin ni erreur.
+- [ ] Freestyle à 2 joueurs : aucune médaille ni podium.
+- [ ] Bataille : chiffre de dégâts au point de touche, flèche rouge dans la bonne direction après un coup, « Manches x – y » à la fin de manche (6 s), « Remis sur le terrain » après chute hors de l'arène (sortir volontairement de l'arène 3 s).
+- [ ] Désynchronisation : joueur qui rejoint tard / quitte en pleine manche, déconnexion pendant l'entracte.

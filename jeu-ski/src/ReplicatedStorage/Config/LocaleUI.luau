@@ -777,6 +777,56 @@ k("ui.battle.hud.round_start.label", "Manche {n} !", "Round {n}!", "¡Ronda {n}!
 k("ui.battle.hud.go.label", "C'est parti !", "Go!", "¡Ya!", "Los!", "Já!", "Via!")
 k("ui.battle.hud.round_won.label", "Manche remportée", "Round won", "Ronda ganada", "Runde gewonnen", "Ronda ganha", "Round vinto")
 k("ui.battle.hud.round_over.label", "Fin de manche", "Round over", "Fin de ronda", "Rundenende", "Fim de ronda", "Fine round")
+k(
+	"ui.battle.hud.round_wins.label",
+	"Manches {mine} – {other}",
+	"Rounds {mine} – {other}",
+	"Rondas {mine} – {other}",
+	"Runden {mine} – {other}",
+	"Rondas {mine} – {other}",
+	"Round {mine} – {other}"
+)
+k("ui.battle.hud.recovered.label", "Remis sur le terrain", "Back on the field", "De vuelta al campo", "Zurück im Spielfeld", "De volta ao campo", "Di nuovo in campo")
+k("ui.comp.split.label", "Point {n}", "Checkpoint {n}", "Punto {n}", "Kontrollpunkt {n}", "Ponto {n}", "Punto {n}")
+k("ui.comp.gate_missed.label", "Porte manquée +{s} s", "Gate missed +{s} s", "Puerta fallada +{s} s", "Tor verpasst +{s} s", "Portão perdido +{s} s", "Porta mancata +{s} s")
+k("ui.comp.photo.label", "PHOTO-FINISH", "PHOTO FINISH", "FOTO FINAL", "FOTOFINISH", "FOTO-FINISH", "FOTOFINISH")
+k(
+	"ui.comp.finish.label",
+	"Arrivée · {place}ᵉ · {time}",
+	"Finish · #{place} · {time}",
+	"Meta · {place}.º · {time}",
+	"Ziel · Platz {place} · {time}",
+	"Chegada · {place}.º · {time}",
+	"Arrivo · {place}º · {time}"
+)
+k("ui.comp.record_pb.label", "Record personnel !", "Personal best!", "¡Récord personal!", "Persönliche Bestzeit!", "Recorde pessoal!", "Record personale!")
+k("ui.comp.record_prev.label", "Ancien : {t}", "Previous: {t}", "Anterior: {t}", "Vorher: {t}", "Anterior: {t}", "Precedente: {t}")
+k("ui.comp.podium.label", "Podium", "Podium", "Podio", "Podium", "Pódio", "Podio")
+k("ui.comp.fs.round.label", "Manche {n}/{total}", "Round {n}/{total}", "Ronda {n}/{total}", "Runde {n}/{total}", "Ronda {n}/{total}", "Round {n}/{total}")
+k("ui.comp.fs.score.label", "Score", "Score", "Puntos", "Punkte", "Pontos", "Punti")
+k("ui.comp.fs.total.label", "Total", "Total", "Total", "Gesamt", "Total", "Totale")
+k("ui.comp.fs.jury.label", "Note du jury {n}/100", "Judges' score {n}/100", "Nota del jurado {n}/100", "Jurynote {n}/100", "Nota do júri {n}/100", "Voto della giuria {n}/100")
+k("ui.comp.fs.rank.label", "Rang {n}/{total}", "Rank {n}/{total}", "Puesto {n}/{total}", "Platz {n}/{total}", "Posição {n}/{total}", "Posizione {n}/{total}")
+k("ui.comp.fs.record.label", "Nouveau record du parc !", "New park record!", "¡Nuevo récord del parque!", "Neuer Parkrekord!", "Novo recorde do parque!", "Nuovo record del parco!")
+k("ui.comp.fs.tricks.label", "{n} figures", "{n} tricks", "{n} trucos", "{n} Tricks", "{n} manobras", "{n} acrobazie")
+k(
+	"ui.comp.fs.best.label",
+	"Meilleure figure : {spin}° {grab}",
+	"Best trick: {spin}° {grab}",
+	"Mejor truco: {spin}° {grab}",
+	"Bester Trick: {spin}° {grab}",
+	"Melhor manobra: {spin}° {grab}",
+	"Miglior acrobazia: {spin}° {grab}"
+)
+k("ui.comp.fs.difficulty.label", "Difficulté", "Difficulty", "Dificultad", "Schwierigkeit", "Dificuldade", "Difficoltà")
+k("ui.comp.fs.execution.label", "Exécution", "Execution", "Ejecución", "Ausführung", "Execução", "Esecuzione")
+k("ui.comp.fs.amplitude.label", "Amplitude", "Amplitude", "Amplitud", "Amplitude", "Amplitude", "Ampiezza")
+k("ui.comp.fs.chaining.label", "Enchaînement", "Flow", "Encadenado", "Verkettung", "Encadeamento", "Concatenazione")
+k("ui.comp.fs.medal.gold.label", "Or", "Gold", "Oro", "Gold", "Ouro", "Oro")
+k("ui.comp.fs.medal.silver.label", "Argent", "Silver", "Plata", "Silber", "Prata", "Argento")
+k("ui.comp.fs.medal.bronze.label", "Bronze", "Bronze", "Bronce", "Bronze", "Bronze", "Bronzo")
+k("ui.comp.fs.next.label", "Manche suivante dans {s} s", "Next round in {s} s", "Próxima ronda en {s} s", "Nächste Runde in {s} s", "Próxima ronda em {s} s", "Prossimo round tra {s} s")
+k("ui.comp.fs.close.label", "Fermer", "Close", "Cerrar", "Schließen", "Fechar", "Chiudi")
 k("ui.battle.hud.ammo.label", "Boules {n}/{max}", "Snowballs {n}/{max}", "Bolas {n}/{max}", "Schneebälle {n}/{max}", "Bolas {n}/{max}", "Palle {n}/{max}")
 k("ui.battle.hud.score.label", "Score {n}", "Score {n}", "Puntos {n}", "Punkte {n}", "Pontos {n}", "Punti {n}")
 k("ui.battle.hud.protected.label", "Protégé", "Protected", "Protegido", "Geschützt", "Protegido", "Protetto")

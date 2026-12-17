@@ -94,6 +94,9 @@ local function world(opts)
 		send = function(key, remote, payload)
 			table.insert(w.sent, { key = key, remote = remote, payload = payload })
 		end,
+		recordsGet = function(key)
+			return w.books[key]
+		end,
 		recordsUpdate = function(key, fn)
 			w.books[key] = w.books[key] or {}
 			fn(w.books[key])
@@ -726,6 +729,89 @@ H.test("exclusion mutuelle course / bataille / freestyle : une seule activité �
 	H.eq(cur, "race")
 	act:release("9", "battle")
 	H.eq(act:current("9"), "race", "on ne libère que sa propre activité")
+end)
+
+H.test("temps intermédiaires comparés au meilleur temps ; podium et ancien record dans RaceResult", function()
+	local w = world()
+	local function solo(speed)
+		w.t += 400
+		H.ok(w.c:join("1", "fixture", "classic"))
+		w.run(w.t + F.cfg.LobbySeconds + 1, 0.1, driver(w, { ["1"] = 0 }))
+		local from = #w.sent
+		w.run(w.t + 90, 0.1, driver(w, { ["1"] = speed }))
+		local cps = {}
+		for i = from + 1, #w.sent do
+			local m = w.sent[i]
+			if m.remote == "RaceState" and m.payload.phase == "event" and m.payload.event.type == "checkpoint" then
+				table.insert(cps, m.payload.event)
+			end
+		end
+		return cps, w.lastOf("1", "RaceResult")
+	end
+	local cps1, res1 = solo(30)
+	H.ok(#cps1 >= 1, "points de contrôle franchis")
+	for _, e in cps1 do
+		H.eq(e.ref, nil, "première course : aucune référence")
+	end
+	H.eq(res1.previousBest, nil)
+	local cps2, res2 = solo(40)
+	H.eq(#cps2, #cps1)
+	for i, e in cps2 do
+		H.ok(e.ref ~= nil and math.abs(e.ref - cps1[i].t) < 1e-6, "référence = temps de la course précédente")
+		H.ok(e.delta < 0 and math.abs(e.delta - (e.t - e.ref)) < 0.002, "en avance : écart négatif")
+	end
+	H.ok(res2.personalBest)
+	H.eq(res2.previousBest, res1.time, "ancien record fourni pour afficher l'écart")
+	H.ok(res2.podium ~= nil and #res2.podium <= 3)
+	-- course plus lente : écart positif, pas de nouveau record, référence conservée
+	local cps3, res3 = solo(20)
+	H.ok(cps3[1].delta > 0, "en retard : écart positif")
+	H.ok(not res3.personalBest)
+end)
+
+H.test("bataille : joueur coincé ou tombé hors de l'arène remis à un point d'apparition, sans pénalité ; les autres intacts", function()
+	local Recovery = require("../src/ServerScriptService/SnowBattle/Recovery")
+	local w = battleWorld()
+	w.deps.modules.Recovery = Recovery
+	for _, k in { "1", "2", "3", "4" } do
+		w.c:join(k, "ffa")
+		w.positions[k] = v(0, 1, 0)
+		w.t += w.cfg.ActionCooldown + 0.01
+	end
+	w.run(w.t + w.cfg.LobbySeconds + 1, 0.1)
+	local m = select(2, next(w.c.matches))
+	H.ok(m ~= nil, "match créé")
+	H.ok(m.recovery ~= nil, "filet actif (" .. tostring(w.cfg.Recovery) .. ")")
+	w.run(w.t + w.cfg.CountdownSeconds + 1, 0.1)
+	H.eq(m.core.phase, "running")
+	local spawn1 = w.respawns["1"]
+	w.positions["1"] = v(9000, 1, 9000) -- tombé / sorti du terrain
+	for _, k in { "2", "3", "4" } do
+		w.positions[k] = w.respawns[k] -- restent en place
+	end
+	local before = 0
+	for _, e in w.sent do
+		if e.remote == "BattleEvent" and e.payload.type == "recovered" then
+			before += 1
+		end
+	end
+	local cfgR = w.cfg.Recovery
+	w.run(w.t + cfgR.Seconds + 1, 0.1, function()
+		for _, k in { "2", "3", "4" } do
+			w.positions[k] = w.respawns[k]
+		end
+	end)
+	local recovered = {}
+	for _, e in w.sent do
+		if e.remote == "BattleEvent" and e.payload.type == "recovered" then
+			table.insert(recovered, e)
+		end
+	end
+	H.eq(#recovered - before, 1, "une seule remise")
+	H.eq(recovered[#recovered].key, "1", "envoyée au joueur concerné uniquement")
+	H.ok(w.positions["1"] ~= nil and math.abs(w.positions["1"].X) < 5000, "replacé dans l'arène")
+	H.ok(spawn1 ~= nil)
+	H.ok(m.core.players["1"].alive and m.core.players["1"].hp > 0, "aucune pénalité de vie")
 end)
 
 H.finish("controllers")

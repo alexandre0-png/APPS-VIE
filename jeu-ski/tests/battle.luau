@@ -198,6 +198,8 @@ H.test("portée : dégâts réduits au loin, expiration au-delà de la portée m
 	local evs = B.run(m, t, t + 2, 0.05)
 	local hit = B.find(evs, "hit")[1]
 	H.ok(hit, "touché à 120 studs")
+	H.ok(hit.pos ~= nil and hit.pos.Z > 0, "point d'impact fourni (chiffre de dégâts)")
+	H.ok(hit.from ~= nil, "position du tireur fournie (flèche de provenance)")
 	H.ok(hit.damage < sb.Damage and hit.damage >= sb.Damage * sb.MinDamageFraction, "dégâts à 120 studs : " .. hit.damage)
 	-- hors de portée : cible à 400 studs
 	local players2 = trio()
