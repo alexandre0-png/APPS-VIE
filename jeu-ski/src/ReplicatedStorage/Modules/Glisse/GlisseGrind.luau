@@ -98,14 +98,15 @@ end
 
 -- Avance de dt. inp = { steer, jump } ; noise : -1..1 (perturbation d'équilibre, injectée pour rester déterministe).
 -- Retour : nil (continue) ou { reason = "end" | "jump" | "balance" | "slow" }.
-function Grind.step(cfg: any, g: any, inp: any, dt: number, noise: number?): any?
+-- cap : plafond de vitesse (assistance débutant comprise), sinon world.maxSpeed.
+function Grind.step(cfg: any, g: any, inp: any, dt: number, noise: number?, cap: number?): any?
 	local gc = cfg.grind
 	dt = if finite(dt) then clamp(dt, 0, 0.1) else 0
 	local rail = g.rail
 	-- pente le long du rail (dans le sens de marche) : la gravité accélère en descente
 	local slope = rail.dir.Y * g.dir -- composante verticale du sens de marche (négative en descente)
 	local accel = -cfg.world.gravity * slope - gc.friction - gc.dragK * g.speed * g.speed
-	g.speed = math.min(g.speed + accel * dt, cfg.world.maxSpeed)
+	g.speed = math.min(g.speed + accel * dt, if finite(cap) then cap :: number else cfg.world.maxSpeed)
 	g.along += g.speed * g.dir * dt
 	g.time += dt
 	-- équilibre : dérive naturelle (croît avec le temps et la vitesse), corrigée par le virage
@@ -114,7 +115,11 @@ function Grind.step(cfg: any, g: any, inp: any, dt: number, noise: number?): any
 	local steer = if finite(inp and inp.steer) then clamp(inp.steer, -1, 1) else 0
 	g.balance += (g.drift * gc.driftRate * (1 + g.time * gc.driftGrowth) + steer * gc.balanceControl) * dt
 	g.balance = clamp(g.balance, -1.5, 1.5)
-	if inp and inp.jump then
+	-- saut de sortie sur un NOUVEL appui (la touche tenue à l'arrivée ne fait pas rebondir)
+	local jump = inp ~= nil and inp.jump == true
+	local pressed = jump and not g.jumpHeld
+	g.jumpHeld = jump
+	if pressed then
 		return { reason = "jump" }
 	end
 	if math.abs(g.balance) >= 1 then

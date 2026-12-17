@@ -437,48 +437,77 @@ end
 -- Suivi des grinds : échantillons dont le raycast SERVEUR touche un rail (s.rail = { id, kind, along }).
 -- Un grind compte s'il dure assez, progresse le long du rail (pas de station immobile) à une vitesse plausible.
 -- Retour : événements { type = "grind", t, duration, kind } | { type = "rejected", reason = "grind_speed" | "grind_stall" }.
+-- Clôture d'un grind (après le délai de reprise) : figure, ou refus motivé, ou rien.
+local function grindClose(run: any, g: any, crashed: boolean, out: { any })
+	local gc = run.cfg.grind
+	local duration = g.lastT - g.t0
+	local progress = math.abs(g.lastAlong - g.along0)
+	run.railLast = run.railLast or {}
+	if duration >= gc.minDuration then
+		run.railLast[g.id] = g.lastT -- délai par rail (pas d'allers-retours)
+	end
+	if g.bad then
+		table.insert(out, { type = "rejected", t = g.lastT, reason = g.bad })
+	elseif not (g.noScore or crashed) and duration >= gc.minDuration then
+		-- (même rail repris dans le délai, ou chute : aucun point, rien de suspect)
+		if progress < gc.minProgressSpeed * duration then
+			table.insert(out, { type = "rejected", t = g.lastT, reason = "grind_stall" })
+		else
+			table.insert(out, { type = "grind", t = g.lastT, duration = duration, kind = g.kind })
+		end
+	end
+end
+
 local function grindTrack(run: any, s: any): { any }
 	local out = {}
 	local cfg = run.cfg
 	local gc = cfg.grind
-	local g = run.grind
 	local r = s.rail
 	-- stabilisation (placement de concours, correction AntiExploit) : aucun grind compté
 	local valid = type(r) == "table" and type(r.id) == "string" and finite(r.along) and not s.crashed and finite(s.t) and not run.tracker.settling
+	-- grind en cours qui s'arrête : mis en attente le temps de la reprise possible (saut de sortie retombé dessus)
+	local g = run.grind
 	if g and (not valid or r.id ~= g.id) then
-		-- fin du grind en cours
 		run.grind = nil
-		local duration = g.lastT - g.t0
-		local progress = math.abs(g.lastAlong - g.along0)
-		run.railLast = run.railLast or {}
-		if duration >= gc.minDuration then
-			run.railLast[g.id] = g.lastT -- délai par rail (pas d'allers-retours)
-		end
-		if g.bad then
-			table.insert(out, { type = "rejected", t = s.t, reason = g.bad })
-		elseif duration >= gc.minDuration then
-			if progress < gc.minProgressSpeed * duration then
-				table.insert(out, { type = "rejected", t = s.t, reason = "grind_stall" })
-			elseif not s.crashed then
-				table.insert(out, { type = "grind", t = g.lastT, duration = duration, kind = g.kind })
-			end
+		if s.crashed then
+			grindClose(run, g, true, out)
+		else
+			run.grindHold = g
 		end
 		g = nil
 	end
+	-- grind en attente : repris (même rail, dans le délai) ou clos
+	local held = run.grindHold
+	if held then
+		if valid and r.id == held.id and s.t - held.lastT <= gc.mergeGap then
+			run.grind = held
+			run.grindHold = nil
+			g = held
+		elseif s.crashed or not finite(s.t) or s.t - held.lastT > gc.mergeGap or (valid and r.id ~= held.id) then
+			run.grindHold = nil
+			grindClose(run, held, s.crashed == true, out)
+		end
+	end
 	if valid then
-		if g == nil then
-			-- entrée : depuis les airs (ou déjà au-dessus de la neige), et pas sur un rail repris trop tôt
+		if g == nil and run.grindHold == nil then
+			-- entrée : depuis les airs (ou déjà au-dessus de la neige)
 			local prev = run.tracker.last
 			local fromAbove = run.tracker.inAir or (prev ~= nil and finite(prev.groundY) and prev.y - prev.groundY > gc.entryAboveSnow)
 			local last = run.railLast and run.railLast[r.id]
-			local bad = nil
-			if not fromAbove then
-				bad = "grind_entry"
-			elseif last and s.t - last < gc.railCooldown then
-				bad = "grind_repeat"
-			end
-			run.grind = { id = r.id, kind = if r.kind == "box" then "box" else "rail", t0 = s.t, along0 = r.along, lastT = s.t, lastAlong = r.along, dir = nil, slope = r.slope, minV = nil, bad = bad }
-		else
+			run.grind = {
+				id = r.id,
+				kind = if r.kind == "box" then "box" else "rail",
+				t0 = s.t,
+				along0 = r.along,
+				lastT = s.t,
+				lastAlong = r.along,
+				dir = nil,
+				slope = r.slope,
+				minV = nil,
+				bad = if fromAbove then nil else "grind_entry",
+				noScore = last ~= nil and s.t - last < gc.railCooldown,
+			}
+		elseif g then
 			local dt = s.t - g.lastT
 			if dt > 0 then
 				local d = r.along - g.lastAlong
@@ -499,8 +528,7 @@ local function grindTrack(run: any, s: any): { any }
 				if s.t - g.t0 > gc.settleTime and v < gc.minSpeed * gc.minSampleSpeedFrac then
 					g.bad = g.bad or "grind_stall"
 				end
-				-- en montée, la vitesse ne peut que baisser (friction + gravité)
-				-- (comparée à la plus faible vitesse mesurée depuis l'entrée : une accélération lente est vue aussi)
+				-- en montée, la vitesse ne peut pas dépasser la plus faible mesurée (friction + gravité)
 				if g.dir and finite(r.slope) and r.slope * g.dir > 0.05 and g.minV and v > g.minV + gc.climbSlack then
 					g.bad = g.bad or "grind_climb"
 				end
@@ -555,6 +583,22 @@ end
 -- Fin de session : résumé et plan de récompense (nil si rien à récompenser).
 -- plan = { rewardKey = "freestyle", quality = factor, result = "finish", txId } pour Progression.reportPlan.
 function Validator.finishRun(run: any, now: number, userId: number): (any, any?)
+	-- grind en cours ou en attente : clos avant le résumé
+	for _, g in { run.grind, run.grindHold } do
+		local out = {}
+		grindClose(run, g, false, out)
+		for _, e in out do
+			if e.type == "grind" then
+				local trick = run.Tricks.onGrind(run.session, e.t, e.duration, e.kind, Validator.grindPoints(run.cfg, e.duration, e.kind))
+				if trick then
+					table.insert(run.landed, trick)
+				end
+			elseif e.type == "rejected" then
+				run.rejected[e.reason] = (run.rejected[e.reason] or 0) + 1
+			end
+		end
+	end
+	run.grind, run.grindHold = nil, nil
 	local summary = run.Tricks.finish(run.session)
 	summary.durationSec = math.max(0, now - run.startedAt)
 	summary.startedAt = run.startedAt

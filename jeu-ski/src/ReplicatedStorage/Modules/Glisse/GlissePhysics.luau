@@ -193,10 +193,19 @@ function Physics.newState(ctx: any, pos: Vec, yaw: number?): any
 end
 
 local function snapshot(s: any): any
-	return table.clone(s)
+	local c = table.clone(s)
+	if s.grind then
+		c.grind = table.clone(s.grind) -- l'état de grind est modifié sur place : copie à part
+	end
+	return c
 end
 
 local function restore(s: any, c: any)
+	for k in s do
+		if c[k] == nil then
+			s[k] = nil -- clés créées pendant le pas en échec (grind…)
+		end
+	end
 	for k, v in c do
 		s[k] = v
 	end
@@ -276,6 +285,8 @@ local function crash(ctx: any, s: any, reason: string, events: { Event })
 	s.carving = false
 	s.skidding = false
 	s.plowing = false
+	-- chute pendant un grind : le grind s'arrête (pas de points après une chute)
+	s.grind, s.grinding = nil, false
 	-- salto interrompu : le corps n'est plus affiché retourné (ni lu comme tel par le serveur au saut suivant)
 	s.flip, s.flipRate, s.airFlip = 0, 0, 0
 	-- une direction déjà tenue au moment de la chute ne relève pas : il faut un NOUVEL appui (pas d'arrêt net
@@ -872,7 +883,7 @@ end
 local function grindSubstep(ctx: any, s: any, inp: Input, h: number, events: { Event })
 	local G = ctx.Grind
 	local g = s.grind
-	local ev = G.step(ctx.cfg, g, inp, h, math.sin(s.time * 7.3 + g.rail.length))
+	local ev = G.step(ctx.cfg, g, inp, h, math.sin(s.time * 7.3 + g.rail.length), speedCap(ctx))
 	s.time += h
 	local pos, vel = G.pose(g)
 	s.pos = pos
@@ -894,6 +905,8 @@ local function grindSubstep(ctx: any, s: any, inp: Input, h: number, events: { E
 			s.vel = s.vel + side * gc.exitSidePush
 		end
 		s.pos = s.pos + g.rail.up * 0.2
+		-- pas de reprise immédiate du même rail (sinon la perte d'équilibre ou le bout ramènent dessus aussitôt)
+		s.grindBlock = { id = g.rail.id, untilT = s.time + ctx.cfg.grind.reentryBlock }
 		takeoff(s, events)
 		table.insert(events, { type = "grind_end", duration = g.time, kind = g.rail.kind, reason = ev.reason, railId = g.rail.id })
 	end
@@ -905,18 +918,62 @@ local function tryGrind(ctx: any, s: any, events: { Event })
 	if s.crashed or s.grind or not ctx.rails or not G then
 		return
 	end
+	-- rail le plus proche (latéralement) parmi ceux qui acceptent l'entrée
+	local best, bestDir, bestLat = nil, nil, math.huge
+	local block = s.grindBlock
 	for _, rail in ctx.rails do
-		local dir = G.canEnter(ctx.cfg, rail, s.pos, s.vel)
-		if dir then
-			s.grind = G.newState(ctx.cfg, rail, dir, s.pos, s.vel)
-			s.grinding = true
-			s.grounded = true
-			s.airTime = 0
-			s.flip, s.flipRate = 0, 0
-			table.insert(events, { type = "grind_start", kind = rail.kind, railId = rail.id })
-			return
+		if not (block and block.id == rail.id and s.time < block.untilT) then
+			local dir = G.canEnter(ctx.cfg, rail, s.pos, s.vel)
+			if dir then
+				local _, lat = G.project(rail, s.pos)
+				if lat < bestLat then
+					best, bestDir, bestLat = rail, dir, lat
+				end
+			end
 		end
 	end
+	if not best then
+		return
+	end
+	local rail = best
+	if not s.grounded then
+		-- réception sur le rail jugée comme une réception : salto non fini ou corps en travers = chute
+		local disc = discOf(ctx)
+		local tol = toleranceMult(ctx, s)
+		local fwd = Physics.yawVector(ctx.V, s.yaw)
+		local axis = rail.dir * bestDir
+		local mis = math.acos(clamp(fwd:Dot(axis) / math.max(1e-6, fwd.Magnitude * axis.Magnitude), -1, 1))
+		if disc.allowSwitchLanding and mis > PI / 2 then
+			mis = PI - mis
+		end
+		local flipTol = (disc.maxLandFlip or math.rad(40)) * tol
+		local flipMis = math.abs(wrapAngle(s.flip or 0))
+		if flipMis > flipTol or mis > disc.maxLandYaw * tol then
+			crash(ctx, s, if flipMis > flipTol then "reception_salto" else "reception_travers", events)
+			return
+		end
+		-- la figure faite avant le rail est notée comme une réception (même règle que le serveur)
+		table.insert(events, {
+			type = "land",
+			airTime = s.airTime,
+			airYaw = s.airYaw,
+			airFlip = s.airFlip,
+			impact = 0,
+			misalign = mis,
+			switch = false,
+			misalignIgnored = false,
+			quality = 1 - mis / (disc.maxLandYaw * tol),
+			alignQuality = math.max(0, 1 - mis / disc.maxLandYaw),
+			onRail = true,
+		})
+	end
+	s.grind = G.newState(ctx.cfg, rail, bestDir, s.pos, s.vel)
+	s.grind.jumpHeld = s.jumpHeldPrev or false
+	s.grinding = true
+	s.grounded = true
+	s.airTime = 0
+	s.flip, s.flipRate, s.airFlip = 0, 0, 0
+	table.insert(events, { type = "grind_start", kind = rail.kind, railId = rail.id })
 end
 
 -- Avance la simulation de dt secondes. Retourne la liste d'événements (takeoff, land, jump, crash, getup, collide,

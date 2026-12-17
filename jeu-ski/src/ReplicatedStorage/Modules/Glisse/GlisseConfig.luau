@@ -616,6 +616,7 @@ GlisseConfig.grind = {
 	driftGrowth = 0.35, -- l'équilibre se corse avec la durée
 	balanceControl = 2.2, -- correction par le virage
 	exitJump = 18, -- studs/s vers le haut au saut de sortie
+	reentryBlock = 0.4, -- s sans reprise du même rail après une sortie
 	exitSidePush = 6, -- studs/s de côté en perdant l'équilibre
 	minDuration = 0.3, -- s : en dessous, pas de figure
 	maxDuration = 6, -- s comptées au plus
@@ -627,6 +628,7 @@ GlisseConfig.grind = {
 	serverAbove = 1.2, -- studs au-dessus du dessus
 	entryAboveSnow = 0.3, -- entrée : l'échantillon d'avant doit être en l'air (ou au-dessus de la neige)
 	railCooldown = 8, -- s avant de pouvoir être noté de nouveau sur le même rail
+	mergeGap = 0.5, -- s : reprise du même rail dans ce délai = suite du même grind (saut de sortie retombé dessus)
 	settleTime = 0.2, -- s de mise en place avant le contrôle de vitesse par échantillon
 	minSampleSpeedFrac = 0.4, -- vitesse min par échantillon = minSpeed × 0,4
 	climbSlack = 4, -- studs/s : en montée, la vitesse ne peut pas dépasser la plus faible mesurée + ceci

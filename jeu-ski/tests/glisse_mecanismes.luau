@@ -137,6 +137,11 @@ do
 				table.insert(out, e)
 			end
 		end
+		-- la suite du flux (au sol) clôt le grind en attente de reprise
+		local last = samples[#samples]
+		for _, e in Validator.runPush(run, { t = last.t + 1, x = last.x, y = 0, z = last.z - 20, groundY = 0, yaw = 0 }) do
+			table.insert(out, e)
+		end
 		return out
 	end
 	local function railRun(duration: number, speed: number, hz: number, alongFn: ((number) -> number)?)
@@ -244,7 +249,7 @@ do
 			grinds += 1
 		end
 	end
-	check("triche : même rail repris dans le délai -> 1 seul grind compté", grinds == 1 and find(outAgain, "rejected", "grind_repeat") ~= nil, grinds)
+	check("même rail repris dans le délai -> 1 seul grind compté, sans signalement", grinds == 1 and find(outAgain, "rejected") == nil, grinds)
 	-- montée qui accélère
 	local climb = { { t = -0.3, x = 0, y = 0, z = 6, groundY = 0, yaw = 0 }, { t = 0, x = 0, y = 2.8, z = 0, groundY = 0, yaw = 0 } }
 	for i = 0, 30 do

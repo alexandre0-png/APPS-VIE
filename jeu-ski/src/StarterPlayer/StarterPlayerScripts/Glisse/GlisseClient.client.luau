@@ -951,8 +951,8 @@ RunService.PreSimulation:Connect(function(dt: number)
 	local prev = st.pos
 	local events = Physics.step(s.ctx, st, inp, s.sample, dt)
 	-- grind en cours : compteur de points en direct (calcul local, le serveur valide à la sortie)
-	if st.grind then
-		hud:grindLive(Grind.points(Config, math.max(st.grind.time, Config.grind.minDuration), st.grind.rail.kind))
+	if st.grind and st.grind.time >= Config.grind.minDuration then
+		hud:grindLive(Grind.points(Config, st.grind.time, st.grind.rail.kind))
 	else
 		hud:grindLive(nil)
 	end
