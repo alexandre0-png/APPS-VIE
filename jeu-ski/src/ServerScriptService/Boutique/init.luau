@@ -115,7 +115,8 @@ function Boutique.init(deps)
 			ok, err = Boutique.Products.prompt(player, key)
 		end
 		if not ok then
-			announce(player, kind, key, "failed", nil) -- refus (hors vente, déjà possédé…) : fin immédiate de l'attente client
+			-- refus : « busy » = un achat de ce produit est déjà en attente (le client reste en confirmation) ; sinon « failed »
+			announce(player, kind, key, if err == "busy" then "busy" else "failed", nil)
 			router.fire(Names.Notify, player, "shop.err." .. ErrorCodes.code(err))
 		end
 	end)
