@@ -55,8 +55,19 @@ Statut : tout le code est vérifié par tests logiques (Lune) et analyse statiqu
 - Sons : pas de silence entre deux boucles lors d'un changement d'ambiance (fondu de 4 s), vent léger puis vent fort selon les rafales, nuit très basse, étouffé à l'intérieur ; volume piloté par le curseur « Ambiance ». Si une clé de `Config/Sounds` est muette (id 0, modération), aucune erreur dans la sortie.
 - Mobile : compter les couches audio actives (2 en qualité 1, 3 en qualité 2) et vérifier les 30 images/s en tempête.
 
+## Événements, cycle et tempête
+- Régler `CycleMinutes` bas (par exemple 20) pour voir un cycle entier en quelques minutes ; vérifier l'ordre brume matinale, jour, altitude, neige, coucher, nuit, et le tour d'horloge sans saut (nuit vers brume passe par l'aube).
+- Lever (entrée dans la brume) et coucher : transitions plus lentes (60 s et 45 s) et sans à-coup ; lampes à demi allumées pendant le coucher, éteintes à la brume.
+- Annonce : environ 120 s avant la neige, un toast « Tempête dans 2 min » en 6 langues (essayer plusieurs langues) ; avec deux joueurs, un seul toast chacun ; quitter et revenir pendant le préavis ne rejoue pas le toast. Lire `Ski_Storm` et `Ski_StormAt` dans l'Explorer (ReplicatedStorage, panneau Attributes).
+- Tempête : neige dense, vent fort (flocons très inclinés, rafales), brouillard plus épais, montée en 30 s, aucune éclaircie périodique.
+- Éclaircie finale (90 s) : la neige et le vent retombent, halo très discret (rayons, léger éclat chaud) sans coloration criarde ; absent en qualité 1-2 et avec « réduire les effets ».
+- Arrivée en cours de transition (rejoindre un serveur de test lancé depuis 10 s, 20 s, 40 s après un changement) : l'écran apparaît dans l'état des autres joueurs, sans flash.
+- Intérieur : gares et tapis couverts (tag Interior, parfois sur un Model ou une pièce invisible) coupent la neige ; sol d'une gare couverte compris ; un toit translucide ou non solide ne la coupe pas.
+- Fenêtres, enseignes, lampadaires du village et des gares remplacées : s'allument avec le coucher et la nuit ; un Model entier de fenêtres s'allume d'un bloc.
+- Fondus : les sons et le givre montent et descendent en douceur, sans paliers audibles même en qualité 1 (météo à 1 Hz).
+
 ## Non testé à ce jour
-Tout le rendu et tout ce qui précède dans « Météo, vent, intérieur » (météo, vent, détection d'intérieur par raycast, givre, sons, aurore, scintillement) ; tout le rendu (couleurs, exposition, nuages, étoiles, fondu des lumières, Neon, particules), l'effet de la qualité mobile, la performance réelle, la compatibilité manette et mobile des réglages, StreamingEnabled en conditions réelles, `luau-analyze` (outil absent de l'environnement).
+Tout le rendu, les événements et l'annonce de tempête réels (envoi de `Notify`, toast, langues), la reprise à l'arrivée, et tout ce qui précède dans « Météo, vent, intérieur » (météo, vent, détection d'intérieur par raycast, givre, sons, aurore, scintillement) ; tout le rendu (couleurs, exposition, nuages, étoiles, fondu des lumières, Neon, particules), l'effet de la qualité mobile, la performance réelle, la compatibilité manette et mobile des réglages, StreamingEnabled en conditions réelles, `luau-analyze` (outil absent de l'environnement).
 
 ## Défauts bas connus (non bloquants, revue 2026-12-16)
 - `NightLights` : une lampe taguée déjà allumée à l'origine reste à Brightness 0 après la première nuit ; poser les `NightLamp` éteintes (comme SignBuilder).
@@ -68,3 +79,9 @@ Tout le rendu et tout ce qui précède dans « Météo, vent, intérieur » (mé
 - `AmbienceCore.validate` accepte deux couches audio de même clé et une couche au nom inconnu (muette) : suivis par `H.known` dans `tests/ambience_qa.luau`.
 - Fondus audio et givre : avancés au rythme `weatherHz` (1 Hz en qualité 1) sans interpolation, donc par paliers possibles : à écouter/voir dans Studio.
 - `AmbienceController` : déclaration anticipée de `applySnow` à 2 paramètres (3 réels) ; `render()` réécrit les propriétés à chaque cycle même sans changement ; le rayon vers le bas ne filtre pas CanCollide/transparence (brume basse).
+
+## Défauts bas connus — lot événements (revue 2026-12-17, non bloquants)
+- `stormPhaseAt` ne regarde que l'étape qui précède la tempête : si `Storm.warningSeconds` dépasse la durée de cette étape, le toast part mais `Ski_Storm` n'affiche `warning` qu'en retard. Config actuelle (58 min, 120 s) non touchée ; suivi par `H.known` dans `tests/ambience_qa.luau`. `validate` devra comparer le préavis à l'étape précédente.
+- `CycleMinutes` minimal valide avec la config actuelle : environ 16 min (la plage annoncée 10..240 est plus large que ce que `validate` accepte).
+- Fenêtres/enseignes en Model : pièces prises en instantané à l'enregistrement (pièces streamées plus tard non pilotées).
+- Fin d'override : un `storm_warning` tombant dans le dernier tick peut être annoncé pendant une tempête déjà active.

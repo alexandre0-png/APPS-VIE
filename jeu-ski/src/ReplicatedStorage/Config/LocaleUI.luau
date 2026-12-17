@@ -555,6 +555,10 @@ k(
 	"Controller: sinistra / destra su un cursore per regolarlo."
 )
 
+-- Ambiance : événements annoncés par le serveur (Notify). Le texte indique la durée de préavis de Config/Ambiences.Events.Storm
+-- (120 s = « 2 min ») : un test échoue si le préavis change sans que ce texte soit mis à jour.
+k("ambiance.storm_warning", "Tempête dans 2 min", "Storm in 2 min", "Tormenta en 2 min", "Sturm in 2 Min.", "Tempestade em 2 min", "Tempesta tra 2 min")
+
 -- Courses : erreurs serveur (Notify), lobby, résultats ------------------------------------------
 k(
 	"race.error.cooldown",

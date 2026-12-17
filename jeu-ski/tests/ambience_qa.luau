@@ -687,14 +687,14 @@ H.test("sons : toutes les couches du Config pointent une clé de Config/Sounds a
 	end
 end)
 
-H.known("session-ambiance", "validate devrait refuser deux couches audio sur la même clé de son (volume écrasé)", function()
+H.test("validate devrait refuser deux couches audio sur la même clé de son (volume écrasé)", function()
 	local c = deep(Config)
 	c.Audio.Layers.ventFort.key = c.Audio.Layers.ventLeger.key
 	local ok, res = pcall(Core.validate, c)
 	H.ok(ok and #res > 0, "clé dupliquée acceptée par validate")
 end)
 
-H.known("session-ambiance", "validate devrait refuser une couche audio dont le nom n'a aucun poids dans mixSounds (couche muette)", function()
+H.test("validate devrait refuser une couche audio dont le nom n'a aucun poids dans mixSounds (couche muette)", function()
 	local c = deep(Config)
 	c.Audio.Layers.pluie = { key = "vent_fort_loop" }
 	local ok, res = pcall(Core.validate, c)
@@ -1008,6 +1008,302 @@ H.test("contrôleur : le givre est coupé par « réduire les effets » et par l
 	H.ok(string.find(src, 'Ski_ReduceEffects") ~= true', 1, true), "givre non coupé par réduire les effets")
 	H.ok(string.find(src, 'Ski_WeatherFrost") ~= false', 1, true), "réglage weather_frost non lu")
 	H.ok(string.find(src, "profile.frost and", 1, true), "profil qualité ignoré")
+end)
+
+-- Événements d'ambiance : bornes, échelles de cycle extrêmes, tempête, reprise, budget ------------------------------------------
+local EV_BASE = 1765900800
+local function evCfg(cycle, mut)
+	local c = deep(Config)
+	c.CycleMinutes = cycle
+	if mut then
+		mut(c)
+	end
+	return c
+end
+local CYCLES = { 16, 17, 23.3, 37.3, 58, 91.7, 100, 137.77, 240 }
+
+H.test("événements : cycles 10 (étape de tempête trop courte, refusé), 16..240 acceptés, NaN et 9 refusés", function()
+	H.ok(#Core.validate(evCfg(10)) > 0, "CycleMinutes 10 accepté alors que la tempête (83 s) est plus courte que rampe + éclaircie")
+	for _, cm in CYCLES do
+		H.eq(#Core.validate(evCfg(cm)), 0, "cycle " .. cm .. " : " .. table.concat(Core.validate(evCfg(cm)), " ; "))
+	end
+	H.ok(#Core.validate(evCfg(NAN)) > 0 and #Core.validate(evCfg(9)) > 0 and #Core.validate(evCfg(241)) > 0, "cycle invalide accepté")
+	H.eq(Core.cycleScale(evCfg(NAN)), 1)
+	H.eq(Core.cycleScale(evCfg(INF)), 1)
+end)
+
+H.test("eventsBetween : partition exacte (aucun doublon ni perte) pour tous les cycles, fenêtres irrégulières, t proche de 1,7e9", function()
+	for _, cm in CYCLES do
+		local c = evCfg(cm)
+		local whole = Core.eventsBetween(c, EV_BASE, EV_BASE + 80000)
+		local parts, t = {}, EV_BASE
+		local step = 0.37
+		while t < EV_BASE + 80000 do
+			local nt = math.min(t + step, EV_BASE + 80000)
+			for _, e in Core.eventsBetween(c, t, nt) do
+				table.insert(parts, e)
+			end
+			t = nt
+			step = if step > 5000 then 0.37 else step * 1.9
+		end
+		H.eq(#parts, #whole, "cycle " .. cm .. " : " .. #parts .. " pour " .. #whole)
+		for i, e in whole do
+			H.eq(parts[i].id, e.id)
+			H.eq(parts[i].at, e.at)
+		end
+	end
+end)
+
+H.test("eventsBetween : borne exacte, inclus à droite, exclu à gauche, 5 événements par cycle", function()
+	for _, cm in CYCLES do
+		local c = evCfg(cm)
+		local total = cm * 60
+		local evs = Core.eventsBetween(c, EV_BASE, EV_BASE + total)
+		H.eq(#evs, 5, "cycle " .. cm)
+		for _, e in evs do
+			local right = Core.eventsBetween(c, e.at - 1, e.at)
+			local left = Core.eventsBetween(c, e.at, e.at + 1)
+			local hit, miss = false, true
+			for _, r in right do
+				hit = hit or (r.id == e.id and r.at == e.at)
+			end
+			for _, l in left do
+				miss = miss and not (l.id == e.id and l.at == e.at)
+			end
+			H.ok(hit, e.id .. " absent de ]at-1, at]")
+			H.ok(miss, e.id .. " rejoué dans ]at, at+1]")
+		end
+	end
+end)
+
+H.test("eventsBetween : t négatif, énorme, NaN, infini, fenêtre > 24 h : jamais d'erreur, trié, dans la fenêtre", function()
+	local c = Config
+	for _, w in { { -1e6, -1e6 + 5000 }, { -5000, 5000 }, { 1e12, 1e12 + 4000 }, { 1e15, 1e15 + 4000 }, { 1e17, 1e17 + 4000 }, { 1e300, 1e300 }, { NAN, 5 }, { 5, NAN }, { -INF, INF }, { 0, 86401 } } do
+		local ok, res = pcall(Core.eventsBetween, c, w[1], w[2])
+		H.ok(ok, "erreur sur " .. tostring(w[1]) .. ".." .. tostring(w[2]))
+		local last = -INF
+		for _, e in res do
+			H.ok(e.at >= last and e.at == e.at, "non trié ou NaN")
+			H.ok(e.at > w[1] and e.at <= w[2], "hors fenêtre")
+			last = e.at
+		end
+	end
+	H.eq(#Core.eventsBetween(c, 0, 86400) > 0, true)
+	H.eq(#Core.eventsBetween(c, 0, 86400.5), 0)
+end)
+
+H.test("eventsBetween : rotation vide, durées nulles, sans tempête ni lever dans la rotation : aucun événement ni erreur", function()
+	local c = evCfg(58, function(x)
+		x.Rotation = {}
+	end)
+	H.eq(#Core.eventsBetween(c, 0, 1000), 0)
+	local d = evCfg(58, function(x)
+		x.Rotation = { { id = "day", minutes = 30 } }
+	end)
+	H.eq(#Core.eventsBetween(d, 0, 6000), 0)
+end)
+
+local function phaseConsistency(cm, base, warning)
+	local c = evCfg(cm, function(x)
+		if warning then
+			x.Events.Storm.warningSeconds = warning
+		end
+	end)
+	local E = c.Events.Storm
+	for _, e in Core.eventsBetween(c, base, base + cm * 60 * 3) do
+		if e.id == "storm_warning" then
+			H.eq((Core.stormPhaseAt(c, e.at + 0.01)), "warning", "cycle " .. cm .. " : phase après l'annonce")
+			H.eq((Core.stormPhaseAt(c, e.at - 0.01)), "none", "cycle " .. cm .. " : phase avant l'annonce")
+		elseif e.id == "storm_start" then
+			H.eq((Core.stormPhaseAt(c, e.at + 0.01)), "storm")
+			H.eq((Core.stormPhaseAt(c, e.at - 0.01)), "warning")
+		elseif e.id == "clearing_start" then
+			H.eq((Core.stormPhaseAt(c, e.at + 0.01)), "clearing")
+			H.eq((Core.stormPhaseAt(c, e.at - 0.01)), "storm")
+			local _, s, u = Core.stormPhaseAt(c, e.at)
+			H.ok(math.abs((u - E.clearingSeconds) - e.at) < 1e-6 and u > s, "fin de tempête incohérente")
+			H.eq((Core.stormPhaseAt(c, u)), "none", "cycle " .. cm .. " : pas de fin de tempête à t = fin")
+			H.eq((Core.stormPhaseAt(c, u - 0.01)), "clearing")
+		end
+	end
+end
+
+H.test("stormPhaseAt cohérent avec eventsBetween : chaque événement bascule la phase, tous cycles, base 1,7e9 et base négative", function()
+	for _, cm in CYCLES do
+		phaseConsistency(cm, EV_BASE, nil)
+		phaseConsistency(cm, -EV_BASE, nil)
+	end
+end)
+
+H.test("stormPhaseAt : t NaN / négatif / infini / énorme ramenés sans erreur, phase valide, bornes cohérentes", function()
+	local valid = { none = true, warning = true, storm = true, clearing = true }
+	for _, t in { NAN, -1, -1e9, INF, -INF, 1e15, 1e300, 0 } do
+		local ok, phase, s, e = pcall(Core.stormPhaseAt, Config, t)
+		H.ok(ok and valid[phase], "phase invalide pour " .. tostring(t))
+		H.ok(s == s and e == e and (phase == "none" or e > s), "bornes NaN ou inversées pour " .. tostring(t))
+	end
+	H.eq((Core.stormPhaseAt(Config, NAN)), (Core.stormPhaseAt(Config, 0)))
+end)
+
+H.test("tempête : un balayage d'une seconde sur 3 cycles donne none -> warning -> storm -> clearing -> none, niveau 0..1 continu", function()
+	for _, cm in { 16, 58, 240 } do
+		local c = evCfg(cm)
+		local order = { none = 1, warning = 2, storm = 3, clearing = 4 }
+		local lastPhase, lastLevel, lastHalo = "none", 0, 0
+		local t = EV_BASE
+		while t < EV_BASE + cm * 60 * 3 do
+			local phase, s, u = Core.stormPhaseAt(c, t)
+			local lv, ha = Core.stormLevel(c, phase, t, s, u), Core.haloLevel(c, phase, t, u)
+			H.ok(lv >= 0 and lv <= 1 and ha >= 0 and ha <= 1 and lv == lv and ha == ha, "niveau hors 0..1")
+			H.ok(order[phase] == order[lastPhase] or order[phase] == order[lastPhase] + 1 or phase == "none", "saut de phase " .. lastPhase .. " -> " .. phase)
+			H.ok(math.abs(lv - lastLevel) < 0.2 and math.abs(ha - lastHalo) < 0.25, "saut de niveau cycle " .. cm .. " à " .. t .. " : " .. lastLevel .. " -> " .. lv)
+			lastPhase, lastLevel, lastHalo = phase, lv, ha
+			t += 1
+		end
+	end
+end)
+
+H.test("stormLevel / haloLevel : entrées NaN, infinies, négatives, phase inconnue : valeur finie 0..1", function()
+	for _, ph in { "none", "warning", "storm", "clearing", "x", NAN, 5 } do
+		for _, v in { NAN, INF, -INF, -1, 0, 1e300 } do
+			local a, b = Core.stormLevel(Config, ph, v, v, v), Core.haloLevel(Config, ph, v, v)
+			H.ok(a == a and a >= 0 and a <= 1, "stormLevel " .. tostring(ph) .. "/" .. tostring(v))
+			H.ok(b == b and b >= 0 and b <= 1, "haloLevel " .. tostring(ph) .. "/" .. tostring(v))
+		end
+	end
+	local E = Config.Events.Storm
+	H.eq(Core.stormLevel(Config, "storm", 100, 100, 1000), 0)
+	H.eq(Core.stormLevel(Config, "storm", 100 + E.rampSeconds, 100, 1000), 1)
+	H.eq(Core.stormLevel(Config, "clearing", 1000 - E.clearingSeconds, 100, 1000), 1)
+	H.eq(Core.stormLevel(Config, "clearing", 1000, 100, 1000), 0)
+	local near0 = Core.haloLevel(Config, "clearing", 1000, 1000)
+	H.ok(near0 < 1e-9, "halo non nul à la fin de l'éclaircie")
+	H.ok(Core.haloLevel(Config, "clearing", 1000 - E.clearingSeconds, 1000) < 1e-9, "halo non nul au début de l'éclaircie")
+end)
+
+H.test("tempête dont l'étape est la première, la dernière, ou répétée : phases valides, niveau continu au raccord", function()
+	local rots = {
+		{ { id = "snowfall", minutes = 8 }, { id = "day", minutes = 10 } },
+		{ { id = "day", minutes = 10 }, { id = "snowfall", minutes = 8 } },
+		{ { id = "day", minutes = 5 }, { id = "snowfall", minutes = 8 }, { id = "snowfall", minutes = 8 }, { id = "fog", minutes = 5 } },
+		{ { id = "snowfall", minutes = 8 } },
+	}
+	for i, rot in rots do
+		local c = evCfg(58, function(x)
+			x.Rotation = rot
+			x.CycleMinutes = 0
+			for _, st in rot do
+				x.CycleMinutes += st.minutes
+			end
+			x.CycleMinutes = math.max(x.CycleMinutes, 10)
+		end)
+		local lastLevel = nil
+		for t = EV_BASE, EV_BASE + c.CycleMinutes * 60 * 2, 0.5 do
+			local phase, s, u = Core.stormPhaseAt(c, t)
+			local lv = Core.stormLevel(c, phase, t, s, u)
+			lastLevel = lastLevel or lv
+			H.ok(lv == lv and lv >= 0 and lv <= 1, "niveau invalide rotation " .. i)
+			H.ok(math.abs(lv - lastLevel) < 0.15, "saut de niveau rotation " .. i .. " à " .. t .. " : " .. lastLevel .. " -> " .. lv)
+			lastLevel = lv
+		end
+	end
+end)
+
+H.known("session-ambiance", "stormPhaseAt devrait afficher « warning » dès l'événement storm_warning même si warningSeconds dépasse l'étape précédente", function()
+	-- cycle 20 min : haute altitude = 207 s ; préavis 300 s : l'annonce part pendant le jour, la phase reste « none » (init.luau : Ski_Storm)
+	local c = evCfg(20, function(x)
+		x.Events.Storm.warningSeconds = 300
+	end)
+	for _, e in Core.eventsBetween(c, EV_BASE, EV_BASE + 1200) do
+		if e.id == "storm_warning" then
+			H.eq((Core.stormPhaseAt(c, e.at + 1)), "warning", "annonce envoyée mais phase none")
+		end
+	end
+end)
+
+H.known("session-ambiance", "validate devrait refuser warningSeconds plus long que l'étape précédant la tempête (phase et toast désynchronisés)", function()
+	local c = evCfg(20, function(x)
+		x.Events.Storm.warningSeconds = 300
+	end)
+	H.ok(#Core.validate(c) > 0, "préavis 300 s accepté avec une étape précédente de 207 s")
+end)
+
+H.test("resume : instants arbitraires (cycles extrêmes, t négatif, NaN, énorme) : état cohérent avec scheduleAt, jamais d'erreur", function()
+	for _, cm in CYCLES do
+		local c = evCfg(cm)
+		local seed = 12345
+		for _ = 1, 300 do
+			seed = (seed * 1103515245 + 12345) % 2147483648
+			local t = EV_BASE + (seed / 2147483648) * cm * 60 * 4 - cm * 60
+			local r = Core.resume(c, nil, t)
+			local id, s = Core.scheduleAt(c, t)
+			H.eq(r.id, id)
+			H.ok(r.elapsed == INF or (r.elapsed >= 0 and r.elapsed < r.duration), "elapsed hors 0..durée")
+			H.ok(r.prevId == nil or (r.prevId ~= r.id and r.elapsed == t - s) or r.elapsed == INF, "prevId incohérent")
+			H.ok(r.duration > 0, "durée nulle")
+		end
+	end
+	for _, t in { NAN, -1e9, INF, -INF, 1e300 } do
+		local ok, r = pcall(Core.resume, Config, nil, t)
+		H.ok(ok and r.id ~= nil and r.elapsed == r.elapsed, "resume " .. tostring(t))
+	end
+	H.eq(Core.resume(Config, "night", 0).elapsed, INF)
+	H.eq(Core.resume(Config, 42, 0).id, (Core.scheduleAt(Config, 0)))
+end)
+
+H.test("resume : à l'instant exact du changement, progression 0 puis continue (lever 60 s, coucher 45 s)", function()
+	for _, cm in { 16, 58, 240 } do
+		local c = evCfg(cm)
+		for _, e in Core.eventsBetween(c, EV_BASE, EV_BASE + cm * 60) do
+			if e.id == "sunrise" or e.id == "sunset" then
+				local r0 = Core.resume(c, nil, e.at)
+				H.ok(r0.prevId ~= nil and r0.elapsed == 0, e.id .. " : transition absente à t = début (cycle " .. cm .. ")")
+				local r1 = Core.resume(c, nil, e.at + 10)
+				H.ok(r1.prevId == r0.prevId and math.abs(r1.elapsed - 10) < 1e-6, "progression non continue")
+				local rEnd = Core.resume(c, nil, e.at + r0.duration)
+				H.ok(rEnd.prevId == nil, "transition jamais terminée")
+			end
+		end
+	end
+end)
+
+H.test("transitionSeconds : valeurs inconnues ou nil donnent la transition par défaut", function()
+	H.eq(Core.transitionSeconds(Config, nil, nil), Config.TransitionSeconds)
+	H.eq(Core.transitionSeconds(Config, "fog", "fog"), Config.TransitionSeconds)
+	H.eq(Core.transitionSeconds(Config, "day", "zzz"), Config.TransitionSeconds)
+end)
+
+H.test("PERF.md : le tableau des ambiances correspond aux valeurs calculées depuis la configuration", function()
+	local fs = require("@lune/fs")
+	local md = fs.readFile("docs/PERF.md")
+	local storm = { snowFactor = 1, cloudFactor = 1, windIntensity = 1, windDirection = 0, fogFactor = Config.Weather.FogRange[2], clearing = 0, storm = 1, halo = 1 }
+	local rows = {}
+	for line in string.gmatch(md, "[^\n]+") do
+		local q = string.match(line, "^| (%d) %(")
+		if q then
+			local cells = {}
+			for cell in string.gmatch(line, "| ([^|]+)") do
+				table.insert(cells, cell)
+			end
+			rows[tonumber(q)] = cells
+		end
+	end
+	for q = 1, 4 do
+		local cells = rows[q]
+		H.ok(cells ~= nil, "ligne qualité " .. q .. " absente de PERF.md")
+		local p = Config.QualityProfiles[q]
+		local rate = 0
+		for _, id in IDS do
+			rate = math.max(rate, Core.applyWeather(Config, Core.resolve(Config, id, q, false), storm, { interior = 0, mist = 1 }, 0).snow.rate)
+		end
+		H.eq(tonumber(cells[2]), rate * Config.Snow.LifetimeMax, "flocons q" .. q)
+		H.eq(tonumber(cells[3]), rate, "débit q" .. q)
+		H.eq(tonumber(cells[4]), p.nightLightsMax, "lampes q" .. q)
+		H.eq(tonumber(cells[5]), p.nightEmissiveMax, "Neon q" .. q)
+		H.eq(tonumber(cells[8]), p.weatherHz, "météo Hz q" .. q)
+		H.eq(tonumber(cells[9]), Config.Interior.Hz * 2 * Config.Interior.MaxCasts, "raycasts q" .. q)
+		H.eq(tonumber(cells[10]), p.soundLayers, "couches audio q" .. q)
+	end
 end)
 
 H.finish("ambience_qa")

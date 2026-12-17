@@ -57,26 +57,63 @@ local function soundFor(key: string, id: number): Sound
 	return s
 end
 
--- ambienceId : ambiance affichée ; weather : météo lissée ; interior 0..1 ; maxLayers : profil soundLayers ; dt secondes.
-function AmbienceAudio.update(ambienceId: string, weather: any, interior: number, maxLayers: number, dt: number)
+local RunService = game:GetService("RunService")
+local targets: { [string]: number } = {}
+local fadeConnection: RBXScriptConnection? = nil
+
+local function applyLevel(s: Sound, level: number)
+	if math.abs(s.Volume - level) > 0.002 or level == 0 then
+		s.Volume = level
+	end
+	if level <= 0.001 then
+		if s.IsPlaying then
+			s:Pause() -- Playing = false à volume 0 : pas de décodage inutile
+		end
+	elseif not s.IsPlaying then
+		s:Play()
+	end
+end
+
+-- Fondu fluide entre deux mises à jour du mixage (1 à 4 Hz) : Heartbeat connecté seulement tant qu'un volume n'a pas atteint
+-- sa cible ; boucle sur 4 sons au plus, aucune allocation.
+local function fadeStep(dt: number)
+	local busy = false
+	for key, s in sounds do
+		local goal = targets[key] or 0
+		local level = levels[key]
+		if level ~= goal then
+			level = AmbienceCore.fadeVolume(level, goal, dt, Config.Audio.FadeSeconds)
+			levels[key] = level
+			applyLevel(s, level)
+			busy = busy or level ~= goal
+		end
+	end
+	if not busy and fadeConnection then
+		fadeConnection:Disconnect()
+		fadeConnection = nil
+	end
+end
+
+-- ambienceId : ambiance affichée ; weather : météo lissée ; interior 0..1 ; maxLayers : profil soundLayers.
+-- Calcule les volumes CIBLES (bas débit) ; le fondu lui-même est fait image par image par fadeStep.
+function AmbienceAudio.update(ambienceId: string, weather: any, interior: number, maxLayers: number, _dt: number?)
 	local cat = loadCatalog()
 	local mix = AmbienceCore.mixSounds(Config, cat, ambienceId, weather, interior, maxLayers)
 	for _, key in mix.keys do
 		local id = AmbienceCore.soundId(cat, key)
 		local goal = mix.volumes[key] or 0
 		if id and (goal > 0 or sounds[key]) then
-			local s = soundFor(key, id)
-			local level = AmbienceCore.fadeVolume(levels[key], goal, dt, Config.Audio.FadeSeconds)
-			levels[key] = level
-			if math.abs(s.Volume - level) > 0.004 or level == 0 then
-				s.Volume = level
+			soundFor(key, id)
+			if targets[key] ~= goal then
+				targets[key] = goal
 			end
-			if level <= 0.001 then
-				if s.IsPlaying then
-					s:Pause() -- Playing = false à volume 0 : pas de décodage inutile
-				end
-			elseif not s.IsPlaying then
-				s:Play()
+		end
+	end
+	if not fadeConnection and next(sounds) ~= nil then
+		for key in sounds do
+			if levels[key] ~= (targets[key] or 0) then
+				fadeConnection = RunService.Heartbeat:Connect(fadeStep)
+				break
 			end
 		end
 	end
@@ -84,6 +121,11 @@ end
 
 -- Nettoyage complet (aucun Sound conservé).
 function AmbienceAudio.stop()
+	if fadeConnection then
+		fadeConnection:Disconnect()
+		fadeConnection = nil
+	end
+	table.clear(targets)
 	for key, s in sounds do
 		s:Destroy()
 		sounds[key] = nil

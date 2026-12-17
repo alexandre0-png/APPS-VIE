@@ -22,9 +22,12 @@ local Ambiences = {}
 
 Ambiences.Default = "day"
 Ambiences.TransitionSeconds = 20 -- transition entre deux ambiances (interpolation côté client)
+Ambiences.CycleMinutes = 58 -- durée d'un cycle complet (min) : la rotation ci-dessous est mise à l'échelle (10..240)
 Ambiences.TickSeconds = 1 / 15 -- pas d'interpolation (15 Hz : assez fluide pour des changements lents)
 
--- Rotation serveur : suite de { id, minutes }. Un cycle complet ~ 1 h, la nuit reste courte (jeu de jour avant tout).
+-- Rotation serveur : suite de { id, minutes } = proportions de CycleMinutes (la somme des minutes sert de référence : changer
+-- CycleMinutes accélère ou ralentit tout le cycle sans toucher aux proportions). Ordre naturel : brume matinale (fog) -> jour ->
+-- haute altitude -> chutes de neige (tempête) -> coucher -> nuit -> brume matinale. La nuit reste courte (jeu de jour avant tout).
 Ambiences.Rotation = {
 	{ id = "day", minutes = 18 },
 	{ id = "high_altitude", minutes = 10 },
@@ -116,9 +119,24 @@ Ambiences.Wind = { MaxAccel = 28, CanopyShift = 18 }
 
 -- Détection d'intérieur (neige coupée sous un toit) : raycast vertical depuis la caméra, au plus Hz fois par seconde.
 -- Une pièce taguée « Interior » (ou dont un ancêtre l'est) au-dessus compte jusqu'à RayLength ; sans tag, un toit solide
--- compte seulement s'il est à moins de RoofDistance (les arbres hauts ne coupent pas la neige). Confirm = lectures
+-- compte seulement s'il est à moins de RoofDistance ; une pièce taguée sous la caméra (sol de gare couverte) compte jusqu'à FloorHeight ;
+-- MaxCasts = raycasts maximum par sens et par lecture (les pièces transparentes ou non solides sont traversées). Dans l'ordre : toit (les arbres hauts ne coupent pas la neige). Confirm = lectures
 -- identiques consécutives avant de changer d'état (hystérésis) ; FadeSeconds = fondu du débit de neige.
-Ambiences.Interior = { Hz = 4, RayLength = 40, RoofDistance = 14, Confirm = 2, FadeSeconds = 1.5, Tag = "Interior" }
+Ambiences.Interior = { Hz = 4, RayLength = 40, RoofDistance = 14, FloorHeight = 30, MaxCasts = 3, Confirm = 2, FadeSeconds = 1.5, Tag = "Interior" }
+
+-- Événements d'ambiance pilotés par le serveur (Shared/AmbiencePlanner, dérivés de l'heure serveur : une seule source de vérité) :
+--  - Sunrise / Sunset : entrée dans l'ambiance `ambience` avec une transition dédiée plus lente (transitionSeconds) ;
+--  - Storm : tempête pendant l'ambiance `ambience` (neige pleine, vent fort `wind`, brouillard +fogBoost), annoncée warningSeconds
+--    avant par un toast (Notify, clé noticeKey : le texte indique la durée, un test le vérifie), intensité montant en rampSeconds ;
+--  - clearingSeconds avant la fin de la tempête : éclaircie avec halo discret (Halo : sunRays, bloom, saturation, teinte), qualités 3-4.
+-- Publiés par le serveur : Ski_Storm (none / warning / storm / clearing), Ski_StormAt (début de la tempête, 0 si aucune),
+-- Ski_StormUntil (fin), Ski_Event / Ski_EventAt (dernier événement). Aucune remote nouvelle (Notify existe déjà).
+Ambiences.Events = {
+	Sunrise = { ambience = "fog", transitionSeconds = 60 },
+	Sunset = { ambience = "sunset", transitionSeconds = 45 },
+	Storm = { ambience = "snowfall", warningSeconds = 120, rampSeconds = 30, clearingSeconds = 90, wind = 0.85, fogBoost = 0.35, noticeKey = "ambiance.storm_warning" },
+	Halo = { MaxSunRays = 0.1, MaxBloom = 0.06, MaxSaturation = 0.06, Tint = { 255, 236, 205 }, TintMix = 0.5, CloudLift = 0.4 },
+}
 
 -- Brume de basse altitude : facteur 0..1 selon la hauteur de la caméra au-dessus du sol (rayon vers le bas),
 -- 1 sous LowHeight, 0 au-dessus de HighHeight. Gains sur Atmosphere.Haze / Density (multipliés par le profil lowFog).
@@ -302,7 +320,7 @@ Ambiences.Presets = {
 		lamps = 0, -- niveau des éclairages artificiels 0..1 (lampadaires, fenêtres, enseignes)
 		aurora = 0, -- aurore douce 0..1 (nuit seulement), teinte très discrète, coupée aux basses qualités
 		lighting = {
-			ClockTime = 12,
+			ClockTime = 8, -- brume matinale : soleil encore bas et caché (aucun soleil visible), enchaînement naturel nuit -> brume -> jour
 			GeographicLatitude = 45,
 			Brightness = 1.6,
 			ExposureCompensation = 0.2,
@@ -381,7 +399,7 @@ Ambiences.Presets = {
 -- Champs d'un profil : post, specular, diffuse, snowScale (0..1) ; haze (facteur sur Atmosphere.Haze) ; clouds (nuages actifs) ;
 -- snowMaxParticles (plafond DUR de flocons simultanés) ; snowRadius (demi-côté de la plaque de neige, studs) ;
 -- nightLightsMax / nightEmissiveMax (éclairages PointLight / surfaces Neon allumés en même temps autour de la caméra) ;
--- frost (givre d'écran), sparkle (scintillement de neige), aurora (aurore douce) : booléens ; weatherHz (mises à jour de la météo
+-- frost (givre d'écran), sparkle (scintillement de neige), halo (halo d'éclaircie après tempête), aurora (aurore douce) : booléens ; weatherHz (mises à jour de la météo
 -- par seconde, <= 4) ; soundLayers (boucles d'ambiance audibles en même temps) ; lowFog (facteur sur la brume de basse altitude).
 Ambiences.QualityProfiles = {
 	[1] = {
@@ -397,6 +415,7 @@ Ambiences.QualityProfiles = {
 		nightEmissiveMax = 24,
 		frost = false,
 		sparkle = false,
+		halo = false,
 		aurora = false,
 		weatherHz = 1,
 		soundLayers = 2,
@@ -415,6 +434,7 @@ Ambiences.QualityProfiles = {
 		nightEmissiveMax = 48,
 		frost = true,
 		sparkle = false,
+		halo = false,
 		aurora = true,
 		weatherHz = 2,
 		soundLayers = 3,
@@ -433,6 +453,7 @@ Ambiences.QualityProfiles = {
 		nightEmissiveMax = 100,
 		frost = true,
 		sparkle = true,
+		halo = true,
 		aurora = true,
 		weatherHz = 3,
 		soundLayers = 4,
@@ -451,6 +472,7 @@ Ambiences.QualityProfiles = {
 		nightEmissiveMax = 200,
 		frost = true,
 		sparkle = true,
+		halo = true,
 		aurora = true,
 		weatherHz = 4,
 		soundLayers = 4,

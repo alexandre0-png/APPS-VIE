@@ -32,8 +32,9 @@ type Record = {
 	light: Light?, -- lamp : lumière pilotée
 	baseBrightness: number,
 	origEnabled: boolean,
-	origMaterial: Enum.Material?,
-	origColor: Color3?,
+	parts: { BasePart }, -- fenêtres / enseignes : la pièce taguée, ou les pièces d'un Model tagué
+	origMaterials: { Enum.Material },
+	origColors: { Color3 },
 	level: number, -- niveau affiché 0..1 (fondu)
 	lit: boolean, -- sélectionné par le plafond de qualité
 	neonApplied: boolean, -- vrai quand NOUS avons posé Neon + couleur chaude sur cette part
@@ -83,7 +84,7 @@ local function register(kind: string, inst: Instance)
 	if records[inst] then
 		return
 	end
-	if kind ~= "lamp" and not inst:IsA("BasePart") then
+	if kind ~= "lamp" and not inst:IsA("BasePart") and not inst:IsA("Model") then
 		return
 	end
 	local counted = pending[inst] ~= nil
@@ -100,8 +101,9 @@ local function register(kind: string, inst: Instance)
 		light = nil,
 		baseBrightness = 1,
 		origEnabled = false,
-		origMaterial = nil,
-		origColor = nil,
+		parts = {},
+		origMaterials = {},
+		origColors = {},
 		level = 0,
 		lit = false,
 		neonApplied = false,
@@ -123,9 +125,27 @@ local function register(kind: string, inst: Instance)
 		rec.baseBrightness = light.Brightness
 		rec.origEnabled = light.Enabled
 	else
-		local part = inst :: BasePart
-		rec.origMaterial = part.Material
-		rec.origColor = part.Color
+		-- Part taguée, ou Model tagué : ses pièces (au plus 60, instantané à l'enregistrement)
+		local found: { BasePart } = {}
+		if inst:IsA("BasePart") then
+			found[1] = inst
+		else
+			for _, d in inst:GetDescendants() do
+				if d:IsA("BasePart") and #found < 60 then
+					table.insert(found, d)
+				end
+			end
+		end
+		if #found == 0 then
+			pending[inst] = nil
+			recordCount -= 1
+			return
+		end
+		for i, part in found do
+			rec.parts[i] = part
+			rec.origMaterials[i] = part.Material
+			rec.origColors[i] = part.Color
+		end
 	end
 	pending[inst] = nil
 	records[inst] = rec
@@ -159,21 +179,18 @@ end
 
 -- Restaure les valeurs d'origine (retrait du tag, arrêt du module).
 local function restore(rec: Record)
-	local inst = rec.inst
 	if rec.kind == "lamp" then
 		local light = rec.light
 		if light and light.Parent then
 			light.Brightness = rec.baseBrightness
 			light.Enabled = rec.origEnabled
 		end
-	elseif inst:IsA("BasePart") and inst.Parent then
+	elseif rec.neonApplied then
 		-- seulement si nous avons posé le Neon et qu'il y est toujours (un autre script a pu changer le matériau)
-		if AmbienceCore.shouldRestoreNeon(rec.neonApplied, inst.Material == Enum.Material.Neon) then
-			if rec.origMaterial then
-				inst.Material = rec.origMaterial
-			end
-			if rec.origColor then
-				inst.Color = rec.origColor
+		for i, part in rec.parts do
+			if part.Parent and AmbienceCore.shouldRestoreNeon(true, part.Material == Enum.Material.Neon) then
+				part.Material = rec.origMaterials[i]
+				part.Color = rec.origColors[i]
 			end
 		end
 		rec.neonApplied = false
@@ -189,11 +206,12 @@ local function apply(rec: Record)
 			light.Brightness = rec.baseBrightness * level
 		end
 	else
-		local part = rec.inst :: BasePart
 		if level > 0.05 then
-			part.Material = Enum.Material.Neon
 			rec.neonApplied = true
-			part.Color = (rec.origColor :: Color3):Lerp(warmColor, level)
+			for i, part in rec.parts do
+				part.Material = Enum.Material.Neon
+				part.Color = rec.origColors[i]:Lerp(warmColor, level)
+			end
 		elseif rec.neonApplied then
 			restore(rec) -- ne touche la part que si nous y avons posé le Neon
 		end

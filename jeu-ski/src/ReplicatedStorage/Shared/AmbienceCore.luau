@@ -54,7 +54,9 @@ local function inRange(v: any, lo: number, hi: number): boolean
 end
 
 -- Validation de la météo, du vent, de l'intérieur, de la brume basse, du scintillement, du givre, de l'aurore et des sons.
-local function validateWeatherConfig(cfg, err: (string) -> ())
+AmbienceCore.AudioLayerNames = { "montagne", "nuit", "ventLeger", "ventFort" } -- couches que mixSounds sait pondérer
+
+local function validateWeatherConfig(cfg, err: (string) -> (), catalog: any)
 	local W = cfg.Weather
 	if type(W) ~= "table" or type(W.Profiles) ~= "table" then
 		err("Weather absent")
@@ -114,12 +116,12 @@ local function validateWeatherConfig(cfg, err: (string) -> ())
 		end
 	end
 	section("Wind", { MaxAccel = { 0, 100 }, CanopyShift = { 0, 100 } })
-	section("Interior", { Hz = { 0.5, 4 }, RayLength = { 1, 200 }, RoofDistance = { 1, 200 }, Confirm = { 1, 10 }, FadeSeconds = { 0.1, 30 } })
+	section("Interior", { Hz = { 0.5, 4 }, RayLength = { 1, 200 }, RoofDistance = { 1, 200 }, FloorHeight = { 1, 200 }, MaxCasts = { 1, 5 }, Confirm = { 1, 10 }, FadeSeconds = { 0.1, 30 } })
 	section("LowFog", { LowHeight = { 0, 100 }, HighHeight = { 1, 500 }, HazeGain = { 0, 3 }, DensityGain = { 0, 1 }, RayLength = { 1, 500 } })
 	section("Sparkle", { MaxBloom = { 0, 0.3 }, MinElevation = { 0, 90 }, FullElevation = { 1, 90 }, SnowCutoff = { 1, 400 } })
 	section("Frost", { MaxOpacity = { 0, 0.6 }, FadeSeconds = { 0.5, 60 }, WindThreshold = { 0, 1 }, SnowRef = { 0.001, 1 }, EdgeFraction = { 0.02, 0.4 } })
 	section("Aurora", { Strength = { 0, 0.25 }, PeriodSeconds = { 10, 3600 } })
-	section("Audio", { FadeSeconds = { 0.1, 60 }, InteriorGain = { 0, 1 }, StrongFrom = { 0, 1 }, StrongFull = { 0, 1 }, LightFull = { 0.01, 1 } })
+	section("Audio", { FadeSeconds = { 0.5, 30 }, InteriorGain = { 0, 1 }, StrongFrom = { 0, 1 }, StrongFull = { 0, 1 }, LightFull = { 0.01, 1 } })
 	if type(cfg.Interior) == "table" and (type(cfg.Interior.Tag) ~= "string" or cfg.Interior.Tag == "") then
 		err("Interior.Tag : nom de tag attendu")
 	end
@@ -149,9 +151,32 @@ local function validateWeatherConfig(cfg, err: (string) -> ())
 		if type(A.Layers) ~= "table" then
 			err("Audio.Layers absent")
 		else
+			local usedKeys = {}
 			for name, layer in A.Layers do
+				if not table.find(AmbienceCore.AudioLayerNames, name) then
+					err("Audio.Layers." .. tostring(name) .. " : nom de couche inconnu (couche muette), attendu " .. table.concat(AmbienceCore.AudioLayerNames, "/"))
+				end
 				if type(layer) ~= "table" or type(layer.key) ~= "string" or layer.key == "" then
 					err("Audio.Layers." .. tostring(name) .. ".key : clé de Config/Sounds attendue")
+				else
+					if usedKeys[layer.key] then
+						err("Audio.Layers." .. tostring(name) .. ".key : clé de son déjà utilisée par " .. usedKeys[layer.key] .. " (volume écrasé)")
+					end
+					usedKeys[layer.key] = tostring(name)
+					-- catalogue fourni : la clé doit exister ; id 0 = silence autorisé, sinon entier > 0 (NaN, fraction, négatif refusés)
+					if catalog ~= nil then
+						local entry = if type(catalog) == "table" then catalog[layer.key] else nil
+						if type(entry) ~= "table" then
+							err("Audio.Layers." .. tostring(name) .. ".key : clé absente de Config/Sounds : " .. layer.key)
+						else
+							if not (entry.id == 0 or AmbienceCore.soundId(catalog, layer.key) ~= nil) then
+								err("Config/Sounds." .. layer.key .. ".id : entier > 0 (ou 0 = silence) attendu")
+							end
+							if not inRange(entry.vol, 0, 1) then
+								err("Config/Sounds." .. layer.key .. ".vol hors 0..1")
+							end
+						end
+					end
 				end
 			end
 		end
@@ -171,6 +196,61 @@ local function validateWeatherConfig(cfg, err: (string) -> ())
 					if not inRange(w.wind, 0, 1) then
 						err("Audio.Weights." .. id .. ".wind hors 0..1")
 					end
+				end
+			end
+		end
+	end
+	-- cycle réglable et événements d'ambiance
+	if not inRange(cfg.CycleMinutes, 10, 240) then
+		err("CycleMinutes hors 10..240")
+	end
+	local E = cfg.Events
+	if type(E) ~= "table" then
+		err("Events absent")
+	else
+		for _, key in { "Sunrise", "Sunset" } do
+			local ev = E[key]
+			if type(ev) ~= "table" or type(ev.ambience) ~= "string" or not cfg.Presets[ev.ambience] then
+				err("Events." .. key .. ".ambience : ambiance connue attendue")
+			elseif not inRange(ev.transitionSeconds, 1, 300) then
+				err("Events." .. key .. ".transitionSeconds hors 1..300")
+			end
+		end
+		local st = E.Storm
+		if type(st) ~= "table" or type(st.ambience) ~= "string" or not cfg.Presets[st.ambience] then
+			err("Events.Storm.ambience : ambiance connue attendue")
+		else
+			for field, b in { warningSeconds = { 0, 600 }, rampSeconds = { 1, 300 }, clearingSeconds = { 1, 600 }, wind = { 0, 1 }, fogBoost = { 0, 1 } } do
+				if not inRange(st[field], b[1], b[2]) then
+					err("Events.Storm." .. field .. " hors " .. b[1] .. ".." .. b[2])
+				end
+			end
+			if type(st.noticeKey) ~= "string" or st.noticeKey == "" then
+				err("Events.Storm.noticeKey : clé de Locale attendue")
+			end
+			-- durée réelle de l'étape de tempête après mise à l'échelle du cycle : rampe + éclaircie doivent y tenir
+			local sum = 0
+			for _, step in if type(cfg.Rotation) == "table" then cfg.Rotation else {} do
+				sum += if type(step.minutes) == "number" then step.minutes else 0
+			end
+			local k = if sum > 0 and inRange(cfg.CycleMinutes, 10, 240) then cfg.CycleMinutes / sum else 1
+			for _, step in if type(cfg.Rotation) == "table" then cfg.Rotation else {} do
+				local seconds = if type(step.minutes) == "number" then step.minutes * 60 * k else 0
+				if seconds < 60 then
+					err("Rotation : l'étape " .. tostring(step.id) .. " dure moins de 60 s avec CycleMinutes")
+				end
+				if step.id == st.ambience and inRange(st.rampSeconds, 1, 300) and inRange(st.clearingSeconds, 1, 600) and seconds < st.rampSeconds + st.clearingSeconds + 10 then
+					err("Events.Storm : l'étape " .. st.ambience .. " (" .. math.floor(seconds) .. " s) est trop courte pour rampSeconds + clearingSeconds")
+				end
+			end
+		end
+		local h = E.Halo
+		if type(h) ~= "table" or not isColor(h.Tint) then
+			err("Events.Halo : Tint couleur attendue")
+		else
+			for field, b in { MaxSunRays = { 0, 0.3 }, MaxBloom = { 0, 0.2 }, MaxSaturation = { 0, 0.2 }, TintMix = { 0, 1 }, CloudLift = { 0, 1 } } do
+				if not inRange(h[field], b[1], b[2]) then
+					err("Events.Halo." .. field .. " hors " .. b[1] .. ".." .. b[2])
 				end
 			end
 		end
@@ -208,7 +288,7 @@ local function validateWeatherConfig(cfg, err: (string) -> ())
 	end
 end
 
-function AmbienceCore.validate(cfg): { string }
+function AmbienceCore.validate(cfg, catalog: any?): { string }
 	local errors = {}
 	local function err(msg: string)
 		table.insert(errors, msg)
@@ -318,7 +398,7 @@ function AmbienceCore.validate(cfg): { string }
 					err("QualityProfiles[" .. q .. "]." .. k .. " hors 0..1")
 				end
 			end
-			for _, k in { "clouds", "frost", "sparkle", "aurora" } do
+			for _, k in { "clouds", "frost", "sparkle", "halo", "aurora" } do
 				if type(p[k]) ~= "boolean" then
 					err("QualityProfiles[" .. q .. "]." .. k .. " : booléen attendu")
 				end
@@ -343,7 +423,7 @@ function AmbienceCore.validate(cfg): { string }
 	if type(cfg.TransitionSeconds) ~= "number" or cfg.TransitionSeconds ~= cfg.TransitionSeconds or cfg.TransitionSeconds < 0 or cfg.TransitionSeconds == math.huge then
 		err("TransitionSeconds invalide")
 	end
-	validateWeatherConfig(cfg, err)
+	validateWeatherConfig(cfg, err, catalog)
 	local re = cfg.ReduceEffects
 	if type(re) ~= "table" or type(re.snowScale) ~= "number" or re.snowScale ~= re.snowScale or re.snowScale < 0 or re.snowScale > 1 then
 		err("ReduceEffects.snowScale hors 0..1")
@@ -483,7 +563,7 @@ end
 -- Météo vivante : fonction pure de (configuration, ambiance, instant). Aucun hasard : même résultat chez tous les joueurs.
 -- Renvoie { snowFactor 0..1, cloudFactor 0..1, windIntensity 0..1, windDirection 0..360, fogFactor FogRange, clearing 0..1 }.
 -- t NaN / infini / négatif est ramené à une valeur finie ; id inconnu = profil de l'ambiance par défaut.
-function AmbienceCore.weatherAt(cfg, ambienceId: string?, t: any)
+function AmbienceCore.weatherAt(cfg, ambienceId: string?, t: any, storm: any?, halo: any?)
 	local time = math.clamp(finite(t, 0), -1e12, 1e12)
 	local profiles = cfg.Weather.Profiles
 	local p = (ambienceId and profiles[ambienceId]) or profiles[cfg.Default]
@@ -503,13 +583,23 @@ function AmbienceCore.weatherAt(cfg, ambienceId: string?, t: any)
 	gust = gust * gust * (3 - 2 * gust)
 	local direction = (wd.directionDeg + wd.directionSwing * math.sin(TWO_PI * time / wd.directionPeriod)) % 360
 	local fogRange = cfg.Weather.FogRange
+	-- tempête (Events.Storm) : neige pleine, vent fort, brouillard renforcé, plus d'éclaircies périodiques ; halo en fin de tempête
+	local E = cfg.Events
+	local st = math.clamp(finite(storm, 0), 0, 1)
+	local ha = math.clamp(finite(halo, 0), 0, 1)
+	local wind = math.clamp(wd.base + wd.gust * gust, 0, 1)
+	local snowFactor = math.clamp(snowBase * (1 - clearing * cl.depth), 0, 1)
+	local cloudFactor = math.clamp(1 - clearing * cl.cloudDepth, 0, 1)
+	local fogFactor = 1 + fg.amplitude * (2 * wave(time, fg.periodSeconds, fg.phase) - 1)
 	return {
-		snowFactor = math.clamp(snowBase * (1 - clearing * cl.depth), 0, 1),
-		cloudFactor = math.clamp(1 - clearing * cl.cloudDepth, 0, 1),
-		windIntensity = math.clamp(wd.base + wd.gust * gust, 0, 1),
+		snowFactor = snowFactor + (1 - snowFactor) * st,
+		cloudFactor = math.clamp((cloudFactor + (1 - cloudFactor) * st) * (1 - E.Halo.CloudLift * ha), 0, 1),
+		windIntensity = math.clamp(wind + (math.max(wind, E.Storm.wind) - wind) * st, 0, 1),
 		windDirection = direction,
-		fogFactor = math.clamp(1 + fg.amplitude * (2 * wave(time, fg.periodSeconds, fg.phase) - 1), fogRange[1], fogRange[2]),
-		clearing = clearing,
+		fogFactor = math.clamp(fogFactor * (1 + E.Storm.fogBoost * st), fogRange[1], fogRange[2]),
+		clearing = clearing * (1 - st),
+		storm = st,
+		halo = ha,
 	}
 end
 
@@ -552,11 +642,15 @@ function AmbienceCore.lowFogFactor(cfg, height: any): number
 end
 
 -- Décision d'intérieur à partir du raycast vertical : hitDistance (nil = rien au-dessus), tagged = pièce « Interior ».
-function AmbienceCore.interiorCovered(cfg, hitDistance: any, tagged: boolean): boolean
+function AmbienceCore.interiorCovered(cfg, hitDistance: any, tagged: boolean, floorTaggedDistance: any?): boolean
+	local i = cfg.Interior
+	-- sol d'une zone taguée Interior (gare couverte, tapis couvert) sous la caméra
+	if type(floorTaggedDistance) == "number" and floorTaggedDistance == floorTaggedDistance and floorTaggedDistance >= 0 and floorTaggedDistance <= i.FloorHeight then
+		return true
+	end
 	if type(hitDistance) ~= "number" or hitDistance ~= hitDistance or hitDistance < 0 then
 		return false
 	end
-	local i = cfg.Interior
 	return hitDistance <= (if tagged then i.RayLength else math.min(i.RoofDistance, i.RayLength))
 end
 
@@ -698,10 +792,34 @@ function AmbienceCore.applyWeather(cfg, state, weather, env, t: any)
 	local bloom = state.post.bloom
 	local sparkle = AmbienceCore.sparkleLevel(cfg, state.lighting.ClockTime, out.clouds.Cover, out.snow.rate, limits.sparkle and bloom.enabled)
 	out.sparkle = sparkle
-	if sparkle > 0 then
-		out.post = table.clone(state.post)
-		out.post.bloom = { enabled = bloom.enabled, values = table.clone(bloom.values) }
-		out.post.bloom.values.Intensity = math.clamp(bloom.values.Intensity + cfg.Sparkle.MaxBloom * sparkle, cfg.Bounds.Intensity[1], cfg.Bounds.Intensity[2])
+	-- halo de l'éclaircie après tempête : très léger supplément de rayons, de bloom, de saturation et de teinte chaude (qualités 3-4)
+	local halo = if limits.halo then math.clamp(finite(weather.halo, 0), 0, 1) else 0
+	out.halo = halo
+	if sparkle > 0 or halo > 0 then
+		out.post = {}
+		for group, p in state.post do
+			out.post[group] = { enabled = p.enabled, values = table.clone(p.values) }
+		end
+		local I = cfg.Bounds.Intensity
+		if sparkle > 0 then
+			out.post.bloom.values.Intensity = math.clamp(bloom.values.Intensity + cfg.Sparkle.MaxBloom * sparkle, I[1], I[2])
+		end
+		if halo > 0 then
+			local H = cfg.Events.Halo
+			local rays, cc = out.post.sunRays, out.post.colorCorrection
+			if rays.enabled then
+				rays.values.Intensity = math.clamp(rays.values.Intensity + H.MaxSunRays * halo, I[1], I[2])
+			end
+			if out.post.bloom.enabled then
+				out.post.bloom.values.Intensity = math.clamp(out.post.bloom.values.Intensity + H.MaxBloom * halo, I[1], I[2])
+			end
+			if cc.enabled then
+				local sat = cfg.Bounds.Saturation
+				cc.values.Saturation = math.clamp(cc.values.Saturation + H.MaxSaturation * halo, sat[1], sat[2])
+				local tint, mix = cc.values.TintColor, H.TintMix * halo
+				cc.values.TintColor = { tint[1] + (H.Tint[1] - tint[1]) * mix, tint[2] + (H.Tint[2] - tint[2]) * mix, tint[3] + (H.Tint[3] - tint[3]) * mix }
+			end
+		end
 	end
 	out.weather = weather
 	return out
@@ -723,6 +841,7 @@ function AmbienceCore.resolve(cfg, id: string?, quality: number?, reduceEffects:
 		limits = {
 			frost = profile.frost,
 			sparkle = profile.sparkle,
+			halo = profile.halo,
 			aurora = profile.aurora,
 			weatherHz = profile.weatherHz,
 			soundLayers = profile.soundLayers,
@@ -839,12 +958,26 @@ function AmbienceCore.blend(a, b, t: number)
 	return out
 end
 
+-- Échelle du cycle : CycleMinutes / somme des minutes de la rotation (1 si CycleMinutes est absent ou hors 10..240).
+function AmbienceCore.cycleScale(cfg): number
+	local sum = 0
+	for _, step in cfg.Rotation do
+		sum += step.minutes
+	end
+	local target = cfg.CycleMinutes
+	if sum > 0 and type(target) == "number" and target == target and target >= 10 and target <= 240 then
+		return target / sum
+	end
+	return 1
+end
+
 -- Rotation déterministe : l'ambiance ne dépend que de l'heure serveur (GetServerTimeNow ou os.time),
 -- donc tous les serveurs et un serveur relancé montrent la même ambiance au même instant.
 function AmbienceCore.scheduleAt(cfg, t: number): (string, number, number)
+	local k = AmbienceCore.cycleScale(cfg)
 	local total = 0
 	for _, step in cfg.Rotation do
-		total += step.minutes * 60
+		total += step.minutes * 60 * k
 	end
 	if total <= 0 then
 		return cfg.Default, t, math.huge
@@ -852,14 +985,133 @@ function AmbienceCore.scheduleAt(cfg, t: number): (string, number, number)
 	local cycleStart = t - (t % total)
 	local acc = cycleStart
 	for _, step in cfg.Rotation do
-		local stop = acc + step.minutes * 60
+		local stop = acc + step.minutes * 60 * k
 		if t < stop then
 			return step.id, acc, stop
 		end
 		acc = stop
 	end
 	local last = cfg.Rotation[#cfg.Rotation]
-	return last.id, acc - last.minutes * 60, acc
+	return last.id, acc - last.minutes * 60 * k, acc
+end
+
+-- Planificateur d'événements (pur, dérivé de l'heure serveur) -------------------------------------------------------
+-- Événements : sunrise / sunset (début des ambiances Events.Sunrise / Sunset), storm_warning (warningSeconds avant la tempête),
+-- storm_start, clearing_start (clearingSeconds avant la fin de la tempête). Renvoie ceux dont l'instant est dans ]t0, t1].
+-- Même résultat chez tous les serveurs ; un appelant qui mémorise t1 d'un appel à l'autre n'annonce chaque événement qu'une fois.
+function AmbienceCore.eventsBetween(cfg, t0: any, t1: any): { { id: string, at: number } }
+	local a, b = finite(t0, 0), finite(t1, 0)
+	local out = {}
+	if b <= a or b - a > 86400 then
+		return out
+	end
+	local k = AmbienceCore.cycleScale(cfg)
+	local total = 0
+	for _, step in cfg.Rotation do
+		total += step.minutes * 60 * k
+	end
+	if total <= 0 then
+		return out
+	end
+	local E = cfg.Events
+	local firstCycle = math.floor(a / total) - 1
+	local lastCycle = math.floor(b / total) + 1
+	for c = firstCycle, lastCycle do
+		local acc = c * total
+		for _, step in cfg.Rotation do
+			local start, stop = acc, acc + step.minutes * 60 * k
+			acc = stop
+			local function add(id: string, at: number)
+				if at > a and at <= b then
+					table.insert(out, { id = id, at = at })
+				end
+			end
+			if step.id == E.Sunrise.ambience then
+				add("sunrise", start)
+			end
+			if step.id == E.Sunset.ambience then
+				add("sunset", start)
+			end
+			if step.id == E.Storm.ambience then
+				add("storm_warning", start - E.Storm.warningSeconds)
+				add("storm_start", start)
+				add("clearing_start", stop - E.Storm.clearingSeconds)
+			end
+		end
+	end
+	table.sort(out, function(x, y)
+		if x.at ~= y.at then
+			return x.at < y.at
+		end
+		return x.id < y.id
+	end)
+	return out
+end
+
+-- Phase de tempête à l'instant t : "none" | "warning" | "storm" | "clearing", début et fin de l'étape de tempête (0 si aucune).
+function AmbienceCore.stormPhaseAt(cfg, t: any): (string, number, number)
+	local now = finite(t, 0)
+	local E = cfg.Events.Storm
+	local id, s, e = AmbienceCore.scheduleAt(cfg, now)
+	if id == E.ambience then
+		return (if now >= e - E.clearingSeconds then "clearing" else "storm"), s, e
+	end
+	local nid, ns, ne = AmbienceCore.scheduleAt(cfg, e)
+	if nid == E.ambience and now >= ns - E.warningSeconds then
+		return "warning", ns, ne
+	end
+	return "none", 0, 0
+end
+
+-- Intensité de la tempête 0..1 : monte en rampSeconds au début, redescend pendant l'éclaircie. warning / none = 0.
+function AmbienceCore.stormLevel(cfg, phase: any, t: any, startT: any, untilT: any): number
+	local E = cfg.Events.Storm
+	local now, s, u = finite(t, 0), finite(startT, 0), finite(untilT, 0)
+	if phase == "storm" then
+		return smoothstep((now - s) / E.rampSeconds)
+	elseif phase == "clearing" then
+		return 1 - smoothstep((now - (u - E.clearingSeconds)) / E.clearingSeconds)
+	end
+	return 0
+end
+
+-- Halo de l'éclaircie 0..1 (en cloche : 0 au début et à la fin de l'éclaircie, maximal au milieu) ; 0 hors éclaircie.
+function AmbienceCore.haloLevel(cfg, phase: any, t: any, untilT: any): number
+	if phase ~= "clearing" then
+		return 0
+	end
+	local C = cfg.Events.Storm.clearingSeconds
+	local x = math.clamp((finite(t, 0) - (finite(untilT, 0) - C)) / C, 0, 1)
+	return math.sin(math.pi * x)
+end
+
+-- Durée de la transition vers l'ambiance toId : dédiée pour le lever et le coucher du soleil, sinon TransitionSeconds.
+function AmbienceCore.transitionSeconds(cfg, fromId: any, toId: any): number
+	local E = cfg.Events
+	if toId == E.Sunrise.ambience and fromId ~= toId then
+		return E.Sunrise.transitionSeconds
+	elseif toId == E.Sunset.ambience and fromId ~= toId then
+		return E.Sunset.transitionSeconds
+	end
+	return cfg.TransitionSeconds
+end
+
+-- Reprise à l'arrivée ou à la reconnexion : état courant et avancement de la transition en cours, sans saut brutal.
+-- publishedId = Ski_Ambience. Si l'ambiance publiée diffère de la rotation (override serveur) : état direct (elapsed infini).
+-- Renvoie { id, prevId (nil si aucune transition), elapsed, duration }.
+function AmbienceCore.resume(cfg, publishedId: any, now: any)
+	local t = finite(now, 0)
+	local id, s = AmbienceCore.scheduleAt(cfg, t)
+	if type(publishedId) == "string" and cfg.Presets[publishedId] and publishedId ~= id then
+		return { id = publishedId, prevId = nil, elapsed = math.huge, duration = cfg.TransitionSeconds }
+	end
+	local prevId = AmbienceCore.scheduleAt(cfg, s - 0.001)
+	local duration = AmbienceCore.transitionSeconds(cfg, prevId, id)
+	local elapsed = math.max(t - s, 0)
+	if prevId == id or elapsed >= duration then
+		return { id = id, prevId = nil, elapsed = math.huge, duration = duration }
+	end
+	return { id = id, prevId = prevId, elapsed = elapsed, duration = duration }
 end
 
 return AmbienceCore
