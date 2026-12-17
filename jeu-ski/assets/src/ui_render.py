@@ -144,14 +144,14 @@ def make_icon(name, png):
     pb.inputs["Roughness"].default_value = 0.22; pb.inputs["Coat Weight"].default_value = 0.5; pb.inputs["Coat Roughness"].default_value = 0.08; pb.inputs["Subsurface Weight"].default_value = 0.15
     g.data.materials.append(m); render(os.path.join(OUT, "icon_" + name + ".png"))
 
-CAP = 0.47; TINTS = {"ice": (0.16, 0.5, 0.92), "ice_hover": (0.3, 0.64, 1.0), "ice_press": (0.08, 0.3, 0.7), "gold": (1.0, 0.66, 0.06), "gold_hover": (1.0, 0.8, 0.22), "gold_press": (0.72, 0.42, 0.06),
-         "red": (0.9, 0.12, 0.18), "red_hover": (1.0, 0.3, 0.32), "red_press": (0.6, 0.12, 0.16)}
+CAP = 0.47; TINTS = {"ice": (0.08, 0.36, 0.8), "ice_hover": (0.18, 0.5, 0.95), "ice_press": (0.04, 0.2, 0.55), "gold": (1.0, 0.58, 0.04), "gold_hover": (1.0, 0.72, 0.14), "gold_press": (0.78, 0.36, 0.03),
+         "red": (0.69, 0.04, 0.065), "red_hover": (0.9, 0.1, 0.12), "red_press": (0.45, 0.02, 0.04)}
 JOBS = {
-    "panel_ice": lambda: make_panel("panel_ice", 8, 8, 1.0, 0.5, (0.16, 0.5, 0.92), 0.9, 3),
+    "panel_ice": lambda: make_panel("panel_ice", 8, 8, 1.0, 0.5, (0.45, 0.76, 1.0), 0.9, 3, frost=0.5),
     "panel_frost": lambda: make_panel("panel_frost", 8, 8, 1.0, 0.5, (0.62, 0.84, 1.0), 0.9, 13, frost=0.35),
     "panel_dark": lambda: make_panel("panel_dark", 8, 8, 0.95, 0.4, (0.05, 0.16, 0.42), 0.0, 17, frost=0.2),
     "toast": lambda: make_panel("toast", 8, 3, 0.75, 0.3, (0.14, 0.46, 0.9), 0.44, 19),
-    "title_bar": lambda: make_panel("title_bar", 16, 3.4, 1.1, 0.4, (0.2, 0.56, 0.95), 0.9, 21, cap_depth=0.5),
+    "title_bar": lambda: make_panel("title_bar", 16, 3.4, 1.1, 0.4, (0.2, 0.56, 0.95), 0.9, 21, cap_depth=0.28, drips=False, frost=0.25),
     "input": lambda: make_panel("input", 8, 2.25, 0.8, 0.25, (0.78, 0.9, 1.0), 0.0, 29, frost=0.25),
     "tab_off": lambda: make_panel("tab_off", 5, 2, 0.6, 0.25, (0.14, 0.46, 0.9), 0.25, 31),
     "tab_on": lambda: make_panel("tab_on", 5, 2, 0.6, 0.25, (0.82, 0.93, 1.0), 0.3, 33, frost=0.2),
@@ -163,7 +163,7 @@ JOBS = {
 }
 for t, c in TINTS.items():
     st = "press" if t.endswith("_press") else "hover" if t.endswith("_hover") else ""
-    JOBS["button_" + t] = (lambda t=t, c=c, st=st: make_panel("button_" + t, 8, 3, 0.8, 0.14 if st == "press" else 0.4, c, 0.4 if st == "press" else CAP, 5 + len(t), glow=0.12 if st == "hover" else 0.0, frost=0.7 if st == "hover" else 0.55))
+    JOBS["button_" + t] = (lambda t=t, c=c, st=st: make_panel("button_" + t, 8, 3, 0.8, 0.14 if st == "press" else 0.4, c, 0.4 if st == "press" else CAP, 5 + len(t), glow=(0.3 if t.startswith(('gold', 'red')) else 0.0) + (0.12 if st == "hover" else 0.0), frost=0.7 if st == "hover" else (0.25 if t.startswith(('gold', 'red')) else 0.55)))
 for st, c in (("", TINTS["ice"]), ("_hover", TINTS["ice_hover"]), ("_press", TINTS["ice_press"])):
     JOBS["round" + st] = (lambda st=st, c=c: make_panel("round" + st, 3, 3, 1.5, 0.14 if st == "_press" else 0.4, c, 0.4 if st == "_press" else 0.45, 61 + len(st), cap_depth=0.4, glow=0.12 if st == "_hover" else 0.0))
 if __name__ == "__main__":

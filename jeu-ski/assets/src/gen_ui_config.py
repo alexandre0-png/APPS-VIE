@@ -18,6 +18,7 @@ for n in sorted(ids):
     e = f"\t\t{n} = {{ id = {ids[n]['id']}, size = {{ {W}, {H} }}"
     if n in SL:
         r, cap, dep = SL[n]; pad = round(cap * PX); lr = round(r * PX * 1.1); t = pad + round(r * PX * 0.95); b = round(r * PX * 0.95 + dep * PX * 0.35)
+        if n.startswith('bar_'): lr = 50; t = b = H // 2 - 4
         e += f", slice = {{ l = {lr}, t = {t}, r = {lr}, b = {b} }}, padTop = {pad}"
         if n.endswith("_press"): e += f", pressedOffset = {round(dep * PX * 0.6)}"
     elif n in PAD: e += f", padTop = {round(PAD[n] * PX)}"
