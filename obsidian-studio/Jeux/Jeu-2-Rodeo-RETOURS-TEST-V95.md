@@ -38,3 +38,18 @@ S11. Un animal déjà capturé : ne pas réécrire « capturé » (une espèce n
 S12. Se servir du wiki et d'internet pour comprendre le jeu et ses comportements, et tout ré-analyser/adapter.
 S13. Mauvais énervement (colère) des animaux : à refaire d'après le comportement du jeu d'origine.
 S14. Améliorer le graphisme des éléments et du bateau.
+
+---
+# Troisième série de retours (test de la v112, 2026-12-17)
+
+T1. Graphismes : améliorer encore un peu (l'utilisateur enverra des captures ; ne rien faire de gros sans elles).
+T2. Moins d'espèces ET de variantes trop directement au début : « pas trop en mettre d'un coup », la progression ne doit pas être trop rapide.
+T3. Vitesses par espèce : le ZÈBRE est trop rapide, le BUFFLE trop lent : réadapter la vitesse de chaque espèce.
+T4. Dans l'enclos, plus besoin de l'étiquette « NOUVEAU » (visible de loin) : seulement en course sur les animaux sauvages.
+T5. Vitesse de course : le jeu est très lent au départ et atteint une trop grande vitesse trop tôt (ex. déjà très rapide vers 1 300 m). La vraie accélération doit venir vers la FIN, de façon EXPONENTIELLE ; début et milieu plus lents.
+T6. Sauts : parfois trop longs, parfois trop courts : adapter la portée à la situation (vitesse, animal visé), mais sans que ce soit trop facile pour le joueur. Ne pas être « trop gentil » avec le joueur (tolérances, vitesse plancher, effleurements : à rééquilibrer).
+T7. Les animaux sauvages ne doivent pas traverser les obstacles (quand le joueur n'est pas dessus).
+T8. Enclos saturés quand toutes les variantes y sont : soit réduire la taille des animaux, soit agrandir les enclos (les faire tous un peu plus grands, en fonction de la taille des espèces).
+T9. Menu habitat (et les autres menus) : plus clair, plus synthétique, plus d'images et de pictogrammes parlants, pas que du texte.
+T10. Menu des îles : la première partie doit être beaucoup plus claire : on ne comprend pas comment on passe d'une île à l'autre, ni ce que veulent dire les points de couleur.
+T11. Dans les menus : pas de simples carrés et ronds peu clairs comme « designs » : utiliser des pictogrammes/illustrations qui disent ce qu'ils représentent.
