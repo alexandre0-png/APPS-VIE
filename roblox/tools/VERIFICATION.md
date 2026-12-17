@@ -322,3 +322,8 @@ Non exécuté : selene (« failed to collect roblox standard library », dump de
 - `stylua --check` : 153 fichiers avec écarts (base historique), non bloquant.
 - Publié EN PRIVÉ via Open Cloud : partie 87012762353093 -> v73, hub 115261336085924 -> v92. Univers relu : PRIVATE. Aucun passe, produit ni mise en vente touché.
 - Tag local `backup/jeu1-20261217`.
+
+## 2026-12-17 : publication privée des identités de menu (commit 9934e1b)
+- check.py vert ; run_tests.py 7106 réussis, 0 échoué ; tests identités 31/31 ; QA et sécurité : zéro défaut critique/élevé après correctif d'applyIdentity.
+- Publié EN PRIVÉ : partie 87012762353093 -> v74, hub 115261336085924 -> v93. Univers relu : PRIVATE avant et après. Tag backup/jeu1-menus-publie-20261217.
+- Lune (`lune run roblox/tests/run.luau`) : toujours en échec préexistant (démarrage réel, faux runtime). Rien vu en Studio.
