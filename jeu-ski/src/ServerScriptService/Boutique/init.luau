@@ -17,6 +17,7 @@ Boutique.GamePasses = require(script.GamePassService)
 Boutique.Products = require(script.DeveloperProductService)
 Boutique.Season = require(script.SeasonPassService)
 Boutique.History = require(script.HistoryService)
+Boutique.Avatar = require(script.AvatarRenderer)
 
 -- Réponse client : { ok } ou { ok = false, err = clé de Locale existante } (jamais un code interne d'un autre service).
 local function result(ok: boolean, err: string?, scope: string?)
@@ -65,6 +66,25 @@ function Boutique.init(deps)
 	Boutique.Shop.init(with({ inventory = Boutique.Inventory }))
 	Boutique.Products.init(with({ inventory = Boutique.Inventory, season = Boutique.Season, announce = announce }))
 
+	-- Rendu de l'équipement équipé sur le personnage (formes simples, budget de pièces) ; couleurs : cache du passe, sans attente.
+	Boutique.Avatar.init({
+		playerData = deps.playerData,
+		state = function(player)
+			local equipped = deps.playerData.get(player, "equipped")
+			if equipped == nil then
+				return nil
+			end
+			return equipped, Boutique.Inventory.colors(player, Boutique.GamePasses.cachedOwns(player, "station_vip"))
+		end,
+	})
+	deps.playerData.Loaded:connect(function(player)
+		-- le passe se vérifie auprès de Roblox une fois, puis le cache alimente le rendu des couleurs
+		task.spawn(function()
+			Boutique.hasVip(player)
+			Boutique.Avatar.refresh(player)
+		end)
+	end)
+
 	if not router then
 		return
 	end
@@ -106,6 +126,7 @@ function Boutique.init(deps)
 		local r = result(ok, err)
 		if ok then
 			r.colors = colors
+			Boutique.Avatar.refresh(player)
 		end
 		return r
 	end)
