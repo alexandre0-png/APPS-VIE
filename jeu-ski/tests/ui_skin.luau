@@ -1,0 +1,150 @@
+-- Tests du kit d'interface « Hiver » : cohérence des images (ids, découpes 9-slice, états des boutons) et calculs purs (SkinModel).
+local H = require("./lib/harness")
+local UIAssets = require("../src/ReplicatedStorage/Config/UIAssets")
+local SkinModel = require("../src/ReplicatedStorage/Shared/UI/SkinModel")
+
+H.test("kit : images cohérentes (ids, découpes dans l'image, boutons avec hover et press)", function()
+	local problems = SkinModel.validate(UIAssets.Images)
+	H.eq(#problems, 0, table.concat(problems, " ; "))
+end)
+
+H.test("kit : images exigées par l'interface présentes (panneaux, onglets, barres, cœurs, icônes)", function()
+	local need = {
+		"panel_ice",
+		"panel_frost",
+		"panel_dark",
+		"toast",
+		"title_bar",
+		"input",
+		"tab_off",
+		"tab_on",
+		"bar_track",
+		"bar_fill",
+		"bar_fill_gold",
+		"bar_fill_red",
+		"toggle_on",
+		"toggle_off",
+		"slider_knob",
+		"heart_full",
+		"heart_half",
+		"heart_empty",
+		"round",
+		"round_hover",
+		"round_press",
+		"icon_close",
+		"icon_check",
+		"icon_gear",
+		"icon_help",
+		"icon_sound_on",
+		"icon_sound_off",
+		"icon_coin",
+		"icon_star",
+		"icon_trophy",
+		"icon_lift",
+		"icon_board",
+		"icon_map",
+		"icon_bag",
+		"icon_crown",
+		"icon_snowflake",
+		"icon_snowball",
+		"icon_clock",
+		"icon_arrow",
+		"icon_plus",
+		"icon_lock",
+		"icon_menu",
+		"icon_bolt",
+	}
+	for _, name in need do
+		H.ok(UIAssets.Images[name] ~= nil, "image manquante : " .. name)
+	end
+end)
+
+H.test("kit : polices et palette complètes", function()
+	for _, key in { "title", "body", "number" } do
+		H.ok(type(UIAssets.Fonts[key]) == "string", "police " .. key)
+	end
+	for _, key in { "text", "textOutline", "textDark", "navy", "gold", "danger", "success" } do
+		local c = UIAssets.Palette[key]
+		H.ok(c ~= nil and #c == 3, "couleur " .. key)
+		for _, v in c do
+			H.ok(v >= 0 and v <= 255, "composante " .. key)
+		end
+	end
+end)
+
+H.test("skin : échelle d'un bouton = corps exact, neige débordante, appui", function()
+	local def = UIAssets.Images.button_ice
+	local s = SkinModel.scaleForBody(def, 48)
+	H.ok(math.abs(s - 0.5) < 1e-9, "échelle 48/96")
+	H.ok(math.abs(SkinModel.topOverflow(def, s) + 7.5) < 1e-9, "neige 15 px * 0,5")
+	local press = UIAssets.Images.button_ice_press
+	H.ok(math.abs(SkinModel.pressOffset(press, s) - 4) < 1e-9, "enfoncement 8 * 0,5")
+	H.eq(SkinModel.pressOffset(def, s), 0)
+	H.eq(SkinModel.pressOffset(nil, s), 0)
+	local rect = SkinModel.sliceRect(def) :: { number }
+	H.eq(rect[1], 40)
+	H.eq(rect[2], 35)
+	H.eq(rect[3], 256 - 40)
+	H.eq(rect[4], 111 - 34)
+	H.eq(SkinModel.sliceRect(UIAssets.Images.icon_coin), nil)
+end)
+
+H.test("skin : le centre 9-slice d'un bouton reste positif pour toutes les tailles tactiles (corps >= 44 px)", function()
+	for _, body in { 44, 48, 56, 64, 96 } do
+		local def = UIAssets.Images.button_gold
+		local s = SkinModel.scaleForBody(def, body)
+		local _, minH = SkinModel.minSize(def, s)
+		H.ok(minH <= body + 1e-6, "corps " .. body .. " >= minimum " .. minH)
+	end
+end)
+
+H.test("skin : variantes de bouton selon le type d'écran", function()
+	H.eq(SkinModel.variantOf("flat"), "ice")
+	H.eq(SkinModel.variantOf("primary"), "gold")
+	H.eq(SkinModel.variantOf("toggleOn"), "gold")
+	H.eq(SkinModel.variantOf("danger"), "red")
+	H.eq(SkinModel.variantOf(nil), "ice")
+	H.eq(SkinModel.variantOf("inconnu"), "ice")
+	H.eq(SkinModel.buttonImage("gold"), "button_gold")
+	H.eq(SkinModel.buttonImage("gold", "hover"), "button_gold_hover")
+	H.eq(SkinModel.buttonImage("red", "press"), "button_red_press")
+end)
+
+H.test("skin : cœurs et jauges bornés", function()
+	H.eq(table.concat(SkinModel.hearts(6, 5), ","), "heart_full,heart_full,heart_half")
+	H.eq(table.concat(SkinModel.hearts(6, 0), ","), "heart_empty,heart_empty,heart_empty")
+	H.eq(table.concat(SkinModel.hearts(4, 99), ","), "heart_full,heart_full")
+	H.eq(table.concat(SkinModel.hearts(5, 5), ","), "heart_full,heart_full,heart_half")
+	H.eq(#SkinModel.hearts(0, 3), 0)
+	H.eq(SkinModel.fraction(5, 10), 0.5)
+	H.eq(SkinModel.fraction(-3, 10), 0)
+	H.eq(SkinModel.fraction(30, 10), 1)
+	H.eq(SkinModel.fraction(1, 0), 0)
+	H.eq(SkinModel.fraction(0 / 0, 10), 0)
+	H.eq(SkinModel.barFillImage("gold"), "bar_fill_gold")
+	H.eq(SkinModel.barFillImage(nil), "bar_fill")
+end)
+
+H.test("skin : compteur animé monotone, borné, exact aux extrémités", function()
+	H.eq(SkinModel.countValue(100, 350, 0), 100)
+	H.eq(SkinModel.countValue(100, 350, 1), 350)
+	H.eq(SkinModel.countValue(100, 350, 2), 350)
+	H.eq(SkinModel.countValue(100, 350, -1), 100)
+	local prev = 100
+	for i = 0, 20 do
+		local v = SkinModel.countValue(100, 350, i / 20)
+		H.ok(v >= prev, "monotone")
+		prev = v
+	end
+	H.eq(SkinModel.countValue(500, 200, 1), 200)
+end)
+
+H.test("skin : insets d'un panneau excluent la neige du haut", function()
+	local def = UIAssets.Images.panel_ice
+	local i = SkinModel.insets(def, 0.5, 1)
+	H.ok(math.abs(i.left - 22) < 1e-9)
+	H.ok(math.abs(i.top - 20) < 1e-9, "(66-26)*0,5")
+	H.eq(SkinModel.insets(UIAssets.Images.icon_coin, 1, 1).left, 0)
+end)
+
+H.finish("ui_skin")

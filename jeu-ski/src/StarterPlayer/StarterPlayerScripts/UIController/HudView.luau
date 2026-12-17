@@ -25,34 +25,39 @@ function HudView.build(ctx, hud, env)
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	}, Players.LocalPlayer:WaitForChild("PlayerGui"))
 
-	local function panel(name: string, anchor: Vector2, position: UDim2, size: UDim2): Frame
-		local f = W.frame(gui, {
-			Name = name,
-			AnchorPoint = anchor,
-			Position = position,
-			Size = size,
-			BackgroundColor3 = c.Background,
-			BackgroundTransparency = 0.35,
+	-- Cartes de glace sombre (kit « Hiver ») : le contenu se place dans le corps, la racine sert à la visibilité.
+	local function panel(name: string, anchor: Vector2, position: UDim2, size: UDim2): (Frame, Frame)
+		local root, body = W.panel(ctx, gui, {
+			variant = "dark",
+			name = name,
+			anchor = anchor,
+			position = position,
+			sizeUDim = size,
+			scale = 0.28 * ctx.profile.scale,
+			inset = 0.8,
 		})
-		W.corner(f, 10)
-		W.padding(f, math.max(4, ctx.px(6)))
-		return f
+		for _, child in root:GetChildren() do
+			if child:IsA("ImageLabel") then
+				child.ImageTransparency = 0.12
+			end
+		end
+		return root, body
 	end
 
-	local margin = ctx.px(8)
+	local margin = ctx.px(10)
 	local rowH = 28
 
 	-- Haut gauche : discipline, chrono, rang
-	local tl = panel("TopLeft", Vector2.zero, UDim2.new(0, margin, 0, margin), UDim2.new(0, ctx.px(190), 0, ctx.px(rowH * 3 + 18)))
-	W.list(tl, true, 2)
-	local disciplineLabel = W.label(ctx, tl, { text = "", size = 18, color = c.TextDim, height = rowH, order = 1, name = "Discipline" })
-	local timerLabel = W.label(ctx, tl, { text = "", size = 34, bold = true, height = rowH + 6, order = 2, name = "Timer" })
-	local rankLabel = W.label(ctx, tl, { text = "", size = 18, height = rowH, order = 3, name = "Rank" })
+	local tl, tlBody = panel("TopLeft", Vector2.zero, UDim2.new(0, margin, 0, margin), UDim2.new(0, ctx.px(210), 0, ctx.px(rowH * 3 + 40)))
+	W.list(tlBody, true, 2)
+	local disciplineLabel = W.label(ctx, tlBody, { text = "", size = 18, color = c.TextDim, height = rowH, order = 1, name = "Discipline" })
+	local timerLabel = W.label(ctx, tlBody, { text = "", size = 34, number = true, height = rowH + 6, order = 2, name = "Timer" })
+	local rankLabel = W.label(ctx, tlBody, { text = "", size = 18, bold = true, height = rowH, order = 3, name = "Rank" })
 
 	-- Haut centre : point de contrôle
-	local top = panel("Checkpoint", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, margin), UDim2.new(0, ctx.px(240), 0, ctx.px(rowH * 2 + 10)))
-	W.list(top, true, 2)
-	local cpTitle = W.label(ctx, top, {
+	local top, topBody = panel("Checkpoint", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, margin), UDim2.new(0, ctx.px(260), 0, ctx.px(rowH * 2 + 30)))
+	W.list(topBody, true, 2)
+	local cpTitle = W.label(ctx, topBody, {
 		text = "",
 		size = 16,
 		color = c.TextDim,
@@ -61,10 +66,10 @@ function HudView.build(ctx, hud, env)
 		alignX = Enum.TextXAlignment.Center,
 		name = "Title",
 	})
-	local cpValue = W.label(ctx, top, {
+	local cpValue = W.label(ctx, topBody, {
 		text = "",
 		size = 24,
-		bold = true,
+		number = true,
 		height = rowH + 4,
 		order = 2,
 		alignX = Enum.TextXAlignment.Center,
@@ -72,9 +77,9 @@ function HudView.build(ctx, hud, env)
 	})
 
 	-- Droite : score + combo
-	local right = panel("Score", Vector2.new(1, 0.5), UDim2.new(1, -margin, 0.5, 0), UDim2.new(0, ctx.px(170), 0, ctx.px(rowH * 3 + 14)))
-	W.list(right, true, 2)
-	local scoreTitle = W.label(ctx, right, {
+	local right, rightBody = panel("Score", Vector2.new(1, 0.5), UDim2.new(1, -margin, 0.5, 0), UDim2.new(0, ctx.px(190), 0, ctx.px(rowH * 3 + 36)))
+	W.list(rightBody, true, 2)
+	local scoreTitle = W.label(ctx, rightBody, {
 		text = "",
 		size = 16,
 		color = c.TextDim,
@@ -83,20 +88,20 @@ function HudView.build(ctx, hud, env)
 		alignX = Enum.TextXAlignment.Right,
 		name = "Title",
 	})
-	local scoreValue = W.label(ctx, right, {
+	local scoreValue = W.label(ctx, rightBody, {
 		text = "",
 		size = 30,
-		bold = true,
+		number = true,
 		height = rowH + 4,
 		order = 2,
 		alignX = Enum.TextXAlignment.Right,
 		name = "Value",
 	})
-	local comboValue = W.label(ctx, right, {
+	local comboValue = W.label(ctx, rightBody, {
 		text = "",
 		size = 26,
-		bold = true,
-		color = c.Focus,
+		number = true,
+		color = Theme.p.gold,
 		height = rowH,
 		order = 3,
 		alignX = Enum.TextXAlignment.Right,
@@ -105,22 +110,22 @@ function HudView.build(ctx, hud, env)
 	local comboScale = W.create("UIScale", { Scale = 1 }, comboValue)
 
 	-- Bas centre : vitesse
-	local bottom = panel("Speed", Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -margin), UDim2.new(0, ctx.px(180), 0, ctx.px(rowH + 30)))
-	local speedValue = W.label(ctx, bottom, {
+	local bottom, bottomBody = panel("Speed", Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -margin), UDim2.new(0, ctx.px(200), 0, ctx.px(rowH + 52)))
+	local speedValue = W.label(ctx, bottomBody, {
 		text = "",
 		size = 40,
-		bold = true,
+		number = true,
 		alignX = Enum.TextXAlignment.Center,
-		sizeUDim = UDim2.new(1, 0, 0.7, 0),
+		sizeUDim = UDim2.new(1, 0, 0.68, 0),
 		name = "Value",
 	})
-	W.label(ctx, bottom, {
+	W.label(ctx, bottomBody, {
 		text = UI.Hud.SpeedUnitLabel,
 		size = 16,
 		color = c.TextDim,
 		alignX = Enum.TextXAlignment.Center,
-		sizeUDim = UDim2.new(1, 0, 0.3, 0),
-		position = UDim2.new(0, 0, 0.7, 0),
+		sizeUDim = UDim2.new(1, 0, 0.32, 0),
+		position = UDim2.new(0, 0, 0.68, 0),
 		name = "Unit",
 	})
 

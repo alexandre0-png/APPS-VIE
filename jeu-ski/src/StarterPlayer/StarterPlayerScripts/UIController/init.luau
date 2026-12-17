@@ -49,6 +49,7 @@ local RewardFeed = require(script.RewardFeed)
 local SettingsApply = require(script.SettingsApply)
 local SettingsScreen = require(script.Screens.SettingsScreen)
 local State = require(script.State)
+local Theme = require(script.Theme)
 local Toast = require(script.Toast)
 local UISounds = require(script.UISounds)
 local TutorialView = require(script.TutorialView)
@@ -225,7 +226,7 @@ end
 local function showToast(message: string, isError: boolean?): TextLabel?
 	if views then
 		playSound(if isError then "ui_erreur" else "toast")
-		return views.toast.show(message)
+		return views.toast.show(message, isError)
 	end
 	return nil
 end
@@ -802,6 +803,7 @@ function UIController.start()
 		return
 	end
 	started = true
+	Theme.preload() -- images du kit en arrière-plan, sans bloquer
 	State.platform = detectPlatform()
 	SettingsApply.all(State.settings)
 	player:SetAttribute("Ski_MenuOpen", false)

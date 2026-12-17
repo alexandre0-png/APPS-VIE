@@ -160,8 +160,11 @@ function MapScreen.render(container: Instance, ctx, env)
 					rebuildLists()
 				end,
 			})
-			row.TextColor3 = if selected == r then c.AccentText else Theme.difficultyColor(r.difficulty)
-			row.TextXAlignment = Enum.TextXAlignment.Left
+			local rowLabel = W.buttonLabel(row)
+			if rowLabel then
+				rowLabel.TextColor3 = Theme.difficultyColor(r.difficulty)
+				rowLabel.TextXAlignment = Enum.TextXAlignment.Left
+			end
 		end
 		if #model.runs == 0 and #model.lifts == 0 and #model.pois == 0 then
 			W.label(ctx, runBox, { text = ctx.t("ui.map.empty.body"), size = 18, color = c.TextDim, height = 60, order = 1 })

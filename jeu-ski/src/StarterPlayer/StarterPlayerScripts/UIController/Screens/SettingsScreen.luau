@@ -186,7 +186,7 @@ function SettingsScreen.render(container: Instance, ctx, env)
 		})
 		table.insert(updaters, function()
 			local on = State.settings[key] == true
-			btn.Text = if on then ctx.t("ui.common.on.btn") else ctx.t("ui.common.off.btn")
+			W.setText(btn, if on then ctx.t("ui.common.on.btn") else ctx.t("ui.common.off.btn"))
 			W.paint(btn, if on then c.Accent else c.PanelAlt, if on then c.AccentText else c.Text)
 		end)
 	end
