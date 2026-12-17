@@ -2,6 +2,7 @@
 -- Sélection au pointeur/tactile (canvas) ou via la liste (manette, clavier). Les zones non découvertes sont voilées.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local MapLayout = require(ReplicatedStorage.Config.MapLayout)
 local RunService = game:GetService("RunService")
@@ -13,6 +14,7 @@ local Theme = require(script.Parent.Parent.Theme)
 local W = require(script.Parent.Parent.Widgets)
 
 local MapScreen = {}
+local EMPTY_MODEL = { runs = {}, lifts = {}, pois = {}, zones = {}, discoveredCount = 0, zoneCount = 0 }
 -- Pistes exposées : les pistes de développement ne sont listées qu'en Studio.
 local Tracks = { List = TracksConfig.list(RunService:IsStudio()) }
 local c = Theme.c
@@ -65,7 +67,14 @@ function MapScreen.render(container: Instance, ctx, env)
 	local sideScroll = W.scroll(side, { name = "SideScroll" })
 	W.list(sideScroll, true, ctx.px(6))
 
-	local model = MapModel.build(Tracks, MapLayout, UI, State.discovered)
+	-- Lecture protégée : une configuration de carte invalide donne un état d'erreur avec « Réessayer », jamais un écran blanc.
+	local loadFailed = false
+	local function buildModel()
+		local ok, built = pcall(MapModel.build, Tracks, MapLayout, UI, State.discovered)
+		loadFailed = not ok or type(built) ~= "table"
+		return if loadFailed then EMPTY_MODEL else built
+	end
+	local model = buildModel()
 	local filter = {} -- set de difficultés actives (vide = toutes)
 	local selected = nil -- entité sélectionnée
 
@@ -78,11 +87,21 @@ function MapScreen.render(container: Instance, ctx, env)
 		order = 3,
 		name = "DiscoveredBar",
 	})
+	-- Repère « vous êtes ici » : légende textuelle (le repère de la carte n'est pas porté par la couleur seule).
+	local youLabel = W.label(ctx, sideScroll, {
+		text = "◉  " .. ctx.t("ui.map.you.label"),
+		size = 16,
+		bold = true,
+		height = 24,
+		order = 4,
+		visible = false,
+		name = "YouAreHere",
+	})
 	-- Carte d'information (sélection) : panneau clair, texte bleu.
 	local infoInsets = W.insets("panel_frost", 0.3 * ctx.profile.scale, 0.8)
 	local _, infoBody = W.card(ctx, sideScroll, {
-		sizeUDim = UDim2.new(1, 0, 0, math.ceil(infoInsets.top + infoInsets.bottom + ctx.px(60))),
-		order = 4,
+		sizeUDim = UDim2.new(1, 0, 0, math.ceil(infoInsets.top + infoInsets.bottom + ctx.px(72))),
+		order = 5,
 		name = "InfoCard",
 	})
 	local info = W.label(ctx, infoBody, {
@@ -92,9 +111,26 @@ function MapScreen.render(container: Instance, ctx, env)
 		sizeUDim = UDim2.fromScale(1, 1),
 		name = "Info",
 	})
+	local redraw
+	local rebuildLists
+	-- Retour : visible seulement quand une entité est sélectionnée (désélection claire, manette comprise).
+	local backBtn = W.button(ctx, sideScroll, {
+		text = ctx.t("ui.common.back.btn"),
+		sizeUDim = UDim2.new(1, 0, 0, ctx.size(48)),
+		order = 6,
+		name = "Back",
+		visible = false,
+		onClick = function()
+			selected = nil
+			info.Text = ctx.t("ui.map.select.hint")
+			backBtn.Visible = false
+			rebuildLists()
+			redraw()
+		end,
+	})
 	local filterBox = W.frame(sideScroll, {
 		Size = UDim2.new(1, 0, 0, ctx.size(48)),
-		LayoutOrder = 5,
+		LayoutOrder = 7,
 		Name = "Filters",
 		AutomaticSize = Enum.AutomaticSize.Y,
 	})
@@ -103,7 +139,7 @@ function MapScreen.render(container: Instance, ctx, env)
 		CellPadding = UDim2.fromOffset(4, 4),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}, filterBox)
-	local runBox = W.frame(sideScroll, { Size = UDim2.new(1, 0, 0, 0), LayoutOrder = 6, Name = "Runs", AutomaticSize = Enum.AutomaticSize.Y })
+	local runBox = W.frame(sideScroll, { Size = UDim2.new(1, 0, 0, 0), LayoutOrder = 8, Name = "Runs", AutomaticSize = Enum.AutomaticSize.Y })
 	W.list(runBox, true, ctx.px(4))
 	title.Name = "Title"
 
@@ -120,14 +156,20 @@ function MapScreen.render(container: Instance, ctx, env)
 		return name .. "\n" .. ctx.t("ui.poi." .. entity.poiType .. ".label")
 	end
 
-	local redraw
 	local function pick(entity)
 		selected = entity
 		info.Text = describe(entity)
+		backBtn.Visible = entity ~= nil
 		redraw()
 	end
 
-	local function rebuildLists()
+	rebuildLists = function()
+		-- Garde le focus manette sur le même bouton après la reconstruction (filtre, sélection).
+		local focusName: string? = nil
+		local current = GuiService.SelectedObject
+		if current and current:IsDescendantOf(side) then
+			focusName = current.Name
+		end
 		for _, child in filterBox:GetChildren() do
 			if child:IsA("GuiObject") then
 				child:Destroy()
@@ -142,6 +184,7 @@ function MapScreen.render(container: Instance, ctx, env)
 		for _, r in model.runs do
 			present[r.difficulty] = true
 		end
+		filterBox.Visible = #model.runs > 0
 		local allBtn = W.button(ctx, filterBox, {
 			text = ctx.t("ui.map.filter_all.btn"),
 			order = 0,
@@ -202,8 +245,40 @@ function MapScreen.render(container: Instance, ctx, env)
 				W.stroke(dot, Theme.p.navy, 2)
 			end
 		end
-		if #model.runs == 0 and #model.lifts == 0 and #model.pois == 0 then
-			W.label(ctx, runBox, { text = ctx.t("ui.map.empty.body"), style = "body", height = 60, order = 1 })
+		if loadFailed then
+			W.stateView(ctx, runBox, {
+				kind = "error",
+				text = ctx.t("ui.map.error.body"),
+				retryText = ctx.t("ui.common.retry.btn"),
+				sizeUDim = UDim2.new(1, 0, 0, ctx.px(190)),
+				order = 1,
+				name = "MapError",
+				onRetry = function()
+					model = buildModel()
+					rebuildLists()
+					redraw()
+				end,
+			})
+			ctx.sound("ui_erreur")
+		elseif #model.runs == 0 and #model.lifts == 0 and #model.pois == 0 then
+			W.stateView(ctx, runBox, {
+				kind = "empty",
+				text = ctx.t("ui.map.empty.body"),
+				sizeUDim = UDim2.new(1, 0, 0, ctx.px(150)),
+				order = 1,
+				name = "MapEmpty",
+			})
+		end
+		local now = GuiService.SelectedObject
+		local lost = now == nil or not now:IsDescendantOf(side) or (now:IsA("GuiObject") and not now.Visible)
+		if focusName and lost then
+			local target = side:FindFirstChild(focusName, true)
+			if not (target and target:IsA("GuiButton") and target.Visible) then
+				target = runBox:FindFirstChildWhichIsA("GuiButton", true) or filterBox:FindFirstChildWhichIsA("GuiButton", true)
+			end
+			if target then
+				GuiService.SelectedObject = target
+			end
 		end
 	end
 
@@ -245,7 +320,7 @@ function MapScreen.render(container: Instance, ctx, env)
 		end
 		-- Voile sur les zones inconnues
 		for _, z in model.zones do
-			if not z.discovered then
+			if not z.discovered and State.profileLoaded then
 				local fog = W.create("Frame", {
 					BackgroundColor3 = c.Background,
 					BackgroundTransparency = 0.15,
@@ -266,10 +341,15 @@ function MapScreen.render(container: Instance, ctx, env)
 				W.create("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 40 }, mark)
 			end
 		end
-		progress.Text = if model.zoneCount > 0 then ctx.t("ui.map.discovered.label") .. " · " .. ctx.t("ui.map.progress.label", { n = model.discoveredCount, total = model.zoneCount }) else ""
+		-- Chargement : la progression n'est affichée qu'une fois le profil reçu (pas de fausse zone voilée entre-temps).
+		local known = model.zoneCount > 0 and State.profileLoaded
+		progress.Text = if known
+			then ctx.t("ui.map.discovered.label") .. " · " .. ctx.t("ui.map.progress.label", { n = model.discoveredCount, total = model.zoneCount })
+			elseif model.zoneCount > 0 then ctx.t("ui.common.loading.body")
+			else ""
 		progress.Visible = model.zoneCount > 0
-		progressBar.Visible = model.zoneCount > 0
-		progressCtl.set(if model.zoneCount > 0 then model.discoveredCount / model.zoneCount else 0, true)
+		progressBar.Visible = known
+		progressCtl.set(if known then model.discoveredCount / model.zoneCount else 0, not ctx.reduceMotion())
 	end
 
 	-- Sélection au pointeur / tactile
@@ -282,6 +362,9 @@ function MapScreen.render(container: Instance, ctx, env)
 			local rel = input.Position - canvas.AbsolutePosition
 			local radius = if ctx.profile.platform == "touch" then 0.05 else 0.03
 			local hit = MapModel.hitTest(model, rel.X / size.X, rel.Y / size.Y, radius)
+			if hit then
+				ctx.sound("ui_click")
+			end
 			pick(hit)
 			rebuildLists()
 		end
@@ -289,7 +372,7 @@ function MapScreen.render(container: Instance, ctx, env)
 	local sizeConn = canvas:GetPropertyChangedSignal("AbsoluteSize"):Connect(redraw)
 	local stateConn = State.changed:connect(function(kind)
 		if kind == "discovered" or kind == "profile" then
-			model = MapModel.build(Tracks, MapLayout, UI, State.discovered)
+			model = buildModel()
 			-- la sélection pointe sur l'ancien modèle : on la retrouve par identifiant dans le nouveau
 			if selected then
 				local found = nil
@@ -302,6 +385,7 @@ function MapScreen.render(container: Instance, ctx, env)
 				end
 				selected = found
 				info.Text = describe(selected)
+				backBtn.Visible = found ~= nil
 			end
 			rebuildLists()
 			redraw()
@@ -314,11 +398,11 @@ function MapScreen.render(container: Instance, ctx, env)
 		BackgroundColor3 = c.Text,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Size = UDim2.fromOffset(16, 16),
+		Size = UDim2.fromOffset(ctx.px(18), ctx.px(18)),
 		ZIndex = 9,
 		Visible = false,
 	}, canvas)
-	W.corner(me, 8)
+	W.corner(me, 9)
 	W.stroke(me, c.Accent, 3)
 	local alive = true
 	task.spawn(function()
@@ -334,6 +418,7 @@ function MapScreen.render(container: Instance, ctx, env)
 			else
 				me.Visible = false
 			end
+			youLabel.Visible = me.Visible
 			task.wait(0.5)
 		end
 	end)
