@@ -142,6 +142,24 @@ Non testé Studio : tout le rendu (HUD, menu, carte, réglages, tutoriel), navig
 - **Chrono** `GlisseChrono` : chronomètre LOCAL d'essai, jamais envoyé au serveur. Les temps officiels relèvent de Compétitions (serveur), qui doit contrôler la cohérence vitesse/distance (le client possède la position de son personnage).
 - **Dépendances** : `Config.Limits.Movement` (limite de glisse dérivée de `GlisseConfig.world.maxSpeed`, cohérence testée), `RemoteRouter`, `AntiExploit`, `Shared.Signal`. Préférences joueur (assistance, caméra confort, discipline, stance) non sauvegardées : à brancher sur PlayerData (section `settings`).
 - **Demande à Technique** : fenêtre de téléportation ANCRÉE dans AntiExploit (référence = destination imposée) pour fermer le risque résiduel du retour au départ (2 s libres / 5 s, signalées).
+## Client de glisse : contrat de contrôle, réglages, HUD, audio (session Glisse) — logique testée sous Lune (`tests/glisse_client.luau`), colle Roblox NON testée en Studio
+
+| Sujet | Contrat |
+|---|---|
+| Remontée / siège | Attribut `OnLift` (personnage ou joueur) ou `Humanoid.SeatPart` : la glisse se retire (aucune écriture de CFrame, force anti-gravité retirée, caméra rendue). Sortie : état repris à la CFrame courante, vitesse nulle. |
+| Zones sans glisse | Pièces taguées `Limits.NoGlideTag` (même test de boîte que le serveur) et attribut `InMatch` : passage automatique à pied, `GlisseSetDiscipline("none")` ; retour à la glisse en sortant (hystérésis 2 contrôles de 0,25 s) si le joueur glissait. |
+| Déplacement serveur | Toute CFrame posée par le serveur (fin de remontée, `Teleport.to` des courses, apparition de bataille) est détectée (écart > `net.externalMoveMin`) et adoptée, orientée selon son `LookVector`. `PositionCorrected` reste traité (CFrame du corps). Aucun appel nécessaire côté serveur. |
+| Retour au départ | s2c `GlisseRestartDenied(raison, attente)` : message localisé. Chute dans le vide (`feet.Y < FallenPartsDestroyHeight + voidServerMargin` côté serveur) : secours accepté hors piste et sans délai, jamais sur remontée, en match ou en compétition. |
+| Réglages | Attributs du joueur posés par Interface : `Ski_Discipline`, `Ski_Assist` (`off`/`light`/`strong` = niveau 0 / 0,5 / 1, chaque aide interpolée), `Ski_CameraSensitivity`, `Ski_ReduceCameraMotion`, `Ski_ReduceEffects`, `Ski_ParticleScale`, suivis par `GetAttributeChangedSignal`. Touches 1/2/Y : `UIController.Hud.setDiscipline` (une seule source). |
+| HUD | Interface affiche chrono, vitesse et discipline : Glisse appelle `UIController.Hud.setSpeed` (chaque image), `startTimer` / `stopTimer` / `resetTimer` aux portes. Glisse garde : messages en file (priorité, fondu), stabilité, état de neige, boutons Recommencer et À pied / Chausser, boutons tactiles, aide selon le périphérique. Textes : `Config/LocaleUI`, clés `ui.glisse.*` (6 langues). |
+| Tutoriel | `UIController.notifyAction("turn" | "brake" | "jump" | "start_run" | "choose_discipline")`. |
+| Audio | `GlisseAudio` (SoundGroup `Effects`), identifiants dans `GlisseConfig.audio` ; sons manquants : `docs/SONS_GLISSE.md`. |
+| Manette | L3 : déchausser / rechausser (la croix reste à la navigation de l'interface). |
+| Pause unique | `GlisseClientRules.ridingBlock` + `blockKind` : « release » (remontée `OnLift`, siège : contrôles rendus pour un siège), « hold » (`RaceLocked` de Compétitions : glisse figée sur la ligne, vitesse nulle, relâchée sans délai), « walk » (NoGlide, InMatch). Un déplacement serveur est adopté AVANT le gel. |
+| Menu ouvert | `Ski_MenuOpen` (Interface) : pas de pause (multijoueur), commandes neutralisées et freinage doux progressif (`GlisseConfig.menuBrake`), jamais de chute ; relâché à la fermeture. Quasi-arrêt sur pente douce ; sur pente raide, ralentissement seulement. |
+| HUD officiel | `Ski_OfficialHud` : chrono, vitesse et aide du prototype masqués ; boutons et messages sous `Ski_TopRightInset`. |
+| Démarrage | `tests/glisse_client_start.luau` : vrai GlisseClient et vraies dépendances sur moteur factice (remontée, verrou, zone, refus, recalage, menu, réglages, réapparition). |
+
 ## Freestyle : score de figures (session Glisse) — logique testée sous Lune, colle Roblox NON testée en Studio
 Principe : le score est **mesuré par le serveur**. Dans une zone taguée `FreestyleZone` (CollectionService, volume = boîte de la pièce ; nom de tag `GlisseConfig.freestyle.zoneTag`), `ServerScriptService/Glisse/FreestyleService` échantillonne chaque skieur à 30 Hz (position et orientation de la HumanoidRootPart, sol par raycast serveur), `FreestyleValidator` (pur) détecte les phases en l'air, les valide et les note avec `Modules/Glisse/GlisseTricks` (pur, partagé). Le client n'envoie que l'annonce d'un grab.
 

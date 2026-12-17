@@ -85,4 +85,23 @@ H.test("lacet de 180° pour les modèles à façade (devant = −Y), aucun pour 
 	H.ok(ac:find('DecorFit.placement("Dameuse")', 1, true) ~= nil and ac:find('DecorFit.placement("CanonNeige")', 1, true) ~= nil, "AmbientClient applique le lacet")
 end)
 
+H.test("revue transversale : swap par repères taggés, TerrainReady toujours posé, attente bornée, lumière des Lueur, déplacement groupé", function()
+	local fs = require("@lune/fs")
+	local root = if fs.isDir("src") then "src" else "jeu-ski/src"
+	local swapSrc = fs.readFile(root .. "/ServerScriptService/Tracks/DecorSwap.luau")
+	local boot = fs.readFile(root .. "/ServerScriptService/Tracks/MountainBootstrap.server.luau")
+	local lift = fs.readFile(root .. "/ServerScriptService/Lifts/LiftService.server.luau")
+	local vis = fs.readFile(root .. "/StarterPlayer/StarterPlayerScripts/Lifts/LiftVisuals.client.luau")
+	H.ok(swapSrc:find('GetTagged("DecorPlaceholder")', 1, true) ~= nil and swapSrc:find("root:GetDescendants()", 1, true) == nil, "swapAll ne parcourt que les repères")
+	for _, f in ipairs({ "/ServerScriptService/Lifts/LiftService.server.luau", "/ServerScriptService/Village/VillageBuilder.luau", "/ServerScriptService/Tracks/SignBuilder.luau" }) do
+		H.ok(fs.readFile(root .. f):find('"DecorPlaceholder"', 1, true) ~= nil, "repère non taggé dans " .. f)
+	end
+	H.ok(boot:find("pcall(build)", 1, true) ~= nil, "construction sous pcall")
+	local after = boot:sub((boot:find("pcall(build)", 1, true)))
+	H.ok(after:find('SetAttribute("TerrainReady", true)', 1, true) ~= nil, "TerrainReady posé dans tous les cas")
+	H.ok(lift:find("waited < 180", 1, true) ~= nil, "attente de TerrainReady bornée")
+	H.ok(swapSrc:find('Instance.new("PointLight")', 1, true) ~= nil, "les pièces Lueur reçoivent une lumière")
+	H.ok(vis:find("BulkMoveTo", 1, true) ~= nil, "porteurs déplacés en bloc")
+end)
+
 H.finish("decor_swap")

@@ -36,14 +36,16 @@ end
 -- env : { onShown() } (le contrôleur y branche le tutoriel « open_map »).
 function MapScreen.render(container: Instance, ctx, env)
 	local root = W.frame(container, { Size = UDim2.fromScale(1, 1), Name = "Map" })
-	W.padding(root, ctx.size(10))
+	W.padding(root, ctx.px(10))
 	local compact = ctx.profile.compact
 
 	local canvasHolder = W.frame(root, {
 		Size = if compact then UDim2.new(1, 0, 0.5, -4) else UDim2.new(0.62, -6, 1, 0),
 		Name = "CanvasHolder",
 	})
-	local canvas = W.frame(canvasHolder, {
+	-- Cadre de glace autour de la carte (habillage seul : le dessin de la carte est inchangé).
+	local _, frameBody = W.panel(ctx, canvasHolder, { variant = "ice", name = "MapFrame" })
+	local canvas = W.frame(frameBody, {
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = c.Panel,
 		Name = "Canvas",
@@ -61,28 +63,48 @@ function MapScreen.render(container: Instance, ctx, env)
 		Name = "Side",
 	})
 	local sideScroll = W.scroll(side, { name = "SideScroll" })
-	W.list(sideScroll, true, ctx.size(6))
+	W.list(sideScroll, true, ctx.px(6))
 
 	local model = MapModel.build(Tracks, MapLayout, UI, State.discovered)
 	local filter = {} -- set de difficultés actives (vide = toutes)
 	local selected = nil -- entité sélectionnée
 
-	local title = W.label(ctx, sideScroll, { text = ctx.t("ui.map.title"), size = 24, bold = true, height = 34, order = 1 })
-	local progress = W.label(ctx, sideScroll, { text = "", size = 18, color = c.TextDim, height = 26, order = 2 })
-	local info = W.label(ctx, sideScroll, { text = "", size = 18, height = 60, order = 3, alignY = Enum.TextYAlignment.Top, name = "Info" })
+	local title = W.label(ctx, sideScroll, { text = ctx.t("ui.map.title"), style = "heading", size = 26, height = 34, order = 1 })
+	local progress = W.label(ctx, sideScroll, { text = "", size = 18, bold = true, height = 26, order = 2 })
+	local progressBar, progressCtl = W.bar(ctx, sideScroll, {
+		value = 0,
+		variant = "gold",
+		sizeUDim = UDim2.new(1, 0, 0, ctx.px(22)),
+		order = 3,
+		name = "DiscoveredBar",
+	})
+	-- Carte d'information (sélection) : panneau clair, texte bleu.
+	local infoInsets = W.insets("panel_frost", 0.3 * ctx.profile.scale, 0.8)
+	local _, infoBody = W.card(ctx, sideScroll, {
+		sizeUDim = UDim2.new(1, 0, 0, math.ceil(infoInsets.top + infoInsets.bottom + ctx.px(60))),
+		order = 4,
+		name = "InfoCard",
+	})
+	local info = W.label(ctx, infoBody, {
+		text = "",
+		style = "bodyDark",
+		size = 18,
+		sizeUDim = UDim2.fromScale(1, 1),
+		name = "Info",
+	})
 	local filterBox = W.frame(sideScroll, {
-		Size = UDim2.new(1, 0, 0, ctx.size(44)),
-		LayoutOrder = 4,
+		Size = UDim2.new(1, 0, 0, ctx.size(48)),
+		LayoutOrder = 5,
 		Name = "Filters",
 		AutomaticSize = Enum.AutomaticSize.Y,
 	})
 	W.create("UIGridLayout", {
-		CellSize = UDim2.new(0.33, -4, 0, ctx.size(40)),
+		CellSize = UDim2.new(0.33, -4, 0, ctx.size(48)),
 		CellPadding = UDim2.fromOffset(4, 4),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}, filterBox)
-	local runBox = W.frame(sideScroll, { Size = UDim2.new(1, 0, 0, 0), LayoutOrder = 5, Name = "Runs", AutomaticSize = Enum.AutomaticSize.Y })
-	W.list(runBox, true, ctx.size(4))
+	local runBox = W.frame(sideScroll, { Size = UDim2.new(1, 0, 0, 0), LayoutOrder = 6, Name = "Runs", AutomaticSize = Enum.AutomaticSize.Y })
+	W.list(runBox, true, ctx.px(4))
 	title.Name = "Title"
 
 	local function describe(entity): string
@@ -160,11 +182,28 @@ function MapScreen.render(container: Instance, ctx, env)
 					rebuildLists()
 				end,
 			})
-			row.TextColor3 = if selected == r then c.AccentText else Theme.difficultyColor(r.difficulty)
-			row.TextXAlignment = Enum.TextXAlignment.Left
+			local rowLabel = W.buttonLabel(row)
+			if rowLabel then
+				-- Texte blanc contouré (lisible sur la glace) ; la difficulté est indiquée par une pastille colorée à droite.
+				local pad = ctx.px(10)
+				local dotSide = ctx.px(18)
+				rowLabel.TextXAlignment = Enum.TextXAlignment.Left
+				rowLabel.Position = UDim2.new(0, pad, 0.09, 0)
+				rowLabel.Size = UDim2.new(1, -(pad * 2 + dotSide + 4), 0.82, 0)
+				local dot = W.frame(rowLabel.Parent, {
+					BackgroundColor3 = Theme.difficultyColor(r.difficulty),
+					AnchorPoint = Vector2.new(1, 0.5),
+					Position = UDim2.new(1, -pad, 0.5, 0),
+					Size = UDim2.fromOffset(dotSide, dotSide),
+					ZIndex = 3,
+					Name = "DifficultyDot",
+				})
+				W.corner(dot, dotSide)
+				W.stroke(dot, Theme.p.navy, 2)
+			end
 		end
 		if #model.runs == 0 and #model.lifts == 0 and #model.pois == 0 then
-			W.label(ctx, runBox, { text = ctx.t("ui.map.empty.body"), size = 18, color = c.TextDim, height = 60, order = 1 })
+			W.label(ctx, runBox, { text = ctx.t("ui.map.empty.body"), style = "body", height = 60, order = 1 })
 		end
 	end
 
@@ -229,6 +268,8 @@ function MapScreen.render(container: Instance, ctx, env)
 		end
 		progress.Text = if model.zoneCount > 0 then ctx.t("ui.map.discovered.label") .. " · " .. ctx.t("ui.map.progress.label", { n = model.discoveredCount, total = model.zoneCount }) else ""
 		progress.Visible = model.zoneCount > 0
+		progressBar.Visible = model.zoneCount > 0
+		progressCtl.set(if model.zoneCount > 0 then model.discoveredCount / model.zoneCount else 0, true)
 	end
 
 	-- Sélection au pointeur / tactile

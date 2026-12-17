@@ -3,6 +3,7 @@
 -- (AmbientKit) : identiques pour tous, aucune réplication, aucun Remote. Seuls les éléments proches de la caméra existent.
 -- Modèles Blender (Dameuse, CanonNeige) utilisés s'ils sont dans ReplicatedStorage.DecorModels et conformes au catalogue ; sinon repères procéduraux.
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -17,6 +18,13 @@ local WorldLife = require(Config:WaitForChild("WorldLife")) :: any
 local DecorModels = require(Config:WaitForChild("DecorModels")) :: any
 
 local A = WorldLife.Ambient
+local player = Players.LocalPlayer
+local HYSTERESIS = 1.15 -- une dameuse / un canon créé à la distance d reste jusqu'à 1,15 d (pas de clignotement à la limite)
+
+-- Échelle des effets : qualité, réduction d'effets et échelle de particules du joueur (jamais cumulées).
+local function effectScale(): number
+	return AmbientKit.effectScale(player:GetAttribute("Ski_Quality"), player:GetAttribute("Ski_ReduceEffects"), player:GetAttribute("Ski_ParticleScale"))
+end
 local sizes: { [string]: { number } } = {}
 for _, m in ipairs(DecorModels.Models) do
 	sizes[m.name] = m.size
@@ -129,7 +137,7 @@ local function buildGroomer(i: number, def: any, trackDef: any, tp: any): Groome
 	return { def = def, track = trackDef, prep = tp, model = model, light = light, spray = spray, root = root }
 end
 
-local function placeGroomer(g: Groomer, t: number)
+local function placeGroomer(g: Groomer, t: number, fx: number)
 	local st = AmbientKit.groomer(g.def, g.track.length, t)
 	local pt = TrackKit.pointAt(g.prep, st.s)
 	local ahead = TrackKit.pointAt(g.prep, math.min(st.s + 4, g.track.length))
@@ -159,7 +167,7 @@ local function placeGroomer(g: Groomer, t: number)
 			put("TrackR", CFrame.new(5.6, -0.8, 0))
 		end
 	end
-	g.spray.Rate = if st.working then 22 else 0
+	g.spray.Rate = if st.working and fx >= 0.1 then math.floor(22 * fx) else 0
 	if g.light then
 		g.light.Enabled = isNight()
 	end
@@ -246,6 +254,7 @@ RunService.Heartbeat:Connect(function()
 	end
 	local camPos = cam.CFrame.Position
 	local t = Workspace:GetServerTimeNow()
+	local fx = effectScale()
 
 	for i, def in ipairs(A.groomers) do
 		local trackDef = Tracks.get(def.track)
@@ -254,8 +263,9 @@ RunService.Heartbeat:Connect(function()
 			if tp then
 				local st = AmbientKit.groomer(def, trackDef.length, t)
 				local pt = TrackKit.pointAt(tp, st.s)
-				local near = (Vector3.new(pt.x, pt.y, pt.z) - camPos).Magnitude < A.activeDistance.groomer
+				local dist = (Vector3.new(pt.x, pt.y, pt.z) - camPos).Magnitude
 				local g = groomers[i]
+				local near = dist < A.activeDistance.groomer * (if g then HYSTERESIS else 1)
 				if near and not g then
 					g = buildGroomer(i, def, trackDef, tp)
 					groomers[i] = g
@@ -265,7 +275,7 @@ RunService.Heartbeat:Connect(function()
 					g = nil
 				end
 				if g then
-					placeGroomer(g, t)
+					placeGroomer(g, t, fx)
 				end
 			end
 		end
@@ -275,10 +285,11 @@ RunService.Heartbeat:Connect(function()
 	if t - lastCannonTick >= 0.25 then
 		lastCannonTick = t
 		local active = 0
+		local maxActive = math.floor(A.maxActiveCannons * fx + 0.5) -- moins de canons actifs quand les effets sont réduits
 		for _, d in ipairs(cannonDefs) do
-			local near = (d.pos - camPos).Magnitude < A.activeDistance.cannon
 			local existing = cannons[d.id]
-			if near and not existing and active < A.maxActiveCannons then
+			local near = (d.pos - camPos).Magnitude < A.activeDistance.cannon * (if existing then HYSTERESIS else 1)
+			if near and not existing and active < maxActive then
 				existing = buildCannon(d)
 				cannons[d.id] = existing
 			elseif not near and existing then
@@ -286,10 +297,15 @@ RunService.Heartbeat:Connect(function()
 				cannons[d.id] = nil
 				existing = nil
 			end
+			if existing and active >= maxActive then
+				existing.model:Destroy() -- réglages abaissés : on retire l'excédent
+				cannons[d.id] = nil
+				existing = nil
+			end
 			if existing then
 				active += 1
 				local _on, power = AmbientKit.cannon(d.c, A.cannons, t)
-				existing.jet.Rate = 90 * power
+				existing.jet.Rate = math.floor(90 * power * fx)
 			end
 		end
 	end

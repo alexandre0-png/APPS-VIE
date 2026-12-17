@@ -166,6 +166,9 @@ function VillageBuilder.build(): Folder
 		body:SetAttribute("PlaceholderBuilding", true)
 		model.PrimaryPart = body
 		model:SetAttribute("ModelName", b.model)
+		if b.model then
+			CollectionService:AddTag(model, "DecorPlaceholder")
+		end
 		model:SetAttribute("DisplayName", b.name)
 		model:SetAttribute("Kind", b.kind)
 		if b.district then
@@ -230,6 +233,7 @@ function VillageBuilder.build(): Folder
 			p.CastShadow = false
 			if def.model then
 				p:SetAttribute("ModelName", def.model)
+				CollectionService:AddTag(p, "DecorPlaceholder")
 			end
 			if pr.kind == "lamp" then
 				CollectionService:AddTag(p, "NightLamp")
@@ -256,6 +260,7 @@ function VillageBuilder.build(): Folder
 	local sBody = box("Body", sSize, CFrame.new(c.x + gs.dx, c.y + sSize.Y / 2, c.z + gs.dz), Color3.fromRGB(95, 100, 110), Enum.Material.Concrete, station, true)
 	sBody:SetAttribute("PlaceholderBuilding", true)
 	station:SetAttribute("ModelName", "Gondola_StationBottom")
+	CollectionService:AddTag(station, "DecorPlaceholder")
 	station.Parent = buildings
 
 	-- Signalétique d'orientation (panneaux de la place).

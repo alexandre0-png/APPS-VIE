@@ -32,6 +32,12 @@ local PRODUCTS = {
 	[102] = { key = "starter", kind = "bundle", def = Products.Bundles.starter },
 	[103] = { key = "season_pass_premium", kind = "bundle", def = Products.Bundles.season_pass_premium },
 }
+-- Vrais ids Roblox (produits créés et en vente) : même carte que DeveloperProductService (id > 0).
+for key, def in Products.Bundles do
+	if def.id and def.id > 0 then
+		PRODUCTS[def.id] = { key = key, kind = "bundle", def = def }
+	end
+end
 
 -- Un « serveur » : PlayerDataCore + EconomyCore + ReceiptCore partageant le même DataStore.
 local function server(shared, opts)
@@ -328,6 +334,29 @@ H.test("reçus : historique élagué aux 400 plus récents, l'entrée courante j
 	-- anciennes valeurs numériques tolérées
 	local legacy = { old = 5, new = { at = 10, kind = "coins", key = "k", robux = 1 } }
 	H.eq(PurchaseHistory.list(legacy, 10)[1].id, "new")
+end)
+
+H.test("vrais ids : uniques, > 0, passes et produits distincts ; chaque pack réel accordé une fois par PurchaseId, cosmétique seulement", function()
+	local seen = {}
+	for _, group in { Products.GamePasses, Products.Bundles, Products.DevProducts } do
+		for key, def in group do
+			H.ok(type(def.id) == "number" and def.id > 0 and math.floor(def.id) == def.id, key .. " id réel")
+			H.ok(not seen[def.id], key .. " id unique")
+			seen[def.id] = true
+		end
+	end
+	for key, def in Products.Bundles do
+		local s = fresh()
+		H.eq(s.receipts:process(info("real_" .. key, def.id)), R.GRANTED, key)
+		H.eq(s.receipts:process(info("real_" .. key, def.id)), R.GRANTED, key .. " rejoué")
+		H.eq(s.applyCalls, 1, key .. " : une seule attribution pour un même PurchaseId")
+		H.eq(coins(s), 0, key .. " : aucune pièce (cosmétique ou Season Pass)")
+		for _, itemId in def.items or {} do
+			local item = Items.byId(itemId)
+			H.ok(item ~= nil, itemId .. " existe dans Config/Items")
+			H.ok(item and item.speed == nil and item.power == nil and item.stats == nil, itemId .. " sans statistique")
+		end
+	end
 end)
 
 H.finish("receipts")

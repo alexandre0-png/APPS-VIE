@@ -28,18 +28,16 @@ function RaceOverlay.build(ctx, env)
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	}, Players.LocalPlayer:WaitForChild("PlayerGui"))
 
-	local banner = W.frame(gui, {
-		Name = "Banner",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, ctx.px(90)),
-		Size = UDim2.new(0, ctx.px(380), 0, ctx.px(60)),
-		BackgroundColor3 = c.Background,
-		BackgroundTransparency = 0.2,
-		Visible = false,
+	-- Bandeau : carte sombre givrée, titre en Fredoka.
+	local banner, bannerBody = W.panel(ctx, gui, {
+		variant = "dark",
+		name = "Banner",
+		anchor = Vector2.new(0.5, 0),
+		position = UDim2.new(0.5, 0, 0, ctx.px(90)),
+		sizeUDim = UDim2.new(0, ctx.px(400), 0, ctx.px(72)),
+		visible = false,
 	})
-	W.corner(banner, 10)
-	W.padding(banner, 6)
-	local bannerText = W.label(ctx, banner, { text = "", size = 30, bold = true, alignX = Enum.TextXAlignment.Center, sizeUDim = UDim2.fromScale(1, 1) })
+	local bannerText = W.label(ctx, bannerBody, { text = "", style = "heading", size = 30, alignX = Enum.TextXAlignment.Center, sizeUDim = UDim2.fromScale(1, 1) })
 
 	local state = nil -- dernier RaceState normalisé
 	local battle = nil -- dernier BattleState normalisé (queued | countdown)
@@ -53,6 +51,7 @@ function RaceOverlay.build(ctx, env)
 
 	local leave = W.button(ctx, gui, {
 		text = ctx.t("ui.race.leave.btn"),
+		kind = "danger",
 		sizeUDim = UDim2.new(0, ctx.size(150), 0, ctx.size(48)),
 		position = UDim2.new(1, -ctx.px(8), 0, ctx.size(52) + ctx.px(16)),
 		name = "Leave",
@@ -69,32 +68,97 @@ function RaceOverlay.build(ctx, env)
 	})
 	leave.AnchorPoint = Vector2.new(1, 0)
 
-	local card = W.frame(gui, {
-		Name = "Result",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.new(0, ctx.px(420), 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = c.Panel,
-		Visible = false,
+	-- Carte de résultat : panneau de glace à hauteur automatique ; `card` = corps où se placent les lignes.
+	local cardRoot, card = W.panel(ctx, gui, {
+		variant = "ice",
+		name = "Result",
+		anchor = Vector2.new(0.5, 0.5),
+		position = UDim2.fromScale(0.5, 0.5),
+		sizeUDim = UDim2.new(0, ctx.px(440), 0, 0),
+		visible = false,
 	})
-	W.corner(card, 12)
-	W.stroke(card, c.Accent, 2)
-	W.padding(card, ctx.size(12))
-	W.list(card, true, ctx.size(6))
+	cardRoot.AutomaticSize = Enum.AutomaticSize.Y
+	card.Size = UDim2.new(1, 0, 0, 0)
+	card.AutomaticSize = Enum.AutomaticSize.Y
+	W.list(card, true, ctx.px(6))
+	local cardScale = W.create("UIScale", { Scale = 1 }, cardRoot)
 
 	local lastText = nil
 
 	local view = { gui = gui }
 
+	local cardOrder = 0
+	local function resetCard()
+		for _, child in card:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		cardOrder = 0
+	end
+	local function cardTitle(text: string)
+		cardOrder += 1
+		W.titleBar(ctx, card, text, { height = ctx.px(64), order = cardOrder })
+	end
+	-- Ligne de résultat : icône facultative (kit) + texte ; chiffres et titres en Fredoka (bold).
+	local function line(text: string, size: number, color: Color3?, bold: boolean?, iconName: string?)
+		cardOrder += 1
+		local h = size + 14
+		local row = W.frame(card, { Name = "Row", Size = UDim2.new(1, 0, 0, ctx.px(h)), LayoutOrder = cardOrder })
+		local inset = 0
+		if iconName then
+			local side = ctx.px(h - 4)
+			W.icon(row, iconName, { size = side, position = UDim2.new(0, 0, 0.5, 0), anchor = Vector2.new(0, 0.5) })
+			inset = side + ctx.px(6)
+		end
+		W.label(ctx, row, {
+			text = text,
+			size = size,
+			color = color,
+			style = if bold == true then "heading" else "body",
+			alignX = Enum.TextXAlignment.Center,
+			sizeUDim = UDim2.new(1, -inset, 1, 0),
+			position = UDim2.new(0, inset, 0, 0),
+		})
+	end
+	local function cardClose()
+		cardOrder += 1
+		W.button(ctx, card, {
+			text = ctx.t("ui.race.close.btn"),
+			kind = "gold",
+			sizeUDim = UDim2.new(1, 0, 0, ctx.size(48)),
+			order = cardOrder,
+			name = "Close",
+			onClick = function()
+				cardRoot.Visible = false
+			end,
+		})
+	end
+	-- Ouverture : léger zoom (0,16 s), sans animation si « réduire les effets ».
+	local function openCard()
+		cardRoot.Visible = true
+		if not ctx.reduceMotion() then
+			cardScale.Scale = 0.92
+			TweenService:Create(cardScale, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		end
+	end
+
 	-- Impulsion du texte du bandeau à chaque changement (décompte 3-2-1 animé) ; aucune animation si « réduire les effets ».
 	local bannerScale = W.create("UIScale", { Scale = 1 }, bannerText)
+	-- L'ombre du style (copie sœur) pulse avec le texte, sinon elle reste immobile derrière lui.
+	local bannerShadow = bannerBody:FindFirstChild("Shadow")
+	local shadowScale = if bannerShadow then W.create("UIScale", { Scale = 1 }, bannerShadow) else nil
 	local function pulse()
 		if ctx.reduceMotion() then
 			return
 		end
+		local back = TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 		bannerScale.Scale = 1.35
-		TweenService:Create(bannerScale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		TweenService:Create(bannerScale, back, { Scale = 1 }):Play()
+		if shadowScale then
+			shadowScale.Scale = 1.35
+			TweenService:Create(shadowScale, back, { Scale = 1 }):Play()
+		end
 	end
 
 	local function serverNow(): number
@@ -203,7 +267,7 @@ function RaceOverlay.build(ctx, env)
 			bannerText.TextColor3 = c.Danger
 			task.delay(2.5, function()
 				alertText = nil
-				bannerText.TextColor3 = c.Text
+				bannerText.TextColor3 = Theme.p.text
 			end)
 			refresh()
 		end
@@ -256,58 +320,31 @@ function RaceOverlay.build(ctx, env)
 			battle = nil
 			leave.Visible = false
 			banner.Visible = false
-			for _, child in card:GetChildren() do
-				if child:IsA("GuiObject") then
-					child:Destroy()
-				end
-			end
-			local order = 0
-			local function line(text: string, size: number, color: Color3?, bold: boolean?)
-				order += 1
-				W.label(ctx, card, { text = text, size = size, color = color or c.Text, bold = bold, height = size + 10, order = order })
-			end
-			line(ctx.t("ui.battle.result.title"), 30, c.Accent, true)
+			resetCard()
+			cardTitle(ctx.t("ui.battle.result.title"))
 			local outcome = BattleModel.outcome(b)
-			line(ctx.t("ui.battle." .. outcome .. ".label"), 26, if outcome == "win" then c.Focus else c.Text, true)
+			line(ctx.t("ui.battle." .. outcome .. ".label"), 26, if outcome == "win" then Theme.p.gold else nil, true)
 			if outcome ~= "aborted" then
 				if b.rank then
-					line(ctx.t("ui.battle.rank.label", { n = b.rank }), 20)
+					line(ctx.t("ui.battle.rank.label", { n = b.rank }), 20, nil, nil, "icon_trophy")
 				end
 				if b.score then
-					line(ctx.t("ui.battle.score.label", { n = b.score }), 18, c.TextDim)
+					line(ctx.t("ui.battle.score.label", { n = ctx.number(b.score) }), 18)
 				end
 				if b.eliminations then
-					line(ctx.t("ui.battle.elims.label", { n = b.eliminations }), 18, c.TextDim)
+					line(ctx.t("ui.battle.elims.label", { n = ctx.number(b.eliminations) }), 18)
 				end
 				if b.deaths then
-					line(ctx.t("ui.battle.deaths.label", { n = b.deaths }), 18, c.TextDim)
+					line(ctx.t("ui.battle.deaths.label", { n = ctx.number(b.deaths) }), 18)
 				end
 				if b.reward then
-					line(ctx.t("ui.race.reward.label"), 18, c.TextDim)
+					line(ctx.t("ui.race.reward.label"), 18, nil, nil, "icon_coin")
 				end
 			end
-			order += 1
-			W.button(ctx, card, {
-				text = ctx.t("ui.race.close.btn"),
-				kind = "primary",
-				sizeUDim = UDim2.new(1, 0, 0, ctx.size(48)),
-				order = order,
-				name = "Close",
-				onClick = function()
-					card.Visible = false
-				end,
-			})
-			card.Visible = true
+			cardClose()
+			openCard()
 		end
 		refresh()
-	end
-
-	local function resetCard()
-		for _, child in card:GetChildren() do
-			if child:IsA("GuiObject") then
-				child:Destroy()
-			end
-		end
 	end
 
 	-- FreestyleState brut : inscription, manches (compte à rebours de manche), calcul, classement final.
@@ -357,37 +394,22 @@ function RaceOverlay.build(ctx, env)
 			leave.Visible = false
 			banner.Visible = false
 			resetCard()
-			local order = 0
-			local function line(text: string, size: number, color: Color3?, bold: boolean?)
-				order += 1
-				W.label(ctx, card, { text = text, size = size, color = color or c.Text, bold = bold, height = size + 10, order = order })
-			end
-			line(ctx.t("ui.freestyle.result.title"), 30, c.Accent, true)
+			cardTitle(ctx.t("ui.freestyle.result.title"))
 			if f.status == "dq" or f.status == "dnf" then
 				line(ctx.t(if f.status == "dq" then "ui.race.dq.label" else "ui.race.dnf.label"), 24, c.Danger, true)
 			else
 				if f.rank and f.players then
-					line(ctx.t("ui.race.rank.label", { rank = f.rank, total = f.players }), 26, c.Text, true)
+					line(ctx.t("ui.race.rank.label", { rank = f.rank, total = f.players }), 26, nil, true, "icon_trophy")
 				end
 				if f.total then
-					line(ctx.t("ui.freestyle.total.label", { n = f.total }), 22)
+					line(ctx.t("ui.freestyle.total.label", { n = ctx.number(f.total) }), 22, nil, nil, "icon_star")
 				end
 				if f.reward then
-					line(ctx.t("ui.race.reward.label"), 18, c.TextDim)
+					line(ctx.t("ui.race.reward.label"), 18, nil, nil, "icon_coin")
 				end
 			end
-			order += 1
-			W.button(ctx, card, {
-				text = ctx.t("ui.race.close.btn"),
-				kind = "primary",
-				sizeUDim = UDim2.new(1, 0, 0, ctx.size(48)),
-				order = order,
-				name = "Close",
-				onClick = function()
-					card.Visible = false
-				end,
-			})
-			card.Visible = true
+			cardClose()
+			openCard()
 		end
 		refresh()
 	end
@@ -399,31 +421,16 @@ function RaceOverlay.build(ctx, env)
 			return -- pendant un concours, le classement final remplace les résumés de manche
 		end
 		resetCard()
-		local order = 0
-		local function line(text: string, size: number, color: Color3?, bold: boolean?)
-			order += 1
-			W.label(ctx, card, { text = text, size = size, color = color or c.Text, bold = bold, height = size + 10, order = order })
-		end
-		line(ctx.t("ui.freestyle.session.title"), 30, c.Accent, true)
-		line(ctx.t("ui.freestyle.score.label", { n = r.score }), 26, c.Text, true)
-		line(ctx.t("ui.freestyle.tricks.label", { n = r.tricks }), 18, c.TextDim)
-		line(ctx.t("ui.freestyle.combos.label", { n = r.combos }), 18, c.TextDim)
-		line(ctx.t("ui.freestyle.bestcombo.label", { n = r.bestCombo }), 18, c.TextDim)
+		cardTitle(ctx.t("ui.freestyle.session.title"))
+		line(ctx.t("ui.freestyle.score.label", { n = ctx.number(r.score) }), 26, nil, true, "icon_star")
+		line(ctx.t("ui.freestyle.tricks.label", { n = ctx.number(r.tricks) }), 18)
+		line(ctx.t("ui.freestyle.combos.label", { n = ctx.number(r.combos) }), 18)
+		line(ctx.t("ui.freestyle.bestcombo.label", { n = ctx.number(r.bestCombo) }), 18)
 		if r.rewarded then
-			line(ctx.t("ui.race.reward.label"), 18, c.TextDim)
+			line(ctx.t("ui.race.reward.label"), 18, nil, nil, "icon_coin")
 		end
-		order += 1
-		W.button(ctx, card, {
-			text = ctx.t("ui.race.close.btn"),
-			kind = "primary",
-			sizeUDim = UDim2.new(1, 0, 0, ctx.size(48)),
-			order = order,
-			name = "Close",
-			onClick = function()
-				card.Visible = false
-			end,
-		})
-		card.Visible = true
+		cardClose()
+		openCard()
 	end
 
 	function view.showResult(raw: any, hud)
@@ -437,54 +444,35 @@ function RaceOverlay.build(ctx, env)
 		leave.Visible = false
 		state = nil
 		banner.Visible = false
-		for _, child in card:GetChildren() do
-			if child:IsA("GuiObject") then
-				child:Destroy()
-			end
-		end
-		local order = 0
-		local function line(text: string, size: number, color: Color3?, bold: boolean?)
-			order += 1
-			W.label(ctx, card, { text = text, size = size, color = color or c.Text, bold = bold, height = size + 10, order = order })
-		end
-		line(ctx.t("ui.race.result.title"), 30, c.Accent, true)
+		resetCard()
+		cardTitle(ctx.t("ui.race.result.title"))
 		if r.status == "finished" then
 			if r.rank and r.runners then
-				line(ctx.t("ui.race.rank.label", { rank = r.rank, total = r.runners }), 26, c.Text, true)
+				line(ctx.t("ui.race.rank.label", { rank = r.rank, total = r.runners }), 26, nil, true, "icon_trophy")
 			end
 			if r.time then
-				line(ctx.t("ui.race.time.label", { time = Hud.formatTime(UI.Hud, r.time) }), 22)
+				line(ctx.t("ui.race.time.label", { time = Hud.formatTime(UI.Hud, r.time) }), 22, nil, nil, "icon_clock")
 			end
 			if r.penalty then
-				line(ctx.t("ui.race.penalty.label", { s = string.format("%.1f", r.penalty) }), 18, c.TextDim)
+				line(ctx.t("ui.race.penalty.label", { s = string.format("%.1f", r.penalty) }), 18)
 			end
 			if r.personalBest then
-				line(ctx.t("ui.race.pb.label"), 20, c.Focus, true)
+				line(ctx.t("ui.race.pb.label"), 20, Theme.p.gold, true, "icon_crown")
 			end
 			if r.dayBest then
-				line(ctx.t("ui.race.daybest.label"), 18, c.Focus)
+				line(ctx.t("ui.race.daybest.label"), 18, Theme.p.gold, nil, "icon_star")
 			end
 			if r.weekBest then
-				line(ctx.t("ui.race.weekbest.label"), 18, c.Focus)
+				line(ctx.t("ui.race.weekbest.label"), 18, Theme.p.gold, nil, "icon_star")
 			end
 			if r.reward then
-				line(ctx.t("ui.race.reward.label"), 18, c.TextDim)
+				line(ctx.t("ui.race.reward.label"), 18, nil, nil, "icon_coin")
 			end
 		else
 			line(ctx.t(if r.status == "dq" then "ui.race.dq.label" else "ui.race.dnf.label"), 24, c.Danger, true)
 		end
-		order += 1
-		W.button(ctx, card, {
-			text = ctx.t("ui.race.close.btn"),
-			kind = "primary",
-			sizeUDim = UDim2.new(1, 0, 0, ctx.size(48)),
-			order = order,
-			name = "Close",
-			onClick = function()
-				card.Visible = false
-			end,
-		})
-		card.Visible = true
+		cardClose()
+		openCard()
 	end
 
 	-- Distance (studs) au prochain point de contrôle : position locale du joueur -> point de la piste (géométrie de la config).
@@ -503,6 +491,7 @@ function RaceOverlay.build(ctx, env)
 			if okAt then
 				local d = (body.Position - Vector3.new(p.x, p.y, p.z)).Magnitude
 				Hud.setCheckpoint(hud, nextIndex, checkpointTotal, d)
+				Hud.setCompassTarget(hud, p.x, p.z)
 			end
 		end
 	end

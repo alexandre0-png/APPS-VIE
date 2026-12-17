@@ -125,6 +125,7 @@ function SignBuilder.buildLamps(prep: any, root: Folder)
 		post.Color = Color3.fromRGB(70, 70, 76)
 		post.Material = Enum.Material.Metal
 		post:SetAttribute("ModelName", "Lamp_Night")
+		CollectionService:AddTag(post, "DecorPlaceholder")
 		local bulb = Instance.new("PointLight")
 		bulb.Range = 30
 		bulb.Brightness = 1.5

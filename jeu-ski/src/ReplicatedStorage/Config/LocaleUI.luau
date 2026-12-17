@@ -905,4 +905,337 @@ k(
 k("descent.result.poi", "Lieu découvert : {name}", "Place discovered: {name}", "Lugar descubierto: {name}", "Ort entdeckt: {name}", "Local descoberto: {name}", "Luogo scoperto: {name}")
 k("descent.result.poi_generic", "Nouveau lieu découvert", "New place discovered", "Nuevo lugar descubierto", "Neuer Ort entdeckt", "Novo local descoberto", "Nuovo luogo scoperto")
 
+-- Glisse (session Glisse) : HUD de glisse, retour au départ, aide des commandes --------------------------------------
+k("ui.glisse.restart.btn", "Recommencer", "Restart", "Reiniciar", "Neustart", "Recomeçar", "Ricomincia")
+k("ui.glisse.walk.btn", "À pied", "Walk", "A pie", "Zu Fuß", "A pé", "A piedi")
+k("ui.glisse.ride.btn", "Chausser", "Gear up", "Equiparse", "Anschnallen", "Equipar", "Calza")
+k("ui.glisse.jump.btn", "Saut", "Jump", "Salto", "Sprung", "Salto", "Salto")
+k("ui.glisse.trick.btn", "Figure", "Trick", "Truco", "Trick", "Manobra", "Trick")
+k("ui.glisse.grab.btn", "Grab", "Grab", "Grab", "Grab", "Grab", "Grab")
+k("ui.glisse.best.label", "Meilleur : {time}", "Best: {time}", "Mejor: {time}", "Bestzeit: {time}", "Melhor: {time}", "Migliore: {time}")
+k("ui.glisse.start.hint", "Départ !", "Go!", "¡Salida!", "Los!", "Partida!", "Via!")
+k("ui.glisse.finish.hint", "Arrivée : {time}", "Finish: {time}", "Llegada: {time}", "Ziel: {time}", "Chegada: {time}", "Arrivo: {time}")
+k(
+	"ui.glisse.new_best.hint",
+	"Arrivée : {time}, meilleur temps !",
+	"Finish: {time}, new best!",
+	"Llegada: {time}, ¡mejor tiempo!",
+	"Ziel: {time}, neue Bestzeit!",
+	"Chegada: {time}, melhor tempo!",
+	"Arrivo: {time}, miglior tempo!"
+)
+k(
+	"ui.glisse.crash.hint",
+	"Chute ! Saut pour te relever",
+	"Wipeout! Jump to get up",
+	"¡Caída! Salta para levantarte",
+	"Sturz! Springen zum Aufstehen",
+	"Queda! Salta para te levantares",
+	"Caduta! Salta per rialzarti"
+)
+k("ui.glisse.switch.hint", "Réception switch", "Switch landing", "Aterrizaje switch", "Switch-Landung", "Aterragem switch", "Atterraggio switch")
+k("ui.glisse.zone.hint", "Zone piétonne : à pied", "Walking zone: on foot", "Zona peatonal: a pie", "Fußgängerzone: zu Fuß", "Zona pedonal: a pé", "Zona pedonale: a piedi")
+k("ui.glisse.walking.label", "À pied ({key} : chausser)", "On foot ({key}: gear up)", "A pie ({key}: equiparse)", "Zu Fuß ({key}: anschnallen)", "A pé ({key}: equipar)", "A piedi ({key}: calza)")
+k(
+	"ui.glisse.restart_wait.hint",
+	"Patiente {s} s avant de recommencer",
+	"Wait {s} s before restarting",
+	"Espera {s} s para reiniciar",
+	"Warte {s} s bis zum Neustart",
+	"Espera {s} s para recomeçar",
+	"Attendi {s} s per ricominciare"
+)
+k(
+	"ui.glisse.restart_lift.hint",
+	"Impossible sur la remontée",
+	"Not possible on a lift",
+	"No es posible en el remonte",
+	"Nicht im Lift möglich",
+	"Impossível no teleférico",
+	"Impossibile sull'impianto"
+)
+k(
+	"ui.glisse.restart_competition.hint",
+	"Impossible pendant une compétition",
+	"Not possible during a competition",
+	"No es posible durante una competición",
+	"Nicht während eines Wettkampfs möglich",
+	"Impossível durante uma competição",
+	"Impossibile durante una gara"
+)
+k(
+	"ui.glisse.restart_zone.hint",
+	"Impossible dans cette zone",
+	"Not possible in this area",
+	"No es posible en esta zona",
+	"In diesem Bereich nicht möglich",
+	"Impossível nesta zona",
+	"Impossibile in questa zona"
+)
+k(
+	"ui.glisse.restart_offtrack.hint",
+	"Rejoins une piste pour recommencer",
+	"Reach a slope to restart",
+	"Vuelve a una pista para reiniciar",
+	"Geh auf eine Piste für den Neustart",
+	"Volta a uma pista para recomeçar",
+	"Raggiungi una pista per ricominciare"
+)
+k("ui.glisse.restart_walk.hint", "Chausse d'abord tes skis", "Gear up first", "Equípate primero", "Schnall zuerst an", "Equipa-te primeiro", "Prima calza l'attrezzatura")
+k(
+	"ui.glisse.restart_denied.hint",
+	"Retour au départ impossible pour l'instant",
+	"Can't return to the start right now",
+	"No puedes volver a la salida ahora",
+	"Rückkehr zum Start gerade nicht möglich",
+	"Não podes voltar à partida agora",
+	"Impossibile tornare alla partenza ora"
+)
+k(
+	"ui.glisse.freestyle.hint",
+	"Freestyle : {score} pts ({tricks} figures)",
+	"Freestyle: {score} pts ({tricks} tricks)",
+	"Freestyle: {score} pts ({tricks} trucos)",
+	"Freestyle: {score} Pkt. ({tricks} Tricks)",
+	"Freestyle: {score} pts ({tricks} manobras)",
+	"Freestyle: {score} pt ({tricks} trick)"
+)
+k(
+	"ui.glisse.freestyle_rewarded.hint",
+	"Freestyle : {score} pts ({tricks} figures), récompense versée",
+	"Freestyle: {score} pts ({tricks} tricks), reward paid",
+	"Freestyle: {score} pts ({tricks} trucos), recompensa pagada",
+	"Freestyle: {score} Pkt. ({tricks} Tricks), Belohnung erhalten",
+	"Freestyle: {score} pts ({tricks} manobras), recompensa paga",
+	"Freestyle: {score} pt ({tricks} trick), ricompensa versata"
+)
+k(
+	"ui.glisse.help_kb.hint",
+	"Q/D virer · Z vitesse · S frein · Espace saut · Maj figure · F grab",
+	"A/D turn · W speed · S brake · Space jump · Shift trick · F grab",
+	"A/D girar · W velocidad · S frenar · Espacio salto · Mayús truco",
+	"A/D lenken · W Tempo · S bremsen · Leertaste Sprung · Umsch Trick",
+	"A/D virar · W velocidade · S travar · Espaço salto · Shift manobra",
+	"A/D curva · W velocità · S freno · Spazio salto · Maiusc trick"
+)
+k(
+	"ui.glisse.help_kb2.hint",
+	"R recommencer · G à pied · 1/2 ski ou snowboard",
+	"R restart · G walk · 1/2 ski or snowboard",
+	"R reiniciar · G a pie · 1/2 esquí o snowboard",
+	"R Neustart · G zu Fuß · 1/2 Ski oder Snowboard",
+	"R recomeçar · G a pé · 1/2 esqui ou snowboard",
+	"R ricomincia · G a piedi · 1/2 sci o snowboard"
+)
+k(
+	"ui.glisse.help_pad.hint",
+	"LS virer · RT vitesse · LT frein · A saut · R1 figure · B grab",
+	"LS turn · RT speed · LT brake · A jump · R1 trick · B grab",
+	"LS girar · RT velocidad · LT frenar · A salto · R1 truco · B grab",
+	"LS lenken · RT Tempo · LT bremsen · A Sprung · R1 Trick · B Grab",
+	"LS virar · RT velocidade · LT travar · A salto · R1 manobra · B grab",
+	"LS curva · RT velocità · LT freno · A salto · R1 trick · B grab"
+)
+k(
+	"ui.glisse.help_pad2.hint",
+	"X recommencer · Y discipline · L3 à pied",
+	"X restart · Y discipline · L3 walk",
+	"X reiniciar · Y disciplina · L3 a pie",
+	"X Neustart · Y Disziplin · L3 zu Fuß",
+	"X recomeçar · Y disciplina · L3 a pé",
+	"X ricomincia · Y disciplina · L3 a piedi"
+)
+k("ui.glisse.snow_damee.tag", "Damée", "Groomed", "Pisada", "Präpariert", "Batida", "Battuta")
+k("ui.glisse.snow_poudreuse.tag", "Poudreuse", "Powder", "Polvo", "Pulver", "Pó", "Polvere")
+k("ui.glisse.snow_glacee.tag", "Glacée", "Icy", "Helada", "Vereist", "Gelada", "Ghiacciata")
+k("ui.glisse.snow_profonde.tag", "Profonde", "Deep", "Profunda", "Tief", "Funda", "Profonda")
+k("ui.glisse.snow_bosselee.tag", "Bosses", "Moguls", "Baches", "Buckel", "Bossas", "Gobbe")
+k("ui.glisse.snow_fraiche.tag", "Fraîche", "Fresh", "Fresca", "Neuschnee", "Fresca", "Fresca")
+k("ui.glisse.snow_artificielle.tag", "Artificielle", "Man-made", "Artificial", "Kunstschnee", "Artificial", "Artificiale")
+k("ui.glisse.mode_crash.tag", "Chute", "Wipeout", "Caída", "Sturz", "Queda", "Caduta")
+k("ui.glisse.mode_air.tag", "En l'air", "Airborne", "En el aire", "In der Luft", "No ar", "In aria")
+k("ui.glisse.mode_skid.tag", "Dérapage", "Skidding", "Derrape", "Rutschen", "Derrapagem", "Derapata")
+k("ui.glisse.mode_carve.tag", "Carving", "Carving", "Carving", "Carving", "Carving", "Carving")
+k("ui.glisse.mode_plow.tag", "Chasse-neige", "Snowplough", "Cuña", "Pflug", "Limpa-neves", "Spazzaneve")
+
+-- Écran de chargement (ReplicatedFirst/LoadingScreen) ---
+k("ui.loading.assets.label", "Chargement des pistes…", "Loading the slopes…", "Cargando las pistas…", "Pisten werden geladen…", "A carregar as pistas…", "Caricamento delle piste…")
+k(
+	"ui.loading.world.label",
+	"Préparation de la montagne…",
+	"Preparing the mountain…",
+	"Preparando la montaña…",
+	"Berg wird vorbereitet…",
+	"A preparar a montanha…",
+	"Preparazione della montagna…"
+)
+k(
+	"ui.loading.profile.label",
+	"Récupération de ton profil…",
+	"Fetching your profile…",
+	"Recuperando tu perfil…",
+	"Dein Profil wird geladen…",
+	"A obter o teu perfil…",
+	"Recupero del tuo profilo…"
+)
+k("ui.loading.ready.label", "C'est parti !", "Let's go!", "¡Vamos!", "Los geht's!", "Vamos lá!", "Si parte!")
+k("ui.loading.tip.title", "Astuce", "Tip", "Consejo", "Tipp", "Dica", "Consiglio")
+k(
+	"ui.loading.tip_1.hint",
+	"Freine avant les virages serrés pour garder le contrôle.",
+	"Brake before tight turns to stay in control.",
+	"Frena antes de las curvas cerradas para mantener el control.",
+	"Bremse vor engen Kurven, um die Kontrolle zu behalten.",
+	"Trava antes das curvas fechadas para manteres o controlo.",
+	"Frena prima delle curve strette per restare in controllo."
+)
+k(
+	"ui.loading.tip_2.hint",
+	"Les remontées te ramènent en haut des pistes.",
+	"Lifts take you back to the top of the slopes.",
+	"Los remontes te llevan a lo alto de las pistas.",
+	"Lifte bringen dich wieder nach oben.",
+	"Os teleféricos levam-te ao topo das pistas.",
+	"Gli impianti ti riportano in cima alle piste."
+)
+k(
+	"ui.loading.tip_3.hint",
+	"Explore la montagne : chaque zone découverte compte.",
+	"Explore the mountain: every discovered zone counts.",
+	"Explora la montaña: cada zona descubierta cuenta.",
+	"Erkunde den Berg: Jede entdeckte Zone zählt.",
+	"Explora a montanha: cada zona descoberta conta.",
+	"Esplora la montagna: ogni zona scoperta conta."
+)
+k(
+	"ui.loading.tip_4.hint",
+	"Passe tous les points de contrôle pour valider ta course.",
+	"Pass every checkpoint to validate your race.",
+	"Pasa todos los puntos de control para validar tu carrera.",
+	"Passiere alle Kontrollpunkte, damit dein Rennen zählt.",
+	"Passa todos os pontos de controlo para validar a corrida.",
+	"Passa tutti i checkpoint per convalidare la gara."
+)
+k(
+	"ui.loading.tip_5.hint",
+	"Attends le signal : un faux départ est sanctionné.",
+	"Wait for the signal: a false start is penalised.",
+	"Espera la señal: una salida falsa se penaliza.",
+	"Warte auf das Signal: Fehlstarts werden bestraft.",
+	"Espera pelo sinal: uma falsa partida é penalizada.",
+	"Aspetta il segnale: la falsa partenza è penalizzata."
+)
+k(
+	"ui.loading.tip_6.hint",
+	"Enchaîne les figures pour faire monter ton combo.",
+	"Chain tricks to build up your combo.",
+	"Encadena trucos para subir tu combo.",
+	"Verkette Tricks, um dein Combo zu steigern.",
+	"Encadeia manobras para subir o teu combo.",
+	"Concatena le figure per far salire il combo."
+)
+k(
+	"ui.loading.tip_7.hint",
+	"Les missions du jour se renouvellent chaque jour.",
+	"Daily missions refresh every day.",
+	"Las misiones diarias se renuevan cada día.",
+	"Tagesmissionen erneuern sich jeden Tag.",
+	"As missões diárias renovam-se todos os dias.",
+	"Le missioni giornaliere si rinnovano ogni giorno."
+)
+k(
+	"ui.loading.tip_8.hint",
+	"En bataille, vise bien : chaque boule de neige compte.",
+	"In battle, aim well: every snowball counts.",
+	"En batalla, apunta bien: cada bola de nieve cuenta.",
+	"Im Kampf gut zielen: Jeder Schneeball zählt.",
+	"Na batalha, mira bem: cada bola de neve conta.",
+	"In battaglia mira bene: ogni palla di neve conta."
+)
+k(
+	"ui.loading.tip_9.hint",
+	"Règle le son et les effets dans les Paramètres.",
+	"Adjust sound and effects in Settings.",
+	"Ajusta el sonido y los efectos en Ajustes.",
+	"Stelle Ton und Effekte in den Einstellungen ein.",
+	"Ajusta o som e os efeitos nas Definições.",
+	"Regola audio ed effetti nelle Impostazioni."
+)
+k(
+	"ui.loading.tip_10.hint",
+	"Tu peux revoir le tutoriel depuis les Paramètres.",
+	"You can replay the tutorial from Settings.",
+	"Puedes repetir el tutorial desde Ajustes.",
+	"Das Tutorial kannst du in den Einstellungen wiederholen.",
+	"Podes rever o tutorial nas Definições.",
+	"Puoi rivedere il tutorial dalle Impostazioni."
+)
+k(
+	"ui.loading.tip_11.hint",
+	"Aucun achat ne donne d'avantage en course.",
+	"No purchase gives an advantage in a race.",
+	"Ninguna compra da ventaja en carrera.",
+	"Kein Kauf verschafft dir einen Vorteil im Rennen.",
+	"Nenhuma compra dá vantagem numa corrida.",
+	"Nessun acquisto dà vantaggio in gara."
+)
+
+-- Indices contextuels, états communs ---
+k(
+	"ui.hint.freestyle.body",
+	"Dans une zone freestyle, saute puis enchaîne les figures. Une bonne réception garde ton combo.",
+	"In a freestyle zone, jump and chain tricks. A clean landing keeps your combo.",
+	"En una zona freestyle, salta y encadena trucos. Una buena caída mantiene tu combo.",
+	"In einer Freestyle-Zone springst du und verkettest Tricks. Eine saubere Landung hält dein Combo.",
+	"Numa zona freestyle, salta e encadeia manobras. Uma boa aterragem mantém o teu combo.",
+	"In una zona freestyle salta e concatena le figure. Un buon atterraggio mantiene il combo."
+)
+k(
+	"ui.hint.lift.body",
+	"Monte à bord de la remontée pour rejoindre le haut de la montagne, puis redescends.",
+	"Board the lift to reach the top of the mountain, then ride back down.",
+	"Sube al remonte para llegar a lo alto de la montaña y vuelve a bajar.",
+	"Steige in den Lift, um den Gipfel zu erreichen, und fahre wieder hinab.",
+	"Sobe ao teleférico para chegar ao topo da montanha e volta a descer.",
+	"Sali sull'impianto per raggiungere la cima della montagna, poi scendi."
+)
+k(
+	"ui.hint.map.body",
+	"La carte montre les pistes, les remontées et les zones à découvrir. Explore pour les révéler.",
+	"The map shows slopes, lifts and zones to discover. Explore to reveal them.",
+	"El mapa muestra pistas, remontes y zonas por descubrir. Explora para revelarlas.",
+	"Die Karte zeigt Pisten, Lifte und Zonen zum Entdecken. Erkunde, um sie aufzudecken.",
+	"O mapa mostra pistas, teleféricos e zonas por descobrir. Explora para as revelar.",
+	"La mappa mostra piste, impianti e zone da scoprire. Esplora per rivelarle."
+)
+k(
+	"ui.hint.race.body",
+	"Passe les points de contrôle dans l'ordre. Attends le signal de départ pour éviter la pénalité.",
+	"Pass the checkpoints in order. Wait for the start signal to avoid a penalty.",
+	"Pasa los puntos de control en orden. Espera la señal de salida para evitar la penalización.",
+	"Passiere die Kontrollpunkte der Reihe nach. Warte aufs Startsignal, um Strafen zu vermeiden.",
+	"Passa os pontos de controlo por ordem. Espera pelo sinal de partida para evitar a penalização.",
+	"Passa i checkpoint in ordine. Aspetta il segnale di partenza per evitare la penalità."
+)
+k("ui.common.retry.btn", "Réessayer", "Retry", "Reintentar", "Erneut versuchen", "Tentar de novo", "Riprova")
+k("ui.common.loading.body", "Chargement…", "Loading…", "Cargando…", "Wird geladen…", "A carregar…", "Caricamento…")
+k(
+	"ui.common.empty.body",
+	"Rien à afficher pour le moment.",
+	"Nothing to show for now.",
+	"Nada que mostrar por ahora.",
+	"Im Moment gibt es nichts anzuzeigen.",
+	"Nada para mostrar por agora.",
+	"Niente da mostrare per ora."
+)
+k(
+	"ui.hud.compass.label",
+	"Direction du prochain point",
+	"Direction of next checkpoint",
+	"Dirección del siguiente punto",
+	"Richtung des nächsten Punkts",
+	"Direção do próximo ponto",
+	"Direzione del prossimo punto"
+)
+
 return Strings

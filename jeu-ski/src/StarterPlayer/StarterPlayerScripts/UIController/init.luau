@@ -6,6 +6,7 @@
 --   UIController.Hud.*            alimentation du HUD (vitesse, chrono, score, rang, point de contrôle, mode, discipline)
 --   UIController.registerScreen   branche l'écran réel d'un service (Boutique, Missions…) dans le menu
 --   UIController.registerService  déclare un service disponible (tutoriel, menu)
+--   UIController.hint             indice contextuel au premier usage d'une mécanique (freestyle, lift, map, race)
 --   UIController.notifyAction     événement de jeu pour le tutoriel (turn, brake, jump, start_run…)
 --   UIController.getSetting / onSettingChanged / text / openMenu / closeMenu
 local ContextActionService = game:GetService("ContextActionService")
@@ -49,7 +50,11 @@ local RewardFeed = require(script.RewardFeed)
 local SettingsApply = require(script.SettingsApply)
 local SettingsScreen = require(script.Screens.SettingsScreen)
 local State = require(script.State)
+local Theme = require(script.Theme)
+local TextModel = require(ReplicatedStorage.Shared.UI.TextModel)
 local Toast = require(script.Toast)
+local HintView = require(script.HintView)
+local HintModel = require(ReplicatedStorage.Shared.UI.HintModel)
 local UISounds = require(script.UISounds)
 local TutorialView = require(script.TutorialView)
 
@@ -63,9 +68,10 @@ local services: { [string]: boolean } = {}
 local menu = Menu.new(UI.Menu.Screens, services)
 local hud = HudModel.new(UI.Hud)
 local tutorial: any = nil
+local hints = HintModel.new(UI.Hints) -- indices contextuels : une fois par session
 local settingChanged = Signal.new()
 local renderers: { [string]: any } = {}
-local views: { hud: any, menu: any, tutorial: any, toast: any, race: any }? = nil
+local views: { hud: any, menu: any, tutorial: any, toast: any, race: any, hint: any }? = nil
 local started = false
 local lastInput: string? = nil
 local profileKey = ""
@@ -109,6 +115,10 @@ local function buildCtx()
 	end
 	function ctx.lang(): string
 		return State.language
+	end
+	-- Nombre formaté selon la langue (séparateur de milliers) : pièces, scores, prix.
+	function ctx.number(n: number): string
+		return TextModel.number(n, State.language)
 	end
 	function ctx.sound(name: string)
 		UISounds.play(name, State.settings.reduce_effects == true)
@@ -193,6 +203,7 @@ local function destroyViews()
 		views.menu.destroy()
 		views.tutorial.destroy()
 		views.race.destroy()
+		views.hint.destroy()
 		if views.toast.gui then
 			views.toast.gui:Destroy()
 		end
@@ -225,7 +236,7 @@ end
 local function showToast(message: string, isError: boolean?): TextLabel?
 	if views then
 		playSound(if isError then "ui_erreur" else "toast")
-		return views.toast.show(message)
+		return views.toast.show(message, isError)
 	end
 	return nil
 end
@@ -253,6 +264,7 @@ local function buildViews()
 				if tutorial then
 					tutorial:notify("open_map")
 				end
+				HintModel.trigger(hints, "map")
 			end,
 		})
 	end
@@ -324,6 +336,14 @@ local function buildViews()
 		menu = MenuView.build(ctx, menu, { renderers = renderers }),
 		tutorial = TutorialView.build(ctx, tutorialModel, { chooseDiscipline = chooseDiscipline }),
 		toast = { gui = toastGui, show = Toast.attach(ctx, toastGui) },
+		hint = HintView.build(ctx, hints, {
+			menuOpen = function()
+				return menu.isOpen
+			end,
+			tutorialActive = function()
+				return tutorial ~= nil and tutorial.status == "active"
+			end,
+		}),
 		race = RaceOverlay.build(ctx, {
 			leave = function()
 				fireRemote("RaceLeave")
@@ -492,6 +512,9 @@ local function bindRemotes()
 				(remote :: RemoteEvent).OnClientEvent:Connect(function(state: any)
 					if type(state) == "table" and state.phase ~= "event" then
 						replay.race = if state.phase == "cancelled" then nil else state
+						if state.phase ~= "cancelled" then
+							HintModel.trigger(hints, "race")
+						end
 					end
 					if views then
 						views.race.setState(state, hud)
@@ -539,6 +562,9 @@ local function bindRemotes()
 			if ok then
 				(remote :: RemoteEvent).OnClientEvent:Connect(function(state: any)
 					if type(state) == "table" then
+						if state.phase == "lobby" or state.phase == "running" or state.phase == "live" then
+							HintModel.trigger(hints, "freestyle")
+						end
 						if state.phase == "live" then
 							replay.freestyleLive = state
 						elseif state.phase == "lobby" or state.phase == "running" or state.phase == "collecting" then
@@ -768,6 +794,12 @@ function UIController.unregisterService(name: string)
 	menu:unregisterService(name)
 end
 
+-- Indice contextuel au premier usage d'une mécanique : id = "freestyle" | "lift" | "map" | "race" (UI.Hints.Defs).
+-- Appelable par les autres systèmes (ex. la remontée à l'embarquement) ; sans effet si l'indice a déjà été vu cette session.
+function UIController.hint(id: string): boolean
+	return HintModel.trigger(hints, id)
+end
+
 function UIController.notifyAction(action: string): boolean
 	return tutorial ~= nil and tutorial:notify(action)
 end
@@ -802,6 +834,7 @@ function UIController.start()
 		return
 	end
 	started = true
+	Theme.preload() -- images du kit en arrière-plan, sans bloquer
 	State.platform = detectPlatform()
 	SettingsApply.all(State.settings)
 	player:SetAttribute("Ski_MenuOpen", false)
