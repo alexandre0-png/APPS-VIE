@@ -203,5 +203,120 @@
   "id": "77290986879124",
   "mod": "Approved",
   "err": null
+ },
+ "Arbre_Mort": {
+  "id": "139648869322459",
+  "mod": "Approved",
+  "err": null
+ },
+ "Banc": {
+  "id": "110699351897253",
+  "mod": "Approved",
+  "err": null
+ },
+ "Banniere": {
+  "id": "99814249570135",
+  "mod": "Approved",
+  "err": null
+ },
+ "BonhommeNeige": {
+  "id": "87720265395735",
+  "mod": "Approved",
+  "err": null
+ },
+ "Buches": {
+  "id": "137241411711746",
+  "mod": "Approved",
+  "err": null
+ },
+ "CanonNeige": {
+  "id": "102078127933958",
+  "mod": "Approved",
+  "err": null
+ },
+ "Dameuse": {
+  "id": "82066087984211",
+  "mod": "Approved",
+  "err": null
+ },
+ "Ecole_Ski": {
+  "id": "86131519533240",
+  "mod": "Approved",
+  "err": null
+ },
+ "Eglise": {
+  "id": "89337710101823",
+  "mod": "Approved",
+  "err": null
+ },
+ "Fontaine": {
+  "id": "139368613524397",
+  "mod": "Approved",
+  "err": null
+ },
+ "Hotel_A": {
+  "id": "123234107347338",
+  "mod": "Approved",
+  "err": null
+ },
+ "Hotel_B": {
+  "id": "95991191128756",
+  "mod": "Approved",
+  "err": null
+ },
+ "Lampadaire": {
+  "id": "88138045054232",
+  "mod": "Approved",
+  "err": null
+ },
+ "Mazot_A": {
+  "id": "122987023631312",
+  "mod": "Approved",
+  "err": null
+ },
+ "Mazot_B": {
+  "id": "106818719105309",
+  "mod": "Approved",
+  "err": null
+ },
+ "Pin_Nain": {
+  "id": "85697688353034",
+  "mod": "Approved",
+  "err": null
+ },
+ "RatelierSkis": {
+  "id": "117544600519687",
+  "mod": "Approved",
+  "err": null
+ },
+ "Refuge_Sommet": {
+  "id": "108348055149737",
+  "mod": "Approved",
+  "err": null
+ },
+ "Restaurant_Terrasse": {
+  "id": "109418210326836",
+  "mod": "Approved",
+  "err": null
+ },
+ "Rocher_A": {
+  "id": "93998433392240",
+  "mod": "Approved",
+  "err": null
+ },
+ "Rocher_B": {
+  "id": "94946307685833",
+  "mod": "Approved",
+  "err": null
+ },
+ "Rocher_C": {
+  "id": "91253762883118",
+  "mod": "Approved",
+  "err": null
+ },
+ "Souche": {
+  "id": "92668222364219",
+  "mod": "Approved",
+  "err": null
  }
 }
