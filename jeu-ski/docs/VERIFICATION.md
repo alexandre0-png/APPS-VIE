@@ -18,14 +18,13 @@ Tests de mutation faits à la main : retirer le contrôle de verrou à la sauveg
 NON TESTÉ (Studio / serveur live requis) : colle Roblox (`init.luau` des services, `Main.server.luau`, `PerfReporter.client.luau`), vrai DataStore (latence, budgets, UpdateAsync concurrent entre serveurs réels), réplication/propriété réseau pour l'anti-triche, kicks et messages localisés, BindToClose réel, perf à 40-100 joueurs.
 
 ## État de l'intégration (claude/ski-integration 7ca37fe, 2026-12-17)
-`scripts/check-game.sh jeu-ski` : vert, 98 contrôles (stylua, selene, rojo build, suites Lune). Build figé : `build/SkiSnowBattle_7ca37fe.rbxl`.
+`scripts/check-game.sh jeu-ski` : vert, 99 contrôles (stylua, selene, rojo build, suites Lune). Build figé : `build/SkiSnowBattle_7ca37fe.rbxl`.
 Démarrage à froid (`tests/cold_start.luau`) : les 15 services de Main démarrent avec leur vrai code ; 8 joueurs entrent, agissent puis partent sans laisser d'état.
 
 ### Non vert (tenu à jour par Technique)
 | Sév. | Session | Point | Suivi |
 |---|---|---|---|
 | moyen | Boutique | Double paiement possible d'un pack ou du Season Pass entre la fenêtre d'achat et ProcessReceipt (M1) ; premium remis à zéro au changement de saison sans date affichée (M2) ; prix affiché et historique issus de la config, pas du prix réel (M3) | audit sécurité 2026-12-17, routé |
-| moyen | Compétitions | RequestRaceBoard accepte tout trackId (budget de lecture des classements et mémoire) (M6) ; 3 UpdateAsync de classement par arrivée sans contrôle de budget (M7) | routé |
 | moyen | Glisse + Économie | Descente libre payée sans canEnterTrack (M5) | routé |
 | faible | Technique | Verrou de session : jusqu'à 3 min de « data_locked » après le crash d'un serveur (lockTtl 180 s) ; TOO_LARGE retenté sans troncature | à traiter |
 | faible | Glisse, Montagne, Boutique | Chute freestyle déclarée par le client, délai de paie propre à chaque serveur, fenêtre de remontée large, remotes de LiftService hors routeur, historique de passe avant confirmation | routé |
@@ -33,7 +32,7 @@ Démarrage à froid (`tests/cold_start.luau`) : les 15 services de Main démarre
 | moyen | Montagne | Forêt désormais locale au client (ForestClient, blocs bornés, qualité mobile) : 0 part serveur ; coût client non mesuré | MicroProfiler en Studio |
 
 Écran d'achat livré par Interface (PromptPurchase, SaveOutfit, ApplyOutfit, PurchaseHistory appelés côté client).
-Corrigés après l'audit de sécurité : vol au-dessus de la carte en glisse (M4, sol exigé), jobId Studio partagé (F3).
+Corrigés après l'audit de sécurité : vol au-dessus de la carte en glisse (M4, sol exigé), jobId Studio partagé (F3) ; classements (M6, M7 : Compétitions c147ae24).
 Corrigés pendant la revue transversale : remontées arrêtées après la 1re arrivée (C1), piste d'essai et SpawnLocation en production (C2), apparition avant le monde (CharacterSpawn), particules mobiles, pcall de MountainBootstrap, swapAll ciblé, lampadaires (Montagne), GamePassCore.gone (Boutique).
 
 ### Non testé dans Studio
