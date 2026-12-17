@@ -6,7 +6,7 @@
 local Scene = {}
 
 Scene.Budget = { ArenaPosts = 24, ArenaLampEvery = 3, StandRows = 3, StandsPerArena = 2, FlagsPerTeam = 1, GatePartsMax = 8, FinishPartsMax = 6, BoardPartsMax = 4, PodiumPartsMax = 6 }
-Scene.Gate = { PostHeight = 9, PostWidth = 1.4, BarrierY = 1.4, BarrierOpenY = 9.5, ArchHeight = 11, ArchThickness = 1.2, CounterSize = { 14, 3 }, Setback = 2 }
+Scene.Gate = { PostHeight = 9, PostWidth = 1.4, BarrierY = 1.4, BarrierOpenY = 9.5, ArchHeight = 11, ArchThickness = 1.2, CounterSize = { 14, 3 }, Setback = -6 } -- Setback < 0 : EN AMONT de la ligne de départ (les coureurs sont placés sur la ligne, jamais derrière)
 Scene.Board = { Offset = 7, Size = { 9, 6 }, Height = 4, Setback = 6 }
 Scene.Arena = { PostHeight = 3.2, PostSpacingMin = 20, StandLength = 56, StandDepth = 3, StandRowHeight = 1.6, StandOutset = 6 }
 Scene.Podium = { Distance = 16, StepWidth = 5, StepDepth = 5, Heights = { 6, 4.5, 3 } } -- rang 1, 2, 3
@@ -26,6 +26,13 @@ end
 -- Repère de piste : centre c = { x, y, z }, tangente (tx, tz) ; latéral = perpendiculaire (-tz, tx).
 local function at(c: any, tx: number, tz: number, along: number, lateral: number, y: number?)
 	return pt(c.x + tx * along - tz * lateral, y or c.y, c.z + tz * along + tx * lateral)
+end
+
+-- Niveau de détail du décor selon la qualité graphique du joueur (1..3, réglage Ski_Quality) : sous 2, ni tribunes, ni drapeaux, ni
+-- chapeaux de piquets (piquets, lampes et tableaux restent : lisibilité et éclairage).
+function Scene.detail(quality: any)
+	local q = if type(quality) == "number" and quality == quality then quality else 3
+	return { stands = q >= 2, flags = q >= 2, caps = q >= 2 }
 end
 
 -- Portillon + arche de départ à l'abscisse du départ. halfWidth = demi-largeur de la ligne de départ.

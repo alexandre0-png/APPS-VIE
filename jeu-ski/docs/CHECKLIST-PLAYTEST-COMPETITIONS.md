@@ -68,3 +68,6 @@ Prérequis : build Rojo `jeu-ski/default.project.json`, mode Studio (les pistes 
 - [ ] Tableau des records : visible hors piste, lisible de loin sur mobile, noms résolus ; aucune erreur réseau sans classement.
 - [ ] Podium 3D après course et freestyle : posé devant le joueur sans le coincer, noms lisibles, disparaît après 15 s.
 - [ ] Perf mobile : nombre de Parts du décor (arène + 3 pistes) et coût du compteur par image.
+- [ ] Budget Parts mobile par scène : arène ≤ 70 Parts (piquets 24 + chapeaux 24 + 6 tribunes + 4 poteaux/drapeaux + 8 lampes), ≤ 3 pistes à la fois (≈ 20 Parts chacune), podium 3 marches : compter avec l'Explorer en Studio (appareil mobile bas de gamme) et relever la fréquence d'images.
+- [ ] Qualité graphique : au réglage « bas » (< 2), tribunes, drapeaux et chapeaux de piquets absents (piquets, lampes et tableaux restent) ; changer le réglage en jeu reconstruit l'arène sans erreur.
+- [ ] Portillon : en amont de la ligne (6 studs derrière), aucun coureur placé dessus ni à travers, sur toutes les pistes (testé : ≥ 3 studs pour 12 emplacements).

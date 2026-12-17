@@ -103,7 +103,10 @@ local function buildTrack(track: any): Built?
 	local startHw = (track.start and track.start.halfWidth) or 16
 	local finishHw = (track.finish and track.finish.halfWidth) or 22
 	local pisteHw = (track.bounds and track.bounds.pisteHalfWidth) or startHw
-	local g = Scene.startGate({ x = c0.x, y = c0.y, z = c0.z }, c0.tx, c0.tz, startHw)
+	-- orientation du départ = celle des emplacements des coureurs (RaceController.startSlots : vers le premier point à franchir)
+	local firstCp = track.checkpoints and track.checkpoints[1]
+	local target = if firstCp and type(firstCp.s) == "number" and firstCp.s < prep.length then TrackKit.pointAt(prep, firstCp.s) else c1
+	local g = Scene.startGate({ x = c0.x, y = c0.y, z = c0.z }, target.x - c0.x, target.z - c0.z, startHw)
 	local f = Scene.finishLine({ x = c1.x, y = c1.y, z = c1.z }, c1.tx, c1.tz, finishHw)
 	local bd = Scene.recordBoard({ x = c0.x, y = c0.y, z = c0.z }, c0.tx, c0.tz, startHw, pisteHw)
 	local folder = Instance.new("Folder")

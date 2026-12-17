@@ -19,6 +19,10 @@ local TEAM_COLORS = { [1] = Color3.fromRGB(74, 168, 255), [2] = Color3.fromRGB(2
 local SNOW, WOOD = Color3.fromRGB(236, 242, 250), Color3.fromRGB(120, 92, 66)
 
 local built: { [string]: Folder } = {}
+local builtDetail = ""
+local function detailKey(d: any): string
+	return tostring(d.stands) .. tostring(d.flags) .. tostring(d.caps)
+end
 
 local function groundY(x: number, fallback: number, z: number): number
 	local params = RaycastParams.new()
@@ -46,7 +50,7 @@ local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, c
 	return p
 end
 
-local function build(arena: any): Folder?
+local function build(arena: any, detail: any): Folder?
 	local d = Scene.arena(arena, Competitions.Battle.Recovery.Margin)
 	if not d then
 		return nil
@@ -57,7 +61,9 @@ local function build(arena: any): Folder?
 	for _, p in d.posts do
 		local y = groundY(p.x, p.y, p.z)
 		part(folder, "Post", Vector3.new(1.2, A.PostHeight, 1.2), CFrame.new(p.x, y + A.PostHeight / 2, p.z), SNOW)
-		part(folder, "Cap", Vector3.new(1.6, 0.6, 1.6), CFrame.new(p.x, y + A.PostHeight + 0.3, p.z), Color3.fromRGB(255, 170, 60), Enum.Material.SmoothPlastic)
+		if detail.caps then
+			part(folder, "Cap", Vector3.new(1.6, 0.6, 1.6), CFrame.new(p.x, y + A.PostHeight + 0.3, p.z), Color3.fromRGB(255, 170, 60), Enum.Material.SmoothPlastic)
+		end
 		-- lampe de nuit : lumière éteinte par défaut, pilotée par NightLights (tag posé APRÈS l'ajout de la lumière)
 		for _, l in d.lamps do
 			if l == p then
@@ -69,14 +75,14 @@ local function build(arena: any): Folder?
 			end
 		end
 	end
-	for _, s in d.stands do
+	for _, s in if detail.stands then d.stands else {} do
 		local y = groundY(s.center.x, d.bounds.y, s.center.z)
 		local base = y + s.size[2] / 2
 		local look = Vector3.new(s.center.x + s.facing.x, base, s.center.z + s.facing.z)
 		local size = Vector3.new(s.size[1], s.size[2], s.size[3])
 		part(folder, "StandRow" .. s.row, size, CFrame.lookAt(Vector3.new(s.center.x, base, s.center.z), look), WOOD, Enum.Material.WoodPlanks)
 	end
-	for _, f in d.flags do
+	for _, f in if detail.flags then d.flags else {} do
 		local y = groundY(f.pos.x, f.pos.y, f.pos.z)
 		local color = TEAM_COLORS[f.team] or Color3.new(1, 1, 1)
 		part(folder, "FlagPole", Vector3.new(0.6, 14, 0.6), CFrame.new(f.pos.x, y + 7, f.pos.z), Color3.fromRGB(200, 200, 205), Enum.Material.Metal)
@@ -88,6 +94,15 @@ end
 
 task.spawn(function()
 	while true do
+		-- qualité graphique changée : on reconstruit avec le nouveau niveau de détail
+		local detail = Scene.detail(player:GetAttribute("Ski_Quality"))
+		if detailKey(detail) ~= builtDetail then
+			builtDetail = detailKey(detail)
+			for id, f in built do
+				f:Destroy()
+				built[id] = nil
+			end
+		end
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if root then
@@ -96,7 +111,7 @@ task.spawn(function()
 				if b then
 					local dist = math.sqrt((root.Position.X - b.cx) ^ 2 + (root.Position.Z - b.cz) ^ 2)
 					if not built[arena.id] and dist < BUILD_RADIUS then
-						local ok, folder = pcall(build, arena)
+						local ok, folder = pcall(build, arena, detail)
 						if ok and folder then
 							built[arena.id] = folder
 						end
