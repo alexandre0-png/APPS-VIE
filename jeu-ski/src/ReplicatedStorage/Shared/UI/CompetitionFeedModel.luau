@@ -184,4 +184,23 @@ function Model.countUp(from: number, to: number, elapsed: number, duration: numb
 	return math.floor(from + (to - from) * eased + 0.5)
 end
 
+-- Mise en page (pixels, écran en coordonnées d'IgnoreGuiInset) : toasts de course empilés sous la boussole et les indices de
+-- l'interface (y >= ToastTop), 3 au maximum, largeur bornée ; carte freestyle centrée, bornée à 92 % de la largeur et 90 % de la hauteur.
+Model.ToastTop = 160
+Model.ToastSlots = 3
+Model.ToastHeight = 34
+Model.ToastGap = 4
+function Model.toastRect(viewW: number, _viewH: number, slot: number, topInset: number?)
+	local width = math.min(520, math.floor(viewW * 0.92))
+	local top = math.max(Model.ToastTop, topInset or 0)
+	local y = top + (math.clamp(slot, 1, Model.ToastSlots) - 1) * (Model.ToastHeight + Model.ToastGap)
+	return { x = math.floor((viewW - width) / 2), y = y, w = width, h = Model.ToastHeight }
+end
+
+function Model.cardRect(viewW: number, viewH: number)
+	local w = math.min(420, math.floor(viewW * 0.92))
+	local h = math.floor(viewH * 0.9)
+	return { x = math.floor((viewW - w) / 2), y = math.floor((viewH - h) / 2), w = w, h = h }
+end
+
 return Model

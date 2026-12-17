@@ -237,9 +237,11 @@ Competitions.Freestyle = {
 		DefaultEvent = "slopestyle",
 		MaxSpin = 1440,
 		MaxAirTime = 8,
+		MaxFlips = 2, -- |trick.flips| accepté (Glisse : 0..±2) ; au-delà : 0
+		ComboBonus = 2, -- points de note d'enchaînement (sur 10) quand TOUTES les figures associent ≥ 2 éléments (vrille / salto / saisie)
 		MaxTricksPerRound = 40,
 		SketchyWeight = 1.5, -- une réception douteuse pèse 1,5 fois sa part dans la perte de note d'exécution
-		Difficulty = { SpinDivisor = 1080, SpinWeight = 6, GrabBonus = 1.5, SwitchBonus = 1, AirBonus = 1.5, TopN = 3 },
+		Difficulty = { SpinDivisor = 1080, SpinWeight = 6, GrabBonus = 1.5, SwitchBonus = 1, FlipBonus = 2.5, AirBonus = 1.5, TopN = 3 },
 		Events = {
 			slopestyle = { targetAir = 1.6, targetTricks = 6, weights = { difficulty = 0.30, execution = 0.25, amplitude = 0.15, chaining = 0.30 } },
 			bigair = { targetAir = 2.6, targetTricks = 2, weights = { difficulty = 0.35, execution = 0.25, amplitude = 0.35, chaining = 0.05 } },
