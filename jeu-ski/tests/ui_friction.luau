@@ -213,4 +213,19 @@ H.test("taille du texte : échelle de l'interface bornée, réglage dans le grou
 	H.ok(UI.Settings.Spec.text_scale ~= nil)
 end)
 
+H.test("accessibilité Glisse : turn_assist (défaut faux) et camera_shake (défaut vrai) déclarés, groupés, appliqués", function()
+	local fs = require("@lune/fs")
+	H.eq(UI.Settings.Spec.turn_assist.kind, "toggle")
+	H.eq(UI.Settings.Spec.turn_assist.default, false)
+	H.eq(UI.Settings.Spec.camera_shake.kind, "toggle")
+	H.eq(UI.Settings.Spec.camera_shake.default, true)
+	for _, key in { "turn_assist", "camera_shake" } do
+		H.ok(table.find(UI.Settings.Order, key) ~= nil, key .. " dans l'ordre")
+		H.ok(Locale.Strings["ui.settings." .. key .. ".label"] ~= nil, key .. " libellé")
+	end
+	local src = fs.readFile("src/StarterPlayer/StarterPlayerScripts/UIController/SettingsApply.luau")
+	H.ok(string.find(src, 'Ski_TurnAssist", values.turn_assist == true', 1, true) ~= nil, "attribut Ski_TurnAssist")
+	H.ok(string.find(src, 'Ski_CameraShake", values.camera_shake ~= false', 1, true) ~= nil, "attribut Ski_CameraShake")
+end)
+
 H.finish("ui_friction")

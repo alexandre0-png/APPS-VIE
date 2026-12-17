@@ -47,6 +47,8 @@ local RaceOverlay = require(script.RaceOverlay)
 local DescentModel = require(Shared.UI.DescentModel)
 local RewardModel = require(Shared.UI.RewardModel)
 local StreakModel = require(Shared.UI.StreakModel)
+local AchievementsModel = require(Shared.UI.AchievementsModel)
+local LiveModel = require(Shared.UI.LiveModel)
 local RewardFeed = require(script.RewardFeed)
 local SettingsApply = require(script.SettingsApply)
 local SettingsScreen = require(script.Screens.SettingsScreen)
@@ -669,6 +671,51 @@ local function bindRemotes()
 				end
 				lastId, lastAt = ready.id, os.clock()
 				showToast(text:t("ui.missions.ready.label", State.language, { title = text:t(ready.titleKey, State.language) }))
+			end)
+		end
+	end)
+	-- Succès débloqué (AchievementUnlocked, serveur) : toast discret avec le titre ; clés validées (motif + existence dans Locale).
+	task.spawn(function()
+		if not Names.AchievementUnlocked then
+			return
+		end
+		local ok, remote = pcall(Remotes.get, Names.AchievementUnlocked)
+		if ok then
+			local lastId, lastAt = "", -1e9
+			(remote :: RemoteEvent).OnClientEvent:Connect(function(raw: any)
+				local unlocked = AchievementsModel.normalizeUnlocked(raw)
+				if not unlocked or not Locale.Strings[unlocked.titleKey] then
+					return -- charge illisible ou clé de titre inconnue : rien à afficher
+				end
+				ProfileScreen.invalidateAchievements() -- la liste est périmée (un seul rafraîchissement, même si le toast est dédoublonné)
+				if unlocked.id == lastId and os.clock() - lastAt < 3 then
+					return
+				end
+				lastId, lastAt = unlocked.id, os.clock()
+				showToast(text:t("ui.ach.unlocked.label", State.language, { title = text:t(unlocked.titleKey, State.language) }))
+			end)
+		end
+	end)
+	-- Événement en direct prêt (LiveReady, serveur) : défi du jour terminé / meilleur temps amélioré. Toast discret, dédoublonné.
+	task.spawn(function()
+		if not Names.LiveReady then
+			return
+		end
+		local ok, remote = pcall(Remotes.get, Names.LiveReady)
+		if ok then
+			local lastAt = { daily = -1e9, weekly = -1e9 }
+			(remote :: RemoteEvent).OnClientEvent:Connect(function(raw: any)
+				local ready = LiveModel.normalizeReady(raw)
+				if not ready then
+					return
+				end
+				EventsScreen.invalidateLive()
+				for _, kind in { "daily", "weekly" } do
+					if ready[kind] and os.clock() - lastAt[kind] >= 3 then
+						lastAt[kind] = os.clock()
+						showToast(text:t("ui.live." .. kind .. "_ready.label", State.language))
+					end
+				end
 			end)
 		end
 	end)
