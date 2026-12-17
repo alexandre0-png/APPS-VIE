@@ -41,7 +41,8 @@ function ProductsModel.rows(products, items, owned: { [string]: boolean }?)
 				nameKey = def.nameKey,
 				descKey = def.descKey,
 				iconFile = def.iconFile,
-				iconAsset = def.iconAsset,
+				-- Repli : sans image valide (id absent ou mal formé), l'interface affiche un repère de couleur.
+				iconAsset = if type(def.iconAsset) == "string" and string.match(def.iconAsset, "^rbxassetid://%d+$") then def.iconAsset else nil,
 				contents = contents,
 				canPreview = #contents > 0, -- « Essayer » : cosmétiques seulement
 				owned = owned ~= nil and owned[key] == true,
