@@ -1423,7 +1423,6 @@ k(
 	"Controller: Select per saltare il tutorial"
 )
 
-
 -- Glisse (session Glisse) : HUD de glisse, retour au départ, aide des commandes --------------------------------------
 k("ui.glisse.restart.btn", "Recommencer", "Restart", "Reiniciar", "Neustart", "Recomeçar", "Ricomincia")
 k("ui.glisse.walk.btn", "À pied", "Walk", "A pie", "Zu Fuß", "A pé", "A piedi")
@@ -1587,6 +1586,7 @@ k(
 	"Sturz: Kombo verloren ({score})",
 	"Queda: combo perdido ({score})",
 	"Caduta: combo perso ({score})"
+)
 
 -- Récap de descente (DescentResult enrichi) ---
 k("ui.recap.title.title", "Descente terminée", "Run complete", "Descenso terminado", "Abfahrt beendet", "Descida concluída", "Discesa completata")
