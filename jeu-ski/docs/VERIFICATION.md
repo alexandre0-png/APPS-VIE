@@ -26,9 +26,8 @@ Démarrage à froid (`tests/cold_start.luau`) : les 15 services de Main démarre
 |---|---|---|---|
 | faible | Ambiances | `AmbienceCore.validate` accepte deux couches audio sur la même clé et une couche sans poids dans mixSounds | H.known, `tests/ambience_qa.luau` |
 | moyen (décision) | Interface + Boutique | Produits Robux en vente, mais aucun écran n'appelle PromptPurchase, SaveOutfit, ApplyOutfit ni PurchaseHistory (M4) | à décider |
-| moyen | Montagne | Forêt : environ 9 700 parts, dont des houppiers en boule ; budget mobile non mesuré | MicroProfiler en Studio |
+| moyen | Montagne | Forêt désormais locale au client (ForestClient, blocs bornés, qualité mobile) : 0 part serveur ; coût client non mesuré | MicroProfiler en Studio |
 | faible | Glisse | Attributs « OnLift » et « RaceLocked » en dur ; lecture de player:GetAttribute(liftAttr) jamais écrit ; Destroying:Once cumulés dans GlisseAnimator | routé |
-| info | Interface | Écran de chargement : signal TerrainReady annoncé mais pas encore livré (sortie forcée à 15 s en attendant) | prochain commit Interface |
 
 Corrigés pendant la revue transversale : remontées arrêtées après la 1re arrivée (C1), piste d'essai et SpawnLocation en production (C2), apparition avant le monde (CharacterSpawn), particules mobiles, pcall de MountainBootstrap, swapAll ciblé, lampadaires (Montagne), GamePassCore.gone (Boutique).
 
