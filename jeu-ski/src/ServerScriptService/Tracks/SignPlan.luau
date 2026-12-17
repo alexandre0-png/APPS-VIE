@@ -36,6 +36,7 @@ local HAZARD_LABEL = {
 	bump = { label = "Bosse", labelKey = "sign.bump" },
 	tabletop = { label = "Saut", labelKey = "sign.jump" },
 	deepSnow = { label = "Neige profonde", labelKey = "sign.deepSnow" },
+	avalanche = { label = "Risque d'avalanche", labelKey = "sign.avalanche" },
 	moguls = { label = "Bosses", labelKey = "sign.moguls" },
 	rocks = { label = "Rochers", labelKey = "sign.rocks" },
 }
@@ -109,6 +110,18 @@ function SignPlan.forTrack(prep: any, TrackKit: any): { Sign }
 			label = h.label,
 			labelKey = h.labelKey,
 		})
+		-- Itinéraire freeride : une zone de neige profonde porte une avalanche de signalisation (visuelle) ; panneau d'avertissement en amont.
+		if track.unmarked and z.kind == "deepSnow" then
+			local av = HAZARD_LABEL.avalanche
+			table.insert(out, {
+				id = "av_" .. z.id,
+				kind = "hazard",
+				s = math.max(z.s0 - LEAD - 30, 8),
+				lateral = -side * offset,
+				label = av.label,
+				labelKey = av.labelKey,
+			})
+		end
 	end
 
 	-- Virages marqués : flèche 30 studs avant le point de plus fort changement de cap.

@@ -167,7 +167,7 @@ Non testé Studio : tout le rendu (HUD, menu, carte, réglages, tutoriel), navig
 | Arrêt neige | Dérapage / chasse-neige depuis ≥ 22 studs/s jusqu'à l'arrêt en ≤ 2,5 s : gerbe proportionnelle, petite secousse, son. |
 | Aspiration | **Compétitions** : attribut de PERSONNAGE `InRace = true` pendant une course (seul écrivain) ; sans lui, aucune aspiration. Derrière un coureur (2,5-14 studs, cône 14°, ≥ 35 studs/s) : traînée réduite d'au plus 30 %, jamais de poussée ni de dépassement de `world.maxSpeed` (plafond contrôlé par AntiExploit). |
 | Accessibilité | **Interface** : attributs joueur `Ski_TurnAssist` (bool : virages plus doux, amplitude ≤ 75 %) et `Ski_CameraShake` (bool, défaut vrai : faux = aucune vibration de caméra, FOV et suivi inchangés). À ajouter au menu Paramètres / SettingsApply. |
-| Avalanche (freeride) | Ignorée : aucune piste freeride n'est définie par Montagne. |
+| Avalanche (freeride) | Les itinéraires freeride existent (Combe Est, Couloir des Marmottes). **Montagne** pose une avalanche de signalisation purement VISUELLE et locale sur chaque zone `deepSnow` (`Shared/AvalancheKit`, `StarterPlayerScripts/World/AvalancheClient`) : panneau « Risque d'avalanche » en amont, cloche (`Config/Sounds.cloche`) 7 s avant, nuage le long du talus hors de la zone jouable. Aucune force, aucun dégât, aucun attribut : Glisse continue de l'ignorer (testé par `tests/avalanche.luau`). |
 
 ## Freestyle : score de figures (session Glisse) — logique testée sous Lune, colle Roblox NON testée en Studio
 

@@ -99,6 +99,24 @@ WorldLife.NpcSkiers = {
 	},
 }
 
+-- Avalanche de signalisation (itinéraires freeride, zones `deepSnow`) : phénomène 100 % VISUEL et local, jamais létal, sans force ni dégât ;
+-- Glisse l'ignore (docs/INTERFACES.md « Mécanismes de glisse variés »). Cycle déterministe sur l'heure serveur (Shared/AvalancheKit) :
+-- avertissement (cloche + panneau en amont de la zone), coulée le long du bord de la zone, hors de la zone jouable, puis retombée.
+WorldLife.Avalanche = {
+	enabled = true,
+	period = 170, -- s d'un cycle complet
+	warnSeconds = 7, -- avertissement avant la coulée
+	runSeconds = 8,
+	settleSeconds = 4,
+	length = 140, -- studs de parcours le long de la piste (au plus la zone)
+	offsetBeyond = 8, -- au-delà de la limite jouable (talus), jamais sur le ruban
+	radius = { pc = 520, mobile = 340 }, -- distance caméra d'activation
+	maxActive = 2, -- coulées simultanées visibles au plus
+	rate = 160, -- particules/s à l'échelle d'effets 1 (× échelle)
+	sounds = { warn = "cloche", rumble = "vent_fort_loop" }, -- clés de Config/Sounds (aucun nouvel asset)
+	volume = { warn = 0.5, rumble = 0.45 },
+}
+
 -- Passagers figurants des remontées (LiftVisuals) : part de porteurs occupés par type de remontée (déterministe), cosmétique local.
 WorldLife.Riders = {
 	enabled = true,
