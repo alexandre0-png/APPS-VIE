@@ -41,3 +41,9 @@ Voir `Jeu-2-Rodeo-A-TESTER-STUDIO.md` (ordre : bonne version, rien en rouge, hub
 
 ## 4. Décisions utilisateur en attente
 Sort des 4 passes : TRANCHÉ (2026-12-12) : MountSlot, CustomPack, DailyBonus et SeasonPremium sont retirées de la vente sur Roblox (isForSale=false vérifié) et `Sale=false` en code, sans effet livré. `ShopCatalog.ForSale = true` est l'interrupteur global issu de « publie en live » (v60) : les garde-fous réels sont par produit (`Sale=false`) et l'univers PRIVÉ ; « Double pièces du zoo » (249 R$) reste en vente (effet livré). Revive 45 R$ (3 par course). Produits Mule (799 R$) et Pack Premier Rodéo (349 R$) créés HORS vente sur la plateforme. Décision à venir à la sortie : liste des produits mis en vente (sur « publie en live » seulement).
+
+## 2026-12-17 : v119 publiée en privé, passage public à faire dans le Creator Hub
+- Phrase « publie en live » reçue dans la session 2. Fait : DIAGNOSTICS=false, tests verts, tag `backup/jeu2-avant-public-2026-12-17`, v119 publiée, Double XP / Pack zoo premium / Changement de nom du zoo retirés de la vente (API, prix relus inchangés).
+- Bloqué : l'API Open Cloud (v2 universes, `updateMask=visibility` et `displayName` essayés) répond 200 sans rien changer. L'univers reste PRIVATE.
+- À faire par l'utilisateur dans le Creator Hub : (1) Paramètres > Privacy > Public ; (2) nouveau titre libre (recommandé « WILD RUSH : Rodéo et zoo volant », alternatives « Ruée au Lasso : le zoo des nuages » ou « Cavale Sauvage : safari au lasso ») ; (3) vérifier que les 3 produits retirés sont bien hors vente. Détail : `jeu-2-rodeo/publication/CHECKLIST_PUBLICATION.md`.
+- Non décidé : Mule (799 R$) et Pack Premier Rodéo (349 R$) restent hors vente (confirmation de prix produit par produit) ; branche `claude/jeu2-achats` à rebaser avant tout merge (base ancienne).
