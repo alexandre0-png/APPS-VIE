@@ -12,6 +12,26 @@ SignPlan.DIFFICULTY = {
 	snowpark = { label = "Snowpark", glyph = "★", labelKey = "difficulty.snowpark" },
 }
 
+-- Modèles Blender de panneaux de piste (Config/DecorAssets) ; aucun modèle pour le snowpark (repli procédural).
+SignPlan.TRAIL_MODEL = {
+	green = "Sign_Trail_Green",
+	blue = "Sign_Trail_Blue",
+	red = "Sign_Trail_Red",
+	black = "Sign_Trail_Black",
+	freeride = "Sign_Trail_Freeride",
+}
+-- Planche des modèles Sign_Trail_* mesurée sur les FBX (origine au sol, 4 × 8 × 1) : 3,58 de large, hauteur 3,09 à 6,07, symbole au-dessus.
+-- La plaque de texte (pièce invisible portant les SurfaceGui, double face) est centrée sur la planche ; épaisseur 1,04 après remplacement
+-- pour que le texte flotte 0,12 devant la planche quel que soit le sens d'import du modèle (à confirmer dans Studio).
+SignPlan.PLATE = { width = 3.4, height = 2.7, centerY = 4.58, thickness = 1.04 }
+-- Piquet Pole_Marker (5 pièces) : utilisé pour les piquets de limite jouable, un tous les LIMIT_POLE_SPACING studs (budget de pièces, PERF.md).
+SignPlan.POLE_MODEL = "Pole_Marker"
+SignPlan.LIMIT_POLE_SPACING = 60
+
+function SignPlan.trailModel(difficulty: string): string?
+	return SignPlan.TRAIL_MODEL[difficulty]
+end
+
 local HAZARD_LABEL = {
 	bump = { label = "Bosse", labelKey = "sign.bump" },
 	tabletop = { label = "Saut", labelKey = "sign.jump" },

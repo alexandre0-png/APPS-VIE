@@ -71,6 +71,15 @@ function DecorSwap.swap(placeholder: Instance, modelName: string): boolean
 			(clone :: any).CFrame = base * CFrame.new(0, (clone :: any).Size.Y / 2, 0)
 		end
 		clone:SetAttribute("SwappedFrom", placeholder.Name)
+		-- Piquets : la bande orange (Bande__E8701F) prend la couleur demandée par le repère (SwapBand : Color3).
+		local band = placeholder:GetAttribute("SwapBand")
+		if typeof(band) == "Color3" then
+			for _, d in ipairs(clone:GetDescendants()) do
+				if d:IsA("BasePart") and string.sub(d.Name, 1, 5) == "Bande" and string.sub(d.Name, -6) == "E8701F" then
+					d.Color = band
+				end
+			end
+		end
 		if INTERIOR[string.sub(modelName, 1, 15)] or string.sub(modelName, 1, 13) == "Carpet_Canopy" then
 			CollectionService:AddTag(clone, "Interior") -- gares couvertes et tapis couvert : la neige est coupée à l'intérieur (Ambiances)
 		end
@@ -97,13 +106,37 @@ function DecorSwap.swap(placeholder: Instance, modelName: string): boolean
 	if not ok then
 		return false
 	end
-	-- Le repère procédural disparaît visuellement (il reste en place : collisions, logique et repli éventuel inchangés).
+	placeholder:SetAttribute("Swapped", true)
+	-- Repère « SwapDestroy » (panneaux, piquets, filets : aucune logique ne dépend d'eux) : il est supprimé pour ne pas doubler le nombre de
+	-- pièces ; ses frères listés dans `SwapHides` sont supprimés aussi et la plaque de texte `SwapPlate` est épaissie (texte devant la planche).
+	if placeholder:GetAttribute("SwapDestroy") == true then
+		local parent = placeholder.Parent
+		local hides = placeholder:GetAttribute("SwapHides")
+		if parent and type(hides) == "string" then
+			for name in string.gmatch(hides, "[^,]+") do
+				local sibling = parent:FindFirstChild(name)
+				if sibling then
+					sibling:Destroy()
+				end
+			end
+		end
+		local plateName = placeholder:GetAttribute("SwapPlate")
+		local plateThickness = placeholder:GetAttribute("SwapPlateThickness")
+		if parent and type(plateName) == "string" and type(plateThickness) == "number" then
+			local plate = parent:FindFirstChild(plateName)
+			if plate and plate:IsA("BasePart") then
+				plate.Size = Vector3.new(plate.Size.X, plate.Size.Y, plateThickness)
+			end
+		end
+		placeholder:Destroy()
+		return true
+	end
+	-- Autres repères : ils disparaissent visuellement mais restent en place (collisions, logique et repli éventuel inchangés).
 	for _, p in ipairs(if placeholder:IsA("Model") then placeholder:GetDescendants() else { placeholder }) do
 		if p:IsA("BasePart") then
 			p.Transparency = 1
 		end
 	end
-	placeholder:SetAttribute("Swapped", true)
 	return true
 end
 
