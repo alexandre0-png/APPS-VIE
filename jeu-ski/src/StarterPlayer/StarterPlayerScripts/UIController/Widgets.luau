@@ -218,12 +218,21 @@ function W.card(ctx, parent: Instance, props: { [string]: any })
 	return W.panel(ctx, parent, q)
 end
 
--- Bandeau de titre avec stalactites : (racine, étiquette).
+-- Débordement (px écran, positif) de la neige du bandeau de titre au-dessus de son cadre : à ajouter à la marge haute.
+function W.titleBarOverflow(height: number): number
+	local def = Theme.def("title_bar")
+	if not def then
+		return 0
+	end
+	return (def.padTop or 0) * SkinModel.scaleForBody(def, height)
+end
+
+-- Bandeau de titre avec neige et stalactites : (racine, étiquette). `height` = hauteur du corps (la neige déborde au-dessus).
 function W.titleBar(ctx, parent: Instance, text: string, props: { [string]: any }?)
 	local o = props or {}
-	local height = o.height or ctx.px(76)
+	local height = o.height or ctx.px(88)
 	local barDef = Theme.def("title_bar")
-	local s = height / (if barDef and barDef.size then barDef.size[2] else 150)
+	local s = if barDef then SkinModel.scaleForBody(barDef, height) else 1
 	local root = W.frame(parent, {
 		Name = o.name or "TitleBar",
 		Size = o.sizeUDim or UDim2.new(1, 0, 0, height),
@@ -237,8 +246,8 @@ function W.titleBar(ctx, parent: Instance, text: string, props: { [string]: any 
 		size = o.fontSize or 30,
 		title = true,
 		alignX = Enum.TextXAlignment.Center,
-		sizeUDim = UDim2.new(0.84, 0, 50 / 150, 0),
-		position = UDim2.new(0.08, 0, 40 / 150, 0),
+		sizeUDim = UDim2.new(0.84, 0, 0.56, 0),
+		position = UDim2.new(0.08, 0, 0.22, 0),
 		name = "Title",
 	})
 	label.ZIndex = 2

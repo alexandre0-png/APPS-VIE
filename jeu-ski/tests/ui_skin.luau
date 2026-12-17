@@ -73,20 +73,22 @@ H.test("kit : polices et palette complètes", function()
 	end
 end)
 
-H.test("skin : échelle d'un bouton = corps exact, neige débordante, appui", function()
+H.test("skin : échelle d'un bouton = corps exact, neige débordante, appui (valeurs lues dans UIAssets)", function()
 	local def = UIAssets.Images.button_ice
+	local body = def.size[2] - (def.padTop or 0)
 	local s = SkinModel.scaleForBody(def, 48)
-	H.ok(math.abs(s - 0.5) < 1e-9, "échelle 48/96")
-	H.ok(math.abs(SkinModel.topOverflow(def, s) + 7.5) < 1e-9, "neige 15 px * 0,5")
+	H.ok(math.abs(s - 48 / body) < 1e-9, "échelle 48/corps")
+	H.ok(math.abs(SkinModel.topOverflow(def, s) + (def.padTop or 0) * s) < 1e-9, "neige = padTop * échelle")
+	H.ok(math.abs(SkinModel.bodyHeight(def) * s - 48) < 1e-9, "corps à l'écran = 48")
 	local press = UIAssets.Images.button_ice_press
-	H.ok(math.abs(SkinModel.pressOffset(press, s) - 4) < 1e-9, "enfoncement 8 * 0,5")
+	H.ok(math.abs(SkinModel.pressOffset(press, s) - (press.pressedOffset :: number) * s) < 1e-9, "enfoncement")
 	H.eq(SkinModel.pressOffset(def, s), 0)
 	H.eq(SkinModel.pressOffset(nil, s), 0)
 	local rect = SkinModel.sliceRect(def) :: { number }
-	H.eq(rect[1], 40)
-	H.eq(rect[2], 35)
-	H.eq(rect[3], 256 - 40)
-	H.eq(rect[4], 111 - 34)
+	H.eq(rect[1], def.slice.l)
+	H.eq(rect[2], def.slice.t)
+	H.eq(rect[3], def.size[1] - def.slice.r)
+	H.eq(rect[4], def.size[2] - def.slice.b)
 	H.eq(SkinModel.sliceRect(UIAssets.Images.icon_coin), nil)
 end)
 
@@ -140,11 +142,12 @@ H.test("skin : compteur animé monotone, borné, exact aux extrémités", functi
 	H.eq(SkinModel.countValue(500, 200, 1), 200)
 end)
 
-H.test("skin : insets d'un panneau excluent la neige du haut", function()
+H.test("skin : insets d'un panneau excluent la neige du haut (échelle 1x convertie par la densité)", function()
 	local def = UIAssets.Images.panel_ice
-	local i = SkinModel.insets(def, 0.5, 1)
-	H.ok(math.abs(i.left - 22) < 1e-9)
-	H.ok(math.abs(i.top - 20) < 1e-9, "(66-26)*0,5")
+	local actual = SkinModel.actualScale("panel_ice", def, 0.5)
+	local i = SkinModel.insets(def, actual, 1)
+	H.ok(math.abs(i.left - def.slice.l * actual) < 1e-9)
+	H.ok(math.abs(i.top - (def.slice.t - def.padTop) * actual) < 1e-9, "neige exclue")
 	H.eq(SkinModel.insets(UIAssets.Images.icon_coin, 1, 1).left, 0)
 end)
 

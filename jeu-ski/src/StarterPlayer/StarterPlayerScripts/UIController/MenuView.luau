@@ -60,8 +60,9 @@ function MenuView.build(ctx, menu, env)
 		Active = true,
 	}, gui)
 
-	local titleH = ctx.px(72)
-	local panelTop = margin + math.floor(titleH * 0.5)
+	local titleH = ctx.px(80)
+	local titleTop = margin + math.ceil(W.titleBarOverflow(titleH))
+	local panelTop = titleTop + math.floor(titleH * 0.5)
 	local panel, panelBody = W.panel(ctx, overlay, {
 		variant = "ice",
 		name = "Window",
@@ -76,7 +77,7 @@ function MenuView.build(ctx, menu, env)
 	local titleBar, titleLabel = W.titleBar(ctx, overlay, "", {
 		height = titleH,
 		sizeUDim = UDim2.new(0.46, 0, 0, titleH),
-		position = UDim2.new(0.5, 0, 0, margin),
+		position = UDim2.new(0.5, 0, 0, titleTop),
 		anchor = Vector2.new(0.5, 0),
 		name = "TitleBar",
 	})
@@ -92,7 +93,7 @@ function MenuView.build(ctx, menu, env)
 	local walletRoot, walletBody = W.panel(ctx, overlay, {
 		variant = "dark",
 		name = "Wallet",
-		position = UDim2.new(0, margin * 2, 0, margin + math.floor((titleH - walletH) / 2)),
+		position = UDim2.new(0, margin * 2, 0, titleTop + math.floor((titleH - walletH) / 2)),
 		sizeUDim = UDim2.new(0, ctx.px(250), 0, walletH),
 		scale = 0.22 * ctx.profile.scale,
 		inset = 0.7,
@@ -109,7 +110,7 @@ function MenuView.build(ctx, menu, env)
 	local closeButton = W.iconButton(ctx, overlay, {
 		icon = "icon_close",
 		size = ctx.size(54),
-		position = UDim2.new(1, -margin * 2, 0, margin),
+		position = UDim2.new(1, -margin * 2, 0, titleTop),
 		anchor = Vector2.new(1, 0),
 		name = "Close",
 		onClick = function()

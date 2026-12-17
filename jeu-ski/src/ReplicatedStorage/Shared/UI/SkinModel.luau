@@ -174,7 +174,7 @@ function SkinModel.validate(images: { [string]: Def }): { string }
 				table.insert(problems, name .. " : slice sans size")
 			else
 				local s = def.slice
-				if s.l + s.r > size[1] or s.t + s.b > size[2] then
+				if s.l + s.r > size[1] + 2 or s.t + s.b > size[2] + 2 then -- tolérance 2 px (arrondis de découpe)
 					table.insert(problems, name .. " : découpe hors de l'image")
 				end
 				if (def.padTop or 0) >= size[2] then
