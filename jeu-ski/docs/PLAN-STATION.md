@@ -95,7 +95,6 @@ Style : photoréaliste, pas de low poly ; origine au sol, 1 unité Blender = 1 s
 |---|---|---|
 | `Tree_Spruce_A/B/C` | 8×30×8 / 10×36×10 / 7×24×7 | épicéas enneigés, ≤ 3 k tri LOD0, LOD1 ≤ 600 |
 | `Tree_Larch_A/B` | 9×28×9 | mélèzes automne/hiver |
-| `Rock_Cliff_A/B/C` | 20×14×16 / 32×22×24 / 12×8×10 | falaises/blocs enneigés |
 | `Chalet_A/B/C` | 40×28×32 / 32×24×28 / 56×30×40 | bois, toit enneigé, fenêtres lumineuses nuit |
 | `Shop_Rental`, `Office_Pistes`, `Lodge_VIP` | 60×30×44 | bâtiments fonctionnels du village |
 | `Gondola_Cabin`, `Gondola_StationBottom/Top` | 8×9×8 · 70×30×40 | cabine à 8 places |
@@ -106,7 +105,7 @@ Style : photoréaliste, pas de low poly ; origine au sol, 1 unité Blender = 1 s
 | `Pole_Marker`, `Net_Fence_8` | 0,5×5×0,5 · 8×4×0,2 | piquets, filet |
 | `Lamp_Night` | 2×18×2 | éclairage nocturne |
 
-En attendant, la génération utilise des **repères de remplacement** (arbres en cylindre+sphère, taggés `PlaceholderTree`, piquets en Part) remplaçables sans changer les positions.
+En attendant, la génération utilise des **repères de remplacement** (piquets en Part ; les arbres sont planifiés par `Shared/ForestPlan` et instanciés par `ForestClient`) remplaçables sans changer les positions.
 
 ## 8. Checklist Studio (non exécutée — rien n'a été testé dans Studio)
 - [ ] `rojo serve`/plugin : la place se charge, `Workspace.Tracks.piste_test` apparaît, aucune erreur dans Output.

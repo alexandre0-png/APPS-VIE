@@ -63,6 +63,4 @@ return {
 	},
 	medals = { gold = 20, silver = 24, bronze = 33 },
 	reward = { key = "descent" },
-
-	decor = { treeBandMin = 8, treeBandMax = 70, treeSpacing = 18, treeJitter = 6 },
 }

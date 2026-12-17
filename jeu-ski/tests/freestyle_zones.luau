@@ -100,4 +100,17 @@ H.test("snowpark : licence park, au moins 3 sauts, pente de piste (<= 0,24), nom
 	end
 end)
 
+H.test("fichier généré = sortie du générateur (spawns identiques à TrackKit.park, arrondis à 0,1 comme tools/gen_freestyle_zones.luau)", function()
+	for _, z in ipairs(Zones) do
+		local park = TrackKit.park(TrackKit.prepare(byId[z.trackId], 2))
+		H.eq(#z.spawns, #park.spawns, z.id .. " : nombre d'apparitions")
+		for i, sp in ipairs(park.spawns) do
+			local function r(v)
+				return tonumber(string.format("%.1f", v))
+			end
+			H.ok(z.spawns[i].X == r(sp.X) and z.spawns[i].Y == r(sp.Y) and z.spawns[i].Z == r(sp.Z), z.id .. " : apparition " .. i .. " périmée (relancer tools/gen_freestyle_zones.luau)")
+		end
+	end
+end)
+
 H.finish("freestyle_zones")
