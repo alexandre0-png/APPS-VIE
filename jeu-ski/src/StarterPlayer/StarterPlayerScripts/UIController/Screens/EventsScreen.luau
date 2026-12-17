@@ -666,7 +666,10 @@ function EventsScreen.render(container: Instance, ctx)
 	end
 
 	fetchLive = function(force: boolean)
-		if not force and liveCache and os.clock() - liveCache.at < LiveModel.CacheSeconds then
+		-- Limite serveur de RequestLive : 6 appels / 30 s. Même forcée, une relecture trop proche de la précédente réutilise le cache
+		-- (les relectures après réclamation et les LiveReady en rafale ne doivent jamais saturer la limite).
+		local sinceLast = if liveCache then os.clock() - liveCache.at else math.huge
+		if liveCache and (sinceLast < 5 or (not force and sinceLast < LiveModel.CacheSeconds)) then
 			live, liveStatus = liveCache.data, "ready"
 			drawLive()
 			return

@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local AchievementsModel = require(ReplicatedStorage.Shared.UI.AchievementsModel)
 local ShopModel = require(ReplicatedStorage.Shared.UI.ShopModel)
 local Items = require(ReplicatedStorage.Config.Items)
+local Locale = require(ReplicatedStorage.Config.Locale)
 local Net = require(script.Parent.Parent.Net)
 local Theme = require(script.Parent.Parent.Theme)
 local State = require(script.Parent.Parent.State)
@@ -213,7 +214,7 @@ local function renderAchievements(container: Instance, ctx)
 		local textX = iconPx + ctx.px(10)
 		local tagW = ctx.px(110)
 		local title = W.label(ctx, body, {
-			text = ctx.t(entry.titleKey),
+			text = if Locale.Strings[entry.titleKey] then ctx.t(entry.titleKey) else ctx.t("ui.ach.unknown.label"),
 			size = 20,
 			bold = true,
 			dark = not onDark,
@@ -235,7 +236,7 @@ local function renderAchievements(container: Instance, ctx)
 			name = "Tag",
 		})
 		W.label(ctx, body, {
-			text = ctx.t(entry.descKey),
+			text = if Locale.Strings[entry.descKey] then ctx.t(entry.descKey) else "",
 			style = if onDark then "body" else "bodyDark",
 			size = 16,
 			sizeUDim = UDim2.new(1, -textX, 0, ctx.px(40)),

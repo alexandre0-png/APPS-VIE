@@ -2152,5 +2152,6 @@ k(
 	"O teu perfil ainda está a carregar. Tenta de novo daqui a pouco.",
 	"Il tuo profilo si sta ancora caricando. Riprova tra un momento."
 )
+k("ui.ach.unknown.label", "Succès", "Achievement", "Logro", "Erfolg", "Conquista", "Traguardo")
 
 return Strings
