@@ -892,9 +892,11 @@ do
 		#MenuStyle.stars(2) == 3 and MenuStyle.stars(2)[2] == true and MenuStyle.stars(2)[3] == false
 	)
 	check("etoiles : aucune si nil", #MenuStyle.stars(nil) == 0)
-	check("icone : capture = patte", MenuStyle.missionIcon("d_capture").Image == "patte")
+	-- menus pictos (2026-12-17, T9 / T11) : pictogrammes du lot pictos par type (IMPL-PICTOS) : capture =
+	-- especes_capturees (avant : patte), variante = obj_variantes (avant : etoile) ; meme exigence (une image par type)
+	check("icone : capture = especes_capturees", MenuStyle.missionIcon("d_capture").Image == "especes_capturees")
 	check("icone : pieces = piece", MenuStyle.missionIcon("d_coins").Image == "piece")
-	check("icone : variante avant capture (etoile)", MenuStyle.missionIcon("d_variant").Image == "etoile")
+	check("icone : variante avant capture (obj_variantes)", MenuStyle.missionIcon("d_variant").Image == "obj_variantes")
 	check(
 		"icone : inconnu = bloc-notes",
 		MenuStyle.missionIcon("zzz").Image == "missions" and MenuStyle.missionIcon(nil).Image == "missions"

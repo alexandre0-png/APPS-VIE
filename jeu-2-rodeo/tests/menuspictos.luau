@@ -1207,6 +1207,149 @@ if MapUI then
 	end
 end
 
+-- ===== 3. ZOO / HABITATS (T9) =====
+do
+	local MenuStyleP = require("../src/ReplicatedStorage/WildRush/MenuStyle")
+	local HabitatPerks = require("../src/ReplicatedStorage/WildRush/HabitatPerks")
+	local ZooData = require("../src/ReplicatedStorage/WildRush/ZooData")
+	-- chaque avantage de chaque espece a un picto existant ; les 6 pictos d'avantages sont tous utilises
+	local okAll, used, fallbackStar = true, {}, 0
+	for _, sp in ipairs(ZooData.Species) do
+		for _, e in ipairs(HabitatPerks.levels(sp.Id) or {}) do
+			local key = MenuStyleP.perkIcon(e)
+			okAll = okAll and UIImages.Icons[key] ~= nil
+			used[key] = true
+			fallbackStar += key == "etoile" and 1 or 0
+		end
+	end
+	check("avantages : chaque niveau de chaque espece a un picto existant (UIImages)", okAll)
+	check(
+		"avantages : perk_eclair, perk_aimant, perk_lasso_grand, perk_saut, perk_bouclier, perk_sac_pieces utilises",
+		used.perk_eclair and used.perk_aimant and used.perk_lasso_grand and used.perk_saut and used.perk_bouclier
+			and used.perk_sac_pieces
+	)
+	check("avantages : aucun repli generique (etoile)", fallbackStar == 0)
+	for _, r in ipairs({ "Common", "Uncommon", "Rare", "Epic", "Legendary" }) do
+		local info = MenuStyleP.rarity(r)
+		check("rarete " .. r .. " : gemme et cadre existants", UIImages.Icons[info.Gem] ~= nil and UIImages.Icons[info.Frame] ~= nil)
+	end
+	for kind, st in pairs(MenuStyleP.STATUS) do
+		if st.Image then
+			check("pastille " .. kind .. " : picto " .. st.Image .. " existant", UIImages.Icons[st.Image] ~= nil)
+		end
+	end
+	check(
+		"pastilles PRET / VERROUILLE / FAIT : trois pictos differents (silhouettes)",
+		MenuStyleP.STATUS.ready.Image == "etat_pret" and MenuStyleP.STATUS.locked.Image == "etat_bloque" and MenuStyleP.STATUS.done.Image == "etat_termine"
+	)
+	for _, id in ipairs({ "d_capture", "d_run_distance", "d_run_swaps", "w_explore", "d_upgrade", "w_variant", "d_crate", "d_boss", "d_coins" }) do
+		check("mission " .. id .. " : picto existant", UIImages.Icons[MenuStyleP.missionIcon(id).Image] ~= nil)
+	end
+end
+local ZState = require("../src/ReplicatedStorage/WildRush/ZooState")
+local ZHab = require("../src/ReplicatedStorage/WildRush/Habitats")
+local ZLay = require("../src/ReplicatedStorage/WildRush/ZooLayout")
+local ZVis = require("../src/ReplicatedStorage/WildRush/Visitors")
+local ZAct = require("../src/ReplicatedStorage/WildRush/ZooActions")
+local t0 = 1700000000
+local zs = ZState.new(t0)
+for _, id in ipairs({ "Buffalo", "Zebra", "Lion" }) do
+	ZHab.unlock(zs, id)
+end
+ZLay.autoPlaceAll(zs)
+ZVis.advance(zs, t0 + 3600, ZState.rng(9))
+ZState.grantToken(zs, "Savanna", 2)
+local zview = ZAct.view(zs, { now = t0 + 8 * 86400, active = 3 })
+local LEVEL = { Objectives = { { Kind = "HabitatLevel", Species = "Buffalo", Target = 3, Have = 1 } } }
+local ZooUI = client("ZooUI")
+if ZooUI then
+	for _, sc in ipairs(SCREENS) do
+		setDevice(sc)
+		local gui = newGui()
+		local remote = { FireServer = function() end }
+		local ui = ZooUI.new(gui, remote, function()
+			return 100000
+		end, {
+			getZones = function()
+				return {}
+			end,
+			getVariants = function()
+				return { "Buffalo_Base", "Buffalo_Dore", "Buffalo_Cendre" }
+			end,
+			getLevel = function()
+				return LEVEL, "Savanna"
+			end,
+			onPlay = function() end,
+		})
+		ui:OnView(zview)
+		ui:Open()
+		ui:SetTab("habitats")
+		advance(0.3)
+		local tag = "habitats " .. sc.tag
+		audit(tag, sc, ui.root)
+		local _, keys = pictoAudit(tag, ui.root)
+		local hb = ui.root:FindFirstChild("Habitat_Buffalo", true)
+		local portrait, frame = hb:FindFirstChild("Portrait"), hb:FindFirstChild("RarityFrame")
+		local pr, fr = portrait and absRect(portrait), frame and absRect(frame)
+		check(
+			tag .. " : carte : portrait encadre (cadre_* ~1,4 x le portrait, centre), niveau_habitat, pieces_minute, POSSIBLE en picto",
+			pr ~= nil and fr ~= nil
+				and math.abs(fr.w / pr.w - 1.4) < 0.08
+				and math.abs((fr.x + fr.w / 2) - (pr.x + pr.w / 2)) <= 1
+				and keys.niveau_habitat and keys.pieces_minute and keys.amelioration_possible
+				and frame:GetAttribute("Picto"):sub(1, 6) == "cadre_"
+		)
+		ui.detail, ui.detailMode = "Buffalo", "habitat"
+		ui:Render()
+		advance(0.3)
+		audit(tag .. " Habitat des X", sc, ui.root)
+		local _, k2 = pictoAudit(tag .. " Habitat des X", ui.root)
+		local lvBox = ui.root:FindFirstChild("HabitatLevel", true)
+		local nextIcon = ui.root:FindFirstChild("NextIcon", true)
+		local gems = 0
+		for _, d in ipairs(ui.root:GetDescendants()) do
+			if d.Name == "Gem" and tostring(d:GetAttribute("Picto")):sub(1, 7) == "rarete_" then
+				gems += 1
+			end
+		end
+		check(
+			tag .. " : habitat : niveau actuel -> suivant en pictos (niveau_1, fleche, niveau_2), avantage suivant en picto",
+			lvBox:FindFirstChild("LevelNow"):GetAttribute("Picto") == "niveau_1"
+				and lvBox:FindFirstChild("LevelNext"):GetAttribute("Picto") == "niveau_2"
+				and lvBox:FindFirstChild("LevelArrow") ~= nil
+				and nextIcon ~= nil and UIImages.Icons[nextIcon:GetAttribute("Picto")] ~= nil
+				and nextIcon:GetAttribute("Picto") ~= "etoile"
+		)
+		check(tag .. " : habitat : variantes en vignettes colorees avec gemme de rarete", gems == 3 and ui.root:FindFirstChild("Swatch", true) ~= nil)
+		check(
+			tag .. " : habitat : objectif d'habitat, domptes et revenu en pictos, jeton d'amelioration",
+			k2.niveau_habitat and k2.especes_capturees and k2.pieces_minute and k2.jeton_amelioration
+				and ui.root:FindFirstChild("HabitatGoal", true):FindFirstChild("GoalIcon"):GetAttribute("Picto") == "niveau_habitat"
+		)
+		ui.detailMode = "perks"
+		ui:Render()
+		advance(0.3)
+		audit(tag .. " Avantages", sc, ui.root)
+		pictoAudit(tag .. " Avantages", ui.root)
+		local okRows = true
+		for lv = 1, 9 do
+			local row = ui.root:FindFirstChild("Perk_Lv" .. lv, true)
+			local pi = row and row:FindFirstChild("PerkIcon")
+			local li = row and row:FindFirstChild("LevelImage", true)
+			okRows = okRows and pi ~= nil and UIImages.Icons[pi:GetAttribute("Picto")] ~= nil and li ~= nil
+				and li:GetAttribute("Picto") == "niveau_" .. lv
+		end
+		check(tag .. " : avantages : 9 lignes, picto d'avantage + niveau_n", okRows)
+		check(
+			tag .. " : avantages : atteint = etat_termine, futur = etat_bloque",
+			ui.root:FindFirstChild("Perk_Lv1", true):FindFirstChild("DoneIcon"):GetAttribute("Picto") == "etat_termine"
+				and ui.root:FindFirstChild("Perk_Lv9", true):FindFirstChild("LockIcon"):GetAttribute("Picto") == "etat_bloque"
+		)
+		ui:Close()
+		gui.Parent = nil
+	end
+end
+
 print(string.format("menuspictos : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then
 	process.exit(1)

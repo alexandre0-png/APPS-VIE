@@ -226,6 +226,49 @@ function MenuKit.icon(parent, name, imageName, color, r, glyph)
 	return holder, false
 end
 
+-- Pictogramme (menus pictos, T9 / T11) : comme icon, marque « Picto » (tests) ; repli : pastille coloree avec une
+-- lettre (jamais une pastille muette). Taille conseillee >= 28 px.
+function MenuKit.picto(parent, name, imageName, color, r, glyph)
+	local holder, isImage = MenuKit.icon(parent, name, imageName, color, r, glyph or "?")
+	holder:SetAttribute("Picto", imageName or "")
+	if not isImage then
+		holder:SetAttribute("PictoFallback", true)
+	end
+	return holder, isImage
+end
+
+-- Gemme de rarete (rarete_* : rond gris, losange bleu, cristal violet, etoile doree) ; repli : pastille de la couleur
+-- de la rarete avec son initiale.
+function MenuKit.gem(parent, name, rarity, r)
+	local info = MenuStyle.rarity(rarity)
+	local g = MenuKit.picto(parent, name, info.Gem, info.Color, r, string.sub(tostring(rarity or "C"), 1, 1))
+	g:SetAttribute("Rarity", rarity or "Common")
+	return g
+end
+
+-- Cadre de rarete (cadre_* : centre transparent de 60 %) pose PAR-DESSUS un portrait de rectangle pr : 1,4 fois plus
+-- grand, centre sur lui (le trou degage tout le portrait). Sans image : rien (le portrait garde son contour).
+function MenuKit.rarityFrame(parent, name, rarity, pr)
+	local info = MenuStyle.rarity(rarity)
+	local side = math.floor(math.max(pr.w, pr.h) * MenuStyle.FRAME_SCALE)
+	local r = {
+		x = pr.x + math.floor((pr.w - side) / 2),
+		y = pr.y + math.floor((pr.h - side) / 2),
+		w = side,
+		h = side,
+	}
+	local img = UIImageKit.image(parent, name, info.Frame)
+	if not img then
+		return nil
+	end
+	img.AnchorPoint = Vector2.new(0, 0)
+	place(img, r)
+	img:SetAttribute("Picto", info.Frame)
+	img:SetAttribute("PictoBadge", true) -- cadre decoratif (le portrait au centre est l'information)
+	img:SetAttribute("Rarity", rarity or "Common")
+	return img
+end
+
 -- Cadenas : image « cadenas » ou cadenas dessine (anse + corps).
 function MenuKit.lock(parent, name, r)
 	local holder = Instance.new("Frame")
@@ -344,12 +387,39 @@ function MenuKit.pill(parent, name, kind, r, text)
 	MenuKit.round(p, 999)
 	MenuKit.stroke(p, 2, MenuKit.C.Edge)
 	local h = type(r) == "table" and r.h or 24
+	local w = type(r) == "table" and r.w or 120
 	local x0 = 6
-	if st.Lock then
+	local label = text or st.Text
+	-- picto d'etat (etat_pret, etat_bloque, etat_termine, amelioration_possible, niveau_max...) devant le mot : 28 px au
+	-- moins (il deborde de 2 a 3 px d'une pastille basse). Le mot reste s'il tient ; sinon le picto seul.
+	local s = math.max(28, h + 4)
+	local pic = st.Image
+		and UIImageKit.UIImages.get(st.Image)
+		and MenuKit.picto(p, "StatusIcon", st.Image, st.Color, {
+			x = -2,
+			y = math.floor((h - s) / 2),
+			w = s,
+			h = s,
+		})
+	if pic then
+		x0 = s
+		local need = MenuStyle.textWidth(label, MenuKit.minText()) + 6
+		if w - x0 - 4 < need then
+			-- place trop courte : picto seul, sur fond transparent (le sens est porte par la silhouette)
+			p.BackgroundTransparency = 1
+			local stroke = p:FindFirstChildOfClass("UIStroke")
+			if stroke then
+				stroke.Transparency = 1
+			end
+			p:SetAttribute("Status", kind)
+			p:SetAttribute("IconOnly", true)
+			return p
+		end
+	elseif st.Lock then
 		MenuKit.lock(p, "Lock", { x = 4, y = 2, w = h - 4, h = h - 4 })
 		x0 = h + 2
 	end
-	local l = MenuKit.line(p, "Text", text or st.Text, 16, MenuKit.C.White, Enum.TextXAlignment.Center)
+	local l = MenuKit.line(p, "Text", label, 16, MenuKit.C.White, Enum.TextXAlignment.Center)
 	l.Position = UDim2.fromOffset(x0, 0)
 	l.Size = UDim2.new(1, -(x0 + 6), 1, 0)
 	p:SetAttribute("Status", kind)
