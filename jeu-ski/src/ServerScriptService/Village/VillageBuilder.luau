@@ -7,6 +7,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Workspace = game:GetService("Workspace")
 
 local Config = ReplicatedStorage:WaitForChild("Config")
+local VipLoungeKit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("VipLoungeKit")) :: any
 local VillageKit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("VillageKit")) :: any
 local Village = require(Config:WaitForChild("Village")) :: any
 local WorldLife = require(Config:WaitForChild("WorldLife")) :: any
@@ -100,6 +101,83 @@ local function addDetails(model: Model, bodyCf: CFrame, size: Vector3, def: any,
 	end
 end
 
+-- Salon Station VIP : bâtiment CREUX (sol, murs, grande baie vitrée vers la piste, toit), porte ouverte de 8 studs sur la façade (+Z),
+-- banquettes (Banc), cheminée (tag VipFire, animée localement), lampes NightLamp, tag Interior (neige coupée). L'accès est contrôlé
+-- par le SERVEUR (ServerScriptService/Village/VipLounge) : aucune barrière physique, le chemin n'est jamais bloqué.
+local function buildLounge(model: Model, cf: CFrame, size: Vector3, def: any): Part
+	local W = VipLoungeKit.WALL
+	local function p(name: string, sz: Vector3, off: CFrame, color: Color3, mat: Enum.Material, collide: boolean): Part
+		local part = box(name, sz, cf * off, color, mat, model, collide)
+		part.CastShadow = collide
+		part:SetAttribute("PlaceholderBuilding", true)
+		return part
+	end
+	local wood, stone = rgb(def.body), Color3.fromRGB(120, 118, 114)
+	local halfY, halfX, halfZ = size.Y / 2, size.X / 2, size.Z / 2
+	local floor = p("Floor", Vector3.new(size.X, 1, size.Z), CFrame.new(0, -halfY + 0.5, 0), Color3.fromRGB(110, 78, 52), Enum.Material.WoodPlanks, true)
+	-- murs : fond (allège + baie vitrée), côtés avec fenêtres, façade avec porte
+	p("BackLow", Vector3.new(size.X, 8, W), CFrame.new(0, -halfY + 4, -halfZ + W / 2), wood, Enum.Material.Wood, true)
+	local view = p("PisteView", Vector3.new(size.X - 8, size.Y - 8 - 6, 0.6), CFrame.new(0, -halfY + 8 + (size.Y - 14) / 2, -halfZ + W / 2), Color3.fromRGB(160, 200, 225), Enum.Material.Glass, true)
+	view.Transparency = 0.35
+	p("BackBeam", Vector3.new(size.X, 6, W), CFrame.new(0, halfY - 3, -halfZ + W / 2), wood, Enum.Material.Wood, true)
+	for _, side in ipairs({ -1, 1 }) do
+		p("Side" .. side, Vector3.new(W, size.Y, size.Z), CFrame.new(side * (halfX - W / 2), 0, 0), wood, Enum.Material.Wood, true)
+		for _, wz in ipairs({ -10, 10 }) do
+			local win = p("Window", Vector3.new(0.5, 6, 6), CFrame.new(side * (halfX - W - 0.1), -halfY + 14, wz), Color3.fromRGB(70, 90, 112), Enum.Material.Glass, false)
+			CollectionService:AddTag(win, "NightWindow")
+		end
+	end
+	local doorW = VipLoungeKit.DOOR_WIDTH
+	local segW = (size.X - doorW) / 2
+	for _, side in ipairs({ -1, 1 }) do
+		p("Front" .. side, Vector3.new(segW, size.Y, W), CFrame.new(side * (doorW / 2 + segW / 2), 0, halfZ - W / 2), wood, Enum.Material.Wood, true)
+	end
+	p("Lintel", Vector3.new(doorW, size.Y - 11, W), CFrame.new(0, -halfY + 11 + (size.Y - 11) / 2, halfZ - W / 2), wood, Enum.Material.Wood, true)
+	local roof = p("Roof", Vector3.new(size.X + 4, 3, size.Z + 4), CFrame.new(0, halfY + 1.5, 0), rgb(def.roof), Enum.Material.Snow, true)
+	CollectionService:AddTag(roof, "Interior")
+	-- seuil et panneau « Réservé Station VIP » devant la porte (le chemin reste libre)
+	local door = p("DoorPad", Vector3.new(doorW, 0.4, 6), CFrame.new(0, -halfY + 1.2, halfZ + 3), Color3.fromRGB(86, 60, 42), Enum.Material.WoodPlanks, true)
+	door:SetAttribute("VipDoor", true)
+	-- mobilier : banquettes en U autour de la cheminée, table basse, tapis
+	p("Rug", Vector3.new(18, 0.2, 14), CFrame.new(0, -halfY + 1.1, 4), Color3.fromRGB(150, 50, 46), Enum.Material.Fabric, false)
+	p("Table", Vector3.new(6, 1.6, 4), CFrame.new(0, -halfY + 1.8, 4), Color3.fromRGB(80, 56, 40), Enum.Material.Wood, true)
+	local bench = WorldLife.Props.bench
+	local benchSpots = { { -9, 4, 90 }, { 9, 4, -90 }, { 0, 11, 180 }, { -12, -14, 0 }, { 12, -14, 0 } }
+	for i, sp in ipairs(benchSpots) do
+		local part = p(
+			"Banc_" .. i,
+			Vector3.new(bench.size[1], bench.size[2], bench.size[3]),
+			CFrame.new(sp[1], -halfY + 1 + bench.size[2] / 2, sp[2]) * CFrame.Angles(0, math.rad(sp[3]), 0),
+			rgb(bench.color),
+			Enum.Material.Wood,
+			false
+		)
+		part:SetAttribute("ModelName", bench.model)
+		CollectionService:AddTag(part, "DecorPlaceholder")
+	end
+	-- cheminée au mur est : foyer en pierre + flamme (émetteur et lueur ajoutés localement par VipFire.client)
+	local hearth = p("Fireplace", Vector3.new(4, 7, 9), CFrame.new(halfX - W - 2, -halfY + 4.5, -2), stone, Enum.Material.Slate, true)
+	CollectionService:AddTag(hearth, "VipFire")
+	-- lampes de nuit
+	for i, sp in ipairs({ { -18, -14 }, { 18, -14 }, { -18, 12 }, { 18, 12 } }) do
+		local lamp = p("Lamp_" .. i, Vector3.new(1.2, 3, 1.2), CFrame.new(sp[1], -halfY + 5.5, sp[2]), Color3.fromRGB(60, 55, 50), Enum.Material.Metal, false)
+		local light = Instance.new("PointLight")
+		light.Range = 30
+		light.Brightness = 1.4
+		light.Color = Color3.fromRGB(255, 200, 140)
+		light.Enabled = false
+		light.Parent = lamp
+		CollectionService:AddTag(lamp, "NightLamp")
+	end
+	-- Panneau d'accès (texte localisable côté client via LabelKey)
+	local front = cf * CFrame.new(doorW / 2 + 4, -halfY + 1, halfZ + 9)
+	local sign = SignBuilder.make(model, "VipSign", front.Position, front.Position + (cf.LookVector * 10), "Réservé Station VIP", "Salon VIP", Color3.fromRGB(150, 110, 20), nil)
+	sign:SetAttribute("LabelKey", "sign.vipReserved")
+	CollectionService:AddTag(model, "Interior")
+	model:SetAttribute("Lounge", true)
+	return floor
+end
+
 function VillageBuilder.build(): Folder
 	local errs = VillageKit.validate(Village, Lifts)
 	assert(#errs == 0, "village invalide :\n" .. table.concat(errs, "\n"))
@@ -160,10 +238,15 @@ function VillageBuilder.build(): Folder
 		model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 		local size = Vector3.new(b.size[1], b.size[2], b.size[3])
 		local cf = CFrame.new(c.x + b.dx, c.y + size.Y / 2, c.z + b.dz) * CFrame.Angles(0, math.rad(b.yaw or 0), 0)
-		local body = box("Body", size, cf, rgb(def.body), Enum.Material.Wood, model, true)
-		local roof = box("Roof", Vector3.new(size.X + 2, 3, size.Z + 2), cf * CFrame.new(0, size.Y / 2 + 1.5, 0), rgb(def.roof), Enum.Material.Snow, model, true)
-		roof:SetAttribute("PlaceholderBuilding", true)
-		body:SetAttribute("PlaceholderBuilding", true)
+		local body
+		if b.lounge then
+			body = buildLounge(model, cf, size, def)
+		else
+			body = box("Body", size, cf, rgb(def.body), Enum.Material.Wood, model, true)
+			local roof = box("Roof", Vector3.new(size.X + 2, 3, size.Z + 2), cf * CFrame.new(0, size.Y / 2 + 1.5, 0), rgb(def.roof), Enum.Material.Snow, model, true)
+			roof:SetAttribute("PlaceholderBuilding", true)
+			body:SetAttribute("PlaceholderBuilding", true)
+		end
 		model.PrimaryPart = body
 		model:SetAttribute("ModelName", b.model)
 		if b.model then
@@ -178,7 +261,9 @@ function VillageBuilder.build(): Folder
 			model:SetAttribute("Hub", b.hub) -- l'interface s'accroche ici (office / location / VIP)
 			CollectionService:AddTag(model, "VillageHub")
 		end
-		addDetails(model, cf, size, def, b, smokeBudget)
+		if not b.lounge then
+			addDetails(model, cf, size, def, b, smokeBudget)
+		end
 		model.Parent = buildings
 	end
 

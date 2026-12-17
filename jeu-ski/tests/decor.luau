@@ -36,9 +36,10 @@ check("motif Nom__RRGGBB refuse un nom sans couleur", string.match("Snow_Roof", 
 check("motif Nom__RRGGBB refuse une couleur invalide", string.match("Wall__GG0000", DecorModels.PartNamePattern) == nil)
 
 -- Les bâtiments du village référencent des modèles du catalogue, et leur boîte placeholder correspond à la taille cible.
+-- Exception documentée : le salon Station VIP (`lounge = true`) est un bâtiment creux construit en procédural, sans modèle plein.
 for _, b in ipairs(Village.buildings) do
-	local m = byName[b.model]
-	check(b.id .. " : modèle " .. b.model .. " au catalogue", m ~= nil)
+	local m = if b.model then byName[b.model] else nil
+	check(b.id .. " : modèle " .. tostring(b.model) .. " au catalogue (ou salon creux sans modèle)", m ~= nil or (b.model == nil and b.lounge == true))
 	if m then
 		check(b.id .. " : taille du placeholder = taille du modèle", m.size[1] == b.size[1] and m.size[2] == b.size[2] and m.size[3] == b.size[3])
 	end

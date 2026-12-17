@@ -40,7 +40,9 @@ return {
 		{
 			id = "lodge",
 			name = "Salon VIP",
-			model = "Lodge_VIP",
+			-- Salon creux construit par VillageBuilder (intérieur accessible, accès réservé Station VIP côté serveur) : pas de ModelName,
+			-- le modèle plein Lodge_VIP ne convient pas à un intérieur (gardé au catalogue pour un futur modèle creux).
+			lounge = true,
 			hub = "vip",
 			dx = 150,
 			dz = -110,
