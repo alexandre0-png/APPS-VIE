@@ -80,8 +80,13 @@ ErrorText.REASONS = {
 	zoo_unavailable = "Zoo indisponible pour le moment.",
 	-- seconde chance (pieces)
 	solde_insuffisant = "Pas assez de pièces pour une seconde chance.",
-	limite_course = "Plus de seconde chance pour cette course.",
-	deja_utilisee = "Seconde chance déjà utilisée.",
+	limite_course = "Limite de secondes chances atteinte (3 par course).",
+	deja_utilisee = "Une seule seconde chance en pièces par course.",
+	-- revive Robux (IMPL-REVIVE) : jamais de silence apres un achat
+	revive_stocke = "Seconde chance gardée : elle servira à ta prochaine chute.",
+	revive_attente = "Sauvegarde indisponible : achat livré plus tard.",
+	revive_studio = "Mode test Studio : achat de test, rien n’est sauvegardé.",
+	achat_annule = "Achat annulé.",
 	error = "Réessaie dans un instant.",
 	-- profil, cadence
 	profil_absent = "Profil non chargé, réessaie.",
@@ -118,6 +123,7 @@ local REFUSAL_PREFIXES = {
 	"SKIN",
 	"ALBUM",
 	"Seconde chance impossible",
+	"Revive",
 	"Amélioration impossible",
 	"Mission non réclamable",
 	"Refusé",

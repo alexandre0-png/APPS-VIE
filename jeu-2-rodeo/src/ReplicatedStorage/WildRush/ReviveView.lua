@@ -6,6 +6,17 @@ local ReviveView = {}
 ReviveView.Title = "Continuer ?"
 ReviveView.Rewind = 40 -- metres de retour en arriere affiches (= Revive.BACK, regle R30 ; informatif)
 
+-- Legende du bouton pieces quand la seconde chance n'est pas achetable (raison CoinReason du serveur, Revive.coinRefusal) :
+-- le joueur sait AVANT de cliquer pourquoi le bouton est grise (retour v116 « le revive ne marche pas »).
+ReviveView.CoinCaptions = {
+	solde_insuffisant = "PAS ASSEZ",
+	deja_utilisee = "1 PAR COURSE",
+	limite_course = "LIMITE ATTEINTE",
+	profil_absent = "INDISPONIBLE",
+}
+ReviveView.CoinCaption = "SECONDE CHANCE"
+ReviveView.BuyingSub = "Achat en cours…" -- fenetre d'achat Roblox ouverte (offre prolongee par le serveur)
+
 local function num(v: any, fallback: number): number
 	if type(v) ~= "number" or v ~= v then
 		return fallback
@@ -38,7 +49,9 @@ function ReviveView.model(info: any, left: number)
 		},
 		Coins = {
 			Visible = type(cost) == "number",
-			Caption = "SECONDE CHANCE",
+			Caption = (info.CoinAvailable ~= true and ReviveView.CoinCaptions[info.CoinReason])
+				or ReviveView.CoinCaption,
+			Reason = info.CoinAvailable ~= true and info.CoinReason or nil,
 			Text = type(cost) == "number" and tostring(math.floor(cost)) or "",
 			Enabled = info.CoinAvailable == true,
 		},

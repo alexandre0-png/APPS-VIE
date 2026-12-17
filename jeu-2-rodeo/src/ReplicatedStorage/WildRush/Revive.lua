@@ -14,6 +14,18 @@ Revive.BACK = 40
 Revive.CLEAR_RADIUS = 60
 Revive.PROTECT_SECONDS = 3
 Revive.SPEED_START = 0.35
+-- FIN DE PROTECTION (IMPL-REVIVE) : a grande vitesse (> 500 m), le cavalier parcourt 75 a 210 studs pendant les 3 s de
+-- protection, bien au-dela des CLEAR_RADIUS m degages ; ce qu'il traverse s'efface, mais un obstacle (ou un animal) colle
+-- devant lui A L'INSTANT ou la protection finit tuait a l'image suivante, sans aucun temps de reaction (« il reapparait
+-- et meurt tout de suite »). A la fin de la protection, seul ce qui serait touche dans EXIT_SECONDS s dans SON couloir
+-- est ecarte (jamais le reste de la piste : la course reste difficile).
+Revive.EXIT_SECONDS = 0.6
+-- ACHAT ROBUX PENDANT L'OFFRE (IMPL-REVIVE) : la fenetre d'achat Roblox (confirmation, mot de passe) prend souvent plus
+-- que les 10 s de l'offre ; l'offre expirait pendant l'achat (course finie, credit range pour plus tard : « le revive ne
+-- marche pas »). Le clic sur REPRENDRE prolonge l'offre de PROMPT_SECONDS s (une fois) ; une fenetre fermee sans achat
+-- ramene l'offre a PROMPT_CANCEL_SECONDS s au plus.
+Revive.PROMPT_SECONDS = 30
+Revive.PROMPT_CANCEL_SECONDS = 5
 
 local function finite(v: any): boolean
 	return type(v) == "number" and v == v and v > -math.huge and v < math.huge
@@ -31,6 +43,16 @@ end
 -- Objet (obstacle ou animal) dans la zone degagee autour du point de reapparition ?
 function Revive.inClearZone(objZ: number, respawnZ: number): boolean
 	return finite(objZ) and finite(respawnZ) and math.abs(objZ - respawnZ) < Revive.CLEAR_RADIUS
+end
+
+-- Fin de protection : l'objet en Z objZ est-il dans la fenetre de sortie (juste devant le cavalier en playerZ, a la
+-- vitesse speed) ? Le controle de couloir (contact lateral) est fait par l'appelant.
+function Revive.inExitWindow(objZ: number, playerZ: number, speed: number?): boolean
+	if not (finite(objZ) and finite(playerZ)) then
+		return false
+	end
+	local ahead = math.max(finite(speed) and (speed :: number) or 0, 0) * Revive.EXIT_SECONDS
+	return objZ <= playerZ + 2 and objZ >= playerZ - ahead - 2
 end
 
 -- Chiffre du compte a rebours (3, 2, 1) pour le temps de protection restant ; nil = protection finie.
@@ -111,6 +133,19 @@ function Revive.canBuyWithCoins(data, usedThisRun: number, coinUsedThisRun: numb
 		return false, "solde_insuffisant"
 	end
 	return true, cost
+end
+
+-- Raison pour laquelle la seconde chance en pieces n'est PAS achetable (nil = achetable) : affichee sur le bouton grise
+-- avant tout clic (ReviveView), pour ne jamais laisser croire qu'un bouton « ne marche pas ».
+function Revive.coinRefusal(data, usedThisRun: number, coinUsedThisRun: number, zone: any): string?
+	if type(data) ~= "table" then
+		return "profil_absent"
+	end
+	local ok, reason = Revive.canBuyWithCoins(data, usedThisRun, coinUsedThisRun, zone)
+	if ok then
+		return nil
+	end
+	return reason
 end
 
 -- Debit de la seconde chance : controle ET debit en un seul pas (rien n'est debite en cas de refus). Le DEBIT passe par
