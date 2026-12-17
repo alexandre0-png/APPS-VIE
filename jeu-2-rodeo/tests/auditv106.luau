@@ -23,6 +23,28 @@ local LionBoss = require("../src/ReplicatedStorage/WildRush/LionBoss")
 local GameConfig = require("../src/ReplicatedStorage/WildRush/GameConfig")
 
 local passed, failed = 0, 0
+local function catalogData(text) -- champs verrouilles du catalogue (Key, Kind, PriceHint, Grant, Sale, Id, achat unique) : les textes (Name, Perks) sont libres
+	local out = {}
+	for line in (text .. "\n"):gmatch("([^\n]*)\n") do
+		local t = line:match("^%s*(.-)%s*$")
+		for _, f in ipairs({
+			"Key =",
+			"Kind =",
+			"PriceHint =",
+			"Grant =",
+			"Sale =",
+			"Id =",
+			"OncePerPlayer =",
+			"NewPlayerDays =",
+		}) do
+			if t:sub(1, #f) == f then
+				table.insert(out, (t:gsub("%s*%-%-.*$", "")))
+			end
+		end
+	end
+	return table.concat(out, "\n")
+end
+
 local function check(name, cond)
 	if cond then
 		passed += 1
@@ -147,11 +169,17 @@ do
 	end
 	check("boss : jamais avant 1 500 m (" .. tostring(minStart) .. ")", minStart >= 1500)
 	check("aucune offre Robux du calendrier ouverte", ZooData.CalendarRobuxSale == false)
-	check("DIAGNOSTICS = false (sortie publique)", src("ReplicatedStorage/WildRush/Launch.lua"):find("DIAGNOSTICS = false", 1, true) ~= nil)
+	check(
+		"DIAGNOSTICS = false (sortie publique)",
+		src("ReplicatedStorage/WildRush/Launch.lua"):find("DIAGNOSTICS = false", 1, true) ~= nil
+	)
 	local okGit, ref =
 		pcall(process.exec, "git", { "show", "9e93032:jeu-2-rodeo/src/ReplicatedStorage/WildRush/ShopCatalog.lua" })
 	if okGit and ref.ok then
-		check("ShopCatalog identique a 9e93032", ref.stdout == src("ReplicatedStorage/WildRush/ShopCatalog.lua"))
+		check(
+			"ShopCatalog : Id, Kind, PriceHint, Grant et Sale identiques a 9e93032 (seuls les textes ont change)",
+			catalogData(ref.stdout) == catalogData(src("ReplicatedStorage/WildRush/ShopCatalog.lua"))
+		)
 	else
 		print("  (git indisponible : comparaison ShopCatalog / 9e93032 non faite)")
 	end

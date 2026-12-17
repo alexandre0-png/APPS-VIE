@@ -24,6 +24,28 @@ local HudLayout = require("../src/ReplicatedStorage/WildRush/HudLayout")
 local ReviveView = require("../src/ReplicatedStorage/WildRush/ReviveView")
 
 local passed, failed = 0, 0
+local function catalogData(text) -- champs verrouilles du catalogue (Key, Kind, PriceHint, Grant, Sale, Id, achat unique) : les textes (Name, Perks) sont libres
+	local out = {}
+	for line in (text .. "\n"):gmatch("([^\n]*)\n") do
+		local t = line:match("^%s*(.-)%s*$")
+		for _, f in ipairs({
+			"Key =",
+			"Kind =",
+			"PriceHint =",
+			"Grant =",
+			"Sale =",
+			"Id =",
+			"OncePerPlayer =",
+			"NewPlayerDays =",
+		}) do
+			if t:sub(1, #f) == f then
+				table.insert(out, (t:gsub("%s*%-%-.*$", "")))
+			end
+		end
+	end
+	return table.concat(out, "\n")
+end
+
 local function check(name, cond)
 	if cond then
 		passed += 1
@@ -46,8 +68,14 @@ do
 	end
 	print(string.format("  sol visible maxi : %.0f devant", maxAhead))
 	check("faune d'ambiance : FaunaPlan supprime", not fs.isFile("src/ReplicatedStorage/WildRush/FaunaPlan.lua"))
-	check("faune d'ambiance : AmbientFauna supprime", not fs.isFile("src/StarterPlayer/StarterPlayerScripts/AmbientFauna.lua"))
-	check("faune d'ambiance : plus de vautour perche en decor", src("ReplicatedStorage/WildRush/Scenery.lua"):find('"VultureMound"', 1, true) == nil)
+	check(
+		"faune d'ambiance : AmbientFauna supprime",
+		not fs.isFile("src/StarterPlayer/StarterPlayerScripts/AmbientFauna.lua")
+	)
+	check(
+		"faune d'ambiance : plus de vautour perche en decor",
+		src("ReplicatedStorage/WildRush/Scenery.lua"):find('"VultureMound"', 1, true) == nil
+	)
 end
 
 -- 2. COLERE : RETOMBEE APRES PROJECTION -----------------------------------------------------------------------------
@@ -274,13 +302,16 @@ do
 		src("ReplicatedStorage/WildRush/ZooActions.lua"):find("ZooData", 1, true) == nil
 	)
 	-- regles
-	check("DIAGNOSTICS = false", src("ReplicatedStorage/WildRush/Launch.lua"):find("DIAGNOSTICS = false", 1, true) ~= nil)
+	check(
+		"DIAGNOSTICS = false",
+		src("ReplicatedStorage/WildRush/Launch.lua"):find("DIAGNOSTICS = false", 1, true) ~= nil
+	)
 	local okGit, ref =
 		pcall(process.exec, "git", { "show", "9e93032:jeu-2-rodeo/src/ReplicatedStorage/WildRush/ShopCatalog.lua" })
 	if okGit and ref.ok then
 		check(
-			"ShopCatalog identique a 9e93032 (aucun produit ni prix Robux modifie)",
-			ref.stdout == src("ReplicatedStorage/WildRush/ShopCatalog.lua")
+			"ShopCatalog : Id, Kind, PriceHint, Grant et Sale identiques a 9e93032 (seuls les textes ont change)",
+			catalogData(ref.stdout) == catalogData(src("ReplicatedStorage/WildRush/ShopCatalog.lua"))
 		)
 	else
 		print("  (git indisponible : comparaison ShopCatalog / 9e93032 non faite)")

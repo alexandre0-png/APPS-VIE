@@ -131,16 +131,16 @@ Lecture seule faite par l'assistant : `GET apis.roblox.com/game-passes/v1/game-p
 | Coins10000 | DeveloperProduct | 10 000 pièces | 3740428289 | 299 R$ | en vente | en vente |
 | Coins30000 | DeveloperProduct | 30 000 pièces | 3740428295 | 699 R$ | en vente | en vente |
 | ZooPack | DeveloperProduct | Pack zoo premium | 3740428277 | 499 R$ | hors vente | **en vente** |
-| Revive | DeveloperProduct | Revive | 3740428299 | 45 R$ | en vente | en vente (nom « Revivre ») |
+| Revive | DeveloperProduct | Seconde chance | 3740428299 | 45 R$ | en vente | en vente (nom « Revivre ») |
 | SkinGold | DeveloperProduct | Skin doré | 3740428317 | 99 R$ | en vente | en vente |
 | SkinNeon | DeveloperProduct | Skin néon | 3740428326 | 149 R$ | en vente | en vente |
 | SkinCrystal | DeveloperProduct | Skin cristallin | 3740428331 | 199 R$ | en vente | en vente |
 | MythicAnimal | DeveloperProduct | Teinte mythique | 3740428333 | 399 R$ | en vente | en vente |
 | SkinPack3 | DeveloperProduct | Pack de 3 skins | 3740428340 | 299 R$ | en vente | en vente |
-| BossClassique | DeveloperProduct | Skin de boss classique | 3740428343 | 99 R$ | en vente | en vente |
-| BossRare | DeveloperProduct | Skin de boss rare | 3740428345 | 199 R$ | en vente | en vente |
-| BossEpique | DeveloperProduct | Skin de boss épique | 3740428351 | 299 R$ | en vente | en vente |
-| BossLegendaire | DeveloperProduct | Skin de boss légendaire | 3740428357 | 499 R$ | en vente | en vente |
+| BossClassique | DeveloperProduct | Lion ancestral classique | 3740428343 | 99 R$ | en vente | en vente |
+| BossRare | DeveloperProduct | Lion ancestral rare | 3740428345 | 199 R$ | en vente | en vente |
+| BossEpique | DeveloperProduct | Lion ancestral épique | 3740428351 | 299 R$ | en vente | en vente |
+| BossLegendaire | DeveloperProduct | Lion ancestral légendaire | 3740428357 | 499 R$ | en vente | en vente |
 | ZooRename | DeveloperProduct | Changement de nom du zoo | 3740428310 | 49 R$ | hors vente | **en vente** |
 | MissionMule | DeveloperProduct | Mule de mission | 3741273028 | 799 R$ | en vente | **hors vente** |
 | FirstRodeoPack | DeveloperProduct | Pack Premier Rodéo | 3741273029 | 349 R$ | en vente | **hors vente** |
@@ -153,6 +153,44 @@ Lecture seule faite par l'assistant : `GET apis.roblox.com/game-passes/v1/game-p
 4. Les 4 passes sans effet livré (`MountSlot`, `CustomPack`, `DailyBonus`, `SeasonPremium`) : hors vente des deux côtés depuis le 2026-12-12. OK.
 
 Règles tenues : les animaux, les îles et la progression restent gratuits ; un achat ne donne jamais de niveau ; aucun achat aléatoire ; confirmation avant tout achat de plus de 100 R$ (`ShopCatalog.CONFIRM_ABOVE`).
+
+## 7b. Noms et descriptions de vente (FR et EN), relus le 2026-12-17
+
+Source : `ShopCatalog.lua` (noms et `Perks` affichés en jeu) ; chiffres relus dans `Grant`, `Entitlements.lua`, `Revive.lua`, `MissionBoard.lua`, `ZooData.Products`. Aucun prix, Id ni état de vente modifié. Les noms et descriptions **côté Roblox** (Creator Hub) ne sont pas changés ici : à copier par l'utilisateur. Une description de vente dit ce que le joueur reçoit, rien d'autre : pas de hasard, pas d'urgence, aucune promesse de contenu à venir. Les lignes « pas encore livré » concernent des passes **hors vente**.
+
+Images : `publication/images/produits/<Key>.png` (512×512, ids d'assets dans `ids_produits.json`, non associées aux produits).
+
+| Key | Nom FR | Description FR | Name EN | Description EN |
+|---|---|---|---|---|
+| VIP | VIP permanent | +5 % de pièces gagnées en course, pour toujours. | Permanent VIP | +5% coins earned in runs, forever. |
+| DoubleXP | Double Saison | Points de saison ×2 sur la piste de saison (cosmétique). Hors vente dans le jeu. | Double Season | Season points ×2 on the season track (cosmetic). Not sold in game. |
+| DoubleZoo | Double pièces du zoo | ×2 sur les pièces que ton zoo te rapporte à l’encaissement. Permanent, un seul achat. | Double zoo coins | ×2 on the coins your zoo pays out when you collect. Permanent, one purchase. |
+| MountSlot | Emplacement de monture supplémentaire | Hors vente : l’avantage n’existe pas encore. | Extra mount slot | Not for sale: the perk does not exist yet. |
+| CustomPack | Pack de personnalisation | Hors vente : l’avantage n’existe pas encore. | Customization pack | Not for sale: the perk does not exist yet. |
+| DailyBonus | Bonus de récompenses quotidiennes | Hors vente : l’avantage n’existe pas encore. | Daily rewards bonus | Not for sale: the perk does not exist yet. |
+| SeasonPremium | Pass saisonnier premium | Hors vente : l’avantage n’existe pas encore. | Premium season pass | Not for sale: the perk does not exist yet. |
+| CoinsStarter | Pack débutant | 2 500 pièces d’un coup. | Starter pack | 2,500 coins at once. |
+| CoinsExplorer | Pack explorateur | 10 000 pièces d’un coup. | Explorer pack | 10,000 coins at once. |
+| Coins500 | 500 pièces | 500 pièces, achat répétable. | 500 coins | 500 coins, can be bought again. |
+| Coins2500 | 2 500 pièces | 2 500 pièces, achat répétable. | 2,500 coins | 2,500 coins, can be bought again. |
+| Coins10000 | 10 000 pièces | 10 000 pièces, achat répétable. | 10,000 coins | 10,000 coins, can be bought again. |
+| Coins30000 | 30 000 pièces | 30 000 pièces, achat répétable. | 30,000 coins | 30,000 coins, can be bought again. |
+| ZooPack | Pack zoo premium | 2 fontaines, 4 arbres de cristal, 2 arches de glace, 1 sol doré, 1 porte dorée, 1 statue de dragon, 1 boutique photo. Cosmétique pur. Hors vente dans le jeu. | Premium zoo pack | 2 fountains, 4 crystal trees, 2 ice arches, 1 gold floor, 1 gold gate, 1 dragon statue, 1 photo shop. Cosmetic only. Not sold in game. |
+| Revive | Seconde chance | Tu repars loin de l’obstacle, protégé 3 secondes. 3 par course au maximum, seconde chance en pièces comprise. | Second chance | You restart far from the obstacle, protected for 3 seconds. Up to 3 per run, coin second chance included. |
+| SkinGold | Skin doré | 1 skin cosmétique doré, pour n’importe quelle espèce. Aucun effet de progression. | Gold skin | 1 gold cosmetic skin for any species. No progression effect. |
+| SkinNeon | Skin néon | 1 skin cosmétique néon, pour n’importe quelle espèce. Aucun effet de progression. | Neon skin | 1 neon cosmetic skin for any species. No progression effect. |
+| SkinCrystal | Skin cristallin | 1 skin cosmétique cristallin, pour n’importe quelle espèce. Aucun effet de progression. | Crystal skin | 1 crystal cosmetic skin for any species. No progression effect. |
+| MythicAnimal | Teinte mythique | 1 skin cosmétique rose mythique, pour n’importe quelle espèce. Aucun effet de progression. | Mythic tint | 1 mythic pink cosmetic skin for any species. No progression effect. |
+| SkinPack3 | Pack de 3 skins | Skin doré, skin néon et skin cristallin, tous trois fixes. Cosmétique, aucun effet de progression. | 3-skin pack | Gold skin, neon skin and crystal skin, always these three. Cosmetic, no progression effect. |
+| BossClassique | Lion ancestral classique | Skin cosmétique pour le Lion. Aucun effet de progression. | Ancestral Lion, classic | Cosmetic skin for the Lion. No progression effect. |
+| BossRare | Lion ancestral rare | Skin cosmétique bleu pour le Lion. Aucun effet de progression. | Ancestral Lion, rare | Blue cosmetic skin for the Lion. No progression effect. |
+| BossEpique | Lion ancestral épique | Skin cosmétique violet pour le Lion. Aucun effet de progression. | Ancestral Lion, epic | Purple cosmetic skin for the Lion. No progression effect. |
+| BossLegendaire | Lion ancestral légendaire | Skin cosmétique orange pour le Lion. Aucun effet de progression. | Ancestral Lion, legendary | Orange cosmetic skin for the Lion. No progression effect. |
+| ZooRename | Changement de nom du zoo | 1 changement de nom pour ton zoo ; le nom est vérifié avant d’être appliqué. Hors vente dans le jeu. | Zoo rename | 1 name change for your zoo; the name is checked before it is applied. Not sold in game. |
+| MissionMule | Mule de mission | Permanente : pièces des missions du jour et de la semaine ×2, 5 000 pièces au plus par récompense. | Mission mule | Permanent: coins from daily and weekly missions ×2, up to 5,000 coins per reward. |
+| FirstRodeoPack | Pack Premier Rodéo | 10 000 pièces et 7 jours de Mule de mission (missions du jour et de la semaine ×2). Une seule fois par joueur, réservé aux 7 premiers jours du compte. | First Rodeo pack | 10,000 coins and 7 days of the Mission mule (daily and weekly missions ×2). Once per player, only in the first 7 days of the account. |
+
+Points relevés à la relecture (aucun corrigé ici, décision de l’utilisateur) : les skins « boss » sont des apparences du Lion (le modèle du Lion ancestral n’a pas de FBX local : les images utilisent le lion de base recoloré, à remplacer par une capture du vrai boss) ; « Pack débutant » (99 R$) et « 2 500 pièces » (99 R$) donnent le même nombre de pièces, tout comme « Pack explorateur » et « 10 000 pièces » (299 R$) ; la Mule de mission du code annonçait aussi « missions sans délai de renouvellement », ce que `MissionBoard`/`MissionCycle` ne font pas : la promesse n’est plus écrite.
 
 ## 8. Texte de mise à jour (lancement)
 
