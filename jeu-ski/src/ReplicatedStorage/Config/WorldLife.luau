@@ -131,6 +131,16 @@ WorldLife.Pedestrians = {
 	palette = { { 120, 60, 60 }, { 60, 90, 130 }, { 200, 150, 50 }, { 70, 110, 80 }, { 110, 80, 120 }, { 90, 90, 95 } },
 }
 
+-- Piquets de limite jouable (Pole_Marker) : instanciés LOCALEMENT autour de la caméra, détruits au loin (aucune pièce serveur).
+-- `maxParts` : plafond de pièces de piquets vivantes (modèle = 5 pièces, repli procédural = 1 pièce).
+WorldLife.Poles = {
+	enabled = true,
+	spacing = 60, -- studs entre deux piquets le long de la piste
+	maxParts = { pc = 250, mobile = 120 },
+	radius = { pc = 420, mobile = 260 },
+	fallbackHeight = 5,
+}
+
 -- Passagers figurants des remontées (LiftVisuals) : part de porteurs occupés par type de remontée (déterministe), cosmétique local.
 WorldLife.Riders = {
 	enabled = true,

@@ -89,7 +89,7 @@ end
 
 -- Les modèles de porteurs/gares sont aussi nécessaires côté client (LiftVisuals) : groupe « lift » du catalogue.
 -- Modèles instanciés localement (AmbientClient : dameuse, canon ; ForestClient : arbres, sous-bois, rochers, bosquets).
-local CLIENT_MODELS: { [string]: boolean } = { Dameuse = true, CanonNeige = true, Pin_Nain = true, Arbre_Mort = true, Souche = true }
+local CLIENT_MODELS: { [string]: boolean } = { Dameuse = true, CanonNeige = true, Pin_Nain = true, Arbre_Mort = true, Souche = true, Pole_Marker = true }
 local CLIENT_PREFIXES = { "Tree_", "Sapling_", "Shrub_", "Log_", "Bosquet_", "Rocher_" }
 
 function DecorLoad.needsClient(group: string?, name: string?): boolean

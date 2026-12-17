@@ -1,0 +1,150 @@
+--!strict
+-- PoleClient : piquets de limite jouable (Pole_Marker) instanciés LOCALEMENT autour de la caméra et détruits au loin, comme la forêt.
+-- Plafond de pièces vivantes : WorldLife.Poles.maxParts (250 PC / 120 mobile). Modèle Blender si présent et conforme, sinon piquet
+-- procédural orange (1 pièce). Cosmétique : sans collision, aucun serveur. NON TESTÉ DANS STUDIO.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Config = ReplicatedStorage:WaitForChild("Config")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local AmbientKit = require(Shared:WaitForChild("AmbientKit")) :: any
+local PoleKit = require(Shared:WaitForChild("PoleKit")) :: any
+local TrackKit = require(Shared:WaitForChild("TrackKit")) :: any
+local DecorFit = require(Shared:WaitForChild("DecorFit")) :: any
+local Tracks = require(Config:WaitForChild("Tracks")) :: any
+local WorldLife = require(Config:WaitForChild("WorldLife")) :: any
+local DecorModels = require(Config:WaitForChild("DecorModels")) :: any
+
+local cfg = WorldLife.Poles
+if not cfg.enabled then
+	return
+end
+
+local player = Players.LocalPlayer
+local MODEL = "Pole_Marker"
+local expected: { number }? = nil
+for _, m in ipairs(DecorModels.Models) do
+	if m.name == MODEL then
+		expected = m.size
+	end
+end
+
+-- Modèle conforme (cherché à chaque sélection : DecorLoader le range de façon asynchrone) ; nombre de pièces mesuré.
+local cachedTemplate: Model? = nil
+local cachedParts = 1
+local function template(): (Model?, number)
+	if cachedTemplate then
+		return cachedTemplate, cachedParts
+	end
+	local lib = ReplicatedStorage:FindFirstChild("DecorModels")
+	local t = lib and lib:FindFirstChild(MODEL)
+	if t and t:IsA("Model") and expected then
+		local sz = t:GetExtentsSize()
+		if DecorFit.fit({ sz.X, sz.Y, sz.Z }, expected) then
+			local n = 0
+			for _, d in ipairs(t:GetDescendants()) do
+				if d:IsA("BasePart") then
+					n += 1
+				end
+			end
+			cachedTemplate, cachedParts = t, math.max(n, 1)
+			return t, cachedParts
+		end
+	end
+	return nil, 1
+end
+
+-- Positions monde de tous les piquets (calculées une fois).
+local trackInfo = {}
+local trackDefs: { [string]: any } = {}
+local preps: { [string]: any } = {}
+for _, def in ipairs(Tracks.list(false)) do
+	if def.loadAtStart then
+		local prep = TrackKit.prepare(def, 4)
+		trackDefs[def.id] = def
+		preps[def.id] = prep
+		table.insert(trackInfo, { id = def.id, first = prep.samples[1].s, total = prep.samples[#prep.samples].s, playableHalfWidth = def.bounds.playableHalfWidth })
+	end
+end
+local items = PoleKit.plan(trackInfo, { spacing = cfg.spacing })
+local positions: { [string]: Vector3 } = {}
+for _, it in ipairs(items) do
+	local w = TrackKit.worldPoint(preps[it.trackId], it.s, it.lateral)
+	positions[it.id] = Vector3.new(w.x, TrackKit.heightAt(preps[it.trackId], w.x, w.z) - 0.3, w.z)
+end
+
+local folder = Instance.new("Folder")
+folder.Name = "PolesLocal"
+folder.Parent = Workspace
+local alive: { [string]: Instance } = {}
+local current: { [string]: boolean } = {}
+
+local function build(id: string): Instance
+	local pos = positions[id]
+	local tpl = template()
+	if tpl then
+		local m = tpl:Clone()
+		for _, d in ipairs(m:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.Anchored = true
+				d.CanCollide = false
+				d.CanQuery = false
+				d.CanTouch = false
+				d.CastShadow = false
+			end
+		end
+		m:PivotTo(CFrame.new(pos))
+		m.Parent = folder
+		return m
+	end
+	local h = cfg.fallbackHeight
+	local p = Instance.new("Part")
+	p.Name = "LimitPole"
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Size = Vector3.new(0.5, h, 0.5)
+	p.CFrame = CFrame.new(pos + Vector3.new(0, h / 2, 0))
+	p.Color = Color3.fromRGB(255, 120, 0)
+	p.Material = Enum.Material.SmoothPlastic
+	p.Parent = folder
+	return p
+end
+
+local acc = 1
+RunService.Heartbeat:Connect(function(dt)
+	acc += dt
+	if acc < 0.5 then
+		return
+	end
+	acc = 0
+	local cam = Workspace.CurrentCamera
+	if not cam then
+		return
+	end
+	local fx = AmbientKit.effectScale(player:GetAttribute("Ski_Quality"), player:GetAttribute("Ski_ReduceEffects"), player:GetAttribute("Ski_ParticleScale"))
+	local mobile = fx <= 0.5
+	local _, partsPer = template()
+	local max = PoleKit.maxPoles(if mobile then cfg.maxParts.mobile else cfg.maxParts.pc, partsPer)
+	local camPos = cam.CFrame.Position
+	local cands = {}
+	for _, it in ipairs(items) do
+		table.insert(cands, { id = it.id, dist = (positions[it.id] - camPos).Magnitude })
+	end
+	current = PoleKit.select(cands, max, if mobile then cfg.radius.mobile else cfg.radius.pc, current)
+	for id, inst in pairs(alive) do
+		if not current[id] then
+			inst:Destroy()
+			alive[id] = nil
+		end
+	end
+	for id in pairs(current) do
+		if not alive[id] then
+			alive[id] = build(id)
+		end
+	end
+end)
