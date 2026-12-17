@@ -1233,6 +1233,14 @@ end)
 local REVIVE_OFFER_SECONDS = 10 -- duree de l'offre « Continuer ? » apres une defaite (reference : 7 a 10 s)
 -- free : reprise GRATUITE du tutoriel (aucun credit consomme, recul plus grand, vitesse remise a zero pour reprendre calmement).
 local TUTORIAL_BACK = 45
+-- Diagnostic [Revive] (drapeau Launch DIAGNOSTICS) : chaque etape du revive dans l'Output (offre, clic, decision du serveur,
+-- refus avec sa raison, reapparition, fin de protection) pour reproduire « le revive ne marche pas » sans deviner.
+local function reviveLog(player, step, detail)
+	local okL, LaunchM = pcall(require, WildRush:FindFirstChild("Launch"))
+	if okL and LaunchM and LaunchM.on("DIAGNOSTICS") then
+		print(string.format("[Revive] %s %s %s", player and player.Name or "?", tostring(step), tostring(detail or "")))
+	end
+end
 -- byCoins : seconde chance achetee en pieces (debit deja fait par Revive.buyWithCoins) : aucun credit Robux consomme.
 local function reviveRun(run, data, free, reason, byCoins)
 	if run.FreezeStart then
@@ -1282,7 +1290,22 @@ local function reviveRun(run, data, free, reason, byCoins)
 		end
 	end
 	DataService.markDirty(run.Player)
+	reviveLog(
+		run.Player,
+		"reapparition",
+		string.format(
+			"cause=%s z=%.0f vitesse=%.0f solde=%s gratuit=%s par_or=%s utilises=%d",
+			tostring(reason),
+			run.Z,
+			run.Speed,
+			tostring(data and data.Coins),
+			tostring(free == true),
+			tostring(byCoins == true),
+			run.ReviveUsed or 0
+		)
+	)
 	UpdateRemote:FireClient(run.Player, "Revived", {
+		Left = Revive.LIMIT_PER_RUN - (run.ReviveUsed or 0), -- revives encore possibles dans CETTE course (toast)
 		Remaining = data and data.Revives or 0,
 		Free = free == true,
 		Reason = reason,
@@ -1354,15 +1377,19 @@ local function offerRevive(run, reason)
 		end
 	end
 	if (run.ReviveUsed or 0) >= Revive.LIMIT_PER_RUN then
+		reviveLog(run.Player, "pas_d_offre", "limite_course cause=" .. tostring(reason))
+		-- jamais de silence : la fin de course arrive tout de suite, le joueur sait pourquoi il n'y a pas d'offre
+		UpdateRemote:FireClient(run.Player, "Message", "Seconde chance impossible : limite_course")
 		return false -- limite de revives atteinte pour cette course : plus d'offre
 	end
 	local robuxOk = ShopCatalog.onSale(product)
 	local data = DataService.data(run.Player)
-	local coinOk, coinCost = false, Revive.coinCost(run.Zone)
-	if data then
-		coinOk = Revive.canBuyWithCoins(data, run.ReviveUsed or 0, run.CoinReviveUsed or 0, run.Zone)
-	end
+	local coinCost = Revive.coinCost(run.Zone)
+	local coinWhy = Revive.coinRefusal(data, run.ReviveUsed or 0, run.CoinReviveUsed or 0, run.Zone)
+	local coinOk = coinWhy == nil
 	if not (robuxOk or coinOk) then
+		reviveLog(run.Player, "pas_d_offre", "robux_hors_vente or=" .. tostring(coinWhy))
+		UpdateRemote:FireClient(run.Player, "Message", "Seconde chance impossible : " .. tostring(coinWhy))
 		return false
 	end
 	cancelFlight(run)
@@ -1377,9 +1404,24 @@ local function offerRevive(run, reason)
 		Price = robuxOk and product.PriceHint or nil,
 		CoinCost = coinCost, -- prix de la seconde chance en pieces (affiche avant confirmation)
 		CoinAvailable = coinOk, -- vrai si la seconde chance en pieces est achetable maintenant (solde, limites)
+		CoinReason = coinWhy, -- sinon pourquoi (legende du bouton grise : PAS ASSEZ, 1 PAR COURSE…)
 		Left = Revive.LIMIT_PER_RUN - (run.ReviveUsed or 0), -- revives encore possibles dans cette course
 		Max = Revive.LIMIT_PER_RUN,
 	})
+	reviveLog(
+		run.Player,
+		"offre",
+		string.format(
+			"cause=%s ile=%s cout=%d solde=%s achetable=%s robux=%s utilises=%d",
+			tostring(reason),
+			tostring(run.Zone),
+			coinCost,
+			tostring(data and data.Coins),
+			tostring(coinWhy or "oui"),
+			tostring(robuxOk),
+			run.ReviveUsed or 0
+		)
+	)
 	return true
 end
 
@@ -1388,11 +1430,17 @@ end
 -- reapparition, pas de reapparition sans debit. L'offre est consommee d'abord : un second message identique est ignore.
 local function buyCoinRevive(run)
 	local pending = run.PendingRevive
+	reviveLog(run.Player, "clic_pieces", pending and "offre_ouverte" or "sans_offre")
+	-- jamais de silence (retour v116) : chaque refus est annonce au joueur et journalise
 	if not (run.Active and pending) or os.clock() > pending.Deadline then
+		reviveLog(run.Player, "refus", "fenetre_expiree")
+		UpdateRemote:FireClient(run.Player, "Message", "Seconde chance impossible : fenetre_expiree")
 		return false
 	end
 	local data = DataService.data(run.Player)
 	if not data then
+		reviveLog(run.Player, "refus", "profil_absent")
+		UpdateRemote:FireClient(run.Player, "Message", "Seconde chance impossible : profil_absent")
 		return false
 	end
 	-- debit puis reapparition ; une erreur de reapparition rembourse le debit (delta inverse), l'offre reste ouverte
@@ -1404,6 +1452,7 @@ local function buyCoinRevive(run)
 	if not ok then
 		run.PendingRevive = pending
 		run.ReviveUsed = usedBefore -- reviveRun l'a peut-etre deja incremente avant son erreur
+		reviveLog(run.Player, "refus", tostring(cost))
 		UpdateRemote:FireClient(run.Player, "Message", "Seconde chance impossible : " .. tostring(cost))
 		return false
 	end
@@ -2205,6 +2254,38 @@ local function angerContact(run, x, animal)
 	return false
 end
 
+-- Fin de la protection d'un revive (Revive.EXIT_SECONDS) : ce qui serait touche dans la fraction de seconde suivante, DANS
+-- le couloir du cavalier, est ecarte ; tout le reste de la piste reste en place (aucune immunite prolongee).
+local function reviveExitClear(run)
+	local animal = animalOf(run, run.Animal)
+	local y = jumpY(run)
+	local cleared = 0
+	for _, seg in ipairs(run.Track:LiveSegments()) do
+		for _, o in ipairs(seg.Obstacles) do
+			if
+				not o.Destroyed
+				and Revive.inExitWindow(o.Z, run.Z, run.Speed)
+				and Rules.obstacleHit(run.X, o.Z, y, o, GameConfig, animal)
+			then
+				run.Track:HideObstacle(o)
+				cleared += 1
+			end
+		end
+		for _, spec in ipairs(seg.Animals) do
+			if
+				not spec.Taken
+				and Revive.inExitWindow(spec.Z, run.Z, run.Speed)
+				and Rules.animalHit(run.X, spec.Z, animal, spec, Animals[spec.Name], GameConfig)
+			then
+				run.Track:TakeAnimal(spec)
+				cleared += 1
+			end
+		end
+	end
+	reviveLog(run.Player, "fin_protection", string.format("z=%.0f vitesse=%.0f ecartes=%d", run.Z, run.Speed, cleared))
+	return cleared
+end
+
 local function stepRun(run, dt)
 	local player = run.Player
 	local data = DataService.data(player)
@@ -2278,6 +2359,9 @@ local function stepRun(run, dt)
 	if run.Protect then
 		run.Protect -= dt
 		if run.Protect <= 0 then
+			if run.ProtectRamp and not run.Flight then
+				reviveExitClear(run) -- revive : aucun contact inevitable a l'instant ou la protection finit
+			end
 			run.Protect, run.ProtectRamp = nil, nil
 		end
 	end
@@ -2600,6 +2684,7 @@ RunService.Heartbeat:Connect(function(deltaTime)
 		elseif run.Active and run.PendingRevive then
 			if os.clock() >= run.PendingRevive.Deadline then
 				local reason = run.PendingRevive.Reason
+				reviveLog(run.Player, "offre_expiree", reason)
 				run.PendingRevive = nil
 				endRun(run, reason, true) -- delai ecoule : la defaite est confirmee
 			end
@@ -2775,9 +2860,23 @@ RunRemote.OnServerEvent:Connect(function(player, mode)
 		end
 		return
 	end
+	if mode == "ReviveBuy" then
+		-- clic sur REPRENDRE (Robux) : la fenetre d'achat Roblox s'ouvre cote client ; l'offre est prolongee (une fois)
+		-- pour que l'achat ne finisse pas apres l'expiration (sinon : course finie, credit range pour plus tard)
+		local run = runs[player]
+		local pending = run and run.Active and run.PendingRevive
+		reviveLog(player, "clic_robux", pending and "offre_ouverte" or "sans_offre")
+		if pending and not pending.Prompted then
+			pending.Prompted = true
+			pending.Deadline = math.max(pending.Deadline, os.clock() + Revive.PROMPT_SECONDS)
+			UpdateRemote:FireClient(player, "ReviveWait", { Seconds = Revive.PROMPT_SECONDS, Buying = true })
+		end
+		return
+	end
 	if mode == "DeclineRevive" then
 		local run = runs[player]
 		if run and run.Active and run.PendingRevive then
+			reviveLog(player, "refus_joueur", run.PendingRevive.Reason)
 			local reason = run.PendingRevive.Reason
 			run.PendingRevive = nil
 			endRun(run, reason, true)
@@ -3266,10 +3365,61 @@ do
 				return
 			end
 			local offerOpen = buyerRun ~= nil and buyerRun.Active == true and buyerRun.PendingRevive ~= nil
-			if Revive.settlePaid(buyerData, offerOpen, buyerRun and buyerRun.ReviveUsed or 0) == "revive" then
+			local settle = Revive.settlePaid(buyerData, offerOpen, buyerRun and buyerRun.ReviveUsed or 0)
+			reviveLog(buyer, "recu_robux", settle .. " credits=" .. tostring(buyerData.Revives))
+			if settle == "revive" then
+				local reason = buyerRun.PendingRevive.Reason
 				buyerRun.PendingRevive = nil
-				reviveRun(buyerRun, buyerData) -- achat pendant l'offre : reapparition immediate
+				reviveRun(buyerRun, buyerData, false, reason) -- achat pendant l'offre : reapparition immediate
+			else
+				-- offre expiree pendant l'achat : jamais de silence, le credit n'est pas perdu
+				UpdateRemote:FireClient(buyer, "Message", "Revive : revive_stocke")
 			end
+		end
+		local function isReviveProduct(productId)
+			local product = ShopCatalog.byId(productId)
+			return product ~= nil and product.Grant ~= nil and product.Grant.Revive == true
+		end
+		-- MODE TEST STUDIO (profil temporaire, StudioFallback : n'existe QUE si RunService:IsStudio()) : un achat dans Studio
+		-- est un achat de TEST (aucun Robux debite). Avant, le recu restait « NotProcessedYet » (credits refuses aux profils
+		-- jamais ecrits) : REPRENDRE ouvrait la fenetre d'achat puis ne faisait rien (retour v116). Le revive de test est
+		-- accorde en memoire seulement (jamais sauvegarde), une fois par recu ; les autres produits restent refuses.
+		local studioReceipts = {}
+		local waitNotices = {}
+		local function studioReceipt(receipt, buyer)
+			local data = DataService.data(buyer)
+			if not (data and isReviveProduct(receipt.ProductId)) then
+				reviveLog(buyer, "recu_studio_ignore", tostring(receipt.ProductId))
+				return Enum.ProductPurchaseDecision.NotProcessedYet
+			end
+			if not studioReceipts[receipt.PurchaseId] then
+				studioReceipts[receipt.PurchaseId] = true
+				data.Revives = math.min((data.Revives or 0) + 1, 1000)
+				UpdateRemote:FireClient(buyer, "Message", "Revive : revive_studio")
+				settlePaidRevive(buyer)
+			end
+			return Enum.ProductPurchaseDecision.PurchaseGranted
+		end
+		-- fenetre d'achat fermee SANS achat pendant l'offre : l'offre prolongee revient a quelques secondes (pas d'attente)
+		local okSig, finished = pcall(function()
+			return MarketplaceService.PromptProductPurchaseFinished
+		end)
+		if okSig and finished then
+			finished:Connect(function(userId, productId, isPurchased)
+				local buyer = Players:GetPlayerByUserId(userId)
+				local run = buyer and runs[buyer]
+				if not (run and run.Active and run.PendingRevive and isReviveProduct(productId)) then
+					return
+				end
+				reviveLog(buyer, "fenetre_achat_fermee", "achete=" .. tostring(isPurchased))
+				if isPurchased ~= true then
+					local left =
+						math.max(math.min(run.PendingRevive.Deadline - os.clock(), Revive.PROMPT_CANCEL_SECONDS), 0)
+					run.PendingRevive.Deadline = os.clock() + left
+					UpdateRemote:FireClient(buyer, "ReviveWait", { Seconds = left, Buying = false })
+					UpdateRemote:FireClient(buyer, "Message", "Revive : achat_annule")
+				end
+			end)
 		end
 		DataService.setOnLockRecovered(function(player)
 			local granted, revives = Purchases.replayDeferred(player.UserId, receiptDeps)
@@ -3285,14 +3435,26 @@ do
 			Purchases.forgetDeferred(player.UserId) -- Roblox rejouera ces recus sur le prochain serveur du joueur
 		end)
 		MarketplaceService.ProcessReceipt = function(receipt)
+			local buyer = type(receipt) == "table" and Players:GetPlayerByUserId(receipt.PlayerId) or nil
+			if buyer and DataService.isEphemeral(buyer) then
+				return studioReceipt(receipt, buyer)
+			end
 			local decision = Purchases.process(receipt, receiptDeps)
+			local revive = type(receipt) == "table" and isReviveProduct(receipt.ProductId)
 			if decision == "PurchaseGranted" then
-				local buyer = Players:GetPlayerByUserId(receipt.PlayerId)
 				if buyer then
 					Progress.push(buyer) -- possession affichee dans la boutique des l'achat
-					settlePaidRevive(buyer)
+					if revive then
+						settlePaidRevive(buyer) -- seul un revive fait reapparaitre (un autre achat ne touche pas l'offre)
+					end
 				end
 				return Enum.ProductPurchaseDecision.PurchaseGranted
+			end
+			if buyer and revive and not waitNotices[receipt.PurchaseId] then
+				-- recu mis en attente (verrou de session, profil en echec) : annonce une seule fois, jamais de silence
+				waitNotices[receipt.PurchaseId] = true
+				reviveLog(buyer, "recu_en_attente", tostring(receipt.PurchaseId))
+				UpdateRemote:FireClient(buyer, "Message", "Revive : revive_attente")
 			end
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end

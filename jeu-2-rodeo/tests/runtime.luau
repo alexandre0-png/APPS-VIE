@@ -2192,12 +2192,51 @@ do
 				"vue v3 : bouton pieces = seule demande « ReviveCoins » (le serveur debite)",
 				#runLog == n0 + 1 and runLog[#runLog][1] == "ReviveCoins"
 			)
+			-- IMPL-REVIVE : REPRENDRE previent le serveur (« ReviveBuy » : offre prolongee pendant la fenetre d'achat)
+			-- fenetre d'achat simulee : seulement le temps du clic (le service absent garde le zoo « boutique fermee » ailleurs)
+			local prompts = {}
+			local market = Inst.new("MarketplaceService")
+			rawset(market, "_ext", {
+				PromptProductPurchase = function(_, plr, id)
+					table.insert(prompts, { plr, id })
+				end,
+			})
+			services.MarketplaceService = market
+			buyBtn.Activated:Fire()
+			advance(0.05)
+			services.MarketplaceService = nil
+			check(
+				"revive : REPRENDRE envoie « ReviveBuy » avant la fenetre d'achat",
+				runLog[#runLog][1] == "ReviveBuy"
+					and #prompts == 1
+					and prompts[1][2] == 123
+			)
+			UpdateRemote.OnClientEvent:Fire("ReviveWait", { Seconds = 30, Buying = true })
+			advance(0.3)
+			check(
+				"revive : offre prolongee affichee (30) et « Achat en cours… »",
+				offer:FindFirstChild("ReviveCount").Text == "30"
+					and offer:FindFirstChild("ReviveSub").Text:find("Achat en cours", 1, true) ~= nil
+			)
 			UpdateRemote.OnClientEvent:Fire(
 				"ReviveOffer",
-				{ ProductId = 123, Price = 45, CoinCost = 900, CoinAvailable = false, Seconds = 7, Max = 3, Left = 3 }
+				{
+					ProductId = 123,
+					Price = 45,
+					CoinCost = 900,
+					CoinAvailable = false,
+					CoinReason = "solde_insuffisant",
+					Seconds = 7,
+					Max = 3,
+					Left = 3,
+				}
 			)
 			advance(0.05)
 			check("vue v3 : pieces insuffisantes = bouton grise", coinBtn.BackgroundColor3.R < 0.4)
+			check(
+				"revive : la raison est ecrite sur le bouton grise (PAS ASSEZ)",
+				coinBtn:FindFirstChild("Caption").Text == "PAS ASSEZ"
+			)
 			offer:FindFirstChild("ReviveSkip").Activated:Fire()
 			advance(0.05)
 			check(

@@ -505,9 +505,16 @@ local raceFX = RaceFX.new(gui, {
 })
 local reviveUI = ReviveUI.new(gui, {
 	onBuy = function(productId)
+		if Launch.on("DIAGNOSTICS") then
+			print("[Revive] client clic REPRENDRE (Robux) produit " .. tostring(productId))
+		end
+		RunRemote:FireServer("ReviveBuy") -- le serveur prolonge l'offre pendant la fenetre d'achat Roblox
 		game:GetService("MarketplaceService"):PromptProductPurchase(player, productId)
 	end,
 	onCoins = function()
+		if Launch.on("DIAGNOSTICS") then
+			print("[Revive] client clic SECONDE CHANCE (pieces)")
+		end
 		RunRemote:FireServer("ReviveCoins") -- demande seulement : le serveur controle et debite
 	end,
 	onSkip = function()
@@ -1011,7 +1018,7 @@ hubState.padNav = (function()
 				elseif hubState.guide and hubState.guide:IsOpen() and hubState.guide.next then
 					return "guide", hubState.guide.next, hubState.guide.card -- accueil des menus : A = Suivant, B = Passer
 				elseif reviveUI:IsVisible() then
-					local main = (reviveUI.coins.Visible and reviveUI.coins)
+					local main = (reviveUI.coins.Visible and reviveUI.coinsEnabled and reviveUI.coins)
 						or (reviveUI.buy.Visible and reviveUI.buy)
 						or reviveUI.skip
 					return "revive", main, reviveUI.frame
@@ -1900,6 +1907,19 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 	elseif action == "ReviveOffer" then
 		controls:Reset()
 		reviveUI:Show(data)
+		if Launch.on("DIAGNOSTICS") then
+			print(
+				string.format(
+					"[Revive] client offre affichee : %s s, pieces %s (%s), robux %s",
+					tostring(data.Seconds),
+					tostring(data.CoinCost),
+					data.CoinAvailable and "achetable" or tostring(data.CoinReason),
+					tostring(data.ProductId)
+				)
+			)
+		end
+	elseif action == "ReviveWait" then
+		reviveUI:Extend(data) -- fenetre d'achat Robux ouverte (offre prolongee) ou fermee sans achat
 	elseif action == "Revived" then
 		reviveUI:Hide()
 		reviveUI:Protect(data.Protect, player.Character) -- protection : compte a rebours 3 2 1 et halo clignotant
@@ -1910,7 +1930,7 @@ UpdateRemote.OnClientEvent:Connect(function(action, data)
 		if data.Coins then
 			setCoins(data.Coins)
 		end
-		local left = tonumber(data.Remaining) or 0
+		local left = tonumber(data.Left) or tonumber(data.Remaining) or 0 -- revives encore possibles dans la course
 		toast.Show(
 			data.Free and "C’EST REPARTI !"
 				or string.format("C’EST REPARTI ! (%d restante%s)", left, left > 1 and "s" or "")

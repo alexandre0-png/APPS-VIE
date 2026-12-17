@@ -234,15 +234,18 @@ function ReviveUI:Show(info)
 	end
 	self:Layout()
 	self.productId = info.ProductId
-	local deadline = os.clock() + (info.Seconds or 10)
+	self.deadline = os.clock() + (tonumber(info.Seconds) or 10)
+	self.buying = false
 	local frame = self.frame
 	local function render()
-		local view = ReviveView.model(info, ReviveView.remaining(deadline, os.clock()))
+		local view = ReviveView.model(info, ReviveView.remaining(self.deadline, os.clock()))
 		self.title.Text = view.Title
 		self.count.Text = view.CountText
 		self.count.TextColor3 = view.Urgent and Color3.fromRGB(255, 120, 100) or UiKit.WHITE
 		if self.feedback and os.clock() < (self.feedbackUntil or 0) then
 			self.sub.Text = self.feedback
+		elseif self.buying then
+			self.sub.Text = ReviveView.BuyingSub -- fenetre d'achat Roblox ouverte : l'offre attend
 		else
 			self.sub.Text = view.Sub
 		end
@@ -254,6 +257,7 @@ function ReviveUI:Show(info)
 		self.coins.Text = HudText.coins(tonumber(view.Coins.Text) or 0) .. " PIÈCES"
 		self.coinsCaption.Text = view.Coins.Caption
 		self.coins.BackgroundColor3 = view.Coins.Enabled and GOLD or GREY
+		self.coinsEnabled = view.Coins.Enabled -- manette : A vise le bouton achetable (IMPL-REVIVE)
 		-- le texte du bouton ne deborde jamais : taille bornee par la largeur du bouton (44 % du panneau)
 		local buttonW = frame.Size.X.Offset * 0.44 - 12 - 30 -- moins le rembourrage de l'icone
 		for _, b in ipairs({ self.buy, self.coins }) do
@@ -266,21 +270,41 @@ function ReviveUI:Show(info)
 		end
 		return view.Count
 	end
+	self.render = render
 	render()
 	if not frame.Visible then
 		self:SetBackdrop(true)
 	end
 	frame.Visible = true
+	self:Tick()
+end
+
+-- Boucle du compte a rebours (relancee quand le serveur prolonge ou raccourcit l'offre).
+function ReviveUI:Tick()
 	self.token += 1
-	local token = self.token
+	local token, frame, render = self.token, self.frame, self.render
 	task.spawn(function()
-		while self.token == token and frame.Visible do
+		while self.token == token and frame.Visible and render do
 			if render() <= 0 then
 				break
 			end
 			task.wait(0.25)
 		end
 	end)
+end
+
+-- Le serveur a change la duree de l'offre (message « ReviveWait ») : fenetre d'achat Robux ouverte (prolongee, « Achat en
+-- cours… ») ou fermee sans achat (quelques secondes). Le compte a rebours affiche suit toujours l'echeance du serveur.
+function ReviveUI:Extend(info)
+	if not self.frame.Visible or type(info) ~= "table" then
+		return
+	end
+	self.deadline = os.clock() + math.max(tonumber(info.Seconds) or 0, 0)
+	self.buying = info.Buying == true
+	if not self.buying then
+		self.guard:reset("Buy") -- achat annule : REPRENDRE est de nouveau cliquable tout de suite
+	end
+	self:Tick()
 end
 
 -- PROTECTION apres un revive (R30) : grand compte a rebours « 3 2 1 » au centre et halo blanc clignotant (~4 Hz) sur le

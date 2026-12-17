@@ -18,6 +18,7 @@ function FakeServer.new(opts)
 	local now = 0
 	local sleepers = {} -- { wake, thread }
 	local warnings = {}
+	local prints = {}
 
 	local function resume(thread, ...)
 		local ok, err = coroutine.resume(thread, ...)
@@ -209,6 +210,7 @@ function FakeServer.new(opts)
 	end
 
 	local LAZY_SIGNALS = {
+		PromptProductPurchaseFinished = true, -- MarketplaceService (tests/revivecomplet.luau : fenetre d'achat fermee)
 		MouseButton1Click = true,
 		InputBegan = true,
 		InputEnded = true,
@@ -598,7 +600,16 @@ function FakeServer.new(opts)
 		rawset = rawset,
 		rawequal = rawequal,
 		unpack = table.unpack,
-		print = function() end,
+		-- sorties print du script serveur gardees (diagnostics « [Revive] », tests/revivecomplet.luau) ; rien n'est affiche
+		print = function(...)
+			local parts = {}
+			for i = 1, select("#", ...) do
+				parts[i] = tostring((select(i, ...)))
+			end
+			if #prints < 5000 then
+				table.insert(prints, table.concat(parts, " "))
+			end
+		end,
 		warn = function(...)
 			local parts = {}
 			for i = 1, select("#", ...) do
@@ -737,6 +748,7 @@ function FakeServer.new(opts)
 	world.kicks = kicks
 	world.counters = counters
 	world.warnings = warnings
+	world.prints = prints
 	world.workspace = workspace
 	world.ReplicatedStorage = ReplicatedStorage
 	world.Marketplace = Marketplace
