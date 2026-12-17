@@ -112,4 +112,31 @@ H.test("compteur qui monte : borné, monotone, termine exactement sur la valeur"
 	end
 end)
 
+H.test("mise en page : toasts sous la boussole (y >= 160), 3 maximum sans chevauchement, dans l'écran en 800x360 et 390x844", function()
+	for _, view in { { 800, 360 }, { 390, 844 }, { 1920, 1080 }, { 320, 568 } } do
+		local w, h = view[1], view[2]
+		local prev
+		for slot = 1, 3 do
+			local r = M.toastRect(w, h, slot)
+			H.ok(r.y >= 160, "sous la boussole")
+			H.ok(r.x >= 0 and r.x + r.w <= w, "dans la largeur " .. w)
+			H.ok(r.w <= 520 and r.w <= w * 0.92 + 1, "largeur bornée")
+			if h >= 360 then
+				H.ok(r.y + r.h <= h, "dans la hauteur " .. h .. " slot " .. slot)
+			end
+			if prev then
+				H.ok(r.y >= prev.y + prev.h, "pas de chevauchement")
+			end
+			prev = r
+		end
+		H.eq(M.toastRect(w, h, 9).y, M.toastRect(w, h, 3).y, "au plus 3 emplacements")
+		local c = M.cardRect(w, h)
+		H.ok(c.x >= 0 and c.y >= 0 and c.x + c.w <= w and c.y + c.h <= h, "carte dans l'écran")
+		H.ok(c.h <= h * 0.9 + 1)
+	end
+	-- sous l'inset du coin supérieur droit de l'interface
+	H.eq(M.toastRect(800, 360, 1, 200).y, 200)
+	H.eq(M.toastRect(800, 360, 1, 50).y, 160)
+end)
+
 H.finish("competition_feed")
