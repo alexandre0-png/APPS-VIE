@@ -80,7 +80,7 @@ do
 	local ok = DescentRewards.result(summary, job, { ok = true, granted = { coins = 120, xp = 72, tokens = 0, reputation = 1 } })
 	check("descente payée : gains et record", ok ~= nil and ok.rewarded and ok.coins == 120 and ok.xp == 72 and ok.record and ok.reason == nil and ok.kind == "descent")
 	check("charge utile sans table du client : discoveries vide", ok ~= nil and #ok.discoveries == 0 and ok.cooldownSec == 0)
-	local rich = DescentRewards.result({ valid = true, trackId = "verte_prairie", distance = 702.4, durationSec = 38.46, avgSpeed = 18.3, maxSpeed = 31, tricks = 2 }, job, {
+	local rich = DescentRewards.result({ valid = true, trackId = "verte_prairie", distance = 702.4, durationSec = 38.46, avgSpeed = 18.3, maxSpeed = 31, tricksLanded = 2, trickScore = 450 }, job, {
 		ok = true,
 		granted = { coins = 120, xp = 72 },
 		detail = { firstTime = 225, repeatMultiplier = 0.8 },
@@ -105,6 +105,7 @@ do
 			and rich.recap.avgSpeed == 18
 			and rich.recap.maxSpeed == 31
 			and rich.recap.tricks == 2
+			and rich.recap.trickScore == 450
 			and rich.recap.bonusFirstTime == 225
 			and rich.recap.bonusRecord
 			and rich.recap.repeatMultiplier == 0.8
