@@ -169,6 +169,24 @@ Config.START_COINS = 50
 -- 100/1 500), missions (250 -> QUEST_FLOOR), secrets (1 500/4 000/9 000 -> 200/500/1 000), énigme (2 000 -> 300), série et PNJ (500 -> 150),
 -- carte « pièces » de la tour (500 -> 100). Les parts proportionnelles au revenu (minutes de revenu) sont inchangées. Mesures : RYTHME_NOTES.md.
 Config.QUEST_FLOOR = 60 -- plancher d'une mission du jour (ancien : 250) ; récompense = max(QUEST_FLOOR, 150 s de revenu)
+-- RÈGLE UNIQUE DES RÉCOMPENSES EN PIÈCES (retours Studio 4, 2026-12-17 : « 25 000 pièces fixes, disproportionné ») : toute récompense s'exprime en SECONDES
+-- DE REVENU proportionnées à l'effort, avec un plancher de `floorRate` pièce par seconde d'effort (ne compte que pour un revenu quasi nul) et un plafond
+-- (`maxSeconds` de revenu, `cap` dur). Plus aucun montant fixe qui écrase le revenu d'un débutant ni ne devient dérisoire plus tard. Tableau avant/après :
+-- audit/ECONOMIE_FINALITE.md (section « Retours Studio 4 »). La courbe d'achat d'œufs (tests/Economy.lua, tools/sim_economy.py) n'est pas touchée.
+Config.REWARD_RULE = { floorRate = 1, maxSeconds = 5400, cap = 1e15 }
+function Config.rewardCoins(seconds, income)
+	local R = Config.REWARD_RULE
+	local secs = tonumber(seconds) or 0
+	local inc = tonumber(income) or 0
+	if secs ~= secs or secs < 0 then
+		secs = 0
+	end
+	if inc ~= inc or inc < 0 or inc == math.huge then
+		inc = 0
+	end
+	secs = math.min(R.maxSeconds, secs)
+	return math.floor(math.min(R.cap, math.max(secs * R.floorRate, inc * secs)))
+end
 Config.FIRST_EGG_SECONDS = 12 -- lot 9 : l'œuf de départ (gratuit) éclot en 12 s (cible : première éclosion entre 10 et 15 s)
 -- ÉCONOMIE ET FINALITÉ (2026-12-14, décision du propriétaire : accrocher dans les premières minutes puis durcir en douceur, audit/ECONOMIE_FINALITE.md) :
 -- Peu commun / Rare / Épique / Légendaire 3 500 / 20 000 / 100 000 / 5,5 M -> 1 000 / 4 000 / 25 000 / 2,5 M ; Mythique, Ultra Rare, Secret, Divin INCHANGÉS
@@ -2048,9 +2066,9 @@ function Config.compassPoint(dest)
 end
 -- Secrets : un lieu caché par domaine ; une récompense par jour et par secret (max(minCoins, revenus de `mins` minutes)).
 Config.SECRETS = {
-	{ id = "verger", name = "L'œuf d'or du verger", emoji = "🥇", x = -158, z = -150, mins = 4, minCoins = 200, hint = "Au fond du bois de l'Ouest, derrière les champs de Gus, un verger oublié garde un trésor." },
-	{ id = "lanterne", name = "La lanterne de Mara", emoji = "🏮", x = -20, z = -300, mins = 6, minCoins = 500, hint = "Derrière les bois de Mara, au-delà de la rivière, une lueur persiste là où personne ne va." },
-	{ id = "coeur", name = "Le cœur de lave", emoji = "🔥", x = 130, z = -245, mins = 8, minCoins = 1000, hint = "Sur le plateau du château, à l'est de la cour de Zed, un cœur brûlant attend." },
+	{ id = "verger", name = "L'œuf d'or du verger", emoji = "🥇", x = -158, z = -150, mins = 4, minCoins = 240, hint = "Au fond du bois de l'Ouest, derrière les champs de Gus, un verger oublié garde un trésor." },
+	{ id = "lanterne", name = "La lanterne de Mara", emoji = "🏮", x = -20, z = -300, mins = 6, minCoins = 360, hint = "Derrière les bois de Mara, au-delà de la rivière, une lueur persiste là où personne ne va." },
+	{ id = "coeur", name = "Le cœur de lave", emoji = "🔥", x = 130, z = -245, mins = 8, minCoins = 480, hint = "Sur le plateau du château, à l'est de la cour de Zed, un cœur brûlant attend." },
 }
 
 function Config.secret(id)
@@ -2083,20 +2101,21 @@ Config.RANKS = {
 }
 
 -- Histoire : suite de chapitres. type = hatch | steal | train (secondes) | species (espèces découvertes) | tier (pet de rareté >= `tier` obtenu)
--- | mut (pet muté obtenu) | puzzle (énigme du jour résolue) | rebirth. `rival` : ne compte que les vols chez ce rival. Récompense = max(coins, revenus de `mins` minutes).
+-- | mut (pet muté obtenu) | puzzle (énigme du jour résolue) | rebirth. `rival` : ne compte que les vols chez ce rival. Récompense = max(coins, revenus de `mins` minutes). Retours Studio 4 : planchers des
+-- chapitres 5 à 12 ramenés à la règle unique (mins x 60 x REWARD_RULE.floorRate ; anciens 2 000 à 300 000 fixes, dont « Chipeur confirmé » 25 000).
 Config.STORY = {
 	{ title = "L'œuf d'argent", text = "Le Grand Nid s'est brisé, mais un dernier œuf dort dans ta base. Fais-le éclore : touche-le pour l'aider !", type = "hatch", goal = 1, coins = 25, mins = 0 },
 	{ title = "Premier larcin", text = "Les brigands de Gus gardent des œufs au nord. Maintiens le bouton devant un nid pour en chiper un, puis rapporte-le chez toi.", type = "steal", goal = 1, coins = 50, mins = 0 },
-	{ title = "Souffle court", text = "Les chiens de garde courent vite. Entraîne-toi sur la piste d'entraînement de la place : plus tu es rapide, plus tu es libre.", type = "train", goal = 45, coins = 80, mins = 1 },
+	{ title = "Souffle court", text = "Les chiens de garde courent vite. Entraîne-toi sur la piste d'entraînement de la place : plus tu es rapide, plus tu es libre.", type = "train", goal = 45, coins = 60, mins = 1 },
 	{ title = "Le petit cabinet", text = "Un vrai Chipeur collectionne. Découvre 3 espèces différentes : chaque série de 3 augmente tes revenus pour toujours.", type = "species", goal = 3, coins = 120, mins = 2 },
-	{ title = "La Dame Mara", text = "Le domaine de Mara s'ouvre à toi. Ses œufs sont épiques, mais son loup est plus rapide que le chien de Gus. Chipe 5 œufs chez elle.", type = "steal", goal = 5, rival = 2, coins = 2000, mins = 5 },
-	{ title = "Éclat épique", text = "Fais éclore un pet Épique ou mieux. Les œufs plus rares donnent plus souvent des pets plus rares.", type = "tier", goal = 1, tier = 4, coins = 5000, mins = 8 },
-	{ title = "Mutation !", text = "La Citadelle de Zed est ouverte. Mais d'abord, un miracle : fais éclore un pet muté (Doré, Néon, Arc-en-ciel ou Alien).", type = "mut", goal = 1, coins = 10000, mins = 10 },
-	{ title = "Le murmure des runes", text = "Les runes du Grand Œuf s'éveillent chaque jour. Lis l'énigme de Mère Poule (Missions > Énigme), tourne les 4 runes autour du Grand Œuf (à l'est de la place), puis touche-le pour valider.", type = "puzzle", goal = 1, coins = 15000, mins = 12 },
-	{ title = "Chipeur confirmé", text = "Ta réputation grandit. Chipe 15 œufs au total, chez les rivaux ou chez d'autres Chipeurs.", type = "steal", goal = 15, coins = 25000, mins = 15 },
-	{ title = "Le Roi Zed", text = "Zed garde les meilleurs œufs, dont les Cosmiques. Son ours ne rigole pas. Chipe 8 œufs dans sa citadelle.", type = "steal", goal = 8, rival = 3, coins = 60000, mins = 20 },
-	{ title = "Légende vivante", text = "Fais éclore un pet Mythique : l'œuf du Dragon n'est plus loin.", type = "tier", goal = 1, tier = 6, coins = 150000, mins = 30 },
-	{ title = "Le Grand Nid s'éveille", text = "Le Nid est prêt à renaître. Renais une fois pour le reconstruire, plus fort, et deviens Roi des Couvées !", type = "rebirth", goal = 1, coins = 300000, mins = 45 },
+	{ title = "La Dame Mara", text = "Le domaine de Mara s'ouvre à toi. Ses œufs sont épiques, mais son loup est plus rapide que le chien de Gus. Chipe 5 œufs chez elle.", type = "steal", goal = 5, rival = 2, coins = 300, mins = 5 },
+	{ title = "Éclat épique", text = "Fais éclore un pet Épique ou mieux. Les œufs plus rares donnent plus souvent des pets plus rares.", type = "tier", goal = 1, tier = 4, coins = 480, mins = 8 },
+	{ title = "Mutation !", text = "La Citadelle de Zed est ouverte. Mais d'abord, un miracle : fais éclore un pet muté (Doré, Néon, Arc-en-ciel ou Alien).", type = "mut", goal = 1, coins = 600, mins = 10 },
+	{ title = "Le murmure des runes", text = "Les runes du Grand Œuf s'éveillent chaque jour. Lis l'énigme de Mère Poule (Missions > Énigme), tourne les 4 runes autour du Grand Œuf (à l'est de la place), puis touche-le pour valider.", type = "puzzle", goal = 1, coins = 720, mins = 12 },
+	{ title = "Chipeur confirmé", text = "Ta réputation grandit. Chipe 15 œufs au total, chez les rivaux ou chez d'autres Chipeurs.", type = "steal", goal = 15, coins = 900, mins = 15 },
+	{ title = "Le Roi Zed", text = "Zed garde les meilleurs œufs, dont les Cosmiques. Son ours ne rigole pas. Chipe 8 œufs dans sa citadelle.", type = "steal", goal = 8, rival = 3, coins = 1200, mins = 20 },
+	{ title = "Légende vivante", text = "Fais éclore un pet Mythique : l'œuf du Dragon n'est plus loin.", type = "tier", goal = 1, tier = 6, coins = 1800, mins = 30 },
+	{ title = "Le Grand Nid s'éveille", text = "Le Nid est prêt à renaître. Renais une fois pour le reconstruire, plus fort, et deviens Roi des Couvées !", type = "rebirth", goal = 1, coins = 2700, mins = 45 },
 }
 
 Config.COLLECTION_STEP = 3 -- tous les 3 espèces découvertes...
@@ -2111,7 +2130,8 @@ Config.TOWER = { floors = 45, tiers = { 1, 2, 3, 4, 5, 6, 7, 8, 10 }, teamSize =
 -- récompense de fin de saison selon le palier de trophées atteint ; 10 combats classés par jour. Aucun achat ne touche à la force des pets.
 Config.PVP = {
 	seasonSeconds = 7 * 86400, dailyFights = 10, winBase = 25, winMin = 10, winMax = 40, loss = 15, start = 0,
-	rewards = { { trophies = 100, coins = 5000, eggTier = 3 }, { trophies = 300, coins = 25000, eggTier = 4 }, { trophies = 600, coins = 100000, eggTier = 5, potion = true }, { trophies = 1000, coins = 400000, eggTier = 6, potion = true } },
+	-- retours Studio 4 : pièces de fin de saison en MINUTES DE REVENU (`mins`, Config.seasonCoins) au lieu de 5 000 / 25 000 / 100 000 / 400 000 fixes
+	rewards = { { trophies = 100, mins = 10, eggTier = 3 }, { trophies = 300, mins = 20, eggTier = 4 }, { trophies = 600, mins = 45, eggTier = 5, potion = true }, { trophies = 1000, mins = 90, eggTier = 6, potion = true } },
 }
 -- Lot 13 (E.2) : duel local amical (même serveur, sable du colisée, aucun trophée). Règles dans ReplicatedStorage/Duel.lua.
 Config.DUEL = { range = 30, requestTimeout = 20, sameTargetCooldown = 120, rewardedPerDay = 10, samePairRewardedPerDay = 3, turnSeconds = 10, afkTurnsToForfeit = 2, coinsWinMins = 1, coinsLoseMins = 0.25,
@@ -2128,8 +2148,8 @@ Config.LEAGUES = {
 Config.LEAGUE_SEASON = {
 	resetAbove = 300, resetFactor = 0.6,
 	rewards = {
-		{ trophies = 100, coins = 5000, eggTier = 3 }, { trophies = 300, coins = 25000, eggTier = 4 }, { trophies = 600, coins = 100000, eggTier = 5, potion = true },
-		{ trophies = 1000, coins = 400000, eggTier = 6, potion = true }, { trophies = 1500, coins = 0, eggName = "Mythique", potionSeconds = 30 * 60, title = "Champion de la saison" },
+		{ trophies = 100, mins = 10, eggTier = 3 }, { trophies = 300, mins = 20, eggTier = 4 }, { trophies = 600, mins = 45, eggTier = 5, potion = true },
+		{ trophies = 1000, mins = 90, eggTier = 6, potion = true }, { trophies = 1500, coins = 0, eggName = "Mythique", potionSeconds = 30 * 60, title = "Champion de la saison" },
 	},
 	-- Palier 1500 (décision de l'utilisateur, 2026-11-27) : 1 œuf Mythique (rareté retrouvée par son NOM dans Config.TIERS, aucun rang en dur) + potion de chance 30 min,
 	-- sans pièces. L'œuf passe par Lot7.L16.storeEgg (place libre -> sac d'œufs -> coffre de débordement : jamais perdu, un seul crédit).
@@ -2149,6 +2169,16 @@ end
 -- Trophées gagnés : 25 de base, +1 par 10 trophées d'écart en faveur de l'adversaire, entre 10 et 40.
 function Config.pvpGain(mine, theirs)
 	return math.min(Config.PVP.winMax, math.max(Config.PVP.winMin, Config.PVP.winBase + math.floor((theirs - mine) / 10)))
+end
+-- Pièces d'un palier de saison : `mins` minutes de revenu (règle unique Config.rewardCoins) ; ancien format `coins` fixe encore lu (repli), 0 sinon.
+function Config.seasonCoins(r, income)
+	if type(r) ~= "table" then
+		return 0
+	end
+	if type(r.mins) == "number" and r.mins > 0 then
+		return Config.rewardCoins(r.mins * 60, income)
+	end
+	return math.max(0, math.floor(tonumber(r.coins) or 0))
 end
 function Config.pvpSeasonReward(trophies)
 	local best
@@ -2450,7 +2480,7 @@ Config.ACHIEVEMENTS = {
 	{ id = "puzzle", name = "Déchiffreur", emoji = "🔮", stat = "puzzles", unit = "énigmes résolues", goals = { 1, 5, 15, 40 } },
 	{ id = "index", name = "Grand Index", emoji = "📖", stat = "index", unit = "espèces du Grand Index", goals = Config.indexGoals() }, -- 2026-12-14 : finalité (Config.INDEX)
 }
-Config.ACH_REWARD = { coins = { 100, 1500, 50000, 500000 }, mins = { 1, 5, 20, 60 } } -- 2026-12-13 : planchers des paliers 1 et 2 : 500 -> 100, 5 000 -> 1 500 (EARLY_ECONOMY)
+Config.ACH_REWARD = { coins = { 60, 300, 1200, 3600 }, mins = { 1, 5, 20, 60 } } -- retours Studio 4 : planchers = mins x 60 x REWARD_RULE.floorRate (anciens 100 / 1 500 / 50 000 / 500 000 : 500 000 pièces pour un succès réussi tôt) -- 2026-12-13 : planchers des paliers 1 et 2 : 500 -> 100, 5 000 -> 1 500 (EARLY_ECONOMY)
 
 function Config.achievement(id)
 	for _, a in ipairs(Config.ACHIEVEMENTS) do

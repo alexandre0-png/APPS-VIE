@@ -15,7 +15,7 @@
 local IntroPlan = {}
 
 IntroPlan.MAX_DURATION = 3
-IntroPlan.SKIP_AFTER = 1
+IntroPlan.SKIP_AFTER = 0.3 -- retours Studio 4 : l'intro se passe d'un toucher presque aussitôt (0,3 s : évite seulement le double appui du bouton « Combattre »)
 IntroPlan.SLIDE = 0.4
 IntroPlan.MAX_PETS = 3
 IntroPlan.CAP = 999999999

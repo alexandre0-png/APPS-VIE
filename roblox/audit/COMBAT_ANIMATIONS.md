@@ -96,3 +96,25 @@ Lancer en Play Solo (et en émulateur de téléphone « iPhone SE » / « Galaxy
 12. **Minuteur** : premier tour d'un combat avec intro. Juger si le temps restant après l'intro et les animations suffit pour choisir (10 s de tour).
 13. **PvP asynchrone et arène** : un combat de chaque. Attendu : mêmes animations, mêmes contrôles que ci-dessus.
 14. **Modèles Blender** : un pet avec modèle (`PetModels`). Juger si le flash blanc est visible sur ses pièces.
+
+## Retours Studio 4 (2026-12-17) : combats lisibles, jamais bloqués
+
+Retour du propriétaire après un essai dans Studio : choisir clairement son combat, des animations qui ne bloquent jamais, une arène plus belle, des textes lisibles. Rien de ce qui suit n'a été vu à l'écran (Studio indisponible) ; tout est exécuté dans le runtime factice et dans des tests purs.
+
+**Sources de blocage relevées (avant)** et correction :
+
+| Source | Avant | Après |
+|---|---|---|
+| Intro « VS » | bouton plein écran 2,2 à 3 s, passable seulement après 1 s | passable d'un toucher après 0,3 s (`IntroPlan.SKIP_AFTER`, évite le double appui de « Combattre ») |
+| Bouton « Passer » | caché au premier combat (`skipAvailable(seen >= 1)`) | toujours visible, dès le premier combat |
+| Tours enchaînés | les animations d'un nouveau tour se superposaient à celles du précédent (retard qui s'accumule si on joue vite) | un nouveau tour termine aussitôt les animations du précédent (`scene.cues` incrémente `skipGen` si la scène est encore occupée) |
+| Boutons d'action | jamais désactivés par une animation (vérifié) | règle écrite et testée : `BattleLayout.inputOpen` (seuls l'écran de fin et l'intro non passable bloquent), `INPUT_BLOCK_MAX = 1` s |
+| Écran de fin | attend la fin du dernier coup, 3 s au plus, « Passer » l'affiche aussitôt | inchangé (ce n'est pas une action ; borné et passable) |
+
+Test exécuté (runtime factice, `tests/retours4.luau`) : une vraie scène, des tours du moteur enchaînés ; à 0,05 s, 0,4 s et 0,75 s après chaque tour, « Attaque » est pressé : l'intention part à chaque fois (aucun état inactif), et un nouveau tour pendant les animations ne prolonge jamais la fin visible au-delà d'un coup.
+
+**Menu « Choisis ton combat »** (`BattleLayout.fightMenu` / `menuRects`, `BattleUi` étape « menu ») : à l'ouverture de l'arène, une carte par combat : **Tour** (étage choisi avec ‹ ›, dresseur ou boss nommé, rareté adverse, difficulté Facile / Équilibré / Difficile / Très difficile d'après la puissance de l'équipe et le niveau de l'IA, puissance conseillée, aperçu de la récompense en pièces, œuf garanti au boss, combats restants) et **Classé** (trophées, gain / perte, prochain palier de saison en pièces, raison si indisponible). « Choisir » ouvre l'écran d'équipe pour CE combat ; « ‹ Combats » y ramène. Combats de PNJ et tutoriel : écran d'équipe direct (combat déjà choisi). Téléphone : une colonne sous 460 px, boutons de 44 px, textes de 12 px et plus avec contour sombre.
+
+**Arène** : ciel, lumière et bannières à la couleur du type du pet adverse (`BattleLayout.ambience`, sol inchangé : sable = classé / duel, herbe = tour / PNJ) ; gradins en arc (5 segments, 3 sur mobile) et bannières, ajoutés en DERNIER dans le budget (`BattleLayout.plan`, estimation <= 200 sous le plafond de 220, testée pour 1 à 6 pets par camp) ; cartes de PV en relief (dégradé de carte, barre de PV bombée : +2 instances par carte, `COST.card` 16) ; contour sombre léger sur tous les textes de la scène (aucune instance en plus).
+
+À regarder dans Studio : lisibilité du menu sur téléphone, couleur des bannières et du ciel pour les 9 types, gradins visibles dans le cadrage de la caméra (rayon 40), contraste des textes sur fond clair (herbe).

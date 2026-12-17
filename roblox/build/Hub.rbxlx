@@ -522,6 +522,24 @@ Config.START_COINS = 50
 -- 100/1 500), missions (250 -> QUEST_FLOOR), secrets (1 500/4 000/9 000 -> 200/500/1 000), énigme (2 000 -> 300), série et PNJ (500 -> 150),
 -- carte « pièces » de la tour (500 -> 100). Les parts proportionnelles au revenu (minutes de revenu) sont inchangées. Mesures : RYTHME_NOTES.md.
 Config.QUEST_FLOOR = 60 -- plancher d'une mission du jour (ancien : 250) ; récompense = max(QUEST_FLOOR, 150 s de revenu)
+-- RÈGLE UNIQUE DES RÉCOMPENSES EN PIÈCES (retours Studio 4, 2026-12-17 : « 25 000 pièces fixes, disproportionné ») : toute récompense s'exprime en SECONDES
+-- DE REVENU proportionnées à l'effort, avec un plancher de `floorRate` pièce par seconde d'effort (ne compte que pour un revenu quasi nul) et un plafond
+-- (`maxSeconds` de revenu, `cap` dur). Plus aucun montant fixe qui écrase le revenu d'un débutant ni ne devient dérisoire plus tard. Tableau avant/après :
+-- audit/ECONOMIE_FINALITE.md (section « Retours Studio 4 »). La courbe d'achat d'œufs (tests/Economy.lua, tools/sim_economy.py) n'est pas touchée.
+Config.REWARD_RULE = { floorRate = 1, maxSeconds = 5400, cap = 1e15 }
+function Config.rewardCoins(seconds, income)
+	local R = Config.REWARD_RULE
+	local secs = tonumber(seconds) or 0
+	local inc = tonumber(income) or 0
+	if secs ~= secs or secs < 0 then
+		secs = 0
+	end
+	if inc ~= inc or inc < 0 or inc == math.huge then
+		inc = 0
+	end
+	secs = math.min(R.maxSeconds, secs)
+	return math.floor(math.min(R.cap, math.max(secs * R.floorRate, inc * secs)))
+end
 Config.FIRST_EGG_SECONDS = 12 -- lot 9 : l'œuf de départ (gratuit) éclot en 12 s (cible : première éclosion entre 10 et 15 s)
 -- ÉCONOMIE ET FINALITÉ (2026-12-14, décision du propriétaire : accrocher dans les premières minutes puis durcir en douceur, audit/ECONOMIE_FINALITE.md) :
 -- Peu commun / Rare / Épique / Légendaire 3 500 / 20 000 / 100 000 / 5,5 M -> 1 000 / 4 000 / 25 000 / 2,5 M ; Mythique, Ultra Rare, Secret, Divin INCHANGÉS
@@ -2401,9 +2419,9 @@ function Config.compassPoint(dest)
 end
 -- Secrets : un lieu caché par domaine ; une récompense par jour et par secret (max(minCoins, revenus de `mins` minutes)).
 Config.SECRETS = {
-	{ id = "verger", name = "L'œuf d'or du verger", emoji = "🥇", x = -158, z = -150, mins = 4, minCoins = 200, hint = "Au fond du bois de l'Ouest, derrière les champs de Gus, un verger oublié garde un trésor." },
-	{ id = "lanterne", name = "La lanterne de Mara", emoji = "🏮", x = -20, z = -300, mins = 6, minCoins = 500, hint = "Derrière les bois de Mara, au-delà de la rivière, une lueur persiste là où personne ne va." },
-	{ id = "coeur", name = "Le cœur de lave", emoji = "🔥", x = 130, z = -245, mins = 8, minCoins = 1000, hint = "Sur le plateau du château, à l'est de la cour de Zed, un cœur brûlant attend." },
+	{ id = "verger", name = "L'œuf d'or du verger", emoji = "🥇", x = -158, z = -150, mins = 4, minCoins = 240, hint = "Au fond du bois de l'Ouest, derrière les champs de Gus, un verger oublié garde un trésor." },
+	{ id = "lanterne", name = "La lanterne de Mara", emoji = "🏮", x = -20, z = -300, mins = 6, minCoins = 360, hint = "Derrière les bois de Mara, au-delà de la rivière, une lueur persiste là où personne ne va." },
+	{ id = "coeur", name = "Le cœur de lave", emoji = "🔥", x = 130, z = -245, mins = 8, minCoins = 480, hint = "Sur le plateau du château, à l'est de la cour de Zed, un cœur brûlant attend." },
 }
 
 function Config.secret(id)
@@ -2436,20 +2454,21 @@ Config.RANKS = {
 }
 
 -- Histoire : suite de chapitres. type = hatch | steal | train (secondes) | species (espèces découvertes) | tier (pet de rareté >= `tier` obtenu)
--- | mut (pet muté obtenu) | puzzle (énigme du jour résolue) | rebirth. `rival` : ne compte que les vols chez ce rival. Récompense = max(coins, revenus de `mins` minutes).
+-- | mut (pet muté obtenu) | puzzle (énigme du jour résolue) | rebirth. `rival` : ne compte que les vols chez ce rival. Récompense = max(coins, revenus de `mins` minutes). Retours Studio 4 : planchers des
+-- chapitres 5 à 12 ramenés à la règle unique (mins x 60 x REWARD_RULE.floorRate ; anciens 2 000 à 300 000 fixes, dont « Chipeur confirmé » 25 000).
 Config.STORY = {
 	{ title = "L'œuf d'argent", text = "Le Grand Nid s'est brisé, mais un dernier œuf dort dans ta base. Fais-le éclore : touche-le pour l'aider !", type = "hatch", goal = 1, coins = 25, mins = 0 },
 	{ title = "Premier larcin", text = "Les brigands de Gus gardent des œufs au nord. Maintiens le bouton devant un nid pour en chiper un, puis rapporte-le chez toi.", type = "steal", goal = 1, coins = 50, mins = 0 },
-	{ title = "Souffle court", text = "Les chiens de garde courent vite. Entraîne-toi sur la piste d'entraînement de la place : plus tu es rapide, plus tu es libre.", type = "train", goal = 45, coins = 80, mins = 1 },
+	{ title = "Souffle court", text = "Les chiens de garde courent vite. Entraîne-toi sur la piste d'entraînement de la place : plus tu es rapide, plus tu es libre.", type = "train", goal = 45, coins = 60, mins = 1 },
 	{ title = "Le petit cabinet", text = "Un vrai Chipeur collectionne. Découvre 3 espèces différentes : chaque série de 3 augmente tes revenus pour toujours.", type = "species", goal = 3, coins = 120, mins = 2 },
-	{ title = "La Dame Mara", text = "Le domaine de Mara s'ouvre à toi. Ses œufs sont épiques, mais son loup est plus rapide que le chien de Gus. Chipe 5 œufs chez elle.", type = "steal", goal = 5, rival = 2, coins = 2000, mins = 5 },
-	{ title = "Éclat épique", text = "Fais éclore un pet Épique ou mieux. Les œufs plus rares donnent plus souvent des pets plus rares.", type = "tier", goal = 1, tier = 4, coins = 5000, mins = 8 },
-	{ title = "Mutation !", text = "La Citadelle de Zed est ouverte. Mais d'abord, un miracle : fais éclore un pet muté (Doré, Néon, Arc-en-ciel ou Alien).", type = "mut", goal = 1, coins = 10000, mins = 10 },
-	{ title = "Le murmure des runes", text = "Les runes du Grand Œuf s'éveillent chaque jour. Lis l'énigme de Mère Poule (Missions > Énigme), tourne les 4 runes autour du Grand Œuf (à l'est de la place), puis touche-le pour valider.", type = "puzzle", goal = 1, coins = 15000, mins = 12 },
-	{ title = "Chipeur confirmé", text = "Ta réputation grandit. Chipe 15 œufs au total, chez les rivaux ou chez d'autres Chipeurs.", type = "steal", goal = 15, coins = 25000, mins = 15 },
-	{ title = "Le Roi Zed", text = "Zed garde les meilleurs œufs, dont les Cosmiques. Son ours ne rigole pas. Chipe 8 œufs dans sa citadelle.", type = "steal", goal = 8, rival = 3, coins = 60000, mins = 20 },
-	{ title = "Légende vivante", text = "Fais éclore un pet Mythique : l'œuf du Dragon n'est plus loin.", type = "tier", goal = 1, tier = 6, coins = 150000, mins = 30 },
-	{ title = "Le Grand Nid s'éveille", text = "Le Nid est prêt à renaître. Renais une fois pour le reconstruire, plus fort, et deviens Roi des Couvées !", type = "rebirth", goal = 1, coins = 300000, mins = 45 },
+	{ title = "La Dame Mara", text = "Le domaine de Mara s'ouvre à toi. Ses œufs sont épiques, mais son loup est plus rapide que le chien de Gus. Chipe 5 œufs chez elle.", type = "steal", goal = 5, rival = 2, coins = 300, mins = 5 },
+	{ title = "Éclat épique", text = "Fais éclore un pet Épique ou mieux. Les œufs plus rares donnent plus souvent des pets plus rares.", type = "tier", goal = 1, tier = 4, coins = 480, mins = 8 },
+	{ title = "Mutation !", text = "La Citadelle de Zed est ouverte. Mais d'abord, un miracle : fais éclore un pet muté (Doré, Néon, Arc-en-ciel ou Alien).", type = "mut", goal = 1, coins = 600, mins = 10 },
+	{ title = "Le murmure des runes", text = "Les runes du Grand Œuf s'éveillent chaque jour. Lis l'énigme de Mère Poule (Missions > Énigme), tourne les 4 runes autour du Grand Œuf (à l'est de la place), puis touche-le pour valider.", type = "puzzle", goal = 1, coins = 720, mins = 12 },
+	{ title = "Chipeur confirmé", text = "Ta réputation grandit. Chipe 15 œufs au total, chez les rivaux ou chez d'autres Chipeurs.", type = "steal", goal = 15, coins = 900, mins = 15 },
+	{ title = "Le Roi Zed", text = "Zed garde les meilleurs œufs, dont les Cosmiques. Son ours ne rigole pas. Chipe 8 œufs dans sa citadelle.", type = "steal", goal = 8, rival = 3, coins = 1200, mins = 20 },
+	{ title = "Légende vivante", text = "Fais éclore un pet Mythique : l'œuf du Dragon n'est plus loin.", type = "tier", goal = 1, tier = 6, coins = 1800, mins = 30 },
+	{ title = "Le Grand Nid s'éveille", text = "Le Nid est prêt à renaître. Renais une fois pour le reconstruire, plus fort, et deviens Roi des Couvées !", type = "rebirth", goal = 1, coins = 2700, mins = 45 },
 }
 
 Config.COLLECTION_STEP = 3 -- tous les 3 espèces découvertes...
@@ -2464,7 +2483,8 @@ Config.TOWER = { floors = 45, tiers = { 1, 2, 3, 4, 5, 6, 7, 8, 10 }, teamSize =
 -- récompense de fin de saison selon le palier de trophées atteint ; 10 combats classés par jour. Aucun achat ne touche à la force des pets.
 Config.PVP = {
 	seasonSeconds = 7 * 86400, dailyFights = 10, winBase = 25, winMin = 10, winMax = 40, loss = 15, start = 0,
-	rewards = { { trophies = 100, coins = 5000, eggTier = 3 }, { trophies = 300, coins = 25000, eggTier = 4 }, { trophies = 600, coins = 100000, eggTier = 5, potion = true }, { trophies = 1000, coins = 400000, eggTier = 6, potion = true } },
+	-- retours Studio 4 : pièces de fin de saison en MINUTES DE REVENU (`mins`, Config.seasonCoins) au lieu de 5 000 / 25 000 / 100 000 / 400 000 fixes
+	rewards = { { trophies = 100, mins = 10, eggTier = 3 }, { trophies = 300, mins = 20, eggTier = 4 }, { trophies = 600, mins = 45, eggTier = 5, potion = true }, { trophies = 1000, mins = 90, eggTier = 6, potion = true } },
 }
 -- Lot 13 (E.2) : duel local amical (même serveur, sable du colisée, aucun trophée). Règles dans ReplicatedStorage/Duel.lua.
 Config.DUEL = { range = 30, requestTimeout = 20, sameTargetCooldown = 120, rewardedPerDay = 10, samePairRewardedPerDay = 3, turnSeconds = 10, afkTurnsToForfeit = 2, coinsWinMins = 1, coinsLoseMins = 0.25,
@@ -2481,8 +2501,8 @@ Config.LEAGUES = {
 Config.LEAGUE_SEASON = {
 	resetAbove = 300, resetFactor = 0.6,
 	rewards = {
-		{ trophies = 100, coins = 5000, eggTier = 3 }, { trophies = 300, coins = 25000, eggTier = 4 }, { trophies = 600, coins = 100000, eggTier = 5, potion = true },
-		{ trophies = 1000, coins = 400000, eggTier = 6, potion = true }, { trophies = 1500, coins = 0, eggName = "Mythique", potionSeconds = 30 * 60, title = "Champion de la saison" },
+		{ trophies = 100, mins = 10, eggTier = 3 }, { trophies = 300, mins = 20, eggTier = 4 }, { trophies = 600, mins = 45, eggTier = 5, potion = true },
+		{ trophies = 1000, mins = 90, eggTier = 6, potion = true }, { trophies = 1500, coins = 0, eggName = "Mythique", potionSeconds = 30 * 60, title = "Champion de la saison" },
 	},
 	-- Palier 1500 (décision de l'utilisateur, 2026-11-27) : 1 œuf Mythique (rareté retrouvée par son NOM dans Config.TIERS, aucun rang en dur) + potion de chance 30 min,
 	-- sans pièces. L'œuf passe par Lot7.L16.storeEgg (place libre -> sac d'œufs -> coffre de débordement : jamais perdu, un seul crédit).
@@ -2502,6 +2522,16 @@ end
 -- Trophées gagnés : 25 de base, +1 par 10 trophées d'écart en faveur de l'adversaire, entre 10 et 40.
 function Config.pvpGain(mine, theirs)
 	return math.min(Config.PVP.winMax, math.max(Config.PVP.winMin, Config.PVP.winBase + math.floor((theirs - mine) / 10)))
+end
+-- Pièces d'un palier de saison : `mins` minutes de revenu (règle unique Config.rewardCoins) ; ancien format `coins` fixe encore lu (repli), 0 sinon.
+function Config.seasonCoins(r, income)
+	if type(r) ~= "table" then
+		return 0
+	end
+	if type(r.mins) == "number" and r.mins > 0 then
+		return Config.rewardCoins(r.mins * 60, income)
+	end
+	return math.max(0, math.floor(tonumber(r.coins) or 0))
 end
 function Config.pvpSeasonReward(trophies)
 	local best
@@ -2803,7 +2833,7 @@ Config.ACHIEVEMENTS = {
 	{ id = "puzzle", name = "Déchiffreur", emoji = "🔮", stat = "puzzles", unit = "énigmes résolues", goals = { 1, 5, 15, 40 } },
 	{ id = "index", name = "Grand Index", emoji = "📖", stat = "index", unit = "espèces du Grand Index", goals = Config.indexGoals() }, -- 2026-12-14 : finalité (Config.INDEX)
 }
-Config.ACH_REWARD = { coins = { 100, 1500, 50000, 500000 }, mins = { 1, 5, 20, 60 } } -- 2026-12-13 : planchers des paliers 1 et 2 : 500 -> 100, 5 000 -> 1 500 (EARLY_ECONOMY)
+Config.ACH_REWARD = { coins = { 60, 300, 1200, 3600 }, mins = { 1, 5, 20, 60 } } -- retours Studio 4 : planchers = mins x 60 x REWARD_RULE.floorRate (anciens 100 / 1 500 / 50 000 / 500 000 : 500 000 pièces pour un succès réussi tôt) -- 2026-12-13 : planchers des paliers 1 et 2 : 500 -> 100, 5 000 -> 1 500 (EARLY_ECONOMY)
 
 function Config.achievement(id)
 	for _, a in ipairs(Config.ACHIEVEMENTS) do
@@ -6883,7 +6913,9 @@ end
 
 -- Nouveau combat. teamA/teamB : listes d'unités (Battle.unit). Camp A = joueur (ou attaquant), camp B = adversaire (ou défenseur).
 -- `seed` : graine injectable ; même graine + mêmes équipes + mêmes actions = même journal.
-function Battle.new(seed, teamA, teamB)
+-- Retours Studio 4 : `opts.ai = { skill = 0..1 }` (facultatif) confie le camp B à l'IA tactique (Battle.smartAction) au lieu de l'IA historique
+-- (Battle.aiAction). Sans `opts` : comportement d'avant, au bit près (duels et classé en direct : deux joueurs, aucune IA).
+function Battle.new(seed, teamA, teamB, opts)
 	local function side(team)
 		local units = {}
 		for i, u in ipairs(team) do
@@ -6891,7 +6923,15 @@ function Battle.new(seed, teamA, teamB)
 		end
 		return { units = units, active = 1 }
 	end
-	return { seed = seed, rnd = Battle.seedState(seed), turn = 0, sides = { side(teamA), side(teamB) }, over = false, winner = nil, log = {} }
+	local st = { seed = seed, rnd = Battle.seedState(seed), turn = 0, sides = { side(teamA), side(teamB) }, over = false, winner = nil, log = {}, swapAt = { -9, -9 } }
+	local ai = type(opts) == "table" and opts.ai or nil
+	if type(ai) == "table" and type(ai.skill) == "number" and ai.skill == ai.skill then
+		st.ai = { skill = math.max(0, math.min(1, ai.skill)) }
+		if ai.adapt == true then
+			Battle.adaptLead(st.sides[2], st.sides[1], st.ai.skill)
+		end
+	end
+	return st
 end
 
 local function alive(u)
@@ -6961,6 +7001,291 @@ function Battle.aiAction(st, sideIdx)
 	return { kind = "attack" }
 end
 
+---------------------------------------------------------------- IA tactique (retours Studio 4 : « les bots sont trop mauvais, trop programmés »)
+-- Choisit entre attaque, spécial et changement de pet en NOTANT chaque option d'après les mêmes formules que le moteur (dégâts attendus sans le tirage, type,
+-- concentration, garde, charge), puis ajoute un léger aléa BORNÉ et déterministe (graine du combat, tour, camp : jamais le tirage des dégâts `st.rnd`).
+-- Garde-fous : l'IA ne lit ni l'action du joueur pour ce tour ni les tirages à venir ; aucun dégât n'est modifié (elle ne fait que choisir une action
+-- valide) ; erreurs absurdes interdites (soin à PV pleins, garde inutile, spécial gaspillé sur un coup qui suffit, changements en boucle, changer pour un
+-- pet aussi mal placé). `skill` 0..1 : bruit d'autant plus faible et lecture du jeu d'autant meilleure que `skill` est haut (difficulté croissante).
+Battle.AI = {
+	noise = 0.12, -- amplitude maximale du bruit (x (1 - skill)), en fraction des PV max adverses
+	noiseMin = 0.005, -- bruit résiduel même au meilleur niveau (départage les égalités)
+	koBonus = 0.55, -- un coup qui met à terre vaut plus que ses dégâts
+	swapGain = 0.22, -- gain minimal d'un changement volontaire (en fraction de PV)
+	swapCooldown = 2, -- tours entre deux changements volontaires
+	slipMax = 0.25, -- part maximale de « distractions » (attaque simple au lieu du meilleur choix) au niveau 0
+	adaptFrom = 0.5, -- niveau à partir duquel l'adversaire choisit son pet d'ouverture selon l'équipe du joueur
+	horizon = 40, -- tours joués par une anticipation (au-delà : marge de PV)
+	rollMin = 1, rollMax = 8, -- anticipations par option : 1 au niveau 0, 8 au niveau 1
+	readWeight = 0.15, -- poids de la lecture du tour (Battle.aiOptions) à côté des anticipations
+	rolloutFrom = 0.35, -- en dessous : lecture du tour seule, au-dessus : anticipations
+	legacyBelow = 0.2, -- en dessous : IA historique, avec une part croissante (0 à 50 %) de choix de la lecture du tour (débuts de tour doux, mesurés)
+}
+
+-- Tirage d'IA dans [0, 1) : dépend de la graine, du tour, du camp et d'un sel ; ne consomme PAS st.rnd (les dégâts restent ceux du moteur).
+function Battle.aiNoise(st, sideIdx, salt)
+	local base = tonumber(st.seed) or 1
+	if base ~= base or base == math.huge or base == -math.huge then
+		base = 1
+	end
+	local s = Battle.seedState((math.floor(base) % 2147483646) + st.turn * 7919 + sideIdx * 104729 + (salt or 0) * 15485863)
+	local v = nextRnd(s)
+	return v
+end
+
+-- Dégâts attendus (sans tirage : facteur moyen 1) d'un coup de `a` sur `d` au multiplicateur `mul`, garde de `d` comprise.
+function Battle.expectedDamage(a, d, mul)
+	local atk = a.atk * ((a.focus or 0) > 0 and Battle.SKILLS.focus.boost or 1)
+	local dmg = math.max(1, atk * (mul or 1) * Battle.typeMul(a.type, d.type) * Battle.DAMAGE_MUL)
+	if (d.guard or 0) > 0 then
+		dmg = math.max(1, dmg * (d.guardKeep or 1))
+	end
+	return dmg
+end
+
+-- Adaptation à l'équipe du joueur (IA tactique, `skill` >= AI.adaptFrom) : l'adversaire ouvre avec le pet qui affronte le mieux le PREMIER pet du joueur
+-- (même règle de face-à-face que l'IA ; l'équipe adverse est montrée dès l'intro, rien n'est caché). Aucune unité n'est modifiée, seul l'ordre change.
+function Battle.adaptLead(foeSide, mySide, skill)
+	if (tonumber(skill) or 0) < Battle.AI.adaptFrom or type(foeSide) ~= "table" or type(mySide) ~= "table" then
+		return false
+	end
+	local lead = mySide.units[mySide.active or 1]
+	if not lead then
+		return false
+	end
+	-- règle douce (mesurée : le contre-choix systématique rendait les miroirs injouables) : l'adversaire ne garde pas un pet d'ouverture nettement
+	-- désavantagé ; il prend le PREMIER pet de son équipe qui n'est pas désavantagé (pas forcément le meilleur contre), sinon il ne change rien
+	local function edge(o)
+		local out = Battle.expectedDamage(o, lead, 1) / math.max(1, lead.maxHp)
+		local inc = Battle.expectedDamage(lead, o, 1) / math.max(1, o.maxHp)
+		return out - inc
+	end
+	local cur = foeSide.units[foeSide.active or 1]
+	if cur and cur.hp > 0 and edge(cur) >= -0.02 then
+		return false
+	end
+	for i, o in ipairs(foeSide.units) do
+		if o.hp > 0 and edge(o) >= -0.02 then
+			foeSide.active = i
+			return true
+		end
+	end
+	return false
+end
+
+-- Difficulté de l'IA d'un étage de la tour : 0 au premier étage (IA historique), 0,9 au dernier, +0,08 aux boss (plafond 0,95).
+function Battle.towerAI(floor)
+	local f = math.max(1, math.min(45, math.floor(tonumber(floor) or 1)))
+	-- difficulté croissante et mesurée (tests/ia_combat.luau) : étages bas proches de l'IA historique,
+	-- l'adaptation à l'équipe du joueur n'arrive qu'à partir de skill >= AI.adaptFrom (vers l'étage 25), boss un cran au-dessus
+	local s = 0.9 * (f - 1) / 44
+	if f % 5 == 0 then
+		s = s + 0.08
+	end
+	return { skill = math.min(0.95, s), adapt = true }
+end
+
+-- Réglages d'IA par mode (serveur) : PvP enregistré = équipe d'un autre joueur, jouée avec soin mais dans SON ordre ; PNJ = intermédiaire.
+Battle.AI_PVP = { skill = 0.8, adapt = false }
+Battle.AI_NPC = { skill = 0.6, adapt = true }
+
+-- Bilan d'un face-à-face (fraction des PV de l'adversaire retirée par tour moins fraction de ses propres PV perdue par tour) : > 0 = favorable.
+local function matchup(u, foe)
+	local out = Battle.expectedDamage(u, foe, 1) / math.max(1, foe.hp)
+	local inc = Battle.expectedDamage(foe, u, 1) / math.max(1, u.hp)
+	return out - inc, inc
+end
+
+-- Liste notée des options { { action, score, why } } (meilleure en tête), utile aux tests et au réglage. `skill` 0..1.
+function Battle.aiOptions(st, sideIdx, skill)
+	local sk = math.max(0, math.min(1, tonumber(skill) or 0.5))
+	local sd, foeSd = st.sides[sideIdx], st.sides[3 - sideIdx]
+	local u, f = sd.units[sd.active], foeSd.units[foeSd.active]
+	local C = Battle.AI
+	local opts = {}
+	local function add(action, score, why)
+		opts[#opts + 1] = { action = action, score = score, why = why }
+	end
+	local foeHp = math.max(1, f.hp)
+	local function dmgValue(mul)
+		local e = Battle.expectedDamage(u, f, mul)
+		local v = math.min(e, foeHp) / math.max(1, f.maxHp)
+		local kills = e * 0.9 >= foeHp -- même au tirage le plus bas (0,9), le coup met à terre
+		if kills then
+			v = v + C.koBonus
+		end
+		return v, kills, e
+	end
+	-- attaque simple : dégâts + charge gagnée (le spécial approche)
+	local aVal, aKills = dmgValue(1)
+	local gain = 1 + (Battle.typeMul(u.type, f.type) >= Battle.CHARGE_BONUS_MUL and 1 or 0)
+	local chargeVal = (u.charge < Battle.CHARGE_MAX) and 0.04 * math.min(gain, Battle.CHARGE_MAX - u.charge) or 0
+	add({ kind = "attack" }, aVal + chargeVal, aKills and "ko" or "attack")
+	-- menace adverse : un spécial prêt (ou presque) chez l'adversaire rend la garde et le soin plus utiles (adaptation à l'équipe du joueur)
+	local foeThreat = (f.charge >= Battle.CHARGE_MAX - 1) and 1.5 or 1
+	local incoming = Battle.expectedDamage(f, u, 1) * foeThreat
+	if u.charge >= Battle.CHARGE_MAX and (u.stun or 0) == 0 then
+		local key = u.skill
+		local S = Battle.SKILLS[key]
+		local v, why = nil, key
+		if key == "heal" then
+			local missing = u.maxHp - u.hp
+			local heal = math.min(missing, u.maxHp * S.heal)
+			v = (missing < u.maxHp * 0.2) and -1 or (heal / u.maxHp) * 1.25 + (incoming >= u.hp and 0.4 or 0) -- jamais de soin à PV (presque) pleins
+		elseif key == "guard" then
+			local saved = math.min(u.hp, incoming * S.hits) * (1 - S.keep)
+			v = (f.hp <= 0 or (f.stun or 0) > 0) and -1 or (saved / u.maxHp) * 1.1 -- inutile si l'adversaire ne peut pas frapper
+		else
+			local dv, kills, e = dmgValue(S.mul or 1)
+			v = dv
+			if aKills then
+				v = v - 0.25 -- le coup simple suffit : on garde la charge
+			end
+			if key == "drain" then
+				v = v + math.min(u.maxHp - u.hp, e * S.leech) / u.maxHp
+			elseif key == "stun" then
+				v = v + ((not kills) and 0.3 * math.min(1, incoming / math.max(1, u.hp)) + 0.12 or 0)
+			elseif key == "focus" then
+				v = v + ((not kills) and 0.18 or 0)
+			elseif key == "freeze" then
+				v = v + ((not kills) and 0.07 * math.min(f.charge, S.drain) or 0)
+			elseif key == "chain" then
+				local nxt = firstAlive(foeSd, foeSd.active + 1)
+				if nxt and nxt ~= foeSd.active then
+					local rs = foeSd.units[nxt]
+					v = v + math.min(rs.hp, e * S.splash) / math.max(1, rs.maxHp)
+				end
+			elseif key == "bulwark" then
+				v = v + (incoming * (1 - S.keep)) / math.max(1, u.maxHp) * 0.8
+			end
+		end
+		add({ kind = "skill" }, v, why)
+	end
+	-- changement volontaire : seulement si le face-à-face actuel est nettement perdant, qu'un pet en réserve fait nettement mieux, que l'on ne vient
+	-- pas de changer, et que le coup actuel ne met pas l'adversaire à terre (on ne quitte pas un K.O. assuré)
+	local lastSwap = type(st.swapAt) == "table" and st.swapAt[sideIdx] or -9
+	if not aKills and st.turn - lastSwap > C.swapCooldown and sk >= 0.15 then
+		local cur, curInc = matchup(u, f)
+		for i, o in ipairs(sd.units) do
+			if i ~= sd.active and alive(o) then
+				local m, oInc = matchup(o, f)
+				-- coût : l'adversaire frappe gratuitement le pet qui entre ; plus le pet actif est en danger, plus le changement vaut
+				local danger = (curInc >= 0.5) and 0.25 or 0
+				local g = (m - cur) - oInc * 0.6 + danger
+				if Battle.typeMul(f.type, o.type) < Battle.typeMul(f.type, u.type) and g > C.swapGain then
+					add({ kind = "swap", to = i }, aVal + g, "swap")
+				end
+			end
+		end
+	end
+	-- bruit borné (difficulté) et « distraction » rare aux bas niveaux : jamais un choix invalide ni absurde (options déjà filtrées)
+	local amp = C.noiseMin + C.noise * (1 - sk)
+	for k, o in ipairs(opts) do
+		o.score = o.score + (Battle.aiNoise(st, sideIdx, k) - 0.5) * 2 * amp
+	end
+	table.sort(opts, function(a, b)
+		if a.score ~= b.score then
+			return a.score > b.score
+		end
+		return a.why < b.why
+	end)
+	return opts
+end
+
+-- Copie de travail d'un combat pour une simulation d'anticipation : unités copiées, journal vide, IA tactique coupée (aucune récursion) et SURTOUT
+-- un tirage de dégâts NEUF (graine `rseed`) : l'IA ne connaît jamais les vrais tirages à venir du combat (aucune triche).
+local function totalFracOf(sd)
+	local hp, mx = 0, 0
+	for _, u in ipairs(sd.units) do
+		hp, mx = hp + math.max(0, u.hp), mx + u.maxHp
+	end
+	return mx > 0 and hp / mx or 0
+end
+
+local function scratch(st, rseed)
+	local c = { seed = st.seed, rnd = Battle.seedState(rseed), turn = st.turn, over = st.over, winner = st.winner, log = {}, sides = {}, swapAt = { -9, -9 } }
+	for i = 1, 2 do
+		local sd = st.sides[i]
+		local units = {}
+		for k, u in ipairs(sd.units) do
+			units[k] = copyUnit(u)
+		end
+		c.sides[i] = { units = units, active = sd.active }
+	end
+	return c
+end
+
+-- Valeur d'une action de départ pour le camp `sideIdx` : le combat est joué jusqu'à `horizon` tours (IA historique des deux camps ensuite : modèle
+-- simple et prudent du joueur), sur une copie aux tirages neufs. 1 = victoire nette ; 0 = défaite nette ; entre les deux : marge de PV restants.
+function Battle.rollout(st, sideIdx, action, rseed, horizon)
+	local c = scratch(st, rseed)
+	local first = true
+	local limit = c.turn + (horizon or 10)
+	while not c.over and c.turn < limit do
+		if first then
+			first = false
+			if sideIdx == 2 then
+				Battle.turn(c, Battle.aiAction(c, 1), action)
+			else
+				Battle.turn(c, action, Battle.aiAction(c, 2))
+			end
+		else
+			Battle.turn(c, Battle.aiAction(c, 1))
+		end
+	end
+	local mine, theirs = totalFracOf(c.sides[sideIdx]), totalFracOf(c.sides[3 - sideIdx])
+	if c.over then
+		return (c.winner == sideIdx and 0.75 or 0) + 0.25 * mine
+	end
+	return 0.375 + 0.375 * (mine - theirs)
+end
+
+-- Action de l'IA tactique pour le camp `sideIdx` (skill pris dans st.ai, sinon 0,5). Toujours une action valide.
+-- Chaque option raisonnable (attaque, spécial, changements utiles) est évaluée par 1 à 4 anticipations jouées sur des copies aux tirages neufs
+-- (plus `skill` est haut, plus il y en a), plus la note de Battle.aiOptions (lecture du tour) et un léger bruit borné.
+function Battle.smartAction(st, sideIdx, skill)
+	local sk = tonumber(skill) or (type(st.ai) == "table" and st.ai.skill) or 0.5
+	sk = math.max(0, math.min(1, sk))
+	local sd = st.sides[sideIdx]
+	local u = sd.units[sd.active]
+	if not u or u.hp <= 0 then
+		return { kind = "attack" }
+	end
+	if sk < Battle.AI.legacyBelow then -- tout premier niveau : IA historique, pimentée par moments de la lecture du tour (moins prévisible, à peine plus forte)
+		if Battle.aiNoise(st, sideIdx, 98) >= 0.5 * sk / Battle.AI.legacyBelow then
+			return Battle.aiAction(st, sideIdx)
+		end
+	end
+	-- distraction (niveaux bas seulement) : attaque simple, le choix le plus « humain » d'un débutant
+	if Battle.aiNoise(st, sideIdx, 99) < Battle.AI.slipMax * (1 - sk) then
+		return { kind = "attack" }
+	end
+	local opts = Battle.aiOptions(st, sideIdx, sk)
+	if sk < Battle.AI.rolloutFrom then -- bas niveau : meilleure option notée (bruit compris), sans anticipation
+		for _, o in ipairs(opts) do
+			if o.score > -0.5 and not Battle.validate(st, sideIdx, o.action) then
+				return o.action
+			end
+		end
+		return { kind = "attack" }
+	end
+	local n = Battle.AI.rollMin + math.floor(sk * (Battle.AI.rollMax - Battle.AI.rollMin) + 0.5) -- anticipations par option (plus nombreuses quand la difficulté monte)
+	local best, bestV = nil, -math.huge
+	for k, o in ipairs(opts) do
+		if o.score > -0.5 and not Battle.validate(st, sideIdx, o.action) then
+			local sum = 0
+			for r = 1, n do
+				sum = sum + Battle.rollout(st, sideIdx, o.action, math.floor(Battle.aiNoise(st, sideIdx, 200 + r) * 2147483000) + 1, Battle.AI.horizon)
+			end
+			local v = sum / n + Battle.AI.readWeight * o.score + (Battle.aiNoise(st, sideIdx, 300 + k) - 0.5) * 2 * (Battle.AI.noiseMin + Battle.AI.noise * (1 - sk)) * 0.5
+			if v > bestV then
+				best, bestV = o.action, v
+			end
+		end
+	end
+	return best or { kind = "attack" }
+end
+
 local function emit(st, ev)
 	st.log[#st.log + 1] = ev
 	return ev
@@ -6998,6 +7323,9 @@ local function perform(st, sideIdx, action)
 	end
 	if action.kind == "swap" then
 		sd.active = action.to -- la charge reste attachée au pet
+		if type(st.swapAt) == "table" then
+			st.swapAt[sideIdx] = st.turn -- IA tactique : jamais deux changements volontaires de suite (pas de valse des pets)
+		end
 		emit(st, { t = "swap", side = sideIdx, to = action.to, p = sd.units[action.to].p })
 		return
 	end
@@ -7089,7 +7417,7 @@ function Battle.turn(st, actionA, actionB)
 	if Battle.validate(st, 1, actionA) then
 		actionA = { kind = "attack" }
 	end
-	actionB = actionB or Battle.aiAction(st, 2)
+	actionB = actionB or (st.ai and Battle.smartAction(st, 2) or Battle.aiAction(st, 2))
 	if Battle.validate(st, 2, actionB) then
 		actionB = { kind = "attack" }
 	end
@@ -10884,13 +11212,15 @@ function Castle.formatTime(seconds)
 	return string.format("%d:%04.1f", m, rest)
 end
 
+Castle.REWARD_SECONDS = 600 -- pièces du coffre = 10 min de revenu (15 min en temps rapide), règle unique Config.REWARD_RULE (plancher 1 pièce/s)
 Castle.REWARD_TIERS = { fast = 5, slow = 4 } -- lot 9 : Légendaire et Épique (indices des 10 raretés)
 -- Récompense du coffre final : œuf rare (Épique, Légendaire si temps rapide), pièces proportionnelles aux revenus.
 -- fastTime : durée de référence « rapide » (s) pour ce nombre de salles.
 function Castle.reward(timeSeconds, income, deaths)
 	local fast = 60 * Castle.ROOMS * 0.6 -- 3 min : bon temps
 	local tier = (timeSeconds <= fast and (deaths or 0) == 0) and Castle.REWARD_TIERS.fast or Castle.REWARD_TIERS.slow
-	local coins = math.floor(math.max(5000, income * 600 * (timeSeconds <= fast and 1.5 or 1)))
+	local secs = Castle.REWARD_SECONDS * (timeSeconds <= fast and 1.5 or 1)
+	local coins = math.floor(math.max(secs, (tonumber(income) or 0) * secs)) -- retours Studio 4 : plancher 1 pièce par seconde de revenu versée (ancien 5 000 fixes)
 	return { eggTier = tier, coins = coins }
 end
 
@@ -11717,7 +12047,7 @@ return HatchPlan
 local IntroPlan = {}
 
 IntroPlan.MAX_DURATION = 3
-IntroPlan.SKIP_AFTER = 1
+IntroPlan.SKIP_AFTER = 0.3 -- retours Studio 4 : l'intro se passe d'un toucher presque aussitôt (0,3 s : évite seulement le double appui du bouton « Combattre »)
 IntroPlan.SLIDE = 0.4
 IntroPlan.MAX_PETS = 3
 IntroPlan.CAP = 999999999
@@ -21169,6 +21499,28 @@ function GuardAI.sweep(t, period)
 	return math.cos(a), math.sin(a)
 end
 
+-- Retours Studio 4 (2026-12-17) : gardiens MOINS PRÉVISIBLES sans tricher. Chaque gardien reçoit une « personnalité » déterministe (même gardien = même
+-- caractère d'un serveur à l'autre) : avance de visée (x0,75 à x1,25 de Config.INTERCEPT.lead) et période du regard de recherche (2,4 à 3,6 s). Rien ne
+-- touche la vitesse, la vue, l'ouïe ni les dégâts (Config.guardStats reste la seule source) : la difficulté ne monte jamais par triche.
+function GuardAI.personality(index, rival)
+	local s = (math.floor(num(index, 1)) * 7919 + math.floor(num(rival, 1)) * 104729) % 2147483647
+	if s <= 0 then
+		s = 1
+	end
+	s = (s * 48271) % 2147483647
+	local a = s / 2147483647
+	s = (s * 48271) % 2147483647
+	local b = s / 2147483647
+	return { lead = 0.75 + 0.5 * a, sweep = 2.4 + 1.2 * b }
+end
+
+-- Recherche après une perte de vue : au lieu de la seule dernière position vue, le gardien va là où le voleur DEVAIT être `horizon` s plus tard
+-- (dernière position + dernière vitesse vue x horizon, horizon borné à 2 s), ramené dans le disque (cx, cz, R) de son territoire.
+function GuardAI.searchGoal(lx, lz, vx, vz, horizon, cx, cz, R)
+	local h = math.max(0, math.min(2, num(horizon, 0)))
+	return GuardAI.interceptPoint(num(lx, 0), num(lz, 0), num(vx, 0), num(vz, 0), h, num(cx, 0), num(cz, 0), math.max(0, num(R, 0)))
+end
+
 return GuardAI
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX202"><Properties><string name="Name">ZoneIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ZoneIntro
 -- Cinématique de PREMIÈRE ENTRÉE dans chaque zone (mission vol/gardiens, point 4) : une fois par joueur, mémorisée dans le profil (d.cine[id], liste
@@ -22638,9 +22990,28 @@ function BattleLayout.animSeconds(seconds, speed)
 	return base / sp
 end
 
--- « Passer l'animation » : jamais au premier combat vu ; proposé dès que le joueur en a déjà vu `seen` >= 1 (donc à partir du 2e).
+-- « Passer l'animation » : TOUJOURS proposé (retours Studio 4, 2026-12-17 : « les animations ne doivent jamais bloquer le combat »). Avant : caché au
+-- premier combat vu. `seen` reste accepté (compatibilité des appelants) mais n'est plus une condition.
 function BattleLayout.skipAvailable(seen)
-	return isNum(seen) and seen >= 1
+	return true
+end
+
+-- Délai maximal (s) pendant lequel une action du joueur peut être retenue par l'affichage après la fin d'un coup : 0 (les boutons du combat ne dépendent
+-- jamais des animations ; seules l'intro, au plus IntroPlan.SKIP_AFTER avant d'être passable d'un toucher, et la fin du combat les masquent).
+BattleLayout.INPUT_BLOCK_MAX = 1
+-- Les boutons d'action acceptent-ils un appui ? state = { dimmed, over, introUntil, now } : seuls l'écran de fin (dimmed / over) et l'intro encore non passable
+-- bloquent ; une animation en cours (busyUntil) ne bloque JAMAIS (un nouveau tour termine aussitôt les animations du précédent : scene.cues).
+function BattleLayout.inputOpen(state)
+	if type(state) ~= "table" then
+		return true
+	end
+	if state.dimmed == true or state.over == true then
+		return false
+	end
+	if isNum(state.introUntil) and isNum(state.now) and state.now < state.introUntil then
+		return false
+	end
+	return true
 end
 
 -- Cadence d'un tour : instants (s) de chacun des `n` coups d'un tour (0,6 s d'écart à 1x), la durée totale reste <= 3 coups x 0,6 + MAX_ANIM.
@@ -23325,7 +23696,7 @@ end
 -- Coût estimé (instances) de la scène : interface + monde. Les constantes suivent BattleScene (un test compare à la construction réelle).
 BattleLayout.COST = {
 	gui = 6, -- racine, fond de ciel, dégradé, viewport, filtre d'assombrissement, caméra
-	card = 14, -- cadre, coin, contour, bandeau de couleur, icône (texte + image), nom, niveau, barre (4), texte de PV ou contexte
+	card = 16, -- cadre, coin, contour, bandeau de couleur, icône (texte + image), nom, niveau, barre (4), texte de PV ou contexte ; + 2 dégradés (carte, PV : retours Studio 4)
 	dot = 2, -- point + coin
 	pip = 2,
 	button = 4, -- bouton, coin, contour, étiquette de charge
@@ -23343,6 +23714,8 @@ BattleLayout.COST = {
 	popup = 1, -- nombre flottant ou message de type (une étiquette), au plus MAX_POPUPS simultanés
 	queue = 11, -- ordre du tour : étiquette + 3 pastilles (cadre, coin, emoji)
 	speedBtns = 6, -- vitesse et saut (bouton, coin, contour chacun)
+	stand = 1, -- retours Studio 4 : un segment de gradins (bloc) derrière l'arène
+	banner = 1, -- une bannière à la couleur du type adverse, posée sur un segment de gradins
 }
 BattleLayout.MAX_POPUPS = 6
 
@@ -23419,8 +23792,10 @@ function BattleLayout.plan(opts)
 	local C = BattleLayout.COST
 	local beams = not reduced
 	local decor = reduced and 6 or 12
+	local stands, banners = 0, 0 -- retours Studio 4 : gradins et bannières, ajoutés EN DERNIER dans ce qui reste du budget (mobile : moins de segments)
 	local function estimate(n)
 		local e = C.gui + 2 * C.card + (nMe + nFoe) * C.dot + BattleLayout.CHARGE_MAX * C.pip + 4 * C.button + C.log + C.swapPanel + nMe * C.swapRow + 2 * BattleLayout.MAX_PILLS * C.pill + C.tip + C.flash + C.queue + C.speedBtns + C.ground + 2 * C.pedestal + 2 * C.puppet + n * C.pillar + BattleLayout.MAX_POPUPS * C.popup
+		e = e + stands * C.stand + banners * C.banner
 		if beams then
 			e = e + 2 * C.beam
 		end
@@ -23433,7 +23808,57 @@ function BattleLayout.plan(opts)
 	if estimate(decor) > budget then
 		beams = false
 	end
-	return { pillars = decor, beams = beams, bob = not reduced, decor = decor, reduced = reduced, estimate = estimate(decor), cap = BattleLayout.MAX_INSTANCES }
+	if reduced then -- mobile : jamais plus de décor ni plus coûteux que la version complète (mêmes équipes)
+		local full = BattleLayout.plan({ units1 = nMe, units2 = nFoe })
+		decor = math.min(decor, full.decor)
+		budget = math.min(budget, full.estimate - 1)
+	end
+	local wantStands = reduced and 3 or 5
+	while stands < wantStands and estimate(decor) + C.stand <= budget do
+		stands = stands + 1
+	end
+	while banners < stands and estimate(decor) + C.banner <= budget do
+		banners = banners + 1
+	end
+	return { pillars = decor, beams = beams, bob = not reduced, decor = decor, stands = stands, banners = banners, reduced = reduced, estimate = estimate(decor), cap = BattleLayout.MAX_INSTANCES }
+end
+
+-- Retours Studio 4 : gradins en arc derrière le décor (R = 40) : { { x, z, w, rot } } (rot = rotation Y en degrés, face au centre), déterministe, 0 à 8.
+function BattleLayout.standSpots(n)
+	local out = {}
+	local count = clamp(int(n, 0) or 0, 0, 8)
+	for i = 1, count do
+		local t = count == 1 and 0.5 or (i - 1) / (count - 1)
+		local deg = 205 + 130 * t
+		local ang = math.rad(deg)
+		local R = 40
+		out[i] = { x = math.floor(math.cos(ang) * R * 100 + 0.5) / 100, z = math.floor(math.sin(ang) * R * 100 + 0.5) / 100 - 4, w = math.floor(2 * R * math.sin(math.rad(130 / math.max(1, count) / 2)) * 100 + 0.5) / 100 + 1, rot = 90 - deg }
+	end
+	return out
+end
+
+-- Ambiance de l'arène selon le TYPE du pet adverse (retours Studio 4) : le ciel, la lumière et les bannières prennent sa couleur, sans changer le sol
+-- (sable du colisée, herbe de la tour : repère du mode conservé). Mélange borné (ciel haut 30 %, bas 12 %, lumière 10 %). Type inconnu : palette d'origine.
+local function mix(a, b, k)
+	return { math.floor(a[1] + (b[1] - a[1]) * k + 0.5), math.floor(a[2] + (b[2] - a[2]) * k + 0.5), math.floor(a[3] + (b[3] - a[3]) * k + 0.5) }
+end
+function BattleLayout.ambience(ground, typ)
+	local base = BattleLayout.palette(ground)
+	local out = {}
+	for k, v in pairs(base) do
+		out[k] = v
+	end
+	local tc = BattleLayout.TYPE_COLOR[typ]
+	if tc then
+		out.skyTop = mix(base.skyTop, tc, 0.3)
+		out.skyBottom = mix(base.skyBottom, tc, 0.12)
+		out.light = mix(base.light, tc, 0.1)
+		out.banner = tc
+	else
+		out.banner = base.rim
+	end
+	out.stand = mix(base.rim, { 60, 52, 48 }, 0.35)
+	return out
 end
 
 -- Positions des éléments de décor (piliers du colisée ou touffes d'herbe) en arc derrière les socles : { { x, z, h } } (studs), déterministe.
@@ -23723,6 +24148,158 @@ function BattleLayout.teamRects(w, h)
 	out.cols = W >= 440 and 4 or 3
 	out.cardW = math.floor((W - 12 - (out.cols - 1) * g) / out.cols) -- 12 px : barre de défilement
 	out.cardH = 48
+	return out
+end
+
+---------------------------------------------------------------- Menu « Choisis ton combat » (retours Studio 4, 2026-12-17)
+-- Avant de composer l'équipe, le joueur VOIT et CHOISIT son combat : une carte par combat disponible (tour à l'étage choisi, classé), avec l'adversaire, la
+-- rareté et la puissance adverses, une difficulté lisible (comparaison de puissance + niveau de l'IA), la récompense prévue et la puissance conseillée.
+-- Pur (aucune instance) : BattleUi dessine ; le serveur revalide tout (towerStart / liveQueue). Les montants sont des APERÇUS (« ≈ »).
+BattleLayout.DIFFICULTY = {
+	{ min = 1.25, key = "easy", label = "Facile", rgb = { 91, 227, 125 } },
+	{ min = 0.95, key = "fair", label = "Équilibré", rgb = { 255, 210, 63 } },
+	{ min = 0.75, key = "hard", label = "Difficile", rgb = { 255, 150, 60 } },
+	{ min = 0, key = "extreme", label = "Très difficile", rgb = { 255, 99, 99 } },
+}
+-- Libellé du niveau de l'IA adverse (Battle.towerAI / Battle.AI_PVP) : « novice » au bas de la tour, « experte » en haut et en classé.
+function BattleLayout.aiLabel(skill)
+	local s = isNum(skill) and skill or 0
+	if s >= 0.7 then
+		return "IA experte"
+	elseif s >= 0.35 then
+		return "IA rusée"
+	elseif s >= 0.2 then
+		return "IA attentive"
+	end
+	return "IA novice"
+end
+-- Difficulté d'après le rapport de puissance (équipe du joueur / équipe adverse), corrigé par le niveau de l'IA (jusqu'à -15 % au niveau maximal).
+function BattleLayout.difficulty(myPower, foePower, skill)
+	local mine = isNum(myPower) and math.max(0, myPower) or 0
+	local foe = isNum(foePower) and math.max(1, foePower) or 1
+	local sk = isNum(skill) and clamp(skill, 0, 1) or 0
+	local ratio = (mine / foe) * (1 - 0.15 * sk)
+	for _, d in ipairs(BattleLayout.DIFFICULTY) do
+		if ratio >= d.min then
+			return { key = d.key, label = d.label, rgb = d.rgb, ratio = ratio }
+		end
+	end
+	local last = BattleLayout.DIFFICULTY[#BattleLayout.DIFFICULTY]
+	return { key = last.key, label = last.label, rgb = last.rgb, ratio = ratio }
+end
+local function teamPowerOf(Battle, team)
+	local sum = 0
+	if type(Battle) == "table" and type(Battle.power) == "function" and type(team) == "table" then
+		for _, u in ipairs(team) do
+			local ok, pw = pcall(Battle.power, u)
+			if ok and isNum(pw) then
+				sum = sum + pw
+			end
+		end
+	end
+	return math.floor(sum)
+end
+-- ctx = { Config, Battle, Rewards (BattleRewards, facultatif), fmt (format des nombres, facultatif), best, floor, income, teamPower,
+--         fightsLeft, repeatsLeft, pvp = { trophies, fightsLeft, hasDefense } }
+-- Retour : liste de cartes { id = "tower" | "pvp", icon, title, foe, lines = { texte... }, reward, difficulty = {label, rgb}, recommend, enabled, note, floor }
+function BattleLayout.fightMenu(ctx)
+	local c = type(ctx) == "table" and ctx or {}
+	local Config, Battle = c.Config, c.Battle
+	local fmt = type(c.fmt) == "function" and c.fmt or function(n)
+		return tostring(math.floor(n))
+	end
+	local out = {}
+	if type(Config) ~= "table" or type(Config.TOWER) ~= "table" then
+		return out
+	end
+	local TW = Config.TOWER
+	local best = int(c.best, 0) or 0
+	local top = math.min(TW.floors, best + 1)
+	local floor = clamp(int(c.floor, top) or top, 1, top)
+	local income = isNum(c.income) and math.max(0, c.income) or 0
+	local mine = isNum(c.teamPower) and c.teamPower or 0
+	-- 1) Tour des Dresseurs, étage choisi (‹ › dans la carte)
+	local first = floor > best
+	local foeTeam
+	if type(Battle) == "table" and type(Battle.towerTeam) == "function" then
+		local ok, t = pcall(Battle.towerTeam, Config, floor)
+		foeTeam = ok and t or nil
+	end
+	local foePower = teamPowerOf(Battle, foeTeam)
+	local skill = (type(Battle) == "table" and type(Battle.towerAI) == "function") and Battle.towerAI(floor).skill or 0
+	local tierI = type(Config.towerTier) == "function" and Config.towerTier(floor) or 1
+	local tierName = (Config.TIERS and Config.TIERS[tierI] and Config.TIERS[tierI].name) or "?"
+	local boss = TW.bosses and TW.bosses[floor] ~= nil
+	local coins
+	if type(c.Rewards) == "table" and type(c.Rewards.makeCard) == "function" then
+		local ok, card = pcall(c.Rewards.makeCard, Config, "coins", { floor = floor, income = income, mode = first and "first" or "repeat" })
+		coins = ok and type(card) == "table" and card.amount or nil
+	end
+	local reward = (first and "1re victoire : 3 cartes au choix" or "Répétition : 3 cartes au choix") .. (coins and (" · ≈ " .. fmt(coins) .. " pièces") or "")
+	if boss and first then
+		reward = reward .. " · œuf garanti"
+	end
+	local left = first and (int(c.fightsLeft, 0) or 0) or (int(c.repeatsLeft, 0) or 0)
+	local diff = BattleLayout.difficulty(mine, foePower, skill)
+	out[#out + 1] = {
+		id = "tower", icon = boss and "👑" or "🗼", floor = floor, top = top,
+		title = "Tour · étage " .. floor .. (boss and " (boss)" or ""),
+		foe = (type(Config.towerFoeName) == "function" and Config.towerFoeName(floor) or ("Dresseur " .. floor)) .. " · " .. tierName,
+		difficulty = diff, ai = BattleLayout.aiLabel(skill),
+		recommend = "Puissance conseillée : " .. fmt(foePower) .. " (ton équipe : " .. fmt(mine) .. ")",
+		reward = reward,
+		enabled = left > 0, note = left > 0 and ((first and "Combats restants : " or "Répétitions récompensées : ") .. left) or (first and "Plus de combats aujourd'hui" or "Répétitions du jour épuisées (combat sans récompense)"),
+		canPrev = floor > 1, canNext = floor < top,
+	}
+	if not first and left <= 0 then
+		out[#out].enabled = true -- une répétition reste jouable (le serveur la refuse ou la joue sans récompense : il décide)
+	end
+	-- 2) Classé (défense enregistrée d'un autre joueur, IA experte qui joue SON ordre)
+	local pv = type(c.pvp) == "table" and c.pvp or {}
+	local trophies = int(pv.trophies, 0) or 0
+	local pleft = int(pv.fightsLeft, 0) or 0
+	local nextTier
+	local seasons = Config.LEAGUE_SEASON and Config.LEAGUE_SEASON.rewards or (Config.PVP and Config.PVP.rewards) or {}
+	for _, r in ipairs(seasons) do
+		if type(r) == "table" and isNum(r.trophies) and r.trophies > trophies and nextTier == nil then
+			nextTier = r
+		end
+	end
+	local pvpReward = "Victoire : +10 à +40 trophées · défaite : -" .. tostring((Config.PVP and Config.PVP.loss) or 15)
+	if nextTier then
+		local sc = type(Config.seasonCoins) == "function" and Config.seasonCoins(nextTier, income) or 0
+		pvpReward = pvpReward .. " · fin de saison à " .. nextTier.trophies .. " : " .. (sc > 0 and ("≈ " .. fmt(sc) .. " pièces + ") or "") .. "œuf"
+	end
+	local pskill = (type(Battle) == "table" and type(Battle.AI_PVP) == "table" and Battle.AI_PVP.skill) or 0.8
+	out[#out + 1] = {
+		id = "pvp", icon = "🏆",
+		title = "Classé · " .. trophies .. " trophées",
+		foe = "Défense d'un joueur de ton niveau",
+		difficulty = BattleLayout.difficulty(1, 1, pskill), ai = BattleLayout.aiLabel(pskill),
+		recommend = "Adversaire choisi selon tes trophées",
+		reward = pvpReward,
+		enabled = pv.hasDefense == true and pleft > 0,
+		note = (pv.hasDefense ~= true) and "Enregistre d'abord ta défense (🛡 dans l'écran d'équipe)" or (pleft > 0 and ("Combats classés restants : " .. pleft) or "Plus de combats classés aujourd'hui"),
+	}
+	return out
+end
+-- Disposition du menu dans un corps de `w` x `h` : 1 colonne en portrait / téléphone (w < 460), 2 sinon ; cartes d'au moins 150 px de haut, bouton « Choisir »
+-- et flèches d'étage >= MIN_TOUCH. Retour { cols, cardW, cardH, cards = { rect }, total } (le corps défile si total > h).
+function BattleLayout.menuRects(w, h, n)
+	local W = isNum(w) and math.max(240, math.floor(w)) or 340
+	local count = isNum(n) and clamp(math.floor(n), 0, 6) or 2
+	local g = BattleLayout.GAP
+	local cols = W >= 460 and 2 or 1
+	local cardW = math.floor((W - (cols - 1) * g) / cols)
+	local cardH = 168
+	local out = { cols = cols, cardW = cardW, cardH = cardH, cards = {} }
+	for i = 1, count do
+		local col, row = (i - 1) % cols, (i - 1) // cols
+		out.cards[i] = rect(col * (cardW + g), row * (cardH + g), cardW, cardH)
+	end
+	local rows = math.max(1, math.ceil(count / cols))
+	out.total = rows * cardH + (rows - 1) * g
+	out.button = { w = math.min(cardW - 16, 150), h = BattleLayout.MIN_TOUCH }
 	return out
 end
 
@@ -32570,6 +33147,11 @@ Hatch3DPlan.CLOSE = { 3, 3, 4, 5, 5.5, 6, 6, 6, 6, 6 }
 Hatch3DPlan.SPIN = 0.55 -- rad/s : rotation douce du pet une fois sorti
 Hatch3DPlan.PET_MARGIN = 1.35 -- cadrage du pet (1,35 = le pet occupe ~3/4 de la hauteur de l'écran)
 Hatch3DPlan.HALO_FROM = 4 -- halo discret de la couleur de rareté dès Épique (rien en dessous)
+-- Retours Studio 4 (2026-12-17) : RÉVÉLATION PROGRESSIVE des grandes raretés (Légendaire et au-delà, version complète seulement) : le pet sort en
+-- silhouette sombre sur le fond de rareté, puis la lumière monte en SHOWCASE_SECONDS (0,5 s Légendaire -> 0,9 s Divin) avant la carte. Total avant la
+-- carte : 2 à 5 s (testé). Passable comme le reste (skipTo saute à la carte : pet pleinement éclairé). Aucune instance en plus (éclairage du viewport).
+Hatch3DPlan.SHOWCASE_FROM = 5
+Hatch3DPlan.SHOWCASE_SECONDS = { 0.5, 0.9 } -- de SHOWCASE_FROM à 10
 
 local function isNum(v)
 	return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
@@ -32653,6 +33235,13 @@ function Hatch3DPlan.plan(r, opts)
 	t.reveal = t.split + 0.1 -- le pet sort dès que la coquille s'ouvre
 	t.happy = t.reveal + Hatch3DPlan.HATCH_SECONDS
 	t.card = t.reveal + dRise + (mode == "burst" and 0.15 or 0.25)
+	local showcase = nil
+	if mode == "normal" and r >= Hatch3DPlan.SHOWCASE_FROM then
+		local S = Hatch3DPlan.SHOWCASE_SECONDS
+		local dShow = S[1] + (S[2] - S[1]) * (r - Hatch3DPlan.SHOWCASE_FROM) / math.max(1, 10 - Hatch3DPlan.SHOWCASE_FROM)
+		showcase = { from = t.reveal + dRise, d = dShow }
+		t.card = t.card + dShow
+	end
 	if t.card > Hatch3DPlan.MAX_TOTAL then -- garde-fou (ne se produit pas avec les durées ci-dessus)
 		t.card = Hatch3DPlan.MAX_TOTAL
 	end
@@ -32682,6 +33271,7 @@ function Hatch3DPlan.plan(r, opts)
 		sparks = 0,
 		autoContinue = Hatch3DPlan.AUTO_CONTINUE[mode],
 		skipLock = Hatch3DPlan.SKIP_LOCK,
+		showcase = showcase,
 	}
 	-- 6 éclats : directions réparties sur le cercle (léger désordre), arc balistique, rotation ; ils partent avec un petit décalage
 	for i = 1, Hatch3DPlan.SHARDS do
@@ -32821,6 +33411,23 @@ function Hatch3DPlan.skipTo(plan, t)
 		return plan.t.card
 	end
 	return "close"
+end
+
+-- Révélation progressive : niveau de lumière du pet au temps t (0 = silhouette, 1 = pleinement éclairé, adouci), ou nil si le plan n'en a pas
+-- (raretés basses, versions courte et éclair). Avant la sortie du pet : 0 ; après la carte : 1.
+function Hatch3DPlan.showcaseAt(plan, t)
+	if type(plan) ~= "table" or type(plan.showcase) ~= "table" then
+		return nil
+	end
+	if not isNum(t) then
+		return 1
+	end
+	local sc = plan.showcase
+	if t <= sc.from then
+		return 0
+	end
+	local a = math.min(1, (t - sc.from) / math.max(0.05, sc.d))
+	return a * a * (3 - 2 * a)
 end
 
 -- Rotation douce (radians) du pet après sa sortie : 0 jusqu'à la fin de la sortie, puis plan.spin rad/s.
