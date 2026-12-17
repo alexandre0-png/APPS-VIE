@@ -12,6 +12,7 @@ local Names = require(ReplicatedStorage.Remotes.Definitions).Names
 local DescentConfig = require(Config.Descent)
 local Exploration = require(Config.Exploration)
 local EconomyConfig = require(Config.Economy)
+local Rewards = require(Config.Rewards)
 
 local DescentRewards = require(script.DescentRewards)
 local ExplorationCore = require(script.ExplorationCore)
@@ -132,6 +133,15 @@ function Descent.init(init)
 			return require(ReplicatedStorage.Modules.Glisse.GlisseConfig)
 		end)
 		maxSpeed = ok and glisse.world and glisse.world.maxSpeed or require(Config.Limits).Movement.GlideFallbackSpeed
+	end
+	-- Carnet de découvertes : lecture seule, aucune position envoyée pour un point non découvert.
+	if deps.router and deps.router.onInvoke then
+		deps.router.onInvoke(Names.RequestDiscoveries, function(player)
+			local visited = visitedCache[player] or deps.progression.visitedSet(player)
+			return ExplorationCore.book(Exploration.List, visited, function(value)
+				return Rewards.payout("exploration", value, 0)
+			end)
+		end)
 	end
 	explorer = ExplorationCore.new({
 		geo = geo,

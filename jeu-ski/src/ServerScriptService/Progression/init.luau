@@ -77,12 +77,12 @@ local function withLock(player: Player, fn)
 		task.wait()
 	end
 	locks[player] = true
-	local ok, res = pcall(fn)
+	local packed = table.pack(pcall(fn))
 	locks[player] = nil
-	if not ok then
-		error(res, 0)
+	if not packed[1] then
+		error(packed[2], 0)
 	end
-	return res
+	return table.unpack(packed, 2, packed.n)
 end
 
 -- Annonce niveaux, rangs et paliers de réputation ; verse les jalons de maîtrise ; alimente les missions de carrière.
@@ -221,10 +221,10 @@ function Progression.reportActivity(player: Player, req)
 			end
 		end)
 		-- La maîtrise reçoit l'XP de base : jamais l'XP déjà multipliée par un passe.
-		finish(player, req.discipline, before, paid.amounts.xp)
+		local events = finish(player, req.discipline, before, paid.amounts.xp)
 		seasonPoints(player, req.activity)
 		markObserved(player)
-		return { ok = true, granted = granted, detail = paid }
+		return { ok = true, granted = granted, detail = paid, progress = Progression.progressView(player, before, events) }
 	end)
 end
 
@@ -344,6 +344,96 @@ function Progression.afterExternalGrant(player: Player, before)
 	finish(player, nil, before, 0)
 end
 
+-- Vue de progression pour l'interface (récapitulatif de fin de descente, barre d'XP) : niveau, XP dans le niveau,
+-- XP restante, rang, et, si `before` (wallet avant le versement) est fourni, ce qui vient de changer :
+-- niveaux gagnés, rangs atteints, licences débloquées (donc pistes qui s'ouvrent). Valeurs serveur uniquement.
+function Progression.progressView(player: Player, before, events)
+	local wallet = walletOf(player)
+	local xp = wallet.xp or 0
+	local level, into = ProgressionConfig.levelFromXp(xp)
+	local need = ProgressionConfig.xpToNext(level)
+	local view = {
+		level = level,
+		rank = ProgressionConfig.rankForLevel(level),
+		xp = xp,
+		xpIntoLevel = into,
+		xpToNext = if need == math.huge then 0 else need,
+		maxLevel = level >= ProgressionConfig.Levels.max,
+		levelsGained = {},
+		ranksReached = {},
+		newLicenses = {},
+	}
+	if before then
+		local levelBefore, intoBefore = ProgressionConfig.levelFromXp(before.xp or 0)
+		view.levelBefore = levelBefore
+		view.xpIntoLevelBefore = intoBefore
+		for id, lic in ProgressionConfig.Licenses do
+			if lic.minLevel > levelBefore and lic.minLevel <= level then
+				table.insert(view.newLicenses, id)
+			end
+		end
+		table.sort(view.newLicenses)
+	end
+	if events then
+		view.levelsGained = events.levelsGained or {}
+		view.ranksReached = events.ranksReached or {}
+	end
+	return view
+end
+
+-- Série de connexion (voir Config/Progression.Streak). Vue : { count, claimedToday, day, nextReward, rewards, position }.
+local function dayNow(): number
+	return math.floor(os.time() / 86400)
+end
+
+function Progression.streakView(player: Player)
+	local rewards = ProgressionConfig.Streak.rewards
+	local sec = deps.playerData.get(player, "progression") or {}
+	local st = sec.streak or { count = 0, lastDay = 0 }
+	local today = dayNow()
+	local claimedToday = st.lastDay == today
+	local count = st.count or 0
+	-- série active si réclamée hier ou aujourd'hui ; sinon elle repartira de 1
+	local alive = claimedToday or st.lastDay == today - 1
+	local nextCount = if claimedToday then count elseif alive then count + 1 else 1
+	local position = (nextCount - 1) % #rewards + 1
+	return {
+		count = if alive then count else 0,
+		claimedToday = claimedToday,
+		day = today,
+		nextCount = nextCount,
+		position = position,
+		nextReward = rewards[position],
+		rewards = table.clone(rewards),
+		resetAt = (today + 1) * 86400,
+	}
+end
+
+-- Réclamation (seul point d'entrée client : aucun montant fourni). Retour : ok, raison?, versé?
+function Progression.claimStreak(player: Player): (boolean, string?, { [string]: number }?)
+	if not deps.playerData.isLoaded(player) then
+		return false, "not_loaded"
+	end
+	return withLock(player, function()
+		local view = Progression.streakView(player)
+		if view.claimedToday then
+			return false, "already_claimed"
+		end
+		local amount = view.nextReward
+		local before = walletOf(player)
+		local txId = string.sub(string.format("streak:%d:%d", player.UserId, view.day), 1, 64)
+		local r = deps.economy.grant(player, "mission:streak." .. view.nextCount, { coins = amount }, { txId = txId })
+		if not r.ok then
+			return false, "grant_failed"
+		end
+		deps.playerData.update(player, "progression", function(sec)
+			sec.streak = { count = view.nextCount, lastDay = view.day }
+		end)
+		Progression.afterExternalGrant(player, before)
+		return true, nil, { coins = r.granted and r.granted.coins or amount }
+	end)
+end
+
 function Progression.summary(player: Player)
 	local wallet = walletOf(player)
 	local level = ProgressionConfig.levelFromXp(wallet.xp or 0)
@@ -400,6 +490,14 @@ end
 function Progression.init(init)
 	deps = init
 	assert(deps.playerData and deps.economy, "Progression : playerData et economy requis")
+	if deps.router then
+		deps.router.onInvoke(Names.RequestStreak, function(player)
+			return Progression.streakView(player)
+		end)
+		deps.router.onInvoke(Names.ClaimStreak, function(player)
+			return Progression.claimStreak(player)
+		end)
+	end
 	-- Reprise des versements restés en attente (jalons, premières fois) dès que le profil est chargé.
 	if deps.playerData.Loaded then
 		deps.playerData.Loaded:connect(function(player)

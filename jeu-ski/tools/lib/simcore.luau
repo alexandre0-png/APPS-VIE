@@ -106,6 +106,7 @@ export type Result = {
 	coinsEarned: number,
 	coinsFromActivities: number,
 	coinsFromMissions: number,
+	coinsFromStreak: number, -- série de connexion (un jeu par jour consécutif)
 	coinsFromFirstTimes: number,
 	coinsSpent: number,
 	coinsFromFees: number, -- droits d'inscription pro payés (puits)
@@ -179,6 +180,7 @@ function Sim.simulate(profile: Profile, opts: { days: number, hoursPerDay: numbe
 		coinsEarned = 0,
 		coinsFromActivities = 0,
 		coinsFromMissions = 0,
+		coinsFromStreak = 0,
 		coinsFromFirstTimes = 0,
 		coinsSpent = 0,
 		coinsFromFees = 0,
@@ -347,6 +349,12 @@ function Sim.simulate(profile: Profile, opts: { days: number, hoursPerDay: numbe
 				end
 			end
 		end
+		-- série de connexion : le joueur se connecte chaque jour simulé (jours consécutifs), récompense en cycle
+		local streak = Progression.Streak.rewards
+		local sc = streak[day % #streak + 1]
+		res.balance += sc
+		res.coinsEarned += sc
+		res.coinsFromStreak += sc
 		tryBuy((day + 1) * opts.hoursPerDay)
 		res.playHours += played / 60
 		table.insert(res.dayCoins, coinsToday)
