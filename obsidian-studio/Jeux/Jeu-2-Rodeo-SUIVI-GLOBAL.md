@@ -47,3 +47,9 @@ Sort des 4 passes : TRANCHÉ (2026-12-12) : MountSlot, CustomPack, DailyBonus et
 - Bloqué : l'API Open Cloud (v2 universes, `updateMask=visibility` et `displayName` essayés) répond 200 sans rien changer. L'univers reste PRIVATE.
 - À faire par l'utilisateur dans le Creator Hub : (1) Paramètres > Privacy > Public ; (2) nouveau titre libre (recommandé « WILD RUSH : Rodéo et zoo volant », alternatives « Ruée au Lasso : le zoo des nuages » ou « Cavale Sauvage : safari au lasso ») ; (3) vérifier que les 3 produits retirés sont bien hors vente. Détail : `jeu-2-rodeo/publication/CHECKLIST_PUBLICATION.md`.
 - Non décidé : Mule (799 R$) et Pack Premier Rodéo (349 R$) restent hors vente (confirmation de prix produit par produit) ; branche `claude/jeu2-achats` à rebaser avant tout merge (base ancienne).
+
+## 2026-12-17 (soir) : identité des menus, images de vente, Mule et Pack en vente
+- v120 : Mule de mission (799 R$) et Pack Premier Rodéo (349 R$) mis en vente par l'API sur confirmation de prix de l'utilisateur ; bannières des missions rallumées.
+- v121 : identité des menus « affiche de rodéo » (voir Jeu-2-Rodeo-IDENTITE-MENUS.md), jamais vue dans Studio.
+- v122 : images de vente (27 icônes) et textes réécrits. Icônes, noms et descriptions des 20 articles en vente posés sur Roblox par l'API (prix et états relus inchangés). Univers toujours PRIVATE.
+- Reste : passage en public et nouveau titre dans le Creator Hub ; branche claude/jeu2-achats à rebaser ; doublons de catalogue (Pack débutant = 2 500 pièces, Pack explorateur = 10 000 pièces, mêmes quantités).
