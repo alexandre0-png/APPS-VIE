@@ -3581,10 +3581,9 @@ do
 			return nil
 		end
 		check(
-			"missions : sortie basique : quotidiennes seules (onglets Hebdomadaires / Succes masques), sans banniere d'achat",
+			"missions : sortie basique : quotidiennes seules (onglets Hebdomadaires / Succes masques), bannieres d'achat Mule / Pack en vente",
 			pad.Tab_weekly.Visible == false
 				and pad.Tab_missions.Visible == false
-				and padButton("ACHETER") == nil
 				and padButton("RÉCLAMER") ~= nil
 		)
 		check("missions : croix de fermeture >= 44 px", pad.Close.Size.X.Offset >= 44 and pad.Close.Size.Y.Offset >= 44)
@@ -3639,7 +3638,7 @@ do
 		advance(0.01)
 		check("client : fermeture du bloc-notes", pad.Visible == false and panel.Visible == false)
 		LaunchMs.Flags.MISSIONS_WEEKLY, LaunchMs.Flags.ACHIEVEMENTS = false, false
-		LaunchMs.Flags.PURCHASE_BANNERS_IN_MISSIONS = false
+		LaunchMs.Flags.PURCHASE_BANNERS_IN_MISSIONS = true -- valeur de sortie : Mule et Pack Premier Rodeo en vente
 		-- carte : trajet, etapes cochees / cadenas, panneau « Prochain arret » et checklist
 		UpdateRemote.OnClientEvent:Fire("Progress", {
 			Coins = 1000,

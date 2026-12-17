@@ -17,7 +17,7 @@ Launch.Flags = {
 	END_BUTTONS_EXTRA = false, -- boutons MONTURE et ZOO de l'ecran de fin (restent : REJOUER et RETOUR AU ZOO)
 	BOSS_LINE_PERMANENT = false, -- ligne « BOSS » permanente sous JOUER (sinon : seulement quand le boss est debloque)
 	SOON_ITEMS = false, -- articles « BIENTÔT » / « INDISPONIBLE » dans les boutiques
-	PURCHASE_BANNERS_IN_MISSIONS = false, -- bannieres d'achat (Mule, offre 7 jours) en tete des missions
+	PURCHASE_BANNERS_IN_MISSIONS = true, -- bannieres d'achat (Mule, Pack Premier Rodeo) en tete des missions : produits mis en vente le 2026-12-17
 	PAUSE_BUTTON = true, -- bouton « II » en course : PAUSE SOLO validee par le serveur (remote Pause, PauseRules, reprise 3-2-1)
 	DIAGNOSTICS = false, -- RenderDiag / HubDiag dans la console Output (a couper a la derniere publication)
 }

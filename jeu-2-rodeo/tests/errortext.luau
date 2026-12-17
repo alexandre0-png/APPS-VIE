@@ -127,7 +127,7 @@ check(
 		and F.END_BUTTONS_EXTRA == false
 		and F.BOSS_LINE_PERMANENT == false
 		and F.SOON_ITEMS == false
-		and F.PURCHASE_BANNERS_IN_MISSIONS == false
+		and F.PURCHASE_BANNERS_IN_MISSIONS == true
 		and F.DIAGNOSTICS == false
 )
 check("drapeau inconnu = false (jamais d'erreur)", Launch.on("NOPE") == false and Launch.on("DIAGNOSTICS") == false)
