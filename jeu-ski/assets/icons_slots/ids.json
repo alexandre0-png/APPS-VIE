@@ -1,0 +1,92 @@
+{
+ "slot_accessory": {
+  "id": "121177709683770",
+  "mod": "Approved",
+  "err": null
+ },
+ "slot_badge": {
+  "id": "99910051930953",
+  "mod": "Approved",
+  "err": null
+ },
+ "slot_bag": {
+  "id": "115612099267405",
+  "mod": "Approved",
+  "err": null
+ },
+ "slot_bindings_board": {
+  "id": "87966564169654",
+  "mod": "Approved",
+  "err": null
+ },
+ "slot_bindings_ski": {
+  "id": "78165345371506",
+  "mod": "Approved",
+  "err": null
+ },
+ "slot_boots_board": {
+  "id": "93511213640691",
+  "mod": "Approved",
+  "err": null
+ },
+ "slot_boots_ski": {
+  "id": "85716884045141",
+  "mod": "Approved",
+  "err": null
+ },
+ "slot_emote": {
+  "id": "97843984066740",
+  "mod": "Approved",
+  "err": null
+ },
+ "slot_gloves": {
+  "id": "117645718371528",
+  "mod": "Approved",
+  "err": null
+ },
+ "slot_goggles": {
+  "id": "86402902506632",
+  "mod": "Approved",
+  "err": null
+ },
+ "slot_helmet": {
+  "id": "124530819199208",
+  "mod": "Approved",
+  "err": null
+ },
+ "slot_jacket": {
+  "id": "126511343916605",
+  "mod": "Approved",
+  "err": null
+ },
+ "slot_pants": {
+  "id": "133459338527919",
+  "mod": "Approved",
+  "err": null
+ },
+ "slot_poles": {
+  "id": "73634117604182",
+  "mod": "Approved",
+  "err": null
+ },
+ "slot_skis": {
+  "id": "86279911011149",
+  "mod": "Approved",
+  "err": null
+ },
+ "slot_snowboard": {
+  "id": "110507131352723",
+  "mod": "Approved",
+  "err": null
+ },
+ "slot_title": {
+  "id": "87264885064242",
+  "mod": "Approved",
+  "err": null
+ },
+ "slot_trail": {
+  "id": "86705218843244",
+  "mod": "Approved",
+  "err": null
+ }
+}
