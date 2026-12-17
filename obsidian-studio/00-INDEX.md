@@ -32,6 +32,9 @@ Point d'entrée unique. Claude lit CE fichier d'abord, puis seulement les notes 
 - [[Inspirations/Videos-et-styles]] : ce qui a été observé dans les vidéos et images de l'utilisateur, principes de design à appliquer.
 - [[Sessions/Sessions]] : ID des sessions de chaque jeu et comment leur parler.
 
+## Clé Open Cloud et reprise de session
+- [[Studio/Cle-Open-Cloud-et-reprise-de-session]] : où vit la clé, pourquoi une session neuve est requise après changement, portée, procédure de reprise.
+
 ## Capitalisation (retours d'expérience)
 - [[Capitalisation/00-LECONS-COMMUNES]] : leçons Jeu 1 + 2, socle à copier, check-list jour 1.
 - [[Capitalisation/REX-JEU-1-Chipe-Oeufs]] · [[Capitalisation/REX-JEU-2-Rodeo]] : détail par jeu.
