@@ -82,67 +82,82 @@ function SeasonPassService.preview(player: Player)
 	return core:preview(state)
 end
 
--- Récupère une récompense : valider -> accorder (txId idempotent) -> marquer. Retour : ok, err?
-function SeasonPassService.claim(player: Player, track: string, tier: number)
-	local state = readState(player)
-	if state == nil then
-		return false, "not_loaded"
-	end
-	local ok, err, reward = core:canClaim(state, track, tier)
-	if not ok then
-		return false, err
-	end
+-- Verse la récompense (objet ou pièces). Retour : ok, err?
+local function award(player: Player, reward, txId: string)
 	if reward.item then
 		local granted, e = Inventory.grant(player, reward.item)
 		if not granted then
 			return false, tostring(e)
 		end
 	elseif reward.coins then
-		local txId = string.format("season:%s:%s:%d:%d", Season.Current.id, track, tier, player.UserId)
 		local r = Economy.grant(player, "season_reward", { coins = reward.coins }, { txId = txId })
 		if not r.ok then
 			return false, r.err
 		end
 	end
-	local marked = mutate(player, function(s)
-		core:markClaimed(s, track, tier)
-		return true
+	return true
+end
+
+-- Récupère une récompense : MARQUER d'abord (une mutation sans yield : deux demandes concurrentes ne passent pas toutes
+-- les deux), puis accorder (txId idempotent) ; si l'octroi échoue, la marque est retirée. Retour : ok, err?
+function SeasonPassService.claim(player: Player, track: string, tier: number)
+	local claimedReward
+	local ok, err = mutate(player, function(state)
+		local can, e, reward = core:canClaim(state, track, tier)
+		if not can then
+			return e
+		end
+		core:markClaimed(state, track, tier)
+		claimedReward = reward
+		return nil
 	end)
-	if not marked then
+	if not ok then
 		return false, "not_loaded"
+	end
+	if err then
+		return false, err
+	end
+	local txId = string.format("season:%s:%s:%d:%d", Season.Current.id, track, tier, player.UserId)
+	local paid, e = award(player, claimedReward, txId)
+	if not paid then
+		mutate(player, function(state)
+			local claimedKey = if track == "free" then "claimedFree" else "claimedPremium"
+			state[claimedKey][tostring(tier)] = nil
+			return true
+		end)
+		return false, e
 	end
 	notify(player)
 	return true
 end
 
--- Récupère une récompense d'une saison terminée (non réclamée à l'époque) : même txId que la réclamation normale.
+-- Récupère une récompense d'une saison terminée (non réclamée à l'époque) : même ordre (marquer, puis accorder), même txId
+-- que la réclamation normale de cette saison.
 function SeasonPassService.claimPast(player: Player, key: any)
-	local state = readState(player)
-	if state == nil then
+	local claimedReward, season, track, tier
+	local ok, err = mutate(player, function(state)
+		local can, e, reward, s, t, n = core:canClaimPast(state, key)
+		if not can then
+			return e
+		end
+		core:markClaimedPast(state, key)
+		claimedReward, season, track, tier = reward, s, t, n
+		return nil
+	end)
+	if not ok then
 		return false, "not_loaded"
 	end
-	local ok, err, reward, season, track, tier = core:canClaimPast(state, key)
-	if not ok then
+	if err then
 		return false, err
 	end
-	if reward.item then
-		local granted, e = Inventory.grant(player, reward.item)
-		if not granted then
-			return false, tostring(e)
-		end
-	elseif reward.coins then
-		local txId = string.format("season:%s:%s:%d:%d", season, track, tier, player.UserId)
-		local r = Economy.grant(player, "season_reward", { coins = reward.coins }, { txId = txId })
-		if not r.ok then
-			return false, r.err
-		end
-	end
-	local marked = mutate(player, function(s)
-		core:markClaimedPast(s, key)
-		return true
-	end)
-	if not marked then
-		return false, "not_loaded"
+	local txId = string.format("season:%s:%s:%d:%d", season, track, tier, player.UserId)
+	local paid, e = award(player, claimedReward, txId)
+	if not paid then
+		mutate(player, function(state)
+			state.pending[key] = true
+			return true
+		end)
+		return false, e
 	end
 	notify(player)
 	return true

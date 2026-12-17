@@ -137,4 +137,101 @@ H.test("aperçu : récompenses passées listées triées, bornées", function()
 	end
 end)
 
+----------------------------------------------------------------------------------------------------
+-- Service réel : marquer AVANT d'accorder (deux demandes concurrentes avec un yield dans l'octroi ne versent qu'une fois)
+----------------------------------------------------------------------------------------------------
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local Defs = require("../src/ReplicatedStorage/Remotes/Definitions")
+
+local function loadService(failFirst)
+	local function node(mod)
+		return { __mod = mod }
+	end
+	local RS = { Config = { Season = node(Season) }, Remotes = { Definitions = node(Defs) } }
+	local env = {
+		game = {
+			GetService = function()
+				return RS
+			end,
+		},
+		script = { Parent = { SeasonCore = node(SeasonCore) } },
+		require = function(n)
+			return n.__mod
+		end,
+	}
+	local src = fs.readFile("src/ServerScriptService/Boutique/SeasonPassService.luau")
+	local Service = luau.load(src, { debugName = "SeasonPassService", environment = env })()
+	local profile = { progression = {} }
+	local granted, coins = {}, {}
+	local gate = { fail = failFirst, yield = false }
+	Service.init({
+		playerData = {
+			get = function(_, name)
+				return profile[name]
+			end,
+			update = function(_, name, fn)
+				profile[name] = profile[name] or {}
+				return true, fn(profile[name])
+			end,
+		},
+		economy = {
+			grant = function(_, _, amounts, o)
+				if gate.fail then
+					gate.fail = false
+					return { ok = false, err = "boom" }
+				end
+				coins[o.txId] = (coins[o.txId] or 0) + amounts.coins
+				return { ok = true }
+			end,
+		},
+		inventory = {
+			grant = function(_, id)
+				if gate.yield then
+					gate.yield = false
+					coroutine.yield() -- l'octroi cède la main : une seconde demande peut s'exécuter ici
+				end
+				granted[id] = (granted[id] or 0) + 1
+				return true, "added"
+			end,
+		},
+	})
+	return Service, profile, granted, coins, gate
+end
+
+H.test("service : réclamation marquée avant l'octroi, un échec d'octroi la rend réessayable", function()
+	local Service, profile, _, coins = loadService(true)
+	local p = { UserId = 5, Parent = {} }
+	profile.progression.season = { id = "S1", points = 150, premium = false }
+	local ok, err = Service.claim(p, "free", 1)
+	H.ok(not ok and err == "boom", "octroi refusé : échec renvoyé")
+	H.eq(profile.progression.season.claimedFree["1"], nil, "marque retirée après l'échec")
+	H.ok(Service.claim(p, "free", 1), "réessai accepté")
+	local _, n = next(coins)
+	H.eq(n, Season.Free[1].coins, "pièces versées une fois")
+	H.ok(not Service.claim(p, "free", 1), "pas deux fois")
+end)
+
+H.test("service : deux SeasonClaimPast concurrents (octroi qui yield) ne versent qu'une fois", function()
+	local Service, profile, granted, _, gate = loadService(false)
+	gate.yield = true
+	local p = { UserId = 6, Parent = {} }
+	-- ancienne saison S0 terminée : une récompense en attente (objet) ; la définition est dans Season.Archive du cœur du service
+	profile.progression.season = { id = Season.Current.id, points = 0, pending = { ["S0:free:10"] = true }, claimedFree = {}, claimedPremium = {}, history = {} }
+	Season.Archive.S0 = { tiers = 10, pointsPerTier = 100, Free = { [10] = { item = "emote_s1_toast" } }, Premium = {} }
+	local results = {}
+	local co1 = coroutine.wrap(function()
+		results[1] = Service.claimPast(p, "S0:free:10")
+	end)
+	local co2 = coroutine.wrap(function()
+		results[2] = Service.claimPast(p, "S0:free:10")
+	end)
+	co1() -- s'arrête dans Inventory.grant (yield), la récompense est déjà marquée
+	co2() -- seconde demande pendant le yield : refusée
+	co1() -- reprise de l'octroi
+	Season.Archive.S0 = nil
+	H.eq(granted.emote_s1_toast, 1, "objet remis une seule fois")
+	H.ok((results[1] == true) ~= (results[2] == true), "une réussite, un refus")
+end)
+
 H.finish("season_rollover")
