@@ -218,13 +218,15 @@ end
 -- Retourne vrai seulement si l'événement est réellement parti (faux : anti-rebond, remote absente ou erreur d'envoi), pour que
 -- les écrans d'achat n'attendent pas une réponse à une demande qui n'a pas été envoyée.
 local lastFired: { [string]: number } = {}
+-- Délais d'anti-rebond propres à certaines remotes : l'achat attend le délai serveur (1,5 s) ; MarkHint n'est jamais perdu (ids distincts).
+local DEBOUNCE: { [string]: number } = { PromptPurchase = 1.6, MarkHint = 0 }
 local function fireRemote(name: string, ...: any): boolean
 	if not Names[name] then
 		return false
 	end
 	-- Anti-rebond : un double clic n'envoie qu'un événement (les remotes de file sont limitées à 3 par 10 s).
 	local now = os.clock()
-	if lastFired[name] and now - lastFired[name] < 0.6 then
+	if lastFired[name] and now - lastFired[name] < (DEBOUNCE[name] or 0.6) then
 		return false
 	end
 	local ok, remote = pcall(Remotes.get, Names[name])
@@ -348,7 +350,7 @@ local function buildViews()
 		toast = { gui = toastGui, show = Toast.attach(ctx, toastGui) },
 		recap = DescentRecapView.build(ctx, {
 			menuOpen = function()
-				return menu.isOpen
+				return menu.isOpen or (tutorial ~= nil and tutorial.status == "active")
 			end,
 			playSound = function(name: string)
 				playSound(name)

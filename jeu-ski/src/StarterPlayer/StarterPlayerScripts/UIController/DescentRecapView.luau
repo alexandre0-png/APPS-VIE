@@ -49,6 +49,8 @@ function DescentRecapView.build(ctx, env)
 		local rowH, gap = ctx.px(28), ctx.px(6)
 		local extras = (if recap.levelsGained > 0 then 1 else 0) + (if #recap.newLicenses > 0 then 1 else 0) + (if #recap.ranksReached > 0 then 1 else 0) + (if recap.reasonRepeat then 1 else 0)
 		local height = ctx.px(40) + ctx.px(30) + ctx.px(26) + #rows * (rowH + gap) + ctx.px(40) + extras * (ctx.px(26) + gap) + ctx.px(40)
+		local viewportY = if workspace.CurrentCamera then workspace.CurrentCamera.ViewportSize.Y else 720
+		height = math.min(height, math.floor(viewportY * 0.9))
 		local group = W.create("CanvasGroup", {
 			Name = "Recap",
 			AnchorPoint = Vector2.new(0.5, 0.5),
