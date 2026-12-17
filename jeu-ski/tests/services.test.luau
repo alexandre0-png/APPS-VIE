@@ -329,13 +329,6 @@ do
 	)
 end
 
--- Droit d'inscription pro
-do
-	local fee = cfg.Rewards.entryFee("race", cfg.Economy.ProEntry.feeRate)
-	check("droit d'inscription ~5 % du gain moyen", fee == 7)
-	check("droit pro < gain minimal", fee < cfg.Rewards.Activities.race.min)
-end
-
 print(string.format("%d tests réussis, %d échecs", passed, failed))
 if failed > 0 then
 	error("tests services en échec")

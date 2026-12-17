@@ -47,7 +47,7 @@ Clés Locale à fournir : `mission.<id>.title`, `rank.*`, `sponsor.*`.
 ## 6. Décisions de l'agent central (valeurs de test, à réviser sur données réelles)
 1. Tutoriel : +150 pièces, +60 XP (`Economy.Onboarding`). Adopté. Médiane du 1er achat débutant : 11 min.
 2. Missions : CDC conservé (200-400, 3 quotidiennes). Part du revenu à 2 h/jour : débutant 29,5 %, moyen 26,9 %, expert 21,0 % (seuil de révision : 40 %).
-3. Inflation : droit d'inscription pro (`Economy.ProEntry`, 5 % du gain moyen = 7 pièces, licence pro, course et slalom) et collections saisonnières en pièces (`Prices.Cosmetics`). Pièces uniquement, jamais de Robux, aucun avantage de performance.
+3. Inflation : collections saisonnières en pièces (`Prices.Cosmetics`). Le droit d'inscription pro (5 % du gain moyen) a été retiré : aucun frais payant dans le jeu, aucun appelant. Pièces uniquement, jamais de Robux, aucun avantage de performance.
    Mesure : les droits pro ne retirent que 4 800 à 10 200 pièces en 90 jours (2 % du revenu) ; l'expert garde encore ~73 h de revenu non dépensé. Les droits seuls ne suffisent pas ; le puits dominant sera la collection saisonnière (24 articles). Décision centrale : 24 articles par saison de 30 jours (800-6000 pièces, cosmétique pur, aucun avantage de performance, droits pro inchangés). Effet mesuré : revenu non dépensé de l'expert 73 h -> 51,5 h, moyen 31 h -> 19 h. À réviser sur données réelles.
 4. Écart expert/débutant ×2,9 par heure d'activité ; borne testée ×3,2.
 5. Arbitrage central : palier « starter », aucun champ de performance dans `Prices.Tiers` (test dédié).
@@ -58,7 +58,7 @@ Le socle (`claude/ski-integration`) applique les plafonds journaliers (souple pa
 - Revue sécurité tour 2 : `reportActivity` sous verrou par joueur, passes résolus avant la lecture de l'état anti-farm, état enregistré seulement après le versement principal ; primes de première fois en échec mises en attente (`pendingFirst`) et reprises au chargement et à chaque rapport ; ids de match jamais mémorisés ; `txId` de la prime tronqué à 61 caractères ; `duplicate` jugé sur le seul versement principal.
 - Complément QA tour 2 : le versement principal passe d'abord ; s'il échoue ou si le `txId` est rejoué, la prime de première fois n'est pas tentée et aucun état n'est enregistré ; si la prime échoue après un principal réussi, elle est mise en attente et reprise. Résultat `pb` limité à la descente (ailleurs = `finish`).
 - `Payout` (pur) : anti-répétition par contenu, premières fois, exploration unique, durée minimale, jetons et réputation selon le résultat.
-- `Progression` : `reportActivity`, `completeTutorial`, `payProEntry`, `summary`, `hasLicense` (niveau dérivé de `wallet.xp`, réputation = `wallet.reputation`).
+- `Progression` : `reportActivity`, `completeTutorial`, `summary`, `hasLicense` (niveau dérivé de `wallet.xp`, réputation = `wallet.reputation`).
 - `Missions` : `report`, `view`, `claim`, remotes `ClaimMission` et `RequestMissions` ; versement par `Economy.grant("mission:<id>")` idempotent.
 Interfaces détaillées : `docs/INTERFACES.md`. Limites : missions prêtes non réclamées perdues au changement de jour ; aucune UI ; glue Roblox non testée en Studio.
 

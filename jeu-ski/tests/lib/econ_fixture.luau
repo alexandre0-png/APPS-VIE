@@ -10,7 +10,7 @@ Fx.config = {
 	MaxBalance = { coins = 10000000, tokens = 100000, xp = 1000000000 },
 	DailyCaps = { coins = 12000, tokens = 120, xp = 8000 },
 	MaxMultiplier = 3,
-	SpendReasons = { shop_item = true, competition_entry = true, customization = true, admin_test = true },
+	SpendReasons = { shop_item = true, customization = true, admin_test = true },
 	JournalSizeMemory = 200,
 	JournalSizePersisted = 30,
 	RecentTxKept = 64,

@@ -7,7 +7,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = ReplicatedStorage.Config
 local Names = require(ReplicatedStorage.Remotes.Definitions).Names
 local AchievementsConfig = require(Config.Achievements)
-local Items = require(Config.Items)
 local Tracks = require(Config.Tracks) :: any
 
 local AchievementsCore = require(script.AchievementsCore)
@@ -108,8 +107,5 @@ function Achievements.init(init)
 		end)
 	end
 end
-
-Achievements.core = core
-Achievements.itemById = Items.byId
 
 return Achievements

@@ -457,28 +457,8 @@ function Progression.canEnterTrack(player: Player, trackId: string)
 	return { ok = ok, reason = reason, minLevel = minLevel }
 end
 
--- Liste d'accès pour l'interface (carte, office des pistes) : { { id, ok, reason?, minLevel } }, joueur seulement.
-function Progression.trackAccess(player: Player)
-	local out = {}
-	local level = ProgressionConfig.levelFromXp(walletOf(player).xp or 0)
-	for _, track in require(Config.Tracks).list(false) do
-		local ok, reason, minLevel = Access.check({ Progression = ProgressionConfig }, level, track)
-		table.insert(out, { id = track.id, ok = ok, reason = reason, minLevel = minLevel })
-	end
-	return out
-end
-
 function Progression.hasLicense(player: Player, licenseId: string): boolean
 	return ProgressionConfig.licenseUnlocked(licenseId, ProgressionConfig.levelFromXp(walletOf(player).xp or 0))
-end
-
--- Droit d'inscription pro : Economy.spend(competition_entry). Retour : ok, erreur.
-function Progression.payProEntry(player: Player, activity: string)
-	if not Progression.hasLicense(player, EconomyConfig.ProEntry.license) then
-		return false, "no_license"
-	end
-	local fee = Rewards.entryFee(activity, EconomyConfig.ProEntry.feeRate)
-	return deps.economy.spend(player, "competition_entry", { coins = fee })
 end
 
 -- Tutoriel : récompense unique, idempotente (txId par joueur).
