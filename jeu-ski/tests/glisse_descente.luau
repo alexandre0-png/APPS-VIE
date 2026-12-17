@@ -134,6 +134,10 @@ do
 	check("récap : figures comptées", summary.tricksLanded == 3, summary.tricksLanded)
 	check("récap : points bornés par figure", summary.trickScore == 600 + Config.tricks.maxTrickScore, summary.trickScore)
 	local fsvc = require("@lune/fs").readFile("src/ServerScriptService/Glisse/DescentService.server.luau")
+	check(
+		"service : descente seulement sur une piste autorisée (canEnterTrack, audit M5)",
+		fsvc:find("canEnter%(player, t%.def%.id, now%)") ~= nil and fsvc:find("P%.canEnterTrack") ~= nil and fsvc:find("res%.ok == true") ~= nil
+	)
 	check("service : figures VALIDÉES par le serveur (FreestyleApi.trickLanded)", fsvc:find("FreestyleApi%.trickLanded:connect") ~= nil and fsvc:find("Descent%.addTrick") ~= nil)
 end
 
