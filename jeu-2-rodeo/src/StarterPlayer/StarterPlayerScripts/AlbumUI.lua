@@ -427,12 +427,12 @@ function AlbumUI:_cell(entry, x, y, g)
 	end
 	if captured then
 		-- pastille « capturé » (coche) en bas a gauche de la photo
-		MenuKit.icon(
+		MenuKit.picto(
 			photo,
 			"CapturedMark",
-			"coche",
+			"especes_capturees",
 			Theme.Palette.CheckGreen,
-			{ x = 2, y = g.Cell - 12 - 26, w = 24, h = 24 },
+			{ x = 2, y = g.Cell - 12 - 30, w = 28, h = 28 },
 			"v"
 		)
 	end
@@ -443,15 +443,26 @@ function AlbumUI:_cell(entry, x, y, g)
 	name.Position = UDim2.new(0, 4, 1, -24)
 	name.Size = UDim2.new(1, -8, 0, 22)
 	-- badge SIMPLE de rarete (Rare / Épique / Légendaire) ; compteur unique de variantes sous le nom
+	-- menus pictos (T9 / T11) : gemme de rarete (rarete_*) au lieu d'une pastille de couleur ; le mot a cote si la
+	-- vignette est assez large
 	local badge = AlbumModel.badgeFor(entry.TopRarity)
 	if badge then
-		local pill = UiKit.text(card, "Badge", badge.Text, 16, UiKit.WHITE, Enum.TextXAlignment.Center)
-		pill.BackgroundTransparency = 0
-		pill.BackgroundColor3 = UiKit.rgb(badge.Color)
-		pill.TextWrapped = false
-		pill.Position = UDim2.fromOffset(4, 4)
-		pill.Size = UDim2.fromOffset(math.min(g.Cell - 8, 96), 22)
-		UiKit.round(pill, 10)
+		local holder = Instance.new("Frame")
+		holder.Name = "Badge"
+		holder.BackgroundTransparency = 1
+		holder.Position = UDim2.fromOffset(4, 4)
+		holder.Size = UDim2.fromOffset(math.min(g.Cell - 8, 124), 28)
+		holder.Parent = card
+		MenuKit.gem(holder, "Gem", entry.TopRarity, { x = 0, y = 0, w = 28, h = 28 })
+		if g.Cell - 8 >= 124 then
+			local pill = UiKit.text(holder, "Text", badge.Text, 16, UiKit.WHITE, Enum.TextXAlignment.Center)
+			pill.BackgroundTransparency = 0
+			pill.BackgroundColor3 = UiKit.rgb(badge.Color)
+			pill.TextWrapped = false
+			pill.Position = UDim2.fromOffset(30, 3)
+			pill.Size = UDim2.fromOffset(92, 22)
+			UiKit.round(pill, 10)
+		end
 	end
 	if captured and entry.HasNew then
 		-- D2c : variante capturee pas encore vue (enclos, habitat ou fiche jamais ouverts depuis)
@@ -662,12 +673,25 @@ function AlbumUI:ShowDetail(entry, variant)
 	big.Name = "BigPhoto"
 	big.BackgroundColor3 = entry.Captured and Color3.fromRGB(196, 232, 250) or Color3.fromRGB(80, 96, 112)
 	big.BorderSizePixel = 0
-	big.Position = UDim2.fromOffset(wide and 12 or math.floor((dw - photoS) / 2), 12)
-	big.Size = UDim2.fromOffset(photoS, photoS)
+	-- espece capturee : photo dans son cadre de rarete (cadre_*, 1,4 x la photo, centre transparent) ; la case
+	-- photoS garde la meme place, la photo y est reduite de 1,4
+	local px0 = wide and 12 or math.floor((dw - photoS) / 2)
+	local inner = entry.Captured and math.floor(photoS / MenuKit.Style.FRAME_SCALE) or photoS
+	local pr = {
+		x = px0 + math.floor((photoS - inner) / 2),
+		y = 12 + math.floor((photoS - inner) / 2),
+		w = inner,
+		h = inner,
+	}
+	big.Position = UDim2.fromOffset(pr.x, pr.y)
+	big.Size = UDim2.fromOffset(inner, inner)
 	big.Parent = body
 	UiKit.round(big, 14)
 	local rarity = entry.Captured and AlbumModel.badgeFor(entry.TopRarity) or nil
 	UiKit.stroke(big, 3, rarity and UiKit.rgb(rarity.Color) or UiKit.UI.PanelEdge)
+	if entry.Captured then
+		MenuKit.rarityFrame(body, "RarityFrame", entry.TopRarity or "Common", pr)
+	end
 	if entry.Captured then
 		local shown = self.selectedVariant or bestVariant(entry)
 		if not ((shown == nil or shown.Key == "Base") and speciesImage(big, entry)) then
@@ -687,15 +711,36 @@ function AlbumUI:ShowDetail(entry, variant)
 	title.Size = UDim2.fromOffset(tw, 40)
 	ty += 44
 	if rarity then
-		MenuKit.pill(body, "RarityPill", "max", { x = tx, y = ty, w = math.min(tw, 150), h = 26 }, rarity.Text)
-		ty += 32
+		-- rarete : gemme rarete_* + mot (avant : pastille « MAX » doree)
+		local rp = Instance.new("Frame")
+		rp.Name = "RarityPill"
+		rp.BackgroundTransparency = 1
+		rp.Position = UDim2.fromOffset(tx, ty)
+		rp.Size = UDim2.fromOffset(math.min(tw, 180), 28)
+		rp.Parent = body
+		MenuKit.gem(rp, "Gem", entry.TopRarity, { x = 0, y = 0, w = 28, h = 28 })
+		local rt = MenuKit.line(rp, "Text", rarity.Text, 18, UiKit.rgb(rarity.Color))
+		MenuKit.place(rt, { x = 34, y = 0, w = math.min(tw, 180) - 34, h = 28 })
+		ty += 34
 	end
-	local LINE_ICON =
-		{ ["Rareté"] = "etoile", ["Île"] = "carte", ["Variantes"] = "patte", ["Habitat"] = "zoo_maison" }
+	-- icone d'abord (menus pictos) : rarete = gemme, ile = vignette du biome, variantes = obj_variantes
+	local BIOME = {
+		Savanna = "biome_savane",
+		Jungle = "biome_jungle",
+		Glacier = "biome_montagne",
+		Polar = "biome_banquise",
+		Antique = "biome_ruines",
+	}
+	local LINE_ICON = {
+		["Rareté"] = MenuKit.Style.rarity(entry.Rarity).Gem,
+		["Île"] = BIOME[entry.Island] or "carte",
+		["Variantes"] = "obj_variantes",
+		["Habitat"] = "zoo_maison",
+	}
 	for i, line in ipairs(d.Lines) do
 		local key = line:match("^([^%s:]+)")
 		local iconName = LINE_ICON[key] or (d.Locked and "cadenas" or "question")
-		MenuKit.icon(body, "LineIcon" .. i, iconName, Theme.UI.CardDull, { x = tx, y = ty + 3, w = 26, h = 26 }, "?")
+		MenuKit.picto(body, "LineIcon" .. i, iconName, Theme.UI.CardDull, { x = tx, y = ty + 2, w = 28, h = 28 }, "?")
 		local lh = (MenuKit.Style.textWidth(line, minT) * 0.84 > tw - 34) and 2 * minT + 12 or 32
 		local l = UiKit.text(body, "Line" .. i, line, math.max(18, minT), UiKit.UI.Text)
 		l.TextSize = lh > 32 and minT or math.max(18, minT)
@@ -771,16 +816,9 @@ function AlbumUI:ShowDetail(entry, variant)
 				q.Size = UDim2.new(1, 0, 0.7, 0)
 			end
 			if row.Badge then
-				local dot = UiKit.shape(
-					chip,
-					"Rarity",
-					UiKit.rgb(row.Badge.Color),
-					UDim2.new(1, -9, 0, 9),
-					UDim2.fromOffset(12, 12),
-					0,
-					6
-				)
-				dot.Name = "Rarity"
+				-- gemme de rarete (rarete_*) au lieu d'un point de couleur
+				local gem = MenuKit.gem(chip, "Rarity", row.Rarity, { x = 42, y = 20, w = 28, h = 28 })
+				gem.ZIndex = chip.ZIndex + 2
 			end
 			if row.New then
 				local tag = UiKit.text(chip, "NewTag", "NOUVEAU", 16, UiKit.WHITE, Enum.TextXAlignment.Center)
