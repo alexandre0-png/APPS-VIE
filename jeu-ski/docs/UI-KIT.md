@@ -19,19 +19,50 @@ Référence de style : un « Winter UI Kit » (panneaux de glace givrée, neige 
 5. Chargement : précharge les images du kit (ContentProvider:PreloadAsync) en arrière-plan sans bloquer ; repli propre (cadre uni arrondi) si une image échoue.
 Livraison par lots testés (Lune pour la logique pure), `check-game` vert, QA + sécurité, rien affirmé testé en Studio. Je valide visuellement ce qui peut l'être par rendu hors moteur ; le rendu réel est jugé par l'utilisateur dans Studio.
 
-## État de l'implémentation (session Interface)
-Fait : Theme/Widgets (panel, card, titleBar, button 3 états, iconButton, tabs, input, toggle, bar, hearts), Toast, HudView, MenuView, tous les écrans, TutorialView, RaceOverlay. Les découpes viennent de `Config/UIAssets` ; l'échelle réelle = échelle 1x / densité (`SkinModel.density`), donc une révision 2x ne change pas l'épaisseur des bords. `RewardFeed` est inchangé (pas d'icône dans le texte du compteur).
-Connu : hauteurs de cartes estimées (marges 9-slice non vues en rendu réel) ; pas de fondu d'apparition des cartes en liste (conflit avec UIListLayout) ; toasts : fondu + rebond, pas de glissement.
+## État de l'implémentation (session Interface, mis à jour)
+Fait : kit v2.1 photoréaliste (2x) lu depuis `Config/UIAssets` ; Theme/Widgets ; Toast, HUD, menu, tous les écrans, tutoriel, course ; système typographique (`Config/UI.Typography`, `Shared/UI/TextModel`, tests `ui_text`, `ui_skin`, `ui_qa_kit`) ; icônes 3D couronne/pièce non teintées ; logo avec repli texte.
+Les découpes viennent de `UIAssets` ; échelle réelle = échelle 1x / densité (`SkinModel.density`). `RewardFeed` inchangé.
+Connu : hauteurs de cartes estimées (marges 9-slice non vues en rendu réel) ; pas de fondu d'apparition des cartes en liste (conflit UIListLayout) ; toasts : fondu + rebond, sans glissement ; pas de curseur « Taille du texte » (réglage serveur requis) ; `W.numberWithUnit` sans appelant (balise RichText `<font size>` avec TextScaled non vérifiée) ; logo aligné à gauche sur l'écran Jouer.
 
 ## Checklist Studio (rien n'a été testé dans Studio)
-Pour chaque plateforme (PC souris/clavier, téléphone 800x360 et 390x844, tablette, manette/console) :
-1. Menu : ouverture (bouton, touche M, Start), zoom + fondu 0,16 s ; fermeture ; titre = écran courant ; aucun chevauchement titre / portefeuille / bouton fermer.
-2. Navigation : cibles >= 44 px (56 tactile) ; manette : sélection visible (anneau or), D-pad liste -> contenu et retour, la sélection reste après un achat ou un filtre.
-3. Chaque écran en fr et de (textes longs) : pas de débordement ni de texte sous le contour ; cartes à la bonne hauteur ; défilement.
-4. Boutons : survol (pas au tactile), appui avec enfoncement, désactivé grisé, « bientôt » grisé sans action.
-5. Réglages : curseurs au doigt (zone >= 44 px), boutons − / +, interrupteurs, qualité 4 niveaux, langue.
-6. HUD : 4 cartes lisibles sur neige claire et sombre, pas de collision avec les boutons de Glisse (Ski_TopRightInset).
-7. Course/bataille/freestyle : bandeau, décompte, faux départ rouge, carte de résultat, Continuer / Quitter.
-8. Tutoriel : bulle, barre de progression, Passer, détection d'étapes.
-9. Replis : images invalides -> cadres unis, aucun écran vide. Rotation / changement de langue : pas de doublon de `SkiMenu`, `SkiHud`, `SkiToasts`.
-10. « Réduire les effets » : plus aucune animation (zoom, tweens de barres, compteur, pulse).
+Cocher chaque point sur : PC (souris + clavier), téléphone 800x360 et 390x844, tablette, manette/console. Noter l'écran, la langue et la capture en cas d'échec.
+
+### A. Chargement et images
+1. Premier lancement : l'interface s'affiche sans attendre le préchargement ; aucune image blanche ou vide durable.
+2. Forcer l'échec des images (ids invalides ou hors ligne) : boutons, panneaux, onglets, barres, interrupteur en cadres unis arrondis, couleur suivant la variante (or, rouge) et l'état ; aucun écran vide.
+3. Icônes `icon_crown` et `icon_coin` (3D) : jamais teintées ; si la couronne n'est pas approuvée, pastille dorée ronde à la place.
+4. Logo (écran Jouer) : >= 240 px de large ; sinon ou si l'image échoue, nom du jeu en texte stylé.
+5. Aucune coupure de la neige en haut de la fenêtre du menu, du bandeau de titre et des cartes (CanvasGroup, listes défilantes).
+
+### B. Menu et navigation
+6. Ouverture (bouton, touche M, Start) : fondu + zoom 0,16 s ; fermeture ; titre = écran courant, qui entre en fondu avec une montée de 8 px sans fantôme ni ombre devant le texte, même après plusieurs changements d'onglet rapides.
+7. Pas de chevauchement entre portefeuille (haut gauche), bandeau de titre, bouton fermer (haut droite).
+8. Cibles interactives >= 44 px (56 tactile). Manette : anneau doré visible, D-pad liste -> contenu et retour, la sélection reste après un achat, un équipement, un filtre de carte.
+9. Entrées « bientôt » : grisées, tag visible, aucune action possible.
+10. Boutons : survol (absent au tactile), appui avec enfoncement du contenu, désactivé grisé, états hover/press sans coins carrés ni décalage de neige.
+
+### C. Écrans (en fr, de et pt au minimum)
+11. Jouer, Carte, Équipement, Boutique, Missions, Événements, Saison, Classements, Profil, Réglages, Bientôt : aucun débordement ni texte tronqué, cartes à la bonne hauteur, défilement fluide.
+12. Boutique : prix en style or avec séparateur de milliers de la langue ; bouton Acheter or avec icône pièce ; possédé en bouton clair ; double clic sans double achat.
+13. Missions et Saison : barres animées (remplissage), bouton réclamer désactivé tant que non prêt, montants formatés.
+14. Classements : onglets, top 3 (couronne non teintée, trophées argent/bronze), ligne du joueur local surlignée.
+15. Réglages : curseurs au doigt (zone >= 44 px, boutons − / + grisés aux bornes), interrupteurs On/Off, 4 niveaux de qualité, langue (change tout le texte), volumes séparés.
+16. Carte plein écran : dessin, filtres 48 px, sélection, pastilles de difficulté, barre des zones découvertes.
+
+### D. Typographie
+17. Titres en dégradé blanc -> glace avec contour marine ; vérifier que le contour reste marine (dégradé constant sur UIStroke) et non dégradé.
+18. Sous-titres en MAJUSCULES : allemand (« Kostenlos », « Gesperrt », « Abholen »), portugais, espagnol sans débordement ; ß -> SS.
+19. Contraste : texte blanc/or sur le panneau de glace et la bulle du tutoriel (mesuré 3 à 4,2:1, sauvé par le contour) ; texte bleu sur cartes pâles ; jamais de texte or sur carte pâle sans contour.
+20. Nombres : fr avec espace insécable, en avec virgule, de/es/pt/it avec point ; aucun carré « tofu » dans les polices.
+21. RichText + TextScaled : si un écran affiche un chiffre avec unité (`W.numberWithUnit`), vérifier que la balise `<font size>` est respectée ; sinon ne pas l'utiliser.
+
+### E. HUD et course
+22. HUD : 4 cartes de verre lisibles sur neige claire et sombre, chiffres en gros style, pas de collision avec les boutons de Glisse (`Ski_TopRightInset`).
+23. Course/bataille/freestyle : bandeau, décompte 3-2-1 qui pulse avec son ombre, faux départ rouge puis retour au blanc, carte de résultat (titre, lignes avec icônes, Continuer or, Quitter rouge), focus manette sur la carte de résultat (absent aujourd'hui, comme avant).
+24. Portefeuille : un gain avec le menu ouvert fait défiler le compteur avec rebond ; un 2e gain en cours de défilement reste correct.
+25. Tutoriel : bulle, barre de progression animée, Passer, détection d'étapes, offre initiale.
+
+### F. Robustesse
+26. Rotation, changement de langue, redimensionnement : pas de doublon de `SkiMenu`, `SkiHud`, `SkiToasts` dans l'Explorer ; l'état de course est rejoué.
+27. « Réduire les effets » : plus aucune animation (zoom, tweens de barres, compteurs, pulse, entrée de titre, fondu des toasts).
+28. Plusieurs minutes d'utilisation et ouvertures répétées du menu : pas de hausse de mémoire ni de threads qui tournent (compteurs).
