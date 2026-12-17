@@ -14,6 +14,8 @@ local Products = require(ReplicatedStorage.Config.Products)
 local Shop = require(ReplicatedStorage.Config.Shop)
 local PreviewModel = require(ReplicatedStorage.Shared.UI.PreviewModel)
 local ProductsFlow = require(ReplicatedStorage.Shared.UI.ProductsFlow)
+local HistoryModel = require(ReplicatedStorage.Shared.UI.HistoryModel)
+local Locale = require(ReplicatedStorage.Config.Locale)
 local ProductsModel = require(ReplicatedStorage.Shared.UI.ProductsModel)
 local ShopModel = require(ReplicatedStorage.Shared.UI.ShopModel)
 local Net = require(script.Parent.Parent.Net)
@@ -448,6 +450,30 @@ function ProductsScreen.render(container: Instance, ctx, env)
 			name = "Description",
 		})
 
+		-- Saison du Season Pass : nom de la saison et date de fin annoncée (aucun compte à rebours sans fin annoncée), ou vente terminée.
+		if row.seasonEnding or row.seasonEndsAt or row.seasonNameKey then
+			local parts = {}
+			if row.seasonNameKey and Locale.Strings[row.seasonNameKey] then
+				table.insert(parts, ctx.t(row.seasonNameKey))
+			end
+			if row.seasonEnding then
+				table.insert(parts, ctx.t("ui.products.season_closed.label"))
+			elseif row.seasonEndsAt then
+				table.insert(parts, ctx.t("ui.products.season_until.label", { date = HistoryModel.formatDate(row.seasonEndsAt) }))
+			end
+			if #parts > 0 then
+				W.label(ctx, column, {
+					text = table.concat(parts, " · "),
+					style = "caption",
+					dark = true,
+					size = 15,
+					sizeUDim = UDim2.new(1, 0, 0, ctx.px(22)),
+					order = 2,
+					name = "Season",
+				})
+			end
+		end
+
 		-- Contenu cosmétique du produit (deux colonnes), avant l'achat.
 		if #row.contents > 0 then
 			W.label(ctx, column, {
@@ -659,6 +685,23 @@ function ProductsScreen.render(container: Instance, ctx, env)
 			if ok and type(result) == "table" then
 				status = "ready"
 				flow:syncOwned(if type(result.owned) == "table" then result.owned else {})
+				-- produits bloqués et saison (Season Pass hors vente) : mêmes lignes, champs d'affichage mis à jour sur place
+				local fresh = ProductsModel.rows(
+					Products,
+					Items,
+					if type(result.owned) == "table" then result.owned else {},
+					if type(result.blocked) == "table" then result.blocked else nil,
+					if type(result.season) == "table" then result.season else nil
+				)
+				for _, row in fresh do
+					local current = rowsByKey[row.key]
+					if current then
+						current.onSale = row.onSale
+						current.seasonNameKey = row.seasonNameKey
+						current.seasonEndsAt = row.seasonEndsAt
+						current.seasonEnding = row.seasonEnding
+					end
+				end
 			else
 				status = "error"
 			end

@@ -1,4 +1,4 @@
--- Tests de l'enchaînement client des achats Robux (Shared/UI/ProductsFlow) : événements, délai de 90 s, double clic,
+-- Tests de l'enchaînement client des achats Robux (Shared/UI/ProductsFlow) : événements, délai d'attente (180 s), double clic,
 -- achat tardif, une seule fenêtre à la fois, envoi PromptPurchase uniquement sur l'action « prompt », plan d'équipement,
 -- repli d'icône, clés de texte de l'écran. Pur : aucune instance Roblox.
 local H = require("./lib/harness")
@@ -92,7 +92,7 @@ H.test("granted direct depuis loading (sans pending) accepté", function()
 	H.eq(flow:get("starter"), S.SUCCESS)
 end)
 
-H.test("délai de 90 s : loading et confirming passent en échec, puis Réessayer renvoie une demande", function()
+H.test("délai d'attente (180 s) : loading et confirming passent en échec, puis Réessayer renvoie une demande", function()
 	local flow, clock, log = newFlow()
 	flow:click("starter")
 	clock.t += ProductsFlow.Timeout - 1
@@ -110,12 +110,12 @@ H.test("délai de 90 s : loading et confirming passent en échec, puis Réessaye
 	H.eq(flow:get("starter"), S.FAILED, "confirming expire aussi")
 end)
 
-H.test("pending remet le compteur de 90 s à zéro (confirmation en cours)", function()
+H.test("pending remet le compteur d'attente à zéro (confirmation en cours)", function()
 	local flow, clock = newFlow()
 	flow:click("starter")
-	clock.t += 80
+	clock.t += ProductsFlow.Timeout - 10
 	flow:result("product", "starter", "pending")
-	clock.t += 80
+	clock.t += ProductsFlow.Timeout - 10
 	flow:tick()
 	H.eq(flow:get("starter"), S.CONFIRMING)
 	clock.t += 11
