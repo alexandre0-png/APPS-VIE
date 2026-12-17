@@ -12,6 +12,9 @@ local DecorModels = require(ReplicatedStorage:WaitForChild("Config"):WaitForChil
 
 local DecorSwap = {}
 
+-- Gares couvertes (préfixe de 15 caractères de Gondola_Station*).
+local INTERIOR: { [string]: boolean } = { ["Gondola_Station"] = true }
+
 local sizes: { [string]: { number } } = {}
 for _, m in ipairs(DecorModels.Models) do
 	sizes[m.name] = m.size
@@ -68,6 +71,9 @@ function DecorSwap.swap(placeholder: Instance, modelName: string): boolean
 			(clone :: any).CFrame = base * CFrame.new(0, (clone :: any).Size.Y / 2, 0)
 		end
 		clone:SetAttribute("SwappedFrom", placeholder.Name)
+		if INTERIOR[string.sub(modelName, 1, 15)] or string.sub(modelName, 1, 13) == "Carpet_Canopy" then
+			CollectionService:AddTag(clone, "Interior") -- gares couvertes et tapis couvert : la neige est coupée à l'intérieur (Ambiances)
+		end
 		-- Pièces lumineuses nommées par Blender : `Fenetres` (fenêtres) et `Lueur` (lampadaires) rejoignent le cycle jour/nuit (Ambiances).
 		for _, d in ipairs(clone:GetDescendants()) do
 			if d:IsA("BasePart") then
@@ -75,6 +81,14 @@ function DecorSwap.swap(placeholder: Instance, modelName: string): boolean
 					CollectionService:AddTag(d, "NightWindow")
 				elseif string.sub(d.Name, 1, 5) == "Lueur" then
 					CollectionService:AddTag(d, "NightLamp")
+					if not d:FindFirstChildWhichIsA("Light") then
+						local light = Instance.new("PointLight") -- le cycle jour/nuit (NightLights) active les lumières des pièces NightLamp
+						light.Range = 38
+						light.Brightness = 1.6
+						light.Color = Color3.fromRGB(255, 214, 150)
+						light.Enabled = false
+						light.Parent = d
+					end
 				end
 			end
 		end
@@ -93,13 +107,16 @@ function DecorSwap.swap(placeholder: Instance, modelName: string): boolean
 	return true
 end
 
--- Parcourt `root` : tout Model/Part portant ModelName reçoit son modèle s'il existe. Retourne le nombre de remplacements.
+-- Remplace tous les repères tagués DecorPlaceholder situés sous `root` (parcours des seuls repères taggés, pas de tout le Workspace).
+-- Retourne le nombre de remplacements.
 function DecorSwap.swapAll(root: Instance): number
 	local n = 0
-	for _, inst in ipairs(root:GetDescendants()) do
-		local name = inst:GetAttribute("ModelName")
-		if type(name) == "string" and not inst:GetAttribute("Swapped") and DecorSwap.swap(inst, name) then
-			n += 1
+	for _, inst in ipairs(CollectionService:GetTagged("DecorPlaceholder")) do
+		if (inst == root or root:IsAncestorOf(inst)) and not inst:GetAttribute("Swapped") then
+			local name = inst:GetAttribute("ModelName")
+			if type(name) == "string" and DecorSwap.swap(inst, name) then
+				n += 1
+			end
 		end
 	end
 	return n

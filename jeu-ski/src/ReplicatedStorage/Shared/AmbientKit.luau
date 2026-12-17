@@ -66,4 +66,19 @@ function AmbientKit.planCannons(track: any, cfg: any): { { s: number, lateral: n
 	return out
 end
 
+-- Échelle des effets (0..1) selon les réglages du joueur : qualité (Ski_Quality 1..4), réduction d'effets (Ski_ReduceEffects),
+-- échelle de particules (Ski_ParticleScale). Jamais de cumul : la plus basse des échelles s'applique.
+local QUALITY_SCALE = { [1] = 0.2, [2] = 0.5, [3] = 0.8, [4] = 1 }
+function AmbientKit.effectScale(quality: any, reduceEffects: any, particleScale: any): number
+	local q = if type(quality) == "number" and quality == quality then math.clamp(math.floor(quality + 0.5), 1, 4) else 4
+	local scale = QUALITY_SCALE[q] or 1
+	if type(particleScale) == "number" and particleScale == particleScale then
+		scale = math.min(scale, math.clamp(particleScale, 0, 1))
+	end
+	if reduceEffects == true then
+		scale = math.min(scale, 0.3)
+	end
+	return scale
+end
+
 return AmbientKit

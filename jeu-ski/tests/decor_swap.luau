@@ -52,7 +52,7 @@ H.test("calage des gares de télécabine : axe X sur la ligne (90°), décalé d
 	H.eq(p.yaw, 90)
 	H.eq(p.shift, 4)
 	H.eq(DecorFit.placement("Gondola_StationTop").shift, 4)
-	H.eq(DecorFit.placement("Chalet_A").yaw, 0)
+	H.eq(DecorFit.placement("Chalet_A").yaw, 180) -- devant = −Y dans Blender
 	H.eq(DecorFit.placement("Chalet_A").shift, 0)
 	-- écart entre voies du modèle = écart de la voie de retour du jeu
 	local LiftLogic = require("../src/ReplicatedStorage/Shared/LiftLogic")
@@ -70,6 +70,46 @@ H.test("repli procédural conservé et aucun identifiant d'asset référencé", 
 	H.ok(string.find(visuals, "if model then", 1, true) ~= nil and string.find(visuals, 'Instance.new("Part")', 1, true) ~= nil, "porteur procédural en repli")
 	H.ok(string.find(service, "pcall(DecorSwap.swapAll, liftsFolder)", 1, true) ~= nil, "swap protégé après la construction des remontées")
 	H.ok(string.find(service, "DecorFit.pylonModel(h)", 1, true) ~= nil, "pylônes tagués ModelName")
+end)
+
+H.test("lacet de 180° pour les modèles à façade (devant = −Y), aucun pour les symétriques", function()
+	for _, n in ipairs({ "Hotel_A", "Restaurant_Terrasse", "Mazot_B", "Chalet_C", "Ecole_Ski", "Banc", "Dameuse", "CanonNeige", "Sign_Trail_Red" }) do
+		H.eq(DecorFit.placement(n).yaw, 180, n)
+	end
+	for _, n in ipairs({ "Tree_Spruce_D", "Rocher_A", "Lampadaire", "Fontaine", "Souche", "Pylon_Lift_A" }) do
+		H.eq(DecorFit.placement(n).yaw, 0, n)
+	end
+	H.eq(DecorFit.placement("Gondola_StationBottom").yaw, 90)
+	H.eq(DecorFit.placement("Gondola_StationBottom").shift, 4)
+	local ac = require("@lune/fs").readFile((if require("@lune/fs").isDir("src") then "src" else "jeu-ski/src") .. "/StarterPlayer/StarterPlayerScripts/Ambient/AmbientClient.client.luau")
+	H.ok(ac:find('DecorFit.placement("Dameuse")', 1, true) ~= nil and ac:find('DecorFit.placement("CanonNeige")', 1, true) ~= nil, "AmbientClient applique le lacet")
+end)
+
+H.test("revue transversale : swap par repères taggés, TerrainReady toujours posé, attente bornée, lumière des Lueur, déplacement groupé", function()
+	local fs = require("@lune/fs")
+	local root = if fs.isDir("src") then "src" else "jeu-ski/src"
+	local swapSrc = fs.readFile(root .. "/ServerScriptService/Tracks/DecorSwap.luau")
+	local boot = fs.readFile(root .. "/ServerScriptService/Tracks/MountainBootstrap.server.luau")
+	local lift = fs.readFile(root .. "/ServerScriptService/Lifts/LiftService.server.luau")
+	local vis = fs.readFile(root .. "/StarterPlayer/StarterPlayerScripts/Lifts/LiftVisuals.client.luau")
+	H.ok(swapSrc:find('GetTagged("DecorPlaceholder")', 1, true) ~= nil and swapSrc:find("root:GetDescendants()", 1, true) == nil, "swapAll ne parcourt que les repères")
+	for _, f in ipairs({ "/ServerScriptService/Lifts/LiftService.server.luau", "/ServerScriptService/Village/VillageBuilder.luau", "/ServerScriptService/Tracks/SignBuilder.luau" }) do
+		H.ok(fs.readFile(root .. f):find('"DecorPlaceholder"', 1, true) ~= nil, "repère non taggé dans " .. f)
+	end
+	H.ok(boot:find("pcall(build)", 1, true) ~= nil, "construction sous pcall")
+	local after = boot:sub((boot:find("pcall(build)", 1, true)))
+	H.ok(after:find('SetAttribute("TerrainReady", true)', 1, true) ~= nil, "TerrainReady posé dans tous les cas")
+	H.ok(lift:find("waited < 180", 1, true) ~= nil, "attente de TerrainReady bornée")
+	H.ok(swapSrc:find('Instance.new("PointLight")', 1, true) ~= nil, "les pièces Lueur reçoivent une lumière")
+	H.ok(vis:find("BulkMoveTo", 1, true) ~= nil, "porteurs déplacés en bloc")
+	H.ok(
+		swapSrc:find('"Interior"', 1, true) ~= nil
+			and lift:find('"Interior"', 1, true) ~= nil
+			and fs.readFile(root .. "/ServerScriptService/Village/VillageBuilder.luau"):find('"Interior"', 1, true) ~= nil,
+		"tag Interior sur gares couvertes"
+	)
+	local lc = fs.readFile(root .. "/StarterPlayer/StarterPlayerScripts/Lifts/LiftClient.client.luau")
+	H.ok(lc:find('pcall(mod.hint, "lift")', 1, true) ~= nil, "indice UIController.hint(lift) à l'embarquement")
 end)
 
 H.finish("decor_swap")

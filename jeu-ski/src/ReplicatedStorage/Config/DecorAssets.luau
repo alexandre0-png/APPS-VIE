@@ -8,7 +8,6 @@ local DecorAssets = {
 	Banc = 110699351897253,
 	Banniere = 99814249570135,
 	BonhommeNeige = 87720265395735,
-
 	Bosquet_A = 134658956678824,
 	Bosquet_B = 113019849183489,
 	Bosquet_C = 125049948476531,
@@ -25,8 +24,6 @@ local DecorAssets = {
 	Dameuse = 82066087984211,
 	Dragline_Plate = 105876277139042,
 	Ecole_Ski = 86131519533240,
-	Eglise = 89337710101823,
-
 	Fontaine = 139368613524397,
 	Gondola_Cabin = 108746476165876,
 	Gondola_Cabin_LOD1 = 86681332054871,
@@ -37,7 +34,6 @@ local DecorAssets = {
 	Lamp_Night = 98439709892339,
 	Lampadaire = 88138045054232,
 	Lodge_VIP = 103313570991677,
-
 	Log_Fallen = 108295412229003,
 	Mazot_A = 122987023631312,
 	Mazot_B = 106818719105309,
@@ -70,7 +66,6 @@ local DecorAssets = {
 	Sign_Trail_Green = 79415519872739,
 	Sign_Trail_Red = 133294518551894,
 	Souche = 92668222364219,
-
 	Tree_Birch_A = 100949072433501,
 	Tree_Birch_A_LOD1 = 120276903111397,
 	Tree_Birch_A_LOD2 = 122101637857969,

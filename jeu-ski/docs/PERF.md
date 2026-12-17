@@ -42,3 +42,10 @@ Règles :
   - bas (niveau 1) : aucun post-traitement ;
   - ultra (niveau 4) : tous.
 - Neige : émetteur unique autour de la caméra, densité × `snowScale` du profil (0,2 à 1), × 0,25 si « Réduire les effets ».
+
+## Forêt et vie ambiante (2026-12-17) — plafonds posés, rien mesuré en Studio
+Forêt 100 % locale (`StarterPlayerScripts/Forest/ForestClient`), aucune pièce de forêt côté serveur (l'ancienne version serveur comptait 9 678 pièces : retirée).
+- Mesure Lune sur le massif réel (plan `Shared/ForestPlan`) : éléments (arbres + sous-bois) dans un rayon de 900 studs autour de la caméra, 920 à 1 300 selon le lieu (village 1 141, Prairie 1 301, gare des Mélèzes 921, mi-pente 317) ; dans 540 studs : 100 à 650 (village 500).
+- Plafonds dans `Config/WorldLife.Forest` : `maxItems` 1 700 (PC) / 650 (mobile), `maxChunks` 40, rayon 900 / 540 studs, qualité mobile 0,5, 40 éléments instanciés par image, un seul bloc lancé à la fois.
+- Pièces : repère procédural 1 à 3 pièces par élément (≤ 3 500 pièces au plus dense) ; modèles Blender : LOD0 seulement sous 260 studs (≈ 10 % des éléments), LOD1 sous 620, LOD2 sous 1 500 (jamais instancié au-delà du rayon). À mesurer au MicroProfiler : temps de création par image, mémoire des modèles, FPS mobile.
+- Particules (`Ambient`) : canons ≤ 14 actifs × 90 /s, dameuses 4 × 22 /s ; échelle = min(qualité 0,2/0,5/0,8/1 ; `Ski_ParticleScale` ; 0,3 si réduction d'effets) ; test `tests/ambient.luau` : ≤ 500 particules à la qualité 1.

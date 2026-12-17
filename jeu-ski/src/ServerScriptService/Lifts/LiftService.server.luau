@@ -16,8 +16,15 @@ local Limits = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Li
 local Names = (require(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Definitions")) :: any).Names
 
 -- Pylônes et câbles se posent par raycast sur le terrain : attendre la fin de MountainBootstrap.
-while not Workspace:GetAttribute("TerrainReady") do
-	task.wait(0.5)
+do
+	local waited = 0
+	while not Workspace:GetAttribute("TerrainReady") and waited < 180 do -- attente bornée : jamais de blocage définitif
+		task.wait(0.5)
+		waited += 0.5
+	end
+	if not Workspace:GetAttribute("TerrainReady") then
+		warn("[LiftService] TerrainReady absent après 180 s : construction des remontées sans attendre")
+	end
 end
 
 local BOARD_DISTANCE = 16 -- studs max entre le joueur et la gare basse pour monter
@@ -111,8 +118,12 @@ local function build(lift: any): LiftRuntime
 	local stationModel = DecorFit.stationModel(lift.type, "bottom")
 	if stationModel then
 		pad:SetAttribute("ModelName", stationModel)
+		CollectionService:AddTag(pad, "DecorPlaceholder")
 	end
 	CollectionService:AddTag(pad, "LiftBoard")
+	if lift.type == "gondola" or lift.type == "carpet" then
+		CollectionService:AddTag(pad, "Interior") -- gare couverte / tapis couvert : neige coupée à l'intérieur
+	end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Monter" -- repli ; LiftHud (client) remplace par le texte localisé (clé lift.board)
 	prompt.ObjectText = lift.name
@@ -148,6 +159,7 @@ local function build(lift: any): LiftRuntime
 				local h = math.max(pos.Y - gy, 4)
 				local pylon = part("Pylon", Vector3.new(2.5, h, 2.5), CFrame.new(pt.x, gy + h / 2, pt.z), Color3.fromRGB(110, 110, 118), Enum.Material.Metal, folder)
 				pylon:SetAttribute("PlaceholderLiftPylon", true)
+				CollectionService:AddTag(pylon, "DecorPlaceholder")
 				pylon:SetAttribute("ModelName", DecorFit.pylonModel(h)) -- remplacé par le modèle Blender s'il existe (DecorSwap)
 			end
 			if prev then
