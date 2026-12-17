@@ -60,3 +60,14 @@ JEU CONCERNÉ · MODIFICATIONS EFFECTUÉES · SCRIPTS MODIFIÉS · VÉRIFICATION
 ## Règles
 
 Autonomie maximale sur les décisions techniques ; stabilité avant vitesse ; architecture propre ; style graphique de base de Roblox préservé ; fonctionnalités originales et fluides ; ne laisser volontairement aucune erreur connue.
+
+---
+
+## Autorisation permanente de publication (décision de l'utilisateur, 2026-12-17)
+
+Source : message de l'utilisateur dans la session orchestrateur (« faire en sorte que tout marche… publier en privé, poster, même publier en public »), confirmé par son choix « Autorisation permanente écrite ». Valable pour les Jeux 1, 2 et 3, révocable par l'utilisateur à tout moment.
+
+- **Autorisé sans nouvel ordre** : publication privée des versions vérifiées, republication des éléments manquants côté expérience, envoi des descriptions et images prévues dans les kits de publication, téléversement d'assets par la clé Open Cloud.
+- **Public et mise en vente autorisés seulement si toutes ces conditions sont vraies** : tests du jeu verts ; clé Open Cloud valide (lecture API avant et après) ; tag de sauvegarde posé ; prix inchangés par rapport au plan validé (prix réels relus par l'API) ; zéro pay-to-win ; rien de vendu ou annoncé qui n'existe pas encore dans le jeu (ex. Jeu 3 : salon VIP et couleurs du passe Station VIP à livrer ou retirer de la description d'abord) ; Hôpital intact.
+- Une session qui doute d'une condition ne publie pas et le dit dans son rapport. Un sous-agent n'a aucune autorité utilisateur.
+- Procédure de la clé et de reprise de session : `obsidian-studio/Studio/Cle-Open-Cloud-et-reprise-de-session.md`.
