@@ -18,3 +18,20 @@ Référence de style : un « Winter UI Kit » (panneaux de glace givrée, neige 
 4. Lisibilité : contraste (texte blanc contouré sur glace), tailles ≥ MinFont, 6 langues (textes longs en allemand), mobile/manette (focus visible), pas de chevauchement. Aucun gameplay modifié.
 5. Chargement : précharge les images du kit (ContentProvider:PreloadAsync) en arrière-plan sans bloquer ; repli propre (cadre uni arrondi) si une image échoue.
 Livraison par lots testés (Lune pour la logique pure), `check-game` vert, QA + sécurité, rien affirmé testé en Studio. Je valide visuellement ce qui peut l'être par rendu hors moteur ; le rendu réel est jugé par l'utilisateur dans Studio.
+
+## État de l'implémentation (session Interface)
+Fait : Theme/Widgets (panel, card, titleBar, button 3 états, iconButton, tabs, input, toggle, bar, hearts), Toast, HudView, MenuView, tous les écrans, TutorialView, RaceOverlay. Les découpes viennent de `Config/UIAssets` ; l'échelle réelle = échelle 1x / densité (`SkinModel.density`), donc une révision 2x ne change pas l'épaisseur des bords. `RewardFeed` est inchangé (pas d'icône dans le texte du compteur).
+Connu : hauteurs de cartes estimées (marges 9-slice non vues en rendu réel) ; pas de fondu d'apparition des cartes en liste (conflit avec UIListLayout) ; toasts : fondu + rebond, pas de glissement.
+
+## Checklist Studio (rien n'a été testé dans Studio)
+Pour chaque plateforme (PC souris/clavier, téléphone 800x360 et 390x844, tablette, manette/console) :
+1. Menu : ouverture (bouton, touche M, Start), zoom + fondu 0,16 s ; fermeture ; titre = écran courant ; aucun chevauchement titre / portefeuille / bouton fermer.
+2. Navigation : cibles >= 44 px (56 tactile) ; manette : sélection visible (anneau or), D-pad liste -> contenu et retour, la sélection reste après un achat ou un filtre.
+3. Chaque écran en fr et de (textes longs) : pas de débordement ni de texte sous le contour ; cartes à la bonne hauteur ; défilement.
+4. Boutons : survol (pas au tactile), appui avec enfoncement, désactivé grisé, « bientôt » grisé sans action.
+5. Réglages : curseurs au doigt (zone >= 44 px), boutons − / +, interrupteurs, qualité 4 niveaux, langue.
+6. HUD : 4 cartes lisibles sur neige claire et sombre, pas de collision avec les boutons de Glisse (Ski_TopRightInset).
+7. Course/bataille/freestyle : bandeau, décompte, faux départ rouge, carte de résultat, Continuer / Quitter.
+8. Tutoriel : bulle, barre de progression, Passer, détection d'étapes.
+9. Replis : images invalides -> cadres unis, aucun écran vide. Rotation / changement de langue : pas de doublon de `SkiMenu`, `SkiHud`, `SkiToasts`.
+10. « Réduire les effets » : plus aucune animation (zoom, tweens de barres, compteur, pulse).
