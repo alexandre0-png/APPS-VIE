@@ -25,6 +25,7 @@ ErrorCodes.Shop = {
 -- Codes de la saison (clé = "season.err.<code>").
 ErrorCodes.Season = {
 	bad_tier = true,
+	bad_key = true,
 	locked = true,
 	premium = true,
 	claimed = true,

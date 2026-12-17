@@ -1,0 +1,140 @@
+-- Saison 1 (50 paliers) et fin de saison sans perte : récompenses atteintes mais non réclamées conservées, idempotence, migration.
+local H = require("./lib/harness")
+local Season = require("../src/ReplicatedStorage/Config/Season")
+local Items = require("../src/ReplicatedStorage/Config/Items")
+local SeasonCore = require("../src/ServerScriptService/Boutique/SeasonCore")
+
+local function itemOf(id)
+	for _, it in Items.List do
+		if it.id == id then
+			return it
+		end
+	end
+	return nil
+end
+
+H.test("S1 : 50 paliers, récompenses valides, piste premium cosmétique uniquement", function()
+	H.eq(Season.Current.tiers, 50, "50 paliers")
+	local nPremium = 0
+	for tier, r in Season.Premium do
+		nPremium += 1
+		H.ok(tier >= 1 and tier <= 50, "palier premium")
+		H.ok(r.item ~= nil and r.coins == nil, "premium : objet cosmétique seulement, palier " .. tier)
+		local it = itemOf(r.item)
+		H.ok(it ~= nil and it.source == "season" and it.season == "S1", "objet de saison " .. r.item)
+	end
+	H.ok(nPremium >= 10, "piste premium fournie")
+	local coins, items = 0, 0
+	for tier, r in Season.Free do
+		H.ok(tier >= 1 and tier <= 50, "palier gratuit")
+		if r.coins then
+			coins += r.coins
+			H.ok(r.coins >= 100 and r.coins <= 300, "pièces plausibles")
+		else
+			items += 1
+			H.ok(itemOf(r.item) ~= nil, "objet " .. r.item)
+		end
+	end
+	H.ok(coins <= 5000, "pièces de la piste gratuite bornées (" .. coins .. ")")
+	H.ok(items >= 6, "objets gratuits")
+	H.ok(Season.Free[50] ~= nil and Season.Premium[50] ~= nil, "récompense finale sur les deux pistes")
+end)
+
+local function season2()
+	-- S1 terminée : sa définition passe dans Archive ; la saison courante devient S2.
+	local archive = { S1 = { tiers = Season.Current.tiers, pointsPerTier = Season.Current.pointsPerTier, Free = Season.Free, Premium = Season.Premium } }
+	return SeasonCore.new({
+		Current = { id = "S2", nameKey = "season.s1.name", endsAt = 0, tiers = 20, pointsPerTier = 100 },
+		PointsByActivity = {},
+		DailyPointsCap = 300,
+		Free = { [1] = { coins = 50 } },
+		Premium = {},
+		Archive = archive,
+	})
+end
+
+H.test("fin de saison : récompenses atteintes non réclamées conservées, premium seulement si acheté", function()
+	local s1 = SeasonCore.new(Season)
+	local st = s1:normalize({})
+	s1:unlockPremium(st)
+	st.points = 15 * Season.Current.pointsPerTier -- palier 15
+	st.claimedFree["1"] = true
+	local s2 = season2()
+	s2:normalize(st)
+	H.eq(st.id, "S2")
+	H.eq(st.points, 0)
+	H.eq(st.premium, false)
+	H.eq(st.history.S1.tier, 15, "palier atteint conservé")
+	H.eq(st.history.S1.premium, true)
+	H.ok(st.pending["S1:free:3"] == true and st.pending["S1:free:1"] == nil, "gratuit non réclamé gardé, réclamé écarté")
+	H.ok(st.pending["S1:premium:1"] == true and st.pending["S1:premium:14"] == true, "premium atteint gardé")
+	H.ok(st.pending["S1:premium:18"] == nil and st.pending["S1:free:17"] == nil, "palier non atteint : rien")
+end)
+
+H.test("sans premium : pas de récompense premium en attente", function()
+	local s1 = SeasonCore.new(Season)
+	local st = s1:normalize({})
+	st.points = Season.Current.tiers * Season.Current.pointsPerTier
+	season2():normalize(st)
+	for key in st.pending do
+		H.ok(not string.find(key, ":premium:", 1, true), "premium absent " .. key)
+	end
+	H.ok(st.pending["S1:free:50"] == true, "dernière récompense gratuite")
+end)
+
+H.test("réclamation d'une saison passée : une seule fois, clés hostiles refusées", function()
+	local s1 = SeasonCore.new(Season)
+	local st = s1:normalize({})
+	st.points = 5 * Season.Current.pointsPerTier
+	local s2 = season2()
+	s2:normalize(st)
+	local ok, _, reward, season, track, tier = s2:canClaimPast(st, "S1:free:3")
+	H.ok(ok and reward.coins == Season.Free[3].coins and season == "S1" and track == "free" and tier == 3, "récupérable")
+	s2:markClaimedPast(st, "S1:free:3")
+	H.eq(select(2, s2:canClaimPast(st, "S1:free:3")), "claimed", "pas deux fois")
+	for _, bad in { "", "S1", "S1:vip:3", "S1:free:x", "S9:free:3", string.rep("a", 80), 12, "S1:free:3\n", "S1:free:99" } do
+		local okBad = s2:canClaimPast(st, bad :: any)
+		H.ok(not okBad, "refusé : " .. tostring(bad))
+	end
+	-- clé en attente mais saison inconnue de l'archive : refusée (pas d'invention de récompense)
+	st.pending["S7:free:3"] = true
+	H.eq(select(2, s2:canClaimPast(st, "S7:free:3")), "bad_key")
+end)
+
+H.test("migration : ancien profil (sans pending/history, sans id) normalisé sans erreur ; settle idempotent", function()
+	local c = season2()
+	local legacy = { points = 50, premium = true }
+	c:normalize(legacy)
+	H.ok(type(legacy.pending) == "table" and type(legacy.history) == "table", "champs créés")
+	H.eq(next(legacy.pending), nil, "rien à conserver sans id")
+	local st = SeasonCore.new(Season):normalize({})
+	st.points = 3 * Season.Current.pointsPerTier
+	c:normalize(st)
+	local before = {}
+	for k in st.pending do
+		before[k] = true
+	end
+	c:normalize(st) -- déjà en S2 : rien ne change
+	for k in before do
+		H.ok(st.pending[k] == true, "stable " .. k)
+	end
+	-- données hostiles
+	local hostile = { id = "S1", points = "x", claimedFree = 5, premium = true }
+	c:normalize(hostile)
+	H.eq(hostile.id, "S2")
+end)
+
+H.test("aperçu : récompenses passées listées triées, bornées", function()
+	local st = SeasonCore.new(Season):normalize({})
+	st.points = Season.Current.tiers * Season.Current.pointsPerTier
+	local c = season2()
+	c:normalize(st)
+	local p = c:preview(st)
+	H.ok(#p.past > 0 and #p.past <= 300, "past")
+	for i = 2, #p.past do
+		local a, b = p.past[i - 1], p.past[i]
+		H.ok(a.season < b.season or (a.season == b.season and (a.track < b.track or (a.track == b.track and a.tier < b.tier))), "tri")
+	end
+end)
+
+H.finish("season_rollover")

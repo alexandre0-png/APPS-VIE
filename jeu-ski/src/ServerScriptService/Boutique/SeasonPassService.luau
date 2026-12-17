@@ -115,6 +115,39 @@ function SeasonPassService.claim(player: Player, track: string, tier: number)
 	return true
 end
 
+-- Récupère une récompense d'une saison terminée (non réclamée à l'époque) : même txId que la réclamation normale.
+function SeasonPassService.claimPast(player: Player, key: any)
+	local state = readState(player)
+	if state == nil then
+		return false, "not_loaded"
+	end
+	local ok, err, reward, season, track, tier = core:canClaimPast(state, key)
+	if not ok then
+		return false, err
+	end
+	if reward.item then
+		local granted, e = Inventory.grant(player, reward.item)
+		if not granted then
+			return false, tostring(e)
+		end
+	elseif reward.coins then
+		local txId = string.format("season:%s:%s:%d:%d", season, track, tier, player.UserId)
+		local r = Economy.grant(player, "season_reward", { coins = reward.coins }, { txId = txId })
+		if not r.ok then
+			return false, r.err
+		end
+	end
+	local marked = mutate(player, function(s)
+		core:markClaimedPast(s, key)
+		return true
+	end)
+	if not marked then
+		return false, "not_loaded"
+	end
+	notify(player)
+	return true
+end
+
 function SeasonPassService.init(deps)
 	PlayerData = deps.playerData
 	Economy = deps.economy

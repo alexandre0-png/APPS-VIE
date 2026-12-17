@@ -31,6 +31,8 @@ local PlayerData = safeRequire("PlayerData")
 local Economy = safeRequire("Economy")
 local Progression = safeRequire("Progression")
 local Missions = safeRequire("Missions")
+local Achievements = safeRequire("Achievements")
+local Live = safeRequire("Live")
 local Boutique = safeRequire("Boutique")
 local Analytics = safeRequire("Analytics")
 local Competitions = safeRequire("Competitions")
@@ -64,6 +66,10 @@ start("Boutique", Boutique, function()
 	assert(PlayerData and Economy, "PlayerData et Economy requis")
 	Boutique.init({ playerData = PlayerData, economy = Economy, router = RemoteRouter })
 end)
+start("Live", Live, function()
+	assert(PlayerData and Economy and RemoteRouter, "PlayerData, Economy et RemoteRouter requis")
+	Live.init({ playerData = PlayerData, economy = Economy, router = RemoteRouter })
+end)
 start("Progression", Progression, function()
 	assert(PlayerData and Economy, "PlayerData et Economy requis")
 	Progression.init({
@@ -72,14 +78,22 @@ start("Progression", Progression, function()
 		router = RemoteRouter,
 		missions = Missions,
 		-- multiplicateur des passes (activité obligatoire) ; absent si Boutique n'a pas démarré
-		multiplier = Boutique and Boutique.GamePasses and Boutique.GamePasses.multiplier,
+		-- + week-end double XP (Live) pour tous les joueurs, borné par Economy.MaxMultiplier
+		multiplier = (function()
+			local pass = Boutique and Boutique.GamePasses and Boutique.GamePasses.multiplier
+			return if Live then Live.wrapMultiplier(pass) else pass
+		end)(),
 		-- points de saison (Boutique) : gagnés par l'activité en jeu, jamais par un achat
 		season = Boutique and Boutique.Season,
 	})
 end)
+start("Achievements", Achievements, function()
+	assert(PlayerData and RemoteRouter, "PlayerData et RemoteRouter requis")
+	Achievements.init({ playerData = PlayerData, router = RemoteRouter, inventory = Boutique and Boutique.Inventory })
+end)
 start("Missions", Missions, function()
 	assert(PlayerData and Economy and Progression, "PlayerData, Economy et Progression requis")
-	Missions.init({ playerData = PlayerData, economy = Economy, router = RemoteRouter, progression = Progression })
+	Missions.init({ playerData = PlayerData, economy = Economy, router = RemoteRouter, progression = Progression, achievements = Achievements, live = Live })
 end)
 start("PlayerSettings", PlayerSettings, function()
 	assert(PlayerData and RemoteRouter, "PlayerData et RemoteRouter requis")
