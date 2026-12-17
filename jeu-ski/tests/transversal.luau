@@ -19,4 +19,30 @@ H.test("C2 piste d'essai : jamais construite hors Studio sans l'attribut DevTrac
 	H.eq(calls, 1, "un seul appel")
 end)
 
+H.test("LocaleUI : aucune clé définie deux fois (les fusions par union peuvent dupliquer un bloc k(...))", function()
+	local src = fs.readFile("src/ReplicatedStorage/Config/LocaleUI.luau")
+	local seen, dups = {}, {}
+	for key in string.gmatch(src, '\nk%(%s*"([^"]+)"') do
+		if seen[key] then
+			table.insert(dups, key)
+		end
+		seen[key] = true
+	end
+	H.eq(#dups, 0, "doublons : " .. table.concat(dups, ", "))
+end)
+
+H.test("Remotes : aucun nom déclaré deux fois dans Definitions", function()
+	local src = fs.readFile("src/ReplicatedStorage/Remotes/Definitions.luau")
+	local names = string.match(src, "Names = (%b{})")
+	H.ok(names, "table Names")
+	local seen, dups = {}, {}
+	for name in string.gmatch(names, '\n%s+([%w_]+) = "[%w_]+",') do
+		if seen[name] then
+			table.insert(dups, name)
+		end
+		seen[name] = true
+	end
+	H.eq(#dups, 0, "doublons : " .. table.concat(dups, ", "))
+end)
+
 H.finish("transversal")
