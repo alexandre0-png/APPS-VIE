@@ -39,6 +39,8 @@ Fusion finale (2026-12-17) : Économie 7751433f, Boutique 68cdcdc0, Compétition
 Corrigés après l'audit de sécurité : vol au-dessus de la carte en glisse (M4, sol exigé), jobId Studio partagé (F3) ; classements (M6, M7 : Compétitions c147ae24) ; Boutique 235c60d1 : achat en attente unique (M1), fin de saison (M2), prix réel via GetProductInfo (M3), F4, F5 ; Glisse : descente payée seulement avec canEnterTrack (M5) ; Montagne : désynchronisation de remontée à 3 échantillons (F7).
 Corrigés pendant la revue transversale : remontées arrêtées après la 1re arrivée (C1), piste d'essai et SpawnLocation en production (C2), apparition avant le monde (CharacterSpawn), particules mobiles, pcall de MountainBootstrap, swapAll ciblé, lampadaires (Montagne), GamePassCore.gone (Boutique).
 
+**Finition du monde (2026-12-17, claude/ski-finition-monde)** : panneaux et piquets en modèles Blender, skieurs PNJ, passagers, avalanche de signalisation, piétons, revue des 18 pistes ; `check-game` vert, tests Lune `world_signs`, `npc_skiers`, `avalanche`, `pedestrians`, `world_review`. Rien de tout cela n'a tourné dans Studio.
+
 ### Non testé dans Studio
 Tout le jeu : rien n'a tourné dans le moteur Roblox. En priorité :
 - chargement des modèles (LoadAsset, propriété du créateur) ;

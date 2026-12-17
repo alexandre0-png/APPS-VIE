@@ -64,3 +64,21 @@ Constantes de tous les niveaux : 1 couche d'`Atmosphere` ; 1 seul émetteur de p
 
 Non mesuré (aucun Studio dans l'environnement) : images par seconde réelles sur mobile en tempête, coût GPU de l'atmosphère, des nuages et des post-traitements, coût réel des particules et des lumières Future, mémoire audio, latence des raycasts. Les plafonds ci-dessus bornent le travail demandé, pas le temps qu'il prend.
 
+
+## Monde vivant, balisage et figurants (2026-12-17, branche claude/ski-finition-monde) — plafonds posés et testés sous Lune, RIEN mesuré en Studio
+Tout ce qui suit est local (client) sauf le balisage, aucun Remote, aucune collision, `CastShadow = false`. Tests : `tests/world_signs.luau`, `npc_skiers.luau`, `avalanche.luau`, `pedestrians.luau`, `world_review.luau`.
+
+| Élément | Plafond | Détail |
+|---|---|---|
+| Piquets de limite `Pole_Marker` (serveur, balisage) | 662 piquets = 3 310 pièces (5 pièces/modèle, 186 tris) sur les 18 pistes ouvertes | un tous les 60 studs (`SignPlan.LIMIT_POLE_SPACING`) ; le repère procédural est supprimé après remplacement (`SwapDestroy`), jamais doublé ; test : ≤ 3 500 pièces |
+| Piquets de bord de piste (procéduraux) | ≈ 1 690 pièces | couleur de difficulté, pas de modèle correspondant ; non remplacés |
+| Panneaux (`SignPlan`) | 348 panneaux (≈ 2 pièces chacun, procéduraux) dont 18 panneaux de piste `Sign_Trail_*` (8 pièces/modèle) | test : ≤ 400 panneaux ; texte sur plaque invisible (SurfaceGui double face, `MaxDistance` 160) |
+| Filets `Net_Fence_8` | ≤ 14 par zone de rochers (5 pièces/modèle) | repère supprimé après remplacement |
+| Skieurs PNJ | ≤ 12 simultanés (PC), 6 (qualité 2 / mobile), 2 (qualité 1) ; 3-4 avec « Réduire les effets » | 5 pièces chacun (≤ 60), 2 traces (`Trail`) chacun seulement si échelle d'effets ≥ 0,45 (≤ 24 traces) ; rayon 420 studs (PC) / 260 (mobile) ; sélection recalculée à 2 Hz, placement à chaque image (≤ 12 × 4 raycasts-free : hauteur calculée, pas de raycast) ; 26 définitions planifiées au plus |
+| Passagers de remontées | ≤ 60 porteurs par remontée proche (`MAX_VISUALS`), 60 % (télécabine) / 70 % (siège) occupés, moitié en qualité réduite | 1 pièce par passager, déplacée dans le même `BulkMoveTo` que les porteurs |
+| Piétons du village | ≤ 8 (PC), 4 à 0,5, 2 au minimum ; de jour seulement (7 h 30 – 17 h 30) | 4 pièces chacun (≤ 32) ; rayon 190 studs ; 14 définitions |
+| Avalanche de signalisation | ≤ 2 coulées visibles, 1 émetteur chacune | ≤ 160 particules/s × échelle d'effets, durée de vie 2,2-3,6 s soit ≤ ≈ 580 particules vivantes par coulée à pleine qualité (≤ 1 160 au total) ; 1 son de grondement + 1 cloche par coulée ; rayon d'activation 520 / 340 studs |
+| Fumée de cheminée (village) | ≤ 20 émetteurs (`WorldLife.Village.maxSmoke`, déjà posés) | inchangé |
+| Lampes de nuit | plafonnées par profil qualité (`Ambiences`) : 4 / 8 / 16 / 32 | inchangé |
+
+Pire cas ajouté par cette lot sur un client PC au village avec 12 skieurs, 8 piétons et l'avalanche : ≈ 100 pièces mobiles, ≤ 24 traces et ≤ 1 200 particules. À mesurer au MicroProfiler (coût des `CFrame` par image, `Trail`, mémoire des 3 310 pièces de piquets en streaming) avant publication publique.
