@@ -38,7 +38,7 @@ local function segment(parent: Instance, canvasSize: Vector2, a: { number }, b: 
 	}, parent)
 end
 
--- env : { onShown() } (le contrôleur y branche le tutoriel « open_map »).
+-- env : { onShown(), goToStart(trackId) -> boolean (envoi au serveur) } (le contrôleur y branche le tutoriel « open_map »).
 function MapScreen.render(container: Instance, ctx, env)
 	local root = W.frame(container, { Size = UDim2.fromScale(1, 1), Name = "Map" })
 	W.padding(root, ctx.px(10))
@@ -124,6 +124,7 @@ function MapScreen.render(container: Instance, ctx, env)
 	})
 	local redraw
 	local rebuildLists
+	local refreshGo
 	-- Retour : visible seulement quand une entité est sélectionnée (désélection claire, manette comprise).
 	local backBtn = W.button(ctx, sideScroll, {
 		text = ctx.t("ui.common.back.btn"),
@@ -135,8 +136,47 @@ function MapScreen.render(container: Instance, ctx, env)
 			selected = nil
 			info.Text = ctx.t("ui.map.select.hint")
 			backBtn.Visible = false
+			refreshGo()
 			rebuildLists()
 			redraw()
+		end,
+	})
+	-- « Aller au départ » : visible quand une piste est sélectionnée ; le serveur décide (licence, secteur, état). Délai local de 8 s.
+	local GO_COOLDOWN = 8
+	local goBtn
+	local goUntil = 0
+	refreshGo = function()
+		if not goBtn then
+			return
+		end
+		local waiting = os.clock() < goUntil
+		goBtn.Visible = selected ~= nil and selected.kind == "track" and env ~= nil and env.goToStart ~= nil
+		W.setDisabled(goBtn, waiting)
+		local label = W.buttonLabel(goBtn)
+		if label then
+			label.Text = if waiting then ctx.t("ui.map.gostart.wait.btn") else ctx.t("ui.map.gostart.btn")
+		end
+	end
+	goBtn = W.button(ctx, sideScroll, {
+		text = ctx.t("ui.map.gostart.btn"),
+		sizeUDim = UDim2.new(1, 0, 0, ctx.size(48)),
+		order = 6,
+		name = "GoToStart",
+		visible = false,
+		kind = "primary",
+		onClick = function()
+			if os.clock() < goUntil or not selected or selected.kind ~= "track" or not env or not env.goToStart then
+				return
+			end
+			if env.goToStart(selected.id) then
+				goUntil = os.clock() + GO_COOLDOWN
+				refreshGo()
+				task.delay(GO_COOLDOWN + 0.1, function()
+					if alive then
+						refreshGo()
+					end
+				end)
+			end
 		end,
 	})
 	local filterBox = W.frame(sideScroll, {
@@ -171,6 +211,7 @@ function MapScreen.render(container: Instance, ctx, env)
 		selected = entity
 		info.Text = describe(entity)
 		backBtn.Visible = entity ~= nil
+		refreshGo()
 		redraw()
 	end
 
@@ -586,6 +627,7 @@ function MapScreen.render(container: Instance, ctx, env)
 				selected = found
 				info.Text = describe(selected)
 				backBtn.Visible = found ~= nil
+				refreshGo()
 			end
 			rebuildLists()
 			redraw()

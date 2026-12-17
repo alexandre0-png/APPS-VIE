@@ -44,6 +44,12 @@ local function build()
 	if not okL then
 		warn("[Landmarks] échec de construction : " .. tostring(errL))
 	end
+	local okB, nBoards = pcall(function()
+		return (require(script.Parent:WaitForChild("DepartureBoards")) :: any).build()
+	end)
+	if not okB then
+		warn("[Mountain] panneaux « Départs » : " .. tostring(nBoards))
+	end
 	-- Remplacement des repères procéduraux par les modèles Blender présents dans ServerStorage.DecorModels (repli procédural sinon).
 	local okS, swapped = pcall(DecorSwap.swapAll, Workspace)
 	if okS and swapped > 0 then

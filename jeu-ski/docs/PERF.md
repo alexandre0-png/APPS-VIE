@@ -70,8 +70,8 @@ Tout ce qui suit est local (client) sauf le balisage, aucun Remote, aucune colli
 
 | Élément | Plafond | Détail |
 |---|---|---|
-| Piquets de limite `Pole_Marker` (serveur, balisage) | 662 piquets = 3 310 pièces (5 pièces/modèle, 186 tris) sur les 18 pistes ouvertes | un tous les 60 studs (`SignPlan.LIMIT_POLE_SPACING`) ; le repère procédural est supprimé après remplacement (`SwapDestroy`), jamais doublé ; test : ≤ 3 500 pièces |
-| Piquets de bord de piste (procéduraux) | ≈ 1 690 pièces | couleur de difficulté, pas de modèle correspondant ; non remplacés |
+| Piquets de limite `Pole_Marker` (CLIENT, par rayon) | ≤ 250 pièces vivantes sur PC (50 piquets de 5 pièces), ≤ 120 sur mobile (24 piquets), rayon 420 / 260 studs | 662 positions planifiées (60 studs, 18 pistes) mais jamais instanciées toutes : sélection des plus proches à 2 Hz (`Shared/PoleKit`), détruits au loin ; repli procédural 1 pièce si le modèle manque (≤ 250 / 120 pièces aussi) ; AUCUNE pièce serveur ; test `world_signs` |
+| Piquets de bord de piste (CLIENT, par rayon) | ≤ 220 pièces vivantes sur PC, ≤ 110 sur mobile, rayon 300 / 180 studs | 1 690 positions planifiées (20 studs, couleur de difficulté, 1 pièce chacun), jamais toutes instanciées ; plafond séparé de celui des limites ; AUCUNE pièce serveur (seuls EntryL/EntryR des freeride restent) ; total piquets locaux ≤ 470 pièces PC / 230 mobile |
 | Panneaux (`SignPlan`) | 348 panneaux (≈ 2 pièces chacun, procéduraux) dont 18 panneaux de piste `Sign_Trail_*` (8 pièces/modèle) | test : ≤ 400 panneaux ; texte sur plaque invisible (SurfaceGui double face, `MaxDistance` 160) |
 | Filets `Net_Fence_8` | ≤ 14 par zone de rochers (5 pièces/modèle) | repère supprimé après remplacement |
 | Skieurs PNJ | ≤ 12 simultanés (PC), 6 (qualité 2 / mobile), 2 (qualité 1) ; 3-4 avec « Réduire les effets » | 5 pièces chacun (≤ 60), 2 traces (`Trail`) chacun seulement si échelle d'effets ≥ 0,45 (≤ 24 traces) ; rayon 420 studs (PC) / 260 (mobile) ; sélection recalculée à 2 Hz, placement à chaque image (≤ 12 × 4 raycasts-free : hauteur calculée, pas de raycast) ; 26 définitions planifiées au plus |
@@ -81,4 +81,6 @@ Tout ce qui suit est local (client) sauf le balisage, aucun Remote, aucune colli
 | Fumée de cheminée (village) | ≤ 20 émetteurs (`WorldLife.Village.maxSmoke`, déjà posés) | inchangé |
 | Lampes de nuit | plafonnées par profil qualité (`Ambiences`) : 4 / 8 / 16 / 32 | inchangé |
 
-Pire cas ajouté par cette lot sur un client PC au village avec 12 skieurs, 8 piétons et l'avalanche : ≈ 100 pièces mobiles, ≤ 24 traces et ≤ 1 200 particules. À mesurer au MicroProfiler (coût des `CFrame` par image, `Trail`, mémoire des 3 310 pièces de piquets en streaming) avant publication publique.
+Pire cas ajouté par ce lot sur un client PC au village avec 12 skieurs, 8 piétons, 250 pièces de piquets et l'avalanche : ≈ 350 pièces ancrées, ≤ 24 traces et ≤ 1 200 particules. À mesurer au MicroProfiler (coût des `CFrame` par image, `Trail`, mémoire des 3 310 pièces de piquets en streaming) avant publication publique.
+
+Panneaux « Départs » : 6 panneaux serveur (2 pièces chacun) + 1 ProximityPrompt chacun. « Aller au départ » : 1 Remote c2s limité à 1 / 8 s, aucun coût continu.

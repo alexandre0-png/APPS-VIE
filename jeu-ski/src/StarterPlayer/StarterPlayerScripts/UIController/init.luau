@@ -239,7 +239,7 @@ end
 -- les écrans d'achat n'attendent pas une réponse à une demande qui n'a pas été envoyée.
 local lastFired: { [string]: number } = {}
 -- Délais d'anti-rebond propres à certaines remotes : l'achat attend le délai serveur (1,5 s) ; MarkHint n'est jamais perdu (ids distincts).
-local DEBOUNCE: { [string]: number } = { PromptPurchase = 1.6, MarkHint = 0 }
+local DEBOUNCE: { [string]: number } = { PromptPurchase = 1.6, MarkHint = 0, RequestGoToStart = 8 }
 local function fireRemote(name: string, ...: any): boolean
 	if not Names[name] then
 		return false
@@ -291,6 +291,9 @@ local function buildViews()
 
 	renderers.map = function(container: Instance, c)
 		return MapScreen.render(container, c, {
+			goToStart = function(trackId: string): boolean
+				return fireRemote("RequestGoToStart", trackId)
+			end,
 			onShown = function()
 				if tutorial then
 					tutorial:notify("open_map")
@@ -683,6 +686,41 @@ local function bindRemotes()
 				end)
 			end
 		end
+	end)
+	-- « Aller au départ » : réponse du serveur (GoToStartResult). Succès : fondu bref et fermeture du menu ; refus : message localisé.
+	task.spawn(function()
+		if not Names.GoToStartResult then
+			return
+		end
+		local ok, remote = pcall(Remotes.get, Names.GoToStartResult)
+		if not ok then
+			return
+		end
+		local fadeGui = Instance.new("ScreenGui")
+		fadeGui.Name = "SkiGoToStartFade"
+		fadeGui.ResetOnSpawn = false
+		fadeGui.IgnoreGuiInset = true
+		fadeGui.DisplayOrder = 40
+		fadeGui.Parent = player:WaitForChild("PlayerGui")
+		local fade = Instance.new("Frame")
+		fade.Size = UDim2.fromScale(1, 1)
+		fade.BackgroundColor3 = Color3.new(0, 0, 0)
+		fade.BackgroundTransparency = 1
+		fade.BorderSizePixel = 0
+		fade.Active = false
+		fade.Parent = fadeGui;
+		(remote :: RemoteEvent).OnClientEvent:Connect(function(success: any, info: any)
+			if success == true then
+				showToast(text:t("ui.map.gostart.ok.body", State.language))
+				UIController.closeMenu()
+				local TweenService = game:GetService("TweenService")
+				fade.BackgroundTransparency = 0
+				TweenService:Create(fade, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 1 }):Play()
+			elseif type(info) == "string" then
+				local key = "ui.map.gostart." .. info .. ".body"
+				showToast(text:t(if Locale.Strings[key] then key else "ui.map.gostart.busy.body", State.language), true)
+			end
+		end)
 	end)
 	-- Mission terminée en jeu (MissionReady, serveur) : toast discret avec le titre de la mission, jamais bloquant.
 	task.spawn(function()

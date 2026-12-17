@@ -88,6 +88,8 @@ local Names = {
 	GlisseRestart = "GlisseRestart", -- () demande de retour au départ (refusée si mort, à pied, en attente ou trop rapprochée)
 	GlisseRestartOk = "GlisseRestartOk", -- s2c (startCFrame) départ imposé par le serveur ; le client s'y place
 	GlisseRestartDenied = "GlisseRestartDenied", -- s2c (raison: string, attente: number) refus motivé (message localisé côté client)
+	RequestGoToStart = "RequestGoToStart", -- c2s (trackId) « Aller au départ » : le serveur décide (licence, secteur, état) et place via AntiExploit.reposition
+	GoToStartResult = "GoToStartResult", -- s2c (ok: boolean, trackIdOuRaison: string) réponse ; raisons : closed | licence | busy | area | cooldown
 	GlisseTrickGrab = "GlisseTrickGrab", -- (grab, maintien s) annonce d'un grab en l'air ; le serveur décide s'il compte
 	FreestyleResult = "FreestyleResult", -- s2c ({score, tricks, combos, bestCombo, rewarded}) fin de session freestyle
 	PlayEmote = "PlayEmote", -- (slot 1..4) c2s : demande d'emote ; le serveur valide, puis publie les attributs SkiEmote / SkiEmoteSeq du personnage
@@ -252,6 +254,15 @@ local Definitions = {
 		rate = { max = 2, per = 3 },
 		args = {},
 	},
+	[Names.RequestGoToStart] = {
+		kind = "Event",
+		direction = "c2s",
+		rate = { max = 1, per = 8 },
+		args = {
+			{ type = "string", maxLen = 40 },
+		},
+	},
+	[Names.GoToStartResult] = { kind = "Event", direction = "s2c" },
 	[Names.GlisseRestartOk] = { kind = "Event", direction = "s2c" },
 	[Names.GlisseRestartDenied] = { kind = "Event", direction = "s2c" },
 	[Names.GlisseTrickGrab] = {

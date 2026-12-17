@@ -36,6 +36,7 @@ Limits.Movement = {
 		"battle_spawn", -- apparition / réapparition en bataille (Compétitions)
 		"contest_place", -- placement d'un concours freestyle (Compétitions)
 		"spawn", -- réapparition générique (village)
+		"go_to_start", -- « Aller au départ » depuis la carte ou le panneau Départs (Glisse)
 	},
 }
 
