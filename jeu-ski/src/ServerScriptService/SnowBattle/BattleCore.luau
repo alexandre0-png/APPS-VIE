@@ -256,7 +256,7 @@ local function eliminate(self, victim, killer, now: number, events)
 	})
 end
 
-local function damagePlayer(self, victim, attacker, amount: number, now: number, events)
+local function damagePlayer(self, victim, attacker, amount: number, now: number, events, at)
 	victim.hp -= amount
 	victim.lastDamagedAt = now
 	if attacker then
@@ -269,6 +269,8 @@ local function damagePlayer(self, victim, attacker, amount: number, now: number,
 		attacker = attacker and attacker.key,
 		damage = amount,
 		hp = math.max(0, victim.hp),
+		pos = at, -- point d'impact (chiffre de dégâts flottant)
+		from = attacker and attacker.pos or nil, -- position du tireur au moment du coup (flèche de provenance chez la victime)
 	})
 	if victim.hp <= 0 then
 		eliminate(self, victim, attacker, now, events)
@@ -371,8 +373,9 @@ local function stepProjectile(self, slot, dt: number, now: number, events)
 		slot.age += sub
 		if victim and (not worldS or bestS <= worldS) then
 			local dmg = self.ball.damage(slot.travelled, sb)
-			table.insert(events, { type = "impact", id = slot.id, pos = self.geo.lerp(a, b, bestS), reason = "player" })
-			damagePlayer(self, victim, owner, dmg, now, events)
+			local at = self.geo.lerp(a, b, bestS)
+			table.insert(events, { type = "impact", id = slot.id, pos = at, reason = "player" })
+			damagePlayer(self, victim, owner, dmg, now, events, at)
 			self.pool:release(slot)
 			return
 		elseif worldS then

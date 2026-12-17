@@ -954,6 +954,7 @@ local function loadCompetitions(players, progression)
 		RaceRewards = real("../src/ServerScriptService/Competitions/RaceRewards"),
 		RewardBridge = real("../src/ServerScriptService/Competitions/RewardBridge"),
 		Records = real("../src/ServerScriptService/Competitions/Records"),
+		Jury = real("../src/ServerScriptService/Competitions/Jury"),
 	}
 	local RS = {
 		Config = {

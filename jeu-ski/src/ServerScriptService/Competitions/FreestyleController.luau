@@ -199,6 +199,11 @@ function Controller:join(key: any)
 		self.counter += 1
 		local id = string.format("f%d_%d", self.counter, math.floor(now))
 		c = { id = id, zone = zone, core = self.d.modules.ContestCore.new(self.d.cfg, id) }
+		local J = self.d.modules.Jury
+		if J and self.d.cfg.Jury then
+			c.jury = J.new(self.d.cfg.Jury)
+			c.event = zone.event or self.d.cfg.Jury.DefaultEvent
+		end
 		self.contests[id] = c
 		self.openLobby = id
 		self.stats.contests += 1
@@ -231,6 +236,7 @@ function Controller:leave(key: string)
 	end
 	if c then
 		c.core:removePlayer(key)
+		-- le joueur parti garde ses figures jusqu'à la fin (classement « incomplet ») : rien à purger ici, le jury meurt avec le concours
 		if c.core.phase == "lobby" and #c.core.order == 0 then
 			release(self, c)
 		end
@@ -249,6 +255,74 @@ function Controller:forget(key: string)
 	self.lastAction[key] = nil
 end
 
+-- Figure validée par Glisse (FreestyleApi.trickLanded) : retenue pour la note du jury de la manche EN COURS seulement
+-- (hors manche, entracte ou lobby : ignorée). Le client ne fournit rien.
+function Controller:onTrick(key: string, trick: any)
+	local id = self.byPlayer[key]
+	local c = id and self.contests[id]
+	if not c or not c.jury or c.core.phase ~= "running" then
+		return false
+	end
+	local p = c.core.players[key]
+	if not p or not p.connected then
+		return false
+	end
+	return c.jury:add(key, c.core.round, trick)
+end
+
+-- Classement provisoire (total des manches jouées) : { { key, total } } trié, 5 premiers.
+local function provisional(c)
+	local list = {}
+	for _, k in c.core.order do
+		local p = c.core.players[k]
+		local total = 0
+		for _, r in p.runs do
+			total += r.score
+		end
+		table.insert(list, { key = k, total = total, connected = p.connected })
+	end
+	table.sort(list, function(a, b)
+		if a.total ~= b.total then
+			return a.total > b.total
+		end
+		return a.key < b.key
+	end)
+	return list
+end
+
+-- Résultat de la manche qui vient de se terminer : score mesuré, notes du jury, rang provisoire, tableau des 5 premiers.
+local function sendRoundResult(self, c, round: number)
+	local list = provisional(c)
+	local top = {}
+	for i = 1, math.min(5, #list) do
+		top[i] = { key = list[i].key, total = list[i].total }
+	end
+	for i, e in list do
+		local p = c.core.players[e.key]
+		if p.connected then
+			local run = p.runs[round]
+			local jury = if c.jury then c.jury:round(e.key, round, c.event) else nil
+			self.d.send(e.key, "FreestyleState", {
+				phase = "round_result",
+				contestId = c.id,
+				round = round,
+				rounds = self.d.cfg.Rounds,
+				score = if run then run.score else 0,
+				total = e.total,
+				rank = i,
+				players = #list,
+				notes = if jury then jury.notes else nil,
+				jury = if jury then jury.total else nil,
+				tricks = if jury then jury.tricks else nil,
+				best = if jury then jury.best else nil,
+				missing = run ~= nil and run.missing == true,
+				top = top,
+				nextAt = c.core.intermissionUntil,
+			})
+		end
+	end
+end
+
 local function finalize(self, c, now: number)
 	local d = self.d
 	release(self, c) -- retiré AVANT tout paiement (aucune finalisation rejouée si reportPlan cède la main)
@@ -262,6 +336,12 @@ local function finalize(self, c, now: number)
 	end
 	-- peloton trop petit (concours à deux, complices) : traité comme solo — qualité plafonnée, aucun rang transmis
 	local solo = ranked < d.cfg.MinPlayersForRewards
+	local podium = {}
+	for _, e in results do
+		if e.status == "ranked" and e.rank and e.rank <= 3 and e.total > 0 and not solo and #podium < 3 then
+			table.insert(podium, { key = e.key, rank = e.rank, total = e.total })
+		end
+	end
 	for _, e in results do
 		local rewarded = false
 		if e.status == "ranked" and e.total > 0 and e.durationSec >= d.minRunSeconds then
@@ -293,6 +373,20 @@ local function finalize(self, c, now: number)
 				pcall(d.boards.submitScore, d.boards, c.zone.id, e.key, e.total, now)
 			end
 		end
+		-- record personnel de score sur ce parc (si le carnet est branché) : ancien meilleur fourni pour l'écran de résultat
+		local newRecord, previousBest = false, nil
+		if e.status == "ranked" and e.total > 0 and d.recordsUpdate and d.modules.Records then
+			pcall(d.recordsUpdate, e.key, function(book)
+				local r = d.modules.Records.submitScore(book, c.zone.id, e.total, now)
+				newRecord, previousBest = r.isPersonalBest == true, r.previousBest
+			end)
+		end
+		local jury = if c.jury then c.jury:summary(e.key, d.cfg.Rounds, c.event) else nil
+		local roundScores = {}
+		local p = c.core.players[e.key]
+		for r = 1, d.cfg.Rounds do
+			roundScores[r] = if p.runs[r] then p.runs[r].score else 0
+		end
 		d.send(e.key, "FreestyleState", {
 			phase = "ended",
 			contestId = c.id,
@@ -301,6 +395,16 @@ local function finalize(self, c, now: number)
 			total = e.total,
 			players = #results,
 			reward = rewarded,
+			medal = if e.status == "ranked" and d.modules.Jury and not solo then d.modules.Jury.medal(e.rank, false) else nil,
+			event = c.event,
+			notes = jury and jury.notes or nil,
+			jury = jury and jury.total or nil,
+			tricks = jury and jury.tricks or nil,
+			best = jury and jury.best or nil,
+			rounds = roundScores,
+			record = newRecord,
+			previousBest = previousBest,
+			podium = podium,
 		})
 	end
 end
@@ -345,6 +449,10 @@ function Controller:tick(now: number)
 					place(self, c)
 					broadcast(self, c, { phase = "running", contestId = c.id, round = a.round, rounds = self.d.cfg.Rounds, runEndsAt = core.runEndsAt })
 				end
+			end
+			if core.phase == "intermission" and c.reportedRound ~= core.round then
+				c.reportedRound = core.round
+				sendRoundResult(self, c, core.round)
 			end
 			if core.phase == "ended" then
 				finalize(self, c, now)
