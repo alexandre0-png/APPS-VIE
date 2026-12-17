@@ -182,6 +182,73 @@ Locale.Strings["season.err.bad_tier"] = T(
 	"Este nível não tem recompensa.",
 	"Questo livello non ha ricompense."
 )
+Locale.Strings["product.station_vip.name"] = T("Station VIP", "Resort VIP", "Estación VIP", "Station VIP", "Estação VIP", "Stazione VIP")
+Locale.Strings["product.station_vip.desc"] = T(
+	"Achat unique : 5 objets cosmétiques VIP, 6 emplacements de tenues, accès au salon VIP et couleurs personnalisées. Aucun avantage de performance.",
+	"One-time purchase: 5 VIP cosmetic items, 6 outfit slots, VIP lounge access and custom colors. No performance advantage.",
+	"Compra única: 5 objetos cosméticos VIP, 6 ranuras de atuendo, acceso al salón VIP y colores personalizados. Sin ventaja de rendimiento.",
+	"Einmalkauf: 5 kosmetische VIP-Gegenstände, 6 Outfit-Plätze, Zugang zur VIP-Lounge und eigene Farben. Kein Leistungsvorteil.",
+	"Compra única: 5 itens cosméticos VIP, 6 espaços de visual, acesso ao salão VIP e cores personalizadas. Sem vantagem de desempenho.",
+	"Acquisto unico: 5 oggetti cosmetici VIP, 6 slot outfit, accesso alla lounge VIP e colori personalizzati. Nessun vantaggio prestazionale."
+)
+Locale.Strings["product.double_progress.name"] = T("Double progression", "Double progression", "Doble progresión", "Doppelter Fortschritt", "Progressão em dobro", "Progressione doppia")
+Locale.Strings["product.double_progress.desc"] = T(
+	"Achat unique : XP ×2 et pièces ×1,5 en descente libre et en exploration. Jamais en course, bataille, classement ni record.",
+	"One-time purchase: XP ×2 and coins ×1.5 in free descent and exploration. Never in races, battles, rankings or records.",
+	"Compra única: XP ×2 y monedas ×1,5 en descenso libre y exploración. Nunca en carreras, batallas, clasificaciones ni récords.",
+	"Einmalkauf: XP ×2 und Münzen ×1,5 bei freier Abfahrt und Erkundung. Nie bei Rennen, Kämpfen, Ranglisten oder Rekorden.",
+	"Compra única: XP ×2 e moedas ×1,5 em descida livre e exploração. Nunca em corridas, batalhas, classificações ou recordes.",
+	"Acquisto unico: XP ×2 e monete ×1,5 in discesa libera ed esplorazione. Mai in gare, battaglie, classifiche o record."
+)
+Locale.Strings["product.season_pass_premium.name"] =
+	T("Season Pass Premium", "Season Pass Premium", "Pase de temporada Premium", "Season Pass Premium", "Passe de temporada Premium", "Season Pass Premium")
+Locale.Strings["product.season_pass_premium.desc"] = T(
+	"Débloque la piste premium de la saison : les paliers déjà atteints deviennent récupérables. Récompenses visibles avant l'achat ; aucun palier ne s'achète.",
+	"Unlocks the season's premium track: tiers you already reached become claimable. Rewards are shown before purchase; no tier can be bought.",
+	"Desbloquea la pista premium de la temporada: los niveles ya alcanzados se pueden reclamar. Recompensas visibles antes de comprar; ningún nivel se compra.",
+	"Schaltet den Premium-Pfad der Saison frei: bereits erreichte Stufen können abgeholt werden. Belohnungen vor dem Kauf sichtbar; keine Stufe ist käuflich.",
+	"Desbloqueia a faixa premium da temporada: os níveis já alcançados podem ser resgatados. Recompensas visíveis antes da compra; nenhum nível é comprável.",
+	"Sblocca il percorso premium della stagione: i livelli già raggiunti diventano riscattabili. Ricompense visibili prima dell'acquisto; nessun livello si compra."
+)
+Locale.Strings["product.starter.name"] = T("Pack Départ", "Starter Pack", "Pack inicial", "Starterpaket", "Pacote inicial", "Pacchetto iniziale")
+Locale.Strings["product.starter.desc"] = T(
+	"Veste, casque et masque « Pathfinder » : 3 cosmétiques, rien d'autre.",
+	"“Pathfinder” jacket, helmet and goggles: 3 cosmetics, nothing else.",
+	"Chaqueta, casco y gafas «Pathfinder»: 3 cosméticos, nada más.",
+	"„Pathfinder“-Jacke, -Helm und -Brille: 3 Kosmetika, sonst nichts.",
+	"Casaco, capacete e máscara «Pathfinder»: 3 cosméticos, nada mais.",
+	"Giacca, casco e maschera «Pathfinder»: 3 cosmetici, nient'altro."
+)
+Locale.Strings["product.mountain.name"] = T("Pack Montagne", "Mountain Pack", "Pack montaña", "Berg-Paket", "Pacote montanha", "Pacchetto montagna")
+Locale.Strings["product.mountain.desc"] = T(
+	"Skis, snowboard, sac, effet de glisse et badge « Massif » : 5 cosmétiques, mêmes performances que l'équipement de départ.",
+	"“Massif” skis, snowboard, bag, slide effect and badge: 5 cosmetics, same performance as starter gear.",
+	"Esquís, snowboard, mochila, efecto de deslizamiento e insignia «Massif»: 5 cosméticos, mismo rendimiento que el equipo inicial.",
+	"„Massif“-Ski, Snowboard, Rucksack, Gleiteffekt und Abzeichen: 5 Kosmetika, gleiche Leistung wie die Startausrüstung.",
+	"Esquis, snowboard, mochila, efeito de deslize e distintivo «Massif»: 5 cosméticos, mesmo desempenho do equipamento inicial.",
+	"Sci, snowboard, zaino, effetto di scivolata e distintivo «Massif»: 5 cosmetici, stesse prestazioni dell'attrezzatura iniziale."
+)
+Locale.Strings["shop.robux.buy"] = T("Acheter", "Buy", "Comprar", "Kaufen", "Comprar", "Acquista")
+Locale.Strings["shop.robux.loading"] = T("Achat en cours…", "Purchasing…", "Comprando…", "Kauf läuft…", "A comprar…", "Acquisto in corso…")
+Locale.Strings["shop.robux.confirming"] =
+	T("Confirmation de l'achat…", "Confirming purchase…", "Confirmando la compra…", "Kauf wird bestätigt…", "A confirmar a compra…", "Conferma dell'acquisto…")
+Locale.Strings["shop.robux.success"] =
+	T("Merci ! Achat confirmé.", "Thank you! Purchase confirmed.", "¡Gracias! Compra confirmada.", "Danke! Kauf bestätigt.", "Obrigado! Compra confirmada.", "Grazie! Acquisto confermato.")
+Locale.Strings["shop.robux.owned"] = T("Déjà possédé", "Already owned", "Ya lo tienes", "Bereits im Besitz", "Já possuis", "Già posseduto")
+Locale.Strings["shop.robux.retry"] = T("Réessayer", "Try again", "Reintentar", "Erneut versuchen", "Tentar novamente", "Riprova")
+Locale.Strings["shop.robux.error"] = T(
+	"Achat non confirmé. Vérifie ta connexion, tu ne seras pas débité deux fois.",
+	"Purchase not confirmed. Check your connection; you won't be charged twice.",
+	"Compra no confirmada. Revisa tu conexión; no se te cobrará dos veces.",
+	"Kauf nicht bestätigt. Prüfe deine Verbindung; du wirst nicht doppelt belastet.",
+	"Compra não confirmada. Verifica a ligação; não serás cobrado duas vezes.",
+	"Acquisto non confermato. Controlla la connessione; non verrai addebitato due volte."
+)
+Locale.Strings["shop.robux.unavailable"] =
+	T("Indisponible pour le moment.", "Not available right now.", "No disponible por ahora.", "Gerade nicht verfügbar.", "Indisponível de momento.", "Non disponibile al momento.")
+Locale.Strings["shop.robux.equip"] = T("Équiper maintenant", "Equip now", "Equipar ahora", "Jetzt ausrüsten", "Equipar agora", "Equipaggia ora")
+Locale.Strings["shop.robux.try"] = T("Essayer", "Try on", "Probar", "Anprobieren", "Experimentar", "Prova")
+Locale.Strings["shop.robux.contents"] = T("Contenu", "Contents", "Contenido", "Inhalt", "Conteúdo", "Contenuto")
 
 -- Fusionne un lot de textes (sans écraser les clés existantes).
 function Locale.merge(strings: { [string]: { [string]: string } })

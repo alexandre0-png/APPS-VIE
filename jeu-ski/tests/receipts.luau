@@ -308,6 +308,15 @@ H.test("pack cosmétique : objets accordés, aucune pièce ; 2e achat sans effet
 	H.eq(s.applyCalls, 2, "chaque achat est traité")
 end)
 
+H.test("pack cosmétique : un même PurchaseId rejoué ne ré-octroie rien (une seule attribution)", function()
+	local s = fresh()
+	H.eq(s.receipts:process(info("pk1", 102)), R.GRANTED)
+	for _ = 1, 3 do
+		H.eq(s.receipts:process(info("pk1", 102)), R.GRANTED)
+	end
+	H.eq(s.applyCalls, 1, "attribué une seule fois")
+end)
+
 H.test("Season Pass premium : débloqué une fois, persisté", function()
 	local s, shared = fresh()
 	H.eq(s.receipts:process(info("p15", 103)), R.GRANTED)

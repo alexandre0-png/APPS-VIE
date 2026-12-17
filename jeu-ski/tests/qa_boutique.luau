@@ -429,4 +429,267 @@ H.test("GamePassCore : id 0, clé inconnue, achat confirmé, multiplicateur born
 	H.eq(core:multiplier(1, "coins", "descent"), 1)
 end)
 
+-- ===== QA tour 2 : drapeau `pending`, concurrence, ids réels =====
+
+-- Core dont ownsAsync SUSPEND (coroutine.yield) : le test reprend chaque appel avec la réponse voulue (concurrence réelle).
+local function yieldingCore(opts)
+	opts = opts or {}
+	local clock = H.clock(1000)
+	local calls = 0
+	local core = GamePassCore.new({
+		passes = {
+			a = { id = 1 },
+			b = { id = 2, multiplier = { xp = 2 }, appliesTo = { "descent" } },
+		},
+		ownsAsync = function()
+			calls += 1
+			if opts.fail then
+				error("HTTP 503")
+			end
+			return coroutine.yield()
+		end,
+		now = clock.now,
+		wait = clock.wait,
+	})
+	local function start(userId, key, force)
+		local box = {}
+		box.co = coroutine.create(function()
+			box.result = core:owns(userId, key, force)
+			box.done = true
+		end)
+		coroutine.resume(box.co)
+		return box
+	end
+	return core, clock, start, function()
+		return calls
+	end
+end
+
+H.test("pending : vérification lancée AVANT l'achat, cache VIDE : la réponse périmée « non » écrase le drapeau (régression du correctif « relire le cache »)", function()
+	-- GamePassCore.luau:55-58 : current[key] = { owned = false } remplace { owned = true, pending = true } créé par onPurchased.
+	local core, _, start = yieldingCore()
+	local v = start(1, "b") -- API suspendue
+	core:onPurchased(1, 2)
+	coroutine.resume(v.co, false) -- réponse « non » calculée avant l'achat
+	H.ok(v.done)
+	H.eq(core.cache[1].b.owned, true, "achat annoncé conservé")
+	H.eq(core.cache[1].b.pending, true, "drapeau conservé")
+end)
+
+H.test("pending : réponse périmée « non » d'une vérification antérieure écrase l'achat annoncé (cache déjà alimenté)", function()
+	-- GamePassCore.luau:54-57 : perUser est la table partagée ; une vérification partie avant onPurchased écrit
+	-- { owned = false } par-dessus { owned = true, pending = true } -> pass non reconnu 60 s (pas de re-vérification forcée avant 10 s).
+	local core, _, start = yieldingCore()
+	local first = start(1, "a")
+	coroutine.resume(first.co, true) -- cache[1] existe maintenant
+	local v = start(1, "b")
+	core:onPurchased(1, 2)
+	coroutine.resume(v.co, false)
+	H.eq(core.cache[1].b.owned, true, "l'achat annoncé doit survivre à une réponse antérieure à l'achat")
+end)
+
+H.test("GamePassCore : un positif confirmé est définitif, même si une 2e vérification concurrente répond « non » ensuite", function()
+	-- GamePassCore.luau:56 écrit sans comparer à l'entrée courante ; l'en-tête promet « possession définitive pour la session ».
+	local core, _, start = yieldingCore()
+	local v1 = start(1, "a")
+	local v2 = start(1, "a") -- pas de dédoublonnage des appels en vol
+	coroutine.resume(v1.co, true)
+	coroutine.resume(v2.co, false)
+	H.eq(core:owns(1, "a"), true, "positif écrasé par une réponse tardive")
+end)
+
+H.test("pending : N vérifications concurrentes = 1 seul appel API (quota)", function()
+	-- GamePassCore.luau:43 : une entrée pending contourne tout TTL ; chaque multiplier()/owns() simultané rappelle l'API.
+	local core, _, start, calls = yieldingCore()
+	core:onPurchased(1, 2)
+	for _ = 1, 3 do
+		start(1, "b")
+	end
+	H.eq(calls(), 1, "appels API simultanés")
+end)
+
+H.test("pending + API en erreur : pas de re-blocage de 7 s à chaque appel (failTtl ignoré)", function()
+	-- GamePassCore.luau:47 ne protège que `unknown` ; une entrée pending en erreur retente 4 fois (1+2+4 s d'attente)
+	-- à CHAQUE appel -> multiplier() sur le chemin de récompense et prompt() (force) bloquent 7 s à chaque fois.
+	local core, clock = yieldingCore({ fail = true })
+	core:onPurchased(1, 2)
+	H.eq(core:owns(1, "b"), true, "possession annoncée tolérée")
+	local t1 = clock.t
+	core:owns(1, "b")
+	H.ok(clock.t - t1 < 1, "2e appel : " .. (clock.t - t1) .. " s d'attente")
+end)
+
+-- confirm() : revérifications 0/10/20/40 s après un achat annoncé (ownsAsync = fonction de l'horloge factice).
+local function confirmCore(ownsAt, opts)
+	opts = opts or {}
+	local clock = H.clock(1000)
+	local started = clock.t
+	local core = GamePassCore.new({
+		passes = { b = { id = 2, multiplier = { xp = 2 }, appliesTo = { "descent" } } },
+		ownsAsync = function()
+			if opts.fail then
+				error("HTTP 503")
+			end
+			return clock.t - started >= ownsAt
+		end,
+		now = clock.now,
+		wait = clock.wait,
+	})
+	return core, clock
+end
+
+H.test("confirm : API confirme tout de suite / après propagation (10 s) / refus ; joueur parti ; id inconnu", function()
+	local c1 = confirmCore(0)
+	c1:onPurchased(1, 2)
+	H.eq(c1:confirm(1, "b"), true, "confirmé")
+	H.eq(c1.cache[1].b.pending, nil)
+	local c2, k2 = confirmCore(10)
+	c2:onPurchased(1, 2)
+	H.eq(c2:confirm(1, "b"), true, "propagation tardive")
+	H.eq(k2.waits[1], 10)
+	local c3 = confirmCore(1e9)
+	c3:onPurchased(1, 2)
+	H.eq(c3:confirm(1, "b"), false, "refusé")
+	H.eq(c3:multiplier(1, "xp", "descent"), 1)
+	-- joueur parti PENDANT la confirmation : voir tests/shop.luau (« confirm() ... joueur parti ») ; hors opération en vol,
+	-- GamePassService n'appelle plus onPurchased/confirm pour un joueur absent (player.Parent).
+	H.eq(confirmCore(0):confirm(1, "inconnu"), false, "clé inconnue")
+end)
+
+H.test("confirm : API muette -> false, possession annoncée gardée pending (multiplicateur accordé, objets non)", function()
+	local core = confirmCore(0, { fail = true })
+	core:onPurchased(1, 2)
+	H.eq(core:confirm(1, "b"), false, "jamais confirmé")
+	H.eq(core.cache[1].b.pending, true)
+	H.eq(core.cache[1].b.owned, true)
+end)
+
+H.test("confirm : propagation > 40 s -> objets du passe jamais accordés avant reconnexion", function()
+	-- GamePassService.luau:92-96 : syncItems n'est appelé que si confirm() réussit dans les 70 s (0/10/20/40 + attentes) ;
+	-- au-delà, le multiplicateur finit par marcher (TTL négatif 60 s) mais syncItems ne rejoue qu'au Loaded suivant.
+	local core = confirmCore(75)
+	core:onPurchased(1, 2)
+	H.eq(core:confirm(1, "b"), true, "confirmation attendue dans la fenêtre de revérification")
+end)
+
+H.test("pending : refusé puis racheté -> redevient pending puis confirmé ; id inconnu / 0 ne crée rien", function()
+	local core, _, start = yieldingCore()
+	core:onPurchased(1, 2)
+	local v = start(1, "b", true)
+	coroutine.resume(v.co, false)
+	H.eq(v.result, false, "achat refusé corrigé")
+	H.eq(core:multiplier(1, "xp", "descent"), 1)
+	core:onPurchased(1, 2)
+	local v2 = start(1, "b", true)
+	coroutine.resume(v2.co, true)
+	H.eq(v2.result, true)
+	H.eq(core.cache[1].b.pending, nil)
+	H.eq(core:onPurchased(1, 0), nil)
+	H.eq(core:onPurchased(1, -2), nil)
+	H.eq(core.cache[1].a, nil, "autre passe intacte")
+end)
+
+H.test("pending : joueur parti pendant la vérification -> résultat rendu, aucune entrée recréée, reconnexion saine", function()
+	local core, _, start = yieldingCore()
+	core:onPurchased(1, 2)
+	local v = start(1, "b", true)
+	core:forget(1)
+	coroutine.resume(v.co, true)
+	H.eq(v.result, true)
+	H.eq(core.cache[1], nil)
+	core:join(1)
+	H.eq(core.cache[1], nil, "pas d'entrée fantôme à la reconnexion")
+end)
+
+H.test("ids réels : uniques sur GamePasses + DevProducts + Bundles, jamais 0, entiers > 0, tous en vente", function()
+	local seen = {}
+	local count = 0
+	for _, groupName in { "GamePasses", "DevProducts", "Bundles" } do
+		for key, def in Products[groupName] do
+			count += 1
+			local label = groupName .. "." .. key
+			H.ok(type(def.id) == "number" and def.id > 0 and math.floor(def.id) == def.id, label .. " : id réel")
+			H.ok(def.id ~= 0 and seen[def.id] == nil, label .. " : id en double " .. tostring(def.id) .. " avec " .. tostring(seen[def.id]))
+			seen[def.id] = label
+			H.eq(def.onSale, true, label .. " en vente")
+			H.ok(type(def.robux) == "number" and def.robux > 0, label .. " prix")
+		end
+	end
+	H.eq(count, 5, "5 produits Robux")
+end)
+
+H.test("ids réels : aucun produit ne donne de puissance (champs, perks, multiplicateurs limités aux monnaies)", function()
+	local allowedPerks = { outfitSlots = true, lounge = true, customColors = true }
+	local forbidden = { "speed", "power", "boost", "grip", "stat", "stats", "luck", "random", "crate" }
+	for _, groupName in { "GamePasses", "DevProducts", "Bundles" } do
+		for key, def in Products[groupName] do
+			for _, f in forbidden do
+				H.eq(def[f], nil, groupName .. "." .. key .. " : champ interdit " .. f)
+			end
+			for perk in def.perks or {} do
+				H.ok(allowedPerks[perk], key .. " : avantage inconnu " .. perk)
+			end
+			for cur, m in def.multiplier or {} do
+				H.ok(cur == "xp" or cur == "coins", key .. " : multiplicateur sur " .. cur)
+				H.ok(m >= 1 and m <= EconomyConfig.MaxMultiplier, key .. " : multiplicateur hors borne")
+			end
+			if def.multiplier then
+				H.ok(def.appliesTo and #def.appliesTo > 0, key .. " : appliesTo obligatoire")
+				for _, act in def.appliesTo do
+					H.ok(act ~= "race" and act ~= "slalom" and act ~= "freestyle" and act ~= "battle", key .. " : multiplicateur en compétition " .. act)
+				end
+			end
+			for _, id in def.items or {} do
+				local it = Items.byId(id)
+				H.ok(it, "objet inconnu " .. id)
+				for stat in { "speed", "power", "boost", "grip", "stats" } do
+					H.eq(it[stat], nil, id .. " : statistique " .. stat)
+				end
+			end
+		end
+	end
+	H.eq(next(Products.DevProducts), nil, "aucun produit de pièces")
+end)
+
+H.test("ReceiptCore : id de produit réel inconnu / flottant / chaîne -> jamais accordé", function()
+	local granted = 0
+	local products = {}
+	for key, def in Products.Bundles do
+		products[def.id] = { key = key, kind = "bundle", def = def }
+	end
+	local core = ReceiptCore.new({
+		products = products,
+		getPlayer = function()
+			return {}
+		end,
+		waitLoaded = function()
+			return true
+		end,
+		find = function()
+			return nil
+		end,
+		write = function()
+			return true
+		end,
+		remove = function() end,
+		apply = function()
+			granted += 1
+			return true
+		end,
+		save = function()
+			return "ok"
+		end,
+		now = function()
+			return 0
+		end,
+		wait = function() end,
+	})
+	for i, pid in { 0, -1, 3746939836.5, "3746939836", 3746939838 } do
+		H.eq(core:process({ PurchaseId = "x" .. i, PlayerId = 1, ProductId = pid }), "not_yet", tostring(pid))
+	end
+	H.eq(granted, 0)
+	H.eq(core:process({ PurchaseId = "ok", PlayerId = 1, ProductId = 3746939836 }), "granted")
+	H.eq(granted, 1)
+end)
+
 H.finish("qa_boutique")
