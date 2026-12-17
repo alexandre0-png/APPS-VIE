@@ -124,6 +124,8 @@ function State.applySnapshot(snapshot: any, pickLanguage: (string?, string?) -> 
 		end
 	end
 	State.profileLoaded = true
+	-- Signal pour l'écran de chargement (ReplicatedFirst/LoadingScreen) : le profil serveur est reçu.
+	Players.LocalPlayer:SetAttribute(UI.Loading.ProfileAttribute, true)
 	State.changed:fire("profile")
 end
 

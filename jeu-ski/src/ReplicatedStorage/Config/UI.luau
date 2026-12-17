@@ -230,6 +230,51 @@ UI.Typography = {
 	},
 }
 
+----------------------------------------------------------------------------------------------------
+-- Écran de chargement (ReplicatedFirst/LoadingScreen) : durées, poids de la progression, palettes par ambiance (Config/Ambiences).
+UI.Loading = {
+	MaxSeconds = 15, -- sortie forcée : aucun yield infini
+	MinSeconds = 1.2, -- évite un flash illisible quand tout est déjà en cache
+	FadeSeconds = 0.5,
+	TipSeconds = 4,
+	TipFadeSeconds = 0.3,
+	Weights = { assets = 0.6, world = 0.1, profile = 0.3 }, -- somme = 1
+	ProfileAttribute = "Ski_ProfileLoaded", -- posé sur le joueur par UIController quand le profil serveur est reçu
+	DefaultAmbience = "day",
+	TipKeys = {
+		"ui.loading.tip_1.hint",
+		"ui.loading.tip_2.hint",
+		"ui.loading.tip_3.hint",
+		"ui.loading.tip_4.hint",
+		"ui.loading.tip_5.hint",
+		"ui.loading.tip_6.hint",
+		"ui.loading.tip_7.hint",
+		"ui.loading.tip_8.hint",
+		"ui.loading.tip_9.hint",
+		"ui.loading.tip_10.hint",
+		"ui.loading.tip_11.hint",
+	},
+	-- Dégradé du ciel (haut, bas) et couleur des sommets (loin, près) selon l'ambiance publiée par le serveur (Ski_Ambience).
+	Palettes = {
+		day = { top = { 70, 150, 230 }, bottom = { 196, 228, 250 }, farPeak = { 150, 190, 228 }, nearPeak = { 226, 240, 252 } },
+		high_altitude = { top = { 30, 90, 190 }, bottom = { 150, 200, 245 }, farPeak = { 120, 165, 215 }, nearPeak = { 235, 245, 255 } },
+		snowfall = { top = { 120, 140, 165 }, bottom = { 205, 214, 226 }, farPeak = { 165, 180, 200 }, nearPeak = { 238, 242, 248 } },
+		sunset = { top = { 70, 80, 150 }, bottom = { 255, 175, 120 }, farPeak = { 150, 110, 150 }, nearPeak = { 250, 215, 205 } },
+		night = { top = { 8, 18, 48 }, bottom = { 40, 70, 130 }, farPeak = { 30, 50, 100 }, nearPeak = { 120, 150, 205 } },
+		fog = { top = { 150, 165, 185 }, bottom = { 220, 226, 234 }, farPeak = { 185, 195, 210 }, nearPeak = { 238, 241, 246 } },
+	},
+	-- Sommets stylisés derrière le logo (x = centre en fraction de largeur, size = côté en fraction de la hauteur, near = plan proche).
+	Peaks = {
+		{ x = 0.12, size = 0.55, near = false },
+		{ x = 0.38, size = 0.7, near = false },
+		{ x = 0.72, size = 0.62, near = false },
+		{ x = 0.95, size = 0.5, near = false },
+		{ x = 0.0, size = 0.42, near = true },
+		{ x = 0.55, size = 0.36, near = true },
+		{ x = 1.0, size = 0.44, near = true },
+	},
+}
+
 UI.Anim = { Fast = 0.12, Normal = 0.2, Open = 0.16, Counter = 0.5, ToastSeconds = 3.5 }
 
 return UI
