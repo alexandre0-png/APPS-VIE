@@ -361,9 +361,14 @@ for _, species in ipairs(Variants.Species) do
 	end
 end
 
--- INTRODUCTION DES VARIANTES (retour v95, R9) : tant que le joueur n'a ni termine une premiere ile ni possede
--- cfg.Variants.FullUnlockSpecies especes, seules la variante de base et LA PREMIERE variante « Insolite » (Uncommon) de
--- chaque espece peuvent apparaitre (gate "intro"). Ensuite toutes les variantes (gate nil).
+-- INTRODUCTION DES VARIANTES (retour v95 R9, puis EQUILIBRAGE v112 T2 « pas trop de variantes d'un coup ») : trois paliers
+-- de tirage (gate) selon la progression du joueur (Variants.gateFor) :
+--   * "intro" tant que le niveau 3 de la PREMIERE ile (Savane) n'est pas valide : seulement la variante de base et LA
+--     PREMIERE variante « Insolite » (Uncommon) de chaque espece, et celle-ci seulement IntroVariantDelay m (600) apres la
+--     distance d'apparition de son espece dans la course (Variants.gateAt : gate "base" avant) ;
+--   * "mid" ensuite, tant qu'aucune ile n'est terminee : base et variantes Insolites (aucune Rare, Epique, Legendaire) ;
+--   * nil (toutes les variantes) une fois une ile terminee : les raretes arrivent apres une ile complete.
+-- "base" : variante de base seulement (debut de course en palier "intro").
 Variants.IntroIds = {}
 for _, species in ipairs(Variants.Species) do
 	local uncommon = false
@@ -377,21 +382,49 @@ for _, species in ipairs(Variants.Species) do
 	end
 end
 
--- Gate de tirage pour un joueur : "intro" (variantes limitees) ou nil (toutes). islandsDone = iles terminees ;
--- speciesOwned = especes possedees (captures).
-function Variants.gateFor(islandsDone: number?, speciesOwned: number?, cfg): string?
-	local need = cfg.Variants.FullUnlockSpecies
-	if need == nil then
+-- Palier de tirage pour un joueur : "intro", "mid" ou nil (toutes). islandsDone = iles terminees ; speciesOwned = especes
+-- possedees (n'ouvre plus les raretes depuis v112, garde pour compatibilite) ; firstIslandLevel = niveau d'exploration
+-- COURANT de la premiere ile (1 a 5 ; 99 = terminee ; nil = 1).
+function Variants.gateFor(islandsDone: number?, speciesOwned: number?, cfg, firstIslandLevel: number?): string?
+	local v = cfg.Variants
+	if (islandsDone or 0) >= 1 then
 		return nil
 	end
-	if (islandsDone or 0) >= 1 or (speciesOwned or 0) >= need then
+	local until_ = v.IntroUntilLevel
+	if until_ == nil then
 		return nil
 	end
-	return "intro"
+	local level = (type(firstIslandLevel) == "number" and firstIslandLevel == firstIslandLevel) and firstIslandLevel
+		or 1
+	if level <= until_ then
+		return "intro"
+	end
+	return "mid"
+end
+
+-- Palier a une distance de course : en palier "intro", la variante Insolite d'une espece n'apparait que IntroVariantDelay m
+-- apres la distance d'apparition de l'espece (speciesMinDist, SpawnProgression) : une nouveaute a la fois.
+function Variants.gateAt(gate: string?, distance: number?, speciesMinDist: number?, cfg): string?
+	if gate ~= "intro" then
+		return gate
+	end
+	local d = (type(distance) == "number" and distance == distance) and distance or 0
+	local first = (type(speciesMinDist) == "number" and speciesMinDist == speciesMinDist) and speciesMinDist or 0
+	if d < first + (cfg.Variants.IntroVariantDelay or 0) then
+		return "base"
+	end
+	return gate
 end
 
 function Variants.allowed(variant, gate: string?): boolean
-	return gate ~= "intro" or Variants.IntroIds[variant.Id] == true
+	if gate == "intro" then
+		return Variants.IntroIds[variant.Id] == true
+	elseif gate == "base" then
+		return variant.Rarity == "Common"
+	elseif gate == "mid" then
+		return variant.Rarity == "Common" or variant.Rarity == "Uncommon"
+	end
+	return true
 end
 
 function Variants.baseId(species: string): string

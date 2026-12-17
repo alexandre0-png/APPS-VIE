@@ -63,7 +63,9 @@ end
 
 -- S6 (v98) : ZONE D'ACCEPTABILITE animal / animal, sans immunite exploitable
 do
-	check("coeur des corps : 70-75 % de la largeur", h.AnimalInnerWidth >= 0.7 and h.AnimalInnerWidth <= 0.75)
+	-- equilibrage v112 (« pas trop gentil ») : coeur elargi 72 -> 78 % : borne 70-75 % -> 75-80 % (plus strict ; le flanc
+	-- contre flanc reste un effleurement : controles grazeOk ci-dessous inchanges)
+	check("coeur des corps : 75-80 % de la largeur", h.AnimalInnerWidth >= 0.75 and h.AnimalInnerWidth <= 0.8)
 	check("coeur des corps : 75-85 % de la longueur", h.AnimalInnerLength >= 0.75 and h.AnimalInnerLength <= 0.85)
 	local names = { "Buffalo", "Zebra", "Elephant", "Giraffe", "Ostrich", "Lion", "Vulture", "Flamingo" }
 	local grazeOk, centerOk, frontOk, sweepOk, shareOk = true, true, true, true, true

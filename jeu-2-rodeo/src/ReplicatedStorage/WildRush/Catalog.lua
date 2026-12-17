@@ -57,7 +57,8 @@ Catalog.Species = {
 		CapacityId = "CoinBonus",
 		CapacityValue = 0.03,
 		CapacityLabel = "+3 % de pièces en course",
-		Speed = 38,
+		-- equilibrage v112 (T3 « le buffle est trop lent ») : vitesse MONTEE 38 -> 42 (monture de depart)
+		Speed = 42,
 		Capture = 2,
 		ZooPerMin = 2,
 		AngerTime = 12,
@@ -70,7 +71,9 @@ Catalog.Species = {
 		CapacityId = "LateralSpeed",
 		CapacityValue = 0.10,
 		CapacityLabel = "+10 % de vitesse latérale",
-		Speed = 48,
+		-- equilibrage v112 (T3 « le zebre est trop rapide ») : vitesse MONTEE 48 -> 36, nettement sous le buffle (42) ; il
+		-- garde son atout (+10 % de vitesse laterale : plus agile, moins rapide)
+		Speed = 36,
 		Capture = 2,
 		ZooPerMin = 2,
 		AngerTime = 9,

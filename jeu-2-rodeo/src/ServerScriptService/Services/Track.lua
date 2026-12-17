@@ -317,7 +317,14 @@ local function addAnimal(self, slot, seg, a, i)
 			self.Owned,
 			GameConfig,
 			self.VariantPerks and self.VariantPerks[a.Name] or nil, -- avantage d'habitat (RareMult, variante rare en plus)
-			self.VariantGate -- v95 : variantes limitees tant que le joueur debute
+			-- v95 / equilibrage v112 (T2) : variantes limitees tant que le joueur debute ; en palier "intro", la premiere
+			-- variante d'une espece n'apparait que 600 m apres l'espece dans la course (une nouveaute a la fois)
+			Variants.gateAt(
+				self.VariantGate,
+				-(seg.StartZ + seg.EndZ) / 2,
+				SpawnProgression.entry(a.Name).MinDist,
+				GameConfig
+			)
 		)
 	a.Variant = variant
 	a.Index = seg.Index * 100 + i -- identifiant stable de l'animal dans la partie (graine de comportement)
@@ -588,7 +595,7 @@ function Track:Animate(t, px, pz, dt, playerSpeed, distance)
 	local step = self.LastT and math.min(t - self.LastT, 0.1) or 0
 	self.LastT = t
 	local speed = playerSpeed or 0
-	local boost = WildMotion.earlyBoost(distance) -- retours v103 : sauvages plus vifs au depart (x1,4 -> x1 a 500 m)
+	local boost = WildMotion.earlyBoost(distance) -- retours v103 : sauvages plus vifs au depart (x1,25 -> x1 a 400 m, WildMotion.CONFIG)
 	local moving = {}
 	for _, slot in ipairs(self.Slots) do
 		local seg = slot.Seg
@@ -605,6 +612,12 @@ function Track:Animate(t, px, pz, dt, playerSpeed, distance)
 							Species = a.Name, -- allure propre a l'espece (WildMotion.SpeciesBand, retours v98 S10)
 							SpeedRatio = def and def.Speed and def.Speed / 40 or 1,
 							Flyer = SpawnProgression.isFlyer(a.Name),
+							-- corps a l'echelle de l'espece (= Rules.bodyScale) : evitement des obstacles (equilibrage T7)
+							Scale = def and def.RideHeight and math.clamp(
+								def.RideHeight / GameConfig.Hitbox.ReferenceRideHeight,
+								GameConfig.Hitbox.ScaleMin,
+								GameConfig.Hitbox.ScaleMax
+							) or 1,
 						})
 					end
 					a.BState.x, a.BState.z = a.X, a.Z -- position imposee ailleurs (aimant d'habitat, reapparition)
@@ -620,12 +633,14 @@ function Track:Animate(t, px, pz, dt, playerSpeed, distance)
 	local caps = WildMotion.caps(states, speed, boost)
 	for _, a in ipairs(moving) do
 		local st = a.BState
+		-- obstacles proches, segments voisins compris : de 20 studs derriere a l'anticipation de WildMotion devant (T7)
 		local near = {}
+		local reach = WildMotion.CONFIG.AvoidAhead + WildMotion.CONFIG.AvoidTime * math.max(st.speed or 0, speed) + 20
 		for _, slot in ipairs(self.Slots) do
 			local seg = slot.Seg
-			if seg and st.z <= seg.StartZ + 20 and st.z > seg.EndZ - 20 then
+			if seg and st.z <= seg.StartZ + 20 and st.z > seg.EndZ - reach then
 				for _, o in ipairs(seg.Obstacles) do
-					if math.abs(o.Z - st.z) < 20 then
+					if o.Z - st.z < 20 and st.z - o.Z < reach then
 						table.insert(near, o)
 					end
 				end

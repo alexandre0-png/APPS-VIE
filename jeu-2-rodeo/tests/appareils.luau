@@ -284,8 +284,10 @@ check(
 do
 	local f = Flight.new(start, GameConfig, { AimMult = 1.15 })
 	-- a cote du couloir : toujours hors de la zone d'atterrissage (ecart lateral > Radius), mais dans la portee du plongeon
-	local spec = { X = f.Radius + 3, Z = -10, Name = "Buffalo" }
-	check("animal de test dans la portee tactile", math.sqrt(spec.X ^ 2 + 100) <= f.DiveRange)
+	-- (equilibrage v112 : DiveRange 16 -> 14, l'animal de test passe de (Radius + 3, -10) a (Radius + 1, -9) pour rester
+	-- dans la portee tactile ; meme controle)
+	local spec = { X = f.Radius + 1, Z = -9, Name = "Buffalo" }
+	check("animal de test dans la portee tactile", math.sqrt(spec.X ^ 2 + 81) <= f.DiveRange)
 	local ropes = 0
 	for _ = 1, 30 do
 		for _, e in ipairs(Flight.step(f, 0.02, { Dir = 0, Held = false, Specs = { spec }, Animals = {} }, GameConfig)) do
@@ -302,7 +304,7 @@ end
 -- controle positif : le meme animal est bien atteint AVEC le geste (le test ci-dessus n'est pas vide)
 do
 	local f = Flight.new(start, GameConfig, { AimMult = 1.15 })
-	local spec = { X = f.Radius + 3, Z = -10, Name = "Buffalo" }
+	local spec = { X = f.Radius + 1, Z = -9, Name = "Buffalo" }
 	local ropes = 0
 	for _ = 1, 30 do
 		for _, e in ipairs(Flight.step(f, 0.02, { Dir = 0, Held = true, Specs = { spec }, Animals = {} }, GameConfig)) do

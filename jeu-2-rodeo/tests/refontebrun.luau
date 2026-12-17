@@ -33,7 +33,7 @@ do
 	for seed = 1, 300 do
 		local st = WildMotion.newState(seed * 977, (seed % 9) * 4 - 16, -100, { SpeedRatio = 1 })
 		speeds[st.frac] = true
-		if st.frac < 0.2 - 1e-9 or st.frac > 0.45 + 1e-9 then
+		if st.frac < 0.2 - 1e-9 or st.frac > 0.5 + 1e-9 then
 			fracOk = false
 		end
 		local z0 = st.z
@@ -51,7 +51,7 @@ do
 			end
 		end
 		local v = (z0 - st.z) / 5
-		if v < 0.2 * P - 1e-6 or v > 0.45 * P + 1e-6 then
+		if v < 0.2 * P - 1e-6 or v > 0.5 * P + 1e-6 then
 			forwardOnly = false
 		end
 	end
@@ -59,11 +59,12 @@ do
 	for _ in pairs(speeds) do
 		distinct += 1
 	end
-	-- retours v95 (R1) : 10-30 % -> 20-45 % (animaux « un peu trop lents »)
-	check("vitesse propre = 20-45 % de celle du joueur (300 individus)", fracOk and forwardOnly)
+	-- retours v95 (R1) : 10-30 % -> 20-45 % (animaux « un peu trop lents ») ; equilibrage v112 (T3) : enveloppe relevee a
+	-- 50 % pour les coureurs (joueur toujours >= 1,25 x, controle dans equilibrage.luau)
+	check("vitesse propre = 20-50 % de celle du joueur (300 individus)", fracOk and forwardOnly)
 	check(
-		"R1 v95 : bornes 20 % / 45 %",
-		WildMotion.CONFIG.FracMin == 0.2 and WildMotion.CONFIG.FracMax == 0.45
+		"R1 v95 / T3 v112 : bornes 20 % / 50 %",
+		WildMotion.CONFIG.FracMin == 0.2 and WildMotion.CONFIG.FracMax == 0.5
 	)
 	check("jamais immobile : chaque pas avance vers l'avant", alwaysMoving)
 	check("vitesses differentes par individu", distinct > 250)

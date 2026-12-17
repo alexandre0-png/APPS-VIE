@@ -37,27 +37,30 @@ local F = cfg.Flight
 
 -- 1. ALLURE DES SAUVAGES -------------------------------------------------------------------------------------------------
 do
-	check("depart : facteur x1,4 a 0 m", math.abs(WildMotion.earlyBoost(0) - 1.4) < 1e-9)
-	check("facteur x1 a partir de 500 m", WildMotion.earlyBoost(500) == 1 and WildMotion.earlyBoost(1e6) == 1)
+	-- equilibrage v112 (T5) : le joueur atteint sa vitesse de base plus tot (~450 m) : facteur adouci x1,4 -> x1,25 et fin
+	-- 500 -> 400 m (meme forme de controles)
+	check("depart : facteur x1,25 a 0 m", math.abs(WildMotion.earlyBoost(0) - 1.25) < 1e-9)
+	check("facteur x1 a partir de 400 m", WildMotion.earlyBoost(400) == 1 and WildMotion.earlyBoost(1e6) == 1)
 	check(
 		"facteur absent / NaN / negatif : x1 ou depart",
-		WildMotion.earlyBoost(nil) == 1 and WildMotion.earlyBoost(0 / 0) == 1 and WildMotion.earlyBoost(-10) == 1.4
+		WildMotion.earlyBoost(nil) == 1 and WildMotion.earlyBoost(0 / 0) == 1 and WildMotion.earlyBoost(-10) == 1.25
 	)
 	local mono, prev = true, math.huge
 	for d = 0, 800, 5 do
 		local b = WildMotion.earlyBoost(d)
-		mono = mono and b <= prev + 1e-12 and b >= 1 and b <= 1.4
+		mono = mono and b <= prev + 1e-12 and b >= 1 and b <= 1.25
 		prev = b
 	end
-	check("facteur decroissant, borne 1..1,4", mono)
-	-- bandes du milieu et de la fin de course : INCHANGEES (retour : « sinon ca va »)
+	check("facteur decroissant, borne 1..1,25", mono)
+	-- equilibrage v112 (T3) : bandes refaites (buffle 0,30-0,40 « trop lent », zebre 0,22-0,28 « trop rapide », enveloppe
+	-- 20-50 %) ; le detail par espece est controle dans equilibrage.luau
 	check(
-		"bandes inchangees (buffle 0,27-0,37 ; zebre 0,20-0,28 ; enveloppe 20-45 %)",
-		WildMotion.SpeciesBand.Buffalo[1] == 0.27
-			and WildMotion.SpeciesBand.Buffalo[2] == 0.37
+		"bandes v112 (buffle 0,30-0,40 ; zebre 0,22-0,28 ; enveloppe 20-50 %)",
+		WildMotion.SpeciesBand.Buffalo[1] == 0.30
+			and WildMotion.SpeciesBand.Buffalo[2] == 0.40
 			and WildMotion.SpeciesBand.Zebra[2] == 0.28
 			and C.FracMin == 0.2
-			and C.FracMax == 0.45
+			and C.FracMax == 0.5
 	)
 	-- moyennes par espece a 0, 250 et 500 m (vitesse de joueur 40 studs/s)
 	local function meanSpeed(sp, d)
@@ -129,18 +132,26 @@ end
 local OLD = { AirBase = 0.6, AirPerSpeed = 0.012, AirMax = 1.6 } -- valeurs v103
 local oldCfg = setmetatable({ Flight = setmetatable(table.clone(OLD), { __index = F }) }, { __index = cfg })
 do
+	-- equilibrage v112 (T6) : duree NOMINALE plafonnee a 1,7 s (AirNominalMax ; avant AirMax 2,24 s = sauts trop longs a
+	-- haute vitesse) ; le saut adaptatif peut aller jusqu'a AirMax 2 s. Le gain +30-50 % sur la v103 reste exige jusqu'a
+	-- 2 000 m (vitesses du debut et du milieu) ; au-dela, la portee nominale ne doit jamais redescendre sous la v103.
 	check(
-		"duree d'arc x1,4 (AirBase 0,84 ; AirPerSpeed 0,0168 ; AirMax 2,24)",
-		F.AirBase == 0.84 and F.AirPerSpeed == 0.0168 and F.AirMax == 2.24
+		"duree d'arc x1,4 (AirBase 0,84 ; AirPerSpeed 0,0168), nominale <= 1,7 s, adaptative <= 2 s",
+		F.AirBase == 0.84 and F.AirPerSpeed == 0.0168 and F.AirNominalMax == 1.7 and F.AirMax == 2
 	)
-	local gainOk = true
-	for _, d in ipairs({ 0, 300, 700, 1000, 2000, 5000 }) do
+	local gainOk, lateOk = true, true
+	for _, d in ipairs({ 0, 300, 700, 1000, 2000, 5000, 8000 }) do
 		local v = Rules.speed(Animals.Buffalo.Speed, d, cfg)
 		local a, b = Flight.distance(v, oldCfg), Flight.distance(v, cfg)
 		print(("  portee du saut (buffle) a %d m : %.1f -> %.1f studs (+%.0f %%)"):format(d, a, b, (b / a - 1) * 100))
-		gainOk = gainOk and b / a >= 1.3 and b / a <= 1.5
+		if d <= 2000 then
+			gainOk = gainOk and b / a >= 1.3 and b / a <= 1.5
+		else
+			lateOk = lateOk and b >= a
+		end
 	end
-	check("portee du saut +30 a +50 % a toutes les distances (buffle)", gainOk)
+	check("portee du saut +30 a +50 % jusqu'a 2 000 m (buffle)", gainOk)
+	check("portee du saut jamais sous la v103 au-dela", lateOk)
 	-- vol borne : retombee a duree finie, quels que soient la vitesse et les avantages
 	local fl = Flight.new({ X = 0, Z = 0, Y = 6, Speed = 1e9, Distance = 0 }, cfg, { DistanceMult = 1e9 })
 	check("vol borne : Duration <= AirMax x 1,5", fl.Duration <= F.AirMax * Flight.DISTANCE_MULT_MAX + 1e-9)
@@ -259,6 +270,7 @@ local function simulate(seed: number, mode: string, maxDist: number, c)
 		for _, a in ipairs(live) do
 			WildMotion.step(a.St, DT, speed, nil, caps[a.St], boost)
 			a.X, a.Z = a.St.x, a.St.z
+			a.Speed = a.St.speed -- equilibrage v112 : le saut adaptatif lit l'allure de l'animal vise (Flight.aim)
 		end
 		if flight then
 			local target = flight.Aim
@@ -301,8 +313,9 @@ local function simulate(seed: number, mode: string, maxDist: number, c)
 			if cooldown <= 0 and t >= nextEval then
 				nextEval = t + 0.2
 				local start = { X = x, Z = z, Y = 6, Speed = speed, LateralVel = vel, Distance = dist }
+				-- equilibrage v112 (T6) : comme le serveur, le saut recoit les animaux vivants (saut adaptatif Flight.aim)
 				if mode == "blind" then
-					flight = Flight.new(start, c)
+					flight = Flight.new(start, c, { Specs = live })
 					jumps += 1
 				else
 					-- sauteur parfait : pour chaque animal a portee probable, predit l'arc complet en pilotant vers lui (avenir
@@ -310,7 +323,7 @@ local function simulate(seed: number, mode: string, maxDist: number, c)
 					local reach = Flight.distance(speed, c) + F.DiveRange
 					for _, a in ipairs(live) do
 						if a.Z < z - 5 and a.Z > z - reach - 60 and math.abs(a.X - x) < 30 then
-							local trial = Flight.new(start, c)
+							local trial = nil -- cree apres les copies (memes animaux que le vrai saut)
 							-- avenir de TOUS les sauvages proches (copies WildMotion, derive et separation comprises) : le
 							-- freinage au-dessus d'un autre animal et le plongeon vers le plus proche sont pris en compte
 							local ghosts, gstates, gmap = {}, {}, {}
@@ -320,7 +333,7 @@ local function simulate(seed: number, mode: string, maxDist: number, c)
 									continue -- trop loin pour compter pendant ce vol
 								end
 								local gs = table.clone(b.St)
-								local g = { X = b.X, Z = b.Z, Name = b.Name }
+								local g = { X = b.X, Z = b.Z, Name = b.Name, Speed = b.Speed }
 								if b == a then
 									aim = g
 								end
@@ -328,6 +341,7 @@ local function simulate(seed: number, mode: string, maxDist: number, c)
 								table.insert(gstates, gs)
 								gmap[g] = gs
 							end
+							trial = Flight.new(start, c, { Specs = ghosts })
 							local ok, ropeT = false, math.huge
 							for _ = 1, 200 do
 								local gboost = WildMotion.earlyBoost(math.max(dist, -trial.Z)) -- le facteur suit la distance
@@ -358,7 +372,7 @@ local function simulate(seed: number, mode: string, maxDist: number, c)
 								end
 							end
 							if ok then
-								flight = Flight.new(start, c)
+								flight = Flight.new(start, c, { Specs = live })
 								flight.Aim = a
 								jumps += 1
 								break

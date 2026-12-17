@@ -16,10 +16,21 @@ function Rules.smoothstep(t: number): number
 	return x * x * (3 - 2 * x)
 end
 
--- Facteur de vitesse selon la distance (GameConfig.Difficulty.SpeedCurve, interpolation lineaire, plafond au dernier point).
+-- Facteur de vitesse selon la distance (GameConfig.Difficulty.SpeedModel, equilibrage v112 T5) : rampe de depart lente
+-- (smoothstep Start -> RampTo sur RampEnd m), long milieu lent, puis croissance EXPONENTIELLE (ExpScale x (e^(d/ExpDist) - 1)),
+-- plafonnee a FactorMax. Monotone croissante ; distance negative ou NaN = depart. Repli : ancienne table SpeedCurve.
 function Rules.speedFactor(distance: number, cfg): number
-	local curve = cfg.Difficulty.SpeedCurve
 	local d = (type(distance) == "number" and distance == distance) and math.max(distance, 0) or 0
+	local m = cfg.Difficulty.SpeedModel
+	if m then
+		if d == math.huge then
+			return m.FactorMax
+		end
+		local ramp = m.Start + (m.RampTo - m.Start) * Rules.smoothstep(d / m.RampEnd)
+		local grow = m.ExpScale * (math.exp(math.min(d / m.ExpDist, 50)) - 1)
+		return math.min(m.FactorMax, ramp + grow)
+	end
+	local curve = cfg.Difficulty.SpeedCurve
 	if d <= curve[1][1] then
 		return curve[1][2]
 	end
@@ -32,7 +43,7 @@ function Rules.speedFactor(distance: number, cfg): number
 	return curve[#curve][2]
 end
 
--- Vitesse cible : base de l'animal x facteur de distance (depart lent, plafond ~2,2x), jamais au-dela de MaxSpeed.
+-- Vitesse cible : base de l'animal x facteur de distance (depart lent, exponentielle tardive), jamais au-dela de MaxSpeed.
 function Rules.speed(baseSpeed: number, distance: number, cfg): number
 	return math.min(cfg.MaxSpeed, baseSpeed * Rules.speedFactor(distance, cfg))
 end

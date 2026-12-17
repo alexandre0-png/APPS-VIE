@@ -27,10 +27,12 @@ local function finite(v: any): boolean
 	return type(v) == "number" and v == v and v > -math.huge and v < math.huge
 end
 
--- Duree du saut : plus la monture est rapide, plus le cavalier reste en l'air (donc plus il va loin).
+-- Duree NOMINALE du saut : plus la monture est rapide, plus le cavalier reste en l'air (donc plus il va loin), jusqu'a
+-- AirNominalMax (equilibrage v112 : 1,7 s ; avant 2,24 s = sauts trop longs a haute vitesse). Sans AirNominalMax : AirMax.
 function Flight.airTime(speed: number, cfg): number
 	local f = cfg.Flight
-	return clamp(f.AirBase + f.AirPerSpeed * math.max(speed, 0), f.AirBase, f.AirMax)
+	local s = finite(speed) and math.max(speed, 0) or 0
+	return clamp(f.AirBase + f.AirPerSpeed * s, f.AirBase, f.AirNominalMax or f.AirMax)
 end
 
 function Flight.peak(speed: number, cfg): number
@@ -57,9 +59,15 @@ function Flight.dragSpeed(speed: number, dt: number, cfg, speed0: number?): numb
 	return math.max(floor, v * cfg.Flight.AirDrag ^ dt)
 end
 
--- Distance parcourue vers l'avant pendant l'arc (vitesse decroissante jusqu'au plancher AirFloor, sans freinage).
+-- Distance parcourue vers l'avant pendant l'arc NOMINAL (vitesse decroissante jusqu'au plancher AirFloor, sans freinage).
 function Flight.distance(speed: number, cfg): number
-	local v, t, k = math.max(speed, 0), Flight.airTime(speed, cfg), cfg.Flight.AirDrag
+	return Flight.distanceAt(speed, Flight.airTime(speed, cfg), cfg)
+end
+
+-- Distance parcourue vers l'avant en t secondes de vol (meme loi de vitesse, sans freinage).
+function Flight.distanceAt(speed: number, t: number, cfg): number
+	local v, k = finite(speed) and math.max(speed, 0) or 0, cfg.Flight.AirDrag
+	t = finite(t) and math.max(t, 0) or 0
 	if k >= 1 then
 		return v * t
 	end
@@ -71,12 +79,79 @@ function Flight.distance(speed: number, cfg): number
 	return v * (1 - floorFrac) / -math.log(k) + v * floorFrac * (t - tFloor)
 end
 
+-- SAUT ADAPTATIF (equilibrage v112, T6 « sauts parfois trop longs, parfois trop courts ») : bornes de la duree autour de
+-- la duree nominale (AdaptMin..AdaptMax x airTime, jamais sous AirHopMin ni au-dela d'AirMax x distMult).
+function Flight.airBounds(speed: number, cfg, distMult: number?): (number, number)
+	local f = cfg.Flight
+	local m = finite(distMult) and clamp(distMult :: number, 1, Flight.DISTANCE_MULT_MAX) or 1
+	local nominal = Flight.airTime(speed, cfg)
+	local lo = math.max(f.AirHopMin or f.AirBase, nominal * (f.AdaptMin or 1)) -- jamais plus court qu'un petit bond lisible
+	local hi = math.min(nominal * (f.AdaptMax or 1) * m, f.AirMax * m)
+	return math.min(lo, hi), hi
+end
+
+-- Vitesse d'un animal sauvage (studs/s vers l'avant) d'apres sa fiche de piste (Speed, ou etat WildMotion BState.speed).
+local function specSpeed(spec): number
+	local v = spec.Speed
+	if not finite(v) and type(spec.BState) == "table" then
+		v = spec.BState.speed
+	end
+	return finite(v) and math.max(v, 0) or 0
+end
+
+-- Animal VISE au saut et duree d'arc qui pose le cavalier dessus. Cible = animal non pris le plus proche DEVANT (dans
+-- l'axe : ecart lateral <= zone d'accroche + pilotage en l'air atteignable), dont la rencontre (avance du cavalier =
+-- avance de l'animal pendant le vol) tombe dans les bornes Flight.airBounds. Retourne (cible, duree) ou nil : sans cible,
+-- le saut garde sa duree nominale (l'adaptation n'allonge ni ne raccourcit jamais un saut au-dela des bornes ; elle ne
+-- deplace jamais le cavalier lateralement : viser reste au joueur).
+function Flight.aim(start, specs, cfg, distMult: number?)
+	local f = cfg.Flight
+	local speed = finite(start.Speed) and math.max(start.Speed, 0) or 0
+	if speed <= 0 or type(specs) ~= "table" or not (finite(start.X) and finite(start.Z)) then
+		return nil
+	end
+	local lo, hi = Flight.airBounds(speed, cfg, distMult)
+	local radius = Flight.radius(start.Distance or 0, cfg)
+	local best, bestT, bestDz = nil, nil, math.huge
+	for _, spec in ipairs(specs) do
+		if not spec.Taken and finite(spec.X) and finite(spec.Z) then
+			local dz = start.Z - spec.Z -- > 0 : devant (avant = -Z)
+			local va = specSpeed(spec)
+			if dz > 0 and dz < bestDz then
+				-- rencontre : distanceAt(T) = dz + va x T, monotone (le cavalier va toujours plus vite que l'animal)
+				local function gap(t)
+					return Flight.distanceAt(speed, t, cfg) - dz - va * t
+				end
+				if gap(lo) <= 0 and gap(hi) >= 0 then
+					local a, b = lo, hi
+					for _ = 1, 30 do
+						local m = (a + b) / 2
+						if gap(m) < 0 then
+							a = m
+						else
+							b = m
+						end
+					end
+					local t = (a + b) / 2
+					local reach = radius + f.AirSteer * math.max(0, t - f.LassoDelay) * (f.AimSteerShare or 0.5)
+					if math.abs(spec.X - start.X) <= reach then
+						best, bestT, bestDz = spec, t, dz
+					end
+				end
+			end
+		end
+	end
+	return best, bestT
+end
+
 -- Rayon de la zone d'accroche (cercle au sol sous le cavalier) : CatchRadius, diminue avec la distance parcourue
--- (difficulte progressive), jamais sous RangeMin.
+-- (difficulte progressive : 9 -> 4,5 a 2 000 m, puis lentement jusqu'au plancher RangeMin vers 8 000 m).
 function Flight.radius(distance: number, cfg): number
 	local f = cfg.Flight
 	local d = finite(distance) and math.max(distance, 0) or 0
-	return math.max(f.RangeMin, f.CatchRadius - d * f.RangeShrinkPerStud)
+	local from = f.LateShrinkFrom or math.huge
+	local shrink = math.min(d, from) * f.RangeShrinkPerStud + math.max(0, d - from) * (f.LateShrinkPerStud or 0)
+	return math.max(f.RangeMin, f.CatchRadius - shrink)
 end
 
 -- Portee du plongeon (bouton lasso en l'air) : retrecit avec la distance dans la meme proportion que la zone d'accroche.
@@ -197,10 +272,21 @@ function Flight.new(start, cfg, opts)
 		aimMult = finite(opts.AimMult) and clamp(opts.AimMult, 1, Flight.AIM_MULT_MAX) or 1
 	end
 	local diveMult = math.max(rangeMult, math.min(rangeMult * aimMult, Flight.RANGE_MULT_MAX))
+	-- saut adaptatif (T6) : duree ajustee pour se poser sur l'animal vise (opts.Specs), dans les bornes airBounds ;
+	-- sans cible (ou projection de colere : opts.NoAim) : duree nominale x avantage d'habitat
+	local duration = Flight.airTime(speed, cfg) * distMult
+	local aimed = nil
+	if type(opts) == "table" and type(opts.Specs) == "table" and not opts.NoAim then
+		local target, t = Flight.aim(start, opts.Specs, cfg, distMult)
+		if target and t then
+			aimed, duration = target, t
+		end
+	end
 	return {
 		Phase = "air",
 		T = 0,
-		Duration = Flight.airTime(speed, cfg) * distMult,
+		Duration = duration,
+		Aimed = aimed, -- animal vise au depart (nil : saut nominal)
 		Peak = Flight.peak(speed, cfg),
 		Speed = speed,
 		X = start.X,

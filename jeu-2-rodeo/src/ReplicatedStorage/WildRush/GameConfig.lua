@@ -44,7 +44,10 @@ local GameConfig = {
 		-- des boites ci-dessus) : un contact de bord (flanc contre flanc, coin, croupe) ne tue pas ; un vrai impact
 		-- frontal ou central tue toujours (fenetre de choc >= 4,5 studs de long : aucun passage « a travers » meme a
 		-- MaxSpeed et 30 Hz, verifie par tests/hitbox.luau). Les obstacles gardent la boite pleine moins Tolerance.
-		AnimalInnerWidth = 0.72,
+		-- Equilibrage v112 (T6 « pas trop gentil ») : coeur elargi en LARGEUR de 72 a 78 % : l'effleurement lateral tolere
+		-- passe de ~0,9 a ~0,7 stud de chevauchement (buffle contre zebre) ; effleurer ne tue toujours pas. La longueur reste
+		-- a 80 % (un contact museau contre croupe a 3 studs reste un effleurement : tests/reglesmort.luau).
+		AnimalInnerWidth = 0.78,
 		AnimalInnerLength = 0.8,
 	},
 	-- Protection (invincibilite totale : ni obstacle ni animal ne tue) : au depart de la course (tir du canon, zone de
@@ -60,27 +63,30 @@ local GameConfig = {
 	-- changement de monture.
 	MaxSpeed = 130, -- ~ plafond de la reference (40 m/s x 3,3 studs/m) ; atteint seulement par les especes les plus rapides
 
-	-- DIFFICULTE (regles R10, R11 ; refonte A). Distances en m affiches (= studs).
-	--  * Vitesse = vitesse de base de l'espece x facteur interpole lineairement entre les points de SpeedCurve :
-	--    depart LENT (0,6 : ~23 studs/s sur le buffle), rampe douce les ~15 premieres secondes (0,88 a 450 m), puis la forme
-	--    de la reference (J-mesures : 16 -> 22 -> 26 -> 31 -> 34 m/s, concave), plafond 2,2x apres 2 000 m (buffle 84 studs/s).
-	--  * Lasso : zone d'accroche (Flight.CatchRadius 9) -> 4,5 studs a 2 000 m, plancher 4 (Flight.RangeMin) ; le plongeon
-	--    retrecit dans la meme proportion.
-	--  * Densite : ecart des rangees d'obstacles de RowSpacingEasy (56) a RowSpacingAt2000 (46) et chance de blocage de
-	--    BlockChanceEasy (0,25) a BlockChanceHard (0,8) sur DifficultyRampSegments.
+	-- DIFFICULTE (regles R10, R11 ; refonte A ; EQUILIBRAGE v112 T5). Distances en m affiches (= studs).
+	--  * Vitesse = vitesse de base de l'espece x facteur(d) (Rules.speedFactor), plafonnee par MaxSpeed :
+	--      facteur(d) = Start + (RampTo - Start) x smoothstep(d / RampEnd) + ExpScale x (exp(d / ExpDist) - 1), <= FactorMax.
+	--    Retour v112 (T5) : « tres lent au depart, deja tres rapide vers 1 300 m ; la vraie acceleration doit venir vers la
+	--    FIN, de facon EXPONENTIELLE ». Avant : points interpoles 0,6 -> 2,2 entre 0 et 2 000 m (x1,66 a 1 300 m). Maintenant :
+	--    depart lent (0,6 : ~23 studs/s sur le buffle, rampe douce de ~16 s jusqu'a la vitesse de base vers 450 m), long
+	--    MILIEU lent (x1,11 a 1 000 m, x1,19 a 1 500 m, x1,28 a 2 000 m), x2,1 a 5 000 m, puis exponentielle jusqu'au plafond
+	--    FactorMax 3,5 vers 7 500 m (le buffle, 42, atteint MaxSpeed 130 vers 7 000 m). Table : Jeu-2-Rodeo-IMPL-EQUILIBRAGE.md.
+	--  * Lasso : zone d'accroche (Flight.CatchRadius 9) -> 4,5 studs a 2 000 m, puis continue de retrecir plus lentement
+	--    (Flight.LateShrinkPerStud) jusqu'au plancher Flight.RangeMin (3,6 vers 8 000 m) ; le plongeon suit la meme proportion.
+	--  * Densite : ecart des rangees d'obstacles de RowSpacingEasy (56) a RowSpacingAt2000 (46, plancher de securite des
+	--    rangees epaisses) et chance de blocage de BlockChanceEasy (0,25) a BlockChanceHard (0,8) sur DifficultyRampSegments ;
+	--    au-dela, le TEMPS entre deux rangees continue de baisser avec la vitesse (0,96 s a 2 000 m -> 0,35 s au plafond).
 	--  * Vitesse laterale x racine(facteur de vitesse), bornee a LateralScaleMax : changer de couloir reste faisable.
-	--  Verifie par simulation (tests/difficulte.luau) : bot parfait >= 5 000 m, bot humain (reaction 0,35 s) < 5 000 m.
+	--  Verifie par simulation (tests/difficulte.luau, tests/equilibrage.luau) : bot parfait >= 5 000 m, bot humain (reaction
+	--  0,35 s) < 5 000 m sur >= 1/3 des graines, et jamais 12 000 m.
 	Difficulty = {
-		SpeedCurve = {
-			{ 0, 0.60 },
-			{ 150, 0.66 },
-			{ 300, 0.76 },
-			{ 450, 0.88 },
-			{ 700, 1.12 },
-			{ 1000, 1.40 },
-			{ 1300, 1.66 },
-			{ 1650, 1.95 },
-			{ 2000, 2.20 },
+		SpeedModel = {
+			Start = 0.60, -- facteur au tir du canon (depart lent, R11)
+			RampTo = 1.0, -- fin de la rampe de depart : vitesse de base de l'espece
+			RampEnd = 600, -- m : fin de la rampe (smoothstep)
+			ExpScale = 0.40, -- amplitude de la partie exponentielle (x2,1 a 5 000 m)
+			ExpDist = 3800, -- m : distance caracteristique de l'exponentielle (lente au debut, forte a la fin)
+			FactorMax = 3.5, -- plafond du facteur (atteint vers 7 500 m ; le buffle, 42, touche MaxSpeed vers 7 000 m)
 		},
 		LateralScaleMax = 1.2, -- vitesse laterale x racine(facteur de vitesse), au plus x1,2 (Rules.lateralScale)
 		CatchRadiusAt2000 = 4.5,
@@ -386,12 +392,25 @@ local GameConfig = {
 	-- tutoriel et pendant une protection (depart, revive) ou il retombe en selle ; les obstacles restent mortels en vol.
 	-- Retours v103 « saut trop court » : duree de l'arc x1,4 (AirBase 0,6 -> 0,84 ; AirPerSpeed 0,012 -> 0,0168 ; AirMax 1,6
 	-- -> 2,24), soit +36 a +38 % de portee (buffle : 17,6 -> 24 studs au depart, 113 -> 156 au plafond). Hauteur (Peak),
-	-- zone d'accroche, plongeon, planchers 75/80 % et freinage inchanges. Saut le plus long sans avantage : ~238 studs, sous
-	-- les ~253 studs visibles devant (portrait). Verifie par tests/retours3course.luau (200 graines).
+	-- zone d'accroche, plongeon, planchers 75/80 % et freinage inchanges. (Saut le plus long sans avantage : ~238 studs, sous
+	-- les ~253 studs visibles devant (portrait) : remplace par l'equilibrage v112 ci-dessous.) Verifie par tests/retours3course.luau.
+	-- EQUILIBRAGE v112 (T6 « sauts parfois trop longs, parfois trop courts ; pas trop gentil ») :
+	--  * duree NOMINALE proportionnelle a la vitesse (AirBase + AirPerSpeed x v), plafonnee a AirNominalMax 1,7 s (avant
+	--    2,24 s : 235 studs a 130 studs/s, plusieurs animaux survoles d'office) ;
+	--  * SAUT ADAPTATIF (Flight.aim) : si un animal est devant dans l'axe atteignable, la duree s'ajuste pour se poser dessus,
+	--    bornee a [AdaptMin, AdaptMax] x nominale, a AirHopMin (0,45 s) et a AirMax (2 s) ; sinon duree nominale. Viser lateralement reste au joueur ;
+	--  * tolerances resserrees : BrakeMaxTime 0,9 -> 0,6 s, DiveRange 16 -> 14 (le saut adaptatif rend
+	--    l'aide au plongeon et le « vol plane » au-dessus d'un animal moins necessaires).
 	Flight = {
 		AirBase = 0.84,
 		AirPerSpeed = 0.0168,
-		AirMax = 2.24,
+		AirNominalMax = 1.7,
+		AirMax = 2.0,
+		AdaptMin = 0.4, -- l'arc peut se raccourcir jusqu'a 40 % de la duree nominale (petit bond vers l'animal le plus
+		-- proche : a haute vitesse, le saut nominal survolait d'office 1 a 2 animaux dans l'axe)...
+		AirHopMin = 0.45, -- ... mais jamais sous 0,45 s (bond lisible ; hauteur Peak inchangee : obstacles bas franchis)
+		AdaptMax = 1.2, -- ... ou s'allonger jusqu'a 120 % (et jamais au-dela d'AirMax)
+		AimSteerShare = 0.6, -- part du pilotage lateral (AirSteer) comptee pour juger un animal « atteignable »
 		PeakBase = 4,
 		PeakPerSpeed = 0.1,
 		PeakMax = 11,
@@ -416,14 +435,18 @@ local GameConfig = {
 		PullArc = 2.5,
 		Cooldown = 0.5, -- entre un atterrissage et le saut suivant
 		CatchRadius = 9, -- zone d'accroche au sol sous le cavalier (v87 : 9 au lieu de ~21,7)
-		RangeMin = 4, -- la zone d'accroche ne descend jamais sous cette valeur (Difficulty)
+		RangeMin = 3.6, -- la zone d'accroche ne descend jamais sous cette valeur (Difficulty ; 4 avant l'equilibrage v112)
 		RangeShrinkPerStud = 0.00225, -- 9 -> 4,5 studs a 2 000 m (Difficulty.CatchRadiusAt2000)
-		DiveRange = 16, -- portee du plongeon : animal le plus proche a moins de 16 studs...
+		-- equilibrage v112 (« 300 000 m ne doit pas etre facile ») : au-dela de LateShrinkFrom m, la zone continue de retrecir,
+		-- plus lentement (4,5 -> 3,6 studs entre 2 000 et 8 000 m, la ou la vitesse devient exponentielle)
+		LateShrinkFrom = 2000,
+		LateShrinkPerStud = 0.00015,
+		DiveRange = 14, -- portee du plongeon : animal le plus proche a moins de 14 studs (16 avant l'equilibrage v112)...
 		DiveBehind = 4, -- ... devant ou en dessous (au plus 4 studs derriere le cavalier)
 		BrakeFactor = 0.85, -- au-dessus d'un animal : vitesse horizontale x0,85 toutes les BrakeTau secondes...
 		BrakeTau = 0.2,
 		BrakeFloor = 0.75, -- ... jusqu'a 75 % de la vitesse du saut (R2 v95 : ralentir un peu ; avant 6 % = arret exploitable)...
-		BrakeMaxTime = 0.9, -- ... pendant au plus 0,9 s cumulees par saut
+		BrakeMaxTime = 0.6, -- ... pendant au plus 0,6 s cumulees par saut (equilibrage v112 : 0,9 -> 0,6)
 		RunawayTime = 1.6, -- l'ancienne monture continue sa course puis disparait
 	},
 
@@ -469,12 +492,15 @@ local GameConfig = {
 		-- Retour v95 (R9) : variantes rares au debut, plus frequentes loin et avec le niveau. Facteur des variantes non
 		-- communes = StartScale + (1 - StartScale) x progression^StartCurve (Variants.earlyScale) : ~85 % de variantes de base
 		-- au depart d'un nouveau joueur (42 % avant), ~30 % a progression pleine (inchange). LevelCarry : progression en plus
-		-- par niveau d'exploration de l'ile courante. FullUnlockSpecies : avant une premiere ile terminee ou ce nombre
-		-- d'especes possedees, seules la base et la premiere variante Insolite de chaque espece apparaissent (Variants.gateFor).
+		-- par niveau d'exploration de l'ile courante. Paliers d'introduction (Variants.gateFor, equilibrage v112 T2) : jusqu'a
+		-- la fin du niveau IntroUntilLevel de la Savane, base + premiere variante Insolite (IntroVariantDelay m apres
+		-- l'apparition de l'espece dans la course) ; puis base + Insolites ; Rares et mieux seulement apres une ile terminee.
+		-- (Avant v112 : FullUnlockSpecies = 8 especes possedees ouvraient toutes les variantes avant la fin de l'ile.)
 		StartScale = 0.12,
 		StartCurve = 1.5,
 		LevelCarry = 0.03,
-		FullUnlockSpecies = 8,
+		IntroUntilLevel = 3,
+		IntroVariantDelay = 600,
 	},
 
 	-- Boss Lion ancestral : seule la distance de la mission boss est lue (le combat est decrit par LionBoss / BossDefs).

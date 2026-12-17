@@ -54,11 +54,16 @@ check(
 check("girafe saute plus haut", Rules.jumpPeak(animals.Giraffe, cfg) > Rules.jumpPeak(animals.Zebra, cfg))
 
 -- Vitesse
--- refonte A (R10, R11) : depart LENT (60 % de la base) et plafond 2,2x apres 2 000 m (GameConfig.Difficulty, detail dans
--- difficulte.luau) au lieu de « base au depart, +50 % au plus »
+-- refonte A (R10, R11) : depart LENT (60 % de la base) et plafond (2,2x apres 2 000 m ; equilibrage v112 : exponentielle
+-- tardive, GameConfig.Difficulty.SpeedModel, detail dans difficulte.luau et equilibrage.luau) au lieu de « base au depart, +50 % au plus »
 check("vitesse initiale = 60 % de la base (depart lent)", near(Rules.speed(40, 0, cfg), 40 * 0.6))
 check("vitesse croit avec la distance", Rules.speed(40, 2000, cfg) > Rules.speed(40, 0, cfg))
-check("vitesse plafonnee par la courbe (2,2x)", near(Rules.speed(40, 1e9, cfg), 40 * 2.2))
+-- equilibrage v112 (T5) : courbe exponentielle tardive, plafond FactorMax (3,5) puis MaxSpeed (130) : 40 x 3,5 = 140 > 130
+check(
+	"vitesse plafonnee par la courbe (FactorMax) puis MaxSpeed",
+	near(Rules.speed(30, 1e9, cfg), 30 * cfg.Difficulty.SpeedModel.FactorMax)
+		and Rules.speed(40, 1e9, cfg) == cfg.MaxSpeed
+)
 check("vitesse plafonnee par MaxSpeed", Rules.speed(70, 1e9, cfg) == cfg.MaxSpeed)
 check("distance negative ignoree", near(Rules.speed(40, -500, cfg), 40 * 0.6))
 check("approach monte", near(Rules.approach(10, 20, 3), 13))
