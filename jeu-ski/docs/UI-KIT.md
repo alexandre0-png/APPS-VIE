@@ -83,3 +83,10 @@ Cocher chaque point sur : PC (souris + clavier), téléphone 800x360 et 390x844,
 38. Indices : un indice par mécanique (freestyle, remontée, carte, course), jamais pendant le tutoriel, ne revient pas après reconnexion (RequestHints/MarkHint) ; `UIController.hint("lift")` appelé à l'embarquement par Montagne.
 39. HUD : boussole (flèche vers le prochain point : à 0° l'icône `icon_arrow` doit pointer devant), chiffres « +N » flottants du score, toasts à gauche sans masquer la piste, pas de collision avec les toasts de Compétitions (haut, 20 %) ni les boutons de Glisse.
 40. Freestyle : `round_result` sans effet sur le HUD, `left` ferme sans message, carte `ended` masquée quand `notes`/`medal`/`rounds` sont présents.
+
+### J. Succès, saisons passées, événements en direct, réglages (derniers lots)
+41. Profil > Succès : chargement, n/total, barres, « Terminé » en texte+icône, objet de récompense ; débloquer un succès : toast discret puis onglet à jour ; titre absent de Locale = libellé générique.
+42. Saison : section « Récompenses des saisons passées » visible seulement s'il y en a ; « Récupérer » un seul envoi, ligne retirée après la réponse serveur, clé périmée = message d'erreur.
+43. Événements > En direct : week-end double XP (compte à rebours seulement si actif, date UTC sinon, rien sans date), défi du jour (Réclamer actif seulement si terminé et non réclamé), course communautaire (meilleur temps, rang, top 5, ligne « (Toi) »), pas de rafale d'appels (relecture >= 5 s).
+44. Réglages > Accessibilité : « Taille du texte » (reconstruction de l'interface 0,4 s après le dernier mouvement, aucun texte coupé à 1,3), « Aide au virage » et « Secousses de caméra » : effet réel en glisse (attributs Ski_TurnAssist, Ski_CameraShake, branche Glisse a5bf9ab3 requise).
+45. Icônes d'emplacement 3D avec liseré de rareté (Équipement, Boutique > Objets, Tenues : 4 icônes puis « +N ») ; image en échec = nom seul sans trou.
