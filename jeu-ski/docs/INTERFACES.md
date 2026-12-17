@@ -480,3 +480,5 @@ Positions pures dans `Shared/SceneLayout.luau` (testées : `tests/scene_layout.l
 - **Podium 3D** (course : `RaceResult.podium` ; freestyle : `FreestyleState.ended.podium`, ≥ 2 entrées) : 3 marches (2 | 1 | 3) à 16 studs devant la caméra du joueur, noms au-dessus (BillboardGui, 90 studs), 15 s, sans collision ; retiré à la manche suivante / à la sortie. Posé devant le joueur plutôt qu'à une position de monde fixe : aucune coordination de position avec Montagne n'est nécessaire et rien ne reste sur une piste.
 
 **Qualité graphique** : `Scene.detail(Ski_Quality)` ; sous 2 (bas), l'arène n'a ni tribunes, ni drapeaux, ni chapeaux de piquets (reconstruction automatique si le réglage change).
+
+**Attribut `InRace` (Glisse : aspiration en course)** : attribut booléen du personnage, écrivain unique = `Competitions` (`setInRace`). Posé à `true` au signal de départ PROPRE de chaque coureur (pas pendant le compte à rebours) ; retiré à l'arrivée, à la disqualification, à l'abandon / déconnexion et à la fin de la course ; la mort du personnage le supprime avec lui. Course seulement (pas les batailles ni le freestyle).

@@ -169,6 +169,15 @@ function RaceService.init(deps)
 				character:SetAttribute("RaceLocked", value)
 			end
 		end,
+		-- Attribut InRace (lu par la Glisse : aspiration en course) : écrivain UNIQUE = ce service ; retiré à l'arrivée, à
+		-- l'abandon, à la disqualification et à la fin de la course (la mort du personnage le supprime avec lui).
+		setInRace = function(key, value)
+			local player = playersByKey[key]
+			local character = player and player.Character
+			if character then
+				character:SetAttribute("InRace", if value then true else nil)
+			end
+		end,
 		teleport = function(key, pos, lookAt)
 			local player = playersByKey[key]
 			if player then

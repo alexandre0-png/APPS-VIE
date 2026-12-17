@@ -55,7 +55,7 @@ local MIN_RUN = Economy.AntiFarm.minRunSeconds
 
 local function world(opts)
 	opts = opts or {}
-	local w = { t = 1000000, sent = {}, reports = {}, missions = {}, books = {}, positions = {}, respawns = {}, speed = {}, teleports = {}, locked = {}, lockLog = {} }
+	local w = { t = 1000000, sent = {}, reports = {}, missions = {}, books = {}, positions = {}, respawns = {}, speed = {}, teleports = {}, locked = {}, lockLog = {}, inRace = {}, inRaceLog = {} }
 	local track = F.track(opts.race)
 	local prepared = { id = "fixture", difficulty = "blue", race = track.race }
 	w.deps = {
@@ -86,6 +86,10 @@ local function world(opts)
 		end,
 		teleport = function(key, pos, lookAt)
 			w.teleports[key] = { pos = pos, lookAt = lookAt }
+		end,
+		setInRace = function(key, value)
+			w.inRace[key] = value
+			table.insert(w.inRaceLog, { key = key, value = value })
 		end,
 		setLocked = function(key, value)
 			w.locked[key] = value
@@ -812,6 +816,23 @@ H.test("bataille : joueur coincé ou tombé hors de l'arène remis à un point d
 	H.ok(w.positions["1"] ~= nil and math.abs(w.positions["1"].X) < 5000, "replacé dans l'arène")
 	H.ok(spawn1 ~= nil)
 	H.ok(m.core.players["1"].alive and m.core.players["1"].hp > 0, "aucune pénalité de vie")
+end)
+
+H.test("attribut InRace : posé au départ propre de chaque coureur, retiré à l'arrivée, à l'abandon et à la fin ; jamais avant le départ", function()
+	local w = world()
+	H.ok(w.c:join("1", "fixture", "classic"))
+	w.t += 2
+	H.ok(w.c:join("2", "fixture", "classic"))
+	w.run(w.t + F.cfg.LobbySeconds + 1, 0.1, driver(w, { ["1"] = 0, ["2"] = 0 }))
+	H.eq(w.inRace["1"], nil, "pas pendant le compte à rebours")
+	local race = w.c:raceOf("1")
+	w.run(race.core.goAt + 0.5, 0.1, driver(w, { ["1"] = 0, ["2"] = 0 }))
+	H.eq(w.inRace["1"], true, "posé au signal de départ")
+	H.eq(w.inRace["2"], true)
+	H.ok(w.c:leave("2"))
+	H.eq(w.inRace["2"], false, "abandon")
+	w.run(w.t + 80, 0.1, driver(w, { ["1"] = 38 }))
+	H.eq(w.inRace["1"], false, "arrivée / fin de course")
 end)
 
 H.finish("controllers")
