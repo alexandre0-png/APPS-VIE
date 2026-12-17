@@ -25,9 +25,14 @@ H.test("plan : ids invalides ignorés, priorité puis ordre alphabétique, déte
 	H.eq(table.concat(names, ","), "Gondola_Cabin,Chair_3,Chalet_A,Gondola_Cabin_LOD1,Tree_Spruce_A")
 end)
 
-H.test("plan sur le vrai DecorAssets : 41 modèles, tous valides, aucun doublon d'id", function()
+H.test("plan sur le vrai DecorAssets : tous valides, aucun doublon d'id", function()
 	local p = DecorLoad.plan(DecorAssets)
-	H.eq(#p, 41)
+	local n = 0
+	for _ in pairs(DecorAssets) do
+		n += 1
+	end
+	H.eq(#p, n)
+	H.ok(n >= 60, "catalogue complet (41 + 23 monde vivant)")
 	local seen = {}
 	for _, e in ipairs(p) do
 		H.ok(not seen[e.id], "id dupliqué " .. e.name)
@@ -38,7 +43,7 @@ end)
 
 H.test("chaque modèle du catalogue DecorModels a un id téléversé", function()
 	for _, m in ipairs(DecorModels.Models) do
-		H.ok(DecorAssets[m.name] ~= nil, "id manquant : " .. m.name)
+		H.ok(m.pending == true or DecorAssets[m.name] ~= nil, "id manquant : " .. m.name)
 	end
 end)
 

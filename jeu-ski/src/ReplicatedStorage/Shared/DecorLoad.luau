@@ -70,8 +70,11 @@ function DecorLoad.parseColor(partName: string): (number?, number?, number?)
 end
 
 -- Les modèles de porteurs/gares sont aussi nécessaires côté client (LiftVisuals) : groupe « lift » du catalogue.
-function DecorLoad.needsClient(group: string?): boolean
-	return group == "lift"
+-- Modèles animés localement (AmbientClient) : dameuse et canon à neige.
+local CLIENT_MODELS: { [string]: boolean } = { Dameuse = true, CanonNeige = true }
+
+function DecorLoad.needsClient(group: string?, name: string?): boolean
+	return group == "lift" or (name ~= nil and CLIENT_MODELS[name] == true)
 end
 
 return DecorLoad
