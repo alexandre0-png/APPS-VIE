@@ -38,6 +38,12 @@ local function build()
 	if not okA then
 		warn("[Arenas] échec de construction : " .. tostring(errA))
 	end
+	local okL, errL = pcall(function()
+		return (require(script.Parent:WaitForChild("LandmarkBuilder")) :: any).build()
+	end)
+	if not okL then
+		warn("[Landmarks] échec de construction : " .. tostring(errL))
+	end
 	-- Remplacement des repères procéduraux par les modèles Blender présents dans ServerStorage.DecorModels (repli procédural sinon).
 	local okS, swapped = pcall(DecorSwap.swapAll, Workspace)
 	if okS and swapped > 0 then

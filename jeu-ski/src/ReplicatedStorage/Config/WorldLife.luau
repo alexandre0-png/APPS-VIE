@@ -78,4 +78,16 @@ WorldLife.Ambient = {
 	maxActiveCannons = 14,
 }
 
+-- Repères du monde hors village (construits par ServerScriptService/Tracks/LandmarkBuilder, repli procédural + ModelName).
+WorldLife.Landmarks = {
+	-- Refuge d'altitude du sommet des Mélèzes : restaurant/refuge, fenêtres et lampe de nuit. Position et lacet en studs / degrés.
+	{ id = "refuge_sommet", name = "Refuge du Sommet", model = "Refuge_Sommet", x = 3200, z = 790, y = 700, size = { 54.5, 32, 46.5 }, yaw = 90, windows = 6, lamp = true },
+}
+
+-- « Jardin des neiges » (zone débutants, nursery) : bonshommes de neige au bord de la piste Le Petit Pas (s, latéral hors ruban).
+WorldLife.Garden = {
+	track = "verte_petitpas",
+	snowmen = { { s = 45, lateral = -27 }, { s = 80, lateral = 28 }, { s = 125, lateral = -28 }, { s = 150, lateral = 27 }, { s = 195, lateral = -27 }, { s = 225, lateral = 28 } },
+}
+
 return WorldLife

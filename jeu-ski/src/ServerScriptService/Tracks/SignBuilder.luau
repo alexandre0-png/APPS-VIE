@@ -104,6 +104,47 @@ function SignBuilder.buildTrack(prep: any, root: Folder)
 	group.Parent = root
 end
 
+-- Filets de protection (Net_Fence_8, 8 × 4) le long des zones de rochers : deux rangées au bord de piste, au plus 14 panneaux par zone.
+function SignBuilder.buildNets(prep: any, root: Folder)
+	local CollectionService = game:GetService("CollectionService")
+	local track = prep.track
+	local group
+	for _, z in ipairs(track.zones) do
+		if z.kind == "rocks" then
+			group = group or Instance.new("Model")
+			group.Name = "Nets"
+			local side = if (z.lat0 + z.lat1) / 2 >= 0 then 1 else -1
+			local count = 0
+			local s = z.s0
+			while s + 8 <= z.s1 and count < 14 do
+				local w = TrackKit.worldPoint(prep, s + 4, if side > 0 then z.lat0 - 2 else z.lat1 + 2)
+				local p = TrackKit.pointAt(prep, s + 4)
+				local gy = TrackKit.heightAt(prep, w.x, w.z)
+				local net = Instance.new("Part")
+				net.Name = "Net"
+				net.Anchored = true
+				net.CanCollide = false
+				net.CanQuery = false
+				net.CanTouch = false
+				net.Size = Vector3.new(8, 4, 0.3)
+				net.CFrame = CFrame.lookAt(Vector3.new(w.x, gy + 2, w.z), Vector3.new(w.x + p.tx, gy + 2, w.z + p.tz))
+				net.Color = Color3.fromRGB(255, 120, 0)
+				net.Material = Enum.Material.Fabric
+				net.Transparency = 0.25
+				net:SetAttribute("ModelName", "Net_Fence_8")
+				CollectionService:AddTag(net, "DecorPlaceholder")
+				net.Parent = group
+				count += 1
+				s += 8
+			end
+		end
+	end
+	if group then
+		group.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+		group.Parent = root
+	end
+end
+
 -- Lampadaires de remplacement des pistes éclairées : lumière DÉSACTIVÉE (attribut Night = false) ; le futur cycle jour/nuit
 -- active les lampes taguées `NightLamp`. Au plus ~16 lumières par piste (budget perf).
 function SignBuilder.buildLamps(prep: any, root: Folder)

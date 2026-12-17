@@ -24,6 +24,26 @@ k("track.bleue_combe.name", "Combe Blanche", "White Hollow", "Hondonada Blanca",
 k("track.bleue_vallee.name", "La Vallée", "The Valley Run", "El Valle", "Talabfahrt", "A Descida do Vale", "La Valle")
 
 same("track.snowpark_lepark.name", "Le Park")
+-- Lot 3 : pistes rouges, noires et itinéraires freeride (Mélèzes)
+k("track.rouge_panorama.name", "Panorama des Mélèzes", "Larch Panorama", "Panorama de los Alerces", "Lärchenpanorama", "Panorama dos Lariços", "Panorama dei Larici")
+k("track.noire_couloir.name", "Couloir de l'Aiguille", "Needle Chute", "Corredor de la Aguja", "Nadelrinne", "Corredor da Agulha", "Canale dell'Aguglia")
+k("track.rouge_chamois.name", "Piste du Chamois", "Chamois Run", "Pista del Rebeco", "Gämsenpiste", "Pista do Camurça", "Pista del Camoscio")
+k("track.noire_bosses.name", "Mur des Bosses", "Mogul Wall", "Muro de los Baches", "Buckelwand", "Muro das Valas", "Muro delle Gobbe")
+k("track.rouge_lac.name", "Descente du Lac", "Lake Descent", "Descenso del Lago", "Seeabfahrt", "Descida do Lago", "Discesa del Lago")
+k("track.freeride_combe.name", "Combe Est", "East Hollow", "Hondonada Este", "Ostmulde", "Vale Leste", "Conca Est")
+k("track.freeride_marmottes.name", "Couloir des Marmottes", "Marmot Chute", "Corredor de las Marmotas", "Murmeltierrinne", "Corredor das Marmotas", "Canale delle Marmotte")
+k("sign.moguls", "Bosses", "Moguls", "Baches", "Buckel", "Valas", "Gobbe")
+k("sign.rocks", "Rochers", "Rocks", "Rocas", "Felsen", "Rochas", "Rocce")
+k(
+	"sign.freerideEntry",
+	"Hors-piste : non balisé, non damé",
+	"Off-piste: unmarked, ungroomed",
+	"Fuera de pista: sin balizar ni pisar",
+	"Off-Piste: nicht markiert, nicht präpariert",
+	"Fora de pista: sem sinalização nem preparação",
+	"Fuoripista: non segnalato, non battuto"
+)
+k("sign.freerideExit", "Sortie de secours →", "Emergency exit →", "Salida de emergencia →", "Notausgang →", "Saída de emergência →", "Uscita di emergenza →")
 
 -- Remontées : prompt, bandeau d'attente, toasts de refus/fin (clés lift.*)
 k("lift.board", "Monter", "Board", "Subir", "Einsteigen", "Embarcar", "Sali")
@@ -88,6 +108,9 @@ k("poi.arene_neige.name", "Arène de neige", "Snow Arena", "Arena de nieve", "Sc
 k("poi.gare_melezes.name", "Gare des Mélèzes", "Larch Station", "Estación de los Alerces", "Lärchenstation", "Estação dos Lariços", "Stazione dei Larici")
 k("poi.cachette_combe.name", "Cachette de la Combe", "Hollow Hideout", "Escondite de la Hondonada", "Versteck der Mulde", "Esconderijo do Vale", "Nascondiglio della Conca")
 k("poi.sommet_melezes.name", "Sommet des Mélèzes", "Larch Peak", "Cumbre de los Alerces", "Lärchengipfel", "Pico dos Lariços", "Vetta dei Larici")
+k("poi.refuge_sommet.name", "Refuge du Sommet", "Summit Hut", "Refugio de la Cumbre", "Gipfelhütte", "Refúgio do Cume", "Rifugio della Vetta")
+k("poi.belvedere_panorama.name", "Belvédère du Panorama", "Panorama Viewpoint", "Mirador del Panorama", "Panoramablick", "Miradouro do Panorama", "Belvedere del Panorama")
+k("poi.combe_secrete.name", "Combe Secrète", "Secret Hollow", "Hondonada Secreta", "Geheime Mulde", "Vale Secreto", "Conca Segreta")
 k("poi.vallee_belvedere.name", "Belvédère de la Vallée", "Valley Overlook", "Mirador del Valle", "Talblick", "Miradouro do Vale", "Belvedere della Valle")
 
 -- Arènes de bataille de neige

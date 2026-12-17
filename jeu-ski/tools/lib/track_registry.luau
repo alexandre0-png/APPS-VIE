@@ -13,6 +13,13 @@ function Registry.all(): { any }
 		require("../../src/ReplicatedStorage/Config/Tracks/BleueCime"),
 		require("../../src/ReplicatedStorage/Config/Tracks/BleueCombe"),
 		require("../../src/ReplicatedStorage/Config/Tracks/BleueVallee"),
+		require("../../src/ReplicatedStorage/Config/Tracks/RougePanorama"),
+		require("../../src/ReplicatedStorage/Config/Tracks/NoireCouloir"),
+		require("../../src/ReplicatedStorage/Config/Tracks/RougeChamois"),
+		require("../../src/ReplicatedStorage/Config/Tracks/NoireBosses"),
+		require("../../src/ReplicatedStorage/Config/Tracks/RougeLac"),
+		require("../../src/ReplicatedStorage/Config/Tracks/FreerideCombe"),
+		require("../../src/ReplicatedStorage/Config/Tracks/FreerideMarmottes"),
 		require("../../src/ReplicatedStorage/Config/Tracks/SnowparkLePark"),
 	}
 end

@@ -137,3 +137,10 @@ En attendant, la génération utilise des **repères de remplacement** (arbres e
 - [ ] Projection de neige derrière la dameuse en descente seulement ; phares allumés la nuit (`Lighting.ClockTime` < 6 ou ≥ 18).
 - [ ] Canons : en quinconce au bord des pistes (≥ 12), jet qui monte et retombe en douceur, cycle 110 s, pas tous en phase ; ≤ 14 actifs autour de la caméra, aucun pic de FPS mobile.
 - [ ] Modèles Blender `Dameuse` et `CanonNeige` (copiés côté client par DecorLoader) : orientation, pivot, bouche du canon (`Attachment` à (0, 10, 4)) à ajuster si besoin.
+
+## 12. Lot 3 « zones skiables » (2026-12-17) — générées par `tools/gen_tracks_lot3.py`, rien testé dans Studio
+- Secteur Mélèzes élargi : plateaux `melezes_sommet` (x 3 130-4 660) et `melezes_gare` (x 2 995-4 410) ; 7 nouvelles pistes entre le sommet (y 700) et la gare (y 480), desservies par le télésiège des Mélèzes.
+- Rouges : Panorama des Mélèzes (voie Ouest, copie décalée de 135 studs de `bleue_meleze`), Piste du Chamois, Descente du Lac (largeur 60-68, pente max 0,27, sauts et bosses). Noires : Couloir de l'Aiguille (étroit, demi-largeur 14) et Mur des Bosses (deux champs de bosses, zones `moguls`), pente max 0,43-0,44, neige non damée (`groomed = false`). Freeride : Combe Est et Couloir des Marmottes (`unmarked = true`, neige profonde, zones de rochers avec filets, porte d'entrée, avertissement et sortie de secours signalés).
+- Les voies Est suivent la ligne du télésiège décalée de 125 à 750 studs (couloir de remontée > 42 studs, séparation ≥ 100 studs mesurée par `tests/world.luau`).
+- Jardin des neiges : 5 portes de slalom sur Le Petit Pas, 6 bonshommes de neige ; Refuge du Sommet (Refuge_Sommet, fenêtres NightWindow, lampe NightLamp) sur le plateau du sommet ; 3 points d'exploration (refuge, belvédère du Panorama, combe secrète).
+- À vérifier en Studio : lisibilité des voies Est (très larges plateaux plats), jonction des rouges avec la gare, bosses de `moguls` (rugosité 1,6), filets, flux des skieurs entre le télésiège et les 8 voies, performances de génération du terrain (plateaux plus larges).

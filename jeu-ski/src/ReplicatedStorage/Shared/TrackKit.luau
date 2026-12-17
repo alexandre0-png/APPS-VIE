@@ -297,8 +297,8 @@ function TrackKit.heightAt(prep: Prepared, x: number, z: number): (number, strin
 		local zone = TrackKit.zoneAt(track, pr.s, pr.lateral)
 		if zone then
 			h += (TrackKit.noise(x, z, track.seed + 7, 5) - 0.5) * zone.roughness
-		elseif d <= b.pisteHalfWidth then
-			-- piste damée : bandes de 12 studs alternées le long de l'axe (« corduroy » de la dameuse)
+		elseif d <= b.pisteHalfWidth and track.groomed ~= false then
+			-- piste damée : bandes de 12 studs alternées le long de l'axe (« corduroy » de la dameuse) ; `groomed = false` (noires, freeride) : neige non damée
 			mat = if (math.floor((pr.lateral + 6) / 12) % 2) == 0 then "GroomA" else "GroomB"
 		end
 	end
