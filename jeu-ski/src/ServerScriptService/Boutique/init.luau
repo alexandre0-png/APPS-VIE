@@ -67,13 +67,28 @@ function Boutique.init(deps)
 		local ok, err = Boutique.Inventory.unequip(player, key)
 		return result(ok, err)
 	end)
+	-- Tenues : SaveOutfit / ApplyOutfit renvoient { ok } ou { ok = false, err } plus l'état à jour (outfits, slots) ;
+	-- ApplyOutfit ajoute `skipped` (itemIds ignorés car non possédés ou retirés du catalogue).
 	router.onInvoke(Names.SaveOutfit, function(player, index)
 		local ok, err = Boutique.Inventory.saveOutfit(player, index)
-		return result(ok, err)
+		local r = result(ok, err)
+		if ok then
+			r.outfits = Boutique.Inventory.outfits(player)
+			r.slots = Boutique.Inventory.outfitSlots(player)
+		end
+		return r
 	end)
 	router.onInvoke(Names.ApplyOutfit, function(player, index)
-		local ok, err = Boutique.Inventory.applyOutfit(player, index)
-		return result(ok, err)
+		local ok, err, skipped = Boutique.Inventory.applyOutfit(player, index)
+		local r = result(ok, err)
+		if ok then
+			r.skipped = skipped or {}
+			r.slots = Boutique.Inventory.outfitSlots(player)
+		end
+		return r
+	end)
+	router.onInvoke(Names.OutfitsState, function(player)
+		return { outfits = Boutique.Inventory.outfits(player), slots = Boutique.Inventory.outfitSlots(player) }
 	end)
 	local lastPrompt = {} -- [player] = os.clock() de la dernière fenêtre d'achat demandée
 	game:GetService("Players").PlayerRemoving:Connect(function(player)
