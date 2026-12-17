@@ -52,7 +52,7 @@ H.test("calage des gares de télécabine : axe X sur la ligne (90°), décalé d
 	H.eq(p.yaw, 90)
 	H.eq(p.shift, 4)
 	H.eq(DecorFit.placement("Gondola_StationTop").shift, 4)
-	H.eq(DecorFit.placement("Chalet_A").yaw, 0)
+	H.eq(DecorFit.placement("Chalet_A").yaw, 180) -- devant = −Y dans Blender
 	H.eq(DecorFit.placement("Chalet_A").shift, 0)
 	-- écart entre voies du modèle = écart de la voie de retour du jeu
 	local LiftLogic = require("../src/ReplicatedStorage/Shared/LiftLogic")
@@ -70,6 +70,19 @@ H.test("repli procédural conservé et aucun identifiant d'asset référencé", 
 	H.ok(string.find(visuals, "if model then", 1, true) ~= nil and string.find(visuals, 'Instance.new("Part")', 1, true) ~= nil, "porteur procédural en repli")
 	H.ok(string.find(service, "pcall(DecorSwap.swapAll, liftsFolder)", 1, true) ~= nil, "swap protégé après la construction des remontées")
 	H.ok(string.find(service, "DecorFit.pylonModel(h)", 1, true) ~= nil, "pylônes tagués ModelName")
+end)
+
+H.test("lacet de 180° pour les modèles à façade (devant = −Y), aucun pour les symétriques", function()
+	for _, n in ipairs({ "Hotel_A", "Restaurant_Terrasse", "Mazot_B", "Chalet_C", "Ecole_Ski", "Banc", "Dameuse", "CanonNeige", "Sign_Trail_Red" }) do
+		H.eq(DecorFit.placement(n).yaw, 180, n)
+	end
+	for _, n in ipairs({ "Tree_Spruce_D", "Rocher_A", "Lampadaire", "Fontaine", "Souche", "Pylon_Lift_A" }) do
+		H.eq(DecorFit.placement(n).yaw, 0, n)
+	end
+	H.eq(DecorFit.placement("Gondola_StationBottom").yaw, 90)
+	H.eq(DecorFit.placement("Gondola_StationBottom").shift, 4)
+	local ac = require("@lune/fs").readFile((if require("@lune/fs").isDir("src") then "src" else "jeu-ski/src") .. "/StarterPlayer/StarterPlayerScripts/Ambient/AmbientClient.client.luau")
+	H.ok(ac:find('DecorFit.placement("Dameuse")', 1, true) ~= nil and ac:find('DecorFit.placement("CanonNeige")', 1, true) ~= nil, "AmbientClient applique le lacet")
 end)
 
 H.finish("decor_swap")

@@ -79,10 +79,6 @@ local function addDetails(model: Model, bodyCf: CFrame, size: Vector3, def: any,
 		CollectionService:AddTag(sg, "NightSign")
 		sg:SetAttribute("Label", b.name)
 	end
-	if b.kind == "church" then
-		part("Tower", Vector3.new(10, size.Y * 0.55, 10), CFrame.new(0, size.Y / 2 + size.Y * 0.275, front - 8), rgb(def.body), Enum.Material.Concrete, true)
-		part("Spire", Vector3.new(4, 12, 4), CFrame.new(0, size.Y / 2 + size.Y * 0.55 + 6, front - 8), rgb(def.roof), Enum.Material.Slate, false)
-	end
 	if def.smoke and budget.smoke < W.maxSmoke then
 		budget.smoke += 1
 		local ch = part("Chimney", Vector3.new(3, 7, 3), CFrame.new(-size.X / 4, size.Y / 2 + 4.5, -size.Z / 4), Color3.fromRGB(96, 80, 72), Enum.Material.Brick, false)
@@ -164,7 +160,7 @@ function VillageBuilder.build(): Folder
 		model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 		local size = Vector3.new(b.size[1], b.size[2], b.size[3])
 		local cf = CFrame.new(c.x + b.dx, c.y + size.Y / 2, c.z + b.dz) * CFrame.Angles(0, math.rad(b.yaw or 0), 0)
-		local body = box("Body", size, cf, rgb(def.body), if b.kind == "church" then Enum.Material.Concrete else Enum.Material.Wood, model, true)
+		local body = box("Body", size, cf, rgb(def.body), Enum.Material.Wood, model, true)
 		local roof = box("Roof", Vector3.new(size.X + 2, 3, size.Z + 2), cf * CFrame.new(0, size.Y / 2 + 1.5, 0), rgb(def.roof), Enum.Material.Snow, model, true)
 		roof:SetAttribute("PlaceholderBuilding", true)
 		body:SetAttribute("PlaceholderBuilding", true)

@@ -198,4 +198,59 @@ H.test("client : local, un bloc par passage, LOD, parts inertes, pcall, aucun Re
 	H.ok(tb:find("replacesTrackDecor", 1, true) ~= nil and F.replacesTrackDecor == true, "le semis de pistes est désactivé")
 end)
 
+H.test("espacement minimal, densité hétérogène (bosquets/clairières), espèces par bande, qualité, chunks", function()
+	local trees = {}
+	for _, it in ipairs(items) do
+		if it.kind == "tree" then
+			table.insert(trees, it)
+		end
+	end
+	local counts, n, sum, sq = {}, 0, 0, 0
+	for _, it in ipairs(trees) do
+		local k = math.floor(it.x / 200) .. ":" .. math.floor(it.z / 200)
+		counts[k] = (counts[k] or 0) + 1
+	end
+	for _, c in pairs(counts) do
+		n, sum, sq = n + 1, sum + c, sq + c * c
+	end
+	local mean = sum / math.max(n, 1)
+	H.ok(math.sqrt(math.max(0, sq / math.max(n, 1) - mean * mean)) > 0.3 * mean, "densité trop uniforme")
+	local low, high = 0, 0
+	for _, it in ipairs(trees) do
+		if it.y <= 330 and (it.model == "Tree_Pine_A" or it.model == "Tree_Birch_A" or it.model == "Tree_Birch_B") then
+			low += 1
+		end
+		if it.y > 560 and it.model == "Tree_Spruce_D" then
+			high += 1
+		end
+	end
+	H.ok(low > 0 and high == 0, "bandes d'altitude : bouleaux/pins en bas, pas d'épicéas D en haut")
+	local sample = { heightAt = env.heightAt, clearance = env.clearance, rect = { x0 = 2500, z0 = 3000, x1 = 3000, z1 = 3600 }, qualityScale = 1 }
+	local full, thin = ForestPlan.generate(Forest, sample), nil
+	local ft, close = {}, 0
+	for _, it in ipairs(full) do
+		if it.kind == "tree" then
+			table.insert(ft, it)
+		end
+	end
+	for i = 1, #ft do
+		for j = i + 1, #ft do
+			if (ft[i].x - ft[j].x) ^ 2 + (ft[i].z - ft[j].z) ^ 2 < (Forest.spacing.min * 0.95) ^ 2 then
+				close += 1
+			end
+		end
+	end
+	H.eq(close, 0, "espacement minimal dans un bloc")
+	sample.qualityScale = 0.01
+	thin = ForestPlan.generate(Forest, sample)
+	H.ok(#full > #thin and #thin <= math.floor(Forest.maxTrees * 0.01), "le plafond de qualité ne borne pas la liste")
+	local total = 0
+	for _, list in pairs(ForestPlan.chunk(items, 256)) do
+		total += #list
+	end
+	H.eq(total, #items)
+	H.eq(ForestPlan.modelFor(Forest, "Tree_Larch_A", 800), "Tree_Larch_A_LOD1")
+	H.eq(ForestPlan.modelFor(Forest, "Souche", 900), "Souche")
+end)
+
 H.finish("forest")

@@ -27,7 +27,6 @@ local PRIORITY = {
 	"Sign_Trail_",
 	"Hotel_",
 	"Restaurant_",
-	"Eglise",
 	"Ecole_",
 	"Mazot_",
 	"Lampadaire",

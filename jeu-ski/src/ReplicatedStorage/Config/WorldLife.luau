@@ -27,7 +27,6 @@ WorldLife.Kinds = {
 	school = { body = { 90, 130, 175 }, roof = { 235, 240, 245 }, windows = true, smoke = false, sign = { 245, 245, 250 } },
 	nursery = { body = { 235, 170, 70 }, roof = { 235, 240, 245 }, windows = true, smoke = false, sign = { 120, 190, 90 } },
 	garage = { body = { 100, 104, 110 }, roof = { 80, 84, 90 }, windows = false, smoke = false },
-	church = { body = { 205, 198, 185 }, roof = { 90, 70, 60 }, windows = true, smoke = false },
 	hub = { body = { 120, 88, 60 }, roof = { 235, 240, 245 }, windows = true, smoke = true, sign = { 40, 90, 180 } },
 }
 

@@ -51,9 +51,35 @@ end
 -- Gares de télécabine (Blender, DIRECTION-ARTISTIQUE lot 1) : axe X du modèle le long de la ligne (lacet 90°), voie montante à -4 et voie
 -- de retour à +4 dans le modèle (écart 8 = LiftLogic.RETURN_OFFSET) → modèle décalé de 4 studs pour que la voie montante soit sur la ligne.
 -- Valeurs à confirmer dans Studio (sens des axes d'import FBX).
+-- Modèles Blender avec un « devant » : Blender oriente la façade vers −Y (convention des modèles du jeu), le jeu pose la façade vers +Z
+-- du repère : lacet de 180° pour ces modèles. Arbres, rochers, lampadaires, fontaine : symétriques, aucun lacet.
+local FRONT_FLIP = {
+	"Hotel_",
+	"Restaurant_",
+	"Ecole_",
+	"Mazot_",
+	"Chalet_",
+	"Shop_",
+	"Office_",
+	"Lodge_",
+	"Refuge_",
+	"Banc",
+	"RatelierSkis",
+	"Banniere",
+	"Dameuse",
+	"CanonNeige",
+	"Sign_Trail_",
+	"Net_Fence",
+}
+
 function DecorFit.placement(modelName: string): { yaw: number, shift: number }
 	if string.sub(modelName, 1, 15) == "Gondola_Station" then
 		return { yaw = 90, shift = 4 }
+	end
+	for _, prefix in ipairs(FRONT_FLIP) do
+		if string.sub(modelName, 1, #prefix) == prefix then
+			return { yaw = 180, shift = 0 }
+		end
 	end
 	return { yaw = 0, shift = 0 }
 end

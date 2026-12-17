@@ -142,7 +142,7 @@ local function placeGroomer(g: Groomer, t: number)
 	if g.model:IsA("Model") then
 		local m = g.model :: Model
 		if not m:GetAttribute("Procedural") then
-			m:PivotTo(cf)
+			m:PivotTo(cf * CFrame.Angles(0, math.rad(DecorFit.placement("Dameuse").yaw), 0))
 		else
 			-- repère procédural : pièces disposées autour du corps
 			m:PivotTo(cf * CFrame.new(0, 2.2, 0))
@@ -204,7 +204,7 @@ local function buildCannon(d: { c: any, pos: Vector3, yaw: number, id: string })
 				p.CanQuery = false
 			end
 		end
-		m:PivotTo(base)
+		m:PivotTo(base * CFrame.Angles(0, math.rad(DecorFit.placement("CanonNeige").yaw), 0))
 		m.Parent = folder
 		model = m
 		root = (m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart", true)) :: BasePart
