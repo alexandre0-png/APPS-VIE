@@ -1,7 +1,7 @@
 --!nocheck
 -- Audit d'integration v100 (fusion des 7 lots de retours v98 : animaux, menus, missions, camera 40 deg, modeles V6,
 -- bateau/enclos V6, zoo par variantes). Verifie les INTERACTIONS entre lots (chaque lot a deja ses propres tests) :
---   1. camera 40 deg / FOV 38 x faune d'ambiance : apparition et retrait hors du sol visible (CameraRig.rig) ;
+--   1. faune d'ambiance supprimee (fluidite A) : aucun troupeau decoratif ;
 --   2. colere x retombee de projection : jamais remis en selle sur un contact (AngerProfiles.safeLanding + serveur) ;
 --   3. RenderDiag x camera reculee : pieces « proches » comptees autour du cavalier (plus de faux GREY:NO_TRACK) ;
 --   4. missions x apparition tardive des especes : chaque cible « especes en une course » tient dans les especes
@@ -13,7 +13,6 @@
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local CameraRig = require("../src/ReplicatedStorage/WildRush/CameraRig")
-local FaunaPlan = require("../src/ReplicatedStorage/WildRush/FaunaPlan")
 local AngerProfiles = require("../src/ReplicatedStorage/WildRush/AngerProfiles")
 local MissionCycle = require("../src/ReplicatedStorage/WildRush/MissionCycle")
 local MissionBoard = require("../src/ReplicatedStorage/WildRush/MissionBoard")
@@ -37,36 +36,18 @@ local function src(path)
 	return fs.readFile("src/" .. path)
 end
 
--- 1. FAUNE D'AMBIANCE HORS CHAMP ------------------------------------------------------------------------------------
+-- 1. FAUNE D'AMBIANCE : SUPPRIMEE (fluidite A, retour v114). Avant : 12 controles d'apparition / retrait hors du sol visible
+-- (FaunaPlan contre CameraRig.rig). Il ne reste qu'a verifier qu'aucun troupeau decoratif ne revient ; les oiseaux en vol
+-- de SceneryClient (44-60 studs d'altitude, PC) sont du decor AERIEN, toujours au-dessus des falaises (graphismes2).
 do
-	local maxAhead, maxBehind = 0, 0
+	local maxAhead = 0
 	for _, s in ipairs({ { 360, 640 }, { 390, 844 }, { 360, 800 }, { 1080, 2400 }, { 844, 390 }, { 1920, 1080 } }) do
-		local r = CameraRig.rig(s[1], s[2])
-		maxAhead = math.max(maxAhead, r.SeeAhead)
-		maxBehind = math.max(maxBehind, r.SeeBehind)
+		maxAhead = math.max(maxAhead, CameraRig.rig(s[1], s[2]).SeeAhead)
 	end
-	print(string.format("  sol visible maxi : %.0f devant, %.0f derriere", maxAhead, maxBehind))
-	check("troupeaux d'ambiance : apparition au-dela du sol visible devant", FaunaPlan.SpawnAhead > maxAhead + 10)
-	check("troupeaux d'ambiance : retrait au-dela du sol visible derriere", FaunaPlan.DespawnBehind > maxBehind + 10)
-	check(
-		"oiseaux poses : fenetre d'apparition hors champ",
-		FaunaPlan.BirdNear > maxAhead + 10 and FaunaPlan.BirdFar > FaunaPlan.BirdNear
-	)
-	check(
-		"oiseaux : fenetre plus large qu'un balayage a vitesse max (0,5 s x 130 studs/s)",
-		FaunaPlan.BirdFar - FaunaPlan.BirdNear >= 0.5 * 130
-	)
-	check("birdWindow : termitiere dans la fenetre", FaunaPlan.birdWindow(-300, 0))
-	check("birdWindow : termitiere visible (60 devant) refusee", not FaunaPlan.birdWindow(-60, 0))
-	check("troupeau trop loin devant : retire (place liberee)", FaunaPlan.expired(-1000, 0))
-	check("troupeau juste apparu : garde", not FaunaPlan.expired(-FaunaPlan.SpawnAhead - 30, 0))
-	local plan = FaunaPlan.herd(7, 0, 0)
-	check("troupeau : apparait hors champ", plan ~= nil and -plan.Z > maxAhead)
-	local fauna = src("StarterPlayer/StarterPlayerScripts/AmbientFauna.lua")
-	check(
-		"AmbientFauna : oiseaux places par FaunaPlan.birdWindow (plus de 20-90 studs en dur)",
-		fauna:find("FaunaPlan.birdWindow", 1, true) ~= nil and fauna:find("rz - 90", 1, true) == nil
-	)
+	print(string.format("  sol visible maxi : %.0f devant", maxAhead))
+	check("faune d'ambiance : FaunaPlan supprime", not fs.isFile("src/ReplicatedStorage/WildRush/FaunaPlan.lua"))
+	check("faune d'ambiance : AmbientFauna supprime", not fs.isFile("src/StarterPlayer/StarterPlayerScripts/AmbientFauna.lua"))
+	check("faune d'ambiance : plus de vautour perche en decor", src("ReplicatedStorage/WildRush/Scenery.lua"):find('"VultureMound"', 1, true) == nil)
 end
 
 -- 2. COLERE : RETOMBEE APRES PROJECTION -----------------------------------------------------------------------------

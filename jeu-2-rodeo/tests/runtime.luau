@@ -1659,7 +1659,6 @@ do
 		"RideFX",
 		"RenderDiag",
 		"RiderGear",
-		"AmbientFauna",
 		"HubZoo",
 		"LaunchCannon",
 		"UiKit",

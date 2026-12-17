@@ -6,7 +6,7 @@
 --  3. BoatFactory sur le faux serveur avec AssetLoader SIMULE (clone + garde-fou factices) : diorama pose pour les parcelles
 --     capturees, panneau garde, animal a la hauteur du sol du diorama, repli procedural si le modele manque ; decor du pont ;
 --  4. logo du bateau (HudLayout.hub().Logo) : sans chevauchement, vue 3D preservee ;
---  5. sources : UI (UIImageKit / UiKit.image), AmbientFauna (AmbientBird + garde-fou + repli), serveur (copie AmbientBird).
+--  5. sources : UI (UIImageKit / UiKit.image) ; faune d'ambiance (AmbientBird) supprimee (fluidite A).
 -- RENDU JAMAIS VU : aucun modele ni image n'est charge ici (InsertService simule) ; orientation reelle des FBX, echelle et
 -- lisibilite des images ne se verifient que dans Studio.
 local fs = require("@lune/fs")
@@ -462,17 +462,12 @@ do
 	check("HubPanel : croix image", src("HubPanel"):find("UiKit.closeImage(close)", 1, true) ~= nil)
 	check("MapUI : cadenas image", src("MapUI"):find('"cadenas"', 1, true) ~= nil)
 	check("HubMenu : logo + piece", src("HubMenu"):find('"logo_wild_rush"', 1, true) ~= nil)
-	local fauna = src("AmbientFauna")
-	check(
-		"AmbientFauna : oiseau approuve (AmbientBird) par le garde-fou Decor, sinon voxel",
-		fauna:find('FindFirstChild("AmbientBird")', 1, true) ~= nil
-			and fauna:find('AssetGauge.guard(copy, "Decor"', 1, true) ~= nil
-			and fauna:find('m.Name = "DecorBird"', 1, true) ~= nil
-	)
+	-- fluidite (A) : l'oiseau perche d'ambiance (AmbientFauna) est supprime ; le serveur ne copie plus AmbientBird, l'id
+	-- approuve reste dans Assets (retour arriere possible)
 	local server = fs.readFile("src/ServerScriptService/WildRushServer.server.lua")
 	check(
-		"serveur : Assets.Ambient.Bird copie en AmbientBird (WildRushDecor)",
-		server:find("decorIds.AmbientBird = Assets.Ambient.Bird", 1, true) ~= nil
+		"serveur : plus de copie AmbientBird (faune d'ambiance supprimee)",
+		server:find("decorIds.AmbientBird", 1, true) == nil and not fs.isFile("src/StarterPlayer/StarterPlayerScripts/AmbientFauna.lua")
 	)
 	local man = serde.decode("json", fs.readFile("art/out/animaux_autres/manifest_animaux_autres.json")).ambient_bird
 	check("oiseau : <= 8 pieces (famille Decor)", man ~= nil and man.parts <= 8)

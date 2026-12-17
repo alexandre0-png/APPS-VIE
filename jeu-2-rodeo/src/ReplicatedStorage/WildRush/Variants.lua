@@ -427,6 +427,45 @@ function Variants.allowed(variant, gate: string?): boolean
 	return true
 end
 
+-- Fluidite (A, retour v114 « troupeaux noirs ») : un modele approuve qui ne charge pas est remplace par une forme
+-- procedurale coloree par sa variante ; une variante tres sombre (Manchot, Toucan, Tigre Noir : luminance < ReadableMin)
+-- donnait alors une silhouette NOIRE illisible sur la piste. readable() rend une copie eclaircie (Main melange vers le
+-- blanc chaud jusqu'a ReadableMin, Dark au moins 40 % de Main) ; les variantes lisibles sont rendues telles quelles.
+Variants.ReadableMin = 70 -- luminance (0-255, Rec. 709) minimale du corps d'un repli procedural
+
+local function luma(c): number
+	return 0.2126 * c[1] + 0.7152 * c[2] + 0.0722 * c[3]
+end
+
+function Variants.readable(variant)
+	local colors = type(variant) == "table" and variant.Colors
+	if type(colors) ~= "table" or type(colors.Main) ~= "table" then
+		return variant
+	end
+	local main = colors.Main
+	local l = luma(main)
+	if l >= Variants.ReadableMin then
+		return variant
+	end
+	local t = math.clamp((Variants.ReadableMin - l) / math.max(1, 228 - l), 0, 1) -- 228 : luminance du blanc chaud
+	local lifted = {}
+	for i = 1, 3 do
+		lifted[i] = math.floor(main[i] + (({ 235, 228, 214 })[i] - main[i]) * t + 0.5)
+	end
+	local dark = colors.Dark or main
+	local copy = table.clone(variant)
+	copy.Colors = {
+		Main = lifted,
+		Dark = {
+			math.max(dark[1], lifted[1] * 0.4),
+			math.max(dark[2], lifted[2] * 0.4),
+			math.max(dark[3], lifted[3] * 0.4),
+		},
+		Light = colors.Light,
+	}
+	return copy
+end
+
 function Variants.baseId(species: string): string
 	return species .. "_Base"
 end

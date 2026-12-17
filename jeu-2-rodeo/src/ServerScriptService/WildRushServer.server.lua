@@ -50,9 +50,7 @@ do
 			decorIds[prefix .. key] = id
 		end
 	end
-	if type(Assets.Ambient) == "table" and type(Assets.Ambient.Bird) == "number" then
-		decorIds.AmbientBird = Assets.Ambient.Bird -- oiseau perche (AmbientFauna, client) ; absent => oiseau procedural
-	end
+	-- fluidite (A) : plus d'oiseau perche d'ambiance (AmbientFauna supprime) ; Assets.Ambient.Bird garde son id (retour arriere)
 	for key, id in pairs(decorIds) do
 		task.spawn(function()
 			local okDecor, model = pcall(AssetLoader.clone, id)

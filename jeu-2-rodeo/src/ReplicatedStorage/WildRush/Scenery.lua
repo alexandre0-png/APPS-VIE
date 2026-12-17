@@ -196,9 +196,6 @@ local BASE_PALETTE = {
 	WallTop = { 156, 204, 96 },
 	Vine = { 52, 100, 48 },
 	Pebble = { 170, 84, 58 },
-	-- vautour perche (decor, refonte B R3) : plumage sombre, tete rose
-	Vulture = { 44, 38, 36 },
-	VultureHead = { 226, 142, 140 },
 	-- props de course (repli procedural des modeles Assets.Props / Tiles, lot art3) : bois, foin, toile, braises, metal,
 	-- fleurs de cerisier
 	Wood = { 150, 104, 64 },
@@ -290,8 +287,7 @@ Scenery.Biomes = {
 			{ "AcaciaA", 3 },
 			{ "AcaciaB", 3 },
 			{ "Baobab", 2 },
-			{ "TermiteMound", 3 },
-			{ "VultureMound", 1 },
+			{ "TermiteMound", 4 }, -- fluidite (A) : VultureMound (vautour decoratif perche, non capturable) retire
 			{ "RockBig", 1 },
 			{ "DryBush", 2 },
 			-- lot art3 : petite termitiere, ranch du rodeo (cloture, foin, panneau), poids faibles (decor sobre)
@@ -305,8 +301,7 @@ Scenery.Biomes = {
 			{ "AcaciaSmall", 3 },
 			{ "AcaciaA", 2 }, -- v95 : acacias approuves sur la terrasse (silhouettes sur le ciel)
 			{ "DryBush", 2 },
-			{ "TermiteMound", 1 },
-			{ "VultureMound", 1 },
+			{ "TermiteMound", 2 }, -- fluidite (A) : VultureMound retire (aucun animal decoratif au sol)
 			{ "TermiteTall", 1 },
 			{ "GroundTile", 2 },
 			-- ranch sur la terrasse (place suffisante) : angle de cloture et charrette de foin
@@ -908,16 +903,8 @@ K.TermiteMound = {
 		P("Block", { 0.9, 6.6, 0.6 }, { 1.6, 2, 1.6 }, nil, "Mound"),
 	},
 }
--- Vautour perche sur une termitiere a gradins (refonte B, R3) : DECOR pur, jamais capturable ni dans la piste.
-K.VultureMound = {
-	Plane = 2,
-	Parts = {
-		P("Block", { 0, 1.6, 0 }, { 4.6, 3.2, 4.6 }, nil, "Mound"),
-		P("Block", { 0.5, 4.4, 0.4 }, { 3, 2.6, 3 }, nil, "Mound"),
-		P("Block", { 0.5, 6.2, 0.4 }, { 1.2, 1.1, 1.8 }, nil, "Vulture"),
-		P("Block", { 0.5, 7, -0.6 }, { 0.6, 0.6, 0.6 }, nil, "VultureHead"),
-	},
-}
+-- fluidite (A) : K.VultureMound (vautour decoratif perche sur une termitiere, non capturable) supprime : en course, plus
+-- aucun animal qu'on ne peut pas dompter (retour v114 « troupeaux noirs pas domptables »).
 K.RockBig = {
 	Plane = 2,
 	Asset = true,

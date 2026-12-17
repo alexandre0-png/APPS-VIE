@@ -249,8 +249,6 @@ local function styleObstacle(part, o, origin)
 	mesh.MeshType = MESHES[look.Mesh] or Enum.MeshType.Brick
 	part.Color = rgb(look.Body)
 	part.Material = material(look.Material)
-	-- AmbientFauna : un oiseau ne se perche que sur un sommet (gradins, couronne), jamais sur l'ombre de pied
-	part:SetAttribute("Perch", not look.Aids)
 	local base = CFrame.new(origin + Vector3.new(o.X, o.H / 2, o.Z))
 	local tier1, tier2 = part:FindFirstChild("Tier1"), part:FindFirstChild("Tier2")
 	if tier1 and tier2 then
@@ -357,7 +355,7 @@ local function addAnimal(self, slot, seg, a, i)
 			model = ModelFactory.buildAnimal(
 				shape,
 				AnimalConfig.Animals[a.Name],
-				variant,
+				Variants.readable(variant), -- fluidite (A) : jamais de silhouette noire illisible (Manchot, Toucan...)
 				Color3.fromRGB(color[1], color[2], color[3])
 			)
 			model:SetAttribute("AnimalName", a.Name)

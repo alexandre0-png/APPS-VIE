@@ -1430,7 +1430,7 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 end)
 
 -- DETAILS DE LA REFERENCE (tous LOCAUX et cosmetiques, modules facultatifs : un echec de chargement les desactive sans
--- toucher au jeu) : chapeau / poncho / anneau de lasso du cavalier, faune d'ambiance.
+-- toucher au jeu) : chapeau / poncho / anneau de lasso du cavalier.
 do
 	local function optional(name)
 		local ok, mod = pcall(function()
@@ -1442,12 +1442,10 @@ do
 		end
 		return mod
 	end
-	local function rootPart()
-		local character = player.Character
-		return character and character:FindFirstChild("HumanoidRootPart")
-	end
 	-- R9 (refonte A) : plus de marqueurs de danger « ! » pres des obstacles (module supprime)
-	local RiderGearModule, FaunaModule = optional("RiderGear"), optional("AmbientFauna")
+	-- fluidite (A) : faune d'ambiance (troupeaux de buffles voxel sombres, non domptables) SUPPRIMEE : seuls les animaux
+	-- atterrissables du Spawner, la monture et son ombre restent au sol
+	local RiderGearModule = optional("RiderGear")
 	local gear = RiderGearModule
 		and RiderGearModule.new(player, {
 			isRiding = function()
@@ -1460,16 +1458,6 @@ do
 				return fx.Active == true and fx.Valid == true
 			end,
 		})
-	local fauna = FaunaModule
-		and FaunaModule.new(player, {
-			getRoot = rootPart,
-			isActive = function()
-				return rideActive and not hubMode and inRun
-			end,
-			getGroundY = function()
-				return fx.GroundY
-			end,
-		})
 	-- apres RideFX (Camera - 2) : l'anneau suit la pose lissee, le bras leve l'emporte sur la pose assise
 	RunService:BindToRenderStep("WildRushDetails", Enum.RenderPriority.Camera.Value - 1, function(dt)
 		if gear then
@@ -1477,14 +1465,6 @@ do
 			if not ok then
 				gear = nil
 				warn("RiderGear : " .. tostring(err))
-			end
-		end
-		if fauna then
-			local ok, err = pcall(fauna.Update, fauna, dt)
-			if not ok then
-				pcall(fauna.Destroy, fauna)
-				fauna = nil
-				warn("AmbientFauna : " .. tostring(err))
 			end
 		end
 	end)
