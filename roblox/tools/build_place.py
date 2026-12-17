@@ -47,6 +47,7 @@ SHARED = [("Config", "Config.lua"), ("Easing", "Easing.lua"), ("Cinema", "Cinema
           ("PetAnim", "PetAnim.lua"),  # éclosion 3D : animation procédurale des pets par pièce (partie pure + pilote)
           ("PetAnimCurves", "PetAnimCurves.lua"), ("PetAnimMap", "PetAnimMap.lua"), ("PetAnimMotion", "PetAnimMotion.lua"),  # lot 19 (+ lot 20 : PetAnimMotion) : courbes de combat et espèce -> famille
           ("Hatch3DPlan", "Hatch3DPlan.lua"), ("PetRank", "PetRank.lua"),  # lot 20 : classement des pets (pur)
+          ("UiIcons", "UiIcons.lua"), ("PetCards", "PetCards.lua"),  # retours Studio 4 : icônes dessinées (formes pures), cartes compactes des pets (pur)
           ("Trade", "Trade.lua"),  # lot 21 : échanges entre joueurs (règles pures)
           ("TourPlan", "TourPlan.lua"), ("TooltipsData", "TooltipsData.lua"), ("PetGaze", "PetGaze.lua"),  # lot 24 : visite guidée des 10 lieux, infobulles (purs)
           ("HatchFloor", "HatchFloor.lua"),  # éclosion 3D : plancher d'animation par joueur (règle pure, validée par le serveur)
@@ -117,6 +118,7 @@ game_tree = [
             item("LocalScript", "Tooltips", read("StarterPlayerScripts/Tooltips.client.lua")),  # lot 24 : infobulles (survol, appui long, manette)
             item("LocalScript", "UiGuard", read("StarterPlayerScripts/UiGuard.client.lua")),  # menus v4 : garde-fou des décors d'interface translucides orphelins
             item("ModuleScript", "CurrencyBadge", read("StarterPlayerScripts/CurrencyBadge.lua")),  # menus v4 : écusson de monnaie dessiné (requis par Client)
+            item("ModuleScript", "UiKit", read("StarterPlayerScripts/UiKit.lua")),  # retours Studio 4 : rendu des icônes dessinées, œufs de boutique, cadre v4 (requis par Client)
             item("LocalScript", "PetGaze", read("StarterPlayerScripts/PetGaze.client.lua")),  # lot 26 : regard des pets vers le joueur proche (client seulement)
             item("LocalScript", "ProtectionsUi", read("StarterPlayerScripts/ProtectionsUi.client.lua")),  # lot 22 : boutique des protections (menu de la base)
             item("LocalScript", "ArenaEntry", read("StarterPlayerScripts/ArenaEntry.client.lua")),  # refonte v3 : colisée estompé quand la caméra est dans l'entrée

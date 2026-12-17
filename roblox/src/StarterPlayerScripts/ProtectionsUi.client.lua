@@ -184,6 +184,14 @@ UiStyle.fit(Instance, sub, UiStyle.TEXT.desc, 9) -- polish : les deux phrases d'
 -- refonte v3 : même croix de fermeture que le menu principal (44 x 44 px, ✕, coin rond, à 10 px du bord)
 local closeBtn = make("TextButton", { Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 4), Size = UDim2.fromOffset(UiStyle.CLOSE, UiStyle.CLOSE), BackgroundColor3 = COL.red, TextColor3 = COL.dark, Font = UiStyle.font(Enum, "body"), TextSize = 18, Text = "✕", AutoButtonColor = true }, frame)
 corner(closeBtn, UiStyle.CLOSE / 2)
+-- retours Studio 4 : même langage visuel que les menus v4 (UiKit) : cadre de fenêtre en dégradé, liseré d'accent (couveuse / défense : cyan), croix dessinée
+pcall(function()
+	local Kit = require(script.Parent:WaitForChild("UiKit", 5))
+	Kit.window(frame, UiStyle.ACCENT.hatch)
+	if Kit.icon(closeBtn, "cross", 22, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), tint = { 30, 30, 40 }, name = "CloseIcon" }) then
+		closeBtn.Text = "" -- « ✕ » s'affichait « ▯ »
+	end
+end)
 local list = make("ScrollingFrame", { Name = "List", Position = UDim2.fromOffset(12, 80), Size = UDim2.new(1, -24, 1, -102), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, Selectable = false }, frame) -- polish : 10 px de plus en bas, la ligne d'aide ne recouvre plus la liste
 make("UIListLayout", { Padding = UDim.new(0, UiStyle.SPACING.sm), SortOrder = Enum.SortOrder.LayoutOrder }, list)
 

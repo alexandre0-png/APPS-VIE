@@ -434,7 +434,8 @@ UiStyle.GLYPH_MAP = {
 	[0x274C] = "X", [0x2716] = "X", [0x2715] = "X", -- ✕ vu en « ▯ » dans Studio (bouton de fermeture) : remplacé par X
 	[0x2605] = "*", [0x2606] = "*",
 	[0x2460] = "1", [0x2461] = "2", [0x2462] = "3", [0x2463] = "4", [0x2464] = "5",
-	[0x25CF] = "•", [0x25B2] = "+", [0x25BC] = "-", [0x2212] = "-", [0x221E] = "max", [0x1D49] = "e", [0x2795] = "+",
+	[0x25CF] = "•", [0x25B2] = "", [0x25BC] = "", -- retours Studio n° 4 : « ▲ / ▼ » ne deviennent plus « + / - » (« -12 + ») : retirés (le texte voisin le dit)
+		 [0x2212] = "-", [0x221E] = "max", [0x1D49] = "e", [0x2795] = "+",
 	[0x16A0] = "F", [0x16A2] = "U", [0x16A6] = "T", [0x16A8] = "A", [0x16B1] = "R", [0x16B2] = "K", [0x16B7] = "G", [0x16B9] = "W",
 	[0x16C1] = "I", [0x16C3] = "J", [0x16C7] = "E", [0x16C9] = "Z",
 }
@@ -476,11 +477,102 @@ function UiStyle.badGlyph(s)
 	end
 	return bad
 end
+-- Retours Studio n° 4 (« émoticônes ») : un emoji de MONNAIE collé à un nombre devient un MOT, au lieu de disparaître en laissant un nombre nu
+-- (« 📜 +2 · 🪶 +3 · ⚔️ +1 » s'affichait « +2 · +3 · +1 ») : « 🪙 500 » et « 500 🪙 » -> « 500 pièces », « 🪶 +3 » -> « +3 plumes », « 📜 +2 » ->
+-- « +2 parchemins », « ⚔️ +1 » -> « +1 jetons » (⚔ seulement avec un signe « + » : ailleurs il précède un nom). Si un mot suit déjà le nombre
+-- (« 🪙 5 min de revenus », « ⚔️ 3 jeton(s) »), l'emoji est seulement retiré. Le reste du texte est inchangé.
+UiStyle.UNIT_WORDS = { [0x1FA99] = { word = "pièces", suffix = true }, [0x1FAB6] = { word = "plumes" }, [0x1F4DC] = { word = "parchemins" }, [0x2694] = { word = "jetons", plusOnly = true } }
+local function isLetterCp(cp)
+	return type(cp) == "number" and ((cp >= 65 and cp <= 90) or (cp >= 97 and cp <= 122) or (cp >= 0xC0 and cp <= 0x17F and cp ~= 0xD7 and cp ~= 0xF7))
+end
+function UiStyle.unitWords(s)
+	if type(s) ~= "string" or not string.find(s, "[\226\240]") then
+		return s
+	end
+	local cps = {}
+	local ok = pcall(function()
+		for _, cp in utf8.codes(s) do
+			cps[#cps + 1] = cp
+		end
+	end)
+	if not ok then
+		return s
+	end
+	local any = false
+	for _, cp in ipairs(cps) do
+		if UiStyle.UNIT_WORDS[cp] then
+			any = true
+		end
+	end
+	if not any then
+		return s
+	end
+	local out = {}
+	local i, n = 1, #cps
+	while i <= n do
+		local cp = cps[i]
+		local u = UiStyle.UNIT_WORDS[cp]
+		if not u then
+			out[#out + 1] = utf8.char(cp)
+			i = i + 1
+		else
+			local j = i + 1
+			while j <= n and (cps[j] == 0xFE0F or cps[j] == 0x200D) do
+				j = j + 1
+			end
+			local k = j
+			while k <= n and cps[k] == 32 do
+				k = k + 1
+			end
+			local numStart, sign = k, false
+			if k <= n and (cps[k] == 43 or cps[k] == 45) then
+				sign = cps[k] == 43
+				k = k + 1
+			end
+			local digits = k
+			while k <= n and ((cps[k] >= 48 and cps[k] <= 57) or ((cps[k] == 46 or cps[k] == 44) and k > digits and k < n and cps[k + 1] >= 48 and cps[k + 1] <= 57)) do
+				k = k + 1
+			end
+			local hasNum = k > digits
+			while hasNum and k <= n and ((cps[k] >= 65 and cps[k] <= 90) or cps[k] == 97) and k - digits <= 12 do -- suffixes de Config.fmt : K, M, B, T, Qa...
+				k = k + 1
+			end
+			local m = k
+			while m <= n and cps[m] == 32 do
+				m = m + 1
+			end
+			local wordFollows = m <= n and isLetterCp(cps[m])
+			if hasNum and not wordFollows and (sign or not u.plusOnly) then
+				for x = numStart, k - 1 do
+					out[#out + 1] = utf8.char(cps[x])
+				end
+				out[#out + 1] = " " .. u.word
+				i = k
+			else
+				-- emoji seul : forme suffixe (« 500 🪙 » -> « 500 pièces ») si un nombre le précède
+				local prev = table.concat(out)
+				if u.suffix and string.find(prev, "%d[%a]*%s*$") then
+					out = { (string.gsub(prev, "%s*$", "")) .. " " .. u.word }
+				end
+				i = j
+				local tail = out[#out]
+				if tail == nil or string.find(tail, "%s$") then
+					while i <= n and cps[i] == 32 do -- emoji retiré en début de texte ou après une espace : pas d'espace double
+						i = i + 1
+					end
+				end
+			end
+		end
+	end
+	return (string.gsub(table.concat(out), "  +", " "))
+end
+
 -- Texte affichable : symboles utiles convertis (GLYPH_MAP), glyphes inconnus retirés, espaces en trop resserrés. Texte déjà sûr : rendu tel quel.
 function UiStyle.safeText(s)
 	if type(s) ~= "string" or not string.find(s, "[\128-\255]") then
 		return s
 	end
+	s = UiStyle.unitWords(s)
 	local work = UiStyle.badGlyph(s) ~= nil
 	if not work then
 		pcall(function()

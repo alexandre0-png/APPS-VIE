@@ -266,4 +266,34 @@ function V.seasonDay(v)
 	return V.clip("XP du jour " .. math.floor(num(v.dayXp, 0)) .. "/" .. math.floor(num(v.dailyCap, 0)), V.HEAD_MAX)
 end
 
+-- Retours Studio 4 : carte d'AMÉLIORATION (nid, maison, pet, protections... : Config.UPGRADES). Modèle pur, testé (tests/retours4_ui.luau).
+-- u = entrée de Config.UPGRADES, level = niveau actuel (state.up[u.key]), coins = pièces du joueur, fmt = Config.fmt.
+-- Retourne { title, levelText, desc, state = "buy" | "poor" | "max", cost, btn, missing, frac, pips }. Aucun emoji : le coût se dessine avec la médaille.
+V.UPGRADE_CARD = { h = 92, bar = 6, pipsMax = 12 }
+function V.upgradeCard(u, level, coins, fmt)
+	fmt = type(fmt) == "function" and fmt or tostring
+	local maxL = math.max(1, math.floor(num(u and u.max, 1)))
+	local l = math.max(0, math.min(maxL, math.floor(num(level, 0))))
+	local c = num(coins, 0)
+	local title = V.clip(tostring(u and u.name or "?"), 22)
+	local out = { title = title, levelText = "Niv. " .. l .. "/" .. maxL, frac = l / maxL, pips = maxL <= V.UPGRADE_CARD.pipsMax and maxL or 0, level = l, max = maxL }
+	if l >= maxL then
+		out.state, out.btn, out.desc, out.cost = "max", "MAX", "Niveau maximum atteint", nil
+		return out
+	end
+	local okDesc, d = pcall(u.desc, l)
+	out.desc = okDesc and type(d) == "string" and d or ""
+	local okCost, cost = pcall(u.cost, l)
+	cost = okCost and num(cost, 0) or 0
+	out.cost = cost
+	out.btn = fmt(cost)
+	if c >= cost then
+		out.state = "buy"
+	else
+		out.state = "poor"
+		out.missing = "Il manque " .. fmt(cost - c)
+	end
+	return out
+end
+
 return V

@@ -151,6 +151,17 @@ function TradeUi.start(ctx)
 		S.confirm = button(S.win, "Confirmer", COL.off, { Size = UDim2.new(0.42, -10, 0, 44), Position = UDim2.new(0.3, 4, 1, -54) })
 		S.cancelBtn = button(S.win, "Annuler", COL.cancel, { Size = UDim2.new(0.28, -14, 0, 44), Position = UDim2.new(0.72, 2, 1, -54) })
 	end)
+	-- retours Studio 4 : même cadre de fenêtre v4 que les menus (UiKit : dégradé profond, liseré d'accent), croix dessinée ; purement visuel, facultatif
+	if okBuild then
+		pcall(function()
+			local Kit = require(script.Parent:WaitForChild("UiKit", 5))
+			Kit.window(S.win, { 255, 214, 110 })
+			Kit.window(S.picker, { 255, 214, 110 })
+			if Kit.icon(S.pickerClose, "cross", 22, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), tint = { 30, 30, 40 }, name = "CloseIcon" }) then
+				S.pickerClose.Text = ""
+			end
+		end)
+	end
 	if not okBuild then
 		pcall(function()
 			S.root:Destroy()

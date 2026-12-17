@@ -351,7 +351,7 @@ end
 
 return LoadingPlan
 ]]></ProtectedString></Properties></Item></Item>
-<Item class="ReplicatedStorage" referent="RBX92"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX91"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX4"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Config
+<Item class="ReplicatedStorage" referent="RBX94"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX93"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX4"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/Config
 -- Toutes les données d'équilibrage du jeu. Modifie ici, rien d'autre à toucher.
 local Config = {}
 
@@ -17564,6 +17564,36 @@ function V.seasonDay(v)
 	return V.clip("XP du jour " .. math.floor(num(v.dayXp, 0)) .. "/" .. math.floor(num(v.dailyCap, 0)), V.HEAD_MAX)
 end
 
+-- Retours Studio 4 : carte d'AMÉLIORATION (nid, maison, pet, protections... : Config.UPGRADES). Modèle pur, testé (tests/retours4_ui.luau).
+-- u = entrée de Config.UPGRADES, level = niveau actuel (state.up[u.key]), coins = pièces du joueur, fmt = Config.fmt.
+-- Retourne { title, levelText, desc, state = "buy" | "poor" | "max", cost, btn, missing, frac, pips }. Aucun emoji : le coût se dessine avec la médaille.
+V.UPGRADE_CARD = { h = 92, bar = 6, pipsMax = 12 }
+function V.upgradeCard(u, level, coins, fmt)
+	fmt = type(fmt) == "function" and fmt or tostring
+	local maxL = math.max(1, math.floor(num(u and u.max, 1)))
+	local l = math.max(0, math.min(maxL, math.floor(num(level, 0))))
+	local c = num(coins, 0)
+	local title = V.clip(tostring(u and u.name or "?"), 22)
+	local out = { title = title, levelText = "Niv. " .. l .. "/" .. maxL, frac = l / maxL, pips = maxL <= V.UPGRADE_CARD.pipsMax and maxL or 0, level = l, max = maxL }
+	if l >= maxL then
+		out.state, out.btn, out.desc, out.cost = "max", "MAX", "Niveau maximum atteint", nil
+		return out
+	end
+	local okDesc, d = pcall(u.desc, l)
+	out.desc = okDesc and type(d) == "string" and d or ""
+	local okCost, cost = pcall(u.cost, l)
+	cost = okCost and num(cost, 0) or 0
+	out.cost = cost
+	out.btn = fmt(cost)
+	if c >= cost then
+		out.state = "buy"
+	else
+		out.state = "poor"
+		out.missing = "Il manque " .. fmt(cost - c)
+	end
+	return out
+end
+
 return V
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX47"><Properties><string name="Name">Bestiary</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Bestiary (LOT 11, C.1 et C.2 de obsidian-studio/Jeux/LOTS_9_PLUS.md)
 -- Les 91 espèces de Chipe-Œufs (78 du lot 11 + 13 du bestiaire v2, indices 79 à 91). MODULE DE DONNÉES PUR : aucun service Roblox, seulement `Color3.fromRGB` (global Roblox ; simulé par les tests).
@@ -27722,7 +27752,8 @@ UiStyle.GLYPH_MAP = {
 	[0x274C] = "X", [0x2716] = "X", [0x2715] = "X", -- ✕ vu en « ▯ » dans Studio (bouton de fermeture) : remplacé par X
 	[0x2605] = "*", [0x2606] = "*",
 	[0x2460] = "1", [0x2461] = "2", [0x2462] = "3", [0x2463] = "4", [0x2464] = "5",
-	[0x25CF] = "•", [0x25B2] = "+", [0x25BC] = "-", [0x2212] = "-", [0x221E] = "max", [0x1D49] = "e", [0x2795] = "+",
+	[0x25CF] = "•", [0x25B2] = "", [0x25BC] = "", -- retours Studio n° 4 : « ▲ / ▼ » ne deviennent plus « + / - » (« -12 + ») : retirés (le texte voisin le dit)
+		 [0x2212] = "-", [0x221E] = "max", [0x1D49] = "e", [0x2795] = "+",
 	[0x16A0] = "F", [0x16A2] = "U", [0x16A6] = "T", [0x16A8] = "A", [0x16B1] = "R", [0x16B2] = "K", [0x16B7] = "G", [0x16B9] = "W",
 	[0x16C1] = "I", [0x16C3] = "J", [0x16C7] = "E", [0x16C9] = "Z",
 }
@@ -27764,11 +27795,102 @@ function UiStyle.badGlyph(s)
 	end
 	return bad
 end
+-- Retours Studio n° 4 (« émoticônes ») : un emoji de MONNAIE collé à un nombre devient un MOT, au lieu de disparaître en laissant un nombre nu
+-- (« 📜 +2 · 🪶 +3 · ⚔️ +1 » s'affichait « +2 · +3 · +1 ») : « 🪙 500 » et « 500 🪙 » -> « 500 pièces », « 🪶 +3 » -> « +3 plumes », « 📜 +2 » ->
+-- « +2 parchemins », « ⚔️ +1 » -> « +1 jetons » (⚔ seulement avec un signe « + » : ailleurs il précède un nom). Si un mot suit déjà le nombre
+-- (« 🪙 5 min de revenus », « ⚔️ 3 jeton(s) »), l'emoji est seulement retiré. Le reste du texte est inchangé.
+UiStyle.UNIT_WORDS = { [0x1FA99] = { word = "pièces", suffix = true }, [0x1FAB6] = { word = "plumes" }, [0x1F4DC] = { word = "parchemins" }, [0x2694] = { word = "jetons", plusOnly = true } }
+local function isLetterCp(cp)
+	return type(cp) == "number" and ((cp >= 65 and cp <= 90) or (cp >= 97 and cp <= 122) or (cp >= 0xC0 and cp <= 0x17F and cp ~= 0xD7 and cp ~= 0xF7))
+end
+function UiStyle.unitWords(s)
+	if type(s) ~= "string" or not string.find(s, "[\226\240]") then
+		return s
+	end
+	local cps = {}
+	local ok = pcall(function()
+		for _, cp in utf8.codes(s) do
+			cps[#cps + 1] = cp
+		end
+	end)
+	if not ok then
+		return s
+	end
+	local any = false
+	for _, cp in ipairs(cps) do
+		if UiStyle.UNIT_WORDS[cp] then
+			any = true
+		end
+	end
+	if not any then
+		return s
+	end
+	local out = {}
+	local i, n = 1, #cps
+	while i <= n do
+		local cp = cps[i]
+		local u = UiStyle.UNIT_WORDS[cp]
+		if not u then
+			out[#out + 1] = utf8.char(cp)
+			i = i + 1
+		else
+			local j = i + 1
+			while j <= n and (cps[j] == 0xFE0F or cps[j] == 0x200D) do
+				j = j + 1
+			end
+			local k = j
+			while k <= n and cps[k] == 32 do
+				k = k + 1
+			end
+			local numStart, sign = k, false
+			if k <= n and (cps[k] == 43 or cps[k] == 45) then
+				sign = cps[k] == 43
+				k = k + 1
+			end
+			local digits = k
+			while k <= n and ((cps[k] >= 48 and cps[k] <= 57) or ((cps[k] == 46 or cps[k] == 44) and k > digits and k < n and cps[k + 1] >= 48 and cps[k + 1] <= 57)) do
+				k = k + 1
+			end
+			local hasNum = k > digits
+			while hasNum and k <= n and ((cps[k] >= 65 and cps[k] <= 90) or cps[k] == 97) and k - digits <= 12 do -- suffixes de Config.fmt : K, M, B, T, Qa...
+				k = k + 1
+			end
+			local m = k
+			while m <= n and cps[m] == 32 do
+				m = m + 1
+			end
+			local wordFollows = m <= n and isLetterCp(cps[m])
+			if hasNum and not wordFollows and (sign or not u.plusOnly) then
+				for x = numStart, k - 1 do
+					out[#out + 1] = utf8.char(cps[x])
+				end
+				out[#out + 1] = " " .. u.word
+				i = k
+			else
+				-- emoji seul : forme suffixe (« 500 🪙 » -> « 500 pièces ») si un nombre le précède
+				local prev = table.concat(out)
+				if u.suffix and string.find(prev, "%d[%a]*%s*$") then
+					out = { (string.gsub(prev, "%s*$", "")) .. " " .. u.word }
+				end
+				i = j
+				local tail = out[#out]
+				if tail == nil or string.find(tail, "%s$") then
+					while i <= n and cps[i] == 32 do -- emoji retiré en début de texte ou après une espace : pas d'espace double
+						i = i + 1
+					end
+				end
+			end
+		end
+	end
+	return (string.gsub(table.concat(out), "  +", " "))
+end
+
 -- Texte affichable : symboles utiles convertis (GLYPH_MAP), glyphes inconnus retirés, espaces en trop resserrés. Texte déjà sûr : rendu tel quel.
 function UiStyle.safeText(s)
 	if type(s) ~= "string" or not string.find(s, "[\128-\255]") then
 		return s
 	end
+	s = UiStyle.unitWords(s)
 	local work = UiStyle.badGlyph(s) ~= nil
 	if not work then
 		pcall(function()
@@ -33145,7 +33267,1064 @@ function PetRank.lines(r, fmt)
 end
 
 return PetRank
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX83"><Properties><string name="Name">Trade</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Trade   (lot 21 : échanges entre joueurs, Jeu 3 / Chipe-Œufs)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX83"><Properties><string name="Name">UiIcons</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/UiIcons (retours Studio n° 4 : « il n'y a que des cubes de couleur » dans les menus)
+-- Cause : les lignes des menus posaient un EMOJI dans une case teintée ; le filtre de glyphes (UiStyle.safeText) retire l'emoji (la police l'affichait
+-- en « ▯ »), il ne restait que la case : un cube de couleur. Ce module décrit des ICÔNES DESSINÉES (formes simples : rectangles arrondis, ellipses,
+-- anneaux, hexagones, texte sûr) dans un carré unité, et dit quelle icône remplace chaque emoji, chaque clé d'image (Config.ICONS) et chaque
+-- amélioration. DONNÉES ET CALCULS PURS (aucun service Roblox, aucune Instance) : le rendu est fait par StarterPlayerScripts/UiKit (Frames, UICorner,
+-- UIStroke, UIGradient). Testé par tests/retours4_ui.luau (formes dans le carré, couleurs connues, emojis des menus tous couverts).
+-- Style : compatible lupa (pas de `+=`, pas de `continue`).
+local UiIcons = {}
+
+-- Palette des icônes (RGB 0-255). « tint » est remplacé par la couleur passée à l'appel (rareté d'un œuf, d'un pet, d'une médaille).
+UiIcons.COLORS = {
+	gold = { 255, 205, 64 },
+	goldD = { 176, 112, 14 },
+	goldL = { 255, 240, 170 },
+	white = { 250, 250, 255 },
+	cream = { 255, 244, 214 },
+	dark = { 34, 30, 46 },
+	black = { 22, 22, 30 },
+	red = { 236, 72, 72 },
+	redD = { 140, 28, 40 },
+	green = { 90, 214, 120 },
+	greenD = { 28, 118, 60 },
+	blue = { 84, 160, 255 },
+	blueD = { 28, 66, 150 },
+	cyan = { 110, 214, 255 },
+	purple = { 170, 120, 255 },
+	purpleD = { 86, 48, 168 },
+	brown = { 168, 106, 58 },
+	brownD = { 92, 54, 24 },
+	gray = { 186, 194, 214 },
+	grayD = { 88, 94, 118 },
+	orange = { 255, 150, 60 },
+	pink = { 255, 150, 196 },
+	skin = { 255, 208, 164 },
+	tan = { 226, 196, 150 },
+	tint = { 255, 205, 64 },
+}
+
+-- Primitive : { k = "b" (rectangle, r = rayon en fraction du petit côté, 0,5 = pilule / cercle) | "o" (anneau : contour seul, st = épaisseur)
+-- | "h" (hexagone à côtés plats, w = côté) | "t" (texte sûr), x, y (centre, 0..1), w, h (0..1), c (couleur), r, rot (degrés), a (transparence),
+-- st (épaisseur de contour, fraction de la taille) }. Dessinées dans l'ordre (la première est au fond). Contours par sous-couche plus grande et plus
+-- sombre (jamais d'UIStroke sur une forme composée : il dessinerait les jointures).
+local function b(x, y, w, h, c, r, rot, a)
+	return { k = "b", x = x, y = y, w = w, h = h, c = c, r = r or 0, rot = rot or 0, a = a or 0 }
+end
+local function o(x, y, w, h, c, st, r)
+	return { k = "o", x = x, y = y, w = w, h = h, c = c, st = st or 0.08, r = r or 0.5, rot = 0, a = 0 }
+end
+local function hex(x, y, side, c)
+	return { k = "h", x = x, y = y, w = side, h = side * math.sqrt(3), c = c, r = 0, rot = 0, a = 0 }
+end
+local function t(x, y, w, h, c, s)
+	return { k = "t", x = x, y = y, w = w, h = h, c = c, text = s, r = 0, rot = 0, a = 0 }
+end
+UiIcons.b, UiIcons.o, UiIcons.hex, UiIcons.t = b, o, hex, t
+
+UiIcons.SHAPES = {
+	-- monnaie : médaille hexagonale de l'écusson (CurrencyBadge) : contour, bord, face, facette, reflet
+	coin = { hex(0.5, 0.53, 0.5, "brownD"), hex(0.5, 0.5, 0.47, "goldD"), hex(0.5, 0.49, 0.4, "gold"), hex(0.5, 0.47, 0.26, "goldL"), b(0.36, 0.3, 0.2, 0.06, "white", 0.5, -30, 0.25) },
+	coins = {
+		hex(0.36, 0.6, 0.32, "brownD"),
+		hex(0.36, 0.58, 0.29, "gold"),
+		hex(0.36, 0.56, 0.18, "goldL"),
+		hex(0.64, 0.44, 0.32, "brownD"),
+		hex(0.64, 0.42, 0.29, "gold"),
+		hex(0.64, 0.4, 0.18, "goldL"),
+	},
+	-- œuf : deux ellipses fondues (bas large, haut étroit) sur un contour sombre ; taches et reflet
+	egg = {
+		b(0.5, 0.62, 0.74, 0.7, "dark", 0.5),
+		b(0.5, 0.42, 0.62, 0.7, "dark", 0.5),
+		b(0.5, 0.62, 0.66, 0.62, "tint", 0.5),
+		b(0.5, 0.42, 0.54, 0.62, "tint", 0.5),
+		b(0.38, 0.6, 0.12, 0.1, "white", 0.5, 0, 0.55),
+		b(0.6, 0.72, 0.1, 0.08, "white", 0.5, 0, 0.55),
+		b(0.4, 0.32, 0.12, 0.2, "white", 0.5, -15, 0.3),
+	},
+	star = {
+		b(0.5, 0.5, 0.66, 0.66, "goldD", 0.1, 45),
+		b(0.5, 0.5, 0.66, 0.66, "goldD", 0.1, 0),
+		b(0.5, 0.5, 0.56, 0.56, "gold", 0.1, 45),
+		b(0.5, 0.5, 0.56, 0.56, "gold", 0.1, 0),
+		b(0.5, 0.5, 0.26, 0.26, "goldL", 0.5),
+	},
+	sparkle = {
+		b(0.5, 0.5, 0.24, 0.92, "gold", 0.5),
+		b(0.5, 0.5, 0.92, 0.24, "gold", 0.5),
+		b(0.5, 0.5, 0.3, 0.3, "goldL", 0.5),
+		b(0.8, 0.22, 0.12, 0.12, "goldL", 0.5),
+		b(0.22, 0.78, 0.09, 0.09, "goldL", 0.5),
+	},
+	trophy = {
+		o(0.24, 0.36, 0.22, 0.26, "goldD", 0.07),
+		o(0.76, 0.36, 0.22, 0.26, "goldD", 0.07),
+		b(0.5, 0.36, 0.58, 0.46, "goldD", 0.32),
+		b(0.5, 0.35, 0.5, 0.4, "gold", 0.32),
+		b(0.5, 0.65, 0.12, 0.18, "goldD"),
+		b(0.5, 0.83, 0.5, 0.13, "brown", 0.3),
+		b(0.38, 0.3, 0.08, 0.2, "white", 0.5, 0, 0.45),
+	},
+	target = {
+		b(0.5, 0.5, 0.9, 0.9, "redD", 0.5),
+		b(0.5, 0.5, 0.82, 0.82, "red", 0.5),
+		b(0.5, 0.5, 0.6, 0.6, "white", 0.5),
+		b(0.5, 0.5, 0.38, 0.38, "red", 0.5),
+		b(0.5, 0.5, 0.16, 0.16, "white", 0.5),
+	},
+	check = { b(0.5, 0.5, 0.9, 0.9, "greenD", 0.5), b(0.5, 0.5, 0.82, 0.82, "green", 0.5), b(0.38, 0.58, 0.11, 0.26, "white", 0.5, -45), b(0.58, 0.5, 0.11, 0.46, "white", 0.5, 40) },
+	lock = { o(0.5, 0.34, 0.4, 0.46, "grayD", 0.09), b(0.5, 0.64, 0.68, 0.5, "goldD", 0.2), b(0.5, 0.63, 0.6, 0.42, "gold", 0.2), b(0.5, 0.6, 0.1, 0.16, "dark", 0.5), b(0.5, 0.7, 0.05, 0.12, "dark") },
+	unlock = { o(0.66, 0.26, 0.4, 0.46, "grayD", 0.09), b(0.5, 0.64, 0.68, 0.5, "goldD", 0.2), b(0.5, 0.63, 0.6, 0.42, "gold", 0.2), b(0.5, 0.6, 0.1, 0.16, "dark", 0.5) },
+	scroll = {
+		b(0.5, 0.5, 0.62, 0.68, "brownD", 0.06),
+		b(0.5, 0.5, 0.56, 0.64, "cream", 0.06),
+		b(0.5, 0.2, 0.76, 0.14, "brown", 0.5),
+		b(0.5, 0.8, 0.76, 0.14, "brown", 0.5),
+		b(0.5, 0.4, 0.36, 0.04, "brownD"),
+		b(0.5, 0.5, 0.36, 0.04, "brownD"),
+		b(0.46, 0.6, 0.28, 0.04, "brownD"),
+	},
+	gift = {
+		b(0.5, 0.63, 0.74, 0.52, "redD", 0.12),
+		b(0.5, 0.62, 0.68, 0.46, "red", 0.12),
+		b(0.5, 0.38, 0.82, 0.18, "redD", 0.2),
+		b(0.5, 0.37, 0.76, 0.13, "red", 0.2),
+		b(0.5, 0.56, 0.13, 0.62, "gold"),
+		b(0.38, 0.24, 0.22, 0.15, "gold", 0.5, -25),
+		b(0.62, 0.24, 0.22, 0.15, "gold", 0.5, 25),
+		b(0.5, 0.27, 0.1, 0.1, "goldD", 0.5),
+	},
+	calendar = {
+		b(0.5, 0.57, 0.8, 0.7, "grayD", 0.14),
+		b(0.5, 0.57, 0.74, 0.64, "white", 0.14),
+		b(0.5, 0.31, 0.74, 0.16, "red", 0.14),
+		b(0.34, 0.2, 0.08, 0.16, "grayD", 0.5),
+		b(0.66, 0.2, 0.08, 0.16, "grayD", 0.5),
+		b(0.34, 0.55, 0.12, 0.1, "grayD", 0.2),
+		b(0.5, 0.55, 0.12, 0.1, "grayD", 0.2),
+		b(0.66, 0.55, 0.12, 0.1, "grayD", 0.2),
+		b(0.34, 0.71, 0.12, 0.1, "grayD", 0.2),
+		b(0.5, 0.71, 0.12, 0.1, "red", 0.2),
+	},
+	shield = {
+		b(0.5, 0.38, 0.72, 0.52, "blueD", 0.18),
+		b(0.5, 0.58, 0.52, 0.52, "blueD", 0.14, 45),
+		b(0.5, 0.38, 0.62, 0.44, "blue", 0.18),
+		b(0.5, 0.57, 0.44, 0.44, "blue", 0.12, 45),
+		b(0.5, 0.52, 0.12, 0.6, "white", 0.3, 0, 0.55),
+	},
+	sword = {
+		b(0.58, 0.42, 0.15, 0.66, "grayD", 0.3, 45),
+		b(0.58, 0.42, 0.1, 0.6, "gray", 0.3, 45),
+		b(0.36, 0.64, 0.38, 0.1, "goldD", 0.5, 45),
+		b(0.27, 0.73, 0.1, 0.22, "brown", 0.3, 45),
+		b(0.2, 0.8, 0.13, 0.13, "gold", 0.5),
+	},
+	swords = {
+		b(0.5, 0.42, 0.12, 0.72, "gray", 0.3, 45),
+		b(0.5, 0.42, 0.12, 0.72, "gray", 0.3, -45),
+		b(0.3, 0.68, 0.3, 0.09, "goldD", 0.5, -45),
+		b(0.7, 0.68, 0.3, 0.09, "goldD", 0.5, 45),
+		b(0.2, 0.8, 0.1, 0.18, "brown", 0.3, -45),
+		b(0.8, 0.8, 0.1, 0.18, "brown", 0.3, 45),
+	},
+	bird = {
+		b(0.2, 0.66, 0.24, 0.12, "black", 0.4, 20),
+		b(0.48, 0.6, 0.6, 0.44, "black", 0.5),
+		b(0.68, 0.36, 0.32, 0.32, "black", 0.5),
+		b(0.88, 0.38, 0.18, 0.09, "orange", 0.3, 8),
+		b(0.42, 0.56, 0.34, 0.2, "grayD", 0.5, -15),
+		b(0.72, 0.33, 0.07, 0.07, "white", 0.5),
+	},
+	user = { b(0.5, 0.76, 0.7, 0.44, "blueD", 0.5), b(0.5, 0.77, 0.62, 0.38, "blue", 0.5), b(0.5, 0.36, 0.4, 0.4, "brownD", 0.5), b(0.5, 0.36, 0.34, 0.34, "skin", 0.5) },
+	sun = {
+		b(0.5, 0.5, 0.92, 0.1, "orange", 0.5),
+		b(0.5, 0.5, 0.1, 0.92, "orange", 0.5),
+		b(0.5, 0.5, 0.92, 0.1, "orange", 0.5, 45),
+		b(0.5, 0.5, 0.92, 0.1, "orange", 0.5, -45),
+		b(0.5, 0.5, 0.56, 0.56, "goldD", 0.5),
+		b(0.5, 0.5, 0.48, 0.48, "gold", 0.5),
+		b(0.42, 0.42, 0.12, 0.12, "white", 0.5, 0, 0.45),
+	},
+	book = {
+		b(0.5, 0.56, 0.84, 0.68, "blueD", 0.12),
+		b(0.31, 0.52, 0.36, 0.62, "white", 0.08, -5),
+		b(0.69, 0.52, 0.36, 0.62, "white", 0.08, 5),
+		b(0.5, 0.54, 0.05, 0.64, "grayD"),
+		b(0.31, 0.42, 0.22, 0.04, "grayD"),
+		b(0.31, 0.52, 0.22, 0.04, "grayD"),
+		b(0.69, 0.42, 0.22, 0.04, "grayD"),
+		b(0.69, 0.52, 0.22, 0.04, "grayD"),
+	},
+	bag = {
+		o(0.5, 0.24, 0.36, 0.3, "brownD", 0.07),
+		b(0.5, 0.6, 0.7, 0.62, "brownD", 0.28),
+		b(0.5, 0.6, 0.64, 0.56, "brown", 0.28),
+		b(0.5, 0.44, 0.64, 0.24, "brownD", 0.3),
+		b(0.5, 0.52, 0.13, 0.13, "gold", 0.2),
+	},
+	paw = {
+		b(0.5, 0.66, 0.46, 0.38, "tint", 0.5),
+		b(0.24, 0.44, 0.17, 0.22, "tint", 0.5, -15),
+		b(0.4, 0.28, 0.17, 0.22, "tint", 0.5, -5),
+		b(0.6, 0.28, 0.17, 0.22, "tint", 0.5, 5),
+		b(0.76, 0.44, 0.17, 0.22, "tint", 0.5, 15),
+	},
+	house = {
+		b(0.5, 0.44, 0.58, 0.58, "redD", 0.06, 45),
+		b(0.5, 0.44, 0.5, 0.5, "red", 0.06, 45),
+		b(0.5, 0.68, 0.62, 0.46, "brownD", 0.06),
+		b(0.5, 0.68, 0.56, 0.42, "cream", 0.06),
+		b(0.42, 0.77, 0.15, 0.24, "brown", 0.2),
+		b(0.64, 0.64, 0.13, 0.13, "cyan", 0.15),
+	},
+	castle = {
+		b(0.5, 0.66, 0.7, 0.5, "grayD", 0.04),
+		b(0.5, 0.66, 0.64, 0.46, "gray", 0.04),
+		b(0.2, 0.52, 0.18, 0.62, "grayD", 0.04),
+		b(0.8, 0.52, 0.18, 0.62, "grayD", 0.04),
+		b(0.2, 0.2, 0.2, 0.1, "grayD"),
+		b(0.8, 0.2, 0.2, 0.1, "grayD"),
+		b(0.5, 0.8, 0.18, 0.24, "brownD", 0.4),
+		b(0.5, 0.32, 0.06, 0.24, "brownD"),
+		b(0.57, 0.24, 0.12, 0.08, "red"),
+	},
+	flame = { b(0.5, 0.62, 0.64, 0.6, "orange", 0.5), b(0.5, 0.42, 0.44, 0.44, "orange", 0.12, 45), b(0.5, 0.67, 0.36, 0.36, "gold", 0.5), b(0.5, 0.55, 0.24, 0.24, "gold", 0.12, 45) },
+	clover = {
+		b(0.62, 0.84, 0.07, 0.26, "greenD", 0.5, -30),
+		b(0.36, 0.36, 0.36, 0.36, "green", 0.5),
+		b(0.64, 0.36, 0.36, 0.36, "green", 0.5),
+		b(0.36, 0.62, 0.36, 0.36, "green", 0.5),
+		b(0.64, 0.62, 0.36, 0.36, "green", 0.5),
+		b(0.5, 0.49, 0.16, 0.16, "greenD", 0.5),
+	},
+	meat = {
+		b(0.72, 0.72, 0.34, 0.11, "white", 0.5, 45),
+		b(0.84, 0.76, 0.14, 0.14, "white", 0.5),
+		b(0.76, 0.86, 0.14, 0.14, "white", 0.5),
+		b(0.42, 0.42, 0.64, 0.54, "brownD", 0.5, -35),
+		b(0.42, 0.42, 0.58, 0.48, "brown", 0.5, -35),
+		b(0.36, 0.34, 0.2, 0.1, "white", 0.5, -35, 0.6),
+	},
+	glove = {
+		b(0.32, 0.36, 0.12, 0.34, "purple", 0.5, -8),
+		b(0.45, 0.28, 0.12, 0.38, "purple", 0.5),
+		b(0.58, 0.3, 0.12, 0.36, "purple", 0.5, 4),
+		b(0.7, 0.38, 0.11, 0.3, "purple", 0.5, 10),
+		b(0.5, 0.6, 0.5, 0.4, "purple", 0.3),
+		b(0.22, 0.6, 0.12, 0.3, "purple", 0.5, -40),
+		b(0.5, 0.84, 0.5, 0.12, "purpleD", 0.3),
+	},
+	speed = {
+		b(0.2, 0.46, 0.22, 0.06, "cyan", 0.5),
+		b(0.14, 0.58, 0.18, 0.06, "cyan", 0.5),
+		b(0.2, 0.7, 0.22, 0.06, "cyan", 0.5),
+		b(0.6, 0.58, 0.62, 0.32, "redD", 0.45),
+		b(0.6, 0.56, 0.56, 0.26, "red", 0.45),
+		b(0.6, 0.74, 0.66, 0.09, "white", 0.5),
+		b(0.5, 0.46, 0.18, 0.05, "white"),
+	},
+	bolt = {
+		b(0.6, 0.28, 0.18, 0.44, "goldD", 0.2, 25),
+		b(0.5, 0.5, 0.4, 0.13, "goldD", 0.2, -18),
+		b(0.4, 0.72, 0.18, 0.44, "goldD", 0.2, 25),
+		b(0.6, 0.28, 0.12, 0.38, "gold", 0.2, 25),
+		b(0.5, 0.5, 0.34, 0.08, "gold", 0.2, -18),
+		b(0.4, 0.72, 0.12, 0.38, "gold", 0.2, 25),
+	},
+	heart = { b(0.36, 0.4, 0.38, 0.38, "tint", 0.5), b(0.64, 0.4, 0.38, 0.38, "tint", 0.5), b(0.5, 0.56, 0.42, 0.42, "tint", 0.1, 45), b(0.36, 0.36, 0.1, 0.1, "white", 0.5, 0, 0.4) },
+	gear = {
+		b(0.5, 0.5, 0.9, 0.18, "grayD", 0.2),
+		b(0.5, 0.5, 0.18, 0.9, "grayD", 0.2),
+		b(0.5, 0.5, 0.9, 0.18, "grayD", 0.2, 45),
+		b(0.5, 0.5, 0.18, 0.9, "grayD", 0.2, 45),
+		b(0.5, 0.5, 0.66, 0.66, "gray", 0.5),
+		b(0.5, 0.5, 0.26, 0.26, "dark", 0.5),
+	},
+	sound = { b(0.3, 0.5, 0.2, 0.32, "gray", 0.15), b(0.42, 0.5, 0.36, 0.36, "gray", 0.1, 45), b(0.7, 0.5, 0.07, 0.34, "white", 0.5), b(0.84, 0.5, 0.07, 0.54, "white", 0.5) },
+	mute = { b(0.3, 0.5, 0.2, 0.32, "gray", 0.15), b(0.42, 0.5, 0.36, 0.36, "gray", 0.1, 45), b(0.76, 0.5, 0.08, 0.4, "red", 0.5, 45), b(0.76, 0.5, 0.08, 0.4, "red", 0.5, -45) },
+	map = {
+		b(0.28, 0.5, 0.26, 0.74, "cream", 0.04, -4),
+		b(0.5, 0.5, 0.24, 0.74, "tan", 0.04),
+		b(0.72, 0.5, 0.26, 0.74, "cream", 0.04, 4),
+		b(0.36, 0.62, 0.08, 0.08, "red", 0.5),
+		b(0.5, 0.52, 0.06, 0.06, "red", 0.5),
+		b(0.66, 0.38, 0.16, 0.05, "red", 0.5, 45),
+		b(0.66, 0.38, 0.16, 0.05, "red", 0.5, -45),
+	},
+	feather = { b(0.5, 0.48, 0.36, 0.84, "goldD", 0.5, 35), b(0.5, 0.48, 0.3, 0.78, "gold", 0.5, 35), b(0.5, 0.52, 0.04, 0.88, "goldD", 0.5, 35), b(0.42, 0.4, 0.06, 0.2, "goldL", 0.5, 35, 0.3) },
+	crown = {
+		b(0.24, 0.48, 0.2, 0.2, "gold", 0.1, 45),
+		b(0.5, 0.42, 0.24, 0.24, "gold", 0.1, 45),
+		b(0.76, 0.48, 0.2, 0.2, "gold", 0.1, 45),
+		b(0.5, 0.66, 0.76, 0.26, "goldD", 0.15),
+		b(0.5, 0.65, 0.7, 0.2, "gold", 0.15),
+		b(0.5, 0.65, 0.1, 0.1, "red", 0.5),
+		b(0.3, 0.65, 0.08, 0.08, "blue", 0.5),
+		b(0.7, 0.65, 0.08, 0.08, "blue", 0.5),
+	},
+	medal = {
+		b(0.4, 0.26, 0.15, 0.44, "red", 0.1, -20),
+		b(0.6, 0.26, 0.15, 0.44, "blue", 0.1, 20),
+		b(0.5, 0.65, 0.56, 0.56, "dark", 0.5),
+		b(0.5, 0.64, 0.5, 0.5, "tint", 0.5),
+		b(0.5, 0.64, 0.3, 0.3, "white", 0.5, 0, 0.6),
+		b(0.42, 0.56, 0.1, 0.1, "white", 0.5, 0, 0.35),
+	},
+	chest = {
+		b(0.5, 0.64, 0.8, 0.48, "brownD", 0.1),
+		b(0.5, 0.63, 0.74, 0.42, "brown", 0.1),
+		b(0.5, 0.38, 0.82, 0.28, "brownD", 0.4),
+		b(0.5, 0.38, 0.76, 0.22, "brown", 0.4),
+		b(0.5, 0.5, 0.82, 0.07, "gold"),
+		b(0.5, 0.56, 0.15, 0.18, "gold", 0.2),
+		b(0.5, 0.58, 0.05, 0.07, "dark"),
+	},
+	potion = {
+		b(0.5, 0.62, 0.64, 0.62, "grayD", 0.5),
+		b(0.5, 0.62, 0.58, 0.56, "white", 0.5, 0, 0.55),
+		b(0.5, 0.67, 0.5, 0.42, "tint", 0.5),
+		b(0.5, 0.28, 0.2, 0.24, "white", 0.15, 0, 0.3),
+		b(0.5, 0.14, 0.26, 0.11, "brown", 0.3),
+		b(0.4, 0.6, 0.08, 0.14, "white", 0.5, 0, 0.4),
+	},
+	rain = {
+		b(0.36, 0.38, 0.36, 0.32, "white", 0.5),
+		b(0.6, 0.33, 0.42, 0.38, "white", 0.5),
+		b(0.5, 0.46, 0.7, 0.24, "white", 0.5),
+		hex(0.3, 0.72, 0.09, "gold"),
+		hex(0.52, 0.8, 0.09, "gold"),
+		hex(0.72, 0.7, 0.09, "gold"),
+	},
+	tag = { b(0.54, 0.52, 0.62, 0.38, "goldD", 0.15, -35), b(0.54, 0.52, 0.56, 0.32, "gold", 0.15, -35), b(0.36, 0.64, 0.09, 0.09, "dark", 0.5) },
+	clock = {
+		b(0.5, 0.52, 0.84, 0.84, "grayD", 0.5),
+		b(0.5, 0.52, 0.76, 0.76, "white", 0.5),
+		b(0.5, 0.42, 0.06, 0.24, "dark", 0.5),
+		b(0.58, 0.52, 0.22, 0.06, "dark", 0.5),
+		b(0.5, 0.52, 0.1, 0.1, "red", 0.5),
+	},
+	question = { b(0.5, 0.5, 0.86, 0.86, "purpleD", 0.5), b(0.5, 0.5, 0.78, 0.78, "purple", 0.5), t(0.5, 0.52, 0.7, 0.7, "white", "?") },
+	exclaim = { b(0.5, 0.5, 0.86, 0.86, "redD", 0.5), b(0.5, 0.5, 0.78, 0.78, "red", 0.5), b(0.5, 0.42, 0.12, 0.36, "white", 0.5), b(0.5, 0.72, 0.13, 0.13, "white", 0.5) },
+	bulb = {
+		b(0.5, 0.42, 0.62, 0.62, "goldD", 0.5),
+		b(0.5, 0.41, 0.56, 0.56, "gold", 0.5),
+		b(0.5, 0.76, 0.3, 0.18, "grayD", 0.25),
+		b(0.5, 0.88, 0.18, 0.08, "grayD", 0.4),
+		b(0.4, 0.32, 0.12, 0.16, "white", 0.5, 0, 0.4),
+	},
+	trade = { b(0.48, 0.34, 0.6, 0.14, "green", 0.5), b(0.74, 0.34, 0.24, 0.24, "green", 0.1, 45), b(0.52, 0.66, 0.6, 0.14, "blue", 0.5), b(0.26, 0.66, 0.24, 0.24, "blue", 0.1, 45) },
+	stop = {
+		b(0.5, 0.5, 0.68, 0.68, "redD", 0.1),
+		b(0.5, 0.5, 0.68, 0.68, "redD", 0.1, 45),
+		b(0.5, 0.5, 0.6, 0.6, "red", 0.1),
+		b(0.5, 0.5, 0.6, 0.6, "red", 0.1, 45),
+		b(0.5, 0.5, 0.5, 0.13, "white", 0.3),
+	},
+	chat = {
+		b(0.5, 0.44, 0.8, 0.56, "white", 0.4),
+		b(0.34, 0.7, 0.18, 0.18, "white", 0.1, 45),
+		b(0.34, 0.44, 0.1, 0.1, "grayD", 0.5),
+		b(0.5, 0.44, 0.1, 0.1, "grayD", 0.5),
+		b(0.66, 0.44, 0.1, 0.1, "grayD", 0.5),
+	},
+	quiet = { b(0.5, 0.44, 0.8, 0.56, "white", 0.4), b(0.34, 0.7, 0.18, 0.18, "white", 0.1, 45), b(0.5, 0.46, 0.08, 0.66, "red", 0.5, 45) },
+	film = {
+		b(0.5, 0.62, 0.76, 0.5, "dark", 0.08),
+		b(0.5, 0.3, 0.8, 0.15, "white", 0.1, -8),
+		b(0.32, 0.31, 0.08, 0.15, "dark", 0, 20),
+		b(0.52, 0.28, 0.08, 0.15, "dark", 0, 20),
+		b(0.72, 0.25, 0.08, 0.15, "dark", 0, 20),
+		b(0.5, 0.62, 0.3, 0.04, "grayD"),
+	},
+	cap = {
+		b(0.5, 0.6, 0.46, 0.26, "dark", 0.3),
+		b(0.5, 0.42, 0.84, 0.2, "dark", 0.08),
+		b(0.5, 0.4, 0.78, 0.14, "grayD", 0.08),
+		b(0.76, 0.58, 0.05, 0.3, "gold"),
+		b(0.76, 0.74, 0.1, 0.08, "gold", 0.5),
+	},
+	bug = {
+		b(0.5, 0.26, 0.32, 0.24, "black", 0.5),
+		b(0.5, 0.6, 0.66, 0.64, "black", 0.5),
+		b(0.5, 0.6, 0.6, 0.58, "red", 0.5),
+		b(0.5, 0.6, 0.04, 0.58, "black"),
+		b(0.37, 0.52, 0.11, 0.11, "black", 0.5),
+		b(0.63, 0.52, 0.11, 0.11, "black", 0.5),
+		b(0.39, 0.72, 0.1, 0.1, "black", 0.5),
+		b(0.61, 0.72, 0.1, 0.1, "black", 0.5),
+	},
+	thief = {
+		b(0.5, 0.52, 0.76, 0.76, "black", 0.5),
+		b(0.5, 0.48, 0.72, 0.18, "skin", 0.4),
+		b(0.38, 0.48, 0.1, 0.08, "black", 0.5),
+		b(0.62, 0.48, 0.1, 0.08, "black", 0.5),
+		b(0.86, 0.36, 0.2, 0.08, "red", 0.5, -20),
+	},
+	search = { b(0.74, 0.74, 0.12, 0.34, "brown", 0.4, -45), o(0.42, 0.42, 0.56, 0.56, "grayD", 0.1), b(0.42, 0.42, 0.46, 0.46, "cyan", 0.5, 0, 0.45), b(0.34, 0.34, 0.1, 0.1, "white", 0.5, 0, 0.3) },
+	hen = {
+		b(0.5, 0.62, 0.66, 0.58, "grayD", 0.5),
+		b(0.5, 0.62, 0.6, 0.52, "white", 0.5),
+		b(0.64, 0.34, 0.34, 0.34, "grayD", 0.5),
+		b(0.64, 0.34, 0.3, 0.3, "white", 0.5),
+		b(0.62, 0.16, 0.16, 0.12, "red", 0.5),
+		b(0.84, 0.36, 0.14, 0.08, "orange", 0.3),
+		b(0.68, 0.32, 0.06, 0.06, "dark", 0.5),
+		b(0.4, 0.62, 0.3, 0.18, "gray", 0.5, -15),
+	},
+	chick = {
+		b(0.5, 0.72, 0.7, 0.46, "brownD", 0.5),
+		b(0.5, 0.71, 0.64, 0.42, "cream", 0.5),
+		b(0.5, 0.4, 0.46, 0.46, "gold", 0.5),
+		b(0.66, 0.42, 0.14, 0.08, "orange", 0.3),
+		b(0.54, 0.36, 0.06, 0.06, "dark", 0.5),
+		b(0.32, 0.54, 0.14, 0.14, "cream", 0.1, 45),
+		b(0.5, 0.54, 0.14, 0.14, "cream", 0.1, 45),
+		b(0.68, 0.54, 0.14, 0.14, "cream", 0.1, 45),
+	},
+	orb = { b(0.5, 0.84, 0.56, 0.14, "brown", 0.3), b(0.5, 0.46, 0.7, 0.7, "purpleD", 0.5), b(0.5, 0.45, 0.64, 0.64, "purple", 0.5), b(0.38, 0.33, 0.16, 0.16, "white", 0.5, 0, 0.35) },
+	music = { b(0.38, 0.72, 0.28, 0.2, "dark", 0.5, -20), b(0.5, 0.44, 0.07, 0.58, "dark"), b(0.62, 0.22, 0.26, 0.1, "dark", 0.3, 30) },
+	empty = { o(0.5, 0.5, 0.62, 0.62, "grayD", 0.08, 0.2) },
+	gem = { b(0.5, 0.5, 0.62, 0.62, "blueD", 0.08, 45), b(0.5, 0.5, 0.54, 0.54, "cyan", 0.08, 45), b(0.42, 0.42, 0.18, 0.18, "white", 0.1, 45, 0.4) },
+	cart = {
+		b(0.5, 0.5, 0.64, 0.38, "grayD", 0.12),
+		b(0.5, 0.49, 0.58, 0.32, "gray", 0.12),
+		b(0.16, 0.3, 0.22, 0.06, "grayD", 0.5, 30),
+		b(0.34, 0.8, 0.14, 0.14, "dark", 0.5),
+		b(0.66, 0.8, 0.14, 0.14, "dark", 0.5),
+	},
+	dog = {
+		b(0.24, 0.34, 0.2, 0.36, "brownD", 0.5, 20),
+		b(0.76, 0.34, 0.2, 0.36, "brownD", 0.5, -20),
+		b(0.5, 0.54, 0.62, 0.58, "brown", 0.45),
+		b(0.5, 0.66, 0.34, 0.24, "tan", 0.5),
+		b(0.5, 0.62, 0.14, 0.1, "black", 0.5),
+		b(0.38, 0.46, 0.08, 0.08, "black", 0.5),
+		b(0.62, 0.46, 0.08, 0.08, "black", 0.5),
+	},
+	party = {
+		b(0.36, 0.62, 0.3, 0.5, "purple", 0.2, 35),
+		b(0.36, 0.62, 0.08, 0.46, "gold", 0, 35),
+		b(0.68, 0.26, 0.09, 0.09, "red", 0.5),
+		b(0.8, 0.44, 0.08, 0.08, "green", 0.5),
+		b(0.58, 0.16, 0.07, 0.07, "cyan", 0.5),
+		b(0.78, 0.66, 0.08, 0.08, "gold", 0.5),
+		b(0.6, 0.38, 0.12, 0.04, "pink", 0.5, 30),
+	},
+	dice = {
+		b(0.5, 0.5, 0.78, 0.78, "grayD", 0.2),
+		b(0.5, 0.5, 0.72, 0.72, "white", 0.2),
+		b(0.32, 0.32, 0.13, 0.13, "red", 0.5),
+		b(0.5, 0.5, 0.13, 0.13, "red", 0.5),
+		b(0.68, 0.68, 0.13, 0.13, "red", 0.5),
+	},
+	sleep = { t(0.36, 0.62, 0.44, 0.44, "cyan", "z"), t(0.62, 0.38, 0.34, 0.34, "cyan", "z"), t(0.8, 0.2, 0.24, 0.24, "cyan", "z") },
+	bell = {
+		b(0.5, 0.48, 0.56, 0.6, "goldD", 0.42),
+		b(0.5, 0.47, 0.5, 0.54, "gold", 0.42),
+		b(0.5, 0.72, 0.78, 0.13, "goldD", 0.5),
+		b(0.5, 0.84, 0.14, 0.14, "goldD", 0.5),
+		b(0.5, 0.18, 0.1, 0.1, "goldD", 0.5),
+	},
+	cycle = { o(0.5, 0.5, 0.66, 0.66, "cyan", 0.12), b(0.78, 0.36, 0.22, 0.22, "cyan", 0.1, 45) },
+	up = { b(0.5, 0.64, 0.2, 0.46, "green", 0.2), b(0.5, 0.36, 0.44, 0.44, "green", 0.1, 45), b(0.5, 0.86, 0.6, 0.08, "greenD", 0.5) },
+	mask = {
+		b(0.38, 0.46, 0.48, 0.56, "white", 0.45, -10),
+		b(0.64, 0.54, 0.48, 0.56, "gold", 0.45, 10),
+		b(0.3, 0.42, 0.08, 0.06, "dark", 0.5),
+		b(0.46, 0.4, 0.08, 0.06, "dark", 0.5),
+		b(0.58, 0.5, 0.08, 0.06, "dark", 0.5),
+		b(0.72, 0.52, 0.08, 0.06, "dark", 0.5),
+	},
+	ticket = {
+		b(0.5, 0.5, 0.84, 0.5, "goldD", 0.12, -10),
+		b(0.5, 0.5, 0.78, 0.44, "gold", 0.12, -10),
+		b(0.14, 0.56, 0.14, 0.14, "dark", 0.5, 0, 0.3),
+		b(0.86, 0.44, 0.14, 0.14, "dark", 0.5, 0, 0.3),
+		b(0.5, 0.5, 0.04, 0.34, "goldD", 0, -10),
+	},
+	leaf = { b(0.5, 0.5, 0.46, 0.86, "greenD", 0.5, 35), b(0.5, 0.5, 0.4, 0.8, "green", 0.5, 35), b(0.5, 0.52, 0.04, 0.8, "greenD", 0, 35) },
+	snow = { b(0.5, 0.5, 0.1, 0.86, "cyan", 0.5), b(0.5, 0.5, 0.1, 0.86, "cyan", 0.5, 60), b(0.5, 0.5, 0.1, 0.86, "cyan", 0.5, -60), b(0.5, 0.5, 0.2, 0.2, "white", 0.5) },
+	skull = {
+		b(0.5, 0.44, 0.7, 0.62, "white", 0.45),
+		b(0.5, 0.74, 0.4, 0.2, "white", 0.2),
+		b(0.38, 0.46, 0.16, 0.16, "dark", 0.5),
+		b(0.62, 0.46, 0.16, 0.16, "dark", 0.5),
+		b(0.5, 0.6, 0.06, 0.08, "dark", 0.3),
+	},
+	camera = {
+		b(0.5, 0.56, 0.78, 0.5, "dark", 0.15),
+		b(0.36, 0.28, 0.22, 0.1, "dark", 0.3),
+		b(0.5, 0.56, 0.32, 0.32, "grayD", 0.5),
+		b(0.5, 0.56, 0.22, 0.22, "cyan", 0.5),
+		b(0.78, 0.4, 0.08, 0.08, "red", 0.5),
+	},
+	hammer = { b(0.42, 0.62, 0.1, 0.58, "brown", 0.3, 45), b(0.62, 0.36, 0.4, 0.18, "grayD", 0.2, 45), b(0.62, 0.36, 0.34, 0.12, "gray", 0.2, 45) },
+	door = {
+		b(0.5, 0.52, 0.6, 0.84, "brownD", 0.15),
+		b(0.5, 0.52, 0.52, 0.76, "brown", 0.15),
+		b(0.5, 0.36, 0.38, 0.04, "brownD"),
+		b(0.5, 0.66, 0.38, 0.04, "brownD"),
+		b(0.66, 0.54, 0.09, 0.09, "gold", 0.5),
+	},
+	cross = { b(0.5, 0.5, 0.14, 0.8, "tint", 0.5, 45), b(0.5, 0.5, 0.14, 0.8, "tint", 0.5, -45) },
+	mult = { b(0.5, 0.5, 0.86, 0.86, "goldD", 0.5), b(0.5, 0.5, 0.78, 0.78, "gold", 0.5), t(0.5, 0.5, 0.66, 0.6, "dark", "x2") },
+	robux = { hex(0.5, 0.52, 0.48, "greenD"), hex(0.5, 0.5, 0.44, "green"), b(0.5, 0.5, 0.36, 0.36, "greenD", 0.1), b(0.5, 0.5, 0.22, 0.22, "green", 0.1) },
+	dot = { b(0.5, 0.5, 0.6, 0.6, "tint", 0.5), b(0.42, 0.42, 0.16, 0.16, "white", 0.5, 0, 0.4) },
+	chevron = { b(0.38, 0.5, 0.12, 0.46, "tint", 0.5, -45), b(0.62, 0.5, 0.12, 0.46, "tint", 0.5, 45) }, -- vers le bas (tourner de 180 pour le haut)
+	back = { b(0.44, 0.36, 0.12, 0.4, "tint", 0.5, 45), b(0.44, 0.64, 0.12, 0.4, "tint", 0.5, -45) },
+	water = { b(0.5, 0.6, 0.56, 0.56, "blue", 0.5), b(0.5, 0.42, 0.4, 0.4, "blue", 0.1, 45), b(0.42, 0.6, 0.1, 0.16, "white", 0.5, 0, 0.4) },
+}
+
+-- Emojis (point de code principal) -> icône dessinée (+ teinte facultative). Ce qui n'est pas listé prend l'icône générique « dot » (jamais une case vide).
+local G = {
+	[0x1FA99] = "coin",
+	[0x1F4B0] = "coins",
+	[0x1F45B] = "bag",
+	[0x1F4B8] = "coins",
+	[0x1F95A] = "egg",
+	[0x1F423] = "chick",
+	[0x1F425] = "chick",
+	[0x1F424] = "chick",
+	[0x1F414] = "hen",
+	[0x2B50] = "star",
+	[0x2605] = "star",
+	[0x1F31F] = "sparkle",
+	[0x2728] = "sparkle",
+	[0x1F4AB] = "sparkle",
+	[0x2726] = "sparkle",
+	[0x1F308] = "sparkle",
+	[0x1F607] = "sparkle",
+	[0x1F9E3] = "sparkle",
+	[0x1F3C6] = "trophy",
+	[0x1F3AF] = "target",
+	[0x2705] = "check",
+	[0x2714] = "check",
+	[0x2611] = "check",
+	[0x2713] = "check",
+	[0x1F512] = "lock",
+	[0x1F513] = "unlock",
+	[0x1F4DC] = "scroll",
+	[0x1F4D2] = "scroll",
+	[0x1F381] = "gift",
+	[0x1F380] = "gift",
+	[0x1F4C5] = "calendar",
+	[0x1F4C6] = "calendar",
+	[0x1F5D3] = "calendar",
+	[0x1F6E1] = "shield",
+	[0x1F482] = "shield",
+	[0x2694] = "swords",
+	[0x1F5E1] = "sword",
+	[0x1F94B] = "sword",
+	[0x1F426] = "bird",
+	[0x1F464] = "user",
+	[0x1F920] = "user",
+	[0x1F9DB] = "user",
+	[0x1F916] = "user",
+	[0x1F305] = "sun",
+	[0x2600] = "sun",
+	[0x1F4D6] = "book",
+	[0x1F4DA] = "book",
+	[0x1F392] = "bag",
+	[0x1F43E] = "paw",
+	[0x1F3E0] = "house",
+	[0x1F3E1] = "house",
+	[0x1F3DA] = "house",
+	[0x1F6D6] = "house",
+	[0x1F3D8] = "house",
+	[0x1F3E2] = "house",
+	[0x1FAB5] = "house",
+	[0x1F3F0] = "castle",
+	[0x1F3EF] = "castle",
+	[0x1F525] = "flame",
+	[0x1F340] = "clover",
+	[0x1F33F] = "leaf",
+	[0x1F357] = "meat",
+	[0x1F356] = "meat",
+	[0x1F9E4] = "glove",
+	[0x1F3C3] = "speed",
+	[0x1F45F] = "speed",
+	[0x26A1] = "bolt",
+	[0x2764] = "heart",
+	[0x1F49A] = "heart",
+	[0x1F5A4] = "heart",
+	[0x2699] = "gear",
+	[0x1F50A] = "sound",
+	[0x1F507] = "mute",
+	[0x1F5FA] = "map",
+	[0x26F0] = "map",
+	[0x1FAB6] = "feather",
+	[0x1F451] = "crown",
+	[0x1F531] = "crown",
+	[0x1F3C5] = "medal",
+	[0x1F396] = "medal",
+	[0x1F947] = "medal",
+	[0x1F948] = "medal",
+	[0x1F949] = "medal",
+	[0x1F4E6] = "chest",
+	[0x1F9F0] = "chest",
+	[0x1F9FA] = "chest",
+	[0x1F9EA] = "potion",
+	[0x1F327] = "rain",
+	[0x2601] = "rain",
+	[0x1F4A7] = "water",
+	[0x1F30A] = "water",
+	[0x1F3F7] = "tag",
+	[0x23F3] = "clock",
+	[0x231B] = "clock",
+	[0x23F1] = "clock",
+	[0x1F552] = "clock",
+	[0x2753] = "question",
+	[0x2754] = "question",
+	[0x1F9E9] = "question",
+	[0x2757] = "exclaim",
+	[0x26A0] = "exclaim",
+	[0x1F6A8] = "exclaim",
+	[0x1F621] = "exclaim",
+	[0x1F4A1] = "bulb",
+	[0x1F526] = "bulb",
+	[0x1F3EE] = "bulb",
+	[0x1F91D] = "trade",
+	[0x1F6D1] = "stop",
+	[0x1F4AC] = "chat",
+	[0x1F92B] = "quiet",
+	[0x1F3AC] = "film",
+	[0x1F393] = "cap",
+	[0x1F41E] = "bug",
+	[0x1F977] = "thief",
+	[0x1F575] = "search",
+	[0x1F50D] = "search",
+	[0x1F52E] = "orb",
+	[0x1F3B5] = "music",
+	[0x2B1C] = "empty",
+	[0x25AB] = "empty",
+	[0x1F48E] = "gem",
+	[0x1F539] = "gem",
+	[0x1F538] = "gem",
+	[0x1F536] = "gem",
+	[0x1F4A0] = "gem",
+	[0x1F47D] = "gem",
+	[0x1F6D2] = "cart",
+	[0x1F415] = "dog",
+	[0x1F436] = "dog",
+	[0x1F389] = "party",
+	[0x1F44B] = "party",
+	[0x270C] = "party",
+	[0x1F483] = "party",
+	[0x1F4A5] = "star",
+	[0x1F3B2] = "dice",
+	[0x1F4A4] = "sleep",
+	[0x1F514] = "bell",
+	[0x1F300] = "cycle",
+	[0x1F501] = "cycle",
+	[0x21A9] = "back",
+	[0x2B06] = "up",
+	[0x1F4C8] = "up",
+	[0x1F3AD] = "mask",
+	[0x1F3AB] = "ticket",
+	[0x2744] = "snow",
+	[0x1F9CA] = "snow",
+	[0x1F480] = "skull",
+	[0x2620] = "skull",
+	[0x1F4F9] = "camera",
+	[0x1F528] = "hammer",
+	[0x1F6AA] = "door",
+	[0x2716] = "mult",
+	[0x274C] = "cross",
+	[0x1F534] = "dot",
+	[0x1F7E4] = "dot",
+	[0x25C0] = "back",
+	[0x2190] = "back",
+	[0x1F311] = "dot",
+}
+UiIcons.GLYPH = G
+-- Animaux des pets (silhouettes sans image) : patte.
+for _, cp in ipairs({ 0x1F439, 0x1F430, 0x1F431, 0x1F98A, 0x1F43C, 0x1F989, 0x1F427, 0x1F981, 0x1F42F, 0x1F984, 0x1F432, 0x1F996, 0x1F419, 0x1F991, 0x1F409, 0x1F43B, 0x1F43A }) do
+	G[cp] = "paw"
+end
+-- Teintes propres à certains emojis (médailles d'or, d'argent, de bronze ; cœurs ; points de couleur).
+UiIcons.GLYPH_TINT = {
+	[0x1F947] = { 255, 205, 64 },
+	[0x1F948] = { 200, 208, 224 },
+	[0x1F949] = { 214, 138, 80 },
+	[0x1F3C5] = { 255, 205, 64 },
+	[0x1F396] = { 255, 205, 64 },
+	[0x2764] = { 236, 72, 72 },
+	[0x1F49A] = { 90, 214, 120 },
+	[0x1F5A4] = { 60, 60, 72 },
+	[0x1F534] = { 236, 72, 72 },
+	[0x1F7E4] = { 150, 96, 56 },
+	[0x274C] = { 236, 72, 72 },
+	[0x1F9EA] = { 90, 214, 120 },
+}
+
+-- Clés d'images (Config.ICONS) -> icône dessinée de repli (image pas encore publiée par le serveur, ou identifiant refusé).
+UiIcons.IMAGE_KEY = {
+	r_coffre = "chest",
+	r_parchemin_xp = "scroll",
+	ui_epee = "sword",
+	ui_etoile = "star",
+	r_cadeau = "gift",
+	r_calendrier = "calendar",
+	ui_trophee = "trophy",
+	ui_bouclier = "shield",
+	ui_cadenas = "lock",
+	ui_coeur = "heart",
+	r_boost_revenu = "up",
+	r_boost_vitesse = "speed",
+	r_coins_s = "coin",
+	r_coins_m = "coins",
+	r_coins_l = "coins",
+	r_jeton_combat = "medal",
+	r_cosmetique_traine = "sparkle",
+	r_plume = "feather",
+	r_titre = "tag",
+	r_mystere = "question",
+	PetChien_v2 = "paw",
+}
+
+-- Améliorations (Config.UPGRADES, clé) -> icône et couleur d'accent de la carte.
+UiIcons.UPGRADE = {
+	slots = { icon = "house", accent = { 255, 170, 90 } },
+	tm = { icon = "speed", accent = { 110, 214, 255 } },
+	fing = { icon = "glove", accent = { 184, 148, 255 } },
+	bag = { icon = "bag", accent = { 226, 170, 110 } },
+	inc = { icon = "flame", accent = { 255, 140, 80 } },
+	luck = { icon = "clover", accent = { 96, 226, 140 } },
+	food = { icon = "meat", accent = { 255, 154, 120 } },
+	lock = { icon = "lock", accent = { 255, 205, 64 } },
+	crest = { icon = "shield", accent = { 120, 196, 255 } },
+}
+-- Catégories de la boutique Robux (Config.SHOP_CATEGORIES) -> icône dessinée (carte sans image publiée).
+UiIcons.SHOP_CAT = { eggs = "egg", luck = "speed", coins = "coins", base = "shield", combat = "swords", season = "trophy", packs = "chest", cosmetics = "sparkle" }
+
+local function firstCode(s)
+	if type(s) ~= "string" or s == "" then
+		return nil, 0
+	end
+	local cp, len = nil, 0
+	pcall(function()
+		for p, c in utf8.codes(s) do
+			cp = c
+			local nxt = string.find(s, "[\1-\127\194-\244]", p + 1)
+			len = (nxt or (#s + 1)) - 1
+			break
+		end
+	end)
+	return cp, len
+end
+-- Vrai si le point de code est du texte « sûr » (lettre, chiffre, ponctuation française) : il s'affiche tel quel, ce n'est pas une icône.
+local function textCode(cp)
+	return type(cp) == "number" and (cp < 0x80 or (cp >= 0xA0 and cp <= 0x17F) or (cp >= 0x2010 and cp <= 0x2027) or cp == 0x2039 or cp == 0x203A)
+end
+UiIcons.textCode = textCode
+
+-- Icône d'un emoji isolé (« 🥚 », « ⚔️ », « 🥇 ») : (clé, teinte RGB ou nil) ; nil si c'est du texte affichable (« 3 », « ‹ », « R$ ») ou une chaîne vide.
+function UiIcons.fromGlyph(s)
+	local cp = firstCode(s)
+	if cp == nil or textCode(cp) then
+		return nil, nil
+	end
+	return G[cp] or "dot", UiIcons.GLYPH_TINT[cp]
+end
+
+-- Texte commençant par un emoji (« 📖 INDEX 3/91 », « 💡 « Vendre »… ») : (clé de l'icône, reste du texte sans l'emoji ni les espaces). Sans emoji en tête :
+-- (nil, texte inchangé). Les sélecteurs de variante (U+FE0F) et les liaisons (U+200D) qui suivent l'emoji sont retirés avec lui.
+function UiIcons.leading(s)
+	local cp, len = firstCode(s)
+	if cp == nil or textCode(cp) then
+		return nil, s
+	end
+	local rest = string.sub(s, len + 1)
+	rest = string.gsub(rest, "^\239\184\143", "") -- U+FE0F
+	rest = string.gsub(rest, "^\226\128\141", "") -- U+200D
+	rest = string.gsub(rest, "^%s+", "")
+	return G[cp] or "dot", rest
+end
+
+-- Icône dessinée d'une ligne de menu : clé d'image connue -> son équivalent dessiné ; sinon l'emoji ; sinon rien (nil). Retourne (clé, teinte, rareté d'œuf).
+function UiIcons.forRow(iconKey, icon)
+	if type(iconKey) == "string" and iconKey ~= "" then
+		local m = UiIcons.IMAGE_KEY[iconKey]
+		if m then
+			return m, nil, nil
+		end
+		local tier = string.match(iconKey, "^oeuf_r(%d+)$") or string.match(iconKey, "^egg_r(%d+)$")
+		if tier then
+			return "egg", nil, tonumber(tier) -- l'appelant teinte l'œuf à la couleur de la rareté
+		end
+	end
+	return UiIcons.fromGlyph(icon)
+end
+
+-- Couleur d'une primitive (teinte de l'appel pour « tint »). Retourne un triplet RGB.
+function UiIcons.color(name, tint)
+	if name == "tint" and type(tint) == "table" and type(tint[1]) == "number" then
+		return tint
+	end
+	return UiIcons.COLORS[name] or UiIcons.COLORS.gray
+end
+
+-- Boîte englobante d'une primitive (en tenant compte de la rotation), pour les tests : { x0, y0, x1, y1 }.
+function UiIcons.bounds(p)
+	local w, h = p.w, p.h
+	if p.k == "h" then
+		w, h = 2 * p.w, p.h -- hexagone : deux côtés de large, côté x racine(3) de haut
+	end
+	local a = math.rad(p.rot or 0)
+	local cw, sw = math.abs(math.cos(a)), math.abs(math.sin(a))
+	local bw, bh = w * cw + h * sw, w * sw + h * cw
+	return { p.x - bw / 2, p.y - bh / 2, p.x + bw / 2, p.y + bh / 2 }
+end
+
+---------------------------------------------------------------- Œufs de la boutique : même rendu que les œufs du carrousel (Config.EggFx.looks)
+-- Motif 2D fidèle à l'apparence 3D d'un œuf (couleur, matériau verre, détails : taches, pixels, rayures, cristaux, couronne, fissures, anneau, étoiles,
+-- éclats, ailes) : liste de primitives dans un carré unité, à poser derrière le ViewportFrame (repli quand le modèle 3D du monde n'est pas chargé :
+-- StreamingEnabled, téléphone, carrousel pas encore construit). look = Config.EggFx.looks[...] avec les couleurs en Color3 ou en RGB.
+local function rgbOf(c, def)
+	if type(c) == "table" and type(c[1]) == "number" then
+		return c
+	end
+	if c ~= nil and (type(c) == "userdata" or type(c) == "table") then
+		local ok, r, g, bb = pcall(function()
+			return c.R, c.G, c.B
+		end)
+		if ok and type(r) == "number" then
+			return { math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(bb * 255 + 0.5) }
+		end
+	end
+	return def
+end
+UiIcons.rgbOf = rgbOf
+function UiIcons.eggArt(look, fallback)
+	local base = rgbOf(look and look.color, rgbOf(fallback, { 220, 220, 230 }))
+	local out = {}
+	local function add(p, c)
+		p.rgb = c
+		out[#out + 1] = p
+	end
+	local glow = rgbOf(look and look.light, base)
+	add(b(0.5, 0.56, 0.92, 0.92, "tint", 0.5, 0, 0.82), glow) -- halo de rareté (lumière de l'œuf)
+	add(b(0.5, 0.62, 0.66, 0.62, "tint", 0.5), { 20, 18, 30 }) -- contour
+	add(b(0.5, 0.43, 0.54, 0.64, "tint", 0.5), { 20, 18, 30 })
+	add(b(0.5, 0.62, 0.6, 0.56, "tint", 0.5, 0, (look and look.glass) and 0.25 or 0), base)
+	add(b(0.5, 0.43, 0.48, 0.58, "tint", 0.5, 0, (look and look.glass) and 0.25 or 0), base)
+	local d = type(look) == "table" and type(look.details) == "table" and look.details or {}
+	local function col(x)
+		return rgbOf(x and x.color, { 255, 255, 255 })
+	end
+	if d.spots then
+		add(b(0.4, 0.58, 0.12, 0.1, "tint", 0.5), col(d.spots))
+		add(b(0.6, 0.7, 0.1, 0.08, "tint", 0.5), col(d.spots))
+		add(b(0.58, 0.44, 0.08, 0.07, "tint", 0.5), col(d.spots))
+	end
+	if d.pixels then
+		add(b(0.4, 0.62, 0.09, 0.09, "tint"), col(d.pixels))
+		add(b(0.6, 0.52, 0.09, 0.09, "tint"), col(d.pixels))
+		add(b(0.52, 0.74, 0.08, 0.08, "tint"), col(d.pixels))
+	end
+	if d.stripes then
+		add(b(0.5, 0.52, 0.56, 0.06, "tint", 0.5), col(d.stripes))
+		add(b(0.5, 0.66, 0.6, 0.06, "tint", 0.5), col(d.stripes))
+	end
+	if d.crystals then
+		add(b(0.36, 0.56, 0.1, 0.1, "tint", 0.1, 45), col(d.crystals))
+		add(b(0.64, 0.64, 0.1, 0.1, "tint", 0.1, 45), col(d.crystals))
+		add(b(0.52, 0.4, 0.08, 0.08, "tint", 0.1, 45), col(d.crystals))
+	end
+	if d.cracks then
+		add(b(0.44, 0.5, 0.04, 0.2, "tint", 0.5, 25), col(d.cracks))
+		add(b(0.58, 0.66, 0.04, 0.18, "tint", 0.5, -30), col(d.cracks))
+	end
+	if d.shards then
+		add(b(0.42, 0.58, 0.08, 0.12, "tint", 0.1, 30), col(d.shards))
+		add(b(0.6, 0.48, 0.07, 0.11, "tint", 0.1, -20), col(d.shards))
+	end
+	if d.ring then
+		add(o(0.5, 0.58, 0.8, 0.22, "tint", 0.04), col(d.ring))
+	end
+	if d.stars then
+		add(b(0.42, 0.5, 0.09, 0.09, "tint", 0.1, 45), col(d.stars))
+		add(b(0.6, 0.64, 0.08, 0.08, "tint", 0.1, 45), col(d.stars))
+	end
+	if d.crown then
+		add(b(0.42, 0.16, 0.08, 0.08, "tint", 0.1, 45), col(d.crown))
+		add(b(0.5, 0.13, 0.1, 0.1, "tint", 0.1, 45), col(d.crown))
+		add(b(0.58, 0.16, 0.08, 0.08, "tint", 0.1, 45), col(d.crown))
+	end
+	if d.wings then
+		add(b(0.18, 0.5, 0.2, 0.32, "tint", 0.5, -25, 0.15), col(d.wings))
+		add(b(0.82, 0.5, 0.2, 0.32, "tint", 0.5, 25, 0.15), col(d.wings))
+	end
+	if d.halo then
+		add(o(0.5, 0.1, 0.4, 0.1, "tint", 0.03), col(d.halo))
+	end
+	-- emblème (rune-œuf du jeu) et reflet
+	add(b(0.5, 0.56, 0.12, 0.15, "tint", 0.5, 0, 0.25), rgbOf(look and look.emblem, { 255, 255, 255 }))
+	add(b(0.4, 0.32, 0.1, 0.18, "white", 0.5, -15, 0.35), { 255, 255, 255 })
+	return out
+end
+
+-- Toutes les icônes sont valides ? Retourne la liste des problèmes (vide = conforme) : forme hors du carré (tolérance 0,02), couleur inconnue, type inconnu.
+function UiIcons.problems()
+	local bad = {}
+	for key, list in pairs(UiIcons.SHAPES) do
+		if type(list) ~= "table" or #list == 0 then
+			bad[#bad + 1] = key .. " : vide"
+		else
+			for i, p in ipairs(list) do
+				if p.k ~= "b" and p.k ~= "o" and p.k ~= "h" and p.k ~= "t" then
+					bad[#bad + 1] = key .. "#" .. i .. " : type"
+				elseif UiIcons.COLORS[p.c] == nil then
+					bad[#bad + 1] = key .. "#" .. i .. " : couleur " .. tostring(p.c)
+				else
+					local bb = UiIcons.bounds(p)
+					if bb[1] < -0.02 or bb[2] < -0.02 or bb[3] > 1.02 or bb[4] > 1.02 then
+						bad[#bad + 1] = key .. "#" .. i .. " : hors du carré"
+					end
+				end
+			end
+		end
+	end
+	for cp, key in pairs(G) do
+		if UiIcons.SHAPES[key] == nil then
+			bad[#bad + 1] = string.format("U+%X -> %s : icône absente", cp, tostring(key))
+		end
+	end
+	for _, tbl in ipairs({ UiIcons.IMAGE_KEY, UiIcons.SHOP_CAT }) do
+		for k, key in pairs(tbl) do
+			if UiIcons.SHAPES[key] == nil then
+				bad[#bad + 1] = tostring(k) .. " -> " .. tostring(key) .. " : icône absente"
+			end
+		end
+	end
+	for k, u in pairs(UiIcons.UPGRADE) do
+		if UiIcons.SHAPES[u.icon] == nil then
+			bad[#bad + 1] = "amélioration " .. k .. " : icône absente"
+		end
+	end
+	return bad
+end
+
+return UiIcons
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX84"><Properties><string name="Name">PetCards</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetCards   (retours Studio n° 4 : « l'interface des pets à droite »)
+-- Modèle PUR des cartes de pets de la Collection (onglet Pets) : une carte compacte par pet (liseré de rareté, nom, revenu, mini-barre de production
+-- relative au meilleur pet, état « te suit »), triée par Revenu, Rareté ou Emplacement. Aucun service Roblox : le client dessine, le serveur décide
+-- (equip / sell restent des RAction validées côté serveur). Testé par tests/retours4_ui.luau.
+-- Style : pas de `+=`, pas de `continue`.
+local PetCards = {}
+
+PetCards.SORTS = {
+	{ key = "inc", label = "Revenu" },
+	{ key = "tier", label = "Rareté" },
+	{ key = "slot", label = "Emplacement" },
+}
+PetCards.DEFAULT = "inc"
+PetCards.CARD = { cols = 2, h = 132, gap = 8, tile = 48, button = 44, nameMax = 18 }
+PetCards.MAX_CARDS = 60 -- au-delà, une note « … et N autres » (le panneau reste léger)
+
+local function isnum(v)
+	return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
+end
+local function clip(s, n)
+	s = tostring(s or "")
+	local count, out = 0, {}
+	for _, c in utf8.codes(s) do
+		count = count + 1
+		if count > n then
+			out[#out + 1] = "…"
+			break
+		end
+		out[#out + 1] = utf8.char(c)
+	end
+	return table.concat(out)
+end
+PetCards.clip = clip
+
+function PetCards.validSort(key)
+	for _, s in ipairs(PetCards.SORTS) do
+		if s.key == key then
+			return key
+		end
+	end
+	return PetCards.DEFAULT
+end
+
+-- ctx = { Config, fmt, iconKey = function(speciesIndex) -> clé d'image | nil, odds = function(o) -> « 1 sur N » | « — » }.
+-- slots / cap / equip / mult : vue envoyée par le serveur (state.slots, state.cap, state.equip, state.mult).
+-- Retourne la liste triée des cartes { slot, sp, name, tier, tierName, color, inc, incText, frac, equipped, sell, sellText, iconKey }.
+function PetCards.build(ctx, slots, cap, equip, mult, sortKey)
+	local Config, fmt = ctx.Config, ctx.fmt or tostring
+	local cards = {}
+	if type(slots) ~= "table" then
+		return cards
+	end
+	local eq = {}
+	for _, v in ipairs(type(equip) == "table" and equip or {}) do
+		eq[v] = true
+	end
+	mult = isnum(mult) and mult or 1
+	local n = isnum(cap) and math.floor(cap) or 0
+	local best = 0
+	for i = 1, n do
+		local sl = slots[i]
+		local p = type(sl) == "table" and sl.k == "p" and Config.PETS[sl.p] or nil
+		if p then
+			local okInc, inc = pcall(Config.petIncome, sl.p, sl.s, sl.m)
+			inc = (okInc and isnum(inc) and inc or 0) * mult
+			local okSell, sell = pcall(Config.sellValue, sl.p, sl.s, sl.m)
+			sell = okSell and isnum(sell) and sell or 0
+			local okName, name = pcall(Config.petName, sl.p, sl.s, sl.m)
+			local tier = Config.TIERS[p.tier] or Config.TIERS[1]
+			cards[#cards + 1] = {
+				slot = i,
+				sp = sl.p,
+				tier = p.tier,
+				tierName = tier.name,
+				color = tier.color,
+				name = clip(okName and name or p.name or "?", PetCards.CARD.nameMax),
+				inc = inc,
+				incText = "+" .. fmt(inc) .. "/s",
+				equipped = eq[i] == true,
+				sell = sell,
+				sellText = "Vendre " .. fmt(sell),
+				iconKey = ctx.iconKey and ctx.iconKey(sl.p) or nil,
+				odds = ctx.odds and ctx.odds(sl.o) or nil, -- lot 10 : « 1 sur N » figé à l'éclosion (« — » pour un pet ancien)
+			}
+			if inc > best then
+				best = inc
+			end
+		end
+	end
+	for _, c in ipairs(cards) do
+		c.frac = best > 0 and math.max(0.04, math.min(1, c.inc / best)) or 0
+	end
+	local key = PetCards.validSort(sortKey)
+	table.sort(cards, function(a, b)
+		if key == "tier" then
+			if a.tier ~= b.tier then
+				return a.tier > b.tier
+			end
+			if a.inc ~= b.inc then
+				return a.inc > b.inc
+			end
+		elseif key == "inc" then
+			if a.inc ~= b.inc then
+				return a.inc > b.inc
+			end
+			if a.tier ~= b.tier then
+				return a.tier > b.tier
+			end
+		end
+		return a.slot < b.slot
+	end)
+	return cards
+end
+
+return PetCards
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX85"><Properties><string name="Name">Trade</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Trade   (lot 21 : échanges entre joueurs, Jeu 3 / Chipe-Œufs)
 -- MODULE PUR : aucun service Roblox, aucun hasard, jamais d'erreur sur une entrée invalide. Utilisé par le serveur (ServerScriptService/TradeSys, qui décide de
 -- tout) et par le client (TradeUi : textes et états d'affichage seulement). Lua 5.x compatible (pas de +=, pas de continue) pour le lanceur lupa.
 -- Règles :
@@ -33799,7 +34978,7 @@ function Trade.confirmLabel(v, elapsed)
 end
 
 return Trade
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX84"><Properties><string name="Name">TourPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/TourPlan   (lot 24, G_SUIVI_DEMANDES P4-4)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX86"><Properties><string name="Name">TourPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/TourPlan   (lot 24, G_SUIVI_DEMANDES P4-4)
 -- PLAN PUR de la CINÉMATIQUE DE DÉPART (visite guidée : 5 lieux essentiels, 14 s ; refonte « début de jeu sans friction », ex-10 lieux en 34 s) : aucun service Roblox, aucune Instance, déterministe, jamais d'erreur.
 -- Les positions de caméra sont DÉRIVÉES des repères réels de la carte (Config.Map2, Config.TERR, Config.CAROUSEL, MapGeo.groundY, base du joueur),
 -- jamais écrites en dur ; un repère absent ou invalide prend un repli documenté (REPLI ci-dessous) et le plan reste complet (#ORDER prises).
@@ -34110,7 +35289,7 @@ function TourPlan.check(plan)
 end
 
 return TourPlan
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX85"><Properties><string name="Name">TooltipsData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/TooltipsData   (lot 24, G_SUIVI_DEMANDES P4-5)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX87"><Properties><string name="Name">TooltipsData</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/TooltipsData   (lot 24, G_SUIVI_DEMANDES P4-5)
 -- DONNÉES ET RÈGLES PURES des infobulles (aucun service Roblox) : explication courte d'une fonction au survol (souris), à l'appui long (toucher)
 -- ou à la sélection (manette). Le client (Tooltips.client.lua) ne fait qu'afficher le résultat de TooltipsData.resolve.
 -- Deux façons de reconnaître un bouton :
@@ -34289,7 +35468,7 @@ function TooltipsData.shouldHide(st, mode)
 end
 
 return TooltipsData
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX86"><Properties><string name="Name">PetGaze</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetGaze   (lot 26, G_SUIVI_DEMANDES P3-5 : « des pets qui regardent le joueur »)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX88"><Properties><string name="Name">PetGaze</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/PetGaze   (lot 26, G_SUIVI_DEMANDES P3-5 : « des pets qui regardent le joueur »)
 -- Logique PURE (aucun service Roblox, testée hors de Roblox par tests/lot26.luau). Le script client StarterPlayerScripts/PetGaze.client.lua n'est qu'un hôte :
 --   * une SEULE boucle à cfg.hz (<= 10 Hz) choisit les pets qui regardent (directeur ci-dessous) : pets de base (balise Bob) et suiveurs à l'arrêt, dans le
 --     rayon autour du joueur local, les plus proches d'abord, au plus maxObjects (mobile : maxObjectsLow) ; elle pose sur chacun l'attribut LOCAL
@@ -34503,7 +35682,7 @@ function PetGaze.newDirector(Config, host, low)
 end
 
 return PetGaze
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX87"><Properties><string name="Name">HatchFloor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/HatchFloor   (éclosion 3D : plancher d'animation par joueur, décision utilisateur du 2026-12-11)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX89"><Properties><string name="Name">HatchFloor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/HatchFloor   (éclosion 3D : plancher d'animation par joueur, décision utilisateur du 2026-12-11)
 -- RÈGLE : chaque joueur a un plancher (rareté) mémorisé dans son profil (champ `hf`, sans changement de version : absent ou invalide = START).
 --   rareté >= plancher : scène 3D complète ; rareté < plancher : révélation rapide (carte seule, sans scène 3D ni machine à sous).
 --   Quand le joueur a VU la scène complète d'un œuf réellement éclos dont la rareté = plancher (jouée jusqu'à la carte SANS « Passer »), le plancher
@@ -34606,7 +35785,7 @@ function HatchFloor.consume(pend, hid, floor, now, minWatch)
 end
 
 return HatchFloor
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX88"><Properties><string name="Name">EggTimer</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/EggTimer (audit perf serveur #12). Logique PURE, testée hors de Roblox.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX90"><Properties><string name="Name">EggTimer</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/EggTimer (audit perf serveur #12). Logique PURE, testée hors de Roblox.
 -- Compte à rebours affiché au-dessus d'un œuf posé dans une base : « 🥚 4m05  🛡 ». Avant : le serveur réécrivait le Text de CHAQUE œuf posé chaque
 -- seconde (jusqu'à 100 propriétés répliquées par seconde). Maintenant : le CLIENT calcule le texte à partir des attributs Ends et ShieldUntil de l'œuf
 -- (heure du serveur : workspace:GetServerTimeNow) ; le serveur n'écrit le Text qu'au changement d'état (serverKey) : nouvelle étiquette (pose,
@@ -34644,7 +35823,7 @@ function EggTimer.serverKey(ends, shieldUntil, now)
 end
 
 return EggTimer
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX89"><Properties><string name="Name">ArenaGate</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ArenaGate
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX91"><Properties><string name="Name">ArenaGate</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ArenaGate
 -- Retour Studio (refonte v3, « soucis au niveau de l'entrée de l'arène ») : géométrie PURE de l'entrée du colisée. Avant, l'ouverture des couronnes
 -- (gradins, mur) était celle du segment le plus proche de l'axe d'entrée : décalée de 8° (le mur mordait sur le chemin, joueur coincé), un poteau
 -- de panneau était planté au milieu du couloir et une arche Blender blanche massive (sans collision ni requête : la caméra passait au travers)
@@ -34863,7 +36042,7 @@ function ArenaGate.cameraFade(A, x, y, z)
 end
 
 return ArenaGate
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX90"><Properties><string name="Name">DailyDex</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/DailyDex (2026-12-16, « défi des espèces du jour », lié au Grand Index)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX92"><Properties><string name="Name">DailyDex</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/DailyDex (2026-12-16, « défi des espèces du jour », lié au Grand Index)
 -- Règles PURES, partagées serveur / client (le serveur décide de tout ; le client ne fait qu'afficher DailyDex.view) :
 --   * chaque jour UTC (date du SERVEUR : os.time() // 86400), le joueur reçoit 3 espèces cibles d'UNE rareté du Grand Index (Config.indexSpecies) ;
 --   * rareté cible = la plus haute rareté du Grand Index STRICTEMENT inférieure à sa meilleure rareté découverte (Config.dexTopTier), dont l'œuf coûte
@@ -35088,7 +36267,7 @@ end
 
 return DailyDex
 ]]></ProtectedString></Properties></Item></Item></Item>
-<Item class="ServerScriptService" referent="RBX114"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX93"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Main
+<Item class="ServerScriptService" referent="RBX116"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX95"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/Main
 -- Logique serveur complète de Chipe-Œufs (le serveur décide de tout, le client ne fait qu'afficher).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -42744,7 +43923,7 @@ task.spawn(function()
 end)
 
 print("[Chipe-Œufs] serveur prêt")
-]]></ProtectedString></Properties></Item><Item class="Script" referent="RBX94"><Properties><string name="Name">DebugTaille</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/DebugTaille (lot taille 2, retour Studio « animaux trop gros »). DIAGNOSTIC STUDIO UNIQUEMENT : hors Studio
+]]></ProtectedString></Properties></Item><Item class="Script" referent="RBX96"><Properties><string name="Name">DebugTaille</string><ProtectedString name="Source"><![CDATA[-- Script : ServerScriptService/DebugTaille (lot taille 2, retour Studio « animaux trop gros »). DIAGNOSTIC STUDIO UNIQUEMENT : hors Studio
 -- (RunService:IsStudio() faux), il s'arrête aussitôt. Pour les Config.SIZE_DIAG.maxLines (6) premiers pets suiveurs chargés (dossier
 -- Workspace > Followers), écrit UNE ligne dans la Sortie : « [Taille] <espèce> h=<hauteur> l=<largeur> ctx=<contexte> », d'après les attributs posés
 -- par Builder (WorldHeight / WorldSpan : boîte alignée sur le monde, en studs ; SizeCtx : contexte d'échelle de Config.petCeiling). Puis il se
@@ -42793,7 +43972,7 @@ end)
 for _, m in ipairs(folder:GetChildren()) do
 	pcall(report, m)
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX95"><Properties><string name="Name">Data</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Data
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX97"><Properties><string name="Name">Data</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Data
 -- Sauvegarde DataStore avec VERROU DE SESSION (un joueur ne peut pas être chargé sur 2 serveurs à la fois :
 -- empêche les pertes et duplications quand on change de serveur vite) + classement global.
 -- Les emplacements vides valent `false` (un tableau JSON ne supporte pas les trous).
@@ -43938,7 +45117,7 @@ function Data.pvpTop(season, count)
 end
 
 return Data
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX96"><Properties><string name="Name">Builder</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Builder
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX98"><Properties><string name="Name">Builder</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Builder
 -- Construit TOUT le visuel avec des Parts, matériaux et particules de base Roblox (aucun asset externe).
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
@@ -48077,7 +49256,7 @@ function Builder.clearSecurity(plot)
 end
 
 return Builder
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX97"><Properties><string name="Name">Rules</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Rules
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX99"><Properties><string name="Name">Rules</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Rules
 -- Règles de jeu PURES (aucun service Roblox) : tirages, revenus, durées, capacités.
 -- Config est injectée (Rules.new(Config)) pour que ces règles se testent hors de Roblox (Lune, voir tests/run.luau).
 local Rules = {}
@@ -48338,7 +49517,7 @@ function Rules.new(Config)
 end
 
 return Rules
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX98"><Properties><string name="Name">Diag</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Diag
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX100"><Properties><string name="Name">Diag</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Diag
 -- Classement pur des erreurs de services Roblox (testé hors Roblox). Aucune dépendance.
 local Diag = {}
 
@@ -48351,7 +49530,7 @@ function Diag.isStudioApiError(err)
 end
 
 return Diag
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX99"><Properties><string name="Name">HenQuest</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HenQuest
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX101"><Properties><string name="Name">HenQuest</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HenQuest
 -- REFONTE lot 6 : énigme de la Mère Poule côté SERVEUR (étapes guidées : plumes, runes, berceuse). Toutes les règles sont dans ReplicatedStorage/Riddle (pur,
 -- testé) ; ici : l'état par joueur, les prompts, les 4 plumes du jour, la récompense, l'effet collectif et le journal.
 -- Principe : le client n'envoie que des INTENTIONS (« Parler », « Ramasser », toucher une pierre, 4 boutons du dialogue) ; chaque distance, chaque étape,
@@ -48887,7 +50066,7 @@ function HenQuest.new(ctx)
 end
 
 return HenQuest
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX100"><Properties><string name="Name">Scenery</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Scenery
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX102"><Properties><string name="Name">Scenery</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Scenery
 -- Décor de la carte (REFONTE lot 2 : carte 700 x 500, géométrie de MapGeo) : place du marché, territoires, chemins, eau, château, arène, relief,
 -- secrets. Tout en Parts de base ; les outils de construction de Builder sont injectés (h.part, h.ball, h.tree, h.torch, h.sign). Chaque fonction
 -- retourne le nombre de Parts créées (budget mobile).
@@ -50298,7 +51477,7 @@ function Scenery.secrets(h, parent, cfg, G)
 end
 
 return Scenery
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX101"><Properties><string name="Name">Kiosk</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Kiosk
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX103"><Properties><string name="Name">Kiosk</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Kiosk
 -- LOT 8B-kiosque : KIOSQUE CENTRAL de la place (comptoir face à la halle). Modèle Blender hub.kiosk (id 90238570290603) avec REPLI PROCEDURAL obligatoire :
 -- si le chargement échoue (Assets désactivé, délai, modèle vide, trop lourd, mal dimensionné), un kiosque en Parts de base est construit à la place, avec les
 -- mêmes noms de panneaux, donc les mêmes prompts. 4 interactions par ProximityPrompt (étiquetés « KioskPrompt », attribut KioskAction) :
@@ -50997,7 +52176,7 @@ function Kiosk.handle(player, action, ctx)
 end
 
 return Kiosk
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX102"><Properties><string name="Name">Textures</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Textures (serveur seulement)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX104"><Properties><string name="Name">Textures</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Textures (serveur seulement)
 -- Lot « modèles texturés » (pipeline DA « Stylized Semi-Realistic ») : textures des pièces Blender nommées `Nom__RRGGBB__cle`.
 --   cle    = nom du PNG tuilable (tuile, pierre, crepi, bois, herbe, terre, metal, tissu, coquille, rocher, ecorce, feuille) ou oeuf_rN (œufs) ;
 --   RRGGBB = teinte (Color, posée par Assets.colorize) ; les UV sont déjà en studs (une tuile = TILE[cle] studs) : rien n'est re-tuilé ici.
@@ -51324,7 +52503,7 @@ function Textures.new(Config, deps)
 end
 
 return Textures
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX103"><Properties><string name="Name">HubShop</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HubShop (serveur seulement)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX105"><Properties><string name="Name">HubShop</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HubShop (serveur seulement)
 -- Lot « modèles texturés », ÉTAPE 3 : boutique d'œufs de la halle (egg_shop + présentoirs egg_display par rareté + panneaux price_sign + caisses
 -- egg_crate) et 3 étals de la place (stall_E65050, stall_5AAAF0, stall_FFBE3C). Les modèles REMPLACENT la planche `EggCounter` et les étals
 -- procéduraux de Scenery (détruits seulement quand le modèle est posé : sans modèle, le procédural reste). Le tapis central et la boule de cristal
@@ -51722,7 +52901,7 @@ function HubShop.build(world, Config, deps)
 end
 
 return HubShop
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX104"><Properties><string name="Name">Sellers</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Sellers
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX106"><Properties><string name="Name">Sellers</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Sellers
 -- LOT 16 : 8 VENDEURS PNJ du hub, un par catégorie de la boutique du kiosque. Modèle Blender par vendeur (SellersData.VENDORS[i].asset) avec REPLI
 -- PROCEDURAL obligatoire (étal simple + silhouette + enseigne), mêmes noms de pièces (Etiquette, Lueur), donc mêmes prompts. Ils ne bougent pas, n'interpellent
 -- jamais. Chaque vendeur porte une étiquette flottante (BillboardGui, 60 studs) et un ProximityPrompt « Parler » qui ouvre la boutique du kiosque sur son onglet.
@@ -52258,7 +53437,7 @@ function Sellers.handle(player, action, ctx)
 end
 
 return Sellers
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX105"><Properties><string name="Name">Activities</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Activities
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX107"><Properties><string name="Name">Activities</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Activities
 -- LOT 23 : ACTIVITÉS SECONDAIRES ET ÉVÉNEMENTS, partie serveur. Le serveur décide de TOUT : cartes au trésor (remise, zone, indice, fouille), PV du boss, dégâts, couveuse,
 -- plafonds du jour, récompenses (contenu fixe, calculé ici et affiché tel quel par le client). Règles pures : Shared/ActivitiesRules ; données :
 -- Shared/ActivitiesData. Branché dans Main.server.lua par UN bloc court (« -- >>> ACTIVITES (lot 23) ») qui passe les fonctions de Main dans `ctx`.
@@ -53111,7 +54290,7 @@ function Activities.start(ctx)
 end
 
 return Activities
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX106"><Properties><string name="Name">PvpLive</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/PvpLive
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX108"><Properties><string name="Name">PvpLive</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/PvpLive
 -- LOT 14 : transport du classé en direct. Toutes les décisions sont dans ReplicatedStorage/Shared/Ranked (pur) ; ce module ne fait que
 -- les appliquer avec un RUNTIME INJECTÉ (tests : faux runtime de tests/lot14.luau ; jeu : PvpLive.robloxRuntime, MemoryStore + TeleportService).
 -- Aucun yield ici en dehors des appels au runtime ; chaque appel réseau est dans un pcall (une panne MemoryStore = un tour sans effet,
@@ -53807,7 +54986,7 @@ function PvpLive.robloxRuntime(Config, hooks)
 end
 
 return PvpLive
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX107"><Properties><string name="Name">Decor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Decor
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX109"><Properties><string name="Name">Decor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Decor
 -- Lot 8B-décor : pose des modèles Blender de DÉCOR DE CARTE (lots 15, 16, 17) avec repli procédural. Données : ReplicatedStorage/Shared/DecorData.
 --   Decor.plan(G, config, data, deps)          : plan PUR (aucun Instance) : positions, rotations, empreintes ; déterministe ; testé hors de Roblox.
 --   Decor.build(parent, G, config, deps)       : charge les modèles manquants (Assets.loadMany : lots parallèles, délai, un nouvel essai), pose chaque exemplaire
@@ -55140,7 +56319,7 @@ function Decor.refresh(handle)
 end
 
 return Decor
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX108"><Properties><string name="Name">HouseDecor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HouseDecor   (lot 8B-meubles, NON INTÉGRÉ : voir roblox/HOUSEDECOR_INTEGRATION_NOTES.md)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX110"><Properties><string name="Name">HouseDecor</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/HouseDecor   (lot 8B-meubles, NON INTÉGRÉ : voir roblox/HOUSEDECOR_INTEGRATION_NOTES.md)
 -- Place le décor intérieur d'une maison selon son niveau (données : ReplicatedStorage/Shared/HouseDecorData).
 --   HouseDecor.apply(houseModel, level, config) -> rapport { placed, kept, removed, loaded, fallback, parts }
 --   * idempotent : rappeler apply avec le même niveau ne crée rien ; monter de niveau ajoute seulement le nouveau décor ;
@@ -55469,7 +56648,7 @@ function HouseDecor.clear(houseModel)
 end
 
 return HouseDecor
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX109"><Properties><string name="Name">TradeSys</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/TradeSys   (lot 21 : échanges entre joueurs, Jeu 3 / Chipe-Œufs)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX111"><Properties><string name="Name">TradeSys</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/TradeSys   (lot 21 : échanges entre joueurs, Jeu 3 / Chipe-Œufs)
 -- Partie SERVEUR des échanges : demandes, fenêtre à deux côtés, confirmations, transaction, journal d'audit. Les règles pures sont dans Shared/Trade (testées).
 -- Tout passe par UNE action client (« trade », table { op = ... }) que Main enregistre ; le serveur répond sur le RemoteEvent « Trade » (serveur -> client).
 -- Le client n'envoie que des intentions : userId visé, liste d'emplacements, pièces, version vue. Tout est revalidé ici (anti-rafale par joueur compris).
@@ -55990,7 +57169,7 @@ function TradeSys.new(deps)
 end
 
 return TradeSys
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX110"><Properties><string name="Name">Protections</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Protections (LOT 22 : protections de base achetables, en pièces et en Robux, quantités limitées)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX112"><Properties><string name="Name">Protections</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Protections (LOT 22 : protections de base achetables, en pièces et en Robux, quantités limitées)
 -- Règles pures : Shared/Defense ; données : Config.PROTECTIONS ; Main n'a qu'un bloc délimité « PROTECTIONS (lot 22) » (require, init, actions, livraison des reçus).
 -- Ce module :
 --   * valide CHAQUE achat (pièces : protBuy ; Robux : protRobux -> invite, puis livraison par ProcessReceipt via Protections.grant) et chaque entretien (protRepair) ;
@@ -56445,7 +57624,7 @@ function Protections.init(deps)
 end
 
 return Protections
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX111"><Properties><string name="Name">AntiTeleport</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/AntiTeleport
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX113"><Properties><string name="Name">AntiTeleport</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/AntiTeleport
 -- Règles PURES du contrôle de déplacement (aucun service Roblox) : appelées par fastTick (Main.server.lua, 4 fois par seconde) et testées par
 -- tests/antitp.luau. Le serveur compare la position du joueur à celle du tick précédent :
 --   - écart horizontal ou MONTÉE au-delà de la limite (vitesse autorisée x dt, avec marge) = anomalie ; trois anomalies rapprochées = recalage ;
@@ -56511,7 +57690,7 @@ function M.nextRoom(maxRoom, r)
 end
 
 return M
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX112"><Properties><string name="Name">Telemetry</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Telemetry
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX114"><Properties><string name="Name">Telemetry</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/Telemetry
 -- LOT 9 : 12 métriques de rythme envoyées à AnalyticsService (Creator Hub > Analytics), SANS donnée personnelle (aucun nom, aucun identifiant
 -- en champ : AnalyticsService rattache lui-même l'événement au joueur). Tout appel est sous pcall ; service indisponible (Studio, panne) = rien.
 -- Débit : au plus 1 événement par seconde et par joueur (file de 16 par joueur, la plus ancienne jetée au-delà), vidée par Telemetry.step.
@@ -56830,7 +58009,7 @@ function Telemetry.new(service, clock)
 end
 
 return Telemetry
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX113"><Properties><string name="Name">ReturnNotice</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/ReturnNotice (2026-12-16) : LOGIQUE PURE et TEXTES d'une future notification de retour (hors jeu).
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX115"><Properties><string name="Name">ReturnNotice</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ServerScriptService/ReturnNotice (2026-12-16) : LOGIQUE PURE et TEXTES d'une future notification de retour (hors jeu).
 -- RIEN N'EST ENVOYÉ : aucun appel réseau, aucun service Roblox, module non branché dans Main.server.lua. Il prépare seulement « quoi dire et quand »
 -- pour le jour où le propriétaire activera les notifications d'expérience de Roblox (opt-in du joueur, modèles de texte créés dans le Creator Hub,
 -- envoi par Open Cloud avec une clé) après avoir vérifié les règles de Roblox (voir A_FAIRE_UTILISATEUR.md). Aucune donnée personnelle dans les textes.
@@ -56923,7 +58102,7 @@ end
 
 return ReturnNotice
 ]]></ProtectedString></Properties></Item></Item>
-<Item class="StarterPlayer" referent="RBX147"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX146"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX115"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Client
+<Item class="StarterPlayer" referent="RBX150"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX149"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX117"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Client
 -- Interface 100 % générée par code (aucune image à importer).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -56959,6 +58138,7 @@ local L10 = {
 	seenTier = {}, -- raretés déjà vues dans cette session (écran non passable seulement la toute première fois, r >= 8)
 	UiStyle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiStyle")), -- graphismes 6 : style commun des panneaux (rayons, ombres, polices, palette contrastée)
 	IconKeys = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("IconKeys")), -- thème icônes : clé PNG d'une espèce, d'un œuf, d'un PNJ
+	UiKit = require(script.Parent:WaitForChild("UiKit")), -- retours Studio 4 : icônes dessinées (repli de toute icône sans image publiée)
 }
 -- « 1 sur N » figé par le serveur, ou « — » (pet éclos avant le lot 10, jamais recalculé).
 function L10.oddsText(o)
@@ -56983,9 +58163,30 @@ function L10.iconUrl(key)
 	return nil
 end
 -- Retour Studio : image d'icône (Config.ICONS) posée dans une étiquette, centrée, carrée ; le texte de repli est vidé si l'image existe. Rien sinon.
+-- Retours Studio 4 : sans image publiée, une icône DESSINÉE (UiKit) remplace l'emoji de repli (que le garde-glyphes retirait : case vide).
+function L10.drawnFallback(label, key)
+	if label:FindFirstChild("DrawnIcon") then
+		return
+	end
+	local k, tint = L10.UiKit.UiIcons.forRow(key, label.Text)
+	if not k then
+		return
+	end
+	local sz = label.Size
+	local w = sz.X.Offset > 0 and sz.X.Scale == 0 and sz.X.Offset or 1000
+	local h = sz.Y.Offset > 0 and sz.Y.Scale == 0 and sz.Y.Offset or 1000
+	local px = math.min(w, h)
+	px = px >= 1000 and 26 or math.floor(px * 0.8)
+	if L10.UiKit.icon(label, k, px, { tint = tint, position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), name = "DrawnIcon" }) then
+		label.Text = ""
+	end
+end
 function L10.iconImage(label, key, later)
 	local url = key and L10.iconUrl(key) or nil
 	if not url then
+		if not later then
+			pcall(L10.drawnFallback, label, key)
+		end
 		if key and not later and L10.UiStyle.icon(Config, key) then -- icônes publiées par le serveur après le chargement : on attend l'attribut (rail persistant)
 			task.spawn(function()
 				local folder = ReplicatedStorage:WaitForChild("Icons", 60)
@@ -57007,6 +58208,10 @@ function L10.iconImage(label, key, later)
 		return nil
 	end
 	label.Text = ""
+	local old = label:FindFirstChild("DrawnIcon")
+	if old then
+		old:Destroy() -- l'image publiée remplace l'icône dessinée
+	end
 	local im = Instance.new("ImageLabel")
 	im.Name = "IconImage"
 	im.BackgroundTransparency = 1
@@ -57038,6 +58243,7 @@ L15.EggChoice = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("E
 L15.BattleData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Battle"))
 L15.ShopView = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ShopView")) -- lot 18 : affichage pur de la boutique (testé)
 L15.PetRank = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PetRank")) -- lot 20 : classement des pets (logique pure, testée)
+L15.PetCards = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PetCards")) -- retours Studio 4 : cartes compactes des pets (logique pure, testée)
 -- Agenda (événements et récompenses à venir) : règles pures, heure du SERVEUR (workspace:GetServerTimeNow), tout rangé dans L15 (limite de 200 variables locales).
 L15.Agenda = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Agenda"))
 L15.Rewards = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Rewards"))
@@ -57429,7 +58635,7 @@ local function toastPump()
 		end)
 	end
 end
-local function toast(msg, iconKey)
+local function toast(msg, iconKey, prio) -- retours Studio 4 : prio facultative (2 = réponse directe à un achat du joueur : passe avant les infos en file)
 	if type(msg) ~= "string" or msg == "" then
 		return
 	end
@@ -57438,7 +58644,7 @@ local function toast(msg, iconKey)
 			return -- déjà à l'écran
 		end
 	end
-	L10.UiStyle.toastPush(toastQ.q, msg, os.clock(), toastPrio(msg), iconKey)
+	L10.UiStyle.toastPush(toastQ.q, msg, os.clock(), math.max(toastPrio(msg), tonumber(prio) or 1), iconKey)
 	toastPump()
 end
 -- Lot 17 (idée 2, évolution des pets, DÉSACTIVÉE : Config.EVOLUTION.enabled = false) : réception seule. Le serveur répond sur « Evo » à evoPreview / evolve ;
@@ -57973,10 +59179,49 @@ local function coins()
 	return player:GetAttribute("Coins") or 0
 end
 
+L15.missingLbl = setmetatable({}, { __mode = "k" }) -- retours Studio 4 : bouton de coût -> étiquette « Il manque N » (cartes d'amélioration)
 local function paintCost(btn, cost)
 	local ok = coins() >= cost
 	btn.BackgroundColor3 = ok and COL.yellow or COL.dis
 	btn.TextColor3 = ok and COL.dark or COL.disText -- graphismes 6 : texte désactivé lisible (contraste >= 4,5:1)
+	local miss = L15.missingLbl[btn]
+	if miss and miss.Parent then
+		miss.Visible = not ok
+		miss.Text = ok and "" or ("Il manque " .. Config.fmt(cost - coins()))
+	end
+end
+
+-- Retours Studio 4 : icônes DESSINÉES partout (UiKit / UiIcons). Avant, l'emoji de repli d'une ligne était retiré par le garde-glyphes et la case teintée
+-- restait vide : les « cubes de couleur ». Désormais : image publiée (Config.ICONS) > icône dessinée (emoji, clé d'image, œuf de rareté) > patte teintée (créature).
+L15.UiKit = L10.UiKit
+L15.UiIcons = L15.UiKit.UiIcons
+L15.COIN_GLYPH = "\240\159\170\153" -- U+1FA99
+function L15.drawRowIcon(holder, o, size)
+	local key, tint, tier = L15.UiIcons.forRow(o.iconKey, o.icon)
+	if tier and Config.TIERS[tier] then
+		return L15.UiKit.egg(holder, tier, size, Config, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), model = false })
+	end
+	if not key and type(o.iconKey) == "string" and o.iconKey ~= "" then
+		key = "paw" -- créature sans image publiée : patte dessinée à la couleur de sa rareté (jamais un emoji de créature)
+	end
+	if not key then
+		return nil
+	end
+	if not tint and o.iconColor then
+		local c = o.iconColor
+		tint = { math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5) }
+	end
+	return L15.UiKit.icon(holder, key, size, { tint = tint, position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5) })
+end
+-- Libellé de bouton commençant par « 🪙 » : mini-médaille dessinée + montant (le glyphe ne s'affiche pas dans les polices Roblox).
+function L15.coinLabel(b, label)
+	if type(label) ~= "string" or string.sub(label, 1, 4) ~= L15.COIN_GLYPH then
+		return label
+	end
+	local rest = string.gsub(string.sub(label, 5), "^%s+", "")
+	make("UIPadding", { PaddingLeft = UDim.new(0, 24) }, b)
+	L15.UiKit.medal(b, 20, { position = UDim2.new(0, -14, 0.5, 0), anchor = Vector2.new(0, 0.5), name = "CoinMedal" })
+	return rest
 end
 
 local function addRow(o)
@@ -57994,6 +59239,8 @@ local function addRow(o)
 	local ic = text(f, { Position = UDim2.fromOffset(8, 9), Size = UDim2.fromOffset(46, 46), BackgroundTransparency = 1, BackgroundColor3 = Color3.new(0, 0, 0), Text = (iconUrl or o.iconKey) and "" or (o.icon or ""), TextSize = 28 })
 	if iconUrl then
 		make("ImageLabel", { Name = "RowIcon", BackgroundTransparency = 1, Size = UDim2.fromScale(0.9, 0.9), Position = UDim2.fromScale(0.05, 0.05), Image = iconUrl, ScaleType = Enum.ScaleType.Fit }, ic)
+	elseif L15.drawRowIcon(ic, o, 34) then
+		ic.Text = "" -- retours Studio 4 : icône dessinée à la place de l'emoji (plus de case vide)
 	end
 	corner(ic, L10.UiStyle.RADIUS.icon)
 	-- lot 19 : badges PNG de taille et de mutation (IconKeys.badges) en bas de l'icône ; PNG non publiée : badge omis (le titre garde le nom complet)
@@ -58018,6 +59265,10 @@ local function addRow(o)
 	text(f, { Position = UDim2.fromOffset(62, 29), Size = UDim2.new(1, -62 - rightPad, 0, o.tall and 46 or 30), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextSize = L10.UiStyle.TEXT.desc, Text = o.desc or "", TextColor3 = COL.muted, TextWrapped = true, Font = L10.UiStyle.font(Enum, "desc") })
 	if o.btn2 then
 		local b2 = make("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -126, 0.5, 0), Size = UDim2.fromOffset(L15.ShopView.SMALL.w, L15.ShopView.SMALL.h), Selectable = true, Text = o.btn2, Font = FONT, TextSize = 18, BackgroundColor3 = o.btn2Color or COL.dis, TextColor3 = COL.dark }, f)
+		local k2 = L15.UiIcons.fromGlyph(o.btn2)
+		if k2 and L15.UiKit.icon(b2, k2, 24, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), tint = { 30, 30, 40 } }) then
+			b2.Text = "" -- retours Studio 4 : « 🐾 » -> patte dessinée
+		end
 		corner(b2, L10.UiStyle.RADIUS.button)
 		pressFx(b2)
 		L15.skinButton(b2)
@@ -58027,6 +59278,7 @@ local function addRow(o)
 	end
 	if o.btn then
 		local b = make("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(L15.ShopView.BUTTON.w, L15.ShopView.BUTTON.h), Selectable = true, Text = o.btn, Font = FONT, TextSize = L10.UiStyle.TEXT.button, AutoButtonColor = true, BackgroundColor3 = o.btnColor or COL.yellow, TextColor3 = o.btnText or COL.dark }, f)
+		b.Text = L15.coinLabel(b, o.btn) -- retours Studio 4 : « 🪙 N » -> médaille dessinée + N
 		corner(b, L10.UiStyle.RADIUS.button)
 		glossy(b, nil, L10.UiStyle.RADIUS.button, L10.UiStyle.STROKE.button)
 		pressFx(b)
@@ -58044,7 +59296,12 @@ local function addRow(o)
 end
 
 local function addNote(msg)
-	local l = text(scroll, { Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextSize = L10.UiStyle.TEXT.body, TextWrapped = true, Text = msg, TextColor3 = COL.muted, Font = L10.UiStyle.font(Enum, "desc") })
+	local key, rest = L15.UiIcons.leading(msg)
+	local l = text(scroll, { Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextSize = L10.UiStyle.TEXT.body, TextWrapped = true, Text = key and rest or msg, TextColor3 = COL.muted, Font = L10.UiStyle.font(Enum, "desc") })
+	if key then -- retours Studio 4 : l'emoji de tête d'une note devient une petite icône dessinée
+		make("UIPadding", { PaddingLeft = UDim.new(0, 26) }, l)
+		L15.UiKit.icon(l, key, 20, { position = UDim2.fromOffset(-26, 0), name = "NoteIcon" }) -- UIPadding décale aussi les enfants
+	end
 	return l
 end
 
@@ -58059,13 +59316,14 @@ local function avgInc(tier)
 	return n > 0 and sum / n or 0
 end
 
+-- Retours Studio 4 : onglets en texte seul (les emojis étaient retirés à l'affichage et laissaient un espace en tête).
 local tabsDef = {
 	shop = L15.ShopView.TABS, -- retour Studio : 4 onglets texte seul (Œufs · Améliorer · Robux · Passe), aucun emoji -- lot 16 : boutique R$ et vrai passe de combat
-	dex = { { "eggs", "🥚 Œufs" }, { "pets", "🐾 Pets" }, { "boosts", "⚡ Boosts" }, { "titles", "🏷 Titres" }, { "col", "📖 Index" }, { "ach", "🏅 Succès" } },
-	quests = { { "story", "📜 Histoire" }, { "puzzle", "🔮 Énigme" }, { "daily", "🎯 Quotidiennes" } },
-	bonus = { { "daily", "🎁 Bonus" }, { "cal", "📅 Calendrier" }, { "agenda", "📆 Agenda" }, { "act", "🗺️ Activités" } }, -- lot 23 : activités (coffres, boss, couveuse) ; -- lot 9b : calendrier des œufs sur 30 jours ; agenda : événements et récompenses à venir
+	dex = { { "eggs", "Œufs" }, { "pets", "Pets" }, { "boosts", "Boosts" }, { "titles", "Titres" }, { "col", "Index" }, { "ach", "Succès" } },
+	quests = { { "story", "Histoire" }, { "puzzle", "Énigme" }, { "daily", "Quotidiennes" } },
+	bonus = { { "daily", "Bonus" }, { "cal", "Calendrier" }, { "agenda", "Agenda" }, { "act", "Activités" } }, -- lot 23 : activités (coffres, boss, couveuse) ; -- lot 9b : calendrier des œufs sur 30 jours ; agenda : événements et récompenses à venir
 }
-local titles = { shop = "Boutique", dex = "Collection", quests = "Missions", bonus = "Bonus", top = "Classement", more = "Plus", raven = "🐦 Corbeau", kiosk = "Kiosque" }
+local titles = { shop = "Boutique", dex = "Collection", quests = "Missions", bonus = "Bonus", top = "Classement", more = "Plus", raven = "Corbeau", kiosk = "Kiosque" }
 local ravenData = nil -- dernière liste de cibles reçue du serveur (lot 7)
 local function agoText(at) -- « il y a 5 min » d'après l'heure du serveur
 	local d = math.max(0, workspace:GetServerTimeNow() - (type(at) == "number" and at or 0))
@@ -58099,6 +59357,150 @@ function L15.openCard(key)
 	render()
 	scroll.CanvasPosition = Vector2.new(0, 0)
 end
+-- Retours Studio 4 : onglet « Améliorer » en cartes. Une carte par amélioration de Config.UPGRADES (modèle pur ShopView.upgradeCard) : icône dessinée sur une
+-- case teintée, nom, niveau, effet, barre de progression (crans), bouton de coût avec la médaille ; « MAX » grisé ; pièces insuffisantes : bouton gris et
+-- « Il manque N » (mis à jour quand les pièces changent). Le clic envoie toujours RAction « buyUp » : le serveur revérifie tout (niveau, coût, pièces).
+function L15.renderUpgrades()
+	local CARD = L15.ShopView.UPGRADE_CARD
+	for i, u in ipairs(Config.UPGRADES) do
+		local m = L15.ShopView.upgradeCard(u, state.up[u.key], coins(), fmt)
+		local look = L15.UiIcons.UPGRADE[u.key] or { icon = "up", accent = L15.accent }
+		local f = make("Frame", { Name = "Up_" .. u.key, LayoutOrder = i, Size = UDim2.new(1, -8, 0, CARD.h), BackgroundColor3 = COL.panel }, scroll)
+		corner(f, L10.UiStyle.RADIUS.card)
+		L10.shadow(f, "card")
+		L15.grad(f, "card")
+		L15.soft(f, m.state == "max" and L15.rgb(look.accent) or COL.line, m.state == "max" and 0.25 or 0.65, m.state == "max" and 2 or 1)
+		local tile = make("Frame", { Name = "IconTile", Position = UDim2.fromOffset(8, (CARD.h - 60) / 2), Size = UDim2.fromOffset(60, 60), BorderSizePixel = 0, Active = false }, f)
+		L15.grad(tile, "tile", look.accent)
+		corner(tile, L10.UiStyle.RADIUS.icon)
+		L15.UiKit.icon(tile, look.icon, 42, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), tint = look.accent, name = "UpIcon" })
+		local right = 148
+		text(f, { Name = "UpName", Position = UDim2.fromOffset(78, 6), Size = UDim2.new(1, -78 - right - 70, 0, 24), TextXAlignment = Enum.TextXAlignment.Left, TextSize = L10.UiStyle.TEXT.rowTitle, Text = m.title, TextColor3 = COL.text, TextTruncate = Enum.TextTruncate.AtEnd })
+		local lv = text(f, { Name = "UpLevel", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -right, 0, 8), Size = UDim2.fromOffset(66, 20), TextSize = 13, Text = m.levelText, TextColor3 = m.state == "max" and COL.dark or COL.text, BackgroundTransparency = 0, BackgroundColor3 = m.state == "max" and L15.rgb(look.accent) or COL.pill })
+		corner(lv, 10)
+		text(f, { Name = "UpDesc", Position = UDim2.fromOffset(78, 32), Size = UDim2.new(1, -78 - right, 0, 34), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, TextSize = L10.UiStyle.TEXT.desc, Text = m.desc, TextColor3 = COL.muted, Font = L10.UiStyle.font(Enum, "desc") })
+		-- barre de progression : crans si le maximum est petit, sinon barre continue
+		local bar = make("Frame", { Name = "UpBar", Position = UDim2.fromOffset(78, CARD.h - 16), Size = UDim2.new(1, -78 - right, 0, CARD.bar), BackgroundColor3 = COL.pill, BorderSizePixel = 0, Active = false }, f)
+		corner(bar, 3)
+		if m.pips > 0 then
+			make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 3) }, bar)
+			bar.BackgroundTransparency = 1
+			for k = 1, m.pips do
+				corner(make("Frame", { Size = UDim2.new(1 / m.pips, -3, 1, 0), BackgroundColor3 = k <= m.level and L15.rgb(look.accent) or COL.pill, BorderSizePixel = 0, Active = false }, bar), 3)
+			end
+		else
+			corner(make("Frame", { Size = UDim2.fromScale(m.frac, 1), BackgroundColor3 = L15.rgb(look.accent), BorderSizePixel = 0, Active = false }, bar), 3)
+		end
+		local b = make("TextButton", { Name = "UpBuy", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, -6), Size = UDim2.fromOffset(L15.ShopView.BUTTON.w, L15.ShopView.BUTTON.h), Selectable = true, Text = m.btn, Font = FONT, TextSize = L10.UiStyle.TEXT.button, AutoButtonColor = m.state ~= "max", BackgroundColor3 = m.state == "max" and COL.dis or COL.yellow, TextColor3 = m.state == "max" and COL.disText or COL.dark }, f)
+		corner(b, L10.UiStyle.RADIUS.button)
+		pressFx(b)
+		L15.skinButton(b)
+		if m.state ~= "max" then
+			make("UIPadding", { PaddingLeft = UDim.new(0, 24) }, b)
+			L15.UiKit.medal(b, 20, { position = UDim2.new(0, -14, 0.5, 0), anchor = Vector2.new(0, 0.5), name = "CoinMedal" })
+			local miss = text(f, { Name = "UpMissing", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0.5, 18), Size = UDim2.fromOffset(L15.ShopView.BUTTON.w, 18), TextSize = 12, Text = m.missing or "", Visible = m.state == "poor", TextColor3 = Color3.fromRGB(255, 160, 140), Font = L10.UiStyle.font(Enum, "desc") })
+			L15.missingLbl[b] = miss
+			costBtns[b] = m.cost
+			paintCost(b, m.cost)
+			b.Activated:Connect(function()
+				L15.upPending = { key = u.key, level = m.level, at = os.clock() }
+				RAction:FireServer("buyUp", u.key)
+			end)
+		end
+		L15.lastRowBtn = b
+	end
+end
+-- Retours Studio 4 : retour visible d'un achat d'amélioration. Le serveur ne renvoie qu'un son (« buy ») ; à la mise à jour d'état suivante, une montée de niveau
+-- d'une amélioration que le joueur vient de demander affiche « Nom : niveau N » (un seul toast, file commune). Pas de message si rien n'a changé (le refus du
+-- serveur affiche déjà son propre message).
+function L15.upgradeFeedback(prevUp, newUp)
+	local p = L15.upPending
+	if not p or type(newUp) ~= "table" or os.clock() - p.at > 10 then
+		return nil
+	end
+	local now = tonumber(newUp[p.key]) or 0
+	local before = tonumber(p.level) or (type(prevUp) == "table" and tonumber(prevUp[p.key])) or 0 -- niveau VU AU CLIC (copie figée : l'état précédent peut être une table partagée)
+	if now > before then
+		L15.upPending = nil
+		for _, u in ipairs(Config.UPGRADES) do
+			if u.key == p.key then
+				return u.name .. " : niveau " .. now .. (now >= u.max and " (max)" or "")
+			end
+		end
+	end
+	return nil
+end
+-- Retours Studio 4 (« interface des pets ») : cartes compactes 2 colonnes. Liseré à la couleur de la rareté (plus épais si le pet te suit), icône (image
+-- publiée ou patte dessinée), nom, rareté, revenu, mini-barre de production relative au meilleur pet, bouton patte (suivre) et bouton Vendre (44 px).
+-- Tri : Revenu / Rareté / Emplacement (PetCards.SORTS). Les actions restent RAction « equip » / « sell » (validées par le serveur). Retourne le nombre de pets.
+function L15.renderPetCards()
+	local PC = L15.PetCards
+	panel.petSort = PC.validSort(panel.petSort)
+	local cards = PC.build({ Config = Config, fmt = fmt, iconKey = function(sp)
+		return L10.IconKeys.species(Config.BESTIARY, sp)
+	end, odds = L10.oddsText }, state.slots, state.cap, state.equip, state.mult, panel.petSort)
+	if #cards == 0 then
+		return 0
+	end
+	local chips = make("Frame", { Name = "PetSort", Size = UDim2.new(1, -8, 0, 44), BackgroundTransparency = 1 }, scroll)
+	make("UIGridLayout", { CellSize = UDim2.new(1 / #PC.SORTS, -6, 0, 44), CellPadding = UDim2.fromOffset(6, 0), SortOrder = Enum.SortOrder.LayoutOrder }, chips)
+	for i, so in ipairs(PC.SORTS) do
+		local on = panel.petSort == so.key
+		local b = make("TextButton", { Name = "Sort_" .. so.key, LayoutOrder = i, Selectable = true, BackgroundColor3 = on and L15.rgb(L15.accent) or COL.card, Text = so.label, Font = FONT, TextSize = 16, TextColor3 = on and COL.dark or COL.text, AutoButtonColor = not on }, chips)
+		corner(b, 22)
+		pressFx(b)
+		L15.skinButton(b, on and L15.rgb(L10.UiStyle.shade(L15.accent, 0.4)) or COL.line)
+		b.Activated:Connect(function()
+			panel.petSort = so.key
+			render()
+		end)
+	end
+	local CD = PC.CARD
+	local grid = make("Frame", { Name = "PetGrid", Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, scroll)
+	make("UIGridLayout", { CellSize = UDim2.new(1 / CD.cols, -CD.gap, 0, CD.h), CellPadding = UDim2.fromOffset(CD.gap, CD.gap), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
+	for idx, c in ipairs(cards) do
+		if idx > PC.MAX_CARDS then
+			addNote("… et " .. (#cards - PC.MAX_CARDS) .. " autre(s) pet(s) : trie par revenu pour voir les meilleurs.")
+			break
+		end
+		local f = make("Frame", { Name = "Pet_" .. c.slot, LayoutOrder = idx, BackgroundColor3 = COL.panel }, grid)
+		corner(f, L10.UiStyle.RADIUS.card)
+		L15.grad(f, "card")
+		L15.soft(f, c.color, c.equipped and 0 or 0.35, c.equipped and 3 or 1.5)
+		local tile = make("Frame", { Name = "IconTile", Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(CD.tile, CD.tile), BorderSizePixel = 0, Active = false }, f)
+		L15.grad(tile, "tile", { math.floor(c.color.R * 255), math.floor(c.color.G * 255), math.floor(c.color.B * 255) })
+		corner(tile, L10.UiStyle.RADIUS.icon)
+		local url = c.iconKey and L10.iconUrl(c.iconKey) or nil
+		if url then
+			make("ImageLabel", { Name = "PetIcon", BackgroundTransparency = 1, Size = UDim2.fromScale(0.9, 0.9), Position = UDim2.fromScale(0.05, 0.05), Image = url, ScaleType = Enum.ScaleType.Fit }, tile)
+		else
+			L15.UiKit.icon(tile, "paw", 34, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), tint = { 255, 255, 255 } })
+		end
+		text(f, { Name = "PetName", Position = UDim2.fromOffset(CD.tile + 16, 6), Size = UDim2.new(1, -(CD.tile + 22), 0, 20), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 15, Text = c.name, TextColor3 = COL.text, TextTruncate = Enum.TextTruncate.AtEnd })
+		text(f, { Name = "PetTier", Position = UDim2.fromOffset(CD.tile + 16, 26), Size = UDim2.new(1, -(CD.tile + 22), 0, 16), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 12, Text = c.tierName .. ((c.odds and c.odds ~= "—") and (" · " .. c.odds) or "") .. (c.equipped and " · te suit" or ""), TextColor3 = c.color, Font = L10.UiStyle.font(Enum, "desc") })
+		text(f, { Name = "PetInc", Position = UDim2.fromOffset(CD.tile + 16, 42), Size = UDim2.new(1, -(CD.tile + 22), 0, 18), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 14, Text = c.incText, TextColor3 = COL.green })
+		local bar = make("Frame", { Name = "PetBar", Position = UDim2.fromOffset(8, CD.tile + 18), Size = UDim2.new(1, -16, 0, 6), BackgroundColor3 = COL.pill, BorderSizePixel = 0, Active = false }, f)
+		corner(bar, 3)
+		corner(make("Frame", { Size = UDim2.fromScale(c.frac, 1), BackgroundColor3 = c.color, BorderSizePixel = 0, Active = false }, bar), 3)
+		local eqb = make("TextButton", { Name = "PetFollow", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -8), Size = UDim2.fromOffset(CD.button, CD.button), Selectable = true, Text = "", BackgroundColor3 = c.equipped and COL.green or COL.dis }, f)
+		corner(eqb, L10.UiStyle.RADIUS.button)
+		pressFx(eqb)
+		L15.skinButton(eqb)
+		L15.UiKit.icon(eqb, "paw", 26, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), tint = { 30, 30, 40 } })
+		eqb.Activated:Connect(function()
+			RAction:FireServer("equip", c.slot)
+		end)
+		local sb = make("TextButton", { Name = "PetSell", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -8, 1, -8), Size = UDim2.new(1, -(CD.button + 22), 0, CD.button), Selectable = true, Text = c.sellText, Font = FONT, TextSize = 15, BackgroundColor3 = COL.red, TextColor3 = COL.text }, f)
+		L10.fit(sb, 15, 11)
+		corner(sb, L10.UiStyle.RADIUS.button)
+		pressFx(sb)
+		L15.skinButton(sb)
+		sb.Activated:Connect(function()
+			RAction:FireServer("sell", c.slot)
+		end)
+	end
+	return #cards
+end
 -- Lot 20 : écran « Classement de mes pets » (Collection) : rareté, puissance, PV / ATQ / VIT, type (icône PNG), compétence, tri par pastilles (boutons
 -- sélectionnables à la manette, 44 px de haut), icône PNG de l'espèce sans emoji de créature. Affichage seulement : aucun appel au serveur.
 function L15.renderPetRank()
@@ -58112,7 +59514,11 @@ function L15.renderPetRank()
 	make("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 0, 44), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }, chips)
 	for i, so in ipairs(PR.SORTS) do
 		local on = panel.rankSort == so.key
-		local b = make("TextButton", { LayoutOrder = i, Selectable = true, BackgroundColor3 = on and COL.yellow or COL.panel, Text = so.label .. (on and (so.desc and " ▼" or " ▲") or ""), Font = FONT, TextSize = 16, TextColor3 = on and COL.dark or COL.text }, chips)
+		local b = make("TextButton", { LayoutOrder = i, Selectable = true, BackgroundColor3 = on and COL.yellow or COL.panel, Text = so.label, Font = FONT, TextSize = 16, TextColor3 = on and COL.dark or COL.text }, chips)
+		if on then -- retours Studio 4 : sens du tri en chevron dessiné (« ▼ ▲ » ne s'affichaient pas)
+			make("UIPadding", { PaddingRight = UDim.new(0, 18) }, b)
+			L15.UiKit.icon(b, "chevron", 16, { position = UDim2.new(1, 14, 0.5, 0), anchor = Vector2.new(1, 0.5), rotation = so.desc and 0 or 180, tint = { 30, 30, 40 }, name = "SortDir" })
+		end
 		corner(b, 12)
 		pressFx(b)
 		b.Activated:Connect(function()
@@ -58189,10 +59595,22 @@ function L15.cardGrid(cards, onPick)
 		local url = c.iconKey and L10.iconUrl(c.iconKey) or nil
 		if url then
 			make("ImageLabel", { Name = "CardIcon", BackgroundTransparency = 1, Size = UDim2.fromScale(0.88, 0.88), Position = UDim2.fromScale(0.06, 0.06), Image = url, ScaleType = Enum.ScaleType.Fit }, tile)
-		else -- image non publiée : pièce dessinée (aucun glyphe)
-			local ci = CoinIcon.build(tile, 1, CD.icon - 12)
-			if ci then
-				ci.Position = UDim2.fromOffset(6, 6)
+		else -- image non publiée : icône DESSINÉE propre à l'offre (retours Studio 4 : avant, la même pièce sur toutes les cartes)
+			local eggTier = L15.EggChoice.tierOf(c.key)
+			local _, _, keyTier = L15.UiIcons.forRow(c.iconKey, nil)
+			eggTier = eggTier or keyTier
+			local drawn
+			if eggTier and Config.TIERS[eggTier] then
+				drawn = L15.UiKit.egg(tile, eggTier, CD.icon - 6, Config, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5) })
+			else
+				local k = L15.UiIcons.forRow(c.iconKey, nil) or L15.UiIcons.SHOP_CAT[tostring(c.cat or panel.cat)] or "coins"
+				drawn = L15.UiKit.icon(tile, k, CD.icon - 14, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5) })
+			end
+			if not drawn then
+				local ci = CoinIcon.build(tile, 1, CD.icon - 12)
+				if ci then
+					ci.Position = UDim2.fromOffset(6, 6)
+				end
 			end
 		end
 		text(f, { Name = "CardName", Position = UDim2.fromOffset(6, CD.icon + 12), Size = UDim2.new(1, -12, 0, 20), Text = c.title, TextSize = CD.nameText, TextColor3 = COL.text, TextTruncate = Enum.TextTruncate.AtEnd })
@@ -58586,12 +60004,13 @@ function render()
 			corner(f, 20)
 			make("UIStroke", { Color = big and color or COL.panel, Thickness = big and 4 or 2, Transparency = big and 0 or 0.3 }, f)
 			make("UIGradient", { Color = ColorSequence.new(Color3.new(1, 1, 1), big and Color3.fromRGB(150, 150, 150) or Color3.fromRGB(110, 110, 110)), Rotation = 90 }, f)
-			local egg = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, big and 14 or 10), Size = UDim2.fromOffset(w * 0.46, h * 0.46), BackgroundColor3 = color, ZIndex = f.ZIndex + 1 }, f)
-			make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, egg)
-			make("UIStroke", { Color = Color3.fromRGB(20, 20, 30), Thickness = big and 3 or 2 }, egg)
-			make("UIGradient", { Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 150)), Rotation = 90 }, egg)
-			local gloss = make("Frame", { Position = UDim2.fromScale(0.2, 0.12), Size = UDim2.fromScale(0.24, 0.2), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = f.ZIndex + 2 }, egg)
-			make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, gloss)
+			-- retours Studio 4 : l'œuf de la boutique = l'œuf du carrousel du monde (modèle 3D copié dans un ViewportFrame) sur son motif 2D fidèle
+			-- (couleur, matière, détails et emblème de Config.EggFx.looks) ; plus de simple ovale de couleur.
+			local egg = L15.UiKit.egg(f, tierIdx, big and 100 or 62, Config, { position = UDim2.new(0.5, 0, 0, big and 6 or 6), anchor = Vector2.new(0.5, 0), z = f.ZIndex + 1 })
+			if not egg then
+				egg = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, big and 14 or 10), Size = UDim2.fromOffset(w * 0.46, h * 0.46), BackgroundColor3 = color, ZIndex = f.ZIndex + 1 }, f)
+				make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, egg)
+			end
 			text(f, { Position = UDim2.new(0, 0, 0.58, 0), Size = UDim2.new(1, 0, 0, big and 26 or 20), Text = t.name, TextSize = big and 18 or 13, TextColor3 = t.color, TextStrokeTransparency = 0.3, ZIndex = f.ZIndex + 1 })
 			text(f, { Position = UDim2.new(0, 0, 0.58, big and 28 or 20), Size = UDim2.new(1, 0, 0, big and 22 or 16), Text = fmt(Config.EGG_PRICE[tierIdx]) .. " pièces", TextSize = big and 14 or 11, TextColor3 = COL.text, ZIndex = f.ZIndex + 1 })
 			if big then
@@ -58641,19 +60060,7 @@ function render()
 	elseif panel.name == "shop" and panel.tab == "pass" and L15.renderSeason then
 		L15.renderSeason() -- lot 16 : passe de combat (vue du serveur)
 	elseif panel.name == "shop" then
-		for _, u in ipairs(Config.UPGRADES) do
-			local l = state.up[u.key] or 0
-			local maxed = l >= u.max
-			addRow({
-				icon = u.emoji, title = u.name .. "  (niv. " .. l .. "/" .. u.max .. ")",
-				desc = maxed and "Niveau maximum" or u.desc(l),
-				btn = maxed and "MAX" or ("🪙 " .. fmt(u.cost(l))), cost = (not maxed) and u.cost(l) or nil,
-				btnColor = maxed and COL.dis or nil,
-				onClick = (not maxed) and function()
-					RAction:FireServer("buyUp", u.key)
-				end or nil,
-			})
-		end
+		L15.renderUpgrades() -- retours Studio 4 : cartes d'amélioration (icône dessinée, niveau, barre, coût en médaille, « Il manque N »)
 	elseif panel.name == "dex" and panel.tab == "col" then
 		local got = 0
 		for k in pairs(state.dex) do
@@ -58771,7 +60178,7 @@ function render()
 			render()
 			scroll.CanvasPosition = Vector2.new(0, 0)
 		end })
-		addNote("💡 « Vendre » un pet : tu récupères des pièces et tu libères un emplacement (🐾 = il te suit).") -- vague 1 : vente expliquée
+		addNote("💡 « Vendre » un pet : tu récupères des pièces et tu libères un emplacement. La patte : il te suit (3 au maximum).") -- vague 1 : vente expliquée
 		local dupes, dupeTotal = Config.dupesToSell(state.slots, state.cap)
 		if #dupes > 0 then
 			addRow({
@@ -58782,35 +60189,9 @@ function render()
 				end,
 			})
 		end
-		for i = 1, state.cap do
-			local sl = state.slots[i]
-			if sl and sl.k == "p" then
-				n += 1
-				local p = Config.PETS[sl.p]
-				local equipped = false
-				for _, v in ipairs(state.equip) do
-					if v == i then
-						equipped = true
-					end
-				end
-				addRow({
-					icon = "", iconKey = L10.IconKeys.species(Config.BESTIARY, sl.p) or "", badges = L10.IconKeys.badges(Config, sl.s, sl.m), iconColor = Config.TIERS[p.tier].color, title = Config.petName(sl.p, sl.s, sl.m),
-					desc = "+" .. fmt(Config.petIncome(sl.p, sl.s, sl.m) * state.mult) .. "/s · 🎲 " .. L10.oddsText(sl.o) .. (equipped and " · te suit 🐾" or ""), -- lot 10 : « — » pour un pet éclos avant le compteur
-					btn2 = "🐾", btn2Color = equipped and COL.green or COL.dis,
-					onClick2 = function()
-						RAction:FireServer("equip", i)
-					end,
-					btn = "Vendre " .. fmt(Config.sellValue(sl.p, sl.s, sl.m)), btnColor = COL.red, btnText = COL.text,
-					onClick = function()
-						RAction:FireServer("sell", i)
-					end,
-				})
-			end
-		end
+		n = L15.renderPetCards() -- retours Studio 4 : grille de cartes compactes (PetCards, pur) à la place de la longue liste de lignes
 		if n == 0 then
 			addNote("Aucun pet pour l'instant. Fais éclore des œufs !")
-		else
-			addNote("🐾 = fais-le te suivre (3 maximum). Il continue de produire dans ta base.")
 		end
 	elseif panel.name == "quests" and panel.tab == "story" then
 		local ch = state.story.ch
@@ -58897,12 +60278,41 @@ function render()
 			local f = make("Frame", { Name = "Mission", Size = UDim2.new(1, -8, 0, 64), BackgroundColor3 = COL.panel }, scroll)
 			corner(f, L10.UiStyle.RADIUS.card)
 			L10.shadow(f, "card")
-			text(f, { Position = UDim2.fromOffset(8, 9), Size = UDim2.fromOffset(46, 46), BackgroundTransparency = 0.7, BackgroundColor3 = Color3.new(0, 0, 0), Text = m.claimed and "✅" or "🎯", TextSize = 26 })
+			L15.grad(f, "card") -- retours Studio 4 : même carte v4 que le reste des menus
+			L15.soft(f, m.done and COL.green or COL.line, m.done and 0.35 or 0.65, 1)
+			local mt = make("Frame", { Name = "IconTile", Position = UDim2.fromOffset(8, 9), Size = UDim2.fromOffset(46, 46), BorderSizePixel = 0, Active = false }, f)
+			L15.grad(mt, "tile", m.claimed and { 96, 226, 140 } or L15.accent)
+			corner(mt, L10.UiStyle.RADIUS.icon)
+			L15.UiKit.icon(mt, m.claimed and "check" or "target", 32, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5) })
 			text(f, { Position = UDim2.fromOffset(62, 6), Size = UDim2.new(1, -190, 0, 22), TextXAlignment = Enum.TextXAlignment.Left, TextSize = L10.UiStyle.TEXT.rowTitle, Text = m.title, TextTruncate = Enum.TextTruncate.AtEnd })
 			local barBg = make("Frame", { Position = UDim2.fromOffset(62, 32), Size = UDim2.new(1, -190, 0, 10), BackgroundColor3 = COL.bg }, f)
 			corner(barBg, 5)
 			corner(make("Frame", { Name = "Fill", Size = UDim2.fromScale(math.max(0.02, m.frac), 1), BackgroundColor3 = m.done and COL.green or COL.yellow }, barBg), 5)
-			text(f, { Position = UDim2.fromOffset(62, 44), Size = UDim2.new(1, -190, 0, 16), TextXAlignment = Enum.TextXAlignment.Left, TextSize = L10.UiStyle.TEXT.desc, TextColor3 = COL.muted, Text = fmt(math.floor(m.prog)) .. "/" .. fmt(m.goal) .. "   🪙 " .. fmt(q.rew or 0) .. (((q.re or 0) > 0) and "  🥚" or "") .. (((q.rb or 0) > 0) and "  🍀" or "") })
+			-- récompense en icônes dessinées : progression, médaille + pièces, œuf, trèfle (avant : « 🪙 🥚 🍀 » retirés à l'affichage)
+			local rw = make("Frame", { Name = "Reward", Position = UDim2.fromOffset(62, 44), Size = UDim2.new(1, -190, 0, 16), BackgroundTransparency = 1, Active = false }, f)
+			make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, rw)
+			local function chipText(order, str)
+				local tl = text(rw, { LayoutOrder = order, Size = UDim2.fromOffset(0, 16), AutomaticSize = Enum.AutomaticSize.X, TextSize = L10.UiStyle.TEXT.desc, TextColor3 = COL.muted, Text = str })
+				return tl
+			end
+			chipText(1, fmt(math.floor(m.prog)) .. "/" .. fmt(m.goal) .. "  ")
+			local mi = L15.UiKit.medal(rw, 16, { name = "RewCoin" })
+			if mi then
+				mi.LayoutOrder = 2
+			end
+			chipText(3, fmt(q.rew or 0))
+			if (q.re or 0) > 0 then
+				local ei = L15.UiKit.icon(rw, "egg", 16, { name = "RewEgg" })
+				if ei then
+					ei.LayoutOrder = 4
+				end
+			end
+			if (q.rb or 0) > 0 then
+				local ci = L15.UiKit.icon(rw, "clover", 16, { name = "RewLuck" })
+				if ci then
+					ci.LayoutOrder = 5
+				end
+			end
 			local ready = m.done and not m.claimed
 			local b = make("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(L15.ShopView.BUTTON.w, L15.ShopView.BUTTON.h), Selectable = true, Text = m.claimed and "Fait" or (ready and "Réclamer" or "…"), Font = FONT, TextSize = L10.UiStyle.TEXT.button, BackgroundColor3 = ready and COL.green or COL.dis, TextColor3 = ready and COL.dark or COL.disText, AutoButtonColor = ready }, f)
 			corner(b, L10.UiStyle.RADIUS.button)
@@ -59048,7 +60458,17 @@ function render()
 					addRow({ icon = "", iconKey = "r_calendrier", title = "Rattrapage payant", desc = "Bientôt disponible.", btn = "Bientôt", btnColor = COL.dis })
 				end
 			end
-			text(scroll, { Name = "CalBag", Size = UDim2.new(1, -8, 0, 28), TextSize = L10.UiStyle.TEXT.rowTitle, TextColor3 = COL.muted, Text = "Parchemins " .. (cal.scrolls or 0) .. " · Plumes " .. (cal.plumes or 0) .. " · Jetons " .. (cal.ftokens or 0) })
+			-- retours Studio 4 (« plume ») : sac du calendrier en 3 pastilles dessinées (parchemin, plume, jeton), compteurs du serveur (cal.scrolls / plumes / ftokens)
+			local bag = make("Frame", { Name = "CalBag", Size = UDim2.new(1, -8, 0, 34), BackgroundTransparency = 1, Active = false }, scroll)
+			make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6) }, bag)
+			for _, it in ipairs({ { "scroll", "Parchemins", cal.scrolls }, { "feather", "Plumes", cal.plumes }, { "medal", "Jetons", cal.ftokens } }) do
+				local chip = make("Frame", { Name = "Bag_" .. it[1], Size = UDim2.new(1 / 3, -4, 1, 0), BackgroundColor3 = COL.pill, BorderSizePixel = 0, Active = false }, bag)
+				corner(chip, 17)
+				L15.soft(chip, COL.line, 0.6, 1)
+				L15.UiKit.icon(chip, it[1], 22, { position = UDim2.new(0, 8, 0.5, 0), anchor = Vector2.new(0, 0.5) })
+				local tl = text(chip, { Name = "BagText", Position = UDim2.fromOffset(34, 0), Size = UDim2.new(1, -38, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, TextSize = L10.UiStyle.TEXT.desc, TextColor3 = COL.text, Text = it[2] .. " " .. tostring(tonumber(it[3]) or 0) })
+				L10.fit(tl, L10.UiStyle.TEXT.desc, 11)
+			end
 		end
 	elseif panel.name == "bonus" then
 		if L15.renderBonus then
@@ -60182,7 +61602,12 @@ task.spawn(function()
 end)
 RState.OnClientEvent:Connect(function(snap)
 	local prevCal = state and state.cal or nil
+	local prevUp = state and state.up or nil
 	state = snap
+	local upMsg = L15.upgradeFeedback(prevUp, snap.up) -- retours Studio 4 : achat d'amélioration confirmé par le serveur -> toast visible
+	if upMsg then
+		toast(upMsg, nil, 2)
+	end
 	local claimedDay = L15.CalendarOpenFx.dayClaimed(prevCal, snap.cal) -- 2026-12-16 : jour du calendrier confirmé par le serveur -> ouverture d'œuf
 	if claimedDay then
 		L15.CalendarOpenFx.play({
@@ -61710,7 +63135,7 @@ do
 		end
 	end)
 end
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX116"><Properties><string name="Name">Animations</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Animations
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX118"><Properties><string name="Name">Animations</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Animations
 -- Animations locales (aucun coût réseau). Chaque animation est activable dans Config.Animations et exécutée par Easing.guard :
 -- sous pcall, et désactivée pour la session si elle lève une erreur. Les valeurs (courbes, phases, confettis) viennent du module
 -- pur Easing, testé hors de Roblox. Aucune animation n'est nécessaire au gameplay.
@@ -62446,7 +63871,7 @@ task.spawn(function()
 		end)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX117"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Cinematics
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX119"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Cinematics
 -- Cinématiques courtes, aux moments clés seulement : intro (la ferme, Mère Poule, les œufs, le but) et mini tutoriel au premier lancement,
 -- première zone débloquée, premier pet rare. Toutes skippables (bouton, Entrée, manette B), réglables dans Config.Cinematics, exécutées
 -- sous pcall (Easing.guard), et JAMAIS bloquantes : le joueur garde le contrôle de son personnage, le jeu continue, la caméra est
@@ -63396,7 +64821,7 @@ replay.Event:Connect(function(kind)
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX118"><Properties><string name="Name">Ambience</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/Ambience
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX120"><Properties><string name="Name">Ambience</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/Ambience
 -- Ambiance propre à chaque zone : en entrant dans un domaine (ou en revenant à l'arène), l'éclairage, l'atmosphère et la teinte de l'image
 -- glissent doucement vers les réglages de Config.LIGHTING (zone de lumière : Config.lightingZoneAt ; modification locale : n'affecte que ce joueur). Coupable avec
 -- Config.Animations.zoneAmbience. Une erreur désactive l'ambiance pour la session sans gêner le jeu.
@@ -63593,7 +65018,7 @@ task.spawn(function()
 		task.wait(0.5)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX119"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Culling
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX121"><Properties><string name="Name">Culling</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Culling
 -- Masque les zones (territoires) éloignées du joueur : au-delà de Config.Culling.cullAt studs du bord d'une zone, ses Parts passent en transparence locale totale
 -- (LocalTransparencyModifier = 1) et ses lumières, particules, faisceaux, feux et étiquettes allumés sont coupés (retenus dans Culling.held) ; en dessous de showAt,
 -- seuls ceux-là sont rallumés (un effet éteint par le jeu ou par LightLod reste éteint). Rien n'est détruit ni
@@ -63710,7 +65135,7 @@ task.spawn(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX120"><Properties><string name="Name">LightLod</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/LightLod
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX122"><Properties><string name="Name">LightLod</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/LightLod
 -- Niveau de détail des effets (lot graphismes, budget mobile) : au plus Config.GRAPHICS.perf.maxPointLights PointLight de la carte sont allumées (les plus proches de la
 -- caméra, à moins de lightRange studs, choix de Graphics.selectLights) ; les émetteurs de particules, faisceaux, feux, fumées et étincelles au-delà de fxCullAt studs sont
 -- coupés et rallumés sous fxShowAt (hystérésis de Culling.decide). Rien n'est détruit ni déplacé ; seules les propriétés Enabled changent, et SEULEMENT pour les objets que ce
@@ -63856,7 +65281,7 @@ task.spawn(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX121"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection).
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX123"><Properties><string name="Name">EggAura</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EggAura (lot graphismes 4 : halos d'œufs et bulles de protection).
 -- Applique ReplicatedStorage/EggAura (pur, testé) : chaque œuf taggé « EggAura » par Builder.egg (tapis, portés, posés, nids) reçoit, s'il est parmi les plus
 -- proches de la caméra, un halo néon de la couleur de sa rareté (pulsation lente) ; un œuf protégé (attribut ShieldUntil dans le futur : bouclier de base ;
 -- attribut Guarded : nid surveillé par un gardien) reçoit en plus une bulle translucide. AUCUNE PointLight (budget de LightLod : <= 4 allumées).
@@ -64054,7 +65479,7 @@ conn = RunService.RenderStepped:Connect(function()
 		folder:Destroy()
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX122"><Properties><string name="Name">EnvAnim</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EnvAnim (lot 25 : environnement vivant ; P3-6 eau vivante, P3-8 animations d'environnement).
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX124"><Properties><string name="Name">EnvAnim</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/EnvAnim (lot 25 : environnement vivant ; P3-6 eau vivante, P3-8 animations d'environnement).
 -- Hôte Roblox de ReplicatedStorage/EnvAnim (pur, testé) : lit et écrit les objets réels, rien d'autre. CLIENT seulement, rien n'est répliqué.
 --   * Décor : CFrame d'objets EXISTANTS (herbe GfxTuft, fleurs, feuillage Leaves, drapeaux, auvents, paille), rotation autour d'un pivot ;
 --     CFrame d'origine remise EXACTEMENT hors rayon, en pause (attribut EnvAnimOff sur workspace) et à l'arrêt. Aucune Part de carte ajoutée.
@@ -64513,7 +65938,7 @@ conn = RunService.Heartbeat:Connect(function(dt)
 		shutdown(err)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX123"><Properties><string name="Name">Tooltips</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Tooltips   (lot 24, G_SUIVI_DEMANDES P4-5)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX125"><Properties><string name="Name">Tooltips</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/Tooltips   (lot 24, G_SUIVI_DEMANDES P4-5)
 -- INFOBULLES courtes et non intrusives : survol de la souris (après TooltipsData.HOVER_DELAY), APPUI LONG au toucher (TooltipsData.LONG_PRESS, l'action
 -- du bouton n'est alors pas déclenchée au relâchement) et sélection à la MANETTE. Explications : vendre, agrandir, protéger, ouvrir, combattre, et les
 -- boutons fixes du HUD (Nav_*). Règles et textes : module pur TooltipsData (testé hors de Roblox) ; icônes PNG publiées par le serveur (dossier Icons),
@@ -64822,7 +66247,7 @@ player:GetAttributeChangedSignal("CineActive"):Connect(function()
 		hide(nil)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX124"><Properties><string name="Name">UiGuard</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/UiGuard
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX126"><Properties><string name="Name">UiGuard</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/UiGuard
 -- Garde-fou d'affichage (retour Studio du 2026-12-16, capture 3 : grandes formes translucides en « W / X » au premier plan). La cause exacte n'a PAS pu
 -- être reproduite hors de Studio : ce script masque, s'il en reste, tout décor d'interface PASSIF, tourné, semi-transparent, qui couvre une grande part
 -- de l'écran plus de 6 s (règle pure UiStyle.fxOrphan, testée). Il ne touche ni aux textes, ni aux boutons, ni aux fonds plein écran non tournés
@@ -64888,7 +66313,7 @@ task.spawn(function()
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX125"><Properties><string name="Name">CurrencyBadge</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CurrencyBadge
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX127"><Properties><string name="Name">CurrencyBadge</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CurrencyBadge
 -- Refonte des menus v4 (retour Studio du 2026-12-16) : écusson de monnaie du HUD, DESSINÉ par le code (aucune image, aucun emoji).
 -- Remplace la « gélule noire à liseré doré » et sa pièce ronde : une médaille HEXAGONALE dorée en relief (contour sombre, bord, face, facette claire,
 -- reflet) posée à gauche sur une plaque arrondie en dégradé bleu nuit, valeur en gros, « +N/s » en petit dessous. Géométrie : UiStyle.coinBadge / hexRects
@@ -65021,7 +66446,272 @@ function CurrencyBadge.build(frame, deps)
 end
 
 return CurrencyBadge
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX126"><Properties><string name="Name">PetGaze</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetGaze   (lot 26, G_SUIVI_DEMANDES P3-5 : les pets regardent le joueur proche)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX128"><Properties><string name="Name">UiKit</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/UiKit (retours Studio n° 4 : refonte des menus intérieurs, un seul langage visuel)
+-- Rendu CLIENT des icônes dessinées de ReplicatedStorage/UiIcons (pur, testé) et petites briques communes du style des menus v4 (UiStyle) partagées
+-- par le menu principal (Client), la boutique des protections, l'échange et l'évolution :
+--   UiKit.icon(parent, clé, taille, { tint = rgb })  : icône dessinée (Frames, UICorner, UIGradient) : plus jamais de « cube de couleur » vide ;
+--   UiKit.medal(parent, taille)                     : mini-médaille de l'écusson de monnaie (même hexagone que CurrencyBadge) à la place de « 🪙 » ;
+--   UiKit.egg(parent, tier, taille, Config)        : œuf de la boutique au rendu des œufs du monde (modèle 3D du carrousel dans un ViewportFrame,
+--                                                     sur un motif 2D fidèle à Config.EggFx.looks qui sert de repli tant que le modèle n'est pas chargé) ;
+--   UiKit.grad / UiKit.soft / UiKit.window / UiKit.button : dégradés, liserés et cadre de fenêtre v4.
+-- Aucune erreur ne sort d'ici (pcall) : une icône qui échoue rend nil et l'appelant garde un texte. Aucune connexion permanente, aucun service réseau.
+-- Style : pas de `+=`, pas de `continue` (lanceur lupa des tests).
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local UiIcons = require(Shared:WaitForChild("UiIcons"))
+local UiStyle = require(Shared:WaitForChild("UiStyle"))
+
+local UiKit = {}
+UiKit.UiIcons = UiIcons
+
+local function make(class, props, parent)
+	local o = Instance.new(class)
+	for k, v in pairs(props) do
+		o[k] = v
+	end
+	o.Parent = parent
+	return o
+end
+local function rgb(c)
+	return Color3.fromRGB(c[1], c[2], c[3])
+end
+UiKit.rgb = rgb
+
+-- Dessine une liste de primitives (UiIcons) dans `box` (Frame carré de `size` px). Chaque primitive peut porter sa couleur (p.rgb) ou un nom de couleur.
+local function drawPrims(box, list, size, tint, z)
+	for _, p in ipairs(list) do
+		local c = p.rgb or UiIcons.color(p.c, tint)
+		local w, h = math.max(1, p.w * size), math.max(1, p.h * size)
+		if p.k == "h" then
+			local side = p.w * size
+			local hh = side * math.sqrt(3)
+			local holder = make("Frame", {
+				Name = "Hex",
+				BackgroundTransparency = 1,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromOffset(p.x * size, p.y * size),
+				Size = UDim2.fromOffset(0, 0),
+				ZIndex = z,
+				Active = false,
+			}, box)
+			for _, rot in ipairs({ 0, 60, 120 }) do
+				make("Frame", {
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Size = UDim2.fromOffset(side, hh),
+					Rotation = rot,
+					BackgroundColor3 = rgb(c),
+					BackgroundTransparency = p.a or 0,
+					BorderSizePixel = 0,
+					ZIndex = z,
+					Active = false,
+				}, holder)
+			end
+		elseif p.k == "t" then
+			make("TextLabel", {
+				Name = "Txt",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromOffset(p.x * size, p.y * size),
+				Size = UDim2.fromOffset(w, h),
+				BackgroundTransparency = 1,
+				Text = tostring(p.text or ""),
+				TextColor3 = rgb(c),
+				Font = Enum.Font.GothamBlack,
+				TextSize = math.max(8, math.floor(h * 0.9)),
+				ZIndex = z,
+				Active = false,
+			}, box)
+		else
+			local f = make("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromOffset(p.x * size, p.y * size),
+				Size = UDim2.fromOffset(w, h),
+				Rotation = p.rot or 0,
+				BackgroundColor3 = rgb(c),
+				BackgroundTransparency = p.k == "o" and 1 or (p.a or 0),
+				BorderSizePixel = 0,
+				ZIndex = z,
+				Active = false,
+			}, box)
+			if (p.r or 0) > 0 then
+				make("UICorner", { CornerRadius = UDim.new(p.r, 0) }, f)
+			end
+			if p.k == "o" then
+				make("UIStroke", { Color = rgb(c), Thickness = math.max(1, (p.st or 0.08) * size), ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, f)
+			elseif w * h >= 0.12 * size * size and (p.a or 0) < 0.5 then
+				-- relief léger (dégradé multiplicatif blanc -> gris clair) seulement sur les grandes formes : peu d'instances
+				make("UIGradient", { Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(205, 205, 205)), Rotation = 90 }, f)
+			end
+		end
+	end
+end
+
+-- Icône dessinée `key` (UiIcons.SHAPES) de `size` px dans `parent`. opts = { tint = rgb, position = UDim2, anchor = Vector2, rotation, z, name }.
+-- Retourne le cadre (transparent, Active = false) ou nil.
+function UiKit.icon(parent, key, size, opts)
+	opts = type(opts) == "table" and opts or {}
+	local list = UiIcons.SHAPES[key] or UiIcons.SHAPES.dot
+	local ok, box = pcall(function()
+		local s = math.max(8, math.floor(tonumber(size) or 32))
+		local z = opts.z or ((parent and parent:IsA("GuiObject")) and parent.ZIndex + 1 or 1)
+		local f = make(
+			"Frame",
+			{ Name = opts.name or ("Icon_" .. tostring(key)), BackgroundTransparency = 1, Size = UDim2.fromOffset(s, s), ZIndex = z, Active = false, Rotation = opts.rotation or 0 },
+			parent
+		)
+		if opts.position then
+			f.Position = opts.position
+		end
+		if opts.anchor then
+			f.AnchorPoint = opts.anchor
+		end
+		drawPrims(f, list, s, opts.tint, z)
+		return f
+	end)
+	return ok and box or nil
+end
+
+-- Mini-médaille (monnaie du jeu) : même hexagone en relief que l'écusson du HUD (CurrencyBadge).
+function UiKit.medal(parent, size, opts)
+	return UiKit.icon(parent, "coin", size, opts)
+end
+
+-- Cherche l'œuf 3D du carrousel de la rareté `tier` dans le monde (tag EggCarouselEgg, attribut Tier) : modèle Blender soudé ou ovale de repli.
+local function worldEgg(tier)
+	for _, e in ipairs(CollectionService:GetTagged("EggCarouselEgg")) do
+		if e:GetAttribute("Tier") == tier and e:IsA("BasePart") and e:IsDescendantOf(workspace) then
+			return e
+		end
+	end
+	return nil
+end
+UiKit.KEEP_IN_VIEWPORT =
+	{ BasePart = true, Model = true, SpecialMesh = true, Decal = true, Texture = true, SurfaceAppearance = true, Attachment = true, WeldConstraint = true, Weld = true, Motor6D = true }
+local function keepable(o)
+	for cls in pairs(UiKit.KEEP_IN_VIEWPORT) do
+		if o:IsA(cls) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Œuf de la boutique : motif 2D fidèle (UiIcons.eggArt de Config.EggFx.looks) + modèle 3D du carrousel du monde dans un ViewportFrame quand il existe.
+-- Retourne le cadre. Le modèle est COPIÉ (le carrousel du monde n'est jamais touché), ses invites, panneaux, lumières et particules sont retirés.
+function UiKit.egg(parent, tier, size, Config, opts)
+	opts = type(opts) == "table" and opts or {}
+	local ok, box = pcall(function()
+		local s = math.max(16, math.floor(tonumber(size) or 64))
+		local z = opts.z or ((parent and parent:IsA("GuiObject")) and parent.ZIndex + 1 or 1)
+		local f = make("Frame", { Name = "EggArt", BackgroundTransparency = 1, Size = UDim2.fromOffset(s, s), ZIndex = z, Active = false }, parent)
+		if opts.position then
+			f.Position = opts.position
+		end
+		if opts.anchor then
+			f.AnchorPoint = opts.anchor
+		end
+		local look = Config and Config.eggLook and Config.eggLook(tier) or nil
+		local tierColor = Config and Config.TIERS and Config.TIERS[tier] and Config.TIERS[tier].color or nil
+		drawPrims(f, UiIcons.eggArt(look, tierColor), s, nil, z)
+		if opts.model ~= false then
+			local src = worldEgg(tier)
+			if src then
+				local vp = make("ViewportFrame", {
+					Name = "EggModel",
+					BackgroundTransparency = 1,
+					Size = UDim2.fromScale(1, 1),
+					ZIndex = z + 1,
+					Ambient = Color3.fromRGB(200, 200, 210),
+					LightColor = Color3.new(1, 1, 1),
+					LightDirection = Vector3.new(-1, -1, -1),
+					Active = false,
+				}, f)
+				local clone = src:Clone()
+				for _, d in ipairs(clone:GetDescendants()) do
+					if not keepable(d) then
+						d:Destroy()
+					end
+				end
+				-- positions gardées (dans un ViewportFrame les soudures ne recalent rien) : la caméra vise le centre de la boîte englobante
+				clone.Anchored = true
+				for _, d in ipairs(clone:GetDescendants()) do
+					if d:IsA("BasePart") then
+						d.Anchored = true
+					end
+				end
+				local holder = Instance.new("Model")
+				clone.Parent = holder
+				holder.Parent = vp
+				local bcf, ext = holder:GetBoundingBox()
+				local r = math.max(ext.X, ext.Y, ext.Z, 0.5)
+				local c0 = bcf.Position
+				local cam = Instance.new("Camera")
+				cam.FieldOfView = 30
+				cam.CFrame = CFrame.lookAt(c0 + Vector3.new(r * 0.45, r * 0.35, r * 2.2), c0)
+				cam.Parent = vp
+				vp.CurrentCamera = cam
+				-- le motif 2D reste derrière comme halo : seule la forme pleine est masquée quand le modèle est là
+				for _, c in ipairs(f:GetChildren()) do
+					if c ~= vp and c:IsA("Frame") then
+						c.BackgroundTransparency = math.max(c.BackgroundTransparency, 0.82)
+					end
+				end
+			end
+		end
+		return f
+	end)
+	return ok and box or nil
+end
+
+-- Dégradé vertical v4 d'une surface (kind : panel, header, card, tile, primary, ghost, rail) : la couleur de fond passe au blanc, le dégradé teinte.
+function UiKit.grad(obj, kind, accent)
+	local g = UiStyle.gradient(kind, accent)
+	local ug = obj:FindFirstChild("SkinGradient") or make("UIGradient", { Name = "SkinGradient" }, obj)
+	ug.Color = ColorSequence.new(rgb(g.top), rgb(g.bottom))
+	ug.Rotation = g.rotation
+	obj.BackgroundColor3 = Color3.new(1, 1, 1)
+	obj.BackgroundTransparency = 0
+	return ug
+end
+-- Liseré doux (un seul par objet).
+function UiKit.soft(obj, color, transparency, thickness)
+	local st = obj:FindFirstChild("SkinStroke") or make("UIStroke", { Name = "SkinStroke", ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, obj)
+	st.Color = color
+	st.Transparency = transparency or 0.5
+	st.Thickness = thickness or 1.5
+	return st
+end
+-- Cadre de fenêtre v4 (fond profond en dégradé, liseré teinté par l'accent, coins du panneau). Ne change ni la taille ni la position.
+function UiKit.window(frame, accent)
+	pcall(function()
+		local a = type(accent) == "table" and accent or UiStyle.ACCENT.more
+		UiKit.grad(frame, "panel")
+		local old = frame:FindFirstChildOfClass("UIStroke")
+		if old and old.Name ~= "SkinStroke" then
+			old:Destroy()
+		end
+		UiKit.soft(frame, rgb(UiStyle.mix(UiStyle.COLORS.line, a, 0.45)), 0.2, 2)
+		local cr = frame:FindFirstChildOfClass("UICorner") or make("UICorner", {}, frame)
+		cr.CornerRadius = UDim.new(0, UiStyle.RADIUS.panel)
+	end)
+	return frame
+end
+-- Bouton v4 : couleur d'état (UiStyle.buttonState), coins, liseré doux. kind : "primary" | "ghost" | "danger" ; disabled : grisé.
+function UiKit.button(btn, kind, accent, disabled)
+	pcall(function()
+		local st = UiStyle.buttonState(kind or "ghost", disabled and "disabled" or "idle", accent)
+		btn.BackgroundColor3 = rgb(st.bg)
+		btn.TextColor3 = rgb(st.text)
+		local cr = btn:FindFirstChildOfClass("UICorner") or make("UICorner", {}, btn)
+		cr.CornerRadius = UDim.new(0, UiStyle.RADIUS.button)
+		UiKit.soft(btn, rgb(st.stroke), st.strokeT, 1.5)
+	end)
+	return btn
+end
+
+return UiKit
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX129"><Properties><string name="Name">PetGaze</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetGaze   (lot 26, G_SUIVI_DEMANDES P3-5 : les pets regardent le joueur proche)
 -- Hôte Roblox de ReplicatedStorage/PetGaze (pur, testé) : UNE seule boucle à Config.PET_GAZE.hz (<= 10 Hz) qui choisit les pets qui regardent le joueur
 -- local (pets de la base, balise Bob ; suiveurs À L'ARRÊT, balise Follower) dans un rayon de ~25 studs, les plus proches d'abord, au plus 12 (6 sur
 -- mobile ou qualité basse), et pose sur eux l'attribut LOCAL « GazeAt » (position du joueur). Le lacet lissé est appliqué par les boucles qui déplacent
@@ -65113,7 +66803,7 @@ task.spawn(function()
 		task.wait(director.cfg.dt)
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX127"><Properties><string name="Name">ProtectionsUi</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/ProtectionsUi (LOT 22 : boutique des protections de la base)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX130"><Properties><string name="Name">ProtectionsUi</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/ProtectionsUi (LOT 22 : boutique des protections de la base)
 -- Ouverture : menu de la base (ligne « Protections de la base » de Client.client.lua, via l'événement local ReplicatedStorage.OpenProtections) ou invite locale
 -- « Protections » sur le comptoir de sécurité du marché (tag ProtShop ; REFONTE V3, le panneau de la base n'est plus qu'un état). AFFICHAGE SEULEMENT : l'état vient des attributs du joueur publiés
 -- par le serveur (Defense.view) ; chaque bouton envoie une intention (protBuy, protRobux, protRepair) que le serveur revalide entièrement.
@@ -65299,6 +66989,14 @@ UiStyle.fit(Instance, sub, UiStyle.TEXT.desc, 9) -- polish : les deux phrases d'
 -- refonte v3 : même croix de fermeture que le menu principal (44 x 44 px, ✕, coin rond, à 10 px du bord)
 local closeBtn = make("TextButton", { Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 4), Size = UDim2.fromOffset(UiStyle.CLOSE, UiStyle.CLOSE), BackgroundColor3 = COL.red, TextColor3 = COL.dark, Font = UiStyle.font(Enum, "body"), TextSize = 18, Text = "✕", AutoButtonColor = true }, frame)
 corner(closeBtn, UiStyle.CLOSE / 2)
+-- retours Studio 4 : même langage visuel que les menus v4 (UiKit) : cadre de fenêtre en dégradé, liseré d'accent (couveuse / défense : cyan), croix dessinée
+pcall(function()
+	local Kit = require(script.Parent:WaitForChild("UiKit", 5))
+	Kit.window(frame, UiStyle.ACCENT.hatch)
+	if Kit.icon(closeBtn, "cross", 22, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), tint = { 30, 30, 40 }, name = "CloseIcon" }) then
+		closeBtn.Text = "" -- « ✕ » s'affichait « ▯ »
+	end
+end)
 local list = make("ScrollingFrame", { Name = "List", Position = UDim2.fromOffset(12, 80), Size = UDim2.new(1, -24, 1, -102), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, Selectable = false }, frame) -- polish : 10 px de plus en bas, la ligne d'aide ne recouvre plus la liste
 make("UIListLayout", { Padding = UDim.new(0, UiStyle.SPACING.sm), SortOrder = Enum.SortOrder.LayoutOrder }, list)
 
@@ -65492,7 +67190,7 @@ for _, p in ipairs(CollectionService:GetTagged("ProtShop")) do
 	watchSign(p)
 end
 CollectionService:GetInstanceAddedSignal("ProtShop"):Connect(watchSign)
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX128"><Properties><string name="Name">ArenaEntry</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/ArenaEntry
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX131"><Properties><string name="Name">ArenaEntry</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayerScripts/ArenaEntry
 -- Retour Studio (refonte v3, « soucis au niveau de l'entrée de l'arène ») : le colisée Blender est posé sans collision ni requête (Assets.place) :
 -- la caméra de Roblox ne s'y accroche donc pas et pouvait se retrouver DANS ses murs (écran rempli de blanc). Ici, côté client seulement :
 --   * quand la caméra est dans l'entrée ou dans l'épaisseur des murs (Shared/ArenaGate.cameraFade, pur et testé), le colisée est estompé
@@ -65578,7 +67276,7 @@ if A then
 		end
 	end)
 end
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX129"><Properties><string name="Name">RevealFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/RevealFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX132"><Properties><string name="Name">RevealFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/RevealFx
 -- Effet de révélation d'un œuf, 100 % dessiné par le code (Frames, UIGradient, UIStroke, UICorner, TweenService) : étoile lumineuse centrale
 -- colorée selon la rareté, halo, rayons qui tournent, anneaux qui s'étendent, étincelles, libellé « ŒUF SECRET ». Aucun asset externe.
 -- Le style (nombre de rayons, d'anneaux, de particules) vient de Reveal.style : l'option mobile le réduit. Aucune erreur ne sort d'ici.
@@ -65693,7 +67391,7 @@ function RevealFx.play(parent, style, center)
 end
 
 return RevealFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX130"><Properties><string name="Name">SlotFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/SlotFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX133"><Properties><string name="Name">SlotFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/SlotFx
 -- Écran de tirage « machine à sous » (rareté / taille / mutation) avant la révélation d'un œuf : 3 colonnes qui défilent comme des rouleaux, ralentissent et
 -- s'arrêtent une à une (secousse et étincelles à chaque arrêt), bannière « SECRET ! » sur un tirage secret, phénix lumineux avec cercle runique dès le
 -- palier Légendaire. 100 % dessiné par le code ; le plan (positions, arrêts) vient de Reveal.slotPlan et le résultat affiché est TOUJOURS le tirage réel.
@@ -65882,7 +67580,7 @@ function SlotFx.play(parent, plan, cell, opts)
 end
 
 return SlotFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX131"><Properties><string name="Name">BattleUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX134"><Properties><string name="Name">BattleUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleUi
 -- Arène des pets (PvE) : écran d'équipe (3 pets de la collection, type affiché), choix de l'étage de la tour, écran de combat (barres de PV, icônes de type,
 -- flèche d'avantage, journal court, minuteur de tour), écran de résultat avec récompenses. 100 % code. Le client N'ENVOIE QU'UNE INTENTION par tour
 -- (« attack », « skill », « swapN ») : tout le résultat vient du serveur (événements rejoués ici). Aucune erreur ne sort d'ici.
@@ -67295,7 +68993,7 @@ function BattleUi.start(Config, Battle, player, gui, getState, fire, RBattle, fx
 end
 
 return BattleUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX132"><Properties><string name="Name">BattleIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleIntro   (lot 10, B.4)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX135"><Properties><string name="Name">BattleIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleIntro   (lot 10, B.4)
 -- Intro de combat, 3 s au maximum, passable (tap après 1 s) : deux bandeaux glissent depuis les bords (joueur à gauche, adversaire à droite) avec portrait, nom, ligue,
 -- trophées, ratio « 124 V / 37 D (77 %) » et 3 vignettes de pets (type + compteur de rareté) ; « VS » qui frappe (échelle 2 -> 1, secousse 0,3 s, son « fanfare » à 0,5) ;
 -- flèche d'avantage de type ; décompte 3-2-1 si demandé. 100 % code. Le plan vient de ReplicatedStorage/IntroPlan (pur). Rien ne s'exécute à l'import, aucun require.
@@ -67522,7 +69220,7 @@ function BattleIntro.play(parent, plan, opts)
 end
 
 return BattleIntro
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX133"><Properties><string name="Name">BattleScene</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleScene   (refonte de la présentation du combat, vue face à face)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX136"><Properties><string name="Name">BattleScene</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/BattleScene   (refonte de la présentation du combat, vue face à face)
 -- Construit l'écran de combat : une scène 3D dans un ViewportFrame (fond de ciel, sol de sable ou d'herbe, décor en arc, deux socles circulaires lumineux, une créature
 -- par camp : copie du modèle Blender du pet publiée par le serveur dans ReplicatedStorage.PetModels si elle tient dans le budget, sinon créature procédurale ;
 -- caméra fixe en léger angle), la carte de l'adversaire (haut à droite : nom, niveau, barre de PV verte, points d'état de l'équipe), la carte du
@@ -69309,7 +71007,7 @@ function BattleScene.create(o)
 end
 
 return BattleScene
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX134"><Properties><string name="Name">HatchFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HatchFx   (lot 10, B.3)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX137"><Properties><string name="Name">HatchFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HatchFx   (lot 10, B.3)
 -- Exécute le plan d'éclosion calculé par ReplicatedStorage/HatchPlan (10 animations, une par rareté). 100 % dessiné par le code : Frames, TextLabels, UICorner,
 -- UIGradient, UIStroke, TweenService, plus un ColorCorrectionEffect temporaire (teinte / désaturation) et le champ de vision de la caméra (zoom). Aucun asset.
 -- Tout est sous pcall ; durée <= 8 s ; l'œuf, la caméra et l'interface sont TOUJOURS restitués (fin normale, passage par un tap, erreur, ou chien de garde à durée + 0,6 s).
@@ -70069,7 +71767,7 @@ function HatchFx.play(parent, plan, opts)
 end
 
 return HatchFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX135"><Properties><string name="Name">Hatch3D</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/Hatch3D   (éclosion 3D)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX138"><Properties><string name="Name">Hatch3D</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/Hatch3D   (éclosion 3D)
 -- Scène d'éclosion 3D INDÉPENDANTE du monde : un ViewportFrame plein écran (sa propre caméra, son propre éclairage Ambient / LightColor / LightDirection),
 -- un socle 3D, un fond en dégradé aux couleurs de la rareté. Rien n'est posé dans workspace : ni brouillard, ni streaming, ni décor ne peuvent la gêner.
 -- Déroulé et nombres : ReplicatedStorage/Shared/Hatch3DPlan (pur, testé) ; animation du pet : ReplicatedStorage/Shared/PetAnim (Hatch puis Happy).
@@ -71035,7 +72733,7 @@ function Hatch3D.new(deps)
 end
 
 return Hatch3D
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX136"><Properties><string name="Name">PetAnimWorld</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetAnimWorld   (éclosion 3D + animations)
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX139"><Properties><string name="Name">PetAnimWorld</string><ProtectedString name="Source"><![CDATA[-- LocalScript : StarterPlayer/StarterPlayerScripts/PetAnimWorld   (éclosion 3D + animations)
 -- Anime PAR PIÈCE les pets Blender posés dans le monde (tag « Bob », hors pets procéduraux « PetFace » qui ont déjà leur visage animé) avec
 -- ReplicatedStorage/Shared/PetAnim en mode « cframe » : les pièces ancrées par le serveur sont déplacées localement (racine.CFrame * repos * pose),
 -- rien n'est répliqué, aucun coût réseau. État par pet : PetAnim.worldState (Hatch puis Happy juste après l'éclosion, Walk s'il se déplace, Sleep la nuit,
@@ -71187,7 +72885,7 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 end)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX137"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TypeFx   (lot 10, B.6)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX140"><Properties><string name="Name">TypeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TypeFx   (lot 10, B.6)
 -- Effets d'attaque par type (Feu, Eau, Plante, Glace, Foudre, Terre, Ciel, Ombre, Lumière) pour l'écran de combat : attaque de base (0,5 s) et spécial (1,2 s, cercle runique sous
 -- l'attaquant + secousse 0,4 s), plus le texte d'efficacité flottant. 100 % dessiné par le code (Frames, TextLabels, UICorner, UIGradient, UIStroke, TweenService), aucun asset.
 -- Les DONNÉES viennent de ReplicatedStorage/TypeFx (table DATA, exposée plus tard comme Config.TYPE_FX) et sont PASSÉES en paramètre : ce module n'a aucun require et
@@ -71605,7 +73303,7 @@ function TypeFx.floatText(parent, text, rgb, x, y)
 end
 
 return TypeFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX138"><Properties><string name="Name">BaseUpgradeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayer/StarterPlayerScripts/BaseUpgradeFx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX141"><Properties><string name="Name">BaseUpgradeFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayer/StarterPlayerScripts/BaseUpgradeFx
 -- Montée de niveau de la maison (REFONTE lot 5, D.4), côté client : échafaudage de bois (Parts temporaires locales), nuage de poussière + onde (VfxKit),
 -- l'ancienne maison s'enfonce, la nouvelle monte avec squash & stretch. Le calendrier vient du module pur Upgrade (4,5 s) ; la bannière, la fanfare et les
 -- confettis viennent de la notification serveur « levelup » (au début de la fête). Le serveur garde la nouvelle maison sous le sol puis la remet en place
@@ -71888,7 +73586,7 @@ function BaseUpgradeFx.start(env)
 end
 
 return BaseUpgradeFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX139"><Properties><string name="Name">HenUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HenUi
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX142"><Properties><string name="Name">HenUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/HenUi
 -- REFONTE lot 6 : interface de l'énigme de la Mère Poule. Tout est local au joueur et sous pcall ; le serveur reste autoritaire (le client n'envoie que
 -- des intentions : « henGo », « henExplain », « henHint », « henReplay »).
 --  - bulle de dialogue en bas (texte écrit à Config.HEN.bubbleCps caractères/s, « Suivant », boutons selon le contexte, passable) ;
@@ -72367,7 +74065,7 @@ function HenUi.start(ctx)
 end
 
 return HenUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX140"><Properties><string name="Name">EvolveUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/EvolveUi   (écran « ✨ Évoluer » des pets)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX143"><Properties><string name="Name">EvolveUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/EvolveUi   (écran « ✨ Évoluer » des pets)
 -- Construit l'écran d'évolution : bouton ✨ à droite, panneau avec la liste des pets de la base (prêt / doublons manquants / interdit / forme 2), détail du pet choisi
 -- (gains de revenu et de force, les 3 doublons que le SERVEUR sacrifiera), confirmation en DEUX appuis (« Évoluer » puis « Confirmer », la 2e étape expire en 4 s),
 -- retour visuel de 1 s au plus. TOUTE la logique (états, textes, disposition) vient du module pur EvolveLayout (testé) ; ici : uniquement des instances.
@@ -72387,6 +74085,11 @@ function EvolveUi.start(ctx)
 	end
 	local Config, E, EL, FONT = ctx.Config, ctx.Evolution, ctx.Layout, ctx.FONT or Enum.Font.GothamBold
 	local U = EL.UI
+	-- retours Studio 4 : icônes dessinées et cadre v4 (UiKit). Le « ✨ » du bouton à droite était retiré à l'affichage : il restait un carré vert vide.
+	local okKit, Kit = pcall(function()
+		return require(script.Parent:WaitForChild("UiKit", 5))
+	end)
+	Kit = okKit and type(Kit) == "table" and Kit or nil
 	local S = { alive = true, flow = EL.newFlow(), sig = nil, rowBtns = {}, conns = {}, fxToken = 0, lastPhase = "idle" }
 
 	local function make(class, props, parent)
@@ -72417,6 +74120,9 @@ function EvolveUi.start(ctx)
 		S.open = make("TextButton", { Name = "EvolveButton", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0.3, -96), Size = UDim2.fromOffset(44, 44), Text = "✨", Font = FONT, TextSize = 22, BackgroundColor3 = rgb(U.btnOn), TextColor3 = rgb(U.darkText), AutoButtonColor = true }, ctx.gui)
 		make("UICorner", { CornerRadius = UDim.new(0, 10) }, S.open)
 		make("UIStroke", { Color = Color3.fromRGB(20, 80, 40), Thickness = 2 }, S.open)
+		if Kit and Kit.icon(S.open, "sparkle", 30, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), name = "EvolveIcon" }) then
+			S.open.Text = ""
+		end
 		S.dot = make("Frame", { Name = "ReadyDot", Size = UDim2.fromOffset(10, 10), Position = UDim2.new(1, -9, 0, -1), BackgroundColor3 = rgb(U.ok), BorderSizePixel = 0, Visible = false }, S.open) -- pastille « un pet est prêt »
 		make("UICorner", { CornerRadius = UDim.new(1, 0) }, S.dot)
 
@@ -72427,6 +74133,12 @@ function EvolveUi.start(ctx)
 		S.sub = make("TextLabel", { Name = "Subtitle", BackgroundTransparency = 1, Font = FONT, TextSize = 13, Text = "", TextWrapped = true, TextColor3 = rgb(U.muted), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 31 }, S.root)
 		S.close = make("TextButton", { Name = "Close", Font = FONT, TextSize = 18, Text = "✕", BackgroundColor3 = rgb(U.btnCancel), TextColor3 = rgb(U.cancelText), AutoButtonColor = true, ZIndex = 32 }, S.root)
 		make("UICorner", { CornerRadius = UDim.new(0, 10) }, S.close)
+		if Kit and Kit.icon(S.close, "cross", 22, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), tint = U.cancelText, name = "CloseIcon" }) then
+			S.close.Text = "" -- « ✕ » s'affichait « ▯ »
+		end
+		if Kit then
+			Kit.window(S.root, ctx.UiStyle and ctx.UiStyle.ACCENT and ctx.UiStyle.ACCENT.dex or nil) -- même cadre de fenêtre que les menus v4
+		end
 		S.list = make("ScrollingFrame", { Name = "PetList", BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, CanvasSize = UDim2.fromOffset(0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 31 }, S.root)
 		make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, S.list)
 		S.detail = make("Frame", { Name = "Detail", BackgroundTransparency = 1, ZIndex = 31 }, S.root)
@@ -72511,7 +74223,12 @@ function EvolveUi.start(ctx)
 			local selected = S.flow.i == r.i
 			local b = make("TextButton", { Name = "Row" .. r.i, LayoutOrder = n, Size = UDim2.new(1, -8, 0, EL.ROW_H), Font = FONT, TextSize = 14, TextWrapped = true, Text = rowText(r), TextColor3 = rgb(rowColor(r.status)), BackgroundColor3 = rgb(selected and U.rowSel or U.row), AutoButtonColor = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 32 }, S.list)
 			make("UICorner", { CornerRadius = UDim.new(0, 10) }, b)
-			make("UIPadding", { PaddingLeft = UDim.new(0, 10) }, b)
+			make("UIPadding", { PaddingLeft = UDim.new(0, 16) }, b)
+			-- retours Studio 4 : filet vertical à la couleur de la rareté (lecture rapide de la liste)
+			local tc = Config.TIERS and Config.TIERS[r.tier] and Config.TIERS[r.tier].color
+			if tc then
+				make("Frame", { Name = "TierBar", Position = UDim2.new(0, -12, 0.15, 0), Size = UDim2.new(0, 4, 0.7, 0), BackgroundColor3 = tc, BorderSizePixel = 0, ZIndex = 33, Active = false }, b)
+			end
 			if selected then
 				make("UIStroke", { Color = rgb(U.panelStroke), Thickness = 2 }, b)
 			end
@@ -72789,7 +74506,7 @@ function EvolveUi.start(ctx)
 end
 
 return EvolveUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX141"><Properties><string name="Name">TradeUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TradeUi   (lot 21 : échanges entre joueurs)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX144"><Properties><string name="Name">TradeUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/TradeUi   (lot 21 : échanges entre joueurs)
 -- Interface client des échanges : liste des joueurs proches (bouton du menu Plus), invitation reçue (Accepter / Refuser), fenêtre à deux côtés « Ton offre » /
 -- « Son offre » avec ton inventaire (touche un pet ou un œuf pour l'ajouter ou le retirer), pièces facultatives, bouton Confirmer bloqué quelques secondes après
 -- chaque modification (anti « bait and switch »), état « Prêt » des deux côtés. Icônes PNG (IconKeys) ; sans icône publiée : pastille de couleur de rareté
@@ -72942,6 +74659,17 @@ function TradeUi.start(ctx)
 		S.confirm = button(S.win, "Confirmer", COL.off, { Size = UDim2.new(0.42, -10, 0, 44), Position = UDim2.new(0.3, 4, 1, -54) })
 		S.cancelBtn = button(S.win, "Annuler", COL.cancel, { Size = UDim2.new(0.28, -14, 0, 44), Position = UDim2.new(0.72, 2, 1, -54) })
 	end)
+	-- retours Studio 4 : même cadre de fenêtre v4 que les menus (UiKit : dégradé profond, liseré d'accent), croix dessinée ; purement visuel, facultatif
+	if okBuild then
+		pcall(function()
+			local Kit = require(script.Parent:WaitForChild("UiKit", 5))
+			Kit.window(S.win, { 255, 214, 110 })
+			Kit.window(S.picker, { 255, 214, 110 })
+			if Kit.icon(S.pickerClose, "cross", 22, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), tint = { 30, 30, 40 }, name = "CloseIcon" }) then
+				S.pickerClose.Text = ""
+			end
+		end)
+	end
 	if not okBuild then
 		pcall(function()
 			S.root:Destroy()
@@ -73297,7 +75025,7 @@ function TradeUi.start(ctx)
 end
 
 return TradeUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX142"><Properties><string name="Name">ActivitiesUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/ActivitiesUi   (LOT 23 : panneau « Activités », barre du boss, carte au trésor)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX145"><Properties><string name="Name">ActivitiesUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/ActivitiesUi   (LOT 23 : panneau « Activités », barre du boss, carte au trésor)
 -- AFFICHAGE SEULEMENT : le serveur (ServerScriptService/Activities) envoie un instantané par le remote « Act » ; ici on le montre et on n'envoie que
 -- l'action « act » ({ k = "hit" | "inc" | "dig" | "snap" }), que le serveur revalide entièrement (phase, distance, délai, plafonds).
 -- Carte au trésor : UNE ligne d'objectif (haut de l'écran) + un marqueur doré LOCAL sur la zone ; quand le serveur envoie `dig` (joueur tout près),
@@ -73737,7 +75465,7 @@ function ActivitiesUi.start(o)
 end
 
 return ActivitiesUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX143"><Properties><string name="Name">CalendarUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CalendarUi (retour Studio du propriétaire : « le calendrier n'est pas du tout visuel ; il faudrait les œufs qu'on peut avoir »).
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX146"><Properties><string name="Name">CalendarUi</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CalendarUi (retour Studio du propriétaire : « le calendrier n'est pas du tout visuel ; il faudrait les œufs qu'on peut avoir »).
 -- AFFICHAGE SEULEMENT de l'onglet Bonus > Calendrier, à partir du modèle pur ReplicatedStorage/CalendarView (aucune règle ici) :
 --   1. en-tête : série (jauge), jour du cycle, compte à rebours avant le prochain jour (mis à jour par Client, étiquette « CalCountdown ») ;
 --   2. « Grand prix » : le prochain palier (jour 3 Légendaire, puis 7, 10, 14...) avec son œuf dessiné et les pets qu'il peut donner ; objectif du jour 30 ;
@@ -74167,7 +75895,7 @@ function CalendarUi.render(ctx, m, events, daily)
 end
 
 return CalendarUi
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX144"><Properties><string name="Name">CalendarOpenFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CalendarOpenFx (2026-12-16) : courte animation d'OUVERTURE D'ŒUF quand un jour du calendrier est récupéré.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX147"><Properties><string name="Name">CalendarOpenFx</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CalendarOpenFx (2026-12-16) : courte animation d'OUVERTURE D'ŒUF quand un jour du calendrier est récupéré.
 -- CLIENT SEULEMENT, purement visuelle : déclenchée quand l'état du calendrier envoyé par le SERVEUR passe un jour à « c » (réclamé) ; la récompense elle-même
 -- reste décidée et versée par le serveur (action calClaim, inchangée). Aucun asset externe : œuf dessiné (deux moitiés de coquille aux couleurs de la rareté),
 -- éclats et halo en Frames, texte. Durée ~1,9 s ; un appui la ferme. Une seule à la fois (une nouvelle annule la précédente) ; annulée proprement (tweens
@@ -74389,7 +76117,7 @@ function CalendarOpenFx.play(ctx, cap)
 end
 
 return CalendarOpenFx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX145"><Properties><string name="Name">CoinIcon</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CoinIcon
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX148"><Properties><string name="Name">CoinIcon</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : StarterPlayerScripts/CoinIcon
 -- Icônes de richesse dessinées par le code (Frames, UICorner, UIStroke, UIGradient) : 1 pièce, petite pile, grosse pile, coffre.
 -- Aucune image ni identifiant. Retourne le conteneur ; aucune erreur ne sort d'ici (pcall) : nil si la construction échoue.
 local CoinIcon = {}

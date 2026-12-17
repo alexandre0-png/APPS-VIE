@@ -167,6 +167,7 @@ return function(env)
 	T.src = fs.readFile("roblox/src/ReplicatedStorage/Agenda.lua")
 	check("Agenda.lua : aucune horloge ni service Roblox (heure fournie par l'appelant)", not T.src:find("os.time", 1, true) and not T.src:find("os.clock", 1, true) and not T.src:find("tick()", 1, true) and not T.src:find("game:", 1, true) and not T.src:find("GetService", 1, true))
 	T.client = fs.readFile("roblox/src/StarterPlayerScripts/Client.client.lua")
-	check("Client : onglet Agenda dans le panneau Bonus, calcul sur l'heure du SERVEUR (GetServerTimeNow), rafraîchi toutes les 20 s", T.client:find('{ "agenda", "📆 Agenda" }', 1, true) ~= nil and T.client:find("L15.Agenda.build(Config, L15.Rewards, L15.SeasonData, workspace:GetServerTimeNow()", 1, true) ~= nil and T.client:find("L15.agendaT >= 20", 1, true) ~= nil)
+	-- retours Studio 4 : libellé d'onglet en texte seul (« 📆 » était retiré à l'affichage)
+	check("Client : onglet Agenda dans le panneau Bonus, calcul sur l'heure du SERVEUR (GetServerTimeNow), rafraîchi toutes les 20 s", T.client:find('{ "agenda", "Agenda" }', 1, true) ~= nil and T.client:find("L15.Agenda.build(Config, L15.Rewards, L15.SeasonData, workspace:GetServerTimeNow()", 1, true) ~= nil and T.client:find("L15.agendaT >= 20", 1, true) ~= nil)
 	check("Client : la réclamation depuis l'agenda passe par l'action serveur existante calClaim", T.client:find('RAction:FireServer("calClaim", { day = todayIdx, how = "today" }) -- même action validée', 1, true) ~= nil)
 end
