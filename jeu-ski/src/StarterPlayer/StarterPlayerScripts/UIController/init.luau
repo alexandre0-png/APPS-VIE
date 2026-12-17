@@ -46,6 +46,7 @@ local ShopScreen = require(script.Screens.ShopScreen)
 local RaceOverlay = require(script.RaceOverlay)
 local DescentModel = require(Shared.UI.DescentModel)
 local RewardModel = require(Shared.UI.RewardModel)
+local StreakModel = require(Shared.UI.StreakModel)
 local RewardFeed = require(script.RewardFeed)
 local SettingsApply = require(script.SettingsApply)
 local SettingsScreen = require(script.Screens.SettingsScreen)
@@ -638,6 +639,27 @@ local function bindRemotes()
 					State.setInventory(inventory, equipped)
 				end)
 			end
+		end
+	end)
+	-- Mission terminée en jeu (MissionReady, serveur) : toast discret avec le titre de la mission, jamais bloquant.
+	task.spawn(function()
+		if not Names.MissionReady then
+			return
+		end
+		local ok, remote = pcall(Remotes.get, Names.MissionReady)
+		if ok then
+			local lastId, lastAt = "", -1e9
+			(remote :: RemoteEvent).OnClientEvent:Connect(function(raw: any)
+				local ready = StreakModel.normalizeReady(raw)
+				if not ready or not Locale.Strings[ready.titleKey] then
+					return -- charge illisible ou clé de titre inconnue : rien à afficher
+				end
+				if ready.id == lastId and os.clock() - lastAt < 3 then
+					return
+				end
+				lastId, lastAt = ready.id, os.clock()
+				showToast(text:t("ui.missions.ready.label", State.language, { title = text:t(ready.titleKey, State.language) }))
+			end)
 		end
 	end)
 	task.spawn(function()

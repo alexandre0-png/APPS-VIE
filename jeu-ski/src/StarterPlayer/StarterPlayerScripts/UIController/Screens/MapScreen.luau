@@ -4,11 +4,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local DiscoveriesModel = require(ReplicatedStorage.Shared.UI.DiscoveriesModel)
+local Locale = require(ReplicatedStorage.Config.Locale)
 local MapLayout = require(ReplicatedStorage.Config.MapLayout)
 local RunService = game:GetService("RunService")
 local TracksConfig = require(ReplicatedStorage.Config.Tracks)
 local UI = require(ReplicatedStorage.Config.UI)
 local MapModel = require(ReplicatedStorage.Shared.UI.MapModel)
+local Net = require(script.Parent.Parent.Net)
 local State = require(script.Parent.Parent.State)
 local Theme = require(script.Parent.Parent.Theme)
 local W = require(script.Parent.Parent.Widgets)
@@ -40,8 +43,16 @@ function MapScreen.render(container: Instance, ctx, env)
 	local root = W.frame(container, { Size = UDim2.fromScale(1, 1), Name = "Map" })
 	W.padding(root, ctx.px(10))
 	local compact = ctx.profile.compact
+	local alive = true
 
-	local canvasHolder = W.frame(root, {
+	-- Onglets Carte / Carnet : le dessin de la carte (zone « MapArea ») reste inchangé ; le carnet occupe la même zone.
+	local tabsH = ctx.size(46)
+	local areaTop = tabsH + ctx.px(8)
+	local mapArea = W.frame(root, { Size = UDim2.new(1, 0, 1, -areaTop), Position = UDim2.new(0, 0, 0, areaTop), Name = "MapArea" })
+	local bookArea = W.frame(root, { Size = UDim2.new(1, 0, 1, -areaTop), Position = UDim2.new(0, 0, 0, areaTop), Name = "BookArea", Visible = false })
+	local showTab
+
+	local canvasHolder = W.frame(mapArea, {
 		Size = if compact then UDim2.new(1, 0, 0.5, -4) else UDim2.new(0.62, -6, 1, 0),
 		Name = "CanvasHolder",
 	})
@@ -59,7 +70,7 @@ function MapScreen.render(container: Instance, ctx, env)
 	canvas.AnchorPoint = Vector2.new(0.5, 0.5)
 	canvas.Position = UDim2.fromScale(0.5, 0.5)
 
-	local side = W.frame(root, {
+	local side = W.frame(mapArea, {
 		Size = if compact then UDim2.new(1, 0, 0.5, -4) else UDim2.new(0.38, -6, 1, 0),
 		Position = if compact then UDim2.new(0, 0, 0.5, 4) else UDim2.new(0.62, 6, 0, 0),
 		Name = "Side",
@@ -352,6 +363,190 @@ function MapScreen.render(container: Instance, ctx, env)
 		progressCtl.set(if known then model.discoveredCount / model.zoneCount else 0, not ctx.reduceMotion())
 	end
 
+	----------------------------------------------------------------------------------------------------
+	-- Carnet de découvertes (RequestDiscoveries) : progression « n/total », points découverts (nom) et inconnus (« ??? » + cadenas),
+	-- groupés par secteur. Lecture seule : le serveur n'envoie ni nom ni position pour un point non découvert.
+	local book: any = nil
+	local bookStatus = "idle" -- "idle" | "loading" | "error" | "ready"
+	local bookFetching = false
+	local lastBookFetch = -1e9
+	local bookState: Instance? = nil
+	local bookScroll = W.scroll(bookArea, { name = "BookScroll" })
+	W.padding(bookScroll, ctx.px(4))
+	W.list(bookScroll, true, ctx.px(6))
+	local bookFetch
+
+	local function has(key: string): boolean
+		return Locale.Strings[key] ~= nil
+	end
+
+	local function clearBook()
+		if bookState then
+			bookState:Destroy()
+			bookState = nil
+		end
+		for _, child in bookScroll:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+	end
+
+	local function bookMessage(kind: string, text: string)
+		bookScroll.Visible = false
+		bookState = W.stateView(ctx, bookArea, {
+			kind = kind,
+			text = text,
+			retryText = ctx.t("ui.common.retry.btn"),
+			name = "BookState",
+			onRetry = function()
+				bookFetch()
+			end,
+		})
+		if kind == "error" then
+			ctx.sound("ui_erreur")
+		end
+	end
+
+	local function drawBook()
+		if not alive then
+			return
+		end
+		local savedY = bookScroll.CanvasPosition
+		clearBook()
+		if bookStatus == "loading" or bookStatus == "idle" then
+			bookMessage("loading", ctx.t("ui.common.loading.body"))
+			return
+		elseif bookStatus == "error" or not book then
+			bookMessage("error", ctx.t("ui.map.book_error.body"))
+			return
+		elseif #book.entries == 0 then
+			bookMessage("empty", ctx.t("ui.map.book_empty.body"))
+			return
+		end
+		bookScroll.Visible = true
+		local order = 0
+		local function nextOrder(): number
+			order += 1
+			return order
+		end
+		W.label(ctx, bookScroll, { text = ctx.t("ui.map.book.title"), style = "heading", size = 26, color = Theme.p.gold, height = 36, order = nextOrder(), name = "BookTitle" })
+		W.label(ctx, bookScroll, {
+			text = ctx.t("ui.map.progress.label", { n = ctx.number(book.found), total = ctx.number(book.total) }),
+			size = 18,
+			bold = true,
+			height = 26,
+			order = nextOrder(),
+			name = "BookProgress",
+		})
+		local _, barCtl = W.bar(ctx, bookScroll, {
+			value = 0,
+			variant = "gold",
+			sizeUDim = UDim2.new(1, 0, 0, ctx.px(22)),
+			order = nextOrder(),
+			name = "BookBar",
+		})
+		barCtl.set(DiscoveriesModel.fraction(book), true)
+		local insets = W.insets("panel_frost", 0.3 * ctx.profile.scale, 0.8)
+		local cardH = math.max(ctx.size(44), math.ceil(insets.top + insets.bottom + ctx.px(34)))
+		local iconPx = ctx.px(28)
+		local rewardW = ctx.px(96)
+		for _, group in book.sectors do
+			W.label(ctx, bookScroll, {
+				text = ctx.t(DiscoveriesModel.sectorKey(group.sector, has)) .. "  " .. ctx.t("ui.map.progress.label", { n = group.found, total = group.total }),
+				style = "heading",
+				size = 20,
+				height = 30,
+				order = nextOrder(),
+				name = "Sector_" .. group.sector,
+			})
+			for _, entry in group.entries do
+				local _, body = W.card(ctx, bookScroll, { sizeUDim = UDim2.new(1, 0, 0, cardH), order = nextOrder(), name = "Entry_" .. entry.id })
+				W.icon(body, if entry.discovered then "icon_check" else "icon_lock", {
+					size = iconPx,
+					color = if entry.discovered then Theme.p.gold else Theme.p.textDark,
+					position = UDim2.new(0, 0, 0.5, 0),
+					anchor = Vector2.new(0, 0.5),
+					name = "StateIcon",
+				})
+				W.label(ctx, body, {
+					text = if entry.discovered then ctx.t(DiscoveriesModel.nameKey(entry, has)) else ctx.t("ui.map.book_unknown.label"),
+					size = 18,
+					bold = true,
+					dark = true,
+					sizeUDim = UDim2.new(1, -(iconPx + rewardW + ctx.px(16)), 1, 0),
+					position = UDim2.new(0, iconPx + ctx.px(8), 0, 0),
+					name = "EntryName",
+				})
+				if entry.reward > 0 then
+					W.label(ctx, body, {
+						text = "+" .. ctx.number(entry.reward),
+						style = "price",
+						size = 18,
+						alignX = Enum.TextXAlignment.Right,
+						sizeUDim = UDim2.new(0, rewardW, 1, 0),
+						position = UDim2.new(1, 0, 0, 0),
+						anchor = Vector2.new(1, 0),
+						name = "EntryReward",
+					})
+				end
+			end
+		end
+		task.defer(function()
+			if alive and bookScroll.Parent then
+				bookScroll.CanvasPosition = savedY
+			end
+		end)
+	end
+
+	bookFetch = function()
+		if bookFetching then
+			return
+		end
+		bookFetching = true
+		lastBookFetch = os.clock()
+		if bookStatus ~= "ready" then
+			bookStatus = "loading"
+			drawBook()
+		end
+		task.spawn(function()
+			local ok, payload = Net.invoke("RequestDiscoveries")
+			bookFetching = false
+			if not alive then
+				return
+			end
+			local view = if ok then DiscoveriesModel.normalize(payload) else nil
+			if view then
+				book = view
+				bookStatus = "ready"
+			elseif bookStatus ~= "ready" then
+				bookStatus = "error" -- une actualisation ratée garde le carnet déjà affiché
+			end
+			drawBook()
+		end)
+	end
+
+	showTab = function(id: string)
+		local isBook = id == "book"
+		mapArea.Visible = not isBook
+		bookArea.Visible = isBook
+		-- actualisation à l'ouverture (au plus toutes les 20 s : la remote est limitée en fréquence)
+		if isBook and not bookFetching and (bookStatus == "idle" or bookStatus == "error" or os.clock() - lastBookFetch > 20) then
+			bookFetch()
+		end
+	end
+
+	W.tabs(ctx, root, {
+		items = {
+			{ id = "map", text = ctx.t("ui.map.tab_map.btn") },
+			{ id = "book", text = ctx.t("ui.map.tab_book.btn") },
+		},
+		current = "map",
+		height = tabsH,
+		name = "MapTabs",
+		onSelect = showTab,
+	})
+
 	-- Sélection au pointeur / tactile
 	local inputConn = canvas.InputBegan:Connect(function(input: InputObject)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
@@ -372,6 +567,11 @@ function MapScreen.render(container: Instance, ctx, env)
 	local sizeConn = canvas:GetPropertyChangedSignal("AbsoluteSize"):Connect(redraw)
 	local stateConn = State.changed:connect(function(kind)
 		if kind == "discovered" or kind == "profile" then
+			-- le carnet devient périmé : actualisé tout de suite s'il est affiché, sinon à sa prochaine ouverture
+			lastBookFetch = -1e9
+			if bookArea.Visible and not bookFetching then
+				bookFetch()
+			end
 			model = buildModel()
 			-- la sélection pointe sur l'ancien modèle : on la retrouve par identifiant dans le nouveau
 			if selected then
@@ -404,7 +604,6 @@ function MapScreen.render(container: Instance, ctx, env)
 	}, canvas)
 	W.corner(me, 9)
 	W.stroke(me, c.Accent, 3)
-	local alive = true
 	task.spawn(function()
 		while alive do
 			local world = MapLayout.World

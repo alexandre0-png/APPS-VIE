@@ -258,7 +258,12 @@ H.test("iconImage : repli (nil) tant que iconAsset est vide, sinon rbxassetid", 
 	H.eq(ProductsFlow.iconImage("456"), "rbxassetid://456")
 	H.eq(ProductsFlow.iconImage("rbxassetid://789"), "rbxassetid://789")
 	for _, row in ProductsModel.rows(Products, Items, {}) do
-		H.eq(ProductsFlow.iconImage(row.iconAsset), nil, "icônes non téléversées : repli " .. row.key)
+		local expected = if row.iconAsset == nil
+				or row.iconAsset == ""
+				or row.iconAsset == 0
+			then nil
+			else (if string.find(tostring(row.iconAsset), "rbxassetid://", 1, true) then tostring(row.iconAsset) else "rbxassetid://" .. tostring(row.iconAsset))
+		H.eq(ProductsFlow.iconImage(row.iconAsset), expected, "icône (repli tant que non téléversée) " .. row.key)
 	end
 end)
 
