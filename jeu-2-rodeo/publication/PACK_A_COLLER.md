@@ -3,7 +3,7 @@
 Décisions finales prises le 2026-12-17 :
 - **Nom retenu** : WILD RUSH : Rodéo et zoo volant (31 caractères). Avant de valider, tape-le dans la recherche Roblox et sur les stores : ma vérification web n'est pas exhaustive. Alternatives : Ruée au Lasso : le zoo des nuages ; Cavale Sauvage : safari au lasso.
 - **Genre** : Action (sous-genre course / runner si proposé).
-- **Appareils** : téléphone, tablette, ordinateur, console, manette. Pas de VR. **8 joueurs maximum** par serveur.
+- **Appareils** : téléphone, tablette, ordinateur, console, manette. Pas de VR. **1 joueur maximum par serveur** : chaque joueur a son propre monde (décision de l'utilisateur).
 - **Accès** : Public (Creator Hub > Paramètres > Privacy).
 - **Achats au lancement** : 20 articles en vente (prix inchangés). Hors vente : Double Saison, Emplacement de monture, Pack de personnalisation, Bonus quotidien, Pass saisonnier, Pack zoo premium, Changement de nom du zoo, car leur effet n'existe pas encore dans le jeu.
 - **Packs doublons** : le Pack débutant (99 R$) et « 2 500 pièces » (99 R$), ainsi que le Pack explorateur et « 10 000 pièces » (299 R$), donnent les mêmes pièces. Je les garde tels quels : changer ce qu'un achat donne ou le retirer de la vente modifie l'offre validée.

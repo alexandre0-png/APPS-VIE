@@ -107,7 +107,7 @@ Réponses honnêtes d'après le contenu réel du code (2026-12-17). Résultat at
 ## 6. Appareils, joueurs, accès
 
 - **Appareils** : téléphone, tablette, ordinateur, console (Xbox, PlayStation), **manette prise en charge** (`PadNav.lua`, navigation testée par mocks seulement : à vérifier en vrai avant de cocher console). VR : **non** (non conçu).
-- **Nombre maximal de joueurs par serveur** : **8 recommandé** (chaque joueur a sa piste et son bateau : la charge serveur croît par joueur). Valeur actuelle de la place : à relire dans Creator Hub > Places > Settings.
+- **Nombre maximal de joueurs par serveur** : **1** (décision de l'utilisateur : chaque joueur a son propre monde, un serveur par joueur ; pas de social, un ami ne peut pas rejoindre la partie). Le code fonctionne déjà avec un seul joueur.
 - **Accès** : **PRIVÉ** aujourd'hui. Passage en public uniquement sur ordre explicite de l'utilisateur « publie en live ».
 
 ## 7. Politique d'achats (état réel relu le 2026-12-17)

@@ -61,7 +61,7 @@ Suivre `obsidian-studio/Jeux/Jeu-2-Rodeo-A-TESTER-STUDIO.md` (points 1 à 12 et 
 4. [ ] **Icône** : `images/icone_512.png` (Places > lieu racine > Icône).
 5. [ ] **Miniatures** : `images/vignette_01` à `08` dans l'ordre de `IMAGES.md`, avec leur texte alternatif ; activer 2 à 5 miniatures sur la page d'accueil (personnalisation).
 6. [ ] **Questionnaire d'âge** (Audience > Content Ratings) : réponses de `LISTING.md` §5.
-7. [ ] **Paramètres** : appareils (téléphone, tablette, ordinateur, console), nombre maximal de joueurs (8 recommandé), chat Roblox par défaut.
+7. [ ] **Paramètres** : appareils (téléphone, tablette, ordinateur, console), nombre maximal de joueurs (1 : un monde par joueur), chat Roblox par défaut.
 8. [ ] **Passes et produits** : appliquer les décisions de la section C (icônes 512×512, voir `IMAGES.md` §3).
 9. [ ] **Accès** : laisser **privé**.
 
