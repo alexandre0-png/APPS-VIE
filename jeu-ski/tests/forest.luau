@@ -195,7 +195,7 @@ H.test("client : local, un bloc par passage, LOD, parts inertes, pcall, aucun Re
 	end
 	H.ok(c:find("FireServer", 1, true) == nil and c:find("InvokeServer", 1, true) == nil and c:find("OnClientEvent", 1, true) == nil, "aucun Remote")
 	H.ok(boot:find("AllowDevContent", 1, true) ~= nil, "attribut AllowDevContent")
-	H.ok(tb:find("replacesTrackDecor", 1, true) ~= nil and F.replacesTrackDecor == true, "le semis de pistes est désactivé")
+	H.ok(tb:find("buildDecor", 1, true) == nil and tb:find("PlaceholderTree", 1, true) == nil, "plus de semis d'arbres côté serveur (TrackBuilder)")
 end)
 
 H.test("espacement minimal, densité hétérogène (bosquets/clairières), espèces par bande, qualité, chunks", function()

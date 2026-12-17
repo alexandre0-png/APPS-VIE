@@ -10,7 +10,7 @@ for _, t in ipairs(Registry.all()) do
 		local park = TrackKit.park(TrackKit.prepare(t, 2))
 		local spawns = {}
 		for _, p in ipairs(park.spawns) do
-			table.insert(spawns, ("\t\t{ X = %.1f, Y = %.1f, Z = %.1f },"):format(p.X, p.Y, p.Z))
+			table.insert(spawns, ("\t\t\t{ X = %.1f, Y = %.1f, Z = %.1f },"):format(p.X, p.Y, p.Z))
 		end
 		table.insert(out, ("\t{\n\t\tid = %q,\n\t\ttrackId = %q,\n\t\tspawns = {\n%s\n\t\t},\n\t},"):format(park.id, t.id, table.concat(spawns, "\n")))
 	end
@@ -22,9 +22,6 @@ local src = [[
 -- `id` = nom de la part taguée FreestyleZone (ParkBuilder) = contenu de récompense « snowpark:<id> ». Liste PURE (aucune fonction).
 -- À brancher par Compétitions : Freestyle.Zones = require(script.Parent.FreestyleZones).
 return {
-]] .. table.concat(out, "\n") .. [[
-
-}
-]]
+]] .. table.concat(out, "\n") .. "\n}\n"
 fs.writeFile("src/ReplicatedStorage/Config/FreestyleZones.luau", src)
 print(("FreestyleZones.luau généré : %d zone(s)"):format(#out))

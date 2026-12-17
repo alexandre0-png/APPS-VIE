@@ -191,7 +191,6 @@ def write(t, meas):
         f"\tmedals = {{ gold = {gold}, silver = {silver}, bronze = {bronze} }},",
         '\treward = { key = "descent" },',
         "",
-        "\tdecor = { treeBandMin = 8, treeBandMax = 70, treeSpacing = 18, treeJitter = 6 },",
         "}",
     ]
     text = "\n".join(l for l in lines if l is not None) + "\n"

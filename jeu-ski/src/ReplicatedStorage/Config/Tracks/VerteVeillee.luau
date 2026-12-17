@@ -54,6 +54,4 @@ return {
 	},
 	medals = { gold = 14, silver = 19, bronze = 26 }, -- or = ski simulé + 5 %, argent = moyenne + 15 %, bronze = moyenne + 60 %
 	reward = { key = "descent" },
-
-	decor = { treeBandMin = 8, treeBandMax = 70, treeSpacing = 18, treeJitter = 6 },
 }
