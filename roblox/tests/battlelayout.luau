@@ -378,7 +378,7 @@ return function(env)
 	local cn = L.cue({ t = "hit", side = 1, dmg = 7, mul = 1 })
 	check("Signal de coup : message de type séparé (affiché avant le nombre), nombre coloré avec icône ; neutre : aucun message, aucun symbole", cs.message.text == "Pas très efficace…" and cs.popup.text == "-7 ▼" and cn.message == nil and cn.popup.text == "-7" and L.cue({ t = "hit", side = 1, dmg = 3, mul = 1.5, special = true }).popup.text == "-3 ▲ ✨")
 	check("Vitesse : 1x -> 2x -> 3x -> 1x ; invalide -> 1x ; étiquette « 2× » ; durée divisée par la vitesse (3x : 0,4 s pour 1,2 s), vitesse bornée 1..3", L.speedNext(1) == 2 and L.speedNext(2) == 3 and L.speedNext(3) == 1 and L.speedNext(nil) == 2 and L.speedNext(0) == 1 and L.speedLabel(2) == "2×" and L.speedLabel(9) == "3×" and math.abs(L.animSeconds(1.2, 3) - 0.4) < 1e-9 and L.animSeconds(1, 99) == 1 / 3 and L.animSeconds(1, 0) == 1)
-	check("« Passer l'animation » : jamais au 1er combat vu (0 vu), proposé dès le 2e (1 déjà vu) ; invalide -> non", L.skipAvailable(0) == false and L.skipAvailable(1) == true and L.skipAvailable(7) == true and L.skipAvailable(nil) == false and L.skipAvailable(0 / 0) == false and L.skipAvailable(-1) == false)
+	check("« Passer l'animation » : toujours proposé, dès le 1er combat (retours Studio 4)", L.skipAvailable(0) == true and L.skipAvailable(1) == true and L.skipAvailable(nil) == true)
 	local cad, total = L.cadence(3, 1)
 	local cad3, total3 = L.cadence(3, 3)
 	check("Cadence : 3 coups à 0 / 0,6 / 1,2 s (1x), durée totale <= 2,4 s ; à 3x trois fois plus court ; 0 coup = 0 s ; plafonné à 8 coups", cad[1] == 0 and math.abs(cad[2] - 0.6) < 1e-9 and math.abs(cad[3] - 1.2) < 1e-9 and total <= 2.4 + 1e-9 and total3 < total / 2.9 and select(2, L.cadence(0, 1)) == 0 and #L.cadence(99, 1) == 8)
@@ -861,7 +861,7 @@ return function(env)
 	check("Fin de combat : le résultat s'affiche en panneau par-dessus la scène assombrie (20 / 20)", T.panelShownAtEnd == 20)
 	check("Cartes de récompense du lot 12 B : 3 cartes cliquables au-dessus de la scène (victoires), « Continuer » après le choix, un seul clic", T.pickOk > 0 and T.continueOk == 20)
 	check("Après « Continuer » (20 combats de suite) : scène détruite, plus aucune instance de combat dans l'écran (nombre d'enfants identique à l'initial)", T.uiLeak == 0)
-	check("« Passer l'animation » : absent au 1er combat vu, présent dès le 2e (règle de BattleLayout, jamais imposée au début)", T.skip1 == false and T.skip2 == true)
+	check("« Passer l'animation » : présent dès le 1er combat vu (retours Studio 4 : les animations ne bloquent jamais)", T.skip1 == true and T.skip2 == true)
 	send(H, { k = "start", floor = 0, pvp = true, foe = "Rival", view = Battle.view(newBattle(9)), seconds = 10 })
 	send(H, { k = "end", win = true, pvp = true, rewards = { trophies = 25, total = 450 }, view = Battle.view(newBattle(9)) })
 	local recap = ""
@@ -938,6 +938,10 @@ return function(env)
 		local function one(name)
 			return findAll(gui, name)[1]
 		end
+		-- retours Studio 4 : l'ouverture montre d'abord le menu « Choisis ton combat » (cartes tour et classé), puis « Choisir » ouvre l'écran d'équipe
+		check("Menu des combats : cartes Tour et Classé avec adversaire, difficulté, récompense et bouton Choisir", one("FightMenu") ~= nil and one("FightCard_tower") ~= nil and one("FightCard_pvp") ~= nil
+			and one("CardDifficulty") ~= nil and one("CardReward") ~= nil and one("MenuChoose_tower") ~= nil and one("TeamPicker") == nil)
+		RT.fire(one("MenuChoose_tower"), "Activated")
 		check("Écran d'équipe : ancres stables présentes (TeamPicker, TeamSlot1..3, TeamList, TeamAuto, TeamHelp, TeamConfirm, FightButton)", one("TeamPicker") ~= nil and one("TeamSlot1") ~= nil and one("TeamSlot2") ~= nil and one("TeamSlot3") ~= nil and one("TeamList") ~= nil and one("TeamAuto") ~= nil and one("TeamHelp") ~= nil and one("TeamConfirm") ~= nil and one("FightButton") ~= nil)
 		local nCards = 0
 		for _, c in ipairs(one("TeamList"):GetChildren()) do

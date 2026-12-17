@@ -316,6 +316,10 @@ function HenUi.start(ctx)
 				local dir = f:GetAttribute("Dir")
 				local visible = hen ~= nil and hen.avail == true and num(hen.step) and hen.step <= 1 and not Riddle.hasFeather(num(hen.feathers) and hen.feathers or 0, dir)
 				f.Transparency = visible and 0 or 1
+				local glow = f:FindFirstChildOfClass("PointLight") -- retours Studio 4 : la lueur dorée restait allumée sur une plume masquée (déjà ramassée, énigme fermée)
+				if glow then
+					glow.Enabled = visible
+				end
 				local pr = f:FindFirstChildOfClass("ProximityPrompt")
 				if pr then
 					pr.Enabled = visible

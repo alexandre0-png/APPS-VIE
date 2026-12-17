@@ -29,6 +29,11 @@ Hatch3DPlan.CLOSE = { 3, 3, 4, 5, 5.5, 6, 6, 6, 6, 6 }
 Hatch3DPlan.SPIN = 0.55 -- rad/s : rotation douce du pet une fois sorti
 Hatch3DPlan.PET_MARGIN = 1.35 -- cadrage du pet (1,35 = le pet occupe ~3/4 de la hauteur de l'écran)
 Hatch3DPlan.HALO_FROM = 4 -- halo discret de la couleur de rareté dès Épique (rien en dessous)
+-- Retours Studio 4 (2026-12-17) : RÉVÉLATION PROGRESSIVE des grandes raretés (Légendaire et au-delà, version complète seulement) : le pet sort en
+-- silhouette sombre sur le fond de rareté, puis la lumière monte en SHOWCASE_SECONDS (0,5 s Légendaire -> 0,9 s Divin) avant la carte. Total avant la
+-- carte : 2 à 5 s (testé). Passable comme le reste (skipTo saute à la carte : pet pleinement éclairé). Aucune instance en plus (éclairage du viewport).
+Hatch3DPlan.SHOWCASE_FROM = 5
+Hatch3DPlan.SHOWCASE_SECONDS = { 0.5, 0.9 } -- de SHOWCASE_FROM à 10
 
 local function isNum(v)
 	return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
@@ -112,6 +117,13 @@ function Hatch3DPlan.plan(r, opts)
 	t.reveal = t.split + 0.1 -- le pet sort dès que la coquille s'ouvre
 	t.happy = t.reveal + Hatch3DPlan.HATCH_SECONDS
 	t.card = t.reveal + dRise + (mode == "burst" and 0.15 or 0.25)
+	local showcase = nil
+	if mode == "normal" and r >= Hatch3DPlan.SHOWCASE_FROM then
+		local S = Hatch3DPlan.SHOWCASE_SECONDS
+		local dShow = S[1] + (S[2] - S[1]) * (r - Hatch3DPlan.SHOWCASE_FROM) / math.max(1, 10 - Hatch3DPlan.SHOWCASE_FROM)
+		showcase = { from = t.reveal + dRise, d = dShow }
+		t.card = t.card + dShow
+	end
 	if t.card > Hatch3DPlan.MAX_TOTAL then -- garde-fou (ne se produit pas avec les durées ci-dessus)
 		t.card = Hatch3DPlan.MAX_TOTAL
 	end
@@ -141,6 +153,7 @@ function Hatch3DPlan.plan(r, opts)
 		sparks = 0,
 		autoContinue = Hatch3DPlan.AUTO_CONTINUE[mode],
 		skipLock = Hatch3DPlan.SKIP_LOCK,
+		showcase = showcase,
 	}
 	-- 6 éclats : directions réparties sur le cercle (léger désordre), arc balistique, rotation ; ils partent avec un petit décalage
 	for i = 1, Hatch3DPlan.SHARDS do
@@ -280,6 +293,23 @@ function Hatch3DPlan.skipTo(plan, t)
 		return plan.t.card
 	end
 	return "close"
+end
+
+-- Révélation progressive : niveau de lumière du pet au temps t (0 = silhouette, 1 = pleinement éclairé, adouci), ou nil si le plan n'en a pas
+-- (raretés basses, versions courte et éclair). Avant la sortie du pet : 0 ; après la carte : 1.
+function Hatch3DPlan.showcaseAt(plan, t)
+	if type(plan) ~= "table" or type(plan.showcase) ~= "table" then
+		return nil
+	end
+	if not isNum(t) then
+		return 1
+	end
+	local sc = plan.showcase
+	if t <= sc.from then
+		return 0
+	end
+	local a = math.min(1, (t - sc.from) / math.max(0.05, sc.d))
+	return a * a * (3 - 2 * a)
 end
 
 -- Rotation douce (radians) du pet après sa sortie : 0 jusqu'à la fin de la sortie, puis plan.spin rad/s.

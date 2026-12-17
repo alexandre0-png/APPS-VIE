@@ -216,13 +216,15 @@ function Castle.formatTime(seconds)
 	return string.format("%d:%04.1f", m, rest)
 end
 
+Castle.REWARD_SECONDS = 600 -- pièces du coffre = 10 min de revenu (15 min en temps rapide), règle unique Config.REWARD_RULE (plancher 1 pièce/s)
 Castle.REWARD_TIERS = { fast = 5, slow = 4 } -- lot 9 : Légendaire et Épique (indices des 10 raretés)
 -- Récompense du coffre final : œuf rare (Épique, Légendaire si temps rapide), pièces proportionnelles aux revenus.
 -- fastTime : durée de référence « rapide » (s) pour ce nombre de salles.
 function Castle.reward(timeSeconds, income, deaths)
 	local fast = 60 * Castle.ROOMS * 0.6 -- 3 min : bon temps
 	local tier = (timeSeconds <= fast and (deaths or 0) == 0) and Castle.REWARD_TIERS.fast or Castle.REWARD_TIERS.slow
-	local coins = math.floor(math.max(5000, income * 600 * (timeSeconds <= fast and 1.5 or 1)))
+	local secs = Castle.REWARD_SECONDS * (timeSeconds <= fast and 1.5 or 1)
+	local coins = math.floor(math.max(secs, (tonumber(income) or 0) * secs)) -- retours Studio 4 : plancher 1 pièce par seconde de revenu versée (ancien 5 000 fixes)
 	return { eggTier = tier, coins = coins }
 end
 

@@ -14,6 +14,16 @@
 | Les mêmes tests avec Lune | `lune run roblox/tests/run.luau` | Exécuté par l'autre environnement (454 réussis à l'époque, selon son rapport ; non relancé avec les nouveaux tests) ; non exécutable ici. |
 | Playtest Roblox Studio (2 joueurs) | voir `publication/LISTING.md` §5 | **Non fait.** Tout ce qui touche au rendu, au réseau, aux DataStore et aux achats n'a été que relu. |
 
+## Passe « retours Studio 4 : monde » (2026-12-17)
+
+Exécuté (commande lancée, résultat observé) :
+- `python3 roblox/tests/run_carte.py` : 71 assertions, 0 échec (nouvelle suite « couloirs de circulation libres », carrousel, nids, œufs de nid). Chaque nouveau test a d'abord échoué sur l'état fautif (poteaux du portail des bases sur les routes, torches de Gus ouest dans le sentier, vantail de Mara solide, œuf de nid à 3,2 du sol) avant correction.
+- `python3 roblox/tests/run_garde_echelle.py` : 75 / 0 ; `run_lotb.py` : 44 / 0 ; `run_monde.py` : 60 / 0 ; `run_modeles.py` : 139 / 0.
+- Premier `check.py` complet : 3 échecs (tests anciens lisant les valeurs changées : chaîne des nids, plafond par espèce, chaîne du pet Blender) : tests adaptés, relancé (résultat ci-dessous).
+- `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : « ✅ Aucun problème détecté » (tests lupa compris ; le premier passage en avait compté 6957 réussis, 3 échoués).
+
+Non exécuté : stylua, selene, rojo, Lune (non relancés dans cette passe). Aucun playtest Studio : rendu, collisions réelles et tailles vues à l'écran restent à confirmer (`A_FAIRE_UTILISATEUR.md`, section 0trevicies).
+
 ## Passe « nettoyage du code mort, passe 2 » (2026-12-16)
 
 Exécuté (commande lancée, résultat observé) :
@@ -243,3 +253,31 @@ Réellement lancés :
 | `python3 roblox/tools/check.py` | **Exécuté : « Aucun problème détecté »** (7 min 38 s, suite complète comprise). |
 | stylua, selene, rojo, Lune, luau-analyze | **Non exécutés** : absents de l'environnement (`which` ne trouve aucun d'eux). |
 | Playtest Studio | **Non fait** : rendu des ponts et des zones seulement relu et mesuré sur les plans (scénarios dans `A_FAIRE_UTILISATEUR.md`). |
+
+## Passe « retours Studio 4 : interface (icônes dessinées, améliorations, pets, œufs de boutique, unités) » (2026-12-17)
+
+Exécuté (commande lancée, résultat observé) :
+- `python3 roblox/tests/run_retours4_ui.py` (nouveau, 42 assertions) : premier passage 8 échecs (forme « stop » et « user » hors du cadre, test trop large sur les signes de texte, recherche d'enfant du test, retour d'achat jamais affiché parce que l'état précédent du runtime factice est la même table que le nouveau : le niveau est maintenant figé au clic, notification prioritaire) ; corrigés : 42 réussies, 0 échec.
+- Mutants à la main : `buyUp` envoyé avec une mauvaise clé -> 4 échecs (achat, toast, refus, source) ; `unitWords` débranché de `safeText` -> 3 échecs. Fichiers restaurés (comparaison octet par octet).
+- Suites seules après les changements : menus_v4 (30), retour_studio (37), evolveui (90), protections (58), lot26 (73), ui_adaptatif (47), refonte_ui (56), lot20 (73), lot18 (49), agenda (43) : 0 échec. Avant correction : menus_v4 (UiKit absent de `build_place.py`), lot20 (nouvelles fonctions placées dans le bloc vérifié du classement des pets), agenda (libellé « 📆 Agenda » attendu) : corrigés.
+- `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : 1er passage 1 échec (le test agenda ci-dessus) ; après correction : « ✅ Aucun problème détecté » (6 min 27 s, tests lupa compris).
+- `stylua` (2.7.0) appliqué aux 4 nouveaux fichiers (`UiKit.lua`, `UiIcons.lua`, `PetCards.lua`, `tests/retours4_ui.luau`) : `--check` OK. Fichiers existants touchés : même nombre de blocs d'écart qu'au commit précédent (pas reformatés en entier).
+- `rojo build default.project.json` (7.7.1) : OK.
+
+Non exécuté : selene (« failed to collect roblox standard library », dump de l'API non téléchargeable) ; Lune (tests par lupa) ; rendu réel des icônes dessinées, du ViewportFrame des œufs, des cartes sur téléphone (Studio requis).
+## Passe « retours Studio 4 : choix du combat, animations non bloquantes, arène, récompenses, IA, éclosion » (2026-12-17)
+
+| Commande | Résultat |
+|---|---|
+| `git tag backup/jeu3-retours4-combat-2026-12-17` | Exécuté avant les modifications. |
+| `python3 roblox/tests/run_ia_combat.py` | **Exécuté : 19 réussis, 0 échec** (équité, déterminisme, actions jamais absurdes, difficulté miroir, paliers de la tour comparés à l'IA historique, contre un joueur simulé « humain » à 30 % d'écarts). |
+| `python3 roblox/tests/run_retours4.py` | **Exécuté : 32 réussis, 0 échec** (règle des récompenses, menu des combats et disposition téléphone, bouton Attaque actif à chaque appui pendant les animations via FakeRuntime, budget d'instances de l'arène, révélation d'éclosion, gardes). |
+| `run_battlelayout`, `run_lot10`, `run_lot13`, `run_combat_anim`, `run_mobs` | **Exécutés : 0 échec** (152, 113, 135, 57, 72 réussis ; 3 attentes mises à jour : Passer dès le 1er combat, tap d'intro ignoré avant 0,3 s, saisons PvP en minutes de revenu). |
+| `python3 roblox/tools/sim_economy.py jeu 300 10` et `fin 25 5` | **Exécutés : sorties identiques à la référence** (1er Épique 6 min 06, Index 24 min 02 / 8,1 h / 4,0 j / 14,0 j). Courbe figée respectée. |
+| `python3 roblox/tools/build_place.py` | Exécuté après la dernière modification de code. |
+| `python3 roblox/tools/check.py` | **Exécuté : « Aucun problème détecté »** (6 min 44 s, suite complète comprise). |
+| `rojo build default.project.json` | **Exécuté : construit sans erreur** (rojo de `~/.roblox-tools/bin`). |
+| `stylua --check` | **Exécuté** : les fichiers touchés avaient déjà des écarts de format avant la passe ; ils en gagnent 1 à 4 lignes (lignes longues de tables), aucun fichier reformaté en masse pour ne pas gêner les autres agents. |
+| `selene src` | **Échec de l'outil** : « Could not collect standard library … API dump » (réseau), comme aux passes précédentes. |
+| Lune, luau-analyze | Non exécutés (Lune : échec préexistant de la suite sous Lune ; luau-analyze absent). |
+| Playtest Studio | **Non fait** : menu, arène, IA ressentie, éclosion et gardes seulement testés en logique et relus (scénarios dans `A_FAIRE_UTILISATEUR.md`, section 0tervicies). |

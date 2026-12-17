@@ -638,7 +638,7 @@ end
 -- segments sur un cercle de rayon r + 1, ouverte à l'entrée et partout où un chemin passe à moins de 2 studs (on ne coupe jamais un chemin). Domaine
 -- verrouillé (Mara) : portail de bois à l'entrée (deux poteaux, linteau à 5,6, vantail « ZoneGateDoor » que Builder rattache à la barrière ZoneGate).
 -- La cour de Zed a déjà son mur et sa herse (castlePlateau) : rien ici. Hauteur maximale 6. Retourne le nombre de Parts.
-Scenery.HEDGE = { gus = { h = 3.5, col = { 104, 150, 122 } }, mara = { h = 4.5, col = { 52, 96, 58 } }, gap = 10, seg = 14 }
+Scenery.HEDGE = { gus = { h = 3.5, col = { 104, 150, 122 } }, mara = { h = 4.5, col = { 52, 96, 58 } }, gap = 10, seg = 14, gateHalf = 6, gateInset = 1.5 }
 function Scenery.enclosure(h, t, parent, cfg, G)
 	local zoneKey = cfg.Map.zoneKeys[t.rival]
 	local st = Scenery.HEDGE[zoneKey]
@@ -671,14 +671,20 @@ function Scenery.enclosure(h, t, parent, cfg, G)
 	local zone = cfg.ZONES and cfg.ZONES[t.rival]
 	if zone and zone.chapter > 0 then
 		local px, pz = -uz, ux -- le long du bord
-		local cx, cz = t.x + ux * R, t.z + uz * R
-		local half = Scenery.HEDGE.gap - 2
+		-- RETOURS STUDIO 4 (« un mur de bois bloque l'accès à Mara ») : portail 1,5 stud en retrait de la haie et ouverture de 12 (avant 16, sur la haie) :
+		-- le poteau ouest était posé sur le sentier du lac (MillLake). Le vantail est purement VISUEL (CanCollide = false, attribut Visual) : seule
+		-- la barrière invisible ZoneGate bloque un joueur qui n'a pas le chapitre ; le client efface le vantail quand le domaine s'ouvre.
+		local cx, cz = t.x + ux * (R - Scenery.HEDGE.gateInset), t.z + uz * (R - Scenery.HEDGE.gateInset)
+		local half = Scenery.HEDGE.gateHalf
 		for _, side in ipairs({ -1, 1 }) do
 			h.part({ Name = "GatePost", Size = Vector3.new(1.2, 5.6, 1.2), Position = Vector3.new(cx + px * side * half, 2.8, cz + pz * side * half), Color = rgb(96, 68, 44), Material = Enum.Material.Wood }, parent)
 			n += 1
 		end
 		h.part({ Name = "GateLintel", Size = Vector3.new(half * 2 + 1.6, 0.8, 1), CFrame = CFrame.lookAt(Vector3.new(cx, 5.6, cz), Vector3.new(cx + ux, 5.6, cz + uz)), Color = rgb(96, 68, 44), Material = Enum.Material.Wood, CanCollide = false }, parent)
-		h.part({ Name = "ZoneGateDoor", Size = Vector3.new(half * 2 - 1.2, 4, 0.5), CFrame = CFrame.lookAt(Vector3.new(cx, 2.2, cz), Vector3.new(cx + ux, 2.2, cz + uz)), Color = rgb(128, 90, 56), Material = Enum.Material.WoodPlanks }, parent)
+		local door = h.part({ Name = "ZoneGateDoor", Size = Vector3.new(half * 2 - 1.2, 4, 0.5), CFrame = CFrame.lookAt(Vector3.new(cx, 2.2, cz), Vector3.new(cx + ux, 2.2, cz + uz)), Color = rgb(128, 90, 56), Material = Enum.Material.WoodPlanks, CanCollide = false }, parent)
+		if door and door.SetAttribute then
+			door:SetAttribute("Visual", true)
+		end
 		n += 2
 	end
 	return n
@@ -1070,6 +1076,22 @@ function Scenery.plateauEdges(cfg, G)
 	if wf then
 		cut("S", wf.x - 4, wf.x + 4)
 	end
+	-- RETOURS STUDIO 4 : muret ouvert devant l'entrée d'un domaine posé au bord du plateau (herse de la cour de Zed : le muret commençait à 2,4
+	-- studs de l'axe d'approche, entre la fin du sentier Court et la herse)
+	for _, t in ipairs(G.terrs or {}) do
+		local e = t.entry
+		if e and e.x >= C.x0 and e.x <= C.x1 and e.z >= C.z0 and e.z <= C.z1 then
+			if math.abs(e.z - C.z1) < 8 then
+				cut("S", e.x - 5, e.x + 5)
+			elseif math.abs(e.z - C.z0) < 8 then
+				cut("N", e.x - 5, e.x + 5)
+			elseif math.abs(e.x - C.x0) < 8 then
+				cut("W", e.z - 5, e.z + 5)
+			elseif math.abs(e.x - C.x1) < 8 then
+				cut("E", e.z - 5, e.z + 5)
+			end
+		end
+	end
 	local ledges = {}
 	for _, pth in ipairs(M2.paths or {}) do
 		if (pth.y or 0) == H then
@@ -1274,9 +1296,13 @@ function Scenery.arena(h, parent, cfg, gate)
 	-- panneau en bois « Arène des pets » sur le côté du chemin : lettres nettes sur une planche opaque (SurfaceGui, deux faces), plus d'étiquette
 	-- flottante corrompue ni de pancarte de modèle texturé
 	local B = P.board
-	h.part({ Name = "ArenaSign", Size = Vector3.new(0.8, B.y + B.h / 2, 0.8), Position = Vector3.new(B.x, (B.y + B.h / 2) / 2, B.z), Color = rgb(90, 60, 40), Material = Enum.Material.Wood }, parent)
+	-- RETOURS STUDIO 4 (« panneaux Arène des pets buggés ») : le poteau unique (0,8) traversait la planche (0,4) en son milieu et coupait le texte
+	-- des deux faces. Deux poteaux AUX BOUTS de la planche, hors de sa largeur ; planche reculée de 3 studs du chemin (ArenaGate.BOARD.side).
+	for _, pp in ipairs(P.boardPosts) do
+		h.part({ Name = "ArenaSign", Size = Vector3.new(0.6, B.y + B.h / 2, 0.6), Position = Vector3.new(pp.x, (B.y + B.h / 2) / 2, pp.z), Color = rgb(90, 60, 40), Material = Enum.Material.Wood }, parent)
+	end
 	local board = h.part({ Name = "ArenaBoard", Size = Vector3.new(B.w, B.h, B.d), CFrame = CFrame.lookAt(Vector3.new(B.x, B.y, B.z), Vector3.new(B.x + B.faceX, B.y, B.z + B.faceZ)), Color = rgb(120, 84, 52), Material = Enum.Material.WoodPlanks, CanCollide = false }, parent)
-	n += 2
+	n += 1 + #P.boardPosts
 	for _, face in ipairs({ "Front", "Back" }) do
 		local g = Instance.new("SurfaceGui")
 		g.Name = "BoardText" .. face

@@ -11621,7 +11621,7 @@ end)()
 		opts.hook = opts.hook or loopGuard
 		return newRuntime(opts)
 	end }
-	for _, name in ipairs({ "lot13", "lot13_e2e", "lot14", "lot14_e2e", "evolution", "evolveui", "battlestates", "economie_fin", "retention", "combat_anim" }) do -- combat_anim : audit des animations de combat (2026-12-16, run_combat_anim.py) ; retention : rétention (2026-12-16, run_retention.py) ; economie_fin : économie et finalité (2026-12-14, run_economie_fin.py) -- lot 14 : classé en direct (Ranked pur + PvpLive avec faux nuage, puis vrai Main) ; idée 2 : évolution des pets (pur + vrai Main)
+	for _, name in ipairs({ "lot13", "lot13_e2e", "lot14", "lot14_e2e", "evolution", "evolveui", "battlestates", "economie_fin", "retention", "combat_anim", "ia_combat", "retours4" }) do -- ia_combat + retours4 : retours Studio 4 (2026-12-17, run_ia_combat.py / run_retours4.py) ; combat_anim : audit des animations de combat (2026-12-16, run_combat_anim.py) ; retention : rétention (2026-12-16, run_retention.py) ; economie_fin : économie et finalité (2026-12-14, run_economie_fin.py) -- lot 14 : classé en direct (Ranked pur + PvpLive avec faux nuage, puis vrai Main) ; idée 2 : évolution des pets (pur + vrai Main)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()
@@ -11658,7 +11658,7 @@ end)()
 	end }
 	luau.load(fs.readFile("roblox/tests/graphics.luau"), { debugName = "graphics" })()(env)
 	-- Graphismes 4 à 6 (halos d'œufs, effets d'éclosion, style d'interface) : aussi lançables seuls (run_eggaura.py, ...).
-	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "refonte_ui", "ui_adaptatif", "retour_studio", "calendrier_visuel", "loading", "monde", "carte", "textures", "modeles", "bestiaire_v2", "icons", "lotb", "lot19", "lot20", "garde_echelle", "menus_v4" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
+	for _, name in ipairs({ "eggaura", "hatchvis", "uistyle", "refonte_ui", "ui_adaptatif", "retour_studio", "calendrier_visuel", "loading", "monde", "carte", "textures", "modeles", "bestiaire_v2", "icons", "lotb", "lot19", "lot20", "garde_echelle", "menus_v4", "retours4_ui" }) do -- monde : VAGUE 1 (run_monde.py) ; textures : lot modèles texturés (run_textures.py)
 		luau.load(fs.readFile("roblox/tests/" .. name .. ".luau"), { debugName = name })()(env)
 	end
 end)()

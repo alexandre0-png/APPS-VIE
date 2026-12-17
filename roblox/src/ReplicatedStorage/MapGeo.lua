@@ -712,6 +712,88 @@ function MapGeo.new(Config, fresh)
 		return bestTot, bestOff
 	end
 
+	---------------------------------------------------------------- RETOURS STUDIO 4 : torches et panneau d'entrée des domaines hors des couloirs
+	-- Avant : torches à entrée ± 4 studs EN X et panneau à + 8 en X, quelle que soit l'orientation du chemin : sur le sentier de Gus (ouest),
+	-- torche et panneau plantés dans le chemin (« des panneaux bloquent les chemins »). Ici : approche = du point le plus proche du réseau de
+	-- chemins jusqu'à l'entrée ; torches de part et d'autre de l'entrée (tangente au bord du domaine, juste à l'intérieur) et panneau à l'extérieur,
+	-- tous à au moins ENTRY_CLEAR studs du bord d'un chemin et de l'approche (bout de l'objet compris), au même niveau de sol que l'entrée.
+	-- Retourne { approach = { ax, az, bx, bz } | nil, torches = { {x, z}, {x, z} }, sign = { x, z, fx, fz } (planche face à (fx, fz)), clear }.
+	G.ENTRY_CLEAR = 3
+	G.SIGN_HALF = 3.5 -- demi-largeur de la planche du panneau de difficulté (7 studs)
+	function G.entryApproach(t)
+		local best, bx, bz = math.huge, nil, nil
+		for _, s in ipairs(G.pathSegs) do
+			local dx, dz = s[3] - s[1], s[4] - s[2]
+			local l2 = dx * dx + dz * dz
+			local u = l2 > 0 and math.max(0, math.min(1, ((t.entry.x - s[1]) * dx + (t.entry.z - s[2]) * dz) / l2)) or 0
+			local px, pz = s[1] + dx * u, s[2] + dz * u
+			local d = dist(px, pz, t.entry.x, t.entry.z)
+			if d < best then
+				best, bx, bz = d, px, pz
+			end
+		end
+		if bx and best > 0.5 and best < 30 then
+			return { bx, bz, t.entry.x, t.entry.z }
+		end
+		return nil
+	end
+	function G.entryProps(t)
+		local ex, ez = t.entry.x, t.entry.z
+		local ox, oz = ex - t.x, ez - t.z
+		local ol = math.sqrt(ox * ox + oz * oz)
+		if ol < 1e-6 then
+			ox, oz, ol = 0, 1, 1
+		end
+		ox, oz = ox / ol, oz / ol
+		local tx, tz = -oz, ox
+		local ap = G.entryApproach(t)
+		local gy0 = G.groundY(ex, ez)
+		local function clearAt(x, z, r)
+			if G.pathEdgeDist(x, z) < G.ENTRY_CLEAR + r then
+				return false
+			end
+			if ap and distToSegment(x, z, ap[1], ap[2], ap[3], ap[4]) < 3 + G.ENTRY_CLEAR + r then
+				return false
+			end
+			if G.waterEdgeDist(x, z, true) < r + 0.5 then
+				return false
+			end
+			return math.abs(G.groundY(x, z) - gy0) < 0.05
+		end
+		local out = { approach = ap, clear = G.ENTRY_CLEAR }
+		-- torches : à l'intérieur du bord (retrait 1,5 puis 3 puis 4,5), une de chaque côté de l'entrée, écart tangentiel le plus petit dégagé
+		-- (de 6,5 à 10 : au-delà on sortirait de l'ouverture de la haie) ; chaque côté choisi séparément (chemin d'un seul côté : Mara)
+		out.torches = {}
+		for _, side in ipairs({ 1, -1 }) do
+			local found = nil
+			for _, inset in ipairs({ 1.5, 3, 4.5 }) do
+				for k = 6.5, 10, 0.5 do
+					local x, z = ex - ox * inset + tx * side * k, ez - oz * inset + tz * side * k
+					if not found and clearAt(x, z, 0.7) then
+						found = { x, z }
+					end
+				end
+			end
+			out.torches[#out.torches + 1] = found or { ex - ox * 4.5 + tx * side * 10, ez - oz * 4.5 + tz * side * 10 }
+		end
+		-- panneau : à l'extérieur (4 studs) ou, faute de place au même niveau (plateau de Zed), à l'intérieur ; planche tangente au bord
+		for _, radial in ipairs({ 4, -4 }) do
+			for k = 9, 26 do
+				for _, side in ipairs({ 1, -1 }) do
+					if not out.sign then
+						local sx, sz = ex + ox * radial + tx * side * k, ez + oz * radial + tz * side * k
+						local h = G.SIGN_HALF
+						if clearAt(sx, sz, 0.6) and clearAt(sx + tx * h, sz + tz * h, 0.3) and clearAt(sx - tx * h, sz - tz * h, 0.3) then
+							out.sign = { x = sx, z = sz, fx = ox, fz = oz }
+						end
+					end
+				end
+			end
+		end
+		out.sign = out.sign or { x = ex + ox * 4 + tx * 26, z = ez + oz * 4 + tz * 26, fx = ox, fz = oz }
+		return out
+	end
+
 	return G
 end
 

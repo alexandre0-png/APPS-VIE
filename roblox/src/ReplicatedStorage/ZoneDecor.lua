@@ -18,6 +18,9 @@
 --   canQuery, canTouch, shadow, light = { range, brightness, color }, fx = "mist" | "ember", label = texte }.
 local ZoneDecor = {}
 
+-- RETOURS STUDIO 4 : clôtures basses des bases à 23,5 studs de l'axe (avant 17,5) : une fois le portail remis dans le bon sens, la clôture droite
+-- traversait la couveuse (Activities : 14 studs à droite de la route, 44 devant la base, rayon 3).
+ZoneDecor.BASE_FENCE_SIDE = 23.5
 ZoneDecor.ZONES = { "arena", "market", "base", "forest", "fire", "ice", "nature", "background" }
 
 -- Palettes (lisibles sur téléphone : contrastes nets, aucune couleur criarde, pas de rouge vif en grand aplat).
@@ -142,9 +145,15 @@ function ZoneDecor.plan(Config, G, opts)
 		for _, p in ipairs(t.posts or {}) do
 			reserved[#reserved + 1] = { x = p[1], z = p[2], r = 4, id = "post" }
 		end
-		-- entrée : torches à ±4, panneau à +8, passage
+		-- entrée : passage, torches et panneau (RETOURS STUDIO 4 : positions de MapGeo.entryProps, hors des chemins)
 		reserved[#reserved + 1] = { x = t.entry.x, z = t.entry.z, r = 6, id = "entry" }
-		reserved[#reserved + 1] = { x = t.entry.x + 8, z = t.entry.z, r = 2, id = "entrySign" }
+		if G.entryProps then
+			local ep = G.entryProps(t)
+			for _, tp in ipairs(ep.torches) do
+				reserved[#reserved + 1] = { x = tp[1], z = tp[2], r = 1.5, id = "entryTorch" }
+			end
+			reserved[#reserved + 1] = { x = ep.sign.x, z = ep.sign.z, r = 4, id = "entrySign" }
+		end
 		if opts.traps and opts.traps.layout then
 			local okL, L = pcall(opts.traps.layout, Config, t.key)
 			if okL and L then
@@ -410,7 +419,10 @@ function ZoneDecor.plan(Config, G, opts)
 		local function at(a, s)
 			return b.x + fx * a - fz * s, b.z + fz * a + fx * s
 		end
-		local yaw = atan2(-fz, fx) -- axe local X = côté (-fz, fx), axe local Z = avant (fx, fz)
+		-- RETOURS STUDIO 4 (« un truc gêne le chemin à l'entrée de la base ») : avec atan2(-fz, fx), l'axe local X était l'AVANT (fx, fz) : le
+		-- portail était tourné de 90°, ses deux poteaux plantés au milieu de la route (et les clôtures en travers). Avec atan2(fx, fz) (même
+		-- convention que l'arche du marché) : axe local X = côté (fz, -fx), axe local Z = avant (fx, fz) ; poteaux de part et d'autre de la route.
+		local yaw = atan2(fx, fz)
 		local accent = PAL.base.accents[(i - 1) % #PAL.base.accents + 1]
 		local Pb = PAL.base
 		local ga = b.half + 6.4 -- portail et clôtures sur une même ligne, juste hors de l'emprise maximale de la base (agrandissements)
@@ -426,7 +438,7 @@ function ZoneDecor.plan(Config, G, opts)
 		end)
 		for _, side in ipairs({ -1, 1 }) do
 			local fa = ga
-			local cx, cz = at(fa, side * 17.5)
+			local cx, cz = at(fa, side * ZoneDecor.BASE_FENCE_SIDE)
 			try(newKit("base", "fence", cx, cz, yaw, 5.2), function(add)
 				for _, ls in ipairs({ -4.75, 0, 4.75 }) do
 					add("BaseFencePost", "Block", 0.5, 2.4, 0.5, ls, 1.2, 0, Pb.dark, "Wood")

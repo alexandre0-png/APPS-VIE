@@ -411,7 +411,7 @@ return function(env)
 
 	---------------------------------------------------------------- 4. Nids, marches des bases, chemins
 	suite("Vague 1 (4) : nids posés, marche devant les bases, chemins arrêtés au bord des plateformes, dalles des chemins voisins conservées")
-	check("Nids : tertre posé sur l'herbe (centre 0,35, épaisseur 0,7 -> bas à 0) ; paille au-dessus du tertre", srcB:find("CFrame.new(nx, 0.35, nz)", 1, true) ~= nil and srcB:find("CFrame.new(nx, 0.72, nz)", 1, true) ~= nil and srcB:find("CFrame.new(nx, 1, nz)", 1, true) == nil)
+	check("Nids : tertre posé sur l'herbe (centre 0,35, épaisseur 0,7 -> bas à 0) ; paille au-dessus du tertre", srcB:find("CFrame.new(nx, dy + 0.35, nz)", 1, true) ~= nil and srcB:find("CFrame.new(nx, dy + Builder.NEST_STRAW_Y, nz)", 1, true) ~= nil and srcB:find("Builder.NEST_STRAW_Y = 0.72", 1, true) ~= nil and srcB:find("CFrame.new(nx, 1, nz)", 1, true) == nil)
 	check("Bases : une marche d'accès (BaseStep, dessus à 0,5) devant chaque plateforme, dans l'axe du spawn", srcB:find("Name = \"BaseStep\"", 1, true) ~= nil and srcB:find("CFrame.new(0, 0.25, -half - 1.2)", 1, true) ~= nil)
 	local half = Config.Map2.basePlatform / 2
 	T.trimOk = true

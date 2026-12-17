@@ -252,8 +252,8 @@ return function(env)
 		return n + ((d.overflow or {})[tostring(T.myth)] or 0)
 	end
 	T.nowT = 1700000000 + math.floor(RT.now)
-	check("Récompense de saison : palier 1000 = 400 000 pièces ; palier 1500 = 1 œuf Mythique (un seul) + potion de chance 30 min + titre, AUCUNE pièce",
-		T.dD.coins >= 400100 and T.myth ~= nil and T.mythCount(T.dF) == 1 and T.dF.coins < 1000 and T.dF.luckUntil >= T.nowT + 1800 - 10 and T.dF.luckUntil <= T.nowT + 1800 + 10 and notified(T.F, "Champion de la saison", T.f8) and notified(T.F, "Mythique", T.f8) and notified(T.F, "30 min", T.f8))
+	check("Récompense de saison : palier 1000 = 90 min de revenu en pièces (retours Studio 4, plancher 5 400) ; palier 1500 = 1 œuf Mythique (un seul) + potion de chance 30 min + titre, AUCUNE pièce",
+		T.dD.coins >= 5400 and T.myth ~= nil and T.mythCount(T.dF) == 1 and T.dF.coins < 1000 and T.dF.luckUntil >= T.nowT + 1800 - 10 and T.dF.luckUntil <= T.nowT + 1800 + 10 and notified(T.F, "Champion de la saison", T.f8) and notified(T.F, "Mythique", T.f8) and notified(T.F, "30 min", T.f8))
 	T.f9 = #RT.fired + 1
 	T.sF = hooks.session(T.F)
 	for i = 1, cfg.SLOTS_MAX do
@@ -268,7 +268,8 @@ return function(env)
 	T.dF.battle.pvp.season, T.dF.battle.pvp.trophies = T.season - 1, 1600
 	act(T.F, "pvpDefense")
 	check("Palier 1500 avec base ET sac pleins : l'œuf Mythique va dans le coffre de débordement (jamais perdu, un seul crédit)" .. errs(), (T.dF.overflow[tostring(T.myth)] or 0) == T.ov0 + 1 and notified(T.F, "coffre de débordement", T.f9) and T.dF.battle.pvp.season == T.season)
-	check("Paliers PvP historiques inchangés (Config.pvpSeasonReward)", cfg.pvpSeasonReward(1600).coins == 400000)
+	check("Paliers PvP en minutes de revenu (retours Studio 4 : plus de 400 000 pièces fixes)", cfg.pvpSeasonReward(1600).mins == 90 and cfg.pvpSeasonReward(1600).coins == nil
+		and cfg.seasonCoins(cfg.pvpSeasonReward(1600), 1000) == 90 * 60 * 1000)
 
 	---------------------------------------------------------------- 10. Ligue dans l'état envoyé au client, ratio PvE après la tour
 	T.snap = nil

@@ -34,6 +34,7 @@ local L10 = {
 	seenTier = {}, -- raretés déjà vues dans cette session (écran non passable seulement la toute première fois, r >= 8)
 	UiStyle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiStyle")), -- graphismes 6 : style commun des panneaux (rayons, ombres, polices, palette contrastée)
 	IconKeys = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("IconKeys")), -- thème icônes : clé PNG d'une espèce, d'un œuf, d'un PNJ
+	UiKit = require(script.Parent:WaitForChild("UiKit")), -- retours Studio 4 : icônes dessinées (repli de toute icône sans image publiée)
 }
 -- « 1 sur N » figé par le serveur, ou « — » (pet éclos avant le lot 10, jamais recalculé).
 function L10.oddsText(o)
@@ -58,9 +59,30 @@ function L10.iconUrl(key)
 	return nil
 end
 -- Retour Studio : image d'icône (Config.ICONS) posée dans une étiquette, centrée, carrée ; le texte de repli est vidé si l'image existe. Rien sinon.
+-- Retours Studio 4 : sans image publiée, une icône DESSINÉE (UiKit) remplace l'emoji de repli (que le garde-glyphes retirait : case vide).
+function L10.drawnFallback(label, key)
+	if label:FindFirstChild("DrawnIcon") then
+		return
+	end
+	local k, tint = L10.UiKit.UiIcons.forRow(key, label.Text)
+	if not k then
+		return
+	end
+	local sz = label.Size
+	local w = sz.X.Offset > 0 and sz.X.Scale == 0 and sz.X.Offset or 1000
+	local h = sz.Y.Offset > 0 and sz.Y.Scale == 0 and sz.Y.Offset or 1000
+	local px = math.min(w, h)
+	px = px >= 1000 and 26 or math.floor(px * 0.8)
+	if L10.UiKit.icon(label, k, px, { tint = tint, position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), name = "DrawnIcon" }) then
+		label.Text = ""
+	end
+end
 function L10.iconImage(label, key, later)
 	local url = key and L10.iconUrl(key) or nil
 	if not url then
+		if not later then
+			pcall(L10.drawnFallback, label, key)
+		end
 		if key and not later and L10.UiStyle.icon(Config, key) then -- icônes publiées par le serveur après le chargement : on attend l'attribut (rail persistant)
 			task.spawn(function()
 				local folder = ReplicatedStorage:WaitForChild("Icons", 60)
@@ -82,6 +104,10 @@ function L10.iconImage(label, key, later)
 		return nil
 	end
 	label.Text = ""
+	local old = label:FindFirstChild("DrawnIcon")
+	if old then
+		old:Destroy() -- l'image publiée remplace l'icône dessinée
+	end
 	local im = Instance.new("ImageLabel")
 	im.Name = "IconImage"
 	im.BackgroundTransparency = 1
@@ -113,6 +139,7 @@ L15.EggChoice = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("E
 L15.BattleData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Battle"))
 L15.ShopView = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ShopView")) -- lot 18 : affichage pur de la boutique (testé)
 L15.PetRank = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PetRank")) -- lot 20 : classement des pets (logique pure, testée)
+L15.PetCards = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PetCards")) -- retours Studio 4 : cartes compactes des pets (logique pure, testée)
 -- Agenda (événements et récompenses à venir) : règles pures, heure du SERVEUR (workspace:GetServerTimeNow), tout rangé dans L15 (limite de 200 variables locales).
 L15.Agenda = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Agenda"))
 L15.Rewards = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Rewards"))
@@ -504,7 +531,7 @@ local function toastPump()
 		end)
 	end
 end
-local function toast(msg, iconKey)
+local function toast(msg, iconKey, prio) -- retours Studio 4 : prio facultative (2 = réponse directe à un achat du joueur : passe avant les infos en file)
 	if type(msg) ~= "string" or msg == "" then
 		return
 	end
@@ -513,7 +540,7 @@ local function toast(msg, iconKey)
 			return -- déjà à l'écran
 		end
 	end
-	L10.UiStyle.toastPush(toastQ.q, msg, os.clock(), toastPrio(msg), iconKey)
+	L10.UiStyle.toastPush(toastQ.q, msg, os.clock(), math.max(toastPrio(msg), tonumber(prio) or 1), iconKey)
 	toastPump()
 end
 -- Lot 17 (idée 2, évolution des pets, DÉSACTIVÉE : Config.EVOLUTION.enabled = false) : réception seule. Le serveur répond sur « Evo » à evoPreview / evolve ;
@@ -1048,10 +1075,49 @@ local function coins()
 	return player:GetAttribute("Coins") or 0
 end
 
+L15.missingLbl = setmetatable({}, { __mode = "k" }) -- retours Studio 4 : bouton de coût -> étiquette « Il manque N » (cartes d'amélioration)
 local function paintCost(btn, cost)
 	local ok = coins() >= cost
 	btn.BackgroundColor3 = ok and COL.yellow or COL.dis
 	btn.TextColor3 = ok and COL.dark or COL.disText -- graphismes 6 : texte désactivé lisible (contraste >= 4,5:1)
+	local miss = L15.missingLbl[btn]
+	if miss and miss.Parent then
+		miss.Visible = not ok
+		miss.Text = ok and "" or ("Il manque " .. Config.fmt(cost - coins()))
+	end
+end
+
+-- Retours Studio 4 : icônes DESSINÉES partout (UiKit / UiIcons). Avant, l'emoji de repli d'une ligne était retiré par le garde-glyphes et la case teintée
+-- restait vide : les « cubes de couleur ». Désormais : image publiée (Config.ICONS) > icône dessinée (emoji, clé d'image, œuf de rareté) > patte teintée (créature).
+L15.UiKit = L10.UiKit
+L15.UiIcons = L15.UiKit.UiIcons
+L15.COIN_GLYPH = "\240\159\170\153" -- U+1FA99
+function L15.drawRowIcon(holder, o, size)
+	local key, tint, tier = L15.UiIcons.forRow(o.iconKey, o.icon)
+	if tier and Config.TIERS[tier] then
+		return L15.UiKit.egg(holder, tier, size, Config, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), model = false })
+	end
+	if not key and type(o.iconKey) == "string" and o.iconKey ~= "" then
+		key = "paw" -- créature sans image publiée : patte dessinée à la couleur de sa rareté (jamais un emoji de créature)
+	end
+	if not key then
+		return nil
+	end
+	if not tint and o.iconColor then
+		local c = o.iconColor
+		tint = { math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5) }
+	end
+	return L15.UiKit.icon(holder, key, size, { tint = tint, position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5) })
+end
+-- Libellé de bouton commençant par « 🪙 » : mini-médaille dessinée + montant (le glyphe ne s'affiche pas dans les polices Roblox).
+function L15.coinLabel(b, label)
+	if type(label) ~= "string" or string.sub(label, 1, 4) ~= L15.COIN_GLYPH then
+		return label
+	end
+	local rest = string.gsub(string.sub(label, 5), "^%s+", "")
+	make("UIPadding", { PaddingLeft = UDim.new(0, 24) }, b)
+	L15.UiKit.medal(b, 20, { position = UDim2.new(0, -14, 0.5, 0), anchor = Vector2.new(0, 0.5), name = "CoinMedal" })
+	return rest
 end
 
 local function addRow(o)
@@ -1069,6 +1135,8 @@ local function addRow(o)
 	local ic = text(f, { Position = UDim2.fromOffset(8, 9), Size = UDim2.fromOffset(46, 46), BackgroundTransparency = 1, BackgroundColor3 = Color3.new(0, 0, 0), Text = (iconUrl or o.iconKey) and "" or (o.icon or ""), TextSize = 28 })
 	if iconUrl then
 		make("ImageLabel", { Name = "RowIcon", BackgroundTransparency = 1, Size = UDim2.fromScale(0.9, 0.9), Position = UDim2.fromScale(0.05, 0.05), Image = iconUrl, ScaleType = Enum.ScaleType.Fit }, ic)
+	elseif L15.drawRowIcon(ic, o, 34) then
+		ic.Text = "" -- retours Studio 4 : icône dessinée à la place de l'emoji (plus de case vide)
 	end
 	corner(ic, L10.UiStyle.RADIUS.icon)
 	-- lot 19 : badges PNG de taille et de mutation (IconKeys.badges) en bas de l'icône ; PNG non publiée : badge omis (le titre garde le nom complet)
@@ -1093,6 +1161,10 @@ local function addRow(o)
 	text(f, { Position = UDim2.fromOffset(62, 29), Size = UDim2.new(1, -62 - rightPad, 0, o.tall and 46 or 30), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextSize = L10.UiStyle.TEXT.desc, Text = o.desc or "", TextColor3 = COL.muted, TextWrapped = true, Font = L10.UiStyle.font(Enum, "desc") })
 	if o.btn2 then
 		local b2 = make("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -126, 0.5, 0), Size = UDim2.fromOffset(L15.ShopView.SMALL.w, L15.ShopView.SMALL.h), Selectable = true, Text = o.btn2, Font = FONT, TextSize = 18, BackgroundColor3 = o.btn2Color or COL.dis, TextColor3 = COL.dark }, f)
+		local k2 = L15.UiIcons.fromGlyph(o.btn2)
+		if k2 and L15.UiKit.icon(b2, k2, 24, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), tint = { 30, 30, 40 } }) then
+			b2.Text = "" -- retours Studio 4 : « 🐾 » -> patte dessinée
+		end
 		corner(b2, L10.UiStyle.RADIUS.button)
 		pressFx(b2)
 		L15.skinButton(b2)
@@ -1102,6 +1174,7 @@ local function addRow(o)
 	end
 	if o.btn then
 		local b = make("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(L15.ShopView.BUTTON.w, L15.ShopView.BUTTON.h), Selectable = true, Text = o.btn, Font = FONT, TextSize = L10.UiStyle.TEXT.button, AutoButtonColor = true, BackgroundColor3 = o.btnColor or COL.yellow, TextColor3 = o.btnText or COL.dark }, f)
+		b.Text = L15.coinLabel(b, o.btn) -- retours Studio 4 : « 🪙 N » -> médaille dessinée + N
 		corner(b, L10.UiStyle.RADIUS.button)
 		glossy(b, nil, L10.UiStyle.RADIUS.button, L10.UiStyle.STROKE.button)
 		pressFx(b)
@@ -1119,7 +1192,12 @@ local function addRow(o)
 end
 
 local function addNote(msg)
-	local l = text(scroll, { Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextSize = L10.UiStyle.TEXT.body, TextWrapped = true, Text = msg, TextColor3 = COL.muted, Font = L10.UiStyle.font(Enum, "desc") })
+	local key, rest = L15.UiIcons.leading(msg)
+	local l = text(scroll, { Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextSize = L10.UiStyle.TEXT.body, TextWrapped = true, Text = key and rest or msg, TextColor3 = COL.muted, Font = L10.UiStyle.font(Enum, "desc") })
+	if key then -- retours Studio 4 : l'emoji de tête d'une note devient une petite icône dessinée
+		make("UIPadding", { PaddingLeft = UDim.new(0, 26) }, l)
+		L15.UiKit.icon(l, key, 20, { position = UDim2.fromOffset(-26, 0), name = "NoteIcon" }) -- UIPadding décale aussi les enfants
+	end
 	return l
 end
 
@@ -1134,13 +1212,14 @@ local function avgInc(tier)
 	return n > 0 and sum / n or 0
 end
 
+-- Retours Studio 4 : onglets en texte seul (les emojis étaient retirés à l'affichage et laissaient un espace en tête).
 local tabsDef = {
 	shop = L15.ShopView.TABS, -- retour Studio : 4 onglets texte seul (Œufs · Améliorer · Robux · Passe), aucun emoji -- lot 16 : boutique R$ et vrai passe de combat
-	dex = { { "eggs", "🥚 Œufs" }, { "pets", "🐾 Pets" }, { "boosts", "⚡ Boosts" }, { "titles", "🏷 Titres" }, { "col", "📖 Index" }, { "ach", "🏅 Succès" } },
-	quests = { { "story", "📜 Histoire" }, { "puzzle", "🔮 Énigme" }, { "daily", "🎯 Quotidiennes" } },
-	bonus = { { "daily", "🎁 Bonus" }, { "cal", "📅 Calendrier" }, { "agenda", "📆 Agenda" }, { "act", "🗺️ Activités" } }, -- lot 23 : activités (coffres, boss, couveuse) ; -- lot 9b : calendrier des œufs sur 30 jours ; agenda : événements et récompenses à venir
+	dex = { { "eggs", "Œufs" }, { "pets", "Pets" }, { "boosts", "Boosts" }, { "titles", "Titres" }, { "col", "Index" }, { "ach", "Succès" } },
+	quests = { { "story", "Histoire" }, { "puzzle", "Énigme" }, { "daily", "Quotidiennes" } },
+	bonus = { { "daily", "Bonus" }, { "cal", "Calendrier" }, { "agenda", "Agenda" }, { "act", "Activités" } }, -- lot 23 : activités (coffres, boss, couveuse) ; -- lot 9b : calendrier des œufs sur 30 jours ; agenda : événements et récompenses à venir
 }
-local titles = { shop = "Boutique", dex = "Collection", quests = "Missions", bonus = "Bonus", top = "Classement", more = "Plus", raven = "🐦 Corbeau", kiosk = "Kiosque" }
+local titles = { shop = "Boutique", dex = "Collection", quests = "Missions", bonus = "Bonus", top = "Classement", more = "Plus", raven = "Corbeau", kiosk = "Kiosque" }
 local ravenData = nil -- dernière liste de cibles reçue du serveur (lot 7)
 local function agoText(at) -- « il y a 5 min » d'après l'heure du serveur
 	local d = math.max(0, workspace:GetServerTimeNow() - (type(at) == "number" and at or 0))
@@ -1174,6 +1253,150 @@ function L15.openCard(key)
 	render()
 	scroll.CanvasPosition = Vector2.new(0, 0)
 end
+-- Retours Studio 4 : onglet « Améliorer » en cartes. Une carte par amélioration de Config.UPGRADES (modèle pur ShopView.upgradeCard) : icône dessinée sur une
+-- case teintée, nom, niveau, effet, barre de progression (crans), bouton de coût avec la médaille ; « MAX » grisé ; pièces insuffisantes : bouton gris et
+-- « Il manque N » (mis à jour quand les pièces changent). Le clic envoie toujours RAction « buyUp » : le serveur revérifie tout (niveau, coût, pièces).
+function L15.renderUpgrades()
+	local CARD = L15.ShopView.UPGRADE_CARD
+	for i, u in ipairs(Config.UPGRADES) do
+		local m = L15.ShopView.upgradeCard(u, state.up[u.key], coins(), fmt)
+		local look = L15.UiIcons.UPGRADE[u.key] or { icon = "up", accent = L15.accent }
+		local f = make("Frame", { Name = "Up_" .. u.key, LayoutOrder = i, Size = UDim2.new(1, -8, 0, CARD.h), BackgroundColor3 = COL.panel }, scroll)
+		corner(f, L10.UiStyle.RADIUS.card)
+		L10.shadow(f, "card")
+		L15.grad(f, "card")
+		L15.soft(f, m.state == "max" and L15.rgb(look.accent) or COL.line, m.state == "max" and 0.25 or 0.65, m.state == "max" and 2 or 1)
+		local tile = make("Frame", { Name = "IconTile", Position = UDim2.fromOffset(8, (CARD.h - 60) / 2), Size = UDim2.fromOffset(60, 60), BorderSizePixel = 0, Active = false }, f)
+		L15.grad(tile, "tile", look.accent)
+		corner(tile, L10.UiStyle.RADIUS.icon)
+		L15.UiKit.icon(tile, look.icon, 42, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), tint = look.accent, name = "UpIcon" })
+		local right = 148
+		text(f, { Name = "UpName", Position = UDim2.fromOffset(78, 6), Size = UDim2.new(1, -78 - right - 70, 0, 24), TextXAlignment = Enum.TextXAlignment.Left, TextSize = L10.UiStyle.TEXT.rowTitle, Text = m.title, TextColor3 = COL.text, TextTruncate = Enum.TextTruncate.AtEnd })
+		local lv = text(f, { Name = "UpLevel", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -right, 0, 8), Size = UDim2.fromOffset(66, 20), TextSize = 13, Text = m.levelText, TextColor3 = m.state == "max" and COL.dark or COL.text, BackgroundTransparency = 0, BackgroundColor3 = m.state == "max" and L15.rgb(look.accent) or COL.pill })
+		corner(lv, 10)
+		text(f, { Name = "UpDesc", Position = UDim2.fromOffset(78, 32), Size = UDim2.new(1, -78 - right, 0, 34), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, TextSize = L10.UiStyle.TEXT.desc, Text = m.desc, TextColor3 = COL.muted, Font = L10.UiStyle.font(Enum, "desc") })
+		-- barre de progression : crans si le maximum est petit, sinon barre continue
+		local bar = make("Frame", { Name = "UpBar", Position = UDim2.fromOffset(78, CARD.h - 16), Size = UDim2.new(1, -78 - right, 0, CARD.bar), BackgroundColor3 = COL.pill, BorderSizePixel = 0, Active = false }, f)
+		corner(bar, 3)
+		if m.pips > 0 then
+			make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 3) }, bar)
+			bar.BackgroundTransparency = 1
+			for k = 1, m.pips do
+				corner(make("Frame", { Size = UDim2.new(1 / m.pips, -3, 1, 0), BackgroundColor3 = k <= m.level and L15.rgb(look.accent) or COL.pill, BorderSizePixel = 0, Active = false }, bar), 3)
+			end
+		else
+			corner(make("Frame", { Size = UDim2.fromScale(m.frac, 1), BackgroundColor3 = L15.rgb(look.accent), BorderSizePixel = 0, Active = false }, bar), 3)
+		end
+		local b = make("TextButton", { Name = "UpBuy", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, -6), Size = UDim2.fromOffset(L15.ShopView.BUTTON.w, L15.ShopView.BUTTON.h), Selectable = true, Text = m.btn, Font = FONT, TextSize = L10.UiStyle.TEXT.button, AutoButtonColor = m.state ~= "max", BackgroundColor3 = m.state == "max" and COL.dis or COL.yellow, TextColor3 = m.state == "max" and COL.disText or COL.dark }, f)
+		corner(b, L10.UiStyle.RADIUS.button)
+		pressFx(b)
+		L15.skinButton(b)
+		if m.state ~= "max" then
+			make("UIPadding", { PaddingLeft = UDim.new(0, 24) }, b)
+			L15.UiKit.medal(b, 20, { position = UDim2.new(0, -14, 0.5, 0), anchor = Vector2.new(0, 0.5), name = "CoinMedal" })
+			local miss = text(f, { Name = "UpMissing", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0.5, 18), Size = UDim2.fromOffset(L15.ShopView.BUTTON.w, 18), TextSize = 12, Text = m.missing or "", Visible = m.state == "poor", TextColor3 = Color3.fromRGB(255, 160, 140), Font = L10.UiStyle.font(Enum, "desc") })
+			L15.missingLbl[b] = miss
+			costBtns[b] = m.cost
+			paintCost(b, m.cost)
+			b.Activated:Connect(function()
+				L15.upPending = { key = u.key, level = m.level, at = os.clock() }
+				RAction:FireServer("buyUp", u.key)
+			end)
+		end
+		L15.lastRowBtn = b
+	end
+end
+-- Retours Studio 4 : retour visible d'un achat d'amélioration. Le serveur ne renvoie qu'un son (« buy ») ; à la mise à jour d'état suivante, une montée de niveau
+-- d'une amélioration que le joueur vient de demander affiche « Nom : niveau N » (un seul toast, file commune). Pas de message si rien n'a changé (le refus du
+-- serveur affiche déjà son propre message).
+function L15.upgradeFeedback(prevUp, newUp)
+	local p = L15.upPending
+	if not p or type(newUp) ~= "table" or os.clock() - p.at > 10 then
+		return nil
+	end
+	local now = tonumber(newUp[p.key]) or 0
+	local before = tonumber(p.level) or (type(prevUp) == "table" and tonumber(prevUp[p.key])) or 0 -- niveau VU AU CLIC (copie figée : l'état précédent peut être une table partagée)
+	if now > before then
+		L15.upPending = nil
+		for _, u in ipairs(Config.UPGRADES) do
+			if u.key == p.key then
+				return u.name .. " : niveau " .. now .. (now >= u.max and " (max)" or "")
+			end
+		end
+	end
+	return nil
+end
+-- Retours Studio 4 (« interface des pets ») : cartes compactes 2 colonnes. Liseré à la couleur de la rareté (plus épais si le pet te suit), icône (image
+-- publiée ou patte dessinée), nom, rareté, revenu, mini-barre de production relative au meilleur pet, bouton patte (suivre) et bouton Vendre (44 px).
+-- Tri : Revenu / Rareté / Emplacement (PetCards.SORTS). Les actions restent RAction « equip » / « sell » (validées par le serveur). Retourne le nombre de pets.
+function L15.renderPetCards()
+	local PC = L15.PetCards
+	panel.petSort = PC.validSort(panel.petSort)
+	local cards = PC.build({ Config = Config, fmt = fmt, iconKey = function(sp)
+		return L10.IconKeys.species(Config.BESTIARY, sp)
+	end, odds = L10.oddsText }, state.slots, state.cap, state.equip, state.mult, panel.petSort)
+	if #cards == 0 then
+		return 0
+	end
+	local chips = make("Frame", { Name = "PetSort", Size = UDim2.new(1, -8, 0, 44), BackgroundTransparency = 1 }, scroll)
+	make("UIGridLayout", { CellSize = UDim2.new(1 / #PC.SORTS, -6, 0, 44), CellPadding = UDim2.fromOffset(6, 0), SortOrder = Enum.SortOrder.LayoutOrder }, chips)
+	for i, so in ipairs(PC.SORTS) do
+		local on = panel.petSort == so.key
+		local b = make("TextButton", { Name = "Sort_" .. so.key, LayoutOrder = i, Selectable = true, BackgroundColor3 = on and L15.rgb(L15.accent) or COL.card, Text = so.label, Font = FONT, TextSize = 16, TextColor3 = on and COL.dark or COL.text, AutoButtonColor = not on }, chips)
+		corner(b, 22)
+		pressFx(b)
+		L15.skinButton(b, on and L15.rgb(L10.UiStyle.shade(L15.accent, 0.4)) or COL.line)
+		b.Activated:Connect(function()
+			panel.petSort = so.key
+			render()
+		end)
+	end
+	local CD = PC.CARD
+	local grid = make("Frame", { Name = "PetGrid", Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, scroll)
+	make("UIGridLayout", { CellSize = UDim2.new(1 / CD.cols, -CD.gap, 0, CD.h), CellPadding = UDim2.fromOffset(CD.gap, CD.gap), SortOrder = Enum.SortOrder.LayoutOrder }, grid)
+	for idx, c in ipairs(cards) do
+		if idx > PC.MAX_CARDS then
+			addNote("… et " .. (#cards - PC.MAX_CARDS) .. " autre(s) pet(s) : trie par revenu pour voir les meilleurs.")
+			break
+		end
+		local f = make("Frame", { Name = "Pet_" .. c.slot, LayoutOrder = idx, BackgroundColor3 = COL.panel }, grid)
+		corner(f, L10.UiStyle.RADIUS.card)
+		L15.grad(f, "card")
+		L15.soft(f, c.color, c.equipped and 0 or 0.35, c.equipped and 3 or 1.5)
+		local tile = make("Frame", { Name = "IconTile", Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(CD.tile, CD.tile), BorderSizePixel = 0, Active = false }, f)
+		L15.grad(tile, "tile", { math.floor(c.color.R * 255), math.floor(c.color.G * 255), math.floor(c.color.B * 255) })
+		corner(tile, L10.UiStyle.RADIUS.icon)
+		local url = c.iconKey and L10.iconUrl(c.iconKey) or nil
+		if url then
+			make("ImageLabel", { Name = "PetIcon", BackgroundTransparency = 1, Size = UDim2.fromScale(0.9, 0.9), Position = UDim2.fromScale(0.05, 0.05), Image = url, ScaleType = Enum.ScaleType.Fit }, tile)
+		else
+			L15.UiKit.icon(tile, "paw", 34, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), tint = { 255, 255, 255 } })
+		end
+		text(f, { Name = "PetName", Position = UDim2.fromOffset(CD.tile + 16, 6), Size = UDim2.new(1, -(CD.tile + 22), 0, 20), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 15, Text = c.name, TextColor3 = COL.text, TextTruncate = Enum.TextTruncate.AtEnd })
+		text(f, { Name = "PetTier", Position = UDim2.fromOffset(CD.tile + 16, 26), Size = UDim2.new(1, -(CD.tile + 22), 0, 16), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 12, Text = c.tierName .. ((c.odds and c.odds ~= "—") and (" · " .. c.odds) or "") .. (c.equipped and " · te suit" or ""), TextColor3 = c.color, Font = L10.UiStyle.font(Enum, "desc") })
+		text(f, { Name = "PetInc", Position = UDim2.fromOffset(CD.tile + 16, 42), Size = UDim2.new(1, -(CD.tile + 22), 0, 18), TextXAlignment = Enum.TextXAlignment.Left, TextSize = 14, Text = c.incText, TextColor3 = COL.green })
+		local bar = make("Frame", { Name = "PetBar", Position = UDim2.fromOffset(8, CD.tile + 18), Size = UDim2.new(1, -16, 0, 6), BackgroundColor3 = COL.pill, BorderSizePixel = 0, Active = false }, f)
+		corner(bar, 3)
+		corner(make("Frame", { Size = UDim2.fromScale(c.frac, 1), BackgroundColor3 = c.color, BorderSizePixel = 0, Active = false }, bar), 3)
+		local eqb = make("TextButton", { Name = "PetFollow", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 8, 1, -8), Size = UDim2.fromOffset(CD.button, CD.button), Selectable = true, Text = "", BackgroundColor3 = c.equipped and COL.green or COL.dis }, f)
+		corner(eqb, L10.UiStyle.RADIUS.button)
+		pressFx(eqb)
+		L15.skinButton(eqb)
+		L15.UiKit.icon(eqb, "paw", 26, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), tint = { 30, 30, 40 } })
+		eqb.Activated:Connect(function()
+			RAction:FireServer("equip", c.slot)
+		end)
+		local sb = make("TextButton", { Name = "PetSell", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -8, 1, -8), Size = UDim2.new(1, -(CD.button + 22), 0, CD.button), Selectable = true, Text = c.sellText, Font = FONT, TextSize = 15, BackgroundColor3 = COL.red, TextColor3 = COL.text }, f)
+		L10.fit(sb, 15, 11)
+		corner(sb, L10.UiStyle.RADIUS.button)
+		pressFx(sb)
+		L15.skinButton(sb)
+		sb.Activated:Connect(function()
+			RAction:FireServer("sell", c.slot)
+		end)
+	end
+	return #cards
+end
 -- Lot 20 : écran « Classement de mes pets » (Collection) : rareté, puissance, PV / ATQ / VIT, type (icône PNG), compétence, tri par pastilles (boutons
 -- sélectionnables à la manette, 44 px de haut), icône PNG de l'espèce sans emoji de créature. Affichage seulement : aucun appel au serveur.
 function L15.renderPetRank()
@@ -1187,7 +1410,11 @@ function L15.renderPetRank()
 	make("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 0, 44), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }, chips)
 	for i, so in ipairs(PR.SORTS) do
 		local on = panel.rankSort == so.key
-		local b = make("TextButton", { LayoutOrder = i, Selectable = true, BackgroundColor3 = on and COL.yellow or COL.panel, Text = so.label .. (on and (so.desc and " ▼" or " ▲") or ""), Font = FONT, TextSize = 16, TextColor3 = on and COL.dark or COL.text }, chips)
+		local b = make("TextButton", { LayoutOrder = i, Selectable = true, BackgroundColor3 = on and COL.yellow or COL.panel, Text = so.label, Font = FONT, TextSize = 16, TextColor3 = on and COL.dark or COL.text }, chips)
+		if on then -- retours Studio 4 : sens du tri en chevron dessiné (« ▼ ▲ » ne s'affichaient pas)
+			make("UIPadding", { PaddingRight = UDim.new(0, 18) }, b)
+			L15.UiKit.icon(b, "chevron", 16, { position = UDim2.new(1, 14, 0.5, 0), anchor = Vector2.new(1, 0.5), rotation = so.desc and 0 or 180, tint = { 30, 30, 40 }, name = "SortDir" })
+		end
 		corner(b, 12)
 		pressFx(b)
 		b.Activated:Connect(function()
@@ -1264,10 +1491,22 @@ function L15.cardGrid(cards, onPick)
 		local url = c.iconKey and L10.iconUrl(c.iconKey) or nil
 		if url then
 			make("ImageLabel", { Name = "CardIcon", BackgroundTransparency = 1, Size = UDim2.fromScale(0.88, 0.88), Position = UDim2.fromScale(0.06, 0.06), Image = url, ScaleType = Enum.ScaleType.Fit }, tile)
-		else -- image non publiée : pièce dessinée (aucun glyphe)
-			local ci = CoinIcon.build(tile, 1, CD.icon - 12)
-			if ci then
-				ci.Position = UDim2.fromOffset(6, 6)
+		else -- image non publiée : icône DESSINÉE propre à l'offre (retours Studio 4 : avant, la même pièce sur toutes les cartes)
+			local eggTier = L15.EggChoice.tierOf(c.key)
+			local _, _, keyTier = L15.UiIcons.forRow(c.iconKey, nil)
+			eggTier = eggTier or keyTier
+			local drawn
+			if eggTier and Config.TIERS[eggTier] then
+				drawn = L15.UiKit.egg(tile, eggTier, CD.icon - 6, Config, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5) })
+			else
+				local k = L15.UiIcons.forRow(c.iconKey, nil) or L15.UiIcons.SHOP_CAT[tostring(c.cat or panel.cat)] or "coins"
+				drawn = L15.UiKit.icon(tile, k, CD.icon - 14, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5) })
+			end
+			if not drawn then
+				local ci = CoinIcon.build(tile, 1, CD.icon - 12)
+				if ci then
+					ci.Position = UDim2.fromOffset(6, 6)
+				end
 			end
 		end
 		text(f, { Name = "CardName", Position = UDim2.fromOffset(6, CD.icon + 12), Size = UDim2.new(1, -12, 0, 20), Text = c.title, TextSize = CD.nameText, TextColor3 = COL.text, TextTruncate = Enum.TextTruncate.AtEnd })
@@ -1661,12 +1900,13 @@ function render()
 			corner(f, 20)
 			make("UIStroke", { Color = big and color or COL.panel, Thickness = big and 4 or 2, Transparency = big and 0 or 0.3 }, f)
 			make("UIGradient", { Color = ColorSequence.new(Color3.new(1, 1, 1), big and Color3.fromRGB(150, 150, 150) or Color3.fromRGB(110, 110, 110)), Rotation = 90 }, f)
-			local egg = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, big and 14 or 10), Size = UDim2.fromOffset(w * 0.46, h * 0.46), BackgroundColor3 = color, ZIndex = f.ZIndex + 1 }, f)
-			make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, egg)
-			make("UIStroke", { Color = Color3.fromRGB(20, 20, 30), Thickness = big and 3 or 2 }, egg)
-			make("UIGradient", { Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 150)), Rotation = 90 }, egg)
-			local gloss = make("Frame", { Position = UDim2.fromScale(0.2, 0.12), Size = UDim2.fromScale(0.24, 0.2), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = f.ZIndex + 2 }, egg)
-			make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, gloss)
+			-- retours Studio 4 : l'œuf de la boutique = l'œuf du carrousel du monde (modèle 3D copié dans un ViewportFrame) sur son motif 2D fidèle
+			-- (couleur, matière, détails et emblème de Config.EggFx.looks) ; plus de simple ovale de couleur.
+			local egg = L15.UiKit.egg(f, tierIdx, big and 100 or 62, Config, { position = UDim2.new(0.5, 0, 0, big and 6 or 6), anchor = Vector2.new(0.5, 0), z = f.ZIndex + 1 })
+			if not egg then
+				egg = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, big and 14 or 10), Size = UDim2.fromOffset(w * 0.46, h * 0.46), BackgroundColor3 = color, ZIndex = f.ZIndex + 1 }, f)
+				make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, egg)
+			end
 			text(f, { Position = UDim2.new(0, 0, 0.58, 0), Size = UDim2.new(1, 0, 0, big and 26 or 20), Text = t.name, TextSize = big and 18 or 13, TextColor3 = t.color, TextStrokeTransparency = 0.3, ZIndex = f.ZIndex + 1 })
 			text(f, { Position = UDim2.new(0, 0, 0.58, big and 28 or 20), Size = UDim2.new(1, 0, 0, big and 22 or 16), Text = fmt(Config.EGG_PRICE[tierIdx]) .. " pièces", TextSize = big and 14 or 11, TextColor3 = COL.text, ZIndex = f.ZIndex + 1 })
 			if big then
@@ -1716,19 +1956,7 @@ function render()
 	elseif panel.name == "shop" and panel.tab == "pass" and L15.renderSeason then
 		L15.renderSeason() -- lot 16 : passe de combat (vue du serveur)
 	elseif panel.name == "shop" then
-		for _, u in ipairs(Config.UPGRADES) do
-			local l = state.up[u.key] or 0
-			local maxed = l >= u.max
-			addRow({
-				icon = u.emoji, title = u.name .. "  (niv. " .. l .. "/" .. u.max .. ")",
-				desc = maxed and "Niveau maximum" or u.desc(l),
-				btn = maxed and "MAX" or ("🪙 " .. fmt(u.cost(l))), cost = (not maxed) and u.cost(l) or nil,
-				btnColor = maxed and COL.dis or nil,
-				onClick = (not maxed) and function()
-					RAction:FireServer("buyUp", u.key)
-				end or nil,
-			})
-		end
+		L15.renderUpgrades() -- retours Studio 4 : cartes d'amélioration (icône dessinée, niveau, barre, coût en médaille, « Il manque N »)
 	elseif panel.name == "dex" and panel.tab == "col" then
 		local got = 0
 		for k in pairs(state.dex) do
@@ -1846,7 +2074,7 @@ function render()
 			render()
 			scroll.CanvasPosition = Vector2.new(0, 0)
 		end })
-		addNote("💡 « Vendre » un pet : tu récupères des pièces et tu libères un emplacement (🐾 = il te suit).") -- vague 1 : vente expliquée
+		addNote("💡 « Vendre » un pet : tu récupères des pièces et tu libères un emplacement. La patte : il te suit (3 au maximum).") -- vague 1 : vente expliquée
 		local dupes, dupeTotal = Config.dupesToSell(state.slots, state.cap)
 		if #dupes > 0 then
 			addRow({
@@ -1857,35 +2085,9 @@ function render()
 				end,
 			})
 		end
-		for i = 1, state.cap do
-			local sl = state.slots[i]
-			if sl and sl.k == "p" then
-				n += 1
-				local p = Config.PETS[sl.p]
-				local equipped = false
-				for _, v in ipairs(state.equip) do
-					if v == i then
-						equipped = true
-					end
-				end
-				addRow({
-					icon = "", iconKey = L10.IconKeys.species(Config.BESTIARY, sl.p) or "", badges = L10.IconKeys.badges(Config, sl.s, sl.m), iconColor = Config.TIERS[p.tier].color, title = Config.petName(sl.p, sl.s, sl.m),
-					desc = "+" .. fmt(Config.petIncome(sl.p, sl.s, sl.m) * state.mult) .. "/s · 🎲 " .. L10.oddsText(sl.o) .. (equipped and " · te suit 🐾" or ""), -- lot 10 : « — » pour un pet éclos avant le compteur
-					btn2 = "🐾", btn2Color = equipped and COL.green or COL.dis,
-					onClick2 = function()
-						RAction:FireServer("equip", i)
-					end,
-					btn = "Vendre " .. fmt(Config.sellValue(sl.p, sl.s, sl.m)), btnColor = COL.red, btnText = COL.text,
-					onClick = function()
-						RAction:FireServer("sell", i)
-					end,
-				})
-			end
-		end
+		n = L15.renderPetCards() -- retours Studio 4 : grille de cartes compactes (PetCards, pur) à la place de la longue liste de lignes
 		if n == 0 then
 			addNote("Aucun pet pour l'instant. Fais éclore des œufs !")
-		else
-			addNote("🐾 = fais-le te suivre (3 maximum). Il continue de produire dans ta base.")
 		end
 	elseif panel.name == "quests" and panel.tab == "story" then
 		local ch = state.story.ch
@@ -1972,12 +2174,41 @@ function render()
 			local f = make("Frame", { Name = "Mission", Size = UDim2.new(1, -8, 0, 64), BackgroundColor3 = COL.panel }, scroll)
 			corner(f, L10.UiStyle.RADIUS.card)
 			L10.shadow(f, "card")
-			text(f, { Position = UDim2.fromOffset(8, 9), Size = UDim2.fromOffset(46, 46), BackgroundTransparency = 0.7, BackgroundColor3 = Color3.new(0, 0, 0), Text = m.claimed and "✅" or "🎯", TextSize = 26 })
+			L15.grad(f, "card") -- retours Studio 4 : même carte v4 que le reste des menus
+			L15.soft(f, m.done and COL.green or COL.line, m.done and 0.35 or 0.65, 1)
+			local mt = make("Frame", { Name = "IconTile", Position = UDim2.fromOffset(8, 9), Size = UDim2.fromOffset(46, 46), BorderSizePixel = 0, Active = false }, f)
+			L15.grad(mt, "tile", m.claimed and { 96, 226, 140 } or L15.accent)
+			corner(mt, L10.UiStyle.RADIUS.icon)
+			L15.UiKit.icon(mt, m.claimed and "check" or "target", 32, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5) })
 			text(f, { Position = UDim2.fromOffset(62, 6), Size = UDim2.new(1, -190, 0, 22), TextXAlignment = Enum.TextXAlignment.Left, TextSize = L10.UiStyle.TEXT.rowTitle, Text = m.title, TextTruncate = Enum.TextTruncate.AtEnd })
 			local barBg = make("Frame", { Position = UDim2.fromOffset(62, 32), Size = UDim2.new(1, -190, 0, 10), BackgroundColor3 = COL.bg }, f)
 			corner(barBg, 5)
 			corner(make("Frame", { Name = "Fill", Size = UDim2.fromScale(math.max(0.02, m.frac), 1), BackgroundColor3 = m.done and COL.green or COL.yellow }, barBg), 5)
-			text(f, { Position = UDim2.fromOffset(62, 44), Size = UDim2.new(1, -190, 0, 16), TextXAlignment = Enum.TextXAlignment.Left, TextSize = L10.UiStyle.TEXT.desc, TextColor3 = COL.muted, Text = fmt(math.floor(m.prog)) .. "/" .. fmt(m.goal) .. "   🪙 " .. fmt(q.rew or 0) .. (((q.re or 0) > 0) and "  🥚" or "") .. (((q.rb or 0) > 0) and "  🍀" or "") })
+			-- récompense en icônes dessinées : progression, médaille + pièces, œuf, trèfle (avant : « 🪙 🥚 🍀 » retirés à l'affichage)
+			local rw = make("Frame", { Name = "Reward", Position = UDim2.fromOffset(62, 44), Size = UDim2.new(1, -190, 0, 16), BackgroundTransparency = 1, Active = false }, f)
+			make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, rw)
+			local function chipText(order, str)
+				local tl = text(rw, { LayoutOrder = order, Size = UDim2.fromOffset(0, 16), AutomaticSize = Enum.AutomaticSize.X, TextSize = L10.UiStyle.TEXT.desc, TextColor3 = COL.muted, Text = str })
+				return tl
+			end
+			chipText(1, fmt(math.floor(m.prog)) .. "/" .. fmt(m.goal) .. "  ")
+			local mi = L15.UiKit.medal(rw, 16, { name = "RewCoin" })
+			if mi then
+				mi.LayoutOrder = 2
+			end
+			chipText(3, fmt(q.rew or 0))
+			if (q.re or 0) > 0 then
+				local ei = L15.UiKit.icon(rw, "egg", 16, { name = "RewEgg" })
+				if ei then
+					ei.LayoutOrder = 4
+				end
+			end
+			if (q.rb or 0) > 0 then
+				local ci = L15.UiKit.icon(rw, "clover", 16, { name = "RewLuck" })
+				if ci then
+					ci.LayoutOrder = 5
+				end
+			end
 			local ready = m.done and not m.claimed
 			local b = make("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(L15.ShopView.BUTTON.w, L15.ShopView.BUTTON.h), Selectable = true, Text = m.claimed and "Fait" or (ready and "Réclamer" or "…"), Font = FONT, TextSize = L10.UiStyle.TEXT.button, BackgroundColor3 = ready and COL.green or COL.dis, TextColor3 = ready and COL.dark or COL.disText, AutoButtonColor = ready }, f)
 			corner(b, L10.UiStyle.RADIUS.button)
@@ -2123,7 +2354,17 @@ function render()
 					addRow({ icon = "", iconKey = "r_calendrier", title = "Rattrapage payant", desc = "Bientôt disponible.", btn = "Bientôt", btnColor = COL.dis })
 				end
 			end
-			text(scroll, { Name = "CalBag", Size = UDim2.new(1, -8, 0, 28), TextSize = L10.UiStyle.TEXT.rowTitle, TextColor3 = COL.muted, Text = "Parchemins " .. (cal.scrolls or 0) .. " · Plumes " .. (cal.plumes or 0) .. " · Jetons " .. (cal.ftokens or 0) })
+			-- retours Studio 4 (« plume ») : sac du calendrier en 3 pastilles dessinées (parchemin, plume, jeton), compteurs du serveur (cal.scrolls / plumes / ftokens)
+			local bag = make("Frame", { Name = "CalBag", Size = UDim2.new(1, -8, 0, 34), BackgroundTransparency = 1, Active = false }, scroll)
+			make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6) }, bag)
+			for _, it in ipairs({ { "scroll", "Parchemins", cal.scrolls }, { "feather", "Plumes", cal.plumes }, { "medal", "Jetons", cal.ftokens } }) do
+				local chip = make("Frame", { Name = "Bag_" .. it[1], Size = UDim2.new(1 / 3, -4, 1, 0), BackgroundColor3 = COL.pill, BorderSizePixel = 0, Active = false }, bag)
+				corner(chip, 17)
+				L15.soft(chip, COL.line, 0.6, 1)
+				L15.UiKit.icon(chip, it[1], 22, { position = UDim2.new(0, 8, 0.5, 0), anchor = Vector2.new(0, 0.5) })
+				local tl = text(chip, { Name = "BagText", Position = UDim2.fromOffset(34, 0), Size = UDim2.new(1, -38, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, TextSize = L10.UiStyle.TEXT.desc, TextColor3 = COL.text, Text = it[2] .. " " .. tostring(tonumber(it[3]) or 0) })
+				L10.fit(tl, L10.UiStyle.TEXT.desc, 11)
+			end
 		end
 	elseif panel.name == "bonus" then
 		if L15.renderBonus then
@@ -3257,7 +3498,12 @@ task.spawn(function()
 end)
 RState.OnClientEvent:Connect(function(snap)
 	local prevCal = state and state.cal or nil
+	local prevUp = state and state.up or nil
 	state = snap
+	local upMsg = L15.upgradeFeedback(prevUp, snap.up) -- retours Studio 4 : achat d'amélioration confirmé par le serveur -> toast visible
+	if upMsg then
+		toast(upMsg, nil, 2)
+	end
 	local claimedDay = L15.CalendarOpenFx.dayClaimed(prevCal, snap.cal) -- 2026-12-16 : jour du calendrier confirmé par le serveur -> ouverture d'œuf
 	if claimedDay then
 		L15.CalendarOpenFx.play({

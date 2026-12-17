@@ -494,7 +494,7 @@ local function customPet(petIdx, size)
 		if not clone:IsA("Model") then
 			error("pas un Model")
 		end
-		local height = Config.petTargetHeight(Config.PETS[petIdx].tier, size.scale, petIdx) -- lot B : plafond de hauteur de l'espèce
+		local height = Config.petWorldHeight(Config.PETS[petIdx].tier, size.scale, petIdx) -- lot B : plafond de hauteur de l'espèce ; RETOURS STUDIO 4 : hauteur du monde (x 0,75)
 		-- LOT TAILLE (cause racine) : pivot remis sur les axes du monde et orientation corrigée AVANT toute mesure ; hauteur mesurée sur la boîte
 		-- ALIGNÉE SUR LE MONDE (Assets.worldBox), jamais dans le repère d'une pièce tournée par l'import (profondeur prise pour la hauteur)
 		if not AssetsMod.alignPivot(clone) then
@@ -511,7 +511,7 @@ local function customPet(petIdx, size)
 			error(why)
 		end
 		-- garde-fou (audit modèles) : un modèle plat ou couché a la bonne hauteur mais une emprise géante ; emprise <= min(3 h, 2 x plafond) ; hauteur <= plafond ABSOLU
-		local okG, whyG = AssetsMod.clampModel(clone, AssetsMod.petLimits(height, Config.petHeightCap(petIdx)), AssetsMod.worldBox)
+		local okG, whyG = AssetsMod.clampModel(clone, AssetsMod.petLimits(height, Config.petWorldCap(petIdx)), AssetsMod.worldBox)
 		if not okG then
 			error(whyG)
 		end
@@ -566,7 +566,7 @@ local function evolveLook(model, f, lift, labelY, petIdx, size)
 		model:ScaleTo(model:GetScale() * k)
 	end)
 	if petIdx then -- forme agrandie (Blender ET procédural, lot taille) : emprise et hauteur revérifiées sous le plafond de l'espèce, boîte alignée sur le monde
-		local cap = Config.petHeightCap(petIdx)
+		local cap = Config.petWorldCap(petIdx)
 		local okG, f = AssetsMod.clampModel(model, AssetsMod.petLimits(cap, cap), AssetsMod.worldBox)
 		if okG and type(f) == "number" then
 			k = k * f
@@ -667,7 +667,7 @@ function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 	end
 	-- lot B : échelle du pet procédural = rapport des hauteurs cibles (taille / Normal) de Config.petTargetHeight : mêmes proportions et même plafond
 	-- par espèce que les modèles Blender (avant : min(scale, 1,6), Géant et Colossal presque identiques)
-	local R = 0.9 * (Config.petTargetHeight(def.tier, size.scale, petIdx) / Config.petTargetHeight(def.tier, 1, petIdx)) * math.min(math.max(def.scale or 1, 0.7), 1.3) -- pet procédural : même échelle réduite que les modèles Blender ; lot 11 : taille propre de l'espèce (def.scale, 1 par défaut)
+	local R = 0.9 * Config.PET_CEILING.worldK * (Config.petTargetHeight(def.tier, size.scale, petIdx) / Config.petTargetHeight(def.tier, 1, petIdx)) * math.min(math.max(def.scale or 1, 0.7), 1.3) -- pet procédural : même échelle réduite que les modèles Blender ; lot 11 : taille propre de l'espèce (def.scale, 1 par défaut)
 	local model = Instance.new("Model")
 	model.Name = "Pet"
 
@@ -819,8 +819,8 @@ function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 	-- LOT TAILLE : le pet procédural (corps + oreilles longues, antennes, auréole, tentacules : 2 à 3,8 R de haut) est MESURÉ et ramené sous le plafond
 	-- absolu de sa rareté (Config.petHeightCap) : avant, aucune mesure (Colossal à grandes oreilles et échelle d'espèce 1,3 : jusqu'à ~7,5 studs).
 	local labelY = 2.3 * R + 1.5
-	local procCap = Config.petHeightCap(petIdx)
-	local okC, fC = AssetsMod.clampModel(model, AssetsMod.petLimits(math.min(procCap, Config.petTargetHeight(def.tier, size.scale, petIdx)), procCap), AssetsMod.worldBox)
+	local procCap = Config.petWorldCap(petIdx)
+	local okC, fC = AssetsMod.clampModel(model, AssetsMod.petLimits(math.min(procCap, Config.petWorldHeight(def.tier, size.scale, petIdx)), procCap), AssetsMod.worldBox)
 	if okC and type(fC) == "number" and fC < 1 then
 		lift, labelY = lift * fC, labelY * fC
 	end
@@ -1644,6 +1644,13 @@ function Builder.gateDiameter(t, C)
 		d = math.min(d, 2 * edge)
 	end
 	return d
+end
+-- RETOURS STUDIO 4 (« œufs mal posés ») : hauteur du centre d'un œuf de nid au-dessus du sol du nid. Paille de 0,3 centrée à NEST_STRAW_Y (dessus à
+-- 0,87) ; la coque (Config.eggHeight : 1,8 à 2,8) s'y enfonce de NEST_SINK. Avant : centre à 3,2 du sol, l'œuf flottait de 0,8 à 1,3 stud. Pur, testé.
+Builder.NEST_STRAW_Y = 0.72
+Builder.NEST_SINK = 0.15
+function Builder.nestEggY(tier)
+	return Builder.NEST_STRAW_Y + 0.15 - Builder.NEST_SINK + Config.eggHeight(tier) / 2
 end
 Builder.CASTLE_ENTRY_PARTS = { CastleEntry = true, CastleGatePillar = true, CastleGateTop = true, CastleBoard = true } -- portique du Château, à la porte du donjon
 Builder.PEDESTAL_Y = 0.62
@@ -3215,14 +3222,18 @@ function Builder.build()
 			else
 				logWarn("Builder", "haie du territoire " .. t.key .. " : " .. tostring(nE))
 			end
-			local ex, ez = t.entry.x, t.entry.z
-			torch(Vector3.new(ex - 4, 0, ez), folder)
-			torch(Vector3.new(ex + 4, 0, ez), folder)
+			-- RETOURS STUDIO 4 : torches et panneau hors du chemin et de l'approche (MapGeo.entryProps, pur et testé), au niveau du sol de l'entrée
+			-- (avant : ± 4 et + 8 en X, plantés dans le sentier de Gus ouest ; sous le plateau à Zed)
+			local ep = G.entryProps(t)
+			for _, tp in ipairs(ep.torches) do
+				torch(Vector3.new(tp[1], G.groundY(tp[1], tp[2]) - y0, tp[2]), folder) -- relatif : le dossier est relevé de y0 (liftFolder)
+			end
 			-- REFONTE V3 : UN seul panneau par territoire, à son entrée (nom, étoiles, gardiens) ; l'ancien mât à drapeau planté dans le territoire est retiré
-			local dx, dz = ex + 8, ez
+			local dx, dz = ep.sign.x, ep.sign.z
+			local sy = G.groundY(dx, dz) - y0 -- relatif : le dossier est relevé de y0 (liftFolder)
 			local count = #t.posts
-			local post = part({ Name = "DifficultySign", Size = Vector3.new(0.8, 6, 0.8), Position = Vector3.new(dx, 3, dz), Color = Color3.fromRGB(110, 76, 46), Material = Enum.Material.Wood, CanCollide = false }, folder)
-			local board = part({ Name = "DifficultyBoard", Size = Vector3.new(7, 3, 0.5), Position = Vector3.new(dx, 6.8, dz), Color = Color3.fromRGB(70, 50, 36), Material = Enum.Material.WoodPlanks, CanCollide = false }, folder)
+			local post = part({ Name = "DifficultySign", Size = Vector3.new(0.8, 6, 0.8), Position = Vector3.new(dx, sy + 3, dz), Color = Color3.fromRGB(110, 76, 46), Material = Enum.Material.Wood, CanCollide = false }, folder)
+			local board = part({ Name = "DifficultyBoard", Size = Vector3.new(7, 3, 0.5), CFrame = CFrame.lookAt(Vector3.new(dx, sy + 6.8, dz), Vector3.new(dx + ep.sign.fx, sy + 6.8, dz + ep.sign.fz)), Color = Color3.fromRGB(70, 50, 36), Material = Enum.Material.WoodPlanks, CanCollide = false }, folder)
 			local dl = sign(board, riv.emoji .. " " .. riv.name .. "\n" .. string.rep("⭐", riv.stars) .. string.rep("☆", 5 - riv.stars) .. " · " .. count .. " gardien" .. (count > 1 and "s" or ""), Color3.fromRGB(255, 220, 120), 0, 200)
 			dl.TextSize = 16
 			post.Anchored = true
@@ -3278,12 +3289,17 @@ function Builder.build()
 		end
 		for ni, np in ipairs(t.nests or {}) do
 			local nx, nz = np[1], np[2]
+			-- RETOURS STUDIO 4 : l'œuf du nid repose dans la paille (Builder.nestEggY) au sol DU NID (G.groundY) ; avant il était centré à 3,2 studs du
+			-- sol et flottait de 0,8 à 1,3 stud au-dessus de la paille. Tertre et paille : relatifs au dossier, relevé ensuite de y0 (liftFolder).
+			local ny = G.groundY(nx, nz)
+			local dy = ny - y0
 			-- VAGUE 1 : tertre POSÉ sur l'herbe (centre 0,35, épaisseur 0,7 : bas à 0 ; avant il flottait de 0,65), paille dessus (0,72)
-			local mound = part({ Name = "Nest", Size = Vector3.new(0.7, 6, 6), CFrame = CFrame.new(nx, 0.35, nz) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(120, 84, 56), Material = Enum.Material.Wood, CanCollide = false }, folder)
-			part({ Name = "NestStraw", Size = Vector3.new(0.3, 4.4, 4.4), CFrame = CFrame.new(nx, 0.72, nz) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(226, 196, 120), Material = Enum.Material.Fabric, CanCollide = false }, folder)
-			Scenery.marker(sceneryHelpers, Vector3.new(nx, 0.5 + ni * 0.06, nz), folder, "✋", 8) -- hauteurs distinctes : nids proches (enclos sauvage) sans z-fighting
+			local mound = part({ Name = "Nest", Size = Vector3.new(0.7, 6, 6), CFrame = CFrame.new(nx, dy + 0.35, nz) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(120, 84, 56), Material = Enum.Material.Wood, CanCollide = false }, folder)
+			part({ Name = "NestStraw", Size = Vector3.new(0.3, 4.4, 4.4), CFrame = CFrame.new(nx, dy + Builder.NEST_STRAW_Y, nz) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(226, 196, 120), Material = Enum.Material.Fabric, CanCollide = false }, folder)
+			Scenery.marker(sceneryHelpers, Vector3.new(nx, dy + 0.5 + ni * 0.06, nz), folder, "✋", 8) -- hauteurs distinctes : nids proches (enclos sauvage) sans z-fighting
 			sceneryParts += 1
-			result.nests[#result.nests + 1] = { rival = nestRival, terr = t.key, weights = (not riv) and t.data.weights or nil, pos = Vector3.new(nx, 3.2 + y0, nz), mound = mound, folder = folder, egg = nil, rt = math.random() * 6 }
+			local ground = Vector3.new(nx, ny, nz)
+			result.nests[#result.nests + 1] = { rival = nestRival, terr = t.key, weights = (not riv) and t.data.weights or nil, pos = ground + Vector3.new(0, Builder.nestEggY(Config.TIER_COUNT), 0), ground = ground, mound = mound, folder = folder, egg = nil, rt = math.random() * 6 }
 		end
 		-- gardiens : un par poste ; territoire = disque du territoire (clampToDisc), patrouille de ± patrolHalf autour du poste
 		for _, post in ipairs(t.posts) do
@@ -3927,8 +3943,9 @@ function Builder.carousel(world, dress)
 	end
 	local base = p({ Name = "CarouselBase", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.8, C.platformR * 2, C.platformR * 2), CFrame = CFrame.new(C.x, 0.4, C.z) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(176, 166, 148), Material = Enum.Material.Cobblestone })
 	p({ Name = "CarouselRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, C.platformR * 2 - 1.5, C.platformR * 2 - 1.5), CFrame = CFrame.new(C.x, 0.9, C.z) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(255, 214, 90), Material = Enum.Material.SmoothPlastic, CanCollide = false })
-	local pillar = p({ Name = "CarouselPillar", Size = Vector3.new(2.2, 7, 2.2), Position = Vector3.new(C.x, 4.3, C.z), Color = Color3.fromRGB(120, 96, 70), Material = Enum.Material.Wood })
-	sign(pillar, "🥚 CARROUSEL D'ŒUFS\nChoisis l'œuf que tu veux : prix fixe, jamais un tirage", Color3.fromRGB(255, 232, 160), 6.5, 330).Parent.MaxDistance = 120
+	local PL = C.pillar or { w = 2.2, h = 7 }
+	local pillar = p({ Name = "CarouselPillar", Size = Vector3.new(PL.w, PL.h, PL.w), Position = Vector3.new(C.x, 0.8 + PL.h / 2, C.z), Color = Color3.fromRGB(120, 96, 70), Material = Enum.Material.Wood })
+	sign(pillar, "🥚 CARROUSEL D'ŒUFS\nChoisis l'œuf que tu veux : prix fixe, jamais un tirage", Color3.fromRGB(255, 232, 160), PL.h / 2 + 2.5, 330).Parent.MaxDistance = 120
 	base:SetAttribute("CenterX", C.x)
 	base:SetAttribute("CenterZ", C.z)
 	local tiers = {}
@@ -3945,13 +3962,15 @@ function Builder.carousel(world, dress)
 		-- le halo de rareté est celui d'EggAura (client, plafonné). Reconstruit à l'arrivée des modèles (Builder.refreshCarousel). Le client fait
 		-- tourner la Part : le modèle soudé suit.
 		local look = Config.EggFx.Enabled and Config.eggLook(t) or nil
-		local egg = part({ Name = "CarouselEgg" .. t, Size = Vector3.new(2.4, 3.2, 2.4), Color = look and look.color or Config.TIERS[t].color, Material = look and Enum.Material[look.material] or Enum.Material.SmoothPlastic, CanCollide = false, CanTouch = false }, nil)
+		local es = C.eggScale or 1 -- RETOURS STUDIO 4 : œufs du carrousel réduits (forme procédurale et modèle Blender)
+		local egg = part({ Name = "CarouselEgg" .. t, Size = Vector3.new(2.4 * es, 3.2 * es, 2.4 * es), Color = look and look.color or Config.TIERS[t].color, Material = look and Enum.Material[look.material] or Enum.Material.SmoothPlastic, CanCollide = false, CanTouch = false }, nil)
 		egg:SetAttribute("Tier", t)
 		CollectionService:AddTag(egg, "EggAura")
 		local mesh = Instance.new("SpecialMesh")
 		mesh.MeshType = Enum.MeshType.Sphere
 		mesh.Parent = egg
-		if dress == true and dressEgg(egg, t) then -- jamais pendant Builder.build (budget de Parts de la carte compté juste après)
+		local mx = Config.eggMaxSize()
+		if dress == true and dressEgg(egg, t, { height = Config.eggHeight(t) * es, maxSize = { w = mx.w * es, h = mx.h * es } }) then -- jamais pendant Builder.build (budget de Parts de la carte compté juste après)
 			mesh:Destroy()
 		end
 		egg.CFrame = CFrame.new(C.x + math.cos(a0) * C.ringR, C.eggY, C.z + math.sin(a0) * C.ringR)
@@ -3973,7 +3992,7 @@ function Builder.carousel(world, dress)
 		pr:SetAttribute("Tier", t)
 		pr.Parent = egg
 		CollectionService:AddTag(pr, "EggCarousel")
-		sign(egg, Config.TIERS[t].name .. (price > 0 and (" · " .. Config.fmt(price) .. " 🪙") or " · Robux"), Config.TIERS[t].color, 3.2, 200)
+		sign(egg, Config.TIERS[t].name .. (price > 0 and (" · " .. Config.fmt(price) .. " 🪙") or " · Robux"), Config.TIERS[t].color, C.labelY or 3.2, 200, { maxDist = C.labelDist })
 	end
 	return folder
 end

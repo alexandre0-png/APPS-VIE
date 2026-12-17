@@ -114,8 +114,9 @@ function BattleScene.create(o)
 	local st0 = o.payload or {}
 	local mode = L.mode(st0)
 	local ground = L.ground(mode)
-	local pal = L.palette(ground)
 	local view0 = o.view
+	local foe0 = view0 and view0.sides and view0.sides[2] and view0.sides[2].units and view0.sides[2].units[view0.sides[2].active or 1]
+	local pal = type(L.ambience) == "function" and L.ambience(ground, foe0 and foe0.type) or L.palette(ground) -- retours Studio 4 : ambiance du type adverse
 	local nMe = #(view0.sides[1].units or {})
 	local nFoe = #(view0.sides[2].units or {})
 	local plan = L.plan({ reduced = o.reduced == true, units1 = nMe, units2 = nFoe })
@@ -150,6 +151,16 @@ function BattleScene.create(o)
 		end
 		flatCylinder("Ground", 0, -0.5, -2, 92, 1, pal.ground)
 		flatCylinder("Rim", 0, -0.9, -2, 100, 0.8, pal.rim)
+		-- retours Studio 4 : gradins en arc et bannières à la couleur du type adverse (plan.stands / plan.banners, comptés dans le plafond de 220)
+		if type(L.standSpots) == "function" then
+			for i, sp in ipairs(L.standSpots(plan.stands or 0)) do
+				local cf = CFrame.new(sp.x, 2, sp.z) * CFrame.Angles(0, math.rad(sp.rot), 0)
+				part({ Name = "Stand" .. i, Size = Vector3.new(sp.w, 4, 7), CFrame = cf, Color = rgb(pal.stand or pal.rim), Material = Enum.Material.Concrete })
+				if i <= (plan.banners or 0) then
+					part({ Name = "Banner" .. i, Size = Vector3.new(math.min(3, sp.w * 0.3), 5, 0.3), CFrame = cf * CFrame.new(0, 4.5, 3.2), Color = rgb(pal.banner or pal.rim), Material = Enum.Material.Fabric })
+				end
+			end
+		end
 		local spots = L.decorSpots(plan.decor)
 		for i, sp in ipairs(spots) do
 			if ground == "sand" then -- colonnade du colisée
@@ -172,6 +183,11 @@ function BattleScene.create(o)
 			props.TextColor3 = props.TextColor3 or rgb(U.text)
 			props.TextSize = props.TextSize or 14
 			props.ZIndex = props.ZIndex or 8
+			-- retours Studio 4 : lisibilité (contour sombre léger autour de chaque texte de la scène, aucune instance de plus)
+			if props.TextStrokeTransparency == nil then
+				props.TextStrokeTransparency = 0.55
+				props.TextStrokeColor3 = Color3.fromRGB(6, 10, 14)
+			end
 			return make("TextLabel", props, parent)
 		end
 		local function button(name, text, color, textColor)
@@ -190,6 +206,7 @@ function BattleScene.create(o)
 			c.frame = make("Frame", { Name = name, BackgroundColor3 = rgb(U.card), BackgroundTransparency = 0.06, BorderSizePixel = 0, ZIndex = 6 }, root)
 			make("UICorner", { CornerRadius = UDim.new(0, 12) }, c.frame)
 			make("UIStroke", { Color = rgb(U.cardStroke), Thickness = 2 }, c.frame)
+			make("UIGradient", { Name = "CardShade", Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(178, 188, 200)) }, c.frame) -- retours Studio 4 : relief de la carte
 			c.accent = make("Frame", { Name = "Accent", BackgroundColor3 = rgb(L.NEUTRAL_COLOR), BorderSizePixel = 0, ZIndex = 7 }, c.frame)
 			c.iconText = label(c.frame, { Name = "IconText", TextSize = 18, Text = "" })
 			c.iconImage = nil
@@ -199,6 +216,7 @@ function BattleScene.create(o)
 			make("UICorner", { CornerRadius = UDim.new(0, 6) }, c.barBg)
 			c.fill = make("Frame", { Name = "HpFill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(U.hp), BorderSizePixel = 0, ZIndex = 8 }, c.barBg)
 			make("UICorner", { CornerRadius = UDim.new(0, 6) }, c.fill)
+			make("UIGradient", { Name = "HpShine", Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(196, 196, 196)) }, c.fill) -- barre de PV bombée (la couleur reste celle des PV)
 			if isMe then
 				c.hp = label(c.frame, { Name = "HpText", TextSize = 14, Text = "", TextXAlignment = Enum.TextXAlignment.Left })
 			end
@@ -1441,6 +1459,11 @@ function BattleScene.create(o)
 	-- cible, nombre de dégâts coloré par efficacité avec icône et début du défilement des PV. Coups décalés (cadence de BattleLayout, divisée par la vitesse). « Passer »
 	-- annule ce qui n'a pas démarré. Retourne la durée totale (s) pour différer le remplacement d'une créature. Ne touche JAMAIS au serveur ni au minuteur du tour.
 	function scene.cues(events)
+		-- retours Studio 4 : un nouveau tour TERMINE aussitôt les animations du précédent (jamais deux tours superposés ni de retard qui s'accumule ;
+		-- le joueur qui joue vite n'attend jamais l'affichage)
+		if (S.busyUntil or 0) > os.clock() then
+			S.skipGen = S.skipGen + 1
+		end
 		local gen = S.skipGen
 		S.hitAt = {}
 		local tl = L.timeline(events, S.speed) -- chronologie partagée avec les sons et les effets de type de BattleUi

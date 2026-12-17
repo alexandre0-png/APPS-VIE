@@ -708,10 +708,25 @@ function Hatch3D.new(deps)
 			if plan.sparks > 0 then
 				sparks(plan.sparks, cur.item.color or Color3.new(1, 1, 1))
 			end
-			if plan.halo then -- halo discret de la couleur de rareté (raretés élevées seulement)
-				tween(glow, 0.4, { BackgroundTransparency = 0.72, Size = UDim2.fromScale(0.6, 0.6) })
+			if plan.showcase and type(Plan.showcaseAt) == "function" then -- retours Studio 4 : grande rareté, le pet sort en silhouette (lumière montée pas à pas plus bas)
+				vp.LightColor, vp.Ambient = Color3.fromRGB(26, 26, 34), Color3.fromRGB(8, 8, 12)
+			else
+				if plan.halo then -- halo discret de la couleur de rareté (raretés élevées seulement)
+					tween(glow, 0.4, { BackgroundTransparency = 0.72, Size = UDim2.fromScale(0.6, 0.6) })
+				end
+				tween(vp, 0.6, { LightColor = Color3.fromRGB(255, 250, 240), Ambient = Color3.fromRGB(160, 160, 172) })
 			end
-			tween(vp, 0.6, { LightColor = Color3.fromRGB(255, 250, 240), Ambient = Color3.fromRGB(160, 160, 172) })
+		end
+		if cur.revealed and plan.showcase and not cur.lit and type(Plan.showcaseAt) == "function" then -- révélation progressive : silhouette -> pet éclairé, halo qui s'ouvre
+			local k = Plan.showcaseAt(plan, t) or 1
+			local tint = cur.item.color or Color3.new(1, 1, 1)
+			vp.LightColor = Color3.fromRGB(26, 26, 34):Lerp(Color3.fromRGB(255, 250, 240):Lerp(tint, 0.15), k)
+			vp.Ambient = Color3.fromRGB(8, 8, 12):Lerp(Color3.fromRGB(160, 160, 172), k)
+			glow.BackgroundTransparency = 1 - 0.28 * k
+			glow.Size = UDim2.fromScale(0.3 + 0.3 * k, 0.3 + 0.3 * k)
+			if k >= 1 then
+				cur.lit = true
+			end
 		end
 		-- pet
 		if pet then

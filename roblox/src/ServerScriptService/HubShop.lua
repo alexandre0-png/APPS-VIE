@@ -18,6 +18,9 @@ HubShop.MAX_PARTS = { egg_shop = 90, egg_display = 14, price_sign = 8, egg_crate
 -- Taille attendue de chaque modèle (audit/A5_MODELES_MARCHE.md B4/B5) : `span` = plus grande arête horizontale, `height` = hauteur. Avant l'audit
 -- « modèles mal dimensionnés », put() posait le FBX à sa taille NATIVE : livré en centimètres (100 fois trop grand, comme le kiosque et les étals
 -- vendeurs du même envoi), la boutique devenait un mur géant (planche 30 x 5 -> 3000 x 500) et une dalle unie (texture étirée 100 fois : sans détail).
+-- RETOURS STUDIO 4 (« enlève les trucs d'œufs gratuits, sans défenseur ») : les 2 caisses d'œufs posées aux côtés de la boutique sont du décor pur
+-- (aucune invite, aucun gardien, rien à prendre) et se lisaient comme des œufs libres : retirées. Remettre true pour les reposer.
+HubShop.EGG_CRATES = false
 HubShop.SIZE = { egg_shop = { span = 12 }, egg_display = { height = 3.2 }, price_sign = { height = 3 }, egg_crate = { span = 2.5 }, stall = { span = 10 } }
 HubShop.SIZE_TOLERANCE = 0.25 -- à +-25 % de la taille attendue : rendu livré conservé tel quel
 HubShop.SIZE_RATIO = 200 -- au-delà de 200 fois (ou en deçà de 1/200) : dimensions absurdes, modèle refusé (le procédural reste)
@@ -128,7 +131,7 @@ function HubShop.layout(Config)
 		out.displays[i] = { tier = t, x = x, z = z }
 		out.signs[i] = { tier = t, x = x + fx * 1.9, z = z + fz * 1.9 }
 	end
-	for i, side in ipairs({ -1, 1 }) do
+	for i, side in ipairs(HubShop.EGG_CRATES and { -1, 1 } or {}) do
 		local lat = math.min(8.2, hl.r * 0.8)
 		out.crates[i] = { x = cx + fx * 2.5 + sx * side * lat, z = cz + fz * 2.5 + sz * side * lat }
 	end

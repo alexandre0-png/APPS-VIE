@@ -245,7 +245,7 @@ return function(env)
 	suite("Carte (passe 2) : décor et chemins (dégagement de " .. CLEAR .. " studs, chevauchements, hauteur, eau)")
 	local function report(label, list)
 		if #list > 0 then
-			print("  [carte] " .. label .. " (" .. #list .. ") : " .. table.concat(list, " ; ", 1, math.min(#list, 8)))
+			print("  [carte] " .. label .. " (" .. #list .. ") : " .. table.concat(list, " ; ", 1, math.min(#list, 40)))
 		end
 	end
 	local nearPath, overlaps, badY, wet = {}, {}, {}, {}
@@ -799,9 +799,11 @@ return function(env)
 	local extras = {}
 	for _, t in ipairs(G.terrs) do
 		if t.rival > 0 then
-			extras[#extras + 1] = { src = "torche " .. t.key, x = t.entry.x - 4, z = t.entry.z, r = 0.8 }
-			extras[#extras + 1] = { src = "torche " .. t.key, x = t.entry.x + 4, z = t.entry.z, r = 0.8 }
-			extras[#extras + 1] = { src = "panneau " .. t.key, x = t.entry.x + 8, z = t.entry.z, r = 3.5 }
+			local ep = G.entryProps(t) -- RETOURS STUDIO 4 : positions réelles (hors chemins), plus ± 4 / + 8 en X
+			for _, tp in ipairs(ep.torches) do
+				extras[#extras + 1] = { src = "torche " .. t.key, x = tp[1], z = tp[2], r = 0.8 }
+			end
+			extras[#extras + 1] = { src = "panneau " .. t.key, x = ep.sign.x, z = ep.sign.z, r = 3.5 }
 		end
 	end
 	for _, t in ipairs(G.terrs) do
@@ -1394,5 +1396,283 @@ return function(env)
 		check("Culling : distance à un rectangle (0 dedans, exacte dehors) ; zones rectangulaires et circulaires", CullingM.distanceToRect(5, 5, { x0 = 0, x1 = 10, z0 = 0, z1 = 10 }) == 0 and CullingM.distanceToRect(13, 14, { x0 = 0, x1 = 10, z0 = 0, z1 = 10 }) == 5 and CullingM.distanceToZone(20, 0, { x = 0, z = 0, radius = 5 }) == 15)
 		local srcCull = fs.readFile("roblox/src/StarterPlayerScripts/Culling.client.lua")
 		check("Culling (client) : zones hors carte branchées, distance au personnage OU à la caméra de cinématique (Scriptable seulement), contrôle ≤ 0,25 s", srcCull:find("Culling.offMapZones(", 1, true) ~= nil and srcCull:find("cam.CameraType ~= Enum.CameraType.Scriptable", 1, true) ~= nil and srcCull:find("math.min(d, Culling.distanceToZone(camPos.X, camPos.Z, zone))", 1, true) ~= nil and srcCull:find("math.min(Config.Culling.interval, 0.25)", 1, true) ~= nil)
+
+		---------------------------------------------------------------- 9. RETOURS STUDIO 4 : couloirs de circulation libres (démarrage réel)
+		-- « des panneaux et objets bloquent les chemins » (entrée de la base, sortie de l'arène, entrée des domaines) : aucune Part À COLLISION dont
+		-- l'emprise touche un couloir de circulation entre 0,7 et 5,5 studs au-dessus du sol (hauteur d'un avatar : les dalles et les linteaux hauts
+		-- ne gênent pas). Couloirs : chaque chemin (largeur pleine, 6 ou 10), le couloir d'entrée de l'arène (14), l'approche de chaque domaine (du
+		-- chemin le plus proche à son entrée, largeur 6). Hors couloir : l'intérieur de la place (carrousel, contrôlé à part), du marché, de l'arène,
+		-- des domaines et des plateformes de base (zones de jeu), et le tablier des ponts (garde-corps au bord du passage, contrôlés par la passe 4).
+		suite("Retours Studio 4 : couloirs de circulation libres (chemins, entrée de l'arène, approches des domaines, entrées des bases)")
+		local AGm = load("roblox/src/ReplicatedStorage/ArenaGate.lua", "ArenaGate")
+		local corridors = {}
+		for _, s in ipairs(G.pathSegs) do
+			corridors[#corridors + 1] = { ax = s[1], az = s[2], bx = s[3], bz = s[4], half = s.half, name = "chemin " .. s.name, path = true }
+		end
+		do
+			local cor = AGm.corridor(M2.arena)
+			corridors[#corridors + 1] = { ax = cor.x + cor.ux * cor.r0, az = cor.z + cor.uz * cor.r0, bx = cor.x + cor.ux * cor.r1, bz = cor.z + cor.uz * cor.r1, half = cor.half, name = "entrée de l'arène", arena = true }
+		end
+		for _, t in ipairs(G.terrs) do
+			-- approche : du point le plus proche du réseau de chemins jusqu'à l'entrée du domaine
+			local best, bx, bz = math.huge, t.entry.x, t.entry.z
+			for _, s in ipairs(G.pathSegs) do
+				local dx, dz = s[3] - s[1], s[4] - s[2]
+				local l2 = dx * dx + dz * dz
+				local u = l2 > 0 and math.max(0, math.min(1, ((t.entry.x - s[1]) * dx + (t.entry.z - s[2]) * dz) / l2)) or 0
+				local px, pz = s[1] + dx * u, s[2] + dz * u
+				local d = dist(px, pz, t.entry.x, t.entry.z)
+				if d < best then
+					best, bx, bz = d, px, pz
+				end
+			end
+			if best > 0.5 and best < 30 then
+				corridors[#corridors + 1] = { ax = bx, az = bz, bx = t.entry.x, bz = t.entry.z, half = 3, name = "approche de " .. t.key }
+			end
+		end
+		T.corridors = corridors
+		-- distance latérale à l'axe d'un couloir RECTANGULAIRE (pas de bout arrondi : une dalle de chemin s'arrête net) ; math.huge hors de sa longueur
+		local function segD(px, pz, c)
+			local dx, dz = c.bx - c.ax, c.bz - c.az
+			local l2 = dx * dx + dz * dz
+			if l2 < 1e-9 then
+				return math.huge
+			end
+			local u = ((px - c.ax) * dx + (pz - c.az) * dz) / l2
+			if u < 0 or u > 1 then
+				return math.huge
+			end
+			return math.abs((px - c.ax) * dz - (pz - c.az) * dx) / math.sqrt(l2)
+		end
+		-- pièces qui SONT le passage (rampe et garde-corps du pont de pierre, avancée de falaise sous le sentier Court) ou sa destination (cabane du
+		-- lac : le sentier finit à sa porte) ; barrière ZoneGate des domaines verrouillés : contrôlée à part (elle ne doit couper aucun chemin étranger)
+		local PASSAGE = { CastleBridge = true, CastleBridgeRail = true, CastleLedge = true, CabinWalls = true, CabinRoof = true, CabinDoor = true }
+		local function signLike(nm)
+			return nm:find("Sign", 1, true) ~= nil or nm:find("Board", 1, true) ~= nil or nm:find("Plank", 1, true) ~= nil or nm:find("Torch", 1, true) ~= nil
+		end
+		local zonesIn = {
+			{ x = M2.plaza.x, z = M2.plaza.z, r = M2.plaza.r },
+			{ x = M2.market.x, z = M2.market.z, r = M2.market.r },
+		}
+		local function excluded(x, z, c)
+			if c.arena then
+				return false
+			end
+			for _, zz in ipairs(zonesIn) do
+				if dist(x, z, zz.x, zz.z) < zz.r then
+					return true
+				end
+			end
+			if dist(x, z, M2.arena.x, M2.arena.z) < M2.arena.r - 0.5 then
+				return true
+			end
+			for _, t in ipairs(G.terrs) do
+				if dist(x, z, t.x, t.z) < t.r - 0.5 then
+					return true
+				end
+			end
+			for i = 1, #G.bases do
+				if G.distToBase(i, x, z, M2.basePlatform / 2 + 2.4) <= 0 then
+					return true
+				end
+			end
+			for _, b in ipairs(G.bridges or {}) do
+				local hw = (b.axis == "NS") and (b.w / 2) or (b.len / 2)
+				local hl = (b.axis == "NS") and (b.len / 2) or (b.w / 2)
+				if math.abs(x - b.x) <= hw + 0.5 and math.abs(z - b.z) <= hl + 0.5 then
+					return true
+				end
+			end
+			return false
+		end
+		-- emprise horizontale d'une Part factice : rectangle orienté { cx, cz, ax, az (axe X), hu, hv } et bas / haut
+		local function footprint(d)
+			local pr = props(d)
+			local s = pr.Size
+			if not s then
+				return nil
+			end
+			local cfv, pv = pr.CFrame, pr.Position
+			local p = pv
+			if cfv and (pv == nil or (pv.X == 0 and pv.Y == 0 and pv.Z == 0) or rawget(cfv, "LookFlat")) then
+				p = cfv.Position or cfv
+			end
+			if not p then
+				return nil
+			end
+			local x, y, z = p.X, p.Y, p.Z
+			local hu, hv, hh = s.X / 2, s.Z / 2, s.Y / 2
+			local ax, az = 1, 0
+			local shape = tostring(pr.Shape or "")
+			if shape:find("Cylinder", 1, true) then
+				hu, hv, hh = math.max(s.Y, s.Z) / 2, math.max(s.Y, s.Z) / 2, s.X / 2
+			elseif shape:find("Ball", 1, true) then
+				hu, hv, hh = s.X / 2, s.X / 2, s.X / 2
+			end
+			local lf = cfv and rawget(cfv, "LookFlat")
+			if lf then
+				local l = math.sqrt(lf[1] * lf[1] + lf[2] * lf[2])
+				if l > 1e-6 then
+					ax, az = -lf[2] / l, lf[1] / l -- RightVector de CFrame.lookAt
+				end
+			end
+			-- Parts posées dans le repère d'une base (CFrame.lookAt vers la place) : le runtime factice n'applique pas la rotation ; on la refait
+			local a = d.Parent
+			while a and a ~= RT.workspace do
+				local nm = props(a).Name or ""
+				local bi = tonumber(nm:match("^Plot(%d+)$"))
+				if bi and G.bases[bi] then
+					local b = G.bases[bi]
+					local lx, lz = x - b.x, z - b.z
+					x, z = b.x + lx * -b.fz - lz * b.fx, b.z + lx * b.fx - lz * b.fz
+					ax, az = -b.fz, b.fx
+					break
+				end
+				a = a.Parent
+			end
+			return { cx = x, cz = z, ax = ax, az = az, hu = hu, hv = hv, bottom = y - hh, top = y + hh, round = shape:find("Cylinder", 1, true) ~= nil or shape:find("Ball", 1, true) ~= nil }
+		end
+		local blockers = {}
+		local seen = {}
+		for _, d in ipairs(RT.workspace:GetDescendants()) do
+			local nm = d:IsA("BasePart") and (props(d).Name or "?") or ""
+			if d:IsA("BasePart") and not PASSAGE[nm] and nm ~= "ZoneGate" and (props(d).CanCollide ~= false or signLike(nm)) and (props(d).Transparency or 0) < 1 then
+				local f = footprint(d)
+				if f then
+					local gy = G.groundY(f.cx, f.cz)
+					if f.bottom < gy + 5.5 and f.top > gy + 0.7 then
+						-- points d'échantillonnage de l'emprise (centre, coins, milieux des côtés, grille de 1 stud sur les longues pièces)
+						local pts = {}
+						local nu, nv = math.max(2, math.ceil(f.hu * 2)), math.max(2, math.ceil(f.hv * 2))
+						for iu = 0, nu do
+							for iv = 0, nv do
+								local u, v = -f.hu + 2 * f.hu * iu / nu, -f.hv + 2 * f.hv * iv / nv
+								if not f.round or (u * u + v * v <= f.hu * f.hu + 1e-6) then
+									pts[#pts + 1] = { f.cx + f.ax * u - f.az * v, f.cz + f.az * u + f.ax * v }
+								end
+							end
+						end
+						for _, c in ipairs(corridors) do
+							local hit = false
+							for _, q in ipairs(pts) do
+								if segD(q[1], q[2], c) < c.half - 0.05 and not excluded(q[1], q[2], c) then
+									hit = true
+									break
+								end
+							end
+							if hit then
+								local key = (props(d).Name or "?") .. "|" .. c.name
+								if not seen[key] then
+									seen[key] = true
+									blockers[#blockers + 1] = string.format("%s (%.0f, %.0f) dans %s", props(d).Name or "?", f.cx, f.cz, c.name)
+								end
+								break
+							end
+						end
+					end
+				end
+			end
+		end
+		-- MapGeo.entryProps : torches et panneau trouvés (aucun repli) et dégagés pour chaque domaine
+		local epBad = {}
+		for _, t in ipairs(G.terrs) do
+			if t.rival > 0 then
+				local ep = G.entryProps(t)
+				for _, tp in ipairs(ep.torches) do
+					if G.pathEdgeDist(tp[1], tp[2]) < G.ENTRY_CLEAR + 0.7 then
+						epBad[#epBad + 1] = t.key .. " torche"
+					end
+				end
+				for _, k in ipairs({ -G.SIGN_HALF, 0, G.SIGN_HALF }) do
+					local sx, sz = ep.sign.x - ep.sign.fz * k, ep.sign.z + ep.sign.fx * k
+					if G.pathEdgeDist(sx, sz) < G.ENTRY_CLEAR then
+						epBad[#epBad + 1] = t.key .. " panneau"
+					end
+				end
+			end
+		end
+		check("Entrées des domaines : torches et panneau de difficulté à au moins " .. G.ENTRY_CLEAR .. " studs du bord de tout chemin, planche comprise (" .. #epBad .. (#epBad > 0 and " : " .. table.concat(epBad, ", ") or "") .. ")", #epBad == 0)
+		-- portail de Mara : le vantail visible ne bloque jamais (sans collision, attribut Visual que le client respecte) ; la barrière invisible bloque
+		local doorN, doorBad = 0, 0
+		for _, d in ipairs(RT.workspace:GetDescendants()) do
+			if d:IsA("BasePart") and props(d).Name == "ZoneGateDoor" then
+				doorN = doorN + 1
+				if props(d).CanCollide ~= false or d:GetAttribute("Visual") ~= true then
+					doorBad = doorBad + 1
+				end
+			end
+		end
+		local srcAnim = fs.readFile("roblox/src/StarterPlayerScripts/Animations.client.lua")
+		check("Portail de bois des domaines verrouillés : " .. doorN .. " vantail(s) sans collision (Visual) ; le client ne lui rend jamais sa collision (" .. doorBad .. " fautif)",
+			doorN >= 1 and doorBad == 0 and srcAnim:find('gate.CanCollide = gate:GetAttribute("Visual") ~= true', 1, true) ~= nil)
+		report("Parts à collision dans un couloir de circulation", blockers)
+		check("Couloirs : aucune Part à collision (hauteur d'avatar) sur un chemin, dans l'entrée de l'arène ou l'approche d'un domaine (" .. #blockers .. (#blockers > 0 and " : " .. table.concat(blockers, " ; ", 1, math.min(4, #blockers)) or "") .. ")", #blockers == 0)
+
+		-- RETOURS STUDIO 4 : carrousel d'œufs réduit (≤ 60 % de l'ancienne emprise), œufs sur la plateforme, place dégagée autour
+		local function wpos(d) -- Position et CFrame ne sont pas synchronisés dans le Roblox factice : la plus renseignée gagne
+			local pr = props(d)
+			local cfv, pv = pr.CFrame, pr.Position
+			if cfv and (pv == nil or (pv.X == 0 and pv.Y == 0 and pv.Z == 0)) then
+				return cfv.Position or cfv
+			end
+			return pv
+		end
+		local C = Config.CAROUSEL
+		local car = world and world:FindFirstChild("EggCarousel")
+		local cEggs, cBigEgg, cOut = 0, 0, 0
+		for _, d in ipairs(car and car:GetChildren() or {}) do
+			local nm = props(d).Name or ""
+			if nm:sub(1, 11) == "CarouselEgg" then
+				cEggs = cEggs + 1
+				local sz, p = props(d).Size, wpos(d)
+				if not sz or sz.Y > 3.2 * C.eggScale + 1e-6 then
+					cBigEgg = cBigEgg + 1
+				end
+				if not p or dist(p.X, p.Z, C.x, C.z) + 1.2 * C.eggScale > C.platformR then
+					cOut = cOut + 1
+				end
+			end
+		end
+		check(string.format("Carrousel : plateforme r %.1f ≤ 60 %% de l'ancienne (%.1f), %d œufs ≤ %.2f de haut (%d trop grands), tous sur la plateforme (%d dehors), place libre autour (r %d)",
+			C.platformR, C.oldPlatformR, cEggs, 3.2 * C.eggScale, cBigEgg, cOut, M2.plaza.r),
+			C.platformR <= 0.6 * C.oldPlatformR + 1e-6 and C.eggScale <= 0.6 + 1e-6 and cEggs >= 5 and cBigEgg == 0 and cOut == 0 and M2.plaza.r - C.platformR >= 20)
+		-- RETOURS STUDIO 4 : nids des domaines posés au sol du nid (à Zed : sur le plateau, plus enfouis) et œuf posé dans la paille (plus à 3,2 du sol)
+		local BuilderSrc = fs.readFile("roblox/src/ServerScriptService/Builder.lua")
+		local nestN, nestBad, eggN, eggBad = 0, {}, 0, {}
+		for _, d in ipairs(world and world:GetDescendants() or {}) do
+			local pr = props(d)
+			if pr and (pr.Name == "Nest" or pr.Name == "NestStraw") and pr.Shape ~= nil then
+				local p = wpos(d)
+				local want = G.groundY(p.X, p.Z) + (pr.Name == "Nest" and 0.35 or 0.72)
+				if pr.Name == "Nest" then
+					nestN = nestN + 1
+				end
+				if math.abs(p.Y - want) > 0.05 then
+					nestBad[#nestBad + 1] = string.format("%s (%.0f, %.0f) y %.2f au lieu de %.2f", pr.Name, p.X, p.Z, p.Y, want)
+				end
+			end
+			if pr and pr.Name == "Egg" then
+				local prompt = nil
+				for _, c in ipairs(d:GetChildren()) do
+					if props(c).ClassName == "ProximityPrompt" or rawget(c, "ClassName") == "ProximityPrompt" then
+						prompt = c
+					end
+				end
+				if prompt and prompt:GetAttribute("Kind") == "Nest" then
+					eggN = eggN + 1
+					local p = wpos(d)
+					local tier = d:GetAttribute("Tier")
+					local bottom = p.Y - Config.eggHeight(tier) / 2 - G.groundY(p.X, p.Z)
+					if bottom < 0.5 or bottom > 1.0 then
+						eggBad[#eggBad + 1] = string.format("(%.0f, %.0f) bas de coque à %.2f du sol", p.X, p.Z, bottom)
+					end
+				end
+			end
+		end
+		report("Nids mal posés", nestBad)
+		report("Œufs de nid mal posés", eggBad)
+		check("Nids des domaines : " .. nestN .. " tertres et leur paille au sol du nid, Zed compris (" .. #nestBad .. " fautif(s))", nestN >= 12 and #nestBad == 0)
+		check("Œufs des nids : " .. eggN .. " œufs posés dans la paille (bas de coque entre 0,5 et 1 stud du sol ; " .. #eggBad .. " fautif(s))",
+			eggN >= 12 and #eggBad == 0 and BuilderSrc:find("function Builder.nestEggY", 1, true) ~= nil)
 	end
 end
