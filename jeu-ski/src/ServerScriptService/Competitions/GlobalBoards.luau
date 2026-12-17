@@ -57,8 +57,10 @@ local function writeWithRetry(self, board: string, key: string, fn)
 	return false
 end
 
--- Soumet un temps de course validé. Retour : nombre de tableaux mis à jour (0 si temps/entrée invalide).
-function Boards:submitRaceTime(trackId: any, mode: any, playerKey: any, seconds: any, now: number): number
+-- Soumet un temps de course validé. `periods` (facultatif) : { day?, week?, all? } = seulement les périodes où le joueur vient
+-- d'améliorer son propre record (évite 3 écritures par arrivée sans record, budget DataStore) ; nil = les trois.
+-- Retour : nombre de tableaux mis à jour (0 si temps/entrée invalide).
+function Boards:submitRaceTime(trackId: any, mode: any, playerKey: any, seconds: any, now: number, periods: any?): number
 	if type(trackId) ~= "string" or type(mode) ~= "string" or type(playerKey) ~= "string" or playerKey == "" then
 		return 0
 	end
@@ -68,6 +70,9 @@ function Boards:submitRaceTime(trackId: any, mode: any, playerKey: any, seconds:
 	local ms = math.floor(seconds * 1000 + 0.5)
 	local done = 0
 	for period in PERIODS do
+		if type(periods) == "table" and periods[period] ~= true then
+			continue
+		end
 		local board = Boards.boardName("race", trackId, mode, period, now)
 		local ok = writeWithRetry(self, board, playerKey, function(old)
 			if old == nil or ms < old then
@@ -128,6 +133,23 @@ function Boards:addBattleWin(mode: any, playerKey: any, now: number): number
 	return done
 end
 
+-- Purge du cache de lecture : entrées périmées (périodes passées comprises) et plafond dur (aucune croissance sans borne).
+local CACHE_MAX = 128
+local function purge(self, now: number)
+	local ttl = math.max(600, self.cacheSeconds * 20)
+	local n = 0
+	for board, c in self.cache do
+		if now - c.at > ttl then
+			self.cache[board] = nil
+		else
+			n += 1
+		end
+	end
+	if n > CACHE_MAX then
+		self.cache = {}
+	end
+end
+
 local function read(self, board: string, ascending: boolean, count: number, now: number, convert)
 	local c = self.cache[board]
 	if c and now - c.at < self.cacheSeconds then
@@ -135,6 +157,7 @@ local function read(self, board: string, ascending: boolean, count: number, now:
 		return c.list
 	end
 	self.stats.reads += 1
+	purge(self, now)
 	local ok, rows = pcall(self.adapter.top, board, ascending, count)
 	if not ok or type(rows) ~= "table" then
 		return c and c.list or nil -- échec : dernier résultat connu, sinon nil

@@ -60,3 +60,14 @@ Prérequis : build Rojo `jeu-ski/default.project.json`, mode Studio (les pistes 
 - [ ] Freestyle à 2 joueurs : aucune médaille ni podium.
 - [ ] Bataille : chiffre de dégâts au point de touche, flèche rouge dans la bonne direction après un coup, « Manches x – y » à la fin de manche (6 s), « Remis sur le terrain » après chute hors de l'arène (sortir volontairement de l'arène 3 s).
 - [ ] Désynchronisation : joueur qui rejoint tard / quitte en pleine manche, déconnexion pendant l'entracte.
+
+## J. Décor de compétition (2026-12-17) — préparé, NON exécuté
+- [ ] Arène : piquets sur la limite (cohérents avec « Remis sur le terrain » quand on la franchit 3 s), tribunes à l'extérieur, drapeaux bleu/rouge aux forts, lampes allumées la nuit ; aucune collision parasite (glisse, projectiles).
+- [ ] Départ : barrière fermée au lobby, compteur 3-2-1 puis chrono, barrière qui monte pile à `goAt` ; annulation = barrière ouverte ; pas de gêne pour le placement des coureurs.
+- [ ] Arrivée : bannière lisible, compteur figé sur le temps final.
+- [ ] Tableau des records : visible hors piste, lisible de loin sur mobile, noms résolus ; aucune erreur réseau sans classement.
+- [ ] Podium 3D après course et freestyle : posé devant le joueur sans le coincer, noms lisibles, disparaît après 15 s.
+- [ ] Perf mobile : nombre de Parts du décor (arène + 3 pistes) et coût du compteur par image.
+- [ ] Budget Parts mobile par scène : arène ≤ 70 Parts (piquets 24 + chapeaux 24 + 6 tribunes + 4 poteaux/drapeaux + 8 lampes), ≤ 3 pistes à la fois (≈ 20 Parts chacune), podium 3 marches : compter avec l'Explorer en Studio (appareil mobile bas de gamme) et relever la fréquence d'images.
+- [ ] Qualité graphique : au réglage « bas » (< 2), tribunes, drapeaux et chapeaux de piquets absents (piquets, lampes et tableaux restent) ; changer le réglage en jeu reconstruit l'arène sans erreur.
+- [ ] Portillon : en amont de la ligne (6 studs derrière), aucun coureur placé dessus ni à travers, sur toutes les pistes (testé : ≥ 3 studs pour 12 emplacements).
