@@ -4,6 +4,7 @@
 -- La progression combine : assets critiques (ContentProvider:PreloadAsync des images du kit), monde chargé (game:IsLoaded) et profil
 -- serveur reçu (attribut Ski_ProfileLoaded posé par UIController). Aucun yield infini : toutes les attentes ont un délai.
 local ContentProvider = game:GetService("ContentProvider")
+local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,6 +20,7 @@ if not playerGui then
 end
 
 local startedAt = os.clock()
+local SINK_ACTION = "SkiLoadingSink"
 
 -- Couleurs de démarrage (avant que Config soit disponible) : marine -> glace.
 local BOOT_TOP = Color3.fromRGB(14, 38, 84)
@@ -35,15 +37,30 @@ gui.Parent = playerGui
 local root = Instance.new("CanvasGroup")
 root.Name = "Root"
 root.Size = UDim2.fromScale(1, 1)
-root.BackgroundColor3 = Color3.new(1, 1, 1)
+root.BackgroundTransparency = 1
 root.BorderSizePixel = 0
-root.Active = true -- avale les clics pendant le chargement
+root.Active = true -- avale les clics/touches pendant le chargement
+root.Selectable = false
 root.Parent = gui
 
+-- Le dégradé est porté par un Frame dédié : sur un CanvasGroup il teinterait aussi tous les enfants (textes blancs, sommets).
+local skyFrame = Instance.new("Frame")
+skyFrame.Name = "Sky"
+skyFrame.Size = UDim2.fromScale(1, 1)
+skyFrame.BackgroundColor3 = Color3.new(1, 1, 1)
+skyFrame.BorderSizePixel = 0
+skyFrame.Active = true
+skyFrame.ZIndex = 0
+skyFrame.Parent = root
 local sky = Instance.new("UIGradient")
 sky.Color = ColorSequence.new(BOOT_TOP, BOOT_BOTTOM)
 sky.Rotation = 90
-sky.Parent = root
+sky.Parent = skyFrame
+
+-- Manette / clavier : les actions de jeu et de menu sont avalées tant que l'écran est affiché (déliées dans closeGui).
+ContextActionService:BindActionAtPriority(SINK_ACTION, function()
+	return Enum.ContextActionResult.Sink
+end, false, Enum.ContextActionPriority.High.Value + 1000, Enum.UserInputType.Gamepad1, Enum.UserInputType.Keyboard)
 
 local function viewport(): Vector2
 	local size = root.AbsoluteSize
@@ -55,6 +72,7 @@ local function viewport(): Vector2
 end
 
 local function closeGui()
+	ContextActionService:UnbindAction(SINK_ACTION)
 	if gui.Parent then
 		gui:Destroy()
 	end
@@ -75,7 +93,9 @@ local function waitModules()
 	end
 	local uiConfig, assets, locale = child(config, "UI"), child(config, "UIAssets"), child(config, "Locale")
 	local loadingModel, skinModel = child(ui, "LoadingModel"), child(ui, "SkinModel")
-	if not (uiConfig and assets and locale and loadingModel and skinModel) then
+	-- Config/Locale fusionne LocaleUI et LocaleWorld par pcall(require) sans attendre : sans eux, le module serait mis en cache incomplet.
+	local localeUI, localeWorld = child(config, "LocaleUI"), child(config, "LocaleWorld")
+	if not (uiConfig and assets and locale and loadingModel and skinModel and localeUI and localeWorld) then
 		return nil
 	end
 	local ok, deps = pcall(function()
@@ -97,8 +117,9 @@ if not deps then
 		task.wait(0.1)
 	end
 	local tween = TweenService:Create(root, TweenInfo.new(0.5), { GroupTransparency = 1 })
-	tween.Completed:Wait()
-	closeGui()
+	tween.Completed:Once(closeGui)
+	tween:Play()
+	task.delay(3, closeGui) -- filet de sécurité si le tween ne se termine pas
 	return
 end
 
@@ -261,6 +282,20 @@ local function useFallbackBar()
 	end
 end
 
+-- Voile marine translucide derrière statut / conseils : garantit le contraste du texte blanc sur les palettes claires (day, fog, snowfall).
+local scrim = Instance.new("Frame")
+scrim.Name = "Scrim"
+scrim.AnchorPoint = Vector2.new(0.5, 0)
+scrim.BackgroundColor3 = navy
+scrim.BackgroundTransparency = 0.35
+scrim.BorderSizePixel = 0
+scrim.ZIndex = 4
+scrim.Parent = root
+local scrimCorner = Instance.new("UICorner")
+scrimCorner.CornerRadius = UDim.new(0, 14)
+scrimCorner.Parent = scrim
+
+local minFillPx = 0 -- largeur minimale d'un remplissage 9-slice (sinon les coins se chevauchent)
 local statusLabel = newLabel("Status", fontBody, white, UDim2.new(0.6, 0, 0, 28), UDim2.new(0.5, 0, 0.7, 0), 24)
 statusLabel.ZIndex = 6
 outline(statusLabel, 2)
@@ -298,6 +333,8 @@ local function layout()
 	local trackDef = UIAssets.Images.bar_track
 	if trackDef then
 		local s = SkinModel.scaleForBody(trackDef, barH)
+		local rect = SkinModel.sliceRect(trackDef)
+		minFillPx = if rect and trackDef.size then (trackDef.size[1] - (rect[3] - rect[1])) * s else 0
 		for _, img in { track, fill } do
 			if img.ScaleType == Enum.ScaleType.Slice then
 				img.SliceScale = s
@@ -309,7 +346,13 @@ local function layout()
 	tipTitle.Position = UDim2.new(0.5, 0, 0.74, barH + math.floor(18 * scale))
 	tipTitle.Size = UDim2.fromOffset(barW, math.floor(24 * scale + 4))
 	tipLabel.Position = UDim2.new(0.5, 0, 0.74, barH + math.floor(18 * scale) + math.floor(28 * scale + 6))
-	tipLabel.Size = UDim2.fromOffset(barW, math.floor(52 * scale + 8))
+	local tipW = math.floor(math.min(w * 0.92, math.max(barW, 520)))
+	local tipH = math.floor(52 * scale + 8)
+	tipLabel.Size = UDim2.fromOffset(tipW, tipH)
+	local top = math.floor(barH * 1.7) + 8
+	local bottom = barH + math.floor(18 * scale) + math.floor(28 * scale + 6) + tipH + 8
+	scrim.Position = UDim2.new(0.5, 0, 0.74, -top)
+	scrim.Size = UDim2.fromOffset(math.floor(math.min(w * 0.96, math.max(barW, tipW) + 32)), top + bottom)
 end
 layout()
 root:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
@@ -370,10 +413,18 @@ local function setTip(index: number, animate: boolean)
 		write()
 		return
 	end
-	local out = TweenService:Create(tipLabel, TweenInfo.new(cfg.TipFadeSeconds), { TextTransparency = 1 })
+	local stroke = tipLabel:FindFirstChildOfClass("UIStroke")
+	local function fade(to: number): Tween
+		local info = TweenInfo.new(cfg.TipFadeSeconds)
+		if stroke then
+			TweenService:Create(stroke, info, { Transparency = to }):Play()
+		end
+		return TweenService:Create(tipLabel, info, { TextTransparency = to })
+	end
+	local out = fade(1)
 	out.Completed:Once(function()
 		write()
-		TweenService:Create(tipLabel, TweenInfo.new(cfg.TipFadeSeconds), { TextTransparency = 0 }):Play()
+		fade(0):Play()
 	end)
 	out:Play()
 end
@@ -404,7 +455,7 @@ connection = RunService.RenderStepped:Connect(function(dt: number)
 	end
 	local shown = LoadingModel.step(model, dt)
 	fill.Size = UDim2.fromScale(shown, 1)
-	fill.Visible = shown > 0.004
+	fill.Visible = shown > 0.004 and (minFillPx <= 0 or shown * barHolder.AbsoluteSize.X >= minFillPx)
 	local phase = LoadingModel.phase(model)
 	if phase ~= lastPhase then
 		lastPhase = phase

@@ -162,4 +162,41 @@ H.test("script : ReplicatedFirst est mappé, retire l'écran par défaut, borne 
 	end
 end)
 
+H.test("contraste : texte blanc sur le voile marine, sur les 6 palettes (ciel bas et sommets proches)", function()
+	local src = fs.readFile("src/ReplicatedFirst/LoadingScreen.client.luau")
+	local transparency = tonumber(string.match(src, "scrim%.BackgroundTransparency = ([%d%.]+)"))
+	H.ok(transparency ~= nil and transparency <= 0.6, "voile présent et assez opaque")
+	local function lin(c: number): number
+		c = c / 255
+		return if c <= 0.04045 then c / 12.92 else ((c + 0.055) / 1.055) ^ 2.4
+	end
+	local function lum(rgb: { number }): number
+		return 0.2126 * lin(rgb[1]) + 0.7152 * lin(rgb[2]) + 0.0722 * lin(rgb[3])
+	end
+	local navy = { 14, 38, 84 } -- UIAssets.Palette.textOutline
+	local alpha = 1 - (transparency :: number)
+	for id, pal in cfg.Palettes do
+		for _, key in { "bottom", "nearPeak", "farPeak" } do
+			local base = pal[key]
+			local mix = {}
+			for i = 1, 3 do
+				mix[i] = base[i] * (1 - alpha) + navy[i] * alpha
+			end
+			local ratio = 1.05 / (lum(mix) + 0.05)
+			H.ok(ratio >= 4.5, id .. "." .. key .. " contraste " .. string.format("%.2f", ratio))
+		end
+	end
+end)
+
+H.test("script : fond dégradé sur un Frame (pas sur le CanvasGroup), tween joué, dépendances de locale attendues, entrées avalées", function()
+	local src = fs.readFile("src/ReplicatedFirst/LoadingScreen.client.luau")
+	H.ok(string.find(src, "sky.Parent = root", 1, true) == nil, "UIGradient sur le CanvasGroup teinterait les enfants")
+	H.ok(string.find(src, "sky.Parent = skyFrame", 1, true) ~= nil)
+	H.ok(string.find(src, "root.Active = true", 1, true) ~= nil, "écran actif : avale souris et tactile")
+	H.ok(string.find(src, "BindActionAtPriority", 1, true) ~= nil and string.find(src, "UnbindAction", 1, true) ~= nil, "manette avalée puis déliée")
+	H.ok(string.find(src, '"LocaleUI"', 1, true) ~= nil and string.find(src, '"LocaleWorld"', 1, true) ~= nil, "Locale incomplète mise en cache sinon")
+	H.ok(string.find(src, "Completed:Wait()", 1, true) == nil, "attente d'un tween non joué = yield infini")
+	H.ok(string.find(src, "RenderStepped", 1, true) ~= nil and string.find(src, "connection:Disconnect()", 1, true) ~= nil)
+end)
+
 H.finish("ui_loading")
