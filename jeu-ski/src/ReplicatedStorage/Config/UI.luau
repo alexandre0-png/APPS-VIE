@@ -276,7 +276,7 @@ UI.Loading = {
 }
 
 ----------------------------------------------------------------------------------------------------
--- Indices contextuels au premier usage d'une mécanique (une fois par session ; la persistance serveur est à demander à Économie).
+-- Indices contextuels au premier usage d'une mécanique (une fois par session ; persistés côté serveur : Progression.hints, remotes RequestHints et MarkHint).
 -- inMenu = affichable menu ouvert ; les autres attendent la fermeture du menu et la fin du tutoriel.
 UI.Hints = {
 	ShowSeconds = 7,

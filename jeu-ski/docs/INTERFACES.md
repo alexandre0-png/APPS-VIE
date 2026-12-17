@@ -435,3 +435,7 @@ Détail et choix d'équilibrage : `docs/PROGRESSION-RESSENTIE.md`. Toutes les va
 - `MissionReady` (s2c) : `{ id, kind, titleKey, reward }` à l'achèvement d'une mission (toast discret). `ClaimMission(id)` garde son retour booléen ; les montants réellement versés arrivent par l'événement `MissionClaimed` (s2c) `{ id, ok, reason?, granted = { coins, xp, tokens, reputation } }` (une RemoteFunction ne transporte que la 1re valeur).
 - Série de connexion : `RequestStreak()` -> `{ count, claimedToday, day, nextCount, position, nextReward, rewards, resetAt }` ; `ClaimStreak()` -> UNE table `{ ok, reason ("already_claimed" | "grant_failed" | "not_loaded"), granted = { coins } }`. Config : `Config/Progression.Streak.rewards` (7 jours, cycle).
 - `RequestDiscoveries()` -> `{ entries { id, nameKey, sector, category, discovered, reward }, found, total }`.
+
+### Indices contextuels vus (Progression)
+- `RequestHints` (Function, c2s) → `{ [id] = true }` : indices déjà vus, persistés dans `PlayerData.progression.hints`. À passer à `HintModel.new(UI.Hints, seen)` au démarrage.
+- `MarkHint(id)` (Event, c2s) : enregistre un indice vu (appelé quand `HintModel.tick` affiche l'indice). Id validé côté serveur contre `UI.Hints.Defs` (aucune liste dupliquée), table bornée par le nombre d'ids, profil ancien migré à vide. Test : `tests/hints.luau`.

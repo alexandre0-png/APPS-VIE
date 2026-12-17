@@ -9,9 +9,11 @@ local Names = require(ReplicatedStorage.Remotes.Definitions).Names
 local ProgressionConfig = require(Config.Progression)
 local Rewards = require(Config.Rewards)
 local EconomyConfig = require(Config.Economy)
+local UIConfig = require(Config.UI)
 
 local Access = require(script.Access)
 local Adapter = require(script.Adapter)
+local Hints = require(script.Hints)
 local Payout = require(script.Payout)
 local Multipliers = require(script.Multipliers)
 local ProgressionCore = require(script.ProgressionCore)
@@ -487,12 +489,34 @@ function Progression.completeTutorial(player: Player)
 	}, { txId = "onboarding:" .. player.UserId })
 end
 
+-- Indices contextuels vus (persistés) : lecture nettoyée et enregistrement validé contre UI.Hints.Defs.
+function Progression.hints(player: Player): { [string]: boolean }
+	local sec = deps.playerData.get(player, "progression") or {}
+	return Hints.normalize(sec.hints, UIConfig.Hints.Defs)
+end
+
+function Progression.markHint(player: Player, id: any): boolean
+	if not Hints.mark({}, id, UIConfig.Hints.Defs) then
+		return false
+	end
+	deps.playerData.update(player, "progression", function(sec)
+		Hints.mark(sec, id, UIConfig.Hints.Defs)
+	end)
+	return true
+end
+
 function Progression.init(init)
 	deps = init
 	assert(deps.playerData and deps.economy, "Progression : playerData et economy requis")
 	if deps.router then
 		deps.router.onInvoke(Names.RequestStreak, function(player)
 			return Progression.streakView(player)
+		end)
+		deps.router.onInvoke(Names.RequestHints, function(player)
+			return Progression.hints(player)
+		end)
+		deps.router.on(Names.MarkHint, function(player, id)
+			Progression.markHint(player, id)
 		end)
 		deps.router.onInvoke(Names.ClaimStreak, function(player)
 			-- Réponse unique sous forme de table (une RemoteFunction ne renvoie que la 1re valeur du handler).
