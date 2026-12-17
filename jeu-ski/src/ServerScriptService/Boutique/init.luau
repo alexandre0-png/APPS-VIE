@@ -26,6 +26,16 @@ local function result(ok: boolean, err: string?, scope: string?)
 	return { ok = false, err = ErrorCodes.key(err or "not_loaded", scope) }
 end
 
+-- Passe Station VIP possédé (vérifié par le serveur, cache puis UserOwnsGamePassAsync). Pour Montagne (salon VIP) et les couleurs.
+function Boutique.hasVip(player: Player): boolean
+	return Boutique.GamePasses.owns(player, "station_vip") == true
+end
+
+-- Couleurs personnalisées appliquées au personnage : { jacket?, helmet?, pants? } = ids de Config/Colors.Palette (vide sans le passe).
+function Boutique.colorsOf(player: Player)
+	return Boutique.Inventory.colors(player, Boutique.hasVip(player))
+end
+
 function Boutique.init(deps)
 	local router = deps.router
 	local blocked = {} -- [clé de produit] = true : prix réel <> prix configuré, vente bloquée (voir PurchaseGuards)
@@ -82,13 +92,26 @@ function Boutique.init(deps)
 		return r
 	end)
 	router.onInvoke(Names.ApplyOutfit, function(player, index)
-		local ok, err, skipped = Boutique.Inventory.applyOutfit(player, index)
+		local ok, err, skipped = Boutique.Inventory.applyOutfit(player, index, Boutique.hasVip(player))
 		local r = result(ok, err)
 		if ok then
 			r.skipped = skipped or {}
 			r.slots = Boutique.Inventory.outfitSlots(player)
 		end
 		return r
+	end)
+	router.onInvoke(Names.SetColor, function(player, slot, colorId)
+		local vip = Boutique.hasVip(player)
+		local ok, err, colors = Boutique.Inventory.setColor(player, slot, colorId, vip)
+		local r = result(ok, err)
+		if ok then
+			r.colors = colors
+		end
+		return r
+	end)
+	router.onInvoke(Names.ColorsState, function(player)
+		local vip = Boutique.hasVip(player)
+		return { owned = vip, colors = Boutique.Inventory.colors(player, vip) }
 	end)
 	router.onInvoke(Names.OutfitsState, function(player)
 		return { outfits = Boutique.Inventory.outfits(player), slots = Boutique.Inventory.outfitSlots(player) }
