@@ -34,10 +34,12 @@ Onboarding.DEFAULTS = {
 	legacyPlayedSeconds = 120, -- profil sans `onb`, 0 éclosion et moins de temps de jeu que ça : considéré neuf
 }
 
--- Étapes : kind = type d'événement accepté, text = consigne, hint = aide après stepSeconds, target = cible du guidage client (wild / home / arena).
+-- Étapes : kind = type d'événement accepté, text = consigne, hint = aide après stepSeconds, target = cible du guidage client (nest / home / arena).
+-- `nest` = le nid libre le plus proche d'un domaine OUVERT (Gus) ; ex-`wild` (enclos sauvage, retiré le 2026-12-17 : seule la cible change, pas le
+-- nombre ni l'ordre des étapes, donc un `onb` v3 sauvegardé reste valable tel quel).
 -- `old` = identifiants équivalents des anciennes séquences (v1 et v2) pour la migration.
 Onboarding.STEPS = {
-	{ id = "harvest", kind = "tick", target = "wild", old = { "harvest" }, text = "🥚 Chipe un œuf : maintiens le bouton devant lui.", hint = "🌿 Suis le rayon jaune jusqu'à l'enclos sauvage." },
+	{ id = "harvest", kind = "tick", target = "nest", old = { "harvest" }, text = "🥚 Chipe un œuf : maintiens le bouton devant lui.", hint = "🌾 Suis le rayon jaune jusqu'aux champs de Gus." },
 	{ id = "egg", kind = "tick", target = "home", old = { "egg", "gift" }, text = "🏠 Rapporte ton œuf dans ta base.", hint = "🏠 Suis le rayon jaune : ta base t'attend." },
 	{ id = "hatch", kind = "tick", target = "home", old = { "hatch" }, text = "🐣 Ton œuf éclot : touche-le pour l'aider !", hint = "🐣 Reste près de ton œuf : il éclot bientôt." },
 	{ id = "economy", kind = "earn", target = "home", old = { "economy", "income", "dex", "house" }, text = "🪙 Tes pets gagnent des pièces : bouge un peu.", hint = "💤 Les pièces tombent si tu es actif : bouge !" },

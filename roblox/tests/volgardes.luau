@@ -31,11 +31,21 @@ return function(env)
 	check("decide : à l'entrée de Mara -> « safe » ; à 9 studs -> plus « safe »",
 		Heist.decide(Config, { terr = "mara", tier = 1, best = 0, x = T.ex, z = T.ez, now = 100, cd = {} }) == "safe"
 		and Heist.decide(Config, { terr = "mara", tier = 1, best = 0, x = T.ex + 9, z = T.ez, now = 100, cd = {} }) ~= "safe")
-	check("decide : l'enclos sauvage (sans gardien) n'a pas de zone sûre",
-		Heist.decide(Config, { terr = "wild", tier = 1, best = 0, x = Config.territoryEntry("wild"), z = select(2, Config.territoryEntry("wild")), now = 100, cd = {} }) == "ok")
+	check("Enclos sauvage retiré (2026-12-17) : plus de territoire « wild » (Config, ordre, délais, verrous de Heist, cinématique zone_wild)",
+		Config.TERR.wild == nil and table.concat(Config.TERR_ORDER, ",") == "gusNW,gusSW,mara,zed" and Heist.CFG.cooldown.wild == nil and Heist.CFG.lockSteps.wild == nil and not ZI.isId("zone_wild") and ZI.def("wild") == nil)
+	T.noWildPath = true
+	for _, pth in ipairs(Config.Map2.paths) do
+		if pth.name == "Wild" then
+			T.noWildPath = false
+		end
+	end
+	T.srcB = fs.readFile("roblox/src/ServerScriptService/Builder.lua")
+	check("Enclos sauvage retiré : ni Map2.wildPen, ni sentier « Wild », ni clôture / panneau (PenRail, PenPost, « Enclos sauvage ») dans Builder, ni dossier WildPen",
+		Config.Map2.wildPen == nil and T.noWildPath and T.srcB:find("PenRail", 1, true) == nil and T.srcB:find("PenPost", 1, true) == nil and T.srcB:find("Enclos sauvage", 1, true) == nil
+			and fs.readFile("roblox/src/ReplicatedStorage/Config.lua"):find('"WildPen"', 1, true) == nil)
 	T.cd = {}
-	check("startCooldown : Mara 60 s, Zed 120 s, Gus et sauvage 0", Heist.startCooldown(T.cd, "mara", 1000) == 60 and Heist.startCooldown(T.cd, "zed", 1000) == 120
-		and Heist.startCooldown(T.cd, "gusNW", 1000) == 0 and Heist.startCooldown(T.cd, "wild", 1000) == 0 and T.cd.gusNW == nil)
+	check("startCooldown : Mara 60 s, Zed 120 s, Gus 0", Heist.startCooldown(T.cd, "mara", 1000) == 60 and Heist.startCooldown(T.cd, "zed", 1000) == 120
+		and Heist.startCooldown(T.cd, "gusNW", 1000) == 0 and T.cd.gusNW == nil)
 	T.c1, T.i1 = Heist.decide(Config, { terr = "mara", tier = 1, best = 0, x = T.inX, z = T.inZ, now = 1030, cd = T.cd })
 	T.c2 = Heist.decide(Config, { terr = "mara", tier = 1, best = 0, x = T.inX, z = T.inZ, now = 1060, cd = T.cd })
 	check("decide : délai Mara -> « cooldown » 30 s restantes à t+30, libre à t+60", T.c1 == "cooldown" and T.i1 == 30 and T.c2 == "ok")
@@ -43,7 +53,7 @@ return function(env)
 	T.c3, T.i3 = Heist.decide(Config, { terr = "zed", tier = 5, best = 0, x = Config.TERR.zed.x, z = Config.TERR.zed.z, now = 1, cd = {} })
 	check("decide : œuf Légendaire sans pet -> « locked » (maximum Commun), message explicite", T.c3 == "locked" and T.i3 == 1 and Heist.refusal(Config, T.c3, T.i3):find("trop précieux", 1, true) ~= nil)
 	T.rOk = true
-	for _, k in ipairs({ "wild", "gusNW", "gusSW", "mara", "zed" }) do
+	for _, k in ipairs({ "gusNW", "gusSW", "mara", "zed" }) do
 		local rs = Config.TERR[k].respawn
 		local a, b = Heist.respawn(Config, k, 0), Heist.respawn(Config, k, 0.999)
 		if not (type(rs) == "table" and a == rs[1] and b <= rs[2] and b >= rs[2] - 0.2) then
@@ -143,7 +153,7 @@ return function(env)
 	T.zOk = true
 	for _, key in ipairs(Config.TERR_ORDER) do
 		local t = Config.TERR[key]
-		local want = (t.rival == 0 and "wild") or (t.rival == 1 and "gus") or (t.rival == 2 and "mara") or "zed"
+		local want = (t.rival == 1 and "gus") or (t.rival == 2 and "mara") or "zed"
 		if ZI.zoneAt(Config, t.x, t.z, false) ~= want then
 			T.zOk = false
 		end

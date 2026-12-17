@@ -3204,17 +3204,14 @@ function Builder.build()
 	local gIndex = {} -- numéro du gardien dans son rival (Guard<rival>_<j>)
 	for _, t in ipairs(G.terrs) do
 		local folder = Instance.new("Folder")
-		local riv = t.rival > 0 and Config.RIVALS[t.rival] or nil
+		local riv = Config.RIVALS[t.rival] -- chaque territoire appartient à un rival (l'enclos sauvage, rival 0, est retiré le 2026-12-17)
 		folder.Name = Config.territoryFolder(t.key)
 		folder:SetAttribute("Territory", t.key)
 		folder.Parent = world
 		local y0 = G.groundY(t.x, t.z)
-		local nestRival = riv and t.rival or 1 -- enclos sauvage : rattaché au domaine de Gus (toujours ouvert), poids propres (Config.TERR.wild)
-		local color = riv and riv.color or Color3.fromRGB(200, 170, 110)
 		local hedged = false
 		if riv then
 			-- PASSE 2 MONDE : plus de disque teinté aux couleurs du rival (orange, rouge) ; une haie basse (Scenery.enclosure) borde le domaine
-			local _ = color
 			local okE, nE = pcall(Scenery.enclosure, sceneryHelpers, t, folder, Config, G)
 			hedged = okE and (nE or 0) > 0
 			if okE then
@@ -3275,17 +3272,6 @@ function Builder.build()
 					end
 				end
 			end
-		else
-			-- enclos sauvage : clôture basse ouverte au sud, sans gardien
-			local W = M2.wildPen
-			for _, r in ipairs({ { 0, -W.d / 2, W.w, 0.4 }, { -W.w / 2, 0, 0.4, W.d }, { W.w / 2, 0, 0.4, W.d } }) do
-				part({ Name = "PenRail", Size = Vector3.new(r[3], 0.5, r[4]), Position = Vector3.new(t.x + r[1], 2, t.z + r[2]), Color = Color3.fromRGB(140, 104, 70), Material = Enum.Material.Wood }, folder)
-			end
-			for _, c in ipairs({ { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } }) do
-				part({ Name = "PenPost", Size = Vector3.new(0.7, 3, 0.7), Position = Vector3.new(t.x + c[1] * W.w / 2, 1.5, t.z + c[2] * W.d / 2), Color = Color3.fromRGB(120, 88, 58), Material = Enum.Material.Wood }, folder)
-			end
-			local pole = part({ Name = "Sign", Size = Vector3.new(0.8, 6, 0.8), Position = Vector3.new(t.x - W.w / 2 - 2, 3, t.z + W.d / 2), Color = Color3.fromRGB(90, 60, 40), Material = Enum.Material.Wood }, folder)
-			sign(pole, "🧺 Enclos sauvage\nÀ chiper sans gardien !", Color3.fromRGB(255, 230, 150), 5, 240)
 		end
 		for ni, np in ipairs(t.nests or {}) do
 			local nx, nz = np[1], np[2]
@@ -3296,10 +3282,10 @@ function Builder.build()
 			-- VAGUE 1 : tertre POSÉ sur l'herbe (centre 0,35, épaisseur 0,7 : bas à 0 ; avant il flottait de 0,65), paille dessus (0,72)
 			local mound = part({ Name = "Nest", Size = Vector3.new(0.7, 6, 6), CFrame = CFrame.new(nx, dy + 0.35, nz) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(120, 84, 56), Material = Enum.Material.Wood, CanCollide = false }, folder)
 			part({ Name = "NestStraw", Size = Vector3.new(0.3, 4.4, 4.4), CFrame = CFrame.new(nx, dy + Builder.NEST_STRAW_Y, nz) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(226, 196, 120), Material = Enum.Material.Fabric, CanCollide = false }, folder)
-			Scenery.marker(sceneryHelpers, Vector3.new(nx, dy + 0.5 + ni * 0.06, nz), folder, "✋", 8) -- hauteurs distinctes : nids proches (enclos sauvage) sans z-fighting
+			Scenery.marker(sceneryHelpers, Vector3.new(nx, dy + 0.5 + ni * 0.06, nz), folder, "✋", 8) -- hauteurs distinctes : nids proches sans z-fighting
 			sceneryParts += 1
 			local ground = Vector3.new(nx, ny, nz)
-			result.nests[#result.nests + 1] = { rival = nestRival, terr = t.key, weights = (not riv) and t.data.weights or nil, pos = ground + Vector3.new(0, Builder.nestEggY(Config.TIER_COUNT), 0), ground = ground, mound = mound, folder = folder, egg = nil, rt = math.random() * 6 }
+			result.nests[#result.nests + 1] = { rival = t.rival, terr = t.key, pos = ground + Vector3.new(0, Builder.nestEggY(Config.TIER_COUNT), 0), ground = ground, mound = mound, folder = folder, egg = nil, rt = math.random() * 6 }
 		end
 		-- gardiens : un par poste ; territoire = disque du territoire (clampToDisc), patrouille de ± patrolHalf autour du poste
 		for _, post in ipairs(t.posts) do

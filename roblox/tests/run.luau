@@ -7078,17 +7078,9 @@ end
 
 do
 	suite("Premières secondes : 3 étapes courtes, passables, temps jusqu'à la première éclosion")
-	local a = Config.onboarding(0, false, 6)
-	local b = Config.onboarding(0, true, 5)
-	local c = Config.onboarding(0, true, 1)
-	-- REFONTE (lot 3) : les trois temps (aller vers l'œuf, le toucher, le voir éclore) forment désormais l'ÉTAPE 1 sur 4 de Config.ONBOARD2 (textes inchangés
-	-- d'un temps à l'autre) ; les étapes 2 à 4 (tapis, pose, enclos sauvage) sont testées dans la suite du lot 3. Sans l'état du serveur (4e argument), plus rien après la première éclosion.
-	check("Onboarding : étape 1/4 en trois temps (aller vers l'œuf, le toucher, il éclot), puis plus rien après la première éclosion sans état du tapis", a.index == 1 and b.index == 1 and c.index == 1 and a.total == 4 and a.text ~= b.text and b.text ~= c.text and Config.onboarding(1, true, 0) == nil and Config.onboarding(nil, true, 0) == nil)
-	local long = 0
-	for _, st in ipairs({ a, b, c }) do
-		long = math.max(long, #st.text)
-	end
-	check("Onboarding : textes courts (" .. long .. " octets au plus, < 110)", long < 110)
+	-- 2026-12-17 : l'ancien onboarding en 4 étapes (Config.onboarding / Config.ONBOARD2, code mort depuis la vague 1) est supprimé avec l'enclos sauvage
+	-- de son étape 4 ; la séquence unique (Onboarding.lua) est testée dans tests/onboarding.luau. Reste ici le temps réel jusqu'à la première éclosion.
+	check("Ancien onboarding en 4 étapes supprimé (Config.onboarding et Config.ONBOARD2 absents)", Config.onboarding == nil and Config.ONBOARD2 == nil)
 	local RT = newRuntime({ fs = fs, luau = luau, placeId = Config.Game.Places.game, hook = loopGuard })
 	if RT then
 		local main = RT.buildTree("roblox/src", false)
@@ -7586,7 +7578,7 @@ do
 	for k, t in pairs(Config.TERR) do
 		okW = okW and math.abs(sum(t.weights) - 100) < 0.01
 	end
-	check("Poids de rareté : table standard (Config.ODDS.STANDARD) et 5 territoires somment à 100 (± 0,01)", okW)
+	check("Poids de rareté : table standard (Config.ODDS.STANDARD) et 4 territoires somment à 100 (± 0,01)", okW)
 	check("Territoires : poids de Gus, Mara et Zed identiques à Config.RIVALS (inchangés)", (function()
 		for k, t in pairs(Config.TERR) do
 			if t.rival > 0 then
@@ -7664,9 +7656,6 @@ do
 			long = long .. " " .. tag
 		end
 	end
-	for i, t in ipairs(Config.ONBOARD2) do
-		chk(t, "onboard" .. i)
-	end
 	chk(Config.CHAPTER_TEXTS[8].title, "ch8t")
 	chk(Config.CHAPTER_TEXTS[8].text, "ch8")
 	for k, v in pairs(Config.HEN_LINES) do
@@ -7674,7 +7663,7 @@ do
 			long = long .. " hen." .. k
 		end
 	end
-	check("Textes du HUD < 110 octets (onboarding, chapitre 8) et dialogues de la Mère Poule raisonnables" .. long, long == "")
+	check("Textes du HUD < 110 octets (chapitre 8) et dialogues de la Mère Poule raisonnables" .. long, long == "")
 	check("Dialogue d'accueil : 4 répliques, 3 boutons ; oddsText donne la table standard sans parler du tapis (supprimé)", #Config.HEN_LINES.first == 4 and Config.HEN_LINES.buttons.go == "J'y vais !" and Config.oddsText():find("table standard", 1, true) ~= nil and Config.oddsText():find("tapis", 1, true) == nil)
 	local terrOk = true
 	for _, k in ipairs(Config.TERR_ORDER) do
@@ -7688,30 +7677,14 @@ do
 	check("Territoires : tous les nids sont dans leur disque (7 gardiens au total : 1 + 1 + 2 + 3)", terrOk and Config.TERR.gusNW.guards + Config.TERR.gusSW.guards + Config.TERR.mara.guards + Config.TERR.zed.guards == 7)
 end
 
--- REFONTE (lot 3) : onboarding en 4 étapes (l'ancien flux d'œufs du marché est retiré du jeu ; ses tests sont supprimés avec lui) -------------
+-- REFONTE (lot 3) : œuf de bienvenue (l'ancien onboarding en 4 étapes est supprimé le 2026-12-17 ; l'ancien flux d'œufs du marché est retiré du jeu ; ses tests sont supprimés avec lui) -------------
 -- checkv : comme check, mais affiche aussi les mesures.
 local function checkv(name, cond)
 	print("  [lot 3] " .. (cond and "ok  " or "KO  ") .. name)
 	check(name, cond)
 end
 do
-	suite("Refonte lot 3 : onboarding en 4 étapes (œuf de bienvenue dans la base)")
-	-- 7. onboarding en 4 étapes (ONBOARD2), chacune passable
-	local o1 = Config.onboarding(0, true, 5, { stolen = 0, carry = 0, welcome = "wait" })
-	local o2 = Config.onboarding(1, true, 0, { stolen = 0, carry = 0, welcome = "offered" })
-	local o2b = Config.onboarding(1, true, 0, { stolen = 0, carry = 0, welcome = "wait" })
-	local o3 = Config.onboarding(1, true, 0, { stolen = 0, carry = 1, welcome = "taken" })
-	local o4 = Config.onboarding(1, true, 0, { stolen = 0, carry = 0, welcome = "taken" })
-	local o4b = Config.onboarding(7, true, 0, { stolen = 0, carry = 0, welcome = "none" })
-	local o4c = Config.onboarding(1, true, 0, { stolen = 0, carry = 0, welcome = "gone" })
-	local o5 = Config.onboarding(1, true, 0, { stolen = 1, carry = 0, welcome = "taken" })
-	checkv("Onboarding : 1 toucher l'œuf, 2 l'œuf de bienvenue (flèche base), 3 le poser (flèche base), 4 chiper dans l'enclos sauvage ; plus rien après le premier vol",
-		o1.index == 1 and o2.index == 2 and o2.target == "home" and o2b.index == 2 and o3.index == 3 and o3.target == "home" and o4.index == 4 and o4.target == "wild" and o4b.index == 4 and o4c.index == 4 and o5 == nil and o1.total == 4)
-	local texts = true
-	for i, st in ipairs({ o1, o2, o3, o4 }) do
-		texts = texts and st.text == Config.ONBOARD2[i] and #st.text < 110
-	end
-	checkv("Onboarding : textes de Config.ONBOARD2 (< 110 octets), étape passable (le joueur peut la passer côté client)", texts)
+	suite("Refonte lot 3 : œuf de bienvenue dans la base (l'onboarding en 4 étapes et son étape « enclos sauvage » sont retirés le 2026-12-17)")
 	checkv("Œuf de bienvenue : réglages Config.WELCOME (20 s après l'arrivée, tant que moins de 5 éclosions) ; plus aucune table Config.BELT", Config.WELCOME.delay == 20 and Config.WELCOME.maxHatched == 5 and Config.BELT == nil)
 end
 
@@ -7724,10 +7697,10 @@ do
 	local V = Config.VIGILANCE
 
 	-- 1. temps de vol par territoire --------------------------------------------------------------------------------------------------
-	check("stealTime par territoire : sauvage 0,8 / Gus 1,3 / Mara 2,2 / Zed 3,5 s", near(Config.stealTime(0, "wild"), 0.8) and near(Config.stealTime(0, "gusNW"), 1.3) and near(Config.stealTime(0, "gusSW"), 1.3) and near(Config.stealTime(0, "mara"), 2.2) and near(Config.stealTime(0, "zed"), 3.5))
-	check("stealTime : Doigts agiles x 0,85 par niveau dans chaque territoire (Zed niveau 4 = " .. string.format("%.3f", Config.stealTime(4, "zed")) .. " s)", near(Config.stealTime(4, "zed"), 3.5 * 0.85 ^ 4) and near(Config.stealTime(3, "mara"), 2.2 * 0.85 ^ 3) and near(Config.stealTime(8, "wild"), 0.8 * 0.85 ^ 8))
+	check("stealTime par territoire : Gus 1,3 / Mara 2,2 / Zed 3,5 s ; l'enclos sauvage (« wild ») est retiré : 1,3 de repli", near(Config.stealTime(0, "wild"), 1.3) and near(Config.stealTime(0, "gusNW"), 1.3) and near(Config.stealTime(0, "gusSW"), 1.3) and near(Config.stealTime(0, "mara"), 2.2) and near(Config.stealTime(0, "zed"), 3.5))
+	check("stealTime : Doigts agiles x 0,85 par niveau dans chaque territoire (Zed niveau 4 = " .. string.format("%.3f", Config.stealTime(4, "zed")) .. " s)", near(Config.stealTime(4, "zed"), 3.5 * 0.85 ^ 4) and near(Config.stealTime(3, "mara"), 2.2 * 0.85 ^ 3) and near(Config.stealTime(8, "gusSW"), 1.3 * 0.85 ^ 8))
 	check("stealTime : appel historique sans territoire inchangé (1,3 x 0,85^niveau), territoire inconnu = 1,3", near(Config.stealTime(0), 1.3) and near(Config.stealTime(5), 1.3 * 0.85 ^ 5) and near(Config.stealTime(2, "inconnu"), 1.3 * 0.85 ^ 2))
-	check("stealTime : le temps de base de chaque territoire croît avec la difficulté (sauvage < Gus < Mara < Zed)", Config.stealTime(0, "wild") < Config.stealTime(0, "gusNW") and Config.stealTime(0, "gusNW") < Config.stealTime(0, "mara") and Config.stealTime(0, "mara") < Config.stealTime(0, "zed"))
+	check("stealTime : le temps de base de chaque territoire croît avec la difficulté (Gus < Mara < Zed)", Config.stealTime(0, "gusNW") < Config.stealTime(0, "mara") and Config.stealTime(0, "mara") < Config.stealTime(0, "zed"))
 
 	-- 2. vitesses, vue, ouïe, coup par territoire --------------------------------------------------------------------------------------
 	local gm, gz, gg = Config.guardStats("mara"), Config.guardStats("zed"), Config.guardStats("gusNW")
@@ -7926,7 +7899,7 @@ do
 		check("Simulation chez Mara : entre 30 et 70 % de réussite aux vitesses 0, 10, 20 et 30 (" .. mtxt .. " %)", mmin >= 0.30 and mmax <= 0.70)
 		check("Simulation chez Gus : clément, plus de 85 % de réussite sans amélioration dans ses deux territoires (" .. string.format("%.0f / %.0f", g0 * 100, g0b * 100) .. " %)", g0 > 0.85 and g0b > 0.85)
 		check("Difficulté croissante sans amélioration : Gus > Mara > Zed", math.min(g0, g0b) > mr[0] and mr[0] > r0)
-		check("Alarme du nid : Mara et Zed seulement (Gus reste clément, l'enclos sauvage n'a pas de gardien)", type(Config.TERR.zed.nestAlarm) == "table" and type(Config.TERR.zed.nestAlarm.delay) == "number" and Config.TERR.zed.nestAlarm.delay > 0 and type(Config.TERR.mara.nestAlarm) == "table" and type(Config.TERR.mara.nestAlarm.delay) == "number" and Config.TERR.mara.nestAlarm.delay > 0 and Config.TERR.gusNW.nestAlarm == nil and Config.TERR.gusSW.nestAlarm == nil and Config.TERR.wild.nestAlarm == nil)
+		check("Alarme du nid : Mara et Zed seulement (Gus reste clément ; l'enclos sauvage est retiré)", type(Config.TERR.zed.nestAlarm) == "table" and type(Config.TERR.zed.nestAlarm.delay) == "number" and Config.TERR.zed.nestAlarm.delay > 0 and type(Config.TERR.mara.nestAlarm) == "table" and type(Config.TERR.mara.nestAlarm.delay) == "number" and Config.TERR.mara.nestAlarm.delay > 0 and Config.TERR.gusNW.nestAlarm == nil and Config.TERR.gusSW.nestAlarm == nil and Config.TERR.wild == nil)
 		local cst = GU.charge({ state = "patrol", timer = 3, lost = 1 })
 		check("Guard.charge : passe en poursuite (nouvelle table, compteurs à zéro)", cst.state == "chase" and cst.timer == 0 and cst.lost == 0)
 	end)()
@@ -8080,7 +8053,7 @@ do
 				holdOk = holdOk and terr ~= nil and rawget(o, "__props").HoldDuration == Config.stealTime(0, terr)
 			end
 		end
-		checkv("Prompts de nids : temps de vol propre au territoire (sauvage " .. tostring(holdSeen.wild) .. " s, Gus " .. tostring(holdSeen.gusNW) .. ", Mara " .. tostring(holdSeen.mara) .. ", Zed " .. tostring(holdSeen.zed) .. ")", holdOk and holdSeen.wild == 0.8 and holdSeen.gusNW == 1.3 and holdSeen.mara == 2.2 and holdSeen.zed == 3.5 and #nestPrompts == 15)
+		checkv("Prompts de nids : temps de vol propre au territoire (Gus " .. tostring(holdSeen.gusNW) .. " s, Mara " .. tostring(holdSeen.mara) .. ", Zed " .. tostring(holdSeen.zed) .. ")", holdOk and holdSeen.wild == nil and holdSeen.gusNW == 1.3 and holdSeen.mara == 2.2 and holdSeen.zed == 3.5 and #nestPrompts == 12)
 		local function liveNests() -- mission vol/gardiens : un œuf de nid intact est retiré au sort (Heist.CFG.staleSeconds) : les invites sont relues
 			local out = {}
 			for _, o in ipairs(RT.all) do
@@ -10669,12 +10642,12 @@ end)()
 		end
 		return last
 	end
-	local sources = { normal = Config.ODDS.STANDARD, wild = Config.TERR.wild.weights, gus = Config.TERR.gusNW.weights, mara = Config.TERR.mara.weights, zed = Config.TERR.zed.weights }
+	local sources = { normal = Config.ODDS.STANDARD, gus = Config.TERR.gusNW.weights, mara = Config.TERR.mara.weights, zed = Config.TERR.zed.weights }
 	local okAll, worst = true, ""
 	-- générateur quasi aléatoire (suite de Weyl, nombre d'or) : avec un générateur pseudo-aléatoire, l'écart-type d'une fréquence de 44 % sur
 	-- 1 000 000 tirages vaut déjà 0,05 point (la tolérance du cahier) ; la suite de Weyl vérifie la correspondance poids -> rareté sans ce bruit
 	local x = 0
-	for _, name in ipairs({ "normal", "wild", "gus", "mara", "zed" }) do
+	for _, name in ipairs({ "normal", "gus", "mara", "zed" }) do
 		local raw = sources[name]
 		local w = Config.foldWeights(raw)
 		local counts = {}
@@ -10702,7 +10675,7 @@ end)()
 			end
 		end
 	end
-	check("Lot 9 : 1 000 000 tirages par source (table standard, enclos, Gus, Mara, Zed) : écart <= 0,05 point (r <= 5), <= 20 % relatif (r >= 6), aucune rareté sans espèce tirée" .. (okAll and "" or " : " .. worst), okAll)
+	check("Lot 9 : 1 000 000 tirages par source (table standard, Gus, Mara, Zed) : écart <= 0,05 point (r <= 5), <= 20 % relatif (r >= 6), aucune rareté sans espèce tirée" .. (okAll and "" or " : " .. worst), okAll)
 	local f = Config.foldWeights(Config.ODDS.STANDARD)
 	check("Lot 9 : report vers le bas des raretés sans espèce publiée (Peu commun -> Commun, Secret et Divin -> Ultra Rare) ; Exclusif jamais tiré", f[2] == 0 and f[8] == 0 and f[10] == 0 and math.abs(f[1] - (Config.ODDS.STANDARD[1] + Config.ODDS.STANDARD[2])) < 1e-9 and Config.ODDS.STANDARD[9] == 0)
 	-- amélioration : jamais depuis un œuf >= Ultra Rare, jamais vers l'Exclusif, plafond UPGRADE.maxEggTier = Mythique

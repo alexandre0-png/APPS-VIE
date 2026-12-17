@@ -1,6 +1,7 @@
 -- ModuleScript : ReplicatedStorage/Shared/ZoneIntro
 -- Cinématique de PREMIÈRE ENTRÉE dans chaque zone (mission vol/gardiens, point 4) : une fois par joueur, mémorisée dans le profil (d.cine[id], liste
--- blanche ZoneIntro.IDS : aucun changement de version, un ancien profil n'a simplement rien vu), caméras DÉFINIES EN CODE (positions relatives au
+-- blanche ZoneIntro.IDS : aucun changement de version, un ancien profil n'a simplement rien vu ; l'ancien « zone_wild » de l'enclos sauvage,
+-- retiré le 2026-12-17, sort de la liste blanche et Data l'efface au chargement), caméras DÉFINIES EN CODE (positions relatives au
 -- centre de la zone, pas de pièce posée dans Studio), passable (bouton « Passer », Entrée, manette B : Cinematics.client), jamais bloquante (le joueur
 -- garde son personnage, la caméra est rendue quoi qu'il arrive). Jouée seulement au calme : ni œuf porté, ni poursuite, ni coup reçu récent,
 -- ni autre cinématique.
@@ -13,7 +14,6 @@ ZoneIntro.minGap = 25 -- secondes au moins entre deux cinématiques de zone (deu
 -- Ordre de détection : les zones les plus petites d'abord (le salon du château est hors de la carte).
 ZoneIntro.ZONES = {
 	{ key = "hall", id = "zone_hall", title = "🏰 Le salon du Château" },
-	{ key = "wild", id = "zone_wild", title = "🌿 L'enclos sauvage" },
 	{ key = "gus", id = "zone_gus", title = "🌾 La ferme de Gus" },
 	{ key = "mara", id = "zone_mara", title = "🌲 Le bois de Mara" },
 	{ key = "zed", id = "zone_zed", title = "🏯 La citadelle de Zed" },
@@ -49,10 +49,6 @@ local SHOTS = {
 		{ pos = { 0, 14, 30 }, look = { 0, 4, 0 }, toPos = { 0, 10, 20 }, dur = 3.2, text = "Le salon du Château : neuf créatures légendaires veillent ici." },
 		{ pos = { 16, 7, 10 }, look = { 0, 3, -6 }, toPos = { 8, 6, 4 }, dur = 3, text = "La Porte de l'Arène mène aux salles à pièges ; la sortie te ramène dehors." },
 	},
-	wild = {
-		{ pos = { 0, 16, 26 }, look = { 0, 1, 0 }, toPos = { 0, 11, 18 }, dur = 3, text = "L'enclos sauvage : des œufs communs, sans gardien. Parfait pour s'entraîner !" },
-		{ pos = { 12, 5, 8 }, look = { 0, 1, 0 }, toPos = { 6, 4, 6 }, dur = 3, text = "Maintiens le bouton devant un œuf, puis rapporte-le à ta base." },
-	},
 	gus = {
 		{ pos = { 0, 30, 52 }, look = { 0, 2, 0 }, toPos = { 0, 22, 38 }, dur = 3.4, text = "La ferme de Gus : si son chien t'attrape, retour à ta base (tu gardes ton œuf)." },
 		{ pos = { 22, 8, 20 }, look = { 0, 2, -4 }, toPos = { 12, 7, 14 }, dur = 3, text = "Plus tu fais éclore de raretés, plus ses œufs précieux deviennent chipables." },
@@ -81,9 +77,6 @@ function ZoneIntro.center(Config, key, px, pz, hall)
 	elseif key == "arena" then
 		local A = Config.Map2.arena
 		return A.x, 0, A.z
-	elseif key == "wild" then
-		local t = Config.TERR.wild
-		return t.x, 0, t.z
 	end
 	local rival = (key == "gus" and 1) or (key == "mara" and 2) or (key == "zed" and 3) or nil
 	if not rival then
@@ -114,9 +107,6 @@ function ZoneIntro.zoneAt(Config, x, z, inHall)
 	for _, key in ipairs(Config.TERR_ORDER) do
 		local t = Config.TERR[key]
 		if (x - t.x) ^ 2 + (z - t.z) ^ 2 <= t.r * t.r then
-			if t.rival == 0 then
-				return "wild"
-			end
 			return (t.rival == 1 and "gus") or (t.rival == 2 and "mara") or "zed"
 		end
 	end

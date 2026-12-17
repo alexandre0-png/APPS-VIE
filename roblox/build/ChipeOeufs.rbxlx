@@ -842,7 +842,7 @@ Config.VIP_DAILY_MUL = 2
 Config.SHIELD_BASE = 20 -- secondes de protection d'un œuf fraîchement posé (anti-vol)
 Config.SHIELD_PER_LEVEL = 10
 
--- Temps de vol (s) : base du territoire `terr` (Config.TERR[terr].hold : sauvage 0,8 / Gus 1,3 / Mara 2,2 / Zed 3,5) x 0,85 ^ niveau de Doigts agiles.
+-- Temps de vol (s) : base du territoire `terr` (Config.TERR[terr].hold : Gus 1,3 / Mara 2,2 / Zed 3,5) x 0,85 ^ niveau de Doigts agiles.
 -- Sans territoire (vol entre joueurs, appels historiques) : 1,3 s de base.
 function Config.stealTime(level, terr)
 	local base = 1.3
@@ -2046,36 +2046,6 @@ Config.TUTORIAL = {
 	{ id = "hatch3", stat = "hatched", goal = 4, text = "Fais éclore 4 œufs" },
 	{ id = "species3", stat = "species", goal = 3, text = "Découvre 3 espèces de pets" },
 }
--- Onboarding en 4 étapes (Config.ONBOARD2), chacune passable : 1 toucher son œuf (aller vers lui, le toucher, le voir éclore), 2 l'œuf de bienvenue (posé dans
--- la base : flèche vers la base), 3 le poser dans sa base, 4 chiper un œuf dans l'enclos sauvage (flèche vers (75, -105)). `nearEgg` : le joueur est près de sa base ;
--- `remaining` : secondes avant l'éclosion ; `extra` = { stolen, carry, welcome } (état du serveur : welcome = wait / offered / taken / gone / none).
--- Retourne { index, total, text, target } (target : home / wild) ou nil quand tout est fait.
-function Config.onboarding(hatched, nearEgg, remaining, extra)
-	if type(hatched) ~= "number" then
-		return nil
-	end
-	local T = Config.ONBOARD2
-	if hatched < 1 then
-		local text = "🐣 Il éclot ! Regarde ce que tu obtiens"
-		if not nearEgg then
-			text = "🥚 Ton œuf offert t'attend dans ta base : suis la flèche"
-		elseif type(remaining) == "number" and remaining > 2 then
-			text = T[1]
-		end
-		return { index = 1, total = #T, text = text, target = "home" }
-	end
-	if type(extra) ~= "table" or (extra.stolen or 0) >= 1 then
-		return nil
-	end
-	if (extra.carry or 0) > 0 then
-		return { index = 3, total = #T, text = T[3], target = "home" }
-	end
-	if extra.welcome == "wait" or extra.welcome == "offered" then
-		return { index = 2, total = #T, text = T[2], target = "home" } -- l'œuf de bienvenue est posé dans la base
-	end
-	return { index = 4, total = #T, text = T[4], target = "wild" }
-end
-
 -- st = { hatched, stolen, species } ; retourne { index, total, text, prog, goal } de la première étape non terminée, ou nil (tutoriel fini).
 function Config.tutorial(st)
 	for i, step in ipairs(Config.TUTORIAL) do
@@ -2362,12 +2332,9 @@ function Config.rivalHeight(i)
 end
 
 -- Nom du dossier d'un territoire dans World : « Rival_<nom> » pour le premier territoire d'un rival, « Rival_<nom>_<clé> » pour les suivants,
--- « WildPen » pour l'enclos sauvage. Source unique : Builder (construction) et Culling (masquage côté client).
+-- Source unique : Builder (construction) et Culling (masquage côté client). (L'enclos sauvage « WildPen » est retiré le 2026-12-17.)
 function Config.territoryFolder(key)
 	local t = Config.TERR[key]
-	if t.rival == 0 then
-		return "WildPen"
-	end
 	local riv = Config.RIVALS[t.rival]
 	return "Rival_" .. riv.name .. (Config.rivalTerritories(t.rival)[1].key == key and "" or ("_" .. key))
 end
@@ -2945,7 +2912,7 @@ end
 
 -- A. Carte (REFONTE V3, mission monde : audit/REFONTE_V3_CARTE.md). Carte compacte 344 x 490 (au lieu de 700 x 500) : place de 76 studs au
 -- centre (vide, seul le carrousel bas au milieu), les 5 bases en demi-cercle au SUD (rayon 124 : 7,8 s de marche), les pôles du jeu de base au NORD
--- à moins de 10 s (marché et sécurité, Grand Œuf, piste et arène, enclos sauvage, champs de Gus), puis la rivière du Nord et, au-delà, les zones
+-- à moins de 10 s (marché et sécurité, Grand Œuf, piste et arène, champs de Gus), puis la rivière du Nord et, au-delà, les zones
 -- avancées groupées (bois de Mara, château de Zed, lac du Moulin). Un seul langage de chemins : pierre claire, routes 10 de large, sentiers 6.
 -- Toutes les positions dérivées (entrées, pierres runiques, Mère Poule, halle) sont calculées depuis ces valeurs.
 do
@@ -2973,7 +2940,6 @@ do
 		bigEgg = { x = ex, z = ez, r = 20, h = 16 }, hen = { x = ex - 18, z = ez - 8 },
 		runeStones = { { x = ex, z = ez - 14, dir = "N" }, { x = ex + 14, z = ez, dir = "E" }, { x = ex, z = ez + 14, dir = "S" }, { x = ex - 14, z = ez, dir = "O" } },
 		bases = bases,
-		wildPen = { x = -30, z = -140, w = 18, d = 14, nests = 3 },
 		castle = { keep = { x = court.x + 35, z = court.z - 35 }, court = court, h = 10, x0 = court.x - 50, x1 = court.x + 62, z0 = court.z - 52, z1 = court.z + 35, door = { x = court.x + 35, z = court.z - 15 } },
 		arena = { x = 118, z = -105, r = 42, sand = 28, entry = { x = 86.6, z = -77.1 } }, -- entrée = bord tourné vers la place
 		lakes = { { name = "LakeMill", x = -145, z = -250, r = 16, shore = 4 } },
@@ -3016,12 +2982,11 @@ do
 			{ name = "B4", kind = "paved", pts = { { 0, 0 }, { bases[4].x, bases[4].z } } },
 			{ name = "B5", kind = "paved", pts = { { 0, 0 }, { bases[5].x, bases[5].z } } },
 			{ name = "Market", kind = "paved", pts = { { 0, 0 }, { -26.3, -53.9 } } }, -- jusqu'au bord du marché
-			{ name = "North", kind = "paved", pts = { { 0, 0 }, { 0, -172 } } }, -- grande allée du nord : enclos, Gus Nord, rivière
+			{ name = "North", kind = "paved", pts = { { 0, 0 }, { 0, -172 } } }, -- grande allée du nord : Gus Nord, rivière
 			{ name = "Arena", kind = "paved", pts = { { 0, 0 }, { 86.6, -77.1 } } }, -- jusqu'à l'entrée de l'arène
 			{ name = "Castle", kind = "paved", pts = { { 0, -172 }, { court.x - 50, court.z + 67 } } }, -- jusqu'au pied du Pont du Château
 			{ name = "Court", kind = "paved", y = 10, pts = { { court.x - 50, court.z + 33 }, { court.x - 28, court.z + 33 } } }, -- sur le plateau : du pont jusqu'au pied de la herse (passe 2 : avant, s'arrêtait 8 studs avant), hors du territoire
 			{ name = "Mara", kind = "paved", pts = { { 0, -172 }, { -50, -186 } } }, -- jusqu'au pont de bois du Nord (le bois de Mara est juste au-delà)
-			{ name = "Wild", kind = "minor", pts = { { 0, -124.8 }, { -26.8, -124.8 } } }, -- enclos sauvage
 			{ name = "GusB", kind = "minor", pts = { { 0, -117.9 }, { 35.4, -117.9 } } }, -- champs de Gus (nord)
 			{ name = "GusA", kind = "minor", pts = { { -69.5, -82.2 }, { -99.3, -83.5 } } }, -- champs de Gus (ouest), depuis le marché
 			{ name = "MillLake", kind = "minor", pts = { { -50, -215 }, { -110, -218 } } }, -- du pont du Nord à la porte de la cabane du lac (passe 2 : la cabane est venue au bout du sentier ; départ à -215 : à distance des berges)
@@ -3157,11 +3122,10 @@ Config.GRAPHICS = {
 }
 
 -- Territoires d'obtention d'œufs (B.4) : poids de rareté à l'apparition (Commun..Cosmique), temps de vol, réapparition (s), pièges.
--- Lot 8A : `nestAlarm` (Mara et Zed ; Gus reste clément, l'enclos sauvage n'a pas de gardien) : chiper un œuf réveille le gardien le plus proche du
+-- Lot 8A : `nestAlarm` (Mara et Zed ; Gus reste clément) : chiper un œuf réveille le gardien le plus proche du
 -- voleur, qui le CHARGE `delay` s plus tard ; si CE gardien le frappe pendant qu'il porte un œuf du territoire, l'œuf retourne à son nid (B.4 « prise
 -- par un gardien »). La vitesse de fuite décide : simulation tests/SimSteal.lua, Zed 23 % sans amélioration, 97 % à vitesse 30 ; Mara 59 à 64 % (vitesses 0 à 30) ; Gus 88 à 100 %.
 Config.TERR = {
-	wild = { x = -30, z = -140, r = 12, rival = 0, guards = 0, hold = 0.8, respawn = { 20, 30 }, weights = { 100, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, nests = { { -35, -140 }, { -30, -140 }, { -25, -140 } } },
 	gusNW = { x = -125, z = -105, r = 30, rival = 1, guards = 1, hold = 1.3, respawn = { 20, 32 }, weights = { 45, 35, 17, 3, 0, 0, 0, 0, 0, 0 }, nests = { { -110, -112 }, { -138, -96 }, { -122, -84 } }, posts = { { -125, -105 } } },
 	gusSW = { x = 45, z = -150, r = 30, rival = 1, guards = 1, hold = 1.3, respawn = { 20, 32 }, weights = { 45, 35, 17, 3, 0, 0, 0, 0, 0, 0 }, nests = { { 26, -165 }, { 49, -128 }, { 67, -161 } }, posts = { { 45, -150 } } },
 	mara = { x = -70, z = -262, r = 42, rival = 2, guards = 2, hold = 2.2, respawn = { 40, 70 }, weights = { 0, 20, 45, 33.2, 1.8, 0, 0, 0, 0, 0 }, nests = { { -50, -280 }, { -96, -262 }, { -58, -243 } }, posts = { { -58, -257 }, { -82, -272 } },
@@ -3171,7 +3135,7 @@ Config.TERR = {
 		traps = { gate = { x = 55, z = -227, open = 3, closed = 3 }, plates = 4, searchlights = 2, searchlightRev = 0.5 }, speed = { chase = 26, patrol = 13 }, view = { 32, 120, 16 }, hit = 28, freshness = 75,
 		nestAlarm = { delay = 1.2 } },
 }
-Config.TERR_ORDER = { "wild", "gusNW", "gusSW", "mara", "zed" }
+Config.TERR_ORDER = { "gusNW", "gusSW", "mara", "zed" } -- 2026-12-17 : enclos sauvage (« wild », rival 0) retiré à la demande du propriétaire
 Config.VIGILANCE = { perSteal = 0.15, max = 0.45, window = 60, decay = 30 } -- +15 % vue et ouïe par vol réussi dans les 60 s, plafond +45 %, retour à la normale 30 s après le dernier vol
 
 -- Carrousel d'œufs (mission Monde, décision utilisateur : aucune vente aléatoire) : un anneau d'œufs de TOUTES les raretés tourne au centre de la place. Chaque œuf est une OFFRE FIXE (jamais un tirage : le prix et la rareté sont affichés, la rotation est purement visuelle et le serveur ne lit
@@ -3443,13 +3407,7 @@ Config.HEN = {
 	-- lot 6 : distances (studs) et cadences. pickupDistance : le serveur refuse une plume plus loin (11 studs = refusé) ; pickupGap : 1 ramassage / s.
 	talkDistance = 14, pickupDistance = 10, pickupGap = 1, singDistance = 16, failsForHint = 3, sparkleDistance = 40, quarterReach = 70, bubbleCps = 40, alertRange = 150,
 }
--- Textes du HUD (onboarding et chapitres) : tous < 110 octets.
-Config.ONBOARD2 = {
-	"🥚 Touche ton œuf pour le faire éclore",
-	"🎁 Ton œuf de bienvenue est dans ta base",
-	"🏠 Pose-le dans ta base",
-	"🧺 Chipe un œuf dans l'enclos sauvage",
-}
+-- Textes du HUD (chapitres) : tous < 110 octets. (L'ancien onboarding en 4 étapes, Config.ONBOARD2 / Config.onboarding, est retiré : Onboarding.lua seul.)
 Config.CHAPTER_TEXTS = {
 	[8] = { title = "La berceuse du Grand Œuf", text = "Aide la Mère Poule : trouve les 4 plumes, règle les runes, chante la berceuse." },
 }
@@ -21216,8 +21174,8 @@ return Ranked
 local Heist = {}
 
 Heist.CFG = {
-	cooldown = { wild = 0, gusNW = 0, gusSW = 0, mara = 60, zed = 120 }, -- secondes entre deux vols d'un MÊME joueur dans ce territoire
-	lockSteps = { wild = 2, gusNW = 2, gusSW = 2, mara = 1, zed = 1 }, -- raretés publiées au-dessus de la meilleure rareté de pet obtenue (Gus : un débutant prend Commun et Peu commun)
+	cooldown = { gusNW = 0, gusSW = 0, mara = 60, zed = 120 }, -- secondes entre deux vols d'un MÊME joueur dans ce territoire
+	lockSteps = { gusNW = 2, gusSW = 2, mara = 1, zed = 1 }, -- raretés publiées au-dessus de la meilleure rareté de pet obtenue (Gus : un débutant prend Commun et Peu commun)
 	staleSeconds = 150, -- œuf de nid intact depuis 150 s : remplacé par un nouveau tirage
 	sellRatio = 0.25, sellMinutes = 3, -- revente d'un œuf volé dans un nid : min(25 % du prix, 3 min de revenu)
 	castleLegendPerDay = 3, castleFallbackTier = 4, -- œufs Légendaire (et plus) du coffre du Château par jour UTC ; au-delà : Épique
@@ -21655,7 +21613,8 @@ end
 return GuardAI
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX54"><Properties><string name="Name">ZoneIntro</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/ZoneIntro
 -- Cinématique de PREMIÈRE ENTRÉE dans chaque zone (mission vol/gardiens, point 4) : une fois par joueur, mémorisée dans le profil (d.cine[id], liste
--- blanche ZoneIntro.IDS : aucun changement de version, un ancien profil n'a simplement rien vu), caméras DÉFINIES EN CODE (positions relatives au
+-- blanche ZoneIntro.IDS : aucun changement de version, un ancien profil n'a simplement rien vu ; l'ancien « zone_wild » de l'enclos sauvage,
+-- retiré le 2026-12-17, sort de la liste blanche et Data l'efface au chargement), caméras DÉFINIES EN CODE (positions relatives au
 -- centre de la zone, pas de pièce posée dans Studio), passable (bouton « Passer », Entrée, manette B : Cinematics.client), jamais bloquante (le joueur
 -- garde son personnage, la caméra est rendue quoi qu'il arrive). Jouée seulement au calme : ni œuf porté, ni poursuite, ni coup reçu récent,
 -- ni autre cinématique.
@@ -21668,7 +21627,6 @@ ZoneIntro.minGap = 25 -- secondes au moins entre deux cinématiques de zone (deu
 -- Ordre de détection : les zones les plus petites d'abord (le salon du château est hors de la carte).
 ZoneIntro.ZONES = {
 	{ key = "hall", id = "zone_hall", title = "🏰 Le salon du Château" },
-	{ key = "wild", id = "zone_wild", title = "🌿 L'enclos sauvage" },
 	{ key = "gus", id = "zone_gus", title = "🌾 La ferme de Gus" },
 	{ key = "mara", id = "zone_mara", title = "🌲 Le bois de Mara" },
 	{ key = "zed", id = "zone_zed", title = "🏯 La citadelle de Zed" },
@@ -21704,10 +21662,6 @@ local SHOTS = {
 		{ pos = { 0, 14, 30 }, look = { 0, 4, 0 }, toPos = { 0, 10, 20 }, dur = 3.2, text = "Le salon du Château : neuf créatures légendaires veillent ici." },
 		{ pos = { 16, 7, 10 }, look = { 0, 3, -6 }, toPos = { 8, 6, 4 }, dur = 3, text = "La Porte de l'Arène mène aux salles à pièges ; la sortie te ramène dehors." },
 	},
-	wild = {
-		{ pos = { 0, 16, 26 }, look = { 0, 1, 0 }, toPos = { 0, 11, 18 }, dur = 3, text = "L'enclos sauvage : des œufs communs, sans gardien. Parfait pour s'entraîner !" },
-		{ pos = { 12, 5, 8 }, look = { 0, 1, 0 }, toPos = { 6, 4, 6 }, dur = 3, text = "Maintiens le bouton devant un œuf, puis rapporte-le à ta base." },
-	},
 	gus = {
 		{ pos = { 0, 30, 52 }, look = { 0, 2, 0 }, toPos = { 0, 22, 38 }, dur = 3.4, text = "La ferme de Gus : si son chien t'attrape, retour à ta base (tu gardes ton œuf)." },
 		{ pos = { 22, 8, 20 }, look = { 0, 2, -4 }, toPos = { 12, 7, 14 }, dur = 3, text = "Plus tu fais éclore de raretés, plus ses œufs précieux deviennent chipables." },
@@ -21736,9 +21690,6 @@ function ZoneIntro.center(Config, key, px, pz, hall)
 	elseif key == "arena" then
 		local A = Config.Map2.arena
 		return A.x, 0, A.z
-	elseif key == "wild" then
-		local t = Config.TERR.wild
-		return t.x, 0, t.z
 	end
 	local rival = (key == "gus" and 1) or (key == "mara" and 2) or (key == "zed" and 3) or nil
 	if not rival then
@@ -21769,9 +21720,6 @@ function ZoneIntro.zoneAt(Config, x, z, inHall)
 	for _, key in ipairs(Config.TERR_ORDER) do
 		local t = Config.TERR[key]
 		if (x - t.x) ^ 2 + (z - t.z) ^ 2 <= t.r * t.r then
-			if t.rival == 0 then
-				return "wild"
-			end
 			return (t.rival == 1 and "gus") or (t.rival == 2 and "mara") or "zed"
 		end
 	end
@@ -25255,9 +25203,6 @@ function ZoneDecor.plan(Config, G, opts)
 		{ x = M2.arena.x, z = M2.arena.z, r = M2.arena.r + 1, id = "arena" },
 		{ x = M2.cabin.x, z = M2.cabin.z, r = sqrt(M2.cabin.w ^ 2 + M2.cabin.d ^ 2) / 2 + 1, id = "cabin" },
 	}
-	if M2.wild then
-		reserved[#reserved + 1] = { x = M2.wild.x, z = M2.wild.z, r = (M2.wild.r or 12) + 1, id = "wild" }
-	end
 	for _, s in ipairs(Config.SECRETS or {}) do
 		reserved[#reserved + 1] = { x = s.x, z = s.z, r = 6, id = "secret" }
 	end
@@ -25816,10 +25761,12 @@ Onboarding.DEFAULTS = {
 	legacyPlayedSeconds = 120, -- profil sans `onb`, 0 éclosion et moins de temps de jeu que ça : considéré neuf
 }
 
--- Étapes : kind = type d'événement accepté, text = consigne, hint = aide après stepSeconds, target = cible du guidage client (wild / home / arena).
+-- Étapes : kind = type d'événement accepté, text = consigne, hint = aide après stepSeconds, target = cible du guidage client (nest / home / arena).
+-- `nest` = le nid libre le plus proche d'un domaine OUVERT (Gus) ; ex-`wild` (enclos sauvage, retiré le 2026-12-17 : seule la cible change, pas le
+-- nombre ni l'ordre des étapes, donc un `onb` v3 sauvegardé reste valable tel quel).
 -- `old` = identifiants équivalents des anciennes séquences (v1 et v2) pour la migration.
 Onboarding.STEPS = {
-	{ id = "harvest", kind = "tick", target = "wild", old = { "harvest" }, text = "🥚 Chipe un œuf : maintiens le bouton devant lui.", hint = "🌿 Suis le rayon jaune jusqu'à l'enclos sauvage." },
+	{ id = "harvest", kind = "tick", target = "nest", old = { "harvest" }, text = "🥚 Chipe un œuf : maintiens le bouton devant lui.", hint = "🌾 Suis le rayon jaune jusqu'aux champs de Gus." },
 	{ id = "egg", kind = "tick", target = "home", old = { "egg", "gift" }, text = "🏠 Rapporte ton œuf dans ta base.", hint = "🏠 Suis le rayon jaune : ta base t'attend." },
 	{ id = "hatch", kind = "tick", target = "home", old = { "hatch" }, text = "🐣 Ton œuf éclot : touche-le pour l'aider !", hint = "🐣 Reste près de ton œuf : il éclot bientôt." },
 	{ id = "economy", kind = "earn", target = "home", old = { "economy", "income", "dex", "house" }, text = "🪙 Tes pets gagnent des pièces : bouge un peu.", hint = "💤 Les pièces tombent si tu es actif : bouge !" },
@@ -35586,7 +35533,7 @@ end
 
 return Trade
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX86"><Properties><string name="Name">TourPlan</string><ProtectedString name="Source"><![CDATA[-- ModuleScript : ReplicatedStorage/Shared/TourPlan   (lot 24, G_SUIVI_DEMANDES P4-4)
--- PLAN PUR de la CINÉMATIQUE DE DÉPART (visite guidée : 5 lieux essentiels, 14 s ; refonte « début de jeu sans friction », ex-10 lieux en 34 s) : aucun service Roblox, aucune Instance, déterministe, jamais d'erreur.
+-- PLAN PUR de la CINÉMATIQUE DE DÉPART (visite guidée : 4 lieux essentiels, 14 s ; 2026-12-17 : enclos sauvage retiré, ex-5 lieux ; refonte « début de jeu sans friction », ex-10 lieux en 34 s) : aucun service Roblox, aucune Instance, déterministe, jamais d'erreur.
 -- Les positions de caméra sont DÉRIVÉES des repères réels de la carte (Config.Map2, Config.TERR, Config.CAROUSEL, MapGeo.groundY, base du joueur),
 -- jamais écrites en dur ; un repère absent ou invalide prend un repli documenté (REPLI ci-dessous) et le plan reste complet (#ORDER prises).
 -- Passable d'UN appui (toucher, clic, n'importe quelle touche, bouton) dès la première image : skipOnTap = true.
@@ -35604,12 +35551,12 @@ return Trade
 local TourPlan = {}
 
 TourPlan.ID = "tour"
-TourPlan.SHOT_SECONDS = 2.8 -- durée d'une prise (5 prises : 14 s, passables à tout moment)
+TourPlan.SHOT_SECONDS = 3.5 -- durée d'une prise (4 prises : 14 s, passables à tout moment ; 2,8 s quand il y en avait 5)
 TourPlan.TEXT_MAX = 84 -- longueur maximale d'un sous-titre (lisible sur téléphone en 2 lignes)
 TourPlan.MAX_TOTAL = 15 -- demande utilisateur : visite de 15 s au plus
--- Ordre de la visite : la base, la boutique, puis l'enclos sauvage (premier vol), les domaines gardés et l'arène. Les autres lieux (maison, vente,
+-- Ordre de la visite : la base, la boutique, les domaines gardés (premier vol chez Gus) et l'arène (l'enclos sauvage est retiré du jeu le 2026-12-17). Les autres lieux (maison, vente,
 -- améliorations, carrousel, kiosque) gardent leur prise calculée dans `build` (plan.extra) mais ne sont plus filmés : le tutoriel y mène au bon moment.
-TourPlan.ORDER = { "base", "shop", "pen", "wild", "arena" }
+TourPlan.ORDER = { "base", "shop", "wild", "arena" }
 TourPlan.PLACES = {
 	base = { title = "Ta base", text = "Voici ta base : rapporte-y tes œufs, ils y éclosent." },
 	house = { title = "Ta maison", text = "Ta maison grandit avec tes pets : plus elle est grande, plus tu gagnes." },
@@ -35618,8 +35565,7 @@ TourPlan.PLACES = {
 	shop = { title = "La boutique", text = "La halle : œufs, bonus et objets contre tes pièces." },
 	eggs = { title = "Les œufs", text = "Au carrousel, chaque œuf affiche sa rareté et son prix : achète, puis fais éclore." },
 	kiosk = { title = "Le kiosque", text = "Le kiosque et ses vendeurs : chaque étal a sa spécialité." },
-	pen = { title = "L'enclos sauvage", text = "L'enclos sauvage : des œufs sans gardien. Commence ici !" },
-	wild = { title = "Les zones sauvages", text = "Les domaines des brigands : œufs plus rares, gardiens aux aguets !" },
+	wild = { title = "Les zones sauvages", text = "Les domaines des brigands : chipe tes premiers œufs chez Gus, gardiens aux aguets !" },
 	arena = { title = "L'arène", text = "L'arène : fais combattre tes pets et grimpe la tour des Dresseurs." },
 }
 
@@ -35773,18 +35719,7 @@ function TourPlan.build(Config, geo, base)
 		local p1, p2, lk = framing(x, y, z, 0.5, 1, 30, 12, 5)
 		add("kiosk", p1, p2, lk)
 	end
-	-- 8. Enclos sauvage (Config.TERR.wild, sinon Config.Map2.wildPen).
-	do
-		local terr = type(C.TERR) == "table" and C.TERR.wild or nil
-		local x, z = point(terr)
-		if not x then
-			x, z = landmark("pen", M.wildPen, plazaX + 75, plazaZ - 105)
-		end
-		local y = groundAt(geo, x, z)
-		local p1, p2, lk = framing(x, y, z, plazaX - x, plazaZ - z, 34, 18, 1)
-		add("pen", p1, p2, lk)
-	end
-	-- 9. Zones sauvages : le domaine de Gus le plus proche (Config.TERR.gusNW), vu de haut depuis la place (gardien et nids dans le champ).
+	-- 8. Zones sauvages : le domaine de Gus le plus proche (Config.TERR.gusNW), vu de haut depuis la place (gardien et nids dans le champ).
 	do
 		local terr = type(C.TERR) == "table" and C.TERR.gusNW or nil
 		local x, z = landmark("wild", terr, plazaX - 95, plazaZ - 80)
@@ -35792,7 +35727,7 @@ function TourPlan.build(Config, geo, base)
 		local p1, p2, lk = framing(x, y, z, plazaX - x, plazaZ - z, 70, 40, 0)
 		add("wild", p1, p2, lk)
 	end
-	-- 10. Arène (Config.Map2.arena), vue depuis son entrée.
+	-- 9. Arène (Config.Map2.arena), vue depuis son entrée.
 	do
 		local a = M.arena
 		local x, z = landmark("arena", a, plazaX - 265, plazaZ + 165)
@@ -37716,7 +37651,7 @@ local function setNestEgg(n, tier)
 	local pr = Instance.new("ProximityPrompt")
 	pr.ActionText = "Voler l'œuf"
 	pr.ObjectText = "Œuf " .. Config.TIERS[tier].name
-	pr.HoldDuration = Config.stealTime(0, n.terr) -- temps de vol propre au territoire (sauvage 0,8 / Gus 1,3 / Mara 2,2 / Zed 3,5)
+	pr.HoldDuration = Config.stealTime(0, n.terr) -- temps de vol propre au territoire (Gus 1,3 / Mara 2,2 / Zed 3,5)
 	pr.MaxActivationDistance = 10
 	pr.RequiresLineOfSight = false
 	pr:SetAttribute("Terr", n.terr)
@@ -37731,7 +37666,7 @@ end
 
 for i, n in ipairs(world.nests) do
 	n.index = i
-	setNestEgg(n, wpick(Config.foldWeights(n.weights or Config.RIVALS[n.rival].weights))) -- enclos sauvage : poids propres (Config.TERR.wild)
+	setNestEgg(n, wpick(Config.foldWeights(Config.RIVALS[n.rival].weights)))
 end
 
 ---------------------------------------------------------------- Pads d'une base
@@ -38550,7 +38485,7 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 		setNestEgg(n, nil)
 		Builder.flyEgg(t, n.pos, player.UserId)
 		Builder.burst(n.pos, Config.TIERS[t].color, 14, false)
-		n.rt = Lot7.Heist.respawn(Config, n.terr, rng:NextNumber()) -- Config.TERR[terr].respawn (enfin lu : sauvage 20-30 s, Gus 20-32, Mara 40-70, Zed 60-100)
+		n.rt = Lot7.Heist.respawn(Config, n.terr, rng:NextNumber()) -- Config.TERR[terr].respawn (enfin lu : Gus 20-32 s, Mara 40-70, Zed 60-100)
 		Lot7.Heist.startCooldown(s.data.heist.cd, n.terr, os.time())
 		s.carry[#s.carry + 1] = { t = t, rem = hatchTime(s, t), rival = n.rival, terr = n.terr, nest = n.index, nst = true, fresh = Traps.freshDeadline(Config, t, n.terr, os.clock()), og = "g" } -- vitrine : œuf de nid = gagné en jouant ; nst = pris dans un nid (revente plafonnée)
 		recordSteal(n.terr) -- vigilance : les gardiens de ce territoire voient et entendent plus loin pendant un moment
@@ -39867,7 +39802,7 @@ local function slowTick(dt)
 			if not n.egg then
 				n.rt -= dt
 				if n.rt <= 0 then
-					setNestEgg(n, wpick(Config.foldWeights(n.weights or Config.RIVALS[n.rival].weights)))
+					setNestEgg(n, wpick(Config.foldWeights(Config.RIVALS[n.rival].weights)))
 				end
 			elseif os.clock() - (n.born or 0) > Lot7.Heist.CFG.staleSeconds then -- mission vol/gardiens : œuf intact trop longtemps (verrouillé pour les présents) : nouveau tirage
 				local held = false
@@ -39877,7 +39812,7 @@ local function slowTick(dt)
 					end
 				end
 				if not held then
-					setNestEgg(n, wpick(Config.foldWeights(n.weights or Config.RIVALS[n.rival].weights)))
+					setNestEgg(n, wpick(Config.foldWeights(Config.RIVALS[n.rival].weights)))
 				end
 			end
 		end
@@ -48936,17 +48871,14 @@ function Builder.build()
 	local gIndex = {} -- numéro du gardien dans son rival (Guard<rival>_<j>)
 	for _, t in ipairs(G.terrs) do
 		local folder = Instance.new("Folder")
-		local riv = t.rival > 0 and Config.RIVALS[t.rival] or nil
+		local riv = Config.RIVALS[t.rival] -- chaque territoire appartient à un rival (l'enclos sauvage, rival 0, est retiré le 2026-12-17)
 		folder.Name = Config.territoryFolder(t.key)
 		folder:SetAttribute("Territory", t.key)
 		folder.Parent = world
 		local y0 = G.groundY(t.x, t.z)
-		local nestRival = riv and t.rival or 1 -- enclos sauvage : rattaché au domaine de Gus (toujours ouvert), poids propres (Config.TERR.wild)
-		local color = riv and riv.color or Color3.fromRGB(200, 170, 110)
 		local hedged = false
 		if riv then
 			-- PASSE 2 MONDE : plus de disque teinté aux couleurs du rival (orange, rouge) ; une haie basse (Scenery.enclosure) borde le domaine
-			local _ = color
 			local okE, nE = pcall(Scenery.enclosure, sceneryHelpers, t, folder, Config, G)
 			hedged = okE and (nE or 0) > 0
 			if okE then
@@ -49007,17 +48939,6 @@ function Builder.build()
 					end
 				end
 			end
-		else
-			-- enclos sauvage : clôture basse ouverte au sud, sans gardien
-			local W = M2.wildPen
-			for _, r in ipairs({ { 0, -W.d / 2, W.w, 0.4 }, { -W.w / 2, 0, 0.4, W.d }, { W.w / 2, 0, 0.4, W.d } }) do
-				part({ Name = "PenRail", Size = Vector3.new(r[3], 0.5, r[4]), Position = Vector3.new(t.x + r[1], 2, t.z + r[2]), Color = Color3.fromRGB(140, 104, 70), Material = Enum.Material.Wood }, folder)
-			end
-			for _, c in ipairs({ { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } }) do
-				part({ Name = "PenPost", Size = Vector3.new(0.7, 3, 0.7), Position = Vector3.new(t.x + c[1] * W.w / 2, 1.5, t.z + c[2] * W.d / 2), Color = Color3.fromRGB(120, 88, 58), Material = Enum.Material.Wood }, folder)
-			end
-			local pole = part({ Name = "Sign", Size = Vector3.new(0.8, 6, 0.8), Position = Vector3.new(t.x - W.w / 2 - 2, 3, t.z + W.d / 2), Color = Color3.fromRGB(90, 60, 40), Material = Enum.Material.Wood }, folder)
-			sign(pole, "🧺 Enclos sauvage\nÀ chiper sans gardien !", Color3.fromRGB(255, 230, 150), 5, 240)
 		end
 		for ni, np in ipairs(t.nests or {}) do
 			local nx, nz = np[1], np[2]
@@ -49028,10 +48949,10 @@ function Builder.build()
 			-- VAGUE 1 : tertre POSÉ sur l'herbe (centre 0,35, épaisseur 0,7 : bas à 0 ; avant il flottait de 0,65), paille dessus (0,72)
 			local mound = part({ Name = "Nest", Size = Vector3.new(0.7, 6, 6), CFrame = CFrame.new(nx, dy + 0.35, nz) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(120, 84, 56), Material = Enum.Material.Wood, CanCollide = false }, folder)
 			part({ Name = "NestStraw", Size = Vector3.new(0.3, 4.4, 4.4), CFrame = CFrame.new(nx, dy + Builder.NEST_STRAW_Y, nz) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(226, 196, 120), Material = Enum.Material.Fabric, CanCollide = false }, folder)
-			Scenery.marker(sceneryHelpers, Vector3.new(nx, dy + 0.5 + ni * 0.06, nz), folder, "✋", 8) -- hauteurs distinctes : nids proches (enclos sauvage) sans z-fighting
+			Scenery.marker(sceneryHelpers, Vector3.new(nx, dy + 0.5 + ni * 0.06, nz), folder, "✋", 8) -- hauteurs distinctes : nids proches sans z-fighting
 			sceneryParts += 1
 			local ground = Vector3.new(nx, ny, nz)
-			result.nests[#result.nests + 1] = { rival = nestRival, terr = t.key, weights = (not riv) and t.data.weights or nil, pos = ground + Vector3.new(0, Builder.nestEggY(Config.TIER_COUNT), 0), ground = ground, mound = mound, folder = folder, egg = nil, rt = math.random() * 6 }
+			result.nests[#result.nests + 1] = { rival = t.rival, terr = t.key, pos = ground + Vector3.new(0, Builder.nestEggY(Config.TIER_COUNT), 0), ground = ground, mound = mound, folder = folder, egg = nil, rt = math.random() * 6 }
 		end
 		-- gardiens : un par poste ; territoire = disque du territoire (clampToDisc), patrouille de ± patrolHalf autour du poste
 		for _, post in ipairs(t.posts) do
@@ -61275,7 +61196,7 @@ function render()
 			addRow({ icon = "🎬", title = "Revoir l'intro", desc = "La ferme, Mère Poule et le but du jeu (tu peux la passer).", btn = "Lancer", btnColor = COL.green, onClick = replay("intro") })
 		end
 		if Config.Cinematics.replay and Config.cineEnabled("tour") then -- lot 24 : visite guidée des lieux (jamais en combat, au château ou en danger)
-			addRow({ icon = "🗺️", title = "Revoir la visite des lieux", desc = "Base, boutique, enclos sauvage, domaines gardés, arène (14 s, un appui la passe).", btn = "Lancer", btnColor = COL.green, onClick = replay("tour") })
+			addRow({ icon = "🗺️", title = "Revoir la visite des lieux", desc = "Base, boutique, domaines gardés, arène (14 s, un appui la passe).", btn = "Lancer", btnColor = COL.green, onClick = replay("tour") })
 		end
 		if Config.ONBOARDING.enabled and Config.Cinematics.replay then -- tutoriel unifié : la séquence guidée (5 étapes) est rejouable depuis ce bouton, ou arrêtée d'un appui
 			local running = state and type(state.onb) == "table"
@@ -61776,7 +61697,7 @@ local function onboardStep()
 		end
 		return { index = o.index, total = type(o.total) == "number" and o.total or o.index, text = txt, target = o.target, id = o.id }
 	end
-	-- vague 1 (A3-B1) : UNE seule source de guidage : la séquence serveur (state.onb). L'ancien onboarding en 4 étapes (ONBOARD2 de Config) n'est plus
+	-- vague 1 (A3-B1) : UNE seule source de guidage : la séquence serveur (state.onb). L'ancien onboarding en 4 étapes (ONBOARD2 de Config, supprimé le 2026-12-17) n'est plus
 	-- appelé : il revenait (« Étape 2/4 : prends l'œuf de bienvenue ») quand le tutoriel était fini ou passé. « Passer » est enregistré côté serveur (onbSkip).
 	return nil
 end
@@ -63138,19 +63059,19 @@ task.spawn(function()
 				if sp and sp:IsA("BasePart") and (sp.Position - root.Position).Magnitude > 34 then
 					target = sp -- flèche vers la base ; déjà dans la base : plus de rayon (il pointait ses pieds)
 				end
-			elseif ob and ob.target == "wild" then
+			elseif ob and ob.target == "nest" then
 				if state.carry > 0 then
 					target = player.RespawnLocation -- œuf déjà en main : la flèche pointe la base (l'étape se valide au vol, le rayon ne contredit jamais le joueur)
 				else
-					local W, bd = Config.TERR.wild, math.huge
+					-- premier vol (ex-enclos sauvage, retiré le 2026-12-17) : le nid LIBRE le plus proche d'un domaine OUVERT dès le départ (Config.ZONES[rival].chapter == 0 : Gus)
+					local bd = math.huge
 					for _, pr in ipairs(CollectionService:GetTagged("StealPrompt")) do
 						local pp = pr.Parent
-						if pr:GetAttribute("Owner") == nil and pr.Enabled ~= false and pp and pp:IsA("BasePart") and W then
-							if math.sqrt((pp.Position.X - W.x) ^ 2 + (pp.Position.Z - W.z) ^ 2) <= W.r + 2 then
-								local dd = (pp.Position - root.Position).Magnitude
-								if dd < bd then
-									target, bd = pp, dd -- le nid LIBRE le plus proche de l'enclos sauvage
-								end
+						local zone = Config.ZONES[pr:GetAttribute("Rival") or 0]
+						if pr:GetAttribute("Kind") == "Nest" and pr:GetAttribute("Owner") == nil and pr.Enabled ~= false and pp and pp:IsA("BasePart") and zone and zone.chapter == 0 then
+							local dd = (pp.Position - root.Position).Magnitude
+							if dd < bd then
+								target, bd = pp, dd
 							end
 						end
 					end
@@ -65044,7 +64965,7 @@ local function onFirstState()
 	if not state or state.story.ch ~= 0 or state.hatched ~= 0 then
 		return
 	end
-	-- lot 24 : la VISITE GUIDÉE (5 lieux, 14 s) remplace l'intro conte à la toute première arrivée (une seule cinématique, puis le tutoriel en 5 étapes) ;
+	-- lot 24 : la VISITE GUIDÉE (4 lieux, 14 s) remplace l'intro conte à la toute première arrivée (une seule cinématique, puis le tutoriel en 5 étapes) ;
 	-- si le joueur est occupé (combat, château, danger), elle est retentée quelques fois puis remise à la prochaine connexion (jamais marquée vue sans avoir démarré).
 	if tryTour and tryTour(true) then
 		return
@@ -65257,7 +65178,7 @@ task.spawn(function()
 	end
 end)
 
----------------------------------------------------------------- Lot 24 : VISITE GUIDÉE (5 lieux, 14 s, passable d'un appui : cinématique de départ, P4-4)
+---------------------------------------------------------------- Lot 24 : VISITE GUIDÉE (4 lieux, 14 s, passable d'un appui : cinématique de départ, P4-4)
 -- Plan pur TourPlan (repères réels : Config.Map2, Config.TERR, Config.CAROUSEL, MapGeo, base du joueur ; repli si un repère manque). Lecture par le même
 -- directeur que les autres cinématiques : skippable (bouton 44 px, toucher, Entrée, manette B), caméra rendue quoi qu'il arrive (fin, passage, erreur,
 -- délai de sécurité, mort, attaque, combat, château). Mémorisée côté serveur (d.cine.tour, liste blanche Config.CINE_IDS, profil assaini par Data)

@@ -209,7 +209,7 @@ return function(env)
 			end
 		end
 	end
-	check("œufs des nids : Tier valide et Guarded posé (" .. T.guarded .. " surveillés sur " .. T.nests .. ")", T.nestOk and T.nests >= 10 and T.guarded > 0 and T.guarded < T.nests)
+	check("œufs des nids : Tier valide et Guarded posé (" .. T.guarded .. " surveillés sur " .. T.nests .. " ; tous gardés depuis le retrait de l'enclos sauvage, le 2026-12-17)", T.nestOk and T.nests >= 10 and T.guarded == T.nests)
 	T.p = RT.addPlayer("Aura", 18801, { from = "hub", partyId = "AURA", size = 1, late = false })
 	RT.step(3)
 	T.s = hooks.session(T.p)
