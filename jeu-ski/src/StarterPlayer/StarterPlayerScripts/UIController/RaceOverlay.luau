@@ -80,7 +80,7 @@ function RaceOverlay.build(ctx, env)
 	cardRoot.AutomaticSize = Enum.AutomaticSize.Y
 	card.Size = UDim2.new(1, 0, 0, 0)
 	card.AutomaticSize = Enum.AutomaticSize.Y
-	W.list(card, true, ctx.size(6))
+	W.list(card, true, ctx.px(6))
 	local cardScale = W.create("UIScale", { Scale = 1 }, cardRoot)
 
 	local lastText = nil

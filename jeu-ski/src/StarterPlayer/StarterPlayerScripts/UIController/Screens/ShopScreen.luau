@@ -13,7 +13,6 @@ local Theme = require(script.Parent.Parent.Theme)
 local W = require(script.Parent.Parent.Widgets)
 
 local ShopScreen = {}
-local c = Theme.c
 
 -- Teintes foncées, lisibles sur les cartes de givre claires.
 local RARITY_COLOR = {
@@ -27,18 +26,18 @@ local RARITY_COLOR = {
 -- env : { toast(text) }
 function ShopScreen.render(container: Instance, ctx, env)
 	local root = W.frame(container, { Size = UDim2.fromScale(1, 1), Name = "Shop" })
-	W.padding(root, ctx.size(10))
-	W.list(root, true, ctx.size(6))
+	W.padding(root, ctx.px(10))
+	W.list(root, true, ctx.px(6))
 	local slotBar = W.scroll(root, { sizeUDim = UDim2.new(1, 0, 0, ctx.size(52)), name = "SlotBar" })
 	slotBar.ScrollingDirection = Enum.ScrollingDirection.X
 	slotBar.AutomaticCanvasSize = Enum.AutomaticSize.X
 	slotBar.CanvasSize = UDim2.new()
 	slotBar.LayoutOrder = 1
-	W.list(slotBar, false, ctx.size(6))
+	W.list(slotBar, false, ctx.px(6))
 	W.label(ctx, root, { text = ctx.t("ui.shop.coins_only.hint"), size = 15, height = 22, order = 2 })
 	local listArea = W.frame(root, { Size = UDim2.new(1, 0, 1, -(ctx.size(52) + ctx.px(22) + ctx.size(12))), LayoutOrder = 3, Name = "ListArea" })
 	local list = W.scroll(listArea, { name = "Items" })
-	W.list(list, true, ctx.size(6))
+	W.list(list, true, ctx.px(6))
 
 	local selectedSlot = nil
 	local busy = false
@@ -64,7 +63,9 @@ function ShopScreen.render(container: Instance, ctx, env)
 		task.spawn(function()
 			local ok, result = Net.invoke("ShopBuyItem", id)
 			busy = false
-			draw()
+			if alive then
+				draw()
+			end
 			local success = ok and type(result) == "table" and result.ok == true
 			local message
 			if success then
@@ -76,7 +77,9 @@ function ShopScreen.render(container: Instance, ctx, env)
 				end))
 				-- l'erreur apparaît aussi sur le bouton concerné (en plus du toast)
 				flash[id] = message
-				draw()
+				if alive then
+					draw()
+				end
 				task.delay(2.5, function()
 					flash[id] = nil
 					if alive then
@@ -146,7 +149,7 @@ function ShopScreen.render(container: Instance, ctx, env)
 				sizeUDim = UDim2.new(1, -(btnW + 8), 0.5, 0),
 				name = "Name",
 			})
-			title.TextColor3 = RARITY_COLOR[e.rarity] or c.Text
+			title.TextColor3 = RARITY_COLOR[e.rarity] or Theme.p.textDark
 			local detail = W.frame(row, {
 				Size = UDim2.new(1, -(btnW + 8), 0.5, 0),
 				Position = UDim2.fromScale(0, 0.5),

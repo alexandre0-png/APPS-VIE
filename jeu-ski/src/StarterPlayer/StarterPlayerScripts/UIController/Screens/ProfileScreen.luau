@@ -9,8 +9,8 @@ local p = Theme.p
 
 function ProfileScreen.render(container: Instance, ctx)
 	local box = W.scroll(container, { name = "Profile" })
-	W.padding(box, ctx.size(12))
-	W.list(box, true, ctx.size(8))
+	W.padding(box, ctx.px(12))
+	W.list(box, true, ctx.px(8))
 	W.label(ctx, box, {
 		text = Players.LocalPlayer.DisplayName,
 		size = 34,

@@ -97,6 +97,10 @@ function Theme.track(inst: Instance, name: string, fallback: () -> ())
 			fallback()
 		end
 	end
+	-- La fermeture capture `fallback` (donc l'instance) : retirer l'entrée à la destruction évite de retenir les vues reconstruites.
+	inst.Destroying:Connect(function()
+		pending[inst] = nil
+	end)
 end
 
 -- Lance le préchargement une seule fois, en tâche de fond.

@@ -15,8 +15,8 @@ local c = Theme.c
 
 function SeasonScreen.render(container: Instance, ctx, env)
 	local scroll = W.scroll(container, { name = "SeasonScroll" })
-	W.padding(scroll, ctx.size(10))
-	W.list(scroll, true, ctx.size(6))
+	W.padding(scroll, ctx.px(10))
+	W.list(scroll, true, ctx.px(6))
 	local alive = true
 	local season = nil
 	local failed = false

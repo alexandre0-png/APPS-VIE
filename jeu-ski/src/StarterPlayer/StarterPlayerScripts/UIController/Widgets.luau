@@ -124,8 +124,13 @@ end
 -- Applique une image du kit à un ImageLabel/ImageButton. `scale` = échelle de découpe ; si `fill` est vrai, l'image couvre tout le parent
 -- en dépassant vers le haut de la neige (padTop). Met à jour Image, découpe et position.
 local function setSkinImage(img: ImageLabel, name: string, scale: number)
+	if img:GetAttribute("Fallback") == true then
+		-- Repli : le cadre uni suit la variante / l'état demandé (doré, rouge, survol…) faute d'image.
+		img.BackgroundColor3 = Theme.fallbackColor(name)
+		return
+	end
 	local def = Theme.def(name)
-	if not def or img:GetAttribute("Fallback") == true then
+	if not def then
 		return
 	end
 	img.Image = Theme.image(name)
@@ -564,6 +569,14 @@ function W.tabs(ctx, parent: Instance, props: { [string]: any })
 			LayoutOrder = i,
 		}, root)
 		newSelectionNone(btn)
+		local ring = W.create("UIStroke", { Color = p.gold, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Enabled = false }, btn)
+		W.corner(btn, 12)
+		btn.SelectionGained:Connect(function()
+			ring.Enabled = true
+		end)
+		btn.SelectionLost:Connect(function()
+			ring.Enabled = false
+		end)
 		local skin = W.skin(btn, "tab_off", 0.5, { z = 1 })
 		local label = W.label(ctx, btn, {
 			text = item.text,
@@ -637,8 +650,11 @@ function W.input(ctx, parent: Instance, props: { [string]: any })
 	}, holder)
 	if props.maxLength then
 		box:GetPropertyChangedSignal("Text"):Connect(function()
-			if #box.Text > props.maxLength then
-				box.Text = string.sub(box.Text, 1, props.maxLength)
+			-- Coupe en caractères (UTF-8), pas en octets : pas de caractère accentué tronqué en deux.
+			local len = utf8.len(box.Text)
+			if len == nil or len > props.maxLength then
+				local cut = utf8.offset(box.Text, props.maxLength + 1)
+				box.Text = if cut then string.sub(box.Text, 1, cut - 1) else string.sub(box.Text, 1, props.maxLength)
 			end
 		end)
 	end
@@ -669,14 +685,16 @@ function W.toggle(ctx, parent: Instance, props: { [string]: any })
 	newSelectionNone(btn)
 	local value = props.value == true
 	local function paint()
-		btn.Image = Theme.image(if value then "toggle_on" else "toggle_off")
+		local name = if value then "toggle_on" else "toggle_off"
+		btn.Image = Theme.image(name)
+		-- Repli (image en échec, même détecté après coup) : fond uni qui suit la valeur.
+		if Theme.isFailed("toggle_on") or Theme.isFailed("toggle_off") then
+			btn.BackgroundTransparency = 0
+			btn.BackgroundColor3 = Theme.fallbackColor(name)
+		end
 	end
 	paint()
-	if Theme.isFailed("toggle_on") or Theme.isFailed("toggle_off") then
-		btn.BackgroundTransparency = 0
-		btn.BackgroundColor3 = if value then Theme.fallbackColor("toggle_on") else Theme.fallbackColor("toggle_off")
-		W.corner(btn, height)
-	end
+	Theme.track(btn, "toggle_on", paint)
 	local ring = W.create("UIStroke", { Color = p.gold, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Enabled = false }, btn)
 	W.corner(btn, height)
 	btn.SelectionGained:Connect(function()
@@ -722,6 +740,7 @@ function W.bar(ctx, parent: Instance, props: { [string]: any })
 	local minW = 44 * s
 	W.create("UISizeConstraint", { MinSize = Vector2.new(minW, 0) }, fill)
 	local ctl = {}
+	local activeTween: Tween? = nil
 	local current = SkinModel.fraction(props.value or 0, 1)
 	local function apply(f: number)
 		fill.Visible = f > 0.002
@@ -733,9 +752,21 @@ function W.bar(ctx, parent: Instance, props: { [string]: any })
 	function ctl.set(value: number, animate: boolean?)
 		local f = SkinModel.fraction(value, 1)
 		current = f
+		if activeTween then
+			activeTween:Cancel()
+			activeTween = nil
+		end
 		if animate and not ctx.reduceMotion() then
 			fill.Visible = true
-			TweenService:Create(fill, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.new(f, 0, 1, 0) }):Play()
+			local tween = TweenService:Create(fill, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.new(f, 0, 1, 0) })
+			activeTween = tween
+			tween.Completed:Connect(function(state)
+				if state == Enum.PlaybackState.Completed and activeTween == tween then
+					activeTween = nil
+					apply(f) -- masque le remplissage à 0 (sa largeur minimale resterait visible)
+				end
+			end)
+			tween:Play()
 		else
 			apply(f)
 		end

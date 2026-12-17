@@ -9,8 +9,8 @@ local FROST_TINT = Color3.fromRGB(190, 225, 255)
 -- screenId : identifiant du menu (pour le titre). Retourne une fonction de nettoyage.
 function SoonScreen.render(container: Instance, ctx, screenId: string)
 	local box = W.frame(container, { Size = UDim2.fromScale(1, 1), Name = "Soon" })
-	W.padding(box, ctx.size(16))
-	local list = W.list(box, true, ctx.size(10), Enum.HorizontalAlignment.Center)
+	W.padding(box, ctx.px(16))
+	local list = W.list(box, true, ctx.px(10), Enum.HorizontalAlignment.Center)
 	list.VerticalAlignment = Enum.VerticalAlignment.Center
 	W.icon(box, "icon_snowflake", { size = ctx.px(96), color = FROST_TINT, order = 1, name = "Flake" })
 	W.label(ctx, box, {

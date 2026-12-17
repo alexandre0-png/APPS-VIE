@@ -23,8 +23,8 @@ local REWARD_LABEL = {
 -- env : { toast(text) }
 function MissionsScreen.render(container: Instance, ctx, env)
 	local scroll = W.scroll(container, { name = "MissionsScroll" })
-	W.padding(scroll, ctx.size(10))
-	W.list(scroll, true, ctx.size(6))
+	W.padding(scroll, ctx.px(10))
+	W.list(scroll, true, ctx.px(6))
 	local alive = true
 	local model = MissionsModel.normalize(nil)
 	local failed = false

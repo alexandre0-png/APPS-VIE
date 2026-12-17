@@ -13,8 +13,8 @@ local DANGER_LIGHT = Color3.fromRGB(255, 150, 150)
 
 function EventsScreen.render(container: Instance, ctx)
 	local scroll = W.scroll(container, { name = "EventsScroll" })
-	W.padding(scroll, ctx.size(10))
-	W.list(scroll, true, ctx.size(6))
+	W.padding(scroll, ctx.px(10))
+	W.list(scroll, true, ctx.px(6))
 	local alive = true
 	local rows = nil
 	local details = {} -- [id] = label de décompte (mise à jour sans reconstruire les lignes)

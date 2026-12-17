@@ -14,8 +14,8 @@ local PlayScreen = {}
 
 function PlayScreen.render(container: Instance, ctx, env)
 	local scroll = W.scroll(container, { name = "PlayScroll" })
-	W.padding(scroll, ctx.size(10))
-	W.list(scroll, true, ctx.size(6))
+	W.padding(scroll, ctx.px(10))
+	W.list(scroll, true, ctx.px(6))
 	W.label(ctx, scroll, { text = ctx.t("ui.play.races.title"), size = 24, title = true, height = 34, order = 1 })
 	W.label(ctx, scroll, { text = ctx.t("ui.race.hint"), size = 16, height = 24, order = 2 })
 	local tracks = TracksConfig.list(RunService:IsStudio())
@@ -46,7 +46,7 @@ function PlayScreen.render(container: Instance, ctx, env)
 			Position = UDim2.new(0, 0, 1, -ctx.size(48)),
 			Name = "Modes",
 		})
-		W.list(modes, false, ctx.size(6))
+		W.list(modes, false, ctx.px(6))
 		local available = RaceModel.modesFor(track)
 		for j, mode in available do
 			W.button(ctx, modes, {

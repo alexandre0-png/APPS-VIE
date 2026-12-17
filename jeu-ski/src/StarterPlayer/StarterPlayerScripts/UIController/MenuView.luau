@@ -321,6 +321,29 @@ function MenuView.build(ctx, menu, env)
 	local view = { gui = gui }
 	menu.onChange = refresh
 
+	-- Manette : les écrans se redessinent (achat, équipement, filtre) en détruisant le bouton sélectionné, ce qui laisse la
+	-- sélection vide. On la redonne au premier bouton du contenu (sinon à l'entrée de navigation courante), au plus 4 fois par seconde.
+	local lastFocusCheck = 0
+	local focusConn = RunService.Heartbeat:Connect(function()
+		if not menu.isOpen or ctx.profile.platform ~= "pad" or GuiService.SelectedObject ~= nil then
+			return
+		end
+		local now = os.clock()
+		if now - lastFocusCheck < 0.25 then
+			return
+		end
+		lastFocusCheck = now
+		for _, d in content:GetDescendants() do
+			if d:IsA("GuiButton") and d.Selectable and d.Visible then
+				GuiService.SelectedObject = d
+				return
+			end
+		end
+		if menu.current and navButtons[menu.current] then
+			GuiService.SelectedObject = navButtons[menu.current]
+		end
+	end)
+
 	-- Sélection initiale à la manette quand le menu s'ouvre.
 	function view.focusCurrent()
 		if menu.isOpen and ctx.profile.platform == "pad" and menu.current and navButtons[menu.current] then
@@ -332,6 +355,7 @@ function MenuView.build(ctx, menu, env)
 		Players.LocalPlayer:SetAttribute("Ski_MenuOpen", false)
 		menu.onChange = nil
 		walletConn.disconnect()
+		focusConn:Disconnect()
 		counterToken += 1
 		clearContent()
 		gui:Destroy()

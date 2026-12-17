@@ -27,7 +27,7 @@ function TutorialView.build(ctx, tutorial, env)
 	local cardW = ctx.px(520)
 
 	-- Hauteur de la bulle : marges du panneau de glace + contenu affiché (progression et indice absents pendant la proposition).
-	local gap = ctx.size(4)
+	local gap = math.max(2, ctx.px(4))
 	local panelScale = 0.5 * ctx.profile.scale
 	local insets = SkinModel.insets(Theme.def("panel_ice") or {}, panelScale, 0.7)
 	local LINE = { progress = 22, bar = 22, title = 34, body = 60, hint = 24 }
@@ -68,7 +68,7 @@ function TutorialView.build(ctx, tutorial, env)
 	local body = W.label(ctx, panelBody, { text = "", size = 18, height = LINE.body, order = 4, alignY = Enum.TextYAlignment.Top, name = "Body" })
 	local hint = W.label(ctx, panelBody, { text = "", size = 16, bold = true, color = Theme.p.gold, height = LINE.hint, order = 5, name = "Hint" })
 	local buttons = W.frame(panelBody, { Size = UDim2.new(1, 0, 0, ctx.size(48)), LayoutOrder = 6, Name = "Buttons" })
-	W.list(buttons, false, ctx.size(8))
+	W.list(buttons, false, ctx.px(8))
 
 	local shown = false
 	local lastFraction = -1

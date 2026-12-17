@@ -37,7 +37,7 @@ end
 -- env : { onShown() } (le contrôleur y branche le tutoriel « open_map »).
 function MapScreen.render(container: Instance, ctx, env)
 	local root = W.frame(container, { Size = UDim2.fromScale(1, 1), Name = "Map" })
-	W.padding(root, ctx.size(10))
+	W.padding(root, ctx.px(10))
 	local compact = ctx.profile.compact
 
 	local canvasHolder = W.frame(root, {
@@ -64,7 +64,7 @@ function MapScreen.render(container: Instance, ctx, env)
 		Name = "Side",
 	})
 	local sideScroll = W.scroll(side, { name = "SideScroll" })
-	W.list(sideScroll, true, ctx.size(6))
+	W.list(sideScroll, true, ctx.px(6))
 
 	local model = MapModel.build(Tracks, MapLayout, UI, State.discovered)
 	local filter = {} -- set de difficultés actives (vide = toutes)
@@ -106,7 +106,7 @@ function MapScreen.render(container: Instance, ctx, env)
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}, filterBox)
 	local runBox = W.frame(sideScroll, { Size = UDim2.new(1, 0, 0, 0), LayoutOrder = 6, Name = "Runs", AutomaticSize = Enum.AutomaticSize.Y })
-	W.list(runBox, true, ctx.size(4))
+	W.list(runBox, true, ctx.px(4))
 	title.Name = "Title"
 
 	local function describe(entity): string

@@ -13,13 +13,13 @@ local EquipmentScreen = {}
 
 function EquipmentScreen.render(container: Instance, ctx, env)
 	local root = W.frame(container, { Size = UDim2.fromScale(1, 1), Name = "Equipment" })
-	W.padding(root, ctx.size(10))
-	W.list(root, true, ctx.size(6))
+	W.padding(root, ctx.px(10))
+	W.list(root, true, ctx.px(6))
 	local discBar = W.frame(root, { Size = UDim2.new(1, 0, 0, ctx.size(48)), LayoutOrder = 1, Name = "Disciplines" })
-	W.list(discBar, false, ctx.size(6))
+	W.list(discBar, false, ctx.px(6))
 	local listArea = W.frame(root, { Size = UDim2.new(1, 0, 1, -(ctx.size(48) + ctx.size(6))), LayoutOrder = 2 })
 	local list = W.scroll(listArea, { name = "Slots" })
-	W.list(list, true, ctx.size(6))
+	W.list(list, true, ctx.px(6))
 	local busy = false
 
 	local draw

@@ -17,8 +17,8 @@ local SettingsScreen = {}
 function SettingsScreen.render(container: Instance, ctx, env)
 	local spec = UI.Settings.Spec
 	local scroll = W.scroll(container, { name = "SettingsScroll" })
-	W.padding(scroll, ctx.size(10))
-	W.list(scroll, true, ctx.size(14))
+	W.padding(scroll, ctx.px(10))
+	W.list(scroll, true, ctx.px(14))
 	local updaters = {}
 	local connections = {}
 	local order = 0
@@ -50,6 +50,9 @@ function SettingsScreen.render(container: Instance, ctx, env)
 		return count * rowH + math.max(0, count - 1) * rowGap
 	end
 
+	-- Téléphone (menu compact) : la zone de commande prend 70 % de la rangée pour que la piste du curseur reste utilisable.
+	local labelFrac = if ctx.profile.compact then 0.3 else 0.4
+
 	local function rowFrame(body: Frame, labelText: string, withIcon: boolean?): (Frame, ImageLabel?)
 		local row = W.frame(body, {
 			Size = UDim2.new(1, 0, 0, rowH),
@@ -74,14 +77,14 @@ function SettingsScreen.render(container: Instance, ctx, env)
 			dark = true,
 			bold = true,
 			position = UDim2.new(0, offset, 0, 0),
-			sizeUDim = UDim2.new(0.4, -4 - offset, 1, 0),
+			sizeUDim = UDim2.new(labelFrac, -4 - offset, 1, 0),
 			name = "Name",
 		})
 		return row, icon
 	end
 
 	local function controlArea(row: Frame): Frame
-		return W.frame(row, { Size = UDim2.new(0.6, 0, 1, 0), Position = UDim2.new(0.4, 0, 0, 0), Name = "Control" })
+		return W.frame(row, { Size = UDim2.new(1 - labelFrac, 0, 1, 0), Position = UDim2.new(labelFrac, 0, 0, 0), Name = "Control" })
 	end
 
 	local function sliderRow(body: Frame, key: string)
@@ -89,7 +92,7 @@ function SettingsScreen.render(container: Instance, ctx, env)
 		local row, soundIcon = rowFrame(body, ctx.t("ui.settings." .. key .. ".label"), string.sub(key, 1, 7) == "volume_")
 		local area = controlArea(row)
 		local btnW = ctx.size(48)
-		local valueW = ctx.size(64)
+		local valueW = ctx.px(56)
 		local minus = W.button(ctx, area, {
 			text = "−",
 			sizeUDim = UDim2.new(0, btnW, 1, 0),
@@ -119,12 +122,12 @@ function SettingsScreen.render(container: Instance, ctx, env)
 		})
 		-- Zone de capture tactile (hauteur >= cible minimale) autour de la piste visuelle.
 		local hit = W.frame(area, {
-			Size = UDim2.new(1, -(btnW * 2 + valueW + 16), 1, 0),
+			Size = UDim2.new(1, -(btnW * 2 + valueW + 16), 1, 0), -- jamais négative : la piste est bornée plus bas
 			Position = UDim2.new(0, btnW + 8, 0, 0),
 			Name = "SliderHit",
 			Active = true,
 		})
-		local knobSize = ctx.size(34)
+		local knobSize = math.max(ctx.px(34), 28) -- visuel ; la zone tactile est la rangée entière (SliderHit)
 		local track = W.frame(hit, {
 			Size = UDim2.new(1, -knobSize, 0, math.max(10, ctx.px(22))),
 			Position = UDim2.new(0, knobSize / 2, 0.5, 0),
