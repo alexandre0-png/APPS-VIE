@@ -1350,6 +1350,240 @@ if ZooUI then
 	end
 end
 
+-- ===== 4. AUTRES MENUS (T11) : missions, album, calendrier, caisses, boutique, fin de course =====
+local function statusPicto(root, name)
+	local p = root:FindFirstChild(name, true)
+	local icon = p and p:FindFirstChild("StatusIcon")
+	return icon and icon:GetAttribute("Picto") or nil
+end
+local MissionsUI = client("MissionsUI")
+if MissionsUI then
+	local function mission(id, status, label, p, t, coins, stars)
+		return { id = id, kind = "daily", status = status, label = label, progress = p, target = t, reward = { coins = coins }, stars = stars }
+	end
+	local PROG = {
+		Board = { MuleActive = false, Mult = 1, DayLeft = 7200, WeekLeft = 90000 },
+		Daily = {
+			mission("d_capture", "claimable", "Capturer 6 animaux", 6, 6, 150, 2),
+			mission("d_run_distance", "active", "Parcourir 1 500 m en une seule course", 700, 1500, 250, 2),
+			mission("d_run_swaps", "active", "Enchaîner 18 sauts en une seule course", 3, 18, 1400, 3),
+			mission("d_crate", "claimed", "Ramasser 15 caisses de pièces", 15, 15, 100, 1),
+		},
+	}
+	for _, sc in ipairs(SCREENS) do
+		setDevice(sc)
+		local gui = newGui()
+		local mui = MissionsUI.new(gui, { onClaim = function() end, onClose = function() end, getCoins = function() return 10 end })
+		mui:Open(PROG)
+		advance(0.05)
+		local tag = "missions " .. sc.tag
+		audit(tag, sc, mui.pad)
+		pictoAudit(tag, mui.pad)
+		local function typeKey(id)
+			local row = mui.pad:FindFirstChild("Mission_" .. id, true)
+			local ic = row and row:FindFirstChild("TypeIcon", true)
+			return ic and ic:GetAttribute("Picto")
+		end
+		check(
+			tag .. " : type en picto obj_* (capture, course, sauts, caisses)",
+			typeKey("d_capture") == "especes_capturees" and typeKey("d_run_distance") == "obj_courir"
+				and typeKey("d_run_swaps") == "obj_sauter" and typeKey("d_crate") == "caisse"
+		)
+		check(
+			tag .. " : recompense prete en picto, EN COURS = objectif_en_cours, FAIT = etat_termine",
+			mui.pad:FindFirstChild("Mission_d_capture", true):FindFirstChild("ReadyIcon"):GetAttribute("Picto") == "recompense_prete"
+				and statusPicto(mui.pad:FindFirstChild("Mission_d_run_swaps", true), "State") == "objectif_en_cours"
+				and statusPicto(mui.pad:FindFirstChild("Mission_d_crate", true), "State") == "etat_termine"
+		)
+		check(tag .. " : en-tete (compte a rebours) en picto mission_journaliere", mui.pad:FindFirstChild("TimerIcon", true):GetAttribute("Picto") == "mission_journaliere")
+		check(
+			tag .. " : onglets a picto (mission_journaliere, mission_hebdo, succes)",
+			mui.tabButtons.daily:FindFirstChild("TabIcon"):GetAttribute("Picto") == "mission_journaliere"
+				and mui.tabButtons.weekly:FindFirstChild("TabIcon"):GetAttribute("Picto") == "mission_hebdo"
+				and mui.tabButtons.missions:FindFirstChild("TabIcon"):GetAttribute("Picto") == "succes"
+		)
+		mui:Close()
+		gui.Parent = nil
+	end
+end
+
+local AlbumUI = client("AlbumUI")
+if AlbumUI then
+	local ALBUM = {
+		Discovered = { "Buffalo", "Zebra" },
+		Seen = { "Elephant" },
+		Variants = { "Buffalo_Base", "Buffalo_Dore", "Zebra_Base" },
+		OpenIslands = { "Savanna" },
+		Zoo = {},
+	}
+	for _, sc in ipairs(SCREENS) do
+		setDevice(sc)
+		local gui = newGui()
+		local album = AlbumUI.new(gui, { onClose = function() end })
+		album:Open(ALBUM)
+		advance(0.3)
+		local tag = "album " .. sc.tag
+		audit(tag, sc, album.panel)
+		pictoAudit(tag, album.panel)
+		local bcell = album.panel:FindFirstChild("Cell_Buffalo", true)
+		local gem = bcell and bcell:FindFirstChild("Badge") and bcell:FindFirstChild("Badge"):FindFirstChild("Gem")
+		check(tag .. " : vignette : gemme de rarete (rarete_*) au lieu d'une pastille, capture en picto", gem ~= nil and tostring(gem:GetAttribute("Picto")):sub(1, 7) == "rarete_" and bcell:FindFirstChild("CapturedMark", true):GetAttribute("Picto") == "especes_capturees")
+		album.panel:FindFirstChild("Open_Buffalo", true).Activated:Fire()
+		advance(0.1)
+		audit(tag .. " fiche", sc, album.panel)
+		pictoAudit(tag .. " fiche", album.panel)
+		local frame = album.detail:FindFirstChild("RarityFrame", true)
+		local big = album.detail:FindFirstChild("BigPhoto", true)
+		local fr, br = frame and absRect(frame), big and absRect(big)
+		check(
+			tag .. " : fiche : photo dans son cadre de rarete (1,4 x, centre), gemme + mot, lignes a picto",
+			fr ~= nil and br ~= nil and math.abs(fr.w / br.w - 1.4) < 0.08
+				and math.abs((fr.x + fr.w / 2) - (br.x + br.w / 2)) <= 1
+				and album.detail:FindFirstChild("RarityPill", true):FindFirstChild("Gem") ~= nil
+				and album.detail:FindFirstChild("LineIcon1", true):GetAttribute("Picto") ~= nil
+		)
+		local strip = album.detail:FindFirstChild("VariantStrip", true)
+		local dots = 0
+		for _, d in ipairs(strip and strip:GetDescendants() or {}) do
+			if d.Name == "Rarity" then
+				dots += (tostring(d:GetAttribute("Picto")):sub(1, 7) == "rarete_") and 1 or 0
+			end
+		end
+		check(tag .. " : variantes : gemme de rarete (plus de point de couleur)", dots >= 1)
+		album:Close()
+		gui.Parent = nil
+	end
+end
+
+local CalendarUI = client("CalendarUI")
+if CalendarUI then
+	for _, sc in ipairs(SCREENS) do
+		setDevice(sc)
+		local gui = newGui()
+		local cal = CalendarUI.new(gui, { send = function() end, onClose = function() end })
+		cal:Open()
+		local days = {}
+		for d = 1, 30 do
+			days[d] = { Day = d, Status = d <= 2 and "claimed" or (d == 3 and "ready" or "locked"), Coins = 40 + d, Today = d == 3 }
+		end
+		cal:OnView({ Return = { Days = days, Today = 3, Streak = 2, NextDayIn = 3600, ServerTime = 1700000000, NextBonus = { At = 7, Coins = 100 } } })
+		advance(0.05)
+		local tag = "calendrier " .. sc.tag
+		audit(tag, sc, cal.root)
+		pictoAudit(tag, cal.root)
+		local function vis(day, name)
+			local c = cal.cells[day]
+			local img = c and c[name]
+			return img ~= nil and img.Visible == true
+		end
+		check(
+			tag .. " : etats en pictos : pret (etat_pret), fait (etat_termine), futur (etat_bloque) ; serie = calendrier",
+			vis(3, "ready") and vis(1, "done") and vis(9, "lock") and not vis(3, "lock") and not vis(1, "ready")
+				and cal.cells[3].ready:GetAttribute("Picto") == "etat_pret"
+				and cal.root:FindFirstChild("StreakIcon", true):GetAttribute("Picto") == "calendrier"
+		)
+		cal:Close()
+		gui.Parent = nil
+	end
+end
+
+local CrateUI = client("CrateUI")
+local HudLayoutM = require("../src/ReplicatedStorage/WildRush/HudLayout")
+if CrateUI then
+	for _, sc in ipairs(SCREENS) do
+		setDevice(sc)
+		local gui = newGui()
+		local screen = Inst.new("Frame")
+		screen.Name = "MapScreen"
+		local P = HudLayoutM.panel(sc.w, sc.h, { top = 58 }, { frac = 0.96, maxW = 1100, maxH = 900 })
+		screen.Position = roblox.UDim2.fromOffset(P.x, P.y)
+		screen.Size = roblox.UDim2.fromOffset(P.w, P.h)
+		screen.Parent = gui
+		local cu = CrateUI.new(screen, { open = function() end })
+		cu:Update({
+			Crates = { { Key = "Rare@Jungle", Tier = "Rare", Name = "Rare", Island = "Jungle", IslandName = "Jungle", Count = 2, Coins = 300 } },
+			LevelHistory = { { Island = "Jungle", IslandName = "Jungle", Level = 3, Coins = 800, Crate = "Rare" } },
+		})
+		cu:Show()
+		advance(0.3)
+		local tag = "caisses " .. sc.tag
+		audit(tag, sc, cu.panel, { root = cu.panel })
+		pictoAudit(tag, cu.panel)
+		check(tag .. " : carte de caisse en picto « caisse »", cu.panel:FindFirstChild("Crate_Rare@Jungle", true):FindFirstChild("CrateIcon"):GetAttribute("Picto") == "caisse")
+		cu:Close()
+		gui.Parent = nil
+	end
+end
+
+local ShopUI = client("ShopUI")
+if ShopUI then
+	local LaunchM = fakeRequire(wr:FindFirstChild("Launch"))
+	local soonBefore = LaunchM.Flags.SOON_ITEMS
+	LaunchM.Flags.SOON_ITEMS = true
+	for _, sc in ipairs(SCREENS) do
+		setDevice(sc)
+		local gui = newGui()
+		local shop = ShopUI.new(gui, {
+			getProgress = function()
+				return { OwnedPasses = {}, Skins = {}, Board = {} }
+			end,
+			onEquip = function() end,
+		})
+		shop:Open()
+		advance(0.1)
+		local tag = "boutique " .. sc.tag
+		audit(tag, sc, shop.panel)
+		local _, keys = pictoAudit(tag, shop.panel)
+		local pills, withPicto = 0, 0
+		for _, d in ipairs(shop.panel:GetDescendants()) do
+			if d:GetAttribute("Status") ~= nil then
+				pills += 1
+				withPicto += d:FindFirstChild("StatusIcon") and 1 or 0
+			end
+		end
+		check(tag .. " : pastilles d'etat de la boutique avec leur picto (" .. withPicto .. "/" .. pills .. ")", pills == 0 or withPicto == pills)
+		shop:Close()
+		gui.Parent = nil
+	end
+	LaunchM.Flags.SOON_ITEMS = soonBefore
+end
+
+local EndScreenUI = client("EndScreenUI")
+if EndScreenUI then
+	for _, sc in ipairs(SCREENS) do
+		setDevice(sc)
+		local gui = newGui()
+		local es = EndScreenUI.new(gui, {
+			getProgress = function()
+				return nil
+			end,
+			zooEnabled = function()
+				return true
+			end,
+			onRetry = function() end,
+			onHub = function() end,
+			onMount = function() end,
+			onZoo = function() end,
+		})
+		es:Layout()
+		es:Reset({ Coins = 1330 }, 700)
+		es:Show({
+			Reason = "obstacle",
+			Distance = 812,
+			Breakdown = { Crates = 6, CrateCoins = 120, MissionCoins = 40, PerkCoins = 10, Total = 170 },
+			Captures = 2,
+			Coins = 1500,
+		})
+		advance(2)
+		local tag = "fin " .. sc.tag
+		audit(tag, sc, es.frame)
+		local _, keys = pictoAudit(tag, es.frame)
+		check(tag .. " : distance et captures en pictos (distance, especes_capturees)", keys.distance == true and keys.especes_capturees == true)
+		es:Hide()
+		gui.Parent = nil
+	end
+end
+
 print(string.format("menuspictos : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then
 	process.exit(1)
