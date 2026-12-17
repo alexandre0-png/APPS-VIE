@@ -160,6 +160,17 @@ Non testé Studio : tout le rendu (HUD, menu, carte, réglages, tutoriel), navig
 | HUD officiel | `Ski_OfficialHud` : chrono, vitesse et aide du prototype masqués ; boutons et messages sous `Ski_TopRightInset`. |
 | Démarrage | `tests/glisse_client_start.luau` : vrai GlisseClient et vraies dépendances sur moteur factice (remontée, verrou, zone, refus, recalage, menu, réglages, réapparition). |
 
+## Mécanismes de glisse variés (session Glisse, 2026-12-17) — logique testée sous Lune (`tests/glisse_mecanismes.luau`), NON testé en Studio
+
+| Mécanisme | Contrat |
+|---|---|
+| Rails et boîtes (grind) | **Montagne** : pièce ancrée taguée `GrindRail` (CollectionService), attribut `Kind` = `"rail"` ou `"box"`, posée à plat (UpVector.Y ≥ 0,7), longueur ≥ 6 studs sur son plus grand axe horizontal ; la ligne de glisse est le dessus de la pièce. Dans une zone `FreestyleZone` pour être notée. Hauteur conseillée : dessus à 0,9-1,3 stud de la neige (atteignable par un ollie). Exemple : piste d'essai (`DevTrack`). Score : 260 pts/s (rail), 200 pts/s (boîte), 0,3 à 6 s, dans le combo. Validation SERVEUR : pieds sur la ligne (mesure serveur), progression ≥ 7 studs/s, vitesse plausible ; immobile ou téléporté = refusé (`grind_stall`, `grind_speed`). `FreestyleApi.trickLanded` : `trick.grind` (s) et `trick.grindKind` s'ajoutent (forme inchangée). |
+| Neiges | 7 types existants (damée, poudreuse, glacée, profonde, bosselée, fraîche, artificielle) : vitesse, accroche, portance différentes ; lus de l'attribut `SnowType`, puis de la zone de piste, puis du matériau. |
+| Arrêt neige | Dérapage / chasse-neige depuis ≥ 22 studs/s jusqu'à l'arrêt en ≤ 2,5 s : gerbe proportionnelle, petite secousse, son. |
+| Aspiration | **Compétitions** : attribut de PERSONNAGE `InRace = true` pendant une course (seul écrivain) ; sans lui, aucune aspiration. Derrière un coureur (2,5-14 studs, cône 14°, ≥ 35 studs/s) : traînée réduite d'au plus 30 %, jamais de poussée ni de dépassement de `world.maxSpeed` (plafond contrôlé par AntiExploit). |
+| Accessibilité | **Interface** : attributs joueur `Ski_TurnAssist` (bool : virages plus doux, amplitude ≤ 75 %) et `Ski_CameraShake` (bool, défaut vrai : faux = aucune vibration de caméra, FOV et suivi inchangés). À ajouter au menu Paramètres / SettingsApply. |
+| Avalanche (freeride) | Ignorée : aucune piste freeride n'est définie par Montagne. |
+
 ## Freestyle : score de figures (session Glisse) — logique testée sous Lune, colle Roblox NON testée en Studio
 
 **Saltos et retour de score (lot « sensations », 2026-12-17)** : backflip / frontflip (Figure + arrière / avant en l'air), simple 600 pts, double 1500 pts, cumulables avec rotation, grab et combo. Le serveur lit lacet ET salto sur la CFrame de la HumanoidRootPart (`FreestyleValidator.orientation`, axe droit du corps), contrôle la vitesse de salto (`airFlipRate` × 1,25) et constate une réception à l'envers (chute). `trick.flips` (entier signé : + backflip, − frontflip) s'ajoute aux champs de `FreestyleApi.trickLanded`. Rien n'est envoyé par le client. Chiffres flottants « +points » (paliers de couleur et taille, rebond, montée, fondu : `GlisseScoreFx`), combo « ×mult · valeur », « Combo validé » / « Chute : combo perdu » : affichés seulement dans un snowpark (zone `FreestyleZone`, la seule où le serveur compte). Banc : `tools/banc_freestyle.luau` (saltos réels, accord client/serveur).

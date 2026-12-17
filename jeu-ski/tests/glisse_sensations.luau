@@ -219,7 +219,7 @@ do
 	check("serveur : faux saut depuis le plat (72 studs/s vers le haut) -> rejet", flat.rejected ~= nil and flat.reason == "ballistic" and flat.trick == nil, flat.reason)
 	check("serveur : salto atteignable borné par la physique", Validator.maxFlipFor(Config, "ski", 0.45) < 2 * PI and Validator.maxFlipFor(Config, "ski", 1.0) > 2 * PI)
 	local svc = (require("@lune/fs").readFile("src/ServerScriptService/Glisse/FreestyleService.server.luau"))
-	check("service : pente du sol toujours mesurée par le serveur (contrôle du décollage actif)", svc:find("groundPitch = if hit then Validator%.groundPitch") ~= nil)
+	check("service : pente du sol toujours mesurée par le serveur (contrôle du décollage actif)", svc:find("Validator%.groundPitch%(hit%.Normal") ~= nil)
 	check("pente du sol : lèvre montante positive", Validator.groundPitch(0, math.cos(0.5), math.sin(0.5), 0) > 0.49)
 end
 

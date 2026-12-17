@@ -91,7 +91,15 @@ function GlisseInput.update(state: any, raw: any, dt: number): any
 	local brakeT = math.max(aBrake, state.keyBrake)
 
 	-- Lissage final commun (supprime les à-coups de capteur, dt indépendant)
-	local k = 1 - math.exp(-ic.steerSmoothing * dt)
+	-- assistance de virage (accessibilité, réglage Ski_TurnAssist) : virages plus doux et amplitude bornée, quelle que
+	-- soit la commande (moins de précision motrice nécessaire)
+	local smoothing = ic.steerSmoothing
+	if state.turnAssist == true then
+		local ta = state.cfg.turnAssist
+		steerT *= ta.maxSteer
+		smoothing *= ta.smoothingMult
+	end
+	local k = 1 - math.exp(-smoothing * dt)
 	state.steer = clamp(state.steer + (steerT - state.steer) * k, -1, 1)
 	state.tuck = clamp(state.tuck + (tuckT - state.tuck) * k, 0, 1)
 	state.brake = clamp(state.brake + (brakeT - state.brake) * k, 0, 1)

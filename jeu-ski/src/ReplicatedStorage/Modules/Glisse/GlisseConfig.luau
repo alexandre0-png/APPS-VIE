@@ -595,6 +595,65 @@ GlisseConfig.net = {
 	zoneCheckInterval = 0.25, -- s : contrôle client des zones sans glisse / remontée / match
 }
 
+-- Rails et boîtes du snowpark (GlisseGrind) ----------------------------------------------------------------------
+-- Pièce taguée `tag` (CollectionService), attribut Kind = "rail" | "box" ; ligne de glisse = dessus, plus grand axe.
+GlisseConfig.grind = {
+	tag = "GrindRail",
+	nearRadius = 60, -- studs : rails pris en compte autour du skieur (client)
+	minLength = 6, -- studs
+	railHalfWidth = 0.6, -- largeur utile d'un rail (une boîte : sa propre largeur)
+	edgeMargin = 0.03, -- pas d'entrée dans les 3 % d'extrémité
+	captureRadius = 1.2, -- studs latéraux au-delà de la largeur
+	captureBelow = 0.8, -- studs sous la ligne (réception un peu basse)
+	captureAbove = 2.5, -- studs au-dessus
+	minSpeed = 12, -- studs/s
+	maxRiseSpeed = 8, -- studs/s : pas d'entrée en montant franchement (on passe au-dessus)
+	entryCos = math.cos(math.rad(35)), -- arrivée alignée à 35° près (dans un sens ou l'autre)
+	friction = 6, -- décélération (studs/s²)
+	dragK = 0.002,
+	driftNoise = 1.6, -- perturbation d'équilibre
+	driftRate = 0.9,
+	driftGrowth = 0.35, -- l'équilibre se corse avec la durée
+	balanceControl = 2.2, -- correction par le virage
+	exitJump = 18, -- studs/s vers le haut au saut de sortie
+	exitSidePush = 6, -- studs/s de côté en perdant l'équilibre
+	minDuration = 0.3, -- s : en dessous, pas de figure
+	maxDuration = 6, -- s comptées au plus
+	railPointsPerSecond = 260,
+	boxPointsPerSecond = 200,
+	-- serveur (FreestyleValidator) : progression minimale le long du rail et vitesse plausible
+	serverLateral = 1.5, -- studs : tolérance latérale de la mesure serveur (réplication)
+	serverHeight = 1.8, -- studs : tolérance verticale de la mesure serveur
+	minProgressSpeed = 7, -- studs/s moyens le long du rail
+	maxSpeedTolerance = 1.25, -- × world.maxSpeed
+}
+
+-- Accessibilité : assistance de virage (réglage Ski_TurnAssist) -------------------------------------------------------
+GlisseConfig.turnAssist = {
+	maxSteer = 0.75, -- amplitude max de la commande de virage
+	smoothingMult = 0.55, -- lissage plus fort (virages progressifs)
+}
+
+-- Arrêt neige (dérapage / chasse-neige jusqu'à l'arrêt) : gerbe et son --------------------------------------------------
+GlisseConfig.snowStop = {
+	minPeak = 22, -- studs/s : vitesse de départ minimale du freinage
+	endSpeed = 4, -- studs/s : arrêt constaté
+	maxTime = 2.5, -- s : freinage franc (pas un ralentissement interminable)
+	burst = 26, -- particules de la gerbe (+ 0,4 par studs/s de vitesse initiale)
+}
+
+-- Aspiration (drafting) derrière un autre coureur, en course seulement (GlisseDraft) ----------------------------------
+GlisseConfig.draft = {
+	raceAttr = "InRace", -- attribut de PERSONNAGE posé par Compétitions pendant une course (seul écrivain)
+	maxDragReduction = 0.3, -- traînée réduite d'au plus 30 % (jamais de poussée, plafond de vitesse inchangé)
+	range = 14, -- studs derrière le coureur de tête
+	minRange = 2.5, -- trop près : pas d'aspiration (contact)
+	coneCos = math.cos(math.rad(14)), -- cône d'aspiration autour de la trajectoire du coureur de tête
+	minSpeed = 35, -- studs/s des deux coureurs
+	rise = 2.5, -- 1/s : montée de l'aspiration
+	fall = 5, -- 1/s : retombée
+}
+
 -- Menu ouvert pendant la glisse : freinage doux jusqu'à l'arrêt (jamais de chute provoquée) ------------------------------
 GlisseConfig.menuBrake = {
 	ramp = 0.35, -- niveau de frein gagné par seconde
@@ -639,6 +698,7 @@ GlisseConfig.audio = {
 		gateStart = "depart_go",
 		gateSplit = "checkpoint",
 		gateFinish = "arrivee",
+		snowStop = "reception", -- arrêt neige (gerbe)
 		comboBanked = "piece", -- combo validé
 		comboLost = "ui_erreur", -- combo perdu à la chute
 		step1 = "pas_neige_1",

@@ -424,8 +424,74 @@ function Validator.newRun(cfg: any, Tricks: any, discipline: string, now: number
 end
 
 -- Pousse un échantillon dans la session. Retour : événements (avec trick évalué pour « land »).
+-- Points d'un grind (même formule que GlisseGrind.points côté client, vérifiée par les tests).
+function Validator.grindPoints(cfg: any, duration: any, kind: any): number
+	local gc = cfg.grind
+	if not finite(duration) or duration < gc.minDuration then
+		return 0
+	end
+	local rate = if kind == "box" then gc.boxPointsPerSecond else gc.railPointsPerSecond
+	return math.floor(math.min(duration, gc.maxDuration) * rate + 0.5)
+end
+
+-- Suivi des grinds : échantillons dont le raycast SERVEUR touche un rail (s.rail = { id, kind, along }).
+-- Un grind compte s'il dure assez, progresse le long du rail (pas de station immobile) à une vitesse plausible.
+-- Retour : événements { type = "grind", t, duration, kind } | { type = "rejected", reason = "grind_speed" | "grind_stall" }.
+local function grindTrack(run: any, s: any): { any }
+	local out = {}
+	local cfg = run.cfg
+	local gc = cfg.grind
+	local g = run.grind
+	local r = s.rail
+	local valid = type(r) == "table" and type(r.id) == "string" and finite(r.along) and not s.crashed and finite(s.t)
+	if g and (not valid or r.id ~= g.id) then
+		-- fin du grind en cours
+		run.grind = nil
+		local duration = g.lastT - g.t0
+		local progress = math.abs(g.lastAlong - g.along0)
+		if g.bad then
+			table.insert(out, { type = "rejected", t = s.t, reason = g.bad })
+		elseif duration >= gc.minDuration then
+			if progress < gc.minProgressSpeed * duration then
+				table.insert(out, { type = "rejected", t = s.t, reason = "grind_stall" })
+			elseif not s.crashed then
+				table.insert(out, { type = "grind", t = g.lastT, duration = duration, kind = g.kind })
+			end
+		end
+		g = nil
+	end
+	if valid then
+		if g == nil then
+			run.grind = { id = r.id, kind = if r.kind == "box" then "box" else "rail", t0 = s.t, along0 = r.along, lastT = s.t, lastAlong = r.along, bad = nil }
+		else
+			local dt = s.t - g.lastT
+			if dt > 0 then
+				local v = math.abs(r.along - g.lastAlong) / dt
+				if v > cfg.world.maxSpeed * gc.maxSpeedTolerance + 4 / dt then
+					g.bad = g.bad or "grind_speed"
+				end
+				g.lastT, g.lastAlong = s.t, r.along
+			end
+		end
+	end
+	return out
+end
+
 function Validator.runPush(run: any, s: any): { any }
 	local out = {}
+	for _, e in grindTrack(run, s) do
+		if e.type == "grind" then
+			local trick = run.Tricks.onGrind(run.session, e.t, e.duration, e.kind, Validator.grindPoints(run.cfg, e.duration, e.kind))
+			if trick then
+				e.trick = trick
+				run.lastActivity = e.t
+				table.insert(run.landed, trick)
+			end
+		elseif e.type == "rejected" then
+			run.rejected[e.reason] = (run.rejected[e.reason] or 0) + 1
+		end
+		table.insert(out, e)
+	end
 	for _, e in Validator.push(run.tracker, s) do
 		if e.type == "takeoff" then
 			run.Tricks.onTakeoff(run.session, e.t)

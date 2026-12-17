@@ -24,6 +24,7 @@ function TrickSystem.new(cfg: any, Tricks: any, Runtime: any): any
 		airGrabHold = 0,
 		time = 0,
 		remoteGrab = nil :: RemoteEvent?,
+		Grind = nil :: any, -- GlisseGrind (points d'un grind, mêmes règles que le serveur)
 		-- retours (HUD) : figure réussie, combo validé (encaissé), combo perdu (chute)
 		onTrick = nil :: ((any, any) -> ())?,
 		onComboBanked = nil :: ((number) -> ())?,
@@ -104,6 +105,9 @@ local function describe(trick: any): string
 	if trick.grab then
 		table.insert(parts, string.upper(string.sub(trick.grab, 1, 1)) .. string.sub(trick.grab, 2))
 	end
+	if trick.grind then
+		table.insert(parts, string.format("%s %.1f s", if trick.grindKind == "box" then "Boxslide" else "Railslide", trick.grind))
+	end
 	if #parts == 0 then
 		table.insert(parts, "Big air")
 	end
@@ -133,6 +137,18 @@ function TrickSystem:onEvents(events: { any }, _state: any)
 				grab = self.airGrab,
 				grabHold = self.airGrabHold,
 			})
+			if trick and self.onTrick then
+				local n = #self.session.combo.tricks
+				self.onTrick(trick, {
+					name = describe(trick),
+					count = n,
+					mult = self.Tricks.comboMult(self.cfg.tricks, n),
+					value = self.Tricks.comboValue(self.session),
+				})
+			end
+		elseif e.type == "grind_end" and self.Grind then
+			local pts = self.Grind.points(self.cfg, e.duration, e.kind)
+			local trick = self.Tricks.onGrind(self.session, self.time, e.duration, e.kind, pts)
 			if trick and self.onTrick then
 				local n = #self.session.combo.tricks
 				self.onTrick(trick, {

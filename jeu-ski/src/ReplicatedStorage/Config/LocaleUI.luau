@@ -1853,4 +1853,6 @@ k("ui.map.sector_aiguille.label", "L'Aiguille", "The Needle", "La Aguja", "Die N
 k("ui.map.sector_face_est.label", "Face Est", "East Face", "Cara Este", "Ostwand", "Face Este", "Parete Est")
 k("ui.map.sector_other.label", "Autres zones", "Other areas", "Otras zonas", "Weitere Gebiete", "Outras zonas", "Altre zone")
 
+k("ui.glisse.grind.label", "Grind +{score}", "Grind +{score}", "Grind +{score}", "Grind +{score}", "Grind +{score}", "Grind +{score}")
+
 return Strings

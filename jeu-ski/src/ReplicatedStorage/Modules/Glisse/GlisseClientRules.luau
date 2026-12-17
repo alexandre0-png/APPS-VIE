@@ -34,6 +34,10 @@ function Rules.settingsFrom(cfg: any, attrs: any): any
 		assist = if type(assist) == "string" and cfg.assist.levels[assist] ~= nil then assist else nil,
 		cameraSensitivity = if finite(sens) then clamp(sens, cc.sensitivityMin, cc.sensitivityMax) else 1,
 		reduceCamera = attrs.Ski_ReduceCameraMotion == true,
+		-- accessibilité : vibrations de caméra (bosses, réception, vitesse) coupées si Ski_CameraShake vaut false ;
+		-- assistance de virage si Ski_TurnAssist vaut true (réglages posés par Interface/SettingsApply)
+		cameraShake = attrs.Ski_CameraShake ~= false and attrs.Ski_ReduceCameraMotion ~= true,
+		turnAssist = attrs.Ski_TurnAssist == true,
 		reduceEffects = reduceEffects,
 		-- Ski_ParticleScale inclut déjà la réduction d'effets (Settings.particleScale) ; la réduction coupe en plus
 		-- les traces et les effets des autres skieurs
