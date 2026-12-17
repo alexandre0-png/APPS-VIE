@@ -234,12 +234,22 @@ function PlayerData.init(deps)
 		task.spawn(onPlayerRemoving, player)
 	end)
 
+	-- Sauvegarde auto et battement de cœur du verrou (5 s de granularité ; chaque opération dans son thread, jamais de boucle bloquante).
+	-- Le battement rafraîchit lock.at sans réécrire les données : un serveur planté libère ses joueurs au bout de lockTtl (60 s).
 	task.spawn(function()
 		while true do
-			task.wait(10)
+			task.wait(5)
 			for _, key in core:dueForAutosave() do
 				task.spawn(function()
 					core:saveDue(key)
+				end)
+			end
+			for _, key in core:dueForHeartbeat() do
+				task.spawn(function()
+					local ok, err = pcall(core.heartbeat, core, key)
+					if not ok then
+						warn("[PlayerData] heartbeat " .. key .. " : " .. tostring(err))
+					end
 				end)
 			end
 		end

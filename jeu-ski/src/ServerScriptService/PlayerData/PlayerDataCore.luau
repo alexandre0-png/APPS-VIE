@@ -3,7 +3,10 @@
 -- Garanties :
 --   * verrou de session DANS l'enregistrement (UpdateAsync atomique) : un seul serveur écrit un profil à la fois ;
 --     un serveur qui a perdu le verrou ne peut plus écraser les données (sa sauvegarde est refusée, statut "lost") ;
---   * verrou périmé (serveur planté, déconnexion brutale) repris après lockTtl secondes sans rafraîchissement ;
+--   * verrou périmé (serveur planté, déconnexion brutale) repris après lockTtl secondes sans rafraîchissement ; un battement
+--     de cœur (heartbeat) rafraîchit le verrou toutes les heartbeatInterval secondes SANS réécrire les données (la transformation
+--     part de l'enregistrement relu) : la reprise après un crash est donc bornée à lockTtl (60 s), sans risque de double écriture
+--     (toute écriture est refusée si la session du verrou n'est plus la nôtre : le serveur lent perd, il n'écrase jamais) ;
 --   * réessais avec attente exponentielle sur toute erreur du store ;
 --   * sauvegardes d'un même profil sérialisées : une demande pendant une écriture est fusionnée dans une passe suivante ;
 --   * versionnement + migration ; refus de charger des données d'une version plus récente que le serveur ;
@@ -33,7 +36,8 @@ local PROTECTED = { wallet = true, economy = true }
 local DEFAULTS = {
 	retries = 5, -- tentatives par opération store
 	backoff = { 1, 2, 4, 8 }, -- secondes entre tentatives (le dernier palier se répète)
-	lockTtl = 180, -- secondes : verrou non rafraîchi considéré périmé (doit dépasser 2 x autosaveInterval)
+	lockTtl = 60, -- secondes : verrou non rafraîchi considéré périmé (au moins 3 x heartbeatInterval : 2 battements ratés tolérés)
+	heartbeatInterval = 15, -- secondes entre deux rafraîchissements du verrou (une sauvegarde compte aussi comme rafraîchissement)
 	lockWait = 30, -- secondes d'attente max d'un verrou valide détenu par un autre serveur
 	lockPoll = 5,
 	autosaveInterval = 60,
@@ -225,6 +229,8 @@ function Core:_load(key: string, userId: number?)
 				releasing = false,
 				lostLock = false,
 				lastSaveAt = self.now(),
+				lockAt = self.now(), -- dernier rafraîchissement RÉUSSI du verrou (écriture de chargement, sauvegarde ou heartbeat)
+				touching = false,
 			}
 			self.profiles[key] = profile
 			self:_emit("loaded", key, profile)
@@ -381,7 +387,70 @@ function Core:_writeOnce(p, release)
 	end
 	p.dirty = p.rev ~= snapshotRev -- une modification faite pendant l'écriture reste à écrire
 	p.lastSaveAt = self.now()
+	p.lockAt = p.lastSaveAt
 	return Core.Status.OK
+end
+
+-- Heartbeat : rafraîchit lock.at SANS toucher aux données (la transformation repart de l'enregistrement relu, jamais d'un
+-- instantané local : aucune écriture périmée possible). Refusé si la session du verrou n'est plus la nôtre (statut "lost").
+-- Retour : "ok" | "lost" | "error" | "skipped" (écriture en cours, profil libéré ou perdu : rien à faire).
+function Core:heartbeat(key: string): string
+	local p = self.profiles[key]
+	if not p or p.released or p.lostLock then
+		return "skipped"
+	end
+	if p.saving or p.touching or p.releasing then
+		return "skipped" -- une écriture en cours rafraîchit déjà le verrou ; la libération le retire
+	end
+	p.touching = true
+	local lost = false
+	local ok, err = self:_withRetry("heartbeat " .. key, function()
+		lost = false
+		self.store:update(key, function(old)
+			if old == nil or type(old.lock) ~= "table" or old.lock.session ~= p.session then
+				lost = true
+				return nil
+			end
+			local nextRecord = table.clone(old)
+			nextRecord.lock = { job = self.jobId, session = p.session, at = self.now() }
+			return nextRecord
+		end, p.userId and { p.userId } or nil)
+	end)
+	p.touching = false
+	if not ok then
+		self.log("warn", "heartbeat " .. key .. " : " .. tostring(err))
+		return "error"
+	end
+	if lost then
+		p.lostLock = true
+		self.log("warn", "heartbeat " .. key .. " : verrou repris par un autre serveur")
+		if self.profiles[key] == p and not p.saving then
+			self.profiles[key] = nil
+			self:_emit("lost", key)
+		end
+		return "lost"
+	end
+	p.lockAt = self.now()
+	return "ok"
+end
+
+-- Profils dont le verrou n'a pas été rafraîchi depuis heartbeatInterval secondes.
+function Core:dueForHeartbeat(): { string }
+	local keys = {}
+	for key, p in self.profiles do
+		if not p.saving and not p.touching and not p.releasing and not p.lostLock and not p.released and self.now() - p.lockAt >= self.heartbeatInterval then
+			table.insert(keys, key)
+		end
+	end
+	return keys
+end
+
+function Core:heartbeatTick(): number
+	local keys = self:dueForHeartbeat()
+	for _, key in keys do
+		self:heartbeat(key)
+	end
+	return #keys
 end
 
 -- Sauvegarde automatique : profils dont la dernière écriture date de plus de autosaveInterval.
