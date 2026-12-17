@@ -105,7 +105,14 @@ function RaceService.init(deps)
 	local trackCache = {}
 	local includeDev = RunService:IsStudio()
 
-	boards = GlobalBoards.new({ adapter = OrderedStoreAdapter.new(), wait = task.wait })
+	-- async : les écritures de classement ne bloquent jamais la fin d'une course, d'une bataille ou d'un concours (file bornée)
+	boards = GlobalBoards.new({ adapter = OrderedStoreAdapter.new(), wait = task.wait, async = true, spawn = task.spawn })
+	game:BindToClose(function()
+		local ok, err = pcall(boards.flush, boards, 15) -- temps encore en file : écrits avant la fermeture (15 s max)
+		if not ok then
+			warn("[Competitions] vidage des classements : " .. tostring(err))
+		end
+	end)
 	local raceDeps = {
 		boards = boards,
 		activity = activity,

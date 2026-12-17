@@ -7,6 +7,7 @@ local Economy = require("../src/ReplicatedStorage/Config/Economy")
 local Products = require("../src/ReplicatedStorage/Config/Products")
 local Defs = require("../src/ReplicatedStorage/Remotes/Definitions")
 local Core = require("../src/ServerScriptService/Live/LiveCore")
+local BoardStore = require("../src/ServerScriptService/Live/LiveBoardStore")
 local ReasonTable = require("../src/ServerScriptService/Economy/ReasonTable")
 local Rewards = require("../src/ReplicatedStorage/Config/Rewards")
 
@@ -217,10 +218,15 @@ local function loadLive(opts)
 	}
 	local stores = {}
 	local env = {
+		Enum = { DataStoreRequestType = { SetIncrementSortedAsync = "set", GetSortedAsync = "get" } },
 		game = {
+			BindToClose = function() end,
 			GetService = function(_, name)
 				if name == "DataStoreService" then
 					return {
+						GetRequestBudgetForRequestType = function()
+							return 100
+						end,
 						GetOrderedDataStore = function(_, n)
 							stores[n] = stores[n] or { data = {} }
 							local s = stores[n]
@@ -268,8 +274,9 @@ local function loadLive(opts)
 			spawn = function(fn, ...)
 				fn(...)
 			end,
+			wait = function() end,
 		},
-		script = { LiveCore = node(Core) },
+		script = { LiveCore = node(Core), LiveBoardStore = node(BoardStore) },
 		require = function(n)
 			return n.__mod
 		end,

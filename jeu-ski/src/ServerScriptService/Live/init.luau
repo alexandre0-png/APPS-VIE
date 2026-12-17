@@ -13,16 +13,17 @@ local Economy = require(Config.Economy)
 local Tracks = require(Config.Tracks) :: any
 
 local LiveCore = require(script.LiveCore)
+local LiveBoardStore = require(script.LiveBoardStore)
 
 local Live = {}
 
 local deps: any = {}
 local pool = LiveCore.trackPool(Tracks.list(false), LiveEvents.ExcludedDifficulties)
 
-local BOARD_CACHE_SECONDS = 60
-local boardCache: { key: string, at: number, rows: { any } }? = nil
-local memoryBoard: { [string]: { any } } = {} -- repli : classement du serveur seul
 local nameCache: { [number]: string } = {}
+local nameCount = 0
+local namePending: { [number]: boolean } = {}
+local NAME_CACHE_MAX = 300
 
 local function nowUtc(): number
 	return os.time()
@@ -44,29 +45,46 @@ end
 
 ----------------------------------------------------------------------------------------------------
 -- Classement partagé (OrderedDataStore, valeur = millisecondes, ordre croissant)
+-- Logique (file d'écriture bornée, repli, budgets, attente après échec) : LiveBoardStore, testée sous Lune.
 ----------------------------------------------------------------------------------------------------
 local function boardKey(weekly: any): string
 	return string.format("W%d_%s", weekly.week, weekly.trackId)
 end
 
 -- Un magasin ordonné par semaine ET par piste (nom <= 50 caractères) : le palmarès relu ne contient que cette course.
-local function store(weekly: any)
-	local name = string.sub(string.format("LiveWR1_%d_%s", weekly.week, weekly.trackId), 1, 50)
+local storeCache: { [string]: any } = {}
+local function orderedStore(boardName: string): any?
+	local cached = storeCache[boardName]
+	if cached then
+		return cached
+	end
+	local name = string.sub("LiveWR1_" .. boardName, 1, 50)
 	local ok, ds = pcall(function()
 		return DataStoreService:GetOrderedDataStore(name)
 	end)
-	return ok and ds or nil
+	if not ok or not ds then
+		return nil
+	end
+	local n = 0
+	for _ in storeCache do
+		n += 1
+	end
+	if n >= 12 then
+		storeCache = {} -- borne : un tableau par semaine et par piste, les anciens se recréent à la demande
+	end
+	storeCache[boardName] = ds
+	return ds
 end
 
-local function submit(userId: number, weekly: any, seconds: number)
-	local key = boardKey(weekly)
-	memoryBoard[key] = LiveCore.boardInsert(memoryBoard[key] or {}, userId, seconds, LiveEvents.WeeklyRace.boardSize * 5)
-	task.spawn(function()
-		local ds = store(weekly)
-		if not ds then
-			return
+local adapter = {
+	write = function(boardName: string, userId: number, ms: number): boolean
+		if DataStoreService:GetRequestBudgetForRequestType(Enum.DataStoreRequestType.SetIncrementSortedAsync) < 1 then
+			return false -- budget épuisé : la file réessaie plus tard
 		end
-		local ms = math.floor(seconds * 1000 + 0.5)
+		local ds = orderedStore(boardName)
+		if not ds then
+			return false
+		end
 		local ok, err = pcall(function()
 			ds:UpdateAsync(tostring(userId), function(old)
 				if type(old) == "number" and old <= ms then
@@ -78,64 +96,87 @@ local function submit(userId: number, weekly: any, seconds: number)
 		if not ok then
 			warn("[Live] classement : écriture refusée : " .. tostring(err))
 		end
-	end)
-	boardCache = nil
+		return ok
+	end,
+	read = function(boardName: string, count: number): { { userId: number, ms: number } }?
+		if DataStoreService:GetRequestBudgetForRequestType(Enum.DataStoreRequestType.GetSortedAsync) < 1 then
+			return nil
+		end
+		local ds = orderedStore(boardName)
+		if not ds then
+			return nil
+		end
+		local ok, rows = pcall(function()
+			-- Palmarès trié par temps croissant ; clé = identifiant du joueur.
+			local pages = ds:GetSortedAsync(true, math.clamp(count, 1, 100))
+			local list = {}
+			for _, entry in pages:GetCurrentPage() do
+				local uid = if type(entry.key) == "string" then tonumber(entry.key) else nil
+				if uid and type(entry.value) == "number" then
+					table.insert(list, { userId = uid, ms = entry.value })
+				end
+			end
+			return list
+		end)
+		return if ok then rows else nil
+	end,
+}
+
+local boardStore = LiveBoardStore.new({
+	adapter = adapter,
+	clock = os.clock,
+	spawn = task.spawn,
+	wait = task.wait,
+	insert = LiveCore.boardInsert,
+	boardSize = LiveEvents.WeeklyRace.boardSize,
+})
+
+local function submit(userId: number, weekly: any, seconds: number)
+	boardStore:submit(boardKey(weekly), userId, seconds)
 end
 
+-- Nom affiché : jamais d'appel réseau dans le gestionnaire de remote. Un joueur absent est résolu en tâche de fond (borné) ;
+-- en attendant, "?" s'affiche (le prochain rafraîchissement a le vrai nom).
 local function nameOf(userId: number): string
 	local cached = nameCache[userId]
 	if cached then
 		return cached
 	end
 	local player = Players:GetPlayerByUserId(userId)
-	local name = player and player.Name
-	if not name then
-		local ok, result = pcall(function()
-			return Players:GetNameFromUserIdAsync(userId)
-		end)
-		name = ok and result or "?"
+	if player then
+		nameCache[userId] = string.sub(player.Name, 1, 32)
+		nameCount += 1
+		return nameCache[userId]
 	end
-	nameCache[userId] = string.sub(name, 1, 32)
-	return nameCache[userId]
+	if not namePending[userId] and next(namePending) == nil then -- une résolution à la fois
+		namePending[userId] = true
+		task.spawn(function()
+			local ok, result = pcall(function()
+				return Players:GetNameFromUserIdAsync(userId)
+			end)
+			namePending[userId] = nil
+			if nameCount >= NAME_CACHE_MAX then
+				nameCache, nameCount = {}, 0
+			end
+			nameCache[userId] = string.sub(if ok and type(result) == "string" then result else "?", 1, 32)
+			nameCount += 1
+		end)
+	end
+	return nameCache[userId] or "?" -- déjà résolu si la résolution n'a pas cédé la main
 end
 
 local function readBoard(weekly: any): { any }
-	local key = boardKey(weekly)
-	local now = os.clock()
-	if boardCache and boardCache.key == key and now - boardCache.at < BOARD_CACHE_SECONDS then
-		return boardCache.rows
-	end
+	local mem = boardStore:rows(boardKey(weekly))
 	local rows = {}
-	local mem = memoryBoard[key] or {}
-	local ds = store(weekly)
-	if ds then
-		-- Palmarès trié par temps croissant ; clé = identifiant du joueur.
-		local ok, pages = pcall(function()
-			return ds:GetSortedAsync(true, 100)
-		end)
-		if ok and pages then
-			local okPage, page = pcall(function()
-				return pages:GetCurrentPage()
-			end)
-			if okPage then
-				local list = {}
-				for _, entry in page do
-					if type(entry.key) == "string" and type(entry.value) == "number" then
-						local uid = tonumber(entry.key)
-						if uid then
-							list = LiveCore.boardInsert(list, uid, entry.value / 1000, LiveEvents.WeeklyRace.boardSize * 5)
-						end
-					end
-				end
-				mem = list
-			end
-		end
-	end
 	for i = 1, math.min(#mem, LiveEvents.WeeklyRace.boardSize) do
 		table.insert(rows, { rank = i, userId = mem[i].userId, name = nameOf(mem[i].userId), seconds = mem[i].seconds })
 	end
-	boardCache = { key = key, at = now, rows = rows }
 	return rows
+end
+
+-- Fermeture : vide la file d'écritures du classement (au plus 15 s).
+function Live.flush(seconds: number?): number
+	return boardStore:flush(seconds or 15)
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -251,6 +292,13 @@ function Live.init(init)
 	assert(deps.playerData and deps.economy and deps.router, "Live : playerData, economy et router requis")
 	deps.router.onInvoke(Names.RequestLive, function(player)
 		return Live.view(player)
+	end)
+	-- Fermeture du serveur : les temps encore en file sont écrits (15 s max, jamais plus : BindToClose en laisse 30).
+	game:BindToClose(function()
+		local ok, err = pcall(Live.flush, 15)
+		if not ok then
+			warn("[Live] vidage du classement : " .. tostring(err))
+		end
 	end)
 	deps.router.onInvoke(Names.ClaimLive, function(player, kind)
 		-- Une RemoteFunction ne renvoie que la 1re valeur du handler : table unique.
