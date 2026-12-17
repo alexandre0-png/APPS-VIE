@@ -50,6 +50,12 @@ for _, name in ipairs(fs.readDir(dir)) do
 	end
 end
 
+-- Ecran de chargement (ReplicatedFirst, ajoute 2026-12-17) : meme limite, et il doit rester MINCE (logique dans
+-- LoadingPlan) : objectif <= 40 locales racine.
+local loading = countRootLocals(fs.readFile("src/ReplicatedFirst/Loading.client.lua"))
+print("  Loading (ReplicatedFirst) : " .. loading .. " locales racine")
+check("Loading : script mince (<= 40 locales racine)", loading <= 40)
+
 -- Serveur (audit G : 158 locales racine) : meme limite Roblox de 200 registres ; echec au-dela de 180.
 local server = countRootLocals(fs.readFile("src/ServerScriptService/WildRushServer.server.lua"))
 print("  WildRushServer : " .. server .. " locales racine")

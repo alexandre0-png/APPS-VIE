@@ -142,4 +142,43 @@ Strings.GLOSSARY = {
 	{ Concept = "points de progression saisonniers", Use = "points de saison", Banned = { "xp" } },
 }
 
+-- CONSEILS DE L'ECRAN DE CHARGEMENT (LoadingPlan.tipsFor, rotation toutes les 3,5 s, aleatoire sans repetition) :
+-- tutoiement, <= 70 caracteres, vocabulaire du glossaire. Une entree en table varie selon le support (Pc / Touch / Pad) et
+-- ne cite que les commandes reellement gerees (DeviceProfile.TEXT, Controls) : sur tactile, on SAUTE en glissant vers
+-- le haut et on PLONGE en touchant l'ecran en l'air.
+Strings.LoadingTips = {
+	{
+		Pc = "Appuie sur Espace pour sauter d’un animal à l’autre.",
+		Touch = "Glisse vers le haut pour sauter d’un animal à l’autre.",
+		Pad = "Appuie sur A pour sauter d’un animal à l’autre.",
+	},
+	"Saute pour attraper un nouvel animal en pleine course.",
+	"Reste en selle jusqu’au bout pour capturer ta monture.",
+	"Une variante compte comme une espèce dans ton album.",
+	{
+		Pc = "Clique sur un habitat du bateau pour l’améliorer.",
+		Touch = "Touche un habitat du bateau pour l’améliorer.",
+		Pad = "Choisis un habitat et appuie sur A pour l’améliorer.",
+	},
+	{
+		Pc = "En l’air, appuie sur Espace pour plonger sur la cible.",
+		Touch = "En l’air, touche l’écran pour plonger sur la cible.",
+		Pad = "En l’air, appuie sur X pour plonger sur la cible.",
+	},
+	"Si tu rates ton atterrissage, la course s’arrête !",
+	"Évite les rochers, les arbres et les murs de falaise.",
+	"Ne fonce pas dans un animal : saute dessus !",
+	"Plus tu vas loin, plus tu gagnes de pièces.",
+	"Chaque île cache de nouvelles espèces à capturer.",
+	"Réclame tes missions du jour pour gagner des pièces.",
+	"Ramasse les caisses de pièces pendant la course.",
+	"Améliore tes habitats : ton zoo rapporte plus de pièces.",
+	"Remplis les objectifs d’une île pour affronter son boss.",
+	{
+		Pc = "A / D ou les flèches : esquive rochers et animaux.",
+		Touch = "Glisse à gauche ou à droite pour esquiver.",
+		Pad = "Stick ou croix : esquive rochers et animaux.",
+	},
+}
+
 return Strings

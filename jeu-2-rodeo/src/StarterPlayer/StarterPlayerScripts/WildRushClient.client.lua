@@ -1596,6 +1596,15 @@ local function onRunEnded(data)
 end
 
 UpdateRemote.OnClientEvent:Connect(function(action, data)
+	if action == "Loaded" or action == "Progress" then
+		-- signal « client pret » de l'ecran de chargement (ReplicatedFirst/Loading, LoadingPlan.READY_ATTR) : donnees du
+		-- joueur recues ; pose une seule fois, protege (aucun RemoteEvent nouveau)
+		pcall(function()
+			if player:GetAttribute("WildRushReady") ~= true then
+				player:SetAttribute("WildRushReady", true)
+			end
+		end)
+	end
 	if action == "Loaded" then
 		zooEnabled = not data.ZooPaused
 		setCoins(data.Coins)
