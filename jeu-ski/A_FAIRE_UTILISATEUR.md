@@ -3,7 +3,7 @@
 Cette liste ne contient que ce qu'un agent ne peut pas faire à ta place : ton compte Roblox (ahmzk0), Roblox Studio, le Creator Hub et les décisions de mise en ligne.
 Expérience « jeu-neige » : univers **10785783231**, place **89525919353800**. Les points sont dans l'ordre où les faire.
 
-**Déjà fait (2026-12-17) :** la version 6 de la place est publiée en privé (code `claude/ski-jeu3` 5885ad71, fichier `build/SkiSnowBattle_5885ad7.rbxl`, 116 contrôles verts). L'expérience reste PRIVÉE.
+**Déjà fait (2026-12-17) :** la version 7 de la place est publiée en privé (code `claude/ski-jeu3` 8f1310bf, 128 contrôles verts). L'expérience reste PRIVÉE.
 
 - [ ] **1. Activer l'accès API aux DataStores (Studio).**
   Où : dans Studio, avec la place publiée ouverte depuis Roblox (onglet Mes jeux) : Accueil > Paramètres du jeu > Sécurité > « Enable Studio Access to API Services » sur On, puis Enregistrer.
@@ -42,6 +42,6 @@ Expérience « jeu-neige » : univers **10785783231**, place **89525919353800**.
   Où : Creator Hub > jeu-neige > Paramètres > Visibilité (« Privée » ou « Publique »). L'API ne permet pas de changer la visibilité : seul toi peux le faire, et pas avant d'avoir fini les points 4 et 5. Tant qu'elle est privée, personne d'autre ne peut jouer ni acheter.
   C'est fait quand : la visibilité affiche « Publique » et que le jeu se lance depuis roblox.com avec un autre compte.
 
-- [ ] **8. Mettre à jour la description du passe « Station VIP » sur Roblox (299 R$, en vente).**
-  Où : Creator Hub > jeu-neige > Monétisation > Passes > Station VIP > description (la session Pilotage l'envoie si la clé API le permet). Texte FR + EN prêt à coller : `docs/PRODUITS-ROBUX.md`, section « Description du passe Station VIP ». Elle annonce désormais 5 objets VIP, 6 tenues, couleurs personnalisées et salon VIP : tout cela existe dans le code, mais le rendu, le salon et les couleurs n'ont PAS été vus en Studio.
+- [x] **8. Description du passe « Station VIP » : envoyée sur Roblox le 2026-12-17 (version FR, prix 299 R$ inchangé, relue par l'API).** À vérifier par vous en Studio : le salon VIP, les couleurs personnalisées et leur rendu n'ont PAS été vus. Si l'un des deux ne marche pas, retirez-le de la description (Creator Hub > Monétisation > Passes) et dites-le-moi. Version EN prête dans `docs/PRODUITS-ROBUX.md`.
+
   C'est fait quand : la page du passe sur roblox.com reprend ce texte ET que le test Studio de `docs/CHECKLIST-TEST-STUDIO.md` (couleurs VIP, salon VIP) est passé. Sinon, ne pas laisser une promesse non vérifiée.
