@@ -132,7 +132,7 @@ function DecorLoader.start(assets: { [string]: number }, onBatch: ((number) -> (
 				if serverLib:FindFirstChild(entry.name) == nil then
 					model.Parent = serverLib
 				end
-				if DecorLoad.needsClient(groups[entry.name]) and clientLib:FindFirstChild(entry.name) == nil then
+				if DecorLoad.needsClient(groups[entry.name], entry.name) and clientLib:FindFirstChild(entry.name) == nil then
 					model:Clone().Parent = clientLib
 				end
 				loaded += 1

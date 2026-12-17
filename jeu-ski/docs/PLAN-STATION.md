@@ -131,3 +131,9 @@ En attendant, la génération utilise des **repères de remplacement** (arbres e
 - **Décor Blender** : voir `Config/DecorModels.luau` (40 pièces max par modèle, `Nom__RRGGBB`).
 - **Demandes en attente** : (Compétitions) pistes avec `gates` (slalom) et au moins une arène de bataille taguée NoGlide avec apparitions d'équipes et zones ; (Interface) MapLayout fourni pour la Prairie ; (Économie) `Progression.canEnterTrack` branché dans LiftService (`gateTrack`).
 - **Mélèzes (étape 4)** : gare (3 320, 480, 1 900), sommet (3 640, 700, 780), télécabine + télésiège, 3 bleues + retour vallée ouverts. Restent : 6 rouges, nocturne Étoile, snowpark, télésiège Le Park, secteurs Aiguille/Face Est (aucune zone vide accessible tant qu'ils ne sont pas validés).
+
+## 11. Vie ambiante (dameuses, canons à neige) : checklist Studio (rien testé)
+- [ ] Dameuses : sur `verte_prairie`, `verte_ecureuils`, `bleue_meleze`, `bleue_vallee`, aller-retour continu, demi-tour aux extrémités, jamais hors piste ; positions identiques pour deux joueurs (comparer deux clients).
+- [ ] Projection de neige derrière la dameuse en descente seulement ; phares allumés la nuit (`Lighting.ClockTime` < 6 ou ≥ 18).
+- [ ] Canons : en quinconce au bord des pistes (≥ 12), jet qui monte et retombe en douceur, cycle 110 s, pas tous en phase ; ≤ 14 actifs autour de la caméra, aucun pic de FPS mobile.
+- [ ] Modèles Blender `Dameuse` et `CanonNeige` (copiés côté client par DecorLoader) : orientation, pivot, bouche du canon (`Attachment` à (0, 10, 4)) à ajuster si besoin.
