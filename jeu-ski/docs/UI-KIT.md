@@ -22,6 +22,7 @@ Livraison par lots testés (Lune pour la logique pure), `check-game` vert, QA + 
 ## État de l'implémentation (session Interface, mis à jour)
 Fait : kit v2.1 photoréaliste (2x) lu depuis `Config/UIAssets` ; Theme/Widgets ; Toast, HUD, menu, tous les écrans, tutoriel, course ; système typographique (`Config/UI.Typography`, `Shared/UI/TextModel`, tests `ui_text`, `ui_skin`, `ui_qa_kit`) ; icônes 3D couronne/pièce non teintées ; logo avec repli texte.
 Les découpes viennent de `UIAssets` ; échelle réelle = échelle 1x / densité (`SkinModel.density`). `RewardFeed` inchangé.
+Couleurs personnalisées (écran Tenues, `Screens/OutfitsScreen`, modèle pur `Shared/UI/ColorsModel`, tests `ui_colors`) : section codée mais DÉSACTIVÉE par défaut (`Config/UI.Colors.Enabled = false`) : aucun affichage, aucun appel `ColorsState`/`SetColor`, aucune promesse dans l'interface. À passer à `true` seulement quand le rendu des couleurs existe côté personnage (aucun modèle 3D d'objet aujourd'hui). Lecture seule des données serveur ; pas de mise à jour optimiste ; anti-rebond 1,4 s sur SetColor, cache 10 s sur ColorsState.
 Connu : hauteurs de cartes estimées (marges 9-slice non vues en rendu réel) ; pas de fondu d'apparition des cartes en liste (conflit UIListLayout) ; toasts : fondu + rebond, sans glissement ; pas de curseur « Taille du texte » (réglage serveur requis) ; `TextModel.withUnit` (unités en RichText) disponible sans appelant (balise `<font size>` avec TextScaled non vérifiée) ; logo aligné à gauche sur l'écran Jouer.
 
 ## Checklist Studio (rien n'a été testé dans Studio)
@@ -90,3 +91,9 @@ Cocher chaque point sur : PC (souris + clavier), téléphone 800x360 et 390x844,
 43. Événements > En direct : week-end double XP (compte à rebours seulement si actif, date UTC sinon, rien sans date), défi du jour (Réclamer actif seulement si terminé et non réclamé), course communautaire (meilleur temps, rang, top 5, ligne « (Toi) »), pas de rafale d'appels (relecture >= 5 s).
 44. Réglages > Accessibilité : « Taille du texte » (reconstruction de l'interface 0,4 s après le dernier mouvement, aucun texte coupé à 1,3), « Aide au virage » et « Secousses de caméra » : effet réel en glisse (attributs Ski_TurnAssist, Ski_CameraShake, branche Glisse a5bf9ab3 requise).
 45. Icônes d'emplacement 3D avec liseré de rareté (Équipement, Boutique > Objets, Tenues : 4 icônes puis « +N ») ; image en échec = nom seul sans trou.
+
+### K. Couleurs personnalisées (désactivées par défaut)
+46. Avec `Config/UI.Colors.Enabled = false` (état livré) : l'écran Tenues n'affiche aucune section « Couleurs » et l'Output ne montre aucun appel `ColorsState`/`SetColor`.
+47. Après passage temporaire à `true` (test uniquement) : sous les emplacements, titre « Couleurs », indice, 3 cartes (Veste, Casque, Pantalon) de 8 pastilles + bouton « Aucune » ; sélection = contour doré + coche, nom de la couleur dans l'en-tête de la carte (aussi au survol/focus manette).
+48. Sans passe Station VIP : pastilles estompées, un clic donne le toast « Réservé au passe Station VIP » sans appel serveur, « Aucune » reste utilisable ; avec passe : la pastille choisie ne change qu'après la réponse serveur (pas d'optimisme), rien n'est appliqué sur le personnage (rendu inexistant : raison du gating).
+49. Cibles >= 44 px (390x844 : pastilles sur 2 lignes sans coupure ; 800x360), manette : D-pad entre pastilles, focus conservé après un choix, clics rapides = un seul SetColor par 1,4 s, serveur coupé = « Réessayer » (état) ou toast (choix), 6 langues sans texte coupé.

@@ -75,6 +75,12 @@ UI.LiftTypes = { "chairlift", "gondola", "tbar", "carpet" }
 UI.PoiTypes = { "village", "viewpoint", "lodge", "park" }
 
 ----------------------------------------------------------------------------------------------------
+-- Couleurs personnalisées (section « Couleurs » de l'écran Tenues). Passer Enabled à true SEULEMENT quand le rendu des couleurs
+-- existe côté personnage : aujourd'hui aucun modèle 3D d'objet n'applique ces couleurs, donc rien n'est affiché ni appelé
+-- (ni ColorsState ni SetColor) tant que c'est false.
+UI.Colors = { Enabled = false }
+
+----------------------------------------------------------------------------------------------------
 -- Unités du HUD
 UI.Hud = {
 	SpeedUnitLabel = "km/h",
