@@ -22,6 +22,7 @@ function SeasonScreen.render(container: Instance, ctx, env)
 	local scroll = W.scroll(root, { name = "SeasonScroll" })
 	W.padding(scroll, ctx.px(10))
 	W.list(scroll, true, ctx.px(6))
+	W.banner(ctx, scroll, "banner_season", { order = 0 })
 	local stateHost = W.frame(root, { Size = UDim2.fromScale(1, 1), Name = "StateHost", ZIndex = 5 })
 	local alive = true
 	local season = nil
@@ -130,7 +131,7 @@ function SeasonScreen.render(container: Instance, ctx, env)
 
 	local function clear(parent: Instance)
 		for _, child in parent:GetChildren() do
-			if child:IsA("GuiObject") then
+			if child:IsA("GuiObject") and child.Name ~= "Banner" then
 				child:Destroy()
 			end
 		end

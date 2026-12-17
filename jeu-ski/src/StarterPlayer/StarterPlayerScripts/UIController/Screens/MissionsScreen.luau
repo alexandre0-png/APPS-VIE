@@ -23,6 +23,7 @@ function MissionsScreen.render(container: Instance, ctx, env)
 	local scroll = W.scroll(container, { name = "MissionsScroll" })
 	W.padding(scroll, ctx.px(10))
 	W.list(scroll, true, ctx.px(6))
+	W.banner(ctx, scroll, "banner_missions", { order = 0 })
 	local alive = true
 	local model = MissionsModel.normalize(nil)
 	local loaded = false
@@ -35,7 +36,7 @@ function MissionsScreen.render(container: Instance, ctx, env)
 
 	local function clear()
 		for _, child in scroll:GetChildren() do
-			if child:IsA("GuiObject") then
+			if child:IsA("GuiObject") and child.Name ~= "Banner" then
 				child:Destroy()
 			end
 		end

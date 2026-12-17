@@ -195,6 +195,22 @@ for _, def in cfg.Peaks do
 	table.insert(peaks, { frame = frame, def = def })
 end
 
+-- Fond photoréaliste (rendu Blender) si disponible : remplace les sommets stylisés ; repli sur le dégradé + sommets si absent ou en échec.
+local backdrop: ImageLabel? = nil
+if UIAssets.Images.loading_bg then
+	backdrop = Instance.new("ImageLabel")
+	backdrop.Name = "Backdrop"
+	backdrop.BackgroundTransparency = 1
+	backdrop.Image = "rbxassetid://" .. tostring(UIAssets.Images.loading_bg.id)
+	backdrop.ScaleType = Enum.ScaleType.Crop
+	backdrop.Size = UDim2.fromScale(1, 1)
+	backdrop.ZIndex = 3
+	backdrop.Parent = root
+	for _, peak in peaks do
+		peak.frame.Visible = false
+	end
+end
+
 ----------------------------------------------------------------------------------------------------
 -- Logo : jamais sous LogoMinWidth ; repli texte (nom propre) si l'image est absente, en modération ou en échec.
 local logoHolder = Instance.new("Frame")
@@ -383,6 +399,12 @@ task.spawn(function()
 	end
 	if failed[image("logo")] then
 		showLogoText()
+	end
+	if backdrop and failed[image("loading_bg")] then
+		backdrop.Visible = false
+		for _, peak in peaks do
+			peak.frame.Visible = true
+		end
 	end
 	if failed[image("bar_track")] or failed[image("bar_fill")] then
 		useFallbackBar()

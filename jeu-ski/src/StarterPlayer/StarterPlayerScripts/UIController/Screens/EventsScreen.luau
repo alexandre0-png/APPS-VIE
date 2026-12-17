@@ -16,6 +16,7 @@ function EventsScreen.render(container: Instance, ctx)
 	local scroll = W.scroll(container, { name = "EventsScroll" })
 	W.padding(scroll, ctx.px(10))
 	W.list(scroll, true, ctx.px(6))
+	W.banner(ctx, scroll, "banner_events", { order = 0 })
 	local alive = true
 	local rows = nil
 	local raw = nil
@@ -54,7 +55,7 @@ function EventsScreen.render(container: Instance, ctx)
 
 	local function clearList()
 		for _, child in scroll:GetChildren() do
-			if child:IsA("GuiObject") then
+			if child:IsA("GuiObject") and child.Name ~= "Banner" then
 				child:Destroy()
 			end
 		end

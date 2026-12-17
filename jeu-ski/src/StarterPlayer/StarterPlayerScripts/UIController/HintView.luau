@@ -13,7 +13,7 @@ local W = require(script.Parent.Widgets)
 
 local HintView = {}
 
--- model : HintModel ; env : { menuOpen() -> boolean, tutorialActive() -> boolean }
+-- model : HintModel ; env : { menuOpen() -> boolean, tutorialActive() -> boolean, onShown(id)? (persistance serveur) }
 function HintView.build(ctx, model, env)
 	local gui = W.create("ScreenGui", {
 		Name = "SkiHints",
@@ -64,6 +64,9 @@ function HintView.build(ctx, model, env)
 			return
 		end
 		shownId = id
+		if env.onShown then
+			env.onShown(id)
+		end
 		text.Text = ctx.t(def.key)
 		icon.Image = Theme.image(def.icon or "icon_help")
 		group.Visible = true
