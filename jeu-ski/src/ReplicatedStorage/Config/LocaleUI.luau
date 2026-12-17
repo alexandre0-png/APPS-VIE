@@ -2046,6 +2046,126 @@ k(
 	"O teu perfil ainda está a carregar. Tenta de novo daqui a pouco.",
 	"Il tuo profilo si sta ancora caricando. Riprova tra un momento."
 )
+-- Récompense de rang de la semaine écoulée (carte « Votre rang de la semaine dernière », Événements) ---
+k(
+	"ui.live.lastweek.label",
+	"Votre rang de la semaine dernière",
+	"Your rank last week",
+	"Tu puesto de la semana pasada",
+	"Dein Rang der letzten Woche",
+	"A tua posição da semana passada",
+	"Posizione della settimana scorsa"
+)
+k("ui.live.lastweek_old.label", "Semaine du {date}", "Week of {date}", "Semana del {date}", "Woche vom {date}", "Semana de {date}", "Settimana del {date}")
+k(
+	"ui.live.lastweek_empty.body",
+	"Aucun temps la semaine dernière. Un temps sur la course de la semaine donne droit à une récompense de rang la semaine suivante.",
+	"No time last week. A time on the weekly race earns a rank reward the following week.",
+	"Sin tiempo la semana pasada. Un tiempo en la carrera semanal da una recompensa de puesto la semana siguiente.",
+	"Keine Zeit in der letzten Woche. Eine Zeit im Wochenrennen bringt in der Folgewoche eine Rangbelohnung.",
+	"Sem tempo na semana passada. Um tempo na corrida semanal dá uma recompensa de posição na semana seguinte.",
+	"Nessun tempo la scorsa settimana. Un tempo nella gara settimanale dà un premio di posizione la settimana dopo."
+)
+k(
+	"ui.live.lastweek_settling.body",
+	"Rangs définitifs le {date}.",
+	"Final ranks on {date}.",
+	"Puestos definitivos el {date}.",
+	"Endgültige Ränge am {date}.",
+	"Posições finais em {date}.",
+	"Posizioni definitive il {date}."
+)
+k(
+	"ui.live.lastweek_unavailable.body",
+	"Classement partagé indisponible : pas de récompense de rang sans lui. Réessaie plus tard.",
+	"Shared leaderboard unavailable: rank rewards need it. Try again later.",
+	"Clasificación compartida no disponible: sin ella no hay recompensa de puesto. Inténtalo más tarde.",
+	"Gemeinsame Rangliste nicht verfügbar: ohne sie gibt es keine Rangbelohnung. Versuche es später erneut.",
+	"Classificação partilhada indisponível: sem ela não há recompensa de posição. Tenta mais tarde.",
+	"Classifica condivisa non disponibile: senza non c'è premio di posizione. Riprova più tardi."
+)
+k(
+	"ui.live.lastweek_outside.hint",
+	"Hors du top {n} : récompense de participation",
+	"Outside the top {n}: participation reward",
+	"Fuera del top {n}: recompensa de participación",
+	"Außerhalb der Top {n}: Teilnahmebelohnung",
+	"Fora do top {n}: recompensa de participação",
+	"Fuori dalla top {n}: premio di partecipazione"
+)
+k(
+	"ui.live.lastweek_reward.label",
+	"Récompense : {coins} pièces",
+	"Reward: {coins} coins",
+	"Premio: {coins} monedas",
+	"Belohnung: {coins} Münzen",
+	"Prémio: {coins} moedas",
+	"Premio: {coins} monete"
+)
+k("ui.live.lastweek_items.label", "Cosmétiques : {items}", "Cosmetics: {items}", "Cosméticos: {items}", "Kosmetik: {items}", "Cosméticos: {items}", "Cosmetici: {items}")
+k(
+	"ui.live.lastweek_more.label",
+	"Autres semaines à réclamer : {n}",
+	"More weeks to claim: {n}",
+	"Más semanas por reclamar: {n}",
+	"Weitere Wochen zum Abholen: {n}",
+	"Mais semanas por resgatar: {n}",
+	"Altre settimane da riscuotere: {n}"
+)
+k(
+	"ui.live.lastweek_granted.hint",
+	"Reçu : {coins} pièces",
+	"Received: {coins} coins",
+	"Recibido: {coins} monedas",
+	"Erhalten: {coins} Münzen",
+	"Recebido: {coins} moedas",
+	"Ricevuto: {coins} monete"
+)
+k(
+	"ui.live.lastweek_granted_items.hint",
+	"Reçu : {coins} pièces et {items}",
+	"Received: {coins} coins and {items}",
+	"Recibido: {coins} monedas y {items}",
+	"Erhalten: {coins} Münzen und {items}",
+	"Recebido: {coins} moedas e {items}",
+	"Ricevuto: {coins} monete e {items}"
+)
+k(
+	"ui.live.err.no_rank.body",
+	"Aucune récompense de rang à réclamer.",
+	"No rank reward to claim.",
+	"No hay recompensa de puesto por reclamar.",
+	"Keine Rangbelohnung zum Abholen.",
+	"Nenhuma recompensa de posição para resgatar.",
+	"Nessun premio di posizione da riscuotere."
+)
+k(
+	"ui.live.err.settling.body",
+	"Les rangs de cette semaine ne sont pas encore définitifs.",
+	"This week's ranks are not final yet.",
+	"Los puestos de esta semana aún no son definitivos.",
+	"Die Ränge dieser Woche sind noch nicht endgültig.",
+	"As posições desta semana ainda não são finais.",
+	"Le posizioni di questa settimana non sono ancora definitive."
+)
+k(
+	"ui.live.err.rank_unavailable.body",
+	"Classement partagé indisponible pour le moment. Réessaie plus tard.",
+	"Shared leaderboard unavailable right now. Try again later.",
+	"Clasificación compartida no disponible ahora. Inténtalo más tarde.",
+	"Gemeinsame Rangliste gerade nicht verfügbar. Versuche es später erneut.",
+	"Classificação partilhada indisponível agora. Tenta mais tarde.",
+	"Classifica condivisa non disponibile ora. Riprova più tardi."
+)
+k(
+	"ui.live.err.busy.body",
+	"Réclamation déjà en cours.",
+	"Claim already in progress.",
+	"Reclamación ya en curso.",
+	"Abholung läuft bereits.",
+	"Resgate já em curso.",
+	"Riscossione già in corso."
+)
 k("ui.ach.unknown.label", "Succès", "Achievement", "Logro", "Erfolg", "Conquista", "Traguardo")
 
 -- Emotes (barre d'emotes, UIController/EmoteView) ---

@@ -34,6 +34,22 @@ LiveEvents.WeeklyRace = {
 	maxSeconds = 3600,
 }
 
+-- Récompense de rang de la semaine écoulée : le joueur la réclame lui-même au passage suivant, sans date limite (l'état de la
+-- semaine est conservé dans progression.live.past, comme Season.Archive). Rang lu dans le classement PARTAGÉ seulement : sans
+-- lecture réelle du classement, aucune récompense de rang (le repli local ne compte pas). Pièces : Economy.LiveRewards.weeklyRank.
+-- Cosmétiques seulement (Config/Items, source "reward") : aucune statistique, aucun hasard, mêmes règles pour tous.
+-- tiers : du meilleur au moins bon ; maxRank = dernier rang inclus ; le dernier palier (sans maxRank) = participation.
+LiveEvents.WeeklyRank = {
+	enabled = true,
+	settleSeconds = 3600, -- après la fin de la semaine : laisse les autres serveurs vider leurs écritures (BindToClose 15 s)
+	tiers = {
+		{ id = "top1", maxRank = 1, items = { "badge_weekly_podium", "title_weekly_champion" } },
+		{ id = "top3", maxRank = 3, items = { "badge_weekly_podium" } },
+		{ id = "top10", maxRank = 10, items = {} },
+		{ id = "participation", items = {} },
+	},
+}
+
 -- Pistes exclues du roulement (couleurs) : le snowpark n'a pas de chronométrage comparable.
 LiveEvents.ExcludedDifficulties = { snowpark = true }
 

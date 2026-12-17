@@ -25,6 +25,50 @@ local function weekStartDay(week: number): number
 	return week * 7 - 3
 end
 
+-- Début (lundi 00:00 UTC) et fin (lundi suivant 00:00 UTC) d'une semaine, en secondes Unix.
+function Core.weekStart(week: number): number
+	return weekStartDay(week) * DAY
+end
+
+function Core.weekEnd(week: number): number
+	return weekStartDay(week + 1) * DAY
+end
+
+-- Jour civil (année, mois, jour) d'un nombre de jours depuis 1970-01-01 (algorithme de Howard Hinnant, calendrier grégorien).
+local function civilFromDays(z: number): (number, number, number)
+	z += 719468
+	local era = math.floor(z / 146097)
+	local doe = z - era * 146097
+	local yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365
+	local y = yoe + era * 400
+	local doy = doe - (365 * yoe + yoe // 4 - yoe // 100)
+	local mp = (5 * doy + 2) // 153
+	local d = doy - (153 * mp + 2) // 5 + 1
+	local m = if mp < 10 then mp + 3 else mp - 9
+	return if m <= 2 then y + 1 else y, m, d
+end
+
+-- Nombre de jours depuis 1970-01-01 d'une date civile (inverse de civilFromDays).
+local function daysFromCivil(y: number, m: number, d: number): number
+	if m <= 2 then
+		y -= 1
+	end
+	local era = math.floor(y / 400)
+	local yoe = y - era * 400
+	local mp = if m > 2 then m - 3 else m + 9
+	local doy = (153 * mp + 2) // 5 + d - 1
+	local doe = yoe * 365 + yoe // 4 - yoe // 100 + doy
+	return era * 146097 + doe - 719468
+end
+
+-- Étiquette ISO 8601 d'une semaine (« 2026-W51 »). Le jeudi de la semaine donne l'année ISO et le numéro de semaine.
+function Core.isoLabel(week: number): string
+	local thursday = week * 7 -- jeudi de la semaine d'index `week` (jours depuis 1970-01-01)
+	local year = civilFromDays(thursday)
+	local n = (thursday - daysFromCivil(year, 1, 1)) // 7 + 1
+	return string.format("%04d-W%02d", year, n)
+end
+
 ----------------------------------------------------------------------------------------------------
 -- Week-end double XP
 ----------------------------------------------------------------------------------------------------
@@ -97,8 +141,14 @@ end
 
 ----------------------------------------------------------------------------------------------------
 -- États joueur (persistés dans progression.live)
--- { daily = { day, trackId, done, claimed }, weekly = { week, trackId, best, claimed } }
+-- { daily = { day, trackId, done, claimed }, weekly = { week, trackId, best, claimed },
+--   past = { { week, trackId, best, rank?, claimed } } }
+-- past : semaines terminées auxquelles le joueur a participé (un temps validé), en attente de la récompense de rang
+-- (Config/LiveEvents.WeeklyRank). Sans expiration : borné à MaxPast entrées (les réclamées partent d'abord). rank : figé à la
+-- réclamation (0 = hors des places affichées du classement, donc palier « participation »).
 ----------------------------------------------------------------------------------------------------
+
+Core.MaxPast = 26
 
 local function isFiniteNumber(n: any): boolean
 	return type(n) == "number" and n == n and n ~= math.huge and n ~= -math.huge
@@ -116,7 +166,55 @@ function Core.normalize(state: any)
 	w.trackId = if type(w.trackId) == "string" and #w.trackId <= 64 then w.trackId else nil
 	w.best = if isFiniteNumber(w.best) and w.best > 0 and w.best < 1e6 then w.best else nil
 	w.claimed = w.claimed == true
+	Core.normalizePast(state)
 	return state
+end
+
+-- Semaines passées : entrées valides seulement, sans doublon (semaine + piste), triées par semaine, bornées.
+function Core.normalizePast(state: any)
+	local list = type(state.past) == "table" and state.past or {}
+	local out, seen = {}, {}
+	for _, e in list do
+		if type(e) == "table" and isFiniteNumber(e.week) and type(e.trackId) == "string" and #e.trackId <= 64 and isFiniteNumber(e.best) and e.best > 0 and e.best < 1e6 then
+			local week = math.floor(e.week)
+			local key = week .. "|" .. e.trackId
+			if not seen[key] then
+				seen[key] = true
+				local rank = if isFiniteNumber(e.rank) and e.rank >= 0 and e.rank <= 1e6 then math.floor(e.rank) else nil
+				table.insert(out, { week = week, trackId = e.trackId, best = e.best, rank = rank, claimed = e.claimed == true })
+			end
+		end
+	end
+	table.sort(out, function(a, b)
+		if a.week ~= b.week then
+			return a.week < b.week
+		end
+		return a.trackId < b.trackId
+	end)
+	-- bornes : retire d'abord les plus anciennes réclamées, puis les plus anciennes
+	while #out > Core.MaxPast do
+		local drop = 1
+		for i, e in out do
+			if e.claimed then
+				drop = i
+				break
+			end
+		end
+		table.remove(out, drop)
+	end
+	state.past = out
+	return out
+end
+
+-- Copie profonde d'un état (la vue ne doit jamais modifier les tables persistées).
+function Core.copy(state: any)
+	local out = { daily = table.clone(state.daily or {}), weekly = table.clone(state.weekly or {}), past = {} }
+	for _, e in type(state.past) == "table" and state.past or {} do
+		if type(e) == "table" then
+			table.insert(out.past, table.clone(e))
+		end
+	end
+	return out
 end
 
 -- Remet l'état du jour / de la semaine en phase avec le défi et la course courants (nouveau jour = nouvel état).
@@ -126,6 +224,12 @@ function Core.sync(state: any, daily: any, weekly: any)
 		state.daily = { day = daily.day, trackId = daily.trackId, done = false, claimed = false }
 	end
 	if weekly and (state.weekly.week ~= weekly.week or state.weekly.trackId ~= weekly.trackId) then
+		-- la course de la semaine écoulée est archivée (récompense de rang réclamable plus tard), jamais perdue
+		local w = state.weekly
+		if w.week and w.trackId and w.best and w.week < weekly.week then
+			table.insert(state.past, { week = w.week, trackId = w.trackId, best = w.best, rank = nil, claimed = false })
+			Core.normalizePast(state)
+		end
 		state.weekly = { week = weekly.week, trackId = weekly.trackId, best = nil, claimed = false }
 	end
 end
@@ -187,6 +291,65 @@ function Core.markClaimed(kind: string, state: any)
 		state.daily.claimed = true
 	elseif kind == "weekly" then
 		state.weekly.claimed = true
+	end
+end
+
+----------------------------------------------------------------------------------------------------
+-- Récompense de rang de la semaine écoulée
+----------------------------------------------------------------------------------------------------
+
+-- Palier d'un rang (nil ou 0 = hors des places connues -> participation). cfg = Config/LiveEvents.WeeklyRank.
+function Core.rankTier(cfg: any, rank: number?)
+	local last = nil
+	for _, tier in cfg.tiers do
+		last = tier
+		if tier.maxRank == nil then
+			return tier
+		end
+		if rank and rank >= 1 and rank <= tier.maxRank then
+			return tier
+		end
+	end
+	return last
+end
+
+-- Prochaine semaine à réclamer : la plus ancienne non réclamée. Retour : entrée?, statut, instant de disponibilité?
+--   "none" : rien à réclamer ; "settling" : semaine finie depuis moins de settleSeconds (rangs pas encore définitifs) ; "ready".
+function Core.nextRank(cfg: any, state: any, now: number)
+	if not cfg or cfg.enabled ~= true then
+		return nil, "none", nil
+	end
+	Core.normalizePast(state)
+	for _, e in state.past do
+		if not e.claimed then
+			local availableAt = Core.weekEnd(e.week) + cfg.settleSeconds
+			return e, if now >= availableAt then "ready" else "settling", availableAt
+		end
+	end
+	return nil, "none", nil
+end
+
+function Core.pendingRankCount(state: any): number
+	local n = 0
+	for _, e in state.past or {} do
+		if not e.claimed then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Identifiant de transaction idempotent de la récompense de rang d'une semaine.
+function Core.rankTxId(week: number, uid: number): string
+	return string.format("semaine-%s-%d", Core.isoLabel(week), uid)
+end
+
+-- Marque la récompense de rang d'une semaine réclamée (le rang est figé par le service avant tout versement).
+function Core.markRankClaimed(state: any, week: number, trackId: string)
+	for _, e in state.past do
+		if e.week == week and e.trackId == trackId then
+			e.claimed = true
+		end
 	end
 end
 

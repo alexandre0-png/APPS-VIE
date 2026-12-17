@@ -82,3 +82,13 @@ Interfaces détaillées : `docs/INTERFACES.md`. Limites : missions prêtes non r
 
 ## Budget des événements en direct et de la saison (ajout)
 Revenu de référence : novice ≈ 242 000 pièces sur 90 jours (≈ 80 700 par mois, `docs/SIMULATION-ECONOMIE.txt`). Au maximum d'assiduité : défi quotidien 80 x 30 = 2 400, course hebdomadaire 200 x 4,3 = 860, piste gratuite de saison 4 432 / 56 jours x 30 ≈ 2 370 : **≈ 5 630 pièces par mois, soit 7 % du revenu**. Avec les missions (21 à 28 %) et la série de connexion (≈ 4 %), les sources hors activité principale restent à **32 à 39 % (< 40 %)**. Les récompenses de week-end double XP et de saison premium ne versent aucune pièce.
+
+## Récompense de rang de la course hebdomadaire (ajout)
+`Economy.LiveRewards.weeklyRank` : top 1 = 150 pièces, top 2-3 = 100, top 4-10 = 60, participation (au-delà ou hors des 20 places) = 20 ; aucun XP ; badge « Weekly Podium » (top 3) et titre « Champion de la semaine » (top 1), cosmétiques sans effet de jeu ; versement une fois par semaine et par joueur (txId `semaine-<iso>-<userId>`), réclamé par le joueur, sans expiration. Elle s'ajoute à la participation à la course (200 pièces, 150 XP) réclamée pendant la semaine.
+**Budget** (`tools/simulate_economy.luau`, section 7, `tools/lib/livebudget.luau`, 90 jours x 2 h, graine 20261212, le joueur réclame tout : défi chaque jour, course chaque semaine, piste gratuite de saison) : part hors activité principale (missions + série + direct + saison gratuite + rang) du revenu total.
+| Profil | Rang = participation chaque semaine | Rang = top 1 chaque semaine (pire cas) |
+|---|---|---|
+| novice | 36,9 % | 37,3 % |
+| moyen | 31,3 % | 31,5 % |
+| expert | 24,7 % | 24,9 % |
+Seuil 40 % respecté (le script échoue au-delà ; `tests/live.luau` le vérifie aussi). Le rang coûte au plus 1 800 pièces sur 90 jours (top 1 chaque semaine, 12 semaines) soit 0,7 % du revenu du novice ; participation seule : 240 pièces (0,1 %). Le chiffre de 32 à 39 % cité plus haut était une estimation manuelle ; la mesure du simulateur (36,9 % pour le novice) la remplace. Un top 1 chaque semaine est irréaliste pour un débutant : le pire cas est une borne, pas une prévision. Hors pièces : rien n'est vendu ni accéléré, mêmes règles pour tous.

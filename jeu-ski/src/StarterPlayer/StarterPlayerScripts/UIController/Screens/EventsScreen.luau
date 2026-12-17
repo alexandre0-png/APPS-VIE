@@ -2,7 +2,8 @@
 -- RequestEvents() renvoie les occurrences calculées par EventSchedule ; aucune action, aucun montant.
 -- États : chargement, erreur (Réessayer), vide ; en cours / à venir / terminé distingués par icône + étiquette texte.
 -- Section « En direct » au-dessus de la liste (RequestLive / ClaimLive, Shared/UI/LiveModel) : week-end double XP, défi quotidien,
--- course communautaire. Le client n'envoie qu'un type ("daily" | "weekly"), n'affiche que ce que le serveur renvoie et n'invente
+-- course communautaire, carte « Votre rang de la semaine dernière » (récompense de rang, serveur seul juge : rang lu dans le
+-- classement partagé). Le client n'envoie qu'un type ("daily" | "weekly" | "rank"), n'affiche que ce que le serveur renvoie et n'invente
 -- aucune date : événement absent = carte absente ; compte à rebours seulement avec une date de fin réelle.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -10,6 +11,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local EventsModel = require(ReplicatedStorage.Shared.UI.EventsModel)
 local LiveModel = require(ReplicatedStorage.Shared.UI.LiveModel)
+local ShopModel = require(ReplicatedStorage.Shared.UI.ShopModel)
+local Items = require(ReplicatedStorage.Config.Items)
+local LiveEvents = require(ReplicatedStorage.Config.LiveEvents)
 local Locale = require(ReplicatedStorage.Config.Locale)
 local TracksConfig = require(ReplicatedStorage.Config.Tracks)
 local Net = require(script.Parent.Parent.Net)
@@ -251,6 +255,18 @@ function EventsScreen.render(container: Instance, ctx)
 		return nil
 	end
 
+	-- Noms (traduits) d'objets cosmétiques connus du catalogue ; un id inconnu est ignoré.
+	local function itemNames(ids: { string }): string
+		local names = {}
+		for _, id in ids do
+			local item = Items.byId(id)
+			if item then
+				table.insert(names, ShopModel.displayName(item, ctx.t))
+			end
+		end
+		return table.concat(names, ", ")
+	end
+
 	local function signatureNow(now: number): string
 		if not live then
 			return liveStatus
@@ -264,6 +280,9 @@ function EventsScreen.render(container: Instance, ctx)
 		end
 		if live.weekly then
 			table.insert(parts, tostring(live.weekly.endsAt ~= nil and live.weekly.endsAt <= now))
+		end
+		if live.lastWeek and live.lastWeek.status == "settling" and live.lastWeek.availableAt then
+			table.insert(parts, tostring(live.lastWeek.availableAt <= now)) -- rangs devenus définitifs : relecture
 		end
 		return table.concat(parts, "|")
 	end
@@ -281,7 +300,17 @@ function EventsScreen.render(container: Instance, ctx)
 			local result = LiveModel.normalizeClaim(if ok then response else nil)
 			if result.ok then
 				local g = result.granted
-				messages[kind] = if g.coins + g.xp > 0 then { text = ctx.t("ui.live.granted.label", { coins = ctx.number(g.coins), xp = ctx.number(g.xp) }), isError = false } else nil
+				if kind == "rank" then
+					local names = itemNames(g.items)
+					messages[kind] = {
+						text = if names ~= ""
+							then ctx.t("ui.live.lastweek_granted_items.hint", { coins = ctx.number(g.coins), items = names })
+							else ctx.t("ui.live.lastweek_granted.hint", { coins = ctx.number(g.coins) }),
+						isError = false,
+					}
+				else
+					messages[kind] = if g.coins + g.xp > 0 then { text = ctx.t("ui.live.granted.label", { coins = ctx.number(g.coins), xp = ctx.number(g.xp) }), isError = false } else nil
+				end
 			else
 				ctx.sound("ui_erreur")
 				messages[kind] = { text = ctx.t(LiveModel.reasonKey(result.reason, known)), isError = true }
@@ -587,6 +616,70 @@ function EventsScreen.render(container: Instance, ctx)
 		liveCard("frost", order, "Live_weekly", rowsDef)
 	end
 
+	-- Carte « Votre rang de la semaine dernière » : lignes et hauteurs viennent de LiveModel (testées en rectangles, 6 langues).
+	local function rankCard(lw, order: number)
+		local tx = {
+			t = function(key: string, params: { [string]: any }?): string
+				return ctx.t(key, params)
+			end,
+			trackName = trackName,
+			day = LiveModel.formatDay,
+			number = ctx.number,
+			items = itemNames,
+			outsideN = LiveEvents.WeeklyRace.boardSize,
+		}
+		local cardRows = LiveModel.rankRows(lw, tx, messages.rank)
+		local hostW = liveHost.AbsoluteSize.X
+		local layout = LiveModel.layoutRows(cardRows, {
+			width = math.max(200, (if hostW > 0 then hostW else 360) - ctx.px(28)),
+			pad = ctx.px(26),
+			gap = ctx.px(4),
+			font = ctx.font,
+			buttonH = ctx.size(48),
+		})
+		local rowsDef = {}
+		for i, r in cardRows do
+			local h = layout.rects[i].h
+			if r.kind == "button" then
+				local isClaim = r.id == "Claim"
+				table.insert(rowsDef, {
+					h = h,
+					build = function(body: Instance, y: number)
+						W.button(ctx, body, {
+							text = r.text,
+							kind = if isClaim then "gold" else "flat",
+							icon = if isClaim then "icon_star" else nil,
+							disabled = claiming ~= nil,
+							sizeUDim = UDim2.new(1, 0, 0, h),
+							position = UDim2.new(0, 0, 0, y),
+							name = if isClaim then "ClaimLive_rank" else "LiveRankRetry",
+							onClick = function()
+								if isClaim then
+									claim("rank")
+								else
+									fetchLive(true)
+								end
+							end,
+						})
+					end,
+				})
+			else
+				local props: { [string]: any } = { text = r.text, size = r.size, name = r.id }
+				if r.bold then
+					props.bold = true
+					props.dark = true
+				else
+					props.style = "bodyDark"
+				end
+				if r.isError then
+					props.color = ERROR_TEXT
+				end
+				table.insert(rowsDef, textRow(h, props))
+			end
+		end
+		liveCard("frost", order, "Live_rank", rowsDef)
+	end
+
 	local function liveState(kind: string, text: string, height: number)
 		W.stateView(ctx, liveHost, {
 			kind = kind,
@@ -641,6 +734,9 @@ function EventsScreen.render(container: Instance, ctx)
 			end
 			if live.weekly and known(live.weekly.nameKey) then
 				weeklyCard(live.weekly, 4, now)
+			end
+			if live.weekly or live.lastWeek then
+				rankCard(live.lastWeek, 5) -- vide si aucune participation : le palmarès de rang reste découvrable
 			end
 		end
 		if selectedName then

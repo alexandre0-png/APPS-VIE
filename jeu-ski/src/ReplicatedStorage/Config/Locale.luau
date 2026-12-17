@@ -89,6 +89,7 @@ Locale.Strings["title.racer"] = T("Rider de course", "Racer", "Corredor", "Rennf
 Locale.Strings["title.freestyler"] = T("Freestyler", "Freestyler", "Freestyler", "Freestyler", "Freestyler", "Freestyler")
 Locale.Strings["title.explorer"] = T("Explorateur", "Explorer", "Explorador", "Entdecker", "Explorador", "Esploratore")
 Locale.Strings["title.s1"] = T("Saison Un", "Season One", "Temporada Uno", "Saison Eins", "Temporada Um", "Stagione Uno")
+Locale.Strings["title.weekly_champion"] = T("Champion de la semaine", "Weekly champion", "Campeón de la semana", "Wochenchampion", "Campeão da semana", "Campione della settimana")
 Locale.Strings["season.s1.name"] = T("Saison 1", "Season 1", "Temporada 1", "Saison 1", "Temporada 1", "Stagione 1")
 -- Repli du client quand une clé de Notify n'existe pas (aucune erreur silencieuse ; la clé manquante est journalisée).
 Locale.Strings["notify.generic"] = T(
