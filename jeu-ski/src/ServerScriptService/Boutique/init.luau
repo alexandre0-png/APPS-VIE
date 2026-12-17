@@ -17,6 +17,7 @@ Boutique.GamePasses = require(script.GamePassService)
 Boutique.Products = require(script.DeveloperProductService)
 Boutique.Season = require(script.SeasonPassService)
 Boutique.History = require(script.HistoryService)
+Boutique.Avatar = require(script.AvatarRenderer)
 
 -- Réponse client : { ok } ou { ok = false, err = clé de Locale existante } (jamais un code interne d'un autre service).
 local function result(ok: boolean, err: string?, scope: string?)
@@ -26,14 +27,22 @@ local function result(ok: boolean, err: string?, scope: string?)
 	return { ok = false, err = ErrorCodes.key(err or "not_loaded", scope) }
 end
 
--- Passe Station VIP possédé (vérifié par le serveur, cache puis UserOwnsGamePassAsync). Pour Montagne (salon VIP) et les couleurs.
+-- Passe Station VIP possédé : lecture du CACHE serveur, SANS attente ni appel API (sûr à interroger toutes les 0,5 s par le salon
+-- VIP de Montagne). Vrai seulement si la possession a été CONFIRMÉE par UserOwnsGamePassAsync (un achat annoncé mais pas encore
+-- vérifié compte comme faux). Le cache est alimenté au chargement du profil et après chaque achat confirmé : échec fermé sinon.
 function Boutique.hasVip(player: Player): boolean
+	return Boutique.GamePasses.cachedOwns(player, "station_vip") == true
+end
+
+-- Même question avec vérification auprès de Roblox si le cache ne sait pas (PEUT attendre) : pour les actions du joueur
+-- (couleurs, tenues), jamais pour une boucle de surveillance.
+function Boutique.hasVipVerified(player: Player): boolean
 	return Boutique.GamePasses.owns(player, "station_vip") == true
 end
 
 -- Couleurs personnalisées appliquées au personnage : { jacket?, helmet?, pants? } = ids de Config/Colors.Palette (vide sans le passe).
 function Boutique.colorsOf(player: Player)
-	return Boutique.Inventory.colors(player, Boutique.hasVip(player))
+	return Boutique.Inventory.colors(player, Boutique.hasVip(player)) -- cache seul : rendu sans attente
 end
 
 function Boutique.init(deps)
@@ -51,6 +60,9 @@ function Boutique.init(deps)
 	-- Annonce au client l'issue d'un achat Robux (fenêtre fermée, payé, accordé, échec) pour l'écran des produits.
 	local function announce(player, kind, key, status, itemIds)
 		-- Jamais d'erreur ici : une annonce qui lève ne doit pas faire échouer ProcessReceipt ni la confirmation d'un passe.
+		if status == "granted" and player and player.Parent then
+			Boutique.Avatar.refresh(player) -- passe confirmé : couleurs et objets apparaissent aussitôt
+		end
 		if router and player and player.Parent then
 			local ok, err = pcall(router.fire, Names.PurchaseResult, player, kind, key, status, itemIds or {})
 			if not ok then
@@ -64,6 +76,25 @@ function Boutique.init(deps)
 	Boutique.GamePasses.init(with({ inventory = Boutique.Inventory, history = Boutique.History, announce = announce }))
 	Boutique.Shop.init(with({ inventory = Boutique.Inventory }))
 	Boutique.Products.init(with({ inventory = Boutique.Inventory, season = Boutique.Season, announce = announce }))
+
+	-- Rendu de l'équipement équipé sur le personnage (formes simples, budget de pièces) ; couleurs : cache du passe, sans attente.
+	Boutique.Avatar.init({
+		playerData = deps.playerData,
+		state = function(player)
+			local equipped = deps.playerData.get(player, "equipped")
+			if equipped == nil then
+				return nil
+			end
+			return equipped, Boutique.Inventory.colors(player, Boutique.GamePasses.cachedOwns(player, "station_vip"))
+		end,
+	})
+	deps.playerData.Loaded:connect(function(player)
+		-- le passe se vérifie auprès de Roblox une fois, puis le cache alimente le rendu des couleurs
+		task.spawn(function()
+			Boutique.hasVipVerified(player) -- alimente le cache (salon VIP, couleurs)
+			Boutique.Avatar.refresh(player)
+		end)
+	end)
 
 	if not router then
 		return
@@ -92,7 +123,7 @@ function Boutique.init(deps)
 		return r
 	end)
 	router.onInvoke(Names.ApplyOutfit, function(player, index)
-		local ok, err, skipped = Boutique.Inventory.applyOutfit(player, index, Boutique.hasVip(player))
+		local ok, err, skipped = Boutique.Inventory.applyOutfit(player, index, Boutique.hasVipVerified(player))
 		local r = result(ok, err)
 		if ok then
 			r.skipped = skipped or {}
@@ -101,16 +132,17 @@ function Boutique.init(deps)
 		return r
 	end)
 	router.onInvoke(Names.SetColor, function(player, slot, colorId)
-		local vip = Boutique.hasVip(player)
+		local vip = Boutique.hasVipVerified(player)
 		local ok, err, colors = Boutique.Inventory.setColor(player, slot, colorId, vip)
 		local r = result(ok, err)
 		if ok then
 			r.colors = colors
+			Boutique.Avatar.refresh(player)
 		end
 		return r
 	end)
 	router.onInvoke(Names.ColorsState, function(player)
-		local vip = Boutique.hasVip(player)
+		local vip = Boutique.hasVipVerified(player)
 		return { owned = vip, colors = Boutique.Inventory.colors(player, vip) }
 	end)
 	router.onInvoke(Names.OutfitsState, function(player)

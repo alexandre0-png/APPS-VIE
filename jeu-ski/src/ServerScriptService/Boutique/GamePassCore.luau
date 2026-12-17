@@ -163,10 +163,11 @@ function GamePassCore:onPurchased(userId: number, passId: number)
 	return nil
 end
 
--- Lecture du cache SEULE (aucun appel API, jamais d'attente) : true | false (inconnu = false). Pour l'affichage.
+-- Lecture du cache SEULE (aucun appel API, jamais d'attente) : true seulement si la possession est CONFIRMÉE par l'API
+-- (achat annoncé en attente = faux) ; inconnu = faux. Pour l'affichage et les portes (échec fermé).
 function GamePassCore:peek(userId: number, key: string): boolean
 	local entry = self.cache[userId] and self.cache[userId][key]
-	return entry ~= nil and entry.owned == true
+	return entry ~= nil and entry.owned == true and not entry.pending -- un achat annoncé non vérifié ne compte pas
 end
 
 -- Après un achat annoncé : revérifie auprès de l'API aux instants 0, 10, 20, 40, 60 et 90 s (la propagation Roblox peut retarder

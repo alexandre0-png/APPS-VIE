@@ -64,11 +64,15 @@ function GlisseEquipment.equip(character: Model, discipline: string)
 	local folder = Instance.new("Folder")
 	folder.Name = FOLDER
 	local feetY = -GlisseEquipment.rootOffset(character)
+	-- Teinte posée par la Boutique selon l'objet équipé (rareté, visuelle) ; sans elle, couleurs provisoires.
+	local tint = character:GetAttribute("BoutiqueVehicleTint")
+	local skiColor = if typeof(tint) == "Color3" then tint else SKI_COLOR
+	local boardColor = if typeof(tint) == "Color3" then tint else BOARD_COLOR
 	if discipline == "ski" then
 		for _, side in { -1, 1 } do
 			local footName = if side < 0 then "LeftFoot" else "RightFoot"
 			local foot = character:FindFirstChild(footName) :: BasePart?
-			local ski = makePart(if side < 0 then "SkiG" else "SkiD", Vector3.new(0.5, 0.12, 6.2), SKI_COLOR)
+			local ski = makePart(if side < 0 then "SkiG" else "SkiD", Vector3.new(0.5, 0.12, 6.2), skiColor)
 			if foot then
 				weld(ski, foot, CFrame.new(0, -foot.Size.Y / 2 - 0.06, -0.4))
 			else
@@ -78,7 +82,7 @@ function GlisseEquipment.equip(character: Model, discipline: string)
 		end
 	else
 		-- planche le long de l'axe X du corps (le corps est de profil, pied gauche devant en regular)
-		local board = makePart("Planche", Vector3.new(6.4, 0.18, 1.9), BOARD_COLOR)
+		local board = makePart("Planche", Vector3.new(6.4, 0.18, 1.9), boardColor)
 		weld(board, root, CFrame.new(0, feetY + 0.09, 0))
 		board.Parent = folder
 	end
