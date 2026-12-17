@@ -5,6 +5,7 @@ local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ShopModel = require(ReplicatedStorage.Shared.UI.ShopModel)
+local SlotIconModel = require(ReplicatedStorage.Shared.UI.SlotIconModel)
 local Items = require(ReplicatedStorage.Config.Items)
 local Locale = require(ReplicatedStorage.Config.Locale)
 local Net = require(script.Parent.Parent.Net)
@@ -208,16 +209,28 @@ function EquipmentScreen.render(container: Instance, ctx, env)
 		local _, line = W.card(ctx, list, { sizeUDim = UDim2.new(1, 0, 0, ctx.size(68)), order = order, name = "Item_" .. item.id })
 		local btnW = ctx.size(140)
 		local equippedKey = ShopModel.isEquipped(row, item.id)
-		local textW = UDim2.new(1, -(btnW + 8), 0.5, 0)
+		-- Icône 3D de l'emplacement avec liseré de rareté (absente ou en échec : le nom seul, comme avant).
+		local rgb = SlotIconModel.rarityRgb(item.rarity)
+		local iconSide = ctx.px(46)
+		local iconFrame = W.slotIcon(ctx, line, SlotIconModel.slotIconId(row.slot, item.id, State.discipline), {
+			size = iconSide,
+			rarityColor = Color3.fromRGB(rgb[1], rgb[2], rgb[3]),
+			position = UDim2.new(0, 0, 0.5, 0),
+			anchor = Vector2.new(0, 0.5),
+			name = "SlotIcon",
+		})
+		local textX = if iconFrame then iconSide + 8 else 0
+		local textW = UDim2.new(1, -(btnW + 8 + textX), 0.5, 0)
 		W.label(ctx, line, {
 			text = ShopModel.displayName(item, ctx.t),
 			size = 19,
 			bold = true,
 			dark = true,
 			sizeUDim = textW,
+			position = UDim2.fromOffset(textX, 0),
 			name = "Name",
 		})
-		local status2 = W.frame(line, { Size = textW, Position = UDim2.fromScale(0, 0.5), Name = "State" })
+		local status2 = W.frame(line, { Size = textW, Position = UDim2.new(0, textX, 0.5, 0), Name = "State" })
 		if equippedKey then
 			local side = ctx.px(20)
 			W.icon(status2, "icon_check", { size = side, position = UDim2.new(0, 0, 0.5, 0), anchor = Vector2.new(0, 0.5), color = EQUIPPED_COLOR, name = "EquippedIcon" })

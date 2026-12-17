@@ -6,7 +6,7 @@
 local ProductsFlow = {}
 ProductsFlow.__index = ProductsFlow
 
-ProductsFlow.Timeout = 90 -- secondes sans réponse (fenêtre ouverte ou confirmation) avant « Réessayer »
+ProductsFlow.Timeout = 180 -- secondes sans réponse avant « Réessayer » : le serveur réserve un achat en attente jusqu'à 180 s (refus « busy » au-delà)
 ProductsFlow.CelebrateSeconds = 0.4 -- durée de l'effet de succès (échelle + éclat)
 ProductsFlow.SettleDelay = 1.2 -- délai avant de passer de « succès » à « possédé » (le message reste lisible)
 

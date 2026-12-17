@@ -1976,4 +1976,16 @@ k("ui.map.sector_aiguille.label", "L'Aiguille", "The Needle", "La Aguja", "Die N
 k("ui.map.sector_face_est.label", "Face Est", "East Face", "Cara Este", "Ostwand", "Face Este", "Parete Est")
 k("ui.map.sector_other.label", "Autres zones", "Other areas", "Otras zonas", "Weitere Gebiete", "Outras zonas", "Altre zone")
 
+-- Season Pass : fin de saison ---
+k("ui.products.season_until.label", "Jusqu'au {date}", "Until {date}", "Hasta el {date}", "Bis {date}", "Até {date}", "Fino al {date}")
+k(
+	"ui.products.season_closed.label",
+	"Vente terminée pour cette saison",
+	"Sale ended for this season",
+	"Venta cerrada esta temporada",
+	"Verkauf dieser Saison beendet",
+	"Venda terminada nesta temporada",
+	"Vendita chiusa per questa stagione"
+)
+
 return Strings
