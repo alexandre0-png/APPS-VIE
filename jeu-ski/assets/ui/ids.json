@@ -129,16 +129,6 @@
   "mod": "Approved",
   "err": null
  },
- "icon_coin": {
-  "id": "109189480578467",
-  "mod": "Approved",
-  "err": null
- },
- "icon_crown": {
-  "id": "72791139573117",
-  "mod": "Approved",
-  "err": null
- },
  "icon_gear": {
   "id": "107656701909151",
   "mod": "Approved",
@@ -257,6 +247,16 @@
  "toast": {
   "id": "116854491137930",
   "mod": "Approved",
+  "err": null
+ },
+ "icon_coin": {
+  "id": "71940198165183",
+  "mod": "Approved",
+  "err": null
+ },
+ "icon_crown": {
+  "id": "118628845484566",
+  "mod": "Reviewing",
   "err": null
  }
 }
