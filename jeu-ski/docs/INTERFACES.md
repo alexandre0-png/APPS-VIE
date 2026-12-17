@@ -469,3 +469,6 @@ Détail et choix d'équilibrage : `docs/PROGRESSION-RESSENTIE.md`. Toutes les va
 ### Indices contextuels vus (Progression)
 - `RequestHints` (Function, c2s) → `{ [id] = true }` : indices déjà vus, persistés dans `PlayerData.progression.hints`. À passer à `HintModel.new(UI.Hints, seen)` au démarrage.
 - `MarkHint(id)` (Event, c2s) : enregistre un indice vu (appelé quand `HintModel.tick` affiche l'indice). Id validé côté serveur contre `UI.Hints.Defs` (aucune liste dupliquée), table bornée par le nombre d'ids, profil ancien migré à vide. Test : `tests/hints.luau`.
+
+### Réglage `text_scale` (taille du texte)
+`SetSetting("text_scale", n)` : curseur 0,85 à 1,3, pas 0,05, défaut 1 (`Config/UI.Settings.Spec.text_scale`). Validé et arrondi par `PlayerSettings` (hors bornes, NaN, infini : rejeté), persisté dans `PlayerData.settings.text_scale`. Test : `tests/settings.luau`. L'ajout au menu (Order/Groups/libellés) reste à Interface.

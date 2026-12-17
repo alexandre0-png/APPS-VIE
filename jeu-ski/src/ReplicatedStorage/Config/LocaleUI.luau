@@ -117,6 +117,7 @@ k("ui.settings.volume_ambience.label", "Ambiance", "Ambience", "Ambiente", "Atmo
 k("ui.settings.volume_voice.label", "Voix", "Voice", "Voces", "Stimmen", "Vozes", "Voci")
 k("ui.settings.volume_announcer.label", "Annonces", "Announcements", "Anuncios", "Ansagen", "Anúncios", "Annunci")
 k("ui.settings.camera_sensitivity.label", "Sensibilité caméra", "Camera sensitivity", "Sensibilidad de cámara", "Kameraempfindlichkeit", "Sensibilidade da câmara", "Sensibilità fotocamera")
+k("ui.settings.text_scale.label", "Taille du texte", "Text size", "Tamaño del texto", "Textgröße", "Tamanho do texto", "Dimensione del testo")
 k("ui.settings.assist.label", "Assistance", "Assist", "Asistencia", "Fahrhilfe", "Assistência", "Assistenza")
 k("ui.settings.assist_off.btn", "Aucune", "Off", "Ninguna", "Aus", "Nenhuma", "Nessuna")
 k("ui.settings.assist_light.btn", "Légère", "Light", "Ligera", "Leicht", "Ligeira", "Leggera")
