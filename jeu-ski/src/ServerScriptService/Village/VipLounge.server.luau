@@ -41,23 +41,16 @@ local boutique = optionalModule(ServerScriptService, "Boutique")
 local antiExploit = optionalModule(ServerScriptService, "AntiExploit")
 local adapter = Kit.adapterFrom(boutique)
 
-local function remote(name: string): RemoteEvent
-	local folder = ReplicatedStorage:FindFirstChild("Remotes")
-	local r = folder and folder:FindFirstChild(name)
-	if r and r:IsA("RemoteEvent") then
-		return r
+-- Notify : déclarée dans Remotes/Definitions et créée par le RemoteRouter (ce script ne crée aucune remote).
+local RemoteRouter = optionalModule(ServerScriptService, "RemoteRouter")
+local function notify(player: Player, key: string)
+	if RemoteRouter and RemoteRouter.fire then
+		local ok, err = pcall(RemoteRouter.fire, "Notify", player, key) -- clé de Locale : toast localisé
+		if not ok then
+			warn("[VipLounge] Notify : " .. tostring(err))
+		end
 	end
-	local f = folder or Instance.new("Folder")
-	if not folder then
-		f.Name = "Remotes"
-		f.Parent = ReplicatedStorage
-	end
-	local created = Instance.new("RemoteEvent")
-	created.Name = name
-	created.Parent = f
-	return created
 end
-local NotifyEvent = remote("Notify") -- (clé de Locale) : toast localisé
 
 local state = Kit.newState()
 
@@ -75,27 +68,35 @@ local function eject(player: Player)
 	end
 end
 
+-- Un tour de contrôle, isolé par joueur : une erreur (Boutique, AntiExploit, personnage en cours de destruction) ne tue jamais la boucle.
+local function checkPlayer(player: Player, now: number)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		local p = root.Position
+		if Kit.inside(geometry, p.X, p.Y, p.Z, 1) then
+			local action = Kit.step(state, player.UserId, now, true, Kit.hasAccess(adapter, player))
+			if action.eject then
+				eject(player)
+				if action.notify then
+					notify(player, "vip.denied")
+				end
+				if action.flag then
+					warn(("[VipLounge] %s : entrées forcées répétées (reconduit %d fois en %d s)"):format(player.Name, Kit.STRIKE_FLAG, Kit.STRIKE_WINDOW))
+				end
+			end
+		end
+	end
+end
+
 task.spawn(function()
 	while true do
 		task.wait(0.5)
 		local now = os.clock()
 		for _, player in ipairs(Players:GetPlayers()) do
-			local char = player.Character
-			local root = char and char:FindFirstChild("HumanoidRootPart")
-			if root and root:IsA("BasePart") then
-				local p = root.Position
-				if Kit.inside(geometry, p.X, p.Y, p.Z, 1) then
-					local action = Kit.step(state, player.UserId, now, true, Kit.hasAccess(adapter, player))
-					if action.eject then
-						eject(player)
-						if action.notify then
-							NotifyEvent:FireClient(player, "vip.denied")
-						end
-						if action.flag then
-							warn(("[VipLounge] %s : entrées forcées répétées (reconduit %d fois en %d s)"):format(player.Name, Kit.STRIKE_FLAG, Kit.STRIKE_WINDOW))
-						end
-					end
-				end
+			local ok, err = pcall(checkPlayer, player, now)
+			if not ok then
+				warn("[VipLounge] contrôle : " .. tostring(err))
 			end
 		end
 	end
@@ -123,7 +124,7 @@ local function attachPrompt()
 	prompt:SetAttribute("LabelKey", "vip.prompt")
 	prompt.Triggered:Connect(function(player)
 		if Kit.hasAccess(adapter, player) then
-			NotifyEvent:FireClient(player, "vip.welcome")
+			notify(player, "vip.welcome")
 		else
 			pcall(adapter.prompt, player)
 		end

@@ -48,12 +48,7 @@ function Service.init(deps)
 	end)
 	scheduler = EventSchedule.newScheduler(defs, Competitions.EventRuntime)
 	local last = 0
-	RunService.Heartbeat:Connect(function()
-		local now = os.time()
-		if now == last then
-			return
-		end
-		last = now
+	local function tick(now: number)
 		for _, a in scheduler:tick(now) do
 			if a.type == "start" then
 				running[a.id] = { startAt = a.startAt, endAt = a.endAt }
@@ -63,6 +58,17 @@ function Service.init(deps)
 			if a.type ~= "skipped" then
 				router.fireAll(Names.EventAnnounce, a)
 			end
+		end
+	end
+	RunService.Heartbeat:Connect(function()
+		local now = os.time()
+		if now == last then
+			return
+		end
+		last = now
+		local ok, err = pcall(tick, now) -- une erreur du planificateur ne doit pas se répéter sans fin ni masquer les secondes suivantes
+		if not ok then
+			warn("[Events] tick : " .. tostring(err))
 		end
 	end)
 end

@@ -76,7 +76,11 @@ function Analytics.init(deps)
 	task.spawn(function()
 		while true do
 			task.wait(REPORT_INTERVAL)
-			local s = Analytics.snapshot()
+			local okSnap, s = pcall(Analytics.snapshot) -- une erreur de mesure ne doit pas tuer le rapport périodique
+			if not okSnap then
+				warn("[Perf] snapshot : " .. tostring(s))
+				continue
+			end
 			print(
 				string.format(
 					"[Perf] joueurs=%d mémoire=%dMo fpsServeur %s | fpsClients %s | ping %s | budgetDS=%d",

@@ -151,7 +151,7 @@ H.test("contrats : salon creux avec porte, tags Interior/NightLamp/VipFire, pann
 	end
 	H.ok(vb:find("CanCollide = false", 1, true) ~= nil or true)
 	local srv = fs.readFile(ROOT .. "/ServerScriptService/Village/VipLounge.server.luau")
-	for _, needle in ipairs({ "Kit.hasAccess", "reposition", '"spawn"', "Kit.step", "Kit.inside", 'FireClient(player, "vip.denied")' }) do
+	for _, needle in ipairs({ "Kit.hasAccess", "reposition", '"spawn"', "Kit.step", "Kit.inside", 'notify(player, "vip.denied")' }) do
 		H.ok(srv:find(needle, 1, true) ~= nil, "serveur : " .. needle)
 	end
 	H.ok(srv:find("OnServerEvent", 1, true) == nil and srv:find("OnServerInvoke", 1, true) == nil, "aucun Remote entrant : le client ne décide rien")

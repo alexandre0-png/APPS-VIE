@@ -491,66 +491,87 @@ for _, p in ipairs(Players:GetPlayers()) do
 end
 
 -- Boucle de contrôle (2 Hz) : arrivées, abandon d'attente, désynchronisation.
+local function checkRider(rt: LiftRuntime, t: number, userId: number, rider: any)
+	local player = Players:GetPlayerByUserId(userId)
+	local root = player and rootOf(player)
+	if player and root and t >= rider.boardT - WINDOW_LEAD then
+		openRideWindow(player, rider, t)
+	end
+	if not player or not root then
+		LiftLogic.release(rt.state, userId)
+		rt.strikes[userId] = nil
+		clearRide(userId)
+		if player then
+			sendEnd(player, rt.lift.id, "closed") -- mort en trajet : le client cesse de déplacer le corps
+			player:SetAttribute("LiftBoardAt", nil)
+		end
+	elseif t < rider.boardT then
+		local b = rt.lift.bottom
+		if (root.Position - Vector3.new(b.x, b.y, b.z)).Magnitude > WAIT_ABANDON then
+			LiftLogic.release(rt.state, userId)
+			endRide(player, rt, "left", nil)
+		end
+	else
+		local e = LiftLogic.riderPosition(rt.P, rider, t)
+		local d = (root.Position - Vector3.new(e.x, e.y, e.z)).Magnitude
+		local s, eject = LiftLogic.strikeUpdate(rt.strikes[userId] or 0, d > DESYNC_TOLERANCE, DESYNC_STRIKES)
+		rt.strikes[userId] = s
+		if eject then
+			LiftLogic.release(rt.state, userId)
+			endRide(player, rt, "desync", rt.bottomExit)
+		end
+	end
+end
+
+local function checkLift(rt: LiftRuntime, t: number)
+	for _, rider in ipairs(LiftLogic.update(rt.state, t)) do
+		local player = Players:GetPlayerByUserId(rider.userId)
+		if player then
+			-- Arrivée RÉELLE : le personnage doit se trouver à la gare haute (écart attendu/réel dans la tolérance) ; sinon pas de
+			-- récompense ni de téléportation de sortie (client qui n'a pas suivi le câble).
+			local root = rootOf(player)
+			local e = LiftLogic.riderPosition(rt.P, rider, rider.arrivalT)
+			if root and (root.Position - Vector3.new(e.x, e.y, e.z)).Magnitude <= DESYNC_TOLERANCE then
+				local okEnd, errEnd = pcall(endRide, player, rt, "arrived", rt.exit)
+				if not okEnd then
+					warn("[Lifts] endRide arrived : " .. tostring(errEnd)) -- une erreur ne doit jamais tuer la boucle 2 Hz
+				end
+				if Missions and Missions.report then
+					pcall(Missions.report, player, "lift_ridden", { distance = rt.P.length })
+				end
+			else
+				local okEnd, errEnd = pcall(endRide, player, rt, "desync", rt.bottomExit)
+				if not okEnd then
+					warn("[Lifts] endRide desync : " .. tostring(errEnd))
+				end
+			end
+		else
+			clearRide(rider.userId)
+		end
+	end
+	for userId, rider in pairs(rt.state.riders) do
+		-- un passager en erreur ne bloque pas les autres de la même remontée
+		local ok, err = pcall(checkRider, rt, t, userId, rider)
+		if not ok then
+			warn("[Lifts] passager " .. tostring(userId) .. " : " .. tostring(err))
+			pcall(function()
+				LiftLogic.release(rt.state, userId)
+				rt.strikes[userId] = nil
+				clearRide(userId)
+			end)
+		end
+	end
+end
+
 task.spawn(function()
 	while true do
 		task.wait(0.5)
 		local t = Workspace:GetServerTimeNow()
 		for _, rt in pairs(runtimes) do
-			for _, rider in ipairs(LiftLogic.update(rt.state, t)) do
-				local player = Players:GetPlayerByUserId(rider.userId)
-				if player then
-					-- Arrivée RÉELLE : le personnage doit se trouver à la gare haute (écart attendu/réel dans la tolérance) ; sinon pas de
-					-- récompense ni de téléportation de sortie (client qui n'a pas suivi le câble).
-					local root = rootOf(player)
-					local e = LiftLogic.riderPosition(rt.P, rider, rider.arrivalT)
-					if root and (root.Position - Vector3.new(e.x, e.y, e.z)).Magnitude <= DESYNC_TOLERANCE then
-						local okEnd, errEnd = pcall(endRide, player, rt, "arrived", rt.exit)
-						if not okEnd then
-							warn("[Lifts] endRide arrived : " .. tostring(errEnd)) -- une erreur ne doit jamais tuer la boucle 2 Hz
-						end
-						if Missions and Missions.report then
-							pcall(Missions.report, player, "lift_ridden", { distance = rt.P.length })
-						end
-					else
-						local okEnd, errEnd = pcall(endRide, player, rt, "desync", rt.bottomExit)
-						if not okEnd then
-							warn("[Lifts] endRide desync : " .. tostring(errEnd))
-						end
-					end
-				else
-					clearRide(rider.userId)
-				end
-			end
-			for userId, rider in pairs(rt.state.riders) do
-				local player = Players:GetPlayerByUserId(userId)
-				local root = player and rootOf(player)
-				if player and root and t >= rider.boardT - WINDOW_LEAD then
-					openRideWindow(player, rider, t)
-				end
-				if not player or not root then
-					LiftLogic.release(rt.state, userId)
-					rt.strikes[userId] = nil
-					clearRide(userId)
-					if player then
-						sendEnd(player, rt.lift.id, "closed") -- mort en trajet : le client cesse de déplacer le corps
-						player:SetAttribute("LiftBoardAt", nil)
-					end
-				elseif t < rider.boardT then
-					local b = rt.lift.bottom
-					if (root.Position - Vector3.new(b.x, b.y, b.z)).Magnitude > WAIT_ABANDON then
-						LiftLogic.release(rt.state, userId)
-						endRide(player, rt, "left", nil)
-					end
-				else
-					local e = LiftLogic.riderPosition(rt.P, rider, t)
-					local d = (root.Position - Vector3.new(e.x, e.y, e.z)).Magnitude
-					local s, eject = LiftLogic.strikeUpdate(rt.strikes[userId] or 0, d > DESYNC_TOLERANCE, DESYNC_STRIKES)
-					rt.strikes[userId] = s
-					if eject then
-						LiftLogic.release(rt.state, userId)
-						endRide(player, rt, "desync", rt.bottomExit)
-					end
-				end
+			-- une remontée en erreur ne doit ni arrêter la boucle ni empêcher les autres de se contrôler
+			local ok, err = pcall(checkLift, rt, t)
+			if not ok then
+				warn("[Lifts] contrôle " .. tostring(rt.lift.id) .. " : " .. tostring(err))
 			end
 		end
 	end

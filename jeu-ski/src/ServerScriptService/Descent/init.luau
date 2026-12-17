@@ -177,7 +177,10 @@ function Descent.init(init)
 		acc += dt
 		if acc >= DescentConfig.SampleInterval then
 			acc = 0
-			step()
+			local ok, err = pcall(step)
+			if not ok then
+				warn("[Descent] échantillon : " .. tostring(err))
+			end
 		end
 	end)
 end
