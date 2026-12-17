@@ -133,7 +133,8 @@ do
 	end
 	check("anneau : jamais plus de ringSize (5) emplacements", maxSlots == ring and ring == 5)
 	check("anneau : aucun segment manque", skipped == 0)
-	check("budget : MaxPerSegment x anneau = 40 (commentaire aligne)", Spawner.CONFIG.MaxPerSegment * ring == 40)
+	-- fluidite (B) : MaxPerSegment 8 -> 6 (au plus 2 animaux par tranche de 60 m) : budget serveur 40 -> 30 modeles
+	check("budget : MaxPerSegment x anneau = 30 (commentaire aligne)", Spawner.CONFIG.MaxPerSegment * ring == 30)
 	local track = fs.readFile("src/ServerScriptService/Services/Track.lua")
 	check(
 		"Track : anneau = Segments.ringSize (plus + 1)",

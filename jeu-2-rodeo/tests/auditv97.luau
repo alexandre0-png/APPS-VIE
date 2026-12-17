@@ -61,16 +61,19 @@ for _, case in ipairs({
 	print(
 		("  trous %s : pire %.1f studs, %d/%d > 60, premier animal <= %.1f"):format(case[1], worst, over, total, first)
 	)
-	check("trous " .. case[1] .. " : aucun ecart > 62 studs entre deux animaux (200 graines, 1 500 m)", worst <= 62)
+	-- fluidite (B, retour v114) : au plus 2 animaux par tranche de 60 m et rangees d'obstacles (+-14 m sans animal) : un
+	-- comblement n'est pas toujours possible. Avant : aucun ecart > 62. On borne le pire (< 100 : moins de 2 s de course a la
+	-- vitesse de depart, la monture porte le cavalier jusqu'au suivant) et la part d'ecarts > 60 (< 5 % ; mesure ~2-3 %).
+	check("trous " .. case[1] .. " : aucun ecart >= 100 studs entre deux animaux (200 graines, 1 500 m)", worst < 100)
+	check("trous " .. case[1] .. " : moins de 5 % d'ecarts > 60 studs", over < 0.05 * total)
 	check("trous " .. case[1] .. " : premier animal a moins de 35 studs du depart", first <= 35)
 end
 do
 	local worst, over, total = gapStats(nil, 60)
 	print(("  trous sans table (9 000 m, toutes iles) : pire %.1f, %d/%d > 60"):format(worst, over, total))
-	check("trous sans table : au plus 1 ecart sur 1 000 au-dessus de 60 studs", over * 1000 <= total)
-	-- iles tardives a pleine densite : un segment deja a MaxPerSegment (8, budget serveur) en grands troupeaux ne peut pas
-	-- recevoir d'animal de comblement (constat : pire ~96 studs, < 0,1 % des ecarts) ; borne de non-regression
-	check("trous sans table : pire ecart < 100 studs (budget MaxPerSegment plein)", worst < 100)
+	-- fluidite (B) : voir ci-dessus. Avant : au plus 1/1 000 ecart > 60 (pire < 100 inchange).
+	check("trous sans table : moins de 5 % d'ecarts au-dessus de 60 studs", over < 0.05 * total)
+	check("trous sans table : pire ecart < 100 studs", worst < 100)
 end
 -- le comblement respecte le budget et ne deplace pas les animaux deja planifies
 do

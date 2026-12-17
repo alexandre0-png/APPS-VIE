@@ -92,8 +92,14 @@ local Generator = {}
 Generator.__index = Generator
 
 -- animals : AnimalConfig.Animals. Etat : prochain index, couloir du chemin, derniere position du chemin.
-function Segments.newGenerator(seed: number, animals, cfg, weights)
+-- opts (optionnel, fluidite B) : { Known = { [espece] = true } } especes deja capturees (une seule espece nouvelle visible
+-- a la fois, Spawner.CONFIG.NewSpacing) ; sans opts : aucun filtre.
+function Segments.newGenerator(seed: number, animals, cfg, weights, opts)
 	local self = setmetatable({}, Generator)
+	self.known = type(opts) == "table" and type(opts.Known) == "table" and opts.Known or nil
+	self.lastNew = nil -- distance de course de la derniere espece nouvelle posee
+	self.newSpecies = nil -- et son espece
+	self.tail = {} -- animaux de la fin du segment precedent { X, Total } (tranche de Spawner.CONFIG.Window m)
 	self.weights = weights -- optionnel : { [espece] = multiplicateur } (bonus des habitats du zoo)
 	self.cfg = cfg
 	self.animals = animals
@@ -234,6 +240,11 @@ function Generator:Next()
 			table.insert(obstacles, { Segment = index, Lane = lane, Dist = row.Dist })
 		end
 	end
+	local prevTail = {}
+	for _, t in ipairs(self.tail) do
+		table.insert(prevTail, { X = t.X, Dist = t.Total - startDist })
+	end
+	local tail = {}
 	for _, ap in
 		ipairs(Spawner.planSegment(zone, self.seed, index, self.animals, obstacles, {
 			SegmentLength = L,
@@ -244,8 +255,19 @@ function Generator:Next()
 			Levels = cfg.ExploreLevels, -- apparition progressive (SpawnProgression) ; nil = aucun filtrage par niveau
 			StartDist = startDist,
 			MaxWeight = 3, -- zoo x avantages d'habitat (PerkRuntime.MAX_WEIGHT) ; sans bonus, aucun effet
+			Prev = prevTail, -- fluidite (B) : tranche de Window m et espacement a cheval sur deux segments
+			Known = self.known,
+			LastNew = self.lastNew,
+			NewSpecies = self.newSpecies,
 		}))
 	do
+		if ap.New and startDist + ap.Dist >= (self.lastNew or -math.huge) then
+			self.lastNew = startDist + ap.Dist
+			self.newSpecies = ap.Species
+		end
+		if ap.Dist > L - Spawner.CONFIG.Window then
+			table.insert(tail, { X = ap.X or Segments.laneX(ap.Lane, cfg), Total = startDist + ap.Dist })
+		end
 		table.insert(seg.Animals, {
 			Name = ap.Species,
 			X = ap.X or Segments.laneX(ap.Lane, cfg),
@@ -257,6 +279,7 @@ function Generator:Next()
 	end
 
 	-- Etat pour le segment suivant
+	self.tail = tail
 	local last = points[#points]
 	self.prevDist = last.d - L
 	self.prevX = last.x

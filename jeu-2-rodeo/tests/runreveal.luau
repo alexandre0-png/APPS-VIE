@@ -168,7 +168,9 @@ do
 		-- saut sans animal : rate = defaite (hors protection de depart)
 		w.advance(w.GameConfig.Protect.StartSeconds + 0.5)
 		local ends = count("RunEnded")
-		for _ = 1, 40 do
+		-- fluidite (B) : moins d'animaux cote a cote, les sauts reussissent plus souvent ; le banc attend jusqu'a 50 s (au
+		-- lieu de 10) qu'un saut rate ou qu'un obstacle arrete la course (meme regle de mort, seul le delai du banc change)
+		for _ = 1, 200 do
 			w.fire(w.Remotes.Jump, p)
 			w.advance(0.25)
 			if count("ReviveOffer") > 0 and #w.events(p, "ReviveOffer") > (p._offers or 0) then

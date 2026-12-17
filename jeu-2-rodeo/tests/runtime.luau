@@ -2607,6 +2607,10 @@ do
 				+ GameConfigModule.SeatHeight
 			local visualSeat = rawget(rideMount, "_attrs").SeatY
 			local x0, z0 = 40, -500
+			-- fluidite (B) : la course du bot peut finir monture en colere (secousse « buck » jouee par RideFX) selon la piste
+			-- tiree ; ce banc mesure le LISSAGE seul : monture remise au galop calme (la secousse n'est pas un defaut de lissage)
+			rawget(rideMount, "_attrs").Tantrum = false
+			rawget(rideMount, "_attrs").AnimState = "run"
 			root.CFrame = roblox.CFrame.new(x0, seatServer, z0)
 			rideMount:PivotTo(roblox.CFrame.new(x0, 0, z0))
 			renderSteps.WildRushRide(1 / 60)

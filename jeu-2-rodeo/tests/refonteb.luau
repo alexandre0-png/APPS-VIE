@@ -127,9 +127,11 @@ do
 		return n
 	end
 	local n1, n5, nNone = count({ Savanna = 1 }), count({ Savanna = 5 }), count(nil)
+	-- fluidite (B) : la regle « au plus 2 animaux par tranche de 60 m » plafonne la densite (~3,9 / segment sans obstacle) ;
+	-- le facteur 0,8 du niveau 1 ne joue plus qu'en dessous de ce plafond. Avant : n1 < 0,9 x n5.
 	check(
 		("densite : niveau 1 (%d) < niveau 5 (%d), niveau 5 = sans table (%d)"):format(n1, n5, nNone),
-		n1 < n5 * 0.9 and n1 > n5 * 0.7 and n5 == nNone
+		n1 < n5 and n1 > n5 * 0.7 and n5 == nNone
 	)
 	-- retours v98 S7 (introduction decalee) : l'Autruche passe de 500 a 700 m (niveau 2), puis a 900 m (equilibrage v112,
 	-- T2) ; meme forme de controle
@@ -277,7 +279,7 @@ do
 				sizes[#members] += 1
 				for k = 2, #members do
 					local lat = math.abs(members[k].X - members[k - 1].X)
-					if lat < 3 - 0.06 or lat > 6 + 0.06 then
+					if lat < 4 - 0.06 or lat > 7 + 0.06 then
 						lateralBad = true
 					end
 				end
@@ -305,13 +307,16 @@ do
 			groupsTotal
 		)
 	)
-	check("solitaires majoritaires (35-60 %)", f(1) >= 0.35 and f(1) <= 0.6)
-	check("paires lachees (20-45 %)", f(2) >= 0.2 and f(2) <= 0.45)
-	check("trios rares (5-25 %)", f(3) >= 0.05 and f(3) <= 0.25)
-	check("groupes de 4 tres rares (<= 10 %)", f(4) <= 0.1)
+	-- fluidite (B, retour v114 « trop d'especes a cote ») : au plus 2 animaux par tranche de 60 m => plus de trio ni de
+	-- groupe de 4 ; paires plus rares et plus lachees (decalage lateral 4-7). Avant : seuls 35-60 %, paires 20-45 %, trios
+	-- 5-25 %, groupes de 4 <= 10 %, decalage 3-6.
+	check("solitaires majoritaires (75-95 %)", f(1) >= 0.75 and f(1) <= 0.95)
+	check("paires rares (5-25 %)", f(2) >= 0.05 and f(2) <= 0.25)
+	check("aucun trio (regle 2 par 60 m)", f(3) == 0)
+	check("aucun groupe de 4", f(4) == 0)
 	check("jamais tous en groupe (au moins 30 % de solitaires)", f(1) > 0.3)
 	check("elephants toujours solitaires", not eleBad)
-	check("membres d'un groupe : decalage lateral 3-6 studs", not lateralBad)
+	check("membres d'un groupe : decalage lateral 4-7 studs", not lateralBad)
 	check("trios jamais alignes", not alignedBad)
 	check("espacement mini >= 7 studs entre deux corps", not spacingBad)
 end
@@ -356,7 +361,7 @@ do
 			total,
 			minGap
 		),
-		bad == 0 and total > 5000
+		bad == 0 and total > 3000 -- fluidite (B) : densite plus faible (avant > 5000 animaux sur 200 graines)
 	)
 end
 

@@ -2,10 +2,17 @@
 -- Tests Lune du lot FLUIDITE (retours v114 : « rends le jeu plus fluide », « trop d'especes a cote », « enleve les
 -- troupeaux noirs pas domptables »). Logique PURE et lecture des sources ; rien n'est verifie dans Studio.
 --   A. aucun animal non domptable en course (faune d'ambiance, vautour perche) ; repli procedural jamais noir.
+--   B. densite : au plus 2 animaux par tranche de ~60 m (Spawner.CONFIG.Window), groupes differents a >= 13 studs et >= 16 m en profondeur, une
+--      seule espece nouvelle visible a la fois, budget 30 modeles (piste reelle, 200 graines).
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local Variants = require("../src/ReplicatedStorage/WildRush/Variants")
 local Scenery = require("../src/ReplicatedStorage/WildRush/Scenery")
+local GameConfig = require("../src/ReplicatedStorage/WildRush/GameConfig")
+local AnimalConfig = require("../src/ReplicatedStorage/WildRush/AnimalConfig")
+local Segments = require("../src/ReplicatedStorage/WildRush/Segments")
+local Spawner = require("../src/ReplicatedStorage/WildRush/Spawner")
+local CameraRig = require("../src/ReplicatedStorage/WildRush/CameraRig")
 
 local passed, failed = 0, 0
 local function check(name: string, cond: boolean)
@@ -71,6 +78,92 @@ do
 	check("A : repli procedural lisible (luminance >= ReadableMin - 2) pour toutes les variantes", dark > 0 and fixed == dark)
 	check("A : Track colore le repli avec Variants.readable", src("ServerScriptService/Services/Track.lua"):find("Variants.readable(variant)", 1, true) ~= nil)
 	check("A : readable tolere une entree invalide", Variants.readable(nil) == nil and Variants.readable({}) ~= nil)
+end
+
+-- B. DENSITE ----------------------------------------------------------------------------------------------------------------
+do
+	local C = Spawner.CONFIG
+	check("B : budget MaxPerSegment x anneau = 30 (avant 40)", C.MaxPerSegment * Segments.ringSize(GameConfig) == 30)
+	check("B : densite -25 % (4,5 -> 5,5 au lieu de 6 -> 7,5)", C.DensityStart == 4.5 and C.DensityEnd == 5.5)
+	check("B : plus de trio ni de groupe de 4", C.HerdMax == 2 and #C.GroupMix == 2)
+	local maxAhead = 0
+	for _, sc in ipairs({ { 360, 640 }, { 390, 844 }, { 844, 390 }, { 1920, 1080 } }) do
+		maxAhead = math.max(maxAhead, CameraRig.rig(sc[1], sc[2]).SeeAhead)
+	end
+	check("B : NewSpacing > sol visible devant (" .. math.floor(maxAhead) .. ")", C.NewSpacing > maxAhead)
+	local known = { Buffalo = true, Zebra = true }
+	local animals, segs, windowBad, interBad, frontBad, newBad, newSeen, maxWin = 0, 0, 0, 0, 0, 0, 0, 0
+	for seed = 1, 200 do
+		local cfg = setmetatable({ ExploreLevels = { Savanna = 5 } }, { __index = GameConfig })
+		local gen = Segments.newGenerator(seed * 7919 + 13, AnimalConfig.Animals, cfg, nil, { Known = known })
+		local all = {}
+		for _ = 1, 20 do
+			local seg = gen:Next()
+			segs += 1
+			for _, a in ipairs(seg.Animals) do
+				table.insert(all, { Z = -a.Z, X = a.X, G = seg.Index * 100 + (a.Group or 0), Name = a.Name, Zone = seg.Zone })
+			end
+		end
+		animals += #all
+		table.sort(all, function(p, q)
+			return p.Z < q.Z
+		end)
+		for i = 1, #all do
+			local n = 0
+			for j = i, #all do
+				if all[j].Z - all[i].Z < C.Window - 0.25 then
+					n += 1
+				end
+			end
+			maxWin = math.max(maxWin, n)
+			if n > 2 then
+				windowBad += 1
+			end
+			for j = i + 1, #all do
+				local a, b = all[i], all[j]
+				if a.G ~= b.G then
+					local d = math.sqrt((a.X - b.X) ^ 2 + (a.Z - b.Z) ^ 2)
+					if d < C.InterSpacing - 0.2 then
+						interBad += 1
+					end
+					if math.abs(a.Z - b.Z) < C.LongMin - 0.2 then
+						frontBad += 1
+					end
+				end
+			end
+			if not known[all[i].Name] then
+				newSeen += 1
+				for j = i + 1, #all do
+					-- (raccord de deux iles : la premiere espece de la nouvelle ile peut cotoyer la derniere de l'ancienne)
+					if
+						not known[all[j].Name]
+						and all[j].Name ~= all[i].Name
+						and all[j].Zone == all[i].Zone
+						and all[j].Z - all[i].Z < maxAhead
+					then
+						newBad += 1 -- deux especes nouvelles DIFFERENTES dans le meme champ de vue
+					end
+				end
+			end
+		end
+	end
+	print(string.format("  B : %.2f animaux / 150 m (avant 6,19 au niveau 5), au plus %d par %d m (avant 8 par 60 m)", animals / segs, maxWin, C.Window))
+	check("B : au plus 2 animaux par tranche de Window (~60) m (200 graines, 3 000 m)", windowBad == 0 and maxWin <= 2)
+	check("B : groupes differents a >= InterSpacing (13 studs)", interBad == 0)
+	check("B : jamais deux groupes de front (ecart en profondeur >= LongMin)", frontBad == 0)
+	check("B : especes nouvelles presentes (" .. newSeen .. ")", newSeen > 50)
+	check("B : une seule espece nouvelle visible a la fois (" .. newBad .. " paires d'especes nouvelles dans le champ)", newBad == 0)
+	check("B : densite reduite d'au moins 20 %", animals / segs <= 0.8 * 6.19)
+	-- sans table d'especes connues : aucun filtrage (outils, tests, tutoriel)
+	local g1 = Segments.newGenerator(77, AnimalConfig.Animals, GameConfig)
+	local g2 = Segments.newGenerator(77, AnimalConfig.Animals, GameConfig, nil, nil)
+	local same = true
+	for _ = 1, 5 do
+		local a, b = g1:Next(), g2:Next()
+		same = same and #a.Animals == #b.Animals
+	end
+	check("B : generateur sans Known identique (deterministe)", same)
+	check("B : Track passe les especes capturees au generateur", src("ServerScriptService/Services/Track.lua"):find("{ Known = self.Known }", 1, true) ~= nil)
 end
 
 print(string.format("fluidite : %d OK, %d echec(s)", passed, failed))

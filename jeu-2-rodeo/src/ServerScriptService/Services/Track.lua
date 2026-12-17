@@ -492,6 +492,15 @@ function Track:SetContext(ownedList, best, perks, variantGate)
 		owned[id] = true
 	end
 	self.Owned = owned
+	-- fluidite (B) : especes deja capturees (une seule espece nouvelle visible a la fois, Spawner.CONFIG.NewSpacing)
+	local known = {}
+	for id in pairs(owned) do
+		local v = Variants.get(id)
+		if v then
+			known[v.Species] = true
+		end
+	end
+	self.Known = known
 	self.Best = best or 0
 	self.VariantGate = type(variantGate) == "table" and variantGate.Gate or nil
 	self.VariantLevel = type(variantGate) == "table" and variantGate.Level or nil
@@ -501,7 +510,8 @@ end
 -- generator (optionnel) : generateur de piste scripte (course de tutoriel : TutorialCourse.newGenerator) a la place de celui de Segments.
 function Track:Reset(seed, weights, cfg, generator)
 	self.Seed = seed
-	self.Generator = generator or Segments.newGenerator(seed, AnimalConfig.Animals, cfg or GameConfig, weights)
+	self.Generator = generator
+		or Segments.newGenerator(seed, AnimalConfig.Animals, cfg or GameConfig, weights, { Known = self.Known })
 	-- decor client : mur transversal qui ferme la plaine apres l'arrivee d'une course scriptee (tutoriel) ; 0 = aucun
 	self.Player:SetAttribute("RunCourseEnd", generator and generator.CourseEnd or 0)
 	self.Player:SetAttribute("RunSeed", seed)
