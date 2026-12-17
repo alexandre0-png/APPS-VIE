@@ -132,9 +132,6 @@ function ZoneDecor.plan(Config, G, opts)
 		{ x = M2.arena.x, z = M2.arena.z, r = M2.arena.r + 1, id = "arena" },
 		{ x = M2.cabin.x, z = M2.cabin.z, r = sqrt(M2.cabin.w ^ 2 + M2.cabin.d ^ 2) / 2 + 1, id = "cabin" },
 	}
-	if M2.wild then
-		reserved[#reserved + 1] = { x = M2.wild.x, z = M2.wild.z, r = (M2.wild.r or 12) + 1, id = "wild" }
-	end
 	for _, s in ipairs(Config.SECRETS or {}) do
 		reserved[#reserved + 1] = { x = s.x, z = s.z, r = 6, id = "secret" }
 	end

@@ -558,7 +558,7 @@ local function onFirstState()
 	if not state or state.story.ch ~= 0 or state.hatched ~= 0 then
 		return
 	end
-	-- lot 24 : la VISITE GUIDÉE (5 lieux, 14 s) remplace l'intro conte à la toute première arrivée (une seule cinématique, puis le tutoriel en 5 étapes) ;
+	-- lot 24 : la VISITE GUIDÉE (4 lieux, 14 s) remplace l'intro conte à la toute première arrivée (une seule cinématique, puis le tutoriel en 5 étapes) ;
 	-- si le joueur est occupé (combat, château, danger), elle est retentée quelques fois puis remise à la prochaine connexion (jamais marquée vue sans avoir démarré).
 	if tryTour and tryTour(true) then
 		return
@@ -771,7 +771,7 @@ task.spawn(function()
 	end
 end)
 
----------------------------------------------------------------- Lot 24 : VISITE GUIDÉE (5 lieux, 14 s, passable d'un appui : cinématique de départ, P4-4)
+---------------------------------------------------------------- Lot 24 : VISITE GUIDÉE (4 lieux, 14 s, passable d'un appui : cinématique de départ, P4-4)
 -- Plan pur TourPlan (repères réels : Config.Map2, Config.TERR, Config.CAROUSEL, MapGeo, base du joueur ; repli si un repère manque). Lecture par le même
 -- directeur que les autres cinématiques : skippable (bouton 44 px, toucher, Entrée, manette B), caméra rendue quoi qu'il arrive (fin, passage, erreur,
 -- délai de sécurité, mort, attaque, combat, château). Mémorisée côté serveur (d.cine.tour, liste blanche Config.CINE_IDS, profil assaini par Data)

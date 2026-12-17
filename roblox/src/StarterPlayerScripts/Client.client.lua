@@ -2558,7 +2558,7 @@ function render()
 			addRow({ icon = "🎬", title = "Revoir l'intro", desc = "La ferme, Mère Poule et le but du jeu (tu peux la passer).", btn = "Lancer", btnColor = COL.green, onClick = replay("intro") })
 		end
 		if Config.Cinematics.replay and Config.cineEnabled("tour") then -- lot 24 : visite guidée des lieux (jamais en combat, au château ou en danger)
-			addRow({ icon = "🗺️", title = "Revoir la visite des lieux", desc = "Base, boutique, enclos sauvage, domaines gardés, arène (14 s, un appui la passe).", btn = "Lancer", btnColor = COL.green, onClick = replay("tour") })
+			addRow({ icon = "🗺️", title = "Revoir la visite des lieux", desc = "Base, boutique, domaines gardés, arène (14 s, un appui la passe).", btn = "Lancer", btnColor = COL.green, onClick = replay("tour") })
 		end
 		if Config.ONBOARDING.enabled and Config.Cinematics.replay then -- tutoriel unifié : la séquence guidée (5 étapes) est rejouable depuis ce bouton, ou arrêtée d'un appui
 			local running = state and type(state.onb) == "table"
@@ -3059,7 +3059,7 @@ local function onboardStep()
 		end
 		return { index = o.index, total = type(o.total) == "number" and o.total or o.index, text = txt, target = o.target, id = o.id }
 	end
-	-- vague 1 (A3-B1) : UNE seule source de guidage : la séquence serveur (state.onb). L'ancien onboarding en 4 étapes (ONBOARD2 de Config) n'est plus
+	-- vague 1 (A3-B1) : UNE seule source de guidage : la séquence serveur (state.onb). L'ancien onboarding en 4 étapes (ONBOARD2 de Config, supprimé le 2026-12-17) n'est plus
 	-- appelé : il revenait (« Étape 2/4 : prends l'œuf de bienvenue ») quand le tutoriel était fini ou passé. « Passer » est enregistré côté serveur (onbSkip).
 	return nil
 end
@@ -4421,19 +4421,19 @@ task.spawn(function()
 				if sp and sp:IsA("BasePart") and (sp.Position - root.Position).Magnitude > 34 then
 					target = sp -- flèche vers la base ; déjà dans la base : plus de rayon (il pointait ses pieds)
 				end
-			elseif ob and ob.target == "wild" then
+			elseif ob and ob.target == "nest" then
 				if state.carry > 0 then
 					target = player.RespawnLocation -- œuf déjà en main : la flèche pointe la base (l'étape se valide au vol, le rayon ne contredit jamais le joueur)
 				else
-					local W, bd = Config.TERR.wild, math.huge
+					-- premier vol (ex-enclos sauvage, retiré le 2026-12-17) : le nid LIBRE le plus proche d'un domaine OUVERT dès le départ (Config.ZONES[rival].chapter == 0 : Gus)
+					local bd = math.huge
 					for _, pr in ipairs(CollectionService:GetTagged("StealPrompt")) do
 						local pp = pr.Parent
-						if pr:GetAttribute("Owner") == nil and pr.Enabled ~= false and pp and pp:IsA("BasePart") and W then
-							if math.sqrt((pp.Position.X - W.x) ^ 2 + (pp.Position.Z - W.z) ^ 2) <= W.r + 2 then
-								local dd = (pp.Position - root.Position).Magnitude
-								if dd < bd then
-									target, bd = pp, dd -- le nid LIBRE le plus proche de l'enclos sauvage
-								end
+						local zone = Config.ZONES[pr:GetAttribute("Rival") or 0]
+						if pr:GetAttribute("Kind") == "Nest" and pr:GetAttribute("Owner") == nil and pr.Enabled ~= false and pp and pp:IsA("BasePart") and zone and zone.chapter == 0 then
+							local dd = (pp.Position - root.Position).Magnitude
+							if dd < bd then
+								target, bd = pp, dd
 							end
 						end
 					end

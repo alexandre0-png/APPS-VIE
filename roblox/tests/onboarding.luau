@@ -79,8 +79,8 @@ return function(env)
 	suite("Tutoriel unifié v3 : transitions, une étape ne se valide que par l'action réelle attendue")
 	local st = O.default()
 	check(
-		"Séquence neuve : étape 1 active, v3, vue 1/5 avec guidage vers l'enclos sauvage",
-		O.status(st) == "active" and st.step == 1 and st.v == 3 and st.done == 0 and O.view(st, 100).index == 1 and O.view(st, 100).total == 5 and O.view(st, 100).target == "wild" and O.view(st, 100).id == "harvest"
+		"Séquence neuve : étape 1 active, v3, vue 1/5 avec guidage vers le nid libre le plus proche (cible nest : l'enclos sauvage est retiré)",
+		O.status(st) == "active" and st.step == 1 and st.v == 3 and st.done == 0 and O.view(st, 100).index == 1 and O.view(st, 100).total == 5 and O.view(st, 100).target == "nest" and O.view(st, 100).id == "harvest"
 	)
 	check(
 		"Étape 1 (chiper) : le premier événement démarre l'étape (at posé) sans valider même avec le fait vrai",
@@ -324,6 +324,32 @@ return function(env)
 		end)()
 	)
 	check(
+		"Enclos sauvage retiré (2026-12-17) : un onb v3 sauvegardé à n'importe quelle étape (1 « chiper », vers l'ancien enclos, à 6 = terminé) garde son étape ; l'étape 1 guide désormais vers un nid (cible nest), jamais « wild »",
+		(function()
+			for step = 1, 6 do
+				local r = O.migrate({ hatched = 0, onb = { v = 3, step = step, at = 500, prog = 0, skip = false, done = 0 } })
+				if r.step ~= step or r.v ~= 3 then
+					return false
+				end
+				local v = O.view(r, 510)
+				if step <= 5 and (v == nil or v.target == "wild") then
+					return false
+				end
+				if step == 6 and O.status(r) ~= "done" then
+					return false
+				end
+			end
+			local r1 = O.migrate({ hatched = 0, onb = { v = 3, step = 1, at = 500, prog = 0, skip = false, done = 0 } })
+			local ok = O.event(r1, "tick", { stolen = 1 }, 600)
+			for _, s in ipairs(Onboarding.STEPS) do
+				if s.target == "wild" or s.hint:find("enclos", 1, true) or s.text:find("enclos", 1, true) then
+					return false
+				end
+			end
+			return O.view(O.migrate({ hatched = 0, onb = { v = 3, step = 1, at = 500 } }), 510).target == "nest" and ok == true and r1.step == 2
+		end)()
+	)
+	check(
 		"onb v2 (7 étapes) converti par identifiant : Collection et maison -> pièces, économie -> pièces (prog gardé), arène -> 5, terminé -> terminé, done gardé",
 		(function()
 			local m = {}
@@ -469,8 +495,8 @@ return function(env)
 	)
 	T.st0 = lastState(T.p)
 	check(
-		"Le snapshot envoyé contient onb (étape 1/5, texte, cible wild)",
-		T.st0 ~= nil and type(T.st0.onb) == "table" and T.st0.onb.index == 1 and T.st0.onb.total == 5 and T.st0.onb.target == "wild" and T.st0.onb.id == "harvest" and has(T.st0.onb.text, "œuf")
+		"Le snapshot envoyé contient onb (étape 1/5, texte, cible nest)",
+		T.st0 ~= nil and type(T.st0.onb) == "table" and T.st0.onb.index == 1 and T.st0.onb.total == 5 and T.st0.onb.target == "nest" and T.st0.onb.id == "harvest" and has(T.st0.onb.text, "œuf")
 	)
 	-- Étape 1 : aucun œuf chipé -> l'étape reste, même dans la base
 	toBase(T.p)
@@ -623,6 +649,8 @@ return function(env)
 	-- Client : UNE seule source de guidage ; bouton de rejeu ; accusé de Collection
 	T.client = fs.readFile("roblox/src/StarterPlayerScripts/Client.client.lua")
 	check("Client : ni Config.tutorial ni Config.nextHint ne guident plus le HUD (une seule séquence)", not T.client:find("Config.tutorial(", 1, true) and not T.client:find("Config.nextHint(", 1, true))
+	check("Client (enclos sauvage retiré) : le rayon de l'étape « chiper » (cible nest) vise un nid libre d'un domaine ouvert (Config.ZONES[rival].chapter == 0) ; plus aucune lecture de Config.TERR.wild",
+		T.client:find('ob.target == "nest"', 1, true) ~= nil and T.client:find("zone.chapter == 0", 1, true) ~= nil and T.client:find("TERR.wild", 1, true) == nil and T.client:find('ob.target == "wild"', 1, true) == nil)
 	check("Client : « Rejouer » (onbReplay), « Arrêter » (onbSkip, menu Plus) et « Passer › » d'un appui (onbNext) envoyés au serveur ; plus d'accusé de Collection",
 		T.client:find('RAction:FireServer("onbReplay")', 1, true) ~= nil and T.client:find('RAction:FireServer("onbSkip")', 1, true) ~= nil and T.client:find('RAction:FireServer("onbNext")', 1, true) ~= nil
 			and T.client:find('RAction:FireServer("onbSeen", "dex")', 1, true) == nil)
