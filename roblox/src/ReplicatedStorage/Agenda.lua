@@ -277,7 +277,7 @@ end
 -- courant par défaut. Aucun paragraphe : chaque case = icône de la récompense principale + nombre court (« x2 », « 8 min »).
 Agenda.WEEK = 7
 
--- Récompense principale d'un jour : genre (draw, egg, cosm, title, plumes, tokens, scrolls, coins) et texte court. nil si le jour n'existe pas.
+-- Récompense principale d'un jour : genre (draw, egg, cosm, title, coins) et texte court. nil si le jour n'existe pas.
 function Agenda.calMain(Config, day)
 	local C = type(Config) == "table" and Config.CALENDAR
 	local r = C and C.rewards and C.rewards[day]
@@ -292,12 +292,6 @@ function Agenda.calMain(Config, day)
 		return { kind = "cosm", short = "x1" }
 	elseif r.title then
 		return { kind = "title", short = "x1" }
-	elseif r.plumes then
-		return { kind = "plumes", short = "x" .. r.plumes }
-	elseif r.tokens then
-		return { kind = "tokens", short = "x" .. r.tokens }
-	elseif r.scrolls then
-		return { kind = "scrolls", short = "x" .. r.scrolls }
 	end
 	return { kind = "coins", short = tostring(r.c or 0) .. " min" }
 end

@@ -1658,10 +1658,6 @@ local function grantText(list)
 			out[#out + 1] = "🪙 " .. g.minutes .. " min de revenus"
 		elseif g.kind == "egg" then
 			out[#out + 1] = "🥚 " .. ((g.n or 1) > 1 and (g.n .. " x ") or "") .. tostring(type(g.label) == "string" and g.label or g.name) -- lot 18 : créature précise (piste premium)
-		elseif g.kind == "token" then
-			out[#out + 1] = "⚔️ " .. g.n .. " jeton(s)"
-		elseif g.kind == "scroll" then
-			out[#out + 1] = "📜 " .. g.n .. " parchemin(s)"
 		elseif g.kind == "species" then
 			out[#out + 1] = "✨ " .. tostring(g.name)
 		else
@@ -2354,17 +2350,7 @@ function render()
 					addRow({ icon = "", iconKey = "r_calendrier", title = "Rattrapage payant", desc = "Bientôt disponible.", btn = "Bientôt", btnColor = COL.dis })
 				end
 			end
-			-- retours Studio 4 (« plume ») : sac du calendrier en 3 pastilles dessinées (parchemin, plume, jeton), compteurs du serveur (cal.scrolls / plumes / ftokens)
-			local bag = make("Frame", { Name = "CalBag", Size = UDim2.new(1, -8, 0, 34), BackgroundTransparency = 1, Active = false }, scroll)
-			make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6) }, bag)
-			for _, it in ipairs({ { "scroll", "Parchemins", cal.scrolls }, { "feather", "Plumes", cal.plumes }, { "medal", "Jetons", cal.ftokens } }) do
-				local chip = make("Frame", { Name = "Bag_" .. it[1], Size = UDim2.new(1 / 3, -4, 1, 0), BackgroundColor3 = COL.pill, BorderSizePixel = 0, Active = false }, bag)
-				corner(chip, 17)
-				L15.soft(chip, COL.line, 0.6, 1)
-				L15.UiKit.icon(chip, it[1], 22, { position = UDim2.new(0, 8, 0.5, 0), anchor = Vector2.new(0, 0.5) })
-				local tl = text(chip, { Name = "BagText", Position = UDim2.fromOffset(34, 0), Size = UDim2.new(1, -38, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, TextSize = L10.UiStyle.TEXT.desc, TextColor3 = COL.text, Text = it[2] .. " " .. tostring(tonumber(it[3]) or 0) })
-				L10.fit(tl, L10.UiStyle.TEXT.desc, 11)
-			end
+			-- retours 6 : le sac du calendrier (parchemins, plumes, jetons) est retiré avec ces monnaies sans usage (soldes convertis en pièces au chargement)
 		end
 	elseif panel.name == "bonus" then
 		if L15.renderBonus then

@@ -37,6 +37,7 @@ SHARED = [("Config", "Config.lua"), ("Easing", "Easing.lua"), ("Cinema", "Cinema
           ("Agenda", "Agenda.lua"),  # agenda : événements et récompenses à venir (pur)
           ("CalendarView", "CalendarView.lua"),  # retour Studio : modèle d'affichage visuel du calendrier (œufs, pets possibles, grand prix, espèces d'événement), pur
           ("ActivitiesData", "ActivitiesData.lua"), ("ActivitiesRules", "ActivitiesRules.lua"),  # lot 23 : activités (coffres, boss, couveuse) : données et règles pures
+          ("LegacyCurrency", "LegacyCurrency.lua"),  # retours 6 : conversion en pièces des monnaies retirées (parchemins, plumes du calendrier, jetons de combat)
           ("Showcase", "Showcase.lua"),  # lot 17 (idée 3) : vitrine du pet du jour (règles pures, DataStore injecté)
           ("UiStyle", "UiStyle.lua"), ("DebugLog", "DebugLog.lua"), ("LogLine", "LogLine.lua"),  # graphismes 6 : style d'interface commun (pur) ; DebugLog : journal de démarrage (Studio ou Config.DEBUG_LOG) ; LogLine : warn court « [Module] message » sans spam
           ("EggAura", "EggAura.lua"),  # lot graphismes 4 : halos d'œufs et bulles de protection (pur)

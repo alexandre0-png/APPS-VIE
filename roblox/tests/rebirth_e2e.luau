@@ -104,7 +104,7 @@ return function(env)
 	d.settings.duelOff, d.settings.blockFriendRavens = true, true
 	d.battle.best, d.battle.pvp.trophies, d.battle.duel.w = 12, 900, 4
 	d.tokens.remoteSteal = 3
-	d.scrolls, d.plumes, d.fightTokens = 5, 9, 2
+	d.lcv, d.lcN = 1, 0 -- retours 6 : marqueurs de la conversion des monnaies retirées (survivent à la renaissance)
 	d.titles.cal10, d.titles.oldCosmic = true, true
 	d.cosm = { s1_pose = true, s1_trail = true }
 	d.emote, d.doubleUntil, d.xp2Until = 2, now + 999, now + 444
@@ -128,8 +128,8 @@ return function(env)
 	d.pendingAway = 5000
 	T.rb0 = d.rb
 	T.bag0, T.over0 = #d.eggBag, copy(d.overflow)
-	T.KEEP = { "once", "starter", "season", "cal", "calStreak", "calLast", "grace", "weekly", "event", "eggBag", "overflow", "npc", "settings", "battle", "tokens", "scrolls", "plumes",
-		"fightTokens", "titles", "cosm", "emote", "doubleUntil", "xp2Until", "boosts", "trainer", "arenaTk", "played", "newbieOff", "receipts", "ach", "secrets", "dex", "stealLog",
+	T.KEEP = { "once", "starter", "season", "cal", "calStreak", "calLast", "grace", "weekly", "event", "eggBag", "overflow", "npc", "settings", "battle", "tokens", "lcv", "lcN",
+		"titles", "cosm", "emote", "doubleUntil", "xp2Until", "boosts", "trainer", "arenaTk", "played", "newbieOff", "receipts", "ach", "secrets", "dex", "stealLog",
 		"raven", "srvBuff", "pb", "firstSeen", "speed", "daily", "streak", "stolen", "hatched", "quests", "qday", "luckUntil", "story", "pity", "puzzle", "cine", "baseLevelFloor", "baseScore" }
 	T.before = {}
 	for _, k in ipairs(T.KEEP) do

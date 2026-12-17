@@ -4,7 +4,7 @@
 -- Règles d'équilibrage (décisions utilisateur du 10/12 et audit C, D.4) :
 --   * AUCUN hasard payant : rien ici ne s'achète en Robux ; chaque récompense a un CONTENU FIXE, calculé par le serveur et affiché exactement avant l'action.
 --   * Accélérateurs plafonnés PAR JOUR (jour UTC) : au plus 22 min de revenu par jour en pièces (cartes au trésor 4 x 4 min + boss 3 x 2 min), quelques
---     parchemins, et au plus 4 x 6 min d'éclosion gagnées à la couveuse ; récompenses débloquées après UNLOCK.played s de jeu
+--     minutes d'effet « XP ×2 » (retours 6 : remplace les parchemins, monnaie sans usage), et au plus 4 x 6 min d'éclosion gagnées à la couveuse ; récompenses débloquées après UNLOCK.played s de jeu
 --     (les 20 premières minutes n'ont pas de temps mort, audit C D.2). tests/activities.luau mesure l'effet sur le rythme du lot 9/16 (bande de 25 %).
 --   * Temps du SERVEUR uniquement (os.time, UTC) : le client ne fait qu'afficher les comptes à rebours reçus.
 local D = {}
@@ -58,23 +58,23 @@ D.MAP = {
 -- et dure `fight` s. PV partagés = hpPerPlayer x joueurs présents au début (1 à maxPlayers). Dégâts FIXES par coup, validés par le serveur
 -- (phase, distance, joueur vivant, hors Château / combat / salle d'arène, délai entre deux coups). Récompense à la fin, pour chaque joueur ayant porté
 -- au moins `minHits` coups : pièces = revenu x 60 x (baseMin + propMin x min(1, dégâts / hpPerPlayer)), x failMul si le boss n'est pas vaincu ;
--- + `scrolls` parchemins si le boss est vaincu. Au plus `perDay` récompenses de boss par joueur et par jour UTC.
+-- + effet « XP ×2 » pendant `xp2` s si le boss est vaincu (retours 6 : remplace le parchemin, monnaie sans usage ; BattleRewards.applyBoost, plafond 30 min). Au plus `perDay` récompenses de boss par joueur et par jour UTC.
 D.BOSS = {
 	name = "Gardien du Grand Nid",
 	x = -54, z = 22, r = 9, -- clairière au sud-ouest de la place, entre deux routes (MapGeo : libre sur un rayon de 12 studs)
 	period = 1800, offset = 900, warn = 60, fight = 180,
 	hpPerPlayer = 400, maxPlayers = 8, damage = 10, cooldown = 2.5, range = 28, minHits = 5,
-	baseMin = 0.5, propMin = 1.5, failMul = 0.5, scrolls = 1, perDay = 3,
+	baseMin = 0.5, propMin = 1.5, failMul = 0.5, xp2 = 600, perDay = 3,
 	icon = "ui_epee", emoji = "⚔️",
 }
 
 -- Couveuse de base (F.2.4) -----------------------------------------------------------------------------------------------------------------
 -- Une couveuse devant chaque base (position fixe hors de l'emprise maximale de la base, côté droit de l'entrée). Le propriétaire y place l'œuf de sa base
 -- qui a le PLUS de temps restant : il quitte son emplacement (qui se libère) et finit d'éclore en factor x temps restant (au plus maxSave s gagnées, jamais
--- moins de minLeft s). Quand il est prêt, « Récupérer » le remet sur un emplacement libre, prêt à éclore, avec une récompense FIXE (parchemins).
+-- moins de minLeft s). Quand il est prêt, « Récupérer » le remet sur un emplacement libre, prêt à éclore, avec une récompense FIXE (effet « XP ×2 » pendant `xp2` s ; retours 6 : remplace le parchemin).
 -- Au plus perDay œufs placés par jour UTC ; un seul œuf à la fois.
 D.INCUBATOR = {
-	factor = 0.6, maxSave = 360, minLeft = 5, perDay = 4, range = 12, scrolls = 1,
+	factor = 0.6, maxSave = 360, minLeft = 5, perDay = 4, range = 12, xp2 = 300,
 	-- Retour Studio (refonte v3, « Couveuse ? ») : la couveuse était à 44 studs SUR LE CÔTÉ de la base, à mi-chemin de la base voisine (on ne
 	-- savait pas à qui elle était). Elle est maintenant DEVANT la base, juste à droite de la route qui mène à la place (on passe devant en sortant),
 	-- hors de l'emprise maximale (72 x 72 : avant 44 > 36) et hors du dégagement de la route (côté 14 : bord de route 5 + dégagement 5 + rayon).

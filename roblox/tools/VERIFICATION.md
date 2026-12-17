@@ -14,6 +14,20 @@
 | Les mêmes tests avec Lune | `lune run roblox/tests/run.luau` | Exécuté par l'autre environnement (454 réussis à l'époque, selon son rapport ; non relancé avec les nouveaux tests) ; non exécutable ici. |
 | Playtest Roblox Studio (2 joueurs) | voir `publication/LISTING.md` §5 | **Non fait.** Tout ce qui touche au rendu, au réseau, aux DataStore et aux achats n'a été que relu. |
 
+## Passe « retours 6 : monnaies sans usage retirées » (2026-12-17)
+
+Exécuté (commande lancée, résultat observé) :
+- grep du serveur : `scrolls`, `plumes` (calendrier), `fightTokens` uniquement crédités et affichés, jamais dépensés (base de la décision).
+- `python3 roblox/tests/run_monnaies_mortes.py` : 21 réussis, 0 échoué. Mutation (appel `LegacyCurrency.migrate` retiré de Data.lua, copie de travail) : 1 échec observé sur le test de bout en bout.
+- Suites seules (lupa) : activities 111 / 0, season 102 / 0, calendrier_visuel 52 / 0, rebirth 7 / 0, lot15 250 / 0.
+- Premier `check.py` : 1 problème (2 tests de `run_tests.py` lisaient encore `d.plumes` : jour 3 du calendrier dans `run.luau`, migration v11 -> v12 dans `lot15_e2e.luau`). Corrigés.
+- `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : « ✅ Aucun problème détecté » (tests lupa compris, `monnaies_mortes` branché dans `run.luau`).
+- `python3 roblox/tools/sim_economy.py` modes jeu, rythme, fin, prix, vol, bonus : sorties **identiques** (diff vide) à celles du tag `backup/jeu3-retours6-2026-12-17` (worktree détaché).
+- `stylua --check` (2.7.0) : `LegacyCurrency.lua` et `tests/monnaies_mortes.luau` conformes ; fichiers existants touchés : pas de nouvel écart (sortie de `--check` égale ou plus courte qu'avant).
+- `rojo build default.project.json` (7.7.1) : OK.
+
+Non exécuté : selene (« failed to collect roblox standard library », comme les passes précédentes) ; Lune non relancé. Aucun playtest Studio (`A_FAIRE_UTILISATEUR.md`, §0quinvicies).
+
 ## Passe « enclos sauvage retiré » (2026-12-17)
 
 Exécuté (commande lancée, résultat observé) :

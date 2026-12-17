@@ -109,33 +109,32 @@ function D.cosmeticLabel(n, key)
 end
 
 -- Récompenses : entrées de forme { k = genre, ... }, résolues par Season (rareté par nom, cosmétique par saison). Une récompense de palier = liste d'entrées.
---   coins = minutes de revenu (le serveur applique son plancher), egg = nom de rareté, token = jetons de combat, scroll = parchemins d'XP de pet,
---   cosmetic/aura = clé de D.COSMETICS, species = espèce Exclusif de la saison.
+--   coins = minutes de revenu (le serveur applique son plancher), egg = nom de rareté, cosmetic/aura = clé de D.COSMETICS, species = espèce Exclusif de la saison.
+--   Retours 6 (2026-12-17) : jetons de combat et parchemins RETIRÉS (aucun usage) ; chaque unité devient Config.DEAD_CURRENCY.seasonMinPerUnit (10) minutes de
+--   revenu : T(n) -> C(10 n), S(n) -> C(10 n) ; palier gratuit 25 : C(60) + T(2) -> C(80).
 local function C(m) return { k = "coins", v = m } end
 local function E(name, n) return { k = "egg", name = name, n = n or 1 } end
-local function T(n) return { k = "token", v = n } end
-local function S(n) return { k = "scroll", v = n } end
 local function COS(key) return { k = "cosmetic", key = key } end
 local function AURA(key) return { k = "aura", key = key } end
 local function SPECIES() return { k = "species" } end
 
 -- Piste gratuite : un cadeau à chaque palier jusqu'au 20, puis 25 et 30 (Légendaire). Aucune rareté Secret / Exclusif / Divin.
 D.FREE = {
-	[1] = { C(15) }, [2] = { E("Peu commun") }, [3] = { T(1) }, [4] = { C(20) }, [5] = { E("Rare") },
-	[6] = { S(1) }, [7] = { C(25) }, [8] = { E("Rare") }, [9] = { T(1) }, [10] = { COS("pose") },
-	[11] = { C(30) }, [12] = { E("Rare") }, [13] = { S(1) }, [14] = { C(35) }, [15] = { E("Épique") },
-	[16] = { T(2) }, [17] = { C(40) }, [18] = { S(2) }, [19] = { C(45) }, [20] = { E("Épique"), AURA("aura") },
-	[25] = { C(60), T(2) }, [30] = { E("Légendaire"), COS("banner") },
+	[1] = { C(15) }, [2] = { E("Peu commun") }, [3] = { C(10) }, [4] = { C(20) }, [5] = { E("Rare") },
+	[6] = { C(10) }, [7] = { C(25) }, [8] = { E("Rare") }, [9] = { C(10) }, [10] = { COS("pose") },
+	[11] = { C(30) }, [12] = { E("Rare") }, [13] = { C(10) }, [14] = { C(35) }, [15] = { E("Épique") },
+	[16] = { C(20) }, [17] = { C(40) }, [18] = { C(20) }, [19] = { C(45) }, [20] = { E("Épique"), AURA("aura") },
+	[25] = { C(80) }, [30] = { E("Légendaire"), COS("banner") },
 }
 
 -- Piste premium : un cadeau à chaque palier, œufs jusqu'à Mythique, espèce Exclusif de la saison au palier 30.
 D.PREMIUM_TRACK = {
-	[1] = { E("Rare") }, [2] = { C(30) }, [3] = { T(2) }, [4] = { E("Rare") }, [5] = { COS("banner") },
-	[6] = { E("Épique") }, [7] = { S(2) }, [8] = { C(50) }, [9] = { E("Épique") }, [10] = { COS("pose") },
-	[11] = { T(3) }, [12] = { E("Épique") }, [13] = { C(70) }, [14] = { S(3) }, [15] = { AURA("aura2") },
-	[16] = { E("Légendaire") }, [17] = { C(90) }, [18] = { T(3) }, [19] = { E("Épique") }, [20] = { COS("trail") },
-	[21] = { C(110) }, [22] = { E("Légendaire") }, [23] = { S(4) }, [24] = { T(4) }, [25] = { COS("title") },
-	[26] = { E("Légendaire") }, [27] = { C(150) }, [28] = { E("Mythique") }, [29] = { T(5) }, [30] = { SPECIES(), E("Mythique") },
+	[1] = { E("Rare") }, [2] = { C(30) }, [3] = { C(20) }, [4] = { E("Rare") }, [5] = { COS("banner") },
+	[6] = { E("Épique") }, [7] = { C(20) }, [8] = { C(50) }, [9] = { E("Épique") }, [10] = { COS("pose") },
+	[11] = { C(30) }, [12] = { E("Épique") }, [13] = { C(70) }, [14] = { C(30) }, [15] = { AURA("aura2") },
+	[16] = { E("Légendaire") }, [17] = { C(90) }, [18] = { C(30) }, [19] = { E("Épique") }, [20] = { COS("trail") },
+	[21] = { C(110) }, [22] = { E("Légendaire") }, [23] = { C(40) }, [24] = { C(40) }, [25] = { COS("title") },
+	[26] = { E("Légendaire") }, [27] = { C(150) }, [28] = { E("Mythique") }, [29] = { C(50) }, [30] = { SPECIES(), E("Mythique") },
 }
 
 return D

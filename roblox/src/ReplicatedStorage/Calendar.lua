@@ -278,7 +278,7 @@ function Calendar.isRandom(Config, day)
 	return r ~= nil and r.draw == true
 end
 
--- Récompense concrète d'un jour : { coins, egg, scrolls, plumes, tokens, cosm, title, drew }. `rnd` = tirage [0,1) (serveur), `income` = pièces / s du joueur.
+-- Récompense concrète d'un jour : { coins, egg, cosm, title, drew } (retours 6 : parchemins, plumes et jetons retirés, convertis en minutes de revenu dans `c`). `rnd` = tirage [0,1) (serveur), `income` = pièces / s du joueur.
 function Calendar.plan(Config, day, rnd, income)
 	local C = Config.CALENDAR
 	local r = C.rewards[day]
@@ -296,7 +296,7 @@ function Calendar.plan(Config, day, rnd, income)
 		egg = Calendar.draw(Config, rnd)
 		drew = true
 	end
-	return { coins = coins, egg = egg, scrolls = r.scrolls or 0, plumes = r.plumes or 0, tokens = r.tokens or 0, cosm = r.cosm, title = r.title, drew = drew }
+	return { coins = coins, egg = egg, cosm = r.cosm, title = r.title, drew = drew }
 end
 
 -- Texte court de la récompense affichée sur une carte.
@@ -318,15 +318,6 @@ function Calendar.rewardText(Config, day)
 	end
 	if r.c then
 		parts[#parts + 1] = "🪙 " .. r.c .. " min de revenu"
-	end
-	if r.scrolls then
-		parts[#parts + 1] = "📜 " .. r.scrolls
-	end
-	if r.plumes then
-		parts[#parts + 1] = "🪶 " .. r.plumes
-	end
-	if r.tokens then
-		parts[#parts + 1] = "⚔️ " .. r.tokens
 	end
 	if r.cosm and C.cosmetics[r.cosm] then
 		parts[#parts + 1] = C.cosmetics[r.cosm].emoji .. " " .. C.cosmetics[r.cosm].name

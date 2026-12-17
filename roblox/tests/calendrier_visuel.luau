@@ -131,8 +131,8 @@ return function(env)
 	suite("Calendrier visuel (2) : œufs, pets possibles, chances (règles existantes)")
 	T.det = model(T.cal, { sel = 3 }).detail
 	check(
-		"détail du jour 3 : titre « Jour 3 · manqué », pastilles œuf Légendaire + 1 plume",
-		T.det.title == "Jour 3 · manqué" and T.det.chips[1].kind == "egg" and T.det.chips[1].tier == 5 and T.det.chips[1].text == "Œuf Légendaire" and T.det.chips[2].text == "1 plume"
+		"détail du jour 3 : titre « Jour 3 · manqué », pastilles œuf Légendaire + pièces (retours 6 : la plume est devenue 5 min de revenu)",
+		T.det.title == "Jour 3 · manqué" and T.det.chips[1].kind == "egg" and T.det.chips[1].tier == 5 and T.det.chips[1].text == "Œuf Légendaire" and T.det.chips[2].kind == "coins" and #T.det.chips == 2
 	)
 	T.egg = T.det.egg
 	check(
