@@ -196,9 +196,18 @@ function Live.report(player: Player, event: string, payload: any)
 		return
 	end
 	local daily, weekly = current(nowUtc())
+	-- Temps minimal crédible : au moins le seuil de durée minimale de la piste (Economy.minRunSecondsFor, dérivé du temps d'or).
+	local cfg = LiveEvents
+	local def = weekly and Tracks.get and Tracks.get(weekly.trackId)
+	local gold = def and def.race and def.race.parTime and def.race.parTime.fast
+	if gold then
+		cfg = table.clone(LiveEvents)
+		cfg.WeeklyRace = table.clone(LiveEvents.WeeklyRace)
+		cfg.WeeklyRace.minSeconds = math.max(LiveEvents.WeeklyRace.minSeconds, Economy.minRunSecondsFor(gold))
+	end
 	local result
 	local ok = deps.playerData.update(player, "progression", function(section)
-		result = LiveCore.onEvent(LiveEvents, stateOf(section), daily, weekly, event, payload)
+		result = LiveCore.onEvent(cfg, stateOf(section), daily, weekly, event, payload)
 	end)
 	if not ok or not result then
 		return

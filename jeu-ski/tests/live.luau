@@ -202,6 +202,14 @@ local function loadLive(opts)
 		list = function()
 			return tracks
 		end,
+		get = function(id)
+			for _, t in tracks do
+				if t.id == id then
+					return t
+				end
+			end
+			return nil
+		end,
 	}
 	local RS = {
 		Config = { LiveEvents = node(LiveEvents), Economy = node(Economy), Tracks = node(tracksFake) },
@@ -371,6 +379,22 @@ H.test("service : course hebdomadaire -> classement partagé, rang, vue complèt
 	H.eq(n, 1, "un magasin ordonné par semaine et par piste")
 	H.ok(handlers.ClaimLive(player(21), "weekly").ok, "participation réclamable")
 	H.eq(handlers.ClaimLive(player(21), "weekly").reason, "claimed")
+end)
+
+H.test("service : temps plus rapide que le seuil de durée minimale de la piste refusé", function()
+	-- temps d'or 100 s : seuil = Economy.minRunSecondsFor(100) = 20 s ; 12 s est refusé, 25 s accepté
+	for _, t in tracks do
+		t.race = { parTime = { fast = 100 } }
+	end
+	local Live, _, _, _, handlers = loadLive()
+	local weekly = Core.weeklyRace(pool, NOW)
+	Live.report(player(31), "race_finished", { trackId = weekly.trackId, durationSec = 12 })
+	H.eq(handlers.RequestLive(player(31)).weekly.best, nil, "trop rapide : refusé")
+	Live.report(player(31), "race_finished", { trackId = weekly.trackId, durationSec = 25 })
+	H.eq(handlers.RequestLive(player(31)).weekly.best, 25)
+	for _, t in tracks do
+		t.race = nil
+	end
 end)
 
 H.test("service : multiplicateur week-end appliqué à l'XP seulement, et hors week-end rien", function()

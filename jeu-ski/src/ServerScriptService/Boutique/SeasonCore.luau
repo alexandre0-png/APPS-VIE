@@ -40,8 +40,12 @@ function SeasonCore:settle(state)
 	if type(oldId) ~= "string" then
 		return
 	end
-	state.pending = state.pending or {}
-	state.history = state.history or {}
+	if type(state.pending) ~= "table" then
+		state.pending = {}
+	end
+	if type(state.history) ~= "table" then
+		state.history = {}
+	end
 	local def = self.cfg.Archive and self.cfg.Archive[oldId]
 	local points = type(state.points) == "number" and state.points or 0
 	if def then
@@ -86,13 +90,29 @@ function SeasonCore:normalize(state)
 		state.day = 0
 		state.dayPoints = 0
 	end
-	state.points = state.points or 0
-	state.claimedFree = state.claimedFree or {}
-	state.claimedPremium = state.claimedPremium or {}
-	state.day = state.day or 0
-	state.dayPoints = state.dayPoints or 0
-	state.pending = state.pending or {}
-	state.history = state.history or {}
+	-- types vérifiés (profil altéré ou ancien) : une valeur d'un autre type est remplacée par la valeur neutre
+	if type(state.points) ~= "number" or state.points ~= state.points then
+		state.points = 0
+	end
+	if type(state.claimedFree) ~= "table" then
+		state.claimedFree = {}
+	end
+	if type(state.claimedPremium) ~= "table" then
+		state.claimedPremium = {}
+	end
+	if type(state.day) ~= "number" then
+		state.day = 0
+	end
+	if type(state.dayPoints) ~= "number" then
+		state.dayPoints = 0
+	end
+	if type(state.pending) ~= "table" then
+		state.pending = {}
+	end
+	if type(state.history) ~= "table" then
+		state.history = {}
+	end
+	state.premium = state.premium == true
 	return state
 end
 
