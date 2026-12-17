@@ -20,7 +20,7 @@ CalendarView.STATE = {
 	f = { key = "future", chip = "" }, -- « dans N j », calculé
 }
 -- Icônes (Config.ICONS) des récompenses ; l'œuf utilise la clé oeuf_rN (IconKeys.egg).
-CalendarView.ICON = { scrolls = "r_parchemin_xp", plumes = "r_plume", tokens = "r_jeton_combat", cosm = "r_cosmetique_traine", title = "r_titre", draw = "r_mystere" }
+CalendarView.ICON = { cosm = "r_cosmetique_traine", title = "r_titre", draw = "r_mystere" } -- retours 6 : parchemins, plumes et jetons du calendrier retirés
 
 local function isnum(v)
 	return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
@@ -178,15 +178,6 @@ function CalendarView.chips(Config, day, income, fmt)
 		local key = r.c >= 40 and "r_coins_l" or (r.c >= 15 and "r_coins_m" or "r_coins_s")
 		out[#out + 1] = { kind = "coins", iconKey = key, text = f(coins) .. " pièces", coins = coins }
 	end
-	if isnum(r.scrolls) and r.scrolls > 0 then
-		out[#out + 1] = { kind = "scrolls", iconKey = CalendarView.ICON.scrolls, text = r.scrolls .. (r.scrolls > 1 and " parchemins" or " parchemin") }
-	end
-	if isnum(r.plumes) and r.plumes > 0 then
-		out[#out + 1] = { kind = "plumes", iconKey = CalendarView.ICON.plumes, text = r.plumes .. (r.plumes > 1 and " plumes" or " plume") }
-	end
-	if isnum(r.tokens) and r.tokens > 0 then
-		out[#out + 1] = { kind = "tokens", iconKey = CalendarView.ICON.tokens, text = r.tokens .. (r.tokens > 1 and " jetons" or " jeton") }
-	end
 	if r.cosm and C.cosmetics and C.cosmetics[r.cosm] then
 		out[#out + 1] = { kind = "cosm", iconKey = CalendarView.ICON.cosm, text = plainName(C.cosmetics[r.cosm].name) }
 	end
@@ -215,13 +206,6 @@ local function cellMain(Config, day, income, fmt)
 				return { kind = "coins", iconKey = c.iconKey, label = (type(fmt) == "function" and fmt or tostring)(c.coins) }
 			end
 		end
-	end
-	if isnum(r.plumes) then
-		return { kind = "plumes", iconKey = CalendarView.ICON.plumes, label = "x" .. r.plumes }
-	elseif isnum(r.tokens) then
-		return { kind = "tokens", iconKey = CalendarView.ICON.tokens, label = "x" .. r.tokens }
-	elseif isnum(r.scrolls) then
-		return { kind = "scrolls", iconKey = CalendarView.ICON.scrolls, label = "x" .. r.scrolls }
 	end
 	return { kind = "coins", iconKey = "r_coins_s", label = "" }
 end

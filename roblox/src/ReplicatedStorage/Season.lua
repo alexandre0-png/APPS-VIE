@@ -5,7 +5,7 @@
 --   n = numéro de saison ; xp = XP de saison ; day/dayXp = jour UTC et XP déjà gagnée ce jour ; claimedFree/claimedPrem = masques de bits (bit t-1 = palier t réclamé) ;
 --   premium = numéro de la saison dont la piste premium est achetée (0 = non) ; plus = numéro de la saison où Premium+/complément a été utilisé (une fois par saison) ;
 --   prev = saison précédente gardée pendant la période de grâce { n, xp, claimedFree, claimedPrem, premium, seen }.
--- Les fonctions ne font JAMAIS d'octroi : elles renvoient la liste `grants` à appliquer par le serveur (pièces en minutes de revenu, œuf par rareté, jetons, parchemins, cosmétiques, espèce).
+-- Les fonctions ne font JAMAIS d'octroi : elles renvoient la liste `grants` à appliquer par le serveur (pièces en minutes de revenu, œuf par rareté, cosmétiques, espèce ; retours 6 : jetons et parchemins retirés).
 -- Style : pas de `+=`, pas de `continue`, valeurs douteuses gardées par type avant toute comparaison.
 local Season = {}
 
@@ -201,10 +201,6 @@ function Season.new(Config, SD)
 				return { kind = "coins", minutes = 30, fallback = true } -- rareté inconnue : jamais une récompense perdue
 			end
 			return { kind = "egg", tier = idx, name = e.name, n = e.n or 1 }
-		elseif k == "token" then
-			return { kind = "token", n = e.v }
-		elseif k == "scroll" then
-			return { kind = "scroll", n = e.v }
 		elseif k == "cosmetic" or k == "aura" then
 			return { kind = k, id = "s" .. n .. "_" .. e.key, label = SD.cosmeticLabel(n, e.key), season = n }
 		elseif k == "species" then
