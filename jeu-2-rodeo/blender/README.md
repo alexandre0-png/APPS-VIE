@@ -11,12 +11,13 @@ Aucun script n'est supprimé : ceux marqués **historique** ont produit des asse
 | Animaux de base | `v5_animaux_base.py` | `v5_kit_animaux_base.py` | `tools/blender/upload_animaux_base.py` |
 | Animaux autres | `v5_animaux_autres.py` | `v5_kit_autres.py` | `tools/blender/v5_upload_autres.py` |
 | Félins | `v5_animaux_felins.py` | `v5_kit_autres.py` | `tools/blender/upload_felins.py` |
+| Animaux v7 (détail, test v114) : base, félins, 8 « autres » | `v7_animaux_base.py`, `v7_animaux_felins.py`, `v7_animaux_autres.py` | `v7_kit_animaux.py` (+ kits v5) | `upload_animaux_base.py` (`V7=1`), `upload_felins.py`, `v5_upload_autres.py` |
 | Bateau, canon, ciel | `v5_bateau.py` | `v5_kit_bateau.py` | `tools/blender/upload_bateau.py` |
 | Décor, enclos | `v5_decor.py`, `v5_pens.py` | `v5_kit_decor.py` | `v5_upload_decor.py` |
 | Graphismes 2 (décor de course) | `v5_graphismes2.py` | `v5_kit_decor.py` | `v5_upload_graphismes2.py` |
 | Icônes d'interface (art4) | `v5_icones.py` puis `v5_icones_post.py` | `v5_kit_icones.py` | `tools/blender/upload_icones.py` |
 
-Outils : `v5_run.py` (rendus en parallèle + fusion des manifestes), `v5_contact.py`, `v5_bateau_planche.py`, `tools/blender/v5_planche.py`, `tools/blender/planche_animaux_base.py` (planches contact dans `art/out/preview/`), `v5_assets_lua.py` (bloc « Art V3 décor » d'`Assets.lua`), `tools/blender/gen_uiimages.py` (`UIImages.lua`), `tools/blender/gen_variant_palettes.py` (`VariantPalettes.lua`).
+Outils : `v5_run.py` (rendus en parallèle + fusion des manifestes), `v5_contact.py`, `v5_bateau_planche.py`, `tools/blender/v5_planche.py`, `tools/blender/planche_animaux_base.py`, `tools/blender/v7_planche.py` (planches contact dans `art/out/preview/`), `v5_assets_lua.py` (bloc « Art V3 décor » d'`Assets.lua`), `tools/blender/gen_uiimages.py` (`UIImages.lua`), `tools/blender/gen_variant_palettes.py` (`VariantPalettes.lua`).
 
 ## Historique (v1 à v4, assets encore référencés ou ids de retour arrière)
 

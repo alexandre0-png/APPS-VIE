@@ -114,6 +114,24 @@ for model, species in pairs(SPECIES) do
 	end
 	-- palettes de variantes fournies (au moins Base + 2)
 	check(model .. " : palettes de variantes", type(m.variants) == "table" and #m.variants >= 3)
+	-- v7 : chaque variante (hors Base) recolore au moins une piece reelle du modele (table recolor hexBase -> hexVariante)
+	local idle = {}
+	for i, v in ipairs(m.variants or {}) do
+		if i > 1 then
+			local n = 0
+			for _, piece in ipairs(m.pieces) do
+				local hex = piece:match("__(%x%x%x%x%x%x)$")
+				local to = hex and v.recolor and v.recolor[hex]
+				if to and to ~= hex then
+					n += 1
+				end
+			end
+			if n < 1 then
+				table.insert(idle, tostring(v.key))
+			end
+		end
+	end
+	check(model .. " : chaque variante recolore >= 1 piece (" .. table.concat(idle, ",") .. ")", #idle == 0)
 	-- id branche = id Approved du lot
 	local entry = ids[model]
 	check(model .. " : Approved", entry ~= nil and entry.moderation == "Approved")

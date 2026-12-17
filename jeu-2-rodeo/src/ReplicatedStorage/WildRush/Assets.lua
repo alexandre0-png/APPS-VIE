@@ -462,7 +462,7 @@ for species, id in pairs({
 	Zebra = 83529952469704,
 	Elephant = 130295186707657,
 	Giraffe = 102441361851469,
-	Lion = 77891511381036,
+	Lion = 101583413048971,
 	Rhino = 98867024447884,
 	Hippo = 113411630120775,
 	Ostrich = 135366704704797,
@@ -481,6 +481,24 @@ for species, id in pairs({
 	Leopard = 118030494881564,
 	Hyena = 118131296355565,
 	Cheetah = 130309466927762,
+}) do
+	Assets.Legacy[species] = Assets.Animals[species]
+	Assets.Animals[species] = id
+end
+
+-- Test v114 (detail) : lot « animaux autres » v7 pour les especes les plus vues en course (blender/v7_animaux_autres.py :
+-- yeux a liseré, bouche, doigts, selle du loup, bosse de l'ours, meches claires du bison, vautour epais, mouflon moins haut
+-- sur pattes, rosettes du jaguar ; approuves 2026-12-17, art/out/animaux_autres/ids_animaux_autres.json).
+-- Affectation par cle : l'id v6 precedent passe dans Assets.Legacy.
+for species, id in pairs({
+	Wolf = 77698757544031,
+	Bear = 77124195936106,
+	Panda = 86282749527983,
+	Camel = 91430814840238,
+	Bison = 124697376290766,
+	Vulture = 122982173714445,
+	Mouflon = 75878359781750,
+	Jaguar = 113222066974052,
 }) do
 	Assets.Legacy[species] = Assets.Animals[species]
 	Assets.Animals[species] = id
@@ -536,7 +554,7 @@ Assets.AnimalHeight = {
 	Wolf = 5.0,
 	Yak = 6.3, -- plafonne : longueur ~11.5 studs
 	Moose = 7.3,
-	Bear = 6.4,
+	Bear = 6.6, -- v7 : bosse plus haute (longueur 1,52 au lieu de 1,58 x hauteur) : meme taille de corps qu'en v6 (6,4)
 	Lynx = 4.8,
 	Eagle = 5.0,
 	-- Polar

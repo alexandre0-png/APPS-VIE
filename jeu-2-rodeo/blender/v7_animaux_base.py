@@ -359,9 +359,9 @@ def animal_lion():
     tete = loft("Tete", c, [(0, hy + 0.05, hz, 0.33, 0.33, 0.31), (0, hy - 0.22, hz + 0.02, 0.36, 0.33, 0.33), (0, hy - 0.42, hz - 0.04, 0.3, 0.24, 0.28)],
                 verts=12, n=2.3, dome=(0.3, 0.4), origin=(0, hy + 0.1, hz))
     # museau : deux coussinets clairs + menton
-    for k in (1, -1):
-        ell("Joue" + G(k), l["light"], (k * 0.1, hy - 0.52, hz - 0.12), (0.12, 0.1, 0.1), seg=8, rings=5)
-    ell("Menton", l["light"], (0, hy - 0.46, hz - 0.28), (0.12, 0.1, 0.08), seg=7, rings=4)
+    # coussinets et menton clairs : une seule piece (budget de pieces v6 + 10 %)
+    join("Joue", l["light"], [ell("j", l["light"], (k * 0.1, hy - 0.52, hz - 0.12), (0.12, 0.1, 0.1), seg=8, rings=5) for k in (1, -1)]
+         + [ell("m", l["light"], (0, hy - 0.46, hz - 0.28), (0.12, 0.1, 0.08), seg=7, rings=4)], origin=(0, hy + 0.1, hz))
     box("Nez", l["nose"], (0, hy - 0.63, hz - 0.02), (0.17, 0.07, 0.1), taper=(1.2, 1), btaper=(0.45, 1), bevel=0.6, seg=1)
     mouth_line(l["nose"], [(-0.15, hy - 0.55, hz - 0.21), (0, hy - 0.63, hz - 0.18), (0.15, hy - 0.55, hz - 0.21)], r=0.015)
     eyes7(0, hy - 0.45, hz + 0.1, 0.16, 0.064, look=(0.35, -0.93, 0.05), rim=l["rim"], rim_k=1.35, origin=(0, hy + 0.1, hz), surf=tete)

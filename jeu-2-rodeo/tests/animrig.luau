@@ -227,7 +227,7 @@ check(
 	"v7 (detail, test v114) : identifiants des modeles de savane (v6 gardes dans Assets.Legacy)",
 	Assets.Animals.Buffalo == 76259417005771
 		and Assets.Legacy.Buffalo == 128300570269810
-		and Assets.Animals.Lion == 77891511381036
+		and Assets.Animals.Lion == 101583413048971
 		and Assets.Legacy.Lion == 117384907379267
 		and Assets.Animals.LionAncestral == 81309476923403
 )
