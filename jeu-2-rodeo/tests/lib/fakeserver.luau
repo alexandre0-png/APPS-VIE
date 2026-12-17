@@ -70,6 +70,9 @@ function FakeServer.new(opts)
 
 	local Inst = {}
 	local methods = {}
+	-- compteurs de cout (tests/fluidite.luau) : creations / destructions d'instances, PivotTo (animaux sauvages a part),
+	-- ecritures d'attributs et de CFrame ; le faux runtime ne replique rien, ce sont des mesures d'ecritures cote serveur
+	local counters = { NewBy = {}, New = 0, Destroy = 0, Pivot = 0, PivotWild = 0, Attr = 0, AttrBy = {}, CFrame = 0 }
 
 	local function isInst(v)
 		return type(v) == "table" and rawget(v, "__inst") == true
@@ -95,6 +98,7 @@ function FakeServer.new(opts)
 	end
 
 	methods.Destroy = function(self)
+		counters.Destroy += 1
 		detach(self)
 		destroyTree(self)
 	end
@@ -163,12 +167,19 @@ function FakeServer.new(opts)
 		return out
 	end
 	methods.SetAttribute = function(self, k, v)
+		counters.Attr += 1
+		counters.AttrBy[k] = (counters.AttrBy[k] or 0) + 1
 		rawget(self, "_attrs")[k] = v
 	end
 	methods.GetAttribute = function(self, k)
 		return rawget(self, "_attrs")[k]
 	end
 	methods.PivotTo = function(self, cf)
+		counters.Pivot += 1
+		local attrs = rawget(self, "_attrs")
+		if attrs.AnimalName ~= nil and attrs.WRMount ~= true and rawget(self, "_parent") ~= nil then
+			counters.PivotWild += 1
+		end
 		rawget(self, "_props").__pivot = cf
 	end
 	methods.GetPivot = function(self)
@@ -254,10 +265,15 @@ function FakeServer.new(opts)
 			end
 			return
 		end
+		if k == "CFrame" then
+			counters.CFrame += 1
+		end
 		rawget(self, "_props")[k] = v
 	end
 
 	function Inst.new(class)
+		counters.New += 1
+		counters.NewBy[class] = (counters.NewBy[class] or 0) + 1
 		local self = setmetatable({
 			__inst = true,
 			ClassName = class,
@@ -719,6 +735,7 @@ function FakeServer.new(opts)
 
 	local world = {}
 	world.kicks = kicks
+	world.counters = counters
 	world.warnings = warnings
 	world.workspace = workspace
 	world.ReplicatedStorage = ReplicatedStorage

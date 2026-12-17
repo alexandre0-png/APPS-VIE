@@ -1330,7 +1330,9 @@ Scenery.Kinds = K
 -- GRAPHISMES 2 : herbes qui bougent (PC seulement : DeviceProfile.QUALITY[q].GrassSway). Inclinaison douce autour du pied,
 -- angle borne par Sway.Max (radians), frequence lente, phase propre a chaque touffe (position) : aucune regle de jeu,
 -- aucune collision ; au plus Sway.Limit touffes animees, mises a jour a Sway.Hz.
-Scenery.Sway = { Max = 0.09, Freq = 0.55, Limit = 40, Hz = 15, Reach = 160 }
+-- Fluidite (C) : 40 -> 30 touffes, 15 -> 12 Hz, et seulement dans le champ (Reach devant, Behind derriere ; la camera voit
+-- ~72 studs derriere le cavalier), plus rien hors champ ; mobile : coupe (DeviceProfile.QUALITY.Low.GrassSway = false).
+Scenery.Sway = { Max = 0.09, Freq = 0.55, Limit = 30, Hz = 12, Reach = 160, Behind = 60 }
 for _, name in ipairs({ "Tuft", "GrassTuft", "Fern", "FlowerTuft" }) do
 	K[name].Sway = true
 end

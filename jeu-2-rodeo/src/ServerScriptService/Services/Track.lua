@@ -4,6 +4,7 @@
 -- aucune instance. Les Parts ne sont que l'affichage ; un objet pris/detruit est simplement retire de la scene.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
 
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local AnimalConfig = require(WildRush:WaitForChild("AnimalConfig"))
@@ -23,6 +24,7 @@ local ModelCache = require(script.Parent:WaitForChild("ModelCache"))
 local AssetGauge = require(WildRush:WaitForChild("AssetGauge"))
 local SeatPose = require(WildRush:WaitForChild("SeatPose"))
 local ObstacleLook = require(WildRush:WaitForChild("ObstacleLook"))
+local WildSync = require(WildRush:WaitForChild("WildSync"))
 
 local L = GameConfig.SegmentLength
 
@@ -326,7 +328,13 @@ local function addAnimal(self, slot, seg, a, i)
 		)
 	a.Variant = variant
 	a.Index = seg.Index * 100 + i -- identifiant stable de l'animal dans la partie (graine de comportement)
-	local key = variant.Id .. ":" .. i
+	-- fluidite (C) : cle de cache = variante + RANG de cette variante dans le segment (et non plus l'indice de l'animal) :
+	-- un 2e buffle de base reprend le modele du 2e buffle de base d'avant ; avant, chaque nouvel ordre d'especes clonait un
+	-- modele neuf en pleine course (~0,3 modele / s, micro-saccades). Deux animaux d'un slot ne partagent jamais un modele.
+	slot.Ranks = slot.Ranks or {}
+	local rank = (slot.Ranks[variant.Id] or 0) + 1
+	slot.Ranks[variant.Id] = rank
+	local key = variant.Id .. ":" .. rank
 	a.CacheKey = key
 	local model = slot.AnimalCache:get(key)
 	if not model then
@@ -366,6 +374,11 @@ local function addAnimal(self, slot, seg, a, i)
 	model:PivotTo(CFrame.new(self.Origin + Vector3.new(a.X, 0, a.Z)))
 	model.Parent = slot.Folder
 	a.Model = model
+	-- fluidite (C) : le client (WildView) affiche l'animal a partir de ses instantanes ; premier instantane a l'arret
+	a.Sync = nil
+	CollectionService:AddTag(model, WildSync.Tag)
+	model:SetAttribute(WildSync.Attr.Pos, self.Origin + Vector3.new(a.X, 0, a.Z))
+	model:SetAttribute(WildSync.Attr.Vel, Vector3.new(0, 0, 0))
 end
 
 -- Modeles des animaux du segment pose dans ce slot (jamais evinces : en scene ou references par le segment).
@@ -388,6 +401,7 @@ end
 local function populate(self, slot, seg)
 	hideSlot(slot)
 	slot.Seg = seg
+	slot.Ranks = {} -- rang de chaque variante dans ce segment (cle de cache des modeles)
 
 	-- sol propre au biome : couleur de base et materiau par zone (le decor, les patches et le chemin sont poses cote client)
 	slot.Ground.Color =
@@ -520,6 +534,7 @@ function Track:Reset(seed, weights, cfg, generator)
 		hideSlot(slot)
 		slot.Seg = nil
 	end
+	self.LastT = nil
 	self:Update(0)
 end
 
@@ -610,7 +625,12 @@ function Track:Animate(t, px, pz, dt, playerSpeed, distance)
 		if seg then
 			for _, a in ipairs(seg.Animals) do
 				if not a.Taken and a.Model and a.Still then
-					a.Model:PivotTo(CFrame.new(self.Origin + Vector3.new(a.X, 0, a.Z))) -- animal immobile (tutoriel)
+					-- animal immobile (tutoriel) : un seul instantane a sa place (plus de PivotTo a chaque image)
+					if a.StillX ~= a.X or a.StillZ ~= a.Z then
+						a.StillX, a.StillZ = a.X, a.Z
+						a.Model:SetAttribute(WildSync.Attr.Pos, self.Origin + Vector3.new(a.X, 0, a.Z))
+						a.Model:SetAttribute(WildSync.Attr.Vel, Vector3.new(0, 0, 0))
+					end
 				elseif not a.Taken and a.Model then
 					if not a.BState then
 						local def = AnimalConfig.Animals[a.Name]
@@ -654,16 +674,26 @@ function Track:Animate(t, px, pz, dt, playerSpeed, distance)
 				end
 			end
 		end
+		local bx, bz, by = st.x, st.z, st.flyer and st.alt or 0 -- avant le pas (apres un eventuel deplacement impose)
 		WildMotion.step(st, step, speed, near, caps[st], boost)
 		a.X, a.Z = st.x, st.z
-		-- orientation douce vers le sens de deplacement (max ~35 deg)
-		local targetYaw = -math.clamp((st.vx or 0) * 0.06, -0.6, 0.6)
-		a.Yaw = (a.Yaw or 0) + (targetYaw - (a.Yaw or 0)) * math.min(1, step * 6)
+		-- fluidite (C) : plus de PivotTo serveur a chaque image (replique a ~20 Hz sans interpolation : saccades) ; le
+		-- serveur publie position + vitesse (WildSync, ~10 Hz) et le client (WildView) avance, oriente et incline l'animal
+		-- (cap = vitesse laterale, tangage des oiseaux = vitesse verticale) et pose l'ombre des oiseaux a chaque image.
 		local y = st.flyer and st.alt or 0
-		a.Model:PivotTo(CFrame.new(self.Origin + Vector3.new(a.X, y, a.Z)) * CFrame.Angles(st.pitch or 0, a.Yaw, 0))
-		if st.flyer then
+		-- vitesse du PAS seul (un deplacement impose : aimant, reapparition, n'est pas une vitesse : le client saute)
+		local vx, vy, vz = 0, 0, 0
+		if step > 0 then
+			vx, vy, vz = (st.x - bx) / step, (y - by) / step, (st.z - bz) / step
+		end
+		if st.flyer and not a.Model:FindFirstChild(SHADOW_NAME) then
 			shadowOf(a.Model).CFrame = CFrame.new(self.Origin + Vector3.new(a.X, 0.06, a.Z))
 				* CFrame.Angles(0, 0, math.pi / 2)
+		end
+		if WildSync.due(a.Sync, t, vx, vy, vz) then
+			a.Sync = WildSync.sent(a.Sync, t, vx, vy, vz)
+			a.Model:SetAttribute(WildSync.Attr.Pos, self.Origin + Vector3.new(a.X, y, a.Z))
+			a.Model:SetAttribute(WildSync.Attr.Vel, Vector3.new(vx, vy, vz))
 		end
 		if a.Model:GetAttribute("AnimSpecies") then
 			-- cadence = vitesse reelle (mise a l'echelle des sauvages : 24 studs/s = 1) ; lent = marche, sinon course

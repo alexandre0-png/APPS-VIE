@@ -22,7 +22,7 @@ ZooHerd.MinGap = 0.5 -- studs : distance minimale entre deux animaux (et demi-ma
 -- Pieces d'animaux de toute la scene du zoo : 24 enclos x 80 (AssetGauge Animal.MaxParts) = le pire cas d'AVANT (un animal
 -- par enclos) ; les animaux en plus ne le depassent jamais (repartition tour par tour, le premier animal d'abord).
 ZooHerd.AnimalPartBudget = 1920
-ZooHerd.RigMax = 12 -- animaux du zoo articules (AnimalRig) au plus, les plus proches de la camera ; AnimLod.MaxActive = 30
+ZooHerd.RigMax = 12 -- animaux du zoo articules (AnimalRig) au plus, les plus proches de la camera ; AnimLod.MaxActive = 20
 ZooHerd.LabelMaxDistance = 90 -- studs : etiquette de variante visible de pres seulement (discrete)
 
 local function finite(v: any, fallback: number): number

@@ -722,6 +722,28 @@ local function isEnabled()
 	return RenderDiag.enabled(ok and attr or nil)
 end
 
+-- FLUIDITE (C) : ligne « [Perf] » toutes les PerfInterval s pendant TOUTE la course (cadence moyenne / mini sur 5 s,
+-- sauvages animes, rigs, pieces de decor, particules par seconde) : l'utilisateur copie ces lignes depuis l'Output.
+RenderDiag.PerfInterval = 10
+
+local function perfLine(ctx)
+	local PerfStats = require(game:GetService("ReplicatedStorage"):WaitForChild("WildRush"):WaitForChild("PerfStats"))
+	local perf = PerfStats.shared
+	local counts = table.clone(perf.Counts)
+	local scen = ctx.Scenery and ctx.Scenery.stats and ctx.Scenery.stats()
+	if scen then
+		counts.Parts = (scen.Parts or 0) + (scen.Horizon or 0)
+	end
+	local rate = 0
+	for _, d in ipairs(workspace:GetDescendants()) do
+		if d:IsA("ParticleEmitter") and d.Enabled then
+			rate += d.Rate
+		end
+	end
+	counts.Particles = rate
+	return PerfStats.format(PerfStats.summary(perf, os.clock()), counts)
+end
+
 -- Depart d'une course : une ligne tout de suite, puis toutes les Interval s pendant Duration s (une nouvelle course relance).
 function RenderDiag.start(ctx)
 	if not isEnabled() then
@@ -735,6 +757,16 @@ function RenderDiag.start(ctx)
 	ctx.Errors = function()
 		return state.ErrorsTotal - errors0
 	end
+	task.spawn(function()
+		while state.Token == token do
+			task.wait(RenderDiag.PerfInterval)
+			if state.Token ~= token or not isEnabled() then
+				return
+			end
+			local okP, line = pcall(perfLine, ctx)
+			print(okP and line or ("[Perf] releve en erreur : " .. tostring(line)))
+		end
+	end)
 	task.spawn(function()
 		task.wait(RenderDiag.EarlyDelay) -- ligne precoce : la piste du nouveau run est-elle deja la ? (R8 v95)
 		if state.Token == token and isEnabled() then
