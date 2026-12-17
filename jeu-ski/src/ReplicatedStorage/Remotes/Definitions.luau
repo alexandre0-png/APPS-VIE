@@ -77,6 +77,8 @@ local Names = {
 	SeasonClaimPast = "SeasonClaimPast", -- Function (clé "<saison>:<piste>:<palier>") récupère une récompense d'une saison terminée
 	SeasonClaim = "SeasonClaim", -- Function (track, tier) récupère une récompense
 	SeasonPreview = "SeasonPreview", -- Function () -> aperçu des deux pistes (avant achat)
+	SetColor = "SetColor", -- Function (slot "jacket"|"helmet"|"pants", id de couleur "c1".."c8" | "none") couleurs personnalisées (passe Station VIP)
+	ColorsState = "ColorsState", -- Function () -> { owned = passe possédé, colors = { [slot] = id } } (palette : Config/Colors)
 	OutfitsState = "OutfitsState", -- Function () -> { outfits = { ["1".."N"] = { [clé d'emplacement] = itemId } }, slots = N } tenues sauvegardées
 	ProductsState = "ProductsState", -- Function () -> { owned = { [clé de produit] = true } } possession des 5 produits Robux
 	PurchaseHistory = "PurchaseHistory", -- Function () -> historique d'achats Robux
@@ -318,6 +320,16 @@ local Definitions = {
 	},
 	[Names.SeasonClaimPast] = { kind = "Function", direction = "c2s", rate = { max = 10, per = 10 }, args = { { type = "string", maxLen = 24 } } },
 	[Names.SeasonPreview] = { kind = "Function", direction = "c2s", rate = { max = 5, per = 10 }, args = {} },
+	[Names.SetColor] = {
+		kind = "Function",
+		direction = "c2s",
+		rate = { max = 8, per = 10 },
+		args = {
+			{ type = "string", maxLen = 8, enum = { "jacket", "helmet", "pants" } },
+			{ type = "string", maxLen = 8, enum = { "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "none" } },
+		},
+	},
+	[Names.ColorsState] = { kind = "Function", direction = "c2s", rate = { max = 6, per = 10 }, args = {} },
 	[Names.OutfitsState] = { kind = "Function", direction = "c2s", rate = { max = 6, per = 10 }, args = {} },
 	[Names.ProductsState] = { kind = "Function", direction = "c2s", rate = { max = 6, per = 10 }, args = {} },
 	[Names.PurchaseHistory] = { kind = "Function", direction = "c2s", rate = { max = 3, per = 10 }, args = {} },

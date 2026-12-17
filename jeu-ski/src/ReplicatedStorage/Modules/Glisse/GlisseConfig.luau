@@ -156,7 +156,6 @@ GlisseConfig.disciplines = {
 -- brakeGrip : efficacité du freinage. spray : quantité de projection de neige (effets visuels).
 GlisseConfig.snowTypes = {
 	damee = {
-		label = "Damée",
 		friction = 0.045,
 		grip = 1.0,
 		carveEff = 1.0,
@@ -171,7 +170,6 @@ GlisseConfig.snowTypes = {
 		spray = 0.5,
 	},
 	poudreuse = {
-		label = "Poudreuse",
 		friction = 0.06,
 		grip = 0.75,
 		carveEff = 0.85,
@@ -186,7 +184,6 @@ GlisseConfig.snowTypes = {
 		spray = 1.0,
 	},
 	glacee = {
-		label = "Glacée",
 		friction = 0.022,
 		grip = 0.45,
 		carveEff = 0.9,
@@ -201,7 +198,6 @@ GlisseConfig.snowTypes = {
 		spray = 0.15,
 	},
 	profonde = {
-		label = "Profonde",
 		friction = 0.07,
 		grip = 0.6,
 		carveEff = 0.75,
@@ -216,7 +212,6 @@ GlisseConfig.snowTypes = {
 		spray = 1.2,
 	},
 	bosselee = {
-		label = "Bosselée",
 		friction = 0.055,
 		grip = 0.9,
 		carveEff = 0.8,
@@ -231,7 +226,6 @@ GlisseConfig.snowTypes = {
 		spray = 0.6,
 	},
 	fraiche = {
-		label = "Fraîche",
 		friction = 0.05,
 		grip = 1.05,
 		carveEff = 0.97,
@@ -246,7 +240,6 @@ GlisseConfig.snowTypes = {
 		spray = 0.8,
 	},
 	artificielle = {
-		label = "Artificielle",
 		friction = 0.035,
 		grip = 1.1,
 		carveEff = 1.0,
@@ -553,8 +546,6 @@ GlisseConfig.effects = {
 
 -- Chrono local d'essai ---------------------------------------------------------------------------------
 GlisseConfig.chrono = {
-	gateHalfWidth = 40, -- demi-largeur par défaut d'une porte départ/arrivée (studs)
-	gateHalfHeight = 30,
 	minRunTime = 3, -- un passage d'arrivée plus rapide est ignoré (anti double déclenchement)
 }
 

@@ -17,23 +17,21 @@ local core
 local deps_
 local guard = PurchaseGuards.PromptGuard.new(os.clock, 180) -- un seul achat en attente par joueur et par produit
 
--- Tous les groupes de produits développeur : { [productId] = { key, kind, def } } pour id > 0
+-- Produits développeur (Products.Bundles) : { [productId] = { key, kind, def } } pour id > 0
 -- (un produit déjà créé reste honoré même si onSale = false : le joueur a payé).
 local function buildProductMap()
 	local map = {}
-	for _, group in { { "coins", Products.DevProducts }, { "bundle", Products.Bundles } } do
-		for key, def in group[2] do
-			if def.id ~= 0 then
-				assert(map[def.id] == nil, "id de produit en double : " .. def.id)
-				map[def.id] = { key = key, kind = group[1], def = def }
-			end
+	for key, def in Products.Bundles do
+		if def.id ~= 0 then
+			assert(map[def.id] == nil, "id de produit en double : " .. def.id)
+			map[def.id] = { key = key, kind = "bundle", def = def }
 		end
 	end
 	return map
 end
 
 local function findProduct(key: string)
-	return Products.DevProducts[key] or Products.Bundles[key]
+	return Products.Bundles[key]
 end
 
 -- Ouvre la fenêtre d'achat. Refus : produit inconnu, non en vente, ou déjà possédé (pack déjà complet, premium actif).
@@ -58,7 +56,7 @@ function DeveloperProductService.prompt(player: Player, key: string)
 				allOwned = false
 			end
 		end
-		if allOwned and not def.grant then
+		if allOwned then
 			return false, "already_have"
 		end
 	end
@@ -73,7 +71,6 @@ end
 function DeveloperProductService.init(deps)
 	deps_ = deps
 	local PlayerData = deps.playerData
-	local Economy = deps.economy
 	local products = buildProductMap()
 	core = ReceiptCore.new({
 		products = products,
@@ -98,17 +95,11 @@ function DeveloperProductService.init(deps)
 				receipts[purchaseId] = nil
 			end)
 		end,
-		apply = function(player, def, txId)
+		apply = function(player, def, _txId)
 			if def.items then
 				local ok, err = deps.inventory.grantMany(player, def.items)
 				if not ok then
 					return false, err
-				end
-			end
-			if def.grant then
-				local r = Economy.grant(player, "purchase", def.grant, { txId = txId })
-				if not r.ok then
-					return false, r.err
 				end
 			end
 			if def.season then

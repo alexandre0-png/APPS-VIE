@@ -25,62 +25,62 @@ prestige     kit=155250  helmet=20000 goggles=21500 gloves=22250 boots=27500 jac
 
 == 4. Simulation : 90 jours x 2 h/jour, graine 20261212 ==
 
--- novice : 184 h de jeu, 242452 pièces gagnées (activités 162522, missions 68500, série 10280, premières fois 1150), dépensées 236299, solde 6153
+-- novice : 184 h de jeu, 242452 pièces gagnées (activités 162522, missions 68500, série 10280, premières fois 1150), dépensées 231500, solde 10952
    pièces/h (activités seules) = 882 ; tout compris = 1316 ; jours plafond souple = 0
    1er achat (standard.helmet, 500 pièces) à 0.27 h de jeu (16 min)
    premier objet standard      standard.helmet (500) à    0.3 h
    premier objet intermediate  intermediate.helmet (2000) à    4.5 h
    premier objet advanced      advanced.helmet (5000) à   18.2 h
    premier objet expert        expert.helmet (10000) à   51.7 h
-   premier objet prestige      prestige.helmet (20000) à  120.1 h
+   premier objet prestige      prestige.helmet (20000) à  118.0 h
    kit complet standard      à    2.7 h
    kit complet intermediate  à   16.0 h
    kit complet advanced      à   44.0 h
-   kit complet expert        à  105.4 h
+   kit complet expert        à  103.3 h
    niveaux : N5=0.3h N10=2.0h N20=12.8h N30=31.6h N45=94.2h N60=— ; niveau final 57 (elite)
    rendement réel : battle 12.6/min, descent 8.1/min, exploration 17.8/min, freestyle 17.0/min, race 19.0/min, slalom 17.1/min
    jetons 1254, réputation 2086 (recognized)
 
--- average : 183 h de jeu, 385363 pièces gagnées (activités 271457, missions 102150, série 10280, premières fois 1476), dépensées 344539, solde 40824
-   pièces/h (activités seules) = 1484 ; tout compris = 2107 ; jours plafond souple = 0
+-- average : 183 h de jeu, 382189 pièces gagnées (activités 272823, missions 97610, série 10280, premières fois 1476), dépensées 330896, solde 51293
+   pièces/h (activités seules) = 1491 ; tout compris = 2088 ; jours plafond souple = 0
    1er achat (standard.helmet, 500 pièces) à 0.18 h de jeu (11 min)
    premier objet standard      standard.helmet (500) à    0.2 h
    premier objet intermediate  intermediate.helmet (2000) à    2.0 h
    premier objet advanced      advanced.helmet (5000) à   12.0 h
    premier objet expert        expert.helmet (10000) à   31.5 h
-   premier objet prestige      prestige.helmet (20000) à   74.5 h
+   premier objet prestige      prestige.helmet (20000) à   73.1 h
    kit complet standard      à    2.0 h
    kit complet intermediate  à    9.4 h
    kit complet advanced      à   28.0 h
-   kit complet expert        à   66.1 h
-   kit complet prestige      à  140.1 h
+   kit complet expert        à   64.8 h
+   kit complet prestige      à  137.5 h
    niveaux : N5=0.2h N10=2.0h N20=6.5h N30=19.2h N45=58.0h N60=120.8h ; niveau final 60 (elite)
-   rendement réel : battle 18.5/min, descent 12.5/min, exploration 19.2/min, freestyle 25.7/min, race 29.4/min, slalom 27.1/min
-   jetons 2252, réputation 4529 (recognized)
+   rendement réel : battle 18.5/min, descent 12.6/min, exploration 19.2/min, freestyle 25.9/min, race 29.4/min, slalom 27.2/min
+   jetons 2237, réputation 4518 (recognized)
 
--- expert : 184 h de jeu, 599730 pièces gagnées (activités 463181, missions 124400, série 10280, premières fois 1869), dépensées 433384, solde 166346
-   pièces/h (activités seules) = 2523 ; tout compris = 3266 ; jours plafond souple = 0
+-- expert : 184 h de jeu, 597660 pièces gagnées (activités 461111, missions 124400, série 10280, premières fois 1869), dépensées 406113, solde 191547
+   pièces/h (activités seules) = 2512 ; tout compris = 3256 ; jours plafond souple = 0
    1er achat (standard.helmet, 500 pièces) à 0.06 h de jeu (4 min)
    premier objet standard      standard.helmet (500) à    0.1 h
    premier objet intermediate  intermediate.helmet (2000) à    2.0 h
    premier objet advanced      advanced.helmet (5000) à    8.0 h
    premier objet expert        expert.helmet (10000) à   22.1 h
-   premier objet prestige      prestige.helmet (20000) à   49.0 h
+   premier objet prestige      prestige.helmet (20000) à   48.4 h
    kit complet standard      à    2.0 h
    kit complet intermediate  à    6.3 h
    kit complet advanced      à   18.6 h
-   kit complet expert        à   43.4 h
-   kit complet prestige      à   90.1 h
+   kit complet expert        à   42.9 h
+   kit complet prestige      à   88.8 h
    niveaux : N5=0.2h N10=1.2h N20=4.5h N30=14.7h N45=38.0h N60=78.0h ; niveau final 60 (elite)
-   rendement réel : battle 37.1/min, descent 17.1/min, exploration 21.3/min, freestyle 45.3/min, race 45.9/min, slalom 42.6/min
+   rendement réel : battle 37.4/min, descent 17.1/min, exploration 21.3/min, freestyle 45.3/min, race 45.5/min, slalom 42.5/min
    jetons 3990, réputation 13497 (famous)
 
 == 5. Écart débutant / expert (même temps de jeu, mêmes missions) ==
-pièces/h activités : novice 882, expert 2523, ratio 2.86
-pièces/h tout compris : novice 1316, expert 3266, ratio 2.48
+pièces/h activités : novice 882, expert 2512, ratio 2.85
+pièces/h tout compris : novice 1316, expert 3256, ratio 2.47
 
 == 6. Inflation (pièces non dépensées) ==
-novice   solde     6153 = 4.7 h de revenu ; dépensé 236299 sur 242452 gagné (97 %) ; droits pro 4799
-average  solde    40824 = 19.4 h de revenu ; dépensé 344539 sur 385363 gagné (89 %) ; droits pro 7662
-expert   solde   166346 = 50.9 h de revenu ; dépensé 433384 sur 599730 gagné (72 %) ; droits pro 10103
+novice   solde    10952 = 8.3 h de revenu ; dépensé 231500 sur 242452 gagné (95 %)
+average  solde    51293 = 24.6 h de revenu ; dépensé 330896 sur 382189 gagné (87 %)
+expert   solde   191547 = 58.8 h de revenu ; dépensé 406113 sur 597660 gagné (68 %)
 grinder course 6 h/jour : 1603 pièces/h, plafond souple atteint 5 jours/30, max 10810 pièces/jour (plafond dur 16000)

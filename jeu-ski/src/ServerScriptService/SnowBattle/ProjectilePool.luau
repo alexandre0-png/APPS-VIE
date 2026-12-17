@@ -85,10 +85,6 @@ function Pool:releaseAll()
 	end
 end
 
-function Pool:ownerCount(owner: string): number
-	return self.perOwner[owner] or 0
-end
-
 function Pool:freeCount(): number
 	return #self.free
 end
