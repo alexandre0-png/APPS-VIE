@@ -41,7 +41,6 @@ ShopCatalog.Products = {
 	{
 		Key = "MountSlot",
 		Kind = "GamePass",
-		Sale = false, -- sans effet livre : retire de la vente tant que l'avantage n'existe pas
 		Name = "Emplacement de monture supplémentaire",
 		PriceHint = 149,
 		Perks = { "teinte exclusive « Écurie » pour toutes les montures", "cosmétique, aucun avantage en course" },
@@ -50,7 +49,6 @@ ShopCatalog.Products = {
 	{
 		Key = "CustomPack",
 		Kind = "GamePass",
-		Sale = false, -- sans effet livre : retire de la vente tant que l'avantage n'existe pas
 		Name = "Pack de personnalisation",
 		PriceHint = 149,
 		Perks = { "teinte exclusive « Aurore » pour toutes les montures", "cosmétique, aucun avantage en course" },
@@ -59,7 +57,6 @@ ShopCatalog.Products = {
 	{
 		Key = "DailyBonus",
 		Kind = "GamePass",
-		Sale = false, -- sans effet livre : retire de la vente tant que l\'avantage n\'existe pas
 		Name = "Bonus de récompenses quotidiennes",
 		PriceHint = 99,
 		Perks = { "teinte exclusive « Aube » pour toutes les montures", "cosmétique, aucun avantage en course" },
@@ -68,7 +65,6 @@ ShopCatalog.Products = {
 	{
 		Key = "SeasonPremium",
 		Kind = "GamePass",
-		Sale = false, -- sans effet livre : retire de la vente tant que l\'avantage n\'existe pas
 		Name = "Pass saisonnier premium",
 		PriceHint = 499,
 		Id = 2110436759,

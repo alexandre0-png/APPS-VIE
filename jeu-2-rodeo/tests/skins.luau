@@ -279,13 +279,10 @@ check(
 -- Boutique honnete : rien ne se vend sans effet livre
 for _, key in ipairs({ "MountSlot", "DailyBonus", "CustomPack", "SeasonPremium" }) do
 	local p = ShopCatalog.byKey(key)
-	check(
-		key .. " : retire de la vente (aucun effet livre)",
-		p ~= nil and p.Sale == false and ShopCatalog.onSale(p) == false
-	)
+	check(key .. " : en vente (effet cosmetique livre)", p ~= nil and p.Sale ~= false and ShopCatalog.onSale(p) == true)
 end
 check(
-	"produits avec effet : toujours en vente",
+	"produits avec effet : en vente",
 	ShopCatalog.onSale(ShopCatalog.byKey("SkinGold"))
 		and ShopCatalog.onSale(ShopCatalog.byKey("VIP"))
 		and ShopCatalog.onSale(ShopCatalog.byKey("Coins500"))
