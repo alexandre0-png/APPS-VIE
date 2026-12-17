@@ -38,6 +38,8 @@ local Rules = require(Mods:WaitForChild("GlisseClientRules"))
 local Messages = require(Mods:WaitForChild("GlisseMessages"))
 local ScoreFx = require(Mods:WaitForChild("GlisseScoreFx"))
 local HudLayout = require(Mods:WaitForChild("GlisseHudLayout"))
+local Draft = require(Mods:WaitForChild("GlisseDraft"))
+local Grind = require(Mods:WaitForChild("GlisseGrind"))
 local AudioMix = require(Mods:WaitForChild("GlisseAudioMix"))
 local ConfigFolder = ReplicatedStorage:WaitForChild("Config")
 local Limits = require(ConfigFolder:WaitForChild("Limits")) :: any
@@ -121,6 +123,27 @@ local othersFx = GlisseEffects.Others.new(Config)
 local restartFlow = Rules.newRestart()
 local tutorial = Rules.newTutorial()
 local menuBrake = Rules.newMenuBrake()
+local draftLevel = 0 -- aspiration lissée (0..1)
+
+-- Coureurs devant (en course) : positions et vitesses répliquées des autres skieurs proches.
+local function draftTarget(s: any, st: any): number
+	if s.character:GetAttribute(Config.draft.raceAttr) ~= true then
+		return 0
+	end
+	local others = {}
+	for _, p in Players:GetPlayers() do
+		local c = p.Character
+		local r = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+		-- seulement derrière un AUTRE coureur en course (jamais derrière un ami hors course servant de lièvre)
+		if p ~= player and c and r and c:GetAttribute(Config.draft.raceAttr) == true and (r.Position - s.root.Position).Magnitude < Config.draft.range * 2 then
+			table.insert(others, { pos = r.Position, vel = r.AssemblyLinearVelocity })
+		end
+	end
+	if #others == 0 then
+		return 0
+	end
+	return Draft.target(Config, { pos = s.root.Position, vel = st.vel }, others)
+end
 local remoteDiscipline: RemoteEvent? = nil
 local remoteState: RemoteEvent? = nil
 local remoteRestart: RemoteEvent? = nil
@@ -175,6 +198,31 @@ task.spawn(function()
 	remoteState = getRemote(RNames.GlisseSetState)
 end)
 local tricks = TrickSystem.new(Config, Tricks, Runtime)
+tricks.Grind = Grind
+
+-- Rails et boîtes (tag Config.grind.tag) : géométrie par pièce, liste des rails proches rafraîchie régulièrement.
+local railCache: { [Instance]: any } = {}
+local nearbyRails: { any } = {}
+local railCheck = 0
+local function refreshRails(feet: Vector3)
+	local list = {}
+	for _, inst in CollectionService:GetTagged(Config.grind.tag) do
+		if inst:IsA("BasePart") then
+			local r = railCache[inst]
+			if r == nil then
+				r = Grind.railFromPart(Config, Vector3, inst.CFrame, inst.Size, inst:GetAttribute("Kind"), inst:GetFullName()) or false
+				railCache[inst] = r
+			end
+			if r and (r.p0 - feet).Magnitude < r.length + Config.grind.nearRadius then
+				table.insert(list, r)
+			end
+		end
+	end
+	nearbyRails = list
+end
+CollectionService:GetInstanceRemovedSignal(Config.grind.tag):Connect(function(inst)
+	railCache[inst] = nil
+end)
 task.spawn(function()
 	tricks.remoteGrab = getRemote(RNames.GlisseTrickGrab)
 end)
@@ -381,6 +429,7 @@ local function mountRide()
 	Runtime._discipline = settings.discipline
 	inputState = GlisseInput.new(Config)
 	inputState.assist = Physics.assistLevel(Config, settings.assist)
+	inputState.turnAssist = settings.turnAssist == true
 	camera:enable()
 end
 
@@ -467,6 +516,7 @@ placeAt = function(pos: Vector3, yaw: number?)
 	cancelChrono()
 	inputState = GlisseInput.new(Config)
 	inputState.assist = Physics.assistLevel(Config, settings.assist)
+	inputState.turnAssist = settings.turnAssist == true
 	camera:enable()
 end
 
@@ -556,7 +606,16 @@ local function applyQuality()
 end
 
 -- Attributs du menu (Interface/SettingsApply) : lus au démarrage et à chaque changement.
-local SETTING_ATTRS = { "Ski_Discipline", "Ski_Assist", "Ski_CameraSensitivity", "Ski_ReduceCameraMotion", "Ski_ReduceEffects", "Ski_ParticleScale" }
+local SETTING_ATTRS = {
+	"Ski_Discipline",
+	"Ski_Assist",
+	"Ski_CameraSensitivity",
+	"Ski_ReduceCameraMotion",
+	"Ski_ReduceEffects",
+	"Ski_ParticleScale",
+	"Ski_TurnAssist",
+	"Ski_CameraShake",
+}
 local function readSettings()
 	local attrs = {}
 	for _, name in SETTING_ATTRS do
@@ -572,6 +631,9 @@ local function readSettings()
 	settings.sensitivity = v.cameraSensitivity
 	settings.reduced = v.reduceCamera
 	camera.reduced = v.reduceCamera
+	camera.noShake = not v.cameraShake
+	settings.turnAssist = v.turnAssist
+	inputState.turnAssist = v.turnAssist
 	settings.particleScale = v.particleScale
 	settings.reduceEffects = v.reduceEffects
 	applyQuality()
@@ -883,11 +945,26 @@ RunService.PreSimulation:Connect(function(dt: number)
 	local inp = GlisseInput.update(inputState, raw, dt)
 	-- menu ouvert : pas de pause (multijoueur), commandes neutralisées et freinage doux jusqu'à l'arrêt
 	Rules.menuInput(menuBrake, Config, inp, player:GetAttribute("Ski_MenuOpen") == true, dt)
+	-- aspiration derrière un coureur (course seulement) : traînée réduite, bornée
+	draftLevel = Draft.smooth(Config, draftLevel, if st.grounded then draftTarget(s, st) else 0, dt)
+	inp.draft = draftLevel
 	tricks:update(raw, inp, st, dt) -- rotation de figure (modificateur) et grab
 	inp.spin = Runtime.spinAxis
 	Runtime.spinAxis = 0 -- consommée à chaque image (le TrickSystem la renouvelle)
+	railCheck -= dt
+	if railCheck <= 0 then
+		railCheck = 0.25
+		refreshRails(st.pos)
+	end
+	Physics.setRails(s.ctx, if #nearbyRails > 0 then nearbyRails else nil, Grind)
 	local prev = st.pos
 	local events = Physics.step(s.ctx, st, inp, s.sample, dt)
+	-- grind en cours : compteur de points en direct (calcul local, le serveur valide à la sortie)
+	if st.grind and st.grind.time >= Config.grind.minDuration then
+		hud:grindLive(Grind.points(Config, st.grind.time, st.grind.rail.kind))
+	else
+		hud:grindLive(nil)
+	end
 
 	-- obstacles (murs, arbres) le long du déplacement
 	local move = st.pos - prev
@@ -932,7 +1009,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 
 	-- effets et sons
 	local snow = Config.snowTypes[st.snow] or Config.snowTypes[Config.defaultSnow]
-	s.effects:update(controller.spray(st, snow), not st.grounded or st.crashed, st.snow, st.speed, st.carving)
+	s.effects:update(controller.spray(st, snow), not st.grounded or st.crashed or st.grinding == true, st.snow, st.speed, st.carving)
 	s.audio:update(st, dt)
 	hudCall("setSpeed", st.speed)
 
@@ -987,6 +1064,10 @@ RunService.PreSimulation:Connect(function(dt: number)
 			if os.clock() - comboLostAt > 0.1 then
 				hud:message("crash", "ui.glisse.crash.hint")
 			end
+		elseif e.type == "snow_stop" then
+			-- arrêt neige : gerbe proportionnelle à la vitesse de départ
+			s.effects:burst(Config.snowStop.burst + (e.peak or 0) * 0.4)
+			camera:kick(0.25)
 		elseif e.type == "nan_recovered" then
 			warn("[Glisse] état numérique invalide corrigé")
 		end

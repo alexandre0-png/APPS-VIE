@@ -42,7 +42,8 @@ function Mix.loops(cfg: any, st: any): any
 	local x = ac.windCrossover
 	local high = clamp((frac - x * 0.6) / math.max(0.05, 1 - x * 0.6), 0, 1)
 	local low = clamp(frac / math.max(0.05, x), 0, 1) * (1 - 0.7 * high)
-	local onSnow = st ~= nil and st.grounded and not st.crashed and speed >= ac.carveMinSpeed
+	local grinding = st ~= nil and st.grinding == true
+	local onSnow = st ~= nil and st.grounded and not st.crashed and not grinding and speed >= ac.carveMinSpeed
 	local edge = clamp(math.abs(num(st and st.edge)), 0, 1)
 	local skid = clamp(num(st and st.skid), 0, 1)
 	local carveVol = if onSnow and st.carving then edge * (0.4 + 0.6 * frac) else 0
@@ -53,7 +54,8 @@ function Mix.loops(cfg: any, st: any): any
 		windLow = { volume = clamp(low * boost, 0, 1), pitch = 0.9 + 0.2 * frac },
 		windHigh = { volume = clamp(high * boost, 0, 1), pitch = 0.85 + 0.35 * frac },
 		glide = { volume = clamp(glideVol, 0, 1), pitch = 0.85 + 0.3 * frac },
-		carve = { volume = clamp(carveVol, 0, 1), pitch = 0.9 + 0.3 * frac },
+		-- sur un rail : crissement métallique figuré par la boucle de carre, plus aigu
+		carve = { volume = clamp(if grinding then 0.75 else carveVol, 0, 1), pitch = if grinding then 1.35 + 0.2 * frac else 0.9 + 0.3 * frac },
 		skid = { volume = clamp(skidVol, 0, 1), pitch = 0.85 + 0.25 * frac },
 		wind = clamp(wind, 0, 1), -- niveau global (tests, réglages)
 	}
@@ -78,6 +80,8 @@ function Mix.oneShot(cfg: any, e: any): (string?, number)
 		return "gateSplit", 1
 	elseif e.type == "chrono_finish" then
 		return "gateFinish", 1
+	elseif e.type == "snow_stop" then
+		return "snowStop", clamp(num(e.peak) / cfg.audio.windRefSpeed + 0.3, 0.3, 1)
 	elseif e.type == "combo_banked" then
 		return "comboBanked", 1
 	elseif e.type == "combo_lost" then

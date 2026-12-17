@@ -13,6 +13,7 @@ function CameraSystem.new(cfg: any, CameraMath: any): any
 		math = CameraMath,
 		cam = CameraMath.new(),
 		reduced = false,
+		noShake = false, -- accessibilité : aucune vibration (réglage Ski_CameraShake)
 		active = false,
 		params = RaycastParams.new(),
 	}, CameraSystem)
@@ -62,6 +63,7 @@ function CameraSystem:update(focus: Vector3, s: any, dt: number)
 	if camera.CameraType ~= Enum.CameraType.Scriptable then
 		camera.CameraType = Enum.CameraType.Scriptable -- le module caméra par défaut peut la remettre au respawn
 	end
+	self.cam.noShake = self.noShake
 	local o = self.math.update(self.cam, self.cfg, s, self.reduced, dt)
 	local target = focus + Vector3.new(0, o.height * 0.45, 0)
 	local rot = CFrame.Angles(0, o.yaw, 0) * CFrame.Angles(-o.pitch, 0, 0)

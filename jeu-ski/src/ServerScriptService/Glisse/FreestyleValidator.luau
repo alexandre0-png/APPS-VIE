@@ -424,8 +424,139 @@ function Validator.newRun(cfg: any, Tricks: any, discipline: string, now: number
 end
 
 -- Pousse un échantillon dans la session. Retour : événements (avec trick évalué pour « land »).
+-- Points d'un grind (même formule que GlisseGrind.points côté client, vérifiée par les tests).
+function Validator.grindPoints(cfg: any, duration: any, kind: any): number
+	local gc = cfg.grind
+	if not finite(duration) or duration < gc.minDuration then
+		return 0
+	end
+	local rate = if kind == "box" then gc.boxPointsPerSecond else gc.railPointsPerSecond
+	return math.floor(math.min(duration, gc.maxDuration) * rate + 0.5)
+end
+
+-- Suivi des grinds : échantillons dont le raycast SERVEUR touche un rail (s.rail = { id, kind, along }).
+-- Un grind compte s'il dure assez, progresse le long du rail (pas de station immobile) à une vitesse plausible.
+-- Retour : événements { type = "grind", t, duration, kind } | { type = "rejected", reason = "grind_speed" | "grind_stall" }.
+-- Clôture d'un grind (après le délai de reprise) : figure, ou refus motivé, ou rien.
+local function grindClose(run: any, g: any, crashed: boolean, out: { any })
+	local gc = run.cfg.grind
+	local duration = g.lastT - g.t0
+	local progress = math.abs(g.lastAlong - g.along0)
+	run.railLast = run.railLast or {}
+	if duration >= gc.minDuration then
+		run.railLast[g.id] = g.lastT -- délai par rail (pas d'allers-retours)
+	end
+	if g.bad then
+		table.insert(out, { type = "rejected", t = g.lastT, reason = g.bad })
+	elseif not (g.noScore or crashed) and duration >= gc.minDuration then
+		-- (même rail repris dans le délai, ou chute : aucun point, rien de suspect)
+		if progress < gc.minProgressSpeed * duration then
+			table.insert(out, { type = "rejected", t = g.lastT, reason = "grind_stall" })
+		else
+			table.insert(out, { type = "grind", t = g.lastT, duration = duration, kind = g.kind })
+		end
+	end
+end
+
+local function grindTrack(run: any, s: any): { any }
+	local out = {}
+	local cfg = run.cfg
+	local gc = cfg.grind
+	local r = s.rail
+	-- stabilisation (placement de concours, correction AntiExploit) : aucun grind compté
+	local valid = type(r) == "table" and type(r.id) == "string" and finite(r.along) and not s.crashed and finite(s.t) and not run.tracker.settling
+	-- grind en cours qui s'arrête : mis en attente le temps de la reprise possible (saut de sortie retombé dessus)
+	local g = run.grind
+	if g and (not valid or r.id ~= g.id) then
+		run.grind = nil
+		if s.crashed then
+			grindClose(run, g, true, out)
+		else
+			run.grindHold = g
+		end
+		g = nil
+	end
+	-- grind en attente : repris (même rail, dans le délai) ou clos
+	local held = run.grindHold
+	if held then
+		if valid and r.id == held.id and s.t - held.lastT <= gc.mergeGap then
+			run.grind = held
+			run.grindHold = nil
+			g = held
+		elseif s.crashed or not finite(s.t) or s.t - held.lastT > gc.mergeGap or (valid and r.id ~= held.id) then
+			run.grindHold = nil
+			grindClose(run, held, s.crashed == true, out)
+		end
+	end
+	if valid then
+		if g == nil and run.grindHold == nil then
+			-- entrée : depuis les airs (ou déjà au-dessus de la neige)
+			local prev = run.tracker.last
+			local fromAbove = run.tracker.inAir or (prev ~= nil and finite(prev.groundY) and prev.y - prev.groundY > gc.entryAboveSnow)
+			local last = run.railLast and run.railLast[r.id]
+			run.grind = {
+				id = r.id,
+				kind = if r.kind == "box" then "box" else "rail",
+				t0 = s.t,
+				along0 = r.along,
+				lastT = s.t,
+				lastAlong = r.along,
+				dir = nil,
+				slope = r.slope,
+				minV = nil,
+				bad = if fromAbove then nil else "grind_entry",
+				noScore = last ~= nil and s.t - last < gc.railCooldown,
+			}
+		elseif g then
+			local dt = s.t - g.lastT
+			if dt > 0 then
+				local d = r.along - g.lastAlong
+				local v = math.abs(d) / dt
+				if v > cfg.world.maxSpeed * gc.maxSpeedTolerance + 4 / dt then
+					g.bad = g.bad or "grind_speed"
+				end
+				-- sens de marche fixé au premier vrai déplacement ; demi-tour sur le rail = refus
+				if math.abs(d) > 0.5 then
+					local sgn = if d > 0 then 1 else -1
+					if g.dir == nil then
+						g.dir = sgn
+					elseif sgn ~= g.dir then
+						g.bad = g.bad or "grind_reverse"
+					end
+				end
+				-- vitesse minimale à chaque échantillon (après la mise en place)
+				if s.t - g.t0 > gc.settleTime and v < gc.minSpeed * gc.minSampleSpeedFrac then
+					g.bad = g.bad or "grind_stall"
+				end
+				-- en montée, la vitesse ne peut pas dépasser la plus faible mesurée (friction + gravité)
+				if g.dir and finite(r.slope) and r.slope * g.dir > 0.05 and g.minV and v > g.minV + gc.climbSlack then
+					g.bad = g.bad or "grind_climb"
+				end
+				if s.t - g.t0 > 0.05 then
+					g.minV = if g.minV then math.min(g.minV, v) else v
+				end
+				g.lastT, g.lastAlong = s.t, r.along
+			end
+		end
+	end
+	return out
+end
+
 function Validator.runPush(run: any, s: any): { any }
 	local out = {}
+	for _, e in grindTrack(run, s) do
+		if e.type == "grind" then
+			local trick = run.Tricks.onGrind(run.session, e.t, e.duration, e.kind, Validator.grindPoints(run.cfg, e.duration, e.kind))
+			if trick then
+				e.trick = trick
+				run.lastActivity = e.t
+				table.insert(run.landed, trick)
+			end
+		elseif e.type == "rejected" then
+			run.rejected[e.reason] = (run.rejected[e.reason] or 0) + 1
+		end
+		table.insert(out, e)
+	end
 	for _, e in Validator.push(run.tracker, s) do
 		if e.type == "takeoff" then
 			run.Tricks.onTakeoff(run.session, e.t)
@@ -452,6 +583,22 @@ end
 -- Fin de session : résumé et plan de récompense (nil si rien à récompenser).
 -- plan = { rewardKey = "freestyle", quality = factor, result = "finish", txId } pour Progression.reportPlan.
 function Validator.finishRun(run: any, now: number, userId: number): (any, any?)
+	-- grind en cours ou en attente : clos avant le résumé
+	for _, g in { run.grind, run.grindHold } do
+		local out = {}
+		grindClose(run, g, false, out)
+		for _, e in out do
+			if e.type == "grind" then
+				local trick = run.Tricks.onGrind(run.session, e.t, e.duration, e.kind, Validator.grindPoints(run.cfg, e.duration, e.kind))
+				if trick then
+					table.insert(run.landed, trick)
+				end
+			elseif e.type == "rejected" then
+				run.rejected[e.reason] = (run.rejected[e.reason] or 0) + 1
+			end
+		end
+	end
+	run.grind, run.grindHold = nil, nil
 	local summary = run.Tricks.finish(run.session)
 	summary.durationSec = math.max(0, now - run.startedAt)
 	summary.startedAt = run.startedAt

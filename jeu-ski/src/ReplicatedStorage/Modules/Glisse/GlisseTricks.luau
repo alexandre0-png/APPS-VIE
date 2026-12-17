@@ -157,6 +157,35 @@ function Tricks.onLand(sess: any, t: number, air: any): any?
 	return trick
 end
 
+-- Grind (rail / boîte) terminé à l'instant t : figure de `points` (calculés par GlisseGrind.points, bornés), ajoutée
+-- au combo comme une figure aérienne. Retour : trick ou nil.
+function Tricks.onGrind(sess: any, t: number, duration: any, kind: any, points: any): any?
+	if not finite(points) or points <= 0 then
+		return nil
+	end
+	local trick = {
+		points = math.floor(clamp(points, 0, sess.tc.maxTrickScore) + 0.5),
+		spin = 0,
+		flips = 0,
+		grab = nil,
+		grind = if finite(duration) then duration else 0,
+		grindKind = if kind == "box" then "box" else "rail",
+		airTime = 0,
+		switch = false,
+		sketchy = false,
+	}
+	local c = sess.combo
+	if finite(t) and #c.tricks > 0 and t - c.lastLand > sess.tc.combo.window then
+		Tricks.bank(sess)
+		c = sess.combo
+	end
+	table.insert(c.tricks, trick)
+	c.sum += trick.points
+	c.lastLand = if finite(t) then t else c.lastLand
+	sess.tricksLanded += 1
+	return trick
+end
+
 -- Chute : le combo en cours est perdu.
 function Tricks.onCrash(sess: any)
 	sess.combo = { tricks = {}, sum = 0, lastLand = -math.huge }
