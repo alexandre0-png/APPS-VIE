@@ -283,11 +283,15 @@ do
 		"joueur debutant (gate intro) : base + une seule Insolite, aucune Rare ni mieux",
 		intro.Rare == 0 and intro.Epic == 0 and intro.Legendary == 0 and intro.Uncommon > 0
 	)
+	-- equilibrage v112 (T2) : 8 especes possedees n'ouvrent plus les raretes (avant : gateFor(0, 8) == nil) ; paliers
+	-- « intro » jusqu'a la fin du niveau 3 de la Savane, « mid » (Insolites) ensuite, tout apres une ile terminee
 	check(
-		"gate : intro avant 1 ile terminee ou 8 especes, ensuite tout",
+		"gate : intro jusqu'a la Savane 3, mid ensuite, tout apres une ile terminee",
 		Variants.gateFor(0, 3, GameConfig) == "intro"
+			and Variants.gateFor(0, 8, GameConfig, 3) == "intro"
+			and Variants.gateFor(0, 8, GameConfig, 4) == "mid"
 			and Variants.gateFor(1, 3, GameConfig) == nil
-			and Variants.gateFor(0, 8, GameConfig) == nil
+			and Variants.gateFor(1, 3, GameConfig, 99) == nil
 	)
 	check(
 		"progression : le niveau d'exploration ajoute de la progression (borne)",

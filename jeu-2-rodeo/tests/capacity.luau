@@ -35,8 +35,9 @@ check(
 	end)()
 )
 local expected = {
-	Buffalo = { Speed = 38, AngerTime = 12, TameTime = 2, ZooPerMin = 2 },
-	Zebra = { Speed = 48, AngerTime = 9, TameTime = 2, ZooPerMin = 2 },
+	-- equilibrage v112 (T3) : vitesse montee du buffle 38 -> 42 (« trop lent »), du zebre 48 -> 36 (« trop rapide »)
+	Buffalo = { Speed = 42, AngerTime = 12, TameTime = 2, ZooPerMin = 2 },
+	Zebra = { Speed = 36, AngerTime = 9, TameTime = 2, ZooPerMin = 2 },
 	Giraffe = { Speed = 40, AngerTime = 13, TameTime = 3, ZooPerMin = 4 },
 	Elephant = { Speed = 30, AngerTime = 9, TameTime = 4, ZooPerMin = 8 }, -- v98 S13 : s'enerve vite (avant 16)
 	Gorilla = { Speed = 38, AngerTime = 14, TameTime = 2, ZooPerMin = 3 },

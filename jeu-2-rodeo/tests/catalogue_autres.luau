@@ -103,7 +103,8 @@ for id, want in pairs(NEW) do
 	check(id .. " : absente au depart d'un nouveau joueur", not SpawnProgression.available(id, 0, 1))
 	check(id .. " : disponible a sa distance et a son niveau", SpawnProgression.available(id, e.MinDist, e.MinLevel))
 	check(id .. " : pas avant son niveau d'exploration", not SpawnProgression.available(id, 1e6, e.MinLevel - 1))
-	check(id .. " : niveau 2 a 3, distance <= 2 000 m", e.MinLevel >= 2 and e.MinLevel <= 3 and e.MinDist <= 2000)
+	-- equilibrage v112 (T2) : le Flamant passe du niveau 3 au niveau 4 (une nouveaute a la fois) : borne 2-3 -> 2-4
+	check(id .. " : niveau 2 a 4, distance <= 2 000 m", e.MinLevel >= 2 and e.MinLevel <= 4 and e.MinDist <= 2000)
 	check(id .. " : pas un oiseau volant (marche au sol)", not SpawnProgression.isFlyer(id))
 	-- tiree en course sur son ile (plan reel du Spawner, catalogue complet)
 	local plan = Spawner.plan(want.Zone, 20261213, 3000, AnimalConfig.Animals)

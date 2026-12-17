@@ -4,10 +4,11 @@
 --   * le niveau d'exploration de SON ile (Progress.currentLevel, 1 a 5 ; 99 = ile terminee) est >= MinLevel.
 -- Retours v98 (S7 : « les nouveaux animaux arrivent plus tard ») et recherche (Rodeo Stampedia : une espece nouvelle par
 -- sous-zone de la Savane, Girafe et Lion seulement apres 1 000 m ; voir obsidian-studio/Jeux/
--- Jeu-2-Rodeo-IMPL-RETOURS2-ANIMAUX.md) : au depart d'un nouveau joueur, SEULEMENT des Buffles ; le Zebre arrive au
--- niveau 1 apres 250 m (objectif du niveau 1 : courir 300 m et capturer 2 especes : il reste atteignable). Niveau 2 :
--- Elephant (500 m), Autruche (700 m) ; niveau 3 : Hyene (900 m), Girafe (1 000 m), Flamant (1 200 m) ; niveau 4 :
--- Vautour (800 m), Lion (1 000 m) ; niveau 5 : Leopard (1 500 m), Guepard (2 000 m). Les niveaux se gagnent par les
+-- Jeu-2-Rodeo-IMPL-RETOURS2-ANIMAUX.md), puis equilibrage v112 (T2, Jeu-2-Rodeo-IMPL-EQUILIBRAGE.md) : au depart d'un
+-- nouveau joueur, SEULEMENT des Buffles ; le Zebre arrive au niveau 1 apres 300 m (objectif du niveau 1 : courir 300 m et
+-- capturer 2 especes : il reste atteignable). Niveau 2 : Elephant (600 m), Autruche (900 m) ; niveau 3 : Hyene (1 000 m),
+-- Girafe (1 300 m) ; niveau 4 : Vautour (1 000 m), Lion (1 300 m), Flamant (1 600 m) ; niveau 5 : Leopard (1 800 m),
+-- Guepard (2 100 m). Les niveaux se gagnent par les
 -- OBJECTIFS de l'ile (ProgressionTables) : une espece apparait donc par la progression (objectifs passes) ET la distance.
 -- Les autres iles ont leur propre ordre (niveaux d'exploration). Une ile FERMEE ne fait jamais apparaitre ses especes
 -- (Access.config ne genere que les zones des iles ouvertes).
@@ -36,18 +37,20 @@ local SLEEP = { Dormant = true }
 
 -- espece -> { MinDist (m), MinLevel (niveau d'exploration de son ile), Bias, MaxGroup, Flyer?, Dormant? }
 SpawnProgression.Table = {
-	-- Ile 1 : Savane (11)
+	-- Ile 1 : Savane (11). Equilibrage v112 (T2 « pas trop en mettre d'un coup ») : une espece nouvelle au plus tous les
+	-- ~300 m pour un niveau donne (et la premiere variante de chaque espece 600 m apres elle : Variants.introDistance) ;
+	-- Flamant decale du niveau 3 au niveau 4 (le niveau 3 demande 6 especes decouvertes : 6 disponibles).
 	Buffalo = e(0, 1, 1.6, 4),
-	Zebra = e(250, 1, 1.0, 4), -- S7 : apres les premiers buffles (niveau 1, 250 m)
-	Elephant = e(500, 2, 1, 1),
-	Ostrich = e(700, 2, 1, 3),
-	Giraffe = e(1000, 3, 1, 2),
-	Vulture = e(800, 4, 1, 1, FLY), -- Savane 4 dans le jeu de reference
-	Hyena = e(900, 3, 1, 3),
-	Lion = e(1000, 4, 1, 2), -- reference : apres 1 000 m
-	Leopard = e(1500, 5, 1, 1),
-	Cheetah = e(2000, 5, 1, 1),
-	Flamingo = e(1200, 3, 1, 3), -- vol de flamants pres des points d'eau, apres la Girafe
+	Zebra = e(300, 1, 1.0, 4), -- S7 puis T2 : apres les premiers buffles (niveau 1, 300 m)
+	Elephant = e(600, 2, 1, 1),
+	Ostrich = e(900, 2, 1, 3),
+	Hyena = e(1000, 3, 1, 3),
+	Giraffe = e(1300, 3, 1, 2), -- reference : apres 1 000 m
+	Vulture = e(1000, 4, 1, 1, FLY), -- Savane 4 dans le jeu de reference
+	Lion = e(1300, 4, 1, 2), -- reference : apres 1 000 m
+	Flamingo = e(1600, 4, 1, 3), -- vol de flamants pres des points d'eau, apres la Girafe
+	Leopard = e(1800, 5, 1, 1),
+	Cheetah = e(2100, 5, 1, 1),
 	-- Ile 2 : Jungle (10) ; la zone Jungle commence a 1 500 m dans la boucle des zones
 	Gorilla = e(0, 1, 1.3, 3),
 	Crocodile = e(0, 1, 1, 2),

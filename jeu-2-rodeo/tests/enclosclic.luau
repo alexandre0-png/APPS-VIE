@@ -67,7 +67,8 @@ do
 			and text:find("Savane", 1, true) ~= nil
 			-- volet ecritures : « niveau » (glossaire), milliers et unite a espace insecable
 			and text:find("niveau 3", 1, true) ~= nil
-			and text:find("1 000 m", 1, true) ~= nil
+			-- equilibrage v112 (T2) : la Girafe arrive a 1 300 m (avant 1 000 m) : SpawnProgression.Table.Giraffe.MinDist
+			and text:find("1 300 m", 1, true) ~= nil
 	)
 	local leak = false
 	for _, v in ipairs(Variants.List.Giraffe or {}) do

@@ -1772,6 +1772,10 @@ local function startLeap(run, throwMult)
 		o[k] = v
 	end
 	o.AimMult = DeviceProfile.aimMult(run.Player:GetAttribute("WRInput"))
+	-- saut adaptatif (equilibrage v112, T6) : l'arc s'ajuste a l'animal vise devant (bornes Flight.airBounds, identiques
+	-- sur tous les appareils) ; jamais pour une projection de colere (saut force)
+	o.Specs = liveSpecs(run)
+	o.NoAim = throwMult ~= nil
 	opts = o
 	run.Flight = Flight.new(
 		{ X = run.X, Z = run.Z, Y = seat, Speed = run.Speed, LateralVel = run.Vel, Distance = run.Distance },

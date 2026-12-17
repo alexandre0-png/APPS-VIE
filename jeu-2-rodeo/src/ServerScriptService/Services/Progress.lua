@@ -458,16 +458,18 @@ function Progress.claimChest(player)
 	return { ok = true, gained = receipt.Gained }
 end
 
--- Tirage des variantes d'une course (Track:SetContext) : gate "intro" tant que le joueur debute (aucune ile terminee et
--- moins de GameConfig.Variants.FullUnlockSpecies especes possedees), niveau d'exploration de l'ile courante.
+-- Tirage des variantes d'une course (Track:SetContext) : palier Variants.gateFor (equilibrage v112 : "intro" jusqu'a la fin
+-- du niveau 3 de la premiere ile, "mid" ensuite, toutes les variantes apres une ile terminee), niveau d'exploration de
+-- l'ile courante.
 function Progress.variantGate(data)
 	local done = 0
 	for _ in pairs(Progress.islandsDone(data)) do
 		done += 1
 	end
-	local level = (Progress.exploreLevels(data))[Progress.activeIsland(data)] or 1
+	local levels = Progress.exploreLevels(data)
+	local level = levels[Progress.activeIsland(data)] or 1
 	return {
-		Gate = Variants.gateFor(done, #(data.Discovered or {}), GameConfig),
+		Gate = Variants.gateFor(done, #(data.Discovered or {}), GameConfig, levels[ProgressionTables.Order[1]]),
 		Level = math.min(level, 5),
 	}
 end

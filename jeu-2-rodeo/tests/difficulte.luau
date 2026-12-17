@@ -1,6 +1,6 @@
--- Tests Lune de la DIFFICULTE (regles R10, R11) : courbe de vitesse selon la distance (depart lent, plafond ~2,2x apres
--- 2 000 m), zone d'accroche du lasso qui retrecit (9 -> ~4,5 studs a 2 000 m, plancher 4), rangees d'obstacles plus
--- rapprochees avec la distance. Simulation : un bot PARFAIT (connait le chemin libre, reagit sans delai) passe 5 000 m ;
+-- Tests Lune de la DIFFICULTE (regles R10, R11) : courbe de vitesse selon la distance (depart lent ; equilibrage v112 :
+-- long milieu lent puis exponentielle tardive jusqu'au plafond, detail dans equilibrage.luau), zone d'accroche du lasso qui
+-- retrecit (9 -> ~4,5 studs a 2 000 m, puis 3,6 vers 8 000 m), rangees d'obstacles plus rapprochees avec la distance. Simulation : un bot PARFAIT (connait le chemin libre, reagit sans delai) passe 5 000 m ;
 -- un bot HUMAIN (ne voit que ce qui est a l'ecran, reagit en 0,35 s, choisit le couloir libre le plus proche) meurt avant
 -- 5 000 m. Logique PURE (GameConfig.Difficulty, Rules, Flight, Segments en lecture, CameraRig).
 local process = require("@lune/process")
@@ -25,12 +25,19 @@ local D = cfg.Difficulty
 local base = animals.Buffalo.Speed
 
 -- 1. Courbe de vitesse : documentee, monotone, bornee
-check("table Difficulty documentee dans GameConfig", type(D) == "table" and type(D.SpeedCurve) == "table")
+check("table Difficulty documentee dans GameConfig", type(D) == "table" and type(D.SpeedModel) == "table")
 check("depart lent : 60 % de la vitesse de base", math.abs(Rules.speedFactor(0, cfg) - 0.6) < 1e-9)
-check("plafond ~2,2x apres 2 000 m", math.abs(Rules.speedFactor(2000, cfg) - 2.2) < 1e-9)
-check("plafond tenu au-dela", Rules.speedFactor(300000, cfg) == Rules.speedFactor(2000, cfg))
+-- equilibrage v112 (T5) : « deja tres rapide vers 1 300 m » : l'ancien plafond 2,2x a 2 000 m devient <= 1,3x a 2 000 m,
+-- et le plafond (FactorMax) n'est atteint que vers 8 000 m
+check("milieu lent : <= 1,3x a 2 000 m", Rules.speedFactor(2000, cfg) <= 1.3)
+check(
+	"plafond FactorMax atteint tard (>= 7 500 m) et tenu au-dela",
+	Rules.speedFactor(7500, cfg) < D.SpeedModel.FactorMax
+		and Rules.speedFactor(300000, cfg) == D.SpeedModel.FactorMax
+		and Rules.speedFactor(1e9, cfg) == D.SpeedModel.FactorMax
+)
 local prev, mono = -math.huge, true
-for d = 0, 6000, 5 do
+for d = 0, 12000, 5 do
 	local f = Rules.speedFactor(d, cfg)
 	mono = mono and f >= prev - 1e-12
 	prev = f
@@ -71,16 +78,22 @@ end
 -- 2. Lasso : zone d'accroche qui retrecit, plancher
 check("zone d'accroche : 9 au depart", Flight.radius(0, cfg) == 9)
 check("zone d'accroche : ~4,5 a 2 000 m", math.abs(Flight.radius(2000, cfg) - 4.5) < 1e-6)
-check("zone d'accroche : plancher 4", Flight.radius(1e9, cfg) == 4)
+-- equilibrage v112 : la zone continue de retrecir apres 2 000 m (plancher 4 -> 3,6 vers 8 000 m : plus strict)
+check("zone d'accroche : plancher 3,6 (vers 8 000 m)", Flight.radius(1e9, cfg) == 3.6)
+check(
+	"zone d'accroche : continue de retrecir apres 2 000 m",
+	Flight.radius(5000, cfg) < Flight.radius(2000, cfg) and Flight.radius(7900, cfg) > 3.6
+)
 prev, mono = math.huge, true
-for d = 0, 6000, 10 do
+for d = 0, 12000, 10 do
 	local r = Flight.radius(d, cfg)
-	mono = mono and r <= prev + 1e-12 and r >= 4
+	mono = mono and r <= prev + 1e-12 and r >= 3.6
 	prev = r
 end
-check("zone d'accroche : monotone decroissante, jamais sous 4", mono)
+check("zone d'accroche : monotone decroissante, jamais sous 3,6", mono)
 check("plongeon : retrecit dans la meme proportion", Flight.diveRange(cfg, 2000) < Flight.diveRange(cfg, 0))
-check("plongeon : portee de depart inchangee (16)", Flight.diveRange(cfg, 0) == cfg.Flight.DiveRange)
+-- equilibrage v112 : portee de depart 16 -> 14 (saut adaptatif ; tolerance resserree)
+check("plongeon : portee de depart = DiveRange (14)", Flight.diveRange(cfg, 0) == cfg.Flight.DiveRange and cfg.Flight.DiveRange == 14)
 
 -- 3. Densite : rangees plus rapprochees avec la distance
 do
@@ -241,29 +254,45 @@ do
 	-- graines (CRITERE AFFAIBLI a la fusion : avant, 6/6), et q^60 < 1e-3.
 	-- retours v103 (saut x1,4, tests/retours3course.luau) : 12 -> 200 graines (critere RENFORCE, memes seuils ; mesure a
 	-- la base c95d5c9 : bot humain mort sur 92/200 graines, bot parfait >= 5 000 m sur les 200)
+	-- EQUILIBRAGE v112 (T5 « le milieu doit etre lent, l'acceleration forte a la fin, exponentielle ») : entre 2 000 et
+	-- 5 000 m la vitesse du buffle (42) est maintenant 54 -> 88 studs/s (avant : plafond 84 des 2 000 m). Mesure : le bot
+	-- humain meurt avant 5 000 m sur ~32 % des graines (avant 46 %). CRITERE LEGEREMENT AFFAIBLI, consequence directe de la
+	-- demande : « >= 1/3 avant 5 000 m » devient « >= 30 % avant 5 000 m » ; en contrepartie, deux criteres plus forts :
+	-- >= 1/3 avant 7 000 m et >= 95 % avant 12 000 m (simulation menee jusqu'a 12 000 m au lieu d'une extrapolation seule ;
+	-- l'extrapolation q^60 est gardee). Le bot parfait doit toujours franchir 5 000 m.
 	local SEEDS = 200
 	local perfectMin, humanDeaths, humanSum = math.huge, 0, 0
+	local deaths7, deaths12 = 0, 0
 	for seed = 1, SEEDS do
 		perfectMin = math.min(perfectMin, simulate(seed * 101, false, 5000))
-		local hd = simulate(seed * 101, true, 5000)
-		humanSum += hd
+		local hd = simulate(seed * 101, true, 12000)
+		humanSum += math.min(hd, 5000)
 		if hd < 5000 then
 			humanDeaths += 1
+		end
+		if hd < 7000 then
+			deaths7 += 1
+		end
+		if hd < 12000 then
+			deaths12 += 1
 		end
 	end
 	local q = 1 - humanDeaths / SEEDS
 	print(
 		string.format(
-			"  simulation : bot parfait >= %.0f m ; bot humain (0,35 s) mort avant 5 000 m sur %d/%d graines (moyenne %.0f m), survie extrapolee a 300 000 m = %.2g",
+			"  simulation : bot parfait >= %.0f m ; bot humain (0,35 s) mort avant 5 000 m sur %d/%d graines, avant 7 000 m sur %d, avant 12 000 m sur %d ; survie extrapolee a 300 000 m = %.2g",
 			perfectMin,
 			humanDeaths,
 			SEEDS,
-			humanSum / SEEDS,
+			deaths7,
+			deaths12,
 			q ^ 60
 		)
 	)
 	check("bot parfait : franchit 5 000 m sans erreur (la course est juste)", perfectMin >= 5000)
-	check("bot humain (reaction 0,35 s) : meurt avant 5 000 m sur au moins 1/3 des graines", humanDeaths >= SEEDS / 3)
+	check("bot humain (reaction 0,35 s) : meurt avant 5 000 m sur au moins 30 % des graines", humanDeaths >= SEEDS * 0.3)
+	check("bot humain : meurt avant 7 000 m sur au moins 1/3 des graines", deaths7 >= SEEDS / 3)
+	check("bot humain : meurt avant 12 000 m sur au moins 95 % des graines", deaths12 >= SEEDS * 0.95)
 	check("bot humain : 300 000 m pas facile (survie extrapolee < 0,1 %)", q ^ 60 < 1e-3)
 end
 

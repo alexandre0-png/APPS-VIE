@@ -24,15 +24,23 @@ check(
 )
 check("hauteur croissante avec la vitesse", Flight.peak(20, cfg) < Flight.peak(60, cfg))
 check("distance croissante avec la vitesse", Flight.distance(30, cfg) < Flight.distance(60, cfg))
-check("duree bornee", Flight.airTime(1e9, cfg) == f.AirMax and Flight.airTime(-5, cfg) == f.AirBase)
+-- equilibrage v112 (T6) : la duree NOMINALE plafonne a AirNominalMax (1,7 s) ; le saut adaptatif peut aller jusqu'a AirMax
+check(
+	"duree bornee",
+	Flight.airTime(1e9, cfg) == f.AirNominalMax
+		and f.AirNominalMax <= f.AirMax
+		and Flight.airTime(-5, cfg) == f.AirBase
+)
 check("hauteur bornee", Flight.peak(1e9, cfg) == f.PeakMax)
 
 -- 2. Difficulte progressive : le cercle retrecit puis se stabilise
 check("rayon initial = CatchRadius", Flight.radius(0, cfg) == f.CatchRadius)
 check(
 	"v87 : zone d'accroche raisonnable (8 a 10 studs, au lieu de ~21,7)",
-	-- refonte A (R10) : plancher abaisse a 4 (zone d'accroche 9 -> 4,5 a 2 000 m, Difficulty) au lieu de 6..8
-	f.CatchRadius >= 8 and f.CatchRadius <= 10 and f.RangeMin >= 4 and f.RangeMin <= f.CatchRadius
+	-- refonte A (R10) : plancher abaisse a 4 (zone d'accroche 9 -> 4,5 a 2 000 m, Difficulty) au lieu de 6..8 ;
+	-- equilibrage v112 : plancher 3,6 atteint vers 8 000 m (« 300 000 m pas facile ») : borne basse 4 -> 3,5 (plus strict
+	-- pour le joueur, pas plus indulgent)
+	f.CatchRadius >= 8 and f.CatchRadius <= 10 and f.RangeMin >= 3.5 and f.RangeMin <= f.CatchRadius
 )
 check("v87 : portee du plongeon > zone d'accroche, bornee", f.DiveRange > f.CatchRadius and f.DiveRange <= 20)
 check("rayon : distance NaN = rayon initial", Flight.radius(0 / 0, cfg) == f.CatchRadius)

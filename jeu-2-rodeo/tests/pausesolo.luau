@@ -82,6 +82,10 @@ Rules.obstacleHit = function()
 	return false
 end
 w.GameConfig.Hitbox.AnimalHalfWidth = -1e6
+-- equilibrage v112 : sans plafond a 2 000 m, la vitesse devient exponentielle ; apres ~2 min de course sans pilotage, la
+-- fenetre « obstacle proche » (0,8 s de course) couvre plusieurs rangees et toute pause est refusee (« danger », regle
+-- inchangee). Ce banc teste la pause, pas la vitesse : vitesse tenue au milieu de courbe (partie exponentielle coupee).
+w.GameConfig.Difficulty.SpeedModel.ExpScale = 0
 local Progress = w.module("Services/Progress")
 local lastRunEnd = nil
 local realOnRunEnd = Progress.onRunEnd
