@@ -84,7 +84,7 @@ function ReceiptCore:_process(info, purchaseId: string): string
 		state = "granted",
 		kind = product.kind,
 		key = product.key,
-		robux = product.def.robux,
+		robux = tonumber(info.CurrencySpent) or product.def.robux, -- Robux réellement dépensés (repli : prix configuré)
 		at = d.now(),
 	}
 	if not d.write(player, purchaseId, record) then

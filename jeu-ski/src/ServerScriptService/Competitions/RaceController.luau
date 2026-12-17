@@ -362,7 +362,16 @@ local function finalize(self, race, now: number)
 				flags[e.key] = result
 				pcall(self.registry.submit, race.trackId, race.mode, e.key, e.time, now)
 				if d.boards then
-					pcall(d.boards.submitRaceTime, d.boards, race.trackId, race.mode, e.key, e.time, now)
+					pcall(
+						d.boards.submitRaceTime,
+						d.boards,
+						race.trackId,
+						race.mode,
+						e.key,
+						e.time,
+						now,
+						{ day = result.isDayBest == true, week = result.isWeekBest == true, all = result.isPersonalBest == true }
+					)
 				end
 			end
 		end

@@ -19,7 +19,9 @@ ProductsModel.State = {
 local S = ProductsModel.State
 
 -- state : { owned : { [key] = true } } renvoyé par la remote ProductsState.
-function ProductsModel.rows(products, items, owned: { [string]: boolean }?)
+-- blocked : { [clé] = true } (prix réel différent du prix configuré : vente bloquée par le serveur) ;
+-- season : { nameKey, endsAt, saleOpen } (fin de saison affichée pour le Season Pass premium ; endsAt 0 = aucune fin annoncée).
+function ProductsModel.rows(products, items, owned: { [string]: boolean }?, blocked: { [string]: boolean }?, season: any?)
 	local out = {}
 	for _, key in ProductsModel.Order do
 		local def = products.GamePasses[key] or products.Bundles[key] or products.DevProducts[key]
@@ -37,7 +39,10 @@ function ProductsModel.rows(products, items, owned: { [string]: boolean }?)
 				kind = kind,
 				robux = def.robux,
 				priceLabel = "R$ " .. tostring(def.robux),
-				onSale = def.onSale == true and def.id ~= 0,
+				onSale = def.onSale == true and def.id ~= 0 and not (blocked and blocked[key]) and not (def.season and season and season.saleOpen == false),
+				seasonNameKey = if def.season and season then season.nameKey else nil,
+				seasonEndsAt = if def.season and season and type(season.endsAt) == "number" and season.endsAt > 0 then season.endsAt else nil,
+				seasonEnding = def.season and season ~= nil and season.saleOpen == false,
 				nameKey = def.nameKey,
 				descKey = def.descKey,
 				iconFile = def.iconFile,

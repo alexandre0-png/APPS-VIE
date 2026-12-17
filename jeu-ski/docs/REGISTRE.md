@@ -15,7 +15,7 @@ Plus tard (P2, pas encore créées) : PNJ/IA, Audio, Météo/jour-nuit, Social/c
 
 ## Intégration (branche `claude/ski-integration`) — état au 2026-12-14
 Fusionné (dernières versions) : socle Technique, Montagne 0ceb9b5a, Économie 9df0c73d, Compétitions a4a33bd, Boutique be827b0, Interface a59b0389, Glisse 7ff8d05. En attente de fusion : Glisse 3c1c647 (zones deepSnow).
-Contrôle : `scripts/check-game.sh jeu-ski` vert (stylua, selene std hors-ligne, rojo build, toutes les suites Lune). Rien n'est testé dans Roblox Studio (décision : pas de test Studio avant la version finale). Rien n'est publié ; aucun produit créé, tout `onSale = false`.
+Contrôle : `scripts/check-game.sh jeu-ski` vert (stylua, selene std hors-ligne, rojo build, toutes les suites Lune). Rien n'est testé dans Roblox Studio (décision : pas de test Studio avant la version finale). État produits au 2026-12-17 : 5 produits créés et EN VENTE (ordre utilisateur « publie en live »), expérience privée ; voir A_FAIRE_UTILISATEUR.md.
 
 | Système | Session | Statut |
 |---|---|---|
