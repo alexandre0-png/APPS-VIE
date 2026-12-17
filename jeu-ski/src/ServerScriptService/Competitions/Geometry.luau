@@ -15,10 +15,6 @@ function Geometry.validVec(p: any): boolean
 	return Geometry.isFinite(p.X) and Geometry.isFinite(p.Y) and Geometry.isFinite(p.Z)
 end
 
-function Geometry.vec(x: number, y: number, z: number)
-	return { X = x, Y = y, Z = z }
-end
-
 function Geometry.dist(a, b): number
 	local dx, dy, dz = a.X - b.X, a.Y - b.Y, a.Z - b.Z
 	return math.sqrt(dx * dx + dy * dy + dz * dz)
@@ -27,21 +23,6 @@ end
 function Geometry.horizontalDist(a, b): number
 	local dx, dz = a.X - b.X, a.Z - b.Z
 	return math.sqrt(dx * dx + dz * dz)
-end
-
--- Plus proche approche du point `c` sur le segment [a, b].
--- Retour : distance minimale, paramètre s ∈ [0, 1] du point le plus proche.
-function Geometry.segmentPointClosest(a, b, c): (number, number)
-	local abx, aby, abz = b.X - a.X, b.Y - a.Y, b.Z - a.Z
-	local len2 = abx * abx + aby * aby + abz * abz
-	local s = 0
-	if len2 > 1e-12 then
-		s = ((c.X - a.X) * abx + (c.Y - a.Y) * aby + (c.Z - a.Z) * abz) / len2
-		s = math.clamp(s, 0, 1)
-	end
-	local px, py, pz = a.X + abx * s, a.Y + aby * s, a.Z + abz * s
-	local dx, dy, dz = c.X - px, c.Y - py, c.Z - pz
-	return math.sqrt(dx * dx + dy * dy + dz * dz), s
 end
 
 -- Première entrée du segment [a, b] dans la sphère (c, r). Retour : s ∈ [0, 1] ou nil.
