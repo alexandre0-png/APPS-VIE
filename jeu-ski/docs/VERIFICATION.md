@@ -17,8 +17,8 @@ Tests de mutation faits à la main : retirer le contrôle de verrou à la sauveg
 
 NON TESTÉ (Studio / serveur live requis) : colle Roblox (`init.luau` des services, `Main.server.luau`, `PerfReporter.client.luau`), vrai DataStore (latence, budgets, UpdateAsync concurrent entre serveurs réels), réplication/propriété réseau pour l'anti-triche, kicks et messages localisés, BindToClose réel, perf à 40-100 joueurs.
 
-## État de l'intégration (claude/ski-integration 4a42ba2, 2026-12-17)
-`scripts/check-game.sh jeu-ski` : vert, 91 contrôles (stylua, selene, rojo build, suites Lune). Build figé : `build/SkiSnowBattle_4a42ba2.rbxl`.
+## État de l'intégration (claude/ski-integration 9aa5ff7, 2026-12-17)
+`scripts/check-game.sh jeu-ski` : vert, 91 contrôles (stylua, selene, rojo build, suites Lune). Build figé : `build/SkiSnowBattle_9aa5ff7.rbxl`.
 Démarrage à froid (`tests/cold_start.luau`) : les 15 services de Main démarrent avec leur vrai code ; 8 joueurs entrent, agissent puis partent sans laisser d'état.
 
 ### Non vert (tenu à jour par Technique)
