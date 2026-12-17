@@ -12,6 +12,9 @@ local DecorModels = require(ReplicatedStorage:WaitForChild("Config"):WaitForChil
 
 local DecorSwap = {}
 
+-- Gares couvertes (préfixe de 15 caractères de Gondola_Station*).
+local INTERIOR: { [string]: boolean } = { ["Gondola_Station"] = true }
+
 local sizes: { [string]: { number } } = {}
 for _, m in ipairs(DecorModels.Models) do
 	sizes[m.name] = m.size
@@ -68,6 +71,9 @@ function DecorSwap.swap(placeholder: Instance, modelName: string): boolean
 			(clone :: any).CFrame = base * CFrame.new(0, (clone :: any).Size.Y / 2, 0)
 		end
 		clone:SetAttribute("SwappedFrom", placeholder.Name)
+		if INTERIOR[string.sub(modelName, 1, 15)] or string.sub(modelName, 1, 13) == "Carpet_Canopy" then
+			CollectionService:AddTag(clone, "Interior") -- gares couvertes et tapis couvert : la neige est coupée à l'intérieur (Ambiances)
+		end
 		-- Pièces lumineuses nommées par Blender : `Fenetres` (fenêtres) et `Lueur` (lampadaires) rejoignent le cycle jour/nuit (Ambiances).
 		for _, d in ipairs(clone:GetDescendants()) do
 			if d:IsA("BasePart") then

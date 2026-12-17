@@ -121,6 +121,9 @@ local function build(lift: any): LiftRuntime
 		CollectionService:AddTag(pad, "DecorPlaceholder")
 	end
 	CollectionService:AddTag(pad, "LiftBoard")
+	if lift.type == "gondola" or lift.type == "carpet" then
+		CollectionService:AddTag(pad, "Interior") -- gare couverte / tapis couvert : neige coupée à l'intérieur
+	end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Monter" -- repli ; LiftHud (client) remplace par le texte localisé (clé lift.board)
 	prompt.ObjectText = lift.name

@@ -35,6 +35,8 @@ local libs = {
 local mobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 local quality = if mobile then F.mobileQuality else 1
 local radius = if mobile then F.radius.mobile else F.radius.pc
+local maxItems = if mobile then F.maxItems.mobile else F.maxItems.pc
+local activeItems = 0 -- éléments vivants (plafond maxItems)
 
 local root = Instance.new("Folder")
 root.Name = "ForestLocal"
@@ -169,7 +171,7 @@ local function instantiate(parent: Instance, item: any, variant: string)
 end
 
 -- ===== Blocs =====
-type Chunk = { key: string, cx: number, cz: number, band: number, folder: Folder? }
+type Chunk = { key: string, cx: number, cz: number, band: number, folder: Folder?, count: number }
 local chunks: { [string]: Chunk } = {}
 local planCache: { [string]: { any } } = {}
 
@@ -221,6 +223,8 @@ local function destroyChunk(c: Chunk)
 	if c.folder then
 		c.folder:Destroy()
 	end
+	activeItems -= c.count
+	c.count = 0
 	chunks[c.key] = nil
 end
 
@@ -237,6 +241,9 @@ local function buildChunk(c: Chunk, camPos: Vector3)
 			folder.Name = "Forest_" .. c.key
 			local n = 0
 			for _, it in ipairs(items) do
+				if activeItems + n >= maxItems then
+					break -- plafond d'éléments atteint : le reste du bloc est omis (les plus proches ont été construits d'abord)
+				end
 				local center = Vector3.new((c.cx + 0.5) * F.chunk, it.y, (c.cz + 0.5) * F.chunk)
 				local dist = (center - Vector3.new(camPos.X, it.y, camPos.Z)).Magnitude
 				local variant = ForestPlan.modelFor(Forest, it.model, dist)
@@ -252,8 +259,14 @@ local function buildChunk(c: Chunk, camPos: Vector3)
 					end
 				end
 			end
+			if chunks[c.key] ~= c then
+				folder:Destroy()
+				return
+			end
 			folder.Parent = root -- parenté tardive : le bloc apparaît d'un coup
 			c.folder = folder
+			c.count = n
+			activeItems += n
 		end)
 		if not ok then
 			warn("[Forest] bloc " .. c.key .. " : " .. tostring(err))
@@ -319,7 +332,7 @@ RunService.Heartbeat:Connect(function(dt)
 	for _, w in ipairs(wanted) do
 		local key = w.cx .. ":" .. w.cz
 		if not chunks[key] and alive < F.maxChunks then
-			local c: Chunk = { key = key, cx = w.cx, cz = w.cz, band = w.band, folder = nil }
+			local c: Chunk = { key = key, cx = w.cx, cz = w.cz, band = w.band, folder = nil, count = 0 }
 			chunks[key] = c
 			buildChunk(c, camPos)
 			break

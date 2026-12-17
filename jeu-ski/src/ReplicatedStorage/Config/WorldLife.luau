@@ -51,6 +51,7 @@ WorldLife.Forest = {
 	itemsPerFrame = 40, -- éléments instanciés par image au maximum
 	mobileQuality = 0.5, -- part des éléments conservés sur mobile (amincissement uniforme déterministe)
 	maxChunks = 40, -- plafond de blocs vivants simultanément
+	maxItems = { pc = 1700, mobile = 650 }, -- plafond d'éléments (arbres + sous-bois) vivants ; mesuré au plus dense : ~1 300 à 900 studs, ~650 à 540 studs (avant amincissement mobile)
 }
 
 -- Vie ambiante (visuel local, déterministe en fonction de l'heure serveur ; aucun objet répliqué, aucun coût réseau).

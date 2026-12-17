@@ -261,6 +261,7 @@ function VillageBuilder.build(): Folder
 	sBody:SetAttribute("PlaceholderBuilding", true)
 	station:SetAttribute("ModelName", "Gondola_StationBottom")
 	CollectionService:AddTag(station, "DecorPlaceholder")
+	CollectionService:AddTag(station, "Interior") -- toit de gare : neige coupée dessous
 	station.Parent = buildings
 
 	-- Signalétique d'orientation (panneaux de la place).

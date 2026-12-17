@@ -102,6 +102,14 @@ H.test("revue transversale : swap par repères taggés, TerrainReady toujours po
 	H.ok(lift:find("waited < 180", 1, true) ~= nil, "attente de TerrainReady bornée")
 	H.ok(swapSrc:find('Instance.new("PointLight")', 1, true) ~= nil, "les pièces Lueur reçoivent une lumière")
 	H.ok(vis:find("BulkMoveTo", 1, true) ~= nil, "porteurs déplacés en bloc")
+	H.ok(
+		swapSrc:find('"Interior"', 1, true) ~= nil
+			and lift:find('"Interior"', 1, true) ~= nil
+			and fs.readFile(root .. "/ServerScriptService/Village/VillageBuilder.luau"):find('"Interior"', 1, true) ~= nil,
+		"tag Interior sur gares couvertes"
+	)
+	local lc = fs.readFile(root .. "/StarterPlayer/StarterPlayerScripts/Lifts/LiftClient.client.luau")
+	H.ok(lc:find('pcall(mod.hint, "lift")', 1, true) ~= nil, "indice UIController.hint(lift) à l'embarquement")
 end)
 
 H.finish("decor_swap")
