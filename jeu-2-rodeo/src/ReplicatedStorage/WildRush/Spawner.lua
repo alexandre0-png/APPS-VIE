@@ -28,11 +28,14 @@ local CONFIG = {
 	HighRarities = { Epic = true, Legendary = true }, -- au plus une apparition de ces raretes par segment
 	SegmentLength = 150,
 	LaneCount = 6,
-	MaxPerSegment = 8, -- budget serveur : 8 x 5 emplacements de piste (Segments.ringSize, Track.Update) = 40 modeles ;
-	-- cote client, AnimalAnimator n'anime que les 30 plus proches du cavalier (AnimLod.MaxActive)
-	-- Refonte B (mesures des videos : ~4-5 animaux par 100 m) : 6 -> 7,5 par segment de 150 studs (= m)
-	DensityStart = 6,
-	DensityEnd = 7.5,
+	-- FLUIDITE (B, retour v114 « parfois trop d'especes a cote dans les courses ») : budget 8 -> 6 par segment (30 modeles
+	-- pour 5 emplacements au lieu de 40) ; la regle « au plus WindowMax animaux par tranche de Window m » plafonne de toute
+	-- facon un segment de 150 m a ~6 animaux. Cote client, AnimalAnimator n'anime que les plus proches (AnimLod).
+	MaxPerSegment = 6,
+	-- Densite revue a la baisse (-25 %) : 6 -> 4,5 au depart, 7,5 -> 5,5 en fin de rampe (animaux attendus par 150 m) ;
+	-- refonte B (mesures des videos, ~4-5 animaux / 100 m) etait jugee trop chargee en jeu.
+	DensityStart = 4.5,
+	DensityEnd = 5.5,
 	DensityRampSegments = 40,
 	EdgeMargin = 12, -- studs libres en debut et fin de segment
 	ObstacleClearance = 14, -- distance mini a un obstacle (ou rangee) du meme couloir : egale a GameConfig.AnimalClearance
@@ -40,17 +43,33 @@ local CONFIG = {
 	SameLaneSpacing = 12, -- audit final E5 : meme couloir => ecart >= longueur max d'un animal (AssetGauge : 11,5) + 0,5
 	LaneWidth = 8, -- = GameConfig.LaneWidth (position X des couloirs pour MinSpacing)
 	-- Refonte B (R4) : repartition des groupes (solitaire, paire, trio, groupe de 4) ; jamais tous en groupe
-	GroupMix = { 0.3, 0.38, 0.21, 0.11 }, -- tirage ; mesure apres MaxGroup et placement : ~45/35/15/5
-	HerdMax = 4,
-	HerdLateral = { 3, 6 }, -- decalage lateral d'un membre au precedent (studs)
-	HerdDepth = { 6, 12 }, -- decalage en profondeur d'un membre au precedent (studs)
-	HerdSpread = 12, -- ecart maxi en profondeur entre deux membres voisins (= HerdDepth[2])
+	-- FLUIDITE (B) : plus de trio ni de groupe de 4 (incompatibles avec WindowMax = 2) ; paires plus rares et plus lachees
+	GroupMix = { 0.8, 0.2 }, -- tirage (seul, paire) ; mesure apres MaxGroup et placement : ~85 % de groupes seuls
+	HerdMax = 2,
+	HerdLateral = { 4, 7 }, -- decalage lateral d'un membre au precedent (studs) (avant 3-6)
+	HerdDepth = { 8, 13 }, -- decalage en profondeur d'un membre au precedent (studs) (avant 6-12)
+	HerdSpread = 13, -- ecart maxi en profondeur entre deux membres voisins (= HerdDepth[2])
+	-- FLUIDITE (B) : deux animaux de groupes differents restent a InterSpacing studs au moins (~2 longueurs de corps, un
+	-- tiers de la largeur du terrain de jeu 39) ; seuls les deux membres d'une paire peuvent etre plus proches (>= MinSpacing)
+	InterSpacing = 13,
+	-- au plus WindowMax animaux dans toute tranche de Window m de piste (toute la largeur : 39 studs <= 40), frontieres de
+	-- segment comprises (geom.Prev : animaux de la fin du segment precedent)
+	Window = 56, -- ~60 m (a 60, la « portee utile » de tests/equilibrage passait juste sous 60 %)
+	WindowMax = 2,
+	-- une seule espece NOUVELLE (jamais capturee : geom.Known) visible a la fois : deux apparitions d'especes nouvelles sont
+	-- separees d'au moins NewSpacing m (> ~258 studs de sol visible devant, CameraRig) ; un animal d'espece nouvelle est seul
+	NewSpacing = 280,
+	-- chefs de groupe (phase stratifiee) : ecart en PROFONDEUR >= LongSpacing avec les autres groupes, pour etaler les
+	-- animaux le long de la piste (deux solitaires cote a cote mangeaient la tranche de Window m et creusaient un trou)
+	LongSpacing = 24,
+	StartReach = 30, -- studs : premier animal de la course (segment 0) dans cette distance
+	LongMin = 16, -- ecart en profondeur minimal entre deux groupes, toutes phases (jamais deux animaux de front)
 	MinCross = 6, -- trio : aire mini (produit vectoriel) : jamais trois membres alignes
 	XHalf = 19.5, -- position laterale des animaux : +-19,5 (corps + 6 studs en deca du decor de plaine ; WildMotion)
 	XMargin = 4,
 	BodyHalf = 2, -- demi-largeur d'un corps d'animal (obstacle du couloir voisin, corps alignes)
 	GroupSpacing = 22, -- un nouveau groupe se pose a 22 studs au moins des animaux deja places (sauf repli)
-	PlacementTries = 24,
+	PlacementTries = 40, -- fluidite (B) : 24 -> 40 (tranche de Window m et InterSpacing plus exigeants)
 	-- audit v97 : ecart maxi (en profondeur) entre deux animaux consecutifs, frontieres de segment comprises (un animal a
 	-- moins de MaxGap/2 du debut et de la fin du segment). Simulation 200 graines, Savane niveau 1 (densite x0,8) : avant,
 	-- 11 % des ecarts depassaient 60 studs (pire 192) ; un animal solitaire est ajoute au milieu d'un trou (budget
@@ -283,21 +302,57 @@ function Spawner.planSegment(islandId: string, runSeed: number, seg: number, cat
 		end
 		return false
 	end
-	local function free(x, dist, gap): boolean
-		if math.abs(x) > xHalf or dist < margin or dist > L - margin or obstacleNear(x, dist) then
-			return false
+	-- animaux de la fin du segment precedent (Dist negative, relative au debut de ce segment) : tranche et espacement
+	local prev = {}
+	for _, p in ipairs(type(geom.Prev) == "table" and geom.Prev or {}) do
+		if type(p.X) == "number" and type(p.Dist) == "number" then
+			table.insert(prev, { X = p.X, Dist = p.Dist, Group = -1 })
 		end
-		for _, a in ipairs(placed) do
-			local dx, dz = a.X - x, a.Dist - dist
-			local d2 = dx * dx + dz * dz
-			if d2 < CONFIG.MinSpacing * CONFIG.MinSpacing or (gap and d2 < gap * gap) then
-				return false
+	end
+	-- au plus WindowMax animaux dans toute tranche de Window m : triplets tries d'etendue >= Window
+	local function windowOk(dist): boolean
+		local ds = { dist }
+		for _, list in ipairs({ prev, placed }) do
+			for _, a in ipairs(list) do
+				if math.abs(a.Dist - dist) < CONFIG.Window + 0.2 then
+					table.insert(ds, a.Dist)
+				end
 			end
-			if math.abs(dx) < CONFIG.BodyHalf * 2 and math.abs(dz) < CONFIG.SameLaneSpacing then
-				return false -- corps alignes l'un derriere l'autre : ecart >= longueur max d'un animal (11,5)
+		end
+		if #ds <= CONFIG.WindowMax then
+			return true
+		end
+		table.sort(ds)
+		for i = 1, #ds - CONFIG.WindowMax do
+			if ds[i + CONFIG.WindowMax] - ds[i] < CONFIG.Window + 0.2 then -- 0,2 : arrondi au dixieme de place()
+				return false
 			end
 		end
 		return true
+	end
+	local function free(x, dist, gap, group): boolean
+		if math.abs(x) > xHalf or dist < margin or dist > L - margin or obstacleNear(x, dist) then
+			return false
+		end
+		for _, list in ipairs({ prev, placed }) do
+			for _, a in ipairs(list) do
+				local dx, dz = a.X - x, a.Dist - dist
+				local d2 = dx * dx + dz * dz
+				if d2 < CONFIG.MinSpacing * CONFIG.MinSpacing or (gap and d2 < gap * gap) then
+					return false
+				end
+				if a.Group ~= group and d2 < CONFIG.InterSpacing * CONFIG.InterSpacing then
+					return false -- fluidite (B) : deux animaux de groupes differents jamais cote a cote
+				end
+				if a.Group ~= group and math.abs(dz) < (gap and CONFIG.LongSpacing or CONFIG.LongMin) then
+					return false -- groupes etales en profondeur (jamais deux animaux de front)
+				end
+				if math.abs(dx) < CONFIG.BodyHalf * 2 and math.abs(dz) < CONFIG.SameLaneSpacing then
+					return false -- corps alignes l'un derriere l'autre : ecart >= longueur max d'un animal (11,5)
+				end
+			end
+		end
+		return windowOk(dist)
 	end
 	local function place(species, rarity, x, dist, group)
 		x = math.floor(x * 10 + 0.5) / 10
@@ -315,6 +370,16 @@ function Spawner.planSegment(islandId: string, runSeed: number, seg: number, cat
 		table.insert(placed, a)
 		return a
 	end
+	-- x deplace d'au moins un couloir de refX, du cote ou il penche (de l'autre cote si la piste s'arrete) ; fluidite (B) :
+	-- l'ancien « x = -x » laissait deux groupes dans le couloir central (x ~ 0)
+	local function awayFrom(x, refX)
+		local side = x >= refX and 1 or -1
+		local nx = refX + side * (CONFIG.LaneWidth + math.abs(x - refX))
+		if math.abs(nx) > xHalf then
+			nx = refX - side * (CONFIG.LaneWidth + math.abs(x - refX))
+		end
+		return math.clamp(nx, -xHalf, xHalf)
+	end
 	-- espace LIBRE du segment (distances ou au moins un couloir est loin de tout obstacle), echantillonne tous les 0,5 stud
 	local freeD = {}
 	for k = 0, math.floor((L - 2 * margin) * 2) do
@@ -329,20 +394,71 @@ function Spawner.planSegment(islandId: string, runSeed: number, seg: number, cat
 	if #freeD == 0 or next(by) == nil then
 		return placed
 	end
+	-- fluidite (B) : une seule espece NOUVELLE visible a la fois (geom.Known = especes deja capturees ; sans table : aucun
+	-- filtre). geom.NewSpecies / geom.LastNew : derniere espece nouvelle posee et sa distance de course. Tant qu'elle peut
+	-- etre visible (< NewSpacing m), seules les especes connues ET cette espece-la sont tirees ; ensuite une autre espece
+	-- nouvelle peut apparaitre (une fois). Une ile sans espece connue commence donc par UNE espece nouvelle, pas cinq.
+	local known = type(geom.Known) == "table" and geom.Known or nil
+	local curNew = type(geom.NewSpecies) == "string" and geom.NewSpecies or nil
+	local newOk = known ~= nil
+		and (type(geom.LastNew) ~= "number" or startDist + margin - geom.LastNew >= CONFIG.NewSpacing)
+	local byKnown = nil
+	local function rebuildKnown()
+		byKnown = {}
+		for r, list in pairs(by) do
+			local ok = {}
+			for _, name in ipairs(list) do
+				if known[name] or name == curNew then
+					table.insert(ok, name)
+				end
+			end
+			if #ok > 0 then
+				byKnown[r] = ok
+			end
+		end
+		if next(byKnown) == nil then
+			byKnown = nil
+		end
+	end
+	if known then
+		rebuildKnown()
+	end
+	local function pickSpeciesAt()
+		local pool = (known and not newOk and byKnown) or by
+		local rarity = pickRarityAt(rng, pool, not hasHigh, mid)
+		if not rarity then
+			return nil, nil, false
+		end
+		local species = pickBiased(rng, pool[rarity], geom.WeightMultipliers, geom.MaxWeight)
+		local isNew = known ~= nil and not known[species]
+		if isNew then
+			newOk = false -- une espece nouvelle (meme celle d'avant) posee ici : pas d'autre espece nouvelle dans ce segment
+		end
+		if isNew and species ~= curNew then
+			-- la prochaine AUTRE espece nouvelle attendra NewSpacing m ; changement d'ile sans espece connue (pool vide) :
+			-- l'espece tiree devient la seule nouvelle de la suite (une seule de plus, au raccord des deux iles)
+			newOk = false
+			curNew = species
+			rebuildKnown()
+		end
+		return species, rarity, isNew
+	end
 	-- groupes : taille tiree (GroupMix), bornee par l'espece (MaxGroup) et le reste du segment
 	local groups, left = {}, n
 	while left > 0 do
-		local rarity = pickRarityAt(rng, by, not hasHigh, mid)
-		if not rarity then
+		local species, rarity, isNew = pickSpeciesAt()
+		if not species then
 			break
 		end
-		local species = pickBiased(rng, by[rarity], geom.WeightMultipliers, geom.MaxWeight)
 		local size = math.min(Spawner.groupSize(rng:NextNumber()), SpawnProgression.entry(species).MaxGroup, left)
+		if isNew then
+			size = 1
+		end
 		if CONFIG.HighRarities[rarity] then
 			size = 1 -- une seule apparition Epic / Legendary par segment, jamais en groupe
 			hasHigh = true
 		end
-		table.insert(groups, { Species = species, Rarity = rarity, Size = size })
+		table.insert(groups, { Species = species, Rarity = rarity, Size = size, New = isNew })
 		left -= size
 	end
 	local lastX = nil
@@ -356,13 +472,21 @@ function Spawner.planSegment(islandId: string, runSeed: number, seg: number, cat
 				hi = math.max(lo, math.floor(gi * #freeD / #groups))
 				gap = CONFIG.GroupSpacing
 			end
+			if gi == 1 and startDist == 0 then
+				-- depart (audit v97) : le premier animal reste a portee du canon (<= StartReach), meme avec des groupes etales
+				hi = lo
+				while hi < #freeD and freeD[hi + 1] <= CONFIG.StartReach do
+					hi += 1
+				end
+			end
 			local x = (rng:NextNumber() * 2 - 1) * xHalf
 			if lastX and math.abs(x - lastX) < CONFIG.LaneWidth and try <= CONFIG.PlacementTries / 2 then
-				x = -x -- jamais deux groupes dans le meme axe
+				x = awayFrom(x, lastX) -- jamais deux groupes dans le meme axe
 			end
 			local dist = freeD[rng:NextInteger(lo, hi)] + (rng:NextNumber() - 0.5) * 0.5
-			if free(x, dist, gap) then
+			if free(x, dist, gap, gi) then
 				anchor = place(g.Species, g.Rarity, x, dist, gi)
+				anchor.New = g.New or nil
 				break
 			end
 		end
@@ -385,7 +509,7 @@ function Spawner.planSegment(islandId: string, runSeed: number, seg: number, cat
 						local cross = (prev.X - p0.X) * (dist - p0.Dist) - (prev.Dist - p0.Dist) * (x - p0.X)
 						aligned = math.abs(cross) < CONFIG.MinCross
 					end
-					if not aligned and free(x, dist) then
+					if not aligned and free(x, dist, nil, gi) then
 						table.insert(members, place(g.Species, g.Rarity, x, dist, gi))
 						break
 					end
@@ -400,7 +524,12 @@ function Spawner.planSegment(islandId: string, runSeed: number, seg: number, cat
 	local maxGap = geom.MaxGap or CONFIG.MaxGap
 	local filled = 0
 	while maxGap and #placed < CONFIG.MaxPerSegment and filled < CONFIG.GapFillMax do
-		local ds = { -maxGap / 2 }
+		-- fluidite (B) : le dernier animal REEL du segment precedent (geom.Prev) borne le trou quand il est connu
+		local lastPrev = -maxGap / 2
+		for _, p in ipairs(prev) do
+			lastPrev = math.max(lastPrev, p.Dist)
+		end
+		local ds = { lastPrev }
 		for _, a in ipairs(placed) do
 			table.insert(ds, a.Dist)
 		end
@@ -426,20 +555,34 @@ function Spawner.planSegment(islandId: string, runSeed: number, seg: number, cat
 			return math.abs(p - mid0) < math.abs(q - mid0)
 		end)
 		local done = false
-		for ci = 1, math.min(#cands, 40), 4 do
+		for ci = 1, #cands, 2 do
 			local d = cands[ci]
-			for _ = 1, 6 do
+			if not windowOk(d) then
+				continue -- fluidite (B) : position sans place dans sa tranche de Window m : candidate suivante
+			end
+			local nearX = nil -- animal le plus proche en profondeur : le comblement se pose de l'autre cote (couloirs varies)
+			local nearD = math.huge
+			for _, a in ipairs(placed) do
+				if math.abs(a.Dist - d) < nearD then
+					nearD, nearX = math.abs(a.Dist - d), a.X
+				end
+			end
+			for xTry = 1, 12 do
 				local x = (rng:NextNumber() * 2 - 1) * xHalf
-				if free(x, d) then
-					local rarity = pickRarityAt(rng, by, not hasHigh, mid)
-					if rarity then
-						local species = pickBiased(rng, by[rarity], geom.WeightMultipliers, geom.MaxWeight)
+				if nearX and xTry <= 6 and math.abs(x - nearX) < CONFIG.LaneWidth then
+					x = awayFrom(x, nearX)
+				end
+				local gid = #groups + filled + 1
+				if free(x, d, nil, gid) then
+					local species, rarity, isNew = pickSpeciesAt()
+					if species then
 						if CONFIG.HighRarities[rarity] then
 							hasHigh = true
 						end
-						local a = place(species, rarity, x, d, #groups + filled + 1)
+						local a = place(species, rarity, x, d, gid)
 						a.GroupSize = 1
 						a.GapFill = true
+						a.New = isNew or nil
 						done = true
 					end
 					break

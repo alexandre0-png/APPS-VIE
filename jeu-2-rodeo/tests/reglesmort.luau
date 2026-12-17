@@ -186,11 +186,8 @@ do
 	check("R9 : module DangerFX supprime", not fs.isFile("src/StarterPlayer/StarterPlayerScripts/DangerFX.lua"))
 	local client = fs.readFile("src/StarterPlayer/StarterPlayerScripts/WildRushClient.client.lua")
 	check("R9 : client sans cablage DangerFX", client:find("DangerFX", 1, true) == nil)
-	local fauna = fs.readFile("src/StarterPlayer/StarterPlayerScripts/AmbientFauna.lua")
-	check(
-		"R9 : les oiseaux perches trouvent les obstacles seuls (sans DangerFX)",
-		fauna:find("obstacleSet", 1, true) ~= nil
-	)
+	-- fluidite (A) : les oiseaux perches (AmbientFauna) sont supprimes ; plus aucun decor ne lit les obstacles cote client
+	check("R9 : faune d'ambiance supprimee (plus d'oiseau perche)", not fs.isFile("src/StarterPlayer/StarterPlayerScripts/AmbientFauna.lua"))
 end
 
 print(string.format("reglesmort : %d OK, %d echec(s)", passed, failed))

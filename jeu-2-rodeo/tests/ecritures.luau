@@ -241,6 +241,7 @@ local TECH = {
 	["SaveMerge.lua"] = true,
 	["ZooName.lua"] = true,
 	["RenderDiag.lua"] = true,
+	["PerfStats.lua"] = true, -- fluidite (C) : ligne [Perf] de l'Output (diagnostic), jamais montree au joueur
 	["TestUnlock.lua"] = true,
 	["Album.lua"] = true,
 	["Strings.lua"] = true,

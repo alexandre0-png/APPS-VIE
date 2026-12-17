@@ -1,5 +1,6 @@
 -- Tests Lune des details de la 2e video de reference : logique PURE uniquement (HudText, HudLayout,
--- RiderGearMath, FaunaPlan) + controles textuels des budgets (FlightFX, AmbientFauna : sources lues, pas executees).
+-- RiderGearMath) + controles textuels des budgets (FlightFX : sources lues, pas executees). Fluidite (A) : la faune
+-- d'ambiance (FaunaPlan, AmbientFauna) est SUPPRIMEE ; la section 5 verifie desormais son absence.
 -- NON couvert ici (Studio requis, rendu JAMAIS vu) : apparence de l'anneau de lasso, chapeau,
 -- poncho, selle, traînée de cubes, buffles et oiseaux, flou/voile de « Continuer ? », axe reel de l'epaule R15.
 local fs = require("@lune/fs")
@@ -7,7 +8,6 @@ local process = require("@lune/process")
 local HudText = require("../src/ReplicatedStorage/WildRush/HudText")
 local HudLayout = require("../src/ReplicatedStorage/WildRush/HudLayout")
 local RiderGearMath = require("../src/ReplicatedStorage/WildRush/RiderGearMath")
-local FaunaPlan = require("../src/ReplicatedStorage/WildRush/FaunaPlan")
 
 local passed, failed = 0, 0
 local function check(name: string, cond: boolean)
@@ -97,33 +97,14 @@ do
 	)
 end
 
--- 5. FAUNE ----------------------------------------------------------------------------------------------------------------------
+-- 5. FAUNE D'AMBIANCE SUPPRIMEE (fluidite A, retour v114 « troupeaux noirs pas domptables ») ------------------------------
+-- Avant : 11 controles sur FaunaPlan (bande |x| 25-28, 2 a 4 buffles, budgets 9 buffles / 2 oiseaux). Le module n'existe plus :
+-- on controle qu'aucun troupeau decoratif ne peut revenir (modules absents, client sans cablage).
 do
-	local alive = 0
-	local seenBand = true
-	local countsOk = true
-	for seed = 1, 200 do
-		local plan = FaunaPlan.herd(seed, -500, alive % 6)
-		if plan then
-			seenBand = seenBand and math.abs(plan.X) >= FaunaPlan.BandMin and math.abs(plan.X) <= FaunaPlan.BandMax
-			countsOk = countsOk and plan.Count >= 2 and plan.Count <= 4 and #plan.Members == plan.Count
-			seenBand = seenBand and plan.Z < -500 - FaunaPlan.SpawnAhead + 1
-		end
-		alive += 1
-	end
-	check(
-		"troupeaux : toujours hors du terrain de jeu (|x| > 23 + 2) et avant les falaises (< 29)",
-		seenBand and FaunaPlan.BandMin > 25 and FaunaPlan.BandMax < 29
-	)
-	check("troupeaux : 2 a 4 buffles", countsOk)
-	check("budget : pas de troupeau si le plafond est atteint", FaunaPlan.herd(1, 0, FaunaPlan.MaxBuffalo) == nil)
-	check(
-		"budget : le reste du plafond borne la taille",
-		(FaunaPlan.herd(3, 0, FaunaPlan.MaxBuffalo - 2) :: any).Count == 2
-	)
-	check("budgets de faune", FaunaPlan.MaxBuffalo <= 9 and FaunaPlan.MaxBirds <= 2 and FaunaPlan.MaxHerds <= 3)
-	check("retrait des troupeaux depasses", FaunaPlan.expired(100, 0) and not FaunaPlan.expired(-100, 0))
-	check("oiseaux : plafonnes", not FaunaPlan.birdWanted(1, 1, FaunaPlan.MaxBirds))
+	check("faune : FaunaPlan supprime", not fs.isFile("src/ReplicatedStorage/WildRush/FaunaPlan.lua"))
+	check("faune : AmbientFauna supprime", not fs.isFile("src/StarterPlayer/StarterPlayerScripts/AmbientFauna.lua"))
+	local client = fs.readFile("src/StarterPlayer/StarterPlayerScripts/WildRushClient.client.lua")
+	check("faune : client sans cablage AmbientFauna", client:find('optional("AmbientFauna")', 1, true) == nil)
 end
 
 -- 6. BUDGETS DANS LES SOURCES (lecture de texte, pas d'execution) -----------------------------------------------------------
@@ -141,12 +122,6 @@ do
 	check(
 		"trainee beige pale + anneau dore a la capture presents",
 		flight:find("TRAIL", 1, true) ~= nil and flight:find("anneau de cubes dores", 1, true) ~= nil
-	)
-	local fauna = src("StarterPlayer/StarterPlayerScripts/AmbientFauna.lua")
-	check(
-		"faune : sans collision et jamais ciblable (aucun AnimalName)",
-		fauna:find("CanCollide = false", 1, true) ~= nil and fauna:find("AnimalName", 1, true) == nil
-			or fauna:find('SetAttribute("AnimalName"', 1, true) == nil
 	)
 	local gear = src("StarterPlayer/StarterPlayerScripts/RiderGear.lua")
 	check(

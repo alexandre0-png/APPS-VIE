@@ -779,6 +779,17 @@ local function events(player, action)
 	return out
 end
 
+-- fluidite (C) : le serveur ne deplace plus les modeles des sauvages ; leur position publiee (ce que le client affiche,
+-- WildSync : attribut WS, repere monde) remplace le pivot du modele pour le bot et les controles d'errance
+local function wildPos(m)
+	local ws = rawget(m, "_attrs").WS
+	if ws ~= nil then
+		local wv = rawget(m, "_attrs").WV
+		return wv and ws + wv * 0.05 or ws -- instantane de 0 a 0,1 s : extrapole de 50 ms en moyenne (comme WildView)
+	end
+	return m:GetPivot().Position
+end
+
 local function trackFolder(player)
 	local tracks = workspace.WildRushWorld.Tracks
 	return tracks:FindFirstChild(tostring(player.UserId))
@@ -961,7 +972,7 @@ local function bot(player, seconds, noLeap)
 				and m.Name ~= "BuffleAlpha"
 				and m.Name ~= "ElephantAncestral"
 			then
-				local pv = m:GetPivot().Position
+				local pv = wildPos(m)
 				local ahead, dx = z - pv.Z, pv.X - originX - x
 				if ahead > 6 and ahead < 45 and math.abs(dx) < 26 and (not bestAhead or ahead < bestAhead) then
 					bestAhead, bestDx = ahead, dx
@@ -1659,7 +1670,6 @@ do
 		"RideFX",
 		"RenderDiag",
 		"RiderGear",
-		"AmbientFauna",
 		"HubZoo",
 		"LaunchCannon",
 		"UiKit",
@@ -2608,6 +2618,10 @@ do
 				+ GameConfigModule.SeatHeight
 			local visualSeat = rawget(rideMount, "_attrs").SeatY
 			local x0, z0 = 40, -500
+			-- fluidite (B) : la course du bot peut finir monture en colere (secousse « buck » jouee par RideFX) selon la piste
+			-- tiree ; ce banc mesure le LISSAGE seul : monture remise au galop calme (la secousse n'est pas un defaut de lissage)
+			rawget(rideMount, "_attrs").Tantrum = false
+			rawget(rideMount, "_attrs").AnimState = "run"
 			root.CFrame = roblox.CFrame.new(x0, seatServer, z0)
 			rideMount:PivotTo(roblox.CFrame.new(x0, 0, z0))
 			renderSteps.WildRushRide(1 / 60)
@@ -4752,7 +4766,7 @@ do
 				and rawget(m, "_parent").Name == "Segment"
 				and m.Name ~= "Runaway"
 			then
-				table.insert(out, { m, m:GetPivot().Position.X })
+				table.insert(out, { m, wildPos(m).X })
 			end
 		end
 		return out
@@ -4763,7 +4777,7 @@ do
 	for _, pair in ipairs(before) do
 		if pair[1].Parent ~= nil then
 			total += 1
-			if math.abs(pair[1]:GetPivot().Position.X - pair[2]) > 0.05 then
+			if math.abs(wildPos(pair[1]).X - pair[2]) > 0.05 then
 				moved += 1
 			end
 		end

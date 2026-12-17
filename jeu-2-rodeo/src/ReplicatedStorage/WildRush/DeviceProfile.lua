@@ -39,7 +39,7 @@ DeviceProfile.DEBOUNCE = { Pc = 0.12, Touch = 0.35, Pad = 0.12 }
 DeviceProfile.QUALITY = {
 	Low = {
 		Scenery = "Low",
-		AnimMaxFull = 8,
+		AnimMaxFull = 6, -- fluidite (C) : AnimLod.MaxFullMobile 8 -> 6
 		Particles = 0.4, -- debit des emetteurs x0,4 (= IslandFx.Budgets.Low.RateScale)
 		SoftShadows = false, -- ShadowSoftness 0 (LightingProfiles.forQuality)
 		Bloom = false,
@@ -50,7 +50,7 @@ DeviceProfile.QUALITY = {
 	},
 	High = {
 		Scenery = "High",
-		AnimMaxFull = 16,
+		AnimMaxFull = 14, -- fluidite (C) : AnimLod.MaxFullDesktop 16 -> 14
 		Particles = 1,
 		SoftShadows = true,
 		Bloom = true,

@@ -473,14 +473,19 @@ local function updateBirds(pos, zone)
 	end
 	local B = Scenery.Birds
 	local t = os.clock()
-	local color = rgb(Scenery.partColor(zone, "Bird", 1))
+	-- fluidite (C) : couleur reecrite seulement au changement de zone (avant : 6 ecritures de Color a chaque image)
+	local recolor = birds.Zone ~= zone
+	local color = recolor and rgb(Scenery.partColor(zone, "Bird", 1)) or nil
+	birds.Zone = zone
 	for i, wings in ipairs(birds.Items) do
 		local pose = Scenery.birdPose(state.Seed or 0, i, t)
 		local body = CFrame.new(pos.X + pose.X, pose.Y, pos.Z + pose.Z) * CFrame.Angles(0, pose.Yaw, 0)
 		wings.Left.CFrame = body * CFrame.Angles(0, 0, -pose.Flap) * CFrame.new(-B.Span / 2, 0, 0)
 		wings.Right.CFrame = body * CFrame.Angles(0, 0, pose.Flap) * CFrame.new(B.Span / 2, 0, 0)
-		wings.Left.Color = color
-		wings.Right.Color = color
+		if recolor then
+			wings.Left.Color = color
+			wings.Right.Color = color
+		end
 	end
 end
 
@@ -504,7 +509,9 @@ local function updateSway(dt, pos)
 			break
 		end
 		local item = entry.Item
-		if entry.SwayPivot and math.abs(item.Z - pos.Z) <= S.Reach then
+		-- fluidite (C) : seulement les touffes DANS LE CHAMP (devant le cavalier jusqu'a Reach, derriere jusqu'a Behind)
+		local ahead = pos.Z - item.Z
+		if entry.SwayPivot and ahead <= S.Reach and ahead >= -S.Behind then
 			n += 1
 			local ax, az = Scenery.swayAngles(t, item.X, item.Z)
 			local pivot = entry.SwayPivot

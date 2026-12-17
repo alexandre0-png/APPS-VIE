@@ -317,7 +317,13 @@ do
 						distinct += 1
 					end
 				end
-				if distinct < 2 then
+				-- fluidite (B) : au plus 2 animaux par tranche de C.Window (~60) m, donc 3 animaux d'un segment s'etalent toujours
+				-- sur >= Window m en profondeur ; un meme couloir n'est un regroupement que si cette etendue est plus courte
+				local zmin, zmax = math.huge, -math.huge
+				for _, a in ipairs(list) do
+					zmin, zmax = math.min(zmin, a.Z), math.max(zmax, a.Z)
+				end
+				if distinct < 2 and zmax - zmin < C.Window then
 					laneOk = false
 				end
 				-- au plus un troupeau (HerdMax) entasse : voisins a moins de 12 studs (le pire seulement si deux groupes se frolent)
@@ -337,9 +343,11 @@ do
 	end
 	local earlyAvg, lateAvg = early / earlySegs, late / lateSegs
 	check(string.format("densite reelle : debut %.2f animaux / segment (>= 2, ancien ~0,7)", earlyAvg), earlyAvg >= 2)
+	-- fluidite (B, retour v114 « trop d'especes a cote ») : densite revue a la baisse ; la regle « au plus 2 animaux par
+	-- tranche de 60 m » plafonne un segment de 150 m a ~4 animaux en pratique (rangees d'obstacles comprises). Avant : 4 a 8.
 	check(
-		string.format("densite reelle : fin %.2f animaux / segment (4 a 8, soit un animal tous les 19-38 m)", lateAvg),
-		lateAvg >= 4 and lateAvg <= 8
+		string.format("densite reelle : fin %.2f animaux / segment (3,3 a 5, soit un animal tous les 30-45 m)", lateAvg),
+		lateAvg >= 3.3 and lateAvg <= 5
 	)
 	check(
 		string.format(
@@ -353,7 +361,7 @@ do
 		string.format("dispersion : distance minimale entre deux animaux >= MinSpacing (pire %.1f)", worstMin),
 		minDistOk
 	)
-	check("dispersion : au moins 2 couloirs differents des 3 animaux", laneOk)
+	check("dispersion : 3 animaux d'un segment dans 2 couloirs au moins, ou etales sur >= Window m", laneOk)
 	check("dispersion : jamais plus d'un troupeau entasse (voisins a moins de 12 studs)", clusterOk)
 	check("petits troupeaux : des animaux de la meme espece cote a cote apparaissent (" .. herds .. ")", herds > 50)
 end

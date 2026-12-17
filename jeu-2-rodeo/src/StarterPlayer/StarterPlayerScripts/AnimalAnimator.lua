@@ -8,6 +8,9 @@
 -- Atterrissage : attribut LOCAL « WRLand » (0..1, ecrit par RideFX sur la monture du joueur) : pattes flechies
 -- (LandingPose.crouch) et la cabre « buck » du rebond serveur remplacee par le galop (la compression doit se lire).
 -- Gel : AnimalAnimator.setFrozen(true) pendant la pause solo (les pattes ne galopent plus sur place).
+-- FLUIDITE (C) : seuils AnimLod 70 / 100 / 120, 14 rigs a 60 Hz (6 mobile), 20 rigs animes (10 mobile), rigs HORS CHAMP
+-- figes (projection camera recalculee 4 fois par seconde). La meme boucle RenderStepped (aucune connexion de plus) avance
+-- les animaux sauvages (WildView, instantanes WildSync) et compte les images pour la ligne [Perf] (PerfStats).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,6 +22,14 @@ local AnimProfiles = require(WildRush:WaitForChild("AnimProfiles"))
 local AnimLod = require(WildRush:WaitForChild("AnimLod"))
 local DeviceProfile = require(WildRush:WaitForChild("DeviceProfile"))
 local LandingPose = require(WildRush:WaitForChild("LandingPose"))
+local PerfStats = require(WildRush:WaitForChild("PerfStats"))
+local okView, WildView = pcall(function()
+	return require(script.Parent:WaitForChild("WildView"))
+end)
+if not okView then
+	warn("WildView indisponible : " .. tostring(WildView))
+	WildView = nil
+end
 
 local AnimalAnimator = {}
 local TAG = "WRAnimal"
@@ -77,13 +88,35 @@ local function riderPosition(): Vector3?
 	return root and root.Position or nil
 end
 
-local function replan(t: number, maxFull: number)
+-- Hors champ : derriere la camera ou loin des bords de l'ecran (marge : un animal qui entre a l'ecran est deja anime).
+local function onScreen(cam, pos: Vector3): boolean
+	if not cam then
+		return true
+	end
+	local ok, vp, inFront = pcall(function()
+		local p, front = cam:WorldToViewportPoint(pos)
+		return p, front
+	end)
+	if not ok then
+		return true
+	end
+	if not inFront then
+		return false
+	end
+	local size = cam.ViewportSize
+	local mx, my = size.X * 0.25, size.Y * 0.25
+	return vp.X > -mx and vp.X < size.X + mx and vp.Y > -my and vp.Y < size.Y + my
+end
+
+local stats = { Rigs = 0, RigsFull = 0 }
+
+local function replan(t: number, maxFull: number, maxActive: number)
 	local cam = workspace.CurrentCamera
 	local focus = AnimLod.focus(riderPosition(), cam and cam.Focus.Position, cam and cam.CFrame.Position)
 	if not focus then
 		return
 	end
-	local models, dists = {}, {}
+	local models, dists, visible = {}, {}, {}
 	for model, rig in pairs(rigs) do
 		if model.Parent == nil then
 			rigs[model] = nil
@@ -92,16 +125,27 @@ local function replan(t: number, maxFull: number)
 				rig.ScanT = t + RESCAN_EVERY
 				scan(model, rig) -- rig livre incomplet par le streaming : on recense a nouveau
 			end
+			local pos = model:GetPivot().Position
 			table.insert(models, model)
-			table.insert(dists, (model:GetPivot().Position - focus).Magnitude)
+			table.insert(dists, (pos - focus).Magnitude)
+			-- la monture du joueur (RideFX) est toujours animee, meme si la camera la cadre au bord
+			table.insert(visible, model:GetAttribute("WRMount") == true or onScreen(cam, pos))
 		end
 	end
-	local plan = AnimLod.plan(dists, maxFull, AnimLod.MaxActive)
+	local plan = AnimLod.plan(dists, maxFull, maxActive, visible)
+	local animated, full = 0, 0
 	for i, model in ipairs(models) do
 		local rig, p = rigs[model], plan[i]
 		rig.Interval = p.Interval
 		setShadow(rig, p.Shadow)
+		if p.Interval then
+			animated += 1
+			if p.Interval == AnimLod.Rates.Full then
+				full += 1
+			end
+		end
 	end
+	stats.Rigs, stats.RigsFull = animated, full
 end
 
 function AnimalAnimator.start()
@@ -113,16 +157,32 @@ function AnimalAnimator.start()
 	pcall(function()
 		require(WildRush:WaitForChild("HighlightBudget")).start()
 	end)
-	local maxFull = AnimLod.maxFull(DeviceProfile.fromServices(UserInputService, nil, nil).Quality == "Low")
+	local mobile = DeviceProfile.fromServices(UserInputService, nil, nil).Quality == "Low"
+	local maxFull, maxActive = AnimLod.maxFull(mobile), AnimLod.maxActive(mobile)
 	local planT = 0
-	RunService.RenderStepped:Connect(function()
-		if frozen then
-			return -- pause solo : poses figees
-		end
+	if WildView then
+		WildView.start()
+	end
+	local perf = PerfStats.shared
+	RunService.RenderStepped:Connect(function(dt)
 		local t = os.clock()
+		PerfStats.frame(perf, dt, t)
+		if frozen then
+			return -- pause solo : poses figees (les sauvages aussi : leurs instantanes ne bougent plus)
+		end
+		if WildView then
+			local ok, err = pcall(WildView.step, dt, t, riderPosition())
+			if not ok then
+				warn("WildView : " .. tostring(err))
+				WildView = nil
+			end
+		end
 		if t >= planT then
 			planT = t + PLAN_EVERY
-			replan(t, maxFull)
+			replan(t, maxFull, maxActive)
+			PerfStats.count(perf, "Rigs", stats.Rigs)
+			PerfStats.count(perf, "RigsFull", stats.RigsFull)
+			PerfStats.count(perf, "Wild", WildView and WildView.count() or 0)
 		end
 		for model, rig in pairs(rigs) do
 			if rig.Interval and t >= rig.Next and model.Parent ~= nil then

@@ -50,9 +50,7 @@ do
 			decorIds[prefix .. key] = id
 		end
 	end
-	if type(Assets.Ambient) == "table" and type(Assets.Ambient.Bird) == "number" then
-		decorIds.AmbientBird = Assets.Ambient.Bird -- oiseau perche (AmbientFauna, client) ; absent => oiseau procedural
-	end
+	-- fluidite (A) : plus d'oiseau perche d'ambiance (AmbientFauna supprime) ; Assets.Ambient.Bird garde son id (retour arriere)
 	for key, id in pairs(decorIds) do
 		task.spawn(function()
 			local okDecor, model = pcall(AssetLoader.clone, id)
@@ -644,7 +642,7 @@ end
 local function clearRunaway(run)
 	local runaway = run.Runaway
 	if runaway then
-		runaway.Model:Destroy()
+		runaway.Model.Parent = nil -- fluidite (C) : fantome garde (run.Ghosts) et repris au prochain saut, jamais detruit
 		run.Runaway = nil
 	end
 end
@@ -1788,16 +1786,24 @@ local function startLeap(run, throwMult)
 	run.JumpT = nil
 	run.Switch = nil
 	clearRunaway(run)
-	local ghost = run.Mount:Clone()
-	ghost.Name = "Runaway"
-	-- le clone copie les attributs : sans cela RideFX:FindMount (client) prendrait le fantome pour la monture du joueur
-	ghost:SetAttribute("WRMount", nil)
-	-- limite Roblox de 31 Highlight actifs : le fantome (temporaire) ne porte aucune teinte de variante / de skin
-	for _, child in ipairs(ghost:GetChildren()) do
-		if child.ClassName == "Highlight" then
-			child:Destroy()
+	-- fluidite (C) : un fantome par modele de monture, clone UNE fois puis repris a chaque saut (avant : Clone d'un modele
+	-- complet a chaque saut et Destroy a l'atterrissage, en pleine course). Cle faible : suit le cache des montures.
+	run.Ghosts = run.Ghosts or setmetatable({}, { __mode = "k" })
+	local ghost = run.Ghosts[run.Mount]
+	if not ghost then
+		ghost = run.Mount:Clone()
+		ghost.Name = "Runaway"
+		-- le clone copie les attributs : sans cela RideFX:FindMount (client) prendrait le fantome pour la monture du joueur
+		ghost:SetAttribute("WRMount", nil)
+		-- limite Roblox de 31 Highlight actifs : le fantome (temporaire) ne porte aucune teinte de variante / de skin
+		for _, child in ipairs(ghost:GetChildren()) do
+			if child.ClassName == "Highlight" then
+				child:Destroy()
+			end
 		end
+		run.Ghosts[run.Mount] = ghost
 	end
+	ghost:PivotTo(run.Mount:GetPivot())
 	ghost.Parent = run.Track.Folder
 	-- R6 : la monture quittee S'ARRETE (freinage MountStopDecel, animation de repos) : plus de course ni de glissement
 	pcall(AnimalRig.setState, ghost, "idle", 0)

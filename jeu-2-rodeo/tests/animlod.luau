@@ -20,9 +20,10 @@ local function check(name: string, cond: boolean)
 end
 
 -- 1. Seuils
-check("seuils 90 / 120 / 160", AnimLod.NEAR == 90 and AnimLod.MID == 120 and AnimLod.FAR == 160)
-check("au plus 30 rigs animes", AnimLod.MaxActive == 30)
-check("mobile : 8 rigs a 60 Hz, PC : 16", AnimLod.maxFull(true) == 8 and AnimLod.maxFull(false) == 16)
+-- fluidite (C, retour v114) : budgets resserres. Avant : seuils 90 / 120 / 160, 30 rigs animes, 16 a 60 Hz (8 mobile).
+check("seuils 70 / 100 / 120 (aucun rig anime au-dela de 120 studs)", AnimLod.NEAR == 70 and AnimLod.MID == 100 and AnimLod.FAR == 120)
+check("au plus 20 rigs animes (10 sur mobile)", AnimLod.MaxActive == 20 and AnimLod.maxActive(true) == 10 and AnimLod.maxActive(false) == 20)
+check("mobile : 6 rigs a 60 Hz, PC : 14", AnimLod.maxFull(true) == 6 and AnimLod.maxFull(false) == 14)
 
 -- 2. Scenario de l'audit : telephone en portrait, camera a ~150 studs du cavalier
 do
@@ -33,7 +34,7 @@ do
 	for i = 1, 16 do
 		dists[i] = i * 5
 	end
-	local plan = AnimLod.plan(dists, AnimLod.maxFull(true))
+	local plan = AnimLod.plan(dists, AnimLod.maxFull(true), 16)
 	local frozen = 0
 	for _, p in ipairs(plan) do
 		if p.Interval == nil then
@@ -42,27 +43,29 @@ do
 	end
 	check("telephone : aucun animal fige a moins de 80 studs du cavalier", frozen == 0)
 	check(
-		"telephone : les 8 plus proches a 60 Hz",
-		plan[1].Interval == AnimLod.Rates.Full and plan[8].Interval == AnimLod.Rates.Full
+		"telephone : les 6 plus proches a 60 Hz",
+		plan[1].Interval == AnimLod.Rates.Full and plan[6].Interval == AnimLod.Rates.Full
 	)
-	check("telephone : au-dela du budget 60 Hz, 20 Hz (pas fige)", plan[9].Interval == AnimLod.Rates.Mid)
+	check("telephone : au-dela du budget 60 Hz, 20 Hz (pas fige)", plan[7].Interval == AnimLod.Rates.Mid)
 end
 
 -- 3. Cadence par distance, ombres, gel
 do
-	local plan = AnimLod.plan({ 10, 100, 130, 170, 0 / 0 })
+	local plan = AnimLod.plan({ 10, 85, 110, 130, 0 / 0 })
 	check("10 studs : 60 Hz, ombre", plan[1].Interval == AnimLod.Rates.Full and plan[1].Shadow)
-	check("100 studs : 20 Hz, ombre", plan[2].Interval == AnimLod.Rates.Mid and plan[2].Shadow)
-	check("130 studs : 8 Hz, SANS ombre (au-dela de 120)", plan[3].Interval == AnimLod.Rates.Low and not plan[3].Shadow)
-	check("170 studs : fige, sans ombre", plan[4].Interval == nil and not plan[4].Shadow)
+	check("85 studs : 20 Hz, ombre", plan[2].Interval == AnimLod.Rates.Mid and plan[2].Shadow)
+	check("110 studs : 8 Hz, SANS ombre (au-dela de 100)", plan[3].Interval == AnimLod.Rates.Low and not plan[3].Shadow)
+	check("130 studs : fige, sans ombre (au-dela de 120)", plan[4].Interval == nil and not plan[4].Shadow)
 	check("distance invalide : fige", plan[5].Interval == nil)
+	local hidden = AnimLod.plan({ 10, 20 }, 14, 20, { false, true })
+	check("hors champ : fige meme tout pres ; le suivant prend la place", hidden[1].Interval == nil and hidden[2].Interval == AnimLod.Rates.Full)
 	check(
 		"cadence decroissante avec la distance",
 		AnimLod.Rates.Full < AnimLod.Rates.Mid and AnimLod.Rates.Mid < AnimLod.Rates.Low
 	)
 end
 
--- 4. Budget : 48 animaux proches => 30 animes au plus, les plus proches d'abord
+-- 4. Budget : 48 animaux proches => 20 animes au plus (fluidite C ; avant 30), les plus proches d'abord
 do
 	local dists = {}
 	for i = 1, 48 do
@@ -78,7 +81,7 @@ do
 			minFrozenDist = math.min(minFrozenDist, dists[i])
 		end
 	end
-	check("budget : 30 rigs animes sur 48", active == 30)
+	check("budget : 20 rigs animes sur 48", active == 20)
 	check("budget : les animes sont les plus proches", maxActiveDist < minFrozenDist)
 	check(
 		"focus : cavalier d'abord, puis point vise, puis camera",
@@ -133,7 +136,8 @@ do
 	end
 	check("anneau : jamais plus de ringSize (5) emplacements", maxSlots == ring and ring == 5)
 	check("anneau : aucun segment manque", skipped == 0)
-	check("budget : MaxPerSegment x anneau = 40 (commentaire aligne)", Spawner.CONFIG.MaxPerSegment * ring == 40)
+	-- fluidite (B) : MaxPerSegment 8 -> 6 (au plus 2 animaux par tranche de 60 m) : budget serveur 40 -> 30 modeles
+	check("budget : MaxPerSegment x anneau = 30 (commentaire aligne)", Spawner.CONFIG.MaxPerSegment * ring == 30)
 	local track = fs.readFile("src/ServerScriptService/Services/Track.lua")
 	check(
 		"Track : anneau = Segments.ringSize (plus + 1)",

@@ -293,11 +293,10 @@ do
 		"collision toujours par les donnees (Rules.obstacleHit sur W x D x H), jamais par les pieces",
 		fs.readFile("src/ReplicatedStorage/WildRush/Rules.lua"):find("function Rules.obstacleHit", 1, true) ~= nil
 	)
-	local fauna = fs.readFile("src/StarterPlayer/StarterPlayerScripts/AmbientFauna.lua")
+	-- fluidite (A) : oiseaux perches supprimes (AmbientFauna) ; l'attribut « Perch » n'a plus de lecteur et n'est plus ecrit
 	check(
-		"oiseaux : jamais perches sur l'ombre de pied",
-		fauna:find('obstacle:GetAttribute("Perch") ~= false', 1, true) ~= nil
-			and track:find('part:SetAttribute("Perch", not look.Aids)', 1, true) ~= nil
+		"oiseaux perches supprimes : plus d'attribut Perch",
+		not fs.isFile("src/StarterPlayer/StarterPlayerScripts/AmbientFauna.lua") and track:find('"Perch"', 1, true) == nil
 	)
 	check("DangerFX toujours absent (regle R9)", not fs.isFile("src/StarterPlayer/StarterPlayerScripts/DangerFX.lua"))
 end
