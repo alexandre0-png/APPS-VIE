@@ -1,0 +1,72 @@
+{
+ "art_hero_day": {
+  "id": "101006900380726",
+  "mod": "Approved",
+  "err": null
+ },
+ "art_hero_night": {
+  "id": "124519035642877",
+  "mod": "Approved",
+  "err": null
+ },
+ "art_hero_sunset": {
+  "id": "127448465438025",
+  "mod": "Approved",
+  "err": null
+ },
+ "art_piste_day": {
+  "id": "103888082123051",
+  "mod": "Approved",
+  "err": null
+ },
+ "art_village_day": {
+  "id": "108208415276937",
+  "mod": "Approved",
+  "err": null
+ },
+ "art_village_night": {
+  "id": "106642709127518",
+  "mod": "Approved",
+  "err": null
+ },
+ "banner_boards": {
+  "id": "87928415351795",
+  "mod": "Approved",
+  "err": null
+ },
+ "banner_events": {
+  "id": "96487995541870",
+  "mod": "Approved",
+  "err": null
+ },
+ "banner_missions": {
+  "id": "100913091235397",
+  "mod": "Approved",
+  "err": null
+ },
+ "banner_season": {
+  "id": "127505186755803",
+  "mod": "Approved",
+  "err": null
+ },
+ "banner_shop": {
+  "id": "109386493361365",
+  "mod": "Approved",
+  "err": null
+ },
+ "game_icon": {
+  "id": "99176378213650",
+  "mod": "Approved",
+  "err": null
+ },
+ "home_bg": {
+  "id": "88203789604273",
+  "mod": "Approved",
+  "err": null
+ },
+ "loading_bg": {
+  "id": "78374909194786",
+  "mod": "Approved",
+  "err": null
+ }
+}
