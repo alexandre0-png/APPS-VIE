@@ -47,6 +47,8 @@ local Names = {
 	MissionClaimed = "MissionClaimed", -- (résultat) s2c : réponse à ClaimMission avec les montants réellement versés
 	MissionReady = "MissionReady", -- (mission) s2c : une mission vient d'être terminée (toast discret, jamais bloquant)
 	RequestStreak = "RequestStreak", -- Function () -> série de connexion { count, claimedToday, rewards, next... }
+	RequestHints = "RequestHints", -- Function () -> { [id] = true } : indices contextuels déjà vus (persistés)
+	MarkHint = "MarkHint", -- (id) c2s : enregistre un indice vu (id validé contre UI.Hints.Defs)
 	ClaimStreak = "ClaimStreak", -- Function () -> ok, raison, versé : réclame la récompense de série du jour
 	RequestDiscoveries = "RequestDiscoveries", -- Function () -> carnet de découvertes
 	FreestyleJoin = "FreestyleJoin", -- () inscription au concours de freestyle
@@ -97,6 +99,8 @@ local Definitions = {
 	[Names.MissionReady] = { kind = "Event", direction = "s2c" },
 	[Names.MissionClaimed] = { kind = "Event", direction = "s2c" },
 	[Names.RequestStreak] = { kind = "Function", direction = "c2s", rate = { max = 5, per = 10 }, args = {} },
+	[Names.RequestHints] = { kind = "Function", direction = "c2s", rate = { max = 5, per = 10 }, args = {} },
+	[Names.MarkHint] = { kind = "Event", direction = "c2s", rate = { max = 10, per = 10 }, args = { { type = "string", maxLen = 24 } } },
 	[Names.ClaimStreak] = { kind = "Function", direction = "c2s", rate = { max = 5, per = 10 }, args = {} },
 	[Names.RequestDiscoveries] = { kind = "Function", direction = "c2s", rate = { max = 5, per = 10 }, args = {} },
 	[Names.RequestMissions] = {

@@ -17,6 +17,8 @@ local Defs = require("../src/ReplicatedStorage/Remotes/Definitions")
 local GlisseConfig = require("../src/ReplicatedStorage/Modules/Glisse/GlisseConfig")
 
 local Payout = require("../src/ServerScriptService/Progression/Payout")
+local Hints = require("../src/ServerScriptService/Progression/Hints")
+local UIConfig = require("../src/ReplicatedStorage/Config/UI")
 local Multipliers = require("../src/ServerScriptService/Progression/Multipliers")
 local Access = require("../src/ServerScriptService/Progression/Access")
 local Adapter = require("../src/ServerScriptService/Progression/Adapter")
@@ -478,13 +480,14 @@ local function loadProgression(failReason, xpMult)
 		return { __mod = mod }
 	end
 	local RS = {
-		Config = { Progression = node(ProgressionConfig), Rewards = node(Rewards), Economy = node(EconomyConfig) },
+		Config = { Progression = node(ProgressionConfig), Rewards = node(Rewards), Economy = node(EconomyConfig), UI = node(UIConfig) },
 		Remotes = { Definitions = node(Defs) },
 	}
 	local scriptNode = {
 		Access = node(Access),
 		Adapter = node(Adapter),
 		Payout = node(Payout),
+		Hints = node(Hints),
 		Multipliers = node(Multipliers),
 		ProgressionCore = node(ProgressionCore),
 	}
@@ -811,7 +814,7 @@ local function loadProgressionCo(opts)
 		return { __mod = mod }
 	end
 	local RS = {
-		Config = { Progression = node(ProgressionConfig), Rewards = node(Rewards), Economy = node(EconomyConfig) },
+		Config = { Progression = node(ProgressionConfig), Rewards = node(Rewards), Economy = node(EconomyConfig), UI = node(UIConfig) },
 		Remotes = { Definitions = node(Defs) },
 	}
 	local stats = { waits = 0 }
@@ -841,6 +844,7 @@ local function loadProgressionCo(opts)
 			Access = node(Access),
 			Adapter = node(Adapter),
 			Payout = node(Payout),
+			Hints = node(Hints),
 			Multipliers = node(Multipliers),
 			ProgressionCore = node(ProgressionCore),
 		},

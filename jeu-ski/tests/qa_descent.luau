@@ -20,6 +20,8 @@ local Limits = require("../src/ReplicatedStorage/Config/Limits")
 local Defs = require("../src/ReplicatedStorage/Remotes/Definitions")
 
 local Payout = require("../src/ServerScriptService/Progression/Payout")
+local Hints = require("../src/ServerScriptService/Progression/Hints")
+local UIConfig = require("../src/ReplicatedStorage/Config/UI")
 local Multipliers = require("../src/ServerScriptService/Progression/Multipliers")
 local Access = require("../src/ServerScriptService/Progression/Access")
 local Adapter = require("../src/ServerScriptService/Progression/Adapter")
@@ -185,6 +187,7 @@ local function newWorld(opts)
 							Progression = node(ProgressionConfig),
 							Rewards = node(Rewards),
 							Economy = node(EconomyConfig),
+							UI = node(UIConfig),
 						},
 						Remotes = { Definitions = node(Defs) },
 					}
@@ -199,6 +202,7 @@ local function newWorld(opts)
 				Access = node(Access),
 				Adapter = node(Adapter),
 				Payout = node(Payout),
+				Hints = node(Hints),
 				Multipliers = node(Multipliers),
 				ProgressionCore = node(ProgressionCore),
 			},
