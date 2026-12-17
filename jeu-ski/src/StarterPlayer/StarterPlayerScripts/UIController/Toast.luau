@@ -13,10 +13,14 @@ local ERROR_TINT = Color3.fromRGB(255, 160, 160)
 
 -- host : ScreenGui existant ; retourne show(text, isError?) -> TextLabel (le texte peut être modifié ensuite : compteurs animés).
 function Toast.attach(ctx, host: ScreenGui)
+	-- Portrait : la colonne monte (les boutons tactiles de Glisse et la bulle du tutoriel occupent le bas).
+	local camera = workspace.CurrentCamera
+	local portrait = camera ~= nil and camera.ViewportSize.Y > camera.ViewportSize.X
+	local short = camera ~= nil and camera.ViewportSize.Y < 500 -- paysage téléphone : reste au-dessus de la vitesse de Glisse
 	local holder = W.frame(host, {
 		Name = "Toasts",
-		Size = UDim2.new(0.34, 0, 0, ctx.px(250)),
-		Position = UDim2.new(0, ctx.px(12), 0.58, 0),
+		Size = UDim2.new(if portrait then 0.55 else 0.34, 0, 0, ctx.px(250)),
+		Position = UDim2.new(0, ctx.px(12), if portrait then 0.3 elseif short then 0.45 else 0.58, 0),
 		AnchorPoint = Vector2.new(0, 0.5),
 	})
 	-- Colonne à gauche, au milieu de l'écran : ni la piste (centre), ni le HUD (haut, droite, bas centre), ni les commandes tactiles (bas).

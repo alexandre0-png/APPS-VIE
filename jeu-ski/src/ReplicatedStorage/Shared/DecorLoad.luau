@@ -16,7 +16,25 @@ function DecorLoad.acceptableParts(count: number): boolean
 end
 
 -- Groupes chargés en premier : ce que le joueur voit dès l'arrivée au village et sur les remontées.
-local PRIORITY = { "Gondola_", "Chair_", "Carpet_", "Dragline_", "Pylon_Lift_A", "Pylon_Lift_B", "Chalet_", "Sign_Trail_" }
+local PRIORITY = {
+	"Gondola_",
+	"Chair_",
+	"Carpet_",
+	"Dragline_",
+	"Pylon_Lift_A",
+	"Pylon_Lift_B",
+	"Chalet_",
+	"Sign_Trail_",
+	"Hotel_",
+	"Restaurant_",
+	"Ecole_",
+	"Mazot_",
+	"Lampadaire",
+	"Tree_Spruce_D",
+	"Tree_Spruce_F",
+	"Tree_Pine_A",
+	"Tree_Fir_A",
+}
 
 function DecorLoad.validId(id: any): boolean
 	return type(id) == "number" and id == id and id >= 1 and id < 2 ^ 53 and id % 1 == 0
@@ -70,11 +88,26 @@ function DecorLoad.parseColor(partName: string): (number?, number?, number?)
 end
 
 -- Les modèles de porteurs/gares sont aussi nécessaires côté client (LiftVisuals) : groupe « lift » du catalogue.
--- Modèles animés localement (AmbientClient) : dameuse et canon à neige.
-local CLIENT_MODELS: { [string]: boolean } = { Dameuse = true, CanonNeige = true }
+-- Modèles instanciés localement (AmbientClient : dameuse, canon ; ForestClient : arbres, sous-bois, rochers, bosquets).
+local CLIENT_MODELS: { [string]: boolean } = { Dameuse = true, CanonNeige = true, Pin_Nain = true, Arbre_Mort = true, Souche = true }
+local CLIENT_PREFIXES = { "Tree_", "Sapling_", "Shrub_", "Log_", "Bosquet_", "Rocher_" }
 
 function DecorLoad.needsClient(group: string?, name: string?): boolean
-	return group == "lift" or (name ~= nil and CLIENT_MODELS[name] == true)
+	if group == "lift" then
+		return true
+	end
+	if name == nil then
+		return false
+	end
+	if CLIENT_MODELS[name] then
+		return true
+	end
+	for _, prefix in ipairs(CLIENT_PREFIXES) do
+		if string.sub(name, 1, #prefix) == prefix then
+			return true
+		end
+	end
+	return false
 end
 
 return DecorLoad

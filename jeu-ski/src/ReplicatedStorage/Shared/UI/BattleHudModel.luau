@@ -32,7 +32,8 @@ function Model.new(cfg: any, hud: any, me: string, ballistics: any)
 		killfeed = {},
 		hitMarkers = {}, -- { t, kill }
 		impacts = {}, -- { pos, reason, t } consommés par les effets
-		damageFlashes = {}, -- { t, from? }
+		damageFlashes = {}, -- { t, from?, fromPos? }
+		damageNumbers = {}, -- { t, pos, damage, kill } : chiffres flottants des coups portés par moi
 		banner = nil, -- { kind, t, round?, winner? }
 		status = nil, -- dernier état personnel du serveur
 		dead = false,
@@ -108,9 +109,14 @@ function Model:onEvent(ev: any, now: number)
 	elseif t == "hit" then
 		if ev.attacker == self.me then
 			table.insert(self.hitMarkers, { t = now, kill = false })
+			local at = vec(ev.pos)
+			if at and isFinite(ev.damage) then
+				table.insert(self.damageNumbers, { t = now, pos = at, damage = math.floor(math.clamp(ev.damage, 0, 9999) + 0.5) })
+				trim(self.damageNumbers, 8)
+			end
 		end
 		if ev.victim == self.me then
-			table.insert(self.damageFlashes, { t = now, from = ev.attacker })
+			table.insert(self.damageFlashes, { t = now, from = ev.attacker, fromPos = vec(ev.from) })
 			trim(self.damageFlashes, 4)
 		end
 		trim(self.hitMarkers, 6)
@@ -135,7 +141,19 @@ function Model:onEvent(ev: any, now: number)
 	elseif t == "go" or t == "round_start" then
 		self.banner = { kind = t, t = now, round = if isFinite(ev.round) then ev.round else 1 }
 	elseif t == "round_end" then
-		self.banner = { kind = t, t = now, round = ev.round, winner = ev.winner }
+		local wins = {}
+		if type(ev.wins) == "table" then
+			for f, n in ev.wins do
+				if isFinite(n) then
+					wins[tostring(f)] = math.floor(n)
+				end
+			end
+		end
+		self.banner = { kind = t, t = now, round = ev.round, winner = ev.winner, wins = wins }
+	elseif t == "recovered" then
+		if ev.player == self.me then
+			self.banner = { kind = t, t = now }
+		end
 	elseif t == "ended" then
 		self.banner = { kind = t, t = now, reason = ev.reason }
 		self.projectiles, self.order = {}, {}
@@ -160,9 +178,10 @@ function Model:expire(now: number)
 	end
 	purge(self.killfeed, h.KillfeedSeconds)
 	purge(self.hitMarkers, h.HitMarkerSeconds)
-	purge(self.damageFlashes, h.DamageFlashSeconds)
+	purge(self.damageFlashes, math.max(h.DamageFlashSeconds, h.HurtArrowSeconds))
+	purge(self.damageNumbers, h.DamageNumberSeconds)
 	purge(self.impacts, h.ImpactSeconds)
-	if self.banner and now - self.banner.t > h.BannerSeconds then
+	if self.banner and now - self.banner.t > (if self.banner.kind == "round_end" then h.RoundEndBannerSeconds else h.BannerSeconds) then
 		self.banner = nil
 	end
 	-- projectiles : durée de vie maximale (le serveur envoie l'impact ; secours si le message est perdu)
@@ -250,6 +269,21 @@ function Model:respawnIn(now: number): number
 		return 0
 	end
 	return math.max(0, s.respawnAt - now)
+end
+
+-- Direction d'où vient un coup, en degrés relatifs à la caméra : 0 = devant, 90 = à droite, 180 = derrière, -90 = à gauche.
+-- look = direction horizontale de la caméra ; me / from = positions monde (X, Z). nil si la direction est indéterminée.
+function Model.bearing(lookX: number, lookZ: number, meX: number, meZ: number, fromX: number, fromZ: number): number?
+	local dx, dz = fromX - meX, fromZ - meZ
+	local dl, ll = math.sqrt(dx * dx + dz * dz), math.sqrt(lookX * lookX + lookZ * lookZ)
+	if not (isFinite(dl) and isFinite(ll)) or dl < 1e-6 or ll < 1e-6 then
+		return nil
+	end
+	dx, dz, lookX, lookZ = dx / dl, dz / dl, lookX / ll, lookZ / ll
+	-- sens horaire vu de dessus (Roblox : X vers la droite, Z vers l'avant-arrière) : produit vectoriel / scalaire
+	local cross = lookX * dz - lookZ * dx
+	local dot = lookX * dx + lookZ * dz
+	return math.deg(math.atan2(cross, dot))
 end
 
 return Model

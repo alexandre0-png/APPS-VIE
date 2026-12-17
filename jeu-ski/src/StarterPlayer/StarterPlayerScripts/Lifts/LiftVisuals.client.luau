@@ -110,6 +110,7 @@ RunService.RenderStepped:Connect(function()
 					v = nil
 				end
 				if v then
+					local movedParts, movedCFrames = {}, {}
 					for k, p in ipairs(v.parts) do
 						local pos = LiftLogic.carrierPosition(v.P, k - 1, t, v.t0)
 						-- pieds du passager = ligne + seatHeight - 3 ; porteur procédural posé dessus, modèle Blender pivoté au sol
@@ -119,8 +120,13 @@ RunService.RenderStepped:Connect(function()
 							p:PivotTo(CFrame.lookAt(Vector3.new(pos.x, feetY, pos.z), look))
 						else
 							local cy = feetY + SIZES[lift.type].Y / 2
-							(p :: Part).CFrame = CFrame.lookAt(Vector3.new(pos.x, cy, pos.z), Vector3.new(look.X, cy, look.Z))
+							table.insert(movedParts, p)
+							table.insert(movedCFrames, CFrame.lookAt(Vector3.new(pos.x, cy, pos.z), Vector3.new(look.X, cy, look.Z)))
 						end
+					end
+					-- déplacement groupé des porteurs procéduraux (un seul appel moteur au lieu d'une écriture de CFrame par pièce)
+					if #movedParts > 0 then
+						Workspace:BulkMoveTo(movedParts, movedCFrames, Enum.BulkMoveMode.FireCFrameChanged)
 					end
 				end
 			end

@@ -1,5 +1,6 @@
 -- Screens/ShopScreen : boutique en pièces (objets source « shop »). Le client n'envoie que l'identifiant de l'objet
--- (ShopBuyItem) ; le prix affiché vient de Config/Prices, le serveur valide et débite. Aucun achat Robux ici.
+-- (ShopBuyItem) ; le prix affiché vient de Config/Prices, le serveur valide et débite. Les achats Robux sont dans l'onglet
+-- « Premium » (Screens/ProductsScreen) ; cet écran porte les deux onglets.
 -- États : chargement (profil pas encore reçu), erreur + Réessayer, vide (catalogue ou emplacement). Le bouton Acheter n'existe que
 -- si le solde suffit (sinon message « il te manque N pièces », jamais de faux bouton) ; la sélection manette survit aux redessins.
 local GuiService = game:GetService("GuiService")
@@ -11,6 +12,7 @@ local Items = require(ReplicatedStorage.Config.Items)
 local Locale = require(ReplicatedStorage.Config.Locale)
 local Prices = require(ReplicatedStorage.Config.Prices)
 local Net = require(script.Parent.Parent.Net)
+local ProductsScreen = require(script.Parent.ProductsScreen)
 local State = require(script.Parent.Parent.State)
 local Theme = require(script.Parent.Parent.Theme)
 local W = require(script.Parent.Parent.Widgets)
@@ -58,8 +60,8 @@ local function keepFocus(root: Instance, fallback: Instance): () -> ()
 	end
 end
 
--- env : { toast(text) }
-function ShopScreen.render(container: Instance, ctx, env)
+-- Onglet « Objets » (boutique en pièces) : contenu inchangé. env : { toast(text) }
+local function renderItems(container: Instance, ctx, env)
 	local root = W.frame(container, { Size = UDim2.fromScale(1, 1), Name = "Shop" })
 	local pad = ctx.px(10)
 	local gap = ctx.px(6)
@@ -377,6 +379,55 @@ function ShopScreen.render(container: Instance, ctx, env)
 			cancelCount()
 		end
 		conn.disconnect()
+		root:Destroy()
+	end
+end
+
+-- Onglet retenu entre deux ouvertures de la boutique.
+local lastTab = "items"
+
+-- Boutique : deux onglets, « Objets » (pièces) et « Premium » (produits Robux, Screens/ProductsScreen).
+-- env : { toast(text, isError?), fire(nom, ...) -> boolean }
+function ShopScreen.render(container: Instance, ctx, env)
+	local root = W.frame(container, { Size = UDim2.fromScale(1, 1), Name = "ShopTabs" })
+	local pad = ctx.px(10)
+	local tabH = ctx.size(48)
+	local offset = tabH + pad * 2
+	local host = W.frame(root, { Size = UDim2.new(1, 0, 1, -offset), Position = UDim2.fromOffset(0, offset), Name = "TabHost" })
+	local closeTab: (() -> ())? = nil
+	local alive = true
+
+	local function show(id: string)
+		if not alive then
+			return
+		end
+		if closeTab then
+			closeTab()
+			closeTab = nil
+		end
+		lastTab = if id == "premium" then "premium" else "items"
+		closeTab = if lastTab == "premium" then ProductsScreen.render(host, ctx, env) else renderItems(host, ctx, env)
+	end
+
+	W.tabs(ctx, root, {
+		items = {
+			{ id = "items", text = ctx.t("ui.shop.tab_items.btn") },
+			{ id = "premium", text = ctx.t("ui.shop.tab_premium.btn") },
+		},
+		current = lastTab,
+		height = tabH,
+		sizeUDim = UDim2.new(1, -pad * 2, 0, tabH),
+		position = UDim2.fromOffset(pad, pad),
+		name = "ShopTabBar",
+		onSelect = show,
+	})
+	show(lastTab)
+	return function()
+		alive = false
+		if closeTab then
+			closeTab()
+			closeTab = nil
+		end
 		root:Destroy()
 	end
 end

@@ -137,6 +137,24 @@ flash.BorderSizePixel = 0
 flash.Parent = gui
 local deadLabel = label(gui, UDim2.fromOffset(520, 40), UDim2.fromScale(0.5, 0.42), Vector2.new(0.5, 0.5), 30)
 local banner = label(gui, UDim2.fromOffset(620, 60), UDim2.fromScale(0.5, 0.28), Vector2.new(0.5, 0.5), 44)
+local bannerSub = label(gui, UDim2.fromOffset(620, 30), UDim2.fromScale(0.5, 0.28), Vector2.new(0.5, 0), 22)
+bannerSub.Position = UDim2.new(0.5, 0, 0.28, 34)
+
+-- Flèche de provenance du coup (victime) : pivote autour du viseur selon la caméra ; lisible sur mobile (≥ 36 px)
+local hurtArrow = label(gui, UDim2.fromOffset(44, 44), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5), 34)
+hurtArrow.Text = "▲"
+hurtArrow.TextColor3 = DANGER
+hurtArrow.TextTransparency = 1
+
+-- Chiffres de dégâts flottants (tireur) : petit pool de labels projetés à l'écran (aucune Part, aucun BillboardGui)
+local numberLabels = {}
+for i = 1, 8 do
+	local l = label(gui, UDim2.fromOffset(80, 28), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5), 24)
+	l.TextColor3 = Color3.fromRGB(255, 226, 120)
+	l.TextTransparency = 1
+	l.Visible = false
+	numberLabels[i] = l
+end
 
 -- Bouton de lancer tactile
 local throwButton = Instance.new("TextButton")
@@ -453,10 +471,65 @@ RunService.RenderStepped:Connect(function()
 			txt = t("ui.battle.hud.round_start.label", { n = b.round or 1 })
 		elseif b.kind == "round_end" then
 			txt = if b.winner ~= nil and tostring(b.winner) == tostring(s.faction) then t("ui.battle.hud.round_won.label") else t("ui.battle.hud.round_over.label")
+		elseif b.kind == "recovered" then
+			txt = t("ui.battle.hud.recovered.label")
 		end
 		banner.Text = txt
+		-- score en manches sous le titre : lisible d'un coup d'œil à la fin de chaque manche
+		local sub = ""
+		if b.kind == "round_end" and b.wins then
+			local mine, other = b.wins[tostring(s.faction)] or 0, 0
+			for f, n in b.wins do
+				if f ~= tostring(s.faction) then
+					other = math.max(other, n)
+				end
+			end
+			sub = t("ui.battle.hud.round_wins.label", { mine = mine, other = other })
+		end
+		bannerSub.Text = sub
 	else
 		banner.Text = ""
+		bannerSub.Text = ""
+	end
+
+	-- flèche de provenance du dernier coup reçu
+	local arrowShown = false
+	local lastHurt = model.damageFlashes[#model.damageFlashes]
+	if lastHurt and lastHurt.fromPos then
+		local cam = Workspace.CurrentCamera
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if cam and root then
+			local look = cam.CFrame.LookVector
+			local angle = BattleHudModel.bearing(look.X, look.Z, root.Position.X, root.Position.Z, lastHurt.fromPos.X, lastHurt.fromPos.Z)
+			if angle then
+				local fade = 1 - math.clamp((now - lastHurt.t) / hudCfg.HurtArrowSeconds, 0, 1)
+				local rad = math.rad(angle)
+				hurtArrow.Position = UDim2.new(0.5, math.sin(rad) * 110, 0.5, -math.cos(rad) * 110)
+				hurtArrow.Rotation = angle
+				hurtArrow.TextTransparency = 1 - fade * 0.9
+				arrowShown = true
+			end
+		end
+	end
+	if not arrowShown then
+		hurtArrow.TextTransparency = 1
+	end
+
+	-- chiffres de dégâts flottants : montent et s'effacent ; un label par coup (8 maximum)
+	local cam = Workspace.CurrentCamera
+	for i, l in numberLabels do
+		local n = model.damageNumbers[i]
+		if n and cam then
+			local age = (now - n.t) / hudCfg.DamageNumberSeconds
+			local screen, onScreen = cam:WorldToViewportPoint(Vector3.new(n.pos.X, n.pos.Y + 3 + age * 3, n.pos.Z))
+			l.Visible = onScreen
+			l.Position = UDim2.fromOffset(screen.X, screen.Y)
+			l.Text = "-" .. tostring(n.damage)
+			l.TextTransparency = math.clamp(age, 0, 1)
+		else
+			l.Visible = false
+		end
 	end
 
 	-- jauge de charge

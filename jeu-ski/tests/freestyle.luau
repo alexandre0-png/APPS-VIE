@@ -3,6 +3,8 @@ local H = require("./lib/harness")
 local B = require("./lib/battle_fixture")
 local Core = require("../src/ServerScriptService/Competitions/FreestyleContestCore")
 local Controller = require("../src/ServerScriptService/Competitions/FreestyleController")
+local Jury = require("../src/ServerScriptService/Competitions/Jury")
+local Records = require("../src/ServerScriptService/Competitions/Records")
 local Boards = require("../src/ServerScriptService/Competitions/GlobalBoards")
 local ES = require("../src/ServerScriptService/Events/EventSchedule")
 local Competitions = require("../src/ReplicatedStorage/Config/Competitions")
@@ -18,7 +20,7 @@ local function world(opts)
 	opts = opts or {}
 	local c = table.clone(cfg)
 	c.Zones = if opts.noZone then {} else { { id = "snowpark", spawns = { { X = 0, Y = 5, Z = 0 }, { X = 10, Y = 5, Z = 0 } } } }
-	local w = { t = 5000000, sent = {}, reports = {}, teleports = {}, handlers = {}, ended = {}, summaries = opts.summaries or {} }
+	local w = { books = {}, t = 5000000, sent = {}, reports = {}, teleports = {}, handlers = {}, ended = {}, summaries = opts.summaries or {} }
 	w.live = {}
 	w.api = {
 		getLive = function(player)
@@ -69,7 +71,13 @@ local function world(opts)
 		cfg = c,
 		bridgeCfg = Competitions.Bridge,
 		minRunSeconds = Economy.AntiFarm.minRunSeconds,
-		modules = { ContestCore = Core },
+		modules = { ContestCore = Core, Jury = Jury, Records = Records },
+		books = {},
+		recordsUpdate = function(key, fn)
+			w.books[key] = w.books[key] or {}
+			fn(w.books[key])
+			return true
+		end,
 		api = w.api,
 		boards = w.boards,
 		send = function(key, remote, payload)
@@ -608,6 +616,134 @@ H.test("vidage asynchrone : un résumé livré APRÈS le vidage (task.spawn) est
 	-- résumé réel de la manche : accepté
 	w.handlers["1"]({ score = 1234, factor = 0.2, durationSec = 90, suspicious = 0, startedAtServer = w.t })
 	H.eq(core.players["1"].runs[1].score, 1234)
+end)
+
+local function trick(spin, air, extra)
+	local t = { points = 300, spin = spin, grab = "indy", airTime = air, switch = false, sketchy = false }
+	for k, v in extra or {} do
+		t[k] = v
+	end
+	return t
+end
+
+H.test("jury : notes détaillées 0..10, pondération par épreuve, figures invalides ignorées", function()
+	local jc = cfg.Jury
+	local none = Jury.score(jc, {}, "slopestyle")
+	H.eq(none.total, 0)
+	H.eq(none.tricks, 0)
+	local easy = { Jury.cleanTrick(jc, trick(0, 0.5, { grab = false })) }
+	local hard = {
+		Jury.cleanTrick(jc, trick(1080, 2.4, { switch = true })),
+		Jury.cleanTrick(jc, trick(720, 2.0)),
+		Jury.cleanTrick(jc, trick(540, 1.8)),
+		Jury.cleanTrick(jc, trick(360, 1.6)),
+		Jury.cleanTrick(jc, trick(180, 1.4)),
+		Jury.cleanTrick(jc, trick(900, 2.2)),
+	}
+	local a, b = Jury.score(jc, easy, "slopestyle"), Jury.score(jc, hard, "slopestyle")
+	H.ok(b.total > a.total, "enchaînement difficile mieux noté")
+	for _, k in { "difficulty", "execution", "amplitude", "chaining" } do
+		H.ok(b.notes[k] >= 0 and b.notes[k] <= 10, k)
+	end
+	H.ok(b.total >= 0 and b.total <= 100)
+	H.eq(b.best.spin, 1080)
+	-- big air : l'amplitude pèse davantage qu'en slopestyle ; l'enchaînement presque rien
+	local big = { Jury.cleanTrick(jc, trick(720, 2.6)) }
+	local sBig, sSlope = Jury.score(jc, big, "bigair"), Jury.score(jc, big, "slopestyle")
+	H.ok(sBig.total > sSlope.total, "une seule grosse figure vaut plus en big air")
+	-- exécution : réceptions douteuses pénalisées
+	local sketchy = { Jury.cleanTrick(jc, trick(720, 2, { sketchy = true })), Jury.cleanTrick(jc, trick(720, 2, { sketchy = true })) }
+	H.eq(Jury.score(jc, sketchy, "slopestyle").notes.execution, 0)
+	H.eq(Jury.score(jc, hard, "slopestyle").notes.execution, 10)
+	-- valeurs invalides refusées
+	for _, bad in { "x", { spin = 0 / 0, airTime = 1 }, { spin = 99999, airTime = 1 }, { spin = 360, airTime = -1 }, { spin = 360, airTime = 99 }, { spin = 360 } } do
+		H.eq(Jury.cleanTrick(jc, bad), nil)
+	end
+	H.eq(Jury.score(jc, hard, "inconnue").total, Jury.score(jc, hard, "slopestyle").total, "épreuve inconnue = épreuve par défaut")
+	H.eq(Jury.medal(1, false), "gold")
+	H.eq(Jury.medal(2, false), "silver")
+	H.eq(Jury.medal(3, false), "bronze")
+	H.eq(Jury.medal(4, false), nil)
+	H.eq(Jury.medal(1, true), nil, "pas de médaille en peloton réduit")
+end)
+
+H.test("jury : plafond de figures par manche, moyenne sur les manches jouées", function()
+	local j = Jury.new(cfg.Jury)
+	for i = 1, cfg.Jury.MaxTricksPerRound + 10 do
+		j:add("1", 1, trick(360, 1.5))
+	end
+	H.eq(j:round("1", 1, "slopestyle").tricks, cfg.Jury.MaxTricksPerRound)
+	j:add("1", 2, trick(720, 2))
+	local sum = j:summary("1", 2, "slopestyle")
+	H.eq(sum.rounds, 2)
+	H.eq(j:summary("zzz", 2, "slopestyle").rounds, 0)
+	j:forget("1")
+	H.eq(j:summary("1", 2, "slopestyle").tricks, 0)
+end)
+
+H.test("concours : résultat de manche (entracte) puis écran final avec notes, médaille, record et podium", function()
+	local w = world({
+		summaries = { ["1"] = summary(6000), ["2"] = summary(9000), ["3"] = summary(3000) },
+	})
+	for _, k in { "1", "2", "3" } do
+		H.ok(w.c:join(k))
+		w.t += cfg.ActionCooldown + 0.01
+	end
+	w.run(w.t + cfg.LobbySeconds + 1)
+	local c = w.c.contests[next(w.c.contests)]
+	-- figures hors manche (lobby) ignorées ; pendant la manche retenues ; joueur inconnu ignoré
+	H.ok(not w.c:onTrick("9", trick(360, 1.5)), "joueur hors concours")
+	H.ok(w.c:onTrick("2", trick(720, 2.2)))
+	H.ok(w.c:onTrick("2", trick(360, 1.5)))
+	H.ok(not w.c:onTrick("2", { spin = "x" }), "figure invalide")
+	-- fin de la manche 1 -> entracte : round_result
+	w.run(w.t + cfg.RunSeconds + cfg.SummaryGraceSeconds + 1)
+	local rr
+	for _, m in w.sent do
+		if m.key == "2" and m.payload.phase == "round_result" then
+			rr = m.payload
+		end
+	end
+	H.ok(rr ~= nil, "résultat de manche envoyé")
+	H.eq(rr.round, 1)
+	H.eq(rr.score, 9000)
+	H.eq(rr.rank, 1)
+	H.eq(rr.tricks, 2)
+	H.ok(rr.notes.difficulty > 0 and rr.jury > 0)
+	H.eq(rr.top[1].key, "2")
+	H.ok(#rr.top <= 5)
+	local others = 0
+	for _, m in w.sent do
+		if m.payload.phase == "round_result" then
+			others += 1
+		end
+	end
+	H.eq(others, 3, "une fois par joueur, pas de doublon")
+	-- manche 2 puis fin
+	w.run(w.t + (cfg.RunSeconds + cfg.SummaryGraceSeconds + cfg.IntermissionSeconds + 2))
+	local ended = w.last("2")
+	H.eq(ended.phase, "ended")
+	H.eq(ended.rank, 1)
+	H.eq(ended.medal, "gold")
+	H.eq(ended.total, 18000)
+	H.eq(#ended.rounds, cfg.Rounds)
+	H.ok(ended.record, "premier concours : record personnel")
+	H.eq(ended.previousBest, nil)
+	H.eq(#ended.podium, 3)
+	H.eq(ended.podium[1].key, "2")
+	H.eq(w.last("1").medal, "silver")
+	H.eq(w.last("3").medal, "bronze")
+	H.eq(w.books["2"]["fs:snowpark"].best, 18000)
+	H.eq(c.core.phase, "ended")
+end)
+
+H.test("concours : peloton réduit = ni médaille ni podium ; départ en cours = pas de record", function()
+	local w = world({ summaries = { ["1"] = summary(6000), ["2"] = summary(5000) } })
+	play(w, { "1", "2" })
+	local e = w.last("1")
+	H.eq(e.phase, "ended")
+	H.eq(e.medal, nil)
+	H.eq(#e.podium, 0)
 end)
 
 H.finish("freestyle")

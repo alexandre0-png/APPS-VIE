@@ -4,6 +4,10 @@
 -- Post-traitements possédés : Lighting.Ski_Bloom / Ski_ColorCorrection / Ski_SunRays / Ski_DepthOfField (attribut
 -- SkiAmbience) ; SettingsApply ne les modifie pas. Neige : un émetteur local qui suit la caméra (débit borné par
 -- AmbienceCore.snowBudget). Ciel : Sky + Workspace.Terrain.Clouds. Nuit : NightLights (lampes, fenêtres, enseignes).
+-- Météo vivante : la météo (AmbienceCore.weatherAt, déterministe sur l'heure serveur) module neige, vent, brouillard,
+-- nuages ; un raycast vers le haut (<= 4 Hz) coupe la neige à l'intérieur, un raycast vers le bas donne la brume basse.
+-- FrostOverlay (givre d'écran) et AmbienceAudio (boucles de vent / montagne / nuit) sont pilotés par le même cycle.
+-- Aucune remote : tout se déduit de Ski_Ambience, de l'heure serveur et des réglages locaux.
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,6 +16,9 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Config.Ambiences)
 local AmbienceCore = require(ReplicatedStorage.Shared.AmbienceCore)
 local NightLights = require(script.Parent.NightLights)
+local FrostOverlay = require(script.Parent.FrostOverlay)
+local AmbienceAudio = require(script.Parent.AmbienceAudio)
+local CollectionService = game:GetService("CollectionService")
 
 local player = Players.LocalPlayer
 
@@ -112,6 +119,9 @@ local snowActive = false
 local lastSnow = { rate = -1, speed = -1, size = -1 }
 local lastSnowState: any = nil -- dernière neige demandée : réappliquée si la plaque est recréée
 local lastSnowRadius = 0
+local lastSnowWind: any = nil
+local snowOffset = Vector3.new(0, Config.Snow.HeightAbove, 0)
+local lastWind = { x = 0, z = 0 }
 local applySnow: (any, number) -> ()
 local function ensureSnow()
 	local camera = Workspace.CurrentCamera
@@ -155,12 +165,12 @@ local function ensureSnow()
 	snowRadius = 0
 	lastSnow = { rate = -1, speed = -1, size = -1 }
 	if lastSnowState then
-		applySnow(lastSnowState, lastSnowRadius) -- plaque recréée (caméra remplacée) : mêmes réglages
+		applySnow(lastSnowState, lastSnowRadius, lastSnowWind) -- plaque recréée (caméra remplacée) : mêmes réglages
 	end
 end
 
-function applySnow(snow, radius: number)
-	lastSnowState, lastSnowRadius = snow, radius
+function applySnow(snow, radius: number, weather: any)
+	lastSnowState, lastSnowRadius, lastSnowWind = snow, radius, weather
 	ensureSnow()
 	local emitter, part = snowEmitter, snowPart
 	if not emitter or not part then
@@ -180,6 +190,14 @@ function applySnow(snow, radius: number)
 		emitter.Enabled = snow.rate > 0
 	end
 	snowActive = snow.rate > 0
+	-- vent : accélération horizontale des flocons et plaque décalée vers l'amont ; réécrit seulement si le vent change
+	local wx, wz = AmbienceCore.windVector(weather and weather.windIntensity, weather and weather.windDirection, Config.Wind.MaxAccel)
+	if math.abs(wx - lastWind.x) > 0.2 or math.abs(wz - lastWind.z) > 0.2 then
+		lastWind.x, lastWind.z = wx, wz
+		emitter.Acceleration = Vector3.new(wx, 0, wz)
+		local k = Config.Wind.CanopyShift / math.max(Config.Wind.MaxAccel, 1e-3)
+		snowOffset = Vector3.new(-wx * k, Config.Snow.HeightAbove, -wz * k)
+	end
 	if snow.speed ~= lastSnow.speed then
 		lastSnow.speed = snow.speed
 		emitter.Speed = NumberRange.new(snow.speed * 0.8, snow.speed * 1.2)
@@ -205,7 +223,7 @@ local function apply(state)
 			setProps(inst, post.values)
 		end
 	end
-	applySnow(state.snow, state.limits.snowRadius)
+	applySnow(state.snow, state.limits.snowRadius, state.weather)
 	NightLights.setLimits(state.limits.nightLightsMax, state.limits.nightEmissiveMax)
 	NightLights.setLevel(state.lamps)
 end
@@ -220,9 +238,22 @@ local function target()
 	)
 end
 
+-- Météo lissée, environnement local (intérieur, brume basse) et état affiché ------------------------------------------
+local shown = target() -- ambiance de base affichée (sert de départ à la transition suivante)
+local weather = AmbienceCore.weatherAt(Config, shown.id, Workspace:GetServerTimeNow())
+local env = { interior = 0, mist = 0 }
+local interiorState = { covered = false, streak = 0 }
+local transitioning = false
+
+-- état final = ambiance de base + météo + environnement local ; `shown` n'est jamais modifié
+local function render()
+	local final = AmbienceCore.applyWeather(Config, shown, weather, env, Workspace:GetServerTimeNow())
+	apply(final)
+	return final
+end
+
 NightLights.start()
-local shown = target() -- état affiché (sert de départ à la transition suivante)
-apply(shown)
+render()
 
 local transitionId = 0
 local function transitionTo(goal, alreadyElapsed: number)
@@ -232,16 +263,19 @@ local function transitionTo(goal, alreadyElapsed: number)
 	local duration = Config.TransitionSeconds
 	if duration <= 0 or alreadyElapsed >= duration then
 		shown = goal
-		apply(goal)
+		transitioning = false
+		render()
 		return
 	end
+	transitioning = true
 	task.spawn(function()
 		local startClock = os.clock() - alreadyElapsed
 		while myId == transitionId do
 			local t = (os.clock() - startClock) / duration
 			shown = AmbienceCore.blend(from, goal, t)
-			apply(shown)
+			render()
 			if t >= 1 then
+				transitioning = false
 				break
 			end
 			task.wait(Config.TickSeconds)
@@ -263,7 +297,6 @@ player:GetAttributeChangedSignal("Ski_Quality"):Connect(onSettings)
 player:GetAttributeChangedSignal("Ski_ReduceEffects"):Connect(onSettings)
 player:GetAttributeChangedSignal("Ski_ParticleScale"):Connect(onSettings)
 
-local snowOffset = Vector3.new(0, Config.Snow.HeightAbove, 0)
 -- La plaque de neige suit la caméra (Heartbeat léger : une affectation de CFrame).
 game:GetService("RunService").RenderStepped:Connect(function()
 	local camera = Workspace.CurrentCamera
@@ -273,5 +306,83 @@ game:GetService("RunService").RenderStepped:Connect(function()
 	end
 	if snowActive and snowPart and camera then
 		snowPart.CFrame = CFrame.new(camera.CFrame.Position + snowOffset)
+	end
+end)
+
+-- Cycle météo à basse fréquence (profil weatherHz) : météo, intérieur, brume basse, givre, sons -------------------------------
+local UP = Vector3.new(0, Config.Interior.RayLength, 0)
+local DOWN = Vector3.new(0, -Config.LowFog.RayLength, 0)
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+rayParams.IgnoreWater = true
+local filterCamera: Instance? = nil
+local filterCharacter: Instance? = nil
+local lastRay = -1e9
+
+local function refreshFilter(camera: Camera)
+	local character = player.Character
+	if camera ~= filterCamera or character ~= filterCharacter then
+		filterCamera, filterCharacter = camera, character
+		rayParams.FilterDescendantsInstances = { camera, character } -- une table seulement quand la caméra ou le personnage change
+	end
+end
+
+local function isTagged(inst: Instance): boolean
+	local node: Instance? = inst
+	for _ = 1, 4 do
+		if not node then
+			break
+		end
+		if CollectionService:HasTag(node, Config.Interior.Tag) then
+			return true
+		end
+		node = node.Parent
+	end
+	return false
+end
+
+-- Lectures de raycast (<= Interior.Hz) : toit au-dessus (intérieur) et hauteur au-dessus du sol (brume basse).
+local function sampleEnvironment(camera: Camera): (boolean, number?)
+	refreshFilter(camera)
+	local origin = camera.CFrame.Position
+	local up = Workspace:Raycast(origin, UP, rayParams)
+	local roofDistance: number? = nil
+	local tagged = false
+	if up and up.Instance.CanCollide and up.Instance.Transparency < 0.9 then
+		roofDistance = up.Distance
+		tagged = isTagged(up.Instance)
+	end
+	local down = Workspace:Raycast(origin, DOWN, rayParams)
+	return AmbienceCore.interiorCovered(Config, roofDistance, tagged), if down then down.Distance else nil
+end
+
+local lastTick = os.clock()
+task.spawn(function()
+	while true do
+		local profile = shown.limits
+		local now = os.clock()
+		local dt = math.min(now - lastTick, 2)
+		lastTick = now
+		local serverNow = Workspace:GetServerTimeNow()
+		weather = AmbienceCore.smoothWeather(weather, AmbienceCore.weatherAt(Config, shown.id, serverNow), dt, Config.Weather.SmoothSeconds)
+		local camera = Workspace.CurrentCamera
+		if camera and now - lastRay >= 1 / Config.Interior.Hz then
+			lastRay = now
+			local covered, height = sampleEnvironment(camera)
+			AmbienceCore.interiorUpdate(interiorState, covered, Config.Interior.Confirm)
+			env.mist = AmbienceCore.stepToward(env.mist, AmbienceCore.lowFogFactor(Config, height), dt / 2)
+		end
+		env.interior = AmbienceCore.stepToward(env.interior, if interiorState.covered then 1 else 0, dt / Config.Interior.FadeSeconds)
+		-- pendant une transition, la boucle de transition rend déjà (15 Hz)
+		local final = if transitioning then AmbienceCore.applyWeather(Config, shown, weather, env, serverNow) else render()
+		-- givre d'écran : neige x vent, coupé par qualité 1, « réduire les effets » et le réglage weather_frost
+		local frostOn = profile.frost and player:GetAttribute("Ski_ReduceEffects") ~= true and player:GetAttribute("Ski_WeatherFrost") ~= false
+		FrostOverlay.update(
+			if frostOn then AmbienceCore.frostLevel(Config, final.snow.rate, profile.snowMaxParticles / Config.Snow.LifetimeMax, weather.windIntensity, env.interior) else 0,
+			dt,
+			frostOn
+		)
+		AmbienceAudio.update(shown.id, weather, env.interior, profile.soundLayers, dt)
+		task.wait(1 / math.clamp(profile.weatherHz, 0.5, 4))
 	end
 end)

@@ -1,7 +1,7 @@
 -- ReplicatedFirst/LoadingScreen : écran de chargement de Ski & Snow Battle (identité alpine, palette de l'ambiance courante, logo,
 -- barre de progression réelle, conseils tournants en 6 langues, fondu de sortie, sortie forcée après Config.UI.Loading.MaxSeconds).
 -- Le fond (dégradé + sommets stylisés) s'affiche immédiatement, sans dépendance ; le reste apparaît dès que Config et Shared sont répliqués.
--- La progression combine : assets critiques (ContentProvider:PreloadAsync des images du kit), monde chargé (game:IsLoaded) et profil
+-- La progression combine : assets critiques (ContentProvider:PreloadAsync des images du kit), monde prêt (game:IsLoaded + attribut Workspace TerrainReady) et profil
 -- serveur reçu (attribut Ski_ProfileLoaded posé par UIController). Aucun yield infini : toutes les attentes ont un délai.
 local ContentProvider = game:GetService("ContentProvider")
 local ContextActionService = game:GetService("ContextActionService")
@@ -195,6 +195,22 @@ for _, def in cfg.Peaks do
 	table.insert(peaks, { frame = frame, def = def })
 end
 
+-- Fond photoréaliste (rendu Blender) si disponible : remplace les sommets stylisés ; repli sur le dégradé + sommets si absent ou en échec.
+local backdrop: ImageLabel? = nil
+if UIAssets.Images.loading_bg then
+	backdrop = Instance.new("ImageLabel")
+	backdrop.Name = "Backdrop"
+	backdrop.BackgroundTransparency = 1
+	backdrop.Image = "rbxassetid://" .. tostring(UIAssets.Images.loading_bg.id)
+	backdrop.ScaleType = Enum.ScaleType.Crop
+	backdrop.Size = UDim2.fromScale(1, 1)
+	backdrop.ZIndex = 3
+	backdrop.Parent = root
+	for _, peak in peaks do
+		peak.frame.Visible = false
+	end
+end
+
 ----------------------------------------------------------------------------------------------------
 -- Logo : jamais sous LogoMinWidth ; repli texte (nom propre) si l'image est absente, en modération ou en échec.
 local logoHolder = Instance.new("Frame")
@@ -384,6 +400,12 @@ task.spawn(function()
 	if failed[image("logo")] then
 		showLogoText()
 	end
+	if backdrop and failed[image("loading_bg")] then
+		backdrop.Visible = false
+		for _, peak in peaks do
+			peak.frame.Visible = true
+		end
+	end
 	if failed[image("bar_track")] or failed[image("bar_fill")] then
 		useFallbackBar()
 	end
@@ -447,7 +469,8 @@ end
 
 connection = RunService.RenderStepped:Connect(function(dt: number)
 	local now = os.clock()
-	if game:IsLoaded() then
+	-- monde prêt : jeu répliqué ET terrain construit par le serveur (les modèles 3D arrivent ensuite en tâche de fond : non attendus)
+	if game:IsLoaded() and workspace:GetAttribute(cfg.WorldAttribute) == true then
 		LoadingModel.setWorld(model, true)
 	end
 	if player:GetAttribute(cfg.ProfileAttribute) == true then

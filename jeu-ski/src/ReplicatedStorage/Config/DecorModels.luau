@@ -44,7 +44,6 @@ local DecorModels = {
 		{ name = "Hotel_A", size = { 70.5, 53.8, 45 }, group = "village" },
 		{ name = "Hotel_B", size = { 71, 44.9, 41.1 }, group = "village" },
 		{ name = "Restaurant_Terrasse", size = { 53.5, 28.4, 45.2 }, group = "village" },
-		{ name = "Eglise", size = { 25.4, 49.6, 53 }, group = "village" },
 		{ name = "Ecole_Ski", size = { 45.4, 25.2, 36.1 }, group = "village" },
 		{ name = "Mazot_A", size = { 18, 16.6, 16.9 }, group = "village" },
 		{ name = "Mazot_B", size = { 15, 16.7, 14.9 }, group = "village" },
@@ -64,6 +63,16 @@ local DecorModels = {
 		{ name = "Pin_Nain", size = { 7.8, 5.3, 8.6 }, group = "vegetation" },
 		{ name = "Arbre_Mort", size = { 8.8, 21.2, 7.5 }, group = "vegetation" },
 		{ name = "Souche", size = { 3.4, 2.8, 3.4 }, group = "vegetation" },
+		-- Forêt (docs/FORET.md : dimensions mesurées ; le client ForestClient n'impose pas la taille car l'échelle varie).
+		{ name = "Tree_Spruce_D", size = { 14, 35, 13 }, group = "vegetation" },
+		{ name = "Tree_Spruce_E", size = { 12, 22, 13 }, group = "vegetation" },
+		{ name = "Tree_Spruce_F", size = { 15, 39, 16 }, group = "vegetation" },
+		{ name = "Tree_Fir_A", size = { 11, 31, 12 }, group = "vegetation" },
+		{ name = "Sapling_Spruce", size = { 6, 10, 6 }, group = "vegetation" },
+		{ name = "Tree_Pine_A", size = { 18, 30, 16 }, group = "vegetation" },
+		{ name = "Shrub_Snow_A", size = { 8, 5, 8 }, group = "vegetation" },
+		{ name = "Shrub_Snow_B", size = { 5, 3, 6 }, group = "vegetation" },
+		{ name = "Log_Fallen", size = { 18, 4, 3 }, group = "vegetation" },
 	},
 }
 return DecorModels

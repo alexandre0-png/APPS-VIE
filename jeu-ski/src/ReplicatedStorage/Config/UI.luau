@@ -159,6 +159,7 @@ UI.Settings = {
 		"reduce_effects",
 		"reduce_camera_motion",
 		"graphics_quality",
+		"weather_frost",
 	},
 	Groups = {
 		{
@@ -167,7 +168,7 @@ UI.Settings = {
 		},
 		{ id = "controls", keys = { "camera_sensitivity", "assist" } },
 		{ id = "accessibility", keys = { "reduce_effects", "reduce_camera_motion" } },
-		{ id = "graphics", keys = { "graphics_quality" } },
+		{ id = "graphics", keys = { "graphics_quality", "weather_frost" } },
 	},
 	Spec = {
 		volume_music = { kind = "slider", min = 0, max = 1, step = 0.05, default = 0.6 },
@@ -180,6 +181,7 @@ UI.Settings = {
 		reduce_effects = { kind = "toggle", default = false },
 		reduce_camera_motion = { kind = "toggle", default = false },
 		graphics_quality = { kind = "choice", options = { 1, 2, 3, 4 }, default = 3 },
+		weather_frost = { kind = "toggle", default = true }, -- givre d'écran en tempête (AmbienceController/FrostOverlay)
 	},
 	QualityNames = { "low", "medium", "high", "ultra" }, -- indices 1..4 -> clés ui.settings.quality_<nom>.btn
 	-- Niveau par défaut selon la plateforme (le joueur peut le changer).
@@ -239,6 +241,7 @@ UI.Loading = {
 	TipSeconds = 4,
 	TipFadeSeconds = 0.3,
 	Weights = { assets = 0.6, world = 0.1, profile = 0.3 }, -- somme = 1
+	WorldAttribute = "TerrainReady", -- attribut Workspace posé par le serveur (MountainBootstrap) quand terrain, pistes et arènes sont construits
 	ProfileAttribute = "Ski_ProfileLoaded", -- posé sur le joueur par UIController quand le profil serveur est reçu
 	DefaultAmbience = "day",
 	TipKeys = {

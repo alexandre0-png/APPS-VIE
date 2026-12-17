@@ -54,6 +54,8 @@ local Theme = require(script.Theme)
 local TextModel = require(ReplicatedStorage.Shared.UI.TextModel)
 local Toast = require(script.Toast)
 local HintView = require(script.HintView)
+local Net = require(script.Net)
+local DescentRecapView = require(script.DescentRecapView)
 local HintModel = require(ReplicatedStorage.Shared.UI.HintModel)
 local UISounds = require(script.UISounds)
 local TutorialView = require(script.TutorialView)
@@ -71,7 +73,7 @@ local tutorial: any = nil
 local hints = HintModel.new(UI.Hints) -- indices contextuels : une fois par session
 local settingChanged = Signal.new()
 local renderers: { [string]: any } = {}
-local views: { hud: any, menu: any, tutorial: any, toast: any, race: any, hint: any }? = nil
+local views: { hud: any, menu: any, tutorial: any, toast: any, race: any, hint: any, recap: any }? = nil
 local started = false
 local lastInput: string? = nil
 local profileKey = ""
@@ -204,6 +206,7 @@ local function destroyViews()
 		views.tutorial.destroy()
 		views.race.destroy()
 		views.hint.destroy()
+		views.recap.destroy()
 		if views.toast.gui then
 			views.toast.gui:Destroy()
 		end
@@ -212,21 +215,29 @@ local function destroyViews()
 end
 
 -- Envoi d'un RemoteEvent c2s sans jamais lever d'erreur (remote absente = rien).
+-- Retourne vrai seulement si l'événement est réellement parti (faux : anti-rebond, remote absente ou erreur d'envoi), pour que
+-- les écrans d'achat n'attendent pas une réponse à une demande qui n'a pas été envoyée.
 local lastFired: { [string]: number } = {}
-local function fireRemote(name: string, ...: any)
+-- Délais d'anti-rebond propres à certaines remotes : l'achat attend le délai serveur (1,5 s) ; MarkHint n'est jamais perdu (ids distincts).
+local DEBOUNCE: { [string]: number } = { PromptPurchase = 1.6, MarkHint = 0 }
+local function fireRemote(name: string, ...: any): boolean
 	if not Names[name] then
-		return
+		return false
 	end
 	-- Anti-rebond : un double clic n'envoie qu'un événement (les remotes de file sont limitées à 3 par 10 s).
 	local now = os.clock()
-	if lastFired[name] and now - lastFired[name] < 0.6 then
-		return
+	if lastFired[name] and now - lastFired[name] < (DEBOUNCE[name] or 0.6) then
+		return false
+	end
+	local ok, remote = pcall(Remotes.get, Names[name])
+	if not ok then
+		return false
 	end
 	lastFired[name] = now
-	local ok, remote = pcall(Remotes.get, Names[name])
-	if ok then
+	local sent = pcall(function(...)
 		(remote :: RemoteEvent):FireServer(...)
-	end
+	end, ...)
+	return sent
 end
 
 local function playSound(name: string)
@@ -299,7 +310,7 @@ local function buildViews()
 		return EventsScreen.render(container, c)
 	end
 	renderers.shop = function(container: Instance, c)
-		return ShopScreen.render(container, c, { toast = showToast })
+		return ShopScreen.render(container, c, { toast = showToast, fire = fireRemote })
 	end
 	renderers.equipment = function(container: Instance, c)
 		return EquipmentScreen.render(container, c, { toast = showToast })
@@ -337,12 +348,23 @@ local function buildViews()
 		menu = MenuView.build(ctx, menu, { renderers = renderers }),
 		tutorial = TutorialView.build(ctx, tutorialModel, { chooseDiscipline = chooseDiscipline }),
 		toast = { gui = toastGui, show = Toast.attach(ctx, toastGui) },
+		recap = DescentRecapView.build(ctx, {
+			menuOpen = function()
+				return menu.isOpen or (tutorial ~= nil and tutorial.status == "active")
+			end,
+			playSound = function(name: string)
+				playSound(name)
+			end,
+		}),
 		hint = HintView.build(ctx, hints, {
+			onShown = function(id: string)
+				fireRemote("MarkHint", id) -- persistance serveur : l'indice ne reviendra pas aux prochaines sessions
+			end,
 			menuOpen = function()
 				return menu.isOpen
 			end,
 			tutorialActive = function()
-				return tutorial ~= nil and tutorial.status == "active"
+				return tutorial ~= nil and tutorial:isVisible()
 			end,
 		}),
 		race = RaceOverlay.build(ctx, {
@@ -469,6 +491,10 @@ local function bindRemotes()
 					if not view then
 						return
 					end
+					local recap = DescentModel.recap(payload)
+					if recap and views then
+						views.recap.show(recap)
+					end
 					for _, m in DescentModel.messages(view) do
 						local params = m.params or {}
 						if m.nameKey then
@@ -566,12 +592,13 @@ local function bindRemotes()
 						if state.phase == "lobby" or state.phase == "running" or state.phase == "live" then
 							HintModel.trigger(hints, "freestyle")
 						end
+						-- round_result (entracte, carte détaillée de CompetitionFeedback) ne change pas l'état rejoué
 						if state.phase == "live" then
 							replay.freestyleLive = state
 						elseif state.phase == "lobby" or state.phase == "running" or state.phase == "collecting" then
 							replay.freestyle = state
 							replay.freestyleLive = nil
-						else
+						elseif state.phase ~= "round_result" then
 							replay.freestyle, replay.freestyleLive = nil, nil
 						end
 					end
@@ -840,6 +867,17 @@ function UIController.start()
 	SettingsApply.all(State.settings)
 	player:SetAttribute("Ski_MenuOpen", false)
 	publishLanguage()
+	-- Indices déjà vus (persistés côté serveur, progression.hints) : restaurés avant tout affichage.
+	task.spawn(function()
+		local ok, seen = Net.invoke("RequestHints")
+		if ok and type(seen) == "table" then
+			for id, v in seen do
+				if v == true and type(id) == "string" and UI.Hints.Defs[id] then
+					hints.seen[id] = true
+				end
+			end
+		end
+	end)
 	GlisseBridge.start({
 		setSpeed = function(studsPerSecond: number)
 			UIController.Hud.setSpeed(studsPerSecond)

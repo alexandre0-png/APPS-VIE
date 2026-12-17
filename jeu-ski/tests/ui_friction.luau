@@ -95,4 +95,80 @@ H.test("chiffres flottants : gain seulement, borné, valeurs absurdes ignorées"
 	H.eq(Hud.scoreGain(0, 0 / 0, 1e6), nil)
 end)
 
+H.test("tutoriel manette : B est la prise en jeu, l'indice de passage annonce Select dans les 6 langues", function()
+	local entry = Locale.Strings["ui.tuto.skip_pad.hint"]
+	H.ok(entry ~= nil, "clé")
+	for _, lang in Locale.Languages do
+		H.ok(string.find(entry[lang], "Select", 1, true) ~= nil, "Select " .. lang)
+		H.ok(not string.find(entry[lang], "B ", 1, true) or string.find(entry[lang], "Select", 1, true) ~= nil, "pas B " .. lang)
+		H.ok(utf8.len(entry[lang]) <= UI.LengthLimits.hint, "longueur " .. lang)
+	end
+end)
+
+H.test("freestyle : phases round_result/left acceptées, écran final détaillé repéré", function()
+	local FreestyleModel = require("../src/ReplicatedStorage/Shared/UI/FreestyleModel")
+	H.eq(FreestyleModel.normalizeState({ phase = "round_result", round = 1, rounds = 3 }).phase, "round_result")
+	H.eq(FreestyleModel.normalizeState({ phase = "left", contestId = "c1" }).phase, "left")
+	H.eq(FreestyleModel.normalizeState({ phase = "ended", total = 900 }).detailed, false)
+	H.eq(FreestyleModel.normalizeState({ phase = "ended", total = 900, medal = "gold" }).detailed, true)
+	H.eq(FreestyleModel.normalizeState({ phase = "ended", notes = { difficulty = 5 } }).detailed, true)
+	H.eq(FreestyleModel.normalizeState({ phase = "ended", rounds = { 100, 200 } }).detailed, true)
+	H.eq(FreestyleModel.normalizeState({ phase = "inconnue" }), nil)
+end)
+
+H.test("récap de descente : validé, borné, lignes utiles, XP avant/après", function()
+	local DescentModel = require("../src/ReplicatedStorage/Shared/UI/DescentModel")
+	H.eq(DescentModel.recap(nil), nil)
+	H.eq(DescentModel.recap({ kind = "descent" }), nil) -- pas de recap
+	H.eq(DescentModel.recap({ kind = "poi", recap = {} }), nil)
+	local view = DescentModel.recap({
+		kind = "descent",
+		rewarded = true,
+		record = true,
+		coins = 120,
+		xp = 40,
+		recap = { distance = 1500.7, durationSec = 63, avgSpeed = 20, maxSpeed = 55, tricks = 3, bonusFirstTime = 50, bonusRecord = 0, repeatMultiplier = 0.8 },
+		progress = { level = 3, levelBefore = 2, xpIntoLevel = 20, xpIntoLevelBefore = 90, xpToNext = 80, ranksReached = { "rang2" }, newLicenses = { "blue", 5, "x" } },
+	})
+	H.ok(view ~= nil)
+	H.eq(view.distance, 1500)
+	H.eq(view.gains.coins, 120)
+	H.eq(view.levelsGained, 1)
+	H.eq(view.xpFractionBefore, 0) -- nouveau niveau : la barre repart de zéro
+	H.ok(math.abs(view.xpFractionAfter - 0.2) < 1e-9)
+	H.eq(#view.newLicenses, 2) -- id non texte ignoré
+	H.eq(view.reasonRepeat, true)
+	local rows = DescentModel.recapRows(view)
+	H.eq(rows[1].labelKey, "ui.recap.distance.label")
+	for _, row in rows do
+		H.ok(row.value > 0)
+	end
+	-- même niveau : fraction avant/après
+	local same = DescentModel.recap({ kind = "descent", recap = {}, progress = { level = 4, levelBefore = 4, xpIntoLevel = 60, xpIntoLevelBefore = 30, xpToNext = 40 } })
+	H.ok(math.abs(same.xpFractionBefore - 0.3) < 1e-9 and math.abs(same.xpFractionAfter - 0.6) < 1e-9)
+	-- valeurs absurdes
+	local weird = DescentModel.recap({ kind = "descent", recap = { distance = 0 / 0, maxSpeed = -5, repeatMultiplier = math.huge }, progress = { level = "x" } })
+	H.eq(weird.distance, 0)
+	H.eq(weird.repeatMultiplier, 1)
+	H.eq(weird.level, 1)
+	H.eq(#DescentModel.recapRows(weird), 0)
+	-- les toasts « terminé / record » laissent la place à la carte
+	local v = DescentModel.normalize({ kind = "descent", rewarded = true, record = true, recap = {} })
+	H.eq(#DescentModel.messages(v), 0)
+	local legacy = DescentModel.normalize({ kind = "descent", rewarded = true })
+	H.eq(#DescentModel.messages(legacy) >= 1, true)
+end)
+
+H.test("récap : textes dans les 6 langues, longueurs", function()
+	for key, entry in Locale.Strings do
+		if string.sub(key, 1, 9) == "ui.recap." then
+			local suffix = string.match(key, "%.([a-z]+)$")
+			local limit = UI.LengthLimits[suffix]
+			for _, lang in Locale.Languages do
+				H.ok(type(entry[lang]) == "string" and utf8.len(entry[lang]) <= (limit or 150), key .. " " .. lang)
+			end
+		end
+	end
+end)
+
 H.finish("ui_friction")

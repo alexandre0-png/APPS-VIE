@@ -29,6 +29,7 @@ local RaceCore = require(script.RaceCore)
 local RaceRewards = require(script.RaceRewards)
 local RewardBridge = require(script.RewardBridge)
 local Records = require(script.Records)
+local Jury = require(script.Jury)
 local Plausibility = require(ServerScriptService.AntiExploit.Plausibility)
 
 local RaceService = {}
@@ -229,7 +230,8 @@ function RaceService.init(deps)
 			cfg = freestyleCfg,
 			bridgeCfg = Competitions.Bridge,
 			minRunSeconds = EconomyConfig.AntiFarm.minRunSeconds,
-			modules = { ContestCore = FreestyleContestCore },
+			modules = { ContestCore = FreestyleContestCore, Jury = Jury, Records = Records },
+			recordsUpdate = raceDeps.recordsUpdate, -- record personnel de score par parc
 			api = freestyleApi,
 			boards = boards,
 			send = function(key, remote, payload)
@@ -261,6 +263,12 @@ function RaceService.init(deps)
 				end,
 			},
 		})
+		-- Figures validées par Glisse : alimentent les notes du jury de la manche en cours (le client ne fournit rien)
+		if freestyleApi.trickLanded then
+			freestyleApi.trickLanded:connect(function(player: Player, trick)
+				freestyle:onTrick(keyOf(player), trick)
+			end)
+		end
 		router.on(Names.FreestyleJoin, function(player: Player)
 			local ok, err = freestyle:join(keyOf(player))
 			if not ok then

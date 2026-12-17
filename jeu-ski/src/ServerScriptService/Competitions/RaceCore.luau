@@ -251,7 +251,7 @@ local function processGates(self, r, a, b, events)
 			if gateCrossed(self, self.gates[j], a, b) then
 				for m = r.nextGate, j - 1 do
 					r.gatesMissed += 1
-					table.insert(events, { type = "gate_missed", key = r.key, gate = m })
+					table.insert(events, { type = "gate_missed", key = r.key, gate = m, missed = r.gatesMissed, penalty = self.cfg.MissedGatePenalty })
 				end
 				r.gatesPassed += 1
 				table.insert(events, { type = "gate_passed", key = r.key, gate = j })
@@ -276,7 +276,7 @@ local function finishRunner(self, r, finishT: number, events)
 	if missedTail > 0 then
 		for m = r.nextGate, #self.gates do
 			r.gatesMissed += 1
-			table.insert(events, { type = "gate_missed", key = r.key, gate = m })
+			table.insert(events, { type = "gate_missed", key = r.key, gate = m, missed = r.gatesMissed, penalty = self.cfg.MissedGatePenalty })
 		end
 		r.nextGate = #self.gates + 1
 	end
@@ -302,7 +302,20 @@ local function finishRunner(self, r, finishT: number, events)
 	if not self.firstFinishAt then
 		self.firstFinishAt = finishT
 	end
-	table.insert(events, { type = "finish", key = r.key, time = r.time, rawTime = r.rawTime, penalty = penalty })
+	-- Arrivée : ordre d'arrivée, écart au premier à la ligne (hors pénalités) et photo-finish si l'écart est < PhotoFinishGap.
+	self.arrived = (self.arrived or 0) + 1
+	r.place = self.arrived
+	local gap = round3(finishT - self.firstFinishAt)
+	table.insert(events, {
+		type = "finish",
+		key = r.key,
+		time = r.time,
+		rawTime = r.rawTime,
+		penalty = penalty,
+		place = r.place,
+		gap = gap,
+		photo = r.place > 1 and gap < (self.cfg.PhotoFinishGap or 0.15),
+	})
 end
 
 local function processProgress(self, r, a, b, t0: number, t1: number, events)

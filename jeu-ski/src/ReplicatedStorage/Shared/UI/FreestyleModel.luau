@@ -7,7 +7,8 @@ local function isFinite(n: any): boolean
 	return type(n) == "number" and n == n and n ~= math.huge and n ~= -math.huge
 end
 
-local PHASES = { lobby = true, running = true, live = true, collecting = true, ended = true, cancelled = true }
+-- round_result (entracte : carte détaillée de CompetitionFeedback) et left (départ du concours) sont ajoutées par Compétitions.
+local PHASES = { lobby = true, running = true, live = true, collecting = true, ended = true, cancelled = true, round_result = true, left = true }
 
 local function count(n: any): number?
 	return if isFinite(n) then math.max(0, math.floor(n)) else nil
@@ -35,6 +36,8 @@ function FreestyleModel.normalizeState(state: any)
 		tricksLanded = count(state.tricksLanded),
 		players = count(state.players),
 		reward = state.reward == true,
+		-- écran final détaillé (notes du jury, médaille, manches) : fourni par CompetitionFeedback, on ne double pas sa carte
+		detailed = state.notes ~= nil or state.medal ~= nil or type(state.rounds) == "table",
 	}
 end
 

@@ -57,6 +57,9 @@ function TutorialView.build(ctx, tutorial, env)
 		return math.ceil(total)
 	end
 
+	-- Portrait tactile : les boutons de saut et de figures de Glisse (pixels fixes, jusqu'à 222 px du bas) restent libres.
+	local bottomOffset = if touch and viewport.Y > viewport.X then math.max(ctx.px(130), 232) else ctx.px(130)
+
 	-- CanvasGroup : permet le fondu de toute la bulle (apparition 0,16 s, sans animation si « réduire les mouvements »).
 	local card = W.create("CanvasGroup", {
 		Name = "Card",
@@ -64,7 +67,7 @@ function TutorialView.build(ctx, tutorial, env)
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0.5, 1),
 		-- Bas centre au-dessus de la carte de vitesse du HUD ; les indices contextuels sont masqués pendant le tutoriel.
-		Position = UDim2.new(0.5, 0, 1, -ctx.px(130)),
+		Position = UDim2.new(0.5, 0, 1, -bottomOffset),
 		Size = UDim2.new(0, cardW, 0, heightFor(true, true, ctx.px(LINE.body))),
 		Visible = false,
 	}, gui)
@@ -85,7 +88,7 @@ function TutorialView.build(ctx, tutorial, env)
 	local hint = W.label(ctx, panelBody, { text = "", style = "caption", color = Theme.p.gold, height = LINE.hint, order = 5, name = "Hint" })
 	local buttons = W.frame(panelBody, { Size = UDim2.new(1, 0, 0, ctx.size(48)), LayoutOrder = 6, Name = "Buttons" })
 	W.list(buttons, false, ctx.px(8))
-	-- Manette : B passe le tutoriel (les boutons restent aussi atteignables au D-pad en mode sélection).
+	-- Manette : Select passe le tutoriel (B seulement pendant la proposition) (les boutons restent aussi atteignables au D-pad en mode sélection).
 	local skipHint = W.label(ctx, panelBody, {
 		text = ctx.t("ui.tuto.skip_pad.hint"),
 		style = "caption",
@@ -246,14 +249,18 @@ function TutorialView.build(ctx, tutorial, env)
 		end
 	end
 
-	ContextActionService:BindActionAtPriority("SkiTutorialSkip", function(_, state: Enum.UserInputState)
+	ContextActionService:BindActionAtPriority("SkiTutorialSkip", function(_, state: Enum.UserInputState, input: InputObject)
+		-- B est la prise (grab) en jeu : il ne passe le tutoriel que pendant la proposition ; Select le passe à tout moment.
+		if input.KeyCode == Enum.KeyCode.ButtonB and tutorial.status ~= "offer" then
+			return Enum.ContextActionResult.Pass
+		end
 		if state == Enum.UserInputState.Begin and tutorial:isVisible() and card.Visible and Players.LocalPlayer:GetAttribute("Ski_MenuOpen") ~= true then
 			ctx.sound("ui_click")
 			tutorial:skip()
 			return Enum.ContextActionResult.Sink
 		end
 		return Enum.ContextActionResult.Pass
-	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonB)
+	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonSelect, Enum.KeyCode.ButtonB)
 
 	local view = { gui = gui }
 	view.refresh = refresh

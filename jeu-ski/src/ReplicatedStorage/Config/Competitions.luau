@@ -66,6 +66,7 @@ Competitions.Race = {
 	CheckpointRadius = 12, -- rayon par défaut si la piste n'en précise pas
 	FinishRadius = 12,
 	GateHeightTolerance = 14, -- studs de tolérance verticale pour franchir une porte
+	PhotoFinishGap = 0.15, -- s : écart à la ligne sous lequel l'arrivée est un photo-finish
 	MissedGatePenalty = 5, -- secondes par porte manquée (slalom)
 	MaxMissedGates = 4, -- au-delà : disqualifié (slalom)
 
@@ -168,6 +169,10 @@ Competitions.Battle = {
 		DecayFactor = 0.5, -- vitesse de retombée de la jauge quand personne n'est en train de capturer
 	},
 
+	-- Filet de sécurité « joueur coincé / sorti de l'arène » : remis à un point d'apparition après `Seconds` hors zone de jeu
+	-- (disque autour des points d'apparition + Margin, plancher = spawn le plus bas - FallDepth). Aucune pénalité.
+	Recovery = { Margin = 90, FallDepth = 120, Seconds = 3, Cooldown = 6 },
+
 	-- Zone qui rétrécit (mêlée générale) : cercle sûr autour de l'arène ; hors du cercle, dégâts continus modérés.
 	Ring = {
 		Modes = { ffa = true },
@@ -227,6 +232,20 @@ Competitions.Freestyle = {
 	-- Zones de concours (parc à figures, session Montagne) : { id, spawns = { {X,Y,Z}, ... } }. Aucune zone livrée :
 	-- FreestyleJoin répond « no_zone » tant que la liste est vide.
 	Zones = {},
+	-- Jury (notes détaillées affichées dans l'écran de résultats ; le classement reste celui du score mesuré par Glisse).
+	Jury = {
+		DefaultEvent = "slopestyle",
+		MaxSpin = 1440,
+		MaxAirTime = 8,
+		MaxTricksPerRound = 40,
+		SketchyWeight = 1.5, -- une réception douteuse pèse 1,5 fois sa part dans la perte de note d'exécution
+		Difficulty = { SpinDivisor = 1080, SpinWeight = 6, GrabBonus = 1.5, SwitchBonus = 1, AirBonus = 1.5, TopN = 3 },
+		Events = {
+			slopestyle = { targetAir = 1.6, targetTricks = 6, weights = { difficulty = 0.30, execution = 0.25, amplitude = 0.15, chaining = 0.30 } },
+			bigair = { targetAir = 2.6, targetTricks = 2, weights = { difficulty = 0.35, execution = 0.25, amplitude = 0.35, chaining = 0.05 } },
+			halfpipe = { targetAir = 1.8, targetTricks = 5, weights = { difficulty = 0.25, execution = 0.25, amplitude = 0.30, chaining = 0.20 } },
+		},
+	},
 }
 
 ----------------------------------------------------------------------------------------------------
@@ -248,8 +267,11 @@ Competitions.BattleHud = {
 	KillfeedSeconds = 6,
 	HitMarkerSeconds = 0.35,
 	DamageFlashSeconds = 0.6,
+	DamageNumberSeconds = 0.9, -- chiffre de dégâts flottant (tireur)
+	HurtArrowSeconds = 1.1, -- flèche de provenance du coup (victime)
 	ImpactSeconds = 0.8,
 	BannerSeconds = 2.5,
+	RoundEndBannerSeconds = 6, -- fin de manche : titre + score en manches visibles pendant l'entracte
 	LowHealthFraction = 0.3, -- barre de vie en alerte en dessous
 	-- Sons : CLÉS de Config/Sounds (jamais d'id ici ; clé absente ou id 0 / non approuvé = silencieux, sans erreur).
 	Sounds = {

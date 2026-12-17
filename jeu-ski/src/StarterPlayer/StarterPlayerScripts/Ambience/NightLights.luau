@@ -53,6 +53,7 @@ local runToken: {}? = nil
 local recordCount = 0 -- records + éléments en attente (plafond Night.MaxRecords)
 local pending: { [Instance]: string } = {} -- lampes dont la lumière n'est pas encore répliquée (StreamingEnabled)
 local warnedFull = false
+local tagSets: { [Instance]: { [string]: boolean } } = {} -- tags actifs par instance (une instance peut en porter plusieurs)
 
 local function positionOf(inst: Instance): Vector3?
 	if inst:IsA("BasePart") then
@@ -112,6 +113,12 @@ local function register(kind: string, inst: Instance)
 			pending[inst] = kind
 			return
 		end
+		if light.Enabled then
+			-- lampe déjà allumée par le décor : elle ne dépend pas du cycle, on ne la pilote pas (rien à restaurer)
+			pending[inst] = nil
+			recordCount -= 1
+			return
+		end
 		rec.light = light
 		rec.baseBrightness = light.Brightness
 		rec.origEnabled = light.Enabled
@@ -143,6 +150,7 @@ local function retryPending()
 	for inst, kind in pending do
 		if not inst.Parent then
 			forget(inst)
+			tagSets[inst] = nil
 		elseif findLight(inst) then
 			register(kind, inst)
 		end
@@ -209,6 +217,7 @@ local function fadeStep(dt: number)
 	for inst, rec in records do
 		if not inst.Parent then
 			forget(inst) -- sécurité : instance détruite sans signal de retrait
+			tagSets[inst] = nil
 			continue
 		end
 		local goal = targetOf(rec)
@@ -304,23 +313,53 @@ function NightLights.setLimits(lights: number, emissive: number)
 	end
 end
 
+local function onTagged(kind: string, inst: Instance)
+	local set = tagSets[inst]
+	if not set then
+		set = {}
+		tagSets[inst] = set
+	end
+	set[kind] = true
+	register(kind, inst)
+end
+
+-- Retrait d'un tag : l'instance reste suivie tant qu'un autre de nos tags est présent (pilotée alors selon ce tag).
+local function onUntagged(kind: string, inst: Instance)
+	local set = tagSets[inst]
+	if not set then
+		return
+	end
+	set[kind] = nil
+	local remaining = next(set)
+	if remaining == nil then
+		tagSets[inst] = nil
+	end
+	local rec = records[inst]
+	if (rec and rec.kind == kind) or (not rec and pending[inst] ~= nil and pending[inst] == kind) or remaining == nil then
+		local old = forget(inst)
+		if old then
+			restore(old)
+		end
+		if remaining ~= nil then
+			register(remaining, inst)
+		end
+	end
+end
+
 local function watch(tag: string, kind: string)
 	for _, inst in CollectionService:GetTagged(tag) do
-		register(kind, inst)
+		onTagged(kind, inst)
 	end
 	table.insert(
 		connections,
 		CollectionService:GetInstanceAddedSignal(tag):Connect(function(inst)
-			register(kind, inst)
+			onTagged(kind, inst)
 		end)
 	)
 	table.insert(
 		connections,
 		CollectionService:GetInstanceRemovedSignal(tag):Connect(function(inst)
-			local rec = forget(inst)
-			if rec then
-				restore(rec)
-			end
+			onUntagged(kind, inst)
 		end)
 	)
 end
@@ -330,6 +369,10 @@ function NightLights.start()
 		return
 	end
 	running = true
+	-- état initial explicite : Ski_Night est lisible (false) dès le démarrage, avant tout changement d'ambiance
+	nightState = false
+	ReplicatedStorage:SetAttribute("Ski_Night", false)
+	ReplicatedStorage:SetAttribute("Ski_Lamps", 0)
 	publishNight()
 	watch(NIGHT.Tags.lamp, "lamp")
 	watch(NIGHT.Tags.window, "window")
@@ -365,6 +408,7 @@ function NightLights.stop()
 		restore(rec)
 	end
 	table.clear(pending)
+	table.clear(tagSets)
 	recordCount = 0
 	warnedFull = false
 end

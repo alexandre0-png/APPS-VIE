@@ -49,6 +49,165 @@ local function clamp(cfg, group: string, field: string, v: number): number
 	return math.clamp(v, b[1], b[2])
 end
 
+local function inRange(v: any, lo: number, hi: number): boolean
+	return type(v) == "number" and v == v and v >= lo and v <= hi
+end
+
+-- Validation de la météo, du vent, de l'intérieur, de la brume basse, du scintillement, du givre, de l'aurore et des sons.
+local function validateWeatherConfig(cfg, err: (string) -> ())
+	local W = cfg.Weather
+	if type(W) ~= "table" or type(W.Profiles) ~= "table" then
+		err("Weather absent")
+	else
+		if not inRange(W.SmoothSeconds, 0.1, 120) then
+			err("Weather.SmoothSeconds hors 0.1..120")
+		end
+		local fr = W.FogRange
+		if type(fr) ~= "table" or not inRange(fr[1], 0.1, 1) or not inRange(fr[2], 1, 3) then
+			err("Weather.FogRange : { 0.1..1, 1..3 } attendu")
+		end
+		local specs = {
+			snow = { amplitude = { 0, 1 }, periodSeconds = { 30, 86400 }, phase = { 0, 1 } },
+			wind = { base = { 0, 1 }, gust = { 0, 1 }, gustPeriod = { 5, 3600 }, directionDeg = { 0, 360 }, directionSwing = { 0, 180 }, directionPeriod = { 60, 86400 } },
+			fog = { amplitude = { 0, 0.6 }, periodSeconds = { 30, 86400 }, phase = { 0, 1 } },
+			clearing = { periodSeconds = { 60, 86400 }, durationSeconds = { 0, 86400 }, rampSeconds = { 1, 3600 }, depth = { 0, 1 }, cloudDepth = { 0, 1 }, offsetSeconds = { 0, 86400 } },
+		}
+		for id in cfg.Presets do
+			local prof = W.Profiles[id]
+			if type(prof) ~= "table" then
+				err("Weather.Profiles." .. id .. " absent")
+				continue
+			end
+			for group, fields in specs do
+				local g = prof[group]
+				if type(g) ~= "table" then
+					err("Weather." .. id .. "." .. group .. " absent")
+					continue
+				end
+				for field, b in fields do
+					if not inRange(g[field], b[1], b[2]) then
+						err("Weather." .. id .. "." .. group .. "." .. field .. " hors " .. b[1] .. ".." .. b[2])
+					end
+				end
+			end
+			local c = prof.clearing
+			if type(c) == "table" and type(c.periodSeconds) == "number" and type(c.durationSeconds) == "number" and c.durationSeconds > c.periodSeconds then
+				err("Weather." .. id .. ".clearing : durationSeconds > periodSeconds")
+			end
+		end
+		for id in W.Profiles do
+			if not cfg.Presets[id] then
+				err("Weather.Profiles." .. tostring(id) .. " : ambiance inconnue")
+			end
+		end
+	end
+	local function section(name: string, spec: { [string]: { number } })
+		local t = cfg[name]
+		if type(t) ~= "table" then
+			err(name .. " absent")
+			return
+		end
+		for field, b in spec do
+			if not inRange(t[field], b[1], b[2]) then
+				err(name .. "." .. field .. " hors " .. b[1] .. ".." .. b[2])
+			end
+		end
+	end
+	section("Wind", { MaxAccel = { 0, 100 }, CanopyShift = { 0, 100 } })
+	section("Interior", { Hz = { 0.5, 4 }, RayLength = { 1, 200 }, RoofDistance = { 1, 200 }, Confirm = { 1, 10 }, FadeSeconds = { 0.1, 30 } })
+	section("LowFog", { LowHeight = { 0, 100 }, HighHeight = { 1, 500 }, HazeGain = { 0, 3 }, DensityGain = { 0, 1 }, RayLength = { 1, 500 } })
+	section("Sparkle", { MaxBloom = { 0, 0.3 }, MinElevation = { 0, 90 }, FullElevation = { 1, 90 }, SnowCutoff = { 1, 400 } })
+	section("Frost", { MaxOpacity = { 0, 0.6 }, FadeSeconds = { 0.5, 60 }, WindThreshold = { 0, 1 }, SnowRef = { 0.001, 1 }, EdgeFraction = { 0.02, 0.4 } })
+	section("Aurora", { Strength = { 0, 0.25 }, PeriodSeconds = { 10, 3600 } })
+	section("Audio", { FadeSeconds = { 0.1, 60 }, InteriorGain = { 0, 1 }, StrongFrom = { 0, 1 }, StrongFull = { 0, 1 }, LightFull = { 0.01, 1 } })
+	if type(cfg.Interior) == "table" and (type(cfg.Interior.Tag) ~= "string" or cfg.Interior.Tag == "") then
+		err("Interior.Tag : nom de tag attendu")
+	end
+	if type(cfg.Interior) == "table" and inRange(cfg.Interior.RoofDistance, 1, 200) and inRange(cfg.Interior.RayLength, 1, 200) and cfg.Interior.RoofDistance > cfg.Interior.RayLength then
+		err("Interior.RoofDistance > RayLength")
+	end
+	if type(cfg.LowFog) == "table" and inRange(cfg.LowFog.LowHeight, 0, 100) and inRange(cfg.LowFog.HighHeight, 1, 500) and cfg.LowFog.HighHeight <= cfg.LowFog.LowHeight then
+		err("LowFog.HighHeight doit dépasser LowHeight")
+	end
+	if type(cfg.Sparkle) == "table" and inRange(cfg.Sparkle.MinElevation, 0, 90) and inRange(cfg.Sparkle.FullElevation, 1, 90) and cfg.Sparkle.FullElevation <= cfg.Sparkle.MinElevation then
+		err("Sparkle.FullElevation doit dépasser MinElevation")
+	end
+	if type(cfg.Frost) == "table" and not isColor(cfg.Frost.Color) then
+		err("Frost.Color : couleur attendue")
+	end
+	if type(cfg.Aurora) == "table" and (not isColor(cfg.Aurora.ColorA) or not isColor(cfg.Aurora.ColorB)) then
+		err("Aurora : ColorA / ColorB couleurs attendues")
+	end
+	local A = cfg.Audio
+	if type(A) == "table" then
+		if type(A.Group) ~= "string" or A.Group == "" then
+			err("Audio.Group : nom de SoundGroup attendu")
+		end
+		if inRange(A.StrongFrom, 0, 1) and inRange(A.StrongFull, 0, 1) and A.StrongFull <= A.StrongFrom then
+			err("Audio.StrongFull doit dépasser StrongFrom")
+		end
+		if type(A.Layers) ~= "table" then
+			err("Audio.Layers absent")
+		else
+			for name, layer in A.Layers do
+				if type(layer) ~= "table" or type(layer.key) ~= "string" or layer.key == "" then
+					err("Audio.Layers." .. tostring(name) .. ".key : clé de Config/Sounds attendue")
+				end
+			end
+		end
+		if type(A.Weights) ~= "table" then
+			err("Audio.Weights absent")
+		else
+			for id in cfg.Presets do
+				local w = A.Weights[id]
+				if type(w) ~= "table" then
+					err("Audio.Weights." .. id .. " absent")
+				else
+					for name in A.Layers or {} do
+						if w[name] ~= nil and not inRange(w[name], 0, 1) then
+							err("Audio.Weights." .. id .. "." .. tostring(name) .. " hors 0..1")
+						end
+					end
+					if not inRange(w.wind, 0, 1) then
+						err("Audio.Weights." .. id .. ".wind hors 0..1")
+					end
+				end
+			end
+		end
+	end
+	-- points faibles du lot précédent
+	local snow = cfg.Snow
+	if type(snow) ~= "table" or not inRange(snow.HeightAbove, 0, 200) then
+		err("Snow.HeightAbove hors 0..200")
+	end
+	local tags = if type(cfg.Night) == "table" then cfg.Night.Tags else nil
+	if type(tags) ~= "table" then
+		err("Night.Tags absent")
+	else
+		local seen = {}
+		for _, key in { "lamp", "window", "sign" } do
+			local v = tags[key]
+			if type(v) ~= "string" or v == "" then
+				err("Night.Tags." .. key .. " : nom de tag attendu")
+			elseif seen[v] then
+				err("Night.Tags." .. key .. " : tag en double " .. v)
+			else
+				seen[v] = true
+			end
+		end
+	end
+	local disable = if type(cfg.ReduceEffects) == "table" then cfg.ReduceEffects.disable else nil
+	if type(disable) ~= "table" then
+		err("ReduceEffects.disable absent")
+	else
+		for group, v in disable do
+			if not table.find(POST_GROUPS, group) or type(v) ~= "boolean" then
+				err("ReduceEffects.disable." .. tostring(group) .. " : groupe de post-traitement booléen attendu")
+			end
+		end
+	end
+end
+
 function AmbienceCore.validate(cfg): { string }
 	local errors = {}
 	local function err(msg: string)
@@ -101,6 +260,9 @@ function AmbienceCore.validate(cfg): { string }
 		local l = preset.lamps
 		if type(l) ~= "number" or l ~= l or l < 0 or l > 1 then
 			err(id .. ".lamps : nombre 0..1 attendu")
+		end
+		if not inRange(preset.aurora, 0, 1) then
+			err(id .. ".aurora : nombre 0..1 attendu")
 		end
 	end
 	if cfg.SkyTextures ~= nil then
@@ -156,8 +318,19 @@ function AmbienceCore.validate(cfg): { string }
 					err("QualityProfiles[" .. q .. "]." .. k .. " hors 0..1")
 				end
 			end
-			if type(p.clouds) ~= "boolean" then
-				err("QualityProfiles[" .. q .. "].clouds : booléen attendu")
+			for _, k in { "clouds", "frost", "sparkle", "aurora" } do
+				if type(p[k]) ~= "boolean" then
+					err("QualityProfiles[" .. q .. "]." .. k .. " : booléen attendu")
+				end
+			end
+			if not inRange(p.weatherHz, 0.5, 4) then
+				err("QualityProfiles[" .. q .. "].weatherHz hors 0.5..4")
+			end
+			if not inRange(p.soundLayers, 1, 4) or p.soundLayers % 1 ~= 0 then
+				err("QualityProfiles[" .. q .. "].soundLayers : entier 1..4 attendu")
+			end
+			if not inRange(p.lowFog, 0, 1) then
+				err("QualityProfiles[" .. q .. "].lowFog hors 0..1")
 			end
 			for k, max in { snowMaxParticles = 5000, snowRadius = 200, nightLightsMax = 200, nightEmissiveMax = 1000 } do
 				local v = p[k]
@@ -170,6 +343,7 @@ function AmbienceCore.validate(cfg): { string }
 	if type(cfg.TransitionSeconds) ~= "number" or cfg.TransitionSeconds ~= cfg.TransitionSeconds or cfg.TransitionSeconds < 0 or cfg.TransitionSeconds == math.huge then
 		err("TransitionSeconds invalide")
 	end
+	validateWeatherConfig(cfg, err)
 	local re = cfg.ReduceEffects
 	if type(re) ~= "table" or type(re.snowScale) ~= "number" or re.snowScale ~= re.snowScale or re.snowScale < 0 or re.snowScale > 1 then
 		err("ReduceEffects.snowScale hors 0..1")
@@ -288,6 +462,251 @@ function AmbienceCore.isNight(level: any, previous: boolean, onThreshold: number
 	return previous
 end
 
+local TWO_PI = math.pi * 2
+
+local function smoothstep(x: number): number
+	local c = math.clamp(x, 0, 1)
+	return c * c * (3 - 2 * c)
+end
+AmbienceCore.smoothstep = smoothstep
+
+local function wave(t: number, period: number, phase: number): number
+	return 0.5 + 0.5 * math.sin(TWO_PI * (t / period + phase))
+end
+
+-- Élévation du soleil (degrés) déduite de ClockTime (lever 6 h, coucher 18 h, latitude ignorée) : sert aux détails d'ambiance.
+function AmbienceCore.sunElevationDeg(clockTime: any): number
+	local c = finite(clockTime, 12) % 24
+	return 90 * math.sin(math.pi * (c - 6) / 12)
+end
+
+-- Météo vivante : fonction pure de (configuration, ambiance, instant). Aucun hasard : même résultat chez tous les joueurs.
+-- Renvoie { snowFactor 0..1, cloudFactor 0..1, windIntensity 0..1, windDirection 0..360, fogFactor FogRange, clearing 0..1 }.
+-- t NaN / infini / négatif est ramené à une valeur finie ; id inconnu = profil de l'ambiance par défaut.
+function AmbienceCore.weatherAt(cfg, ambienceId: string?, t: any)
+	local time = math.clamp(finite(t, 0), -1e12, 1e12)
+	local profiles = cfg.Weather.Profiles
+	local p = (ambienceId and profiles[ambienceId]) or profiles[cfg.Default]
+	local sn, wd, fg, cl = p.snow, p.wind, p.fog, p.clearing
+	-- neige : baisse lente de la densité (jamais au-dessus du débit du preset)
+	local snowBase = 1 - sn.amplitude * (1 - wave(time, sn.periodSeconds, sn.phase))
+	-- éclaircie : fenêtre périodique avec rampes douces à l'entrée et à la sortie
+	local c = (time + cl.offsetSeconds) % cl.periodSeconds
+	local clearing = 0
+	if c < cl.durationSeconds then
+		local ramp = math.max(cl.rampSeconds, 1e-3)
+		clearing = smoothstep(c / ramp) * smoothstep((cl.durationSeconds - c) / ramp)
+	end
+	-- vent : base + rafales (moitié haute de deux ondes lentes combinées), donc intensité >= base
+	local g = 0.6 * wave(time, wd.gustPeriod, 0) + 0.4 * wave(time, wd.gustPeriod * 0.37, 0.3)
+	local gust = math.clamp((g - 0.5) * 2, 0, 1)
+	gust = gust * gust * (3 - 2 * gust)
+	local direction = (wd.directionDeg + wd.directionSwing * math.sin(TWO_PI * time / wd.directionPeriod)) % 360
+	local fogRange = cfg.Weather.FogRange
+	return {
+		snowFactor = math.clamp(snowBase * (1 - clearing * cl.depth), 0, 1),
+		cloudFactor = math.clamp(1 - clearing * cl.cloudDepth, 0, 1),
+		windIntensity = math.clamp(wd.base + wd.gust * gust, 0, 1),
+		windDirection = direction,
+		fogFactor = math.clamp(1 + fg.amplitude * (2 * wave(time, fg.periodSeconds, fg.phase) - 1), fogRange[1], fogRange[2]),
+		clearing = clearing,
+	}
+end
+
+-- Lissage exponentiel de la météo côté client (dt secondes, constante de temps tau) : pas de saut quand l'ambiance change.
+-- Modifie `current` en place (aucune allocation) ; current == nil renvoie une copie de target. La direction suit le plus court arc.
+function AmbienceCore.smoothWeather(current: any, target: any, dt: any, tau: any)
+	if current == nil then
+		return table.clone(target)
+	end
+	local k = 1 - math.exp(-math.max(finite(dt, 0), 0) / math.max(finite(tau, 1), 1e-3))
+	for key, goal in target do
+		local now = current[key]
+		if type(now) ~= "number" or now ~= now then
+			current[key] = goal
+		elseif key == "windDirection" then
+			local d = (goal - now + 180) % 360 - 180
+			current[key] = (now + d * k) % 360
+		else
+			current[key] = now + (goal - now) * k
+		end
+	end
+	return current
+end
+
+-- Vecteur de vent horizontal (x, z) en studs/s^2 : direction en degrés (0 = -Z, sens horaire), intensité 0..1.
+function AmbienceCore.windVector(intensity: any, directionDeg: any, maxAccel: any): (number, number)
+	local i = math.clamp(finite(intensity, 0), 0, 1)
+	local a = math.max(finite(maxAccel, 0), 0)
+	local r = math.rad(finite(directionDeg, 0))
+	return math.sin(r) * i * a, -math.cos(r) * i * a
+end
+
+-- Facteur de brume basse : 1 au ras du sol (<= LowHeight), 0 au-delà de HighHeight (hauteur de la caméra au-dessus du sol).
+function AmbienceCore.lowFogFactor(cfg, height: any): number
+	local lf = cfg.LowFog
+	if type(height) ~= "number" or height ~= height then
+		return 0
+	end
+	return 1 - smoothstep((math.clamp(height, -1e9, 1e9) - lf.LowHeight) / (lf.HighHeight - lf.LowHeight))
+end
+
+-- Décision d'intérieur à partir du raycast vertical : hitDistance (nil = rien au-dessus), tagged = pièce « Interior ».
+function AmbienceCore.interiorCovered(cfg, hitDistance: any, tagged: boolean): boolean
+	if type(hitDistance) ~= "number" or hitDistance ~= hitDistance or hitDistance < 0 then
+		return false
+	end
+	local i = cfg.Interior
+	return hitDistance <= (if tagged then i.RayLength else math.min(i.RoofDistance, i.RayLength))
+end
+
+-- Hystérésis : l'état confirmé ne change qu'après `confirm` lectures identiques consécutives. state = { covered, streak }.
+function AmbienceCore.interiorUpdate(state: { covered: boolean, streak: number }, reading: boolean, confirm: any)
+	if reading == state.covered then
+		state.streak = 0
+	else
+		state.streak += 1
+		if state.streak >= math.max(finite(confirm, 1), 1) then
+			state.covered = reading
+			state.streak = 0
+		end
+	end
+	return state.covered
+end
+
+-- Scintillement 0..1 : jour dégagé, soleil haut, pas de neige qui tombe, qualité autorisée.
+function AmbienceCore.sparkleLevel(cfg, clockTime: any, cover: any, snowRate: any, enabled: boolean): number
+	if not enabled then
+		return 0
+	end
+	local sp = cfg.Sparkle
+	local elevation = AmbienceCore.sunElevationDeg(clockTime)
+	local sun = smoothstep((elevation - sp.MinElevation) / (sp.FullElevation - sp.MinElevation))
+	local clear = 1 - math.clamp(finite(cover, 1), 0, 1)
+	local noSnow = 1 - math.clamp(finite(snowRate, 0) / sp.SnowCutoff, 0, 1)
+	return sun * clear * noSnow
+end
+
+-- Givre d'écran 0..1 = neige x vent x (1 - intérieur) ; snowRate / snowCap = densité relative, SnowRef = valeur pleine.
+function AmbienceCore.frostLevel(cfg, snowRate: any, snowCap: any, wind: any, interior: any): number
+	local f = cfg.Frost
+	local cap = math.max(finite(snowCap, 0), 1)
+	local snow = math.clamp(finite(snowRate, 0) / cap / f.SnowRef, 0, 1)
+	local w = math.clamp((finite(wind, 0) - f.WindThreshold) / math.max(1 - f.WindThreshold, 1e-3), 0, 1)
+	return snow * w * (1 - math.clamp(finite(interior, 0), 0, 1))
+end
+
+-- Aurore : couleur courante (oscille lentement entre ColorA et ColorB) ; renvoie { r, g, b } 0..255.
+function AmbienceCore.auroraColor(cfg, t: any): { number }
+	local a = cfg.Aurora
+	local k = 0.5 + 0.5 * math.sin(TWO_PI * math.clamp(finite(t, 0), -1e12, 1e12) / a.PeriodSeconds)
+	return {
+		a.ColorA[1] + (a.ColorB[1] - a.ColorA[1]) * k,
+		a.ColorA[2] + (a.ColorB[2] - a.ColorA[2]) * k,
+		a.ColorA[3] + (a.ColorB[3] - a.ColorA[3]) * k,
+	}
+end
+
+-- Id de son utilisable : entier > 0, sinon nil (clé absente, id 0, NaN : silence sans erreur).
+function AmbienceCore.soundId(catalog: any, key: any): number?
+	if type(catalog) ~= "table" or type(key) ~= "string" then
+		return nil
+	end
+	local entry = catalog[key]
+	if type(entry) ~= "table" or type(entry.id) ~= "number" or entry.id ~= entry.id or entry.id <= 0 or entry.id % 1 ~= 0 or entry.id == math.huge then
+		return nil
+	end
+	return entry.id
+end
+
+-- Mixage : volumes cibles des couches audibles { [clé de Config/Sounds] = volume 0..1 }.
+-- weather = { windIntensity }, interior 0..1, maxLayers = soundLayers du profil (les plus fortes couches seulement).
+-- Une couche dont la clé est absente ou d'id 0 n'apparaît pas (silence). Retour { volumes = {...}, keys = { clés des couches valides } }.
+function AmbienceCore.mixSounds(cfg, catalog: any, ambienceId: string?, weather: any, interior: any, maxLayers: any)
+	local A = cfg.Audio
+	local weights = (ambienceId and A.Weights[ambienceId]) or A.Weights[cfg.Default]
+	local wind = math.clamp(finite(weather and weather.windIntensity, 0), 0, 1)
+	local strong = smoothstep((wind - A.StrongFrom) / (A.StrongFull - A.StrongFrom))
+	local light = (1 - strong) * math.clamp(wind / A.LightFull, 0, 1)
+	local indoor = math.clamp(finite(interior, 0), 0, 1)
+	local muffle = 1 - indoor * (1 - A.InteriorGain)
+	local weightOf = {
+		montagne = weights.montagne or 0,
+		nuit = weights.nuit or 0,
+		ventLeger = light * weights.wind,
+		ventFort = strong * weights.wind,
+	}
+	local out = { volumes = {}, keys = {} }
+	local entries = {}
+	for name, layer in A.Layers do
+		local id = AmbienceCore.soundId(catalog, layer.key)
+		table.insert(out.keys, layer.key)
+		if id then
+			local base = catalog[layer.key].vol
+			base = if type(base) == "number" and base == base then math.clamp(base, 0, 1) else 0.5
+			table.insert(entries, { key = layer.key, volume = math.clamp(base * math.clamp(weightOf[name] or 0, 0, 1) * muffle, 0, 1) })
+		end
+	end
+	table.sort(entries, function(a, b)
+		if a.volume ~= b.volume then
+			return a.volume > b.volume
+		end
+		return a.key < b.key
+	end)
+	local limit = math.floor(math.max(finite(maxLayers, 1), 0))
+	for i, e in entries do
+		out.volumes[e.key] = if i <= limit then e.volume else 0
+	end
+	table.sort(out.keys)
+	return out
+end
+
+-- Fondu de volume : approche `target` de `current` d'au plus dt / fadeSeconds de la pleine échelle par appel.
+function AmbienceCore.fadeVolume(current: any, target: any, dt: any, fadeSeconds: any): number
+	local c = math.clamp(finite(current, 0), 0, 1)
+	local t = math.clamp(finite(target, 0), 0, 1)
+	local step = math.max(finite(dt, 0), 0) / math.max(finite(fadeSeconds, 1), 1e-3)
+	if c < t then
+		return math.min(c + step, t)
+	end
+	return math.max(c - step, t)
+end
+
+-- Applique la météo et l'environnement local à une ambiance résolue (copie : `state` n'est jamais modifié).
+-- env = { interior 0..1, mist 0..1 } ; t = temps serveur (aurore). Le débit de neige repasse par le plafond dur.
+function AmbienceCore.applyWeather(cfg, state, weather, env, t: any)
+	local limits = state.limits
+	local interior = math.clamp(finite(env and env.interior, 0), 0, 1)
+	local mist = math.clamp(finite(env and env.mist, 0), 0, 1) * limits.lowFog
+	local out = table.clone(state)
+	out.snow = table.clone(state.snow)
+	out.snow.rate = AmbienceCore.snowBudget(state.snow.rate * math.clamp(finite(weather.snowFactor, 1), 0, 1) * (1 - interior), 1, cfg.Snow.LifetimeMax, limits.snowMaxParticles)
+	local fog = math.clamp(finite(weather.fogFactor, 1), cfg.Weather.FogRange[1], cfg.Weather.FogRange[2])
+	out.atmosphere = table.clone(state.atmosphere)
+	out.atmosphere.Density = math.clamp(state.atmosphere.Density * fog * (1 + mist * cfg.LowFog.DensityGain), cfg.Bounds.Density[1], cfg.Bounds.Density[2])
+	out.atmosphere.Haze = math.clamp(state.atmosphere.Haze * fog * (1 + mist * cfg.LowFog.HazeGain), cfg.Bounds.Haze[1], cfg.Bounds.Haze[2])
+	out.clouds = table.clone(state.clouds)
+	out.clouds.Cover = math.clamp(state.clouds.Cover * math.clamp(finite(weather.cloudFactor, 1), 0, 1), 0, 1)
+	-- aurore : glissement discret du Decay vers vert/violet (nuit, qualité autorisée)
+	local aurora = math.clamp(finite(state.aurora, 0), 0, 1)
+	if limits.aurora and aurora > 0 then
+		local col, amount = AmbienceCore.auroraColor(cfg, t), cfg.Aurora.Strength * aurora
+		local d = state.atmosphere.Decay
+		out.atmosphere.Decay = { d[1] + (col[1] - d[1]) * amount, d[2] + (col[2] - d[2]) * amount, d[3] + (col[3] - d[3]) * amount }
+	end
+	-- scintillement : petit supplément de Bloom (le Bloom n'existe qu'aux qualités 3-4)
+	local bloom = state.post.bloom
+	local sparkle = AmbienceCore.sparkleLevel(cfg, state.lighting.ClockTime, out.clouds.Cover, out.snow.rate, limits.sparkle and bloom.enabled)
+	out.sparkle = sparkle
+	if sparkle > 0 then
+		out.post = table.clone(state.post)
+		out.post.bloom = { enabled = bloom.enabled, values = table.clone(bloom.values) }
+		out.post.bloom.values.Intensity = math.clamp(bloom.values.Intensity + cfg.Sparkle.MaxBloom * sparkle, cfg.Bounds.Intensity[1], cfg.Bounds.Intensity[2])
+	end
+	out.weather = weather
+	return out
+end
+
 function AmbienceCore.resolve(cfg, id: string?, quality: number?, reduceEffects: boolean?, particleScale: number?)
 	local presetId = if id and cfg.Presets[id] then id else cfg.Default
 	local preset = cfg.Presets[presetId]
@@ -300,7 +719,14 @@ function AmbienceCore.resolve(cfg, id: string?, quality: number?, reduceEffects:
 		clouds = copyGroup(preset.clouds),
 		snow = copyGroup(preset.snow),
 		lamps = math.clamp(finite(preset.lamps, 0), 0, 1),
+		aurora = if profile.aurora then math.clamp(finite(preset.aurora, 0), 0, 1) else 0,
 		limits = {
+			frost = profile.frost,
+			sparkle = profile.sparkle,
+			aurora = profile.aurora,
+			weatherHz = profile.weatherHz,
+			soundLayers = profile.soundLayers,
+			lowFog = profile.lowFog,
 			nightLightsMax = profile.nightLightsMax,
 			nightEmissiveMax = profile.nightEmissiveMax,
 			snowMaxParticles = profile.snowMaxParticles,
@@ -386,6 +812,7 @@ function AmbienceCore.blend(a, b, t: number)
 		clouds = blendGroup(a.clouds, b.clouds, t),
 		snow = blendGroup(a.snow, b.snow, t),
 		lamps = lerpNumber(a.lamps, b.lamps, t),
+		aurora = lerpNumber(a.aurora, b.aurora, t),
 		limits = if t < 0.5 then a.limits else b.limits,
 		skyTextures = if t < 0.5 then a.skyTextures else b.skyTextures,
 		post = {},
