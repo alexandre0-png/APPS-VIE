@@ -239,6 +239,7 @@ UI.Loading = {
 	TipSeconds = 4,
 	TipFadeSeconds = 0.3,
 	Weights = { assets = 0.6, world = 0.1, profile = 0.3 }, -- somme = 1
+	WorldAttribute = "TerrainReady", -- attribut Workspace posé par le serveur (MountainBootstrap) quand terrain, pistes et arènes sont construits
 	ProfileAttribute = "Ski_ProfileLoaded", -- posé sur le joueur par UIController quand le profil serveur est reçu
 	DefaultAmbience = "day",
 	TipKeys = {

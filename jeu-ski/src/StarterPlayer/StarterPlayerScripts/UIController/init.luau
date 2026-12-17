@@ -342,7 +342,7 @@ local function buildViews()
 				return menu.isOpen
 			end,
 			tutorialActive = function()
-				return tutorial ~= nil and tutorial.status == "active"
+				return tutorial ~= nil and tutorial:isVisible()
 			end,
 		}),
 		race = RaceOverlay.build(ctx, {

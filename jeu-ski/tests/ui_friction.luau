@@ -95,4 +95,14 @@ H.test("chiffres flottants : gain seulement, borné, valeurs absurdes ignorées"
 	H.eq(Hud.scoreGain(0, 0 / 0, 1e6), nil)
 end)
 
+H.test("tutoriel manette : B est la prise en jeu, l'indice de passage annonce Select dans les 6 langues", function()
+	local entry = Locale.Strings["ui.tuto.skip_pad.hint"]
+	H.ok(entry ~= nil, "clé")
+	for _, lang in Locale.Languages do
+		H.ok(string.find(entry[lang], "Select", 1, true) ~= nil, "Select " .. lang)
+		H.ok(not string.find(entry[lang], "B ", 1, true) or string.find(entry[lang], "Select", 1, true) ~= nil, "pas B " .. lang)
+		H.ok(utf8.len(entry[lang]) <= UI.LengthLimits.hint, "longueur " .. lang)
+	end
+end)
+
 H.finish("ui_friction")

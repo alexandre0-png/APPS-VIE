@@ -1203,12 +1203,12 @@ k(
 k("ui.tuto.skip.btn", "Passer", "Skip", "Omitir", "Überspringen", "Saltar", "Salta")
 k(
 	"ui.tuto.skip_pad.hint",
-	"Manette : B pour passer le tutoriel",
-	"Gamepad: B to skip the tutorial",
-	"Mando: B para omitir el tutorial",
-	"Gamepad: B zum Überspringen",
-	"Comando: B para saltar o tutorial",
-	"Controller: B per saltare il tutorial"
+	"Manette : Select pour passer le tutoriel",
+	"Gamepad: Select to skip the tutorial",
+	"Mando: Select para omitir el tutorial",
+	"Gamepad: Select zum Überspringen",
+	"Comando: Select para saltar o tutorial",
+	"Controller: Select per saltare il tutorial"
 )
 
 return Strings
