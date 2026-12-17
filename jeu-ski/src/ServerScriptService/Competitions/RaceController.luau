@@ -224,6 +224,9 @@ end
 local function dropRace(self, race)
 	unlockAll(self, race)
 	for _, key in race.core.order do
+		if self.d.setInRace then
+			self.d.setInRace(key, false)
+		end
 		if self.byPlayer[key] == race.id then
 			self.byPlayer[key] = nil
 			if self.d.activity then
@@ -248,6 +251,9 @@ function Controller:leave(key: string)
 	self.byPlayer[key] = nil
 	if self.d.setLocked then
 		self.d.setLocked(key, false) -- un joueur qui quitte pendant le compte à rebours est libéré
+	end
+	if self.d.setInRace then
+		self.d.setInRace(key, false)
 	end
 	if self.d.activity then
 		self.d.activity:release(key, "race")
@@ -314,6 +320,9 @@ local function releaseLocks(self, race, now: number)
 			if r.startAt and now >= r.startAt then
 				race.unlocked[key] = true
 				self.d.setLocked(key, false)
+				if self.d.setInRace then
+					self.d.setInRace(key, true) -- attribut InRace (aspiration de la glisse) : posé au signal de départ propre du coureur
+				end
 			else
 				remaining += 1
 			end
@@ -336,6 +345,9 @@ local function sampleRace(self, race, now: number)
 			for _, ev in race.core:sample(key, pos, now) do
 				if FORWARD[ev.type] then
 					self.d.send(key, "RaceState", { phase = "event", raceId = race.id, event = decorate(self, race, key, ev) })
+				end
+				if (ev.type == "finish" or ev.type == "dq") and self.d.setInRace then
+					self.d.setInRace(key, false) -- arrivée ou disqualification : plus d'aspiration
 				end
 			end
 		end
@@ -500,6 +512,9 @@ function Controller:reposition(key: string, pos, now: number, reason: string?)
 		for _, ev in race.core:reposition(key, pos, now, reason) do
 			if FORWARD[ev.type] then
 				self.d.send(key, "RaceState", { phase = "event", raceId = race.id, event = decorate(self, race, key, ev) }) -- ex. disqualification en direct
+			end
+			if ev.type == "dq" and self.d.setInRace then
+				self.d.setInRace(key, false)
 			end
 		end
 	end
