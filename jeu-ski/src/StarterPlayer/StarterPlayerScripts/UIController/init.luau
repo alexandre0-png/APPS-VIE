@@ -57,6 +57,8 @@ local Theme = require(script.Theme)
 local TextModel = require(ReplicatedStorage.Shared.UI.TextModel)
 local Toast = require(script.Toast)
 local HintView = require(script.HintView)
+local EmoteView = require(script.EmoteView)
+local EmoteController = require(script.Parent:WaitForChild("Emotes"):WaitForChild("EmoteController"))
 local Net = require(script.Net)
 local DescentRecapView = require(script.DescentRecapView)
 local HintModel = require(ReplicatedStorage.Shared.UI.HintModel)
@@ -76,13 +78,17 @@ local tutorial: any = nil
 local hints = HintModel.new(UI.Hints) -- indices contextuels : une fois par session
 local settingChanged = Signal.new()
 local renderers: { [string]: any } = {}
-local views: { hud: any, menu: any, tutorial: any, toast: any, race: any, hint: any, recap: any }? = nil
+local views: { hud: any, menu: any, tutorial: any, toast: any, race: any, hint: any, recap: any, emote: any }? = nil
 local started = false
 local lastInput: string? = nil
 local profileKey = ""
 -- Derniers états serveur de course / bataille / freestyle et visibilité du HUD : rejoués après une reconstruction de
 -- l'interface (rotation, changement de plateforme ou de langue) pour ne pas perdre bandeau, bouton Quitter et chrono.
 local replay: { race: any, battle: any, freestyle: any, freestyleLive: any, hudVisible: boolean } = { race = nil, battle = nil, freestyle = nil, freestyleLive = nil, hudVisible = true }
+-- Emotes : verrou côté client pendant une course, une bataille ou un concours (le serveur reste l'autorité : Competitions.activity).
+EmoteController.setBusyProvider(function()
+	return replay.race ~= nil or replay.battle ~= nil or replay.freestyle ~= nil
+end)
 
 ----------------------------------------------------------------------------------------------------
 -- Contexte de mise en page (recalculé quand l'appareil, la rotation ou la taille change)
@@ -220,6 +226,7 @@ local function destroyViews()
 		views.race.destroy()
 		views.hint.destroy()
 		views.recap.destroy()
+		views.emote.destroy()
 		if views.toast.gui then
 			views.toast.gui:Destroy()
 		end
@@ -378,6 +385,30 @@ local function buildViews()
 			end,
 			tutorialActive = function()
 				return tutorial ~= nil and tutorial:isVisible()
+			end,
+		}),
+		emote = EmoteView.build(ctx, {
+			controller = EmoteController,
+			data = function()
+				return State
+			end,
+			menuOpen = function()
+				return menu.isOpen
+			end,
+			tutorialActive = function()
+				return tutorial ~= nil and tutorial:isVisible()
+			end,
+			toast = function(message: string)
+				showToast(message)
+			end,
+			keyboard = function()
+				return State.platform == "kb"
+			end,
+			gamepad = function()
+				return State.platform == "pad"
+			end,
+			touch = function()
+				return State.platform == "touch"
 			end,
 		}),
 		race = RaceOverlay.build(ctx, {

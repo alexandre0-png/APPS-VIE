@@ -4,7 +4,7 @@ Dossier du jeu : `jeu-ski/` (Rojo : `jeu-ski/default.project.json`, sources `jeu
 
 ## Arborescence Roblox
 - ReplicatedStorage : `Shared` (types, utilitaires), `Config` (UNE source de vérité : Economy, Prices, Rewards, Events, Tracks, Items, Products, Locale), `Remotes` (déclaration unique des RemoteEvents/Functions, noms en constantes), `Modules`.
-- ServerScriptService : un dossier par service (`PlayerData`, `Economy`, `Progression`, `Missions`, `Competitions`, `Events`, `SnowBattle`, `Lifts`, `Weather`, `Shop`, `AntiExploit`, `Leaderboards`, `Analytics`).
+- ServerScriptService : un dossier par service (`PlayerData`, `Economy`, `Progression`, `Missions`, `Competitions`, `Events`, `SnowBattle`, `Lifts`, `Weather`, `Shop`, `Emotes`, `AntiExploit`, `Leaderboards`, `Analytics`).
 - StarterPlayerScripts : `Controls`, `SkiController`, `SnowboardController`, `TrickSystem`, `CameraSystem`, `UIController`, `AudioController`.
 - Workspace : `Mountain`, `Resort`, `Lifts`, `Tracks`, `SnowPark`, `BattleArenas`, `EventZones`.
 
