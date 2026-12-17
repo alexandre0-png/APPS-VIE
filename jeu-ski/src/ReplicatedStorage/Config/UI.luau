@@ -275,6 +275,21 @@ UI.Loading = {
 	},
 }
 
+----------------------------------------------------------------------------------------------------
+-- Indices contextuels au premier usage d'une mécanique (une fois par session ; la persistance serveur est à demander à Économie).
+-- inMenu = affichable menu ouvert ; les autres attendent la fermeture du menu et la fin du tutoriel.
+UI.Hints = {
+	ShowSeconds = 7,
+	MinGapSeconds = 3,
+	MaxQueue = 3,
+	Defs = {
+		freestyle = { key = "ui.hint.freestyle.body", icon = "icon_star" },
+		lift = { key = "ui.hint.lift.body", icon = "icon_lift" },
+		map = { key = "ui.hint.map.body", icon = "icon_map", inMenu = true },
+		race = { key = "ui.hint.race.body", icon = "icon_clock" },
+	},
+}
+
 UI.Anim = { Fast = 0.12, Normal = 0.2, Open = 0.16, Counter = 0.5, ToastSeconds = 3.5 }
 
 return UI

@@ -129,6 +129,51 @@ function HudView.build(ctx, hud, env)
 		name = "Unit",
 	})
 
+	-- Boussole discrète sous la carte du point de contrôle : flèche qui indique la direction du prochain point (relative à la caméra).
+	local compassSide = ctx.px(34)
+	local compass = W.frame(gui, {
+		Name = "Compass",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, margin + ctx.px(rowH * 2 + 30) + ctx.px(6)),
+		Size = UDim2.fromOffset(compassSide, compassSide),
+		Visible = false,
+	})
+	local compassArrow = W.icon(compass, "icon_arrow", { size = compassSide, name = "Arrow", color = Theme.p.gold })
+	compassArrow.AnchorPoint = Vector2.new(0.5, 0.5)
+	compassArrow.Position = UDim2.fromScale(0.5, 0.5)
+
+	-- Chiffres flottants de score : +N qui monte et s'efface près du score (jamais plus de 4 à la fois, absent si « réduire les effets »).
+	local floating = 0
+	local function popGain(gain: number)
+		if ctx.reduceMotion() or floating >= 4 then
+			return
+		end
+		floating += 1
+		local label = W.label(ctx, gui, {
+			text = "+" .. ctx.number(gain),
+			style = "price",
+			size = 30,
+			alignX = Enum.TextXAlignment.Center,
+			sizeUDim = UDim2.fromOffset(ctx.px(140), ctx.px(40)),
+			position = UDim2.new(1, -margin - ctx.px(95), 0.5, -ctx.px(90)),
+			anchor = Vector2.new(0.5, 0.5),
+			name = "Gain",
+		})
+		label.ZIndex = 10
+		local info = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		TweenService:Create(label, info, { Position = label.Position - UDim2.fromOffset(0, ctx.px(46)), TextTransparency = 1 }):Play()
+		for _, d in label:GetDescendants() do
+			if d:IsA("UIStroke") then
+				TweenService:Create(d, info, { Transparency = 1 }):Play()
+			end
+		end
+		task.delay(1, function()
+			floating -= 1
+			label:Destroy()
+		end)
+	end
+	local lastScore = 0
+
 	local last = {}
 	local function setText(label: TextLabel, key: string, text: string)
 		if last[key] ~= text then
@@ -181,6 +226,27 @@ function HudView.build(ctx, hud, env)
 			end
 			setText(cpValue, "cpv", text)
 		end
+		local gain = Hud.scoreGain(lastScore, hud.score, 1e6)
+		if gain then
+			popGain(gain)
+		end
+		lastScore = hud.score
+		-- boussole : angle de la cible par rapport au regard de la caméra
+		local showCompass = false
+		if hud.compass and hud.checkpoint and visible.checkpoint == true then
+			local camera = workspace.CurrentCamera
+			local character = Players.LocalPlayer.Character
+			local body = character and character:FindFirstChild("HumanoidRootPart")
+			if camera and body and body:IsA("BasePart") then
+				local look = camera.CFrame.LookVector
+				local angle = Hud.compassAngle(look.X, look.Z, body.Position.X, body.Position.Z, hud.compass.x, hud.compass.z)
+				if angle then
+					showCompass = true
+					compassArrow.Rotation = angle - 90 -- l'icône pointe vers la droite à 0°
+				end
+			end
+		end
+		compass.Visible = showCompass
 		setText(scoreTitle, "sct", ctx.t("ui.hud.score.label"))
 		setText(scoreValue, "scv", ctx.number(hud.score))
 		setText(comboValue, "cbv", ctx.t("ui.hud.combo.label") .. " " .. Hud.formatCombo(hud.combo))

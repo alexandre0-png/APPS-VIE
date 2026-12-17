@@ -1027,4 +1027,62 @@ k(
 	"Nessun acquisto dà vantaggio in gara."
 )
 
+-- Indices contextuels, états communs ---
+k(
+	"ui.hint.freestyle.body",
+	"Dans une zone freestyle, saute puis enchaîne les figures. Une bonne réception garde ton combo.",
+	"In a freestyle zone, jump and chain tricks. A clean landing keeps your combo.",
+	"En una zona freestyle, salta y encadena trucos. Una buena caída mantiene tu combo.",
+	"In einer Freestyle-Zone springst du und verkettest Tricks. Eine saubere Landung hält dein Combo.",
+	"Numa zona freestyle, salta e encadeia manobras. Uma boa aterragem mantém o teu combo.",
+	"In una zona freestyle salta e concatena le figure. Un buon atterraggio mantiene il combo."
+)
+k(
+	"ui.hint.lift.body",
+	"Monte à bord de la remontée pour rejoindre le haut de la montagne, puis redescends.",
+	"Board the lift to reach the top of the mountain, then ride back down.",
+	"Sube al remonte para llegar a lo alto de la montaña y vuelve a bajar.",
+	"Steige in den Lift, um den Gipfel zu erreichen, und fahre wieder hinab.",
+	"Sobe ao teleférico para chegar ao topo da montanha e volta a descer.",
+	"Sali sull'impianto per raggiungere la cima della montagna, poi scendi."
+)
+k(
+	"ui.hint.map.body",
+	"La carte montre les pistes, les remontées et les zones à découvrir. Explore pour les révéler.",
+	"The map shows slopes, lifts and zones to discover. Explore to reveal them.",
+	"El mapa muestra pistas, remontes y zonas por descubrir. Explora para revelarlas.",
+	"Die Karte zeigt Pisten, Lifte und Zonen zum Entdecken. Erkunde, um sie aufzudecken.",
+	"O mapa mostra pistas, teleféricos e zonas por descobrir. Explora para as revelar.",
+	"La mappa mostra piste, impianti e zone da scoprire. Esplora per rivelarle."
+)
+k(
+	"ui.hint.race.body",
+	"Passe les points de contrôle dans l'ordre. Attends le signal de départ pour éviter la pénalité.",
+	"Pass the checkpoints in order. Wait for the start signal to avoid a penalty.",
+	"Pasa los puntos de control en orden. Espera la señal de salida para evitar la penalización.",
+	"Passiere die Kontrollpunkte der Reihe nach. Warte aufs Startsignal, um Strafen zu vermeiden.",
+	"Passa os pontos de controlo por ordem. Espera pelo sinal de partida para evitar a penalização.",
+	"Passa i checkpoint in ordine. Aspetta il segnale di partenza per evitare la penalità."
+)
+k("ui.common.retry.btn", "Réessayer", "Retry", "Reintentar", "Erneut versuchen", "Tentar de novo", "Riprova")
+k("ui.common.loading.body", "Chargement…", "Loading…", "Cargando…", "Wird geladen…", "A carregar…", "Caricamento…")
+k(
+	"ui.common.empty.body",
+	"Rien à afficher pour le moment.",
+	"Nothing to show for now.",
+	"Nada que mostrar por ahora.",
+	"Im Moment gibt es nichts anzuzeigen.",
+	"Nada para mostrar por agora.",
+	"Niente da mostrare per ora."
+)
+k(
+	"ui.hud.compass.label",
+	"Direction du prochain point",
+	"Direction of next checkpoint",
+	"Dirección del siguiente punto",
+	"Richtung des nächsten Punkts",
+	"Direção do próximo ponto",
+	"Direzione del prossimo punto"
+)
+
 return Strings

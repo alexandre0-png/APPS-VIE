@@ -103,6 +103,42 @@ function Hud.setCheckpoint(state, index: any, total: any, distance: any)
 	end
 end
 
+-- Boussole discrète : cible = point de contrôle suivant (x, z en studs). `nil` efface.
+function Hud.setCompassTarget(state, x: any, z: any)
+	if isFinite(x) and isFinite(z) then
+		state.compass = { x = x, z = z }
+	else
+		state.compass = nil
+	end
+end
+
+-- Angle (degrés, sens horaire, 0 = droit devant) de la cible par rapport à la direction de la caméra (lookX, lookZ) depuis (px, pz).
+-- Retourne nil si la cible est confondue avec la position ou si la caméra regarde à la verticale (vecteur nul).
+function Hud.compassAngle(lookX: number, lookZ: number, px: number, pz: number, tx: number, tz: number): number?
+	local dx, dz = tx - px, tz - pz
+	local dist = math.sqrt(dx * dx + dz * dz)
+	local look = math.sqrt(lookX * lookX + lookZ * lookZ)
+	if not (isFinite(dist) and isFinite(look)) or dist < 1e-6 or look < 1e-6 then
+		return nil
+	end
+	-- repère (x droite, z vers l'arrière de la scène) : sens horaire vu de dessus = atan2(cross, dot) avec cross = look x d
+	local cross = lookX * dz - lookZ * dx
+	local dot = lookX * dx + lookZ * dz
+	return math.deg(math.atan2(cross, dot))
+end
+
+-- Gain de score à afficher en chiffre flottant entre deux lectures (nil si pas de gain, recul ou valeur absurde).
+function Hud.scoreGain(previous: any, current: any, maxShown: number): number?
+	if not (isFinite(previous) and isFinite(current)) or current <= previous then
+		return nil
+	end
+	local gain = math.floor(current - previous)
+	if gain < 1 or gain > maxShown then
+		return nil
+	end
+	return gain
+end
+
 -- Formatage -------------------------------------------------------------------------------------
 
 -- Vitesse affichée (entier, plafonnée).
