@@ -10,7 +10,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Config = ReplicatedStorage.Config
 local Names = require(ReplicatedStorage.Remotes.Definitions).Names
 local DescentConfig = require(Config.Descent)
-local Exploration = require(Config.Exploration)
+local Exploration = require(script.ExplorationPois)
 local EconomyConfig = require(Config.Economy)
 local Rewards = require(Config.Rewards)
 

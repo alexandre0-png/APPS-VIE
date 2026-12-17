@@ -1,5 +1,5 @@
 --!strict
--- Config/Exploration : points d'intérêt à découvrir (récompense d'exploration unique par point, via Progression).
+-- Descent/ExplorationPois (serveur seul : jamais répliqué au client, les positions des points non découverts restent secrètes) : points d'intérêt à découvrir (récompense d'exploration unique par point, via Progression).
 -- Positions : session Montagne (FICHIER GÉNÉRÉ par tools/gen_exploration.luau, sol réel du champ composite + 3 studs ; ne pas éditer à la main,
 -- tests/exploration.luau vérifie la cohérence). Économie fixe seulement `value`.
 -- Entrée : { id, nameKey, pos = { X, Y, Z } (studs), radius, value [0,1] (0 = 100 pièces, 1 = 300 pièces), sector? }.

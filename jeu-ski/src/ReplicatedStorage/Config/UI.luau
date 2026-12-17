@@ -178,6 +178,7 @@ UI.Settings = {
 		volume_announcer = { kind = "slider", min = 0, max = 1, step = 0.05, default = 0.8 },
 		camera_sensitivity = { kind = "slider", min = 0.25, max = 2, step = 0.05, default = 1 },
 		assist = { kind = "choice", options = { "off", "light", "strong" }, default = "light" },
+		text_scale = { kind = "slider", min = 0.85, max = 1.3, step = 0.05, default = 1 }, -- taille du texte (curseur Interface), validée et bornée par PlayerSettings
 		reduce_effects = { kind = "toggle", default = false },
 		reduce_camera_motion = { kind = "toggle", default = false },
 		graphics_quality = { kind = "choice", options = { 1, 2, 3, 4 }, default = 3 },

@@ -2,7 +2,7 @@
 -- passe Double progression, prime de tutoriel (onTutorialState), points de saison.
 -- VRAIS modules chargés sous Lune (game/script/require/os/workspace/task injectés) : Descent/init.luau,
 -- Progression/init.luau, Boutique/SeasonPassService.luau, EconomyCore + vraie Config. Seuls la piste et le point
--- d'intérêt sont des fixtures (Config/Exploration est vide, les vraies pistes dépendent de la géométrie Montagne).
+-- d'intérêt sont des fixtures (ExplorationPois est remplacé ici, les vraies pistes dépendent de la géométrie Montagne).
 -- Aucun module de src/ n'est modifié.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
@@ -343,7 +343,7 @@ local function loadDescent(W)
 				table.insert(W.delayed, fn)
 			end,
 		},
-		script = { DescentRewards = node(DescentRewards), ExplorationCore = node(ExplorationCore) },
+		script = { DescentRewards = node(DescentRewards), ExplorationCore = node(ExplorationCore), ExplorationPois = node({ DefaultRadius = 24, List = { POI } }) },
 		require = req,
 		os = W.fakeOs,
 	}
