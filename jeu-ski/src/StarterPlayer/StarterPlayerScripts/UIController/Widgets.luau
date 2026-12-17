@@ -264,7 +264,7 @@ function W.icon(parent: Instance, name: string, props: { [string]: any }?): Imag
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Image = Theme.image(name),
-		ImageColor3 = o.color or WHITE,
+		ImageColor3 = if Theme.untinted[name] then WHITE else (o.color or WHITE),
 		ScaleType = Enum.ScaleType.Fit,
 		Size = o.sizeUDim or UDim2.fromOffset(o.size or 24, o.size or 24),
 		Position = o.position or UDim2.new(),
@@ -273,6 +273,16 @@ function W.icon(parent: Instance, name: string, props: { [string]: any }?): Imag
 		ZIndex = o.z or 2,
 		Active = false,
 	}, parent)
+	-- Image absente ou non approuvée : pastille dorée à la place (jamais de trou invisible).
+	Theme.track(img, name, function()
+		img.Image = ""
+		img.BackgroundTransparency = 0
+		img.BackgroundColor3 = p.gold
+		if not img:FindFirstChild("FallbackCorner") then
+			local corner = W.create("UICorner", { CornerRadius = UDim.new(0.5, 0) }, img)
+			corner.Name = "FallbackCorner"
+		end
+	end)
 	return img
 end
 

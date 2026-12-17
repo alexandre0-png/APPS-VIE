@@ -40,6 +40,9 @@ function Theme.image(name: string): string
 	return if def then "rbxassetid://" .. tostring(def.id) else ""
 end
 
+-- Icônes en rendu 3D aux couleurs propres : jamais teintées (ImageColor3 reste blanc).
+Theme.untinted = { icon_crown = true, icon_coin = true }
+
 -- Couleur du cadre de repli quand l'image d'un élément est indisponible.
 local FALLBACK = {
 	{ "panel_ice", Color3.fromRGB(62, 128, 205) },
