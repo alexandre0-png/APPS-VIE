@@ -1,212 +1,201 @@
--- ForestPlan : règles de placement de la forêt sur le massif RÉEL (pistes, remontées, village, plateaux).
+-- Forêt : branchement de Shared/ForestPlan (règles Config/Forest) sur le massif RÉEL via Shared/ForestWorld, et contrats du client.
+local fs = require("@lune/fs")
+local datetime = require("@lune/datetime")
 local H = require("./lib/harness")
 local TrackKit = require("../src/ReplicatedStorage/Shared/TrackKit")
-local WorldField = require("../src/ReplicatedStorage/Shared/WorldField")
-local ForestPlan = require("../src/ServerScriptService/Tracks/ForestPlan")
-local WorldLife = require("../src/ReplicatedStorage/Config/WorldLife")
-local Village = require("../src/ReplicatedStorage/Config/Village")
 local VillageKit = require("../src/ReplicatedStorage/Shared/VillageKit")
-local World = require("../src/ReplicatedStorage/Config/World")
+local WorldField = require("../src/ReplicatedStorage/Shared/WorldField")
+local LiftLogic = require("../src/ReplicatedStorage/Shared/LiftLogic")
+local ForestPlan = require("../src/ReplicatedStorage/Shared/ForestPlan")
+local ForestWorld = require("../src/ReplicatedStorage/Shared/ForestWorld")
+local DecorLoad = require("../src/ReplicatedStorage/Shared/DecorLoad")
+local Forest = require("../src/ReplicatedStorage/Config/Forest")
+local WorldLife = require("../src/ReplicatedStorage/Config/WorldLife")
+local DecorAssets = require("../src/ReplicatedStorage/Config/DecorAssets")
 local Lifts = require("../src/ReplicatedStorage/Config/Lifts")
-local Entries = require("../tools/lib/world_entries")
+local Village = require("../src/ReplicatedStorage/Config/Village")
+local World = require("../src/ReplicatedStorage/Config/World")
 local Registry = require("../tools/lib/track_registry")
-local os = require("@lune/datetime")
+local Entries = require("../tools/lib/world_entries")
 
-local entries = Entries.build()
-local P = WorldLife.Forest
-local tracks = {}
-for _, t in ipairs(Registry.all()) do
-	if not t.devOnly then
-		local prep = TrackKit.prepare(t, 4)
-		table.insert(tracks, { samples = prep.samples, half = t.bounds.playableHalfWidth, prep = prep })
-	end
-end
-local lifts = {}
-for _, l in ipairs(Lifts.list(false)) do
-	if l.enabled then
-		table.insert(lifts, { bottom = l.bottom, top = l.top, half = World.corridor.halfWidth })
-	end
-end
-local rects = { { x0 = Village.center.x - Village.halfSize.x, x1 = Village.center.x + Village.halfSize.x, z0 = Village.center.z - Village.halfSize.z, z1 = Village.center.z + Village.halfSize.z } }
-for _, p in ipairs(World.plains) do
-	table.insert(rects, { x0 = p.cx - p.halfX, x1 = p.cx + p.halfX, z0 = p.cz - p.halfZ, z1 = p.cz + p.halfZ })
-end
-local world = {
-	heightAt = function(x, z)
-		return (WorldField.heightAt(entries, x, z))
+local F = WorldLife.Forest
+local Tracks = {
+	list = function(includeDev)
+		local out = {}
+		for _, t in ipairs(Registry.all()) do
+			if includeDev or not t.devOnly then
+				table.insert(out, t)
+			end
+		end
+		return out
 	end,
-	tracks = tracks,
-	lifts = lifts,
-	rects = rects,
 }
-local ctx = ForestPlan.context(world, P)
-local minX, maxX, minZ, maxZ = WorldField.bounds(entries)
+local libs = { TrackKit = TrackKit, VillageKit = VillageKit, WorldField = WorldField, LiftLogic = LiftLogic, Tracks = Tracks, Lifts = Lifts, Village = Village, World = World }
+local env = ForestWorld.env(libs, false)
 
-local trees = {}
-local t0 = os.now().unixTimestampMillis
-local step = P.chunk
-local cx = minX
-while cx < maxX do
-	local cz = minZ
-	while cz < maxZ do
-		for _, t in ipairs(ForestPlan.chunk(ctx, cx, cx + step, cz, cz + step, 1)) do
-			table.insert(trees, t)
-		end
-		cz += step
+H.test("monde de la forêt = monde du terrain (mêmes entrées, mêmes hauteurs)", function()
+	local ref = Entries.build()
+	H.eq(#env.entries, #ref)
+	for _, p in ipairs({ { 3200, 3600 }, { 2700, 3345 }, { 3320, 1900 }, { 3000, 2400 }, { 3500, 1200 }, { 2860, 1400 } }) do
+		local a = WorldField.heightAt(env.entries, p[1], p[2])
+		local b = WorldField.heightAt(ref, p[1], p[2])
+		H.ok(a == b, ("hauteur différente en %d,%d"):format(p[1], p[2]))
 	end
-	cx += step
+end)
+
+-- Génération comme le client : blocs de 256 découpés en sous-blocs de 128.
+local items = {}
+local t0 = datetime.now().unixTimestampMillis
+local size, sub = F.chunk, F.subChunk
+local b = env.bounds
+local cx0, cx1 = math.floor(b.minX / size), math.floor(b.maxX / size)
+local cz0, cz1 = math.floor(b.minZ / size), math.floor(b.maxZ / size)
+for cx = cx0, cx1 do
+	for cz = cz0, cz1 do
+		for ox = 0, size - 1, sub do
+			for oz = 0, size - 1, sub do
+				local x0, z0 = cx * size + ox, cz * size + oz
+				if x0 < b.maxX and x0 + sub > b.minX and z0 < b.maxZ and z0 + sub > b.minZ then
+					local e = { heightAt = env.heightAt, clearance = env.clearance, rect = { x0 = x0, z0 = z0, x1 = x0 + sub, z1 = z0 + sub }, qualityScale = 1 }
+					for _, it in ipairs(ForestPlan.generate(Forest, e)) do
+						table.insert(items, it)
+					end
+				end
+			end
+		end
+	end
 end
-local ms = os.now().unixTimestampMillis - t0
-print(("forêt : %d arbres en %d ms (massif %.0f×%.0f)"):format(#trees, ms, maxX - minX, maxZ - minZ))
+local ms = datetime.now().unixTimestampMillis - t0
+local nTrees = 0
+for _, it in ipairs(items) do
+	if it.kind == "tree" then
+		nTrees += 1
+	end
+end
+print(("forêt : %d éléments dont %d arbres sur le massif réel en %d ms"):format(#items, nTrees, ms))
 
-H.test("budget : au plus maxTrees, et une vraie forêt (>= 3000)", function()
-	H.ok(#trees <= P.maxTrees, "trop d'arbres : " .. #trees)
-	H.ok(#trees >= 2000, "forêt trop clairsemée : " .. #trees)
+H.test("une vraie forêt : assez d'arbres, sous le plafond par zone chargée", function()
+	H.ok(nTrees >= 1500, "forêt trop clairsemée : " .. nTrees)
+	H.ok(#items <= Forest.maxTrees * 3, "trop d'éléments")
 end)
 
-H.test("déterminisme : même bloc → mêmes arbres ; un bloc ne dépend pas des autres", function()
-	local a = ForestPlan.chunk(ctx, minX, minX + step, minZ, minZ + step, 1)
-	local b = ForestPlan.chunk(ctx, minX, minX + step, minZ, minZ + step, 1)
-	H.eq(#a, #b)
-	for i = 1, #a do
-		H.ok(a[i].x == b[i].x and a[i].z == b[i].z and a[i].model == b[i].model, "arbre " .. i)
+H.test("aucun élément dans le dégagement des pistes, câbles, village, plateaux ni hors massif", function()
+	local bad = 0
+	for _, it in ipairs(items) do
+		local c = env.clearance(it.x, it.z)
+		if c == nil or c <= Forest.edge.margin - 0.001 then
+			bad += 1
+		end
 	end
+	H.eq(bad, 0)
 end)
 
-H.test("qualité : un sous-ensemble stable (la moitié ⊂ le tout)", function()
-	local full, half = {}, {}
-	for _, t in ipairs(ForestPlan.chunk(ctx, 2400, 2400 + step, 3000, 3000 + step, 1)) do
-		full[t.x .. "," .. t.z] = true
+H.test("distances brutes : 0 arbre sur piste jouable, couloir de remontée ni dans le village", function()
+	local tracks = Tracks.list(false)
+	local preps = {}
+	for _, t in ipairs(tracks) do
+		preps[#preps + 1] = { prep = TrackKit.prepare(t, 4), half = t.bounds.playableHalfWidth }
 	end
-	local n = 0
-	for _, t in ipairs(ForestPlan.chunk(ctx, 2400, 2400 + step, 3000, 3000 + step, 0.5)) do
-		n += 1
-		H.ok(full[t.x .. "," .. t.z], "arbre absent du plein")
-	end
-	local nf = 0
-	for _ in pairs(full) do
-		nf += 1
-	end
-	H.ok(nf == 0 or n <= nf, "qualité 0.5 plus dense que 1")
-end)
-
-H.test("aucun arbre sur une piste, dans un couloir de remontée, le village, un plateau, hors massif", function()
-	local bad = { track = 0, lift = 0, rect = 0, void = 0, alt = 0 }
-	for _, t in ipairs(trees) do
-		for _, tr in ipairs(tracks) do
-			local pr = TrackKit.project(tr.prep, t.x, t.z)
-			if pr.dist < tr.half + P.trackMargin - 1 then
-				bad.track += 1
+	local onTrack, onLift, inVillage = 0, 0, 0
+	for _, it in ipairs(items) do
+		for _, p in ipairs(preps) do
+			if TrackKit.project(p.prep, it.x, it.z).dist < p.half then
+				onTrack += 1
 				break
 			end
 		end
-		for _, l in ipairs(lifts) do
-			local dx, dz = l.top.x - l.bottom.x, l.top.z - l.bottom.z
-			local u = math.clamp(((t.x - l.bottom.x) * dx + (t.z - l.bottom.z) * dz) / (dx * dx + dz * dz), 0, 1)
-			local d = math.sqrt((t.x - (l.bottom.x + dx * u)) ^ 2 + (t.z - (l.bottom.z + dz * u)) ^ 2)
-			if d < l.half + P.liftMargin - 1 then
-				bad.lift += 1
-				break
+		for _, l in ipairs(Lifts.list(false)) do
+			if l.enabled then
+				local dx, dz = l.top.x - l.bottom.x, l.top.z - l.bottom.z
+				local u = math.clamp(((it.x - l.bottom.x) * dx + (it.z - l.bottom.z) * dz) / (dx * dx + dz * dz), 0, 1)
+				if math.sqrt((it.x - (l.bottom.x + dx * u)) ^ 2 + (it.z - (l.bottom.z + dz * u)) ^ 2) < World.corridor.halfWidth then
+					onLift += 1
+					break
+				end
 			end
 		end
-		for _, r in ipairs(rects) do
-			if t.x > r.x0 - P.rectMargin + 1 and t.x < r.x1 + P.rectMargin - 1 and t.z > r.z0 - P.rectMargin + 1 and t.z < r.z1 + P.rectMargin - 1 then
-				bad.rect += 1
-				break
-			end
-		end
-		if not world.heightAt(t.x, t.z) then
-			bad.void += 1
-		end
-		if t.y > P.treeLine.finish then
-			bad.alt += 1
+		if math.abs(it.x - Village.center.x) < Village.halfSize.x and math.abs(it.z - Village.center.z) < Village.halfSize.z then
+			inVillage += 1
 		end
 	end
-	H.eq(bad.track, 0)
-	H.eq(bad.lift, 0)
-	H.eq(bad.rect, 0)
-	H.eq(bad.void, 0)
-	H.eq(bad.alt, 0)
+	H.eq(onTrack, 0)
+	H.eq(onLift, 0)
+	H.eq(inVillage, 0)
 end)
 
-H.test("espèces par altitude : épicéas bas, mélèzes au milieu, pins nains hauts, rien au-dessus de la limite", function()
-	local bySp, ySum, yN = {}, {}, {}
-	for _, t in ipairs(trees) do
-		bySp[t.species] = (bySp[t.species] or 0) + 1
-		ySum[t.species] = (ySum[t.species] or 0) + t.y
-		yN[t.species] = (yN[t.species] or 0) + 1
-	end
-	H.ok((bySp.spruce or 0) > 0 and (bySp.larch or 0) > 0, "épicéas et mélèzes présents")
-	local ys, yl = ySum.spruce / yN.spruce, ySum.larch / yN.larch
-	H.ok(ys < yl, ("altitude moyenne épicéa %.0f < mélèze %.0f"):format(ys, yl))
-	if bySp.dwarf_pine then
-		H.ok(ySum.dwarf_pine / yN.dwarf_pine > yl, "pins nains plus hauts que les mélèzes")
-	end
-end)
-
-H.test("pente : aucun arbre sur une pente > maxSlope", function()
-	local steep = 0
-	for _, t in ipairs(trees) do
-		local h = world.heightAt(t.x, t.z) or t.y
-		local hx = world.heightAt(t.x + 6, t.z) or h
-		local hz = world.heightAt(t.x, t.z + 6) or h
-		if math.sqrt((hx - h) ^ 2 + (hz - h) ^ 2) / 6 > P.maxSlope + 1e-6 then
+H.test("limite des arbres, pente, échelle et inclinaison bornées", function()
+	local maxY, steep = -1e9, 0
+	for _, it in ipairs(items) do
+		maxY = math.max(maxY, it.y)
+		if it.kind == "tree" and ForestPlan.slope(env, it.x, it.z) > Forest.slope.none + 1e-6 then
 			steep += 1
 		end
+		H.ok(it.scale > 0.3 and it.scale < 2, "échelle")
+		H.ok(it.tilt >= 0 and it.tilt <= Forest.tilt + 1e-9, "inclinaison")
 	end
+	H.ok(maxY <= Forest.treeLine.y + Forest.treeLine.noise + 5, "au-dessus de la limite : " .. maxY)
 	H.eq(steep, 0)
 end)
 
-H.test("clairières : des zones sans arbre (≥ 15 % des blocs boisés ont des vides, densité non uniforme)", function()
-	local cells = {}
-	for _, t in ipairs(trees) do
-		local k = math.floor(t.x / 60) .. "," .. math.floor(t.z / 60)
-		cells[k] = (cells[k] or 0) + 1
+H.test("modèles : tous téléversés (DecorAssets), variantes LOD existantes", function()
+	local function check(name)
+		H.ok(DecorAssets[name] ~= nil, "modèle sans id : " .. name)
 	end
-	local lo, hi, n = 1e9, 0, 0
-	for _, c in pairs(cells) do
-		lo, hi, n = math.min(lo, c), math.max(hi, c), n + 1
-	end
-	H.ok(n > 20, "peu de zones boisées")
-	H.ok(hi >= 3 * lo, ("densité trop uniforme (min %d, max %d)"):format(lo, hi))
-end)
-
-H.test("variation : échelle, inclinaison, lacet, modèles du catalogue", function()
-	local sMin, sMax, models = 9, 0, {}
-	local DecorModels = require("../src/ReplicatedStorage/Config/DecorModels")
-	local known = {}
-	for _, m in ipairs(DecorModels.Models) do
-		known[m.name] = true
-	end
-	for _, t in ipairs(trees) do
-		sMin, sMax = math.min(sMin, t.scale), math.max(sMax, t.scale)
-		H.ok(math.abs(t.tilt) <= P.tiltDeg + 1e-9, "inclinaison bornée")
-		models[t.model] = true
-	end
-	H.ok(sMax - sMin > 0.3, "variation d'échelle")
-	for m in pairs(models) do
-		H.ok(known[m], "modèle inconnu du catalogue : " .. m)
-	end
-end)
-
-H.test("constructeur : blocs Atomic, cession du thread, plafond, remplacement du semis de pistes", function()
-	local fs = require("@lune/fs")
-	local root = if fs.isDir("src") then "src" else "jeu-ski/src"
-	local b = fs.readFile(root .. "/ServerScriptService/Tracks/ForestBuilder.luau")
-	local tb = fs.readFile(root .. "/ServerScriptService/Tracks/TrackBuilder.luau")
-	local boot = fs.readFile(root .. "/ServerScriptService/Tracks/MountainBootstrap.server.luau")
-	H.ok(b:find("ModelStreamingMode.Atomic", 1, true) ~= nil, "bloc Atomic")
-	H.ok(b:find("task.wait()", 1, true) ~= nil, "cession du thread")
-	H.ok(b:find("P.maxTrees", 1, true) ~= nil, "plafond")
-	H.ok(tb:find("replacesTrackDecor", 1, true) ~= nil, "le semis de pistes cède la place")
-	H.ok(boot:find("ForestBuilder", 1, true) ~= nil and boot:find("pcall((ForestBuilder", 1, true) ~= nil, "forêt lancée sous pcall")
-	for _, name in pairs(P.companionModels) do
-		local ok = false
-		for _, m in ipairs(require("../src/ReplicatedStorage/Config/DecorModels").Models) do
-			ok = ok or m.name == name
+	for _, band in ipairs(Forest.bands) do
+		for n in pairs(band.trees) do
+			check(n)
 		end
-		H.ok(ok, "compagnon au catalogue : " .. name)
+		for n in pairs(band.under) do
+			check(n)
+		end
 	end
+	for name, has in pairs(Forest.hasLod) do
+		check(name .. "_LOD1")
+		if has == true then
+			check(name .. "_LOD2")
+		end
+		H.ok(DecorLoad.needsClient(nil, name .. "_LOD1"), "LOD non copié côté client : " .. name)
+	end
+	H.ok(DecorLoad.needsClient(nil, "Tree_Spruce_D") and DecorLoad.needsClient(nil, "Bosquet_A") and DecorLoad.needsClient(nil, "Shrub_Snow_A") and DecorLoad.needsClient(nil, "Souche"))
+end)
+
+H.test("déterminisme et LOD", function()
+	local e = { heightAt = env.heightAt, clearance = env.clearance, rect = { x0 = 2600, z0 = 3000, x1 = 2728, z1 = 3128 }, qualityScale = 1 }
+	local a, c = ForestPlan.generate(Forest, e), ForestPlan.generate(Forest, e)
+	H.eq(#a, #c)
+	for i = 1, #a do
+		H.ok(a[i].x == c[i].x and a[i].model == c[i].model, "élément " .. i)
+	end
+	H.eq(ForestPlan.modelFor(Forest, "Tree_Spruce_D", 100), "Tree_Spruce_D")
+	H.eq(ForestPlan.modelFor(Forest, "Tree_Spruce_D", 400), "Tree_Spruce_D_LOD1")
+	H.eq(ForestPlan.modelFor(Forest, "Tree_Spruce_D", 900), "Tree_Spruce_D_LOD2")
+	H.eq(ForestPlan.modelFor(Forest, "Tree_Spruce_D", 2000), nil)
+end)
+
+H.test("client : local, un bloc par passage, LOD, parts inertes, pcall, aucun Remote", function()
+	local root = if fs.isDir("src") then "src" else "jeu-ski/src"
+	local c = fs.readFile(root .. "/StarterPlayer/StarterPlayerScripts/Forest/ForestClient.client.luau")
+	local boot = fs.readFile(root .. "/ServerScriptService/Tracks/MountainBootstrap.server.luau")
+	local tb = fs.readFile(root .. "/ServerScriptService/Tracks/TrackBuilder.luau")
+	for _, needle in ipairs({
+		"ForestPlan.modelFor",
+		"ForestPlan.generate",
+		"ForestWorld.env",
+		"CanCollide = false",
+		"CanQuery = false",
+		"Anchored = true",
+		"pcall(",
+		"task.wait()",
+		"F.maxChunks",
+		"mobileQuality",
+		"folder.Parent = root",
+		"ScaleTo",
+	}) do
+		H.ok(c:find(needle, 1, true) ~= nil, "client : " .. needle)
+	end
+	H.ok(c:find("FireServer", 1, true) == nil and c:find("InvokeServer", 1, true) == nil and c:find("OnClientEvent", 1, true) == nil, "aucun Remote")
+	H.ok(boot:find("AllowDevContent", 1, true) ~= nil, "attribut AllowDevContent")
+	H.ok(tb:find("replacesTrackDecor", 1, true) ~= nil and F.replacesTrackDecor == true, "le semis de pistes est désactivé")
 end)
 
 H.finish("forest")

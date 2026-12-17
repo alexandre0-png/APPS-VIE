@@ -42,22 +42,8 @@ if okS and swapped > 0 then
 end
 Workspace:SetAttribute("TerrainReady", true)
 
--- Forêt par règles (altitude, pente, clairières, corridors dégagés) : construite après TerrainReady, bloc par bloc, sans bloquer.
-task.defer(function()
-	local okF, ForestBuilder = pcall(function()
-		return require(script.Parent:WaitForChild("ForestBuilder"))
-	end)
-	local okW, WorldLife = pcall(function()
-		return require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("WorldLife"))
-	end)
-	if not (okF and okW) or not (WorldLife :: any).Forest.enabled then
-		return
-	end
-	local okB, errB = pcall((ForestBuilder :: any).build, allowDev, 1)
-	if not okB then
-		warn("[Forest] échec de construction : " .. tostring(errB))
-	end
-end)
+-- Contenu de développement autorisé : le client (forêt) reconstruit le même monde que le serveur.
+Workspace:SetAttribute("AllowDevContent", allowDev)
 
 -- Modèles Blender téléversés : chargement asynchrone (ne bloque pas les joueurs), puis remplacement des repères au fil de l'eau.
 task.defer(function()
