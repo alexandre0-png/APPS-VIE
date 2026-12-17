@@ -447,7 +447,7 @@ def animal(palettes=None):
             tl = []
             for o in objs:
                 o.data.calc_loop_triangles(); tl.append((len(o.data.loop_triangles), o.name))
-            print("  tris:", sorted(tl, reverse=True)[:14])
+            print("  tris:", sorted(tl, reverse=True)[:int(os.environ.get("TRIS"))])
         if n > 80 or t > 3500:
             print("ATTENTION %s hors limites (%d pieces, %d tris)" % (fn.__name__, n, t))
         if PREVIEW:

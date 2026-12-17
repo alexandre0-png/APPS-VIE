@@ -453,6 +453,39 @@ for species, id in pairs({
 	Assets.Animals[species] = id
 end
 
+-- Test v114 « Ameliore le DETAIL des animaux » : animaux de base v7 (blender/v7_animaux_base.py : yeux a liseré et reflet,
+-- naseaux, bouche, oreilles creuses, cornes a pointe sombre, sabots fendus, criniere en meches etagees, rayures et taches
+-- suivant le corps, plis contrastes ; approuves 2026-12-17, art/out/animaux_base/ids_animaux_base.json).
+-- Affectation par cle : l'id v6 precedent passe dans Assets.Legacy (retour arriere : le recopier dans Assets.Animals).
+for species, id in pairs({
+	Buffalo = 76259417005771,
+	Zebra = 83529952469704,
+	Elephant = 130295186707657,
+	Giraffe = 102441361851469,
+	Lion = 77891511381036,
+	Rhino = 98867024447884,
+	Hippo = 113411630120775,
+	Ostrich = 135366704704797,
+	Crocodile = 86392885540746,
+	Gorilla = 118986781590317,
+	Tiger = 125240654103883,
+}) do
+	Assets.Legacy[species] = Assets.Animals[species]
+	Assets.Animals[species] = id
+end
+
+-- Test v114 (detail) : felins v7 (blender/v7_animaux_felins.py : pattes articulees coude / jarret, cou fondu dans le
+-- poitrail, rosettes en anneaux ouverts, yeux a liseré ; approuves 2026-12-17, art/out/animaux_felins/ids_animaux_felins.json).
+-- Affectation par cle : l'id v6 precedent passe dans Assets.Legacy.
+for species, id in pairs({
+	Leopard = 118030494881564,
+	Hyena = 118131296355565,
+	Cheetah = 130309466927762,
+}) do
+	Assets.Legacy[species] = Assets.Animals[species]
+	Assets.Animals[species] = id
+end
+
 -- Hauteur visee (studs) des modeles approuves a l'echelle de jeu (modeles normalises a 1 au depart).
 -- Hauteur TOTALE du modele (boite englobante) ; point de depart historique : RideHeight x 1.14 (Lion 5.6 -> 6.4), avec des
 -- exceptions (buffle, elephant, vautour...). La coherence avec RideHeight passe par le DOS (SeatPose) : RideHeight - dos
@@ -462,22 +495,22 @@ end
 Assets.MinAnimalHeight = 2.8
 Assets.AnimalHeight = {
 	LionAncestral = 9, -- boss (BOSS_HEIGHT) ; aussi utilisable comme monture exclusive (audit E13)
-	Lion = 6.4,
+	Lion = 6.0, -- v7 : criniere moins haute (modele 2,02 au lieu de 2,16) : meme taille de corps qu'en v6 (6,4)
 	-- Savane v4 : buffle ramene a 4.6 (audit V2 : la bosse faisait 1.2x le cavalier) ; les autres suivent RideHeight x 1.14,
 	-- plafonnes pour que la longueur reste <= 11,5 studs (gabarit AssetGauge, troupeaux a MinSpacing 7). Le vautour est dimensionne sur son envergure.
 	Buffalo = 4.6,
 	Zebra = 5.9,
-	Elephant = 6.8,
+	Elephant = 7.1, -- v7 : oreilles plus hautes (modele 2,73 au lieu de 2,62) : meme taille de corps qu'en v6 (6,8)
 	Giraffe = 9.1,
 	Ostrich = 5.9,
 	Vulture = 3.4, -- envergure ~7,5 pour 3,4 de haut (retours 2 : vautour trop petit, releve de 3,0)
 	Leopard = 4.8,
 	Hyena = 5.0,
 	Cheetah = 4.8,
-	Gorilla = 8.0,
+	Gorilla = 8.2, -- v7 : crete sagittale (modele 2,38 au lieu de 2,32) : meme taille de corps qu'en v6 (8,0)
 	Crocodile = 2.8, -- audit final E5 : >= 2,8 (au-dessus des obstacles sautables de 2,5)
 	Tiger = 5.2,
-	Rhino = 5.9,
+	Rhino = 6.0, -- v7 : oreilles en cornet (modele 1,96 au lieu de 1,91) : meme taille de corps qu'en v6 (5,9)
 	Hippo = 5.3, -- longueur 2,14 x 5,3 = 11,3 (avant 12,2)
 	Jaguar = 4.7, -- audit final E5 : longueur 2,42 x 4,7 = 11,4 (avant 13,8)
 	Parrot = 4.3,

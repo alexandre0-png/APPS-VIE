@@ -16,7 +16,9 @@ names = sys.argv[1:] or sorted(f[:-4] for f in os.listdir(D) if f.startswith("an
 res = json.load(open(OUTJ)) if os.path.exists(OUTJ) else {}
 ops = {}
 for n in names:
-    req = json.dumps({"assetType": "Model", "displayName": n + ("_v6" if os.environ.get("V6") else "_v5"), "description": n + " modele " + ("V6 retours 2" if os.environ.get("V6") else "V5") + " Blender (animaux de base) pour Rodeo", "creationContext": {"creator": {"userId": OWNER}}})
+    tag = "_v7" if os.environ.get("V7") else ("_v6" if os.environ.get("V6") else "_v5")
+    label = "V7 detail" if os.environ.get("V7") else ("V6 retours 2" if os.environ.get("V6") else "V5")
+    req = json.dumps({"assetType": "Model", "displayName": n + tag, "description": n + " modele " + label + " Blender (animaux de base) pour Rodeo", "creationContext": {"creator": {"userId": OWNER}}})
     body = call(["-X", "POST", "https://apis.roblox.com/assets/v1/assets", "--form-string", "request=" + req, "-F", "fileContent=@%s/%s.fbx;type=model/fbx" % (D, n)])
     try: ops[n] = json.loads(body)["operationId"]
     except Exception: print("ECHEC envoi", n, body[:200]); ops[n] = None

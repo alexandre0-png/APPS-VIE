@@ -29,9 +29,9 @@ local manifest = serde.decode("json", fs.readFile(DIR .. "/manifest_animaux_feli
 local ids = serde.decode("json", fs.readFile(DIR .. "/ids_animaux_felins.json"))
 
 local SPECIES = { animal_leopard = "Leopard", animal_hyena = "Hyena", animal_cheetah = "Cheetah" }
--- retours 2 (S8) : modeles refaits ; l'id precedent (v5) passe dans Assets.Legacy (les v4 75188764422265,
--- 111730150294349, 112290992955780 restent notes dans Assets.lua)
-local OLD = { Leopard = 126838574805561, Hyena = 126269467252322, Cheetah = 123225015882002 }
+-- v7 (detail, test v114) : modeles refaits ; l'id precedent (v6) passe dans Assets.Legacy (v5 126838574805561,
+-- 126269467252322, 123225015882002 et v4 75188764422265, 111730150294349, 112290992955780 notes dans Assets.lua / git)
+local OLD = { Leopard = 131846042940164, Hyena = 97319816571969, Cheetah = 114972796944772 }
 
 local fam = AssetGauge.Families.Animal
 local nModels = 0
@@ -114,6 +114,22 @@ for model, species in pairs(SPECIES) do
 		end
 	end
 	check(model .. " : VariantPalettes.lua a jour avec le manifest", same)
+	-- v7 : chaque variante (hors Base) recolore au moins une piece reelle du modele
+	local idle = {}
+	for key in pairs(pal) do
+		if key ~= "Base" then
+			local n = 0
+			for _, piece in ipairs(m.pieces) do
+				if VariantPalette.colorFor(species, key, piece:match("__(%x%x%x%x%x%x)$") or "") then
+					n += 1
+				end
+			end
+			if n < 1 then
+				table.insert(idle, key)
+			end
+		end
+	end
+	check(model .. " : chaque variante recolore >= 1 piece (" .. table.concat(idle, ",") .. ")", #idle == 0)
 	-- id branche = id Approved du lot ; ancien id v4 garde
 	local entry = ids[model]
 	check(model .. " : Approved", entry ~= nil and entry.moderation == "Approved")

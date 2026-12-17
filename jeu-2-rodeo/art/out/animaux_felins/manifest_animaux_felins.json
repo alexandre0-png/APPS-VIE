@@ -1,21 +1,22 @@
 {
  "animal_cheetah": {
-  "back": 0.826,
+  "back": 0.831,
   "height": 1.0,
   "max": [
-   0.18,
-   0.802,
+   0.177,
+   0.801,
    1.0
   ],
   "min": [
-   -0.18,
-   -0.802,
+   -0.177,
+   -0.801,
    0.0
   ],
   "palettes": {
    "Base": {
     "231C18": "231C18",
     "2A201C": "2A201C",
+    "C89A3A": "C89A3A",
     "EAB85E": "EAB85E",
     "FBF2DE": "FBF2DE"
    }
@@ -28,12 +29,10 @@
    "Joue_G__FBF2DE",
    "Larme_D__231C18",
    "Larme_G__231C18",
+   "Levre_Trait__231C18",
    "Menton__FBF2DE",
    "Nez__2A201C",
-   "OeilReflet_D__FFFFFF",
-   "OeilReflet_G__FFFFFF",
-   "Oeil_D__3A2A10",
-   "Oeil_G__3A2A10",
+   "Oeil__C89A3A",
    "OreilleInt_D__FBF2DE",
    "OreilleInt_G__FBF2DE",
    "Oreille_D__EAB85E",
@@ -46,9 +45,11 @@
    "Patte_AvD__EAB85E",
    "Patte_AvG_Pied__FBF2DE",
    "Patte_AvG__EAB85E",
+   "Pupille__3A2A10",
    "QueueAnneaux__231C18",
    "QueueBout__FBF2DE",
    "Queue__EAB85E",
+   "Reflet__FFFFFF",
    "Taches__231C18",
    "Tete__EAB85E",
    "Ventre__FBF2DE"
@@ -64,7 +65,7 @@
     "EAB85E"
    ]
   },
-  "tris": 3292,
+  "tris": 3410,
   "variants": [
    {
     "dark": "231C18",
@@ -117,16 +118,16 @@
   ]
  },
  "animal_hyena": {
-  "back": 0.799,
+  "back": 0.804,
   "height": 1.0,
   "max": [
-   0.181,
-   0.626,
+   0.18,
+   0.623,
    1.0
   ],
   "min": [
-   -0.181,
-   -0.626,
+   -0.18,
+   -0.623,
    0.0
   ],
   "palettes": {
@@ -134,11 +135,12 @@
     "3A302A": "3A302A",
     "4A3C2E": "4A3C2E",
     "5A4634": "5A4634",
+    "8A6A4A": "8A6A4A",
     "B89A6E": "B89A6E",
     "E6D8BC": "E6D8BC"
    }
   },
-  "parts": 28,
+  "parts": 27,
   "pieces": [
    "Corps__B89A6E",
    "Cou__B89A6E",
@@ -146,10 +148,7 @@
    "Menton__E6D8BC",
    "Museau__3A302A",
    "Nez__241C18",
-   "OeilReflet_D__FFFFFF",
-   "OeilReflet_G__FFFFFF",
-   "Oeil_D__2A1E14",
-   "Oeil_G__2A1E14",
+   "Oeil__8A6A4A",
    "OreilleInt_D__8A6A5A",
    "OreilleInt_G__8A6A5A",
    "Oreille_D__B89A6E",
@@ -162,9 +161,11 @@
    "Patte_AvD__B89A6E",
    "Patte_AvG_Pied__4A3C2E",
    "Patte_AvG__B89A6E",
+   "Pupille__2A1E14",
    "QueueBout__4A3C2E",
    "QueueTouffe__4A3C2E",
    "Queue__B89A6E",
+   "Reflet__FFFFFF",
    "Taches__4A3C2E",
    "Tete__B89A6E",
    "Ventre__E6D8BC"
@@ -181,7 +182,7 @@
     "B89A6E"
    ]
   },
-  "tris": 2924,
+  "tris": 2998,
   "variants": [
    {
     "dark": "4A3C2E",
@@ -238,21 +239,22 @@
   ]
  },
  "animal_leopard": {
-  "back": 0.749,
+  "back": 0.755,
   "height": 1.0,
   "max": [
-   0.214,
-   0.844,
+   0.21,
+   0.84,
    1.0
   ],
   "min": [
-   -0.214,
-   -0.844,
-   0.0
+   -0.21,
+   -0.84,
+   -0.0
   ],
   "palettes": {
    "Base": {
     "2E2620": "2E2620",
+    "B88A2E": "B88A2E",
     "C86A6A": "C86A6A",
     "C98A34": "C98A34",
     "E6B450": "E6B450",
@@ -265,12 +267,10 @@
    "Cou__E6B450",
    "Joue_D__FBF0D8",
    "Joue_G__FBF0D8",
+   "Levre_Trait__2E2620",
    "Menton__FBF0D8",
    "Nez__C86A6A",
-   "OeilReflet_D__FFFFFF",
-   "OeilReflet_G__FFFFFF",
-   "Oeil_D__3A2A14",
-   "Oeil_G__3A2A14",
+   "Oeil__B88A2E",
    "OreilleInt_D__FBF0D8",
    "OreilleInt_G__FBF0D8",
    "Oreille_D__E6B450",
@@ -283,9 +283,11 @@
    "Patte_AvD__E6B450",
    "Patte_AvG_Pied__FBF0D8",
    "Patte_AvG__E6B450",
+   "Pupille__3A2A14",
    "QueueAnneaux__2E2620",
    "QueueBout__2E2620",
    "Queue__E6B450",
+   "Reflet__FFFFFF",
    "TachesCentre__C98A34",
    "Taches__2E2620",
    "TeteMouchetures__2E2620",
@@ -304,7 +306,7 @@
     "C98A34"
    ]
   },
-  "tris": 3412,
+  "tris": 3306,
   "variants": [
    {
     "dark": "2E2620",

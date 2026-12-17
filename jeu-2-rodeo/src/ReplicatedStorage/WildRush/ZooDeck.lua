@@ -53,12 +53,12 @@ ZooDeck.FallbackClass = "L" -- espece absente de la table : grand enclos (jamais
 -- stylua: ignore start
 ZooDeck.ZooRadius = {
 	Anaconda = 3.15, ArcticFox = 3.85, Bat = 3.3, Bear = 4.9, Bison = 3.45, Boar = 2.9, Buffalo = 5.1, Camel = 3.4,
-	Cheetah = 3.95, ChineseDragon = 4.75, Crane = 2.9, Crocodile = 5.1, Deer = 2.05, Eagle = 2.6, Elephant = 5.15,
-	EmperorPenguin = 1.7, Falcon = 2.4, Fennec = 3.3, Flamingo = 1.5, Fox = 2.35, Giraffe = 3, Goat = 2.05,
-	Gorilla = 4.1, Hare = 2, Hippo = 5.05, Horse = 4.65, Hydra = 4.8, Hyena = 3.3, Jackal = 3.35, Jaguar = 3.75,
-	KingPenguin = 1.55, Kirin = 4.65, Leopard = 4.2, Lion = 5.15, Llama = 2.1, Lynx = 2.7, Marmot = 3.2, Minotaur = 3.2,
-	Monitor = 4.7, Monkey = 1.6, Moose = 4.45, Mouflon = 2.25, MuskOx = 5.05, Oryx = 2.3, Ostrich = 2, Panda = 4.05,
-	Pangolin = 4.4, Parrot = 1.65, PolarBear = 4.8, Ptarmigan = 2.05, Puma = 4.6, Reindeer = 2.55, Rhino = 4.95,
+	Cheetah = 3.95, ChineseDragon = 4.75, Crane = 2.9, Crocodile = 5.05, Deer = 2.05, Eagle = 2.6, Elephant = 5.15,
+	EmperorPenguin = 1.7, Falcon = 2.4, Fennec = 3.3, Flamingo = 1.5, Fox = 2.35, Giraffe = 2.95, Goat = 2.05,
+	Gorilla = 4.05, Hare = 2, Hippo = 5.05, Horse = 4.65, Hydra = 4.8, Hyena = 3.25, Jackal = 3.35, Jaguar = 3.75,
+	KingPenguin = 1.55, Kirin = 4.65, Leopard = 4.2, Lion = 5, Llama = 2.1, Lynx = 2.7, Marmot = 3.2, Minotaur = 3.2,
+	Monitor = 4.7, Monkey = 1.6, Moose = 4.45, Mouflon = 2.25, MuskOx = 5.05, Oryx = 2.3, Ostrich = 2.15, Panda = 4.05,
+	Pangolin = 4.4, Parrot = 1.65, PolarBear = 4.8, Ptarmigan = 2.05, Puma = 4.6, Reindeer = 2.55, Rhino = 5,
 	Rooster = 1.9, Seal = 4.7, SnowOwl = 2.25, SnowPanther = 4.6, Tiger = 4.7, Tortoise = 4.05, Toucan = 2.05,
 	Vulture = 5.65, Walrus = 5.35, Wolf = 3.65, Yak = 5, Zebra = 3.4,
 }

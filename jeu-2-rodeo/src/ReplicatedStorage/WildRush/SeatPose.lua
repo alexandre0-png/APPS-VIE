@@ -30,8 +30,8 @@ SeatPose.SeatFraction = {
 	-- art/out/animaux_base/manifest_animaux_base.json ; verifie par tests/art_animaux_base.luau)
 	Giraffe = 0.57,
 	Zebra = 0.62,
-	Lion = 0.62,
-	Rhino = 0.89,
+	Lion = 0.66, -- v7 : criniere en meches moins haute, mesure 0,66
+	Rhino = 0.9, -- v7 : mesure 0,90
 	Hippo = 0.9, -- v6 : mesure 0,93 (dos presque au sommet), plafonne a 0,9
 	Crocodile = 0.9, -- v6 : mesure 0,92 (plaques du dos), plafonne a 0,9
 	Moose = 0.62,
@@ -45,12 +45,12 @@ SeatPose.SeatFraction = {
 	Buffalo = 0.9, -- v6 : dos derriere la bosse mesure 0,93, plafonne a 0,9 (tete basse)
 	Gorilla = 0.8, -- v6 : epaules mesurees 0,81
 	Tiger = 0.75, -- v6 : mesure 0,75
-	Elephant = 0.87,
+	Elephant = 0.84, -- v7 : oreilles plus hautes, mesure 0,84
 	Ostrich = 0.62,
 	Crane = 0.50,
 	-- V5 « animaux felins » : dos mesure (champ back de art/out/animaux_felins/manifest_animaux_felins.json)
-	Leopard = 0.75,
-	Hyena = 0.8,
+	Leopard = 0.76, -- v7 : mesure 0,76
+	Hyena = 0.8, -- v7 : mesure 0,80
 	Cheetah = 0.83,
 	-- Lot « animaux autres » entres au catalogue : haut de la piece Corps / hauteur (bison : derriere la bosse 0,95 ;
 	-- chameau : sur la bosse ; flamant : dos sous le long cou)

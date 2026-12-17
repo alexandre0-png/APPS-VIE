@@ -38,7 +38,7 @@ check(
 	SeatPose.SeatFraction.Quad == 0.72 and SeatPose.fraction("Zebra") == 0.62
 )
 check("elan 0,62 ; girafe v6 mesuree 0,57", SeatPose.fraction("Giraffe") == 0.57 and SeatPose.fraction("Moose") == 0.62)
-check("elephant V5 mesure 0,87", SeatPose.fraction("Elephant") == 0.87)
+check("elephant v7 mesure 0,84 (oreilles plus hautes)", SeatPose.fraction("Elephant") == 0.84)
 check(
 	"fractions dans [0,45 ; 0,9]",
 	(function()

@@ -190,6 +190,26 @@ for id, species in pairs(SPECIES) do
 		end
 	end
 	check(id .. " : palette pour chaque variante (" .. table.concat(missingPal, ",") .. ")", #missingPal == 0)
+	-- v7 : chaque variante (hors Base) recolore au moins une piece REELLE du modele (couleur presente dans le manifest)
+	local present = {}
+	for _, p in ipairs(m.pieces) do
+		present[p[4]] = true
+	end
+	local idle = {}
+	for _, v in ipairs(list) do
+		if v.Key ~= "Base" then
+			local n = 0
+			for hex in pairs(present) do
+				if VariantPalette.colorFor(species, v.Key, hex) then
+					n += 1
+				end
+			end
+			if n < 1 then
+				table.insert(idle, v.Key)
+			end
+		end
+	end
+	check(id .. " : chaque variante recolore >= 1 piece (" .. table.concat(idle, ",") .. ")", #idle == 0)
 	check(id .. " : variantes visibles (corps recolore) : " .. table.concat(faint, ", "), #faint == 0)
 	-- VariantPalettes.lua = manifest (genere par tools/blender/gen_variant_palettes.py)
 	local same = true
