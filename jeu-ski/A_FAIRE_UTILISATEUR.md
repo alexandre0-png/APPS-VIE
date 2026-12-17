@@ -4,7 +4,7 @@ Cette liste ne contient que ce qu'un agent ne peut pas faire à ta place : ton c
 Expérience « jeu-neige » : univers **10785783231**, place **89525919353800**. Les points sont dans l'ordre où les faire.
 
 - [ ] **1. Publier la version de la place.**
-  Où : Roblox Studio > Fichier > Ouvrir depuis un fichier, puis `jeu-ski/build/SkiSnowBattle_7ca37fe.rbxl` (prendre le `SkiSnowBattle_*.rbxl` le plus récent, ou celui produit par `rojo build -o ski.rbxl jeu-ski/default.project.json`). Ensuite Fichier > Publier sur Roblox sous… > expérience « jeu-neige » > la place 89525919353800 > Remplacer. Désactiver « Création en équipe » si on te le propose.
+  Où : Roblox Studio > Fichier > Ouvrir depuis un fichier, puis `jeu-ski/build/SkiSnowBattle_1e73a87.rbxl` (prendre le `SkiSnowBattle_*.rbxl` le plus récent, ou celui produit par `rojo build -o ski.rbxl jeu-ski/default.project.json`). Ensuite Fichier > Publier sur Roblox sous… > expérience « jeu-neige » > la place 89525919353800 > Remplacer. Désactiver « Création en équipe » si on te le propose.
   C'est fait quand : Creator Hub > Créations > jeu-neige > Places > la place > Historique des versions montre une version datée d'aujourd'hui.
 
 - [ ] **2. Activer l'accès API aux DataStores (Studio).**
