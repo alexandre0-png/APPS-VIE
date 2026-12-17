@@ -15,6 +15,14 @@ local Descent = require(script.Parent.DescentValidator)
 local Policy = require(script.Parent.GlissePolicy)
 local Equipment = require(script.Parent.GlisseEquipment)
 local Api = require(script.Parent.DescentApi)
+-- facultatif : sans freestyle, le récapitulatif compte 0 figure
+local FreestyleApi: any = nil
+do
+	local ok, mod = pcall(function()
+		return require(script.Parent:FindFirstChild("FreestyleApi") :: any)
+	end)
+	FreestyleApi = if ok then mod else nil
+end
 local Rewards = require(ReplicatedStorage.Config.Rewards)
 -- règle de durée minimale par piste d'Économie (Config/Economy.minRunSecondsFor) si disponible
 local economyRule: ((number) -> number)? = nil
@@ -105,6 +113,16 @@ local function finish(player: Player, reason: string?)
 end
 
 local acc = 0
+-- Figures validées par le serveur (snowpark) pendant une descente : comptées pour le récapitulatif d'Économie.
+if FreestyleApi and FreestyleApi.trickLanded then
+	FreestyleApi.trickLanded:connect(function(player: Player, trick: any)
+		local r = runs[player]
+		if r and type(trick) == "table" then
+			Descent.addTrick(r.run, trick.points)
+		end
+	end)
+end
+
 RunService.Heartbeat:Connect(function(dt: number)
 	acc += dt
 	local period = 1 / dc.sampleRate

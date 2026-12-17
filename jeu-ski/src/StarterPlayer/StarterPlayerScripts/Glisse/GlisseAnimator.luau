@@ -44,11 +44,15 @@ end
 function GlisseAnimator:_rig(character: Model): any
 	local rig = self.rigs[character]
 	if rig == nil or rig.motors.Root == nil or rig.motors.Root.Parent == nil then
+		local fresh = rig == nil
 		rig = { motors = findMotors(character), pose = self.Pose.new(), proxy = nil }
 		self.rigs[character] = rig
-		character.Destroying:Once(function()
-			self.rigs[character] = nil
-		end)
+		if fresh then
+			-- une seule connexion par personnage (pas à chaque reconstruction du rig)
+			character.Destroying:Once(function()
+				self.rigs[character] = nil
+			end)
+		end
 	end
 	return rig
 end

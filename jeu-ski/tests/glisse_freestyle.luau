@@ -407,6 +407,10 @@ do
 		local evs = {}
 		local n = math.floor(dur * 30)
 		local vy = G * dur / 2
+		-- appui sur la lèvre d'un tremplin (pente mesurée par le serveur) juste avant le décollage
+		for _, e in Validator.runPush(run, { t = t0 - 0.01, x = 0, y = 0, z = 0.4, groundY = 0, yaw = yaw0, groundPitch = math.rad(35) }) do
+			table.insert(evs, e)
+		end
 		for i = 1, n do
 			local t = i / 30
 			for _, e in Validator.runPush(run, { t = t0 + t, x = 0, y = vy * t - G * t * t / 2, z = -40 * t, groundY = 0, yaw = yaw0 + spin * t / dur }) do
