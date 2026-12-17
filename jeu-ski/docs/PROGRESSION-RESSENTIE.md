@@ -8,9 +8,9 @@ Tout vient du serveur (aucun nombre décidé ou recalculé par le client). Non t
 | Récap de descente | `DescentResult` (s2c) | `recap { distance, durationSec, avgSpeed, maxSpeed, tricks, bonusFirstTime, bonusRecord, repeatMultiplier }`, gains `coins/xp/tokens/reputation` (total versé), `record`, `cooldownSec`, `reason`, `progress { level, levelBefore, xp, xpIntoLevel, xpIntoLevelBefore, xpToNext, rank, levelsGained, ranksReached, newLicenses }` |
 | Déblocages mis en avant | `progress.newLicenses`, `progress.ranksReached` | licences (donc pistes qui s'ouvrent via `Progression.trackAccess`) et rangs franchis |
 | Mission terminée en jeu | `MissionReady` (s2c) | `{ id, kind, titleKey, reward }`, toast discret, jamais bloquant |
-| Écran de réclamation | `ClaimMission(id)` | `ok, raison, versé { coins, xp, tokens, reputation }` (montants réels pour l'animation) |
+| Écran de réclamation | `ClaimMission(id)` (booléen) puis `MissionClaimed` | `MissionClaimed` (s2c) `{ id, ok, reason?, granted { coins, xp, tokens, reputation } }` (montants réels pour l'animation) |
 | Missions du jour/semaine | `RequestMissions` / `MissionsUpdated` | missions, progression, `resets` |
-| Série de connexion | `RequestStreak` / `ClaimStreak` | `{ count, claimedToday, nextCount, position, nextReward, rewards[7], resetAt }` ; réclamer : `ok, raison, { coins }` |
+| Série de connexion | `RequestStreak` / `ClaimStreak` | `{ count, claimedToday, nextCount, position, nextReward, rewards[7], resetAt }` ; réclamer : table `{ ok, reason, granted { coins } }` |
 | Carnet de découvertes | `RequestDiscoveries` | `{ entries { id, nameKey, sector, category, discovered, reward }, found, total }` ; aucune position pour un point non découvert |
 Notes : `maxSpeed` et `tricks` valent 0 tant que la Glisse ne les expose pas dans `summary` (champs déjà lus s'ils existent). Aucune récompense de série ni de découverte ne dépend d'un achat.
 

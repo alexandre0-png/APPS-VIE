@@ -139,7 +139,18 @@ function Missions.init(init)
 	deps = init
 	assert(deps.playerData and deps.economy and deps.router and deps.progression, "Missions : playerData, economy, router et progression requis")
 	deps.router.onInvoke(Names.ClaimMission, function(player, id)
-		return Missions.claim(player, id)
+		-- Retour booléen conservé (écran Missions existant) ; une RemoteFunction ne renvoie que la 1re valeur d'un handler,
+		-- donc les montants réellement versés partent dans l'événement MissionClaimed (animation de réclamation).
+		local ok, why, got = Missions.claim(player, id)
+		if deps.router and player.Parent then
+			deps.router.fire(Names.MissionClaimed, player, {
+				id = if type(id) == "string" then string.sub(id, 1, 64) else "",
+				ok = ok == true,
+				reason = why,
+				granted = got or {},
+			})
+		end
+		return ok
 	end)
 	deps.router.onInvoke(Names.RequestMissions, function(player)
 		return Missions.view(player)

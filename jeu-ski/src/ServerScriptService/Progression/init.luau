@@ -495,7 +495,9 @@ function Progression.init(init)
 			return Progression.streakView(player)
 		end)
 		deps.router.onInvoke(Names.ClaimStreak, function(player)
-			return Progression.claimStreak(player)
+			-- Réponse unique sous forme de table (une RemoteFunction ne renvoie que la 1re valeur du handler).
+			local ok, why, got = Progression.claimStreak(player)
+			return { ok = ok, reason = why, granted = got }
 		end)
 	end
 	-- Reprise des versements restés en attente (jalons, premières fois) dès que le profil est chargé.
