@@ -763,9 +763,9 @@ end
 local function contextOf(s: any): string?
 	local liftAttr = Config.tracks.liftAttr
 	return Rules.ridingBlock({
-		onLift = s.character:GetAttribute(liftAttr) == true or player:GetAttribute(liftAttr) == true,
+		onLift = s.character:GetAttribute(liftAttr) == true, -- écrivain unique : LiftService (personnage)
 		seated = s.humanoid.SeatPart ~= nil,
-		raceLocked = s.character:GetAttribute("RaceLocked") == true,
+		raceLocked = s.character:GetAttribute(Config.tracks.raceLockAttr) == true, -- écrivain unique : Compétitions
 		inMatch = s.character:GetAttribute(Limits.InMatchAttribute) == true,
 		noGlide = s.inZone == true,
 	})

@@ -291,7 +291,9 @@ do
 	s.vel = V.new(0, 0, -3)
 	local t, up = 0, nil
 	while t < 3 do
-		for _, e in Physics.step(ctx, s, { steer = 0, tuck = 1, brake = 0, jump = false }, flat, 1 / 60) do
+		-- relâché à la chute, puis NOUVEL appui « avant » à 0,2 s
+		local tk = if t < 0.2 then 0 else 1
+		for _, e in Physics.step(ctx, s, { steer = 0, tuck = tk, brake = 0, jump = false }, flat, 1 / 60) do
 			if e.type == "getup" and up == nil then
 				up = t
 			end
@@ -299,6 +301,18 @@ do
 		t += 1 / 60
 	end
 	check("relevé dès qu'on pousse en avant (sans chercher la touche saut)", up ~= nil and up <= Config.crash.minTime + 0.05, up)
+	-- « avant » tenu depuis la chute : pas de relevé sec en pleine glissade (relevé automatique une fois ralenti)
+	local s3 = Physics.newState(ctx, V.new(0, 0, 0), 0)
+	s3.grounded, s3.crashed, s3.vel = true, true, V.new(0, 0, -40)
+	local early = false
+	for i = 1, 20 do
+		for _, e in Physics.step(ctx, s3, { steer = 0, tuck = 1, brake = 0, jump = false }, flat, 1 / 60) do
+			if e.type == "getup" and i < 20 then
+				early = true
+			end
+		end
+	end
+	check("« avant » tenu depuis la chute : pas de relevé sec à grande vitesse", not early)
 	local s2 = Physics.newState(ctx, V.new(0, 0, 0), 0)
 	s2.grounded, s2.crashed, s2.vel = true, true, V.new(0, 0, -3)
 	local t2, up2 = 0, nil

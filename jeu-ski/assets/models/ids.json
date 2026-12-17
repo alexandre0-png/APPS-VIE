@@ -203,5 +203,265 @@
   "id": "77290986879124",
   "mod": "Approved",
   "err": null
+ },
+ "Arbre_Mort": {
+  "id": "139648869322459",
+  "mod": "Approved",
+  "err": null
+ },
+ "Banc": {
+  "id": "110699351897253",
+  "mod": "Approved",
+  "err": null
+ },
+ "Banniere": {
+  "id": "99814249570135",
+  "mod": "Approved",
+  "err": null
+ },
+ "BonhommeNeige": {
+  "id": "87720265395735",
+  "mod": "Approved",
+  "err": null
+ },
+ "Buches": {
+  "id": "137241411711746",
+  "mod": "Approved",
+  "err": null
+ },
+ "CanonNeige": {
+  "id": "102078127933958",
+  "mod": "Approved",
+  "err": null
+ },
+ "Dameuse": {
+  "id": "82066087984211",
+  "mod": "Approved",
+  "err": null
+ },
+ "Ecole_Ski": {
+  "id": "86131519533240",
+  "mod": "Approved",
+  "err": null
+ },
+ "Fontaine": {
+  "id": "139368613524397",
+  "mod": "Approved",
+  "err": null
+ },
+ "Hotel_A": {
+  "id": "123234107347338",
+  "mod": "Approved",
+  "err": null
+ },
+ "Hotel_B": {
+  "id": "95991191128756",
+  "mod": "Approved",
+  "err": null
+ },
+ "Lampadaire": {
+  "id": "88138045054232",
+  "mod": "Approved",
+  "err": null
+ },
+ "Mazot_A": {
+  "id": "122987023631312",
+  "mod": "Approved",
+  "err": null
+ },
+ "Mazot_B": {
+  "id": "106818719105309",
+  "mod": "Approved",
+  "err": null
+ },
+ "Pin_Nain": {
+  "id": "85697688353034",
+  "mod": "Approved",
+  "err": null
+ },
+ "RatelierSkis": {
+  "id": "117544600519687",
+  "mod": "Approved",
+  "err": null
+ },
+ "Refuge_Sommet": {
+  "id": "108348055149737",
+  "mod": "Approved",
+  "err": null
+ },
+ "Restaurant_Terrasse": {
+  "id": "109418210326836",
+  "mod": "Approved",
+  "err": null
+ },
+ "Rocher_A": {
+  "id": "93998433392240",
+  "mod": "Approved",
+  "err": null
+ },
+ "Rocher_B": {
+  "id": "94946307685833",
+  "mod": "Approved",
+  "err": null
+ },
+ "Rocher_C": {
+  "id": "91253762883118",
+  "mod": "Approved",
+  "err": null
+ },
+ "Souche": {
+  "id": "92668222364219",
+  "mod": "Approved",
+  "err": null
+ },
+ "Bosquet_A": {
+  "id": "134658956678824",
+  "mod": "Approved",
+  "err": null
+ },
+ "Bosquet_B": {
+  "id": "113019849183489",
+  "mod": "Approved",
+  "err": null
+ },
+ "Bosquet_C": {
+  "id": "125049948476531",
+  "mod": "Approved",
+  "err": null
+ },
+ "Log_Fallen": {
+  "id": "108295412229003",
+  "mod": "Approved",
+  "err": null
+ },
+ "Sapling_Spruce": {
+  "id": "132082137382429",
+  "mod": "Approved",
+  "err": null
+ },
+ "Sapling_Spruce_LOD1": {
+  "id": "83348837077317",
+  "mod": "Approved",
+  "err": null
+ },
+ "Sapling_Spruce_LOD2": {
+  "id": "107111190066826",
+  "mod": "Approved",
+  "err": null
+ },
+ "Shrub_Snow_A": {
+  "id": "93011721328726",
+  "mod": "Approved",
+  "err": null
+ },
+ "Shrub_Snow_B": {
+  "id": "71339950703825",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Birch_A": {
+  "id": "100949072433501",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Birch_A_LOD1": {
+  "id": "120276903111397",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Birch_A_LOD2": {
+  "id": "122101637857969",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Birch_B": {
+  "id": "79301954951825",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Birch_B_LOD1": {
+  "id": "94113824269766",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Birch_B_LOD2": {
+  "id": "92239765425081",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Fir_A": {
+  "id": "124015972372556",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Fir_A_LOD1": {
+  "id": "81802294345348",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Fir_A_LOD2": {
+  "id": "78194424950097",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Pine_A": {
+  "id": "123423524047651",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Pine_A_LOD1": {
+  "id": "76328921294868",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Pine_A_LOD2": {
+  "id": "130975691442582",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Spruce_D": {
+  "id": "88224700429700",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Spruce_D_LOD1": {
+  "id": "93727942617644",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Spruce_D_LOD2": {
+  "id": "87541517426729",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Spruce_E": {
+  "id": "81387117250968",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Spruce_E_LOD1": {
+  "id": "78803455117558",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Spruce_E_LOD2": {
+  "id": "139460757252045",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Spruce_F": {
+  "id": "90697030476439",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Spruce_F_LOD1": {
+  "id": "124105758348408",
+  "mod": "Approved",
+  "err": null
+ },
+ "Tree_Spruce_F_LOD2": {
+  "id": "81848516948066",
+  "mod": "Approved",
+  "err": null
  }
 }

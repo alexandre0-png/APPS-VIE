@@ -238,6 +238,7 @@ function Validator.push(tr: any, s: any): { any }
 		local yaw0 = if tr.last then tr.last.yaw else s.yaw
 		local flip0 = if tr.last then flipOf(tr.last) else flipOf(s)
 		tr.phase = {
+			yaw0 = yaw0,
 			-- pente de lèvre : sol du dernier échantillon avant le décollage (mesuré par le serveur)
 			lip = if tr.last and finite(tr.last.groundPitch) then tr.last.groundPitch else nil,
 			flip = flipOf(s),
@@ -283,6 +284,15 @@ function Validator.push(tr: any, s: any): { any }
 		tr.inAir, tr.phase = false, nil
 		p.airYaw += wrap(s.yaw - p.yaw) -- fin de rotation sous le seuil de hauteur, jusqu'au contact
 		p.airFlip += wrap(flipOf(s) - p.flip)
+		-- planche en switch au décollage : le serveur (qui ne connaît pas le switch) lit le salto inversé ; le sens de la
+		-- trajectoire par rapport au corps tranche (backflip = vers l'arrière de la trajectoire, toujours +)
+		do
+			local n = #p.xs
+			local vx, vz = p.xs[n] - p.xs[1], p.zs[n] - p.zs[1]
+			if vx * vx + vz * vz > 1 and math.abs(wrap(math.atan2(-vx, -vz) - (p.yaw0 or p.yaw))) > math.pi / 2 then
+				p.airFlip = -p.airFlip
+			end
+		end
 		local airTime = s.t - p.t0
 		local reason = p.bad
 		if not reason and airTime > fc.maxAirTime then

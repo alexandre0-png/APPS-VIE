@@ -299,6 +299,7 @@ GlisseConfig.crash = {
 	minTime = 0.45, -- temps mini au sol avant de pouvoir se relever (saut ou n'importe quelle direction)
 	autoGetUpTime = 1.4, -- relèvement automatique (zéro friction : jamais plus d'1,4 s au sol une fois arrêté)
 	getUpMaxSpeed = 10, -- relèvement auto une fois ralenti
+	getUpKeepSpeed = 0.5, -- fraction de la vitesse de glissade conservée au relevé (repartir sans arrêt sec)
 	slideDecel = 38, -- glissade après chute
 	keepSpeed = 0.55, -- fraction de vitesse conservée au moment de la chute
 	graceTime = 1.5, -- après relèvement, seuils de chute doublés (pas de chute en chaîne)
@@ -398,7 +399,8 @@ GlisseConfig.tracks = {
 	-- retour au départ : autorisé seulement sur une piste, à moins de cette hauteur de la neige (studs)
 	maxHeightAboveTrack = 15,
 	-- attribut SERVEUR (personnage ou joueur) posé pendant un trajet en remontée ; demandé à Montagne (LiftService)
-	liftAttr = "OnLift",
+	liftAttr = "OnLift", -- attribut de PERSONNAGE posé par LiftService (seul écrivain)
+	raceLockAttr = "RaceLocked", -- attribut de PERSONNAGE posé par Compétitions pendant le compte à rebours (seul écrivain)
 }
 
 -- Zones de piste en données (Config/Tracks, champ `zones`) -> type de neige (GlisseZones) ------------------------

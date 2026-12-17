@@ -1,0 +1,46 @@
+# Forêt de Ski & Snow Battle
+
+Source de vérité : `src/ReplicatedStorage/Config/Forest.luau` (règles) et `Shared/ForestPlan.luau` (module pur, testé par `tests/forest_plan.luau`, 17 contrôles). Rien n'est testé dans Studio.
+
+## Principe
+La forêt se calcule, elle ne se sème pas au hasard. `ForestPlan.generate(cfg, env)` produit une liste d'éléments `{kind, species, pos, yaw, scale, tilt}` déterministe pour une seed donnée.
+
+Facteurs de densité (multipliés) :
+1. **Altitude** : limite des arbres à y 760 m (fondu sur 260, bruit 70). Au-dessus, plus d'arbres, seulement quelques arbustes.
+2. **Pente** : pleine densité sous 0,32, nulle au-delà de 0,7 (pas d'arbres sur les parois).
+3. **Bosquets** : bruit fbm → groupes denses séparés de clairières.
+4. **Clairières** : trous naturels nets.
+5. **Lisière de pistes** : bonus ×1,35 sur 46 studs au bord des couloirs (effet de forêt qui encadre la piste).
+6. **Couloirs** : `env.clearance(x,z)` rejette tout point proche des pistes, câbles et pylônes de remontées, gares, bâtiments, eau.
+
+Espacement 9–24 studs par grille de cellules de 16. Sous-bois (arbustes, rondins, jeunes pousses) autour des arbres. Plafond 9000 éléments × `qualityScale` (mobile) avec amincissement uniforme déterministe.
+
+## Modèles (FBX → Open Cloud, ids dans `assets/models/ids.json`, config `Config/DecorAssets.luau`)
+| Modèle | LOD0 tris | LOD1 | LOD2 | Dim. (studs) | Bande |
+|---|---|---|---|---|---|
+| Tree_Spruce_D | 6872 | 1916 | 920 | 14×35×13 | vallée/mi-pente |
+| Tree_Spruce_E | 4132 | 1392 | 676 | 12×22×13 | mi-pente |
+| Tree_Spruce_F | 9128 | 2356 | 1096 | 15×39×16 | vallée (grand) |
+| Tree_Fir_A | 5168 | 1496 | 680 | 11×31×12 | mi-pente |
+| Sapling_Spruce | 1712 | 676 | 552 | 6×10×6 | lisière haute |
+| Tree_Pine_A | 1094 | 270 | 270 | 18×30×16 | basse altitude |
+| Tree_Birch_A/B | 792 | 288 | 288 | 16×25 / 14×20 | vallée (feuillus nus d'hiver) |
+| Shrub_Snow_A/B | 480 | | | 8×5×8 / 5×3×6 | sous-bois |
+| Log_Fallen | 140 | | | 18×4×3 | sous-bois |
+| Bosquet_A/B/C | 4490–7162 | | | ~35×38×35 | groupes de 5–7 arbres en un modèle (lointain / remplissage) |
+
+Neige déposée branche par branche, verticilles d'épicéa non uniformes, troncs visibles dans le bas. Teinte en jeu par suffixe hex du nom de pièce (Roblox ignore les couleurs FBX).
+
+## LOD (`ForestPlan.modelFor(cfg, model, distance)`)
+LOD0 < 260 studs, LOD1 < 620, LOD2 < 1500, au-delà `Bosquet_*` ou rien. Les distances et `hasLod` sont dans `Config/Forest.luau`.
+
+## Intégration attendue (Montagne)
+- Instancier par `chunk(items, 256)` dans `DecorLoader`, un chunk par frame, parenter tardivement.
+- `heightAt` depuis TerrainPlan/TrackKit/VillageKit ; `clearance` = distance minimale aux pistes, câbles, gares, bâtiments, eau.
+- `qualityScale` 0,5 sur mobile.
+- Anchored, CanCollide false, CanQuery false, CastShadow selon distance.
+
+## Limites connues
+- LOD0 d'épicéa 4–9 k tris : 9000 éléments LOD0 simultanés seraient trop lourds ; le streaming et les LOD sont obligatoires.
+- Rendu stylisé Roblox (pas de feuillage alpha) : le photoréalisme absolu n'est pas atteignable par ces maillages.
+- Non testé dans Studio : perf, collisions, placement réel.

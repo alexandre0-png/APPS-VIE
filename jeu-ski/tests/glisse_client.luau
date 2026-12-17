@@ -289,7 +289,10 @@ do
 	check("client : déplacement serveur adopté", client:find("Rules%.externalMove") ~= nil)
 	check(
 		"client : verrou de départ par le mécanisme de pause unique",
-		client:find('"RaceLocked"') ~= nil and client:find('Rules%.blockKind%(block%) == "hold"') ~= nil and select(2, client:gsub("RaceLocked", "")) == 1
+		client:find("Config%.tracks%.raceLockAttr") ~= nil
+			and client:find('Rules%.blockKind%(block%) == "hold"') ~= nil
+			and client:find('"RaceLocked"') == nil
+			and client:find("player:GetAttribute%(liftAttr%)") == nil
 	)
 	check("client : raison de PositionCorrected prise en compte", client:find("Rules%.correctionIsBody%(reason%)") ~= nil)
 	check("client : refus de retour au départ affiché", client:find("GlisseRestartDenied") ~= nil and client:find("Rules%.restartDenied") ~= nil)

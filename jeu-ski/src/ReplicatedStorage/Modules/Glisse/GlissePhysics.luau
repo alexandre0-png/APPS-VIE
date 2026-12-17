@@ -202,7 +202,16 @@ local function restore(s: any, c: any)
 end
 
 local function stateValid(s: any): boolean
-	return finiteV(s.pos) and finiteV(s.vel) and finite(s.yaw) and finite(s.skid) and finite(s.edge) and finite(s.stability) and finite(s.bank) and finite(s.flip or 0)
+	return finiteV(s.pos)
+		and finiteV(s.vel)
+		and finite(s.yaw)
+		and finite(s.skid)
+		and finite(s.edge)
+		and finite(s.stability)
+		and finite(s.bank)
+		and finite(s.flip or 0)
+		and finite(s.flipRate or 0)
+		and finite(s.airFlip or 0)
 end
 
 local function sanitizeInput(input: Input?): Input
@@ -265,6 +274,11 @@ local function crash(ctx: any, s: any, reason: string, events: { Event })
 	s.carving = false
 	s.skidding = false
 	s.plowing = false
+	-- salto interrompu : le corps n'est plus affiché retourné (ni lu comme tel par le serveur au saut suivant)
+	s.flip, s.flipRate, s.airFlip = 0, 0, 0
+	-- une direction déjà tenue au moment de la chute ne relève pas : il faut un NOUVEL appui (pas d'arrêt net
+	-- involontaire en pleine glissade parce qu'on tenait « avant »)
+	s.getUpHeld = true
 	table.insert(events, { type = "crash", reason = reason, speed = speed })
 end
 
@@ -410,6 +424,9 @@ local function getUp(ctx: any, s: any, n: Vec?, events: { Event })
 	s.crashTimer = 0
 	s.stability = 1
 	s.grace = ctx.cfg.crash.graceTime
+	s.getUpHeld = nil
+	-- vitesse conservée en partie (relevé en mouvement, pas d'arrêt sec), dans l'axe de la ligne de pente
+	local keep = s.vel.Magnitude * ctx.cfg.crash.getUpKeepSpeed
 	s.vel = ctx.zero
 	s.edge = 0
 	s.skid = 0
@@ -421,6 +438,9 @@ local function getUp(ctx: any, s: any, n: Vec?, events: { Event })
 		local d = safeUnit(V.new(gT.X, 0, gT.Z), nil)
 		if d then
 			s.yaw = Physics.yawOf(d)
+			if keep > 0.5 then
+				s.vel = project(Physics.yawVector(V, s.yaw), n) * keep
+			end
 		end
 	end
 	table.insert(events, { type = "getup" })
@@ -455,8 +475,15 @@ local function crashStep(ctx: any, s: any, inp: Input, sample: (Vec) -> GroundSa
 		s.grounded = false
 	end
 	s.pos = s.pos + s.vel * h
-	-- se relever : saut, ou n'importe quelle direction (le joueur qui veut repartir n'a rien à chercher)
-	local pressed = (inp.jump and not s.jumpHeldPrev) or math.abs(inp.steer) > 0.5 or inp.tuck > 0.5
+	-- se relever : saut, ou un NOUVEL appui dans n'importe quelle direction (avant, arrière, côtés)
+	local dirNow = math.abs(inp.steer) > 0.5 or inp.tuck > 0.5 or inp.brake > 0.5
+	if s.getUpHeld == nil then
+		s.getUpHeld = dirNow -- état de chute posé sans crash() : une direction déjà tenue compte comme tenue
+	end
+	if not dirNow then
+		s.getUpHeld = false
+	end
+	local pressed = (inp.jump and not s.jumpHeldPrev) or (dirNow and not s.getUpHeld)
 	s.jumpHeldPrev = inp.jump
 	local slow = s.vel.Magnitude <= cfg.crash.getUpMaxSpeed
 	if onGround and ((pressed and s.crashTimer >= cfg.crash.minTime) or (slow and s.crashTimer >= cfg.crash.autoGetUpTime)) then
@@ -839,6 +866,10 @@ function Physics.step(ctx: any, s: any, input: Input?, sample: (Vec) -> GroundSa
 	end)
 	if not ok or not stateValid(s) then
 		restore(s, backup)
+		-- la sauvegarde elle-même peut porter un salto corrompu : remis à zéro (pas de gel répété)
+		if not (finite(s.flip or 0) and finite(s.flipRate or 0) and finite(s.airFlip or 0)) then
+			s.flip, s.flipRate, s.airFlip = 0, 0, 0
+		end
 		s.vel = ctx.zero
 		s.bank = 0
 		table.insert(events, { type = "nan_recovered" })

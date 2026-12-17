@@ -3,6 +3,7 @@
 -- ServerStorage.DecorModels (à remplir en important les FBX de jeu-ski/assets/fbx_v2/ dans Studio, noms = Config/DecorModels).
 -- Repli procédural conservé : modèle absent, taille hors catalogue (DecorFit) ou erreur → le repère reste, rien ne casse.
 -- Aucun identifiant d'asset n'est référencé (rien n'est téléversé). NON TESTÉ DANS STUDIO.
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -67,6 +68,16 @@ function DecorSwap.swap(placeholder: Instance, modelName: string): boolean
 			(clone :: any).CFrame = base * CFrame.new(0, (clone :: any).Size.Y / 2, 0)
 		end
 		clone:SetAttribute("SwappedFrom", placeholder.Name)
+		-- Pièces lumineuses nommées par Blender : `Fenetres` (fenêtres) et `Lueur` (lampadaires) rejoignent le cycle jour/nuit (Ambiances).
+		for _, d in ipairs(clone:GetDescendants()) do
+			if d:IsA("BasePart") then
+				if string.sub(d.Name, 1, 8) == "Fenetres" then
+					CollectionService:AddTag(d, "NightWindow")
+				elseif string.sub(d.Name, 1, 5) == "Lueur" then
+					CollectionService:AddTag(d, "NightLamp")
+				end
+			end
+		end
 		clone.Parent = placeholder.Parent
 	end)
 	if not ok then

@@ -172,6 +172,7 @@ local function build(lift: any): LiftRuntime
 		folder = folder,
 		exit = exit,
 		bottomExit = bottomExit,
+		dir = dir, -- sens de la montée (sortie orientée dans endRide)
 		strikes = {},
 	}
 end
@@ -474,12 +475,18 @@ task.spawn(function()
 					local root = rootOf(player)
 					local e = LiftLogic.riderPosition(rt.P, rider, rider.arrivalT)
 					if root and (root.Position - Vector3.new(e.x, e.y, e.z)).Magnitude <= DESYNC_TOLERANCE then
-						endRide(player, rt, "arrived", rt.exit)
+						local okEnd, errEnd = pcall(endRide, player, rt, "arrived", rt.exit)
+						if not okEnd then
+							warn("[Lifts] endRide arrived : " .. tostring(errEnd)) -- une erreur ne doit jamais tuer la boucle 2 Hz
+						end
 						if Missions and Missions.report then
 							pcall(Missions.report, player, "lift_ridden", { distance = rt.P.length })
 						end
 					else
-						endRide(player, rt, "desync", rt.bottomExit)
+						local okEnd, errEnd = pcall(endRide, player, rt, "desync", rt.bottomExit)
+						if not okEnd then
+							warn("[Lifts] endRide desync : " .. tostring(errEnd))
+						end
 					end
 				else
 					clearRide(rider.userId)

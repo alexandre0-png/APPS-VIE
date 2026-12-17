@@ -1,5 +1,8 @@
 -- Screens/ShopScreen : boutique en pièces (objets source « shop »). Le client n'envoie que l'identifiant de l'objet
 -- (ShopBuyItem) ; le prix affiché vient de Config/Prices, le serveur valide et débite. Aucun achat Robux ici.
+-- États : chargement (profil pas encore reçu), erreur + Réessayer, vide (catalogue ou emplacement). Le bouton Acheter n'existe que
+-- si le solde suffit (sinon message « il te manque N pièces », jamais de faux bouton) ; la sélection manette survit aux redessins.
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ItemPricing = require(ReplicatedStorage.Shared.ItemPricing)
@@ -13,153 +16,307 @@ local Theme = require(script.Parent.Parent.Theme)
 local W = require(script.Parent.Parent.Widgets)
 
 local ShopScreen = {}
-local c = Theme.c
 
+-- Teintes foncées (contraste >= 4,5:1 sur les cartes de givre claires) ; la rareté s'affiche aussi par icône + texte.
 local RARITY_COLOR = {
-	common = Color3.fromRGB(190, 200, 214),
-	uncommon = Color3.fromRGB(110, 210, 130),
-	rare = Color3.fromRGB(90, 160, 255),
-	epic = Color3.fromRGB(190, 120, 255),
-	legendary = Color3.fromRGB(255, 190, 70),
+	common = Color3.fromRGB(70, 82, 100),
+	uncommon = Color3.fromRGB(20, 105, 50),
+	rare = Color3.fromRGB(25, 80, 185),
+	epic = Color3.fromRGB(110, 40, 180),
+	legendary = Color3.fromRGB(130, 78, 0),
 }
+local RARITY_ICON = {
+	common = "icon_snowflake",
+	uncommon = "icon_snowball",
+	rare = "icon_star",
+	epic = "icon_bolt",
+	legendary = "icon_crown",
+}
+local LOAD_TIMEOUT = 8 -- secondes avant de proposer « Réessayer » si le profil n'arrive pas
+
+-- Mémorise le bouton sélectionné à la manette dans `root` et le rend après un redessin (par nom, sinon premier bouton actif de `fallback`).
+local function keepFocus(root: Instance, fallback: Instance): () -> ()
+	local sel = GuiService.SelectedObject
+	local name = if sel and sel:IsDescendantOf(root) then sel.Name else nil
+	if not name then
+		return function() end
+	end
+	return function()
+		local target = root:FindFirstChild(name, true)
+		if not (target and target:IsA("GuiButton") and target.Selectable) then
+			target = nil
+			for _, d in fallback:GetDescendants() do
+				if d:IsA("GuiButton") and d.Selectable then
+					target = d
+					break
+				end
+			end
+		end
+		if target then
+			GuiService.SelectedObject = target
+		end
+	end
+end
 
 -- env : { toast(text) }
 function ShopScreen.render(container: Instance, ctx, env)
 	local root = W.frame(container, { Size = UDim2.fromScale(1, 1), Name = "Shop" })
-	W.padding(root, ctx.size(10))
-	W.list(root, true, ctx.size(6))
-	local slotBar = W.scroll(root, { sizeUDim = UDim2.new(1, 0, 0, ctx.size(52)), name = "SlotBar" })
+	local pad = ctx.px(10)
+	local gap = ctx.px(6)
+	W.padding(root, pad)
+	W.list(root, true, gap)
+
+	-- Solde (pièces formatées) -------------------------------------------------------------------
+	local headerH = ctx.size(40)
+	local header = W.frame(root, { Size = UDim2.new(1, 0, 0, headerH), LayoutOrder = 1, Name = "Balance" })
+	W.label(ctx, header, {
+		text = ctx.t("ui.shop.balance.label"),
+		size = 20,
+		sizeUDim = UDim2.new(0.5, 0, 1, 0),
+		name = "BalanceLabel",
+	})
+	local coinSide = math.min(headerH - 4, ctx.px(30))
+	W.icon(header, "icon_coin", { size = coinSide, position = UDim2.new(0.5, 0, 0.5, 0), anchor = Vector2.new(0, 0.5), name = "BalanceCoin" })
+	local balanceLabel = W.label(ctx, header, {
+		text = ctx.number(State.wallet.coins),
+		size = 26,
+		style = "price",
+		alignX = Enum.TextXAlignment.Left,
+		sizeUDim = UDim2.new(0.5, -(coinSide + 8), 1, 0),
+		position = UDim2.new(0.5, coinSide + 8, 0, 0),
+		name = "BalanceValue",
+	})
+
+	-- Filtre par emplacement (boutons persistants : la sélection manette ne se perd pas au changement de filtre) ----------
+	local barH = ctx.size(52)
+	local slotBar = W.scroll(root, { sizeUDim = UDim2.new(1, 0, 0, barH), name = "SlotBar" })
 	slotBar.ScrollingDirection = Enum.ScrollingDirection.X
 	slotBar.AutomaticCanvasSize = Enum.AutomaticSize.X
 	slotBar.CanvasSize = UDim2.new()
-	slotBar.LayoutOrder = 1
-	W.list(slotBar, false, ctx.size(6))
-	W.label(ctx, root, { text = ctx.t("ui.shop.coins_only.hint"), size = 15, color = c.TextDim, height = 22, order = 2 })
-	local listArea = W.frame(root, { Size = UDim2.new(1, 0, 1, -(ctx.size(52) + ctx.px(22) + ctx.size(12))), LayoutOrder = 3, Name = "ListArea" })
-	local list = W.scroll(listArea, { name = "Items" })
-	W.list(list, true, ctx.size(6))
+	slotBar.ScrollBarThickness = 0
+	slotBar.LayoutOrder = 2
+	W.list(slotBar, false, gap)
 
-	local selectedSlot = nil
-	local busy = false
+	local hintH = ctx.px(36)
+	W.label(ctx, root, { text = ctx.t("ui.shop.coins_only.hint"), size = 15, sizeUDim = UDim2.new(1, 0, 0, hintH), order = 3, name = "Hint" })
+	local used = headerH + barH + hintH + gap * 3 + pad * 2
+	local listArea = W.frame(root, { Size = UDim2.new(1, 0, 1, -used), LayoutOrder = 4, Name = "ListArea" })
+	local list = W.scroll(listArea, { name = "Items" })
+	W.list(list, true, gap)
+	local stateHost = W.frame(listArea, { Size = UDim2.fromScale(1, 1), Name = "StateHost", ZIndex = 5 })
+
+	local selectedSlot: string? = nil
+	local busyId: string? = nil
 	local alive = true
-	local flash = {} -- [itemId] = texte d'erreur serveur affiché sur le bouton quelques secondes
+	local status = if State.profileLoaded then "ready" else "loading"
+	local cancelCount: (() -> ())? = nil
+	local shownCoins = State.wallet.coins
+	local slotButtons = {}
+	local draw
 
 	local function priceOf(item)
 		return ItemPricing.priceOf(Prices, item)
 	end
 
-	local function name(item): string
-		return ShopModel.displayName(item, ctx.t)
+	local function clear(parent: Instance)
+		for _, child in parent:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
 	end
 
-	local draw
+	local function fail(message: string)
+		ctx.sound("ui_erreur")
+		if env and env.toast then
+			env.toast(message)
+		end
+	end
 
 	local function buy(id: string)
-		if busy then
+		if busyId then
 			return
 		end
-		busy = true
+		busyId = id
 		draw() -- boutons d'achat grisés pendant l'appel (pas de double achat)
 		task.spawn(function()
 			local ok, result = Net.invoke("ShopBuyItem", id)
-			busy = false
-			draw()
-			local success = ok and type(result) == "table" and result.ok == true
-			local message
-			if success then
-				message = ctx.t("shop.bought")
-			else
-				local err = if ok and type(result) == "table" then result.err else nil
-				message = ctx.t(ShopModel.errorKey(err, function(key)
-					return Locale.Strings[key] ~= nil
-				end))
-				-- l'erreur apparaît aussi sur le bouton concerné (en plus du toast)
-				flash[id] = message
+			busyId = nil
+			if alive then
 				draw()
-				task.delay(2.5, function()
-					flash[id] = nil
-					if alive then
-						draw()
-					end
-				end)
 			end
-			if env and env.toast then
-				env.toast(message)
+			if ok and type(result) == "table" and result.ok == true then
+				if env and env.toast then
+					env.toast(ctx.t("shop.bought"))
+				end
+				return
+			end
+			local err = if ok and type(result) == "table" then result.err else nil
+			fail(ctx.t(ShopModel.errorKey(err, function(key)
+				return Locale.Strings[key] ~= nil
+			end)))
+		end)
+	end
+
+	-- Profil non reçu : on le redemande (lecture seule), le serveur reste l'autorité.
+	local function loadProfile()
+		status = "loading"
+		draw()
+		task.spawn(function()
+			local ok, snapshot = Net.invoke("RequestProfile")
+			if not alive then
+				return
+			end
+			if ok and type(snapshot) == "table" then
+				State.setInventory(snapshot.inventory, snapshot.equipped)
+				State.setWallet(snapshot.wallet)
+				status = "ready"
+			elseif not State.profileLoaded then
+				status = "error"
+			end
+			draw()
+		end)
+	end
+	if status == "loading" then
+		task.delay(LOAD_TIMEOUT, function()
+			if alive and status == "loading" and not State.profileLoaded then
+				status = "error"
+				draw()
 			end
 		end)
 	end
 
-	local function rebuildBar(entries)
-		for _, child in slotBar:GetChildren() do
-			if child:IsA("GuiObject") then
-				child:Destroy()
-			end
+	local function setSlot(slot: string?)
+		selectedSlot = slot
+		for id, btn in slotButtons do
+			W.setVariant(btn, if id == (slot or "") then "gold" else "ice")
 		end
-		W.button(ctx, slotBar, {
-			text = ctx.t("ui.shop.all.btn"),
-			kind = if selectedSlot == nil then "toggleOn" else "flat",
-			sizeUDim = UDim2.new(0, ctx.size(90), 1, 0),
-			order = 0,
-			name = "SlotAll",
-			onClick = function()
-				selectedSlot = nil
-				draw()
-			end,
-		})
-		for i, slot in ShopModel.slotsWithEntries(Items, entries) do
-			W.button(ctx, slotBar, {
-				text = ctx.t("slot." .. slot),
-				kind = if selectedSlot == slot then "toggleOn" else "flat",
-				sizeUDim = UDim2.new(0, ctx.size(150), 1, 0),
-				order = i,
-				name = "Slot_" .. slot,
+		draw()
+	end
+
+	local function buildBar(entries)
+		clear(slotBar)
+		slotButtons = {}
+		local function add(id: string, text: string, width: number, order: number)
+			slotButtons[id] = W.button(ctx, slotBar, {
+				text = text,
+				kind = if (selectedSlot or "") == id then "toggleOn" else "flat",
+				sizeUDim = UDim2.new(0, width, 1, 0),
+				order = order,
+				name = "Slot_" .. (if id == "" then "all" else id),
 				onClick = function()
-					selectedSlot = slot
-					draw()
+					setSlot(if id == "" then nil else id)
 				end,
 			})
 		end
+		add("", ctx.t("ui.shop.all.btn"), ctx.size(96), 0)
+		for i, slot in ShopModel.slotsWithEntries(Items, entries) do
+			add(slot, ctx.t("slot." .. slot), ctx.size(150), i)
+		end
 	end
 
-	draw = function()
-		local entries = ShopModel.entries(Items, priceOf, State.inventory)
-		rebuildBar(entries)
-		for _, child in list:GetChildren() do
-			if child:IsA("GuiObject") then
-				child:Destroy()
-			end
+	local function showState(kind: string, text: string, onRetry: (() -> ())?)
+		clear(stateHost)
+		list.Visible = false
+		W.stateView(ctx, stateHost, {
+			kind = kind,
+			text = text,
+			retryText = ctx.t("ui.common.retry.btn"),
+			onRetry = onRetry,
+		})
+	end
+
+	local function updateBalance(animate: boolean)
+		local coins = State.wallet.coins
+		if cancelCount then
+			cancelCount()
+			cancelCount = nil
 		end
-		local shown = ShopModel.filterBySlot(entries, selectedSlot)
-		if #shown == 0 then
-			W.label(ctx, list, { text = ctx.t("ui.shop.empty.body"), size = 18, color = c.TextDim, height = 50 })
-			return
+		local from = shownCoins
+		shownCoins = coins
+		if animate then
+			cancelCount = W.countTo(ctx, balanceLabel, from, coins, function(n: number): string
+				return ctx.number(math.floor(n + 0.5))
+			end)
+		else
+			balanceLabel.Text = ctx.number(coins)
 		end
-		for i, e in shown do
-			local row = W.frame(list, { Size = UDim2.new(1, 0, 0, ctx.size(64)), BackgroundColor3 = c.Panel, LayoutOrder = i, Name = "Item_" .. e.id })
-			W.corner(row, 8)
-			W.padding(row, 6)
-			local btnW = ctx.size(130)
-			local title = W.label(ctx, row, { text = name(e.item), size = 20, bold = true, sizeUDim = UDim2.new(1, -(btnW + 8), 0, ctx.px(26)), name = "Name" })
-			title.TextColor3 = RARITY_COLOR[e.rarity] or c.Text
-			W.label(ctx, row, {
-				text = ctx.t("rarity." .. e.rarity) .. "  ·  " .. string.format("%s %d", ctx.t("ui.profile.coins.label"), e.price),
-				size = 15,
-				color = c.TextDim,
-				sizeUDim = UDim2.new(1, -(btnW + 8), 0, ctx.px(20)),
-				position = UDim2.new(0, 0, 0, ctx.px(28)),
-				name = "Detail",
-			})
+	end
+
+	local function card(e, index: number)
+		local _, row = W.card(ctx, list, { sizeUDim = UDim2.new(1, 0, 0, ctx.size(76)), order = index, name = "Item_" .. e.id })
+		local btnW = ctx.size(140)
+		W.label(ctx, row, {
+			text = ShopModel.displayName(e.item, ctx.t),
+			size = 20,
+			title = true,
+			dark = true,
+			sizeUDim = UDim2.new(1, -(btnW + 8), 0.5, 0),
+			name = "Name",
+		})
+		local detail = W.frame(row, { Size = UDim2.new(1, -(btnW + 8), 0.5, 0), Position = UDim2.fromScale(0, 0.5), Name = "Detail" })
+		local rIcon = ctx.px(20)
+		W.icon(detail, RARITY_ICON[e.rarity] or "icon_snowflake", {
+			size = rIcon,
+			position = UDim2.new(0, 0, 0.5, 0),
+			anchor = Vector2.new(0, 0.5),
+			color = RARITY_COLOR[e.rarity] or Theme.p.textDark,
+			name = "RarityIcon",
+		})
+		local rarityLabel = W.label(ctx, detail, {
+			text = ctx.t("rarity." .. e.rarity),
+			size = 15,
+			bold = true,
+			dark = true,
+			sizeUDim = UDim2.new(0.5, -(rIcon + 6), 1, 0),
+			position = UDim2.new(0, rIcon + 6, 0, 0),
+			name = "Rarity",
+		})
+		rarityLabel.TextColor3 = RARITY_COLOR[e.rarity] or Theme.p.textDark
+		local coin = ctx.px(22)
+		W.icon(detail, "icon_coin", { size = coin, position = UDim2.new(0.5, 0, 0.5, 0), anchor = Vector2.new(0, 0.5), name = "Coin" })
+		W.label(ctx, detail, {
+			text = ctx.number(e.price),
+			size = 20,
+			style = "price",
+			sizeUDim = UDim2.new(0.5, -(coin + 6), 1, 0),
+			position = UDim2.new(0.5, coin + 6, 0, 0),
+			name = "Price",
+		})
+		local right = UDim2.new(1, -btnW, 0, 0)
+		if e.owned then
 			W.button(ctx, row, {
-				text = if e.owned
-					then ctx.t("ui.shop.owned.tag")
-					elseif flash[e.id] then flash[e.id]
-					elseif busy then (if Locale.Strings["shop.in_progress"] then ctx.t("shop.in_progress") else "…")
-					else ctx.t("ui.shop.buy.btn"),
-				kind = if e.owned then "flat" else "primary",
-				disabled = e.owned or busy,
+				text = ctx.t("ui.shop.owned.tag"),
+				kind = "flat",
+				icon = "icon_check",
+				disabled = true,
 				sizeUDim = UDim2.new(0, btnW, 1, 0),
-				position = UDim2.new(1, -btnW, 0, 0),
-				name = "Buy",
+				position = right,
+				name = "Owned_" .. e.id,
+			})
+		elseif State.wallet.coins < e.price then
+			-- Solde insuffisant : message clair, aucun bouton d'achat factice.
+			local box = W.frame(row, { Size = UDim2.new(0, btnW, 1, 0), Position = right, Name = "Missing_" .. e.id })
+			W.icon(box, "icon_lock", { size = ctx.px(20), position = UDim2.new(0, 0, 0.5, 0), anchor = Vector2.new(0, 0.5), color = Theme.p.textDark })
+			W.label(ctx, box, {
+				text = ctx.t("ui.shop.missing.label", { n = ctx.number(e.price - State.wallet.coins) }),
+				size = 15,
+				bold = true,
+				dark = true,
+				sizeUDim = UDim2.new(1, -ctx.px(26), 1, 0),
+				position = UDim2.fromOffset(ctx.px(26), 0),
+				name = "MissingText",
+			})
+		else
+			local buying = busyId == e.id
+			W.button(ctx, row, {
+				text = if buying then ctx.t("ui.shop.buying.btn") else ctx.t("ui.shop.buy.btn"),
+				kind = "gold",
+				icon = "icon_coin",
+				disabled = busyId ~= nil,
+				sizeUDim = UDim2.new(0, btnW, 1, 0),
+				position = right,
+				name = "Buy_" .. e.id,
 				onClick = function()
 					buy(e.id)
 				end,
@@ -167,14 +324,58 @@ function ShopScreen.render(container: Instance, ctx, env)
 		end
 	end
 
+	draw = function()
+		if not alive then
+			return
+		end
+		local restore = keepFocus(root, list)
+		clear(stateHost)
+		clear(list)
+		if status == "loading" then
+			showState("loading", ctx.t("ui.common.loading.body"))
+			return
+		elseif status == "error" then
+			showState("error", ctx.t("ui.shop.error.body"), loadProfile)
+			return
+		end
+		list.Visible = true
+		local entries = ShopModel.entries(Items, priceOf, State.inventory)
+		if next(slotButtons) == nil then
+			buildBar(entries)
+		end
+		local shown = ShopModel.filterBySlot(entries, selectedSlot)
+		if #shown == 0 then
+			showState("empty", ctx.t(if selectedSlot then "ui.shop.slot_empty.body" else "ui.shop.empty.body"))
+			restore()
+			return
+		end
+		for i, e in shown do
+			card(e, i)
+		end
+		restore()
+	end
+
 	draw()
 	local conn = State.changed:connect(function(kind)
-		if kind == "inventory" or kind == "profile" then
+		if kind == "profile" then
+			status = "ready"
+			updateBalance(false)
 			draw()
+		elseif kind == "inventory" then
+			draw()
+		elseif kind == "wallet" then
+			updateBalance(not ctx.reduceMotion())
+			if status ~= "ready" then
+				return
+			end
+			draw() -- abordable / manque N dépendent du solde
 		end
 	end)
 	return function()
 		alive = false
+		if cancelCount then
+			cancelCount()
+		end
 		conn.disconnect()
 		root:Destroy()
 	end

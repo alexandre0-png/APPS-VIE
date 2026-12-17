@@ -270,7 +270,8 @@ local function restartInfo(player: Player, character: Model?): any
 		alive = humanoid ~= nil and humanoid.Health > 0,
 		discipline = character and character:GetAttribute("GlisseDiscipline"),
 		seated = humanoid ~= nil and humanoid.SeatPart ~= nil,
-		onLift = (character ~= nil and character:GetAttribute(liftAttr) == true) or player:GetAttribute(liftAttr) == true,
+		-- écrivain unique : LiftService, sur le personnage
+		onLift = character ~= nil and character:GetAttribute(liftAttr) == true,
 		inMatch = character ~= nil and character:GetAttribute(Limits.InMatchAttribute) == true,
 		inCompetition = inCompetition(player),
 		noGlide = feet ~= nil and inNoGlideZone(feet),
@@ -352,7 +353,12 @@ local function onRestart(player: Player)
 	watchArrival(player, character, st, token, target)
 end
 
-devTrackModel = DevTrack.build(Config)
+-- Piste d'essai : Studio ou attribut DevTracks seulement. En production, Workspace.Tracks est encore vide à ce moment
+-- (MountainBootstrap construit les pistes plus tard) : sans ce garde-fou, la piste d'essai et son SpawnLocation isolé
+-- étaient construits à chaque démarrage (revue transversale, C2).
+if RunService:IsStudio() or Workspace:GetAttribute("DevTracks") == true then
+	devTrackModel = DevTrack.build(Config)
+end
 
 if RemoteRouter then
 	-- Les arguments arrivent déjà validés (types, bornes, liste autorisée) et limités en fréquence.

@@ -1,5 +1,6 @@
 -- Screens/EventsScreen : calendrier des événements automatiques (heure UTC serveur, décomptes). Lecture seule :
 -- RequestEvents() renvoie les occurrences calculées par EventSchedule ; aucune action, aucun montant.
+-- États : chargement, erreur (Réessayer), vide ; en cours / à venir / terminé distingués par icône + étiquette texte.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local EventsModel = require(ReplicatedStorage.Shared.UI.EventsModel)
@@ -8,17 +9,27 @@ local Theme = require(script.Parent.Parent.Theme)
 local W = require(script.Parent.Parent.Widgets)
 
 local EventsScreen = {}
-local c = Theme.c
+local p = Theme.p
+local MAX_ENDED = 5
 
 function EventsScreen.render(container: Instance, ctx)
 	local scroll = W.scroll(container, { name = "EventsScroll" })
-	W.padding(scroll, ctx.size(10))
-	W.list(scroll, true, ctx.size(6))
+	W.padding(scroll, ctx.px(10))
+	W.list(scroll, true, ctx.px(6))
 	local alive = true
 	local rows = nil
-	local details = {} -- [id] = label de décompte (mise à jour sans reconstruire les lignes)
+	local raw = nil
+	local details = {} -- [clé] = label de décompte (mis à jour sans reconstruire les lignes)
 	local signature = ""
-	local failed = false
+	local seen = {} -- [clé] = occurrence vue en cours ou à venir
+	local ended = {} -- occurrences terminées pendant que l'écran est ouvert (les plus récentes d'abord)
+	local stateRoot: Instance? = nil
+
+	local fetch
+
+	local function keyOf(e): string
+		return e.id .. ":" .. tostring(e.startAt)
+	end
 
 	local function detailText(e, now: number): string
 		return if e.running
@@ -29,79 +40,177 @@ function EventsScreen.render(container: Instance, ctx)
 	local function signatureOf(list): string
 		local parts = {}
 		for _, e in list do
-			table.insert(parts, e.id .. e.startAt .. tostring(e.running))
+			table.insert(parts, keyOf(e) .. tostring(e.running))
 		end
-		return table.concat(parts, "|")
+		return table.concat(parts, "|") .. "#" .. #ended
 	end
 
-	local function draw()
-		if not alive then
-			return
+	local function clearState()
+		if stateRoot then
+			stateRoot:Destroy()
+			stateRoot = nil
 		end
+	end
+
+	local function clearList()
 		for _, child in scroll:GetChildren() do
 			if child:IsA("GuiObject") then
 				child:Destroy()
 			end
 		end
-		if failed then
-			W.label(ctx, scroll, { text = ctx.t("ui.events.error.body"), size = 18, color = c.Danger, height = 50 })
-			return
-		end
-		if not rows then
-			return
-		end
-		if #rows == 0 then
-			W.label(ctx, scroll, { text = ctx.t("ui.events.empty.body"), size = 18, color = c.TextDim, height = 50 })
-			return
-		end
-		local now = workspace:GetServerTimeNow()
 		details = {}
-		signature = signatureOf(rows)
-		for i, e in rows do
-			local line = W.frame(scroll, { Size = UDim2.new(1, 0, 0, ctx.size(64)), BackgroundColor3 = c.Panel, LayoutOrder = i, Name = "Event_" .. e.id })
-			W.corner(line, 8)
-			W.padding(line, 6)
-			W.label(ctx, line, { text = ctx.t("event." .. e.id .. ".name"), size = 20, bold = true, sizeUDim = UDim2.new(1, 0, 0, ctx.px(28)), name = "Name" })
-			local detail = detailText(e, now)
-			local label = W.label(ctx, line, {
-				text = detail,
-				size = 16,
-				color = if e.running then c.Focus else c.TextDim,
-				sizeUDim = UDim2.new(1, 0, 0, ctx.px(22)),
-				position = UDim2.new(0, 0, 0, ctx.px(30)),
-				name = "Detail",
-			})
-			label.Name = "Detail"
-			details[e.id .. e.startAt] = label
+	end
+
+	local function showState(kind: string, text: string)
+		clearState()
+		clearList()
+		scroll.Visible = false
+		stateRoot = W.stateView(ctx, container, {
+			kind = kind,
+			text = text,
+			retryText = ctx.t("ui.common.retry.btn"),
+			onRetry = function()
+				fetch()
+			end,
+			name = "EventsState",
+		})
+		if kind == "error" then
+			ctx.sound("ui_erreur")
 		end
 	end
 
-	local raw = nil
-	task.spawn(function()
-		local ok, list = Net.invoke("RequestEvents")
-		if not alive then
+	-- state : "running" | "upcoming" | "ended"
+	local function buildCard(e, state: string, order: number, now: number)
+		local running = state == "running"
+		local _, body = W.card(ctx, scroll, {
+			variant = if running then "dark" else "frost",
+			sizeUDim = UDim2.new(1, 0, 0, ctx.size(76)),
+			order = order,
+			name = "Event_" .. e.id,
+		})
+		local iconPx = ctx.px(34)
+		W.icon(body, if running then "icon_bolt" elseif state == "ended" then "icon_check" else "icon_clock", {
+			size = iconPx,
+			color = if running then p.gold else p.textDark,
+			position = UDim2.new(0, 0, 0.5, 0),
+			anchor = Vector2.new(0, 0.5),
+			name = "StateIcon",
+		})
+		local textX = iconPx + ctx.px(10)
+		local tagW = ctx.px(104)
+		local nameLabel = W.label(ctx, body, {
+			text = ctx.t("event." .. e.id .. ".name"),
+			size = 20,
+			bold = true,
+			dark = not running,
+			sizeUDim = UDim2.new(1, -(textX + tagW + ctx.px(6)), 0.5, 0),
+			position = UDim2.new(0, textX, 0, 0),
+			name = "Name",
+		})
+		nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
+		-- étiquette texte (l'état n'est jamais signalé par la couleur ou l'icône seules)
+		local tagKey = if running then "ui.events.live.tag" elseif state == "ended" then "ui.events.ended.tag" else "ui.events.soon.tag"
+		W.label(ctx, body, {
+			text = ctx.t(tagKey),
+			size = 16,
+			bold = true,
+			dark = not running,
+			color = if running then p.gold else nil,
+			alignX = Enum.TextXAlignment.Right,
+			sizeUDim = UDim2.new(0, tagW, 0.5, 0),
+			position = UDim2.new(1, 0, 0, 0),
+			anchor = Vector2.new(1, 0),
+			name = "Tag",
+		})
+		local detail = W.label(ctx, body, {
+			text = if state == "ended" then ctx.t("ui.events.ended.label") else detailText(e, now),
+			style = if running then "body" else "bodyDark",
+			size = 18,
+			color = if running then p.gold else nil,
+			sizeUDim = UDim2.new(1, -textX, 0.5, 0),
+			position = UDim2.new(0, textX, 0.5, 0),
+			name = "Detail",
+		})
+		if state ~= "ended" then
+			details[keyOf(e)] = detail
+		end
+	end
+
+	local function draw()
+		if not alive or not rows then
 			return
 		end
-		if ok and type(list) == "table" then
-			raw = list
-			rows = EventsModel.normalize(raw, workspace:GetServerTimeNow())
-		else
-			failed = true
+		clearState()
+		clearList()
+		if #rows == 0 and #ended == 0 then
+			showState("empty", ctx.t("ui.events.empty.body"))
+			return
 		end
-		draw()
-	end)
-	-- Décomptes rafraîchis chaque seconde (les occurrences terminées disparaissent).
+		scroll.Visible = true
+		local now = workspace:GetServerTimeNow()
+		signature = signatureOf(rows)
+		local order = 0
+		for _, e in rows do
+			order += 1
+			buildCard(e, if e.running then "running" else "upcoming", order, now)
+		end
+		for _, e in ended do
+			order += 1
+			buildCard(e, "ended", order, now)
+		end
+	end
+
+	local function refresh(now: number)
+		local previous = seen
+		rows = EventsModel.normalize(raw, now)
+		seen = {}
+		for _, e in rows do
+			seen[keyOf(e)] = e
+		end
+		-- une occurrence vue puis disparue est terminée : conservée en bas, étiquette « Terminé »
+		for key, e in previous do
+			if not seen[key] then
+				table.insert(ended, 1, e)
+			end
+		end
+		while #ended > MAX_ENDED do
+			table.remove(ended)
+		end
+	end
+
+	fetch = function()
+		raw = nil
+		rows = nil
+		showState("loading", ctx.t("ui.common.loading.body"))
+		task.spawn(function()
+			local ok, list = Net.invoke("RequestEvents")
+			if not alive then
+				return
+			end
+			if ok and type(list) == "table" then
+				raw = list
+				seen = {}
+				ended = {}
+				refresh(workspace:GetServerTimeNow())
+				draw()
+			else
+				showState("error", ctx.t("ui.events.error.body"))
+			end
+		end)
+	end
+
+	-- Décomptes rafraîchis chaque seconde ; reconstruction seulement si une occurrence a commencé ou fini.
 	task.spawn(function()
 		while alive do
 			task.wait(1)
-			if raw then
+			if raw and rows then
 				local now = workspace:GetServerTimeNow()
-				rows = EventsModel.normalize(raw, now)
+				refresh(now)
 				if signatureOf(rows) ~= signature then
-					draw() -- une occurrence a commencé ou disparu : reconstruction
+					draw()
 				else
 					for _, e in rows do
-						local label = details[e.id .. e.startAt]
+						local label = details[keyOf(e)]
 						if label then
 							label.Text = detailText(e, now)
 						end
@@ -110,9 +219,10 @@ function EventsScreen.render(container: Instance, ctx)
 			end
 		end
 	end)
-	draw()
+	fetch()
 	return function()
 		alive = false
+		clearState()
 		scroll:Destroy()
 	end
 end
