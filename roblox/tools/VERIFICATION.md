@@ -243,3 +243,15 @@ Réellement lancés :
 | `python3 roblox/tools/check.py` | **Exécuté : « Aucun problème détecté »** (7 min 38 s, suite complète comprise). |
 | stylua, selene, rojo, Lune, luau-analyze | **Non exécutés** : absents de l'environnement (`which` ne trouve aucun d'eux). |
 | Playtest Studio | **Non fait** : rendu des ponts et des zones seulement relu et mesuré sur les plans (scénarios dans `A_FAIRE_UTILISATEUR.md`). |
+
+## Passe « retours Studio 4 : interface (icônes dessinées, améliorations, pets, œufs de boutique, unités) » (2026-12-17)
+
+Exécuté (commande lancée, résultat observé) :
+- `python3 roblox/tests/run_retours4_ui.py` (nouveau, 42 assertions) : premier passage 8 échecs (forme « stop » et « user » hors du cadre, test trop large sur les signes de texte, recherche d'enfant du test, retour d'achat jamais affiché parce que l'état précédent du runtime factice est la même table que le nouveau : le niveau est maintenant figé au clic, notification prioritaire) ; corrigés : 42 réussies, 0 échec.
+- Mutants à la main : `buyUp` envoyé avec une mauvaise clé -> 4 échecs (achat, toast, refus, source) ; `unitWords` débranché de `safeText` -> 3 échecs. Fichiers restaurés (comparaison octet par octet).
+- Suites seules après les changements : menus_v4 (30), retour_studio (37), evolveui (90), protections (58), lot26 (73), ui_adaptatif (47), refonte_ui (56), lot20 (73), lot18 (49), agenda (43) : 0 échec. Avant correction : menus_v4 (UiKit absent de `build_place.py`), lot20 (nouvelles fonctions placées dans le bloc vérifié du classement des pets), agenda (libellé « 📆 Agenda » attendu) : corrigés.
+- `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : 1er passage 1 échec (le test agenda ci-dessus) ; après correction : « ✅ Aucun problème détecté » (6 min 27 s, tests lupa compris).
+- `stylua` (2.7.0) appliqué aux 4 nouveaux fichiers (`UiKit.lua`, `UiIcons.lua`, `PetCards.lua`, `tests/retours4_ui.luau`) : `--check` OK. Fichiers existants touchés : même nombre de blocs d'écart qu'au commit précédent (pas reformatés en entier).
+- `rojo build default.project.json` (7.7.1) : OK.
+
+Non exécuté : selene (« failed to collect roblox standard library », dump de l'API non téléchargeable) ; Lune (tests par lupa) ; rendu réel des icônes dessinées, du ViewportFrame des œufs, des cartes sur téléphone (Studio requis).
