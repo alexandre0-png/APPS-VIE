@@ -13,7 +13,8 @@ LiveModel.NameMax = 16 -- caractères affichés d'un nom de joueur
 LiveModel.MaxAmount = 1e9
 LiveModel.MaxMultiplier = 10
 LiveModel.MaxSeconds = 3600
-LiveModel.Reasons = { "not_done", "claimed", "grant_failed", "unavailable", "bad_kind", "not_loaded" }
+LiveModel.Reasons = { "not_done", "claimed", "grant_failed", "unavailable", "bad_kind", "not_loaded", "no_rank", "settling", "rank_unavailable", "busy" }
+LiveModel.MaxItems = 4 -- objets cosmétiques affichés par récompense de rang
 
 local function isFinite(n: any): boolean
 	return type(n) == "number" and n == n and n ~= math.huge and n ~= -math.huge
@@ -164,7 +165,60 @@ local function normalizeWeekly(w: any)
 	}
 end
 
--- RequestLive -> { now, xpWeekend?, daily?, weekly? } ou nil (état erreur). Un événement illisible ou absent = clé absente.
+local RANK_STATUSES = { settling = true, ready = true, unavailable = true }
+
+local function validId(id: any): string?
+	if type(id) == "string" and #id >= 1 and #id <= 48 and string.match(id, "^[%w_]+$") then
+		return id
+	end
+	return nil
+end
+
+local function idList(list: any): { string }
+	local out = {}
+	if type(list) == "table" then
+		for _, id in list do
+			local ok = validId(id)
+			if ok and #out < LiveModel.MaxItems and not table.find(out, ok) then
+				table.insert(out, ok)
+			end
+		end
+	end
+	return out
+end
+
+-- Carte « Votre rang de la semaine dernière » : la plus ancienne semaine non réclamée (serveur). nil = rien à réclamer (état vide).
+-- "ready" sans palier exploitable est ramené à "unavailable" : jamais de bouton sans palier connu du serveur.
+local function normalizeLastWeek(w: any)
+	if type(w) ~= "table" or not RANK_STATUSES[w.status] or not isFinite(w.week) then
+		return nil
+	end
+	local best = if isFinite(w.best) and w.best > 0 and w.best <= LiveModel.MaxSeconds then w.best else nil
+	if not best then
+		return nil
+	end
+	local status = w.status
+	local tier = if type(w.tier) == "string" and #w.tier <= 24 and string.match(w.tier, "^%w+$") then w.tier else nil
+	if status == "ready" and not tier then
+		status = "unavailable"
+	end
+	local r = if type(w.reward) == "table" then w.reward else {}
+	return {
+		status = status,
+		week = math.floor(w.week),
+		trackId = validTrackId(w.trackId),
+		best = best,
+		startsAt = stamp(w.startsAt),
+		endsAt = stamp(w.endsAt),
+		availableAt = stamp(w.availableAt),
+		rank = if isFinite(w.rank) and w.rank >= 1 and w.rank <= 1e6 then math.floor(w.rank) else nil,
+		tier = tier,
+		reward = { coins = amount(r.coins), items = idList(r.items) },
+		more = if isFinite(w.more) and w.more >= 0 then math.floor(math.min(w.more, 99)) else 0,
+	}
+end
+
+-- RequestLive -> { now, xpWeekend?, daily?, weekly?, lastWeek? } ou nil (état erreur). Un événement illisible ou absent = clé absente.
 function LiveModel.normalize(raw: any)
 	if type(raw) ~= "table" then
 		return nil
@@ -174,11 +228,17 @@ function LiveModel.normalize(raw: any)
 		xpWeekend = normalizeXp(raw.xpWeekend),
 		daily = normalizeDaily(raw.daily),
 		weekly = normalizeWeekly(raw.weekly),
+		lastWeek = normalizeLastWeek(raw.lastWeek),
 	}
 end
 
 function LiveModel.isEmpty(live): boolean
-	return live == nil or (live.xpWeekend == nil and live.daily == nil and live.weekly == nil)
+	return live == nil or (live.xpWeekend == nil and live.daily == nil and live.weekly == nil and live.lastWeek == nil)
+end
+
+-- Bouton « Réclamer » du rang : seulement si le serveur dit « ready » (rang lu dans le classement partagé).
+function LiveModel.canClaimRank(lastWeek): boolean
+	return lastWeek ~= nil and lastWeek.status == "ready"
 end
 
 -- État du week-end à l'instant `now` : "active" (compte à rebours vers endAt si connu) | "soon" (date de début) | "over".
@@ -235,7 +295,11 @@ function LiveModel.normalizeClaim(result: any)
 		return { ok = false, reason = nil }
 	end
 	if result.ok == true then
-		return { ok = true, granted = reward(result.granted) }
+		local g = reward(result.granted)
+		local raw = if type(result.granted) == "table" then result.granted else {}
+		g.items = idList(raw.items)
+		g.rank = if isFinite(raw.rank) and raw.rank >= 1 and raw.rank <= 1e6 then math.floor(raw.rank) else nil
+		return { ok = true, granted = g }
 	end
 	local reason = nil
 	for _, r in LiveModel.Reasons do
@@ -270,6 +334,92 @@ function LiveModel.normalizeReady(raw: any)
 	return { daily = daily, weekly = weekly }
 end
 
+----------------------------------------------------------------------------------------------------
+-- Carte « rang de la semaine dernière » : lignes (texte déjà localisé fourni par l'appelant) et rectangles
+----------------------------------------------------------------------------------------------------
+
+-- Nombre de lignes nécessaires d'un texte (estimation prudente : caractère moyen = 0,56 x corps, coupe de mots = marge de 12 %).
+function LiveModel.estimateLines(text: string, widthPx: number, fontPx: number): number
+	local chars = utf8.len(text) or #text
+	local perLine = math.max(1, math.floor(widthPx * 0.88 / (math.max(fontPx, 1) * 0.56)))
+	return math.max(1, math.ceil(chars / perLine))
+end
+
+-- Lignes de la carte. lw = lastWeek normalisé ou nil (état vide). tx = { t(key, params?) -> string, trackName(id) -> string?,
+-- day(ts) -> string?, number(n) -> string, items(ids) -> string, outsideN : nombre de places du classement }.
+-- message = { text, isError }? (résultat de la dernière réclamation). Retour : { { id, kind = "text" | "button", text, size, bold?,
+-- enabled?, isError? } }.
+function LiveModel.rankRows(lw, tx, message)
+	local rows = {}
+	local function text(id: string, s: string?, size: number?, bold: boolean?, isError: boolean?)
+		if s and s ~= "" then
+			table.insert(rows, { id = id, kind = "text", text = s, size = size or 16, bold = bold, isError = isError })
+		end
+	end
+	text("Title", tx.t("ui.live.lastweek.label"), 20, true)
+	if lw == nil then
+		text("Empty", tx.t("ui.live.lastweek_empty.body"))
+		text("Message", if message then message.text else nil, 16, false, message and message.isError)
+		return rows
+	end
+	local day = tx.day(lw.startsAt)
+	if day then
+		text("Week", tx.t("ui.live.lastweek_old.label", { date = day }))
+	end
+	local track = if lw.trackId then tx.trackName(lw.trackId) else nil
+	if track then
+		text("Track", tx.t("ui.live.track.label", { name = track }))
+	end
+	text("Best", tx.t("ui.live.best.label", { time = LiveModel.formatSeconds(lw.best) }), 18, true)
+	if lw.status == "settling" then
+		local date = tx.day(lw.availableAt)
+		text("Settling", if date then tx.t("ui.live.lastweek_settling.body", { date = date }) else tx.t("ui.live.err.settling.body"))
+	elseif lw.status == "unavailable" then
+		text("Unavailable", tx.t("ui.live.lastweek_unavailable.body"))
+	else
+		if lw.rank then
+			text("Rank", tx.t("ui.live.rank.label", { n = tx.number(lw.rank) }), 18, true)
+		else
+			text("Rank", tx.t("ui.live.lastweek_outside.hint", { n = tx.number(tx.outsideN) }))
+		end
+		text("Reward", tx.t("ui.live.lastweek_reward.label", { coins = tx.number(lw.reward.coins) }))
+		if #lw.reward.items > 0 then
+			text("Items", tx.t("ui.live.lastweek_items.label", { items = tx.items(lw.reward.items) }))
+		end
+	end
+	if lw.more > 0 then
+		text("More", tx.t("ui.live.lastweek_more.label", { n = tx.number(lw.more) }))
+	end
+	text("Message", if message then message.text else nil, 16, false, message and message.isError)
+	if lw.status == "ready" then
+		table.insert(rows, { id = "Claim", kind = "button", text = tx.t("ui.live.claim.btn"), enabled = true })
+	elseif lw.status == "unavailable" then
+		table.insert(rows, { id = "Retry", kind = "button", text = tx.t("ui.common.retry.btn"), enabled = true })
+	end
+	return rows
+end
+
+-- Rectangles de la carte : lignes empilées, hauteur d'un texte = lignes estimées x interligne, bouton de hauteur fixe.
+-- m = { width (px, corps de la carte), pad (px, marge totale haut + bas), gap, font(size) -> px, buttonH }.
+-- Retour : { rects = { { id, x, y, w, h, lines? } }, height } (y relatif au corps de la carte).
+function LiveModel.layoutRows(rows, m)
+	local rects = {}
+	local y = 0
+	for _, r in rows do
+		local h, lines
+		if r.kind == "button" then
+			h = m.buttonH
+		else
+			local fontPx = m.font(r.size or 16)
+			lines = LiveModel.estimateLines(r.text, m.width, fontPx)
+			h = math.ceil(lines * fontPx * 1.25)
+		end
+		table.insert(rects, { id = r.id, x = 0, y = y, w = m.width, h = h, lines = lines })
+		y += h + m.gap
+	end
+	return { rects = rects, height = y + m.pad }
+end
+
 -- 83.456 -> « 1:23.45 » ; sous la minute « 45.12 s » -> « 0:45.12 » (format unique, lisible dans toutes les langues).
 function LiveModel.formatSeconds(seconds: number): string
 	if not isFinite(seconds) or seconds < 0 then
@@ -300,6 +450,16 @@ function LiveModel.formatDate(at: any): string?
 		return nil
 	end
 	local ok, text = pcall(os.date, "!%Y-%m-%d %H:%M UTC", math.floor(t))
+	return if ok and type(text) == "string" then text else nil
+end
+
+-- Date UTC (jour seulement) « 2026-12-14 », nil sans date.
+function LiveModel.formatDay(at: any): string?
+	local t = stamp(at)
+	if not t then
+		return nil
+	end
+	local ok, text = pcall(os.date, "!%Y-%m-%d", math.floor(t))
 	return if ok and type(text) == "string" then text else nil
 end
 

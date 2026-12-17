@@ -43,7 +43,24 @@ Economy.MissionMaxCoinsPerMinuteFactor = 1.0
 Economy.LiveRewards = {
 	dailyChallenge = { coins = 80, xp = 80 },
 	weeklyRace = { coins = 200, xp = 150 },
+	-- Récompense de rang de la semaine écoulée (Config/LiveEvents.WeeklyRank) : pièces modestes, une fois par semaine et par joueur
+	-- (txId « semaine-<iso>-<userId> »). Les objets cosmétiques du top 3 sont dans Config/LiveEvents ; aucun XP, aucun hasard.
+	weeklyRank = {
+		top1 = { coins = 150 },
+		top3 = { coins = 100 },
+		top10 = { coins = 60 },
+		participation = { coins = 20 },
+	},
 }
+
+-- Plus forte récompense de rang en pièces (plafond de la raison « live_rank »).
+local function maxRankCoins(): number
+	local m = 0
+	for _, r in Economy.LiveRewards.weeklyRank do
+		m = math.max(m, r.coins)
+	end
+	return m
+end
 
 -- Missions quotidiennes tirées par jour et par type de créneau.
 Economy.DailyMissionSlots = { "easy", "medium", "hard" }
@@ -100,6 +117,7 @@ Economy.SystemReasons = {
 	season_reward = { exemptDailyCap = true, maxPerGrant = { coins = 1000 } },
 	live_daily = { exemptDailyCap = true, maxPerGrant = { coins = Economy.LiveRewards.dailyChallenge.coins, xp = Economy.LiveRewards.dailyChallenge.xp } },
 	live_weekly = { exemptDailyCap = true, maxPerGrant = { coins = Economy.LiveRewards.weeklyRace.coins, xp = Economy.LiveRewards.weeklyRace.xp } },
+	live_rank = { exemptDailyCap = true, maxPerGrant = { coins = maxRankCoins() } },
 	onboarding = {
 		exemptDailyCap = true,
 		maxPerGrant = { coins = Economy.Onboarding.tutorialCoins, xp = Economy.Onboarding.tutorialXp },

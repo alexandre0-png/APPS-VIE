@@ -7,6 +7,8 @@ local Rewards = require("../src/ReplicatedStorage/Config/Rewards")
 local Economy = require("../src/ReplicatedStorage/Config/Economy")
 local Progression = require("../src/ReplicatedStorage/Config/Progression")
 local Prices = require("../src/ReplicatedStorage/Config/Prices")
+local Season = require("../src/ReplicatedStorage/Config/Season")
+local LiveBudget = require("./lib/livebudget")
 
 local SEED = 20261212
 local DAYS, HOURS_PER_DAY = 90, 2
@@ -150,3 +152,34 @@ print(
 		Economy.AntiFarm.dailyCoinHardCap
 	)
 )
+
+print("")
+print("== 7. Budget hors activité principale (missions + série + direct + saison gratuite + rang), seuil " .. string.format("%.0f %%", LiveBudget.Limit * 100) .. " ==")
+local budgetFailed = false
+for _, name in { "novice", "average", "expert" } do
+	local r = results[name]
+	for _, sc in LiveBudget.scenarios(Economy) do
+		local b = LiveBudget.share(r, Economy, Season, DAYS, sc.rankCoinsPerWeek)
+		local ok = b.share < LiveBudget.Limit
+		budgetFailed = budgetFailed or not ok
+		print(
+			string.format(
+				"%-8s %-34s part %.1f %% (hors activité %d sur %d ; direct %d = défi %d + course %d + rang %d + saison %d) %s",
+				name,
+				sc.name,
+				b.share * 100,
+				b.offMain,
+				b.total,
+				b.live.total,
+				b.live.daily,
+				b.live.weekly,
+				b.live.rank,
+				b.live.season,
+				if ok then "OK" else "DÉPASSÉ"
+			)
+		)
+	end
+end
+if budgetFailed then
+	error("budget hors activité principale >= seuil")
+end

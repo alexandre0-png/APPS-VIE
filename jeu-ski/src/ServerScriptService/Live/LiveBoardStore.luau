@@ -211,8 +211,8 @@ function Store:rows(board: string): { any }
 			self.wait(0.25)
 			waited += 0.25
 		end
-		cached = self.remote[board]
 	end
+	cached = cached or self.remote[board] -- lecture terminée entre-temps (y compris spawn synchrone)
 	local list = if cached then table.clone(cached.list) else {}
 	for _, e in self.memory[board] or {} do
 		list = self.insert(list, e.userId, e.seconds, self.boardSize * 5)
@@ -221,6 +221,16 @@ function Store:rows(board: string): { any }
 		table.remove(list)
 	end
 	return list
+end
+
+-- Classement CONFIRMÉ par une lecture réelle du magasin partagé : (liste, true) seulement si une lecture a réussi il y a moins de
+-- 2 x cacheSeconds. Sans lecture réussie (magasin en panne, budget épuisé, repli local), (liste locale, false) : l'appelant ne doit
+-- rien décider d'irréversible (récompense de rang) sur une liste non confirmée.
+function Store:confirmedRows(board: string): ({ any }, boolean)
+	local list = self:rows(board)
+	local cached = self.remote[board]
+	local confirmed = cached ~= nil and self.clock() - cached.at < self.cacheSeconds * 2
+	return list, confirmed
 end
 
 -- Fermeture du serveur : vide la file pendant au plus `seconds` (horloge injectée). Retour : écritures encore en attente.

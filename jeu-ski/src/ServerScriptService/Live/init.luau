@@ -1,4 +1,5 @@
--- Live (service serveur) : week-end double XP, défi quotidien de piste, course communautaire hebdomadaire avec classement.
+-- Live (service serveur) : week-end double XP, défi quotidien de piste, course communautaire hebdomadaire avec classement
+-- et récompense de rang de la semaine écoulée (ClaimLive "rank").
 -- Logique dans LiveCore (pure, testée sous Lune). Alimenté par Missions.report (événements serveur) ; le client ne peut que lire
 -- (RequestLive) et réclamer (ClaimLive, une fois par jour / semaine, txId idempotent). NON testé en Studio : classement partagé
 -- via OrderedDataStore (repli en mémoire du serveur si indisponible).
@@ -47,7 +48,7 @@ end
 -- Classement partagé (OrderedDataStore, valeur = millisecondes, ordre croissant)
 -- Logique (file d'écriture bornée, repli, budgets, attente après échec) : LiveBoardStore, testée sous Lune.
 ----------------------------------------------------------------------------------------------------
-local function boardKey(weekly: any): string
+local function boardKey(weekly: { week: number, trackId: string }): string
 	return string.format("W%d_%s", weekly.week, weekly.trackId)
 end
 
@@ -187,11 +188,162 @@ local function stateOf(section)
 	return section.live
 end
 
+----------------------------------------------------------------------------------------------------
+-- Récompense de rang de la semaine écoulée (réclamation par le joueur ; un seul écrivain : ce service)
+----------------------------------------------------------------------------------------------------
+local rankBusy: { [number]: boolean } = {}
+
+local function rewardOf(tier: any): { coins: number, items: { string } }
+	local amounts = Economy.LiveRewards.weeklyRank[tier.id]
+	return { coins = if amounts then amounts.coins else 0, items = table.clone(tier.items or {}) }
+end
+
+-- Rang d'une semaine terminée : 1..N (places du classement partagé), 0 = hors des places lues (participation), nil = classement
+-- partagé NON confirmé (aucune décision : pas de récompense de rang sans classement serveur réel). Un rang figé n'est jamais relu.
+local function resolveRank(userId: number, entry: any): number?
+	if entry.rank ~= nil then
+		return entry.rank
+	end
+	local rows, confirmed = boardStore:confirmedRows(boardKey(entry))
+	if not confirmed then
+		return nil
+	end
+	return LiveCore.rankOf(rows, userId) or 0
+end
+
+-- Carte « Votre rang de la semaine dernière » : la plus ancienne semaine non réclamée, ou nil (rien à réclamer).
+-- status : "settling" (rangs pas encore définitifs, availableAt) | "ready" (rank, tier, reward) | "unavailable" (classement partagé illisible).
+function Live.lastWeekView(player: Player, state: any, now: number): any?
+	local cfg = LiveEvents.WeeklyRank
+	local entry, status, availableAt = LiveCore.nextRank(cfg, state, now)
+	if not entry then
+		return nil
+	end
+	local out: any = {
+		week = entry.week,
+		trackId = entry.trackId,
+		best = entry.best,
+		startsAt = LiveCore.weekStart(entry.week),
+		endsAt = LiveCore.weekEnd(entry.week),
+		status = status,
+		availableAt = availableAt,
+		more = LiveCore.pendingRankCount(state) - 1,
+	}
+	if status == "ready" then
+		local rank = resolveRank(player.UserId, entry)
+		if rank == nil then
+			out.status = "unavailable"
+		else
+			local tier = LiveCore.rankTier(cfg, rank)
+			out.rank = if rank >= 1 then rank else nil
+			out.tier = tier.id
+			out.reward = rewardOf(tier)
+		end
+	end
+	return out
+end
+
+local function claimRankInner(player: Player): (boolean, string?, any?)
+	local cfg = LiveEvents.WeeklyRank
+	if cfg.enabled ~= true then
+		return false, "unavailable"
+	end
+	local now = nowUtc()
+	local daily, weekly = current(now)
+	local section = deps.playerData.get(player, "progression") or {}
+	local probe = LiveCore.normalize(LiveCore.copy(section.live or {}))
+	LiveCore.sync(probe, daily, weekly)
+	local entry, status = LiveCore.nextRank(cfg, probe, now)
+	if not entry then
+		return false, "no_rank"
+	end
+	if status ~= "ready" then
+		return false, "settling"
+	end
+	local week, trackId = entry.week, entry.trackId
+	local rank = resolveRank(player.UserId, entry) -- peut céder la main (première lecture du classement)
+	if rank == nil then
+		return false, "rank_unavailable"
+	end
+	local tier = LiveCore.rankTier(cfg, rank)
+	local reward = rewardOf(tier)
+	if #reward.items > 0 and not (deps.inventory and deps.inventory.grant) then
+		return false, "grant_failed" -- rien n'est versé : ni pièces seules, ni objet manquant
+	end
+	-- 1) fige le rang (relecture sous écriture : un autre appel a pu le figer ou réclamer pendant la lecture du classement)
+	local frozen: number? = nil
+	local pending = false
+	local okFreeze = deps.playerData.update(player, "progression", function(sec)
+		local st = stateOf(sec)
+		LiveCore.sync(st, daily, weekly)
+		for _, e in st.past do
+			if e.week == week and e.trackId == trackId and not e.claimed then
+				pending = true
+				if e.rank == nil then
+					e.rank = rank
+				end
+				frozen = e.rank
+			end
+		end
+	end)
+	if not okFreeze then
+		return false, "not_loaded"
+	end
+	if not pending or frozen == nil then
+		return false, "claimed"
+	end
+	if frozen ~= rank then
+		tier = LiveCore.rankTier(cfg, frozen)
+		reward = rewardOf(tier)
+	end
+	-- 2) pièces (idempotent : txId « semaine-<iso>-<userId> ») puis objets (idempotents : « owned » = déjà possédé)
+	if reward.coins > 0 then
+		local granted = deps.economy.grant(player, "live_rank", { coins = reward.coins }, { txId = LiveCore.rankTxId(week, player.UserId) })
+		if not granted.ok then
+			return false, "grant_failed"
+		end
+	end
+	for _, itemId in reward.items do
+		local ok = deps.inventory.grant(player, itemId)
+		if not ok then
+			return false, "grant_failed" -- non marqué : le réessai revient ici, sans double versement
+		end
+	end
+	-- 3) marque réclamé
+	local marked = deps.playerData.update(player, "progression", function(sec)
+		local st = stateOf(sec)
+		LiveCore.sync(st, daily, weekly)
+		LiveCore.markRankClaimed(st, week, trackId)
+	end)
+	if not marked then
+		return false, "grant_failed"
+	end
+	return true, nil, { coins = reward.coins, xp = 0, items = reward.items, tier = tier.id, rank = if frozen >= 1 then frozen else nil, week = week }
+end
+
+function Live.claimRank(player: Player): (boolean, string?, any?)
+	if not deps.playerData.isLoaded(player) then
+		return false, "not_loaded"
+	end
+	local uid = player.UserId
+	if rankBusy[uid] then
+		return false, "busy" -- un seul appel à la fois par joueur (la lecture du classement cède la main)
+	end
+	rankBusy[uid] = true
+	local ok, a, b, c = pcall(claimRankInner, player)
+	rankBusy[uid] = nil
+	if not ok then
+		warn("[Live] récompense de rang : " .. tostring(a))
+		return false, "grant_failed"
+	end
+	return a, b, c
+end
+
 function Live.view(player: Player)
 	local now = nowUtc()
 	local daily, weekly = current(now)
 	local section = deps.playerData.get(player, "progression") or {}
-	local state = LiveCore.normalize(section.live and table.clone(section.live) or {})
+	local state = LiveCore.normalize(LiveCore.copy(section.live or {})) -- copie profonde : la vue ne modifie jamais le profil
 	LiveCore.sync(state, daily, weekly)
 	local weekend = LiveCore.xpWeekend(LiveEvents.XpWeekend, now)
 	local view: any = {
@@ -229,6 +381,7 @@ function Live.view(player: Player)
 			reward = table.clone(Economy.LiveRewards.weeklyRace),
 		}
 	end
+	view.lastWeek = Live.lastWeekView(player, state, now)
 	return view
 end
 
@@ -262,13 +415,16 @@ function Live.report(player: Player, event: string, payload: any)
 	end
 end
 
-function Live.claim(player: Player, kind: any): (boolean, string?, { [string]: number }?)
+function Live.claim(player: Player, kind: any): (boolean, string?, any?)
+	if kind == "rank" then
+		return Live.claimRank(player)
+	end
 	if not deps.playerData.isLoaded(player) then
 		return false, "not_loaded"
 	end
 	local daily, weekly = current(nowUtc())
 	local section = deps.playerData.get(player, "progression") or {}
-	local probe = LiveCore.normalize(section.live and table.clone(section.live) or {})
+	local probe = LiveCore.normalize(LiveCore.copy(section.live or {}))
 	local ok, why, rewardKey, txId = LiveCore.canClaim(kind, probe, daily, weekly, player.UserId)
 	if not ok then
 		return false, why
@@ -290,6 +446,7 @@ end
 function Live.init(init)
 	deps = init
 	assert(deps.playerData and deps.economy and deps.router, "Live : playerData, economy et router requis")
+	-- deps.inventory (Boutique.Inventory) : objets cosmétiques du top 3 ; absent = ces paliers refusent sans rien verser
 	deps.router.onInvoke(Names.RequestLive, function(player)
 		return Live.view(player)
 	end)

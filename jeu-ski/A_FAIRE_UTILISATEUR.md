@@ -24,6 +24,7 @@ Expérience « jeu-neige » : univers **10785783231**, place **89525919353800**.
 
 - [ ] **3. Tester la version 4 publiée avec la checklist Studio.**
   Où : `jeu-ski/docs/CHECKLIST-TEST-STUDIO.md`. Remplir d'abord ses prérequis : connecté en ahmzk0 (sinon les modèles 3D ne se chargent pas), expérience privée, **aucun achat réel**, et Annuler dans chaque fenêtre d'achat.
+  La section 15 (récompense de rang de la course hebdomadaire, branche `claude/ski-rang-hebdo`) ne concerne que les versions qui contiennent cette branche.
   C'est fait quand : chaque case est cochée ou annotée, et les erreurs rouges de l'Output ou de F9 ont été copiées telles quelles pour l'agent.
 
 - [ ] **4. Remplir le questionnaire de maturité et de conformité.**

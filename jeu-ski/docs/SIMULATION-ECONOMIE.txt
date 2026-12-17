@@ -84,3 +84,11 @@ novice   solde    10952 = 8.3 h de revenu ; dépensé 231500 sur 242452 gagné (
 average  solde    51293 = 24.6 h de revenu ; dépensé 330896 sur 382189 gagné (87 %)
 expert   solde   191547 = 58.8 h de revenu ; dépensé 406113 sur 597660 gagné (68 %)
 grinder course 6 h/jour : 1603 pièces/h, plafond souple atteint 5 jours/30, max 10810 pièces/jour (plafond dur 16000)
+
+== 7. Budget hors activité principale (missions + série + direct + saison gratuite + rang), seuil 40 % ==
+novice   participation chaque semaine       part 36.9 % (hors activité 95742 sur 259414 ; direct 16962 = défi 7200 + course 2400 + rang 240 + saison 7122) OK
+novice   top 1 chaque semaine (pire cas)    part 37.3 % (hors activité 97302 sur 260974 ; direct 18522 = défi 7200 + course 2400 + rang 1800 + saison 7122) OK
+average  participation chaque semaine       part 31.3 % (hors activité 124852 sur 399151 ; direct 16962 = défi 7200 + course 2400 + rang 240 + saison 7122) OK
+average  top 1 chaque semaine (pire cas)    part 31.5 % (hors activité 126412 sur 400711 ; direct 18522 = défi 7200 + course 2400 + rang 1800 + saison 7122) OK
+expert   participation chaque semaine       part 24.7 % (hors activité 151642 sur 614622 ; direct 16962 = défi 7200 + course 2400 + rang 240 + saison 7122) OK
+expert   top 1 chaque semaine (pire cas)    part 24.9 % (hors activité 153202 sur 616182 ; direct 18522 = défi 7200 + course 2400 + rang 1800 + saison 7122) OK

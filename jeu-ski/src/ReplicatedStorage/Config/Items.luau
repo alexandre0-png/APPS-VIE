@@ -168,6 +168,9 @@ add("title_freestyler", "title", "", "uncommon", "starter", "reward", { nameKey 
 add("title_explorer", "title", "", "rare", "starter", "reward", { nameKey = "title.explorer", reward = "explore_all_zones" })
 add("badge_chamois", "badge", "Chamois", "rare", "starter", "reward", { reward = "career_level_10" })
 add("badge_summitter", "badge", "Summiter", "epic", "starter", "reward", { reward = "career_level_30" })
+-- Course communautaire hebdomadaire (Config/LiveEvents.WeeklyRank) : podium (top 3) et champion de la semaine (top 1).
+add("badge_weekly_podium", "badge", "Weekly Podium", "rare", "starter", "reward", { reward = "weekly_rank_top3" })
+add("title_weekly_champion", "title", "", "epic", "starter", "reward", { nameKey = "title.weekly_champion", reward = "weekly_rank_top1" })
 
 -- ===== Piste de saison S1 (récompenses de Config/Season ; cosmétiques) =====
 add("trail_s1_frostbloom", "trail", "Frostbloom", "epic", "starter", "season", { season = "S1" })

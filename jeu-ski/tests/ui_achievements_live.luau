@@ -8,6 +8,10 @@ local Achievements = require("../src/ReplicatedStorage/Config/Achievements")
 local AchievementsModel = require("../src/ReplicatedStorage/Shared/UI/AchievementsModel")
 local PastRewardsModel = require("../src/ReplicatedStorage/Shared/UI/PastRewardsModel")
 local LiveModel = require("../src/ReplicatedStorage/Shared/UI/LiveModel")
+local ShopModel = require("../src/ReplicatedStorage/Shared/UI/ShopModel")
+local Items = require("../src/ReplicatedStorage/Config/Items")
+local LiveEvents = require("../src/ReplicatedStorage/Config/LiveEvents")
+local Text = require("../src/ReplicatedStorage/Shared/UI/Text")
 
 Locale.merge(LocaleUI)
 
@@ -457,6 +461,18 @@ H.test("textes : clés ui.ach / ui.live / saisons passées présentes dans les 6
 		"ui.live.error.body",
 		"ui.live.daily_ready.label",
 		"ui.live.weekly_ready.label",
+		"ui.live.lastweek.label",
+		"ui.live.lastweek_old.label",
+		"ui.live.lastweek_empty.body",
+		"ui.live.lastweek_settling.body",
+		"ui.live.lastweek_unavailable.body",
+		"ui.live.lastweek_outside.hint",
+		"ui.live.lastweek_reward.label",
+		"ui.live.lastweek_items.label",
+		"ui.live.lastweek_more.label",
+		"ui.live.lastweek_granted.hint",
+		"ui.live.lastweek_granted_items.hint",
+		"title.weekly_champion",
 		"live.xp_weekend.name",
 		"live.daily_challenge.name",
 		"live.weekly_race.name",
@@ -506,6 +522,250 @@ H.test("écrans : noms de joueurs jamais en RichText, aucune récompense calcul�
 	H.ok(string.find(events, '"daily"', 1, true) ~= nil and string.find(events, '"weekly"', 1, true) ~= nil)
 	local season = fs.readFile("src/StarterPlayer/StarterPlayerScripts/UIController/Screens/SeasonScreen.luau")
 	H.ok(string.find(season, 'Net.invoke("SeasonClaimPast", key)', 1, true) ~= nil)
+end)
+
+-- Récompense de rang de la semaine écoulée (carte « Votre rang de la semaine dernière ») -------------------------------
+local function lastWeekPayload(over)
+	local lw = {
+		status = "ready",
+		week = 2900,
+		trackId = "verte_ecureuils",
+		best = 83.456,
+		startsAt = NOW - 8 * 86400,
+		endsAt = NOW - 86400,
+		availableAt = NOW - 82800,
+		rank = 2,
+		tier = "top3",
+		reward = { coins = 100, items = { "badge_weekly_podium" } },
+		more = 0,
+	}
+	for k, v in over or {} do
+		lw[k] = v
+	end
+	return lw
+end
+
+H.test("rang : carte lue telle que le serveur l'envoie, absente = état vide, aucun calcul côté client", function()
+	local v = LiveModel.normalize(livePayload({ lastWeek = lastWeekPayload() }))
+	local lw = v.lastWeek
+	H.ok(lw.status == "ready" and lw.rank == 2 and lw.tier == "top3" and lw.reward.coins == 100 and lw.reward.items[1] == "badge_weekly_podium" and lw.best == 83.456, "valeurs du serveur")
+	H.ok(LiveModel.canClaimRank(lw), "prête : réclamable")
+	H.ok(not LiveModel.canClaimRank(LiveModel.normalize(livePayload({ lastWeek = lastWeekPayload({ status = "settling" }) })).lastWeek), "rangs pas définitifs : pas de bouton")
+	H.ok(not LiveModel.canClaimRank(LiveModel.normalize(livePayload({ lastWeek = lastWeekPayload({ status = "unavailable" }) })).lastWeek), "classement illisible : pas de bouton")
+	H.eq(LiveModel.canClaimRank(nil), false)
+	H.eq(LiveModel.normalize(livePayload()).lastWeek, nil, "absente = nil (état vide)")
+	local only = LiveModel.normalize({ now = NOW, lastWeek = lastWeekPayload() })
+	H.ok(not LiveModel.isEmpty(only), "une carte de rang seule suffit à afficher la section")
+end)
+
+H.test("rang : charge utile hostile ignorée ou ramenée à un état sûr, jamais d'erreur", function()
+	local function norm(over)
+		return LiveModel.normalize(livePayload({ lastWeek = over })).lastWeek
+	end
+	for _, bad in
+		{
+			"x",
+			12,
+			true,
+			{},
+			lastWeekPayload({ status = "boom" }),
+			lastWeekPayload({ status = 5 }),
+			lastWeekPayload({ best = 0 }),
+			lastWeekPayload({ best = 1e9 }),
+			lastWeekPayload({ best = 0 / 0 }),
+			lastWeekPayload({ week = "a" }),
+		}
+	do
+		H.eq(norm(bad :: any), nil, "refusée : " .. tostring(bad))
+	end
+	local noTier = lastWeekPayload()
+	noTier.tier = nil
+	H.eq(norm(noTier).status, "unavailable", "prête sans palier : pas de bouton")
+	H.eq(norm(lastWeekPayload({ tier = "../../x" })).status, "unavailable", "palier hors motif")
+	H.eq(norm(lastWeekPayload({ rank = -3 })).rank, nil)
+	H.eq(norm(lastWeekPayload({ rank = 0 / 0 })).rank, nil)
+	H.eq(norm(lastWeekPayload({ rank = 2.9 })).rank, 2)
+	H.eq(norm(lastWeekPayload({ trackId = "a b" })).trackId, nil)
+	H.eq(norm(lastWeekPayload({ reward = { coins = 1e300, items = {} } })).reward.coins, LiveModel.MaxAmount)
+	H.eq(norm(lastWeekPayload({ reward = "x" })).reward.coins, 0)
+	H.eq(norm(lastWeekPayload({ more = 1e9 })).more, 99)
+	H.eq(norm(lastWeekPayload({ more = -1 })).more, 0)
+	local items = norm(lastWeekPayload({ reward = { coins = 5, items = { "a", "a", "b c", 5, "x/y", "c", "d", "e", "f" } } })).reward.items
+	H.eq(#items, LiveModel.MaxItems, "objets bornés")
+	H.eq(table.concat(items, ","), "a,c,d,e", "doublons, ids hors motif et types invalides retirés")
+	H.eq(#norm(lastWeekPayload({ reward = { coins = 5, items = "x" } })).reward.items, 0)
+end)
+
+H.test("rang : réponse de ClaimLive('rank') : objets et rang validés, raisons de rang connues", function()
+	local r = LiveModel.normalizeClaim({ ok = true, granted = { coins = 150, xp = 0, items = { "badge_weekly_podium", "title_weekly_champion", 7, "a b" }, tier = "top1", rank = 1 } })
+	H.ok(r.ok and r.granted.coins == 150 and #r.granted.items == 2 and r.granted.rank == 1, "versé")
+	H.eq(LiveModel.normalizeClaim({ ok = true, granted = { coins = 20 } }).granted.rank, nil)
+	H.eq(#LiveModel.normalizeClaim({ ok = true, granted = { coins = 20 } }).granted.items, 0)
+	for _, reason in { "no_rank", "settling", "rank_unavailable", "busy" } do
+		H.eq(LiveModel.normalizeClaim({ ok = false, reason = reason }).reason, reason)
+		H.ok(Locale.Strings["ui.live.err." .. reason .. ".body"] ~= nil, "texte de la raison " .. reason)
+	end
+end)
+
+local function txFor(lang: string)
+	local function t(key: string, params: { [string]: any }?): string
+		return Text.interpolate(Locale.get(key, lang), params)
+	end
+	return {
+		t = t,
+		trackName = function(id)
+			return if id then "Écureuils" else nil
+		end,
+		day = LiveModel.formatDay,
+		number = function(n)
+			return tostring(n)
+		end,
+		items = function(ids)
+			local names = {}
+			for _, id in ids do
+				table.insert(
+					names,
+					ShopModel.displayName(Items.byId(id), function(k)
+						return Locale.get(k, lang)
+					end)
+				)
+			end
+			return table.concat(names, ", ")
+		end,
+		outsideN = LiveEvents.WeeklyRace.boardSize,
+	},
+		t
+end
+
+local function rowIds(rows)
+	local ids = {}
+	for _, r in rows do
+		table.insert(ids, r.id)
+	end
+	return table.concat(ids, ",")
+end
+
+H.test("rang : lignes de la carte selon l'état (vide, rangs pas définitifs, illisible, prête avec ou sans objets)", function()
+	local tx = txFor("fr")
+	H.eq(rowIds(LiveModel.rankRows(nil, tx, nil)), "Title,Empty", "état vide : titre et explication, aucun bouton")
+	H.eq(LiveModel.rankRows(nil, tx, nil)[1].text, "Votre rang de la semaine dernière")
+	local function rows(over, msg)
+		return LiveModel.normalize(livePayload({ lastWeek = lastWeekPayload(over) })).lastWeek, msg
+	end
+	local lw = rows({ status = "settling", rank = nil, tier = nil, reward = nil })
+	local r = LiveModel.rankRows(lw, tx, nil)
+	H.eq(rowIds(r), "Title,Week,Track,Best,Settling", "rangs pas définitifs : date réelle, aucun bouton")
+	H.ok(string.find(r[5].text, LiveModel.formatDay(NOW - 82800), 1, true) ~= nil, "date de disponibilité affichée")
+	lw = rows({ status = "unavailable", rank = nil, tier = nil, reward = nil })
+	r = LiveModel.rankRows(lw, tx, nil)
+	H.eq(rowIds(r), "Title,Week,Track,Best,Unavailable,Retry", "classement illisible : Réessayer, pas de Réclamer")
+	lw = rows({})
+	r = LiveModel.rankRows(lw, tx, nil)
+	H.eq(rowIds(r), "Title,Week,Track,Best,Rank,Reward,Items,Claim", "prête avec objet")
+	H.eq(r[#r].kind, "button")
+	lw = rows({ rank = false, tier = "participation", reward = { coins = 20, items = {} } })
+	r = LiveModel.rankRows(lw, tx, nil)
+	H.eq(rowIds(r), "Title,Week,Track,Best,Rank,Reward,Claim", "participation : sans ligne d'objet")
+	H.ok(string.find(r[5].text, tostring(LiveEvents.WeeklyRace.boardSize), 1, true) ~= nil, "hors du top : nombre de places réel")
+	lw = rows({ more = 2 })
+	r = LiveModel.rankRows(lw, tx, { text = "Reçu", isError = false })
+	H.eq(rowIds(r), "Title,Week,Track,Best,Rank,Reward,Items,More,Message,Claim", "autres semaines et message de résultat")
+	-- après une réclamation, plus rien à réclamer : l'état vide affiche aussi le message de résultat
+	H.eq(rowIds(LiveModel.rankRows(nil, tx, { text = "Reçu", isError = false })), "Title,Empty,Message")
+end)
+
+H.test("rang : rectangles de la carte, 6 langues x tous les états x 5 largeurs x 2 échelles de texte : empilés, sans chevauchement, dans la carte", function()
+	local widths = { 280, 360, 520, 800, 1200 }
+	local states = {
+		function()
+			return nil, nil
+		end,
+		function()
+			return LiveModel.normalize(livePayload({ lastWeek = lastWeekPayload({ status = "settling" }) })).lastWeek, nil
+		end,
+		function()
+			return LiveModel.normalize(livePayload({ lastWeek = lastWeekPayload({ status = "unavailable" }) })).lastWeek, nil
+		end,
+		function()
+			return LiveModel.normalize(
+				livePayload({ lastWeek = lastWeekPayload({ rank = 1, tier = "top1", reward = { coins = 150, items = { "badge_weekly_podium", "title_weekly_champion" } }, more = 12 }) })
+			).lastWeek,
+				{ text = "Message", isError = true }
+		end,
+		function()
+			return LiveModel.normalize(livePayload({ lastWeek = lastWeekPayload({ rank = false, tier = "participation", reward = { coins = 20, items = {} } }) })).lastWeek, nil
+		end,
+	}
+	local checked, maxLines = 0, 0
+	for _, lang in Locale.Languages do
+		local tx = txFor(lang)
+		for _, state in states do
+			local lw, msg = state()
+			local rows = LiveModel.rankRows(lw, tx, msg)
+			for _, width in widths do
+				for _, scale in { 1, 1.25 } do
+					local m = {
+						width = width,
+						pad = 26,
+						gap = 4,
+						buttonH = 48,
+						font = function(size)
+							return size * scale
+						end,
+					}
+					local layout = LiveModel.layoutRows(rows, m)
+					local y = 0
+					for i, rect in layout.rects do
+						local tag = string.format("%s/%s/%d/%.2f/%s", lang, rowIds(rows), width, scale, rect.id)
+						H.eq(rect.id, rows[i].id, tag .. " : ordre")
+						H.ok(rect.x >= 0 and rect.x + rect.w <= width, tag .. " : dans la largeur de la carte")
+						H.eq(rect.y, y, tag .. " : contigu (aucun chevauchement, aucun trou)")
+						H.ok(rect.h > 0, tag .. " : hauteur positive")
+						if rows[i].kind == "button" then
+							H.ok(rect.h >= 44, tag .. " : bouton assez haut pour le toucher")
+						else
+							H.ok(rect.lines <= 6, tag .. " : texte tenant en 6 lignes au plus (" .. rect.lines .. ")")
+							H.ok(rect.h >= rect.lines * rows[i].size * scale, tag .. " : la hauteur contient les lignes")
+							maxLines = math.max(maxLines, rect.lines)
+						end
+						y = rect.y + rect.h + m.gap
+						checked += 1
+					end
+					H.eq(layout.height, y + m.pad, lang .. " : hauteur de carte = lignes + marges")
+				end
+			end
+		end
+	end
+	H.ok(checked > 1000 and maxLines >= 1, "couverture : " .. checked .. " rectangles vérifiés, plus long texte : " .. maxLines .. " lignes")
+end)
+
+H.test("rang : texte de la carte avec la longueur de la catégorie de clé (btn/tag/title/label/hint/body) respectée dans les 6 langues", function()
+	local UI = require("../src/ReplicatedStorage/Config/UI")
+	local keys = {
+		"ui.live.lastweek.label",
+		"ui.live.lastweek_old.label",
+		"ui.live.lastweek_empty.body",
+		"ui.live.lastweek_settling.body",
+		"ui.live.lastweek_unavailable.body",
+		"ui.live.lastweek_outside.hint",
+		"ui.live.lastweek_reward.label",
+		"ui.live.lastweek_items.label",
+		"ui.live.lastweek_more.label",
+		"ui.live.lastweek_granted.hint",
+		"ui.live.lastweek_granted_items.hint",
+		"ui.live.err.no_rank.body",
+		"ui.live.err.settling.body",
+		"ui.live.err.rank_unavailable.body",
+		"ui.live.err.busy.body",
+	}
+	for _, key in keys do
+		local limit = UI.LengthLimits[Text.category(key)]
+		H.ok(limit ~= nil, key .. " : catégorie")
+		for _, lang in Locale.Languages do
+			local text = Text.interpolate(Locale.get(key, lang), { date = "2026-12-14", n = "20", coins = "150", items = "", time = "" })
+			H.ok((utf8.len(text) or #text) <= limit + 12, key .. " " .. lang .. " : longueur " .. (utf8.len(text) or #text) .. " (limite " .. limit .. " sans marqueurs)")
+		end
+	end
 end)
 
 H.finish("ui_achievements_live")

@@ -48,7 +48,7 @@ local Names = {
 	MissionReady = "MissionReady", -- (mission) s2c : une mission vient d'être terminée (toast discret, jamais bloquant)
 	RequestStreak = "RequestStreak", -- Function () -> série de connexion { count, claimedToday, rewards, next... }
 	RequestLive = "RequestLive", -- Function () -> { now, xpWeekend, daily, weekly } : événements en direct (lecture seule)
-	ClaimLive = "ClaimLive", -- Function ("daily" | "weekly") -> { ok, reason, granted } : réclamation une fois par jour / semaine
+	ClaimLive = "ClaimLive", -- Function ("daily" | "weekly" | "rank") -> { ok, reason, granted } : réclamation une fois par jour / semaine / semaine écoulée (rang)
 	LiveReady = "LiveReady", -- s2c { daily?, weekly? } : défi du jour terminé / meilleur temps de la course hebdo amélioré
 	RequestAchievements = "RequestAchievements", -- Function () -> { list = { { id, titleKey, descKey, progress, target, done, item } } }
 	AchievementUnlocked = "AchievementUnlocked", -- s2c { id, titleKey, descKey, item, delivered } : toast de succès
@@ -112,7 +112,7 @@ local Definitions = {
 	[Names.MissionClaimed] = { kind = "Event", direction = "s2c" },
 	[Names.RequestStreak] = { kind = "Function", direction = "c2s", rate = { max = 5, per = 10 }, args = {} },
 	[Names.RequestLive] = { kind = "Function", direction = "c2s", rate = { max = 6, per = 30 }, args = {} },
-	[Names.ClaimLive] = { kind = "Function", direction = "c2s", rate = { max = 6, per = 30 }, args = { { type = "string", maxLen = 6, enum = { "daily", "weekly" } } } },
+	[Names.ClaimLive] = { kind = "Function", direction = "c2s", rate = { max = 6, per = 30 }, args = { { type = "string", maxLen = 6, enum = { "daily", "weekly", "rank" } } } },
 	[Names.LiveReady] = { kind = "Event", direction = "s2c" },
 	[Names.RequestAchievements] = { kind = "Function", direction = "c2s", rate = { max = 5, per = 10 }, args = {} },
 	[Names.AchievementUnlocked] = { kind = "Event", direction = "s2c" },
