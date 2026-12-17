@@ -8,11 +8,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Products = require(ReplicatedStorage.Config.Products)
 local PurchaseHistory = require(script.Parent.PurchaseHistory)
 local ReceiptCore = require(script.Parent.ReceiptCore)
+local PurchaseGuards = require(script.Parent.PurchaseGuards)
+local Season = require(ReplicatedStorage.Config.Season)
 
 local DeveloperProductService = {}
 
 local core
 local deps_
+local guard = PurchaseGuards.PromptGuard.new(os.clock, 180) -- un seul achat en attente par joueur et par produit
 
 -- Tous les groupes de produits développeur : { [productId] = { key, kind, def } } pour id > 0
 -- (un produit déjà créé reste honoré même si onSale = false : le joueur a payé).
@@ -39,8 +42,11 @@ function DeveloperProductService.prompt(player: Player, key: string)
 	if not def then
 		return false, "unknown_item"
 	end
-	if def.id == 0 or not def.onSale then
+	if def.id == 0 or not def.onSale or (deps_.blocked and deps_.blocked[key]) then
 		return false, "not_on_sale"
+	end
+	if def.season and not PurchaseGuards.seasonSaleOpen(Season.Current, os.time()) then
+		return false, "season_ending"
 	end
 	if def.season and deps_.season.hasPremium(player) then
 		return false, "already_have"
@@ -55,6 +61,10 @@ function DeveloperProductService.prompt(player: Player, key: string)
 		if allOwned and not def.grant then
 			return false, "already_have"
 		end
+	end
+	-- Un achat déjà en attente (fenêtre ouverte ou reçu pas encore traité) refuse le suivant : pas de double paiement.
+	if not guard:begin(player.UserId, key) then
+		return false, "busy"
 	end
 	MarketplaceService:PromptProductPurchase(player, def.id)
 	return true
@@ -118,8 +128,45 @@ function DeveloperProductService.init(deps)
 			warn("[Reçus] " .. msg)
 		end,
 	})
+	local function keyOfProductId(productId)
+		local p = products[productId]
+		return p and p.key, p and p.def
+	end
+	MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId, productId, isPurchased)
+		local player = Players:GetPlayerByUserId(userId)
+		local key = keyOfProductId(productId)
+		if key then
+			guard:finish(userId, key, isPurchased)
+		end
+		if player and key then
+			pcall(deps_.announce, player, "product", key, if isPurchased then "pending" else "cancelled", nil)
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		guard:forget(player.UserId)
+	end)
+	-- Prix réel : un écart avec Config/Products bloque la vente du produit et prévient.
+	task.spawn(function()
+		for _, p in products do
+			local ok, info = pcall(MarketplaceService.GetProductInfo, MarketplaceService, p.def.id, Enum.InfoType.Product)
+			local mismatch, real = PurchaseGuards.priceMismatch(p.def, if ok then info else nil)
+			if mismatch and deps_.blocked then
+				deps_.blocked[p.key] = true
+				warn(string.format("[Produits] %s : prix réel %s R$ <> configuré %s R$ : vente bloquée", p.key, tostring(real), tostring(p.def.robux)))
+			end
+		end
+	end)
 	MarketplaceService.ProcessReceipt = function(info)
 		local result = core:process(info)
+		-- NotProcessedYet : Roblox rappellera ; l'interface reste en « confirmation » (délai d'attente côté client).
+		local key, def = keyOfProductId(info.ProductId)
+		local player = Players:GetPlayerByUserId(info.PlayerId)
+		if key and result == ReceiptCore.Result.GRANTED then
+			guard:settle(info.PlayerId, key)
+		end
+		if player and key then
+			pcall(deps_.announce, player, "product", key, if result == ReceiptCore.Result.GRANTED then "granted" else "pending", def and def.items)
+		end
 		if result == ReceiptCore.Result.GRANTED then
 			return Enum.ProductPurchaseDecision.PurchaseGranted
 		end

@@ -28,6 +28,8 @@ export type Input = {
 	brake: number, -- 0..1
 	jump: boolean, -- maintenu = charge, relâché = ollie ; en chute : se relever
 	spin: number?, -- -1..1 : rotation de figure en l'air (TrickSystem, lot suivant)
+	flip: number?, -- -1..1 : salto en l'air (+1 = backflip, -1 = frontflip), TrickSystem
+	draft: number?, -- 0..1 : aspiration derrière un autre coureur (GlisseDraft), réduit la traînée seulement
 }
 
 export type Event = { [string]: any }
@@ -116,14 +118,37 @@ function Physics.yawOf(v: Vec): number
 	return math.atan2(-v.X, -v.Z)
 end
 
--- Contexte : configuration, type vecteur, discipline, assistance.
-function Physics.newContext(cfg: any, V: any, discipline: string, assist: boolean?): any
+-- Niveau d'assistance 0..1 : booléen (true = 1, compatibilité), nombre borné, ou réglage « off » | « light » | « strong »
+-- (cfg.assist.levels). Chaque aide est interpolée entre « sans » (0) et « pleine » (1).
+function Physics.assistLevel(cfg: any, assist: any): number
+	if assist == true then
+		return 1
+	elseif type(assist) == "number" and assist == assist then
+		return clamp(assist, 0, 1)
+	elseif type(assist) == "string" then
+		local lv = cfg.assist.levels and cfg.assist.levels[assist]
+		return if type(lv) == "number" then clamp(lv, 0, 1) else 0
+	end
+	return 0
+end
+
+-- Change l'assistance d'un contexte existant (réglage modifié en pleine descente : effet à l'image suivante).
+function Physics.setAssist(ctx: any, assist: any)
+	local k = Physics.assistLevel(ctx.cfg, assist)
+	ctx.assistK = k
+	ctx.assist = k > 0
+end
+
+-- Contexte : configuration, type vecteur, discipline, assistance (voir assistLevel).
+function Physics.newContext(cfg: any, V: any, discipline: string, assist: any): any
 	assert(cfg.disciplines[discipline], "discipline inconnue : " .. tostring(discipline))
+	local k = Physics.assistLevel(cfg, assist)
 	return {
 		cfg = cfg,
 		V = V,
 		discipline = discipline,
-		assist = assist == true,
+		assist = k > 0,
+		assistK = k,
 		up = V.new(0, 1, 0),
 		zero = V.new(0, 0, 0),
 	}
@@ -146,6 +171,9 @@ function Physics.newState(ctx: any, pos: Vec, yaw: number?): any
 		grace = 0,
 		airTime = 0,
 		airYaw = 0, -- rotation cumulée en l'air (figures)
+		flip = 0, -- angle de salto courant (rad, + = vers l'arrière), 0 au sol
+		flipRate = 0, -- vitesse de salto courante (rad/s)
+		airFlip = 0, -- salto cumulé en l'air (figures)
 		jumpCharge = 0,
 		jumpHeldPrev = false,
 		yawRate = 0,
@@ -165,17 +193,35 @@ function Physics.newState(ctx: any, pos: Vec, yaw: number?): any
 end
 
 local function snapshot(s: any): any
-	return table.clone(s)
+	local c = table.clone(s)
+	if s.grind then
+		c.grind = table.clone(s.grind) -- l'état de grind est modifié sur place : copie à part
+	end
+	return c
 end
 
 local function restore(s: any, c: any)
+	for k in s do
+		if c[k] == nil then
+			s[k] = nil -- clés créées pendant le pas en échec (grind…)
+		end
+	end
 	for k, v in c do
 		s[k] = v
 	end
 end
 
 local function stateValid(s: any): boolean
-	return finiteV(s.pos) and finiteV(s.vel) and finite(s.yaw) and finite(s.skid) and finite(s.edge) and finite(s.stability) and finite(s.bank)
+	return finiteV(s.pos)
+		and finiteV(s.vel)
+		and finite(s.yaw)
+		and finite(s.skid)
+		and finite(s.edge)
+		and finite(s.stability)
+		and finite(s.bank)
+		and finite(s.flip or 0)
+		and finite(s.flipRate or 0)
+		and finite(s.airFlip or 0)
 end
 
 local function sanitizeInput(input: Input?): Input
@@ -192,6 +238,8 @@ local function sanitizeInput(input: Input?): Input
 		brake = axis(i.brake, 0),
 		jump = i.jump == true,
 		spin = axis(i.spin, -1),
+		flip = axis(i.flip, -1),
+		draft = axis(i.draft, 0),
 	}
 end
 Physics.sanitizeInput = sanitizeInput
@@ -207,9 +255,7 @@ end
 
 local function toleranceMult(ctx: any, s: any): number
 	local m = 1
-	if ctx.assist then
-		m *= ctx.cfg.assist.crashThresholdMult
-	end
+	m *= lerp(1, ctx.cfg.assist.crashThresholdMult, ctx.assistK or 0)
 	if s.grace > 0 then
 		m *= ctx.cfg.crash.graceMult
 	end
@@ -218,7 +264,8 @@ end
 
 local function speedCap(ctx: any): number
 	local cap = ctx.cfg.world.maxSpeed
-	if ctx.assist then
+	if (ctx.assistK or 0) > 0 then
+		-- plafond débutant ENTIER dès qu'une aide est active (équité en course : aucune aide sans contrepartie)
 		cap = math.min(cap, ctx.cfg.assist.speedCap)
 	end
 	return cap
@@ -238,6 +285,13 @@ local function crash(ctx: any, s: any, reason: string, events: { Event })
 	s.carving = false
 	s.skidding = false
 	s.plowing = false
+	-- chute pendant un grind : le grind s'arrête (pas de points après une chute)
+	s.grind, s.grinding = nil, false
+	-- salto interrompu : le corps n'est plus affiché retourné (ni lu comme tel par le serveur au saut suivant)
+	s.flip, s.flipRate, s.airFlip = 0, 0, 0
+	-- une direction déjà tenue au moment de la chute ne relève pas : il faut un NOUVEL appui (pas d'arrêt net
+	-- involontaire en pleine glissade parce qu'on tenait « avant »)
+	s.getUpHeld = true
 	table.insert(events, { type = "crash", reason = reason, speed = speed })
 end
 
@@ -284,6 +338,9 @@ local function takeoff(s: any, events: { Event })
 	s.grounded = false
 	s.airTime = 0
 	s.airYaw = 0
+	s.airFlip = 0
+	s.flip = 0
+	s.flipRate = 0
 	s.edge = 0
 	table.insert(events, { type = "takeoff", speed = s.vel.Magnitude })
 end
@@ -325,8 +382,9 @@ local function land(ctx: any, s: any, g: GroundSample, n: Vec, height: number, e
 	end
 	local tol = toleranceMult(ctx, s)
 	local yawTol = disc.maxLandYaw * tol
-	if ctx.assist then
-		yawTol *= ctx.cfg.assist.landYawMult / ctx.cfg.assist.crashThresholdMult
+	if (ctx.assistK or 0) > 0 then
+		local a = ctx.cfg.assist
+		yawTol *= lerp(1, a.landYawMult, ctx.assistK) / lerp(1, a.crashThresholdMult, ctx.assistK)
 	end
 	local impactTol = disc.maxLandImpact * snow.landSoftness * tol
 	s.pos = s.pos - n * height
@@ -334,10 +392,15 @@ local function land(ctx: any, s: any, g: GroundSample, n: Vec, height: number, e
 	s.snow = g.snow or s.snow
 	s.grounded = true
 	s.lastImpact = impact
-	local airTime, airYaw = s.airTime, s.airYaw
-	if mis > yawTol or impact > impactTol then
+	local airTime, airYaw, airFlip = s.airTime, s.airYaw, s.airFlip
+	-- salto : réception debout seulement (angle résiduel au plus maxLandFlip, assistance comprise)
+	local flipMis = math.abs(wrapAngle(s.flip))
+	local flipTol = (disc.maxLandFlip or math.rad(40)) * tol
+	s.flip = 0
+	s.flipRate = 0
+	if mis > yawTol or impact > impactTol or flipMis > flipTol then
 		s.vel = vt
-		crash(ctx, s, if mis > yawTol then "reception_travers" else "reception_dure", events)
+		crash(ctx, s, if flipMis > flipTol then "reception_salto" elseif mis > yawTol then "reception_travers" else "reception_dure", events)
 		return
 	end
 	local ratio = clamp(impact / impactTol, 0, 1)
@@ -353,6 +416,8 @@ local function land(ctx: any, s: any, g: GroundSample, n: Vec, height: number, e
 		type = "land",
 		airTime = airTime,
 		airYaw = airYaw,
+		airFlip = airFlip,
+		flipMisalign = flipMis,
 		impact = impact,
 		misalign = mis,
 		switch = switched,
@@ -372,6 +437,9 @@ local function getUp(ctx: any, s: any, n: Vec?, events: { Event })
 	s.crashTimer = 0
 	s.stability = 1
 	s.grace = ctx.cfg.crash.graceTime
+	s.getUpHeld = nil
+	-- vitesse conservée en partie (relevé en mouvement, pas d'arrêt sec), dans l'axe de la ligne de pente
+	local keep = s.vel.Magnitude * ctx.cfg.crash.getUpKeepSpeed
 	s.vel = ctx.zero
 	s.edge = 0
 	s.skid = 0
@@ -383,6 +451,9 @@ local function getUp(ctx: any, s: any, n: Vec?, events: { Event })
 		local d = safeUnit(V.new(gT.X, 0, gT.Z), nil)
 		if d then
 			s.yaw = Physics.yawOf(d)
+			if keep > 0.5 then
+				s.vel = project(Physics.yawVector(V, s.yaw), n) * keep
+			end
 		end
 	end
 	table.insert(events, { type = "getup" })
@@ -417,7 +488,15 @@ local function crashStep(ctx: any, s: any, inp: Input, sample: (Vec) -> GroundSa
 		s.grounded = false
 	end
 	s.pos = s.pos + s.vel * h
-	local pressed = inp.jump and not s.jumpHeldPrev
+	-- se relever : saut, ou un NOUVEL appui dans n'importe quelle direction (avant, arrière, côtés)
+	local dirNow = math.abs(inp.steer) > 0.5 or inp.tuck > 0.5 or inp.brake > 0.5
+	if s.getUpHeld == nil then
+		s.getUpHeld = dirNow -- état de chute posé sans crash() : une direction déjà tenue compte comme tenue
+	end
+	if not dirNow then
+		s.getUpHeld = false
+	end
+	local pressed = (inp.jump and not s.jumpHeldPrev) or (dirNow and not s.getUpHeld)
 	s.jumpHeldPrev = inp.jump
 	local slow = s.vel.Magnitude <= cfg.crash.getUpMaxSpeed
 	if onGround and ((pressed and s.crashTimer >= cfg.crash.minTime) or (slow and s.crashTimer >= cfg.crash.autoGetUpTime)) then
@@ -439,7 +518,7 @@ local function airStep(ctx: any, s: any, inp: Input, h: number)
 	local hd = safeUnit(hv, nil)
 	local noInput = math.abs(inp.steer) < 0.1 and math.abs(inp.spin or 0) < 0.1
 	if hd and noInput and hv.Magnitude > 4 then
-		local align = disc.airAlignRate + (if ctx.assist then cfg.assist.airAutoAlign else 0)
+		local align = disc.airAlignRate + cfg.assist.airAutoAlign * (ctx.assistK or 0)
 		local target = Physics.yawOf(hd)
 		if disc.allowSwitchLanding and math.abs(wrapAngle(target - s.yaw)) > PI / 2 then
 			target = wrapAngle(target + PI) -- planche : on se réaligne sur l'axe le plus proche (switch)
@@ -452,6 +531,26 @@ local function airStep(ctx: any, s: any, inp: Input, h: number)
 		s.airYaw += yawRate * h
 	end
 	s.yawRate = yawRate
+	-- salto : rotation tant que la commande est tenue ; relâchée, la rotation s'amortit (et l'assistance ramène
+	-- vers la position debout la plus proche)
+	local flipIn = inp.flip or 0
+	if math.abs(flipIn) > 0.1 then
+		s.flipRate = approach(s.flipRate, flipIn * disc.airFlipRate, disc.airFlipAccel * h)
+	else
+		s.flipRate = approach(s.flipRate, 0, disc.airFlipAccel * 0.6 * h)
+		local k = ctx.assistK or 0
+		if k > 0 then
+			local nearest = math.floor(s.flip / (2 * PI) + 0.5) * 2 * PI
+			local before = s.flip
+			s.flip = approach(s.flip, nearest, cfg.assist.airFlipAlign * k * h)
+			s.airFlip += s.flip - before
+		end
+	end
+	s.flip += s.flipRate * h
+	s.airFlip += s.flipRate * h
+	if math.abs(s.flipRate) > 0.5 then
+		s.bank = 0 -- pas de roulis pendant un salto (lecture nette du salto par le serveur)
+	end
 	if hd then
 		local r = hd:Cross(ctx.up)
 		s.vel = s.vel + r * (inp.steer * disc.airControlAccel * h)
@@ -576,9 +675,7 @@ local function groundStep(ctx: any, s: any, inp: Input, g: GroundSample, n: Vec,
 	end
 	grip *= 1 - cfg.stability.gripPenalty * (1 - clamp(s.stability, 0, 1))
 	local eff = lerp(disc.flatEff, disc.carveEff * snow.carveEff, edgeAbs)
-	if ctx.assist then
-		eff += cfg.assist.carveHelp
-	end
+	eff += cfg.assist.carveHelp * (ctx.assistK or 0)
 	eff = clamp(lerp(eff, disc.skidEff, skidFactor), 0, 0.995)
 	local vT0 = vT
 	local vTgrip = vT * math.exp(-grip * h)
@@ -606,7 +703,9 @@ local function groundStep(ctx: any, s: any, inp: Input, g: GroundSample, n: Vec,
 	if snow.bump > 0 then
 		decel += cfg.bumps.speedDrag * snow.bump * (speed / refB)
 	end
-	local drag = disc.dragK * lerp(1, disc.tuckDrag, inp.tuck) * speed * speed
+	-- aspiration : traînée réduite (bornée), jamais de poussée ; le plafond de vitesse reste le même
+	local draftK = 1 - (inp.draft or 0) * cfg.draft.maxDragReduction
+	local drag = disc.dragK * lerp(1, disc.tuckDrag, inp.tuck) * speed * speed * draftK
 	decel += drag
 	local mag = math.max(0, math.abs(vL) - decel * h)
 	vL = sign(vL) * mag
@@ -633,7 +732,7 @@ local function groundStep(ctx: any, s: any, inp: Input, g: GroundSample, n: Vec,
 	local sr = (speed / refS) ^ 2
 	local stressEdge = math.max(edgeAbs, skidFactor)
 	local lossRate = snow.stabilityLoss * sr * (if snow.bump > 0 then 1 else 0.4 + 0.6 * stressEdge)
-	local recover = disc.stabilityRecover * (if ctx.assist then cfg.assist.stabilityRecoverMult else 1)
+	local recover = disc.stabilityRecover * lerp(1, cfg.assist.stabilityRecoverMult, ctx.assistK or 0)
 	s.stability = clamp(s.stability + (recover - lossRate) * h, -1, 1)
 
 	-- Bosses procédurales (visuel / caméra)
@@ -760,6 +859,121 @@ local function substep(ctx: any, s: any, inp: Input, sample: (Vec) -> GroundSamp
 	end
 	s.speed = math.min(sp, cap)
 	s.tuck = inp.tuck
+	-- arrêt neige : freinage en dérapage / chasse-neige depuis une bonne vitesse jusqu'à l'arrêt -> gerbe (événement)
+	local sc = ctx.cfg.snowStop
+	if s.grounded and not s.crashed and (s.skidding or s.plowing) then
+		s.stopPeak = math.max(s.stopPeak or 0, s.speed)
+		s.stopTime = (s.stopTime or 0) + h
+		if s.speed <= sc.endSpeed and s.stopPeak >= sc.minPeak and s.stopTime <= sc.maxTime then
+			table.insert(events, { type = "snow_stop", peak = s.stopPeak })
+			s.stopPeak, s.stopTime = 0, 0
+		end
+	elseif s.speed > sc.endSpeed then
+		s.stopPeak, s.stopTime = 0, 0
+	end
+end
+
+-- Rails et boîtes à proximité (GlisseGrind) : liste de rails et module, injectés par l'appelant (client, tests).
+function Physics.setRails(ctx: any, rails: { any }?, GrindMod: any)
+	ctx.rails = rails
+	ctx.Grind = GrindMod
+end
+
+-- Pas de grind : le skieur suit la ligne du rail ; sortie en bout, au saut ou par perte d'équilibre.
+local function grindSubstep(ctx: any, s: any, inp: Input, h: number, events: { Event })
+	local G = ctx.Grind
+	local g = s.grind
+	local ev = G.step(ctx.cfg, g, inp, h, math.sin(s.time * 7.3 + g.rail.length), speedCap(ctx))
+	s.time += h
+	local pos, vel = G.pose(g)
+	s.pos = pos
+	s.vel = vel
+	s.speed = vel.Magnitude
+	s.yaw = Physics.yawOf(g.rail.dir * g.dir)
+	s.normal = g.rail.up
+	s.bank = g.balance * 0.5
+	if ev then
+		local gc = ctx.cfg.grind
+		s.grind = nil
+		s.grinding = false
+		if ev.reason == "jump" then
+			s.vel = s.vel + g.rail.up * gc.exitJump
+			s.jumpHeldPrev = true
+		elseif ev.reason == "balance" then
+			-- déséquilibre : on bascule du côté penché (pas de chute, simple sortie)
+			local side = g.rail.dir:Cross(g.rail.up) * (if g.balance > 0 then 1 else -1)
+			s.vel = s.vel + side * gc.exitSidePush
+		end
+		s.pos = s.pos + g.rail.up * 0.2
+		-- pas de reprise immédiate du même rail (sinon la perte d'équilibre ou le bout ramènent dessus aussitôt)
+		s.grindBlock = { id = g.rail.id, untilT = s.time + ctx.cfg.grind.reentryBlock }
+		takeoff(s, events)
+		table.insert(events, { type = "grind_end", duration = g.time, kind = g.rail.kind, reason = ev.reason, railId = g.rail.id })
+	end
+end
+
+-- Entrée sur un rail proche (en l'air ou au sol, jamais en chute).
+local function tryGrind(ctx: any, s: any, events: { Event })
+	local G = ctx.Grind
+	if s.crashed or s.grind or not ctx.rails or not G then
+		return
+	end
+	-- rail le plus proche (latéralement) parmi ceux qui acceptent l'entrée
+	local best, bestDir, bestLat = nil, nil, math.huge
+	local block = s.grindBlock
+	for _, rail in ctx.rails do
+		if not (block and block.id == rail.id and s.time < block.untilT) then
+			local dir = G.canEnter(ctx.cfg, rail, s.pos, s.vel)
+			if dir then
+				local _, lat = G.project(rail, s.pos)
+				if lat < bestLat then
+					best, bestDir, bestLat = rail, dir, lat
+				end
+			end
+		end
+	end
+	if not best then
+		return
+	end
+	local rail = best
+	if not s.grounded then
+		-- réception sur le rail jugée comme une réception : salto non fini ou corps en travers = chute
+		local disc = discOf(ctx)
+		local tol = toleranceMult(ctx, s)
+		local fwd = Physics.yawVector(ctx.V, s.yaw)
+		local axis = rail.dir * bestDir
+		local mis = math.acos(clamp(fwd:Dot(axis) / math.max(1e-6, fwd.Magnitude * axis.Magnitude), -1, 1))
+		if disc.allowSwitchLanding and mis > PI / 2 then
+			mis = PI - mis
+		end
+		local flipTol = (disc.maxLandFlip or math.rad(40)) * tol
+		local flipMis = math.abs(wrapAngle(s.flip or 0))
+		if flipMis > flipTol or mis > disc.maxLandYaw * tol then
+			crash(ctx, s, if flipMis > flipTol then "reception_salto" else "reception_travers", events)
+			return
+		end
+		-- la figure faite avant le rail est notée comme une réception (même règle que le serveur)
+		table.insert(events, {
+			type = "land",
+			airTime = s.airTime,
+			airYaw = s.airYaw,
+			airFlip = s.airFlip,
+			impact = 0,
+			misalign = mis,
+			switch = false,
+			misalignIgnored = false,
+			quality = 1 - mis / (disc.maxLandYaw * tol),
+			alignQuality = math.max(0, 1 - mis / disc.maxLandYaw),
+			onRail = true,
+		})
+	end
+	s.grind = G.newState(ctx.cfg, rail, bestDir, s.pos, s.vel)
+	s.grind.jumpHeld = s.jumpHeldPrev or false
+	s.grinding = true
+	s.grounded = true
+	s.airTime = 0
+	s.flip, s.flipRate, s.airFlip = 0, 0, 0
+	table.insert(events, { type = "grind_start", kind = rail.kind, railId = rail.id })
 end
 
 -- Avance la simulation de dt secondes. Retourne la liste d'événements (takeoff, land, jump, crash, getup, collide,
@@ -777,11 +991,20 @@ function Physics.step(ctx: any, s: any, input: Input?, sample: (Vec) -> GroundSa
 	local backup = snapshot(s)
 	local ok = pcall(function()
 		for _ = 1, count do
-			substep(ctx, s, inp, sample, h, events)
+			if s.grind then
+				grindSubstep(ctx, s, inp, h, events)
+			else
+				substep(ctx, s, inp, sample, h, events)
+				tryGrind(ctx, s, events)
+			end
 		end
 	end)
 	if not ok or not stateValid(s) then
 		restore(s, backup)
+		-- la sauvegarde elle-même peut porter un salto corrompu : remis à zéro (pas de gel répété)
+		if not (finite(s.flip or 0) and finite(s.flipRate or 0) and finite(s.airFlip or 0)) then
+			s.flip, s.flipRate, s.airFlip = 0, 0, 0
+		end
 		s.vel = ctx.zero
 		s.bank = 0
 		table.insert(events, { type = "nan_recovered" })

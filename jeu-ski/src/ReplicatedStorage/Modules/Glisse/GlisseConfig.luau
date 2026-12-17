@@ -76,6 +76,9 @@ GlisseConfig.disciplines = {
 		airYawRate = 1.6, -- lacet aérien au stick sans figure (rad/s) : contrôle limité
 		airAlignRate = 0.8, -- réalignement passif sur la trajectoire en l'air (rad/s)
 		airSpinRate = 7.2, -- lacet aérien des figures (entrée « spin ») : 360° en ~0,85 s (tremplin moyen ~0,9 s de vol)
+		airFlipRate = 8.5, -- salto (entrée « flip ») : un tour en ~0,85 s (vol d'un tremplin standard ~1 s)
+		airFlipAccel = 45, -- mise en rotation / amortissement du salto (rad/s²)
+		maxLandFlip = math.rad(40), -- angle de salto résiduel max à la réception
 		airControlAccel = 5, -- contrôle latéral aérien (studs/s²), volontairement faible
 		allowSwitchLanding = false,
 		maxLandYaw = math.rad(55), -- désalignement max à la réception
@@ -128,6 +131,9 @@ GlisseConfig.disciplines = {
 		airYawRate = 2.2,
 		airAlignRate = 0.6,
 		airSpinRate = 8.4, -- 360° en ~0,75 s
+		airFlipRate = 9.0,
+		airFlipAccel = 48,
+		maxLandFlip = math.rad(45),
 		airControlAccel = 4,
 		allowSwitchLanding = true, -- planche symétrique : réception en switch possible
 		maxLandYaw = math.rad(60),
@@ -290,9 +296,10 @@ GlisseConfig.stability = {
 }
 
 GlisseConfig.crash = {
-	minTime = 0.6, -- temps mini au sol avant de pouvoir se relever (touche saut)
-	autoGetUpTime = 2.2, -- relèvement automatique
-	getUpMaxSpeed = 6, -- relèvement auto seulement une fois presque arrêté
+	minTime = 0.45, -- temps mini au sol avant de pouvoir se relever (saut ou n'importe quelle direction)
+	autoGetUpTime = 1.4, -- relèvement automatique (zéro friction : jamais plus d'1,4 s au sol une fois arrêté)
+	getUpMaxSpeed = 10, -- relèvement auto une fois ralenti
+	getUpKeepSpeed = 0.5, -- fraction de la vitesse de glissade conservée au relevé (repartir sans arrêt sec)
 	slideDecel = 38, -- glissade après chute
 	keepSpeed = 0.55, -- fraction de vitesse conservée au moment de la chute
 	graceTime = 1.5, -- après relèvement, seuils de chute doublés (pas de chute en chaîne)
@@ -302,6 +309,8 @@ GlisseConfig.crash = {
 -- Assistance débutant (facultative, désactivée par défaut, réglable par le joueur) -----------------
 GlisseConfig.assist = {
 	enabledByDefault = false,
+	-- réglage du menu (attribut joueur Ski_Assist) -> niveau 0..1 ; chaque aide est interpolée (1 = valeurs ci-dessous)
+	levels = { off = 0, light = 0.5, strong = 1 },
 	speedCap = 70,
 	stabilityRecoverMult = 2.0,
 	crashThresholdMult = 1.5, -- impacts tolérés ×1,5
@@ -309,6 +318,7 @@ GlisseConfig.assist = {
 	airAutoAlign = 4.0, -- réaligne la planche/les skis sur la trajectoire en l'air (rad/s) si aucun virage demandé
 	steerRampMult = 0.7, -- virages au clavier plus progressifs
 	carveHelp = 0.15, -- rendement de carving ajouté
+	airFlipAlign = 3.0, -- salto relâché : retour vers la position debout la plus proche (rad/s)
 }
 
 -- Commandes ------------------------------------------------------------------------------------------
@@ -325,6 +335,8 @@ GlisseConfig.input = {
 
 -- Caméra ----------------------------------------------------------------------------------------------
 GlisseConfig.camera = {
+	sensitivityMin = 0.25, -- réglage « Sensibilité caméra » (attribut Ski_CameraSensitivity, mêmes bornes que Config/UI)
+	sensitivityMax = 2,
 	baseDistance = 12,
 	distancePerSpeed = 0.05,
 	maxDistance = 19,
@@ -340,6 +352,8 @@ GlisseConfig.camera = {
 	fovRate = 3,
 	shakeAmount = 0.12, -- vibrations (neige bosselée, réception)
 	landShake = 0.5,
+	speedShake = 0.18, -- vibration à pleine vitesse (studs)
+	speedShakeFrom = 0.55, -- part de la vitesse max à partir de laquelle la vibration commence
 	orbitRecenterDelay = 1.4, -- secondes sans orbite manuelle avant recentrage
 	orbitRecenterRate = 2.5,
 	orbitPitchMin = math.rad(-10),
@@ -351,6 +365,7 @@ GlisseConfig.camera = {
 		rollFactor = 0,
 		shakeAmount = 0,
 		landShake = 0,
+		speedShake = 0,
 		followRate = 5,
 	},
 }
@@ -361,6 +376,7 @@ GlisseConfig.pose = {
 	crouchTuck = 0.85,
 	crouchCharge = 1.0, -- flexion pendant la charge d'ollie
 	crouchImpactGain = 0.02, -- flexion ajoutée par studs/s d'impact
+	crouchFlip = 0.95, -- flexion max pendant un salto (position groupée)
 	leanMax = math.rad(38), -- inclinaison max dans les virages
 	leanRate = 8,
 	crouchRate = 10,
@@ -383,7 +399,8 @@ GlisseConfig.tracks = {
 	-- retour au départ : autorisé seulement sur une piste, à moins de cette hauteur de la neige (studs)
 	maxHeightAboveTrack = 15,
 	-- attribut SERVEUR (personnage ou joueur) posé pendant un trajet en remontée ; demandé à Montagne (LiftService)
-	liftAttr = "OnLift",
+	liftAttr = "OnLift", -- attribut de PERSONNAGE posé par LiftService (seul écrivain)
+	raceLockAttr = "RaceLocked", -- attribut de PERSONNAGE posé par Compétitions pendant le compte à rebours (seul écrivain)
 }
 
 -- Zones de piste en données (Config/Tracks, champ `zones`) -> type de neige (GlisseZones) ------------------------
@@ -404,6 +421,9 @@ GlisseConfig.tricks = {
 	spinTolerance = math.rad(40), -- rotation acceptée à ± cette marge d'un multiple de 180°
 	spins = { [180] = 100, [360] = 250, [540] = 450, [720] = 700, [900] = 1000, [1080] = 1400 },
 	maxSpinDeg = 1080,
+	flips = { [1] = 600, [2] = 1500 }, -- salto simple / double (backflip ou frontflip)
+	flipTolerance = math.rad(45), -- un tour est compté à ± cette marge de 360°
+	maxFlips = 2,
 	grabs = { -- nom interne -> points (le nom affiché vient de Locale, clé trick.grab.<nom>)
 		mute = 80,
 		indy = 80,
@@ -427,17 +447,64 @@ GlisseConfig.tricks = {
 	runParScore = 6000, -- score donnant factor = 1 pour Progression (0..1, borné)
 }
 
+-- Mise en page du HUD de glisse (GlisseHudLayout) : calée sous Ski_TopRightInset et hors de la bande des indices ------
+GlisseConfig.hudLayout = {
+	margin = 12,
+	gap = 6,
+	hintBand = { 80, 150 }, -- y occupés par les indices d'Interface (HintView, 88-140 + marge)
+	defaultInset = 124, -- bas des boutons Menu / Quitter si l'attribut Ski_TopRightInset est absent
+	topRightWidth = 220, -- largeur réservée aux boutons Menu / Quitter
+	narrowWidth = 500, -- en dessous : panneau compact, message sous le panneau
+	panelWidth = 150,
+	panelWidthNarrow = 112,
+	buttonHeight = 34,
+	toastHeight = 32,
+	toastMinWidth = 240,
+	toastMaxWidth = 560,
+	helpHeight = 34,
+	infoWidth = 320,
+	infoHeight = 34, -- ligne d'état + barre de stabilité
+	jumpSize = 96,
+	trickSize = 72,
+	scoreWidth = 320,
+	scoreHeight = 200,
+	scoreMinHeight = 100,
+}
+
+-- Chiffres de score flottants (GlisseScoreFx, client) : paliers de couleur et de taille ------------------------------
+GlisseConfig.scoreFx = {
+	tiers = {
+		{ min = 0, rgb = { 255, 255, 255 }, scale = 1.0 },
+		{ min = 300, rgb = { 120, 220, 255 }, scale = 1.15 },
+		{ min = 700, rgb = { 255, 210, 70 }, scale = 1.3 },
+		{ min = 1500, rgb = { 255, 110, 200 }, scale = 1.5 },
+	},
+	life = 1.4, -- s : durée d'un chiffre flottant
+	pop = 0.25, -- s : rebond d'apparition
+	overshoot = 0.6, -- amplitude du rebond (≈ +8 % au-delà de la taille finale)
+	rise = 70, -- px de montée
+	fade = 0.4, -- s : fondu final
+	maxPopups = 4, -- chiffres affichés en même temps (mobile)
+}
+
 -- Session freestyle côté serveur (zone de snowpark, échantillonnage, plausibilité) ----------------------------------
 GlisseConfig.freestyle = {
 	zoneTag = "FreestyleZone", -- pièces (CollectionService) délimitant un snowpark ; volume = boîte de la pièce
 	sampleRate = 30, -- Hz d'échantillonnage serveur pendant une session
 	airHeight = 1.2, -- studs au-dessus du sol (raycast serveur) pour considérer le joueur en l'air
 	minAirSamples = 5, -- échantillons en l'air minimum pour valider une phase (ajustement parabolique)
-	gravityTolerance = 0.35, -- accélération verticale ajustée = -gravité ± 35 %
+	gravityTolerance = 0.2, -- accélération verticale ajustée = -gravité ± 20 % (vol long à gravité réduite refusé)
 	fitMaxResidual = 1.5, -- studs : écart max d'un échantillon à la parabole ajustée
 	spinRateTolerance = 0.25, -- vitesse de rotation max = (airSpinRate + airYawRate) × 1,25
 	maxAirTime = 4, -- s : au-delà, phase rejetée
 	idleEndSeconds = 3, -- hors de la zone pendant ce temps -> fin de session
+	flipReachMargin = 1.1, -- salto max = atteignable (mise en rotation, vitesse max, assistance) × 1,1 + slack
+	flipReachSlack = 0.5, -- rad
+	jumpTolerance = 1.25, -- vitesse verticale au décollage <= jumpMax × 1,25 + vitesse horizontale × sin(lèvre + lipSlack) + vySlack
+	lipSlack = math.rad(12), -- marge sur la pente de lèvre mesurée (échantillon d'avant le décollage)
+	vySlack = 8, -- studs/s
+	flipLandTolerance = 1.6, -- salto : angle résiduel toléré à la réception = maxLandFlip × 1,6 (pentes, échantillonnage)
+	settleSeconds = 0.5, -- après une téléportation serveur : pas de phase en l'air avant ce délai ET un appui au sol
 	maxRunSeconds = 180,
 	minRunSeconds = 20, -- durée minimale pour une récompense (= Economy.AntiFarm.minRunSeconds, vérifié par test)
 	minRewardScore = 300,
@@ -474,7 +541,9 @@ GlisseConfig.effects = {
 	powder = { poudreuse = 1.0, profonde = 1.4, fraiche = 0.4 }, -- intensité du nuage de poudreuse par neige
 	powderRate = 70, -- particules/s du nuage à vitesse de référence
 	powderRefSpeed = 50,
-	landBurst = 10, -- particules à la réception (+ 0,4 par studs/s d'impact)
+	landBurst = 10, -- particules à la réception (+ 0,4 par studs/s d'impact, + landBurstPerSpeed par studs/s de vitesse)
+	landBurstPerSpeed = 0.15,
+	carvePowder = 0.5, -- nuage de poudre ajouté au carving (fraction du débit de poudreuse), toutes neiges
 	landBurstPowderMult = 2.5,
 	trailMinSpeed = 6, -- studs/s : traces visibles au-dessus
 	trailLifetime = 2.5, -- s
@@ -519,6 +588,149 @@ GlisseConfig.net = {
 	restartPollInterval = 0.1, -- s : contrôle serveur de l'arrivée pendant la fenêtre
 	restartArmTimeout = 10, -- s : demande réservée mais jamais armée (chargement bloqué) -> abandonnée
 	restartAckTimeout = 3, -- s : sans réponse (refus : délai, à pied), le client peut redemander
+	externalMoveMin = 10, -- studs : écart minimal entre la CFrame écrite et la CFrame lue pour un déplacement serveur
+	voidMargin = 200, -- studs au-dessus de FallenPartsDestroyHeight : chute dans le vide (retour au départ de secours)
+	voidCooldown = 2, -- s : délai minimal entre deux secours dans le vide (le délai normal ne s'applique pas)
+	voidServerMargin = 300, -- idem côté serveur : marge élargie (la position répliquée a du retard sur une chute rapide)
+	zoneCheckInterval = 0.25, -- s : contrôle client des zones sans glisse / remontée / match
+}
+
+-- Rails et boîtes du snowpark (GlisseGrind) ----------------------------------------------------------------------
+-- Pièce taguée `tag` (CollectionService), attribut Kind = "rail" | "box" ; ligne de glisse = dessus, plus grand axe.
+GlisseConfig.grind = {
+	tag = "GrindRail",
+	nearRadius = 60, -- studs : rails pris en compte autour du skieur (client)
+	minLength = 6, -- studs
+	railHalfWidth = 0.6, -- largeur utile d'un rail (une boîte : sa propre largeur)
+	edgeMargin = 0.03, -- pas d'entrée dans les 3 % d'extrémité
+	captureRadius = 1.2, -- studs latéraux au-delà de la largeur
+	captureBelow = 0.8, -- studs sous la ligne (réception un peu basse)
+	captureAbove = 2.5, -- studs au-dessus
+	minSpeed = 12, -- studs/s
+	maxRiseSpeed = 8, -- studs/s : pas d'entrée en montant franchement (on passe au-dessus)
+	entryCos = math.cos(math.rad(35)), -- arrivée alignée à 35° près (dans un sens ou l'autre)
+	friction = 6, -- décélération (studs/s²)
+	dragK = 0.002,
+	driftNoise = 1.6, -- perturbation d'équilibre
+	driftRate = 0.9,
+	driftGrowth = 0.35, -- l'équilibre se corse avec la durée
+	balanceControl = 2.2, -- correction par le virage
+	exitJump = 18, -- studs/s vers le haut au saut de sortie
+	reentryBlock = 0.4, -- s sans reprise du même rail après une sortie
+	exitSidePush = 6, -- studs/s de côté en perdant l'équilibre
+	minDuration = 0.3, -- s : en dessous, pas de figure
+	maxDuration = 6, -- s comptées au plus
+	railPointsPerSecond = 260,
+	boxPointsPerSecond = 200,
+	-- serveur (FreestyleValidator) : progression minimale le long du rail et vitesse plausible
+	serverLateral = 0.5, -- studs au-delà de la largeur utile (réplication)
+	serverBelow = 0.4, -- studs sous le dessus (jamais la neige à côté du rail)
+	serverAbove = 1.2, -- studs au-dessus du dessus
+	entryAboveSnow = 0.3, -- entrée : l'échantillon d'avant doit être en l'air (ou au-dessus de la neige)
+	railCooldown = 8, -- s avant de pouvoir être noté de nouveau sur le même rail
+	mergeGap = 0.5, -- s : reprise du même rail dans ce délai = suite du même grind (saut de sortie retombé dessus)
+	settleTime = 0.2, -- s de mise en place avant le contrôle de vitesse par échantillon
+	minSampleSpeedFrac = 0.4, -- vitesse min par échantillon = minSpeed × 0,4
+	climbSlack = 4, -- studs/s : en montée, la vitesse ne peut pas dépasser la plus faible mesurée + ceci
+	minProgressSpeed = 7, -- studs/s moyens le long du rail
+	maxSpeedTolerance = 1.25, -- × world.maxSpeed
+}
+
+-- Accessibilité : assistance de virage (réglage Ski_TurnAssist) -------------------------------------------------------
+GlisseConfig.turnAssist = {
+	maxSteer = 0.75, -- amplitude max de la commande de virage
+	smoothingMult = 0.55, -- lissage plus fort (virages progressifs)
+}
+
+-- Arrêt neige (dérapage / chasse-neige jusqu'à l'arrêt) : gerbe et son --------------------------------------------------
+GlisseConfig.snowStop = {
+	minPeak = 22, -- studs/s : vitesse de départ minimale du freinage
+	endSpeed = 4, -- studs/s : arrêt constaté
+	maxTime = 2.5, -- s : freinage franc (pas un ralentissement interminable)
+	burst = 26, -- particules de la gerbe (+ 0,4 par studs/s de vitesse initiale)
+}
+
+-- Aspiration (drafting) derrière un autre coureur, en course seulement (GlisseDraft) ----------------------------------
+GlisseConfig.draft = {
+	raceAttr = "InRace", -- attribut de PERSONNAGE posé par Compétitions pendant une course (seul écrivain)
+	maxDragReduction = 0.3, -- traînée réduite d'au plus 30 % (jamais de poussée, plafond de vitesse inchangé)
+	range = 14, -- studs derrière le coureur de tête
+	minRange = 2.5, -- trop près : pas d'aspiration (contact)
+	coneCos = math.cos(math.rad(14)), -- cône d'aspiration autour de la trajectoire du coureur de tête
+	minSpeed = 35, -- studs/s des deux coureurs
+	rise = 2.5, -- 1/s : montée de l'aspiration
+	fall = 5, -- 1/s : retombée
+}
+
+-- Menu ouvert pendant la glisse : freinage doux jusqu'à l'arrêt (jamais de chute provoquée) ------------------------------
+GlisseConfig.menuBrake = {
+	ramp = 0.35, -- niveau de frein gagné par seconde
+	max = 0.85, -- niveau de frein maximal (1 = frein à fond)
+}
+
+-- Tutoriel (UIController.notifyAction) : gestes reconnus pendant la glisse --------------------------------------------
+GlisseConfig.tutorial = {
+	turnInput = 0.5, -- |virage| minimal
+	turnMinSpeed = 4, -- studs/s
+	turnHold = 0.4, -- s maintenus
+	brakeInput = 0.5,
+	brakeMinSpeed = 2,
+	brakeHold = 0.3,
+	renotify = 1.0, -- s entre deux notifications d'un même geste
+}
+
+-- Messages du HUD de glisse (file avec priorité et fondu, GlisseMessages) ---------------------------------------------
+GlisseConfig.hudMessages = {
+	priorities = { finish = 5, newBest = 5, denied = 4, crash = 4, combo = 3, freestyle = 3, start = 3, trick = 2, switch = 1, info = 1 },
+	durations = { finish = 3, newBest = 3.5, denied = 2.5, crash = 2, combo = 2, freestyle = 3.5, start = 1.6, trick = 1.8, switch = 1.4 },
+	defaultDuration = 2.2,
+	fadeIn = 0.15,
+	fadeOut = 0.45,
+	maxQueue = 3,
+}
+
+-- Audio de glisse (GlisseAudio, SoundGroup « Effects » réglé par le volume des effets du menu) -------------------------
+-- roles : rôle de glisse -> clé de Config/Sounds (identifiants et volumes de base `vol` : Config/Sounds, source unique).
+-- Une clé absente ou d'id 0 = silence sans erreur. Liste et réglages : docs/SONS_GLISSE.md.
+GlisseConfig.audio = {
+	soundGroup = "Effects",
+	roles = {
+		windLow = "vent_leger_loop",
+		windHigh = "vent_fort_loop",
+		glide = "glisse_loop",
+		carve = "carre_loop",
+		skid = "derapage_loop",
+		takeoff = "decollage",
+		land = "reception",
+		crash = "chute",
+		gateStart = "depart_go",
+		gateSplit = "checkpoint",
+		gateFinish = "arrivee",
+		snowStop = "reception", -- arrêt neige (gerbe)
+		comboBanked = "piece", -- combo validé
+		comboLost = "ui_erreur", -- combo perdu à la chute
+		step1 = "pas_neige_1",
+		step2 = "pas_neige_2",
+		step3 = "pas_neige_3",
+	},
+	windMinSpeed = 8, -- studs/s : en dessous, pas de vent
+	windRefSpeed = 100, -- studs/s : vent à plein volume
+	windCrossover = 0.55, -- part de la vitesse de référence où le vent fort relaie le vent léger
+	windAirBoost = 1.2,
+	carveMinSpeed = 6,
+	smoothing = 8, -- 1/s : lissage des volumes en boucle (fondus)
+	stepMinSpeed = 2, -- studs/s : pas dans la neige à pied au-dessus
+	stepDistance = 4.5, -- studs entre deux pas
+	stepMinInterval = 0.22,
+	stepMaxInterval = 0.7,
+}
+
+-- Effet léger des AUTRES skieurs (projections, local, aucun réseau) ---------------------------------------------------
+GlisseConfig.othersEffects = {
+	rateFactor = 0.35, -- fraction du débit de projections du joueur local
+	maxDistance = 220, -- studs : au-delà, aucun effet
+	updateInterval = 0.1, -- s
+	minSpeed = 6, -- studs/s
 }
 
 return GlisseConfig

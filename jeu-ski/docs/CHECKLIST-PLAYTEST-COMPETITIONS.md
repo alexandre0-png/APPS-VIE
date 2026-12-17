@@ -45,3 +45,29 @@ Prérequis : build Rojo `jeu-ski/default.project.json`, mode Studio (les pistes 
 2. Arène de neige (`Workspace.BattleArenas.arene_neige` posée par ArenaBuilder) : 4 modes jouables ; spawns d'équipe symétriques ; `NoGlideBox` couvre le sol et un saut ; `InMatch` posé/retiré ; forts et colline capturés avec les rayons réels.
 3. Concours de freestyle : nécessite `Freestyle.Zones` (parc) ; 3+ joueurs, 2 manches, résumés de Glisse reçus à `endSession`, classement, récompenses (win/podium), disqualification d'un joueur aux figures suspectes, départ en cours de concours.
 4. `RequestEvents` : calendrier à 7 jours cohérent avec `Config/Events` ; deux serveurs voient les mêmes occurrences.
+
+## H. Client de bataille et départ verrouillé (à jouer, non exécuté)
+1. Bataille : viseur au centre, maintenir/relâcher lance (clic, `F`, gâchette, bouton tactile), jauge de charge, boule visible chez tous et au même endroit que la touche serveur (parité de trajectoire), neige à l'impact, marqueur de touche, flash de dégâts, barre de vie qui passe en alerte < 30 %, killfeed, score/manche/chrono, écran d'élimination avec compte à rebours puis réapparition protégée.
+2. Zone qui rétrécit (mêlée) : avertissement « hors de la zone » et dégâts continus dehors ; cercle visible/lisible (affichage du cercle dans le monde à ajouter si besoin) ; pas de dégâts pendant la protection.
+3. Départ de course : placement sans retour en arrière ni recalage (Glisse applique `PositionCorrected "server"`), coureur immobile pendant le 3-2-1 (attribut `RaceLocked`), libéré pile au signal ; départ individuel du slalom ; quitter pendant le compte à rebours libère.
+4. Latence 100–200 ms sur le lancer ; mobile : bouton « Lancer » accessible au pouce ; manette : gâchette droite.
+
+## I. Lot « compétition lisible » (2026-12-17) — préparé, NON exécuté
+- [ ] Course, 2 passages : au 1er, temps intermédiaires sans écart ; au 2e, écart vert/rouge cohérent avec le 1er passage ; record personnel annoncé avec l'écart à l'ancien.
+- [ ] Slalom : porte manquée = toast orange « +5 s », la course continue, pénalité ajoutée au temps final.
+- [ ] Arrivée à plusieurs : place, écart, « PHOTO-FINISH » si < 0,15 s, confettis ; podium affiché ; lisible sur téléphone (texte ≥ 15 px, pas de chevauchement avec la carte de résultat de l'interface).
+- [ ] Freestyle (≥ 3 joueurs) : carte de manche à l'entracte (compteur, 4 barres de notes, rang), carte finale (médaille, total, record, podium), bouton Fermer, disparition à la manche suivante ; joueur qui quitte en cours : aucun écran orphelin ni erreur.
+- [ ] Freestyle à 2 joueurs : aucune médaille ni podium.
+- [ ] Bataille : chiffre de dégâts au point de touche, flèche rouge dans la bonne direction après un coup, « Manches x – y » à la fin de manche (6 s), « Remis sur le terrain » après chute hors de l'arène (sortir volontairement de l'arène 3 s).
+- [ ] Désynchronisation : joueur qui rejoint tard / quitte en pleine manche, déconnexion pendant l'entracte.
+
+## J. Décor de compétition (2026-12-17) — préparé, NON exécuté
+- [ ] Arène : piquets sur la limite (cohérents avec « Remis sur le terrain » quand on la franchit 3 s), tribunes à l'extérieur, drapeaux bleu/rouge aux forts, lampes allumées la nuit ; aucune collision parasite (glisse, projectiles).
+- [ ] Départ : barrière fermée au lobby, compteur 3-2-1 puis chrono, barrière qui monte pile à `goAt` ; annulation = barrière ouverte ; pas de gêne pour le placement des coureurs.
+- [ ] Arrivée : bannière lisible, compteur figé sur le temps final.
+- [ ] Tableau des records : visible hors piste, lisible de loin sur mobile, noms résolus ; aucune erreur réseau sans classement.
+- [ ] Podium 3D après course et freestyle : posé devant le joueur sans le coincer, noms lisibles, disparaît après 15 s.
+- [ ] Perf mobile : nombre de Parts du décor (arène + 3 pistes) et coût du compteur par image.
+- [ ] Budget Parts mobile par scène : arène ≤ 70 Parts (piquets 24 + chapeaux 24 + 6 tribunes + 4 poteaux/drapeaux + 8 lampes), ≤ 3 pistes à la fois (≈ 20 Parts chacune), podium 3 marches : compter avec l'Explorer en Studio (appareil mobile bas de gamme) et relever la fréquence d'images.
+- [ ] Qualité graphique : au réglage « bas » (< 2), tribunes, drapeaux et chapeaux de piquets absents (piquets, lampes et tableaux restent) ; changer le réglage en jeu reconstruit l'arène sans erreur.
+- [ ] Portillon : en amont de la ligne (6 studs derrière), aucun coureur placé dessus ni à travers, sur toutes les pistes (testé : ≥ 3 studs pour 12 emplacements).

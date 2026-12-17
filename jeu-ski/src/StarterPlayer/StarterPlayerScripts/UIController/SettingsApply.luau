@@ -28,7 +28,8 @@ end
 local function applyPostEffects(enabled: boolean)
 	local function handle(container: Instance)
 		for _, child in container:GetChildren() do
-			if child:IsA("PostEffect") then
+			-- les post-traitements de l'ambiance (attribut SkiAmbience) sont gérés par AmbienceController selon Ski_Quality
+			if child:IsA("PostEffect") and child:GetAttribute("SkiAmbience") ~= true then
 				if originalPostEnabled[child] == nil then
 					originalPostEnabled[child] = child.Enabled
 				end
@@ -52,7 +53,10 @@ function Apply.all(values: { [string]: any })
 	player:SetAttribute("Ski_Assist", values.assist)
 	player:SetAttribute("Ski_ReduceEffects", values.reduce_effects)
 	player:SetAttribute("Ski_ReduceCameraMotion", values.reduce_camera_motion)
+	player:SetAttribute("Ski_TurnAssist", values.turn_assist == true) -- lu par Glisse (aide au virage)
+	player:SetAttribute("Ski_CameraShake", values.camera_shake ~= false) -- lu par Glisse (secousses de caméra)
 	player:SetAttribute("Ski_Quality", values.graphics_quality)
+	player:SetAttribute("Ski_WeatherFrost", values.weather_frost ~= false) -- lu par Ambience/AmbienceController (givre d'écran)
 	player:SetAttribute("Ski_ParticleScale", Settings.particleScale(UI, values))
 
 	local profile = UI.Quality[values.graphics_quality]

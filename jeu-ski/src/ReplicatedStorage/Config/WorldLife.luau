@@ -1,0 +1,93 @@
+--!strict
+-- Config/WorldLife : règles de placement du décor « monde vivant » (village d'abord ; forêt et vie ambiante ensuite).
+-- Les modèles se branchent PAR NOM (Config/DecorAssets) ; chaque accessoire garde un repère procédural (taille, couleur, matière).
+-- Tailles {largeur X, hauteur Y, profondeur Z} en studs, origine au sol : à respecter côté Blender (catalogue Config/DecorModels).
+local WorldLife = {}
+
+-- Repères procéduraux par type d'accessoire.
+WorldLife.Props = {
+	lamp = { model = "Lampadaire", size = { 3.6, 15.9, 2.2 }, color = { 55, 55, 60 }, material = "Metal" },
+	bench = { model = "Banc", size = { 7, 4.2, 2 }, color = { 120, 85, 55 }, material = "Wood" },
+	logs = { model = "Buches", size = { 6.4, 5.1, 3.8 }, color = { 110, 78, 50 }, material = "Wood" },
+	snowman = { model = "BonhommeNeige", size = { 10.2, 12.7, 5.9 }, color = { 245, 247, 250 }, material = "Snow" },
+	skirack = { model = "RatelierSkis", size = { 10, 7.2, 1.4 }, color = { 90, 70, 50 }, material = "Wood" },
+	banner = { model = "Banniere", size = { 3.9, 18, 0.6 }, color = { 190, 40, 40 }, material = "Fabric" },
+	fountain = { model = "Fontaine", size = { 13.6, 6.6, 13.6 }, color = { 170, 175, 185 }, material = "Slate" },
+	groomer = { model = "Dameuse", size = { 12.2, 10, 19.3 }, color = { 200, 50, 40 }, material = "Metal" },
+	car = { model = nil, size = { 6, 4, 12 }, color = { 70, 90, 120 }, material = "Metal" },
+}
+
+-- Couleur du corps de bâtiment par type (repli procédural) et nombre de fenêtres par mètre de façade.
+WorldLife.Kinds = {
+	chalet = { body = { 120, 88, 60 }, roof = { 235, 240, 245 }, windows = true, smoke = true },
+	mazot = { body = { 104, 74, 50 }, roof = { 235, 240, 245 }, windows = true, smoke = false },
+	hotel = { body = { 196, 160, 120 }, roof = { 150, 70, 60 }, windows = true, smoke = true, sign = { 200, 60, 50 } },
+	restaurant = { body = { 190, 150, 100 }, roof = { 235, 240, 245 }, windows = true, smoke = true, sign = { 230, 170, 40 } },
+	shop = { body = { 170, 135, 100 }, roof = { 235, 240, 245 }, windows = true, smoke = false, sign = { 60, 130, 190 } },
+	school = { body = { 90, 130, 175 }, roof = { 235, 240, 245 }, windows = true, smoke = false, sign = { 245, 245, 250 } },
+	nursery = { body = { 235, 170, 70 }, roof = { 235, 240, 245 }, windows = true, smoke = false, sign = { 120, 190, 90 } },
+	garage = { body = { 100, 104, 110 }, roof = { 80, 84, 90 }, windows = false, smoke = false },
+	hub = { body = { 120, 88, 60 }, roof = { 235, 240, 245 }, windows = true, smoke = true, sign = { 40, 90, 180 } },
+}
+
+-- Plafonds (budget serveur/streaming) pour le village.
+WorldLife.Village = {
+	maxLamps = 40,
+	maxSmoke = 20, -- ParticleEmitters de cheminée au total
+	maxWindowsPerBuilding = 8,
+	lampSpacing = 30,
+	pathWidth = 4,
+	maxProps = 200,
+}
+
+-- Forêt : les RÈGLES sont dans Config/Forest (Shared/ForestPlan) ; le monde (hauteur, dégagement) dans Shared/ForestWorld ;
+-- l'instanciation est LOCALE (StarterPlayerScripts/Forest/ForestClient) : aucun arbre côté serveur, aucun coût réseau.
+WorldLife.Forest = {
+	enabled = true,
+	replacesTrackDecor = true, -- la forêt remplace le semis par bandes de TrackBuilder
+	radius = { pc = 900, mobile = 540 }, -- rayon (studs) autour de la caméra où la forêt existe
+	chunk = 256, -- taille des blocs instanciés ; un seul bloc lancé par image
+	subChunk = 128, -- granularité du calcul du plan (étalé sur plusieurs images)
+	itemsPerFrame = 40, -- éléments instanciés par image au maximum
+	mobileQuality = 0.5, -- part des éléments conservés sur mobile (amincissement uniforme déterministe)
+	maxChunks = 40, -- plafond de blocs vivants simultanément
+	maxItems = { pc = 1700, mobile = 650 }, -- plafond d'éléments (arbres + sous-bois) vivants ; mesuré au plus dense : ~1 300 à 900 studs, ~650 à 540 studs (avant amincissement mobile)
+}
+
+-- Vie ambiante (visuel local, déterministe en fonction de l'heure serveur ; aucun objet répliqué, aucun coût réseau).
+WorldLife.Ambient = {
+	-- Dameuses : aller-retour sur une piste (descente = travail, remontée = retour), arrêt `dwell` s à chaque extrémité.
+	groomers = {
+		{ track = "verte_prairie", speed = 7, dwell = 18, phase = 0.0 },
+		{ track = "verte_ecureuils", speed = 7, dwell = 22, phase = 0.5 },
+		{ track = "bleue_meleze", speed = 8, dwell = 25, phase = 0.25 },
+		{ track = "bleue_vallee", speed = 8, dwell = 25, phase = 0.7 },
+	},
+	-- Canons à neige : le long du bord des pistes listées, en quinconce, cycle marche/arrêt décalé par canon.
+	cannons = {
+		tracks = { "verte_prairie", "verte_ecureuils", "verte_sousbois", "bleue_meleze", "bleue_cime", "bleue_combe", "bleue_vallee" },
+		spacing = 170, -- studs entre deux canons le long de la piste
+		margin = 90, -- distance minimale aux extrémités
+		offset = 7, -- au-delà du bord de piste (demi-largeur de piste + offset)
+		maxPerTrack = 6,
+		period = 110, -- s d'un cycle
+		onTime = 60, -- s de projection par cycle
+		ramp = 5, -- s de montée / descente du jet
+	},
+	activeDistance = { groomer = 450, cannon = 320 },
+	maxActiveCannons = 14,
+}
+
+-- Repères du monde hors village (construits par ServerScriptService/Tracks/LandmarkBuilder, repli procédural + ModelName).
+WorldLife.Landmarks = {
+	-- Refuge d'altitude du sommet des Mélèzes : restaurant/refuge, fenêtres et lampe de nuit. Position et lacet en studs / degrés.
+	{ id = "refuge_sommet", name = "Refuge du Sommet", model = "Refuge_Sommet", x = 3200, z = 790, y = 700, size = { 54.5, 32, 46.5 }, yaw = 90, windows = 6, lamp = true },
+}
+
+-- « Jardin des neiges » (zone débutants, nursery) : bonshommes de neige au bord de la piste Le Petit Pas (s, latéral hors ruban).
+WorldLife.Garden = {
+	track = "verte_petitpas",
+	snowmen = { { s = 45, lateral = -27 }, { s = 80, lateral = 28 }, { s = 125, lateral = -28 }, { s = 150, lateral = 27 }, { s = 195, lateral = -27 }, { s = 225, lateral = 28 } },
+}
+
+return WorldLife

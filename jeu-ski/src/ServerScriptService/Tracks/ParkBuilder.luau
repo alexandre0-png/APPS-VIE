@@ -6,6 +6,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local TrackKit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TrackKit")) :: any
+local ParkPlan = require(script.Parent:WaitForChild("ParkPlan")) :: any
 local GlisseConfig = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Glisse"):WaitForChild("GlisseConfig")) :: any
 
 local ParkBuilder = {}
@@ -51,6 +52,70 @@ function ParkBuilder.build(prep: any, root: Folder)
 		end
 	end
 	flags.Parent = root
+
+	-- Rails et boîtes de grind : pièces ancrées taguées GrindRail (attribut Kind), à plat sur la pente, dessus à `topHeight` de la neige.
+	-- Le serveur Glisse mesure les pieds sur la ligne ; ici seulement la géométrie. Neige poussée aux extrémités (monticules).
+	local grind = Instance.new("Model")
+	grind.Name = "GrindFeatures"
+	grind.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	for _, g in ipairs(ParkPlan.pieces(prep.track)) do
+		local a = TrackKit.worldPoint(prep, g.s - g.length / 2, g.lateral)
+		local c = TrackKit.worldPoint(prep, g.s, g.lateral)
+		local z = TrackKit.worldPoint(prep, g.s + g.length / 2, g.lateral)
+		local ya, yc, yz = TrackKit.heightAt(prep, a.x, a.z), TrackKit.heightAt(prep, c.x, c.z), TrackKit.heightAt(prep, z.x, z.z)
+		-- ligne droite entre les deux extrémités ; le centre est relevé pour que le dessus reste à topHeight au point le plus haut du sol
+		local base = math.max(ya, yc, yz)
+		local thick = if g.kind == "box" then g.topHeight else 0.5
+		local from = Vector3.new(a.x, ya + g.topHeight, a.z)
+		local to = Vector3.new(z.x, yz + g.topHeight, z.z)
+		local mid = (from + to) / 2
+		local part = Instance.new("Part")
+		part.Name = g.id
+		part.Anchored = true
+		part.CanCollide = true
+		part.CanTouch = true
+		part.CastShadow = true
+		part.Size = Vector3.new(g.width, thick, (to - from).Magnitude)
+		part.CFrame = CFrame.lookAt(mid - Vector3.new(0, thick / 2, 0), to - Vector3.new(0, thick / 2, 0))
+		part.Color = if g.kind == "rail" then Color3.fromRGB(150, 156, 166) else Color3.fromRGB(230, 120, 40)
+		part.Material = if g.kind == "rail" then Enum.Material.Metal else Enum.Material.SmoothPlastic
+		part:SetAttribute("Kind", g.kind)
+		part:SetAttribute("TrackId", prep.track.id)
+		part:SetAttribute("BaseHeight", base)
+		CollectionService:AddTag(part, "GrindRail")
+		part.Parent = grind
+		-- supports de rail et monticules de neige aux deux extrémités
+		for _, e in ipairs({ { a, ya }, { z, yz } }) do
+			local p = e[1]
+			local gy = e[2]
+			if g.kind == "rail" then
+				local post = Instance.new("Part")
+				post.Name = g.id .. "_post"
+				post.Anchored = true
+				post.CanCollide = false
+				post.CanQuery = false
+				post.CanTouch = false
+				post.Size = Vector3.new(0.4, g.topHeight, 0.4)
+				post.CFrame = CFrame.new(p.x, gy + g.topHeight / 2 - 0.25, p.z)
+				post.Color = Color3.fromRGB(90, 94, 102)
+				post.Material = Enum.Material.Metal
+				post.Parent = grind
+			end
+			local mound = Instance.new("Part")
+			mound.Name = g.id .. "_snow"
+			mound.Anchored = true
+			mound.CanCollide = false
+			mound.CanQuery = false
+			mound.CanTouch = false
+			mound.Shape = Enum.PartType.Ball
+			mound.Size = Vector3.new(3.4, 1.4, 3.4)
+			mound.CFrame = CFrame.new(p.x, gy + 0.2, p.z)
+			mound.Color = Color3.fromRGB(240, 245, 250)
+			mound.Material = Enum.Material.Snow
+			mound.Parent = grind
+		end
+	end
+	grind.Parent = root
 end
 
 return ParkBuilder

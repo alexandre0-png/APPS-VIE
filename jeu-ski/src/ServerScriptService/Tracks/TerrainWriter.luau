@@ -9,6 +9,8 @@ local MATERIALS: { [string]: Enum.Material } = {
 	Air = Enum.Material.Air,
 	Snow = Enum.Material.Snow,
 	Rock = Enum.Material.Rock,
+	Glacier = Enum.Material.Glacier,
+	Slate = Enum.Material.Slate,
 }
 
 local TerrainWriter = {}

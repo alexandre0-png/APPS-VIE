@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Products = require(ReplicatedStorage.Config.Products)
 local EconomyConfig = require(ReplicatedStorage.Config.Economy)
 local GamePassCore = require(script.Parent.GamePassCore)
+local PurchaseGuards = require(script.Parent.PurchaseGuards)
 
 local GamePassService = {}
 
@@ -40,6 +41,11 @@ function GamePassService.outfitSlots(player: Player): number
 	return 0
 end
 
+-- Possession lue dans le cache uniquement (affichage : ne bloque jamais).
+function GamePassService.cachedOwns(player: Player, key: string): boolean
+	return core:peek(player.UserId, key)
+end
+
 -- Accorde (idempotent) les objets des passes possédés : appelé au chargement et après un achat.
 function GamePassService.syncItems(player: Player)
 	for key, pass in Products.GamePasses do
@@ -55,7 +61,7 @@ function GamePassService.prompt(player: Player, key: string)
 	if not pass then
 		return false, "unknown_item"
 	end
-	if pass.id == 0 or not pass.onSale then
+	if pass.id == 0 or not pass.onSale or (deps_.blocked and deps_.blocked[key]) then
 		return false, "not_on_sale"
 	end
 	if core:owns(player.UserId, key, true) == true then
@@ -84,19 +90,47 @@ function GamePassService.init(deps)
 		if not key then
 			return
 		end
-		if wasPurchased then
+		if not wasPurchased then
+			deps_.announce(player, "gamepass", key, "cancelled", nil)
+			return
+		end
+		if wasPurchased and player.Parent then
+			deps_.announce(player, "gamepass", key, "pending", nil)
 			core:onPurchased(player.UserId, passId)
-			deps_.history.recordGamePass(player, key, Products.GamePasses[key].robux, passId)
-			task.spawn(GamePassService.syncItems, player)
+			-- Vérification serveur répétée (0/10/20/40 s) ; les objets du passe ne sont accordés qu'une fois la possession confirmée.
+			task.spawn(function()
+				if core:confirm(player.UserId, key) and player.Parent then
+					-- historique APRÈS la confirmation par l'API (un achat refusé ou remboursé n'y figure pas)
+					pcall(deps_.history.recordGamePass, player, key, Products.GamePasses[key].robux, passId)
+					pcall(GamePassService.syncItems, player)
+					deps_.announce(player, "gamepass", key, "granted", Products.GamePasses[key].items)
+				else
+					deps_.announce(player, "gamepass", key, "failed", nil)
+				end
+			end)
 		end
 	end)
 	deps.playerData.Loaded:connect(function(player)
+		core:join(player.UserId)
 		task.spawn(GamePassService.syncItems, player)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		core:forget(player.UserId)
 	end)
 	deps.inventory.setOutfitSlotsProvider(GamePassService.outfitSlots)
+	-- Prix réel : un écart avec Config/Products bloque la vente de ce passe et prévient (le prix affiché doit être exact).
+	task.spawn(function()
+		for key, pass in Products.GamePasses do
+			if pass.id ~= 0 then
+				local ok, info = pcall(MarketplaceService.GetProductInfo, MarketplaceService, pass.id, Enum.InfoType.GamePass)
+				local mismatch, real = PurchaseGuards.priceMismatch(pass, if ok then info else nil)
+				if mismatch and deps_.blocked then
+					deps_.blocked[key] = true
+					warn(string.format("[GamePass] %s : prix réel %s R$ <> configuré %s R$ : vente bloquée", key, tostring(real), tostring(pass.robux)))
+				end
+			end
+		end
+	end)
 end
 
 return GamePassService

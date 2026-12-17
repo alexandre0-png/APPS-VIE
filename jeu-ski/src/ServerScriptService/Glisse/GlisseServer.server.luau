@@ -238,6 +238,28 @@ local function inNoGlideZone(pos: Vector3): boolean
 	return false
 end
 
+-- Course ou concours en cours (Competitions/Activity, exclusion mutuelle course/bataille/freestyle) : retour au départ
+-- refusé (une téléportation en course disqualifierait le joueur ; en concours, elle figerait la manche). Résolu au
+-- premier besoin (Competitions est initialisé par Main après le chargement des scripts).
+local competitionsActivity: any = nil
+local function inCompetition(player: Player): boolean
+	if competitionsActivity == nil then
+		local inst = ServerScriptService:FindFirstChild("Competitions")
+		if inst and inst:IsA("ModuleScript") then
+			local ok, mod = pcall(require, inst)
+			if ok and type(mod) == "table" and type(mod.activity) == "function" then
+				local ok2, act = pcall(mod.activity)
+				competitionsActivity = if ok2 and type(act) == "table" then act else nil
+			end
+		end
+	end
+	if competitionsActivity == nil or type(competitionsActivity.current) ~= "function" then
+		return false
+	end
+	local ok, cur = pcall(competitionsActivity.current, competitionsActivity, tostring(player.UserId))
+	return ok and cur ~= nil
+end
+
 -- Contexte serveur du joueur pour GlissePolicy (tous les champs sont des booléens : rien n'est laissé « inconnu »).
 local function restartInfo(player: Player, character: Model?): any
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -248,11 +270,26 @@ local function restartInfo(player: Player, character: Model?): any
 		alive = humanoid ~= nil and humanoid.Health > 0,
 		discipline = character and character:GetAttribute("GlisseDiscipline"),
 		seated = humanoid ~= nil and humanoid.SeatPart ~= nil,
-		onLift = (character ~= nil and character:GetAttribute(liftAttr) == true) or player:GetAttribute(liftAttr) == true,
+		-- écrivain unique : LiftService, sur le personnage
+		onLift = character ~= nil and character:GetAttribute(liftAttr) == true,
 		inMatch = character ~= nil and character:GetAttribute(Limits.InMatchAttribute) == true,
+		inCompetition = inCompetition(player),
 		noGlide = feet ~= nil and inNoGlideZone(feet),
 		onTrack = feet ~= nil and onTrackAt(feet),
+		-- sous le monde (chute dans le vide) : retour au départ de secours, sans délai ni contrôle de piste
+		-- jamais en mode dégradé (fenêtre libre non refermable : pas d'exemption de délai)
+		inVoid = (hasCloseWindow or (AntiExploit ~= nil and type(AntiExploit.reposition) == "function"))
+			and feet ~= nil
+			and feet.Y < (tonumber(Workspace.FallenPartsDestroyHeight) or -500) + Config.net.voidServerMargin,
 	}
+end
+
+-- Refus motivé (message localisé côté client) ; attente = secondes avant la prochaine demande possible.
+local function deny(player: Player, reason: string?, st: any)
+	if RemoteRouter and reason and reason ~= "invalid" then
+		local wait = if reason == "cooldown" then math.max(0, st.nextAllowed - os.clock()) else 0
+		pcall(RemoteRouter.fire, Names.GlisseRestartDenied, player, reason, math.ceil(wait))
+	end
 end
 
 local function onRestart(player: Player)
@@ -262,8 +299,9 @@ local function onRestart(player: Player)
 	local st = restartStateOf(player)
 	local info = restartInfo(player, character)
 	info.hasStart = target ~= nil
-	local ok, _, token = Policy.requestRestart(st, os.clock(), info, Config.net)
+	local ok, why, token = Policy.requestRestart(st, os.clock(), info, Config.net)
 	if not ok or not target or not character or not token then
+		deny(player, why or "no_start", st)
 		return
 	end
 	-- Charger la zone de départ chez le client AVANT de le déplacer (StreamingEnabled) ; peut suspendre.
@@ -273,12 +311,26 @@ local function onRestart(player: Player)
 	-- Revérification après la suspension (mort, réapparition, retour à pied, annulation, délai dépassé)
 	local after = restartInfo(player, player.Character)
 	after.sameCharacter = player.Parent ~= nil and player.Character == character
-	if not Policy.armRestart(st, token, os.clock(), after, Config.net) then
+	local armed, whyArm = Policy.armRestart(st, token, os.clock(), after, Config.net)
+	if not armed then
+		deny(player, whyArm, st)
 		return
 	end
 	local rootNow = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	-- une session freestyle ne survit jamais à une téléportation (manche de concours bornée)
-	FreestyleApi.endSession(player)
+	FreestyleApi.endSession(player, true)
+	-- Contrat de contrôle (socle) : AntiExploit.reposition déplace, impose la référence et prévient le client
+	-- (PositionCorrected) ; seul moyen de déplacer un joueur quand il existe.
+	if AntiExploit and type(AntiExploit.reposition) == "function" and rootNow then
+		local okMove, moved = pcall(AntiExploit.reposition, player, rootRefAt(character, target), "glisse_restart")
+		if okMove and moved then
+			Policy.cancelRestart(st) -- terminé (le délai entre deux demandes reste actif)
+			if RemoteRouter then
+				RemoteRouter.fire(Names.GlisseRestartOk, player, target)
+			end
+			return
+		end
+	end
 	if hasCloseWindow and rootNow then
 		-- Téléportation serveur, sans aucune fenêtre libre : référence AntiExploit = départ.
 		local ref = rootRefAt(character, target)
@@ -301,7 +353,12 @@ local function onRestart(player: Player)
 	watchArrival(player, character, st, token, target)
 end
 
-devTrackModel = DevTrack.build(Config)
+-- Piste d'essai : Studio ou attribut DevTracks seulement. En production, Workspace.Tracks est encore vide à ce moment
+-- (MountainBootstrap construit les pistes plus tard) : sans ce garde-fou, la piste d'essai et son SpawnLocation isolé
+-- étaient construits à chaque démarrage (revue transversale, C2).
+if RunService:IsStudio() or Workspace:GetAttribute("DevTracks") == true then
+	devTrackModel = DevTrack.build(Config)
+end
 
 if RemoteRouter then
 	-- Les arguments arrivent déjà validés (types, bornes, liste autorisée) et limités en fréquence.

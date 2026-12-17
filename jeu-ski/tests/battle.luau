@@ -198,6 +198,8 @@ H.test("portée : dégâts réduits au loin, expiration au-delà de la portée m
 	local evs = B.run(m, t, t + 2, 0.05)
 	local hit = B.find(evs, "hit")[1]
 	H.ok(hit, "touché à 120 studs")
+	H.ok(hit.pos ~= nil and hit.pos.Z > 0, "point d'impact fourni (chiffre de dégâts)")
+	H.ok(hit.from ~= nil, "position du tireur fournie (flèche de provenance)")
 	H.ok(hit.damage < sb.Damage and hit.damage >= sb.Damage * sb.MinDamageFraction, "dégâts à 120 studs : " .. hit.damage)
 	-- hors de portée : cible à 400 studs
 	local players2 = trio()
@@ -610,6 +612,73 @@ H.test("manches : départ de tout un camp pendant l'entracte = match interrompu"
 	local evs = m:update(t + 1)
 	H.eq(B.find(evs, "ended")[1].reason, "not_enough_players")
 	H.ok(m:results().aborted)
+end)
+
+H.test("zone qui rétrécit (mêlée) : rayon constant puis linéaire, dégâts hors cercle, protégés épargnés, élimination sans tueur", function()
+	local arena = { spawns = { v(-50, 1, 0), v(50, 1, 0), v(0, 1, 50), v(0, 1, -50) } } -- rayon sûr initial = 50 + marge
+	local players = {
+		{ key = "a", pos = v(0, 1, 0) },
+		{ key = "b", pos = v(400, 1, 0) }, -- très loin hors du cercle
+		{ key = "c", pos = v(0, 1, 10) },
+	}
+	local m, _, t = B.running("ffa", players, { arena = arena })
+	local rc = cfg.Ring
+	local r0 = 50 + rc.DefaultMargin
+	local limit = cfg.ModeRules.ffa.timeLimit
+	H.ok(math.abs(m:ringRadius(m.roundStart) - r0) < 1e-6, "rayon initial")
+	H.ok(math.abs(m:ringRadius(m.roundStart + limit * rc.StartFraction) - r0) < 1e-6, "constant avant le début du rétrécissement")
+	H.ok(math.abs(m:ringRadius(m.roundStart + limit) - r0 * rc.MinRadiusFraction) < 1e-6, "rayon final")
+	local mid = m:ringRadius(m.roundStart + limit * (rc.StartFraction + (1 - rc.StartFraction) / 2))
+	H.ok(mid < r0 and mid > r0 * rc.MinRadiusFraction, "décroissance linéaire")
+	-- b, hors du cercle : perd de la vie, a et c (dans le cercle) non
+	local evs = B.run(m, t, t + 4, 0.1)
+	H.ok(m.players.b.hp < cfg.MaxHealth, "dégâts de zone : " .. m.players.b.hp)
+	H.eq(m.players.a.hp, cfg.MaxHealth)
+	H.eq(m.players.c.hp, cfg.MaxHealth)
+	H.ok(math.abs((cfg.MaxHealth - m.players.b.hp) - rc.DamagePerSecond * 4) < rc.DamagePerSecond * 0.3, "dégâts ≈ DamagePerSecond × durée")
+	-- élimination par la zone : pas de tueur, pas de point
+	local evs2 = B.run(m, t + 4, t + 4 + cfg.MaxHealth / rc.DamagePerSecond + 1, 0.1)
+	local elim = B.find(evs2, "eliminated")[1] or B.find(evs, "eliminated")[1]
+	H.ok(elim, "éliminé par la zone")
+	H.eq(elim.killer, nil)
+	H.eq(m.players.b.deaths, 1)
+	H.eq(m:score("b"), 0)
+	-- un joueur protégé n'est pas blessé par la zone
+	local m2, _, t2 = B.running("ffa", players, { arena = arena })
+	local hpBefore = m2.players.b.hp -- (quelques dixièmes de seconde ont pu s'écouler après la fin de la protection de départ)
+	m2.players.b.protectedUntil = t2 + 100
+	B.run(m2, t2, t2 + 5, 0.1)
+	H.eq(m2.players.b.hp, hpBefore, "protégé : aucun dégât de zone")
+	-- modes sans zone : aucun cercle
+	local m3 = B.running("koth", { { key = "a" }, { key = "b" }, { key = "c" } }, { arena = { zones = {}, spawns = { v(0, 1, 0) } } })
+	H.eq(m3:ringRadius(m3.roundStart), nil)
+end)
+
+H.test("état personnel (snapshot) : valeurs serveur pour le HUD, scores par faction, manches", function()
+	local m, _, t = B.running("ffa", trio())
+	m.scores.a = 3
+	m.players.a.hp = 60.7
+	m.players.a.ammo = 4.9
+	m.players.a.score = 3
+	local s = m:snapshot("a", t)
+	H.eq(s.type, "status")
+	H.eq(s.phase, "running")
+	H.eq(s.hp, 60)
+	H.eq(s.ammo, 4)
+	H.eq(s.maxHp, cfg.MaxHealth)
+	H.eq(s.maxAmmo, sb.MaxAmmo)
+	H.eq(s.score, 3)
+	H.eq(s.scores["a"], 3)
+	H.ok(s.alive)
+	H.eq(s.round, 1)
+	H.eq(s.rounds, 1)
+	H.ok(s.roundEndsAt and s.roundEndsAt > t)
+	H.eq(s.protectedUntil, nil, "protection terminée")
+	H.eq(m:snapshot("ghost", t), nil)
+	-- mort : respawnAt présent
+	m.players.a.alive = false
+	m.players.a.respawnAt = t + 2
+	H.eq(m:snapshot("a", t).respawnAt, t + 2)
 end)
 
 H.finish("battle")

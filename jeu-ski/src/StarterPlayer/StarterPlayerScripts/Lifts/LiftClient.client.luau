@@ -12,8 +12,9 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local RideEvent = Remotes:WaitForChild("LiftRide") :: RemoteEvent
 local EndEvent = Remotes:WaitForChild("LiftEnd") :: RemoteEvent
 
+local BOARD_BLEND = 0.3 -- secondes d'interpolation vers le siège
 local player = Players.LocalPlayer
-local ride: { P: any, rider: any, lift: any }? = nil
+local ride: { P: any, rider: any, lift: any, fromCFrame: CFrame? }? = nil
 local conn: RBXScriptConnection? = nil
 
 -- Signal pour l'interface (session UI) : attributs du joueur local, lisibles par n'importe quel script client.
@@ -38,9 +39,25 @@ local function stop(reason: string)
 	player:SetAttribute("LiftLastEnd", reason)
 end
 
+-- Indice contextuel au premier trajet (UIController.hint("lift") : une fois par session ; absent ou en erreur : sans effet).
+local function liftHint()
+	local scripts = script.Parent and script.Parent.Parent
+	local ui = scripts and scripts:FindFirstChild("UIController")
+	if ui and ui:IsA("ModuleScript") then
+		local ok, mod = pcall(require, ui)
+		if ok and type(mod) == "table" and type(mod.hint) == "function" then
+			pcall(mod.hint, "lift")
+		end
+	end
+end
+
 RideEvent.OnClientEvent:Connect(function(info)
+	if type(info) ~= "table" then
+		return
+	end
+	task.defer(liftHint)
 	local lift = Lifts.get(info.liftId)
-	if type(info) ~= "table" or not lift then
+	if not lift then
 		return
 	end
 	if conn then
@@ -64,6 +81,10 @@ RideEvent.OnClientEvent:Connect(function(info)
 		if not r or not root or not hum then
 			return
 		end
+		if hum.Health <= 0 then
+			stop("dead") -- mort en trajet : on ne déplace plus le corps (le serveur libère aussi le siège)
+			return
+		end
 		local t = Workspace:GetServerTimeNow()
 		if t < r.rider.boardT then
 			return -- on attend le prochain porteur à la gare
@@ -77,7 +98,13 @@ RideEvent.OnClientEvent:Connect(function(info)
 		hum.PlatformStand = true
 		root.AssemblyLinearVelocity = Vector3.zero
 		root.AssemblyAngularVelocity = Vector3.zero
-		root.CFrame = CFrame.lookAt(Vector3.new(e.x, e.y, e.z), Vector3.new(e.x + r.P.dirX, e.y, e.z + r.P.dirZ))
+		local target = CFrame.lookAt(Vector3.new(e.x, e.y, e.z), Vector3.new(e.x + r.P.dirX, e.y, e.z + r.P.dirZ))
+		-- Embarquement en douceur : interpolation sur BOARD_BLEND secondes depuis la position réelle jusqu'au siège (pas de saut sec).
+		if not r.fromCFrame then
+			r.fromCFrame = root.CFrame
+		end
+		local f = math.clamp((t - r.rider.boardT) / BOARD_BLEND, 0, 1)
+		root.CFrame = if f < 1 then (r.fromCFrame :: CFrame):Lerp(target, f) else target
 	end)
 end)
 

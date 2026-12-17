@@ -116,7 +116,135 @@ k("ui.settings.volume_sfx.label", "Effets", "Effects", "Efectos", "Effekte", "Ef
 k("ui.settings.volume_ambience.label", "Ambiance", "Ambience", "Ambiente", "Atmosphäre", "Ambiente", "Ambiente")
 k("ui.settings.volume_voice.label", "Voix", "Voice", "Voces", "Stimmen", "Vozes", "Voci")
 k("ui.settings.volume_announcer.label", "Annonces", "Announcements", "Anuncios", "Ansagen", "Anúncios", "Annunci")
+-- Succès (Config/Achievements) : titre et description
+k("ach.first_descent.title", "Première descente", "First descent", "Primer descenso", "Erste Abfahrt", "Primeira descida", "Prima discesa")
+k(
+	"ach.first_descent.desc",
+	"Termine ta première descente.",
+	"Finish your first descent.",
+	"Termina tu primer descenso.",
+	"Beende deine erste Abfahrt.",
+	"Termina a tua primeira descida.",
+	"Completa la tua prima discesa."
+)
+k("ach.descents_50.title", "Habitué", "Regular", "Habitual", "Stammgast", "Habitual", "Habitué")
+k("ach.descents_50.desc", "Termine 50 descentes.", "Finish 50 descents.", "Termina 50 descensos.", "Beende 50 Abfahrten.", "Termina 50 descidas.", "Completa 50 discese.")
+k("ach.descents_250.title", "Légende locale", "Local legend", "Leyenda local", "Lokale Legende", "Lenda local", "Leggenda locale")
+k("ach.descents_250.desc", "Termine 250 descentes.", "Finish 250 descents.", "Termina 250 descensos.", "Beende 250 Abfahrten.", "Termina 250 descidas.", "Completa 250 discese.")
+k("ach.first_race_win.title", "Premier succès en course", "First race win", "Primera victoria", "Erster Rennsieg", "Primeira vitória", "Prima vittoria")
+k("ach.first_race_win.desc", "Gagne une course.", "Win a race.", "Gana una carrera.", "Gewinne ein Rennen.", "Vence uma corrida.", "Vinci una gara.")
+k("ach.podium_10.title", "Habitué du podium", "Podium regular", "Habitual del podio", "Podium-Stammgast", "Habitual do pódio", "Habitué del podio")
+k("ach.podium_10.desc", "Monte 10 fois sur le podium.", "Reach the podium 10 times.", "Sube al podio 10 veces.", "Erreiche das Podium 10 Mal.", "Chega ao pódio 10 vezes.", "Sali sul podio 10 volte.")
+k("ach.first_freestyle_combo.title", "Premier gros combo", "First big combo", "Primer gran combo", "Erste große Kombo", "Primeiro grande combo", "Prima grande combo")
+k(
+	"ach.first_freestyle_combo.desc",
+	"Marque 1500 points sur une session freestyle.",
+	"Score 1500 points in a freestyle session.",
+	"Consigue 1500 puntos en una sesión de freestyle.",
+	"Erziele 1500 Punkte in einer Freestyle-Session.",
+	"Marca 1500 pontos numa sessão de freestyle.",
+	"Segna 1500 punti in una sessione freestyle."
+)
+k("ach.tricks_10.title", "Acrobate", "Trickster", "Acróbata", "Akrobat", "Acrobata", "Acrobata")
+k("ach.tricks_10.desc", "Réussis 10 figures.", "Land 10 tricks.", "Aterriza 10 trucos.", "Lande 10 Tricks.", "Aterra 10 manobras.", "Atterra 10 trick.")
+k("ach.tricks_100.title", "Maître du snowpark", "Park master", "Maestro del parque", "Parkmeister", "Mestre do parque", "Maestro dello snowpark")
+k("ach.tricks_100.desc", "Réussis 100 figures.", "Land 100 tricks.", "Aterriza 100 trucos.", "Lande 100 Tricks.", "Aterra 100 manobras.", "Atterra 100 trick.")
+k("ach.all_greens.title", "Toutes les vertes", "All green runs", "Todas las verdes", "Alle grünen Pisten", "Todas as verdes", "Tutte le verdi")
+k(
+	"ach.all_greens.desc",
+	"Descends chaque piste verte au moins une fois.",
+	"Ride every green run at least once.",
+	"Baja cada pista verde al menos una vez.",
+	"Fahre jede grüne Piste mindestens einmal.",
+	"Desce cada pista verde pelo menos uma vez.",
+	"Scendi ogni pista verde almeno una volta."
+)
+k("ach.all_blues.title", "Toutes les bleues", "All blue runs", "Todas las azules", "Alle blauen Pisten", "Todas as azuis", "Tutte le blu")
+k(
+	"ach.all_blues.desc",
+	"Descends chaque piste bleue au moins une fois.",
+	"Ride every blue run at least once.",
+	"Baja cada pista azul al menos una vez.",
+	"Fahre jede blaue Piste mindestens einmal.",
+	"Desce cada pista azul pelo menos uma vez.",
+	"Scendi ogni pista blu almeno una volta."
+)
+k("ach.night_run.title", "Oiseau de nuit", "Night owl", "Ave nocturna", "Nachteule", "Ave noturna", "Nottambulo")
+k(
+	"ach.night_run.desc",
+	"Termine une descente de nuit.",
+	"Finish a night descent.",
+	"Termina un descenso nocturno.",
+	"Beende eine Nachtabfahrt.",
+	"Termina uma descida noturna.",
+	"Completa una discesa notturna."
+)
+k("ach.freeride_run.title", "Freerider", "Freerider", "Freerider", "Freerider", "Freerider", "Freerider")
+k(
+	"ach.freeride_run.desc",
+	"Termine une descente hors-piste.",
+	"Finish a freeride descent.",
+	"Termina un descenso freeride.",
+	"Beende eine Freeride-Abfahrt.",
+	"Termina uma descida freeride.",
+	"Completa una discesa freeride."
+)
+k("ach.lifts_100.title", "Accro aux remontées", "Lift addict", "Adicto a los remontes", "Liftfan", "Viciado em telecadeiras", "Patito degli impianti")
+k("ach.lifts_100.desc", "Prends 100 remontées mécaniques.", "Ride 100 lifts.", "Sube a 100 remontes.", "Fahre 100 Lifte.", "Apanha 100 telecadeiras.", "Prendi 100 impianti.")
+k("ach.explore_all_zones.title", "Explorateur", "Explorer", "Explorador", "Entdecker", "Explorador", "Esploratore")
+k(
+	"ach.explore_all_zones.desc",
+	"Découvre tous les points d'intérêt de la montagne.",
+	"Discover every point of interest on the mountain.",
+	"Descubre todos los puntos de interés de la montaña.",
+	"Entdecke alle Sehenswürdigkeiten des Berges.",
+	"Descobre todos os pontos de interesse da montanha.",
+	"Scopri tutti i punti d'interesse della montagna."
+)
+k("ach.career_level_10.title", "Niveau 10", "Level 10", "Nivel 10", "Stufe 10", "Nível 10", "Livello 10")
+k("ach.career_level_10.desc", "Atteins le niveau 10.", "Reach level 10.", "Alcanza el nivel 10.", "Erreiche Stufe 10.", "Atinge o nível 10.", "Raggiungi il livello 10.")
+k("ach.career_level_30.title", "Niveau 30", "Level 30", "Nivel 30", "Stufe 30", "Nível 30", "Livello 30")
+k("ach.career_level_30.desc", "Atteins le niveau 30.", "Reach level 30.", "Alcanza el nivel 30.", "Erreiche Stufe 30.", "Atinge o nível 30.", "Raggiungi il livello 30.")
+k("ach.battle_win_5.title", "Champion de la bataille", "Snowball champion", "Campeón de bolas de nieve", "Schneeball-Champion", "Campeão das bolas de neve", "Campione di palle di neve")
+k(
+	"ach.battle_win_5.desc",
+	"Gagne 5 batailles de neige.",
+	"Win 5 snowball battles.",
+	"Gana 5 batallas de nieve.",
+	"Gewinne 5 Schneeballschlachten.",
+	"Vence 5 batalhas de neve.",
+	"Vinci 5 battaglie di neve."
+)
+k("ach.slalom_20.title", "Gardien des portes", "Gate keeper", "Guardián de las puertas", "Torwächter", "Guardião das portas", "Custode dei paletti")
+k("ach.slalom_20.desc", "Termine 20 slaloms.", "Finish 20 slaloms.", "Termina 20 eslálones.", "Beende 20 Slaloms.", "Termina 20 slaloms.", "Completa 20 slalom.")
+k("ach.both_disciplines.title", "Deux planches", "Two boards", "Dos tablas", "Zwei Bretter", "Duas pranchas", "Due tavole")
+k(
+	"ach.both_disciplines.desc",
+	"Descends à ski et en snowboard.",
+	"Ride on both skis and snowboard.",
+	"Baja con esquís y con snowboard.",
+	"Fahre mit Ski und Snowboard.",
+	"Desce de esquis e de snowboard.",
+	"Scendi con gli sci e con lo snowboard."
+)
+k("ach.reputation_1000.title", "Réputation établie", "Well known", "Bien conocido", "Bekannt", "Bem conhecido", "Ben noto")
+k(
+	"ach.reputation_1000.desc",
+	"Gagne 1000 points de réputation.",
+	"Earn 1000 reputation points.",
+	"Gana 1000 puntos de reputación.",
+	"Verdiene 1000 Rufpunkte.",
+	"Ganha 1000 pontos de reputação.",
+	"Guadagna 1000 punti reputazione."
+)
+-- Événements en direct (Config/LiveEvents)
+k("live.xp_weekend.name", "Week-end double XP", "Double XP weekend", "Fin de semana de XP doble", "Doppel-XP-Wochenende", "Fim de semana de XP a dobrar", "Weekend doppia XP")
+k("live.daily_challenge.name", "Défi du jour", "Daily challenge", "Desafío del día", "Tagesherausforderung", "Desafio do dia", "Sfida del giorno")
+k("live.weekly_race.name", "Course de la communauté", "Community race", "Carrera de la comunidad", "Community-Rennen", "Corrida da comunidade", "Gara della community")
 k("ui.settings.camera_sensitivity.label", "Sensibilité caméra", "Camera sensitivity", "Sensibilidad de cámara", "Kameraempfindlichkeit", "Sensibilidade da câmara", "Sensibilità fotocamera")
+k("ui.settings.text_scale.label", "Taille du texte", "Text size", "Tamaño del texto", "Textgröße", "Tamanho do texto", "Dimensione del testo")
+k("ui.settings.turn_assist.label", "Aide au virage", "Turn assist", "Ayuda en curvas", "Kurvenhilfe", "Ajuda em curvas", "Aiuto in curva")
+k("ui.settings.camera_shake.label", "Secousses de caméra", "Camera shake", "Sacudidas de cámara", "Kamerawackeln", "Tremor da câmara", "Scosse della camera")
 k("ui.settings.assist.label", "Assistance", "Assist", "Asistencia", "Fahrhilfe", "Assistência", "Assistenza")
 k("ui.settings.assist_off.btn", "Aucune", "Off", "Ninguna", "Aus", "Nenhuma", "Nessuna")
 k("ui.settings.assist_light.btn", "Légère", "Light", "Ligera", "Leicht", "Ligeira", "Leggera")
@@ -474,6 +602,90 @@ k(
 	"Impossibile caricare la stagione. Riprova più tardi."
 )
 
+-- Menus sans friction : boutique, équipement, saison, réglages (états, solde, confirmation inline) ---
+k("ui.shop.balance.label", "Tes pièces", "Your coins", "Tus monedas", "Deine Münzen", "As tuas moedas", "Le tue monete")
+k("ui.shop.missing.label", "Il te manque {n} pièces", "You need {n} more coins", "Te faltan {n} monedas", "Dir fehlen {n} Münzen", "Faltam-te {n} moedas", "Ti mancano {n} monete")
+k("ui.shop.buying.btn", "Achat…", "Buying…", "Comprando…", "Kauf läuft…", "A comprar…", "Acquisto…")
+k(
+	"ui.shop.slot_empty.body",
+	"Rien en vente dans cet emplacement.",
+	"Nothing for sale in this slot.",
+	"No hay nada a la venta en esta ranura.",
+	"In diesem Slot ist nichts im Angebot.",
+	"Nada à venda neste espaço.",
+	"Niente in vendita in questo slot."
+)
+k(
+	"ui.shop.error.body",
+	"Impossible de charger la boutique.",
+	"Could not load the shop.",
+	"No se pudo cargar la tienda.",
+	"Der Shop konnte nicht geladen werden.",
+	"Não foi possível carregar a loja.",
+	"Impossibile caricare il negozio."
+)
+k(
+	"ui.equip.slot_empty.body",
+	"Rien dans cet emplacement. Passe par la Boutique !",
+	"Nothing in this slot. Visit the Shop!",
+	"Nada en esta ranura. ¡Pasa por la Tienda!",
+	"Nichts in diesem Slot. Schau im Shop vorbei!",
+	"Nada neste espaço. Passa pela Loja!",
+	"Niente in questo slot. Passa dal Negozio!"
+)
+k(
+	"ui.equip.error.body",
+	"Impossible de charger ton équipement.",
+	"Could not load your equipment.",
+	"No se pudo cargar tu equipo.",
+	"Deine Ausrüstung konnte nicht geladen werden.",
+	"Não foi possível carregar o teu equipamento.",
+	"Impossibile caricare il tuo equipaggiamento."
+)
+k(
+	"ui.season.empty.body",
+	"Aucune saison en cours pour le moment.",
+	"No season running right now.",
+	"No hay temporada en curso ahora.",
+	"Gerade läuft keine Saison.",
+	"Sem temporada em curso de momento.",
+	"Nessuna stagione in corso al momento."
+)
+k("ui.season.premium_only.tag", "Premium requis", "Premium only", "Solo Premium", "Nur Premium", "Só Premium", "Solo Premium")
+k("ui.common.cancel.btn", "Annuler", "Cancel", "Cancelar", "Abbrechen", "Cancelar", "Annulla")
+k("ui.settings.reset_confirm.btn", "Confirmer", "Confirm", "Confirmar", "Bestätigen", "Confirmar", "Conferma")
+k(
+	"ui.settings.reset_ask.hint",
+	"Remettre tous les réglages par défaut ?",
+	"Reset all settings to default?",
+	"¿Restablecer todos los ajustes?",
+	"Alle Einstellungen zurücksetzen?",
+	"Repor todas as definições?",
+	"Ripristinare tutte le impostazioni?"
+)
+k(
+	"ui.settings.reset_done.label",
+	"Réglages remis par défaut",
+	"Settings reset to default",
+	"Ajustes restablecidos",
+	"Einstellungen zurückgesetzt",
+	"Definições repostas",
+	"Impostazioni ripristinate"
+)
+k(
+	"ui.settings.pad.hint",
+	"Manette : gauche / droite sur un curseur pour le régler.",
+	"Gamepad: press left / right on a slider to adjust it.",
+	"Mando: izquierda / derecha en un control deslizante para ajustarlo.",
+	"Controller: Links / Rechts auf einem Regler zum Einstellen.",
+	"Comando: esquerda / direita num cursor para ajustar.",
+	"Controller: sinistra / destra su un cursore per regolarlo."
+)
+
+-- Ambiance : événements annoncés par le serveur (Notify). Le texte indique la durée de préavis de Config/Ambiences.Events.Storm
+-- (120 s = « 2 min ») : un test échoue si le préavis change sans que ce texte soit mis à jour.
+k("ambiance.storm_warning", "Tempête dans 2 min", "Storm in 2 min", "Tormenta en 2 min", "Sturm in 2 Min.", "Tempestade em 2 min", "Tempesta tra 2 min")
+
 -- Courses : erreurs serveur (Notify), lobby, résultats ------------------------------------------
 k(
 	"race.error.cooldown",
@@ -494,15 +706,6 @@ k(
 	"Sei già in una gara."
 )
 k("race.error.unknown_track", "Piste inconnue.", "Unknown track.", "Pista desconocida.", "Unbekannte Piste.", "Pista desconhecida.", "Pista sconosciuta.")
-k(
-	"race.error.track_locked",
-	"Piste verrouillée : niveau ou licence requis.",
-	"Track locked: level or licence required.",
-	"Pista bloqueada: nivel o licencia requeridos.",
-	"Piste gesperrt: Stufe oder Lizenz erforderlich.",
-	"Pista bloqueada: nível ou licença necessários.",
-	"Pista bloccata: livello o licenza richiesti."
-)
 k("race.error.bad_mode", "Mode de course invalide.", "Invalid race mode.", "Modo de carrera no válido.", "Ungültiger Rennmodus.", "Modo de corrida inválido.", "Modalità di gara non valida.")
 k(
 	"race.error.mode_unavailable",
@@ -663,12 +866,12 @@ k("ui.race.close.btn", "OK", "OK", "OK", "OK", "OK", "OK")
 -- Bataille, classements ---------------------------------------------------------------------------
 k(
 	"race.error.track_locked",
-	"Cette piste n'est pas encore débloquée.",
-	"This track is not unlocked yet.",
-	"Esta pista aún no está desbloqueada.",
-	"Diese Piste ist noch nicht freigeschaltet.",
-	"Esta pista ainda não está desbloqueada.",
-	"Questa pista non è ancora sbloccata."
+	"Piste verrouillée : niveau ou licence requis.",
+	"Track locked: level or licence required.",
+	"Pista bloqueada: nivel o licencia requeridos.",
+	"Piste gesperrt: Stufe oder Lizenz erforderlich.",
+	"Pista bloqueada: nível ou licença necessários.",
+	"Pista bloccata: livello o licenza richiesti."
 )
 k("ui.battle.mode_ffa.btn", "Chacun pour soi", "Free for all", "Todos contra todos", "Jeder gegen jeden", "Todos contra todos", "Tutti contro tutti")
 k("ui.battle.mode_teams.btn", "Équipes", "Teams", "Equipos", "Teams", "Equipas", "Squadre")
@@ -682,6 +885,26 @@ k("ui.battle.result.title", "Bataille terminée", "Battle over", "Batalla termin
 k("ui.battle.win.label", "Victoire !", "Victory!", "¡Victoria!", "Sieg!", "Vitória!", "Vittoria!")
 k("ui.battle.lose.label", "Défaite", "Defeat", "Derrota", "Niederlage", "Derrota", "Sconfitta")
 k("ui.battle.draw.label", "Match nul", "Draw", "Empate", "Unentschieden", "Empate", "Pareggio")
+k(
+	"ui.battle.hud.eliminated.label",
+	"Éliminé · retour dans {s} s",
+	"Eliminated · back in {s}s",
+	"Eliminado · vuelves en {s} s",
+	"Ausgeschieden · zurück in {s} s",
+	"Eliminado · voltas em {s} s",
+	"Eliminato · rientro tra {s} s"
+)
+k("ui.battle.hud.ring_out.label", "Hors de la zone !", "Outside the zone!", "¡Fuera de la zona!", "Außerhalb der Zone!", "Fora da zona!", "Fuori dalla zona!")
+k("ui.battle.hud.round.label", "Manche {n}/{total}", "Round {n}/{total}", "Ronda {n}/{total}", "Runde {n}/{total}", "Ronda {n}/{total}", "Round {n}/{total}")
+k("ui.battle.hud.round_start.label", "Manche {n} !", "Round {n}!", "¡Ronda {n}!", "Runde {n}!", "Ronda {n}!", "Round {n}!")
+k("ui.battle.hud.go.label", "C'est parti !", "Go!", "¡Ya!", "Los!", "Já!", "Via!")
+k("ui.battle.hud.round_won.label", "Manche remportée", "Round won", "Ronda ganada", "Runde gewonnen", "Ronda ganha", "Round vinto")
+k("ui.battle.hud.round_over.label", "Fin de manche", "Round over", "Fin de ronda", "Rundenende", "Fim de ronda", "Fine round")
+k("ui.battle.hud.ammo.label", "Boules {n}/{max}", "Snowballs {n}/{max}", "Bolas {n}/{max}", "Schneebälle {n}/{max}", "Bolas {n}/{max}", "Palle {n}/{max}")
+k("ui.battle.hud.score.label", "Score {n}", "Score {n}", "Puntos {n}", "Punkte {n}", "Pontos {n}", "Punti {n}")
+k("ui.battle.hud.protected.label", "Protégé", "Protected", "Protegido", "Geschützt", "Protegido", "Protetto")
+k("ui.battle.hud.throw.btn", "Lancer", "Throw", "Lanzar", "Werfen", "Lançar", "Lancia")
+k("ui.battle.hud.fort.label", "Fort {name}", "Fort {name}", "Fuerte {name}", "Fort {name}", "Forte {name}", "Forte {name}")
 k("ui.battle.aborted.label", "Match interrompu", "Match interrupted", "Partida interrumpida", "Match abgebrochen", "Partida interrompida", "Partita interrotta")
 k("ui.battle.rank.label", "Place {n}", "Place {n}", "Puesto {n}", "Platz {n}", "Lugar {n}", "Posto {n}")
 k("ui.battle.score.label", "Score : {n}", "Score: {n}", "Puntos: {n}", "Punkte: {n}", "Pontos: {n}", "Punti: {n}")
@@ -737,6 +960,12 @@ k(
 	"Calendário indisponível agora.",
 	"Calendario non disponibile al momento."
 )
+k("ui.missions.done.btn", "Récupérée", "Claimed", "Reclamada", "Abgeholt", "Resgatada", "Riscossa")
+k("ui.boards.unranked.label", "Pas encore classé", "Not ranked yet", "Aún sin clasificar", "Noch nicht platziert", "Ainda sem lugar", "Non ancora in classifica")
+k("ui.events.live.tag", "En cours", "Live", "En curso", "Läuft", "A decorrer", "In corso")
+k("ui.events.soon.tag", "À venir", "Upcoming", "Próximo", "Demnächst", "Em breve", "In arrivo")
+k("ui.events.ended.tag", "Terminé", "Ended", "Terminado", "Beendet", "Terminado", "Concluso")
+k("ui.events.ended.label", "Événement terminé", "Event ended", "Evento terminado", "Event beendet", "Evento terminado", "Evento concluso")
 k("ui.events.announce.label", "{name} dans {n} min", "{name} in {n} min", "{name} en {n} min", "{name} in {n} Min.", "{name} em {n} min", "{name} tra {n} min")
 k("ui.events.start.label", "{name} commence !", "{name} is starting!", "¡{name} empieza!", "{name} beginnt!", "{name} começou!", "{name} inizia!")
 
@@ -834,5 +1063,941 @@ k(
 	"Ronda {round}/{rounds} · {time} · Total {total}",
 	"Manche {round}/{rounds} · {time} · Totale {total}"
 )
+
+-- Retours de gains, niveau, rang ---------------------------------------------------------------
+k("ui.progress.level.label", "Niveau {n} !", "Level {n}!", "¡Nivel {n}!", "Stufe {n}!", "Nível {n}!", "Livello {n}!")
+k("ui.progress.rank.label", "Nouveau rang : {rank}", "New rank: {rank}", "Nuevo rango: {rank}", "Neuer Rang: {rank}", "Novo rank: {rank}", "Nuovo rango: {rank}")
+k("ui.input.key_space.label", "Espace", "Space", "Espacio", "Leertaste", "Espaço", "Spazio")
+
+k("ui.race.false_start.label", "Faux départ !", "False start!", "¡Salida falsa!", "Fehlstart!", "Falsa partida!", "Falsa partenza!")
+
+-- Fin de descente / découverte (DescentResult) -----------------------------------------------------
+k("descent.result.done", "Descente terminée", "Run complete", "Descenso terminado", "Abfahrt beendet", "Descida concluída", "Discesa completata")
+k("descent.result.record", "Nouveau record personnel !", "New personal best!", "¡Nuevo récord personal!", "Neuer persönlicher Rekord!", "Novo recorde pessoal!", "Nuovo record personale!")
+k("descent.result.reputation", "+{n} réputation", "+{n} reputation", "+{n} reputación", "+{n} Ruf", "+{n} reputação", "+{n} reputazione")
+k(
+	"descent.result.cooldown",
+	"Prochaine récompense dans {s} s",
+	"Next reward in {s} s",
+	"Próxima recompensa en {s} s",
+	"Nächste Belohnung in {s} s",
+	"Próxima recompensa em {s} s",
+	"Prossima ricompensa tra {s} s"
+)
+k(
+	"descent.result.too_short",
+	"Descente trop courte : pas de récompense",
+	"Run too short: no reward",
+	"Descenso demasiado corto: sin recompensa",
+	"Abfahrt zu kurz: keine Belohnung",
+	"Descida demasiado curta: sem recompensa",
+	"Discesa troppo breve: nessuna ricompensa"
+)
+k(
+	"descent.result.daily_cap",
+	"Plafond du jour atteint : plus de gains aujourd'hui",
+	"Daily limit reached: no more rewards today",
+	"Límite diario alcanzado: sin más recompensas hoy",
+	"Tageslimit erreicht: heute keine Belohnungen mehr",
+	"Limite diário atingido: sem mais recompensas hoje",
+	"Limite giornaliero raggiunto: niente più ricompense oggi"
+)
+k(
+	"descent.result.error",
+	"Récompense indisponible pour le moment",
+	"Reward unavailable right now",
+	"Recompensa no disponible ahora",
+	"Belohnung gerade nicht verfügbar",
+	"Recompensa indisponível agora",
+	"Ricompensa non disponibile ora"
+)
+k("descent.result.poi", "Lieu découvert : {name}", "Place discovered: {name}", "Lugar descubierto: {name}", "Ort entdeckt: {name}", "Local descoberto: {name}", "Luogo scoperto: {name}")
+k("descent.result.poi_generic", "Nouveau lieu découvert", "New place discovered", "Nuevo lugar descubierto", "Neuer Ort entdeckt", "Novo local descoberto", "Nuovo luogo scoperto")
+
+-- Glisse (session Glisse) : HUD de glisse, retour au départ, aide des commandes --------------------------------------
+
+-- Écran de chargement (ReplicatedFirst/LoadingScreen) ---
+k("ui.loading.assets.label", "Chargement des pistes…", "Loading the slopes…", "Cargando las pistas…", "Pisten werden geladen…", "A carregar as pistas…", "Caricamento delle piste…")
+k(
+	"ui.loading.world.label",
+	"Préparation de la montagne…",
+	"Preparing the mountain…",
+	"Preparando la montaña…",
+	"Berg wird vorbereitet…",
+	"A preparar a montanha…",
+	"Preparazione della montagna…"
+)
+k(
+	"ui.loading.profile.label",
+	"Récupération de ton profil…",
+	"Fetching your profile…",
+	"Recuperando tu perfil…",
+	"Dein Profil wird geladen…",
+	"A obter o teu perfil…",
+	"Recupero del tuo profilo…"
+)
+k("ui.loading.ready.label", "C'est parti !", "Let's go!", "¡Vamos!", "Los geht's!", "Vamos lá!", "Si parte!")
+k("ui.loading.tip.title", "Astuce", "Tip", "Consejo", "Tipp", "Dica", "Consiglio")
+k(
+	"ui.loading.tip_1.hint",
+	"Freine avant les virages serrés pour garder le contrôle.",
+	"Brake before tight turns to stay in control.",
+	"Frena antes de las curvas cerradas para mantener el control.",
+	"Bremse vor engen Kurven, um die Kontrolle zu behalten.",
+	"Trava antes das curvas fechadas para manteres o controlo.",
+	"Frena prima delle curve strette per restare in controllo."
+)
+k(
+	"ui.loading.tip_2.hint",
+	"Les remontées te ramènent en haut des pistes.",
+	"Lifts take you back to the top of the slopes.",
+	"Los remontes te llevan a lo alto de las pistas.",
+	"Lifte bringen dich wieder nach oben.",
+	"Os teleféricos levam-te ao topo das pistas.",
+	"Gli impianti ti riportano in cima alle piste."
+)
+k(
+	"ui.loading.tip_3.hint",
+	"Explore la montagne : chaque zone découverte compte.",
+	"Explore the mountain: every discovered zone counts.",
+	"Explora la montaña: cada zona descubierta cuenta.",
+	"Erkunde den Berg: Jede entdeckte Zone zählt.",
+	"Explora a montanha: cada zona descoberta conta.",
+	"Esplora la montagna: ogni zona scoperta conta."
+)
+k(
+	"ui.loading.tip_4.hint",
+	"Passe tous les points de contrôle pour valider ta course.",
+	"Pass every checkpoint to validate your race.",
+	"Pasa todos los puntos de control para validar tu carrera.",
+	"Passiere alle Kontrollpunkte, damit dein Rennen zählt.",
+	"Passa todos os pontos de controlo para validar a corrida.",
+	"Passa tutti i checkpoint per convalidare la gara."
+)
+k(
+	"ui.loading.tip_5.hint",
+	"Attends le signal : un faux départ est sanctionné.",
+	"Wait for the signal: a false start is penalised.",
+	"Espera la señal: una salida falsa se penaliza.",
+	"Warte auf das Signal: Fehlstarts werden bestraft.",
+	"Espera pelo sinal: uma falsa partida é penalizada.",
+	"Aspetta il segnale: la falsa partenza è penalizzata."
+)
+k(
+	"ui.loading.tip_6.hint",
+	"Enchaîne les figures pour faire monter ton combo.",
+	"Chain tricks to build up your combo.",
+	"Encadena trucos para subir tu combo.",
+	"Verkette Tricks, um dein Combo zu steigern.",
+	"Encadeia manobras para subir o teu combo.",
+	"Concatena le figure per far salire il combo."
+)
+k(
+	"ui.loading.tip_7.hint",
+	"Les missions du jour se renouvellent chaque jour.",
+	"Daily missions refresh every day.",
+	"Las misiones diarias se renuevan cada día.",
+	"Tagesmissionen erneuern sich jeden Tag.",
+	"As missões diárias renovam-se todos os dias.",
+	"Le missioni giornaliere si rinnovano ogni giorno."
+)
+k(
+	"ui.loading.tip_8.hint",
+	"En bataille, vise bien : chaque boule de neige compte.",
+	"In battle, aim well: every snowball counts.",
+	"En batalla, apunta bien: cada bola de nieve cuenta.",
+	"Im Kampf gut zielen: Jeder Schneeball zählt.",
+	"Na batalha, mira bem: cada bola de neve conta.",
+	"In battaglia mira bene: ogni palla di neve conta."
+)
+k(
+	"ui.loading.tip_9.hint",
+	"Règle le son et les effets dans les Paramètres.",
+	"Adjust sound and effects in Settings.",
+	"Ajusta el sonido y los efectos en Ajustes.",
+	"Stelle Ton und Effekte in den Einstellungen ein.",
+	"Ajusta o som e os efeitos nas Definições.",
+	"Regola audio ed effetti nelle Impostazioni."
+)
+k(
+	"ui.loading.tip_10.hint",
+	"Tu peux revoir le tutoriel depuis les Paramètres.",
+	"You can replay the tutorial from Settings.",
+	"Puedes repetir el tutorial desde Ajustes.",
+	"Das Tutorial kannst du in den Einstellungen wiederholen.",
+	"Podes rever o tutorial nas Definições.",
+	"Puoi rivedere il tutorial dalle Impostazioni."
+)
+k(
+	"ui.loading.tip_11.hint",
+	"Aucun achat ne donne d'avantage en course.",
+	"No purchase gives an advantage in a race.",
+	"Ninguna compra da ventaja en carrera.",
+	"Kein Kauf verschafft dir einen Vorteil im Rennen.",
+	"Nenhuma compra dá vantagem numa corrida.",
+	"Nessun acquisto dà vantaggio in gara."
+)
+
+-- Indices contextuels, états communs ---
+k(
+	"ui.hint.freestyle.body",
+	"Dans une zone freestyle, saute puis enchaîne les figures. Une bonne réception garde ton combo.",
+	"In a freestyle zone, jump and chain tricks. A clean landing keeps your combo.",
+	"En una zona freestyle, salta y encadena trucos. Una buena caída mantiene tu combo.",
+	"In einer Freestyle-Zone springst du und verkettest Tricks. Eine saubere Landung hält dein Combo.",
+	"Numa zona freestyle, salta e encadeia manobras. Uma boa aterragem mantém o teu combo.",
+	"In una zona freestyle salta e concatena le figure. Un buon atterraggio mantiene il combo."
+)
+k(
+	"ui.hint.lift.body",
+	"Monte à bord de la remontée pour rejoindre le haut de la montagne, puis redescends.",
+	"Board the lift to reach the top of the mountain, then ride back down.",
+	"Sube al remonte para llegar a lo alto de la montaña y vuelve a bajar.",
+	"Steige in den Lift, um den Gipfel zu erreichen, und fahre wieder hinab.",
+	"Sobe ao teleférico para chegar ao topo da montanha e volta a descer.",
+	"Sali sull'impianto per raggiungere la cima della montagna, poi scendi."
+)
+k(
+	"ui.hint.map.body",
+	"La carte montre les pistes, les remontées et les zones à découvrir. Explore pour les révéler.",
+	"The map shows slopes, lifts and zones to discover. Explore to reveal them.",
+	"El mapa muestra pistas, remontes y zonas por descubrir. Explora para revelarlas.",
+	"Die Karte zeigt Pisten, Lifte und Zonen zum Entdecken. Erkunde, um sie aufzudecken.",
+	"O mapa mostra pistas, teleféricos e zonas por descobrir. Explora para as revelar.",
+	"La mappa mostra piste, impianti e zone da scoprire. Esplora per rivelarle."
+)
+k(
+	"ui.hint.race.body",
+	"Passe les points de contrôle dans l'ordre. Attends le signal de départ pour éviter la pénalité.",
+	"Pass the checkpoints in order. Wait for the start signal to avoid a penalty.",
+	"Pasa los puntos de control en orden. Espera la señal de salida para evitar la penalización.",
+	"Passiere die Kontrollpunkte der Reihe nach. Warte aufs Startsignal, um Strafen zu vermeiden.",
+	"Passa os pontos de controlo por ordem. Espera pelo sinal de partida para evitar a penalização.",
+	"Passa i checkpoint in ordine. Aspetta il segnale di partenza per evitare la penalità."
+)
+k("ui.common.retry.btn", "Réessayer", "Retry", "Reintentar", "Erneut versuchen", "Tentar de novo", "Riprova")
+k("ui.common.loading.body", "Chargement…", "Loading…", "Cargando…", "Wird geladen…", "A carregar…", "Caricamento…")
+k(
+	"ui.common.empty.body",
+	"Rien à afficher pour le moment.",
+	"Nothing to show for now.",
+	"Nada que mostrar por ahora.",
+	"Im Moment gibt es nichts anzuzeigen.",
+	"Nada para mostrar por agora.",
+	"Niente da mostrare per ora."
+)
+k(
+	"ui.hud.compass.label",
+	"Direction du prochain point",
+	"Direction of next checkpoint",
+	"Dirección del siguiente punto",
+	"Richtung des nächsten Punkts",
+	"Direção do próximo ponto",
+	"Direzione del prossimo punto"
+)
+
+-- Menus sans friction : Jouer, Carte, Tutoriel ----------------------------------------------------
+k(
+	"ui.play.error.body",
+	"Impossible d'afficher les pistes.",
+	"Couldn't load the runs.",
+	"No se pudieron cargar las pistas.",
+	"Pisten konnten nicht geladen werden.",
+	"Não foi possível carregar as pistas.",
+	"Impossibile caricare le piste."
+)
+k(
+	"ui.play.join_failed.body",
+	"Inscription impossible, réessaie.",
+	"Couldn't join, try again.",
+	"No se pudo unir, inténtalo de nuevo.",
+	"Beitritt fehlgeschlagen, versuch es erneut.",
+	"Não foi possível entrar, tenta de novo.",
+	"Iscrizione non riuscita, riprova."
+)
+k("ui.map.you.label", "Vous êtes ici", "You are here", "Estás aquí", "Du bist hier", "Estás aqui", "Sei qui")
+k(
+	"ui.map.error.body",
+	"Impossible d'afficher la carte.",
+	"Couldn't load the map.",
+	"No se pudo cargar el mapa.",
+	"Karte konnte nicht geladen werden.",
+	"Não foi possível carregar o mapa.",
+	"Impossibile caricare la mappa."
+)
+k("ui.tuto.skip.btn", "Passer", "Skip", "Omitir", "Überspringen", "Saltar", "Salta")
+k(
+	"ui.tuto.skip_pad.hint",
+	"Manette : Select pour passer le tutoriel",
+	"Gamepad: Select to skip the tutorial",
+	"Mando: Select para omitir el tutorial",
+	"Gamepad: Select zum Überspringen",
+	"Comando: Select para saltar o tutorial",
+	"Controller: Select per saltare il tutorial"
+)
+-- Glisse (session Glisse) : HUD de glisse, retour au départ, aide des commandes --------------------------------------
+k("ui.glisse.restart.btn", "Recommencer", "Restart", "Reiniciar", "Neustart", "Recomeçar", "Ricomincia")
+k("ui.glisse.walk.btn", "À pied", "Walk", "A pie", "Zu Fuß", "A pé", "A piedi")
+k("ui.glisse.ride.btn", "Chausser", "Gear up", "Equiparse", "Anschnallen", "Equipar", "Calza")
+k("ui.glisse.jump.btn", "Saut", "Jump", "Salto", "Sprung", "Salto", "Salto")
+k("ui.glisse.trick.btn", "Figure", "Trick", "Truco", "Trick", "Manobra", "Trick")
+k("ui.glisse.grab.btn", "Grab", "Grab", "Grab", "Grab", "Grab", "Grab")
+k("ui.glisse.best.label", "Meilleur : {time}", "Best: {time}", "Mejor: {time}", "Bestzeit: {time}", "Melhor: {time}", "Migliore: {time}")
+k("ui.glisse.start.hint", "Départ !", "Go!", "¡Salida!", "Los!", "Partida!", "Via!")
+k("ui.glisse.finish.hint", "Arrivée : {time}", "Finish: {time}", "Llegada: {time}", "Ziel: {time}", "Chegada: {time}", "Arrivo: {time}")
+k(
+	"ui.glisse.new_best.hint",
+	"Arrivée : {time}, meilleur temps !",
+	"Finish: {time}, new best!",
+	"Llegada: {time}, ¡mejor tiempo!",
+	"Ziel: {time}, neue Bestzeit!",
+	"Chegada: {time}, melhor tempo!",
+	"Arrivo: {time}, miglior tempo!"
+)
+k(
+	"ui.glisse.crash.hint",
+	"Chute ! Saut pour te relever",
+	"Wipeout! Jump to get up",
+	"¡Caída! Salta para levantarte",
+	"Sturz! Springen zum Aufstehen",
+	"Queda! Salta para te levantares",
+	"Caduta! Salta per rialzarti"
+)
+k("ui.glisse.switch.hint", "Réception switch", "Switch landing", "Aterrizaje switch", "Switch-Landung", "Aterragem switch", "Atterraggio switch")
+k("ui.glisse.zone.hint", "Zone piétonne : à pied", "Walking zone: on foot", "Zona peatonal: a pie", "Fußgängerzone: zu Fuß", "Zona pedonal: a pé", "Zona pedonale: a piedi")
+k("ui.glisse.walking.label", "À pied ({key} : chausser)", "On foot ({key}: gear up)", "A pie ({key}: equiparse)", "Zu Fuß ({key}: anschnallen)", "A pé ({key}: equipar)", "A piedi ({key}: calza)")
+k(
+	"ui.glisse.restart_wait.hint",
+	"Patiente {s} s avant de recommencer",
+	"Wait {s} s before restarting",
+	"Espera {s} s para reiniciar",
+	"Warte {s} s bis zum Neustart",
+	"Espera {s} s para recomeçar",
+	"Attendi {s} s per ricominciare"
+)
+k(
+	"ui.glisse.restart_lift.hint",
+	"Impossible sur la remontée",
+	"Not possible on a lift",
+	"No es posible en el remonte",
+	"Nicht im Lift möglich",
+	"Impossível no teleférico",
+	"Impossibile sull'impianto"
+)
+k(
+	"ui.glisse.restart_competition.hint",
+	"Impossible pendant une compétition",
+	"Not possible during a competition",
+	"No es posible durante una competición",
+	"Nicht während eines Wettkampfs möglich",
+	"Impossível durante uma competição",
+	"Impossibile durante una gara"
+)
+k(
+	"ui.glisse.restart_zone.hint",
+	"Impossible dans cette zone",
+	"Not possible in this area",
+	"No es posible en esta zona",
+	"In diesem Bereich nicht möglich",
+	"Impossível nesta zona",
+	"Impossibile in questa zona"
+)
+k(
+	"ui.glisse.restart_offtrack.hint",
+	"Rejoins une piste pour recommencer",
+	"Reach a slope to restart",
+	"Vuelve a una pista para reiniciar",
+	"Geh auf eine Piste für den Neustart",
+	"Volta a uma pista para recomeçar",
+	"Raggiungi una pista per ricominciare"
+)
+k("ui.glisse.restart_walk.hint", "Chausse d'abord tes skis", "Gear up first", "Equípate primero", "Schnall zuerst an", "Equipa-te primeiro", "Prima calza l'attrezzatura")
+k(
+	"ui.glisse.restart_denied.hint",
+	"Retour au départ impossible pour l'instant",
+	"Can't return to the start right now",
+	"No puedes volver a la salida ahora",
+	"Rückkehr zum Start gerade nicht möglich",
+	"Não podes voltar à partida agora",
+	"Impossibile tornare alla partenza ora"
+)
+k(
+	"ui.glisse.freestyle.hint",
+	"Freestyle : {score} pts ({tricks} figures)",
+	"Freestyle: {score} pts ({tricks} tricks)",
+	"Freestyle: {score} pts ({tricks} trucos)",
+	"Freestyle: {score} Pkt. ({tricks} Tricks)",
+	"Freestyle: {score} pts ({tricks} manobras)",
+	"Freestyle: {score} pt ({tricks} trick)"
+)
+k(
+	"ui.glisse.freestyle_rewarded.hint",
+	"Freestyle : {score} pts ({tricks} figures), récompense versée",
+	"Freestyle: {score} pts ({tricks} tricks), reward paid",
+	"Freestyle: {score} pts ({tricks} trucos), recompensa pagada",
+	"Freestyle: {score} Pkt. ({tricks} Tricks), Belohnung erhalten",
+	"Freestyle: {score} pts ({tricks} manobras), recompensa paga",
+	"Freestyle: {score} pt ({tricks} trick), ricompensa versata"
+)
+k(
+	"ui.glisse.help_kb.hint",
+	"Q/D virer · Z vitesse · S frein · Espace saut · Maj figure · F grab",
+	"A/D turn · W speed · S brake · Space jump · Shift trick · F grab",
+	"A/D girar · W velocidad · S frenar · Espacio salto · Mayús truco",
+	"A/D lenken · W Tempo · S bremsen · Leertaste Sprung · Umsch Trick",
+	"A/D virar · W velocidade · S travar · Espaço salto · Shift manobra",
+	"A/D curva · W velocità · S freno · Spazio salto · Maiusc trick"
+)
+k(
+	"ui.glisse.help_kb2.hint",
+	"R recommencer · G à pied · 1/2 ski ou snowboard",
+	"R restart · G walk · 1/2 ski or snowboard",
+	"R reiniciar · G a pie · 1/2 esquí o snowboard",
+	"R Neustart · G zu Fuß · 1/2 Ski oder Snowboard",
+	"R recomeçar · G a pé · 1/2 esqui ou snowboard",
+	"R ricomincia · G a piedi · 1/2 sci o snowboard"
+)
+k(
+	"ui.glisse.help_pad.hint",
+	"LS virer · RT vitesse · LT frein · A saut · R1 figure · B grab",
+	"LS turn · RT speed · LT brake · A jump · R1 trick · B grab",
+	"LS girar · RT velocidad · LT frenar · A salto · R1 truco · B grab",
+	"LS lenken · RT Tempo · LT bremsen · A Sprung · R1 Trick · B Grab",
+	"LS virar · RT velocidade · LT travar · A salto · R1 manobra · B grab",
+	"LS curva · RT velocità · LT freno · A salto · R1 trick · B grab"
+)
+k(
+	"ui.glisse.help_pad2.hint",
+	"X recommencer · Y discipline · L3 à pied",
+	"X restart · Y discipline · L3 walk",
+	"X reiniciar · Y disciplina · L3 a pie",
+	"X Neustart · Y Disziplin · L3 zu Fuß",
+	"X recomeçar · Y disciplina · L3 a pé",
+	"X ricomincia · Y disciplina · L3 a piedi"
+)
+k("ui.glisse.snow_damee.tag", "Damée", "Groomed", "Pisada", "Präpariert", "Batida", "Battuta")
+k("ui.glisse.snow_poudreuse.tag", "Poudreuse", "Powder", "Polvo", "Pulver", "Pó", "Polvere")
+k("ui.glisse.snow_glacee.tag", "Glacée", "Icy", "Helada", "Vereist", "Gelada", "Ghiacciata")
+k("ui.glisse.snow_profonde.tag", "Profonde", "Deep", "Profunda", "Tief", "Funda", "Profonda")
+k("ui.glisse.snow_bosselee.tag", "Bosses", "Moguls", "Baches", "Buckel", "Bossas", "Gobbe")
+k("ui.glisse.snow_fraiche.tag", "Fraîche", "Fresh", "Fresca", "Neuschnee", "Fresca", "Fresca")
+k("ui.glisse.snow_artificielle.tag", "Artificielle", "Man-made", "Artificial", "Kunstschnee", "Artificial", "Artificiale")
+k("ui.glisse.mode_crash.tag", "Chute", "Wipeout", "Caída", "Sturz", "Queda", "Caduta")
+k("ui.glisse.mode_air.tag", "En l'air", "Airborne", "En el aire", "In der Luft", "No ar", "In aria")
+k("ui.glisse.mode_skid.tag", "Dérapage", "Skidding", "Derrape", "Rutschen", "Derrapagem", "Derapata")
+k("ui.glisse.mode_carve.tag", "Carving", "Carving", "Carving", "Carving", "Carving", "Carving")
+k("ui.glisse.mode_plow.tag", "Chasse-neige", "Snowplough", "Cuña", "Pflug", "Limpa-neves", "Spazzaneve")
+
+-- Récap de descente (DescentResult enrichi) ---
+k("ui.recap.title.title", "Descente terminée", "Run complete", "Descenso terminado", "Abfahrt beendet", "Descida concluída", "Discesa completata")
+k("ui.recap.distance.label", "Distance", "Distance", "Distancia", "Strecke", "Distância", "Distanza")
+k("ui.recap.duration.label", "Durée", "Time", "Duración", "Dauer", "Duração", "Durata")
+k("ui.recap.maxspeed.label", "Vitesse max", "Top speed", "Velocidad máx.", "Höchsttempo", "Velocidade máx.", "Velocità max")
+k("ui.recap.tricks.label", "Figures", "Tricks", "Trucos", "Tricks", "Manobras", "Figure")
+k("ui.recap.bonus_first.label", "Bonus première fois", "First-time bonus", "Bonus primera vez", "Erstmals-Bonus", "Bónus primeira vez", "Bonus prima volta")
+k("ui.recap.bonus_record.label", "Bonus record", "Record bonus", "Bonus de récord", "Rekord-Bonus", "Bónus de recorde", "Bonus record")
+k("ui.recap.record.tag", "Record !", "Record!", "¡Récord!", "Rekord!", "Recorde!", "Record!")
+k(
+	"ui.recap.repeat.hint",
+	"Piste répétée : gains réduits. Essaie une autre piste !",
+	"Repeated slope: reduced gains. Try another slope!",
+	"Pista repetida: ganancias reducidas. ¡Prueba otra!",
+	"Wiederholte Piste: weniger Gewinn. Probier eine andere!",
+	"Pista repetida: ganhos reduzidos. Experimenta outra!",
+	"Pista ripetuta: guadagni ridotti. Prova un'altra!"
+)
+k("ui.recap.level.label", "Niveau {n}", "Level {n}", "Nivel {n}", "Level {n}", "Nível {n}", "Livello {n}")
+k("ui.recap.levelup.title", "Niveau supérieur !", "Level up!", "¡Subes de nivel!", "Level aufgestiegen!", "Subiste de nível!", "Livello superiore!")
+k(
+	"ui.recap.license.label",
+	"Nouvelle licence : pistes ouvertes",
+	"New licence: slopes unlocked",
+	"Nueva licencia: pistas abiertas",
+	"Neue Lizenz: Pisten freigeschaltet",
+	"Nova licença: pistas abertas",
+	"Nuova licenza: piste aperte"
+)
+k("ui.recap.rank.label", "Nouveau rang atteint", "New rank reached", "Nuevo rango alcanzado", "Neuer Rang erreicht", "Novo nível alcançado", "Nuovo grado raggiunto")
+k("ui.recap.dismiss.hint", "Touche pour fermer", "Tap to close", "Toca para cerrar", "Tippen zum Schließen", "Toca para fechar", "Tocca per chiudere")
+
+-- Boutique : onglet Premium (produits Robux) et aperçu sur le personnage ----------------------------
+k("ui.shop.tab_items.btn", "Objets", "Items", "Objetos", "Objekte", "Itens", "Oggetti")
+k("ui.shop.tab_premium.btn", "Premium", "Premium", "Premium", "Premium", "Premium", "Premium")
+k("ui.shop.tab_outfits.btn", "Tenues", "Outfits", "Conjuntos", "Outfits", "Looks", "Outfit")
+k("ui.shop.tab_history.btn", "Historique", "History", "Historial", "Verlauf", "Histórico", "Storico")
+
+-- Boutique : onglet Tenues (emplacements d'équipement) et Historique (achats Robux, lecture seule) ----------------
+k(
+	"ui.outfits.hint.hint",
+	"Enregistre ton équipement actuel dans un emplacement.",
+	"Save your current gear in a slot.",
+	"Guarda tu equipo actual en un hueco.",
+	"Speichere deine aktuelle Ausrüstung in einem Platz.",
+	"Guarda o teu equipamento atual numa ranhura.",
+	"Salva l'equipaggiamento attuale in uno slot."
+)
+k("ui.outfits.slot.title", "Tenue {n}", "Outfit {n}", "Conjunto {n}", "Outfit {n}", "Look {n}", "Outfit {n}")
+k("ui.outfits.vip.tag", "Bonus VIP", "VIP bonus", "Bonus VIP", "VIP-Bonus", "Bónus VIP", "Bonus VIP")
+k("ui.outfits.empty.label", "Emplacement vide", "Empty slot", "Hueco vacío", "Leerer Platz", "Ranhura vazia", "Slot vuoto")
+k("ui.outfits.items.label", "{n} objets", "{n} items", "{n} objetos", "{n} Objekte", "{n} itens", "{n} oggetti")
+k("ui.outfits.more.tag", "+{n}", "+{n}", "+{n}", "+{n}", "+{n}", "+{n}")
+k("ui.outfits.save.btn", "Enregistrer", "Save", "Guardar", "Speichern", "Guardar", "Salva")
+k("ui.outfits.saving.btn", "Sauvegarde…", "Saving…", "Guardando…", "Speichert…", "A guardar…", "Salvo…")
+k("ui.outfits.apply.btn", "Appliquer", "Apply", "Aplicar", "Anwenden", "Aplicar", "Applica")
+k("ui.outfits.applying.btn", "Application…", "Applying…", "Aplicando…", "Wird angewendet…", "A aplicar…", "Applico…")
+k(
+	"ui.outfits.confirm.label",
+	"Écraser cette tenue ?",
+	"Overwrite this outfit?",
+	"¿Sobrescribir este conjunto?",
+	"Diesen Outfit-Platz überschreiben?",
+	"Substituir este look?",
+	"Sovrascrivere questo outfit?"
+)
+k("ui.outfits.overwrite.btn", "Écraser", "Overwrite", "Sobrescribir", "Überschreiben", "Substituir", "Sovrascrivi")
+k("ui.outfits.saved.body", "Tenue {n} enregistrée.", "Outfit {n} saved.", "Conjunto {n} guardado.", "Outfit {n} gespeichert.", "Look {n} guardado.", "Outfit {n} salvato.")
+k("ui.outfits.applied.body", "Tenue {n} appliquée.", "Outfit {n} applied.", "Conjunto {n} aplicado.", "Outfit {n} angewendet.", "Look {n} aplicado.", "Outfit {n} applicato.")
+k(
+	"ui.outfits.skipped.body",
+	"Objets ignorés : {n} (non possédés ou retirés).",
+	"Skipped items: {n} (not owned or removed).",
+	"Objetos omitidos: {n} (no los tienes o se retiraron).",
+	"Übersprungene Objekte: {n} (nicht im Besitz oder entfernt).",
+	"Itens ignorados: {n} (não os tens ou foram removidos).",
+	"Oggetti ignorati: {n} (non posseduti o rimossi)."
+)
+k(
+	"ui.outfits.error.body",
+	"Impossible de charger tes tenues.",
+	"Could not load your outfits.",
+	"No se pudieron cargar tus conjuntos.",
+	"Deine Outfits konnten nicht geladen werden.",
+	"Não foi possível carregar os teus looks.",
+	"Impossibile caricare i tuoi outfit."
+)
+k(
+	"ui.history.hint.hint",
+	"Tes 50 derniers achats Robux, du plus récent au plus ancien.",
+	"Your last 50 Robux purchases, newest first.",
+	"Tus últimas 50 compras con Robux, de más reciente a más antigua.",
+	"Deine letzten 50 Robux-Käufe, neueste zuerst.",
+	"As tuas últimas 50 compras com Robux, da mais recente.",
+	"I tuoi ultimi 50 acquisti con Robux, dal più recente."
+)
+k("ui.history.price.tag", "R$ {n}", "R$ {n}", "R$ {n}", "R$ {n}", "R$ {n}", "R$ {n}")
+k("ui.history.unknown.label", "Achat Robux", "Robux purchase", "Compra con Robux", "Robux-Kauf", "Compra com Robux", "Acquisto con Robux")
+k(
+	"ui.history.empty.body",
+	"Aucun achat Robux pour le moment.",
+	"No Robux purchases yet.",
+	"Aún no hay compras con Robux.",
+	"Noch keine Robux-Käufe.",
+	"Ainda sem compras com Robux.",
+	"Ancora nessun acquisto con Robux."
+)
+k(
+	"ui.history.error.body",
+	"Impossible de charger ton historique.",
+	"Could not load your history.",
+	"No se pudo cargar tu historial.",
+	"Dein Verlauf konnte nicht geladen werden.",
+	"Não foi possível carregar o teu histórico.",
+	"Impossibile caricare la cronologia."
+)
+k(
+	"ui.products.fair.hint",
+	"Cosmétiques et confort : aucun avantage en course.",
+	"Cosmetics and comfort: no racing advantage.",
+	"Cosméticos y comodidad: sin ventaja en carrera.",
+	"Kosmetik und Komfort: kein Vorteil im Rennen.",
+	"Cosméticos e conforto: sem vantagem em corrida.",
+	"Cosmetici e comfort: nessun vantaggio in gara."
+)
+k(
+	"ui.products.error.body",
+	"Impossible de charger tes achats. Réessaie dans un instant.",
+	"Couldn't load your purchases. Try again in a moment.",
+	"No se pudieron cargar tus compras. Inténtalo de nuevo en un momento.",
+	"Deine Käufe konnten nicht geladen werden. Versuche es gleich noch einmal.",
+	"Não foi possível carregar as tuas compras. Tenta novamente daqui a pouco.",
+	"Impossibile caricare i tuoi acquisti. Riprova tra un attimo."
+)
+k(
+	"ui.products.empty.body",
+	"Aucun produit disponible pour le moment.",
+	"No products available right now.",
+	"No hay productos disponibles por ahora.",
+	"Gerade sind keine Produkte verfügbar.",
+	"Nenhum produto disponível de momento.",
+	"Nessun prodotto disponibile al momento."
+)
+k("ui.products.equipped.label", "Objets équipés !", "Items equipped!", "¡Objetos equipados!", "Gegenstände ausgerüstet!", "Itens equipados!", "Oggetti equipaggiati!")
+k("ui.products.preview.title", "Aperçu", "Preview", "Vista previa", "Vorschau", "Pré-visualização", "Anteprima")
+k("ui.products.preview.tried.label", "Essayé : {names}", "Trying: {names}", "Probando: {names}", "Anprobe: {names}", "A experimentar: {names}", "In prova: {names}")
+k("ui.products.preview.worn.label", "Déjà équipé : {n}", "Already equipped: {n}", "Ya equipado: {n}", "Bereits ausgerüstet: {n}", "Já equipado: {n}", "Già equipaggiato: {n}")
+k(
+	"ui.products.preview.skip.hint",
+	"{n} objet(s) d'une autre discipline : non montré(s).",
+	"{n} item(s) for the other discipline: not shown.",
+	"{n} objeto(s) de otra disciplina: no se muestra(n).",
+	"{n} Gegenstand/Gegenstände anderer Disziplin: nicht gezeigt.",
+	"{n} item(ns) de outra disciplina: não mostrado(s).",
+	"{n} oggetto/i di un'altra disciplina: non mostrato/i."
+)
+k(
+	"ui.products.preview.hint",
+	"Aperçu seulement : rien n'est acheté ni équipé.",
+	"Preview only: nothing is bought or equipped.",
+	"Solo vista previa: no se compra ni se equipa nada.",
+	"Nur Vorschau: nichts wird gekauft oder ausgerüstet.",
+	"Só pré-visualização: nada é comprado nem equipado.",
+	"Solo anteprima: nulla viene acquistato né equipaggiato."
+)
+k(
+	"ui.products.preview.model.hint",
+	"Rendu 3D des objets bientôt disponible : voici ta tenue d'essai.",
+	"3D item rendering is coming soon: here is your try-on outfit.",
+	"El modelo 3D de los objetos llegará pronto: esta es tu prueba.",
+	"3D-Darstellung der Gegenstände folgt: hier dein Anprobe-Outfit.",
+	"A vista 3D dos itens chega em breve: esta é o teu visual de prova.",
+	"La resa 3D degli oggetti arriva presto: ecco il tuo outfit di prova."
+)
+k(
+	"ui.products.preview.nochar.body",
+	"Ton personnage n'est pas encore prêt. Réessaie dans un instant.",
+	"Your character isn't ready yet. Try again in a moment.",
+	"Tu personaje aún no está listo. Inténtalo de nuevo en un momento.",
+	"Dein Charakter ist noch nicht bereit. Versuche es gleich noch einmal.",
+	"A tua personagem ainda não está pronta. Tenta novamente daqui a pouco.",
+	"Il tuo personaggio non è ancora pronto. Riprova tra un attimo."
+)
+k(
+	"ui.settings.weather_frost.label",
+	"Givre d'écran en tempête",
+	"Storm frost on screen",
+	"Escarcha de pantalla en tormenta",
+	"Frost am Bildschirmrand im Sturm",
+	"Gelo no ecrã em tempestade",
+	"Brina sullo schermo in tempesta"
+)
+k(
+	"ui.battle.hud.round_wins.label",
+	"Manches {mine} – {other}",
+	"Rounds {mine} – {other}",
+	"Rondas {mine} – {other}",
+	"Runden {mine} – {other}",
+	"Rondas {mine} – {other}",
+	"Round {mine} – {other}"
+)
+k("ui.battle.hud.recovered.label", "Remis sur le terrain", "Back on the field", "De vuelta al campo", "Zurück im Spielfeld", "De volta ao campo", "Di nuovo in campo")
+k("ui.comp.split.label", "Point {n}", "Checkpoint {n}", "Punto {n}", "Kontrollpunkt {n}", "Ponto {n}", "Punto {n}")
+k("ui.comp.gate_missed.label", "Porte manquée +{s} s", "Gate missed +{s} s", "Puerta fallada +{s} s", "Tor verpasst +{s} s", "Portão perdido +{s} s", "Porta mancata +{s} s")
+k("ui.comp.photo.label", "PHOTO-FINISH", "PHOTO FINISH", "FOTO FINAL", "FOTOFINISH", "FOTO-FINISH", "FOTOFINISH")
+k(
+	"ui.comp.finish.label",
+	"Arrivée · {place}ᵉ · {time}",
+	"Finish · #{place} · {time}",
+	"Meta · {place}.º · {time}",
+	"Ziel · Platz {place} · {time}",
+	"Chegada · {place}.º · {time}",
+	"Arrivo · {place}º · {time}"
+)
+k("ui.comp.record_pb.label", "Record personnel !", "Personal best!", "¡Récord personal!", "Persönliche Bestzeit!", "Recorde pessoal!", "Record personale!")
+k("ui.comp.record_prev.label", "Ancien : {t}", "Previous: {t}", "Anterior: {t}", "Vorher: {t}", "Anterior: {t}", "Precedente: {t}")
+k("ui.comp.podium.label", "Podium", "Podium", "Podio", "Podium", "Pódio", "Podio")
+k("ui.comp.fs.round.label", "Manche {n}/{total}", "Round {n}/{total}", "Ronda {n}/{total}", "Runde {n}/{total}", "Ronda {n}/{total}", "Round {n}/{total}")
+k("ui.comp.fs.score.label", "Score", "Score", "Puntos", "Punkte", "Pontos", "Punti")
+k("ui.comp.fs.total.label", "Total", "Total", "Total", "Gesamt", "Total", "Totale")
+k("ui.comp.fs.jury.label", "Note du jury {n}/100", "Judges' score {n}/100", "Nota del jurado {n}/100", "Jurynote {n}/100", "Nota do júri {n}/100", "Voto della giuria {n}/100")
+k("ui.comp.fs.rank.label", "Rang {n}/{total}", "Rank {n}/{total}", "Puesto {n}/{total}", "Platz {n}/{total}", "Posição {n}/{total}", "Posizione {n}/{total}")
+k("ui.comp.fs.record.label", "Nouveau record du parc !", "New park record!", "¡Nuevo récord del parque!", "Neuer Parkrekord!", "Novo recorde do parque!", "Nuovo record del parco!")
+k("ui.comp.fs.tricks.label", "{n} figures", "{n} tricks", "{n} trucos", "{n} Tricks", "{n} manobras", "{n} acrobazie")
+k(
+	"ui.comp.fs.best.label",
+	"Meilleure figure : {spin}° {grab}",
+	"Best trick: {spin}° {grab}",
+	"Mejor truco: {spin}° {grab}",
+	"Bester Trick: {spin}° {grab}",
+	"Melhor manobra: {spin}° {grab}",
+	"Miglior acrobazia: {spin}° {grab}"
+)
+k("ui.comp.fs.difficulty.label", "Difficulté", "Difficulty", "Dificultad", "Schwierigkeit", "Dificuldade", "Difficoltà")
+k("ui.comp.fs.execution.label", "Exécution", "Execution", "Ejecución", "Ausführung", "Execução", "Esecuzione")
+k("ui.comp.fs.amplitude.label", "Amplitude", "Amplitude", "Amplitud", "Amplitude", "Amplitude", "Ampiezza")
+k("ui.comp.fs.chaining.label", "Enchaînement", "Flow", "Encadenado", "Verkettung", "Encadeamento", "Concatenazione")
+k("ui.comp.fs.medal.gold.label", "Or", "Gold", "Oro", "Gold", "Ouro", "Oro")
+k("ui.comp.fs.medal.silver.label", "Argent", "Silver", "Plata", "Silber", "Prata", "Argento")
+k("ui.comp.fs.medal.bronze.label", "Bronze", "Bronze", "Bronce", "Bronze", "Bronze", "Bronzo")
+k("ui.comp.fs.next.label", "Manche suivante dans {s} s", "Next round in {s} s", "Próxima ronda en {s} s", "Nächste Runde in {s} s", "Próxima ronda em {s} s", "Prossimo round tra {s} s")
+k("ui.comp.fs.close.label", "Fermer", "Close", "Cerrar", "Schließen", "Fechar", "Chiudi")
+k("ui.comp.finish_line.label", "ARRIVÉE", "FINISH", "META", "ZIEL", "CHEGADA", "ARRIVO")
+k("ui.comp.board.label", "Records de la piste", "Track records", "Récords de la pista", "Streckenrekorde", "Recordes da pista", "Record della pista")
+
+k("ui.glisse.combo.label", "Combo ×{mult} · {score}", "Combo ×{mult} · {score}", "Combo ×{mult} · {score}", "Kombo ×{mult} · {score}", "Combo ×{mult} · {score}", "Combo ×{mult} · {score}")
+k("ui.glisse.combo_banked.hint", "Combo validé : +{score}", "Combo landed: +{score}", "Combo validado: +{score}", "Kombo gestanden: +{score}", "Combo validado: +{score}", "Combo valida: +{score}")
+k(
+	"ui.glisse.combo_lost.hint",
+	"Chute : combo perdu ({score})",
+	"Wipeout: combo lost ({score})",
+	"Caída: combo perdido ({score})",
+	"Sturz: Kombo verloren ({score})",
+	"Queda: combo perdido ({score})",
+	"Caduta: combo perso ({score})"
+)
+
+-- Série de connexion, mission terminée, carnet de découvertes (données d'affichage de l'Économie) ----------------
+k("ui.missions.streak.title", "Série de connexion", "Login streak", "Racha de conexión", "Login-Serie", "Série de acessos", "Serie di accessi")
+k("ui.missions.streak_count.label", "Jours de suite : {n}", "Day streak: {n}", "Días seguidos: {n}", "Tage in Folge: {n}", "Dias seguidos: {n}", "Giorni di fila: {n}")
+k("ui.missions.streak_today.label", "Aujourd'hui : +{n} pièces", "Today: +{n} coins", "Hoy: +{n} monedas", "Heute: +{n} Münzen", "Hoje: +{n} moedas", "Oggi: +{n} monete")
+k(
+	"ui.missions.streak_reset.label",
+	"Prochaine récompense dans {time}",
+	"Next reward in {time}",
+	"Próxima recompensa en {time}",
+	"Nächste Belohnung in {time}",
+	"Próxima recompensa em {time}",
+	"Prossimo premio tra {time}"
+)
+k(
+	"ui.missions.streak_claimed.body",
+	"Série récupérée : +{n} pièces !",
+	"Streak reward claimed: +{n} coins!",
+	"Racha reclamada: +{n} monedas.",
+	"Serie abgeholt: +{n} Münzen!",
+	"Série resgatada: +{n} moedas!",
+	"Serie riscossa: +{n} monete!"
+)
+k(
+	"ui.missions.streak_already.body",
+	"Récompense du jour déjà récupérée.",
+	"Today's reward is already claimed.",
+	"La recompensa de hoy ya se reclamó.",
+	"Heutige Belohnung bereits abgeholt.",
+	"A recompensa de hoje já foi resgatada.",
+	"Il premio di oggi è già stato riscosso."
+)
+k(
+	"ui.missions.streak_error.body",
+	"Impossible de charger la série. Réessaie plus tard.",
+	"Could not load the streak. Try again later.",
+	"No se pudo cargar la racha. Inténtalo más tarde.",
+	"Serie konnte nicht geladen werden. Versuche es später erneut.",
+	"Não foi possível carregar a série. Tenta mais tarde.",
+	"Impossibile caricare la serie. Riprova più tardi."
+)
+k(
+	"ui.missions.ready.label",
+	"Mission terminée : {title}",
+	"Mission complete: {title}",
+	"Misión completada: {title}",
+	"Mission geschafft: {title}",
+	"Missão concluída: {title}",
+	"Missione completata: {title}"
+)
+
+k("ui.map.tab_map.btn", "Carte", "Map", "Mapa", "Karte", "Mapa", "Mappa")
+k("ui.map.tab_book.btn", "Carnet", "Journal", "Diario", "Notizbuch", "Diário", "Taccuino")
+k("ui.map.book.title", "Carnet de découvertes", "Discovery journal", "Diario de descubrimientos", "Entdeckungsbuch", "Diário de descobertas", "Taccuino delle scoperte")
+k("ui.map.book_found.label", "Lieu découvert", "Place discovered", "Lugar descubierto", "Ort entdeckt", "Lugar descoberto", "Luogo scoperto")
+k("ui.map.book_unknown.label", "???", "???", "???", "???", "???", "???")
+k(
+	"ui.map.book_empty.body",
+	"Aucune découverte à afficher pour le moment.",
+	"No discoveries to show yet.",
+	"Aún no hay descubrimientos que mostrar.",
+	"Noch keine Entdeckungen vorhanden.",
+	"Ainda não há descobertas para mostrar.",
+	"Ancora nessuna scoperta da mostrare."
+)
+k(
+	"ui.map.book_error.body",
+	"Impossible de charger le carnet. Réessaie plus tard.",
+	"Could not load the journal. Try again later.",
+	"No se pudo cargar el diario. Inténtalo más tarde.",
+	"Notizbuch konnte nicht geladen werden. Versuche es später erneut.",
+	"Não foi possível carregar o diário. Tenta mais tarde.",
+	"Impossibile caricare il taccuino. Riprova più tardi."
+)
+k("ui.map.sector_debutant.label", "Débutants", "Beginners", "Principiantes", "Anfänger", "Principiantes", "Principianti")
+k("ui.map.sector_village.label", "Village", "Village", "Pueblo", "Dorf", "Aldeia", "Villaggio")
+k("ui.map.sector_melezes.label", "Les Mélèzes", "The Larches", "Los Alerces", "Die Lärchen", "Os Lariços", "I Larici")
+k("ui.map.sector_park.label", "Snowpark", "Snowpark", "Snowpark", "Snowpark", "Snowpark", "Snowpark")
+k("ui.map.sector_aiguille.label", "L'Aiguille", "The Needle", "La Aguja", "Die Nadel", "A Agulha", "L'Ago")
+k("ui.map.sector_face_est.label", "Face Est", "East Face", "Cara Este", "Ostwand", "Face Este", "Parete Est")
+k("ui.map.sector_other.label", "Autres zones", "Other areas", "Otras zonas", "Weitere Gebiete", "Outras zonas", "Altre zone")
+
+k("ui.glisse.grind.label", "Grind +{score}", "Grind +{score}", "Grind +{score}", "Grind +{score}", "Grind +{score}", "Grind +{score}")
+
+-- Season Pass : fin de saison ---
+k("ui.products.season_until.label", "Jusqu'au {date}", "Until {date}", "Hasta el {date}", "Bis {date}", "Até {date}", "Fino al {date}")
+k(
+	"ui.products.season_closed.label",
+	"Vente terminée pour cette saison",
+	"Sale ended for this season",
+	"Venta cerrada esta temporada",
+	"Verkauf dieser Saison beendet",
+	"Venda terminada nesta temporada",
+	"Vendita chiusa per questa stagione"
+)
+
+-- Succès, saisons passées, événements en direct (Interface : Screens/ProfileScreen, SeasonScreen, EventsScreen) ------------
+k("ui.profile.tab_info.btn", "Profil", "Profile", "Perfil", "Profil", "Perfil", "Profilo")
+k("ui.profile.tab_ach.btn", "Succès", "Achievements", "Logros", "Erfolge", "Conquistas", "Obiettivi")
+k(
+	"ui.ach.count.label",
+	"{n}/{total} succès terminés",
+	"{n}/{total} achievements done",
+	"{n}/{total} logros completados",
+	"{n}/{total} Erfolge erreicht",
+	"{n}/{total} conquistas feitas",
+	"{n}/{total} obiettivi completati"
+)
+k("ui.ach.done.tag", "Terminé", "Done", "Hecho", "Erledigt", "Concluído", "Fatto")
+k("ui.ach.progress.tag", "En cours", "In progress", "En curso", "Läuft", "Em curso", "In corso")
+k("ui.ach.reward.label", "Récompense : {name}", "Reward: {name}", "Recompensa: {name}", "Belohnung: {name}", "Recompensa: {name}", "Premio: {name}")
+k("ui.ach.unlocked.label", "Succès : {title}", "Achievement: {title}", "Logro: {title}", "Erfolg: {title}", "Conquista: {title}", "Obiettivo: {title}")
+k(
+	"ui.ach.empty.body",
+	"Aucun succès disponible pour le moment.",
+	"No achievements available right now.",
+	"No hay logros disponibles por ahora.",
+	"Im Moment sind keine Erfolge verfügbar.",
+	"Não há conquistas disponíveis por agora.",
+	"Nessun obiettivo disponibile al momento."
+)
+k(
+	"ui.ach.error.body",
+	"Impossible de charger les succès. Réessaie dans un instant.",
+	"Could not load achievements. Try again in a moment.",
+	"No se pudieron cargar los logros. Inténtalo de nuevo en un momento.",
+	"Erfolge konnten nicht geladen werden. Versuche es gleich noch einmal.",
+	"Não foi possível carregar as conquistas. Tenta de novo daqui a pouco.",
+	"Impossibile caricare gli obiettivi. Riprova tra un momento."
+)
+k(
+	"ui.season.past.label",
+	"Récompenses des saisons passées",
+	"Rewards from past seasons",
+	"Recompensas de temporadas pasadas",
+	"Belohnungen früherer Saisons",
+	"Recompensas de temporadas passadas",
+	"Premi delle stagioni passate"
+)
+k(
+	"ui.season.past_row.label",
+	"Saison {season}, palier {tier}",
+	"Season {season}, tier {tier}",
+	"Temporada {season}, nivel {tier}",
+	"Saison {season}, Stufe {tier}",
+	"Temporada {season}, nível {tier}",
+	"Stagione {season}, livello {tier}"
+)
+k("ui.live.section.label", "En direct", "Live now", "En directo", "Live", "Ao vivo", "In diretta")
+k("ui.live.mult.label", "×{n} XP", "×{n} XP", "×{n} XP", "×{n} XP", "×{n} XP", "×{n} XP")
+k("ui.live.active.tag", "Actif", "Active", "Activo", "Aktiv", "Ativo", "Attivo")
+k("ui.live.progress.tag", "En cours", "In progress", "En curso", "Läuft", "Em curso", "In corso")
+k("ui.live.done.tag", "Terminé", "Done", "Hecho", "Erledigt", "Concluído", "Fatto")
+k("ui.live.ends.label", "Fin dans {time}", "Ends in {time}", "Termina en {time}", "Endet in {time}", "Termina em {time}", "Termina tra {time}")
+k("ui.live.starts.label", "Début : {date}", "Starts: {date}", "Empieza: {date}", "Beginn: {date}", "Início: {date}", "Inizio: {date}")
+k(
+	"ui.live.reward.label",
+	"Gain : {coins} pièces, {xp} XP",
+	"Reward: {coins} coins, {xp} XP",
+	"Premio: {coins} monedas, {xp} XP",
+	"Preis: {coins} Münzen, {xp} XP",
+	"Prémio: {coins} moedas, {xp} XP",
+	"Premio: {coins} monete, {xp} XP"
+)
+k(
+	"ui.live.granted.label",
+	"Reçu : {coins} pièces, {xp} XP",
+	"Received: {coins} coins, {xp} XP",
+	"Recibido: {coins} monedas, {xp} XP",
+	"Erhalten: {coins} Münzen, {xp} XP",
+	"Recebido: {coins} moedas, {xp} XP",
+	"Ricevuto: {coins} monete, {xp} XP"
+)
+k("ui.live.claim.btn", "Réclamer", "Claim", "Reclamar", "Abholen", "Resgatar", "Riscuoti")
+k("ui.live.track.label", "Piste : {name}", "Track: {name}", "Pista: {name}", "Piste: {name}", "Pista: {name}", "Pista: {name}")
+k("ui.live.best.label", "Ton meilleur temps : {time}", "Your best time: {time}", "Tu mejor tiempo: {time}", "Deine Bestzeit: {time}", "O teu melhor tempo: {time}", "Il tuo miglior tempo: {time}")
+k("ui.live.nobest.label", "Aucun temps pour l'instant", "No time yet", "Aún sin tiempo", "Noch keine Zeit", "Ainda sem tempo", "Ancora nessun tempo")
+k("ui.live.rank.label", "Ton rang : {n}", "Your rank: {n}", "Tu puesto: {n}", "Dein Rang: {n}", "A tua posição: {n}", "La tua posizione: {n}")
+k("ui.live.board.label", "Classement", "Leaderboard", "Clasificación", "Rangliste", "Classificação", "Classifica")
+k("ui.live.board_empty.label", "Classement vide pour l'instant", "Leaderboard is empty", "Clasificación vacía", "Rangliste ist leer", "Classificação vazia", "Classifica vuota")
+k("ui.live.you.tag", "(Toi)", "(You)", "(Tú)", "(Du)", "(Tu)", "(Tu)")
+k(
+	"ui.live.empty.body",
+	"Aucun événement en direct pour le moment.",
+	"No live event right now.",
+	"No hay eventos en directo por ahora.",
+	"Im Moment gibt es kein Live-Event.",
+	"Não há eventos ao vivo por agora.",
+	"Nessun evento in diretta al momento."
+)
+k(
+	"ui.live.error.body",
+	"Impossible de charger les événements en direct.",
+	"Could not load live events.",
+	"No se pudieron cargar los eventos en directo.",
+	"Live-Events konnten nicht geladen werden.",
+	"Não foi possível carregar os eventos ao vivo.",
+	"Impossibile caricare gli eventi in diretta."
+)
+k(
+	"ui.live.daily_ready.label",
+	"Défi du jour terminé !",
+	"Daily challenge done!",
+	"¡Desafío del día completado!",
+	"Tagesherausforderung geschafft!",
+	"Desafio do dia concluído!",
+	"Sfida del giorno completata!"
+)
+k("ui.live.weekly_ready.label", "Nouveau meilleur temps !", "New best time!", "¡Nuevo mejor tiempo!", "Neue Bestzeit!", "Novo melhor tempo!", "Nuovo miglior tempo!")
+k(
+	"ui.live.err.not_done.body",
+	"Le défi n'est pas encore terminé.",
+	"The challenge is not finished yet.",
+	"El desafío aún no está terminado.",
+	"Die Herausforderung ist noch nicht abgeschlossen.",
+	"O desafio ainda não está concluído.",
+	"La sfida non è ancora completata."
+)
+k(
+	"ui.live.err.claimed.body",
+	"Récompense déjà réclamée.",
+	"Reward already claimed.",
+	"Recompensa ya reclamada.",
+	"Belohnung bereits abgeholt.",
+	"Recompensa já resgatada.",
+	"Premio già riscosso."
+)
+k(
+	"ui.live.err.grant_failed.body",
+	"La remise a échoué. Réessaie dans un instant.",
+	"Delivery failed. Try again in a moment.",
+	"La entrega falló. Inténtalo de nuevo en un momento.",
+	"Die Übergabe ist fehlgeschlagen. Versuche es gleich noch einmal.",
+	"A entrega falhou. Tenta de novo daqui a pouco.",
+	"Consegna non riuscita. Riprova tra un momento."
+)
+k(
+	"ui.live.err.unavailable.body",
+	"Cet événement n'est pas disponible.",
+	"This event is not available.",
+	"Este evento no está disponible.",
+	"Dieses Event ist nicht verfügbar.",
+	"Este evento não está disponível.",
+	"Questo evento non è disponibile."
+)
+k(
+	"ui.live.err.not_loaded.body",
+	"Ton profil se charge encore. Réessaie dans un instant.",
+	"Your profile is still loading. Try again in a moment.",
+	"Tu perfil aún se está cargando. Inténtalo de nuevo en un momento.",
+	"Dein Profil lädt noch. Versuche es gleich noch einmal.",
+	"O teu perfil ainda está a carregar. Tenta de novo daqui a pouco.",
+	"Il tuo profilo si sta ancora caricando. Riprova tra un momento."
+)
+k("ui.ach.unknown.label", "Succès", "Achievement", "Logro", "Erfolg", "Conquista", "Traguardo")
 
 return Strings

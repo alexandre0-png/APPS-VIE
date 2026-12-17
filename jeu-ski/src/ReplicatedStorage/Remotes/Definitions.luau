@@ -20,13 +20,16 @@ local Names = {
 	DataReady = "DataReady", -- (snapshot public) profil chargé
 	WalletChanged = "WalletChanged", -- (wallet, delta, reason) soldes mis à jour
 	Notify = "Notify", -- (localeKey) message système
+	DescentResult = "DescentResult", -- (résultat) fin de descente libre ou découverte de point d'intérêt : gains, record, délai, raison
 	MissionsUpdated = "MissionsUpdated", -- (vue des missions) progression ou nouvelles missions (Économie)
 	ProgressionChanged = "ProgressionChanged", -- (résumé { level, rank, reputation, levelsGained, ranksReached }) (Économie)
 	InventoryChanged = "InventoryChanged", -- (inventory, equipped) après achat/équipement (session Boutique)
+	PurchaseResult = "PurchaseResult", -- (kind "gamepass"|"product", key, status "cancelled"|"pending"|"granted"|"failed", itemIds) achat Robux
 	SeasonChanged = "SeasonChanged", -- (aperçu du Season Pass) points, premium ou récompense récupérée
 	LiftRide = "LiftRide", -- ({ liftId, boardT, arrivalT, seat, carrier }) début de trajet en remontée (session Montagne)
-	PositionCorrected = "PositionCorrected", -- (cframe: CFrame, reason: "speed"|"upward"|"teleport") recalage AntiExploit : le client réinitialise sa glisse à cette position
-	LiftEnd = "LiftEnd", -- (liftId, reason : "arrived" | "desync" | "left" | "closed") fin de trajet
+	PositionCorrected = "PositionCorrected", -- (cframe: CFrame, reason: Limits.Movement.RepositionReasons) tout déplacement serveur (AntiExploit.reposition) ou recalage : le client réinitialise sa glisse à cette position, jamais ne l'écrase
+	LiftEnd = "LiftEnd", -- (liftId, reason : "arrived" | "desync" | "left" | "closed" | "complet" | "licence" | "cancelled") fin de trajet ou refus
+	LiftCancel = "LiftCancel", -- () c2s : annule une attente d'embarquement (avant le départ du siège ; refusé en trajet), validé par le serveur
 	-- Compétitions (session Compétitions) : états et résultats poussés par le serveur
 	RaceState = "RaceState", -- ({ phase = "lobby"|"countdown"|"running"|"event"|"cancelled", raceId, ... }) cycle d'une course
 	RaceResult = "RaceResult", -- ({ raceId, rank, time, penalty, status, personalBest, dayBest, weekBest, reward }) résultat final
@@ -41,6 +44,18 @@ local Names = {
 	ThrowSnowball = "ThrowSnowball", -- (direction unitaire, charge 0..1) intention de tir ; origine, vitesse et dégâts décidés par le serveur
 	ClaimMission = "ClaimMission", -- Function (missionId) -> ok, raison ; le serveur lit la récompense dans la config
 	RequestMissions = "RequestMissions", -- Function () -> vue des missions
+	MissionClaimed = "MissionClaimed", -- (résultat) s2c : réponse à ClaimMission avec les montants réellement versés
+	MissionReady = "MissionReady", -- (mission) s2c : une mission vient d'être terminée (toast discret, jamais bloquant)
+	RequestStreak = "RequestStreak", -- Function () -> série de connexion { count, claimedToday, rewards, next... }
+	RequestLive = "RequestLive", -- Function () -> { now, xpWeekend, daily, weekly } : événements en direct (lecture seule)
+	ClaimLive = "ClaimLive", -- Function ("daily" | "weekly") -> { ok, reason, granted } : réclamation une fois par jour / semaine
+	LiveReady = "LiveReady", -- s2c { daily?, weekly? } : défi du jour terminé / meilleur temps de la course hebdo amélioré
+	RequestAchievements = "RequestAchievements", -- Function () -> { list = { { id, titleKey, descKey, progress, target, done, item } } }
+	AchievementUnlocked = "AchievementUnlocked", -- s2c { id, titleKey, descKey, item, delivered } : toast de succès
+	RequestHints = "RequestHints", -- Function () -> { [id] = true } : indices contextuels déjà vus (persistés)
+	MarkHint = "MarkHint", -- (id) c2s : enregistre un indice vu (id validé contre UI.Hints.Defs)
+	ClaimStreak = "ClaimStreak", -- Function () -> ok, raison, versé : réclame la récompense de série du jour
+	RequestDiscoveries = "RequestDiscoveries", -- Function () -> carnet de découvertes
 	FreestyleJoin = "FreestyleJoin", -- () inscription au concours de freestyle
 	FreestyleLeave = "FreestyleLeave", -- ()
 	FreestyleState = "FreestyleState", -- (s2c) { phase, contestId, round?, rounds?, runEndsAt?, ... } cycle du concours
@@ -59,14 +74,18 @@ local Names = {
 	SaveOutfit = "SaveOutfit", -- Function (index) enregistre l'équipement actuel
 	ApplyOutfit = "ApplyOutfit", -- Function (index)
 	PromptPurchase = "PromptPurchase", -- Event (kind, key) ouvre la fenêtre d'achat Roblox si le produit est en vente
+	SeasonClaimPast = "SeasonClaimPast", -- Function (clé "<saison>:<piste>:<palier>") récupère une récompense d'une saison terminée
 	SeasonClaim = "SeasonClaim", -- Function (track, tier) récupère une récompense
 	SeasonPreview = "SeasonPreview", -- Function () -> aperçu des deux pistes (avant achat)
+	OutfitsState = "OutfitsState", -- Function () -> { outfits = { ["1".."N"] = { [clé d'emplacement] = itemId } }, slots = N } tenues sauvegardées
+	ProductsState = "ProductsState", -- Function () -> { owned = { [clé de produit] = true } } possession des 5 produits Robux
 	PurchaseHistory = "PurchaseHistory", -- Function () -> historique d'achats Robux
 	-- Glisse (session Glisse, cosmétique : aucune valeur de jeu)
 	GlisseSetDiscipline = "GlisseSetDiscipline", -- (discipline) équipement et pose visibles des autres
 	GlisseSetState = "GlisseSetState", -- (code) 0 glisse, 1 air, 2 chute : pose visible des autres
 	GlisseRestart = "GlisseRestart", -- () demande de retour au départ (refusée si mort, à pied, en attente ou trop rapprochée)
 	GlisseRestartOk = "GlisseRestartOk", -- s2c (startCFrame) départ imposé par le serveur ; le client s'y place
+	GlisseRestartDenied = "GlisseRestartDenied", -- s2c (raison: string, attente: number) refus motivé (message localisé côté client)
 	GlisseTrickGrab = "GlisseTrickGrab", -- (grab, maintien s) annonce d'un grab en l'air ; le serveur décide s'il compte
 	FreestyleResult = "FreestyleResult", -- s2c ({score, tricks, combos, bestCombo, rewarded}) fin de session freestyle
 }
@@ -75,6 +94,7 @@ local Definitions = {
 	[Names.DataReady] = { kind = "Event", direction = "s2c" },
 	[Names.WalletChanged] = { kind = "Event", direction = "s2c" },
 	[Names.Notify] = { kind = "Event", direction = "s2c" },
+	[Names.DescentResult] = { kind = "Event", direction = "s2c" },
 	[Names.MissionsUpdated] = { kind = "Event", direction = "s2c" },
 	[Names.ProgressionChanged] = { kind = "Event", direction = "s2c" },
 	[Names.ClaimMission] = {
@@ -83,6 +103,18 @@ local Definitions = {
 		rate = { max = 10, per = 10 },
 		args = { { type = "string", maxLen = 64 } },
 	},
+	[Names.MissionReady] = { kind = "Event", direction = "s2c" },
+	[Names.MissionClaimed] = { kind = "Event", direction = "s2c" },
+	[Names.RequestStreak] = { kind = "Function", direction = "c2s", rate = { max = 5, per = 10 }, args = {} },
+	[Names.RequestLive] = { kind = "Function", direction = "c2s", rate = { max = 6, per = 30 }, args = {} },
+	[Names.ClaimLive] = { kind = "Function", direction = "c2s", rate = { max = 6, per = 30 }, args = { { type = "string", maxLen = 6, enum = { "daily", "weekly" } } } },
+	[Names.LiveReady] = { kind = "Event", direction = "s2c" },
+	[Names.RequestAchievements] = { kind = "Function", direction = "c2s", rate = { max = 5, per = 10 }, args = {} },
+	[Names.AchievementUnlocked] = { kind = "Event", direction = "s2c" },
+	[Names.RequestHints] = { kind = "Function", direction = "c2s", rate = { max = 5, per = 10 }, args = {} },
+	[Names.MarkHint] = { kind = "Event", direction = "c2s", rate = { max = 10, per = 10 }, args = { { type = "string", maxLen = 24 } } },
+	[Names.ClaimStreak] = { kind = "Function", direction = "c2s", rate = { max = 5, per = 10 }, args = {} },
+	[Names.RequestDiscoveries] = { kind = "Function", direction = "c2s", rate = { max = 5, per = 10 }, args = {} },
 	[Names.RequestMissions] = {
 		kind = "Function",
 		direction = "c2s",
@@ -91,9 +123,11 @@ local Definitions = {
 	},
 	[Names.InventoryChanged] = { kind = "Event", direction = "s2c" },
 	[Names.SeasonChanged] = { kind = "Event", direction = "s2c" },
+	[Names.PurchaseResult] = { kind = "Event", direction = "s2c" },
 	-- Remontées : l'embarquement passe par un ProximityPrompt serveur, aucune requête client nécessaire.
 	[Names.LiftRide] = { kind = "Event", direction = "s2c" },
 	[Names.LiftEnd] = { kind = "Event", direction = "s2c" },
+	[Names.LiftCancel] = { kind = "Event", direction = "c2s", rate = { max = 6, per = 10 }, args = {} },
 	-- AntiExploit : recalage de position (le client propriétaire de la physique doit l'appliquer à son contrôleur).
 	[Names.PositionCorrected] = { kind = "Event", direction = "s2c" },
 
@@ -216,6 +250,7 @@ local Definitions = {
 		args = {},
 	},
 	[Names.GlisseRestartOk] = { kind = "Event", direction = "s2c" },
+	[Names.GlisseRestartDenied] = { kind = "Event", direction = "s2c" },
 	[Names.GlisseTrickGrab] = {
 		kind = "Event",
 		direction = "c2s",
@@ -281,7 +316,10 @@ local Definitions = {
 			{ type = "number", min = 1, max = 100, integer = true },
 		},
 	},
+	[Names.SeasonClaimPast] = { kind = "Function", direction = "c2s", rate = { max = 10, per = 10 }, args = { { type = "string", maxLen = 24 } } },
 	[Names.SeasonPreview] = { kind = "Function", direction = "c2s", rate = { max = 5, per = 10 }, args = {} },
+	[Names.OutfitsState] = { kind = "Function", direction = "c2s", rate = { max = 6, per = 10 }, args = {} },
+	[Names.ProductsState] = { kind = "Function", direction = "c2s", rate = { max = 6, per = 10 }, args = {} },
 	[Names.PurchaseHistory] = { kind = "Function", direction = "c2s", rate = { max = 3, per = 10 }, args = {} },
 }
 

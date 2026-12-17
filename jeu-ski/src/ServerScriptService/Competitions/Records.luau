@@ -23,10 +23,34 @@ local function validTime(t: any, maxTime: number?): boolean
 	return type(t) == "number" and t == t and t > 0 and t < (maxTime or 86400)
 end
 
+-- Temps intermédiaires acceptés pour référence : liste croissante de nombres finis, ≤ MAX_SPLITS, tous ≤ temps final.
+local MAX_SPLITS = 32
+function Records.cleanSplits(splits: any, finalTime: number): { number }?
+	if type(splits) ~= "table" or #splits == 0 or #splits > MAX_SPLITS then
+		return nil
+	end
+	local out, prev = {}, 0
+	for i = 1, #splits do
+		local v = splits[i]
+		if not validTime(v, finalTime + 1e-6) or v < prev then
+			return nil
+		end
+		out[i] = v
+		prev = v
+	end
+	return out
+end
+
+-- Temps intermédiaires de référence (meilleur temps personnel), nil si aucun.
+function Records.referenceSplits(book, trackId: string, mode: string): { number }?
+	local e = type(book) == "table" and book[Records.key(trackId, mode)]
+	return if e and type(e.splits) == "table" then e.splits else nil
+end
+
 -- Carnet d'un joueur : { [clé] = { best, bestAt, day = { idx, best }, week = { idx, best } } }.
 -- submit ne modifie `book` que si le temps est valide. Retour :
 --   { accepted, isPersonalBest, isDayBest, isWeekBest, previousBest, entry }
-function Records.submit(book, trackId: string, mode: string, time: number, now: number, maxTime: number?)
+function Records.submit(book, trackId: string, mode: string, time: number, now: number, maxTime: number?, splits: any?)
 	if type(book) ~= "table" or not validTime(time, maxTime) then
 		return { accepted = false }
 	end
@@ -47,6 +71,7 @@ function Records.submit(book, trackId: string, mode: string, time: number, now: 
 	if not e.best or time < e.best then
 		e.best = time
 		e.bestAt = now
+		e.splits = Records.cleanSplits(splits, time) -- temps intermédiaires du meilleur temps (comparaison en course)
 		result.isPersonalBest = true
 	end
 	if not e.day.best or time < e.day.best then
@@ -58,6 +83,27 @@ function Records.submit(book, trackId: string, mode: string, time: number, now: 
 		result.isWeekBest = true
 	end
 	result.entry = e
+	return result
+end
+
+-- Record personnel de SCORE (freestyle, plus haut = mieux) par parc : book["fs:<zone>"] = { best, bestAt }.
+-- Retour : { accepted, isPersonalBest, previousBest }.
+function Records.submitScore(book, zoneId: string, score: number, now: number, maxScore: number?)
+	if type(book) ~= "table" or type(score) ~= "number" or score ~= score or score <= 0 or score > (maxScore or 1e7) then
+		return { accepted = false }
+	end
+	local k = "fs:" .. string.sub(tostring(zoneId), 1, 48)
+	local e = book[k]
+	if not e then
+		e = {}
+		book[k] = e
+	end
+	local result = { accepted = true, previousBest = e.best }
+	if not e.best or score > e.best then
+		e.best = score
+		e.bestAt = now
+		result.isPersonalBest = true
+	end
 	return result
 end
 

@@ -6,6 +6,7 @@
 --   UIController.Hud.*            alimentation du HUD (vitesse, chrono, score, rang, point de contrôle, mode, discipline)
 --   UIController.registerScreen   branche l'écran réel d'un service (Boutique, Missions…) dans le menu
 --   UIController.registerService  déclare un service disponible (tutoriel, menu)
+--   UIController.hint             indice contextuel au premier usage d'une mécanique (freestyle, lift, map, race)
 --   UIController.notifyAction     événement de jeu pour le tutoriel (turn, brake, jump, start_run…)
 --   UIController.getSetting / onSettingChanged / text / openMenu / closeMenu
 local ContextActionService = game:GetService("ContextActionService")
@@ -29,6 +30,7 @@ local Locale = require(Config.Locale)
 local UI = require(Config.UI)
 local Remotes = require(ReplicatedStorage.Remotes.Client)
 
+local GlisseBridge = require(script.GlisseBridge)
 local HudView = require(script.HudView)
 local MenuView = require(script.MenuView)
 local EventsModel = require(Shared.UI.EventsModel)
@@ -42,10 +44,23 @@ local EquipmentScreen = require(script.Screens.EquipmentScreen)
 local SeasonScreen = require(script.Screens.SeasonScreen)
 local ShopScreen = require(script.Screens.ShopScreen)
 local RaceOverlay = require(script.RaceOverlay)
+local DescentModel = require(Shared.UI.DescentModel)
+local RewardModel = require(Shared.UI.RewardModel)
+local StreakModel = require(Shared.UI.StreakModel)
+local AchievementsModel = require(Shared.UI.AchievementsModel)
+local LiveModel = require(Shared.UI.LiveModel)
+local RewardFeed = require(script.RewardFeed)
 local SettingsApply = require(script.SettingsApply)
 local SettingsScreen = require(script.Screens.SettingsScreen)
 local State = require(script.State)
+local Theme = require(script.Theme)
+local TextModel = require(ReplicatedStorage.Shared.UI.TextModel)
 local Toast = require(script.Toast)
+local HintView = require(script.HintView)
+local Net = require(script.Net)
+local DescentRecapView = require(script.DescentRecapView)
+local HintModel = require(ReplicatedStorage.Shared.UI.HintModel)
+local UISounds = require(script.UISounds)
 local TutorialView = require(script.TutorialView)
 
 local Names = Remotes.Names
@@ -58,9 +73,10 @@ local services: { [string]: boolean } = {}
 local menu = Menu.new(UI.Menu.Screens, services)
 local hud = HudModel.new(UI.Hud)
 local tutorial: any = nil
+local hints = HintModel.new(UI.Hints) -- indices contextuels : une fois par session
 local settingChanged = Signal.new()
 local renderers: { [string]: any } = {}
-local views: { hud: any, menu: any, tutorial: any, toast: any, race: any }? = nil
+local views: { hud: any, menu: any, tutorial: any, toast: any, race: any, hint: any, recap: any }? = nil
 local started = false
 local lastInput: string? = nil
 local profileKey = ""
@@ -83,7 +99,7 @@ end
 local function buildCtx()
 	local camera = workspace.CurrentCamera
 	local viewport = if camera then camera.ViewportSize else Vector2.new(UI.Layout.ReferenceSize.x, UI.Layout.ReferenceSize.y)
-	local profile = Layout.profile(UI.Layout, viewport.X, viewport.Y, State.platform)
+	local profile = Layout.profile(UI.Layout, viewport.X, viewport.Y, State.platform, tonumber(State.settings.text_scale))
 	local ctx = {
 		profile = profile,
 		minFont = UI.Layout.MinFont,
@@ -105,14 +121,26 @@ local function buildCtx()
 	function ctx.lang(): string
 		return State.language
 	end
+	-- Nombre formaté selon la langue (séparateur de milliers) : pièces, scores, prix.
+	function ctx.number(n: number): string
+		return TextModel.number(n, State.language)
+	end
+	function ctx.sound(name: string)
+		UISounds.play(name, State.settings.reduce_effects == true)
+	end
 	function ctx.reduceMotion(): boolean
 		return State.settings.reduce_effects == true or State.settings.reduce_camera_motion == true
 	end
 	return ctx
 end
 
+-- Code de langue courant publié pour les autres scripts client (bandeau d'embarquement, etc.).
+local function publishLanguage()
+	player:SetAttribute("Ski_Language", State.language)
+end
+
 local function keyOf(ctx): string
-	return string.format("%s|%s|%d|%s", ctx.profile.platform, tostring(ctx.profile.compact), math.floor(ctx.profile.scale * 10), State.language)
+	return string.format("%d|%.2f|%s|%d|%s", ctx.profile.minSize, ctx.profile.focusBoost, tostring(ctx.profile.compact), math.floor(ctx.profile.scale * 10), State.language)
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -126,6 +154,8 @@ local function measuredSpeed(): number
 	return 0
 end
 
+local rebuild: () -> ()
+local textScaleToken = 0
 local function setSetting(key: string, value: any)
 	local nextValues, accepted = Settings.set(UI.Settings, State.settings, key, value)
 	if accepted == nil or accepted == State.settings[key] then
@@ -136,9 +166,17 @@ local function setSetting(key: string, value: any)
 	State.persistSetting(key, accepted)
 	State.changed:fire("settings", key)
 	settingChanged:fire(key, accepted)
+	if key == "text_scale" then
+		-- Taille du texte : l'interface est reconstruite à la nouvelle échelle (regroupe les changements rapides du curseur).
+		textScaleToken += 1
+		local token = textScaleToken
+		task.delay(0.4, function()
+			if token == textScaleToken and rebuild then
+				rebuild()
+			end
+		end)
+	end
 end
-
-local rebuild: () -> ()
 
 local function resetSettings()
 	for key, spec in UI.Settings.Spec do
@@ -155,6 +193,7 @@ local function setLanguage(code: string)
 		return
 	end
 	State.language = code
+	publishLanguage()
 	State.persistLanguage(code)
 	State.changed:fire("language")
 	rebuild()
@@ -179,6 +218,8 @@ local function destroyViews()
 		views.menu.destroy()
 		views.tutorial.destroy()
 		views.race.destroy()
+		views.hint.destroy()
+		views.recap.destroy()
 		if views.toast.gui then
 			views.toast.gui:Destroy()
 		end
@@ -187,28 +228,54 @@ local function destroyViews()
 end
 
 -- Envoi d'un RemoteEvent c2s sans jamais lever d'erreur (remote absente = rien).
+-- Retourne vrai seulement si l'événement est réellement parti (faux : anti-rebond, remote absente ou erreur d'envoi), pour que
+-- les écrans d'achat n'attendent pas une réponse à une demande qui n'a pas été envoyée.
 local lastFired: { [string]: number } = {}
-local function fireRemote(name: string, ...: any)
+-- Délais d'anti-rebond propres à certaines remotes : l'achat attend le délai serveur (1,5 s) ; MarkHint n'est jamais perdu (ids distincts).
+local DEBOUNCE: { [string]: number } = { PromptPurchase = 1.6, MarkHint = 0 }
+local function fireRemote(name: string, ...: any): boolean
 	if not Names[name] then
-		return
+		return false
 	end
 	-- Anti-rebond : un double clic n'envoie qu'un événement (les remotes de file sont limitées à 3 par 10 s).
 	local now = os.clock()
-	if lastFired[name] and now - lastFired[name] < 0.6 then
-		return
+	if lastFired[name] and now - lastFired[name] < (DEBOUNCE[name] or 0.6) then
+		return false
+	end
+	local ok, remote = pcall(Remotes.get, Names[name])
+	if not ok then
+		return false
 	end
 	lastFired[name] = now
-	local ok, remote = pcall(Remotes.get, Names[name])
-	if ok then
+	local sent = pcall(function(...)
 		(remote :: RemoteEvent):FireServer(...)
-	end
+	end, ...)
+	return sent
 end
 
-local function showToast(message: string)
-	if views then
-		views.toast.show(message)
-	end
+local function playSound(name: string)
+	UISounds.play(name, State.settings.reduce_effects == true)
 end
+
+local function showToast(message: string, isError: boolean?): TextLabel?
+	if views then
+		playSound(if isError then "ui_erreur" else "toast")
+		return views.toast.show(message, isError)
+	end
+	return nil
+end
+
+local feed = RewardFeed.new({
+	show = function(message: string)
+		return showToast(message) :: any
+	end,
+	t = function(key: string, params: { [string]: any }?)
+		return text:t(key, State.language, params)
+	end,
+	reduceMotion = function()
+		return State.settings.reduce_effects == true or State.settings.reduce_camera_motion == true
+	end,
+})
 
 local function buildViews()
 	destroyViews()
@@ -221,6 +288,7 @@ local function buildViews()
 				if tutorial then
 					tutorial:notify("open_map")
 				end
+				HintModel.trigger(hints, "map")
 			end,
 		})
 	end
@@ -229,6 +297,7 @@ local function buildViews()
 	end
 	renderers.play = function(container: Instance, c)
 		return PlayScreen.render(container, c, {
+			toast = showToast,
 			join = function(trackId: string, mode: string)
 				fireRemote("RaceJoin", trackId, mode)
 				menu:close()
@@ -254,7 +323,7 @@ local function buildViews()
 		return EventsScreen.render(container, c)
 	end
 	renderers.shop = function(container: Instance, c)
-		return ShopScreen.render(container, c, { toast = showToast })
+		return ShopScreen.render(container, c, { toast = showToast, fire = fireRemote })
 	end
 	renderers.equipment = function(container: Instance, c)
 		return EquipmentScreen.render(container, c, { toast = showToast })
@@ -292,6 +361,25 @@ local function buildViews()
 		menu = MenuView.build(ctx, menu, { renderers = renderers }),
 		tutorial = TutorialView.build(ctx, tutorialModel, { chooseDiscipline = chooseDiscipline }),
 		toast = { gui = toastGui, show = Toast.attach(ctx, toastGui) },
+		recap = DescentRecapView.build(ctx, {
+			menuOpen = function()
+				return menu.isOpen or (tutorial ~= nil and tutorial.status == "active")
+			end,
+			playSound = function(name: string)
+				playSound(name)
+			end,
+		}),
+		hint = HintView.build(ctx, hints, {
+			onShown = function(id: string)
+				fireRemote("MarkHint", id) -- persistance serveur : l'indice ne reviendra pas aux prochaines sessions
+			end,
+			menuOpen = function()
+				return menu.isOpen
+			end,
+			tutorialActive = function()
+				return tutorial ~= nil and tutorial:isVisible()
+			end,
+		}),
 		race = RaceOverlay.build(ctx, {
 			leave = function()
 				fireRemote("RaceLeave")
@@ -306,6 +394,8 @@ local function buildViews()
 	}
 	views.menu.focusCurrent()
 	views.hud.setVisible(replay.hudVisible)
+	-- Bas (en pixels) des boutons Menu et Quitter : le panneau Réglages de la glisse se place dessous.
+	player:SetAttribute("Ski_TopRightInset", ctx.size(52) + ctx.size(48) + ctx.px(24))
 	if replay.race then
 		views.race.setState(replay.race, hud)
 	end
@@ -348,14 +438,21 @@ local function createTutorial(skipRebuild: boolean?)
 end
 
 local function applyProfile(snapshot: any)
+	local firstLoad = tutorial == nil
+	local previousLanguage = State.language
 	State.applySnapshot(snapshot, function(saved: string?, localeId: string?)
 		return text:pickLanguage(saved, localeId)
 	end)
 	SettingsApply.all(State.settings)
+	publishLanguage()
 	HudModel.setDiscipline(hud, State.discipline)
 	player:SetAttribute("Ski_Discipline", State.discipline)
 	createTutorial(true)
-	rebuild() -- langue/réglages du profil
+	-- Une seule reconstruction : au premier profil (tutoriel créé) ou si la langue change ; jamais menu ouvert ni en course.
+	local busy = menu.isOpen or replay.race ~= nil or replay.battle ~= nil or replay.freestyle ~= nil
+	if firstLoad or (State.language ~= previousLanguage and not busy) then
+		rebuild()
+	end
 end
 
 local function loadProfile()
@@ -389,9 +486,63 @@ local function bindRemotes()
 	task.spawn(function()
 		local ok, remote = pcall(Remotes.get, Names.WalletChanged)
 		if ok then
-			(remote :: RemoteEvent).OnClientEvent:Connect(function(wallet: any)
+			(remote :: RemoteEvent).OnClientEvent:Connect(function(wallet: any, delta: any, reason: any)
 				State.setWallet(wallet)
+				feed.pushWallet(delta, reason)
+				if next(RewardModel.gains(delta, reason)) ~= nil then
+					playSound("piece")
+				end
 			end)
+		end
+	end)
+	task.spawn(function()
+		if Names.DescentResult then
+			local ok, remote = pcall(Remotes.get, Names.DescentResult)
+			if ok then
+				(remote :: RemoteEvent).OnClientEvent:Connect(function(payload: any)
+					local view = DescentModel.normalize(payload)
+					if not view then
+						return
+					end
+					local recap = DescentModel.recap(payload)
+					if recap and views then
+						views.recap.show(recap)
+					end
+					for _, m in DescentModel.messages(view) do
+						local params = m.params or {}
+						if m.nameKey then
+							params = { name = if Locale.Strings[m.nameKey] then text:t(m.nameKey, State.language) else "?" }
+						end
+						if m.sound then
+							playSound(m.sound)
+						end
+						showToast(text:t(m.key, State.language, params), m.sound == "ui_erreur")
+					end
+				end)
+			end
+		end
+	end)
+	task.spawn(function()
+		if Names.LiftRide then
+			local ok, remote = pcall(Remotes.get, Names.LiftRide)
+			if ok then
+				(remote :: RemoteEvent).OnClientEvent:Connect(function()
+					playSound("embarquement") -- début de trajet en remontée (annoncé par le serveur)
+				end)
+			end
+		end
+	end)
+	task.spawn(function()
+		if Names.ProgressionChanged then
+			local ok, remote = pcall(Remotes.get, Names.ProgressionChanged)
+			if ok then
+				(remote :: RemoteEvent).OnClientEvent:Connect(function(summary: any)
+					feed.pushProgression(summary)
+					if next(RewardModel.progression(summary)) ~= nil then
+						playSound("niveau")
+					end
+				end)
+			end
 		end
 	end)
 	task.spawn(function()
@@ -401,6 +552,9 @@ local function bindRemotes()
 				(remote :: RemoteEvent).OnClientEvent:Connect(function(state: any)
 					if type(state) == "table" and state.phase ~= "event" then
 						replay.race = if state.phase == "cancelled" then nil else state
+						if state.phase ~= "cancelled" then
+							HintModel.trigger(hints, "race")
+						end
 					end
 					if views then
 						views.race.setState(state, hud)
@@ -437,6 +591,7 @@ local function bindRemotes()
 					if a.type == "announce" and a.minutes then
 						showToast(text:t("ui.events.announce.label", State.language, { name = name, n = a.minutes }))
 					elseif a.type == "start" then
+						playSound("cloche")
 						showToast(text:t("ui.events.start.label", State.language, { name = name }))
 					end
 				end)
@@ -447,12 +602,16 @@ local function bindRemotes()
 			if ok then
 				(remote :: RemoteEvent).OnClientEvent:Connect(function(state: any)
 					if type(state) == "table" then
+						if state.phase == "lobby" or state.phase == "running" or state.phase == "live" then
+							HintModel.trigger(hints, "freestyle")
+						end
+						-- round_result (entracte, carte détaillée de CompetitionFeedback) ne change pas l'état rejoué
 						if state.phase == "live" then
 							replay.freestyleLive = state
 						elseif state.phase == "lobby" or state.phase == "running" or state.phase == "collecting" then
 							replay.freestyle = state
 							replay.freestyleLive = nil
-						else
+						elseif state.phase ~= "round_result" then
 							replay.freestyle, replay.freestyleLive = nil, nil
 						end
 					end
@@ -494,12 +653,85 @@ local function bindRemotes()
 			end
 		end
 	end)
+	-- Mission terminée en jeu (MissionReady, serveur) : toast discret avec le titre de la mission, jamais bloquant.
+	task.spawn(function()
+		if not Names.MissionReady then
+			return
+		end
+		local ok, remote = pcall(Remotes.get, Names.MissionReady)
+		if ok then
+			local lastId, lastAt = "", -1e9
+			(remote :: RemoteEvent).OnClientEvent:Connect(function(raw: any)
+				local ready = StreakModel.normalizeReady(raw)
+				if not ready or not Locale.Strings[ready.titleKey] then
+					return -- charge illisible ou clé de titre inconnue : rien à afficher
+				end
+				if ready.id == lastId and os.clock() - lastAt < 3 then
+					return
+				end
+				lastId, lastAt = ready.id, os.clock()
+				showToast(text:t("ui.missions.ready.label", State.language, { title = text:t(ready.titleKey, State.language) }))
+			end)
+		end
+	end)
+	-- Succès débloqué (AchievementUnlocked, serveur) : toast discret avec le titre ; clés validées (motif + existence dans Locale).
+	task.spawn(function()
+		if not Names.AchievementUnlocked then
+			return
+		end
+		local ok, remote = pcall(Remotes.get, Names.AchievementUnlocked)
+		if ok then
+			local lastId, lastAt = "", -1e9
+			(remote :: RemoteEvent).OnClientEvent:Connect(function(raw: any)
+				local unlocked = AchievementsModel.normalizeUnlocked(raw)
+				if not unlocked or not Locale.Strings[unlocked.titleKey] then
+					return -- charge illisible ou clé de titre inconnue : rien à afficher
+				end
+				ProfileScreen.invalidateAchievements() -- la liste est périmée (un seul rafraîchissement, même si le toast est dédoublonné)
+				if unlocked.id == lastId and os.clock() - lastAt < 3 then
+					return
+				end
+				lastId, lastAt = unlocked.id, os.clock()
+				showToast(text:t("ui.ach.unlocked.label", State.language, { title = text:t(unlocked.titleKey, State.language) }))
+			end)
+		end
+	end)
+	-- Événement en direct prêt (LiveReady, serveur) : défi du jour terminé / meilleur temps amélioré. Toast discret, dédoublonné.
+	task.spawn(function()
+		if not Names.LiveReady then
+			return
+		end
+		local ok, remote = pcall(Remotes.get, Names.LiveReady)
+		if ok then
+			local lastAt = { daily = -1e9, weekly = -1e9 }
+			(remote :: RemoteEvent).OnClientEvent:Connect(function(raw: any)
+				local ready = LiveModel.normalizeReady(raw)
+				if not ready then
+					return
+				end
+				EventsScreen.invalidateLive()
+				for _, kind in { "daily", "weekly" } do
+					if ready[kind] and os.clock() - lastAt[kind] >= 3 then
+						lastAt[kind] = os.clock()
+						showToast(text:t("ui.live." .. kind .. "_ready.label", State.language))
+					end
+				end
+			end)
+		end
+	end)
 	task.spawn(function()
 		local ok, remote = pcall(Remotes.get, Names.Notify)
 		if ok then
 			(remote :: RemoteEvent).OnClientEvent:Connect(function(key: any)
-				if type(key) == "string" and Locale.Strings[key] then
+				if type(key) ~= "string" then
+					return
+				end
+				if Locale.Strings[key] then
 					showToast(text:t(key, State.language))
+				else
+					-- clé absente : message générique plutôt que rien (la clé est journalisée pour la corriger)
+					warn("[UI] clé Notify absente : " .. string.sub(key, 1, 80))
+					showToast(text:t("notify.generic", State.language), true)
 				end
 			end)
 		end
@@ -569,7 +801,7 @@ local function watchLayout()
 				candidate = nil
 			elseif key ~= candidate then
 				candidate = key -- anti-rebond : la nouvelle mise en page doit rester stable 0,25 s
-			elseif not (replay.race or replay.battle or replay.freestyle) then
+			elseif not (menu.isOpen or replay.race or replay.battle or replay.freestyle) then
 				candidate = nil
 				rebuild() -- jamais en pleine course : le bandeau et le bouton Quitter restent intacts
 			end
@@ -669,6 +901,12 @@ function UIController.unregisterService(name: string)
 	menu:unregisterService(name)
 end
 
+-- Indice contextuel au premier usage d'une mécanique : id = "freestyle" | "lift" | "map" | "race" (UI.Hints.Defs).
+-- Appelable par les autres systèmes (ex. la remontée à l'embarquement) ; sans effet si l'indice a déjà été vu cette session.
+function UIController.hint(id: string): boolean
+	return HintModel.trigger(hints, id)
+end
+
 function UIController.notifyAction(action: string): boolean
 	return tutorial ~= nil and tutorial:notify(action)
 end
@@ -703,8 +941,43 @@ function UIController.start()
 		return
 	end
 	started = true
+	Theme.preload() -- images du kit en arrière-plan, sans bloquer
 	State.platform = detectPlatform()
 	SettingsApply.all(State.settings)
+	player:SetAttribute("Ski_MenuOpen", false)
+	publishLanguage()
+	-- Indices déjà vus (persistés côté serveur, progression.hints) : restaurés avant tout affichage.
+	task.spawn(function()
+		local ok, seen = Net.invoke("RequestHints")
+		if ok and type(seen) == "table" then
+			for id, v in seen do
+				if v == true and type(id) == "string" and UI.Hints.Defs[id] then
+					hints.seen[id] = true
+				end
+			end
+		end
+	end)
+	GlisseBridge.start({
+		setSpeed = function(studsPerSecond: number)
+			UIController.Hud.setSpeed(studsPerSecond)
+		end,
+		setDiscipline = function(discipline: string)
+			UIController.Hud.setDiscipline(discipline)
+		end,
+		startTimer = function()
+			UIController.Hud.startTimer()
+		end,
+		finishTimer = function(seconds: number)
+			HudModel.startTimer(hud, os.clock() - seconds)
+			HudModel.stopTimer(hud, os.clock())
+		end,
+		notify = function(action: string)
+			UIController.notifyAction(action)
+		end,
+		isFreeMode = function(): boolean
+			return hud.mode == "free" and replay.race == nil and replay.battle == nil and replay.freestyle == nil
+		end,
+	})
 	-- Services serveur présents dans l'intégration (remotes déclarées) : leurs écrans deviennent actifs.
 	if Names.RequestMissions and Names.ClaimMission then
 		UIController.registerService("missions")
@@ -731,7 +1004,13 @@ function UIController.start()
 	if Names.SeasonPreview and Names.SeasonClaim then
 		UIController.registerService("season")
 	end
-	buildViews()
+	-- Le HUD de prototype de la glisse ne masque ses doublons (vitesse, chrono, aide) qu'une fois le HUD officiel construit.
+	local built = pcall(buildViews)
+	if built then
+		player:SetAttribute("Ski_OfficialHud", true)
+	else
+		warn("[UI] construction de l'interface échouée : le HUD de prototype reste visible")
+	end
 	bindInputs()
 	bindRemotes()
 	loadProfile()

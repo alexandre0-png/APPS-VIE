@@ -14,6 +14,8 @@ local SeasonCore = require("../src/ServerScriptService/Boutique/SeasonCore")
 local GamePassCore = require("../src/ServerScriptService/Boutique/GamePassCore")
 
 local ItemPricing = require("../src/ReplicatedStorage/Shared/ItemPricing")
+local ErrorCodes = require("../src/ServerScriptService/Boutique/ErrorCodes")
+local EconomyCore = require("../src/ServerScriptService/Economy/EconomyCore")
 local inv = InventoryCore.new(Items)
 
 local function isInt(n)
@@ -199,6 +201,21 @@ H.test("Products : tous en vente (ordre utilisateur 2026-12-16), ids réels, auc
 	end
 end)
 
+H.test("Season Pass : aucun palier ni saut de palier à vendre (seule la piste premium se débloque)", function()
+	for group, products in { GamePasses = Products.GamePasses, DevProducts = Products.DevProducts, Bundles = Products.Bundles } do
+		for key, p in products do
+			H.ok(not string.find(key, "tier") and not string.find(key, "skip") and not string.find(key, "level"), group .. "." .. key)
+			H.eq(p.points, nil, key .. " ne vend pas de points de saison")
+			H.eq(p.tiers, nil, key .. " ne vend pas de paliers")
+		end
+	end
+	H.ok(Products.Bundles.season_pass_premium.season, "le produit saison ne fait qu'ouvrir la piste premium")
+	H.eq(Products.Bundles.season_pass_premium.items, nil)
+	H.eq(Products.Bundles.season_pass_premium.grant, nil)
+	H.eq(SeasonCore.new(Season).addTier, nil)
+	H.eq(SeasonCore.new(Season).setPoints, nil)
+end)
+
 H.test("Double progression : ne s'applique ni aux classements, ni aux records, ni aux compétitions/batailles (roam seulement)", function()
 	local roam = { descent = true, exploration = true }
 	local forbidden = { "race", "slalom", "freestyle", "battle", "mission_daily", "mission_weekly" }
@@ -260,6 +277,45 @@ H.test("Locale boutique : toutes les clés shop.err.* utilisées par les service
 			H.ok(entry[lang] and #entry[lang] > 0, e .. " " .. lang)
 		end
 	end
+end)
+
+H.test("erreurs : tout code produit par la Boutique ou l'Economy a une clé de Locale en 6 langues, jamais de code interne exposé", function()
+	local function check(key, code)
+		local entry = Locale.Strings[key]
+		H.ok(entry, "clé manquante " .. key .. " pour " .. tostring(code))
+		for _, lang in Locale.Languages do
+			H.ok(entry[lang] and #entry[lang] > 0, key .. " " .. lang)
+		end
+	end
+	local shopCodes = {}
+	for _, group in { ShopCore.Errors, InventoryCore.Errors } do
+		for _, code in group do
+			table.insert(shopCodes, code)
+		end
+	end
+	for _, code in { "not_on_sale", "already_have", "not_loaded", "over_max_balance" } do
+		table.insert(shopCodes, code)
+	end
+	for _, code in shopCodes do
+		check(ErrorCodes.key(code), code)
+		H.eq(ErrorCodes.key(code), "shop.err." .. code, "clé " .. code)
+	end
+	for _, code in SeasonCore.Errors do
+		check(ErrorCodes.key(code, "season"), code)
+		H.eq(ErrorCodes.key(code, "season"), "season.err." .. code)
+	end
+	-- Codes internes d'Economy et inconnus : jamais exposés, remplacés par "unavailable".
+	for _, code in EconomyCore.Errors do
+		local key = ErrorCodes.key(code)
+		check(key, code)
+		if code ~= "insufficient_funds" and code ~= "not_loaded" and code ~= "over_max_balance" then
+			H.eq(key, "shop.err.unavailable", "code interne masqué " .. code)
+		end
+	end
+	H.eq(ErrorCodes.key(nil), "shop.err.unavailable")
+	H.eq(ErrorCodes.key({} :: any), "shop.err.unavailable")
+	H.eq(ErrorCodes.key("locked"), "shop.err.unavailable", "code de saison hors portée saison")
+	check("shop.in_progress", "en cours")
 end)
 
 -- ===== InventoryCore =====
@@ -386,10 +442,20 @@ local function shop(opts)
 			if opts.addFails then
 				return false, "not_loaded"
 			end
+			if opts.addThrows == "before" and not state.throwMode then
+				state.throwMode = true
+				error("exception avant ajout")
+			end
 			state.owned[id] = true
+			if opts.addThrows == "after" then
+				error("exception après ajout")
+			end
 			return true
 		end,
 		spend = function(_, coins)
+			if opts.spendThrows and not state.spendOk then
+				error("exception spend")
+			end
 			if state.coins < coins then
 				return false, "insufficient_funds"
 			end
@@ -398,6 +464,9 @@ local function shop(opts)
 			return true
 		end,
 		refund = function(_, coins, txId)
+			if opts.refundFails then
+				return false
+			end
 			state.coins += coins
 			table.insert(state.refunds, txId)
 			return true
@@ -431,6 +500,41 @@ H.test("boutique : refus (inconnu, hors boutique, déjà possédé, fonds, non c
 	H.eq(select(2, core:buy("p", "ski_aurora")), "insufficient_funds", "26000 > solde")
 	local c2 = shop({ unloaded = true })
 	H.eq(select(2, c2:buy("p", "ski_allmountain")), "not_loaded")
+end)
+
+H.test("boutique : exception pendant l'achat -> joueur jamais bloqué, remboursé ou accepté selon l'état réel", function()
+	-- exception dans addItem AVANT l'ajout : débit remboursé, joueur libéré
+	local core, st = shop({ addThrows = "before" })
+	local ok, err = core:buy("p", "ski_allmountain")
+	H.ok(not ok and err == "not_loaded", "refus")
+	H.eq(st.coins, 5000, "remboursé")
+	st.clock += 5
+	H.ok(core:buy("p", "ski_allmountain"), "le joueur peut réacheter (busy libéré)")
+	-- exception APRÈS l'ajout (ex. notification) : objet possédé -> succès, aucun remboursement
+	local c2, s2 = shop({ addThrows = "after" })
+	H.ok(c2:buy("p", "ski_allmountain"), "objet ajouté malgré l'exception")
+	H.eq(#s2.refunds, 0, "pas de double bénéfice")
+	H.ok(s2.coins < 5000, "débit conservé")
+	-- exception dans spend : rien débité, joueur libéré
+	local c3, s3 = shop({ spendThrows = true })
+	H.ok(not c3:buy("p", "ski_allmountain"))
+	H.eq(s3.coins, 5000)
+	s3.clock += 5
+	s3.spendOk = true
+	-- remboursement en échec : anomalie journalisée
+	local c4, s4 = shop({ addFails = true, refundFails = true })
+	c4.deps.log = function(_l, msg)
+		s4.logged = msg
+	end
+	H.ok(not c4:buy("p", "ski_allmountain"))
+	H.ok(s4.logged and string.find(s4.logged, "REMBOURSEMENT"), "remboursement échoué journalisé")
+end)
+
+H.test("boutique : un refus de fonds ne déclenche pas le délai entre achats", function()
+	local core, st = shop({ coins = 100 })
+	H.eq(select(2, core:buy("p", "ski_allmountain")), "insufficient_funds")
+	st.coins = 5000
+	H.ok(core:buy("p", "ski_allmountain"), "achat immédiat possible après un refus de fonds")
 end)
 
 H.test("boutique : txId de remboursement unique entre serveurs (GUID) et entre achats", function()
@@ -467,9 +571,10 @@ local season = SeasonCore.new(Season)
 
 H.test("saison : points plafonnés par jour et par saison, paliers", function()
 	local st = season:normalize({})
-	H.eq(season:addPoints(st, 120, 10), 120)
+	local ppt = Season.Current.pointsPerTier
+	H.eq(season:addPoints(st, ppt + 20, 10), ppt + 20)
 	H.eq(season:tierOf(st.points), 1)
-	H.eq(season:addPoints(st, 500, 10), Season.DailyPointsCap - 120, "plafond du jour")
+	H.eq(season:addPoints(st, 500, 10), Season.DailyPointsCap - ppt - 20, "plafond du jour")
 	H.eq(season:addPoints(st, 5, 10), 0)
 	H.eq(season:addPoints(st, 50, 11), 50, "jour suivant")
 	H.eq(season:addPoints(st, -5, 11), 0)
@@ -486,7 +591,7 @@ end)
 H.test("saison : récupération (palier atteint, premium requis, une seule fois, palier sans récompense)", function()
 	local st = season:normalize({})
 	H.eq(select(2, season:canClaim(st, "free", 1)), "locked")
-	season:addPoints(st, 100, 1)
+	season:addPoints(st, Season.Current.pointsPerTier, 1)
 	local ok, _, reward = season:canClaim(st, "free", 1)
 	H.ok(ok and reward.coins == 100)
 	season:markClaimed(st, "free", 1)
@@ -590,26 +695,156 @@ H.test("passes : erreur API -> réessais puis nil (ni accordé ni retiré) ; né
 	c3:owns(1, "station_vip")
 	H.eq(n3(), 2, "revérifié après TTL")
 	c3:owns(1, "station_vip", true)
-	H.eq(n3(), 3, "forcé")
+	H.eq(n3(), 2, "forcé trop tôt : quota d'API préservé")
+	k3.advance(11)
+	c3:owns(1, "station_vip", true)
+	H.eq(n3(), 3, "forcé après forceMinAge")
 	H.ok(k2 ~= nil)
 end)
 
+H.test("passes : un joueur parti pendant la vérification ne recrée pas d'entrée de cache", function()
+	local gone
+	local core = GamePassCore.new({
+		passes = { station_vip = { id = 11 } },
+		ownsAsync = function()
+			gone:forget(1) -- le joueur part pendant l'appel API
+			return true
+		end,
+		now = function()
+			return 0
+		end,
+		wait = function() end,
+	})
+	gone = core
+	H.eq(core:owns(1, "station_vip"), true, "résultat rendu à l'appelant")
+	H.eq(core.cache[1], nil, "aucune entrée orpheline")
+	H.eq(core.gone[1], nil, "pierre tombale effacée dès la fin de l'opération en vol")
+	H.eq(core.busy[1], nil)
+end)
+
+H.test("passes : aucune pierre tombale ni compteur résiduel après le départ de nombreux joueurs", function()
+	local core = passes({ [11] = true })
+	for uid = 1, 200 do
+		core:owns(uid, "station_vip")
+		core:forget(uid)
+	end
+	local n = 0
+	for _ in core.gone do
+		n += 1
+	end
+	for _ in core.busy do
+		n += 1
+	end
+	for _ in core.cache do
+		n += 1
+	end
+	H.eq(n, 0, "aucune entrée par joueur parti")
+end)
+
+H.test("passes : peek lit le cache sans jamais appeler l'API (affichage sans attente)", function()
+	local core, _, calls = passes({ [11] = true })
+	H.eq(core:peek(1, "station_vip"), false, "cache vide : faux")
+	H.eq(calls(), 0)
+	core:owns(1, "station_vip")
+	H.eq(calls(), 1)
+	H.eq(core:peek(1, "station_vip"), true)
+	H.eq(calls(), 1, "peek sans appel")
+end)
+
+H.test("passes : achat annoncé = possédé en attente, revérifié par l'API (refus/remboursement corrigé, erreur API tolérée)", function()
+	-- confirmé par l'API
+	local ok, _, calls = passes({ [12] = true })
+	H.eq(ok:onPurchased(1, 12), "double_progress")
+	H.eq(ok.cache[1].double_progress.pending, true)
+	H.eq(ok:owns(1, "double_progress"), true)
+	H.eq(calls(), 1, "vérifié par l'API")
+	H.eq(ok.cache[1].double_progress.pending, nil, "drapeau effacé")
+	H.eq(ok:owns(1, "double_progress"), true)
+	H.eq(calls(), 1, "ensuite en cache")
+	-- API dit non (achat annulé/remboursé) : corrigé
+	local no = passes({})
+	no:onPurchased(1, 12)
+	H.eq(no:owns(1, "double_progress"), false, "corrigé")
+	H.eq(no:multiplier(1, "xp", "descent"), 1)
+	-- API en erreur : on garde la possession annoncée, drapeau conservé pour retenter
+	local err = passes({}, { failures = 99 })
+	err:onPurchased(1, 12)
+	H.eq(err:owns(1, "double_progress"), true, "erreur API : possession annoncée conservée")
+	H.eq(err.cache[1].double_progress.pending, true)
+end)
+
+H.test("passes : confirm() revérifie jusqu'à ce que l'API confirme (propagation retardée), sinon false", function()
+	-- l'API répond non au début puis oui (propagation Roblox)
+	local clock = H.clock(1000)
+	local apiSaysYes = false
+	local calls = 0
+	local core = GamePassCore.new({
+		passes = { station_vip = { id = 11 } },
+		ownsAsync = function()
+			calls += 1
+			return apiSaysYes
+		end,
+		now = clock.now,
+		wait = function(s)
+			clock.wait(s)
+			if clock.t >= 1000 + 18 then
+				apiSaysYes = true
+			end
+		end,
+	})
+	core:onPurchased(1, 11)
+	H.eq(core:confirm(1, "station_vip"), true, "confirmé après propagation")
+	H.eq(core.cache[1].station_vip.pending, nil)
+	H.ok(calls >= 2, "revérifié plusieurs fois")
+	-- jamais confirmé (achat remboursé)
+	local never = GamePassCore.new({
+		passes = { station_vip = { id = 11 } },
+		ownsAsync = function()
+			return false
+		end,
+		now = clock.now,
+		wait = clock.wait,
+	})
+	never:onPurchased(1, 11)
+	H.eq(never:confirm(1, "station_vip"), false)
+	H.eq(never:owns(1, "station_vip"), false, "pas de possession fantôme")
+	-- joueur parti pendant la confirmation
+	local leaving
+	leaving = GamePassCore.new({
+		passes = { station_vip = { id = 11 } },
+		ownsAsync = function()
+			return false
+		end,
+		now = clock.now,
+		wait = function(s)
+			clock.wait(s)
+			leaving:forget(1)
+		end,
+	})
+	leaving:onPurchased(1, 11)
+	H.eq(leaving:confirm(1, "station_vip"), false)
+	H.eq(leaving.cache[1], nil, "aucune entrée orpheline")
+end)
+
 H.test("passes : achat confirmé, multiplicateurs bornés par MaxMultiplier, oubli au départ", function()
-	local core = passes({})
+	local owned = {}
+	local core = passes(owned)
 	H.eq(core:multiplier(1, "xp", "descent"), 1)
+	owned[12] = true -- l'achat aboutit côté Roblox
+	core.cache = {} -- (le négatif mis en cache est revérifié après l'achat grâce à onPurchased)
 	H.eq(core:onPurchased(1, 12), "double_progress")
 	H.eq(core:onPurchased(1, 999), nil)
 	H.eq(core:multiplier(1, "xp", "descent"), 2)
 	H.eq(core:multiplier(1, "coins", "exploration"), 1.5)
 	H.eq(core:multiplier(1, "tokens", "descent"), 1)
-	H.eq(core:multiplier(2, "xp", "descent"), 1, "autre joueur")
+	H.eq(core.cache[2], nil, "l'achat du joueur 1 ne touche pas le cache du joueur 2")
 	for _, a in { "race", "slalom", "freestyle", "battle", "mission_daily" } do
 		H.eq(core:multiplier(1, "xp", a), 1, "aucun multiplicateur sur " .. a)
 		H.eq(core:multiplier(1, "coins", a), 1, "aucun multiplicateur sur " .. a)
 	end
 	H.eq(core:multiplier(1, "xp"), 1, "activité absente : 1")
 	core:forget(1)
-	H.eq(core:multiplier(1, "xp", "descent"), 1)
+	H.eq(core.cache[1], nil, "cache oublié au départ")
 	local big = GamePassCore.new({
 		passes = {
 			a = { id = 1, multiplier = { xp = 2 }, appliesTo = { "descent" } },

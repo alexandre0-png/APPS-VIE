@@ -16,6 +16,8 @@ local HAZARD_LABEL = {
 	bump = { label = "Bosse", labelKey = "sign.bump" },
 	tabletop = { label = "Saut", labelKey = "sign.jump" },
 	deepSnow = { label = "Neige profonde", labelKey = "sign.deepSnow" },
+	moguls = { label = "Bosses", labelKey = "sign.moguls" },
+	rocks = { label = "Rochers", labelKey = "sign.rocks" },
 }
 
 export type Sign = {
@@ -59,6 +61,11 @@ function SignPlan.forTrack(prep: any, TrackKit: any): { Sign }
 		labelKey = "sign.finish",
 	})
 
+	if track.unmarked then
+		-- itinéraire freeride : avertissement à l'entrée et sortie de secours à mi-parcours (retour sur une piste balisée)
+		table.insert(out, { id = "entry_warning", kind = "hazard", s = 10, lateral = offset, label = "Hors-piste : non balisé, non damé", labelKey = "sign.freerideEntry" })
+		table.insert(out, { id = "exit_sign", kind = "hazard", s = math.floor(prep.length * 0.5), lateral = -offset, label = "Sortie de secours →", labelKey = "sign.freerideExit" })
+	end
 	for _, f in ipairs(track.features) do
 		local lo = if f.kind == "bump" then f.s - f.length / 2 else f.s
 		local h = HAZARD_LABEL[f.kind]

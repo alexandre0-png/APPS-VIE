@@ -56,6 +56,11 @@ function Pose.update(p: any, cfg: any, s: any, discipline: string, dt: number): 
 	end
 	if not s.grounded then
 		target = math.max(0.35, target * 0.8)
+		-- salto : position groupée (genoux à la poitrine) tant que la rotation est rapide
+		local fr = math.abs(finiteOr0(s.flipRate))
+		if fr > 1 then
+			target = math.max(target, clamp(0.55 + fr * 0.06, 0, pc.crouchFlip))
+		end
 	end
 	p.impactCrouch = math.max(p.impactCrouch - dt * 2.5, clamp(finiteOr0(s.lastImpact) * pc.crouchImpactGain, 0, 0.6))
 	target = clamp(target + p.impactCrouch + finiteOr0(s.bumpOffset) * 0.25, 0, 1)

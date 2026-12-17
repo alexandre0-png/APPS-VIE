@@ -109,10 +109,16 @@ local function buildMarkers(prep: any, root: Folder)
 		part.Parent = model
 	end
 	local s = first + 6
-	while s < total - 6 do
-		poleAt(s, -b.pisteHalfWidth, poleColor, 5, "PisteEdgeL")
-		poleAt(s, b.pisteHalfWidth, poleColor, 5, "PisteEdgeR")
-		s += 20
+	if track.unmarked then
+		-- itinéraire freeride : pas de piquets de bord de piste, seulement la porte d'entrée (deux hauts piquets orange)
+		poleAt(0, -b.pisteHalfWidth, Color3.fromRGB(255, 120, 0), 14, "EntryL")
+		poleAt(0, b.pisteHalfWidth, Color3.fromRGB(255, 120, 0), 14, "EntryR")
+	else
+		while s < total - 6 do
+			poleAt(s, -b.pisteHalfWidth, poleColor, 5, "PisteEdgeL")
+			poleAt(s, b.pisteHalfWidth, poleColor, 5, "PisteEdgeR")
+			s += 20
+		end
 	end
 	s = first + 6
 	while s < total - 6 do
@@ -182,8 +188,14 @@ function TrackBuilder.build(trackId: string): Folder
 
 	local prep = TrackKit.prepare(track, 4)
 	buildMarkers(prep, root)
-	buildDecor(prep, root)
+	local life = Config:FindFirstChild("WorldLife")
+	local forest = life and (require(life) :: any).Forest
+	if not (forest and forest.enabled and forest.replacesTrackDecor) then
+		buildDecor(prep, root) -- semis de repli par bandes ; la forêt par règles (ForestBuilder) le remplace sinon
+	end
 	SignBuilder.buildTrack(prep, root)
+	SignBuilder.buildMarks(prep, root)
+	SignBuilder.buildNets(prep, root)
 	if track.lit then
 		SignBuilder.buildLamps(prep, root)
 	end

@@ -15,6 +15,14 @@ local Descent = require(script.Parent.DescentValidator)
 local Policy = require(script.Parent.GlissePolicy)
 local Equipment = require(script.Parent.GlisseEquipment)
 local Api = require(script.Parent.DescentApi)
+-- facultatif : sans freestyle, le récapitulatif compte 0 figure
+local FreestyleApi: any = nil
+do
+	local ok, mod = pcall(function()
+		return require(script.Parent:FindFirstChild("FreestyleApi") :: any)
+	end)
+	FreestyleApi = if ok then mod else nil
+end
 local Rewards = require(ReplicatedStorage.Config.Rewards)
 -- règle de durée minimale par piste d'Économie (Config/Economy.minRunSecondsFor) si disponible
 local economyRule: ((number) -> number)? = nil
@@ -105,6 +113,51 @@ local function finish(player: Player, reason: string?)
 end
 
 local acc = 0
+-- Figures validées par le serveur (snowpark) pendant une descente : comptées pour le récapitulatif d'Économie.
+if FreestyleApi and FreestyleApi.trickLanded then
+	FreestyleApi.trickLanded:connect(function(player: Player, trick: any)
+		local r = runs[player]
+		if r and type(trick) == "table" then
+			Descent.addTrick(r.run, trick.points)
+		end
+	end)
+end
+
+-- Licence / niveau (audit M5) : une descente n'est mesurée (donc payable) que sur une piste que le joueur a le droit
+-- d'emprunter, comme le retour au départ : Progression.canEnterTrack(player, trackId).ok. Progression absent (tests,
+-- mode dégradé) : mesure seule, rien n'est payé sans Progression. Réponse mise en cache 2 s par joueur et piste.
+local progressionMod: any = false
+local function progression(): any
+	if progressionMod == false then
+		-- ServerScriptService.Progression (dossier parent du dossier Glisse), introuvable = mesure seule
+		local ok, mod = pcall(function()
+			local root = script.Parent and script.Parent.Parent
+			local inst = root and root:FindFirstChild("Progression")
+			return if inst and inst:IsA("ModuleScript") then require(inst) else nil
+		end)
+		progressionMod = if ok and type(mod) == "table" then mod else nil
+	end
+	return progressionMod
+end
+local enterCache: { [Player]: { id: any, at: number, ok: boolean } } = {}
+local function canEnter(player: Player, trackId: any, now: number): boolean
+	local c = enterCache[player]
+	if c and c.id == trackId and now - c.at < 2 then
+		return c.ok
+	end
+	local P = progression()
+	local allowed = true
+	if P and type(P.canEnterTrack) == "function" then
+		local ok, res = pcall(P.canEnterTrack, player, trackId)
+		allowed = ok and type(res) == "table" and res.ok == true
+	end
+	enterCache[player] = { id = trackId, at = now, ok = allowed }
+	return allowed
+end
+Players.PlayerRemoving:Connect(function(player: Player)
+	enterCache[player] = nil
+end)
+
 RunService.Heartbeat:Connect(function(dt: number)
 	acc += dt
 	local period = 1 / dc.sampleRate
@@ -131,7 +184,7 @@ RunService.Heartbeat:Connect(function(dt: number)
 			local feet = root.Position - Vector3.new(0, Equipment.rootOffset(character), 0)
 			if not r then
 				local t, s0 = trackAt(feet)
-				if t and s0 then
+				if t and s0 and canEnter(player, t.def.id, now) then
 					runs[player] = {
 						run = Descent.newRun(Config, TrackKit, t.def, t.prep, now, s0, HttpService:GenerateGUID(false)),
 						startedAtServer = Workspace:GetServerTimeNow(),

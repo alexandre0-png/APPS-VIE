@@ -1,0 +1,788 @@
+-- Démarrage RÉEL du client de glisse (StarterPlayerScripts/Glisse/GlisseClient.client.luau) avec ses VRAIES dépendances
+-- (tous les modules Glisse, Config, Remotes/Definitions, Shared, GlisseHud, Controls, GlisseAudio, GlisseEffects…)
+-- chargés depuis src/ sur un moteur Roblox factice minimal : services, instances, signaux, remotes, raycast sur une
+-- pente. On exécute de vraies images (PreSimulation, RenderStep) et on vérifie le contrat de contrôle :
+--   glisse installée et CFrame écrite ; remontée (OnLift) : plus aucune écriture ; verrou de départ : immobile ;
+--   zone NoGlide : à pied et discipline « none » envoyée ; refus de retour au départ : message ; PositionCorrected :
+--   état repris ; menu ouvert : freinage ; réglages Ski_* appliqués ; nouveau personnage : chrono et demandes remis à zéro.
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local roblox = require("@lune/roblox")
+local H = require("./lib/harness")
+
+local Vector3, CFrame, Enum = roblox.Vector3, roblox.CFrame, roblox.Enum
+
+-- Signaux factices ----------------------------------------------------------------------------------------------------
+local function newSignal()
+	local sig = { handlers = {} }
+	function sig:Connect(fn)
+		local h = { fn = fn, on = true }
+		table.insert(self.handlers, h)
+		return {
+			Disconnect = function()
+				h.on = false
+			end,
+		}
+	end
+	sig.connect = sig.Connect
+	function sig:Once(fn)
+		local c
+		c = self:Connect(function(...)
+			c.Disconnect()
+			fn(...)
+		end)
+		return c
+	end
+	function sig:Fire(...)
+		for _, h in self.handlers do
+			if h.on then
+				h.fn(...)
+			end
+		end
+	end
+	function sig:Wait() end
+	return sig
+end
+
+-- Instances factices --------------------------------------------------------------------------------------------------
+local EVENTS = {
+	Activated = true,
+	Destroying = true,
+	AncestryChanged = true,
+	Changed = true,
+	InputBegan = true,
+	InputEnded = true,
+	InputChanged = true,
+	Died = true,
+	DescendantAdded = true,
+	DescendantRemoving = true,
+	ChildAdded = true,
+	CharacterAdded = true,
+	CharacterRemoving = true,
+	PlayerAdded = true,
+	PlayerRemoving = true,
+	OnClientEvent = true,
+	PreSimulation = true,
+	Heartbeat = true,
+	RenderStepped = true,
+}
+local Fake = {}
+local allInstances = {}
+
+local function newInstance(className: string, name: string?)
+	local inst = {
+		__fake = true,
+		ClassName = className,
+		Name = name or className,
+		_children = {},
+		_attrs = {},
+		_attrSignals = {},
+		_events = {},
+	}
+	if className == "ScreenGui" then
+		inst.AbsoluteSize = roblox.Vector2.new(800, 360) -- mobile paysage : mise en page réelle appliquée
+	end
+	table.insert(allInstances, inst)
+	return setmetatable(inst, Fake)
+end
+
+local methods = {}
+function methods:IsA(c)
+	return self.ClassName == c
+		or (c == "BasePart" and (self.ClassName == "Part" or self.ClassName == "MeshPart"))
+		or (c == "GuiObject" and self.ClassName ~= "ScreenGui")
+		or (c == "LuaSourceContainer" and (self.ClassName == "ModuleScript" or self.ClassName == "LocalScript"))
+end
+function methods:FindFirstChild(n)
+	for _, c in self._children do
+		if c.Name == n then
+			return c
+		end
+	end
+	if self._resolve then
+		return self._resolve(n)
+	end
+	return nil
+end
+function methods:WaitForChild(n)
+	return self:FindFirstChild(n)
+end
+function methods:FindFirstChildOfClass(c)
+	for _, ch in self._children do
+		if ch.ClassName == c then
+			return ch
+		end
+	end
+	return nil
+end
+function methods:GetChildren()
+	return table.clone(self._children)
+end
+function methods:GetDescendants()
+	local out = {}
+	local function walk(i)
+		for _, c in i._children do
+			table.insert(out, c)
+			walk(c)
+		end
+	end
+	walk(self)
+	return out
+end
+function methods:IsDescendantOf(a)
+	local p = rawget(self, "_parent")
+	while p do
+		if p == a then
+			return true
+		end
+		p = rawget(p, "_parent")
+	end
+	return false
+end
+function methods:GetAttribute(k)
+	return self._attrs[k]
+end
+function methods:SetAttribute(k, v)
+	self._attrs[k] = v
+	local s = self._attrSignals[k]
+	if s then
+		s:Fire()
+	end
+end
+function methods:GetAttributeChangedSignal(k)
+	self._attrSignals[k] = self._attrSignals[k] or newSignal()
+	return self._attrSignals[k]
+end
+function methods:Destroy()
+	local p = rawget(self, "_parent")
+	if p then
+		local list = rawget(p, "_children")
+		local i = table.find(list, self)
+		if i then
+			table.remove(list, i)
+		end
+	end
+	rawset(self, "_parent", nil)
+	rawset(self, "_destroyed", true)
+end
+function methods:GetPlayingAnimationTracks()
+	return {}
+end
+function methods:SetStateEnabled() end
+function methods:Play()
+	self.IsPlaying = true
+end
+function methods:Stop()
+	self.IsPlaying = false
+end
+function methods:Emit() end
+function methods:GetGuiInset()
+	return roblox.Vector2.new(0, 36), roblox.Vector2.zero
+end
+function methods:FireServer(...)
+	table.insert(self._fired, { ... })
+end
+function methods:GetControls()
+	return self._controls
+end
+
+Fake.__index = function(self, k)
+	if k == "Parent" then
+		return rawget(self, "_parent")
+	end
+	local m = methods[k]
+	if m then
+		return m
+	end
+	if EVENTS[k] then
+		local e = rawget(self, "_events")[k] or newSignal()
+		rawget(self, "_events")[k] = e
+		return e
+	end
+	-- accès à un enfant par son nom (inst.Enfant), comme dans Roblox
+	if type(k) == "string" and string.sub(k, 1, 1) ~= "_" and rawget(self, "_children") then
+		return methods.FindFirstChild(self, k)
+	end
+	return nil
+end
+Fake.__newindex = function(self, k, v)
+	if k == "Parent" then
+		local old = rawget(self, "_parent")
+		if old then
+			local list = rawget(old, "_children")
+			local i = table.find(list, self)
+			if i then
+				table.remove(list, i)
+			end
+		end
+		if v then
+			table.insert(rawget(v, "_children"), self)
+		end
+		rawset(self, "_parent", v)
+		return
+	end
+	rawset(self, k, v)
+end
+
+-- Arbre de modules : un dossier de src/ devient un dossier d'instances ; un fichier .luau un ModuleScript ---------------
+local sources = {} -- fichier -> source, lus d'avance (Lune lit les fichiers de façon asynchrone : interdit dans un métaméthode)
+local function tree(dir: string, name: string)
+	local folder = newInstance("Folder", name)
+	rawset(folder, "_dir", dir)
+	for _, entry in fs.readDir(dir) do
+		local path = dir .. "/" .. entry
+		if fs.isDir(path) then
+			tree(path, entry).Parent = folder
+		elseif string.sub(entry, -5) == ".luau" then
+			local base = string.sub(entry, 1, -6)
+			if not string.find(base, "%.") then -- .client / .server : scripts, pas des modules
+				local m = newInstance("ModuleScript", base)
+				rawset(m, "_file", path)
+				sources[path] = sources[path] or fs.readFile(path)
+				m.Parent = folder
+			end
+		end
+	end
+	return folder
+end
+
+-- Moteur ----------------------------------------------------------------------------------------------------------
+local function boot(opts)
+	opts = opts or {}
+	table.clear(allInstances)
+	local warnings = {}
+	local loaded = {}
+	local env
+
+	local RS = tree("src/ReplicatedStorage", "ReplicatedStorage")
+	-- remotes : instances factices (FireServer enregistré, OnClientEvent déclenchable)
+	local remotes = RS:FindFirstChild("Remotes")
+	local remoteCache = {}
+	rawset(remotes, "_resolve", function(n)
+		if remoteCache[n] == nil then
+			local r = newInstance("RemoteEvent", n)
+			rawset(r, "_fired", {})
+			r.Parent = remotes
+			remoteCache[n] = r
+		end
+		return remoteCache[n]
+	end)
+	local PS = tree("src/StarterPlayer/StarterPlayerScripts", "PlayerScripts")
+	if not opts.withUI then
+		local ui = PS:FindFirstChild("UIController")
+		if ui then
+			ui.Parent = nil -- interface absente : mode dégradé (HUD prototype)
+		end
+	end
+	rawset(PS, "_resolve", function(n)
+		if n == "PlayerModule" then
+			local pm = newInstance("ModuleScript", "PlayerModule")
+			local controls = {
+				enabled = true,
+				Enable = function(c)
+					c.enabled = true
+				end,
+				Disable = function(c)
+					c.enabled = false
+				end,
+			}
+			rawset(pm, "_value", {
+				GetControls = function()
+					return controls
+				end,
+			})
+			rawset(pm, "_controlsState", controls)
+			pm.Parent = PS
+			return pm
+		end
+		return nil
+	end)
+
+	local Workspace = newInstance("Workspace", "Workspace")
+	Workspace.Gravity = 196.2
+	Workspace.FallenPartsDestroyHeight = -500
+	local camera = newInstance("Camera", "Camera")
+	camera.CFrame = CFrame.new(0, 10, 10)
+	camera.ViewportSize = roblox.Vector2.new(1280, 720)
+	camera.FieldOfView = 70
+	Workspace.CurrentCamera = camera
+	local ground = newInstance("Part", "Sol")
+	ground.Material = Enum.Material.Snow
+	ground.Parent = Workspace
+	local SLOPE = 0.3 -- y = SLOPE * z : descente vers -Z
+	function Workspace:Raycast(origin, dir)
+		-- sol en pente infinie
+		local o, d = origin, dir
+		local denom = d.Y - SLOPE * d.Z
+		if math.abs(denom) < 1e-9 then
+			return nil
+		end
+		local t = (SLOPE * o.Z - o.Y) / denom
+		if t < 0 or t > 1 then
+			return nil
+		end
+		local p = o + d * t
+		local n = Vector3.new(0, 1, -SLOPE).Unit
+		return { Position = p, Normal = n, Instance = ground, Material = Enum.Material.Snow, Distance = (p - o).Magnitude }
+	end
+	function Workspace:Spherecast()
+		return nil
+	end
+
+	local lp = newInstance("Player", "Testeur")
+	lp.UserId = 1
+	local playerGui = newInstance("PlayerGui", "PlayerGui")
+	playerGui.Parent = lp
+	PS.Parent = lp
+	local Players = newInstance("Players", "Players")
+	Players.LocalPlayer = lp
+	function Players:GetPlayers()
+		return { lp }
+	end
+
+	local function character()
+		local char = newInstance("Model", "Testeur")
+		local hum = newInstance("Humanoid", "Humanoid")
+		hum.Health = 100
+		hum.RigType = Enum.HumanoidRigType.R15
+		hum.HipHeight = 2
+		hum.FloorMaterial = Enum.Material.Snow
+		hum.Parent = char
+		local animator = newInstance("Animator", "Animator")
+		animator.Parent = hum
+		local root = newInstance("Part", "HumanoidRootPart")
+		root.Size = Vector3.new(2, 2, 1)
+		root.CFrame = CFrame.new(0, 3, 0)
+		root.Position = root.CFrame.Position
+		root.AssemblyMass = 10
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.Parent = char
+		char.Parent = Workspace
+		return char, hum, root
+	end
+
+	local RunService = newInstance("RunService", "RunService")
+	local renderSteps = {}
+	function RunService:BindToRenderStep(_, _, fn)
+		table.insert(renderSteps, fn)
+	end
+	function RunService:IsStudio()
+		return true
+	end
+	local UIS = newInstance("UserInputService", "UserInputService")
+	UIS.TouchEnabled = false
+	UIS.KeyboardEnabled = true
+	UIS.GamepadEnabled = false
+	function UIS:GetFocusedTextBox()
+		return nil
+	end
+	function UIS:IsKeyDown()
+		return false
+	end
+	function UIS:IsMouseButtonPressed()
+		return false
+	end
+	local GuiService = newInstance("GuiService", "GuiService")
+	GuiService.MenuIsOpen = false
+	local SoundService = newInstance("SoundService", "SoundService")
+	local CollectionService = newInstance("CollectionService", "CollectionService")
+	local tagged = {}
+	function CollectionService:GetTagged(tag)
+		return tagged[tag] or {}
+	end
+	local tagSignals = {}
+	function CollectionService:GetInstanceAddedSignal(tag)
+		tagSignals["+" .. tag] = tagSignals["+" .. tag] or newSignal()
+		return tagSignals["+" .. tag]
+	end
+	function CollectionService:GetInstanceRemovedSignal(tag)
+		tagSignals["-" .. tag] = tagSignals["-" .. tag] or newSignal()
+		return tagSignals["-" .. tag]
+	end
+
+	local services = {
+		ReplicatedStorage = RS,
+		Players = Players,
+		RunService = RunService,
+		Workspace = Workspace,
+		UserInputService = UIS,
+		GuiService = GuiService,
+		SoundService = SoundService,
+		CollectionService = CollectionService,
+	}
+	local game = newInstance("DataModel", "game")
+	function game:GetService(n)
+		return assert(services[n], "service factice absent : " .. tostring(n))
+	end
+
+	local function fakeTypeof(v)
+		if type(v) == "table" and rawget(v, "__fake") then
+			return "Instance"
+		end
+		return typeof(v)
+	end
+
+	local RaycastParams = {
+		new = function()
+			return { FilterDescendantsInstances = {}, CollisionGroup = "Default" }
+		end,
+	}
+
+	local function requireModule(m)
+		if type(m) ~= "table" then
+			error("require factice : " .. tostring(m))
+		end
+		if rawget(m, "_value") then
+			return rawget(m, "_value")
+		end
+		local file = rawget(m, "_file")
+		if not file then
+			error("module sans fichier : " .. tostring(m.Name))
+		end
+		if loaded[file] == nil then
+			local src = assert(sources[file], "source non lue : " .. file)
+			local fenv = table.clone(env)
+			fenv.script = m
+			loaded[file] = luau.load(luau.compile(src), { debugName = file, environment = fenv })()
+		end
+		return loaded[file]
+	end
+
+	local Instance = {
+		new = function(c)
+			return newInstance(c)
+		end,
+	}
+	local suspended = {}
+	env = {
+		game = game,
+		workspace = Workspace,
+		require = requireModule,
+		typeof = fakeTypeof,
+		Instance = Instance,
+		RaycastParams = RaycastParams,
+		warn = function(...)
+			local parts = {}
+			for _, v in { ... } do
+				table.insert(parts, tostring(v))
+			end
+			table.insert(warnings, table.concat(parts, " "))
+		end,
+		print = function() end,
+		task = {
+			spawn = function(fn, ...)
+				local co = coroutine.create(fn)
+				local ok, err = coroutine.resume(co, ...)
+				if not ok then
+					error(err)
+				end
+			end,
+			wait = function()
+				if not coroutine.isyieldable() then
+					error("task.wait hors d'une tâche : " .. debug.traceback())
+				end
+				table.insert(suspended, coroutine.running())
+				coroutine.yield()
+			end,
+			defer = function(fn, ...)
+				fn(...)
+			end,
+		},
+		settings = function()
+			return {}
+		end,
+		os = os,
+		math = math,
+		string = string,
+		table = table,
+		coroutine = coroutine,
+		debug = debug,
+		utf8 = utf8,
+		bit32 = bit32,
+		buffer = buffer,
+		type = type,
+		tostring = tostring,
+		tonumber = tonumber,
+		pairs = pairs,
+		ipairs = ipairs,
+		next = next,
+		select = select,
+		pcall = pcall,
+		xpcall = xpcall,
+		error = error,
+		assert = assert,
+		setmetatable = setmetatable,
+		getmetatable = getmetatable,
+		rawget = rawget,
+		rawset = rawset,
+		rawequal = rawequal,
+		unpack = table.unpack,
+	}
+	for k, v in roblox do
+		if env[k] == nil and k ~= "Instance" then
+			env[k] = v
+		end
+	end
+
+	local char, hum, root = character()
+	if opts.attrs then
+		for k, v in opts.attrs do
+			lp:SetAttribute(k, v)
+		end
+	end
+	lp.Character = char
+	local glisseFolder = PS:FindFirstChild("Glisse")
+	local scriptInst = newInstance("LocalScript", "GlisseClient")
+	scriptInst.Parent = glisseFolder
+	local src = fs.readFile("src/StarterPlayer/StarterPlayerScripts/Glisse/GlisseClient.client.luau")
+	local fenv = table.clone(env)
+	fenv.script = scriptInst
+	local okBoot, errBoot = xpcall(luau.load(luau.compile(src), { debugName = "GlisseClient", environment = fenv }), debug.traceback)
+	if not okBoot then
+		error(errBoot, 0)
+	end
+
+	local w = {
+		warnings = warnings,
+		player = lp,
+		char = char,
+		hum = hum,
+		root = root,
+		remotes = remotes,
+		PS = PS,
+		tagged = tagged,
+		Workspace = Workspace,
+		character = character,
+	}
+	-- Lune ne réplique rien : la position lue est celle écrite (CFrame -> Position)
+	function w.frame(dt)
+		dt = dt or 1 / 60
+		root.Position = root.CFrame.Position
+		RunService.PreSimulation:Fire(dt)
+		root.Position = root.CFrame.Position
+		for _, fn in renderSteps do
+			fn(dt)
+		end
+	end
+	function w.frames(n, dt)
+		for _ = 1, n do
+			w.frame(dt)
+		end
+	end
+	function w.remote(name)
+		return remotes:FindFirstChild(name)
+	end
+	function w.fired(name)
+		return w.remote(name)._fired
+	end
+	function w.controls()
+		return rawget(PS:FindFirstChild("PlayerModule"), "_controlsState")
+	end
+	function w.hudText(name)
+		local gui = playerGui:FindFirstChild("GlisseHud")
+		local function find(i)
+			for _, c in i._children do
+				if c.Name == name then
+					return c
+				end
+				local f = find(c)
+				if f then
+					return f
+				end
+			end
+			return nil
+		end
+		local el = gui and find(gui)
+		return el and el.Text
+	end
+	return w
+end
+
+local function lastFired(w, name)
+	local f = w.fired(name)
+	local last = f[#f]
+	return last and last[1]
+end
+
+-- Tests -----------------------------------------------------------------------------------------------------------
+H.test("démarrage : aucune erreur, glisse installée, discipline envoyée, CFrame écrite à chaque image", function()
+	local w = boot()
+	H.eq(w.hum.PlatformStand, true, "PlatformStand")
+	H.eq(lastFired(w, "GlisseSetDiscipline"), "ski", "discipline envoyée")
+	local z0 = w.root.CFrame.Position.Z
+	w.frames(120)
+	H.ok(w.root.CFrame.Position.Z < z0 - 1, "le skieur descend la pente : " .. tostring(w.root.CFrame.Position))
+	H.ok(w.root.AssemblyLinearVelocity.Magnitude > 1, "vitesse écrite")
+	H.ok(w.root:FindFirstChild("GlisseAntiGrav") ~= nil, "force anti-gravité")
+	H.eq(w.controls().enabled, false, "contrôles Roblox coupés en glisse")
+	for _, msg in w.warnings do
+		H.ok(not string.find(msg, "rror", 1, true), "avertissement : " .. msg)
+	end
+end)
+
+H.test("remontée (OnLift) : plus aucune écriture de CFrame ni de force ; sortie : glisse reprise à la CFrame courante", function()
+	local w = boot()
+	w.frames(30)
+	w.char:SetAttribute("OnLift", true)
+	w.frame()
+	H.eq(w.root:FindFirstChild("GlisseAntiGrav"), nil, "force retirée")
+	local lift = CFrame.new(500, 200, 500)
+	w.root.CFrame = lift -- LiftClient déplace le personnage
+	w.frames(30)
+	H.eq(w.root.CFrame, lift, "la glisse n'écrit plus la CFrame sur la remontée")
+	w.char:SetAttribute("OnLift", nil)
+	w.root.CFrame = CFrame.new(0, 3, -40) -- débarquement (pente)
+	w.frames(2)
+	H.ok(w.root:FindFirstChild("GlisseAntiGrav") ~= nil, "glisse réinstallée")
+	H.eq(w.hum.PlatformStand, true)
+	H.ok((w.root.CFrame.Position - Vector3.new(0, 3, -40)).Magnitude < 10, "reprise sur place, sans retour en arrière")
+end)
+
+H.test("fin de remontée directement en zone piétonne : marche rendue (contrôles, animation)", function()
+	local w = boot()
+	w.frames(10)
+	w.char:SetAttribute("OnLift", true)
+	w.frame()
+	w.hum.PlatformStand = true -- LiftClient
+	local box = setmetatable({}, getmetatable(w.root))
+	rawset(box, "__fake", true)
+	rawset(box, "ClassName", "Part")
+	rawset(box, "_children", {})
+	rawset(box, "_attrs", {})
+	rawset(box, "_attrSignals", {})
+	rawset(box, "_events", {})
+	rawset(box, "CFrame", CFrame.new(0, 0, 0))
+	rawset(box, "Size", Vector3.new(2000, 2000, 2000))
+	w.tagged.NoGlide = { box }
+	w.char:SetAttribute("OnLift", nil)
+	w.frames(30)
+	H.eq(w.hum.PlatformStand, false, "PlatformStand rendu")
+	H.eq(w.controls().enabled, true, "contrôles Roblox rendus")
+	H.eq(lastFired(w, "GlisseSetDiscipline"), "none", "à pied")
+end)
+
+H.test("verrou de départ (RaceLocked) : immobile, vitesse nulle ; relâché : la descente reprend aussitôt", function()
+	local w = boot()
+	w.frames(60)
+	w.char:SetAttribute("RaceLocked", true)
+	w.frame()
+	local p = w.root.CFrame.Position
+	w.frames(60)
+	H.ok((w.root.CFrame.Position - p).Magnitude < 1e-3, "immobile")
+	H.eq(w.root.AssemblyLinearVelocity.Magnitude, 0, "vitesse nulle")
+	w.char:SetAttribute("RaceLocked", nil)
+	w.frames(60)
+	H.ok((w.root.CFrame.Position - p).Magnitude > 1, "reprise sans délai")
+end)
+
+H.test("refus de retour au départ : message localisé ; accusé : replacement au départ imposé", function()
+	local w = boot()
+	w.frames(10)
+	local restart = w.remote("GlisseRestart")
+	local n0 = #restart._fired
+	-- R : touche simulée par l'action du HUD (bouton Recommencer)
+	local gui = w.player:FindFirstChild("PlayerGui"):FindFirstChild("GlisseHud")
+	local btn
+	for _, d in gui:GetDescendants() do
+		if d.Name == "Recommencer" then
+			btn = d
+		end
+	end
+	H.ok(btn ~= nil, "bouton Recommencer")
+	btn.Activated:Fire()
+	H.eq(#restart._fired, n0 + 1, "demande envoyée")
+	w.remote("GlisseRestartDenied").OnClientEvent:Fire("cooldown", 4)
+	w.frames(20)
+	local toast = w.hudText("Message")
+	H.ok(toast ~= nil and string.find(toast, "4", 1, true) ~= nil, "message avec le délai : " .. tostring(toast))
+	btn.Activated:Fire()
+	H.eq(#restart._fired, n0 + 1, "pas de renvoi pendant le délai annoncé")
+	local start = CFrame.lookAt(Vector3.new(10, 30, 100), Vector3.new(10, 30, 50))
+	w.remote("GlisseRestartOk").OnClientEvent:Fire(start)
+	w.frame()
+	H.ok((w.root.CFrame.Position - Vector3.new(10, 30, 100)).Magnitude < 8, "placé au départ : " .. tostring(w.root.CFrame.Position))
+end)
+
+H.test("PositionCorrected (placement serveur) : état repris à la nouvelle position, jamais annulé", function()
+	local w = boot()
+	w.frames(30)
+	local dest = CFrame.lookAt(Vector3.new(-200, 80, 300), Vector3.new(-200, 80, 250))
+	w.root.CFrame = dest
+	w.remote("PositionCorrected").OnClientEvent:Fire(dest, "server")
+	w.frames(5)
+	H.ok((w.root.CFrame.Position - dest.Position).Magnitude < 10, "reste au point imposé : " .. tostring(w.root.CFrame.Position))
+end)
+
+H.test("déplacement serveur sans message (CFrame posée) : adopté à l'image suivante", function()
+	local w = boot()
+	w.frames(30)
+	w.root.CFrame = CFrame.new(300, 100, 300)
+	w.frames(3)
+	H.ok((w.root.CFrame.Position - Vector3.new(300, 100, 300)).Magnitude < 10, "adopté : " .. tostring(w.root.CFrame.Position))
+end)
+
+H.test("menu ouvert (Ski_MenuOpen) : freinage doux, aucune chute ; fermé : relâché", function()
+	local w = boot()
+	w.frames(240)
+	local v0 = w.root.AssemblyLinearVelocity.Magnitude
+	w.player:SetAttribute("Ski_MenuOpen", true)
+	w.frames(600)
+	local v1 = w.root.AssemblyLinearVelocity.Magnitude
+	H.ok(v1 < v0, string.format("ralenti : %.1f -> %.1f", v0, v1))
+	H.ok(w.char:GetAttribute("GlisseState") ~= 2, "pas de chute")
+	w.player:SetAttribute("Ski_MenuOpen", nil)
+end)
+
+H.test("réglages Ski_* : discipline et assistance appliquées en direct", function()
+	local w = boot({ attrs = { Ski_Assist = "strong" } })
+	w.frames(5)
+	w.player:SetAttribute("Ski_Discipline", "snowboard")
+	w.frames(5)
+	H.eq(lastFired(w, "GlisseSetDiscipline"), "snowboard", "discipline du menu appliquée")
+	w.player:SetAttribute("Ski_Assist", "off")
+	w.frames(600)
+	H.ok(w.root.AssemblyLinearVelocity.Magnitude > 0, "glisse active")
+end)
+
+H.test("G / bouton : à pied puis rechaussé ; nouveau personnage : glisse réinstallée sans erreur", function()
+	local w = boot()
+	w.frames(10)
+	local gui = w.player:FindFirstChild("PlayerGui"):FindFirstChild("GlisseHud")
+	local ride
+	for _, d in gui:GetDescendants() do
+		if d.Name == "Chausser" then
+			ride = d
+		end
+	end
+	ride.Activated:Fire()
+	w.frame()
+	H.eq(w.hum.PlatformStand, false, "à pied")
+	H.eq(lastFired(w, "GlisseSetDiscipline"), "none")
+	ride.Activated:Fire()
+	w.frame()
+	H.eq(w.hum.PlatformStand, true, "rechaussé")
+	-- réapparition
+	local char2, hum2 = w.character()
+	w.player.Character = char2
+	w.player.CharacterAdded:Fire(char2)
+	w.frames(10)
+	H.eq(hum2.PlatformStand, true, "nouveau personnage en glisse")
+end)
+
+H.test("mise en page appliquée (800×360) : message sous la bande des indices, panneau sous les boutons d'Interface", function()
+	local w = boot()
+	w.frames(5)
+	local gui = w.player:FindFirstChild("PlayerGui"):FindFirstChild("GlisseHud")
+	local toast, panel
+	for _, d in gui:GetDescendants() do
+		if d.Name == "Message" then
+			toast = d
+		elseif d.Name == "Actions" then
+			panel = d
+		end
+	end
+	H.ok(toast and toast.Position.Y.Offset >= 150, "message sous y 150 : " .. tostring(toast and toast.Position))
+	H.ok(panel and panel.Position.Y.Offset >= 124, "panneau sous Ski_TopRightInset : " .. tostring(panel and panel.Position))
+end)
+
+H.finish("glisse_client_start")

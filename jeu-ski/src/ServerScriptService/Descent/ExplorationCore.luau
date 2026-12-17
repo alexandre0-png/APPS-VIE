@@ -75,4 +75,27 @@ function Core:sample(key, pos, t: number, pois, visited)
 	return nil
 end
 
+-- Carnet de découvertes (lecture seule) : un enregistrement par point, découvert ou non, avec la récompense annoncée.
+-- visited = { [id] = true } ; reward(value) -> pièces de base annoncées (fonction de Config/Rewards, valeurs serveur).
+-- Les positions ne sont JAMAIS envoyées pour un point non découvert (pas de carte au trésor).
+function Core.book(pois, visited, reward)
+	local entries, found = {}, 0
+	for _, poi in pois do
+		local discovered = visited[poi.id] == true
+		if discovered then
+			found += 1
+		end
+		table.insert(entries, {
+			id = poi.id,
+			-- Nom et secteur masqués tant que le point n'est pas découvert (lisibles sur le réseau sinon).
+			nameKey = if discovered then poi.nameKey else nil,
+			sector = if discovered then poi.sector else nil,
+			category = poi.category or "spot",
+			discovered = discovered,
+			reward = reward(poi.value or 0.5),
+		})
+	end
+	return { entries = entries, found = found, total = #pois }
+end
+
 return Core

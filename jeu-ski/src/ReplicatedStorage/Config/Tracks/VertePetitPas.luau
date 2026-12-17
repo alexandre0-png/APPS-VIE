@@ -43,6 +43,14 @@ return {
 	},
 
 	features = {},
+	-- « Jardin des neiges » : portes de slalom pour jouer (largeur confortable, décalage doux), bonshommes de neige au bord (WorldLife.Garden).
+	gates = {
+		{ id = "g1", s = 70, halfWidth = 8, offset = 7 },
+		{ id = "g2", s = 100, halfWidth = 8, offset = -7 },
+		{ id = "g3", s = 130, halfWidth = 8, offset = 7 },
+		{ id = "g4", s = 160, halfWidth = 8, offset = -7 },
+		{ id = "g5", s = 190, halfWidth = 8, offset = 7 },
+	},
 	zones = {},
 
 	objectives = {

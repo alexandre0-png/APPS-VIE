@@ -76,9 +76,10 @@ H.test("missions : leur versement ne passe pas par les multiplicateurs", functio
 	H.ok(string.find(progression, "Multipliers.apply(paid.amounts, req.activity", 1, true), "Progression transmet l'activité")
 end)
 
-H.test("câblage : Main passe GamePasses.multiplier à Progression", function()
+H.test("câblage : Main passe GamePasses.multiplier (enveloppé par le week-end double XP de Live) à Progression", function()
 	local main = fs.readFile(ROOT .. "/ServerScriptService/Main.server.luau")
-	H.ok(string.find(main, "multiplier = Boutique and Boutique.GamePasses and Boutique.GamePasses.multiplier", 1, true), "Main")
+	H.ok(string.find(main, "local pass = Boutique and Boutique.GamePasses and Boutique.GamePasses.multiplier", 1, true), "Main lit le multiplicateur des passes")
+	H.ok(string.find(main, "if Live then Live.wrapMultiplier(pass) else pass", 1, true), "Main enveloppe avec Live, repli sur les passes seules")
 end)
 
 H.finish("multipliers")

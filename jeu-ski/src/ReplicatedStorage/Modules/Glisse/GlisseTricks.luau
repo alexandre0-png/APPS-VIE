@@ -37,6 +37,20 @@ function Tricks.spinDegrees(tc: any, airYaw: number): number
 	return math.min(n * 180, tc.maxSpinDeg)
 end
 
+-- Nombre de saltos complets (signé : + = backflip, - = frontflip) d'une rotation cumulée, à flipTolerance près d'un
+-- multiple de 360° ; 0 si la rotation tombe entre deux tours ou dépasse maxFlips.
+function Tricks.flipCount(tc: any, airFlip: any): number
+	if not finite(airFlip) then
+		return 0
+	end
+	local turns = math.abs(airFlip) / (2 * math.pi)
+	local k = math.floor(turns + 0.5)
+	if k < 1 or k > tc.maxFlips or math.abs(turns - k) * 2 * math.pi > tc.flipTolerance then
+		return 0
+	end
+	return if airFlip > 0 then k else -k
+end
+
 -- Évalue une phase en l'air. air = { airTime, airYaw, grab?, grabHold?, switch?, quality? }.
 -- Retour : trick { points, spin, grab, airTime, switch, sketchy } ou nil (rien de notable).
 function Tricks.evaluate(tc: any, air: any): any?
@@ -45,14 +59,15 @@ function Tricks.evaluate(tc: any, air: any): any?
 		return nil
 	end
 	local spin = Tricks.spinDegrees(tc, air.airYaw)
-	local points = tc.spins[spin] or 0
+	local flips = Tricks.flipCount(tc, air.airFlip)
+	local points = (tc.spins[spin] or 0) + (tc.flips[math.abs(flips)] or 0)
 	local grab = nil
 	if type(air.grab) == "string" and tc.grabs[air.grab] and finite(air.grabHold) and air.grabHold >= tc.grabMinHold then
 		grab = air.grab
 		points += tc.grabs[air.grab]
 	end
 	points += math.max(0, airTime - tc.minAirTime) * tc.airPointsPerSecond
-	if spin == 0 and airTime < tc.minAirTime * 2 then
+	if spin == 0 and flips == 0 and airTime < tc.minAirTime * 2 then
 		return nil -- ni rotation ni grand vol : pas une figure (un grab seul ne qualifie JAMAIS une figure)
 	end
 	if air.switch == true then
@@ -64,7 +79,7 @@ function Tricks.evaluate(tc: any, air: any): any?
 		points *= 0.5
 	end
 	points = math.floor(clamp(points, 0, tc.maxTrickScore) + 0.5)
-	return { points = points, spin = spin, grab = grab, airTime = airTime, switch = air.switch == true, sketchy = sketchy }
+	return { points = points, spin = spin, flips = flips, grab = grab, airTime = airTime, switch = air.switch == true, sketchy = sketchy }
 end
 
 -- Détecteur de session -------------------------------------------------------------------------------------------
@@ -130,6 +145,35 @@ function Tricks.onLand(sess: any, t: number, air: any): any?
 	if not trick then
 		return nil
 	end
+	local c = sess.combo
+	if finite(t) and #c.tricks > 0 and t - c.lastLand > sess.tc.combo.window then
+		Tricks.bank(sess)
+		c = sess.combo
+	end
+	table.insert(c.tricks, trick)
+	c.sum += trick.points
+	c.lastLand = if finite(t) then t else c.lastLand
+	sess.tricksLanded += 1
+	return trick
+end
+
+-- Grind (rail / boîte) terminé à l'instant t : figure de `points` (calculés par GlisseGrind.points, bornés), ajoutée
+-- au combo comme une figure aérienne. Retour : trick ou nil.
+function Tricks.onGrind(sess: any, t: number, duration: any, kind: any, points: any): any?
+	if not finite(points) or points <= 0 then
+		return nil
+	end
+	local trick = {
+		points = math.floor(clamp(points, 0, sess.tc.maxTrickScore) + 0.5),
+		spin = 0,
+		flips = 0,
+		grab = nil,
+		grind = if finite(duration) then duration else 0,
+		grindKind = if kind == "box" then "box" else "rail",
+		airTime = 0,
+		switch = false,
+		sketchy = false,
+	}
 	local c = sess.combo
 	if finite(t) and #c.tricks > 0 and t - c.lastLand > sess.tc.combo.window then
 		Tricks.bank(sess)

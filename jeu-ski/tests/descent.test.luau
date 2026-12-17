@@ -7,7 +7,7 @@ local Economy = require("../src/ReplicatedStorage/Config/Economy")
 local Missions = require("../src/ReplicatedStorage/Config/Missions")
 local ExplorationCore = require("../src/ServerScriptService/Descent/ExplorationCore")
 local DescentConfig = require("../src/ReplicatedStorage/Config/Descent")
-local Exploration = require("../src/ReplicatedStorage/Config/Exploration")
+local Exploration = require("../src/ServerScriptService/Descent/ExplorationPois")
 local Rewards = require("../src/ReplicatedStorage/Config/Rewards")
 
 local passed, failed = 0, 0
@@ -67,6 +67,84 @@ do
 		first.reputation == 15 and second.reputation == 12 and third.reputation == 9,
 		string.format("%d %d %d", first.reputation, second.reputation, third.reputation)
 	)
+end
+
+-- Notification du joueur (DescentResult) ---------------------------------------------------------------------------
+do
+	local Defs = require("../src/ReplicatedStorage/Remotes/Definitions")
+	check("remote DescentResult déclarée, serveur -> client", Defs.Names.DescentResult == "DescentResult" and Defs.Definitions.DescentResult.direction == "s2c")
+	local track = { id = "verte_prairie", difficulty = "green", race = { parTime = { fast = 18, slow = 70 } } }
+	local summary = { trackId = "verte_prairie", distance = 700, durationSec = 40, valid = true }
+	local req = { activity = "descent", difficulty = 0.1, factor = 0.9, result = "finish", content = "verte_prairie", durationSec = 40 }
+	local job = DescentRewards.prepare(summary, req, track, true)
+	local ok = DescentRewards.result(summary, job, { ok = true, granted = { coins = 120, xp = 72, tokens = 0, reputation = 1 } })
+	check("descente payée : gains et record", ok ~= nil and ok.rewarded and ok.coins == 120 and ok.xp == 72 and ok.record and ok.reason == nil and ok.kind == "descent")
+	check("charge utile sans table du client : discoveries vide", ok ~= nil and #ok.discoveries == 0 and ok.cooldownSec == 0)
+	local rich = DescentRewards.result({ valid = true, trackId = "verte_prairie", distance = 702.4, durationSec = 38.46, avgSpeed = 18.3, maxSpeed = 31, tricksLanded = 2, trickScore = 450 }, job, {
+		ok = true,
+		granted = { coins = 120, xp = 72 },
+		detail = { firstTime = 225, repeatMultiplier = 0.8 },
+		progress = {
+			level = 6,
+			levelBefore = 5,
+			xp = 400,
+			xpIntoLevel = 12,
+			xpIntoLevelBefore = 150,
+			xpToNext = 200,
+			rank = "beginner",
+			levelsGained = { 6 },
+			ranksReached = {},
+			newLicenses = { "blue" },
+		},
+	})
+	check(
+		"récapitulatif : distance, durée, vitesses, figures, primes",
+		rich ~= nil
+			and rich.recap.distance == 702
+			and rich.recap.durationSec == 38.4
+			and rich.recap.avgSpeed == 18
+			and rich.recap.maxSpeed == 31
+			and rich.recap.tricks == 2
+			and rich.recap.trickScore == 450
+			and rich.recap.bonusFirstTime == 225
+			and rich.recap.bonusRecord
+			and rich.recap.repeatMultiplier == 0.8
+	)
+	check(
+		"progression : niveau avant/après, XP, licences débloquées",
+		rich ~= nil
+			and rich.progress ~= nil
+			and rich.progress.level == 6
+			and rich.progress.levelBefore == 5
+			and rich.progress.xpIntoLevel == 12
+			and rich.progress.xpToNext == 200
+			and rich.progress.newLicenses[1] == "blue"
+			and rich.progress.levelsGained[1] == 6
+	)
+	local junk = DescentRewards.result(summary, job, { ok = true, granted = { coins = 5 }, progress = { level = 0 / 0, newLicenses = { {}, "red", 5 }, levelsGained = "x" } })
+	check("progression aberrante assainie", junk ~= nil and junk.progress ~= nil and junk.progress.level == 0 and #junk.progress.newLicenses == 2 and #junk.progress.levelsGained == 0)
+	local cd = DescentRewards.result({ valid = true, trackId = "verte_prairie", cooldownSec = 42.2 }, nil, nil)
+	check("délai entre deux descentes : raison cooldown et secondes", cd ~= nil and cd.rewarded == false and cd.reason == "cooldown" and cd.cooldownSec == 42)
+	check("descente valide sans requête (sous le seuil) : too_short", (DescentRewards.result(summary, nil, nil) or {}).reason == "too_short")
+	check("simple fin de glisse invalide sans délai : pas de notification", DescentRewards.result({ valid = false }, nil, nil) == nil)
+	local capped = DescentRewards.result(summary, job, { ok = true, granted = { coins = 0, xp = 0, tokens = 0, reputation = 0 } })
+	check("plafond journalier : daily_cap", capped ~= nil and capped.rewarded == false and capped.reason == "daily_cap")
+	check("échec du versement : error", (DescentRewards.result(summary, job, { ok = false, err = "write_failed" }) or {}).reason == "error")
+	check("durée refusée par Payout : too_short", (DescentRewards.result(summary, job, { ok = false, err = "too_short" }) or {}).reason == "too_short")
+	check("doublon (txId rejoué) : aucune notification", DescentRewards.result(summary, job, { ok = true, duplicate = true, granted = {} }) == nil)
+	local weird = DescentRewards.result(summary, job, { ok = true, granted = { coins = 0 / 0, xp = -5, tokens = 1e12 } })
+	check("valeurs aberrantes bornées (NaN, négatif, énorme)", weird ~= nil and weird.coins == 0 and weird.xp == 0 and weird.tokens == 1e5)
+	check("raisons connues du client", DescentRewards.Reasons.cooldown and DescentRewards.Reasons.daily_cap and DescentRewards.Reasons.too_short)
+	local d = DescentRewards.discovery({ id = "belvedere", nameKey = "poi.belvedere.name" }, { ok = true, granted = { coins = 150, xp = 90 } })
+	check(
+		"découverte de point d'intérêt",
+		d ~= nil and d.kind == "poi" and d.rewarded and d.coins == 150 and d.discoveries[1].id == "belvedere" and d.discoveries[1].nameKey == "poi.belvedere.name"
+	)
+	check(
+		"découverte non payée : aucune notification",
+		DescentRewards.discovery({ id = "x" }, { ok = false }) == nil and DescentRewards.discovery({ id = "x" }, { ok = true, duplicate = true }) == nil
+	)
+	check("intervalle de notification positif", DescentConfig.NotifyMinInterval > 0)
 end
 
 -- Exploration -----------------------------------------------------------------------------------------------------
@@ -175,6 +253,40 @@ do
 			check("hebdomadaire " .. m.id .. " ne dépend pas de POI uniques", step.event ~= "poi_discovered")
 		end
 	end
+end
+
+-- Carnet de découvertes ---------------------------------------------------------------------------------------------
+do
+	local pois = {
+		{ id = "a", nameKey = "poi.a", pos = v(1, 2, 3), value = 0, sector = "debutant" },
+		{ id = "b", nameKey = "poi.b", pos = v(4, 5, 6), value = 1, category = "viewpoint" },
+	}
+	local function reward(value)
+		return Rewards.payout("exploration", value, 0)
+	end
+	local book = ExplorationCore.book(pois, { a = true }, reward)
+	check("carnet : totaux", book.total == 2 and book.found == 1)
+	check("carnet : état par point", book.entries[1].discovered == true and book.entries[2].discovered == false)
+	check("carnet : récompense annoncée (100 à 300)", book.entries[1].reward == 100 and book.entries[2].reward == 300)
+	check("carnet : catégorie par défaut et explicite", book.entries[1].category == "spot" and book.entries[2].category == "viewpoint")
+	check("carnet : nom et secteur masqués tant que non découvert", book.entries[2].nameKey == nil and book.entries[2].sector == nil)
+	check("carnet : nom visible une fois découvert", book.entries[1].nameKey == "poi.a")
+	do
+		local fs = require("@lune/fs")
+		local leaked = fs.isFile("src/ReplicatedStorage/Config/Exploration.luau")
+		check("positions des points : fichier absent de ReplicatedStorage (serveur seul)", not leaked)
+	end
+	check("carnet : aucune position envoyée", book.entries[1].pos == nil and book.entries[2].pos == nil)
+	local empty = ExplorationCore.book({}, {}, reward)
+	check("carnet vide", empty.total == 0 and empty.found == 0 and #empty.entries == 0)
+	local real = ExplorationCore.book(Exploration.List, {}, reward)
+	check("carnet réel : tous les points listés", real.total == #Exploration.List and real.found == 0)
+	local Defs = require("../src/ReplicatedStorage/Remotes/Definitions")
+	for _, name in { "RequestDiscoveries", "RequestStreak", "ClaimStreak" } do
+		local d = Defs.Definitions[name]
+		check("remote " .. name .. " : Function client -> serveur limitée, sans argument", d ~= nil and d.kind == "Function" and d.direction == "c2s" and d.rate ~= nil and #d.args == 0)
+	end
+	check("remote MissionReady : serveur -> client", Defs.Definitions.MissionReady ~= nil and Defs.Definitions.MissionReady.direction == "s2c")
 end
 
 -- Config -----------------------------------------------------------------------------------------------------------

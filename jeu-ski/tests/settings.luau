@@ -115,4 +115,22 @@ H.test("compatibilité avec l'encodage client réel (Shared/UI/Settings + Config
 	H.ok(#UI.Tutorial.Steps <= 12, "étapes du tutoriel <= borne de la remote")
 end)
 
+H.test("text_scale : spec réelle, bornes 0,85 à 1,3, défaut 1, pas de 0,05", function()
+	local real = require("../src/ReplicatedStorage/Config/UI").Settings.Spec
+	local spec = real.text_scale
+	H.ok(spec ~= nil and spec.kind == "slider", "déclaré")
+	H.eq(spec.default, 1, "défaut")
+	H.eq(SC.decode(real, "text_scale", 1), 1, "défaut accepté")
+	H.ok(math.abs(SC.decode(real, "text_scale", 0.85) - 0.85) < 1e-9, "min")
+	H.ok(math.abs(SC.decode(real, "text_scale", 1.3) - 1.3) < 1e-9, "max")
+	H.ok(math.abs(SC.decode(real, "text_scale", 1.12) - 1.1) < 1e-9, "arrondi au pas")
+	H.eq(SC.decode(real, "text_scale", 0.8), nil, "sous le min")
+	H.eq(SC.decode(real, "text_scale", 1.31), nil, "au-dessus du max")
+	H.eq(SC.decode(real, "text_scale", 0 / 0), nil, "NaN")
+	H.eq(SC.decode(real, "text_scale", math.huge), nil, "infini")
+	local R = require("../src/ReplicatedStorage/Remotes/Definitions")
+	local arg = R.Definitions[R.Names.SetSetting].args[2]
+	H.ok(arg.min <= 0.85 and arg.max >= 1.3, "bornes de la remote SetSetting couvrent text_scale")
+end)
+
 H.finish("settings")

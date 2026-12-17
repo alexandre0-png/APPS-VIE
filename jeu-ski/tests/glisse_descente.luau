@@ -119,6 +119,28 @@ do
 	check("descente courte (5 s, 100 studs) : pas de récompense", req == nil)
 end
 
+-- 4ter. Récapitulatif (Économie) : vitesse max mesurée par le serveur, figures validées comptées
+do
+	local run = Descent.newRun(Config, TrackKit, PisteTest, prep, 0, 0, "recap")
+	for i = 1, 100 do -- 10 s à 30 studs/s le long de l'axe
+		local p = TrackKit.pointAt(prep, i * 3)
+		Descent.push(run, { t = i / 10, x = p.x, y = p.y, z = p.z })
+	end
+	Descent.addTrick(run, 600)
+	Descent.addTrick(run, 1e9) -- borné
+	Descent.addTrick(run, 0 / 0) -- ignoré (0 point)
+	local summary = Descent.finish(run, "ended", ctxD)
+	check("récap : vitesse max mesurée (≈ 30 studs/s)", summary.maxSpeed > 25 and summary.maxSpeed <= Config.world.maxSpeed, summary.maxSpeed)
+	check("récap : figures comptées", summary.tricksLanded == 3, summary.tricksLanded)
+	check("récap : points bornés par figure", summary.trickScore == 600 + Config.tricks.maxTrickScore, summary.trickScore)
+	local fsvc = require("@lune/fs").readFile("src/ServerScriptService/Glisse/DescentService.server.luau")
+	check(
+		"service : descente seulement sur une piste autorisée (canEnterTrack, audit M5)",
+		fsvc:find("canEnter%(player, t%.def%.id, now%)") ~= nil and fsvc:find("P%.canEnterTrack") ~= nil and fsvc:find("res%.ok == true") ~= nil
+	)
+	check("service : figures VALIDÉES par le serveur (FreestyleApi.trickLanded)", fsvc:find("FreestyleApi%.trickLanded:connect") ~= nil and fsvc:find("Descent%.addTrick") ~= nil)
+end
+
 -- 4bis. Arrêt immobile sur la piste : non compté dans la durée payée (QA D3)
 do
 	local run = Descent.newRun(Config, TrackKit, PisteTest, prep, 0, 0, "idle")

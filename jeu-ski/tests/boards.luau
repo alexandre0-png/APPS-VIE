@@ -189,4 +189,50 @@ H.test("remotes de classement : lecture seule, limitées, arguments énumérés,
 	H.eq(fields, 3)
 end)
 
+H.test("écritures économes : seules les périodes améliorées sont écrites ; cache de lecture borné et purgé", function()
+	local store = {}
+	local writes = 0
+	local b = Boards.new({
+		cacheSeconds = 30,
+		adapter = {
+			update = function(board, key, fn)
+				store[board] = store[board] or {}
+				local new = fn(store[board][key])
+				if new ~= nil then
+					writes += 1
+					store[board][key] = new
+				end
+				return true
+			end,
+			top = function(board)
+				local rows = {}
+				for k, v in store[board] or {} do
+					table.insert(rows, { key = k, value = v })
+				end
+				return rows
+			end,
+		},
+	})
+	H.eq(b:submitRaceTime("t", "classic", "1", 40, MONDAY, { day = false, week = false, all = false }), 0, "aucun record : aucune écriture")
+	H.eq(writes, 0)
+	H.eq(b:submitRaceTime("t", "classic", "1", 40, MONDAY, { day = true, week = false, all = true }), 2)
+	H.eq(writes, 2)
+	H.eq(b:submitRaceTime("t", "classic", "2", 41, MONDAY), 3, "sans filtre : trois périodes (compatibilité)")
+	-- cache : 300 pistes lues en une minute ne dépassent pas le plafond ; les périmées disparaissent
+	for i = 1, 300 do
+		b:topRace("piste" .. i, "classic", "all", MONDAY + i * 0.1, 5)
+	end
+	local n = 0
+	for _ in b.cache do
+		n += 1
+	end
+	H.ok(n <= 129, "cache borné : " .. n)
+	b:topRace("zzz", "classic", "all", MONDAY + 100000, 5)
+	local m = 0
+	for _ in b.cache do
+		m += 1
+	end
+	H.eq(m, 1, "entrées périmées purgées")
+end)
+
 H.finish("boards")

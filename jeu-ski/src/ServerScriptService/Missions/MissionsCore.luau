@@ -148,6 +148,8 @@ local function conditionsMatch(conditions: { [string]: any }?, payload: { [strin
 	return true
 end
 
+Service.conditionsMatch = conditionsMatch
+
 -- Événement serveur (ex. "race_finished", { place = 2, difficulty = "red" }). Renvoie les ids passés à "prêt".
 function Service.onEvent(self: any, state: State, event: string, payload: { [string]: any }): { string }
 	local evCfg = self.cfg.Missions.Events[event]

@@ -81,7 +81,18 @@ return {
 		{ id = "bump1", kind = "bump", s = 445, length = 22, height = 2.2, halfWidth = 14, taper = 6 },
 	},
 	zones = {},
-	park = { zoneId = "le_park" }, -- zone de freestyle (TrackKit.park) : part FreestyleZone + apparitions de concours
+	park = {
+		zoneId = "le_park", -- zone de freestyle (TrackKit.park) : part FreestyleZone + apparitions de concours
+		-- Rails et boîtes de grind (contrat Glisse : pièces taguées GrindRail, Kind rail|box) entre les sauts, en quinconce.
+		grind = {
+			{ id = "rail1", kind = "rail", s = 170, lateral = -9, length = 12, width = 0.6, topHeight = 1.1 },
+			{ id = "box1", kind = "box", s = 196, lateral = 9, length = 8, width = 4, topHeight = 1.1 },
+			{ id = "rail2", kind = "rail", s = 285, lateral = 9, length = 12, width = 0.6, topHeight = 1.1 },
+			{ id = "rail3", kind = "rail", s = 315, lateral = -9, length = 12, width = 0.6, topHeight = 1.1 },
+			{ id = "box2", kind = "box", s = 408, lateral = 0, length = 8, width = 4, topHeight = 1.1 },
+			{ id = "rail4", kind = "rail", s = 482, lateral = 8, length = 14, width = 0.6, topHeight = 1.1 },
+		},
+	},
 
 	objectives = {
 		{ id = "finish", kind = "finish" },

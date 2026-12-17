@@ -1,0 +1,11 @@
+Saison S1 : 50 paliers x 150 points = 7500 ; plafond 300 points/jour (>= 25 jours)
+Piste gratuite : 4432 pièces au total sur la saison ; piste premium : cosmétiques seulement
+
+profil                                  j28      j56      j84    pts/j  palier 50 atteint
+occasionnel (2 j/sem, ~25 min)            7       14       22       98  non (saison de 84 jours)
+régulier (4 j/sem, ~45 min)             23       46       50      197  jour 59
+assidu (6 j/sem, ~75 min)                50       50       50      300  jour 27
+acharné (7 j/sem, plafond)              50       50       50      300  jour 24
+
+Lecture : saison conçue pour ~8 semaines (aucune date de fin annoncée tant que Season.Current.endsAt = 0).
+Le régulier termine en saison ; l'occasionnel atteint la moitié ; l'acharné est borné par le plafond journalier.

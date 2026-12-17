@@ -142,7 +142,13 @@ function CameraMath.update(cam: any, cfg: any, s: any, reduced: boolean, dt: num
 	local bumpShake = math.abs(s.bumpOffset or 0) * p.shakeAmount * 4
 	cam.shake = math.max(0, cam.shake - dt * 2.5)
 	cam.shakeT += dt
-	local amp = bumpShake + cam.shake * p.landShake
+	-- vibration légère à grande vitesse (au-delà de speedShakeFrom × vitesse max), nulle en caméra confort
+	local fast = clamp((speed01 - p.speedShakeFrom) / math.max(0.05, 1 - p.speedShakeFrom), 0, 1)
+	local speedShake = if s.grounded and not s.crashed then fast * fast * p.speedShake else 0
+	local amp = bumpShake + cam.shake * p.landShake + speedShake
+	if cam.noShake then
+		amp = 0 -- accessibilité : aucune vibration (le reste du suivi est inchangé)
+	end
 	local shakeX = math.sin(cam.shakeT * 37) * amp * 0.3
 	local shakeY = math.sin(cam.shakeT * 53 + 1.3) * amp * 0.3
 

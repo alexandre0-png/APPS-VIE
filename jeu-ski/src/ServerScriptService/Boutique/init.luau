@@ -4,6 +4,10 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Names = require(ReplicatedStorage.Remotes.Definitions).Names
+local ErrorCodes = require(script.ErrorCodes)
+local PurchaseGuards = require(script.PurchaseGuards)
+local Season = require(ReplicatedStorage.Config.Season)
+local Products = require(ReplicatedStorage.Config.Products)
 
 local Boutique = {}
 
@@ -14,16 +18,18 @@ Boutique.Products = require(script.DeveloperProductService)
 Boutique.Season = require(script.SeasonPassService)
 Boutique.History = require(script.HistoryService)
 
-local function result(ok: boolean, err: string?)
+-- Réponse client : { ok } ou { ok = false, err = clé de Locale existante } (jamais un code interne d'un autre service).
+local function result(ok: boolean, err: string?, scope: string?)
 	if ok then
 		return { ok = true }
 	end
-	return { ok = false, err = err or "not_loaded" }
+	return { ok = false, err = ErrorCodes.key(err or "not_loaded", scope) }
 end
 
 function Boutique.init(deps)
 	local router = deps.router
-	local shared = { playerData = deps.playerData, economy = deps.economy, router = router }
+	local blocked = {} -- [clé de produit] = true : prix réel <> prix configuré, vente bloquée (voir PurchaseGuards)
+	local shared = { playerData = deps.playerData, economy = deps.economy, router = router, blocked = blocked }
 	local function with(extra)
 		local d = table.clone(shared)
 		for k, v in extra do
@@ -32,12 +38,22 @@ function Boutique.init(deps)
 		return d
 	end
 	-- Ordre : inventaire -> saison -> historique -> passes -> boutique -> produits (ProcessReceipt en dernier).
+	-- Annonce au client l'issue d'un achat Robux (fenêtre fermée, payé, accordé, échec) pour l'écran des produits.
+	local function announce(player, kind, key, status, itemIds)
+		-- Jamais d'erreur ici : une annonce qui lève ne doit pas faire échouer ProcessReceipt ni la confirmation d'un passe.
+		if router and player and player.Parent then
+			local ok, err = pcall(router.fire, Names.PurchaseResult, player, kind, key, status, itemIds or {})
+			if not ok then
+				warn("[Boutique] annonce d'achat impossible : " .. tostring(err))
+			end
+		end
+	end
 	Boutique.Inventory.init(shared)
 	Boutique.Season.init(with({ inventory = Boutique.Inventory }))
 	Boutique.History.init(shared)
-	Boutique.GamePasses.init(with({ inventory = Boutique.Inventory, history = Boutique.History }))
+	Boutique.GamePasses.init(with({ inventory = Boutique.Inventory, history = Boutique.History, announce = announce }))
 	Boutique.Shop.init(with({ inventory = Boutique.Inventory }))
-	Boutique.Products.init(with({ inventory = Boutique.Inventory, season = Boutique.Season }))
+	Boutique.Products.init(with({ inventory = Boutique.Inventory, season = Boutique.Season, announce = announce }))
 
 	if not router then
 		return
@@ -54,15 +70,44 @@ function Boutique.init(deps)
 		local ok, err = Boutique.Inventory.unequip(player, key)
 		return result(ok, err)
 	end)
+	-- Tenues : SaveOutfit / ApplyOutfit renvoient { ok } ou { ok = false, err } plus l'état à jour (outfits, slots) ;
+	-- ApplyOutfit ajoute `skipped` (itemIds ignorés car non possédés ou retirés du catalogue).
 	router.onInvoke(Names.SaveOutfit, function(player, index)
 		local ok, err = Boutique.Inventory.saveOutfit(player, index)
-		return result(ok, err)
+		local r = result(ok, err)
+		if ok then
+			r.outfits = Boutique.Inventory.outfits(player)
+			r.slots = Boutique.Inventory.outfitSlots(player)
+		end
+		return r
 	end)
 	router.onInvoke(Names.ApplyOutfit, function(player, index)
-		local ok, err = Boutique.Inventory.applyOutfit(player, index)
-		return result(ok, err)
+		local ok, err, skipped = Boutique.Inventory.applyOutfit(player, index)
+		local r = result(ok, err)
+		if ok then
+			r.skipped = skipped or {}
+			r.slots = Boutique.Inventory.outfitSlots(player)
+		end
+		return r
+	end)
+	router.onInvoke(Names.OutfitsState, function(player)
+		return { outfits = Boutique.Inventory.outfits(player), slots = Boutique.Inventory.outfitSlots(player) }
+	end)
+	local lastPrompt = {} -- [player] = os.clock() de la dernière fenêtre d'achat demandée
+	game:GetService("Players").PlayerRemoving:Connect(function(player)
+		lastPrompt[player] = nil
 	end)
 	router.on(Names.PromptPurchase, function(player, kind, key)
+		if type(kind) ~= "string" or type(key) ~= "string" then
+			return
+		end
+		-- Une seule fenêtre d'achat à la fois par joueur (pas de double paiement par double clic).
+		local now = os.clock()
+		if lastPrompt[player] and now - lastPrompt[player] < 1.5 then
+			announce(player, kind, key, "cancelled", nil) -- le client ne reste jamais en « chargement » sans réponse
+			return
+		end
+		lastPrompt[player] = now
 		local ok, err
 		if kind == "gamepass" then
 			ok, err = Boutique.GamePasses.prompt(player, key)
@@ -70,15 +115,57 @@ function Boutique.init(deps)
 			ok, err = Boutique.Products.prompt(player, key)
 		end
 		if not ok then
-			router.fire(Names.Notify, player, "shop.err." .. tostring(err))
+			-- refus : « busy » = un achat de ce produit est déjà en attente (le client reste en confirmation) ; sinon « failed »
+			announce(player, kind, key, if err == "busy" then "busy" else "failed", nil)
+			router.fire(Names.Notify, player, "shop.err." .. ErrorCodes.code(err))
 		end
 	end)
 	router.onInvoke(Names.SeasonClaim, function(player, track, tier)
 		local ok, err = Boutique.Season.claim(player, track, tier)
-		return result(ok, err)
+		return result(ok, err, "season")
+	end)
+	router.onInvoke(Names.SeasonClaimPast, function(player, key)
+		local ok, err = Boutique.Season.claimPast(player, key)
+		return result(ok, err, "season")
 	end)
 	router.onInvoke(Names.SeasonPreview, function(player)
 		return Boutique.Season.preview(player)
+	end)
+	router.onInvoke(Names.ProductsState, function(player)
+		-- Possession affichée sur l'écran des produits : passes (vérifiés serveur), Season Pass premium, packs complets.
+		local owned = {}
+		for key in Products.GamePasses do
+			-- cache seul : cet affichage ne doit jamais attendre l'API (UserOwnsGamePassAsync peut durer ~14 s en cas de panne)
+			if Boutique.GamePasses.cachedOwns(player, key) then
+				owned[key] = true
+			end
+		end
+		if Boutique.Season.hasPremium(player) then
+			owned.season_pass_premium = true
+		end
+		for key, def in Products.Bundles do
+			if def.items then
+				local all = true
+				for _, id in def.items do
+					if Boutique.Inventory.owns(player, id) ~= true then
+						all = false
+					end
+				end
+				if all then
+					owned[key] = true
+				end
+			end
+		end
+		return {
+			owned = owned,
+			blocked = table.clone(blocked),
+			season = {
+				id = Season.Current.id,
+				nameKey = Season.Current.nameKey,
+				endsAt = Season.Current.endsAt,
+				saleOpen = PurchaseGuards.seasonSaleOpen(Season.Current, os.time()),
+			},
+		}
 	end)
 	router.onInvoke(Names.PurchaseHistory, function(player)
 		return Boutique.History.list(player, 50)

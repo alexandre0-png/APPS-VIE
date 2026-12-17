@@ -16,7 +16,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Modules.Glisse.GlisseConfig)
 local Tricks = require(ReplicatedStorage.Modules.Glisse.GlisseTricks)
-local Physics = require(ReplicatedStorage.Modules.Glisse.GlissePhysics)
+local Grind = require(ReplicatedStorage.Modules.Glisse.GlisseGrind)
 local Names = require(ReplicatedStorage.Remotes.Definitions).Names
 local Validator = require(script.Parent.FreestyleValidator)
 local Policy = require(script.Parent.GlissePolicy)
@@ -43,7 +43,62 @@ local Missions = optional("Missions")
 local fc = Config.freestyle
 local Rewards = require(ReplicatedStorage.Config.Rewards)
 local lastPaid: { [Player]: { [string]: number } } = {}
-local SUSPICIOUS = { spin_rate = true, ballistic = true, air_too_long = true }
+local SUSPICIOUS = { spin_rate = true, ballistic = true, air_too_long = true, grind_speed = true, grind_climb = true }
+
+-- Rails et boîtes (tag Config.grind.tag) : géométrie calculée une fois par pièce. Contrat (docs/INTERFACES.md) : rails
+-- ANCRÉS et figés ; une pièce déplacée est recalculée (changement de CFrame / Size). Liste tenue par signaux (pas de
+-- GetTagged à chaque échantillon).
+local railCache: { [BasePart]: any } = {}
+local railParts: { [BasePart]: boolean } = {}
+local railSeq = 0
+local function railOf(part: BasePart): any?
+	local r = railCache[part]
+	if r == nil then
+		railSeq += 1
+		r = Grind.railFromPart(Config, Vector3, part.CFrame, part.Size, part:GetAttribute("Kind"), "r" .. railSeq) or false
+		railCache[part] = r
+	end
+	return if r then r else nil
+end
+local function addRail(inst: Instance)
+	if inst:IsA("BasePart") and not railParts[inst] then
+		railParts[inst] = true
+		inst:GetPropertyChangedSignal("CFrame"):Connect(function()
+			railCache[inst] = nil
+		end)
+		inst:GetPropertyChangedSignal("Size"):Connect(function()
+			railCache[inst] = nil
+		end)
+	end
+end
+for _, inst in CollectionService:GetTagged(Config.grind.tag) do
+	addRail(inst)
+end
+CollectionService:GetInstanceAddedSignal(Config.grind.tag):Connect(addRail)
+CollectionService:GetInstanceRemovedSignal(Config.grind.tag):Connect(function(inst)
+	if inst:IsA("BasePart") then
+		railCache[inst] = nil
+		railParts[inst] = nil
+	end
+end)
+
+-- Pieds sur un rail (mesure SERVEUR) : sur le dessus (jamais à côté, sur la neige), dans la largeur utile, rail dans
+-- le Workspace.
+local function railAt(feet: Vector3): (any?, number?)
+	local gc = Config.grind
+	for inst in railParts do
+		if inst.Parent and inst:IsDescendantOf(Workspace) then
+			local rail = railOf(inst)
+			if rail then
+				local t, lateral, height, along = Grind.project(rail, feet)
+				if t >= 0 and t <= 1 and lateral <= rail.halfWidth + gc.serverLateral and height >= -gc.serverBelow and height <= gc.serverAbove then
+					return rail, along
+				end
+			end
+		end
+	end
+	return nil, nil
+end
 
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -80,14 +135,16 @@ end
 
 local runs: { [Player]: any } = {}
 
-local function finishRun(player: Player, now: number, died: boolean?)
+-- interrupted : fin provoquée par le joueur (changement de discipline, retour au départ, fin de glisse) ; en plein vol,
+-- le combo en cours est PERDU (sinon encaisser juste avant une mauvaise réception éviterait la chute).
+local function finishRun(player: Player, now: number, died: boolean?, interrupted: boolean?)
 	local r = runs[player]
 	runs[player] = nil
 	if not r then
 		return
 	end
-	if died then
-		Tricks.onCrash(r.run.session) -- mort ou reset : le combo en cours est perdu, pas encaissé
+	if died or (interrupted and r.run.tracker.inAir) then
+		Tricks.onCrash(r.run.session) -- mort, reset ou abandon en l'air : le combo en cours est perdu, pas encaissé
 	end
 	local summary, plan = Validator.finishRun(r.run, now, player.UserId)
 	-- délai serveur entre deux sessions récompensées (anti-enchaînement : jetons, réputation, missions)
@@ -152,14 +209,25 @@ local function sample(player: Player, r: any, now: number)
 	rayParams.FilterDescendantsInstances = { character }
 	local hit = Workspace:Raycast(feet + Vector3.new(0, 3, 0), Vector3.new(0, -60, 0), rayParams)
 	local discipline = character:GetAttribute("GlisseDiscipline")
-	local yaw = Physics.wrapAngle(Physics.yawOf(root.CFrame.LookVector) - Policy.bodyYaw(Config, discipline))
+	-- lacet et salto lus sur l'axe droit du corps (l'axe avant devient vertical pendant un salto)
+	local yaw, flip = Validator.orientation(root.CFrame, Policy.bodyYaw(Config, discipline), CFrame, Vector3.yAxis)
+	-- sur un rail : le dessus du rail est le sol (pas une phase en l'air) et le grind est suivi par le validateur
+	-- (dans un snowpark seulement : un rail hors zone n'est jamais noté)
+	local rail, along = nil, nil
+	if zoneAt(feet) then
+		rail, along = railAt(feet)
+	end
 	local events = Validator.runPush(r.run, {
 		t = now,
 		x = feet.X,
 		y = feet.Y,
 		z = feet.Z,
-		groundY = if hit then hit.Position.Y else nil,
+		groundY = if rail then (rail.p0 + rail.dir * along).Y elseif hit then hit.Position.Y else nil,
+		rail = if rail then { id = rail.id, kind = rail.kind, along = along, slope = rail.dir.Y } else nil,
 		yaw = yaw,
+		flip = flip,
+		-- pente du sol sous le joueur (raycast serveur) le long de la trajectoire : retirée du salto au sol, lèvre
+		groundPitch = if rail then Validator.groundPitch(rail.up.X, rail.up.Y, rail.up.Z, yaw) elseif hit then Validator.groundPitch(hit.Normal.X, hit.Normal.Y, hit.Normal.Z, yaw) else nil,
 		crashed = character:GetAttribute("GlisseState") == 2,
 	})
 	for _, e in events do
@@ -177,6 +245,7 @@ local function sample(player: Player, r: any, now: number)
 	end
 end
 
+local lastRepositioned: { [Player]: number } = {} -- os.clock() de la dernière téléportation serveur / correction
 local acc = 0
 RunService.Heartbeat:Connect(function(dt: number)
 	acc += dt
@@ -195,7 +264,7 @@ RunService.Heartbeat:Connect(function(dt: number)
 		local r = runs[player]
 		if not riding then
 			if r then
-				finishRun(player, now, humanoid == nil or humanoid.Health <= 0)
+				finishRun(player, now, humanoid == nil or humanoid.Health <= 0, true)
 			end
 		elseif root then
 			local zone = zoneAt(root.Position)
@@ -207,10 +276,14 @@ RunService.Heartbeat:Connect(function(dt: number)
 					outsideSince = nil :: number?,
 				}
 				runs[player] = r
+				local rep = lastRepositioned[player]
+				if rep and now - rep < fc.settleSeconds then
+					Validator.settle(r.run.tracker, rep + fc.settleSeconds)
+				end
 			end
 			if r then
 				if r.run.discipline ~= discipline then
-					finishRun(player, now) -- changement de discipline : nouvelle session à la prochaine image
+					finishRun(player, now, false, true) -- changement de discipline : nouvelle session à la prochaine image
 				else
 					sample(player, r, now)
 					r.outsideSince = if zone then nil else (r.outsideSince or now)
@@ -234,9 +307,31 @@ if RemoteRouter then
 	end)
 end
 
-Api._end = function(player: Player)
+-- Téléportation faite par le serveur (closeWindow) ou correction AntiExploit : la session continue, mais la phase en
+-- l'air en cours est abandonnée et le suivi attend un échantillon au sol (place() d'un concours = pas de figure gratuite).
+if AntiExploit and AntiExploit.Repositioned and type(AntiExploit.Repositioned.connect) == "function" then
+	AntiExploit.Repositioned:connect(function(player: Player, _cf: any, reason: any)
+		-- mémorisé même sans session : place() d'un concours téléporte APRÈS la fin de session (flush), la session
+		-- suivante naît alors avec le même délai de stabilisation (échantillon au sol périmé ignoré)
+		lastRepositioned[player] = os.clock()
+		local r = runs[player]
+		if r then
+			local bad = Validator.settle(r.run.tracker, os.clock() + fc.settleSeconds)
+			r.run.grind = nil -- un grind ne survit pas à une téléportation
+			if bad then
+				r.run.rejected[bad] = (r.run.rejected[bad] or 0) + 1 -- rejet déjà constaté : compté malgré l'abandon
+			end
+			if reason ~= "server" then
+				-- correction d'anomalie (vitesse, téléportation) pendant la session : tracée dans le résumé
+				r.run.rejected.reposition = (r.run.rejected.reposition or 0) + 1
+			end
+		end
+	end)
+end
+
+Api._end = function(player: Player, interrupted: boolean?)
 	if runs[player] then
-		finishRun(player, os.clock())
+		finishRun(player, os.clock(), false, interrupted == true)
 	end
 end
 Api._live = function(player: Player): any
@@ -256,5 +351,6 @@ Players.PlayerRemoving:Connect(function(player: Player)
 	-- départ : session abandonnée sans récompense (la sauvegarde du joueur est en cours de libération)
 	runs[player] = nil
 	lastPaid[player] = nil
+	lastRepositioned[player] = nil
 	Api.clear(player)
 end)

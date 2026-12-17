@@ -15,6 +15,13 @@ local defs: { any } = {
 	require(script.BleueCime),
 	require(script.BleueCombe),
 	require(script.BleueVallee),
+	require(script.RougePanorama),
+	require(script.NoireCouloir),
+	require(script.RougeChamois),
+	require(script.NoireBosses),
+	require(script.RougeLac),
+	require(script.FreerideCombe),
+	require(script.FreerideMarmottes),
 	require(script.SnowparkLePark),
 }
 

@@ -104,6 +104,47 @@ function SignBuilder.buildTrack(prep: any, root: Folder)
 	group.Parent = root
 end
 
+-- Filets de protection (Net_Fence_8, 8 × 4) le long des zones de rochers : deux rangées au bord de piste, au plus 14 panneaux par zone.
+function SignBuilder.buildNets(prep: any, root: Folder)
+	local CollectionService = game:GetService("CollectionService")
+	local track = prep.track
+	local group
+	for _, z in ipairs(track.zones) do
+		if z.kind == "rocks" then
+			group = group or Instance.new("Model")
+			group.Name = "Nets"
+			local side = if (z.lat0 + z.lat1) / 2 >= 0 then 1 else -1
+			local count = 0
+			local s = z.s0
+			while s + 8 <= z.s1 and count < 14 do
+				local w = TrackKit.worldPoint(prep, s + 4, if side > 0 then z.lat0 - 2 else z.lat1 + 2)
+				local p = TrackKit.pointAt(prep, s + 4)
+				local gy = TrackKit.heightAt(prep, w.x, w.z)
+				local net = Instance.new("Part")
+				net.Name = "Net"
+				net.Anchored = true
+				net.CanCollide = false
+				net.CanQuery = false
+				net.CanTouch = false
+				net.Size = Vector3.new(8, 4, 0.3)
+				net.CFrame = CFrame.lookAt(Vector3.new(w.x, gy + 2, w.z), Vector3.new(w.x + p.tx, gy + 2, w.z + p.tz))
+				net.Color = Color3.fromRGB(255, 120, 0)
+				net.Material = Enum.Material.Fabric
+				net.Transparency = 0.25
+				net:SetAttribute("ModelName", "Net_Fence_8")
+				CollectionService:AddTag(net, "DecorPlaceholder")
+				net.Parent = group
+				count += 1
+				s += 8
+			end
+		end
+	end
+	if group then
+		group.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+		group.Parent = root
+	end
+end
+
 -- Lampadaires de remplacement des pistes éclairées : lumière DÉSACTIVÉE (attribut Night = false) ; le futur cycle jour/nuit
 -- active les lampes taguées `NightLamp`. Au plus ~16 lumières par piste (budget perf).
 function SignBuilder.buildLamps(prep: any, root: Folder)
@@ -125,6 +166,7 @@ function SignBuilder.buildLamps(prep: any, root: Folder)
 		post.Color = Color3.fromRGB(70, 70, 76)
 		post.Material = Enum.Material.Metal
 		post:SetAttribute("ModelName", "Lamp_Night")
+		CollectionService:AddTag(post, "DecorPlaceholder")
 		local bulb = Instance.new("PointLight")
 		bulb.Range = 30
 		bulb.Brightness = 1.5
@@ -134,6 +176,39 @@ function SignBuilder.buildLamps(prep: any, root: Folder)
 		bulb.Parent = post
 		CollectionService:AddTag(post, "NightLamp")
 		post.Parent = group
+	end
+	group.Parent = root
+end
+
+-- Traces de ski (lot 1 photoréalisme) : fines bandes sombres le long du damage, posées sur le sol réel, regroupées en un Model Atomic.
+function SignBuilder.buildMarks(prep: any, root: Folder)
+	local MarkPlan = require(script.Parent:WaitForChild("MarkPlan")) :: any
+	local group = Instance.new("Model")
+	group.Name = "SkiMarks"
+	group.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	for _, line in ipairs(MarkPlan.lines(prep)) do
+		local prev: Vector3? = nil
+		for _, pt in ipairs(line.points) do
+			local w = TrackKit.worldPoint(prep, pt[1], pt[2])
+			local pos = Vector3.new(w.x, TrackKit.heightAt(prep, w.x, w.z) + 0.05, w.z)
+			if prev then
+				local mid = (prev + pos) / 2
+				local seg = Instance.new("Part")
+				seg.Name = "SkiMark"
+				seg.Anchored = true
+				seg.CanCollide = false
+				seg.CanQuery = false
+				seg.CanTouch = false
+				seg.CastShadow = false
+				seg.Size = Vector3.new(0.35, 0.08, (pos - prev).Magnitude + 0.1)
+				seg.CFrame = CFrame.lookAt(mid, pos)
+				seg.Color = Color3.fromRGB(196, 207, 222)
+				seg.Material = Enum.Material.Snow
+				seg.Transparency = 0.25
+				seg.Parent = group
+			end
+			prev = pos
+		end
 	end
 	group.Parent = root
 end

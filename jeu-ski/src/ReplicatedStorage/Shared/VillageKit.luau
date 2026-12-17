@@ -22,7 +22,7 @@ function VillageKit.heightAt(v: any, x: number, z: number): (number, string)
 		local b = v.basin
 		h += b.ridgeHeight * smooth(over / b.ramp) + math.min(over, 200) * b.slope
 	end
-	return h, if over > 12 then "Rock" else "Snow"
+	return h, "Snow" -- la roche apparaît sur les pentes raides (TerrainPlan.shade), pas par zone
 end
 
 -- Boîte « sans glisse » (tag NoGlide) couvrant tout le plateau du village + 10 studs, de 10 sous le sol à 70 au-dessus.
@@ -48,6 +48,280 @@ end
 
 local function overlap(a: { number }, b: { number }, gap: number): boolean
 	return a[1] < b[2] + gap and a[2] > b[1] - gap and a[3] < b[4] + gap and a[4] > b[3] - gap
+end
+
+-- ===== Monde vivant : rues, lacets, chemins, accessoires (pur, déterministe) =====
+
+local function streetById(v: any, id: string): any?
+	for _, st in ipairs(v.streets or {}) do
+		if st.id == id then
+			return st
+		end
+	end
+	return nil
+end
+VillageKit.street = streetById
+
+-- Rectangle {x0, x1, z0, z1} d'une rue.
+function VillageKit.streetRect(st: any): { number }
+	local w = st.width / 2
+	if st.axis == "x" then
+		return { st.a, st.b, st.at - w, st.at + w }
+	end
+	return { st.at - w, st.at + w, st.a, st.b }
+end
+
+-- Point de l'axe de la rue le plus proche de (x, z).
+local function nearestOnStreet(st: any, x: number, z: number): (number, number)
+	if st.axis == "x" then
+		return math.clamp(x, st.a, st.b), st.at
+	end
+	return st.at, math.clamp(z, st.a, st.b)
+end
+
+local function plazaRect(v: any): { number }
+	local p = v.plaza
+	return { p.dx - p.sizeX / 2, p.dx + p.sizeX / 2, p.dz - p.sizeZ / 2, p.dz + p.sizeZ / 2 }
+end
+VillageKit.plazaRect = plazaRect
+
+function VillageKit.plazaContains(v: any, x: number, z: number): boolean
+	local r = plazaRect(v)
+	return x >= r[1] and x <= r[2] and z >= r[3] and z <= r[4]
+end
+
+-- Lacet (degrés, quart de tour) pour que la façade (+Z local) regarde (tx, tz) depuis (x, z).
+function VillageKit.faceYaw(x: number, z: number, tx: number, tz: number): number
+	local deg = math.deg(math.atan2(tx - x, tz - z))
+	local q = math.floor(deg / 90 + 0.5) * 90
+	if q > 180 then
+		q -= 360
+	elseif q <= -180 then
+		q += 360
+	end
+	if q == -180 then
+		q = 180
+	end
+	return q
+end
+
+local HUB_KIND = "hub"
+
+-- Bâtiments résolus : existants puis `extra`, avec kind/yaw calculés (faces → lacet vers la rue ou la place).
+function VillageKit.layout(v: any): { any }
+	local out = {}
+	for _, b in ipairs(v.buildings) do
+		local r = table.clone(b)
+		r.kind = b.kind or (if b.hub then HUB_KIND else "chalet")
+		r.yaw = b.yaw or 0
+		table.insert(out, r)
+	end
+	for _, b in ipairs(v.extra or {}) do
+		local r = table.clone(b)
+		if b.yaw == nil and b.faces then
+			local tx, tz
+			if b.faces == "plaza" then
+				local pr = plazaRect(v)
+				tx, tz = math.clamp(b.dx, pr[1], pr[2]), math.clamp(b.dz, pr[3], pr[4])
+			else
+				local st = streetById(v, b.faces)
+				if st then
+					tx, tz = nearestOnStreet(st, b.dx, b.dz)
+				end
+			end
+			r.yaw = if tx and tz then VillageKit.faceYaw(b.dx, b.dz, tx, tz) else 0
+		else
+			r.yaw = b.yaw or 0
+		end
+		table.insert(out, r)
+	end
+	return out
+end
+
+-- Chemin déneigé de la porte à la rue ciblée : { cx, cz, lenX, lenZ } (rectangle axe-aligné) ou nil (pas de chemin).
+function VillageKit.path(v: any, b: any, width: number): { cx: number, cz: number, sx: number, sz: number }?
+	if b.path == false or not b.faces then
+		return nil
+	end
+	local tx, tz, half
+	if b.faces == "plaza" then
+		local pr = plazaRect(v)
+		tx, tz = math.clamp(b.dx, pr[1], pr[2]), math.clamp(b.dz, pr[3], pr[4])
+		half = 0
+	else
+		local st = streetById(v, b.faces)
+		if not st then
+			return nil
+		end
+		tx, tz = nearestOnStreet(st, b.dx, b.dz)
+		half = st.width / 2
+	end
+	local r = math.rad(b.yaw)
+	local fx, fz = math.round(math.sin(r)), math.round(math.cos(r))
+	local depth = b.size[3]
+	local along = (tx - b.dx) * fx + (tz - b.dz) * fz -- distance centre → axe de la rue le long de la façade
+	local len = along - depth / 2 - half
+	if len < 1 or len > 60 then
+		return nil
+	end
+	local sx = if fx ~= 0 then len else width
+	local sz = if fz ~= 0 then len else width
+	local door = depth / 2 + len / 2
+	return { cx = b.dx + fx * door, cz = b.dz + fz * door, sx = sx, sz = sz }
+end
+
+local function rng(seed: number)
+	local state = seed % 2147483647
+	if state <= 0 then
+		state += 2147483646
+	end
+	return function(): number
+		state = (state * 48271) % 2147483647
+		return state / 2147483647
+	end
+end
+
+local function inRect(r: { number }, x: number, z: number, m: number): boolean
+	return x > r[1] - m and x < r[2] + m and z > r[3] - m and z < r[4] + m
+end
+
+-- Accessoires du village, déterministes (graine du village) : lampadaires le long des rues, bancs, fontaine, bûches, bonshommes
+-- de neige, râteliers, bannières, dameuses, voitures. Aucun accessoire dans un bâtiment, la place (hors mobilier prévu) ou une rue (hors lampes).
+-- Retour : liste de { kind, x, z, yaw } (offsets du centre).
+function VillageKit.props(v: any, life: any): { { kind: string, x: number, z: number, yaw: number } }
+	local out = {}
+	local blds = VillageKit.layout(v)
+	local rects = {}
+	for _, b in ipairs(blds) do
+		local x0, x1, z0, z1 = VillageKit.footprint(b)
+		table.insert(rects, { x0, x1, z0, z1 })
+	end
+	local gs = v.gondolaStation
+	table.insert(rects, { gs.dx - gs.sizeX / 2, gs.dx + gs.sizeX / 2, gs.dz - gs.sizeZ / 2, gs.dz + gs.sizeZ / 2 })
+	for _, f in ipairs(v.flats or {}) do
+		table.insert(rects, { f.dx - f.size[1] / 2, f.dx + f.size[1] / 2, f.dz - f.size[3] / 2, f.dz + f.size[3] / 2 })
+	end
+	local streets = {}
+	for _, st in ipairs(v.streets or {}) do
+		table.insert(streets, VillageKit.streetRect(st))
+	end
+	local function inBuilding(x: number, z: number, m: number): boolean
+		for _, r in ipairs(rects) do
+			if inRect(r, x, z, m) then
+				return true
+			end
+		end
+		return false
+	end
+	local function inStreet(x: number, z: number): boolean
+		for _, r in ipairs(streets) do
+			if inRect(r, x, z, 0) then
+				return true
+			end
+		end
+		return false
+	end
+	local pr = plazaRect(v)
+	local cap = life.Village.maxProps
+	local function add(kind: string, x: number, z: number, yaw: number)
+		if #out < cap then
+			table.insert(out, { kind = kind, x = x, z = z, yaw = yaw })
+		end
+	end
+
+	-- Fontaine au centre de la place (l'apparition est à dz = spawn.dz).
+	local pcx, pcz = (pr[1] + pr[2]) / 2, (pr[3] + pr[4]) / 2 - 14
+	add("fountain", pcx, pcz, 0)
+	-- Bancs autour de la fontaine, tournés vers elle ; bannières aux coins de la place.
+	for i = 0, 5 do
+		local a = i / 6 * math.pi * 2 + math.pi / 6
+		local x, z = pcx + math.cos(a) * 24, pcz + math.sin(a) * 24
+		if x > pr[1] + 4 and x < pr[2] - 4 and z > pr[3] + 4 and z < pr[4] - 4 then
+			add("bench", x, z, VillageKit.faceYaw(x, z, pcx, pcz))
+		end
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			add("banner", (pr[1] + pr[2]) / 2 + sx * (pr[2] - pr[1]) / 2 * 0.9, (pr[3] + pr[4]) / 2 + sz * (pr[4] - pr[3]) / 2 * 0.9, 0)
+		end
+	end
+	-- Lampadaires : de part et d'autre de chaque rue, en quinconce, sans entrer dans un bâtiment.
+	local lamps = 0
+	for _, st in ipairs(v.streets or {}) do
+		local n = math.floor((st.b - st.a) / life.Village.lampSpacing)
+		for i = 0, n do
+			local t = st.a + 8 + i * life.Village.lampSpacing
+			if t <= st.b - 4 then
+				local side = if i % 2 == 0 then 1 else -1
+				local off = side * (st.width / 2 + 2.5)
+				local x = if st.axis == "x" then t else st.at + off
+				local z = if st.axis == "x" then st.at + off else t
+				if lamps < life.Village.maxLamps and not inBuilding(x, z, 2) and not inStreet(x, z) and not inRect(pr, x, z, 2) then
+					add("lamp", x, z, 0)
+					lamps += 1
+				end
+			end
+		end
+	end
+	-- Détails par bâtiment : bûches sur le côté des chalets/mazots/hôtels, râteliers devant école/location/hôtels, bonshommes de neige.
+	local rand = rng(v.seed)
+	local snowmen = 0
+	for _, b in ipairs(blds) do
+		local r = math.rad(b.yaw)
+		local fx, fz = math.round(math.sin(r)), math.round(math.cos(r)) -- avant
+		local rx, rz = fz, -fx -- droite (vue de face)
+		local halfW, halfD = b.size[1] / 2, b.size[3] / 2
+		if b.kind == "chalet" or b.kind == "mazot" or b.kind == "hotel" or b.kind == "restaurant" then
+			local side = if rand() < 0.5 then -1 else 1
+			local x = b.dx + rx * side * (halfW + 3) + fx * (halfD - 4)
+			local z = b.dz + rz * side * (halfW + 3) + fz * (halfD - 4)
+			if not inBuilding(x, z, 1.5) and not inStreet(x, z) then
+				add("logs", x, z, b.yaw)
+			end
+		end
+		if b.kind == "school" or b.id == "rental" or b.kind == "hotel" or b.kind == "nursery" then
+			local x = b.dx + fx * (halfD + 3.5) + rx * (halfW * 0.6)
+			local z = b.dz + fz * (halfD + 3.5) + rz * (halfW * 0.6)
+			if not inBuilding(x, z, 1.5) and not inStreet(x, z) then
+				add("skirack", x, z, b.yaw)
+			end
+		end
+		if (b.kind == "chalet" or b.kind == "nursery") and snowmen < 6 and rand() < 0.5 then
+			local x = b.dx + fx * (halfD + 6) - rx * (halfW * 0.5)
+			local z = b.dz + fz * (halfD + 6) - rz * (halfW * 0.5)
+			if not inBuilding(x, z, 2) and not inStreet(x, z) then
+				add("snowman", x, z, b.yaw)
+				snowmen += 1
+			end
+		end
+	end
+	-- Dameuses au remisage (deux, côte à côte, devant la porte) et voitures sur le parking.
+	for _, b in ipairs(blds) do
+		if b.kind == "garage" then
+			local r = math.rad(b.yaw)
+			local fx, fz = math.round(math.sin(r)), math.round(math.cos(r))
+			local rx, rz = fz, -fx
+			for _, off in ipairs({ -9, 9 }) do
+				local x = b.dx + fx * (b.size[3] / 2 + 10) + rx * off
+				local z = b.dz + fz * (b.size[3] / 2 + 10) + rz * off
+				if not inBuilding(x, z, 1) then
+					add("groomer", x, z, b.yaw)
+				end
+			end
+		end
+	end
+	for _, f in ipairs(v.flats or {}) do
+		if f.kind == "parking" then
+			for row = 0, 1 do
+				for col = 0, 3 do
+					if rand() < 0.75 then
+						add("car", f.dx - f.size[1] / 4 + row * f.size[1] / 2, f.dz - f.size[3] / 2 + 8 + col * 11, 0)
+					end
+				end
+			end
+		end
+	end
+	return out
 end
 
 function VillageKit.validate(v: any, lifts: any?): { string }
@@ -82,7 +356,7 @@ function VillageKit.validate(v: any, lifts: any?): { string }
 		err("gare de la télécabine chevauche la place")
 	end
 	table.insert(rects, { id = "gare", r = gsR })
-	for _, b in ipairs(v.buildings) do
+	for _, b in ipairs(VillageKit.layout(v)) do
 		if seen[b.id] then
 			err("id dupliqué " .. b.id)
 		end
@@ -104,6 +378,69 @@ function VillageKit.validate(v: any, lifts: any?): { string }
 			end
 		end
 		table.insert(rects, { id = b.id, r = r })
+	end
+	-- Rues : bornes ordonnées, dans le plateau, hors bâtiments et gare ; cibles « faces » connues ; chemins sans traverser un autre bâtiment.
+	local streetIds: { [string]: boolean } = {}
+	local streetRects: { { id: string, r: { number } } } = {}
+	for _, st in ipairs(v.streets or {}) do
+		if streetIds[st.id] then
+			err("rue dupliquée " .. st.id)
+		end
+		streetIds[st.id] = true
+		if not (st.axis == "x" or st.axis == "z") or st.a >= st.b or st.width < 6 or st.width > 30 then
+			err("rue invalide " .. st.id)
+		else
+			local sr = VillageKit.streetRect(st)
+			if sr[1] < -hx + 5 or sr[2] > hx - 5 or sr[3] < -hz + 5 or sr[4] > hz - 5 then
+				err("rue hors plateau " .. st.id)
+			end
+			table.insert(streetRects, { id = st.id, r = sr })
+		end
+	end
+	local resolved = VillageKit.layout(v)
+	for _, b in ipairs(resolved) do
+		if b.faces and b.faces ~= "plaza" and not streetIds[b.faces] then
+			err(b.id .. " : cible faces inconnue " .. tostring(b.faces))
+		end
+		local fr = { VillageKit.footprint(b) }
+		for _, sr in ipairs(streetRects) do
+			if overlap(fr, sr.r, 1) then
+				err(b.id .. " chevauche la rue " .. sr.id)
+			end
+		end
+		local pth = VillageKit.path(v, b, 4)
+		if pth then
+			local pr = { pth.cx - pth.sx / 2, pth.cx + pth.sx / 2, pth.cz - pth.sz / 2, pth.cz + pth.sz / 2 }
+			for _, o in ipairs(resolved) do
+				if o.id ~= b.id and overlap(pr, { VillageKit.footprint(o) }, 0) then
+					err(b.id .. " : chemin traverse " .. o.id)
+				end
+			end
+		end
+	end
+	for _, sr in ipairs(streetRects) do
+		if overlap(sr.r, gsR, 1) then
+			err("rue " .. sr.id .. " chevauche la gare")
+		end
+	end
+	for _, f in ipairs(v.flats or {}) do
+		local fr = { f.dx - f.size[1] / 2, f.dx + f.size[1] / 2, f.dz - f.size[3] / 2, f.dz + f.size[3] / 2 }
+		if fr[1] < -hx + margin or fr[2] > hx - margin or fr[3] < -hz + margin or fr[4] > hz - margin then
+			err(f.id .. " hors plateau")
+		end
+		for _, o in ipairs(rects) do
+			if overlap(fr, o.r, 6) then
+				err(f.id .. " chevauche " .. o.id)
+			end
+		end
+		if overlap(fr, plazaR, 0) then
+			err(f.id .. " chevauche la place")
+		end
+		for _, sr in ipairs(streetRects) do
+			if overlap(fr, sr.r, 1) then
+				err(f.id .. " chevauche la rue " .. sr.id)
+			end
+		end
 	end
 	if lifts then
 		local l = lifts.get(gs.liftId)

@@ -197,6 +197,13 @@ function Controller:startRace(race, now: number)
 				race.core:reposition(key, slots[i], now)
 			end
 		end
+		-- verrou de départ : immobile sur la ligne jusqu'au signal PROPRE à chaque coureur (départs individuels : slalom)
+		if self.d.setLocked then
+			for _, key in race.core.order do
+				self.d.setLocked(key, true)
+			end
+			race.locked = true
+		end
 		if self.openLobby[race.trackId .. ":" .. race.mode] == race.id then
 			self.openLobby[race.trackId .. ":" .. race.mode] = nil
 		end
@@ -205,8 +212,21 @@ function Controller:startRace(race, now: number)
 	return ok
 end
 
+local function unlockAll(self, race)
+	if race.locked and self.d.setLocked then
+		for _, key in race.core.order do
+			self.d.setLocked(key, false)
+		end
+	end
+	race.locked = false
+end
+
 local function dropRace(self, race)
+	unlockAll(self, race)
 	for _, key in race.core.order do
+		if self.d.setInRace then
+			self.d.setInRace(key, false)
+		end
 		if self.byPlayer[key] == race.id then
 			self.byPlayer[key] = nil
 			if self.d.activity then
@@ -229,6 +249,12 @@ function Controller:leave(key: string)
 	end
 	local race = self.races[raceId]
 	self.byPlayer[key] = nil
+	if self.d.setLocked then
+		self.d.setLocked(key, false) -- un joueur qui quitte pendant le compte à rebours est libéré
+	end
+	if self.d.setInRace then
+		self.d.setInRace(key, false)
+	end
 	if self.d.activity then
 		self.d.activity:release(key, "race")
 	end
@@ -249,9 +275,66 @@ function Controller:requestLeave(key: string)
 	return self:leave(key)
 end
 
+-- Enrichit un événement avant envoi au coureur : temps intermédiaire comparé à son meilleur temps (ref/delta, delta < 0 =
+-- en avance). Le carnet n'est lu qu'une fois par coureur et par course ; aucune donnée d'un autre joueur n'est divulguée.
+local function decorate(self, race, key: string, ev)
+	if ev.type ~= "checkpoint" or type(ev.t) ~= "number" then
+		return ev
+	end
+	race.refs = race.refs or {}
+	local refs = race.refs[key]
+	if refs == nil then
+		refs = false
+		if self.d.recordsGet then
+			local ok, book = pcall(self.d.recordsGet, key)
+			local list = if ok then self.d.modules.Records.referenceSplits(book, race.trackId, race.mode) else nil
+			if list then
+				refs = list
+			end
+		end
+		race.refs[key] = refs
+	end
+	local ordinal = (ev.lap - 1) * #race.track.race.checkpoints + ev.index
+	local ref = if refs then refs[ordinal] else nil
+	if ref then
+		local out = table.clone(ev)
+		out.ref = ref
+		out.delta = math.floor((ev.t - ref) * 1000 + 0.5) / 1000
+		return out
+	end
+	return ev
+end
+
 local FORWARD = { checkpoint = true, gate_passed = true, gate_missed = true, false_start = true, dq = true, finish = true, lap = true }
 
+-- Déverrouille chaque coureur à SON signal de départ (startAt propre ; commun en départ groupé).
+local function releaseLocks(self, race, now: number)
+	if not race.locked or not self.d.setLocked then
+		return
+	end
+	local remaining = 0
+	race.unlocked = race.unlocked or {}
+	for _, key in race.core.order do
+		local r = race.core:runner(key)
+		if not race.unlocked[key] then
+			if r.startAt and now >= r.startAt then
+				race.unlocked[key] = true
+				self.d.setLocked(key, false)
+				if self.d.setInRace then
+					self.d.setInRace(key, true) -- attribut InRace (aspiration de la glisse) : posé au signal de départ propre du coureur
+				end
+			else
+				remaining += 1
+			end
+		end
+	end
+	if remaining == 0 then
+		race.locked = false
+	end
+end
+
 local function sampleRace(self, race, now: number)
+	releaseLocks(self, race, now)
 	if now - race.lastSample < self.d.cfg.SampleInterval then
 		return
 	end
@@ -261,7 +344,10 @@ local function sampleRace(self, race, now: number)
 		if pos then
 			for _, ev in race.core:sample(key, pos, now) do
 				if FORWARD[ev.type] then
-					self.d.send(key, "RaceState", { phase = "event", raceId = race.id, event = ev })
+					self.d.send(key, "RaceState", { phase = "event", raceId = race.id, event = decorate(self, race, key, ev) })
+				end
+				if (ev.type == "finish" or ev.type == "dq") and self.d.setInRace then
+					self.d.setInRace(key, false) -- arrivée ou disqualification : plus d'aspiration
 				end
 			end
 		end
@@ -282,13 +368,22 @@ local function finalize(self, race, now: number)
 			local result
 			-- Une erreur de sauvegarde ou de classement ne doit jamais faire perdre la course aux autres : tout est isolé.
 			pcall(d.recordsUpdate, e.key, function(book)
-				result = M.Records.submit(book, race.trackId, race.mode, e.time, now, d.cfg.MaxRaceSeconds)
+				result = M.Records.submit(book, race.trackId, race.mode, e.time, now, d.cfg.MaxRaceSeconds, e.splits)
 			end)
 			if result and result.accepted then
 				flags[e.key] = result
 				pcall(self.registry.submit, race.trackId, race.mode, e.key, e.time, now)
 				if d.boards then
-					pcall(d.boards.submitRaceTime, d.boards, race.trackId, race.mode, e.key, e.time, now)
+					pcall(
+						d.boards.submitRaceTime,
+						d.boards,
+						race.trackId,
+						race.mode,
+						e.key,
+						e.time,
+						now,
+						{ day = result.isDayBest == true, week = result.isWeekBest == true, all = result.isPersonalBest == true }
+					)
 				end
 			end
 		end
@@ -296,6 +391,13 @@ local function finalize(self, race, now: number)
 	local personalBest = {}
 	for k, f in flags do
 		personalBest[k] = f.isPersonalBest == true
+	end
+	-- podium : 3 premiers classés (clé, temps), partagé par tous les participants de la course
+	local podium = {}
+	for _, e in results do
+		if e.status == "finished" and e.rank and e.rank <= (d.cfg.Reward.PodiumRanks or 3) and #podium < 3 then
+			table.insert(podium, { key = e.key, rank = e.rank, time = e.time })
+		end
 	end
 	-- récompenses
 	local soloKey = race.trackId .. ":" .. race.mode
@@ -349,6 +451,8 @@ local function finalize(self, race, now: number)
 		end
 		local f = flags[e.key]
 		d.send(e.key, "RaceResult", {
+			podium = podium,
+			previousBest = f and f.previousBest or nil, -- ancien record personnel (écran de résultat : écart = time - previousBest)
 			raceId = race.id,
 			trackId = race.trackId,
 			mode = race.mode,
@@ -407,7 +511,10 @@ function Controller:reposition(key: string, pos, now: number, reason: string?)
 	if race then
 		for _, ev in race.core:reposition(key, pos, now, reason) do
 			if FORWARD[ev.type] then
-				self.d.send(key, "RaceState", { phase = "event", raceId = race.id, event = ev }) -- ex. disqualification en direct
+				self.d.send(key, "RaceState", { phase = "event", raceId = race.id, event = decorate(self, race, key, ev) }) -- ex. disqualification en direct
+			end
+			if ev.type == "dq" and self.d.setInRace then
+				self.d.setInRace(key, false)
 			end
 		end
 	end

@@ -84,13 +84,18 @@ function ReceiptCore:_process(info, purchaseId: string): string
 		state = "granted",
 		kind = product.kind,
 		key = product.key,
-		robux = product.def.robux,
+		robux = tonumber(info.CurrencySpent) or product.def.robux, -- Robux réellement dépensés (repli : prix configuré)
 		at = d.now(),
 	}
 	if not d.write(player, purchaseId, record) then
 		return R.NOT_YET
 	end
-	local ok, err = d.apply(player, product.def, "receipt:" .. purchaseId)
+	-- apply peut LEVER une erreur (et pas seulement renvoyer false) : même traitement, jamais de reçu orphelin.
+	local okCall, ok, err = pcall(d.apply, player, product.def, "receipt:" .. purchaseId)
+	if not okCall then
+		err = ok
+		ok = false
+	end
 	if not ok then
 		d.remove(player, purchaseId) -- l'attribution a échoué : pas de reçu orphelin
 		self:_log("warn", "reçu " .. purchaseId .. " : attribution impossible (" .. tostring(err) .. ")")

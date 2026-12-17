@@ -11,6 +11,10 @@ local Products = {}
 Products.GamePasses = {
 	-- Fusionne VIP Station, VIP Premium, salon VIP, animations, emplacements d'équipement, personnalisation avancée.
 	station_vip = {
+		nameKey = "product.station_vip.name",
+		descKey = "product.station_vip.desc",
+		iconFile = "assets/icones/station_vip.png", -- source ; iconAsset = image téléversée et approuvée (assets/icones/ids.json)
+		iconAsset = "rbxassetid://124602960010039",
 		id = 2124996002,
 		robux = 299,
 		onSale = true,
@@ -20,6 +24,10 @@ Products.GamePasses = {
 	-- Fusionne Double XP et +50 % pièces. Multiplicateurs bornés par Economy.MaxMultiplier (tests/config.luau)
 	-- et par les plafonds journaliers d'Economy (aucun contournement du plafond anti-farm).
 	double_progress = {
+		nameKey = "product.double_progress.name",
+		descKey = "product.double_progress.desc",
+		iconFile = "assets/icones/double_progress.png", -- source ; iconAsset = image téléversée et approuvée (assets/icones/ids.json)
+		iconAsset = "rbxassetid://99507258345410",
 		id = 2123943525,
 		robux = 299,
 		onSale = true,
@@ -37,12 +45,20 @@ Products.DevProducts = {}
 -- Packs cosmétiques et Season Pass premium (produits développeur ; contenu affiché AVANT l'achat par l'interface).
 Products.Bundles = {
 	starter = {
+		nameKey = "product.starter.name",
+		descKey = "product.starter.desc",
+		iconFile = "assets/icones/starter.png", -- source ; iconAsset = image téléversée et approuvée (assets/icones/ids.json)
+		iconAsset = "rbxassetid://75032578494119",
 		id = 3746939836,
 		robux = 99,
 		onSale = true,
 		items = { "jacket_pack_start", "helmet_pack_start", "goggles_pack_start" },
 	},
 	mountain = {
+		nameKey = "product.mountain.name",
+		descKey = "product.mountain.desc",
+		iconFile = "assets/icones/mountain.png", -- source ; iconAsset = image téléversée et approuvée (assets/icones/ids.json)
+		iconAsset = "rbxassetid://102156257110391",
 		id = 3746939837,
 		robux = 249,
 		onSale = true,
@@ -55,7 +71,16 @@ Products.Bundles = {
 		},
 	},
 	-- Active la piste premium de la saison courante (Config/Season). > 300 R$ : confirmation de l'utilisateur requise.
-	season_pass_premium = { id = 3746939835, robux = 399, onSale = true, season = true },
+	season_pass_premium = {
+		nameKey = "product.season_pass_premium.name",
+		descKey = "product.season_pass_premium.desc",
+		iconFile = "assets/icones/season_pass.png", -- source ; iconAsset = image téléversée et approuvée (assets/icones/ids.json)
+		iconAsset = "rbxassetid://115199592831158",
+		id = 3746939835,
+		robux = 399,
+		onSale = true,
+		season = true,
+	},
 }
 
 -- Seuil au-delà duquel l'utilisateur doit confirmer chaque produit avant mise en vente.

@@ -3,10 +3,11 @@
 -- Clavier : Q/A/← gauche, D/→ droite, Z/W/↑ recherche de vitesse (poussée à l'arrêt), S/↓ frein, Espace saut
 -- (maintenir = charger). Actions : R recommencer, 1 ski, 2 snowboard, B assistance, C caméra confort, G déchausser.
 -- Manette : stick gauche (virage / avant / frein), R2 vitesse, L2 frein, A saut, stick droit caméra,
--- Y changer de discipline, X recommencer, R1 figure (rotation), B grab.
+-- Y changer de discipline, X recommencer, R1 figure (rotation), B grab, L3 déchausser / rechausser (la croix reste à la navigation de l'interface).
 -- Clavier figures : Maj gauche = figure (le virage devient rotation en l'air), F = grab.
 -- Tactile : joystick dynamique sur la moitié gauche, bouton saut, glisser à droite = caméra.
 
+local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 
@@ -22,6 +23,7 @@ local ACTION_KEYS = {
 	[Enum.KeyCode.G] = "toggleRide",
 	[Enum.KeyCode.ButtonY] = "switchDiscipline",
 	[Enum.KeyCode.ButtonX] = "restart",
+	[Enum.KeyCode.ButtonL3] = "toggleRide", -- clic du stick gauche : déchausser / rechausser
 }
 
 function Controls.new(cfg: any, onAction: (string) -> ()): any
@@ -47,6 +49,10 @@ function Controls:_connect()
 	table.insert(
 		c,
 		UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+			-- Menu principal ouvert (attribut posé par l'interface) : aucune commande de glisse, aucune action (Q/E, M, R, 1/2…).
+			if Players.LocalPlayer:GetAttribute("Ski_MenuOpen") == true then
+				return
+			end
 			if input.UserInputType == Enum.UserInputType.Touch then
 				self.lastSource = "touch"
 				if processed then
@@ -113,7 +119,7 @@ end
 
 -- Entrée brute de l'image courante (voir GlisseInput).
 function Controls:read(): any
-	if not self.enabled or UserInputService:GetFocusedTextBox() or GuiService.MenuIsOpen then
+	if not self.enabled or UserInputService:GetFocusedTextBox() or GuiService.MenuIsOpen or Players.LocalPlayer:GetAttribute("Ski_MenuOpen") == true then
 		return { source = self.lastSource }
 	end
 	local function key(...: Enum.KeyCode): boolean

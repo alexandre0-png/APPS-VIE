@@ -1,35 +1,122 @@
-# Checklist test Studio — version figée (à exécuter par l'utilisateur ; RIEN n'est testé à ce jour)
-Version figée : `claude/ski-integration` @ 148ea45 (check-game 77 contrôles OK, 0 défaut connu ouvert), fichier de place prêt : `jeu-ski/build/SkiSnowBattle_148ea45.rbxl` (branche `claude/ski-jeu3`, construit par `rojo build`, 600 Ko, terrain généré au lancement). Cocher avec le résultat réel, noter chaque erreur d'Output telle quelle.
+# Checklist unique du premier test dans Roblox Studio
 
-## Comment lancer
-1. Ouvrir le .rbxl dans Roblox Studio (Fichier > Ouvrir depuis le fichier). Pour tester sauvegardes et achats : Paramètres du jeu > Sécurité > « Activer l'accès Studio aux services d'API » (sinon les sauvegardes DataStore échouent, ce qui est normal hors publication).
-2. Test > Clients and Servers > 3 joueurs. Laisser Output visible : noter toute erreur rouge telle quelle.
-3. Les modèles 3D se chargent par `InsertService:LoadAsset` (41 ids, tous approuvés) : le compte qui ouvre la place doit être celui qui possède les modèles (ahmzk0) ; sinon repli sur les repères procéduraux.
-4. Sons : 34 sur 35 approuvés au dernier contrôle ; un son non approuvé reste muet.
+Ski & Snow Battle, branche `claude/ski-integration`, place `build/SkiSnowBattle_ea34cc1.rbxl` (ou plus récente). **Rien n'a encore tourné dans Studio** : chaque case se coche sur le résultat réellement observé.
+Cette liste remplace les checklists Studio de `CHECKLIST-PLAYTEST-COMPETITIONS.md`, `UI-KIT.md`, `GLISSE.md`, `BOUTIQUE.md`, `AMBIANCE-STUDIO.md`, `PLAN-STATION.md` (§8, §11), `PERF.md`, `VERIFICATION.md`, `INTERFACES.md` et `RESSENTI_GLISSE.md`. Pour le détail visuel des 6 ambiances, voir le tableau de `AMBIANCE-STUDIO.md`.
 
-## Test 1 — pièces de substitution (sans modèles 3D)
-- [ ] Place chargée, aucune erreur rouge dans Output au démarrage ; Rojo synchronisé.
-- [ ] Le Park : 3 joueurs (Test → Clients and Servers, 3 joueurs), apparition sur la place du village, pas de blocage.
-- [ ] Glisse : départ, virages, retour au départ (`GlisseRestart`) au niveau 1.
-- [ ] Figures : une figure isolée est comptée, aucune figure sans enchaînement n'est surcomptée.
-- [ ] Petit-Pas : durée d'environ 12 s.
-- [ ] Tutoriel : joueur neuf (réinitialiser les données) déroule le tutoriel jusqu'au bout.
-- [ ] Remontée : montée, arrivée en haut, déconnexion en trajet libère le siège.
-- [ ] Boutique : fenêtre ouverte ; AUCUN achat possible (ids à 0, `onSale = false`).
-- [ ] Carte : plein écran, pas de minimap.
-- [ ] Serveur longue durée (≥ 30 min) : `os.clock` stable, pas de dérive de mémoire (Developer Console → Memory).
-- [ ] Connus : courses/batailles ne versent pas de récompense (colle non écrite), concours freestyle inaccessibles (`Freestyle.Zones = {}`).
+En cas d'échec, noter : section et numéro de la case, appareil émulé, langue, texte exact de l'erreur rouge (Output ou F9), et prendre une capture.
 
-## Ajouts depuis l'audit de friction (à contrôler en priorité)
-- [ ] Remontée : embarquement avec bandeau « Prochain siège dans X s » et bouton Annuler ; sortie orientée vers la piste ; aucune bascule de position pendant le trajet ; passager au niveau du siège (pas sous le quai).
-- [ ] Départ de course : joueur figé pendant 3-2-1 avec sons, faux départ signalé ; placement sans recalage.
-- [ ] Snow Battle : viser, lancer (clic / F / gâchette / bouton tactile), touche, vie, élimination, réapparition, zone qui rétrécit, scores.
-- [ ] Menu ouvert en descente : freinage doux, aucune chute ; commandes de glisse suspendues.
-- [ ] Un seul HUD, pas de chevauchement (mobile émulé, 6 langues), bouton Ménu / Quitter cliquables.
-- [ ] Récompenses : popups de gains/niveau, résultat de descente (record, refus avec délai).
-- [ ] Ambiances : 6 ambiances et transitions de 20 s, lampes et fenêtres de nuit, neige bornée, profils qualité mobile/PC.
-- [ ] Sons : vent selon la vitesse, glisse, carre, réception, chute, interface.
+## Prérequis (avant d'ouvrir Studio)
+- [ ] **Place publiée** : la version à tester est publiée sur la place 89525919353800 (univers 10785783231). Ouvrir ensuite la place depuis Studio, onglet Mes jeux, et non le fichier `.rbxl` local : sans place publiée, ni DataStore ni LoadAsset.
+- [ ] **« Studio Access to API Services » activé** : Accueil > Paramètres du jeu > Sécurité > « Enable Studio Access to API Services » sur On, puis Enregistrer. Sinon Output affiche `[PlayerData] API DataStore inaccessibles dans Studio : stockage en mémoire, RIEN N'EST SAUVEGARDÉ.`
+- [ ] **LoadAsset exige que les modèles appartiennent au créateur** : être connecté à Studio avec le compte propriétaire de l'expérience et des 41 modèles (ahmzk0). Sinon chaque modèle affiche `[DecorLoader] … échec après N tentatives, repli procédural` et le décor reste en repères.
+- [ ] **Expérience privée** : Creator Hub > l'expérience > Paramètres > visibilité « Privée ». Ne pas la rendre publique avant la fin de cette checklist.
+- [ ] **Ne rien acheter** : les 5 produits Robux sont **EN VENTE**. Dans toute fenêtre d'achat Roblox, cliquer **Annuler**, jamais Acheter.
+- [ ] Fenêtres utiles ouvertes : Output (Affichage > Output), console F9 (onglets Log, Memory), MicroProfiler (Ctrl+F6), Rendering Stats (Maj+F2).
+- [ ] Sons : 34 sur 35 approuvés au dernier contrôle. Un son en attente de modération reste muet, ce qui n'est pas un défaut.
 
-## Test 2 — après import des modèles
-- [ ] Modèles à la place des repères (voir `GUIDE-IMPORT-MODELES.md`), tailles justes, FPS mobile émulé corrects.
-- [ ] Défauts connus : neige des épicéas, strates des falaises, tour d'Office_Pistes, intérieur des gares.
+## 1. Démarrage
+- [ ] Test > Démarrer (Play Solo) : aucune ligne rouge dans Output, ni `[Main] ÉCHEC require`, ni `[Main] ÉCHEC init`, ni `… non démarré`.
+- [ ] Output affiche `[Main] <service> prêt` pour les 15 services : RemoteRouter, AntiExploit, PlayerData, Economy, Boutique, Progression, Missions, PlayerSettings, Descent, Analytics, Competitions, SnowBattle, Events, Ambience, CharacterSpawn.
+- [ ] Aucun `[Mountain] échec du terrain`, `[Village] échec de construction`, `[Arenas] échec de construction` ni `construction interrompue`. Le terrain est complet en moins de 20 s, sans trou ni marche visible.
+- [ ] Explorer > Workspace : `Tracks` contient les pistes Prairie, Mélèzes et le snowpark. `piste_test` et `teleski_test` n'apparaissent qu'en Studio, ce qui est normal. `BattleArenas.arene_neige` existe.
+- [ ] Télésiège Crête Blanche et téléski Le Couloir sont fermés : aucun accès à un secteur inachevé.
+- [ ] Modèles 3D : bâtiments, gares et pylônes remplacent les repères gris, à la bonne taille et posés au sol. Aucun `[DecorLoader]` en Output, sauf `… pièces (max …), repli procédural` (accepté).
+- [ ] Défauts connus à observer sans bloquer : neige des épicéas en plaques, strates des falaises, tour d'`Office_Pistes` (corrigée, non vue), intérieur des gares (le siège et l'accès ne doivent pas être bloqués).
+- [ ] Écran de chargement : fond lisible sous le texte blanc. Si `TerrainReady` ou le profil n'arrive jamais, sortie forcée à 15 s. Pendant le chargement, clics et touches B/Select sont sans effet.
+- [ ] Explorer > PlayerGui : un seul `SkiMenu`, un seul `SkiHud`, un seul `SkiToasts`. Ça reste vrai après redimensionnement de la fenêtre et changement de langue.
+
+## 2. Apparition et sauvegarde
+- [ ] Le joueur apparaît sur la place du village, pieds au ras de la neige, sans chute dans le vide. Il apparaît à pied, pas sur les skis.
+- [ ] Données : réglages modifiés (volume, langue), quitter, relancer : les réglages sont conservés et Output ne montre aucune erreur `[PlayerData]`.
+- [ ] Joueur neuf : effacer les données de test, ou utiliser un 2e compte. Le tutoriel se déroule jusqu'au bout (bulle, barre animée, étapes virer, freiner, sauter détectées). Le bouton Passer fonctionne. Le tutoriel ne revient pas après reconnexion.
+- [ ] HUD : 4 cartes lisibles sur neige claire et sombre. Boussole : la flèche pointe vers le prochain point. Les toasts à gauche ne masquent pas la piste.
+- [ ] Menu (bouton, touche M, Start manette) : fondu et zoom à l'ouverture comme à la fermeture. Portefeuille en haut à gauche, titre et bouton Fermer ne se chevauchent pas.
+- [ ] Menu ouvert en pleine descente : freinage doux, aucune chute, commandes de glisse suspendues.
+- [ ] Écrans Jouer, Carte, Équipement, Boutique, Missions, Événements, Saison, Classements, Profil, Réglages, en français, allemand et portugais : aucun texte tronqué ni débordement. Les entrées « bientôt » sont grisées et sans action.
+- [ ] Carte : plein écran, aucune minimap. Les filtres, la sélection d'une piste et la barre des zones découvertes fonctionnent.
+- [ ] Réglages : curseurs, interrupteurs, 4 niveaux de qualité. La langue change tout le texte. « Réduire les effets » supprime toutes les animations (zoom, barres, compteurs, toasts).
+- [ ] Missions : « Réclamer » anime « +N ». Série de connexion : 7 pastilles, Récupérer ne marche qu'une fois. Carnet de découvertes : « ??? » sur les points non découverts.
+
+## 3. Remontée
+- [ ] Téléski des Écureuils, au bas de la Prairie : le prompt « Monter » est traduit. Le bandeau « Prochain siège dans X s » s'affiche avec un bouton Annuler qui fonctionne. Attente inférieure à 15 s.
+- [ ] Trajet fluide : passager à hauteur du siège (pas sous le quai), aucune saccade, aucune bascule de position. Le câble ne traverse pas le terrain et les pylônes sont posés au sol.
+- [ ] Arrivée en haut : sortie orientée vers la piste. Console serveur : aucun recalage `movement` de l'anti-triche.
+- [ ] Tapis Le Petit Pas : trajet d'environ 12 s. Tapis Le Flocon, télécabine Express du Village et télésiège des Mélèzes : même contrôle que ci-dessus.
+- [ ] Test > Clients and Servers, 3 joueurs : les trois voient les sièges aux mêmes positions. Fermer la fenêtre d'un passager pendant le trajet : le siège se libère aussitôt. Mourir en trajet (`Humanoid.Health = 0`) : pas de corps qui reste sur le câble.
+
+## 4. Glisse
+- [ ] Touche 1 : skis rouges sous les pieds. Touche 2 : planche bleue, corps de profil. G déchausse (marche normale), puis G rechausse.
+- [ ] Sur une verte : accélération progressive. Z (W ou ↑) donne la recherche de vitesse. Un tapotement sur Q ou D (A, ←, →) fait un petit virage, un appui maintenu un virage serré. Le HUD affiche « carving » et le virage ne fait pas perdre de vitesse visible.
+- [ ] S freine : chasse-neige à faible vitesse, dérapage-arrêt à vitesse élevée. En snowboard, la planche part en travers et la transition gauche/droite se sent sans être pénible.
+- [ ] Animation : genoux pliés vers l'avant, buste penché, corps incliné vers l'intérieur du virage. Si un pli est inversé, corriger `GlissePose.SIGNS`.
+- [ ] Zones de neige : la glace est rapide, la poudreuse et la neige profonde ralentissent (la planche nettement moins), les bosses secouent. Une remontée de pente fait perdre de la vitesse sans blocage.
+- [ ] Chute (réception à plat de haut, barrière percutée vite) : personnage couché. Espace relève après environ 0,6 s, sinon relèvement automatique. Aucune chute sans fin dans le vide.
+- [ ] R remet au départ (annulé si on est mort ou à pied, délai de 5 s) : pas de recalage après la remise.
+- [ ] Descente rapide sur glace (100 studs/s ou plus) : console serveur sans `movement` ni recalage. Collision à 125 studs/s contre un joueur à pied : pas de projection absurde. Mur percuté de biais : pas de traversée.
+- [ ] Caméra : recul et FOV augmentent avec la vitesse, léger roulis en virage. C (mode confort) retire roulis, FOV et secousses. Clic droit pour orbiter, puis recentrage. La caméra ne traverse pas le décor, forêt comprise.
+- [ ] Sons : vent selon la vitesse, glisse, carre, dérapage, réception, chute, interface. Volumes équilibrés à l'oreille (`vol` dans `Config/Sounds`).
+- [ ] 2 à 3 clients : les autres skieurs glissent sans saccade, avec équipement et poses visibles. Aucune collision parasite entre skieurs, aucune erreur de débit de remote.
+
+## 5. Trick (figures)
+- [ ] Tremplin : décollage net à vitesse, réception dans la pente sans chute. Pas de décollage sur les petits raccords.
+- [ ] Ollie : maintenir puis relâcher Espace. Un saut chargé monte plus haut.
+- [ ] En l'air, Maj gauche + virage fait une rotation, F (ou bouton Grab) fait un grab : avant = nose, arrière = tail, gauche = mute, droite = indy, neutre = method. La caméra suit la trajectoire, pas la rotation.
+- [ ] Une figure isolée est comptée une seule fois. Combos : multiplicateur affiché, fenêtre de 2,5 s au sol. Une chute fait perdre le combo.
+- [ ] Une réception de travers à basse vitesse ne donne pas de points. Une réception parfaite affiche une gerbe de neige, renforcée en poudreuse.
+- [ ] Récap de descente : carte centrée 6 s (un tap la ferme), barre d'XP animée, niveau et rang. Absente pendant le menu et le tutoriel.
+
+## 6. Course
+- [ ] Rejoindre une course (écran Jouer ou portique de départ) : lobby, puis compte à rebours. Joueur figé pendant 3-2-1, avec sons et pulsation. Libéré exactement au signal, placement sans recalage.
+- [ ] Faux départ : bandeau rouge, puis retour au blanc.
+- [ ] Course complète : chaque point de contrôle donne un temps intermédiaire. Résultat avec temps et record personnel.
+- [ ] 2e passage : écarts verts ou rouges cohérents avec le 1er. Nouveau record annoncé avec l'écart à l'ancien. Après avoir quitté et être revenu, le record persiste.
+- [ ] Raccourci (porte sautée) : pas d'arrivée, DNF au délai. Une chute légitime suivie d'une remise en piste ne disqualifie pas.
+- [ ] Slalom sur `verte_prairie` : une porte manquée affiche un toast orange « +5 s » et la course continue. Plus de 4 portes manquées : disqualification.
+- [ ] 3 clients en course classique : placement côte à côte sur la ligne, départ commun, classement, « PHOTO-FINISH » si l'écart est inférieur à 0,15 s, podium. Un joueur qui quitte en cours de course est DNF et les autres terminent.
+- [ ] Rejoindre deux fois de suite rapidement : refus avec un message traduit (pas de clé brute `race.error.*`). Récompense : un seul versement par arrivée, visible dans le portefeuille.
+- [ ] Classements : top 20, ligne du joueur local surlignée, meilleur temps qui remplace l'ancien.
+
+## 7. Freestyle
+- [ ] Snowpark Le Park, par le télésiège Le Park : zone `FreestyleZone` présente. Des figures dans la zone donnent un `FreestyleResult` (score, figures, meilleur combo). Session de moins de 10 s ou de moins de 300 points : aucune récompense.
+- [ ] Concours, 3 joueurs ou plus : 2 manches. Carte de manche à l'entracte (4 barres de notes, rang), puis carte finale (médaille, total, podium) avec un bouton Fermer.
+- [ ] Concours à 2 joueurs : ni médaille ni podium. Un joueur qui quitte en cours de concours ne laisse ni écran orphelin ni erreur.
+
+## 8. Bataille
+- [ ] Arène de neige (sentier depuis le village) : rejoindre en `ffa` avec 3 clients. Apparition sur les spawns, compte à rebours, protection de 3 s. Impossible de skier dans l'arène (NoGlide).
+- [ ] Lancer (clic, F, gâchette R2, bouton tactile) : viseur au centre, jauge de charge. La boule est visible chez tous au même endroit. Une touche donne un chiffre de dégâts et une flèche rouge vers le tireur. Élimination en 5 touches, réapparition protégée après 2,5 s.
+- [ ] Barre de vie en alerte sous 30 %, killfeed, score, manche et chrono.
+- [ ] Zone qui rétrécit : avertissement « hors de la zone » et dégâts continus à l'extérieur, aucun dégât pendant la protection.
+- [ ] Modes `teams`, `fort_capture`, `koth` : pas de tir ami en équipes. La jauge de capture et la zone contestée fonctionnent. « Manches x – y » s'affiche 6 s.
+- [ ] Sortie volontaire de l'arène pendant 3 s : « Remis sur le terrain ».
+- [ ] Network Simulator à 100-200 ms (Paramètres de Studio > Réseau) : les touches restent crédibles (il n'y a pas de compensation de latence).
+
+## 9. Boutique, sans achat réel
+- [ ] Boutique > Objets : avec 0 pièce, l'achat est refusé avec un message traduit. Barre de commande serveur : `require(game.ServerScriptService.Economy).grant(game.Players:GetPlayers()[1], "admin_test", { coins = 2000 })`. Acheter un objet : débit, objet possédé, prix en or. Un 2e achat est refusé (« déjà possédé »). Un double-clic ne produit qu'un achat.
+- [ ] Équiper un objet possédé. Un objet de ski ne peut pas aller sur la planche. Après avoir quitté et être revenu, l'équipement est conservé.
+- [ ] Tenues : enregistrer, écraser (confirmation, Annuler), appliquer. 3 emplacements sans Station VIP.
+- [ ] Onglet Premium : 5 cartes avec prix exact (Station VIP 299, Double progression 299, Season Pass 399, Pack Départ 99, Pack Montagne 249) et icônes affichées. « Essayer » montre le clone du personnage qui tourne.
+- [ ] Cliquer Acheter sur une carte : la fenêtre Roblox affiche le bon nom et le bon prix. Cliquer **Annuler** : le bouton revient à l'état normal, sans erreur. **Ne pas valider l'achat.**
+- [ ] Historique : liste vide ou entrées existantes, libellé générique pour un produit inconnu, aucune erreur.
+
+## 10. Ambiances
+- [ ] Barre de commande serveur : `require(game.ServerScriptService.Ambience).setOverride("day", 600)`, puis `high_altitude`, `sunset`, `fog`, `snowfall`, `night`, et enfin `clearOverride()`. Chaque rendu correspond au tableau de `AMBIANCE-STUDIO.md`.
+- [ ] Transitions de 20 s fluides : pas de saut de ciel, de clignotement de lampes, ni de soleil qui passe par la nuit. Explorer > Lighting contient un seul `Atmosphere`, un seul `Sky` et les `Ski_*`, même après un changement de qualité pendant la transition.
+- [ ] Nuit : lampadaires, fenêtres et enseignes s'allument avec un fondu, et s'éteignent au retour du jour. En qualité 2, au plus 8 lumières sont actives autour de la caméra. Elles se rallument après un aller-retour hors streaming.
+- [ ] Neige : flocons plafonnés selon la qualité (240, 500, 900, 1200 ; Rendering Stats) et réduits par « Réduire les effets ». Pas de plaque orpheline après un respawn. La neige s'estompe sous un toit en moins de 2 s.
+- [ ] Givre d'écran (tempête, dehors) : discret, sur les bords, les clics passent à travers. Absent à l'intérieur, en qualité 1 et avec « Réduire les effets ».
+- [ ] Sons d'ambiance : aucun silence au changement d'ambiance (fondu de 4 s), son étouffé à l'intérieur, volume réglé par le curseur Ambiance. Deux clients voient la même météo au même instant.
+
+## 11. Forêt et performances
+- [ ] Forêt locale au client : en traversant le village, la Prairie et les Mélèzes, aucun « pop » brutal ni à-coup. MicroProfiler (Ctrl+F6) : pas de pic de plus de 16 ms lié à la création des blocs de forêt (40 éléments par image au plus).
+- [ ] Dameuses : aller-retour continu sur leurs pistes, jamais hors piste, positions identiques sur deux clients, phares allumés la nuit. Canons à neige : au plus 14 actifs autour de la caméra, cycles décalés.
+- [ ] F9 > Memory, sur PC : mémoire client stable après 10 minutes de descentes répétées et d'ouvertures du menu (pas de hausse continue). Rendering Stats : environ 1,5 M triangles au plus dans le rayon visible.
+- [ ] Serveur de test lancé 30 minutes ou plus : mémoire serveur stable (F9 > Memory, onglet Server). Le rapport `Analytics` en console serveur toutes les 60 s ne montre aucune erreur. Le rapport `PerfReporter` client arrive toutes les 30 s.
+- [ ] Clients and Servers, 6 joueurs (une course et une bataille en même temps) : pas de chute de FPS serveur visible. Après 3 courses et 1 match, aucune erreur en Output.
+
+## 12. Mobile
+- [ ] Émulateur (Test > Appareil) en 390x844, puis 800x360 et une tablette : HUD, menu, boutique (4 onglets non coupés) et carte de résultat sans chevauchement. Cibles tactiles de 56 px ou plus.
+- [ ] Glisse tactile : joystick à gauche (haut = vitesse, bas = frein, côtés = virage), bouton Saut (maintenir = charger), glissé à droite = caméra. Boutons Figure, Grab, Recommencer et À pied atteignables au pouce, sous les boutons Menu et Quitter.
+- [ ] Salto au tactile : Figure + joystick tiré vers le bas pendant environ 0,85 s, sans lâcher par erreur. Bataille : bouton « Lancer » accessible au pouce.
+- [ ] Qualité 2 par défaut (mobile) : 30 images/s ou plus sur le tronçon de départ, au village en `snowfall`, `fog` et `night` (Rendering Stats). Environ 600 k triangles au plus. Particules et forêt réduites.
+- [ ] Manette (si disponible) : stick gauche analogique, R2 et L2, A pour sauter, Y pour changer de discipline, X pour recommencer, R1 pour une figure, B pour un grab. Dans le menu, anneau doré visible, D-pad entre la liste et le contenu, et la sélection reste après un achat ou un équipement.
+- [ ] Téléphone réel, si possible (application Roblox, expérience privée, compte propriétaire) : mêmes contrôles qu'aux 3 premières lignes, et chauffe ou FPS acceptables après 10 minutes.

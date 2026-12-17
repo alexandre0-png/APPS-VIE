@@ -166,4 +166,26 @@ H.test("config : toutes les clés de récompense des modes existent dans Config/
 	H.ok(Rewards.Activities[b.WinRewardKey])
 end)
 
+H.test("temps intermédiaires : conservés avec le record personnel, validés, jamais écrasés par un temps plus lent", function()
+	local book = {}
+	H.ok(Records.submit(book, "t", "classic", 30, MONDAY, nil, { 10, 20, 29.5 }).isPersonalBest)
+	H.eq(Records.referenceSplits(book, "t", "classic")[2], 20)
+	Records.submit(book, "t", "classic", 35, MONDAY + 5, nil, { 12, 24, 34 })
+	H.eq(Records.referenceSplits(book, "t", "classic")[2], 20, "un temps plus lent ne remplace pas la référence")
+	Records.submit(book, "t", "classic", 28, MONDAY + 10, nil, { 9, 19, 27 })
+	H.eq(Records.referenceSplits(book, "t", "classic")[3], 27, "meilleur temps : nouvelle référence")
+	-- listes invalides rejetées (décroissante, NaN, au-delà du temps final, trop longue) : record gardé, sans référence
+	for _, bad in { { 5, 3 }, { 0 / 0 }, { 99 }, {}, "x" } do
+		local b2 = {}
+		H.ok(Records.submit(b2, "t", "classic", 30, MONDAY, nil, bad).isPersonalBest)
+		H.eq(Records.referenceSplits(b2, "t", "classic"), nil)
+	end
+	local long = {}
+	for i = 1, 40 do
+		long[i] = i * 0.5
+	end
+	H.eq(Records.cleanSplits(long, 100), nil, "plus de 32 entrées")
+	H.eq(Records.referenceSplits(nil, "t", "classic"), nil)
+end)
+
 H.finish("records")

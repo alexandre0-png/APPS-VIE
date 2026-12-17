@@ -66,6 +66,7 @@ Competitions.Race = {
 	CheckpointRadius = 12, -- rayon par défaut si la piste n'en précise pas
 	FinishRadius = 12,
 	GateHeightTolerance = 14, -- studs de tolérance verticale pour franchir une porte
+	PhotoFinishGap = 0.15, -- s : écart à la ligne sous lequel l'arrivée est un photo-finish
 	MissedGatePenalty = 5, -- secondes par porte manquée (slalom)
 	MaxMissedGates = 4, -- au-delà : disqualifié (slalom)
 
@@ -168,6 +169,20 @@ Competitions.Battle = {
 		DecayFactor = 0.5, -- vitesse de retombée de la jauge quand personne n'est en train de capturer
 	},
 
+	-- Filet de sécurité « joueur coincé / sorti de l'arène » : remis à un point d'apparition après `Seconds` hors zone de jeu
+	-- (disque autour des points d'apparition + Margin, plancher = spawn le plus bas - FallDepth). Aucune pénalité.
+	Recovery = { Margin = 90, FallDepth = 120, Seconds = 3, Cooldown = 6 },
+
+	-- Zone qui rétrécit (mêlée générale) : cercle sûr autour de l'arène ; hors du cercle, dégâts continus modérés.
+	Ring = {
+		Modes = { ffa = true },
+		StartFraction = 0.3, -- fraction de la durée de manche avant le début du rétrécissement
+		MinRadiusFraction = 0.35, -- rayon final / rayon initial
+		DamagePerSecond = 6,
+		DefaultMargin = 20, -- rayon initial par défaut = point d'apparition le plus éloigné + marge
+	},
+	StatusInterval = 0.25, -- diffusion de l'état personnel (vie, munitions, scores, zone) aux joueurs du match
+
 	-- Équipes
 	AllowFriendlyFire = false,
 
@@ -208,7 +223,7 @@ Competitions.Freestyle = {
 	MaxPlayers = 12,
 	MinPlayersForRewards = 3, -- en dessous : traité comme solo (qualité plafonnée, pas de rang) — même règle que les courses
 	SuspiciousReasons = { spin_rate = true, air_too_long = true }, -- rejets de Glisse comptés comme tricherie (pas les rejets « ballistic »)
-	CheckSummaryStart = false, -- refuser un résumé dont startedAt précède la manche (à activer quand Glisse confirme l'horloge de startedAt)
+	RequireSummaryStart = false, -- refuser aussi un résumé SANS startedAtServer (à activer quand Glisse le fournit toujours)
 	MaxSuspicious = 2, -- figures suspectes cumulées avant disqualification du concours
 	MaxRunScore = 20000, -- plafond de score par manche (cohérent avec Glisse tricks.maxRunScore)
 	MaxConcurrentContests = 2,
@@ -217,6 +232,22 @@ Competitions.Freestyle = {
 	-- Zones de concours (parc à figures, session Montagne) : { id, spawns = { {X,Y,Z}, ... } }. Aucune zone livrée :
 	-- FreestyleJoin répond « no_zone » tant que la liste est vide.
 	Zones = {},
+	-- Jury (notes détaillées affichées dans l'écran de résultats ; le classement reste celui du score mesuré par Glisse).
+	Jury = {
+		DefaultEvent = "slopestyle",
+		MaxSpin = 1440,
+		MaxAirTime = 8,
+		MaxFlips = 2, -- |trick.flips| accepté (Glisse : 0..±2) ; au-delà : 0
+		ComboBonus = 2, -- points de note d'enchaînement (sur 10) quand TOUTES les figures associent ≥ 2 éléments (vrille / salto / saisie)
+		MaxTricksPerRound = 40,
+		SketchyWeight = 1.5, -- une réception douteuse pèse 1,5 fois sa part dans la perte de note d'exécution
+		Difficulty = { SpinDivisor = 1080, SpinWeight = 6, GrabBonus = 1.5, SwitchBonus = 1, FlipBonus = 2.5, AirBonus = 1.5, TopN = 3 },
+		Events = {
+			slopestyle = { targetAir = 1.6, targetTricks = 6, weights = { difficulty = 0.30, execution = 0.25, amplitude = 0.15, chaining = 0.30 } },
+			bigair = { targetAir = 2.6, targetTricks = 2, weights = { difficulty = 0.35, execution = 0.25, amplitude = 0.35, chaining = 0.05 } },
+			halfpipe = { targetAir = 1.8, targetTricks = 5, weights = { difficulty = 0.25, execution = 0.25, amplitude = 0.30, chaining = 0.20 } },
+		},
+	},
 }
 
 ----------------------------------------------------------------------------------------------------
@@ -225,6 +256,43 @@ Competitions.Freestyle = {
 Competitions.Bridge = {
 	DefaultDiscipline = "ski", -- discipline transmise à Progression (jamais lue d'un attribut déclaré par le client)
 	MaxContentLength = 64,
+}
+
+----------------------------------------------------------------------------------------------------
+-- HUD DE BATAILLE (client : affichage seulement, aucune autorité)
+----------------------------------------------------------------------------------------------------
+Competitions.BattleHud = {
+	ChargeSeconds = 0.9, -- temps de maintien pour une charge pleine
+	MaxVisibleProjectiles = 48,
+	MaxImpacts = 24,
+	KillfeedMax = 5,
+	KillfeedSeconds = 6,
+	HitMarkerSeconds = 0.35,
+	DamageFlashSeconds = 0.6,
+	DamageNumberSeconds = 0.9, -- chiffre de dégâts flottant (tireur)
+	HurtArrowSeconds = 1.1, -- flèche de provenance du coup (victime)
+	ImpactSeconds = 0.8,
+	BannerSeconds = 2.5,
+	RoundEndBannerSeconds = 6, -- fin de manche : titre + score en manches visibles pendant l'entracte
+	LowHealthFraction = 0.3, -- barre de vie en alerte en dessous
+	-- Sons : CLÉS de Config/Sounds (jamais d'id ici ; clé absente ou id 0 / non approuvé = silencieux, sans erreur).
+	Sounds = {
+		throw = "boule_lancer",
+		hit = "boule_impact",
+		hurt = "boule_impact",
+		eliminated = "elimination",
+		roundStart = "cloche",
+		win = "arrivee",
+		impact = "boule_impact",
+		countdown3 = "compte_3",
+		countdown2 = "compte_2",
+		countdown1 = "compte_1",
+		go = "depart_go",
+		checkpoint = "checkpoint",
+		finish = "arrivee",
+	},
+	-- Animation de lancer (code, sans asset) : angles en degrés du bras droit
+	ThrowAnimation = { WindUpDegrees = -70, ReleaseDegrees = 40, Seconds = 0.28 },
 }
 
 ----------------------------------------------------------------------------------------------------

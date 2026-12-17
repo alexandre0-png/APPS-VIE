@@ -1,5 +1,8 @@
 -- Screens/PlayScreen : choix d'une piste et d'un mode de course (RaceJoin(trackId, mode) uniquement ; le serveur valide
--- piste, mode, délai et file). Les erreurs reviennent par Notify (race.error.*).
+-- piste, mode, délai et file). Les refus du serveur reviennent par Notify (race.error.*, toasts).
+-- États : liste vide (piste absente), erreur de lecture de la configuration (Réessayer), envoi en cours (boutons gelés,
+-- anti double clic), échec d'envoi local (son d'erreur + toast si env.toast, sinon message en tête d'écran).
+-- env : { join(trackId, mode), joinBattle?(mode), joinFreestyle?(), toast?(texte) }
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -11,86 +14,209 @@ local Theme = require(script.Parent.Parent.Theme)
 local W = require(script.Parent.Parent.Widgets)
 
 local PlayScreen = {}
-local c = Theme.c
+
+-- Délai (s) avant de rendre la main aux boutons si l'écran est encore là après un envoi (le serveur a refusé, le menu reste ouvert).
+local UNLOCK_AFTER = 2.5
 
 function PlayScreen.render(container: Instance, ctx, env)
 	local scroll = W.scroll(container, { name = "PlayScroll" })
-	W.padding(scroll, ctx.size(10))
-	W.list(scroll, true, ctx.size(6))
-	W.label(ctx, scroll, { text = ctx.t("ui.play.races.title"), size = 24, bold = true, color = c.Accent, height = 34, order = 1 })
-	W.label(ctx, scroll, { text = ctx.t("ui.race.hint"), size = 16, color = c.TextDim, height = 24, order = 2 })
-	local tracks = TracksConfig.list(RunService:IsStudio())
-	if #tracks == 0 then
-		W.label(ctx, scroll, { text = ctx.t("ui.race.empty.body"), size = 18, color = c.TextDim, height = 50, order = 2 })
-	end
-	for i, track in tracks do
-		local row = W.frame(scroll, { Size = UDim2.new(1, 0, 0, ctx.size(96)), BackgroundColor3 = c.Panel, LayoutOrder = 10 + i, Name = "Track_" .. track.id })
-		W.corner(row, 8)
-		W.padding(row, 6)
-		local glyph = (UI.Difficulty[track.difficulty] or { glyph = "" }).glyph
-		local title = W.label(ctx, row, {
-			text = glyph .. "  " .. ctx.t(track.nameKey),
-			size = 20,
-			bold = true,
-			sizeUDim = UDim2.new(1, 0, 0, ctx.px(28)),
-			name = "Name",
-		})
-		title.TextColor3 = Theme.difficultyColor(track.difficulty)
-		local modes = W.frame(row, {
-			Size = UDim2.new(1, 0, 0, ctx.size(48)),
-			Position = UDim2.new(0, 0, 1, -ctx.size(48)),
-			Name = "Modes",
-		})
-		W.list(modes, false, ctx.size(6))
-		local available = RaceModel.modesFor(track)
-		for j, mode in available do
-			W.button(ctx, modes, {
-				text = ctx.t("ui.race.mode_" .. mode .. ".btn"),
-				kind = "primary",
-				sizeUDim = UDim2.new(1 / #available, -5, 1, 0),
-				order = j,
-				name = "Join_" .. mode,
-				onClick = function()
-					env.join(track.id, mode)
-				end,
-			})
+	W.padding(scroll, ctx.px(10))
+	W.list(scroll, true, ctx.px(6))
+
+	local alive = true
+	local sending = false
+	local joinButtons: { TextButton } = {}
+	local status: TextLabel? = nil
+
+	local function lock(on: boolean)
+		for _, btn in joinButtons do
+			if btn.Parent then
+				btn.Active = not on
+				W.setDim(btn, on)
+			end
 		end
 	end
-	-- Bataille de neige : file d'attente par mode (BattleJoin(mode) seul ; le serveur valide, forme les groupes et choisit l'arène).
-	if env.joinBattle then
-		W.label(ctx, scroll, { text = ctx.t("ui.play.battle.title"), size = 24, bold = true, color = c.Accent, height = 34, order = 500 })
-		local row = W.frame(scroll, { Size = UDim2.new(1, 0, 0, ctx.size(56)), LayoutOrder = 501, Name = "BattleModes" })
-		W.create("UIGridLayout", {
-			CellSize = UDim2.new(0.5, -4, 0, ctx.size(52)),
-			CellPadding = UDim2.fromOffset(6, 6),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}, row)
-		row.AutomaticSize = Enum.AutomaticSize.Y
-		for i, mode in BoardModel.BattleModes do
-			W.button(ctx, row, {
-				text = ctx.t("ui.battle.mode_" .. mode .. ".btn"),
-				kind = "primary",
-				order = i,
-				name = "Battle_" .. mode,
-				onClick = function()
-					env.joinBattle(mode)
-				end,
-			})
+
+	local function report(text: string)
+		if env.toast then
+			env.toast(text)
+		elseif status then
+			status.Text = text
+			status.Visible = true
 		end
 	end
-	-- Concours de freestyle : inscription sans argument (FreestyleJoin) ; zone, manches et score sont décidés par le serveur.
-	if env.joinFreestyle then
-		W.label(ctx, scroll, { text = ctx.t("ui.play.freestyle.title"), size = 24, bold = true, color = c.Accent, height = 34, order = 600 })
-		W.button(ctx, scroll, {
-			text = ctx.t("ui.freestyle.join.btn"),
-			kind = "primary",
-			sizeUDim = UDim2.new(1, 0, 0, ctx.size(52)),
-			order = 601,
-			name = "JoinFreestyle",
-			onClick = env.joinFreestyle,
-		})
+
+	-- Envoi unique : les boutons sont gelés pendant l'envoi (le serveur reste l'autorité sur piste, mode, file et délai).
+	local function send(action: () -> ())
+		if sending or not alive then
+			return
+		end
+		sending = true
+		lock(true)
+		local ok = pcall(action)
+		if not ok then
+			ctx.sound("ui_erreur")
+			report(ctx.t("ui.play.join_failed.body"))
+		end
+		task.delay(if ok then UNLOCK_AFTER else 0.4, function()
+			if alive then
+				sending = false
+				lock(false)
+			end
+		end)
 	end
+
+	local function track(btn: TextButton): TextButton
+		table.insert(joinButtons, btn)
+		return btn
+	end
+
+	local fill
+	local function fillTracks()
+		local ok, tracks = pcall(TracksConfig.list, RunService:IsStudio())
+		if not ok or type(tracks) ~= "table" then
+			W.stateView(ctx, scroll, {
+				kind = "error",
+				text = ctx.t("ui.play.error.body"),
+				retryText = ctx.t("ui.common.retry.btn"),
+				sizeUDim = UDim2.new(1, 0, 0, ctx.px(190)),
+				order = 10,
+				name = "TracksError",
+				onRetry = function()
+					fill()
+				end,
+			})
+			ctx.sound("ui_erreur")
+			return
+		end
+		if #tracks == 0 then
+			W.stateView(ctx, scroll, {
+				kind = "empty",
+				text = ctx.t("ui.race.empty.body"),
+				sizeUDim = UDim2.new(1, 0, 0, ctx.px(150)),
+				order = 10,
+				name = "TracksEmpty",
+			})
+			return
+		end
+		for i, trackDef in tracks do
+			local _, row = W.card(ctx, scroll, { sizeUDim = UDim2.new(1, 0, 0, ctx.size(138)), order = 10 + i, name = "Track_" .. trackDef.id })
+			W.label(ctx, row, {
+				text = ctx.t(trackDef.nameKey),
+				size = 20,
+				title = true,
+				dark = true,
+				sizeUDim = UDim2.new(1, 0, 0, ctx.px(28)),
+				name = "Name",
+			})
+			-- Difficulté : pastille colorée + glyphe + nom (jamais la couleur seule).
+			local info = UI.Difficulty[trackDef.difficulty]
+			local dotSide = ctx.px(16)
+			local dot = W.frame(row, {
+				Size = UDim2.fromOffset(dotSide, dotSide),
+				BackgroundColor3 = Theme.difficultyColor(trackDef.difficulty),
+				Position = UDim2.fromOffset(0, ctx.px(31) + math.floor((ctx.px(22) - dotSide) / 2)),
+				Name = "Difficulty",
+			})
+			W.corner(dot, dotSide)
+			W.stroke(dot, Theme.p.navy, 2)
+			W.label(ctx, row, {
+				text = (if info then info.glyph .. "  " else "") .. ctx.t("ui.diff." .. trackDef.difficulty .. ".label"),
+				size = 16,
+				dark = true,
+				bold = true,
+				sizeUDim = UDim2.new(1, -(dotSide + ctx.px(8)), 0, ctx.px(22)),
+				position = UDim2.fromOffset(dotSide + ctx.px(8), ctx.px(31)),
+				name = "DifficultyLabel",
+			})
+			local modes = W.frame(row, {
+				Size = UDim2.new(1, 0, 0, ctx.size(48)),
+				Position = UDim2.new(0, 0, 1, -ctx.size(48)),
+				Name = "Modes",
+			})
+			W.list(modes, false, ctx.px(6))
+			local available = RaceModel.modesFor(trackDef)
+			if #available == 0 then
+				W.label(ctx, modes, { text = ctx.t("ui.race.empty.body"), size = 16, dark = true, sizeUDim = UDim2.fromScale(1, 1), name = "NoMode" })
+			end
+			for j, mode in available do
+				track(W.button(ctx, modes, {
+					text = ctx.t("ui.race.mode_" .. mode .. ".btn"),
+					kind = "primary",
+					sizeUDim = UDim2.new(1 / #available, -5, 1, 0),
+					order = j,
+					name = "Join_" .. mode,
+					onClick = function()
+						send(function()
+							env.join(trackDef.id, mode)
+						end)
+					end,
+				}))
+			end
+		end
+	end
+
+	fill = function()
+		for _, child in scroll:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		joinButtons = {}
+		sending = false
+		local avail = (if container:IsA("GuiObject") and container.AbsoluteSize.X > 0 then container.AbsoluteSize.X else ctx.px(640)) - ctx.px(24)
+		W.banner(ctx, scroll, "home_bg", { height = ctx.px(120), order = -1 })
+		local logo = W.logo(ctx, scroll, { available = avail, maxWidth = ctx.px(420), order = 0 })
+		logo.AnchorPoint = Vector2.new(0.5, 0)
+		logo.Position = UDim2.new(0.5, 0, 0, 0)
+		-- Message d'échec local (affiché seulement si aucun toast n'est branché).
+		status = W.label(ctx, scroll, { text = "", size = 16, bold = true, height = 24, order = 1, name = "Status", visible = false, color = Theme.p.gold })
+		W.label(ctx, scroll, { text = ctx.t("ui.play.races.title"), style = "heading", size = 26, height = 36, order = 2 })
+		W.label(ctx, scroll, { text = ctx.t("ui.race.hint"), size = 16, height = 24, order = 3 })
+		fillTracks()
+		-- Bataille de neige : file d'attente par mode (BattleJoin(mode) seul ; le serveur valide, forme les groupes et choisit l'arène).
+		if env.joinBattle then
+			W.label(ctx, scroll, { text = ctx.t("ui.play.battle.title"), size = 24, title = true, height = 34, order = 500 })
+			local row = W.frame(scroll, { Size = UDim2.new(1, 0, 0, ctx.size(56)), LayoutOrder = 501, Name = "BattleModes" })
+			W.create("UIGridLayout", {
+				CellSize = UDim2.new(0.5, -4, 0, ctx.size(52)),
+				CellPadding = UDim2.fromOffset(6, 6),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}, row)
+			row.AutomaticSize = Enum.AutomaticSize.Y
+			for i, mode in BoardModel.BattleModes do
+				track(W.button(ctx, row, {
+					text = ctx.t("ui.battle.mode_" .. mode .. ".btn"),
+					kind = "primary",
+					order = i,
+					name = "Battle_" .. mode,
+					onClick = function()
+						send(function()
+							env.joinBattle(mode)
+						end)
+					end,
+				}))
+			end
+		end
+		-- Concours de freestyle : inscription sans argument (FreestyleJoin) ; zone, manches et score sont décidés par le serveur.
+		if env.joinFreestyle then
+			W.label(ctx, scroll, { text = ctx.t("ui.play.freestyle.title"), size = 24, title = true, height = 34, order = 600 })
+			track(W.button(ctx, scroll, {
+				text = ctx.t("ui.freestyle.join.btn"),
+				kind = "gold",
+				sizeUDim = UDim2.new(1, 0, 0, ctx.size(52)),
+				order = 601,
+				name = "JoinFreestyle",
+				onClick = function()
+					send(env.joinFreestyle)
+				end,
+			}))
+		end
+	end
+
+	fill()
 	return function()
+		alive = false
 		scroll:Destroy()
 	end
 end

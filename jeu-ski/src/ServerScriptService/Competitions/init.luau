@@ -29,6 +29,7 @@ local RaceCore = require(script.RaceCore)
 local RaceRewards = require(script.RaceRewards)
 local RewardBridge = require(script.RewardBridge)
 local Records = require(script.Records)
+local Jury = require(script.Jury)
 local Plausibility = require(ServerScriptService.AntiExploit.Plausibility)
 
 local RaceService = {}
@@ -160,10 +161,27 @@ function RaceService.init(deps)
 			end
 			return res == true
 		end,
+		-- Verrou de départ : attribut RaceLocked (lu par GlisseClient : physique suspendue) pendant le compte à rebours
+		setLocked = function(key, value)
+			local player = playersByKey[key]
+			local character = player and player.Character
+			if character then
+				character:SetAttribute("RaceLocked", value)
+			end
+		end,
+		-- Attribut InRace (lu par la Glisse : aspiration en course) : écrivain UNIQUE = ce service ; retiré à l'arrivée, à
+		-- l'abandon, à la disqualification et à la fin de la course (la mort du personnage le supprime avec lui).
+		setInRace = function(key, value)
+			local player = playersByKey[key]
+			local character = player and player.Character
+			if character then
+				character:SetAttribute("InRace", if value then true else nil)
+			end
+		end,
 		teleport = function(key, pos, lookAt)
 			local player = playersByKey[key]
 			if player then
-				Teleport.to(deps.antiExploit, player, pos, lookAt)
+				Teleport.to(deps.antiExploit, player, pos, lookAt, "race_start")
 			end
 		end,
 		send = function(key, remote, payload)
@@ -221,7 +239,8 @@ function RaceService.init(deps)
 			cfg = freestyleCfg,
 			bridgeCfg = Competitions.Bridge,
 			minRunSeconds = EconomyConfig.AntiFarm.minRunSeconds,
-			modules = { ContestCore = FreestyleContestCore },
+			modules = { ContestCore = FreestyleContestCore, Jury = Jury, Records = Records },
+			recordsUpdate = raceDeps.recordsUpdate, -- record personnel de score par parc
 			api = freestyleApi,
 			boards = boards,
 			send = function(key, remote, payload)
@@ -244,7 +263,7 @@ function RaceService.init(deps)
 			teleport = function(key, pos, lookAt)
 				local player = playersByKey[key]
 				if player then
-					Teleport.to(deps.antiExploit, player, pos, lookAt)
+					Teleport.to(deps.antiExploit, player, pos, lookAt, "contest_place")
 				end
 			end,
 			progression = progression or {
@@ -253,6 +272,12 @@ function RaceService.init(deps)
 				end,
 			},
 		})
+		-- Figures validées par Glisse : alimentent les notes du jury de la manche en cours (le client ne fournit rien)
+		if freestyleApi.trickLanded then
+			freestyleApi.trickLanded:connect(function(player: Player, trick)
+				freestyle:onTrick(keyOf(player), trick)
+			end)
+		end
 		router.on(Names.FreestyleJoin, function(player: Player)
 			local ok, err = freestyle:join(keyOf(player))
 			if not ok then
@@ -288,7 +313,7 @@ function RaceService.init(deps)
 	-- correction d'une anomalie ("speed" | "upward" | "teleport", comptée comme infraction dans la course).
 	local antiExploit = deps.antiExploit
 	if antiExploit and antiExploit.Repositioned then
-		antiExploit.Repositioned:Connect(function(player: Player, cframe: CFrame, reason: string)
+		antiExploit.Repositioned:connect(function(player: Player, cframe: CFrame, reason: string)
 			-- « server » n'est PAS accepté ici : une téléportation légitime passe par la ligne de départ du contrôleur ou par
 			-- RaceService.reposition (retour au départ Glisse) ; sinon un autre service déplacerait gratuitement la référence.
 			if controller and reason ~= "server" then
@@ -305,9 +330,17 @@ function RaceService.init(deps)
 	end)
 	-- Classements globaux (lecture seule, mise en cache côté GlobalBoards pour économiser le budget DataStore).
 	router.onInvoke(Names.RequestRaceBoard, function(_player: Player, trackId: string, mode: string, period: string)
+		-- piste inconnue ou de développement : aucune requête DataStore (un id arbitraire ne doit pas consommer le budget de lecture)
+		local def = Tracks.get(trackId)
+		if not def or (def.devOnly and not includeDev) then
+			return {}
+		end
 		return boards:topRace(trackId, mode, period, os.time(), 20) or {}
 	end)
 	router.onInvoke(Names.RequestBattleBoard, function(_player: Player, mode: string, period: string)
+		if Competitions.Battle.ModeRules[mode] == nil then
+			return {}
+		end
 		return boards:topBattle(mode, period, os.time(), 20) or {}
 	end)
 	router.on(Names.RaceLeave, function(player: Player)

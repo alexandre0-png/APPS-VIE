@@ -2,7 +2,7 @@
 -- passe Double progression, prime de tutoriel (onTutorialState), points de saison.
 -- VRAIS modules chargés sous Lune (game/script/require/os/workspace/task injectés) : Descent/init.luau,
 -- Progression/init.luau, Boutique/SeasonPassService.luau, EconomyCore + vraie Config. Seuls la piste et le point
--- d'intérêt sont des fixtures (Config/Exploration est vide, les vraies pistes dépendent de la géométrie Montagne).
+-- d'intérêt sont des fixtures (ExplorationPois est remplacé ici, les vraies pistes dépendent de la géométrie Montagne).
 -- Aucun module de src/ n'est modifié.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
@@ -20,6 +20,8 @@ local Limits = require("../src/ReplicatedStorage/Config/Limits")
 local Defs = require("../src/ReplicatedStorage/Remotes/Definitions")
 
 local Payout = require("../src/ServerScriptService/Progression/Payout")
+local Hints = require("../src/ServerScriptService/Progression/Hints")
+local UIConfig = require("../src/ReplicatedStorage/Config/UI")
 local Multipliers = require("../src/ServerScriptService/Progression/Multipliers")
 local Access = require("../src/ServerScriptService/Progression/Access")
 local Adapter = require("../src/ServerScriptService/Progression/Adapter")
@@ -185,6 +187,7 @@ local function newWorld(opts)
 							Progression = node(ProgressionConfig),
 							Rewards = node(Rewards),
 							Economy = node(EconomyConfig),
+							UI = node(UIConfig),
 						},
 						Remotes = { Definitions = node(Defs) },
 					}
@@ -199,6 +202,7 @@ local function newWorld(opts)
 				Access = node(Access),
 				Adapter = node(Adapter),
 				Payout = node(Payout),
+				Hints = node(Hints),
 				Multipliers = node(Multipliers),
 				ProgressionCore = node(ProgressionCore),
 			},
@@ -289,11 +293,13 @@ local function loadDescent(W)
 			},
 		},
 		ReplicatedStorage = {
+			Remotes = { Definitions = node(require("../src/ReplicatedStorage/Remotes/Definitions")) },
 			Config = {
 				Descent = node(DescentConfig),
 				Exploration = node({ DefaultRadius = 24, List = { POI } }),
 				Limits = node(Limits),
 				Economy = node(EconomyConfig),
+				Rewards = node(Rewards),
 				Progression = node(ProgressionConfig),
 				Tracks = node({
 					list = function()
@@ -337,7 +343,7 @@ local function loadDescent(W)
 				table.insert(W.delayed, fn)
 			end,
 		},
-		script = { DescentRewards = node(DescentRewards), ExplorationCore = node(ExplorationCore) },
+		script = { DescentRewards = node(DescentRewards), ExplorationCore = node(ExplorationCore), ExplorationPois = node({ DefaultRadius = 24, List = { POI } }) },
 		require = req,
 		os = W.fakeOs,
 	}
@@ -346,7 +352,17 @@ local function loadDescent(W)
 		environment = env,
 	})()
 	local P = W.P
+	D.fired = {}
 	Descent.init({
+		router = {
+			fire = function(name, player, payload)
+				table.insert(D.fired, { name = name, player = player, payload = payload })
+			end,
+			onInvoke = function(name, fn)
+				D.invoke = D.invoke or {}
+				D.invoke[name] = fn
+			end,
+		},
 		playerData = W.playerData,
 		progression = {
 			recordBest = P.recordBest,
@@ -390,6 +406,7 @@ local function loadDescent(W)
 		runId += 1
 		local duration = opts.durationSec or 31
 		local summary = {
+			cooldownSec = opts.cooldownSec,
 			trackId = "qa_piste",
 			distance = opts.distance or 600,
 			durationSec = duration,
@@ -477,6 +494,67 @@ H.test("descente mesurée par la Glisse : un seul reportActivity réussi + desce
 	H.eq(m.night, false)
 	H.eq(m.distance, 600)
 	H.ok((W.store.p.wallet.coins or 0) > EconomyConfig.StartingBalances.coins, "pièces versées")
+end)
+
+H.test("DescentResult : descente payée -> gains réels, record, aucune valeur du client", function()
+	local W = newWorld()
+	local D = loadDescent(W)
+	D.descend({ durationSec = 40 })
+	H.eq(#D.fired, 1, "un événement")
+	local e = D.fired[1]
+	H.eq(e.name, "DescentResult")
+	H.eq(e.payload.kind, "descent")
+	H.ok(e.payload.rewarded and e.payload.coins > 0 and e.payload.xp > 0, "gains versés")
+	H.eq(e.payload.coins, D.results[1].res.granted.coins, "pièces = versement réel d'Economy")
+	H.eq(e.payload.record, false, "1er passage : référence")
+	H.eq(e.payload.cooldownSec, 0)
+end)
+
+H.test("DescentResult : délai entre deux descentes -> raison cooldown et secondes serveur, aucun versement", function()
+	local W = newWorld()
+	local D = loadDescent(W)
+	D.descend({ noReq = true, cooldownSec = 37 })
+	H.eq(#D.results, 0, "rien versé")
+	H.eq(#D.fired, 1)
+	H.eq(D.fired[1].payload.reason, "cooldown")
+	H.eq(D.fired[1].payload.cooldownSec, 37)
+	H.eq(D.fired[1].payload.rewarded, false)
+end)
+
+H.test("DescentResult : au plus un envoi par seconde et par type (anti-spam)", function()
+	local W = newWorld()
+	local D = loadDescent(W)
+	D.descend({ noReq = true, cooldownSec = 10 })
+	D.descend({ noReq = true, cooldownSec = 9 })
+	H.eq(#D.fired, 1, "second envoi immédiat supprimé")
+end)
+
+H.test("DescentResult : découverte de point d'intérêt -> kind poi avec identifiant et clé de nom", function()
+	local W = newWorld()
+	local D = loadDescent(W)
+	D.visitPoi()
+	H.eq(#D.fired, 1)
+	local p = D.fired[1].payload
+	H.eq(p.kind, "poi")
+	H.ok(p.rewarded and p.coins > 0, "gain de découverte")
+	H.eq(p.discoveries[1].id, "belvedere")
+	H.eq(p.discoveries[1].nameKey, "poi.qa")
+end)
+
+H.test("carnet de découvertes : lecture seule, aucune position, récompense annoncée, état persistant", function()
+	local W = newWorld()
+	local D = loadDescent(W)
+	local before = D.invoke.RequestDiscoveries(W.player)
+	H.eq(before.total, 1)
+	H.eq(before.found, 0)
+	H.eq(before.entries[1].discovered, false)
+	H.ok(before.entries[1].reward > 0, "récompense annoncée")
+	H.eq(before.entries[1].pos, nil, "aucune position envoyée")
+	D.visitPoi()
+	local after = D.invoke.RequestDiscoveries(W.player)
+	H.eq(after.found, 1)
+	H.eq(after.entries[1].discovered, true)
+	H.eq(after.entries[1].id, "belvedere")
 end)
 
 H.test("descente invalide ou sans requête (Glisse : < 20 s, hors piste, délai) : rien", function()

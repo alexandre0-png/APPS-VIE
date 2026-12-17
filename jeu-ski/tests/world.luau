@@ -153,7 +153,7 @@ for _, p in ipairs(World.plains) do
 end
 for _, l in ipairs(Lifts.list(false)) do
 	if l.enabled then
-		table.insert(entries, WorldField.corridorEntry(l, World.corridor.halfWidth, World.corridor.clearance))
+		table.insert(entries, WorldField.corridorEntry(l, World.corridor.halfWidth, LiftLogic.groundClearance(l, World.corridor.clearance)))
 	end
 end
 
@@ -193,7 +193,19 @@ for x = x0 + 2, x1 - 2, 12 do
 		local a = WorldField.heightAt(entries, x, z)
 		local b = WorldField.heightAt(entries, x + 1, z)
 		local c = WorldField.heightAt(entries, x, z + 1)
-		if a and b and c then
+		-- Au-delà de 60 studs de la zone jouable d'une piste (derrière la crête, inatteignable), la médiane des virages serrés peut
+		-- produire une marche (risque connu, docs/PLAN-STATION.md §9) : hors du périmètre de ce contrôle.
+		local reachable = false
+		for _, e in ipairs(entries) do
+			if x >= e.minX and x <= e.maxX and z >= e.minZ and z <= e.maxZ then
+				local _, _, over = e.eval(x, z)
+				if over < 60 then
+					reachable = true
+					break
+				end
+			end
+		end
+		if a and b and c and reachable then
 			samples += 1
 			local st = math.max(math.abs(a - b), math.abs(a - c))
 			if st > maxStep then

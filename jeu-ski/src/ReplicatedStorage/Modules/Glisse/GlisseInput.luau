@@ -69,9 +69,9 @@ function GlisseInput.update(state: any, raw: any, dt: number): any
 	-- Clavier : rampes (tapoter = virage léger, maintenir = virage appuyé)
 	local kTarget = (if raw.right then 1 else 0) - (if raw.left then 1 else 0)
 	local ramp = ic.keyboardSteerRampUp
-	if state.assist then
-		ramp *= state.cfg.assist.steerRampMult
-	end
+	-- assistance : booléen (pleine) ou niveau 0..1 (réglage off / light / strong)
+	local ak = if state.assist == true then 1 elseif type(state.assist) == "number" and state.assist == state.assist then clamp(state.assist, 0, 1) else 0
+	ramp *= 1 + (state.cfg.assist.steerRampMult - 1) * ak
 	local movingOut = math.abs(kTarget) > math.abs(state.keySteer) and (kTarget == 0 or kTarget * state.keySteer >= 0)
 	local rate = if movingOut then ramp else ic.keyboardSteerReturn
 	state.keySteer = approach(state.keySteer, kTarget, rate * dt)
@@ -91,7 +91,15 @@ function GlisseInput.update(state: any, raw: any, dt: number): any
 	local brakeT = math.max(aBrake, state.keyBrake)
 
 	-- Lissage final commun (supprime les à-coups de capteur, dt indépendant)
-	local k = 1 - math.exp(-ic.steerSmoothing * dt)
+	-- assistance de virage (accessibilité, réglage Ski_TurnAssist) : virages plus doux et amplitude bornée, quelle que
+	-- soit la commande (moins de précision motrice nécessaire)
+	local smoothing = ic.steerSmoothing
+	if state.turnAssist == true then
+		local ta = state.cfg.turnAssist
+		steerT *= ta.maxSteer
+		smoothing *= ta.smoothingMult
+	end
+	local k = 1 - math.exp(-smoothing * dt)
 	state.steer = clamp(state.steer + (steerT - state.steer) * k, -1, 1)
 	state.tuck = clamp(state.tuck + (tuckT - state.tuck) * k, 0, 1)
 	state.brake = clamp(state.brake + (brakeT - state.brake) * k, 0, 1)

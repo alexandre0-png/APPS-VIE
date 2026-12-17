@@ -24,8 +24,71 @@ k("track.bleue_combe.name", "Combe Blanche", "White Hollow", "Hondonada Blanca",
 k("track.bleue_vallee.name", "La Vallée", "The Valley Run", "El Valle", "Talabfahrt", "A Descida do Vale", "La Valle")
 
 same("track.snowpark_lepark.name", "Le Park")
+-- Lot 3 : pistes rouges, noires et itinéraires freeride (Mélèzes)
+k("track.rouge_panorama.name", "Panorama des Mélèzes", "Larch Panorama", "Panorama de los Alerces", "Lärchenpanorama", "Panorama dos Lariços", "Panorama dei Larici")
+k("track.noire_couloir.name", "Couloir de l'Aiguille", "Needle Chute", "Corredor de la Aguja", "Nadelrinne", "Corredor da Agulha", "Canale dell'Aguglia")
+k("track.rouge_chamois.name", "Piste du Chamois", "Chamois Run", "Pista del Rebeco", "Gämsenpiste", "Pista do Camurça", "Pista del Camoscio")
+k("track.noire_bosses.name", "Mur des Bosses", "Mogul Wall", "Muro de los Baches", "Buckelwand", "Muro das Valas", "Muro delle Gobbe")
+k("track.rouge_lac.name", "Descente du Lac", "Lake Descent", "Descenso del Lago", "Seeabfahrt", "Descida do Lago", "Discesa del Lago")
+k("track.freeride_combe.name", "Combe Est", "East Hollow", "Hondonada Este", "Ostmulde", "Vale Leste", "Conca Est")
+k("track.freeride_marmottes.name", "Couloir des Marmottes", "Marmot Chute", "Corredor de las Marmotas", "Murmeltierrinne", "Corredor das Marmotas", "Canale delle Marmotte")
+k("sign.moguls", "Bosses", "Moguls", "Baches", "Buckel", "Valas", "Gobbe")
+k("sign.rocks", "Rochers", "Rocks", "Rocas", "Felsen", "Rochas", "Rocce")
+k(
+	"sign.freerideEntry",
+	"Hors-piste : non balisé, non damé",
+	"Off-piste: unmarked, ungroomed",
+	"Fuera de pista: sin balizar ni pisar",
+	"Off-Piste: nicht markiert, nicht präpariert",
+	"Fora de pista: sem sinalização nem preparação",
+	"Fuoripista: non segnalato, non battuto"
+)
+k("sign.freerideExit", "Sortie de secours →", "Emergency exit →", "Salida de emergencia →", "Notausgang →", "Saída de emergência →", "Uscita di emergenza →")
 
--- Remontées
+-- Remontées : prompt, bandeau d'attente, toasts de refus/fin (clés lift.*)
+k("lift.board", "Monter", "Board", "Subir", "Einsteigen", "Embarcar", "Sali")
+k("lift.hud.next", "Prochain siège dans {n} s", "Next seat in {n} s", "Próximo asiento en {n} s", "Nächster Sitz in {n} s", "Próximo assento em {n} s", "Prossimo posto tra {n} s")
+k("lift.cancel.btn", "Annuler", "Cancel", "Cancelar", "Abbrechen", "Cancelar", "Annulla")
+k(
+	"lift.err.complet",
+	"Remontée complète, réessaie dans un instant.",
+	"Lift is full, try again in a moment.",
+	"Remonte llena, inténtalo en un momento.",
+	"Lift voll, versuche es gleich noch einmal.",
+	"Remontada cheia, tenta novamente daqui a pouco.",
+	"Impianto pieno, riprova tra poco."
+)
+k(
+	"lift.err.licence",
+	"Niveau ou licence insuffisant pour cette remontée.",
+	"Level or licence too low for this lift.",
+	"Nivel o licencia insuficiente para esta remonte.",
+	"Level oder Lizenz für diesen Lift zu niedrig.",
+	"Nível ou licença insuficiente para esta remontada.",
+	"Livello o licenza insufficiente per questo impianto."
+)
+k(
+	"lift.err.left",
+	"Tu t'es éloigné de la gare : embarquement annulé.",
+	"You moved away from the station: boarding cancelled.",
+	"Te alejaste de la estación: embarque cancelado.",
+	"Du hast die Station verlassen: Einstieg abgebrochen.",
+	"Afastaste-te da estação: embarque cancelado.",
+	"Ti sei allontanato dalla stazione: imbarco annullato."
+)
+k(
+	"lift.err.desync",
+	"Trajet interrompu : retour à la gare.",
+	"Ride interrupted: back to the station.",
+	"Trayecto interrumpido: vuelta a la estación.",
+	"Fahrt unterbrochen: zurück zur Station.",
+	"Trajeto interrompido: volta à estação.",
+	"Corsa interrotta: ritorno alla stazione."
+)
+k("lift.err.closed", "Remontée fermée.", "Lift closed.", "Remonte cerrada.", "Lift geschlossen.", "Remontada fechada.", "Impianto chiuso.")
+k("lift.ok.cancelled", "Embarquement annulé.", "Boarding cancelled.", "Embarque cancelado.", "Einstieg abgebrochen.", "Embarque cancelado.", "Imbarco annullato.")
+
+-- Remontées (noms)
 k("lift.teleski_test.name", "Téléski d'essai", "Test T-bar", "Telesquí de prueba", "Testlift", "Teleski de teste", "Skilift di prova")
 k("lift.tapis_petitpas.name", "Le Petit Pas", "First Steps Carpet", "Cinta Primeros Pasos", "Zauberteppich Erste Schritte", "Tapete Primeiros Passos", "Tappeto Primi Passi")
 k("lift.tapis_flocon.name", "Le Flocon", "The Snowflake", "El Copo", "Die Schneeflocke", "O Floco", "Il Fiocco")
@@ -36,7 +99,7 @@ same("lift.telesiege_park.name", "Le Park")
 k("lift.telesiege_crete.name", "Crête Blanche", "White Ridge", "Cresta Blanca", "Weißer Grat", "Crista Branca", "Cresta Bianca")
 k("lift.teleski_couloir.name", "Le Couloir", "The Couloir", "El Corredor", "Die Rinne", "O Corredor", "Il Canalone")
 
--- Points d'exploration (Config/Exploration)
+-- Points d'exploration (Descent/ExplorationPois, serveur)
 k("poi.belvedere_prairie.name", "Belvédère de la Prairie", "Prairie Lookout", "Mirador de la Pradera", "Aussichtspunkt Prärie", "Miradouro da Pradaria", "Belvedere della Prateria")
 k("poi.clairiere_ecureuils.name", "Clairière des Écureuils", "Squirrel Glade", "Claro de las Ardillas", "Eichhörnchen-Lichtung", "Clareira dos Esquilos", "Radura degli Scoiattoli")
 k("poi.sentier_veillee.name", "Sentier de la Veillée", "Evening Trail", "Sendero de la Velada", "Abendpfad", "Trilho do Serão", "Sentiero della Serata")
@@ -45,6 +108,9 @@ k("poi.arene_neige.name", "Arène de neige", "Snow Arena", "Arena de nieve", "Sc
 k("poi.gare_melezes.name", "Gare des Mélèzes", "Larch Station", "Estación de los Alerces", "Lärchenstation", "Estação dos Lariços", "Stazione dei Larici")
 k("poi.cachette_combe.name", "Cachette de la Combe", "Hollow Hideout", "Escondite de la Hondonada", "Versteck der Mulde", "Esconderijo do Vale", "Nascondiglio della Conca")
 k("poi.sommet_melezes.name", "Sommet des Mélèzes", "Larch Peak", "Cumbre de los Alerces", "Lärchengipfel", "Pico dos Lariços", "Vetta dei Larici")
+k("poi.refuge_sommet.name", "Refuge du Sommet", "Summit Hut", "Refugio de la Cumbre", "Gipfelhütte", "Refúgio do Cume", "Rifugio della Vetta")
+k("poi.belvedere_panorama.name", "Belvédère du Panorama", "Panorama Viewpoint", "Mirador del Panorama", "Panoramablick", "Miradouro do Panorama", "Belvedere del Panorama")
+k("poi.combe_secrete.name", "Combe Secrète", "Secret Hollow", "Hondonada Secreta", "Geheime Mulde", "Vale Secreto", "Conca Segreta")
 k("poi.vallee_belvedere.name", "Belvédère de la Vallée", "Valley Overlook", "Mirador del Valle", "Talblick", "Miradouro do Vale", "Belvedere della Valle")
 
 -- Arènes de bataille de neige

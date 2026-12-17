@@ -21,6 +21,10 @@ local BoardModel = require("../src/ReplicatedStorage/Shared/UI/BoardModel")
 local BattleModel = require("../src/ReplicatedStorage/Shared/UI/BattleModel")
 local EventsModel = require("../src/ReplicatedStorage/Shared/UI/EventsModel")
 local FreestyleModel = require("../src/ReplicatedStorage/Shared/UI/FreestyleModel")
+local RewardModel = require("../src/ReplicatedStorage/Shared/UI/RewardModel")
+local SoundModel = require("../src/ReplicatedStorage/Shared/UI/SoundModel")
+local SoundsConfig = require("../src/ReplicatedStorage/Config/Sounds")
+local DescentModel = require("../src/ReplicatedStorage/Shared/UI/DescentModel")
 local Platform = require("../src/ReplicatedStorage/Shared/UI/Platform")
 
 ----------------------------------------------------------------------------------------------------
@@ -515,10 +519,20 @@ H.test("missions : validation de la vue serveur, tri, récompenses affichées, c
 	local view = {
 		resets = { daily = 10800, weekly = "x" },
 		missions = {
-			{ id = "daily.b", kind = "daily", status = "active", titleKey = "t", step = 1, steps = 1, progress = 5, target = 3, reward = { coins = 10.7, xp = -4, unlock = "skin" } },
-			{ id = "daily.a", kind = "daily", status = "ready", titleKey = "t", step = 2, steps = 3, progress = 0 / 0, target = 0, reward = {} },
-			{ id = "x", kind = "pirate", status = "active", titleKey = "t" },
-			{ id = "career.c", kind = "career", status = "gagné", titleKey = "t" },
+			{
+				id = "daily.b",
+				kind = "daily",
+				status = "active",
+				titleKey = "mission.daily.t.title",
+				step = 1,
+				steps = 1,
+				progress = 5,
+				target = 3,
+				reward = { coins = 10.7, xp = -4, unlock = "skin" },
+			},
+			{ id = "daily.a", kind = "daily", status = "ready", titleKey = "mission.daily.t.title", step = 2, steps = 3, progress = 0 / 0, target = 0, reward = {} },
+			{ id = "x", kind = "pirate", status = "active", titleKey = "mission.daily.t.title" },
+			{ id = "career.c", kind = "career", status = "gagné", titleKey = "mission.daily.t.title" },
 			"corrompu",
 		},
 	}
@@ -774,6 +788,72 @@ H.test("schéma SetTutorialState : l'index maximal couvre toutes les étapes du 
 	local def = Definitions.Definitions[Definitions.Names.SetTutorialState]
 	H.ok(def ~= nil, "remote SetTutorialState déclarée")
 	H.ok(#UI.Tutorial.Steps <= def.args[2].max, "étapes " .. #UI.Tutorial.Steps .. " > max " .. tostring(def.args[2].max))
+end)
+
+H.test("gains : seuls les gains positifs du serveur sont affichés (dépenses, remboursements, valeurs invalides ignorés)", function()
+	local g = RewardModel.gains({ coins = 120.7, xp = 60, tokens = 0, evil = 99 }, "race")
+	H.eq(g.coins, 120)
+	H.eq(g.xp, 60)
+	H.eq(g.tokens, nil)
+	H.eq(g.evil, nil)
+	H.eq(next(RewardModel.gains({ coins = -500 }, "shop_item")), nil)
+	H.eq(next(RewardModel.gains({ coins = 500 }, "refund")), nil)
+	H.eq(next(RewardModel.gains({ coins = 0 / 0, xp = math.huge }, "x")), nil)
+	H.eq(RewardModel.gains({ coins = 1e300 }, "x").coins, 1e9, "valeur démesurée plafonnée")
+	H.eq(RewardModel.progression({ level = 1e300, levelsGained = { 1 } }).level, 1e9)
+	H.eq(next(RewardModel.gains("x", "x")), nil)
+	local p = RewardModel.progression({ level = 8.9, levelsGained = { 8 }, ranksReached = { "amateur" } })
+	H.eq(p.level, 8)
+	H.eq(p.rankId, "amateur")
+	H.eq(RewardModel.progression({ level = 8, levelsGained = {}, ranksReached = {} }).level, nil)
+	H.eq(RewardModel.progression({ ranksReached = { { id = "expert" } } }).rankId, "expert")
+	H.eq(RewardModel.progression(nil).level, nil)
+end)
+
+H.test("sons d'interface : ids uniquement via Config/Sounds, id 0 / absent ignoré, survols coupés par « réduire les effets »", function()
+	for name in SoundModel.Names do
+		local entry = SoundsConfig[name]
+		H.ok(entry ~= nil, "son absent de Config/Sounds : " .. name)
+		local info = SoundModel.resolve(SoundsConfig, name, false)
+		H.ok(info ~= nil and string.sub(info.assetId, 1, 13) == "rbxassetid://", name)
+		H.ok(info.volume >= 0 and info.volume <= 1)
+	end
+	local fake = { ui_click = { id = 0, vol = 0.5 }, ui_hover = { id = 123, vol = 9 }, toast = { id = 0 / 0 }, piece = { id = 12.5 } }
+	H.eq(SoundModel.resolve(fake, "ui_click", false), nil, "id 0 ignoré")
+	H.eq(SoundModel.resolve(fake, "toast", false), nil, "NaN ignoré")
+	H.eq(SoundModel.resolve(fake, "piece", false), nil, "id non entier ignoré")
+	H.eq(SoundModel.resolve(fake, "ui_hover", false).volume, 1, "volume borné")
+	H.eq(SoundModel.resolve(fake, "ui_hover", true), nil, "survol coupé si effets réduits")
+	H.eq(SoundModel.resolve(fake, "inconnu", false), nil)
+	H.eq(SoundModel.resolve(nil, "ui_click", false), nil)
+end)
+
+H.test("fin de descente : charge utile validée, messages par raison, gains non dupliqués", function()
+	H.eq(DescentModel.normalize("x"), nil)
+	H.eq(DescentModel.normalize({ kind = "autre" }), nil)
+	local paid = DescentModel.normalize({ kind = "descent", rewarded = true, coins = 80, xp = 40, reputation = 5.7, record = true })
+	local m = DescentModel.messages(paid)
+	H.eq(m[1].key, "descent.result.record")
+	H.eq(m[2].key, "descent.result.reputation")
+	H.eq(m[2].params.n, 5)
+	H.eq(#m, 2, "pièces et XP ne sont pas repris (WalletChanged)")
+	local plain = DescentModel.messages(DescentModel.normalize({ kind = "descent", rewarded = true }))
+	H.eq(plain[1].key, "descent.result.done")
+	H.eq(#plain, 1)
+	local cd = DescentModel.messages(DescentModel.normalize({ kind = "descent", rewarded = false, reason = "cooldown", cooldownSec = 42.9 }))
+	H.eq(cd[1].key, "descent.result.cooldown")
+	H.eq(cd[1].params.s, 42)
+	H.eq(cd[1].sound, "ui_erreur")
+	for _, r in DescentModel.Reasons do
+		H.eq(DescentModel.messages(DescentModel.normalize({ kind = "descent", rewarded = false, reason = r }))[1].key, "descent.result." .. r)
+	end
+	H.eq(#DescentModel.messages(DescentModel.normalize({ kind = "descent", rewarded = false, reason = "invalid" })), 0)
+	H.eq(#DescentModel.messages(DescentModel.normalize({ kind = "descent", rewarded = false, reason = "pirate" })), 0)
+	local poi = DescentModel.messages(DescentModel.normalize({ kind = "poi", rewarded = true, discoveries = { { id = "a", nameKey = "x.y" }, { nameKey = 5 }, "z" } }))
+	H.eq(#poi, 1)
+	H.eq(poi[1].nameKey, "x.y")
+	H.eq(DescentModel.messages(DescentModel.normalize({ kind = "poi", rewarded = true }))[1].key, "descent.result.poi_generic")
+	H.eq(DescentModel.normalize({ kind = "descent", reputation = 1e300 }).reputation, 1e9)
 end)
 
 H.finish("ui_models")
