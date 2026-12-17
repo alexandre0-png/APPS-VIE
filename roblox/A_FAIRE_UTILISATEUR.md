@@ -4,6 +4,10 @@ Studio > Test (1 joueur, profil neuf puis profil existant).
 - [ ] **Premier vol (profil neuf)** : étape 1 du tutoriel « Chipe un œuf » : le rayon jaune mène au nid libre le plus proche CHEZ GUS (champs nord ou ouest) ; l'œuf se chipe (Commun ou Peu commun), le chien de Gus ne rend pas l'étape impossible ; ensuite « Rapporte ton œuf dans ta base ». Dis-moi si ce premier vol te paraît trop dur pour un débutant (sinon rien à faire).
 - [ ] **Profil existant** au milieu du tutoriel : il reprend à la même étape, sans erreur dans la sortie.
 - [ ] **Visite des lieux** (menu Plus > Revoir la visite) : 4 prises (base, halle, domaine de Gus, arène), 14 s.
+## 0quatervicies. Retours Studio 5 : pets encore plus petits, carrousel agrandi (2026-12-17) : rien n'a été vu dans Studio
+Remplace les lignes « Carrousel » et « Taille des pets » du §0trevicies ci-dessous. Studio > Test (1 joueur, puis 2 joueurs).
+- [ ] **Taille des pets** : pets posés (base, parc) et suiveurs encore environ 25 % plus petits que lors de ton dernier test (un Commun de taille Normale fait moins d'1 stud de haut, à peu près le genou de l'avatar) ; rapports entre raretés inchangés ; combat et éclosion inchangés. Dis-moi si c'est maintenant trop petit (réglage unique : `Config.PET_CEILING`).
+- [ ] **Carrousel** (centre de la place) : plus grand qu'à l'origine (socle d'environ 30 studs de large, œufs 20 % plus gros, pilier et étiquettes plus hauts) ; on en fait le tour sans gêne, les routes vers les bases restent libres ; l'invite « Acheter » de chaque œuf apparaît en s'approchant du bord du socle.
 
 ## 0trevicies. Retours Studio 4 (monde) (2026-12-17) : rien n'a été vu dans Studio
 Studio > Test (1 joueur, puis 2 joueurs).

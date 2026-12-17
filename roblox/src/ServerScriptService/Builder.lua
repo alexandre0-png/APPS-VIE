@@ -3948,7 +3948,7 @@ function Builder.carousel(world, dress)
 		-- le halo de rareté est celui d'EggAura (client, plafonné). Reconstruit à l'arrivée des modèles (Builder.refreshCarousel). Le client fait
 		-- tourner la Part : le modèle soudé suit.
 		local look = Config.EggFx.Enabled and Config.eggLook(t) or nil
-		local es = C.eggScale or 1 -- RETOURS STUDIO 4 : œufs du carrousel réduits (forme procédurale et modèle Blender)
+		local es = C.eggScale or 1 -- échelle des œufs du carrousel (forme procédurale et modèle Blender) ; RETOURS STUDIO 5 : 1,2
 		local egg = part({ Name = "CarouselEgg" .. t, Size = Vector3.new(2.4 * es, 3.2 * es, 2.4 * es), Color = look and look.color or Config.TIERS[t].color, Material = look and Enum.Material[look.material] or Enum.Material.SmoothPlastic, CanCollide = false, CanTouch = false }, nil)
 		egg:SetAttribute("Tier", t)
 		CollectionService:AddTag(egg, "EggAura")

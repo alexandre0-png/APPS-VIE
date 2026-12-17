@@ -25,6 +25,14 @@ Exécuté (commande lancée, résultat observé) :
 - `stylua --check` (2.7.0) sur les fichiers touchés : aucun nouvel écart dans le code du jeu (Builder, Config, Onboarding : moins d'écarts qu'avant, par suppression) ; les nouveaux tests suivent le style long des fichiers de tests existants (écarts de format du même type que ceux déjà présents, fichiers non reformatés en entier).
 
 Non exécuté : selene (std Roblox non téléchargeable, voir passes précédentes) ; Lune (`run.luau` échoue déjà avant cette passe, voir « nettoyage passe 2 ») ; aucun playtest Studio (`A_FAIRE_UTILISATEUR.md`, section 0quatervicies).
+## Passe « retours Studio 5 : pets -25 %, carrousel agrandi » (2026-12-17)
+
+Exécuté (commande lancée, résultat observé) :
+- `python3 roblox/tests/run_garde_echelle.py` : 75 / 0 (nouveaux plafonds) ; `python3 roblox/tests/run_lotb.py` : 44 / 0.
+- `python3 roblox/tests/run_carte.py` : 71 / 0 (test du carrousel inversé : emprise >= origine, <= place - 20, aucune Part étrangère sur l'emprise). Un premier essai saturait la mémoire : la remontée des parents du nouveau test ne s'arrêtait pas au Workspace dans le runtime factice ; corrigé (arrêt au Workspace, comme `footprint`).
+- `python3 roblox/tools/build_place.py` puis `python3 roblox/tools/check.py` : premier passage, 1 échec (`run.luau`, « Échelle : œufs affichés <= 2,9 studs » : les œufs du carrousel x 1,2 font 3,48) ; test adapté (les œufs du carrousel sont ramenés à l'échelle commune avant comparaison), relancé : « ✅ Aucun problème détecté » (tests lupa compris).
+
+Non fait : mutation volontaire du test « aucune Part sur l'emprise » (il n'a pas été vu échouer) ; stylua, selene, rojo, Lune non relancés. Aucun playtest Studio.
 
 ## Passe « retours Studio 4 : monde » (2026-12-17)
 

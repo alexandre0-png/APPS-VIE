@@ -5166,7 +5166,9 @@ do
 						guardsOk = guardsOk and want ~= nil
 					elseif d.Name == "Skin" then
 						eggsSeen += 1
-						worstEgg = math.max(worstEgg, e.Y)
+						-- RETOURS STUDIO 5 : les œufs du carrousel sont agrandis (Config.CAROUSEL.eggScale) : ramenés à l'échelle des autres œufs
+						local onCarousel = d.Parent ~= nil and string.sub(d.Parent.Name or "", 1, 11) == "CarouselEgg"
+						worstEgg = math.max(worstEgg, onCarousel and e.Y / (Config.CAROUSEL.eggScale or 1) or e.Y)
 					elseif d.Name == "ArenaLamp" then
 						lamps += 1
 						lampOk = lampOk and math.abs(e.Y - Config.Assets.targetHeights.lamp) <= 0.1 * Config.Assets.targetHeights.lamp

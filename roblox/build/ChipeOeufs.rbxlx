@@ -1679,8 +1679,11 @@ Config.PET_HEIGHT_CAP = {
 -- rapetissent aussi (avant, le plafond ne touchait que les grandes tailles). Proportions par rareté et par taille conservées (même facteur pour tous).
 -- shapeLow / shapeHigh / shapeMax : anciens plafonds, gardés pour la FORME de la courbe des tailles (Config.petTargetHeight, Config.petHeightCap) que
 -- lit aussi le combat (BattleLayout : hauteur de combat = hauteur cible x MODEL_K) : le combat ne change pas.
-Config.PET_CEILING = { player = 5, low = 1.9, high = 2.55, highTier = 6, baseMax = 2.65, followerLow = 1.5, followerHigh = 2.25, followerK = 0.45, spanK = 1.3,
-	worldK = 0.75, shapeLow = 2.5, shapeHigh = 3.4, shapeMax = 3.5 }
+-- RETOURS STUDIO 5 (« pets trop grands », encore) : nouvelle baisse de 25 % du monde (x 0,75 sur tout) : worldK 0,75 -> 0,5625, posé 1,9 -> 1,425
+-- (Commun) et 2,55 -> 1,9125 (Mythique et au-delà), jamais > 1,9875 ; suiveur 1,5 -> 1,125 et 2,25 -> 1,6875. Proportions par rareté et par taille
+-- conservées (même facteur pour tous) ; combat et éclosion inchangés (courbe « shape »).
+Config.PET_CEILING = { player = 5, low = 1.425, high = 1.9125, highTier = 6, baseMax = 1.9875, followerLow = 1.125, followerHigh = 1.6875, followerK = 0.45, spanK = 1.3,
+	worldK = 0.5625, shapeLow = 2.5, shapeHigh = 3.4, shapeMax = 3.5 }
 function Config.petCeiling(ctx, tier)
 	local C = Config.PET_CEILING
 	local t = (type(tier) == "number" and tier == tier) and tier or 1
@@ -3143,7 +3146,11 @@ Config.VIGILANCE = { perSteal = 0.15, max = 0.45, window = 60, decay = 30 } -- +
 -- en Robux : l'invite ouvre l'onglet des œufs de la boutique (produits garantis existants).
 -- RETOURS STUDIO 4 (« les trucs au milieu qui tournent, qui relient toutes les bases, sont gros ») : emprise ramenée à 60 % en largeur (socle r 12,5 -> 7,5,
 -- soit 36 % de la surface ; anneau 8 -> 5), œufs à 60 % de leur hauteur de rareté (eggScale), pilier et étiquettes réduits. Les offres sont inchangées.
-Config.CAROUSEL = { x = 0, z = 0, ringR = 5, platformR = 7.5, degPerSec = 16, range = 24, eggY = 2.9, eggScale = 0.6, pillar = { w = 1.4, h = 4.4 }, labelY = 2.2, labelDist = 45, oldPlatformR = 12.5 }
+-- RETOURS STUDIO 5 (« je veux que le carrousel soit plus grand ») : la réduction à 60 % du tour 4 était une erreur
+-- d'interprétation. Emprise d'origine (socle r 12,5, anneau 8, œufs x 1, pilier 2,2 x 7) puis +20 % : socle r 15, anneau 9,6, œufs x 1,2, pilier
+-- 2,6 x 8,4, étiquettes plus hautes et lisibles de plus loin. La place (Config.Map2.plaza, r 38) garde 23 studs libres autour. range (distance
+-- max. au centre pour acheter, contrôle serveur) 24 -> 26 : anneau 9,6 + invite 12 + marge de latence. originPlatformR = emprise d'origine (tests).
+Config.CAROUSEL = { x = 0, z = 0, ringR = 9.6, platformR = 15, degPerSec = 16, range = 26, eggY = 5, eggScale = 1.2, pillar = { w = 2.6, h = 8.4 }, labelY = 3.8, labelDist = 80, originPlatformR = 12.5 }
 -- Œuf de bienvenue : donné directement dans la base `delay` secondes après l'arrivée, une fois par profil (champ wg), tant que hatched < maxHatched.
 -- 2026-12-14 (économie et finalité) : eggTier 1 -> 3, l'œuf de bienvenue est RARE (un pet Rare dans les 2-3 premières minutes, juste après le tutoriel).
 Config.WELCOME = { delay = 20, maxHatched = 5, eggTier = 3 }
@@ -49615,7 +49622,7 @@ function Builder.carousel(world, dress)
 		-- le halo de rareté est celui d'EggAura (client, plafonné). Reconstruit à l'arrivée des modèles (Builder.refreshCarousel). Le client fait
 		-- tourner la Part : le modèle soudé suit.
 		local look = Config.EggFx.Enabled and Config.eggLook(t) or nil
-		local es = C.eggScale or 1 -- RETOURS STUDIO 4 : œufs du carrousel réduits (forme procédurale et modèle Blender)
+		local es = C.eggScale or 1 -- échelle des œufs du carrousel (forme procédurale et modèle Blender) ; RETOURS STUDIO 5 : 1,2
 		local egg = part({ Name = "CarouselEgg" .. t, Size = Vector3.new(2.4 * es, 3.2 * es, 2.4 * es), Color = look and look.color or Config.TIERS[t].color, Material = look and Enum.Material[look.material] or Enum.Material.SmoothPlastic, CanCollide = false, CanTouch = false }, nil)
 		egg:SetAttribute("Tier", t)
 		CollectionService:AddTag(egg, "EggAura")
