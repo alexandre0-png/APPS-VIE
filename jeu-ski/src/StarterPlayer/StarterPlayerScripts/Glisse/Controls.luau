@@ -3,7 +3,7 @@
 -- Clavier : Q/A/← gauche, D/→ droite, Z/W/↑ recherche de vitesse (poussée à l'arrêt), S/↓ frein, Espace saut
 -- (maintenir = charger). Actions : R recommencer, 1 ski, 2 snowboard, B assistance, C caméra confort, G déchausser.
 -- Manette : stick gauche (virage / avant / frein), R2 vitesse, L2 frein, A saut, stick droit caméra,
--- Y changer de discipline, X recommencer, R1 figure (rotation), B grab.
+-- Y changer de discipline, X recommencer, R1 figure (rotation), B grab, L3 déchausser / rechausser (la croix reste à la navigation de l'interface).
 -- Clavier figures : Maj gauche = figure (le virage devient rotation en l'air), F = grab.
 -- Tactile : joystick dynamique sur la moitié gauche, bouton saut, glisser à droite = caméra.
 
@@ -23,6 +23,7 @@ local ACTION_KEYS = {
 	[Enum.KeyCode.G] = "toggleRide",
 	[Enum.KeyCode.ButtonY] = "switchDiscipline",
 	[Enum.KeyCode.ButtonX] = "restart",
+	[Enum.KeyCode.ButtonL3] = "toggleRide", -- clic du stick gauche : déchausser / rechausser
 }
 
 function Controls.new(cfg: any, onAction: (string) -> ()): any

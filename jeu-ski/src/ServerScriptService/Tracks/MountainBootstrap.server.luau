@@ -41,3 +41,47 @@ if okS and swapped > 0 then
 	print(("[Decor] %d repères remplacés par des modèles"):format(swapped))
 end
 Workspace:SetAttribute("TerrainReady", true)
+
+-- Forêt par règles (altitude, pente, clairières, corridors dégagés) : construite après TerrainReady, bloc par bloc, sans bloquer.
+task.defer(function()
+	local okF, ForestBuilder = pcall(function()
+		return require(script.Parent:WaitForChild("ForestBuilder"))
+	end)
+	local okW, WorldLife = pcall(function()
+		return require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("WorldLife"))
+	end)
+	if not (okF and okW) or not (WorldLife :: any).Forest.enabled then
+		return
+	end
+	local okB, errB = pcall((ForestBuilder :: any).build, allowDev, 1)
+	if not okB then
+		warn("[Forest] échec de construction : " .. tostring(errB))
+	end
+end)
+
+-- Modèles Blender téléversés : chargement asynchrone (ne bloque pas les joueurs), puis remplacement des repères au fil de l'eau.
+task.defer(function()
+	local okL, DecorLoader = pcall(function()
+		return require(script.Parent:WaitForChild("DecorLoader"))
+	end)
+	local okAssets, assets = pcall(function()
+		return require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("DecorAssets"))
+	end)
+	if not (okL and okAssets) then
+		return
+	end
+	-- Un seul parcours du Workspace par seconde au plus (41 modèles ne doivent pas déclencher 41 parcours complets).
+	local pending = false
+	pcall(function()
+		(DecorLoader :: any).start(assets, function()
+			if pending then
+				return
+			end
+			pending = true
+			task.delay(1, function()
+				pending = false
+				pcall(DecorSwap.swapAll, Workspace) -- couvre aussi Workspace.Lifts
+			end)
+		end)
+	end)
+end)

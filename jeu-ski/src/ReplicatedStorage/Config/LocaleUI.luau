@@ -1210,5 +1210,157 @@ k(
 	"Comando: Select para saltar o tutorial",
 	"Controller: Select per saltare il tutorial"
 )
+-- Glisse (session Glisse) : HUD de glisse, retour au départ, aide des commandes --------------------------------------
+k("ui.glisse.restart.btn", "Recommencer", "Restart", "Reiniciar", "Neustart", "Recomeçar", "Ricomincia")
+k("ui.glisse.walk.btn", "À pied", "Walk", "A pie", "Zu Fuß", "A pé", "A piedi")
+k("ui.glisse.ride.btn", "Chausser", "Gear up", "Equiparse", "Anschnallen", "Equipar", "Calza")
+k("ui.glisse.jump.btn", "Saut", "Jump", "Salto", "Sprung", "Salto", "Salto")
+k("ui.glisse.trick.btn", "Figure", "Trick", "Truco", "Trick", "Manobra", "Trick")
+k("ui.glisse.grab.btn", "Grab", "Grab", "Grab", "Grab", "Grab", "Grab")
+k("ui.glisse.best.label", "Meilleur : {time}", "Best: {time}", "Mejor: {time}", "Bestzeit: {time}", "Melhor: {time}", "Migliore: {time}")
+k("ui.glisse.start.hint", "Départ !", "Go!", "¡Salida!", "Los!", "Partida!", "Via!")
+k("ui.glisse.finish.hint", "Arrivée : {time}", "Finish: {time}", "Llegada: {time}", "Ziel: {time}", "Chegada: {time}", "Arrivo: {time}")
+k(
+	"ui.glisse.new_best.hint",
+	"Arrivée : {time}, meilleur temps !",
+	"Finish: {time}, new best!",
+	"Llegada: {time}, ¡mejor tiempo!",
+	"Ziel: {time}, neue Bestzeit!",
+	"Chegada: {time}, melhor tempo!",
+	"Arrivo: {time}, miglior tempo!"
+)
+k(
+	"ui.glisse.crash.hint",
+	"Chute ! Saut pour te relever",
+	"Wipeout! Jump to get up",
+	"¡Caída! Salta para levantarte",
+	"Sturz! Springen zum Aufstehen",
+	"Queda! Salta para te levantares",
+	"Caduta! Salta per rialzarti"
+)
+k("ui.glisse.switch.hint", "Réception switch", "Switch landing", "Aterrizaje switch", "Switch-Landung", "Aterragem switch", "Atterraggio switch")
+k("ui.glisse.zone.hint", "Zone piétonne : à pied", "Walking zone: on foot", "Zona peatonal: a pie", "Fußgängerzone: zu Fuß", "Zona pedonal: a pé", "Zona pedonale: a piedi")
+k("ui.glisse.walking.label", "À pied ({key} : chausser)", "On foot ({key}: gear up)", "A pie ({key}: equiparse)", "Zu Fuß ({key}: anschnallen)", "A pé ({key}: equipar)", "A piedi ({key}: calza)")
+k(
+	"ui.glisse.restart_wait.hint",
+	"Patiente {s} s avant de recommencer",
+	"Wait {s} s before restarting",
+	"Espera {s} s para reiniciar",
+	"Warte {s} s bis zum Neustart",
+	"Espera {s} s para recomeçar",
+	"Attendi {s} s per ricominciare"
+)
+k(
+	"ui.glisse.restart_lift.hint",
+	"Impossible sur la remontée",
+	"Not possible on a lift",
+	"No es posible en el remonte",
+	"Nicht im Lift möglich",
+	"Impossível no teleférico",
+	"Impossibile sull'impianto"
+)
+k(
+	"ui.glisse.restart_competition.hint",
+	"Impossible pendant une compétition",
+	"Not possible during a competition",
+	"No es posible durante una competición",
+	"Nicht während eines Wettkampfs möglich",
+	"Impossível durante uma competição",
+	"Impossibile durante una gara"
+)
+k(
+	"ui.glisse.restart_zone.hint",
+	"Impossible dans cette zone",
+	"Not possible in this area",
+	"No es posible en esta zona",
+	"In diesem Bereich nicht möglich",
+	"Impossível nesta zona",
+	"Impossibile in questa zona"
+)
+k(
+	"ui.glisse.restart_offtrack.hint",
+	"Rejoins une piste pour recommencer",
+	"Reach a slope to restart",
+	"Vuelve a una pista para reiniciar",
+	"Geh auf eine Piste für den Neustart",
+	"Volta a uma pista para recomeçar",
+	"Raggiungi una pista per ricominciare"
+)
+k("ui.glisse.restart_walk.hint", "Chausse d'abord tes skis", "Gear up first", "Equípate primero", "Schnall zuerst an", "Equipa-te primeiro", "Prima calza l'attrezzatura")
+k(
+	"ui.glisse.restart_denied.hint",
+	"Retour au départ impossible pour l'instant",
+	"Can't return to the start right now",
+	"No puedes volver a la salida ahora",
+	"Rückkehr zum Start gerade nicht möglich",
+	"Não podes voltar à partida agora",
+	"Impossibile tornare alla partenza ora"
+)
+k(
+	"ui.glisse.freestyle.hint",
+	"Freestyle : {score} pts ({tricks} figures)",
+	"Freestyle: {score} pts ({tricks} tricks)",
+	"Freestyle: {score} pts ({tricks} trucos)",
+	"Freestyle: {score} Pkt. ({tricks} Tricks)",
+	"Freestyle: {score} pts ({tricks} manobras)",
+	"Freestyle: {score} pt ({tricks} trick)"
+)
+k(
+	"ui.glisse.freestyle_rewarded.hint",
+	"Freestyle : {score} pts ({tricks} figures), récompense versée",
+	"Freestyle: {score} pts ({tricks} tricks), reward paid",
+	"Freestyle: {score} pts ({tricks} trucos), recompensa pagada",
+	"Freestyle: {score} Pkt. ({tricks} Tricks), Belohnung erhalten",
+	"Freestyle: {score} pts ({tricks} manobras), recompensa paga",
+	"Freestyle: {score} pt ({tricks} trick), ricompensa versata"
+)
+k(
+	"ui.glisse.help_kb.hint",
+	"Q/D virer · Z vitesse · S frein · Espace saut · Maj figure · F grab",
+	"A/D turn · W speed · S brake · Space jump · Shift trick · F grab",
+	"A/D girar · W velocidad · S frenar · Espacio salto · Mayús truco",
+	"A/D lenken · W Tempo · S bremsen · Leertaste Sprung · Umsch Trick",
+	"A/D virar · W velocidade · S travar · Espaço salto · Shift manobra",
+	"A/D curva · W velocità · S freno · Spazio salto · Maiusc trick"
+)
+k(
+	"ui.glisse.help_kb2.hint",
+	"R recommencer · G à pied · 1/2 ski ou snowboard",
+	"R restart · G walk · 1/2 ski or snowboard",
+	"R reiniciar · G a pie · 1/2 esquí o snowboard",
+	"R Neustart · G zu Fuß · 1/2 Ski oder Snowboard",
+	"R recomeçar · G a pé · 1/2 esqui ou snowboard",
+	"R ricomincia · G a piedi · 1/2 sci o snowboard"
+)
+k(
+	"ui.glisse.help_pad.hint",
+	"LS virer · RT vitesse · LT frein · A saut · R1 figure · B grab",
+	"LS turn · RT speed · LT brake · A jump · R1 trick · B grab",
+	"LS girar · RT velocidad · LT frenar · A salto · R1 truco · B grab",
+	"LS lenken · RT Tempo · LT bremsen · A Sprung · R1 Trick · B Grab",
+	"LS virar · RT velocidade · LT travar · A salto · R1 manobra · B grab",
+	"LS curva · RT velocità · LT freno · A salto · R1 trick · B grab"
+)
+k(
+	"ui.glisse.help_pad2.hint",
+	"X recommencer · Y discipline · L3 à pied",
+	"X restart · Y discipline · L3 walk",
+	"X reiniciar · Y disciplina · L3 a pie",
+	"X Neustart · Y Disziplin · L3 zu Fuß",
+	"X recomeçar · Y disciplina · L3 a pé",
+	"X ricomincia · Y disciplina · L3 a piedi"
+)
+k("ui.glisse.snow_damee.tag", "Damée", "Groomed", "Pisada", "Präpariert", "Batida", "Battuta")
+k("ui.glisse.snow_poudreuse.tag", "Poudreuse", "Powder", "Polvo", "Pulver", "Pó", "Polvere")
+k("ui.glisse.snow_glacee.tag", "Glacée", "Icy", "Helada", "Vereist", "Gelada", "Ghiacciata")
+k("ui.glisse.snow_profonde.tag", "Profonde", "Deep", "Profunda", "Tief", "Funda", "Profonda")
+k("ui.glisse.snow_bosselee.tag", "Bosses", "Moguls", "Baches", "Buckel", "Bossas", "Gobbe")
+k("ui.glisse.snow_fraiche.tag", "Fraîche", "Fresh", "Fresca", "Neuschnee", "Fresca", "Fresca")
+k("ui.glisse.snow_artificielle.tag", "Artificielle", "Man-made", "Artificial", "Kunstschnee", "Artificial", "Artificiale")
+k("ui.glisse.mode_crash.tag", "Chute", "Wipeout", "Caída", "Sturz", "Queda", "Caduta")
+k("ui.glisse.mode_air.tag", "En l'air", "Airborne", "En el aire", "In der Luft", "No ar", "In aria")
+k("ui.glisse.mode_skid.tag", "Dérapage", "Skidding", "Derrape", "Rutschen", "Derrapagem", "Derapata")
+k("ui.glisse.mode_carve.tag", "Carving", "Carving", "Carving", "Carving", "Carving", "Carving")
+k("ui.glisse.mode_plow.tag", "Chasse-neige", "Snowplough", "Cuña", "Pflug", "Limpa-neves", "Spazzaneve")
 
 return Strings

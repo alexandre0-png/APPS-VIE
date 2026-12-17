@@ -5,6 +5,8 @@ Téléversés (Models, Approved), ids dans `Config/DecorAssets.luau`. Dimensions
 | Hotel_A | 70,5 × 53,8 × 45,0 | 6 596 | hôtel 4 étages, balcons, auvent, lucarnes — front de place |
 | Hotel_B | 71,0 × 44,9 × 41,1 | 4 834 | hôtel 3 étages + aile — rue principale |
 | Restaurant_Terrasse | 53,5 × 28,4 × 45,2 | 2 504 | restaurant, terrasse bois, parasols, tables |
+| Eglise | 25,4 × 49,6 × 53,0 | 790 | église à clocher, horloge — place |
+
 | Ecole_Ski | 45,4 × 25,2 × 36,1 | 3 460 | école de ski, fanions, râteliers |
 | Mazot_A / Mazot_B | 18,0 × 16,6 × 16,9 / 15,0 × 16,7 × 14,9 | 1 172 / 1 108 | petits mazots sur pieds de pierre — périphérie, alpages |
 | Refuge_Sommet | 54,5 × 32,0 × 46,5 | 2 036 | refuge/restaurant d'altitude, terrasse, drapeau |

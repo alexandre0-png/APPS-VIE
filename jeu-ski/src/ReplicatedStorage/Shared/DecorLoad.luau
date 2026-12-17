@@ -1,0 +1,80 @@
+--!strict
+-- DecorLoad : règles pures du chargement des modèles Blender téléversés (Config/DecorAssets) : validation des ids, ordre de
+-- chargement (ce qui se voit en premier d'abord), plan de réessais borné, lecture du suffixe de couleur `Nom__RRGGBB`.
+-- Aucune API Roblox : testé sous Lune. Le chargement réel (InsertService) est dans ServerScriptService/Tracks/DecorLoader.
+local DecorLoad = {}
+
+DecorLoad.MAX_ATTEMPTS = 3
+DecorLoad.BASE_DELAY = 2 -- s ; 2, 4 puis abandon (le repli procédural reste)
+DecorLoad.MAX_DELAY = 8
+DecorLoad.PARALLEL = 4 -- chargements simultanés maximum
+DecorLoad.TIMEOUT = 20 -- s par tentative
+DecorLoad.MAX_PARTS = 200 -- pièces (BasePart) maximum par modèle chargé ; au-delà : repli procédural
+
+function DecorLoad.acceptableParts(count: number): boolean
+	return type(count) == "number" and count == count and count >= 1 and count <= DecorLoad.MAX_PARTS
+end
+
+-- Groupes chargés en premier : ce que le joueur voit dès l'arrivée au village et sur les remontées.
+local PRIORITY = { "Gondola_", "Chair_", "Carpet_", "Dragline_", "Pylon_Lift_A", "Pylon_Lift_B", "Chalet_", "Sign_Trail_" }
+
+function DecorLoad.validId(id: any): boolean
+	return type(id) == "number" and id == id and id >= 1 and id < 2 ^ 53 and id % 1 == 0
+end
+
+local function rank(name: string): number
+	for i, prefix in ipairs(PRIORITY) do
+		if string.sub(name, 1, #prefix) == prefix and not string.find(name, "_LOD1", 1, true) then
+			return i
+		end
+	end
+	return #PRIORITY + 1
+end
+
+-- Liste ordonnée { {name, id} } : ids valides seulement, noms texte non vides, priorité puis ordre alphabétique (déterministe).
+function DecorLoad.plan(assets: { [any]: any }): { { name: string, id: number } }
+	local list = {}
+	for name, id in pairs(assets) do
+		if type(name) == "string" and name ~= "" and DecorLoad.validId(id) then
+			table.insert(list, { name = name, id = id :: number })
+		end
+	end
+	table.sort(list, function(a, b)
+		local ra, rb = rank(a.name), rank(b.name)
+		if ra ~= rb then
+			return ra < rb
+		end
+		return a.name < b.name
+	end)
+	return list
+end
+
+-- Délai avant la tentative `attempt` (1 = immédiate) ; nil au-delà du maximum.
+function DecorLoad.delayBefore(attempt: number): number?
+	if attempt < 1 or attempt > DecorLoad.MAX_ATTEMPTS then
+		return nil
+	end
+	if attempt == 1 then
+		return 0
+	end
+	return math.min(DecorLoad.BASE_DELAY * 2 ^ (attempt - 2), DecorLoad.MAX_DELAY)
+end
+
+-- `Nom__RRGGBB` → r, g, b (0..255) ou nil.
+function DecorLoad.parseColor(partName: string): (number?, number?, number?)
+	local hex = string.match(partName, "^[%w_]+__(%x%x%x%x%x%x)$")
+	if not hex then
+		return nil, nil, nil
+	end
+	return tonumber(string.sub(hex, 1, 2), 16), tonumber(string.sub(hex, 3, 4), 16), tonumber(string.sub(hex, 5, 6), 16)
+end
+
+-- Les modèles de porteurs/gares sont aussi nécessaires côté client (LiftVisuals) : groupe « lift » du catalogue.
+-- Modèles animés localement (AmbientClient) : dameuse et canon à neige.
+local CLIENT_MODELS: { [string]: boolean } = { Dameuse = true, CanonNeige = true }
+
+function DecorLoad.needsClient(group: string?, name: string?): boolean
+	return group == "lift" or (name ~= nil and CLIENT_MODELS[name] == true)
+end
+
+return DecorLoad

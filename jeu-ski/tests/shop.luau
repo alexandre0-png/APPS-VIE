@@ -201,6 +201,21 @@ H.test("Products : tous en vente (ordre utilisateur 2026-12-16), ids réels, auc
 	end
 end)
 
+H.test("Season Pass : aucun palier ni saut de palier à vendre (seule la piste premium se débloque)", function()
+	for group, products in { GamePasses = Products.GamePasses, DevProducts = Products.DevProducts, Bundles = Products.Bundles } do
+		for key, p in products do
+			H.ok(not string.find(key, "tier") and not string.find(key, "skip") and not string.find(key, "level"), group .. "." .. key)
+			H.eq(p.points, nil, key .. " ne vend pas de points de saison")
+			H.eq(p.tiers, nil, key .. " ne vend pas de paliers")
+		end
+	end
+	H.ok(Products.Bundles.season_pass_premium.season, "le produit saison ne fait qu'ouvrir la piste premium")
+	H.eq(Products.Bundles.season_pass_premium.items, nil)
+	H.eq(Products.Bundles.season_pass_premium.grant, nil)
+	H.eq(SeasonCore.new(Season).addTier, nil)
+	H.eq(SeasonCore.new(Season).setPoints, nil)
+end)
+
 H.test("Double progression : ne s'applique ni aux classements, ni aux records, ni aux compétitions/batailles (roam seulement)", function()
 	local roam = { descent = true, exploration = true }
 	local forbidden = { "race", "slalom", "freestyle", "battle", "mission_daily", "mission_weekly" }
@@ -707,22 +722,100 @@ H.test("passes : un joueur parti pendant la vérification ne recrée pas d'entr�
 	H.eq(core:onPurchased(1, 11), "station_vip", "après reconnexion")
 end)
 
+H.test("passes : achat annoncé = possédé en attente, revérifié par l'API (refus/remboursement corrigé, erreur API tolérée)", function()
+	-- confirmé par l'API
+	local ok, _, calls = passes({ [12] = true })
+	H.eq(ok:onPurchased(1, 12), "double_progress")
+	H.eq(ok.cache[1].double_progress.pending, true)
+	H.eq(ok:owns(1, "double_progress"), true)
+	H.eq(calls(), 1, "vérifié par l'API")
+	H.eq(ok.cache[1].double_progress.pending, nil, "drapeau effacé")
+	H.eq(ok:owns(1, "double_progress"), true)
+	H.eq(calls(), 1, "ensuite en cache")
+	-- API dit non (achat annulé/remboursé) : corrigé
+	local no = passes({})
+	no:onPurchased(1, 12)
+	H.eq(no:owns(1, "double_progress"), false, "corrigé")
+	H.eq(no:multiplier(1, "xp", "descent"), 1)
+	-- API en erreur : on garde la possession annoncée, drapeau conservé pour retenter
+	local err = passes({}, { failures = 99 })
+	err:onPurchased(1, 12)
+	H.eq(err:owns(1, "double_progress"), true, "erreur API : possession annoncée conservée")
+	H.eq(err.cache[1].double_progress.pending, true)
+end)
+
+H.test("passes : confirm() revérifie jusqu'à ce que l'API confirme (propagation retardée), sinon false", function()
+	-- l'API répond non au début puis oui (propagation Roblox)
+	local clock = H.clock(1000)
+	local apiSaysYes = false
+	local calls = 0
+	local core = GamePassCore.new({
+		passes = { station_vip = { id = 11 } },
+		ownsAsync = function()
+			calls += 1
+			return apiSaysYes
+		end,
+		now = clock.now,
+		wait = function(s)
+			clock.wait(s)
+			if clock.t >= 1000 + 18 then
+				apiSaysYes = true
+			end
+		end,
+	})
+	core:onPurchased(1, 11)
+	H.eq(core:confirm(1, "station_vip"), true, "confirmé après propagation")
+	H.eq(core.cache[1].station_vip.pending, nil)
+	H.ok(calls >= 2, "revérifié plusieurs fois")
+	-- jamais confirmé (achat remboursé)
+	local never = GamePassCore.new({
+		passes = { station_vip = { id = 11 } },
+		ownsAsync = function()
+			return false
+		end,
+		now = clock.now,
+		wait = clock.wait,
+	})
+	never:onPurchased(1, 11)
+	H.eq(never:confirm(1, "station_vip"), false)
+	H.eq(never:owns(1, "station_vip"), false, "pas de possession fantôme")
+	-- joueur parti pendant la confirmation
+	local leaving
+	leaving = GamePassCore.new({
+		passes = { station_vip = { id = 11 } },
+		ownsAsync = function()
+			return false
+		end,
+		now = clock.now,
+		wait = function(s)
+			clock.wait(s)
+			leaving:forget(1)
+		end,
+	})
+	leaving:onPurchased(1, 11)
+	H.eq(leaving:confirm(1, "station_vip"), false)
+	H.eq(leaving.cache[1], nil, "aucune entrée orpheline")
+end)
+
 H.test("passes : achat confirmé, multiplicateurs bornés par MaxMultiplier, oubli au départ", function()
-	local core = passes({})
+	local owned = {}
+	local core = passes(owned)
 	H.eq(core:multiplier(1, "xp", "descent"), 1)
+	owned[12] = true -- l'achat aboutit côté Roblox
+	core.cache = {} -- (le négatif mis en cache est revérifié après l'achat grâce à onPurchased)
 	H.eq(core:onPurchased(1, 12), "double_progress")
 	H.eq(core:onPurchased(1, 999), nil)
 	H.eq(core:multiplier(1, "xp", "descent"), 2)
 	H.eq(core:multiplier(1, "coins", "exploration"), 1.5)
 	H.eq(core:multiplier(1, "tokens", "descent"), 1)
-	H.eq(core:multiplier(2, "xp", "descent"), 1, "autre joueur")
+	H.eq(core.cache[2], nil, "l'achat du joueur 1 ne touche pas le cache du joueur 2")
 	for _, a in { "race", "slalom", "freestyle", "battle", "mission_daily" } do
 		H.eq(core:multiplier(1, "xp", a), 1, "aucun multiplicateur sur " .. a)
 		H.eq(core:multiplier(1, "coins", a), 1, "aucun multiplicateur sur " .. a)
 	end
 	H.eq(core:multiplier(1, "xp"), 1, "activité absente : 1")
 	core:forget(1)
-	H.eq(core:multiplier(1, "xp", "descent"), 1)
+	H.eq(core.cache[1], nil, "cache oublié au départ")
 	local big = GamePassCore.new({
 		passes = {
 			a = { id = 1, multiplier = { xp = 2 }, appliesTo = { "descent" } },
