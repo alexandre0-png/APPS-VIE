@@ -1551,6 +1551,31 @@ k(
 	"Não foi possível carregar os teus looks.",
 	"Impossibile caricare i tuoi outfit."
 )
+-- Couleurs personnalisées (section masquée tant que Config/UI.Colors.Enabled = false)
+k("ui.colors.title.title", "Couleurs", "Colors", "Colores", "Farben", "Cores", "Colori")
+k(
+	"ui.colors.hint.hint",
+	"Une teinte par pièce. « Aucune » garde la couleur d'origine.",
+	'One shade per piece. "None" keeps the original color.',
+	"Un tono por prenda. «Ninguno» deja el color original.",
+	"Ein Farbton pro Teil. „Keine“ behält die Originalfarbe.",
+	"Um tom por peça. «Nenhuma» mantém a cor original.",
+	"Una tinta per capo. «Nessuno» tiene il colore originale."
+)
+k("ui.colors.slot_jacket.label", "Veste", "Jacket", "Chaqueta", "Jacke", "Casaco", "Giacca")
+k("ui.colors.slot_helmet.label", "Casque", "Helmet", "Casco", "Helm", "Capacete", "Casco")
+k("ui.colors.slot_pants.label", "Pantalon", "Pants", "Pantalón", "Hose", "Calças", "Pantaloni")
+k("ui.colors.none.btn", "Aucune", "None", "Ninguno", "Keine", "Nenhuma", "Nessuno")
+k("ui.colors.default.label", "Couleur d'origine", "Original color", "Color original", "Originalfarbe", "Cor original", "Colore originale")
+k(
+	"ui.colors.error.body",
+	"Impossible de charger tes couleurs.",
+	"Could not load your colors.",
+	"No se pudieron cargar tus colores.",
+	"Deine Farben konnten nicht geladen werden.",
+	"Não foi possível carregar as tuas cores.",
+	"Impossibile caricare i tuoi colori."
+)
 k(
 	"ui.history.hint.hint",
 	"Tes 50 derniers achats Robux, du plus récent au plus ancien.",

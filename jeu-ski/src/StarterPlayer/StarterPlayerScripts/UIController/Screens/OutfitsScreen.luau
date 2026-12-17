@@ -2,12 +2,16 @@
 -- vient du serveur, l'écran n'invente ni verrou ni prix). Le client n'envoie que l'index (SaveOutfit / ApplyOutfit) ; le serveur
 -- vérifie la possession et renvoie la liste à jour. Écraser un emplacement non vide demande une confirmation inline (pas de fenêtre).
 -- États : chargement, erreur + Réessayer ; un seul envoi à la fois (busy) ; l'équipement courant arrive par State (InventoryChanged).
+-- Section « Couleurs » (Config/UI.Colors.Enabled, false par défaut : aucun affichage ni appel tant que le rendu n'existe pas).
 -- Retourne la fonction de nettoyage ; env : { toast(text, isError?) }.
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Colors = require(ReplicatedStorage.Config.Colors)
 local Items = require(ReplicatedStorage.Config.Items)
 local Locale = require(ReplicatedStorage.Config.Locale)
+local UI = require(ReplicatedStorage.Config.UI)
+local ColorsModel = require(ReplicatedStorage.Shared.UI.ColorsModel)
 local OutfitsModel = require(ReplicatedStorage.Shared.UI.OutfitsModel)
 local ShopModel = require(ReplicatedStorage.Shared.UI.ShopModel)
 local SlotIconModel = require(ReplicatedStorage.Shared.UI.SlotIconModel)
@@ -23,6 +27,19 @@ local CACHE_TTL = 10 -- OutfitsState est limité côté serveur : pas de nouvel 
 
 -- Liste des tenues du joueur (module : survit à la fermeture de l'écran ; seul SaveOutfit la modifie, et il renvoie la liste à jour).
 local cache: { state: any, at: number }? = nil
+
+local COLORS_ENABLED = ColorsModel.isEnabled(UI.Colors)
+local SET_GAP = 1.4 -- secondes minimum entre deux SetColor (serveur : 8 par 10 s) ; ColorsState : 6 par 10 s, d'où CACHE_TTL
+-- État des couleurs (module : survit à la fermeture ; mis à jour uniquement avec une réponse serveur).
+local colorsCache: { state: any, at: number }? = nil
+local lastSetAt = -math.huge
+local STATE_GAP = 1.7 -- secondes minimum entre deux ColorsState (serveur : 6 par 10 s), échecs et « Réessayer » compris
+local lastStateAt = -math.huge -- module : partagé par toutes les ouvertures de l'écran (réservation du prochain créneau)
+local colorsBusy: string? = nil -- module : emplacement dont un SetColor est en cours (empêche un double envoi après réouverture)
+local setToken = 0
+local COMPACT_W = 480 -- en dessous (px), l'en-tête de carte met l'étiquette au-dessus du bouton « Aucune »
+-- Accès de l'écran ouvert (le plus récent) : une réponse SetColor tardive y redessine l'affichage ; nil si aucun écran n'est ouvert.
+local activeColors: { draw: (string?) -> (), notify: (string) -> (), reload: () -> () }? = nil
 
 local function clear(parent: Instance)
 	for _, child in parent:GetChildren() do
@@ -310,6 +327,260 @@ function OutfitsScreen.render(container: Instance, ctx, env)
 		})
 	end
 
+	-- Couleurs personnalisées ---------------------------------------------------------------------------
+	local cState = if COLORS_ENABLED and colorsCache then colorsCache.state else nil
+	local cStatus = if cState then "ready" else "loading"
+	local cRequest = 0
+	local gridCols = 0 -- colonnes utilisées au dernier dessin (le redessin sur changement de largeur compare avec cette valeur)
+
+	local function loadColors(silent: boolean?)
+		cRequest += 1
+		local mine = cRequest
+		if not silent or not cState then
+			cStatus = if cState then "ready" else "loading"
+		end
+		if not cState then
+			draw()
+		end
+		-- garde de cadence module : l'appel est repoussé jusqu'au prochain créneau libre (jamais deux ColorsState à moins de STATE_GAP)
+		local wait = math.max(lastStateAt + STATE_GAP - os.clock(), 0)
+		lastStateAt = os.clock() + wait
+		task.delay(wait + LOAD_TIMEOUT, function()
+			if alive and mine == cRequest and cStatus == "loading" then
+				cStatus = "error"
+				draw()
+			end
+		end)
+		task.spawn(function()
+			if wait > 0 then
+				task.wait(wait)
+			end
+			if not alive or mine ~= cRequest then
+				return
+			end
+			local ok, raw = Net.invoke("ColorsState")
+			if not alive or mine ~= cRequest then
+				return
+			end
+			local normalized = if ok then ColorsModel.normalizeState(raw, Colors) else nil
+			if normalized then
+				cState = normalized
+				colorsCache = { state = normalized, at = os.clock() }
+				cStatus = "ready"
+			elseif not cState then
+				cStatus = "error"
+			end
+			draw()
+		end)
+	end
+
+	local function pickColor(slot: string, id: string, focusName: string)
+		if colorsBusy then
+			return -- les pastilles restent sélectionnables (focus manette) : le clic est simplement ignoré pendant l'envoi
+		end
+		if not ColorsModel.canPick(cState, id, Colors) then
+			toast(ctx.t("shop.err.no_pass"), true)
+			-- le passe a peut-être été acheté depuis : on relit l'état (au plus une fois par CACHE_TTL)
+			if not colorsCache or os.clock() - colorsCache.at >= CACHE_TTL then
+				loadColors(true)
+			end
+			return
+		end
+		if os.clock() - lastSetAt < SET_GAP then
+			return -- anti-rebond : le serveur limite SetColor
+		end
+		lastSetAt = os.clock()
+		colorsBusy = slot
+		setToken += 1
+		local token = setToken
+		cRequest += 1 -- une réponse ColorsState lancée avant ce SetColor ne doit pas écraser son résultat
+		draw(focusName)
+		task.delay(LOAD_TIMEOUT, function()
+			if colorsBusy and token == setToken then
+				colorsBusy = nil -- le serveur ne répond pas : on libère l'écran, le joueur peut réessayer
+				setToken += 1
+				local hooks = activeColors
+				if hooks then
+					hooks.notify("ui.colors.error.body")
+					hooks.reload() -- relit l'état réel (gardé par la cadence)
+					hooks.draw(focusName)
+				end
+			end
+		end)
+		task.spawn(function()
+			local ok, raw = Net.invoke("SetColor", slot, id)
+			if token ~= setToken then
+				return -- expiré (délai dépassé) : réponse tardive ignorée, le prochain ColorsState fait foi
+			end
+			colorsBusy = nil
+			setToken += 1
+			local result = ColorsModel.normalizeSet(if ok then raw else nil, Colors)
+			-- le cache module est mis à jour même si l'écran a été fermé (ou rouvert) entre-temps
+			local base = if colorsCache then colorsCache.state else cState
+			if result.ok and result.colors and base then
+				colorsCache = { state = { owned = base.owned, colors = result.colors }, at = os.clock() }
+			elseif result.ok then
+				colorsCache = nil -- réponse sans liste exploitable : on la redemande
+			end
+			local hooks = activeColors
+			if not hooks then
+				return
+			end
+			if result.ok then
+				if not result.colors then
+					hooks.reload()
+				end
+			else
+				hooks.notify(result.errKey or "ui.common.error.body")
+				if result.errKey == "shop.err.no_pass" then
+					hooks.reload() -- le serveur dit « sans passe » : on relit l'état réel
+				end
+			end
+			hooks.draw(focusName)
+		end)
+	end
+
+	-- Pastille ronde (>= 44 px, manette : contour doré au focus). Un nom de couleur remplace l'étiquette de la ligne pendant le survol/focus.
+	local function swatch(parent: Instance, row, entry, side: number, dim: boolean, label: TextLabel, baseText: string)
+		local name = "Sw_" .. row.slot .. "_" .. entry.id
+		local color = Color3.fromRGB(entry.rgb[1], entry.rgb[2], entry.rgb[3])
+		local btn = W.create("TextButton", {
+			Name = name,
+			Text = "",
+			AutoButtonColor = false,
+			BackgroundColor3 = color,
+			BackgroundTransparency = if dim then 0.6 else 0,
+			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(side, side),
+		}, parent)
+		btn.SelectionImageObject = W.create("Frame", { Name = "SelectionNone", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, btn)
+		W.corner(btn, side)
+		local ring = W.stroke(btn, if entry.selected then Theme.p.gold else Theme.p.textOutline, if entry.selected then 4 else 2, if dim and not entry.selected then 0.5 else 0)
+		if entry.selected then
+			W.create("TextLabel", {
+				Name = "Check",
+				BackgroundTransparency = 1,
+				Size = UDim2.fromScale(1, 1),
+				Text = "✓",
+				TextScaled = true,
+				FontFace = Theme.fontBold,
+				TextColor3 = if Theme.luminance(color) > 0.55 then Color3.fromRGB(20, 30, 46) else Color3.new(1, 1, 1),
+			}, btn)
+		end
+		local nameText = ctx.t(entry.nameKey)
+		local function preview(on: boolean)
+			label.Text = if on then ctx.t("ui.colors.slot_" .. row.slot .. ".label") .. " : " .. nameText else baseText
+		end
+		btn.SelectionGained:Connect(function()
+			ring.Color = Color3.new(1, 1, 1)
+			ring.Thickness = 5
+			preview(true)
+		end)
+		btn.SelectionLost:Connect(function()
+			ring.Color = if entry.selected then Theme.p.gold else Theme.p.textOutline
+			ring.Thickness = if entry.selected then 4 else 2
+			preview(false)
+		end)
+		if ctx.profile.platform ~= "touch" then
+			btn.MouseEnter:Connect(function()
+				preview(true)
+			end)
+			btn.MouseLeave:Connect(function()
+				preview(false)
+			end)
+		end
+		btn.Activated:Connect(function()
+			ctx.sound("ui_click")
+			pickColor(row.slot, entry.id, name)
+		end)
+		if dim then
+			W.setDim(btn, true) -- estompée mais cliquable : le clic explique pourquoi
+		end
+		return btn
+	end
+
+	-- Colonnes de la grille selon la largeur de la liste (repli 360 px tant que le layout n'est pas calculé ; marge pour le cadre de carte).
+	local function gridColumns(cell: number): number
+		local listW = list.AbsoluteSize.X
+		local usable = math.max((if listW > 0 then listW else 360) - ctx.px(72), cell)
+		return math.max(math.floor((usable + gap) / cell), 1)
+	end
+
+	local function colorsSection()
+		if not COLORS_ENABLED then
+			return
+		end
+		W.label(ctx, list, { text = ctx.t("ui.colors.title.title"), size = 22, title = true, sizeUDim = UDim2.new(1, 0, 0, ctx.px(32)), order = 100, name = "ColorsTitle" })
+		if cStatus ~= "ready" or not cState then
+			if cStatus == "error" then
+				W.label(ctx, list, { text = ctx.t("ui.colors.error.body"), size = 16, sizeUDim = UDim2.new(1, 0, 0, ctx.px(30)), order = 101, name = "ColorsError" })
+				W.button(ctx, list, {
+					text = ctx.t("ui.common.retry.btn"),
+					kind = "flat",
+					sizeUDim = UDim2.new(1, 0, 0, ctx.size(48)),
+					order = 102,
+					name = "ColorsRetry",
+					onClick = function()
+						loadColors()
+					end,
+				})
+			else
+				W.label(ctx, list, { text = ctx.t("ui.common.loading.body"), size = 16, sizeUDim = UDim2.new(1, 0, 0, ctx.px(30)), order = 101, name = "ColorsLoading" })
+			end
+			return
+		end
+		-- le cache module fait foi à l'affichage (une réponse SetColor reçue après fermeture/réouverture ne doit pas laisser une sélection périmée)
+		if colorsCache and colorsCache.state ~= cState then
+			cState = colorsCache.state
+		end
+		W.label(ctx, list, { text = ctx.t("ui.colors.hint.hint"), size = 15, sizeUDim = UDim2.new(1, 0, 0, ctx.px(34)), order = 101, name = "ColorsHint" })
+		local side = ctx.size(46)
+		local cell = side + gap
+		local cols = gridColumns(cell)
+		gridCols = cols
+		local compact = (if list.AbsoluteSize.X > 0 then list.AbsoluteSize.X else 360) < COMPACT_W
+		local dim = not cState.owned
+		local noneW = ctx.size(112)
+		local headH = ctx.size(46)
+		for n, row in ColorsModel.rows(cState, Colors) do
+			local count = #row.swatches
+			local gridRows = math.ceil(count / cols)
+			local gridH = gridRows * cell - gap
+			local headBlock = if compact then headH * 2 + gap else headH -- compact : étiquette puis bouton « Aucune » sur deux lignes
+			local cardH = headBlock + gap + gridH + ctx.px(34)
+			local _, body = W.card(ctx, list, { sizeUDim = UDim2.new(1, 0, 0, cardH), order = 102 + n, name = "ColorSlot_" .. row.slot })
+			local current = if row.selectedNameKey then ctx.t(row.selectedNameKey) else ctx.t("ui.colors.default.label")
+			local baseText = ctx.t("ui.colors.slot_" .. row.slot .. ".label") .. " : " .. current
+			local label = W.label(ctx, body, {
+				text = baseText,
+				size = 18,
+				bold = true,
+				dark = true,
+				sizeUDim = if compact then UDim2.new(1, 0, 0, headH) else UDim2.new(1, -(noneW + gap), 0, headH),
+				name = "Header",
+			})
+			W.button(ctx, body, {
+				text = ctx.t("ui.colors.none.btn"),
+				kind = if row.none.selected then "gold" else "flat",
+				sizeUDim = UDim2.fromOffset(noneW, headH),
+				position = if compact then UDim2.fromOffset(0, headH + gap) else UDim2.new(1, -noneW, 0, 0),
+				name = "Sw_" .. row.slot .. "_" .. row.none.id,
+				onClick = function()
+					pickColor(row.slot, row.none.id, "Sw_" .. row.slot .. "_" .. row.none.id)
+				end,
+			})
+			local grid = W.frame(body, { Size = UDim2.new(1, 0, 0, gridH), Position = UDim2.fromOffset(0, headBlock + gap), Name = "Swatches" })
+			W.create("UIGridLayout", {
+				CellSize = UDim2.fromOffset(side, side),
+				CellPadding = UDim2.fromOffset(gap, gap),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}, grid)
+			for k, entry in row.swatches do
+				swatch(grid, row, entry, side, dim, label, baseText).LayoutOrder = k
+			end
+		end
+	end
+
 	-- preferred : nom du bouton à resélectionner à la manette (sinon l'actuel, sinon le premier actif si la manette est utilisée).
 	draw = function(preferred: string?)
 		if not alive then
@@ -338,6 +609,7 @@ function OutfitsScreen.render(container: Instance, ctx, env)
 		for _, outfit in state.list do
 			card(outfit, state.slots)
 		end
+		colorsSection()
 		if hadFocus or ctx.profile.platform == "pad" then
 			local target = (preferred and root:FindFirstChild(preferred, true)) or (keepName and root:FindFirstChild(keepName, true))
 			if not (target and target:IsA("GuiButton") and target.Selectable) then
@@ -361,6 +633,9 @@ function OutfitsScreen.render(container: Instance, ctx, env)
 	else
 		loadState()
 	end
+	if COLORS_ENABLED and not (colorsCache and os.clock() - colorsCache.at < CACHE_TTL) then
+		loadColors()
+	end
 	-- L'équipement courant change (équipement, achat, ApplyOutfit) : le résumé des emplacements ne dépend pas de lui, mais la
 	-- liste est redessinée pour garder l'écran cohérent (focus conservé) ; rien n'est redessiné pendant le chargement.
 	local conn = State.changed:connect(function(kind)
@@ -368,8 +643,45 @@ function OutfitsScreen.render(container: Instance, ctx, env)
 			draw()
 		end
 	end)
+	local hooks = {
+		draw = function(name: string?)
+			draw(name)
+		end,
+		notify = function(key: string)
+			toast(ctx.t(key), true)
+		end,
+		reload = function()
+			loadColors(true)
+		end,
+	}
+	local sizeConn: RBXScriptConnection? = nil
+	if COLORS_ENABLED then
+		activeColors = hooks
+		-- largeur de la liste modifiée (layout calculé après coup, rotation, redimensionnement) : redessin si le nombre de colonnes change
+		local resizePending = false
+		sizeConn = list:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+			if resizePending or gridCols == 0 or status ~= "ready" then
+				return
+			end
+			if gridColumns(ctx.size(46) + gap) ~= gridCols then
+				resizePending = true
+				task.defer(function()
+					resizePending = false
+					if alive and gridColumns(ctx.size(46) + gap) ~= gridCols then
+						draw()
+					end
+				end)
+			end
+		end)
+	end
 	return function()
 		alive = false
+		if sizeConn then
+			sizeConn:Disconnect()
+		end
+		if activeColors == hooks then
+			activeColors = nil
+		end
 		conn.disconnect()
 		root:Destroy()
 	end
