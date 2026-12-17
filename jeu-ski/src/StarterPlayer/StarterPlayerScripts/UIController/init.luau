@@ -97,7 +97,7 @@ end
 local function buildCtx()
 	local camera = workspace.CurrentCamera
 	local viewport = if camera then camera.ViewportSize else Vector2.new(UI.Layout.ReferenceSize.x, UI.Layout.ReferenceSize.y)
-	local profile = Layout.profile(UI.Layout, viewport.X, viewport.Y, State.platform)
+	local profile = Layout.profile(UI.Layout, viewport.X, viewport.Y, State.platform, tonumber(State.settings.text_scale))
 	local ctx = {
 		profile = profile,
 		minFont = UI.Layout.MinFont,
@@ -152,6 +152,8 @@ local function measuredSpeed(): number
 	return 0
 end
 
+local rebuild: () -> ()
+local textScaleToken = 0
 local function setSetting(key: string, value: any)
 	local nextValues, accepted = Settings.set(UI.Settings, State.settings, key, value)
 	if accepted == nil or accepted == State.settings[key] then
@@ -162,9 +164,17 @@ local function setSetting(key: string, value: any)
 	State.persistSetting(key, accepted)
 	State.changed:fire("settings", key)
 	settingChanged:fire(key, accepted)
+	if key == "text_scale" then
+		-- Taille du texte : l'interface est reconstruite à la nouvelle échelle (regroupe les changements rapides du curseur).
+		textScaleToken += 1
+		local token = textScaleToken
+		task.delay(0.4, function()
+			if token == textScaleToken and rebuild then
+				rebuild()
+			end
+		end)
+	end
 end
-
-local rebuild: () -> ()
 
 local function resetSettings()
 	for key, spec in UI.Settings.Spec do

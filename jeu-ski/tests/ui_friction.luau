@@ -190,4 +190,27 @@ H.test("missions : clé de titre hors format « mission.*.title » rejetée (Mis
 	H.ok(count >= 1, "au moins la mission valide")
 end)
 
+H.test("taille du texte : échelle de l'interface bornée, réglage dans le groupe accessibilité", function()
+	local Layout = require("../src/ReplicatedStorage/Shared/UI/Layout")
+	local base = Layout.profile(UI.Layout, 1280, 720, "kb")
+	H.ok(math.abs(base.scale - 1) < 1e-9)
+	H.ok(math.abs(Layout.profile(UI.Layout, 1280, 720, "kb", 1.3).scale - 1.3) < 1e-9)
+	H.ok(math.abs(Layout.profile(UI.Layout, 1280, 720, "kb", 0.85).scale - 0.85) < 1e-9)
+	H.ok(Layout.profile(UI.Layout, 1920, 1080, "kb", 1.3).scale <= UI.Layout.MaxScale)
+	H.ok(Layout.profile(UI.Layout, 400, 300, "kb", 0.85).scale >= UI.Layout.MinScale)
+	for _, bad in { 0, -1, 0 / 0, math.huge } do
+		H.ok(Layout.profile(UI.Layout, 1280, 720, "kb", bad).scale <= 2, "valeur absurde ignorée ou bornée")
+	end
+	H.eq(Layout.profile(UI.Layout, 1280, 720, "kb", "x" :: any).scale, base.scale)
+	local group
+	for _, g in UI.Settings.Groups do
+		if g.id == "accessibility" then
+			group = g
+		end
+	end
+	H.ok(group ~= nil and table.find(group.keys, "text_scale") ~= nil, "text_scale dans accessibilité")
+	H.ok(table.find(UI.Settings.Order, "text_scale") ~= nil, "text_scale dans l'ordre")
+	H.ok(UI.Settings.Spec.text_scale ~= nil)
+end)
+
 H.finish("ui_friction")
