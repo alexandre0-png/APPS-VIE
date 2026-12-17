@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ItemPricing = require(ReplicatedStorage.Shared.ItemPricing)
 local ShopModel = require(ReplicatedStorage.Shared.UI.ShopModel)
+local SlotIconModel = require(ReplicatedStorage.Shared.UI.SlotIconModel)
 local Items = require(ReplicatedStorage.Config.Items)
 local Locale = require(ReplicatedStorage.Config.Locale)
 local Prices = require(ReplicatedStorage.Config.Prices)
@@ -250,15 +251,26 @@ local function renderItems(container: Instance, ctx, env)
 	local function card(e, index: number)
 		local _, row = W.card(ctx, list, { sizeUDim = UDim2.new(1, 0, 0, ctx.size(76)), order = index, name = "Item_" .. e.id })
 		local btnW = ctx.size(140)
+		-- Icône 3D de l'emplacement avec liseré de rareté (absente ou en échec : le nom seul, comme avant).
+		local iconSide = ctx.px(52)
+		local iconFrame = W.slotIcon(ctx, row, SlotIconModel.slotIconId(e.item.slot, e.item.id, State.discipline), {
+			size = iconSide,
+			rarityColor = RARITY_COLOR[e.rarity] or Theme.p.textDark,
+			position = UDim2.new(0, 0, 0.5, 0),
+			anchor = Vector2.new(0, 0.5),
+			name = "SlotIcon",
+		})
+		local textX = if iconFrame then iconSide + 8 else 0
 		W.label(ctx, row, {
 			text = ShopModel.displayName(e.item, ctx.t),
 			size = 20,
 			title = true,
 			dark = true,
-			sizeUDim = UDim2.new(1, -(btnW + 8), 0.5, 0),
+			sizeUDim = UDim2.new(1, -(btnW + 8 + textX), 0.5, 0),
+			position = UDim2.fromOffset(textX, 0),
 			name = "Name",
 		})
-		local detail = W.frame(row, { Size = UDim2.new(1, -(btnW + 8), 0.5, 0), Position = UDim2.fromScale(0, 0.5), Name = "Detail" })
+		local detail = W.frame(row, { Size = UDim2.new(1, -(btnW + 8 + textX), 0.5, 0), Position = UDim2.new(0, textX, 0.5, 0), Name = "Detail" })
 		local rIcon = ctx.px(20)
 		W.icon(detail, RARITY_ICON[e.rarity] or "icon_snowflake", {
 			size = rIcon,

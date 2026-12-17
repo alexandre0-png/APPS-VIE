@@ -10,8 +10,10 @@ local Items = require(ReplicatedStorage.Config.Items)
 local Locale = require(ReplicatedStorage.Config.Locale)
 local OutfitsModel = require(ReplicatedStorage.Shared.UI.OutfitsModel)
 local ShopModel = require(ReplicatedStorage.Shared.UI.ShopModel)
+local SlotIconModel = require(ReplicatedStorage.Shared.UI.SlotIconModel)
 local Net = require(script.Parent.Parent.Net)
 local State = require(script.Parent.Parent.State)
+local Theme = require(script.Parent.Parent.Theme)
 local W = require(script.Parent.Parent.Widgets)
 
 local OutfitsScreen = {}
@@ -167,7 +169,17 @@ function OutfitsScreen.render(container: Instance, ctx, env)
 		local i = outfit.index
 		local btnH = ctx.size(48)
 		local topH = ctx.px(58)
-		local cardH = topH + btnH + ctx.px(34)
+		-- Rangée d'icônes 3D des objets (4 au plus, puis « +N ») : seulement celles dont l'image est disponible ; sinon les noms seuls.
+		local preview = SlotIconModel.rowIcons(outfit.entries, Items, outfit.count)
+		local shownIcons = {}
+		for _, ic in preview.icons do
+			if Theme.slotIcon(ic.slotId) then
+				table.insert(shownIcons, ic)
+			end
+		end
+		local iconSide = ctx.px(32)
+		local iconRowH = if #shownIcons > 0 then iconSide + ctx.px(6) else 0
+		local cardH = topH + iconRowH + btnH + ctx.px(34)
 		local _, body = W.card(ctx, list, { sizeUDim = UDim2.new(1, 0, 0, cardH), order = i, name = "Slot_" .. i })
 		local bonus = OutfitsModel.isBonus(i, slots)
 		local confirming = confirmIndex == i
@@ -214,6 +226,31 @@ function OutfitsScreen.render(container: Instance, ctx, env)
 			position = UDim2.fromOffset(0, ctx.px(28)),
 			name = "Summary",
 		})
+		if #shownIcons > 0 then
+			local strip = W.frame(body, { Size = UDim2.new(1, 0, 0, iconSide), Position = UDim2.fromOffset(0, topH), Name = "Icons" })
+			local step = iconSide + ctx.px(6)
+			for k, ic in shownIcons do
+				local rgb = SlotIconModel.rarityRgb(ic.rarity)
+				W.slotIcon(ctx, strip, ic.slotId, {
+					size = iconSide,
+					rarityColor = Color3.fromRGB(rgb[1], rgb[2], rgb[3]),
+					position = UDim2.fromOffset((k - 1) * step, 0),
+					name = "SlotIcon" .. k,
+				})
+			end
+			local more = preview.more + (#preview.icons - #shownIcons)
+			if more > 0 then
+				W.label(ctx, strip, {
+					text = ctx.t("ui.outfits.more.tag", { n = more }),
+					size = 16,
+					bold = true,
+					dark = true,
+					sizeUDim = UDim2.new(1, -#shownIcons * step, 1, 0),
+					position = UDim2.fromOffset(#shownIcons * step, 0),
+					name = "MoreIcons",
+				})
+			end
+		end
 		local row = W.frame(body, { Size = UDim2.new(1, 0, 0, btnH), Position = UDim2.new(0, 0, 1, -btnH), Name = "Actions" })
 		local half = UDim2.new(0.5, -gap // 2, 1, 0)
 		local right = UDim2.new(0.5, gap - gap // 2, 0, 0)

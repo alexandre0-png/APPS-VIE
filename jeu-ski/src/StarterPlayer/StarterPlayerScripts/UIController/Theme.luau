@@ -6,6 +6,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UI = require(ReplicatedStorage.Config.UI)
 local UIAssets = require(ReplicatedStorage.Config.UIAssets)
 local failed: { [string]: boolean } = {}
+-- Icônes d'emplacement d'équipement (rendus Blender 3D, module généré Config/SlotIcons) : facultatives, repli sur le nom.
+local okSlots, SlotIcons = pcall(function()
+	return require(ReplicatedStorage.Config.SlotIcons)
+end)
+local slotImages: { [string]: string } = if okSlots and type(SlotIcons) == "table" and type(SlotIcons.Images) == "table" then SlotIcons.Images else {}
 -- Visuels de présentation (rendus Blender : fonds, bannières) : module généré, facultatif (repli si absent).
 local okArt, ArtAssets = pcall(function()
 	return require(ReplicatedStorage.Config.ArtAssets)
@@ -75,6 +80,12 @@ Theme.untinted = { icon_crown = true, icon_coin = true }
 -- Visuel de présentation (rbxassetid://…) ou nil : fonds d'accueil/chargement, bannières d'écrans.
 function Theme.art(name: string): string?
 	local id = artImages[name]
+	return if type(id) == "string" and id ~= "" and not failed[id] then id else nil
+end
+
+-- Icône d'un emplacement (id de Config/Items.Slots) ou nil : image absente, inconnue ou en échec.
+function Theme.slotIcon(slotId: any): string?
+	local id = if type(slotId) == "string" then slotImages[slotId] else nil
 	return if type(id) == "string" and id ~= "" and not failed[id] then id else nil
 end
 
@@ -156,6 +167,9 @@ function Theme.preload()
 		table.insert(ids, Theme.image(name))
 	end
 	for _, id in artImages do
+		table.insert(ids, id)
+	end
+	for _, id in slotImages do
 		table.insert(ids, id)
 	end
 	task.spawn(function()

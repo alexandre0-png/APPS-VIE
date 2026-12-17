@@ -1174,6 +1174,45 @@ function W.banner(ctx, parent: Instance, imageName: string, props: { [string]: a
 end
 
 ----------------------------------------------------------------------------------------------------
+-- Icône d'emplacement d'équipement avec liseré de rareté (rendu 3D). props : size (px), rarityColor (liseré), position, anchor, order, name.
+-- Retourne l'ImageLabel, ou nil quand l'icône est absente/inconnue/en échec : l'appelant garde alors le nom seul (repli).
+function W.slotIcon(ctx, parent: Instance, slotId: any, props: { [string]: any }?): Frame?
+	local o = props or {}
+	local image = Theme.slotIcon(slotId)
+	if not image then
+		return nil
+	end
+	local side = o.size or ctx.px(40)
+	local frame = W.frame(parent, {
+		Name = o.name or "SlotIcon",
+		Size = UDim2.fromOffset(side, side),
+		Position = o.position or UDim2.new(),
+		AnchorPoint = o.anchor or Vector2.zero,
+		LayoutOrder = o.order or 0,
+		BackgroundColor3 = Color3.fromRGB(235, 243, 252),
+	})
+	frame.BackgroundTransparency = 0.1
+	W.corner(frame, math.max(6, math.floor(side * 0.2)))
+	-- liseré de rareté : couleur + épaisseur (jamais la couleur seule : le nom de rareté reste affiché à côté)
+	W.stroke(frame, o.rarityColor or p.textDark, math.max(2, math.floor(side * 0.06)))
+	local img = W.create("ImageLabel", {
+		Name = "Icon",
+		BackgroundTransparency = 1,
+		Image = image,
+		ScaleType = Enum.ScaleType.Fit,
+		Size = UDim2.fromScale(0.84, 0.84),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		ZIndex = 2,
+		Active = false,
+	}, frame)
+	Theme.trackId(img, image, function()
+		frame.Visible = false
+	end)
+	return frame
+end
+
+----------------------------------------------------------------------------------------------------
 -- Zone défilante verticale.
 function W.scroll(parent: Instance, props: { [string]: any }?)
 	local o = props or {}
