@@ -26,7 +26,7 @@ Démarrage à froid (`tests/cold_start.luau`) : les 15 services de Main démarre
 **Ménage (2026-12-17)** : branches « nettoyage » des 7 sessions fusionnées ; check-game vert après chacune, cold_start 21/21. Corrigé à l'intégration : Live.wrapMultiplier perdait le joueur (tous les versements auraient échoué).
 
 ### Passe de finition (claude/ski-finition-robustesse, 2026-12-17)
-`scripts/check-game.sh jeu-ski` vert (exit 0) avant et après ; 118 contrôles après (2 suites ajoutées par point : lift_remotes, board_resilience, purchase_authority).
+`scripts/check-game.sh jeu-ski` vert (exit 0) avant et après ; 119 contrôles après (suites ajoutées : lift_remotes, board_resilience, purchase_authority).
 | Point | État | Preuve |
 |---|---|---|
 | Tempête : phase `warning` et `validate` | corrigé | `stormPhaseAt` suit l'annonce même si le préavis dépasse l'étape précédente ; `validate` refuse un préavis plus long que l'étape précédente ; les 2 `H.known` sont des tests (`ambience_qa`) |
@@ -34,7 +34,7 @@ Démarrage à froid (`tests/cold_start.luau`) : les 15 services de Main démarre
 | Remotes de LiftService | corrigé : aucune remote créée ni connectée par le service, envois par `RemoteRouter.fire`, `LiftCancel` par `RemoteRouter.on` ; `fire` avant `init` ignoré sans erreur | `tests/lift_remotes.luau`, `lift_ux`, `lift_antiexploit` |
 | Verrou de session | corrigé : `lockTtl` 60 s (180 avant) + battement de cœur 15 s sans réécriture des données ; reprise après crash en 60 à 65 s ; aucune double écriture (contrôle de session à chaque écriture et battement) | `tests/playerdata.luau` (crash/reconnexion, zombie, écriture entrelacée, panne courte, budget, mutation : sans battement 2 tests échouent) |
 | `TOO_LARGE` | accepté : journal et `recentTx` sont déjà bornés, aucune section ne peut approcher 4 Mo en jeu ; pas de troncature automatique (risque de perte de données plus grand que le bénéfice) | relecture |
-| Classements OrderedDataStore, course hebdomadaire | corrigé : écritures asynchrones en file bornée, budgets, lectures dédoublonnées, attente après échec, repli local, vidage à la fermeture ; un DataStore en panne ne bloque plus la fin de course (avant : jusqu'à ~21 s par coureur) | `tests/board_resilience.luau`, `live`, `boards`, `controllers` |
+| Classements OrderedDataStore, course hebdomadaire | corrigé : écritures asynchrones en file bornée, budgets, lectures dédoublonnées, attente après échec, repli local, vidage à la fermeture ; un DataStore en panne ne bloque plus la fin de course (avant : jusqu'à ~21 s par coureur) ; revue indépendante : écriture en vol marquée (pas de double passe au vidage), retrait par identité, budget épuisé = report sans essai consommé, victoires de bataille au plus une fois (pas de rejeu après erreur), heartbeat concurrent d'une libération ignoré, tableaux lus purgés, bandeau d'attente de remontée effacé au respawn | `tests/board_resilience.luau`, `live`, `boards`, `controllers` |
 | Pack déjà possédé acheté par script local | accepté et documenté (`BOUTIQUE.md`) ; vérifié : aucun code client ne référence MarketplaceService ni n'attribue ; un seul `ProcessReceipt` | `tests/purchase_authority.luau` |
 | Revue transversale | `VipLounge` passe par RemoteRouter et sa boucle est isolée par `pcall` ; boucles Lifts (par remontée et par passager), Événements, Descente, Analytique isolées ; R6 : repli de soudure des skis, animation de glisse ignorée (joints R15 absents) | tests statiques et cold_start (21/21) |
 

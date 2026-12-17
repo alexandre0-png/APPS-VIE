@@ -407,6 +407,9 @@ function Core:heartbeat(key: string): string
 	local ok, err = self:_withRetry("heartbeat " .. key, function()
 		lost = false
 		self.store:update(key, function(old)
+			if p.releasing or p.released then
+				return nil -- libération en cours : ne rien écrire, le verrou est retiré par la sauvegarde finale
+			end
 			if old == nil or type(old.lock) ~= "table" or old.lock.session ~= p.session then
 				lost = true
 				return nil
@@ -417,6 +420,9 @@ function Core:heartbeat(key: string): string
 		end, p.userId and { p.userId } or nil)
 	end)
 	p.touching = false
+	if p.releasing or p.released then
+		return "skipped" -- libéré pendant le battement : pas un verrou perdu
+	end
 	if not ok then
 		self.log("warn", "heartbeat " .. key .. " : " .. tostring(err))
 		return "error"

@@ -44,6 +44,7 @@ function Store.new(opts)
 	self.boardSize = opts.boardSize
 	self.memory = {} -- [board] = liste triée locale (soumissions de CE serveur)
 	self.order = {} -- noms de tableaux dans l'ordre d'apparition (purge)
+	self.known = {} -- ensemble des noms de `order`
 	self.remote = {} -- [board] = { at, list }
 	self.pending = {} -- ["board|userId"] = { board, userId, ms, tries, nextAt }
 	self.pendingCount = 0
@@ -59,12 +60,14 @@ function Store.new(opts)
 end
 
 local function touchBoard(self, board: string)
-	if self.memory[board] then
+	if self.known[board] then
 		return
 	end
+	self.known[board] = true
 	table.insert(self.order, board)
 	while #self.order > self.maxBoards do
 		local old = table.remove(self.order, 1)
+		self.known[old] = nil
 		self.memory[old] = nil
 		self.remote[old] = nil
 		self.fails[old] = nil
@@ -100,7 +103,9 @@ function Store:drainOnce(): number
 				-- remplacé pendant l'écriture (meilleur temps plus récent) : l'entrée remplaçante reste due
 				continue
 			end
-			if ok and res == true then
+			if ok and res == "budget" then
+				item.nextAt = self.clock() + 5 -- API non appelée : ni essai consommé ni abandon
+			elseif ok and res == true then
 				self.pending[key] = nil
 				self.pendingCount -= 1
 				table.remove(self.pendingOrder, table.find(self.pendingOrder, key) :: number)
@@ -188,6 +193,7 @@ end
 
 -- Classement du tableau (liste triée { userId, seconds }), jamais bloquant au-delà de firstLoadWaitSeconds la toute première fois.
 function Store:rows(board: string): { any }
+	touchBoard(self, board) -- les tableaux seulement lus sont purgés comme les autres (maxBoards)
 	local now = self.clock()
 	local cached = self.remote[board]
 	local stale = cached == nil or now - cached.at >= self.cacheSeconds

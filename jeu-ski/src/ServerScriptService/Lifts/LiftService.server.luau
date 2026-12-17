@@ -425,7 +425,9 @@ local function cancelWait(player: Player)
 end
 do
 	if RemoteRouter and RemoteRouter.on then
-		local ok, err = pcall(RemoteRouter.on, Names.LiftCancel, cancelWait)
+		local ok, err = pcall(function()
+			RemoteRouter.on(Names.LiftCancel, cancelWait)
+		end)
 		if not ok then
 			warn("[Lifts] LiftCancel non branchée : " .. tostring(err))
 		end
@@ -473,6 +475,11 @@ local function release(userId: number)
 			rt.strikes[userId] = nil
 		end
 		clearRide(userId)
+		local player = Players:GetPlayerByUserId(userId)
+		if player then
+			player:SetAttribute("LiftBoardAt", nil) -- mort ou respawn pendant l'attente : le bandeau disparaît
+			sendEnd(player, liftId, "closed")
+		end
 	end
 end
 Players.PlayerRemoving:Connect(function(player)

@@ -636,4 +636,24 @@ H.test("lockTtl >= 3 x heartbeatInterval (deux battements ratés tolérés) et l
 	H.ok(a.heartbeatInterval >= 10, "pas de martelage du DataStore (limite d'écriture par clé)")
 end)
 
+H.test("heartbeat concurrent d'une libération : jamais « lost » à tort, données et verrou de la libération intacts", function()
+	local clock = H.clock()
+	local shared = {}
+	local a, store = server(shared, clock, "A")
+	a:load("u_1", 1)
+	clock.advance(16)
+	local lost = 0
+	a:on("lost", function()
+		lost += 1
+	end)
+	store.onUpdate = function()
+		store.onUpdate = nil
+		a:save("u_1", { release = true }) -- libération pendant le battement
+	end
+	local r = a:heartbeat("u_1")
+	H.ok(r == "skipped" or r == "ok", "résultat : " .. tostring(r))
+	H.eq(lost, 0, "aucun lost")
+	H.eq(shared.u_1.lock, nil, "verrou retiré par la libération")
+end)
+
 H.finish("playerdata")

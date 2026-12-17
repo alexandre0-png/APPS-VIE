@@ -46,7 +46,7 @@ function Adapter.new()
 			end
 			-- budget DataStore épuisé : écriture différée (l'appelant réessaie avec attente puis abandonne) ; le jeu continue
 			if DataStoreService:GetRequestBudgetForRequestType(Enum.DataStoreRequestType.SetIncrementSortedAsync) < 1 then
-				return false
+				return "budget" -- distinct d'un échec : l'appelant diffère sans compter d'essai
 			end
 			local ok = pcall(function()
 				store(board):UpdateAsync(key, function(old)

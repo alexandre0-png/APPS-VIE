@@ -73,7 +73,7 @@ H.test("bandeau d'attente : lit LiftBoardAt, annule via LiftCancel, texte du pro
 	H.ok(string.find(service, 'player:SetAttribute("LiftBoardAt", rider.boardT)', 1, true) ~= nil, "attribut publié")
 	H.ok(string.find(hud, "LiftBoardAt", 1, true) ~= nil and string.find(hud, "Remotes.Names.LiftCancel", 1, true) ~= nil, "HUD")
 	H.ok(string.find(hud, 'text("lift.board")', 1, true) ~= nil, "prompt localisé")
-	H.ok(string.find(service, "RemoteRouter.on, Names.LiftCancel, cancelWait", 1, true) ~= nil, "gestionnaire serveur")
+	H.ok(string.find(service, "RemoteRouter.on(Names.LiftCancel, cancelWait)", 1, true) ~= nil, "gestionnaire serveur")
 end)
 
 H.test("règle passager/porteur : chemin = pieds (aux gares au niveau du quai), câble au-dessus, téléskis/tapis au sol", function()

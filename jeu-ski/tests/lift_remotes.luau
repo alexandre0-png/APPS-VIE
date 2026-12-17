@@ -27,12 +27,12 @@ H.test("envois serveur→client par RemoteRouter.fire avec des noms de Definitio
 end)
 
 H.test("LiftCancel : seul gestionnaire dans le routeur, validé et limité en débit", function()
-	H.ok(string.find(service, "pcall(RemoteRouter.on, Names.LiftCancel, cancelWait)", 1, true) ~= nil, "branchée sur le routeur")
+	H.ok(string.find(service, "RemoteRouter.on(Names.LiftCancel, cancelWait)", 1, true) ~= nil, "branchée sur le routeur")
 	local d = D[N.LiftCancel]
 	H.eq(d.direction, "c2s")
 	H.eq(#d.args, 0, "aucun argument accepté")
 	H.ok(d.rate and d.rate.max > 0 and d.rate.per > 0, "débit limité")
-	local _, count = string.gsub(service, "RemoteRouter.on, Names", "")
+	local _, count = string.gsub(service, "RemoteRouter.on%(Names", "")
 	H.eq(count, 1, "un seul gestionnaire enregistré")
 end)
 

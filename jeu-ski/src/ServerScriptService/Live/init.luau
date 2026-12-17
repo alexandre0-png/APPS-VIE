@@ -77,9 +77,9 @@ local function orderedStore(boardName: string): any?
 end
 
 local adapter = {
-	write = function(boardName: string, userId: number, ms: number): boolean
+	write = function(boardName: string, userId: number, ms: number): any
 		if DataStoreService:GetRequestBudgetForRequestType(Enum.DataStoreRequestType.SetIncrementSortedAsync) < 1 then
-			return false -- budget épuisé : la file réessaie plus tard
+			return "budget" -- budget épuisé : la file diffère sans compter d'essai
 		end
 		local ds = orderedStore(boardName)
 		if not ds then

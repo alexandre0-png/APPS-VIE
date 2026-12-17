@@ -292,9 +292,9 @@ H.test("GlobalBoards async : vidage à budget limité, reprise après panne, aba
 		w.boards:drainOnce()
 		w.t += 100
 	end
-	H.eq(#w.boards.queue, 0, "toutes abandonnées après maxTries (jamais de file infinie)")
-	H.ok(w.boards.stats.dropped >= 31, "abandons comptés")
-	H.ok(w.ds.writes - before <= 31 * 6, "tentatives bornées par maxTries : " .. (w.ds.writes - before))
+	H.eq(#w.boards.queue, 0, "toutes abandonnées (jamais de file infinie)")
+	H.ok(w.boards.stats.failures >= 31, "échecs comptés")
+	H.ok(w.ds.writes - before <= 31, "victoires : au plus une tentative chacune : " .. (w.ds.writes - before))
 end)
 
 H.test("GlobalBoards async : lecture en panne = nil sans erreur, attente après échec, dernier classement conservé", function()
@@ -314,6 +314,61 @@ H.test("GlobalBoards async : lecture en panne = nil sans erreur, attente après 
 	end
 	H.ok(w.ds.reads - reads <= 3, "peu de lectures pendant 30 s de panne (attente 10 s puis 20 s) : " .. (w.ds.reads - reads))
 	H.eq(w.boards:topRace("track", "classic", "day", now, 20), nil, "tableau jamais lu et DataStore en panne : nil")
+end)
+
+H.test("GlobalBoards async : une victoire n'est jamais comptée deux fois (écriture en vol, éviction, budget, erreur)", function()
+	local w = boardsWorld({ maxQueue = 3 })
+	local now = 1700000000
+	-- (a) écriture en vol + éviction de la tête pendant l'écriture : retrait par identité, aucune victoire rejouée ou perdue
+	local boards = w.boards
+	local calls = 0
+	local realUpdate = boards.adapter.update
+	boards.adapter.update = function(board, key, fn)
+		calls += 1
+		if calls == 1 then
+			-- pendant l'écriture de la tête, 3 nouvelles victoires évincent la tête de la file
+			boards:addBattleWin("ffa", "z1", now)
+			boards:addBattleWin("ffa", "z2", now)
+			boards:addBattleWin("ffa", "z3", now)
+		end
+		return realUpdate(board, key, fn)
+	end
+	boards:addBattleWin("ffa", "a", now)
+	local before = #boards.queue
+	boards:drainOnce()
+	for _, board in w.data do
+		for key, v in board do
+			H.ok(v <= 1, key .. " compté " .. v .. " fois")
+		end
+	end
+	H.ok(before >= 1)
+	-- (b) budget épuisé : aucun essai consommé, jamais abandonné
+	local w2 = boardsWorld()
+	w2.ds.budget = false
+	w2.boards.adapter.update = function()
+		return "budget"
+	end
+	w2.boards:addBattleWin("ffa", "b", now)
+	for _ = 1, 50 do
+		w2.boards:drainOnce()
+		w2.t += 10
+	end
+	H.eq(#w2.boards.queue > 0, true, "toujours en file : le budget n'abandonne pas")
+	H.eq(w2.boards.queue[1].tries, 0, "aucun essai consommé")
+	-- (c) erreur réelle sur un incrément : au plus une fois (pas de rejeu)
+	local w3 = boardsWorld()
+	local seen = 0
+	w3.boards.adapter.update = function()
+		seen += 1
+		return false
+	end
+	w3.boards:addBattleWin("ffa", "c", now)
+	for _ = 1, 20 do
+		w3.boards:drainOnce()
+		w3.t += 100
+	end
+	H.eq(seen, 3, "incrément tenté une seule fois par période (3 tableaux)")
+	H.eq(#w3.boards.queue, 0)
 end)
 
 H.finish("board_resilience")

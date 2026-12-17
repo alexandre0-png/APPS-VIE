@@ -62,8 +62,8 @@ function Boards.new(opts)
 end
 
 -- Écriture asynchrone : mise en file bornée, jamais d'attente pour l'appelant.
-local function enqueue(self, board: string, key: string, fn)
-	table.insert(self.queue, { board = board, key = key, fn = fn, tries = 0, nextAt = 0 })
+local function enqueue(self, board: string, key: string, fn, once: boolean?)
+	table.insert(self.queue, { board = board, key = key, fn = fn, tries = 0, nextAt = 0, once = once == true, busy = false })
 	self.stats.queued += 1
 	while #self.queue > self.maxQueue do
 		table.remove(self.queue, 1)
@@ -90,26 +90,47 @@ function Boards:drainOnce(): number
 	local i = 1
 	while i <= #self.queue and attempted < self.perPass do
 		local item = self.queue[i]
-		if item.nextAt > now then
+		if item.nextAt > now or item.busy then
 			i += 1
 			continue
 		end
 		attempted += 1
+		item.busy = true -- en vol : ni vidage concurrent (flush) ni double passe sur la même écriture
 		local ok, res = pcall(self.adapter.update, item.board, item.key, item.fn)
-		if ok and res then
-			table.remove(self.queue, i)
+		item.busy = false
+		local idx = table.find(self.queue, item) -- l'élément a pu être évincé pendant l'écriture : retrait par identité
+		if ok and res == true then
+			if idx then
+				table.remove(self.queue, idx)
+			end
 			self.stats.writes += 1
 			self.cache[item.board] = nil
+		elseif ok and res == "budget" then
+			-- budget DataStore épuisé : le DataStore n'a pas été appelé, ni essai consommé ni abandon
+			item.nextAt = self.clock() + 5
+			i += 1
+		elseif item.once then
+			-- incrément non idempotent (victoire de bataille) : une erreur peut survenir APRÈS l'application côté serveur ;
+			-- rejouer compterait deux fois, donc au plus une fois
+			if idx then
+				table.remove(self.queue, idx)
+			end
+			self.stats.failures += 1
 		else
 			item.tries += 1
 			if item.tries >= self.maxTries then
-				table.remove(self.queue, i)
+				if idx then
+					table.remove(self.queue, idx)
+				end
 				self.stats.failures += 1
 				self.stats.dropped += 1
 			else
 				item.nextAt = self.clock() + math.min(60, 2 ^ item.tries * 2)
 				i += 1
 			end
+		end
+		if idx == nil then
+			i = math.max(1, i) -- file modifiée pendant l'écriture : on repart du même indice
 		end
 	end
 	return attempted
@@ -130,9 +151,9 @@ function Boards:flush(seconds: number): number
 	return #self.queue
 end
 
-local function writeWithRetry(self, board: string, key: string, fn)
+local function writeWithRetry(self, board: string, key: string, fn, once: boolean?)
 	if self.async then
-		return enqueue(self, board, key, fn)
+		return enqueue(self, board, key, fn, once)
 	end
 	for attempt = 1, self.retries do
 		local ok, res = pcall(self.adapter.update, board, key, fn)
@@ -213,7 +234,7 @@ function Boards:addBattleWin(mode: any, playerKey: any, now: number): number
 		local board = Boards.boardName("battle", mode, nil, period, now)
 		local ok = writeWithRetry(self, board, playerKey, function(old)
 			return (old or 0) + 1
-		end)
+		end, true)
 		if ok then
 			done += 1
 			self.cache[board] = nil
