@@ -83,4 +83,28 @@ WorldLife.Forest = {
 	companionModels = { stump = "Souche", rock = "Rocher_A", deadwood = "Arbre_Mort" },
 }
 
+-- Vie ambiante (visuel local, déterministe en fonction de l'heure serveur ; aucun objet répliqué, aucun coût réseau).
+WorldLife.Ambient = {
+	-- Dameuses : aller-retour sur une piste (descente = travail, remontée = retour), arrêt `dwell` s à chaque extrémité.
+	groomers = {
+		{ track = "verte_prairie", speed = 7, dwell = 18, phase = 0.0 },
+		{ track = "verte_ecureuils", speed = 7, dwell = 22, phase = 0.5 },
+		{ track = "bleue_meleze", speed = 8, dwell = 25, phase = 0.25 },
+		{ track = "bleue_vallee", speed = 8, dwell = 25, phase = 0.7 },
+	},
+	-- Canons à neige : le long du bord des pistes listées, en quinconce, cycle marche/arrêt décalé par canon.
+	cannons = {
+		tracks = { "verte_prairie", "verte_ecureuils", "verte_sousbois", "bleue_meleze", "bleue_cime", "bleue_combe", "bleue_vallee" },
+		spacing = 170, -- studs entre deux canons le long de la piste
+		margin = 90, -- distance minimale aux extrémités
+		offset = 7, -- au-delà du bord de piste (demi-largeur de piste + offset)
+		maxPerTrack = 6,
+		period = 110, -- s d'un cycle
+		onTime = 60, -- s de projection par cycle
+		ramp = 5, -- s de montée / descente du jet
+	},
+	activeDistance = { groomer = 450, cannon = 320 },
+	maxActiveCannons = 14,
+}
+
 return WorldLife
