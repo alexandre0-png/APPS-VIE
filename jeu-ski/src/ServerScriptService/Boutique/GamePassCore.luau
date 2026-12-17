@@ -35,12 +35,12 @@ function GamePassCore:owns(userId: number, key: string, force: boolean?): boolea
 	end
 	local perUser = self.cache[userId] or {}
 	local entry = perUser[key]
-	if entry and entry.owned then
+	if entry and entry.owned and not entry.pending then
 		return true
 	end
 	-- `force` ne contourne pas un résultat négatif de moins de forceMinAge secondes (quota d'API).
 	local ttl = if force then (d.forceMinAge or 10) else (d.negativeTtl or 60)
-	if entry and not entry.unknown and d.now() - entry.at < ttl then
+	if entry and not entry.unknown and not entry.pending and d.now() - entry.at < ttl then
 		return false
 	end
 	-- Erreur API récente : ne pas rebloquer chaque appelant pendant failTtl secondes (réponse « inconnu » immédiate).
@@ -65,6 +65,9 @@ function GamePassCore:owns(userId: number, key: string, force: boolean?): boolea
 			delay *= 2
 		end
 	end
+	if entry and entry.owned and entry.pending then
+		return true -- achat annoncé par le serveur Roblox, vérification impossible pour l'instant : on la retentera
+	end
 	if not self.gone[userId] then
 		self.cache[userId] = self.cache[userId] or perUser
 		perUser[key] = { owned = false, unknown = true, at = d.now() }
@@ -72,8 +75,8 @@ function GamePassCore:owns(userId: number, key: string, force: boolean?): boolea
 	return nil
 end
 
--- Confirmation d'achat reçue du serveur Roblox (PromptGamePassPurchaseFinished) : on note la possession puis on
--- revérifie sans attendre.
+-- Confirmation d'achat reçue du serveur Roblox (PromptGamePassPurchaseFinished) : possession notée (affichage immédiat)
+-- mais `pending` : le prochain owns() interroge UserOwnsGamePassAsync (un achat refusé ou remboursé se corrige seul).
 function GamePassCore:onPurchased(userId: number, passId: number)
 	if self.gone[userId] then
 		return nil
@@ -82,7 +85,7 @@ function GamePassCore:onPurchased(userId: number, passId: number)
 		if pass.id ~= 0 and pass.id == passId then
 			local perUser = self.cache[userId] or {}
 			self.cache[userId] = perUser
-			perUser[key] = { owned = true, at = self.deps.now() }
+			perUser[key] = { owned = true, pending = true, at = self.deps.now() }
 			return key
 		end
 	end

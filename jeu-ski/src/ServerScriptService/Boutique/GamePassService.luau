@@ -86,6 +86,7 @@ function GamePassService.init(deps)
 		end
 		if wasPurchased then
 			core:onPurchased(player.UserId, passId)
+			task.spawn(core.owns, core, player.UserId, key, true) -- vérification serveur sans attendre
 			deps_.history.recordGamePass(player, key, Products.GamePasses[key].robux, passId)
 			task.spawn(GamePassService.syncItems, player)
 		end

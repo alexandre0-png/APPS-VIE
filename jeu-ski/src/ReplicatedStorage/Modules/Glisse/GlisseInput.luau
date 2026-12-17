@@ -69,9 +69,9 @@ function GlisseInput.update(state: any, raw: any, dt: number): any
 	-- Clavier : rampes (tapoter = virage léger, maintenir = virage appuyé)
 	local kTarget = (if raw.right then 1 else 0) - (if raw.left then 1 else 0)
 	local ramp = ic.keyboardSteerRampUp
-	if state.assist then
-		ramp *= state.cfg.assist.steerRampMult
-	end
+	-- assistance : booléen (pleine) ou niveau 0..1 (réglage off / light / strong)
+	local ak = if state.assist == true then 1 elseif type(state.assist) == "number" and state.assist == state.assist then clamp(state.assist, 0, 1) else 0
+	ramp *= 1 + (state.cfg.assist.steerRampMult - 1) * ak
 	local movingOut = math.abs(kTarget) > math.abs(state.keySteer) and (kTarget == 0 or kTarget * state.keySteer >= 0)
 	local rate = if movingOut then ramp else ic.keyboardSteerReturn
 	state.keySteer = approach(state.keySteer, kTarget, rate * dt)

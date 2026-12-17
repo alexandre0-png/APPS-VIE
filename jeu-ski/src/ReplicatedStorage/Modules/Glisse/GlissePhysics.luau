@@ -116,14 +116,37 @@ function Physics.yawOf(v: Vec): number
 	return math.atan2(-v.X, -v.Z)
 end
 
--- Contexte : configuration, type vecteur, discipline, assistance.
-function Physics.newContext(cfg: any, V: any, discipline: string, assist: boolean?): any
+-- Niveau d'assistance 0..1 : booléen (true = 1, compatibilité), nombre borné, ou réglage « off » | « light » | « strong »
+-- (cfg.assist.levels). Chaque aide est interpolée entre « sans » (0) et « pleine » (1).
+function Physics.assistLevel(cfg: any, assist: any): number
+	if assist == true then
+		return 1
+	elseif type(assist) == "number" and assist == assist then
+		return clamp(assist, 0, 1)
+	elseif type(assist) == "string" then
+		local lv = cfg.assist.levels and cfg.assist.levels[assist]
+		return if type(lv) == "number" then clamp(lv, 0, 1) else 0
+	end
+	return 0
+end
+
+-- Change l'assistance d'un contexte existant (réglage modifié en pleine descente : effet à l'image suivante).
+function Physics.setAssist(ctx: any, assist: any)
+	local k = Physics.assistLevel(ctx.cfg, assist)
+	ctx.assistK = k
+	ctx.assist = k > 0
+end
+
+-- Contexte : configuration, type vecteur, discipline, assistance (voir assistLevel).
+function Physics.newContext(cfg: any, V: any, discipline: string, assist: any): any
 	assert(cfg.disciplines[discipline], "discipline inconnue : " .. tostring(discipline))
+	local k = Physics.assistLevel(cfg, assist)
 	return {
 		cfg = cfg,
 		V = V,
 		discipline = discipline,
-		assist = assist == true,
+		assist = k > 0,
+		assistK = k,
 		up = V.new(0, 1, 0),
 		zero = V.new(0, 0, 0),
 	}
@@ -207,9 +230,7 @@ end
 
 local function toleranceMult(ctx: any, s: any): number
 	local m = 1
-	if ctx.assist then
-		m *= ctx.cfg.assist.crashThresholdMult
-	end
+	m *= lerp(1, ctx.cfg.assist.crashThresholdMult, ctx.assistK or 0)
 	if s.grace > 0 then
 		m *= ctx.cfg.crash.graceMult
 	end
@@ -218,7 +239,8 @@ end
 
 local function speedCap(ctx: any): number
 	local cap = ctx.cfg.world.maxSpeed
-	if ctx.assist then
+	if (ctx.assistK or 0) > 0 then
+		-- plafond débutant ENTIER dès qu'une aide est active (équité en course : aucune aide sans contrepartie)
 		cap = math.min(cap, ctx.cfg.assist.speedCap)
 	end
 	return cap
@@ -325,8 +347,9 @@ local function land(ctx: any, s: any, g: GroundSample, n: Vec, height: number, e
 	end
 	local tol = toleranceMult(ctx, s)
 	local yawTol = disc.maxLandYaw * tol
-	if ctx.assist then
-		yawTol *= ctx.cfg.assist.landYawMult / ctx.cfg.assist.crashThresholdMult
+	if (ctx.assistK or 0) > 0 then
+		local a = ctx.cfg.assist
+		yawTol *= lerp(1, a.landYawMult, ctx.assistK) / lerp(1, a.crashThresholdMult, ctx.assistK)
 	end
 	local impactTol = disc.maxLandImpact * snow.landSoftness * tol
 	s.pos = s.pos - n * height
@@ -439,7 +462,7 @@ local function airStep(ctx: any, s: any, inp: Input, h: number)
 	local hd = safeUnit(hv, nil)
 	local noInput = math.abs(inp.steer) < 0.1 and math.abs(inp.spin or 0) < 0.1
 	if hd and noInput and hv.Magnitude > 4 then
-		local align = disc.airAlignRate + (if ctx.assist then cfg.assist.airAutoAlign else 0)
+		local align = disc.airAlignRate + cfg.assist.airAutoAlign * (ctx.assistK or 0)
 		local target = Physics.yawOf(hd)
 		if disc.allowSwitchLanding and math.abs(wrapAngle(target - s.yaw)) > PI / 2 then
 			target = wrapAngle(target + PI) -- planche : on se réaligne sur l'axe le plus proche (switch)
@@ -576,9 +599,7 @@ local function groundStep(ctx: any, s: any, inp: Input, g: GroundSample, n: Vec,
 	end
 	grip *= 1 - cfg.stability.gripPenalty * (1 - clamp(s.stability, 0, 1))
 	local eff = lerp(disc.flatEff, disc.carveEff * snow.carveEff, edgeAbs)
-	if ctx.assist then
-		eff += cfg.assist.carveHelp
-	end
+	eff += cfg.assist.carveHelp * (ctx.assistK or 0)
 	eff = clamp(lerp(eff, disc.skidEff, skidFactor), 0, 0.995)
 	local vT0 = vT
 	local vTgrip = vT * math.exp(-grip * h)
@@ -633,7 +654,7 @@ local function groundStep(ctx: any, s: any, inp: Input, g: GroundSample, n: Vec,
 	local sr = (speed / refS) ^ 2
 	local stressEdge = math.max(edgeAbs, skidFactor)
 	local lossRate = snow.stabilityLoss * sr * (if snow.bump > 0 then 1 else 0.4 + 0.6 * stressEdge)
-	local recover = disc.stabilityRecover * (if ctx.assist then cfg.assist.stabilityRecoverMult else 1)
+	local recover = disc.stabilityRecover * lerp(1, cfg.assist.stabilityRecoverMult, ctx.assistK or 0)
 	s.stability = clamp(s.stability + (recover - lossRate) * h, -1, 1)
 
 	-- Bosses procédurales (visuel / caméra)
