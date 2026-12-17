@@ -45,14 +45,14 @@ function EventsScreen.render(container: Instance, ctx)
 			end
 		end
 		if failed then
-			W.label(ctx, scroll, { text = ctx.t("ui.events.error.body"), size = 18, color = DANGER_LIGHT, height = 50 })
+			W.label(ctx, scroll, { text = ctx.t("ui.events.error.body"), style = "body", color = DANGER_LIGHT, height = 50 })
 			return
 		end
 		if not rows then
 			return
 		end
 		if #rows == 0 then
-			W.label(ctx, scroll, { text = ctx.t("ui.events.empty.body"), size = 18, height = 50 })
+			W.label(ctx, scroll, { text = ctx.t("ui.events.empty.body"), style = "body", height = 50 })
 			return
 		end
 		local now = workspace:GetServerTimeNow()
@@ -85,9 +85,8 @@ function EventsScreen.render(container: Instance, ctx)
 			})
 			local label = W.label(ctx, body, {
 				text = detailText(e, now),
-				size = 17,
-				number = true,
-				dark = not light,
+				style = if light then "body" else "bodyDark",
+				size = 18,
 				color = if light then p.gold else nil,
 				sizeUDim = UDim2.new(1, -textX, 0.5, 0),
 				position = UDim2.new(0, textX, 0.5, 0),

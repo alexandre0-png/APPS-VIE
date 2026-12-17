@@ -55,7 +55,7 @@ function TutorialView.build(ctx, tutorial, env)
 	local _, panelBody = W.panel(ctx, card, { variant = "ice", name = "Panel" })
 	W.list(panelBody, true, gap)
 
-	local progress = W.label(ctx, panelBody, { text = "", size = 16, bold = true, height = LINE.progress, order = 1, name = "Progress" })
+	local progress = W.label(ctx, panelBody, { text = "", style = "caption", height = LINE.progress, order = 1, name = "Progress" })
 	local bar, barCtl = W.bar(ctx, panelBody, {
 		value = 0,
 		variant = "gold",
@@ -63,9 +63,9 @@ function TutorialView.build(ctx, tutorial, env)
 		order = 2,
 		name = "ProgressBar",
 	})
-	local title = W.label(ctx, panelBody, { text = "", size = 26, title = true, height = LINE.title, order = 3, name = "Title" })
-	local body = W.label(ctx, panelBody, { text = "", size = 18, height = LINE.body, order = 4, alignY = Enum.TextYAlignment.Top, name = "Body" })
-	local hint = W.label(ctx, panelBody, { text = "", size = 16, bold = true, color = Theme.p.gold, height = LINE.hint, order = 5, name = "Hint" })
+	local title = W.label(ctx, panelBody, { text = "", style = "heading", size = 26, height = LINE.title, order = 3, name = "Title" })
+	local body = W.label(ctx, panelBody, { text = "", style = "body", size = 18, height = LINE.body, order = 4, alignY = Enum.TextYAlignment.Top, name = "Body" })
+	local hint = W.label(ctx, panelBody, { text = "", style = "caption", color = Theme.p.gold, height = LINE.hint, order = 5, name = "Hint" })
 	local buttons = W.frame(panelBody, { Size = UDim2.new(1, 0, 0, ctx.size(48)), LayoutOrder = 6, Name = "Buttons" })
 	W.list(buttons, false, ctx.px(8))
 

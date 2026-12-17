@@ -42,7 +42,7 @@ function SettingsScreen.render(container: Instance, ctx, env)
 			name = "Group",
 		})
 		W.list(body, true, rowGap)
-		W.label(ctx, body, { text = titleText, size = 24, title = true, dark = true, height = 30, order = 0, name = "GroupTitle" })
+		W.label(ctx, body, { text = W.upper(titleText), style = "section", size = 24, dark = true, height = 30, order = 0, name = "GroupTitle" })
 		return body
 	end
 
@@ -73,9 +73,7 @@ function SettingsScreen.render(container: Instance, ctx, env)
 		end
 		W.label(ctx, row, {
 			text = labelText,
-			size = 20,
-			dark = true,
-			bold = true,
+			style = "bodyDark",
 			position = UDim2.new(0, offset, 0, 0),
 			sizeUDim = UDim2.new(labelFrac, -4 - offset, 1, 0),
 			name = "Name",

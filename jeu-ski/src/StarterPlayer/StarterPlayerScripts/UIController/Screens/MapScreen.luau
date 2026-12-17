@@ -69,7 +69,7 @@ function MapScreen.render(container: Instance, ctx, env)
 	local filter = {} -- set de difficultés actives (vide = toutes)
 	local selected = nil -- entité sélectionnée
 
-	local title = W.label(ctx, sideScroll, { text = ctx.t("ui.map.title"), size = 26, title = true, height = 34, order = 1 })
+	local title = W.label(ctx, sideScroll, { text = ctx.t("ui.map.title"), style = "heading", size = 26, height = 34, order = 1 })
 	local progress = W.label(ctx, sideScroll, { text = "", size = 18, bold = true, height = 26, order = 2 })
 	local progressBar, progressCtl = W.bar(ctx, sideScroll, {
 		value = 0,
@@ -87,9 +87,8 @@ function MapScreen.render(container: Instance, ctx, env)
 	})
 	local info = W.label(ctx, infoBody, {
 		text = "",
+		style = "bodyDark",
 		size = 18,
-		dark = true,
-		bold = true,
 		sizeUDim = UDim2.fromScale(1, 1),
 		name = "Info",
 	})
@@ -204,7 +203,7 @@ function MapScreen.render(container: Instance, ctx, env)
 			end
 		end
 		if #model.runs == 0 and #model.lifts == 0 and #model.pois == 0 then
-			W.label(ctx, runBox, { text = ctx.t("ui.map.empty.body"), size = 18, height = 60, order = 1 })
+			W.label(ctx, runBox, { text = ctx.t("ui.map.empty.body"), style = "body", height = 60, order = 1 })
 		end
 	end
 

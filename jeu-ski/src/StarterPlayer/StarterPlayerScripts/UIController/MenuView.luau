@@ -9,7 +9,6 @@ local TweenService = game:GetService("TweenService")
 local Players = game:GetService("Players")
 
 local UI = require(ReplicatedStorage.Config.UI)
-local SkinModel = require(ReplicatedStorage.Shared.UI.SkinModel)
 local State = require(script.Parent.State)
 local Theme = require(script.Parent.Theme)
 local W = require(script.Parent.Widgets)
@@ -84,7 +83,8 @@ function MenuView.build(ctx, menu, env)
 	titleBar.ZIndex = 5
 	W.create("UISizeConstraint", { MaxSize = Vector2.new(ctx.px(520), titleH), MinSize = Vector2.new(ctx.px(220), titleH) }, titleBar)
 	for _, d in titleBar:GetDescendants() do
-		if d:IsA("GuiObject") then
+		-- L'ombre d'un titre (copie sœur « Shadow ») reste sous son texte : le label la recale lui-même.
+		if d:IsA("GuiObject") and d.Name ~= "Shadow" then
 			d.ZIndex += 4
 		end
 	end
@@ -212,34 +212,19 @@ function MenuView.build(ctx, menu, env)
 		end
 	end
 
-	-- Compteurs du portefeuille : décompte animé vers la nouvelle valeur (immédiat si « réduire les effets »).
+	-- Compteurs du portefeuille : décompte animé vers la nouvelle valeur, avec rebond à l'arrivée (immédiat si « réduire les effets »).
 	local shown = { coins = 0, tokens = 0 }
-	local counterToken = 0
+	local cancels: { () -> () } = {}
 	local function setWallet(animate: boolean)
-		counterToken += 1
-		local token = counterToken
+		for _, cancel in cancels do
+			cancel()
+		end
+		cancels = {}
 		local toCoins, toTokens = State.wallet.coins, State.wallet.tokens
-		local function write(coins: number, tokens: number)
-			shown.coins, shown.tokens = coins, tokens
-			coinsLabel.Text = string.format("%d", coins)
-			tokensLabel.Text = string.format("%d", tokens)
-		end
-		if not animate or ctx.reduceMotion() then
-			write(toCoins, toTokens)
-			return
-		end
-		local fromCoins, fromTokens = shown.coins, shown.tokens
-		task.spawn(function()
-			local startedAt = os.clock()
-			while counterToken == token and gui.Parent do
-				local t = (os.clock() - startedAt) / UI.Anim.Counter
-				write(SkinModel.countValue(fromCoins, toCoins, t), SkinModel.countValue(fromTokens, toTokens, t))
-				if t >= 1 then
-					break
-				end
-				RunService.RenderStepped:Wait()
-			end
-		end)
+		local fromCoins, fromTokens = if animate then shown.coins else toCoins, if animate then shown.tokens else toTokens
+		shown.coins, shown.tokens = toCoins, toTokens
+		table.insert(cancels, W.countTo(ctx, coinsLabel, fromCoins, toCoins, ctx.number))
+		table.insert(cancels, W.countTo(ctx, tokensLabel, fromTokens, toTokens, ctx.number))
 	end
 
 	local fading = false
@@ -307,7 +292,7 @@ function MenuView.build(ctx, menu, env)
 			end
 			navTags[id].Visible = soon
 		end
-		titleLabel.Text = ctx.t("ui.nav." .. menu.current .. ".btn")
+		W.setTitle(ctx, titleLabel, ctx.t("ui.nav." .. menu.current .. ".btn"))
 		if renderedId ~= menu.current or renderedStatus ~= menu:status(menu.current) then
 			renderScreen(menu.current)
 		end
@@ -357,7 +342,9 @@ function MenuView.build(ctx, menu, env)
 		menu.onChange = nil
 		walletConn.disconnect()
 		focusConn:Disconnect()
-		counterToken += 1
+		for _, cancel in cancels do
+			cancel()
+		end
 		clearContent()
 		gui:Destroy()
 	end

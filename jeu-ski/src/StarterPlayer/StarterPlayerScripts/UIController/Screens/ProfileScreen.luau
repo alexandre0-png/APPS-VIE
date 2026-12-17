@@ -47,9 +47,9 @@ function ProfileScreen.render(container: Instance, ctx)
 	local function update()
 		loading.Visible = not State.profileLoaded
 		rows.discipline.Text = ctx.t("ui.hud.discipline_" .. State.discipline .. ".label")
-		rows.coins.Text = string.format("%d", State.wallet.coins)
-		rows.tokens.Text = string.format("%d", State.wallet.tokens)
-		rows.xp.Text = string.format("%d", State.wallet.xp)
+		rows.coins.Text = ctx.number(State.wallet.coins)
+		rows.tokens.Text = ctx.number(State.wallet.tokens)
+		rows.xp.Text = ctx.number(State.wallet.xp)
 	end
 	update()
 	local conn = State.changed:connect(update)

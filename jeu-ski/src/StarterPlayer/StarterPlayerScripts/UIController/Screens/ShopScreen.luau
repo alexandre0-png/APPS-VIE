@@ -166,10 +166,9 @@ function ShopScreen.render(container: Instance, ctx, env)
 			})
 			W.icon(detail, "icon_coin", { size = ctx.px(22), order = 2 })
 			W.label(ctx, detail, {
-				text = tostring(e.price),
-				size = 17,
-				number = true,
-				dark = true,
+				text = ctx.number(e.price),
+				size = 20,
+				style = "price",
 				sizeUDim = UDim2.new(0.4, 0, 1, 0),
 				order = 3,
 				name = "Price",

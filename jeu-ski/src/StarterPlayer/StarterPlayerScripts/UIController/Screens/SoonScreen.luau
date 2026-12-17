@@ -15,8 +15,8 @@ function SoonScreen.render(container: Instance, ctx, screenId: string)
 	W.icon(box, "icon_snowflake", { size = ctx.px(96), color = FROST_TINT, order = 1, name = "Flake" })
 	W.label(ctx, box, {
 		text = ctx.t("ui.nav." .. screenId .. ".btn"),
+		style = "heading",
 		size = 34,
-		title = true,
 		height = 46,
 		alignX = Enum.TextXAlignment.Center,
 		order = 2,
@@ -29,24 +29,23 @@ function SoonScreen.render(container: Instance, ctx, screenId: string)
 	})
 	tag.Name = "SoonTag"
 	W.label(ctx, tagBody, {
-		text = ctx.t("ui.soon.tag"),
-		size = 20,
-		title = true,
+		text = W.upper(ctx.t("ui.soon.tag")),
+		style = "section",
 		color = p.gold,
 		alignX = Enum.TextXAlignment.Center,
 		sizeUDim = UDim2.fromScale(1, 1),
 	})
 	W.label(ctx, box, {
 		text = ctx.t("ui.soon.title"),
+		style = "heading",
 		size = 24,
-		bold = true,
 		height = 34,
 		alignX = Enum.TextXAlignment.Center,
 		order = 4,
 	})
 	W.label(ctx, box, {
 		text = ctx.t("ui.soon.body"),
-		size = 18,
+		style = "body",
 		height = 90,
 		alignX = Enum.TextXAlignment.Center,
 		alignY = Enum.TextYAlignment.Top,

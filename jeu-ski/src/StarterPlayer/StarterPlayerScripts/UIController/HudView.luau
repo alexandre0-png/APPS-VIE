@@ -51,7 +51,7 @@ function HudView.build(ctx, hud, env)
 	local tl, tlBody = panel("TopLeft", Vector2.zero, UDim2.new(0, margin, 0, margin), UDim2.new(0, ctx.px(210), 0, ctx.px(rowH * 3 + 40)))
 	W.list(tlBody, true, 2)
 	local disciplineLabel = W.label(ctx, tlBody, { text = "", size = 18, color = c.TextDim, height = rowH, order = 1, name = "Discipline" })
-	local timerLabel = W.label(ctx, tlBody, { text = "", size = 34, number = true, height = rowH + 6, order = 2, name = "Timer" })
+	local timerLabel = W.label(ctx, tlBody, { text = "", size = 34, style = "numberBig", height = rowH + 6, order = 2, name = "Timer" })
 	local rankLabel = W.label(ctx, tlBody, { text = "", size = 18, bold = true, height = rowH, order = 3, name = "Rank" })
 
 	-- Haut centre : point de contrôle
@@ -91,7 +91,7 @@ function HudView.build(ctx, hud, env)
 	local scoreValue = W.label(ctx, rightBody, {
 		text = "",
 		size = 30,
-		number = true,
+		style = "numberBig",
 		height = rowH + 4,
 		order = 2,
 		alignX = Enum.TextXAlignment.Right,
@@ -114,7 +114,7 @@ function HudView.build(ctx, hud, env)
 	local speedValue = W.label(ctx, bottomBody, {
 		text = "",
 		size = 40,
-		number = true,
+		style = "numberBig",
 		alignX = Enum.TextXAlignment.Center,
 		sizeUDim = UDim2.new(1, 0, 0.68, 0),
 		name = "Value",
@@ -182,7 +182,7 @@ function HudView.build(ctx, hud, env)
 			setText(cpValue, "cpv", text)
 		end
 		setText(scoreTitle, "sct", ctx.t("ui.hud.score.label"))
-		setText(scoreValue, "scv", string.format("%d", hud.score))
+		setText(scoreValue, "scv", ctx.number(hud.score))
 		setText(comboValue, "cbv", ctx.t("ui.hud.combo.label") .. " " .. Hud.formatCombo(hud.combo))
 		if hud.combo ~= lastCombo then
 			if hud.combo > lastCombo and not ctx.reduceMotion() then

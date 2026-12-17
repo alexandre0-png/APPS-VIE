@@ -68,13 +68,13 @@ function EquipmentScreen.render(container: Instance, ctx, env)
 		end
 		local rows = ShopModel.equipment(Items, State.inventory, State.equipped, State.discipline)
 		if #rows == 0 then
-			W.label(ctx, list, { text = ctx.t("ui.equip.empty.body"), size = 18, height = 50, alignX = Enum.TextXAlignment.Center })
+			W.label(ctx, list, { text = ctx.t("ui.equip.empty.body"), style = "body", height = 50, alignX = Enum.TextXAlignment.Center })
 			return
 		end
 		local order = 0
 		for _, row in rows do
 			order += 1
-			W.label(ctx, list, { text = ctx.t("slot." .. row.slot), size = 22, title = true, height = 30, order = order })
+			W.label(ctx, list, { text = W.upper(ctx.t("slot." .. row.slot)), style = "section", height = 30, order = order })
 			for _, item in row.owned do
 				order += 1
 				local _, line = W.card(ctx, list, { sizeUDim = UDim2.new(1, 0, 0, ctx.size(68)), order = order, name = "Item_" .. item.id })

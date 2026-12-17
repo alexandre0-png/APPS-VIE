@@ -74,18 +74,18 @@ function MissionsScreen.render(container: Instance, ctx, env)
 			return order
 		end
 		if failed then
-			W.label(ctx, scroll, { text = ctx.t("ui.missions.error.body"), size = 18, color = DANGER_LIGHT, height = 60, order = nextOrder() })
+			W.label(ctx, scroll, { text = ctx.t("ui.missions.error.body"), style = "body", color = DANGER_LIGHT, height = 60, order = nextOrder() })
 			return
 		end
 		if loaded and model.count == 0 then
-			W.label(ctx, scroll, { text = ctx.t("ui.missions.empty.body"), size = 18, height = 60, order = nextOrder() })
+			W.label(ctx, scroll, { text = ctx.t("ui.missions.empty.body"), style = "body", height = 60, order = nextOrder() })
 			return
 		end
 		local now = os.time()
 		for _, kind in MissionsModel.Kinds do
 			local list = model.groups[kind]
 			if #list > 0 then
-				W.label(ctx, scroll, { text = ctx.t("ui.missions." .. kind .. ".title"), size = 26, title = true, color = p.gold, height = 36, order = nextOrder() })
+				W.label(ctx, scroll, { text = ctx.t("ui.missions." .. kind .. ".title"), style = "heading", size = 26, color = p.gold, height = 36, order = nextOrder() })
 				local countdown = MissionsModel.countdown(model.resets[kind], now)
 				if countdown and (kind == "daily" or kind == "weekly") then
 					W.label(ctx, scroll, {
@@ -117,15 +117,15 @@ function MissionsScreen.render(container: Instance, ctx, env)
 					})
 					local parts = {}
 					for _, part in MissionsModel.rewardParts(m.reward) do
-						table.insert(parts, if part.amount then string.format("%s %d", ctx.t(REWARD_LABEL[part.key]), part.amount) else ctx.t(REWARD_LABEL[part.key]))
+						table.insert(parts, if part.amount then ctx.t(REWARD_LABEL[part.key]) .. " " .. ctx.number(part.amount) else ctx.t(REWARD_LABEL[part.key]))
 					end
 					if m.steps > 1 then
 						table.insert(parts, 1, ctx.t("ui.missions.step.label", { n = m.step, total = m.steps }))
 					end
 					W.label(ctx, body, {
 						text = table.concat(parts, "  ·  "),
-						size = 15,
-						dark = true,
+						style = "bodyDark",
+						size = 16,
 						sizeUDim = UDim2.new(1, -(btnW + 8), 0.3, 0),
 						position = UDim2.new(0, 0, 0.32, 0),
 						name = "Rewards",

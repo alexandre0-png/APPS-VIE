@@ -4,9 +4,12 @@
 -- (panel, card, titleBar, iconButton, icon, tabs, input, toggle, bar, hearts, skin) renvoient l'instance racine puis, si utile, un contrôleur.
 -- Les boutons n'utilisent plus btn.Text : passer par W.setText(btn, texte) et W.setVariant(btn, variante).
 local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Theme = require(script.Parent.Theme)
+local UI = require(ReplicatedStorage.Config.UI)
 local SkinModel = require(ReplicatedStorage.Shared.UI.SkinModel)
+local TextModel = require(ReplicatedStorage.Shared.UI.TextModel)
 
 local W = {}
 local c = Theme.c
@@ -71,13 +74,69 @@ function W.outline(label: Instance, thickness: number?)
 end
 
 ----------------------------------------------------------------------------------------------------
--- Textes
+-- Textes (docs/TYPOGRAPHIE.md)
+local function hasLayout(parent: Instance): boolean
+	return parent:FindFirstChildOfClass("UIListLayout") ~= nil or parent:FindFirstChildOfClass("UIGridLayout") ~= nil
+end
+
+-- Ombre navy décalée derrière un texte (copie synchronisée). Ignorée si le parent a une mise en page automatique (la copie y prendrait une place).
+local function attachShadow(label: TextLabel, offset: number)
+	local parent = label.Parent
+	if not parent or offset <= 0 or hasLayout(parent) then
+		return
+	end
+	local shadow = W.create("TextLabel", {
+		Name = "Shadow",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Text = label.Text,
+		FontFace = label.FontFace,
+		TextScaled = true,
+		TextWrapped = true,
+		RichText = label.RichText,
+		TextColor3 = p.textOutline,
+		TextXAlignment = label.TextXAlignment,
+		TextYAlignment = label.TextYAlignment,
+		AnchorPoint = label.AnchorPoint,
+		Active = false,
+	}, parent)
+	W.create("UITextSizeConstraint", { MinTextSize = 1, MaxTextSize = 200 }, shadow)
+	local function sync()
+		shadow.Text = label.Text
+		shadow.RichText = label.RichText
+		shadow.Size = label.Size
+		shadow.Position = label.Position + UDim2.fromOffset(0, offset)
+		shadow.ZIndex = math.max(0, label.ZIndex - 1)
+		shadow.Visible = label.Visible
+		shadow.TextTransparency = 0.5 + 0.5 * label.TextTransparency
+		local constraint = label:FindFirstChildOfClass("UITextSizeConstraint")
+		local own = shadow:FindFirstChildOfClass("UITextSizeConstraint")
+		if constraint and own then
+			own.MaxTextSize = constraint.MaxTextSize
+			own.MinTextSize = constraint.MinTextSize
+		end
+	end
+	for _, prop in { "Text", "RichText", "Size", "Position", "ZIndex", "Visible", "TextTransparency" } do
+		label:GetPropertyChangedSignal(prop):Connect(sync)
+	end
+	label.Destroying:Connect(function()
+		shadow:Destroy()
+	end)
+	sync()
+end
+
 -- props : text, size, color, bold, title (FredokaOne), number (FredokaOne), dark (texte bleu sans contour, pour cartes claires),
--- outline (false pour désactiver), alignX/alignY, height, sizeUDim, position, anchor, order, name, visible.
+-- style ("title" | "heading" | "section" | "button" | "price" | "body" | "bodyDark" | "caption" | "numberBig" : police, dégradé, contour
+-- et ombre du style ; `size` surcharge la taille de base), outline (false pour désactiver), alignX/alignY, height, sizeUDim, position,
+-- anchor, order, name, visible, rich (RichText).
 function W.label(ctx, parent: Instance, props: { [string]: any })
-	local maxSize = ctx.font(props.size or 18)
-	local color: Color3 = props.color or (if props.dark then p.textDark else p.text)
-	local face = if props.title then Theme.fontTitle elseif props.number then Theme.fontNumber elseif props.bold then Theme.fontBold else Theme.fontRegular
+	local style = Theme.textStyle(props.style)
+	local baseSize: number = props.size or (if style then style.size else 18)
+	local maxSize = ctx.font(baseSize)
+	local dark = props.dark == true or (style ~= nil and style.dark == true)
+	local gradient = if style and style.gradient and props.color == nil then style.gradient else nil
+	local color: Color3 = props.color or (if gradient then Color3.new(1, 1, 1) elseif dark then p.textDark else p.text)
+	local face = if style then Theme.fontFor(style.font) elseif props.title then Theme.fontTitle elseif props.number then Theme.fontNumber elseif props.bold then Theme.fontBold else Theme.fontRegular
 	local label = W.create("TextLabel", {
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
@@ -86,6 +145,9 @@ function W.label(ctx, parent: Instance, props: { [string]: any })
 		FontFace = face,
 		TextScaled = true,
 		TextWrapped = true,
+		RichText = props.rich == true,
+		LineHeight = if style and style.lineHeight then style.lineHeight else 1,
+		TextTransparency = if style and style.alpha then style.alpha else 0,
 		TextXAlignment = props.alignX or Enum.TextXAlignment.Left,
 		TextYAlignment = props.alignY or Enum.TextYAlignment.Center,
 		Size = props.sizeUDim or UDim2.new(1, 0, 0, ctx.px(props.height or 28)),
@@ -96,10 +158,125 @@ function W.label(ctx, parent: Instance, props: { [string]: any })
 		Visible = props.visible ~= false,
 	}, parent)
 	W.create("UITextSizeConstraint", { MinTextSize = ctx.minFont, MaxTextSize = math.max(maxSize, ctx.minFont) }, label)
-	if props.outline ~= false and not props.dark and Theme.luminance(color) > 0.55 then
-		W.outline(label, if maxSize >= 28 then 3 else 2)
+	if gradient then
+		W.create("UIGradient", { Color = Theme.gradient(gradient), Rotation = 90 }, label)
+	end
+	if props.outline ~= false and (gradient ~= nil or (not dark and Theme.luminance(color) > 0.55)) then
+		local styleSize = if style then style.size else nil
+		local thickness = TextModel.stroke(maxSize, if style then style.stroke else nil, styleSize and ctx.font(styleSize), UI.Typography.StrokeRatio)
+		local stroke = W.outline(label, thickness)
+		if gradient then
+			-- le contour reste marine même quand le remplissage est en dégradé
+			W.create("UIGradient", { Color = ColorSequence.new(p.textOutline) }, stroke)
+		end
+		if style and style.shadow then
+			attachShadow(label, TextModel.shadow(maxSize, style.shadow, ctx.font(style.size)))
+		end
 	end
 	return label
+end
+
+-- Majuscules localisées d'un texte (ß -> SS, accents conservés) pour les sous-titres de section.
+function W.upper(text: string): string
+	return TextModel.upper(text)
+end
+
+-- Chiffre + unité plus petite (RichText). Le label doit avoir rich = true.
+function W.numberWithUnit(ctx, amount: number, unit: string, baseSize: number): string
+	return TextModel.withUnit(TextModel.number(amount, ctx.lang()), unit, ctx.font(baseSize), UI.Typography.UnitRatio)
+end
+
+-- Animations d'entrée en cours : valeurs d'arrivée mémorisées pour qu'un rejeu en plein fondu ne fige pas un titre à demi transparent.
+local titleEnters: { [Instance]: { tweens: { Tween }, position: UDim2, transparency: number, strokeTransparency: number } } = setmetatable({}, { __mode = "k" }) :: any
+
+-- Entrée d'un titre : fondu (texte et contour) + montée de quelques px (sans animation si « réduire les effets » ;
+-- sans montée dans une mise en page automatique, qui impose la position).
+function W.enterTitle(ctx, label: TextLabel)
+	if ctx.reduceMotion() then
+		return
+	end
+	local stroke = label:FindFirstChildOfClass("UIStroke")
+	local state = titleEnters[label]
+	if state then
+		for _, tween in state.tweens do
+			tween:Cancel()
+		end
+	else
+		state = { tweens = {}, position = label.Position, transparency = label.TextTransparency, strokeTransparency = if stroke then stroke.Transparency else 0 }
+		titleEnters[label] = state
+	end
+	local enter = UI.Typography.TitleEnter
+	local info = TweenInfo.new(enter.seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local rise = label.Parent ~= nil and not hasLayout(label.Parent)
+	label.TextTransparency = 1
+	if rise then
+		label.Position = state.position + UDim2.fromOffset(0, ctx.px(enter.rise))
+	end
+	local goal: { [string]: any } = { TextTransparency = state.transparency }
+	if rise then
+		goal.Position = state.position
+	end
+	local main = TweenService:Create(label, info, goal)
+	local tweens = { main }
+	if stroke then
+		stroke.Transparency = 1
+		table.insert(tweens, TweenService:Create(stroke, info, { Transparency = state.strokeTransparency }))
+	end
+	state.tweens = tweens
+	main.Completed:Connect(function(status: Enum.PlaybackState)
+		-- Une annulation (rejeu) déclenche aussi Completed : seule la fin réelle libère l'état.
+		if status == Enum.PlaybackState.Completed and titleEnters[label] == state then
+			titleEnters[label] = nil
+		end
+	end)
+	for _, tween in tweens do
+		tween:Play()
+	end
+end
+
+-- Change le texte d'un titre et rejoue son entrée.
+function W.setTitle(ctx, label: TextLabel, text: string)
+	if label.Text == text then
+		return
+	end
+	label.Text = text
+	W.enterTitle(ctx, label)
+end
+
+-- Compteur animé : défile de `from` à `to` (format(n) -> texte) avec un léger rebond d'échelle à l'arrivée. Retourne cancel().
+-- Sans animation si « réduire les effets ».
+function W.countTo(ctx, label: TextLabel, from: number, to: number, format: (number) -> string): () -> ()
+	if ctx.reduceMotion() or from == to then
+		label.Text = format(to)
+		local leftover = label:FindFirstChild("Bounce")
+		if leftover and leftover:IsA("UIScale") then
+			leftover.Scale = 1 -- un compteur annulé en plein rebond ne laisse pas le chiffre agrandi
+		end
+		return function() end
+	end
+	local bounce = label:FindFirstChild("Bounce")
+	local scale = if bounce and bounce:IsA("UIScale") then bounce else W.create("UIScale", { Name = "Bounce", Scale = 1 }, label)
+	local cancelled = false
+	local seconds = UI.Anim.Counter
+	local startedAt = os.clock()
+	task.spawn(function()
+		while not cancelled and label.Parent do
+			local t = (os.clock() - startedAt) / seconds
+			label.Text = format(SkinModel.countValue(from, to, t))
+			scale.Scale = TextModel.bounce((t - 0.7) / 0.3, UI.Typography.CounterBounce)
+			if t >= 1 then
+				break
+			end
+			RunService.RenderStepped:Wait()
+		end
+		if not cancelled then
+			label.Text = format(to)
+		end
+		scale.Scale = 1
+	end)
+	return function()
+		cancelled = true
+	end
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -243,8 +420,8 @@ function W.titleBar(ctx, parent: Instance, text: string, props: { [string]: any 
 	W.skin(root, "title_bar", s, { z = 1, absolute = true })
 	local label = W.label(ctx, root, {
 		text = text,
-		size = o.fontSize or 30,
-		title = true,
+		style = "title",
+		size = o.fontSize,
 		alignX = Enum.TextXAlignment.Center,
 		sizeUDim = UDim2.new(0.84, 0, 0.56, 0),
 		position = UDim2.new(0.08, 0, 0.22, 0),
@@ -284,6 +461,50 @@ function W.icon(parent: Instance, name: string, props: { [string]: any }?): Imag
 		end
 	end)
 	return img
+end
+
+-- Logo « SKI & SNOW BATTLE » (lettres de glace 3D). props : available (largeur libre, px), maxWidth (px), order, position, anchor, name.
+-- Jamais sous Typography.LogoMinWidth : sinon, ou si l'image échoue (en modération, absente), repli texte stylé (nom propre, jamais traduit).
+-- Retourne le cadre (Size = largeur x hauteur calculées).
+function W.logo(ctx, parent: Instance, props: { [string]: any })
+	local typo = UI.Typography
+	local available = props.available or props.maxWidth or typo.LogoMinWidth
+	local width = TextModel.logoWidth(available, typo.LogoMinWidth, props.maxWidth or available)
+	local textMode = width == nil
+	local w = width or math.max(available, 1)
+	local h = math.floor(w / typo.LogoAspect)
+	local root = W.frame(parent, {
+		Name = props.name or "Logo",
+		Size = UDim2.fromOffset(w, h),
+		Position = props.position or UDim2.new(),
+		AnchorPoint = props.anchor or Vector2.zero,
+		LayoutOrder = props.order or 0,
+	})
+	local text = W.label(ctx, root, {
+		text = typo.BrandName,
+		style = "title",
+		alignX = Enum.TextXAlignment.Center,
+		sizeUDim = UDim2.fromScale(1, 1),
+		name = "LogoText",
+		visible = textMode,
+	})
+	text.ZIndex = 2
+	if not textMode then
+		local img = W.create("ImageLabel", {
+			Name = "LogoImage",
+			BackgroundTransparency = 1,
+			Image = Theme.image("logo"),
+			ScaleType = Enum.ScaleType.Fit,
+			Size = UDim2.fromScale(1, 1),
+			ZIndex = 1,
+			Active = false,
+		}, root)
+		Theme.track(img, "logo", function()
+			img.Visible = false
+			text.Visible = true
+		end)
+	end
+	return root
 end
 
 ----------------------------------------------------------------------------------------------------

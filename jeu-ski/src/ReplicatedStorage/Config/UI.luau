@@ -206,6 +206,30 @@ UI.ReduceEffectsParticleFactor = 0.3
 
 ----------------------------------------------------------------------------------------------------
 -- Animations (secondes) ; ramenées à 0 si « réduire les effets ».
+----------------------------------------------------------------------------------------------------
+-- Typographie (docs/TYPOGRAPHIE.md) : styles de texte centralisés. Tailles en px à 1x ; couleurs RGB 0..255.
+-- gradient = { haut, bas } (UIGradient vertical) ; stroke = contour marine (px) ; shadow = décalage vertical de l'ombre marine à 50 % (px).
+UI.Typography = {
+	UnitRatio = 0.8, -- unités (pièces, pts, m) à 80 % du chiffre
+	StrokeRatio = 0.09, -- contour ≈ 9 % du corps quand le style n'impose rien
+	BrandName = "SKI & SNOW BATTLE", -- nom propre du jeu (repli du logo), jamais traduit
+	LogoMinWidth = 240, -- le logo n'est jamais affiché en dessous (px)
+	LogoAspect = 1495 / 628,
+	TitleEnter = { rise = 8, seconds = 0.18 },
+	CounterBounce = 1.12,
+	Styles = {
+		title = { size = 44, font = "title", gradient = { { 250, 253, 255 }, { 186, 224, 255 } }, stroke = 4, shadow = 4, lineHeight = 1.1 },
+		heading = { size = 30, font = "title", stroke = 3, shadow = 2, lineHeight = 1.1 },
+		section = { size = 22, font = "extrabold", stroke = 2, upper = true, lineHeight = 1.1 },
+		button = { size = 26, font = "title", stroke = 3 },
+		price = { size = 26, font = "title", gradient = { { 255, 214, 80 }, { 255, 176, 40 } }, stroke = 3, shadow = 2 },
+		body = { size = 20, font = "body", stroke = 2, lineHeight = 1.25 },
+		bodyDark = { size = 20, font = "body", dark = true, lineHeight = 1.25 },
+		caption = { size = 16, font = "body", stroke = 2, alpha = 0.2, lineHeight = 1.25 },
+		numberBig = { size = 56, font = "number", gradient = { { 250, 253, 255 }, { 186, 224, 255 } }, stroke = 5, shadow = 5 },
+	},
+}
+
 UI.Anim = { Fast = 0.12, Normal = 0.2, Open = 0.16, Counter = 0.5, ToastSeconds = 3.5 }
 
 return UI

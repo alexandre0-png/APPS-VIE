@@ -95,7 +95,7 @@ function BoardsScreen.render(container: Instance, ctx)
 
 	local function message(key: string, color: Color3?)
 		clear(list)
-		W.label(ctx, list, { text = ctx.t(key), size = 18, color = color, height = 50 })
+		W.label(ctx, list, { text = ctx.t(key), style = "body", color = color, height = 50 })
 	end
 
 	local function nameOf(row, label: TextLabel)
@@ -130,7 +130,7 @@ function BoardsScreen.render(container: Instance, ctx)
 	local function show(rows)
 		clear(list)
 		if #rows == 0 then
-			W.label(ctx, list, { text = ctx.t("ui.boards.empty.body"), size = 18, height = 50 })
+			W.label(ctx, list, { text = ctx.t("ui.boards.empty.body"), style = "body", height = 50 })
 			return
 		end
 		local me = Players.LocalPlayer.UserId
@@ -167,7 +167,7 @@ function BoardsScreen.render(container: Instance, ctx)
 				name = "Name",
 			})
 			nameOf(row, nameLabel)
-			local valueText = if kind == "race" then Hud.formatTime(UI.Hud, BoardModel.raceSeconds(row.value)) else ctx.t("ui.boards.wins.label", { n = math.floor(row.value) })
+			local valueText = if kind == "race" then Hud.formatTime(UI.Hud, BoardModel.raceSeconds(row.value)) else ctx.t("ui.boards.wins.label", { n = ctx.number(math.floor(row.value)) })
 			W.label(ctx, body, {
 				text = valueText,
 				size = 19,

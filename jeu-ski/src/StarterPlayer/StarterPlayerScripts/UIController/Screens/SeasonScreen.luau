@@ -30,7 +30,7 @@ function SeasonScreen.render(container: Instance, ctx, env)
 			return "–"
 		end
 		if r.coins then
-			return string.format("%s %d", ctx.t("ui.profile.coins.label"), r.coins)
+			return ctx.t("ui.profile.coins.label") .. " " .. ctx.number(r.coins)
 		end
 		local item = Items.byId(r.item)
 		return if item then ShopModel.displayName(item, ctx.t) else r.item
@@ -70,17 +70,16 @@ function SeasonScreen.render(container: Instance, ctx, env)
 			end
 		end
 		if failed then
-			W.label(ctx, scroll, { text = ctx.t("ui.season.error.body"), size = 18, color = c.Danger, height = 60, alignX = Enum.TextXAlignment.Center })
+			W.label(ctx, scroll, { text = ctx.t("ui.season.error.body"), style = "body", color = c.Danger, height = 60, alignX = Enum.TextXAlignment.Center })
 			return
 		end
 		if not season then
 			return -- chargement en cours
 		end
-		W.label(ctx, scroll, { text = ctx.t(season.nameKey), size = 28, title = true, height = 40, order = 1, alignX = Enum.TextXAlignment.Center })
+		W.label(ctx, scroll, { text = ctx.t(season.nameKey), style = "heading", size = 28, height = 40, order = 1, alignX = Enum.TextXAlignment.Center })
 		W.label(ctx, scroll, {
-			text = ctx.t("ui.season.tier.label", { n = season.tier, total = season.tiers }),
-			size = 20,
-			number = true,
+			text = W.upper(ctx.t("ui.season.tier.label", { n = season.tier, total = season.tiers })),
+			style = "section",
 			height = 28,
 			order = 2,
 			alignX = Enum.TextXAlignment.Center,
@@ -90,8 +89,8 @@ function SeasonScreen.render(container: Instance, ctx, env)
 		shownFraction = season.fraction
 		if season.pointsToNext > 0 then
 			W.label(ctx, scroll, {
-				text = ctx.t("ui.season.next.label", { n = math.ceil(season.pointsToNext) }),
-				size = 16,
+				text = ctx.t("ui.season.next.label", { n = ctx.number(math.ceil(season.pointsToNext)) }),
+				style = "caption",
 				height = 24,
 				order = 4,
 				alignX = Enum.TextXAlignment.Center,
@@ -125,17 +124,17 @@ function SeasonScreen.render(container: Instance, ctx, env)
 					Name = "Track_" .. track,
 				})
 				W.label(ctx, cell, {
-					text = ctx.t("ui.season." .. track .. ".label"),
+					text = W.upper(ctx.t("ui.season." .. track .. ".label")),
+					style = "section",
 					size = 14,
-					bold = true,
 					dark = true,
 					sizeUDim = UDim2.new(1, 0, 0, ctx.px(18)),
 					name = "TrackName",
 				})
 				W.label(ctx, cell, {
 					text = rewardText(reward),
+					style = "bodyDark",
 					size = 16,
-					dark = true,
 					sizeUDim = UDim2.new(1, 0, 0, ctx.px(26)),
 					position = UDim2.new(0, 0, 0, ctx.px(18)),
 					name = "Reward",

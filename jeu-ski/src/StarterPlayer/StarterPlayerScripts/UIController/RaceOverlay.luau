@@ -37,7 +37,7 @@ function RaceOverlay.build(ctx, env)
 		sizeUDim = UDim2.new(0, ctx.px(400), 0, ctx.px(72)),
 		visible = false,
 	})
-	local bannerText = W.label(ctx, bannerBody, { text = "", size = 30, title = true, alignX = Enum.TextXAlignment.Center, sizeUDim = UDim2.fromScale(1, 1) })
+	local bannerText = W.label(ctx, bannerBody, { text = "", style = "heading", size = 30, alignX = Enum.TextXAlignment.Center, sizeUDim = UDim2.fromScale(1, 1) })
 
 	local state = nil -- dernier RaceState normalisé
 	local battle = nil -- dernier BattleState normalisé (queued | countdown)
@@ -114,8 +114,8 @@ function RaceOverlay.build(ctx, env)
 		W.label(ctx, row, {
 			text = text,
 			size = size,
-			color = color or Theme.p.text,
-			number = bold == true,
+			color = color,
+			style = if bold == true then "heading" else "body",
 			alignX = Enum.TextXAlignment.Center,
 			sizeUDim = UDim2.new(1, -inset, 1, 0),
 			position = UDim2.new(0, inset, 0, 0),
@@ -145,12 +145,20 @@ function RaceOverlay.build(ctx, env)
 
 	-- Impulsion du texte du bandeau à chaque changement (décompte 3-2-1 animé) ; aucune animation si « réduire les effets ».
 	local bannerScale = W.create("UIScale", { Scale = 1 }, bannerText)
+	-- L'ombre du style (copie sœur) pulse avec le texte, sinon elle reste immobile derrière lui.
+	local bannerShadow = bannerBody:FindFirstChild("Shadow")
+	local shadowScale = if bannerShadow then W.create("UIScale", { Scale = 1 }, bannerShadow) else nil
 	local function pulse()
 		if ctx.reduceMotion() then
 			return
 		end
+		local back = TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 		bannerScale.Scale = 1.35
-		TweenService:Create(bannerScale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		TweenService:Create(bannerScale, back, { Scale = 1 }):Play()
+		if shadowScale then
+			shadowScale.Scale = 1.35
+			TweenService:Create(shadowScale, back, { Scale = 1 }):Play()
+		end
 	end
 
 	local function serverNow(): number
@@ -321,13 +329,13 @@ function RaceOverlay.build(ctx, env)
 					line(ctx.t("ui.battle.rank.label", { n = b.rank }), 20, nil, nil, "icon_trophy")
 				end
 				if b.score then
-					line(ctx.t("ui.battle.score.label", { n = b.score }), 18)
+					line(ctx.t("ui.battle.score.label", { n = ctx.number(b.score) }), 18)
 				end
 				if b.eliminations then
-					line(ctx.t("ui.battle.elims.label", { n = b.eliminations }), 18)
+					line(ctx.t("ui.battle.elims.label", { n = ctx.number(b.eliminations) }), 18)
 				end
 				if b.deaths then
-					line(ctx.t("ui.battle.deaths.label", { n = b.deaths }), 18)
+					line(ctx.t("ui.battle.deaths.label", { n = ctx.number(b.deaths) }), 18)
 				end
 				if b.reward then
 					line(ctx.t("ui.race.reward.label"), 18, nil, nil, "icon_coin")
@@ -394,7 +402,7 @@ function RaceOverlay.build(ctx, env)
 					line(ctx.t("ui.race.rank.label", { rank = f.rank, total = f.players }), 26, nil, true, "icon_trophy")
 				end
 				if f.total then
-					line(ctx.t("ui.freestyle.total.label", { n = f.total }), 22, nil, nil, "icon_star")
+					line(ctx.t("ui.freestyle.total.label", { n = ctx.number(f.total) }), 22, nil, nil, "icon_star")
 				end
 				if f.reward then
 					line(ctx.t("ui.race.reward.label"), 18, nil, nil, "icon_coin")
@@ -414,10 +422,10 @@ function RaceOverlay.build(ctx, env)
 		end
 		resetCard()
 		cardTitle(ctx.t("ui.freestyle.session.title"))
-		line(ctx.t("ui.freestyle.score.label", { n = r.score }), 26, nil, true, "icon_star")
-		line(ctx.t("ui.freestyle.tricks.label", { n = r.tricks }), 18)
-		line(ctx.t("ui.freestyle.combos.label", { n = r.combos }), 18)
-		line(ctx.t("ui.freestyle.bestcombo.label", { n = r.bestCombo }), 18)
+		line(ctx.t("ui.freestyle.score.label", { n = ctx.number(r.score) }), 26, nil, true, "icon_star")
+		line(ctx.t("ui.freestyle.tricks.label", { n = ctx.number(r.tricks) }), 18)
+		line(ctx.t("ui.freestyle.combos.label", { n = ctx.number(r.combos) }), 18)
+		line(ctx.t("ui.freestyle.bestcombo.label", { n = ctx.number(r.bestCombo) }), 18)
 		if r.rewarded then
 			line(ctx.t("ui.race.reward.label"), 18, nil, nil, "icon_coin")
 		end

@@ -27,8 +27,31 @@ end
 -- Polices : BuilderSans pour le texte courant, FredokaOne (arrondie, épaisse) pour titres et chiffres.
 Theme.fontRegular = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Medium)
 Theme.fontBold = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
+Theme.fontExtra = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.ExtraBold)
 Theme.fontTitle = Font.new("rbxasset://fonts/families/" .. UIAssets.Fonts.title .. ".json", Enum.FontWeight.Regular)
 Theme.fontNumber = Font.new("rbxasset://fonts/families/" .. UIAssets.Fonts.number .. ".json", Enum.FontWeight.Regular)
+
+-- Police d'un style de texte : "title" | "number" (FredokaOne), "extrabold" (BuilderSans ExtraBold), "body" (BuilderSans Medium).
+function Theme.fontFor(key: string): Font
+	if key == "title" then
+		return Theme.fontTitle
+	elseif key == "number" then
+		return Theme.fontNumber
+	elseif key == "extrabold" then
+		return Theme.fontExtra
+	end
+	return Theme.fontRegular
+end
+
+-- Style de texte centralisé (Config/UI.Typography.Styles) ou nil.
+function Theme.textStyle(name: string?): any
+	return if name then UI.Typography.Styles[name] else nil
+end
+
+-- Séquence verticale haut -> bas d'un dégradé de style ({ {r,g,b}, {r,g,b} }).
+function Theme.gradient(colors: { { number } }): ColorSequence
+	return ColorSequence.new(rgb(colors[1]), rgb(colors[2]))
+end
 
 -- Définition d'une image du kit (id, size, slice, padTop, pressedOffset) ou nil.
 function Theme.def(name: string): any
