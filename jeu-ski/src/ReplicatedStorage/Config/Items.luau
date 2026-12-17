@@ -194,6 +194,23 @@ add("poles_s1_bloom", "poles", "Bloom", "epic", "starter", "season", { season = 
 add("trail_s1_snowfall", "trail", "Snowfall", "epic", "starter", "season", { season = "S1" })
 add("badge_s1_gold", "badge", "Season One Gold", "legendary", "starter", "season", { season = "S1" })
 
+-- ===== Succès (Config/Achievements) : un badge cosmétique par succès sans objet existant (reward = id du succès) =====
+add("badge_ach_first_descent", "badge", "First Descent", "common", "starter", "reward", { reward = "first_descent" })
+add("badge_ach_descents_50", "badge", "Regular", "uncommon", "starter", "reward", { reward = "descents_50" })
+add("badge_ach_descents_250", "badge", "Local Legend", "rare", "starter", "reward", { reward = "descents_250" })
+add("badge_ach_podium_10", "badge", "Podium Regular", "rare", "starter", "reward", { reward = "podium_10" })
+add("badge_ach_tricks_10", "badge", "Trickster", "common", "starter", "reward", { reward = "tricks_10" })
+add("badge_ach_tricks_100", "badge", "Park Master", "rare", "starter", "reward", { reward = "tricks_100" })
+add("badge_ach_all_greens", "badge", "Green Complete", "uncommon", "starter", "reward", { reward = "all_greens" })
+add("badge_ach_all_blues", "badge", "Blue Complete", "rare", "starter", "reward", { reward = "all_blues" })
+add("badge_ach_night_run", "badge", "Night Owl", "uncommon", "starter", "reward", { reward = "night_run" })
+add("badge_ach_freeride_run", "badge", "Freerider", "rare", "starter", "reward", { reward = "freeride_run" })
+add("badge_ach_lifts_100", "badge", "Lift Addict", "uncommon", "starter", "reward", { reward = "lifts_100" })
+add("badge_ach_battle_win_5", "badge", "Snowball Champion", "rare", "starter", "reward", { reward = "battle_win_5" })
+add("badge_ach_slalom_20", "badge", "Gate Keeper", "uncommon", "starter", "reward", { reward = "slalom_20" })
+add("badge_ach_both_disciplines", "badge", "Two Boards", "common", "starter", "reward", { reward = "both_disciplines" })
+add("badge_ach_reputation_1000", "badge", "Well Known", "rare", "starter", "reward", { reward = "reputation_1000" })
+
 -- ===== Passe Station VIP (cosmétiques et confort ; voir Products.GamePasses.station_vip) =====
 add("helmet_vip", "helmet", "Station", "epic", "starter", "vip")
 add("bag_vip", "bag", "Station", "epic", "starter", "vip")

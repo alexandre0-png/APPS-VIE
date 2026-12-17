@@ -116,6 +116,127 @@ k("ui.settings.volume_sfx.label", "Effets", "Effects", "Efectos", "Effekte", "Ef
 k("ui.settings.volume_ambience.label", "Ambiance", "Ambience", "Ambiente", "Atmosphäre", "Ambiente", "Ambiente")
 k("ui.settings.volume_voice.label", "Voix", "Voice", "Voces", "Stimmen", "Vozes", "Voci")
 k("ui.settings.volume_announcer.label", "Annonces", "Announcements", "Anuncios", "Ansagen", "Anúncios", "Annunci")
+-- Succès (Config/Achievements) : titre et description
+k("ach.first_descent.title", "Première descente", "First descent", "Primer descenso", "Erste Abfahrt", "Primeira descida", "Prima discesa")
+k(
+	"ach.first_descent.desc",
+	"Termine ta première descente.",
+	"Finish your first descent.",
+	"Termina tu primer descenso.",
+	"Beende deine erste Abfahrt.",
+	"Termina a tua primeira descida.",
+	"Completa la tua prima discesa."
+)
+k("ach.descents_50.title", "Habitué", "Regular", "Habitual", "Stammgast", "Habitual", "Habitué")
+k("ach.descents_50.desc", "Termine 50 descentes.", "Finish 50 descents.", "Termina 50 descensos.", "Beende 50 Abfahrten.", "Termina 50 descidas.", "Completa 50 discese.")
+k("ach.descents_250.title", "Légende locale", "Local legend", "Leyenda local", "Lokale Legende", "Lenda local", "Leggenda locale")
+k("ach.descents_250.desc", "Termine 250 descentes.", "Finish 250 descents.", "Termina 250 descensos.", "Beende 250 Abfahrten.", "Termina 250 descidas.", "Completa 250 discese.")
+k("ach.first_race_win.title", "Premier succès en course", "First race win", "Primera victoria", "Erster Rennsieg", "Primeira vitória", "Prima vittoria")
+k("ach.first_race_win.desc", "Gagne une course.", "Win a race.", "Gana una carrera.", "Gewinne ein Rennen.", "Vence uma corrida.", "Vinci una gara.")
+k("ach.podium_10.title", "Habitué du podium", "Podium regular", "Habitual del podio", "Podium-Stammgast", "Habitual do pódio", "Habitué del podio")
+k("ach.podium_10.desc", "Monte 10 fois sur le podium.", "Reach the podium 10 times.", "Sube al podio 10 veces.", "Erreiche das Podium 10 Mal.", "Chega ao pódio 10 vezes.", "Sali sul podio 10 volte.")
+k("ach.first_freestyle_combo.title", "Premier gros combo", "First big combo", "Primer gran combo", "Erste große Kombo", "Primeiro grande combo", "Prima grande combo")
+k(
+	"ach.first_freestyle_combo.desc",
+	"Marque 1500 points sur une session freestyle.",
+	"Score 1500 points in a freestyle session.",
+	"Consigue 1500 puntos en una sesión de freestyle.",
+	"Erziele 1500 Punkte in einer Freestyle-Session.",
+	"Marca 1500 pontos numa sessão de freestyle.",
+	"Segna 1500 punti in una sessione freestyle."
+)
+k("ach.tricks_10.title", "Acrobate", "Trickster", "Acróbata", "Akrobat", "Acrobata", "Acrobata")
+k("ach.tricks_10.desc", "Réussis 10 figures.", "Land 10 tricks.", "Aterriza 10 trucos.", "Lande 10 Tricks.", "Aterra 10 manobras.", "Atterra 10 trick.")
+k("ach.tricks_100.title", "Maître du snowpark", "Park master", "Maestro del parque", "Parkmeister", "Mestre do parque", "Maestro dello snowpark")
+k("ach.tricks_100.desc", "Réussis 100 figures.", "Land 100 tricks.", "Aterriza 100 trucos.", "Lande 100 Tricks.", "Aterra 100 manobras.", "Atterra 100 trick.")
+k("ach.all_greens.title", "Toutes les vertes", "All green runs", "Todas las verdes", "Alle grünen Pisten", "Todas as verdes", "Tutte le verdi")
+k(
+	"ach.all_greens.desc",
+	"Descends chaque piste verte au moins une fois.",
+	"Ride every green run at least once.",
+	"Baja cada pista verde al menos una vez.",
+	"Fahre jede grüne Piste mindestens einmal.",
+	"Desce cada pista verde pelo menos uma vez.",
+	"Scendi ogni pista verde almeno una volta."
+)
+k("ach.all_blues.title", "Toutes les bleues", "All blue runs", "Todas las azules", "Alle blauen Pisten", "Todas as azuis", "Tutte le blu")
+k(
+	"ach.all_blues.desc",
+	"Descends chaque piste bleue au moins une fois.",
+	"Ride every blue run at least once.",
+	"Baja cada pista azul al menos una vez.",
+	"Fahre jede blaue Piste mindestens einmal.",
+	"Desce cada pista azul pelo menos uma vez.",
+	"Scendi ogni pista blu almeno una volta."
+)
+k("ach.night_run.title", "Oiseau de nuit", "Night owl", "Ave nocturna", "Nachteule", "Ave noturna", "Nottambulo")
+k(
+	"ach.night_run.desc",
+	"Termine une descente de nuit.",
+	"Finish a night descent.",
+	"Termina un descenso nocturno.",
+	"Beende eine Nachtabfahrt.",
+	"Termina uma descida noturna.",
+	"Completa una discesa notturna."
+)
+k("ach.freeride_run.title", "Freerider", "Freerider", "Freerider", "Freerider", "Freerider", "Freerider")
+k(
+	"ach.freeride_run.desc",
+	"Termine une descente hors-piste.",
+	"Finish a freeride descent.",
+	"Termina un descenso freeride.",
+	"Beende eine Freeride-Abfahrt.",
+	"Termina uma descida freeride.",
+	"Completa una discesa freeride."
+)
+k("ach.lifts_100.title", "Accro aux remontées", "Lift addict", "Adicto a los remontes", "Liftfan", "Viciado em telecadeiras", "Patito degli impianti")
+k("ach.lifts_100.desc", "Prends 100 remontées mécaniques.", "Ride 100 lifts.", "Sube a 100 remontes.", "Fahre 100 Lifte.", "Apanha 100 telecadeiras.", "Prendi 100 impianti.")
+k("ach.explore_all_zones.title", "Explorateur", "Explorer", "Explorador", "Entdecker", "Explorador", "Esploratore")
+k(
+	"ach.explore_all_zones.desc",
+	"Découvre tous les points d'intérêt de la montagne.",
+	"Discover every point of interest on the mountain.",
+	"Descubre todos los puntos de interés de la montaña.",
+	"Entdecke alle Sehenswürdigkeiten des Berges.",
+	"Descobre todos os pontos de interesse da montanha.",
+	"Scopri tutti i punti d'interesse della montagna."
+)
+k("ach.career_level_10.title", "Niveau 10", "Level 10", "Nivel 10", "Stufe 10", "Nível 10", "Livello 10")
+k("ach.career_level_10.desc", "Atteins le niveau 10.", "Reach level 10.", "Alcanza el nivel 10.", "Erreiche Stufe 10.", "Atinge o nível 10.", "Raggiungi il livello 10.")
+k("ach.career_level_30.title", "Niveau 30", "Level 30", "Nivel 30", "Stufe 30", "Nível 30", "Livello 30")
+k("ach.career_level_30.desc", "Atteins le niveau 30.", "Reach level 30.", "Alcanza el nivel 30.", "Erreiche Stufe 30.", "Atinge o nível 30.", "Raggiungi il livello 30.")
+k("ach.battle_win_5.title", "Champion de la bataille", "Snowball champion", "Campeón de bolas de nieve", "Schneeball-Champion", "Campeão das bolas de neve", "Campione di palle di neve")
+k(
+	"ach.battle_win_5.desc",
+	"Gagne 5 batailles de neige.",
+	"Win 5 snowball battles.",
+	"Gana 5 batallas de nieve.",
+	"Gewinne 5 Schneeballschlachten.",
+	"Vence 5 batalhas de neve.",
+	"Vinci 5 battaglie di neve."
+)
+k("ach.slalom_20.title", "Gardien des portes", "Gate keeper", "Guardián de las puertas", "Torwächter", "Guardião das portas", "Custode dei paletti")
+k("ach.slalom_20.desc", "Termine 20 slaloms.", "Finish 20 slaloms.", "Termina 20 eslálones.", "Beende 20 Slaloms.", "Termina 20 slaloms.", "Completa 20 slalom.")
+k("ach.both_disciplines.title", "Deux planches", "Two boards", "Dos tablas", "Zwei Bretter", "Duas pranchas", "Due tavole")
+k(
+	"ach.both_disciplines.desc",
+	"Descends à ski et en snowboard.",
+	"Ride on both skis and snowboard.",
+	"Baja con esquís y con snowboard.",
+	"Fahre mit Ski und Snowboard.",
+	"Desce de esquis e de snowboard.",
+	"Scendi con gli sci e con lo snowboard."
+)
+k("ach.reputation_1000.title", "Réputation établie", "Well known", "Bien conocido", "Bekannt", "Bem conhecido", "Ben noto")
+k(
+	"ach.reputation_1000.desc",
+	"Gagne 1000 points de réputation.",
+	"Earn 1000 reputation points.",
+	"Gana 1000 puntos de reputación.",
+	"Verdiene 1000 Rufpunkte.",
+	"Ganha 1000 pontos de reputação.",
+	"Guadagna 1000 punti reputazione."
+)
 k("ui.settings.camera_sensitivity.label", "Sensibilité caméra", "Camera sensitivity", "Sensibilidad de cámara", "Kameraempfindlichkeit", "Sensibilidade da câmara", "Sensibilità fotocamera")
 k("ui.settings.text_scale.label", "Taille du texte", "Text size", "Tamaño del texto", "Textgröße", "Tamanho do texto", "Dimensione del testo")
 k("ui.settings.assist.label", "Assistance", "Assist", "Asistencia", "Fahrhilfe", "Assistência", "Assistenza")

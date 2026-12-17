@@ -43,6 +43,15 @@ function Missions.report(player: Player, event: string, payload)
 	if not deps.playerData.isLoaded(player) then
 		return {}
 	end
+	-- Succès (cosmétiques) : mêmes événements serveur ; une erreur des succès n'affecte jamais les missions.
+	if deps.achievements then
+		task.spawn(function()
+			local okA, errA = pcall(deps.achievements.report, player, event, payload)
+			if not okA then
+				warn("[Missions] succès : " .. tostring(errA))
+			end
+		end)
+	end
 	local completed = {}
 	local ok = deps.playerData.update(player, "progression", function(section)
 		section.missions = section.missions or core:newState()

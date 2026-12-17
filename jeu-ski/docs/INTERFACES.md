@@ -472,3 +472,12 @@ Détail et choix d'équilibrage : `docs/PROGRESSION-RESSENTIE.md`. Toutes les va
 
 ### Réglage `text_scale` (taille du texte)
 `SetSetting("text_scale", n)` : curseur 0,85 à 1,3, pas 0,05, défaut 1 (`Config/UI.Settings.Spec.text_scale`). Validé et arrondi par `PlayerSettings` (hors bornes, NaN, infini : rejeté), persisté dans `PlayerData.settings.text_scale`. Test : `tests/settings.luau`. L'ajout au menu (Order/Groups/libellés) reste à Interface.
+
+## Succès et saison 1 (Économie)
+**Succès** (`Config/Achievements`, 20, service `Achievements`, cœur pur `AchievementsCore`). Récompense cosmétique seulement (objet Items de source `reward`, clé `reward` = id du succès ; jamais de pièces). Alimentés par `Missions.report` (mêmes événements serveur que les missions). Cibles « toutes les vertes / bleues » dérivées de `Config/Tracks`. Succès nuit/freeride : atteignables seulement quand Montagne livre une piste de nuit ou freeride ; un succès dont la couleur n'a aucune piste est ignoré (jamais obtenu).
+- `RequestAchievements` (Function c2s, 5/10 s, sans argument) → `{ list = { { id, titleKey, descKey, progress, target, done, item } } }`, ordre de la config. Textes `ach.<id>.title` et `ach.<id>.desc` (LocaleUI, 6 langues).
+- `AchievementUnlocked` (s2c) `{ id, titleKey, descKey, item, delivered }` : toast. `delivered=false` : objet en cours de remise (repris automatiquement).
+- Persistance : `PlayerData.progression.ach = { progress, seen, done, pending }` (normalisé et borné au chargement ; ancien profil sans champ accepté).
+
+**Saison 1** (`Config/Season`) : 50 paliers de 150 points (7 500), plafond 300 points/jour (au moins 25 jours). Piste premium = 13 cosmétiques, aucune pièce ; piste gratuite = pièces sur paliers impairs + 8 objets. Simulation : `docs/SIMULATION-SAISON.txt`.
+- **Fin de saison sans perte** : au changement de saison, les récompenses atteintes et non réclamées passent dans `progression.season.pending` (la piste premium seulement si elle était achetée) et restent récupérables sans limite ; la définition de l'ancienne saison est conservée dans `Season.Archive`. `preview(...)` renvoie `past = { { key, season, track, tier, reward } }` (triés) ; `SeasonClaimPast(key)` (Function c2s, `"<saison>:<piste>:<palier>"`, 10/10 s) renvoie `{ ok, err? }` comme `SeasonClaim`. Historique par saison : `progression.season.history[saison] = { tier, premium }`.
