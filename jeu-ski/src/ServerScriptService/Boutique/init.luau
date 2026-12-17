@@ -101,6 +101,7 @@ function Boutique.init(deps)
 		-- Une seule fenêtre d'achat à la fois par joueur (pas de double paiement par double clic).
 		local now = os.clock()
 		if lastPrompt[player] and now - lastPrompt[player] < 1.5 then
+			announce(player, kind, key, "cancelled", nil) -- le client ne reste jamais en « chargement » sans réponse
 			return
 		end
 		lastPrompt[player] = now
@@ -111,6 +112,7 @@ function Boutique.init(deps)
 			ok, err = Boutique.Products.prompt(player, key)
 		end
 		if not ok then
+			announce(player, kind, key, "failed", nil) -- refus (hors vente, déjà possédé…) : fin immédiate de l'attente client
 			router.fire(Names.Notify, player, "shop.err." .. ErrorCodes.code(err))
 		end
 	end)
