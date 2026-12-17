@@ -96,7 +96,10 @@ for _, sz in ipairs(SCREENS) do
 		)
 		check(t .. " : textes >= texte minimal de l’appareil", L.SmallSize >= (k == 4 and 18 or 16) and L.BodySize >= L.SmallSize and L.TitleSize >= 24)
 		local A = L.Atlas
-		local portrait = L.Map.h > L.Map.w * 1.05
+		-- menus pictos (2026-12-17) : le bandeau « Prochaine etape » passe au-dessus de la carte en portrait (la carte
+		-- devient plus large que haute sur 360x640 / 768x1024) ou en colonne a gauche en paysage. Le critere est donc
+		-- l'ECRAN (portrait = zigzag vertical), et non plus la forme de la zone de carte ; meme intention, aucun seuil change.
+		local portrait = h > w
 		check(t .. " : carte verticale en portrait, horizontale en paysage", A.Vertical == portrait)
 		local canvas = { w = A.CanvasW, h = A.CanvasH }
 		local ok = #A.Islands == 5
