@@ -135,10 +135,14 @@ WorldLife.Pedestrians = {
 -- `maxParts` : plafond de pièces de piquets vivantes (modèle = 5 pièces, repli procédural = 1 pièce).
 WorldLife.Poles = {
 	enabled = true,
-	spacing = 60, -- studs entre deux piquets le long de la piste
+	spacing = 60, -- studs entre deux piquets de limite le long de la piste
 	maxParts = { pc = 250, mobile = 120 },
 	radius = { pc = 420, mobile = 260 },
 	fallbackHeight = 5,
+	-- Piquets de bord de piste (procéduraux, couleur de difficulté, 1 pièce) : même méthode, plafond séparé.
+	edgeSpacing = 20,
+	edgeMaxParts = { pc = 220, mobile = 110 },
+	edgeRadius = { pc = 300, mobile = 180 },
 }
 
 -- Passagers figurants des remontées (LiftVisuals) : part de porteurs occupés par type de remontée (déterministe), cosmétique local.

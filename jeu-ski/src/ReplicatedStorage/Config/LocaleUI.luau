@@ -1795,6 +1795,54 @@ k(
 	"Missione completata: {title}"
 )
 
+k("ui.map.gostart.btn", "Aller au départ", "Go to start", "Ir a la salida", "Zum Start", "Ir para a partida", "Vai alla partenza")
+k("ui.map.gostart.wait.btn", "Patienter…", "Please wait…", "Espera…", "Bitte warten…", "Aguarde…", "Attendi…")
+k("ui.map.gostart.ok.body", "En route vers le départ", "Heading to the start", "De camino a la salida", "Auf dem Weg zum Start", "A caminho da partida", "In viaggio verso la partenza")
+k(
+	"ui.map.gostart.licence.body",
+	"Licence ou niveau insuffisant pour cette piste",
+	"Licence or level too low for this run",
+	"Licencia o nivel insuficiente para esta pista",
+	"Lizenz oder Level für diese Piste zu niedrig",
+	"Licença ou nível insuficiente para esta pista",
+	"Licenza o livello insufficiente per questa pista"
+)
+k(
+	"ui.map.gostart.busy.body",
+	"Impossible pendant une course, une remontée, une bataille ou une chute",
+	"Not possible during a race, lift ride, battle or fall",
+	"No es posible durante una carrera, un remonte, una batalla o una caída",
+	"Nicht möglich während Rennen, Liftfahrt, Kampf oder Sturz",
+	"Impossível durante corrida, subida, batalha ou queda",
+	"Non possibile durante gara, risalita, battaglia o caduta"
+)
+k(
+	"ui.map.gostart.area.body",
+	"Montez d'abord jusqu'au départ : rendez-vous à l'arrivée de la remontée",
+	"Ride up first: go to the lift's top station",
+	"Sube primero: ve a la llegada del remonte",
+	"Fahre zuerst hoch: geh zur Bergstation",
+	"Suba primeiro: vá à chegada do teleférico",
+	"Sali prima: vai all'arrivo della risalita"
+)
+k(
+	"ui.map.gostart.cooldown.body",
+	"Un instant avant la prochaine demande",
+	"One moment before the next request",
+	"Un momento antes de la siguiente solicitud",
+	"Einen Moment bis zur nächsten Anfrage",
+	"Um instante antes do próximo pedido",
+	"Un momento prima della prossima richiesta"
+)
+k(
+	"ui.map.gostart.closed.body",
+	"Cette piste n'est pas ouverte",
+	"This run is not open",
+	"Esta pista no está abierta",
+	"Diese Piste ist nicht geöffnet",
+	"Esta pista não está aberta",
+	"Questa pista non è aperta"
+)
 k("ui.map.tab_map.btn", "Carte", "Map", "Mapa", "Karte", "Mapa", "Mappa")
 k("ui.map.tab_book.btn", "Carnet", "Journal", "Diario", "Notizbuch", "Diário", "Taccuino")
 k("ui.map.book.title", "Carnet de découvertes", "Discovery journal", "Diario de descubrimientos", "Entdeckungsbuch", "Diário de descobertas", "Taccuino delle scoperte")

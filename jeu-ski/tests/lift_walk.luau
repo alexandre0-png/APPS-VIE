@@ -1,6 +1,6 @@
 -- Marche entre remontées et pistes : mesure (arrivée de remontée ouverte → départ, arrivée de piste → pied de remontée ouverte).
--- ÉTAT : plusieurs départs dépassent la cible de 120 studs (voir docs/PLAN-STATION.md « Accès et marche »). Ce test fige les valeurs
--- actuelles comme plafonds (cliquet) : une piste ne peut pas s'éloigner de sa remontée ; la cible reste à atteindre.
+-- INFORMATIF depuis « Aller au départ » (carte + panneau Départs, tests/go_to_start.luau) : la marche reste possible mais facultative.
+-- Les plafonds ci-dessous sont des seuils de dérive (une piste ne doit pas s'éloigner encore de sa remontée), plus une cible bloquante.
 local H = require("./lib/harness")
 local TrackKit = require("../src/ReplicatedStorage/Shared/TrackKit")
 local Registry = require("../tools/lib/track_registry")
@@ -32,7 +32,7 @@ local function dist(ax, az, bx, bz)
 	return math.sqrt((ax - bx) ^ 2 + (az - bz) ^ 2)
 end
 
-H.test("marche plafonnée par piste, cible 120 studs listée", function()
+H.test("marche mesurée par piste (facultative), plafonds de dérive, accès « Aller au départ » garanti", function()
 	local over = {}
 	for _, t in ipairs(Registry.all()) do
 		if not t.devOnly then
@@ -51,6 +51,15 @@ H.test("marche plafonnée par piste, cible 120 studs listée", function()
 				H.ok(ws <= c[1], ("%s : départ à %.0f studs (> %d)"):format(t.id, ws, c[1]))
 				H.ok(we <= c[2], ("%s : arrivée à %.0f studs (> %d)"):format(t.id, we, c[2]))
 			end
+			local start = { x = a.x, y = a.y, z = a.z }
+			local GoToStart = require("../src/ReplicatedStorage/Shared/GoToStart")
+			local World = require("../src/ReplicatedStorage/Config/World")
+			local Cfg = require("../src/ReplicatedStorage/Config/GoToStart")
+			local access = GoToStart.startPlateau(World.plains, start, Cfg) ~= nil
+			for _, l in ipairs(Lifts.list(false)) do
+				access = access or GoToStart.liftServes(l, start, Cfg)
+			end
+			H.ok(access, t.id .. " : aucun accès « Aller au départ »")
 			if ws > TARGET then
 				table.insert(over, ("%s %.0f"):format(t.id, ws))
 			end

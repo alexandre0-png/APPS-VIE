@@ -517,3 +517,13 @@ Config : `Config/LiveEvents` (calendrier et règles), montants dans `Config/Econ
 - Persistance : `PlayerData.progression.live = { daily = { day, trackId, done, claimed }, weekly = { week, trackId, best, claimed } }` (normalisé et borné ; ancien profil sans champ accepté).
 
 **Attribut `InRace` (Glisse : aspiration en course)** : attribut booléen du personnage, écrivain unique = `Competitions` (`setInRace`). Posé à `true` au signal de départ PROPRE de chaque coureur (pas pendant le compte à rebours) ; retiré à l'arrivée, à la disqualification, à l'abandon / déconnexion et à la fin de la course ; la mort du personnage le supprime avec lui. Course seulement (pas les batailles ni le freestyle).
+
+## Aller au départ (session Montagne/Glisse, claude/ski-finition-monde) — logique testée sous Lune (`tests/go_to_start.luau`), NON testé en Studio
+Bouton « Aller au départ » de l'écran Carte (piste sélectionnée) et panneau « Départs » (ProximityPrompt qui ouvre la carte) posé à l'arrivée de chaque remontée ouverte qui dessert un départ (6 remontées). Aucune minimap.
+| Élément | Contrat |
+|---|---|
+| `RequestGoToStart(trackId: string)` | c2s, Event, **1 par 8 s** (routeur), UN seul argument : l'identifiant de piste. Le client n'envoie jamais de position. Écrivain unique : `GlisseServer` (`onGoToStart`). |
+| `GoToStartResult(ok: boolean, info: string)` | s2c. `ok = true` : `info` = trackId, le joueur est placé (fondu et fermeture du menu côté client). `ok = false` : `info` ∈ `closed` (piste inconnue, de développement ou fermée), `licence` (`Progression.canEnterTrack`), `busy` (mort, assis, `OnLift`, `InMatch`, course/épreuve `Competitions.activity`, `RaceLocked`, `GlisseState` = 2 chute, ou placement impossible), `area`, `cooldown`. |
+| Zone (`area`) | Données : `Config/GoToStart` (rayon 120, plateau, tolérances), `Config/Lifts` (remontées `enabled`), `Config/World.plains`. Autorisé si le joueur est à ≤ 120 studs (3D) de l'arrivée d'une remontée ouverte qui dessert le départ (même altitude ± 40, ≤ 900 studs), OU sur le plateau qui contient le départ (± 25 d'altitude). Depuis le village ou la base : refusé, on ne saute pas les remontées. Remontées de l'Aiguille fermées : elles ne comptent pas. |
+| Placement | `GoToStart.target` (pur) : s = −2,5, décalage latéral déterministe ≤ 1,2 par UserId, regard dans le sens de la descente ; `AntiExploit.reposition(player, cframe, "go_to_start")` (raison ajoutée à `Limits.Movement.RepositionReasons`) ; `FreestyleApi.endSession` avant. Position finale = départ ± 3 studs (testé sur les 18 pistes). |
+| Interface | Bouton `ui.map.gostart.btn` (≥ 48 px, désactivé 8 s, focus manette comme les autres boutons), messages `ui.map.gostart.<raison>.body`, 6 langues dans `LocaleUI`. |

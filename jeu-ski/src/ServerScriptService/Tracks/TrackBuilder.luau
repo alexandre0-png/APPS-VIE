@@ -84,16 +84,7 @@ local function buildMarkers(prep: any, root: Folder)
 	CollectionService:AddTag(sp, "TrackSpawn")
 	sp.Parent = markers
 
-	-- Piquets : bleus au bord de piste (couleur de difficulté), orange à la limite jouable. Regroupés par tronçon.
-	local colorByDifficulty = {
-		green = Color3.fromRGB(40, 160, 80),
-		blue = Color3.fromRGB(40, 100, 220),
-		red = Color3.fromRGB(210, 50, 50),
-		black = Color3.fromRGB(25, 25, 25),
-		freeride = Color3.fromRGB(240, 130, 30),
-	}
-	local poleColor = colorByDifficulty[track.difficulty] or Color3.fromRGB(255, 255, 255)
-	local total = prep.samples[#prep.samples].s
+	-- Piquets : seule la porte d'entrée des itinéraires freeride reste côté serveur (hauts piquets orange).
 	local first = prep.samples[1].s
 	local sections: { [number]: Model } = {}
 	local function poleAt(s: number, lateral: number, color: Color3, height: number, name: string)
@@ -108,19 +99,12 @@ local function buildMarkers(prep: any, root: Folder)
 		local part = makePart(name, Vector3.new(0.5, height, 0.5), CFrame.new(w.x, gy + height / 2 - 0.3, w.z), color, Enum.Material.SmoothPlastic)
 		part.Parent = model
 	end
-	local s = first + 6
 	if track.unmarked then
 		-- itinéraire freeride : pas de piquets de bord de piste, seulement la porte d'entrée (deux hauts piquets orange)
 		poleAt(0, -b.pisteHalfWidth, Color3.fromRGB(255, 120, 0), 14, "EntryL")
 		poleAt(0, b.pisteHalfWidth, Color3.fromRGB(255, 120, 0), 14, "EntryR")
-	else
-		while s < total - 6 do
-			poleAt(s, -b.pisteHalfWidth, poleColor, 5, "PisteEdgeL")
-			poleAt(s, b.pisteHalfWidth, poleColor, 5, "PisteEdgeR")
-			s += 20
-		end
 	end
-	-- Piquets de limite jouable : posés côté CLIENT par rayon autour du joueur (StarterPlayerScripts/World/PoleClient, Shared/PoleKit) :
+	-- Piquets de bord de piste et de limite jouable : posés côté CLIENT par rayon autour du joueur (World/PoleClient, Shared/PoleKit),
 	-- aucune pièce serveur, plafond de pièces par joueur (docs/PERF.md).
 end
 

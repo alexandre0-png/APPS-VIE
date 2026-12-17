@@ -65,10 +65,28 @@ for _, def in ipairs(Tracks.list(false)) do
 		local prep = TrackKit.prepare(def, 4)
 		trackDefs[def.id] = def
 		preps[def.id] = prep
-		table.insert(trackInfo, { id = def.id, first = prep.samples[1].s, total = prep.samples[#prep.samples].s, playableHalfWidth = def.bounds.playableHalfWidth })
+		table.insert(trackInfo, {
+			id = def.id,
+			first = prep.samples[1].s,
+			total = prep.samples[#prep.samples].s,
+			playableHalfWidth = def.bounds.playableHalfWidth,
+			pisteHalfWidth = def.bounds.pisteHalfWidth,
+			difficulty = def.difficulty,
+			unmarked = def.unmarked == true,
+		})
 	end
 end
-local items = PoleKit.plan(trackInfo, { spacing = cfg.spacing })
+local items = PoleKit.plan(trackInfo, { spacing = cfg.spacing, edgeSpacing = cfg.edgeSpacing })
+local itemById: { [string]: any } = {}
+for _, it in ipairs(items) do
+	itemById[it.id] = it
+end
+local DIFFICULTY_COLOR: { [string]: Color3 } = {
+	green = Color3.fromRGB(40, 160, 80),
+	blue = Color3.fromRGB(40, 100, 220),
+	red = Color3.fromRGB(210, 50, 50),
+	black = Color3.fromRGB(25, 25, 25),
+}
 local positions: { [string]: Vector3 } = {}
 for _, it in ipairs(items) do
 	local w = TrackKit.worldPoint(preps[it.trackId], it.s, it.lateral)
@@ -83,7 +101,8 @@ local current: { [string]: boolean } = {}
 
 local function build(id: string): Instance
 	local pos = positions[id]
-	local tpl = template()
+	local item = itemById[id]
+	local tpl = if item.kind == "limit" then template() else nil
 	if tpl then
 		local m = tpl:Clone()
 		for _, d in ipairs(m:GetDescendants()) do
@@ -101,7 +120,7 @@ local function build(id: string): Instance
 	end
 	local h = cfg.fallbackHeight
 	local p = Instance.new("Part")
-	p.Name = "LimitPole"
+	p.Name = if item.kind == "edge" then "EdgePole" else "LimitPole"
 	p.Anchored = true
 	p.CanCollide = false
 	p.CanQuery = false
@@ -109,7 +128,7 @@ local function build(id: string): Instance
 	p.CastShadow = false
 	p.Size = Vector3.new(0.5, h, 0.5)
 	p.CFrame = CFrame.new(pos + Vector3.new(0, h / 2, 0))
-	p.Color = Color3.fromRGB(255, 120, 0)
+	p.Color = if item.kind == "edge" then (DIFFICULTY_COLOR[item.difficulty] or Color3.fromRGB(255, 255, 255)) else Color3.fromRGB(255, 120, 0)
 	p.Material = Enum.Material.SmoothPlastic
 	p.Parent = folder
 	return p
@@ -129,13 +148,25 @@ RunService.Heartbeat:Connect(function(dt)
 	local fx = AmbientKit.effectScale(player:GetAttribute("Ski_Quality"), player:GetAttribute("Ski_ReduceEffects"), player:GetAttribute("Ski_ParticleScale"))
 	local mobile = fx <= 0.5
 	local _, partsPer = template()
-	local max = PoleKit.maxPoles(if mobile then cfg.maxParts.mobile else cfg.maxParts.pc, partsPer)
 	local camPos = cam.CFrame.Position
-	local cands = {}
-	for _, it in ipairs(items) do
-		table.insert(cands, { id = it.id, dist = (positions[it.id] - camPos).Magnitude })
+	local nextCurrent: { [string]: boolean } = {}
+	-- deux plafonds séparés : limites (modèle, 5 pièces ou repli 1) et bords de piste (1 pièce, couleur de difficulté)
+	for _, spec in ipairs({
+		{ kind = "limit", parts = if mobile then cfg.maxParts.mobile else cfg.maxParts.pc, per = partsPer, radius = if mobile then cfg.radius.mobile else cfg.radius.pc },
+		{ kind = "edge", parts = if mobile then cfg.edgeMaxParts.mobile else cfg.edgeMaxParts.pc, per = 1, radius = if mobile then cfg.edgeRadius.mobile else cfg.edgeRadius.pc },
+	}) do
+		local cands = {}
+		for _, it in ipairs(items) do
+			if it.kind == spec.kind then
+				table.insert(cands, { id = it.id, dist = (positions[it.id] - camPos).Magnitude })
+			end
+		end
+		local chosen = PoleKit.select(cands, PoleKit.maxPoles(spec.parts, spec.per), spec.radius, current)
+		for id in pairs(chosen) do
+			nextCurrent[id] = true
+		end
 	end
-	current = PoleKit.select(cands, max, if mobile then cfg.radius.mobile else cfg.radius.pc, current)
+	current = nextCurrent
 	for id, inst in pairs(alive) do
 		if not current[id] then
 			inst:Destroy()

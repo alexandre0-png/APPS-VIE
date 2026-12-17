@@ -353,6 +353,110 @@ local function onRestart(player: Player)
 	watchArrival(player, character, st, token, target)
 end
 
+-- « Aller au départ » (carte plein écran, panneau « Départs ») -------------------------------------------------------
+-- Le client n'envoie QUE l'identifiant de piste. Décision serveur (Shared/GoToStart, testée sous Lune) : piste ouverte, licence
+-- (Progression.canEnterTrack), joueur libre (ni course, ni épreuve, ni remontée, ni bataille, ni chute), dans la zone du départ
+-- (arrivée d'une remontée ouverte qui le dessert, ou plateau de départ : données Config/Lifts et Config/World), délai de 8 s.
+-- Placement par AntiExploit.reposition (raison « go_to_start »), jamais une position choisie par le client.
+local goToStartLast: { [Player]: number } = {}
+-- Modules de données chargés sous pcall : leur absence désactive seulement « Aller au départ », jamais la glisse.
+local function loadShared(path: () -> any): any
+	local ok, mod = pcall(path)
+	return if ok then mod else nil
+end
+local GoToStart = loadShared(function()
+	return require(ReplicatedStorage.Shared.GoToStart)
+end) :: any
+local GoToStartConfig = loadShared(function()
+	return require(ReplicatedStorage.Config.GoToStart)
+end) :: any
+local TracksConfig = loadShared(function()
+	return require(ReplicatedStorage.Config.Tracks)
+end) :: any
+local LiftsConfig = loadShared(function()
+	return require(ReplicatedStorage.Config.Lifts)
+end) :: any
+local WorldConfig = loadShared(function()
+	return require(ReplicatedStorage.Config.World)
+end) :: any
+local TrackKitShared = loadShared(function()
+	return require(ReplicatedStorage.Shared.TrackKit)
+end) :: any
+local goToStartContext = restartInfo
+local goToStartPreps: { [string]: any } = {}
+
+local function goToStartResult(player: Player, ok: boolean, info: string)
+	if RemoteRouter then
+		pcall(RemoteRouter.fire, Names.GoToStartResult, player, ok, info)
+	end
+end
+
+local function onGoToStart(player: Player, trackId: string)
+	if not (GoToStart and GoToStartConfig and TracksConfig and LiftsConfig and WorldConfig and TrackKitShared) then
+		goToStartResult(player, false, "closed")
+		return
+	end
+	local def = TracksConfig.get(trackId)
+	local open = def ~= nil and def.devOnly ~= true and def.loadAtStart == true
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local info = goToStartContext(player, character)
+	local prep = nil
+	if open and def then
+		prep = goToStartPreps[trackId]
+		if not prep then
+			prep = TrackKitShared.prepare(def, 4)
+			goToStartPreps[trackId] = prep
+		end
+	end
+	local startPos = if prep
+		then (function()
+			local p = TrackKitShared.pointAt(prep, 0)
+			return Vector3.new(p.x, p.y, p.z)
+		end)()
+		else Vector3.zero
+	local feet = if root and character then root.Position - Vector3.new(0, rootOffsetOf(character), 0) else Vector3.zero
+	local ok, why = GoToStart.decide({
+		trackOpen = open and prep ~= nil,
+		licence = open and canEnter(player, trackId),
+		alive = info.alive,
+		seated = info.seated,
+		onLift = info.onLift,
+		inMatch = info.inMatch,
+		inCompetition = info.inCompetition,
+		raceLocked = character ~= nil and character:GetAttribute(Config.tracks.raceLockAttr) == true,
+		falling = character ~= nil and character:GetAttribute("GlisseState") == 2,
+		inArea = root ~= nil and prep ~= nil and GoToStart.inArea(LiftsConfig.list(false), WorldConfig.plains, startPos, feet, GoToStartConfig),
+		now = os.clock(),
+		lastRequest = goToStartLast[player],
+	}, GoToStartConfig)
+	if not ok or not character or not prep then
+		goToStartResult(player, false, why or "closed")
+		return
+	end
+	goToStartLast[player] = os.clock()
+	local tgt = GoToStart.target(TrackKitShared, prep, GoToStartConfig, player.UserId)
+	local feetPos = Vector3.new(tgt.x, tgt.y, tgt.z)
+	local target = CFrame.lookAt(feetPos, feetPos + Vector3.new(tgt.lx, 0, tgt.lz))
+	pcall(function()
+		player:RequestStreamAroundAsync(target.Position, 5)
+	end)
+	-- revérification après la suspension (réapparition, mort)
+	if player.Parent == nil or player.Character ~= character then
+		return
+	end
+	FreestyleApi.endSession(player, true)
+	if AntiExploit and type(AntiExploit.reposition) == "function" then
+		local okMove, moved = pcall(AntiExploit.reposition, player, rootRefAt(character, target), "go_to_start")
+		if okMove and moved then
+			goToStartResult(player, true, trackId)
+			return
+		end
+	end
+	goToStartLast[player] = nil -- non placé : la demande ne consomme pas le délai
+	goToStartResult(player, false, "busy")
+end
+
 -- Piste d'essai : Studio ou attribut DevTracks seulement. En production, Workspace.Tracks est encore vide à ce moment
 -- (MountainBootstrap construit les pistes plus tard) : sans ce garde-fou, la piste d'essai et son SpawnLocation isolé
 -- étaient construits à chaque démarrage (revue transversale, C2).
@@ -370,6 +474,7 @@ if RemoteRouter then
 		end
 	end)
 	RemoteRouter.on(Names.GlisseRestart, onRestart)
+	RemoteRouter.on(Names.RequestGoToStart, onGoToStart)
 else
 	warn("[Glisse] RemoteRouter absent : discipline et état non répliqués, retour au départ local uniquement")
 end
@@ -420,4 +525,5 @@ for _, player in Players:GetPlayers() do
 end
 Players.PlayerRemoving:Connect(function(player: Player)
 	restartStates[player] = nil
+	goToStartLast[player] = nil
 end)
