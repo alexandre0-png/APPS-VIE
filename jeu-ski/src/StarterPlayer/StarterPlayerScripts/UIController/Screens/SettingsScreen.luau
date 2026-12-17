@@ -1,7 +1,10 @@
 -- Screens/SettingsScreen : volumes séparés, sensibilité caméra, assistance, réduction d'effets/mouvements, qualité 4 niveaux, langue.
 -- Curseurs utilisables au pointeur/tactile (glisser) ET à la manette/clavier (boutons − / +). Les valeurs sont validées
 -- par le modèle partagé (Shared/UI/Settings, via le contrôleur) puis appliquées et envoyées au serveur par le contrôleur (env.setSetting).
+-- Manette : la piste d'un curseur est sélectionnable et se règle au D-pad gauche / droite ; « Par défaut » demande une confirmation inline
+-- (jamais de popup) puis affiche un retour immédiat. Aucune animation ajoutée (rien à désactiver avec « réduire les effets »).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 
 local UI = require(ReplicatedStorage.Config.UI)
@@ -20,11 +23,16 @@ function SettingsScreen.render(container: Instance, ctx, env)
 	W.padding(scroll, ctx.px(10))
 	W.list(scroll, true, ctx.px(14))
 	local updaters = {}
+	local refreshActions
 	local connections = {}
 	local order = 0
 	local function nextOrder(): number
 		order += 1
 		return order
+	end
+
+	if ctx.profile.platform == "pad" then
+		W.label(ctx, scroll, { text = ctx.t("ui.settings.pad.hint"), size = 16, height = 34, order = nextOrder(), name = "PadHint" })
 	end
 
 	-- Dimensions des groupes : une carte de glace claire par groupe (titre + rangées), hauteur calculée sur les marges du kit.
@@ -122,9 +130,43 @@ function SettingsScreen.render(container: Instance, ctx, env)
 		local hit = W.frame(area, {
 			Size = UDim2.new(1, -(btnW * 2 + valueW + 16), 1, 0), -- jamais négative : la piste est bornée plus bas
 			Position = UDim2.new(0, btnW + 8, 0, 0),
-			Name = "SliderHit",
+			Name = "SliderHit_" .. key,
 			Active = true,
+			Selectable = true,
 		})
+		-- Piste atteignable à la manette : le D-pad gauche / droite règle la valeur, la sélection reste sur la piste.
+		hit.NextSelectionLeft = hit
+		hit.NextSelectionRight = hit
+		hit.SelectionImageObject = W.create("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
+		local focusRing = W.create("UIStroke", { Color = Theme.p.gold, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Enabled = false }, hit)
+		W.corner(hit, 12)
+		table.insert(
+			connections,
+			hit.SelectionGained:Connect(function()
+				focusRing.Enabled = true
+			end)
+		)
+		table.insert(
+			connections,
+			hit.SelectionLost:Connect(function()
+				focusRing.Enabled = false
+			end)
+		)
+		table.insert(
+			connections,
+			UserInputService.InputBegan:Connect(function(input: InputObject)
+				if GuiService.SelectedObject ~= hit then
+					return
+				end
+				if input.KeyCode == Enum.KeyCode.DPadLeft then
+					env.setSetting(key, State.settings[key] - s.step)
+					ctx.sound("ui_click")
+				elseif input.KeyCode == Enum.KeyCode.DPadRight then
+					env.setSetting(key, State.settings[key] + s.step)
+					ctx.sound("ui_click")
+				end
+			end)
+		)
 		local knobSize = math.max(ctx.px(34), 28) -- visuel ; la zone tactile est la rangée entière (SliderHit)
 		local track = W.frame(hit, {
 			Size = UDim2.new(1, -knobSize, 0, math.max(10, ctx.px(22))),
@@ -145,6 +187,7 @@ function SettingsScreen.render(container: Instance, ctx, env)
 			z = 3,
 		})
 		local dragging = false
+		local dragStart = 0
 		local function setFromX(x: number)
 			local frac = math.clamp((x - track.AbsolutePosition.X) / math.max(1, track.AbsoluteSize.X), 0, 1)
 			env.setSetting(key, s.min + frac * (s.max - s.min))
@@ -154,6 +197,7 @@ function SettingsScreen.render(container: Instance, ctx, env)
 			hit.InputBegan:Connect(function(input: InputObject)
 				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 					dragging = true
+					dragStart = State.settings[key]
 					setFromX(input.Position.X)
 				end
 			end)
@@ -170,6 +214,9 @@ function SettingsScreen.render(container: Instance, ctx, env)
 			connections,
 			UserInputService.InputEnded:Connect(function(input: InputObject)
 				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+					if dragging and State.settings[key] ~= dragStart then
+						ctx.sound("ui_click") -- retour sonore au relâchement du curseur
+					end
 					dragging = false
 				end
 			end)
@@ -188,8 +235,9 @@ function SettingsScreen.render(container: Instance, ctx, env)
 			else
 				valueLabel.Text = string.format("%.2f", v)
 			end
-			minus.Active = v > s.min
-			plus.Active = v < s.max
+			-- aux bornes : bouton grisé mais toujours sélectionnable (le focus manette ne disparaît pas)
+			W.setDim(minus, v <= s.min)
+			W.setDim(plus, v >= s.max)
 		end)
 	end
 
@@ -297,10 +345,21 @@ function SettingsScreen.render(container: Instance, ctx, env)
 		end
 	end)
 
-	-- Actions
+	-- Actions : « Par défaut » en deux temps, confirmation inline (pas de popup), retour d'état immédiat.
 	local actions = W.frame(scroll, { Size = UDim2.new(1, 0, 0, ctx.size(52)), LayoutOrder = nextOrder(), Name = "Actions" })
 	W.list(actions, false, 8)
-	W.button(ctx, actions, {
+	local statusLabel = W.label(ctx, scroll, {
+		text = "",
+		style = "body",
+		size = 18,
+		height = 30,
+		order = nextOrder(),
+		alignX = Enum.TextXAlignment.Center,
+		name = "ActionStatus",
+	})
+	local asking = false
+	local askToken = 0
+	local replay = W.button(ctx, actions, {
 		text = ctx.t("ui.settings.tutorial_replay.btn"),
 		sizeUDim = UDim2.new(0.5, -4, 1, 0),
 		order = 1,
@@ -308,13 +367,62 @@ function SettingsScreen.render(container: Instance, ctx, env)
 		name = "ReplayTutorial",
 		onClick = env.replayTutorial,
 	})
-	W.button(ctx, actions, {
+	local cancel = W.button(ctx, actions, {
+		text = ctx.t("ui.common.cancel.btn"),
+		sizeUDim = UDim2.new(0.25, -4, 1, 0),
+		order = 2,
+		name = "CancelDefaults",
+		visible = false,
+		onClick = function()
+			asking = false
+			askToken += 1
+			statusLabel.Text = ""
+			refreshActions()
+		end,
+	})
+	local defaults
+	function refreshActions()
+		cancel.Visible = asking
+		replay.Size = UDim2.new(if asking then 0.25 else 0.5, -4, 1, 0)
+		defaults.Size = UDim2.new(0.5, -4, 1, 0)
+		W.setText(defaults, if asking then ctx.t("ui.settings.reset_confirm.btn") else ctx.t("ui.common.defaults.btn"))
+		if asking then
+			statusLabel.Text = ctx.t("ui.settings.reset_ask.hint")
+		end
+	end
+	defaults = W.button(ctx, actions, {
 		text = ctx.t("ui.common.defaults.btn"),
 		kind = "danger",
 		sizeUDim = UDim2.new(0.5, -4, 1, 0),
-		order = 2,
+		order = 3,
 		name = "Defaults",
-		onClick = env.resetSettings,
+		onClick = function()
+			if not asking then
+				asking = true
+				askToken += 1
+				local token = askToken
+				refreshActions()
+				task.delay(6, function() -- la demande expire seule
+					if asking and token == askToken and statusLabel.Parent then
+						asking = false
+						statusLabel.Text = ""
+						refreshActions()
+					end
+				end)
+				return
+			end
+			asking = false
+			askToken += 1
+			env.resetSettings()
+			statusLabel.Text = ctx.t("ui.settings.reset_done.label")
+			refreshActions()
+			local token = askToken
+			task.delay(3, function()
+				if token == askToken and statusLabel.Parent then
+					statusLabel.Text = ""
+				end
+			end)
+		end,
 	})
 
 	local function refresh()

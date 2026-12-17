@@ -681,6 +681,15 @@ function W.setDim(btn: Instance, dim: boolean)
 	btn:SetAttribute("Dim", dim)
 end
 
+-- Active ou désactive un bouton déjà créé (envoi en cours, solde insuffisant) : plus de clic ni de focus manette, image grisée.
+function W.setDisabled(btn: Instance, disabled: boolean)
+	if btn:IsA("GuiButton") then
+		btn.Active = not disabled
+		btn.Selectable = not disabled
+	end
+	btn:SetAttribute("Dim", disabled)
+end
+
 -- Compatibilité : « recolore » un bouton. La couleur d'accent donne la variante dorée, la couleur de danger la rouge, le reste la glace.
 function W.paint(btn: Instance, background: Color3, _textColor: Color3?)
 	local variant = "ice"

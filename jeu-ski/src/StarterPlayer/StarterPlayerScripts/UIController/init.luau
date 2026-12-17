@@ -273,6 +273,7 @@ local function buildViews()
 	end
 	renderers.play = function(container: Instance, c)
 		return PlayScreen.render(container, c, {
+			toast = showToast,
 			join = function(trackId: string, mode: string)
 				fireRemote("RaceJoin", trackId, mode)
 				menu:close()

@@ -474,6 +474,86 @@ k(
 	"Impossibile caricare la stagione. Riprova più tardi."
 )
 
+-- Menus sans friction : boutique, équipement, saison, réglages (états, solde, confirmation inline) ---
+k("ui.shop.balance.label", "Tes pièces", "Your coins", "Tus monedas", "Deine Münzen", "As tuas moedas", "Le tue monete")
+k("ui.shop.missing.label", "Il te manque {n} pièces", "You need {n} more coins", "Te faltan {n} monedas", "Dir fehlen {n} Münzen", "Faltam-te {n} moedas", "Ti mancano {n} monete")
+k("ui.shop.buying.btn", "Achat…", "Buying…", "Comprando…", "Kauf läuft…", "A comprar…", "Acquisto…")
+k(
+	"ui.shop.slot_empty.body",
+	"Rien en vente dans cet emplacement.",
+	"Nothing for sale in this slot.",
+	"No hay nada a la venta en esta ranura.",
+	"In diesem Slot ist nichts im Angebot.",
+	"Nada à venda neste espaço.",
+	"Niente in vendita in questo slot."
+)
+k(
+	"ui.shop.error.body",
+	"Impossible de charger la boutique.",
+	"Could not load the shop.",
+	"No se pudo cargar la tienda.",
+	"Der Shop konnte nicht geladen werden.",
+	"Não foi possível carregar a loja.",
+	"Impossibile caricare il negozio."
+)
+k(
+	"ui.equip.slot_empty.body",
+	"Rien dans cet emplacement. Passe par la Boutique !",
+	"Nothing in this slot. Visit the Shop!",
+	"Nada en esta ranura. ¡Pasa por la Tienda!",
+	"Nichts in diesem Slot. Schau im Shop vorbei!",
+	"Nada neste espaço. Passa pela Loja!",
+	"Niente in questo slot. Passa dal Negozio!"
+)
+k(
+	"ui.equip.error.body",
+	"Impossible de charger ton équipement.",
+	"Could not load your equipment.",
+	"No se pudo cargar tu equipo.",
+	"Deine Ausrüstung konnte nicht geladen werden.",
+	"Não foi possível carregar o teu equipamento.",
+	"Impossibile caricare il tuo equipaggiamento."
+)
+k(
+	"ui.season.empty.body",
+	"Aucune saison en cours pour le moment.",
+	"No season running right now.",
+	"No hay temporada en curso ahora.",
+	"Gerade läuft keine Saison.",
+	"Sem temporada em curso de momento.",
+	"Nessuna stagione in corso al momento."
+)
+k("ui.season.premium_only.tag", "Premium requis", "Premium only", "Solo Premium", "Nur Premium", "Só Premium", "Solo Premium")
+k("ui.common.cancel.btn", "Annuler", "Cancel", "Cancelar", "Abbrechen", "Cancelar", "Annulla")
+k("ui.settings.reset_confirm.btn", "Confirmer", "Confirm", "Confirmar", "Bestätigen", "Confirmar", "Conferma")
+k(
+	"ui.settings.reset_ask.hint",
+	"Remettre tous les réglages par défaut ?",
+	"Reset all settings to default?",
+	"¿Restablecer todos los ajustes?",
+	"Alle Einstellungen zurücksetzen?",
+	"Repor todas as definições?",
+	"Ripristinare tutte le impostazioni?"
+)
+k(
+	"ui.settings.reset_done.label",
+	"Réglages remis par défaut",
+	"Settings reset to default",
+	"Ajustes restablecidos",
+	"Einstellungen zurückgesetzt",
+	"Definições repostas",
+	"Impostazioni ripristinate"
+)
+k(
+	"ui.settings.pad.hint",
+	"Manette : gauche / droite sur un curseur pour le régler.",
+	"Gamepad: press left / right on a slider to adjust it.",
+	"Mando: izquierda / derecha en un control deslizante para ajustarlo.",
+	"Controller: Links / Rechts auf einem Regler zum Einstellen.",
+	"Comando: esquerda / direita num cursor para ajustar.",
+	"Controller: sinistra / destra su un cursore per regolarlo."
+)
+
 -- Courses : erreurs serveur (Notify), lobby, résultats ------------------------------------------
 k(
 	"race.error.cooldown",
@@ -757,6 +837,12 @@ k(
 	"Calendário indisponível agora.",
 	"Calendario non disponibile al momento."
 )
+k("ui.missions.done.btn", "Récupérée", "Claimed", "Reclamada", "Abgeholt", "Resgatada", "Riscossa")
+k("ui.boards.unranked.label", "Pas encore classé", "Not ranked yet", "Aún sin clasificar", "Noch nicht platziert", "Ainda sem lugar", "Non ancora in classifica")
+k("ui.events.live.tag", "En cours", "Live", "En curso", "Läuft", "A decorrer", "In corso")
+k("ui.events.soon.tag", "À venir", "Upcoming", "Próximo", "Demnächst", "Em breve", "In arrivo")
+k("ui.events.ended.tag", "Terminé", "Ended", "Terminado", "Beendet", "Terminado", "Concluso")
+k("ui.events.ended.label", "Événement terminé", "Event ended", "Evento terminado", "Event beendet", "Evento terminado", "Evento concluso")
 k("ui.events.announce.label", "{name} dans {n} min", "{name} in {n} min", "{name} en {n} min", "{name} in {n} Min.", "{name} em {n} min", "{name} tra {n} min")
 k("ui.events.start.label", "{name} commence !", "{name} is starting!", "¡{name} empieza!", "{name} beginnt!", "{name} começou!", "{name} inizia!")
 
@@ -1083,6 +1169,46 @@ k(
 	"Richtung des nächsten Punkts",
 	"Direção do próximo ponto",
 	"Direzione del prossimo punto"
+)
+
+-- Menus sans friction : Jouer, Carte, Tutoriel ----------------------------------------------------
+k(
+	"ui.play.error.body",
+	"Impossible d'afficher les pistes.",
+	"Couldn't load the runs.",
+	"No se pudieron cargar las pistas.",
+	"Pisten konnten nicht geladen werden.",
+	"Não foi possível carregar as pistas.",
+	"Impossibile caricare le piste."
+)
+k(
+	"ui.play.join_failed.body",
+	"Inscription impossible, réessaie.",
+	"Couldn't join, try again.",
+	"No se pudo unir, inténtalo de nuevo.",
+	"Beitritt fehlgeschlagen, versuch es erneut.",
+	"Não foi possível entrar, tenta de novo.",
+	"Iscrizione non riuscita, riprova."
+)
+k("ui.map.you.label", "Vous êtes ici", "You are here", "Estás aquí", "Du bist hier", "Estás aqui", "Sei qui")
+k(
+	"ui.map.error.body",
+	"Impossible d'afficher la carte.",
+	"Couldn't load the map.",
+	"No se pudo cargar el mapa.",
+	"Karte konnte nicht geladen werden.",
+	"Não foi possível carregar o mapa.",
+	"Impossibile caricare la mappa."
+)
+k("ui.tuto.skip.btn", "Passer", "Skip", "Omitir", "Überspringen", "Saltar", "Salta")
+k(
+	"ui.tuto.skip_pad.hint",
+	"Manette : B pour passer le tutoriel",
+	"Gamepad: B to skip the tutorial",
+	"Mando: B para omitir el tutorial",
+	"Gamepad: B zum Überspringen",
+	"Comando: B para saltar o tutorial",
+	"Controller: B per saltare il tutorial"
 )
 
 return Strings
