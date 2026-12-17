@@ -24,7 +24,7 @@ Démarrage à froid (`tests/cold_start.luau`) : les 15 services de Main démarre
 ### Non vert (tenu à jour par Technique)
 | Sév. | Session | Point | Suivi |
 |---|---|---|---|
-| moyen | Boutique | Double paiement possible d'un pack ou du Season Pass entre la fenêtre d'achat et ProcessReceipt (M1) ; premium remis à zéro au changement de saison sans date affichée (M2) ; prix affiché et historique issus de la config, pas du prix réel (M3) | audit sécurité 2026-12-17, routé |
+| faible | Boutique | Reste de M1 : un LocalScript qui appelle PromptProductPurchase en direct (hors serveur) peut payer un pack déjà possédé ; reçu confirmé sans nouvel effet. Le joueur honnête est protégé (PromptGuard) | accepté, documenté |
 | moyen | Glisse + Économie | Descente libre payée sans canEnterTrack (M5) | routé |
 | faible | Technique | Verrou de session : jusqu'à 3 min de « data_locked » après le crash d'un serveur (lockTtl 180 s) ; TOO_LARGE retenté sans troncature | à traiter |
 | faible | Glisse, Montagne, Boutique | Chute freestyle déclarée par le client, délai de paie propre à chaque serveur, fenêtre de remontée large, remotes de LiftService hors routeur, historique de passe avant confirmation | routé |
@@ -32,7 +32,7 @@ Démarrage à froid (`tests/cold_start.luau`) : les 15 services de Main démarre
 | moyen | Montagne | Forêt désormais locale au client (ForestClient, blocs bornés, qualité mobile) : 0 part serveur ; coût client non mesuré | MicroProfiler en Studio |
 
 Écran d'achat livré par Interface (PromptPurchase, SaveOutfit, ApplyOutfit, PurchaseHistory appelés côté client).
-Corrigés après l'audit de sécurité : vol au-dessus de la carte en glisse (M4, sol exigé), jobId Studio partagé (F3) ; classements (M6, M7 : Compétitions c147ae24).
+Corrigés après l'audit de sécurité : vol au-dessus de la carte en glisse (M4, sol exigé), jobId Studio partagé (F3) ; classements (M6, M7 : Compétitions c147ae24) ; Boutique 235c60d1 : achat en attente unique (M1), fin de saison (M2), prix réel via GetProductInfo (M3), F4, F5.
 Corrigés pendant la revue transversale : remontées arrêtées après la 1re arrivée (C1), piste d'essai et SpawnLocation en production (C2), apparition avant le monde (CharacterSpawn), particules mobiles, pcall de MountainBootstrap, swapAll ciblé, lampadaires (Montagne), GamePassCore.gone (Boutique).
 
 ### Non testé dans Studio
