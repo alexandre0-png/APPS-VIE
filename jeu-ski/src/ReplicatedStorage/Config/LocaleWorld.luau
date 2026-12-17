@@ -45,6 +45,28 @@ k(
 )
 k("sign.freerideExit", "Sortie de secours →", "Emergency exit →", "Salida de emergencia →", "Notausgang →", "Saída de emergência →", "Uscita di emergenza →")
 
+-- Salon Station VIP (confort et cosmétique, aucun avantage de puissance)
+k("sign.vipReserved", "Réservé Station VIP", "Station VIP only", "Reservado Station VIP", "Nur für Station VIP", "Reservado Station VIP", "Riservato Station VIP")
+k(
+	"vip.denied",
+	"Salon réservé aux possesseurs de la Station VIP.",
+	"Lounge reserved for Station VIP owners.",
+	"Salón reservado a los poseedores de Station VIP.",
+	"Lounge nur für Station-VIP-Besitzer.",
+	"Salão reservado aos donos do Station VIP.",
+	"Salone riservato ai possessori di Station VIP."
+)
+k(
+	"vip.welcome",
+	"Bienvenue au salon Station VIP.",
+	"Welcome to the Station VIP lounge.",
+	"Bienvenido al salón Station VIP.",
+	"Willkommen in der Station-VIP-Lounge.",
+	"Bem-vindo ao salão Station VIP.",
+	"Benvenuto nel salone Station VIP."
+)
+k("vip.prompt", "Station VIP", "Station VIP", "Station VIP", "Station VIP", "Station VIP", "Station VIP")
+
 -- Remontées : prompt, bandeau d'attente, toasts de refus/fin (clés lift.*)
 k("lift.board", "Monter", "Board", "Subir", "Einsteigen", "Embarcar", "Sali")
 k("lift.hud.next", "Prochain siège dans {n} s", "Next seat in {n} s", "Próximo asiento en {n} s", "Nächster Sitz in {n} s", "Próximo assento em {n} s", "Prossimo posto tra {n} s")
