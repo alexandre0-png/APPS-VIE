@@ -117,6 +117,20 @@ WorldLife.Avalanche = {
 	volume = { warn = 0.5, rumble = 0.45 },
 }
 
+-- Piétons du village : figurants très légers, LOCAUX, de jour seulement (heure de jeu Lighting.ClockTime), le long des rues de Config/Village.streets.
+WorldLife.Pedestrians = {
+	enabled = true,
+	maxActive = 8, -- plafond PC ; × échelle d'effets (4 à 0,5, 2 au minimum)
+	count = 14, -- définitions planifiées au total
+	radius = 190, -- distance caméra maximale (studs)
+	speed = { 3.2, 5 }, -- studs/s (marche)
+	pauseSeconds = { 3, 9 }, -- pause à chaque extrémité de la rue
+	dayStart = 7.5,
+	dayEnd = 17.5,
+	fadeHours = 0.5,
+	palette = { { 120, 60, 60 }, { 60, 90, 130 }, { 200, 150, 50 }, { 70, 110, 80 }, { 110, 80, 120 }, { 90, 90, 95 } },
+}
+
 -- Passagers figurants des remontées (LiftVisuals) : part de porteurs occupés par type de remontée (déterministe), cosmétique local.
 WorldLife.Riders = {
 	enabled = true,
