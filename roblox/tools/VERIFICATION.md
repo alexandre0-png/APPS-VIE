@@ -315,3 +315,10 @@ Non exécuté : selene (« failed to collect roblox standard library », dump de
 | `selene src` | **Échec de l'outil** : « Could not collect standard library … API dump » (réseau), comme aux passes précédentes. |
 | Lune, luau-analyze | Non exécutés (Lune : échec préexistant de la suite sous Lune ; luau-analyze absent). |
 | Playtest Studio | **Non fait** : menu, arène, IA ressentie, éclosion et gardes seulement testés en logique et relus (scénarios dans `A_FAIRE_UTILISATEUR.md`, section 0tervicies). |
+
+## 2026-12-17 : publication privée (commit ef76a03)
+- `check.py` vert ; `run_tests.py` (lupa) vert, 7075 réussis, 0 échoué ; rojo 7.8.0 : game et hub construits.
+- `lune run roblox/tests/run.luau` : échec, identique à la note du 16/12 (faux runtime, `OnServerEvent` nil, ligne 352). Préexistant, non corrigé.
+- `stylua --check` : 153 fichiers avec écarts (base historique), non bloquant.
+- Publié EN PRIVÉ via Open Cloud : partie 87012762353093 -> v73, hub 115261336085924 -> v92. Univers relu : PRIVATE. Aucun passe, produit ni mise en vente touché.
+- Tag local `backup/jeu1-20261217`.

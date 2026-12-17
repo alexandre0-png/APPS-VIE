@@ -663,3 +663,7 @@ Creator Hub → ton expérience → **Media** (ou *Basic Settings > Icon / Thumb
 - [ ] **Sons** : chercher des sons dans le Creator Store et coller leurs ID (`rbxassetid://…`) dans `Config.SOUNDS` (par défaut, sons intégrés Roblox non vérifiés).
 - [ ] **Modèles 3D** des pets et des rivaux (Creator Store ou Blender) si tu veux un rendu plus distinctif.
 - [ ] **Activer `StreamingEnabled`** (Workspace > Properties) pour les téléphones d'entrée de gamme.
+
+## 2026-12-17 : publication privée (partie v73, hub v92)
+- [ ] **Image de chargement** : l'id 140180423430231 est un Decal. Retéléverser l'image en type Image dans Creator Hub, puis donner le nouvel id.
+- [ ] **Tester les deux lieux dans Studio** (rien n'est testé). Vérifier surtout que la partie démarre : `lune run roblox/tests/run.luau` échoue au bloc « Démarrage RÉEL de la partie » (préexistant, voir `roblox/tools/VERIFICATION.md`), ce qui peut être un artefact du faux runtime ou un vrai défaut.
