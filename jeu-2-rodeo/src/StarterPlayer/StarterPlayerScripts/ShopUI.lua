@@ -15,6 +15,7 @@ local Strings = require(WildRush:WaitForChild("Strings"))
 local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
 local ShopModel = require(WildRush:WaitForChild("ShopModel"))
 local ShopPreview = require(WildRush:WaitForChild("ShopPreview"))
+local ShopImages = require(WildRush:WaitForChild("ShopImages"))
 local Launch = require(WildRush:WaitForChild("Launch"))
 local UIImageKit = require(WildRush:WaitForChild("UIImageKit")) -- images Blender (UIImages), repli sur le dessin
 local ZStack = require(WildRush:WaitForChild("ZStack")) -- croix, titre et pied au-dessus du panneau (ZIndex Global)
@@ -193,7 +194,7 @@ local function fallbackModel(preview)
 end
 
 -- Cree le ViewportFrame d'une carte. Ne leve jamais d'erreur : en cas d'echec la carte garde son fond (icone texte).
-function ShopUI:_viewport(parent, preview, icon)
+function ShopUI:_viewport(parent, preview, icon, needsModel)
 	local ok, spinner = pcall(function()
 		local vf = Instance.new("ViewportFrame")
 		vf.Name = "Preview"
@@ -204,6 +205,9 @@ function ShopUI:_viewport(parent, preview, icon)
 		vf.LightDirection = Vector3.new(-1, -1.5, -0.6)
 		vf.ZIndex = 26
 		local model, tint = templateFor(preview)
+		if not model and needsModel then
+			error("pas de modele reel : l'image de vente reste affichee")
+		end
 		if model then
 			for _, d in ipairs(model:GetDescendants()) do
 				if d:IsA("BasePart") then
@@ -464,8 +468,21 @@ function ShopUI:_card(card, width, height, x, y)
 		maxText = 48,
 	})
 	icon.ZIndex = 24
+	-- image de vente (rendu Blender) : repli plus lisible que la lettre ; le modele 3D reel, s'il existe, la remplace
+	local image = ShopImages.get(card.Key)
+	if image then
+		icon:Destroy()
+		icon = Instance.new("ImageLabel")
+		icon.Name = "SaleImage"
+		icon.BackgroundTransparency = 1
+		icon.Image = image
+		icon.ScaleType = Enum.ScaleType.Fit
+		icon.Size = UDim2.new(1, 0, 1, 0)
+		icon.ZIndex = 25
+		icon.Parent = stage
+	end
 	if card.Preview then
-		self:_viewport(stage, card.Preview, icon)
+		self:_viewport(stage, card.Preview, icon, image ~= nil)
 	end
 	local pillKind = STATE_PILL[card.State]
 	if pillKind then

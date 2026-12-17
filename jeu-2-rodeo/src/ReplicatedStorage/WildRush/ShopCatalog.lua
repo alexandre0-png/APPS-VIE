@@ -21,7 +21,7 @@ ShopCatalog.Products = {
 		Kind = "GamePass",
 		Name = "VIP permanent",
 		PriceHint = 399,
-		Perks = { "+5 % de pièces gagnées en course" }, -- seul avantage livre (Entitlements.VIP)
+		Perks = { "+5 % de pièces gagnées en course, pour toujours" }, -- seul avantage livre (Entitlements.VIP)
 		Id = 2108156743,
 	},
 	{
@@ -30,7 +30,7 @@ ShopCatalog.Products = {
 		Sale = false, -- effet masqué par Launch (SEASON_COUNTER) ; remettre Sale=true avec le drapeau
 		Name = "Double Saison",
 		PriceHint = 199,
-		Perks = { "points de saison ×2 (piste de saison cosmétique)" }, -- D5 : l'XP est devenue des points de saison
+		Perks = { "points de saison ×2 sur la piste de saison (cosmétique)" }, -- D5 : l'XP est devenue des points de saison
 		Id = 2111070690,
 	},
 	{
@@ -38,7 +38,7 @@ ShopCatalog.Products = {
 		Kind = "GamePass",
 		Name = "Double pièces du zoo",
 		PriceHint = 249,
-		Perks = { "double revenus éligibles du zoo" },
+		Perks = { "×2 sur les pièces que ton zoo te rapporte à l’encaissement", "permanent : un seul achat" },
 		Id = 2108198771,
 	},
 	{
@@ -47,7 +47,7 @@ ShopCatalog.Products = {
 		Sale = false, -- sans effet livre : retire de la vente tant que l'avantage n'existe pas
 		Name = "Emplacement de monture supplémentaire",
 		PriceHint = 149,
-		Perks = { "1 emplacement de monture de plus" },
+		Perks = { "1 emplacement de monture de plus (pas encore livré)" },
 		Id = 2111012680,
 	},
 	{
@@ -56,7 +56,7 @@ ShopCatalog.Products = {
 		Sale = false, -- sans effet livre : retire de la vente tant que l'avantage n'existe pas
 		Name = "Pack de personnalisation",
 		PriceHint = 149,
-		Perks = { "accessoires et cosmétiques" },
+		Perks = { "accessoires cosmétiques (pas encore livrés)" },
 		Id = 2109445720,
 	},
 	{
@@ -65,7 +65,7 @@ ShopCatalog.Products = {
 		Sale = false, -- sans effet livre : retire de la vente tant que l\'avantage n\'existe pas
 		Name = "Bonus de récompenses quotidiennes",
 		PriceHint = 99,
-		Perks = { "bonus cosmétique et récompenses" },
+		Perks = { "bonus cosmétique sur les récompenses du jour (pas encore livré)" },
 		Id = 2109943625,
 	},
 	{
@@ -75,7 +75,7 @@ ShopCatalog.Products = {
 		Name = "Pass saisonnier premium",
 		PriceHint = 499,
 		Id = 2110436759,
-		Perks = { "skins rares", "animations", "effets de lasso", "décorations de zoo", "titres" },
+		Perks = { "skins rares", "animations", "effets de lasso", "décorations de zoo", "titres (pas encore livrés)" },
 	},
 	{
 		Key = "CoinsStarter",
@@ -132,14 +132,23 @@ ShopCatalog.Products = {
 		Name = "Pack zoo premium",
 		PriceHint = 499,
 		Grant = { Zoo = "zoo_pack" },
+		Perks = {
+			"2 fontaines, 4 arbres de cristal, 2 arches de glace",
+			"1 sol doré, 1 porte dorée, 1 statue de dragon, 1 boutique photo",
+			"cosmétique pur",
+		},
 		Id = 3740428277,
 	},
 	{
 		Key = "Revive",
 		Kind = "DeveloperProduct",
-		Name = "Revive", -- D4 : reste a 45 R$, 3 par course au maximum (seconde chance en pieces comprise)
+		Name = "Seconde chance", -- D4 : reste a 45 R$, 3 par course au maximum (seconde chance en pieces comprise)
 		PriceHint = 45,
 		Grant = { Revive = true },
+		Perks = {
+			"tu repars loin de l’obstacle, protégé 3 secondes",
+			"3 par course au maximum, seconde chance en pièces comprise",
+		},
 		Id = 3740428299,
 	},
 	{
@@ -185,7 +194,7 @@ ShopCatalog.Products = {
 	{
 		Key = "BossClassique",
 		Kind = "DeveloperProduct",
-		Name = "Skin de boss classique",
+		Name = "Lion ancestral classique",
 		PriceHint = 99,
 		Grant = { Skins = { "boss_classique" } },
 		Id = 3740428343,
@@ -193,7 +202,7 @@ ShopCatalog.Products = {
 	{
 		Key = "BossRare",
 		Kind = "DeveloperProduct",
-		Name = "Skin de boss rare",
+		Name = "Lion ancestral rare",
 		PriceHint = 199,
 		Grant = { Skins = { "boss_rare" } },
 		Id = 3740428345,
@@ -201,7 +210,7 @@ ShopCatalog.Products = {
 	{
 		Key = "BossEpique",
 		Kind = "DeveloperProduct",
-		Name = "Skin de boss épique",
+		Name = "Lion ancestral épique",
 		PriceHint = 299,
 		Grant = { Skins = { "boss_epique" } },
 		Id = 3740428351,
@@ -209,7 +218,7 @@ ShopCatalog.Products = {
 	{
 		Key = "BossLegendaire",
 		Kind = "DeveloperProduct",
-		Name = "Skin de boss légendaire",
+		Name = "Lion ancestral légendaire",
 		PriceHint = 499,
 		Grant = { Skins = { "boss_legendaire" } },
 		Id = 3740428357,
@@ -222,6 +231,7 @@ ShopCatalog.Products = {
 		Name = "Changement de nom du zoo",
 		PriceHint = 49,
 		Grant = { ZooNameCredit = true },
+		Perks = { "1 changement de nom pour ton zoo", "le nom est vérifié avant d’être appliqué" },
 		Id = 3740428310,
 	},
 	-- Mule de mission (avantage de confort, jamais de niveau) : MuleUntil (os.time) repousse de MuleDays jours ;
@@ -233,6 +243,7 @@ ShopCatalog.Products = {
 		Name = "Mule de mission",
 		PriceHint = 799,
 		Grant = { MuleDays = 36500 }, -- permanent
+		Perks = { "pièces des missions du jour et de la semaine ×2", "5 000 pièces au plus par récompense" },
 		Id = 3741273028,
 	},
 	-- Pack Premier Rodeo : achat unique par joueur (OneTimePacks du profil), seulement les NewPlayerDays premiers
@@ -248,9 +259,9 @@ ShopCatalog.Products = {
 		-- La ligne « decoration » n'est annoncee que si le decor est visible (ZOO_TABS_ADVANCED : pose dans CONSTRUIRE) :
 		-- voir la boucle FIRST_RODEO_DECOR_PERK plus bas. Le decor reste livre dans l'inventaire du zoo (sans effet visible).
 		Perks = {
-			"10 000 pièces",
-			"7 jours de Mule de mission",
-			"achat unique, 7 premiers jours du compte",
+			"pièces des missions du jour et de la semaine ×2 pendant 7 jours",
+			"une seule fois par joueur",
+			"réservé aux 7 premiers jours du compte",
 		},
 		OncePerPlayer = true,
 		NewPlayerDays = 7,
@@ -258,15 +269,23 @@ ShopCatalog.Products = {
 	},
 }
 
--- Contenu exact affiche avant achat : un produit de skins liste ses skins (fixe, aucun hasard).
+-- Contenu exact affiche avant achat : un produit de skins liste ses skins (fixe, aucun hasard) et dit sur quoi ils s'equipent.
 for _, p in ipairs(ShopCatalog.Products) do
 	if p.Grant and p.Grant.Skins and p.Perks == nil then
-		local names = {}
+		local names, anySpecies, onlySpecies = {}, false, nil
 		for _, id in ipairs(p.Grant.Skins) do
 			local skin = Skins.find(id)
 			table.insert(names, skin and skin.Name or id)
+			if skin and skin.Species == "*" then
+				anySpecies = true
+			elseif skin then
+				onlySpecies = skin.Species
+			end
 		end
-		p.Perks = { "contient : " .. table.concat(names, ", "), "cosmétique, aucun effet de progression" }
+		local first = #names == 1 and ("1 skin : " .. names[1]) or ("contient : " .. table.concat(names, ", "))
+		local where = anySpecies and "s’équipe sur n’importe quelle espèce"
+			or ("s’équipe sur le " .. tostring(onlySpecies))
+		p.Perks = { first, where, "cosmétique, aucun effet de progression" }
 	end
 end
 

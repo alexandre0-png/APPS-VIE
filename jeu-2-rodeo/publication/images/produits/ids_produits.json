@@ -1,0 +1,191 @@
+{
+ "BossClassique": {
+  "assetId": "136622333679964",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "ab76fa468364bfba50d8de8e9de95424f0e24dad1604fde92b018dea3dd658f2"
+ },
+ "BossEpique": {
+  "assetId": "84762058473135",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "d5330078a22cd2c4fc9c0b1554be4dbbcf2aa50b8bb9f37fecda8e712685bc22"
+ },
+ "BossLegendaire": {
+  "assetId": "78126792699316",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "a1708d581e697745a59585812463781c78daca0ffff53e11245a0c74a6853d14"
+ },
+ "BossRare": {
+  "assetId": "88532868649088",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "2cfd17a7dbf09c329f3d53584720dc75276e47e29d28818b036a5084fb8fad14"
+ },
+ "Coins10000": {
+  "assetId": "109496670184894",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "833a96c21cdff712ea154de37e62dd47111948c401b6ca4b80b780126fa8dbd6"
+ },
+ "Coins2500": {
+  "assetId": "130433914554336",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "25783997e19e33784a6881a295ccbb915a2323cadbd7e429f68e91017df3cad9"
+ },
+ "Coins30000": {
+  "assetId": "103480458078355",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "d1e8a06111db821eae1f38dbc4f7a402de237d161cb25ca1e6ea52b0be3ac093"
+ },
+ "Coins500": {
+  "assetId": "120828069261652",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "2d5357d142ee32dd554156a30b4f843f4db494b3088be9263da604a512d4152f"
+ },
+ "CoinsExplorer": {
+  "assetId": "121490387100399",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "1fff70bd8c8adfc887459d9878446ff169c6777101e563e6b3bb608db49bb465"
+ },
+ "CoinsStarter": {
+  "assetId": "86997511713944",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "9b3a0f91ee1086515e6d874abcb22427c2d6862bda40465df170084f9f31b51b"
+ },
+ "CustomPack": {
+  "assetId": "124089092300436",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "4781c84a77761eace11bc5a38454a64d9a9ce97d161496528e8ebddb9c0d5e2d"
+ },
+ "DailyBonus": {
+  "assetId": "118210555513033",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "d648c3d2c0caf29d5bc40084b91e818de20093439092022b1c61e6a011e81734"
+ },
+ "DoubleXP": {
+  "assetId": "127032188576197",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "cb6c9a972ef896d1346056d3f85c37fc8cb981e0ce72261aaf74271c24eda976"
+ },
+ "DoubleZoo": {
+  "assetId": "71194671433258",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "4e5e8c02a479a0962f67dc7b1534e39adef3fb5ab049c62936df57cb08b731a5"
+ },
+ "FirstRodeoPack": {
+  "assetId": "75980589546249",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "9a1e3a4f3a4544fa887a0596225a689954d3dff254feebf1e0c91b175a9f7573"
+ },
+ "MissionMule": {
+  "assetId": "132644099298037",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "0f2bd2c7a52407b51facd5ade3b2f0028000aa6541b29d7487ec35d47d200fbd"
+ },
+ "MountSlot": {
+  "assetId": "91916992272735",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "190e2615fb03301dd5138a420816860ff65ebc142891711e7bfdb1ef93f491ab"
+ },
+ "MythicAnimal": {
+  "assetId": "99302619849239",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "01acba43a9ff6472d5b29ce59f6b5dd17f811df3fe6600d13a501a98ea4770d8"
+ },
+ "Revive": {
+  "assetId": "103000938685898",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "19e7701eac717c9283ce853a765534e4d1aae086c26868de46ada037b4e3f04d"
+ },
+ "SeasonPremium": {
+  "assetId": "112279037777552",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "1bd46cb7c87a1869cdb3919d80618c50bc16ff666242e81d10c88e8cea627343"
+ },
+ "SkinCrystal": {
+  "assetId": "111376394607521",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "516a5da4f58c20001889b9732010ed8968d5145e7ee10bfd4230b5dac9321ace"
+ },
+ "SkinGold": {
+  "assetId": "116442585601995",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "19dacca8b4815621b54202735ce3fa069537a1d4e8d93535ab3a8de542cbd6a5"
+ },
+ "SkinNeon": {
+  "assetId": "87947450402078",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "637e9b1f269e5b2a5af0cc11c9f7c7bd0414d50808d73a92cdea9a1ad3814a3d"
+ },
+ "SkinPack3": {
+  "assetId": "105279792514761",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "4451e551cd6339f9dadfdb3a062c64a3180f4c53693cbe3d7f3d22af93dc4dc6"
+ },
+ "VIP": {
+  "assetId": "107055826210026",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "f349dca885ed1b29f838668076b20fadc24a509c5cc0a879fc600d9a5accded5"
+ },
+ "ZooPack": {
+  "assetId": "82630210162275",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "a3b5465a07dcc2fc4a83ca08fc0a5caacc5e7a358fb84a42e00215169d973d6b"
+ },
+ "ZooRename": {
+  "assetId": "137263894180093",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "906b851b6ea8e0096f5dd9547524e74cfff8f2e422a398730cefa3c491f000f0"
+ }
+}

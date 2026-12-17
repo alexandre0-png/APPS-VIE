@@ -353,7 +353,7 @@ local ACCENTS = {
 local ACCENT_OK = { termine = true, reclame = true, equipe = false } -- imperatifs valides (« termine », « réclame » ont un accent ailleurs)
 ACCENT_OK.termine = true -- « Termine l'île » (imperatif) est juste
 -- vocabulaire : un terme par concept (Strings.GLOSSARY) ; noms propres d'iles, de niveaux et de produits exclus
-local PROPER = { "Monde jurassique", "Exploration", "Dos%-argent", "Argent", "1 Revive en course", "Collection" }
+local PROPER = { "Monde jurassique", "Exploration", "Dos%-argent", "Argent", "Collection" }
 local function bannedHit(text)
 	local low = " " .. text:lower():gsub("’", "'") .. " "
 	for _, name in ipairs(PROPER) do

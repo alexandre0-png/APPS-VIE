@@ -47,7 +47,7 @@ Limites honnêtes :
 
 | Visuel | Statut | Détail |
 |---|---|---|
-| Images des passes et produits (27) | **déjà sur Roblox** pour la plupart (icônes `IconImageAssetId` lues par l'API) ; à vérifier par l'utilisateur | Format 512×512, cercle. Les icônes de jeu `art/out/icones/` (pièce, coffre, couronne, chapeau…) peuvent servir de base si une image manque. |
+| Images des passes et produits (27) | **produites le 2026-12-17** : `images/produits/<Key>.png` (512×512, disque transparent aux coins, marge ~10 %, lisible à 64 px), planche `images/produits/planche_produits.png`, **téléversées comme assets Image (Approved)** : ids dans `images/produits/ids_produits.json` et `ShopImages.lua`. **Non associées** aux produits Roblox (décision de l'utilisateur). | Rendu Blender (`tools/blender/v9_vente_rendu.py`, `v9_vente_post.py`, `v9_vente_upload.py`) à partir des vrais FBX du jeu ; accent par famille : pièces = or, passes = bleu, confort = vert, boss = rouge/violet, skins = couleur du skin. Test : `tests/imagesvente.luau`. Faiblesses : voir LISTING.md §7b (Lion ancestral = lion de base recoloré). |
 | Icônes de badges | **à produire** si des badges sont créés (aucun badge dans le code aujourd'hui) | 512×512, sujet centré dans le cercle ; idées : première capture, île terminée, Lion ancestral battu. |
 | Vidéo de présentation | **à produire par l'utilisateur** (capture Studio d'une vraie course) | 15 à 30 s : saut, lasso, capture, retour au bateau. Pas de voix off, pas de texte publicitaire. |
 | Miniatures EN | facultatif | Les miniatures n'ont pas de texte hors du logo : valables pour toutes les langues. |

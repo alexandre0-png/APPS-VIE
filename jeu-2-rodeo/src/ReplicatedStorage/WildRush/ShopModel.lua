@@ -97,7 +97,7 @@ function ShopModel.contents(product)
 			)
 		end
 		if g.Revive then
-			table.insert(out, "1 Revive en course")
+			table.insert(out, "1 seconde chance en course")
 		end
 	end
 	for _, perk in ipairs(product.Perks or {}) do
