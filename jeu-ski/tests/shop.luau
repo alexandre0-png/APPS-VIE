@@ -717,9 +717,27 @@ H.test("passes : un joueur parti pendant la vérification ne recrée pas d'entr�
 	gone = core
 	H.eq(core:owns(1, "station_vip"), true, "résultat rendu à l'appelant")
 	H.eq(core.cache[1], nil, "aucune entrée orpheline")
-	H.eq(core:onPurchased(1, 11), nil, "achat tardif ignoré")
-	core:join(1)
-	H.eq(core:onPurchased(1, 11), "station_vip", "après reconnexion")
+	H.eq(core.gone[1], nil, "pierre tombale effacée dès la fin de l'opération en vol")
+	H.eq(core.busy[1], nil)
+end)
+
+H.test("passes : aucune pierre tombale ni compteur résiduel après le départ de nombreux joueurs", function()
+	local core = passes({ [11] = true })
+	for uid = 1, 200 do
+		core:owns(uid, "station_vip")
+		core:forget(uid)
+	end
+	local n = 0
+	for _ in core.gone do
+		n += 1
+	end
+	for _ in core.busy do
+		n += 1
+	end
+	for _ in core.cache do
+		n += 1
+	end
+	H.eq(n, 0, "aucune entrée par joueur parti")
 end)
 
 H.test("passes : achat annoncé = possédé en attente, revérifié par l'API (refus/remboursement corrigé, erreur API tolérée)", function()

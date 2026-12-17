@@ -14,13 +14,31 @@ function GamePassCore.new(deps)
 		cache = {}, -- [userId] = { [key] = { owned = bool, at = t } }
 		seq = 0, -- ordre des vérifications et des achats annoncés (réponses périmées)
 		flying = {}, -- [userId:clé] = true pendant un appel API
-		gone = {}, -- [userId] = true : joueur parti, ne plus écrire dans le cache (appels asynchrones en vol)
+		busy = {}, -- [userId] = nombre d'opérations asynchrones en vol (vérification API, confirmation)
+		gone = {}, -- [userId] = true : joueur parti PENDANT une opération en vol ; effacé dès la fin de la dernière
 	}, GamePassCore)
 end
 
 function GamePassCore:forget(userId: number)
 	self.cache[userId] = nil
-	self.gone[userId] = true
+	-- Pierre tombale seulement si une opération asynchrone est en vol (elle ne doit plus écrire) ; sinon rien à retenir.
+	if self.busy[userId] then
+		self.gone[userId] = true
+	end
+end
+
+function GamePassCore:_enter(userId: number)
+	self.busy[userId] = (self.busy[userId] or 0) + 1
+end
+
+function GamePassCore:_leave(userId: number)
+	local n = (self.busy[userId] or 1) - 1
+	if n <= 0 then
+		self.busy[userId] = nil
+		self.gone[userId] = nil
+	else
+		self.busy[userId] = n
+	end
 end
 
 -- Joueur (re)connecté : le cache peut de nouveau être alimenté.
@@ -74,6 +92,7 @@ function GamePassCore:owns(userId: number, key: string, force: boolean?): boolea
 		return cachedAnswer(self.cache[userId] and self.cache[userId][key])
 	end
 	self.flying[flightKey] = true
+	self:_enter(userId)
 	self.seq += 1
 	local ticket = self.seq
 	local delay = 1
@@ -99,6 +118,7 @@ function GamePassCore:owns(userId: number, key: string, force: boolean?): boolea
 	local gone = self.gone[userId]
 	local current = self.cache[userId]
 	local latest = current and current[key]
+	self:_leave(userId) -- plus d'attente asynchrone ci-dessous : la pierre tombale peut être effacée
 	if succeeded then
 		if gone then
 			return result
@@ -131,9 +151,6 @@ end
 -- Confirmation d'achat reçue du serveur Roblox (PromptGamePassPurchaseFinished) : possession notée (affichage immédiat)
 -- mais `pending` : le prochain owns() interroge UserOwnsGamePassAsync (un achat refusé ou remboursé se corrige seul).
 function GamePassCore:onPurchased(userId: number, passId: number)
-	if self.gone[userId] then
-		return nil
-	end
 	for key, pass in self.deps.passes do
 		if pass.id ~= 0 and pass.id == passId then
 			local perUser = self.cache[userId] or {}
@@ -151,20 +168,24 @@ end
 -- joueur parti, API muette pendant toute la durée).
 function GamePassCore:confirm(userId: number, key: string): boolean
 	local d = self.deps
+	self:_enter(userId)
+	local confirmed = false
 	for _, delay in { 0, 10, 20, 40, 60, 90 } do
 		if delay > 0 then
 			d.wait(delay)
 		end
 		if self.gone[userId] then
-			return false
+			break
 		end
 		self:owns(userId, key, true)
 		local entry = self.cache[userId] and self.cache[userId][key]
 		if entry and entry.owned and not entry.pending then
-			return true
+			confirmed = true
+			break
 		end
 	end
-	return false
+	self:_leave(userId)
+	return confirmed
 end
 
 -- Multiplicateur cumulé pour une monnaie ET une activité, borné par maxMultiplier. 1 si aucun passe, si le passe n'a pas

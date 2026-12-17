@@ -1303,7 +1303,7 @@ H.test("(e) départs : plus aucune référence aux joueurs partis dans les objet
 	H.eq(#found, 0, #found .. " référence(s) : " .. table.concat(found, " ; ", 1, math.min(#found, 12)))
 end)
 
-H.known("Boutique", "GamePassCore.gone garde une entrée par joueur parti, jamais purgée (croissance sur la durée du serveur)", function()
+H.test("GamePassCore.gone garde une entrée par joueur parti, jamais purgée (croissance sur la durée du serveur)", function()
 	H.eq(#leftovers, 0, #leftovers .. " entrée(s) gone[userId] après le départ des " .. PLAYER_COUNT .. " joueurs")
 end)
 
