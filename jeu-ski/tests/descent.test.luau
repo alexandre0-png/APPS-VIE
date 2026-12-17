@@ -7,7 +7,7 @@ local Economy = require("../src/ReplicatedStorage/Config/Economy")
 local Missions = require("../src/ReplicatedStorage/Config/Missions")
 local ExplorationCore = require("../src/ServerScriptService/Descent/ExplorationCore")
 local DescentConfig = require("../src/ReplicatedStorage/Config/Descent")
-local Exploration = require("../src/ReplicatedStorage/Config/Exploration")
+local Exploration = require("../src/ServerScriptService/Descent/ExplorationPois")
 local Rewards = require("../src/ReplicatedStorage/Config/Rewards")
 
 local passed, failed = 0, 0
@@ -269,6 +269,13 @@ do
 	check("carnet : état par point", book.entries[1].discovered == true and book.entries[2].discovered == false)
 	check("carnet : récompense annoncée (100 à 300)", book.entries[1].reward == 100 and book.entries[2].reward == 300)
 	check("carnet : catégorie par défaut et explicite", book.entries[1].category == "spot" and book.entries[2].category == "viewpoint")
+	check("carnet : nom et secteur masqués tant que non découvert", book.entries[2].nameKey == nil and book.entries[2].sector == nil)
+	check("carnet : nom visible une fois découvert", book.entries[1].nameKey == "poi.a")
+	do
+		local fs = require("@lune/fs")
+		local leaked = fs.isFile("src/ReplicatedStorage/Config/Exploration.luau")
+		check("positions des points : fichier absent de ReplicatedStorage (serveur seul)", not leaked)
+	end
 	check("carnet : aucune position envoyée", book.entries[1].pos == nil and book.entries[2].pos == nil)
 	local empty = ExplorationCore.book({}, {}, reward)
 	check("carnet vide", empty.total == 0 and empty.found == 0 and #empty.entries == 0)

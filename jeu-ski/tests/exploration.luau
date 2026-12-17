@@ -1,6 +1,6 @@
--- Cohérence de Config/Exploration (points d'intérêt, fichier généré par tools/gen_exploration.luau) avec le monde réel.
+-- Cohérence de Descent/ExplorationPois (serveur seul) (points d'intérêt, fichier généré par tools/gen_exploration.luau) avec le monde réel.
 local H = require("./lib/harness")
-local Exploration = require("../src/ReplicatedStorage/Config/Exploration")
+local Exploration = require("../src/ServerScriptService/Descent/ExplorationPois")
 local Locale = require("../src/ReplicatedStorage/Config/Locale")
 local LocaleWorld = require("../src/ReplicatedStorage/Config/LocaleWorld")
 local WorldField = require("../src/ReplicatedStorage/Shared/WorldField")

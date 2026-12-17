@@ -79,7 +79,7 @@ same("lift.telesiege_park.name", "Le Park")
 k("lift.telesiege_crete.name", "Crête Blanche", "White Ridge", "Cresta Blanca", "Weißer Grat", "Crista Branca", "Cresta Bianca")
 k("lift.teleski_couloir.name", "Le Couloir", "The Couloir", "El Corredor", "Die Rinne", "O Corredor", "Il Canalone")
 
--- Points d'exploration (Config/Exploration)
+-- Points d'exploration (Descent/ExplorationPois, serveur)
 k("poi.belvedere_prairie.name", "Belvédère de la Prairie", "Prairie Lookout", "Mirador de la Pradera", "Aussichtspunkt Prärie", "Miradouro da Pradaria", "Belvedere della Prateria")
 k("poi.clairiere_ecureuils.name", "Clairière des Écureuils", "Squirrel Glade", "Claro de las Ardillas", "Eichhörnchen-Lichtung", "Clareira dos Esquilos", "Radura degli Scoiattoli")
 k("poi.sentier_veillee.name", "Sentier de la Veillée", "Evening Trail", "Sendero de la Velada", "Abendpfad", "Trilho do Serão", "Sentiero della Serata")

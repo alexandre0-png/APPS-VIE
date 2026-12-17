@@ -1,4 +1,4 @@
--- Génère Config/Exploration.luau (points d'intérêt posés sur le sol réel du champ composite). Usage : lune run tools/gen_exploration.luau
+-- Génère Descent/ExplorationPois.luau (points d'intérêt posés sur le sol réel du champ composite). Usage : lune run tools/gen_exploration.luau
 local fs = require("@lune/fs")
 local TrackKit = require("../src/ReplicatedStorage/Shared/TrackKit")
 local WorldField = require("../src/ReplicatedStorage/Shared/WorldField")
@@ -27,7 +27,7 @@ for _, s in ipairs(Sites) do
 end
 local src = [[
 --!strict
--- Config/Exploration : points d'intérêt à découvrir (récompense d'exploration unique par point, via Progression).
+-- Descent/ExplorationPois : points d'intérêt à découvrir (récompense d'exploration unique par point, via Progression).
 -- Positions : session Montagne (FICHIER GÉNÉRÉ par tools/gen_exploration.luau, sol réel du champ composite + 3 studs ; ne pas éditer à la main,
 -- tests/exploration.luau vérifie la cohérence). Économie fixe seulement `value`.
 -- Entrée : { id, nameKey, pos = { X, Y, Z } (studs), radius, value [0,1] (0 = 100 pièces, 1 = 300 pièces), sector? }.
@@ -41,5 +41,5 @@ Exploration.List = {
 
 return Exploration
 ]]
-fs.writeFile("src/ReplicatedStorage/Config/Exploration.luau", src)
+fs.writeFile("src/ServerScriptService/Descent/ExplorationPois.luau", src)
 print(("Exploration.luau généré : %d points"):format(#out))
