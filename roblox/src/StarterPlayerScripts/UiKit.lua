@@ -262,4 +262,148 @@ function UiKit.button(btn, kind, accent, disabled)
 	return btn
 end
 
+---------------------------------------------------------------- Identités de menu (refonte v5) : un style PAR menu (UiStyle.IDENTITY), dessiné en simples Frames
+-- Plans purs de UiStyle (ornement de cadre, filet de titre, texture du bandeau) -> Frames sans entrée (Active = false) dans un calque « IdentityLayer » ;
+-- rayons des coins du cadre, des cartes et des boutons ; liseré de carte. Aucun asset externe, aucun remote. Le calque se redessine si la taille change
+-- (une seule connexion par cadre, détruite avec lui).
+local function drawShapes(layer, list, accent)
+	for _, sh in ipairs(list) do
+		local f = make("Frame", {
+			Name = "IdShape",
+			BackgroundColor3 = rgb(UiStyle.toneColor(sh.tone, accent)),
+			BackgroundTransparency = sh.a or 0,
+			BorderSizePixel = 0,
+			Position = UDim2.fromOffset(math.floor(sh.x + 0.5), math.floor(sh.y + 0.5)),
+			Size = UDim2.fromOffset(math.max(1, math.floor(sh.w + 0.5)), math.max(1, math.floor(sh.h + 0.5))),
+			Rotation = sh.rot or 0,
+			ZIndex = 0,
+			Active = false,
+		}, layer)
+		if sh.r and sh.r > 0 then
+			make("UICorner", { CornerRadius = UDim.new(0, sh.r) }, f)
+		end
+	end
+end
+-- (Re)dessine le calque d'identité de `frame` (taille réelle w x h). opts = { headH = hauteur du bandeau (46), ruleY = ordonnée du filet }.
+function UiKit.identityDraw(frame, key, opts)
+	opts = type(opts) == "table" and opts or {}
+	local id = UiStyle.IDENTITY[key] or UiStyle.IDENTITY.more
+	local accent = UiStyle.accentOf(id.accent)
+	local a = frame.AbsoluteSize
+	local w, h = a.X, a.Y
+	if w < 120 or h < 120 then
+		return nil
+	end
+	local layer = frame:FindFirstChild("IdentityLayer")
+	if layer then
+		layer:ClearAllChildren()
+	else
+		layer = make("Frame", { Name = "IdentityLayer", BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 0, Active = false }, frame)
+	end
+	local headH = opts.headH or 46
+	if not opts.noHeader then
+		drawShapes(layer, UiStyle.texturePlan(id.texture, w, headH), accent)
+		drawShapes(layer, UiStyle.rulePlan(id.rule, w, opts.ruleY or (headH - 2), 16), accent)
+	end
+	drawShapes(layer, UiStyle.ornamentPlan(id.ornament, w, h), accent)
+	layer:SetAttribute("IdKey", key)
+	return layer
+end
+-- Applique l'identité `key` au cadre d'une fenêtre : coins, épaisseur du liseré, calque. Remplace l'appel à UiKit.window pour les fenêtres à part.
+function UiKit.identity(frame, key, opts)
+	pcall(function()
+		local id = UiStyle.IDENTITY[key] or UiStyle.IDENTITY.more
+		local accent = UiStyle.accentOf(id.accent)
+		UiKit.window(frame, accent)
+		local cr = frame:FindFirstChildOfClass("UICorner")
+		if cr then
+			cr.CornerRadius = UDim.new(0, id.radius.panel)
+		end
+		local st = frame:FindFirstChild("SkinStroke")
+		if st then
+			st.Thickness = id.stroke
+		end
+		UiKit.identityDraw(frame, key, opts)
+		if not frame:GetAttribute("IdBound") then
+			frame:SetAttribute("IdBound", true)
+			local lastW, lastH = 0, 0
+			frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+				local s = frame.AbsoluteSize
+				if math.abs(s.X - lastW) >= 4 or math.abs(s.Y - lastH) >= 4 then
+					lastW, lastH = s.X, s.Y
+					pcall(UiKit.identityDraw, frame, frame:FindFirstChild("IdentityLayer") and frame.IdentityLayer:GetAttribute("IdKey") or key, opts)
+				end
+			end)
+		end
+	end)
+	return frame
+end
+local function fixedOffsetH(o)
+	local sz = o.Size
+	if sz.Y.Scale == 0 and sz.Y.Offset > 0 then
+		return sz.Y.Offset
+	end
+	return o.AbsoluteSize.Y
+end
+-- Boutons (forme et liseré) et cartes (coins et liseré d'accent) d'un conteneur, d'après l'identité. Les couleurs ne changent jamais (elles disent
+-- « payable / grisé »). Ignore la croix, les pastilles rondes et les objets marqués IdFixed. Au plus 600 objets examinés.
+function UiKit.restyle(container, key)
+	local id = UiStyle.IDENTITY[key] or UiStyle.IDENTITY.more
+	local accent = UiStyle.accentOf(id.accent)
+	local n = 0
+	local ok = pcall(function()
+		for _, d in ipairs(container:GetDescendants()) do
+			n = n + 1
+			if n > 600 then
+				break
+			end
+			if d:GetAttribute("IdFixed") == nil then
+				if d:IsA("TextButton") and d.Name ~= "Close" then
+					local cr = d:FindFirstChildOfClass("UICorner")
+					local h = fixedOffsetH(d)
+					if cr and h >= 28 and cr.CornerRadius.Scale == 0 and cr.CornerRadius.Offset >= 4 and cr.CornerRadius.Offset <= h / 2 + 1 then
+						local shape = id.button
+						local r = (shape == "pill") and math.floor(h / 2) or UiStyle.identityRadius(id, "button", h)
+						cr.CornerRadius = UDim.new(0, r)
+						local st = d:FindFirstChild("SkinStroke")
+						if st then
+							st.Thickness = id.buttonStroke
+						end
+					end
+				elseif d:IsA("Frame") and d.Name ~= "IdEdge" and d.Name ~= "IdShape" and d.Name ~= "IdentityLayer" and d.BackgroundTransparency < 1 then
+					local p = d.Parent
+					local cr = d:FindFirstChildOfClass("UICorner")
+					local h = fixedOffsetH(d)
+					if cr and p and p:IsA("ScrollingFrame") and h >= 40 and d.AbsoluteSize.X >= 100 and cr.CornerRadius.Scale == 0 and cr.CornerRadius.Offset >= 8 and cr.CornerRadius.Offset <= 20
+						and not d:FindFirstChildOfClass("UIListLayout") and not d:FindFirstChildOfClass("UIGridLayout") then
+						cr.CornerRadius = UDim.new(0, UiStyle.identityRadius(id, "card", h))
+						if id.edge ~= "none" and not d:FindFirstChild("IdEdge") then
+							local box = make("Frame", { Name = "IdEdge", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = d.ZIndex + 1, Active = false, BorderSizePixel = 0 }, d)
+							drawShapes(box, UiStyle.edgePlan(id.edge, math.max(d.AbsoluteSize.X, 100), h, cr.CornerRadius.Offset), accent)
+							for _, c in ipairs(box:GetChildren()) do
+								c.ZIndex = d.ZIndex + 1
+							end
+						end
+					end
+				end
+			end
+		end
+	end)
+	return ok
+end
+-- Restyle à chaque ouverture (Visible -> vrai) d'une fenêtre à part : ses cartes et boutons sont reconstruits à l'ouverture.
+function UiKit.watch(frame, key)
+	if frame:GetAttribute("IdWatch") then
+		return
+	end
+	frame:SetAttribute("IdWatch", true)
+	frame:GetPropertyChangedSignal("Visible"):Connect(function()
+		if frame.Visible then
+			task.defer(function()
+				UiKit.restyle(frame, key)
+			end)
+		end
+	end)
+end
+
 return UiKit

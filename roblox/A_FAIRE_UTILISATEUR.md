@@ -667,3 +667,8 @@ Creator Hub → ton expérience → **Media** (ou *Basic Settings > Icon / Thumb
 ## 2026-12-17 : publication privée (partie v73, hub v92)
 - [ ] **Image de chargement** : l'id 140180423430231 est un Decal. Retéléverser l'image en type Image dans Creator Hub, puis donner le nouvel id.
 - [ ] **Tester les deux lieux dans Studio** (rien n'est testé). Vérifier surtout que la partie démarre : `lune run roblox/tests/run.luau` échoue au bloc « Démarrage RÉEL de la partie » (préexistant, voir `roblox/tools/VERIFICATION.md`), ce qui peut être un artefact du faux runtime ou un vrai défaut.
+
+## Identités de menu (refonte v5) : à regarder dans Studio
+- [ ] Ouvrir successivement Boutique, Collection, Missions, Plus (puis Bonus > Calendrier, Agenda, Activités), Classement, Kiosque, Corbeau : chacun doit avoir son propre cadre (store à festons, dos de livre, rouleaux, anneaux...), son titre (icône, casse, alignement) et ses coins de cartes / boutons / onglets. Vérifier sur téléphone portrait 360 px que rien ne déborde et que la croix reste à 44 px.
+- [ ] Ouvrir Arène (combat), Échange, Évolution, Protections de la base, dialogue de la Mère Poule : même contrôle (crochets d'angle, maillons, chevrons, créneaux, rangée d'œufs).
+- [ ] Redimensionner la fenêtre (ou tourner le téléphone) menu ouvert : l'ornement doit se redessiner sans clignoter.

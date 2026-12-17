@@ -1071,6 +1071,77 @@ function L15.applyAccent()
 	end
 end
 
+-- Refonte v5 : identité PROPRE à chaque menu (UiStyle.IDENTITY : forme du cadre, ornement, filet et texture du bandeau, alignement, casse et icône du titre,
+-- coins des onglets, des cartes et des boutons). Appelée à chaque rendu après applyAccent ; purement visuel (aucun remote, achat ni prix touché).
+L15.ident, L15.identKey = L10.UiStyle.IDENTITY.shop, "shop"
+function L15.applyIdentity(hasHeader)
+	local US = L10.UiStyle
+	local id, key = US.identityOf(panel and panel.name, panel and panel.tab)
+	L15.ident, L15.identKey = id, key
+	pcall(function()
+		local cr = panelFrame:FindFirstChildOfClass("UICorner")
+		if cr then
+			cr.CornerRadius = UDim.new(0, id.radius.panel)
+		end
+		local hc = L15.panelHeader:FindFirstChildOfClass("UICorner")
+		if hc then
+			hc.CornerRadius = UDim.new(0, id.radius.panel)
+		end
+		if L15.panelStroke then
+			L15.panelStroke.Thickness = id.stroke
+		end
+		local tc = L15.tabsBack:FindFirstChildOfClass("UICorner")
+		if tc then
+			tc.CornerRadius = UDim.new(0, id.tabs == "pill" and 19 or math.min(19, id.radius.tab + 4))
+		end
+		L15.headerLine.Visible = false -- le filet du bandeau est celui de l'identité (rulePlan)
+		-- titre : casse, alignement, icône dessinée
+		titleLbl.Text = US.identityTitle(id, titles[panel.name] or "")
+		local left = id.align == "left"
+		titleLbl.TextXAlignment = left and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
+		titleLbl.Position = left and UDim2.fromOffset(48, 8) or UDim2.fromOffset(60, 8)
+		titleLbl.Size = left and UDim2.new(1, -102, 0, 34) or UDim2.new(1, -120, 0, 34)
+		L15.titleBar.Visible = left and hasHeader
+		local ic = panelFrame:FindFirstChild("IdTitleIcon")
+		if ic and ic:GetAttribute("IdKey") ~= key then
+			ic:Destroy()
+			ic = nil
+		end
+		if not ic and id.icon then
+			ic = L15.UiKit.icon(panelFrame, id.icon, 26, { position = left and UDim2.fromOffset(14, 10) or UDim2.fromOffset(16, 10), name = "IdTitleIcon" })
+			if ic then
+				ic:SetAttribute("IdKey", key)
+			end
+		end
+		if ic then
+			ic.Visible = hasHeader
+		end
+		-- calque (ornement, filet, texture) : redessiné si l'identité, l'en-tête ou la taille changent
+		local layer = panelFrame:FindFirstChild("IdentityLayer")
+		if not layer or layer:GetAttribute("IdKey") ~= key or layer:GetAttribute("IdHead") ~= hasHeader then
+			layer = L15.UiKit.identityDraw(panelFrame, key, { headH = 46, ruleY = 44, noHeader = not hasHeader })
+			if layer then
+				layer:SetAttribute("IdHead", hasHeader)
+			end
+		end
+		if not L15.identBound then
+			L15.identBound = true
+			local lastW, lastH = 0, 0
+			panelFrame:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+				local sz = panelFrame.AbsoluteSize
+				if panel and (math.abs(sz.X - lastW) >= 4 or math.abs(sz.Y - lastH) >= 4) then
+					lastW, lastH = sz.X, sz.Y
+					local l2 = L15.UiKit.identityDraw(panelFrame, L15.identKey, { headH = 46, ruleY = 44, noHeader = not L15.identHead })
+					if l2 then
+						l2:SetAttribute("IdHead", L15.identHead)
+					end
+				end
+			end)
+		end
+		L15.identHead = hasHeader
+	end)
+end
+
 local function coins()
 	return player:GetAttribute("Coins") or 0
 end
@@ -1838,6 +1909,7 @@ function render()
 	scroll.Size = UDim2.new(1, -20, 1, -(hd.scrollY + 10))
 	-- refonte v4 : teinte de la catégorie, bandeau de titre (jusqu'aux onglets), rail sombre derrière les onglets
 	L15.applyAccent()
+	L15.applyIdentity(hd.title)
 	L15.panelHeader.Visible = hd.title
 	L15.panelHeader.Size = UDim2.new(1, 0, 0, 46)
 	L15.titleBar.Visible = hd.title
@@ -1853,7 +1925,10 @@ function render()
 			local b = make("TextButton", { Size = UDim2.new(1 / #tabs, -6, 1, 0), BackgroundColor3 = on and L15.rgb(L15.accent) or COL.card, BackgroundTransparency = on and 0 or 0.55, Text = t[2], Font = FONT, TextSize = L10.UiStyle.TEXT.tab, TextColor3 = on and COL.dark or COL.muted, AutoButtonColor = false }, tabsFrame)
 			L10.fit(b, L10.UiStyle.TEXT.tab, 12) -- UI adaptative 2 : jamais sous 12 px (avant 9) ; 6 onglets tiennent sur téléphone en paysage (test ui_adaptatif)
 			make("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) }, b)
-			corner(b, 17)
+			corner(b, L15.ident.tabs == "pill" and 17 or L15.ident.radius.tab) -- refonte v5 : forme d'onglet propre au menu
+			if L15.ident.tabs == "underline" and not on then
+				b.BackgroundTransparency = 0.85
+			end
 			pressFx(b)
 			L15.skinButton(b, on and L15.rgb(L10.UiStyle.shade(L15.accent, 0.4)) or COL.line)
 			if (t[1] == "puzzle" and type(state.hen) == "table" and state.hen.alert == true) or (panel.name == "bonus" and ((t[1] == "cal" and type(state.cal) == "table" and state.cal.canToday == true) or (t[1] == "daily" and state.dailyReady))) then -- pastille « 1 » : l'énigme du jour, le calendrier ou le bonus attend
@@ -2567,6 +2642,7 @@ function render()
 		addNote("📖 " .. Config.LORE)
 		addNote("Comment jouer : maintiens le bouton de vol devant un œuf pour le prendre (évite le gardien 🐕), rapporte-le dans ta base, touche-le pour accélérer l'éclosion. Cours sur le terrain d'entraînement pour gagner en vitesse. Les autres joueurs peuvent voler tes œufs non protégés 🛡 !")
 	end
+	pcall(L15.UiKit.restyle, scroll, L15.identKey) -- refonte v5 : coins des cartes et des boutons, liseré de carte de l'identité
 	task.defer(function()
 		scroll.CanvasPosition = keep
 	end)

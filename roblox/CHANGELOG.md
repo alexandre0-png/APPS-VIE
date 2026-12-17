@@ -10,6 +10,13 @@ Citation : « Plus les pets sont rares, plus ils rapportent de pièces, plus ils
 2. **Force en combat** : `Battle.STATS[r]`, puissance pv + 3 x attaque + 2 x vitesse strictement croissante, x1,25 au moins ; profils tank / attaquant / rapide / équilibré, écart de 8 à 15 % dans une rareté, le plus fort d'une rareté sous le plus faible de la suivante. Tests « Règle (2) ». Rien d'achetable ne touche ces stats.
 3. **Pièces contre Robux** : tout article payable aux deux est plus cher et plus long en pièces : pour le débutant, temps de gain en pièces entre 4 et 12 fois le « temps Robux » (prix en R$ x `Config.PRICING_REF.secondsPerRobux`, taux du Sac de pièces : 20 min de revenu pour 99 R$ = 12,1 s par R$) ; jamais inatteignable. Les œufs Secret (1 499 R$), Exclusif (3 499 R$) et Divin (6 999 R$) sont vendus en Robux à prix fixe et rareté FIXE ; depuis le lot 18 ils sont GARANTIS (créature choisie avant paiement, `random = false`) ; aucun avantage de combat acheté. Tests « Règle (3) ».
 
+## IDENTITÉS DE MENU (REFONTE V5) : UN STYLE PAR MENU (2026-12-17, branche claude/lucid-wozniak-o23lf0) : rien n'a été vu dans Studio
+
+- Demande : « pas uniquement des couleurs : de vraies identités de menu ». Sauvegarde : tag `backup/jeu1-menus-2026-12-17`.
+- `UiStyle.IDENTITY` (16 identités, données pures) : rayons (cadre, cartes, boutons, onglets), épaisseur du cadre, ornement de cadre, filet de titre, texture du bandeau, alignement / casse / icône du titre, forme des boutons et des onglets, liseré de carte. Plans de formes purs et testés : `ornamentPlan`, `rulePlan`, `texturePlan`, `edgePlan` (plafond 48 formes, bornes vérifiées de 120 x 120 à 800 x 600, dont 360 x 640).
+- `UiKit.identityDraw / identity / restyle / watch` : dessin en Frames simples (aucun asset), calque `IdentityLayer`, une connexion par cadre. `Client.client.lua` : `L15.applyIdentity` à chaque rendu (panneau partagé : boutique, collection, missions, classement, kiosque, corbeau, plus, bonus / activités / agenda / calendrier) ; fenêtres à part : combat (BattleUi), échange (TradeUi), évolution (EvolveUi), protections (ProtectionsUi), Mère Poule (HenUi).
+- Inchangés : remotes, économie, achats, sauvegarde, couleurs de texte (contraste), tailles de fenêtre (modalFits / modalMax), polices (Gotham). Tests : `tests/identites_menus.luau` (28 assertions, branché dans `run.luau`).
+
 ## RETOURS 6 : MONNAIES SANS USAGE RETIRÉES (PARCHEMINS, PLUMES DU CALENDRIER, JETONS DE COMBAT) (2026-12-17, branche worktree) : rien n'a été vu dans Studio
 
 Décision du propriétaire (« prends les décisions et finis ») sur la question « plumes du calendrier ». Sauvegarde : tag `backup/jeu3-retours6-2026-12-17`.
