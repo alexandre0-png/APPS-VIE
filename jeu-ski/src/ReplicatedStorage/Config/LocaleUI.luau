@@ -1551,7 +1551,7 @@ k(
 	"Não foi possível carregar os teus looks.",
 	"Impossibile caricare i tuoi outfit."
 )
--- Couleurs personnalisées (section masquée tant que Config/UI.Colors.Enabled = false)
+-- Couleurs personnalisées (section Tenues, Config/UI.Colors.Enabled)
 k("ui.colors.title.title", "Couleurs", "Colors", "Colores", "Farben", "Cores", "Colori")
 k(
 	"ui.colors.hint.hint",

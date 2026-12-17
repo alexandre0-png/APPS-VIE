@@ -131,8 +131,7 @@ function InventoryService.saveOutfit(player: Player, index: number)
 		local success, e = core:saveOutfit(progression.outfits, index, equipped, maxSlots)
 		if success then
 			-- Couleurs de la tenue : copie des couleurs courantes (valides seulement) à côté de la tenue.
-			progression.outfitColors = progression.outfitColors or {}
-			progression.outfitColors[tostring(index)] = colorCore:snapshot(progression.colors)
+			colorCore:saveToOutfit(progression, index)
 		end
 		return { success, e }
 	end)
@@ -165,10 +164,7 @@ function InventoryService.applyOutfit(player: Player, index: number, hasPass: bo
 	-- Couleurs de la tenue : restaurées si le joueur a le passe (sinon conservées en veille, jamais appliquées).
 	if hasPass then
 		PlayerData.update(player, "progression", function(live)
-			local saved = live.outfitColors and live.outfitColors[tostring(index)]
-			if saved then
-				live.colors = colorCore:snapshot(saved)
-			end
+			colorCore:restoreFromOutfit(live, index)
 		end)
 	end
 	notifyChanged(player)

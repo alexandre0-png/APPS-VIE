@@ -191,12 +191,12 @@ Locale.Strings["season.err.bad_key"] = T(
 )
 Locale.Strings["product.station_vip.name"] = T("Station VIP", "Resort VIP", "Estación VIP", "Station VIP", "Estação VIP", "Stazione VIP")
 Locale.Strings["product.station_vip.desc"] = T(
-	"Achat unique : 5 objets cosmétiques VIP et 6 emplacements de tenues au lieu de 3. Aucun avantage de performance.",
-	"One-time purchase: 5 VIP cosmetic items and 6 outfit slots instead of 3. No performance advantage.",
-	"Compra única: 5 objetos cosméticos VIP y 6 ranuras de atuendo en lugar de 3. Sin ventaja de rendimiento.",
-	"Einmalkauf: 5 kosmetische VIP-Gegenstände und 6 Outfit-Plätze statt 3. Kein Leistungsvorteil.",
-	"Compra única: 5 itens cosméticos VIP e 6 espaços de visual em vez de 3. Sem vantagem de desempenho.",
-	"Acquisto unico: 5 oggetti cosmetici VIP e 6 slot outfit invece di 3. Nessun vantaggio prestazionale."
+	"Achat unique : 5 objets cosmétiques VIP, 6 emplacements de tenues au lieu de 3, couleurs personnalisées (veste, casque, pantalon) et accès au salon VIP. Aucun avantage de performance.",
+	"One-time purchase: 5 VIP cosmetic items, 6 outfit slots instead of 3, custom colors (jacket, helmet, pants) and access to the VIP lounge. No performance advantage.",
+	"Compra única: 5 objetos cosméticos VIP, 6 ranuras de atuendo en lugar de 3, colores personalizados (chaqueta, casco, pantalón) y acceso al salón VIP. Sin ventaja de rendimiento.",
+	"Einmalkauf: 5 kosmetische VIP-Gegenstände, 6 Outfit-Plätze statt 3, eigene Farben (Jacke, Helm, Hose) und Zugang zur VIP-Lounge. Kein Leistungsvorteil.",
+	"Compra única: 5 itens cosméticos VIP, 6 espaços de visual em vez de 3, cores personalizadas (casaco, capacete, calças) e acesso ao salão VIP. Sem vantagem de desempenho.",
+	"Acquisto unico: 5 oggetti cosmetici VIP, 6 slot outfit invece di 3, colori personalizzati (giacca, casco, pantaloni) e accesso alla sala VIP. Nessun vantaggio prestazionale."
 )
 Locale.Strings["product.double_progress.name"] = T("Double progression", "Double progression", "Doble progresión", "Doppelter Fortschritt", "Progressão em dobro", "Progressione doppia")
 Locale.Strings["product.double_progress.desc"] = T(

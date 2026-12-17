@@ -3,6 +3,8 @@
 --   * teintes de membres (veste, pantalon, gants, chaussures) : couleur d'origine mémorisée puis restaurée ;
 --   * petites pièces (casque, masque, sac, bâtons, accessoire) : Parts soudées, dans le dossier « BoutiqueLook » ;
 --   * skis / planche : formes de Glisse (GlisseEquipment), teinte transmise par l'attribut BoutiqueVehicleTint ;
+--   * fixations (plaques sous les pieds), chaussures en R6 (blocs, pas de pied à teinter) : petites pièces comme les autres ;
+--   * traînée : attributs BoutiqueTrailColor / BoutiqueTrailRate sur le personnage, émetteur local construit par TrailFx (client) ;
 --   * budget : AvatarLook.MaxParts pièces par personnage ; tout est détruit au respawn (le dossier suit le personnage).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,7 +25,12 @@ local ATTACH = {
 	Torso = { "UpperTorso", "Torso" },
 	LeftHand = { "LeftHand", "Left Arm" },
 	RightHand = { "RightHand", "Right Arm" },
+	LeftFoot = { "LeftFoot", "Left Leg" },
+	RightFoot = { "RightFoot", "Right Leg" },
 }
+local R6_ATTACH = { ["Left Leg"] = true, ["Right Leg"] = true } -- ancrages R6 : décalage `offsetR6` des pièces
+local TRAIL_COLOR = "BoutiqueTrailColor" -- Color3 : traînée équipée (l'émetteur est créé côté client, TrailFx)
+local TRAIL_RATE = "BoutiqueTrailRate" -- number : débit de base (particules/s) avant l'échelle de réglages du joueur
 
 local getState -- function(player) -> equipped, colors (injecté par init)
 local pending = {} -- [player] = true : rendu déjà planifié (regroupe les changements rapprochés)
@@ -48,6 +55,8 @@ local function clear(character: Model)
 	if folder then
 		folder:Destroy()
 	end
+	character:SetAttribute(TRAIL_COLOR, nil)
+	character:SetAttribute(TRAIL_RATE, nil)
 	for _, d in character:GetChildren() do
 		if d:IsA("BasePart") then
 			local orig = d:GetAttribute(ORIG)
@@ -104,7 +113,13 @@ function AvatarRenderer.render(player: Player)
 	end
 	character:SetAttribute(SIG, nil)
 	clear(character)
-	local look = AvatarLook.compute(Items, ColorsConfig, equipped, colors or {}, character:GetAttribute("GlisseDiscipline"))
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local rig = if humanoid and humanoid.RigType == Enum.HumanoidRigType.R6 then "R6" else "R15"
+	local look = AvatarLook.compute(Items, ColorsConfig, equipped, colors or {}, character:GetAttribute("GlisseDiscipline"), rig)
+	if look.trail then
+		character:SetAttribute(TRAIL_COLOR, rgb(look.trail.rgb))
+		character:SetAttribute(TRAIL_RATE, look.trail.rate)
+	end
 	for group, color in look.tints do
 		if group == "vehicle" then
 			continue
@@ -138,7 +153,8 @@ function AvatarRenderer.render(player: Player)
 			part.CanTouch = false
 			part.Massless = true
 			part.CastShadow = false
-			part.CFrame = to.CFrame * CFrame.new(spec.offset[1], spec.offset[2], spec.offset[3])
+			local off = if R6_ATTACH[to.Name] and spec.offsetR6 then spec.offsetR6 else spec.offset
+			part.CFrame = to.CFrame * CFrame.new(off[1], off[2], off[3])
 			local w = Instance.new("WeldConstraint")
 			w.Part0 = to
 			w.Part1 = part

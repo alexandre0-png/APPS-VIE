@@ -10,9 +10,10 @@ local ColorsModel = require("../src/ReplicatedStorage/Shared/UI/ColorsModel")
 Locale.merge(LocaleUI)
 local LANGS = { "fr", "en", "es", "de", "pt", "it" }
 
-H.test("gating : Config/UI.Colors.Enabled est false par défaut ; isEnabled exige exactement true", function()
-	H.eq(UI.Colors.Enabled, false)
-	H.eq(ColorsModel.isEnabled(UI.Colors), false)
+H.test("gating : Config/UI.Colors.Enabled est true (rendu livré) ; isEnabled exige exactement true", function()
+	H.eq(UI.Colors.Enabled, true)
+	H.eq(ColorsModel.isEnabled(UI.Colors), true)
+	H.eq(ColorsModel.isEnabled({ Enabled = false }), false)
 	H.eq(ColorsModel.isEnabled({ Enabled = true }), true)
 	for _, bad in { 1, "true", {}, false } do
 		H.eq(ColorsModel.isEnabled({ Enabled = bad }), false)

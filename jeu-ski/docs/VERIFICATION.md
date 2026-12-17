@@ -47,3 +47,6 @@ Tout le jeu : rien n'a tourné dans le moteur Roblox. En priorité :
 - achats réels (produits en vente) ;
 - performances mobiles (éclairage Future, streaming, forêt) ;
 - réglage visuel des ambiances.
+
+### Finition VIP (2026-12-17, claude/ski-finition-vip)
+Sous Lune : `tests/vip_colors_e2e.luau` (passe / sans passe / achat non confirmé / remboursement détecté sans reconnexion / spam / persistance par tenue / réponse API périmée), `tests/colors.luau` (preuves de chaque promesse du passe), `tests/avatar_look.luau` (fixations, bottes R6, budget par groupes, traînée), `tests/trail_kit.luau` (plafond de particules, valeurs hostiles), `tests/avatar_contract.luau` (attributs serveur/client de la traînée). Non testé : tout rendu dans Studio (fixations, bottes R6, traînée, section Couleurs, salon VIP), délai réel de `UserOwnsGamePassAsync` après remboursement.

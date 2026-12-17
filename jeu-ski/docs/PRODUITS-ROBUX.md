@@ -6,7 +6,7 @@ Principes : aucun pay-to-win (aucun produit ne touche vitesse, puissance ni rés
 
 | # | Produit | Type | Prix R$ | Contenu | Confirmation | Remplace dans le CDC |
 |---|---|---|---|---|---|---|
-| 1 | Station VIP | Passe | 299 | 5 objets cosmétiques VIP et 6 emplacements de tenues (au lieu de 3). **Annoncé uniquement ce qui est livré** : couleurs personnalisées (palette de 8 teintes, serveur prêt, sélecteur et rendu à venir) et salon VIP (Montagne, API `Boutique.hasVip`) seront réaffichés quand ils seront livrés | à confirmer (proposition) | VIP Station, VIP Premium, salon VIP, animations, slots équipement, personnalisation avancée (6 passes → 1) |
+| 1 | Station VIP | Passe | 299 | 5 objets cosmétiques VIP, 6 emplacements de tenues (au lieu de 3), couleurs personnalisées (8 teintes : veste, casque, pantalon ; rendu visible de tous, retirées si le passe est remboursé) et accès au salon VIP (Lodge_VIP, `Boutique.hasVip`). **Tout ce qui est annoncé existe** (preuves automatisées : `tests/colors.luau` « honnêteté de la vente ») | à confirmer (proposition) | VIP Station, VIP Premium, salon VIP, animations, slots équipement, personnalisation avancée (6 passes → 1) |
 | 2 | Double progression | Passe | 299 | XP ×2 et pièces ×1,5 **uniquement en roam** (descente libre et exploration) ; jamais sur les classements, records, courses, slaloms, freestyle, batailles ni missions (test `tests/shop.luau`) ; bornés par `Economy.MaxMultiplier` et les plafonds journaliers | à confirmer | Double XP + pièces +50 % (2 → 1) |
 | 3 | Season Pass premium | Produit dév. | 399 | Piste premium de la saison courante (récompenses visibles avant achat, paliers déjà atteints récupérables) | à confirmer | identique |
 | 4 | Pack Départ | Produit dév. | 99 | **Cosmétiques seulement, aucune pièce** : veste, casque et masque « Pathfinder » (rareté rare, visuelle) | à confirmer | Starter |
@@ -32,3 +32,32 @@ Tous créés par Open Cloud, icônes 512×512 téléversées (`assets/icones/`, 
 | Pack Départ | Produit développeur | 3746939836 | 99 |
 | Pack Montagne | Produit développeur | 3746939837 | 249 |
 **Retrait de la vente** : `isForSale = false` côté Roblox (PATCH) et `onSale = false` dans `Config/Products`. **Visibilité** : l'expérience reste privée tant que l'utilisateur ne la rend pas publique dans le Creator Hub (l'API ne le fait pas) : tant qu'elle est privée, personne d'autre ne peut acheter. Le fichier de place n'a pas été republié par cette étape.
+
+## Description du passe Station VIP à saisir dans le Creator Hub (2026-12-17)
+Prête à coller (passe 2124996002, ≤ 1000 caractères ; l'envoi est fait par la session Pilotage, pas par la session Boutique). Le texte en jeu (`product.station_vip.desc`, 6 langues) dit la même chose en une phrase.
+
+**FR** (474 caractères)
+```
+Station VIP : achat unique, 100 % cosmétique et confort. Aucun avantage de performance : ni vitesse, ni puissance, ni avantage en course ou en bataille.
+
+Inclus :
+• 5 objets cosmétiques VIP, visibles par tous les joueurs.
+• 6 emplacements de tenues au lieu de 3.
+• Couleurs personnalisées : 8 teintes au choix pour la veste, le casque et le pantalon.
+• Accès au salon VIP du village.
+
+Les couleurs et le salon sont liés au passe : ils disparaissent si l'achat est remboursé.
+```
+**EN** (432 caractères)
+```
+Station VIP: one-time purchase, 100% cosmetics and comfort. No performance advantage: no speed, no power, no edge in races or battles.
+
+Includes:
+• 5 VIP cosmetic items, visible to all players.
+• 6 outfit slots instead of 3.
+• Custom colors: 8 shades to choose from for the jacket, helmet and pants.
+• Access to the VIP lounge in the village.
+
+Colors and lounge access are tied to the pass: they go away if the purchase is refunded.
+```
+Réserves à connaître avant d'envoyer : (1) l'emote VIP (`emote_vip`) est possédé et équipable mais AUCUN point d'entrée d'interface ne le déclenche encore (contrat dans `docs/BOUTIQUE.md`) : la description reste donc à « 5 objets cosmétiques VIP » sans détailler l'emote ; (2) rendu, salon et traînées non testés en Studio.

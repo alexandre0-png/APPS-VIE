@@ -63,7 +63,7 @@ H.test("objets équipés visibles : veste/pantalon/gants/chaussures teintent, ca
 	local names = {}
 	for _, p in look.parts do
 		names[p.name] = true
-		H.ok(AvatarLook.Groups[p.attach] or p.attach == "Head" or p.attach == "Torso" or p.attach == "LeftHand" or p.attach == "RightHand")
+		H.ok(table.find({ "Head", "Torso", "LeftHand", "RightHand", "LeftFoot", "RightFoot" }, p.attach), "ancrage connu " .. p.attach)
 		inRange(p.rgb)
 	end
 	for _, n in { "Casque", "Masque", "Sac", "Accessoire", "BatonG", "BatonD" } do
@@ -130,6 +130,101 @@ end)
 H.test("casque : forme Block de taille explicite (pas de Ball à taille non cubique)", function()
 	local look = AvatarLook.compute(Items, Colors, { helmet = "helmet_fox" }, {}, "ski")
 	H.eq(look.parts[1].shape, "Block")
+end)
+
+local function names(look)
+	local out = {}
+	for _, p in look.parts do
+		out[p.name] = (out[p.name] or 0) + 1
+	end
+	return out
+end
+
+H.test("fixations : une plaque par pied, ski ou planche selon la discipline, rien pour l'objet de départ", function()
+	local ski = AvatarLook.compute(Items, Colors, { bindings_ski = "bindski_clasp", bindings_board = "bindboard_latch" }, {}, "ski")
+	local n = names(ski)
+	H.eq(n.FixationG, 1)
+	H.eq(n.FixationD, 1)
+	H.eq(#ski.parts, 2)
+	local board = AvatarLook.compute(Items, Colors, { bindings_ski = "bindski_clasp", bindings_board = "bindboard_latch" }, {}, "snowboard")
+	H.eq(#board.parts, 2)
+	local c1 = AvatarLook.itemTint(Items.byId("bindski_clasp"))
+	local c2 = AvatarLook.itemTint(Items.byId("bindboard_latch"))
+	H.eq(ski.parts[1].rgb[1], (c1 :: any)[1])
+	H.eq(board.parts[1].rgb[1], (c2 :: any)[1])
+	H.eq(#AvatarLook.compute(Items, Colors, { bindings_ski = "bindski_starter" }, {}, "ski").parts, 0)
+	for _, p in ski.parts do
+		H.ok(p.offsetR6, "décalage R6 prévu")
+		inRange(p.rgb)
+	end
+end)
+
+H.test("chaussures : R15 teinte les pieds ; R6 (pas de pied) construit une paire de blocs", function()
+	local eq = { boots_ski = "bootski_talon" }
+	local r15 = AvatarLook.compute(Items, Colors, eq, {}, "ski", "R15")
+	H.ok(r15.tints.feet)
+	H.eq(#r15.parts, 0)
+	local r6 = AvatarLook.compute(Items, Colors, eq, {}, "ski", "R6")
+	H.eq(r6.tints.feet, nil, "pas de teinte de pied en R6")
+	local n = names(r6)
+	H.eq(n.BotteG, 1)
+	H.eq(n.BotteD, 1)
+	H.eq(AvatarLook.compute(Items, Colors, eq, {}, "ski").tints.feet ~= nil, true, "rig absent = R15")
+	H.eq(#AvatarLook.compute(Items, Colors, { boots_ski = "bootski_starter" }, {}, "ski", "R6").parts, 0)
+end)
+
+H.test("budget par groupes : 8 pièces au plus, jamais une paire coupée, priorité casque > ... > fixations > bottes R6", function()
+	local full = {
+		helmet = "helmet_boreal",
+		goggles = "goggles_lumen",
+		bag = "bag_expedition",
+		accessory = "acc_edelweiss",
+		poles = "poles_helios",
+		bindings_ski = "bindski_clasp",
+		boots_ski = "bootski_talon",
+	}
+	local r15 = AvatarLook.compute(Items, Colors, full, {}, "ski", "R15")
+	H.eq(#r15.parts, 8, "budget exactement rempli")
+	local r6 = AvatarLook.compute(Items, Colors, full, {}, "ski", "R6")
+	H.eq(#r6.parts, 8, "bottes R6 refusées : la paire ne tient pas, rien n'est coupé en deux")
+	local n = names(r6)
+	H.eq(n.BotteG, nil)
+	H.eq(n.BotteD, nil)
+	H.eq(n.FixationG, 1)
+	-- budget réduit à 7 : la paire de fixations (dernière) disparaît en entier
+	local saved = AvatarLook.MaxParts
+	AvatarLook.MaxParts = 7
+	local small = AvatarLook.compute(Items, Colors, full, {}, "ski", "R15")
+	AvatarLook.MaxParts = saved
+	H.eq(#small.parts, 6)
+	H.eq(names(small).FixationG, nil)
+	H.eq(names(small).BatonG, 1)
+end)
+
+H.test("traînée : description (couleur de rareté, débit borné) ; rien pour un slot vide ; aucun champ de performance", function()
+	H.eq(AvatarLook.compute(Items, Colors, {}, {}, "ski").trail, nil)
+	local seen = 0
+	for _, it in Items.List do
+		if it.slot == "trail" then
+			local look = AvatarLook.compute(Items, Colors, { trail = it.id }, {}, "ski")
+			if it.source == "starter" then
+				H.eq(look.trail, nil)
+			else
+				seen += 1
+				H.ok(look.trail, it.id)
+				inRange(look.trail.rgb)
+				H.ok(look.trail.rate > 0 and look.trail.rate <= AvatarLook.TrailMaxRate, it.id .. " débit borné")
+				for _, bad in { "speed", "power", "grip" } do
+					H.eq((look.trail :: any)[bad], nil)
+				end
+			end
+		end
+	end
+	H.ok(seen >= 5, "tous les objets de traînée décrits")
+	H.eq(#AvatarLook.compute(Items, Colors, { trail = "trail_comet" }, {}, "ski").parts, 0, "aucune pièce : l'effet est client")
+	for rarity, rate in AvatarLook.TrailRate do
+		H.ok(rate <= AvatarLook.TrailMaxRate, rarity)
+	end
 end)
 
 H.finish("avatar_look")
