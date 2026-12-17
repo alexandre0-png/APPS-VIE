@@ -18,16 +18,21 @@ Tests de mutation faits à la main : retirer le contrôle de verrou à la sauveg
 NON TESTÉ (Studio / serveur live requis) : colle Roblox (`init.luau` des services, `Main.server.luau`, `PerfReporter.client.luau`), vrai DataStore (latence, budgets, UpdateAsync concurrent entre serveurs réels), réplication/propriété réseau pour l'anti-triche, kicks et messages localisés, BindToClose réel, perf à 40-100 joueurs.
 
 ## État de l'intégration (claude/ski-integration 7ca37fe, 2026-12-17)
-`scripts/check-game.sh jeu-ski` : vert, 98 contrôles (stylua, selene, rojo build, suites Lune). Build figé : `build/SkiSnowBattle_7ca37fe.rbxl`.
+`scripts/check-game.sh jeu-ski` : vert, 99 contrôles (stylua, selene, rojo build, suites Lune). Build figé : `build/SkiSnowBattle_7ca37fe.rbxl`.
 Démarrage à froid (`tests/cold_start.luau`) : les 15 services de Main démarrent avec leur vrai code ; 8 joueurs entrent, agissent puis partent sans laisser d'état.
 
 ### Non vert (tenu à jour par Technique)
 | Sév. | Session | Point | Suivi |
 |---|---|---|---|
+| faible | Boutique | Reste de M1 : un LocalScript qui appelle PromptProductPurchase en direct (hors serveur) peut payer un pack déjà possédé ; reçu confirmé sans nouvel effet. Le joueur honnête est protégé (PromptGuard) | accepté, documenté |
+| moyen | Glisse + Économie | Descente libre payée sans canEnterTrack (M5) | routé |
+| faible | Technique | Verrou de session : jusqu'à 3 min de « data_locked » après le crash d'un serveur (lockTtl 180 s) ; TOO_LARGE retenté sans troncature | à traiter |
+| faible | Glisse, Montagne, Boutique | Chute freestyle déclarée par le client, délai de paie propre à chaque serveur, fenêtre de remontée large, remotes de LiftService hors routeur, historique de passe avant confirmation | routé |
 | faible | Ambiances | `AmbienceCore.validate` accepte deux couches audio sur la même clé et une couche sans poids dans mixSounds | H.known, `tests/ambience_qa.luau` |
 | moyen | Montagne | Forêt désormais locale au client (ForestClient, blocs bornés, qualité mobile) : 0 part serveur ; coût client non mesuré | MicroProfiler en Studio |
 
 Écran d'achat livré par Interface (PromptPurchase, SaveOutfit, ApplyOutfit, PurchaseHistory appelés côté client).
+Corrigés après l'audit de sécurité : vol au-dessus de la carte en glisse (M4, sol exigé), jobId Studio partagé (F3) ; classements (M6, M7 : Compétitions c147ae24) ; Boutique 235c60d1 : achat en attente unique (M1), fin de saison (M2), prix réel via GetProductInfo (M3), F4, F5.
 Corrigés pendant la revue transversale : remontées arrêtées après la 1re arrivée (C1), piste d'essai et SpawnLocation en production (C2), apparition avant le monde (CharacterSpawn), particules mobiles, pcall de MountainBootstrap, swapAll ciblé, lampadaires (Montagne), GamePassCore.gone (Boutique).
 
 ### Non testé dans Studio

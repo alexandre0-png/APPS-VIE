@@ -1759,6 +1759,8 @@ k("ui.comp.fs.medal.silver.label", "Argent", "Silver", "Plata", "Silber", "Prata
 k("ui.comp.fs.medal.bronze.label", "Bronze", "Bronze", "Bronce", "Bronze", "Bronze", "Bronzo")
 k("ui.comp.fs.next.label", "Manche suivante dans {s} s", "Next round in {s} s", "Próxima ronda en {s} s", "Nächste Runde in {s} s", "Próxima ronda em {s} s", "Prossimo round tra {s} s")
 k("ui.comp.fs.close.label", "Fermer", "Close", "Cerrar", "Schließen", "Fechar", "Chiudi")
+k("ui.comp.finish_line.label", "ARRIVÉE", "FINISH", "META", "ZIEL", "CHEGADA", "ARRIVO")
+k("ui.comp.board.label", "Records de la piste", "Track records", "Récords de la pista", "Streckenrekorde", "Recordes da pista", "Record della pista")
 
 k("ui.glisse.combo.label", "Combo ×{mult} · {score}", "Combo ×{mult} · {score}", "Combo ×{mult} · {score}", "Kombo ×{mult} · {score}", "Combo ×{mult} · {score}", "Combo ×{mult} · {score}")
 k("ui.glisse.combo_banked.hint", "Combo validé : +{score}", "Combo landed: +{score}", "Combo validado: +{score}", "Kombo gestanden: +{score}", "Combo validado: +{score}", "Combo valida: +{score}")

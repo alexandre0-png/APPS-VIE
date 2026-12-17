@@ -170,6 +170,14 @@ H.test("achat réussi : pièces versées une fois, reçu persisté, PurchaseGran
 	H.eq(shared["u_1"].data.wallet.coins, 5000, "pièces dans le DataStore (même enregistrement que le reçu)")
 end)
 
+H.test("historique : Robux réellement dépensés (CurrencySpent) enregistrés, repli sur le prix configuré", function()
+	local s, shared = fresh()
+	H.eq(s.receipts:process({ PurchaseId = "c1", ProductId = 101, PlayerId = 1, CurrencySpent = 70 }), R.GRANTED)
+	H.eq(shared["u_1"].data.receipts.c1.robux, 70, "prix réellement payé")
+	H.eq(s.receipts:process(info("c2")), R.GRANTED)
+	H.eq(shared["u_1"].data.receipts.c2.robux, 79, "repli sur Config")
+end)
+
 H.test("achat annulé : aucun appel ProcessReceipt, aucun changement", function()
 	local s, shared = fresh()
 	H.eq(coins(s), 0, "pièces")

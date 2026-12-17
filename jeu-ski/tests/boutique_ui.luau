@@ -9,6 +9,9 @@ local Locale = require("../src/ReplicatedStorage/Config/Locale")
 local Definitions = require("../src/ReplicatedStorage/Remotes/Definitions")
 local ProductsModel = require("../src/ReplicatedStorage/Shared/UI/ProductsModel")
 local PreviewModel = require("../src/ReplicatedStorage/Shared/UI/PreviewModel")
+local PurchaseGuards = require("../src/ServerScriptService/Boutique/PurchaseGuards")
+local ErrorCodes = require("../src/ServerScriptService/Boutique/ErrorCodes")
+local SeasonConfig = require("../src/ReplicatedStorage/Config/Season")
 
 local S = ProductsModel.State
 
@@ -195,6 +198,72 @@ H.test("remotes de l'écran produits déclarées (PurchaseResult s2c, ProductsSt
 			for _, bad in { "speed", "power", "grip", "stability", "stats" } do
 				H.eq(def[bad], nil, key .. "." .. bad)
 			end
+		end
+	end
+end)
+
+H.test("double paiement : un 2e achat du même produit est refusé tant que le 1er est en attente (même après 1,5 s)", function()
+	local t = 0
+	local guard = PurchaseGuards.PromptGuard.new(function()
+		return t
+	end, 180)
+	H.ok(guard:begin(1, "starter"), "1er clic")
+	t += 5
+	H.ok(not guard:begin(1, "starter"), "2e clic pendant la fenêtre ouverte")
+	H.ok(guard:begin(1, "mountain"), "autre produit : permis")
+	H.ok(guard:begin(2, "starter"), "autre joueur : permis")
+	-- fenêtre fermée sans achat : levée
+	guard:finish(1, "starter", false)
+	H.ok(guard:begin(1, "starter"), "après annulation")
+	-- payé : la réservation reste jusqu'au reçu traité
+	guard:finish(1, "starter", true)
+	t += 30
+	H.ok(not guard:begin(1, "starter"), "payé, reçu pas encore traité")
+	guard:settle(1, "starter")
+	H.ok(guard:begin(1, "starter"), "reçu traité : le contrôle « déjà possédé » prend le relais")
+	-- ttl : jamais bloqué à vie
+	t += 200
+	H.ok(guard:begin(1, "starter") == true, "expire après le ttl")
+	guard:forget(1)
+	H.ok(guard:begin(1, "starter"), "oublié au départ")
+end)
+
+H.test("prix réel : un écart entre Config/Products et GetProductInfo est détecté ; information absente : pas de blocage", function()
+	local def = { robux = 99 }
+	local mismatch, real = PurchaseGuards.priceMismatch(def, { PriceInRobux = 149 })
+	H.ok(mismatch and real == 149)
+	H.ok(not PurchaseGuards.priceMismatch(def, { PriceInRobux = 99 }))
+	H.ok(not PurchaseGuards.priceMismatch(def, nil))
+	H.ok(not PurchaseGuards.priceMismatch(def, { PriceInRobux = "x" }))
+end)
+
+H.test("Season Pass : vente fermée dans les derniers jours d'une saison dont la fin est annoncée ; ouverte sans fin annoncée", function()
+	local now = 1000000
+	H.ok(PurchaseGuards.seasonSaleOpen({ endsAt = 0 }, now), "aucune fin annoncée")
+	H.ok(PurchaseGuards.seasonSaleOpen({ endsAt = now + 10 * 86400, noSaleDays = 3 }, now))
+	H.ok(not PurchaseGuards.seasonSaleOpen({ endsAt = now + 2 * 86400, noSaleDays = 3 }, now), "2 jours avant la fin")
+	H.ok(not PurchaseGuards.seasonSaleOpen({ endsAt = now - 1, noSaleDays = 3 }, now), "saison terminée")
+	H.ok(SeasonConfig.Current.noSaleDays >= 1, "délai configuré")
+	H.eq(ErrorCodes.key("season_ending"), "shop.err.season_ending")
+	H.ok(Locale.Strings["shop.err.season_ending"])
+end)
+
+H.test("écran : produit bloqué (prix réel différent) ou saison finissante = indisponible ; fin de saison exposée", function()
+	local rows = ProductsModel.rows(Products, Items, {}, { starter = true }, { nameKey = "season.s1.name", endsAt = 5000, saleOpen = false })
+	local by = {}
+	for _, r in rows do
+		by[r.key] = r
+	end
+	H.ok(not by.starter.onSale, "bloqué")
+	H.ok(by.mountain.onSale)
+	H.ok(not by.season_pass_premium.onSale and by.season_pass_premium.seasonEnding)
+	H.eq(by.season_pass_premium.seasonEndsAt, 5000)
+	H.eq(by.season_pass_premium.seasonNameKey, "season.s1.name")
+	H.eq(by.mountain.seasonEndsAt, nil)
+	local open = ProductsModel.rows(Products, Items, {}, {}, { nameKey = "season.s1.name", endsAt = 0, saleOpen = true })
+	for _, r in open do
+		if r.key == "season_pass_premium" then
+			H.ok(r.onSale and r.seasonEndsAt == nil, "aucune fin annoncée : pas de compte à rebours")
 		end
 	end
 end)
