@@ -75,4 +75,52 @@ return {
 		{ id = "chalet_s4", name = "Chalet", model = "Chalet_B", dx = 140, dz = 150, size = { 32, 24, 28 }, yaw = 180 },
 	},
 	hubs = { office = true, rental = true, vip = true },
+
+	-- « Monde vivant » : rues axe-alignées (offsets du centre). `a`..`b` : bornes le long de l'axe, `at` : coordonnée fixe, width en studs.
+	-- axis "x" : la rue court le long de X à z = at ; axis "z" : le long de Z à x = at. Dallage posé au niveau du plateau (déneigé).
+	streets = {
+		{ id = "rue_principale", axis = "x", at = 100, a = -165, b = 165, width = 18 },
+		{ id = "ruelle_ouest", axis = "z", at = -110, a = 8, b = 91, width = 12 },
+		{ id = "ruelle_est", axis = "z", at = 110, a = 8, b = 91, width = 12 },
+		{ id = "avenue", axis = "z", at = 0, a = 70, b = 91, width = 16 },
+		{ id = "promenade", axis = "x", at = -65, a = -20, b = 170, width = 14 },
+		{ id = "allee_nord", axis = "z", at = 0, a = -65, b = -30, width = 14 },
+		{ id = "allee_eglise", axis = "z", at = 0, a = -128, b = -65, width = 14 },
+	},
+	-- Structures ajoutées par quartier (faces = rue ou « plaza » : le lacet est calculé et arrondi au quart de tour ; porte vers la cible).
+	-- Centre : hôtels, restaurants, boutiques ; périphérie : chalets et mazots ; front de neige : école, garderie, patinoire ; nord : église, remisage.
+	districts = {
+		{ id = "centre", color = { 196, 160, 120 } },
+		{ id = "peripherie", color = { 120, 88, 60 } },
+		{ id = "front_neige", color = { 150, 150, 160 } },
+	},
+	extra = {
+		-- Hôtels et restaurants le long des ruelles.
+		{ id = "hotel_a", name = "Hôtel des Cimes", model = "Hotel_A", kind = "hotel", district = "centre", dx = -142, dz = 34, size = { 46, 30, 40 }, faces = "ruelle_ouest" },
+		{ id = "hotel_b", name = "Hôtel du Glacier", model = "Hotel_B", kind = "hotel", district = "centre", dx = 142, dz = 34, size = { 46, 30, 40 }, faces = "ruelle_est" },
+		{ id = "resto_w", name = "Restaurant La Terrasse", model = "Restaurant_Terrasse", kind = "restaurant", district = "centre", dx = -142, dz = 76, size = { 24, 24, 32 }, faces = "ruelle_ouest" },
+		{ id = "resto_e", name = "Restaurant Le Fournil", model = "Restaurant_Terrasse", kind = "restaurant", district = "centre", dx = 142, dz = 76, size = { 24, 24, 32 }, faces = "ruelle_est" },
+		-- Boutiques entre les ruelles et la place.
+		{ id = "boutique_w1", name = "Boutique", kind = "shop", district = "centre", dx = -88, dz = 30, size = { 22, 18, 24 }, faces = "ruelle_ouest" },
+		{ id = "boutique_w2", name = "Boutique", kind = "shop", district = "centre", dx = -88, dz = 62, size = { 22, 18, 24 }, faces = "ruelle_ouest" },
+		{ id = "boutique_e1", name = "Boutique", kind = "shop", district = "centre", dx = 88, dz = 30, size = { 22, 18, 24 }, faces = "ruelle_est" },
+		{ id = "boutique_e2", name = "Boutique", kind = "shop", district = "centre", dx = 88, dz = 62, size = { 22, 18, 24 }, faces = "ruelle_est" },
+		-- Rangée sud : chalets et mazots le long de la rue principale.
+		{ id = "chalet_s0", name = "Chalet", model = "Chalet_B", kind = "chalet", district = "peripherie", dx = -190, dz = 150, size = { 32, 24, 28 }, faces = "rue_principale" },
+		{ id = "chalet_s5", name = "Chalet", model = "Chalet_B", kind = "chalet", district = "peripherie", dx = 200, dz = 150, size = { 32, 24, 28 }, faces = "rue_principale" },
+		{ id = "mazot_s1", name = "Mazot", model = "Mazot_A", kind = "mazot", district = "peripherie", dx = -81, dz = 150, size = { 14, 14, 14 }, faces = "rue_principale" },
+		{ id = "mazot_s2", name = "Mazot", model = "Mazot_B", kind = "mazot", district = "peripherie", dx = 19, dz = 150, size = { 14, 14, 14 }, faces = "rue_principale" },
+		{ id = "mazot_s3", name = "Mazot", model = "Mazot_A", kind = "mazot", district = "peripherie", dx = 102, dz = 150, size = { 14, 14, 14 }, faces = "rue_principale" },
+		-- Front de neige (nord de la promenade) : école de ski, garderie, remisage des dameuses, patinoire, église.
+		{ id = "ecole_ski", name = "École de ski", model = "Ecole_Ski", kind = "school", district = "front_neige", dx = 55, dz = -96, size = { 50, 24, 34 }, faces = "promenade" },
+		{ id = "garderie", name = "Garderie", kind = "nursery", district = "front_neige", dx = 100, dz = -94, size = { 26, 20, 26 }, faces = "promenade" },
+		{ id = "remisage", name = "Remisage des dameuses", kind = "garage", district = "front_neige", dx = -70, dz = -155, size = { 44, 18, 30 }, yaw = 90, path = false },
+		{ id = "eglise", name = "Église", model = "Eglise", kind = "church", district = "centre", dx = 0, dz = -155, size = { 30, 48, 50 }, faces = "allee_eglise" },
+		{ id = "chalet_e0", name = "Chalet", model = "Chalet_B", kind = "chalet", district = "peripherie", dx = 200, dz = -80, size = { 32, 24, 28 }, yaw = -90, path = false },
+	},
+	-- Surfaces planes sans bâtiment (pas de collision de bâtiment ; décor plat) : patinoire et parking.
+	flats = {
+		{ id = "patinoire", kind = "rink", dx = 150, dz = -158, size = { 60, 1, 40 }, name = "Patinoire" },
+		{ id = "parking", kind = "parking", dx = 210, dz = -130, size = { 40, 1, 50 }, name = "Parking" },
+	},
 }

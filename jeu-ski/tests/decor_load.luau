@@ -38,7 +38,7 @@ end)
 
 H.test("chaque modèle du catalogue DecorModels a un id téléversé", function()
 	for _, m in ipairs(DecorModels.Models) do
-		H.ok(DecorAssets[m.name] ~= nil, "id manquant : " .. m.name)
+		H.ok(m.pending == true or DecorAssets[m.name] ~= nil, "id manquant : " .. m.name)
 	end
 end)
 

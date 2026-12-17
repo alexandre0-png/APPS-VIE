@@ -40,6 +40,21 @@ local DecorModels = {
 		{ name = "Pole_Marker", size = { 1, 5, 1 }, group = "sign" },
 		{ name = "Net_Fence_8", size = { 8, 4, 1 }, group = "sign" },
 		{ name = "Lamp_Night", size = { 2, 18, 2 }, group = "sign" },
+		-- « Monde vivant » : modèles demandés à Blender (pending = pas encore téléversés ; repli procédural en attendant).
+		{ name = "Hotel_A", size = { 46, 30, 40 }, group = "village", pending = true },
+		{ name = "Hotel_B", size = { 46, 30, 40 }, group = "village", pending = true },
+		{ name = "Restaurant_Terrasse", size = { 24, 24, 32 }, group = "village", pending = true },
+		{ name = "Eglise", size = { 30, 48, 50 }, group = "village", pending = true },
+		{ name = "Ecole_Ski", size = { 50, 24, 34 }, group = "village", pending = true },
+		{ name = "Mazot_A", size = { 14, 14, 14 }, group = "village", pending = true },
+		{ name = "Mazot_B", size = { 14, 14, 14 }, group = "village", pending = true },
+		{ name = "Banc", size = { 6, 3, 2 }, group = "prop", pending = true },
+		{ name = "Buches", size = { 4, 3, 3 }, group = "prop", pending = true },
+		{ name = "BonhommeNeige", size = { 3, 5, 3 }, group = "prop", pending = true },
+		{ name = "RatelierSkis", size = { 6, 5, 2 }, group = "prop", pending = true },
+		{ name = "Banniere", size = { 2, 12, 1 }, group = "prop", pending = true },
+		{ name = "Fontaine", size = { 14, 8, 14 }, group = "prop", pending = true },
+		{ name = "Dameuse", size = { 10, 6, 16 }, group = "prop", pending = true },
 	},
 }
 return DecorModels
