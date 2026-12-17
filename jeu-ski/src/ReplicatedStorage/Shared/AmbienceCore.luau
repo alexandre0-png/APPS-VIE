@@ -548,7 +548,6 @@ local function smoothstep(x: number): number
 	local c = math.clamp(x, 0, 1)
 	return c * c * (3 - 2 * c)
 end
-AmbienceCore.smoothstep = smoothstep
 
 local function wave(t: number, period: number, phase: number): number
 	return 0.5 + 0.5 * math.sin(TWO_PI * (t / period + phase))
