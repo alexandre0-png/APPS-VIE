@@ -1516,4 +1516,107 @@ k("ui.glisse.mode_skid.tag", "Dérapage", "Skidding", "Derrape", "Rutschen", "De
 k("ui.glisse.mode_carve.tag", "Carving", "Carving", "Carving", "Carving", "Carving", "Carving")
 k("ui.glisse.mode_plow.tag", "Chasse-neige", "Snowplough", "Cuña", "Pflug", "Limpa-neves", "Spazzaneve")
 
+-- Récap de descente (DescentResult enrichi) ---
+k("ui.recap.title.title", "Descente terminée", "Run complete", "Descenso terminado", "Abfahrt beendet", "Descida concluída", "Discesa completata")
+k("ui.recap.distance.label", "Distance", "Distance", "Distancia", "Strecke", "Distância", "Distanza")
+k("ui.recap.duration.label", "Durée", "Time", "Duración", "Dauer", "Duração", "Durata")
+k("ui.recap.maxspeed.label", "Vitesse max", "Top speed", "Velocidad máx.", "Höchsttempo", "Velocidade máx.", "Velocità max")
+k("ui.recap.tricks.label", "Figures", "Tricks", "Trucos", "Tricks", "Manobras", "Figure")
+k("ui.recap.bonus_first.label", "Bonus première fois", "First-time bonus", "Bonus primera vez", "Erstmals-Bonus", "Bónus primeira vez", "Bonus prima volta")
+k("ui.recap.bonus_record.label", "Bonus record", "Record bonus", "Bonus de récord", "Rekord-Bonus", "Bónus de recorde", "Bonus record")
+k("ui.recap.record.tag", "Record !", "Record!", "¡Récord!", "Rekord!", "Recorde!", "Record!")
+k(
+	"ui.recap.repeat.hint",
+	"Piste répétée : gains réduits. Essaie une autre piste !",
+	"Repeated slope: reduced gains. Try another slope!",
+	"Pista repetida: ganancias reducidas. ¡Prueba otra!",
+	"Wiederholte Piste: weniger Gewinn. Probier eine andere!",
+	"Pista repetida: ganhos reduzidos. Experimenta outra!",
+	"Pista ripetuta: guadagni ridotti. Prova un'altra!"
+)
+k("ui.recap.level.label", "Niveau {n}", "Level {n}", "Nivel {n}", "Level {n}", "Nível {n}", "Livello {n}")
+k("ui.recap.levelup.title", "Niveau supérieur !", "Level up!", "¡Subes de nivel!", "Level aufgestiegen!", "Subiste de nível!", "Livello superiore!")
+k(
+	"ui.recap.license.label",
+	"Nouvelle licence : pistes ouvertes",
+	"New licence: slopes unlocked",
+	"Nueva licencia: pistas abiertas",
+	"Neue Lizenz: Pisten freigeschaltet",
+	"Nova licença: pistas abertas",
+	"Nuova licenza: piste aperte"
+)
+k("ui.recap.rank.label", "Nouveau rang atteint", "New rank reached", "Nuevo rango alcanzado", "Neuer Rang erreicht", "Novo nível alcançado", "Nuovo grado raggiunto")
+k("ui.recap.dismiss.hint", "Touche pour fermer", "Tap to close", "Toca para cerrar", "Tippen zum Schließen", "Toca para fechar", "Tocca per chiudere")
+
+-- Boutique : onglet Premium (produits Robux) et aperçu sur le personnage ----------------------------
+k("ui.shop.tab_items.btn", "Objets", "Items", "Objetos", "Objekte", "Itens", "Oggetti")
+k("ui.shop.tab_premium.btn", "Premium", "Premium", "Premium", "Premium", "Premium", "Premium")
+k(
+	"ui.products.fair.hint",
+	"Cosmétiques et confort : aucun avantage en course.",
+	"Cosmetics and comfort: no racing advantage.",
+	"Cosméticos y comodidad: sin ventaja en carrera.",
+	"Kosmetik und Komfort: kein Vorteil im Rennen.",
+	"Cosméticos e conforto: sem vantagem em corrida.",
+	"Cosmetici e comfort: nessun vantaggio in gara."
+)
+k(
+	"ui.products.error.body",
+	"Impossible de charger tes achats. Réessaie dans un instant.",
+	"Couldn't load your purchases. Try again in a moment.",
+	"No se pudieron cargar tus compras. Inténtalo de nuevo en un momento.",
+	"Deine Käufe konnten nicht geladen werden. Versuche es gleich noch einmal.",
+	"Não foi possível carregar as tuas compras. Tenta novamente daqui a pouco.",
+	"Impossibile caricare i tuoi acquisti. Riprova tra un attimo."
+)
+k(
+	"ui.products.empty.body",
+	"Aucun produit disponible pour le moment.",
+	"No products available right now.",
+	"No hay productos disponibles por ahora.",
+	"Gerade sind keine Produkte verfügbar.",
+	"Nenhum produto disponível de momento.",
+	"Nessun prodotto disponibile al momento."
+)
+k("ui.products.equipped.label", "Objets équipés !", "Items equipped!", "¡Objetos equipados!", "Gegenstände ausgerüstet!", "Itens equipados!", "Oggetti equipaggiati!")
+k("ui.products.preview.title", "Aperçu", "Preview", "Vista previa", "Vorschau", "Pré-visualização", "Anteprima")
+k("ui.products.preview.tried.label", "Essayé : {names}", "Trying: {names}", "Probando: {names}", "Anprobe: {names}", "A experimentar: {names}", "In prova: {names}")
+k("ui.products.preview.worn.label", "Déjà équipé : {n}", "Already equipped: {n}", "Ya equipado: {n}", "Bereits ausgerüstet: {n}", "Já equipado: {n}", "Già equipaggiato: {n}")
+k(
+	"ui.products.preview.skip.hint",
+	"{n} objet(s) d'une autre discipline : non montré(s).",
+	"{n} item(s) for the other discipline: not shown.",
+	"{n} objeto(s) de otra disciplina: no se muestra(n).",
+	"{n} Gegenstand/Gegenstände anderer Disziplin: nicht gezeigt.",
+	"{n} item(ns) de outra disciplina: não mostrado(s).",
+	"{n} oggetto/i di un'altra disciplina: non mostrato/i."
+)
+k(
+	"ui.products.preview.hint",
+	"Aperçu seulement : rien n'est acheté ni équipé.",
+	"Preview only: nothing is bought or equipped.",
+	"Solo vista previa: no se compra ni se equipa nada.",
+	"Nur Vorschau: nichts wird gekauft oder ausgerüstet.",
+	"Só pré-visualização: nada é comprado nem equipado.",
+	"Solo anteprima: nulla viene acquistato né equipaggiato."
+)
+k(
+	"ui.products.preview.model.hint",
+	"Rendu 3D des objets bientôt disponible : voici ta tenue d'essai.",
+	"3D item rendering is coming soon: here is your try-on outfit.",
+	"El modelo 3D de los objetos llegará pronto: esta es tu prueba.",
+	"3D-Darstellung der Gegenstände folgt: hier dein Anprobe-Outfit.",
+	"A vista 3D dos itens chega em breve: esta é o teu visual de prova.",
+	"La resa 3D degli oggetti arriva presto: ecco il tuo outfit di prova."
+)
+k(
+	"ui.products.preview.nochar.body",
+	"Ton personnage n'est pas encore prêt. Réessaie dans un instant.",
+	"Your character isn't ready yet. Try again in a moment.",
+	"Tu personaje aún no está listo. Inténtalo de nuevo en un momento.",
+	"Dein Charakter ist noch nicht bereit. Versuche es gleich noch einmal.",
+	"A tua personagem ainda não está pronta. Tenta novamente daqui a pouco.",
+	"Il tuo personaggio non è ancora pronto. Riprova tra un attimo."
+)
+
 return Strings

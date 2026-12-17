@@ -1141,6 +1141,32 @@ function W.stateView(ctx, parent: Instance, props: { [string]: any })
 end
 
 ----------------------------------------------------------------------------------------------------
+-- Bannière d'en-tête d'un écran (rendu Blender, ratio 5:1) : image absente de UIAssets ou en échec = aucune bannière (retourne nil).
+-- props : height (px, défaut 110 mises à l'échelle), order, name. Coins arrondis ; le centre 60 % reste la zone sûre.
+function W.banner(ctx, parent: Instance, imageName: string, props: { [string]: any }?): ImageLabel?
+	local o = props or {}
+	if Theme.def(imageName) == nil or Theme.isFailed(imageName) then
+		return nil
+	end
+	local img = W.create("ImageLabel", {
+		Name = o.name or "Banner",
+		BackgroundColor3 = p.navy,
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		Image = Theme.image(imageName),
+		ScaleType = Enum.ScaleType.Crop,
+		Size = UDim2.new(1, 0, 0, o.height or ctx.px(110)),
+		LayoutOrder = o.order or 0,
+		Active = false,
+	}, parent)
+	W.corner(img, 12)
+	Theme.track(img, imageName, function()
+		img.Visible = false
+	end)
+	return img
+end
+
+----------------------------------------------------------------------------------------------------
 -- Zone défilante verticale.
 function W.scroll(parent: Instance, props: { [string]: any }?)
 	local o = props or {}

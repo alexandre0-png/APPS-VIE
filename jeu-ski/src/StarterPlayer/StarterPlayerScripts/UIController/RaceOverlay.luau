@@ -353,6 +353,13 @@ function RaceOverlay.build(ctx, env)
 		if not f then
 			return
 		end
+		if f.phase == "round_result" then
+			return -- entracte : la carte détaillée appartient à CompetitionFeedback, rien à changer ici
+		end
+		if f.phase == "left" then
+			f.phase = "cancelled" -- départ du concours : même fermeture que l'annulation, mais sans message « annulé »
+			f.silent = true
+		end
 		if f.phase == "live" then
 			-- Score en direct (serveur, <= 2 Hz) : HUD score/combo + total dans le bandeau ; champs absents tolérés.
 			if freestyle then
@@ -380,6 +387,10 @@ function RaceOverlay.build(ctx, env)
 		elseif f.phase == "cancelled" then
 			freestyle = nil
 			leave.Visible = false
+			if f.silent then
+				banner.Visible = false
+				return
+			end
 			lastText = ctx.t("ui.race.cancelled.label")
 			bannerText.Text = lastText
 			banner.Visible = true
@@ -393,6 +404,9 @@ function RaceOverlay.build(ctx, env)
 			freestyle = nil
 			leave.Visible = false
 			banner.Visible = false
+			if f.detailed then
+				return -- l'écran final détaillé (notes, médaille, manches) est celui de CompetitionFeedback
+			end
 			resetCard()
 			cardTitle(ctx.t("ui.freestyle.result.title"))
 			if f.status == "dq" or f.status == "dnf" then
