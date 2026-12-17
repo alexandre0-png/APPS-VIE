@@ -182,6 +182,14 @@ Locale.Strings["season.err.bad_tier"] = T(
 	"Este nível não tem recompensa.",
 	"Questo livello non ha ricompense."
 )
+Locale.Strings["season.err.bad_key"] = T(
+	"Cette récompense n'est plus disponible.",
+	"This reward is no longer available.",
+	"Esta recompensa ya no está disponible.",
+	"Diese Belohnung ist nicht mehr verfügbar.",
+	"Esta recompensa já não está disponível.",
+	"Questa ricompensa non è più disponibile."
+)
 Locale.Strings["product.station_vip.name"] = T("Station VIP", "Resort VIP", "Estación VIP", "Station VIP", "Estação VIP", "Stazione VIP")
 Locale.Strings["product.station_vip.desc"] = T(
 	"Achat unique : 5 objets cosmétiques VIP, 6 emplacements de tenues, accès au salon VIP et couleurs personnalisées. Aucun avantage de performance.",

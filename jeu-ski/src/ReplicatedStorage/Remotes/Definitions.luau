@@ -69,6 +69,7 @@ local Names = {
 	SaveOutfit = "SaveOutfit", -- Function (index) enregistre l'équipement actuel
 	ApplyOutfit = "ApplyOutfit", -- Function (index)
 	PromptPurchase = "PromptPurchase", -- Event (kind, key) ouvre la fenêtre d'achat Roblox si le produit est en vente
+	SeasonClaimPast = "SeasonClaimPast", -- Function (clé "<saison>:<piste>:<palier>") récupère une récompense d'une saison terminée
 	SeasonClaim = "SeasonClaim", -- Function (track, tier) récupère une récompense
 	SeasonPreview = "SeasonPreview", -- Function () -> aperçu des deux pistes (avant achat)
 	OutfitsState = "OutfitsState", -- Function () -> { outfits = { ["1".."N"] = { [clé d'emplacement] = itemId } }, slots = N } tenues sauvegardées
@@ -305,6 +306,7 @@ local Definitions = {
 			{ type = "number", min = 1, max = 100, integer = true },
 		},
 	},
+	[Names.SeasonClaimPast] = { kind = "Function", direction = "c2s", rate = { max = 10, per = 10 }, args = { { type = "string", maxLen = 24 } } },
 	[Names.SeasonPreview] = { kind = "Function", direction = "c2s", rate = { max = 5, per = 10 }, args = {} },
 	[Names.OutfitsState] = { kind = "Function", direction = "c2s", rate = { max = 6, per = 10 }, args = {} },
 	[Names.ProductsState] = { kind = "Function", direction = "c2s", rate = { max = 6, per = 10 }, args = {} },

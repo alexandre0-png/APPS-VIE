@@ -178,6 +178,22 @@ add("emote_s1_toast", "emote", "", "rare", "starter", "season", { season = "S1",
 add("badge_s1", "badge", "Season One", "rare", "starter", "season", { season = "S1" })
 add("title_s1", "title", "", "rare", "starter", "season", { season = "S1", nameKey = "title.s1" })
 
+-- Piste de saison S1, suite (50 paliers) : cosmétiques seulement, aucun effet sur la glisse.
+add("accessory_s1_pin", "accessory", "Edelweiss Pin", "uncommon", "starter", "season", { season = "S1" })
+add("gloves_s1_wool", "gloves", "Wool Mitts", "uncommon", "starter", "season", { season = "S1" })
+add("goggles_s1_mist", "goggles", "Mist", "uncommon", "starter", "season", { season = "S1" })
+add("trail_s1_flurry", "trail", "Flurry", "rare", "starter", "season", { season = "S1" })
+add("poles_s1_pine", "poles", "Pine", "rare", "starter", "season", { season = "S1" })
+add("helmet_s1_frost", "helmet", "Frost", "rare", "starter", "season", { season = "S1" })
+add("goggles_s1_aurora", "goggles", "Aurora", "epic", "starter", "season", { season = "S1" })
+add("gloves_s1_ice", "gloves", "Ice", "rare", "starter", "season", { season = "S1" })
+add("pants_s1_glacier", "pants", "Glacier", "epic", "starter", "season", { season = "S1" })
+add("bag_s1_alpine", "bag", "Alpine", "rare", "starter", "season", { season = "S1" })
+add("accessory_s1_scarf", "accessory", "Frost Scarf", "epic", "starter", "season", { season = "S1" })
+add("poles_s1_bloom", "poles", "Bloom", "epic", "starter", "season", { season = "S1" })
+add("trail_s1_snowfall", "trail", "Snowfall", "epic", "starter", "season", { season = "S1" })
+add("badge_s1_gold", "badge", "Season One Gold", "legendary", "starter", "season", { season = "S1" })
+
 -- ===== Passe Station VIP (cosmétiques et confort ; voir Products.GamePasses.station_vip) =====
 add("helmet_vip", "helmet", "Station", "epic", "starter", "vip")
 add("bag_vip", "bag", "Station", "epic", "starter", "vip")
