@@ -395,6 +395,9 @@ hubState.zoo = (function()
 	local ok, module = pcall(function()
 		local m = require(Scripts:WaitForChild("HubZoo", 10))
 		m.start(player, Launch.on("DIAGNOSTICS") and RenderDiag or nil)
+		m.setFrameSource(function() -- [HubDiag] : valeurs du cadrage retenu (HubCamera.Profile, angle du bateau)
+			return hubState.frame
+		end)
 		return m
 	end)
 	if not ok then
@@ -1233,6 +1236,8 @@ function hubState.refreshBoxes()
 		if not boat then
 			return
 		end
+		-- parcelles affichees (cadrage du zoo : HubCamera.frameZoo, opts.Slots)
+		hubState.slots = boat:GetAttribute("PenSlots") or boat:GetAttribute("PenCount")
 		for _, part in ipairs(boat:GetDescendants()) do
 			if part:IsA("BasePart") and part.Transparency < 0.95 then
 				local cf, size = part.CFrame, part.Size
@@ -1291,6 +1296,15 @@ function hubState.fadeBlockers(indices)
 	hubState.faded = next(want) and want or nil
 end
 
+-- Classe d'ecran du cadrage du zoo (DeviceProfile : console = zone sure 5 %) ; repli sur la taille d'ecran (HubCamera).
+function hubState.deviceClass()
+	local ok, cls = pcall(function()
+		local DeviceProfile = require(WildRush:WaitForChild("DeviceProfile"))
+		return DeviceProfile.fromServices(game:GetService("UserInputService"), GuiService, workspace.CurrentCamera).Class
+	end)
+	return ok and cls or nil
+end
+
 -- Cavalier et monture toujours OPAQUES pour ce joueur en course : le controleur de transparence par defaut de Roblox (camera
 -- Custom au point d'apparition, zoom tres proche) peut laisser LocalTransparencyModifier a 1 sur le personnage quand la camera
 -- passe en Scriptable (il ne tourne plus ensuite). Remise a 0 deux fois par seconde (personnage + monture WRMount).
@@ -1338,9 +1352,10 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 		return -- pas de racine : CFrame inchangee ; photo : vue figee
 	end
 	if hubMode and hubCenter then
-		-- ZOO (hors course) : vue de dessus-inclinee (~45 degres) centree sur les enclos, pas sur le cavalier (fige et cache
-		-- au hub, HubZoo) ; aucune piece entre la camera et le centre du zoo (HubCamera.frameZoo, pur). Les pieces qui genent
-		-- encore (cas extreme) deviennent translucides pour ce joueur seulement.
+		-- ZOO (hors course) : vue de trois-quarts (HubCamera.Profile : elevation ~32 degres en paysage, ~42 en portrait),
+		-- bateau en long cadre dans la ZONE LIBRE de l'interface (HudLayout.hubFree) ; aucune piece entre la camera et le
+		-- zoo (HubCamera.frameZoo, pur) ; les pieces qui genent encore deviennent translucides pour ce joueur seulement.
+		-- Mouvement lent (HubCamera.motion : roulis / tangage <= 1,5 degre, rotation lente, respiration) sans bruit.
 		local now = os.clock()
 		if cam.snap or now >= hubState.frameAt or not hubState.frame then
 			hubState.frameAt = now + 0.25
@@ -1353,14 +1368,28 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 			if vs and vs.X > 50 and vs.Y > 50 then
 				vw, vh = vs.X, vs.Y
 			end
+			if cam.snap or not hubState.camClass then
+				hubState.camClass = hubState.deviceClass() or "?"
+			end
 			local c = hubCenter
-			hubState.frame =
-				HubCamera.frameZoo({ x = c.X, y = c.Y, z = c.Z }, hubState.span or 62, hubState.boxes, vw, vh)
+			hubState.frame = HubCamera.frameZoo(
+				{ x = c.X, y = c.Y, z = c.Z },
+				hubState.span or 62,
+				hubState.boxes,
+				vw,
+				vh,
+				{
+					Slots = hubState.slots,
+					Free = hubState.layout and HudLayout.hubFree(hubState.layout),
+					Class = hubState.camClass,
+				}
+			)
 			hubState.fadeBlockers(hubState.frame.Blockers)
 		end
-		local fr = hubState.frame
+		local fr = HubCamera.animate(hubState.frame, HubCamera.motion(now, hubState.frame.Class))
 		local look = Vector3.new(fr.Look.x, fr.Look.y, fr.Look.z)
 		local desired = CFrame.lookAt(Vector3.new(fr.Position.x, fr.Position.y, fr.Position.z), look)
+			* CFrame.Angles(0, 0, fr.Roll or 0)
 		camera.CFrame = cam.snap and desired or camera.CFrame:Lerp(desired, math.clamp(dt * 6, 0, 1))
 		camera.Focus = CFrame.new(look) -- camera scriptee : le moteur detaille l'eclairage et les ombres autour du Focus
 		cam.snap = false

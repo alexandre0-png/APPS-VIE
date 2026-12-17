@@ -155,10 +155,14 @@ function ZooHerd.rigPick(points: any, cam: any, max: number?): { [number]: boole
 	return out
 end
 
--- Point camera du zoo (repere de la coque) : la camera du zoo est du cote +Z (HubCamera.YawDeg = 0), recul ~ span.
+-- Point camera du zoo (repere de la coque), recul ~ span : sert a choisir les animaux articules (les plus proches de la
+-- camera). Angle du bateau (IMPL-ANGLE-BATEAU) : camera de trois-quarts du cote +X +Z, cap = HubCamera.Profile.Desktop.Yaw
+-- (le serveur ne connait pas l'ecran du joueur : le cap paysage / PC, le plus courant ; verifie par tests/angleBateau).
+ZooHerd.CameraYawDeg = 60
 function ZooHerd.cameraPoint(frame: any)
 	local f = type(frame) == "table" and frame or {}
-	return { x = finite(f.cx, 0), z = finite(f.cz, 0) + finite(f.span, 0) }
+	local a, span = math.rad(ZooHerd.CameraYawDeg), finite(f.span, 0)
+	return { x = finite(f.cx, 0) + math.sin(a) * span, z = finite(f.cz, 0) + math.cos(a) * span }
 end
 
 -- Texte du panneau d'un enclos capture : nom de l'espece + niveau, puis « variantes n/m » et « +k » si des variantes

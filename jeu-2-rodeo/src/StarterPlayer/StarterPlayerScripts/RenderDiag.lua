@@ -598,6 +598,13 @@ function RenderDiag.hubFormat(s): string
 	add("pitch", num(s.PitchDeg, 0))
 	add("yaw", num(s.YawDeg, 0))
 	add("fov", num(s.Fov, 0))
+	-- angle du bateau (HubCamera.Profile) : classe d'ecran, elevation / cap / champ / recul du cadrage retenu, decalage
+	add("camClass", tostring(s.CamClass or "?"))
+	add(
+		"profile",
+		num(s.ProfPitch, 0) .. "/" .. num(s.ProfYaw, 0) .. "/" .. num(s.ProfFov, 0) .. "/" .. num(s.ProfDist, 0)
+	)
+	add("shift", num(s.ShiftX, 1) .. "," .. num(s.ShiftY, 1))
 	add("boat", s.BoatFound and tostring(s.BoatSource or "?") or "none")
 	add("boatSize", vec(s.BoatSize))
 	add("penSize", vec(s.PenSize))
@@ -642,6 +649,14 @@ function RenderDiag.hubSample(ctx)
 		s.PitchDeg = math.deg(math.asin(math.clamp(-lv.Y, -1, 1)))
 		s.YawDeg = math.deg(math.atan2(-lv.X, -lv.Z))
 		s.Fov = camera.FieldOfView
+	end
+	local okFr, fr = pcall(function()
+		return ctx.Frame and ctx.Frame()
+	end)
+	if okFr and type(fr) == "table" then
+		s.CamClass, s.ProfPitch, s.ProfYaw, s.ProfFov, s.ProfDist =
+			fr.Class, fr.PitchDeg, fr.YawDeg, fr.Fov, fr.Distance
+		s.ShiftX, s.ShiftY = fr.Shift and fr.Shift.x, fr.Shift and fr.Shift.y
 	end
 	local world = workspace:FindFirstChild("WildRushWorld")
 	local hubs = world and world:FindFirstChild("Hubs")

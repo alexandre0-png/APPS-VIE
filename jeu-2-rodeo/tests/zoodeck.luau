@@ -340,7 +340,9 @@ for _, case in ipairs({
 	local rel = { pose.Position.x - pose.Look.x, pose.Position.y - pose.Look.y, pose.Position.z - pose.Look.z }
 	local elev = math.deg(math.atan2(rel[2], math.sqrt(rel[1] ^ 2 + rel[3] ^ 2)))
 	local tag = string.format("zoo %d enclos Lv%d %dx%d", n, level, w, h)
-	check(tag .. string.format(" : camera ~45 degres (%.0f dans [40, 62])", elev), elev >= 39.9 and elev <= 62.1)
+	-- angle du bateau (IMPL-ANGLE-BATEAU) : avant ~45 degres [40, 62] ; maintenant trois-quarts a elevation moderee
+	-- (HubCamera.Profile : paysage 30-35, portrait 40-45 ; +8 au plus si une piece bouche la vue) : [28, 53]
+	check(tag .. string.format(" : camera de trois-quarts (%.0f dans [28, 53])", elev), elev >= 27.9 and elev <= 53.1)
 	check(tag .. " : vue degagee ou au plus 2 pieces rendues translucides", pose.Clear == true or #pose.Blockers <= 2)
 	if not (pose.Clear == true or #pose.Blockers <= 2) then
 		for _, i in ipairs(pose.Blockers) do

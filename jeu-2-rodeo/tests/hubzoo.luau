@@ -252,8 +252,10 @@ do
 	check("AssetLoader.asDecor : CanQuery = false", loader:find("d.CanQuery = false", 1, true) ~= nil)
 	local client = fs.readFile("src/StarterPlayer/StarterPlayerScripts/WildRushClient.client.lua")
 	check(
+		-- angle du bateau : l'appel passe sur plusieurs lignes (options zone libre / parcelles / classe), meme centre
 		"client : camera du zoo centree sur les enclos (frameZoo + hubCenter)",
-		client:find("HubCamera.frameZoo({ x = c.X", 1, true) ~= nil
+		client:find("HubCamera.frameZoo(", 1, true) ~= nil
+			and client:find("{ x = c.X, y = c.Y, z = c.Z },", 1, true) ~= nil
 	)
 	-- retours v95 (R8) : le fondu du depart attend la nouvelle piste (HubZoo.revealRun) au lieu du flash immediat
 	check(
@@ -294,7 +296,10 @@ do
 		local rel = { pose.Position.x - pose.Look.x, pose.Position.y - pose.Look.y, pose.Position.z - pose.Look.z }
 		local elev = math.deg(math.atan2(rel[2], math.sqrt(rel[1] ^ 2 + rel[3] ^ 2)))
 		local tag = string.format("%d enclos %dx%d", n, w, h)
-		check(tag .. string.format(" : elevation %.0f dans [40, 62]", elev), elev >= 39.9 and elev <= 62.1)
+		-- angle du bateau (IMPL-ANGLE-BATEAU) : avant [40, 62] (vue presque du dessus, refusee par l'utilisateur) ;
+		-- maintenant elevation du profil de l'ecran (HubCamera.Profile : paysage 30-35, portrait 40-45), +8 au plus si
+		-- une piece bouche la vue (PitchRetry) : [28, 53]
+		check(tag .. string.format(" : elevation %.0f dans [28, 53]", elev), elev >= 27.9 and elev <= 53.1)
 		check(tag .. " : vue degagee (aucune piece entre camera et zoo)", pose.Clear == true)
 		check(
 			tag .. string.format(" : recul %.0f studs dans [60, 220]", pose.Distance),
@@ -313,7 +318,9 @@ do
 		local cx, cy = CameraRig.project(pose, w / h, cannon)
 		check(tag .. " : canon hors champ", cx == nil or cx < 0 or cx > 1 or cy < 0 or cy > 1)
 	end
-	check("zooRadius : NaN => valeur bornee", HubCamera.zooRadius(0 / 0) >= 22)
+	-- angle du bateau : zooRadius (rayon d'un cadrage centre) est remplace par le cadrage sur les points du pont
+	-- (HubCamera.deckPoints) ; meme garde NaN sur le repli rangees <- span
+	check("rowsFromSpan : NaN => valeur bornee", HubCamera.rowsFromSpan(0 / 0) >= 2)
 	local bad = HubCamera.frameZoo(nil, nil, nil, 0 / 0, -1)
 	check("frameZoo : entrees invalides sans erreur", bad ~= nil and bad.Position.y == bad.Position.y)
 end
