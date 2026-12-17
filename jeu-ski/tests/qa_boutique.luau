@@ -351,7 +351,7 @@ H.test("SeasonCore : montants hostiles, plafonds, changement de saison, ancienne
 	H.eq(select(2, c:canClaim(st, "premium", 1)), "premium")
 	c:unlockPremium(st)
 	H.eq(select(2, c:canClaim(st, "premium", 1)), "locked")
-	c:addPoints(st, 100, 1)
+	c:addPoints(st, Season.Current.pointsPerTier, 1)
 	H.ok(c:canClaim(st, "premium", 1))
 	c:markClaimed(st, "premium", 1)
 	H.eq(select(2, c:canClaim(st, "premium", 1)), "claimed")

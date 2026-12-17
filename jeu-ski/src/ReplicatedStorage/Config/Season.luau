@@ -11,11 +11,17 @@ Season.Current = {
 	-- 0 = aucune date de fin annoncée : l'interface n'affiche AUCUN compte à rebours (pas de fausse urgence).
 	endsAt = 0,
 	-- Le Season Pass premium n'est plus vendu pendant les `noSaleDays` derniers jours d'une saison dont la fin est annoncée
-	-- (la piste premium repart à zéro au changement de saison). Avant de changer `id`, fixer `endsAt` à l'avance.
+	-- (au changement de saison, les récompenses atteintes et non réclamées restent récupérables : voir Season.Archive).
+	-- Avant de changer `id`, fixer `endsAt` à l'avance et archiver la saison dans Season.Archive.
 	noSaleDays = 3,
-	tiers = 30,
-	pointsPerTier = 100,
+	tiers = 50,
+	pointsPerTier = 150,
 }
+
+-- Saisons terminées : définition conservée pour que les récompenses atteintes mais non réclamées restent récupérables
+-- (aucune progression perdue au changement de saison). Procédure : au lancement de S2, copier ici { tiers, pointsPerTier, Free, Premium }
+-- de S1 sous la clé "S1", puis remplacer Current/Free/Premium. Aucune récompense n'expire.
+Season.Archive = {}
 
 -- Points de saison par activité (clés de Config.Rewards.Activities, plus mission_daily / mission_weekly). Appelant : SeasonPassService.onActivity (serveur).
 Season.PointsByActivity = {
@@ -33,29 +39,40 @@ Season.PointsByActivity = {
 Season.DailyPointsCap = 300
 
 -- Récompenses par palier. { coins = n } ou { item = "<id Items>" }. Pièces versées par Economy.grant "season_reward".
-Season.Free = {
-	[1] = { coins = 100 },
-	[3] = { coins = 150 },
-	[5] = { coins = 200 },
-	[8] = { coins = 200 },
-	[10] = { item = "emote_s1_toast" },
-	[13] = { coins = 250 },
-	[16] = { coins = 250 },
-	[20] = { item = "badge_s1" },
-	[24] = { coins = 300 },
-	[27] = { coins = 300 },
-	[30] = { item = "title_s1" },
+-- Piste gratuite : pièces sur les paliers impairs (100 + 4 par palier) et quelques objets. Piste premium : COSMÉTIQUES SEULEMENT.
+local FreeItems = {
+	[5] = "accessory_s1_pin",
+	[10] = "emote_s1_toast",
+	[15] = "gloves_s1_wool",
+	[20] = "badge_s1",
+	[25] = "goggles_s1_mist",
+	[30] = "trail_s1_flurry",
+	[40] = "poles_s1_pine",
+	[50] = "title_s1",
 }
+Season.Free = {}
+for tier = 1, Season.Current.tiers do
+	if FreeItems[tier] then
+		Season.Free[tier] = { item = FreeItems[tier] }
+	elseif tier % 2 == 1 then
+		Season.Free[tier] = { coins = 100 + 4 * (tier - 1) }
+	end
+end
 
 Season.Premium = {
 	[1] = { item = "trail_s1_frostbloom" },
-	[4] = { coins = 300 },
-	[8] = { coins = 300 },
-	[12] = { item = "jacket_s1_glacier" },
-	[16] = { coins = 400 },
-	[20] = { item = "ski_s1_bloom" },
-	[24] = { coins = 400 },
-	[30] = { item = "board_s1_bloom" },
+	[6] = { item = "helmet_s1_frost" },
+	[10] = { item = "goggles_s1_aurora" },
+	[14] = { item = "gloves_s1_ice" },
+	[18] = { item = "jacket_s1_glacier" },
+	[22] = { item = "pants_s1_glacier" },
+	[26] = { item = "bag_s1_alpine" },
+	[30] = { item = "ski_s1_bloom" },
+	[34] = { item = "accessory_s1_scarf" },
+	[38] = { item = "poles_s1_bloom" },
+	[42] = { item = "trail_s1_snowfall" },
+	[46] = { item = "badge_s1_gold" },
+	[50] = { item = "board_s1_bloom" },
 }
 
 return Season
