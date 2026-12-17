@@ -399,18 +399,21 @@ end)
 
 H.test("service : multiplicateur week-end appliqué à l'XP seulement, et hors week-end rien", function()
 	local weekday = loadLive({ t = MON + 2 * DAY })
-	local m1 = weekday.wrapMultiplier(function(currency)
+	-- signature réelle (Progression) : multiplier(player, currency, activity)
+	local P = { UserId = 1 }
+	local m1 = weekday.wrapMultiplier(function(player, currency)
+		assert(player == P, "le joueur est transmis au multiplicateur des passes")
 		return if currency == "xp" then 2 else 1
 	end)
-	H.eq(m1("xp", "race"), 2, "mercredi : passe seule")
+	H.eq(m1(P, "xp", "race"), 2, "mercredi : passe seule")
 	local weekend = loadLive({ t = SAT + 3600 })
-	local m2 = weekend.wrapMultiplier(function(currency)
+	local m2 = weekend.wrapMultiplier(function(_player, currency)
 		return if currency == "xp" then 2 else 1
 	end)
-	H.eq(m2("xp", "race"), 3, "samedi : passe + événement (additif)")
-	H.eq(m2("coins", "race"), 1, "pièces inchangées")
+	H.eq(m2(P, "xp", "race"), 3, "samedi : passe + événement (additif)")
+	H.eq(m2(P, "coins", "race"), 1, "pièces inchangées")
 	local m3 = weekend.wrapMultiplier(nil)
-	H.eq(m3("xp", "descent"), 2, "sans passe : x2 pour tous")
+	H.eq(m3(P, "xp", "descent"), 2, "sans passe : x2 pour tous")
 end)
 
 H.finish("live")

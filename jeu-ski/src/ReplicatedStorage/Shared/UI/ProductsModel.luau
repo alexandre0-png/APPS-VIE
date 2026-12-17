@@ -24,7 +24,7 @@ local S = ProductsModel.State
 function ProductsModel.rows(products, items, owned: { [string]: boolean }?, blocked: { [string]: boolean }?, season: any?)
 	local out = {}
 	for _, key in ProductsModel.Order do
-		local def = products.GamePasses[key] or products.Bundles[key] or products.DevProducts[key]
+		local def = products.GamePasses[key] or products.Bundles[key]
 		if def then
 			local kind = if products.GamePasses[key] then "gamepass" else "product"
 			local contents = {}
