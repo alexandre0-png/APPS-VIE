@@ -38,10 +38,6 @@ Economy.MissionBudget = {
 -- Une mission ne doit pas rapporter plus par minute estimée que la moyenne d'une course (voir Rewards).
 Economy.MissionMaxCoinsPerMinuteFactor = 1.0
 
--- Droit d'inscription aux compétitions pro (licence "pro") : puits de pièces, pièces uniquement, aucun avantage.
--- Frais = round(feeRate * gain moyen de l'activité) ; décision agent central : ~5 %.
-Economy.ProEntry = { feeRate = 0.05, activities = { "race", "slalom" }, license = "pro" }
-
 -- Récompenses des activités en direct (Config/LiveEvents) : défi quotidien de piste et course communautaire hebdomadaire.
 -- Une fois par jour / par semaine et par joueur (txId idempotent). Hors plafond journalier comme les missions ; budget : voir docs/ECONOMIE.md.
 Economy.LiveRewards = {
@@ -114,7 +110,6 @@ Economy.SystemReasons = {
 -- Raisons de dépense acceptées par Economy.spend.
 Economy.SpendReasons = {
 	shop_item = true,
-	competition_entry = true, -- droit d'inscription pro (Economy.ProEntry)
 	customization = true,
 	cosmetic = true,
 	admin_test = true,
