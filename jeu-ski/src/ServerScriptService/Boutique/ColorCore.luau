@@ -67,4 +67,22 @@ function ColorCore:snapshot(state)
 	return out
 end
 
+-- Tenues : les couleurs courantes sont enregistrées avec la tenue (progression.outfitColors["1".."N"]).
+-- progression : table de la section « progression » du profil (modifiée en place).
+function ColorCore:saveToOutfit(progression, index: number)
+	progression.outfitColors = progression.outfitColors or {}
+	progression.outfitColors[tostring(index)] = self:snapshot(progression.colors)
+end
+
+-- Restaure les couleurs d'une tenue (jamais appelée sans le passe : sans passe elles restent en veille). Retour : true si la tenue
+-- avait des couleurs enregistrées (même vides), false pour une tenue ancienne sans entrée (couleurs actuelles inchangées).
+function ColorCore:restoreFromOutfit(progression, index: number): boolean
+	local saved = type(progression.outfitColors) == "table" and progression.outfitColors[tostring(index)] or nil
+	if type(saved) ~= "table" then
+		return false
+	end
+	progression.colors = self:snapshot(saved)
+	return true
+end
+
 return ColorCore

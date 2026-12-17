@@ -37,7 +37,7 @@ end
 -- Même question avec vérification auprès de Roblox si le cache ne sait pas (PEUT attendre) : pour les actions du joueur
 -- (couleurs, tenues), jamais pour une boucle de surveillance.
 function Boutique.hasVipVerified(player: Player): boolean
-	return Boutique.GamePasses.owns(player, "station_vip") == true
+	return Boutique.GamePasses.ownsFresh(player, "station_vip") == true -- remboursement détecté ici aussi (au plus 1 appel / 60 s)
 end
 
 -- Couleurs personnalisées appliquées au personnage : { jacket?, helmet?, pants? } = ids de Config/Colors.Palette (vide sans le passe).
@@ -73,7 +73,14 @@ function Boutique.init(deps)
 	Boutique.Inventory.init(shared)
 	Boutique.Season.init(with({ inventory = Boutique.Inventory }))
 	Boutique.History.init(shared)
-	Boutique.GamePasses.init(with({ inventory = Boutique.Inventory, history = Boutique.History, announce = announce }))
+	Boutique.GamePasses.init(with({
+		inventory = Boutique.Inventory,
+		history = Boutique.History,
+		announce = announce,
+		onLost = function(player) -- passe remboursé : les couleurs VIP quittent le personnage aussitôt
+			Boutique.Avatar.refresh(player)
+		end,
+	}))
 	Boutique.Shop.init(with({ inventory = Boutique.Inventory }))
 	Boutique.Products.init(with({ inventory = Boutique.Inventory, season = Boutique.Season, announce = announce }))
 

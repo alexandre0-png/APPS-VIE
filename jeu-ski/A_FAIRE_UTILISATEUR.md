@@ -42,6 +42,6 @@ Expérience « jeu-neige » : univers **10785783231**, place **89525919353800**.
   Où : Creator Hub > jeu-neige > Paramètres > Visibilité (« Privée » ou « Publique »). L'API ne permet pas de changer la visibilité : seul toi peux le faire, et pas avant d'avoir fini les points 4 et 5. Tant qu'elle est privée, personne d'autre ne peut jouer ni acheter.
   C'est fait quand : la visibilité affiche « Publique » et que le jeu se lance depuis roblox.com avec un autre compte.
 
-- [ ] **8. Corriger la description du passe « Station VIP » sur Roblox (299 R$, en vente).**
-  Où : Creator Hub > jeu-neige > Monétisation > Passes > Station VIP > description. La description ne doit promettre QUE ce qui existe : « 5 objets cosmétiques VIP et 6 emplacements de tenues au lieu de 3. Aucun avantage de performance. » Retirer toute mention de « salon VIP » et de « couleurs personnalisées » tant qu'elles ne sont pas livrées dans le jeu (l'API ne permet pas de modifier cette description pour l'instant : clé API invalide).
-  C'est fait quand : la page du passe sur roblox.com ne mentionne ni salon VIP ni couleurs personnalisées. Ne pas rester en vente avec une promesse non tenue.
+- [ ] **8. Mettre à jour la description du passe « Station VIP » sur Roblox (299 R$, en vente).**
+  Où : Creator Hub > jeu-neige > Monétisation > Passes > Station VIP > description (la session Pilotage l'envoie si la clé API le permet). Texte FR + EN prêt à coller : `docs/PRODUITS-ROBUX.md`, section « Description du passe Station VIP ». Elle annonce désormais 5 objets VIP, 6 tenues, couleurs personnalisées et salon VIP : tout cela existe dans le code, mais le rendu, le salon et les couleurs n'ont PAS été vus en Studio.
+  C'est fait quand : la page du passe sur roblox.com reprend ce texte ET que le test Studio de `docs/CHECKLIST-TEST-STUDIO.md` (couleurs VIP, salon VIP) est passé. Sinon, ne pas laisser une promesse non vérifiée.

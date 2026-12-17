@@ -6,6 +6,9 @@ local Products = require("../src/ReplicatedStorage/Config/Products")
 local Locale = require("../src/ReplicatedStorage/Config/Locale")
 local Definitions = require("../src/ReplicatedStorage/Remotes/Definitions")
 local ColorCore = require("../src/ServerScriptService/Boutique/ColorCore")
+local Items = require("../src/ReplicatedStorage/Config/Items")
+local ShopConfig = require("../src/ReplicatedStorage/Config/Shop")
+local UI = require("../src/ReplicatedStorage/Config/UI")
 local ErrorCodes = require("../src/ServerScriptService/Boutique/ErrorCodes")
 
 local core = ColorCore.new(Colors)
@@ -104,14 +107,50 @@ H.test("erreurs localisées : no_pass et bad_color connus du client en 6 langues
 	end
 end)
 
-H.test("honnêteté de la vente : le texte de Station VIP ne promet que ce qui existe (ni salon VIP, ni couleurs tant que non livrés)", function()
+-- Promesses de vente = ce qui existe. Chaque mot annoncé est relié à une preuve dans le dépôt ; toute promesse en trop ou en moins casse ce test.
+local WORDS = {
+	colors = { fr = "couleurs personnalisées", en = "custom colors", es = "colores personalizados", de = "eigene farben", pt = "cores personalizadas", it = "colori personalizzati" },
+	lounge = { fr = "salon vip", en = "vip lounge", es = "salón vip", de = "vip-lounge", pt = "salão vip", it = "sala vip" },
+}
+
+H.test("honnêteté de la vente : le texte annonce exactement 5 objets, 6 tenues (au lieu de 3), couleurs personnalisées, salon VIP", function()
 	local e = Locale.Strings["product.station_vip.desc"]
 	for _, lang in Locale.Languages do
 		local text = string.lower(e[lang])
-		for _, banned in { "salon", "lounge", "couleur", "color", "farbe", "colore", "cor ", "cores", "colores" } do
+		H.ok(string.find(text, "5 ", 1, true), lang .. " : 5 objets")
+		H.ok(string.find(text, "6 ", 1, true) and string.find(text, "3", 1, true), lang .. " : 6 tenues au lieu de 3")
+		H.ok(string.find(text, WORDS.colors[lang], 1, true), lang .. " : couleurs personnalisées")
+		H.ok(string.find(text, WORDS.lounge[lang], 1, true), lang .. " : salon VIP")
+		for _, banned in { "emote", "trail", "traînée", "exclusive", "exclusif", "speed", "vitesse", "x2", "double" } do
 			H.ok(not string.find(text, banned, 1, true), lang .. " promet « " .. banned .. " »")
 		end
-		H.ok(string.find(e[lang], "6", 1, true), lang .. " : 6 emplacements de tenues annoncés")
+	end
+end)
+
+H.test("honnêteté de la vente : preuves de chaque promesse (5 objets VIP, 6 tenues, couleurs, salon)", function()
+	local pass = Products.GamePasses.station_vip
+	H.eq(#pass.items, 5, "5 objets cosmétiques VIP")
+	for _, id in pass.items do
+		local item = Items.byId(id)
+		H.ok(item and item.source == "vip", id .. " existe et vient du passe")
+	end
+	H.eq(pass.perks.outfitSlots, 6)
+	H.eq(ShopConfig.Outfits.baseSlots, 3)
+	H.ok(pass.perks.customColors and Colors.Pass == "station_vip" and #Colors.Palette == 8)
+	H.ok(pass.perks.lounge, "salon déclaré")
+	H.eq(UI.Colors.Enabled, true, "sélecteur de couleurs actif")
+	local fs = require("@lune/fs")
+	local root = if fs.isDir("src") then "src" else "jeu-ski/src"
+	local lounge = fs.readFile(root .. "/ServerScriptService/Village/VipLounge.server.luau")
+	H.ok(string.find(lounge, 'optionalModule(ServerScriptService, "Boutique")', 1, true), "salon : branché sur Boutique")
+	H.ok(string.find(lounge, "hasAccess", 1, true), "salon : accès décidé par Kit.hasAccess (Boutique.hasVip)")
+	H.ok(string.find(fs.readFile(root .. "/ReplicatedStorage/Shared/VipLoungeKit.luau"), "hasVip", 1, true), "Kit : lit hasVip")
+	H.ok(string.find(fs.readFile(root .. "/ReplicatedStorage/Config/DecorModels.luau"), "Lodge_VIP", 1, true), "Lodge_VIP au catalogue")
+	-- aucun objet VIP n'a de statistique de performance
+	for _, id in pass.items do
+		for _, bad in { "speed", "power", "grip", "stability" } do
+			H.eq(Items.byId(id)[bad], nil, id .. "." .. bad)
+		end
 	end
 end)
 

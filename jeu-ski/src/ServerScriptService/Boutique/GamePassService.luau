@@ -11,6 +11,8 @@ local PurchaseGuards = require(script.Parent.PurchaseGuards)
 
 local GamePassService = {}
 
+local RECHECK_EVERY = 180 -- secondes entre deux revérifications d'un passe possédé (2 passes : quota d'API négligeable)
+
 local core
 local deps_
 
@@ -44,6 +46,25 @@ end
 -- Possession lue dans le cache uniquement (affichage : ne bloque jamais).
 function GamePassService.cachedOwns(player: Player, key: string): boolean
 	return core:peek(player.UserId, key)
+end
+
+-- Revérification d'un passe déjà confirmé (remboursement) : au plus une fois par `maxAge` secondes et par passe. Si Roblox répond
+-- « non », le cache est corrigé et deps.onLost(player, key) prévient (rendu des couleurs, etc.).
+function GamePassService.recheck(player: Player, key: string, maxAge: number?): boolean?
+	local was = core:peek(player.UserId, key)
+	local now = core:recheck(player.UserId, key, maxAge)
+	if was and now == false and deps_.onLost then
+		local ok, err = pcall(deps_.onLost, player, key)
+		if not ok then
+			warn("[GamePass] onLost : " .. tostring(err))
+		end
+	end
+	return now
+end
+
+-- Possession pour une ACTION du joueur (couleurs, tenues) : revérifie auprès de Roblox si la dernière vérification a plus de 60 s.
+function GamePassService.ownsFresh(player: Player, key: string): boolean?
+	return GamePassService.recheck(player, key, 60)
 end
 
 -- Accorde (idempotent) les objets des passes possédés : appelé au chargement et après un achat.
@@ -110,9 +131,28 @@ function GamePassService.init(deps)
 			end)
 		end
 	end)
+	local sweeping = {} -- [player] = true : balayage périodique déjà lancé
 	deps.playerData.Loaded:connect(function(player)
 		core:join(player.UserId)
 		task.spawn(GamePassService.syncItems, player)
+		if not sweeping[player] then
+			sweeping[player] = true
+			-- Un passe remboursé pendant la session perd ses avantages à la prochaine vérification (pas de reconnexion nécessaire).
+			task.spawn(function()
+				while player.Parent do
+					task.wait(RECHECK_EVERY)
+					if not player.Parent then
+						break
+					end
+					for key in Products.GamePasses do
+						if core:peek(player.UserId, key) then -- seulement les passes confirmés : un passe absent n'est pas sondé
+							GamePassService.recheck(player, key, RECHECK_EVERY - 5)
+						end
+					end
+				end
+				sweeping[player] = nil
+			end)
+		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		core:forget(player.UserId)

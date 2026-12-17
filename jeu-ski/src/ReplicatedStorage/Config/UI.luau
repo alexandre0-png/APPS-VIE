@@ -75,10 +75,9 @@ UI.LiftTypes = { "chairlift", "gondola", "tbar", "carpet" }
 UI.PoiTypes = { "village", "viewpoint", "lodge", "park" }
 
 ----------------------------------------------------------------------------------------------------
--- Couleurs personnalisées (section « Couleurs » de l'écran Tenues). Passer Enabled à true SEULEMENT quand le rendu des couleurs
--- existe côté personnage : aujourd'hui aucun modèle 3D d'objet n'applique ces couleurs, donc rien n'est affiché ni appelé
--- (ni ColorsState ni SetColor) tant que c'est false.
-UI.Colors = { Enabled = false }
+-- Couleurs personnalisées (section « Couleurs » de l'écran Tenues, passe Station VIP). Actif : le rendu existe côté personnage
+-- (Boutique/AvatarRenderer) ; false masquerait la section et supprimerait les appels ColorsState / SetColor.
+UI.Colors = { Enabled = true }
 
 ----------------------------------------------------------------------------------------------------
 -- Unités du HUD

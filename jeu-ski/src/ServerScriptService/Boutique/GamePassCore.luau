@@ -148,6 +148,56 @@ function GamePassCore:owns(userId: number, key: string, force: boolean?): boolea
 	return nil
 end
 
+-- Revérifie une possession DÉJÀ CONFIRMÉE (remboursement ou retrait du passe côté Roblox) sans attendre la reconnexion.
+-- maxAge : ancienneté minimale (secondes) de la dernière vérification pour relancer l'API (quota). Un seul appel en vol par
+-- joueur et passe ; une erreur API ne retire jamais rien (la possession est conservée). Retour : true | false | nil comme owns().
+-- Un « non » de l'API retire la possession du cache (elle redevient revérifiable par owns() comme toute absence).
+function GamePassCore:recheck(userId: number, key: string, maxAge: number?): boolean?
+	local d = self.deps
+	local pass = d.passes[key]
+	if not pass or pass.id == 0 then
+		return false
+	end
+	local entry = self.cache[userId] and self.cache[userId][key]
+	if not entry or not entry.owned or entry.pending then
+		return self:owns(userId, key) -- rien de confirmé à revérifier : chemin habituel
+	end
+	if d.now() - (entry.checkedAt or entry.at) < (maxAge or 0) then
+		return true
+	end
+	local flightKey = userId .. ":" .. key
+	if self.flying[flightKey] then
+		return true -- une vérification est déjà en vol : pas de second appel
+	end
+	self.flying[flightKey] = true
+	self:_enter(userId)
+	local ok, value = pcall(d.ownsAsync, userId, pass.id)
+	self.flying[flightKey] = nil
+	local latest = self.cache[userId] and self.cache[userId][key]
+	local gone = self.gone[userId]
+	self:_leave(userId)
+	if gone or latest ~= entry then
+		-- joueur parti, ou entrée remplacée pendant l'appel (nouvel achat annoncé, oubli) : cette réponse est périmée
+		return cachedAnswer(latest)
+	end
+	if not ok then
+		if d.log then
+			d.log("warn", "UserOwnsGamePassAsync (revérification) " .. key .. " : " .. tostring(value))
+		end
+		entry.checkedAt = d.now() -- ne pas retenter à chaque appel ; possession conservée
+		return true
+	end
+	if value == true then
+		entry.checkedAt = d.now()
+		return true
+	end
+	if d.log then
+		d.log("warn", "passe " .. key .. " n'est plus possédé (remboursement ?) : avantages retirés")
+	end
+	self.cache[userId][key] = { owned = false, at = d.now() }
+	return false
+end
+
 -- Confirmation d'achat reçue du serveur Roblox (PromptGamePassPurchaseFinished) : possession notée (affichage immédiat)
 -- mais `pending` : le prochain owns() interroge UserOwnsGamePassAsync (un achat refusé ou remboursé se corrige seul).
 function GamePassCore:onPurchased(userId: number, passId: number)

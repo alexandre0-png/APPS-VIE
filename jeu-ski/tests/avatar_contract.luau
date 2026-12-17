@@ -42,4 +42,16 @@ H.test("teinte retirée : les pièces de Glisse sont reconstruites par GlisseEqu
 	H.ok(not string.find(renderer, "200, 40, 45", 1, true) and not string.find(renderer, "30, 90, 170", 1, true), "pas de copie des couleurs de Glisse")
 end)
 
+H.test("traînée : mêmes attributs des deux côtés (serveur écrit, client lit), nettoyés au changement, émetteur détruit avec le personnage", function()
+	local fx = fs.readFile("src/StarterPlayer/StarterPlayerScripts/Boutique/TrailFx.client.luau")
+	for _, name in { "BoutiqueTrailColor", "BoutiqueTrailRate" } do
+		H.ok(string.find(renderer, '"' .. name .. '"', 1, true), name .. " écrit par AvatarRenderer")
+		H.ok(string.find(fx, '"' .. name .. '"', 1, true), name .. " lu par TrailFx")
+	end
+	H.ok(string.find(renderer, "character:SetAttribute(TRAIL_COLOR, nil)", 1, true), "attribut retiré avant chaque rendu")
+	H.ok(string.find(fx, "TrailKit.rate", 1, true) and string.find(fx, "AmbientKit.effectScale", 1, true), "plafond via réglages du joueur")
+	H.ok(string.find(fx, "emitter.Parent = c.root", 1, true), "émetteur dans le personnage : détruit au respawn")
+	H.ok(string.find(fx, "Players.PlayerRemoving:Connect(drop)", 1, true), "table purgée au départ du joueur")
+end)
+
 H.finish("avatar_contract")
