@@ -44,6 +44,7 @@ local UIAssets = {
 		icon_star = { id = 110260095712601, size = { 512, 512 } },
 		icon_trophy = { id = 122915182004470, size = { 512, 512 } },
 		input = { id = 102711852172085, size = { 512, 144 }, slice = { l = 56, t = 49, r = 56, b = 54 }, padTop = 0 },
+		logo = { id = 91084013153509, size = { 1495, 628 } },
 		panel_dark = { id = 89615343142482, size = { 512, 512 }, slice = { l = 67, t = 58, r = 67, b = 67 }, padTop = 0 },
 		panel_frost = { id = 123632790882051, size = { 512, 569 }, slice = { l = 70, t = 119, r = 70, b = 72 }, padTop = 58 },
 		panel_ice = { id = 74493671463173, size = { 512, 569 }, slice = { l = 70, t = 119, r = 70, b = 72 }, padTop = 58 },
