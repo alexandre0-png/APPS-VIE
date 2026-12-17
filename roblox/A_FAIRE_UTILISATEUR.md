@@ -1,3 +1,8 @@
+## 0quatervicies. Retours Studio 5 : pets encore plus petits, carrousel agrandi (2026-12-17) : rien n'a été vu dans Studio
+Remplace les lignes « Carrousel » et « Taille des pets » du §0trevicies ci-dessous. Studio > Test (1 joueur, puis 2 joueurs).
+- [ ] **Taille des pets** : pets posés (base, parc) et suiveurs encore environ 25 % plus petits que lors de ton dernier test (un Commun de taille Normale fait moins d'1 stud de haut, à peu près le genou de l'avatar) ; rapports entre raretés inchangés ; combat et éclosion inchangés. Dis-moi si c'est maintenant trop petit (réglage unique : `Config.PET_CEILING`).
+- [ ] **Carrousel** (centre de la place) : plus grand qu'à l'origine (socle d'environ 30 studs de large, œufs 20 % plus gros, pilier et étiquettes plus hauts) ; on en fait le tour sans gêne, les routes vers les bases restent libres ; l'invite « Acheter » de chaque œuf apparaît en s'approchant du bord du socle.
+
 ## 0trevicies. Retours Studio 4 (monde) (2026-12-17) : rien n'a été vu dans Studio
 Studio > Test (1 joueur, puis 2 joueurs).
 - [ ] **Entrées des bases** : marche de la place vers chaque base par sa route : aucun poteau ni panneau au milieu, le portail encadre la route.
