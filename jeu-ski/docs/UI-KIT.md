@@ -22,7 +22,7 @@ Livraison par lots testés (Lune pour la logique pure), `check-game` vert, QA + 
 ## État de l'implémentation (session Interface, mis à jour)
 Fait : kit v2.1 photoréaliste (2x) lu depuis `Config/UIAssets` ; Theme/Widgets ; Toast, HUD, menu, tous les écrans, tutoriel, course ; système typographique (`Config/UI.Typography`, `Shared/UI/TextModel`, tests `ui_text`, `ui_skin`, `ui_qa_kit`) ; icônes 3D couronne/pièce non teintées ; logo avec repli texte.
 Les découpes viennent de `UIAssets` ; échelle réelle = échelle 1x / densité (`SkinModel.density`). `RewardFeed` inchangé.
-Connu : hauteurs de cartes estimées (marges 9-slice non vues en rendu réel) ; pas de fondu d'apparition des cartes en liste (conflit UIListLayout) ; toasts : fondu + rebond, sans glissement ; pas de curseur « Taille du texte » (réglage serveur requis) ; `W.numberWithUnit` sans appelant (balise RichText `<font size>` avec TextScaled non vérifiée) ; logo aligné à gauche sur l'écran Jouer.
+Connu : hauteurs de cartes estimées (marges 9-slice non vues en rendu réel) ; pas de fondu d'apparition des cartes en liste (conflit UIListLayout) ; toasts : fondu + rebond, sans glissement ; pas de curseur « Taille du texte » (réglage serveur requis) ; `TextModel.withUnit` (unités en RichText) disponible sans appelant (balise `<font size>` avec TextScaled non vérifiée) ; logo aligné à gauche sur l'écran Jouer.
 
 ## Checklist Studio (rien n'a été testé dans Studio)
 Cocher chaque point sur : PC (souris + clavier), téléphone 800x360 et 390x844, tablette, manette/console. Noter l'écran, la langue et la capture en cas d'échec.
@@ -54,7 +54,7 @@ Cocher chaque point sur : PC (souris + clavier), téléphone 800x360 et 390x844,
 18. Sous-titres en MAJUSCULES : allemand (« Kostenlos », « Gesperrt », « Abholen »), portugais, espagnol sans débordement ; ß -> SS.
 19. Contraste : texte blanc/or sur le panneau de glace et la bulle du tutoriel (mesuré 3 à 4,2:1, sauvé par le contour) ; texte bleu sur cartes pâles ; jamais de texte or sur carte pâle sans contour.
 20. Nombres : fr avec espace insécable, en avec virgule, de/es/pt/it avec point ; aucun carré « tofu » dans les polices.
-21. RichText + TextScaled : si un écran affiche un chiffre avec unité (`W.numberWithUnit`), vérifier que la balise `<font size>` est respectée ; sinon ne pas l'utiliser.
+21. RichText + TextScaled : si un écran affiche un chiffre avec unité (`TextModel.withUnit`), vérifier que la balise `<font size>` est respectée ; sinon ne pas l'utiliser.
 
 ### E. HUD et course
 22. HUD : 4 cartes de verre lisibles sur neige claire et sombre, chiffres en gros style, pas de collision avec les boutons de Glisse (`Ski_TopRightInset`).
