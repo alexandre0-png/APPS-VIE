@@ -941,7 +941,7 @@ for _, ui in ipairs({ zooUI, shopUI }) do
 	end
 end
 -- ENCLOS CLIQUABLES (D1/D2, IMPL-ENCLOS-CLIC) : clic, toucher ou manette sur un enclos du bateau -> ecran « Habitat des
--- X » de ZooUI (enclos verrouille / libre : carte simple) ; etiquettes NOUVEAU des variantes pas encore vues. Aucun
+-- X » de ZooUI (enclos verrouille / libre : carte simple) ; plus d'etiquette NOUVEAU dans les enclos (T4). Aucun
 -- reseau ; rien quand l'interface est touchee ou qu'un panneau est ouvert (JOUER visible = bateau selectionnable).
 hubState.pens = (function()
 	local ok, module = pcall(function()

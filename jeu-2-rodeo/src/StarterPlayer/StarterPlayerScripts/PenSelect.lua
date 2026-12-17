@@ -1,5 +1,7 @@
 -- PenSelect (client) : ENCLOS CLIQUABLES du bateau (D1 « cliquer sur les enclos pour voir ce que font les ameliorations »)
--- et etiquettes « NOUVEAU » des variantes pas encore vues dans les enclos (D2b). Voir IMPL-ENCLOS-CLIC.md.
+-- Voir IMPL-ENCLOS-CLIC.md. T4 (retours v112, IMPL-ENCLOS-GRANDS.md) : plus AUCUNE etiquette « NOUVEAU » au-dessus des
+-- animaux des enclos (elle ne sert qu'en course, sur les animaux sauvages, NewBadge) ; ouvrir un enclos rend toujours ses
+-- variantes « vues » (VariantSeen) pour le petit badge de l'ecran d'habitat et de l'album.
 --  * une piece de selection INVISIBLE par enclos (Folder « WRPenPick » sous la camera : locale, jamais repliquee, hors du
 --    bateau donc hors des budgets de pieces du serveur) : Transparency 1, Anchored, CanCollide/CanTouch false, CanQuery
 --    true ; le rayon du curseur ne voit QUE ces pieces (filtre Include) : aucune autre piece du jeu n'est touchee ;
@@ -27,9 +29,8 @@ local VariantSeen = shared("VariantSeen")
 
 PenSelect.FOLDER = "WRPenPick"
 PenSelect.HIGHLIGHT = "WRPenHighlight"
-PenSelect.LABEL = "WRPenNew"
+PenSelect.LABEL = "WRPenNew" -- ancienne etiquette « NOUVEAU » des enclos (T4 : jamais creee ; nom garde pour les tests)
 PenSelect.FOCUS = "PenFocus"
-PenSelect.LABEL_MAX_DISTANCE = 400 -- studs : la camera du zoo est loin du pont (~100-250 studs)
 
 -- Nom d'un Enum (vrai Enum Roblox ou texte des faux objets).
 local function is(value, name: string): boolean
@@ -56,7 +57,6 @@ function PenSelect.new(deps)
 	self.hoverT = 0
 	self.scanT = 0
 	self.stick = { Armed = true }
-	self.labels = {} -- [animal] = BillboardGui « NOUVEAU »
 	return self
 end
 
@@ -241,7 +241,7 @@ function PenSelect:PickAt(x: number, y: number)
 	return hit and hit.Instance and self.parts[hit.Instance] or nil
 end
 
--- Ouvre l'ecran de l'enclos (ZooUI) ; les variantes nouvelles deviennent vues (etiquettes retirees tout de suite).
+-- Ouvre l'ecran de l'enclos (ZooUI) ; les variantes nouvelles deviennent vues (badge de l'habitat et de l'album).
 function PenSelect:Open(pen)
 	if not pen then
 		return nil
@@ -258,7 +258,6 @@ function PenSelect:Open(pen)
 	if self.deps.open then
 		self.deps.open(info)
 	end
-	self:RefreshLabels()
 	self:ApplyHighlight()
 	return info
 end
@@ -380,65 +379,7 @@ function PenSelect:ApplyHighlight()
 	return target
 end
 
--- Etiquettes « NOUVEAU » sur les animaux des enclos dont la variante n'a pas encore ete vue (VariantSeen).
-function PenSelect:RefreshLabels()
-	local boat = self:InHub() and self:_boat() or nil
-	local owned = self.deps.getVariants and self.deps.getVariants() or {}
-	local have = VariantSeen.setOf(owned)
-	local keep = {}
-	if boat then
-		for _, d in ipairs(boat:GetChildren()) do
-			local id = d:IsA("Model") and d:GetAttribute("HubPen") ~= nil and d:GetAttribute("VariantId") or nil
-			if id and VariantSeen.isNew(VariantSeen.shared, have, id) then
-				keep[d] = true
-				if not (self.labels[d] and self.labels[d].Parent) then
-					self.labels[d] = self:_makeLabel(d)
-				end
-			end
-		end
-	end
-	for animal, bb in pairs(self.labels) do
-		if not keep[animal] then
-			if bb then
-				bb:Destroy()
-			end
-			self.labels[animal] = nil
-		end
-	end
-end
-
-function PenSelect:_makeLabel(animal)
-	local adornee = animal.PrimaryPart or animal:FindFirstChildWhichIsA("BasePart", true)
-	local up = 4
-	local ok, cf, size = pcall(function()
-		return animal:GetBoundingBox()
-	end)
-	if ok and cf and size and adornee then
-		up = cf.Position.Y + size.Y / 2 - adornee.Position.Y
-	end
-	local bb = self:_new("BillboardGui")
-	bb.Name = PenSelect.LABEL
-	bb.Adornee = adornee
-	bb.Size = UDim2.fromOffset(110, 28)
-	bb.StudsOffsetWorldSpace = Vector3.new(0, math.max(up, 1) + 2.2, 0) -- au-dessus du nom de la variante (HerdLabel)
-	bb.AlwaysOnTop = true
-	bb.LightInfluence = 0
-	bb.MaxDistance = PenSelect.LABEL_MAX_DISTANCE
-	local t = self:_new("TextLabel")
-	t.Name = "Text"
-	t.Size = UDim2.fromScale(1, 1)
-	t.BackgroundTransparency = 1
-	t.Text = "NOUVEAU"
-	t.TextScaled = true
-	t.TextColor3 = Color3.fromRGB(230, 36, 36) -- meme rouge que NewBadgeRules.COLOR
-	t.TextStrokeColor3 = Color3.new(1, 1, 1)
-	t.TextStrokeTransparency = 0.1
-	t.Parent = bb
-	bb.Parent = animal
-	return bb
-end
-
--- Retire tout (course, transition) : pieces de selection, surbrillance, selection, etiquettes.
+-- Retire tout (course, transition) : pieces de selection, surbrillance, selection.
 function PenSelect:Clear()
 	for part in pairs(self.parts) do
 		part:Destroy()
@@ -451,12 +392,6 @@ function PenSelect:Clear()
 	end
 	if self.focus then
 		self.focus.Visible = false
-	end
-	for animal, bb in pairs(self.labels) do
-		if bb then
-			bb:Destroy()
-		end
-		self.labels[animal] = nil
 	end
 end
 
@@ -530,7 +465,7 @@ end
 -- Une image : hors bateau tout est retire ; relecture des enclos ; survol de la souris ; fin de la selection manette.
 function PenSelect:Step(dt: number)
 	if not self:InHub() then
-		if self.signature ~= nil or next(self.labels) ~= nil or self.opened or self.pad then
+		if self.signature ~= nil or self.opened or self.pad then
 			self:Clear()
 		end
 		return
@@ -539,7 +474,6 @@ function PenSelect:Step(dt: number)
 	if self.scanT <= 0 then
 		self.scanT = Rules.SCAN_EVERY
 		self:Rebuild()
-		self:RefreshLabels()
 	end
 	local can = self:CanPick()
 	if not can then

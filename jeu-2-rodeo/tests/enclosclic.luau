@@ -413,15 +413,22 @@ do
 	)
 	check("enclos tries par Slot (cycle stable)", w.sel.pens[1]:GetAttribute("Slot") == 1)
 
-	-- D2b : NOUVEAU sur la variante capturee depuis la derniere visite, pas sur la base deja vue
+	-- T4 (retours v112) : plus AUCUNE etiquette « NOUVEAU » dans les enclos, meme sur une variante pas encore vue
+	-- (avant D2b : etiquette rouge sur la nouvelle variante) ; le badge reste sur l'ecran d'habitat (info.Fresh) et l'album
 	local dore, base = w.animals[2], w.animals[1]
-	check("enclos : NOUVEAU sur la nouvelle variante", dore:FindFirstChild(PenSelect.LABEL) ~= nil)
-	check("enclos : rien sur une variante deja vue", base:FindFirstChild(PenSelect.LABEL) == nil)
-	local lbl = dore:FindFirstChild(PenSelect.LABEL)
+	local function anyBillboard(m)
+		for _, d in ipairs(m:GetDescendants()) do
+			if d.ClassName == "BillboardGui" then
+				return true
+			end
+		end
+		return false
+	end
 	check(
-		"enclos : etiquette rouge « NOUVEAU »",
-		lbl ~= nil and lbl:FindFirstChild("Text").Text == "NOUVEAU" and lbl:FindFirstChild("Text").TextColor3.R > 0.85
+		"T4 : aucune etiquette NOUVEAU sur la nouvelle variante dans l'enclos",
+		dore:FindFirstChild(PenSelect.LABEL) == nil and not anyBillboard(dore)
 	)
+	check("T4 : rien non plus sur une variante deja vue", base:FindFirstChild(PenSelect.LABEL) == nil)
 
 	-- interface touchee : rien n'est transmis (ni rayon, ni ouverture)
 	w.gui["100,50"] = { guiObj("TextButton") }
@@ -460,7 +467,7 @@ do
 		"clic : variantes nouvelles transmises a l'ecran (badge) puis vues",
 		info.Fresh and #info.Fresh == 1 and info.Fresh[1] == "Buffalo_Dore"
 	)
-	check("clic : l'etiquette NOUVEAU de l'enclos disparait", dore:FindFirstChild(PenSelect.LABEL) == nil)
+	check("clic : toujours aucune etiquette dans l'enclos (T4)", not anyBillboard(dore))
 	w.sel:Step(0.1)
 	n, on = highlights(w)
 	check(
@@ -473,7 +480,7 @@ do
 	check("fermeture : plus de surbrillance", w.sel.highlight.Enabled == false and w.sel.opened == nil)
 	w.sel.scanT = 0
 	w.sel:Step(0.1)
-	check("variante vue : pas de NOUVEAU au rescan", dore:FindFirstChild(PenSelect.LABEL) == nil)
+	check("variante vue : pas de NOUVEAU au rescan", dore:FindFirstChild(PenSelect.LABEL) == nil and not anyBillboard(dore))
 
 	-- toucher : enclos verrouille et parcelle libre
 	local locked = tap(w, 200, 90, "Touch", 0.15)
@@ -533,15 +540,23 @@ do
 	w.sel.scanT = 0
 	w.sel:Step(0.1)
 	check(
-		"nouvelle capture : NOUVEAU sur la nouvelle variante seulement",
-		roux:FindFirstChild(PenSelect.LABEL) ~= nil and dore:FindFirstChild(PenSelect.LABEL) == nil
+		"T4 : nouvelle capture : aucune etiquette NOUVEAU dans l'enclos",
+		not anyBillboard(roux) and not anyBillboard(dore)
 	)
+	-- le badge reste a l'ecran d'habitat : la nouvelle variante est transmise a l'ouverture de l'enclos
+	local info2 = w.sel:Open(w.pens[2])
+	check(
+		"T4 : nouvelle variante toujours signalee a l'ecran d'habitat (badge)",
+		info2 and info2.Fresh and #info2.Fresh == 1 and info2.Fresh[1] == "Buffalo_Roux"
+	)
+	w.panel = false
+	w.sel:Step(0.1)
 	w.inHub = false
 	w.sel:Step(0.1)
 	check(
-		"course : pieces, etiquettes et surbrillance retirees",
+		"course : pieces et surbrillance retirees",
 		#folder:GetChildren() == 1 -- reste le Highlight (desactive)
-			and roux:FindFirstChild(PenSelect.LABEL) == nil
+			and not anyBillboard(roux)
 			and w.sel.highlight.Enabled == false
 	)
 end
@@ -608,6 +623,11 @@ do
 		end
 	end
 	check("aucun echange reseau (PenSelect, PenPickRules, VariantSeen)", not net)
+	check(
+		"T4 : PenSelect ne cree plus aucune etiquette 3D (BillboardGui) ; NewBadge course intact",
+		pen:find("BillboardGui", 1, true) == nil
+			and fs.readFile("src/StarterPlayer/StarterPlayerScripts/NewBadge.lua"):find("BillboardGui", 1, true) ~= nil
+	)
 	check(
 		"rayon filtre Include sur le dossier des pieces de selection",
 		pen:find("RaycastFilterType.Include", 1, true) ~= nil
