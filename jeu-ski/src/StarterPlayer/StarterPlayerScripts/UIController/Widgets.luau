@@ -128,7 +128,7 @@ end
 -- props : text, size, color, bold, title (FredokaOne), number (FredokaOne), dark (texte bleu sans contour, pour cartes claires),
 -- style ("title" | "heading" | "section" | "button" | "price" | "body" | "bodyDark" | "caption" | "numberBig" : police, dégradé, contour
 -- et ombre du style ; `size` surcharge la taille de base), outline (false pour désactiver), alignX/alignY, height, sizeUDim, position,
--- anchor, order, name, visible, rich (RichText).
+-- anchor, order, name, visible, rich (RichText : le texte DOIT être échappé par TextModel.escapeRich dès qu'il vient d'un joueur : pseudos, noms).
 function W.label(ctx, parent: Instance, props: { [string]: any })
 	local style = Theme.textStyle(props.style)
 	local baseSize: number = props.size or (if style then style.size else 18)
