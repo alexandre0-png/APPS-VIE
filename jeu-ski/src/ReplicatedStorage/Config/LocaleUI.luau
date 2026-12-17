@@ -243,6 +243,8 @@ k("live.daily_challenge.name", "Défi du jour", "Daily challenge", "Desafío del
 k("live.weekly_race.name", "Course de la communauté", "Community race", "Carrera de la comunidad", "Community-Rennen", "Corrida da comunidade", "Gara della community")
 k("ui.settings.camera_sensitivity.label", "Sensibilité caméra", "Camera sensitivity", "Sensibilidad de cámara", "Kameraempfindlichkeit", "Sensibilidade da câmara", "Sensibilità fotocamera")
 k("ui.settings.text_scale.label", "Taille du texte", "Text size", "Tamaño del texto", "Textgröße", "Tamanho do texto", "Dimensione del testo")
+k("ui.settings.turn_assist.label", "Aide au virage", "Turn assist", "Ayuda en curvas", "Kurvenhilfe", "Ajuda em curvas", "Aiuto in curva")
+k("ui.settings.camera_shake.label", "Secousses de caméra", "Camera shake", "Sacudidas de cámara", "Kamerawackeln", "Tremor da câmara", "Scosse della camera")
 k("ui.settings.assist.label", "Assistance", "Assist", "Asistencia", "Fahrhilfe", "Assistência", "Assistenza")
 k("ui.settings.assist_off.btn", "Aucune", "Off", "Ninguna", "Aus", "Nenhuma", "Nessuna")
 k("ui.settings.assist_light.btn", "Légère", "Light", "Ligera", "Leicht", "Ligeira", "Leggera")
@@ -1990,6 +1992,165 @@ k(
 	"Verkauf dieser Saison beendet",
 	"Venda terminada nesta temporada",
 	"Vendita chiusa per questa stagione"
+)
+
+-- Succès, saisons passées, événements en direct (Interface : Screens/ProfileScreen, SeasonScreen, EventsScreen) ------------
+k("ui.profile.tab_info.btn", "Profil", "Profile", "Perfil", "Profil", "Perfil", "Profilo")
+k("ui.profile.tab_ach.btn", "Succès", "Achievements", "Logros", "Erfolge", "Conquistas", "Obiettivi")
+k(
+	"ui.ach.count.label",
+	"{n}/{total} succès terminés",
+	"{n}/{total} achievements done",
+	"{n}/{total} logros completados",
+	"{n}/{total} Erfolge erreicht",
+	"{n}/{total} conquistas feitas",
+	"{n}/{total} obiettivi completati"
+)
+k("ui.ach.done.tag", "Terminé", "Done", "Hecho", "Erledigt", "Concluído", "Fatto")
+k("ui.ach.progress.tag", "En cours", "In progress", "En curso", "Läuft", "Em curso", "In corso")
+k("ui.ach.reward.label", "Récompense : {name}", "Reward: {name}", "Recompensa: {name}", "Belohnung: {name}", "Recompensa: {name}", "Premio: {name}")
+k("ui.ach.unlocked.label", "Succès : {title}", "Achievement: {title}", "Logro: {title}", "Erfolg: {title}", "Conquista: {title}", "Obiettivo: {title}")
+k(
+	"ui.ach.empty.body",
+	"Aucun succès disponible pour le moment.",
+	"No achievements available right now.",
+	"No hay logros disponibles por ahora.",
+	"Im Moment sind keine Erfolge verfügbar.",
+	"Não há conquistas disponíveis por agora.",
+	"Nessun obiettivo disponibile al momento."
+)
+k(
+	"ui.ach.error.body",
+	"Impossible de charger les succès. Réessaie dans un instant.",
+	"Could not load achievements. Try again in a moment.",
+	"No se pudieron cargar los logros. Inténtalo de nuevo en un momento.",
+	"Erfolge konnten nicht geladen werden. Versuche es gleich noch einmal.",
+	"Não foi possível carregar as conquistas. Tenta de novo daqui a pouco.",
+	"Impossibile caricare gli obiettivi. Riprova tra un momento."
+)
+k(
+	"ui.season.past.label",
+	"Récompenses des saisons passées",
+	"Rewards from past seasons",
+	"Recompensas de temporadas pasadas",
+	"Belohnungen früherer Saisons",
+	"Recompensas de temporadas passadas",
+	"Premi delle stagioni passate"
+)
+k(
+	"ui.season.past_row.label",
+	"Saison {season}, palier {tier}",
+	"Season {season}, tier {tier}",
+	"Temporada {season}, nivel {tier}",
+	"Saison {season}, Stufe {tier}",
+	"Temporada {season}, nível {tier}",
+	"Stagione {season}, livello {tier}"
+)
+k("ui.live.section.label", "En direct", "Live now", "En directo", "Live", "Ao vivo", "In diretta")
+k("ui.live.mult.label", "×{n} XP", "×{n} XP", "×{n} XP", "×{n} XP", "×{n} XP", "×{n} XP")
+k("ui.live.active.tag", "Actif", "Active", "Activo", "Aktiv", "Ativo", "Attivo")
+k("ui.live.progress.tag", "En cours", "In progress", "En curso", "Läuft", "Em curso", "In corso")
+k("ui.live.done.tag", "Terminé", "Done", "Hecho", "Erledigt", "Concluído", "Fatto")
+k("ui.live.ends.label", "Fin dans {time}", "Ends in {time}", "Termina en {time}", "Endet in {time}", "Termina em {time}", "Termina tra {time}")
+k("ui.live.starts.label", "Début : {date}", "Starts: {date}", "Empieza: {date}", "Beginn: {date}", "Início: {date}", "Inizio: {date}")
+k(
+	"ui.live.reward.label",
+	"Gain : {coins} pièces, {xp} XP",
+	"Reward: {coins} coins, {xp} XP",
+	"Premio: {coins} monedas, {xp} XP",
+	"Preis: {coins} Münzen, {xp} XP",
+	"Prémio: {coins} moedas, {xp} XP",
+	"Premio: {coins} monete, {xp} XP"
+)
+k(
+	"ui.live.granted.label",
+	"Reçu : {coins} pièces, {xp} XP",
+	"Received: {coins} coins, {xp} XP",
+	"Recibido: {coins} monedas, {xp} XP",
+	"Erhalten: {coins} Münzen, {xp} XP",
+	"Recebido: {coins} moedas, {xp} XP",
+	"Ricevuto: {coins} monete, {xp} XP"
+)
+k("ui.live.claim.btn", "Réclamer", "Claim", "Reclamar", "Abholen", "Resgatar", "Riscuoti")
+k("ui.live.track.label", "Piste : {name}", "Track: {name}", "Pista: {name}", "Piste: {name}", "Pista: {name}", "Pista: {name}")
+k("ui.live.best.label", "Ton meilleur temps : {time}", "Your best time: {time}", "Tu mejor tiempo: {time}", "Deine Bestzeit: {time}", "O teu melhor tempo: {time}", "Il tuo miglior tempo: {time}")
+k("ui.live.nobest.label", "Aucun temps pour l'instant", "No time yet", "Aún sin tiempo", "Noch keine Zeit", "Ainda sem tempo", "Ancora nessun tempo")
+k("ui.live.rank.label", "Ton rang : {n}", "Your rank: {n}", "Tu puesto: {n}", "Dein Rang: {n}", "A tua posição: {n}", "La tua posizione: {n}")
+k("ui.live.board.label", "Classement", "Leaderboard", "Clasificación", "Rangliste", "Classificação", "Classifica")
+k("ui.live.board_empty.label", "Classement vide pour l'instant", "Leaderboard is empty", "Clasificación vacía", "Rangliste ist leer", "Classificação vazia", "Classifica vuota")
+k("ui.live.you.tag", "(Toi)", "(You)", "(Tú)", "(Du)", "(Tu)", "(Tu)")
+k(
+	"ui.live.empty.body",
+	"Aucun événement en direct pour le moment.",
+	"No live event right now.",
+	"No hay eventos en directo por ahora.",
+	"Im Moment gibt es kein Live-Event.",
+	"Não há eventos ao vivo por agora.",
+	"Nessun evento in diretta al momento."
+)
+k(
+	"ui.live.error.body",
+	"Impossible de charger les événements en direct.",
+	"Could not load live events.",
+	"No se pudieron cargar los eventos en directo.",
+	"Live-Events konnten nicht geladen werden.",
+	"Não foi possível carregar os eventos ao vivo.",
+	"Impossibile caricare gli eventi in diretta."
+)
+k(
+	"ui.live.daily_ready.label",
+	"Défi du jour terminé !",
+	"Daily challenge done!",
+	"¡Desafío del día completado!",
+	"Tagesherausforderung geschafft!",
+	"Desafio do dia concluído!",
+	"Sfida del giorno completata!"
+)
+k("ui.live.weekly_ready.label", "Nouveau meilleur temps !", "New best time!", "¡Nuevo mejor tiempo!", "Neue Bestzeit!", "Novo melhor tempo!", "Nuovo miglior tempo!")
+k(
+	"ui.live.err.not_done.body",
+	"Le défi n'est pas encore terminé.",
+	"The challenge is not finished yet.",
+	"El desafío aún no está terminado.",
+	"Die Herausforderung ist noch nicht abgeschlossen.",
+	"O desafio ainda não está concluído.",
+	"La sfida non è ancora completata."
+)
+k(
+	"ui.live.err.claimed.body",
+	"Récompense déjà réclamée.",
+	"Reward already claimed.",
+	"Recompensa ya reclamada.",
+	"Belohnung bereits abgeholt.",
+	"Recompensa já resgatada.",
+	"Premio già riscosso."
+)
+k(
+	"ui.live.err.grant_failed.body",
+	"La remise a échoué. Réessaie dans un instant.",
+	"Delivery failed. Try again in a moment.",
+	"La entrega falló. Inténtalo de nuevo en un momento.",
+	"Die Übergabe ist fehlgeschlagen. Versuche es gleich noch einmal.",
+	"A entrega falhou. Tenta de novo daqui a pouco.",
+	"Consegna non riuscita. Riprova tra un momento."
+)
+k(
+	"ui.live.err.unavailable.body",
+	"Cet événement n'est pas disponible.",
+	"This event is not available.",
+	"Este evento no está disponible.",
+	"Dieses Event ist nicht verfügbar.",
+	"Este evento não está disponível.",
+	"Questo evento non è disponibile."
+)
+k(
+	"ui.live.err.not_loaded.body",
+	"Ton profil se charge encore. Réessaie dans un instant.",
+	"Your profile is still loading. Try again in a moment.",
+	"Tu perfil aún se está cargando. Inténtalo de nuevo en un momento.",
+	"Dein Profil lädt noch. Versuche es gleich noch einmal.",
+	"O teu perfil ainda está a carregar. Tenta de novo daqui a pouco.",
+	"Il tuo profilo si sta ancora caricando. Riprova tra un momento."
 )
 
 return Strings

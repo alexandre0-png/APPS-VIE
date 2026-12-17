@@ -158,6 +158,8 @@ UI.Settings = {
 		"assist",
 		"reduce_effects",
 		"reduce_camera_motion",
+		"turn_assist",
+		"camera_shake",
 		"text_scale",
 		"graphics_quality",
 		"weather_frost",
@@ -168,7 +170,7 @@ UI.Settings = {
 			keys = { "volume_music", "volume_sfx", "volume_ambience", "volume_voice", "volume_announcer" },
 		},
 		{ id = "controls", keys = { "camera_sensitivity", "assist" } },
-		{ id = "accessibility", keys = { "text_scale", "reduce_effects", "reduce_camera_motion" } },
+		{ id = "accessibility", keys = { "text_scale", "turn_assist", "camera_shake", "reduce_effects", "reduce_camera_motion" } },
 		{ id = "graphics", keys = { "graphics_quality", "weather_frost" } },
 	},
 	Spec = {
@@ -182,6 +184,8 @@ UI.Settings = {
 		text_scale = { kind = "slider", min = 0.85, max = 1.3, step = 0.05, default = 1 }, -- taille du texte (curseur Interface), validée et bornée par PlayerSettings
 		reduce_effects = { kind = "toggle", default = false },
 		reduce_camera_motion = { kind = "toggle", default = false },
+		turn_assist = { kind = "toggle", default = false }, -- aide au virage : braquage borné et lissé (lu par la glisse : Ski_TurnAssist)
+		camera_shake = { kind = "toggle", default = true }, -- secousses de caméra ; faux = aucune secousse (lu par la glisse : Ski_CameraShake)
 		graphics_quality = { kind = "choice", options = { 1, 2, 3, 4 }, default = 3 },
 		weather_frost = { kind = "toggle", default = true }, -- givre d'écran en tempête (AmbienceController/FrostOverlay)
 	},

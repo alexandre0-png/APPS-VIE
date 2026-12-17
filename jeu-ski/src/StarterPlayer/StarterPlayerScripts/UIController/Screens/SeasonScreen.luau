@@ -1,10 +1,11 @@
 -- Screens/SeasonScreen : Season Pass (pistes gratuite et premium visibles avant tout achat). Aucun achat de palier ni bouton
 -- d'achat Robux : seule la récupération (SeasonClaim(track, tier)) existe, validée par le serveur.
 -- États : chargement, erreur + Réessayer (relance SeasonPreview), vide (aucune saison). Chaque palier : verrouillé / disponible / récupéré
--- par icône + texte ; la barre dorée se remplit en animation (sauf « réduire les effets ») ; la sélection manette et le défilement survivent aux redessins.
+-- par icône + texte ; section « saisons passées » (SeasonClaimPast, un seul envoi à la fois) seulement si le serveur en liste ; la barre dorée se remplit en animation (sauf « réduire les effets ») ; la sélection manette et le défilement survivent aux redessins.
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local PastRewardsModel = require(ReplicatedStorage.Shared.UI.PastRewardsModel)
 local SeasonModel = require(ReplicatedStorage.Shared.UI.SeasonModel)
 local ShopModel = require(ReplicatedStorage.Shared.UI.ShopModel)
 local Items = require(ReplicatedStorage.Config.Items)
@@ -44,6 +45,24 @@ function SeasonScreen.render(container: Instance, ctx, env)
 		return if item then ShopModel.displayName(item, ctx.t) else r.item
 	end
 
+	-- Aperçu serveur -> modèle d'écran ; `past` (récompenses d'anciennes saisons) normalisé à part. Un aperçu sans champ
+	-- `past` (ancien événement SeasonChanged) conserve la liste connue au lieu de la vider.
+	local function build(preview: any)
+		local model = SeasonModel.normalize(preview)
+		if model then
+			if type(preview) == "table" and preview.past ~= nil then
+				model.past = PastRewardsModel.normalize(preview.past)
+			else
+				model.past = if season then season.past else {}
+			end
+		end
+		return model
+	end
+
+	local function errorText(err: any, known: (string) -> boolean): string
+		return ctx.t(PastRewardsModel.errorKey(err, known))
+	end
+
 	local function fetch()
 		task.spawn(function()
 			local ok, preview = Net.invoke("SeasonPreview")
@@ -55,7 +74,7 @@ function SeasonScreen.render(container: Instance, ctx, env)
 			elseif preview == nil or preview == false then
 				season, status = nil, "empty" -- aucune saison en cours
 			else
-				season = SeasonModel.normalize(preview)
+				season = build(preview)
 				status = if season then "ready" else "error"
 			end
 			draw()
@@ -66,6 +85,39 @@ function SeasonScreen.render(container: Instance, ctx, env)
 		status = "loading"
 		draw()
 		fetch()
+	end
+
+	local function claimPast(key: string)
+		if busy then
+			return
+		end
+		busy = true
+		draw()
+		task.spawn(function()
+			local ok, result = Net.invoke("SeasonClaimPast", key)
+			busy = false
+			local success = ok and type(result) == "table" and result.ok == true
+			local message
+			if success then
+				message = ctx.t("season.claimed")
+				if season then
+					season.past = PastRewardsModel.without(season.past, key) -- le serveur a validé : la ligne disparaît
+				end
+			else
+				ctx.sound("ui_erreur")
+				local err = if ok and type(result) == "table" then result.err else nil
+				message = errorText(err, function(k: string)
+					return Locale.Strings[k] ~= nil
+				end)
+			end
+			if env and env.toast then
+				env.toast(message, not success)
+			end
+			if alive then
+				draw()
+				fetch() -- relit l'état serveur (lecture seule) : succès ou clé périmée (bad_key)
+			end
+		end)
 	end
 
 	local function claim(track: string, tier: number)
@@ -89,7 +141,7 @@ function SeasonScreen.render(container: Instance, ctx, env)
 				end))
 			end
 			if env and env.toast then
-				env.toast(message)
+				env.toast(message, not success)
 			end
 			if alive then
 				draw()
@@ -194,7 +246,7 @@ function SeasonScreen.render(container: Instance, ctx, env)
 	end
 
 	local function tierCard(row)
-		local _, line = W.card(ctx, scroll, { sizeUDim = UDim2.new(1, 0, 0, ctx.size(128)), order = 10 + row.tier, name = "Tier_" .. row.tier })
+		local _, line = W.card(ctx, scroll, { sizeUDim = UDim2.new(1, 0, 0, ctx.size(128)), order = 200 + row.tier, name = "Tier_" .. row.tier })
 		local tierBox = W.frame(line, { Size = UDim2.new(0, ctx.px(48), 1, 0), Name = "Tier" })
 		-- palier atteint : étoile or ; à venir : cadenas gris (jamais la couleur seule : icône différente + numéro)
 		W.icon(tierBox, if row.reached then "icon_star" else "icon_lock", {
@@ -216,6 +268,42 @@ function SeasonScreen.render(container: Instance, ctx, env)
 		})
 		trackCell(line, row, "free", 1)
 		trackCell(line, row, "premium", 2)
+	end
+
+	-- Une ligne par récompense atteinte et non réclamée d'une saison terminée.
+	local function pastCard(entry, index: number)
+		local _, line = W.card(ctx, scroll, { sizeUDim = UDim2.new(1, 0, 0, ctx.size(76)), order = 10 + index, name = "Past_" .. index })
+		local btnW = ctx.px(150)
+		local textW = UDim2.new(1, -(btnW + ctx.px(10)), 0.5, 0)
+		W.label(ctx, line, {
+			text = ctx.t("ui.season.past_row.label", { season = entry.season, tier = entry.tier }),
+			size = 18,
+			bold = true,
+			dark = true,
+			sizeUDim = textW,
+			name = "PastTitle",
+		})
+		W.label(ctx, line, {
+			text = ctx.t("ui.season." .. entry.track .. ".label") .. " : " .. rewardText(entry.reward),
+			style = "bodyDark",
+			size = 16,
+			sizeUDim = textW,
+			position = UDim2.new(0, 0, 0.5, 0),
+			name = "PastReward",
+		})
+		W.button(ctx, line, {
+			text = ctx.t("ui.season.claim.btn"),
+			kind = "gold",
+			icon = "icon_star",
+			disabled = busy,
+			sizeUDim = UDim2.new(0, btnW, 0, ctx.size(48)),
+			position = UDim2.new(1, 0, 0.5, 0),
+			anchor = Vector2.new(1, 0.5),
+			name = "ClaimPast_" .. entry.key,
+			onClick = function()
+				claimPast(entry.key)
+			end,
+		})
 	end
 
 	draw = function()
@@ -259,6 +347,20 @@ function SeasonScreen.render(container: Instance, ctx, env)
 				name = "NextLabel",
 			})
 		end
+		local past = season.past or {}
+		if #past > 0 then
+			W.label(ctx, scroll, {
+				text = W.upper(ctx.t("ui.season.past.label")),
+				style = "section",
+				height = 28,
+				order = 5,
+				alignX = Enum.TextXAlignment.Center,
+				name = "PastHeader",
+			})
+			for i, entry in past do
+				pastCard(entry, i)
+			end
+		end
 		local firstClaimable = nil
 		for _, row in season.rows do
 			tierCard(row)
@@ -283,7 +385,7 @@ function SeasonScreen.render(container: Instance, ctx, env)
 	end
 
 	local unlisten = Net.listen("SeasonChanged", function(preview: any)
-		local normalized = SeasonModel.normalize(preview)
+		local normalized = build(preview)
 		if normalized then
 			season, status = normalized, "ready"
 			draw()
