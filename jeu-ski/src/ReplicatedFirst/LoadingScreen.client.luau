@@ -98,8 +98,11 @@ local function waitModules()
 	if not (uiConfig and assets and locale and loadingModel and skinModel and localeUI and localeWorld) then
 		return nil
 	end
+	-- Visuels de présentation (facultatif : module généré ArtAssets) : attente courte, repli si absent.
+	local art = config:WaitForChild("ArtAssets", 1)
 	local ok, deps = pcall(function()
 		return {
+			ArtAssets = if art then require(art :: ModuleScript) else nil,
 			UI = require(uiConfig :: ModuleScript),
 			UIAssets = require(assets :: ModuleScript),
 			Locale = require(locale :: ModuleScript),
@@ -124,6 +127,7 @@ if not deps then
 end
 
 local UI, UIAssets, Locale, LoadingModel, SkinModel = deps.UI, deps.UIAssets, deps.Locale, deps.LoadingModel, deps.SkinModel
+local artBackdrop: string? = if deps.ArtAssets and deps.ArtAssets.Images then deps.ArtAssets.Images.loading_bg else nil
 local cfg = UI.Loading
 local typo = UI.Typography
 local model = LoadingModel.new(cfg, startedAt)
@@ -197,11 +201,12 @@ end
 
 -- Fond photoréaliste (rendu Blender) si disponible : remplace les sommets stylisés ; repli sur le dégradé + sommets si absent ou en échec.
 local backdrop: ImageLabel? = nil
-if UIAssets.Images.loading_bg then
+local backdropImage: string? = artBackdrop or (if UIAssets.Images.loading_bg then "rbxassetid://" .. tostring(UIAssets.Images.loading_bg.id) else nil)
+if backdropImage then
 	backdrop = Instance.new("ImageLabel")
 	backdrop.Name = "Backdrop"
 	backdrop.BackgroundTransparency = 1
-	backdrop.Image = "rbxassetid://" .. tostring(UIAssets.Images.loading_bg.id)
+	backdrop.Image = backdropImage
 	backdrop.ScaleType = Enum.ScaleType.Crop
 	backdrop.Size = UDim2.fromScale(1, 1)
 	backdrop.ZIndex = 3
@@ -381,6 +386,9 @@ local ids: { string } = {}
 for name in UIAssets.Images do
 	table.insert(ids, image(name))
 end
+if backdropImage then
+	table.insert(ids, backdropImage)
+end
 LoadingModel.setAssets(model, 0, #ids)
 task.spawn(function()
 	local done = 0
@@ -400,7 +408,7 @@ task.spawn(function()
 	if failed[image("logo")] then
 		showLogoText()
 	end
-	if backdrop and failed[image("loading_bg")] then
+	if backdrop and backdropImage and failed[backdropImage] then
 		backdrop.Visible = false
 		for _, peak in peaks do
 			peak.frame.Visible = true

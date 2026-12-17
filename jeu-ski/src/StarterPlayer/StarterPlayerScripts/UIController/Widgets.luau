@@ -1145,7 +1145,9 @@ end
 -- props : height (px, défaut 110 mises à l'échelle), order, name. Coins arrondis ; le centre 60 % reste la zone sûre.
 function W.banner(ctx, parent: Instance, imageName: string, props: { [string]: any }?): ImageLabel?
 	local o = props or {}
-	if Theme.def(imageName) == nil or Theme.isFailed(imageName) then
+	local art = Theme.art(imageName)
+	local image = art or (if Theme.def(imageName) ~= nil and not Theme.isFailed(imageName) then Theme.image(imageName) else nil)
+	if not image then
 		return nil
 	end
 	local img = W.create("ImageLabel", {
@@ -1153,16 +1155,21 @@ function W.banner(ctx, parent: Instance, imageName: string, props: { [string]: a
 		BackgroundColor3 = p.navy,
 		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
-		Image = Theme.image(imageName),
+		Image = image,
 		ScaleType = Enum.ScaleType.Crop,
 		Size = UDim2.new(1, 0, 0, o.height or ctx.px(110)),
 		LayoutOrder = o.order or 0,
 		Active = false,
 	}, parent)
 	W.corner(img, 12)
-	Theme.track(img, imageName, function()
+	Theme.trackId(img, image, function()
 		img.Visible = false
 	end)
+	-- voile sombre en bas de la bannière : les titres posés dessus restent lisibles
+	local scrim = W.frame(img, { Name = "Scrim", Size = UDim2.fromScale(1, 1), BackgroundColor3 = p.navy, ZIndex = 2 })
+	scrim.BackgroundTransparency = 0.55
+	W.corner(scrim, 12)
+	W.create("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0) }) }, scrim)
 	return img
 end
 

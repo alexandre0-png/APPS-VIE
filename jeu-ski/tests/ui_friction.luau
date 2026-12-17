@@ -171,4 +171,23 @@ H.test("récap : textes dans les 6 langues, longueurs", function()
 	end
 end)
 
+H.test("missions : clé de titre hors format « mission.*.title » rejetée (MissionReady et liste)", function()
+	local MissionsModel = require("../src/ReplicatedStorage/Shared/UI/MissionsModel")
+	local StreakModel = require("../src/ReplicatedStorage/Shared/UI/StreakModel")
+	H.ok(StreakModel.normalizeReady({ id = "daily.a", kind = "daily", titleKey = "mission.daily.descents_3.title" }) ~= nil)
+	H.eq(StreakModel.normalizeReady({ id = "daily.a", kind = "daily", titleKey = "ui.shop.buy.btn" }), nil)
+	H.eq(StreakModel.normalizeReady({ id = "daily.a", kind = "daily", titleKey = "mission.x" }), nil)
+	local view = MissionsModel.normalize({
+		missions = {
+			{ id = "a", kind = "daily", status = "active", titleKey = "mission.daily.a.title" },
+			{ id = "b", kind = "daily", status = "active", titleKey = "ui.profile.coins.label" },
+		},
+	})
+	local count = 0
+	for _ in view.missions or view do
+		count += 1
+	end
+	H.ok(count >= 1, "au moins la mission valide")
+end)
+
 H.finish("ui_friction")

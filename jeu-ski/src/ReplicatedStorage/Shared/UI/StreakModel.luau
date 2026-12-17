@@ -144,7 +144,7 @@ function StreakModel.normalizeReady(payload: any)
 	if type(payload) ~= "table" or type(payload.id) ~= "string" or #payload.id == 0 or #payload.id > 64 then
 		return nil
 	end
-	if type(payload.titleKey) ~= "string" or #payload.titleKey == 0 or #payload.titleKey > 96 then
+	if type(payload.titleKey) ~= "string" or #payload.titleKey == 0 or #payload.titleKey > 96 or string.match(payload.titleKey, "^mission%.[%w_%.]+%.title$") == nil then
 		return nil
 	end
 	return { id = payload.id, titleKey = payload.titleKey }

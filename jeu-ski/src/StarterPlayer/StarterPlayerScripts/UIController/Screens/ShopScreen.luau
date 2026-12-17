@@ -1,6 +1,6 @@
 -- Screens/ShopScreen : boutique en pièces (objets source « shop »). Le client n'envoie que l'identifiant de l'objet
 -- (ShopBuyItem) ; le prix affiché vient de Config/Prices, le serveur valide et débite. Les achats Robux sont dans l'onglet
--- « Premium » (Screens/ProductsScreen) ; cet écran porte les deux onglets.
+-- « Premium » (Screens/ProductsScreen) ; tenues et historique ont leurs écrans ; cet écran porte les quatre onglets.
 -- États : chargement (profil pas encore reçu), erreur + Réessayer, vide (catalogue ou emplacement). Le bouton Acheter n'existe que
 -- si le solde suffit (sinon message « il te manque N pièces », jamais de faux bouton) ; la sélection manette survit aux redessins.
 local GuiService = game:GetService("GuiService")
@@ -12,7 +12,9 @@ local Items = require(ReplicatedStorage.Config.Items)
 local Locale = require(ReplicatedStorage.Config.Locale)
 local Prices = require(ReplicatedStorage.Config.Prices)
 local Net = require(script.Parent.Parent.Net)
+local OutfitsScreen = require(script.Parent.OutfitsScreen)
 local ProductsScreen = require(script.Parent.ProductsScreen)
+local PurchaseHistoryScreen = require(script.Parent.PurchaseHistoryScreen)
 local State = require(script.Parent.Parent.State)
 local Theme = require(script.Parent.Parent.Theme)
 local W = require(script.Parent.Parent.Widgets)
@@ -386,13 +388,31 @@ end
 -- Onglet retenu entre deux ouvertures de la boutique.
 local lastTab = "items"
 
--- Boutique : deux onglets, « Objets » (pièces) et « Premium » (produits Robux, Screens/ProductsScreen).
+-- Onglets : id -> fonction de rendu (container, ctx, env) -> nettoyage.
+local TAB_RENDER = {
+	items = renderItems,
+	premium = ProductsScreen.render,
+	outfits = OutfitsScreen.render,
+	history = PurchaseHistoryScreen.render,
+}
+
+-- Boutique : quatre onglets, « Objets » (pièces), « Premium » (produits Robux, Screens/ProductsScreen), « Tenues »
+-- (Screens/OutfitsScreen) et « Historique » (achats Robux, Screens/PurchaseHistoryScreen).
 -- env : { toast(text, isError?), fire(nom, ...) -> boolean }
 function ShopScreen.render(container: Instance, ctx, env)
 	local root = W.frame(container, { Size = UDim2.fromScale(1, 1), Name = "ShopTabs" })
 	local pad = ctx.px(10)
 	local tabH = ctx.size(48)
-	local offset = tabH + pad * 2
+	-- Bannière d'en-tête (rendu Blender) seulement si l'écran est assez haut ; absente si l'image manque (repli : rien).
+	local viewportY = if workspace.CurrentCamera then workspace.CurrentCamera.ViewportSize.Y else 720
+	local bannerH = ctx.px(72)
+	local banner = if viewportY >= 500 then W.banner(ctx, root, "banner_shop", { height = bannerH }) else nil
+	if banner then
+		banner.Position = UDim2.fromOffset(pad, pad)
+		banner.Size = UDim2.new(1, -pad * 2, 0, bannerH)
+	end
+	local top = if banner then bannerH + pad else 0
+	local offset = top + tabH + pad * 2
 	local host = W.frame(root, { Size = UDim2.new(1, 0, 1, -offset), Position = UDim2.fromOffset(0, offset), Name = "TabHost" })
 	local closeTab: (() -> ())? = nil
 	local alive = true
@@ -405,19 +425,22 @@ function ShopScreen.render(container: Instance, ctx, env)
 			closeTab()
 			closeTab = nil
 		end
-		lastTab = if id == "premium" then "premium" else "items"
-		closeTab = if lastTab == "premium" then ProductsScreen.render(host, ctx, env) else renderItems(host, ctx, env)
+		local renderer = TAB_RENDER[id] or TAB_RENDER.items
+		lastTab = if TAB_RENDER[id] then id else "items"
+		closeTab = renderer(host, ctx, env)
 	end
 
 	W.tabs(ctx, root, {
 		items = {
 			{ id = "items", text = ctx.t("ui.shop.tab_items.btn") },
 			{ id = "premium", text = ctx.t("ui.shop.tab_premium.btn") },
+			{ id = "outfits", text = ctx.t("ui.shop.tab_outfits.btn") },
+			{ id = "history", text = ctx.t("ui.shop.tab_history.btn") },
 		},
 		current = lastTab,
 		height = tabH,
 		sizeUDim = UDim2.new(1, -pad * 2, 0, tabH),
-		position = UDim2.fromOffset(pad, pad),
+		position = UDim2.fromOffset(pad, pad + top),
 		name = "ShopTabBar",
 		onSelect = show,
 	})

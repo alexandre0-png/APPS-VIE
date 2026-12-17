@@ -29,7 +29,16 @@ function MissionsModel.normalize(view: any)
 		return out
 	end
 	for _, m in view.missions do
-		if type(m) == "table" and type(m.id) == "string" and #m.id <= 64 and KIND_OK[m.kind] and STATUS_OK[m.status] and type(m.titleKey) == "string" then
+		if
+			type(m) == "table"
+			and type(m.id) == "string"
+			and #m.id <= 64
+			and KIND_OK[m.kind]
+			and STATUS_OK[m.status]
+			and type(m.titleKey) == "string"
+			and #m.titleKey <= 96
+			and string.match(m.titleKey, "^mission%.[%w_%.]+%.title$") ~= nil
+		then
 			local target = if isFinite(m.target) and m.target > 0 then m.target else 1
 			local progress = if isFinite(m.progress) then math.clamp(m.progress, 0, target) else 0
 			local reward = {}

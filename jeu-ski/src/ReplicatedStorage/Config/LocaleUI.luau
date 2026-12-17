@@ -1551,6 +1551,87 @@ k("ui.recap.dismiss.hint", "Touche pour fermer", "Tap to close", "Toca para cerr
 -- Boutique : onglet Premium (produits Robux) et aperçu sur le personnage ----------------------------
 k("ui.shop.tab_items.btn", "Objets", "Items", "Objetos", "Objekte", "Itens", "Oggetti")
 k("ui.shop.tab_premium.btn", "Premium", "Premium", "Premium", "Premium", "Premium", "Premium")
+k("ui.shop.tab_outfits.btn", "Tenues", "Outfits", "Conjuntos", "Outfits", "Looks", "Outfit")
+k("ui.shop.tab_history.btn", "Historique", "History", "Historial", "Verlauf", "Histórico", "Storico")
+
+-- Boutique : onglet Tenues (emplacements d'équipement) et Historique (achats Robux, lecture seule) ----------------
+k(
+	"ui.outfits.hint.hint",
+	"Enregistre ton équipement actuel dans un emplacement.",
+	"Save your current gear in a slot.",
+	"Guarda tu equipo actual en un hueco.",
+	"Speichere deine aktuelle Ausrüstung in einem Platz.",
+	"Guarda o teu equipamento atual numa ranhura.",
+	"Salva l'equipaggiamento attuale in uno slot."
+)
+k("ui.outfits.slot.title", "Tenue {n}", "Outfit {n}", "Conjunto {n}", "Outfit {n}", "Look {n}", "Outfit {n}")
+k("ui.outfits.vip.tag", "Bonus VIP", "VIP bonus", "Bonus VIP", "VIP-Bonus", "Bónus VIP", "Bonus VIP")
+k("ui.outfits.empty.label", "Emplacement vide", "Empty slot", "Hueco vacío", "Leerer Platz", "Ranhura vazia", "Slot vuoto")
+k("ui.outfits.items.label", "{n} objets", "{n} items", "{n} objetos", "{n} Objekte", "{n} itens", "{n} oggetti")
+k("ui.outfits.more.tag", "+{n}", "+{n}", "+{n}", "+{n}", "+{n}", "+{n}")
+k("ui.outfits.save.btn", "Enregistrer", "Save", "Guardar", "Speichern", "Guardar", "Salva")
+k("ui.outfits.saving.btn", "Sauvegarde…", "Saving…", "Guardando…", "Speichert…", "A guardar…", "Salvo…")
+k("ui.outfits.apply.btn", "Appliquer", "Apply", "Aplicar", "Anwenden", "Aplicar", "Applica")
+k("ui.outfits.applying.btn", "Application…", "Applying…", "Aplicando…", "Wird angewendet…", "A aplicar…", "Applico…")
+k(
+	"ui.outfits.confirm.label",
+	"Écraser cette tenue ?",
+	"Overwrite this outfit?",
+	"¿Sobrescribir este conjunto?",
+	"Diesen Outfit-Platz überschreiben?",
+	"Substituir este look?",
+	"Sovrascrivere questo outfit?"
+)
+k("ui.outfits.overwrite.btn", "Écraser", "Overwrite", "Sobrescribir", "Überschreiben", "Substituir", "Sovrascrivi")
+k("ui.outfits.saved.body", "Tenue {n} enregistrée.", "Outfit {n} saved.", "Conjunto {n} guardado.", "Outfit {n} gespeichert.", "Look {n} guardado.", "Outfit {n} salvato.")
+k("ui.outfits.applied.body", "Tenue {n} appliquée.", "Outfit {n} applied.", "Conjunto {n} aplicado.", "Outfit {n} angewendet.", "Look {n} aplicado.", "Outfit {n} applicato.")
+k(
+	"ui.outfits.skipped.body",
+	"Objets ignorés : {n} (non possédés ou retirés).",
+	"Skipped items: {n} (not owned or removed).",
+	"Objetos omitidos: {n} (no los tienes o se retiraron).",
+	"Übersprungene Objekte: {n} (nicht im Besitz oder entfernt).",
+	"Itens ignorados: {n} (não os tens ou foram removidos).",
+	"Oggetti ignorati: {n} (non posseduti o rimossi)."
+)
+k(
+	"ui.outfits.error.body",
+	"Impossible de charger tes tenues.",
+	"Could not load your outfits.",
+	"No se pudieron cargar tus conjuntos.",
+	"Deine Outfits konnten nicht geladen werden.",
+	"Não foi possível carregar os teus looks.",
+	"Impossibile caricare i tuoi outfit."
+)
+k(
+	"ui.history.hint.hint",
+	"Tes 50 derniers achats Robux, du plus récent au plus ancien.",
+	"Your last 50 Robux purchases, newest first.",
+	"Tus últimas 50 compras con Robux, de más reciente a más antigua.",
+	"Deine letzten 50 Robux-Käufe, neueste zuerst.",
+	"As tuas últimas 50 compras com Robux, da mais recente.",
+	"I tuoi ultimi 50 acquisti con Robux, dal più recente."
+)
+k("ui.history.price.tag", "R$ {n}", "R$ {n}", "R$ {n}", "R$ {n}", "R$ {n}", "R$ {n}")
+k("ui.history.unknown.label", "Achat Robux", "Robux purchase", "Compra con Robux", "Robux-Kauf", "Compra com Robux", "Acquisto con Robux")
+k(
+	"ui.history.empty.body",
+	"Aucun achat Robux pour le moment.",
+	"No Robux purchases yet.",
+	"Aún no hay compras con Robux.",
+	"Noch keine Robux-Käufe.",
+	"Ainda sem compras com Robux.",
+	"Ancora nessun acquisto con Robux."
+)
+k(
+	"ui.history.error.body",
+	"Impossible de charger ton historique.",
+	"Could not load your history.",
+	"No se pudo cargar tu historial.",
+	"Dein Verlauf konnte nicht geladen werden.",
+	"Não foi possível carregar o teu histórico.",
+	"Impossibile caricare la cronologia."
+)
 k(
 	"ui.products.fair.hint",
 	"Cosmétiques et confort : aucun avantage en course.",
