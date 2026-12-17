@@ -67,3 +67,26 @@ Leviers : prix des œufs Peu commun / Rare / Épique / Légendaire 3 500 / 20 00
 - Les anciennes cibles de `sim_economy.py` (Rare 40-60 min en projection) dataient d'avant le ralentissement ; elles sont remplacées par `CIBLES` et le mode `jeu`. Le mode `rythme` reste le flux historique (projection, indicatif).
 - Le robot est un modèle de joueur assidu qui épargne. Un vrai joueur dépense moins bien : seul un playtest et les données réelles valideront la courbe.
 - Règle (3) Robux : rapport pièces / Robux du débutant entre x4,2 (Mythique) et x11,2 (Divin) sur 20 graines, dans la bande 4-12. Un Mythique plus rapide demanderait de revoir les prix Robux (décision du propriétaire).
+
+## Retours Studio 4 (2026-12-17) : récompenses proportionnées à l'effort
+
+Retour du propriétaire : « des récompenses fixes à 25 000 pièces, disproportionnées ». Hypothèse sur l'origine : le palier de saison PvP à 300 trophées (25 000 pièces fixes) ou le plancher du chapitre 9 « Chipeur confirmé » (25 000 fixes) ; les deux sont corrigés. Le message ne précisait pas l'écran.
+
+**Règle unique** (`Config.REWARD_RULE`, `Config.rewardCoins(secondes, revenu)`) : une récompense vaut des SECONDES DE REVENU proportionnées à l'effort, avec un plancher de 1 pièce par seconde d'effort (ne compte que pour un revenu quasi nul) et un plafond (90 min de revenu, plafond dur 1e15). Plus aucun montant fixe qui écrase le revenu d'un débutant ni ne devient dérisoire plus tard.
+
+| Source | Effort (référence) | Avant | Après | Avant, en secondes de revenu (exemple) |
+|---|---|---|---|---|
+| Saison PvP, 100 trophées | 10 min | 5 000 fixes | 10 min de revenu | 250 s à 20 /s ; 0,005 s à 1e6 /s |
+| Saison PvP, 300 trophées | 20 min | **25 000 fixes** | 20 min de revenu | 1 250 s à 20 /s ; 0,025 s à 1e6 /s |
+| Saison PvP, 600 trophées | 45 min | 100 000 fixes | 45 min de revenu | 5 000 s à 20 /s |
+| Saison PvP, 1 000 trophées | 90 min | 400 000 fixes | 90 min de revenu | 20 000 s (5,6 h) à 20 /s |
+| Saison PvP, 1 500 trophées | - | œuf Mythique + potion 30 min, 0 pièce | inchangé (décision du 2026-11-27) | - |
+| Histoire, chapitre 3 | 1 min | max(80, 1 min) | max(60, 1 min) | 8 s à 10 /s (écart minime) |
+| Histoire, chapitres 5 à 12 | 5 à 45 min | planchers 2 000 / 5 000 / 10 000 / 15 000 / **25 000** / 60 000 / 150 000 / 300 000 | planchers 300 / 480 / 600 / 720 / 900 / 1 200 / 1 800 / 2 700 (minutes x 60) | ch. 9 : 2 500 s à 10 /s au lieu de 900 s ; ch. 12 : 6 000 s à 50 /s au lieu de 2 700 s |
+| Succès, paliers 1 à 4 | 1 / 5 / 20 / 60 min | planchers 100 / 1 500 / 50 000 / 500 000 | planchers 60 / 300 / 1 200 / 3 600 | palier 4 : 10 000 s (2,8 h) à 50 /s au lieu de 3 600 s |
+| Secrets (verger, lanterne, cœur) | 4 / 6 / 8 min | planchers 200 / 500 / 1 000 | planchers 240 / 360 / 480 | ne jouait que sous 1 pièce/s |
+| Château (coffre final) | 10 min (15 en temps rapide) | max(5 000, 10 min) | max(600, 10 min), x1,5 en temps rapide | 2 500 s à 2 /s au lieu de 600 s |
+
+**Inchangé (déjà proportionnel, plancher <= 1 pièce/s ou petit montant sans effet)** : énigme du jour max(300, 10 min) ; mission du jour max(60, 150 s) ; défi des espèces du jour (mission du jour) ; série du jour (`coinFloor` 150 + minutes de la carte) ; calendrier (`coinFloor` 500 + minutes de la carte) ; tour, carte « pièces » max(100, 90 s x (1 + étage/10) x mode) ; PNJ max(150, 300 s) x bonus ; duel 1 min (victoire) / 0,25 min (défaite) ; activités de la carte max(150, 4 min), plafond 2e9 ; boss du monde revenu x 60 x (0,5 + 1,5 x part) ; passe de saison (plancher `COIN_PACK_MIN` x minutes / 20, aligné sur le prix Robux du Sac de pièces : laissé tel quel, il relève de la règle (3)). `Trade.maxCoins` (25 000) est un plafond d'échange, pas une récompense.
+
+**Courbe validée inchangée** : `tests/Economy.lua` ne modélise aucune de ces récompenses (prix des œufs, pets, bienvenue, premier Épique, pack de départ, paliers, prix Robux, chances). Mesure exécutée avant / après : `python3 roblox/tools/sim_economy.py jeu 300 10` et `fin 25 5` : sorties identiques (1er Épique 6m06 sur les 10 graines, Index 24m02 / 8,1 h / 4,0 j / 14,0 j). Tests permanents : `tests/retours4.luau` (aucun plancher fixe au-delà de l'effort, rapport payé / effort entre 0,4 et 2 pour chaque source à revenu égal).

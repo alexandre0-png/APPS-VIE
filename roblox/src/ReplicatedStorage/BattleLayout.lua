@@ -642,9 +642,28 @@ function BattleLayout.animSeconds(seconds, speed)
 	return base / sp
 end
 
--- « Passer l'animation » : jamais au premier combat vu ; proposé dès que le joueur en a déjà vu `seen` >= 1 (donc à partir du 2e).
+-- « Passer l'animation » : TOUJOURS proposé (retours Studio 4, 2026-12-17 : « les animations ne doivent jamais bloquer le combat »). Avant : caché au
+-- premier combat vu. `seen` reste accepté (compatibilité des appelants) mais n'est plus une condition.
 function BattleLayout.skipAvailable(seen)
-	return isNum(seen) and seen >= 1
+	return true
+end
+
+-- Délai maximal (s) pendant lequel une action du joueur peut être retenue par l'affichage après la fin d'un coup : 0 (les boutons du combat ne dépendent
+-- jamais des animations ; seules l'intro, au plus IntroPlan.SKIP_AFTER avant d'être passable d'un toucher, et la fin du combat les masquent).
+BattleLayout.INPUT_BLOCK_MAX = 1
+-- Les boutons d'action acceptent-ils un appui ? state = { dimmed, over, introUntil, now } : seuls l'écran de fin (dimmed / over) et l'intro encore non passable
+-- bloquent ; une animation en cours (busyUntil) ne bloque JAMAIS (un nouveau tour termine aussitôt les animations du précédent : scene.cues).
+function BattleLayout.inputOpen(state)
+	if type(state) ~= "table" then
+		return true
+	end
+	if state.dimmed == true or state.over == true then
+		return false
+	end
+	if isNum(state.introUntil) and isNum(state.now) and state.now < state.introUntil then
+		return false
+	end
+	return true
 end
 
 -- Cadence d'un tour : instants (s) de chacun des `n` coups d'un tour (0,6 s d'écart à 1x), la durée totale reste <= 3 coups x 0,6 + MAX_ANIM.
@@ -1329,7 +1348,7 @@ end
 -- Coût estimé (instances) de la scène : interface + monde. Les constantes suivent BattleScene (un test compare à la construction réelle).
 BattleLayout.COST = {
 	gui = 6, -- racine, fond de ciel, dégradé, viewport, filtre d'assombrissement, caméra
-	card = 14, -- cadre, coin, contour, bandeau de couleur, icône (texte + image), nom, niveau, barre (4), texte de PV ou contexte
+	card = 16, -- cadre, coin, contour, bandeau de couleur, icône (texte + image), nom, niveau, barre (4), texte de PV ou contexte ; + 2 dégradés (carte, PV : retours Studio 4)
 	dot = 2, -- point + coin
 	pip = 2,
 	button = 4, -- bouton, coin, contour, étiquette de charge
@@ -1347,6 +1366,8 @@ BattleLayout.COST = {
 	popup = 1, -- nombre flottant ou message de type (une étiquette), au plus MAX_POPUPS simultanés
 	queue = 11, -- ordre du tour : étiquette + 3 pastilles (cadre, coin, emoji)
 	speedBtns = 6, -- vitesse et saut (bouton, coin, contour chacun)
+	stand = 1, -- retours Studio 4 : un segment de gradins (bloc) derrière l'arène
+	banner = 1, -- une bannière à la couleur du type adverse, posée sur un segment de gradins
 }
 BattleLayout.MAX_POPUPS = 6
 
@@ -1423,8 +1444,10 @@ function BattleLayout.plan(opts)
 	local C = BattleLayout.COST
 	local beams = not reduced
 	local decor = reduced and 6 or 12
+	local stands, banners = 0, 0 -- retours Studio 4 : gradins et bannières, ajoutés EN DERNIER dans ce qui reste du budget (mobile : moins de segments)
 	local function estimate(n)
 		local e = C.gui + 2 * C.card + (nMe + nFoe) * C.dot + BattleLayout.CHARGE_MAX * C.pip + 4 * C.button + C.log + C.swapPanel + nMe * C.swapRow + 2 * BattleLayout.MAX_PILLS * C.pill + C.tip + C.flash + C.queue + C.speedBtns + C.ground + 2 * C.pedestal + 2 * C.puppet + n * C.pillar + BattleLayout.MAX_POPUPS * C.popup
+		e = e + stands * C.stand + banners * C.banner
 		if beams then
 			e = e + 2 * C.beam
 		end
@@ -1437,7 +1460,57 @@ function BattleLayout.plan(opts)
 	if estimate(decor) > budget then
 		beams = false
 	end
-	return { pillars = decor, beams = beams, bob = not reduced, decor = decor, reduced = reduced, estimate = estimate(decor), cap = BattleLayout.MAX_INSTANCES }
+	if reduced then -- mobile : jamais plus de décor ni plus coûteux que la version complète (mêmes équipes)
+		local full = BattleLayout.plan({ units1 = nMe, units2 = nFoe })
+		decor = math.min(decor, full.decor)
+		budget = math.min(budget, full.estimate - 1)
+	end
+	local wantStands = reduced and 3 or 5
+	while stands < wantStands and estimate(decor) + C.stand <= budget do
+		stands = stands + 1
+	end
+	while banners < stands and estimate(decor) + C.banner <= budget do
+		banners = banners + 1
+	end
+	return { pillars = decor, beams = beams, bob = not reduced, decor = decor, stands = stands, banners = banners, reduced = reduced, estimate = estimate(decor), cap = BattleLayout.MAX_INSTANCES }
+end
+
+-- Retours Studio 4 : gradins en arc derrière le décor (R = 40) : { { x, z, w, rot } } (rot = rotation Y en degrés, face au centre), déterministe, 0 à 8.
+function BattleLayout.standSpots(n)
+	local out = {}
+	local count = clamp(int(n, 0) or 0, 0, 8)
+	for i = 1, count do
+		local t = count == 1 and 0.5 or (i - 1) / (count - 1)
+		local deg = 205 + 130 * t
+		local ang = math.rad(deg)
+		local R = 40
+		out[i] = { x = math.floor(math.cos(ang) * R * 100 + 0.5) / 100, z = math.floor(math.sin(ang) * R * 100 + 0.5) / 100 - 4, w = math.floor(2 * R * math.sin(math.rad(130 / math.max(1, count) / 2)) * 100 + 0.5) / 100 + 1, rot = 90 - deg }
+	end
+	return out
+end
+
+-- Ambiance de l'arène selon le TYPE du pet adverse (retours Studio 4) : le ciel, la lumière et les bannières prennent sa couleur, sans changer le sol
+-- (sable du colisée, herbe de la tour : repère du mode conservé). Mélange borné (ciel haut 30 %, bas 12 %, lumière 10 %). Type inconnu : palette d'origine.
+local function mix(a, b, k)
+	return { math.floor(a[1] + (b[1] - a[1]) * k + 0.5), math.floor(a[2] + (b[2] - a[2]) * k + 0.5), math.floor(a[3] + (b[3] - a[3]) * k + 0.5) }
+end
+function BattleLayout.ambience(ground, typ)
+	local base = BattleLayout.palette(ground)
+	local out = {}
+	for k, v in pairs(base) do
+		out[k] = v
+	end
+	local tc = BattleLayout.TYPE_COLOR[typ]
+	if tc then
+		out.skyTop = mix(base.skyTop, tc, 0.3)
+		out.skyBottom = mix(base.skyBottom, tc, 0.12)
+		out.light = mix(base.light, tc, 0.1)
+		out.banner = tc
+	else
+		out.banner = base.rim
+	end
+	out.stand = mix(base.rim, { 60, 52, 48 }, 0.35)
+	return out
 end
 
 -- Positions des éléments de décor (piliers du colisée ou touffes d'herbe) en arc derrière les socles : { { x, z, h } } (studs), déterministe.
@@ -1727,6 +1800,158 @@ function BattleLayout.teamRects(w, h)
 	out.cols = W >= 440 and 4 or 3
 	out.cardW = math.floor((W - 12 - (out.cols - 1) * g) / out.cols) -- 12 px : barre de défilement
 	out.cardH = 48
+	return out
+end
+
+---------------------------------------------------------------- Menu « Choisis ton combat » (retours Studio 4, 2026-12-17)
+-- Avant de composer l'équipe, le joueur VOIT et CHOISIT son combat : une carte par combat disponible (tour à l'étage choisi, classé), avec l'adversaire, la
+-- rareté et la puissance adverses, une difficulté lisible (comparaison de puissance + niveau de l'IA), la récompense prévue et la puissance conseillée.
+-- Pur (aucune instance) : BattleUi dessine ; le serveur revalide tout (towerStart / liveQueue). Les montants sont des APERÇUS (« ≈ »).
+BattleLayout.DIFFICULTY = {
+	{ min = 1.25, key = "easy", label = "Facile", rgb = { 91, 227, 125 } },
+	{ min = 0.95, key = "fair", label = "Équilibré", rgb = { 255, 210, 63 } },
+	{ min = 0.75, key = "hard", label = "Difficile", rgb = { 255, 150, 60 } },
+	{ min = 0, key = "extreme", label = "Très difficile", rgb = { 255, 99, 99 } },
+}
+-- Libellé du niveau de l'IA adverse (Battle.towerAI / Battle.AI_PVP) : « novice » au bas de la tour, « experte » en haut et en classé.
+function BattleLayout.aiLabel(skill)
+	local s = isNum(skill) and skill or 0
+	if s >= 0.7 then
+		return "IA experte"
+	elseif s >= 0.35 then
+		return "IA rusée"
+	elseif s >= 0.2 then
+		return "IA attentive"
+	end
+	return "IA novice"
+end
+-- Difficulté d'après le rapport de puissance (équipe du joueur / équipe adverse), corrigé par le niveau de l'IA (jusqu'à -15 % au niveau maximal).
+function BattleLayout.difficulty(myPower, foePower, skill)
+	local mine = isNum(myPower) and math.max(0, myPower) or 0
+	local foe = isNum(foePower) and math.max(1, foePower) or 1
+	local sk = isNum(skill) and clamp(skill, 0, 1) or 0
+	local ratio = (mine / foe) * (1 - 0.15 * sk)
+	for _, d in ipairs(BattleLayout.DIFFICULTY) do
+		if ratio >= d.min then
+			return { key = d.key, label = d.label, rgb = d.rgb, ratio = ratio }
+		end
+	end
+	local last = BattleLayout.DIFFICULTY[#BattleLayout.DIFFICULTY]
+	return { key = last.key, label = last.label, rgb = last.rgb, ratio = ratio }
+end
+local function teamPowerOf(Battle, team)
+	local sum = 0
+	if type(Battle) == "table" and type(Battle.power) == "function" and type(team) == "table" then
+		for _, u in ipairs(team) do
+			local ok, pw = pcall(Battle.power, u)
+			if ok and isNum(pw) then
+				sum = sum + pw
+			end
+		end
+	end
+	return math.floor(sum)
+end
+-- ctx = { Config, Battle, Rewards (BattleRewards, facultatif), fmt (format des nombres, facultatif), best, floor, income, teamPower,
+--         fightsLeft, repeatsLeft, pvp = { trophies, fightsLeft, hasDefense } }
+-- Retour : liste de cartes { id = "tower" | "pvp", icon, title, foe, lines = { texte... }, reward, difficulty = {label, rgb}, recommend, enabled, note, floor }
+function BattleLayout.fightMenu(ctx)
+	local c = type(ctx) == "table" and ctx or {}
+	local Config, Battle = c.Config, c.Battle
+	local fmt = type(c.fmt) == "function" and c.fmt or function(n)
+		return tostring(math.floor(n))
+	end
+	local out = {}
+	if type(Config) ~= "table" or type(Config.TOWER) ~= "table" then
+		return out
+	end
+	local TW = Config.TOWER
+	local best = int(c.best, 0) or 0
+	local top = math.min(TW.floors, best + 1)
+	local floor = clamp(int(c.floor, top) or top, 1, top)
+	local income = isNum(c.income) and math.max(0, c.income) or 0
+	local mine = isNum(c.teamPower) and c.teamPower or 0
+	-- 1) Tour des Dresseurs, étage choisi (‹ › dans la carte)
+	local first = floor > best
+	local foeTeam
+	if type(Battle) == "table" and type(Battle.towerTeam) == "function" then
+		local ok, t = pcall(Battle.towerTeam, Config, floor)
+		foeTeam = ok and t or nil
+	end
+	local foePower = teamPowerOf(Battle, foeTeam)
+	local skill = (type(Battle) == "table" and type(Battle.towerAI) == "function") and Battle.towerAI(floor).skill or 0
+	local tierI = type(Config.towerTier) == "function" and Config.towerTier(floor) or 1
+	local tierName = (Config.TIERS and Config.TIERS[tierI] and Config.TIERS[tierI].name) or "?"
+	local boss = TW.bosses and TW.bosses[floor] ~= nil
+	local coins
+	if type(c.Rewards) == "table" and type(c.Rewards.makeCard) == "function" then
+		local ok, card = pcall(c.Rewards.makeCard, Config, "coins", { floor = floor, income = income, mode = first and "first" or "repeat" })
+		coins = ok and type(card) == "table" and card.amount or nil
+	end
+	local reward = (first and "1re victoire : 3 cartes au choix" or "Répétition : 3 cartes au choix") .. (coins and (" · ≈ " .. fmt(coins) .. " pièces") or "")
+	if boss and first then
+		reward = reward .. " · œuf garanti"
+	end
+	local left = first and (int(c.fightsLeft, 0) or 0) or (int(c.repeatsLeft, 0) or 0)
+	local diff = BattleLayout.difficulty(mine, foePower, skill)
+	out[#out + 1] = {
+		id = "tower", icon = boss and "👑" or "🗼", floor = floor, top = top,
+		title = "Tour · étage " .. floor .. (boss and " (boss)" or ""),
+		foe = (type(Config.towerFoeName) == "function" and Config.towerFoeName(floor) or ("Dresseur " .. floor)) .. " · " .. tierName,
+		difficulty = diff, ai = BattleLayout.aiLabel(skill),
+		recommend = "Puissance conseillée : " .. fmt(foePower) .. " (ton équipe : " .. fmt(mine) .. ")",
+		reward = reward,
+		enabled = left > 0, note = left > 0 and ((first and "Combats restants : " or "Répétitions récompensées : ") .. left) or (first and "Plus de combats aujourd'hui" or "Répétitions du jour épuisées (combat sans récompense)"),
+		canPrev = floor > 1, canNext = floor < top,
+	}
+	if not first and left <= 0 then
+		out[#out].enabled = true -- une répétition reste jouable (le serveur la refuse ou la joue sans récompense : il décide)
+	end
+	-- 2) Classé (défense enregistrée d'un autre joueur, IA experte qui joue SON ordre)
+	local pv = type(c.pvp) == "table" and c.pvp or {}
+	local trophies = int(pv.trophies, 0) or 0
+	local pleft = int(pv.fightsLeft, 0) or 0
+	local nextTier
+	local seasons = Config.LEAGUE_SEASON and Config.LEAGUE_SEASON.rewards or (Config.PVP and Config.PVP.rewards) or {}
+	for _, r in ipairs(seasons) do
+		if type(r) == "table" and isNum(r.trophies) and r.trophies > trophies and nextTier == nil then
+			nextTier = r
+		end
+	end
+	local pvpReward = "Victoire : +10 à +40 trophées · défaite : -" .. tostring((Config.PVP and Config.PVP.loss) or 15)
+	if nextTier then
+		local sc = type(Config.seasonCoins) == "function" and Config.seasonCoins(nextTier, income) or 0
+		pvpReward = pvpReward .. " · fin de saison à " .. nextTier.trophies .. " : " .. (sc > 0 and ("≈ " .. fmt(sc) .. " pièces + ") or "") .. "œuf"
+	end
+	local pskill = (type(Battle) == "table" and type(Battle.AI_PVP) == "table" and Battle.AI_PVP.skill) or 0.8
+	out[#out + 1] = {
+		id = "pvp", icon = "🏆",
+		title = "Classé · " .. trophies .. " trophées",
+		foe = "Défense d'un joueur de ton niveau",
+		difficulty = BattleLayout.difficulty(1, 1, pskill), ai = BattleLayout.aiLabel(pskill),
+		recommend = "Adversaire choisi selon tes trophées",
+		reward = pvpReward,
+		enabled = pv.hasDefense == true and pleft > 0,
+		note = (pv.hasDefense ~= true) and "Enregistre d'abord ta défense (🛡 dans l'écran d'équipe)" or (pleft > 0 and ("Combats classés restants : " .. pleft) or "Plus de combats classés aujourd'hui"),
+	}
+	return out
+end
+-- Disposition du menu dans un corps de `w` x `h` : 1 colonne en portrait / téléphone (w < 460), 2 sinon ; cartes d'au moins 150 px de haut, bouton « Choisir »
+-- et flèches d'étage >= MIN_TOUCH. Retour { cols, cardW, cardH, cards = { rect }, total } (le corps défile si total > h).
+function BattleLayout.menuRects(w, h, n)
+	local W = isNum(w) and math.max(240, math.floor(w)) or 340
+	local count = isNum(n) and clamp(math.floor(n), 0, 6) or 2
+	local g = BattleLayout.GAP
+	local cols = W >= 460 and 2 or 1
+	local cardW = math.floor((W - (cols - 1) * g) / cols)
+	local cardH = 168
+	local out = { cols = cols, cardW = cardW, cardH = cardH, cards = {} }
+	for i = 1, count do
+		local col, row = (i - 1) % cols, (i - 1) // cols
+		out.cards[i] = rect(col * (cardW + g), row * (cardH + g), cardW, cardH)
+	end
+	local rows = math.max(1, math.ceil(count / cols))
+	out.total = rows * cardH + (rows - 1) * g
+	out.button = { w = math.min(cardW - 16, 150), h = BattleLayout.MIN_TOUCH }
 	return out
 end
 

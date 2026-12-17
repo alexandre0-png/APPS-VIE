@@ -265,3 +265,19 @@ Exécuté (commande lancée, résultat observé) :
 - `rojo build default.project.json` (7.7.1) : OK.
 
 Non exécuté : selene (« failed to collect roblox standard library », dump de l'API non téléchargeable) ; Lune (tests par lupa) ; rendu réel des icônes dessinées, du ViewportFrame des œufs, des cartes sur téléphone (Studio requis).
+## Passe « retours Studio 4 : choix du combat, animations non bloquantes, arène, récompenses, IA, éclosion » (2026-12-17)
+
+| Commande | Résultat |
+|---|---|
+| `git tag backup/jeu3-retours4-combat-2026-12-17` | Exécuté avant les modifications. |
+| `python3 roblox/tests/run_ia_combat.py` | **Exécuté : 19 réussis, 0 échec** (équité, déterminisme, actions jamais absurdes, difficulté miroir, paliers de la tour comparés à l'IA historique, contre un joueur simulé « humain » à 30 % d'écarts). |
+| `python3 roblox/tests/run_retours4.py` | **Exécuté : 32 réussis, 0 échec** (règle des récompenses, menu des combats et disposition téléphone, bouton Attaque actif à chaque appui pendant les animations via FakeRuntime, budget d'instances de l'arène, révélation d'éclosion, gardes). |
+| `run_battlelayout`, `run_lot10`, `run_lot13`, `run_combat_anim`, `run_mobs` | **Exécutés : 0 échec** (152, 113, 135, 57, 72 réussis ; 3 attentes mises à jour : Passer dès le 1er combat, tap d'intro ignoré avant 0,3 s, saisons PvP en minutes de revenu). |
+| `python3 roblox/tools/sim_economy.py jeu 300 10` et `fin 25 5` | **Exécutés : sorties identiques à la référence** (1er Épique 6 min 06, Index 24 min 02 / 8,1 h / 4,0 j / 14,0 j). Courbe figée respectée. |
+| `python3 roblox/tools/build_place.py` | Exécuté après la dernière modification de code. |
+| `python3 roblox/tools/check.py` | **Exécuté : « Aucun problème détecté »** (6 min 44 s, suite complète comprise). |
+| `rojo build default.project.json` | **Exécuté : construit sans erreur** (rojo de `~/.roblox-tools/bin`). |
+| `stylua --check` | **Exécuté** : les fichiers touchés avaient déjà des écarts de format avant la passe ; ils en gagnent 1 à 4 lignes (lignes longues de tables), aucun fichier reformaté en masse pour ne pas gêner les autres agents. |
+| `selene src` | **Échec de l'outil** : « Could not collect standard library … API dump » (réseau), comme aux passes précédentes. |
+| Lune, luau-analyze | Non exécutés (Lune : échec préexistant de la suite sous Lune ; luau-analyze absent). |
+| Playtest Studio | **Non fait** : menu, arène, IA ressentie, éclosion et gardes seulement testés en logique et relus (scénarios dans `A_FAIRE_UTILISATEUR.md`, section 0tervicies). |

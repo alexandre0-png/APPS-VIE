@@ -244,4 +244,26 @@ function GuardAI.sweep(t, period)
 	return math.cos(a), math.sin(a)
 end
 
+-- Retours Studio 4 (2026-12-17) : gardiens MOINS PRÉVISIBLES sans tricher. Chaque gardien reçoit une « personnalité » déterministe (même gardien = même
+-- caractère d'un serveur à l'autre) : avance de visée (x0,75 à x1,25 de Config.INTERCEPT.lead) et période du regard de recherche (2,4 à 3,6 s). Rien ne
+-- touche la vitesse, la vue, l'ouïe ni les dégâts (Config.guardStats reste la seule source) : la difficulté ne monte jamais par triche.
+function GuardAI.personality(index, rival)
+	local s = (math.floor(num(index, 1)) * 7919 + math.floor(num(rival, 1)) * 104729) % 2147483647
+	if s <= 0 then
+		s = 1
+	end
+	s = (s * 48271) % 2147483647
+	local a = s / 2147483647
+	s = (s * 48271) % 2147483647
+	local b = s / 2147483647
+	return { lead = 0.75 + 0.5 * a, sweep = 2.4 + 1.2 * b }
+end
+
+-- Recherche après une perte de vue : au lieu de la seule dernière position vue, le gardien va là où le voleur DEVAIT être `horizon` s plus tard
+-- (dernière position + dernière vitesse vue x horizon, horizon borné à 2 s), ramené dans le disque (cx, cz, R) de son territoire.
+function GuardAI.searchGoal(lx, lz, vx, vz, horizon, cx, cz, R)
+	local h = math.max(0, math.min(2, num(horizon, 0)))
+	return GuardAI.interceptPoint(num(lx, 0), num(lz, 0), num(vx, 0), num(vz, 0), h, num(cx, 0), num(cz, 0), math.max(0, num(R, 0)))
+end
+
 return GuardAI

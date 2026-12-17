@@ -2029,8 +2029,9 @@ end
 
 -- Réglages de chaque gardien d'après SON territoire (Config.guardStats : vitesses, vue, ouïe, coup de Config.TERR ; Gus = son rival, clément).
 -- Mission vol/gardiens : profondeur de la patrouille 2D (Config.INTERCEPT.depth, réduite pour que le rectangle de patrouille reste dans le disque).
-for _, g in ipairs(world.guards) do
+for gi, g in ipairs(world.guards) do
 	g.stats = Config.guardStats(g.terr)
+	g.pers = Lot7.GuardAI.personality(gi, g.rival) -- retours Studio 4 : avance de visée et regard de recherche propres à chaque gardien (aucun bonus de vitesse ni de dégâts)
 	g.depth = Lot7.GuardAI.fitDepth(g.cx, g.patrolZ, g.patrolHalf, Lot7.GuardAI.pick(Config.INTERCEPT.depth, g.rival, 0), g.tx, g.tz, g.clampR - 0.5)
 end
 
@@ -2150,6 +2151,7 @@ local function guardsStep(dt)
 			)
 			if percept.sees or percept.hears then
 				g.last = Vector3.new(troot.Position.X, g.pos.Y, troot.Position.Z)
+				g.lastVel = percept.sees and Vector3.new(tvx, 0, tvz) or nil -- recherche prédite (GuardAI.searchGoal) : seulement d'après ce qui a été VU
 			end
 		end
 		if troot and g.charge ~= nil and g.charge == target and g.st.state == "chase" then
@@ -2240,7 +2242,7 @@ local function guardsStep(dt)
 			local R = AI.leashRadius(g.clampR, state, AI.pick(IC.leash, g.rival, 0))
 			local ix, iz
 			if troot then
-				ix, iz = AI.interceptPoint(troot.Position.X, troot.Position.Z, tvx, tvz, IC.lead or 0.6, g.tx, g.tz, R)
+				ix, iz = AI.interceptPoint(troot.Position.X, troot.Position.Z, tvx, tvz, (IC.lead or 0.6) * (g.pers and g.pers.lead or 1), g.tx, g.tz, R)
 			elseif g.last then
 				ix, iz = g.last.X, g.last.Z
 			end
@@ -2256,7 +2258,7 @@ local function guardsStep(dt)
 		elseif state == "chase" or state == "lostChase" then
 			local goal = nil
 			if state == "chase" and troot then -- visée avec avance : plus de poursuite en ligne droite derrière un joueur rapide
-				local ld = (IC.lead or 0.6) * 0.5
+				local ld = (IC.lead or 0.6) * 0.5 * (g.pers and g.pers.lead or 1)
 				goal = Vector3.new(troot.Position.X + tvx * ld, g.pos.Y, troot.Position.Z + tvz * ld)
 				-- approche finale : voleur à portée de l'avance + frappe -> on vise le voleur lui-même. Sinon, un voleur immobile dont la vitesse lue reste
 				-- celle d'un recul (coup précédent) ou d'une poussée contre un mur fait viser un point AU-DELÀ de lui : l'ours s'y arrête, hors de portée de frappe.
@@ -2264,6 +2266,9 @@ local function guardsStep(dt)
 				if ((troot.Position - g.pos) * Vector3.new(1, 0, 1)).Magnitude <= lead + GC.attackRange then
 					goal = Vector3.new(troot.Position.X, g.pos.Y, troot.Position.Z)
 				end
+			elseif g.last and g.lastVel and state == "lostChase" then -- retours Studio 4 : cherche là où le voleur allait (prédiction bornée au territoire)
+				local sx, sz = AI.searchGoal(g.last.X, g.last.Z, g.lastVel.X, g.lastVel.Z, 2 * (IC.lead or 0.6), g.tx, g.tz, AI.leashRadius(g.clampR, "chase", AI.pick(IC.leash, g.rival, 0)))
+				goal = Vector3.new(sx, g.pos.Y, sz)
 			else
 				goal = g.last
 			end
@@ -2273,7 +2278,7 @@ local function guardsStep(dt)
 				want = (goal - g.pos).Magnitude > GC.attackRange
 				if state == "lostChase" and (goal - g.pos).Magnitude <= 2.5 then
 					want = false
-					local fx, fz = AI.sweep(g.st.lost or 0, 3) -- arrivé à la dernière position : tour complet du regard (recherche)
+					local fx, fz = AI.sweep(g.st.lost or 0, g.pers and g.pers.sweep or 3) -- arrivé à la dernière position : tour complet du regard (recherche)
 					look = Vector3.new(fx, 0, fz)
 				elseif dv.Magnitude > 0.01 then
 					look = dv.Unit
@@ -2286,7 +2291,7 @@ local function guardsStep(dt)
 					end
 				end
 			else
-				local fx, fz = AI.sweep(g.st.lost or 0, 3)
+				local fx, fz = AI.sweep(g.st.lost or 0, g.pers and g.pers.sweep or 3)
 				look = Vector3.new(fx, 0, fz)
 			end
 		else -- retour
@@ -2312,7 +2317,7 @@ local function guardsStep(dt)
 		local moved = (g.pos - prevPos).Magnitude
 		if Guard.stuckStep(g.stuck, dt, moved, want, GC) then
 			g.pos = Vector3.new(g.cx, g.pos.Y, g.patrolZ)
-			g.wps, g.target, g.last, g.igoal = nil, nil, nil, nil
+			g.wps, g.target, g.last, g.igoal, g.lastVel = nil, nil, nil, nil, nil
 			g.st = { state = "patrol", timer = 0, lost = 0 }
 			g.pt = nil
 			g.stuckFixes = (g.stuckFixes or 0) + 1
@@ -4142,9 +4147,10 @@ local function pvpState(s)
 		local rw = pv.season > 0 and L15.Duel.seasonReward(Config.LEAGUE_SEASON.rewards, pv.trophies) or nil -- lot 13 (E.4) : paliers étendus (100 à 1500)
 		if rw then
 			local parts = {}
-			if (rw.coins or 0) > 0 then
-				s.data.coins += rw.coins
-				parts[#parts + 1] = "+" .. Config.fmt(rw.coins) .. " 🪙"
+			local seasonCoins = Config.seasonCoins(rw, income(s)) -- retours Studio 4 : minutes de revenu (plus de montant fixe)
+			if seasonCoins > 0 then
+				s.data.coins += seasonCoins
+				parts[#parts + 1] = "+" .. Config.fmt(seasonCoins) .. " 🪙"
 			end
 			local eggT = rw.eggName and Config.tierIndexByName(rw.eggName) or rw.eggTier
 			if rw.eggName and eggT then -- palier 1500 : base, puis sac d'œufs, puis coffre de débordement (jamais perdu, un seul crédit)
@@ -4386,7 +4392,7 @@ function actions.pvpStart(s)
 			foes[#foes + 1] = Battle.unit(Config, e)
 		end
 		pv.fights += 1
-		s.battle = { st = Battle.new(rng:NextInteger(1, 2147483000), battleUnits(s), foes), floor = 0, pvp = { name = opp.name, trophies = opp.trophies }, deadline = os.clock() + TW.turnSeconds }
+		s.battle = { st = Battle.new(rng:NextInteger(1, 2147483000), battleUnits(s), foes, { ai = Battle.AI_PVP }), floor = 0, pvp = { name = opp.name, trophies = opp.trophies }, deadline = os.clock() + TW.turnSeconds }
 		RBattle:FireClient(player, { k = "start", floor = 0, foe = "🏆 " .. opp.name, pvp = true, view = Battle.view(s.battle.st), seconds = TW.turnSeconds })
 	end)
 end
@@ -4442,7 +4448,7 @@ function actions.towerStart(s, floor)
 	L15.onb(s, "arena") -- lot 17 : étape « premier pet à l'Arène » (le combat est accepté et l'équipe n'est pas vide)
 	local seed = rng:NextInteger(1, 2147483000)
 	L15.boostUnits(mine) -- lot 15 : type « en forme » de la semaine (+20 % d'attaque, PvE seulement)
-	s.battle = { st = Battle.new(seed, mine, Battle.towerTeam(Config, floor)), floor = floor, deadline = os.clock() + TW.turnSeconds }
+	s.battle = { st = Battle.new(seed, mine, Battle.towerTeam(Config, floor), { ai = Battle.towerAI(floor) }), floor = floor, deadline = os.clock() + TW.turnSeconds }
 	RBattle:FireClient(s.player, { k = "start", floor = floor, foe = Config.towerFoeName(floor), view = Battle.view(s.battle.st), seconds = TW.turnSeconds })
 end
 
@@ -5251,7 +5257,7 @@ do
 		local foes = L15.foes(acc, mine)
 		L15.boostUnits(mine)
 		local def = Config.NPCS[acc.npc]
-		s.battle = { st = Battle.new(rng:NextInteger(1, 2147483000), mine, foes), floor = 0, npc = { id = acc.id, key = acc.npc, name = def.emoji .. " " .. def.name }, deadline = os.clock() + TW.turnSeconds }
+		s.battle = { st = Battle.new(rng:NextInteger(1, 2147483000), mine, foes, { ai = Battle.AI_NPC }), floor = 0, npc = { id = acc.id, key = acc.npc, name = def.emoji .. " " .. def.name }, deadline = os.clock() + TW.turnSeconds }
 		L15.remote:FireClient(s.player, { k = "fight", id = acc.id })
 		RBattle:FireClient(s.player, { k = "start", floor = 0, foe = def.emoji .. " " .. def.name, npc = true, view = Battle.view(s.battle.st), seconds = TW.turnSeconds })
 	end
