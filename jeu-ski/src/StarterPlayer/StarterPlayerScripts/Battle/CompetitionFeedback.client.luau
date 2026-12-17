@@ -378,7 +378,7 @@ freestyleState.OnClientEvent:Connect(function(state: any)
 		if v and v.detailed and v.status ~= "dq" then
 			showEnded(v)
 		end
-	elseif state.phase == "running" or state.phase == "cancelled" then
+	elseif state.phase == "running" or state.phase == "cancelled" or state.phase == "left" then
 		cardToken += 1 -- nouvelle manche ou concours annulé : la carte précédente disparaît
 		card.Visible = false
 		clearCard()

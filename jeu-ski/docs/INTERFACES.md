@@ -447,3 +447,5 @@ Pour l'interface : toast ou popup, textes par `reason` (clés à créer : `desce
 - Filet « joueur coincé » (`SnowBattle/Recovery.luau`, `Competitions.Battle.Recovery`) : joueur VIVANT hors de la zone de jeu (disque autour des points d'apparition + 90 studs, plancher = spawn le plus bas − 120) pendant 3 s → remis à un point d'apparition (`battle_spawn`), grâce de 6 s, aucune pénalité.
 
 **Client** : `Battle/CompetitionFeedback.client.luau` (toasts de course, confettis, carte freestyle animée) lit ces messages via `Shared/UI/CompetitionFeedModel` (pur, testé). Les écrans existants de `RaceOverlay` (Interface) restent ; l'écran final freestyle détaillé n'apparaît que si le message porte `notes`/`medal`/`rounds` (donc pas de double écran pour l'ancien format ; l'interface peut masquer sa carte `ended` quand ces champs sont présents).
+
+**Départ d'un concours** : `FreestyleLeave`, déconnexion ou retrait au placement envoient `FreestyleState { phase = "left", contestId }` au joueur concerné (l'interface peut le traiter comme `cancelled` pour fermer ses bandeaux ; `CompetitionFeedback` ferme sa carte).

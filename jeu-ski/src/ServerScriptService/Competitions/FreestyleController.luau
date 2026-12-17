@@ -234,6 +234,7 @@ function Controller:leave(key: string)
 	if player then
 		self.d.api.setContestHandler(player, nil)
 	end
+	self.d.send(key, "FreestyleState", { phase = "left", contestId = id }) -- l'écran du joueur parti se ferme (aucun état orphelin)
 	if c then
 		c.core:removePlayer(key)
 		-- le joueur parti garde ses figures jusqu'à la fin (classement « incomplet ») : rien à purger ici, le jury meurt avec le concours
