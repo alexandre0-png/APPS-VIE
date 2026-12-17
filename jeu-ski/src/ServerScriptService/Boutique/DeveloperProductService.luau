@@ -126,7 +126,7 @@ function DeveloperProductService.init(deps)
 		local player = Players:GetPlayerByUserId(userId)
 		local key = keyOfProductId(productId)
 		if player and key then
-			deps_.announce(player, "product", key, if isPurchased then "pending" else "cancelled", nil)
+			pcall(deps_.announce, player, "product", key, if isPurchased then "pending" else "cancelled", nil)
 		end
 	end)
 	MarketplaceService.ProcessReceipt = function(info)
@@ -135,7 +135,7 @@ function DeveloperProductService.init(deps)
 		local key, def = keyOfProductId(info.ProductId)
 		local player = Players:GetPlayerByUserId(info.PlayerId)
 		if player and key then
-			deps_.announce(player, "product", key, if result == ReceiptCore.Result.GRANTED then "granted" else "pending", def and def.items)
+			pcall(deps_.announce, player, "product", key, if result == ReceiptCore.Result.GRANTED then "granted" else "pending", def and def.items)
 		end
 		if result == ReceiptCore.Result.GRANTED then
 			return Enum.ProductPurchaseDecision.PurchaseGranted

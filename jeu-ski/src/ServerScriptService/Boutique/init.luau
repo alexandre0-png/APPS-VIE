@@ -37,8 +37,12 @@ function Boutique.init(deps)
 	-- Ordre : inventaire -> saison -> historique -> passes -> boutique -> produits (ProcessReceipt en dernier).
 	-- Annonce au client l'issue d'un achat Robux (fenêtre fermée, payé, accordé, échec) pour l'écran des produits.
 	local function announce(player, kind, key, status, itemIds)
-		if router and player.Parent then
-			router.fire(Names.PurchaseResult, player, kind, key, status, itemIds or {})
+		-- Jamais d'erreur ici : une annonce qui lève ne doit pas faire échouer ProcessReceipt ni la confirmation d'un passe.
+		if router and player and player.Parent then
+			local ok, err = pcall(router.fire, Names.PurchaseResult, player, kind, key, status, itemIds or {})
+			if not ok then
+				warn("[Boutique] annonce d'achat impossible : " .. tostring(err))
+			end
 		end
 	end
 	Boutique.Inventory.init(shared)
