@@ -14,6 +14,7 @@ local Ambiences = require(Config.Ambiences)
 local Scene = require(ReplicatedStorage.Shared.SceneLayout)
 
 local BUILD_RADIUS, DROP_RADIUS = 450, 650
+local lampTag = Scene.lampTag(Ambiences) -- Config/Ambiences.Night.Tags.lamp (repli « NightLamp »)
 local player = Players.LocalPlayer
 local TEAM_COLORS = { [1] = Color3.fromRGB(74, 168, 255), [2] = Color3.fromRGB(255, 110, 100) }
 local SNOW, WOOD = Color3.fromRGB(236, 242, 250), Color3.fromRGB(120, 92, 66)
@@ -71,7 +72,7 @@ local function build(arena: any, detail: any): Folder?
 				local light = Instance.new("PointLight")
 				light.Range, light.Brightness, light.Enabled = 40, 2, false
 				light.Parent = lamp
-				CollectionService:AddTag(lamp, Ambiences.Tags.lamp)
+				CollectionService:AddTag(lamp, lampTag)
 			end
 		end
 	end

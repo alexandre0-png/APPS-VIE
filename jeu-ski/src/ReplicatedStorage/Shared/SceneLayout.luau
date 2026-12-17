@@ -182,4 +182,12 @@ function Scene.podium(origin: any, fx: number, fz: number)
 	return { steps = steps, center = center }
 end
 
+-- Tag des lampes de nuit lu dans Config/Ambiences (Night.Tags.lamp) ; repli sur « NightLamp » si le champ manque.
+function Scene.lampTag(ambiences: any): string
+	local night = type(ambiences) == "table" and ambiences.Night
+	local tags = type(night) == "table" and night.Tags
+	local tag = type(tags) == "table" and tags.lamp
+	return if type(tag) == "string" and tag ~= "" then tag else "NightLamp"
+end
+
 return Scene

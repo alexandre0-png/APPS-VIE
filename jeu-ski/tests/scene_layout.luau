@@ -6,6 +6,7 @@ local TrackKit = require("../src/ReplicatedStorage/Shared/TrackKit")
 local Recovery = require("../src/ServerScriptService/SnowBattle/Recovery")
 local Arenas = require("../src/ReplicatedStorage/Config/Arenas")
 local Competitions = require("../src/ReplicatedStorage/Config/Competitions")
+local Definitions = require("../src/ReplicatedStorage/Remotes/Definitions")
 
 local function dist(a, b)
 	return math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2)
@@ -127,6 +128,52 @@ H.test("portillon en amont de la ligne : aucun point de placement des coureurs �
 		end
 	end
 	H.ok(n >= 5, "pistes examinées : " .. n)
+end)
+
+H.test("lectures de config des scènes clientes : tag de lampe réel, clés BattleHud / Battle / Feed / Scene réellement présentes", function()
+	local Ambiences = require("../src/ReplicatedStorage/Config/Ambiences")
+	local Feed = require("../src/ReplicatedStorage/Shared/UI/CompetitionFeedModel")
+	H.eq(Scene.lampTag(Ambiences), Ambiences.Night.Tags.lamp, "tag lu = tag de NightLights")
+	H.eq(Scene.lampTag(Ambiences), "NightLamp")
+	H.eq(Scene.lampTag({}), "NightLamp", "repli si le champ manque")
+	H.eq(Scene.lampTag(nil), "NightLamp")
+	H.eq(Scene.lampTag({ Night = { Tags = { lamp = "" } } }), "NightLamp")
+	local dir = "src/StarterPlayer/StarterPlayerScripts/Battle/"
+	local checked = 0
+	for _, f in fs.readDir(dir) do
+		local src = fs.readFile(dir .. f)
+		-- config BattleHud / Battle lues par les clients
+		for key in string.gmatch(src, "hudCfg%.([%w_]+)") do
+			checked += 1
+			H.ok(Competitions.BattleHud[key] ~= nil, f .. " : BattleHud." .. key .. " absent")
+		end
+		for key in string.gmatch(src, "[^%w_]cfg%.([%w_]+)") do
+			checked += 1
+			H.ok(Competitions.Battle[key] ~= nil, f .. " : Battle." .. key .. " absent")
+		end
+		for key in string.gmatch(src, "Competitions%.Battle%.([%w_]+)") do
+			checked += 1
+			H.ok(Competitions.Battle[key] ~= nil, f .. " : Competitions.Battle." .. key .. " absent")
+		end
+		for key in string.gmatch(src, "Competitions%.BattleHud%.([%w_]+)") do
+			checked += 1
+			H.ok(Competitions.BattleHud[key] ~= nil, f .. " : Competitions.BattleHud." .. key .. " absent")
+		end
+		for key in string.gmatch(src, "Names%.([%w_]+)") do
+			checked += 1
+			H.ok(Definitions.Names[key] ~= nil, f .. " : Names." .. key .. " absent")
+		end
+		-- fonctions de modèles partagés appelées par les clients
+		for key in string.gmatch(src, "Feed%.([%w_]+)") do
+			checked += 1
+			H.ok(Feed[key] ~= nil, f .. " : Feed." .. key .. " absent")
+		end
+		for key in string.gmatch(src, "[^%w_]Scene%.([%w_]+)") do
+			checked += 1
+			H.ok(Scene[key] ~= nil, f .. " : Scene." .. key .. " absent")
+		end
+	end
+	H.ok(checked > 40, "lectures contrôlées : " .. checked)
 end)
 
 H.finish("scene_layout")
