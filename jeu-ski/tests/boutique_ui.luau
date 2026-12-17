@@ -64,6 +64,29 @@ H.test("textes de chaque produit et de chaque état en 6 langues ; icône prése
 	end
 end)
 
+H.test("icônes : rbxassetid approuvés renseignés pour les 5 produits, repli si absent ou mal formé", function()
+	local expected = {
+		station_vip = "124602960010039",
+		double_progress = "99507258345410",
+		season_pass_premium = "115199592831158",
+		starter = "75032578494119",
+		mountain = "102156257110391",
+	}
+	for _, row in ProductsModel.rows(Products, Items, {}) do
+		H.eq(row.iconAsset, "rbxassetid://" .. expected[row.key], "icône " .. row.key)
+	end
+	-- repli : id absent ou invalide -> nil (l'interface affiche un repère)
+	local fake = {
+		GamePasses = { station_vip = { id = 1, robux = 1, onSale = true, iconAsset = "n'importe quoi" } },
+		Bundles = {},
+		DevProducts = {},
+	}
+	local rows = ProductsModel.rows(fake, Items, {})
+	H.eq(rows[1].iconAsset, nil, "id mal formé : repli")
+	fake.GamePasses.station_vip.iconAsset = nil
+	H.eq(ProductsModel.rows(fake, Items, {})[1].iconAsset, nil, "id absent : repli")
+end)
+
 H.test("contenu des packs : cosmétiques existants, aperçu possible, passes sans objets à essayer = VIP seulement", function()
 	local rows = ProductsModel.rows(Products, Items, {})
 	for _, row in rows do

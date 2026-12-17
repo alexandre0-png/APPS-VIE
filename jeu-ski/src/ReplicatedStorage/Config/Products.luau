@@ -13,8 +13,8 @@ Products.GamePasses = {
 	station_vip = {
 		nameKey = "product.station_vip.name",
 		descKey = "product.station_vip.desc",
-		iconFile = "assets/icones/station_vip.png", -- à téléverser (rbxassetid) : voir iconAsset
-		iconAsset = nil,
+		iconFile = "assets/icones/station_vip.png", -- source ; iconAsset = image téléversée et approuvée (assets/icones/ids.json)
+		iconAsset = "rbxassetid://124602960010039",
 		id = 2124996002,
 		robux = 299,
 		onSale = true,
@@ -26,8 +26,8 @@ Products.GamePasses = {
 	double_progress = {
 		nameKey = "product.double_progress.name",
 		descKey = "product.double_progress.desc",
-		iconFile = "assets/icones/double_progress.png", -- à téléverser (rbxassetid) : voir iconAsset
-		iconAsset = nil,
+		iconFile = "assets/icones/double_progress.png", -- source ; iconAsset = image téléversée et approuvée (assets/icones/ids.json)
+		iconAsset = "rbxassetid://99507258345410",
 		id = 2123943525,
 		robux = 299,
 		onSale = true,
@@ -47,8 +47,8 @@ Products.Bundles = {
 	starter = {
 		nameKey = "product.starter.name",
 		descKey = "product.starter.desc",
-		iconFile = "assets/icones/starter.png", -- à téléverser (rbxassetid) : voir iconAsset
-		iconAsset = nil,
+		iconFile = "assets/icones/starter.png", -- source ; iconAsset = image téléversée et approuvée (assets/icones/ids.json)
+		iconAsset = "rbxassetid://75032578494119",
 		id = 3746939836,
 		robux = 99,
 		onSale = true,
@@ -57,8 +57,8 @@ Products.Bundles = {
 	mountain = {
 		nameKey = "product.mountain.name",
 		descKey = "product.mountain.desc",
-		iconFile = "assets/icones/mountain.png", -- à téléverser (rbxassetid) : voir iconAsset
-		iconAsset = nil,
+		iconFile = "assets/icones/mountain.png", -- source ; iconAsset = image téléversée et approuvée (assets/icones/ids.json)
+		iconAsset = "rbxassetid://102156257110391",
 		id = 3746939837,
 		robux = 249,
 		onSale = true,
@@ -74,8 +74,8 @@ Products.Bundles = {
 	season_pass_premium = {
 		nameKey = "product.season_pass_premium.name",
 		descKey = "product.season_pass_premium.desc",
-		iconFile = "assets/icones/season_pass.png", -- à téléverser (rbxassetid) : voir iconAsset
-		iconAsset = nil,
+		iconFile = "assets/icones/season_pass.png", -- source ; iconAsset = image téléversée et approuvée (assets/icones/ids.json)
+		iconAsset = "rbxassetid://115199592831158",
 		id = 3746939835,
 		robux = 399,
 		onSale = true,
