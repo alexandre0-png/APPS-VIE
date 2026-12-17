@@ -375,6 +375,19 @@ do
 	check("poudreuse plus lente que la damée", p < d, string.format("%.1f / %.1f", p, d))
 end
 
+do -- contrat Interface : chaque attribut lu par settingsFrom est surveillé par le client (sinon le réglage est sans effet)
+	local fsx = require("@lune/fs")
+	local rules = fsx.readFile("src/ReplicatedStorage/Modules/Glisse/GlisseClientRules.luau")
+	local client = fsx.readFile("src/StarterPlayer/StarterPlayerScripts/Glisse/GlisseClient.client.luau")
+	local list = string.match(client, "local SETTING_ATTRS = (%b{})") or ""
+	local n = 0
+	for name in string.gmatch(rules, "attrs%.(Ski_[%w_]+)") do
+		n += 1
+		check("client surveille " .. name, string.find(list, '"' .. name .. '"', 1, true) ~= nil)
+	end
+	check("attributs de réglage trouvés", n >= 8, n)
+end
+
 print(string.format("glisse_mecanismes : %d réussis, %d échecs", passed, failed))
 if failed > 0 then
 	error("tests en échec")

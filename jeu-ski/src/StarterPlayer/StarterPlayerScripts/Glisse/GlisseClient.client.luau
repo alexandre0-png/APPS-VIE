@@ -606,7 +606,16 @@ local function applyQuality()
 end
 
 -- Attributs du menu (Interface/SettingsApply) : lus au démarrage et à chaque changement.
-local SETTING_ATTRS = { "Ski_Discipline", "Ski_Assist", "Ski_CameraSensitivity", "Ski_ReduceCameraMotion", "Ski_ReduceEffects", "Ski_ParticleScale" }
+local SETTING_ATTRS = {
+	"Ski_Discipline",
+	"Ski_Assist",
+	"Ski_CameraSensitivity",
+	"Ski_ReduceCameraMotion",
+	"Ski_ReduceEffects",
+	"Ski_ParticleScale",
+	"Ski_TurnAssist",
+	"Ski_CameraShake",
+}
 local function readSettings()
 	local attrs = {}
 	for _, name in SETTING_ATTRS do
