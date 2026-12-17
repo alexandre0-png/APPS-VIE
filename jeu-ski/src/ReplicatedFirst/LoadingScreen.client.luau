@@ -1,7 +1,7 @@
 -- ReplicatedFirst/LoadingScreen : écran de chargement de Ski & Snow Battle (identité alpine, palette de l'ambiance courante, logo,
 -- barre de progression réelle, conseils tournants en 6 langues, fondu de sortie, sortie forcée après Config.UI.Loading.MaxSeconds).
 -- Le fond (dégradé + sommets stylisés) s'affiche immédiatement, sans dépendance ; le reste apparaît dès que Config et Shared sont répliqués.
--- La progression combine : assets critiques (ContentProvider:PreloadAsync des images du kit), monde chargé (game:IsLoaded) et profil
+-- La progression combine : assets critiques (ContentProvider:PreloadAsync des images du kit), monde prêt (game:IsLoaded + attribut Workspace TerrainReady) et profil
 -- serveur reçu (attribut Ski_ProfileLoaded posé par UIController). Aucun yield infini : toutes les attentes ont un délai.
 local ContentProvider = game:GetService("ContentProvider")
 local ContextActionService = game:GetService("ContextActionService")
@@ -447,7 +447,8 @@ end
 
 connection = RunService.RenderStepped:Connect(function(dt: number)
 	local now = os.clock()
-	if game:IsLoaded() then
+	-- monde prêt : jeu répliqué ET terrain construit par le serveur (les modèles 3D arrivent ensuite en tâche de fond : non attendus)
+	if game:IsLoaded() and workspace:GetAttribute(cfg.WorldAttribute) == true then
 		LoadingModel.setWorld(model, true)
 	end
 	if player:GetAttribute(cfg.ProfileAttribute) == true then

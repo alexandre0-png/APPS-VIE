@@ -156,6 +156,8 @@ H.test("script : ReplicatedFirst est mappé, retire l'écran par défaut, borne 
 	H.ok(string.find(src, "MaxSeconds", 1, true) ~= nil, "sortie forcée")
 	H.ok(string.find(src, "PreloadAsync", 1, true) ~= nil)
 	H.ok(string.find(src, "ProfileAttribute", 1, true) ~= nil)
+	H.ok(string.find(src, "WorldAttribute", 1, true) ~= nil, "attend le terrain construit")
+	H.eq(cfg.WorldAttribute, "TerrainReady")
 	H.ok(string.find(src, "[^%.:]wait%(") == nil, "pas de wait() déprécié")
 	for name in string.gmatch(src, ":WaitForChild%(([^%)]*)%)") do
 		H.ok(string.find(name, ",", 1, true) ~= nil, "WaitForChild sans délai : " .. name)
