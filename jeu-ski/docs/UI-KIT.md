@@ -66,3 +66,20 @@ Cocher chaque point sur : PC (souris + clavier), téléphone 800x360 et 390x844,
 26. Rotation, changement de langue, redimensionnement : pas de doublon de `SkiMenu`, `SkiHud`, `SkiToasts` dans l'Explorer ; l'état de course est rejoué.
 27. « Réduire les effets » : plus aucune animation (zoom, tweens de barres, compteurs, pulse, entrée de titre, fondu des toasts).
 28. Plusieurs minutes d'utilisation et ouvertures répétées du menu : pas de hausse de mémoire ni de threads qui tournent (compteurs).
+
+## Checklist Studio : compléments (lots Robux, récap, chargement, économie, tenues)
+### G. Chargement et fonds
+29. Chargement : fond `loading_bg` (ArtAssets) lisible sous le texte blanc sur les 6 ambiances ; sommets stylisés si l'image échoue ; sortie forcée à 15 s si `TerrainReady` ou le profil n'arrivent jamais ; B/Select/clics sans effet pendant le chargement.
+30. Bannières (Boutique, Saison, Événements, Missions) et `home_bg` (Jouer) : voile sombre lisible, disparition propre si l'image échoue (onglets de la Boutique remontent), absentes en 800x360 pour la Boutique.
+### H. Boutique complète
+31. Onglets Objets / Premium / Tenues / Historique : 4 libellés non coupés à 390x844 (fr, de, it), onglet retenu entre deux ouvertures.
+32. Premium : 5 cartes « R$ n » exact ; achat réel sur un compte de test (fenêtre Roblox, annulation, réussite, fermeture pendant l'achat, > 90 s) ; « Équiper maintenant » ; « Essayer » (clone du personnage, rotation, repli sans personnage, focus manette au retour) ; icônes téléversées affichées, repli sinon.
+33. Tenues : enregistrer, écraser (confirmation inline, Annuler), appliquer (toast « ignorés » si objet non possédé) ; 3 emplacements, 6 avec Station VIP ; double clic = un seul envoi.
+34. Historique : après un achat, réouvrir (cache 10 s) ; produit inconnu = libellé générique ; profil non chargé = liste vide.
+### I. Économie et HUD
+35. Récap de descente : carte centrée 6 s (tap pour fermer), barre d'XP animée, niveau/licence/rang, note « piste répétée », absente pendant le menu et le tutoriel, tient sur 390x844.
+36. Missions : réclamer anime « +N », une mission retirée par le serveur reste 3,5 s ; toast discret `MissionReady` ; série de connexion (7 pastilles, Récupérer une seule fois, compte à rebours).
+37. Carnet de découvertes : n/total, « ??? » sans nom ni position pour les points cachés, défilement au stick (aucun élément focusable), erreur + Réessayer.
+38. Indices : un indice par mécanique (freestyle, remontée, carte, course), jamais pendant le tutoriel, ne revient pas après reconnexion (RequestHints/MarkHint) ; `UIController.hint("lift")` appelé à l'embarquement par Montagne.
+39. HUD : boussole (flèche vers le prochain point : à 0° l'icône `icon_arrow` doit pointer devant), chiffres « +N » flottants du score, toasts à gauche sans masquer la piste, pas de collision avec les toasts de Compétitions (haut, 20 %) ni les boutons de Glisse.
+40. Freestyle : `round_result` sans effet sur le HUD, `left` ferme sans message, carte `ended` masquée quand `notes`/`medal`/`rounds` sont présents.
