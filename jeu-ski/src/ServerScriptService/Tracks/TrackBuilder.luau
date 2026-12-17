@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local TrackKit = require(Shared:WaitForChild("TrackKit")) :: any
 
 local SignBuilder = require(script.Parent:WaitForChild("SignBuilder")) :: any
+local SignPlan = require(script.Parent:WaitForChild("SignPlan")) :: any
 local ParkBuilder = require(script.Parent:WaitForChild("ParkBuilder")) :: any
 local SECTION = 150 -- longueur (s) d'un tronçon de décor/repères
 
@@ -96,7 +97,7 @@ local function buildMarkers(prep: any, root: Folder)
 	local total = prep.samples[#prep.samples].s
 	local first = prep.samples[1].s
 	local sections: { [number]: Model } = {}
-	local function poleAt(s: number, lateral: number, color: Color3, height: number, name: string)
+	local function poleAt(s: number, lateral: number, color: Color3, height: number, name: string, modelName: string?)
 		local idx = math.floor((s - first) / SECTION)
 		local model = sections[idx]
 		if not model then
@@ -106,6 +107,12 @@ local function buildMarkers(prep: any, root: Folder)
 		local w = TrackKit.worldPoint(prep, s, lateral)
 		local gy = TrackKit.heightAt(prep, w.x, w.z)
 		local part = makePart(name, Vector3.new(0.5, height, 0.5), CFrame.new(w.x, gy + height / 2 - 0.3, w.z), color, Enum.Material.SmoothPlastic)
+		if modelName then
+			-- repère remplaçable par le modèle Blender (DecorSwap) ; supprimé après remplacement pour ne pas doubler les pièces
+			part:SetAttribute("ModelName", modelName)
+			part:SetAttribute("SwapDestroy", true)
+			CollectionService:AddTag(part, "DecorPlaceholder")
+		end
 		part.Parent = model
 	end
 	local s = first + 6
@@ -120,11 +127,12 @@ local function buildMarkers(prep: any, root: Folder)
 			s += 20
 		end
 	end
+	-- Limite jouable : Pole_Marker (5 pièces) tous les 60 studs (budget de pièces, docs/PERF.md) ; repli procédural orange identique.
 	s = first + 6
 	while s < total - 6 do
-		poleAt(s, -b.playableHalfWidth, Color3.fromRGB(255, 120, 0), 7, "LimitL")
-		poleAt(s, b.playableHalfWidth, Color3.fromRGB(255, 120, 0), 7, "LimitR")
-		s += 30
+		poleAt(s, -b.playableHalfWidth, Color3.fromRGB(255, 120, 0), 5, "LimitL", SignPlan.POLE_MODEL)
+		poleAt(s, b.playableHalfWidth, Color3.fromRGB(255, 120, 0), 5, "LimitR", SignPlan.POLE_MODEL)
+		s += SignPlan.LIMIT_POLE_SPACING
 	end
 end
 

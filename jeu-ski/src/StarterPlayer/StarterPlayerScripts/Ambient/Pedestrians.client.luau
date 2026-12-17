@@ -1,0 +1,133 @@
+--!strict
+-- Pedestrians : piétons figurants du village, de jour seulement. 100 % LOCAUX et cosmétiques (aucun serveur, aucune collision), très légers :
+-- 4 pièces par piéton, ≤ WorldLife.Pedestrians.maxActive × échelle d'effets, uniquement près de la caméra. NON TESTÉ DANS STUDIO.
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Config = ReplicatedStorage:WaitForChild("Config")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local AmbientKit = require(Shared:WaitForChild("AmbientKit")) :: any
+local PedestrianKit = require(Shared:WaitForChild("PedestrianKit")) :: any
+local NpcSkierKit = require(Shared:WaitForChild("NpcSkierKit")) :: any
+local VillageKit = require(Shared:WaitForChild("VillageKit")) :: any
+local Village = require(Config:WaitForChild("Village")) :: any
+local WorldLife = require(Config:WaitForChild("WorldLife")) :: any
+
+local cfg = WorldLife.Pedestrians
+if not cfg.enabled then
+	return
+end
+
+local player = Players.LocalPlayer
+local defs = PedestrianKit.plan(Village.streets or {}, cfg)
+local center = Village.center
+local folder = Instance.new("Folder")
+folder.Name = "PedestriansLocal"
+folder.Parent = Workspace
+
+type Ped = { def: any, model: Model, parts: { BasePart } }
+local alive: { [string]: Ped } = {}
+local current: { [string]: boolean } = {}
+
+local function worldPos(def: any, st: any): Vector3
+	local x, z
+	if def.street.axis == "x" then
+		x, z = center.x + st.u, center.z + def.street.at + st.v
+	else
+		x, z = center.x + def.street.at + st.v, center.z + st.u
+	end
+	local y = VillageKit.heightAt(Village, x, z)
+	return Vector3.new(x, y, z)
+end
+
+local function newPart(model: Model, size: Vector3, color: Color3, shape: Enum.PartType?): BasePart
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Size = size
+	p.Color = color
+	p.Material = Enum.Material.Fabric
+	if shape then
+		p.Shape = shape
+	end
+	p.Parent = model
+	return p
+end
+
+local function build(def: any): Ped
+	local c = cfg.palette[def.colorIndex]
+	local model = Instance.new("Model")
+	model.Name = def.id
+	local body = newPart(model, Vector3.new(1.6, 2.6, 1), Color3.fromRGB(c[1], c[2], c[3]), nil)
+	local head = newPart(model, Vector3.new(1.1, 1.1, 1.1), Color3.fromRGB(230, 190, 160), Enum.PartType.Ball)
+	local legs = newPart(model, Vector3.new(1.4, 2, 0.9), Color3.fromRGB(45, 45, 55), nil)
+	local hat = newPart(model, Vector3.new(1.3, 0.5, 1.3), Color3.fromRGB(240, 240, 245), nil)
+	model.PrimaryPart = body
+	model.Parent = folder
+	return { def = def, model = model, parts = { body, head, legs, hat } }
+end
+
+local function place(ped: Ped, t: number, vis: number)
+	local st = PedestrianKit.state(ped.def, t)
+	local pos = worldPos(ped.def, st)
+	local yaw
+	if ped.def.street.axis == "x" then
+		yaw = if st.dir > 0 then math.rad(-90) else math.rad(90)
+	else
+		yaw = if st.dir > 0 then math.rad(180) else 0
+	end
+	-- léger balancement quand il marche
+	local bob = if st.walking then math.abs(math.sin(t * 6 + ped.def.phase * 10)) * 0.15 else 0
+	local base = CFrame.new(pos + Vector3.new(0, bob, 0)) * CFrame.Angles(0, yaw, 0)
+	ped.parts[3].CFrame = base * CFrame.new(0, 1, 0)
+	ped.parts[1].CFrame = base * CFrame.new(0, 3.3, 0)
+	ped.parts[2].CFrame = base * CFrame.new(0, 5.15, 0)
+	ped.parts[4].CFrame = base * CFrame.new(0, 5.75, 0)
+	for _, p in ipairs(ped.parts) do
+		p.Transparency = 1 - vis
+	end
+end
+
+local acc = 1
+RunService.Heartbeat:Connect(function(dt)
+	local cam = Workspace.CurrentCamera
+	if not cam then
+		return
+	end
+	local t = Workspace:GetServerTimeNow()
+	local vis = PedestrianKit.daylight(cfg, Lighting.ClockTime)
+	acc += dt
+	if acc >= 0.5 then
+		acc = 0
+		local fx = AmbientKit.effectScale(player:GetAttribute("Ski_Quality"), player:GetAttribute("Ski_ReduceEffects"), player:GetAttribute("Ski_ParticleScale"))
+		local cands = {}
+		if vis > 0 then
+			for _, def in ipairs(defs) do
+				local pos = worldPos(def, PedestrianKit.state(def, t))
+				table.insert(cands, { id = def.id, dist = (pos - cam.CFrame.Position).Magnitude })
+			end
+		end
+		local max = math.max(2, math.floor(cfg.maxActive * fx + 0.5))
+		current = NpcSkierKit.select(cands, max, cfg.radius, current, 1.2)
+		for id, ped in pairs(alive) do
+			if not current[id] then
+				ped.model:Destroy()
+				alive[id] = nil
+			end
+		end
+		for _, def in ipairs(defs) do
+			if current[def.id] and not alive[def.id] then
+				alive[def.id] = build(def)
+			end
+		end
+	end
+	for _, ped in pairs(alive) do
+		place(ped, t, vis)
+	end
+end)

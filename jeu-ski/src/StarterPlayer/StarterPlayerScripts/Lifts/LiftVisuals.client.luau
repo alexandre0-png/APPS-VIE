@@ -9,11 +9,14 @@ local LiftLogic = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild(
 local Lifts = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Lifts")) :: any
 local DecorModels = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("DecorModels")) :: any
 local DecorFit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DecorFit")) :: any
+local AmbientKit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AmbientKit")) :: any
+local WorldLife = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("WorldLife")) :: any
+local Players = game:GetService("Players")
 
 local ACTIVE_DISTANCE = 900 -- studs (distance caméra → milieu de la remontée)
 local MAX_VISUALS = 60
 
-type Visual = { P: any, t0: number, parts: { Instance }, folder: Folder }
+type Visual = { P: any, t0: number, parts: { Instance }, riders: { BasePart? }, folder: Folder }
 local visuals: { [string]: Visual } = {}
 
 local SIZES: { [string]: Vector3 } = {
@@ -80,7 +83,33 @@ local function create(liftId: string, folder: Folder): Visual?
 		p.Parent = group
 		parts[k + 1] = p
 	end
-	return { P = P, t0 = t0, parts = parts, folder = group }
+	-- Passagers figurants (cosmétiques) : un bloc coloré par porteur occupé, déterministe ; moitié moins quand les effets sont réduits.
+	local riders: { BasePart? } = {}
+	local rc = WorldLife.Riders
+	local ratio = rc.occupancy[lift.type]
+	if ratio and rc.enabled then
+		local player = Players.LocalPlayer
+		local fx = AmbientKit.effectScale(player:GetAttribute("Ski_Quality"), player:GetAttribute("Ski_ReduceEffects"), player:GetAttribute("Ski_ParticleScale"))
+		ratio *= if fx >= 0.5 then 1 else 0.5
+		for k = 0, count - 1 do
+			if AmbientKit.hash(k * 31 + #liftId * 7) < ratio then
+				local c = rc.palette[1 + math.floor(AmbientKit.hash(k * 17 + 3) * #rc.palette) % #rc.palette]
+				local r = Instance.new("Part")
+				r.Name = "Passager"
+				r.Anchored = true
+				r.CanCollide = false
+				r.CanQuery = false
+				r.CanTouch = false
+				r.CastShadow = false
+				r.Size = Vector3.new(1.4, 2.6, 1)
+				r.Color = Color3.fromRGB(c[1], c[2], c[3])
+				r.Material = Enum.Material.Fabric
+				r.Parent = group
+				riders[k + 1] = r
+			end
+		end
+	end
+	return { P = P, t0 = t0, parts = parts, riders = riders, folder = group }
 end
 
 RunService.RenderStepped:Connect(function()
@@ -123,6 +152,12 @@ RunService.RenderStepped:Connect(function()
 							table.insert(movedParts, p)
 							table.insert(movedCFrames, CFrame.lookAt(Vector3.new(pos.x, cy, pos.z), Vector3.new(look.X, cy, look.Z)))
 						end
+					end
+					for k, r in pairs(v.riders) do
+						local pos = LiftLogic.carrierPosition(v.P, k - 1, t, v.t0)
+						local cy = pos.y + lift.seatHeight - 3 + 1.9
+						table.insert(movedParts, r)
+						table.insert(movedCFrames, CFrame.lookAt(Vector3.new(pos.x, cy, pos.z), Vector3.new(pos.x + v.P.dirX, cy, pos.z + v.P.dirZ)))
 					end
 					-- déplacement groupé des porteurs procéduraux (un seul appel moteur au lieu d'une écriture de CFrame par pièce)
 					if #movedParts > 0 then

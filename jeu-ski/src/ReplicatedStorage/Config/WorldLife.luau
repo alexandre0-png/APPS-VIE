@@ -77,6 +77,67 @@ WorldLife.Ambient = {
 	maxActiveCannons = 14,
 }
 
+-- Skieurs PNJ : figurants 100 % LOCAUX (aucun serveur, aucune réplication, aucune collision), calculés depuis l'heure serveur (Shared/NpcSkierKit).
+-- Pistes vertes, bleues et rouges ouvertes seulement ; seuls les figurants proches de la caméra existent, jamais plus de `maxActive`.
+WorldLife.NpcSkiers = {
+	enabled = true,
+	maxActive = 12, -- plafond PC ; réduit par l'échelle d'effets (qualité, Ski_ParticleScale, réduction d'effets) : 6 sur mobile (0,5), 2 en qualité basse
+	radius = { pc = 420, mobile = 260 }, -- distance caméra maximale d'un figurant (studs)
+	perTrack = { green = 2, blue = 2, red = 1 }, -- figurants planifiés par piste (au plus 26 définitions au total)
+	speed = { green = 13, blue = 17, red = 21 }, -- studs/s moyens (± 15 % par figurant)
+	restSeconds = 9, -- pause hors de vue entre deux descentes
+	fadeSeconds = 1.5, -- apparition / disparition en fondu aux extrémités
+	weave = { amplitude = 0.45, wavelengthMin = 60, wavelengthMax = 110 }, -- virages : part de la demi-largeur de piste, longueur d'onde (studs)
+	trailMinScale = 0.45, -- traces de ski seulement au-dessus de cette échelle d'effets
+	palette = {
+		{ 214, 66, 58 },
+		{ 52, 112, 196 },
+		{ 240, 170, 40 },
+		{ 70, 160, 96 },
+		{ 150, 90, 170 },
+		{ 235, 235, 240 },
+	},
+}
+
+-- Avalanche de signalisation (itinéraires freeride, zones `deepSnow`) : phénomène 100 % VISUEL et local, jamais létal, sans force ni dégât ;
+-- Glisse l'ignore (docs/INTERFACES.md « Mécanismes de glisse variés »). Cycle déterministe sur l'heure serveur (Shared/AvalancheKit) :
+-- avertissement (cloche + panneau en amont de la zone), coulée le long du bord de la zone, hors de la zone jouable, puis retombée.
+WorldLife.Avalanche = {
+	enabled = true,
+	period = 170, -- s d'un cycle complet
+	warnSeconds = 7, -- avertissement avant la coulée
+	runSeconds = 8,
+	settleSeconds = 4,
+	length = 140, -- studs de parcours le long de la piste (au plus la zone)
+	offsetBeyond = 8, -- au-delà de la limite jouable (talus), jamais sur le ruban
+	radius = { pc = 520, mobile = 340 }, -- distance caméra d'activation
+	maxActive = 2, -- coulées simultanées visibles au plus
+	rate = 160, -- particules/s à l'échelle d'effets 1 (× échelle)
+	sounds = { warn = "cloche", rumble = "vent_fort_loop" }, -- clés de Config/Sounds (aucun nouvel asset)
+	volume = { warn = 0.5, rumble = 0.45 },
+}
+
+-- Piétons du village : figurants très légers, LOCAUX, de jour seulement (heure de jeu Lighting.ClockTime), le long des rues de Config/Village.streets.
+WorldLife.Pedestrians = {
+	enabled = true,
+	maxActive = 8, -- plafond PC ; × échelle d'effets (4 à 0,5, 2 au minimum)
+	count = 14, -- définitions planifiées au total
+	radius = 190, -- distance caméra maximale (studs)
+	speed = { 3.2, 5 }, -- studs/s (marche)
+	pauseSeconds = { 3, 9 }, -- pause à chaque extrémité de la rue
+	dayStart = 7.5,
+	dayEnd = 17.5,
+	fadeHours = 0.5,
+	palette = { { 120, 60, 60 }, { 60, 90, 130 }, { 200, 150, 50 }, { 70, 110, 80 }, { 110, 80, 120 }, { 90, 90, 95 } },
+}
+
+-- Passagers figurants des remontées (LiftVisuals) : part de porteurs occupés par type de remontée (déterministe), cosmétique local.
+WorldLife.Riders = {
+	enabled = true,
+	occupancy = { gondola = 0.6, chair = 0.7 },
+	palette = { { 214, 66, 58 }, { 52, 112, 196 }, { 240, 170, 40 }, { 70, 160, 96 }, { 150, 90, 170 } },
+}
+
 -- Repères du monde hors village (construits par ServerScriptService/Tracks/LandmarkBuilder, repli procédural + ModelName).
 WorldLife.Landmarks = {
 	-- Refuge d'altitude du sommet des Mélèzes : restaurant/refuge, fenêtres et lampe de nuit. Position et lacet en studs / degrés.
