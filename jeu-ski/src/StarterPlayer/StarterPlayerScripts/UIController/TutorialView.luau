@@ -1,6 +1,7 @@
 -- UIController/TutorialView : carte de tutoriel progressive (12 étapes), courte, interactive, passable à tout moment.
 -- Proposition à l'arrivée (Commencer / Passer), puis une carte par étape avec progression, indice de commande selon la
 -- plateforme, « Suivant » (étapes sans action, informatives, ou délai de secours) et « Passer le tutoriel » toujours visible.
+local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,15 +24,30 @@ function TutorialView.build(ctx, tutorial, env)
 	}, Players.LocalPlayer:WaitForChild("PlayerGui"))
 
 	local touch = ctx.profile.platform == "touch"
-	local cardW = ctx.px(520)
+	-- Largeur bornée à l'écran (téléphone) ; en paysage tactile on laisse libres les coins des commandes de glisse.
+	local camera = workspace.CurrentCamera
+	local viewport = if camera then camera.ViewportSize else Vector2.new(1280, 720)
+	local widthShare = if touch and viewport.X > viewport.Y then 0.62 else 0.92
+	local cardW = math.max(ctx.px(240), math.min(ctx.px(520), math.floor(viewport.X * widthShare)))
+	local padHint = ctx.profile.platform == "pad"
 
 	-- Hauteur de la bulle : marges du panneau de glace + contenu affiché (progression et indice absents pendant la proposition).
 	local gap = math.max(2, ctx.px(4))
 	local panelScale = 0.5 * ctx.profile.scale
 	local insets = W.insets("panel_ice", panelScale, 0.7)
-	local LINE = { progress = 22, bar = 22, title = 34, body = 60, hint = 24 }
-	local function heightFor(showProgress: boolean, showHint: boolean): number
-		local total = insets.top + insets.bottom + ctx.px(LINE.title) + ctx.px(LINE.body) + ctx.size(48) + gap * 2
+	local LINE = { progress = 22, bar = 22, title = 34, body = 60, hint = 24, skip = 20 }
+	-- Hauteur du corps : au moins LINE.body, plus si le texte (allemand, portugais…) ne tient pas à la police minimale.
+	local innerW = math.max(60, cardW - insets.left - insets.right)
+	local function bodyHeightFor(text: string): number
+		local chars = utf8.len(text) or #text
+		local lines = math.ceil(chars * ctx.minFont * 0.55 / innerW)
+		return math.max(ctx.px(LINE.body), math.ceil(lines * ctx.minFont * 1.25))
+	end
+	local function heightFor(showProgress: boolean, showHint: boolean, bodyH: number): number
+		local total = insets.top + insets.bottom + ctx.px(LINE.title) + bodyH + ctx.size(48) + gap * 2
+		if padHint then
+			total += ctx.px(LINE.skip) + gap
+		end
 		if showProgress then
 			total += ctx.px(LINE.progress) + ctx.px(LINE.bar) + gap * 2
 		end
@@ -46,9 +62,10 @@ function TutorialView.build(ctx, tutorial, env)
 		Name = "Card",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		AnchorPoint = if touch then Vector2.new(0.5, 0) else Vector2.new(0.5, 1),
-		Position = if touch then UDim2.new(0.5, 0, 0, ctx.px(70)) else UDim2.new(0.5, 0, 1, -ctx.px(90)),
-		Size = UDim2.new(0, cardW, 0, heightFor(true, true)),
+		AnchorPoint = Vector2.new(0.5, 1),
+		-- Bas centre au-dessus de la carte de vitesse du HUD ; les indices contextuels sont masqués pendant le tutoriel.
+		Position = UDim2.new(0.5, 0, 1, -ctx.px(130)),
+		Size = UDim2.new(0, cardW, 0, heightFor(true, true, ctx.px(LINE.body))),
 		Visible = false,
 	}, gui)
 	local cardScale = W.create("UIScale", { Scale = 1 }, card)
@@ -68,6 +85,15 @@ function TutorialView.build(ctx, tutorial, env)
 	local hint = W.label(ctx, panelBody, { text = "", style = "caption", color = Theme.p.gold, height = LINE.hint, order = 5, name = "Hint" })
 	local buttons = W.frame(panelBody, { Size = UDim2.new(1, 0, 0, ctx.size(48)), LayoutOrder = 6, Name = "Buttons" })
 	W.list(buttons, false, ctx.px(8))
+	-- Manette : B passe le tutoriel (les boutons restent aussi atteignables au D-pad en mode sélection).
+	local skipHint = W.label(ctx, panelBody, {
+		text = ctx.t("ui.tuto.skip_pad.hint"),
+		style = "caption",
+		height = LINE.skip,
+		order = 7,
+		visible = padHint,
+		name = "SkipHint",
+	})
 
 	local shown = false
 	local lastFraction = -1
@@ -75,7 +101,9 @@ function TutorialView.build(ctx, tutorial, env)
 		progress.Visible = showProgress
 		bar.Visible = showProgress
 		hint.Visible = showHint
-		card.Size = UDim2.new(0, cardW, 0, heightFor(showProgress, showHint))
+		local bodyH = bodyHeightFor(body.Text)
+		body.Size = UDim2.new(1, 0, 0, bodyH)
+		card.Size = UDim2.new(0, cardW, 0, heightFor(showProgress, showHint, bodyH))
 	end
 	local function appear()
 		if ctx.reduceMotion() then
@@ -118,13 +146,14 @@ function TutorialView.build(ctx, tutorial, env)
 			shown = true
 			appear()
 		end
+		skipHint.Text = ctx.t("ui.tuto.skip_pad.hint")
 		if tutorial.status == "offer" then
-			setLayout(false, false)
-			local sig = "offer"
+			local sig = "offer|" .. ctx.lang()
 			progress.Text = ""
 			title.Text = ctx.t("ui.tuto.offer.title")
 			body.Text = ctx.t("ui.tuto.offer.body")
 			hint.Text = ""
+			setLayout(false, false)
 			if built ~= sig then
 				built = sig
 				clearButtons()
@@ -139,7 +168,7 @@ function TutorialView.build(ctx, tutorial, env)
 					end,
 				})
 				W.button(ctx, buttons, {
-					text = ctx.t("ui.tuto.skip_all.btn"),
+					text = ctx.t("ui.tuto.skip.btn"),
 					sizeUDim = UDim2.new(0.5, -4, 1, 0),
 					order = 2,
 					name = "SkipAll",
@@ -206,7 +235,7 @@ function TutorialView.build(ctx, tutorial, env)
 			end
 			order += 1
 			W.button(ctx, buttons, {
-				text = ctx.t("ui.tuto.skip_all.btn"),
+				text = ctx.t("ui.tuto.skip.btn"),
 				sizeUDim = width,
 				order = order,
 				name = "SkipAll",
@@ -217,9 +246,19 @@ function TutorialView.build(ctx, tutorial, env)
 		end
 	end
 
+	ContextActionService:BindActionAtPriority("SkiTutorialSkip", function(_, state: Enum.UserInputState)
+		if state == Enum.UserInputState.Begin and tutorial:isVisible() and card.Visible and Players.LocalPlayer:GetAttribute("Ski_MenuOpen") ~= true then
+			ctx.sound("ui_click")
+			tutorial:skip()
+			return Enum.ContextActionResult.Sink
+		end
+		return Enum.ContextActionResult.Pass
+	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonB)
+
 	local view = { gui = gui }
 	view.refresh = refresh
 	function view.destroy()
+		ContextActionService:UnbindAction("SkiTutorialSkip")
 		gui:Destroy()
 	end
 	refresh()
