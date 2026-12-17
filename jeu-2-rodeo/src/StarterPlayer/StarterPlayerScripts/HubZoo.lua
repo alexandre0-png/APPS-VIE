@@ -37,6 +37,11 @@ local state = {
 	ReadyT = 0,
 }
 
+-- Source du cadrage camera retenu (client : hubState.frame), lu par le releve [HubDiag] (valeurs HubCamera.Profile).
+function HubZoo.setFrameSource(fn)
+	state.FrameFn = type(fn) == "function" and fn or nil
+end
+
 function HubZoo.mode(): string
 	return state.Mode
 end
@@ -307,6 +312,7 @@ function HubZoo.setMode(mode: string, _data)
 			pcall(state.Diag.hubStart, {
 				Player = state.Player,
 				Mode = HubZoo.mode,
+				Frame = state.FrameFn,
 			})
 		end
 	else

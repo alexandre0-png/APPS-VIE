@@ -434,6 +434,43 @@ function HudLayout.hub(viewW: number, viewH: number, insets: any, opts: any)
 	return out
 end
 
+-- ZONE LIBRE de la vue 3D du bateau (angle du bateau, IMPL-ANGLE-BATEAU) : a droite de la colonne de tuiles, sous la barre du
+-- haut et le message, au-dessus de la pile JOUER (logo, tracker, animal de la semaine compris), a gauche du bord droit
+-- (zone sure). HubCamera.frameZoo y cadre les enclos, la proue et le canon. H = resultat de HudLayout.hub.
+function HudLayout.hubFree(H)
+	if type(H) ~= "table" or type(H.Column) ~= "table" or type(H.View) ~= "table" then
+		return nil
+	end
+	local m = finite(H.Margin, 8)
+	local x0 = H.Column.right + m
+	local x1 = (H.Help and H.Help.right or (H.View.w - m))
+	-- haut : sous la barre (pieces, aide, pastille de sauvegarde) ; le message court est passager (il peut passer
+	-- par-dessus le pont quelques secondes). Bas : haut de la pile JOUER (selecteur, tracker, semaine) ; le logo decoratif
+	-- peut couvrir le ciel au-dessus d'elle.
+	local y0 = 0
+	for _, k in ipairs({ "Help", "Coins", "CoinsPlus", "Chest", "SavePill" }) do
+		local r = H[k]
+		if type(r) == "table" and r.y < H.View.h / 2 then
+			y0 = math.max(y0, r.bottom)
+		end
+	end
+	y0 += 4
+	local y1 = H.View.h
+	for _, k in ipairs({ "MountPicker", "Tracker", "Weekly", "Play" }) do
+		local r = H[k]
+		if type(r) == "table" and r.y > H.View.h / 2 then
+			y1 = math.min(y1, r.y)
+		end
+	end
+	y1 -= 4
+	if x1 - x0 < 40 or y1 - y0 < 40 then
+		return nil
+	end
+	local out = rect(x0, y0, x1 - x0, y1 - y0)
+	out.vw, out.vh = H.View.w, H.View.h
+	return out
+end
+
 -- Panneau du bas des menus (zoo / habitat) : rectangle pose en bas de l'ecran, la scene 3D reste visible au-dessus.
 -- Portrait : toute la largeur (marges), au plus 56 % de la hauteur ; paysage : centre, 640 px de large au plus, 62 %.
 -- Le haut (barre Roblox) n'est jamais recouvert. ratio : part de la hauteur voulue (defaut 0.5).

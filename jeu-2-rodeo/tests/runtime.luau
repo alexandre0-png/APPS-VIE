@@ -2377,14 +2377,28 @@ do
 				check("hub lisible : plus de bouton VUE HAUT", gui:FindFirstChild("HubView") == nil)
 				renderSteps.WildRushCamera(1 / 60)
 				local camCF = workspace.CurrentCamera.CFrame
-				-- v87 : la camera du zoo vise le CENTRE DES ENCLOS (Center du message Hub, + ZooLookUp), plus le cavalier
+				-- v87 : la camera du zoo cadre les enclos (Center du message Hub), plus le cavalier.
+				-- Angle du bateau (IMPL-ANGLE-BATEAU) : avant, elevation ~45 degres mesuree depuis le centre et FOV 50 ;
+				-- la camera est maintenant DECALEE dans son plan (bateau dans la zone libre de l'interface) : l'elevation se lit
+				-- sur la direction du regard (LookVector) = HubCamera.Profile.Desktop.Pitch (ecran 800x600 = classe
+				-- Desktop) a +-1,6 degre (tangage <= 0,6 du mouvement lent) ou +8 au plus si une piece obligeait a monter ;
+				-- FOV = Profile.Desktop.Fov.
+				local HubCameraT = require("../src/ReplicatedStorage/WildRush/HubCamera")
+				local prof = HubCameraT.Profile.Desktop
 				local rel = camCF.Position - roblox.Vector3.new(0, 160 + 1.5, 0)
-				local elev = math.deg(math.atan2(rel.Y, math.sqrt(rel.X * rel.X + rel.Z * rel.Z)))
+				local lv = camCF.LookVector
+				local elev = math.deg(math.asin(math.clamp(-lv.Y, -1, 1)))
 				check(
-					string.format("hub lisible : camera du zoo a ~45 degres (%.1f), recul >= 60 studs, FOV 50", elev),
-					math.abs(elev - 45) < 1
+					string.format(
+						"hub lisible : camera du zoo de trois-quarts (%.1f, profil %d), recul >= 60 studs, FOV %d",
+						elev,
+						prof.Pitch,
+						prof.Fov
+					),
+					elev >= prof.Pitch - 1.6
+						and elev <= prof.Pitch + 8 + 1.6
 						and rel.Magnitude >= 60
-						and math.abs(workspace.CurrentCamera.FieldOfView - 50) < 0.01
+						and math.abs(workspace.CurrentCamera.FieldOfView - prof.Fov) < 0.01
 				)
 				check("hub lisible : aucune erreur client", #warnings == warnHub)
 			end
