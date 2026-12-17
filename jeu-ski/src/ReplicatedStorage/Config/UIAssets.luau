@@ -61,9 +61,15 @@ local UIAssets = {
 	-- Polices Roblox (Font.fromName) : titres arrondis épais, texte courant lisible.
 	Fonts = { title = "FredokaOne", body = "BuilderSans", number = "FredokaOne" },
 	Palette = {
-		text = { 250, 253, 255 }, textOutline = { 14, 38, 84 }, textDark = { 30, 70, 130 },
-		iceTop = { 120, 196, 248 }, iceBottom = { 46, 122, 205 }, navy = { 14, 38, 84 },
-		gold = { 255, 214, 80 }, danger = { 214, 62, 72 }, success = { 70, 200, 130 },
+		text = { 250, 253, 255 },
+		textOutline = { 14, 38, 84 },
+		textDark = { 30, 70, 130 },
+		iceTop = { 120, 196, 248 },
+		iceBottom = { 46, 122, 205 },
+		navy = { 14, 38, 84 },
+		gold = { 255, 214, 80 },
+		danger = { 214, 62, 72 },
+		success = { 70, 200, 130 },
 	},
 }
 
