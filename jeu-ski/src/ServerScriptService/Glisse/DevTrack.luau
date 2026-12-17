@@ -178,6 +178,25 @@ function DevTrack.build(cfg: any): Model?
 			})
 			game:GetService("CollectionService"):AddTag(zone, cfg.freestyle.zoneTag)
 			zone.Parent = model
+			-- rail et boîte de grind (tag cfg.grind.tag), dans le sens de la pente, après la réception du tremplin
+			for k, def in
+				{
+					{ name = "Rail", x = -14, top = 1.3, size = Vector3.new(0.6, 1.2, 28), kind = "rail", color = Color3.fromRGB(120, 125, 135), mat = Enum.Material.Metal },
+					{ name = "Boite", x = 14, top = 0.9, size = Vector3.new(3, 1.6, 24), kind = "box", color = Color3.fromRGB(60, 140, 220), mat = Enum.Material.SmoothPlastic },
+				}
+			do
+				local r = part({
+					Name = def.name,
+					Size = def.size,
+					-- dessus à `top` studs de la neige (atteignable par un ollie), base enfoncée dans la neige
+					CFrame = surf * CFrame.new(def.x, def.top - def.size.Y / 2, -slopeLen / 2 + 95 + k * 4),
+					Color = def.color,
+					Material = def.mat,
+				})
+				r:SetAttribute("Kind", def.kind)
+				game:GetService("CollectionService"):AddTag(r, cfg.grind.tag)
+				r.Parent = model
+			end
 		elseif snow == "fraiche" then
 			-- obstacles (chute si on les percute vite)
 			for k = 1, 4 do

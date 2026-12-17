@@ -347,6 +347,11 @@ function GlisseHud:trickLanded(trick: any, info: any, scored: boolean?)
 end
 
 -- Combo encaissé (fin de fenêtre au sol) : grand chiffre et message ; combo perdu (chute) : message rouge.
+-- Grind en cours : points qui montent en continu (nil = fin du grind).
+function GlisseHud:grindLive(points: number?)
+	self.grindPoints = points
+end
+
 function GlisseHud:comboBanked(value: number)
 	self.comboInfo = nil
 	self:_popup(value, "banked")
@@ -389,6 +394,11 @@ function GlisseHud:_updateScore()
 		end
 	end
 	local c = self.comboInfo
+	if self.grindPoints then
+		self.combo.Visible = true
+		self:_set(self.combo, self.t("ui.glisse.grind.label", { score = self.grindPoints }))
+		return
+	end
 	self.combo.Visible = c ~= nil and c.count > 1
 	if c and c.count > 1 then
 		self:_set(self.combo, self.t("ui.glisse.combo.label", { mult = c.mult, score = c.value, n = c.count }))
