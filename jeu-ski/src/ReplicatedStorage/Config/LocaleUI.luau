@@ -2000,4 +2000,44 @@ k(
 )
 k("ui.ach.unknown.label", "Succès", "Achievement", "Logro", "Erfolg", "Conquista", "Traguardo")
 
+-- Emotes (barre d'emotes, UIController/EmoteView) ---
+k("ui.emote.empty.tag", "Vide", "Empty", "Vacío", "Leer", "Vazio", "Vuoto")
+k("ui.emote.locked.tag", "Bloqué", "Locked", "Bloqueado", "Gesperrt", "Bloqueado", "Bloccato")
+k(
+	"ui.emote.empty.hint",
+	"Équipe un emote dans le menu Équipement.",
+	"Equip an emote in the Equipment menu.",
+	"Equipa un emote en el menú Equipo.",
+	"Rüste im Ausrüstungsmenü ein Emote aus.",
+	"Equipa um emote no menu Equipamento.",
+	"Equipaggia un'emote nel menu Equipaggiamento."
+)
+k(
+	"ui.emote.locked_event.hint",
+	"Pas d'emote pendant une épreuve.",
+	"No emotes during a contest.",
+	"Sin emotes durante una prueba.",
+	"Keine Emotes während eines Wettkampfs.",
+	"Sem emotes durante uma prova.",
+	"Niente emote durante una gara."
+)
+k(
+	"ui.emote.locked_move.hint",
+	"Reste immobile, au sol, pour faire un emote.",
+	"Stand still on the ground to emote.",
+	"Quédate quieto en el suelo para hacer un emote.",
+	"Steh still am Boden, um ein Emote zu machen.",
+	"Fica parado no chão para fazer um emote.",
+	"Resta fermo a terra per fare un'emote."
+)
+k(
+	"ui.emote.cooldown.hint",
+	"Patiente un instant avant le prochain emote.",
+	"Wait a moment before the next emote.",
+	"Espera un momento antes del siguiente emote.",
+	"Warte kurz vor dem nächsten Emote.",
+	"Espera um momento antes do próximo emote.",
+	"Attendi un attimo prima della prossima emote."
+)
+
 return Strings

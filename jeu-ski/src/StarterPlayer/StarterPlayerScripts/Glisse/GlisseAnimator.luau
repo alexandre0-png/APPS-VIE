@@ -4,6 +4,10 @@
 -- car Motor6D.Transform n'est pas répliqué. Écrit en PreSimulation, après l'Animator.
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+-- Registre local des personnages animés par un emote (Shared/EmoteState) : leurs articulations appartiennent à l'emote.
+local EmoteState = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EmoteState")) :: any
 
 local GlisseAnimator = {}
 GlisseAnimator.__index = GlisseAnimator
@@ -58,6 +62,9 @@ function GlisseAnimator:_rig(character: Model): any
 end
 
 function GlisseAnimator:apply(character: Model, s: any, discipline: string, dt: number)
+	if EmoteState.isActive(character) then
+		return -- un emote pilote les Motor6D de ce personnage : on ne les réécrit pas
+	end
 	local rig = self:_rig(character)
 	local out = self.Pose.update(rig.pose, self.cfg, s, discipline, dt)
 	local m = rig.motors

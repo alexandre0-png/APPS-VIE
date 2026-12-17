@@ -42,6 +42,7 @@ local PlayerSettings = safeRequire("PlayerSettings")
 local Descent = safeRequire("Descent")
 local Ambience = safeRequire("Ambience")
 local CharacterSpawn = safeRequire("CharacterSpawn")
+local Emotes = safeRequire("Emotes")
 
 start("RemoteRouter", RemoteRouter, function()
 	RemoteRouter.init({
@@ -122,6 +123,9 @@ start("Analytics", Analytics, function()
 	if PlayerSettings then
 		Analytics.registerProvider("playerSettings", PlayerSettings.stats)
 	end
+	if Emotes then
+		Analytics.registerProvider("emotes", Emotes.stats)
+	end
 end)
 start("Competitions", Competitions, function()
 	assert(PlayerData, "PlayerData requis")
@@ -144,4 +148,8 @@ start("Ambience", Ambience, function()
 end)
 start("CharacterSpawn", CharacterSpawn, function()
 	CharacterSpawn.init()
+end)
+start("Emotes", Emotes, function()
+	assert(PlayerData and RemoteRouter, "PlayerData et RemoteRouter requis")
+	Emotes.init({ playerData = PlayerData, router = RemoteRouter, activity = Competitions and Competitions.activity() })
 end)

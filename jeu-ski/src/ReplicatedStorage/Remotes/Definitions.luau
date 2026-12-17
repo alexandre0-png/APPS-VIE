@@ -90,6 +90,7 @@ local Names = {
 	GlisseRestartDenied = "GlisseRestartDenied", -- s2c (raison: string, attente: number) refus motivé (message localisé côté client)
 	GlisseTrickGrab = "GlisseTrickGrab", -- (grab, maintien s) annonce d'un grab en l'air ; le serveur décide s'il compte
 	FreestyleResult = "FreestyleResult", -- s2c ({score, tricks, combos, bestCombo, rewarded}) fin de session freestyle
+	PlayEmote = "PlayEmote", -- (slot 1..4) c2s : demande d'emote ; le serveur valide, puis publie les attributs SkiEmote / SkiEmoteSeq du personnage
 }
 
 local Definitions = {
@@ -263,6 +264,15 @@ local Definitions = {
 		},
 	},
 	[Names.FreestyleResult] = { kind = "Event", direction = "s2c" },
+	-- Emotes (Config/Emotes) : cosmétique. Le débit vient de Config/Emotes.Rate (copie vérifiée par tests/emotes.luau).
+	[Names.PlayEmote] = {
+		kind = "Event",
+		direction = "c2s",
+		rate = { max = 4, per = 6 },
+		args = {
+			{ type = "number", min = 1, max = 4, integer = true },
+		},
+	},
 
 	[Names.SetLanguage] = {
 		kind = "Event",
