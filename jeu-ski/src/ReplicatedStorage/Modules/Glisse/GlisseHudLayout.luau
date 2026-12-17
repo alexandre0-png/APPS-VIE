@@ -1,0 +1,103 @@
+--!strict
+-- GlisseHudLayout : placement PUR des éléments du HUD de glisse (testé sous Lune, tests/glisse_hud_layout.luau).
+-- Toutes les positions sont en pixels dans l'espace de l'écran du HUD (ScreenGui), origine en haut à gauche.
+-- Zones réservées à l'interface (session Interface) :
+--   - bande des indices (HintView) : y de cfg.hudLayout.hintBand[1] à [2], toute la largeur ;
+--   - boutons Menu / Quitter : coin haut-droit jusqu'à Ski_TopRightInset (y du bord inférieur).
+-- compute(cfg, w, h, inset?, opts) -> { toast, panel, score, info, help?, jump?, trick?, grab? } = { x, y, w, h }
+--   opts = { touch: bool (boutons tactiles affichés), help: bool (aide affichée) }
+
+local Layout = {}
+
+local function rect(x: number, y: number, w: number, h: number): any
+	return { x = math.floor(x + 0.5), y = math.floor(y + 0.5), w = math.floor(w + 0.5), h = math.floor(h + 0.5) }
+end
+
+function Layout.overlaps(a: any, b: any): boolean
+	return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
+end
+
+function Layout.inside(a: any, w: number, h: number): boolean
+	return a.x >= 0 and a.y >= 0 and a.x + a.w <= w and a.y + a.h <= h
+end
+
+function Layout.compute(cfg: any, w: number, h: number, inset: number?, opts: any?): any
+	local lc = cfg.hudLayout
+	opts = opts or {}
+	local m = lc.margin
+	local topRight = if type(inset) == "number" and inset == inset then math.clamp(inset, 0, h * 0.5) else lc.defaultInset
+	-- tout ce qui est en haut commence sous la bande des indices ET sous les boutons Menu / Quitter
+	local top = math.max(topRight, lc.hintBand[2]) + lc.gap
+	local out: any = {}
+
+	-- Actions (Recommencer, À pied / Chausser) : colonne droite, sous les boutons d'Interface
+	local narrow = w < lc.narrowWidth
+	local panelW = if narrow then lc.panelWidthNarrow else lc.panelWidth
+	local panelH = lc.buttonHeight * 2 + lc.gap
+	out.panel = rect(w - m - panelW, top, panelW, panelH)
+
+	-- Message éphémère : centré entre les colonnes ; sur écran étroit, sous le panneau d'actions
+	local free = w - 2 * (panelW + 2 * m)
+	if free >= lc.toastMinWidth then
+		local tw = math.min(free, lc.toastMaxWidth)
+		out.toast = rect((w - tw) / 2, top, tw, lc.toastHeight)
+	else
+		local tw = math.min(w - 2 * m, lc.toastMaxWidth)
+		out.toast = rect((w - tw) / 2, out.panel.y + out.panel.h + lc.gap, tw, lc.toastHeight)
+	end
+
+	-- Bas d'écran : aide (clavier / manette), au-dessus l'état de la glisse (neige, stabilité)
+	local bottom = h - m
+	if opts.help then
+		out.help = rect(w * 0.05, bottom - lc.helpHeight, w * 0.9, lc.helpHeight)
+		bottom = out.help.y - lc.gap
+	end
+	-- Tactile : saut (grand), figure et grab (au-dessus), colonne droite basse
+	local touchTop = h
+	if opts.touch then
+		local j, s = lc.jumpSize, lc.trickSize
+		out.jump = rect(w - m - j, h - m - j, j, j)
+		out.trick = rect(w - m - s, out.jump.y - lc.gap - s, s, s)
+		out.grab = rect(out.trick.x - lc.gap - s, out.trick.y, s, s)
+		if out.trick.y < out.panel.y + out.panel.h + lc.gap then
+			-- écran bas (mobile paysage) : figure et grab sur la ligne du saut, à sa gauche (jamais sous le panneau)
+			out.trick = rect(out.jump.x - lc.gap - s, h - m - s, s, s)
+			out.grab = rect(out.trick.x - lc.gap - s, out.trick.y, s, s)
+		end
+		touchTop = math.min(out.trick.y, out.jump.y)
+	end
+	local infoW = math.min(lc.infoWidth, w * 0.5 - m)
+	if opts.touch then
+		infoW = math.min(infoW, out.grab.x - 2 * m) -- jamais sous les boutons tactiles
+	end
+	out.info = rect(m, bottom - lc.infoHeight, infoW, lc.infoHeight)
+
+	-- Score (chiffres flottants + combo) : centré, sous le message, au-dessus de l'état ; évite les boutons tactiles
+	local sTop = out.toast.y + out.toast.h + lc.gap
+	local sBottom = out.info.y - lc.gap
+	local maxW = math.min(lc.scoreWidth, w - 2 * m)
+	if opts.touch and sBottom > touchTop then
+		if touchTop - lc.gap - sTop >= lc.scoreMinHeight then
+			sBottom = touchTop - lc.gap -- assez de hauteur au-dessus des boutons tactiles : la zone s'y arrête
+		else
+			-- sinon elle se resserre pour ne pas passer au-dessus de la colonne tactile
+			local half = math.max(0, out.grab.x - lc.gap - w / 2)
+			maxW = math.min(maxW, 2 * half)
+		end
+	end
+	local sh = math.clamp(sBottom - sTop, 0, lc.scoreHeight)
+	out.score = rect((w - maxW) / 2, sTop, maxW, sh)
+	return out
+end
+
+-- Rectangles des zones réservées à l'interface (pour les tests et le débogage).
+function Layout.reserved(cfg: any, w: number, inset: number?): { any }
+	local lc = cfg.hudLayout
+	local topRight = if type(inset) == "number" then inset else lc.defaultInset
+	return {
+		rect(0, lc.hintBand[1], w, lc.hintBand[2] - lc.hintBand[1]),
+		rect(w - lc.topRightWidth, 0, lc.topRightWidth, topRight),
+	}
+end
+
+return Layout

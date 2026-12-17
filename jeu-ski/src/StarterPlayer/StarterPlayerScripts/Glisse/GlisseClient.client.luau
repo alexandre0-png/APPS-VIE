@@ -37,6 +37,7 @@ local Tricks = require(Mods:WaitForChild("GlisseTricks"))
 local Rules = require(Mods:WaitForChild("GlisseClientRules"))
 local Messages = require(Mods:WaitForChild("GlisseMessages"))
 local ScoreFx = require(Mods:WaitForChild("GlisseScoreFx"))
+local HudLayout = require(Mods:WaitForChild("GlisseHudLayout"))
 local AudioMix = require(Mods:WaitForChild("GlisseAudioMix"))
 local ConfigFolder = ReplicatedStorage:WaitForChild("Config")
 local Limits = require(ConfigFolder:WaitForChild("Limits")) :: any
@@ -611,7 +612,7 @@ end
 
 controls = Controls.new(Config, onAction)
 controls.glisseInput = GlisseInput
-hud = GlisseHud.new({ cfg = Config, controls = controls, onAction = onAction, Messages = Messages, ScoreFx = ScoreFx, t = t, external = false })
+hud = GlisseHud.new({ cfg = Config, controls = controls, onAction = onAction, Messages = Messages, ScoreFx = ScoreFx, HudLayout = HudLayout, t = t, external = false })
 tricks.onTrick = function(trick: any, info: any)
 	-- hors snowpark le serveur ne compte pas les figures : nom seulement, pas de chiffres trompeurs
 	hud:trickLanded(trick, info, session ~= nil and session.inPark == true)
