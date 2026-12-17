@@ -67,6 +67,7 @@ local BIPED = {
 	Crane = true,
 	Minotaur = true,
 	Monkey = true,
+	Flamingo = true, -- lot « animaux autres » (Savane)
 }
 AnimGroups.Biped = BIPED
 -- Especes dont la crinieres suit le cou.
@@ -186,7 +187,8 @@ function AnimGroups.classify(name: string, x: number?, z: number?, species: stri
 			"langue",
 			"gorge",
 			"masque",
-			"croc"
+			"croc",
+			"reflet" -- V5 : reflet blanc des yeux
 		)
 	then
 		return "Head"

@@ -2,11 +2,13 @@
 -- Id (Roblox) = produits crees le 2026-12-05 ; mis en vente le 2026-12-07 sur demande de l'utilisateur (« publie en live »).
 -- Aucun prix code ici : les prix sont sur Roblox (Jeu-2-Rodeo-PRODUITS-ROBUX.md).
 -- Regle : les animaux, iles et progression restent gratuits. Un Game Pass ou un produit ne donne jamais de niveau.
-local Skins
+local Skins, Launch
 if script and script.Parent then
 	Skins = require(script.Parent:WaitForChild("Skins"))
+	Launch = require(script.Parent:WaitForChild("Launch"))
 else
 	Skins = require("./Skins")
+	Launch = require("./Launch")
 end
 
 local ShopCatalog = {}
@@ -25,9 +27,10 @@ ShopCatalog.Products = {
 	{
 		Key = "DoubleXP",
 		Kind = "GamePass",
-		Name = "Double XP",
+		Sale = false, -- effet masqué par Launch (SEASON_COUNTER) ; remettre Sale=true avec le drapeau
+		Name = "Double Saison",
 		PriceHint = 199,
-		Perks = { "points de saison x2 (piste de saison cosmétique)" }, -- D5 : l'XP est devenue des points de saison
+		Perks = { "points de saison ×2 (piste de saison cosmétique)" }, -- D5 : l'XP est devenue des points de saison
 		Id = 2111070690,
 	},
 	{
@@ -72,7 +75,7 @@ ShopCatalog.Products = {
 		Name = "Pass saisonnier premium",
 		PriceHint = 499,
 		Id = 2110436759,
-		Perks = { "skins rares", "animations", "effets de lasso", "decorations de zoo", "titres" },
+		Perks = { "skins rares", "animations", "effets de lasso", "décorations de zoo", "titres" },
 	},
 	{
 		Key = "CoinsStarter",
@@ -125,6 +128,7 @@ ShopCatalog.Products = {
 	{
 		Key = "ZooPack",
 		Kind = "DeveloperProduct",
+		Sale = false, -- effet masqué par Launch (ZOO_TABS_ADVANCED : objets posables seulement dans CONSTRUIRE) ; remettre Sale=true avec le drapeau
 		Name = "Pack zoo premium",
 		PriceHint = 499,
 		Grant = { Zoo = "zoo_pack" },
@@ -214,6 +218,7 @@ ShopCatalog.Products = {
 	{
 		Key = "ZooRename",
 		Kind = "DeveloperProduct",
+		Sale = false, -- effet masqué par Launch (ZOO_TABS_ADVANCED : renommage dans la partie avancée du zoo) ; remettre Sale=true avec le drapeau
 		Name = "Changement de nom du zoo",
 		PriceHint = 49,
 		Grant = { ZooNameCredit = true },
@@ -240,10 +245,11 @@ ShopCatalog.Products = {
 		-- D6 : 10 000 pieces (etait 100 000) + 7 jours de Mule + decor exclusif du zoo (cosmetique pur, ZooData.BonusDecor :
 		-- livre une seule fois par le zoo, au recu et, au besoin, a la connexion suivante).
 		Grant = { MuleDays = 7, Coins = 10000, BonusDecor = "FirstRodeoPack" },
+		-- La ligne « decoration » n'est annoncee que si le decor est visible (ZOO_TABS_ADVANCED : pose dans CONSTRUIRE) :
+		-- voir la boucle FIRST_RODEO_DECOR_PERK plus bas. Le decor reste livre dans l'inventaire du zoo (sans effet visible).
 		Perks = {
 			"10 000 pièces",
 			"7 jours de Mule de mission",
-			"décoration exclusive du zoo : Totem du premier rodéo (cosmétique)",
 			"achat unique, 7 premiers jours du compte",
 		},
 		OncePerPlayer = true,
@@ -263,6 +269,25 @@ for _, p in ipairs(ShopCatalog.Products) do
 		p.Perks = { "contient : " .. table.concat(names, ", "), "cosmétique, aucun effet de progression" }
 	end
 end
+
+-- Ligne « decoration » du Pack Premier Rodeo : affichee seulement quand le decor est visible pour le joueur.
+ShopCatalog.FIRST_RODEO_DECOR_PERK = "décoration exclusive du zoo : Totem du premier rodéo (cosmétique)"
+if Launch.on("ZOO_TABS_ADVANCED") then
+	for _, p in ipairs(ShopCatalog.Products) do
+		if p.Key == "FirstRodeoPack" then
+			table.insert(p.Perks, 3, ShopCatalog.FIRST_RODEO_DECOR_PERK)
+		end
+	end
+end
+
+-- Dependances produit -> drapeau Launch : l'effet du produit n'est visible que si le drapeau est vrai. Un produit liste
+-- ici doit porter Sale = false tant que son drapeau est faux (verifie par tests/shoplaunch.luau).
+ShopCatalog.LaunchDeps = {
+	DoubleXP = "SEASON_COUNTER", -- points de saison : compteur et ligne de fin masques
+	ZooPack = "ZOO_TABS_ADVANCED", -- objets du zoo : posables seulement dans CONSTRUIRE
+	ZooRename = "ZOO_TABS_ADVANCED", -- renommage : partie avancee de l'ecran du zoo
+	SeasonPremium = "SEASON_COUNTER", -- piste de saison
+}
 
 ShopCatalog.MAX_MULE_DAYS = 36500 -- 100 ans : borne de MuleDays (permanent = 36500)
 ShopCatalog.MAX_GRANT_COINS = 1000000 -- borne d'un octroi de pieces par produit

@@ -52,12 +52,19 @@ check(
 check("succes : id inconnu refuse", select(2, MissionBoard.claim(b, "zzz", T0, 0, 1)) == "inconnue")
 
 -- quotidiennes : evenements serveur, reclamation idempotente, Mule x2 plafonnee
+-- v98 S4 : `rank` des appels = palier 1..25 ; missions « en une course » (evenement run a champs), filtres (fancy).
 local function finishDaily(board, now, rank)
-	for _, id in MissionCycle.dailyIds(MissionCycle.dayKey(now)) do
+	for _, id in board.cycle.d.ids do
 		for _, def in MissionCycle.DailyDefs do
 			if def.id == id then
-				local ev = { type = def.event, amount = 1000, island = def.islandSpecies and "Savanna" or nil }
-				for _ = 1, 40 do
+				local ev = { type = def.event, amount = 1000 }
+				if def.field then
+					ev[def.field] = 100000
+				end
+				for k, v in def.filter or {} do
+					ev[k] = v
+				end
+				for _ = 1, 60 do
 					MissionBoard.applyEvent(board, ev, now, rank)
 				end
 			end
@@ -71,27 +78,29 @@ check("vue : 3 quotidiennes, 5 hebdomadaires, 3 bonus", #view.Daily == 3 and #vi
 local firstDaily = view.Daily[1]
 check("quotidienne terminee : reclamable", firstDaily.status == "claimable")
 local okD, rD = MissionBoard.claim(c, firstDaily.id, T0, 0, 1)
-check("quotidienne reclamee : 100 pieces en Savane", okD and rD.coins == 100 and rD.gems == 0 and rD.mult == 1)
+-- v98 S4 : la 1re quotidienne du jour est la facile (1 etoile) : 80 pieces en Savane (100 avant, cibles plus dures)
+check("quotidienne facile reclamee : 80 pieces en Savane", okD and rD.coins == 80 and rD.gems == 0 and rD.mult == 1)
 check(
 	"quotidienne : une seule fois par jour",
 	select(2, MissionBoard.claim(c, firstDaily.id, T0 + 5, 0, 1)) == "deja_reclamee"
 )
 check(
-	"quotidienne : Mule = pieces x2",
+	"quotidienne moyenne : Mule = pieces x2 (120 x 2)",
 	(function()
 		local ok2, r2 = MissionBoard.claim(c, view.Daily[2].id, T0, mule, 1)
-		return ok2 and r2.coins == 200 and r2.mult == 2
+		return ok2 and r2.coins == 240 and r2.mult == 2
 	end)()
 )
 check(
 	"bonus 5/5 en Antique : 3 200 pieces, jamais doubles par la Mule, sous le plafond",
 	(function()
-		local x = MissionBoard.newBoard(T0, 5)
+		-- palier 21 = Antique niveau 1 (v98 S4 : palier = (rang - 1) x 5 + niveau)
+		local x = MissionBoard.newBoard(T0, 21)
 		for _, id in x.cycle.w.ids do
 			x.cycle.w.claimed[id] = true
 		end
-		local ok2, r2 = MissionBoard.claim(x, "bonus_week5", T0, mule, 5)
-		local _, r3 = MissionBoard.claim(MissionBoard.newBoard(T0, 5), "bonus_week5", T0, 0, 5) -- non eligible : refus
+		local ok2, r2 = MissionBoard.claim(x, "bonus_week5", T0, mule, 21)
+		local _, r3 = MissionBoard.claim(MissionBoard.newBoard(T0, 21), "bonus_week5", T0, 0, 21) -- non eligible : refus
 		return ok2
 			and r2.coins == 3200
 			and r2.mult == 1
@@ -135,7 +144,7 @@ check(
 -- persistance : toSaved -> sanitize -> fromSaved conserve l'etat (reclamation comprise)
 local saved = MissionBoard.newBoard(T0, 1)
 finishDaily(saved, T0, 1)
-local dId = MissionCycle.dailyIds(MissionCycle.dayKey(T0))[1]
+local dId = MissionCycle.dailyIds(MissionCycle.dayKey(T0), 1)[1]
 MissionBoard.claim(saved, dId, T0, 0, 1)
 MissionBoard.applyEvent(saved, { type = "habitat_upgrade" }, T0, 1)
 MissionBoard.claim(saved, "p_habitat", T0, 0, 1)
@@ -174,6 +183,17 @@ check(
 	end)()
 )
 
+-- v98 S4 : rattrapage des succes par paliers depuis le profil (Progress.attach)
+check(
+	"seedRecords : un ancien record de 5 300 m rend 2 000 et 5 000 m reclamables, sans rien verser",
+	(function()
+		local x = MissionBoard.newBoard(T0, 1)
+		local done = MissionBoard.seedRecords(x, { distance = 5300 })
+		local ok, r = MissionBoard.claim(x, "p_dist_5000", T0, mule, 1)
+		return #done == 2 and ok and r.coins == 1500 and r.mult == 1
+	end)()
+)
+
 -- durees lisibles
 check(
 	"formatDuration",
@@ -201,8 +221,11 @@ check(
 		and MissionsModel.TABS[3].Id == "missions"
 )
 check(
-	"lignes quotidiennes : 3 + bonus ; recompense doublee sous Mule",
-	#MissionsModel.rows(prog, "daily") == 4 and MissionsModel.rows(prog, "daily")[1].rewardText == "200 pièces"
+	"lignes quotidiennes : 3 + bonus ; recompense doublee sous Mule (facile 80 x 2) ; etoiles transmises",
+	#MissionsModel.rows(prog, "daily") == 4
+		and MissionsModel.rows(prog, "daily")[1].rewardText == "160 pièces"
+		and MissionsModel.rows(prog, "daily")[1].stars == 1
+		and MissionsModel.rows(prog, "daily")[3].stars == 3
 )
 check("lignes : le bonus du jour n'est jamais double", MissionsModel.rows(prog, "daily")[4].rewardText == "150 pièces")
 check(
@@ -210,8 +233,8 @@ check(
 	#MissionsModel.rows(prog, "weekly") == 7 and MissionsModel.rows(prog, "weekly")[1].progressText:find("/") ~= nil
 )
 check(
-	"lignes succes : 4, jamais doubles",
-	#MissionsModel.rows(prog, "missions") == 4
+	"lignes succes : toutes (4 historiques + 14 par paliers, v98 S4), jamais doubles",
+	#MissionsModel.rows(prog, "missions") == #Missions.CONFIG.Defs
 		and MissionsModel.rows(prog, "missions")[1].rewardText == "200 pièces"
 		and MissionsModel.rows(prog, "missions")[1].canClaim == false
 )
@@ -232,7 +255,7 @@ check(
 local banner = MissionsModel.muleBanner({ MuleActive = false })
 check(
 	"bandeau Mule : produit cree (Id) = ACHETER, achetable, prix 799 R$",
-	banner.ButtonText == "ACHETER" and banner.CanBuy == true and banner.PriceText == "799 R$"
+	banner.ButtonText == "ACHETER" and banner.CanBuy == true and banner.PriceText == "799\u{00A0}R$"
 )
 check(
 	"bandeau Mule active : duree restante / permanente",
@@ -267,17 +290,17 @@ local map = {
 }
 check(
 	"prochain arret : etape courante",
-	MapModel.nextStopTitle(map) == "Prochain arrêt : Exploration 2"
+	MapModel.nextStopTitle(map) == "Prochain arrêt : Exploration 2"
 		and MapModel.nextStopTitle({ { State = "done", Id = 1, Name = "x" } }) == "Île terminée"
 )
 check(
 	"recompense d'exploration (pieces + points de saison par mission)",
-	MapModel.rewardLine(map[2].Reward)
-		== "Récompense d'exploration : +50 pièces · +20 points de saison par mission en partie"
+	MapModel.rewardLine(map[2].Reward, { Season = true })
+		== "Récompense de course : +50 pièces · +20 points de saison par mission de course"
 )
 check(
 	"recompense de boss (pieces + animal)",
-	MapModel.rewardLine(map[3].Reward) == "Récompense du boss : +400 pièces · Lion ancestral"
+	MapModel.rewardLine(map[3].Reward) == "Récompense du boss : +400 pièces · Lion ancestral"
 		and MapModel.rewardLine(nil) == nil
 )
 local list = MapModel.checklist(map[2].Objectives, function(o)
@@ -314,7 +337,7 @@ check(
 )
 check(
 	"glyphes d'etape : coche, numero, cadenas dessine",
-	MapModel.stepGlyph("done", 1) == "✔"
+	MapModel.stepGlyph("done", 1) == "OK"
 		and MapModel.stepGlyph("current", 2) == "2"
 		and MapModel.stepGlyph("locked", 3) == ""
 )

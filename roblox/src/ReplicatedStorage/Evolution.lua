@@ -56,15 +56,6 @@ function Evolution.sanitizeForm(sl)
 	return sl
 end
 
--- Multiplicateur de revenu d'une forme (Config.petIncome) : 1 ou cfg.incomeMul.
-function Evolution.incomeMulOf(Config, f)
-	local cfg = cfgOf(Config)
-	if f == Evolution.FORM2 and cfg then
-		return num(cfg.incomeMul, 1)
-	end
-	return 1
-end
-
 -- Échelle de combat d'un pet (3e argument de Battle.unit) : nil pour la forme 1 (aucun changement), cfg.powerMul pour la forme 2.
 function Evolution.powerScale(Config, sl)
 	local cfg = cfgOf(Config)

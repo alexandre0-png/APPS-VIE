@@ -1,22 +1,22 @@
 # E. Produits Robux des protections de base (lot 22, 2026-12-11)
 
-Décision utilisateur : les protections s'achètent **en pièces ET en Robux**, en quantité limitée, sans pay-to-win excessif. Les 7 produits ci-dessous sont **déjà définis** dans `Config.PROTECTION_PRODUCTS` (catégorie `protections`, clé `ProtXxx`, générés depuis `Config.PROTECTIONS.kinds`) avec **`id = 0`** (table `Config.PROTECTION_IDS`) ; un produit n'entre dans `Config.PRODUCTS` (reçus) qu'une fois son id renseigné : tant que l'id vaut 0, le bouton Robux affiche « Robux : bientôt » et le serveur refuse l'invite avec un message clair (rien n'est débité). Les achats en pièces fonctionnent déjà.
+Décision utilisateur : les protections s'achètent **en pièces ET en Robux**, en quantité limitée, sans pay-to-win excessif. **Statut (2026-12-13) : les 7 produits sont CRÉÉS dans le Creator Hub** et leurs ids sont branchés dans `Config.PROTECTION_IDS` : ils sont dans `Config.PRODUCTS` (reçus `ProcessReceipt`), ont une fiche `ShopInfo` (catégorie `protections`) et sont rattachés au vendeur « Combat & vol » (`SellersData`). Historique : les 7 produits ci-dessous étaient **déjà définis** dans `Config.PROTECTION_PRODUCTS` (catégorie `protections`, clé `ProtXxx`, générés depuis `Config.PROTECTIONS.kinds`) avec **`id = 0`** (table `Config.PROTECTION_IDS`) ; un produit n'entre dans `Config.PRODUCTS` (reçus) qu'une fois son id renseigné : tant que l'id vaut 0, le bouton Robux affiche « Robux : bientôt » et le serveur refuse l'invite avec un message clair (rien n'est débité). Les achats en pièces fonctionnent déjà.
 
-## À créer dans le Creator Hub (Produits de développeur)
+## Produits de développeur (créés le 2026-12-13)
 
 Un produit = « +1 niveau » de la protection, **jusqu'au niveau 2** (le niveau 3 s'achète seulement en pièces), au plus **3 achats Robux de protection par jour UTC**, et toujours dans la limite du niveau de maison.
 
-| Clé Config | Nom (à recopier) | Description (à recopier) | Prix |
-|---|---|---|---|
-| `ProtFence` | Protection : Clôture (+1 niveau) | Une clôture en bois autour de ta base : le voleur met plus longtemps à prendre tes œufs. Ajoute 1 niveau (jusqu'au niveau 2). Ne rend jamais un vol impossible. | 19 R$ |
-| `ProtAlarm` | Protection : Alarme (+1 niveau) | Sonne à chaque tentative de vol et peut faire fuir le voleur. Ajoute 1 niveau (jusqu'au niveau 2). Ne rend jamais un vol impossible. | 25 R$ |
-| `ProtDoor` | Protection : Porte renforcée (+1 niveau) | Un portail renforcé à l'entrée de ta base : maintien du vol plus long. Ajoute 1 niveau (jusqu'au niveau 2). Ne rend jamais un vol impossible. | 29 R$ |
-| `ProtCamera` | Protection : Caméra (+1 niveau) | Te donne le nom du voleur et peut le décourager. Ajoute 1 niveau (jusqu'au niveau 2). Ne rend jamais un vol impossible. | 39 R$ |
-| `ProtLaser` | Protection : Portique laser (+1 niveau) | Des faisceaux devant ta base : maintien plus long et risque d'échec pour le voleur. Ajoute 1 niveau (jusqu'au niveau 2). Ne rend jamais un vol impossible. | 59 R$ |
-| `ProtGuard` | Protection : Poste de garde (+1 niveau) | Un garde posté chez toi : il repousse une partie des tentatives de vol. Ajoute 1 niveau (jusqu'au niveau 2). Ne rend jamais un vol impossible. | 99 R$ |
-| `ProtEFence` | Protection : Clôture électrique (+1 niveau) | Une décharge au passage : maintien plus long et risque d'échec pour le voleur. Ajoute 1 niveau (jusqu'au niveau 2). Ne rend jamais un vol impossible. | 129 R$ |
+| Clé Config | Nom | Description | Prix | Id |
+|---|---|---|---|---|
+| `ProtFence` | Protection : Clôture (+1 niveau) | Une clôture en bois autour de ta base : le voleur met plus longtemps à prendre tes œufs. Ajoute 1 niveau (jusqu'au niveau 2). Ne rend jamais un vol impossible. | 19 R$ | 3745096270 |
+| `ProtAlarm` | Protection : Alarme (+1 niveau) | Sonne à chaque tentative de vol et peut faire fuir le voleur. Ajoute 1 niveau (jusqu'au niveau 2). Ne rend jamais un vol impossible. | 25 R$ | 3745096405 |
+| `ProtDoor` | Protection : Porte renforcée (+1 niveau) | Un portail renforcé à l'entrée de ta base : maintien du vol plus long. Ajoute 1 niveau (jusqu'au niveau 2). Ne rend jamais un vol impossible. | 29 R$ | 3745096408 |
+| `ProtCamera` | Protection : Caméra (+1 niveau) | Te donne le nom du voleur et peut le décourager. Ajoute 1 niveau (jusqu'au niveau 2). Ne rend jamais un vol impossible. | 39 R$ | 3745096415 |
+| `ProtLaser` | Protection : Portique laser (+1 niveau) | Des faisceaux devant ta base : maintien plus long et risque d'échec pour le voleur. Ajoute 1 niveau (jusqu'au niveau 2). Ne rend jamais un vol impossible. | 59 R$ | 3745096423 |
+| `ProtGuard` | Protection : Poste de garde (+1 niveau) | Un garde posté chez toi : il repousse une partie des tentatives de vol. Ajoute 1 niveau (jusqu'au niveau 2). Ne rend jamais un vol impossible. | 99 R$ | 3745096425 |
+| `ProtEFence` | Protection : Clôture électrique (+1 niveau) | Une décharge au passage : maintien plus long et risque d'échec pour le voleur. Ajoute 1 niveau (jusqu'au niveau 2). Ne rend jamais un vol impossible. | 129 R$ | 3745096431 |
 
-Après création : recopier chaque id dans `Config.PROTECTION_IDS` (`roblox/src/ReplicatedStorage/Config.lua`), ou donner la liste à l'agent. À ce moment-là, les tests de catalogue existants (`tests/run.luau`, lot 16/18 : fiche ShopInfo, vendeur, liste des achats documentés) exigeront aussi une fiche et un vendeur pour ces produits : c'est une petite étape à faire avec les ids, puis `python3 roblox/tools/build_place.py`.
+Fait le 2026-12-13 : ids recopiés dans `Config.PROTECTION_IDS` ; fiches `ShopInfo`, vendeur (Combat & vol), catalogue documenté (`PUBLICATION.md`) et tests (`tests/protections.luau` : indisponibilité testée avec un id forcé à 0 dans une config patchée, puis invite et reçu avec les vrais ids) mis à jour.
 
 ## Pourquoi ces prix (équilibre pièces / Robux)
 

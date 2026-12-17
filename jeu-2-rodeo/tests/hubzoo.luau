@@ -119,11 +119,20 @@ do
 	check("boundsOf : piece tournee (10 x 4 -> 4 x 10)", math.abs(bt.sx - 4) < 1e-6 and math.abs(bt.sz - 10) < 1e-6)
 end
 
+-- Ancienne grille 4 x 6 (bateaux FBX d'etape, abandonnes a la refonte C1) : gardee ici pour tester l'algorithme de camera.
+local function legacyPenOffset(i)
+	local idx = math.clamp(math.floor(i), 1, 24) - 1
+	return ({ -25.5, -8.5, 8.5, 25.5 })[idx % 4 + 1], ({ -12, 0, 12, 24, 36, 48 })[math.floor(idx / 4) + 1]
+end
+
 -- 2. BATEAU : 3 etapes importees a 100x ---------------------------------------------------------------------------------
 -- Coque elliptique (rx, ry de make_structures.py) : longueur selon Z dans le modele d'origine.
 local STAGES = { { rx = 8, ry = 18, h = 18 }, { rx = 13.5, ry = 26, h = 24 }, { rx = 17, ry = 36, h = 30 } }
+-- mesures des anciens bateaux FBX (make_structures.py, ids dans Assets.Legacy.Boat) : Assets.Boat porte desormais les
+-- bateaux du lot V5 (mesures en metres, tests/art_bateau.luau)
+local LEGACY_BOAT = { { Deck = 4, Length = 38.6 }, { Deck = 5, Length = 55.5 }, { Deck = 6, Length = 76.4 } }
 for i, st in ipairs(STAGES) do
-	local info = Assets.Boat[i]
+	local info = LEGACY_BOAT[i]
 	local L, W = info.Length * 100, st.rx * 2 * 100
 	local boat = fakeModel({
 		fakePart(0, st.h * 50, 0, W, st.h * 100, L, "Coque"),
@@ -151,7 +160,7 @@ for i, st in ipairs(STAGES) do
 	-- les 12 enclos du pont (coins compris) dans l'ellipse de la coque
 	local inside = true
 	for p = 1, 12 do
-		local ox, oz = Hub.penOffset(p)
+		local ox, oz = legacyPenOffset(p)
 		for _, sx in ipairs({ -5.5, 5.5 }) do
 			for _, sz in ipairs({ -5.5, 5.5 }) do
 				local x, z = ox + sx, oz + sz
@@ -205,16 +214,35 @@ do
 
 	local boat = fs.readFile("src/ServerScriptService/Services/BoatFactory.lua")
 	check(
-		"BoatFactory : bateau importe mis a l'echelle (placeStage) avec repli",
-		boat:find("BoatFactory.placeStage(stage", 1, true) ~= nil and boat:find("buildHull(model", 1, true) ~= nil
+		"BoatFactory : scene procedurale ZooDeck (coque, canon de depart, ciel, parcelles) avec repli",
+		boat:find("ZooDeck.boatPlan(rows, tier)", 1, true) ~= nil
+			and boat:find("ZooDeck.cannonPlan(rows)", 1, true) ~= nil
+			and boat:find("ZooDeck.skyPlan(rows", 1, true) ~= nil
+			and boat:find("ZooDeck.penPlan(entry", 1, true) ~= nil -- P3 : penPlan(entry, true) (stades)
+			and boat:find("buildHull(model", 1, true) ~= nil
 	)
 	check(
-		"BoatFactory : enclos importes mis a l'echelle (placePen) avec repli",
-		boat:find("BoatFactory.placePen(penModel", 1, true) ~= nil
+		"BoatFactory : promenade bornee au rectangle de l'enclos (HubWanderHX / HZ)",
+		boat:find('SetAttribute("HubWanderHX"', 1, true) ~= nil
+			and boat:find('SetAttribute("HubWanderHZ"', 1, true) ~= nil
 	)
 	check(
 		"BoatFactory : animaux marques pour la promenade (HubPen)",
 		boat:find('SetAttribute("HubPen"', 1, true) ~= nil
+	)
+	-- retours 2 zoo : plusieurs animaux par enclos (un par variante possedee), chacun dans sa cellule ; les plus proches de
+	-- la camera sont articules et marchent (etat local), les autres gardent une pose figee
+	check(
+		"BoatFactory : variantes possedees ajoutees par growHerds (cellules ZooHerd, budget, rigs)",
+		boat:find("function BoatFactory.growHerds(", 1, true) ~= nil
+			and boat:find("ZooHerd.allocate(asks, ZooHerd.AnimalPartBudget)", 1, true) ~= nil
+			and boat:find("ZooHerd.rigPick(candPoints, cam, ZooHerd.RigMax)", 1, true) ~= nil
+	)
+	local hubZooSrc = fs.readFile("src/StarterPlayer/StarterPlayerScripts/HubZoo.lua")
+	check(
+		"HubZoo : animaux articules du zoo -> marche / repos en attribut LOCAL",
+		hubZooSrc:find('GetAttribute("ZooRig")', 1, true) ~= nil
+			and hubZooSrc:find('SetAttribute("AnimState", want)', 1, true) ~= nil
 	)
 	local loader = fs.readFile("src/ServerScriptService/Services/AssetLoader.lua")
 	check(
@@ -227,7 +255,11 @@ do
 		"client : camera du zoo centree sur les enclos (frameZoo + hubCenter)",
 		client:find("HubCamera.frameZoo({ x = c.X", 1, true) ~= nil
 	)
-	check("client : fondu au depart (HubZoo.transition)", client:find("hubState.zoo.transition", 1, true) ~= nil)
+	-- retours v95 (R8) : le fondu du depart attend la nouvelle piste (HubZoo.revealRun) au lieu du flash immediat
+	check(
+		"client : fondu au depart, leve quand la piste est la (HubZoo.revealRun)",
+		client:find("hubState.zoo.revealRun", 1, true) ~= nil
+	)
 	local zoo = fs.readFile("src/StarterPlayer/StarterPlayerScripts/HubZoo.lua")
 	check(
 		"HubZoo : cavalier cache au zoo (LocalTransparencyModifier 1)",
@@ -248,7 +280,7 @@ do
 	}
 	local pens = {}
 	for p = 1, 12 do
-		local ox, oz = Hub.penOffset(p)
+		local ox, oz = legacyPenOffset(p)
 		local cx, cz = ORIGIN.x + ox, ORIGIN.z + oz
 		table.insert(boxes, { cx - 5.5, deckY, cz - 5.5, cx + 5.5, deckY + 0.4, cz + 5.5 })
 		table.insert(boxes, { cx - 5, deckY, cz + 1, cx - 1, deckY + 4.5, cz + 5 })
@@ -256,7 +288,7 @@ do
 	end
 	for _, case in ipairs({ { 12, 1280, 700, 8 }, { 12, 390, 844, 3 }, { 4, 1920, 1080, 4 }, { 2, 932, 430, 2 } }) do
 		local n, w, h, minSeen = case[1], case[2], case[3], case[4]
-		local foot = HubScene.footprint(n, Hub.PenRows, #Hub.PenColumns)
+		local foot = HubScene.footprint(n, { -12, 0, 12, 24, 36, 48 }, 4)
 		local center = { x = ORIGIN.x + foot.cx, y = deckY, z = ORIGIN.z + foot.cz }
 		local pose = HubCamera.frameZoo(center, foot.span, boxes, w, h)
 		local rel = { pose.Position.x - pose.Look.x, pose.Position.y - pose.Look.y, pose.Position.z - pose.Look.z }
@@ -356,6 +388,21 @@ do
 		table.concat(RenderDiag.hubVerdict({}), ","):find("NO_BOAT", 1, true) ~= nil
 	)
 	check("HubDiag : releve vide formate sans erreur", pcall(RenderDiag.hubFormat, {}))
+	-- refonte C1 : zoo procedural
+	local proc = table.clone(good)
+	proc.BoatSource, proc.Pens, proc.Slots, proc.Free, proc.DeckLen = "procedural", 6, 6, 5, 52
+	proc.PartCount, proc.PartBudget, proc.LaunchCannon = 180, 440, true
+	local pl = RenderDiag.hubFormat(proc)
+	check("HubDiag C1 : verdict OK", pl:find("verdict=OK", 1, true) ~= nil)
+	for _, k in ipairs({ "pens=6/6", "free=5", "deckLen=52", "scene=180/440", "launchCannon=1" }) do
+		check("HubDiag C1 : champ " .. k, pl:find(k, 1, true) ~= nil)
+	end
+	local broken = table.clone(proc)
+	broken.LaunchCannon, broken.Pens, broken.PartCount = false, 4, 999
+	local bv = table.concat(RenderDiag.hubVerdict(broken), ",")
+	for _, code in ipairs({ "NO_LAUNCH_CANNON", "PENS_MISSING", "PARTS_OVER" }) do
+		check("HubDiag C1 : code " .. code, bv:find(code, 1, true) ~= nil)
+	end
 	check(
 		"HubDiag : 1 s apres l'arrivee, toutes les 5 s pendant 20 s",
 		RenderDiag.HubFirstDelay == 1 and RenderDiag.HubInterval == 5 and RenderDiag.HubDuration == 20

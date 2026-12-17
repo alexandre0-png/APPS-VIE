@@ -23,21 +23,23 @@ end
 -- catalogue : 8 especes, valeurs de la proposition de gestion (vitesse, colere, capture, zoo)
 -- 14 especes d'origine + 6 de Jungle + 4 Desert + 3 Canyon violet + 4 Neige = 31, puis lot 3 « iles » : + 9 Glacier
 -- + 10 Polar + 12 Antique (Olympe 4, Grande Muraille 8) = 62 (les 11 especes des regions en sommeil restent au catalogue)
+-- atelier felins : + Flamant (Savane), Bison (Glacier), Chameau (Grande Muraille) = 65
 check(
-	"62 especes au catalogue",
+	"65 especes au catalogue",
 	(function()
 		local n = 0
 		for _ in pairs(A) do
 			n += 1
 		end
-		return n == 62
+		return n == 65
 	end)()
 )
 local expected = {
-	Buffalo = { Speed = 38, AngerTime = 12, TameTime = 2, ZooPerMin = 2 },
-	Zebra = { Speed = 48, AngerTime = 9, TameTime = 2, ZooPerMin = 2 },
+	-- equilibrage v112 (T3) : vitesse montee du buffle 38 -> 42 (« trop lent »), du zebre 48 -> 36 (« trop rapide »)
+	Buffalo = { Speed = 42, AngerTime = 12, TameTime = 2, ZooPerMin = 2 },
+	Zebra = { Speed = 36, AngerTime = 9, TameTime = 2, ZooPerMin = 2 },
 	Giraffe = { Speed = 40, AngerTime = 13, TameTime = 3, ZooPerMin = 4 },
-	Elephant = { Speed = 30, AngerTime = 16, TameTime = 4, ZooPerMin = 8 },
+	Elephant = { Speed = 30, AngerTime = 9, TameTime = 4, ZooPerMin = 8 }, -- v98 S13 : s'enerve vite (avant 16)
 	Gorilla = { Speed = 38, AngerTime = 14, TameTime = 2, ZooPerMin = 3 },
 	Crocodile = { Speed = 36, AngerTime = 13, TameTime = 2, ZooPerMin = 3 },
 	Tiger = { Speed = 55, AngerTime = 10, TameTime = 4, ZooPerMin = 9 },
@@ -50,7 +52,8 @@ for name, e in pairs(expected) do
 		a ~= nil
 			and a.Speed == e.Speed
 			and a.AngerTime == e.AngerTime
-			and a.TameTime == e.TameTime
+			and a.CaptureLevel == e.TameTime -- difficulte du catalogue (TameTime = difficulte + 1 s, refonte B)
+			and a.TameTime == e.TameTime + 1
 			and a.ZooPerMin == e.ZooPerMin
 	)
 end

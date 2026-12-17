@@ -9,6 +9,7 @@ local ZooSave = require("../src/ReplicatedStorage/WildRush/ZooSave")
 local Actions = require("../src/ReplicatedStorage/WildRush/ZooActions")
 local ShopCatalog = require("../src/ReplicatedStorage/WildRush/ShopCatalog")
 local Purchases = require("../src/ReplicatedStorage/WildRush/Purchases")
+local Launch = require("../src/ReplicatedStorage/WildRush/Launch")
 
 local passed, failed = 0, 0
 local function check(name: string, cond: boolean)
@@ -78,14 +79,15 @@ end
 do
 	local pack = ShopCatalog.byKey("FirstRodeoPack")
 	check("catalogue : le pack livre un decor exclusif connu, en plus des pieces et de la Mule", pack ~= nil and pack.Grant.BonusDecor == "FirstRodeoPack" and ZooData.BonusDecor[pack.Grant.BonusDecor] ~= nil and pack.Grant.Coins == 10000 and pack.Grant.MuleDays == 7)
-	check("catalogue : le contenu affiche mentionne le decor", (function()
+	-- le contenu affiche ne mentionne le decor que s'il est visible (ZOO_TABS_ADVANCED, pose dans CONSTRUIRE)
+	check("catalogue : le contenu affiche mentionne le decor si et seulement si ZOO_TABS_ADVANCED", (function()
 		for _, line in ipairs(pack.Perks) do
-			if string.find(line, "Totem du premier rodéo", 1, true) then
+			if string.find(line, "Totem du premier rodéo", 1, true) or string.find(line, "décoration", 1, true) then
 				return true
 			end
 		end
 		return false
-	end)())
+	end)() == Launch.on("ZOO_TABS_ADVANCED"))
 	check("catalogue : valide (aucune erreur)", #ShopCatalog.validate() == 0)
 	local decision = Purchases.decide({ PurchaseId = "r1", ProductId = pack.Id, PlayerId = 1 }, {}, nil, nil)
 	check("recu : la decision porte le decor", decision.Decision == "Granted" and decision.Grant.BonusDecor == "FirstRodeoPack")
@@ -108,12 +110,13 @@ do
 	local early = Actions.handle(s, { action = "calendarReward", day = 30 }, { now = T0 + 5 * DAY, coins = 0, rewardMult = 1 })
 	check("jour 30 pas encore ouvert : refuse, aucun decor", early.ok == false and (s.inventory[DAY30] or 0) == 0 and s.bonusGrants.CalendarDay30 == nil)
 	local r30 = Actions.handle(s, { action = "calendarReward", day = 30 }, ctx)
-	check("jour 30 : pieces (1500) ET decor exclusif", r30.ok and r30.gained == 1500 and s.inventory[DAY30] == 1 and s.bonusGrants.CalendarDay30 == true)
+	-- (calendrier de retour : pieces du jour 30 reduites de 1 500 a 200, Jeu-2-Rodeo-IMPL-CALENDRIER.md)
+	check("jour 30 : pieces (200) ET decor exclusif", r30.ok and r30.gained == 200 and s.inventory[DAY30] == 1 and s.bonusGrants.CalendarDay30 == true)
 	local again = Actions.handle(s, { action = "calendarReward", day = 30 }, ctx)
 	check("jour 30 reclame deux fois : ni pieces ni decor", again.ok == false and s.inventory[DAY30] == 1)
 	-- cycle suivant : la recompense en pieces revient, le decor ne se re-livre pas
 	local next = Actions.handle(s, { action = "calendarReward", day = 30 }, { now = T0 + 30 * DAY + 29 * DAY, coins = 0, rewardMult = 1 })
-	check("cycle suivant : pieces a nouveau, decor jamais re-livre", next.ok and next.gained == 1500 and s.inventory[DAY30] == 1)
+	check("cycle suivant : pieces a nouveau, decor jamais re-livre", next.ok and next.gained == 200 and s.inventory[DAY30] == 1)
 	-- jour 30 par la decoration gratuite du jour : la recompense accompagne la prise
 	local t = ZooState.new(T0)
 	local entry = ZooData.Calendar[30]

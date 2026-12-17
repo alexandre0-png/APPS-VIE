@@ -4,6 +4,10 @@ local InsertService = game:GetService("InsertService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PartColor = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("PartColor"))
 local HubScene = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("HubScene"))
+local AssetGauge = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("AssetGauge"))
+local Launch = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("Launch"))
+local VariantColor = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("VariantColor"))
+local VariantPalette = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("VariantPalette"))
 
 local AssetLoader = {}
 local cache = {} -- [id] = modele (gabarit, jamais parente) ou false si echec
@@ -24,6 +28,64 @@ function AssetLoader.colorize(model: Instance): number
 		end
 	end
 	return n
+end
+
+-- Attributs de variante et eclat dore (Buffle dore, Legendaires) : modeles approuves ET formes procedurales.
+function AssetLoader.markVariant(model: Instance, variant)
+	if not variant then
+		return
+	end
+	model:SetAttribute("VariantId", variant.Id)
+	model:SetAttribute("VariantPalette", VariantColor.encode(variant))
+	local glow = VariantColor.glows(variant)
+	model:SetAttribute("VariantGlow", glow)
+	if glow and not model:FindFirstChild("VariantGlow", true) then
+		local host = model:IsA("Model") and model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+		if host then
+			local light = Instance.new("PointLight")
+			light.Name = "VariantGlow"
+			light.Color = Color3.fromRGB(255, 210, 90)
+			light.Brightness = 1.2
+			light.Range = 10
+			light.Parent = host
+		end
+	end
+end
+
+-- VARIANTE VISIBLE (retour v95 R9) : point d'entree UNIQUE des montures, des animaux sauvages et des animaux du zoo.
+-- VariantPalette.recolor (palette V5 par piece, sinon recoloration generique, sinon teinte de repli), puis attributs
+-- repliques et eclat (markVariant). Une texture importee (TextureID, SurfaceAppearance) masquerait Part.Color : elle est
+-- retiree des pieces d'une variante non Base. Attribut « VariantParts » = pieces recolorees (diagnostic Studio) ; une ligne
+-- « [Variant] » par variante sous Launch DIAGNOSTICS. Renvoie le nombre de pieces recolorees et le mode.
+local variantLogged = {}
+function AssetLoader.applyVariant(model: Instance, species: string, variant)
+	if not model or not variant then
+		return 0, "base"
+	end
+	if not VariantColor.isBase(variant) then
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("SurfaceAppearance") then
+				pcall(d.Destroy, d)
+			elseif d:IsA("MeshPart") then
+				pcall(function()
+					if d.TextureID ~= "" then
+						d.TextureID = ""
+					end
+				end)
+			end
+		end
+	end
+	local ok, n, mode = pcall(VariantPalette.recolor, model, species, variant, Color3.fromRGB)
+	if not ok then
+		n, mode = 0, "error"
+	end
+	pcall(AssetLoader.markVariant, model, variant)
+	model:SetAttribute("VariantParts", n)
+	if Launch.on("DIAGNOSTICS") and not variantLogged[variant.Id] then
+		variantLogged[variant.Id] = true
+		print(string.format("[Variant] %s pieces=%d mode=%s", tostring(variant.Id), n, tostring(mode)))
+	end
+	return n, mode
 end
 
 function AssetLoader.template(id: number)
@@ -97,6 +159,33 @@ function AssetLoader.placeBottomAt(model: Instance, pos: Vector3): boolean
 	local shift = pos - Vector3.new(b.cx, b[2], b.cz)
 	model:PivotTo(model:GetPivot() + shift)
 	return true
+end
+
+-- GARDE-FOU UNIQUE (audit final E, AssetGauge) : pivot centre-bas oriente -Z, echelle relative vers la cible de la
+-- famille (Animal, Boss, Decor, Structure, Visitor, Icon), nouvelle mesure, physique par famille, streaming Atomic des
+-- modeles articules, ligne [AssetGauge] sous Launch DIAGNOSTICS. Retour : le modele (conforme) ou nil ; hors gabarit,
+-- le modele est DETRUIT (sauf opts.Keep) et un seul warn est emis par id : l'appelant garde sa forme procedurale.
+function AssetLoader.guard(model: Instance?, family: string, opts: { [string]: any }?)
+	if not model then
+		return nil, { Reason = "absent" }
+	end
+	local ok, info = AssetGauge.guard(model, family, opts, {
+		CFrame = CFrame,
+		Enum = Enum,
+		warn = not (opts and opts.Silent) and warn or nil,
+		print = print,
+		Diag = Launch.on("DIAGNOSTICS"),
+	})
+	if ok then
+		return model, info
+	end
+	if not (opts and opts.Keep) then
+		pcall(function()
+			model:Destroy()
+		end)
+		return nil, info
+	end
+	return model, info
 end
 
 -- Decor : ancre, sans collision, ni requete (rayon de camera, lasso), ni contact. Les pieces dont le nom commence par

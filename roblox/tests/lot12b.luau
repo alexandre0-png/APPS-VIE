@@ -168,7 +168,7 @@ return function(env)
 		return BR.makeCard(Config, kind, ctx, BR.rng(1))
 	end
 	check("Pièces étage 7, revenu 100/s, 1re victoire : max(500, 100 x 90 x 1,7) x 2 = 30 600", val("coins", { floor = 7, income = 100, mode = "first" }).amount == 30600)
-	check("Pièces : plancher de 500 ; répétée x0,5 = 250 ; PNJ x0,6 = 300", val("coins", { floor = 1, income = 0, mode = "normal" }).amount == 500 and val("coins", { floor = 1, income = 0, mode = "repeat" }).amount == 250 and val("coins", { floor = 0, income = 0, mode = "npc" }).amount == 300)
+	check("Pièces : plancher de 100 (500 -> 100 le 2026-12-13 : Config.EARLY_ECONOMY) ; répétée x0,5 = 50 ; PNJ x0,6 = 60", val("coins", { floor = 1, income = 0, mode = "normal" }).amount == 100 and val("coins", { floor = 1, income = 0, mode = "repeat" }).amount == 50 and val("coins", { floor = 0, income = 0, mode = "npc" }).amount == 60)
 	check("Expérience : 30 + 10 f (étage 7 = 100 ; x2 première = 200 ; x0,5 = 50 ; PNJ étage 0 = 18)", val("xp", { floor = 7, mode = "normal" }).amount == 100 and val("xp", { floor = 7, mode = "first" }).amount == 200 and val("xp", { floor = 7, mode = "repeat" }).amount == 50 and val("xp", { floor = 0, mode = "npc" }).amount == 18)
 	check("Vitesse : 2 + f // 5 (étage 7 = 3 ; première = 6 ; répétée = 1 (plancher 1) ; étage 45 = 11)", val("speed", { floor = 7, mode = "normal" }).amount == 3 and val("speed", { floor = 7, mode = "first" }).amount == 6 and val("speed", { floor = 7, mode = "repeat" }).amount == 1 and val("speed", { floor = 45, mode = "normal" }).amount == 11)
 	local effOk = true

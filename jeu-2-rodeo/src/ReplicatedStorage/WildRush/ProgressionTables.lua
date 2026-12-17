@@ -238,7 +238,7 @@ Tables.JungleLevelNames = {
 	"Rivière aux hippopotames",
 	"Lianes et marais",
 	"Cœur de la jungle",
-	"L'anaconda ancestrale",
+	"L’anaconda ancestrale",
 }
 
 function Tables.buildJungle(capSpecies: boolean, capRuns: boolean, limit: number?)
@@ -366,9 +366,9 @@ end
 
 -- Noms des 5 niveaux (document economie V2, sections 3.3 a 3.5).
 Tables.LevelNames = {
-	Glacier = { "Contreforts", "Cols venteux", "Glaciers suspendus", "Crête des aigles", "L'aigle ancestral" },
-	Polar = { "Premières neiges", "La banquise", "Aurores", "Blizzard", "L'ours polaire ancestral" },
-	Antique = { "Les ruines", "La Grande Muraille", "Le temple", "Le labyrinthe", "L'hydre ancestrale" },
+	Glacier = { "Contreforts", "Cols venteux", "Glaciers suspendus", "Crête des aigles", "L’aigle ancestral" },
+	Polar = { "Premières neiges", "La banquise", "Aurores", "Blizzard", "L’ours polaire ancestral" },
+	Antique = { "Les ruines", "La Grande Muraille", "Le temple", "Le labyrinthe", "L’hydre ancestrale" },
 }
 
 local FULL = {
@@ -412,224 +412,294 @@ Tables.Legacy = {
 --   Explorations / SpeciesDiscovered (= rencontrees) / SpeciesCaptured / VariantsDiscovered / CoinsEarned : cumuls de l'ile ;
 --   RunDistinctAnimals Min = N animaux montes dans UNE exploration ; RunDistance Min = m, Target = N explorations ;
 --   RunSwaps Min = K changements, Target = N explorations ; RunSurvival Min = s ; CleanRuns : sans seconde chance ;
---   HabitatsAtLevel Min = niveau, Target = N habitats de l'ile ; BossDefeated : boss final (niveau 5).
+--   HabitatsAtLevel Min = niveau, Target = N habitats de l'ile ; BossDefeated : boss final (niveau 5) ;
+--   HabitatUpgrades Target = N ameliorations des habitats de l'ile (somme niveau - 1) ; HabitatLevel Species, Target =
+--   habitat d'une espece au niveau >= Target (IMPL-HABITATS-NIVEAUX).
 -- Jamais d'espece Legendaire obligatoire (regle de rarete) ; les cibles d'especes restent atteignables (tests).
 -- ====================================================================================================================
 -- BEGIN V2 DATA
 local V2_OBJECTIVES = {
 	Savanna = {
 		{
-			{ Kind = "Explorations", Target = 4 },
-			{ Kind = "SpeciesCaptured", Target = 3 },
+			{ Kind = "Explorations", Target = 2 },
+			{ Kind = "SpeciesCaptured", Target = 2 },
+			{ Kind = "RunDistance", Min = 300, Target = 1 },
 		},
 		{
-			{ Kind = "SpeciesDiscovered", Target = 6 },
 			{ Kind = "Explorations", Target = 7 },
-			{ Kind = "HabitatsAtLevel", Min = 2, Target = 1 },
+			{ Kind = "SpeciesDiscovered", Target = 4 },
+			{ Kind = "SpeciesCaptured", Target = 3 },
+			{ Kind = "RunDistance", Min = 500, Target = 1 },
+			{ Kind = "HabitatLevel", Species = "Buffalo", Target = 2 },
 		},
 		{
-			{ Kind = "Explorations", Target = 10 },
-			{ Kind = "SpeciesCaptured", Target = 6 },
+			{ Kind = "Explorations", Target = 18 },
+			{ Kind = "SpeciesDiscovered", Target = 6 },
+			{ Kind = "SpeciesCaptured", Target = 5 },
+			{ Kind = "RunDistinctAnimals", Min = 4, Target = 1 },
+			{ Kind = "RunDistance", Min = 1000, Target = 2 },
 		},
 		{
+			{ Kind = "Explorations", Target = 52 },
 			{ Kind = "SpeciesDiscovered", Target = 9 },
+			{ Kind = "SpeciesCaptured", Target = 8 },
 			{ Kind = "RunDistinctAnimals", Min = 5, Target = 1 },
-			{ Kind = "Explorations", Target = 15 },
+			{ Kind = "RunDistance", Min = 1000, Target = 4 },
+			{ Kind = "CleanRuns", Target = 5 },
+			{ Kind = "VariantsDiscovered", Target = 1 },
+			{ Kind = "HabitatLevel", Species = "Elephant", Target = 3 },
+			{ Kind = "HabitatUpgrades", Target = 8 },
 		},
 		{
+			{ Kind = "Explorations", Target = 112 },
 			{ Kind = "SpeciesDiscovered", Target = 10 },
-			{ Kind = "SpeciesCaptured", Target = 8 },
-			{ Kind = "Explorations", Target = 20 },
+			{ Kind = "SpeciesCaptured", Target = 9 },
+			{ Kind = "RunDistinctAnimals", Min = 6, Target = 1 },
+			{ Kind = "RunDistance", Min = 1500, Target = 3 },
+			{ Kind = "VariantsDiscovered", Target = 3 },
+			{ Kind = "CoinsEarned", Target = 12000 },
+			{ Kind = "HabitatUpgrades", Target = 20 },
 			{ Kind = "BossDefeated", Target = 1 },
 		},
 	},
 	Jungle = {
 		{
-			{ Kind = "Explorations", Target = 5 },
+			{ Kind = "Explorations", Target = 20 },
 			{ Kind = "SpeciesDiscovered", Target = 4 },
 			{ Kind = "SpeciesCaptured", Target = 3 },
 			{ Kind = "RunDistinctAnimals", Min = 4, Target = 1 },
-			{ Kind = "CoinsEarned", Target = 750 },
+			{ Kind = "CoinsEarned", Target = 2250 },
+			{ Kind = "HabitatUpgrades", Target = 2 },
 		},
 		{
-			{ Kind = "Explorations", Target = 10 },
+			{ Kind = "Explorations", Target = 53 },
 			{ Kind = "SpeciesDiscovered", Target = 6 },
 			{ Kind = "SpeciesCaptured", Target = 5 },
 			{ Kind = "RunDistinctAnimals", Min = 5, Target = 1 },
-			{ Kind = "CoinsEarned", Target = 2000 },
-			{ Kind = "RunDistance", Min = 1000, Target = 2 },
-			{ Kind = "HabitatsAtLevel", Min = 2, Target = 1 },
+			{ Kind = "CoinsEarned", Target = 6000 },
+			{ Kind = "RunDistance", Min = 1000, Target = 4 },
+			{ Kind = "HabitatLevel", Species = "Gorilla", Target = 3 },
+			{ Kind = "HabitatUpgrades", Target = 6 },
 		},
 		{
-			{ Kind = "Explorations", Target = 15 },
+			{ Kind = "Explorations", Target = 100 },
 			{ Kind = "SpeciesDiscovered", Target = 10 },
 			{ Kind = "SpeciesCaptured", Target = 7 },
 			{ Kind = "RunDistinctAnimals", Min = 6, Target = 1 },
-			{ Kind = "CoinsEarned", Target = 4000 },
-			{ Kind = "RunDistance", Min = 1500, Target = 3 },
+			{ Kind = "CoinsEarned", Target = 12000 },
+			{ Kind = "RunDistance", Min = 1500, Target = 6 },
 			{ Kind = "RunSurvival", Min = 45, Target = 1 },
+			{ Kind = "HabitatUpgrades", Target = 12 },
 		},
 		{
-			{ Kind = "Explorations", Target = 25 },
+			{ Kind = "Explorations", Target = 161 },
 			{ Kind = "SpeciesCaptured", Target = 9 },
-			{ Kind = "RunSwaps", Min = 7, Target = 5 },
+			{ Kind = "RunSwaps", Min = 7, Target = 10 },
 			{ Kind = "RunDistinctAnimals", Min = 7, Target = 1 },
-			{ Kind = "CoinsEarned", Target = 7500 },
-			{ Kind = "RunDistance", Min = 2000, Target = 5 },
-			{ Kind = "CleanRuns", Target = 3 },
+			{ Kind = "CoinsEarned", Target = 22500 },
+			{ Kind = "RunDistance", Min = 2000, Target = 10 },
+			{ Kind = "CleanRuns", Target = 8 },
 			{ Kind = "VariantsDiscovered", Target = 3 },
-			{ Kind = "HabitatsAtLevel", Min = 3, Target = 2 },
+			{ Kind = "HabitatLevel", Species = "Hippo", Target = 4 },
+			{ Kind = "HabitatUpgrades", Target = 18 },
 		},
 		{
-			{ Kind = "Explorations", Target = 40 },
+			{ Kind = "Explorations", Target = 260 },
 			{ Kind = "SpeciesDiscovered", Target = 10 },
 			{ Kind = "SpeciesCaptured", Target = 10 },
 			{ Kind = "RunDistinctAnimals", Min = 8, Target = 1 },
-			{ Kind = "CoinsEarned", Target = 12000 },
-			{ Kind = "RunDistance", Min = 3000, Target = 5 },
-			{ Kind = "RunSwaps", Min = 10, Target = 3 },
+			{ Kind = "CoinsEarned", Target = 36000 },
+			{ Kind = "RunDistance", Min = 3000, Target = 10 },
+			{ Kind = "RunSwaps", Min = 10, Target = 6 },
 			{ Kind = "VariantsDiscovered", Target = 5 },
+			{ Kind = "HabitatUpgrades", Target = 26 },
 			{ Kind = "BossDefeated", Target = 1 },
 		},
 	},
 	Glacier = {
 		{
-			{ Kind = "Explorations", Target = 5 },
+			{ Kind = "Explorations", Target = 20 },
 			{ Kind = "SpeciesDiscovered", Target = 4 },
 			{ Kind = "SpeciesCaptured", Target = 3 },
-			{ Kind = "CoinsEarned", Target = 1500 },
+			{ Kind = "CoinsEarned", Target = 4500 },
+			{ Kind = "HabitatUpgrades", Target = 2 },
 		},
 		{
-			{ Kind = "Explorations", Target = 12 },
+			{ Kind = "Explorations", Target = 53 },
 			{ Kind = "SpeciesDiscovered", Target = 6 },
 			{ Kind = "SpeciesCaptured", Target = 5 },
 			{ Kind = "RunDistinctAnimals", Min = 5, Target = 1 },
-			{ Kind = "RunDistance", Min = 1500, Target = 2 },
-			{ Kind = "CoinsEarned", Target = 4500 },
-			{ Kind = "HabitatsAtLevel", Min = 3, Target = 1 },
+			{ Kind = "RunDistance", Min = 1500, Target = 4 },
+			{ Kind = "CoinsEarned", Target = 13500 },
+			{ Kind = "HabitatLevel", Species = "Goat", Target = 3 },
+			{ Kind = "HabitatUpgrades", Target = 6 },
 		},
 		{
-			{ Kind = "Explorations", Target = 20 },
+			{ Kind = "Explorations", Target = 100 },
 			{ Kind = "SpeciesDiscovered", Target = 8 },
 			{ Kind = "SpeciesCaptured", Target = 6 },
 			{ Kind = "RunDistinctAnimals", Min = 6, Target = 1 },
-			{ Kind = "RunDistance", Min = 2000, Target = 3 },
+			{ Kind = "RunDistance", Min = 2000, Target = 6 },
 			{ Kind = "RunSurvival", Min = 60, Target = 1 },
-			{ Kind = "CoinsEarned", Target = 9000 },
+			{ Kind = "CoinsEarned", Target = 27000 },
+			{ Kind = "HabitatUpgrades", Target = 12 },
 		},
 		{
-			{ Kind = "Explorations", Target = 32 },
+			{ Kind = "Explorations", Target = 170 },
 			{ Kind = "SpeciesCaptured", Target = 8 },
-			{ Kind = "RunSwaps", Min = 7, Target = 5 },
-			{ Kind = "RunDistance", Min = 2000, Target = 5 },
+			{ Kind = "RunSwaps", Min = 7, Target = 10 },
+			{ Kind = "RunDistance", Min = 2000, Target = 10 },
 			{ Kind = "VariantsDiscovered", Target = 4 },
-			{ Kind = "CoinsEarned", Target = 16000 },
-			{ Kind = "HabitatsAtLevel", Min = 3, Target = 3 },
+			{ Kind = "CoinsEarned", Target = 48000 },
+			{ Kind = "HabitatLevel", Species = "Yak", Target = 4 },
+			{ Kind = "HabitatUpgrades", Target = 18 },
 		},
 		{
-			{ Kind = "Explorations", Target = 45 },
+			{ Kind = "Explorations", Target = 260 },
 			{ Kind = "SpeciesDiscovered", Target = 9 },
 			{ Kind = "SpeciesCaptured", Target = 8 },
 			{ Kind = "RunDistinctAnimals", Min = 7, Target = 1 },
-			{ Kind = "RunDistance", Min = 2500, Target = 5 },
+			{ Kind = "RunDistance", Min = 2500, Target = 10 },
 			{ Kind = "VariantsDiscovered", Target = 6 },
-			{ Kind = "CoinsEarned", Target = 24000 },
+			{ Kind = "CoinsEarned", Target = 72000 },
+			{ Kind = "HabitatUpgrades", Target = 26 },
 			{ Kind = "BossDefeated", Target = 1 },
 		},
 	},
 	Polar = {
 		{
-			{ Kind = "Explorations", Target = 6 },
+			{ Kind = "Explorations", Target = 22 },
 			{ Kind = "SpeciesDiscovered", Target = 4 },
 			{ Kind = "SpeciesCaptured", Target = 4 },
-			{ Kind = "CoinsEarned", Target = 5000 },
+			{ Kind = "CoinsEarned", Target = 15000 },
+			{ Kind = "HabitatUpgrades", Target = 2 },
 		},
 		{
-			{ Kind = "Explorations", Target = 14 },
+			{ Kind = "Explorations", Target = 67 },
 			{ Kind = "SpeciesDiscovered", Target = 7 },
 			{ Kind = "SpeciesCaptured", Target = 6 },
 			{ Kind = "RunDistinctAnimals", Min = 6, Target = 1 },
-			{ Kind = "RunDistance", Min = 2000, Target = 2 },
-			{ Kind = "CoinsEarned", Target = 12000 },
-			{ Kind = "HabitatsAtLevel", Min = 3, Target = 2 },
+			{ Kind = "RunDistance", Min = 2000, Target = 4 },
+			{ Kind = "CoinsEarned", Target = 36000 },
+			{ Kind = "HabitatLevel", Species = "Seal", Target = 3 },
+			{ Kind = "HabitatUpgrades", Target = 7 },
 		},
 		{
-			{ Kind = "Explorations", Target = 25 },
+			{ Kind = "Explorations", Target = 121 },
 			{ Kind = "SpeciesDiscovered", Target = 9 },
 			{ Kind = "SpeciesCaptured", Target = 7 },
 			{ Kind = "RunDistinctAnimals", Min = 7, Target = 1 },
-			{ Kind = "RunDistance", Min = 2500, Target = 3 },
+			{ Kind = "RunDistance", Min = 2500, Target = 6 },
 			{ Kind = "RunSurvival", Min = 75, Target = 1 },
-			{ Kind = "CoinsEarned", Target = 25000 },
+			{ Kind = "CoinsEarned", Target = 75000 },
+			{ Kind = "HabitatUpgrades", Target = 13 },
 		},
 		{
-			{ Kind = "Explorations", Target = 38 },
+			{ Kind = "Explorations", Target = 200 },
 			{ Kind = "SpeciesCaptured", Target = 9 },
-			{ Kind = "RunSwaps", Min = 8, Target = 5 },
-			{ Kind = "RunDistance", Min = 3000, Target = 5 },
+			{ Kind = "RunSwaps", Min = 8, Target = 10 },
+			{ Kind = "RunDistance", Min = 3000, Target = 10 },
 			{ Kind = "VariantsDiscovered", Target = 5 },
-			{ Kind = "CleanRuns", Target = 5 },
-			{ Kind = "CoinsEarned", Target = 40000 },
-			{ Kind = "HabitatsAtLevel", Min = 4, Target = 3 },
+			{ Kind = "CleanRuns", Target = 12 },
+			{ Kind = "CoinsEarned", Target = 120000 },
+			{ Kind = "HabitatLevel", Species = "Walrus", Target = 5 },
+			{ Kind = "HabitatUpgrades", Target = 20 },
 		},
 		{
-			{ Kind = "Explorations", Target = 55 },
+			{ Kind = "Explorations", Target = 308 },
 			{ Kind = "SpeciesDiscovered", Target = 10 },
 			{ Kind = "SpeciesCaptured", Target = 9 },
 			{ Kind = "RunDistinctAnimals", Min = 8, Target = 1 },
-			{ Kind = "RunDistance", Min = 3500, Target = 5 },
+			{ Kind = "RunDistance", Min = 3500, Target = 10 },
 			{ Kind = "VariantsDiscovered", Target = 7 },
-			{ Kind = "CoinsEarned", Target = 60000 },
+			{ Kind = "CoinsEarned", Target = 180000 },
+			{ Kind = "HabitatUpgrades", Target = 28 },
 			{ Kind = "BossDefeated", Target = 1 },
 		},
 	},
 	Antique = {
 		{
-			{ Kind = "Explorations", Target = 6 },
+			{ Kind = "Explorations", Target = 24 },
 			{ Kind = "SpeciesDiscovered", Target = 4 },
 			{ Kind = "SpeciesCaptured", Target = 4 },
-			{ Kind = "CoinsEarned", Target = 7000 },
+			{ Kind = "CoinsEarned", Target = 21000 },
+			{ Kind = "HabitatUpgrades", Target = 2 },
 		},
 		{
-			{ Kind = "Explorations", Target = 16 },
+			{ Kind = "Explorations", Target = 74 },
 			{ Kind = "SpeciesDiscovered", Target = 7 },
 			{ Kind = "SpeciesCaptured", Target = 6 },
 			{ Kind = "RunDistinctAnimals", Min = 6, Target = 1 },
-			{ Kind = "RunDistance", Min = 2500, Target = 2 },
-			{ Kind = "CoinsEarned", Target = 18000 },
-			{ Kind = "HabitatsAtLevel", Min = 3, Target = 2 },
+			{ Kind = "RunDistance", Min = 2500, Target = 4 },
+			{ Kind = "CoinsEarned", Target = 54000 },
+			{ Kind = "HabitatLevel", Species = "Horse", Target = 3 },
+			{ Kind = "HabitatUpgrades", Target = 7 },
 		},
 		{
-			{ Kind = "Explorations", Target = 30 },
+			{ Kind = "Explorations", Target = 144 },
 			{ Kind = "SpeciesDiscovered", Target = 9 },
 			{ Kind = "SpeciesCaptured", Target = 8 },
 			{ Kind = "RunDistinctAnimals", Min = 7, Target = 1 },
-			{ Kind = "RunDistance", Min = 3000, Target = 3 },
+			{ Kind = "RunDistance", Min = 3000, Target = 6 },
 			{ Kind = "RunSurvival", Min = 90, Target = 1 },
-			{ Kind = "CoinsEarned", Target = 35000 },
+			{ Kind = "CoinsEarned", Target = 105000 },
+			{ Kind = "HabitatUpgrades", Target = 14 },
 		},
 		{
-			{ Kind = "Explorations", Target = 45 },
+			{ Kind = "Explorations", Target = 232 },
 			{ Kind = "SpeciesCaptured", Target = 9 },
-			{ Kind = "RunSwaps", Min = 9, Target = 5 },
-			{ Kind = "RunDistance", Min = 3500, Target = 5 },
+			{ Kind = "RunSwaps", Min = 9, Target = 10 },
+			{ Kind = "RunDistance", Min = 3500, Target = 10 },
 			{ Kind = "VariantsDiscovered", Target = 6 },
-			{ Kind = "CoinsEarned", Target = 55000 },
-			{ Kind = "HabitatsAtLevel", Min = 4, Target = 4 },
+			{ Kind = "CoinsEarned", Target = 165000 },
+			{ Kind = "HabitatLevel", Species = "Tortoise", Target = 5 },
+			{ Kind = "HabitatUpgrades", Target = 22 },
 		},
 		{
-			{ Kind = "Explorations", Target = 65 },
+			{ Kind = "Explorations", Target = 358 },
 			{ Kind = "SpeciesDiscovered", Target = 11 },
 			{ Kind = "SpeciesCaptured", Target = 10 },
 			{ Kind = "RunDistinctAnimals", Min = 8, Target = 1 },
-			{ Kind = "RunDistance", Min = 4000, Target = 5 },
+			{ Kind = "RunDistance", Min = 4000, Target = 10 },
 			{ Kind = "VariantsDiscovered", Target = 8 },
-			{ Kind = "CoinsEarned", Target = 85000 },
+			{ Kind = "CoinsEarned", Target = 255000 },
+			{ Kind = "HabitatUpgrades", Target = 30 },
 			{ Kind = "BossDefeated", Target = 1 },
 		},
 	},
 }
+local EXPLORE_MIN = {
+	Savanna = { 150, 200, 250, 250, 300 },
+	Jungle = { 300, 300, 350, 350, 400 },
+	Glacier = { 350, 350, 400, 400, 450 },
+	Polar = { 400, 400, 450, 450, 500 },
+	Antique = { 450, 450, 500, 500, 500 },
+}
 -- END V2 DATA
+
+-- EXPLORATION VALIDE (retours v103, Jeu-2-Rodeo-IMPL-RETOURS3-EXPLORATIONS.md) : une course ne compte comme
+-- exploration (objectif « Explorations », et « courses sans seconde chance ») que si elle atteint ce seuil (m), selon
+-- l'ile de la course et le niveau courant de cette ile (ile terminee = seuil du niveau 5). Seuil croissant : pas de farm
+-- de courses de 5 s ; Savane 1 tres bas (intro guidee). Copie de EXPLORE_MIN (bloc genere ci-dessus).
+Tables.ExploreMinDistance = EXPLORE_MIN
+
+-- Seuil (m) d'une exploration valide pour `islandId` au niveau `level` (1 a 5 ; au-dela, ou 99 = ile terminee : niveau 5).
+-- Ile inconnue (outils, iles en sommeil) : 0 (aucun filtrage, comportement d'avant).
+function Tables.minExploreDistance(islandId: string?, level: number?): number
+	local row = islandId and EXPLORE_MIN[islandId] or nil
+	if row == nil then
+		return 0
+	end
+	local i = math.clamp(math.floor(tonumber(level) or 1), 1, #row)
+	return row[i]
+end
+
+-- Une course de `distance` m compte-t-elle comme exploration (ile, niveau courant) ?
+function Tables.countsAsExploration(islandId: string?, level: number?, distance: number?): boolean
+	return type(distance) == "number"
+		and distance == distance
+		and distance >= Tables.minExploreDistance(islandId, level)
+end
 
 Tables.V2Names = {
 	Savanna = { "Découverte", "Exploration", "Aventurier", "Expert", "Maître de la savane" },

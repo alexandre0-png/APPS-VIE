@@ -24,14 +24,23 @@ check(
 )
 check("hauteur croissante avec la vitesse", Flight.peak(20, cfg) < Flight.peak(60, cfg))
 check("distance croissante avec la vitesse", Flight.distance(30, cfg) < Flight.distance(60, cfg))
-check("duree bornee", Flight.airTime(1e9, cfg) == f.AirMax and Flight.airTime(-5, cfg) == f.AirBase)
+-- equilibrage v112 (T6) : la duree NOMINALE plafonne a AirNominalMax (1,7 s) ; le saut adaptatif peut aller jusqu'a AirMax
+check(
+	"duree bornee",
+	Flight.airTime(1e9, cfg) == f.AirNominalMax
+		and f.AirNominalMax <= f.AirMax
+		and Flight.airTime(-5, cfg) == f.AirBase
+)
 check("hauteur bornee", Flight.peak(1e9, cfg) == f.PeakMax)
 
 -- 2. Difficulte progressive : le cercle retrecit puis se stabilise
 check("rayon initial = CatchRadius", Flight.radius(0, cfg) == f.CatchRadius)
 check(
 	"v87 : zone d'accroche raisonnable (8 a 10 studs, au lieu de ~21,7)",
-	f.CatchRadius >= 8 and f.CatchRadius <= 10 and f.RangeMin >= 6 and f.RangeMin <= f.CatchRadius
+	-- refonte A (R10) : plancher abaisse a 4 (zone d'accroche 9 -> 4,5 a 2 000 m, Difficulty) au lieu de 6..8 ;
+	-- equilibrage v112 : plancher 3,6 atteint vers 8 000 m (« 300 000 m pas facile ») : borne basse 4 -> 3,5 (plus strict
+	-- pour le joueur, pas plus indulgent)
+	f.CatchRadius >= 8 and f.CatchRadius <= 10 and f.RangeMin >= 3.5 and f.RangeMin <= f.CatchRadius
 )
 check("v87 : portee du plongeon > zone d'accroche, bornee", f.DiveRange > f.CatchRadius and f.DiveRange <= 20)
 check("rayon : distance NaN = rayon initial", Flight.radius(0 / 0, cfg) == f.CatchRadius)
@@ -83,6 +92,11 @@ check(
 )
 
 -- 6. Vol complet avec capture
+-- vitesse en l'air sans freinage au-dessus d'un animal : v0 x AirDrag^T (refonte A, R6), jamais sous AirFloor x v0
+-- (retours v95, R2 : on continue d'avancer ; avant : decroissance sans plancher)
+local function dragOnly(st, v0)
+	return math.abs(st.Speed - math.max(v0 * f.AirDrag ^ st.T, v0 * f.AirFloor)) < 1e-6
+end
 local function newFlight(speed, x, z)
 	return Flight.new({ X = x or 0, Z = z or 0, Y = 3, Speed = speed, Distance = 0 }, cfg)
 end
@@ -119,10 +133,16 @@ do
 	local log = run(st, { Dir = 0, Held = false, Specs = { far }, Animals = animals })
 	check("sans maintien : manque", st.Result == "missed")
 	check("sans maintien : aucune corde", not table.find(log, "Rope") and table.find(log, "Missed") ~= nil)
-	local expectedZ = -38 * (Flight.airTime(38, cfg) + f.Grace)
-	check("sans maintien : distance parcourue = vitesse x duree", math.abs(st.Z - expectedZ) < 38 * dt * 1.5)
+	-- refonte A (R6) : la vitesse d'avant-saut decroit en l'air (x AirDrag par seconde) : distance = integrale, plus v x t
+	local T = Flight.airTime(38, cfg) + f.Grace
+	-- retours v95 (R2) : decroissance jusqu'au plancher AirFloor puis vitesse constante
+	local tF = math.log(f.AirFloor) / math.log(f.AirDrag)
+	local expectedZ = T <= tF and -38 * (1 - f.AirDrag ^ T) / -math.log(f.AirDrag)
+		or -(38 * (1 - f.AirFloor) / -math.log(f.AirDrag) + 38 * f.AirFloor * (T - tF))
+	check("sans maintien : distance parcourue = integrale de la vitesse", math.abs(st.Z - expectedZ) < 38 * dt * 1.5)
 	check("sans maintien : retombe a la hauteur de selle", st.Y == st.BaseY and st.Height == 0)
-	check("sans animal sous soi : aucun freinage", not table.find(log, "Brake") and st.Speed == 38)
+	-- refonte A (R6) : sans freinage au-dessus d'un animal, seule la decroissance AirDrag s'applique
+	check("sans animal sous soi : aucun freinage", not table.find(log, "Brake") and dragOnly(st, 38))
 end
 
 -- 7b. v87 : au-dessus d'un animal SANS rien presser : freinage progressif puis pose dessus a la fin de l'arc
@@ -144,7 +164,9 @@ do
 	end
 	check("freinage : evenement Brake emis au-dessus de l'animal", table.find(log, "Brake") ~= nil)
 	check("freinage : la vitesse ne remonte jamais pendant le vol", monotone)
-	check("freinage : presque l'arret (<= 15 % de la vitesse du saut)", st.Speed <= 38 * 0.15 + 1e-6)
+	-- retours v95 (R2) : AVANT « presque l'arret (<= 15 %) » ; desormais on ralentit seulement un peu (75-80 %)
+	check("freinage : ralentit un peu (< 80 % de la vitesse du saut)", st.Speed < 38 * 0.8 + 1e-6)
+	check("freinage R2 v95 : jamais l'arret (>= 75 % de la vitesse du saut)", st.Speed >= 38 * f.AirMinFrac - 1e-6)
 	check("freinage : jamais sous le plancher BrakeFloor", st.Speed >= 38 * f.BrakeFloor - 1e-6)
 	check("freinage : se pose sur l'animal sans maintien", st.Result == "captured" and st.Landing == true)
 	check("freinage : cumule borne a BrakeMaxTime", st.BrakeT <= f.BrakeMaxTime + dt)
@@ -160,7 +182,11 @@ do
 		"brakeSpeed : dt NaN / negatif sans effet",
 		Flight.brakeSpeed(30, 40, 0 / 0, cfg) == 30 and Flight.brakeSpeed(30, 40, -1, cfg) == 30
 	)
-	check("brakeSpeed : constantes v87 (0,35 / plancher < 10 %)", f.BrakeFactor == 0.35 and f.BrakeFloor < 0.1)
+	-- retours v95 (R2) : AVANT constantes v87 0,35 / plancher < 10 % (arret quasi complet au-dessus d'un troupeau)
+	check(
+		"brakeSpeed : constantes v95 (freinage doux, plancher >= plancher absolu 75 %)",
+		f.BrakeFactor >= 0.8 and f.BrakeFloor >= f.AirMinFrac and f.AirMinFrac >= 0.75
+	)
 end
 
 -- 7d. Freinage : jamais au-dessus d'un obstacle (seuls les animaux comptent) ni hors de la zone d'accroche
@@ -168,11 +194,14 @@ do
 	local st = newFlight(38)
 	local side = { X = f.CatchRadius + 3, Z = -20, Name = "Zebra" } -- a cote, hors zone d'accroche
 	local log = run(st, { Dir = 0, Held = false, Specs = { side }, Animals = animals })
-	check("pas de freinage si l'animal est hors de la zone d'accroche", not table.find(log, "Brake") and st.Speed == 38)
+	check(
+		"pas de freinage si l'animal est hors de la zone d'accroche",
+		not table.find(log, "Brake") and dragOnly(st, 38)
+	)
 	local st2 = newFlight(38)
 	local taken = { X = 0, Z = -20, Name = "Zebra", Taken = true }
 	run(st2, { Dir = 0, Held = false, Specs = { taken }, Animals = animals })
-	check("pas de freinage au-dessus d'un animal deja pris", st2.Speed == 38 and st2.Result == "missed")
+	check("pas de freinage au-dessus d'un animal deja pris", dragOnly(st2, 38) and st2.Result == "missed")
 end
 
 -- 7e. v87 : PLONGEON (bouton lasso en l'air) : cible devant/en dessous acquise et atteinte en 0,25-0,4 s ; hors de portee = retombe

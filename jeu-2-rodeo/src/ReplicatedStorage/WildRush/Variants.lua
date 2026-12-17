@@ -10,7 +10,7 @@ local DATA = {
 		{ "Base", "Buffle africain", "Common", { 105, 78, 55 }, { 40, 30, 25 } },
 		{ "Cendre", "Buffle des Cendres", "Uncommon", { 120, 120, 125 }, { 55, 55, 60 } },
 		{ "Roux", "Buffle Roux", "Uncommon", { 160, 85, 45 }, { 70, 35, 20 } },
-		{ "Dore", "Buffle Doré", "Rare", { 235, 135, 40 }, { 245, 205, 70 } },
+		{ "Dore", "Buffle Doré", "Rare", { 226, 176, 48 }, { 255, 224, 110 } }, -- or franc + cornes or clair, eclat (VariantPalette.Glow)
 		{ "Nocturne", "Buffle Nocturne", "Rare", { 45, 55, 95 }, { 20, 25, 50 } },
 		{ "Sable", "Buffle de Sable", "Rare", { 215, 190, 140 }, { 150, 120, 80 } },
 		{ "Braise", "Buffle Braise", "Epic", { 215, 70, 35 }, { 255, 160, 40 } },
@@ -86,6 +86,15 @@ local DATA = {
 	},
 	Cheetah = {
 		{ "Base", "Guépard", "Common", { 215, 175, 95 }, { 120, 95, 50 } },
+	},
+	Flamingo = {
+		{ "Base", "Flamant rose", "Common", { 240, 140, 170 }, { 200, 90, 125 } },
+	},
+	Bison = {
+		{ "Base", "Bison", "Common", { 110, 75, 48 }, { 60, 40, 26 } },
+	},
+	Camel = {
+		{ "Base", "Chameau", "Common", { 205, 160, 100 }, { 150, 110, 65 } },
 	},
 	Hippo = {
 		{ "Base", "Hippopotame", "Common", { 120, 120, 135 }, { 70, 70, 82 } },
@@ -247,7 +256,7 @@ local DATA = {
 		{ "Dore", "Tigre Doré", "Uncommon", { 235, 185, 80 }, { 120, 75, 30 } },
 		{ "Sable", "Tigre des Sables", "Uncommon", { 215, 190, 140 }, { 110, 85, 55 } },
 		{ "Blanc", "Tigre Blanc", "Rare", { 245, 245, 240 }, { 80, 95, 130 } },
-		{ "Noir", "Tigre d'Ébène", "Rare", { 45, 42, 48 }, { 120, 110, 130 } },
+		{ "Noir", "Tigre d’Ébène", "Rare", { 45, 42, 48 }, { 120, 110, 130 } },
 		{ "Cuivre", "Tigre Cuivré", "Rare", { 190, 100, 50 }, { 70, 35, 20 } },
 		{ "Azur", "Tigre Azur", "Epic", { 80, 160, 235 }, { 25, 50, 110 } },
 		{ "Braise", "Tigre Braise", "Epic", { 235, 70, 40 }, { 255, 200, 60 } },
@@ -281,6 +290,7 @@ Variants.Species = {
 	"Leopard",
 	"Hyena",
 	"Cheetah",
+	"Flamingo",
 	"Hippo",
 	"Jaguar",
 	"Parrot",
@@ -306,6 +316,7 @@ Variants.Species = {
 	"Moose",
 	"Bear",
 	"Lynx",
+	"Bison",
 	"Eagle",
 	"Seal",
 	"ArcticFox",
@@ -329,6 +340,7 @@ Variants.Species = {
 	"Panda",
 	"Kirin",
 	"ChineseDragon",
+	"Camel",
 }
 Variants.List = {} -- [espece] = liste ordonnee de variantes
 Variants.ById = {} -- [id] = variante
@@ -349,6 +361,111 @@ for _, species in ipairs(Variants.Species) do
 	end
 end
 
+-- INTRODUCTION DES VARIANTES (retour v95 R9, puis EQUILIBRAGE v112 T2 « pas trop de variantes d'un coup ») : trois paliers
+-- de tirage (gate) selon la progression du joueur (Variants.gateFor) :
+--   * "intro" tant que le niveau 3 de la PREMIERE ile (Savane) n'est pas valide : seulement la variante de base et LA
+--     PREMIERE variante « Insolite » (Uncommon) de chaque espece, et celle-ci seulement IntroVariantDelay m (600) apres la
+--     distance d'apparition de son espece dans la course (Variants.gateAt : gate "base" avant) ;
+--   * "mid" ensuite, tant qu'aucune ile n'est terminee : base et variantes Insolites (aucune Rare, Epique, Legendaire) ;
+--   * nil (toutes les variantes) une fois une ile terminee : les raretes arrivent apres une ile complete.
+-- "base" : variante de base seulement (debut de course en palier "intro").
+Variants.IntroIds = {}
+for _, species in ipairs(Variants.Species) do
+	local uncommon = false
+	for _, variant in ipairs(Variants.List[species]) do
+		if variant.Rarity == "Common" then
+			Variants.IntroIds[variant.Id] = true
+		elseif variant.Rarity == "Uncommon" and not uncommon then
+			uncommon = true
+			Variants.IntroIds[variant.Id] = true
+		end
+	end
+end
+
+-- Palier de tirage pour un joueur : "intro", "mid" ou nil (toutes). islandsDone = iles terminees ; speciesOwned = especes
+-- possedees (n'ouvre plus les raretes depuis v112, garde pour compatibilite) ; firstIslandLevel = niveau d'exploration
+-- COURANT de la premiere ile (1 a 5 ; 99 = terminee ; nil = 1).
+function Variants.gateFor(islandsDone: number?, speciesOwned: number?, cfg, firstIslandLevel: number?): string?
+	local v = cfg.Variants
+	if (islandsDone or 0) >= 1 then
+		return nil
+	end
+	local until_ = v.IntroUntilLevel
+	if until_ == nil then
+		return nil
+	end
+	local level = (type(firstIslandLevel) == "number" and firstIslandLevel == firstIslandLevel) and firstIslandLevel
+		or 1
+	if level <= until_ then
+		return "intro"
+	end
+	return "mid"
+end
+
+-- Palier a une distance de course : en palier "intro", la variante Insolite d'une espece n'apparait que IntroVariantDelay m
+-- apres la distance d'apparition de l'espece (speciesMinDist, SpawnProgression) : une nouveaute a la fois.
+function Variants.gateAt(gate: string?, distance: number?, speciesMinDist: number?, cfg): string?
+	if gate ~= "intro" then
+		return gate
+	end
+	local d = (type(distance) == "number" and distance == distance) and distance or 0
+	local first = (type(speciesMinDist) == "number" and speciesMinDist == speciesMinDist) and speciesMinDist or 0
+	if d < first + (cfg.Variants.IntroVariantDelay or 0) then
+		return "base"
+	end
+	return gate
+end
+
+function Variants.allowed(variant, gate: string?): boolean
+	if gate == "intro" then
+		return Variants.IntroIds[variant.Id] == true
+	elseif gate == "base" then
+		return variant.Rarity == "Common"
+	elseif gate == "mid" then
+		return variant.Rarity == "Common" or variant.Rarity == "Uncommon"
+	end
+	return true
+end
+
+-- Fluidite (A, retour v114 « troupeaux noirs ») : un modele approuve qui ne charge pas est remplace par une forme
+-- procedurale coloree par sa variante ; une variante tres sombre (Manchot, Toucan, Tigre Noir : luminance < ReadableMin)
+-- donnait alors une silhouette NOIRE illisible sur la piste. readable() rend une copie eclaircie (Main melange vers le
+-- blanc chaud jusqu'a ReadableMin, Dark au moins 40 % de Main) ; les variantes lisibles sont rendues telles quelles.
+Variants.ReadableMin = 70 -- luminance (0-255, Rec. 709) minimale du corps d'un repli procedural
+
+local function luma(c): number
+	return 0.2126 * c[1] + 0.7152 * c[2] + 0.0722 * c[3]
+end
+
+function Variants.readable(variant)
+	local colors = type(variant) == "table" and variant.Colors
+	if type(colors) ~= "table" or type(colors.Main) ~= "table" then
+		return variant
+	end
+	local main = colors.Main
+	local l = luma(main)
+	if l >= Variants.ReadableMin then
+		return variant
+	end
+	local t = math.clamp((Variants.ReadableMin - l) / math.max(1, 228 - l), 0, 1) -- 228 : luminance du blanc chaud
+	local lifted = {}
+	for i = 1, 3 do
+		lifted[i] = math.floor(main[i] + (({ 235, 228, 214 })[i] - main[i]) * t + 0.5)
+	end
+	local dark = colors.Dark or main
+	local copy = table.clone(variant)
+	copy.Colors = {
+		Main = lifted,
+		Dark = {
+			math.max(dark[1], lifted[1] * 0.4),
+			math.max(dark[2], lifted[2] * 0.4),
+			math.max(dark[3], lifted[3] * 0.4),
+		},
+		Light = colors.Light,
+	}
+	return copy
+end
+
 function Variants.baseId(species: string): string
 	return species .. "_Base"
 end
@@ -365,10 +482,27 @@ function Variants.rarityIndex(rarity: string, cfg): number
 end
 
 -- Progression 0..1 : distance de la course + une part du meilleur record (plus on joue, plus les rares arrivent).
-function Variants.progress(runDistance: number, bestDistance: number, cfg): number
+-- level (optionnel, v95) : niveau d'exploration de l'ile courante (1 a 5, 99 = ile terminee) : + LevelCarry par niveau
+-- au-dela du premier (borne a 4 niveaux).
+function Variants.progress(runDistance: number, bestDistance: number, cfg, level: number?): number
 	local v = cfg.Variants
 	local d = math.max(runDistance or 0, 0) + math.max(bestDistance or 0, 0) * v.ProgressCarry
-	return math.clamp(d / v.RampDistance, 0, 1)
+	local extra = 0
+	if type(level) == "number" and level == level and v.LevelCarry then
+		extra = v.LevelCarry * math.clamp(math.floor(level) - 1, 0, 4)
+	end
+	return math.clamp(d / v.RampDistance + extra, 0, 1)
+end
+
+-- Rampe du DEBUT (v95, R9 « trop de variantes des le debut ») : facteur applique aux variantes non communes, StartScale a
+-- progression 0 puis croissant (courbe StartCurve) jusqu'a 1 a progression 1. Absent de cfg : 1 (ancien comportement).
+function Variants.earlyScale(progress: number, cfg): number
+	local v = cfg.Variants
+	if v.StartScale == nil then
+		return 1
+	end
+	local p = math.clamp(progress or 0, 0, 1)
+	return v.StartScale + (1 - v.StartScale) * p ^ (v.StartCurve or 1)
 end
 
 -- Variante rare (ou mieux) : rareté >= « Rare » dans cfg.Variants.Rarities.
@@ -381,9 +515,15 @@ end
 -- perk (optionnel, avantage d'habitat) : { RareMult (1 a 2), ExtraRareVariantId } ; sans perk, resultat IDENTIQUE a l'ancien.
 --   RareMult multiplie le poids des variantes Rare ou mieux ; ExtraRareVariantId ajoute a la variante rare designee une entree
 --   supplementaire (son poids de base compte une fois de plus, meme si le joueur ne l'a pas encore).
-function Variants.weight(variant, progress: number, owned, cfg, perk)
+function Variants.weight(variant, progress: number, owned, cfg, perk, gate: string?)
 	local v = cfg.Variants
+	if not Variants.allowed(variant, gate) then
+		return 0
+	end
 	local base = v.RarityBase[variant.Rarity] * (1 + v.RarityGain[variant.Rarity] * progress)
+	if variant.Rarity ~= "Common" then
+		base *= Variants.earlyScale(progress, cfg)
+	end
 	local w = base
 	if owned and owned[variant.Id] then
 		w *= v.OwnedBoost
@@ -401,7 +541,7 @@ function Variants.weight(variant, progress: number, owned, cfg, perk)
 end
 
 -- Tirage deterministe : roll dans [0, 1). Retourne la variante de `species`.
-function Variants.pick(species: string, roll: number, progress: number, owned, cfg, perk)
+function Variants.pick(species: string, roll: number, progress: number, owned, cfg, perk, gate: string?)
 	local list = Variants.List[species]
 	if not list then
 		return nil
@@ -409,8 +549,11 @@ function Variants.pick(species: string, roll: number, progress: number, owned, c
 	local total = 0
 	local weights = {}
 	for i, variant in ipairs(list) do
-		weights[i] = Variants.weight(variant, progress, owned, cfg, perk)
+		weights[i] = Variants.weight(variant, progress, owned, cfg, perk, gate)
 		total += weights[i]
+	end
+	if total <= 0 then
+		return list[1] -- audit v97 : aucun poids (gate sans variante permise) => la base, jamais la derniere (la plus rare)
 	end
 	local target = math.clamp(roll, 0, 0.999999) * total
 	for i, variant in ipairs(list) do
@@ -423,11 +566,11 @@ function Variants.pick(species: string, roll: number, progress: number, owned, c
 end
 
 -- Probabilites (pour l'interface et les tests).
-function Variants.odds(species: string, progress: number, owned, cfg, perk)
+function Variants.odds(species: string, progress: number, owned, cfg, perk, gate: string?)
 	local list = Variants.List[species] or {}
 	local total, out = 0, {}
 	for _, variant in ipairs(list) do
-		local w = Variants.weight(variant, progress, owned, cfg, perk)
+		local w = Variants.weight(variant, progress, owned, cfg, perk, gate)
 		total += w
 		out[variant.Id] = w
 	end
@@ -459,6 +602,30 @@ function Variants.ownedCount(ownedList, species: string): number
 	return n, #list
 end
 
+-- Variante la plus rare possedee d'une espece (enclos du zoo, retour v95 R9 « on ne voit que les animaux de base ») :
+-- rarete la plus haute, puis la plus loin dans la liste ; la variante de base si rien d'autre n'est possede.
+local RARITY_ORDER = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 }
+function Variants.bestOwned(ownedList, species: string)
+	local list = Variants.List[species]
+	if not list then
+		return nil
+	end
+	local have = {}
+	for _, id in ipairs(type(ownedList) == "table" and ownedList or {}) do
+		have[id] = true
+	end
+	local best, bestRank = list[1], -1
+	for i, variant in ipairs(list) do
+		if have[variant.Id] then
+			local rank = (RARITY_ORDER[variant.Rarity] or 1) * 100 + i
+			if rank > bestRank then
+				best, bestRank = variant, rank
+			end
+		end
+	end
+	return best
+end
+
 -- La mission boss d'une espece est debloquee quand assez de ses variantes sont possedees (ex. 6 sur 9).
 function Variants.bossUnlocked(ownedList, species: string, cfg): boolean
 	local owned, total = Variants.ownedCount(ownedList, species)
@@ -468,6 +635,38 @@ end
 function Variants.bossNeeded(species: string, cfg): number
 	local list = Variants.List[species] or {}
 	return math.ceil(#list * cfg.Variants.BossUnlockRatio)
+end
+
+-- Variantes POSSEDEES d'une espece, dans l'ordre d'affichage de l'enclos du zoo (retours 2 zoo : « tous les animaux et
+-- variantes dans le meme enclos ») : la base d'abord (si possedee), puis par rarete croissante, puis ordre de la liste.
+-- Retour : liste d'ids (vide si rien n'est possede ; l'appelant affiche alors la base).
+function Variants.herdOrder(ownedList, species: string): { string }
+	local list = Variants.List[species]
+	if not list then
+		return {}
+	end
+	local have = {}
+	for _, id in ipairs(type(ownedList) == "table" and ownedList or {}) do
+		have[id] = true
+	end
+	local picked = {}
+	for i, variant in ipairs(list) do
+		if have[variant.Id] then
+			local rank = variant.Key == "Base" and 0 or (RARITY_ORDER[variant.Rarity] or 1)
+			table.insert(picked, { Id = variant.Id, Rank = rank, I = i })
+		end
+	end
+	table.sort(picked, function(a, b)
+		if a.Rank ~= b.Rank then
+			return a.Rank < b.Rank
+		end
+		return a.I < b.I
+	end)
+	local out = {}
+	for _, p in ipairs(picked) do
+		table.insert(out, p.Id)
+	end
+	return out
 end
 
 return Variants

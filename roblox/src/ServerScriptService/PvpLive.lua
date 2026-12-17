@@ -51,13 +51,13 @@ function PvpLive.new(Config, Ranked, Battle, rt)
 		return Ranked.liveDay(b.live, rt.now())
 	end
 
-	-- Équipe figée à l'entrée : pets de battle.team lus dans les emplacements du profil, assainis (p, s, m seulement).
+	-- Équipe figée à l'entrée : pets de battle.team lus dans les emplacements du profil, assainis (p, s, m, x seulement).
 	local function teamOf(s)
 		local raw = {}
 		for _, idx in ipairs(s.data.battle.team or {}) do
 			local sl = type(idx) == "number" and s.data.slots[idx]
 			if type(sl) == "table" and sl.k == "p" then
-				raw[#raw + 1] = { p = sl.p, s = sl.s, m = sl.m }
+				raw[#raw + 1] = { p = sl.p, s = sl.s, m = sl.m, x = sl.x } -- audit 2 (M1) : XP copiée (niveau du pet)
 			end
 		end
 		return Ranked.sanitizeTeam(Config, raw, Config.TOWER.teamSize)
@@ -372,7 +372,7 @@ function PvpLive.new(Config, Ranked, Battle, rt)
 		A.sess[side] = s
 		s.liveSide = side
 		s.pvpPending = true
-		send(s, { k = "liveArena", seconds = cfg.waitArena })
+		send(s, { k = "liveArena", seconds = math.max(1, math.ceil(Ranked.arenaDeadline(cfg, A) - now)) }) -- audit 2 (M2) : temps réellement restant
 		return true
 	end
 

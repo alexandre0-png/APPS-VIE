@@ -179,8 +179,6 @@ return function(env)
 	check("Data : champ heist assaini (Heist.sanitize), ids des cinématiques de zone acceptés, sans changement de version", T.data:find("Heist.sanitize(Config, saved.heist", 1, true) ~= nil and T.data:find("ZoneIntro.IDS", 1, true) ~= nil)
 	T.cli = T.src("StarterPlayerScripts/Cinematics.client.lua")
 	check("Client : cinématique de zone (ZoneIntro.shouldPlay + def), bouton Passer conservé", T.cli:find("ZoneIntro.shouldPlay(", 1, true) ~= nil and T.cli:find("ZoneIntro.def(", 1, true) ~= nil and T.cli:find("Passer", 1, true) ~= nil)
-	T.mm = T.src("StarterPlayerScripts/MiniMapUi.lua")
-	check("Pas de nouveau repère de minimap (décision utilisateur) : ni salon ni zones de cinématique sur la minimap", not T.mm:find("Hall", 1, true) and not T.mm:find("ZoneIntro", 1, true))
 
 	---------------------------------------------------------------- 5. Bout en bout : vrai Main
 	suite("Vol/gardiens (5) : bout en bout (vrai Main.server.lua) : zone sûre, délai, verrou, 2 joueurs, gardien, salon du Château")
@@ -226,6 +224,7 @@ return function(env)
 		rawget(root, "__props").Position = RT.vec(c.X, c.Y, c.Z)
 	end
 	T.trigger = function(pr, p)
+		RT.pressHold(pr, p)
 		RT.fire(RT.services.ProximityPromptService, "PromptTriggered", pr, p)
 		T.sync(p)
 		RT.step(0.3)
@@ -276,10 +275,15 @@ return function(env)
 	end
 	T.steal = function(p, n, tier)
 		n.egg = tier
+		local ss = T.hooks.session(p)
+		if ss then
+			ss.iframes = 3 -- lot 27 : le loup de Mara ne doit pas interrompre le maintien du vol testé ici (test indépendant du tirage aléatoire des patrouilles)
+		end
 		T.put(p, n.pos.X, 3, n.pos.Z)
 		RT.step(0.4)
 		local pr = T.prompt(n)
 		if pr then
+			RT.pressHold(pr, p)
 			RT.fire(RT.services.ProximityPromptService, "PromptTriggered", pr, p)
 		end
 		RT.step(0.2)

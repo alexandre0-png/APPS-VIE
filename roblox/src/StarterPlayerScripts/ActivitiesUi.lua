@@ -1,6 +1,8 @@
--- ModuleScript : StarterPlayerScripts/ActivitiesUi   (LOT 23 : panneau « Activités », barre du boss, étiquettes des coffres)
+-- ModuleScript : StarterPlayerScripts/ActivitiesUi   (LOT 23 : panneau « Activités », barre du boss, carte au trésor)
 -- AFFICHAGE SEULEMENT : le serveur (ServerScriptService/Activities) envoie un instantané par le remote « Act » ; ici on le montre et on n'envoie que
--- l'action « act » ({ k = "hit" | "inc" | "snap" }), que le serveur revalide entièrement (phase, distance, délai, plafonds). Comptes à rebours : heure du
+-- l'action « act » ({ k = "hit" | "inc" | "dig" | "snap" }), que le serveur revalide entièrement (phase, distance, délai, plafonds).
+-- Carte au trésor : UNE ligne d'objectif (haut de l'écran) + un marqueur doré LOCAL sur la zone ; quand le serveur envoie `dig` (joueur tout près),
+-- un monticule LOCAL avec l'invite « Creuser » apparaît ; l'appui envoie { k = "dig" } (distance et carte revalidées par le serveur). Comptes à rebours : heure du
 -- SERVEUR de l'instantané + temps écoulé depuis sa réception (jamais l'horloge locale du joueur). Montants : texte exact calculé par le serveur.
 -- Mobile / manette : lignes et boutons du panneau commun (>= 44 px, sélection manette du panneau) ; barre du boss avec un bouton « Attaquer » de 52 px ;
 -- touche J / croix haut de la manette : ouvre l'onglet. Icônes : PNG publiées (Config.ICONS : r_coffre, r_coins_m, r_parchemin_xp, ui_epee, oeuf_r*, ...).
@@ -42,14 +44,12 @@ function ActivitiesUi.shapeKey(snap)
 		return ""
 	end
 	local bits = {}
-	for _, c in ipairs(type(snap.chests) == "table" and snap.chests or {}) do
-		bits[#bits + 1] = tostring(c.state) .. ":" .. tostring(c.uid) .. ":" .. tostring(c.opened)
-	end
+	local m = type(snap.map) == "table" and snap.map or {}
+	bits[#bits + 1] = tostring(m.state) .. ":" .. tostring(m.coins) .. ":" .. tostring(m.day)
 	local b = type(snap.boss) == "table" and snap.boss or {}
 	local i = type(snap.inc) == "table" and snap.inc or {}
 	bits[#bits + 1] = tostring(b.phase) .. ":" .. tostring(b.cur ~= nil) .. ":" .. tostring(b.day)
 	bits[#bits + 1] = tostring(i.state) .. ":" .. tostring(i.day) .. ":" .. tostring(i.pick ~= nil)
-	bits[#bits + 1] = tostring(snap.chestDay) .. ":" .. tostring(snap.th and snap.th.on)
 	return table.concat(bits, "|")
 end
 
@@ -135,28 +135,22 @@ function ActivitiesUi.start(o)
 		end
 		api.addNote("🕒 Heure du serveur (UTC) : les horaires sont les mêmes pour tous. Récompenses gratuites, contenu exact affiché avant de jouer, plafonnées par jour.")
 		if type(snap.locked) == "number" then
-			api.addNote("🔒 Activités débloquées après 20 min de jeu : encore " .. R.countdown(snap.locked) .. ". Tu peux déjà repérer les coffres et le Gardien.")
+			api.addNote("🔒 Activités débloquées après 20 min de jeu : encore " .. R.countdown(snap.locked) .. ". Tu peux déjà repérer le Gardien.")
 		end
-		-- Coffres au trésor
-		api.addNote("🧰 Coffres au trésor : " .. snap.chestDay .. " / " .. snap.chestCap .. " ouverts aujourd'hui" .. (snap.chestDay >= snap.chestCap and " (plafond atteint, retour à minuit UTC)" or ""))
-		for _, c in ipairs(snap.chests or {}) do
-			if c.state == "here" then
-				liveRow({ iconKey = c.icon, icon = c.emoji, title = c.title .. " · " .. c.name, titleColor = c.opened and COL.muted or COL.yellow,
-					btn = c.opened and "Ouvert ✓" or nil, btnColor = COL.dis },
-					function()
-						return (c.opened and "Déjà ouvert. " or ("Contenu : " .. c.reward .. ". ")) .. "Disparaît dans " .. left(c.ends) .. " · " .. where(c.x, c.z)
-					end)
-			else
-				liveRow({ iconKey = "r_coffre", icon = "🧰", title = "Prochain coffre", titleColor = COL.muted }, function()
-					return "Apparaît dans " .. left(c.at) .. " quelque part sur la carte."
-				end)
-			end
-		end
-		local th = snap.th or {}
-		liveRow({ iconKey = "ui_etoile", icon = "⭐", title = tostring(th.name) .. (th.on and " · en cours" or ""), titleColor = th.on and COL.green or nil }, function()
-			return th.on and ("Les coffres reviennent 2 fois plus vite encore " .. left(th.b) .. " (le plafond du jour ne change pas).")
-				or ("Chaque jour de 19 h à 20 h UTC : coffres 2 fois plus fréquents. Début dans " .. left(th.a) .. ".")
-		end)
+		-- Carte au trésor
+		local mp = type(snap.map) == "table" and snap.map or {}
+		liveRow({ iconKey = "r_coffre", icon = "🗺️", title = "Carte au trésor" .. (mp.state == "active" and " · en cours" or ""), titleColor = mp.state == "active" and COL.yellow or nil },
+			function()
+				local tail = " · " .. tostring(mp.day) .. " / " .. tostring(mp.cap) .. " aujourd'hui"
+				if mp.state == "active" then
+					return "Zone dorée vers " .. tostring(mp.name) .. " (" .. where(mp.cx, mp.cz) .. ") : " .. tostring(mp.hint) .. ". Trésor : " .. tostring(mp.text) .. tail
+				elseif mp.state == "wait" then
+					return "Prochaine carte possible dans " .. left(mp.nextAt) .. " (réclame une mission ou vends un pet)." .. tail
+				elseif mp.state == "cap" then
+					return "Plus de carte aujourd'hui (retour à minuit UTC)." .. tail
+				end
+				return "Réclame une mission ou vends un pet / un œuf pour recevoir une carte (une par heure)." .. tail
+			end)
 		-- Boss collectif
 		local b = snap.boss or {}
 		local fight = b.phase == "fight"
@@ -217,11 +211,15 @@ function ActivitiesUi.start(o)
 		local bar = o.make("Frame", { Name = "BossBar", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 58), Size = UDim2.fromOffset(300, 58), BackgroundColor3 = COL.panel, BackgroundTransparency = 0.1, Visible = false, ZIndex = 8 }, o.gui)
 		o.corner(bar, 12)
 		local title = o.make("TextLabel", { Name = "Title", BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 4), Size = UDim2.new(1, -78, 0, 20), Font = FONT, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = COL.yellow, Text = "", ZIndex = 9 }, bar)
+		o.make("UITextSizeConstraint", { MaxTextSize = 15, MinTextSize = 10 }, title) -- polish : nom du boss borné
+		title.TextScaled = true
 		local bg = o.make("Frame", { Name = "HpBg", Position = UDim2.fromOffset(10, 28), Size = UDim2.new(1, -78, 0, 12), BackgroundColor3 = COL.bg, ZIndex = 9 }, bar)
 		o.corner(bg, 6)
 		local hp = o.make("Frame", { Name = "Hp", Size = UDim2.fromScale(1, 1), BackgroundColor3 = COL.red, ZIndex = 10 }, bg)
 		o.corner(hp, 6)
 		local sub = o.make("TextLabel", { Name = "Sub", BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 41), Size = UDim2.new(1, -78, 0, 14), Font = Enum.Font.Gotham, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = COL.text, Text = "", ZIndex = 9 }, bar)
+		o.make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 9 }, sub)
+		sub.TextScaled = true
 		local hit = o.make("TextButton", { Name = "Hit", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.fromOffset(56, 52), BackgroundColor3 = COL.yellow, Text = "⚔️", TextSize = 26, Font = FONT, AutoButtonColor = true, Selectable = true, ZIndex = 10 }, bar)
 		o.corner(hit, 12)
 		hit.Activated:Connect(function()
@@ -248,33 +246,151 @@ function ActivitiesUi.start(o)
 		B.sub.Text = b.phase == "fight" and ("Tes coups : " .. tostring(b.hits) .. (b.hits < b.minHits and (" (" .. b.minHits .. " pour une récompense)") or " ✓") .. " · " .. left(b.endsAt)) or ("Arrive dans " .. left(b.startsAt))
 	end
 
-	---------------------------------------------------------------- Étiquettes des coffres et de la couveuse (modification LOCALE seulement)
-	local function refreshWorld()
-		local snap = S.snap
-		local folder = workspace:FindFirstChild("World")
-		folder = folder and folder:FindFirstChild("Activities")
-		if not snap or not folder then
-			return
+	---------------------------------------------------------------- Carte au trésor : ligne d'objectif, marqueur doré et monticule (tout est LOCAL)
+	pcall(function()
+		local line = o.make("TextLabel", { Name = "TreasureLine", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 122), Size = UDim2.fromOffset(300, 26), BackgroundColor3 = COL.panel,
+			BackgroundTransparency = 0.25, Font = FONT, TextSize = 15, TextColor3 = COL.yellow, Text = "", Visible = false, ZIndex = 8 }, o.gui)
+		o.corner(line, 10)
+		S.line = line
+	end)
+	local function clearMarker()
+		if S.marker then
+			pcall(function()
+				S.marker:Destroy()
+			end)
 		end
-		local byUid = {}
-		for _, c in ipairs(snap.chests or {}) do
-			if c.state == "here" then
-				byUid[c.uid] = c
+		S.marker, S.markerKey = nil, nil
+	end
+	local function clearMound()
+		if S.mound then
+			pcall(function()
+				S.mound:Destroy()
+			end)
+		end
+		S.mound, S.moundKey = nil, nil
+	end
+	local function newPart(name, props)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Anchored, p.CanCollide, p.CanTouch, p.CastShadow = true, false, false, false
+		for k, v in pairs(props) do
+			p[k] = v
+		end
+		return p
+	end
+	local function buildMarker(mp)
+		local y = type(mp.cy) == "number" and mp.cy or 0
+		local beam = newPart("TreasureMarker", { Material = Enum.Material.Neon, Color = Color3.fromRGB(255, 205, 70), Transparency = 0.55, Size = Vector3.new(1.2, 40, 1.2), CFrame = CFrame.new(mp.cx, y + 20, mp.cz) })
+		local bb = Instance.new("BillboardGui")
+		bb.Name = "Zone"
+		bb.Size = UDim2.fromOffset(150, 30)
+		bb.StudsOffset = Vector3.new(0, 22, 0)
+		bb.AlwaysOnTop = true
+		bb.LightInfluence = 0
+		bb.MaxDistance = 1200
+		local t = Instance.new("TextLabel")
+		t.BackgroundTransparency = 1
+		t.Size = UDim2.fromScale(1, 1)
+		t.Font = FONT
+		t.TextSize = 16
+		t.TextColor3 = Color3.fromRGB(255, 220, 100)
+		t.TextStrokeTransparency = 0.3
+		t.Text = "🗺️ Zone du trésor"
+		t.Parent = bb
+		bb.Adornee = beam
+		bb.Parent = beam
+		beam.Parent = workspace
+		return beam
+	end
+	local function buildMound(dig)
+		local p = newPart("TreasureMound", { Shape = Enum.PartType.Ball, Material = Enum.Material.Ground, Color = Color3.fromRGB(120, 86, 52), Size = Vector3.new(4, 4, 4),
+			CFrame = CFrame.new(dig.x, (type(dig.y) == "number" and dig.y or 0) - 1, dig.z) })
+		local pp = Instance.new("ProximityPrompt")
+		pp.Name = "Creuser"
+		pp.ActionText = "Creuser"
+		pp.ObjectText = "Trésor"
+		pp.HoldDuration = type(dig.hold) == "number" and dig.hold or 1
+		pp.MaxActivationDistance = 9
+		pp.RequiresLineOfSight = false
+		pp.KeyboardKeyCode = Enum.KeyCode.E
+		pp.GamepadKeyCode = Enum.KeyCode.ButtonX
+		pp.Triggered:Connect(function()
+			pcall(function()
+				o.RAction:FireServer("act", { k = "dig" })
+			end)
+		end)
+		pp.Parent = p
+		p.Parent = workspace
+		return p
+	end
+	local function refreshWorld()
+		local mp = S.snap and S.snap.map
+		local active = type(mp) == "table" and mp.state == "active" and type(mp.cx) == "number" and type(mp.cz) == "number"
+		if S.line then
+			S.line.Visible = active
+			if active then
+				S.line.Text = "🗺️ Trésor : " .. tostring(mp.hint) .. " · " .. tostring(mp.text)
 			end
 		end
+		if not active then
+			clearMarker()
+			clearMound()
+			return
+		end
+		local key = tostring(mp.cx) .. ":" .. tostring(mp.cz)
+		if S.markerKey ~= key then
+			clearMarker()
+			S.marker, S.markerKey = buildMarker(mp), key
+		end
+		local dig = mp.dig
+		local dkey = type(dig) == "table" and type(dig.x) == "number" and type(dig.z) == "number" and (tostring(dig.x) .. ":" .. tostring(dig.z)) or nil
+		if dkey ~= S.moundKey then
+			clearMound()
+			if dkey then
+				S.mound, S.moundKey = buildMound(dig), dkey
+			end
+		end
+	end
+
+	-- Couveuses : ligne d'état calculée ICI (R.incText, pur et testé) à partir des attributs IncState / IncTier / IncEnds de la Base, à l'heure du
+	-- SERVEUR (workspace:GetServerTimeNow) ; le serveur ne réécrit le Text qu'au changement de R.incKey (minute entière, état). Indépendant de
+	-- l'instantané : fonctionne même avant le premier « Act ». Modification LOCALE seulement.
+	local function refreshIncubators()
+		local folder = workspace:FindFirstChild("World")
+		folder = folder and folder:FindFirstChild("Activities")
+		if not folder then
+			return
+		end
+		local nowRaw = workspace:GetServerTimeNow()
+		local now = type(nowRaw) == "number" and nowRaw or os.time()
 		for _, m in ipairs(folder:GetChildren()) do
 			local base = m:FindFirstChild("Base")
-			local uid = base and base:GetAttribute("ActUid")
-			local c = uid and byUid[uid]
-			if c then
+			local state = base and base:GetAttribute("IncState")
+			if state ~= nil then
 				local lbl = base:FindFirstChild("ActLabel")
 				local sub = lbl and lbl:FindFirstChild("Sub")
-				if sub then
-					sub.Text = c.opened and "Déjà ouvert ✓" or (c.reward .. " · " .. left(c.ends))
+				local tier = base:GetAttribute("IncTier")
+				local ends = base:GetAttribute("IncEnds")
+				local txt = sub and R.incText(state, tier ~= nil and tierName(tier) or nil, ends, now)
+				if txt and sub.Text ~= txt then
+					sub.Text = txt
 				end
-				local pp = base:FindFirstChild("ActPrompt")
-				if pp then
-					pp.Enabled = not c.opened and (snap.chestDay < snap.chestCap)
+				-- refonte v3 (« Couveuse ? ») : jauge d'avancement et pastille « prêt » animées ici (R.incView, pur) ; modification LOCALE seulement
+				local v = R.incView and R.incView(nil, state, ends, now, base:GetAttribute("IncDur"))
+				local bar = lbl and lbl:FindFirstChild("Bar")
+				local fill = bar and bar:FindFirstChild("Fill")
+				local badge = lbl and lbl:FindFirstChild("Badge")
+				if v and bar and fill then
+					local show = v.frac ~= nil and v.phase ~= "empty"
+					if bar.Visible ~= show then
+						bar.Visible = show
+					end
+					if show then
+						fill.Size = UDim2.fromScale(v.frac, 1)
+					end
+				end
+				if v and badge and badge.Visible ~= v.badge then
+					badge.Visible = v.badge
 				end
 			end
 		end
@@ -309,6 +425,12 @@ function ActivitiesUi.start(o)
 			pcall(refreshLive)
 			pcall(refreshBar)
 			pcall(refreshWorld)
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(0.25) -- 4 fois par seconde : la seconde affichée suit celle du serveur sans saut visible (au plus 8 couveuses)
+			pcall(refreshIncubators)
 		end
 	end)
 

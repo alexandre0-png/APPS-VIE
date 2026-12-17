@@ -481,20 +481,6 @@ function PetAnim:Want(state)
 	return act
 end
 
--- Durée (s, vitesse 1) d'un état de combat (défaut : l'état courant) ; nil pour un état en boucle ou sans courbes.
-function PetAnim:GetDuration(state, variant)
-	local C = PetAnim.Curves
-	local st = state or self.state
-	local M = PetAnim.motion()
-	if M and PetAnim.MOTION[st] then
-		return M.duration(self.family, st, variant or self.variant)
-	end
-	if not (C and PetAnim.COMBAT[st]) then
-		return nil
-	end
-	return C.duration(self.family, st, variant or self.variants[st])
-end
-
 function PetAnim:IsBusy()
 	return self.state == "Attack1" or self.state == "Attack2" or self.state == "Hurt" or self.state == "Defend" or self.state == "Getup"
 end
@@ -593,28 +579,6 @@ function PetAnim:Step(dt)
 			local r = self.random
 			self.idleTimer = 6 + r() * 6
 			self:Play(PetAnim.FIDGETS[r(1, #PetAnim.FIDGETS)])
-		end
-	end
-end
-
--- Repos immédiat (toutes les pièces à leur pose de repos, racine comprise) et état Idle.
-function PetAnim:Reset()
-	self.state, self.t, self.variant = "Idle", 0, nil
-	self.stopAt, self.after = nil, nil
-	if self.root == nil then
-		return
-	end
-	local rootCf = self.root.CFrame
-	if self.lastG then
-		rootCf = rootCf * self.lastG:Inverse()
-		self.root.CFrame = rootCf
-		self.lastG = nil
-	end
-	for _, d in ipairs(self.parts) do
-		if d.m then
-			d.m.Transform = CFrame.new()
-		elseif d.p.Parent then
-			d.p.CFrame = rootCf * d.rest
 		end
 	end
 end

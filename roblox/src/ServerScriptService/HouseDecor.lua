@@ -53,6 +53,101 @@ local function insertServiceOf(config)
 	return nil
 end
 
+-- Audit 2 (B6) : filtre de sécurité du modèle chargé, comme Assets.sanitize (eggs/pets) : classes interdites retirées (Config.isBlockedClass :
+-- scripts, Remotes, sons, soudures...), plafond de Parts (config.maxParts, défaut MAX_PARTS), Parts ancrées (meuble statique : plus aucune
+-- soudure ne les tient). Sans fonction de filtrage disponible (Config introuvable), le modèle est REFUSÉ (repli procédural) : jamais de clone non filtré.
+local MAX_PARTS = 200
+
+local function blockerOf(config)
+	local C = config.Config
+	if type(C) ~= "table" then
+		local ok, mod = pcall(function()
+			return require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"))
+		end)
+		C = ok and mod or nil
+	end
+	if type(C) == "table" and type(C.isBlockedClass) == "function" then
+		return C.isBlockedClass
+	end
+	return nil
+end
+
+-- Descendants par parcours explicite de GetChildren (pas de GetDescendants : marche aussi sur le faux Roblox des tests). nil si illisible.
+local function descendantsOf(root)
+	local out, stack = {}, { root }
+	while #stack > 0 do
+		local node = table.remove(stack)
+		local ok, kids = pcall(function()
+			return node:GetChildren()
+		end)
+		if not ok or type(kids) ~= "table" then
+			return nil
+		end
+		for _, c in ipairs(kids) do
+			out[#out + 1] = c
+			stack[#stack + 1] = c
+		end
+	end
+	return out
+end
+
+-- Retourne true si le modèle est sûr après nettoyage, sinon false, raison. Ne lève jamais d'erreur.
+local function sanitizeTemplate(model, config)
+	local isBlocked = blockerOf(config)
+	if isBlocked == nil then
+		return false, "filtre indisponible"
+	end
+	local maxParts = (type(config.maxParts) == "number" and config.maxParts == config.maxParts and config.maxParts >= 1) and config.maxParts or MAX_PARTS
+	local okRoot, rootClass = pcall(function()
+		return model.ClassName
+	end)
+	if not okRoot or type(rootClass) ~= "string" or isBlocked(rootClass) then
+		return false, "classe racine interdite"
+	end
+	local list = descendantsOf(model)
+	if list == nil then
+		return false, "modèle illisible"
+	end
+	local blocked = {}
+	for _, d in ipairs(list) do
+		local ok, className = pcall(function()
+			return d.ClassName
+		end)
+		if not ok or type(className) ~= "string" then
+			return false, "instance corrompue"
+		end
+		if isBlocked(className) then
+			blocked[#blocked + 1] = d
+		end
+	end
+	for _, d in ipairs(blocked) do
+		pcall(function()
+			d:Destroy()
+		end)
+	end
+	local after = descendantsOf(model)
+	if after == nil then
+		return false, "modèle illisible après nettoyage"
+	end
+	after[#after + 1] = model
+	local parts = 0
+	for _, d in ipairs(after) do
+		local okP, isPart = pcall(function()
+			return d:IsA("BasePart")
+		end)
+		if okP and isPart then
+			parts = parts + 1
+			pcall(function()
+				d.Anchored = true
+			end)
+		end
+	end
+	if parts > maxParts then
+		return false, "modèle trop lourd"
+	end
+	return true
+end
+
 -- Modèle source d'un asset : charge au plus une fois (succès ou échec mémorisés dans le cache).
 -- Retourne un Instance (Model ou BasePart) à cloner, ou nil (repli procédural).
 local function templateOf(assetId, config)
@@ -83,6 +178,13 @@ local function templateOf(assetId, config)
 	end
 	model.Parent = nil
 	container:Destroy()
+	if not sanitizeTemplate(model, config) then -- audit 2 (B6) : classes interdites, plafond de Parts
+		pcall(function()
+			model:Destroy()
+		end)
+		cache[assetId] = false
+		return nil
+	end
 	cache[assetId] = model
 	return model
 end
@@ -103,7 +205,10 @@ local function placeModel(template, item, cf, folder)
 	if type(ext.X) == "number" and type(ext.Y) == "number" and type(ext.Z) == "number" and ext.X > 0 and ext.Y > 0 and ext.Z > 0 then
 		local k = math.min(item.size[1] / ext.X, item.size[2] / ext.Y, item.size[3] / ext.Z)
 		if k > 0 and k < math.huge then
-			model:ScaleTo(k)
+			local okS, s0 = pcall(function()
+				return model:GetScale()
+			end)
+			model:ScaleTo(((okS and type(s0) == "number") and s0 or 1) * k) -- RELATIVE (audit modèles) : jamais d'échelle absolue (GetScale() x k)
 		end
 	end
 	local bbCF = model:GetBoundingBox()
@@ -219,11 +324,6 @@ function HouseDecor.clear(houseModel)
 	if folder ~= nil then
 		folder:Destroy()
 	end
-end
-
--- Exposé pour les tests : vide le cache des modèles chargés.
-function HouseDecor.resetCache()
-	sharedCache = {}
 end
 
 return HouseDecor

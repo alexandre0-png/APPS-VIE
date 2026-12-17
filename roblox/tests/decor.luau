@@ -14,7 +14,6 @@ return function(env)
 			end,
 		},
 	})
-	Config.Assets.decorOff = {} -- mission Monde : ces tests couvrent le décor du tapis (famille conveyor_belt), désactivée en production
 	local MapGeo = load("roblox/src/ReplicatedStorage/MapGeo.lua", "MapGeo")
 	local Placement = load("roblox/src/ReplicatedStorage/Placement.lua", "Placement")
 	local Data = load("roblox/src/ReplicatedStorage/DecorData.lua", "DecorData")
@@ -42,7 +41,7 @@ return function(env)
 	---------------------------------------------------------------- DecorData : intégrité
 	suite("DecorData : identifiants, familles, budgets")
 	local EXPECT = {
-		hub_dome = 97705602902379, conveyor_belt = 110718997928428, conveyor_end = 107430030694559, grand_oeuf = 105937533403248, arena_colosseum = 82892534145235, -- lot 20 : Grand Œuf et colisée refaits (anciens ids en prevId)
+		hub_dome = 97705602902379, grand_oeuf = 105937533403248, arena_colosseum = 82892534145235, -- lot 20 : Grand Œuf et colisée refaits (anciens ids en prevId)
 		-- lot « modèles texturés » : identifiants des versions TEXTURÉES (uploaded_ids_decor.json, uploaded_ids_trees_groves.json) ; les 4 arbres isolés du lot 17
 		-- (tree_dead, tree_autumn, tree_fork, tree_pine_tier) sont remplacés par des bosquets
 		stall_a = 121243958605530, stall_b = 94658977878853, crate_stack = 106748682704762, barrel_pair = 107428155557673, hay_bale = 128082340241032, reeds = 83409451845816,
@@ -54,7 +53,7 @@ return function(env)
 		clearing = 75260537370268, forest_border = 131458531065484, arena_gate = 138412124783112,
 	}
 	-- lot 19 : hub_dome, arena_colosseum et sign_base ont un nouvel id (décor 8B) ; l'ancien reste en repli (prevId)
-	check("38 familles (lots 15 hors maisons, 16, 17 et modèles texturés)", count(Data.families) == 38 and count(EXPECT) == 38)
+	check("36 familles (lots 15 hors maisons, 16, 17 et modèles texturés ; familles du tapis conveyor_* retirées)", count(Data.families) == 36 and count(EXPECT) == 36 and Data.families.conveyor_belt == nil and Data.families.conveyor_end == nil)
 	check("chaque identifiant est celui de Assets-crees / UPLOADED_IDS.md (versions texturées)", (function()
 		for name, id in pairs(EXPECT) do
 			if not Data.families[name] or Data.families[name].id ~= id then
@@ -103,23 +102,30 @@ return function(env)
 		end
 		return true
 	end)())
-	check("order : chaque famille de l'ordre existe, chaque famille y figure sauf conveyor_end (tuile de conveyor_belt)", (function()
+	check("order : chaque famille de l'ordre existe ; chaque famille est soit posée (order), soit retirée (DecorData.retired, REFONTE V3) ; une retirée ne reste dans l'ordre que comme place réservée (arena_gate : graines stables)", (function()
 		local inOrder = {}
+		local retired = Data.retired or {}
+		local placeholder = { arena_gate = true }
 		for _, n in ipairs(Data.order) do
-			if not Data.families[n] or inOrder[n] then
+			if not Data.families[n] or inOrder[n] or (retired[n] and not placeholder[n]) then
 				return false
 			end
 			inOrder[n] = true
 		end
 		for n in pairs(Data.families) do
-			if not inOrder[n] and n ~= "conveyor_end" then
+			if not inOrder[n] and type(retired[n]) ~= "string" then
+				return false
+			end
+		end
+		for n in pairs(retired) do
+			if not Data.families[n] then
 				return false
 			end
 		end
 		return true
 	end)())
 	check("zones connues, parts de budget dans [0, 1], plafonds de Parts raisonnables", (function()
-		local zones = { hall = true, bigEgg = true, arena = true, arenaGate = true, belt = true, beltEnd = true, plazaRim = true, stallSide = true, region = true, pathSide = true, pathSign = true, lakeShore = true, lakeWater = true, lakeIsle = true }
+		local zones = { hall = true, bigEgg = true, arena = true, arenaGate = true, plazaRim = true, stallSide = true, region = true, pathSide = true, pathSign = true, lakeShore = true, lakeWater = true, lakeIsle = true }
 		for _, f in pairs(Data.families) do
 			if not zones[f.zone] or f.share < 0 or f.share > 1 or f.cap < 10 or f.cap > 400 then
 				return false
@@ -160,19 +166,14 @@ return function(env)
 		end
 		return total >= Data.budget.fallback
 	end)())
-	check("DecorData.existing reprend les bancs et lampadaires fixes de Builder.dressArena (même coordonnées)", (function()
+	check("REFONTE V3 : DecorData.existing vide et Builder.dressArena ne pose plus ni bancs ni lampadaires sur la place (place dégagée)", (function()
 		local src = fs.readFile("roblox/src/ServerScriptService/Builder.lua")
-		for _, o in ipairs(Data.existing) do
-			if not src:find("{ " .. o[1] .. ", " .. o[2] .. " }", 1, true) then
-				return false
-			end
-		end
-		return #Data.existing == 8
+		return #Data.existing == 0 and src:find('"ArenaBench"', 1, true) == nil and src:find('"ArenaLamp"', 1, true) == nil
 	end)())
 	check("Config.Assets.decorBudgetParts / decorFallbackParts / decorOff ne sont pas encore définis (surcharges facultatives)", Config.Assets.decorBudgetParts == nil or type(Config.Assets.decorBudgetParts) == "number")
 
 	---------------------------------------------------------------- Plan pur sur la vraie carte
-	suite("Decor.plan : placement sur la carte 700 x 500 (plan pur, déterministe)")
+	suite("Decor.plan : placement sur la carte compacte V3 (plan pur, déterministe)")
 	local P = Placement.new(Config, MapGeo)
 	local plan = Decor.plan(G, Config, Data, { placement = P })
 	local plan2 = Decor.plan(G, Config, Data, { placement = P })
@@ -199,11 +200,10 @@ return function(env)
 		end
 	end
 	check("toutes les familles à quota trouvent leurs emplacements (manque : " .. table.concat(shortfalls, ", ") .. ")", #shortfalls == 0)
-	-- lot 8B (intégration) : Config.Map2.kiosk = (14, 22, r 12) : le disque ne touche pas le rectangle du tapis (z +-4), le tapis Blender est donc planifié
-	check("ancres : dôme du hall, Grand Œuf, colisée présents ; tapis présent avec le kiosque réel de Config.Map2 (14, 22, r 12 : hors du tapis)", plan.byFam.hub_dome ~= nil and plan.byFam.grand_oeuf ~= nil and plan.byFam.arena_colosseum ~= nil and plan.byFam.conveyor_belt ~= nil and Config.Map2.kiosk ~= nil and Config.Map2.kiosk.x == 14)
+	check("ancres : dôme du hall, Grand Œuf, colisée présents (kiosque réel de Config.Map2 au centre du marché, REFONTE V3)", plan.byFam.hub_dome ~= nil and plan.byFam.grand_oeuf ~= nil and plan.byFam.arena_colosseum ~= nil and Config.Map2.kiosk ~= nil and Config.Map2.kiosk.x == M2.market.x and Config.Map2.kiosk.z == M2.market.z)
 	check("dôme : centré sur la halle, largeur = 2 r + 2, posé sur les piliers (y 15)", (function()
 		local s = plan.byFam.hub_dome[1]
-		return s.x == M2.hall.x and s.z == M2.hall.z and s.length == M2.hall.r * 2 + 2 and s.y == 15 and s.anchor == true
+		return s.x == M2.hall.x and s.z == M2.hall.z and s.length == M2.hall.r * 2 + 2 and math.abs(s.y - M2.hall.h * 0.55) < 1e-9 and s.anchor == true
 	end)())
 	check("Grand Œuf : centré sur Map2.bigEgg, hauteur = bigEgg.h, tourné vers la place", (function()
 		local s = plan.byFam.grand_oeuf[1]
@@ -303,7 +303,7 @@ return function(env)
 			end
 		end
 		for _, p in ipairs(M2.paths) do
-			local half = p.kind == "dirt" and M2.dirtHalf or M2.pathHalf
+			local half = p.kind == "minor" and M2.minorHalf or M2.pathHalf
 			if (p.y or 0) == 0 and polyDist(x, z, p.pts) < half + r then
 				return "chemin " .. p.name
 			end
@@ -331,7 +331,7 @@ return function(env)
 		if math.abs(x - M2.cabin.x) < M2.cabin.w / 2 + r and math.abs(z - M2.cabin.z) < M2.cabin.d / 2 + r then
 			return "cabane"
 		end
-		if math.abs(x) > M2.bounds.x1 - r or math.abs(z) > M2.bounds.z1 - r then
+		if x < M2.bounds.x0 + r or x > M2.bounds.x1 - r or z < M2.bounds.z0 + r or z > M2.bounds.z1 - r then -- REFONTE V3 : bornes non symétriques
 			return "bord"
 		end
 		return nil
@@ -357,7 +357,7 @@ return function(env)
 			local why = nil
 			if rr + s.r > M2.plaza.r then
 				why = "hors de la place"
-			elseif dist(s.x, s.z, M2.fountain.x, M2.fountain.z) < M2.fountain.r + s.r then
+			elseif M2.fountain and dist(s.x, s.z, M2.fountain.x, M2.fountain.z) < M2.fountain.r + s.r then
 				why = "fontaine"
 			elseif dist(s.x, s.z, M2.hall.x, M2.hall.z) < M2.hall.r + s.r then
 				why = "halle"
@@ -371,15 +371,10 @@ return function(env)
 				end
 				local B = M2.belt
 				if math.abs(s.x - (B.x0 + B.bin.x + 3.5) / 2) < (B.bin.x + 3.5 - B.x0) / 2 + s.r and math.abs(s.z - B.z) < B.width / 2 + 1 + s.r then
-					why = "tapis et bac"
-				end
-				for k = 1, #G.portals do
-					if dist(s.x, s.z, G.portals[k].pad.x, G.portals[k].pad.z) < s.r + 3 then
-						why = "pad de portail"
-					end
+					why = "emprise centrale (carrousel)"
 				end
 				for _, p in ipairs(M2.paths) do
-					local half = p.kind == "dirt" and M2.dirtHalf or M2.pathHalf
+					local half = p.kind == "minor" and M2.minorHalf or M2.pathHalf
 					if (p.y or 0) == 0 and polyDist(s.x, s.z, p.pts) < half + s.r then
 						why = "chemin " .. p.name
 					end
@@ -391,7 +386,7 @@ return function(env)
 			end
 		end
 	end
-	check("plan : couronne du marché dans la place, hors fontaine, halle, étals, tapis et bac, pads de portails, chemins, Grand Œuf" .. (badPlaza and (" : " .. badPlaza) or ""), badPlaza == nil)
+	check("plan : couronne du marché dans la place, hors fontaine, halle, étals, emprise centrale, pads de portails, chemins, Grand Œuf" .. (badPlaza and (" : " .. badPlaza) or ""), badPlaza == nil)
 	check("plan : nénuphars dans l'eau, roseaux sur la rive de sable (hors eau), îlots à l'intérieur d'un lac, loin des pontons", (function()
 		for _, s in ipairs(small) do
 			local f = Data.families[s.fam]
@@ -433,13 +428,21 @@ return function(env)
 		end
 		return n == #Data.signPaths
 	end)())
-	check("plan : un îlot de sakura par lac", (function()
-		local seen = {}
-		for _, s in ipairs(plan.byFam.island_sakura or {}) do
-			seen[s.group] = true
+	check("REFONTE V3 : aucun îlot de sakura (famille retirée : le lac du Moulin est trop petit)", plan.byFam.island_sakura == nil and Data.retired.island_sakura ~= nil)
+	-- REFONTE V3 (cahier des références §5) : aucun décor à moins de MapGeo.PATH_CLEAR (5) studs du BORD d'un chemin, panneau compris
+	local nearPath = nil
+	for _, s in ipairs(small) do
+		local f = Data.families[s.fam]
+		if mapZones[f.zone] then
+			for _, p in ipairs(M2.paths) do
+				local half = p.kind == "minor" and M2.minorHalf or M2.pathHalf
+				if (p.y or 0) == 0 and polyDist(s.x, s.z, p.pts) < half + s.r + MapGeo.PATH_CLEAR - 1e-6 then
+					nearPath = s.fam .. " à " .. string.format("%.1f", polyDist(s.x, s.z, p.pts) - half - s.r) .. " studs du chemin " .. p.name
+				end
+			end
 		end
-		return #plan.byFam.island_sakura == 2 and seen.lake1 and seen.lake2
-	end)())
+	end
+	check("REFONTE V3 : aucun décor à moins de " .. MapGeo.PATH_CLEAR .. " studs du bord d'un chemin (contrôle indépendant)" .. (nearPath and (" : " .. nearPath) or ""), MapGeo.PATH_CLEAR == 5 and nearPath == nil)
 	check("plan : décor des lots 16 et 17 répartis (arbres au moins sur 2 grandes zones, bancs et parterres le long de plusieurs chemins)", (function()
 		local minX, maxX = math.huge, -math.huge
 		for _, fam in ipairs({ "tree_dead", "grove_mixed", "grove_pine", "grove_sakura", "clearing", "forest_border" }) do -- lot modèles texturés : arbres = bosquets
@@ -465,28 +468,12 @@ return function(env)
 				end
 			end
 		end
-		check("kiosque (" .. k[1] .. ", " .. k[2] .. ") r " .. k[3] .. " : aucun des " .. n .. " exemplaires ne l'entame", ok and n > 60)
+		check("kiosque (" .. k[1] .. ", " .. k[2] .. ") r " .. k[3] .. " : aucun des " .. n .. " exemplaires ne l'entame", ok and n > 30)
 	end
 	do
-		local cfg = derived(nil, { kiosk = { x = 0, z = 60, r = 8 } }) -- hors du tapis : le tapis est posé (tuiles + bout)
-		local p = Decor.plan(G, cfg, Data, { placement = P })
-		local slot = p.byFam.conveyor_belt and p.byFam.conveyor_belt[1]
-		check("kiosque hors du tapis : ancre du tapis planifiée (tuiles sur deux rangées + pièce de bout à l'extrémité côté bac)", slot ~= nil and #slot.tiles >= 6 and slot.tiles[#slot.tiles].fam == "conveyor_end")
-		local ok = slot ~= nil
-		local B = M2.belt
-		for _, t in ipairs(slot and slot.tiles or {}) do
-			if t.x < B.x0 - 1 or t.x > B.x1 + 1 or math.abs(t.z - B.z) > B.width / 2 then
-				ok = false
-			end
-		end
-		check("tuiles du tapis entre x0 et x1, dans la largeur du tapis, hauteur du dessus sous l'œuf posé (1,3 < 1,5)", ok and Data.families.conveyor_belt.topY < 3.0 - 1.5)
-		local belt = derived(nil, { kiosk = { x = 10, z = 0, r = 6 } })
-		check("kiosque sur le tapis : pas de tuiles (le tapis procédural reste)", Decor.plan(G, belt, Data, { placement = P }).byFam.conveyor_belt == nil)
-	end
-	do
-		local off = derived({ decorOff = { tree_dead = true, hub_dome = true } })
+		local off = derived({ decorOff = { rock_cluster_a = true, hub_dome = true } })
 		local p = Decor.plan(G, off, Data, { placement = P })
-		check("decorOff : familles désactivées absentes du plan", p.byFam.tree_dead == nil and p.byFam.hub_dome == nil and p.byFam.stump_roots ~= nil)
+		check("decorOff : familles désactivées absentes du plan", p.byFam.rock_cluster_a == nil and p.byFam.hub_dome == nil and p.byFam.fern ~= nil)
 	end
 
 	---------------------------------------------------------------- Environnement de pose factice
@@ -504,9 +491,6 @@ return function(env)
 		W.add("GrandNid", 0.1)
 		W.add("ArenaWall", 0)
 		W.add("ArenaSteps", 0)
-		W.add("CentralBelt", 0)
-		W.add("BeltRail", 0)
-		W.add("BeltMark", 0)
 		W.add("Autre", 0)
 		local parent = { Name = "World", children = {}, Parent = W }
 		function parent:FindFirstChild(name)
@@ -660,13 +644,12 @@ return function(env)
 				nFallback = nFallback + 1
 			end
 		end
-		check("la majorité des exemplaires sont des modèles Blender (" .. nModel .. " modèles, " .. nFallback .. " replis)", nModel > 40 and nModel > nFallback)
+		check("la majorité des exemplaires sont des modèles Blender (" .. nModel .. " modèles, " .. nFallback .. " replis)", nModel > 25 and nModel > nFallback)
 		check("Parts Blender <= budget (1000) et Parts de repli <= 240", h.used <= 1000 and h.fallbackUsed <= 240 and h.used > 0)
 		local perFam, okShare = {}, true
 		local shareOf = {}
 		for _, a in ipairs(assets.placed) do
-			local owner = a.fam == "conveyor_end" and "conveyor_belt" or a.fam -- la pièce de bout compte sur la part du tapis
-			shareOf[owner] = (shareOf[owner] or 0) + assets.status["m:decor." .. a.fam].parts
+			shareOf[a.fam] = (shareOf[a.fam] or 0) + assets.status["m:decor." .. a.fam].parts
 			perFam[a.fam] = (perFam[a.fam] or 0) + assets.status["m:decor." .. a.fam].parts
 		end
 		for fam, used in pairs(shareOf) do
@@ -675,32 +658,32 @@ return function(env)
 			end
 		end
 		check("chaque famille reste sous sa part de budget", okShare)
-		check("anchors posées : dôme, Grand Œuf, colisée, tapis (tuiles + bout)", perFam.hub_dome ~= nil and perFam.grand_oeuf ~= nil and perFam.arena_colosseum ~= nil and perFam.conveyor_belt ~= nil and perFam.conveyor_end ~= nil)
+		check("anchors posées : dôme, Grand Œuf, colisée", perFam.hub_dome ~= nil and perFam.grand_oeuf ~= nil and perFam.arena_colosseum ~= nil)
 		local tr = world.transparencies()
-		check("éléments procéduraux masqués (Transparency 1) : HallDome x2, HallDomeTop, GrandNid, ArenaWall, ArenaSteps, CentralBelt, BeltRail, BeltMark ; « Autre » intact", (function()
-			local names = { "HallDome", "HallDome", "HallDomeTop", "GrandNid", "ArenaWall", "ArenaSteps", "CentralBelt", "BeltRail", "BeltMark" }
+		check("éléments procéduraux masqués (Transparency 1) : HallDome x2, HallDomeTop, GrandNid, ArenaWall, ArenaSteps ; « Autre » intact", (function()
+			local names = { "HallDome", "HallDome", "HallDomeTop", "GrandNid", "ArenaWall", "ArenaSteps" }
 			for i = 1, #names do
 				if tr[i] ~= 1 then
 					return false
 				end
 			end
-			return tr[10] == 0
+			return tr[7] == 0
 		end)())
-		check("dôme : posé à y 15 avec length = 38 ; Grand Œuf : height = Map2.bigEgg.h à y 2,1 ; colisée : length = 84", (function()
+		check("dôme : posé sur les piliers (hall.h x 0,55) avec length = 2 r + 2 ; Grand Œuf : height = Map2.bigEgg.h à y 2,1 ; colisée : length = 2 r", (function()
 			for _, a in ipairs(assets.placed) do
-				if a.fam == "hub_dome" and not (a.groundY == 15 and a.length == 38 and a.height == nil and a.x == M2.hall.x) then
+				if a.fam == "hub_dome" and not (math.abs(a.groundY - M2.hall.h * 0.55) < 1e-9 and a.length == M2.hall.r * 2 + 2 and a.height == nil and a.x == M2.hall.x) then
 					return false
 				end
 				if a.fam == "grand_oeuf" and not (a.groundY == 2.1 and a.height == M2.bigEgg.h) then
 					return false
 				end
-				if a.fam == "arena_colosseum" and not (a.length == 84 and a.x == M2.arena.x) then
+				if a.fam == "arena_colosseum" and not (a.length == M2.arena.r * 2 and a.x == M2.arena.x) then
 					return false
 				end
 			end
 			return true
 		end)())
-		check("panneaux : le libellé de chaque chemin est transmis (8 panneaux Blender)", #world.labels >= 8)
+		check("panneaux : le libellé de chaque chemin est transmis (" .. #Data.signPaths .. " panneau(x) Blender)", #world.labels >= #Data.signPaths)
 		check("le journal contient un résumé des Parts", (function()
 			for _, l in ipairs(h.lines) do
 				if l:find("Parts Blender 1", 1, true) or l:find("Parts Blender", 1, true) then
@@ -735,8 +718,8 @@ return function(env)
 			perFam[it.fam] = (perFam[it.fam] or 0) + 1
 		end
 		local _, parts = world.live()
-		check("tous les chargements refusés : zéro modèle, des replis, aucune erreur", nModel == 0 and #h.items > 40 and h.error == nil and assets.placeCalls == 0)
-		check("Parts de repli = Parts créées = " .. parts .. ", <= 240", h.fallbackUsed == parts and parts <= 240 and parts > 100)
+		check("tous les chargements refusés : zéro modèle, des replis, aucune erreur", nModel == 0 and #h.items > 20 and h.error == nil and assets.placeCalls == 0)
+		check("Parts de repli = Parts créées = " .. parts .. ", <= 240", h.fallbackUsed == parts and parts <= 240 and parts > 40)
 		check("quotas de repli respectés (fbMax) et plafond global : le budget plafonne", (function()
 			for fam, n in pairs(perFam) do
 				if n > Data.families[fam].fbMax then
@@ -745,7 +728,7 @@ return function(env)
 			end
 			return h.fallbackUsed <= 240
 		end)())
-		check("aucune ancre sans modèle : rien n'est masqué (tapis, dôme, œuf, arène procéduraux intacts)", (function()
+		check("aucune ancre sans modèle : rien n'est masqué (dôme, œuf, arène procéduraux intacts)", (function()
 			for _, t in ipairs(world.transparencies()) do
 				if t ~= 0 and t ~= 0.1 then
 					return false
@@ -753,7 +736,7 @@ return function(env)
 			end
 			return #h.hidden == 0
 		end)())
-		check("familles de repli variées : étals, arbres, bancs, puits, lampadaires, nénuphars, panneaux...", perFam.stall_a ~= nil and perFam.tree_dead ~= nil and perFam.bench_park ~= nil and perFam.lantern_post ~= nil and perFam.sign_base ~= nil)
+		check("familles de repli variées : rochers, nénuphars, panneaux... (PASSE 2 MONDE : plus d'arbres morts, puits ni gros rochers semés au hasard) (REFONTE V3 : plus d'étals, de bancs ni de lampadaires)", perFam.rock_cluster_a ~= nil and perFam.tree_dead == nil and perFam.well_roofed == nil and perFam.boulder_cluster == nil and perFam.lily_pad ~= nil and perFam.sign_base ~= nil and perFam.stall_a == nil and perFam.lantern_post == nil)
 		check("repli : Parts dans le dossier (modèles 0)", (function()
 			local m = world.live()
 			return m == 0
@@ -779,16 +762,16 @@ return function(env)
 	do
 		-- fbMax < count : seuls fbMax exemplaires sont construits en repli
 		local custom = setmetatable({ families = setmetatable({}, { __index = Data.families }) }, { __index = Data })
-		custom.families.tree_dead = setmetatable({ fbMax = 1 }, { __index = Data.families.tree_dead })
+		custom.families.rock_cluster_a = setmetatable({ fbMax = 1 }, { __index = Data.families.rock_cluster_a })
 		local world = newWorld()
 		local h = Decor.build(world.parent, G, derived(nil, kioskAway), { env = world.env, root = world, data = custom, placement = P })
 		local n = 0
 		for _, it in ipairs(h.items) do
-			if it.fam == "tree_dead" then
+			if it.fam == "rock_cluster_a" then
 				n = n + 1
 			end
 		end
-		check("fbMax = 1 pour tree_dead (4 emplacements) : un seul arbre de repli", n == 1 and h.error == nil)
+		check("fbMax = 1 pour rock_cluster_a (4 emplacements) : un seul rocher de repli", n == 1 and h.error == nil)
 	end
 	do
 		local world = newWorld()
@@ -809,12 +792,12 @@ return function(env)
 		-- échec de pose (Assets.place refuse : mesure impossible) : repli pour un exemplaire, rollback pour une ancre
 		local world = newWorld()
 		local assets = fakeAssets({ placeFails = function(fam)
-			return fam == "tree_dead" or fam == "hub_dome"
+			return fam == "rock_cluster_a" or fam == "hub_dome"
 		end })
 		local h = runBuild(derived(nil, kioskAway), assets, world)
 		local trees, dome = 0, 0
 		for _, it in ipairs(h.items) do
-			if it.fam == "tree_dead" then
+			if it.fam == "rock_cluster_a" then
 				trees = trees + 1
 				if it.mode ~= "fallback" then
 					trees = trees + 1000
@@ -824,48 +807,7 @@ return function(env)
 				dome = dome + 1
 			end
 		end
-		check("Assets.place refuse tree_dead : chaque arbre passe en repli ; refuse hub_dome : ancre absente et HallDome non masqué", trees == 4 and dome == 0 and world.procedural[1].Transparency == 0 and world.procedural[3].Transparency == 0)
-		-- tapis : la 3e tuile échoue -> aucune tuile ne reste, rien n'est masqué
-		local world2 = newWorld()
-		local nth = 0
-		local assets2 = fakeAssets({ placeFails = function(fam)
-			if fam == "conveyor_belt" or fam == "conveyor_end" then
-				nth = nth + 1
-				return nth == 3
-			end
-			return false
-		end })
-		local h2 = runBuild(derived(nil, kioskAway), assets2, world2)
-		check("tapis (3e pose refusée) : build sans erreur" .. (h2.error and (" : " .. h2.error) or ""), h2.error == nil)
-		local leftovers = 0
-		for _, c in ipairs(h2.folder.children) do
-			if c.fam and (c.fam == "conveyor_belt" or c.fam == "conveyor_end") and not c.destroyed then
-				leftovers = leftovers + 1
-			end
-		end
-		check("tapis : pose partielle annulée (0 tuile vivante), CentralBelt / BeltRail / BeltMark restent visibles", leftovers == 0 and world2.procedural[7].Transparency == 0 and world2.procedural[8].Transparency == 0 and world2.procedural[9].Transparency == 0)
-		check("tapis : le journal signale l'annulation", (function()
-			for _, l in ipairs(h2.lines) do
-				if l:find("pose partielle annulée", 1, true) then
-					return true
-				end
-			end
-			return false
-		end)())
-	end
-	do
-		local world = newWorld()
-		local assets = fakeAssets({ fail = function(fam)
-			return fam == "tree_dead" or fam == "conveyor_end"
-		end })
-		local h = runBuild(derived(nil, kioskAway), assets, world)
-		local beltPlaced = 0
-		for _, a in ipairs(assets.placed) do
-			if a.fam == "conveyor_belt" or a.fam == "conveyor_end" then
-				beltPlaced = beltPlaced + 1
-			end
-		end
-		check("tapis : sans conveyor_end chargeable, tout l'ancre est écartée (tout ou rien) ; un autre modèle en échec n'empêche pas les suivants", beltPlaced == 0 and world.procedural[7].Transparency == 0 and #assets.placed > 20 and h.error == nil)
+		check("Assets.place refuse rock_cluster_a : chaque arbre passe en repli ; refuse hub_dome : ancre absente et HallDome non masqué", trees == 4 and dome == 0 and world.procedural[1].Transparency == 0 and world.procedural[3].Transparency == 0)
 	end
 
 	---------------------------------------------------------------- Hook onAssetsLoaded, idempotence, désactivation, robustesse
@@ -896,7 +838,7 @@ return function(env)
 				modelsAfter = modelsAfter + 1
 			end
 		end
-		check("refresh : ancien dossier détruit, un seul BlenderDecor vivant, les modèles arrivés remplacent les replis (" .. modelsBefore .. " -> " .. modelsAfter .. " modèles)", firstFolder.destroyed == true and world.parent:FindFirstChild("BlenderDecor") == h2.folder and modelsBefore == 0 and modelsAfter > 40 and before > 0)
+		check("refresh : ancien dossier détruit, un seul BlenderDecor vivant, les modèles arrivés remplacent les replis (" .. modelsBefore .. " -> " .. modelsAfter .. " modèles)", firstFolder.destroyed == true and world.parent:FindFirstChild("BlenderDecor") == h2.folder and modelsBefore == 0 and modelsAfter > 25 and before > 0)
 		check("refresh : un modèle déjà connu (chargé ou refusé) n'est pas redemandé au chargeur (vague initiale + au plus la vague de repli prevId du lot 19 : " .. assets.loadCalls .. ")", assets.loadCalls <= 2)
 		check("refresh : Parts de repli rendues (le nouvel handle repart de son propre budget)", h2.fallbackUsed <= 240 and h.items[1] == nil)
 		local liveBefore = select(2, world.live())
@@ -928,7 +870,7 @@ return function(env)
 		end
 		local cfg = derived({ Enabled = false })
 		local h = runBuild(cfg, A, world)
-		check("Config.Assets.Enabled = false : aucun chargement, repli seulement", loads == 0 and h.error == nil and #h.items > 40 and h.used == 0)
+		check("Config.Assets.Enabled = false : aucun chargement, repli seulement", loads == 0 and h.error == nil and #h.items > 20 and h.used == 0)
 		check("deps.skipLoad : pas de chargement non plus", (function()
 			local A2 = fakeAssets({})
 			local h2 = runBuild(derived(nil, kioskAway), A2, newWorld(), { skipLoad = true })
@@ -938,7 +880,7 @@ return function(env)
 	do
 		local world = newWorld()
 		local h = Decor.build(world.parent, G, derived(nil, kioskAway), { env = world.env, root = world, data = Data })
-		check("sans deps.assets : repli seulement, aucune erreur", h.error == nil and #h.items > 40 and h.used == 0)
+		check("sans deps.assets : repli seulement, aucune erreur", h.error == nil and #h.items > 20 and h.used == 0)
 		local bad = Decor.build(world.parent, { blocked = function() error("carte cassée") end }, derived(nil, kioskAway), { env = world.env, root = world, data = Data })
 		check("géométrie cassée : aucune erreur levée, handle.error renseigné, dossier retiré (pas de décor partiel)", bad.error ~= nil and bad.folder == nil and world.parent:FindFirstChild("BlenderDecor") == nil)
 		local warned = nil
@@ -1090,8 +1032,8 @@ return function(env)
 			maxCalls = math.max(maxCalls, n)
 			nIds = nIds + 1
 		end
-		check("pipeline réel : " .. nIds .. " identifiants chargés, un seul LoadAsset par identifiant, modèles posés (" .. placed .. ")", maxCalls == 1 and nIds >= 28 and placed > 40 and h.error == nil)
-		check("pipeline réel : statut m:decor.<famille> renseigné avec le nombre de Parts mesuré (4) et rapport Assets de catégorie « décor de carte »", assets.status["m:decor.tree_dead"].ok == true and assets.status["m:decor.tree_dead"].parts == 4 and assets.categoryOf("m:decor.tree_dead") == "décor de carte")
+		check("pipeline réel : " .. nIds .. " identifiants chargés, un seul LoadAsset par identifiant, modèles posés (" .. placed .. ")", maxCalls == 1 and nIds >= 12 and placed > 30 and h.error == nil)
+		check("pipeline réel : statut m:decor.<famille> renseigné avec le nombre de Parts mesuré (4) et rapport Assets de catégorie « décor de carte »", assets.status["m:decor.rock_cluster_a"].ok == true and assets.status["m:decor.rock_cluster_a"].parts == 4 and assets.categoryOf("m:decor.rock_cluster_a") == "décor de carte")
 		check("pipeline réel : hauteurs mises à l'échelle par Assets.place (arbre : 11 +- 20 % avec jitter, bouée 1,6 de long)", (function()
 			local m = world.parent:FindFirstChild("BlenderDecor")
 			for _, c in ipairs(m.children) do
@@ -1128,7 +1070,7 @@ return function(env)
 				nModel = nModel + 1
 			end
 		end
-		check("LoadAsset renvoie un modèle VIDE (aucune Part) : refusé par Assets, repli procédural partout, aucune erreur", nModel == 0 and #h.items > 40 and h.error == nil and assets.status["m:decor.tree_dead"].ok == false and assets.status["m:decor.tree_dead"].reason:find("vide", 1, true) ~= nil)
+		check("LoadAsset renvoie un modèle VIDE (aucune Part) : refusé par Assets, repli procédural partout, aucune erreur", nModel == 0 and #h.items > 20 and h.error == nil and assets.status["m:decor.rock_cluster_a"].ok == false and assets.status["m:decor.rock_cluster_a"].reason:find("vide", 1, true) ~= nil)
 		check("modèle vide : éléments procéduraux non masqués", #h.hidden == 0)
 	end
 	do
@@ -1137,7 +1079,7 @@ return function(env)
 			error("HTTP 403")
 		end)
 		local h = runBuild(cfg, assets, world)
-		check("LoadAsset en erreur (permission) : repli, aucune erreur, statut d'échec journalisé", h.error == nil and #h.items > 40 and assets.status["m:decor.hub_dome"].ok == false and assets.status["m:decor.hub_dome"].attempts == 2)
+		check("LoadAsset en erreur (permission) : repli, aucune erreur, statut d'échec journalisé", h.error == nil and #h.items > 20 and assets.status["m:decor.hub_dome"].ok == false and assets.status["m:decor.hub_dome"].attempts == 2)
 	end
 	do
 		local world = newWorld()
@@ -1156,7 +1098,7 @@ return function(env)
 				nModel = nModel + 1
 			end
 		end
-		check("premier essai en échec puis réussite (nouvel essai d'Assets.loadOne) : les modèles sont tout de même posés", nModel > 40 and assets.status["m:decor.tree_dead"].attempts == 2)
+		check("premier essai en échec puis réussite (nouvel essai d'Assets.loadOne) : les modèles sont tout de même posés", nModel > 40 and assets.status["m:decor.rock_cluster_a"].attempts == 2)
 	end
 	do
 		local world = newWorld()
@@ -1164,15 +1106,15 @@ return function(env)
 			return newModel(10, 6, 10, 400) -- 400 Parts : au-dessus du plafond de chaque famille
 		end)
 		local h = runBuild(cfg, assets, world)
-		check("modèle trop lourd (400 Parts) : refusé au chargement (plafond cap de la famille), repli", h.used == 0 and #h.items > 40 and assets.status["m:decor.tree_dead"].reason:find("lourd", 1, true) ~= nil)
+		check("modèle trop lourd (400 Parts) : refusé au chargement (plafond cap de la famille), repli", h.used == 0 and #h.items > 20 and assets.status["m:decor.rock_cluster_a"].reason:find("lourd", 1, true) ~= nil)
 	end
 	do
 		local world = newWorld()
 		local assets, cfg = realAssets(function()
 			return newModel(10, 6, 10, 3)
-		end, { decorOff = { tree_dead = true, hub_dome = true } })
+		end, { decorOff = { rock_cluster_a = true, hub_dome = true } })
 		local h = runBuild(cfg, assets, world)
-		check("decorOff : une famille désactivée n'est ni chargée ni posée", assets.status["m:decor.tree_dead"] == nil and assets.status["m:decor.hub_dome"] == nil and assets.status["m:decor.stump_roots"] ~= nil and h.byFamily.tree_dead == nil)
+		check("decorOff : une famille désactivée n'est ni chargée ni posée", assets.status["m:decor.rock_cluster_a"] == nil and assets.status["m:decor.hub_dome"] == nil and assets.status["m:decor.fern"] ~= nil and h.byFamily.rock_cluster_a == nil)
 	end
 
 	---------------------------------------------------------------- Simulation longue : reconstructions répétées

@@ -1,0 +1,2833 @@
+{
+ "ambient_bird": {
+  "height": 1.0,
+  "max": [
+   0.339,
+   0.566,
+   1.0
+  ],
+  "min": [
+   -0.339,
+   -0.566,
+   0.0
+  ],
+  "parts": 7,
+  "pieces": [
+   "Aile_D__3CA86A",
+   "Aile_G__3CA86A",
+   "BecPattes__1E1E24",
+   "Corps__2FA8B8",
+   "Tete__D8603A",
+   "Ventre__F6C944",
+   "Yeux__1E1E24"
+  ],
+  "roles": {
+   "dark": [
+    "3CA86A"
+   ],
+   "light": [
+    "F6C944"
+   ],
+   "main": [
+    "2FA8B8"
+   ]
+  },
+  "tris": 708,
+  "variants": [
+   {
+    "dark": "3CA86A",
+    "key": "Base",
+    "light": "F6C944",
+    "main": "2FA8B8",
+    "name": "Gu\u00eapier",
+    "recolor": {
+     "2FA8B8": "2FA8B8",
+     "3CA86A": "3CA86A",
+     "F6C944": "F6C944"
+    }
+   },
+   {
+    "dark": "9A2020",
+    "key": "Rouge",
+    "light": "F2A070",
+    "main": "D83A3A",
+    "name": "Cardinal",
+    "recolor": {
+     "2FA8B8": "D83A3A",
+     "3CA86A": "9A2020",
+     "F6C944": "F2A070"
+    }
+   },
+   {
+    "dark": "1A4A9A",
+    "key": "Bleu",
+    "light": "F29A4A",
+    "main": "2A6ED8",
+    "name": "Martin-p\u00eacheur",
+    "recolor": {
+     "2FA8B8": "2A6ED8",
+     "3CA86A": "1A4A9A",
+     "F6C944": "F29A4A"
+    }
+   }
+  ]
+ },
+ "animal_anaconda": {
+  "height": 1.0,
+  "max": [
+   0.606,
+   0.927,
+   1.0
+  ],
+  "min": [
+   -0.606,
+   -0.927,
+   0.0
+  ],
+  "parts": 13,
+  "pieces": [
+   "Corps__6A9A3E",
+   "Cou__6A9A3E",
+   "Langue__D8404A",
+   "Narine_D__2E3A1E",
+   "Narine_G__2E3A1E",
+   "OeilReflet_D__FFFFFF",
+   "OeilReflet_G__FFFFFF",
+   "Oeil_D__1E2010",
+   "Oeil_G__1E2010",
+   "Queue__6A9A3E",
+   "Taches__2E3A1E",
+   "Tete__6A9A3E",
+   "Ventre__E2CF7A"
+  ],
+  "roles": {
+   "dark": [
+    "2E3A1E"
+   ],
+   "light": [
+    "E2CF7A"
+   ],
+   "main": [
+    "6A9A3E"
+   ]
+  },
+  "tris": 1584,
+  "variants": [
+   {
+    "dark": "2E3A1E",
+    "key": "Base",
+    "light": "E2CF7A",
+    "main": "6A9A3E",
+    "name": "Anaconda vert",
+    "recolor": {
+     "2E3A1E": "2E3A1E",
+     "6A9A3E": "6A9A3E",
+     "E2CF7A": "E2CF7A"
+    }
+   },
+   {
+    "dark": "4A3A1E",
+    "key": "Jaune",
+    "light": "F2E6A8",
+    "main": "D8B84A",
+    "name": "Anaconda jaune",
+    "recolor": {
+     "2E3A1E": "4A3A1E",
+     "6A9A3E": "D8B84A",
+     "E2CF7A": "F2E6A8"
+    }
+   },
+   {
+    "dark": "0E3A28",
+    "key": "Emeraude",
+    "light": "A8F0C8",
+    "main": "2E9A6A",
+    "name": "Anaconda \u00c9meraude",
+    "recolor": {
+     "2E3A1E": "0E3A28",
+     "6A9A3E": "2E9A6A",
+     "E2CF7A": "A8F0C8"
+    }
+   },
+   {
+    "dark": "26222A",
+    "key": "Corail",
+    "light": "F6D24A",
+    "main": "E0503A",
+    "name": "Serpent Corail",
+    "recolor": {
+     "2E3A1E": "26222A",
+     "6A9A3E": "E0503A",
+     "E2CF7A": "F6D24A"
+    }
+   }
+  ]
+ },
+ "animal_bear": {
+  "height": 1.0,
+  "max": [
+   0.307,
+   0.759,
+   1.0
+  ],
+  "min": [
+   -0.307,
+   -0.759,
+   0.0
+  ],
+  "parts": 22,
+  "pieces": [
+   "Corps__8A5A36",
+   "Cou__8A5A36",
+   "Levre_Trait__1E1814",
+   "Museau__B8916A",
+   "Nez__1E1814",
+   "Oeil__B8916A",
+   "OreilleInt_D__5A3A22",
+   "OreilleInt_G__5A3A22",
+   "Oreille_D__8A5A36",
+   "Oreille_G__8A5A36",
+   "Patte_ArD_Pied__4A2E1C",
+   "Patte_ArD__74482A",
+   "Patte_ArG_Pied__4A2E1C",
+   "Patte_ArG__74482A",
+   "Patte_AvD_Pied__4A2E1C",
+   "Patte_AvD__74482A",
+   "Patte_AvG_Pied__4A2E1C",
+   "Patte_AvG__74482A",
+   "Pupille__1B1B22",
+   "Queue__8A5A36",
+   "Reflet__FFFFFF",
+   "Tete__8A5A36"
+  ],
+  "roles": {
+   "dark": [
+    "4A2E1C",
+    "5A3A22"
+   ],
+   "light": [
+    "B8916A"
+   ],
+   "main": [
+    "8A5A36",
+    "74482A"
+   ]
+  },
+  "tris": 2106,
+  "variants": [
+   {
+    "dark": "5A3A22",
+    "key": "Base",
+    "light": "B8916A",
+    "main": "8A5A36",
+    "name": "Ours brun",
+    "recolor": {
+     "4A2E1C": "5A3A22",
+     "5A3A22": "492F1B",
+     "74482A": "71492C",
+     "8A5A36": "8A5A36",
+     "B8916A": "B8916A"
+    }
+   },
+   {
+    "dark": "5A4430",
+    "key": "Grizzly",
+    "light": "D2B48C",
+    "main": "A07A52",
+    "name": "Grizzly",
+    "recolor": {
+     "4A2E1C": "5A4430",
+     "5A3A22": "493727",
+     "74482A": "836443",
+     "8A5A36": "A07A52",
+     "B8916A": "D2B48C"
+    }
+   },
+   {
+    "dark": "1A1816",
+    "key": "Noir",
+    "light": "A88A6A",
+    "main": "34302E",
+    "name": "Ours noir",
+    "recolor": {
+     "4A2E1C": "1A1816",
+     "5A3A22": "151312",
+     "74482A": "2A2725",
+     "8A5A36": "34302E",
+     "B8916A": "A88A6A"
+    }
+   },
+   {
+    "dark": "8A5A26",
+    "key": "Miel",
+    "light": "F2D49A",
+    "main": "D49A4A",
+    "name": "Ours Miel",
+    "recolor": {
+     "4A2E1C": "8A5A26",
+     "5A3A22": "71491F",
+     "74482A": "AD7E3C",
+     "8A5A36": "D49A4A",
+     "B8916A": "F2D49A"
+    }
+   }
+  ]
+ },
+ "animal_bison": {
+  "height": 1.0,
+  "max": [
+   0.313,
+   0.61,
+   1.0
+  ],
+  "min": [
+   -0.313,
+   -0.61,
+   0.0
+  ],
+  "parts": 25,
+  "pieces": [
+   "Barbe__3E2618",
+   "Corne_D__2A2420",
+   "Corne_G__2A2420",
+   "Corps__8C5C38",
+   "Museau__3E2618",
+   "Nez__1A1414",
+   "Oeil__8A6A4A",
+   "Oreille_D__3E2618",
+   "Oreille_G__3E2618",
+   "Patte_ArD_Sabot__1E1A18",
+   "Patte_ArD__8C5C38",
+   "Patte_ArG_Sabot__1E1A18",
+   "Patte_ArG__8C5C38",
+   "Patte_AvD_Sabot__1E1A18",
+   "Patte_AvD__553522",
+   "Patte_AvG_Sabot__1E1A18",
+   "Patte_AvG__553522",
+   "Pupille__1A1410",
+   "QueueTouffe__3E2618",
+   "Queue__8C5C38",
+   "Reflet__FFFFFF",
+   "Tete__553522",
+   "Toison_Meches__7A4E30",
+   "Toison__553522",
+   "Toupet__7A4E30"
+  ],
+  "roles": {
+   "dark": [
+    "553522",
+    "3E2618"
+   ],
+   "light": [],
+   "main": [
+    "8C5C38",
+    "7A4E30"
+   ]
+  },
+  "tris": 2670,
+  "variants": [
+   {
+    "dark": "553522",
+    "key": "Base",
+    "light": "D8C0A0",
+    "main": "8C5C38",
+    "name": "Bison",
+    "recolor": {
+     "3E2618": "452B1B",
+     "553522": "553522",
+     "7A4E30": "724B2D",
+     "8C5C38": "8C5C38"
+    }
+   },
+   {
+    "dark": "BDAE98",
+    "key": "Blanc",
+    "light": "FFFFFF",
+    "main": "EDE6D8",
+    "name": "Bison blanc",
+    "recolor": {
+     "3E2618": "9A8E7C",
+     "553522": "BDAE98",
+     "7A4E30": "C2BCB1",
+     "8C5C38": "EDE6D8"
+    }
+   },
+   {
+    "dark": "26222A",
+    "key": "Nuit",
+    "light": "9A90A0",
+    "main": "4A4048",
+    "name": "Bison de nuit",
+    "recolor": {
+     "3E2618": "1F1B22",
+     "553522": "26222A",
+     "7A4E30": "3C343B",
+     "8C5C38": "4A4048"
+    }
+   },
+   {
+    "dark": "6E3A1E",
+    "key": "Cuivre",
+    "light": "F0C89A",
+    "main": "B86B3A",
+    "name": "Bison cuivr\u00e9",
+    "recolor": {
+     "3E2618": "5A2F18",
+     "553522": "6E3A1E",
+     "7A4E30": "96572F",
+     "8C5C38": "B86B3A"
+    }
+   }
+  ]
+ },
+ "animal_boar": {
+  "height": 1.0,
+  "max": [
+   0.282,
+   0.749,
+   1.0
+  ],
+  "min": [
+   -0.282,
+   -0.749,
+   0.0
+  ],
+  "parts": 27,
+  "pieces": [
+   "Corps__6A5040",
+   "Crin__3A2C22",
+   "Defense_D__F4EEDC",
+   "Defense_G__F4EEDC",
+   "Groin__D9A898",
+   "Museau__6A5040",
+   "Narine_D__5A3A32",
+   "Narine_G__5A3A32",
+   "OeilReflet_D__FFFFFF",
+   "OeilReflet_G__FFFFFF",
+   "Oeil_D__1A1210",
+   "Oeil_G__1A1210",
+   "OreilleInt_D__9A6E5A",
+   "OreilleInt_G__9A6E5A",
+   "Oreille_D__3A2C22",
+   "Oreille_G__3A2C22",
+   "Patte_ArD_Sabot__2A2018",
+   "Patte_ArD__6A5040",
+   "Patte_ArG_Sabot__2A2018",
+   "Patte_ArG__6A5040",
+   "Patte_AvD_Sabot__2A2018",
+   "Patte_AvD__6A5040",
+   "Patte_AvG_Sabot__2A2018",
+   "Patte_AvG__6A5040",
+   "QueueTouffe__3A2C22",
+   "Queue__6A5040",
+   "Tete__6A5040"
+  ],
+  "roles": {
+   "dark": [
+    "3A2C22"
+   ],
+   "light": [
+    "8A6E58",
+    "D9A898"
+   ],
+   "main": [
+    "6A5040"
+   ]
+  },
+  "tris": 1766,
+  "variants": [
+   {
+    "dark": "3A2C22",
+    "key": "Base",
+    "light": "D9A898",
+    "main": "6A5040",
+    "name": "Sanglier",
+    "recolor": {
+     "3A2C22": "3A2C22",
+     "6A5040": "6A5040",
+     "8A6E58": "D9A898",
+     "D9A898": "B1897C"
+    }
+   },
+   {
+    "dark": "5A2E18",
+    "key": "Roux",
+    "light": "E2B0A0",
+    "main": "9A5A34",
+    "name": "Sanglier roux",
+    "recolor": {
+     "3A2C22": "5A2E18",
+     "6A5040": "9A5A34",
+     "8A6E58": "E2B0A0",
+     "D9A898": "B99083"
+    }
+   },
+   {
+    "dark": "6A4A2A",
+    "key": "Ray\u00e9",
+    "light": "E8C8B0",
+    "main": "B08A60",
+    "name": "Marcassin",
+    "recolor": {
+     "3A2C22": "6A4A2A",
+     "6A5040": "B08A60",
+     "8A6E58": "E8C8B0",
+     "D9A898": "BEA490"
+    }
+   },
+   {
+    "dark": "1A1816",
+    "key": "Charbon",
+    "light": "B89088",
+    "main": "3A3634",
+    "name": "Sanglier Charbon",
+    "recolor": {
+     "3A2C22": "1A1816",
+     "6A5040": "3A3634",
+     "8A6E58": "B89088",
+     "D9A898": "96766F"
+    }
+   }
+  ]
+ },
+ "animal_camel": {
+  "height": 1.0,
+  "max": [
+   0.143,
+   0.5,
+   1.0
+  ],
+  "min": [
+   -0.143,
+   -0.5,
+   0.0
+  ],
+  "parts": 24,
+  "pieces": [
+   "Bosse__DDAE6C",
+   "Corps__DDAE6C",
+   "Cou_Fourrure__B5834A",
+   "Cou__DDAE6C",
+   "Levre_Trait__5A4232",
+   "Museau__F0D8B0",
+   "Nez__5A4232",
+   "Oeil__F0D8B0",
+   "Oreille_D__DDAE6C",
+   "Oreille_G__DDAE6C",
+   "Patte_ArD_Sabot__6A5040",
+   "Patte_ArD__DDAE6C",
+   "Patte_ArG_Sabot__6A5040",
+   "Patte_ArG__DDAE6C",
+   "Patte_AvD_Sabot__6A5040",
+   "Patte_AvD__DDAE6C",
+   "Patte_AvG_Sabot__6A5040",
+   "Patte_AvG__DDAE6C",
+   "Pupille__1E1A18",
+   "QueueTouffe__B5834A",
+   "Queue__DDAE6C",
+   "Reflet__FFFFFF",
+   "Sourcil__B5834A",
+   "Tete__DDAE6C"
+  ],
+  "roles": {
+   "dark": [
+    "B5834A"
+   ],
+   "light": [
+    "F0D8B0"
+   ],
+   "main": [
+    "DDAE6C"
+   ]
+  },
+  "tris": 1952,
+  "variants": [
+   {
+    "dark": "B5834A",
+    "key": "Base",
+    "light": "F0D8B0",
+    "main": "DDAE6C",
+    "name": "Dromadaire",
+    "recolor": {
+     "B5834A": "B5834A",
+     "DDAE6C": "DDAE6C",
+     "F0D8B0": "F0D8B0"
+    }
+   },
+   {
+    "dark": "CDB894",
+    "key": "Blanc",
+    "light": "FFF8EA",
+    "main": "F2E8D4",
+    "name": "Dromadaire blanc",
+    "recolor": {
+     "B5834A": "CDB894",
+     "DDAE6C": "F2E8D4",
+     "F0D8B0": "FFF8EA"
+    }
+   },
+   {
+    "dark": "6A4428",
+    "key": "Brun",
+    "light": "C8A07A",
+    "main": "9A6A42",
+    "name": "Dromadaire brun",
+    "recolor": {
+     "B5834A": "6A4428",
+     "DDAE6C": "9A6A42",
+     "F0D8B0": "C8A07A"
+    }
+   },
+   {
+    "dark": "B8862A",
+    "key": "Dore",
+    "light": "FFF0B0",
+    "main": "EBC050",
+    "name": "Dromadaire dor\u00e9",
+    "recolor": {
+     "B5834A": "B8862A",
+     "DDAE6C": "EBC050",
+     "F0D8B0": "FFF0B0"
+    }
+   }
+  ]
+ },
+ "animal_deer": {
+  "height": 1.0,
+  "max": [
+   0.115,
+   0.329,
+   1.0
+  ],
+  "min": [
+   -0.115,
+   -0.329,
+   0.0
+  ],
+  "parts": 23,
+  "pieces": [
+   "Corne_Bois_D__DCC79E",
+   "Corne_Bois_G__DCC79E",
+   "Corps__B8723E",
+   "Cou__B8723E",
+   "Croupe__F4E6CE",
+   "Museau__B8723E",
+   "Nez__3E2A1E",
+   "OeilReflet_D__FFFFFF",
+   "OeilReflet_G__FFFFFF",
+   "Oeil_D__1E1A18",
+   "Oeil_G__1E1A18",
+   "Oreille_D__B8723E",
+   "Oreille_G__B8723E",
+   "Patte_ArD_Sabot__2A2018",
+   "Patte_ArD__B8723E",
+   "Patte_ArG_Sabot__2A2018",
+   "Patte_ArG__B8723E",
+   "Patte_AvD_Sabot__2A2018",
+   "Patte_AvD__B8723E",
+   "Patte_AvG_Sabot__2A2018",
+   "Patte_AvG__B8723E",
+   "Queue__B8723E",
+   "Tete__B8723E"
+  ],
+  "roles": {
+   "dark": [
+    "3E2A1E"
+   ],
+   "light": [
+    "F4E6CE"
+   ],
+   "main": [
+    "B8723E"
+   ]
+  },
+  "tris": 1956,
+  "variants": [
+   {
+    "dark": "3E2A1E",
+    "key": "Base",
+    "light": "F4E6CE",
+    "main": "B8723E",
+    "name": "Cerf \u00e9laphe",
+    "recolor": {
+     "3E2A1E": "3E2A1E",
+     "B8723E": "B8723E",
+     "F4E6CE": "F4E6CE"
+    }
+   },
+   {
+    "dark": "6A4A2A",
+    "key": "Daim",
+    "light": "FAF0DC",
+    "main": "C99A5E",
+    "name": "Daim",
+    "recolor": {
+     "3E2A1E": "6A4A2A",
+     "B8723E": "C99A5E",
+     "F4E6CE": "FAF0DC"
+    }
+   },
+   {
+    "dark": "B0A898",
+    "key": "Blanc",
+    "light": "FFFFFF",
+    "main": "F2EEE6",
+    "name": "Cerf blanc",
+    "recolor": {
+     "3E2A1E": "B0A898",
+     "B8723E": "F2EEE6",
+     "F4E6CE": "FFFFFF"
+    }
+   },
+   {
+    "dark": "8A6420",
+    "key": "Sacre",
+    "light": "FFF4D0",
+    "main": "E8C66A",
+    "name": "Cerf Sacr\u00e9 (Olympe)",
+    "recolor": {
+     "3E2A1E": "8A6420",
+     "B8723E": "E8C66A",
+     "F4E6CE": "FFF4D0"
+    }
+   }
+  ]
+ },
+ "animal_eagle": {
+  "height": 1.0,
+  "max": [
+   0.37,
+   0.351,
+   1.0
+  ],
+  "min": [
+   -0.37,
+   -0.351,
+   0.0
+  ],
+  "parts": 22,
+  "pieces": [
+   "AilePointe_D__4A3020",
+   "AilePointe_G__4A3020",
+   "Aile_D__6E4A2C",
+   "Aile_G__6E4A2C",
+   "BecPointe__2A2420",
+   "Bec__F2C43A",
+   "Corps__6E4A2C",
+   "Jambe_Bas_D__F2C43A",
+   "Jambe_Bas_G__F2C43A",
+   "Jambe_Bas_Pied_D__F2C43A",
+   "Jambe_Bas_Pied_G__F2C43A",
+   "Jambe_D__4A3020",
+   "Jambe_G__4A3020",
+   "OeilReflet_D__FFFFFF",
+   "OeilReflet_G__FFFFFF",
+   "Oeil_D__20160E",
+   "Oeil_G__20160E",
+   "Poitrail__4A3020",
+   "Queue__4A3020",
+   "Sourcil_D__4A3020",
+   "Sourcil_G__4A3020",
+   "Tete__D8A250"
+  ],
+  "roles": {
+   "dark": [
+    "4A3020"
+   ],
+   "light": [
+    "D8A250"
+   ],
+   "main": [
+    "6E4A2C"
+   ]
+  },
+  "tris": 1496,
+  "variants": [
+   {
+    "dark": "4A3020",
+    "key": "Base",
+    "light": "D8A250",
+    "main": "6E4A2C",
+    "name": "Aigle royal",
+    "recolor": {
+     "4A3020": "4A3020",
+     "6E4A2C": "6E4A2C",
+     "D8A250": "D8A250"
+    }
+   },
+   {
+    "dark": "2A201A",
+    "key": "Pygargue",
+    "light": "F6F4EE",
+    "main": "4A3A30",
+    "name": "Pygargue",
+    "recolor": {
+     "4A3020": "2A201A",
+     "6E4A2C": "4A3A30",
+     "D8A250": "F6F4EE"
+    }
+   },
+   {
+    "dark": "26406A",
+    "key": "Ciel",
+    "light": "E8EEF8",
+    "main": "4A6EA8",
+    "name": "Aigle C\u00e9leste",
+    "recolor": {
+     "4A3020": "26406A",
+     "6E4A2C": "4A6EA8",
+     "D8A250": "E8EEF8"
+    }
+   },
+   {
+    "dark": "9A4A16",
+    "key": "Soleil",
+    "light": "FFE27A",
+    "main": "D88A2A",
+    "name": "Aigle Solaire",
+    "recolor": {
+     "4A3020": "9A4A16",
+     "6E4A2C": "D88A2A",
+     "D8A250": "FFE27A"
+    }
+   }
+  ]
+ },
+ "animal_emperorpenguin": {
+  "height": 1.0,
+  "max": [
+   0.295,
+   0.282,
+   1.0
+  ],
+  "min": [
+   -0.295,
+   -0.282,
+   0.0
+  ],
+  "parts": 18,
+  "pieces": [
+   "Aile_D__262833",
+   "Aile_G__262833",
+   "BecBande__F28A6A",
+   "Bec__2A2A30",
+   "Corps__262833",
+   "Jambe_D__33333A",
+   "Jambe_G__33333A",
+   "Jambe_Pied_D__33333A",
+   "Jambe_Pied_G__33333A",
+   "Joue_D__F7D27A",
+   "Joue_G__F7D27A",
+   "OeilReflet_D__FFFFFF",
+   "OeilReflet_G__FFFFFF",
+   "Oeil_D__18181E",
+   "Oeil_G__18181E",
+   "Queue__262833",
+   "Tete__262833",
+   "Ventre__F8F6F0"
+  ],
+  "roles": {
+   "dark": [],
+   "light": [
+    "F7D27A",
+    "F28A6A"
+   ],
+   "main": [
+    "262833"
+   ]
+  },
+  "tris": 1244,
+  "variants": [
+   {
+    "dark": "14141A",
+    "key": "Base",
+    "light": "F7D27A",
+    "main": "262833",
+    "name": "Pingouin empereur",
+    "recolor": {
+     "262833": "262833",
+     "F28A6A": "CAAC64",
+     "F7D27A": "F7D27A"
+    }
+   },
+   {
+    "dark": "0E1022",
+    "key": "Minuit",
+    "light": "8FA8FF",
+    "main": "1E2244",
+    "name": "Empereur de Minuit",
+    "recolor": {
+     "262833": "1E2244",
+     "F28A6A": "7589D1",
+     "F7D27A": "8FA8FF"
+    }
+   },
+   {
+    "dark": "141A22",
+    "key": "Aurore",
+    "light": "7CF0B0",
+    "main": "2E3A4A",
+    "name": "Empereur Aurore",
+    "recolor": {
+     "262833": "2E3A4A",
+     "F28A6A": "65C490",
+     "F7D27A": "7CF0B0"
+    }
+   },
+   {
+    "dark": "8A90A0",
+    "key": "Neige",
+    "light": "F7E27A",
+    "main": "C8CCD8",
+    "name": "Empereur des Neiges",
+    "recolor": {
+     "262833": "C8CCD8",
+     "F28A6A": "CAB964",
+     "F7D27A": "F7E27A"
+    }
+   }
+  ]
+ },
+ "animal_flamingo": {
+  "height": 1.0,
+  "max": [
+   0.16,
+   0.243,
+   1.0
+  ],
+  "min": [
+   -0.16,
+   -0.243,
+   0.0
+  ],
+  "parts": 18,
+  "pieces": [
+   "AilePointe_D__26222A",
+   "AilePointe_G__26222A",
+   "Aile_D__E4688A",
+   "Aile_G__E4688A",
+   "BecPointe__26222A",
+   "Bec__F4E8E0",
+   "Corps__F59AB2",
+   "Cou__F59AB2",
+   "Jambe_D__EC7E98",
+   "Jambe_G__EC7E98",
+   "Jambe_Pied_D__EC7E98",
+   "Jambe_Pied_G__EC7E98",
+   "OeilReflet_D__FFFFFF",
+   "OeilReflet_G__FFFFFF",
+   "Oeil_D__1A1418",
+   "Oeil_G__1A1418",
+   "Queue__E4688A",
+   "Tete__F59AB2"
+  ],
+  "roles": {
+   "dark": [
+    "E4688A"
+   ],
+   "light": [
+    "EC7E98"
+   ],
+   "main": [
+    "F59AB2"
+   ]
+  },
+  "tris": 1136,
+  "variants": [
+   {
+    "dark": "E4688A",
+    "key": "Base",
+    "light": "EC7E98",
+    "main": "F59AB2",
+    "name": "Flamant rose",
+    "recolor": {
+     "E4688A": "E4688A",
+     "EC7E98": "EC7E98",
+     "F59AB2": "F59AB2"
+    }
+   },
+   {
+    "dark": "E05A3A",
+    "key": "Corail",
+    "light": "F4A080",
+    "main": "F7906A",
+    "name": "Flamant corail",
+    "recolor": {
+     "E4688A": "E05A3A",
+     "EC7E98": "F4A080",
+     "F59AB2": "F7906A"
+    }
+   },
+   {
+    "dark": "D8C8C8",
+    "key": "Blanc",
+    "light": "F0B0B8",
+    "main": "F4EEEA",
+    "name": "Flamant blanc",
+    "recolor": {
+     "E4688A": "D8C8C8",
+     "EC7E98": "F0B0B8",
+     "F59AB2": "F4EEEA"
+    }
+   },
+   {
+    "dark": "9060C0",
+    "key": "Lilas",
+    "light": "D8A8F0",
+    "main": "C8A0E8",
+    "name": "Flamant lilas",
+    "recolor": {
+     "E4688A": "9060C0",
+     "EC7E98": "D8A8F0",
+     "F59AB2": "C8A0E8"
+    }
+   }
+  ]
+ },
+ "animal_fox": {
+  "height": 1.0,
+  "max": [
+   0.203,
+   0.652,
+   1.0
+  ],
+  "min": [
+   -0.203,
+   -0.652,
+   0.0
+  ],
+  "parts": 26,
+  "pieces": [
+   "Corps__E0782E",
+   "Cou__E0782E",
+   "Joue_D__FBF4EA",
+   "Joue_G__FBF4EA",
+   "Museau__FBF4EA",
+   "Nez__1A1414",
+   "OeilReflet_D__FFFFFF",
+   "OeilReflet_G__FFFFFF",
+   "Oeil_D__2A2420",
+   "Oeil_G__2A2420",
+   "OreilleInt_D__2E2420",
+   "OreilleInt_G__2E2420",
+   "Oreille_D__E0782E",
+   "Oreille_G__E0782E",
+   "Patte_ArD_Pied__2E2420",
+   "Patte_ArD__E0782E",
+   "Patte_ArG_Pied__2E2420",
+   "Patte_ArG__E0782E",
+   "Patte_AvD_Pied__2E2420",
+   "Patte_AvD__E0782E",
+   "Patte_AvG_Pied__2E2420",
+   "Patte_AvG__E0782E",
+   "Poitrail__FBF4EA",
+   "QueueBout__2E2420",
+   "Queue__E0782E",
+   "Tete__E0782E"
+  ],
+  "roles": {
+   "dark": [
+    "2E2420"
+   ],
+   "light": [
+    "FBF4EA"
+   ],
+   "main": [
+    "E0782E"
+   ]
+  },
+  "tris": 1964,
+  "variants": [
+   {
+    "dark": "2E2420",
+    "key": "Base",
+    "light": "FBF4EA",
+    "main": "E0782E",
+    "name": "Renard roux",
+    "recolor": {
+     "2E2420": "2E2420",
+     "E0782E": "E0782E",
+     "FBF4EA": "FBF4EA"
+    }
+   },
+   {
+    "dark": "26262C",
+    "key": "Argente",
+    "light": "E4E4EA",
+    "main": "5E6068",
+    "name": "Renard argent\u00e9",
+    "recolor": {
+     "2E2420": "26262C",
+     "E0782E": "5E6068",
+     "FBF4EA": "E4E4EA"
+    }
+   },
+   {
+    "dark": "3A2A1E",
+    "key": "Croise",
+    "light": "F4EAD8",
+    "main": "C9934E",
+    "name": "Renard crois\u00e9",
+    "recolor": {
+     "2E2420": "3A2A1E",
+     "E0782E": "C9934E",
+     "FBF4EA": "F4EAD8"
+    }
+   },
+   {
+    "dark": "B6BAC4",
+    "key": "Blanc",
+    "light": "FFFFFF",
+    "main": "F2F2F4",
+    "name": "Renard des neiges",
+    "recolor": {
+     "2E2420": "B6BAC4",
+     "E0782E": "F2F2F4",
+     "FBF4EA": "FFFFFF"
+    }
+   }
+  ]
+ },
+ "animal_goat": {
+  "height": 1.0,
+  "max": [
+   0.156,
+   0.412,
+   1.0
+  ],
+  "min": [
+   -0.156,
+   -0.412,
+   0.0
+  ],
+  "parts": 24,
+  "pieces": [
+   "Barbe__4A3E32",
+   "Corne_D__8E7C60",
+   "Corne_G__8E7C60",
+   "Corps__A89A84",
+   "Cou__A89A84",
+   "Museau__A89A84",
+   "Nez__4A3E32",
+   "OeilReflet_D__FFFFFF",
+   "OeilReflet_G__FFFFFF",
+   "Oeil_D__1E1A18",
+   "Oeil_G__1E1A18",
+   "Oreille_D__A89A84",
+   "Oreille_G__A89A84",
+   "Patte_ArD_Sabot__2E2620",
+   "Patte_ArD__A89A84",
+   "Patte_ArG_Sabot__2E2620",
+   "Patte_ArG__A89A84",
+   "Patte_AvD_Sabot__2E2620",
+   "Patte_AvD__A89A84",
+   "Patte_AvG_Sabot__2E2620",
+   "Patte_AvG__A89A84",
+   "Queue__4A3E32",
+   "Tete__A89A84",
+   "Ventre__F0E8DA"
+  ],
+  "roles": {
+   "dark": [
+    "4A3E32"
+   ],
+   "light": [
+    "F0E8DA"
+   ],
+   "main": [
+    "A89A84"
+   ]
+  },
+  "tris": 2082,
+  "variants": [
+   {
+    "dark": "4A3E32",
+    "key": "Base",
+    "light": "F0E8DA",
+    "main": "A89A84",
+    "name": "Bouquetin",
+    "recolor": {
+     "4A3E32": "4A3E32",
+     "A89A84": "A89A84",
+     "F0E8DA": "F0E8DA"
+    }
+   },
+   {
+    "dark": "3A2C20",
+    "key": "Alpin",
+    "light": "E0D2BE",
+    "main": "8C7660",
+    "name": "Bouquetin des Alpes",
+    "recolor": {
+     "4A3E32": "3A2C20",
+     "A89A84": "8C7660",
+     "F0E8DA": "E0D2BE"
+    }
+   },
+   {
+    "dark": "BDB6AA",
+    "key": "Neige",
+    "light": "FFFFFF",
+    "main": "F2F0EA",
+    "name": "Ch\u00e8vre des neiges",
+    "recolor": {
+     "4A3E32": "BDB6AA",
+     "A89A84": "F2F0EA",
+     "F0E8DA": "FFFFFF"
+    }
+   },
+   {
+    "dark": "34384A",
+    "key": "Ardoise",
+    "light": "CCD2DE",
+    "main": "6E7484",
+    "name": "Bouquetin Ardoise",
+    "recolor": {
+     "4A3E32": "34384A",
+     "A89A84": "6E7484",
+     "F0E8DA": "CCD2DE"
+    }
+   }
+  ]
+ },
+ "animal_jaguar": {
+  "height": 1.0,
+  "max": [
+   0.218,
+   0.76,
+   1.0
+  ],
+  "min": [
+   -0.218,
+   -0.76,
+   0.0
+  ],
+  "parts": 27,
+  "pieces": [
+   "Corps__E0A848",
+   "Cou__E0A848",
+   "Levre_Trait__2E2620",
+   "Museau__FBF0D8",
+   "Nez__D27A7A",
+   "Oeil__B88A2E",
+   "OreilleInt_D__FBF0D8",
+   "OreilleInt_G__FBF0D8",
+   "Oreille_D__E0A848",
+   "Oreille_G__E0A848",
+   "Patte_ArD_Pied__FBF0D8",
+   "Patte_ArD__E0A848",
+   "Patte_ArG_Pied__FBF0D8",
+   "Patte_ArG__E0A848",
+   "Patte_AvD_Pied__FBF0D8",
+   "Patte_AvD__E0A848",
+   "Patte_AvG_Pied__FBF0D8",
+   "Patte_AvG__E0A848",
+   "Pupille__2A2016",
+   "QueueBout__2E2620",
+   "Queue__E0A848",
+   "Reflet__FFFFFF",
+   "TachesCentre__C98A34",
+   "TachesPoint__2E2620",
+   "Taches__2E2620",
+   "Tete__E0A848",
+   "Ventre__FBF0D8"
+  ],
+  "roles": {
+   "dark": [
+    "2E2620"
+   ],
+   "light": [
+    "FBF0D8"
+   ],
+   "main": [
+    "E0A848",
+    "C98A34"
+   ]
+  },
+  "tris": 3182,
+  "variants": [
+   {
+    "dark": "2E2620",
+    "key": "Base",
+    "light": "FBF0D8",
+    "main": "E0A848",
+    "name": "Jaguar",
+    "recolor": {
+     "2E2620": "2E2620",
+     "C98A34": "B7893B",
+     "E0A848": "E0A848",
+     "FBF0D8": "FBF0D8"
+    }
+   },
+   {
+    "dark": "1A1816",
+    "key": "Noir",
+    "light": "6A6460",
+    "main": "34302E",
+    "name": "Jaguar noir",
+    "recolor": {
+     "2E2620": "1A1816",
+     "C98A34": "2A2725",
+     "E0A848": "34302E",
+     "FBF0D8": "6A6460"
+    }
+   },
+   {
+    "dark": "4A2A1A",
+    "key": "Ocre",
+    "light": "F4DEC0",
+    "main": "C9803A",
+    "name": "Jaguar ocre",
+    "recolor": {
+     "2E2620": "4A2A1A",
+     "C98A34": "A4682F",
+     "E0A848": "C9803A",
+     "FBF0D8": "F4DEC0"
+    }
+   },
+   {
+    "dark": "1E4A36",
+    "key": "Jade",
+    "light": "E0F6EA",
+    "main": "58B888",
+    "name": "Jaguar de Jade",
+    "recolor": {
+     "2E2620": "1E4A36",
+     "C98A34": "48966F",
+     "E0A848": "58B888",
+     "FBF0D8": "E0F6EA"
+    }
+   }
+  ]
+ },
+ "animal_kingpenguin": {
+  "height": 1.0,
+  "max": [
+   0.312,
+   0.292,
+   1.0
+  ],
+  "min": [
+   -0.312,
+   -0.292,
+   0.0
+  ],
+  "parts": 19,
+  "pieces": [
+   "Aile_D__2C2E38",
+   "Aile_G__2C2E38",
+   "BecBande__F08A3A",
+   "Bec__2A2A30",
+   "Corps__2C2E38",
+   "Jambe_D__3A3A42",
+   "Jambe_G__3A3A42",
+   "Jambe_Pied_D__3A3A42",
+   "Jambe_Pied_G__3A3A42",
+   "Joue_D__F5A23A",
+   "Joue_G__F5A23A",
+   "OeilReflet_D__FFFFFF",
+   "OeilReflet_G__FFFFFF",
+   "Oeil_D__18181E",
+   "Oeil_G__18181E",
+   "Plastron__F5A23A",
+   "Queue__2C2E38",
+   "Tete__2C2E38",
+   "Ventre__F6F4EE"
+  ],
+  "roles": {
+   "dark": [],
+   "light": [
+    "F5A23A",
+    "F08A3A"
+   ],
+   "main": [
+    "2C2E38"
+   ]
+  },
+  "tris": 1368,
+  "variants": [
+   {
+    "dark": "1A1A20",
+    "key": "Base",
+    "light": "F5A23A",
+    "main": "2C2E38",
+    "name": "Manchot royal",
+    "recolor": {
+     "2C2E38": "2C2E38",
+     "F08A3A": "C8842F",
+     "F5A23A": "F5A23A"
+    }
+   },
+   {
+    "dark": "1A1A2A",
+    "key": "Aube",
+    "light": "F27AA0",
+    "main": "3A3F5C",
+    "name": "Manchot Aube",
+    "recolor": {
+     "2C2E38": "3A3F5C",
+     "F08A3A": "C66483",
+     "F5A23A": "F27AA0"
+    }
+   },
+   {
+    "dark": "263A50",
+    "key": "Glacier",
+    "light": "7FE0F0",
+    "main": "4A6A8C",
+    "name": "Manchot Glacier",
+    "recolor": {
+     "2C2E38": "4A6A8C",
+     "F08A3A": "68B7C4",
+     "F5A23A": "7FE0F0"
+    }
+   },
+   {
+    "dark": "1A140A",
+    "key": "Or",
+    "light": "F2D040",
+    "main": "3A3020",
+    "name": "Manchot Dor\u00e9",
+    "recolor": {
+     "2C2E38": "3A3020",
+     "F08A3A": "C6AA34",
+     "F5A23A": "F2D040"
+    }
+   }
+  ]
+ },
+ "animal_llama": {
+  "height": 1.0,
+  "max": [
+   0.149,
+   0.33,
+   1.0
+  ],
+  "min": [
+   -0.149,
+   -0.33,
+   0.0
+  ],
+  "parts": 26,
+  "pieces": [
+   "Corps__EFE2C8",
+   "Cou__EFE2C8",
+   "Laine__F8F1E2",
+   "Museau__E6D6BA",
+   "Nez__6A5240",
+   "OeilReflet_D__FFFFFF",
+   "OeilReflet_G__FFFFFF",
+   "Oeil_D__1E1A18",
+   "Oeil_G__1E1A18",
+   "Oreille_Banane_D__EFE2C8",
+   "Oreille_Banane_G__EFE2C8",
+   "Oreille_D__EFE2C8",
+   "Oreille_G__EFE2C8",
+   "Oreille_Pompon_D__E0485A",
+   "Oreille_Pompon_G__E0485A",
+   "Patte_ArD_Sabot__4A3A2E",
+   "Patte_ArD__EFE2C8",
+   "Patte_ArG_Sabot__4A3A2E",
+   "Patte_ArG__EFE2C8",
+   "Patte_AvD_Sabot__4A3A2E",
+   "Patte_AvD__EFE2C8",
+   "Patte_AvG_Sabot__4A3A2E",
+   "Patte_AvG__EFE2C8",
+   "Queue__F8F1E2",
+   "Tete__EFE2C8",
+   "Toupet__F8F1E2"
+  ],
+  "roles": {
+   "dark": [
+    "6A5240"
+   ],
+   "light": [
+    "F8F1E2"
+   ],
+   "main": [
+    "EFE2C8"
+   ]
+  },
+  "tris": 1892,
+  "variants": [
+   {
+    "dark": "6A5240",
+    "key": "Base",
+    "light": "F8F1E2",
+    "main": "EFE2C8",
+    "name": "Lama",
+    "recolor": {
+     "6A5240": "6A5240",
+     "EFE2C8": "EFE2C8",
+     "F8F1E2": "F8F1E2"
+    }
+   },
+   {
+    "dark": "4A3020",
+    "key": "Brun",
+    "light": "C8A07A",
+    "main": "A0724A",
+    "name": "Lama brun",
+    "recolor": {
+     "6A5240": "4A3020",
+     "EFE2C8": "A0724A",
+     "F8F1E2": "C8A07A"
+    }
+   },
+   {
+    "dark": "1E1C1C",
+    "key": "Noir",
+    "light": "6A6666",
+    "main": "3E3A3A",
+    "name": "Lama noir",
+    "recolor": {
+     "6A5240": "1E1C1C",
+     "EFE2C8": "3E3A3A",
+     "F8F1E2": "6A6666"
+    }
+   },
+   {
+    "dark": "A86A8A",
+    "key": "Pastel",
+    "light": "FFF2F8",
+    "main": "F2D2E2",
+    "name": "Lama Pastel",
+    "recolor": {
+     "6A5240": "A86A8A",
+     "EFE2C8": "F2D2E2",
+     "F8F1E2": "FFF2F8"
+    }
+   }
+  ]
+ },
+ "animal_lynx": {
+  "height": 1.0,
+  "max": [
+   0.227,
+   0.512,
+   1.0
+  ],
+  "min": [
+   -0.227,
+   -0.512,
+   0.0
+  ],
+  "parts": 29,
+  "pieces": [
+   "Corps__C9AE88",
+   "Cou__C9AE88",
+   "Joue_D__F4ECDE",
+   "Joue_G__F4ECDE",
+   "Museau__F4ECDE",
+   "Nez__D27A7A",
+   "OeilReflet_D__FFFFFF",
+   "OeilReflet_G__FFFFFF",
+   "Oeil_D__2A2016",
+   "Oeil_G__2A2016",
+   "OreilleInt_D__F4ECDE",
+   "OreilleInt_G__F4ECDE",
+   "Oreille_D__C9AE88",
+   "Oreille_G__C9AE88",
+   "Oreille_Pinceau_D__2E2620",
+   "Oreille_Pinceau_G__2E2620",
+   "Patte_ArD_Pied__F4ECDE",
+   "Patte_ArD__C9AE88",
+   "Patte_ArG_Pied__F4ECDE",
+   "Patte_ArG__C9AE88",
+   "Patte_AvD_Pied__F4ECDE",
+   "Patte_AvD__C9AE88",
+   "Patte_AvG_Pied__F4ECDE",
+   "Patte_AvG__C9AE88",
+   "QueueBout__2E2620",
+   "Queue__C9AE88",
+   "Taches__9A7A58",
+   "Tete__C9AE88",
+   "Ventre__F4ECDE"
+  ],
+  "roles": {
+   "dark": [
+    "2E2620",
+    "9A7A58"
+   ],
+   "light": [
+    "F4ECDE"
+   ],
+   "main": [
+    "C9AE88"
+   ]
+  },
+  "tris": 2860,
+  "variants": [
+   {
+    "dark": "2E2620",
+    "key": "Base",
+    "light": "F4ECDE",
+    "main": "C9AE88",
+    "name": "Lynx bor\u00e9al",
+    "recolor": {
+     "2E2620": "2E2620",
+     "9A7A58": "251F1A",
+     "C9AE88": "C9AE88",
+     "F4ECDE": "F4ECDE"
+    }
+   },
+   {
+    "dark": "3A3A40",
+    "key": "Gris",
+    "light": "F0F0F2",
+    "main": "A8A8AE",
+    "name": "Lynx gris",
+    "recolor": {
+     "2E2620": "3A3A40",
+     "9A7A58": "2F2F34",
+     "C9AE88": "A8A8AE",
+     "F4ECDE": "F0F0F2"
+    }
+   },
+   {
+    "dark": "4A2A1A",
+    "key": "Roux",
+    "light": "F6E4CC",
+    "main": "C8804A",
+    "name": "Lynx roux",
+    "recolor": {
+     "2E2620": "4A2A1A",
+     "9A7A58": "3C2215",
+     "C9AE88": "C8804A",
+     "F4ECDE": "F6E4CC"
+    }
+   },
+   {
+    "dark": "6A8AA8",
+    "key": "Givre",
+    "light": "FFFFFF",
+    "main": "DCE8F2",
+    "name": "Lynx Givr\u00e9",
+    "recolor": {
+     "2E2620": "6A8AA8",
+     "9A7A58": "567189",
+     "C9AE88": "DCE8F2",
+     "F4ECDE": "FFFFFF"
+    }
+   }
+  ]
+ },
+ "animal_monkey": {
+  "height": 1.0,
+  "max": [
+   0.231,
+   0.325,
+   1.0
+  ],
+  "min": [
+   -0.231,
+   -0.325,
+   0.0
+  ],
+  "parts": 24,
+  "pieces": [
+   "Bras_D__E9A640",
+   "Bras_G__E9A640",
+   "Bras_Main_D__2A2420",
+   "Bras_Main_G__2A2420",
+   "Corps__E9A640",
+   "Jambe_D__E9A640",
+   "Jambe_G__E9A640",
+   "Jambe_Pied_D__2A2420",
+   "Jambe_Pied_G__2A2420",
+   "Joue_D__E9A640",
+   "Joue_G__E9A640",
+   "Museau__F7E2B4",
+   "Nez__6A8AA8",
+   "OeilReflet_D__FFFFFF",
+   "OeilReflet_G__FFFFFF",
+   "Oeil_D__1A1410",
+   "Oeil_G__1A1410",
+   "Oreille_D__8CC8EC",
+   "Oreille_G__8CC8EC",
+   "Queue__E9A640",
+   "Tete__E9A640",
+   "Toupet__B9772A",
+   "Ventre__F7E2B4",
+   "Visage__8CC8EC"
+  ],
+  "roles": {
+   "dark": [
+    "B9772A"
+   ],
+   "light": [
+    "F7E2B4"
+   ],
+   "main": [
+    "E9A640"
+   ]
+  },
+  "tris": 1740,
+  "variants": [
+   {
+    "dark": "B9772A",
+    "key": "Base",
+    "light": "F7E2B4",
+    "main": "E9A640",
+    "name": "Singe dor\u00e9",
+    "recolor": {
+     "B9772A": "B9772A",
+     "E9A640": "E9A640",
+     "F7E2B4": "F7E2B4"
+    }
+   },
+   {
+    "dark": "5E5E6A",
+    "key": "Gris",
+    "light": "E2E2E8",
+    "main": "9A9AA4",
+    "name": "Singe gris",
+    "recolor": {
+     "B9772A": "5E5E6A",
+     "E9A640": "9A9AA4",
+     "F7E2B4": "E2E2E8"
+    }
+   },
+   {
+    "dark": "A8988A",
+    "key": "Neige",
+    "light": "F6F0E8",
+    "main": "E2D8CC",
+    "name": "Macaque des neiges",
+    "recolor": {
+     "B9772A": "A8988A",
+     "E9A640": "E2D8CC",
+     "F7E2B4": "F6F0E8"
+    }
+   },
+   {
+    "dark": "A02A1A",
+    "key": "Sacre",
+    "light": "F8E0B0",
+    "main": "E25A3A",
+    "name": "Singe Sacr\u00e9",
+    "recolor": {
+     "B9772A": "A02A1A",
+     "E9A640": "E25A3A",
+     "F7E2B4": "F8E0B0"
+    }
+   }
+  ]
+ },
+ "animal_moose": {
+  "height": 1.0,
+  "max": [
+   0.403,
+   0.453,
+   1.0
+  ],
+  "min": [
+   -0.403,
+   -0.453,
+   0.0
+  ],
+  "parts": 25,
+  "pieces": [
+   "Barbe_Fanon__2E2018",
+   "Corne_Bois_D__D8C49C",
+   "Corne_Bois_G__D8C49C",
+   "Corps__5A3E2A",
+   "Cou__5A3E2A",
+   "Museau__5A3E2A",
+   "Nez__3A2A20",
+   "OeilReflet_D__FFFFFF",
+   "OeilReflet_G__FFFFFF",
+   "Oeil_D__1E1612",
+   "Oeil_G__1E1612",
+   "OreilleInt_D__2E2018",
+   "OreilleInt_G__2E2018",
+   "Oreille_D__5A3E2A",
+   "Oreille_G__5A3E2A",
+   "Patte_ArD_Sabot__2A2018",
+   "Patte_ArD__B49C80",
+   "Patte_ArG_Sabot__2A2018",
+   "Patte_ArG__B49C80",
+   "Patte_AvD_Sabot__2A2018",
+   "Patte_AvD__B49C80",
+   "Patte_AvG_Sabot__2A2018",
+   "Patte_AvG__B49C80",
+   "Queue__5A3E2A",
+   "Tete__5A3E2A"
+  ],
+  "roles": {
+   "dark": [
+    "2E2018"
+   ],
+   "light": [
+    "B49C80"
+   ],
+   "main": [
+    "5A3E2A"
+   ]
+  },
+  "tris": 2302,
+  "variants": [
+   {
+    "dark": "2E2018",
+    "key": "Base",
+    "light": "B49C80",
+    "main": "5A3E2A",
+    "name": "\u00c9lan",
+    "recolor": {
+     "2E2018": "2E2018",
+     "5A3E2A": "5A3E2A",
+     "B49C80": "B49C80"
+    }
+   },
+   {
+    "dark": "3A2E26",
+    "key": "Nordique",
+    "light": "D0C2B0",
+    "main": "6E5A4A",
+    "name": "\u00c9lan nordique",
+    "recolor": {
+     "2E2018": "3A2E26",
+     "5A3E2A": "6E5A4A",
+     "B49C80": "D0C2B0"
+    }
+   },
+   {
+    "dark": "A89E90",
+    "key": "Blanc",
+    "light": "FFFFFF",
+    "main": "EAE4DA",
+    "name": "\u00c9lan blanc",
+    "recolor": {
+     "2E2018": "A89E90",
+     "5A3E2A": "EAE4DA",
+     "B49C80": "FFFFFF"
+    }
+   },
+   {
+    "dark": "26301C",
+    "key": "Mousse",
+    "light": "B8C49C",
+    "main": "4A5A38",
+    "name": "\u00c9lan des Mousses",
+    "recolor": {
+     "2E2018": "26301C",
+     "5A3E2A": "4A5A38",
+     "B49C80": "B8C49C"
+    }
+   }
+  ]
+ },
+ "animal_mouflon": {
+  "height": 1.0,
+  "max": [
+   0.25,
+   0.546,
+   1.0
+  ],
+  "min": [
+   -0.25,
+   -0.546,
+   0.0
+  ],
+  "parts": 23,
+  "pieces": [
+   "Corne_D__CDB990",
+   "Corne_G__CDB990",
+   "Corps__A0603A",
+   "Cou__A0603A",
+   "Croupe__F2E8D8",
+   "Museau__F2E8D8",
+   "Nez__3E2A1E",
+   "Oeil__D8C0A0",
+   "Oreille_D__A0603A",
+   "Oreille_G__A0603A",
+   "Patte_ArD_Sabot__2A2018",
+   "Patte_ArD__A0603A",
+   "Patte_ArG_Sabot__2A2018",
+   "Patte_ArG__A0603A",
+   "Patte_AvD_Sabot__2A2018",
+   "Patte_AvD__A0603A",
+   "Patte_AvG_Sabot__2A2018",
+   "Patte_AvG__A0603A",
+   "Pupille__1E1A18",
+   "Queue__3E2A1E",
+   "Reflet__FFFFFF",
+   "Tete__A0603A",
+   "Ventre__F2E8D8"
+  ],
+  "roles": {
+   "dark": [
+    "3E2A1E"
+   ],
+   "light": [
+    "F2E8D8"
+   ],
+   "main": [
+    "A0603A"
+   ]
+  },
+  "tris": 2140,
+  "variants": [
+   {
+    "dark": "3E2A1E",
+    "key": "Base",
+    "light": "F2E8D8",
+    "main": "A0603A",
+    "name": "Mouflon",
+    "recolor": {
+     "3E2A1E": "3E2A1E",
+     "A0603A": "A0603A",
+     "F2E8D8": "F2E8D8"
+    }
+   },
+   {
+    "dark": "2E1E14",
+    "key": "Corse",
+    "light": "E6D8C2",
+    "main": "7E4A2E",
+    "name": "Mouflon de Corse",
+    "recolor": {
+     "3E2A1E": "2E1E14",
+     "A0603A": "7E4A2E",
+     "F2E8D8": "E6D8C2"
+    }
+   },
+   {
+    "dark": "5E4C3A",
+    "key": "Argali",
+    "light": "F4ECE0",
+    "main": "B8A080",
+    "name": "Argali",
+    "recolor": {
+     "3E2A1E": "5E4C3A",
+     "A0603A": "B8A080",
+     "F2E8D8": "F4ECE0"
+    }
+   },
+   {
+    "dark": "4A141C",
+    "key": "Rubis",
+    "light": "F4D8DC",
+    "main": "A0303E",
+    "name": "Mouflon Rubis",
+    "recolor": {
+     "3E2A1E": "4A141C",
+     "A0603A": "A0303E",
+     "F2E8D8": "F4D8DC"
+    }
+   }
+  ]
+ },
+ "animal_oryx": {
+  "height": 1.0,
+  "max": [
+   0.131,
+   0.372,
+   1.0
+  ],
+  "min": [
+   -0.131,
+   -0.372,
+   -0.0
+  ],
+  "parts": 30,
+  "pieces": [
+   "Corne_D__2E2A28",
+   "Corne_G__2E2A28",
+   "Corps__F1EADB",
+   "Cou__F1EADB",
+   "MasqueFront__2E2828",
+   "MasqueJoue_D__2E2828",
+   "MasqueJoue_G__2E2828",
+   "Museau__F1EADB",
+   "Nez__2E2828",
+   "OeilReflet_D__FFFFFF",
+   "OeilReflet_G__FFFFFF",
+   "Oeil_D__1E1A18",
+   "Oeil_G__1E1A18",
+   "Oreille_D__F1EADB",
+   "Oreille_G__F1EADB",
+   "Patte_ArD_Sabot__2A2420",
+   "Patte_ArD__F1EADB",
+   "Patte_ArG_Sabot__2A2420",
+   "Patte_ArG__F1EADB",
+   "Patte_AvD_Sabot__2A2420",
+   "Patte_AvD__F1EADB",
+   "Patte_AvG_Sabot__2A2420",
+   "Patte_AvG__F1EADB",
+   "QueueTouffe__2E2828",
+   "Queue__F1EADB",
+   "RayureEpaule_D__B8A68C",
+   "RayureEpaule_G__B8A68C",
+   "Rayure_D__2E2828",
+   "Rayure_G__2E2828",
+   "Tete__F1EADB"
+  ],
+  "roles": {
+   "dark": [
+    "2E2828"
+   ],
+   "light": [
+    "B8A68C"
+   ],
+   "main": [
+    "F1EADB"
+   ]
+  },
+  "tris": 2210,
+  "variants": [
+   {
+    "dark": "2E2828",
+    "key": "Base",
+    "light": "B8A68C",
+    "main": "F1EADB",
+    "name": "Oryx",
+    "recolor": {
+     "2E2828": "2E2828",
+     "B8A68C": "B8A68C",
+     "F1EADB": "F1EADB"
+    }
+   },
+   {
+    "dark": "2A2420",
+    "key": "Gemsbok",
+    "light": "E8DDCC",
+    "main": "C9B596",
+    "name": "Oryx gemsbok",
+    "recolor": {
+     "2E2828": "2A2420",
+     "B8A68C": "E8DDCC",
+     "F1EADB": "C9B596"
+    }
+   },
+   {
+    "dark": "6B4A2E",
+    "key": "Sable",
+    "light": "F6EBD2",
+    "main": "EAD6A8",
+    "name": "Oryx des sables",
+    "recolor": {
+     "2E2828": "6B4A2E",
+     "B8A68C": "F6EBD2",
+     "F1EADB": "EAD6A8"
+    }
+   },
+   {
+    "dark": "3A4268",
+    "key": "Lune",
+    "light": "FFFFFF",
+    "main": "E2E6F4",
+    "name": "Oryx Lune",
+    "recolor": {
+     "2E2828": "3A4268",
+     "B8A68C": "FFFFFF",
+     "F1EADB": "E2E6F4"
+    }
+   }
+  ]
+ },
+ "animal_panda": {
+  "height": 1.0,
+  "max": [
+   0.304,
+   0.632,
+   1.0
+  ],
+  "min": [
+   -0.304,
+   -0.632,
+   0.0
+  ],
+  "parts": 21,
+  "pieces": [
+   "Corps__F4F2EA",
+   "Epaules__26262C",
+   "Levre_Trait__26262C",
+   "MasqueOeil__26262C",
+   "Museau__F4F2EA",
+   "Nez__26262C",
+   "Oeil__4A4A54",
+   "Oreille_D__26262C",
+   "Oreille_G__26262C",
+   "Patte_ArD_Pied__3A3A42",
+   "Patte_ArD__26262C",
+   "Patte_ArG_Pied__3A3A42",
+   "Patte_ArG__26262C",
+   "Patte_AvD_Pied__3A3A42",
+   "Patte_AvD__26262C",
+   "Patte_AvG_Pied__3A3A42",
+   "Patte_AvG__26262C",
+   "Pupille__1B1B22",
+   "Queue__F4F2EA",
+   "Reflet__FFFFFF",
+   "Tete__F4F2EA"
+  ],
+  "roles": {
+   "dark": [
+    "26262C",
+    "3A3A42"
+   ],
+   "main": [
+    "F4F2EA"
+   ]
+  },
+  "tris": 2246,
+  "variants": [
+   {
+    "dark": "26262C",
+    "key": "Base",
+    "light": "F4F2EA",
+    "main": "F4F2EA",
+    "name": "Panda g\u00e9ant",
+    "recolor": {
+     "26262C": "26262C",
+     "3A3A42": "1F1F24",
+     "F4F2EA": "F4F2EA"
+    }
+   },
+   {
+    "dark": "6B4A33",
+    "key": "Brun",
+    "light": "EFE3D0",
+    "main": "EFE3D0",
+    "name": "Panda brun (Qinling)",
+    "recolor": {
+     "26262C": "6B4A33",
+     "3A3A42": "573C29",
+     "F4F2EA": "EFE3D0"
+    }
+   },
+   {
+    "dark": "3F6B3A",
+    "key": "Bambou",
+    "light": "F1F5E6",
+    "main": "F1F5E6",
+    "name": "Panda Bambou",
+    "recolor": {
+     "26262C": "3F6B3A",
+     "3A3A42": "33572F",
+     "F4F2EA": "F1F5E6"
+    }
+   },
+   {
+    "dark": "C9668A",
+    "key": "Sakura",
+    "light": "FBEFF2",
+    "main": "FBEFF2",
+    "name": "Panda Sakura",
+    "recolor": {
+     "26262C": "C9668A",
+     "3A3A42": "A45371",
+     "F4F2EA": "FBEFF2"
+    }
+   }
+  ]
+ },
+ "animal_parrot": {
+  "height": 1.0,
+  "max": [
+   0.28,
+   0.256,
+   1.0
+  ],
+  "min": [
+   -0.28,
+   -0.256,
+   0.0
+  ],
+  "parts": 23,
+  "pieces": [
+   "AileBande_D__F6C83E",
+   "AileBande_G__F6C83E",
+   "AilePointe_D__2E6ED8",
+   "AilePointe_G__2E6ED8",
+   "Aile_D__E03A30",
+   "Aile_G__E03A30",
+   "BecBas__2A2A30",
+   "Bec__EDE4D2",
+   "Corps__E03A30",
+   "Jambe_D__4A4A54",
+   "Jambe_G__4A4A54",
+   "Jambe_Pied_D__4A4A54",
+   "Jambe_Pied_G__4A4A54",
+   "Joue_D__F6F4EE",
+   "Joue_G__F6F4EE",
+   "OeilReflet_D__FFFFFF",
+   "OeilReflet_G__FFFFFF",
+   "Oeil_D__1A1410",
+   "Oeil_G__1A1410",
+   "QueueBout__2E6ED8",
+   "Queue__E03A30",
+   "Tete__E03A30",
+   "Ventre__E03A30"
+  ],
+  "roles": {
+   "dark": [
+    "2E6ED8"
+   ],
+   "light": [
+    "F6C83E"
+   ],
+   "main": [
+    "E03A30"
+   ]
+  },
+  "tris": 1440,
+  "variants": [
+   {
+    "dark": "2E6ED8",
+    "key": "Base",
+    "light": "F6C83E",
+    "main": "E03A30",
+    "name": "Ara rouge",
+    "recolor": {
+     "2E6ED8": "2E6ED8",
+     "E03A30": "E03A30",
+     "F6C83E": "F6C83E"
+    }
+   },
+   {
+    "dark": "1E3E8A",
+    "key": "Bleu",
+    "light": "F6D03E",
+    "main": "2E7AD8",
+    "name": "Ara bleu",
+    "recolor": {
+     "2E6ED8": "1E3E8A",
+     "E03A30": "2E7AD8",
+     "F6C83E": "F6D03E"
+    }
+   },
+   {
+    "dark": "2E5ED0",
+    "key": "Vert",
+    "light": "E8503A",
+    "main": "4AA84A",
+    "name": "Ara militaire",
+    "recolor": {
+     "2E6ED8": "2E5ED0",
+     "E03A30": "4AA84A",
+     "F6C83E": "E8503A"
+    }
+   },
+   {
+    "dark": "8A4AD0",
+    "key": "Rose",
+    "light": "F6E07A",
+    "main": "F07AA8",
+    "name": "Ara Rose",
+    "recolor": {
+     "2E6ED8": "8A4AD0",
+     "E03A30": "F07AA8",
+     "F6C83E": "F6E07A"
+    }
+   }
+  ]
+ },
+ "animal_polarbear": {
+  "height": 1.0,
+  "max": [
+   0.322,
+   0.822,
+   1.0
+  ],
+  "min": [
+   -0.322,
+   -0.822,
+   0.0
+  ],
+  "parts": 22,
+  "pieces": [
+   "Corps__F4F0E4",
+   "Cou__F4F0E4",
+   "Museau__F4F0E4",
+   "Nez__1E1E24",
+   "OeilReflet_D__FFFFFF",
+   "OeilReflet_G__FFFFFF",
+   "Oeil_D__1B1B22",
+   "Oeil_G__1B1B22",
+   "OreilleInt_D__D8D0BC",
+   "OreilleInt_G__D8D0BC",
+   "Oreille_D__F4F0E4",
+   "Oreille_G__F4F0E4",
+   "Patte_ArD_Pied__D8D0BC",
+   "Patte_ArD__F4F0E4",
+   "Patte_ArG_Pied__D8D0BC",
+   "Patte_ArG__F4F0E4",
+   "Patte_AvD_Pied__D8D0BC",
+   "Patte_AvD__F4F0E4",
+   "Patte_AvG_Pied__D8D0BC",
+   "Patte_AvG__F4F0E4",
+   "Queue__F4F0E4",
+   "Tete__F4F0E4"
+  ],
+  "roles": {
+   "dark": [
+    "D8D0BC"
+   ],
+   "light": [],
+   "main": [
+    "F4F0E4"
+   ]
+  },
+  "tris": 1880,
+  "variants": [
+   {
+    "dark": "D8D0BC",
+    "key": "Base",
+    "light": "FFFFFF",
+    "main": "F4F0E4",
+    "name": "Ours polaire",
+    "recolor": {
+     "D8D0BC": "D8D0BC",
+     "F4F0E4": "F4F0E4"
+    }
+   },
+   {
+    "dark": "D2B890",
+    "key": "Creme",
+    "light": "FFF8E8",
+    "main": "F2E2C2",
+    "name": "Ours polaire cr\u00e8me",
+    "recolor": {
+     "D8D0BC": "D2B890",
+     "F4F0E4": "F2E2C2"
+    }
+   },
+   {
+    "dark": "9CC4DE",
+    "key": "Glace",
+    "light": "FFFFFF",
+    "main": "DCEFFA",
+    "name": "Ours des Glaces",
+    "recolor": {
+     "D8D0BC": "9CC4DE",
+     "F4F0E4": "DCEFFA"
+    }
+   },
+   {
+    "dark": "7CD0B0",
+    "key": "Aurore",
+    "light": "FFFFFF",
+    "main": "E8F4EC",
+    "name": "Ours Aurore",
+    "recolor": {
+     "D8D0BC": "7CD0B0",
+     "F4F0E4": "E8F4EC"
+    }
+   }
+  ]
+ },
+ "animal_reindeer": {
+  "height": 1.0,
+  "max": [
+   0.168,
+   0.33,
+   1.0
+  ],
+  "min": [
+   -0.168,
+   -0.33,
+   0.0
+  ],
+  "parts": 24,
+  "pieces": [
+   "Corne_Bois_D__D0BC94",
+   "Corne_Bois_G__D0BC94",
+   "Corps__8C705A",
+   "Cou_Fourrure__F0EAE0",
+   "Cou__8C705A",
+   "Croupe__F0EAE0",
+   "Museau__B8A08A",
+   "Nez__463830",
+   "OeilReflet_D__FFFFFF",
+   "OeilReflet_G__FFFFFF",
+   "Oeil_D__1E1A18",
+   "Oeil_G__1E1A18",
+   "Oreille_D__8C705A",
+   "Oreille_G__8C705A",
+   "Patte_ArD_Sabot__2E2620",
+   "Patte_ArD__8C705A",
+   "Patte_ArG_Sabot__2E2620",
+   "Patte_ArG__8C705A",
+   "Patte_AvD_Sabot__2E2620",
+   "Patte_AvD__8C705A",
+   "Patte_AvG_Sabot__2E2620",
+   "Patte_AvG__8C705A",
+   "Queue__F0EAE0",
+   "Tete__8C705A"
+  ],
+  "roles": {
+   "dark": [
+    "463830"
+   ],
+   "light": [
+    "F0EAE0"
+   ],
+   "main": [
+    "8C705A"
+   ]
+  },
+  "tris": 2088,
+  "variants": [
+   {
+    "dark": "463830",
+    "key": "Base",
+    "light": "F0EAE0",
+    "main": "8C705A",
+    "name": "Renne",
+    "recolor": {
+     "463830": "463830",
+     "8C705A": "8C705A",
+     "F0EAE0": "F0EAE0"
+    }
+   },
+   {
+    "dark": "A8A090",
+    "key": "Blanc",
+    "light": "FFFFFF",
+    "main": "EEEAE2",
+    "name": "Renne blanc",
+    "recolor": {
+     "463830": "A8A090",
+     "8C705A": "EEEAE2",
+     "F0EAE0": "FFFFFF"
+    }
+   },
+   {
+    "dark": "5A3E26",
+    "key": "Fauve",
+    "light": "F6E6CC",
+    "main": "B08458",
+    "name": "Renne fauve",
+    "recolor": {
+     "463830": "5A3E26",
+     "8C705A": "B08458",
+     "F0EAE0": "F6E6CC"
+    }
+   },
+   {
+    "dark": "1E2236",
+    "key": "Etoile",
+    "light": "F2E08A",
+    "main": "3A4060",
+    "name": "Renne \u00c9toil\u00e9",
+    "recolor": {
+     "463830": "1E2236",
+     "8C705A": "3A4060",
+     "F0EAE0": "F2E08A"
+    }
+   }
+  ]
+ },
+ "animal_toucan": {
+  "height": 1.0,
+  "max": [
+   0.298,
+   0.393,
+   1.0
+  ],
+  "min": [
+   -0.298,
+   -0.393,
+   0.0
+  ],
+  "parts": 23,
+  "pieces": [
+   "AilePointe_D__17171C",
+   "AilePointe_G__17171C",
+   "Aile_D__26262E",
+   "Aile_G__26262E",
+   "BecBande__F6D23E",
+   "BecPointe__26262E",
+   "Bec__F59A2A",
+   "Corps__26262E",
+   "Croupe__E0403A",
+   "Gorge__F6F0DA",
+   "Jambe_D__4A4A54",
+   "Jambe_G__4A4A54",
+   "Jambe_Pied_D__4A4A54",
+   "Jambe_Pied_G__4A4A54",
+   "MasqueOeil_D__4AA8E0",
+   "MasqueOeil_G__4AA8E0",
+   "OeilReflet_D__FFFFFF",
+   "OeilReflet_G__FFFFFF",
+   "Oeil_D__15151A",
+   "Oeil_G__15151A",
+   "Queue__26262E",
+   "Tete__26262E",
+   "Ventre__F6F0DA"
+  ],
+  "roles": {
+   "dark": [
+    "17171C"
+   ],
+   "light": [
+    "F6F0DA",
+    "F59A2A"
+   ],
+   "main": [
+    "26262E"
+   ]
+  },
+  "tris": 1456,
+  "variants": [
+   {
+    "dark": "17171C",
+    "key": "Base",
+    "light": "F59A2A",
+    "main": "26262E",
+    "name": "Toucan toco",
+    "recolor": {
+     "17171C": "17171C",
+     "26262E": "26262E",
+     "F59A2A": "C87E22",
+     "F6F0DA": "F59A2A"
+    }
+   },
+   {
+    "dark": "1E4A2A",
+    "key": "Vert",
+    "light": "F6D23E",
+    "main": "3A7A4A",
+    "name": "Toucan vert",
+    "recolor": {
+     "17171C": "1E4A2A",
+     "26262E": "3A7A4A",
+     "F59A2A": "C9AC32",
+     "F6F0DA": "F6D23E"
+    }
+   },
+   {
+    "dark": "1A2A5A",
+    "key": "Ciel",
+    "light": "7AE0F6",
+    "main": "2E4A8A",
+    "name": "Toucan C\u00e9leste",
+    "recolor": {
+     "17171C": "1A2A5A",
+     "26262E": "2E4A8A",
+     "F59A2A": "64B7C9",
+     "F6F0DA": "7AE0F6"
+    }
+   }
+  ]
+ },
+ "animal_vulture": {
+  "height": 1.0,
+  "max": [
+   1.491,
+   1.093,
+   1.0
+  ],
+  "min": [
+   -1.491,
+   -1.093,
+   0.0
+  ],
+  "parts": 22,
+  "pieces": [
+   "AileCouverture_D__F2E6D2",
+   "AileCouverture_G__F2E6D2",
+   "AilePennes_D__4A3426",
+   "AilePennes_G__4A3426",
+   "Aile_D__7A5A44",
+   "Aile_G__7A5A44",
+   "BecPointe__3A3A3A",
+   "Bec__E8D9A8",
+   "Collerette__F2E6D2",
+   "Corps__7A5A44",
+   "Cou__E7A99A",
+   "Jambe_D__C9B8A0",
+   "Jambe_G__C9B8A0",
+   "Jambe_Serre_D__3A3A3A",
+   "Jambe_Serre_G__3A3A3A",
+   "Oeil__C9A050",
+   "Pupille__20160F",
+   "Queue__4A3426",
+   "Reflet__FFFFFF",
+   "Sourcil__4A3426",
+   "Tete__E7A99A",
+   "Ventre__F2E6D2"
+  ],
+  "roles": {
+   "dark": [
+    "4A3426"
+   ],
+   "light": [
+    "F2E6D2"
+   ],
+   "main": [
+    "7A5A44"
+   ]
+  },
+  "tris": 1924,
+  "variants": [
+   {
+    "dark": "4A3426",
+    "key": "Base",
+    "light": "F2E6D2",
+    "main": "7A5A44",
+    "name": "Vautour",
+    "recolor": {
+     "4A3426": "4A3426",
+     "7A5A44": "7A5A44",
+     "F2E6D2": "F2E6D2"
+    }
+   },
+   {
+    "dark": "5C4128",
+    "key": "Fauve",
+    "light": "F4EBDC",
+    "main": "B08A5C",
+    "name": "Vautour fauve",
+    "recolor": {
+     "4A3426": "5C4128",
+     "7A5A44": "B08A5C",
+     "F2E6D2": "F4EBDC"
+    }
+   },
+   {
+    "dark": "26222A",
+    "key": "Moine",
+    "light": "BDB3AD",
+    "main": "4A4246",
+    "name": "Vautour moine",
+    "recolor": {
+     "4A3426": "26222A",
+     "7A5A44": "4A4246",
+     "F2E6D2": "BDB3AD"
+    }
+   },
+   {
+    "dark": "1A1A20",
+    "key": "Royal",
+    "light": "F0F0F0",
+    "main": "2E2E36",
+    "name": "Vautour royal",
+    "recolor": {
+     "4A3426": "1A1A20",
+     "7A5A44": "2E2E36",
+     "F2E6D2": "F0F0F0"
+    }
+   }
+  ]
+ },
+ "animal_wolf": {
+  "height": 1.0,
+  "max": [
+   0.228,
+   0.697,
+   1.0
+  ],
+  "min": [
+   -0.228,
+   -0.697,
+   0.0
+  ],
+  "parts": 28,
+  "pieces": [
+   "Corps__8E929C",
+   "Cou_Fourrure__8E929C",
+   "Cou__8E929C",
+   "Dos__6E727E",
+   "Joue_D__E2E3E6",
+   "Joue_G__E2E3E6",
+   "Levre_Trait__1E1E24",
+   "Museau__E2E3E6",
+   "Nez__1E1E24",
+   "Oeil__C8A040",
+   "OreilleInt_D__4E5260",
+   "OreilleInt_G__4E5260",
+   "Oreille_D__8E929C",
+   "Oreille_G__8E929C",
+   "Patte_ArD_Pied__4E5260",
+   "Patte_ArD__8E929C",
+   "Patte_ArG_Pied__4E5260",
+   "Patte_ArG__8E929C",
+   "Patte_AvD_Pied__4E5260",
+   "Patte_AvD__8E929C",
+   "Patte_AvG_Pied__4E5260",
+   "Patte_AvG__8E929C",
+   "Poitrail__E2E3E6",
+   "Pupille__2A2420",
+   "QueueBout__4E5260",
+   "Queue__8E929C",
+   "Reflet__FFFFFF",
+   "Tete__8E929C"
+  ],
+  "roles": {
+   "dark": [
+    "4E5260"
+   ],
+   "light": [
+    "E2E3E6"
+   ],
+   "main": [
+    "8E929C",
+    "6E727E"
+   ]
+  },
+  "tris": 2498,
+  "variants": [
+   {
+    "dark": "4E5260",
+    "key": "Base",
+    "light": "E2E3E6",
+    "main": "8E929C",
+    "name": "Loup gris",
+    "recolor": {
+     "4E5260": "4E5260",
+     "6E727E": "74777F",
+     "8E929C": "8E929C",
+     "E2E3E6": "E2E3E6"
+    }
+   },
+   {
+    "dark": "A9AEBB",
+    "key": "Arctique",
+    "light": "FFFFFF",
+    "main": "E8E8EE",
+    "name": "Loup arctique",
+    "recolor": {
+     "4E5260": "A9AEBB",
+     "6E727E": "BEBEC3",
+     "8E929C": "E8E8EE",
+     "E2E3E6": "FFFFFF"
+    }
+   },
+   {
+    "dark": "1E1E24",
+    "key": "Noir",
+    "light": "8A8C96",
+    "main": "3A3B42",
+    "name": "Loup noir",
+    "recolor": {
+     "4E5260": "1E1E24",
+     "6E727E": "2F3036",
+     "8E929C": "3A3B42",
+     "E2E3E6": "8A8C96"
+    }
+   },
+   {
+    "dark": "6A4028",
+    "key": "Roux",
+    "light": "EAD7C0",
+    "main": "B8774A",
+    "name": "Loup roux",
+    "recolor": {
+     "4E5260": "6A4028",
+     "6E727E": "96613C",
+     "8E929C": "B8774A",
+     "E2E3E6": "EAD7C0"
+    }
+   }
+  ]
+ },
+ "animal_yak": {
+  "height": 1.0,
+  "max": [
+   0.359,
+   0.701,
+   1.0
+  ],
+  "min": [
+   -0.359,
+   -0.701,
+   0.0
+  ],
+  "parts": 23,
+  "pieces": [
+   "Corne_D__EEE6D2",
+   "Corne_G__EEE6D2",
+   "Corps__4A3628",
+   "Frange__3A2A20",
+   "Museau__2A1E18",
+   "Nez__CFC0A8",
+   "OeilReflet_D__FFFFFF",
+   "OeilReflet_G__FFFFFF",
+   "Oeil_D__18120E",
+   "Oeil_G__18120E",
+   "Oreille_D__4A3628",
+   "Oreille_G__4A3628",
+   "Patte_ArD_Sabot__1E1814",
+   "Patte_ArD__4A3628",
+   "Patte_ArG_Sabot__1E1814",
+   "Patte_ArG__4A3628",
+   "Patte_AvD_Sabot__1E1814",
+   "Patte_AvD__4A3628",
+   "Patte_AvG_Sabot__1E1814",
+   "Patte_AvG__4A3628",
+   "Queue__3A2A20",
+   "Tete__4A3628",
+   "Toupet__3A2A20"
+  ],
+  "roles": {
+   "dark": [
+    "3A2A20",
+    "2A1E18"
+   ],
+   "light": [
+    "EEE6D2"
+   ],
+   "main": [
+    "4A3628"
+   ]
+  },
+  "tris": 1740,
+  "variants": [
+   {
+    "dark": "3A2A20",
+    "key": "Base",
+    "light": "EEE6D2",
+    "main": "4A3628",
+    "name": "Yak",
+    "recolor": {
+     "2A1E18": "2F221A",
+     "3A2A20": "3A2A20",
+     "4A3628": "4A3628",
+     "EEE6D2": "EEE6D2"
+    }
+   },
+   {
+    "dark": "CFC4B2",
+    "key": "Blanc",
+    "light": "F8F2E4",
+    "main": "ECE6DA",
+    "name": "Yak blanc",
+    "recolor": {
+     "2A1E18": "A9A091",
+     "3A2A20": "CFC4B2",
+     "4A3628": "ECE6DA",
+     "EEE6D2": "F8F2E4"
+    }
+   },
+   {
+    "dark": "F0ECE4",
+    "key": "Pie",
+    "light": "E8E0D0",
+    "main": "3A3434",
+    "name": "Yak pie",
+    "recolor": {
+     "2A1E18": "C4C1BA",
+     "3A2A20": "F0ECE4",
+     "4A3628": "3A3434",
+     "EEE6D2": "E8E0D0"
+    }
+   },
+   {
+    "dark": "5E3420",
+    "key": "Roux",
+    "light": "F2E2C8",
+    "main": "8A4E2E",
+    "name": "Yak roux",
+    "recolor": {
+     "2A1E18": "4D2A1A",
+     "3A2A20": "5E3420",
+     "4A3628": "8A4E2E",
+     "EEE6D2": "F2E2C8"
+    }
+   }
+  ]
+ }
+}

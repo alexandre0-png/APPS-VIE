@@ -71,9 +71,68 @@ check(
 				return false
 			end
 		end
-		return #Missions.view(s, t0) == 4
+		-- v98 S4 : 4 succes historiques + 14 succes par paliers (le nombre suit la table, plus de chiffre fige a 4)
+		return #Missions.view(s, t0) == #Missions.CONFIG.Defs and #Missions.CONFIG.Defs == 18
 	end)()
 )
+
+-- v98 S4 : succes par paliers. Records d'UNE course (pas de cumul), taille de collection, rattrapage depuis le profil.
+do
+	local r = Missions.newState(t0)
+	Missions.applyEvent(r, { type = "run", distance = 1500, swaps = 10, distinct = 3 }, t0)
+	Missions.applyEvent(r, { type = "run", distance = 1500, swaps = 10, distinct = 3 }, t0)
+	check("record de course : deux courses de 1 500 m ne valent pas 2 000 m", r.progress.p_dist_2000 == 1500)
+	local d = Missions.applyEvent(r, { type = "run", distance = 2100 }, t0)
+	check("record de course : 2 100 m en une course valide 2 000 m", has(d, "p_dist_2000"))
+	check("record de course : 5 000 m pas encore", (r.progress.p_dist_5000 or 0) == 2100)
+	Missions.applyEvent(r, { type = "run", distance = 0 / 0, swaps = math.huge, distinct = -3 }, t0)
+	check("champs invalides ignores", r.progress.p_swaps_25 == 10 and r.progress.p_distinct_6 == 3)
+	Missions.applyEvent(r, { type = "collection", species = 8, variants = 9 }, t0)
+	check("collection : 8 especes valident p_species_8", r.progress.p_species_8 == 8 and r.progress.p_variants_15 == 9)
+	Missions.applyEvent(r, { type = "collection", species = 2, variants = 3 }, t0)
+	check("collection : une valeur plus basse ne fait pas reculer", r.progress.p_species_8 == 8)
+	for _ = 1, 30 do
+		Missions.applyEvent(r, { type = "capture", animal = "Zebra" }, t0)
+	end
+	check(
+		"captures cumulees : 25 atteint, 100 en cours",
+		r.progress.p_capture_25 == 25 and r.progress.p_capture_100 == 30
+	)
+	local okC, rc = Missions.claim(r, "p_capture_25", t0)
+	check("succes par palier reclame une fois", okC and rc.coins == 300 and not Missions.claim(r, "p_capture_25", t0))
+	-- rattrapage d'un joueur existant : progression = max(progression, statistique du profil), rien n'est verse
+	local old = Missions.newState(t0)
+	local seeded =
+		Missions.seed(old, { captures = 140, species = 12, variants = 20, distance = 5300, swaps = 4, distinct = 7 })
+	check(
+		"seed : records et compteurs du profil",
+		old.progress.p_capture_100 == 100
+			and old.progress.p_capture_300 == 140
+			and old.progress.p_dist_5000 == 5000
+			and old.progress.p_dist_10000 == 5300
+			and old.progress.p_species_8 == 8
+			and old.progress.p_distinct_6 == 6
+			and has(seeded, "p_dist_5000")
+			and not has(seeded, "p_swaps_25")
+	)
+	check("seed : rien n'est reclame d'office", next(old.claimed) == nil)
+	check("seed : idempotent", #Missions.seed(old, { captures = 140, distance = 5300 }) == 0)
+	check(
+		"seed : valeurs invalides ignorees",
+		#Missions.seed(Missions.newState(t0), { captures = 0 / 0, distance = -1 }) == 0
+	)
+	check(
+		"seed : succes historiques sans stat non touches",
+		old.progress.p_discover == nil and old.progress.p_rare == nil
+	)
+	local total = 0
+	for _, def in Missions.CONFIG.Defs do
+		total += (def.reward.coins or 0) + (def.reward.gems or 0) * 100
+	end
+	-- garde-fou economie : l'ensemble des succes (une seule fois par compte) reste sous ~25 000 pieces, soit moins de 5 %
+	-- de ce qu'une progression complete rapporte en course (~830 explorations, economy_sim)
+	check("total des succes borne (< 25 000 pieces)", total < 25000)
+end
 
 -- fromSaved
 local loaded = Missions.fromSaved({

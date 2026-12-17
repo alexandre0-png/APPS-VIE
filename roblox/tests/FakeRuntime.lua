@@ -355,6 +355,14 @@ function Fake.runtime(opts)
 			RT.resume(co, ...)
 		end
 	end
+	-- Audit sécurité (ÉLEVÉ 2) : le serveur exige un PromptButtonHoldBegan (envoyé par tout vrai client) avant un vol. pressHold le simule, commencé
+	-- `seconds` secondes plus tôt (5 par défaut), sans avancer l'horloge virtuelle : à appeler juste avant RT.fire(..., "PromptTriggered", prompt, player).
+	function RT.pressHold(prompt, player, seconds)
+		local n = RT.now
+		RT.now = n - (seconds or 5)
+		RT.fire(services.ProximityPromptService, "PromptButtonHoldBegan", prompt, player)
+		RT.now = n
+	end
 	function RT.signalCount(obj, event)
 		return #(RT.conns[obj[event]] or {})
 	end
@@ -590,6 +598,9 @@ function Fake.runtime(opts)
 	rawget(run, "__props").IsStudio = function() return false end
 	service("ReplicatedStorage")
 	service("ServerScriptService")
+	-- Les suites posent les joueurs à la main (téléportations de mise en place) : le contrôle de déplacement de Main garde son ancien comportement
+	-- (3 anomalies, axe Y ignoré) tant que cet attribut serveur est vrai. tests/antitp.luau le met à false pour vérifier le vrai contrôle.
+	rawget(services.ServerScriptService, "__attrs").TestHarnessLenientMove = true
 	service("ServerStorage")
 	service("Lighting")
 	service("Debris")
@@ -763,6 +774,12 @@ function Fake.runtime(opts)
 		end
 		if cache[obj] == nil then
 			cache[obj] = { RT.runScript(obj) }
+			-- Journal de démarrage (DebugLog) : forcé ACTIF comme dans Studio, pour que les tests lisent les lignes [Assets] / [Spawn] / [Riddle]...
+			-- (RT.debugLog = false avant le démarrage : mode « serveur en ligne », journal muet ; les warn restent).
+			local m = cache[obj][1]
+			if src.name == "DebugLog" and type(m) == "table" and type(m.force) == "function" then
+				m.force(RT.debugLog ~= false)
+			end
 		end
 		return cache[obj][1]
 	end
@@ -814,7 +831,7 @@ function Fake.runtime(opts)
 			__sub = function(a, b) return cf(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end,
 			__index = function(t, k)
 				if k == "LookVector" then return vec(0, 0, -1) end
-				if k == "Rotation" then return t end
+				if k == "Rotation" then return cf(0, 0, 0) end -- pas de rotation dans le runtime factice : partie rotation = identité (sans translation)
 				if k == "PointToObjectSpace" then -- lot 7 : translation seule (le runtime factice n'a pas de rotation) : sert à savoir si un point est dans une base
 					return function(self, v) return vec(v.X - self.X, v.Y - self.Y, v.Z - self.Z) end
 				end
@@ -846,7 +863,9 @@ function Fake.runtime(opts)
 		game = game, workspace = ws, task = task, require = function(o) return RT.require(o) end,
 		Instance = { new = function(class) return instance(class) end },
 		Vector3 = { new = function(x, y, z) return vec(x or 0, y or 0, z or 0) end, zero = vec(0, 0, 0), one = vec(1, 1, 1), yAxis = vec(0, 1, 0) },
-		Vector2 = { new = function(x, y) return { X = x or 0, Y = y or 0 } end },
+		Vector2 = { new = function(x, y) return { X = x or 0, Y = y or 0 } end, zero = { X = 0, Y = 0 } },
+		-- UI adaptative : Rect (emplacement des messages UiMsgSlot, attribut local)
+		Rect = { new = function(x0, y0, x1, y1) return { Min = { X = x0 or 0, Y = y0 or 0 }, Max = { X = x1 or 0, Y = y1 or 0 }, Width = (x1 or 0) - (x0 or 0), Height = (y1 or 0) - (y0 or 0) } end },
 		CFrame = {
 			new = function(x, y, z)
 				if type(x) == "table" and x.X then return cf(x.X, x.Y, x.Z) end

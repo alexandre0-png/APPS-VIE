@@ -31,22 +31,22 @@ local view = Actions.view(state, { now = T0 + 7200, active = 5 })
 -- formats
 check(
 	"nombre : separateur de milliers",
-	Model.number(12500) == "12 500"
+	Model.number(12500) == "12\u{00A0}500"
 		and Model.number(999) == "999"
-		and Model.number(1234567) == "1 234 567"
+		and Model.number(1234567) == "1\u{00A0}234\u{00A0}567"
 		and Model.number(0) == "0"
 )
 check(
 	"nombre : valeurs invalides",
 	Model.number(0 / 0) == "0" and Model.number("x") == "0" and Model.number(math.huge) == "0"
 )
-check("pourcentage", Model.percent(0.05) == "5 %" and Model.percent(1) == "100 %" and Model.percent(0 / 0) == "0 %")
+check("pourcentage", Model.percent(0.05) == "5 %" and Model.percent(1) == "100 %" and Model.percent(0 / 0) == "0 %")
 check(
 	"noms : espece et objet",
 	Model.speciesName("Lion") == "Lion"
 		and Model.speciesName("Ostrich") == "Autruche"
 		and Model.itemName("lamp") == "Lampadaire"
-		and Model.itemName("pen") == "Enclos"
+		and Model.itemName("pen") == "Habitat" -- glossaire : « habitat »
 )
 
 -- messages : tous les motifs du serveur ont un texte francais
@@ -88,17 +88,20 @@ check(
 	"credits_paused : texte francais clair, pas le motif brut",
 	(function()
 		local t = Model.resultText({ Ok = false, Action = "collect", Reason = "credits_paused" })
-		return t:find("Reconnexion") ~= nil and t:find("credits_paused") == nil
+		return t:find("réessaie") ~= nil and t:find("credits_paused") == nil
 	end)()
 )
 check(
 	"resultat : refus connu",
 	Model.resultText({ Ok = false, Reason = "not_enough_coins" }) == "Pièces insuffisantes."
 )
-check("resultat : refus inconnu affiche le motif", Model.resultText({ Ok = false, Reason = "zzz" }):find("zzz") ~= nil)
+check(
+	"resultat : refus inconnu = phrase generique, jamais le motif brut",
+	Model.resultText({ Ok = false, Reason = "zzz_raw" }) == "Action refusée, réessaie."
+)
 check(
 	"resultat : encaissement",
-	Model.resultText({ Ok = true, Action = "collect", Gained = 1234 }) == "Caisse encaissée : +1 234 pièces"
+	Model.resultText({ Ok = true, Action = "collect", Gained = 1234 }) == "Recette encaissée : +1\u{00A0}234 pièces"
 )
 check("resultat : nil sans erreur", Model.resultText(nil) == "")
 
@@ -143,7 +146,7 @@ check(
 	"habitats : amelioration possible avec assez de pieces, pas sans",
 	rows[1].CanUpgrade == true and Model.habitats(view, 0)[1].CanUpgrade == false
 )
-check("habitats : apercu avant/apres", rows[1].Upgrade ~= nil and rows[1].Upgrade:find("→") ~= nil)
+check("habitats : apercu avant/apres", rows[1].Upgrade ~= nil and rows[1].Upgrade:find("revenu de ", 1, true) ~= nil) -- volet ecritures : « de X à Y » (« → » absent de FredokaOne)
 check(
 	"habitats : resume niveau, revenu, bonus, capacite",
 	rows[1].Summary:find("niv. 1") ~= nil
@@ -183,7 +186,8 @@ Habitats.unlock(cut, "Buffalo")
 local viewCut = Actions.view(cut, { now = T0 })
 check(
 	"habitats : enclos non pose signale",
-	Model.habitats(viewCut, 0)[1].Warning ~= nil and Model.habitats(viewCut, 0)[1].Warning:find("non posé") ~= nil
+	Model.habitats(viewCut, 0)[1].Warning ~= nil
+		and Model.habitats(viewCut, 0)[1].Warning:find("pas encore posé") ~= nil
 )
 Layout.autoPlaceAll(cut)
 for _, it in ipairs(cut.layout.items) do
@@ -194,8 +198,30 @@ for _, it in ipairs(cut.layout.items) do
 end
 check(
 	"habitats : enclos inaccessible signale",
-	Model.habitats(Actions.view(cut, { now = T0 }), 0)[1].Warning:find("inaccessible") ~= nil
+	Model.habitats(Actions.view(cut, { now = T0 }), 0)[1].Warning:find("isolé") ~= nil
 )
+-- audit G3 : sans CONSTRUIRE (ZOO_TABS_ADVANCED faux), les avertissements ne renvoient ni aux allees ni a la pose
+do
+	local LaunchT = require("../src/ReplicatedStorage/WildRush/Launch")
+	local saved = LaunchT.Flags.ZOO_TABS_ADVANCED
+	LaunchT.Flags.ZOO_TABS_ADVANCED = false
+	local wCut = Model.habitats(Actions.view(cut, { now = T0 }), 0)[1].Warning or ""
+	local wNot = Model.habitats(viewCut, 0)[1].Warning or ""
+	check(
+		"habitats (sortie basique) : avertissements sans allee, sans CONSTRUIRE, sans onglet masque",
+		wCut:find("isolé") ~= nil
+			and wNot:find("pas encore posé") ~= nil
+			and not (wCut .. wNot):lower():find("allée")
+			and not (wCut .. wNot):lower():find("construire")
+			and not (wCut .. wNot):lower():find("relie")
+	)
+	LaunchT.Flags.ZOO_TABS_ADVANCED = true
+	check(
+		"habitats (avance) : le conseil d'allee revient avec le drapeau",
+		(Model.habitats(Actions.view(cut, { now = T0 }), 0)[1].Warning or ""):find("allée") ~= nil
+	)
+	LaunchT.Flags.ZOO_TABS_ADVANCED = saved
+end
 
 -- decoration d'enclos
 local dec = Model.habitatDecor(view, "Lion")
@@ -334,12 +360,14 @@ check(
 		and calLater.Rows[2].Button == "88 pièces"
 )
 check("calendrier : sans pieces, achat grise", Model.calendar(later, 5).Rows[2].Enabled == false)
+-- Calendrier de retour : l'offre Robux du jour 6 est MASQUEE (ZooData.CalendarRobuxSale = false) : plus de bouton
+-- « PAYANT R$ » ni de note, seulement « BIENTÔT », jamais actif (exigence plus stricte qu'avant).
 check(
-	"calendrier : offre Robux signalee, jamais active",
+	"calendrier : offre Robux masquee, jamais active",
 	calLater.Rows[6].Action == "none"
 		and calLater.Rows[6].Enabled == false
-		and calLater.Rows[6].Button == "PAYANT R$"
-		and calLater.Rows[6].Note ~= nil
+		and calLater.Rows[6].Button == "BIENTÔT"
+		and calLater.Rows[6].Note == nil
 )
 Actions.handle(state, { action = "calendarClaim", day = 1 }, { coins = 0, now = T0 + 7200, rng = ZooState.rng(1) })
 check(
@@ -371,7 +399,7 @@ do
 		"detail : 9 lignes de Lv 9 a Lv 1",
 		d ~= nil and #d.Rows == 9 and d.Rows[1].Level == 9 and d.Rows[9].Level == 1
 	)
-	check("detail : texte « Lv n / 9 »", d ~= nil and d.LevelText == string.format("Lv %d / 9", lvl))
+	check("detail : texte « Niv. n/9 »", d ~= nil and d.LevelText == string.format("Niv. %d/9", lvl))
 	local counts = { current = 0, reached = 0, next = 0, locked = 0 }
 	local okStates = d ~= nil
 	for _, r in ipairs(d.Rows) do
@@ -393,7 +421,7 @@ do
 	)
 	check(
 		"detail : cout = prix serveur, texte du bouton",
-		d.NextCost == B.PrixAmelioration and d.UpgradeText == "AMÉLIORER : " .. Model.number(B.PrixAmelioration)
+		d.NextCost == B.PrixAmelioration and d.UpgradeText == "AMÉLIORER : " .. Model.number(B.PrixAmelioration)
 	)
 	check("detail : grise sans assez de pieces", d.CanUpgrade == false and d.Missing == B.PrixAmelioration)
 	local nextRow
@@ -474,7 +502,7 @@ do
 		timeout.Kind == "unavailable"
 			and timeout.CanRetry == true
 			and timeout.Title == "ZOO"
-			and timeout.Text == "Zoo indisponible : la sauvegarde n'a pas pu être chargée"
+			and timeout.Text == "Zoo indisponible : la sauvegarde n’a pas pu être chargée"
 	)
 	check("panneau : delai de 4 s", Model.VIEW_TIMEOUT == 4)
 	check(
@@ -498,7 +526,7 @@ do
 	check(
 		"panneau : mode test Studio = pret + banniere",
 		Model.panelState(eph, 0).Kind == "ready"
-			and Model.panelState(eph, 0).Banner == "Mode test Studio : rien n'est sauvegardé"
+			and Model.panelState(eph, 0).Banner == "Mode test Studio : rien n’est sauvegardé"
 	)
 	-- lisibilite : texte blanc / jaune sur le fond sombre et sur les lignes (fond = contour eclairci de 8 %)
 	local bg, white, gold = Theme.Palette.Outline, Theme.Palette.White, Theme.Palette.GuideYellow

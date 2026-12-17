@@ -28,9 +28,9 @@ end
 local total = 0
 for _, id in ipairs(Islands.Order) do
 	local t = Tables.Islands[id]
-	check(id .. " : table V2 (5 niveaux numerotes)", t ~= nil and #t.Levels == 5 and t.Levels[5].Id == 5)
+	check(id .. " : table V2 (5 niveaux numerotes)", t ~= nil and #t.Levels == 5 and t.Levels[5].Id == 5)
 	total += #t.Levels
-	check(id .. " : table valide", #Objectives.validateIsland(t) == 0)
+	check(id .. " : table valide", #Objectives.validateIsland(t) == 0)
 	-- monotonie : une meme sorte d'objectif ne baisse jamais d'un niveau au suivant (cible, puis seuil)
 	local last = {}
 	local monotone, thresholdsOk, boss = true, true, 0
@@ -55,15 +55,15 @@ for _, id in ipairs(Islands.Order) do
 			end
 			if o.Kind == "BossDefeated" then
 				boss += 1
-				check(id .. " : boss uniquement au niveau 5", i == 5)
+				check(id .. " : boss uniquement au niveau 5", i == 5)
 			end
 		end
 	end
-	check(id .. " : objectifs monotones (jamais plus faciles au niveau suivant) et especes atteignables", monotone)
-	check(id .. " : seuils par exploration pris en charge par le profil", thresholdsOk)
-	check(id .. " : un seul boss, au niveau 5", boss == 1)
+	check(id .. " : objectifs monotones (jamais plus faciles au niveau suivant) et especes atteignables", monotone)
+	check(id .. " : seuils par exploration pris en charge par le profil", thresholdsOk)
+	check(id .. " : un seul boss, au niveau 5", boss == 1)
 	check(
-		id .. " : nombre d'explorations croissant",
+		id .. " : nombre d’explorations croissant",
 		(function()
 			local prev = 0
 			for _, level in ipairs(t.Levels) do
@@ -83,27 +83,31 @@ end
 check("25 niveaux au total", total == 25)
 check(
 	"noms de niveau presents",
-	Tables.Savanna.Levels[1].Name == "Découverte" and Tables.Antique.Levels[5].Name == "L'hydre ancestrale"
+	Tables.Savanna.Levels[1].Name == "Découverte" and Tables.Antique.Levels[5].Name == "L’hydre ancestrale"
 )
 -- quelques valeurs du document (section 3)
 check(
-	"Savane 2 : 7 explorations, 1 habitat niveau 2",
+	-- v103 (« plus d'explorations ») : Savane 2 = 7 explorations cumulees (5 de plus que le niveau 1 au lieu de 3, x1,67)
+	-- IMPL-HABITATS-NIVEAUX : l'objectif « 1 habitat au niveau 2 » devient « habitat Buffle au niveau 2 » (le Buffle est
+	-- possede des le depart : meme amelioration simple, mais nommee comme dans le jeu de reference)
+	"Savane 2 : 7 explorations, habitat Buffle niveau 2 (tables v103 + habitats)",
 	(function()
 		local ok1, ok2 = false, false
 		for _, o in ipairs(Tables.Savanna.Levels[2].Objectives) do
 			ok1 = ok1 or (o.Kind == "Explorations" and o.Target == 7)
-			ok2 = ok2 or (o.Kind == "HabitatsAtLevel" and o.Target == 1 and o.Min == 2)
+			ok2 = ok2 or (o.Kind == "HabitatLevel" and o.Target == 2 and o.Species == "Buffalo")
 		end
 		return ok1 and ok2
 	end)()
 )
 check(
-	"Antique 5 : 65 explorations, 85 000 pieces",
+	-- v103 : Antique 5 = 358 explorations cumulees (increments 24/50/70/88/126 au lieu de 22/33/45/50/70) ; pieces inchangees
+	"Antique 5 : 358 explorations, 255 000 pieces (tables v103 : explorations relevees, pieces inchangees)",
 	(function()
 		local a, b = false, false
 		for _, o in ipairs(Tables.Antique.Levels[5].Objectives) do
-			a = a or (o.Kind == "Explorations" and o.Target == 65)
-			b = b or (o.Kind == "CoinsEarned" and o.Target == 85000)
+			a = a or (o.Kind == "Explorations" and o.Target == 358)
+			b = b or (o.Kind == "CoinsEarned" and o.Target == 255000)
 		end
 		return a and b
 	end)()
@@ -218,15 +222,16 @@ end
 do
 	local data = Profile.default()
 	data.LevelClaimed = {}
-	-- Savane : 4 explorations, 3 captures -> niveau 1 seulement
+	-- Savane (tables v95 : intro courte) : 2 explorations, 2 captures, une course de 300 m -> niveau 1 seulement
 	local st = {
-		Explorations = 4,
-		SpeciesCaptured = 3,
-		SpeciesDiscovered = 3,
+		Explorations = 2,
+		SpeciesCaptured = 2,
+		SpeciesDiscovered = 2,
 		VariantsDiscovered = 0,
 		CoinsEarned = 0,
 		BossDefeated = false,
 		RunMax = {},
+		RunCounts = { Distance = { ["300"] = 1 }, Swaps = {} },
 		HabitatLevels = {},
 	}
 	local function ctx()
@@ -241,24 +246,49 @@ do
 	local g = LevelRewards.process(data, ctx())
 	check("process : niveau 1 verse (150)", #g == 1 and g[1].Level == 1 and data.Coins == 150)
 	check("process : idempotent (rappel = rien)", #LevelRewards.process(data, ctx()) == 0 and data.Coins == 150)
-	st.Explorations, st.SpeciesDiscovered = 7, 6
+	st.Explorations, st.SpeciesDiscovered, st.SpeciesCaptured = 7, 4, 3 -- v103 : Savane 2 = 7 explorations (5 avant)
+	st.RunCounts.Distance["500"] = 1
 	g = LevelRewards.process(data, ctx())
 	check("process : niveau 2 refuse sans habitat niveau 2", #g == 0 and data.Coins == 150)
+	-- IMPL-HABITATS-NIVEAUX : habitat Buffle niveau 2 (nomme) ; les listes de niveaux restent pour HabitatUpgrades
 	st.HabitatLevels = { 2 }
+	st.HabitatBySpecies = { Buffalo = 2 }
 	g = LevelRewards.process(data, ctx())
 	check(
 		"process : niveau 2 verse (250 + caisse Amelioree)",
 		#g == 1 and g[1].Level == 2 and data.Coins == 400 and data.LevelCrates["Amelioree@Savanna"] == 1
 	)
 	-- niveaux enchaines : tout est valide d'un coup, dans l'ordre, une fois chacun
-	st.Explorations, st.SpeciesCaptured, st.SpeciesDiscovered = 20, 8, 10
-	st.RunMax = { DistinctAnimals = 5 }
+	st.Explorations, st.SpeciesCaptured, st.SpeciesDiscovered = 52, 8, 9 -- v103 : Savane 4 = 52 explorations (35 avant)
+	st.RunMax = { DistinctAnimals = 5, CleanRuns = 5 }
+	st.RunCounts.Distance["1000"] = 4
+	st.VariantsDiscovered = 1
+	-- IMPL-HABITATS-NIVEAUX : Savane 4 = habitat Elephant niveau 3 + 8 ameliorations (Buffle 3, Elephant 3, Zebre 3,
+	-- Girafe 2, Autruche 2 : 2 + 2 + 2 + 1 + 1 = 8) ; avant : 2 habitats au niveau 2
+	st.HabitatLevels = { 3, 3, 3, 2, 2 }
+	st.HabitatBySpecies = { Buffalo = 3, Elephant = 3, Zebra = 3, Giraffe = 2, Ostrich = 2 }
 	st.BossDefeated = false
 	g = LevelRewards.process(data, ctx())
 	check(
-		"process : niveaux 3 et 4 verses d'un coup, le 5 attend le boss",
+		"process : niveaux 3 et 4 verses d'un coup",
 		#g == 2 and g[1].Level == 3 and g[2].Level == 4 and data.Coins == 400 + 400 + 600
 	)
+	st.Explorations, st.SpeciesCaptured, st.SpeciesDiscovered = 112, 9, 10 -- v103 : Savane 5 = 112 explorations (70 avant)
+	st.RunMax.DistinctAnimals = 6
+	st.RunCounts.Distance["1500"] = 3
+	st.VariantsDiscovered, st.CoinsEarned = 3, 12000
+	-- IMPL-HABITATS-NIVEAUX : Savane 5 = 20 ameliorations d'habitats (19 ici : refuse, puis 20 : accepte hors boss)
+	st.HabitatLevels = { 4, 4, 4, 3, 3, 3, 2, 2, 2, 1 } -- 3+3+3+2+2+2+1+1+1 = 18
+	check(
+		"Savane 5 : incomplet (hors boss) sous 20 ameliorations",
+		not Objectives.doneExcept(Tables.Savanna.Levels[5], st, "BossDefeated")
+	)
+	st.HabitatLevels = { 4, 4, 4, 3, 3, 3, 3, 3, 2, 1 } -- 20
+	check(
+		"Savane 5 : complet (hors boss) a 20 ameliorations",
+		Objectives.doneExcept(Tables.Savanna.Levels[5], st, "BossDefeated")
+	)
+	check("process : le niveau 5 attend le boss", #LevelRewards.process(data, ctx()) == 0 and data.Coins == 1400)
 	st.BossDefeated = true
 	g = LevelRewards.process(data, ctx())
 	check(
@@ -277,7 +307,8 @@ do
 		SpeciesCaptured = 10,
 		SpeciesDiscovered = 10,
 		BossDefeated = true,
-		RunMax = { DistinctAnimals = 9 },
+		RunMax = { DistinctAnimals = 9, Distance = 5000 },
+		RunCounts = { Distance = { ["300"] = 99, ["500"] = 99, ["1000"] = 99, ["1500"] = 99 }, Swaps = {} },
 		HabitatLevels = {},
 		VariantsDiscovered = 0,
 		CoinsEarned = 0,
@@ -492,9 +523,11 @@ do
 	local b =
 		Profile.sanitize({ IslandStats = { Jungle = { Explorations = 5, DistRuns = { ["1000"] = 1, ["1500"] = 4 } } } })
 	local m = SaveMerge.merge(Profile, a, b)
+	-- audit v97 : compteurs monotones a l'assainissement (4 explorations >= 1 500 m ont aussi atteint 1 000 m) : b vaut
+	-- donc 1000 = 4 ; la fusion reste le maximum par seuil (max(2, 4) = 4)
 	check(
 		"fusion : DistRuns = maximum par seuil",
-		m.IslandStats.Jungle.DistRuns["1000"] == 2
+		m.IslandStats.Jungle.DistRuns["1000"] == 4
 			and m.IslandStats.Jungle.DistRuns["1500"] == 4
 			and m.IslandStats.Jungle.Explorations == 5
 	)

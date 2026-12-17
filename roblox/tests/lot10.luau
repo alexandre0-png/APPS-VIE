@@ -41,8 +41,7 @@ return function(env)
 			MUTS = {
 				{ name = "", weight = 81.9 }, { name = "Doré", weight = 9 }, { name = "Néon", weight = 5 }, { name = "Arc-en-ciel", weight = 2.6 }, { name = "Alien", weight = 1.4 }, { name = "Céleste", weight = 0.1 },
 			},
-			ODDS = { version = 1, billboardMin = 1000, REF = { 50, 25, 14, 7, 2.9, 0.85, 0.2, 0.04, 2, 0.01 } },
-			BELT = { weights = { normal = { 50, 25, 14, 7, 2.9, 0.85, 0.2, 0.04, 0, 0.01 }, golden = { 32, 26, 20, 12, 6.5, 2.5, 0.75, 0.2, 0, 0.05 } } },
+			ODDS = { version = 1, billboardMin = 1000, REF = { 50, 25, 14, 7, 2.9, 0.85, 0.2, 0.04, 2, 0.01 }, STANDARD = { 50, 25, 14, 7, 2.9, 0.85, 0.2, 0.04, 0, 0.01 } },
 			UPGRADE = { pass = 10, clover = 5 },
 			PETS = {},
 		}
@@ -112,7 +111,7 @@ return function(env)
 		return #before == 300
 	end)())
 	-- on modifie tout ce qui est « bonus » : le chiffre ne bouge pas
-	Config.UPGRADE.pass, Config.UPGRADE.clover, Config.BELT.weights.golden[10], Config.BELT.weights.normal[1] = 99, 99, 50, 1
+	Config.UPGRADE.pass, Config.UPGRADE.clover, Config.ODDS.STANDARD[10], Config.ODDS.STANDARD[1] = 99, 99, 50, 1
 	Config.LUCK, Config.POTION, Config.EVENT = 1000, 1000, { weekend = true }
 	local after = {}
 	for r = 1, 10 do
@@ -122,7 +121,7 @@ return function(env)
 			end
 		end
 	end
-	check("Bonus, trèfle, passe, potion, événement, tapis : compteur de référence strictement identique", deepEq(before, after))
+	check("Bonus, trèfle, passe, potion, événement, table standard modifiée : compteur de référence strictement identique", deepEq(before, after))
 	check("Même combinaison appelée deux fois : même résultat (déterministe)", Odds.value(Config, 5, 3, 2) == Odds.value(Config, 5, 3, 2))
 	Config = fakeConfig()
 	check("Un joueur ou un autre : aucun paramètre joueur n'existe (arité 5 maximum, nr compris)", (function()
@@ -131,9 +130,9 @@ return function(env)
 		end)
 		return ok and Odds.value(Config, 5, 3, 2, nil, "autre joueur") == Odds.value(Config, 5, 3, 2)
 	end)())
-	check("REF[1..8, 10] = poids du tapis standard (r9 = 2 : événement)", (function()
+	check("REF[1..8, 10] = poids de la table standard ODDS.STANDARD (r9 = 2 : événement)", (function()
 		for r = 1, 10 do
-			if r ~= 9 and Config.ODDS.REF[r] ~= Config.BELT.weights.normal[r] then
+			if r ~= 9 and Config.ODDS.REF[r] ~= Config.ODDS.STANDARD[r] then
 				return false
 			end
 		end
@@ -410,7 +409,7 @@ return function(env)
 		foe = { name = "Lina", wins = 312, losses = 140, league = "Argent", trophies = 640, pets = { { type = "Plante", odds = 24631, tier = 5 } } },
 	}
 	local ip = IntroPlan.plan(info, { fmtOdds = Odds.label })
-	check("Intro : 3,0 s avec décompte, 2,2 s sans ; passable après 1 s ; prises dans la durée", ip.duration == 3.0 and IntroPlan.plan({}).duration == 2.2 and ip.skipAfter == 1 and IntroPlan.check(ip) and IntroPlan.check(IntroPlan.plan({ countdown = true })))
+	check("Intro : 3,0 s avec décompte, 2,2 s sans ; passable d'un toucher après 0,3 s au plus (retours Studio 4) ; prises dans la durée", ip.duration == 3.0 and IntroPlan.plan({}).duration == 2.2 and ip.skipAfter <= 0.3 and IntroPlan.check(ip) and IntroPlan.check(IntroPlan.plan({ countdown = true })))
 	check("Intro : ratio des deux camps affiché", ip.left.record == "124 V / 37 D (77 %)" and ip.right.record == "312 V / 140 D (69 %)" and ip.left.name == "Moi" and ip.right.league == "Argent" and ip.left.trophies == 812)
 	check("Intro : 3 vignettes au plus par camp, compteur formaté « 1 sur 38 494 »", #ip.left.pets == 3 and #ip.right.pets == 1 and ip.left.pets[1].oddsText == "1 sur 38" .. NB .. "494" and ip.left.pets[1].type == "Feu")
 	check("Intro : flèche verte « Avantage ×1,5 » ; rouge « Désavantage ×0,67 » ; aucune si x1", ip.arrow ~= nil and ip.arrow.good and ip.arrow.text == "Avantage ×1,5" and IntroPlan.plan({ advantage = 0.67 }).arrow.text == "Désavantage ×0,67" and not IntroPlan.plan({ advantage = 0.67 }).arrow.good
@@ -774,10 +773,10 @@ return function(env)
 			end,
 		})
 		local made = created
-		RT.step(0.5)
+		RT.step(0.1)
 		RT.fire(h.root, "Activated")
-		check("Intro : tap avant 1 s ignoré", doneN == 0)
-		RT.step(3.6)
+		check("Intro : tap avant 0,3 s ignoré (retours Studio 4 : passable d'un toucher presque aussitôt)", doneN == 0)
+		RT.step(4.0)
 		check("Intro : onDone une seule fois à <= 3,1 s (" .. string.format("%.2f", doneAt or -1) .. " s), interface vide ensuite", doneN == 1 and doneAt ~= nil and doneAt <= 3.1 and kids(gui) == 0 and h.isDone())
 		check("Intro : fanfare jouée à 0,5 de volume", sounds[1] == "fanfare:0.5")
 		check("Intro : plafond d'instances (" .. made .. " <= " .. BattleIntro.MAX_INSTANCES .. ")", made <= BattleIntro.MAX_INSTANCES)

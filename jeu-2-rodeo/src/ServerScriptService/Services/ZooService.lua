@@ -17,7 +17,6 @@ local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local Profile = require(WildRush:WaitForChild("Profile"))
 local SaveRetry = require(WildRush:WaitForChild("SaveRetry"))
 local ZooState = require(WildRush:WaitForChild("ZooState"))
-local ZooData = require(WildRush:WaitForChild("ZooData"))
 local Habitats = require(WildRush:WaitForChild("Habitats"))
 local PerkRuntime = require(WildRush:WaitForChild("PerkRuntime"))
 local Layout = require(WildRush:WaitForChild("ZooLayout"))
@@ -30,7 +29,8 @@ local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
 local ZooIncome = require(WildRush:WaitForChild("ZooIncome"))
 local Variants = require(WildRush:WaitForChild("Variants"))
 local Hub = require(WildRush:WaitForChild("Hub"))
-local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
+local ReturnCalendar = require(WildRush:WaitForChild("ReturnCalendar"))
+local LevelRewards = require(WildRush:WaitForChild("LevelRewards"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local PassVerify = require(script.Parent:WaitForChild("PassVerify"))
@@ -55,6 +55,7 @@ do
 end
 
 local REQUEST_INTERVAL = 0.15
+local TOKEN_INTERVAL = 1 -- jeton d'amelioration (P3) : une utilisation par seconde au plus, et une seule a la fois
 
 function ZooService.init(sender)
 	notify = sender
@@ -422,13 +423,45 @@ function ZooService.spawnWeights(player, perks)
 end
 
 -- Actions qui creditent des pieces : refusees tant que DataService.canCredit est faux (verrou de session).
-local CREDIT_ACTIONS = { collect = true, calendarClaim = true, calendarReward = true }
+local CREDIT_ACTIONS =
+	{ collect = true, calendarClaim = true, calendarReward = true, returnClaim = true, useToken = true }
+local CALENDAR_PAY = { calendarClaim = true, calendarReward = true, returnClaim = true }
+
+-- « Calendrier de retour » : resume pour la pastille rouge du bateau (Progress.view). nil si le zoo n'est pas pret.
+-- Retours v103 (U2) : la pastille reflete EXACTEMENT ce que returnClaim accepterait maintenant : 0 si les credits sont
+-- geles (verrou de session, DataService.canCredit faux) ou si l'horloge serveur est en arriere (clock_back).
+function ZooService.calendarBadge(player)
+	local rec = records[player]
+	if not rec or rec.Failed or rec.Loading or not liveData(player) then
+		return nil
+	end
+	local now = os.time()
+	local ok, ready = pcall(ReturnCalendar.readyCount, rec.State, now)
+	if not ok then
+		return nil
+	end
+	local paused = not DataService.canCredit(player)
+	local clockBack = now < (ReturnCalendar.ensure(rec.State).lastAt or 0)
+	return {
+		Ready = (paused or clockBack) and 0 or ready,
+		Streak = ReturnCalendar.liveStreak(rec.State, now),
+		Paused = paused or nil,
+	}
+end
+
+-- Refus explicite d'une reclamation du calendrier (jamais de silence cote client).
+local function refuseClaim(player, request, reason)
+	if type(request) == "table" and request.action == "returnClaim" then
+		notify(player, "ZooResult", { Action = "returnClaim", Ok = false, Reason = reason })
+	end
+end
 
 -- Demande du client : { action = "...", ... }. Seuls les identifiants et cases sont lus.
 function ZooService.handle(player, request)
 	local rec = records[player]
 	local data = liveData(player)
 	if not rec then
+		refuseClaim(player, request, "loading") -- zoo pas encore attache (chargement de la sauvegarde)
 		return
 	end
 	if not data then
@@ -440,10 +473,12 @@ function ZooService.handle(player, request)
 			notify(player, "ZooResult", { Action = request.action, Ok = false, Reason = "save_unavailable" })
 			return { ok = false, reason = "save_unavailable" }
 		end
+		refuseClaim(player, request, "loading")
 		return
 	end
 	local t = os.clock()
 	if t - rec.LastRequest < REQUEST_INTERVAL then
+		refuseClaim(player, request, "busy") -- demande trop rapprochee : refusee, mais le client le sait
 		return
 	end
 	rec.LastRequest = t
@@ -460,6 +495,24 @@ function ZooService.handle(player, request)
 	end
 	if request.action == "rename" then
 		return ZooService.rename(player, request.name)
+	end
+	if request.action == "returnClaim" then
+		-- cadence propre au calendrier (en plus de REQUEST_INTERVAL) et une seule reclamation a la fois (ecriture en cours)
+		local c = os.clock()
+		if rec.Collecting or c - (rec.LastCalendar or -math.huge) < ReturnCalendar.CLAIM_INTERVAL then
+			notify(player, "ZooResult", { Action = request.action, Ok = false, Reason = "busy" })
+			return { ok = false, reason = "busy" }
+		end
+		rec.LastCalendar = c
+	end
+	if request.action == "useToken" then
+		-- jeton (P3) : cadence propre et une seule utilisation a la fois (ecriture de la sauvegarde en cours)
+		local c = os.clock()
+		if rec.Collecting or c - (rec.LastToken or -math.huge) < TOKEN_INTERVAL then
+			notify(player, "ZooResult", { Action = request.action, Ok = false, Reason = "busy" })
+			return { ok = false, reason = "busy" }
+		end
+		rec.LastToken = c
 	end
 	if CREDIT_ACTIONS[request.action] and not DataService.canCredit(player) then
 		-- verrou de session non confirme : aucun encaissement ni recompense (la caisse et le jour restent intacts)
@@ -498,9 +551,25 @@ function ZooService.handle(player, request)
 			result = { ok = false, reason = "save_failed", coins = data.Coins }
 		end
 	end
-	local calendarPay = result.ok
-		and (request.action == "calendarClaim" or request.action == "calendarReward")
-		and (result.gained or 0) > 0
+	if result.ok and request.action == "useToken" then
+		-- jeton consomme + niveau monte : ECRITS avant d'etre confirmes (meme regle que le calendrier). Echec d'ecriture :
+		-- annulation exacte (jeton rendu, niveau d'avant), rien n'est perdu ni double.
+		rec.Collecting = true
+		local waitUntil = os.clock() + 10
+		while rec.Saving and os.clock() < waitUntil do
+			task.wait(0.1)
+		end
+		local saved = ZooService.save(player)
+		if saved and records[player] ~= rec then
+			rec.Collecting = false
+			return { ok = false, reason = "left" }
+		end
+		if not saved then
+			ZooState.undoToken(rec.State, result.receipt)
+			result = { ok = false, reason = "save_failed", coins = data.Coins }
+		end
+	end
+	local calendarPay = result.ok and CALENDAR_PAY[request.action] and (result.gained or 0) > 0
 	if calendarPay then
 		-- recompense du calendrier : le drapeau `rewarded` doit etre ECRIT avant le credit des pieces (meme regle que
 		-- l'encaissement) ; sinon un plantage entre les deux permettrait de la reclamer deux fois.
@@ -515,7 +584,11 @@ function ZooService.handle(player, request)
 			return { ok = false, reason = "left" }
 		end
 		if not saved then
-			rec.State.calendar.rewarded[tostring(request.day)] = nil
+			if result.receipt then
+				ReturnCalendar.undo(rec.State, result.receipt) -- annule exactement la reclamation (decor, serie compris)
+			else
+				rec.State.calendar.rewarded[tostring(request.day)] = nil
+			end
 			result = { ok = false, reason = "save_failed", coins = data.Coins }
 		else
 			result.coins = data.Coins + result.gained -- solde ACTUEL + gain (il a pu changer pendant l'ecriture)
@@ -546,10 +619,45 @@ function ZooService.handle(player, request)
 		Reason = result.reason,
 		Gained = result.gained,
 		Cost = result.cost,
+		Level = result.level,
 		Uid = result.uid,
+		Item = result.item, -- calendrier de retour : decor offert, serie et bonus (affichage seulement)
+		Streak = result.streak,
+		StreakBonus = result.streakBonus,
+		Day = (CALENDAR_PAY[request.action] and type(request.day) == "number") and request.day or nil,
 	})
 	ZooService.push(player)
 	return result
+end
+
+-- Recompenses de niveau livrees au ZOO (P3) : jetons d'amelioration (niveaux 2 et 4) et decor de fin d'ile (niveau 5),
+-- d'apres les drapeaux LevelClaimed du profil (LevelRewards.zooGrants). Idempotent (une cle par ile et niveau) : appele par
+-- Progress.checkLevels a chaque verification, donc aussi a la connexion (rattrapage d'un profil qui avait deja valide ces
+-- niveaux). Rien pendant un gel du verrou de session ni si le zoo n'est pas pret. Retour : nombre de livraisons.
+function ZooService.syncLevelRewards(player)
+	local rec = records[player]
+	local data = liveData(player)
+	if not rec or not data or rec.Failed or rec.Loading or not DataService.canCredit(player) then
+		return 0
+	end
+	local grants = LevelRewards.zooGrants(data)
+	local n = 0
+	for _, t in ipairs(grants.Tokens) do
+		if ZooState.grantToken(rec.State, t.Island, t.Level) then
+			n += 1
+		end
+	end
+	for _, key in ipairs(grants.Decors) do
+		if ZooState.grantBonus(rec.State, key) then
+			n += 1
+		end
+	end
+	if n > 0 then
+		rec.Dirty = true
+		task.spawn(ZooService.save, player)
+		ZooService.push(player)
+	end
+	return n
 end
 
 -- CHANGEMENT DE NOM DU ZOO ------------------------------------------------------------------------------

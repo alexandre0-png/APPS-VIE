@@ -1,6 +1,6 @@
 -- ModuleScript : ReplicatedStorage/Shared/MapGeo
 -- REFONTE (lot 2) : géométrie PURE de la carte 700 x 500 (Config.Map2 et Config.TERR), testée hors de Roblox. Source unique pour Builder, Scenery,
--- Placement, la mini-carte et les tests : bases orientées vers la place (spawn devant), territoires, chemins, eau (lacs, rivières en polylignes,
+-- Placement et les tests : bases orientées vers la place (spawn devant), territoires, chemins, eau (lacs, rivières en polylignes,
 -- fontaine, douve), murs invisibles de la rivière du Nord coupés aux ponts, hauteur du sol (plateau du château, collines), accessibilité d'un point.
 -- Nord = -Z, Est = +X. Aucun service Roblox ; pas de math.atan2. Utilisation : require(MapGeo).new(Config).
 local MapGeo = {}
@@ -73,12 +73,14 @@ end
 
 local cache = setmetatable({}, { __mode = "k" })
 
+MapGeo.PATH_CLEAR = 5 -- REFONTE V3 (cahier des références §5) : dégagement minimal entre le bord d'un chemin et un décor
+
 function MapGeo.new(Config, fresh)
 	if cache[Config] and not fresh then
 		return cache[Config]
 	end
 	local M = Config.Map2
-	local G = { M = M }
+	local G = { M = M, pathClear = MapGeo.PATH_CLEAR }
 	cache[Config] = G
 	local B = M.bounds
 
@@ -138,7 +140,7 @@ function MapGeo.new(Config, fresh)
 	-- Segments de tous les chemins : { ax, az, bx, bz, half, name, y }.
 	G.pathSegs = {}
 	for _, p in ipairs(M.paths) do
-		local half = p.kind == "dirt" and M.dirtHalf or M.pathHalf
+		local half = p.kind == "minor" and M.minorHalf or M.pathHalf
 		for k = 1, #p.pts - 1 do
 			G.pathSegs[#G.pathSegs + 1] = { p.pts[k][1], p.pts[k][2], p.pts[k + 1][1], p.pts[k + 1][2], half = half, name = p.name, y = p.y or 0 }
 		end
@@ -175,15 +177,14 @@ function MapGeo.new(Config, fresh)
 		for _, rv in ipairs(M.rivers) do
 			try(MapGeo.distToPoly(x, z, rv.pts) - rv.width / 2, rv.name)
 		end
-		try(dist(x, z, M.fountain.x, M.fountain.z) - M.fountain.r, "Fountain")
-		local mo = G.moat
-		local ex = math.max(mo.x0 - x, 0, x - mo.x1)
-		local ez = math.max(mo.z0 - z, 0, z - mo.z1)
-		try(math.sqrt(ex * ex + ez * ez) - ((ex == 0 and ez == 0) and 0.01 or 0), "CastleMoat")
+		if M.fountain then
+			try(dist(x, z, M.fountain.x, M.fountain.z) - M.fountain.r, "Fountain")
+		end
+		if M.fallPool then -- PASSE 2 MONDE : bassin rond au pied de la cascade (remplace la douve rectangulaire)
+			try(dist(x, z, M.fallPool.x, M.fallPool.z) - M.fallPool.r - (withShore and 1.5 or 0), "FallPool")
+		end
 		return best, name
 	end
-	-- Douve décorative : bande de 6 au pied de la falaise sud du château, entre la rivière et le plateau.
-	G.moat = { x0 = M.castle.x0 + 8, x1 = M.castle.x1, z0 = M.castle.z1, z1 = M.castle.z1 + 6 }
 
 	---------------------------------------------------------------- Ponts et murs de la rivière du Nord
 	-- Pont : rivière franchie (la plus proche), point de franchissement sur la rivière, demi-passage dans le mur.
@@ -260,15 +261,6 @@ function MapGeo.new(Config, fresh)
 			add(from, 1)
 		end
 		return out
-	end
-	-- Le trajet [A, B] traverse-t-il un mur de la rivière du Nord ?
-	function G.crossesRiverWall(ax, az, bx, bz)
-		for _, w in ipairs(G.riverWalls(1)) do
-			if MapGeo.segmentsCross(ax, az, bx, bz, w[1], w[2], w[3], w[4]) then
-				return true
-			end
-		end
-		return false
 	end
 
 	---------------------------------------------------------------- Relief : plateau du château, collines
@@ -517,37 +509,6 @@ function MapGeo.new(Config, fresh)
 		return f.kind[id] ~= 0 and not f.seen[id]
 	end
 
-	---------------------------------------------------------------- Portails et repères de la place
-	G.portals = {}
-	for k, p in ipairs(Config.TRAVEL2.portals) do
-		local px, pz = Config.portalPad(k)
-		G.portals[k] = { k = k, name = p.name, pad = { x = px, z = pz }, to = { x = p.to[1], z = p.to[2] }, back = { x = p.back[1], z = p.back[2] }, chapter = p.chapter or 0 }
-	end
-	G.homeArches = {}
-	for i = 1, #M.bases do
-		local x, z = Config.homeArch(i)
-		G.homeArches[i] = { x = x, z = z }
-	end
-	-- VAGUE 1 : toutes les destinations de voyage rapide (pads de la rose, tapis de retour, arrivées, arches de base) avec leur sol local et la
-	-- hauteur de pose : pad à sol + 0,55, étiquette à pad + 11 (arche) ou + 4,5, arrivée du joueur à sol + 4 (Main.fastTravel : y = 4 fixe
-	-- aujourd'hui, ligne d'intégration proposée). { { name, kind, x, z, ground, padY, labelY, arriveY } }.
-	function G.travelSpots()
-		local out = {}
-		local function add(name, kind, x, z, arch)
-			local gy = G.groundY(x, z)
-			out[#out + 1] = { name = name, kind = kind, x = x, z = z, ground = gy, padY = gy + 0.55, labelY = gy + 0.55 + (arch and 11 or 4.5), arriveY = gy + 4 }
-		end
-		for _, p in ipairs(G.portals) do
-			add(p.name, "pad", p.pad.x, p.pad.z, true)
-			add(p.name, "back", p.back.x, p.back.z, false)
-			add(p.name, "to", p.to.x, p.to.z, false)
-		end
-		for i, a in ipairs(G.homeArches) do
-			add("Base " .. i, "arch", a.x, a.z, true)
-		end
-		return out
-	end
-
 	---------------------------------------------------------------- Emprises occupées (pose du décor) : raison du blocage ou nil
 	-- opts.allowDomain : l'empreinte peut être dans un territoire (cabanes, barrières) ; opts.allowPlateau : sur le plateau du château.
 	local function feathers()
@@ -571,17 +532,18 @@ function MapGeo.new(Config, fresh)
 		if dist(x, z, M.plaza.x, M.plaza.z) < M.plaza.r + r + margin then
 			return "place"
 		end
+		if M.market and dist(x, z, M.market.x, M.market.z) < M.market.r + r + margin then -- REFONTE V3 : place du marché (vendeurs, kiosque, sécurité)
+			return "place"
+		end
+		if M.hall and dist(x, z, M.hall.x, M.hall.z) < M.hall.r + r + margin then
+			return "place"
+		end
 		if dist(x, z, M.bigEgg.x, M.bigEgg.z) < M.bigEgg.r + r + margin then
 			return "repère"
 		end
 		local tr = M.track
 		if math.abs(x - tr.x) < tr.w / 2 + r + margin and math.abs(z - tr.z) < tr.d / 2 + r + margin then
 			return "repère"
-		end
-		for _, p in ipairs(G.portals) do
-			if dist(x, z, p.back.x, p.back.z) < 6 + r or dist(x, z, p.to.x, p.to.z) < 4 + r then
-				return "repère"
-			end
 		end
 		local A = M.arena
 		if dist(x, z, A.x, A.z) < A.r + r + margin then
@@ -597,7 +559,7 @@ function MapGeo.new(Config, fresh)
 				return "domaine"
 			end
 		end
-		if G.pathEdgeDist(x, z) < r + margin then
+		if G.pathEdgeDist(x, z) < r + MapGeo.PATH_CLEAR then -- REFONTE V3 : aucun décor à moins de 5 studs du bord d'un chemin
 			return "chemin"
 		end
 		for _, b in ipairs(G.bridges) do
@@ -625,6 +587,211 @@ function MapGeo.new(Config, fresh)
 			return "repère"
 		end
 		return nil
+	end
+
+	---------------------------------------------------------------- Réseau de marche (REFONTE V3) : longueur à pied depuis le centre de la place
+	-- Graphe des sommets de chemins : arêtes le long des polylignes ; jonction (bout d'un chemin posé sur un autre, à sa demi-largeur + 1) ; places
+	-- (place centrale et marché : on les traverse en ligne droite) ; ponts (leurs deux bouts reliés, chaque bout raccordé aux sommets à moins de 5).
+	-- G.route(x, z) -> longueur (studs) par le réseau jusqu'au point du réseau le plus proche de (x, z) + ce dernier écart, et l'écart hors réseau
+	-- (math.huge si ce point n'est relié à la place par aucun chemin).
+	local net = nil
+	local function buildNet()
+		local nodes, adj = {}, {}
+		local function node(x, z)
+			nodes[#nodes + 1] = { x = x, z = z }
+			adj[#nodes] = {}
+			return #nodes
+		end
+		local function link(a, b, w)
+			w = w or dist(nodes[a].x, nodes[a].z, nodes[b].x, nodes[b].z)
+			adj[a][#adj[a] + 1] = { b, w }
+			adj[b][#adj[b] + 1] = { a, w }
+		end
+		local segs = {}
+		for _, p in ipairs(M.paths) do
+			local half = p.kind == "minor" and M.minorHalf or M.pathHalf
+			local prev = nil
+			for k, q in ipairs(p.pts) do
+				local id = node(q[1], q[2])
+				if prev then
+					link(prev, id)
+					segs[#segs + 1] = { a = prev, b = id, half = half }
+				end
+				prev = id
+				if k == 1 or k == #p.pts then
+					nodes[id].tip = true
+				end
+			end
+		end
+		local src = node(M.plaza.x, M.plaza.z)
+		for id, nd in ipairs(nodes) do -- jonctions : un bout de chemin posé sur un autre segment
+			if nd.tip then
+				for _, s in ipairs(segs) do
+					if s.a ~= id and s.b ~= id then
+						local A, B = nodes[s.a], nodes[s.b]
+						if distToSegment(nd.x, nd.z, A.x, A.z, B.x, B.z) <= s.half + 1 then
+							link(id, s.a)
+							link(id, s.b)
+						end
+					end
+				end
+			end
+		end
+		local hubs = { M.plaza, M.market }
+		for _, hb in ipairs(hubs) do
+			if hb then
+				local inside = {}
+				for id, nd in ipairs(nodes) do
+					if dist(nd.x, nd.z, hb.x, hb.z) <= hb.r + 1 then
+						inside[#inside + 1] = id
+					end
+				end
+				for i = 1, #inside do
+					for j = i + 1, #inside do
+						link(inside[i], inside[j])
+					end
+				end
+			end
+		end
+		for _, b in ipairs(M.bridges) do
+			local ux, uz = 0, 1
+			if b.axis == "EW" then
+				ux, uz = 1, 0
+			end
+			local e1 = node(b.x - ux * b.len / 2, b.z - uz * b.len / 2)
+			local e2 = node(b.x + ux * b.len / 2, b.z + uz * b.len / 2)
+			link(e1, e2)
+			for id, nd in ipairs(nodes) do
+				for _, e in ipairs({ e1, e2 }) do
+					if id ~= e and id ~= e1 and id ~= e2 and dist(nd.x, nd.z, nodes[e].x, nodes[e].z) <= 5 then
+						link(id, e)
+					end
+				end
+			end
+		end
+		-- Dijkstra (graphe de quelques dizaines de sommets : recherche linéaire du minimum)
+		local D, done = {}, {}
+		for id = 1, #nodes do
+			D[id] = math.huge
+		end
+		D[src] = 0
+		for _ = 1, #nodes do
+			local u, best = nil, math.huge
+			for id = 1, #nodes do
+				if not done[id] and D[id] < best then
+					u, best = id, D[id]
+				end
+			end
+			if not u then
+				break
+			end
+			done[u] = true
+			for _, e in ipairs(adj[u]) do
+				if D[u] + e[2] < D[e[1]] then
+					D[e[1]] = D[u] + e[2]
+				end
+			end
+		end
+		return { nodes = nodes, segs = segs, D = D }
+	end
+	function G.route(x, z)
+		net = net or buildNet()
+		local bestTot, bestOff = math.huge, math.huge
+		for _, s in ipairs(net.segs) do
+			local A, B = net.nodes[s.a], net.nodes[s.b]
+			local dx, dz = B.x - A.x, B.z - A.z
+			local len2 = dx * dx + dz * dz
+			local t = len2 > 0 and math.max(0, math.min(1, ((x - A.x) * dx + (z - A.z) * dz) / len2)) or 0
+			local qx, qz = A.x + dx * t, A.z + dz * t
+			local along = math.min(net.D[s.a] + dist(A.x, A.z, qx, qz), net.D[s.b] + dist(B.x, B.z, qx, qz))
+			local off = dist(qx, qz, x, z)
+			if off < bestOff - 0.5 or (off < bestOff + 0.5 and along + off < bestTot) then -- point du réseau le plus proche, puis le plus court
+				bestTot, bestOff = along + off, off
+			end
+		end
+		return bestTot, bestOff
+	end
+
+	---------------------------------------------------------------- RETOURS STUDIO 4 : torches et panneau d'entrée des domaines hors des couloirs
+	-- Avant : torches à entrée ± 4 studs EN X et panneau à + 8 en X, quelle que soit l'orientation du chemin : sur le sentier de Gus (ouest),
+	-- torche et panneau plantés dans le chemin (« des panneaux bloquent les chemins »). Ici : approche = du point le plus proche du réseau de
+	-- chemins jusqu'à l'entrée ; torches de part et d'autre de l'entrée (tangente au bord du domaine, juste à l'intérieur) et panneau à l'extérieur,
+	-- tous à au moins ENTRY_CLEAR studs du bord d'un chemin et de l'approche (bout de l'objet compris), au même niveau de sol que l'entrée.
+	-- Retourne { approach = { ax, az, bx, bz } | nil, torches = { {x, z}, {x, z} }, sign = { x, z, fx, fz } (planche face à (fx, fz)), clear }.
+	G.ENTRY_CLEAR = 3
+	G.SIGN_HALF = 3.5 -- demi-largeur de la planche du panneau de difficulté (7 studs)
+	function G.entryApproach(t)
+		local best, bx, bz = math.huge, nil, nil
+		for _, s in ipairs(G.pathSegs) do
+			local dx, dz = s[3] - s[1], s[4] - s[2]
+			local l2 = dx * dx + dz * dz
+			local u = l2 > 0 and math.max(0, math.min(1, ((t.entry.x - s[1]) * dx + (t.entry.z - s[2]) * dz) / l2)) or 0
+			local px, pz = s[1] + dx * u, s[2] + dz * u
+			local d = dist(px, pz, t.entry.x, t.entry.z)
+			if d < best then
+				best, bx, bz = d, px, pz
+			end
+		end
+		if bx and best > 0.5 and best < 30 then
+			return { bx, bz, t.entry.x, t.entry.z }
+		end
+		return nil
+	end
+	function G.entryProps(t)
+		local ex, ez = t.entry.x, t.entry.z
+		local ox, oz = ex - t.x, ez - t.z
+		local ol = math.sqrt(ox * ox + oz * oz)
+		if ol < 1e-6 then
+			ox, oz, ol = 0, 1, 1
+		end
+		ox, oz = ox / ol, oz / ol
+		local tx, tz = -oz, ox
+		local ap = G.entryApproach(t)
+		local gy0 = G.groundY(ex, ez)
+		local function clearAt(x, z, r)
+			if G.pathEdgeDist(x, z) < G.ENTRY_CLEAR + r then
+				return false
+			end
+			if ap and distToSegment(x, z, ap[1], ap[2], ap[3], ap[4]) < 3 + G.ENTRY_CLEAR + r then
+				return false
+			end
+			if G.waterEdgeDist(x, z, true) < r + 0.5 then
+				return false
+			end
+			return math.abs(G.groundY(x, z) - gy0) < 0.05
+		end
+		local out = { approach = ap, clear = G.ENTRY_CLEAR }
+		-- torches : à l'intérieur du bord (retrait 1,5 puis 3 puis 4,5), une de chaque côté de l'entrée, écart tangentiel le plus petit dégagé
+		-- (de 6,5 à 10 : au-delà on sortirait de l'ouverture de la haie) ; chaque côté choisi séparément (chemin d'un seul côté : Mara)
+		out.torches = {}
+		for _, side in ipairs({ 1, -1 }) do
+			local found = nil
+			for _, inset in ipairs({ 1.5, 3, 4.5 }) do
+				for k = 6.5, 10, 0.5 do
+					local x, z = ex - ox * inset + tx * side * k, ez - oz * inset + tz * side * k
+					if not found and clearAt(x, z, 0.7) then
+						found = { x, z }
+					end
+				end
+			end
+			out.torches[#out.torches + 1] = found or { ex - ox * 4.5 + tx * side * 10, ez - oz * 4.5 + tz * side * 10 }
+		end
+		-- panneau : à l'extérieur (4 studs) ou, faute de place au même niveau (plateau de Zed), à l'intérieur ; planche tangente au bord
+		for _, radial in ipairs({ 4, -4 }) do
+			for k = 9, 26 do
+				for _, side in ipairs({ 1, -1 }) do
+					if not out.sign then
+						local sx, sz = ex + ox * radial + tx * side * k, ez + oz * radial + tz * side * k
+						local h = G.SIGN_HALF
+						if clearAt(sx, sz, 0.6) and clearAt(sx + tx * h, sz + tz * h, 0.3) and clearAt(sx - tx * h, sz - tz * h, 0.3) then
+							out.sign = { x = sx, z = sz, fx = ox, fz = oz }
+						end
+					end
+				end
+			end
+		end
+		out.sign = out.sign or { x = ex + ox * 4 + tx * 26, z = ez + oz * 4 + tz * 26, fx = ox, fz = oz }
+		return out
 	end
 
 	return G

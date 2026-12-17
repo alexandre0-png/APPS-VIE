@@ -369,7 +369,7 @@ function Riddle.featherLine(Config, day, dir)
 	return Riddle.format(Config.HEN_LINES.feather, { dir = Riddle.DIR_OF[dir], clue = clue }), clue
 end
 
----------------------------------------------------------------- Guidage (faisceau, mini-carte)
+---------------------------------------------------------------- Guidage (faisceau)
 -- Centre du quart de carte (quadrant Nord-Ouest, Nord-Est, Sud-Ouest, Sud-Est de Config.Map2.bounds) qui contient (x, z).
 function Riddle.quarter(Config, x, z)
 	local b = Config.Map2.bounds

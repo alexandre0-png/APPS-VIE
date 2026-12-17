@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exécute roblox/tests/lot13.luau SANS Lune, avec lupa (même logique que roblox/tools/run_tests.py : conversion des `+=`, simulation de
 `@lune/fs`, `@lune/luau`, `@lune/process`). Le fichier de test attend `env = { check, suite, luau, fs, newRuntime }` : fourni ici.
-En attendant que le coordinateur branche lot13.luau dans run.luau (`require`-like : `luau.load(fs.readFile("roblox/tests/lot13.luau"))()(env)`).
+lot13.luau et lot13_e2e.luau sont aussi lancés par run.luau (sous Lune : `lune run roblox/tests/run.luau` ; l'ancien lanceur run_lot13.luau, redondant, est retiré).
 Usage (depuis la racine du dépôt ou n'importe où) : python3 roblox/tests/run_lot13.py [chemin/vers/racine]   (racine = copie de travail, utile pour les mutations)
 Limites : Lua 5.x, pas Luau (voir run_tests.py). Ne remplace pas un playtest Studio."""
 import os, re, signal, sys

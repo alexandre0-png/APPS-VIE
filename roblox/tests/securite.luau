@@ -23,7 +23,7 @@ return function(env)
 		end
 	end
 	check("Aucun niveau de maison ne porte alarme, chien de garde ni bonus de bouclier", not T.bad)
-	check("Config.INTRUDER ne contient plus ni chien (dogMul) ni alarme intégrée", Config.INTRUDER.dogMul == nil and Config.INTRUDER.alarmCooldown == nil and Config.INTRUDER.dogSeconds == nil)
+	check("Config.INTRUDER (ancien chien dogMul, alarme intégrée) n'existe plus", Config.INTRUDER == nil)
 	T.main = T.src("ServerScriptService/Main.server.lua")
 	check("Main ne lit plus lv.alarm / lv.guardDog / shieldBonus", not T.main:find("lv.alarm", 1, true) and not T.main:find("lv.guardDog", 1, true) and not T.main:find("shieldBonus", 1, true))
 
@@ -126,17 +126,19 @@ return function(env)
 	check("Le point de reconduite est hors de la base pour les 8 niveaux", T.out)
 	check("Clôture : poteaux sur le périmètre, ouverture de la porte au milieu de l'avant, au plus " .. Config.SECURITY.fenceMaxPosts .. " poteaux (" .. T.maxPosts .. ")", T.fenceOk and T.maxPosts <= Config.SECURITY.fenceMaxPosts and T.maxPosts > 10)
 	T.bld = T.src("ServerScriptService/Builder.lua")
-	check("Builder.security : appareils sans collision (CanCollide = false), poste d'achat par module, invite réservée au propriétaire", T.bld:find("function Builder.security", 1, true) ~= nil and T.bld:find("props.CanCollide = false", 1, true) ~= nil and T.bld:find("\"SecBuy\"", 1, true) ~= nil and T.bld:find("pr:SetAttribute(\"Owner\", ownerId)", 1, true) ~= nil)
+	check("Builder.security : appareils sans collision (CanCollide = false) ; REFONTE V3 : postes d'achat (SecBuy) au comptoir du marché (Builder.securityDesk), plus dans la base", T.bld:find("function Builder.security", 1, true) ~= nil and T.bld:find("props.CanCollide = false", 1, true) ~= nil and T.bld:find("function Builder.securityDesk", 1, true) ~= nil and T.bld:find("\"SecBuy\"", 1, true) ~= nil and T.bld:find("pr:SetAttribute(\"Owner\", ownerId)", 1, true) == nil)
 
 	---------------------------------------------------------------- 4b. Monde : arène comblée, porte lisible, aucun tapis de maison
 	suite("Monde : arène sans vide, porte lisible, plus de tapis de maison")
 	T.sc = T.src("ServerScriptService/Scenery.lua")
+	T.srcAG = T.src("ReplicatedStorage/ArenaGate.lua")
 	check("Arène : couronne de gradins du milieu (plus de vide), dalle d'entrée, deux piliers lumineux, longueur de segment corrigée contre les fentes",
-		T.sc:find("ring(A.sand + 8, 14, 4.8", 1, true) ~= nil and T.sc:find("ArenaEntryPaving", 1, true) ~= nil and T.sc:find("ArenaPylon\"", 1, true) ~= nil and T.sc:find("thick * math.tan(math.pi / segs)", 1, true) ~= nil)
+		T.sc:find("AG.rings(A)", 1, true) ~= nil and T.sc:find("ArenaEntryPaving", 1, true) ~= nil and T.sc:find("ArenaPylon\"", 1, true) ~= nil
+		and T.srcAG:find("radius = A.sand + 8, segs = 14, height = 4.8", 1, true) ~= nil and T.srcAG:find("thick / 2 * math.tan(step / 2)", 1, true) ~= nil)
 	T.AR = Config.Map2.arena
 	check("Géométrie : couronnes de gradins contiguës (31 -> 36 -> mur à 40) sans espace entre elles", (T.AR.sand + 3) + 2.5 >= (T.AR.sand + 8) - 2.5 - 0.01 and (T.AR.sand + 8) + 2.5 >= (T.AR.r - 2) - 1.5 - 0.01)
 	T.dd = luau.load(fs.readFile("roblox/src/ReplicatedStorage/DecorData.lua"), { debugName = "DecorData" })()
-	check("Arche d'arène agrandie : hauteur 18 (au lieu de 12), sans collider", T.dd.families.arena_gate.height == 18 and T.dd.families.arena_gate.r >= 12)
+	check("Refonte v3 : arche Blender de l'arène retirée de la pose (porte = piliers + linteau procéduraux, passage de 14 x 18)", T.dd.retired.arena_gate ~= nil and T.srcAG:find("width = 14, height = 18", 1, true) ~= nil)
 	T.hd = luau.load(fs.readFile("roblox/src/ReplicatedStorage/HouseDecorData.lua"), { debugName = "HouseDecorData" })()
 	T.rug = false
 	for _, lvl in ipairs(T.hd.LEVELS) do
@@ -211,24 +213,25 @@ return function(env)
 	end
 	T.sA.data.coins = 0
 	RT.step(1)
+	T.desk = RT.services.Workspace:FindFirstChild("World") and RT.services.Workspace:FindFirstChild("World"):FindFirstChild("SecurityDesk")
 	T.folder = T.sA.plot.security
-	check("Postes posés dans la base : un par module (5 postes, invites actives, aucune installation)", T.folder ~= nil and #(function()
+	check("REFONTE V3 : 5 postes d'achat au comptoir de sécurité du marché, aucun dans la base (seulement les appareils installés)", T.desk ~= nil and T.folder ~= nil and #(function()
 		local n = {}
-		for _, c in ipairs(T.folder:GetChildren()) do
+		for _, c in ipairs(T.desk:GetChildren()) do
 			if c.Name:sub(1, 8) == "SecPost_" then
 				n[#n + 1] = c
 			end
 		end
 		return n
-	end)() == 5 and T.folder:FindFirstChild("LaserBeam") == nil and T.folder:FindFirstChild("FencePost") == nil)
+	end)() == 5 and T.folder:FindFirstChild("SecPost_alarm") == nil and T.folder:FindFirstChild("LaserBeam") == nil and T.folder:FindFirstChild("FencePost") == nil)
 	T.prompt = function(key)
-		local post = T.sA.plot.security:FindFirstChild("SecPost_" .. key)
+		local post = T.desk and T.desk:FindFirstChild("SecPost_" .. key)
 		return post and post:FindFirstChildOfClass("ProximityPrompt") or nil, post
 	end
-	T.use = function(p, key, from)
+	T.use = function(p, key, far)
 		local pr, post = T.prompt(key)
 		if post then
-			T.put(p, post.Position.X, 3, post.Position.Z)
+			T.put(p, post.Position.X + (far and 40 or 0), 3, post.Position.Z)
 			RT.step(0.4)
 		end
 		RT.fire(RT.services.ProximityPromptService, "PromptTriggered", pr, p)
@@ -239,15 +242,18 @@ return function(env)
 	check("Sans pièces : achat refusé, rien d'installé" .. T.errs(), T.sA.data.sec.alarm == nil and T.notified(T.pA, "Pas assez de pièces", T.n0))
 	T.sA.data.coins = T.c.alarm.cost + 500
 	T.use(T.pA, "alarm")
-	check("Avec pièces : alarme installée, 1 500 pièces débitées, sirène posée, invite désactivée", T.sA.data.sec.alarm == true and T.sA.data.coins == 500 and T.sA.plot.security:FindFirstChild("Siren") ~= nil and select(1, T.prompt("alarm")).Enabled == false)
+	check("Avec pièces : alarme installée, 1 500 pièces débitées, sirène posée dans la base", T.sA.data.sec.alarm == true and T.sA.data.coins == 500 and T.sA.plot.security:FindFirstChild("Siren") ~= nil)
 	T.sA.data.coins = 1e12
 	T.use(T.pA, "alarm")
 	check("Racheter un module possédé : rien n'est débité", T.sA.data.coins == 1e12)
 	T.use(T.pA, "fence")
 	check("Niveau de maison insuffisant : clôture refusée sans débit", T.sA.data.sec.fence == nil and T.sA.data.coins == 1e12)
 	T.n1 = #RT.fired
-	T.use(T.pB, "camera") -- invite d'un AUTRE joueur : refusée
-	check("Le poste d'un autre joueur est refusé (propriétaire revalidé côté serveur)", T.sA.data.sec.camera == nil and T.notified(T.pB, "pas à toi", T.n1))
+	T.sB.data.coins = 1e12
+	T.use(T.pB, "camera", true) -- trop loin du comptoir : refusé (distance revalidée côté serveur)
+	check("Poste utilisé de trop loin : refusé, rien d'installé (distance revalidée côté serveur)", T.sB.data.sec.camera == nil and T.sA.data.sec.camera == nil and T.notified(T.pB, "comptoir", T.n1))
+	T.use(T.pB, "alarm")
+	check("Un autre joueur achète au même comptoir pour SA base (jamais pour celle de A)", T.sB.data.sec.alarm == true and T.sB.plot.security:FindFirstChild("Siren") ~= nil and T.sA.data.sec.camera == nil)
 	T.sA.data.baseLevelFloor = 8
 	T.sA.baseLevel = 8
 	T.use(T.pA, "laser")
@@ -280,6 +286,9 @@ return function(env)
 
 	---------------------------------------------------------------- 6. Plus aucun tapis : carrousel, œuf de bienvenue direct
 	suite("Monde (6) : plus aucun tapis : carrousel d'offres fixes, œuf de bienvenue donné, boutique jusqu'au rang 10")
+	if type(T.sB.data.onb) == "table" then
+		T.sB.data.onb.skip = true -- lot 27 (retour Studio) : l'œuf de bienvenue attend la fin ou le passage du tutoriel
+	end
 	RT.step(30)
 	T.welcome = 0
 	for i = 1, Config.SLOTS_MAX do
@@ -299,7 +308,7 @@ return function(env)
 			end
 		end
 	end
-	check("Carrousel construit au centre de la place : un œuf par rareté (offre fixe), aucun tapis roulant ni œuf mobile", #T.eggs >= 8 and T.world:FindFirstChild("CentralBelt") == nil and T.world:FindFirstChild("BeltEggs") == nil and RT.services.Workspace:FindFirstChild("BeltEggs") ~= nil and #RT.services.Workspace:FindFirstChild("BeltEggs"):GetChildren() == 0)
+	check("Carrousel construit au centre de la place : un œuf par rareté (offre fixe), aucun tapis roulant ni œuf mobile", #T.eggs >= 8 and T.world:FindFirstChild("CentralBelt") == nil and T.world:FindFirstChild("BeltEggs") == nil and RT.services.Workspace:FindFirstChild("BeltEggs") == nil)
 	T.p1 = nil
 	for _, e in ipairs(T.eggs) do
 		if e.Name == "CarouselEgg1" then
@@ -348,5 +357,5 @@ return function(env)
 		end
 		return #t >= 5
 	end)())
-	check("Produits Tapis doré et Tapis privé retirés de la vente (reçus anciens encore honorés)", RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config")).PRODUCTS.GoldenBelt.retired == true and Config.BELT.enabled == false)
+	check("Anciens produits GoldenBelt et PrivateBelt retirés de la vente, Config.BELT supprimé (reçus anciens encore honorés)", RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config")).PRODUCTS.GoldenBelt.retired == true and RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config")).PASSES.PrivateBelt.retired == true and Config.BELT == nil)
 end

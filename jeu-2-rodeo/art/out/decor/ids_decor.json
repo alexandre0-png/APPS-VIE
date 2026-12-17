@@ -1,0 +1,437 @@
+{
+ "bld_barn": {
+  "assetId": "108632237221542",
+  "moderation": "Approved",
+  "error": null
+ },
+ "bld_lighthouse": {
+  "assetId": "73425717189018",
+  "moderation": "Approved",
+  "error": null
+ },
+ "bld_market_stall": {
+  "assetId": "132307518548117",
+  "moderation": "Approved",
+  "error": null
+ },
+ "bld_pyramid": {
+  "assetId": "120784406862725",
+  "moderation": "Approved",
+  "error": null
+ },
+ "bld_ruin_arch": {
+  "assetId": "128851366483832",
+  "moderation": "Approved",
+  "error": null
+ },
+ "bld_saloon": {
+  "assetId": "137466014678781",
+  "moderation": "Approved",
+  "error": null
+ },
+ "bld_saloon_v6": {
+  "assetId": "117334279908171",
+  "moderation": "Approved",
+  "error": null
+ },
+ "bld_shelter": {
+  "assetId": "110632833235555",
+  "moderation": "Approved",
+  "error": null
+ },
+ "bld_temple": {
+  "assetId": "78187463253572",
+  "moderation": "Approved",
+  "error": null
+ },
+ "bld_watchtower": {
+  "assetId": "125618034612776",
+  "moderation": "Approved",
+  "error": null
+ },
+ "bld_watchtower_v6": {
+  "assetId": "83337826490814",
+  "moderation": "Approved",
+  "error": null
+ },
+ "bld_windmill": {
+  "assetId": "134479473317186",
+  "moderation": "Approved",
+  "error": null
+ },
+ "decor_acacia_a": {
+  "assetId": "136091626931794",
+  "moderation": "Approved",
+  "error": null
+ },
+ "decor_acacia_b": {
+  "assetId": "118484838972325",
+  "moderation": "Approved",
+  "error": null
+ },
+ "decor_baobab": {
+  "assetId": "110808969060081",
+  "moderation": "Approved",
+  "error": null
+ },
+ "decor_bush": {
+  "assetId": "86655681374625",
+  "moderation": "Approved",
+  "error": null
+ },
+ "decor_cactus": {
+  "assetId": "124323090562517",
+  "moderation": "Approved",
+  "error": null
+ },
+ "decor_cactus_small": {
+  "assetId": "115571129108663",
+  "moderation": "Approved",
+  "error": null
+ },
+ "decor_cherry": {
+  "assetId": "121599797042675",
+  "moderation": "Approved",
+  "error": null
+ },
+ "decor_grass_tuft": {
+  "assetId": "88581099430063",
+  "moderation": "Approved",
+  "error": null
+ },
+ "decor_palm": {
+  "assetId": "116159631186142",
+  "moderation": "Approved",
+  "error": null
+ },
+ "decor_pebbles": {
+  "assetId": "81630519834204",
+  "moderation": "Approved",
+  "error": null
+ },
+ "decor_pine": {
+  "assetId": "91855521404581",
+  "moderation": "Approved",
+  "error": null
+ },
+ "decor_pine_snow": {
+  "assetId": "97678413693287",
+  "moderation": "Approved",
+  "error": null
+ },
+ "decor_rock_big": {
+  "assetId": "116914115482587",
+  "moderation": "Approved",
+  "error": null
+ },
+ "decor_rock_small": {
+  "assetId": "84776568146958",
+  "moderation": "Approved",
+  "error": null
+ },
+ "decor_termite_l": {
+  "assetId": "138565252728131",
+  "moderation": "Approved",
+  "error": null
+ },
+ "decor_termite_m": {
+  "assetId": "140199321495105",
+  "moderation": "Approved",
+  "error": null
+ },
+ "decor_termite_s": {
+  "assetId": "74960465710472",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_arctic_1": {
+  "assetId": "107316274610602",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_arctic_2": {
+  "assetId": "109268890723521",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_arctic_3": {
+  "assetId": "140667014208508",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_cherry_1": {
+  "assetId": "75852712342616",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_cherry_2": {
+  "assetId": "94127027720246",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_cherry_3": {
+  "assetId": "101473422063332",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_desert_1": {
+  "assetId": "82336944416749",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_desert_2": {
+  "assetId": "85010906342677",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_desert_3": {
+  "assetId": "86941581069481",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_farm_1": {
+  "assetId": "129776483873409",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_farm_2": {
+  "assetId": "84438923123568",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_farm_3": {
+  "assetId": "80299496392796",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_free": {
+  "assetId": "125182842350560",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_jungle_1": {
+  "assetId": "81301477281998",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_jungle_2": {
+  "assetId": "79897640422995",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_jungle_3": {
+  "assetId": "121211635915824",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_lake_1": {
+  "assetId": "111519734947665",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_lake_2": {
+  "assetId": "97094647051589",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_lake_3": {
+  "assetId": "83729494742062",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_locked": {
+  "assetId": "98470514337851",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_meadow_1": {
+  "assetId": "74250019504237",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_meadow_2": {
+  "assetId": "110587715901492",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_meadow_3": {
+  "assetId": "127572119893278",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_mountain_1": {
+  "assetId": "82802478225963",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_mountain_2": {
+  "assetId": "79747531289283",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_mountain_3": {
+  "assetId": "130119948101377",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_plains_1": {
+  "assetId": "133436044849985",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_plains_2": {
+  "assetId": "109621303352481",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_plains_3": {
+  "assetId": "139959494623734",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_ruins_1": {
+  "assetId": "125533778905577",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_ruins_2": {
+  "assetId": "118035926824954",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_ruins_3": {
+  "assetId": "87126271811832",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_savanna_1": {
+  "assetId": "119821407565454",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_savanna_2": {
+  "assetId": "127215587888491",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_savanna_3": {
+  "assetId": "121607414318352",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_taiga_1": {
+  "assetId": "74878602403423",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_taiga_2": {
+  "assetId": "85354396370823",
+  "moderation": "Approved",
+  "error": null
+ },
+ "pen_taiga_3": {
+  "assetId": "111633323690451",
+  "moderation": "Approved",
+  "error": null
+ },
+ "prop_barrel": {
+  "assetId": "89121928215886",
+  "moderation": "Approved",
+  "error": null
+ },
+ "prop_barrels": {
+  "assetId": "74384319594099",
+  "moderation": "Approved",
+  "error": null
+ },
+ "prop_bridge": {
+  "assetId": "140257253686275",
+  "moderation": "Approved",
+  "error": null
+ },
+ "prop_campfire": {
+  "assetId": "135551841182970",
+  "moderation": "Approved",
+  "error": null
+ },
+ "prop_cart": {
+  "assetId": "119960922468215",
+  "moderation": "Approved",
+  "error": null
+ },
+ "prop_crate": {
+  "assetId": "125630315710466",
+  "moderation": "Approved",
+  "error": null
+ },
+ "prop_crates": {
+  "assetId": "131020653476716",
+  "moderation": "Approved",
+  "error": null
+ },
+ "prop_fence": {
+  "assetId": "127365126348109",
+  "moderation": "Approved",
+  "error": null
+ },
+ "prop_fence_corner": {
+  "assetId": "79019221116562",
+  "moderation": "Approved",
+  "error": null
+ },
+ "prop_finish_arch": {
+  "assetId": "82853462870636",
+  "moderation": "Approved",
+  "error": null
+ },
+ "prop_flag": {
+  "assetId": "97247877339717",
+  "moderation": "Approved",
+  "error": null
+ },
+ "prop_haybales": {
+  "assetId": "78199856766666",
+  "moderation": "Approved",
+  "error": null
+ },
+ "prop_lantern": {
+  "assetId": "126471058814195",
+  "moderation": "Approved",
+  "error": null
+ },
+ "prop_minecart": {
+  "assetId": "109623191036834",
+  "moderation": "Approved",
+  "error": null
+ },
+ "prop_rails": {
+  "assetId": "72351326871014",
+  "moderation": "Approved",
+  "error": null
+ },
+ "prop_sign": {
+  "assetId": "126106704687097",
+  "moderation": "Approved",
+  "error": null
+ },
+ "tile_grass": {
+  "assetId": "140101284521142",
+  "moderation": "Approved",
+  "error": null
+ },
+ "tile_ice": {
+  "assetId": "119733305493086",
+  "moderation": "Approved",
+  "error": null
+ },
+ "tile_sand": {
+  "assetId": "105409391817284",
+  "moderation": "Approved",
+  "error": null
+ },
+ "tile_water": {
+  "assetId": "103221239980180",
+  "moderation": "Approved",
+  "error": null
+ }
+}

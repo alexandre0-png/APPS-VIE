@@ -38,12 +38,13 @@ for _, sz in ipairs(SIZES) do
 	local w, h = sz[1], sz[2]
 	for _, touch in ipairs({ false, true }) do
 		for _, insetTop in ipairs({ 36, 58, 72 }) do
-			local label = string.format("%s %dx%d tactile=%s inset=%d : ", sz[3], w, h, tostring(touch), insetTop)
+			local label = string.format("%s %dx%d tactile=%s inset=%d : ", sz[3], w, h, tostring(touch), insetTop)
 			local H = HudLayout.hub(w, h, { top = insetTop, left = 0, right = 0, bottom = touch and 20 or 0 }, {
 				touch = touch,
 			})
 			local rects = {
 				Coins = H.Coins,
+				CoinsPlus = H.CoinsPlus,
 				Season = H.Season,
 				SavePill = H.SavePill,
 				Help = H.Help,
@@ -80,22 +81,30 @@ for _, sz in ipairs(SIZES) do
 					outside = k
 				end
 			end
-			check(label .. "tout dans l'ecran (" .. tostring(outside) .. ")", outside == nil)
+			check(label .. "tout dans l’ecran (" .. tostring(outside) .. ")", outside == nil)
 			local under = true
 			for _, k in ipairs({ "Coins", "Season", "SavePill", "Help" }) do
 				under = under and rects[k].y >= insetTop
 			end
 			check(label .. "compteurs, pastille et aide SOUS la barre Roblox", under)
 			check(label .. "pieces puis saison, petits", H.Season.y >= H.Coins.bottom and H.SmallSize <= 22)
-			local count, minSide, sameY = 0, math.huge, true
-			for _, def in ipairs(HudLayout.HubButtons) do
+			local count, minSide, column = 0, math.huge, true
+			for i, def in ipairs(HudLayout.HubButtons) do
 				local r = H.Buttons[def.Id]
 				count += 1
 				minSide = math.min(minSide, r.w, r.h - H.LabelSize - 2)
-				sameY = sameY and r.y == H.Buttons.Zoo.y
+				column = column and r.x <= H.Column.right and r.x >= 0 and r.right <= H.Column.right
+				if H.Columns == 1 and i > 1 then
+					column = column and r.x == H.Buttons.Zoo.x and r.y > H.Buttons[HudLayout.HubButtons[i - 1].Id].y
+				end
 			end
-			check(label .. "5 boutons-icones alignes, >= 44 px", count == 5 and minSide >= 44 and sameY)
-			check(label .. "libelle sous l'icone >= 12 px", H.LabelSize >= 12)
+			-- 6 tuiles depuis le Calendrier de retour (avant 5) : meme exigence de taille et de colonne
+			check(label .. "6 boutons-icones en colonne a gauche, >= 44 px", count == 6 and minSide >= 44 and column)
+			check(label .. "libelle sous l’icone >= 16 px", H.LabelSize >= 16)
+			check(
+				label .. "colonne(s) a gauche, sous la barre du haut",
+				H.Column.x <= 30 and H.Column.y >= H.Coins.bottom
+			)
 			check(
 				label .. "JOUER grand (>= 52 px de haut, >= 200 px de large), monture au-dessus, boss dessous",
 				H.Play.h >= 52
@@ -104,14 +113,17 @@ for _, sz in ipairs(SIZES) do
 					and H.BossLine.y >= H.Play.bottom
 					and H.MountPicker.h >= 44
 			)
-			if h > w then
-				check(
-					label .. "portrait : JOUER centre, rangee en bas sous JOUER",
-					math.abs(H.Play.x + H.Play.w / 2 - w / 2) <= 1 and H.Row.y >= H.BossLine.bottom
-				)
-			else
-				check(label .. "paysage : rangee en bas a gauche", H.Row.x <= 30 and H.Row.bottom >= h * 0.8)
-			end
+			check(
+				label .. "pile JOUER en bas, a droite des colonnes",
+				H.Play.x >= H.Column.right and H.BossLine.bottom >= h * 0.75
+			)
+			check(
+				label .. "bouton + des pieces >= 44 px, a cote des pieces",
+				H.CoinsPlus.w >= 44
+					and H.CoinsPlus.h >= 44
+					and H.CoinsPlus.x >= H.Coins.right
+					and not HudLayout.overlaps(H.CoinsPlus, H.Help)
+			)
 			check(label .. "pastille sur une ligne (hauteur < 2,2 x texte)", H.SavePill.h < H.PillTextSize * 2.2)
 			-- espace libre au centre (en paysage, les cotes de la pile JOUER sont libres aussi : seuil plus bas)
 			local need = h > w and 0.15 or 0.12
@@ -125,7 +137,7 @@ end
 check("valeurs absurdes : repli sans erreur", HudLayout.hub(0 / 0, nil :: any, { top = -3 } :: any, nil).Play.h >= 52)
 check(
 	"texte de la pastille : clair",
-	HudLayout.SaveUnavailableText == "Sauvegarde indisponible : cette partie ne sera pas enregistrée"
+	HudLayout.SaveUnavailableText == "Sauvegarde indisponible : progression non enregistrée" -- volet ecritures : plus court, sans « partie »
 )
 
 -- 2. HUD DE COURSE MASQUE AU BATEAU ----------------------------------------------------------------------------------
@@ -142,7 +154,9 @@ do
 		run.Distance == true and run.Anger == true and run.Pause == true and run.Photo == true and run.Target == nil
 	)
 	local fin = HudLayout.raceHud("end")
-	check("ecran de fin : colere cachee, distance laissee au texte de fin", fin.Anger == false and fin.Distance == nil)
+	-- retour v98 S3 : la distance du HUD est maintenant CACHEE sur l'ecran de fin (false, etait nil = laissee visible) :
+	-- elle chevauchait le compteur de pieces du bateau ; le panneau de fin affiche deja la distance et le record.
+	check("ecran de fin : colere cachee, distance du HUD cachee (le panneau la montre)", fin.Anger == false and fin.Distance == false)
 end
 
 -- 3. CAMERA DU BATEAU -------------------------------------------------------------------------------------------------
@@ -150,10 +164,16 @@ local function box(cx, cy, cz, sx, sy, sz)
 	return { cx - sx / 2, cy - sy / 2, cz - sz / 2, cx + sx / 2, cy + sy / 2, cz + sz / 2 }
 end
 local ORIGIN = { x = 0, y = 160, z = 0 } -- HUB_HEIGHT = 160 (serveur)
+-- Ancienne grille 4 x 6 (bateaux FBX d'etape, abandonnes a la refonte C1) : gardee ici pour tester l'algorithme de camera.
+local function legacyPenOffset(i)
+	local idx = math.clamp(math.floor(i), 1, 24) - 1
+	return ({ -25.5, -8.5, 8.5, 25.5 })[idx % 4 + 1], ({ -12, 0, 12, 24, 36, 48 })[math.floor(idx / 4) + 1]
+end
+
 -- enclos (Hub.penOffset) : sol + 4 barrieres de 2 studs + toit de chaume (asset d'enclos, hauteur ~6)
 local function pens(list, count)
 	for i = 1, count do
-		local ox, oz = Hub.penOffset(i)
+		local ox, oz = legacyPenOffset(i)
 		local c = { x = ORIGIN.x + ox, y = ORIGIN.y + 3.5, z = ORIGIN.z + oz }
 		table.insert(list, box(c.x, c.y + 0.2, c.z, 11, 0.4, 11))
 		table.insert(list, box(c.x, c.y + 1.2, c.z - 5.5, 11, 2, 0.4))
@@ -190,7 +210,7 @@ do
 	local ball = boxes[3]
 	local d = math.sqrt((old.x - ball.x) ^ 2 + (old.y - ball.y) ^ 2 + (old.z - ball.z) ^ 2)
 	check(
-		string.format("CAUSE : l'ancienne camera du bateau est DANS le ballon (distance %.1f < rayon %d)", d, ball.r),
+		string.format("CAUSE : l’ancienne camera du bateau est DANS le ballon (distance %.1f < rayon %d)", d, ball.r),
 		d < ball.r
 	)
 	check(
@@ -313,7 +333,7 @@ for stage = 1, 3 do
 					wide = wide and half >= 22
 				end
 			end
-			local label = string.format("asset etape %d sens %d, %s (%d positions) : ", stage, sign, sz[3], n)
+			local label = string.format("asset etape %d sens %d, %s (%d positions) : ", stage, sign, sz[3], n)
 			check(label .. "au moins 8 positions du pont testees", n >= 8)
 			check(label .. "aucune piece du bateau ni falaise entre la camera et le cavalier", allClear)
 			check(label .. "cavalier au centre de l'ecran", centred)
@@ -407,7 +427,7 @@ do
 	)
 	check(
 		"carte : boss de chaque ile",
-		rows[1].BossText == "Boss : Lion ancestral" and rows[2].BossText == "Boss : Anaconda ancestrale"
+		rows[1].BossText == "Boss : Lion ancestral" and rows[2].BossText == "Boss : Anaconda ancestrale"
 	)
 	local fresh = MapModel.islandRows({}, { names = names })
 	check(
@@ -420,7 +440,7 @@ do
 	for _, sz in ipairs(SIZES) do
 		local L = MapModel.layout(sz[1], sz[2])
 		check(
-			string.format("carte %s : une colonne, police >= 18, titre >= 24, fermer >= 48 px, dans l'ecran", sz[3]),
+			string.format("carte %s : une colonne, police >= 18, titre >= 24, fermer >= 48 px, dans l’ecran", sz[3]),
 			L.Columns == 1
 				and L.BodySize >= 18
 				and L.TitleSize >= 24
@@ -431,7 +451,7 @@ do
 				and L.PanelY + L.PanelH <= sz[2]
 		)
 		if sz[2] > sz[1] then
-			check("carte " .. sz[3] .. " : portrait, presque toute la largeur", L.PanelW >= sz[1] * 0.9)
+			check("carte " .. sz[3] .. " : portrait, presque toute la largeur", L.PanelW >= sz[1] * 0.9)
 		end
 	end
 end
@@ -453,9 +473,10 @@ do
 	check("client : mise en page du bateau par HudLayout.hub", src:find("HudLayout.hub(", 1, true) ~= nil)
 	check("client : HUD de course masque au bateau", src:find('applyRaceHud("hub")', 1, true) ~= nil)
 	check(
-		"carte : grand bouton fermer ✕ et liste des iles",
-		map:find('"✕"', 1, true) ~= nil and map:find("islandRows", 1, true) ~= nil
+		"carte : grand bouton fermer dessine (croix en Frame, nom Back) et liste des iles",
+		map:find('"Back", ""', 1, true) ~= nil and map:find("islandRows", 1, true) ~= nil
 	)
+	check("carte : iles illustrees (MapModel.Biomes)", map:find("MapModel.Biomes", 1, true) ~= nil)
 	check("carte : aucun texte mis a l'echelle (TextScaled = true)", map:find("TextScaled = true", 1, true) == nil)
 end
 

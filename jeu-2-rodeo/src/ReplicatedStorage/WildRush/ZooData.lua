@@ -1,5 +1,5 @@
 -- ZooData : donnees pures du zoo evolutif (aucun service Roblox). Ne modifie ni Catalog ni ProgressionTables.
--- Contient : les 115 especes du Dex (75 du catalogue V5 + 29 ajoutees + 11 de course, 14 iles) avec leur classe d'habitat et leur groupe, les parametres par ile,
+-- Contient : les 117 especes du Dex (75 du catalogue V5 + 29 ajoutees + 11 de course + Flamant et Bison, 14 iles) avec leur classe d'habitat et leur groupe, les parametres par ile,
 -- les decorations, les boutiques, les types de visiteurs et le calendrier de 30 jours.
 -- Classe d'habitat (Common..Legendary) : pour les 9 especes du Catalog, la rarete du Catalog (verifiee par test) ;
 -- pour les autres, choix de conception documente dans obsidian-studio/Jeux/Jeu-2-Rodeo-ZOO-DECISIONS.md.
@@ -59,6 +59,7 @@ local S = {
 	{ "Leopard", "Léopard", "Savanna", "Rare", "BigCat" },
 	{ "Hyena", "Hyène", "Savanna", "Uncommon", "Predator" },
 	{ "Cheetah", "Guépard", "Savanna", "Epic", "BigCat" },
+	{ "Flamingo", "Flamant rose", "Savanna", "Rare", "Flying" },
 	-- Ile 2 : Jungle (10). Classes de Toucan, Perroquet, Jaguar et Anaconda alignees sur le Catalog (proposition Jungle validee).
 	{ "Gorilla", "Gorille", "Jungle", "Common", "Primate" },
 	{ "Boar", "Sanglier", "Jungle", "Common", "Herbivore" },
@@ -92,13 +93,13 @@ local S = {
 	{ "Moose", "Élan", "Glacier", "Uncommon", "Herbivore" },
 	{ "Fox", "Renard", "Glacier", "Common", "Predator" },
 	{ "Lynx", "Lynx", "Glacier", "Rare", "BigCat" },
+	{ "Bison", "Bison", "Glacier", "Uncommon", "Herbivore" },
 	-- Ile 4 : Outback (7)
 	{ "Sheep", "Mouton", "Outback", "Common", "Herbivore" },
 	{ "Kangaroo", "Kangourou", "Outback", "Uncommon", "Marsupial" },
 	{ "Koala", "Koala", "Outback", "Rare", "Marsupial" },
 	{ "Wombat", "Wombat", "Outback", "Common", "Marsupial" },
 	{ "Emu", "Émeu", "Outback", "Uncommon", "Flying" },
-	{ "Camel", "Chameau", "Outback", "Uncommon", "Herbivore" },
 	{ "Dingo", "Dingo", "Outback", "Rare", "Predator" },
 	{ "DropBear", "Drop bear", "Outback", "Rare", "Predator" },
 	{ "FlyingFox", "Renard volant", "Outback", "Uncommon", "Flying" },
@@ -175,6 +176,7 @@ local S = {
 	{ "Pangolin", "Pangolin", "GreatWall", "Uncommon", "Herbivore" },
 	{ "Rooster", "Coq", "GreatWall", "Common", "Flying" },
 	{ "Kirin", "Kirin", "GreatWall", "Epic", "Fantasy" },
+	{ "Camel", "Chameau", "GreatWall", "Common", "Herbivore" }, -- venu de l'Outback (catalogue de course)
 }
 
 ZooData.Species = {}
@@ -220,7 +222,7 @@ ZooData.Decorations = {
 	{ Id = "tree_palm", Name = "Palmier", Kind = "habitat", Style = "tropical", Price = 110, Attract = 2 },
 	{ Id = "tree_pine", Name = "Sapin givré", Kind = "habitat", Style = "winter", Price = 130, Attract = 2 },
 	{ Id = "rock_big", Name = "Gros rocher", Kind = "habitat", Style = "natural", Price = 80, Attract = 1 },
-	{ Id = "pond", Name = "Point d'eau", Kind = "habitat", Style = "natural", Price = 220, Attract = 4 },
+	{ Id = "pond", Name = "Point d’eau", Kind = "habitat", Style = "natural", Price = 220, Attract = 4 },
 	{ Id = "shelter", Name = "Abri", Kind = "habitat", Style = "safari", Price = 260, Attract = 3 },
 	{ Id = "sign_name", Name = "Panneau du nom", Kind = "habitat", Style = "modern", Price = 50, Attract = 1 },
 	{
@@ -414,7 +416,7 @@ ZooData.Decorations = {
 	},
 	{
 		Id = "tree_garden",
-		Name = "Arbre d'allée",
+		Name = "Arbre d’allée",
 		Kind = "zoo",
 		Style = "natural",
 		Price = 50,
@@ -444,12 +446,70 @@ ZooData.Decorations = {
 		Attract = 0,
 		Size = { 2, 1 },
 	},
+	-- Decors de FIN D'ILE (P3) : un par ile, livre une seule fois a la validation du niveau 5 de l'ile (ou a la connexion
+	-- suivante pour un joueur qui l'avait deja valide), cle "IslandDone_<ile>" de ZooData.BonusDecor. Visibles sur le pont
+	-- (DeckDecor : baobab, pyramide, moulin, phare, temple approuves). Cosmetiques purs, jamais vendus.
+	{
+		Id = "deco_island_savanna",
+		Name = "Baobab du roi de la Savane",
+		Kind = "zoo",
+		Style = "safari",
+		Price = 0,
+		Exclusive = "IslandDone_Savanna",
+		Attract = 0,
+		Size = { 2, 2 },
+	},
+	{
+		Id = "deco_island_jungle",
+		Name = "Pyramide de la Jungle",
+		Kind = "zoo",
+		Style = "tropical",
+		Price = 0,
+		Exclusive = "IslandDone_Jungle",
+		Attract = 0,
+		Size = { 2, 2 },
+	},
+	{
+		Id = "deco_island_glacier",
+		Name = "Moulin des cimes glacées",
+		Kind = "zoo",
+		Style = "winter",
+		Price = 0,
+		Exclusive = "IslandDone_Glacier",
+		Attract = 0,
+		Size = { 2, 2 },
+	},
+	{
+		Id = "deco_island_polar",
+		Name = "Phare polaire",
+		Kind = "zoo",
+		Style = "winter",
+		Price = 0,
+		Exclusive = "IslandDone_Polar",
+		Attract = 0,
+		Size = { 2, 2 },
+	},
+	{
+		Id = "deco_island_antique",
+		Name = "Temple antique",
+		Kind = "zoo",
+		Style = "luxury",
+		Price = 0,
+		Exclusive = "IslandDone_Antique",
+		Attract = 0,
+		Size = { 2, 2 },
+	},
 }
 -- Cle de livraison -> decor exclusif. FirstRodeoPack : achat du Pack Premier Rodeo (profil.OneTimePacks) ; CalendarDay30 :
 -- recompense du jour 30 du calendrier (premier cycle, jamais plus d'un exemplaire).
 ZooData.BonusDecor = {
 	FirstRodeoPack = "deco_rodeo_first",
 	CalendarDay30 = "deco_cycle_day30",
+	IslandDone_Savanna = "deco_island_savanna",
+	IslandDone_Jungle = "deco_island_jungle",
+	IslandDone_Glacier = "deco_island_glacier",
+	IslandDone_Polar = "deco_island_polar",
+	IslandDone_Antique = "deco_island_antique",
 }
 -- Cles de ZooData.BonusDecor qui se deduisent d'un achat enregistre au profil (OneTimePacks) : rattrapage a la connexion.
 ZooData.BonusFromPack = { FirstRodeoPack = true }
@@ -556,24 +616,22 @@ local DAY_ITEMS = {
 	"statue_dragon",
 }
 ZooData.CalendarDays = 30
--- Recompense GRATUITE garantie de chaque jour (lot 7, pieces de base avant le multiplicateur d'ile) : aucun hasard.
--- Les « caisses » et « boosts » du doc (section 14.1) n'existent pas encore : montants fixes de remplacement.
-ZooData.CalendarRewardBase = 100
+-- Recompense GRATUITE garantie de chaque jour (pieces de base avant le multiplicateur d'ile, aucun hasard).
+-- « Calendrier de retour » (Jeu-2-Rodeo-IMPL-CALENDRIER.md) : montants REDUITS pour rester sous l'economie de course
+-- (avant : 100 a 1 500, 6 500 par cycle ; une course Savane de debutant rapporte ~146). Un cycle complet, serie de
+-- connexion comprise (ReturnCalendar.STREAK_BONUS), reste <= ReturnCalendar.MAX_CYCLE_BASE (2 400) et <= 60 % du prix
+-- de la zone suivante au multiplicateur de l'ile : jamais de quoi contourner le prix des zones (tests/calendrier.luau).
+ZooData.CalendarRewardBase = 40
 ZooData.CalendarRewards = {
-	[3] = 200,
-	[9] = 200,
-	[15] = 200,
-	[21] = 200,
-	[27] = 200, -- caisse Amelioree
-	[5] = 300,
-	[10] = 300,
-	[20] = 300,
-	[25] = 300, -- caisse Rare
-	[7] = 250,
-	[22] = 250, -- boost de zoo
-	[14] = 600, -- caisse Epique
-	[30] = 1500, -- caisse Legendaire
+	[7] = 120,
+	[14] = 120,
+	[21] = 120,
+	[28] = 120, -- fin de semaine
+	[30] = 200, -- dernier jour (+ Arche du grand rodeo, decor exclusif)
 }
+-- Offres Robux du calendrier : DESACTIVEES tant que l'utilisateur n'a pas dit « publie en live ». Une entree dont la
+-- decoration est vendue en Robux n'est ni proposee ni achetable (Sale = false) : seules ses pieces du jour restent.
+ZooData.CalendarRobuxSale = false
 ZooData.Calendar = {}
 for day = 1, ZooData.CalendarDays do
 	local item = DAY_ITEMS[day]
@@ -589,7 +647,8 @@ for day = 1, ZooData.CalendarDays do
 	if not free then
 		if deco.Robux then
 			entry.Robux = true
-			entry.ProductKey = deco.ProductKey
+			entry.Sale = ZooData.CalendarRobuxSale == true -- false : offre masquee, jamais d'invite d'achat
+			entry.ProductKey = entry.Sale and deco.ProductKey or nil
 			entry.Price = 0
 		else
 			entry.Price = math.floor(deco.Price * 0.8)

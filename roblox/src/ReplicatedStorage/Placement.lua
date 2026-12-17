@@ -102,7 +102,7 @@ function Placement.treeVariant(Config, kind, x, z, k, MapGeo)
 	if math.sqrt((x - M2.plaza.x) ^ 2 + (z - M2.plaza.z) ^ 2) < M2.plaza.r + 50 then
 		return "tree_sakura"
 	end
-	if z < -180 then
+	if z < Config.Map2.rivers[1].pts[1][2] then -- au-delà de la rivière du Nord : pins
 		return "tree_pine"
 	end
 	for _, key in ipairs(Config.TERR_ORDER) do
@@ -129,7 +129,7 @@ function Placement.treePool(Config, kind, x, z)
 	if math.sqrt((x - M2.plaza.x) ^ 2 + (z - M2.plaza.z) ^ 2) < M2.plaza.r + 50 then
 		return { "tree_sakura", "tree_birch" }
 	end
-	if z < -180 then
+	if z < Config.Map2.rivers[1].pts[1][2] then
 		return { "tree_pine" }
 	end
 	for _, key in ipairs(Config.TERR_ORDER) do
@@ -485,10 +485,10 @@ function Placement.new(Config, MapGeo)
 			end
 			return got
 		end
-		local firs = scatter("fir", plan.fir or 0, forestCells, true)
-		scatter("fir", (plan.fir or 0) - firs, cells, true)
-		local trees = scatter("tree", math.ceil((plan.tree or 0) / 2), forestCells, true)
-		scatter("tree", (plan.tree or 0) - trees, cells, true)
+		-- PASSE 2 MONDE (« arbres en lisière et en bosquets, pas au hasard ») : sapins et arbres SEULEMENT dans les cellules des forêts de lisière
+		-- (Map2.forests), par groupes ; plus de complément semé sur toute la carte (les bosquets Decor complètent).
+		scatter("fir", plan.fir or 0, forestCells, true)
+		scatter("tree", plan.tree or 0, forestCells, true)
 		scatter("rock", plan.rock or 0, cells)
 		scatter("bush", plan.bush or 0, cells)
 		-- 3. ponts de bois (Blender) : centrés sur leur cours d'eau, axe du pont ; le pont de pierre du château (rampe) reste procédural
@@ -507,13 +507,19 @@ function Placement.new(Config, MapGeo)
 	local DECO_RADIUS = { flower_a = 1, flower_b = 1, flower_c = 1, tuft = 1, stone_flat = 1.5, stone_round = 1.5, lantern = 1 }
 	Placement.DECO_RADIUS = DECO_RADIUS
 	function P.decor(planItems, counts)
-		counts = counts or { flowers = 36, tufts = 24, stones = 18, lanterns = 12 }
+		counts = counts or { flowers = 36, tufts = 24, stones = 18, lanterns = 0 } -- REFONTE V3 : plus de lanternes au bord des chemins (rien à moins de 5 studs)
 		local out = {}
+		local village = P.scenery(planItems) -- PASSE 2 MONDE : le décor fin évite aussi les rochers et pins du village (touffe posée sur un rocher)
 		local function fits(kind, x, z)
 			pause()
 			local r = DECO_RADIUS[kind]
-			if P.blocked(x, z, r, { allowDomain = true }) then
+			if P.blocked(x, z, r, {}) then -- PASSE 2 MONDE : plus dans les domaines (pierres posées contre la grange de Gus)
 				return false
+			end
+			for _, it in ipairs(village) do
+				if math.sqrt((x - it.x) ^ 2 + (z - it.z) ^ 2) < r + it.r + 1 then
+					return false
+				end
 			end
 			for _, it in ipairs(planItems or {}) do
 				if math.sqrt((x - it.x) ^ 2 + (z - it.z) ^ 2) < r + it.r + 1 then
@@ -594,7 +600,8 @@ function Placement.new(Config, MapGeo)
 
 	-- Décor de village de la carte (modèles scn_*) : candidats sur des anneaux autour de la place, ordre fixe ; mêmes règles que plan() (rien dans l'eau, sur un
 	-- chemin, une base, un territoire ni sur un objet du plan). Retourne { {kind, x, z, rot, r, y} }.
-	local VILLAGE = { { "scn_tour_cloche", 1 }, { "scn_maison_colombages", 3 }, { "scn_puits", 2 }, { "scn_pin_haut", 6 }, { "scn_rocher_a", 3 }, { "scn_rocher_b", 3 }, { "scn_rocher_c", 3 } }
+	-- REFONTE V3 : décor sobre (pins et rochers) ; plus de maisons, de tour ni de puits dispersés au hasard sur la carte compacte
+	local VILLAGE = { { "scn_pin_haut", 4 }, { "scn_rocher_a", 2 }, { "scn_rocher_b", 2 }, { "scn_rocher_c", 2 } }
 	Placement.VILLAGE = VILLAGE
 	function P.scenery(planItems)
 		local out = {}
@@ -607,7 +614,7 @@ function Placement.new(Config, MapGeo)
 				tries = tries + 1
 				pause()
 				local ang = math.rad((tries * 137.5 + #out * 23) % 360)
-				local rad = 75 + (tries * 29) % 250 -- anneaux de 75 à 325 studs autour de la place
+				local rad = 60 + (tries * 29) % 130 -- anneaux de 60 à 190 studs autour de la place (carte compacte)
 				local x, z = math.sin(ang) * rad, -math.cos(ang) * rad
 				local ok = not P.blocked(x, z, r, {}) and freeOfReserved(x, z, r)
 				if ok then

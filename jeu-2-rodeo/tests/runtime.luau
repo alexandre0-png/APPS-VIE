@@ -704,6 +704,12 @@ local function advance(seconds, onStep)
 end
 
 local GameConfigModule = fakeRequire(WildRushFolder:FindFirstChild("GameConfig"))
+-- refonte A : percuter un animal sauvage tue desormais (cause b). Les bots de ce banc ne savent pas esquiver les animaux
+-- (ils testent le saut, le lasso, le boss, les iles...) : collisions ANIMALES neutralisees (corps d'animal de largeur
+-- negative ; les obstacles tuent toujours) jusqu'au test dedie en fin de fichier, qui les retablit et verifie la regle
+-- sur le vrai serveur.
+local savedAnimalHalfWidth = GameConfigModule.Hitbox.AnimalHalfWidth
+GameConfigModule.Hitbox.AnimalHalfWidth = -1e6
 GameConfigModule.TestUnlockAll = false -- scenarios de progression : profil vierge (mode test desactive)
 GameConfigModule.Tutorial.Enabled = false -- tutoriel desactive pour les scenarios herites ; les scenarios « tutoriel » (fin du fichier) l'activent
 local SHIPPED_ZOO_PAUSE = GameConfigModule.Pause.Zoo
@@ -773,6 +779,17 @@ local function events(player, action)
 	return out
 end
 
+-- fluidite (C) : le serveur ne deplace plus les modeles des sauvages ; leur position publiee (ce que le client affiche,
+-- WildSync : attribut WS, repere monde) remplace le pivot du modele pour le bot et les controles d'errance
+local function wildPos(m)
+	local ws = rawget(m, "_attrs").WS
+	if ws ~= nil then
+		local wv = rawget(m, "_attrs").WV
+		return wv and ws + wv * 0.05 or ws -- instantane de 0 a 0,1 s : extrapole de 50 ms en moyenne (comme WildView)
+	end
+	return m:GetPivot().Position
+end
+
 local function trackFolder(player)
 	local tracks = workspace.WildRushWorld.Tracks
 	return tracks:FindFirstChild(tostring(player.UserId))
@@ -819,6 +836,17 @@ check("la course se termine (obstacle/chute) en moins de 120 s sans pilotage", e
 if ended then
 	check("RunEnded : raison valide (jamais la colere)", ended.Reason == "Obstacle" or ended.Reason == "Missed")
 	check("RunEnded : distance positive", ended.Distance > 0)
+	-- v103 : une course sous le seuil d'exploration (Savane 1 : 150 m) n'est pas comptee et le dit ; au-dela, aucun message
+	local tooShort = 0
+	for _, e in ipairs(events(alice, "Message")) do
+		if tostring(e[3]):find("Course trop courte", 1, true) then
+			tooShort += 1
+		end
+	end
+	check(
+		"RunEnded : message « course trop courte » seulement sous 150 m",
+		(tooShort == 0) or (tooShort == 1 and ended.Distance < 150)
+	)
 end
 check("aucune erreur de course (pcall Heartbeat)", #warnings == 0)
 if #warnings > 0 then
@@ -831,16 +859,34 @@ end
 
 local flightStats = { maxStep = 0, maxRise = 0, samples = 0 }
 local ghostStats = { seen = 0, bad = 0 } -- monture fantome du saut : jamais marquee WRMount, jamais de Highlight
+local botTame = {} -- [joueur] = { Seen = nombre de Mounted vus, T = instant du dernier }
 local function bot(player, seconds, noLeap)
 	local r = player.Character.HumanoidRootPart
 	local originX = r.CFrame.Position.X
 	local folder = trackFolder(player)
 	local lastDir, lastJump = 0, -1
 	local holding, leapT, capturedAtLeap = false, -1, 0
+	-- refonte B : le bot reste en selle jusqu'a la fin du cercle de capture (Captured / TameCancel), au plus TameTime + 1,5 s
+	local function taming()
+		local mounted = events(player, "Mounted")
+		local last = mounted[#mounted]
+		if not last then
+			return false
+		end
+		local st = botTame[player] or { Seen = 0, T = now }
+		botTame[player] = st
+		if #mounted > st.Seen then
+			st.Seen, st.T = #mounted, now
+		end
+		local resolved = #events(player, "Captured") + #events(player, "TameCancel") >= #mounted
+		return not resolved and now - st.T < (last[3].TameTime or 3) + 1.5
+	end
+	local leapsAtLeap, endsAtLeap = 0, 0
 	local function step()
 		local pos = r.CFrame.Position
 		local x, z = pos.X - originX, pos.Z
-		local inAir = holding
+		-- refonte A : « en l'air » seulement si le serveur a vraiment fait sauter (Leap) et que la course n'est pas finie
+		local inAir = holding and #events(player, "Leap") > leapsAtLeap and #events(player, "RunEnded") == endsAtLeap
 		if holding then
 			local prev = flightStats.prev
 			if prev then
@@ -861,7 +907,8 @@ local function bot(player, seconds, noLeap)
 		end
 		flightStats.prev = pos
 		-- fin du saut : capture reussie, ou manque (la course s'arrete), ou delai depasse
-		if holding and (#events(player, "Captured") > capturedAtLeap or now - leapT > 2.6) then
+		-- refonte B : l'atterrissage MONTE (Mounted) ; la capture vient apres TameTime s en selle (Captured)
+		if holding and (#events(player, "Mounted") > capturedAtLeap or now - leapT > 2.6) then
 			holding = false
 			fire(Tame, player, false)
 		end
@@ -891,6 +938,9 @@ local function bot(player, seconds, noLeap)
 			end
 		end
 		local function free(tx)
+			if math.abs(tx) > 20.5 then
+				return false -- refonte B : obstacles decales jusqu'au bord de la plaine ; le bot ne longe pas le bord
+			end
 			for _, b in ipairs(blocked) do
 				if math.abs(tx - b.x) < b.half then
 					return false
@@ -900,7 +950,7 @@ local function bot(player, seconds, noLeap)
 		end
 		local target = x
 		if not free(x) and not inAir then
-			for off = 4, 28, 4 do -- couloirs de 8 studs (decor v3) : on cherche jusqu'a ~3,5 couloirs
+			for off = 2, 28, 2 do -- couloirs de 8 studs, obstacles decales (refonte B) : recherche fine jusqu a ~3,5 couloirs
 				if free(x + off) then
 					target = x + off
 					break
@@ -922,17 +972,16 @@ local function bot(player, seconds, noLeap)
 				and m.Name ~= "BuffleAlpha"
 				and m.Name ~= "ElephantAncestral"
 			then
-				local pv = m:GetPivot().Position
+				local pv = wildPos(m)
 				local ahead, dx = z - pv.Z, pv.X - originX - x
 				if ahead > 6 and ahead < 45 and math.abs(dx) < 26 and (not bestAhead or ahead < bestAhead) then
 					bestAhead, bestDx = ahead, dx
 				end
 			end
 		end
-		if bestAhead and (inAir or not noLeap) then
-			if inAir or free(x + bestDx) then
-				target = x + bestDx
-			end
+		-- refonte A : au sol, toucher un animal sauvage tue (cause b) : le bot ne vise l'animal qu'en l'air
+		if bestAhead and inAir then
+			target = x + bestDx
 		end
 		local dir = target > x + 1.5 and 1 or (target < x - 1.5 and -1 or 0)
 		if dir ~= lastDir then
@@ -943,15 +992,23 @@ local function bot(player, seconds, noLeap)
 			not holding
 			and not noLeap
 			and bestAhead
-			and bestAhead > 14
-			and bestAhead < 40
+			-- refonte A : depart lent (60 %) et vitesse decroissante en l'air : le saut porte moins loin, le bot vise plus pres
+			-- retours v95 (R1) : sauvages plus rapides (20-45 % au lieu de 10-30 %) : on les rattrape moins vite, le bot
+			-- saute a moins de 26 studs (avant 30) ; calibrage du bot, les assertions sont inchangees
+			and bestAhead > 12
+			and bestAhead < 26
 			and math.abs(bestDx) < 16
 			and now - leapT > 1.2
+			and not taming() -- refonte B : rester en selle jusqu'a la fin du cercle de capture
 		then
-			holding, leapT, capturedAtLeap = true, now, #events(player, "Captured")
+			holding, leapT, capturedAtLeap = true, now, #events(player, "Mounted")
+			leapsAtLeap, endsAtLeap = #events(player, "Leap"), #events(player, "RunEnded")
 			fire(Tame, player, true)
 		end
-		if mustJump and not holding and now - lastJump > 1 then
+		-- fusion A+B : sauter = lacher la monture (le cercle de capture en cours est annule) et, sans animal a portee,
+		-- retomber au sol = perdu (cause a) : hors mode noLeap, le bot ne saute devant un obstacle que pendant le cercle
+		-- termine et avec un animal devant lui
+		if mustJump and not holding and now - lastJump > 1 and (noLeap or (bestAhead and not taming())) then
 			lastJump = now
 			fire(Jump, player)
 		end
@@ -1011,7 +1068,7 @@ end
 check("le bot parcourt plus de 600 m", dist > 600 or #events(alice, "RunEnded") > runsBefore)
 print(
 	string.format(
-		"  bot : distance max %d, captures %d, fins de course %d",
+		"  bot : distance max %d, captures %d, fins de course %d",
 		dist,
 		captured,
 		#events(alice, "RunEnded") - runsBefore
@@ -1035,15 +1092,24 @@ check("Progress : vue envoyee", view ~= nil and view.Zoo ~= nil and view.Mission
 if view then
 	check("zoo : le buffle de depart a son habitat", view.Zoo.Buffalo ~= nil and view.Zoo.Buffalo.Level == 1)
 	check("zoo : chaque espece capturee a un habitat", captured == 0 or (function()
-		local n = 0
-		for _ in pairs(view.Zoo) do
-			n += 1
+		-- refonte B : chaque espece CAPTUREE (cercle complete) a son habitat (le buffle de depart en a deja un)
+		for _, e in ipairs(events(alice, "Captured")) do
+			if view.Zoo[e[3].Animal] == nil then
+				return false
+			end
 		end
-		return n >= 1 + math.min(captured, 1)
+		return view.Zoo.Buffalo ~= nil
 	end)())
 	check(
-		"missions : 3 quotidiennes, 5 hebdomadaires, 3 bonus et 4 succes visibles",
-		#view.Daily == 3 and #view.Weekly == 5 and #view.Bonuses == 3 and #view.Missions == 4 and view.Challenges == nil
+		-- v98 S4 : 18 succes (4 historiques + 14 par paliers) ; les quotidiennes ont une difficulte 1, 2, 3 etoiles
+		"missions : 3 quotidiennes (1 a 3 etoiles), 5 hebdomadaires, 3 bonus et 18 succes visibles",
+		#view.Daily == 3
+			and view.Daily[1].stars == 1
+			and view.Daily[3].stars == 3
+			and #view.Weekly == 5
+			and #view.Bonuses == 3
+			and #view.Missions == 18
+			and view.Challenges == nil
 	)
 end
 check(
@@ -1056,7 +1122,7 @@ check(
 
 -- une amelioration sans assez de pieces est refusee ; le solde ne change pas
 local coinsBefore = lastProgress(alice).Coins
-fire(Remotes.ZooUpgrade, alice, "Buffalo")
+fire(Remotes.ZooAction, alice, { action = "upgrade", species = "Buffalo" })
 advance(0.5)
 local afterFail = lastProgress(alice)
 local BUFFALO_L2 = 80 -- Habitats.upgradeCost("Buffalo", 2) : classe Common x ile 1 x niveau 2
@@ -1094,7 +1160,7 @@ coinsBefore = afterFail.Coins
 -- arguments hostiles sur les nouveaux remotes
 for _, bad in ipairs({ "x", 0 / 0, math.huge, {}, true, "Dragon", "../Coins" }) do
 	advance(0.3)
-	fire(Remotes.ZooUpgrade, alice, bad)
+	fire(Remotes.ZooAction, alice, { action = "upgrade", species = bad })
 	fire(Remotes.MissionClaim, alice, bad)
 end
 advance(1)
@@ -1117,7 +1183,7 @@ for _, h in pairs(lastProgress(alice).Zoo) do
 	pending += h.Pending
 end
 advance(0.5)
-fire(Remotes.ZooCollect, alice, 999999)
+fire(Remotes.ZooAction, alice, { action = "collect", gained = 999999 })
 advance(0.5)
 local gained = lastProgress(alice).Coins - coinsBefore
 check(
@@ -1146,9 +1212,23 @@ if saved then
 		for _, name in ipairs({ "x" }) do
 			allSaved = allSaved
 		end
+		-- retours v98 S7 : le zebre n'apparait plus avant 250 m ; le bot (une course) peut ne capturer que des buffles
+		-- deja possedes. L'ancien seuil fixe (>= 2 variantes) devient : chaque NOUVEAUTE capturee est enregistree (en plus
+		-- du buffle de depart). L'enregistrement d'une nouvelle espece est verifie sur le vrai serveur par
+		-- tests/captureconnue.luau (Zebra_Base au profil).
+		local newOnes = {}
+		for _, e in ipairs(events(alice, "Captured")) do
+			if e[3].New == true then
+				newOnes[tostring(e[3].Animal) .. "/" .. tostring(e[3].VariantName)] = true
+			end
+		end
+		local nNew = 0
+		for _ in pairs(newOnes) do
+			nNew += 1
+		end
 		check(
-			"sauvegarde : les variantes capturees sont enregistrees (" .. #saved.Variants .. ")",
-			#saved.Variants >= 2
+			"sauvegarde : variantes capturees enregistrees (" .. #saved.Variants .. ", nouveautes " .. nNew .. ")",
+			#saved.Variants >= 1 + nNew
 		)
 	end
 	check("sauvegarde : Zoo present", type(saved.Zoo) == "table" and saved.Zoo.habitats.Buffalo ~= nil)
@@ -1173,7 +1253,7 @@ for run = 1, 3 do
 	local endedBefore = #events(alice, "RunEnded")
 	fire(RunRemote, alice)
 	advance(0.1)
-	check("rejouer " .. run .. " : RunStarted", #events(alice, "RunStarted") == before + 1)
+	check("rejouer " .. run .. " : RunStarted", #events(alice, "RunStarted") == before + 1)
 	for _ = 1, 60 do
 		advance(1)
 		if #events(alice, "RunEnded") > endedBefore then
@@ -1230,6 +1310,66 @@ check(
 local LionBossModule = fakeRequire(WildRushFolder:FindFirstChild("LionBoss"))
 local SAVANNA_TEN =
 	{ "Buffalo", "Zebra", "Elephant", "Giraffe", "Lion", "Ostrich", "Vulture", "Leopard", "Hyena", "Cheetah" }
+-- tables v95 (R12) : niveau 5 de la Savane rempli HORS boss = 70 explorations, 12 000 pieces, 6 animaux montes dans une
+-- course, 3 courses de 1 500 m, 3 variantes de Savane (les niveaux 1 a 4 sont acquis par la migration des anciennes regles)
+-- v103 (« plus d'explorations ») : le niveau 5 demande 112 explorations cumulees (70 avant) ; le reste est inchange.
+local function savannaL5Stats()
+	return {
+		Savanna = {
+			Explorations = 112,
+			CoinsEarned = 12000,
+			RunMax = { DistinctAnimals = 6, Distance = 1500, Swaps = 0, Survival = 0, CleanRuns = 5 },
+			DistRuns = { ["300"] = 112, ["500"] = 112, ["1000"] = 10, ["1500"] = 3 },
+		},
+	}
+end
+local SAVANNA_L5_VARIANTS = { "Buffalo_Base", "Buffalo_Cendre", "Buffalo_Roux", "Buffalo_Dore" }
+
+-- IMPL-HABITATS-NIVEAUX : les niveaux demandent des ameliorations d'habitats (Savane 2 : Buffle niveau 2 ; Savane 4 :
+-- Elephant niveau 3 et 8 ameliorations ; Savane 5 : 20 ameliorations ; Jungle 5 : 26 ameliorations, Hippopotame 4,
+-- Gorille 3). Un profil « niveau rempli » a donc aussi un zoo sauvegarde a la hauteur (store du zoo, comme 6i).
+local function zooHabitats(levels)
+	local out = {}
+	for id, level in pairs(levels) do
+		out[id] = { level = level, decor = {}, style = "safari" }
+	end
+	return out
+end
+local SAVANNA_ZOO_20 = { -- 3+3+3+2+2+2+2+1+1+1 = 20 ameliorations
+	Buffalo = 4,
+	Zebra = 4,
+	Elephant = 4,
+	Giraffe = 3,
+	Ostrich = 3,
+	Hyena = 3,
+	Lion = 3,
+	Vulture = 2,
+	Leopard = 2,
+	Cheetah = 2,
+}
+local JUNGLE_ZOO_26 = { -- 6 x 3 + 4 x 2 = 26 ameliorations
+	Gorilla = 4,
+	Hippo = 4,
+	Crocodile = 4,
+	Boar = 4,
+	Parrot = 4,
+	Toucan = 4,
+	Tiger = 3,
+	Rhino = 3,
+	Jaguar = 3,
+	Anaconda = 3,
+}
+local function seedZoo(userId, levels)
+	dsData["WildRush_Zoo_V1"] = dsData["WildRush_Zoo_V1"] or {}
+	dsData["WildRush_Zoo_V1"]["Zoo_" .. userId] = {
+		version = 1,
+		habitats = zooHabitats(levels),
+		inventory = {},
+		cash = 0,
+		lastTick = 1700000000 + math.floor(now),
+		ticket = 0,
+	}
+end
 
 -- profil dont le niveau 5 de la savane est rempli HORS boss (le boss est la derniere condition du niveau)
 local function unlockBoss(userId, extra)
@@ -1241,14 +1381,16 @@ local function unlockBoss(userId, extra)
 		CapturedSpecies = { table.unpack(SAVANNA_TEN) },
 		Explorations = 20,
 		RunMax = { DistinctAnimals = 4, Distance = 0, Swaps = 0 },
+		IslandStats = savannaL5Stats(),
 		BestDistance = 0,
 		ZoneUnlocked = { "Savanna" },
-		Variants = { "Buffalo_Base" },
+		Variants = { table.unpack(SAVANNA_L5_VARIANTS) },
 	}
 	for k, v in pairs(extra or {}) do
 		profile[k] = v
 	end
 	dsData["WildRush_PlayerData_V2"]["Player_" .. userId] = profile
+	seedZoo(userId, SAVANNA_ZOO_20) -- IMPL-HABITATS-NIVEAUX : 20 ameliorations de Savane (niveau 5 hors boss)
 end
 
 -- niveau 5 non rempli : la mission boss est refusee (course normale, aucun boss)
@@ -1391,7 +1533,9 @@ for i, phase in ipairs(LionBossModule.CONFIG.Phases) do
 	end
 end
 do
-	unlockBoss(6101, { Trophies = { "BuffleAlpha", "ElephantAncestral" } })
+	-- refonte A : 3 credits de revive pour que le bot (qui garde sa monture) atteigne l'epreuve malgre un choc de conduite ;
+	-- la defaite contre le boss n'en consomme jamais
+	unlockBoss(6101, { Trophies = { "BuffleAlpha", "ElephantAncestral" }, Revives = 3 })
 	local gus = join(6101, "Gus")
 	advance(1.5)
 	fire(RunRemote, gus, "Boss")
@@ -1413,7 +1557,8 @@ do
 end
 -- premier boss propose a un joueur sans trophee : le Buffle alpha (le Lion n'arrive qu'apres les deux autres)
 do
-	unlockBoss(6201, { Explorations = 10 }) -- niveau 3 valide (migration), niveau 5 non rempli : defi facultatif propose
+	-- niveau 3 valide (migration), niveau 5 non rempli : defi facultatif propose (tables v95 : compteurs par ile a 10)
+	unlockBoss(6201, { Explorations = 10, IslandStats = { Savanna = { Explorations = 10 } } })
 	-- decale le germe de piste (derive de l'heure simulee) : l'offre de revive plus longue decalait l'horloge, puis la fusion
 	-- des caisses d'argent (D11) l'a decalee encore ; avec advance(1) la piste tuait Hal avant le boss (offre de revive =
 	-- course gelee, jamais de phase 1) : advance(3) donne une piste qui laisse atteindre la phase 1.
@@ -1524,10 +1669,24 @@ do
 		"ShopUI",
 		"RideFX",
 		"RenderDiag",
-		"DangerFX",
 		"RiderGear",
-		"AmbientFauna",
 		"HubZoo",
+		"LaunchCannon",
+		"UiKit",
+		"ReviveUI",
+		"EndScreenUI",
+		"HubPanel",
+		"BossHud",
+		"Controls",
+		"RaceFX",
+		"HubMenu",
+		"AlbumUI",
+		"HubGuideUI",
+		"TameRing",
+		"PauseUI",
+		"NewBadge",
+		"CalendarUI", -- calendrier de retour (nouveau module client, charge par le client complet)
+		"PenSelect", -- enclos cliquables (IMPL-ENCLOS-CLIC), charge par le client complet
 	}) do
 		local inst = Inst.new("ModuleScript")
 		inst.Name = name
@@ -1549,14 +1708,109 @@ do
 	if gui then
 		-- rejoue tous les messages serveur recus par ce joueur
 		local replayed = 0
+		local firstReal = nil -- audit G7 : etat de l'ecran juste apres la premiere vraie course (hors tutoriel)
 		for _, e in ipairs(rawget(UpdateRemote, "_fired")) do
 			if e[1] == alice then
 				UpdateRemote.OnClientEvent:Fire(e[2], e[3])
 				replayed += 1
+				if not firstReal and e[2] == "RunStarted" and not (type(e[3]) == "table" and e[3].Tutorial) then
+					local h, m = gui:FindFirstChild("ControlsHelp"), gui:FindFirstChild("Message")
+					firstReal = {
+						HelpVisible = h and h.Visible,
+						HelpText = h and h.Text or "",
+						MsgVisible = m and m.Visible,
+						MsgText = m and m.Text or "",
+					}
+				end
 			end
 		end
+		check(
+			"client : premiere vraie course : aide en deux lignes avec la regle (retombe sur un animal)",
+			firstReal ~= nil
+				and firstReal.HelpVisible == true
+				and firstReal.HelpText:find("\n", 1, true) ~= nil
+				and firstReal.HelpText:find("Retombe sur un animal", 1, true) ~= nil
+		)
+		check(
+			"client : premiere vraie course : rappel « Retombe sur un animal ! »",
+			firstReal ~= nil and firstReal.MsgVisible == true and firstReal.MsgText == "Retombe sur un animal !"
+		)
 		advance(0.3)
 		check("client : " .. replayed .. " messages serveur rejoues sans erreur", #warnings == before)
+		-- retour v95 R4 : tracker d'objectif, bouton « ? Aide » et cartes du guide crees ; texte court
+		do
+			local tracker = gui:FindFirstChild("ObjectiveTracker")
+			check(
+				"client : tracker d'objectif cree (texte court) et bouton « ? Aide »",
+				tracker ~= nil
+					and type(tracker.Text) == "string"
+					and #tracker.Text <= 60
+					and gui:FindFirstChild("HelpButton") ~= nil
+					and gui:FindFirstChild("GuideVeil") ~= nil
+			)
+			-- drapeaux recus : accueil pas encore vu -> cartes proposees au bateau (sans panneau), Passer les ferme
+			UpdateRemote.OnClientEvent:Fire("GuideFlags", { MenuIntro = false, VariantIntro = true })
+			UpdateRemote.OnClientEvent:Fire("Hub", { Enabled = true, Center = roblox.Vector3.new(0, 0, 0), Span = 40 })
+			advance(0.6)
+			local veil = gui:FindFirstChild("GuideVeil")
+			local shown = veil and veil.Visible == true
+			local cardTitle = veil and veil:FindFirstChild("CardTitle", true)
+			check(
+				"client : accueil des menus montre au bateau (1re carte « Jouer »)",
+				shown and cardTitle and cardTitle.Text == "Jouer"
+			)
+			-- retour v98 S1 : anneau sur la cible, dans le repere du voile (AbsolutePosition mesure SOUS la barre Roblox).
+			-- Faux Instances : barre de 58 px ; le bouton JOUER est a y = 400 a l'ecran, donc AbsolutePosition.Y = 342 et le
+			-- voile (plein ecran, IgnoreGuiInset) a AbsolutePosition.Y = -58. L'ancien calcul posait l'anneau 58 px trop haut.
+			-- La cible bouge ensuite (fin d'animation / rotation) : l'anneau suit a l'image suivante.
+			do
+				local play = gui:FindFirstChild("Play")
+				local ring = veil and veil:FindFirstChild("TargetRing")
+				rawget(play, "_props").AbsolutePosition = roblox.Vector2.new(100, 400 - 58)
+				rawget(play, "_props").AbsoluteSize = roblox.Vector2.new(200, 60)
+				rawget(veil, "_props").AbsolutePosition = roblox.Vector2.new(0, -58)
+				advance(0.05)
+				check(
+					"S1 : anneau du guide cale sur JOUER (y local 400 - 6, pas 342 - 6), inset 58 px",
+					ring ~= nil
+						and ring.Visible == true
+						and ring.Position.Y.Offset == 394
+						and ring.Position.X.Offset == 94
+						and ring.Size.X.Offset == 212
+						and ring.Size.Y.Offset == 72
+				)
+				rawget(play, "_props").AbsolutePosition = roblox.Vector2.new(140, 300 - 58)
+				advance(0.05)
+				check(
+					"S1 : la cible bouge -> l'anneau suit (recalcul a chaque image)",
+					ring.Position.Y.Offset == 294 and ring.Position.X.Offset == 134
+				)
+				local card = veil:FindFirstChild("GuideCard")
+				local cr = {
+					x = card.Position.X.Offset,
+					y = card.Position.Y.Offset,
+					w = card.Size.X.Offset,
+					h = card.Size.Y.Offset,
+				}
+				check(
+					"S1 : carte jamais sur la cible",
+					not (cr.x < 340 and 140 < cr.x + cr.w and cr.y < 360 and 300 < cr.y + cr.h)
+				)
+			end
+			if shown then
+				veil:FindFirstChild("GuideSkip", true).Activated:Fire()
+				advance(0.1)
+			end
+			check("client : Passer ferme l'accueil", veil and veil.Visible == false)
+			local sentSeen = false
+			for _, e in ipairs(rawget(Remotes.Guide, "_firedServer") or {}) do
+				if e[1] == "Seen" and e[2] == "MenuIntro" then
+					sentSeen = true
+				end
+			end
+			check("client : accueil vu -> demande Seen MenuIntro au serveur (une seule fois par profil)", sentSeen)
+			check("client : guide sans erreur", #warnings == before)
+		end
 		-- vue serveur : tableau des missions (defis du jour, compte a rebours, Mule, offres) et recompense par etape de carte
 		do
 			local lastView = nil
@@ -1611,6 +1865,13 @@ do
 					"client : tutoriel : aucune bulle au hub (rien d'explique avant de courir)",
 					bubble.Visible == false and tgui.Skip.Visible == true
 				)
+				-- audit G6 : avant le depart automatique de l'entrainement, le hub n'est pas cliquable (JOUER, ZOO...)
+				check(
+					"client : tutoriel annonce : hub masque jusqu'au depart (JOUER, ZOO, MISSIONS caches)",
+					gui:FindFirstChild("Play").Visible == false
+						and gui:FindFirstChild("MissionsButton").Visible == false
+						and gui:FindFirstChild("MapButton").Visible == false
+				)
 				check(
 					"client : tutoriel : aucun halo sur les boutons du hub",
 					gui:FindFirstChild("Play") ~= nil
@@ -1653,12 +1914,21 @@ do
 				advance(0.1)
 				local t2 = bubble:FindFirstChild("Text").Text
 				check(
-					"client : tutoriel : bulle 2, une seule a la fois (animal sauvage, lasso)",
+					"client : tutoriel : bulle 2, une seule a la fois (animal sauvage, plonger)",
 					bubble.Visible == true
-						and t2:find("lasso", 1, true) ~= nil
+						and t2:find("plonge", 1, true) ~= nil
 						and t2 ~= t1
 						and Guide.wordCount(t2) <= 8
 				)
+				-- audit G5 : un plongeon rate pendant l'entrainement s'affiche DANS la bulle (le message de course est cache)
+				UpdateRemote.OnClientEvent:Fire("Remount", { Animal = "Buffalo" })
+				advance(0.1)
+				check(
+					"client : tutoriel : « RATÉ : DE RETOUR EN SELLE » visible dans la bulle",
+					bubble.Visible == true and bubble:FindFirstChild("Text").Text:find("RATÉ", 1, true) ~= nil
+				)
+				advance(1.7)
+				check("client : tutoriel : la consigne revient apres le rate", bubble:FindFirstChild("Text").Text == t2)
 				UpdateRemote.OnClientEvent:Fire("Tutorial", view(3, { Done = 2 }))
 				advance(0.1)
 				check("client : tutoriel : etape 3 silencieuse (rien a l'ecran)", bubble.Visible == false)
@@ -1672,6 +1942,11 @@ do
 				)
 				-- fin : etat termine + RunEnded -> « Bravo ! » puis retour au hub
 				local hubBefore = #rawget(Remotes.HubEnter, "_firedServer")
+				-- ordre reel du serveur : bonus de depart (Tutorial.ensureGrant), puis etat termine, puis RunEnded
+				UpdateRemote.OnClientEvent:Fire(
+					"Message",
+					"BONUS DE DÉPART : TU PEUX PAYER TA PREMIÈRE AMÉLIORATION"
+				)
 				UpdateRemote.OnClientEvent:Fire("Tutorial", view(14, { Done = 3 }))
 				UpdateRemote.OnClientEvent:Fire("RunEnded", {
 					Distance = 200,
@@ -1686,7 +1961,7 @@ do
 				check(
 					"client : tutoriel : « Bravo ! » a la fin (ni recapitulatif ni bouton SUITE)",
 					bubble.Visible == true
-						and bubble:FindFirstChild("Text").Text == "Bravo !"
+						and bubble:FindFirstChild("Text").Text == "Bravo !"
 						and tgui.Skip.Visible == false
 				)
 				advance(3)
@@ -1700,6 +1975,21 @@ do
 					"client : tutoriel termine : plus de bulle ni de PASSER",
 					bubble.Visible == false and tgui.Skip.Visible == false
 				)
+				check(
+					"client : tutoriel termine : hub de nouveau cliquable (JOUER, MISSIONS)",
+					gui:FindFirstChild("Play").Visible == true and gui:FindFirstChild("MissionsButton").Visible == true
+				)
+				local bonusMsg = gui:FindFirstChild("Message")
+				check(
+					"client : tutoriel : bonus de depart montre au retour au zoo (des pieces, pas « payee »)",
+					bonusMsg.Visible == true
+						and bonusMsg.Text:find("Bonus de départ", 1, true) ~= nil
+						and bonusMsg.Text:find("pièces", 1, true) ~= nil
+						and bonusMsg.Text:find("payée", 1, true) == nil
+				)
+				-- un second retour au zoo ne remontre pas le bonus (garde consomme)
+				UpdateRemote.OnClientEvent:Fire("Hub", { Enabled = true, Center = roblox.Vector3.new(0, 0, 0) })
+				check("client : tutoriel : bonus de depart montre une seule fois", bonusMsg.Visible == false)
 				check("client : tutoriel : aucune erreur d'interface", #warnings == warn0)
 			end
 		end
@@ -1708,6 +1998,10 @@ do
 		local uis = services.UserInputService
 		UpdateRemote.OnClientEvent:Fire("RunStarted", { DisplayName = "Buffle", Coins = 0, Best = 0, Zone = "Savane" })
 		advance(0.1)
+		check(
+			"client : rappel « Retombe sur un animal ! » unique (pas aux courses suivantes)",
+			gui:FindFirstChild("Message").Text ~= "Retombe sur un animal !"
+		)
 		check(
 			"client : plus de gros boutons de commande a l'ecran",
 			gui:FindFirstChild("Left") == nil
@@ -1721,14 +2015,14 @@ do
 			local dist = gui:FindFirstChild("Distance")
 			check(
 				"vue v3 : distance « 0m » visible en course, sous la barre Roblox (y >= 58 px)",
-				dist.Visible == true and dist.Text == "0m" and dist.Position.Y.Offset >= 58
+				dist.Visible == true and dist.Text == "0\u{00A0}m" and dist.Position.Y.Offset >= 58
 			)
 			UpdateRemote.OnClientEvent:Fire("Hud", { Distance = 447, Coins = 12, Anger = 0 })
 			advance(0.05)
 			local coinsLbl, seasonLbl = gui:FindFirstChild("Coins"), gui:FindFirstChild("Gems")
 			check(
 				"vue v3 : « 447m » en gros ; pieces et saison discretes dessous, sans cadre",
-				dist.Text == "447m"
+				dist.Text == "447\u{00A0}m"
 					and dist.TextSize >= 26
 					and coinsLbl.TextSize <= 22
 					and coinsLbl.BackgroundTransparency == 1
@@ -1755,8 +2049,9 @@ do
 			UpdateRemote.OnClientEvent:Fire("Hud", { Distance = 453, Coins = 12, Anger = 0 }) -- remet la base du test suivant
 			advance(0.05)
 			local pauseBtn = gui:FindFirstChild("PauseButton")
+			-- pause solo (PauseRules) : le bouton est VISIBLE en course depuis que le serveur gele la course (avant : masque)
 			check(
-				"vue v3 : bouton pause « II » en haut a droite, sous la barre",
+				"vue v3 : bouton pause « II » place en haut a droite, visible en course (pause solo serveur)",
 				pauseBtn ~= nil
 					and pauseBtn.Visible == true
 					and pauseBtn.Text == "II"
@@ -1764,22 +2059,80 @@ do
 					and pauseBtn.Position.X.Offset + pauseBtn.Size.X.Offset <= 800
 					and pauseBtn.Position.Y.Offset >= 58
 			)
+			-- PAUSE SOLO cote client (mocks) : « II » = seule demande Pause(true) ; l'ecran suit les etats du serveur
+			do
+				local warnPause = #warnings
+				local pauseLog = rawget(Remotes.Pause, "_firedServer")
+				local p0 = #pauseLog
+				pauseBtn.Activated:Fire()
+				advance(0.05)
+				check(
+					"pause : « II » envoie Pause(true) au serveur",
+					#pauseLog == p0 + 1 and pauseLog[#pauseLog][1] == true
+				)
+				local veil = gui:FindFirstChild("PauseVeil")
+				check("pause : aucun voile tant que le serveur n'a pas accepte", veil ~= nil and veil.Visible == false)
+				UpdateRemote.OnClientEvent:Fire("Pause", { State = "refused", Reason = "danger" })
+				advance(0.05)
+				local msg = gui:FindFirstChild("Message")
+				check(
+					"pause : refus serveur = message court, course non gelee",
+					veil.Visible == false and msg.Visible == true and msg.Text == "Obstacle trop proche !"
+				)
+				UpdateRemote.OnClientEvent:Fire("Pause", { State = "paused", Left = 2 })
+				advance(0.05)
+				local resumeBtn = veil:FindFirstChild("ResumeButton")
+				check(
+					"pause : voile, « PAUSE », pauses restantes, REPRENDRE ; bouton « II » cache",
+					veil.Visible == true
+						and veil:FindFirstChild("PauseTitle").Visible == true
+						and veil:FindFirstChild("PauseInfo").Text == "Pauses restantes : 2"
+						and resumeBtn.Visible == true
+						and pauseBtn.Visible == false
+				)
+				resumeBtn.Activated:Fire()
+				advance(0.05)
+				check("pause : REPRENDRE envoie Pause(false)", pauseLog[#pauseLog][1] == false)
+				UpdateRemote.OnClientEvent:Fire("Pause", { State = "countdown", Seconds = 3 })
+				advance(0.05)
+				local digit = veil:FindFirstChild("PauseCountdown")
+				local d3 = digit.Text
+				advance(1.1)
+				local d2 = digit.Text
+				advance(1.0)
+				local d1 = digit.Text
+				check(
+					"pause : compte a rebours 3-2-1, course toujours voilee",
+					d3 == "3" and d2 == "2" and d1 == "1" and veil.Visible == true and resumeBtn.Visible == false
+				)
+				UpdateRemote.OnClientEvent:Fire("Pause", { State = "running" })
+				advance(0.05)
+				check(
+					"pause : reprise = voile retire, « II » de retour",
+					veil.Visible == false and pauseBtn.Visible == true
+				)
+				check("pause : aucune erreur client", #warnings == warnPause)
+			end
 			-- camera : derriere (+Z), tres au-dessus, regard vers l'avant (-Z) et vers le bas
 			renderSteps.WildRushCamera(1 / 60)
 			local rootPos = alice.Character.HumanoidRootPart.Position
 			local camCF = workspace.CurrentCamera.CFrame
 			local look = camCF.LookVector
 			check(
-				"vue v3 : camera derriere et au-dessus du cavalier (elevation > 50 degres), cap -Z",
+				-- v98 (S5) : axe a 40 degres (CameraRig.Profile, images de reference) au lieu de 52 : seuil recentre de
+				-- « elevation > 48,6 » (look.Y < -0,75) a « 34-46 degres » (look.Y entre -0,72 et -0,56)
+				"vue v3 : camera derriere et au-dessus du cavalier (elevation 34-46 degres), cap -Z",
 				camCF.Position.Z > rootPos.Z
 					and camCF.Position.Y > rootPos.Y + 40
 					and look.Z < -0.3
-					and look.Y < -0.75
+					and look.Y < -0.55
+					and look.Y > -0.72
 					and math.abs(camCF.Position.X - rootPos.X) < 4
 			)
 			check(
-				"vue v3 : champ de vision de la vue de course = 55 degres",
-				math.abs(workspace.CurrentCamera.FieldOfView - 55) < 0.01
+				-- v98 (S5) : champ vertical 55 -> 38 (CameraRig.Profile.Fov ; images de reference ~25-35)
+				"vue v3 : champ de vision de la vue de course = 38 degres",
+				math.abs(workspace.CurrentCamera.FieldOfView - 38) < 0.01
 			)
 			-- colere pleine (client) : secousse annoncee, jauge a zero, petite secousse de camera douce et courte, course continue
 			local angerBar = gui:FindFirstChild("Anger")
@@ -1798,7 +2151,7 @@ do
 			check(
 				"secousse (client) : jauge COLERE a zero et libellee « ÇA SECOUE ! »",
 				angerLbl ~= nil
-					and angerLbl.Text == "ÇA SECOUE !"
+					and angerLbl.Text == "ÇA SECOUE !"
 					and angerBar:FindFirstChild("Fill").Size.X.Scale == 0
 			)
 			check("secousse (client) : camera secouee doucement (< 0,5 stud)", maxDev > 0.01 and maxDev < 0.5)
@@ -1824,9 +2177,9 @@ do
 			check(
 				"vue v3 : « Continuer ? », compte a rebours 7, revive 45 R$ a gauche, pieces 900 a droite, croix",
 				offer.Visible == true
-					and offer:FindFirstChild("ReviveTitle").Text == "Continuer ?"
+					and offer:FindFirstChild("ReviveTitle").Text == "Continuer ?"
 					and offer:FindFirstChild("ReviveCount").Text == "7"
-					and buyBtn.Text == "45 R$"
+					and buyBtn.Text == "45\u{00A0}R$"
 					and buyBtn.Position.X.Scale < coinBtn.Position.X.Scale
 					and coinBtn.Text:find("900") ~= nil
 					and offer:FindFirstChild("ReviveSkip").Text == "X"
@@ -1956,8 +2309,9 @@ do
 			)
 			advance(7)
 			check(
-				"environnement : transition douce vers l'apres-midi pastel de la savane",
-				math.abs(lighting.ClockTime - 14) < 0.05 and math.abs(lighting.Brightness - 2.5) < 0.05
+				-- v95 (R10) : savane plus lumineuse (Brightness 2,5 -> 2,9), meme heure
+				"environnement : transition douce vers l’apres-midi chaud de la savane",
+				math.abs(lighting.ClockTime - 14) < 0.05 and math.abs(lighting.Brightness - 2.9) < 0.05
 			)
 			-- hub : le decor est retire et l'eclairage d'origine revient
 			UpdateRemote.OnClientEvent:Fire("Hub", { Enabled = true, Center = roblox.Vector3.new(0, 160, 0) })
@@ -1971,7 +2325,7 @@ do
 			do
 				local warnHub = #warnings
 				local hidden = true
-				for _, name in ipairs({ "Distance", "Anger", "PauseButton", "PhotoButton", "TameBar", "Target" }) do
+				for _, name in ipairs({ "Distance", "Anger", "PauseButton", "PhotoButton", "Target" }) do
 					local obj = gui:FindFirstChild(name)
 					hidden = hidden and obj ~= nil and obj.Visible == false
 				end
@@ -2027,7 +2381,7 @@ do
 				local rel = camCF.Position - roblox.Vector3.new(0, 160 + 1.5, 0)
 				local elev = math.deg(math.atan2(rel.Y, math.sqrt(rel.X * rel.X + rel.Z * rel.Z)))
 				check(
-					string.format("hub lisible : camera du zoo a ~45 degres (%.1f), recul >= 60 studs, FOV 50", elev),
+					string.format("hub lisible : camera du zoo a ~45 degres (%.1f), recul >= 60 studs, FOV 50", elev),
 					math.abs(elev - 45) < 1
 						and rel.Magnitude >= 60
 						and math.abs(workspace.CurrentCamera.FieldOfView - 50) < 0.01
@@ -2096,17 +2450,23 @@ do
 			local mouseMove =
 				{ UserInputType = roblox.Enum.UserInputType.MouseMovement, Position = { X = 100, Y = 100 } }
 			local finger = { Position = { X = 300, Y = 600 } }
-			-- v87 : SANS cible, en selle : pouce pose 1.2 s, clic maintenu 1 s, touche E = SAUT (plus de barriere) ;
-			-- un pouce pose 0.3 s ou un clic court ne declenchent toujours rien
+			-- SORTIE BASIQUE : en selle, un pouce pose immobile ou un clic maintenu ne font JAMAIS rien (morts involontaires
+			-- sur mobile) ; seule la touche E (alias) ou un geste explicite (glisser vers le haut, Espace) fait sauter
 			animalsAway()
 			advance(0.3)
 			local n0 = #tameLog()
+			local jumps0 = #rawget(Remotes.Jump, "_firedServer")
 			uisL.TouchStarted:Fire(finger, false)
 			advance(1.2)
 			uisL.TouchEnded:Fire(finger, false)
 			uisL.InputBegan:Fire(mouseDown, false)
 			advance(1)
 			uisL.InputEnded:Fire(mouseDown, false)
+			advance(0.1)
+			check(
+				"pouce immobile : en selle, pouce pose 1.2 s et clic maintenu 1 s = RIEN (ni saut ni lasso)",
+				#tameLog() == n0 and #rawget(Remotes.Jump, "_firedServer") == jumps0
+			)
 			uisL.InputBegan:Fire(
 				{ UserInputType = roblox.Enum.UserInputType.Keyboard, KeyCode = roblox.Enum.KeyCode.E },
 				false
@@ -2118,89 +2478,78 @@ do
 			advance(0.1)
 			local log = tameLog()
 			check(
-				"saut libre : en selle SANS cible, appui long / clic maintenu / touche E sautent (3 appuis, 3 relaches)",
-				#log == n0 + 6
-					and log[n0 + 1][1] == true
-					and log[n0 + 2][1] == false
-					and log[n0 + 5][1] == true
-					and log[n0 + 6][1] == false
+				"saut explicite : touche E en selle = saut (1 appui, 1 relache)",
+				#log == n0 + 2 and log[n0 + 1][1] == true and log[n0 + 2][1] == false
 			)
-			n0 = #tameLog()
-			uisL.TouchStarted:Fire(finger, false)
-			advance(0.3)
-			uisL.TouchEnded:Fire(finger, false)
-			uisL.InputBegan:Fire(mouseDown, false)
-			advance(0.15)
-			uisL.InputEnded:Fire(mouseDown, false)
-			advance(0.1)
-			check("saut libre : pouce pose 0.3 s ou clic court = rien (geste involontaire)", #tameLog() == n0)
-			-- avec cible : pouce pose 0.3 s (ancien seuil 0.28 s) = rien ; appui long 0.7 s = lasso ; lever = relache
+			-- avec cible, en selle : toujours rien au pouce pose (aucun appui long)
 			wildAhead()
 			advance(0.2)
 			n0 = #tameLog()
 			uisL.TouchStarted:Fire(finger, false)
-			advance(0.3)
-			check("lasso : pouce pose 0.3 s avec cible = rien (appui long strict)", #tameLog() == n0)
+			advance(0.8)
+			check("pouce immobile : avec cible en selle, 0.8 s = rien", #tameLog() == n0)
+			-- le doigt est encore pose au decollage : il ne plonge pas tout seul
+			UpdateRemote.OnClientEvent:Fire(
+				"Leap",
+				{ Speed = 38, Duration = 1.05, Radius = 9, DiveRange = 16, Peak = 8 }
+			)
 			advance(0.4)
+			check("pouce pose AVANT le saut : jamais de plongeon tout seul", #tameLog() == n0)
+			-- en l'air : un SECOND doigt bref = plongeon, sans lever le premier ; le lever relache
+			local finger2 = { Position = { X = 200, Y = 500 } }
+			uisL.TouchStarted:Fire(finger2, false)
+			advance(0.1)
 			check(
-				"lasso : appui long 0.7 s immobile avec cible = lasso",
+				"en l'air : second doigt bref = plongeon (sans lever le premier)",
 				#tameLog() == n0 + 1 and tameLog()[n0 + 1][1] == true
 			)
+			uisL.TouchEnded:Fire(finger2, false)
+			advance(0.3)
+			check("en l'air : lever le doigt relache", #tameLog() == n0 + 2 and tameLog()[n0 + 2][1] == false)
 			uisL.TouchEnded:Fire(finger, false)
 			advance(0.05)
-			check("lasso : lever le doigt relache", #tameLog() == n0 + 2 and tameLog()[n0 + 2][1] == false)
-			-- tremblement du pouce (8 px) tolere ; glissement de 40 px = swipe : annulation, jamais de lasso
-			wildAhead()
+			-- en l'air : toucher qui tremble de 8 px = plongeon ; glisser de 45 px = annulation
 			n0 = #tameLog()
 			uisL.TouchStarted:Fire(finger, false)
 			finger.Position = { X = 308, Y = 596 }
 			uisL.TouchMoved:Fire(finger, false)
-			advance(0.7)
+			advance(0.15)
 			check(
-				"lasso : tremblement de 8 px dans la zone morte : le lasso part",
+				"en l'air : tremblement de 8 px dans la zone morte : le plongeon part",
 				#tameLog() > n0 and tameLog()[n0 + 1][1] == true
 			)
 			uisL.TouchEnded:Fire(finger, false)
-			advance(0.05)
+			advance(0.3)
 			finger.Position = { X = 300, Y = 600 }
-			wildAhead()
 			n0 = #tameLog()
 			uisL.TouchStarted:Fire(finger, false)
-			advance(0.2)
 			finger.Position = { X = 345, Y = 600 }
 			uisL.TouchMoved:Fire(finger, false)
-			advance(0.9)
-			check("lasso : un swipe annule l'appui long (jamais de lasso)", #tameLog() == n0)
+			advance(0.5)
+			check("en l'air : un glisser annule le toucher (jamais de plongeon)", #tameLog() == n0)
 			uisL.TouchEnded:Fire(finger, false)
 			advance(0.05)
-			-- souris : clic court = rien ; clic maintenu 0.6 s immobile avec cible = lasso ; mouvement = annulation
-			wildAhead()
+			finger.Position = { X = 300, Y = 600 }
+			-- souris en l'air : clic = plongeon, relacher = relache ; souris deplacee = annulation
 			n0 = #tameLog()
 			uisL.InputBegan:Fire(mouseDown, false)
-			advance(0.15)
+			advance(0.1)
+			check("en l'air : clic de souris = plongeon", #tameLog() == n0 + 1 and tameLog()[n0 + 1][1] == true)
 			uisL.InputEnded:Fire(mouseDown, false)
-			advance(0.6)
-			check("lasso : clic court de souris = rien", #tameLog() == n0)
-			uisL.InputBegan:Fire(mouseDown, false)
-			advance(0.6)
-			check(
-				"lasso : clic maintenu 0.6 s avec cible = lasso",
-				#tameLog() == n0 + 1 and tameLog()[n0 + 1][1] == true
-			)
-			uisL.InputEnded:Fire(mouseDown, false)
-			advance(0.05)
-			check("lasso : relacher le clic relache", #tameLog() == n0 + 2 and tameLog()[n0 + 2][1] == false)
+			advance(0.3)
+			check("en l'air : relacher le clic relache", #tameLog() == n0 + 2 and tameLog()[n0 + 2][1] == false)
 			n0 = #tameLog()
 			uisL.InputBegan:Fire(mouseDown, false)
-			advance(0.2)
 			uisL.InputChanged:Fire(
 				{ UserInputType = roblox.Enum.UserInputType.MouseMovement, Position = { X = 140, Y = 100 } },
 				false
 			)
-			advance(0.8)
+			advance(0.4)
 			uisL.InputEnded:Fire(mouseDown, false)
 			advance(0.05)
-			check("lasso : souris deplacee pendant l'appui = annulation", #tameLog() == n0)
+			check("en l'air : souris deplacee pendant l'appui = annulation", #tameLog() == n0)
+			UpdateRemote.OnClientEvent:Fire("Remount", { Animal = "Buffalo" })
+			advance(0.1)
 			-- touche E avec cible : immediat
 			wildAhead()
 			advance(0.3)
@@ -2214,7 +2563,7 @@ do
 				false
 			)
 			advance(0.05)
-			check("lasso : touche E avec cible = lasso immediat", #tameLog() == n0 + 2 and tameLog()[n0 + 1][1] == true)
+			check("lasso : touche E avec cible = immediat", #tameLog() == n0 + 2 and tameLog()[n0 + 1][1] == true)
 			check("lasso : aucune erreur", #warnings == warnLasso)
 		end
 		-- CAVALIER : lissage, selle, balancement et pose assise (faux joints R15) ; sans joints : degradation gracieuse
@@ -2269,6 +2618,10 @@ do
 				+ GameConfigModule.SeatHeight
 			local visualSeat = rawget(rideMount, "_attrs").SeatY
 			local x0, z0 = 40, -500
+			-- fluidite (B) : la course du bot peut finir monture en colere (secousse « buck » jouee par RideFX) selon la piste
+			-- tiree ; ce banc mesure le LISSAGE seul : monture remise au galop calme (la secousse n'est pas un defaut de lissage)
+			rawget(rideMount, "_attrs").Tantrum = false
+			rawget(rideMount, "_attrs").AnimState = "run"
 			root.CFrame = roblox.CFrame.new(x0, seatServer, z0)
 			rideMount:PivotTo(roblox.CFrame.new(x0, 0, z0))
 			renderSteps.WildRushRide(1 / 60)
@@ -2312,6 +2665,82 @@ do
 				"cavalier : pose assise appliquee aux Motor6D (cuisses en avant)",
 				hip ~= nil and hip ~= roblox.CFrame.new()
 			)
+			-- ATTERRISSAGE EN SELLE (LandingPose, client seul) : « Cannon » du serveur -> la monture s'ecrase et revient, le
+			-- cavalier s'enfonce puis rebondit, pattes du rig flechies (attribut LOCAL WRLand), poussiere legere, camera stable
+			do
+				local warnLand = #warnings
+				local fxFolder = workspace:FindFirstChild("WildRushFX")
+				local function dustCount()
+					local n = 0
+					for _, c in ipairs(fxFolder and fxFolder:GetChildren() or {}) do
+						if c.Name == "LandDust" then
+							n += 1
+						end
+					end
+					return n
+				end
+				local dust0 = dustCount()
+				local tL = now
+				local baseMountY = rideMount:GetPivot().Position.Y
+				local baseRootY = root.Position.Y
+				UpdateRemote.OnClientEvent:Fire("Cannon", {
+					Pos = roblox.Vector3.new(x0, seatServer, z0),
+					Mounted = true,
+					Animal = rawget(rideMount, "_attrs").AnimalName,
+				})
+				local minMount, minRoot, maxRootAfter = 1e9, 1e9, -1e9
+				local sawLandAttr, maxCamDy, maxDust = false, 0, 0
+				local lastCamY = nil
+				local lastN = now
+				for frame = 1, 75 do
+					now += 1 / 60
+					if now >= nextReplication then
+						nextReplication += 1 / 20
+						local z = z0 - 30 * (now - t0)
+						root.CFrame = roblox.CFrame.new(x0, seatServer, z)
+						rideMount:PivotTo(roblox.CFrame.new(x0, 0, z))
+					end
+					renderSteps.WildRushRide(now - lastN)
+					renderSteps.WildRushCamera(now - lastN)
+					lastN = now
+					minMount = math.min(minMount, rideMount:GetPivot().Position.Y)
+					minRoot = math.min(minRoot, root.Position.Y)
+					if now - tL > 0.2 and now - tL < 0.5 then
+						maxRootAfter = math.max(maxRootAfter, root.Position.Y)
+					end
+					sawLandAttr = sawLandAttr or (rawget(rideMount, "_attrs").WRLand or 0) > 0
+					maxDust = math.max(maxDust, dustCount() - dust0)
+					local cy = workspace.CurrentCamera.CFrame.Position.Y
+					if lastCamY and frame > 1 then
+						maxCamDy = math.max(maxCamDy, math.abs(cy - lastCamY))
+					end
+					lastCamY = cy
+				end
+				local endMount = rideMount:GetPivot().Position.Y
+				check(
+					"atterrissage : la monture s'ecrase (descend de 0.25 a 0.8 stud)",
+					baseMountY - minMount > 0.25 and baseMountY - minMount < 0.8
+				)
+				check(
+					"atterrissage : le cavalier s'enfonce plus que la monture (recul)",
+					baseRootY - minRoot > baseMountY - minMount
+				)
+				check(
+					"atterrissage : rebond du cavalier (remonte au-dessus de son point bas)",
+					maxRootAfter > minRoot + 0.3
+				)
+				check(
+					"atterrissage : la monture revient a sa hauteur (fin de l'animation)",
+					math.abs(endMount - baseMountY) < 0.05
+				)
+				check(
+					"atterrissage : pattes du rig flechies (WRLand local) puis attribut retire",
+					sawLandAttr and rawget(rideMount, "_attrs").WRLand == nil
+				)
+				check("atterrissage : poussiere legere (1 a 8 cubes)", maxDust >= 1 and maxDust <= 8)
+				check("atterrissage : camera stable (aucun saut vertical > 0.02 stud par image)", maxCamDy < 0.02)
+				check("atterrissage : aucune erreur", #warnings == warnLand)
+			end
 			-- sans joints R15 (R6) : aucune erreur, la pose n'est tout simplement pas appliquee
 			for _, motor in pairs(motors) do
 				motor.Parent = nil
@@ -2410,7 +2839,7 @@ do
 			end
 			check(
 				"fin : ecran visible, titre selon la raison",
-				es ~= nil and es.Visible == true and es.Title.Text == "CHOC CONTRE UN OBSTACLE !"
+				es ~= nil and es.Visible == true and es.Title.Text == "CHOC CONTRE UN OBSTACLE !"
 			)
 			check(
 				"fin : record annonce (812 > 700)",
@@ -2418,9 +2847,47 @@ do
 			)
 			check(
 				"fin : total de pieces du Breakdown",
-				es.Coins.Text:find("%+170") ~= nil and es.Coins.Text:find("1500") ~= nil
+				es.Coins.Text:find("%+170") ~= nil and es.Coins.Text:find("1\u{00A0}500") ~= nil
 			)
-			advance(0.4)
+			-- retour v98 S3 : panneau de fin opaque et net, contenu DEVANT le fond (ZIndex Global), etat final force meme si le
+			-- tween d'ouverture est interrompu (le faux TweenService ne joue jamais rien : cas d'un tween annule)
+			do
+				local below = 0
+				local function walk(node)
+					for _, d in ipairs(node:GetChildren()) do
+						if
+							d.ClassName == "TextLabel"
+							or d.ClassName == "TextButton"
+							or d.ClassName == "Frame"
+							or d.ClassName == "ScrollingFrame"
+						then
+							if d.ZIndex <= es.ZIndex then
+								below += 1
+							end
+						end
+						walk(d)
+					end
+				end
+				walk(es)
+				check("S3 : fin : fond plein (BackgroundTransparency 0)", es.BackgroundTransparency == 0)
+				check("S3 : fin : titres, lignes et boutons devant le fond (ZIndex > panneau)", below == 0)
+				advance(0.3)
+				local sc = es:FindFirstChild("OpenScale")
+				check(
+					"S3 : fin : animation interrompue -> etat final force (echelle 1, opaque)",
+					sc ~= nil and sc.Scale == 1 and es.BackgroundTransparency == 0
+				)
+				check(
+					"S3 : fin : distance et pieces du HUD cachees (plus de chevauchement en haut a gauche)",
+					gui:FindFirstChild("Distance").Visible == false and gui:FindFirstChild("Coins").Visible == false
+				)
+				check(
+					"S3 : fin : REJOUER et RETOUR AU ZOO visibles et cliquables",
+					es.EndRetry.Visible ~= false and es.EndHub.Visible ~= false and es.EndRetry.ZIndex > es.ZIndex
+				)
+				check("S3 : fin : panneau sous la barre Roblox (58 px)", es.Position.Y.Offset >= 58)
+			end
+			advance(0.1)
 			local mid = es.Stats:GetChildren()
 			local midDistance = nil
 			for _, row in ipairs(mid) do
@@ -2436,8 +2903,8 @@ do
 			local rows = rowsText()
 			check(
 				"fin : valeurs finales (distance, caisses, total, captures)",
-				rows["DISTANCE"] == "812 m"
-					and rows["CAISSES"] == "6  ·  +120"
+				rows["DISTANCE"] == "812\u{00A0}m"
+					and rows["CAISSES DE PIÈCES"] == "6 · +120"
 					and rows["TOTAL PIÈCES"] == "+170"
 					and rows["CAPTURES"] == "2"
 			)
@@ -2445,21 +2912,32 @@ do
 			UpdateRemote.OnClientEvent:Fire("Progress", progressView(180, startHave + 412))
 			advance(0.1)
 			rows = rowsText()
-			check("fin : points de saison gagnes apres la vue Progress (+80)", rows["POINTS DE SAISON"] == "+80")
+			check(
+				"fin : ligne POINTS DE SAISON masquee (drapeau Launch SEASON_COUNTER = false)",
+				rows["POINTS DE SAISON"] == nil
+			)
 			local board = es.QuestBoard
 			local marked = false
 			for _, d in ipairs(board:GetDescendants()) do
-				if d.ClassName == "TextLabel" and d.Text:find("▲ %+412") then
+				if d.ClassName == "TextLabel" and d.Text:find("%+412") then
 					marked = true
 				end
 			end
 			check("fin : objectif avance marque (+412) dans le tableau de niveau", board.Visible == true and marked)
 			check(
-				"fin : trois boutons REJOUER / HUB / MONTURE + ZOO",
+				"fin : seulement REJOUER et RETOUR AU ZOO (MONTURE / MON ZOO : drapeau END_BUTTONS_EXTRA)",
 				es.EndRetry.Text == "REJOUER"
-					and es.EndHub.Text == "HUB"
-					and es.EndMount.Text == "MONTURE"
-					and es.EndZoo ~= nil
+					and es.EndRetry.Visible ~= false
+					and es.EndHub.Text == "RETOUR AU ZOO"
+					and es.EndHub.TextSize >= 14
+					and es.EndHub.TextSize * 0.62 * 13 <= es.EndHub.AbsoluteSize.X + 1
+					and es.EndMount.Visible == false
+					and es.EndZoo.Visible == false
+			)
+			check(
+				"fin : boutons >= 48 px de haut, sans chevauchement",
+				es.EndRetry.Size.Y.Offset >= 48
+					and es.EndRetry.Position.X.Scale + es.EndRetry.Size.X.Scale <= es.EndHub.Position.X.Scale
 			)
 			es.EndRetry.Activated:Fire()
 			es.EndHub.Activated:Fire()
@@ -2470,16 +2948,21 @@ do
 					and #rawget(Remotes.HubEnter, "_firedServer") == hubSent + 1
 					and es.Visible == false
 			)
+			check(
+				"fin : HUB ne laisse jamais d'ecran vide (indicateur RETOUR AU ZOO tant que le bateau n'est pas pret)",
+				gui:FindFirstChild("ReturnVeil") ~= nil and gui.ReturnVeil.Visible == true
+			)
+			advance(8.2)
+			check(
+				"fin : sans reponse du serveur, l'ecran de fin revient (jamais bloque sur un ecran vide)",
+				gui.ReturnVeil.Visible == false and es.Visible == true
+			)
 			UpdateRemote.OnClientEvent:Fire(
 				"RunEnded",
 				{ Distance = 5, Best = 800, Coins = 10, CoinsRun = 0, Reason = "Obstacle" }
 			)
 			advance(0.1)
-			es.EndMount.Activated:Fire()
-			check(
-				"fin : sans Breakdown ni Progress, aucune erreur ; MONTURE masque l'ecran",
-				es.Visible == false and #warnings == warnEnd
-			)
+			check("fin : sans Breakdown ni Progress, aucune erreur", es.Visible == true and #warnings == warnEnd)
 			UpdateRemote.OnClientEvent:Fire(
 				"RunStarted",
 				{ DisplayName = "Buffle", Coins = 0, Best = 800, Zone = "Savane" }
@@ -2498,7 +2981,9 @@ do
 				total += 1
 				variantIds[rawget(m, "_attrs").VariantId] = true
 				for _, c in ipairs(rawget(m, "_children")) do
-					if c.ClassName == "BillboardGui" then
+					-- v98 S9 : l'etiquette locale « NOUVEAU » (WRNewBadge) s'ajoute aux especes non capturees : on ne
+					-- compte ici que l'etiquette de variante
+					if c.ClassName == "BillboardGui" and c.Name ~= "WRNewBadge" then
 						labeled += 1
 					end
 				end
@@ -2555,12 +3040,14 @@ do
 				return false
 			end)())
 			check(
-				"client : indicateur de cible valide (plongeon)",
+				"client : bandeau de cible tenu a jour mais masque (drapeau TARGET_BANNER)",
 				gui:FindFirstChild("Target").Text:find("PLONGER") ~= nil
+					and gui:FindFirstChild("Target").Visible == false
 			)
 			check(
-				"client : camera accelere (FOV > FOV de base 50 de la vue du dessus)",
-				workspace.CurrentCamera.FieldOfView > 50.5 and workspace.CurrentCamera.FieldOfView < 70
+				-- v98 (S5) : base 38 (avant 55, seuil 50,5 alors toujours vrai) ; elan du saut borne a +1..3 degres
+				"client : camera accelere (FOV au-dessus du champ de base 38, elan <= 3 degres)",
+				workspace.CurrentCamera.FieldOfView > 38.05 and workspace.CurrentCamera.FieldOfView < 41.01
 			)
 			do
 				local highlights = 0
@@ -2586,9 +3073,81 @@ do
 				end
 			end
 			check("client : corde animee affichee (" .. ropeParts .. " segments)", ropeParts >= 10)
-			UpdateRemote.OnClientEvent:Fire(
-				"Captured",
-				{ Animal = "Zebra", DisplayName = "Zebre", Reward = 25, Coins = 100, Pos = wild:GetPivot().Position }
+			-- refonte B : l'atterrissage (Mounted) retire les effets de vol ; la capture (Captured) vient apres le cercle
+			-- retours v103 (remplace R7 v95 pour l'affichage) : le cercle de capture n'est DESSINE que pour une nouveaute
+			-- (Mounted.New, calcule par le serveur) ; un animal deja possede se monte sans cercle (minuterie serveur inchangee)
+			local function ringVisible()
+				local ringFolder = workspace:FindFirstChild("TameRing")
+				local seen = 0
+				for _, c in ipairs(ringFolder and ringFolder:GetChildren() or {}) do
+					if c.Transparency < 1 then
+						seen += 1
+					end
+				end
+				return seen
+			end
+			UpdateRemote.OnClientEvent:Fire("Mounted", {
+				Animal = "Zebra",
+				DisplayName = "Zebre",
+				TameTime = 3,
+				New = true,
+				NewSpecies = true,
+				Coins = 100,
+				Pos = wild:GetPivot().Position,
+			})
+			for _ = 1, 3 do
+				advance(1 / 60)
+			end
+			check("client v103 : espece NOUVELLE : cercle de capture dessine (28 segments)", ringVisible() == 28)
+			UpdateRemote.OnClientEvent:Fire("TameCancel", { Animal = "Zebra", Reason = "released" })
+			UpdateRemote.OnClientEvent:Fire("Mounted", {
+				Animal = "Zebra",
+				DisplayName = "Zebre",
+				TameTime = 3,
+				New = false,
+				NewSpecies = false,
+				Coins = 100,
+				Pos = wild:GetPivot().Position,
+			})
+			for _ = 1, 3 do
+				advance(1 / 60)
+			end
+			check("client v103 : espece DEJA possedee : aucun cercle dessine", ringVisible() == 0)
+			UpdateRemote.OnClientEvent:Fire("Captured", {
+				Animal = "Zebra",
+				DisplayName = "Zebre",
+				VariantName = "Zebre",
+				Rarity = "Common",
+				New = false,
+				NewSpecies = false,
+				Reward = 0,
+				Coins = 100,
+				Pos = wild:GetPivot().Position,
+			})
+			-- retours v98 S11 (remplace R7 v95) : un animal DEJA possede ne s'annonce plus (une espece ne se capture qu'une
+			-- fois) ; le cercle se termine sans annonce. Une nouvelle espece est annoncee « CAPTURÉ ! ».
+			check(
+				"client S11 : capture d'un animal deja possede : aucune annonce « CAPTURÉ ! »",
+				workspace:FindFirstChild("CaptureAnnounce") == nil
+			)
+			check("client v103 : capture d'un animal deja possede : aucun eclat du cercle", ringVisible() == 0)
+			UpdateRemote.OnClientEvent:Fire("Captured", {
+				Animal = "Zebra",
+				DisplayName = "Zebre",
+				VariantName = "Zebre",
+				Rarity = "Common",
+				New = true,
+				NewSpecies = true,
+				Reward = 0,
+				Coins = 100,
+				Pos = wild:GetPivot().Position,
+			})
+			local announce = workspace:FindFirstChild("CaptureAnnounce")
+			local announceLabel = announce and announce:FindFirstChildOfClass("BillboardGui")
+			announceLabel = announceLabel and announceLabel:FindFirstChildOfClass("TextLabel")
+			check(
+				"client S11 : capture d'une NOUVELLE espece annoncee « CAPTURÉ ! »",
+				announceLabel ~= nil and announceLabel.Text == "CAPTURÉ !"
 			)
 			for _ = 1, 5 do
 				renderSteps.WildRushCamera(1 / 60)
@@ -2628,9 +3187,13 @@ do
 				{ Speed = 38, Duration = 1.05, Radius = 9, DiveRange = 16, Peak = 8 }
 			)
 			advance(0.1)
-			UpdateRemote.OnClientEvent:Fire("Missed", {})
+			UpdateRemote.OnClientEvent:Fire("Revived", { Remaining = 2 })
 			advance(0.1)
-			check("client : effets retires apres un manque", #fxFolder:GetChildren() <= 14)
+			check("client : effets retires apres une reapparition", #fxFolder:GetChildren() <= 14)
+			check(
+				"client : toast de reapparition accorde (2 restantes), bref",
+				gui.Message.Text:find("2 restantes", 1, true) ~= nil
+			)
 			UpdateRemote.OnClientEvent:Fire(
 				"Leap",
 				{ Speed = 38, Duration = 1.05, Radius = 9, DiveRange = 16, Peak = 8 }
@@ -2697,8 +3260,10 @@ do
 		renderSteps.WildRushCamera(1 / 60)
 		check(
 			"client : decouverte d'espece annoncee",
-			gui:FindFirstChild("Message").Text:find("NOUVELLE ESPECE : ZEBRE") ~= nil
+			gui:FindFirstChild("Message").Text:find("NOUVELLE ESPÈCE : ZEBRE") ~= nil
+				and gui:FindFirstChild("LetterTop").Visible == false
 		)
+		gui:FindFirstChild("Message").Text = ""
 		UpdateRemote.OnClientEvent:Fire("Captured", {
 			Animal = "Zebra",
 			DisplayName = "Zebre",
@@ -2712,18 +3277,66 @@ do
 			Pos = nil,
 		})
 		renderSteps.WildRushCamera(1 / 60)
+		-- retours v98 S11 : un animal deja possede ne produit plus AUCUN toast (avant : le nom de la monture)
 		check(
-			"client : sans nouvelle espece, pas de message NOUVELLE ESPECE",
-			gui:FindFirstChild("Message").Text:find("NOUVELLE ESPECE") == nil
+			"client : sans nouveaute, aucun message (ni NOUVELLE ESPECE ni nom) (S11)",
+			gui:FindFirstChild("Message").Text == ""
 		)
 		UpdateRemote.OnClientEvent:Fire("RunStarted", { DisplayName = "CANON", Coins = 0, Best = 0, Zone = "Savane" })
 		advance(0.1)
-		-- ouvre le zoo puis les missions via les boutons
+		-- retour au bateau : un panneau ouvert masque JOUER, le selecteur de monture, la rangee et la ligne boss
+		UpdateRemote.OnClientEvent:Fire("Loaded", { Coins = 1000, ZooPaused = false })
+		UpdateRemote.OnClientEvent:Fire("Hub", { Enabled = true, Center = roblox.Vector3.new(0, 160, 0) })
+		advance(0.1)
+		check(
+			"hub : controles du bateau visibles sans panneau",
+			gui.Play.Visible == true and gui.MountPicker.Visible == true and gui.ZooButton.Visible == true
+		)
+		do
+			-- images Blender (UIImages) branchees : icones des tuiles, piece du compteur, logo au-dessus de JOUER
+			local icons = require("../src/ReplicatedStorage/WildRush/UIImages").Icons
+			local function imageOf(root, name)
+				local d = root and root:FindFirstChild(name, true)
+				return d and d.ClassName == "ImageLabel" and d.Image or nil
+			end
+			check(
+				"hub : icone ZOO = image zoo_maison, ALBUM = image album (sinon dessin)",
+				imageOf(gui.ZooButton, "Image") == icons.zoo_maison
+					and imageOf(gui.CollectionButton, "Image") == icons.album
+			)
+			check("hub : piece du compteur = image piece", imageOf(gui, "CoinIcon") == icons.piece)
+			local logo = gui:FindFirstChild("Logo")
+			check(
+				"hub : logo WILD RUSH pose (image logo_wild_rush, non cliquable)",
+				logo ~= nil and logo.Image == icons.logo_wild_rush and logo.Active == false and logo.Visible == true
+			)
+		end
+		local requested0 = #rawget(Remotes.ProgressRequest, "_firedServer")
 		gui:FindFirstChild("ZooButton").Activated:Fire()
 		advance(0.1)
-		check("client : bouton ZOO ouvre le panneau", panel.Visible == true)
-		local requested = #rawget(Remotes.ProgressRequest, "_firedServer")
-		check("client : le panneau demande les donnees au serveur", requested >= 1)
+		local zrootQuick = gui:FindFirstChild("ZooRoot")
+		check(
+			"client : bouton ZOO ouvre directement le seul « MON ZOO » (ZooUI), pas l'ancien panneau",
+			zrootQuick ~= nil and zrootQuick.Visible == true and panel.Visible == false
+		)
+		check(
+			"hub : zoo ouvert = JOUER, monture, rangee et ligne boss masques",
+			gui.Play.Visible == false
+				and gui.MountPicker.Visible == false
+				and gui.ZooButton.Visible == false
+				and gui.BossButton.Visible == false
+		)
+		check(
+			"client : l'ouverture demande les donnees au serveur",
+			#rawget(Remotes.ProgressRequest, "_firedServer") > requested0
+		)
+		zrootQuick:FindFirstChild("Close").Activated:Fire()
+		advance(0.1)
+		check(
+			"hub : fermeture du zoo = controles du bateau restaures",
+			zrootQuick.Visible == false and gui.Play.Visible == true and gui.ZooButton.Visible == true
+		)
+		check("hub : retour d'action visible au-dessus des panneaux (ZIndex du message)", gui.Message.ZIndex >= 50)
 		-- fournit une vue et verifie les lignes
 		local view = {
 			Coins = 1000,
@@ -2753,7 +3366,7 @@ do
 			Daily = {
 				{
 					id = "d_distance",
-					label = "Parcourir 3000 m au total",
+					label = "Parcourir 3000 m au total",
 					target = 3000,
 					progress = 3000,
 					reward = { coins = 100 },
@@ -2775,27 +3388,6 @@ do
 		UpdateRemote.OnClientEvent:Fire("Progress", view)
 		advance(0.1)
 		local list = panel:FindFirstChild("List")
-		check("client : zoo = 1 ligne d'encaissement + 2 habitats", #list:GetChildren() >= 3)
-		local function clickButton(text)
-			for _, d in ipairs(list:GetDescendants()) do
-				if d.ClassName == "TextButton" and d.Text:find(text, 1, true) then
-					d.Activated:Fire()
-					return true
-				end
-			end
-			return false
-		end
-		check("client : bouton ENCAISSER", clickButton("ENCAISSER"))
-		check("client : bouton NIV+ 200", clickButton("NIV+ 200"))
-		advance(0.1)
-		check(
-			"client : ZooCollect et ZooUpgrade(Buffalo) envoyes",
-			#rawget(Remotes.ZooCollect, "_firedServer") >= 1
-				and (function()
-					local f = rawget(Remotes.ZooUpgrade, "_firedServer")
-					return #f >= 1 and f[#f][1] == "Buffalo"
-				end)()
-		)
 		-- collection et mission boss
 		UpdateRemote.OnClientEvent:Fire("Progress", {
 			Coins = 1000,
@@ -2803,34 +3395,105 @@ do
 			Zoo = {},
 			Missions = {},
 			Variants = { "Buffalo_Base", "Buffalo_Dore", "Zebra_Base" },
+			Discovered = { "Buffalo", "Zebra" },
 			BossUnlocked = false,
 			BossOwned = 2,
 			BossNeeded = 6,
 		})
 		advance(0.1)
 		local bossButton = gui:FindFirstChild("BossButton")
-		check("client : bouton boss verrouille indique 2/6", bossButton.Text:find("2/6") ~= nil)
+		check(
+			"client : boss verrouille : ligne masquee au bateau (drapeau BOSS_LINE_PERMANENT), texte 2/6 tenu a jour",
+			bossButton.Text:find("2/6") ~= nil and bossButton.Visible == false
+		)
 		local bossSent = #rawget(Remotes.Run, "_firedServer")
 		bossButton.Activated:Fire()
 		advance(0.1)
 		check("client : boss verrouille n'envoie rien", #rawget(Remotes.Run, "_firedServer") == bossSent)
+		-- ALBUM (refonte C2, R42 ; rendu JAMAIS vu : faux Instances) : grille de vignettes, compteur, filtres, fiche, budget
 		gui:FindFirstChild("CollectionButton").Activated:Fire()
 		advance(0.1)
-		check("client : collection = 8 especes x (1 + 9) lignes", #list:GetChildren() >= 80)
-		local seen = 0
-		for _, d in ipairs(list:GetDescendants()) do
-			if d.ClassName == "TextLabel" and d.Text:find("Buffle Doré", 1, true) then
-				seen += 1
-			end
-		end
-		check("client : variante possedee affichee, autres masquees", seen == 1 and not (function()
-			for _, d in ipairs(list:GetDescendants()) do
-				if d.ClassName == "TextLabel" and d.Text:find("Buffle Soleil", 1, true) then
-					return true
+		local album = gui:FindFirstChild("AlbumRoot")
+		local function albumText(needle)
+			for _, d in ipairs(album:GetDescendants()) do
+				if
+					(d.ClassName == "TextLabel" or d.ClassName == "TextButton")
+					and tostring(d.Text):find(needle, 1, true)
+				then
+					return d
 				end
 			end
-			return false
-		end)())
+			return nil
+		end
+		local function countClass(root, class)
+			local n = 0
+			for _, d in ipairs(root:GetDescendants()) do
+				if d.ClassName == class then
+					n += 1
+				end
+			end
+			return n
+		end
+		check(
+			"album : ouvert (panneau liste masque, controles du bateau masques)",
+			album ~= nil and album.Visible == true and panel.Visible == false and gui.Play.Visible == false
+		)
+		check("album : compteur des especes capturees (Buffle + Zebre)", albumText("2/54 découvertes") ~= nil)
+		check(
+			"album : vignettes des especes (grille non vide), capturees en image Blender ou en 3D, autres en silhouette « ? »",
+			album:FindFirstChild("Cell_Buffalo", true) ~= nil
+				and (album:FindFirstChild("Cell_Buffalo", true):FindFirstChild("PhotoImage", true) ~= nil or album
+					:FindFirstChild("Cell_Buffalo", true)
+					:FindFirstChild("Photo3D", true) ~= nil)
+				and album:FindFirstChild("Cell_Elephant", true) ~= nil
+				and album:FindFirstChild("Cell_Elephant", true):FindFirstChild("Unknown", true) ~= nil
+		)
+		do
+			-- vignette d'espece approuvee (UIImages.Species) a la place de l'apercu 3D ; sans image : ViewportFrame
+			local species = require("../src/ReplicatedStorage/WildRush/UIImages").Species
+			local img = album:FindFirstChild("Cell_Buffalo", true):FindFirstChild("PhotoImage", true)
+			-- retour v95 R9 : buffle DORE possede -> apercu 3D recolore (l'image plate ne montre que la variante de base)
+			local zebraImg = album:FindFirstChild("Cell_Zebra", true):FindFirstChild("PhotoImage", true)
+			check(
+				"album : buffle dore = apercu 3D recolore ; zebre de base = UIImages.Species.Zebra (sinon apercu 3D)",
+				img == nil
+					and album:FindFirstChild("Cell_Buffalo", true):FindFirstChild("Photo3D", true) ~= nil
+					and (
+						(species.Zebra ~= nil and zebraImg ~= nil and zebraImg.Image == species.Zebra)
+						or (species.Zebra == nil and zebraImg == nil)
+					)
+			)
+		end
+		check(
+			"album : badge Doré sur le buffle (variante doree possedee)",
+			album:FindFirstChild("Cell_Buffalo", true):FindFirstChild("Badge") ~= nil
+		)
+		check("album : budget <= 12 apercus 3D par page", countClass(album, "ViewportFrame") <= 12)
+		check(
+			"album : filtres par ile (Toutes + 5 iles)",
+			albumText("Savane 2/11") ~= nil and albumText("Antique 0/13") ~= nil
+		)
+		album:FindFirstChild("Open_Buffalo", true).Activated:Fire()
+		check(
+			"album : fiche au clic (nom, rarete, variantes, habitat)",
+			album:FindFirstChild("Detail", true).Visible == true
+				and albumText("Buffle africain") ~= nil
+				and albumText("Variantes capturées : 2/9") ~= nil
+				and albumText("Buffle Doré") ~= nil
+		)
+		check("album : fiche + grille toujours <= 12 apercus 3D", countClass(album, "ViewportFrame") <= 12)
+		album:FindFirstChild("Back", true).Activated:Fire()
+		album:FindFirstChild("Filter_Jungle", true).Activated:Fire()
+		check(
+			"album : filtre Jungle = especes de la jungle seulement",
+			album:FindFirstChild("Cell_Buffalo", true) == nil and album:FindFirstChild("Cell_Gorilla", true) ~= nil
+		)
+		album:FindFirstChild("Close", true).Activated:Fire()
+		advance(0.1)
+		check(
+			"album : fermeture = apercus 3D detruits, controles du bateau revenus",
+			album.Visible == false and countClass(album, "ViewportFrame") == 0 and gui.Play.Visible == true
+		)
 		UpdateRemote.OnClientEvent:Fire("Progress", {
 			Coins = 1000,
 			Gems = 0,
@@ -2865,8 +3528,24 @@ do
 			return nil
 		end
 		check(
+			"missions : sortie basique : quotidiennes seules (onglets Hebdomadaires / Succes masques), sans banniere d'achat",
+			pad.Tab_weekly.Visible == false
+				and pad.Tab_missions.Visible == false
+				and padButton("ACHETER") == nil
+				and padButton("RÉCLAMER") ~= nil
+		)
+		check("missions : croix de fermeture >= 44 px", pad.Close.Size.X.Offset >= 44 and pad.Close.Size.Y.Offset >= 44)
+		-- fonctions rallumees par les seuls drapeaux Launch : le comportement complet reste teste
+		local LaunchMs = fakeRequire(WildRushFolder:FindFirstChild("Launch"))
+		LaunchMs.Flags.MISSIONS_WEEKLY, LaunchMs.Flags.ACHIEVEMENTS = true, true
+		LaunchMs.Flags.PURCHASE_BANNERS_IN_MISSIONS = true
+		pad.Tab_daily.Activated:Fire()
+		check(
 			"client : 3 onglets Quotidiennes, Hebdomadaires, Succes",
-			padButton("Quotidiennes") ~= nil and padButton("Hebdomadaires") ~= nil and padButton("Succès") ~= nil
+			padButton("Quotidiennes") ~= nil
+				and padButton("Hebdomadaires") ~= nil
+				and padButton("Succès") ~= nil
+				and pad.Tab_weekly.Visible == true
 		)
 		check("client : bandeau Mule : produit cree = ACHETER", padButton("ACHETER") ~= nil)
 		local claimBtn = padButton("RÉCLAMER")
@@ -2906,6 +3585,8 @@ do
 		pad:FindFirstChild("Close").Activated:Fire()
 		advance(0.01)
 		check("client : fermeture du bloc-notes", pad.Visible == false and panel.Visible == false)
+		LaunchMs.Flags.MISSIONS_WEEKLY, LaunchMs.Flags.ACHIEVEMENTS = false, false
+		LaunchMs.Flags.PURCHASE_BANNERS_IN_MISSIONS = false
 		-- carte : trajet, etapes cochees / cadenas, panneau « Prochain arret » et checklist
 		UpdateRemote.OnClientEvent:Fire("Progress", {
 			Coins = 1000,
@@ -2955,9 +3636,40 @@ do
 			end
 			return false
 		end
+		-- CARTE VISUELLE (2026-12-16) : les 5 iles sont dessinees ensemble ; le detail du niveau (prochain arret,
+		-- recompense, checklist, etapes, Y aller) est dans la FICHE de l'ile, ouverte en touchant l'ile. Les verifications
+		-- d'avant restent identiques, mais apres le toucher de l'ile actuelle (avant : detail sous la grande carte).
+		check(
+			"client : carte visuelle : 5 iles visibles, Savane ouverte (actuelle), Jungle verrouillee, fiche fermee",
+			(function()
+				local n = 0
+				for _, id in ipairs({ "Savanna", "Jungle", "Glacier", "Polar", "Antique" }) do
+					local b = mapScreen:FindFirstChild("Island_" .. id, true)
+					n += (b ~= nil and b.Visible ~= false) and 1 or 0
+				end
+				local sheet = mapScreen:FindFirstChild("IslandSheet", true)
+				return n == 5
+					and mapScreen:FindFirstChild("Island_Savanna", true):GetAttribute("IslandState") == "open"
+					and mapScreen:FindFirstChild("Island_Jungle", true):GetAttribute("IslandState") == "locked"
+					and sheet ~= nil
+					and sheet.Visible == false
+					and not mapText("Prochain arrêt")
+			end)()
+		)
+		check(
+			"client : carte visuelle : compteurs du bandeau, bouton coffre compact, croix",
+			mapScreen:FindFirstChild("Counter_Explorations", true) ~= nil
+				and mapScreen:FindFirstChild("Counter_Captured", true) ~= nil
+				and mapScreen:FindFirstChild("RewardsButton", true) ~= nil
+				and mapScreen:FindFirstChild("RewardsButton", true).TextTransparency == 1
+				and mapScreen:FindFirstChild("Back") ~= nil
+		)
+		mapScreen:FindFirstChild("Island_Savanna", true).Activated:Fire()
+		advance(0.01)
+		check("client : toucher l'ile ouvre sa fiche", mapScreen:FindFirstChild("IslandSheet", true).Visible == true)
 		check(
 			"client : carte : Prochain arret et recompense d'exploration",
-			mapText("Prochain arrêt : Exploration 2") and mapText("Récompense d'exploration : +50 pièces")
+			mapText("Prochain arrêt : Exploration 2") and mapText("Récompense de course : +50 pièces")
 		)
 		check(
 			"client : carte : checklist (Terminé) pour l'objectif fait seulement",
@@ -2985,6 +3697,45 @@ do
 		mapScreen:FindFirstChild("Back", true).Activated:Fire()
 		advance(0.01)
 		check("client : RETOUR ferme la carte", mapScreen.Visible == false and panel.Visible == false)
+		-- CARTE VISUELLE : rendu reel du client (faux Instances) sur 5 ecrans : panneau sous la barre et dans l'ecran,
+		-- 5 iles dans la toile sans se chevaucher, toile defilee au plus d'un tiers de la carte.
+		for _, sz in ipairs({ { 360, 640 }, { 390, 844 }, { 844, 390 }, { 768, 1024 }, { 1920, 1080 } }) do
+			rawget(gui, "_props").AbsoluteSize = roblox.Vector2.new(sz[1], sz[2])
+			gui:FindFirstChild("MapButton").Activated:Fire()
+			advance(0.01)
+			local function rectOf(o)
+				local p, z, a = o.Position, o.Size, o.AnchorPoint
+				local ax, ay = a and a.X or 0, a and a.Y or 0
+				return { x = p.X.Offset - ax * z.X.Offset, y = p.Y.Offset - ay * z.Y.Offset, w = z.X.Offset, h = z.Y.Offset }
+			end
+			local sc = rectOf(mapScreen)
+			local list = mapScreen:FindFirstChild("IslandList")
+			local lr = rectOf(list)
+			local canvas = list.CanvasSize
+			local ok = mapScreen.Visible == true and sc.y >= 36 and sc.x >= 0 and sc.x + sc.w <= sz[1] and sc.y + sc.h <= sz[2]
+			ok = ok and lr.x >= 0 and lr.y >= 0 and lr.x + lr.w <= sc.w and lr.y + lr.h <= sc.h
+			local rects = {}
+			for _, id in ipairs({ "Savanna", "Jungle", "Glacier", "Polar", "Antique" }) do
+				local b = list:FindFirstChild("Island_" .. id)
+				local r = b and rectOf(b)
+				ok = ok and r ~= nil and r.x >= 0 and r.y >= 0 and r.x + r.w <= canvas.X.Offset and r.y + r.h <= canvas.Y.Offset
+				table.insert(rects, r or { x = 0, y = 0, w = 0, h = 0 })
+			end
+			for i = 1, #rects do
+				for j = i + 1, #rects do
+					local a1, b1 = rects[i], rects[j]
+					if a1.x < b1.x + b1.w and b1.x < a1.x + a1.w and a1.y < b1.y + b1.h and b1.y < a1.y + a1.h then
+						ok = false
+					end
+				end
+			end
+			local extra = math.max(canvas.X.Offset - lr.w, canvas.Y.Offset - lr.h, 0)
+			ok = ok and extra <= math.max(lr.w, lr.h) / 3
+			check(string.format("client : carte visuelle %dx%d : panneau, toile et 5 iles sans chevauchement", sz[1], sz[2]), ok)
+			mapScreen:FindFirstChild("Back").Activated:Fire()
+			advance(0.01)
+		end
+		rawget(gui, "_props").AbsoluteSize = roblox.Vector2.new(800, 600)
 		-- CAISSES DE NIVEAU (lot 6) : bouton Recompenses, bouton OUVRIR, animation, resultat et liste persistants
 		do
 			local OpenCrate, CrateResult = Remotes.OpenCrate, Remotes.CrateResult
@@ -3042,17 +3793,19 @@ do
 					and rewardsPanel ~= nil
 					and rewardsPanel.Visible == false
 			)
+			mapScreen:FindFirstChild("Island_Savanna", true).Activated:Fire() -- fiche de l'ile (carte visuelle)
+			advance(0.01)
 			check(
 				"client : la carte annonce la caisse du niveau",
-				labelWith(mapScreen, "Récompense du niveau : +150 pièces") ~= nil
+				labelWith(mapScreen, "Récompense du niveau : +150 pièces") ~= nil
 			)
 			rewardsBtn.Activated:Fire()
 			advance(0.01)
 			check(
 				"client : panneau Recompenses : caisse, contenu fixe et niveaux valides",
 				rewardsPanel.Visible == true
-					and labelWith(rewardsPanel, "Caisse Rare · Jungle · x2 : 300 pièces") ~= nil
-					and labelWith(rewardsPanel, "Jungle · Niveau 3 : +800 pièces + caisse Rare") ~= nil
+					and labelWith(rewardsPanel, "Caisse Rare · Jungle · x2 : 300 pièces") ~= nil
+					and labelWith(rewardsPanel, "Jungle · Niveau 3 : +800 pièces + caisse Rare") ~= nil
 			)
 			local openBtn = rewardsPanel:FindFirstChild("Open_Rare@Jungle", true)
 			check("client : bouton OUVRIR present", openBtn ~= nil and openBtn.Text == "OUVRIR")
@@ -3080,16 +3833,16 @@ do
 				gain.Text == "+300 pièces" and rewardsPanel:FindFirstChild("Lid", true).Rotation < -40
 			)
 			local resultLine = rewardsPanel:FindFirstChild("ResultLine", true)
-			check("client : resultat persistant", resultLine.Text == "Caisse Rare ouverte : +300 pièces")
+			check("client : resultat persistant", resultLine.Text == "Caisse Rare ouverte : +300 pièces")
 			-- le serveur renvoie l'etat a jour (une caisse de moins) et d'autres messages arrivent : le resultat et la liste restent
 			crateView.Crates[1].Count = 1
 			UpdateRemote.OnClientEvent:Fire("Progress", crateView)
-			UpdateRemote.OnClientEvent:Fire("Message", "Zoo : +10 pièces")
+			UpdateRemote.OnClientEvent:Fire("Message", "Zoo : +10 pièces")
 			advance(0.1)
 			check(
 				"client : resultat conserve apres un autre message et un nouvel etat",
-				resultLine.Text == "Caisse Rare ouverte : +300 pièces"
-					and labelWith(rewardsPanel, "x1 : 300 pièces") ~= nil
+				resultLine.Text == "Caisse Rare ouverte : +300 pièces"
+					and labelWith(rewardsPanel, "x1 : 300 pièces") ~= nil
 					and rewardsBtn.Text == "RÉCOMPENSES (1)"
 			)
 			CrateResult.OnClientEvent:Fire({ Ok = false, Reason = "aucune_caisse" })
@@ -3137,23 +3890,33 @@ do
 				BossUnlocked = false,
 				BossOwned = 0,
 				BossNeeded = 7,
+				Zones = {
+					{ Id = "Savanna", Name = "Savane", Cost = 0, Need = 0, Unlocked = true },
+					{ Id = "Jungle", Name = "Jungle", Cost = 400, Need = 2, CanUnlock = true },
+					{
+						Id = "Glacier",
+						Name = "Montagnes glacées",
+						Cost = 1200,
+						Need = 5,
+						Label = "pièces insuffisantes",
+					},
+					{
+						Id = "Arctic",
+						Name = "Toundra arctique",
+						Cost = 3000,
+						Need = 9,
+						Soon = true,
+						Label = "bientôt",
+					},
+				},
 			})
 			advance(0.1)
 			gui:FindFirstChild("ZooButton").Activated:Fire()
 			advance(0.1)
-			local openedZoo = false
-			for _, d in ipairs(panel:GetDescendants()) do
-				if d.ClassName == "TextButton" and d.Text == "OUVRIR" then
-					d.Activated:Fire()
-					openedZoo = true
-					break
-				end
-			end
-			advance(0.1)
 			local zroot = gui:FindFirstChild("ZooRoot")
 			check(
-				"zoo ui : le bouton OUVRIR ouvre l'interface du zoo",
-				openedZoo and zroot ~= nil and zroot.Visible == true and panel.Visible == false
+				"zoo ui : le bouton ZOO ouvre directement l'interface du zoo (un seul MON ZOO)",
+				zroot ~= nil and zroot.Visible == true and panel.Visible == false
 			)
 			check("zoo ui : ouverture = demande de vue au serveur", lastZoo() ~= nil and lastZoo().action == "view")
 			local function find(text, root)
@@ -3175,13 +3938,67 @@ do
 			end
 			UpdateRemote.OnClientEvent:Fire("ZooView", zview)
 			advance(0.15) -- > MIN_INTERVAL (0,2 s) depuis la demande de vue, avec marge contre l'arrondi flottant de l'horloge virtuelle
+			local tabs = zroot:FindFirstChild("Tabs")
 			check(
-				"zoo ui : onglet ZOO, 5 onglets",
+				"zoo ui : sortie basique : 2 onglets visibles (ZOO, HABITATS), Calendrier / Construire / Boutique masques",
 				find("ENCAISSER") ~= nil
-					and zroot:FindFirstChild("Tabs"):FindFirstChild("Tab_calendar") ~= nil
-					and zroot:FindFirstChild("Tabs"):FindFirstChild("Tab_menu") ~= nil
+					and tabs.Tab_menu.Visible == true
+					and tabs.Tab_habitats.Visible == true
+					and tabs.Tab_calendar.Visible == false
+					and tabs.Tab_build.Visible == false
+					and tabs.Tab_shop.Visible == false
 			)
-			check("zoo ui : solde affiche", zroot:FindFirstChild("Coins").Text:find("100 000") ~= nil)
+			check("zoo ui : sortie basique : pas de renommage", zroot:FindFirstChild("NameBox", true) == nil)
+			check(
+				"zoo ui : zones du bateau dans MON ZOO (ouverte, a ouvrir, fermee avec raison) ; « bientôt » masquee",
+				zroot:FindFirstChild("Zone_Savanna", true) ~= nil
+					and zroot:FindFirstChild("Zone_Glacier", true) ~= nil
+					and zroot:FindFirstChild("Zone_Arctic", true) == nil
+			)
+			do
+				local unlockLog = rawget(Remotes.ZoneUnlock, "_firedServer")
+				local before = #unlockLog
+				local b = find("OUVRIR")
+				if b then
+					b.Activated:Fire()
+				end
+				advance(0.05)
+				check(
+					"zoo ui : OUVRIR une zone envoie seulement son identifiant (ZoneUnlock)",
+					b ~= nil and #unlockLog == before + 1 and unlockLog[#unlockLog][1] == "Jungle"
+				)
+			end
+			tabs.Tab_habitats.Activated:Fire()
+			advance(0.1)
+			check(
+				"zoo ui : sortie basique : habitats avec AMELIORER, sans STYLE ni DECORER",
+				find("AMÉLIORER") ~= nil and find("DÉCORER") == nil and find("STYLE") == nil
+			)
+			do -- audit G3 : l'ecran « Habitat des X » n'offre pas non plus DECORER en sortie basique
+				local basicOpen = zroot:FindFirstChild("Open_Buffalo", true)
+				if basicOpen then
+					basicOpen.Activated:Fire()
+					advance(0.25)
+				end
+				check(
+					"zoo ui : sortie basique : ecran Habitat des X sans DECORER (ni BOUTIQUE / CALENDRIER)",
+					basicOpen ~= nil
+						and zroot:FindFirstChild("HabitatTitle", true) ~= nil
+						and find("DÉCORER") == nil
+						and find("Avantages") ~= nil
+				)
+				click("Retour")
+			end
+			-- fonctions avancees : rallumees par le seul drapeau Launch (aucune autre ligne de code)
+			local LaunchM = fakeRequire(WildRushFolder:FindFirstChild("Launch"))
+			LaunchM.Flags.ZOO_TABS_ADVANCED = true
+			tabs.Tab_menu.Activated:Fire()
+			advance(0.25)
+			check(
+				"zoo ui : drapeau ZOO_TABS_ADVANCED = 5 onglets et renommage de retour",
+				tabs.Tab_calendar.Visible == true and zroot:FindFirstChild("NameBox", true) ~= nil
+			)
+			check("zoo ui : solde affiche", zroot:FindFirstChild("Coins").Text:find("100\u{00A0}000") ~= nil)
 			check(
 				"zoo ui : ENCAISSER envoie { action = collect } sans montant",
 				click("ENCAISSER")
@@ -3221,27 +4038,26 @@ do
 			if openBtn then
 				openBtn.Activated:Fire()
 				advance(0.25)
-				local perkRows = 0
-				for _, d in ipairs(zroot:GetDescendants()) do
-					if d.Name:match("^Perk_Lv%d$") then
-						perkRows += 1
+				-- ecran « Habitat des X » (refonte C2, reference zoo_ref_habitat.jpg ; rendu JAMAIS vu : faux Instances)
+				local segs = 0
+				for _, d in ipairs(zroot:FindFirstChild("HabitatLevel", true):GetDescendants()) do
+					if d.Name:match("^Seg%d$") then
+						segs += 1
 					end
 				end
 				check(
-					"zoo ui : ecran Habitat des X avec titre, 9 lignes Lv et retour",
-					zroot:FindFirstChild("HabitatTitle", true) ~= nil
-						and zroot:FindFirstChild("HabitatTitle", true).Text:find("Habitat des ", 1, true) == 1
-						and perkRows == 9
-						and zroot:FindFirstChild("Back", true) ~= nil
+					"zoo ui : ecran Habitat des X : titre, ◀ ▶ dessines, domptes, revenu, Niveau n + 9 segments",
+					zroot:FindFirstChild("HabitatTitle", true).Text:find("Habitat des ", 1, true) == 1
+						and zroot:FindFirstChild("PrevHabitat", true) ~= nil
+						and zroot:FindFirstChild("NextHabitat", true) ~= nil
+						and zroot:FindFirstChild("Tamed", true).Text:find("captur", 1, true) ~= nil
+						and zroot:FindFirstChild("IncomeText", true) ~= nil
+						and zroot:FindFirstChild("LevelText", true).Text == "Niveau 1"
+						and segs == 9
 				)
 				check(
-					"zoo ui : niveau Lv n / 9 affiche",
-					zroot:FindFirstChild("LevelText", true).Text:find(" / 9", 1, true) ~= nil
-				)
-				check(
-					"zoo ui : lignes de niveau dans l'ordre Lv 9 -> Lv 1",
-					zroot:FindFirstChild("Perk_Lv9", true).LayoutOrder
-						< zroot:FindFirstChild("Perk_Lv1", true).LayoutOrder
+					"zoo ui : ecran d'habitat : Retour brun et Jouer vert",
+					zroot:FindFirstChild("Back", true) ~= nil and zroot:FindFirstChild("PlayButton", true) ~= nil
 				)
 				check(
 					"zoo ui : AMELIORER de l'ecran envoie l'espece seulement",
@@ -3250,6 +4066,37 @@ do
 						and lastZoo().species == "Buffalo"
 						and lastZoo().cost == nil
 				)
+				local title1 = zroot:FindFirstChild("HabitatTitle", true).Text
+				zroot:FindFirstChild("NextHabitat", true).Activated:Fire()
+				advance(0.25)
+				check(
+					"zoo ui : ▶ passe a l'habitat suivant",
+					zroot:FindFirstChild("HabitatTitle", true).Text ~= title1
+				)
+				zroot:FindFirstChild("PrevHabitat", true).Activated:Fire()
+				advance(0.25)
+				check("zoo ui : Avantages ouvre la liste Lv 9 -> Lv 1", click("Avantages"))
+				local perkRows = 0
+				for _, d in ipairs(zroot:GetDescendants()) do
+					if d.Name:match("^Perk_Lv%d$") then
+						perkRows += 1
+					end
+				end
+				check(
+					"zoo ui : ecran Avantages : 9 cartes Lv et Retour",
+					zroot:FindFirstChild("HabitatTitle", true).Text:find("Habitat des ", 1, true) == 1
+						and perkRows == 9
+						and zroot:FindFirstChild("Back", true) ~= nil
+				)
+				check(
+					"zoo ui : lignes de niveau dans l'ordre Lv 9 -> Lv 1",
+					zroot:FindFirstChild("Perk_Lv9", true).LayoutOrder
+						< zroot:FindFirstChild("Perk_Lv1", true).LayoutOrder
+				)
+				check(
+					"zoo ui : Retour des Avantages revient a l'ecran d'habitat",
+					click("Retour") and zroot:FindFirstChild("HabitatLevel", true) ~= nil
+				)
 				check(
 					"zoo ui : DECORER de l'ecran ouvre la decoration",
 					click("DÉCORER") and find("POSER") ~= nil and find("NIVEAUX") ~= nil
@@ -3257,9 +4104,108 @@ do
 				click("NIVEAUX")
 				check("zoo ui : NIVEAUX revient a l'ecran d'habitat", zroot:FindFirstChild("HabitatTitle", true) ~= nil)
 				check(
-					"zoo ui : RETOUR de l'ecran revient a la liste",
-					click("RETOUR") and zroot:FindFirstChild("HabitatTitle", true) == nil and find("AMÉLIORER") ~= nil
+					"zoo ui : Retour de l'ecran revient a la liste",
+					click("Retour") and zroot:FindFirstChild("HabitatTitle", true) == nil and find("AMÉLIORER") ~= nil
 				)
+			end
+			-- ENCLOS CLIQUABLES (IMPL-ENCLOS-CLIC, D1/D2c) : ZooUI:OpenPen sur faux Instances (rendu JAMAIS vu)
+			do
+				local ZooUIClass = fakeRequire(zooUiInst)
+				local pgui = Inst.new("ScreenGui")
+				local premote = Inst.new("RemoteEvent")
+				local function fired()
+					return #(rawget(premote, "_firedServer") or {})
+				end
+				local owned = { "Buffalo_Base", "Buffalo_Dore" }
+				local pui = ZooUIClass.new(pgui, premote, function()
+					return 100000
+				end, {
+					getVariants = function()
+						return owned
+					end,
+				})
+				pui:OnView(zview) -- vue deja recue (le panneau du zoo l'a demandee avant)
+				local f0 = fired()
+				pui:OpenPen({ Kind = "animal", Species = "Buffalo", Fresh = { "Buffalo_Dore" } })
+				local proot = pui.root
+				check(
+					"enclos-clic : clic d'enclos = ecran Habitat des X, sans aucune demande au serveur (vue deja recue)",
+					proot.Visible == true
+						and fired() == f0
+						and proot:FindFirstChild("HabitatTitle", true) ~= nil
+						and proot:FindFirstChild("HabitatTitle", true).Text:find("Habitat des ", 1, true) == 1
+				)
+				local np = proot:FindFirstChild("NextPerk", true)
+				check(
+					"enclos-clic : l'ecran dit ce que fait la prochaine amelioration, avec AMELIORER et son cout",
+					np ~= nil
+						and np.Text:find("Prochaine amélioration (niv. ", 1, true) == 1
+						and proot:FindFirstChild("UpgradeTop", true) ~= nil
+						and proot:FindFirstChild("PerksButton", true) ~= nil
+				)
+				local dore = proot:FindFirstChild("Variant_Buffalo_Dore", true)
+				local base = proot:FindFirstChild("Variant_Buffalo_Base", true)
+				check(
+					"enclos-clic : variantes possedees listees, NOUVEAU seulement sur la nouvelle",
+					dore ~= nil
+						and dore:FindFirstChild("NewTag") ~= nil
+						and base ~= nil
+						and base:FindFirstChild("NewTag") == nil
+						and proot:FindFirstChild("Variant_Buffalo_Soleil", true) == nil
+				)
+				local upgrade = proot:FindFirstChild("UpgradeTop", true)
+				upgrade.Activated:Fire()
+				advance(0.25)
+				local log = rawget(premote, "_firedServer") or {}
+				check(
+					"enclos-clic : AMELIORER passe par le chemin existant (intention upgrade, validee par le serveur)",
+					log[#log] ~= nil and log[#log][1].action == "upgrade" and log[#log][1].species == "Buffalo"
+				)
+				pui:Close()
+				check(
+					"enclos-clic : fermeture propre (panneau cache, nouveautes oubliees)",
+					proot.Visible == false and pui.penCard == nil and pui.freshFor == nil
+				)
+				pui:OpenPen({
+					Kind = "locked",
+					Title = "???",
+					Lines = { "Débloque cette espèce : capture-la en course." },
+				})
+				check(
+					"enclos-clic : enclos verrouille = « ??? » + condition, sans onglets ni demande",
+					proot:FindFirstChild("PenTitle", true) ~= nil
+						and proot:FindFirstChild("PenTitle", true).Text == "???"
+						and proot:FindFirstChild("PenText", true).Text:find("Débloque cette espèce", 1, true) == 1
+						and pui.tabBar.Visible == false
+						and proot:FindFirstChild("HabitatTitle", true) == nil
+						and fired() == #log
+				)
+				proot:FindFirstChild("PenOk", true).Activated:Fire()
+				check("enclos-clic : OK ferme la carte de l'enclos", proot.Visible == false)
+				pui:OpenPen({ Kind = "free", Title = "Parcelle libre", Lines = { "x" } })
+				check(
+					"enclos-clic : parcelle libre",
+					proot:FindFirstChild("PenTitle", true).Text == "Parcelle libre" and fired() == #log
+				)
+				pui:SetTab("menu")
+				check("enclos-clic : changer d'onglet quitte la carte d'enclos", pui.penCard == nil)
+				pui:Close()
+				-- jamais de vue recue : une seule demande, puis l'ecran d'habitat a l'arrivee de la vue
+				local cold = ZooUIClass.new(Inst.new("ScreenGui"), premote, function()
+					return 0
+				end, {})
+				local c0 = fired()
+				cold:OpenPen({ Kind = "animal", Species = "Buffalo" })
+				check(
+					"enclos-clic : sans vue en memoire, une seule demande « view »",
+					fired() == c0 + 1 and (rawget(premote, "_firedServer"))[c0 + 1][1].action == "view"
+				)
+				cold:OnView(zview)
+				check(
+					"enclos-clic : la vue arrivee affiche l'habitat de l'enclos",
+					cold.root:FindFirstChild("HabitatTitle", true) ~= nil
+				)
+				cold:Close()
 			end
 			-- construire
 			zroot:FindFirstChild("Tabs"):FindFirstChild("Tab_build").Activated:Fire()
@@ -3320,7 +4266,11 @@ do
 				"zoo ui : calendrier, GRATUIT reclame le jour 1",
 				click("GRATUIT") and lastZoo().action == "calendarClaim" and lastZoo().day == 1
 			)
-			check("zoo ui : 30 jours listes", find("JOUR 10") ~= nil and find("PAYANT R$") ~= nil)
+			-- calendrier de retour : l'offre Robux du jour 6 est masquee (« BIENTÔT » au lieu de « PAYANT R$ »)
+			check(
+				"zoo ui : 30 jours listes",
+				find("JOUR 10") ~= nil and find("BIENTÔT") ~= nil and find("PAYANT R$") == nil
+			)
 			-- retour serveur
 			UpdateRemote.OnClientEvent:Fire(
 				"ZooResult",
@@ -3342,11 +4292,77 @@ do
 			local before = #zlog
 			advance(9)
 			check("zoo ui : rafraichissement periodique de la vue", #zlog > before and lastZoo().action == "view")
+			LaunchM.Flags.ZOO_TABS_ADVANCED = false
 			zroot:FindFirstChild("Close").Activated:Fire()
 			advance(0.1)
 			local afterClose = #zlog
 			advance(10)
 			check("zoo ui : fermee, plus aucune requete", zroot.Visible == false and #zlog == afterClose)
+			-- CALENDRIER DE RETOUR (Jeu-2-Rodeo-IMPL-CALENDRIER.md) : tuile du bateau, panneau, 30 cases, reclamation =
+			-- seulement { action = "returnClaim", day } ; pastille rouge quand un jour est a reclamer ; ZOO_TABS_ADVANCED reste faux
+			do
+				local calBtn = gui:FindFirstChild("CalendarButton")
+				check("calendrier ui : tuile « Calendrier » au bateau", calBtn ~= nil and calBtn.Text == "Calendrier")
+				UpdateRemote.OnClientEvent:Fire("Progress", { Coins = 100000, Calendar = { Ready = 2, Streak = 1 } })
+				advance(0.05)
+				local badge = calBtn and calBtn:FindFirstChild("Badge")
+				check(
+					"calendrier ui : pastille rouge quand un jour est a reclamer",
+					badge ~= nil and badge.Visible == true
+				)
+				calBtn.Activated:Fire()
+				advance(0.1)
+				local cpanel = gui:FindFirstChild("CalendarPanel")
+				check(
+					"calendrier ui : panneau ouvert, vue demandee au serveur, zoo avance toujours masque",
+					cpanel ~= nil
+						and cpanel.Visible == true
+						and lastZoo().action == "view"
+						and LaunchM.Flags.ZOO_TABS_ADVANCED == false
+				)
+				UpdateRemote.OnClientEvent:Fire("ZooView", ZAct.view(zs, { now = t0 + 8 * 86400, rewardMult = 1 }))
+				advance(0.1)
+				local grid = cpanel and cpanel:FindFirstChild("Grid")
+				local cells = 0
+				for d = 1, 30 do
+					if grid and grid:FindFirstChild("Day" .. d) then
+						cells += 1
+					end
+				end
+				check("calendrier ui : 30 cases dessinees", cells == 30)
+				local claimBtn = cpanel and cpanel:FindFirstChild("ClaimButton")
+				check(
+					"calendrier ui : bouton principal = jour a reclamer, pieces affichees",
+					claimBtn ~= nil and claimBtn.Text:find("RÉCLAMER LE JOUR", 1, true) ~= nil
+				)
+				local n0 = #zlog
+				claimBtn.Activated:Fire()
+				advance(0.05)
+				local req = lastZoo()
+				check(
+					"calendrier ui : reclamation = { action, day } seulement (aucun montant)",
+					#zlog == n0 + 1
+						and req.action == "returnClaim"
+						and type(req.day) == "number"
+						and req.gained == nil
+						and req.coins == nil
+				)
+				claimBtn.Activated:Fire()
+				advance(0.05)
+				check("calendrier ui : double clic = une seule demande", #zlog == n0 + 1)
+				UpdateRemote.OnClientEvent:Fire("ZooResult", { Action = "returnClaim", Ok = true, Gained = 40 })
+				advance(0.05)
+				local robux = false
+				for _, d in ipairs(cpanel:GetDescendants()) do
+					if (d.ClassName == "TextButton" or d.ClassName == "TextLabel") and d.Text:find("R$", 1, true) then
+						robux = true
+					end
+				end
+				check("calendrier ui : aucune mention Robux dans le panneau", not robux)
+				cpanel:FindFirstChild("Close").Activated:Fire()
+				advance(0.1)
+				check("calendrier ui : la croix ferme le panneau", cpanel.Visible == false)
+			end
 		end
 		check("client : aucune erreur d'interface", #warnings == before)
 	end
@@ -3447,7 +4463,7 @@ do
 		"offre Missed : la course reste gelee (position inchangee, aucune fin)",
 		math.abs(rootZ(hal) - zOffer) < 1 and #events(hal, "RunEnded") == 0 and #events(hal, "Remount") == remounts0
 	)
-	-- (e) revive en pieces apres Missed : meme recul de 25 m que pour les autres defaites
+	-- (e) revive en pieces apres Missed : meme recul (40 m, R30) que pour les autres defaites
 	fire(RunRemote, hal, "ReviveCoins")
 	advance(1 / 60)
 	local rv = events(hal, "Revived")
@@ -3457,8 +4473,9 @@ do
 	)
 	local back = rootZ(hal) - zOffer -- le joueur court vers -Z : reculer = Z plus grand
 	check(
-		"revive apres Missed : cavalier remis en selle 25 m en arriere (" .. tostring(back) .. " m)",
-		back > 20 and back < 28
+		-- refonte A (R30) : reapparition 40 m derriere le point de chute (Revive.BACK), plus 25 m
+		"revive apres Missed : cavalier remis en selle 40 m en arriere (" .. tostring(back) .. " m)",
+		back >= 39 and back < 45
 	)
 	check("revive apres Missed : la course reprend", #events(hal, "RunEnded") == 0)
 	-- (d) deuxieme animal rate : la raison de fin est bien Missed (seconde chance en pieces deja utilisee)
@@ -3505,6 +4522,11 @@ do
 			break
 		end
 	end
+	-- STRICT : un joueur passif doit perdre dans les 240 s ; sinon la piste est trop clemente (vrai signal) et on echoue
+	check(
+		"defaite observee en 240 s (joueur passif : offre Continuer puis fin de course)",
+		offerAt ~= nil and endedAt ~= nil
+	)
 	if offerAt and endedAt then
 		check("defaite : raison = Obstacle (joueur passif)", events(ned, "RunEnded")[1][3].Reason == "Obstacle")
 		local offers = events(ned, "ReviveOffer")
@@ -3512,9 +4534,11 @@ do
 			"revive : offre d'achat envoyee a la defaite (produit Revive)",
 			#offers == 1 and offers[1][3].ProductId == 3740428299
 		)
-		check("revive : la fin de course attend la fin de l'offre (25 s)", endedAt - offerAt >= 24)
-	else
-		print("  defaite : pas de fin de course observee en 240 s : controle ignore")
+		check(
+			"revive : la fin de course attend la fin de l'offre (10 s, ni plus ni beaucoup moins)",
+			endedAt - offerAt >= 9.5 and endedAt - offerAt <= 12
+		)
+		check("revive : l'offre annonce 10 s au client", offers[1][3].Seconds == 10)
 	end
 end
 
@@ -3552,7 +4576,7 @@ do
 	local refusal = events(noObj, "Message")
 	check(
 		"zone : Jungle refusee sans les 5 niveaux de la Jungle (message objectifs, solde intact)",
-		refusal[#refusal][3]:find("objectifs de l'île non terminés", 1, true) ~= nil
+		refusal[#refusal][3]:find("objectifs de l’île non terminés", 1, true) ~= nil
 			and refusal[#refusal][3]:find("Jungle", 1, true) ~= nil
 			and (function()
 				local pv = events(noObj, "Progress")
@@ -3591,7 +4615,7 @@ do
 	local pendView2 = events(pend2, "Progress")
 	check("boss en attente : aucun second versement a la reconnexion", pendView2[#pendView2][3].Coins == 310)
 	leave(pend2)
-	seedHub(9009, 500, 3, true)
+	seedHub(9009, 4100, 3, true) -- couts v95 (R11) : Jungle 4 000 pieces
 	local hal2 = join(9009, "Ivo")
 	advance(1.5)
 	local h = lastHub(hal2)
@@ -3604,14 +4628,46 @@ do
 	local hubs = workspace.WildRushWorld:FindFirstChild("Hubs")
 	local boat = hubs and hubs:FindFirstChild("Boat9009")
 	check(
-		"bateau : modele construit (coque, pont, enveloppe, enclos)",
+		"bateau : modele construit (coque, pont, canon de depart, ciel, enclos) : refonte C1",
 		boat ~= nil
-			and boat:FindFirstChild("Hull") ~= nil
-			and boat:FindFirstChild("Envelope") ~= nil
+			and boat:FindFirstChild("BoatHull") ~= nil
+			and boat.BoatHull:FindFirstChild("Deck") ~= nil
+			and boat:FindFirstChild("LaunchCannon") ~= nil
+			and boat.LaunchCannon:FindFirstChild("Barrel") ~= nil
+			and boat:FindFirstChild("Sky") ~= nil
 			and boat:FindFirstChild("Pen") ~= nil
 	)
-	local envelope1 = boat and boat:FindFirstChild("Envelope")
-	local size1 = envelope1 and envelope1.Size.X
+	local function flagCount(b)
+		local n = 0
+		for _, c in ipairs(b and b:FindFirstChild("BoatHull") and b.BoatHull:GetChildren() or {}) do
+			if c.Name == "Flag" then
+				n += 1
+			end
+		end
+		return n
+	end
+	local size1 = flagCount(boat)
+	check(
+		"bateau (BoatFactory reel, faux moteur) : parcelles completes et budget de pieces tenu",
+		boat ~= nil
+			and (function()
+				local pens, animals, bounded = 0, 0, true
+				for _, c in ipairs(boat:GetChildren()) do
+					if c.Name == "Pen" then
+						pens += 1
+					elseif c:GetAttribute("HubPen") ~= nil then
+						animals += 1
+						bounded = bounded
+							and type(c:GetAttribute("HubWanderHX")) == "number"
+							and c:GetAttribute("HubWanderHX") >= 0
+							and c:GetAttribute("HubWanderHZ") >= 0
+					end
+				end
+				return pens == boat:GetAttribute("PenSlots")
+					and boat:GetAttribute("PartCount") <= boat:GetAttribute("PartBudget")
+					and bounded
+			end)()
+	)
 	-- zone sautee : refusee
 	local ZoneUnlockRemote, HubEnterRemote = Remotes.ZoneUnlock, Remotes.HubEnter
 	fire(ZoneUnlockRemote, hal2, "Glacier") -- lot 3 : zone 3 du bateau (ancien Desert, renommee par rang)
@@ -3620,7 +4676,7 @@ do
 		"zone : saut de zone refuse (message)",
 		events(hal2, "Message")[#events(hal2, "Message")][3]:find("impossible") ~= nil
 	)
-	-- zone suivante : 400 pieces, 2 ameliorations (ok avec le profil seede)
+	-- zone suivante : 4 000 pieces (v95), 2 ameliorations (ok avec le profil seede)
 	fire(ZoneUnlockRemote, hal2, "Jungle")
 	advance(0.5)
 	local view = lastHub(hal2)
@@ -3629,18 +4685,22 @@ do
 	check("zone : Jungle ouverte, 100 pieces restantes", pv ~= nil and pv.Coins == 100)
 	local hubsAfter = workspace.WildRushWorld:FindFirstChild("Hubs")
 	local boat2 = hubsAfter and hubsAfter:FindFirstChild("Boat9009")
-	local size2 = boat2 and boat2:FindFirstChild("Envelope") and boat2:FindFirstChild("Envelope").Size.X
-	check("bateau : enveloppe plus grande apres ouverture", size1 ~= nil and size2 ~= nil and size2 > size1)
+	local size2 = flagCount(boat2)
+	check("bateau : un fanion de plus apres ouverture d'une zone", size1 > 0 and size2 == size1 + 1)
 	check(
-		"bateau : niveau 1 = 3 enclos seulement (pas encore 8)",
+		"bateau : niveau 1 = 3 enclos seulement (pas encore 8), parcelles libres pour completer la rangee",
 		(function()
-			local n = 0
+			local n, free = 0, 0
 			for _, c in ipairs(boat2:GetChildren()) do
 				if c.Name == "Pen" then
-					n += 1
+					if c:GetAttribute("Kind") == "free" then
+						free += 1
+					else
+						n += 1
+					end
 				end
 			end
-			return n == 3
+			return n == 3 and free == 3 and boat2:GetAttribute("PenCount") == 3
 		end)()
 	)
 	-- retour en course depuis le bateau : canon
@@ -3706,7 +4766,7 @@ do
 				and rawget(m, "_parent").Name == "Segment"
 				and m.Name ~= "Runaway"
 			then
-				table.insert(out, { m, m:GetPivot().Position.X })
+				table.insert(out, { m, wildPos(m).X })
 			end
 		end
 		return out
@@ -3717,7 +4777,7 @@ do
 	for _, pair in ipairs(before) do
 		if pair[1].Parent ~= nil then
 			total += 1
-			if math.abs(pair[1]:GetPivot().Position.X - pair[2]) > 0.05 then
+			if math.abs(wildPos(pair[1]).X - pair[2]) > 0.05 then
 				moved += 1
 			end
 		end
@@ -3754,7 +4814,7 @@ do
 			and lp.Level ~= nil
 			and lp.Level.Id == 1
 			and lp.Level.Objectives[1].Kind == "Explorations"
-			and lp.Level.Objectives[1].Target == 4
+			and lp.Level.Objectives[1].Target == 2 -- tables v95 : 2 explorations au niveau 1 (etait 4)
 	)
 end
 
@@ -3863,13 +4923,13 @@ do
 		r ~= nil and r.Ok == true and r.Cost == 320 and coinsOf(zed) == coins0 - 320
 	)
 	check("zoo : habitat Lion niveau 2 dans la vue", zview(zed).Habitats.Lion.Niveau == 2)
-	-- ancien remote ZooUpgrade redirige vers le zoo evolutif
+	-- second habitat (ancien remote ZooUpgrade supprime en v107 : le zoo n'a plus qu'une entree, ZooAction)
 	advance(0.3)
 	local coins1 = coinsOf(zed)
-	fire(Remotes.ZooUpgrade, zed, "Buffalo")
+	fire(Remotes.ZooAction, zed, { action = "upgrade", species = "Buffalo" })
 	advance(0.4)
 	check(
-		"zoo : ZooUpgrade (ancienne interface) passe par le zoo evolutif",
+		"zoo : ZooAction upgrade Buffalo (prix serveur 80)",
 		zview(zed).Habitats.Buffalo.Niveau == 2 and coinsOf(zed) == coins1 - 80
 	)
 
@@ -3942,8 +5002,9 @@ do
 		fire(Remotes.ZooAction, zed, { action = "calendarReward", day = 1 })
 		advance(0.5)
 		check(
-			"calendrier : recompense du jour 1 = montant serveur (100 x mult. d'ile), une seule fois",
-			c1 - c0 >= 100 and c1 - c0 <= 320 and coinsOf(zed) == c1
+			-- (montant du jour 1 reduit de 100 a 40 par le calendrier de retour ; borne haute = 40 x 3,2)
+			"calendrier : recompense du jour 1 = montant serveur (40 x mult. d’ile), une seule fois",
+			c1 - c0 >= 40 and c1 - c0 <= 128 and coinsOf(zed) == c1
 		)
 	end
 	-- spam : cadence limitee
@@ -4082,7 +5143,7 @@ do
 		rbad ~= nil and rbad.Ok == false and rbad.Reason == "name_banned" and zview(nia).NameCredits == 1
 	)
 	advance(0.3)
-	fire(Remotes.ZooAction, nia, { action = "rename", name = "  Zoo   de Nia " })
+	fire(Remotes.ZooAction, nia, { action = "rename", name = "  Zoo de Nia " })
 	advance(0.6)
 	local rok = zresult(nia)
 	check(
@@ -5023,11 +6084,12 @@ do
 			Coins = 0,
 			Discovered = { table.unpack(SAVANNA_TEN) },
 			CapturedSpecies = { table.unpack(SAVANNA_TEN) },
-			Explorations = 20, -- lot 4 : le niveau 5 de la Savane demande 20 explorations
+			Explorations = 20, -- anciens compteurs globaux (migration des niveaux 1 a 4)
 			RunMax = { DistinctAnimals = 4, Distance = 0, Swaps = 0 },
+			IslandStats = savannaL5Stats(), -- tables v95 : niveau 5 de la Savane rempli hors boss
 			BestDistance = 0,
 			ZoneUnlocked = { "Savanna" },
-			Variants = { "Buffalo_Base" },
+			Variants = { table.unpack(SAVANNA_L5_VARIANTS) },
 		}
 		for k, v in pairs(extra or {}) do
 			profile[k] = v
@@ -5037,6 +6099,15 @@ do
 	local function store(userId, profile)
 		dsData["WildRush_PlayerData_V2"] = dsData["WildRush_PlayerData_V2"] or {}
 		dsData["WildRush_PlayerData_V2"]["Player_" .. userId] = profile
+		-- IMPL-HABITATS-NIVEAUX : zoo a la hauteur des niveaux remplis (Savane 20, Jungle 26 ameliorations)
+		local levels = {}
+		for id, l in pairs(SAVANNA_ZOO_20) do
+			levels[id] = l
+		end
+		for id, l in pairs(JUNGLE_ZOO_26) do
+			levels[id] = l
+		end
+		seedZoo(userId, levels)
 	end
 	local savannaDone = { "BuffleAlpha", "ElephantAncestral", "LionAncestral" }
 	local function with(list, ...)
@@ -5218,14 +6289,15 @@ do
 			Explorations = 40,
 			CoinsEarned = 12000,
 			RunMax = { DistinctAnimals = 10, Distance = 3000, Swaps = 10, Survival = 60, CleanRuns = 3 },
-			-- lot 4 : compteurs par ile de la Jungle (niveau 5 : 5 explorations de 3000 m, 3 avec 10 changements, 40 explorations)
+			-- tables v95 (R12) : niveau 5 de la Jungle = 160 explorations, 36 000 pieces, 10 explorations de 3 000 m, 6 avec 10
+			-- changements (etait 40 / 12 000 / 5 / 3) ; v103 : 260 explorations cumulees (160 avant), le reste inchange
 			IslandStats = {
 				Jungle = {
-					Explorations = 40,
-					CoinsEarned = 12000,
-					RunMax = { DistinctAnimals = 10, Distance = 3000, Swaps = 10, Survival = 60, CleanRuns = 3 },
-					DistRuns = { ["3000"] = 5 },
-					SwapRuns = { ["10"] = 3 },
+					Explorations = 260,
+					CoinsEarned = 36000,
+					RunMax = { DistinctAnimals = 10, Distance = 3000, Swaps = 10, Survival = 60, CleanRuns = 8 },
+					DistRuns = { ["3000"] = 10 },
+					SwapRuns = { ["10"] = 6 },
 				},
 			},
 		})
@@ -5274,8 +6346,8 @@ do
 		zoneNames["Jungle"]
 			and zoneNames["Montagnes glacées"]
 			and zoneNames["Terrains polaires"]
-			and zoneNames["Antique : Olympe"]
-			and zoneNames["Antique : Grande Muraille"]
+			and zoneNames["Antique : Olympe"]
+			and zoneNames["Antique : Grande Muraille"]
 	)
 	check(
 		"iles : aucune zone en sommeil annoncee",
@@ -5359,6 +6431,10 @@ do
 	check(
 		"tutoriel : le hub est cache pendant la course (aucun ecran de hub avant de courir)",
 		#hubs >= 1 and hubs[#hubs][3].Enabled == false
+	)
+	check(
+		"tutoriel : l'entree au hub annonce le depart automatique (Hub.Tutorial = true : le client masque le hub, G6)",
+		#hubs >= 2 and hubs[1][3].Enabled == true and hubs[1][3].Tutorial == true
 	)
 	check(
 		"tutoriel : aucune etape du zoo : pas de vue du zoo, pas de halo, pas de bouton SUITE (Ack/Hint/Place absents)",
@@ -5474,9 +6550,17 @@ do
 		"tutoriel : record de distance non credite par l'entrainement",
 		saved ~= nil and (saved.BestDistance or 0) == 0
 	)
-	check("tutoriel : animal capture enregistre dans la collection", saved ~= nil and #saved.Discovered == 2)
+	-- regle changee (retour v95, R3) : la lecon est le Buffle deja possede ; le tutoriel ne debloque AUCUNE espece
+	check(
+		"tutoriel : aucune nouvelle espece ni variante (seul le Buffle reste possede)",
+		saved ~= nil
+			and #saved.Discovered == 1
+			and saved.Discovered[1] == "Buffalo"
+			and #saved.Variants == 1
+			and saved.Variants[1] == "Buffalo_Base"
+	)
 	local lesson = saved and saved.Tutorial and saved.Tutorial.Species or ""
-	check("tutoriel : espece de la lecon retenue (non possedee au depart)", lesson ~= "" and lesson ~= "Buffalo")
+	check("tutoriel : espece de la lecon = Buffle (monture de depart)", lesson == "Buffalo")
 	-- bonus de depart EXISTANT : une seule fois (drapeau), aucune nouvelle recompense
 	check("tutoriel : bonus de depart verse une seule fois (drapeau)", has(flagsOf(9100), "CoinGrant"))
 	local coinsAfter = lastProgress(tim).Coins
@@ -5487,6 +6571,10 @@ do
 	check(
 		"tutoriel : retour au hub normal apres la fin",
 		events(tim, "Hub")[#events(tim, "Hub")][3].Enabled == true and tut(tim).Finished == true
+	)
+	check(
+		"tutoriel termine : le hub n'annonce plus de depart automatique (hub cliquable)",
+		events(tim, "Hub")[#events(tim, "Hub")][3].Tutorial == nil
 	)
 	local startsBefore = #events(tim, "RunStarted")
 	advance(2)
@@ -5505,8 +6593,36 @@ do
 		"tutoriel : termine = definitif (Skip et Practice ignores, pas de nouvelle course)",
 		tut(tim).Step == 14 and #events(tim, "RunStarted") == startsBefore + 1
 	)
+	-- retour v95 R4 : drapeaux d'interface (accueil des menus, premiere variante) vus UNE fois, dans profil.Tutorial.Flags
+	do
+		local coins0 = stored(9100) and stored(9100).Coins
+		fire(GuideRemote, tim, "Flags")
+		advance(0.2)
+		local f1 = events(tim, "GuideFlags")
+		check(
+			"guide : Flags renvoie MenuIntro = false au premier passage",
+			#f1 >= 1 and f1[#f1][3].MenuIntro == false and f1[#f1][3].VariantIntro == false
+		)
+		fire(GuideRemote, tim, "Seen", "MenuIntro")
+		fire(GuideRemote, tim, "Seen", "CoinGrant") -- nom non autorise : ignore (jamais un drapeau de recompense)
+		fire(GuideRemote, tim, "Seen", { "MenuIntro" })
+		advance(0.2)
+		local f2 = events(tim, "GuideFlags")
+		check(
+			"guide : Seen MenuIntro pose le drapeau",
+			f2[#f2][3].MenuIntro == true and f2[#f2][3].VariantIntro == false
+		)
+		check(
+			"guide : seul un drapeau d'interface est accepte, etape et pieces inchangees",
+			tut(tim).Step == 14 and (coins0 == nil or stored(9100) == nil or stored(9100).Coins == coins0)
+		)
+	end
 	leave(tim)
 	advance(0.5)
+	check(
+		"guide : drapeau MenuIntro sauvegarde dans profil.Tutorial.Flags (aucun nouveau DataStore)",
+		table.find(stored(9100).Tutorial.Flags, "MenuIntro") ~= nil
+	)
 	-- reconnexion apres la fin : ni course d'office ni bonus de nouveau
 	local coinsSaved = stored(9100).Coins
 	local again = join(9100, "Tim")
@@ -5579,9 +6695,9 @@ do
 	end
 	local cases = {
 		{ 9110, { Step = 1, Flags = {}, Replays = 0, Species = "" }, "ancien tutoriel a l'etape 1" },
-		{ 9111, { Step = 2, Flags = {}, Replays = 0, Species = "" }, "ancien tutoriel a l'etape 2 (zoo)" },
-		{ 9112, { Step = 7, Flags = {}, Replays = 0, Species = "Hyena" }, "ancien tutoriel a l'etape 7 (lasso)" },
-		{ 9113, { Step = 11, Flags = {}, Replays = 1, Species = "Ostrich" }, "ancien tutoriel a l'etape 11 (enclos)" },
+		{ 9111, { Step = 2, Flags = {}, Replays = 0, Species = "" }, "ancien tutoriel a l’etape 2 (zoo)" },
+		{ 9112, { Step = 7, Flags = {}, Replays = 0, Species = "Hyena" }, "ancien tutoriel a l’etape 7 (lasso)" },
+		{ 9113, { Step = 11, Flags = {}, Replays = 1, Species = "Ostrich" }, "ancien tutoriel a l’etape 11 (enclos)" },
 		{
 			9114,
 			{ Step = 13, Flags = { "CoinGrant" }, Replays = 0, Species = "Hyena" },
@@ -5597,15 +6713,15 @@ do
 			"migration : " .. c[3] .. " = termine",
 			tut(old) ~= nil and tut(old).Finished == true and tut(old).Step == 14
 		)
-		check("migration : " .. c[3] .. " : aucune course d'office, hub normal", #events(old, "RunStarted") == 0)
+		check("migration : " .. c[3] .. " : aucune course d’office, hub normal", #events(old, "RunStarted") == 0)
 		fire(RunRemote, old)
 		advance(0.3)
 		local oldStart = events(old, "RunStarted")
-		check("migration : " .. c[3] .. " : JOUER = course normale", #oldStart == 1 and oldStart[1][3].Tutorial ~= true)
+		check("migration : " .. c[3] .. " : JOUER = course normale", #oldStart == 1 and oldStart[1][3].Tutorial ~= true)
 		leave(old)
 		advance(0.5)
 		check(
-			"migration : " .. c[3] .. " : etat termine ecrit, champs conserves, aucune recompense versee ni reprise",
+			"migration : " .. c[3] .. " : etat termine ecrit, champs conserves, aucune recompense versee ni reprise",
 			stored(c[1]).Tutorial.Step == 14
 				and stored(c[1]).Tutorial.Species == c[2].Species
 				and stored(c[1]).Tutorial.Replays == c[2].Replays
@@ -6068,7 +7184,7 @@ do
 		advance(4.5) -- aucune vue : delai de 4 s
 		check(
 			"ZooUI : sans vue apres 4 s = Zoo indisponible + titre ZOO",
-			ui.stateText.Text == "Zoo indisponible : la sauvegarde n'a pas pu être chargée"
+			ui.stateText.Text == "Zoo indisponible : la sauvegarde n’a pas pu être chargée"
 				and ui.title.Text == "ZOO"
 				and ui.retryButton.Visible == true
 		)
@@ -6101,6 +7217,130 @@ do
 	end
 	studioFlag = nil
 	GameConfigModule.Pause.Zoo = savedPause
+end
+
+-- REFONTE A, cause (b) sur le VRAI serveur : un animal sauvage droit devant tue (raison « Animal ») ; pendant les 3 s de
+-- protection du depart, le meme contact ne tue pas.
+GameConfigModule.Hitbox.AnimalHalfWidth = savedAnimalHalfWidth
+do
+	local DS = "WildRush_PlayerData_V2"
+	dsData[DS] = dsData[DS] or {}
+	dsData[DS]["Player_9301"] = { Version = 2, Coins = 0, BestDistance = 0, ZoneUnlocked = { "Savanna" } }
+	local joe = join(9301, "Joe")
+	advance(1.5)
+	local root = joe.Character.HumanoidRootPart
+	local TrackM = fakeRequire(ServerScriptService:FindFirstChild("Services"):FindFirstChild("Track"))
+	local origLive = TrackM.LiveSegments
+	local originX = nil
+	TrackM.LiveSegments = function(self)
+		if self.Player ~= joe or not originX then
+			return origLive(self)
+		end
+		local pos = root.CFrame.Position
+		-- un zebre sauvage colle devant le cavalier, rien d'autre sur la piste
+		local spec = { Name = "Zebra", X = pos.X - originX, Z = pos.Z - 1 }
+		return { { Animals = { spec }, Obstacles = {}, Crates = {} } }
+	end
+	fire(RunRemote, joe)
+	advance(0.05)
+	originX = root.CFrame.Position.X
+	advance(1.5)
+	check(
+		"cause b : contact animal pendant la protection du depart : pas de defaite",
+		#events(joe, "ReviveOffer") == 0 and #events(joe, "RunEnded") == 0
+	)
+	advance(2.5)
+	local died = #events(joe, "ReviveOffer") > 0 or #events(joe, "RunEnded") > 0
+	check("cause b : apres la protection, percuter un animal sauvage tue", died)
+	if #events(joe, "RunEnded") == 0 then
+		fire(RunRemote, joe, "DeclineRevive")
+		advance(0.5)
+	end
+	local ended = events(joe, "RunEnded")
+	check("cause b : raison de fin = Animal", #ended >= 1 and ended[1][3].Reason == "Animal")
+	TrackM.LiveSegments = origLive
+end
+
+-- REFONTE A, R30 sur le VRAI serveur : revive juste devant un obstacle (jamais de mort), 40 m derriere l'obstacle mortel,
+-- protection de 3 s, deux revives enchaines, limite de 3 par course.
+do
+	local DS = "WildRush_PlayerData_V2"
+	dsData[DS] = dsData[DS] or {}
+	dsData[DS]["Player_9302"] = { Version = 2, Coins = 0, BestDistance = 0, ZoneUnlocked = { "Savanna" }, Revives = 5 }
+	local kim = join(9302, "Kim")
+	advance(1.5)
+	local root = kim.Character.HumanoidRootPart
+	local TrackM = fakeRequire(ServerScriptService:FindFirstChild("Services"):FindFirstChild("Track"))
+	local origLive = TrackM.LiveSegments
+	local obstacles = {}
+	local active = false
+	TrackM.LiveSegments = function(self)
+		if self.Player ~= kim or not active then
+			return origLive(self)
+		end
+		return { { Animals = {}, Obstacles = obstacles, Crates = {} } }
+	end
+	local originX
+	-- un rocher droit devant le cavalier (repere piste), a dz studs
+	local function rockAhead(dz)
+		local pos = root.CFrame.Position
+		local o = { X = pos.X - originX, Z = pos.Z - dz, W = 6, D = 5, H = 12, Kind = "Rock" }
+		table.insert(obstacles, o)
+		return o
+	end
+	fire(RunRemote, kim)
+	advance(0.05)
+	originX = root.CFrame.Position.X
+	active = true
+	-- R11 : 3 premieres secondes : aucune collision mortelle (zone de depart degagee)
+	advance(0.5)
+	local startRock = rockAhead(1)
+	advance(1)
+	check(
+		"depart : obstacle percute pendant les 3 premieres secondes : pas de mort",
+		#events(kim, "Revived") == 0 and #events(kim, "RunEnded") == 0 and #events(kim, "ReviveOffer") == 0
+	)
+	check("depart : l'obstacle s'efface (zone degagee)", startRock.Destroyed == true)
+	advance(2.2) -- fin de la protection du depart
+	local killer = rockAhead(1)
+	for _ = 1, 30 do
+		advance(1 / 60)
+		if #events(kim, "Revived") > 0 then
+			break
+		end
+	end
+	advance(1 / 60) -- pose du cavalier appliquee au pas suivant
+	local rv = events(kim, "Revived")
+	check("R30 : choc -> revive (credit)", #rv == 1 and #events(kim, "RunEnded") == 0)
+	check("R30 : protection annoncee (3 s)", #rv == 1 and rv[1][3].Protect == 3)
+	local back = root.CFrame.Position.Z - killer.Z
+	check("R30 : reapparition >= 40 m derriere l'obstacle mortel (" .. string.format("%.1f", back) .. ")", back >= 39.5)
+	check("R30 : l'obstacle mortel est degage (60 m)", killer.Destroyed == true)
+	advance(0.2)
+	-- revive juste devant un obstacle : pendant la protection, le contact ne tue jamais
+	rockAhead(1)
+	advance(1)
+	check("R30 : obstacle touche pendant la protection : pas de mort", #events(kim, "Revived") == 1)
+	check(
+		"R30 : ni offre ni fin pendant la protection",
+		#events(kim, "RunEnded") == 0 and #events(kim, "ReviveOffer") == 0
+	)
+	advance(2.5)
+	-- deuxieme revive enchaine
+	rockAhead(1)
+	advance(0.2)
+	check("R30 : deux revives enchaines", #events(kim, "Revived") == 2 and #events(kim, "RunEnded") == 0)
+	advance(3.5)
+	rockAhead(1)
+	advance(0.2)
+	check("R30 : troisieme revive", #events(kim, "Revived") == 3)
+	advance(3.5)
+	rockAhead(1)
+	advance(0.5)
+	check("R30 : limite de 3 revives par course", #events(kim, "Revived") == 3)
+	check("R30 : au-dela, la course se termine", #events(kim, "RunEnded") == 1)
+	active = false
+	TrackM.LiveSegments = origLive
 end
 
 for _, fn in ipairs(closeFns) do

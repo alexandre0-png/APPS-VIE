@@ -49,9 +49,10 @@ do
 	for level = 2, 9 do
 		table.insert(got, ZooIncome.upgradeCost("Buffalo", level))
 	end
+	-- courbe allegee (IMPL-HABITATS-NIVEAUX) : avant 80,160,280,480,800,1280,2000,3200 (total 8 280) ; meme controle exact
 	check(
-		"couts Savane Commun 80,160,280,480,800,1280,2000,3200",
-		table.concat(got, ",") == "80,160,280,480,800,1280,2000,3200"
+		"couts Savane Commun 80,160,240,360,520,720,1040,1440",
+		table.concat(got, ",") == "80,160,240,360,520,720,1040,1440"
 	)
 	check(
 		"niveau 1 et 10 : pas de cout",
@@ -175,7 +176,7 @@ do
 	for chest, hours in ipairs({ 4, 5, 6 }) do
 		local res, p = capped(chest - 1)
 		check(
-			("30 jours absent, coffre %d : plafond %d h, gain = %d h x 50 %%"):format(chest - 1, hours, hours),
+			("30 jours absent, coffre %d : plafond %d h, gain = %d h x 50 %%"):format(chest - 1, hours, hours),
 			res ~= nil
 				and res.capped
 				and res.minutes == hours * 60
@@ -272,7 +273,7 @@ do
 		Model.returnMessage({ Offline = { absentMinutes = 372, earned = 1234, capped = true, capMinutes = 240 } })
 	check(
 		"message de retour : duree, gain, plafond",
-		msg ~= nil and msg:find("6 h 12") ~= nil and msg:find("Plafond de 4 h") ~= nil
+		msg ~= nil and msg:find("6 h 12", 1, true) ~= nil and msg:find("Plafond de 4 h") ~= nil
 	)
 	check(
 		"message de retour : absent sans gain = rien",

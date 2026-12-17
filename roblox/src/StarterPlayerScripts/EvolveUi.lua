@@ -18,6 +18,11 @@ function EvolveUi.start(ctx)
 	end
 	local Config, E, EL, FONT = ctx.Config, ctx.Evolution, ctx.Layout, ctx.FONT or Enum.Font.GothamBold
 	local U = EL.UI
+	-- retours Studio 4 : icônes dessinées et cadre v4 (UiKit). Le « ✨ » du bouton à droite était retiré à l'affichage : il restait un carré vert vide.
+	local okKit, Kit = pcall(function()
+		return require(script.Parent:WaitForChild("UiKit", 5))
+	end)
+	Kit = okKit and type(Kit) == "table" and Kit or nil
 	local S = { alive = true, flow = EL.newFlow(), sig = nil, rowBtns = {}, conns = {}, fxToken = 0, lastPhase = "idle" }
 
 	local function make(class, props, parent)
@@ -48,6 +53,9 @@ function EvolveUi.start(ctx)
 		S.open = make("TextButton", { Name = "EvolveButton", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0.3, -96), Size = UDim2.fromOffset(44, 44), Text = "✨", Font = FONT, TextSize = 22, BackgroundColor3 = rgb(U.btnOn), TextColor3 = rgb(U.darkText), AutoButtonColor = true }, ctx.gui)
 		make("UICorner", { CornerRadius = UDim.new(0, 10) }, S.open)
 		make("UIStroke", { Color = Color3.fromRGB(20, 80, 40), Thickness = 2 }, S.open)
+		if Kit and Kit.icon(S.open, "sparkle", 30, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), name = "EvolveIcon" }) then
+			S.open.Text = ""
+		end
 		S.dot = make("Frame", { Name = "ReadyDot", Size = UDim2.fromOffset(10, 10), Position = UDim2.new(1, -9, 0, -1), BackgroundColor3 = rgb(U.ok), BorderSizePixel = 0, Visible = false }, S.open) -- pastille « un pet est prêt »
 		make("UICorner", { CornerRadius = UDim.new(1, 0) }, S.dot)
 
@@ -58,6 +66,12 @@ function EvolveUi.start(ctx)
 		S.sub = make("TextLabel", { Name = "Subtitle", BackgroundTransparency = 1, Font = FONT, TextSize = 13, Text = "", TextWrapped = true, TextColor3 = rgb(U.muted), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 31 }, S.root)
 		S.close = make("TextButton", { Name = "Close", Font = FONT, TextSize = 18, Text = "✕", BackgroundColor3 = rgb(U.btnCancel), TextColor3 = rgb(U.cancelText), AutoButtonColor = true, ZIndex = 32 }, S.root)
 		make("UICorner", { CornerRadius = UDim.new(0, 10) }, S.close)
+		if Kit and Kit.icon(S.close, "cross", 22, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), tint = U.cancelText, name = "CloseIcon" }) then
+			S.close.Text = "" -- « ✕ » s'affichait « ▯ »
+		end
+		if Kit then
+			Kit.window(S.root, ctx.UiStyle and ctx.UiStyle.ACCENT and ctx.UiStyle.ACCENT.dex or nil) -- même cadre de fenêtre que les menus v4
+		end
 		S.list = make("ScrollingFrame", { Name = "PetList", BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, CanvasSize = UDim2.fromOffset(0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 31 }, S.root)
 		make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, S.list)
 		S.detail = make("Frame", { Name = "Detail", BackgroundTransparency = 1, ZIndex = 31 }, S.root)
@@ -142,7 +156,12 @@ function EvolveUi.start(ctx)
 			local selected = S.flow.i == r.i
 			local b = make("TextButton", { Name = "Row" .. r.i, LayoutOrder = n, Size = UDim2.new(1, -8, 0, EL.ROW_H), Font = FONT, TextSize = 14, TextWrapped = true, Text = rowText(r), TextColor3 = rgb(rowColor(r.status)), BackgroundColor3 = rgb(selected and U.rowSel or U.row), AutoButtonColor = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 32 }, S.list)
 			make("UICorner", { CornerRadius = UDim.new(0, 10) }, b)
-			make("UIPadding", { PaddingLeft = UDim.new(0, 10) }, b)
+			make("UIPadding", { PaddingLeft = UDim.new(0, 16) }, b)
+			-- retours Studio 4 : filet vertical à la couleur de la rareté (lecture rapide de la liste)
+			local tc = Config.TIERS and Config.TIERS[r.tier] and Config.TIERS[r.tier].color
+			if tc then
+				make("Frame", { Name = "TierBar", Position = UDim2.new(0, -12, 0.15, 0), Size = UDim2.new(0, 4, 0.7, 0), BackgroundColor3 = tc, BorderSizePixel = 0, ZIndex = 33, Active = false }, b)
+			end
 			if selected then
 				make("UIStroke", { Color = rgb(U.panelStroke), Thickness = 2 }, b)
 			end
@@ -247,7 +266,7 @@ function EvolveUi.start(ctx)
 			end
 			local halo = make("Frame", { Name = "Halo", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(150, 150), BackgroundColor3 = Color3.fromRGB(255, 236, 140), BorderSizePixel = 0, ZIndex = 41 }, S.fx)
 			make("UICorner", { CornerRadius = UDim.new(1, 0) }, halo)
-			local pet = make("TextLabel", { Name = "Pet", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(120, 100), BackgroundTransparency = 1, Font = FONT, TextSize = 72, Text = "", ZIndex = 42 }, S.fx)
+			local pet = make("TextLabel", { Name = "Pet", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(120, 100), BackgroundTransparency = 1, Font = FONT, TextSize = 32, Text = "", ZIndex = 42 }, S.fx)
 			-- thème icônes : PNG de l'espèce ; sans PNG, rien à l'écran
 			local okUrl, petUrl = pcall(function()
 				local IconKeys = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("IconKeys"))
@@ -288,9 +307,22 @@ function EvolveUi.start(ctx)
 		end)
 	end
 
+	-- polish : une seule fenêtre à la fois (ctx.UiStyle = ReplicatedStorage/UiStyle, passé par Client) : ouvrir l'évolution ferme le menu, et inversement
+	local US = type(ctx.UiStyle) == "table" and ctx.UiStyle or nil
+	if US and ctx.player then
+		US.watchModal(ctx.player, "evolve", function()
+			if S.root.Visible and S.fx.Visible ~= true then -- jamais pendant l'animation d'évolution
+				S.root.Visible = false
+				EL.reset(S.flow)
+			end
+		end)
+	end
 	conn(S.open.Activated, function()
 		snd("click")
 		S.root.Visible = not S.root.Visible
+		if S.root.Visible and US and ctx.player then
+			US.claimModal(ctx.player, "evolve")
+		end
 		if S.root.Visible then
 			pcall(relayout)
 			S.sig = nil

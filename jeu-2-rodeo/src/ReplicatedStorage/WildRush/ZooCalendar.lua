@@ -56,7 +56,9 @@ function Calendar.view(state, now)
 			Name = d.Name,
 			Free = e.Free,
 			Price = e.Price,
-			Robux = e.Robux == true, -- clairement indique : achat payant en Robux
+			-- offre Robux : exposee seulement si mise en vente (ZooData.CalendarRobuxSale) ; sinon masquee (Locked)
+			Robux = e.Robux == true and e.Sale == true,
+			Locked = e.Robux == true and e.Sale ~= true,
 			Unlocked = e.Day <= today,
 			Done = cal.claimed[tostring(e.Day)] == true or cal.bought[tostring(e.Day)] == true,
 			Reward = e.Reward, -- pieces de base ; la vue du serveur les multiplie (RewardCoins)
@@ -143,7 +145,7 @@ function Calendar.buy(state, day, coins, now)
 		return { ok = false, reason = "free_item", coins = coins }
 	end
 	if e.Robux then
-		return { ok = false, reason = "robux_only", coins = coins }
+		return { ok = false, reason = "robux_only", coins = coins } -- vendue ou non, jamais payee en pieces
 	end
 	local key = tostring(day)
 	if state.calendar.bought[key] then

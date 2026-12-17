@@ -11,6 +11,8 @@ local RenderDiag = {}
 RenderDiag.Interval = 5 -- s entre deux lignes
 RenderDiag.Duration = 30 -- s de releves apres le depart
 RenderDiag.FirstDelay = 0.5 -- s : premiere ligne juste apres le depart (camera et decor poses)
+RenderDiag.EarlyDelay = 0.12 -- s : ligne precoce (R8 v95 « zone grise en rejouant vite » : etat juste apres RunStarted)
+RenderDiag.LookReach = 800 -- studs : portee du rayon « axe de la camera » (sol vise ou vide gris)
 RenderDiag.Near = 120 -- studs : rayon de comptage des pieces autour de la camera
 RenderDiag.GiantSize = 200 -- studs : une piece plus grande que ca pres de la camera est suspecte
 RenderDiag.Prefix = "[RenderDiag]"
@@ -91,6 +93,20 @@ function RenderDiag.verdict(s): { string }
 	if s.RayHit then
 		add("OCCLUDED_BY:" .. tostring(s.RayHit))
 	end
+	-- R8 v95 : « zone grise » = la camera de course ne voit que le ciel / le brouillard (aucun sol dans l'axe) ou aucune
+	-- piece de piste n'est encore la (piste en transit apres un depart rapide)
+	if s.InRun and not s.HubMode then
+		local why = {}
+		if s.LookGround == false then
+			table.insert(why, "NO_GROUND")
+		end
+		if s.TrackNear ~= nil and s.TrackNear == 0 then
+			table.insert(why, "NO_TRACK")
+		end
+		if #why > 0 then
+			add("GREY:" .. table.concat(why, "+"))
+		end
+	end
 	if s.InRun and s.SceneryMode ~= nil and s.SceneryMode ~= "run" then
 		add("DECOR_OFF")
 	end
@@ -151,12 +167,37 @@ function RenderDiag.format(s): string
 	add("vp", num(s.ViewW, 0) .. "x" .. num(s.ViewH, 0))
 	add("asp", num(s.Aspect, 2))
 	if s.Rig then
-		add("rig", "d" .. num(s.Rig.Distance, 1) .. "/" .. (s.Rig.Portrait and "port" or "land"))
+		-- v98 S5 : profil de camera complet (CameraRig.Profile) : d distance / mode / p elevation / f champ / ry cavalier a
+		-- l'ecran / see sol visible devant+derriere (studs) / nom du profil. A recopier avec une capture si l'angle deplait.
+		local r = s.Rig
+		add(
+			"rig",
+			"d"
+				.. num(r.Distance, 1)
+				.. "/"
+				.. (r.Portrait and "port" or "land")
+				.. "/p"
+				.. num(r.PitchDeg, 1)
+				.. "/f"
+				.. num(r.Fov, 1)
+				.. "/ry"
+				.. num(r.RiderScreenY, 2)
+				.. "/see"
+				.. num(r.SeeAhead, 0)
+				.. "+"
+				.. num(r.SeeBehind, 0)
+				.. "/"
+				.. tostring(r.Profile or "?")
+		)
 	else
 		add("rig", "?")
 	end
 	add("cam", vec(s.Cam))
 	add("look", vec(s.Look, 2))
+	-- elevation reelle de l'axe de la camera (degres sous l'horizontale), lue sur la CFrame : verifie le profil en jeu
+	if type(s.Look) == "table" and type(s.Look.y) == "number" then
+		add("pitch", num(math.deg(math.asin(math.clamp(-s.Look.y, -1, 1))), 1))
+	end
 	add("type", tostring(s.CameraType or "?"))
 	add("subj", tostring(s.Subject or "nil"))
 	add("fov", num(s.Fov, 1))
@@ -180,6 +221,7 @@ function RenderDiag.format(s): string
 	add("riderA", num(s.RiderAlpha, 2))
 	add("mount", s.MountFound and ("ok/A" .. num(s.MountAlpha, 2)) or "none")
 	add("ray", s.RayHit and tostring(s.RayHit) or "none")
+	add("lookhit", s.LookHit and tostring(s.LookHit) or (s.LookGround == false and "sky" or "?"))
 	add(
 		"decor",
 		tostring(s.SceneryMode or "?")
@@ -340,8 +382,24 @@ function RenderDiag.sample(ctx)
 			end
 		end
 	end
+	-- axe de la camera : premiere piece visee (sol de piste, decor) ; rien = ciel / brouillard (« zone grise »)
+	pcall(function()
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = exclude
+		local hit = workspace:Raycast(cf.Position, cf.LookVector * RenderDiag.LookReach, params)
+		s.LookGround = hit ~= nil and hit.Instance ~= nil
+		if s.LookGround then
+			s.LookHit = hit.Instance:GetFullName()
+				.. "@"
+				.. string.format("%.0f", (hit.Position - cf.Position).Magnitude)
+		end
+	end)
 	-- pieces proches de la camera (decor client + piste) ; pieces geantes ; camera DANS une piece
+	-- audit v100 : camera 40 deg / FOV 38 a ~170-250 studs du cavalier (v98 S5) : les pieces « proches » (sol, decor) se
+	-- comptent autour du CAVALIER (point vise) ; les pieces geantes et « camera dans une piece » restent autour de la camera.
 	local near, giant, inside = RenderDiag.Near, RenderDiag.GiantSize, 0
+	local center = root and root.Position or cf.Position
 	local function scan(folder)
 		local count, big = 0, 0
 		if not folder then
@@ -351,9 +409,11 @@ function RenderDiag.sample(ctx)
 			if d:IsA("BasePart") then
 				local size = d.Size
 				local reach = math.max(size.X, size.Y, size.Z) / 2
-				local dist = (d.Position - cf.Position).Magnitude
+				local dist = (d.Position - center).Magnitude
 				if dist - reach <= near and d.Transparency < 1 then
 					count += 1
+				end
+				if (d.Position - cf.Position).Magnitude - reach <= near and d.Transparency < 1 then
 					if reach * 2 > giant then
 						big += 1
 					end
@@ -408,9 +468,12 @@ function RenderDiag.sample(ctx)
 	s.PostFx = {}
 	for _, holder in ipairs({ lighting, camera }) do
 		for _, child in ipairs(holder:GetChildren()) do
+			-- v95 : les rayons de soleil discrets du jeu (WildRushSunRays, intensite <= SunRaysMax) ne voilent pas la scene
+			local ownRays = child.Name == "WildRushSunRays" and child:IsA("SunRaysEffect") and child.Intensity <= 0.1
 			if
 				(child:IsA("BlurEffect") or child:IsA("DepthOfFieldEffect") or child:IsA("SunRaysEffect"))
 				and child.Enabled
+				and not ownRays
 			then
 				table.insert(s.PostFx, child.ClassName .. (holder == camera and "@cam" or ""))
 			elseif holder == camera and child:IsA("PostEffect") and child.Enabled then
@@ -507,6 +570,18 @@ function RenderDiag.hubVerdict(s): { string }
 	if s.RiderShown then
 		table.insert(out, "RIDER_VISIBLE")
 	end
+	-- refonte C1 : zoo procedural (ZooDeck) : canon de depart present, parcelles completes, budget de pieces tenu
+	if s.BoatFound and s.BoatSource == "procedural" then
+		if not s.LaunchCannon then
+			table.insert(out, "NO_LAUNCH_CANNON")
+		end
+		if type(s.Slots) == "number" and (s.Pens or 0) ~= s.Slots then
+			table.insert(out, "PENS_MISSING")
+		end
+		if type(s.PartCount) == "number" and type(s.PartBudget) == "number" and s.PartCount > s.PartBudget then
+			table.insert(out, "PARTS_OVER")
+		end
+	end
 	return out
 end
 
@@ -526,7 +601,11 @@ function RenderDiag.hubFormat(s): string
 	add("boat", s.BoatFound and tostring(s.BoatSource or "?") or "none")
 	add("boatSize", vec(s.BoatSize))
 	add("penSize", vec(s.PenSize))
-	add("pens", tostring(s.Pens or 0))
+	add("pens", tostring(s.Pens or 0) .. "/" .. tostring(s.Slots or "?"))
+	add("free", tostring(s.Free or 0))
+	add("deckLen", num(s.DeckLen, 0))
+	add("scene", tostring(s.PartCount or "?") .. "/" .. tostring(s.PartBudget or "?"))
+	add("launchCannon", s.LaunchCannon and "1" or "0")
 	add("animals", tostring(s.Animals or 0))
 	add("camDist", num(s.CamDist, 0))
 	add("boatParts", tostring(s.BoatVisible or 0) .. "/" .. tostring(s.BoatParts or 0))
@@ -570,8 +649,15 @@ function RenderDiag.hubSample(ctx)
 	s.BoatFound = boat ~= nil
 	if boat then
 		s.BoatSource = boat:GetAttribute("BoatSource")
-		local stage = boat:FindFirstChild("BoatStage")
+		-- taille du bateau : coque seule (le ciel de nuages autour fausserait la mesure)
+		local stage = boat:FindFirstChild("BoatStage") or boat:FindFirstChild("BoatHull")
 		s.BoatSize = ext(stage or boat)
+		s.Slots = boat:GetAttribute("PenSlots")
+		s.Free = boat:GetAttribute("FreePens")
+		s.DeckLen = boat:GetAttribute("DeckLength")
+		s.PartCount = boat:GetAttribute("PartCount")
+		s.PartBudget = boat:GetAttribute("PartBudget")
+		s.LaunchCannon = boat:FindFirstChild("LaunchCannon") ~= nil
 		local total, visible, pens, animals = 0, 0, 0, 0
 		for _, d in ipairs(boat:GetDescendants()) do
 			if d:IsA("BasePart") then
@@ -593,7 +679,7 @@ function RenderDiag.hubSample(ctx)
 		end
 		s.BoatParts, s.BoatVisible, s.Pens, s.Animals = total, visible, pens, animals
 		local okPos, pos = pcall(function()
-			return boat:GetBoundingBox().Position
+			return (stage or boat):GetBoundingBox().Position
 		end)
 		if okPos and pos and camera then
 			s.CamDist = (camera.CFrame.Position - pos).Magnitude
@@ -636,6 +722,28 @@ local function isEnabled()
 	return RenderDiag.enabled(ok and attr or nil)
 end
 
+-- FLUIDITE (C) : ligne « [Perf] » toutes les PerfInterval s pendant TOUTE la course (cadence moyenne / mini sur 5 s,
+-- sauvages animes, rigs, pieces de decor, particules par seconde) : l'utilisateur copie ces lignes depuis l'Output.
+RenderDiag.PerfInterval = 10
+
+local function perfLine(ctx)
+	local PerfStats = require(game:GetService("ReplicatedStorage"):WaitForChild("WildRush"):WaitForChild("PerfStats"))
+	local perf = PerfStats.shared
+	local counts = table.clone(perf.Counts)
+	local scen = ctx.Scenery and ctx.Scenery.stats and ctx.Scenery.stats()
+	if scen then
+		counts.Parts = (scen.Parts or 0) + (scen.Horizon or 0)
+	end
+	local rate = 0
+	for _, d in ipairs(workspace:GetDescendants()) do
+		if d:IsA("ParticleEmitter") and d.Enabled then
+			rate += d.Rate
+		end
+	end
+	counts.Particles = rate
+	return PerfStats.format(PerfStats.summary(perf, os.clock()), counts)
+end
+
 -- Depart d'une course : une ligne tout de suite, puis toutes les Interval s pendant Duration s (une nouvelle course relance).
 function RenderDiag.start(ctx)
 	if not isEnabled() then
@@ -650,7 +758,24 @@ function RenderDiag.start(ctx)
 		return state.ErrorsTotal - errors0
 	end
 	task.spawn(function()
-		task.wait(RenderDiag.FirstDelay) -- laisse le client poser la camera et le decor de la course
+		while state.Token == token do
+			task.wait(RenderDiag.PerfInterval)
+			if state.Token ~= token or not isEnabled() then
+				return
+			end
+			local okP, line = pcall(perfLine, ctx)
+			print(okP and line or ("[Perf] releve en erreur : " .. tostring(line)))
+		end
+	end)
+	task.spawn(function()
+		task.wait(RenderDiag.EarlyDelay) -- ligne precoce : la piste du nouveau run est-elle deja la ? (R8 v95)
+		if state.Token == token and isEnabled() then
+			local okE, early = pcall(function()
+				return RenderDiag.format(RenderDiag.sample(ctx))
+			end)
+			print(okE and early or (RenderDiag.Prefix .. " releve en erreur : " .. tostring(early)))
+		end
+		task.wait(math.max(RenderDiag.FirstDelay - RenderDiag.EarlyDelay, 0)) -- camera et decor poses
 		local elapsed = 0
 		while state.Token == token and elapsed <= RenderDiag.Duration do
 			if not isEnabled() then

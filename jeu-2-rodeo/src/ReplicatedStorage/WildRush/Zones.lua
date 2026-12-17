@@ -5,7 +5,7 @@ local Zones = {}
 
 Zones.Savanna = {
 	{ Id = "Plaine", Name = "Plaine des buffles", From = 0 },
-	{ Id = "PointDeau", Name = "Point d'eau", From = 1000 },
+	{ Id = "PointDeau", Name = "Point d’eau", From = 1000 },
 	{ Id = "Falaises", Name = "Falaises rouges", From = 2000 },
 	{ Id = "SavaneSeche", Name = "Savane sèche", From = 3000 },
 }

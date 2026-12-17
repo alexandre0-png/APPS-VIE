@@ -13,69 +13,120 @@ local player = Players.LocalPlayer
 local current = nil
 local TweenService2 = TweenService
 
--- Bannière de zone : glisse depuis le haut au passage d'un domaine (ou du retour à l'arène), puis disparaît. Pas au tout premier placement.
+-- Bannière de zone (refonte v3, UiStyle.BANNER) : petit bandeau en haut au centre, <= 6 % de la hauteur et <= 40 % de la largeur, titre seul (pas de
+-- sous-titre), 2,0 s (fondu 0,25 + 1,5 + 0,25). UNE fois par zone et par session (UiStyle.bannerShould) ; jamais pendant une cinématique (CineActive :
+-- elle présente déjà la zone), le tutoriel (carte d'étape visible), un autre bandeau, ni une fenêtre ouverte. Pas au tout premier placement.
+local UiStyle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiStyle"))
 local bannerGui = Instance.new("ScreenGui")
 bannerGui.Name = "ZoneBanner"
 bannerGui.ResetOnSpawn = false
 bannerGui.IgnoreGuiInset = false
+bannerGui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- UI adaptative : même repère que le HUD (emplacement des messages UiMsgSlot)
 bannerGui.DisplayOrder = 5
 local bannerFrame = Instance.new("Frame")
 bannerFrame.AnchorPoint = Vector2.new(0.5, 0)
-bannerFrame.Position = UDim2.new(0.5, 0, 0, -120)
-bannerFrame.Size = UDim2.fromOffset(340, 74)
+bannerFrame.Position = UDim2.new(0.5, 0, 0, UiStyle.BANNER.top)
+bannerFrame.Size = UDim2.fromOffset(300, 48)
 bannerFrame.BackgroundColor3 = Color3.fromRGB(20, 40, 30)
+bannerFrame.BackgroundTransparency = 1
+bannerFrame.Visible = false
 bannerFrame.Active = false
 bannerFrame.Parent = bannerGui
 local bCorner = Instance.new("UICorner")
-bCorner.CornerRadius = UDim.new(0, 18)
+bCorner.CornerRadius = UDim.new(0, UiStyle.RADIUS.card)
 bCorner.Parent = bannerFrame
 local bStroke = Instance.new("UIStroke")
-bStroke.Thickness = 4
+bStroke.Thickness = 2
+bStroke.Transparency = 1
 bStroke.Color = Color3.fromRGB(255, 210, 63)
 bStroke.Parent = bannerFrame
-local bGrad = Instance.new("UIGradient")
-bGrad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(130, 130, 130))
-bGrad.Rotation = 90
-bGrad.Parent = bannerFrame
 local bTitle = Instance.new("TextLabel")
 bTitle.BackgroundTransparency = 1
-bTitle.Position = UDim2.fromOffset(10, 6)
-bTitle.Size = UDim2.new(1, -20, 0, 36)
+bTitle.Position = UDim2.fromOffset(8, 0)
+bTitle.Size = UDim2.new(1, -16, 1, 0)
 bTitle.Font = Enum.Font.GothamBlack
 bTitle.TextScaled = true
-bTitle.TextStrokeTransparency = 0.2
+bTitle.TextTransparency = 1
+bTitle.TextStrokeTransparency = 1
 bTitle.Parent = bannerFrame
-local bSub = Instance.new("TextLabel")
-bSub.BackgroundTransparency = 1
-bSub.Position = UDim2.fromOffset(10, 44)
-bSub.Size = UDim2.new(1, -20, 0, 24)
-bSub.Font = Enum.Font.GothamBold
-bSub.TextSize = 13
-bSub.TextWrapped = true
-bSub.TextColor3 = Color3.fromRGB(225, 240, 230)
-bSub.Parent = bannerFrame
+local bTitleCap = Instance.new("UITextSizeConstraint") -- titre borné (<= 28 px, et <= 60 % de la hauteur du bandeau : UiStyle.bannerRect)
+bTitleCap.MaxTextSize, bTitleCap.MinTextSize = UiStyle.TITLE_MAX, 10
+bTitleCap.Parent = bTitle
 bannerGui.Parent = player:WaitForChild("PlayerGui")
 local bannerToken = 0
+local bannerSeen = {} -- zones déjà présentées pendant cette session
+local bannerUntil = 0
 
+-- Contexte qui interdit le bandeau : cinématique, tutoriel (carte d'étape « 🎯 Étape » de Client), un autre bandeau, une fenêtre ouverte.
+local function bannerCtx()
+	local pg = player:FindFirstChild("PlayerGui")
+	local ui = pg and pg:FindFirstChild("ChipeUI")
+	local panel = ui and ui:FindFirstChild("Panel")
+	local modal = player:GetAttribute(UiStyle.MODAL_ATTR)
+	return {
+		cine = player:GetAttribute("CineActive") == true,
+		tutorial = player:GetAttribute("TutoActive") == true,
+		banner = os.clock() < bannerUntil or os.clock() < (tonumber(player:GetAttribute("ToastBusyUntil")) or 0), -- UI adaptative : une notification occupe l'emplacement
+		modal = (panel ~= nil and panel.Visible) or (type(modal) == "string" and UiStyle.RELEASING[modal] == true),
+	}
+end
+
+local bannerRetry = { zone = nil }
 local function showBanner(zone)
 	local b = Config.zoneBanner(zone)
-	if not b then
+	local ctx = bannerCtx()
+	-- UI adaptative : une notification est à l'écran (emplacement unique des messages) : le bandeau attend sa fin (une seule nouvelle tentative, <= 4 s)
+	local toastWait = (tonumber(player:GetAttribute("ToastBusyUntil")) or 0) - os.clock()
+	if b and not bannerSeen[zone] and toastWait > 0 and toastWait <= 4 and bannerRetry.zone ~= zone and not ctx.cine and not ctx.tutorial and not ctx.modal then
+		bannerRetry.zone = zone
+		task.delay(toastWait + 0.2, function()
+			if current == zone then
+				showBanner(zone)
+			end
+			bannerRetry.zone = nil
+		end)
+		return
+	end
+	if not b or not UiStyle.bannerShould(bannerSeen, zone, bannerCtx()) then
 		return
 	end
 	bannerToken += 1
 	local token = bannerToken
+	local cam = workspace.CurrentCamera
+	local vs = cam and cam.ViewportSize or Vector2.new(900, 520)
+	local r = UiStyle.bannerRect(vs.X, vs.Y)
+	local B = UiStyle.BANNER
+	bannerFrame.Size = UDim2.fromOffset(r.w, r.h)
+	-- UI adaptative : le bandeau s'affiche dans l'emplacement unique des messages passagers publié par Client (jamais sur le HUD ni sur une notification)
+	local slot = player:GetAttribute("UiMsgSlot")
+	if typeof(slot) == "Rect" and slot.Width >= 60 and slot.Height >= 20 then
+		local w = math.min(r.w, slot.Width)
+		bannerFrame.AnchorPoint = Vector2.new(0, 0)
+		bannerFrame.Position = UDim2.fromOffset(math.floor(slot.Min.X + (slot.Width - w) / 2), math.floor(slot.Min.Y))
+		bannerFrame.Size = UDim2.fromOffset(w, math.min(r.h, slot.Height))
+	end
+	player:SetAttribute("ZoneBannerUntil", os.clock() + UiStyle.bannerDuration()) -- les notifications attendent la fin du bandeau
+	bTitleCap.MaxTextSize = r.text
 	bTitle.Text = b.title
 	bTitle.TextColor3 = b.color
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	local bx, bz = player:GetAttribute("BaseX"), player:GetAttribute("BaseZ")
-	local dist = (root and type(bx) == "number" and type(bz) == "number") and (Vector3.new(root.Position.X, 0, root.Position.Z) - Vector3.new(bx, 0, bz)).Magnitude or nil
-	bSub.Text = (dist and Config.zoneLine(zone, dist)) or b.sub
 	bStroke.Color = b.color
-	TweenService2:Create(bannerFrame, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 0, 70) }):Play()
-	task.delay(Config.ZONE_BANNER_SECONDS, function()
+	bannerUntil = os.clock() + UiStyle.bannerDuration()
+	bannerFrame.Visible = true
+	local function fade(t, dur)
+		local info = TweenInfo.new(dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		TweenService2:Create(bannerFrame, info, { BackgroundTransparency = t == 0 and 0.15 or 1 }):Play()
+		TweenService2:Create(bTitle, info, { TextTransparency = t, TextStrokeTransparency = t == 0 and 0.4 or 1 }):Play()
+		TweenService2:Create(bStroke, info, { Transparency = t }):Play()
+	end
+	fade(0, B.fadeIn)
+	task.delay(B.fadeIn + B.hold, function()
 		if token == bannerToken then
-			TweenService2:Create(bannerFrame, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.new(0.5, 0, 0, -120) }):Play()
+			fade(1, B.fadeOut)
+			task.delay(B.fadeOut, function()
+				if token == bannerToken then
+					bannerFrame.Visible = false
+				end
+			end)
 		end
 	end)
 end

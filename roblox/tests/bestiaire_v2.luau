@@ -1,6 +1,6 @@
 --!nocheck
 -- Tests du bestiaire v2 : 13 espèces ajoutées EN FIN (indices 79 à 91), 91 modèles v2 (Config.Assets.petsV2, drapeau petsV2Enabled), PNJ v2
--- (marchand, fermier, enfant, garde), poids du tapis (raretés de base -10 %). Chargement SIMULÉ (chargeur factice) : rien n'est vérifié dans Studio.
+-- (marchand, fermier, enfant, garde), poids de la table standard Config.ODDS.STANDARD (raretés de base -10 % essayé puis annulé). Chargement SIMULÉ (chargeur factice) : rien n'est vérifié dans Studio.
 -- Forme : `return function(env) ... end`, env = { check, suite, luau, fs }. Style : pas de `+=`, pas de `continue`, pas de math.atan2 ;
 -- aléa Park-Miller 48271 mod 2^31-1.
 return function(env)
@@ -306,9 +306,9 @@ return function(env)
 		T.bsrc:find('GetAttribute("TargetHeight")', 1, true) ~= nil and T.csrc:find('GetAttribute("TargetHeight")', 1, true) ~= nil and T.csrc:find('GetAttribute("ModelV2")', 1, true) ~= nil)
 
 	---------------------------------------------------------------- 5. Tirages et poids
-	suite("Bestiaire v2 : poids du tapis (inchangés), distribution des tirages, consommateurs")
+	suite("Bestiaire v2 : poids standard (Config.ODDS.STANDARD, inchangés), distribution des tirages, consommateurs")
 	local W0 = { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0, 0.00025 }
-	local nw, gw = full.BELT.weights.normal, full.BELT.weights.golden
+	local nw = full.ODDS.STANDARD
 	local function sum(t)
 		local s = 0
 		for _, x in ipairs(t) do
@@ -316,30 +316,36 @@ return function(env)
 		end
 		return s
 	end
-	T.ok = math.abs(sum(nw) - 100) < 1e-6 and math.abs(sum(gw) - 100) < 1e-6
+	T.ok = math.abs(sum(nw) - 100) < 1e-6 and full.BELT == nil
 	for r = 1, 10 do
 		if nw[r] ~= W0[r] then
 			T.ok = false
 		end
 	end
 	-- DÉCISION : la baisse demandée des raretés 1-3 (-10 %, reportée sur 5-7) cassait 18 tests de rythme des lots 9/16 (BESTIAIRE_V2_NOTES.md §3) : annulée.
-	check("Tapis standard INCHANGÉ (baisse des raretés de base essayée puis annulée : bandes de rythme des lots 9/16), total 100", T.ok and nw[9] == 0)
-	T.ok = true
-	for r = 3, 10 do
-		if nw[r] > 0 and (gw[r] / nw[r] < 2 or gw[r] / nw[r] > 2.5) then
-			T.ok = false
-		end
-	end
-	check("Tapis doré : x2 à x2,5 du standard sur Rare et au-delà (règle du lot 9), Exclusif jamais au tapis", T.ok and gw[9] == 0)
+	check("Table standard INCHANGÉE (baisse des raretés de base essayée puis annulée : bandes de rythme des lots 9/16), total 100", T.ok and nw[9] == 0)
 	T.ok = true
 	for r = 1, 10 do
 		if r ~= 9 and full.ODDS.REF[r] ~= nw[r] then
 			T.ok = false
 		end
 	end
-	check("Compteur « 1 sur N » : Config.ODDS.REF = tapis standard (r9 hors tapis)", T.ok)
-	-- tirage du tapis (Belt.pick sur les poids repliés) : 200 000 tirages Park-Miller
-	local Belt = loadMod("roblox/src/ReplicatedStorage/Belt.lua", "Belt", { require = function() return full end, script = { Parent = { WaitForChild = function(_, n) return n end } } })
+	check("Compteur « 1 sur N » : Config.ODDS.REF = table standard (r9 : événement)", T.ok)
+	-- tirage pondéré sur les poids repliés (foldWeights) : 200 000 tirages Park-Miller
+	local function pickTier(w, r)
+		local total = 0
+		for i = 1, #w do
+			total = total + w[i]
+		end
+		local x = r * total
+		for i = 1, #w do
+			x = x - w[i]
+			if x < 0 then
+				return i
+			end
+		end
+		return 1
+	end
 	local seed = 12345
 	local function rnd()
 		seed = (seed * 48271) % 2147483647
@@ -352,7 +358,7 @@ return function(env)
 	end
 	T.N = 200000
 	for _ = 1, T.N do
-		local t = Belt.pick(T.f, rnd())
+		local t = pickTier(T.f, rnd())
 		T.cnt[t] = T.cnt[t] + 1
 	end
 	T.ok, T.txt = true, ""
@@ -363,7 +369,7 @@ return function(env)
 			T.ok = false
 		end
 	end
-	check("Tapis : 200 000 tirages au poids attendu à ±0,35 pt (r1..r7 : " .. T.txt .. ")", T.ok)
+	check("Table standard : 200 000 tirages au poids attendu à ±0,35 pt (r1..r7 : " .. T.txt .. ")", T.ok)
 	-- tirage d'espèce : uniforme dans la rareté, les nouvelles espèces sont tirées
 	local Rules = loadMod("roblox/src/ServerScriptService/Rules.lua", "Rules").new(full)
 	T.byP = {}
@@ -383,8 +389,19 @@ return function(env)
 	check("Œuf Secret : 8 espèces (5 + Sphinx, Wendigo, Fenrir), chacune ~1/8 sur 80 000 tirages", T.ok and (T.byP[87] or 0) > 0 and (T.byP[89] or 0) > 0)
 	T.pool9 = full.speciesPool(9, nil)
 	T.pool10 = full.speciesPool(10, nil)
-	check("Exclusif : toujours 3 espèces d'événement (aucune nouvelle, hors fenêtre : aucune tirable) ; Divin : 6 espèces dont Dragon squelette et Faucheur",
-		#T.pool9 == 0 and #full.speciesPool(9, { halloween = true }) == 1 and #T.pool10 == 6 and T.pool10[5] == 90 and T.pool10[6] == 91)
+	-- 2026-12-16 : Séraphin-lion (75, printemps) et Dragon céleste (76, été) sont exclusifs à leur événement
+	T.pool10s = full.speciesPool(10, { spring = true })
+	T.has = function(t, v)
+		for _, x in ipairs(t) do
+			if x == v then
+				return true
+			end
+		end
+		return false
+	end
+	check("Exclusif : toujours 3 espèces d'événement (aucune nouvelle, hors fenêtre : aucune tirable) ; Divin : 4 espèces hors événement dont Dragon squelette et Faucheur, +Séraphin-lion au printemps",
+		#T.pool9 == 0 and #full.speciesPool(9, { halloween = true }) == 1 and #T.pool10 == 4 and T.pool10[3] == 90 and T.pool10[4] == 91
+			and #T.pool10s == 5 and T.has(T.pool10s, 75) and not T.has(T.pool10, 76))
 	check("Raretés par effectif : Légendaire 11, Mythique 12, Ultra Rare 11", #full.speciesPool(5) == 11 and #full.speciesPool(6) == 12 and #full.speciesPool(7) == 11)
 	-- consommateurs : combat, revente, vitrine, compteur
 	local Battle = loadMod("roblox/src/ReplicatedStorage/Battle.lua", "Battle", {

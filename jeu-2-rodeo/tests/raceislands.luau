@@ -86,11 +86,11 @@ check(
 		and Islands.next("Desert") == nil
 )
 for i, zone in ipairs(ZONES) do
-	check(zone .. " : meme rang dans le Dex et ZooData", Dex.IslandOrder[i] == zone and ZooData.Islands[i].Id == zone)
+	check(zone .. " : meme rang dans le Dex et ZooData", Dex.IslandOrder[i] == zone and ZooData.Islands[i].Id == zone)
 end
 for i, zone in ipairs(DORMANT) do
 	check(
-		zone .. " : region en sommeil conservee au Dex et a ZooData (apres les zones actives)",
+		zone .. " : region en sommeil conservee au Dex et a ZooData (apres les zones actives)",
 		Dex.IslandOrder[#ZONES + i] == zone and ZooData.Islands[#ZONES + i].Id == zone
 	)
 end
@@ -137,6 +137,7 @@ local RARITY: { [string]: string } = {
 	Bear = "Rare",
 	Lynx = "Rare",
 	Eagle = "Epic",
+	Bison = "Uncommon", -- atelier felins (hors tableau 10.2 : espece ajoutee, modele du lot « animaux autres »)
 	Seal = "Common",
 	ArcticFox = "Common",
 	Reindeer = "Common",
@@ -159,15 +160,16 @@ local RARITY: { [string]: string } = {
 	Kirin = "Epic",
 	Hydra = "Legendary",
 	ChineseDragon = "Legendary",
+	Camel = "Common", -- atelier felins (hors tableau 10.2)
 }
 local BEHAVIOURS = { wander = true, flee = true, charge = true, stay = true }
 local function allSpeciesOk(id: string, zone: string)
 	local c = Catalog.get(id)
 	local a = AnimalConfig.Animals[id]
 	local d, z = Dex.speciesById(id), ZooData.SpeciesById[id]
-	check(id .. " : Catalog (region du Dex)", c ~= nil and c.Island == zone)
+	check(id .. " : Catalog (region du Dex)", c ~= nil and c.Island == zone)
 	check(
-		id .. " : AnimalConfig (zone, couleur, selle, pouvoir, comportement)",
+		id .. " : AnimalConfig (zone, couleur, selle, pouvoir, comportement)",
 		a ~= nil
 			and a.Zone == zone
 			and #a.Color == 3
@@ -178,29 +180,26 @@ local function allSpeciesOk(id: string, zone: string)
 	)
 	if a and c then
 		check(
-			id .. " : capacite valide et Breaks coherent",
+			id .. " : capacite valide et Breaks coherent",
 			Capacity.valid(a) and (Capacity.BREAK_KINDS[c.CapacityId] == true) == (a.Breaks == true)
 		)
-		check(
-			id .. " : plafonds (ZooPerMin <= 14, vitesse <= 58)",
-			a.ZooPerMin <= 14 and a.Speed <= 58
-		)
-		check(id .. " : Rare et au-dela => capture >= 4", Catalog.Rarities[c.Rarity].Order < 3 or c.Capture >= 4)
+		check(id .. " : plafonds (ZooPerMin <= 14, vitesse <= 58)", a.ZooPerMin <= 14 and a.Speed <= 58)
+		check(id .. " : Rare et au-dela => capture >= 4", Catalog.Rarities[c.Rarity].Order < 3 or c.Capture >= 4)
 	end
 	check(
-		id .. " : Variants (entree de base commune)",
+		id .. " : Variants (entree de base commune)",
 		Variants.get(Variants.baseId(id)) ~= nil
 			and Variants.List[id][1].Rarity == "Common"
 			and table.find(Variants.Species, id) ~= nil
 	)
 	check(
-		id .. " : Dex et ZooData (meme region, classe du zoo = rarete du Catalog)",
+		id .. " : Dex et ZooData (meme region, classe du zoo = rarete du Catalog)",
 		d ~= nil and d.Island == zone and z ~= nil and z.Island == zone and c ~= nil and z.Class == c.Rarity
 	)
-	check(id .. " : habitat connu", Habitats.isKnown(id) and Habitats.income(id, 1) > 0)
+	check(id .. " : habitat connu", Habitats.isKnown(id) and Habitats.income(id, 1) > 0)
 	local model, height = Assets.Animals[id], Assets.AnimalHeight[id]
 	check(
-		id .. " : modele absent (repli procedural) ou identifiant numerique avec hauteur",
+		id .. " : modele absent (repli procedural) ou identifiant numerique avec hauteur",
 		model == nil or (type(model) == "number" and type(height) == "number")
 	)
 end
@@ -210,12 +209,15 @@ for _, zone in ipairs({ "Glacier", "Polar", "Olympus", "GreatWall" }) do
 		originals += 1
 		allSpeciesOk(s.Id, zone)
 		check(
-			s.Id .. " : rarete du tableau 10.2",
+			s.Id .. " : rarete du tableau 10.2",
 			Catalog.get(s.Id) ~= nil and (Catalog.get(s.Id) :: any).Rarity == RARITY[s.Id]
 		)
 	end
 end
-check("31 especes originelles cablees (Glacier 9, Polar 10, Olympe 4, Grande Muraille 8)", originals == 31)
+check(
+	"33 especes cablees : 31 originelles (Glacier 9, Polar 10, Olympe 4, Grande Muraille 8) + Bison et Chameau",
+	originals == 33
+)
 for _, zone in ipairs({ "Savanna", "Jungle" }) do
 	for _, s in ipairs(Dex.speciesOf(zone)) do
 		allSpeciesOk(s.Id, zone)
@@ -281,7 +283,7 @@ for _, zone in ipairs(ZONES) do
 		inCatalog[s.Id] = nil
 	end
 	check(
-		zone .. " : especes du Catalog = especes du Dex (une espece = une region)",
+		zone .. " : especes du Catalog = especes du Dex (une espece = une region)",
 		same and next(inCatalog) == nil and n > 0
 	)
 end
@@ -299,12 +301,12 @@ for _, zone in ipairs(DORMANT) do
 			kept = false
 		end
 	end
-	check(zone .. " : en sommeil, especes conservees (Catalog, AnimalConfig, Variants, ZooData, habitats)", kept)
+	check(zone .. " : en sommeil, especes conservees (Catalog, AnimalConfig, Variants, ZooData, habitats)", kept)
 	check(
-		zone .. " : decor et eclairage conserves",
+		zone .. " : decor et eclairage conserves",
 		Scenery.Biomes[zone] ~= nil and LightingProfiles.forZone(zone) ~= nil and GameConfig.Obstacles[zone] ~= nil
 	)
-	check(zone .. " : hors des zones de course", table.find(GameConfig.Zones, zone) == nil)
+	check(zone .. " : hors des zones de course", table.find(GameConfig.Zones, zone) == nil)
 end
 
 -- 3. Zones de course : donnees, palette, decor, eclairage -------------------------------------------------------------------
@@ -313,7 +315,7 @@ local function distance(a: { number }, b: { number }): number
 end
 for _, zone in ipairs(ZONES) do
 	check(
-		zone .. " : couleur de sol, materiau, nom, reglages d'ile",
+		zone .. " : couleur de sol, materiau, nom, reglages d’ile",
 		type(GameConfig.ZoneColors[zone]) == "table"
 			and type(GameConfig.ZoneMaterials[zone]) == "string"
 			and type(GameConfig.ZoneNames[zone]) == "string"
@@ -329,11 +331,11 @@ for _, zone in ipairs(ZONES) do
 		end
 	end
 	check(
-		zone .. " : obstacles (un franchissable, un cassable, tenant dans un couloir)",
+		zone .. " : obstacles (un franchissable, un cassable, tenant dans un couloir)",
 		kinds >= 2 and jumpable and breakable and ok
 	)
 	check(
-		zone .. " : biome de decor (sol = ZoneColors) et profil d'eclairage",
+		zone .. " : biome de decor (sol = ZoneColors) et profil d’eclairage",
 		Scenery.Biomes[zone] ~= nil
 			and distance(Scenery.Biomes[zone].Ground.Base, GameConfig.ZoneColors[zone]) == 0
 			and LightingProfiles.forZone(zone) ~= nil
@@ -440,7 +442,7 @@ do
 				print("  jamais apparue : " .. s.Id)
 			end
 		end
-		check(zone .. " : toutes ses especes apparaissent", all)
+		check(zone .. " : toutes ses especes apparaissent", all)
 	end
 end
 
@@ -472,11 +474,11 @@ do
 	end
 	check("Hub : chaque espece d'une zone est de l'ile de la zone", known)
 	check(
-		"Hub : couts et ameliorations strictement croissants (inchanges)",
+		"Hub : couts et ameliorations strictement croissants (couts v95 : x8 a x10)",
 		monotone
-			and Hub.zoneById("Glacier").Cost == 1200
-			and Hub.zoneById("Polar").Cost == 1900
-			and Hub.zoneById("Antique").Cost == 2400
+			and Hub.zoneById("Glacier").Cost == 10000
+			and Hub.zoneById("Polar").Cost == 16000
+			and Hub.zoneById("Antique").Cost == 24000
 	)
 	check(
 		"Hub : enclos par zone inchanges (4, 3, 4)",
@@ -490,7 +492,7 @@ do
 	end
 	for _, island in ipairs(ISLANDS) do
 		local def = byId[island]
-		check(island .. " : Levels.Islands, 5 niveaux", def ~= nil and #def.Levels == 5 and def.Levels[5].Id == 5)
+		check(island .. " : Levels.Islands, 5 niveaux", def ~= nil and #def.Levels == 5 and def.Levels[5].Id == 5)
 		local okOrder, seen = #(Levels.UnlockOrder[island] or {}) >= 3, {}
 		for _, id in ipairs(Levels.UnlockOrder[island] or {}) do
 			local c = Catalog.get(id)
@@ -499,7 +501,7 @@ do
 			end
 			seen[id] = true
 		end
-		check(island .. " : ordre de deblocage = especes distinctes de l'ile", okOrder)
+		check(island .. " : ordre de deblocage = especes distinctes de l’ile", okOrder)
 	end
 end
 
@@ -530,13 +532,13 @@ local function maxState(island: string, bossDone: boolean)
 	}
 end
 check(
-	"Antique : 12 especes (Olympe + Grande Muraille), modelisees",
-	#speciesOfIsland("Antique") == 12 and Tables.modeledSpecies("Antique") == 12
+	"Antique : 13 especes (Olympe + Grande Muraille, Chameau compris), modelisees",
+	#speciesOfIsland("Antique") == 13 and Tables.modeledSpecies("Antique") == 13
 )
 for _, island in ipairs(ISLANDS) do
 	local t = Tables.Legacy[island]
 	check(
-		island .. " : table presente, valide, 5 niveaux",
+		island .. " : table presente, valide, 5 niveaux",
 		t ~= nil and t.Id == island and #t.Levels == 5 and #Objectives.validateIsland(t) == 0
 	)
 	if t then
@@ -549,10 +551,10 @@ for _, island in ipairs(ISLANDS) do
 				end
 			end
 		end
-		check(island .. " : boss final requis au niveau 5, et seulement la", bossOnlyAtEnd)
+		check(island .. " : boss final requis au niveau 5, et seulement la", bossOnlyAtEnd)
 		local n, reachable = #speciesOfIsland(island), true
 		for _, level in ipairs(t.Levels) do
-			check(island .. " niveau " .. level.Id .. " : nom", type(level.Name) == "string" and #level.Name > 0)
+			check(island .. " niveau " .. level.Id .. " : nom", type(level.Name) == "string" and #level.Name > 0)
 			for _, o in ipairs(level.Objectives) do
 				if (o.Kind == "SpeciesDiscovered" or o.Kind == "SpeciesCaptured") and o.Target > n then
 					reachable = false
@@ -562,22 +564,22 @@ for _, island in ipairs(ISLANDS) do
 				end
 			end
 		end
-		check(island .. " : cibles atteignables avec l'etat disponible", reachable)
+		check(island .. " : cibles atteignables avec l’etat disponible", reachable)
 		local full = maxState(island, false)
 		local allButBoss = true
 		for i = 1, 4 do
 			allButBoss = allButBoss and Objectives.levelStatus(t.Levels[i], full).Done
 		end
-		check(island .. " : niveaux 1 a 4 atteignables", allButBoss)
+		check(island .. " : niveaux 1 a 4 atteignables", allButBoss)
 		check(
-			island .. " : niveau 5 = tout sauf le boss, boss obligatoire",
+			island .. " : niveau 5 = tout sauf le boss, boss obligatoire",
 			Objectives.doneExcept(t.Levels[5], full, "BossDefeated") and not Objectives.islandStatus(t, full).Complete
 		)
-		check(island .. " : boss vaincu => ile terminee", Objectives.islandStatus(t, maxState(island, true)).Complete)
+		check(island .. " : boss vaincu => ile terminee", Objectives.islandStatus(t, maxState(island, true)).Complete)
 		local empty = maxState(island, false)
 		empty.SpeciesDiscovered, empty.SpeciesCaptured = 0, 0
 		check(
-			island .. " : sans espece de l'ile, niveau 1 non termine",
+			island .. " : sans espece de l’ile, niveau 1 non termine",
 			not Objectives.levelStatus(t.Levels[1], empty).Done
 		)
 	end
@@ -598,7 +600,7 @@ do
 	local G, P, A = Tables.Legacy.Glacier, Tables.Legacy.Polar, Tables.Legacy.Antique
 	for i = 1, 5 do
 		check(
-			"Antique niveau " .. i .. " : memes quotas que Glacier (rang 5 = ancienne Neige = ancien Desert)",
+			"Antique niveau " .. i .. " : memes quotas que Glacier (rang 5 = ancienne Neige = ancien Desert)",
 			kinds(A.Levels[i]) == kinds(G.Levels[i])
 		)
 	end
@@ -617,8 +619,8 @@ do
 	check(
 		"noms de niveau du document V2",
 		G.Levels[1].Name == "Contreforts"
-			and P.Levels[5].Name == "L'ours polaire ancestral"
-			and A.Levels[5].Name == "L'hydre ancestrale"
+			and P.Levels[5].Name == "L’ours polaire ancestral"
+			and A.Levels[5].Name == "L’hydre ancestrale"
 	)
 end
 
@@ -634,10 +636,10 @@ local function trophyOf(id: string): string
 	return LionBoss.BOSSES[id].Reward.Trophy
 end
 for _, island in ipairs(ISLANDS) do
-	check(island .. " : boss final " .. FINALS[island], BossRoster.final(island) == FINALS[island])
+	check(island .. " : boss final " .. FINALS[island], BossRoster.final(island) == FINALS[island])
 	local boss = LionBoss.BOSSES[FINALS[island]]
 	check(
-		island .. " : boss final configure, espece du Dex de l'ile, monture connue",
+		island .. " : boss final configure, espece du Dex de l’ile, monture connue",
 		boss ~= nil
 			and boss.Island == island
 			and Dex.speciesById(boss.Species) ~= nil
@@ -646,11 +648,11 @@ for _, island in ipairs(ISLANDS) do
 	)
 	local list = BossRoster.list(island)
 	check(
-		island .. " : 3 boss aux niveaux 3, 4, 5 (final au niveau 5)",
+		island .. " : 3 boss aux niveaux 3, 4, 5 (final au niveau 5)",
 		#list == 3 and list[1].Level == 3 and list[3].Level == 5
 	)
 	if boss then
-		check(island .. " : le boss final ouvre l'ile suivante", boss.Reward.Unlocks == Islands.next(island))
+		check(island .. " : le boss final ouvre l’ile suivante", boss.Reward.Unlocks == Islands.next(island))
 		local solvable = true
 		for _, phase in ipairs(boss.Phases) do
 			for _, spec in ipairs(phase.Pattern) do
@@ -661,7 +663,7 @@ for _, island in ipairs(ISLANDS) do
 				end
 			end
 		end
-		check(island .. " : epreuves resolubles (renfort pour chaque categorie)", solvable)
+		check(island .. " : epreuves resolubles (renfort pour chaque categorie)", solvable)
 	end
 	if island ~= "Savanna" then
 		local final = FINALS[island]
@@ -676,7 +678,7 @@ for _, island in ipairs(ISLANDS) do
 			return level <= 5
 		end, trophyOf, allTrophies)
 		check(
-			island .. " : aucun boss avant les niveaux, rejeu du final apres toutes les victoires",
+			island .. " : aucun boss avant les niveaux, rejeu du final apres toutes les victoires",
 			none == nil and rid == final and rstatus == "replay"
 		)
 	end
@@ -700,20 +702,20 @@ check(
 do
 	local data = Profile.default()
 	for _, island in ipairs({ "Jungle", "Glacier", "Polar", "Antique", "Olympus", "GreatWall", "Desert" }) do
-		check(island .. " : fermee au depart", not Access.isOpen(island, data))
+		check(island .. " : fermee au depart", not Access.isOpen(island, data))
 	end
 	check("depart : seule la Savane", table.concat(Access.zones(GameConfig, data), ",") == "Savanna")
 	local opened = { "Savanna" }
 	for _, island in ipairs(ISLANDS) do
 		local r = LionBoss.applyVictory(data, GameConfig, FINALS[island])
 		local nextIsland = Islands.next(island)
-		check(island .. " : victoire finale => " .. tostring(nextIsland), r.Unlocks == nextIsland)
+		check(island .. " : victoire finale => " .. tostring(nextIsland), r.Unlocks == nextIsland)
 		if nextIsland then
 			for _, z in ipairs(Islands.zonesOf(nextIsland)) do
 				table.insert(opened, z)
 			end
 			check(
-				nextIsland .. " : zones ouvertes = " .. table.concat(opened, ","),
+				nextIsland .. " : zones ouvertes = " .. table.concat(opened, ","),
 				Access.isOpen(nextIsland, data)
 					and table.concat(Access.zones(GameConfig, data), ",") == table.concat(opened, ",")
 			)

@@ -1,10 +1,19 @@
--- ModelFactory : modeles provisoires lisibles des 8 especes (formes distinctes, non cubiques) en attendant Blender.
+-- ModelFactory : modeles provisoires lisibles des 8 especes + un oiseau generique (formes distinctes, non cubiques) en attendant Blender.
 -- Chaque modele : origine au sol, avant = -Z, PrimaryPart = "Root" (point invisible). Toutes les parties sont ancrees.
 -- Format d'une partie : { Nom, Forme, { taille }, { position }, Couleur ("Main"/"Dark"/"Light"), { rotation en degres } }.
 
 local ModelFactory = {}
 
 local DARK = { 35, 32, 30 }
+
+-- Police des etiquettes 3D (Theme.Font.Label3D) ; module charge aussi hors Roblox (tests) : repli GothamBold.
+local function labelFont()
+	local ok, font = pcall(function()
+		local Theme = require(game:GetService("ReplicatedStorage"):WaitForChild("WildRush"):WaitForChild("Theme"))
+		return Enum.Font[Theme.fontName("Label3D")]
+	end)
+	return ok and font or Enum.Font.GothamBold
+end
 local LIGHT = { 235, 225, 200 }
 
 local function legs(x, zFront, zBack, height, thick)
@@ -119,6 +128,19 @@ local Species = {
 		{ "EarR", "Sphere", { 0.5, 1, 0.5 }, { 1.1, 4.9, -3.2 }, "Dark" },
 		{ "Tail", "Cylinder", { 0.3, 2, 0.3 }, { 0, 3.4, 3.7 }, "Dark", { -15, 0, 0 } },
 	}, legs(1.5, -2.1, 2.1, 2.2, 1.1)),
+
+	-- Oiseau GENERIQUE (audit final E9) : repli des archetypes Bird / Flyer (AssetGauge.shapeFor), au lieu du tigre.
+	Bird = {
+		{ "Body", "Sphere", { 2.2, 2.2, 3 }, { 0, 2.6, 0 }, "Main" },
+		{ "Neck", "Cylinder", { 0.6, 1.4, 0.6 }, { 0, 3.9, -1.1 }, "Main", { -20, 0, 0 } },
+		{ "Head", "Sphere", { 1.2, 1.2, 1.3 }, { 0, 4.7, -1.5 }, "Main" },
+		{ "Beak", "Wedge", { 0.4, 0.4, 0.9 }, { 0, 4.6, -2.4 }, "Light", { 0, 180, 0 } },
+		{ "WingL", "Sphere", { 0.4, 1.4, 2.6 }, { -1.15, 2.8, 0.2 }, "Dark" },
+		{ "WingR", "Sphere", { 0.4, 1.4, 2.6 }, { 1.15, 2.8, 0.2 }, "Dark" },
+		{ "Tail", "Wedge", { 1.2, 0.3, 1.2 }, { 0, 2.8, 1.9 }, "Dark" },
+		{ "LegL", "Cylinder", { 0.25, 1.6, 0.25 }, { -0.5, 0.8, 0.2 }, "Light" },
+		{ "LegR", "Cylinder", { 0.25, 1.6, 0.25 }, { 0.5, 0.8, 0.2 }, "Light" },
+	},
 }
 
 local function rgb(c)
@@ -169,11 +191,11 @@ local function addLabel(model, root, text, color)
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.new(1, 0, 1, 0)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBold
+	label.Font = labelFont()
 	label.TextScaled = true
 	label.Text = text
 	label.TextColor3 = color
-	label.TextStrokeTransparency = 0.3
+	label.TextStrokeTransparency = 0 -- contour opaque : nom de variante lisible sur la scene claire
 	label.Parent = gui
 	gui.Parent = model
 end

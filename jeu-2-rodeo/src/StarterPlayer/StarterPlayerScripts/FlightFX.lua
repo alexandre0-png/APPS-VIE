@@ -25,6 +25,42 @@ local DUST_LIFE = 1.2
 FlightFX.MaxLive = 90
 FlightFX.DustPool = DUST_POOL
 
+-- v95 (R10) : couleur de la poussiere de galop selon l'ile sous la monture (IslandFx), modules charges a la demande
+-- (sous pcall : sans eux, beige d'origine).
+local DustEnv = nil
+local function dustColorAt(player, z)
+	if DustEnv == nil then
+		local ok, env = pcall(function()
+			local wr = game:GetService("ReplicatedStorage"):FindFirstChild("WildRush")
+			return {
+				IslandFx = require(wr:FindFirstChild("IslandFx")),
+				Scenery = require(wr:FindFirstChild("Scenery")),
+				GameConfig = require(wr:FindFirstChild("GameConfig")),
+				ZonesText = false,
+				Zones = nil,
+				Cache = {},
+			}
+		end)
+		DustEnv = ok and env or false
+	end
+	if not DustEnv then
+		return TRAIL
+	end
+	local text = player and player:GetAttribute("RunZones")
+	if text ~= DustEnv.ZonesText then
+		DustEnv.ZonesText = text
+		DustEnv.Zones = DustEnv.Scenery.parseZones(text)
+	end
+	local zone = DustEnv.Scenery.zoneAtZ(z, DustEnv.Zones, DustEnv.GameConfig)
+	local c = DustEnv.Cache[zone]
+	if not c then
+		local rgb = DustEnv.IslandFx.dustColor(zone)
+		c = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+		DustEnv.Cache[zone] = c
+	end
+	return c
+end
+
 local function neonPart(name, size, color)
 	local part = Instance.new("Part")
 	part.Name = name
@@ -213,6 +249,39 @@ function FlightFX:Impact(pos)
 	end
 end
 
+-- Atterrissage en selle (LandingPose) : petite bouffee de poussiere beige au sol, qui s'etale et s'efface (0,45 s).
+-- LEGER : au plus 8 cubes (budget MaxLive commun), aucun anneau dore, aucune secousse de camera. pos = point au SOL.
+FlightFX.LandDustCubes = 8
+function FlightFX:LandDust(pos, strength)
+	if typeof(pos) ~= "Vector3" then
+		return 0
+	end
+	local k = math.clamp(tonumber(strength) or 1, 0, 1)
+	local n = math.floor(FlightFX.LandDustCubes * k + 0.5)
+	local made = 0
+	for i = 1, n do
+		local angle = (i / n) * math.pi * 2 + 0.4
+		local start = pos + Vector3.new(math.cos(angle) * 1.6, 0.35, math.sin(angle) * 1.6)
+		local cube = spawnCube(self, "LandDust", 0.55 + (i % 3) * 0.2, i % 2 == 0 and TRAIL or BEIGE, start)
+		if cube then
+			made += 1
+			cube.Transparency = 0.25
+			flyCube(
+				self,
+				cube,
+				pos
+					+ Vector3.new(
+						math.cos(angle) * (3.2 + 1.3 * k),
+						0.6 + (i % 2) * 0.5,
+						math.sin(angle) * (3.2 + 1.3 * k)
+					),
+				0.45
+			)
+		end
+	end
+	return made
+end
+
 -- Caisse d'argent touchee (D11) : la caisse eclate en cubes dores/beiges qui jaillissent puis retombent, et un petit
 -- compteur « +N » flotte et monte. Purement cosmetique : le serveur a deja credite les pieces, la course ne s'arrete pas.
 -- amount = 0 (entrainement libre) : cubes seulement, sans compteur.
@@ -253,7 +322,13 @@ function FlightFX:CrateHit(pos, amount)
 	text.Size = UDim2.new(1, 0, 1, 0)
 	text.BackgroundTransparency = 1
 	text.TextScaled = true
-	text.Font = Enum.Font.FredokaOne
+	text.Font = (function()
+		local ok, font = pcall(function()
+			local Theme = require(game:GetService("ReplicatedStorage"):WaitForChild("WildRush"):WaitForChild("Theme"))
+			return Enum.Font[Theme.fontName("Number")]
+		end)
+		return ok and font or Enum.Font.FredokaOne
+	end)()
 	text.TextColor3 = YELLOW
 	text.TextStrokeTransparency = 0
 	text.Text = string.format("+%d", math.floor(amount))
@@ -551,6 +626,8 @@ function FlightFX:Ambient(root, dt, riding)
 		d.Rise = 0.3 + ((self.DustNext * 13) % 5) / 5 * 0.7 -- la traînée reste au sol et se dissipe
 		d.Base = Vector3.new(pos.X - dirX * 2.6 + jitter * 2.2, groundY + 0.4, pos.Z - dirZ * 2.6 + -jitter * 2.2)
 		d.Part.Size = Vector3.new(d.Size, d.Size, d.Size)
+		local okColor, dustColor = pcall(dustColorAt, self.Player, pos.Z)
+		d.Part.Color = okColor and dustColor or TRAIL
 		d.Part.Parent = ambient
 	end
 	for _, d in ipairs(self.Dust) do

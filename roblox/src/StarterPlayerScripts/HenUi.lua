@@ -41,7 +41,7 @@ function HenUi.start(ctx)
 		make("UIStroke", { Color = COL.yellow, Thickness = 2 }, frame)
 		make("UISizeConstraint", { MaxSize = Vector2.new(620, 170) }, frame)
 		overlay = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 21 }, frame)
-		make("TextLabel", { Position = UDim2.fromOffset(8, 10), Size = UDim2.fromOffset(52, 52), BackgroundTransparency = 1, Text = "🐔", TextSize = 40, Font = FONT, ZIndex = 22 }, frame)
+		make("TextLabel", { Position = UDim2.fromOffset(8, 10), Size = UDim2.fromOffset(52, 52), BackgroundTransparency = 1, Text = "💬", TextSize = 28, Font = FONT, ZIndex = 22 }, frame) -- refonte v3 : pas d'emoji de créature, <= 28 px
 		nameLbl = make("TextLabel", { Position = UDim2.fromOffset(66, 6), Size = UDim2.new(1, -76, 0, 20), BackgroundTransparency = 1, Text = "Mère Poule", TextSize = 15, Font = FONT, TextColor3 = COL.yellow, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 22 }, frame)
 		textLbl = make("TextLabel", { Position = UDim2.fromOffset(66, 28), Size = UDim2.new(1, -78, 0, 76), BackgroundTransparency = 1, Text = "", TextSize = 17, Font = Enum.Font.GothamMedium, TextColor3 = COL.text, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 22 }, frame)
 		nextBtn = make("TextButton", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -8), Size = UDim2.fromOffset(104, 44), BackgroundColor3 = COL.yellow, Text = "Suivant ▶", TextSize = 15, Font = FONT, TextColor3 = COL.dark, ZIndex = 23 }, frame)
@@ -76,6 +76,15 @@ function HenUi.start(ctx)
 		end
 	end
 	self.close = close
+	-- polish : une seule fenêtre à la fois (ctx.UiStyle passé par Client) : le dialogue se ferme si le joueur ouvre un menu, et le ferme en s'ouvrant
+	local US = type(ctx.UiStyle) == "table" and ctx.UiStyle or nil
+	if US and player then
+		US.watchModal(player, "hen", function()
+			if dlg then
+				close()
+			end
+		end)
+	end
 
 	local function controls()
 		if not dlg or not frame then
@@ -180,6 +189,9 @@ function HenUi.start(ctx)
 				onButton(b.id)
 			end)
 		end
+		if US and player then
+			US.claimModal(player, "hen")
+		end
 		frame.Visible = true
 		typePage()
 	end
@@ -215,6 +227,7 @@ function HenUi.start(ctx)
 				h.Name = "HenGlow"
 				h.FillTransparency = 0.25
 				h.OutlineTransparency = 0
+				h.DepthMode = Enum.HighlightDepthMode.Occluded -- retour Studio du 2026-12-16 : plus de silhouettes pleines vues à travers le décor
 				h.Parent = st
 				highlights[idx] = h
 			end
@@ -280,7 +293,7 @@ function HenUi.start(ctx)
 				lbl.Size = UDim2.fromScale(1, 1)
 				lbl.BackgroundTransparency = 1
 				lbl.Text = "❗"
-				lbl.TextSize = 44
+				lbl.TextSize = 32
 				lbl.Font = FONT
 				lbl.TextColor3 = Color3.fromRGB(255, 205, 40)
 				lbl.TextStrokeTransparency = 0.3
@@ -303,6 +316,10 @@ function HenUi.start(ctx)
 				local dir = f:GetAttribute("Dir")
 				local visible = hen ~= nil and hen.avail == true and num(hen.step) and hen.step <= 1 and not Riddle.hasFeather(num(hen.feathers) and hen.feathers or 0, dir)
 				f.Transparency = visible and 0 or 1
+				local glow = f:FindFirstChildOfClass("PointLight") -- retours Studio 4 : la lueur dorée restait allumée sur une plume masquée (déjà ramassée, énigme fermée)
+				if glow then
+					glow.Enabled = visible
+				end
 				local pr = f:FindFirstChildOfClass("ProximityPrompt")
 				if pr then
 					pr.Enabled = visible

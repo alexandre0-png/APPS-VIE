@@ -95,7 +95,7 @@ end
 local function cheapestUpgrade(state)
 	local best = nil
 	local list = table.clone(Hub.StarterSpecies)
-	if state.Species ~= "" then
+	if Guide.validLesson(state.Species) and not table.find(list, state.Species) then
 		table.insert(list, state.Species)
 	end
 	for _, id in ipairs(list) do
@@ -186,14 +186,62 @@ end
 function Tutorial.lesson(player, persist): string
 	local data = DataService.data(player)
 	local state = Tutorial.state(player) or Guide.new()
-	if state.Species ~= "" then
+	if Guide.validLesson(state.Species) then
 		return state.Species
 	end
+	-- R3 (v95) : le tutoriel ne debloque aucune autre espece : lecon = Buffle (deja possede), meme si un ancien
+	-- tutoriel en cours avait memorise une autre espece
 	local species = Guide.lessonSpecies(data and data.Discovered or {})
 	if persist and data and Tutorial.enabled() then
 		store(player, Guide.withSpecies(state, species))
 	end
 	return species
+end
+
+-- DRAPEAUX D'INTERFACE (retour v95 R4) : tutoriel d'accueil des menus et explication de la premiere variante, vus UNE
+-- seule fois par profil. Ranges dans profil.Tutorial.Flags (champ existant, sauvegarde existante, aucun nouveau
+-- DataStore). Le client ne peut poser QUE ces noms ; ils ne donnent rien (aucune recompense, aucune etape validee).
+Tutorial.UI_FLAGS = { MenuIntro = true, VariantIntro = true }
+
+local function rawState(player)
+	local data = DataService.data(player)
+	if not data then
+		return nil
+	end
+	return Tutorial.state(player) or Guide.normalize(data.Tutorial, true)
+end
+
+-- { MenuIntro = bool, VariantIntro = bool } (nil si le profil n'est pas charge).
+function Tutorial.uiFlags(player)
+	local state = rawState(player)
+	if not state then
+		return nil
+	end
+	local out = {}
+	for name in pairs(Tutorial.UI_FLAGS) do
+		out[name] = Guide.hasFlag(state, name)
+	end
+	return out
+end
+
+-- Pose un drapeau d'interface autorise. Retourne vrai s'il est (desormais) pose.
+function Tutorial.markUiFlag(player, name)
+	if type(name) ~= "string" or not Tutorial.UI_FLAGS[name] then
+		return false
+	end
+	local state = rawState(player)
+	if not state then
+		return false
+	end
+	if not Guide.hasFlag(state, name) then
+		local marked = Guide.withFlag(state, name)
+		if not Guide.hasFlag(marked, name) then
+			return false -- liste de drapeaux pleine (MAX_FLAGS)
+		end
+		store(player, marked)
+		saveNow(player)
+	end
+	return true
 end
 
 Tutorial.Course = TutorialCourse

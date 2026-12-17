@@ -32,7 +32,7 @@ Telemetry.METRICS = {
 --   niveau de maison, étage, palier de saison), version (LogCustomEvent « version_<Config.BUILD> », une fois par session).
 Telemetry.KINDS = { custom = true, economy = true, funnel = true, onboarding = true, progression = true, version = true }
 Telemetry.FUNNEL = { shop_view = 1, card_open = 2, prompt = 3, receipt = 4 }
-Telemetry.ONBOARDING = { join = 1, first_hatch = 2, first_battle_win = 3, first_shop_view = 4, tut_step2 = 5, tut_step3 = 6, tut_step4 = 7, tut_step5 = 8, tut_done = 9, tut_skip = 10, tut_step6 = 11, tut_step7 = 12, tut_replay = 13 } -- lot 17 : étapes du tutoriel serveur (une par étape franchie, 3 s minimum entre deux : sous le débit de la file)
+Telemetry.ONBOARDING = { join = 1, first_hatch = 2, first_battle_win = 3, first_shop_view = 4, tut_step2 = 5, tut_step3 = 6, tut_step4 = 7, tut_step5 = 8, tut_done = 9, tut_skip = 10, tut_step6 = 11, tut_step7 = 12, tut_replay = 13, tut_next = 14 } -- lot 17 : étapes du tutoriel serveur (une par étape franchie, 3 s minimum entre deux : sous le débit de la file)
 Telemetry.PROGRESSION = { house = true, tower = true, season = true }
 Telemetry.QUEUE_MAX = 16
 Telemetry.GAP = 1
@@ -44,6 +44,62 @@ Telemetry.GAP = 1
 Telemetry.SERVER_METRICS = { ccu_sample = "joueurs connectés sur ce serveur (_arena / _castle / _ranked), 1 échantillon / 60 s / serveur" }
 Telemetry.CCU_EVERY = 60
 Telemetry.CCU_MODES = { arena = true, castle = true, ranked = true }
+-- 2026-12-16 : MESURES DE RÉTENTION (liste à part : les 16 métriques ci-dessus ne changent pas). Toutes SERVEUR, aucune donnée personnelle (aucun nom,
+-- aucun identifiant dans le nom ni la valeur : AnalyticsService rattache lui-même l'événement au joueur), cardinalité bornée (suffixes fermés).
+-- Désactivées hors Roblox : en Studio, Main.server.lua ne passe AUCUN service (Telemetry.new(nil)) ; dans les tests, le service est factice.
+--   tutorial_end    : fin du tutoriel, valeur = temps de jeu cumulé (s) ; suffixe _done (terminé) ou _skip (« Arrêter ») ; + étape 1 de l'entonnoir Retention
+--   first_epic      : premier pet Épique éclos (une fois par profil), valeur = temps de jeu cumulé (s) ; + étape 2 de l'entonnoir Retention
+--   first_legendary : premier pet Légendaire éclos (une fois par profil), valeur = temps de jeu cumulé (s) ; + étape 3 de l'entonnoir Retention
+--   early_leave     : départ avec moins de 10 min de jeu CUMULÉ (Telemetry.EARLY_LEAVE_SECONDS), valeur = temps de jeu cumulé (s) ; suffixe _tut si le tutoriel
+--                     était encore en cours (sinon aucun) ; envoyé au départ avec la durée de session (flush des 2 derniers événements)
+--   return_day      : retour un AUTRE jour UTC que la première connexion, valeur = jours depuis la première connexion ; suffixe _d1 à _d7, _d8_13,
+--                     _d14_29 ou _d30p (Telemetry.returnBucket) ; au plus une fois par jour UTC (première arrivée du jour)
+--   daily_dex_done  : défi des espèces du jour réussi (DailyDex), valeur = rareté cible ; suffixe _species (espèce trouvée) ou _guarantee
+-- Entonnoir unique « Retention » (LogFunnelStepEvent, sans identifiant de session : entonnoir à usage unique par joueur) : 1 tutorial_end, 2 first_epic,
+-- 3 first_legendary. Lecture : Creator Hub > Analytics > Funnels et Custom events.
+Telemetry.RETENTION = {
+	tutorial_end = "fin du tutoriel (_done | _skip), valeur = temps de jeu cumulé (s)",
+	first_epic = "premier Épique éclos, valeur = temps de jeu cumulé (s)",
+	first_legendary = "premier Légendaire éclos, valeur = temps de jeu cumulé (s)",
+	early_leave = "départ avant 10 min de jeu cumulé (_tut si tutoriel en cours), valeur = temps de jeu cumulé (s)",
+	return_day = "retour un autre jour (_d1.._d7, _d8_13, _d14_29, _d30p), valeur = jours depuis la première connexion",
+	daily_dex_done = "défi des espèces du jour réussi (_species | _guarantee), valeur = rareté cible",
+}
+Telemetry.RETENTION_FUNNEL = { tutorial_end = 1, first_epic = 2, first_legendary = 3 }
+Telemetry.RETENTION_SUFFIX = {
+	tutorial_end = { _done = true, _skip = true },
+	early_leave = { [""] = true, _tut = true },
+	daily_dex_done = { _species = true, _guarantee = true },
+	return_day = { _d1 = true, _d2 = true, _d3 = true, _d4 = true, _d5 = true, _d6 = true, _d7 = true, _d8_13 = true, _d14_29 = true, _d30p = true },
+}
+Telemetry.EARLY_LEAVE_SECONDS = 600
+
+-- Départ avant 10 min de jeu cumulé ?
+function Telemetry.earlyLeave(played)
+	return type(played) == "number" and played == played and played >= 0 and played < Telemetry.EARLY_LEAVE_SECONDS
+end
+
+-- Jour de retour : (jours depuis la première connexion, suffixe) ou nil (même jour, avant la première connexion, valeurs invalides).
+function Telemetry.returnBucket(firstSeen, today)
+	if type(firstSeen) ~= "number" or type(today) ~= "number" or firstSeen ~= firstSeen or today ~= today or firstSeen <= 0 then
+		return nil
+	end
+	local d = math.floor(today) - math.floor(firstSeen)
+	if d < 1 or d > 1e5 then
+		return nil
+	end
+	local sfx
+	if d <= 7 then
+		sfx = "_d" .. d
+	elseif d <= 13 then
+		sfx = "_d8_13"
+	elseif d <= 29 then
+		sfx = "_d14_29"
+	else
+		sfx = "_d30p"
+	end
+	return d, sfx
+end
 
 function Telemetry.priceTier(robux)
 	local r = type(robux) == "number" and robux == robux and robux or 0
@@ -72,7 +128,17 @@ function Telemetry.retentionDay(firstSeen, today)
 end
 
 function Telemetry.new(service, clock)
-	local T = { queues = {}, last = {}, sent = 0, dropped = 0, failed = 0, priceTier = Telemetry.priceTier, retentionDay = Telemetry.retentionDay }
+	local T = {
+		queues = {},
+		last = {},
+		sent = 0,
+		dropped = 0,
+		failed = 0,
+		priceTier = Telemetry.priceTier,
+		retentionDay = Telemetry.retentionDay,
+		returnBucket = Telemetry.returnBucket,
+		earlyLeave = Telemetry.earlyLeave,
+	}
 	clock = clock or os.clock
 	local function send(player, e)
 		if not service then
@@ -82,7 +148,7 @@ function Telemetry.new(service, clock)
 			if e.kind == "economy" then
 				service:LogEconomyEvent(player, e.flow, "Coins", e.value, e.balance or 0, e.tx or "Shop", e.sku)
 			elseif e.kind == "funnel" then
-				service:LogFunnelStepEvent(player, "Shop", e.session, e.step, e.name)
+				service:LogFunnelStepEvent(player, e.funnel or "Shop", e.session, e.step, e.name) -- 2026-12-16 : e.funnel = « Retention » (sinon entonnoir d'achat)
 			elseif e.kind == "onboarding" then
 				service:LogOnboardingFunnelStepEvent(player, e.step, e.name)
 			elseif e.kind == "progression" then
@@ -198,6 +264,29 @@ function Telemetry.new(service, clock)
 		end
 		return push(player, { kind = "custom", name = "version_" .. a, value = 1 })
 	end
+	-- 2026-12-16 : mesure de rétention (Telemetry.RETENTION, suffixe de la liste fermée RETENTION_SUFFIX) ; une étape de l'entonnoir « Retention » suit
+	-- pour tutorial_end / first_epic / first_legendary. Nom ou suffixe inconnu : rien (false).
+	function T.retention(player, name, value, suffix)
+		local sfx = suffix or ""
+		if player == nil or Telemetry.RETENTION[name] == nil then
+			return false
+		end
+		local allowed = Telemetry.RETENTION_SUFFIX[name]
+		if allowed ~= nil and allowed[sfx] ~= true then
+			return false
+		end
+		if allowed == nil and sfx ~= "" then
+			return false
+		end
+		local v = type(value) == "number" and value == value and math.floor(value) or nil
+		push(player, { kind = "custom", name = name .. sfx, value = v })
+		local step = Telemetry.RETENTION_FUNNEL[name]
+		if step then
+			push(player, { kind = "funnel", funnel = "Retention", step = step, name = name })
+		end
+		T.retentionSent = (T.retentionSent or 0) + 1
+		return true
+	end
 	-- Envoie au plus un événement par joueur et par seconde.
 	function T.step()
 		local now = clock()
@@ -210,13 +299,18 @@ function Telemetry.new(service, clock)
 	end
 	-- Joueur parti : seul le DERNIER événement en file (la durée de session, mise en file juste avant) est envoyé, le reste est compté perdu
 	-- (le débit de 1 événement / s est respecté), puis la file est oubliée.
-	function T.flush(player)
+	-- 2026-12-16 : keep (facultatif, 1 par défaut, 2 au plus) = nombre de DERNIERS événements envoyés (départ avant 10 min : early_leave + durée de session).
+	function T.flush(player, keep)
 		local q = T.queues[player]
 		T.queues[player] = nil
 		T.last[player] = nil
+		local k = (keep == 2) and 2 or 1
 		if q and #q > 0 then
-			T.dropped = T.dropped + #q - 1
-			send(player, q[#q])
+			local n = math.min(k, #q)
+			T.dropped = T.dropped + #q - n
+			for j = #q - n + 1, #q do
+				send(player, q[j])
+			end
 		end
 	end
 	return T

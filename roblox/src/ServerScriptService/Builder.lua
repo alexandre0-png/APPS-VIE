@@ -4,6 +4,7 @@ local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"))
+local DebugLog = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("DebugLog")) -- journal de démarrage : Studio ou Config.DEBUG_LOG (warn toujours)
 local Scenery = require(script.Parent:WaitForChild("Scenery"))
 local Castle = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Castle"))
 local GuardMod = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Guard")) -- pose de marche
@@ -15,6 +16,22 @@ local TrapsMod = require(game:GetService("ReplicatedStorage"):WaitForChild("Shar
 local DecorMod = require(script.Parent:WaitForChild("Decor")) -- lot 8B-décor : modèles Blender des lots 15 à 17 (repli procédural)
 local HouseLayoutMod = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HouseLayout")) -- lot modèles texturés : maisons r2 entrables
 local SecurityMod = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Security")) -- mission Monde : modules de sécurité de la base (règles pures)
+-- Avertissement court « [Module] message » sans spam (Shared/LogLine, fenêtre partagée par tout le serveur) ; non bloquant (FindFirstChild) ;
+-- repli : warn brut au même format si le module est introuvable (tests hors Roblox).
+local logLine = nil
+local function logWarn(tag, msg)
+	if not logLine then
+		local ok, m = pcall(function()
+			return require(game:GetService("ReplicatedStorage"):FindFirstChild("Shared"):FindFirstChild("LogLine"))
+		end)
+		logLine = (ok and type(m) == "table" and type(m.warn) == "function") and m or nil
+	end
+	if logLine then
+		logLine.warn(tag, msg)
+	else
+		warn("[" .. tostring(tag) .. "] " .. tostring(msg))
+	end
+end
 PlacementMod.MapGeo = MapGeoMod
 PlacementMod.yield = function()
 	task.wait()
@@ -106,7 +123,9 @@ end
 -- Habille l'œuf `p` avec une copie du modèle Roblox de sa rareté : la Part reste la racine (tags, prompts, soudure au joueur, animations),
 -- elle devient invisible et le modèle y est soudé par des Weld enfants des parts du modèle (pas de Weld direct sur l'œuf : l'animation de
 -- course cherche le Weld du joueur). Retourne true si le modèle est en place ; en cas d'erreur, tout est défait (apparence par défaut).
-local function dressEgg(p, tier)
+-- LOT TAILLE 2 : `opts` facultatif = { height = hauteur de coque, maxSize = { w, h } } (œuf porté : Builder.carryEgg) ; la borne est alors mesurée sur la
+-- boîte ALIGNÉE SUR LE MONDE (Assets.alignPivot + worldBox : jamais la profondeur prise pour la hauteur).
+local function dressEgg(p, tier, opts)
 	local clone = eggAssets and eggAssets.cloneEgg(tier)
 	if not clone then
 		return false
@@ -116,13 +135,23 @@ local function dressEgg(p, tier)
 			error("pas un Model")
 		end
 		-- lot 9 : échelle d'après la pièce `Coque` (couronne, auréole et ailes dépassent), repli sur le modèle entier
-		local fitted, why = AssetsMod.fitByPart(clone, Config.Assets.eggShellPart or "Coque", Config.eggHeight(tier))
+		local fitted, why = AssetsMod.fitByPart(clone, Config.Assets.eggShellPart or "Coque", (opts and opts.height) or Config.eggHeight(tier))
 		if not fitted then
 			error(why)
 		end
 		-- plafond relatif à l'emplacement et au joueur : un modèle très large ou trop haut est ramené à la borne (jamais d'œuf géant)
-		local ext = clone:GetExtentsSize()
-		local f = Config.fitScale({ X = ext.X, Y = ext.Y, Z = ext.Z }, Config.eggMaxSize())
+		local ext
+		if opts then
+			AssetsMod.alignPivot(clone)
+			local bx, by, bz = AssetsMod.worldBox(clone)
+			if type(by) ~= "number" then
+				error("mesure")
+			end
+			ext = { X = bx, Y = by, Z = bz }
+		else
+			ext = clone:GetExtentsSize()
+		end
+		local f = Config.fitScale({ X = ext.X, Y = ext.Y, Z = ext.Z }, (opts and opts.maxSize) or Config.eggMaxSize())
 		if f < 1 then
 			clone:ScaleTo(clone:GetScale() * f)
 		end
@@ -413,6 +442,45 @@ function Builder.egg(tier, anchored)
 	return p
 end
 
+-- LOT TAILLE 2 (retour Studio : l'œuf porté, ~1,3 x le torse avec une grande bulle, masquait la vue) : œuf PORTÉ au-dessus de la tête. Coque de
+-- Config.CARRY.egg.height (1,1 stud), modèle entier <= maxW x maxH ; AUCUNE PointLight, aucun détail procédural, halo, orbite ni particule (le client
+-- pose un halo discret à partir de Rare : EggAura.carriedHalo). Attributs Tier et Carried ; tag EggAura. Non ancrée (soudée au joueur par l'appelant).
+function Builder.carryEgg(tier)
+	local E = Config.CARRY.egg
+	local look = Config.EggFx.Enabled and Config.eggLook(tier) or nil
+	local c = Config.TIERS[tier].color
+	local p = Instance.new("Part")
+	p.Name = "Egg"
+	p.Size = Vector3.new(E.height * 0.75, E.height, E.height * 0.75)
+	if look then
+		p.Color = look.color
+		p.Material = Enum.Material[look.material]
+	else
+		p.Color = Color3.fromRGB(255, 244, 222):Lerp(c, 0.35)
+		p.Material = Enum.Material.SmoothPlastic
+	end
+	p.Anchored = false
+	p.CanCollide = false
+	p.CanTouch = false
+	p.CanQuery = false
+	p.Massless = true
+	p.CastShadow = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p:SetAttribute("Tier", tier)
+	p:SetAttribute("Carried", true)
+	CollectionService:AddTag(p, "EggAura")
+	local m = Instance.new("SpecialMesh")
+	m.MeshType = Enum.MeshType.Sphere
+	m.Parent = p
+	if dressEgg(p, tier, { height = E.height, maxSize = { w = E.maxW, h = E.maxH } }) then
+		m:Destroy()
+	elseif look and look.glass then
+		p.Transparency = look.glass
+	end
+	return p
+end
+
 ---------------------------------------------------------------- Pet (modèle 3D en Parts)
 -- Retourne (modèle, hauteur de levage). Le modèle regarde vers -Z.
 -- Habille un pet avec le modèle Blender de Config.Assets.pets si disponible (même contrat que le pet procédural : Model, PrimaryPart, hauteur de
@@ -426,10 +494,26 @@ local function customPet(petIdx, size)
 		if not clone:IsA("Model") then
 			error("pas un Model")
 		end
-		local height = Config.petTargetHeight(Config.PETS[petIdx].tier, size.scale, petIdx) -- lot B : plafond de hauteur de l'espèce
-		local fitted, why = AssetsMod.fitHeight(clone, height) -- mesure, mise à l'échelle sur la hauteur cible, vérification ±10 % (sinon pet procédural)
+		local height = Config.petWorldHeight(Config.PETS[petIdx].tier, size.scale, petIdx) -- lot B : plafond de hauteur de l'espèce ; RETOURS STUDIO 4 : hauteur du monde (x 0,75)
+		-- LOT TAILLE (cause racine) : pivot remis sur les axes du monde et orientation corrigée AVANT toute mesure ; hauteur mesurée sur la boîte
+		-- ALIGNÉE SUR LE MONDE (Assets.worldBox), jamais dans le repère d'une pièce tournée par l'import (profondeur prise pour la hauteur)
+		if not AssetsMod.alignPivot(clone) then
+			error("pivot")
+		end
+		local pitch, yaw, roll = AssetsMod.petOrientation(Config.petOrient, petIdx)
+		if pitch ~= 0 or yaw ~= 0 or roll ~= 0 then
+			local c0 = clone:GetPivot()
+			clone:PivotTo(c0 * CFrame.Angles(pitch, yaw, roll):Inverse()) -- redresse le modèle : museau vers -Z
+			AssetsMod.alignPivot(clone)
+		end
+		local fitted, why = AssetsMod.fitHeight(clone, height, AssetsMod.worldBox) -- mesure, mise à l'échelle sur la hauteur cible, vérification ±10 % (sinon pet procédural)
 		if not fitted then
 			error(why)
+		end
+		-- garde-fou (audit modèles) : un modèle plat ou couché a la bonne hauteur mais une emprise géante ; emprise <= min(3 h, 2 x plafond) ; hauteur <= plafond ABSOLU
+		local okG, whyG = AssetsMod.clampModel(clone, AssetsMod.petLimits(height, Config.petWorldCap(petIdx)), AssetsMod.worldBox)
+		if not okG then
+			error(whyG)
 		end
 		local parts = {}
 		for _, d in ipairs(clone:GetDescendants()) do
@@ -446,14 +530,7 @@ local function customPet(petIdx, size)
 		-- pièce portait la rotation de l'import, posé à height / 2 en supposant un pivot au centre). Repère du pivot = axes du monde (modèle
 		-- livré face -Z, debout), corrigé par Config.petOrient[espèce] pour les exceptions ; pivot au BAS de la boîte englobante : l'appelant
 		-- pose donc le pet au contact du socle (levage 0).
-		clone.PrimaryPart = nil
-		local box0 = clone:GetBoundingBox()
-		clone.WorldPivot = CFrame.new(box0.Position)
-		local pitch, yaw, roll = AssetsMod.petOrientation(Config.petOrient, petIdx)
-		if pitch ~= 0 or yaw ~= 0 or roll ~= 0 then
-			clone:PivotTo(CFrame.new(box0.Position) * CFrame.Angles(pitch, yaw, roll):Inverse()) -- redresse le modèle : museau vers -Z
-			clone.WorldPivot = CFrame.new(clone:GetPivot().Position)
-		end
+		-- (lot taille : pivot aligné et orientation corrigée plus haut, avant la mesure)
 		local box, ext = clone:GetBoundingBox()
 		local bottom = CFrame.new(box.Position.X, box.Position.Y - ext.Y / 2, box.Position.Z)
 		local info = {}
@@ -488,6 +565,13 @@ local function evolveLook(model, f, lift, labelY, petIdx, size)
 	pcall(function()
 		model:ScaleTo(model:GetScale() * k)
 	end)
+	if petIdx then -- forme agrandie (Blender ET procédural, lot taille) : emprise et hauteur revérifiées sous le plafond de l'espèce, boîte alignée sur le monde
+		local cap = Config.petWorldCap(petIdx)
+		local okG, f = AssetsMod.clampModel(model, AssetsMod.petLimits(cap, cap), AssetsMod.worldBox)
+		if okG and type(f) == "number" then
+			k = k * f
+		end
+	end
 	local ext = model:GetExtentsSize()
 	addHalo(model.PrimaryPart, { color = evo.haloColor, transparency = evo.haloTransparency or 0.45, shape = "ring", scale = math.max(ext.X, ext.Z) / 3.2 * 1.15, spin = evo.haloSpin or 0 })
 	model:SetAttribute("Form", 2)
@@ -548,23 +632,42 @@ function Builder.mutateModel(model, mut)
 	return n
 end
 
+-- LOT TAILLE : hauteur RÉELLE à l'écran (boîte alignée sur le monde), posée en attribut « WorldHeight » (diagnostic Studio : Explorer > attributs).
+-- LOT TAILLE 2 : aussi « WorldSpan » (plus grande arête horizontale, largeur / profondeur) pour les pets plats.
+local function stampHeight(model)
+	pcall(function()
+		local x, y, z = AssetsMod.worldBox(model)
+		if type(y) == "number" then
+			model:SetAttribute("WorldHeight", math.floor(y * 100 + 0.5) / 100)
+		end
+		if type(x) == "number" and type(z) == "number" then
+			model:SetAttribute("WorldSpan", math.floor(math.max(x, z) * 100 + 0.5) / 100)
+		end
+		if model:GetAttribute("SizeCtx") == nil then
+			model:SetAttribute("SizeCtx", "base") -- contexte d'échelle (Config.petCeiling) ; Builder.follower le remplace par « follower »
+		end
+	end)
+end
+
 function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 	local def = Config.PETS[petIdx]
 	local size = Config.SIZES[sizeIdx]
 	local mut = Config.MUTS[mutIdx]
 	local custom, customLift, customLabel = customPet(petIdx, size)
 	if custom then
+		custom:SetAttribute("PetName", def.name) -- lot taille 2 : nom lisible pour le diagnostic Studio (DebugTaille)
 		custom:SetAttribute("Tier", def.tier)
 		-- lot 20 : espèce pour la famille d'animation (PetAnimWorld : déplacement Run / Fly / Swim, gigues d'Idle) ; nom du modèle v2, sinon nom français
 		local B = Config.BESTIARY
 		custom:SetAttribute("Species", (type(B) == "table" and type(B.MODEL_V2) == "table" and B.MODEL_V2[petIdx]) or def.name)
 		Builder.mutateModel(custom, mut)
 		customLift, customLabel = evolveLook(custom, form, customLift, customLabel, petIdx, size) -- idée 2 : forme 2
+		stampHeight(custom)
 		return custom, customLift, customLabel
 	end
 	-- lot B : échelle du pet procédural = rapport des hauteurs cibles (taille / Normal) de Config.petTargetHeight : mêmes proportions et même plafond
 	-- par espèce que les modèles Blender (avant : min(scale, 1,6), Géant et Colossal presque identiques)
-	local R = 0.9 * (Config.petTargetHeight(def.tier, size.scale, petIdx) / Config.petTargetHeight(def.tier, 1, petIdx)) * math.min(math.max(def.scale or 1, 0.7), 1.3) -- pet procédural : même échelle réduite que les modèles Blender ; lot 11 : taille propre de l'espèce (def.scale, 1 par défaut)
+	local R = 0.9 * Config.PET_CEILING.worldK * (Config.petTargetHeight(def.tier, size.scale, petIdx) / Config.petTargetHeight(def.tier, 1, petIdx)) * math.min(math.max(def.scale or 1, 0.7), 1.3) -- pet procédural : même échelle réduite que les modèles Blender ; lot 11 : taille propre de l'espèce (def.scale, 1 par défaut)
 	local model = Instance.new("Model")
 	model.Name = "Pet"
 
@@ -712,8 +815,18 @@ function Builder.pet(petIdx, sizeIdx, mutIdx, form)
 	model:SetAttribute("Height", lift)
 	CollectionService:AddTag(model, "PetFace") -- visage animé côté client (clignement, regard, bouche)
 	model:SetAttribute("Tier", def.tier) -- états des pets (capacité des raretés élevées)
-	local evoLift, evoLabel = evolveLook(model, form, lift, 2.3 * R + 1.5, petIdx, size) -- idée 2 : forme 2 (agrandie, anneau lumineux)
+	model:SetAttribute("PetName", def.name) -- lot taille 2 : diagnostic Studio (DebugTaille)
+	-- LOT TAILLE : le pet procédural (corps + oreilles longues, antennes, auréole, tentacules : 2 à 3,8 R de haut) est MESURÉ et ramené sous le plafond
+	-- absolu de sa rareté (Config.petHeightCap) : avant, aucune mesure (Colossal à grandes oreilles et échelle d'espèce 1,3 : jusqu'à ~7,5 studs).
+	local labelY = 2.3 * R + 1.5
+	local procCap = Config.petWorldCap(petIdx)
+	local okC, fC = AssetsMod.clampModel(model, AssetsMod.petLimits(math.min(procCap, Config.petWorldHeight(def.tier, size.scale, petIdx)), procCap), AssetsMod.worldBox)
+	if okC and type(fC) == "number" and fC < 1 then
+		lift, labelY = lift * fC, labelY * fC
+	end
+	local evoLift, evoLabel = evolveLook(model, form, lift, labelY, petIdx, size) -- idée 2 : forme 2 (agrandie, anneau lumineux)
 	model:SetAttribute("Height", evoLift)
+	stampHeight(model)
 	return model, evoLift, evoLabel
 end
 
@@ -727,6 +840,10 @@ local function fitGuard(model, clone, height)
 		local fitted, why = AssetsMod.fitHeight(clone, height)
 		if not fitted then
 			error(why)
+		end
+		local okG, whyG = AssetsMod.clampModel(clone, { maxHeight = height * 1.1, maxSpan = height * 3 }) -- garde-fou : emprise d'un gardien <= 3 x sa hauteur
+		if not okG then
+			error(whyG)
 		end
 		local bbox, size2 = clone:GetBoundingBox()
 		clone:PivotTo(body.CFrame * CFrame.new(0, -2.4 + size2.Y / 2, 0) * bbox:ToObjectSpace(clone:GetPivot()))
@@ -778,12 +895,16 @@ local function setModel(clone, x, y0, z, span, height, parent, rotY)
 		end
 		local longest = math.max(size.X, size.Z)
 		if span and longest > 0.05 then
-			clone:ScaleTo(span / longest)
+			clone:ScaleTo(clone:GetScale() * span / longest) -- RELATIVE : jamais d'échelle absolue
 		elseif height then
 			local fitted, why = AssetsMod.fitHeight(clone, height)
 			if not fitted then
 				error(why)
 			end
+		end
+		local okG, whyG = AssetsMod.clampModel(clone, AssetsMod.placeLimits(height, span)) -- garde-fou : emprise et plafond absolu vérifiés après coup
+		if not okG then
+			error(whyG)
 		end
 		local bbox, size2 = clone:GetBoundingBox()
 		clone:PivotTo(CFrame.new(x, y0 + size2.Y / 2, z) * CFrame.Angles(0, rotY or 0, 0) * bbox:ToObjectSpace(clone:GetPivot()))
@@ -976,10 +1097,10 @@ function Builder.dressCastle(assets)
 	return n
 end
 
--- VAGUE 1 : contrôle serveur de sécurité après la pose : toute étiquette (BillboardGui), tout drapeau ou panneau des voyages rapides, de l'arène,
+-- VAGUE 1 : contrôle serveur de sécurité après la pose : toute étiquette (BillboardGui), tout drapeau ou panneau de l'arène,
 -- des territoires et du décor dont la hauteur MONDIALE est sous le sol local + 1 est relevé au-dessus du sol (MapGeo.raiseAbove, pur et testé).
 -- Étiquette : adornee.Position.Y + StudsOffsetWorldSpace.Y ; pièce : haut de la pièce. Retourne le nombre de corrections (journalisées).
-Builder.SAFETY_NAMES = { TravelPad = true, TravelArch = true, ArenaSign = true, Sign = true, Flag = true, DifficultySign = true, DifficultyBoard = true, KeepFlag = true, DecorFlag = true }
+Builder.SAFETY_NAMES = { ArenaSign = true, ArenaBoard = true, Sign = true, Flag = true, DifficultySign = true, DifficultyBoard = true, KeepFlag = true, DecorFlag = true }
 function Builder.groundSafety(root)
 	local fixed = 0
 	pcall(function()
@@ -998,11 +1119,8 @@ function Builder.groundSafety(root)
 				end
 			elseif d:IsA("BasePart") and Builder.SAFETY_NAMES[d.Name] then
 				local top = d.Position.Y + d.Size.Y / 2
-				if d.Name == "TravelPad" then
-					top = d.Position.Y + 0.15 -- cylindre couché : épaisseur 0,3
-				end
 				local gy = G.groundY(d.Position.X, d.Position.Z)
-				local _, dy = MapGeoMod.raiseAbove(top, gy, d.Name == "TravelPad" and 0.3 or 1)
+				local _, dy = MapGeoMod.raiseAbove(top, gy, 1)
 				if dy > 0 then
 					d.CFrame = d.CFrame + Vector3.new(0, dy, 0)
 					fixed = fixed + 1
@@ -1011,7 +1129,7 @@ function Builder.groundSafety(root)
 		end
 	end)
 	if fixed > 0 then
-		print("[Builder] contrôle du sol : " .. fixed .. " étiquette(s) / panneau(x) relevé(s) au-dessus du sol")
+		DebugLog.print("[Builder] contrôle du sol : " .. fixed .. " étiquette(s) / panneau(x) relevé(s) au-dessus du sol")
 	end
 	return fixed
 end
@@ -1052,15 +1170,7 @@ function Builder.dressArena(assets)
 			end
 			return nil
 		end
-		local E = Config.Map2.bigEgg
-		put("ground", "plaza", E.x, 0.34, E.z, E.r * 2 - 4, nil, 0, "ArenaPlaza") -- dallage de la place du Grand Œuf
-		-- bancs et lampadaires de la place du marché (positions libres : hors halle, étals, fontaine, piste et portails)
-		for _, b in ipairs({ { -20, -28 }, { 20, 24 }, { -18, 26 }, { 48, 18 } }) do
-			put("props", "bench", b[1], 0, b[2], nil, Config.Assets.targetHeights.bench, math.rad(PlacementMod.facing(-b[1], -b[2])), "ArenaBench") -- le banc regarde le centre de la place
-		end
-		for _, l in ipairs({ { 30, -22 }, { -12, -42 }, { -52, 22 }, { 54, 8 } }) do
-			put("props", "lamp", l[1], 0, l[2], nil, Config.Assets.targetHeights.lamp, 0, "ArenaLamp")
-		end
+		-- REFONTE V3 : plus de dallage Blender sous le Grand Œuf (un seul langage de sol) ni de bancs et lampadaires sur la place (elle reste dégagée)
 		local cx, cz = Config.rivalCenter(1)
 		local mill = put("props", "mill", cx - 24, Config.rivalHeight(1), cz + 22, nil, Config.Assets.targetHeights.mill, math.pi / 6, "ArenaMill")
 		if mill then
@@ -1195,6 +1305,9 @@ end
 -- `groundMaxTiles` est atteint. Retourne (tuiles posées, Parts utilisées). Sans modèle : rien (sol procédural conservé).
 function Builder.dressGround(assets)
 	local tiles, used = 0, 0
+	if not (Config.PATH_STYLE and Config.PATH_STYLE.blenderTiles) then -- REFONTE V3 : plus de tuiles Blender de chemin ni de pelouse par-dessus les routes
+		return 0, 0
+	end
 	pcall(function()
 		local world = workspace:FindFirstChild("World")
 		local waited = 0
@@ -1463,19 +1576,6 @@ end
 -- Maison procédurale de repli (niveaux 2 à 8) : murs, toit, porte, fenêtres, cheminée, perron ; ~14 à 30 Parts selon le niveau. Posée à l'arrière.
 -- VAGUE 1 : pièces SOLIDES de la maison procédurale (et de l'enclos du niveau 1) ; le reste (porte, fenêtres, lampes, lueur) est décoratif.
 Builder.HOUSE_SOLID = { HouseSocle = true, HouseWall = true, HouseRoof = true, HouseRoofLow = true, HouseChimney = true, HouseGarage = true, HouseStep = true, HouseTerrace = true, Rail = true, Post = true }
--- Murs invisibles d'une maison Blender (boîte englobante posée sx, sy, sz, centrée en 0 dans son repère) : fond et deux côtés, épaisseur 1, avant
--- (-Z) ouvert. Retourne { { x, z, sx, sy, sz }, ... } (positions relatives au centre). Pur, testé.
-function Builder.houseColliders(sx, sy, sz)
-	if type(sx) ~= "number" or type(sy) ~= "number" or type(sz) ~= "number" or sx <= 2 or sy <= 0 or sz <= 2 then
-		return {}
-	end
-	local h = math.min(sy, 10)
-	return {
-		{ x = 0, z = sz / 2 - 0.5, sx = sx, sy = h, sz = 1 },
-		{ x = -sx / 2 + 0.5, z = 0, sx = 1, sy = h, sz = sz },
-		{ x = sx / 2 - 0.5, z = 0, sx = 1, sy = h, sz = sz },
-	}
-end
 
 local function proceduralHouse(level, box, backZ)
 	local size = levelDef(level).size
@@ -1532,6 +1632,33 @@ end
 ---------------------------------------------------------------- Lot modèles texturés (étape 5) : porte, portail et pads des maisons entrables
 -- Pads des emplacements : `pads` = HouseLayout.compute(...).pads (positions locales x, z et hauteur y du plancher / du SlotPet) ou nil (positions
 -- habituelles Config.padLocal). Déplace pad, cadre ; masque la dalle de piédestal d'un pad déplacé. plot.padsChanged = true si un pad a bougé.
+-- PASSE 3 MONDE (budget de Parts) : la dalle de piédestal d'un emplacement (cylindre de 0,5, centré à PEDESTAL_Y) est ENTIÈREMENT sous le dessus de
+-- la plateforme de la base (dessus à platformTop = 1) : 20 Parts invisibles par base (100 sur la carte), et au niveau 1 la rangée du fond dépassait de
+-- 1,3 stud sous l'arrière de la plateforme (liseré de marbre au ras de l'herbe). Une dalle n'est posée que si son dessus dépasse la plateforme. Pur.
+-- Diamètre de la barrière d'un domaine verrouillé : 2r + 2 ; pour un domaine posé sur le plateau du château (C = Map2.castle), borné pour que le disque reste
+-- 0,5 stud en deçà du muret de chaque bord du plateau. Pur, testé (tests/carte.luau).
+function Builder.gateDiameter(t, C)
+	local d = t.r * 2 + 2
+	if C and t.x >= C.x0 and t.x <= C.x1 and t.z >= C.z0 and t.z <= C.z1 then
+		local edge = math.min(t.x - C.x0, C.x1 - t.x, t.z - C.z0, C.z1 - t.z) - 0.5 - (Scenery.PLATEAU_WALL and Scenery.PLATEAU_WALL.t or 0) -- en deçà du muret
+		d = math.min(d, 2 * edge)
+	end
+	return d
+end
+-- RETOURS STUDIO 4 (« œufs mal posés ») : hauteur du centre d'un œuf de nid au-dessus du sol du nid. Paille de 0,3 centrée à NEST_STRAW_Y (dessus à
+-- 0,87) ; la coque (Config.eggHeight : 1,8 à 2,8) s'y enfonce de NEST_SINK. Avant : centre à 3,2 du sol, l'œuf flottait de 0,8 à 1,3 stud. Pur, testé.
+Builder.NEST_STRAW_Y = 0.72
+Builder.NEST_SINK = 0.15
+function Builder.nestEggY(tier)
+	return Builder.NEST_STRAW_Y + 0.15 - Builder.NEST_SINK + Config.eggHeight(tier) / 2
+end
+Builder.CASTLE_ENTRY_PARTS = { CastleEntry = true, CastleGatePillar = true, CastleGateTop = true, CastleBoard = true } -- portique du Château, à la porte du donjon
+Builder.PEDESTAL_Y = 0.62
+Builder.PEDESTAL_H = 0.5
+function Builder.pedestalVisible(platformTop)
+	return Builder.PEDESTAL_Y + Builder.PEDESTAL_H / 2 > (platformTop or 1) + 0.01
+end
+
 function Builder.layoutPads(plot, pads)
 	if not (plot and plot.pads and plot.cf) then
 		return
@@ -1686,6 +1813,7 @@ function Builder.baseUpgrade(plot, level, opts)
 		end
 		-- modèle Blender : niveau 1 et 8 = base.levelN (emprise centrée, entrée -Z) ; niveaux 2 à 7 = house.lN (bâtiment à l'arrière, devant -Z)
 		local placed = false
+		local parkPads, parkFloor = nil, nil -- lot taille : emplacements posés et plancher de la maison (Parc des pets)
 		local anchorY, anchorZ = 1.02, 0 -- niveau 1 et 8 (emprise centrée, dessus de la dalle) ; maisons : remplacé ci-dessous
 		do
 			local isHouse = level >= 2 and level <= 7
@@ -1765,6 +1893,7 @@ function Builder.baseUpgrade(plot, level, opts)
 						end
 					end
 					Builder.layoutPads(plot, L.pads)
+					parkPads, parkFloor = L.pads, isHouse and L.floor or nil
 				end)
 				if ok then
 					made += Config.Assets.modelsMaxParts[(isHouse and "house.l" or "base.level") .. level] or 80
@@ -1798,8 +1927,13 @@ function Builder.baseUpgrade(plot, level, opts)
 				end
 			else
 				anchorZ = proceduralHouse(level, box, backZ)
+				if level <= 7 then -- plancher de la maison procédurale (mêmes dimensions que proceduralHouse)
+					local w, depth = math.min(def.size - 8, 22 + level * 3.5), 11 + level
+					parkFloor = { x0 = -w / 2, x1 = w / 2, z0 = anchorZ - depth / 2, z1 = anchorZ + depth / 2 }
+				end
 			end
 		end
+		made += Builder.petPark(folder, cf0, level, parkPads, parkFloor, halfX, backZ)
 		-- lot 8B-meubles : repère du décor intérieur (HouseDecor.apply, offset), dans le repère de plot.cf : centre du bâtiment au niveau du plancher
 		folder:SetAttribute("DecorY", anchorY)
 		folder:SetAttribute("DecorZ", anchorZ)
@@ -1811,6 +1945,56 @@ function Builder.baseUpgrade(plot, level, opts)
 		end
 	end)
 	return made
+end
+
+-- LOT TAILLE : « Parc des pets » (retour Studio : pets mêlés au mobilier de la maison). Barrière BASSE décorative (sans collision, requête ni contact : les
+-- chemins, les vols et les invites ne changent pas) autour des emplacements du dehors (HouseLayout.park) et un panneau « 🐾 Parc des pets ». Les
+-- emplacements dans la maison (SlotPet) restent les « compagnons ». Aucun emplacement ne bouge. Niveau 1 (enclos) : l'enclos est le parc, panneau seul.
+-- Retourne le nombre de Parts posées (au plus 9). Ne lève jamais d'erreur.
+Builder.PARK = { railY = 1.55, railH = 0.22, railW = 0.22, postH = 1.1, color = Color3.fromRGB(176, 128, 78), post = Color3.fromRGB(120, 84, 50), signColor = Color3.fromRGB(255, 226, 150) }
+function Builder.petPark(folder, cf0, level, pads, floor, halfX, backZ)
+	local n = 0
+	pcall(function()
+		local list = {}
+		for idx = 1, Config.SLOTS_MAX do
+			local want = type(pads) == "table" and pads[idx] or nil
+			if want and type(want.x) == "number" then
+				list[idx] = { x = want.x, z = want.z }
+			else
+				local lx, lz = Config.padLocal(idx)
+				list[idx] = { x = lx, z = lz }
+			end
+		end
+		local P = Builder.PARK
+		local r = HouseLayoutMod.park(list, floor, halfX, backZ)
+		local function deco(name, x, y, z, sx, sy, sz, color)
+			n += 1
+			return part({ Name = name, Size = Vector3.new(sx, sy, sz), CFrame = cf0 * CFrame.new(x, y, z), Color = color, Material = Enum.Material.Wood, CanCollide = false, CanQuery = false, CanTouch = false }, folder)
+		end
+		local sx, sz
+		if r and level ~= 1 then
+			local w, d = r.x1 - r.x0, r.z1 - r.z0
+			local cx, cz = (r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2
+			deco("ParkRail", cx, P.railY, r.z0, w, P.railH, P.railW, P.color)
+			deco("ParkRail", cx, P.railY, r.z1, w, P.railH, P.railW, P.color)
+			deco("ParkRail", r.x0, P.railY, cz, P.railW, P.railH, d, P.color)
+			deco("ParkRail", r.x1, P.railY, cz, P.railW, P.railH, d, P.color)
+			for _, c in ipairs({ { r.x0, r.z0 }, { r.x1, r.z0 }, { r.x0, r.z1 }, { r.x1, r.z1 } }) do
+				deco("ParkPost", c[1], 1.02 + P.postH / 2, c[2], 0.4, P.postH, 0.4, P.post)
+			end
+			sx, sz = r.x0 + 1.2, r.z0
+		elseif level == 1 then
+			sx, sz = -8, -12 -- enclos : panneau près de l'entrée
+		end
+		if sx then
+			local board = deco("ParkSign", sx, 1.02 + 2.2, sz, 3.4, 1.2, 0.25, P.post)
+			deco("ParkSignPost", sx, 1.02 + 0.8, sz, 0.3, 1.6, 0.3, P.post)
+			local lbl = sign(board, "🐾 Parc des pets", P.signColor, 1.4, 170, { maxDist = 60 })
+			lbl:SetAttribute("PetPark", true)
+		end
+		folder:SetAttribute("PetParkInside", r and #r.inside or 0) -- compagnons dans la maison (diagnostic)
+	end)
+	return n
 end
 
 -- Fin de l'animation de montée de niveau : la nouvelle maison reprend sa place exacte, l'ancienne disparaît. Sans effet s'il n'y a rien à finir.
@@ -1935,7 +2119,7 @@ function Builder.dressGraphics(_assets)
 			return GraphicsMod.groundPlan(Config, P, blockers)
 		end)
 		if not okP then
-			warn("[Builder] sol : plan impossible : " .. tostring(plan))
+			logWarn("Builder", "sol : plan impossible : " .. tostring(plan))
 			return
 		end
 		local cap = Config.GRAPHICS.budgetParts
@@ -1975,15 +2159,166 @@ function Builder.dressGraphics(_assets)
 		end
 		stats = plan.stats
 		Builder.groundStats = { created = created, plan = plan.stats }
-		print("[Assets] sol vivant : " .. created .. " Parts (budget " .. cap .. ") : " .. plan.stats.pathPatches .. " dalles, " .. plan.stats.edges .. " bordures, " .. plan.stats.tufts .. " touffes, " .. plan.stats.clusters .. " grappes de fleurs")
+		DebugLog.print("[Assets] sol vivant : " .. created .. " Parts (budget " .. cap .. ") : " .. plan.stats.pathPatches .. " dalles, " .. plan.stats.edges .. " bordures, " .. plan.stats.tufts .. " touffes, " .. plan.stats.clusters .. " grappes de fleurs")
 	end)
 	return created, stats
+end
+
+-- PASSE 4 DÉCOR : identité visuelle des zones (Shared/ZoneDecor, plan pur), budget SÉPARÉ Config.ZONE_DECOR.budgetParts. Appelé APRÈS le décor fin
+-- et le relief, AVANT Builder.dressDecor (l'ancre arena_colosseum masque alors aussi ArenaPattern). Évite tout le décor déjà planifié (Placement,
+-- Decor.plan avec les emprises des vendeurs, objets des domaines réellement posés, secrets, cabane) ; retire l'herbe du sol vivant sous les kits.
+-- Les kits d'un domaine vont dans « ZoneDecor_<clé> » (masqué de loin avec le territoire, Culling.client) ; les autres dans « ZoneDecor ».
+-- Retourne (Parts posées, kits posés).
+Builder.ZONE_ROOTS = { BarnWalls = true, HayBale = true, ScarecrowPole = true, DeadTrunk = true, MushroomStem = true, Tombstone = true, WitchPond = true, ObsidianSpire = true, LavaPool = true }
+function Builder.dressZones(_assets)
+	local created, kits = 0, 0
+	local okZ, errZ = pcall(function()
+		local ZC = Config.ZONE_DECOR
+		if not (ZC and ZC.enabled) then
+			return
+		end
+		local world = workspace:FindFirstChild("World")
+		if not world then
+			return
+		end
+		for _, d in ipairs(world:GetChildren()) do
+			if d.Name == "ZoneDecor" or d.Name:sub(1, 10) == "ZoneDecor_" then
+				d:Destroy()
+			end
+		end
+		local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+		local ZoneDecorMod = require(Shared:WaitForChild("ZoneDecor"))
+		local DecorData = require(Shared:WaitForChild("DecorData"))
+		local G = MapGeoMod.new(Config)
+		local P = PlacementMod.new(Config)
+		local avoid = {}
+		local function push(x, z, r)
+			avoid[#avoid + 1] = { x = x, z = z, r = r }
+		end
+		local plan = P.plan()
+		for _, it in ipairs(plan.items) do
+			push(it.x, it.z, it.r)
+		end
+		for _, t in ipairs(plan.forest) do
+			push(t.x, t.z, t.r)
+		end
+		for _, it in ipairs(P.scenery(plan.items)) do
+			push(it.x, it.z, it.r)
+		end
+		for _, it in ipairs(P.decor(plan.items)) do
+			push(it.x, it.z, it.r)
+		end
+		local occupied = {}
+		pcall(function()
+			local SD = require(Shared:WaitForChild("SellersData"))
+			occupied = SD.footprints(SD.layout(Config.Map2, require(Shared:WaitForChild("KioskData")), { decor = DecorData }))
+		end)
+		for _, f in ipairs(occupied) do
+			push(f.x, f.z, f.r)
+		end
+		task.wait()
+		local okD, dplan = pcall(DecorMod.plan, G, Config, DecorData, { placement = P, occupied = occupied })
+		task.wait()
+		if okD and dplan then
+			for _, sl in ipairs(dplan.slots) do
+				if not sl.anchor then
+					push(sl.x, sl.z, sl.r)
+				end
+			end
+		end
+		for _, t in ipairs(G.terrs) do
+			local folder = world:FindFirstChild(Config.territoryFolder(t.key))
+			for _, d in ipairs(folder and folder:GetDescendants() or {}) do
+				if d:IsA("BasePart") and Builder.ZONE_ROOTS[d.Name] then
+					local sz = d.Size
+					local r
+					if d.Shape == Enum.PartType.Ball then
+						r = sz.X / 2
+					elseif d.Shape == Enum.PartType.Cylinder then
+						r = math.max(sz.Y, sz.Z) / 2
+					else
+						r = math.sqrt(sz.X * sz.X + sz.Z * sz.Z) / 2
+					end
+					push(d.Position.X, d.Position.Z, r)
+				end
+			end
+		end
+		for _, sct in ipairs(Config.SECRETS or {}) do
+			push(sct.x, sct.z, 6)
+		end
+		local zplan = ZoneDecorMod.plan(Config, G, { avoid = avoid, traps = TrapsMod, clear = MapGeoMod.PATH_CLEAR, budget = ZC.budgetParts, yield = function()
+			task.wait()
+		end })
+		local folders = {}
+		local function folderFor(k)
+			local name = k.terr and ("ZoneDecor_" .. k.terr) or "ZoneDecor"
+			if not folders[name] then
+				local f = Instance.new("Folder")
+				f.Name = name
+				f.Parent = world
+				folders[name] = f
+			end
+			return folders[name]
+		end
+		local h = { part = part }
+		for _, k in ipairs(zplan.kits) do
+			local parent = folderFor(k)
+			for _, sp in ipairs(k.specs) do
+				if created >= ZC.budgetParts then
+					break
+				end
+				local p = Scenery.specPart(h, sp, parent)
+				created = created + 1
+				if sp.light then
+					local l = Instance.new("PointLight")
+					l.Range, l.Brightness, l.Color = sp.light.range, sp.light.brightness, c3(sp.light.color)
+					l.Parent = p
+				end
+				if sp.fx then
+					local e = Instance.new("ParticleEmitter")
+					e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+					e.LightEmission = (sp.fx == "ember") and 0.8 or 0
+					e.Color = ColorSequence.new(c3(sp.color))
+					e.Rate = (sp.fx == "mist") and 3 or 4
+					e.Lifetime = NumberRange.new(2, 4)
+					e.Speed = NumberRange.new(0.5, (sp.fx == "smoke") and 4 or 1.5)
+					e.Size = NumberSequence.new((sp.fx == "mist") and 5 or 1.4, (sp.fx == "mist") and 9 or 0.2)
+					e.Transparency = NumberSequence.new((sp.fx == "mist") and 0.75 or 0.4, 1)
+					e.Parent = p
+				end
+				if sp.label then
+					local dl = sign(p, sp.label, Color3.fromRGB(255, 226, 150), 0, 220)
+					dl.TextSize = 20
+				end
+			end
+			kits = kits + 1
+		end
+		pcall(function() -- herbe et fleurs du sol vivant restées sous un kit : retirées (aucun chevauchement)
+			local gg = world:FindFirstChild("GraphicsGround")
+			if gg then
+				for _, d in ipairs(gg:GetChildren()) do
+					if (d.Name == "GfxTuft" or d.Name == "GfxFlower") and d:IsA("BasePart") and GraphicsMod.underSolid(zplan.kits, d.Position.X, d.Position.Z, 1.5) then
+						d:Destroy()
+					end
+				end
+			end
+		end)
+		Builder.zoneStats = { parts = created, kits = kits, byZone = zplan.byZone }
+		DebugLog.print(("[Assets] identité des zones : %d kits, %d Parts (budget %d)"):format(kits, created, ZC.budgetParts))
+	end)
+	if not okZ then
+		logWarn("Builder", "identité des zones : " .. tostring(errZ))
+	end
+	return created, kits
 end
 
 -- Chemins sinueux Blender (tuiles droites/virages bordés de pierres, touffes sur les bords) posés sur les polylignes de Config.Map2.paths ; les pavés
 -- procéduraux (PathStone) proches d'une polyligne habillée sont retirés (jamais de superposition). Retourne (tuiles posées, Parts utilisées).
 function Builder.dressPaths(assets)
 	local tiles, used = 0, 0
+	if not (Config.PATH_STYLE and Config.PATH_STYLE.blenderTiles) then -- REFONTE V3 : un seul langage de chemins (dalles procédurales de Config.PATH_STYLE)
+		return 0, 0
+	end
 	pcall(function()
 		local world = workspace:FindFirstChild("World")
 		if not world then
@@ -2120,7 +2455,7 @@ function Builder.dressSigns(assets)
 	return n
 end
 
--- Lot 8B-décor : décor de carte des lots 15 à 17 (dôme de la halle, Grand Œuf, colisée, tapis, étals, arbres, lacs...). Decor.lua charge ses modèles par lots
+-- Lot 8B-décor : décor de carte des lots 15 à 17 (dôme de la halle, Grand Œuf, colisée, étals, arbres, lacs...). Decor.lua charge ses modèles par lots
 -- parallèles (Assets.loadMany, clés m:decor.<famille>), pose chaque exemplaire en modèle ou en repli procédural dans World/BlenderDecor, jamais dans le disque
 -- du kiosque (Config.Map2.kiosk). Retourne (exemplaires, Parts Blender, Parts de repli). Builder.refreshDecor reconstruit avec les modèles arrivés depuis.
 local decorHandle = nil
@@ -2151,9 +2486,19 @@ function Builder.dressDecor(assets)
 		end
 		decorHandle = DecorMod.build(world, MapGeoMod.new(Config), Config, { assets = assets, placement = PlacementMod.new(Config), root = world, warn = warn, occupied = occupied, collide = collide })
 		Builder.decorColliderCounts = decorHandle.colliders
+		pcall(function() -- PASSE 2 MONDE : touffes et fleurs du sol vivant restées SOUS un rocher du décor : retirées (chevauchement)
+			local gg = world:FindFirstChild("GraphicsGround")
+			if gg then
+				for _, d in ipairs(gg:GetChildren()) do
+					if (d.Name == "GfxTuft" or d.Name == "GfxFlower") and d:IsA("BasePart") and GraphicsMod.underSolid(decorHandle.items, d.Position.X, d.Position.Z, 1.5) then
+						d:Destroy()
+					end
+				end
+			end
+		end)
 		Builder.groundSafety(world) -- VAGUE 1 : étiquettes du décor (panneaux des chemins, arène) jamais sous le sol
 		for _, l in ipairs(decorHandle.lines or {}) do
-			print(l)
+			DebugLog.print(l)
 		end
 		n, used, fallback = #decorHandle.items, decorHandle.used or 0, decorHandle.fallbackUsed or 0
 	end)
@@ -2205,7 +2550,7 @@ function Builder.dressRelief(assets)
 			end
 			return false
 		end
-		if not cost("cliff_a") then
+		if not cost("cliff_a") or Config.Assets.reliefRow == false then -- PASSE 2 MONDE : crête de falaises retirée (roche grise au bord du vide) ; lisière de collines (Scenery.relief)
 			return
 		end
 		local zRow = B.z0 - 22 -- crête au nord, dans le décor de fond (au-delà de la borne nord de la zone jouable)
@@ -2793,7 +3138,7 @@ local function liftFolder(folder, dy)
 	end
 end
 
--- Retourne { plots, nests, treadmill, guards, treadmillContains, fastTravel, partCount, ... }
+-- Retourne { plots, nests, treadmill, guards, treadmillContains, partCount, ... }
 -- REFONTE (lot 2) : carte Config.Map2 (700 x 500) : place du marché au centre, 5 bases tournées vers la place, territoires de Config.TERR,
 -- château sur plateau au nord-est, arène au sud-ouest, lacs, rivières en polylignes. Géométrie dérivée : MapGeo.
 function Builder.build()
@@ -2825,14 +3170,13 @@ function Builder.build()
 		if okS then
 			sceneryParts += countS or 0
 		else
-			warn("[Builder] décor « " .. name .. " » : " .. tostring(countS))
+			logWarn("Builder", "décor « " .. name .. " » : " .. tostring(countS))
 		end
 	end
 	deco("relief", function()
 		local savedYield = PlacementMod.yield -- la carte se construit d'un bloc (pas de pause) : le serveur n'est prêt qu'après
 		PlacementMod.yield = nil
 		local okF, forest = pcall(P.forest)
-		PlacementMod.yield = savedYield
 		if Config.GRAPHICS.enabled and okF and forest then -- lot graphismes : forme, taille et teinte de chaque arbre procédural (mêmes Parts qu'avant)
 			local okS, styles, stats = pcall(GraphicsMod.styleForest, Config, forest)
 			if okS then
@@ -2840,6 +3184,11 @@ function Builder.build()
 				Builder.forestStyleStats = stats
 			end
 		end
+		local okPl, planT = pcall(P.plan) -- PASSE 2 MONDE : les thèmes des domaines évitent les cabanes du plan (Scenery : h.planItems)
+		if okPl and planT then
+			sceneryHelpers.planItems = planT.items
+		end
+		PlacementMod.yield = savedYield
 		return Scenery.relief(sceneryHelpers, world, Config, okF and forest or {})
 	end)
 	deco("plaza", function()
@@ -2862,21 +3211,30 @@ function Builder.build()
 		local y0 = G.groundY(t.x, t.z)
 		local nestRival = riv and t.rival or 1 -- enclos sauvage : rattaché au domaine de Gus (toujours ouvert), poids propres (Config.TERR.wild)
 		local color = riv and riv.color or Color3.fromRGB(200, 170, 110)
+		local hedged = false
 		if riv then
-			part({ Name = "Disc", Size = Vector3.new(0.2, t.r * 2, t.r * 2), CFrame = CFrame.new(t.x, 0.12, t.z) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = color:Lerp(Color3.fromRGB(70, 55, 40), 0.55), Material = Enum.Material.Ground, Transparency = 0.35, CanCollide = false, CanQuery = false }, folder)
-			local ex, ez = t.entry.x, t.entry.z
-			torch(Vector3.new(ex - 4, 0, ez), folder)
-			torch(Vector3.new(ex + 4, 0, ez), folder)
-			local pole = part({ Name = "Sign", Size = Vector3.new(1, 9, 1), Position = Vector3.new(t.x, 4.5, t.z - t.r + 6), Color = Color3.fromRGB(90, 60, 40), Material = Enum.Material.Wood }, folder)
-			part({ Name = "Flag", Size = Vector3.new(0.2, 3, 5), Position = Vector3.new(t.x + 0.2, 8, t.z - t.r + 8.5), Color = riv.color, Material = Enum.Material.Fabric, CanCollide = false }, folder)
-			local lbl = sign(pole, riv.emoji .. " " .. riv.name .. "  " .. string.rep("★", riv.stars), Color3.fromRGB(255, 220, 90), 7, 260, { alwaysOnTop = true, maxDist = 60 })
-			lbl.TextSize = 22
-			-- panneau de difficulté à l'entrée du territoire : étoiles et nombre de gardiens du territoire
-			local dx, dz = ex + 8, ez
+			-- PASSE 2 MONDE : plus de disque teinté aux couleurs du rival (orange, rouge) ; une haie basse (Scenery.enclosure) borde le domaine
+			local _ = color
+			local okE, nE = pcall(Scenery.enclosure, sceneryHelpers, t, folder, Config, G)
+			hedged = okE and (nE or 0) > 0
+			if okE then
+				sceneryParts += nE or 0
+			else
+				logWarn("Builder", "haie du territoire " .. t.key .. " : " .. tostring(nE))
+			end
+			-- RETOURS STUDIO 4 : torches et panneau hors du chemin et de l'approche (MapGeo.entryProps, pur et testé), au niveau du sol de l'entrée
+			-- (avant : ± 4 et + 8 en X, plantés dans le sentier de Gus ouest ; sous le plateau à Zed)
+			local ep = G.entryProps(t)
+			for _, tp in ipairs(ep.torches) do
+				torch(Vector3.new(tp[1], G.groundY(tp[1], tp[2]) - y0, tp[2]), folder) -- relatif : le dossier est relevé de y0 (liftFolder)
+			end
+			-- REFONTE V3 : UN seul panneau par territoire, à son entrée (nom, étoiles, gardiens) ; l'ancien mât à drapeau planté dans le territoire est retiré
+			local dx, dz = ep.sign.x, ep.sign.z
+			local sy = G.groundY(dx, dz) - y0 -- relatif : le dossier est relevé de y0 (liftFolder)
 			local count = #t.posts
-			local post = part({ Name = "DifficultySign", Size = Vector3.new(0.8, 6, 0.8), Position = Vector3.new(dx, 3, dz), Color = Color3.fromRGB(110, 76, 46), Material = Enum.Material.Wood, CanCollide = false }, folder)
-			local board = part({ Name = "DifficultyBoard", Size = Vector3.new(7, 3, 0.5), Position = Vector3.new(dx, 6.8, dz), Color = Color3.fromRGB(70, 50, 36), Material = Enum.Material.WoodPlanks, CanCollide = false }, folder)
-			local dl = sign(board, string.rep("⭐", riv.stars) .. string.rep("☆", 5 - riv.stars) .. "\n" .. riv.name .. " : " .. count .. " gardien" .. (count > 1 and "s" or ""), Color3.fromRGB(255, 220, 120), 0, 200)
+			local post = part({ Name = "DifficultySign", Size = Vector3.new(0.8, 6, 0.8), Position = Vector3.new(dx, sy + 3, dz), Color = Color3.fromRGB(110, 76, 46), Material = Enum.Material.Wood, CanCollide = false }, folder)
+			local board = part({ Name = "DifficultyBoard", Size = Vector3.new(7, 3, 0.5), CFrame = CFrame.lookAt(Vector3.new(dx, sy + 6.8, dz), Vector3.new(dx + ep.sign.fx, sy + 6.8, dz + ep.sign.fz)), Color = Color3.fromRGB(70, 50, 36), Material = Enum.Material.WoodPlanks, CanCollide = false }, folder)
+			local dl = sign(board, riv.emoji .. " " .. riv.name .. "\n" .. string.rep("⭐", riv.stars) .. string.rep("☆", 5 - riv.stars) .. " · " .. count .. " gardien" .. (count > 1 and "s" or ""), Color3.fromRGB(255, 220, 120), 0, 200)
 			dl.TextSize = 16
 			post.Anchored = true
 			board:SetAttribute("Stars", riv.stars)
@@ -2886,18 +3244,36 @@ function Builder.build()
 				if okS then
 					sceneryParts += countS
 				else
-					warn("[Builder] décor du territoire " .. t.key .. " : " .. tostring(countS))
+					logWarn("Builder", "décor du territoire " .. t.key .. " : " .. tostring(countS))
 				end
 			end
 			local zone = Config.ZONES[t.rival]
 			if zone and zone.chapter > 0 then
 				-- Barrière du territoire verrouillé. Elle est solide pour tous ; le client la rend traversable (localement) dès que le
 				-- joueur a réussi le chapitre requis. Le serveur refuse de toute façon tout vol dans une zone verrouillée.
-				local gate = part({ Name = "ZoneGate", Size = Vector3.new(12, t.r * 2 + 2, t.r * 2 + 2), CFrame = CFrame.new(t.x, 6, t.z) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(255, 70, 90), Material = Enum.Material.Neon, Transparency = 0.6 }, folder)
+				-- PASSE 2 MONDE : plus de grand cylindre rouge néon translucide autour du domaine ; la barrière solide est INVISIBLE (attribut Steady :
+				-- le client ne la fait plus pulser) et ce qu'on voit est la haie basse et, à l'entrée, un portail de bois fermé (Scenery.enclosure).
+				-- Sans haie (citadelle de Zed : le plateau et ses remparts la bordent), la barrière reste à peine visible, gris pierre (jamais un mur invisible).
+				local gateT = hedged and 1 or 0.85
+				-- PASSE 3 MONDE : sur le plateau du château (Zed), le disque de la barrière ne dépasse plus de la falaise (rayon r + 1 = 39 : il sortait de
+				-- 4 studs côté sud, plaque grise translucide de 12 de haut au pied de la falaise) ; ailleurs inchangé (Builder.gateDiameter, pur)
+				local gd = Builder.gateDiameter(t, M2.castle)
+				local gate = part({ Name = "ZoneGate", Size = Vector3.new(12, gd, gd), CFrame = CFrame.new(t.x, 6, t.z) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = hedged and Color3.fromRGB(96, 70, 46) or Color3.fromRGB(150, 146, 136), Material = Enum.Material.SmoothPlastic, Transparency = gateT, CastShadow = false }, folder)
 				gate:SetAttribute("Rival", t.rival)
 				gate:SetAttribute("Chapter", zone.chapter)
+				gate:SetAttribute("Steady", true)
+				gate:SetAttribute("BaseT", gateT)
 				CollectionService:AddTag(gate, "ZoneGate")
-				sign(gate, "🔒 " .. zone.name .. "\nHistoire : chapitre " .. zone.chapter, Color3.fromRGB(255, 210, 210), 10, 300)
+				sign(gate, "🔒 " .. zone.name .. "\nHistoire : chapitre " .. zone.chapter, Color3.fromRGB(255, 226, 180), 10, 300)
+				for _, d in ipairs(folder:GetChildren()) do
+					if d.Name == "ZoneGateDoor" and d:IsA("BasePart") then -- vantail du portail de bois : s'efface aussi quand le domaine s'ouvre
+						d:SetAttribute("Rival", t.rival)
+						d:SetAttribute("Chapter", zone.chapter)
+						d:SetAttribute("Steady", true)
+						d:SetAttribute("BaseT", 0)
+						CollectionService:AddTag(d, "ZoneGate")
+					end
+				end
 			end
 		else
 			-- enclos sauvage : clôture basse ouverte au sud, sans gardien
@@ -2913,12 +3289,17 @@ function Builder.build()
 		end
 		for ni, np in ipairs(t.nests or {}) do
 			local nx, nz = np[1], np[2]
+			-- RETOURS STUDIO 4 : l'œuf du nid repose dans la paille (Builder.nestEggY) au sol DU NID (G.groundY) ; avant il était centré à 3,2 studs du
+			-- sol et flottait de 0,8 à 1,3 stud au-dessus de la paille. Tertre et paille : relatifs au dossier, relevé ensuite de y0 (liftFolder).
+			local ny = G.groundY(nx, nz)
+			local dy = ny - y0
 			-- VAGUE 1 : tertre POSÉ sur l'herbe (centre 0,35, épaisseur 0,7 : bas à 0 ; avant il flottait de 0,65), paille dessus (0,72)
-			local mound = part({ Name = "Nest", Size = Vector3.new(0.7, 6, 6), CFrame = CFrame.new(nx, 0.35, nz) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(120, 84, 56), Material = Enum.Material.Wood, CanCollide = false }, folder)
-			part({ Name = "NestStraw", Size = Vector3.new(0.3, 4.4, 4.4), CFrame = CFrame.new(nx, 0.72, nz) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(226, 196, 120), Material = Enum.Material.Fabric, CanCollide = false }, folder)
-			Scenery.marker(sceneryHelpers, Vector3.new(nx, 0.5 + ni * 0.06, nz), folder, "✋", 8) -- hauteurs distinctes : nids proches (enclos sauvage) sans z-fighting
+			local mound = part({ Name = "Nest", Size = Vector3.new(0.7, 6, 6), CFrame = CFrame.new(nx, dy + 0.35, nz) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(120, 84, 56), Material = Enum.Material.Wood, CanCollide = false }, folder)
+			part({ Name = "NestStraw", Size = Vector3.new(0.3, 4.4, 4.4), CFrame = CFrame.new(nx, dy + Builder.NEST_STRAW_Y, nz) * CFrame.Angles(0, 0, math.pi / 2), Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(226, 196, 120), Material = Enum.Material.Fabric, CanCollide = false }, folder)
+			Scenery.marker(sceneryHelpers, Vector3.new(nx, dy + 0.5 + ni * 0.06, nz), folder, "✋", 8) -- hauteurs distinctes : nids proches (enclos sauvage) sans z-fighting
 			sceneryParts += 1
-			result.nests[#result.nests + 1] = { rival = nestRival, terr = t.key, weights = (not riv) and t.data.weights or nil, pos = Vector3.new(nx, 3.2 + y0, nz), mound = mound, folder = folder, egg = nil, rt = math.random() * 6 }
+			local ground = Vector3.new(nx, ny, nz)
+			result.nests[#result.nests + 1] = { rival = nestRival, terr = t.key, weights = (not riv) and t.data.weights or nil, pos = ground + Vector3.new(0, Builder.nestEggY(Config.TIER_COUNT), 0), ground = ground, mound = mound, folder = folder, egg = nil, rt = math.random() * 6 }
 		end
 		-- gardiens : un par poste ; territoire = disque du territoire (clampToDisc), patrouille de ± patrolHalf autour du poste
 		for _, post in ipairs(t.posts) do
@@ -2950,11 +3331,11 @@ function Builder.build()
 		end
 	end
 
-	-- Terrain d'entraînement (ancienne piste ; clé `train` inchangée ; mission Monde : plus aucun tapis, plus de piste mobile ni de rayures) : une dalle de pierre
+	-- Terrain d'entraînement (ancienne piste ; clé `train` inchangée ; mission Monde : plus de piste mobile ni de rayures) : une dalle de pierre
 	-- immobile, quatre bornes aux coins et un panneau ; on s'entraîne en COURANT dessus (même gain qu'avant : Main.fastTick).
 	do
 		local T = M2.track
-		local belt = part({ Name = "TrainingTrack", Size = Vector3.new(T.w, 1, T.d), Position = Vector3.new(T.x, 0.6, T.z), Color = Color3.fromRGB(150, 146, 134), Material = Enum.Material.Cobblestone }, world)
+		local track = part({ Name = "TrainingTrack", Size = Vector3.new(T.w, 1, T.d), Position = Vector3.new(T.x, 0.6, T.z), Color = Color3.fromRGB(150, 146, 134), Material = Enum.Material.Cobblestone }, world)
 		for _, cx in ipairs({ -T.w / 2, T.w / 2 }) do
 			for _, cz in ipairs({ -T.d / 2, T.d / 2 }) do
 				part({ Name = "TrainingPost", Size = Vector3.new(1.2, 2.4, 1.2), Position = Vector3.new(T.x + cx, 1.7, T.z + cz), Color = Color3.fromRGB(255, 210, 63), Material = Enum.Material.Neon }, world)
@@ -2962,76 +3343,12 @@ function Builder.build()
 		end
 		local pole = part({ Name = "TreadSign", Size = Vector3.new(1, 8, 1), Position = Vector3.new(T.x + T.w / 2 + 3, 4, T.z + T.d / 2 - 2), Color = Color3.fromRGB(90, 60, 40), Material = Enum.Material.Wood }, world)
 		sign(pole, "🏃 TERRAIN D'ENTRAÎNEMENT\nCours dessus pour gagner en vitesse !", Color3.fromRGB(255, 220, 90), 6, 300)
-		result.treadmill = { cf = belt.CFrame, size = belt.Size }
+		result.treadmill = { cf = track.CFrame, size = track.Size }
 	end
 
-	-- Carrousel d'œufs (mission Monde) : remplace le tapis central. Décor + sélection ; la rotation est faite côté client (tag EggCarouselEgg, voir Animations).
-	if Config.BELT.enabled ~= true then
-		Builder.carousel(world)
-	end
-
-	-- Tapis roulant central du marché (lot 3) : sort de la halle, avance vers +X, finit dans le bac. AUCUN effet de vitesse sur les joueurs :
-	-- rien n'y est solide (on le traverse comme un décor), les œufs y sont posés par le serveur (Main, section « Tapis roulant central »). ---
-	if Config.BELT.enabled == true then -- mission Monde : plus aucun tapis roulant central (désactivé par défaut)
-		local B = M2.belt
-		local len = B.x1 - B.x0
-		local mx = (B.x0 + B.x1) / 2
-		local steel, amber = Color3.fromRGB(52, 56, 66), Color3.fromRGB(255, 196, 64)
-		local body = part({ Name = "CentralBelt", Size = Vector3.new(len, 0.8, B.width), Position = Vector3.new(mx, 0.4, B.z), Color = steel, Material = Enum.Material.Metal, CanCollide = false }, world)
-		for _, sz in ipairs({ -B.width / 2 - 0.4, B.width / 2 + 0.4 }) do
-			part({ Name = "BeltRail", Size = Vector3.new(len, 1.2, 0.8), Position = Vector3.new(mx, 0.6, B.z + sz), Color = amber, Material = Enum.Material.Neon, CanCollide = false }, world)
-		end
-		for k = 0, math.floor(len / 6) - 1 do -- repères fixes (le mouvement vient des œufs)
-			part({ Name = "BeltMark", Size = Vector3.new(1.2, 0.1, B.width - 2), Position = Vector3.new(B.x0 + 3 + k * 6, 0.85, B.z), Color = amber, Material = Enum.Material.Neon, CanCollide = false }, body)
-		end
-		-- le bac : l'œuf qui arrive au bout y tombe et disparaît
-		local bx, bz = B.bin.x, B.bin.z
-		part({ Name = "BeltBinFloor", Size = Vector3.new(7, 0.8, B.width + 2), Position = Vector3.new(bx, 0.4, bz), Color = Color3.fromRGB(70, 48, 36), Material = Enum.Material.Wood }, world)
-		part({ Name = "BeltBinWall", Size = Vector3.new(1, 3, B.width + 2), Position = Vector3.new(bx + 3.5, 1.5, bz), Color = Color3.fromRGB(96, 66, 48), Material = Enum.Material.Wood }, world)
-		part({ Name = "BeltBinBack", Size = Vector3.new(7, 2, 1), Position = Vector3.new(bx, 1.2, bz - B.width / 2 - 0.5), Color = Color3.fromRGB(96, 66, 48), Material = Enum.Material.Wood }, world)
-		part({ Name = "BeltBinFront", Size = Vector3.new(7, 2, 1), Position = Vector3.new(bx, 1.2, bz + B.width / 2 + 0.5), Color = Color3.fromRGB(96, 66, 48), Material = Enum.Material.Wood }, world)
-		-- panneau : deux tables de rareté (celle en vigueur en surbrillance) et compte à rebours du tapis doré ; mis à jour par Main
-		local post = part({ Name = "BeltPanelPost", Size = Vector3.new(1, 9, 1), Position = Vector3.new(mx, 4.5, B.z - B.width / 2 - 5), Color = Color3.fromRGB(90, 60, 40), Material = Enum.Material.Wood }, world)
-		local g = Instance.new("BillboardGui")
-		g.Name = "BeltPanel"
-		g.Adornee = post
-		g.Size = UDim2.fromOffset(360, 140) -- écran de téléphone : panneau plus petit, lisible à 60 studs
-		g.StudsOffsetWorldSpace = Vector3.new(0, 6.5, 0)
-		g.MaxDistance = 60
-		g.AlwaysOnTop = false
-		local frame = Instance.new("Frame")
-		frame.Name = "Card"
-		frame.Size = UDim2.fromScale(1, 1)
-		frame.BackgroundColor3 = Color3.fromRGB(28, 30, 40)
-		frame.BackgroundTransparency = 0.15
-		frame.BorderSizePixel = 0
-		frame.Parent = g
-		local function label(name, y, h, size, color)
-			local t = Instance.new("TextLabel")
-			t.Name = name
-			t.BackgroundTransparency = 1
-			t.Position = UDim2.new(0, 8, 0, y)
-			t.Size = UDim2.new(1, -16, 0, h)
-			t.Font = FONT
-			t.TextSize = size
-			t.TextColor3 = color
-			t.TextWrapped = true
-			t.TextXAlignment = Enum.TextXAlignment.Left
-			t.TextYAlignment = Enum.TextYAlignment.Top
-			t.Text = ""
-			t.Parent = frame
-			return t
-		end
-		local panel = {
-			title = label("Title", 4, 22, 18, Color3.fromRGB(255, 220, 90)),
-			normal = label("Normal", 30, 40, 12, Color3.fromRGB(235, 235, 245)),
-			golden = label("Golden", 74, 40, 12, Color3.fromRGB(235, 235, 245)),
-			status = label("Status", 120, 40, 16, Color3.fromRGB(255, 220, 90)),
-		}
-		panel.title.Text = "🛤️ TAPIS DU MARCHÉ · raretés"
-		g.Parent = post
-		result.belt = { body = body, panel = panel, gui = g, post = post }
-	end
+	-- Carrousel d'œufs (mission Monde) au centre de la place. Décor + sélection ; la rotation est faite côté client (tag EggCarouselEgg, voir Animations).
+	Builder.carousel(world)
+	Builder.securityDesk(world) -- REFONTE V3 : comptoir de sécurité au marché (achats des modules de protection)
 
 	-- Bases des joueurs : façade (-Z local) tournée vers la place, spawn devant ---------------------------
 	local N = Config.PLOT_COUNT
@@ -3079,11 +3396,11 @@ function Builder.build()
 			local pad = part({ Name = "Pad" .. idx, Size = Vector3.new(8, 0.4, 8), CFrame = cf * CFrame.new(lx, 1.2, lz), Color = Color3.fromRGB(255, 255, 255), Transparency = 0.7, CanCollide = false }, model)
 			local lockText = sign(pad, "🔒", Color3.new(1, 1, 1), 2.5, 80)
 			pads[idx] = { part = pad, lock = lockText.Parent, frame = frame, content = nil }
-			if Config.Map.pedestals then
-				sceneryParts += Scenery.pedestal(sceneryHelpers, (cf * CFrame.new(lx, 0.62, lz)).Position, model, nil, 8.6, true)
+			if Config.Map.pedestals and Builder.pedestalVisible(1) then
+				sceneryParts += Scenery.pedestal(sceneryHelpers, (cf * CFrame.new(lx, Builder.PEDESTAL_Y, lz)).Position, model, nil, 8.6, true)
 			end
 		end
-		if Config.Map.pedestals then
+		if Config.Map.pedestals and Builder.pedestalVisible(1) then
 			pcall(function() -- lot modèles texturés : chaque dalle de piédestal rattachée au pad le plus proche (masquée si le pad est déplacé dans une maison)
 				for _, c in ipairs(model:GetChildren()) do
 					if c.Name == "PedestalSlab" then
@@ -3144,7 +3461,17 @@ function Builder.build()
 		return count
 	end)
 	deco("castle", function()
-		local cw, cn = Scenery.castle(sceneryHelpers, world, Castle, doorPos)
+		-- PASSE 3 MONDE : les salles à pièges (hors carte, à l'est) vont dans le dossier CastleRun, masqué de loin côté client (Culling.offMapZones) ;
+		-- l'entrée posée à la porte du donjon (portique, invite, tableau des temps) reste dans World, visible sur la carte
+		local run = Instance.new("Folder")
+		run.Name = "CastleRun"
+		run.Parent = world
+		local cw, cn = Scenery.castle(sceneryHelpers, run, Castle, doorPos)
+		for _, c in ipairs(run:GetChildren()) do
+			if Builder.CASTLE_ENTRY_PARTS[c.Name] then
+				c.Parent = world
+			end
+		end
 		result.castle = cw
 		builtCastle = cw
 		return cn
@@ -3153,49 +3480,11 @@ function Builder.build()
 		return Scenery.arena(sceneryHelpers, world, Config)
 	end)
 	deco("secrets", function()
-		return Scenery.secrets(sceneryHelpers, world, Config)
+		return Scenery.secrets(sceneryHelpers, world, Config, G)
 	end)
 
-	-- Voyage rapide (Config.TRAVEL2) : 4 portails sur la rose des portails, un tapis de retour vers la place près de chaque arrivée, une arche
-	-- « Retour à la base » par base sur la place (prompt serveur, tag « FastTravel », attribut Dest ; le serveur valide tout)
-	result.fastTravel = {}
-	do
-		local folder = Instance.new("Folder")
-		folder.Name = "FastTravel"
-		folder.Parent = world
-		local function pad(x, z, dest, label, color, arch)
-			local gy = G.groundY(x, z) -- VAGUE 1 : posé sur le sol LOCAL (colline, plateau), plus à une hauteur fixe
-			local p = part({ Name = "TravelPad", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 7, 7), CFrame = CFrame.new(x, gy + 0.55, z) * CFrame.Angles(0, 0, math.pi / 2), Color = color, Material = Enum.Material.SmoothPlastic, Transparency = 0.25, CanCollide = false }, folder)
-			part({ Name = "TravelRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 8.4, 8.4), CFrame = CFrame.new(x, gy + 0.52, z) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(255, 255, 255), Material = Enum.Material.SmoothPlastic, Transparency = 0.5, CanCollide = false }, folder)
-			if arch then -- arche : deux piliers et un linteau (on passe dessous)
-				for _, sx in ipairs({ -4, 4 }) do
-					part({ Name = "TravelArch", Size = Vector3.new(1, 9, 1), Position = Vector3.new(x + sx, gy + 4.5, z), Color = color:Lerp(Color3.fromRGB(80, 70, 60), 0.4), Material = Enum.Material.Slate }, folder)
-				end
-				part({ Name = "TravelArch", Size = Vector3.new(9.6, 1.2, 1.2), Position = Vector3.new(x, gy + 9.4, z), Color = color, Material = Enum.Material.Neon, CanCollide = false }, folder)
-			end
-			sign(p, label, color:Lerp(Color3.new(1, 1, 1), 0.4), arch and 11 or 4.5, 190)
-			local pr = Instance.new("ProximityPrompt")
-			pr.ActionText = dest < 0 and "Rentrer à la base" or "Voyage rapide"
-			pr.ObjectText = label
-			pr.HoldDuration = 0.6
-			pr.MaxActivationDistance = 8
-			pr.RequiresLineOfSight = false
-			pr:SetAttribute("Dest", dest)
-			pr.Parent = p
-			CollectionService:AddTag(pr, "FastTravel")
-			result.fastTravel[#result.fastTravel + 1] = { prompt = pr, dest = dest, pos = Vector3.new(x, gy + 0.3, z) }
-		end
-		local cols = { Color3.fromRGB(255, 130, 90), Color3.fromRGB(170, 120, 230), Color3.fromRGB(110, 200, 120), Color3.fromRGB(90, 190, 255) }
-		for k, pt in ipairs(G.portals) do
-			pad(pt.pad.x, pt.pad.z, k, "🌀 " .. pt.name .. (pt.chapter > 0 and ("\n🔒 chapitre " .. pt.chapter) or ""), cols[(k - 1) % #cols + 1], true)
-			pad(pt.back.x, pt.back.z, 0, "🌀 Place du marché", Color3.fromRGB(255, 214, 120), false)
-		end
-		for i, a in ipairs(G.homeArches) do
-			if i <= N then
-				pad(a.x, a.z, -i, "🏠 Retour à la base " .. i, PLOT_COLORS[(i - 1) % #PLOT_COLORS + 1], true)
-			end
-		end
-	end
+	-- Retour Studio (refonte v3) : plus de voyages rapides (portails de la rose, tapis de retour, arches « Retour à la base ») ; tout se rejoint à
+	-- pied par les routes, et le menu Plus garde un bouton « Retour à ma base » (Main : actions.toBase, validé par le serveur).
 
 	-- Pièges des territoires (REFONTE lot 4) : le plan vient de Traps.layout (pur, dérivé de Config.TERR) ; < 40 Parts au total. Le serveur (Main) les anime.
 	result.traps = { layouts = {}, lights = {}, plates = {}, gate = nil, parts = 0 }
@@ -3254,9 +3543,9 @@ function Builder.build()
 	result.partCount = total
 	result.sceneryParts = sceneryParts
 	if total > Config.Map.budgetParts then
-		warn("[Builder] budget mobile dépassé : " .. total .. " Parts (budget " .. Config.Map.budgetParts .. "). Réduis le décor (Scenery) ou Config.Map.budgetParts.")
+		logWarn("Builder", "budget mobile dépassé : " .. total .. " Parts (budget " .. Config.Map.budgetParts .. "). Réduis le décor (Scenery) ou Config.Map.budgetParts.")
 	else
-		print("[Builder] carte construite : " .. total .. " Parts (budget " .. Config.Map.budgetParts .. ")")
+		DebugLog.print("[Builder] carte construite : " .. total .. " Parts (budget " .. Config.Map.budgetParts .. ")")
 	end
 
 	result.treadmillContains = function(p)
@@ -3519,8 +3808,10 @@ function Builder.dressWorld(assets)
 		for _, it in ipairs(plan.items) do
 			put(it.kind, it.x, it.z, it.rot, nil, it.y, styleOf[it])
 		end
-		for _, b in ipairs(plan.bridges) do
-			put("bridge", b.x, b.z, b.rot, b.length)
+		if Config.Assets.bridgeModel == true then -- PASSE 4 DÉCOR : désactivé (le modèle se superposait au pont procédural de Shared/BridgeKit)
+			for _, b in ipairs(plan.bridges) do
+				put("bridge", b.x, b.z, b.rot, b.length)
+			end
 		end
 	end)
 	return ok and total or 0, placed
@@ -3529,7 +3820,16 @@ end
 Builder.FOLLOW_LIFT = 0.8 -- VAGUE 1 : le client place le pivot d'un suiveur à racine - 2,2 (~0,8 au-dessus du sol) : le bas d'un modèle Blender y touche le sol
 function Builder.follower(petIdx, sizeIdx, mutIdx, form)
 	local model = Builder.pet(petIdx, sizeIdx, mutIdx, form) -- idée 2 : forme 2 (agrandie de visualScale avant la réduction à 0,45)
-	model:ScaleTo(0.45)
+	-- RELATIVE (audit modèles) : ScaleTo(0.45) ABSOLU annulait la mise à la taille d'un modèle Blender (échelle posée par fitHeight) : un FBX livré
+	-- 30 studs de haut, ramené à ~1,7 (échelle ~0,06), repassait à 0,45 x 30 = 13,5 studs (pet suiveur géant). Pet procédural : échelle 1, inchangé.
+	model:ScaleTo(model:GetScale() * Config.PET_CEILING.followerK) -- 0,45 x la hauteur posée (lot taille : Config.petHeight « follower »)
+	-- LOT TAILLE : plafond ABSOLU du suiveur (Config.petCeiling « follower » : 2 studs Commun -> 3 Mythique et au-delà, lot taille 2), boîte alignée sur le
+	-- monde ; LOT TAILLE 2 : largeur / profondeur <= Config.petSpanCeiling (1,3 x ce plafond : grenouille, tortue). minFactor 0 : jamais de refus ici.
+	local def = Config.PETS[petIdx]
+	local tierF = def and def.tier or 1
+	AssetsMod.clampModel(model, { maxHeight = Config.petCeiling("follower", tierF), maxSpan = Config.petSpanCeiling("follower", tierF), minFactor = 0 }, AssetsMod.worldBox)
+	stampHeight(model)
+	model:SetAttribute("SizeCtx", "follower") -- diagnostic Studio (DebugTaille.server.lua)
 	if model:GetAttribute("PivotBase") and model.PrimaryPart then
 		pcall(function()
 			model.PrimaryPart.PivotOffset = model.PrimaryPart.PivotOffset * CFrame.new(0, Builder.FOLLOW_LIFT, 0)
@@ -3539,7 +3839,7 @@ function Builder.follower(petIdx, sizeIdx, mutIdx, form)
 	return model
 end
 
----------------------------------------------------------------- Corbeau chipeur et tapis privé (lot 7)
+---------------------------------------------------------------- Corbeau chipeur (lot 7)
 -- Corbeau du vol à distance : modèle Blender `npc.raven` s'il a été chargé (aucun ID pour l'instant : REPLI procédural), sinon 6 Parts minuscules (corps, tête, bec, 2 ailes,
 -- queue), sans collision, TEMPORAIRES (détruites à la fin du vol ; au plus un par joueur voleur). Retourne le modèle (PrimaryPart = corps) ; `Builder.ravenFlap` bat des ailes.
 function Builder.raven(parent)
@@ -3564,7 +3864,7 @@ function Builder.raven(parent)
 			return nil
 		end
 		local fitted = AssetsMod.fitHeight(clone, (Config.LOT19 and Config.LOT19.ravenHeight) or 2.4) -- lot 19 : npc_raven normalisé à 1,2 stud
-		if not fitted then
+		if not fitted or not AssetsMod.clampModel(clone, { maxHeight = ((Config.LOT19 and Config.LOT19.ravenHeight) or 2.4) * 1.1, maxSpan = ((Config.LOT19 and Config.LOT19.ravenHeight) or 2.4) * 5 }) then -- garde-fou : ailes <= 5 x la hauteur
 			clone:Destroy()
 			return nil
 		end
@@ -3630,51 +3930,10 @@ function Builder.ravenFlap(model, up)
 	end
 end
 
--- Tapis privé d'une base (pass PrivateBelt) : un dossier « PrivateBelt » dans le modèle de la base, avec le tapis 10 x 3 (1 Part, prompt réservé au propriétaire) et un petit œuf
--- par œuf en attente (3 au plus) : 4 Parts au maximum, détruit avec le propriétaire. `tiers` = raretés en attente. Retourne le dossier.
-function Builder.privateBelt(plot, ownerId, tiers)
-	Builder.clearPrivateBelt(plot)
-	local P = Config.BELT.private
-	local folder = Instance.new("Folder")
-	folder.Name = "PrivateBelt"
-	local belt = part({ Name = "PrivateBeltStrip", Size = Vector3.new(P.width, 0.3, P.depth), CFrame = plot.cf * CFrame.new(P.x or 0, 1.3, P.z), Color = Color3.fromRGB(46, 50, 62), Material = Enum.Material.Metal, CanCollide = false }, folder)
-	local pr = Instance.new("ProximityPrompt")
-	pr.ActionText = "Prendre l'œuf gratuit"
-	pr.ObjectText = "Tapis privé"
-	pr.HoldDuration = 0.3
-	pr.MaxActivationDistance = 10
-	pr.RequiresLineOfSight = false
-	pr.Enabled = #tiers > 0
-	pr:SetAttribute("Kind", "PrivBelt")
-	pr:SetAttribute("Owner", ownerId)
-	pr.Parent = belt
-	local label = #tiers > 0 and ("🥚 " .. #tiers .. " œuf(s) à prendre") or "🛤️ Tapis privé"
-	sign(belt, label, Color3.fromRGB(255, 235, 170), 3.5, 220)
-	for i, t in ipairs(tiers) do
-		local def = Config.TIERS[t]
-		if def then
-			local egg = ball({ Name = "PrivateEgg" .. i, Size = Vector3.new(1.9, 1.9, 1.9), CFrame = plot.cf * CFrame.new((P.x or 0) + (i - 2) * 3.4, 2.4, P.z), Color = def.color, Material = Enum.Material.SmoothPlastic, CanTouch = false, CanQuery = false }, folder)
-			sign(egg, def.name, def.color, 2, 120)
-		end
-	end
-	folder.Parent = plot.model
-	plot.privateBelt = folder
-	return folder
-end
-
-function Builder.clearPrivateBelt(plot)
-	local f = plot and plot.privateBelt
-	plot.privateBelt = nil
-	if f then
-		pcall(function()
-			f:Destroy()
-		end)
-	end
-end
-
 -- Carrousel d'œufs de la place (Config.CAROUSEL) : socle de pierre, pilier central avec panneau, un œuf par rareté (10) sur un anneau ; chaque œuf porte une invite
 -- (tag EggCarousel, attribut Tier) et un panneau « nom · prix ». Rien d'aléatoire. Les œufs sont posés à leur place de départ ; le client les fait tourner.
-function Builder.carousel(world)
+function Builder.carousel(world, dress)
+	Builder.carouselWorld = world
 	local C = Config.CAROUSEL
 	local folder = Instance.new("Folder")
 	folder.Name = "EggCarousel"
@@ -3684,8 +3943,9 @@ function Builder.carousel(world)
 	end
 	local base = p({ Name = "CarouselBase", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.8, C.platformR * 2, C.platformR * 2), CFrame = CFrame.new(C.x, 0.4, C.z) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(176, 166, 148), Material = Enum.Material.Cobblestone })
 	p({ Name = "CarouselRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, C.platformR * 2 - 1.5, C.platformR * 2 - 1.5), CFrame = CFrame.new(C.x, 0.9, C.z) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(255, 214, 90), Material = Enum.Material.SmoothPlastic, CanCollide = false })
-	local pillar = p({ Name = "CarouselPillar", Size = Vector3.new(2.2, 7, 2.2), Position = Vector3.new(C.x, 4.3, C.z), Color = Color3.fromRGB(120, 96, 70), Material = Enum.Material.Wood })
-	sign(pillar, "🥚 CARROUSEL D'ŒUFS\nChoisis l'œuf que tu veux : prix fixe, jamais un tirage", Color3.fromRGB(255, 232, 160), 6.5, 330).Parent.MaxDistance = 120
+	local PL = C.pillar or { w = 2.2, h = 7 }
+	local pillar = p({ Name = "CarouselPillar", Size = Vector3.new(PL.w, PL.h, PL.w), Position = Vector3.new(C.x, 0.8 + PL.h / 2, C.z), Color = Color3.fromRGB(120, 96, 70), Material = Enum.Material.Wood })
+	sign(pillar, "🥚 CARROUSEL D'ŒUFS\nChoisis l'œuf que tu veux : prix fixe, jamais un tirage", Color3.fromRGB(255, 232, 160), PL.h / 2 + 2.5, 330).Parent.MaxDistance = 120
 	base:SetAttribute("CenterX", C.x)
 	base:SetAttribute("CenterZ", C.z)
 	local tiers = {}
@@ -3696,9 +3956,25 @@ function Builder.carousel(world)
 	end
 	for i, t in ipairs(tiers) do
 		local a0 = (i - 1) / #tiers * math.pi * 2
-		local look = Config.EggFx.Enabled and Config.eggLook(t) or nil -- une seule Part par œuf (budget de Parts de la carte)
-		local egg = part({ Name = "CarouselEgg" .. t, Shape = Enum.PartType.Ball, Size = Vector3.new(3, 3.6, 3), Color = look and look.color or Config.TIERS[t].color, Material = look and Enum.Material[look.material] or Enum.Material.SmoothPlastic, CanCollide = false, CanTouch = false }, folder)
+		-- LOT TAILLE (retour Studio : « les œufs du carrousel sont des sphères ») : la VRAIE forme d'œuf, celle des emplacements et des nids : modèle
+		-- Blender de la rareté soudé à la Part (dressEgg, comme Builder.egg) ; sans modèle, une seule Part OVALE (SpecialMesh sphère 2,4 x 3,2 x 2,4, mêmes
+		-- proportions que Builder.egg, budget de Parts de la carte inchangé). Avant : une Part « Ball » (toujours une sphère parfaite). Aucune lumière propre ;
+		-- le halo de rareté est celui d'EggAura (client, plafonné). Reconstruit à l'arrivée des modèles (Builder.refreshCarousel). Le client fait
+		-- tourner la Part : le modèle soudé suit.
+		local look = Config.EggFx.Enabled and Config.eggLook(t) or nil
+		local es = C.eggScale or 1 -- RETOURS STUDIO 4 : œufs du carrousel réduits (forme procédurale et modèle Blender)
+		local egg = part({ Name = "CarouselEgg" .. t, Size = Vector3.new(2.4 * es, 3.2 * es, 2.4 * es), Color = look and look.color or Config.TIERS[t].color, Material = look and Enum.Material[look.material] or Enum.Material.SmoothPlastic, CanCollide = false, CanTouch = false }, nil)
+		egg:SetAttribute("Tier", t)
+		CollectionService:AddTag(egg, "EggAura")
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = egg
+		local mx = Config.eggMaxSize()
+		if dress == true and dressEgg(egg, t, { height = Config.eggHeight(t) * es, maxSize = { w = mx.w * es, h = mx.h * es } }) then -- jamais pendant Builder.build (budget de Parts de la carte compté juste après)
+			mesh:Destroy()
+		end
 		egg.CFrame = CFrame.new(C.x + math.cos(a0) * C.ringR, C.eggY, C.z + math.sin(a0) * C.ringR)
+		egg.Parent = folder
 		egg:SetAttribute("A0", a0)
 		egg:SetAttribute("R", C.ringR)
 		egg:SetAttribute("CX", C.x)
@@ -3716,16 +3992,83 @@ function Builder.carousel(world)
 		pr:SetAttribute("Tier", t)
 		pr.Parent = egg
 		CollectionService:AddTag(pr, "EggCarousel")
-		sign(egg, Config.TIERS[t].name .. (price > 0 and (" · " .. Config.fmt(price) .. " 🪙") or " · Robux"), Config.TIERS[t].color, 3.2, 200)
+		sign(egg, Config.TIERS[t].name .. (price > 0 and (" · " .. Config.fmt(price) .. " 🪙") or " · Robux"), Config.TIERS[t].color, C.labelY or 3.2, 200, { maxDist = C.labelDist })
 	end
 	return folder
+end
+
+-- LOT TAILLE : reconstruit le carrousel quand les modèles d'œufs sont arrivés (au démarrage, Builder.build tourne avant le chargement : œufs procéduraux).
+-- Sans effet si aucun modèle d'œuf n'est disponible. Retourne true si reconstruit. Ne lève jamais d'erreur.
+function Builder.refreshCarousel()
+	local ok, done = pcall(function()
+		local world = Builder.carouselWorld
+		if not (world and world.Parent and eggAssets and eggAssets.cloneEgg) then
+			return false
+		end
+		local probe = eggAssets.cloneEgg(1)
+		if not probe then
+			return false
+		end
+		probe:Destroy()
+		local old = world:FindFirstChild("EggCarousel")
+		if old then
+			old:Destroy()
+		end
+		Builder.carousel(world, true)
+		return true
+	end)
+	return ok and done == true
 end
 
 -- Modules de sécurité d'une base (mission Monde) : dossier « Security » du modèle de la base. Un POSTE d'achat par module (devant la maison : z local Config.SECURITY.postZ,
 -- un tous les postStep studs), avec une invite réservée au propriétaire (tag SecBuy, attributs Module et Owner : Main revalide tout) ; un module possédé ajoute son
 -- appareil visible (sirène, caméra, faisceaux laser, garde, poteaux de clôture : au plus fenceMaxPosts). Aucune pièce de ce dossier ne gêne la marche (appareils sans
 -- collision ; seuls les postes de 2,4 studs sont solides). `owned` = profil sec, `level` = niveau de la base. Retourne le dossier.
-function Builder.security(plot, owned, level, ownerId)
+-- REFONTE V3 : comptoir de sécurité du marché (Config.Map2.security) : 5 postes d'achat des modules (tag SecBuy, attribut Module, PAS de propriétaire :
+-- chacun achète pour SA base, le serveur revalide tout, distance comprise, Main Lot7.secBuy) et un comptoir « Protections » (tag ProtShop) qui ouvre
+-- la boutique des protections (ProtectionsUi). Remplace les postes plantés devant chaque maison. Retourne le dossier « SecurityDesk ».
+function Builder.securityDesk(world)
+	local M2 = Config.Map2
+	local D = M2.security
+	if not D then
+		return nil
+	end
+	local C = Config.SECURITY
+	local folder = Instance.new("Folder")
+	folder.Name = "SecurityDesk"
+	local mk = M2.market or M2.plaza
+	local origin = Vector3.new(D.x, 0, D.z)
+	local cf = CFrame.lookAt(origin, Vector3.new(mk.x, 0, mk.z)) -- l'avant (-Z) regarde le centre du marché
+	local gy = (Config.PATH_STYLE and Config.PATH_STYLE.plazaTop) or 0.2
+	local counter = part({ Name = "ProtCounter", Size = Vector3.new(9, 3, 2.4), CFrame = cf * CFrame.new(0, gy + 1.5, 2.5), Color = Color3.fromRGB(70, 74, 88), Material = Enum.Material.Metal }, folder)
+	part({ Name = "ProtCounterTop", Size = Vector3.new(9.4, 0.3, 2.8), CFrame = cf * CFrame.new(0, gy + 3.15, 2.5), Color = Color3.fromRGB(46, 160, 90), Material = Enum.Material.SmoothPlastic, CanCollide = false }, folder)
+	sign(counter, "🛡️ Sécurité de la base", Color3.fromRGB(150, 255, 190), 4.2, 240)
+	CollectionService:AddTag(counter, "ProtShop")
+	for i, key in ipairs(SecurityMod.ORDER) do
+		local def = C.modules[key]
+		local a = (i - 3) * 0.42 -- arc de cercle devant le comptoir
+		local local3 = CFrame.new(math.sin(a) * 7, 0, -math.cos(a) * 7 + 5)
+		local pcf = cf * local3
+		local post = part({ Name = "SecPost_" .. key, Size = Vector3.new(2, 3, 2), CFrame = pcf * CFrame.new(0, gy + 1.5, 0), Color = Color3.fromRGB(70, 74, 88), Material = Enum.Material.Metal }, folder)
+		part({ Name = "SecCap_" .. key, Size = Vector3.new(2.2, 0.3, 2.2), CFrame = pcf * CFrame.new(0, gy + 3.15, 0), Color = Color3.fromRGB(255, 200, 80), Material = Enum.Material.Neon, CanCollide = false, CanTouch = false, CanQuery = false }, folder)
+		local lbl = sign(post, def.emoji .. " " .. def.name .. "\n💰 " .. def.cost .. " · maison niv. " .. def.level, Color3.fromRGB(255, 235, 170), 3.6, 200)
+		lbl.TextSize = 14
+		local pr = Instance.new("ProximityPrompt")
+		pr.ActionText = "Acheter pour ma base"
+		pr.ObjectText = def.emoji .. " " .. def.name
+		pr.HoldDuration = 0.5
+		pr.MaxActivationDistance = 8
+		pr.RequiresLineOfSight = false
+		pr:SetAttribute("Module", key)
+		pr.Parent = post
+		CollectionService:AddTag(pr, "SecBuy")
+	end
+	folder.Parent = world
+	Builder.secDesk = folder
+	return folder
+end
+
+function Builder.security(plot, owned, level, _ownerId)
 	Builder.clearSecurity(plot)
 	local C = Config.SECURITY
 	local folder = Instance.new("Folder")
@@ -3737,26 +4080,14 @@ function Builder.security(plot, owned, level, ownerId)
 		props.CanQuery = false
 		return part(props, folder)
 	end
+	-- REFONTE V3 : les postes d'ACHAT sont au comptoir de sécurité du marché (Builder.securityDesk) ; la base ne montre plus que les appareils installés
+	-- (et le panneau d'état des protections, Protections.lua). Le 4e paramètre (UserId du propriétaire) n'est plus lu (appelants inchangés).
 	for i, key in ipairs(SecurityMod.ORDER) do
-		local def = C.modules[key]
 		local mine = has[key] == true
 		local x = (i - 3) * C.postStep
-		local post = part({ Name = "SecPost_" .. key, Size = Vector3.new(2.4, 3.2, 2.4), CFrame = plot.cf * CFrame.new(x, 2.6, C.postZ), Color = mine and Color3.fromRGB(46, 160, 90) or Color3.fromRGB(70, 74, 88), Material = Enum.Material.Metal }, folder)
-		dev({ Name = "SecCap_" .. key, Size = Vector3.new(2.6, 0.3, 2.6), CFrame = plot.cf * CFrame.new(x, 4.35, C.postZ), Color = mine and Color3.fromRGB(120, 255, 170) or Color3.fromRGB(255, 200, 80), Material = Enum.Material.Neon })
-		sign(post, SecurityMod.label(Config, has, key), mine and Color3.fromRGB(150, 255, 190) or Color3.fromRGB(255, 235, 170), 4.2, 230)
-		local pr = Instance.new("ProximityPrompt")
-		pr.ActionText = mine and "Installé" or "Acheter"
-		pr.ObjectText = def.emoji .. " " .. def.name
-		pr.HoldDuration = 0.5
-		pr.MaxActivationDistance = 9
-		pr.RequiresLineOfSight = false
-		pr.Enabled = not mine
-		pr:SetAttribute("Module", key)
-		pr:SetAttribute("Owner", ownerId)
-		pr.Parent = post
-		CollectionService:AddTag(pr, "SecBuy")
 		if mine then
 			if key == "alarm" then
+				dev({ Name = "SirenPole", Size = Vector3.new(0.5, 4.6, 0.5), CFrame = plot.cf * CFrame.new(x, 2.3, C.postZ), Color = Color3.fromRGB(60, 62, 70), Material = Enum.Material.Metal })
 				ball({ Name = "Siren", Size = Vector3.new(1.6, 1.6, 1.6), CFrame = plot.cf * CFrame.new(x, 5.4, C.postZ), Color = Color3.fromRGB(255, 60, 60), Material = Enum.Material.Neon, CanTouch = false, CanQuery = false }, folder)
 			elseif key == "camera" then
 				for _, sx in ipairs({ -1, 1 }) do -- une caméra à chaque coin avant de la plateforme

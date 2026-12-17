@@ -7,7 +7,7 @@ Python 3 standard, aucune dependance. Reproductible : graine fixe (SEED).
 Usage :
     python3 tools/economy_sim.py            # toutes les sections
     python3 tools/economy_sim.py --section levels
-Sections : constants, runs, crates, zoo, offline, balance, rarity, levels, sims, global, luasync, all
+Sections : constants, runs, crates, zoo, offline, balance, rarity, levels, sims, global, luasync, retention, all
 (luasync : verifie que le bloc V2 de src/ReplicatedStorage/WildRush/ProgressionTables.lua = LEVELS ci-dessous ; code retour 1 sinon ;
  `--section luasync --write` reecrit le bloc)
 
@@ -138,7 +138,10 @@ BOOST_ZOO_VALUE_H = 0.25  # +25 % du revenu horaire du zoo
 # 7. ZOO
 # --------------------------------------------------------------------------------------------------------------------
 LEVEL_MULT = [1.0, 1.5, 2.0, 2.6, 3.2, 3.9, 4.6, 5.4, 6.3]  # niveaux 1..9
-COST_FACTOR = {2: 1, 3: 2, 4: 3.5, 5: 6, 6: 10, 7: 16, 8: 25, 9: 40}
+# Courbe allegee (IMPL-HABITATS-NIVEAUX) : avant {2: 1, 3: 2, 4: 3.5, 5: 6, 6: 10, 7: 16, 8: 25, 9: 40} (x103,5 au total).
+# Recopie dans ZooIncome.COST_FACTOR (verifie par --section luasync).
+COST_FACTOR = {2: 1, 3: 2, 4: 3, 5: 4.5, 6: 6.5, 7: 9, 8: 13, 9: 18}
+COST_FACTOR_OLD = {2: 1, 3: 2, 4: 3.5, 5: 6, 6: 10, 7: 16, 8: 25, 9: 40}
 LEVEL_CAP = {"Savane": 3, "Jungle": 5, "Montagne": 6, "Neige": 7, "Antique": 8}  # ile atteinte -> niveau max d'habitat
 LEVEL_CAP_ALL_DONE = 9
 OFFLINE_CAP_H = 4  # plafond hors ligne (cahier de l'utilisateur)
@@ -172,6 +175,20 @@ CALENDAR = {  # jour -> recompense (30 jours, cumulatif, x RUN_MULT pour les pie
 # 9. RECOMPENSES DE VALIDATION DE NIVEAU (x RUN_MULT) ; niveau 5 = boss final (premiere victoire)
 # --------------------------------------------------------------------------------------------------------------------
 LEVEL_REWARD = [150, 250, 400, 600, 1500]
+
+# --------------------------------------------------------------------------------------------------------------------
+# 9 bis. EXPLORATION VALIDE (retours v103, IMPL-RETOURS3-EXPLORATIONS) : une course ne compte comme exploration (objectif
+# « Explorations » et « courses sans seconde chance ») que si elle atteint ce seuil (m), par ile et par niveau courant.
+# Le seuil monte avec l'ile et le niveau : pas de farm en 5 s. Savane 1 tres bas (intro guidee : presque tout compte).
+# Recopie dans ProgressionTables.ExploreMinDistance (verifie par --section luasync).
+# --------------------------------------------------------------------------------------------------------------------
+EXPLORE_MIN = {
+    "Savane": [150, 200, 250, 250, 300],
+    "Jungle": [300, 300, 350, 350, 400],
+    "Montagne": [350, 350, 400, 400, 450],
+    "Neige": [400, 400, 450, 450, 500],
+    "Antique": [450, 450, 500, 500, 500],
+}
 LEVEL_CRATE = [None, "Amelioree", "Rare", "Rare", "Legendaire"]
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -182,57 +199,69 @@ LEVEL_CRATE = [None, "Amelioree", "Rare", "Rare", "Legendaire"]
 # SURV une exploration >= param s ; SWAPRUNS cible explorations avec >= param changements ; CLEAN explorations sans
 # seconde chance ; VAR variantes non normales ; COINS pieces gagnees en course sur l'ile ; HAB cible habitats de l'ile
 # au niveau >= param ; BOSS boss final vaincu.
+# Ameliorations d'habitats (IMPL-HABITATS-NIVEAUX, d'apres le wiki : les ameliorations d'habitats sont le coeur du passage) :
+# HUP cible = somme des ameliorations des habitats de l'ile (somme niveau - 1) ; HLV (espece Lua, niveau) = habitat d'une
+# espece precise au niveau >= param. Savane 1-3 : une seule amelioration simple (Buffle niveau 2) pour ne pas bloquer
+# l'intro. Les explorations ne baissent PAS (demande utilisateur v103 : plus d'explorations) : les habitats s'ajoutent.
 LEVELS = {
+    # Retour v95 (R12 + complement) : intro RAIDE (Savane 1-3 en quelques courses, objectifs courts et clairs), puis
+    # nettement plus long : chaque ile apres la Savane demande ~3,5 fois plus d'explorations qu'avant (V2), pieces x3,
+    # explorations longues x2. Especes : la Savane suit SpawnProgression (niveau 1 = Buffle + Zebre seulement).
+    # Retours v103 (« plus d'EXPLORATIONS pour passer les etapes ») : explorations PAR NIVEAU relevees a partir du niveau 2
+    # (increments x1,5 / x1,6 / x1,8 / x2 aux niveaux 2 / 3 / 4 / 5, niveau 1 des iles 2-5 x1,1, Savane 1 inchange) ;
+    # une exploration ne compte qu'a partir d'EXPLORE_MIN m. Tableau avant / apres : IMPL-RETOURS3-EXPLORATIONS.
     "Savane": [
-        ("Decouverte", [("EXPL", 4), ("CAPT", 3)]),
-        ("Exploration", [("SEEN", 6), ("EXPL", 7), ("HAB", 1, 2)]),
-        ("Aventurier", [("EXPL", 10), ("CAPT", 6)]),
-        ("Expert", [("SEEN", 9), ("RIDE", 1, 5), ("EXPL", 15)]),
-        ("Maitre de la savane", [("SEEN", 10), ("CAPT", 8), ("EXPL", 20), ("BOSS", 1)]),
+        ("Decouverte", [("EXPL", 2), ("CAPT", 2), ("DISTRUNS", 1, 300)]),
+        ("Exploration", [("EXPL", 7), ("SEEN", 4), ("CAPT", 3), ("DISTRUNS", 1, 500), ("HLV", "Buffalo", 2)]),
+        ("Aventurier", [("EXPL", 18), ("SEEN", 6), ("CAPT", 5), ("RIDE", 1, 4), ("DISTRUNS", 2, 1000)]),
+        ("Expert", [("EXPL", 52), ("SEEN", 9), ("CAPT", 8), ("RIDE", 1, 5), ("DISTRUNS", 4, 1000), ("CLEAN", 5),
+                    ("VAR", 1), ("HLV", "Elephant", 3), ("HUP", 8)]),
+        ("Maitre de la savane", [("EXPL", 112), ("SEEN", 10), ("CAPT", 9), ("RIDE", 1, 6), ("DISTRUNS", 3, 1500),
+                                 ("VAR", 3), ("COINS", 12000), ("HUP", 20), ("BOSS", 1)]),
     ],
     "Jungle": [
-        ("Sous la canopee", [("EXPL", 5), ("SEEN", 4), ("CAPT", 3), ("RIDE", 1, 4), ("COINS", 750)]),
-        ("Riviere aux hippopotames", [("EXPL", 10), ("SEEN", 6), ("CAPT", 5), ("RIDE", 1, 5), ("COINS", 2000),
-                                      ("DISTRUNS", 2, 1000), ("HAB", 1, 2)]),
-        ("Lianes et marais", [("EXPL", 15), ("SEEN", 10), ("CAPT", 7), ("RIDE", 1, 6), ("COINS", 4000),
-                              ("DISTRUNS", 3, 1500), ("SURV", 1, 45)]),
-        ("Coeur de la jungle", [("EXPL", 25), ("CAPT", 9), ("SWAPRUNS", 5, 7), ("RIDE", 1, 7), ("COINS", 7500),
-                                ("DISTRUNS", 5, 2000), ("CLEAN", 3), ("VAR", 3), ("HAB", 2, 3)]),
-        ("L'anaconda ancestrale", [("EXPL", 40), ("SEEN", 10), ("CAPT", 10), ("RIDE", 1, 8), ("COINS", 12000),
-                                   ("DISTRUNS", 5, 3000), ("SWAPRUNS", 3, 10), ("VAR", 5), ("BOSS", 1)]),
+        ("Sous la canopee", [("EXPL", 20), ("SEEN", 4), ("CAPT", 3), ("RIDE", 1, 4), ("COINS", 2250), ("HUP", 2)]),
+        ("Riviere aux hippopotames", [("EXPL", 53), ("SEEN", 6), ("CAPT", 5), ("RIDE", 1, 5), ("COINS", 6000),
+                                      ("DISTRUNS", 4, 1000), ("HLV", "Gorilla", 3), ("HUP", 6)]),
+        ("Lianes et marais", [("EXPL", 100), ("SEEN", 10), ("CAPT", 7), ("RIDE", 1, 6), ("COINS", 12000),
+                              ("DISTRUNS", 6, 1500), ("SURV", 1, 45), ("HUP", 12)]),
+        ("Coeur de la jungle", [("EXPL", 161), ("CAPT", 9), ("SWAPRUNS", 10, 7), ("RIDE", 1, 7), ("COINS", 22500),
+                                ("DISTRUNS", 10, 2000), ("CLEAN", 8), ("VAR", 3), ("HLV", "Hippo", 4), ("HUP", 18)]),
+        ("L'anaconda ancestrale", [("EXPL", 260), ("SEEN", 10), ("CAPT", 10), ("RIDE", 1, 8), ("COINS", 36000),
+                                   ("DISTRUNS", 10, 3000), ("SWAPRUNS", 6, 10), ("VAR", 5), ("HUP", 26), ("BOSS", 1)]),
     ],
     "Montagne": [
-        ("Contreforts", [("EXPL", 5), ("SEEN", 4), ("CAPT", 3), ("COINS", 1500)]),
-        ("Cols venteux", [("EXPL", 12), ("SEEN", 6), ("CAPT", 5), ("RIDE", 1, 5), ("DISTRUNS", 2, 1500),
-                          ("COINS", 4500), ("HAB", 1, 3)]),
-        ("Glaciers suspendus", [("EXPL", 20), ("SEEN", 8), ("CAPT", 6), ("RIDE", 1, 6), ("DISTRUNS", 3, 2000),
-                                ("SURV", 1, 60), ("COINS", 9000)]),
-        ("Crete des aigles", [("EXPL", 32), ("CAPT", 8), ("SWAPRUNS", 5, 7), ("DISTRUNS", 5, 2000), ("VAR", 4),
-                              ("COINS", 16000), ("HAB", 3, 3)]),
-        ("L'aigle ancestral", [("EXPL", 45), ("SEEN", 9), ("CAPT", 8), ("RIDE", 1, 7), ("DISTRUNS", 5, 2500),
-                               ("VAR", 6), ("COINS", 24000), ("BOSS", 1)]),
+        ("Contreforts", [("EXPL", 20), ("SEEN", 4), ("CAPT", 3), ("COINS", 4500), ("HUP", 2)]),
+        ("Cols venteux", [("EXPL", 53), ("SEEN", 6), ("CAPT", 5), ("RIDE", 1, 5), ("DISTRUNS", 4, 1500),
+                          ("COINS", 13500), ("HLV", "Goat", 3), ("HUP", 6)]),
+        ("Glaciers suspendus", [("EXPL", 100), ("SEEN", 8), ("CAPT", 6), ("RIDE", 1, 6), ("DISTRUNS", 6, 2000),
+                                ("SURV", 1, 60), ("COINS", 27000), ("HUP", 12)]),
+        ("Crete des aigles", [("EXPL", 170), ("CAPT", 8), ("SWAPRUNS", 10, 7), ("DISTRUNS", 10, 2000), ("VAR", 4),
+                              ("COINS", 48000), ("HLV", "Yak", 4), ("HUP", 18)]),
+        ("L'aigle ancestral", [("EXPL", 260), ("SEEN", 9), ("CAPT", 8), ("RIDE", 1, 7), ("DISTRUNS", 10, 2500),
+                               ("VAR", 6), ("COINS", 72000), ("HUP", 26), ("BOSS", 1)]),
     ],
     "Neige": [
-        ("Premieres neiges", [("EXPL", 6), ("SEEN", 4), ("CAPT", 4), ("COINS", 5000)]),
-        ("La banquise", [("EXPL", 14), ("SEEN", 7), ("CAPT", 6), ("RIDE", 1, 6), ("DISTRUNS", 2, 2000),
-                         ("COINS", 12000), ("HAB", 2, 3)]),
-        ("Aurores", [("EXPL", 25), ("SEEN", 9), ("CAPT", 7), ("RIDE", 1, 7), ("DISTRUNS", 3, 2500),
-                     ("SURV", 1, 75), ("COINS", 25000)]),
-        ("Blizzard", [("EXPL", 38), ("CAPT", 9), ("SWAPRUNS", 5, 8), ("DISTRUNS", 5, 3000), ("VAR", 5),
-                      ("CLEAN", 5), ("COINS", 40000), ("HAB", 3, 4)]),
-        ("L'ours polaire ancestral", [("EXPL", 55), ("SEEN", 10), ("CAPT", 9), ("RIDE", 1, 8), ("DISTRUNS", 5, 3500),
-                                      ("VAR", 7), ("COINS", 60000), ("BOSS", 1)]),
+        ("Premieres neiges", [("EXPL", 22), ("SEEN", 4), ("CAPT", 4), ("COINS", 15000), ("HUP", 2)]),
+        ("La banquise", [("EXPL", 67), ("SEEN", 7), ("CAPT", 6), ("RIDE", 1, 6), ("DISTRUNS", 4, 2000),
+                         ("COINS", 36000), ("HLV", "Seal", 3), ("HUP", 7)]),
+        ("Aurores", [("EXPL", 121), ("SEEN", 9), ("CAPT", 7), ("RIDE", 1, 7), ("DISTRUNS", 6, 2500),
+                     ("SURV", 1, 75), ("COINS", 75000), ("HUP", 13)]),
+        ("Blizzard", [("EXPL", 200), ("CAPT", 9), ("SWAPRUNS", 10, 8), ("DISTRUNS", 10, 3000), ("VAR", 5),
+                      ("CLEAN", 12), ("COINS", 120000), ("HLV", "Walrus", 5), ("HUP", 20)]),
+        ("L'ours polaire ancestral", [("EXPL", 308), ("SEEN", 10), ("CAPT", 9), ("RIDE", 1, 8), ("DISTRUNS", 10, 3500),
+                                      ("VAR", 7), ("COINS", 180000), ("HUP", 28), ("BOSS", 1)]),
     ],
     "Antique": [
-        ("Les ruines", [("EXPL", 6), ("SEEN", 4), ("CAPT", 4), ("COINS", 7000)]),
-        ("La Grande Muraille", [("EXPL", 16), ("SEEN", 7), ("CAPT", 6), ("RIDE", 1, 6), ("DISTRUNS", 2, 2500),
-                                ("COINS", 18000), ("HAB", 2, 3)]),
-        ("Le temple", [("EXPL", 30), ("SEEN", 9), ("CAPT", 8), ("RIDE", 1, 7), ("DISTRUNS", 3, 3000),
-                       ("SURV", 1, 90), ("COINS", 35000)]),
-        ("Le labyrinthe", [("EXPL", 45), ("CAPT", 9), ("SWAPRUNS", 5, 9), ("DISTRUNS", 5, 3500), ("VAR", 6),
-                           ("COINS", 55000), ("HAB", 4, 4)]),
-        ("L'hydre ancestrale", [("EXPL", 65), ("SEEN", 11), ("CAPT", 10), ("RIDE", 1, 8), ("DISTRUNS", 5, 4000),
-                                ("VAR", 8), ("COINS", 85000), ("BOSS", 1)]),
+        ("Les ruines", [("EXPL", 24), ("SEEN", 4), ("CAPT", 4), ("COINS", 21000), ("HUP", 2)]),
+        ("La Grande Muraille", [("EXPL", 74), ("SEEN", 7), ("CAPT", 6), ("RIDE", 1, 6), ("DISTRUNS", 4, 2500),
+                                ("COINS", 54000), ("HLV", "Horse", 3), ("HUP", 7)]),
+        ("Le temple", [("EXPL", 144), ("SEEN", 9), ("CAPT", 8), ("RIDE", 1, 7), ("DISTRUNS", 6, 3000),
+                       ("SURV", 1, 90), ("COINS", 105000), ("HUP", 14)]),
+        ("Le labyrinthe", [("EXPL", 232), ("CAPT", 9), ("SWAPRUNS", 10, 9), ("DISTRUNS", 10, 3500), ("VAR", 6),
+                           ("COINS", 165000), ("HLV", "Tortoise", 5), ("HUP", 22)]),
+        ("L'hydre ancestrale", [("EXPL", 358), ("SEEN", 11), ("CAPT", 10), ("RIDE", 1, 8), ("DISTRUNS", 10, 4000),
+                                ("VAR", 8), ("COINS", 255000), ("HUP", 30), ("BOSS", 1)]),
     ],
 }
 
@@ -411,7 +440,9 @@ def offline_gain(rate_h, hours, cap_h=OFFLINE_CAP_H):
 class IslandState:
     def __init__(self, island):
         self.island = island
-        self.expl = 0
+        self.expl = 0  # explorations COMPTEES (course >= EXPLORE_MIN du niveau courant)
+        self.played = 0  # courses jouees (temps de jeu), comptees ou non
+        self.level = 0  # indice du niveau courant (0 a 4) : seuil d'exploration valide
         self.seen = set()
         self.capt = set()
         self.variants = set()
@@ -455,7 +486,29 @@ def check(level_objs, st):
             n = sum(1 for lv in st.hab_levels.values() if lv >= obj[2])
             if n < obj[1]:
                 return False
+        if k == "HUP" and hab_upgrades(st) < obj[1]:
+            return False
+        if k == "HLV" and hab_level(st, SIM_SPECIES[obj[1]]) < obj[2]:
+            return False
     return True
+
+
+# Especes nommees par les objectifs HLV (identifiant Lua -> nom de la simulation).
+SIM_SPECIES = {"Buffalo": "Buffle", "Elephant": "Elephant", "Gorilla": "Gorille", "Hippo": "Hippopotame",
+               "Goat": "Chevre", "Yak": "Yak", "Seal": "Phoque", "Walrus": "Morse", "Horse": "Cheval",
+               "Tortoise": "Tortue"}
+
+
+def hab_level(st, name):
+    """Niveau de l'habitat d'une espece : 0 tant qu'elle n'est pas capturee, 1 a la capture."""
+    if name not in st.capt:
+        return 0
+    return st.hab_levels.get(name, 1)
+
+
+def hab_upgrades(st):
+    """Somme des ameliorations des habitats de l'ile (objectif HUP / Objectives HabitatUpgrades)."""
+    return sum(hab_level(st, n) - 1 for n in st.capt)
 
 
 def simulate_run(rng, st, profile):
@@ -498,13 +551,17 @@ def simulate_run(rng, st, profile):
         rides.add(target)
     missions = poisson(rng, p["missions"] * (0.4 if d < 400 else 1.0))
     coins += missions * MISSION_REWARD * m
-    st.expl += 1
+    st.played += 1
+    counted = d >= EXPLORE_MIN[island][min(st.level, 4)]
+    if counted:
+        st.expl += 1
     st.coins += coins
     st.best_dist = max(st.best_dist, d)
     st.best_ride = max(st.best_ride, len(rides) + (1 if ncap < len(pool) else 0))
     st.best_surv = max(st.best_surv, duration)
-    st.clean += 1  # aucune seconde chance dans la simulation
-    for thr in (1000, 1500, 2000, 2500, 3000, 3500, 4000):
+    if counted:
+        st.clean += 1  # aucune seconde chance dans la simulation ; une course trop courte ne compte pas
+    for thr in (300, 500, 1000, 1500, 2000, 2500, 3000, 3500, 4000):
         if d >= thr:
             st.distruns[thr] = st.distruns.get(thr, 0) + 1
     for k in (7, 8, 9, 10):
@@ -513,56 +570,113 @@ def simulate_run(rng, st, profile):
     return coins, d
 
 
-def fulfil_zoo(st, level_objs):
-    """Le joueur paie au plus juste les objectifs HAB (habitats les moins chers). Retourne le cout depense."""
+def fulfil_zoo(st, level_objs, wallet=None):
+    """Le joueur paie au plus juste les objectifs d'habitats (HLV, HAB, puis HUP par l'amelioration la moins chere).
+    wallet (liste [pieces]) : si donne, une amelioration n'est payee que si le solde la couvre (sinon il faut encore
+    courir) ; sans wallet, tout est paye aussitot (mesure du cout seul). Retourne le cout depense."""
     spent = 0
     rarity = {n: r for n, r, _ in SPECIES[st.island]}
+
+    def pay(name):
+        nonlocal spent
+        cur = hab_level(st, name)
+        cost = upgrade_cost(rarity[name], st.island, cur + 1)
+        if wallet is not None:
+            if wallet[0] < cost:
+                return False
+            wallet[0] -= cost
+        st.hab_levels[name] = cur + 1
+        spent += cost
+        return True
+
+    for obj in level_objs:
+        if obj[0] == "HLV":
+            name = SIM_SPECIES[obj[1]]
+            while name in st.capt and hab_level(st, name) < obj[2]:
+                if not pay(name):
+                    return spent
     for obj in level_objs:
         if obj[0] != "HAB":
             continue
         need, lvl = obj[1], obj[2]
         owned = sorted(st.capt, key=lambda n: RARITIES.index(rarity[n]))
         for name in owned[:need]:
-            cur = st.hab_levels.get(name, 1)
-            while cur < lvl:
-                cur += 1
-                spent += upgrade_cost(rarity[name], st.island, cur)
-            st.hab_levels[name] = cur
+            while hab_level(st, name) < lvl:
+                if not pay(name):
+                    return spent
+    for obj in level_objs:
+        if obj[0] != "HUP":
+            continue
+        while hab_upgrades(st) < obj[1]:
+            options = [n for n in st.capt if hab_level(st, n) < 9]
+            if not options:
+                break
+            name = min(options, key=lambda n: upgrade_cost(rarity[n], st.island, hab_level(st, n) + 1))
+            if not pay(name):
+                return spent
     return spent
 
 
-def progression_mc(players=MC_PLAYERS, profile_override=None):
+ZONE_COST = {"Jungle": 4000, "Montagne": 10000, "Neige": 16000, "Antique": 24000}  # Hub.Zones (prix des zones du bateau)
+
+
+def progression_mc(players=MC_PLAYERS, profile_override=None, with_counted=False, wallet=False):
+    """Monte-Carlo des 25 niveaux. wallet=True : les ameliorations d'habitats et les zones se paient avec les pieces
+    reellement gagnees (courses + recompenses de niveau ; le revenu du zoo est ignore, ce qui couvre les autres depenses
+    du joueur) ; s'il manque des pieces, le joueur court encore (zone : sur l'ile precedente). wallet=False : tout est
+    paye aussitot (rythme des objectifs seuls)."""
     rng = random.Random(SEED)
-    results = {isl: [[] for _ in range(5)] for isl in ISLANDS}
+    results = {isl: [[] for _ in range(5)] for isl in ISLANDS}  # courses JOUEES par niveau (temps de jeu)
+    counted = {isl: [[] for _ in range(5)] for isl in ISLANDS}  # dont explorations comptees
     coins_lv = {isl: [[] for _ in range(5)] for isl in ISLANDS}
     zoo_spent = {isl: [] for isl in ISLANDS}
     for _ in range(players):
+        purse = [0.0] if wallet else None
+        prev = None
         for island in ISLANDS:
             profile = profile_override or MAIN_PATH[island]
             st = IslandState(island)
             spent = 0
+            extra_zone_runs = 0
+            if wallet and island in ZONE_COST:
+                while purse[0] < ZONE_COST[island] and prev is not None:
+                    c, _ = simulate_run(rng, prev[0], prev[1])
+                    purse[0] += c
+                    extra_zone_runs += 1
+                purse[0] -= ZONE_COST[island]
             for li, (name, objs) in enumerate(LEVELS[island]):
-                runs_before = st.expl
+                st.level = li
+                runs_before = st.played - (extra_zone_runs if li == 0 else 0)
+                expl_before = st.expl
                 coins_before = st.coins
                 guard = 0
                 while True:
-                    spent += fulfil_zoo(st, objs)
+                    spent += fulfil_zoo(st, objs, purse)
                     non_boss = [o for o in objs if o[0] != "BOSS"]
                     if check(non_boss, st):
                         if any(o[0] == "BOSS" for o in objs) and st.boss < 1:
                             # tentative de boss = une exploration
                             st.expl += 1
+                            st.played += 1
                             if rng.random() < PROFILES[profile]["boss"]:
                                 st.boss = 1
                             continue
                         break
-                    simulate_run(rng, st, profile)
+                    c, _ = simulate_run(rng, st, profile)
+                    if purse is not None:
+                        purse[0] += c
                     guard += 1
                     if guard > 2000:
                         break
-                results[island][li].append(st.expl - runs_before)
+                if purse is not None:
+                    purse[0] += level_reward(island, li)
+                results[island][li].append(st.played - runs_before)
+                counted[island][li].append(st.expl - expl_before)
                 coins_lv[island][li].append(st.coins - coins_before)
             zoo_spent[island].append(spent)
+            prev = (st, profile)
+    if with_counted:
+        return results, coins_lv, zoo_spent, counted
     return results, coins_lv, zoo_spent
 
 
@@ -794,8 +908,9 @@ def section_rarity():
 
 
 def section_levels():
-    res, coins, zs = progression_mc()
-    print(f"## Monte-Carlo de progression ({MC_PLAYERS} joueurs, graine {SEED}, 1 exploration = 3 min)\n")
+    res, coins, zs, cnt = progression_mc(with_counted=True)
+    print(f"## Monte-Carlo de progression ({MC_PLAYERS} joueurs, graine {SEED}, 1 course = 3 min)\n")
+    print("Courses = courses jouees (temps de jeu) ; explorations = courses comptees (>= EXPLORE_MIN du niveau).\n")
     rows = []
     cum = 0.0
     for island in ISLANDS:
@@ -805,14 +920,67 @@ def section_levels():
             med = sum(runs) / len(runs)
             tot_isl += med
             cum += med
-            rows.append([f"{island} {li + 1}", LEVELS[island][li][0], fmt(med), fmt(pct(runs, 0.9)),
+            expl = dict(LEVELS[island][li][1] and [(o[0], o[1]) for o in LEVELS[island][li][1]]).get("EXPL", 0)
+            rows.append([f"{island} {li + 1}", LEVELS[island][li][0], expl, EXPLORE_MIN[island][li], fmt(med),
+                         fmt(sum(cnt[island][li]) / len(runs)), fmt(pct(runs, 0.9)),
                          fmt(med * RUN_CYCLE_MIN), fmt(sum(coins[island][li]) / len(runs)), fmt(cum * RUN_CYCLE_MIN / 60)])
-        rows.append([f"**{island}**", "total ile", fmt(tot_isl), "", fmt(tot_isl * RUN_CYCLE_MIN), "",
+        rows.append([f"**{island}**", "total ile", "", "", fmt(tot_isl), "", "", fmt(tot_isl * RUN_CYCLE_MIN), "",
                      f"zoo obligatoire : {fmt(sum(zs[island]) / len(zs[island]))} pieces"])
-    print(table(["Niveau", "Nom", "Explorations (moy.)", "90e centile", "Minutes", "Pieces de course gagnees",
-                 "Heures cumulees"], rows))
+    print(table(["Niveau", "Nom", "Cible explorations (cumul)", "Seuil (m)", "Courses (moy.)", "dont comptees",
+                 "90e centile", "Minutes", "Pieces de course gagnees", "Heures cumulees"], rows))
     print()
     return res
+
+
+def section_habitats():
+    """Habitats et passages de niveau (IMPL-HABITATS-NIVEAUX) : courbe de cout avant/apres, objectifs d'habitat, et goulot
+    d'argent : courses jouees quand les ameliorations et les zones se paient avec les pieces gagnees (wallet) par rapport
+    au rythme des objectifs seuls. Code retour 1 si un niveau bloque, si le goulot d'une ile depasse 15 % de sa duree ou si
+    la duree totale sort de 70-90 h."""
+    print("## Habitats : cout pour monter un habitat de 1 a 9 (Savane), avant -> apres\n")
+    rows = []
+    for r in ("Commun", "Peu commun", "Rare", "Epique"):
+        old = [int(round(UPGRADE_BASE[r] * COST_FACTOR_OLD[lv] / 10.0) * 10) for lv in range(2, 10)]
+        new = [upgrade_cost(r, "Savane", lv) for lv in range(2, 10)]
+        rows.append([r] + [fmt(c) for c in new] + [f"{fmt(sum(old))} -> {fmt(sum(new))}"])
+    print(table(["Classe"] + [f"-> {lv}" for lv in range(2, 10)] + ["Total 1 -> 9"], rows))
+    print()
+    base, _, spent_free, cnt = progression_mc(with_counted=True)
+    paid, _, spent_paid = progression_mc(wallet=True)
+    print("## Objectifs d'habitat par niveau et goulot d'argent (moyennes Monte-Carlo, 1 course = 3 min)\n")
+    rows, ok = [], True
+    tot_free = tot_paid = 0.0
+    for island in ISLANDS:
+        isl_free = isl_paid = 0.0
+        for li in range(5):
+            f = sum(base[island][li]) / len(base[island][li])
+            w = sum(paid[island][li]) / len(paid[island][li])
+            isl_free += f
+            isl_paid += w
+            if max(paid[island][li]) > 2000:
+                ok = False
+            habs = [o for o in LEVELS[island][li][1] if o[0] in ("HUP", "HLV", "HAB")]
+            label = ", ".join(f"{o[1]} amel." if o[0] == "HUP" else (f"{o[1]} niv. {o[2]}" if o[0] == "HLV"
+                              else f"{o[1]} hab. niv. {o[2]}") for o in habs) or "-"
+            rows.append([f"{island} {li + 1}", label, fmt(f), fmt(w), f"{100 * (w - f) / f:+.0f} %"])
+        share = (isl_paid - isl_free) / isl_free
+        if share > 0.15:
+            ok = False
+        tot_free += isl_free
+        tot_paid += isl_paid
+        rows.append([f"**{island}**", f"zoo obligatoire {fmt(sum(spent_paid[island]) / len(spent_paid[island]))} p.",
+                     fmt(isl_free), fmt(isl_paid), f"{100 * share:+.1f} %"])
+    h_free, h_paid = tot_free * RUN_CYCLE_MIN / 60, tot_paid * RUN_CYCLE_MIN / 60
+    rows.append(["**Total**", "", f"{fmt(tot_free)} ({h_free:.1f} h)".replace(".", ","),
+                 f"{fmt(tot_paid)} ({h_paid:.1f} h)".replace(".", ","), f"{100 * (tot_paid - tot_free) / tot_free:+.1f} %"])
+    print(table(["Niveau", "Objectifs d'habitat", "Courses (objectifs seuls)", "Courses (paye avec ses pieces)",
+                 "Goulot"], rows))
+    print()
+    if not (70 <= h_paid <= 90):
+        ok = False
+    print("habitats : OK" if ok else "habitats : HORS BORNES")
+    if not ok:
+        sys.exit(1)
 
 
 def level_reward(island, li):
@@ -827,7 +995,8 @@ def sim_beginner():
     coins, log, first_buy, lvl = 0.0, [], None, 0
     zoo_h = [("Commun", "Savane", 1, 0.0)]  # habitat du Buffle (monture de depart)
     minutes = 0
-    for k in range(1, 61):
+    for k in range(1, 81):
+        st.level = min(lvl, 4)
         gain, d = simulate_run(rng, st, "Debutant")
         minutes += RUN_CYCLE_MIN
         zoo_h = [("Commun" if n in ("Buffle", "Zebre") else
@@ -954,7 +1123,7 @@ def sim_runs_only():
         total_coins += sum(sum(coins[island][li]) / len(coins[island][li]) for li in range(5))
     zoo_mand = sum(sum(zs[i]) / len(zs[i]) for i in ISLANDS)
     lvl_rewards = sum(level_reward(i, li) for i in ISLANDS for li in range(5))
-    print(f"- 25 niveaux en {fmt(total_runs)} explorations ({fmt(total_runs * RUN_CYCLE_MIN / 60)} h)")
+    print(f"- 25 niveaux en {fmt(total_runs)} courses jouees ({fmt(total_runs * RUN_CYCLE_MIN / 60)} h)")
     print(f"- pieces de course gagnees : {fmt(total_coins)} + recompenses de niveaux {fmt(lvl_rewards)}")
     print(f"- depenses obligatoires de zoo (objectifs HAB) : {fmt(zoo_mand)} pieces "
           f"({fmt(100 * zoo_mand / (total_coins + lvl_rewards))} % des gains)")
@@ -1011,6 +1180,8 @@ def _lua_obj(o):
         "VAR": lambda: f'{{ Kind = "VariantsDiscovered", Target = {o[1]} }}',
         "COINS": lambda: f'{{ Kind = "CoinsEarned", Target = {o[1]} }}',
         "HAB": lambda: f'{{ Kind = "HabitatsAtLevel", Min = {o[2]}, Target = {o[1]} }}',
+        "HUP": lambda: f'{{ Kind = "HabitatUpgrades", Target = {o[1]} }}',
+        "HLV": lambda: f'{{ Kind = "HabitatLevel", Species = "{o[1]}", Target = {o[2]} }}',
         "BOSS": lambda: '{ Kind = "BossDefeated", Target = 1 }',
     }
     return forms[k]()
@@ -1025,6 +1196,11 @@ def lua_levels_block():
             out.extend("\t\t\t" + _lua_obj(o) + "," for o in objs)
             out.append("\t\t},")
         out.append("\t},")
+    out.append("}")
+    # seuils d'exploration valide (m) par ile et par niveau (retours v103)
+    out.append("local EXPLORE_MIN = {")
+    for s in ("Savane", "Jungle", "Montagne", "Neige", "Antique"):
+        out.append(f"\t{LUA_ISLAND[s]} = {{ " + ", ".join(str(v) for v in EXPLORE_MIN[s]) + " },")
     out.append("}")
     return "\n".join(out) + "\n"
 
@@ -1044,14 +1220,62 @@ def section_luasync():
     else:
         print("luasync : ECART entre ProgressionTables.lua et economy_sim.LEVELS (relancer avec --write)")
         sys.exit(1)
+    # courbe de cout des habitats : ZooIncome.COST_FACTOR doit etre la copie exacte de COST_FACTOR (IMPL-HABITATS-NIVEAUX)
+    import re
+    zi = open(os.path.join(os.path.dirname(path), "ZooIncome.lua"), encoding="utf-8").read()
+    m = re.search(r"ZooIncome\.COST_FACTOR\s*=\s*\{([^}]*)\}", zi)
+    lua_cf = {int(k): float(v) for k, v in re.findall(r"\[(\d+)\]\s*=\s*([\d.]+)", m.group(1))} if m else {}
+    if lua_cf == {k: float(v) for k, v in COST_FACTOR.items()}:
+        print("luasync : OK (ZooIncome.COST_FACTOR = economy_sim.COST_FACTOR)")
+    else:
+        print("luasync : ECART entre ZooIncome.COST_FACTOR et economy_sim.COST_FACTOR")
+        sys.exit(1)
+
+
+def _lua_list(text, name):
+    import re
+    m = re.search(name.replace(".", r"\.") + r"\s*=\s*\{([^}]*)\}", text)
+    return [int(x) for x in m.group(1).split(",") if x.strip()]
+
+
+def section_retention():
+    """Retention (Jeu-2-Rodeo-IMPL-RETENTION.md) : coffre gratuit et bonus de l'animal de la semaine, lus dans Retention.lua.
+    Code retour 1 si un montant sort des bornes : coffre entre 1/3 et 1/2 d'une course de debutant, bonus <= une course,
+    et le coffre seul (6 par jour, chaque jour) ne paie jamais la zone suivante en moins de 10 jours ni plus de 65 % de son
+    prix en 7 jours (la zone exige en plus les 5 niveaux de son ile : les pieces seules n'ouvrent rien)."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    text = open(os.path.join(here, "..", "src", "ReplicatedStorage", "WildRush", "Retention.lua"), encoding="utf-8").read()
+    chest = _lua_list(text, "Retention.CHEST_COINS")
+    bonus = _lua_list(text, "Retention.WEEK_BONUS")
+    ref = _lua_list(text, "Retention.BEGINNER_RUN")
+    next_zone = [4000, 10000, 16000, 24000, 30000]  # Hub.Zones : Jungle, Glacier, Polar, Antique, puis Arctic (bientot)
+    print("## Retention : coffre gratuit (toutes les 4 h) et bonus de l'animal de la semaine\n")
+    rows, ok = [], True
+    for i, island in enumerate(ISLANDS):
+        run = expected_run("Debutant", island)["total"]
+        share = chest[i] / run
+        per_day = 6 * chest[i]
+        days = next_zone[i] / per_day
+        week_share = 7 * per_day / next_zone[i]
+        good = (1 / 3 <= share <= 1 / 2) and bonus[i] <= run and days >= 10 and week_share <= 0.65 and abs(run - ref[i]) <= 1
+        ok = ok and good
+        rows.append([island, fmt(run), fmt(chest[i]), f"{share:.2f}".replace(".", ","), fmt(bonus[i]),
+                     f"{bonus[i] / run:.2f}".replace(".", ","), fmt(per_day), f"{days:.1f}".replace(".", ","),
+                     f"{100 * week_share:.0f} %", "OK" if good else "HORS BORNES"])
+    print(table(["Ile", "Course debutant", "Coffre", "Coffre / course", "Bonus semaine", "Bonus / course",
+                 "Coffres max / jour", "Jours de coffres pour la zone suivante", "7 jours / prix zone", "Etat"], rows))
+    print()
+    print("retention : OK" if ok else "retention : HORS BORNES")
+    if not ok:
+        sys.exit(1)
 
 
 SECTIONS = {
     "constants": section_constants, "runs": section_runs, "secondchance": section_secondchance, "crates": section_crates, "zoo": section_zoo,
     "offline": section_offline, "balance": section_balance, "rarity": section_rarity, "levels": section_levels,
-    "sims": section_sims, "global": section_global,
+    "sims": section_sims, "global": section_global, "habitats": section_habitats,
 }
-OPTIONAL = {"luasync": section_luasync}  # hors « all » (lit le code)
+OPTIONAL = {"luasync": section_luasync, "retention": section_retention}  # hors « all » (lit le code)
 
 if __name__ == "__main__":
     wanted = "all"

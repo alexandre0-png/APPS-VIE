@@ -1,8 +1,8 @@
 -- ModuleScript : ReplicatedStorage/Shared/ShopInfo (LOT 16, boutique pure : DONNÉES seulement, aucun service Roblox)
 -- Une fiche par achat, clé = clé de Config.PRODUCTS / Config.PASSES. Source : Assets/ACHATS_DEFINITIONS.md (titre <= 28 caractères, définition <= 90).
 -- Champs : cat (catégorie, voir Shop.CATEGORIES), icon (clé de Config.ICONS), title, def (définition courte), detail (durée, ce qui est aléatoire ou fixe, prérequis),
---   notDo (« ce que l'achat ne fait PAS »), chance (texte « hasard / fixe »), limit ("achat unique" | "aucune limite" | "achat unique par saison"), also (autres catégories à renvoyer, « voir aussi »).
--- Règles (vérifiées par tests/shop.luau) : aucun champ vide, aucune promesse (de gain, de force, de protection), aucune fausse urgence, aucune limite autre que « achat unique ».
+--   notDo (« ce que l'achat ne fait PAS »), chance (texte « hasard / fixe »), limit ("achat unique" | "aucune limite" | "achat unique par saison" ; protections : "jusqu'au niveau 2 en Robux, 3 par jour"), also (autres catégories à renvoyer, « voir aussi »).
+-- Règles (vérifiées par tests/shop.luau) : aucun champ vide, aucune promesse (de gain, de force, de protection), aucune fausse urgence, aucune limite autre que « achat unique » (sauf les protections, limitées par décision du lot 22).
 local I = {}
 
 local NO_POWER = "ne donne aucune force en combat et ne protège pas du vol"
@@ -48,11 +48,11 @@ I.LuckPotion = {
 	detail = "Revenus x2 pendant 15 min (même règle que Double pièces). Les durées s'ajoutent. Si tu as déjà Revenus x2 à vie, les deux se multiplient.",
 	notDo = "ne change pas le contenu des œufs et ne donne aucune force", chance = EXACT, limit = "aucune limite", also = { "coins" },
 }
-I.GoldenBelt = {
-	cat = "luck", icon = "r_boost_vitesse", title = "Tapis doré",
-	def = "10 min : le tapis du marché livre un œuf toutes les 4 s au lieu de 5, pour tous.",
-	detail = "Pendant 10 min, le tapis du marché livre un œuf toutes les 4 s au lieu de 5, pour tout le serveur. Les raretés des œufs du tapis sont EXACTEMENT celles du tapis standard (affichées sur le tapis). Durées cumulables.",
-	notDo = NO_POWER, chance = "aucun hasard vendu : l'achat change seulement la cadence du tapis", limit = "aucune limite", also = { "eggs" },
+I.GoldenBelt = { -- ancienne offre RETIRÉE de la vente (jamais affichée) : un reçu tardif est livré en pluie de pièces
+	cat = "luck", icon = "r_boost_revenu", title = "Ancienne pluie de pièces",
+	def = "Offre retirée : un achat déjà payé est livré en pluie de pièces (10 min, x1,5 pour tous).",
+	detail = "Cette offre n'est plus vendue. Un achat déjà payé est livré en pluie de pièces : revenus x1,5 pendant 10 minutes pour TOUS les joueurs du serveur.",
+	notDo = "ne change pas le contenu des œufs et ne donne aucune force", chance = EXACT, limit = "aucune limite", also = { "coins" },
 }
 I.ServerLuck = {
 	cat = "luck", icon = "r_boost_revenu", title = "Pluie de pièces pour tous",
@@ -84,11 +84,11 @@ I.Speed = {
 	detail = "Ta vitesse de course est multipliée par 1,2, à vie. Elle ne rend pas le vol automatique : les gardiens et les autres joueurs restent là.",
 	notDo = "ne donne pas de force en combat et ne protège pas du vol", chance = EXACT, limit = "achat unique", also = {},
 }
-I.PrivateBelt = {
-	cat = "luck", icon = "egg_r2", title = "Tapis privé",
-	def = "Un petit tapis dans ta base : un œuf Peu commun garanti toutes les 3 min.",
-	detail = "Un œuf Peu commun toutes les 3 min tant que tu joues, 3 en attente au plus. Sa créature est GARANTIE : la créature du jour (premier choix des trois créatures du jour de l'Œuf Peu commun, affichée dans la boutique).",
-	notDo = NO_POWER, chance = "aucun hasard : rareté et créature des œufs annoncées", limit = "achat unique", also = { "eggs" },
+I.PrivateBelt = { -- ancien passe RETIRÉ de la vente (jamais affiché)
+	cat = "luck", icon = "egg_r2", title = "Ancien passe (retiré)",
+	def = "Offre retirée de la vente : elle ne donne plus aucun avantage en jeu.",
+	detail = "Ce passe n'est plus vendu et ne donne plus aucun avantage en jeu.",
+	notDo = NO_POWER, chance = EXACT, limit = "achat unique", also = {},
 }
 I.Lucky2 = {
 	cat = "luck", icon = "ui_etoile", title = "Confort+",
@@ -178,13 +178,13 @@ I.RemoteSteal = {
 	cat = "combat", icon = "ui_epee", title = "Corbeau chipeur",
 	def = "1 jeton : un corbeau tente de rapporter un œuf d'un joueur du serveur.",
 	detail = "Le corbeau vise un œuf en incubation. La victime peut le chasser ; si ça échoue, ton jeton t'est rendu. Règles du vol : 3 vols réussis par jour, protection débutant, bouclier de 5 min après un vol, 20 min de délai par victime, indemnité de 50 % pour la victime. Ton nom de voleur est affiché.",
-	notDo = "ne protège de rien (aucun produit de protection n'est vendu) et ne donne aucune force", chance = "aucun hasard : tu choisis la cible ; la réussite dépend de la réaction de la victime, et le jeton est rendu si le corbeau est chassé", limit = "aucune limite", also = {},
+	notDo = "ne protège pas ta base (les protections s'achètent à part, menu Protections) et ne donne aucune force", chance = "aucun hasard : tu choisis la cible ; la réussite dépend de la réaction de la victime, et le jeton est rendu si le corbeau est chassé", limit = "aucune limite", also = {},
 }
 I.RemoteStealPack = {
 	cat = "combat", icon = "ui_epee", title = "3 Corbeaux chipeurs",
 	def = "3 jetons de vol à distance.",
 	detail = "Trois jetons identiques au Corbeau chipeur, mêmes règles du vol (3 vols réussis par jour, bouclier de 5 min, 20 min de délai par victime, indemnité de 50 %). Un jeton est rendu si la victime chasse le corbeau.",
-	notDo = "ne protège de rien (aucun produit de protection n'est vendu) et ne donne aucune force", chance = "aucun hasard : tu choisis la cible ; la réussite dépend de la réaction de la victime, et le jeton est rendu si le corbeau est chassé", limit = "aucune limite", also = {},
+	notDo = "ne protège pas ta base (les protections s'achètent à part, menu Protections) et ne donne aucune force", chance = "aucun hasard : tu choisis la cible ; la réussite dépend de la réaction de la victime, et le jeton est rendu si le corbeau est chassé", limit = "aucune limite", also = {},
 }
 
 ---------------------------------------------------------------- Passe de combat
@@ -211,25 +211,25 @@ I.SeasonPremiumPlus = {
 I.StarterPack = {
 	cat = "packs", icon = "r_cadeau", title = "Pack de départ",
 	def = "Une seule fois : 20 000 pièces, Chat, Chien et Renard garantis, 15 min de Double pièces.",
-	detail = "Contient 20 000 pièces, 3 œufs Rares GARANTIS (🐱 Chat, 🐶 Chien, 🦊 Renard : taille Normale, sans mutation, niveau 1) et 15 min de Double pièces (revenus x2). Achat unique, à vie. " .. EGG_PLACE,
+	detail = "Contient 20 000 pièces, 3 œufs Rares GARANTIS (Chat, Chien, Renard : taille Normale, sans mutation, niveau 1) et 15 min de Double pièces (revenus x2). Achat unique, à vie. " .. EGG_PLACE,
 	notDo = NO_POWER, chance = PACK_EXACT, limit = "achat unique", also = { "eggs" },
 }
 I.BundleLegend = {
 	cat = "packs", icon = "r_coffre", title = "Pack Légende",
 	def = "Wyrm astral, Lion, Tigre et Licorne garantis, et 60 min de Double pièces.",
-	detail = "Contient 4 œufs GARANTIS : 🐉 Wyrm astral (Ultra Rare), 🦁 Lion, 🐯 Tigre et 🦄 Licorne (Légendaires), taille Normale, sans mutation, niveau 1 ; et 60 min de Double pièces (revenus x2). Moins cher que les parties achetées séparément. " .. EGG_PLACE,
+	detail = "Contient 4 œufs GARANTIS : Wyrm astral (Ultra Rare), Lion, Tigre et Licorne (Légendaires), taille Normale, sans mutation, niveau 1 ; et 60 min de Double pièces (revenus x2). Moins cher que les parties achetées séparément. " .. EGG_PLACE,
 	notDo = NO_POWER, chance = PACK_EXACT, limit = "aucune limite", also = { "eggs", "luck" },
 }
 I.BundleRoyalNoPass = {
 	cat = "packs", icon = "r_coffre", title = "Coffre royal sans passe",
 	def = "Pour qui a déjà le premium : Alien, Calmar stellaire, Dragon, T-Rex, Kraken.",
-	detail = "Complément pour qui possède déjà le passe de combat premium : mêmes œufs GARANTIS que le Coffre royal (👽 Alien, 🦑 Calmar stellaire, 🐲 Dragon, 🦖 T-Rex, 🐙 Kraken ; taille Normale, sans mutation), sans repayer le passe (1 499 - 399 = 1 100). Caché et refusé sans le passe premium. " .. EGG_PLACE,
+	detail = "Complément pour qui possède déjà le passe de combat premium : mêmes œufs GARANTIS que le Coffre royal (Alien, Calmar stellaire, Dragon, T-Rex, Kraken ; taille Normale, sans mutation), sans repayer le passe (1 499 - 399 = 1 100). Caché et refusé sans le passe premium. " .. EGG_PLACE,
 	notDo = NO_POWER, chance = PACK_EXACT, limit = "aucune limite", also = { "eggs", "season" },
 }
 I.BundleRoyal = {
 	cat = "packs", icon = "r_coffre", title = "Coffre royal",
 	def = "Alien, Calmar stellaire, Dragon, T-Rex, Kraken garantis et le passe premium.",
-	detail = "Contient 5 œufs GARANTIS : 👽 Alien et 🦑 Calmar stellaire (Ultra Rares), 🐲 Dragon, 🦖 T-Rex et 🐙 Kraken (Mythiques), taille Normale, sans mutation, niveau 1 ; et le Passe de combat premium (paliers déjà atteints crédités). Pour qui a déjà le passe premium, ce coffre est remplacé par « Coffre royal sans passe ». " .. EGG_PLACE,
+	detail = "Contient 5 œufs GARANTIS : Alien et Calmar stellaire (Ultra Rares), Dragon, T-Rex et Kraken (Mythiques), taille Normale, sans mutation, niveau 1 ; et le Passe de combat premium (paliers déjà atteints crédités). Pour qui a déjà le passe premium, ce coffre est remplacé par « Coffre royal sans passe ». " .. EGG_PLACE,
 	notDo = NO_POWER, chance = PACK_EXACT, limit = "aucune limite", also = { "eggs", "season" },
 }
 
@@ -242,5 +242,26 @@ for n = 1, 6 do
 		notDo = "ne donne aucune force, aucun œuf, aucun bonus", chance = EXACT, limit = "achat unique", also = {},
 	}
 end
+
+---------------------------------------------------------------- Protections de base (lot 22, produits créés le 2026-12-13) : catégorie « protections »,
+-- vendues dans le panneau Protections (pas dans les onglets du kiosque : Shop.catalog ignore cette catégorie). Chiffres = Config.PROTECTIONS
+-- (robuxMaxLevel 2, robuxPerDay 3, wearPerLevel 25), vérifiés par tests/protections.luau.
+local PROT_DETAIL = "Un achat ajoute 1 niveau à cette installation de ta base (3 niveaux en tout). En Robux : jusqu'au niveau 2 et au plus 3 achats Robux par jour ; le niveau 3 s'achète en pièces seulement. Le total des niveaux installés dépend du niveau de ta maison. Chaque niveau s'use (25 tentatives subies) et l'entretien se paie en pièces. Si le niveau ne peut plus être livré au moment du reçu, l'achat est compensé en pièces."
+local function prot(icon, name, effect)
+	return {
+		cat = "protections", icon = icon, title = name .. " +1 niveau",
+		def = name .. " +1 niveau : " .. effect .. ".",
+		detail = PROT_DETAIL,
+		notDo = "ne rend jamais un vol impossible (un voleur réussit toujours en 2 essais au plus) et ne donne aucune force en combat",
+		chance = EXACT, limit = "jusqu'au niveau 2 en Robux, 3 par jour", also = {},
+	}
+end
+I.ProtFence = prot("ui_bouclier", "Clôture", "le voleur met plus longtemps à prendre tes œufs")
+I.ProtAlarm = prot("ui_pastille_rouge", "Alarme", "elle sonne à chaque tentative de vol et peut faire fuir le voleur")
+I.ProtDoor = prot("ui_cadenas", "Porte renforcée", "le maintien du vol dure plus longtemps")
+I.ProtCamera = prot("ui_etoile", "Caméra", "tu vois le nom du voleur et elle peut le décourager")
+I.ProtLaser = prot("ui_epee", "Portique laser", "maintien plus long et risque d'échec pour le voleur")
+I.ProtGuard = prot("ui_trophee", "Poste de garde", "un garde repousse une partie des tentatives de vol")
+I.ProtEFence = prot("ui_victoire_defaite", "Clôture électrique", "maintien plus long et risque d'échec pour le voleur")
 
 return I

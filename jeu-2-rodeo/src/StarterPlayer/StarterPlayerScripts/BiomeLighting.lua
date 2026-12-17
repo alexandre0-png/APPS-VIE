@@ -4,6 +4,11 @@
 -- Au hub : retour a l'eclairage d'origine du lieu (releve au demarrage ; profil Hub de repli).
 -- Mobile : pas de Bloom (Atmosphere + ColorCorrection seulement). Technology (Future / ShadowMap) : propriete du lieu,
 -- non modifiable par script. Les valeurs sont des points de depart a regler a l'oeil dans Studio.
+-- v95 (R10) : teinte solaire (ColorShift_Top/Bottom), exposition, SunRays discrets (PC), nuages Terrain.Clouds (PC) et
+-- FX d'ambiance de l'ile en course (IslandFx : pollen, feuilles, neige, petales) : UN emetteur de particules au-dessus du
+-- cavalier, debit plafonne (mobile : debit reduit, IslandFx.Budgets). Rien n'est replique, aucune regle de jeu.
+-- Graphismes 2 : soleil par ile (Lighting.GeographicLatitude, Sky.SunAngularSize : LightingProfiles Sun), grading modere ;
+-- au hub, latitude et taille du soleil d'origine du lieu (relevees au demarrage).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -12,6 +17,8 @@ local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local Scenery = require(WildRush:WaitForChild("Scenery"))
 local LightingProfiles = require(WildRush:WaitForChild("LightingProfiles"))
+local IslandFx = require(WildRush:WaitForChild("IslandFx"))
+local DeviceProfile = require(WildRush:WaitForChild("DeviceProfile"))
 
 local BiomeLighting = {}
 
@@ -25,6 +32,9 @@ local state = {
 	Correction = nil,
 	Bloom = nil,
 	Sky = nil,
+	SunRays = nil,
+	Clouds = nil,
+	Fx = nil, -- { Anchor = Part, Emitter = ParticleEmitter, Zone = nom } : FX d'ambiance de l'ile
 	HubProfile = nil,
 	Current = nil,
 	Target = nil,
@@ -87,7 +97,56 @@ local function snapshotHub(lighting)
 	if okO and toRgb(o) then
 		p.OutdoorAmbient = toRgb(o)
 	end
+	number("ExposureCompensation", "Exposure")
+	local okL, lat = pcall(function()
+		return lighting.GeographicLatitude
+	end)
+	local sky = lighting:FindFirstChildOfClass("Sky")
+	local okS, size = pcall(function()
+		return sky and sky.SunAngularSize
+	end)
+	p.Sun = {
+		Latitude = (okL and type(lat) == "number") and lat or p.Sun.Latitude,
+		Size = (okS and type(size) == "number") and size or p.Sun.Size,
+	}
+	for prop, key in pairs({ ColorShift_Top = "ColorShiftTop", ColorShift_Bottom = "ColorShiftBottom" }) do
+		local ok, c = pcall(function()
+			return lighting[prop]
+		end)
+		if ok and toRgb(c) then
+			p[key] = toRgb(c)
+		end
+	end
 	return p
+end
+
+-- Nuages de la carte (Terrain.Clouds) : repris s'ils existent ; leurs reglages d'origine deviennent ceux du hub.
+local function snapshotClouds(p)
+	local okT, terrain = pcall(function()
+		return workspace:FindFirstChildOfClass("Terrain")
+	end)
+	if not okT or not terrain then
+		return nil
+	end
+	local clouds = terrain:FindFirstChildOfClass("Clouds")
+	if clouds then
+		pcall(function()
+			p.Clouds = {
+				Cover = clouds.Enabled and clouds.Cover or 0,
+				Density = clouds.Density,
+				Color = toRgb(clouds.Color) or { 255, 255, 255 },
+			}
+		end)
+		return clouds
+	end
+	local ok, created = pcall(function()
+		local c = Instance.new("Clouds")
+		c.Name = "WildRushClouds"
+		c.Enabled = false
+		c.Parent = terrain
+		return c
+	end)
+	return ok and created or nil
 end
 
 local function apply(p)
@@ -102,6 +161,34 @@ local function apply(p)
 	set(lighting, "ShadowSoftness", p.ShadowSoftness)
 	set(lighting, "EnvironmentDiffuseScale", p.EnvDiffuse)
 	set(lighting, "EnvironmentSpecularScale", p.EnvSpecular)
+	if p.ColorShiftTop then
+		set(lighting, "ColorShift_Top", color(p.ColorShiftTop))
+	end
+	if p.ColorShiftBottom then
+		set(lighting, "ColorShift_Bottom", color(p.ColorShiftBottom))
+	end
+	if type(p.Exposure) == "number" then
+		set(lighting, "ExposureCompensation", p.Exposure)
+	end
+	if p.Sun then
+		set(lighting, "GeographicLatitude", p.Sun.Latitude)
+		if state.Sky then
+			set(state.Sky, "SunAngularSize", p.Sun.Size)
+		end
+	end
+	local rays = state.SunRays
+	if rays and p.SunRays then
+		set(rays, "Intensity", p.SunRays.Intensity)
+		set(rays, "Spread", p.SunRays.Spread)
+		set(rays, "Enabled", p.SunRays.Intensity > 0.001)
+	end
+	local clouds = state.Clouds
+	if clouds and p.Clouds then
+		set(clouds, "Cover", p.Clouds.Cover)
+		set(clouds, "Density", p.Clouds.Density)
+		set(clouds, "Color", color(p.Clouds.Color))
+		set(clouds, "Enabled", p.Clouds.Cover > 0.01)
+	end
 	local atm = state.Atmosphere
 	if atm then
 		set(atm, "Density", p.Atmosphere.Density)
@@ -136,12 +223,95 @@ local function targetFor(zone)
 	return LightingProfiles.forRun(LightingProfiles.forQuality(profile, state.Mobile))
 end
 
+-- FX D'AMBIANCE DE L'ILE ---------------------------------------------------------------------------------------------------
+-- Un seul emetteur (pollen, feuilles, neige, petales selon IslandFx) sur une plaque invisible au-dessus et devant le
+-- cavalier ; particules dans le monde (elles restent derriere quand il avance). Sans les types Roblox de sequences
+-- (banc d'essai), rien n'est cree.
+local function fxSupported()
+	return typeof(NumberSequence) ~= "nil" and typeof(ColorSequence) ~= "nil" and typeof(NumberRange) ~= "nil"
+end
+
+local function fxOff()
+	local fx = state.Fx
+	if fx and fx.Emitter then
+		set(fx.Emitter, "Enabled", false)
+	end
+end
+
+local function fxFor(zone)
+	local quality = state.Mobile and "Low" or "High"
+	local w = zone and IslandFx.weatherFor(zone, quality)
+	if not w or not fxSupported() then
+		fxOff()
+		return
+	end
+	local fx = state.Fx
+	if not fx then
+		local anchor = Instance.new("Part")
+		anchor.Name = "WildRushIslandFx"
+		anchor.Anchored = true
+		anchor.CanCollide = false
+		anchor.CanQuery = false
+		anchor.CanTouch = false
+		anchor.CastShadow = false
+		anchor.Transparency = 1
+		anchor.Size = Vector3.new(IslandFx.Area[1], 1, IslandFx.Area[2])
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Name = "Ambience"
+		emitter.EmissionDirection = Enum.NormalId.Bottom
+		emitter.LockedToPart = false
+		emitter.Enabled = false
+		emitter.Parent = anchor
+		anchor.Parent = workspace
+		fx = { Anchor = anchor, Emitter = emitter, Zone = nil }
+		state.Fx = fx
+	end
+	if fx.Zone ~= zone then
+		fx.Zone = zone
+		local e = fx.Emitter
+		set(e, "Texture", w.Texture)
+		set(e, "Rate", w.Rate)
+		set(e, "Lifetime", NumberRange.new(w.Lifetime[1], w.Lifetime[2]))
+		set(e, "Speed", NumberRange.new(w.Speed[1], w.Speed[2]))
+		set(e, "SpreadAngle", Vector2.new(w.Spread, w.Spread))
+		set(e, "Acceleration", Vector3.new(w.Drift, -w.Fall, 0))
+		set(e, "Drag", 0.6)
+		set(e, "Rotation", NumberRange.new(0, 360))
+		set(e, "RotSpeed", NumberRange.new(-w.Spin, w.Spin))
+		set(e, "Size", NumberSequence.new(w.Size))
+		set(e, "LightEmission", w.Light)
+		set(e, "LightInfluence", 1 - w.Light)
+		set(e, "Color", ColorSequence.new(color(w.Color), color(w.Color2)))
+		set(
+			e,
+			"Transparency",
+			NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.15, w.Alpha),
+				NumberSequenceKeypoint.new(0.8, w.Alpha),
+				NumberSequenceKeypoint.new(1, 1),
+			})
+		)
+	end
+	set(fx.Emitter, "Enabled", true)
+end
+
+local function fxFollow(root)
+	local fx = state.Fx
+	if not fx or not root or fx.Zone == nil then
+		return
+	end
+	local p = root.Position
+	fx.Anchor.CFrame = CFrame.new(p.X, p.Y + IslandFx.Height, p.Z - IslandFx.Ahead)
+end
+
 local function setTarget(zone)
 	if zone == state.Zone and state.Target then
 		return
 	end
 	state.Zone = zone
 	state.Target = targetFor(zone)
+	pcall(fxFor, state.Mode == "run" and zone or nil)
 	state.Moving = LightingProfiles.TransitionSeconds * 1.6
 end
 
@@ -150,6 +320,8 @@ local function step(dt)
 		return
 	end
 	if state.Mode == "run" then
+		local character = state.Player and state.Player.Character
+		pcall(fxFollow, character and character:FindFirstChild("HumanoidRootPart"))
 		state.Poll += dt
 		if state.Poll >= 0.25 then
 			state.Poll = 0
@@ -180,7 +352,7 @@ function BiomeLighting.start(player)
 	end
 	state.Started = true
 	state.Player = player
-	state.Mobile = Scenery.isMobile(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled)
+	state.Mobile = DeviceProfile.fromServices(UserInputService, nil, nil).Quality == "Low" -- selecteur unique
 	local okService, lighting = pcall(function()
 		return game:GetService("Lighting")
 	end)
@@ -189,6 +361,18 @@ function BiomeLighting.start(player)
 	end
 	state.Lighting = lighting
 	state.HubProfile = snapshotHub(lighting)
+	if not state.Mobile then
+		-- nuages et rayons de soleil : PC seulement (repli mobile : LightingProfiles.forQuality les coupe aussi)
+		state.Clouds = snapshotClouds(state.HubProfile)
+		local okR, rays = pcall(function()
+			local r = lighting:FindFirstChild("WildRushSunRays") or Instance.new("SunRaysEffect")
+			r.Name = "WildRushSunRays"
+			r.Enabled = false
+			r.Parent = lighting
+			return r
+		end)
+		state.SunRays = okR and rays or nil
+	end
 	state.Atmosphere = findOrCreate(lighting, "Atmosphere", "WildRushAtmosphere")
 	state.Correction = findOrCreate(lighting, "ColorCorrectionEffect", "WildRushColor")
 	if not state.Mobile then
@@ -220,6 +404,14 @@ end
 function BiomeLighting.setMode(mode)
 	state.Mode = mode
 	state.Poll = 1
+	if mode ~= "run" then
+		pcall(fxOff)
+		if state.Fx then
+			state.Fx.Zone = nil
+		end
+		state.Zone = nil -- retour en course : l'emetteur de l'ile est reconfigure
+		state.Target = nil
+	end
 	if mode == "run" and state.Current then
 		-- depart de course : la brume et le Bloom du hub sont coupes TOUT DE SUITE (le reste suit la transition douce)
 		state.Current = LightingProfiles.forRun(state.Current)

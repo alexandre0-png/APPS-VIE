@@ -245,15 +245,12 @@ return function(env)
 		end
 		return true
 	end)())
-	check("Jamais dans les zones de vol, de combat ou de portail (piste, portails, grand œuf, arène, château)", (function()
+	check("Jamais dans les zones de vol ou de combat (piste, grand œuf, arène, château)", (function()
 		for _, p in ipairs(L.list) do
 			if dist(p.x, p.z, M2.bigEgg.x, M2.bigEgg.z) < M2.bigEgg.r + D.RADIUS or dist(p.x, p.z, M2.arena.x, M2.arena.z) < M2.arena.r + D.RADIUS then
 				return false
 			end
 			if p.x > M2.castle.x0 - 20 then
-				return false
-			end
-			if math.abs(p.z - M2.portalHub.z) < 12 and p.x > M2.portalHub.x0 - 12 and p.x < M2.portalHub.x1 + 12 then
 				return false
 			end
 		end
@@ -269,9 +266,10 @@ return function(env)
 		end
 		return true
 	end)())
-	check("Dans la place (rayon 60)", (function()
+	local hubDisc = M2.market or M2.plaza -- REFONTE V3 : le kiosque et ses vendeurs sont au centre du marché
+	check("Dans le marché autour du kiosque (rayon " .. hubDisc.r .. ")", (function()
 		for _, p in ipairs(L.list) do
-			if dist(p.x, p.z, M2.plaza.x, M2.plaza.z) + D.RADIUS > M2.plaza.r then
+			if dist(p.x, p.z, hubDisc.x, hubDisc.z) + D.RADIUS > hubDisc.r then
 				return false
 			end
 		end
@@ -351,21 +349,26 @@ return function(env)
 				end
 			end
 		end
-		return n == 8 * 5
+		return n == 8 * 4 -- par vendeur : étiquette de la planche + 3 lignes du panneau (retour Studio du 2026-12-16 : 4 lignes -> 3)
 	end)())
-	-- Thème ICÔNES (Jeu 1) : les panneaux des vendeurs passent en AlwaysOnTop (lisibles derrière le décor), toujours limités à 60 studs.
-	check("Billboard : 60 studs, au premier plan, taille fixe lisible mobile, icône + nom + prix + 2 exemples", (function()
+	-- Refonte v3 : les panneaux des vendeurs sont en STUDS (<= 2,5 de haut), jamais au premier plan, visibles jusqu'à 40 studs, textes bornés.
+	check("Billboard : 40 studs, pas au premier plan, taille en studs (<= 2,5 de haut), 3 lignes (icône + nom, prix court, accroche <= 18 caractères)", (function()
 		for _, id in ipairs(wanted) do
 			local v = D.vendor(id)
 			local g = info.vendors[id].billboard
-			if g == nil or g.MaxDistance ~= 60 or g.AlwaysOnTop ~= true or g.Size == nil or D.BILLBOARD.width < 240 or D.BILLBOARD.height < 100 then
+			if g == nil or g.MaxDistance ~= 40 or g.AlwaysOnTop ~= false or g.Size == nil or D.BILLBOARD.height > 2.5 or D.BILLBOARD.width < 4 or D.BILLBOARD.compact >= D.BILLBOARD.height or g:GetAttribute("FocusStuds") ~= true then
 				return false
 			end
 			local fond = g:FindFirstChild("Fond")
-			if fond == nil or fond:FindFirstChild("Icone").Text ~= v.emoji .. " " .. v.title or fond:FindFirstChild("Prix").Text ~= D.priceLine(v, Config) then
+			if fond == nil or fond:FindFirstChild("Icone").Text ~= v.emoji .. " " .. v.title or fond:FindFirstChild("Prix").Text ~= D.priceShort(v, Config) then
 				return false
 			end
-			if fond:FindFirstChild("Exemple1").Text ~= v.lines[1] or fond:FindFirstChild("Exemple2").Text ~= v.lines[2] or fond:FindFirstChild("Icone").TextSize < 24 or fond:FindFirstChild("Prix").TextSize < 18 then
+			local tagLen = 0
+			for _ in string.gmatch(v.tag or "", "[\1-\127\194-\244][\128-\191]*") do
+				tagLen = tagLen + 1
+			end
+			if fond:FindFirstChild("Accroche") == nil or fond:FindFirstChild("Accroche").Text ~= v.tag or tagLen == 0 or tagLen > D.TAG_MAX or fond:FindFirstChild("Exemple1") ~= nil or fond:FindFirstChild("Exemple2") ~= nil
+				or fond:FindFirstChild("Icone").TextSize < 24 or fond:FindFirstChild("Prix").TextSize < 18 or fond:FindFirstChild("Icone").TextSize > 32 or fond:FindFirstChild("Icone").TextScaled ~= true then
 				return false
 			end
 		end

@@ -16,8 +16,8 @@ local Profile = {}
 Profile.VERSION = 2
 Profile.MAX_COINS = 1e12
 Profile.MAX_DISTANCE = 1e7
-Profile.MAX_LIST = 128 -- >= nombre d'especes du Dex (104)
-Profile.MAX_VARIANTS = 128
+Profile.MAX_LIST = 128 -- >= nombre d'especes du Dex (115)
+Profile.MAX_VARIANTS = 256 -- >= 1,5 x les variantes du catalogue (134) : aucune capture perdue (audit D6)
 Profile.MAX_NAME_LENGTH = 32
 Profile.MAX_GEMS = 1e5 -- champ historique : borne de lecture d'un ancien solde de gemmes avant conversion
 Profile.GEM_TO_COINS = 100 -- D5 : 1 gemme = 100 pieces (identique a Economy.GEM_TO_COINS)
@@ -82,6 +82,8 @@ Profile.SERVER_ONLY = {
 	FirstSeen = true,
 	Challenges = true,
 	OneTimePacks = true,
+	FreeChestAt = true, -- coffre gratuit (Retention) : heure serveur de la derniere reclamation
+	WeeklyPickClaimed = true, -- animal de la semaine (Retention) : numero de semaine UTC deja payee
 }
 
 local function deepCopy(value)
@@ -230,6 +232,8 @@ function Profile.default()
 		FirstSeen = 0,
 		Challenges = { Day = 0, Progress = {}, Claimed = {} },
 		OneTimePacks = {},
+		FreeChestAt = 0, -- coffre gratuit (Retention) : 0 = jamais reclame (pret tout de suite)
+		WeeklyPickClaimed = 0, -- animal de la semaine (Retention) : numero de semaine UTC du dernier bonus
 		Explorations = 0,
 		Captures = 0,
 		BestRides = 0,
@@ -285,7 +289,7 @@ end
 -- Compteurs « N explorations d'au moins X m / K changements de monture » (lot 4) : seuils FIXES (cles texte, JSON sur), nombre
 -- d'explorations qui ont atteint chaque seuil. Un profil sans ces compteurs (ancien) part du meilleur resultat connu : si son
 -- meilleur depasse un seuil, au moins 1 exploration l'a atteint (aucun recul, aucun gain).
-Profile.RUN_DISTANCES = { 1000, 1500, 2000, 2500, 3000, 3500, 4000 }
+Profile.RUN_DISTANCES = { 300, 500, 1000, 1500, 2000, 2500, 3000, 3500, 4000 } -- 300 et 500 : objectifs d'intro (v95)
 Profile.RUN_SWAPS = { 7, 8, 9, 10 }
 function Profile.cleanRunCounts(value, thresholds, best)
 	local raw = type(value) == "table" and value or {}
@@ -296,6 +300,14 @@ function Profile.cleanRunCounts(value, thresholds, best)
 			n = 1
 		end
 		out[tostring(t)] = n
+	end
+	-- audit v97 : une exploration qui a atteint un seuil a aussi atteint tous les seuils plus bas (seuils croissants) ;
+	-- un ancien profil (v93) sans les nouveaux seuils 300 / 500 m herite donc du compteur de 1 000 m (jamais de recul)
+	for i = #thresholds - 1, 1, -1 do
+		local lo, hi = tostring(thresholds[i]), tostring(thresholds[i + 1])
+		if thresholds[i] < thresholds[i + 1] and out[lo] < out[hi] then
+			out[lo] = out[hi]
+		end
 	end
 	return out
 end
@@ -622,6 +634,9 @@ function Profile.sanitize(data)
 		FirstSeen = boundedInt(src.FirstSeen, Profile.MAX_TIME, 0),
 		Challenges = Profile.cleanChallenges(src.Challenges),
 		OneTimePacks = cleanNames(src.OneTimePacks, nil, 8),
+		-- champs plats additifs (retention : coffre gratuit, animal de la semaine) ; absents des anciens profils = 0
+		FreeChestAt = boundedInt(src.FreeChestAt, Profile.MAX_TIME, 0),
+		WeeklyPickClaimed = boundedInt(src.WeeklyPickClaimed, 1e7, 0),
 		Explorations = boundedInt(src.Explorations, 1000000, 0),
 		Captures = boundedInt(src.Captures, 1000000, 0),
 		BestRides = boundedInt(src.BestRides, 1000, 0),

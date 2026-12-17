@@ -266,12 +266,22 @@ end
 do
 	check(
 		"carte : recompense de niveau avec mention de la caisse (lot 6)",
-		MapModel.rewardLine({ Level = 2, Coins = 250, Crate = "Rare" }) == "Récompense du niveau : +250 pièces + caisse Rare (à ouvrir)"
+		MapModel.rewardLine({ Level = 2, Coins = 250, Crate = "Rare" }) == "Récompense du niveau : +250 pièces + caisse Rare (à ouvrir)"
 	)
 	check(
 		"carte : points de saison au lieu d'XP",
-		MapModel.rewardLine({ Coins = 50, XP = 20, PerMission = true })
-			== "Récompense d'exploration : +50 pièces · +20 points de saison par mission en partie"
+		MapModel.rewardLine({ Coins = 50, XP = 20, PerMission = true }, { Season = true })
+			== "Récompense de course : +50 pièces · +20 points de saison par mission de course"
+	)
+	check(
+		"carte : points de saison masques sans SEASON_COUNTER (audit G10 : seulement les pieces)",
+		MapModel.rewardLine({ Coins = 50, XP = 20, PerMission = true }, { Season = false })
+			== "Récompense de course : +50 pièces par mission de course"
+	)
+	check(
+		"carte : par defaut, la ligne suit le drapeau SEASON_COUNTER",
+		(MapModel.rewardLine({ Coins = 50, XP = 20 }):find("saison", 1, true) ~= nil)
+			== (require("../src/ReplicatedStorage/WildRush/Launch").on("SEASON_COUNTER"))
 	)
 	local prog = fs.readFile("src/ServerScriptService/Services/Progress.lua")
 	check(

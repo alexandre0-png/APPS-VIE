@@ -1,0 +1,77 @@
+{
+ "boat_s1": {
+  "assetId": "107627787705773",
+  "error": null,
+  "moderation": "Approved"
+ },
+ "boat_s2": {
+  "assetId": "71767141033611",
+  "error": null,
+  "moderation": "Approved"
+ },
+ "boat_s3": {
+  "assetId": "111089209744421",
+  "error": null,
+  "moderation": "Approved"
+ },
+ "cloud_a": {
+  "assetId": "100884907828759",
+  "error": null,
+  "moderation": "Approved"
+ },
+ "cloud_b": {
+  "assetId": "111854235631030",
+  "error": null,
+  "moderation": "Approved"
+ },
+ "cloud_c": {
+  "assetId": "74083862070773",
+  "error": null,
+  "moderation": "Approved"
+ },
+ "cloud_d": {
+  "assetId": "134511572329297",
+  "error": null,
+  "moderation": "Approved"
+ },
+ "farship_a": {
+  "assetId": "71791581503215",
+  "error": null,
+  "moderation": "Approved"
+ },
+ "farship_b": {
+  "assetId": "85227233468985",
+  "error": null,
+  "moderation": "Approved"
+ },
+ "farship_c": {
+  "assetId": "97753559271242",
+  "error": null,
+  "moderation": "Approved"
+ },
+ "islet_grass": {
+  "assetId": "98714702367910",
+  "error": null,
+  "moderation": "Approved"
+ },
+ "islet_ice": {
+  "assetId": "83679392883095",
+  "error": null,
+  "moderation": "Approved"
+ },
+ "islet_sand": {
+  "assetId": "132028490704421",
+  "error": null,
+  "moderation": "Approved"
+ },
+ "islet_water": {
+  "assetId": "105722262923446",
+  "error": null,
+  "moderation": "Approved"
+ },
+ "launch_cannon": {
+  "assetId": "85822589985547",
+  "error": null,
+  "moderation": "Approved"
+ }
+}

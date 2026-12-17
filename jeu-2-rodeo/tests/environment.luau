@@ -131,6 +131,20 @@ check(
 check("Neige : blanc bleute", sn[1] > 200 and sn[2] > 215 and sn[3] >= sn[2] and sn[3] >= sn[1])
 check("Jungle : verts denses", jg[2] > jg[1] and jg[2] > jg[3] and jg[2] < 140)
 check("Savane : olive/ocre", sv[1] > sv[3] and sv[2] > sv[3] and sv[1] >= sv[2] - 10)
+-- heures d'eclairage de TOUTES les iles (RenderDiag / LightingProfiles) : un changement d'heure doit etre voulu
+for zone, hour in pairs({
+	Savanna = 14,
+	Jungle = 11,
+	Glacier = 9,
+	Polar = 8,
+	Olympus = 13,
+	GreatWall = 17,
+	Desert = 14.5,
+	PurpleCanyon = 18.8,
+	Snow = 10,
+}) do
+	check(zone .. " : heure d'eclairage " .. hour, LightingProfiles.Zones[zone].ClockTime == hour)
+end
 for i = 1, #RACE do
 	for j = i + 1, #RACE do
 		check(
@@ -290,8 +304,10 @@ for _, quality in ipairs({ "High", "Low" }) do
 	)
 end
 check(
-	"budgets de l'audit : 400 pieces PC / 180 mobile, 25 / 12 instances par image",
-	Scenery.Budgets.High.Parts == 400
+	-- v95 (R10, graphismes) : budget PC releve de 400 a 600 pieces (bordures, traces, lointain, plaine plus dense) ;
+	-- mobile inchange (180) ; debits par image inchanges
+	"budgets : 600 pieces PC (v95) / 180 mobile, 25 / 12 instances par image",
+	Scenery.Budgets.High.Parts == 600
 		and Scenery.Budgets.Low.Parts == 180
 		and Scenery.Budgets.High.PerFrame == 25
 		and Scenery.Budgets.Low.PerFrame == 12

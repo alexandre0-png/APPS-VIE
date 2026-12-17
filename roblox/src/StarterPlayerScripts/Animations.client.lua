@@ -18,10 +18,33 @@ local gazeCfg = PetGaze.cfg(Config, false)
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local failed = {}
-local function run(name, fn)
-	return Easing.guard(Config.animEnabled, failed, name, fn, function(n, err)
+-- enabled (facultatif) : prédicat d'activation propre à cette animation (par défaut Config.animEnabled(name)).
+local function run(name, fn, enabled)
+	return Easing.guard(enabled or Config.animEnabled, failed, name, fn, function(n, err)
 		warn("[Animations] « " .. n .. " » désactivée pour cette session après une erreur : " .. tostring(err))
 	end)
+end
+
+-- Audit perf (#10, #11) : niveau de détail par distance à la caméra (Culling.lodDue, Config.AnimLod, testé hors de Roblox) : sous `near` studs chaque
+-- image, jusqu'à `far` une image sur `every` (décalée par élément), au-delà rien. Sans caméra : tout est animé (comportement d'avant).
+local Culling = require(Shared:WaitForChild("Culling"))
+local lod = { frame = 0, cam = nil }
+RunService.RenderStepped:Connect(function() -- connectée avant les animations : compteur d'image et position de caméra partagés
+	lod.frame = (lod.frame + 1) % 1000000
+	local cam = workspace.CurrentCamera
+	lod.cam = cam and cam.CFrame.Position or nil
+end)
+local function lodDue(pos, slot)
+	if lod.cam == nil or pos == nil then
+		return true
+	end
+	return Culling.lodDue((pos - lod.cam).Magnitude, lod.frame, slot, Config.AnimLod)
+end
+local function anyEggAnim()
+	return Config.animEnabled("eggShake") or Config.animEnabled("eggBounce") or Config.animEnabled("hatchSquash")
+end
+local function masterOn()
+	return Config.Animations.enabled == true
 end
 
 local state = nil
@@ -56,21 +79,27 @@ RunService.RenderStepped:Connect(function()
 		return
 	end
 	local now, t = os.time(), os.clock()
-	local still = {}
-	for _, egg in ipairs(eggs) do
-		if not CollectionService:HasTag(egg, "BeltMover") then -- vague 1 : un œuf du tapis bouge, il n'est jamais figé ici (voir « Œufs du tapis » plus bas)
-			still[#still + 1] = egg
-		end
-	end
-	eggs = still
-	for _, egg in ipairs(eggs) do
+	-- audit perf (#10) : seuls les œufs « dus » (Culling.lodDue) sont calculés et écrits ; un œuf qui sort de portée est remis une fois à sa pose de repos
+	local active, rest = {}, {}
+	for i, egg in ipairs(eggs) do
 		local d = eggInfo(egg)
 		d.y, d.rx, d.rz, d.sx, d.sy, d.whiten = 0, 0, 0, 1, 1, 0
-		local ends = egg:GetAttribute("Ends")
-		d.left = ends and (ends - now) or 99
+		if lodDue(d.base.Position, i) then
+			d.idle = false
+			local ends = egg:GetAttribute("Ends")
+			d.left = ends and (ends - now) or 99
+			active[#active + 1] = egg
+		elseif Culling.lodTier(lod.cam and (d.base.Position - lod.cam).Magnitude or nil, Config.AnimLod) == "off" and not d.idle then
+			d.idle = true
+			d.left = 99
+			rest[#rest + 1] = egg
+		end
+	end
+	if #active == 0 and #rest == 0 then
+		return
 	end
 	run("eggShake", function() -- tremble les 4 dernières secondes, blanchit dans la dernière seconde et demie
-		for _, egg in ipairs(eggs) do
+		for _, egg in ipairs(active) do
 			local d = eggData[egg]
 			if d.left < 4 then
 				local a = (4 - d.left) / 4
@@ -81,7 +110,7 @@ RunService.RenderStepped:Connect(function()
 		end
 	end)
 	run("eggBounce", function() -- petit saut périodique tant que l'éclosion n'est pas imminente
-		for _, egg in ipairs(eggs) do
+		for _, egg in ipairs(active) do
 			local d = eggData[egg]
 			if d.left >= 4 then
 				d.y, d.sx, d.sy = Easing.eggHop(t, d.phase, 0.6)
@@ -89,7 +118,7 @@ RunService.RenderStepped:Connect(function()
 		end
 	end)
 	run("hatchSquash", function() -- l'œuf pulse (écrasé puis étiré) dans les 2 dernières secondes : vrai squash & stretch non uniforme
-		for _, egg in ipairs(eggs) do
+		for _, egg in ipairs(active) do
 			local d = eggData[egg]
 			if d.left < 2 then
 				local sx, sy = Easing.squashStretch((t * 1.6) % 1, 0.18 + 0.2 * (2 - d.left) / 2)
@@ -97,66 +126,30 @@ RunService.RenderStepped:Connect(function()
 			end
 		end
 	end)
-	pcall(function()
-		for _, egg in ipairs(eggs) do
-			local d = eggData[egg]
-			egg.CFrame = d.base * CFrame.new(0, d.y, 0) * CFrame.Angles(d.rx, 0, d.rz)
-			if d.mesh then
-				d.mesh.Scale = Vector3.new(d.sx, d.sy, d.sx)
-			end
-			egg.Color = d.color:Lerp(Color3.new(1, 1, 1), d.whiten)
-		end
-	end)
-end)
-
----------------------------------------------------------------- Œufs du tapis du marché (vague 1, A2-A1)
--- Le serveur pose sur chaque œuf du tapis : BeltBorn (heure de naissance en temps serveur), BeltSpeed, BeltX0, BeltX1, BeltY, BeltZ, et le tag BeltMover.
--- Le client recalcule x(t) à chaque image (Belt.visualX : jamais avant x0 ni après x1) : glissement fluide, et le prompt « Acheter » suit l'œuf.
--- Si ce code échoue, il s'arrête et les œufs avancent quand même avec la position envoyée par le serveur (10 Hz).
-local Belt = require(Shared:WaitForChild("Belt"))
-local beltFailed = false
-RunService.RenderStepped:Connect(function()
-	if beltFailed then
-		return
-	end
-	local movers = CollectionService:GetTagged("BeltMover")
-	if #movers == 0 then
-		return
-	end
-	local ok, err = pcall(function()
-		local raw = workspace:GetServerTimeNow()
-		if type(raw) ~= "number" then
-			return
-		end
-		local t = os.clock()
-		for _, egg in ipairs(movers) do
-			if egg:IsA("BasePart") then
-				local born, speed = egg:GetAttribute("BeltBorn"), egg:GetAttribute("BeltSpeed")
-				local x0, x1 = egg:GetAttribute("BeltX0"), egg:GetAttribute("BeltX1")
-				local y, z = egg:GetAttribute("BeltY"), egg:GetAttribute("BeltZ")
-				if type(y) == "number" and type(z) == "number" and type(x0) == "number" then
-					local x = Belt.visualX(x0, x1, speed, born, raw)
-					local id = egg:GetAttribute("EggId")
-					local hop = math.abs(math.sin(t * 3 + (type(id) == "number" and id or 0) * 1.3)) * 0.25 -- petit rebond cosmétique
-					egg.CFrame = CFrame.new(x, y + hop, z)
+	run("eggWrite", function() -- audit perf (#10) : plus de pcall muet ; une erreur est signalée (warn) et coupe l'écriture pour la session
+		for _, list in ipairs({ active, rest }) do
+			for _, egg in ipairs(list) do
+				local d = eggData[egg]
+				egg.CFrame = d.base * CFrame.new(0, d.y, 0) * CFrame.Angles(d.rx, 0, d.rz)
+				if d.mesh then
+					d.mesh.Scale = Vector3.new(d.sx, d.sy, d.sx)
 				end
+				egg.Color = d.color:Lerp(Color3.new(1, 1, 1), d.whiten)
 			end
 		end
-	end)
-	if not ok then
-		beltFailed = true
-		warn("[Animations] œufs du tapis : mouvement local désactivé (position serveur conservée) : " .. tostring(err))
-	end
+	end, anyEggAnim)
 end)
 
 -- Halos des œufs (anneau du légendaire qui tourne, sphère du glitch qui scintille) : modification locale de la soudure et de la transparence.
+-- Niveau de détail (Culling.lodDue, Config.AnimLod) : sous `near` studs de la caméra, chaque image (visuel inchangé) ; jusqu'à `far`, une image sur
+-- `every` ; au-delà, le halo garde sa dernière pose (zone masquée par Culling : far >= cullAt, testé).
 local haloBase = setmetatable({}, { __mode = "k" })
 RunService.RenderStepped:Connect(function()
 	run("eggHalo", function()
 		local t = os.clock()
-		for _, halo in ipairs(CollectionService:GetTagged("EggHalo")) do
+		for i, halo in ipairs(CollectionService:GetTagged("EggHalo")) do
 			local weld = halo:FindFirstChild("HaloWeld")
-			if weld then
+			if weld and lodDue(halo.Position, i) then
 				local base = haloBase[halo]
 				if not base then
 					base = weld.C0
@@ -214,19 +207,22 @@ end)
 RunService.RenderStepped:Connect(function()
 	run("interactMarkers", function()
 		local t = os.clock()
-		for _, m in ipairs(CollectionService:GetTagged("Interactive")) do
-			local base = m:GetAttribute("BaseT") or 0.35
-			m.Transparency = math.clamp(base + math.sin(t * 3 + m.Position.X * 0.1) * 0.25, 0, 1)
+		for i, m in ipairs(CollectionService:GetTagged("Interactive")) do
+			if lodDue(m.Position, i) then -- audit perf (#11) : rayon caméra
+				local base = m:GetAttribute("BaseT") or 0.35
+				m.Transparency = math.clamp(base + math.sin(t * 3 + m.Position.X * 0.1) * 0.25, 0, 1)
+			end
 		end
 	end)
 end)
 
--- Œufs portés : ils rebondissent pendant la course (modification locale de la soudure).
+-- Œufs portés : ils rebondissent pendant la course (modification locale de la soudure). Niveau de détail comme les halos (Culling.lodDue) ;
+-- la pose de repos (soudure d'origine) est toujours relevée à la première vue, même hors de portée.
 local carryBase = setmetatable({}, { __mode = "k" })
 RunService.RenderStepped:Connect(function()
 	run("eggBounce", function()
 		local t = os.clock()
-		for _, egg in ipairs(CollectionService:GetTagged("CarryEgg")) do
+		for i, egg in ipairs(CollectionService:GetTagged("CarryEgg")) do
 			local weld = egg:FindFirstChildOfClass("Weld")
 			if weld then
 				local base = carryBase[egg]
@@ -234,12 +230,45 @@ RunService.RenderStepped:Connect(function()
 					base = weld.C0
 					carryBase[egg] = base
 				end
-				local hum = egg.Parent and egg.Parent:FindFirstChildOfClass("Humanoid")
-				local moving = hum ~= nil and hum.MoveDirection.Magnitude > 0.1
-				weld.C0 = base * CFrame.new(0, Easing.runBounce(t + base.Y * 0.4, moving), 0)
+				if lodDue(egg.Position, i) then
+					local hum = egg.Parent and egg.Parent:FindFirstChildOfClass("Humanoid")
+					local moving = hum ~= nil and hum.MoveDirection.Magnitude > 0.1
+					weld.C0 = base * CFrame.new(0, Easing.runBounce(t + base.Y * 0.4, moving), 0)
+				end
 			end
 		end
 	end)
+end)
+
+-- Audit perf serveur #12 : compte à rebours des œufs posés (« 🥚 4m05  🛡 ») calculé ICI à partir des attributs Ends et ShieldUntil de l'œuf, à l'heure
+-- du serveur (EggTimer.text, pur et testé) ; le serveur n'écrit plus le Text qu'au changement d'état (EggTimer.serverKey). Pas une animation : jamais coupé
+-- par Config.Animations. Seules les étiquettes à portée d'affichage (MaxDistance + marge) sont recalculées ; une erreur coupe la boucle pour la session et
+-- l'étiquette garde le texte du serveur (mis à jour à la minute).
+local EggTimer = require(Shared:WaitForChild("EggTimer"))
+task.spawn(function()
+	local function always()
+		return true
+	end
+	while not failed.eggTimer do
+		task.wait(0.25)
+		run("eggTimer", function()
+			local nowRaw = workspace:GetServerTimeNow()
+			local now = type(nowRaw) == "number" and nowRaw or os.time()
+			local cam = workspace.CurrentCamera
+			local cp = cam and cam.CFrame.Position or nil
+			for _, egg in ipairs(CollectionService:GetTagged("EggShake")) do
+				local ends = egg:GetAttribute("Ends")
+				local g = type(ends) == "number" and egg:FindFirstChild("Label") or nil
+				local lbl = g and g:IsA("BillboardGui") and g:FindFirstChild("Text")
+				if lbl and lbl:IsA("TextLabel") and (cp == nil or (egg.Position - cp).Magnitude <= g.MaxDistance + 10) then
+					local txt = EggTimer.text(Config, ends, egg:GetAttribute("ShieldUntil"), now)
+					if txt and lbl.Text ~= txt then
+						lbl.Text = txt
+					end
+				end
+			end
+		end, always)
+	end
 end)
 
 ---------------------------------------------------------------- Pets : apparition (squash & stretch), onde de choc
@@ -509,42 +538,65 @@ local function openGateAnimated(gate)
 	end
 end
 
+-- Audit perf (#11) : la boucle passe par run (« zoneGates », toujours active : l'état ouvert/fermé et la collision LOCALE ne dépendent pas des réglages
+-- d'animation) ; une erreur est signalée (warn) puis la boucle est réessayée au plus toutes les 5 s (avant : erreur répétée à chaque image ; jamais coupée
+-- pour de bon, car une barrière restée solide bloquerait un domaine débloqué). Seule la pulsation est bornée par la distance.
+local gateFailAt = nil
+local function gatesOn()
+	return true
+end
 RunService.RenderStepped:Connect(function()
-	if not state then
+	if not (state and type(state.story) == "table") then
 		return
 	end
 	local gates = CollectionService:GetTagged("ZoneGate")
 	if #gates == 0 then
 		return
 	end
-	local t = os.clock()
-	for _, gate in ipairs(gates) do
-		local rival = gate:GetAttribute("Rival") or 0
-		local gs = gateState[gate]
-		if Config.zoneUnlocked(state.story.ch, rival) then
-			if gs == nil or not Config.animEnabled("zones") then
-				if gs ~= "open" then
-					setGateOpen(gate) -- déjà ouverte à l'arrivée (ou animations coupées) : pas de mise en scène
+	if failed.zoneGates then
+		gateFailAt = gateFailAt or os.clock()
+		if os.clock() - gateFailAt < 5 then
+			return
+		end
+		failed.zoneGates, gateFailAt = nil, nil
+	end
+	run("zoneGates", function()
+		local t = os.clock()
+		for i, gate in ipairs(gates) do
+			local rival = gate:GetAttribute("Rival") or 0
+			local gs = gateState[gate]
+			if Config.zoneUnlocked(state.story.ch, rival) then
+				if gs == nil or not Config.animEnabled("zones") then
+					if gs ~= "open" then
+						setGateOpen(gate) -- déjà ouverte à l'arrivée (ou animations coupées) : pas de mise en scène
+					end
+				elseif gs == "closed" then
+					openGateAnimated(gate)
 				end
-			elseif gs == "closed" then
-				openGateAnimated(gate)
-			end
-		else
-			if gs ~= "closed" then
-				gate.CanCollide = true
-				local lbl = gate:FindFirstChild("Label")
-				if lbl then
-					lbl.Enabled = true
+			else
+				local steady = gate:GetAttribute("Steady") == true -- PASSE 2 MONDE : barrière invisible / vantail de bois : aucune pulsation
+				if gs ~= "closed" then
+					gate.CanCollide = gate:GetAttribute("Visual") ~= true -- RETOURS STUDIO 4 : le vantail de bois (Visual) ne bloque jamais : seule la barrière invisible bloque
+					local lbl = gate:FindFirstChild("Label")
+					if lbl then
+						lbl.Enabled = true
+					end
+					if steady then
+						local bt = gate:GetAttribute("BaseT")
+						gate.Transparency = type(bt) == "number" and bt or 0
+					end
+					gateState[gate] = "closed"
 				end
-				gateState[gate] = "closed"
-			end
-			if not run("zones", function()
-				gate.Transparency = 0.5 + 0.2 * Easing.gatePulse(t + rival, 2.2)
-			end) then
-				gate.Transparency = 0.6
+				if not steady and lodDue(gate.Position, i) then -- pulsation seulement à portée de caméra (au-delà, la barrière garde sa dernière transparence)
+					if not run("zones", function()
+						gate.Transparency = 0.5 + 0.2 * Easing.gatePulse(t + rival, 2.2)
+					end) then
+						gate.Transparency = 0.6
+					end
+				end
 			end
 		end
-	end
+	end, gatesOn)
 end)
 
 ---------------------------------------------------------------- Récompenses : confettis stylisés ; prise d'œuf / capture : secousse du champ de vision
@@ -619,13 +671,19 @@ Remotes:WaitForChild("Hatch").OnClientEvent:Connect(function(info)
 end)
 
 -- Carrousel d'œufs de la place (mission Monde) : rotation PUREMENT visuelle côté client ; le serveur ne lit jamais la position d'un œuf (offre fixe, aucun tirage).
+-- Audit perf (#11) : sous run (« eggCarousel », actif avec l'interrupteur général des animations) et borné par la distance du centre du carrousel à la caméra.
 RunService.RenderStepped:Connect(function()
-	local t = os.clock()
-	for _, egg in ipairs(CollectionService:GetTagged("EggCarouselEgg")) do
-		local a = (egg:GetAttribute("A0") or 0) + math.rad((egg:GetAttribute("Deg") or 16) * t)
-		local r = egg:GetAttribute("R") or 8
-		egg.CFrame = CFrame.new((egg:GetAttribute("CX") or 0) + math.cos(a) * r, (egg:GetAttribute("Y") or 4) + math.sin(t * 1.6 + a) * 0.25, (egg:GetAttribute("CZ") or 0) + math.sin(a) * r) * CFrame.Angles(0, t * 0.8, 0)
-	end
+	run("eggCarousel", function()
+		local t = os.clock()
+		for i, egg in ipairs(CollectionService:GetTagged("EggCarouselEgg")) do
+			local cx, cz, y = egg:GetAttribute("CX") or 0, egg:GetAttribute("CZ") or 0, egg:GetAttribute("Y") or 4
+			if lodDue(Vector3.new(cx, y, cz), i) then
+				local a = (egg:GetAttribute("A0") or 0) + math.rad((egg:GetAttribute("Deg") or 16) * t)
+				local r = egg:GetAttribute("R") or 8
+				egg.CFrame = CFrame.new(cx + math.cos(a) * r, y + math.sin(t * 1.6 + a) * 0.25, cz + math.sin(a) * r) * CFrame.Angles(0, t * 0.8, 0)
+			end
+		end
+	end, masterOn)
 end)
 
 -- Lot 20 : runes du nouveau Grand Œuf (balise « RunePulse », attribut RuneIdx, posées par Decor.tagPulse) : elles s'allument une par une en tournant

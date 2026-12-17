@@ -17,7 +17,8 @@ for _, e in ipairs(Dex.validate()) do
 	print("  " .. e)
 end
 -- 104 d'origine + 11 especes de course (Desert 4, Canyon violet 3, Neige 4) = 115 ; 11 iles + 3 iles de course = 14
-check("115 especes au total (75 V5 + 29 ajoutees + 11 de course)", #Dex.Species == 115)
+-- atelier felins : + Flamant (Savane) et Bison (Glacier) ; le Chameau passe de l'Outback a la Grande Muraille = 117
+check("117 especes au total (75 V5 + 29 ajoutees + 11 de course + Flamant, Bison)", #Dex.Species == 117)
 check("14 iles", #Dex.IslandOrder == 14)
 -- lot 3 « iles » (D1) : en tete les zones des 5 iles de progression (Savane, Jungle, Montagnes glacees, Terrains polaires,
 -- Antique = Olympe + Grande Muraille), puis les regions en sommeil (Desert, Canyon violet, Montagnes enneigees)
@@ -28,20 +29,20 @@ check(
 )
 
 local expected = {
-	Savanna = 10,
+	Savanna = 11, -- + Flamant
 	Jungle = 10,
 	Desert = 4,
 	PurpleCanyon = 3,
 	Snow = 4,
-	Glacier = 9,
-	Outback = 9,
+	Glacier = 10, -- + Bison
+	Outback = 8, -- Chameau passe a la Grande Muraille
 	Polar = 10,
 	Jurassic = 12,
 	Fantasy = 10,
 	Ocean = 14,
 	Olympus = 4,
 	Garden = 8,
-	GreatWall = 8,
+	GreatWall = 9, -- + Chameau
 }
 local perIsland = true
 for island, n in pairs(expected) do
@@ -119,7 +120,7 @@ check("variante invalide non ajoutee", not Dex.addVariant(col, { Id = "Bad", Spe
 
 -- Pokedex par ile : seulement les especes de l'ile
 local pk = Dex.pokedex("Savanna", col)
-check("Pokedex Savane : 10 entrees", #pk == 10)
+check("Pokedex Savane : 11 entrees (Flamant compris)", #pk == 11)
 check(
 	"Pokedex Savane : Lion decouvert, Gorille absent",
 	(function()

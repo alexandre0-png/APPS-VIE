@@ -1,13 +1,19 @@
 -- ZooUIModel : modele d'affichage du zoo (logique PURE, aucun Instance). Transforme la vue envoyee par le serveur
 -- (ZooView) en lignes, libelles francais et etats de boutons ; l'interface (StarterPlayerScripts/ZooUI) ne fait que dessiner.
 -- Le client ne decide de rien : un bouton "actif" est un confort, le serveur revalide toujours (montants, prix, collisions).
-local ZooData, HabitatPerks
+local ZooData, HabitatPerks, ErrorText, Launch, Variants
 if script and script.Parent then
+	Variants = require(script.Parent:WaitForChild("Variants"))
 	ZooData = require(script.Parent:WaitForChild("ZooData"))
 	HabitatPerks = require(script.Parent:WaitForChild("HabitatPerks"))
+	ErrorText = require(script.Parent:WaitForChild("ErrorText"))
+	Launch = require(script.Parent:WaitForChild("Launch"))
 else
 	ZooData = require("./ZooData")
+	Variants = require("./Variants")
 	HabitatPerks = require("./HabitatPerks")
+	ErrorText = require("./ErrorText")
+	Launch = require("./Launch")
 end
 
 local Model = {}
@@ -20,59 +26,8 @@ Model.TABS = {
 	{ Id = "calendar", Name = "CALENDRIER" },
 }
 
-Model.REASONS = {
-	unknown_action = "Action inconnue.",
-	bad_time = "Horloge du serveur invalide.",
-	locked = "Habitat verrouillé : capture d'abord cette espèce.",
-	unknown_species = "Espèce inconnue.",
-	max_level = "Niveau maximum atteint.",
-	not_enough_coins = "Pièces insuffisantes.",
-	not_owned = "Tu ne possèdes pas cet objet : achète-le à la boutique.",
-	bad_item = "Objet invalide ici.",
-	bad_args = "Position invalide.",
-	bad_qty = "Quantité invalide.",
-	inventory_full = "Inventaire plein pour cet objet.",
-	robux_only = "Objet payant (Robux) : pas encore en vente.",
-	not_for_sale = "Cet objet n'est pas en vente.",
-	habitat_full = "Cet enclos ne peut plus recevoir de décoration.",
-	bad_index = "Décoration introuvable.",
-	out_of_bounds = "Hors de la grille du zoo.",
-	occupied = "Cet emplacement est occupé.",
-	too_many_items = "Trop d'objets dans le zoo.",
-	gate_exists = "Le zoo a déjà une entrée.",
-	gate_fixed = "L'entrée reste à sa place.",
-	gate_required = "L'entrée ne peut pas être supprimée.",
-	pen_exists = "Cet enclos est déjà posé.",
-	not_found = "Objet introuvable.",
-	no_space = "Plus de place : ouvre une nouvelle île pour agrandir le zoo.",
-	no_gate = "Le zoo n'a pas d'entrée.",
-	locked_island = "Atteins d'abord l'île requise pour ce coffre.",
-	bad_price = "Prix du billet invalide (0 à 50).",
-	already_clean = "Le zoo est déjà propre.",
-	bad_day = "Jour invalide.",
-	not_yet = "Ce jour n'est pas encore ouvert.",
-	not_free = "Cet objet n'est pas gratuit.",
-	free_item = "Cet objet est gratuit : réclame-le.",
-	already_claimed = "Déjà réclamé.",
-	already_bought = "Déjà acheté.",
-	save_unavailable = "Sauvegarde du zoo indisponible : actions désactivées.",
-	save_failed = "Sauvegarde impossible, réessaie dans un instant.",
-	credits_paused = "Reconnexion en cours, réessaie dans quelques secondes.",
-	server_error = "Erreur du serveur, réessaie.",
-	left = "Joueur parti.",
-	bad_style = "Style inconnu.",
-	style_locked = "Style verrouillé : pose d'abord une décoration de ce style.",
-	name_invalid = "Nom invalide.",
-	name_length = "Le nom doit faire 1 à 20 caractères.",
-	name_chars = "Caractères autorisés : lettres, chiffres, espace, - ' . !",
-	name_banned = "Ce nom n'est pas autorisé.",
-	name_filtered = "Ce nom est refusé par le filtre de Roblox.",
-	name_filter_unavailable = "Filtre de texte indisponible : réessaie dans un instant.",
-	name_same = "C'est déjà le nom de ton zoo.",
-	name_not_paid = "Le changement de nom n'est pas débloqué.",
-	purchase_started = "Termine l'achat : le nom sera appliqué dès la confirmation.",
-	busy = "Une action est déjà en cours.",
-}
+-- Textes de refus : table UNIQUE du jeu (ErrorText) ; jamais de motif brut a l'ecran.
+Model.REASONS = ErrorText.REASONS
 
 Model.STYLE_NAMES = {
 	safari = "Safari",
@@ -90,8 +45,8 @@ Model.STYLE_NAMES = {
 Model.VIEW_TIMEOUT = 4
 Model.TITLE = "ZOO"
 Model.LOADING_TEXT = "Chargement du zoo…"
-Model.UNAVAILABLE_TEXT = "Zoo indisponible : la sauvegarde n'a pas pu être chargée"
-Model.STUDIO_BANNER = "Mode test Studio : rien n'est sauvegardé"
+Model.UNAVAILABLE_TEXT = "Zoo indisponible : la sauvegarde n’a pas pu être chargée"
+Model.STUDIO_BANNER = "Mode test Studio : rien n’est sauvegardé"
 
 -- Une vue exploitable porte au moins le menu, les habitats et le plan.
 function Model.isUsableView(view)
@@ -178,16 +133,17 @@ function Model.number(n)
 	end
 	local negative = n < 0
 	local s = tostring(math.floor(math.abs(n)))
-	local out = s:reverse():gsub("(%d%d%d)", "%1 "):reverse()
-	out = out:gsub("^ ", "")
+	-- espace INSECABLE (U+00A0) : format unique des milliers du jeu, jamais coupe en fin de ligne
+	local out = s:reverse():gsub("(%d%d%d)", "%1" .. ("\u{00A0}"):reverse()):reverse()
+	out = out:gsub("^\u{00A0}", "")
 	return (negative and "-" or "") .. out
 end
 
 function Model.percent(x)
 	if type(x) ~= "number" or x ~= x then
-		return "0 %"
+		return "0 %"
 	end
-	return string.format("%d %%", math.floor(x * 100 + 0.5))
+	return string.format("%d %%", math.floor(x * 100 + 0.5))
 end
 
 function Model.speciesName(id)
@@ -197,7 +153,7 @@ end
 
 function Model.itemName(id)
 	if id == "pen" then
-		return "Enclos"
+		return "Habitat"
 	end
 	local d = ZooData.DecorationById[id]
 	return d and d.Name or tostring(id)
@@ -210,30 +166,32 @@ function Model.resultText(res)
 	end
 	if res.Ok then
 		if res.Action == "collect" then
-			return string.format("Caisse encaissée : +%s pièces", Model.number(res.Gained or 0))
+			return string.format("Recette encaissée : +%s pièces", Model.number(res.Gained or 0))
 		elseif res.Action == "upgrade" then
 			return string.format("Habitat amélioré (-%s pièces)", Model.number(res.Cost or 0))
+		elseif res.Action == "useToken" then
+			return string.format("Jeton utilisé : habitat au niveau %d !", tonumber(res.Level) or 0)
 		elseif res.Action == "buy" or res.Action == "calendarBuy" then
 			return string.format("Achat effectué (-%s pièces)", Model.number(res.Cost or 0))
 		elseif res.Action == "clean" then
-			return "Zoo nettoyé !"
+			return "Zoo nettoyé !"
 		elseif res.Action == "calendarClaim" then
 			if (res.Gained or 0) > 0 then
-				return string.format("Décoration du jour obtenue ! +%s pièces", Model.number(res.Gained))
+				return string.format("Décoration du jour obtenue ! +%s pièces", Model.number(res.Gained))
 			end
-			return "Décoration du jour obtenue !"
+			return "Décoration du jour obtenue !"
 		elseif res.Action == "calendarReward" then
-			return string.format("Récompense du jour : +%s pièces", Model.number(res.Gained or 0))
+			return string.format("Récompense du jour : +%s pièces", Model.number(res.Gained or 0))
 		elseif res.Action == "place" then
 			return "Objet posé"
 		elseif res.Action == "rename" then
-			return string.format("Zoo renommé : %s", tostring(res.Name or ""))
+			return string.format("Zoo renommé : %s", tostring(res.Name or ""))
 		elseif res.Action == "setStyle" or res.Action == "setTheme" then
 			return "Style appliqué"
 		end
 		return "OK"
 	end
-	return Model.REASONS[res.Reason] or ("Refusé : " .. tostring(res.Reason))
+	return ErrorText.text(res.Reason, "Action refusée, réessaie.")
 end
 
 -- ONGLET ZOO (menu) --------------------------------------------------------------------------------------
@@ -242,9 +200,9 @@ end
 function Model.duration(minutes)
 	minutes = math.max(0, math.floor(minutes or 0))
 	if minutes < 60 then
-		return string.format("%d min", minutes)
+		return string.format("%d min", minutes)
 	end
-	return string.format("%d h %02d", minutes // 60, minutes % 60)
+	return string.format("%d h %02d", minutes // 60, minutes % 60)
 end
 
 -- Message de retour apres une absence (D12) ; nil sans gain. Disparait a l'encaissement.
@@ -254,13 +212,13 @@ function Model.returnMessage(view)
 		return nil
 	end
 	local text = string.format(
-		"Absent %s. Ton zoo a généré %s pièces (50 %% du rythme en ligne).",
+		"Absent %s. Ton zoo a généré %s pièces (50 %% du rythme en ligne).",
 		Model.duration(o.absentMinutes),
 		Model.number(o.earned)
 	)
 	if o.capped then
 		text ..= string.format(
-			" Plafond de %s atteint : au-delà, rien n'est récupéré.",
+			" Plafond de %s atteint : au-delà, rien n’est récupéré.",
 			Model.duration(o.capMinutes)
 		)
 	end
@@ -272,12 +230,12 @@ function Model.menu(view)
 	local m = view.Menu or {}
 	local lines = {
 		{ "Visiteurs actuels", Model.number(m.VisitorsNow or 0) },
-		{ "Visiteurs aujourd'hui", Model.number(m.VisitorsToday or 0) },
+		{ "Visiteurs aujourd’hui", Model.number(m.VisitorsToday or 0) },
 		{ "Revenus du jour", Model.number(m.RevenueToday or 0) .. " pièces" },
 		{ "Satisfaction", string.format("%d / 100", math.floor((m.Satisfaction or 0) + 0.5)) },
 		{ "Habitat le plus populaire", m.MostPopular and Model.speciesName(m.MostPopular) or "—" },
-		{ "7 jours : revenus", Model.number(m.Week and m.Week.Revenue or 0) .. " pièces" },
-		{ "30 jours : revenus", Model.number(m.Month and m.Month.Revenue or 0) .. " pièces" },
+		{ "7 jours : revenus", Model.number(m.Week and m.Week.Revenue or 0) .. " pièces" },
+		{ "30 jours : revenus", Model.number(m.Month and m.Month.Revenue or 0) .. " pièces" },
 		{ "Accessibilité des allées", Model.percent(view.Accessibility or 0) },
 		{ "Propreté", Model.percent(view.Clean or 0) },
 	}
@@ -325,7 +283,7 @@ function Model.perkLevels(speciesId, level)
 	for l = #list, 1, -1 do
 		table.insert(out, {
 			Level = l,
-			Label = "Lv " .. l,
+			Label = "Niv. " .. l,
 			Slot = list[l].Slot,
 			Text = list[l].Text,
 			Reached = l <= level,
@@ -368,7 +326,7 @@ function Model.habitats(view, coins)
 				IncomeWithPerks = h.RevenusAvecPerks,
 			}
 			row.Summary = string.format(
-				"niv. %d (%s)  +%s/min  bonus rareté %s  capacité %d",
+				"niv. %d (%s) +%s/min bonus rareté %s capacité %d",
 				row.Level,
 				row.LevelName or "?",
 				Model.number(row.Income),
@@ -377,7 +335,7 @@ function Model.habitats(view, coins)
 			)
 			if preview and nextCost then
 				row.Upgrade = string.format(
-					"Niv. %d : revenu %s → %s, bonus %s → %s, capacité %d → %d",
+					"Niv. %d : revenu de %s à %s, bonus de %s à %s, capacité de %d à %d", -- pas de « → » : absent de la police
 					row.Level + 1,
 					Model.number(preview.Before.Revenus),
 					Model.number(preview.After.Revenus),
@@ -387,10 +345,14 @@ function Model.habitats(view, coins)
 					preview.After.Capacite
 				)
 			end
+			-- Sans CONSTRUIRE (ZOO_TABS_ADVANCED faux), aucun conseil de pose ou d'allee : le joueur ne peut pas agir.
+			local build = Launch.on("ZOO_TABS_ADVANCED")
 			if not row.Placed then
-				row.Warning = "Enclos non posé : les visiteurs ne le voient pas."
+				row.Warning = build and "Habitat pas encore posé : les visiteurs ne le voient pas."
+					or "Zoo plein : cet habitat n’est pas encore posé."
 			elseif not row.Reachable then
-				row.Warning = "Enclos inaccessible : relie-le à l'entrée par une allée."
+				row.Warning = build and "Habitat isolé : relie-le à l’entrée par une allée."
+					or "Habitat isolé : les visiteurs ne le voient pas encore."
 			end
 			table.insert(rows, row)
 		end
@@ -455,7 +417,7 @@ function Model.habitatDetail(view, speciesId, coins)
 		Title = Model.habitatTitle(speciesId),
 		Level = level,
 		MaxLevel = maxLevel,
-		LevelText = string.format("Lv %d / %d", level, maxLevel),
+		LevelText = string.format("Niv. %d/%d", level, maxLevel),
 		Maxed = level >= maxLevel,
 		Income = base,
 		IncomeWithPerks = withPerks,
@@ -465,12 +427,18 @@ function Model.habitatDetail(view, speciesId, coins)
 		Missing = (cost ~= nil and not canUpgrade) and (cost - balance) or 0,
 		Rows = {},
 	}
-	detail.IncomeText = string.format("Revenu : %s pièces/min", money(withPerks))
+	detail.IncomeText = string.format("Revenu : %s pièces/min", money(withPerks))
 	if detail.BonusIncome > 0 then
 		detail.IncomeText ..= string.format(" (dont billets +%s)", money(detail.BonusIncome))
 	end
 	if cost then
-		detail.UpgradeText = "AMÉLIORER : " .. Model.number(cost)
+		detail.UpgradeText = "AMÉLIORER : " .. Model.number(cost)
+	end
+	-- jeton d'amelioration (P3) : propose seulement si le serveur dit qu'un jeton de l'ile peut monter cet habitat
+	local tokenMax = view.Tokens and view.Tokens.MaxLevel or 4
+	detail.TokenOk = h.TokenOk == true and level < tokenMax
+	if detail.TokenOk then
+		detail.TokenText = string.format("Utiliser un jeton (niveau %d)", level + 1)
 	end
 	for _, row in ipairs(Model.perkLevels(speciesId, level)) do
 		row.State = perkState(row)
@@ -483,6 +451,72 @@ function Model.habitatDetail(view, speciesId, coins)
 		table.insert(detail.Rows, row)
 	end
 	return detail
+end
+
+-- Bandeau des jetons d'amelioration (P3) en tete du zoo : nil sans jeton ; sinon { Total, Text }.
+function Model.tokenBand(view)
+	local t = view and view.Tokens
+	local n = t and type(t.Total) == "number" and t.Total == t.Total and math.floor(t.Total) or 0
+	if n <= 0 then
+		return nil
+	end
+	return {
+		Total = n,
+		Text = string.format(
+			"%d jeton%s d’amélioration (jusqu’au niveau %d)",
+			n,
+			n > 1 and "s" or "",
+			t.MaxLevel or 4
+		),
+	}
+end
+
+-- Objectif de niveau d'ile lie a un habitat (IMPL-HABITATS-NIVEAUX) : texte court pour la fiche de l'habitat, ou nil.
+-- objectives = objectifs du niveau courant envoyes par le serveur (progress.Level.Objectives) ; seuls les objectifs non
+-- valides comptent. Priorite : « habitat de CETTE espece au niveau N », puis « N ameliorations d'habitats de l'ile »
+-- (seulement si l'espece est de l'ile : islandOf(speciesId) == island, island optionnel). Pur : l'interface l'affiche.
+function Model.habitatGoal(objectives, speciesId, island, islandOf)
+	local g = Model.habitatGoalInfo(objectives, speciesId, island, islandOf)
+	return g and g.Long or nil
+end
+
+-- Meme choix que habitatGoal, en donnees : { Kind, Text (court, bandeau « Objectif : … »), Long (texte d'origine),
+-- Have, Target } ou nil. Sert au bandeau d'objectif de l'ecran d'habitat (barre n/N).
+function Model.habitatGoalInfo(objectives, speciesId, island, islandOf)
+	if type(objectives) ~= "table" or type(speciesId) ~= "string" then
+		return nil
+	end
+	local upgrades
+	for _, o in ipairs(objectives) do
+		if type(o) == "table" and not o.Done then
+			if o.Kind == "HabitatLevel" and o.Species == speciesId then
+				local target = tonumber(o.Target) or 0
+				local have = math.min(tonumber(o.Have) or 0, target)
+				return {
+					Kind = "HabitatLevel",
+					Text = string.format("Objectif : niveau %d", target),
+					Long = string.format("Objectif de l’île : niveau %d (%d/%d)", target, have, target),
+					Have = have,
+					Target = target,
+				}
+			elseif o.Kind == "HabitatUpgrades" and upgrades == nil then
+				upgrades = o
+			end
+		end
+	end
+	local sameIsland = island == nil or type(islandOf) ~= "function" or islandOf(speciesId) == island
+	if upgrades and sameIsland then
+		local target = tonumber(upgrades.Target) or 0
+		local have = math.min(tonumber(upgrades.Have) or 0, target)
+		return {
+			Kind = "HabitatUpgrades",
+			Text = "Objectif : améliorations d’habitats",
+			Long = string.format("Objectif de l’île : %d/%d améliorations d’habitats", have, target),
+			Have = have,
+			Target = target,
+		}
+	end
+	return nil
 end
 
 -- Decorations d'un habitat : liste actuelle (avec index pour retirer) et decorations possedees posables.
@@ -632,7 +666,7 @@ function Model.shop(view, coins)
 				Price = d.Price,
 			}
 			if d.Robux then
-				row.Label = "PAYANT (R$) — bientôt"
+				row.Label = "R$ : bientôt"
 				row.CanBuy = false
 			elseif d.Price > 0 then
 				row.Label = Model.number(d.Price) .. " pièces"
@@ -662,9 +696,12 @@ function Model.calendar(view, coins)
 			row.Action, row.Button, row.Enabled = "none", "JOUR " .. e.Day, false
 		elseif e.Free then
 			row.Action, row.Button, row.Enabled = "calendarClaim", "GRATUIT", true
+		elseif e.Locked then
+			-- offre Robux masquee (ZooData.CalendarRobuxSale = false) : aucun prix, aucune invite d'achat
+			row.Action, row.Button, row.Enabled = "none", "BIENTÔT", false
 		elseif e.Robux then
-			row.Action, row.Button, row.Enabled = "none", "PAYANT R$", false
-			row.Note = "Offre en Robux : pas encore disponible"
+			row.Action, row.Button, row.Enabled = "none", "R$", false
+			row.Note = "Offre en Robux : pas encore disponible"
 		else
 			row.Action, row.Button = "calendarBuy", Model.number(e.Price) .. " pièces"
 			row.Enabled = type(coins) == "number" and coins >= e.Price
@@ -683,6 +720,44 @@ function Model.calendar(view, coins)
 		table.insert(rows, row)
 	end
 	return { Cycle = cal.Cycle, Today = cal.Today, DaysLeft = cal.DaysLeft, Rows = rows }
+end
+
+-- ENCLOS CLIQUABLES (D1) : ce que fait la prochaine amelioration (ligne « next » de habitatDetail), en une phrase.
+function Model.nextPerkText(detail)
+	if type(detail) ~= "table" then
+		return ""
+	end
+	for _, row in ipairs(detail.Rows or {}) do
+		if row.State == "next" then
+			return string.format("Prochaine amélioration (niv. %d) : %s", row.Level, tostring(row.Text or ""))
+		end
+	end
+	return "Tous les avantages de cet habitat sont débloqués."
+end
+
+-- D2c : pastilles des variantes POSSEDEES de l'espece (ordre de l'enclos), « NOUVEAU » sur celles pas encore vues
+-- (fresh = liste ou ensemble d'ids). Jamais une variante non possedee. Espece possedee sans variante listee : la base.
+function Model.variantChips(owned, species, fresh)
+	local isFresh = {}
+	for k, v in pairs(type(fresh) == "table" and fresh or {}) do
+		if type(k) == "number" and type(v) == "string" then
+			isFresh[v] = true
+		elseif type(k) == "string" and v == true then
+			isFresh[k] = true
+		end
+	end
+	local ids = Variants.herdOrder(owned, species)
+	if #ids == 0 and Variants.List[species] then
+		ids = { Variants.baseId(species) }
+	end
+	local out = {}
+	for _, id in ipairs(ids) do
+		local v = Variants.get(id)
+		if v then
+			table.insert(out, { Id = id, Name = v.Name, Rarity = v.Rarity, New = isFresh[id] == true })
+		end
+	end
+	return out
 end
 
 return Model

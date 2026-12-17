@@ -16,6 +16,7 @@ local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local Variants = require(WildRush:WaitForChild("Variants"))
 local Hub = require(WildRush:WaitForChild("Hub"))
 local Levels = require(WildRush:WaitForChild("Levels"))
+local SpawnProgression = require(WildRush:WaitForChild("SpawnProgression"))
 local Objectives = require(WildRush:WaitForChild("Objectives"))
 local ProgressionTables = require(WildRush:WaitForChild("ProgressionTables"))
 local BossRoster = require(WildRush:WaitForChild("BossRoster"))
@@ -29,6 +30,7 @@ local Access = require(WildRush:WaitForChild("Access"))
 local RunMissions = require(WildRush:WaitForChild("RunMissions"))
 local Skins = require(WildRush:WaitForChild("Skins"))
 local SeasonPass = require(WildRush:WaitForChild("SeasonPass"))
+local Retention = require(WildRush:WaitForChild("Retention")) -- animal de la semaine, coffre gratuit (retention)
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local ZooService = require(script.Parent:WaitForChild("ZooService"))
@@ -46,6 +48,18 @@ local REQUEST_INTERVAL = 0.25
 -- Rang (1 a 5) de l'ile courante du joueur : cibles et recompenses des quotidiennes / hebdomadaires (lot 7). Serveur seulement.
 local function rankOf(data)
 	return Islands.rank(Progress.activeIsland(data)) or 1
+end
+
+-- Palier des missions (v98 S4) : (rang d'ile - 1) x 5 + niveau d'exploration de l'ile courante (1 a 25). Rendu sous forme de
+-- FONCTION : MissionCycle ne l'evalue qu'a l'ouverture d'un jour / d'une semaine (le niveau courant evalue les objectifs,
+-- inutile a chaque evenement de 100 m). Erreur de calcul : niveau 1 de l'ile (missions plus faciles, jamais bloquantes).
+local function tierOf(data)
+	return function()
+		local rank = rankOf(data)
+		local ok, levels = pcall(Progress.exploreLevels, data)
+		local level = ok and type(levels) == "table" and levels[Progress.activeIsland(data)] or 1
+		return MissionCycle.tierOf(rank, level)
+	end
 end
 
 -- notify(player, action, payload) : envoi au client (injecte par le serveur).
@@ -108,12 +122,23 @@ function Progress.attach(player)
 		local played = (data.Explorations or 0) > 0 or (data.Captures or 0) > 0 or (data.CoinsEarned or 0) > 0
 		data.FirstSeen = played and math.max(1, t - 365 * 86400) or t
 	end
+	Retention.clampFuture(data, t) -- coffre gratuit : un FreeChestAt absurde (futur lointain) est ramene a maintenant
 	states[player] = {
 		Zoo = zoo,
-		Board = MissionBoard.fromSaved(data.Missions, t, rankOf(data)),
+		Board = MissionBoard.fromSaved(data.Missions, t, tierOf(data)),
 		LastRequest = -math.huge,
 	}
 	playerOfData[data] = player
+	-- Succes par paliers (v98 S4) : un joueur existant est rattrape depuis ses statistiques (rien a refaire, rien verse ici).
+	local rm = data.RunMax or {}
+	MissionBoard.seedRecords(states[player].Board, {
+		captures = data.Captures,
+		species = #(data.Discovered or {}),
+		variants = #(data.Variants or {}),
+		distance = rm.Distance,
+		swaps = rm.Swaps,
+		distinct = rm.DistinctAnimals,
+	})
 	-- La migration des niveaux (lot 4) n'a PAS lieu ici : le zoo evolutif n'est pas encore attache, donc les niveaux
 	-- d'habitats seraient sous-evalues puis payes apres coup (paiement retroactif). Voir Progress.finishAttach.
 	DataService.markDirty(player)
@@ -221,10 +246,11 @@ function Progress.view(player)
 			}
 		end
 	end
-	local board = MissionBoard.view(st.Board, t, data.MuleUntil, rankOf(data))
-	local owned, total = Variants.ownedCount(data.Variants, "Buffalo")
+	local board = MissionBoard.view(st.Board, t, data.MuleUntil, tierOf(data))
 	local nextBossId, nextBossStatus = Progress.nextBoss(data)
 	local upgrades = Hub.upgradeCount(zoo)
+	local okRet, retention = pcall(Retention.view, data, Progress.weekLevels(data), t, rankOf(data))
+	retention = okRet and retention or {}
 	return {
 		Level = Progress.levelInfo(player),
 		Map = Progress.levelPath(player),
@@ -251,6 +277,8 @@ function Progress.view(player)
 			Packs = Progress.packOffers(data, t),
 		},
 		Variants = data.Variants,
+		Discovered = data.Discovered or {}, -- especes capturees (album, lecture seule cote client)
+		Seen = data.Seen or {}, -- especes rencontrees (album : silhouette nommee)
 		StartMount = data.StartMount,
 		Skins = Skins.clean(data.Skins),
 		EquippedSkins = Skins.cleanEquipped(data.EquippedSkins, data.Skins),
@@ -267,7 +295,11 @@ function Progress.view(player)
 		Trophies = data.Trophies or {},
 		ExclusiveAnimals = data.ExclusiveAnimals or {},
 		Crates = LevelCrates.view(data), -- caisses de niveau a ouvrir (lot 6)
+		Calendar = ZooService.calendarBadge(player), -- calendrier de retour : { Ready, Streak } (pastille du bateau)
 		LevelHistory = LevelRewards.history(data), -- niveaux valides et recompenses (liste persistante)
+		OpenIslands = Progress.openIslands(data), -- iles ouvertes en course (album : especes des autres iles verrouillees)
+		WeekAnimal = retention.WeekAnimal, -- animal de la semaine : { Species, Name, EndsIn, Bonus, Claimed } (Retention)
+		FreeChest = retention.FreeChest, -- coffre gratuit : { Ready, ReadyIn, Amount, ClockBack } (horloge serveur)
 	}
 end
 
@@ -305,7 +337,7 @@ function Progress.event(player, event)
 	if not data then
 		return
 	end
-	local done = MissionBoard.applyEvent(st.Board, event, clock(), rankOf(data))
+	local done = MissionBoard.applyEvent(st.Board, event, clock(), tierOf(data))
 	if #done > 0 then
 		DataService.markDirty(player)
 		notify(player, "MissionsDone", done)
@@ -320,18 +352,126 @@ function Progress.onCapture(player, name, animal, variant, knownVariant)
 	end
 	Zoo.unlock(st.Zoo, name, clock())
 	ZooService.onCapture(player, name)
-	local rare = Variants.rarityIndex(variant.Rarity, GameConfig) >= 3
+	local rarity = Variants.rarityIndex(variant.Rarity, GameConfig)
 	Progress.event(player, {
 		type = "capture",
 		animal = name,
 		rarity = variant.Rarity,
-		rare = rare,
+		rare = rarity >= 3,
+		fancy = rarity >= 2, -- pelage Insolite ou mieux (quotidienne d_variant, v98 S4)
 		island = IslandProgress.islandOfSpecies(name),
 	})
 	if not knownVariant then
 		Progress.event(player, { type = "discover" })
 	end
+	local data = DataService.data(player)
+	if data then
+		-- taille de la collection (succes « Posseder N especes / N pelages »)
+		Progress.event(player, {
+			type = "collection",
+			species = #(data.Discovered or {}),
+			variants = #(data.Variants or {}),
+		})
+	end
+	Progress.weeklyCapture(player, name)
+	-- v95 (R9) : l'explication de la premiere variante est la carte du bateau (HubGuideUI, drapeau Tutorial.Flags
+	-- « VariantIntro », remote Guide « Seen »). Audit v97 : l'ancien doublon serveur (message en course + ecriture dans
+	-- l'ancien champ GuideDone) est retire : une seule explication, aucune ecriture de profil hors Tutorial.Flags.
 	Progress.push(player)
+end
+
+-- RETENTION (Jeu-2-Rodeo-IMPL-RETENTION.md) ------------------------------------------------------------------------
+
+-- Poids d'especes d'une course : ceux du zoo (ZooService.spawnWeights, nil possible) + animal de la semaine (x2,5, borne a 3).
+-- L'animal vient du progres du joueur (Progress.exploreLevels) : jamais une espece non debloquee.
+function Progress.weekWeights(data, weights)
+	if type(data) ~= "table" then
+		return weights
+	end
+	local ok, species = pcall(Retention.weeklySpecies, Progress.weekLevels(data), clock())
+	return Retention.applyWeekly(weights, ok and species or nil)
+end
+
+-- Capture : premier animal de la semaine capture dans la semaine = petit bonus fixe (une fois par semaine UTC). Verrou de
+-- session non confirme : rien n'est paye ni marque (le bonus reste disponible a la prochaine capture de l'espece).
+function Progress.weeklyCapture(player, name)
+	local data = DataService.data(player)
+	if not data or type(name) ~= "string" or not DataService.canCredit(player) then
+		return nil
+	end
+	local now = clock()
+	local receipt = Retention.claimWeekly(data, name, Progress.weekLevels(data), now, rankOf(data))
+	if not receipt then
+		return nil
+	end
+	local ok = pcall(function()
+		data.Coins = math.min(data.Coins, Profile.MAX_COINS)
+		DataService.markDirty(player)
+	end)
+	if not ok then
+		Retention.undo(data, receipt) -- echec apres l'ecriture du suivi : la reclamation est annulee exactement
+		return nil
+	end
+	task.spawn(DataService.save, player)
+	local sp = Dex.speciesById(name)
+	notify(player, "Message", Retention.weeklyMessage(sp and sp.Name or name, receipt.Gained))
+	return receipt
+end
+
+-- Coffre gratuit : le client n'envoie que l'intention (remote ZooAction { action = "freeChest" }). Cadence propre
+-- (Retention.CLAIM_INTERVAL), verrou de session (canCredit), horloge serveur, anti-recul (clock_back), pas de cumul.
+-- FreeChestAt est ecrit AVANT le credit (meme document que les pieces : une sauvegarde les ecrit ensemble) ; un echec
+-- apres l'ecriture annule exactement la reclamation (Retention.undo). Retour : { ok, reason?, gained? }.
+local lastChest = setmetatable({}, { __mode = "k" })
+function Progress.claimChest(player)
+	local data = DataService.data(player)
+	if not data or not states[player] then
+		return { ok = false, reason = "profil_absent" }
+	end
+	local c = os.clock()
+	if c - (lastChest[player] or -math.huge) < Retention.CLAIM_INTERVAL then
+		return { ok = false, reason = "busy" }
+	end
+	lastChest[player] = c
+	if creditsPaused(player) then
+		Progress.push(player)
+		return { ok = false, reason = "credits_paused" }
+	end
+	local receipt, reason = Retention.claimChest(data, clock(), rankOf(data))
+	if not receipt then
+		notify(player, "Message", Retention.REASON_TEXT[reason] or "Coffre indisponible.")
+		Progress.push(player)
+		return { ok = false, reason = reason }
+	end
+	local ok = pcall(function()
+		data.Coins = math.min(data.Coins, Profile.MAX_COINS)
+		DataService.markDirty(player)
+	end)
+	if not ok then
+		Retention.undo(data, receipt)
+		Progress.push(player)
+		return { ok = false, reason = "server_error" }
+	end
+	task.spawn(DataService.save, player)
+	notify(player, "Message", Retention.chestMessage(receipt.Gained))
+	Progress.push(player)
+	return { ok = true, gained = receipt.Gained }
+end
+
+-- Tirage des variantes d'une course (Track:SetContext) : palier Variants.gateFor (equilibrage v112 : "intro" jusqu'a la fin
+-- du niveau 3 de la premiere ile, "mid" ensuite, toutes les variantes apres une ile terminee), niveau d'exploration de
+-- l'ile courante.
+function Progress.variantGate(data)
+	local done = 0
+	for _ in pairs(Progress.islandsDone(data)) do
+		done += 1
+	end
+	local levels = Progress.exploreLevels(data)
+	local level = levels[Progress.activeIsland(data)] or 1
+	return {
+		Gate = Variants.gateFor(done, #(data.Discovered or {}), GameConfig, levels[ProgressionTables.Order[1]]),
+		Level = math.min(level, 5),
+	}
 end
 
 -- Fin de course : missions en partie, compteurs de progression et evenements. L'argent de course (caisses d'argent, D11) est
@@ -376,6 +516,14 @@ function Progress.onRunEnd(player, info)
 		-- exploration d'au moins MIN_EXPLORE_DISTANCE m : une course quittee aussitot ne valide aucune mission
 		Progress.event(player, { type = "finish_run", animal = info.Animal })
 	end
+	-- Resume de la course (v98 S4) : missions « en UNE course » (record) et cumul de sauts. Valeurs serveur.
+	Progress.event(player, {
+		type = "run",
+		distance = info.Distance,
+		swaps = info.Swaps,
+		distinct = info.DistinctAnimals,
+		duration = info.Duration,
+	})
 	-- Progression savane : pieces gagnees en course (caisses d'argent) et meilleurs resultats par exploration.
 	data.CoinsEarned = math.min((data.CoinsEarned or 0) + math.max(0, info.CoinsRun or 0), 1e12)
 	-- XP (defaut D4) : 10 points par 100 m parcourus dans l'exploration.
@@ -402,6 +550,8 @@ function Progress.onRunEnd(player, info)
 		Duration = info.Duration,
 		Revived = info.Revived,
 		Coins = math.max(0, info.CoinsRun or 0),
+		-- v103 : « course sans seconde chance » = exploration VALIDE (meme seuil que l'objectif Explorations)
+		MinDistance = Progress.exploreMin(data, info.Island or Progress.activeIsland(data)),
 	})
 	DataService.markDirty(player)
 	Progress.checkLevels(player)
@@ -418,74 +568,6 @@ local function throttled(st)
 	return false
 end
 
-function Progress.upgrade(player, species)
-	local st, data = states[player], DataService.data(player)
-	if not st or not data or ZooService.isLoading(player) or throttled(st) then
-		return
-	end
-	if ZooService.isReady(player) then
-		local r = ZooService.handle(player, { action = "upgrade", species = species })
-		if r and r.ok then
-			Progress.event(player, { type = "habitat_upgrade" })
-			Progress.checkLevels(player)
-			task.spawn(DataService.save, player)
-			notify(player, "Message", "Habitat amélioré !")
-		elseif r then
-			notify(player, "Message", "Amélioration impossible : " .. tostring(r.reason))
-		end
-		Progress.push(player)
-		return
-	end
-	local result = Zoo.handleUpgrade(st.Zoo, { species = species }, data.Coins, clock())
-	if result.ok then
-		data.Coins = result.coins
-		DataService.markDirty(player)
-		Progress.event(player, { type = "habitat_upgrade" })
-		Progress.checkLevels(player)
-		task.spawn(DataService.save, player)
-		notify(player, "Message", "Habitat amélioré !")
-	else
-		notify(player, "Message", "Amélioration impossible : " .. tostring(result.reason))
-	end
-	Progress.push(player)
-end
-
-function Progress.collect(player)
-	local st, data = states[player], DataService.data(player)
-	if not st or not data or ZooService.isLoading(player) or throttled(st) then
-		return
-	end
-	if creditsPaused(player) then
-		Progress.push(player)
-		return
-	end
-	if ZooService.isReady(player) then
-		local r = ZooService.handle(player, { action = "collect" })
-		if r and r.ok and (r.gained or 0) > 0 then
-			task.spawn(DataService.save, player)
-			notify(player, "Message", "Zoo : +" .. r.gained .. " pièces")
-		elseif r and r.reason == "save_failed" then
-			notify(player, "Message", "Sauvegarde du zoo impossible, réessaie dans un instant.")
-		elseif r then
-			notify(player, "Message", "Le zoo n'a encore rien rapporté.")
-		end
-		Progress.push(player)
-		return
-	end
-	local gained = Zoo.collect(st.Zoo, clock())
-	if gained > 0 then
-		local wallet = walletOf(data)
-		Economy.addCoins(wallet, gained)
-		storeWallet(data, wallet)
-		DataService.markDirty(player)
-		task.spawn(DataService.save, player)
-		notify(player, "Message", "Zoo : +" .. gained .. " pièces")
-	else
-		notify(player, "Message", "Le zoo n'a encore rien rapporté.")
-	end
-	Progress.push(player)
-end
-
 function Progress.claim(player, id)
 	local st, data = states[player], DataService.data(player)
 	if not st or not data or throttled(st) then
@@ -495,7 +577,7 @@ function Progress.claim(player, id)
 		Progress.push(player)
 		return
 	end
-	local ok, result = MissionBoard.claim(st.Board, id, clock(), data.MuleUntil or 0, rankOf(data))
+	local ok, result = MissionBoard.claim(st.Board, id, clock(), data.MuleUntil or 0, tierOf(data))
 	if ok then
 		local wallet = walletOf(data)
 		Economy.applyMissionReward(wallet, result)
@@ -585,14 +667,30 @@ end
 -- Ouverture d'une zone du zoo-bateau. Retourne true si ouverte (le serveur reconstruit alors le bateau).
 -- Une visite du zoo (ouverture du bateau par le bouton ZOO) compte pour l'objectif Visits.
 -- Compteurs V2 : une exploration terminee, une capture, et le meilleur nombre d'especes montees dans une exploration.
-function Progress.addExploration(player, island)
+-- Retours v103 : `distance` (m, valeur serveur) donnee = l'exploration ne compte que si elle atteint le seuil de l'ile au
+-- niveau courant (ProgressionTables.minExploreDistance) ; sinon un message l'explique. Le compteur GLOBAL (statistiques,
+-- tutoriel, « a deja joue ») compte toute course, comme avant. Sans distance (anciens appels) : compte toujours.
+-- Retourne true si l'exploration compte pour l'ile.
+function Progress.addExploration(player, island, distance)
 	local data = DataService.data(player)
-	if data then
-		data.Explorations = math.min((data.Explorations or 0) + 1, 1000000)
-		IslandProgress.recordExploration(data, island or Progress.activeIsland(data))
-		DataService.markDirty(player)
-		Progress.checkLevels(player)
+	if not data then
+		return false
 	end
+	local isl = island or Progress.activeIsland(data)
+	data.Explorations = math.min((data.Explorations or 0) + 1, 1000000) -- statistique globale : toute course hors tutoriel
+	if distance ~= nil then
+		local level = Progress.exploreLevelOf(data, isl)
+		if not ProgressionTables.countsAsExploration(isl, level, distance) then
+			local min = ProgressionTables.minExploreDistance(isl, level)
+			notify(player, "Message", string.format("Course trop courte : elle compte à partir de %d m.", min))
+			DataService.markDirty(player)
+			return false
+		end
+	end
+	IslandProgress.recordExploration(data, isl)
+	DataService.markDirty(player)
+	Progress.checkLevels(player)
+	return true
 end
 
 -- Espece RENCONTREE (a portee de vue, decidee par le serveur) : une fois par espece. Retourne true si nouvelle.
@@ -607,7 +705,8 @@ function Progress.markSeen(player, name)
 	return false
 end
 
-function Progress.addCapture(player, rideCount, name, reward, island)
+-- known = vrai si l'animal (variante) etait deja possede : compteurs de progression inchanges, mais aucune XP (v98 S11).
+function Progress.addCapture(player, rideCount, name, reward, island, known)
 	local data = DataService.data(player)
 	if data then
 		IslandProgress.recordCapture(data, island or Progress.activeIsland(data), name, rideCount, reward)
@@ -621,7 +720,9 @@ function Progress.addCapture(player, rideCount, name, reward, island)
 			table.insert(data.CapturedSpecies, name)
 		end
 		data.CoinsEarned = math.min((data.CoinsEarned or 0) + math.max(0, reward or 0), 1e12)
-		data.XP = math.min((data.XP or 0) + 5, 1e12) -- XP (defaut D4) : 5 points par capture
+		if not known then
+			data.XP = math.min((data.XP or 0) + 5, 1e12) -- XP (defaut D4) : 5 points par capture d'une nouveaute
+		end
 		DataService.markDirty(player)
 		Progress.checkLevels(player)
 	end
@@ -721,12 +822,15 @@ function Progress.checkLevels(player)
 		return {} -- gel : niveaux verses a la reprise du verrou (Progress.onLockRecovered)
 	end
 	local granted = LevelRewards.process(data, Progress.levelContext(data, false))
+	ZooService.syncLevelRewards(player) -- P3 : jetons (niveaux 2, 4) et decor de fin d'ile (5), une fois, rattrapage compris
 	if #granted > 0 then
 		DataService.markDirty(player)
 		task.spawn(DataService.save, player)
 		for _, r in ipairs(granted) do
 			-- une caisse gagnee s'ouvre sur la carte (lot 6) : elle est annoncee, avec son contenu fixe
 			local crate = r.Crate and (" + caisse " .. LevelCrates.Names[r.Crate] .. " (à ouvrir sur la carte)") or ""
+			crate ..= r.Token and " + jeton d'amélioration d'habitat" or ""
+			crate ..= r.Decor and " + décor exclusif (sur le pont)" or ""
 			notify(
 				player,
 				"Message",
@@ -742,6 +846,13 @@ end
 -- la progression ne recule jamais, meme si les quotas changent.
 local function levelStatus(level, st, cleared)
 	local status = Objectives.levelStatus(level, st)
+	for _, item in ipairs(status.Items) do
+		if item.Species then
+			-- HabitatLevel : nom affiche de l'espece (le client met en forme sans table d'especes)
+			local sp = Dex.speciesById(item.Species)
+			item.SpeciesName = sp and sp.Name or item.Species
+		end
+	end
 	if cleared and not status.Done then
 		for _, item in ipairs(status.Items) do
 			item.Have, item.Done, item.Stars = item.Target, true, 3
@@ -829,6 +940,59 @@ function Progress.currentLevel(data)
 		end
 	end
 	return island.Levels[#island.Levels], true
+end
+
+-- Niveaux d'exploration par ile pour l'apparition progressive des especes (SpawnProgression, refonte B) :
+-- ile terminee = 99 ; ile courante = son niveau courant (1 a 5) ; autre ile ouverte = 1 ; ile fermee absente.
+function Progress.exploreLevels(data)
+	local out = {}
+	local active = Progress.activeIsland(data)
+	for _, island in ipairs(ORDER) do
+		if islandCleared(data, island) then
+			out[island] = 99
+		elseif island == active then
+			local level = Progress.currentLevel(data)
+			out[island] = level and level.Id or 1
+		elseif Access.isOpen(island, data) then
+			out[island] = 1
+		end
+	end
+	if not out[ORDER[1]] then
+		out[ORDER[1]] = 1
+	end
+	return out
+end
+
+-- Niveau courant (1 a 5) d'une ile pour le seuil d'exploration valide : ile terminee = 5, ile non commencee = 1.
+function Progress.exploreLevelOf(data, island)
+	local ok, levels = pcall(Progress.exploreLevels, data)
+	local level = ok and type(levels) == "table" and levels[island] or 1
+	return math.clamp(tonumber(level) or 1, 1, 5)
+end
+
+-- Seuil (m) d'une exploration valide sur `island` pour ce profil (ProgressionTables.ExploreMinDistance).
+function Progress.exploreMin(data, island)
+	return ProgressionTables.minExploreDistance(island, Progress.exploreLevelOf(data, island))
+end
+
+-- Niveaux d'exploration des iles OUVERTES en course (Access.isOpen) : base de l'animal de la semaine (retours v103, U4).
+-- exploreLevels marque aussi « terminee » (99) une ile dont le trophee final est possede sans qu'elle soit ouverte
+-- (anciennes sauvegardes) ; ses especes n'apparaissent pas en course (Access.zones) : jamais animal de la semaine.
+function Progress.weekLevels(data)
+	return Retention.openLevels(Progress.exploreLevels(data), function(island)
+		return Access.isOpen(island, data)
+	end)
+end
+
+-- Iles ouvertes en course (ordre de progression) : l'album verrouille les especes des autres iles (U4).
+function Progress.openIslands(data)
+	local out = {}
+	for _, island in ipairs(ORDER) do
+		if Access.isOpen(island, data) then
+			table.insert(out, island)
+		end
+	end
+	return out
 end
 
 local function levelName(level)
@@ -989,20 +1153,12 @@ function Progress.hubLayout(player)
 	-- Apres la Savane, tous les enclos des zones achetees sont ouverts : changer d'ile ne referme jamais des enclos.
 	local slots = Progress.activeIsland(data) == ProgressionTables.Order[1] and Levels.penSlots(level.Id)
 		or Levels.allPenSlots()
-	for _, zone in ipairs(Hub.Zones) do
-		if Hub.isUnlocked(data.HubZones, zone.Id) then
-			if #zone.Species == 0 then
-				table.insert(entries, { Zone = zone.Id, Empty = true })
-			end
-			for _, species in ipairs(zone.Species) do
-				local h = zooOf(player, st).habitats[species]
-				table.insert(
-					entries,
-					{ Zone = zone.Id, Species = species, Captured = h ~= nil, Level = h and h.level or 0 }
-				)
-			end
-		end
-	end
+	-- v95 (R6) : enclos « ??? » seulement pour les especes debloquables au niveau d'exploration actuel de leur ile
+	local levels = Progress.weekLevels(data) -- U4 : iles ouvertes seulement (jamais d'enclos « ??? » inatteignable)
+	entries = Hub.penEntries(data.HubZones, zooOf(player, st).habitats, function(species)
+		local island = IslandProgress.islandOfSpecies(species)
+		return island ~= nil and levels[island] ~= nil and SpawnProgression.discoverable(species, levels[island])
+	end)
 	local shown = {}
 	for i = 1, math.min(#entries, slots) do
 		shown[i] = entries[i]

@@ -9,6 +9,11 @@
 
 local Hub = {}
 
+-- Couts en pieces (retour v95, R11 « on debloque trop facilement ») : x10 / x8,3 / x8,4 / x10 (400 / 1 200 / 1 900 / 2 400
+-- avant). Dimensionnes sur le gain moyen d'une course (tools/economy_sim.py) : Jungle 4 000 = ~10 courses Savane
+-- intermediaire (398) ou ~27 de debutant (146) ; Glacier 10 000 = ~16 courses Montagne (630) ; Polar 16 000 = ~21 courses
+-- Neige (774) ; Antique 24 000 = ~26 courses Antique (921). La capture et les objectifs restent la voie normale : la zone
+-- ne s'ouvre de toute facon qu'une fois les 5 niveaux de son ile valides (regle des objectifs ci-dessus).
 Hub.Zones = {
 	{
 		Id = "Savanna",
@@ -22,7 +27,7 @@ Hub.Zones = {
 		Id = "Jungle",
 		Island = "Jungle",
 		Name = "Jungle",
-		Cost = 400,
+		Cost = 4000,
 		Upgrades = 2,
 		Species = { "Gorilla", "Crocodile", "Tiger", "Rhino" },
 	},
@@ -33,7 +38,7 @@ Hub.Zones = {
 		Id = "Glacier",
 		Island = "Glacier",
 		Name = "Montagnes glacées",
-		Cost = 1200,
+		Cost = 10000,
 		Upgrades = 5,
 		Species = { "Goat", "Llama", "Fox", "Bear" },
 	},
@@ -41,7 +46,7 @@ Hub.Zones = {
 		Id = "Polar",
 		Island = "Polar",
 		Name = "Terrains polaires",
-		Cost = 1900,
+		Cost = 16000,
 		Upgrades = 7,
 		Species = { "Seal", "ArcticFox", "Walrus" },
 	},
@@ -49,12 +54,12 @@ Hub.Zones = {
 		Id = "Antique",
 		Island = "Antique",
 		Name = "Antique",
-		Cost = 2400,
+		Cost = 24000,
 		Upgrades = 8,
 		Species = { "Deer", "Horse", "Monkey", "Panda" },
 	},
-	{ Id = "Arctic", Name = "Toundra arctique", Cost = 3000, Upgrades = 9, Species = {}, Soon = true },
-	{ Id = "Aquatic", Name = "Zone aquatique", Cost = 7000, Upgrades = 14, Species = {}, Soon = true },
+	{ Id = "Arctic", Name = "Toundra arctique", Cost = 30000, Upgrades = 9, Species = {}, Soon = true },
+	{ Id = "Aquatic", Name = "Océan mystérieux", Cost = 70000, Upgrades = 14, Species = {}, Soon = true },
 }
 
 -- D9 : un seul habitat ouvert au premier lancement (le Buffle, monture de départ) ; les autres s'ouvrent à la capture.
@@ -72,13 +77,18 @@ function Hub.starterSpeciesFor(data, hasZooSave)
 	return Hub.StarterSpecies
 end
 
--- Enclos visibles : 24 = 12 sur le pont d'origine (4 colonnes x 3 rangees) + 12 sur l'annexe procedurale (3 rangees de plus,
--- sans nouvel asset). Les 21 enclos possibles (19 especes + 2 zones vides) tiennent donc tous. Les 12 premiers gardent
--- exactement leurs positions d'avant (joueurs existants).
+-- Enclos visibles (refonte C1, retour v91) : 24 parcelles = 3 colonnes x 8 rangees sur un pont procedural qui s'allonge
+-- avec les rangees (ZooDeck : meme grille, parcelles de 21 studs depuis T8). Plus d'annexe : le pont couvre toujours toutes les rangees.
+-- Les positions sont purement visuelles (rien n'est sauvegarde par position).
+-- T8 (enclos grands) : meme grille que ZooDeck, a l'echelle ZooDeck.DeckScale (1,4 : parcelles de 21, pas de 23,8).
 Hub.MaxPens = 24
-Hub.PenColumns = { -25.5, -8.5, 8.5, 25.5 }
-Hub.PenRows = { -12, 0, 12, 24, 36, 48 }
-Hub.DeckRows = 3 -- rangees posees sur le pont d'origine (les suivantes sont sur l'annexe)
+Hub.DeckScale = 1.4 -- = ZooDeck.DeckScale (tests/hub.luau verifie la grille complete)
+Hub.PenColumns = { -17 * Hub.DeckScale, 0, 17 * Hub.DeckScale }
+Hub.PenRows = {}
+for r = 0, 7 do
+	Hub.PenRows[r + 1] = r * (17 * Hub.DeckScale)
+end
+Hub.DeckRows = 8
 
 -- Decalage (x, z) du centre de l'enclos i (1 a MaxPens) par rapport a l'origine de la coque.
 function Hub.penOffset(i: number): (number, number)
@@ -86,21 +96,50 @@ function Hub.penOffset(i: number): (number, number)
 	return Hub.PenColumns[idx % #Hub.PenColumns + 1], Hub.PenRows[math.floor(idx / #Hub.PenColumns) + 1]
 end
 
--- Rangees d'annexe necessaires pour n enclos affiches (0 si tout tient sur le pont d'origine).
-function Hub.annexRows(n: number): number
-	local rows = math.ceil(math.clamp(n, 0, Hub.MaxPens) / #Hub.PenColumns)
-	return math.max(rows - Hub.DeckRows, 0)
+-- Enclos du bateau (Progress.hubLayout ; logique PURE). Une espece par enclos, dans l'ordre des zones ouvertes :
+--   * espece capturee (habitat present) : enclos de l'animal ;
+--   * espece pas encore capturee : enclos « ??? » SEULEMENT si elle est debloquable maintenant (discoverable(espece) :
+--     elle peut apparaitre en course au niveau d'exploration actuel de son ile ; retour v95 R6 « trop d'enclos ??? ») ;
+--     les autres restent cachees (elles apparaitront avec la progression).
+-- habitats = { [espece] = { level } } ; discoverable = fonction(espece) -> bool (nil = tout debloquable, ancien affichage).
+function Hub.penEntries(hubZones: any, habitats: any, discoverable: any): { any }
+	local entries = {}
+	local owned = type(habitats) == "table" and habitats or {}
+	for _, zone in ipairs(Hub.Zones) do
+		if Hub.isUnlocked(hubZones, zone.Id) then
+			if #zone.Species == 0 then
+				table.insert(entries, { Zone = zone.Id, Empty = true })
+			end
+			for _, species in ipairs(zone.Species) do
+				local h = owned[species]
+				if h ~= nil or discoverable == nil or discoverable(species) then
+					table.insert(entries, {
+						Zone = zone.Id,
+						Species = species,
+						Captured = h ~= nil,
+						Level = h and h.level or 0,
+					})
+				end
+			end
+		end
+	end
+	return entries
+end
+
+-- Rangees d'annexe : toujours 0 depuis la refonte C1 (le pont procedural s'allonge ; fonction gardee pour compatibilite).
+function Hub.annexRows(_n: number): number
+	return 0
 end
 
 Hub.Reasons = {
 	ok = "disponible",
 	unlocked = "ouverte",
-	previous_locked = "zone précédente fermée",
+	previous_locked = "île précédente fermée",
 	not_enough_coins = "pièces insuffisantes",
 	upgrades_missing = "améliorations insuffisantes",
-	objectives_missing = "objectifs de l'île non terminés",
+	objectives_missing = "objectifs de l’île non terminés",
 	coming_soon = "bientôt",
-	unknown_zone = "zone inconnue",
+	unknown_zone = "île inconnue",
 }
 
 function Hub.zoneById(id: any)
@@ -179,7 +218,7 @@ function Hub.status(id: any, list: any, coins: number, upgrades: number, done: a
 	end
 	out.Label = Hub.Reasons[out.Reason]
 	if out.Reason == "objectives_missing" then
-		out.Label = out.Label .. " : " .. zone.Name -- l'ile concernee
+		out.Label = out.Label .. " : " .. zone.Name -- l'ile concernee
 	end
 	return out
 end

@@ -80,7 +80,7 @@ return function(env)
 
 	---------------------------------------------------------------- données pures
 	suite("KioskData : angle sans atan2, orientation vers la halle, emprise sans obstacle")
-	check("Config réel chargé (Map2, BELT, PRICING, TIERS)", type(Config.Map2) == "table" and type(Config.BELT) == "table" and type(Config.PRICING) == "table" and #Config.TIERS == 10)
+	check("Config réel chargé (Map2, ODDS.STANDARD, PRICING, TIERS ; plus de Config.BELT)", type(Config.Map2) == "table" and type(Config.ODDS) == "table" and type(Config.ODDS.STANDARD) == "table" and Config.BELT == nil and type(Config.PRICING) == "table" and #Config.TIERS == 10)
 	check("ID du modèle = 70980048007785 (kiosque texturé), son = 82723287691994", D.ASSET_ID == 70980048007785 and D.SOUND.id == "rbxassetid://82723287691994")
 	check("4 panneaux aux noms du modèle Blender", #D.PANELS == 4 and D.PANELS[1].part == "PanneauBoutique" and D.PANELS[2].part == "PanneauCalendrier" and D.PANELS[3].part == "PanneauProba" and D.PANELS[4].part == "PanneauClassement")
 	check("4 actions : shop, calendar, odds, ranking", D.ACTIONS.shop and D.ACTIONS.calendar and D.ACTIONS.odds and D.ACTIONS.ranking and count(D.ACTIONS) == 4)
@@ -114,17 +114,18 @@ return function(env)
 	local C = D.CENTER
 	local thetaC = D.yawFor(0, -1, D.FACE.x - C.x, D.FACE.z - C.z)
 	local sx, sz = D.toWorld(C.x, C.z, thetaC, D.PANELS[1].rel.x, D.PANELS[1].rel.z)
-	check("Le comptoir (boutique) est plus près de la halle que le centre du kiosque", math.sqrt((sx - D.FACE.x) ^ 2 + (sz - D.FACE.z) ^ 2) < math.sqrt((C.x - D.FACE.x) ^ 2 + (C.z - D.FACE.z) ^ 2) - 5)
+	check("Le comptoir (boutique) regarde la place centrale (D.FACE) : plus près d'elle que le centre du kiosque", math.sqrt((sx - D.FACE.x) ^ 2 + (sz - D.FACE.z) ^ 2) < math.sqrt((C.x - D.FACE.x) ^ 2 + (C.z - D.FACE.z) ^ 2) - 5)
 	local calX, calZ = D.toWorld(C.x, C.z, thetaC, D.PANELS[2].rel.x, D.PANELS[2].rel.z)
-	check("Le calendrier est derrière (côté opposé à la halle)", math.sqrt((calX - D.FACE.x) ^ 2 + (calZ - D.FACE.z) ^ 2) > math.sqrt((C.x - D.FACE.x) ^ 2 + (C.z - D.FACE.z) ^ 2))
+	check("Le calendrier est derrière (côté opposé à la place)", math.sqrt((calX - D.FACE.x) ^ 2 + (calZ - D.FACE.z) ^ 2) > math.sqrt((C.x - D.FACE.x) ^ 2 + (C.z - D.FACE.z) ^ 2))
 	local ov, what = D.overlap(Config.Map2, C.x, C.z, D.RADIUS, 2)
 	check("Emplacement proposé sans obstacle (marge 2 studs) : " .. tostring(what), ov == false)
-	check("overlap détecte la halle, le tapis, la fontaine, un étal, un chemin, le bord", (function()
+	check("overlap détecte la halle, le comptoir de sécurité, le bord du marché et la place centrale (hors du marché)", (function()
 		local M = Config.Map2
-		return D.overlap(M, -30, 0, D.RADIUS, 0) == true and D.overlap(M, 10, 0, D.RADIUS, 0) == true and D.overlap(M, M.fountain.x, M.fountain.z + 10, D.RADIUS, 0) == true
-			and D.overlap(M, 5, 38, D.RADIUS, 0) == true and D.overlap(M, 0, 40, D.RADIUS, 0) == true and D.overlap(M, 55, 20, D.RADIUS, 0) == true
+		return D.overlap(M, M.hall.x, M.hall.z, D.RADIUS, 0) == true and D.overlap(M, M.security.x, M.security.z, D.RADIUS, 0) == true
+			and D.overlap(M, M.market.x + M.market.r, M.market.z, D.RADIUS, 0) == true and D.overlap(M, 0, 0, D.RADIUS, 0) == true
 	end)())
-	check("Dans la place (rayon 60) et à portée de marche de la halle (< 80)", math.sqrt(C.x ^ 2 + C.z ^ 2) + D.RADIUS < Config.Map2.plaza.r and math.sqrt((C.x - D.FACE.x) ^ 2 + (C.z - D.FACE.z) ^ 2) < 80)
+	check("REFONTE V3 : au centre de la place du marché (= Map2.kiosk = Map2.market), sol = dallage du marché, à moins de 10 s de marche de la place", C.x == Config.Map2.market.x and C.z == Config.Map2.market.z and Config.Map2.kiosk.x == C.x and Config.Map2.kiosk.z == C.z
+		and D.GROUND_Y == Config.PATH_STYLE.plazaTop and math.sqrt((C.x - D.FACE.x) ^ 2 + (C.z - D.FACE.z) ^ 2) < 160)
 
 	---------------------------------------------------------------- construction : repli procédural
 	suite("Kiosk.build : repli procédural (chargement impossible)")
@@ -476,16 +477,15 @@ return function(env)
 	end
 	local ro = Kiosk.handle(player, "odds", fresh())
 	check("odds : ok, 10 lignes de raretés", ro.ok == true and ro.payload.panel == "odds" and #ro.payload.rows == 10)
-	local sumN, sumG = 0, 0
+	local sumN = 0
 	for _, row in ipairs(ro.payload.rows) do
 		sumN = sumN + row.normal
-		sumG = sumG + row.golden
 	end
-	check("odds : les pourcentages du tapis normal et doré font 100 %", near(sumN, 100, 1e-6) and near(sumG, 100, 1e-6))
-	check("odds : Commun en tête (~50 %), Exclusif hors tapis (0)", ro.payload.rows[1].name == "Commun" and ro.payload.rows[1].normal > 49 and ro.payload.rows[1].normal < 51 and ro.payload.rows[9].normal == 0 and ro.payload.rows[9].golden == 0)
-	check("odds : lignes de texte lisibles (virgule décimale, « hors tapis »)", (function()
+	check("odds : les pourcentages de la table standard (Config.ODDS.STANDARD) font 100 %, plus de colonne « doré »", near(sumN, 100, 1e-6) and ro.payload.rows[1].golden == nil)
+	check("odds : Commun en tête (~50 %), Exclusif jamais tiré (0)", ro.payload.rows[1].name == "Commun" and ro.payload.rows[1].normal > 49 and ro.payload.rows[1].normal < 51 and ro.payload.rows[9].normal == 0)
+	check("odds : lignes de texte lisibles (virgule décimale, « jamais en tirage », plus de mention du tapis)", (function()
 		local l1, l9 = ro.payload.lines[1], ro.payload.lines[9]
-		return string.find(l1, "Commun : 50,0", 1, true) ~= nil and string.find(l1, "%.") == nil and l9 == "Exclusif : hors tapis"
+		return string.find(l1, "Commun : 50,0", 1, true) ~= nil and string.find(l1, "%.") == nil and l9 == "Exclusif : jamais en tirage" and not string.find(l1, "tapis", 1, true)
 	end)())
 	check("odds : prix = les 4 entrées de Config.PRICING, triées par rareté", #ro.payload.prices == 4 and ro.payload.prices[1].tier <= ro.payload.prices[2].tier and ro.payload.prices[2].tier <= ro.payload.prices[3].tier and ro.payload.prices[3].tier <= ro.payload.prices[4].tier)
 	check("odds : prix Robux et pièces exacts, Exclusif « jamais en pièces »", (function()
@@ -500,7 +500,7 @@ return function(env)
 		end
 		return true
 	end)())
-	check("odds : Config.PRICING et Config.BELT non modifiés", (function()
+	check("odds : Config.PRICING non modifié", (function()
 		for k, v in pairs(Config.PRICING) do
 			local s = snapPricing[k]
 			if s == nil or s[1] ~= v.tier or s[2] ~= v.coinCost or s[3] ~= v.robuxCost then
@@ -511,8 +511,8 @@ return function(env)
 	end)())
 	local od = Kiosk.oddsData({})
 	check("oddsData : Config vide = listes vides, sans erreur", #od.rows == 0 and #od.prices == 0 and #od.lines == 0)
-	local od2 = Kiosk.oddsData({ TIERS = { { name = "A" }, { name = "B" } }, BELT = { weights = { normal = { 3, "x" }, golden = { 0, 0 } } }, PRICING = { Z = { tier = 2, robuxCost = "?", coinCost = 5 }, Y = "nope" } })
-	check("oddsData : poids invalides ignorés (jamais de division par zéro)", od2.rows[1].normal == 100 and od2.rows[2].normal == 0 and od2.rows[1].golden == 0 and #od2.prices == 1 and od2.prices[1].robux == nil)
+	local od2 = Kiosk.oddsData({ TIERS = { { name = "A" }, { name = "B" } }, ODDS = { STANDARD = { 3, "x" } }, PRICING = { Z = { tier = 2, robuxCost = "?", coinCost = 5 }, Y = "nope" } })
+	check("oddsData : poids invalides ignorés (jamais de division par zéro)", od2.rows[1].normal == 100 and od2.rows[2].normal == 0 and #od2.prices == 1 and od2.prices[1].robux == nil)
 
 	local top = {}
 	for i = 1, 14 do

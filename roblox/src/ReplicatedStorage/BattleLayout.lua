@@ -18,7 +18,13 @@ BattleLayout.SPEED_BUTTON = 52 -- largeur des boutons de vitesse et de saut (hau
 BattleLayout.QUEUE_W, BattleLayout.QUEUE_H = 104, 28
 BattleLayout.MAX_DOTS = 6 -- points d'état d'équipe par camp
 BattleLayout.CHARGE_MAX = 5
-BattleLayout.WIDE_MIN_WIDTH = 520 -- en dessous : disposition étroite (téléphone en portrait)
+BattleLayout.WIDE_MIN_WIDTH = 520 -- (historique) ; v3 : toute fenêtre en paysage (largeur > hauteur) prend la disposition large
+-- Refonte v3 « façon Pokémon » (audit/REFONTE_V3_REFERENCES.md §3) : panneau adverse en haut à GAUCHE (le pet adverse est en haut à droite), panneau du joueur en bas à
+-- DROITE juste au-dessus de la grille 2 x 2 des actions (le pet du joueur est en bas à gauche), une seule ligne de narration en bas à gauche.
+BattleLayout.TOP_RESERVE = 58 -- bande du haut réservée aux boutons natifs de Roblox (menu, discussion) quand la zone sûre ne la retire pas déjà
+BattleLayout.LOG_H = 48 -- bandeau de narration : une ligne d'état (12 px) + une ligne de message (16 px)
+BattleLayout.TEXT_MAX = { pc = 32, mobile = 22 } -- plafonds de taille de texte (px) ; aucun texte de combat au-delà
+BattleLayout.TEXT_COVER_MAX = 0.25 -- les panneaux de texte (2 cartes + narration) couvrent au plus 25 % de l'écran
 BattleLayout.DEFAULT_VIEWPORT = { w = 640, h = 360 }
 BattleLayout.MIN_VIEWPORT = { w = 240, h = 320 }
 
@@ -96,27 +102,27 @@ end
 -- Composition interne d'une carte de largeur w : retourne des rectangles RELATIFS à la carte.
 --   adversaire : ligne de contexte (étage / dresseur), ligne nom + niveau, barre de PV, points d'état.
 --   joueur : ligne nom + niveau, barre de PV, texte « PV » + points d'état à droite, pastilles de charge.
+-- v3 (panneaux de PV façon Pokémon, compacts) : ligne 1 = icône de type + nom + « Niv. N » ; ligne 2 = barre de PV colorée + points d'équipe à sa droite ;
+-- joueur seulement, ligne 3 = PV chiffrés « 260/260 » + pastilles de charge du spécial. Adversaire 52 px de haut, joueur 64 px (le contexte « Dresseur · étage »
+-- est dans le bandeau de narration, plus dans la carte).
+BattleLayout.DOT_STEP = 11 -- espacement des points d'équipe (8 px + 3 px)
+BattleLayout.PIP_STEP = 12 -- espacement des pastilles de charge (9 px + 3 px)
 function BattleLayout.cardInner(w, isMe)
 	local pad = 8
 	local iw = math.max(40, w - 2 * pad)
 	local out = { pad = pad }
+	local dotsW = BattleLayout.MAX_DOTS * BattleLayout.DOT_STEP
+	out.icon = rect(pad, 6, 20, 20)
+	out.name = rect(pad + 24, 6, iw - 24 - 58, 20)
+	out.level = rect(w - pad - 56, 6, 56, 20)
+	out.bar = rect(pad, 31, iw - dotsW - 6, 10)
+	out.dots = rect(w - pad - dotsW, 32, dotsW, 8)
 	if isMe then
-		out.h = 82
-		out.icon = rect(pad, 6, 22, 22)
-		out.name = rect(pad + 26, 6, iw - 26 - 62, 22)
-		out.level = rect(w - pad - 60, 6, 60, 22)
-		out.bar = rect(pad, 32, iw, 12)
-		out.hp = rect(pad, 47, iw - 90, 16)
-		out.dots = rect(w - pad - 84, 49, 84, 12)
-		out.pips = rect(pad, 66, iw, 10)
+		out.h = 64
+		out.hp = rect(pad, 44, iw - BattleLayout.CHARGE_MAX * BattleLayout.PIP_STEP - 8, 16)
+		out.pips = rect(w - pad - BattleLayout.CHARGE_MAX * BattleLayout.PIP_STEP, 48, BattleLayout.CHARGE_MAX * BattleLayout.PIP_STEP, 9)
 	else
-		out.h = 76
-		out.ctx = rect(pad, 4, iw, 14)
-		out.icon = rect(pad, 20, 22, 22)
-		out.name = rect(pad + 26, 20, iw - 26 - 62, 22)
-		out.level = rect(w - pad - 60, 20, 60, 22)
-		out.bar = rect(pad, 46, iw, 12)
-		out.dots = rect(pad, 62, iw, 10)
+		out.h = 52
 		out.pips = nil
 	end
 	return out
@@ -137,57 +143,90 @@ function BattleLayout.rects(vw, vh, safeIn)
 	local ax0, ay0 = sf.l + m, sf.t + m
 	local ax1, ay1 = vw - sf.r - m, vh - sf.b - m
 	local aw, ah = ax1 - ax0, ay1 - ay0
-	local wide = vw >= BattleLayout.WIDE_MIN_WIDTH and vw > vh
+	local wide = vw > vh -- v3 : tout paysage (même un petit téléphone 480 x 360) garde les cartes dans les coins opposés aux pets
 	local meI = BattleLayout.cardInner(100, true)
 	local foeI = BattleLayout.cardInner(100, false)
 	local out = { mode = wide and "wide" or "narrow", vw = vw, vh = vh, safe = sf, area = rect(ax0, ay0, aw, ah), actions = {} }
-	local bh = BattleLayout.MIN_TOUCH + 4 -- boutons de 48 px de haut
+	local small = math.min(vw, vh) < 500 -- téléphone : boutons de 48 px ; écran plus grand : 56 px (action importante)
+	local bh = small and BattleLayout.MIN_TOUCH + 4 or 56
+	local sbh = BattleLayout.MIN_TOUCH + 4 -- vitesse, « Passer », plateau : 48 px (tiennent dans le bandeau de narration)
+	local logH = BattleLayout.LOG_H
+	-- bande du haut : boutons natifs de Roblox (en haut à gauche) ; la zone sûre peut déjà l'avoir retirée
+	local top = ay0
+	if sf.t < BattleLayout.TOP_RESERVE then
+		top = math.max(ay0, BattleLayout.TOP_RESERVE)
+	end
+	out.small = small
+	local bw, gw, gh
 	if wide then
-		local cardW = math.floor(clamp(vw * 0.36, 200, 300))
-		local bw = math.floor(clamp(vw * 0.16, 88, 132))
-		local gw, gh = 2 * bw + gap, 2 * bh + gap
-		local logH = 56
+		local cardW = math.floor(clamp(vw * 0.3, 200, 300))
+		bw = math.floor(clamp(vw * 0.15, 96, 180)) -- 180 x 56 au bureau, >= 96 x 48 sur téléphone
+		gw, gh = 2 * bw + gap, 2 * bh + gap
 		out.cardW = cardW
-		out.foeCard = rect(ax1 - cardW, ay0, cardW, foeI.h)
 		out.fullLog = rect(ax0, ay1 - logH, aw - gw - gap, logH)
 		local gx, gy = ax1 - gw, ay1 - gh
-		out.log = out.fullLog
 		out.actions.attack = rect(gx, gy, bw, bh)
 		out.actions.special = rect(gx + bw + gap, gy, bw, bh)
 		out.actions.swap = rect(gx, gy + bh + gap, bw, bh)
 		out.actions.flee = rect(gx + bw + gap, gy + bh + gap, bw, bh)
-		out.meCard = rect(ax0, out.fullLog.y - gap - meI.h, cardW, meI.h)
-	else
-		local cardW = math.floor(clamp(aw * 0.7, 200, 260))
-		local bw = math.floor((aw - 3 * gap) / 4)
-		local logH = 60
+		out.foeCard = rect(ax0, top, cardW, foeI.h)
+		out.meCard = rect(ax1 - cardW, gy - gap - meI.h, cardW, meI.h)
+	else -- portrait : grille 2 x 2 sur toute la largeur, au-dessus de la narration ; carte du joueur à droite au-dessus de la grille
+		local cardW = math.floor(clamp(aw * 0.66, 200, 260))
+		bw = math.floor((aw - gap) / 2)
+		gw, gh = aw, 2 * bh + gap
 		out.cardW = cardW
-		out.foeCard = rect(ax1 - cardW, ay0, cardW, foeI.h)
 		out.fullLog = rect(ax0, ay1 - logH, aw, logH)
-		out.log = out.fullLog
-		local ay = out.fullLog.y - gap - bh
-		out.actions.attack = rect(ax0, ay, bw, bh)
-		out.actions.special = rect(ax0 + (bw + gap), ay, bw, bh)
-		out.actions.swap = rect(ax0 + 2 * (bw + gap), ay, bw, bh)
-		out.actions.flee = rect(ax0 + 3 * (bw + gap), ay, bw, bh)
-		out.meCard = rect(ax0, ay - gap - meI.h, cardW, meI.h)
+		local gy = out.fullLog.y - gap - gh
+		out.actions.attack = rect(ax0, gy, bw, bh)
+		out.actions.special = rect(ax0 + bw + gap, gy, aw - bw - gap, bh) -- la colonne de droite absorbe le pixel d'arrondi : grille collée au bord droit
+		out.actions.swap = rect(ax0, gy + bh + gap, bw, bh)
+		out.actions.flee = rect(ax0 + bw + gap, gy + bh + gap, aw - bw - gap, bh)
+		out.foeCard = rect(ax0, top, cardW, foeI.h)
+		out.meCard = rect(ax1 - cardW, gy - gap - meI.h, cardW, meI.h)
 	end
+	out.grid = rect(out.actions.attack.x, out.actions.attack.y, gw, gh)
 	-- plateau de réserve (3 boutons) : il remplace le journal tant qu'il est ouvert (le journal est alors masqué) ; jamais sur les cartes ni sur les boutons
 	local fl = out.fullLog
-	out.swapTray = rect(fl.x, fl.y + math.floor((fl.h - bh) / 2), fl.w, bh)
+	out.swapTray = rect(fl.x, fl.y + math.floor((fl.h - sbh) / 2), fl.w, sbh)
 	local sb = BattleLayout.SPEED_BUTTON
-	local by = fl.y + math.floor((fl.h - bh) / 2)
-	out.skip = rect(fl.x + fl.w - sb, by, sb, bh) -- « Passer l'animation » (visible dès le 2e combat vu)
-	out.speed = rect(fl.x + fl.w - 2 * sb - gap, by, sb, bh) -- vitesse 1x / 2x / 3x
+	local by = fl.y + math.floor((fl.h - sbh) / 2)
+	out.skip = rect(fl.x + fl.w - sb, by, sb, sbh) -- « Passer l'animation » (visible dès le 2e combat vu)
+	out.speed = rect(fl.x + fl.w - 2 * sb - gap, by, sb, sbh) -- vitesse 1x / 2x / 3x
 	out.log = rect(fl.x, fl.y, fl.w - 2 * sb - 2 * gap, fl.h)
-	out.queue = rect(out.foeCard.x + out.foeCard.w - BattleLayout.QUEUE_W, out.foeCard.y + out.foeCard.h + 4, BattleLayout.QUEUE_W, BattleLayout.QUEUE_H) -- ordre du tour : 3 pastilles sous la carte adverse
-	if wide then -- les cartes sont dans les coins : la scène occupe toute la hauteur utile (la carte du joueur peut mordre sur les 36 derniers pixels du socle)
-		out.stage = rect(0, ay0, vw, math.max(40, out.meCard.y + 36 - ay0))
+	-- ordre du tour : 3 pastilles sous la carte adverse (l'étiquette « Ordre ▸ » occupe les 62 px de gauche)
+	out.queue = rect(out.foeCard.x + 62, out.foeCard.y + out.foeCard.h + 4, BattleLayout.QUEUE_W, BattleLayout.QUEUE_H)
+	if wide then -- cartes dans les coins opposés aux pets : la scène occupe toute la hauteur au-dessus de la narration
+		out.stage = rect(0, ay0, vw, math.max(40, out.fullLog.y - ay0))
 	else -- cartes empilées : la scène occupe l'espace libre entre elles
-		local top = out.queue.y + out.queue.h + 4
-		out.stage = rect(0, top, vw, math.max(40, out.meCard.y - top))
+		local st = out.queue.y + out.queue.h + 4
+		out.stage = rect(0, st, vw, math.max(40, out.meCard.y - st))
 	end
 	return out
+end
+
+-- Part de l'écran couverte par les panneaux de TEXTE du combat (carte adverse, carte du joueur, narration) : jamais plus de TEXT_COVER_MAX (testé sur la matrice).
+function BattleLayout.textCoverage(R)
+	if type(R) ~= "table" or type(R.foeCard) ~= "table" or not isNum(R.vw) or not isNum(R.vh) or R.vw <= 0 or R.vh <= 0 then
+		return 0
+	end
+	local a = 0
+	for _, r in ipairs({ R.foeCard, R.meCard, R.fullLog or R.log }) do
+		a = a + r.w * r.h
+	end
+	return a / (R.vw * R.vh)
+end
+
+-- Taille de texte (px) d'un rôle, plafonnée : TEXT_MAX.pc (32) au bureau, TEXT_MAX.mobile (22) sur téléphone. Rôles : name (nom du pet), level, hp, button, log, status,
+-- popup (dégâts), message (efficacité), title. Rôle inconnu : corps (14 / 16).
+BattleLayout.TEXT_ROLES = {
+	name = { 16, 18 }, level = { 13, 14 }, hp = { 14, 16 }, button = { 16, 18 }, log = { 16, 18 }, status = { 12, 13 }, popup = { 18, 20 }, message = { 14, 16 }, title = { 20, 28 },
+}
+function BattleLayout.textSize(role, small)
+	local t = BattleLayout.TEXT_ROLES[role] or { 14, 16 }
+	local v = small == true and t[1] or t[2]
+	local cap = small == true and BattleLayout.TEXT_MAX.mobile or BattleLayout.TEXT_MAX.pc
+	return math.min(v, cap)
 end
 
 -- Rectangle en fractions de la fenêtre : { sx, sy, sw, sh } (pour les positions et tailles en échelle).
@@ -250,43 +289,163 @@ function BattleLayout.palette(ground)
 	return BattleLayout.PALETTE[ground] or BattleLayout.PALETTE.grass
 end
 
--- Scène : socles (rayon `pedestal`), caméra fixe en léger angle (16°), champ de vision vertical 40°. La distance de la caméra est calculée pour que les deux
--- socles et leurs créatures tiennent dans la zone libre (`stage` de rects) ; la cible est décalée pour que cette zone soit le centre visuel. Coordonnées en studs.
+-- Projection sténopé (pure) d'un point du monde { x, y, z } par la caméra de la scène `sc` (eye, target, fov vertical) : abscisse et ordonnée écran en pixels,
+-- profondeur (> 0 devant la caméra). Même convention que CFrame.lookAt (droite = avant x haut du monde).
+function BattleLayout.project(sc, vw, vh, p)
+	local fx, fy, fz = sc.target.x - sc.eye.x, sc.target.y - sc.eye.y, sc.target.z - sc.eye.z
+	local fl = math.sqrt(fx * fx + fy * fy + fz * fz)
+	if fl < 1e-9 then
+		return 0, 0, 0
+	end
+	fx, fy, fz = fx / fl, fy / fl, fz / fl
+	local rx, rz = -fz, fx
+	local rl = math.sqrt(rx * rx + rz * rz)
+	if rl < 1e-9 then
+		return 0, 0, 0
+	end
+	rx, rz = rx / rl, rz / rl
+	local ux, uy, uz = -rz * fy, rz * fx - rx * fz, rx * fy
+	local ul = math.sqrt(ux * ux + uy * uy + uz * uz)
+	ux, uy, uz = ux / ul, uy / ul, uz / ul
+	local vx, vy, vz = p.x - sc.eye.x, p.y - sc.eye.y, p.z - sc.eye.z
+	local z = vx * fx + vy * fy + vz * fz
+	local x = vx * rx + vz * rz
+	local y = vx * ux + vy * uy + vz * uz
+	if z <= 1e-6 then
+		return -1e6, -1e6, z
+	end
+	local th = math.tan(math.rad(sc.fov / 2))
+	return (x / (z * th * (vw / vh)) + 1) / 2 * vw, (1 - y / (z * th)) / 2 * vh, z
+end
+
+-- v3 « façon Pokémon » : caméra fixe de 3/4, décalée de YAW degrés vers le pet du joueur (on voit son pet de 3/4 dos, l'adversaire de 3/4 face), élévation
+-- ELEVATION, champ de vision FOV. PET_TOP = hauteur au-dessus du sol prise en compte pour le cadrage (socle 0,9 + pet de combat MODEL_MAX_H).
+BattleLayout.CAMERA = { fov = 40, elevation = 15, yawWide = 22, yawNarrow = 8, petTop = 5 }
+-- Taille apparente maximale d'un pet (fraction de la hauteur d'écran, du socle au sommet d'un pet de MODEL_MAX_H) : joueur au premier plan 30 %, adversaire 22 %.
+BattleLayout.PET_SCREEN = { me = 0.3, foe = 0.22 }
+
+local function placeCam(sc, d, tx, ty, tz)
+	local el, yaw = math.rad(sc.elevation), math.rad(sc.yaw)
+	local hz = d * math.cos(el)
+	sc.target = vec(tx, ty, tz)
+	sc.eye = vec(tx - math.sin(yaw) * hz, ty + d * math.sin(el), tz + math.cos(yaw) * hz)
+	sc.distance = d
+end
+
+local function inRect(x, y, r)
+	return x > r.x and x < r.x + r.w and y > r.y and y < r.y + r.h
+end
+
+-- Cadre la caméra à la distance d : recentre la cible (4 passes) pour que la boîte englobante des deux pets soit au centre de la zone libre, puis dit si tout tient
+-- (socles et sommets des pets dans la zone libre à 4 px près, centre de chaque pet hors des cartes et de la grille d'actions).
+local function frameAt(sc, r, d)
+	local vw, vh = r.vw, r.vh
+	local th = math.tan(math.rad(sc.fov / 2))
+	local yaw = math.rad(sc.yaw)
+	local box = { x = r.area.x, y = r.stage.y, w = r.area.w, h = r.stage.h }
+	local pts = {}
+	for _, P in ipairs({ sc.me, sc.foe }) do
+		local p = sc.pedestal
+		pts[#pts + 1] = vec(P.x - p, 0, P.z)
+		pts[#pts + 1] = vec(P.x + p, 0, P.z)
+		pts[#pts + 1] = vec(P.x, 0, P.z - p)
+		pts[#pts + 1] = vec(P.x, 0, P.z + p)
+		pts[#pts + 1] = vec(P.x - 1.6, sc.petTop, P.z)
+		pts[#pts + 1] = vec(P.x + 1.6, sc.petTop, P.z)
+	end
+	local tx, ty, tz = 0, sc.center.y, 0
+	local x0, y0, x1, y1, bad
+	for _ = 1, 4 do
+		placeCam(sc, d, tx, ty, tz)
+		x0, y0, x1, y1, bad = 1e9, 1e9, -1e9, -1e9, false
+		for _, q in ipairs(pts) do
+			local px, py, pz = BattleLayout.project(sc, vw, vh, q)
+			if pz <= 0.5 then
+				bad = true
+			end
+			x0, y0, x1, y1 = math.min(x0, px), math.min(y0, py), math.max(x1, px), math.max(y1, py)
+		end
+		if bad then
+			return false
+		end
+		local dx = (x0 + x1) / 2 - (box.x + box.w / 2)
+		local dy = (y0 + y1) / 2 - (box.y + box.h / 2)
+		local wx = dx / vw * 2 * d * th * (vw / vh)
+		tx, tz = tx + math.cos(yaw) * wx, tz + math.sin(yaw) * wx
+		ty = ty - dy / vh * 2 * d * th
+	end
+	placeCam(sc, d, tx, ty, tz)
+	x0, y0, x1, y1 = 1e9, 1e9, -1e9, -1e9
+	for _, q in ipairs(pts) do
+		local px, py = BattleLayout.project(sc, vw, vh, q)
+		x0, y0, x1, y1 = math.min(x0, px), math.min(y0, py), math.max(x1, px), math.max(y1, py)
+	end
+	local m = 4
+	if x0 < box.x + m or x1 > box.x + box.w - m or y0 < box.y + m or y1 > box.y + box.h - m then
+		return false
+	end
+	for side, P in ipairs({ sc.me, sc.foe }) do
+		local _, yTop = BattleLayout.project(sc, vw, vh, vec(P.x, sc.petTop, P.z))
+		local _, yFoot = BattleLayout.project(sc, vw, vh, vec(P.x, 0.9, P.z))
+		if (yFoot - yTop) > vh * (side == 1 and BattleLayout.PET_SCREEN.me or BattleLayout.PET_SCREEN.foe) then -- jamais un pet géant : au plus 30 % / 22 % de la hauteur
+			return false
+		end
+		local cx, cy = BattleLayout.project(sc, vw, vh, vec(P.x, sc.petTop / 2, P.z))
+		if inRect(cx, cy, r.foeCard) or inRect(cx, cy, r.meCard) or inRect(cx, cy, r.grid) then
+			return false
+		end
+		if side == 1 and r.mode == "wide" and cx > vw / 2 then
+			return false
+		end
+	end
+	return true
+end
+
+-- Scène : socles (rayon `pedestal`) face à face à ~14 studs, caméra fixe de 3/4 (CAMERA). La distance est la PLUS PETITE qui fait tenir les deux socles et leurs pets
+-- dans la zone libre (`stage` de rects) sans qu'un pet soit caché par une carte : les pets sont aussi grands que possible, jamais coupés. Recherche dichotomique
+-- (déterministe, ~60 projections par passe) puis repli linéaire. Coordonnées en studs.
 function BattleLayout.scene(vw, vh, safeIn, ground)
 	local r = BattleLayout.rects(vw, vh, safeIn)
 	local narrow = r.mode == "narrow"
-	local sc = { ground = ground == "sand" and "sand" or "grass", fov = 40, pedestal = 3.2, elevation = 16 }
-	local spread, depth = narrow and 5 or 6.5, narrow and 4 or 3
+	local C = BattleLayout.CAMERA
+	local sc = { ground = ground == "sand" and "sand" or "grass", fov = C.fov, pedestal = 3.2, elevation = C.elevation, yaw = narrow and C.yawNarrow or C.yawWide, petTop = C.petTop }
+	local spread, depth = narrow and 4.5 or 6.5, narrow and 4 or 2
 	sc.me = vec(-spread, 0, depth)
 	sc.foe = vec(spread, 0, -depth)
-	sc.center = vec(0, 2.5, 0)
-	local tanHalf = math.tan(math.rad(sc.fov / 2))
-	local aspect = r.vw / r.vh
-	local needX = spread + sc.pedestal + 2
-	local fitW = narrow and 1 or 0.62 -- largeur écran utilisable par les créatures (les cartes occupent les coins en disposition large)
-	local dH = needX / (tanHalf * aspect * fitW)
-	local stageFrac = r.stage.h / r.vh
-	local dV = 6.5 / (tanHalf * math.max(0.15, stageFrac))
-	local d = clamp(math.max(dH, dV), 20, 120)
-	local el = math.rad(sc.elevation)
-	local cy = (r.stage.y + r.stage.h / 2) / r.vh -- ordonnée écran voulue pour le centre de la scène (0 = haut)
-	local halfH = d * tanHalf
-	local up = (cy - 0.5) * 2 * halfH -- cible au-dessus du centre de la scène si la zone libre est sous le milieu de l'écran
-	sc.target = vec(0, sc.center.y + up, 0)
-	sc.eye = vec(0, sc.target.y + d * math.sin(el), d * math.cos(el))
-	sc.distance = d
+	sc.center = vec(0, 2, 0)
+	local lo, hi = 10, 120
+	if not frameAt(sc, r, hi) then
+		frameAt(sc, r, hi)
+	else
+		for _ = 1, 16 do
+			local mid = (lo + hi) / 2
+			if frameAt(sc, r, mid) then
+				hi = mid
+			else
+				lo = mid
+			end
+		end
+		local d = hi
+		while d < 120 and not frameAt(sc, r, d) do
+			d = d + 1
+		end
+		if not frameAt(sc, r, d) then
+			frameAt(sc, r, 120)
+		end
+	end
+	sc.distance = clamp(sc.distance, 10, 120)
 	sc.stage = r.stage
 	return sc
 end
 
--- Point de l'écran (pixels, approximation pour les effets lorsque la caméra ne sait pas projeter) au-dessus de chaque socle : 1 = joueur, 2 = adversaire.
+-- Point de l'écran (pixels) au-dessus de chaque pet : 1 = joueur, 2 = adversaire. Projection pure de la caméra calculée (repli quand la caméra de la scène ne sait pas
+-- projeter).
 function BattleLayout.anchor(side, vw, vh, safeIn)
-	local r = BattleLayout.rects(vw, vh, safeIn)
-	local st = r.stage
-	if side == 1 then
-		return { x = st.x + st.w * 0.3, y = st.y + st.h * 0.62 }
-	end
-	return { x = st.x + st.w * 0.7, y = st.y + st.h * 0.4 }
+	local sc = BattleLayout.scene(vw, vh, safeIn, "grass")
+	local P = side == 1 and sc.me or sc.foe
+	local w, h = BattleLayout.viewport(vw, vh)
+	local x, y = BattleLayout.project(sc, w, h, vec(P.x, sc.petTop * 0.7, P.z))
+	return { x = x, y = y }
 end
 
 ---------------------------------------------------------------- textes, couleurs, états
@@ -483,9 +642,28 @@ function BattleLayout.animSeconds(seconds, speed)
 	return base / sp
 end
 
--- « Passer l'animation » : jamais au premier combat vu ; proposé dès que le joueur en a déjà vu `seen` >= 1 (donc à partir du 2e).
+-- « Passer l'animation » : TOUJOURS proposé (retours Studio 4, 2026-12-17 : « les animations ne doivent jamais bloquer le combat »). Avant : caché au
+-- premier combat vu. `seen` reste accepté (compatibilité des appelants) mais n'est plus une condition.
 function BattleLayout.skipAvailable(seen)
-	return isNum(seen) and seen >= 1
+	return true
+end
+
+-- Délai maximal (s) pendant lequel une action du joueur peut être retenue par l'affichage après la fin d'un coup : 0 (les boutons du combat ne dépendent
+-- jamais des animations ; seules l'intro, au plus IntroPlan.SKIP_AFTER avant d'être passable d'un toucher, et la fin du combat les masquent).
+BattleLayout.INPUT_BLOCK_MAX = 1
+-- Les boutons d'action acceptent-ils un appui ? state = { dimmed, over, introUntil, now } : seuls l'écran de fin (dimmed / over) et l'intro encore non passable
+-- bloquent ; une animation en cours (busyUntil) ne bloque JAMAIS (un nouveau tour termine aussitôt les animations du précédent : scene.cues).
+function BattleLayout.inputOpen(state)
+	if type(state) ~= "table" then
+		return true
+	end
+	if state.dimmed == true or state.over == true then
+		return false
+	end
+	if isNum(state.introUntil) and isNum(state.now) and state.now < state.introUntil then
+		return false
+	end
+	return true
 end
 
 -- Cadence d'un tour : instants (s) de chacun des `n` coups d'un tour (0,6 s d'écart à 1x), la durée totale reste <= 3 coups x 0,6 + MAX_ANIM.
@@ -651,14 +829,22 @@ end
 
 -- Rectangles des `n` pastilles (au plus MAX_PILLS) d'un camp : camp 2 (adversaire) sous l'ordre du tour, alignées à droite sous la carte ; camp 1 (joueur) au-dessus de
 -- sa carte, alignées à gauche. `R` = BattleLayout.rects(...). Chaque rectangle fait PILL_W x PILL_H (>= 44 px de haut) et sert aussi de zone tactile.
-function BattleLayout.pillRects(side, R, n)
+-- `variant` (facultatif, 1 par défaut) : 2 = rangée à côté de la carte (à droite de la carte adverse, à gauche de la carte du joueur), repli des petits écrans
+-- où la place au-dessus / au-dessous de la carte est prise.
+function BattleLayout.pillRects(side, R, n, variant)
 	local count = clamp(int(n, 0), 0, BattleLayout.MAX_PILLS)
 	local W, H, G = BattleLayout.PILL_W, BattleLayout.PILL_H, BattleLayout.PILL_GAP
 	local out = {}
 	for i = 1, count do
 		if side == 2 then
-			local right = R.foeCard.x + R.foeCard.w
-			out[i] = rect(right - i * W - (i - 1) * G, R.queue.y + R.queue.h + G, W, H)
+			if variant == 2 then
+				out[i] = rect(R.foeCard.x + R.foeCard.w + G + (i - 1) * (W + G), R.foeCard.y, W, H)
+			else
+				local right = R.foeCard.x + R.foeCard.w
+				out[i] = rect(right - i * W - (i - 1) * G, R.queue.y + R.queue.h + G, W, H)
+			end
+		elseif variant == 2 then
+			out[i] = rect(R.meCard.x - i * (W + G), R.meCard.y + R.meCard.h - H, W, H)
 		else
 			out[i] = rect(R.meCard.x + (i - 1) * (W + G), R.meCard.y - G - H, W, H)
 		end
@@ -693,13 +879,19 @@ function BattleLayout.pillLayout(R, nFoe, nMe)
 	end
 	for _, side in ipairs({ 2, 1 }) do
 		local n = clamp(int(side == 2 and nFoe or nMe, 0), 0, BattleLayout.MAX_PILLS)
-		local all = BattleLayout.pillRects(side, R, BattleLayout.MAX_PILLS)
-		local cap = 0
-		for i = 1, BattleLayout.MAX_PILLS do
-			if free(all[i]) then
-				cap = i
-			else
-				break
+		local all, cap = nil, -1
+		for variant = 1, 2 do -- garde la variante qui offre le plus de place (la première en cas d'égalité)
+			local cand = BattleLayout.pillRects(side, R, BattleLayout.MAX_PILLS, variant)
+			local c = 0
+			for i = 1, BattleLayout.MAX_PILLS do
+				if free(cand[i]) then
+					c = i
+				else
+					break
+				end
+			end
+			if c > cap then
+				all, cap = cand, c
 			end
 		end
 		local shown = math.min(n, cap)
@@ -861,33 +1053,249 @@ function BattleLayout.soundKey(Config, key)
 	return key
 end
 
+---------------------------------------------------------------- audit des animations (2026-12-16) : séquencement d'un tour, retours de jeu, narration
+-- Une seule chronologie pour TOUT ce qui accompagne un tour (scène : élan, recul, nombres, chute K.O. ; sons ; effets de type de BattleUi) : jamais de décalage
+-- entre l'effet de type et l'élan, même en 2x / 3x (avant : les effets de type restaient sur 0,6 s fixes).
+BattleLayout.STEP = 0.6 -- écart entre deux coups (1x)
+BattleLayout.SPECIAL_STEP = 1.0 -- un spécial (effet de type de 1,2 s) occupe une case plus longue : le coup suivant ne le recouvre plus
+BattleLayout.IMPACT = 0.16 -- l'impact (recul, nombre, PV) arrive 0,16 s après le début de l'élan
+BattleLayout.HIT_SECONDS = 0.96 -- durée visible d'un coup : impact 0,16 s + nombre flottant 0,8 s (règle : un coup dure 0,6 à 1,2 s)
+BattleLayout.KO_DELAY = 0.3 -- la chute du pet K.O. commence après le recul (impact + 0,3 s)
+BattleLayout.KO_SECONDS = 0.35
+BattleLayout.TAIL = 0.2 -- marge après le dernier coup avant le remplacement d'une créature
+BattleLayout.TURN_MAX = 4 -- un tour complet ne dépasse jamais 4 s à 1x (référence §3.3) : au-delà, toute la chronologie est resserrée
+BattleLayout.END_WAIT_MAX = 3 -- l'écran de fin attend la fin des coups du dernier tour, au plus 3 s (« Passer » l'affiche aussitôt)
+
+-- Chronologie d'un tour : { items = { { index, cue, at, impact, ko, koAt } }, total } (secondes réelles, vitesse comprise). Un coup ou un soin occupe une case
+-- (STEP, SPECIAL_STEP pour un spécial) ; garde, changement et K.O. d'équipe se jouent au début de la case courante (comme avant). `ko` = la cible d'un coup tombe à
+-- 0 PV (champ `hp` du moteur) : sa chute est programmée à koAt. `total` = délai avant le remplacement d'une créature (dernier coup + TAIL, chute K.O. comprise).
+function BattleLayout.timeline(events, speed)
+	local items = {}
+	local t, lastEnd = 0, 0
+	for i, ev in ipairs(type(events) == "table" and events or {}) do
+		local cue = BattleLayout.cue(ev)
+		if cue then
+			local it = { index = i, cue = cue, at = t, impact = t + BattleLayout.IMPACT }
+			if cue.anim == "attack" then
+				lastEnd = math.max(lastEnd, t + BattleLayout.HIT_SECONDS)
+			end
+			if ev.t == "hit" and isNum(ev.hp) and ev.hp <= 0 then
+				it.ko = cue.target
+				it.koAt = it.impact + BattleLayout.KO_DELAY
+				lastEnd = math.max(lastEnd, it.koAt + BattleLayout.KO_SECONDS)
+			end
+			items[#items + 1] = it
+			if cue.anim == "attack" or cue.anim == "heal" then
+				t = t + (cue.special == true and BattleLayout.SPECIAL_STEP or BattleLayout.STEP)
+			end
+		end
+	end
+	local total = 0
+	if #items > 0 then
+		total = t + BattleLayout.TAIL -- comme avant : fin de la dernière case + 0,2 s
+		for _, it in ipairs(items) do
+			if it.koAt then
+				total = math.max(total, it.koAt + BattleLayout.KO_SECONDS)
+			end
+		end
+	end
+	-- jamais plus de TURN_MAX (1x) : resserrement proportionnel de toute la chronologie
+	local k = 1
+	if math.max(total, lastEnd) > BattleLayout.TURN_MAX then
+		k = BattleLayout.TURN_MAX / math.max(total, lastEnd)
+	end
+	local sp = isNum(speed) and clamp(speed, 1, 3) or 1
+	for _, it in ipairs(items) do
+		it.at = it.at * k / sp
+		it.impact = it.impact * k / sp
+		if it.koAt then
+			it.koAt = it.koAt * k / sp
+		end
+	end
+	return { items = items, total = total * k / sp, visible = math.max(total, lastEnd) * k / sp }
+end
+
+-- Réglages des retours de jeu (punch) : { flash, pop, shake = amplitude en px }. o = { punch (false = tout coupé, comportement d'avant), shake (false = pas de secousse),
+-- reduced (mobile : secousse à 60 %), reduceMotion (réglage « effets réduits partout », Config.REVEAL.forceReduced : ni secousse ni gonflement, flash conservé) }.
+BattleLayout.PUNCH = { shakeMax = 5, shakeSeconds = 0.22, mobileShake = 0.6, heavyFrac = 0.25, popHeavy = 1.35, popLight = 1.15, popSeconds = 0.14 }
+function BattleLayout.punchSettings(o)
+	local t = type(o) == "table" and o or {}
+	if t.punch == false then
+		return { on = false, flash = false, pop = false, shake = 0 }
+	end
+	local P = BattleLayout.PUNCH
+	local amp = P.shakeMax
+	if t.shake == false or t.reduceMotion == true then
+		amp = 0
+	elseif t.reduced == true then
+		amp = P.shakeMax * P.mobileShake
+	end
+	return { on = true, flash = true, pop = t.reduceMotion ~= true, shake = amp }
+end
+
+-- Poids d'un coup : "heavy" (spécial, super efficace, K.O., ou au moins 25 % des PV max de la cible), "light" (autre coup), nil (pas un coup).
+function BattleLayout.hitWeight(ev, maxHp)
+	if type(ev) ~= "table" or (ev.t ~= "hit" and ev.t ~= "splash") then
+		return nil
+	end
+	if ev.t == "splash" then
+		return "light"
+	end
+	local dmg = isNum(ev.dmg) and ev.dmg or 0
+	if ev.special == true or (isNum(ev.mul) and ev.mul >= 1.5 - 1e-9) or (isNum(ev.hp) and ev.hp <= 0) then
+		return "heavy"
+	end
+	if isNum(maxHp) and maxHp > 0 and dmg >= BattleLayout.PUNCH.heavyFrac * maxHp then
+		return "heavy"
+	end
+	return "light"
+end
+
+-- Amplitude de secousse (px) d'un coup : seulement les gros coups ; K.O. ou super efficace = pleine amplitude, autre gros coup = 70 % ; plafonnée à shakeMax.
+function BattleLayout.shakeAmp(weight, settings, ev)
+	local s = type(settings) == "table" and settings or {}
+	if weight ~= "heavy" or not isNum(s.shake) or s.shake <= 0 then
+		return 0
+	end
+	local strong = type(ev) == "table" and ((isNum(ev.hp) and ev.hp <= 0) or (isNum(ev.mul) and ev.mul >= 1.5 - 1e-9))
+	return math.min(BattleLayout.PUNCH.shakeMax, s.shake * (strong and 1 or 0.7))
+end
+
+-- Décalage (px) de la scène 3D à l'instant t d'une secousse de durée dur et d'amplitude amp : oscillation amortie, |dx|, |dy| <= amp <= shakeMax, nul hors de [0, dur[.
+-- Seul le monde 3D bouge (le ViewportFrame déborde de 5 px de chaque côté) : cartes, PV et boutons restent immobiles et lisibles.
+function BattleLayout.shakeOffset(t, dur, amp)
+	if not (isNum(t) and isNum(dur) and isNum(amp)) or dur <= 0 or amp <= 0 or t < 0 or t >= dur then
+		return 0, 0
+	end
+	local a = math.min(amp, BattleLayout.PUNCH.shakeMax)
+	local k = a * (1 - t / dur)
+	return clamp(math.sin(t * 71) * k, -a, a), clamp(math.cos(t * 53) * k * 0.6, -a, a)
+end
+
+-- Gonflement d'un nombre flottant à l'instant a (0..1) : taille de texte de base x (peak -> 1), ralentissement quadratique, jamais au-dessus de POP_MAX (22 px :
+-- aucun texte flottant du combat ne dépasse la taille des textes de la scène v3) ni en dessous de la taille de base.
+BattleLayout.POP_MAX = 22
+function BattleLayout.popSize(base, peak, a, small)
+	local b = isNum(base) and base or 18
+	local p = isNum(peak) and clamp(peak, 1, 1.5) or 1
+	local k = isNum(a) and clamp(a, 0, 1) or 1
+	local cap = math.min(BattleLayout.POP_MAX, small == true and BattleLayout.TEXT_MAX.mobile or BattleLayout.TEXT_MAX.pc)
+	return math.max(b, math.min(cap, b * (1 + (p - 1) * (1 - k) * (1 - k))))
+end
+
+-- Largeur estimée (px) d'une étiquette flottante (caractères UTF-8 x 0,62 x taille + 8), bornée 40..220.
+function BattleLayout.popupWidth(text, size)
+	local s = type(text) == "string" and text or ""
+	local n = 0
+	for i = 1, #s do
+		local b = string.byte(s, i)
+		if b < 128 or b >= 192 then
+			n = n + 1
+		end
+	end
+	local sz = isNum(size) and size or 18
+	return clamp(math.floor(n * sz * 0.62 + 8), 40, 220)
+end
+
+-- Position d'une étiquette flottante (centre x, y ; largeur w, hauteur h ; elle monte de `rise` px) : déplacée pour que TOUT son trajet reste dans la zone utile et
+-- ne recouvre ni une carte de PV, ni la grille d'actions, ni la narration (les effets ne masquent jamais les barres de vie). Retourne x, y corrigés.
+function BattleLayout.popupBox(R, x, y, w, h, rise)
+	if type(R) ~= "table" or type(R.area) ~= "table" or not (isNum(x) and isNum(y)) then
+		return x, y
+	end
+	local ww, hh, rr = isNum(w) and w or 120, isNum(h) and h or 32, isNum(rise) and math.max(0, rise) or 0
+	local obstacles = {}
+	for _, o in ipairs({ R.foeCard, R.meCard, R.grid, R.fullLog }) do
+		if type(o) == "table" then
+			obstacles[#obstacles + 1] = o
+		end
+	end
+	local a = R.area
+	local function box(cx, cy)
+		return rect(cx - ww / 2, cy - rr - hh / 2, ww, hh + rr)
+	end
+	local function fit(cx, cy)
+		local cx2 = clamp(cx, a.x + ww / 2, math.max(a.x + ww / 2, a.x + a.w - ww / 2))
+		local cy2 = clamp(cy, a.y + rr + hh / 2, math.max(a.y + rr + hh / 2, a.y + a.h - hh / 2))
+		return cx2, cy2
+	end
+	local function clear(cx, cy)
+		local b = box(cx, cy)
+		for _, o in ipairs(obstacles) do
+			if BattleLayout.overlap(b, o) then
+				return false
+			end
+		end
+		return true
+	end
+	local cx, cy = fit(x, y)
+	if clear(cx, cy) then
+		return cx, cy
+	end
+	-- candidats : au-dessus / au-dessous / à gauche / à droite de chaque obstacle touché ; le plus proche qui est libre et dans la zone
+	local best, bestD
+	for _, o in ipairs(obstacles) do
+		local cands = {
+			{ cx, o.y - 2 - hh / 2 }, { cx, o.y + o.h + 2 + rr + hh / 2 },
+			{ o.x - 2 - ww / 2, cy }, { o.x + o.w + 2 + ww / 2, cy },
+		}
+		for _, c in ipairs(cands) do
+			local fx, fy = fit(c[1], c[2])
+			if clear(fx, fy) then
+				local d = (fx - x) * (fx - x) + (fy - y) * (fy - y)
+				if bestD == nil or d < bestD then
+					best, bestD = { fx, fy }, d
+				end
+			end
+		end
+	end
+	if best then
+		return best[1], best[2]
+	end
+	return cx, cy
+end
+
+-- Machine à écrire à TEMPS RÉEL : nombre de coupures affichées après `elapsed` secondes (vitesse comprise). À 30 FPS la ligne finit à la même heure qu'à 60 FPS
+-- (avant : une étape par image, donc une ligne deux fois plus lente sur un téléphone à 30 FPS).
+function BattleLayout.typeIndex(elapsed, n, speed)
+	local count = isNum(n) and math.max(0, math.floor(n)) or 0
+	if count == 0 then
+		return 0
+	end
+	local sp = isNum(speed) and clamp(speed, 1, 3) or 1
+	local e = isNum(elapsed) and math.max(0, elapsed) or 0
+	return clamp(math.floor(e * sp / BattleLayout.TYPE_STEP) + 1, 1, count)
+end
+
+-- Attente de l'écran de fin : temps restant des coups du dernier tour (busyUntil - now), entre 0 et END_WAIT_MAX.
+function BattleLayout.endWait(busyUntil, now)
+	if not (isNum(busyUntil) and isNum(now)) then
+		return 0
+	end
+	return clamp(busyUntil - now, 0, BattleLayout.END_WAIT_MAX)
+end
+
 -- Son de chaque action d'un tour : attaque = son du type de l'attaquant (Config.ATK_SOUND), spécial = special_hit, changement de pet = click. Soin, garde, K.O., étourdissement :
 -- aucun son n'existe dans Config.SOUNDS, donc silence (rien d'inventé). opts = { typeOf = fn(espèce) -> type, speed, attackSounds = false pour laisser les effets de type jouer
--- les attaques }. Retourne { { at = secondes, key, kind } } aux mêmes instants que les animations de BattleScene.cues (un coup ou un soin tous les 0,6 s à 1x).
+-- les attaques }. Retourne { { at = secondes, key, kind } } aux mêmes instants que les animations de BattleScene.cues (BattleLayout.timeline : un coup ou un soin tous
+-- les 0,6 s à 1x, 1,0 s après un spécial).
 function BattleLayout.soundPlan(Config, events, opts)
 	local o = type(opts) == "table" and opts or {}
 	local out = {}
-	local step = BattleLayout.animSeconds(0.6, o.speed)
-	local k = 0
-	for _, ev in ipairs(type(events) == "table" and events or {}) do
-		local cue = BattleLayout.cue(ev)
-		if cue then
-			local at = step * k
-			local key, kind
-			if cue.anim == "attack" and cue.special == true then
-				key, kind = BattleLayout.soundKey(Config, "special_hit"), "special"
-			elseif cue.anim == "attack" and ev.t == "hit" and o.attackSounds ~= false then
-				local typ = type(o.typeOf) == "function" and o.typeOf(ev.p) or nil
-				key, kind = BattleLayout.soundKey(Config, type(Config) == "table" and type(Config.ATK_SOUND) == "table" and Config.ATK_SOUND[typ] or nil), "attack"
-			elseif cue.anim == "swap" and ev.forced ~= true then
-				key, kind = BattleLayout.soundKey(Config, "click"), "swap"
-			end
-			if key then
-				out[#out + 1] = { at = at, key = key, kind = kind }
-			end
-			if cue.anim == "attack" or cue.anim == "heal" then
-				k = k + 1
-			end
+	local tl = BattleLayout.timeline(events, o.speed)
+	for _, it in ipairs(tl.items) do
+		local ev, cue = events[it.index], it.cue
+		local key, kind
+		if cue.anim == "attack" and cue.special == true then
+			key, kind = BattleLayout.soundKey(Config, "special_hit"), "special"
+		elseif cue.anim == "attack" and ev.t == "hit" and o.attackSounds ~= false then
+			local typ = type(o.typeOf) == "function" and o.typeOf(ev.p) or nil
+			key, kind = BattleLayout.soundKey(Config, type(Config) == "table" and type(Config.ATK_SOUND) == "table" and Config.ATK_SOUND[typ] or nil), "attack"
+		elseif cue.anim == "swap" and ev.forced ~= true then
+			key, kind = BattleLayout.soundKey(Config, "click"), "swap"
+		end
+		if key then
+			out[#out + 1] = { at = it.at, key = key, kind = kind }
 		end
 	end
 	return out
@@ -940,7 +1348,7 @@ end
 -- Coût estimé (instances) de la scène : interface + monde. Les constantes suivent BattleScene (un test compare à la construction réelle).
 BattleLayout.COST = {
 	gui = 6, -- racine, fond de ciel, dégradé, viewport, filtre d'assombrissement, caméra
-	card = 14, -- cadre, coin, contour, bandeau de couleur, icône (texte + image), nom, niveau, barre (4), texte de PV ou contexte
+	card = 16, -- cadre, coin, contour, bandeau de couleur, icône (texte + image), nom, niveau, barre (4), texte de PV ou contexte ; + 2 dégradés (carte, PV : retours Studio 4)
 	dot = 2, -- point + coin
 	pip = 2,
 	button = 4, -- bouton, coin, contour, étiquette de charge
@@ -958,6 +1366,8 @@ BattleLayout.COST = {
 	popup = 1, -- nombre flottant ou message de type (une étiquette), au plus MAX_POPUPS simultanés
 	queue = 11, -- ordre du tour : étiquette + 3 pastilles (cadre, coin, emoji)
 	speedBtns = 6, -- vitesse et saut (bouton, coin, contour chacun)
+	stand = 1, -- retours Studio 4 : un segment de gradins (bloc) derrière l'arène
+	banner = 1, -- une bannière à la couleur du type adverse, posée sur un segment de gradins
 }
 BattleLayout.MAX_POPUPS = 6
 
@@ -968,8 +1378,8 @@ BattleLayout.MAX_POPUPS = 6
 BattleLayout.MODEL_MAX_INSTANCES = 48 -- instances d'un modèle cloné (Model + 40 Parts + quelques maillages)
 BattleLayout.MODEL_RESERVE = BattleLayout.MAX_POPUPS * BattleLayout.COST.popup + BattleLayout.COST.swapPanel + BattleLayout.MAX_DOTS * BattleLayout.COST.swapRow + BattleLayout.COST.tip + BattleLayout.COST.flash
 BattleLayout.MODEL_K = 3 / 1.7 -- hauteur de combat = hauteur au monde (Config.petTargetHeight) x MODEL_K : un pet Commun « Normal » mesure 3 studs, comme la créature procédurale
-BattleLayout.MODEL_MIN_H = 2.2
-BattleLayout.MODEL_MAX_H = 4.5 -- jamais plus large que le socle
+BattleLayout.MODEL_MIN_H = 2.4
+BattleLayout.MODEL_MAX_H = 4.0 -- v3 : écart de taille apparente réduit (2,4 à 4 studs) ; jamais plus haut que le cadrage de la caméra (CAMERA.petTop)
 
 -- Vrai si un modèle de `n` instances peut être posé : n valide, n <= MODEL_MAX_INSTANCES et used + n + MODEL_RESERVE <= cap.
 function BattleLayout.modelFits(n, used, cap)
@@ -1008,6 +1418,22 @@ function BattleLayout.modelScale(measured, target)
 	return f
 end
 
+-- Garde-fou d'emprise (audit modèles) : modelScale ne regarde que la hauteur ; un modèle plat ou couché (grenouille aux pattes étalées) aurait la bonne
+-- hauteur et une emprise géante. Retourne le facteur f réduit pour que la plus grande arête horizontale (sx, sz mesurées AVANT mise à l'échelle) reste
+-- <= MODEL_SPAN_RATIO x target. f nil ou mesure absurde : nil (repli). Pur, testé.
+BattleLayout.MODEL_SPAN_RATIO = 3
+function BattleLayout.modelSpanCap(f, sx, sz, target)
+	if not (isNum(f) and isNum(target)) or f <= 0 or target <= 0 then
+		return nil
+	end
+	local span = math.max(isNum(sx) and sx or 0, isNum(sz) and sz or 0)
+	local maxSpan = target * BattleLayout.MODEL_SPAN_RATIO
+	if span * f > maxSpan and span > 0 then
+		f = maxSpan / span
+	end
+	return f
+end
+
 -- Plan de la scène selon l'appareil : { pillars, beams, bob, decor, estimate }. `reduced` (mobile) : moitié du décor, ni faisceaux ni balancement.
 -- Le décor (piliers ou touffes) est réduit jusqu'à tenir sous MAX_INSTANCES, avec une marge de 20 instances pour les remplacements de créature.
 function BattleLayout.plan(opts)
@@ -1018,8 +1444,10 @@ function BattleLayout.plan(opts)
 	local C = BattleLayout.COST
 	local beams = not reduced
 	local decor = reduced and 6 or 12
+	local stands, banners = 0, 0 -- retours Studio 4 : gradins et bannières, ajoutés EN DERNIER dans ce qui reste du budget (mobile : moins de segments)
 	local function estimate(n)
 		local e = C.gui + 2 * C.card + (nMe + nFoe) * C.dot + BattleLayout.CHARGE_MAX * C.pip + 4 * C.button + C.log + C.swapPanel + nMe * C.swapRow + 2 * BattleLayout.MAX_PILLS * C.pill + C.tip + C.flash + C.queue + C.speedBtns + C.ground + 2 * C.pedestal + 2 * C.puppet + n * C.pillar + BattleLayout.MAX_POPUPS * C.popup
+		e = e + stands * C.stand + banners * C.banner
 		if beams then
 			e = e + 2 * C.beam
 		end
@@ -1032,7 +1460,57 @@ function BattleLayout.plan(opts)
 	if estimate(decor) > budget then
 		beams = false
 	end
-	return { pillars = decor, beams = beams, bob = not reduced, decor = decor, reduced = reduced, estimate = estimate(decor), cap = BattleLayout.MAX_INSTANCES }
+	if reduced then -- mobile : jamais plus de décor ni plus coûteux que la version complète (mêmes équipes)
+		local full = BattleLayout.plan({ units1 = nMe, units2 = nFoe })
+		decor = math.min(decor, full.decor)
+		budget = math.min(budget, full.estimate - 1)
+	end
+	local wantStands = reduced and 3 or 5
+	while stands < wantStands and estimate(decor) + C.stand <= budget do
+		stands = stands + 1
+	end
+	while banners < stands and estimate(decor) + C.banner <= budget do
+		banners = banners + 1
+	end
+	return { pillars = decor, beams = beams, bob = not reduced, decor = decor, stands = stands, banners = banners, reduced = reduced, estimate = estimate(decor), cap = BattleLayout.MAX_INSTANCES }
+end
+
+-- Retours Studio 4 : gradins en arc derrière le décor (R = 40) : { { x, z, w, rot } } (rot = rotation Y en degrés, face au centre), déterministe, 0 à 8.
+function BattleLayout.standSpots(n)
+	local out = {}
+	local count = clamp(int(n, 0) or 0, 0, 8)
+	for i = 1, count do
+		local t = count == 1 and 0.5 or (i - 1) / (count - 1)
+		local deg = 205 + 130 * t
+		local ang = math.rad(deg)
+		local R = 40
+		out[i] = { x = math.floor(math.cos(ang) * R * 100 + 0.5) / 100, z = math.floor(math.sin(ang) * R * 100 + 0.5) / 100 - 4, w = math.floor(2 * R * math.sin(math.rad(130 / math.max(1, count) / 2)) * 100 + 0.5) / 100 + 1, rot = 90 - deg }
+	end
+	return out
+end
+
+-- Ambiance de l'arène selon le TYPE du pet adverse (retours Studio 4) : le ciel, la lumière et les bannières prennent sa couleur, sans changer le sol
+-- (sable du colisée, herbe de la tour : repère du mode conservé). Mélange borné (ciel haut 30 %, bas 12 %, lumière 10 %). Type inconnu : palette d'origine.
+local function mix(a, b, k)
+	return { math.floor(a[1] + (b[1] - a[1]) * k + 0.5), math.floor(a[2] + (b[2] - a[2]) * k + 0.5), math.floor(a[3] + (b[3] - a[3]) * k + 0.5) }
+end
+function BattleLayout.ambience(ground, typ)
+	local base = BattleLayout.palette(ground)
+	local out = {}
+	for k, v in pairs(base) do
+		out[k] = v
+	end
+	local tc = BattleLayout.TYPE_COLOR[typ]
+	if tc then
+		out.skyTop = mix(base.skyTop, tc, 0.3)
+		out.skyBottom = mix(base.skyBottom, tc, 0.12)
+		out.light = mix(base.light, tc, 0.1)
+		out.banner = tc
+	else
+		out.banner = base.rim
+	end
+	out.stand = mix(base.rim, { 60, 52, 48 }, 0.35)
+	return out
 end
 
 -- Positions des éléments de décor (piliers du colisée ou touffes d'herbe) en arc derrière les socles : { { x, z, h } } (studs), déterministe.
@@ -1095,6 +1573,386 @@ function BattleLayout.mobSpot(sc)
 	end
 	local p = isNum(sc.pedestal) and sc.pedestal or 3.2
 	return { x = sc.foe.x - p * 0.9, z = sc.foe.z - p * 2.6, lookX = sc.me.x, lookZ = sc.me.z }
+end
+
+---------------------------------------------------------------- v3 : proportions des pets en combat (même taille apparente raisonnable pour tous)
+
+-- Emprise au sol maximale d'un pet en combat (studs) : le diamètre du socle (6,4) moins une marge. S'applique APRÈS modelSpanCap (règle commune « 3 x la hauteur »).
+BattleLayout.MODEL_SPAN_MAX = 6
+function BattleLayout.battleSpanCap(f, sx, sz)
+	if not isNum(f) or f <= 0 then
+		return nil
+	end
+	local span = math.max(isNum(sx) and sx or 0, isNum(sz) and sz or 0)
+	if span > 0 and span * f > BattleLayout.MODEL_SPAN_MAX then
+		return BattleLayout.MODEL_SPAN_MAX / span
+	end
+	return f
+end
+
+-- Échelle de la créature procédurale (repli sans modèle) : la taille du pet (Config.SIZES, 0,8 à 1,4 au monde) est resserrée à 0,9 à 1,15 en combat.
+BattleLayout.PUPPET_SCALE = { min = 0.9, max = 1.15 }
+function BattleLayout.puppetScale(s)
+	local v = isNum(s) and s or 1
+	return clamp(v, BattleLayout.PUPPET_SCALE.min, BattleLayout.PUPPET_SCALE.max)
+end
+
+---------------------------------------------------------------- v3 : narration (une ligne, machine à écrire) et fin de combat sobre
+
+-- Dernière ligne non vide d'une liste (ou le texte lui-même) : la narration n'affiche qu'UNE ligne à la fois.
+function BattleLayout.lastLine(lines)
+	if type(lines) == "string" then
+		return lines
+	end
+	if type(lines) ~= "table" then
+		return ""
+	end
+	for i = #lines, 1, -1 do
+		if type(lines[i]) == "string" and lines[i] ~= "" then
+			return lines[i]
+		end
+	end
+	return ""
+end
+
+-- Effet machine à écrire : positions de coupure (octets) d'un texte UTF-8, une par caractère (jamais au milieu d'un caractère accentué ou d'un emoji),
+-- au plus TYPE_MAX_STEPS étapes (les textes longs avancent par paquets). La dernière position est toujours la longueur du texte.
+BattleLayout.TYPE_STEP = 0.018 -- secondes par étape
+BattleLayout.TYPE_MAX_STEPS = 30 -- donc au plus ~0,55 s pour une ligne entière
+function BattleLayout.typeCuts(text)
+	local t = type(text) == "string" and text or ""
+	local n = #t
+	local starts = {}
+	local i = 1
+	while i <= n do
+		local b = string.byte(t, i)
+		local len = 1
+		if b >= 240 then
+			len = 4
+		elseif b >= 224 then
+			len = 3
+		elseif b >= 192 then
+			len = 2
+		end
+		i = i + len
+		starts[#starts + 1] = math.min(n, i - 1)
+	end
+	local cuts = {}
+	local count = #starts
+	if count == 0 then
+		return cuts
+	end
+	local steps = math.min(count, BattleLayout.TYPE_MAX_STEPS)
+	for k = 1, steps do
+		local idx = math.max(1, math.floor(k * count / steps + 0.5))
+		cuts[#cuts + 1] = starts[idx]
+	end
+	cuts[#cuts] = n
+	return cuts
+end
+
+-- Fin de combat sobre : au plus 3 lignes (titre « Victoire » / « Défaite », puis les récompenses regroupées sur 2 lignes séparées par « · »). Lignes vides ignorées.
+function BattleLayout.endSummary(lines)
+	local list = {}
+	for _, l in ipairs(type(lines) == "table" and lines or {}) do
+		if type(l) == "string" and l ~= "" then
+			list[#list + 1] = l
+		end
+	end
+	if #list <= 3 then
+		return list
+	end
+	local rest = #list - 1
+	local half = math.ceil(rest / 2)
+	local a, b = {}, {}
+	for i = 2, #list do
+		if i - 1 <= half then
+			a[#a + 1] = list[i]
+		else
+			b[#b + 1] = list[i]
+		end
+	end
+	return { list[1], table.concat(a, " · "), table.concat(b, " · ") }
+end
+
+---------------------------------------------------------------- v3 : écran de choix d'équipe (3 emplacements, cartes de pets, Auto, Combattre)
+
+BattleLayout.TEAM_SIZE = 3
+BattleLayout.NAME_MAX = 10 -- nom court sur les cartes (caractères)
+
+-- Nom court : au plus `max` caractères (UTF-8), « … » si coupé.
+function BattleLayout.shortName(name, max)
+	local s = type(name) == "string" and name or "?"
+	local m = isNum(max) and math.max(2, math.floor(max)) or BattleLayout.NAME_MAX
+	local cuts = {}
+	local i, n = 1, #s
+	while i <= n do
+		local b = string.byte(s, i)
+		local len = (b >= 240 and 4) or (b >= 224 and 3) or (b >= 192 and 2) or 1
+		i = i + len
+		cuts[#cuts + 1] = i - 1
+	end
+	if #cuts <= m then
+		return s
+	end
+	return string.sub(s, 1, cuts[m - 1]) .. "…"
+end
+
+-- Cartes de l'écran d'équipe, triées par puissance décroissante (à égalité : emplacement croissant). opts = { Config, Battle, team = { emplacements choisis } }.
+-- slots = état client (st.slots : { k = "p", p, s, m, x }). Puissance = Battle.power de l'unité de combat (même calcul que le serveur : Battle.unit) ; niveau idem.
+-- Chaque carte : { slot, p, name, icon, level, power, selected, pick = rang dans l'équipe ou nil }.
+function BattleLayout.teamCards(slots, opts)
+	local o = type(opts) == "table" and opts or {}
+	local Config, Battle = o.Config, o.Battle
+	local team = type(o.team) == "table" and o.team or {}
+	local rank = {}
+	for k, v in ipairs(team) do
+		rank[v] = k
+	end
+	local out = {}
+	if type(slots) ~= "table" or type(Config) ~= "table" or type(Config.PETS) ~= "table" then
+		return out
+	end
+	local maxSlot = isNum(o.max) and o.max or 200
+	for i = 1, maxSlot do
+		local sl = slots[i]
+		if type(sl) == "table" and sl.k == "p" and Config.PETS[sl.p] then
+			local def = Config.PETS[sl.p]
+			local level, power = 1, 0
+			if type(Battle) == "table" and type(Battle.unit) == "function" then
+				local ok, u = pcall(Battle.unit, Config, sl)
+				if ok and type(u) == "table" then
+					level = int(u.level, 1)
+					if type(Battle.power) == "function" then
+						local okP, pw = pcall(Battle.power, u)
+						power = (okP and isNum(pw)) and math.floor(pw) or 0
+					end
+				end
+			end
+			local typ = type(Battle) == "table" and type(Battle.SPECIES_TYPE) == "table" and Battle.SPECIES_TYPE[sl.p] or nil
+			local icon = type(Battle) == "table" and type(Battle.TYPE_EMOJI) == "table" and typ and Battle.TYPE_EMOJI[typ] or ""
+			out[#out + 1] = { slot = i, p = sl.p, name = BattleLayout.shortName(def.name), fullName = def.name, icon = icon or "", type = typ, level = level, power = power,
+				selected = rank[i] ~= nil, pick = rank[i] }
+		end
+	end
+	table.sort(out, function(a, b)
+		if a.power ~= b.power then
+			return a.power > b.power
+		end
+		return a.slot < b.slot
+	end)
+	return out
+end
+
+-- Meilleure équipe (bouton « Auto ») : les `size` cartes les plus puissantes (emplacements, ordre de puissance décroissante).
+function BattleLayout.autoTeam(cards, size)
+	local n = isNum(size) and clamp(math.floor(size), 1, 6) or BattleLayout.TEAM_SIZE
+	local out = {}
+	for _, c in ipairs(type(cards) == "table" and cards or {}) do
+		if #out >= n then
+			break
+		end
+		if type(c) == "table" and isNum(c.slot) then
+			out[#out + 1] = c.slot
+		end
+	end
+	return out
+end
+
+-- Bouton « Combattre » : actif seulement si l'équipe compte au moins un pet ; sinon message d'aide (et rien n'est envoyé).
+function BattleLayout.fightState(team, nCards)
+	local n = type(team) == "table" and #team or 0
+	if n >= 1 then
+		return { enabled = true, help = n < BattleLayout.TEAM_SIZE and ("Équipe : " .. n .. "/" .. BattleLayout.TEAM_SIZE .. " · touche une carte pour ajouter") or ("Équipe complète (" .. n .. "/" .. BattleLayout.TEAM_SIZE .. ")") }
+	end
+	if isNum(nCards) and nCards < 1 then
+		return { enabled = false, help = "Fais d'abord éclore un pet !" }
+	end
+	return { enabled = false, help = "Choisis au moins 1 pet (touche une carte ou « Auto »)" }
+end
+
+-- Disposition de l'écran d'équipe dans un cadre w x h (pixels, relatif au cadre) : 3 emplacements + « Auto » en haut, liste des cartes au milieu, aide, puis
+-- rangée du bas (étage ‹ › et « Combattre »), rangée au-dessus (Défense, Classé). Tous les boutons >= 44 px, aucun chevauchement (testé).
+-- Retourne { slots = { r1, r2, r3 }, auto, list, help, prev, floor, next, fight, defense, ranked, cols, cardW, cardH }.
+function BattleLayout.teamRects(w, h)
+	local W = isNum(w) and math.max(240, math.floor(w)) or 340
+	local H = isNum(h) and math.max(228, math.floor(h)) or 300
+	local g, bh = BattleLayout.GAP, BattleLayout.MIN_TOUCH
+	local out = {}
+	local autoW = 64
+	local slotH = 56
+	local sw = math.floor((W - autoW - 3 * g) / 3)
+	out.slots = {}
+	for i = 1, 3 do
+		out.slots[i] = rect((i - 1) * (sw + g), 0, sw, slotH)
+	end
+	out.auto = rect(W - autoW, 0, autoW, slotH)
+	out.prev = rect(0, H - bh, bh, bh)
+	out.floor = rect(bh + 2, H - bh, 84, bh)
+	out.next = rect(bh + 88, H - bh, bh, bh)
+	local fx = bh * 2 + 88 + g
+	out.fight = rect(fx, H - bh, W - fx, bh)
+	out.defense = rect(0, H - 2 * bh - g, math.floor((W - g) / 2), bh)
+	out.ranked = rect(out.defense.w + g, H - 2 * bh - g, W - out.defense.w - g, bh)
+	out.help = rect(0, out.defense.y - g - 16, W, 16)
+	local ly = slotH + g
+	out.list = rect(0, ly, W, math.max(bh, out.help.y - g - ly))
+	out.cols = W >= 440 and 4 or 3
+	out.cardW = math.floor((W - 12 - (out.cols - 1) * g) / out.cols) -- 12 px : barre de défilement
+	out.cardH = 48
+	return out
+end
+
+---------------------------------------------------------------- Menu « Choisis ton combat » (retours Studio 4, 2026-12-17)
+-- Avant de composer l'équipe, le joueur VOIT et CHOISIT son combat : une carte par combat disponible (tour à l'étage choisi, classé), avec l'adversaire, la
+-- rareté et la puissance adverses, une difficulté lisible (comparaison de puissance + niveau de l'IA), la récompense prévue et la puissance conseillée.
+-- Pur (aucune instance) : BattleUi dessine ; le serveur revalide tout (towerStart / liveQueue). Les montants sont des APERÇUS (« ≈ »).
+BattleLayout.DIFFICULTY = {
+	{ min = 1.25, key = "easy", label = "Facile", rgb = { 91, 227, 125 } },
+	{ min = 0.95, key = "fair", label = "Équilibré", rgb = { 255, 210, 63 } },
+	{ min = 0.75, key = "hard", label = "Difficile", rgb = { 255, 150, 60 } },
+	{ min = 0, key = "extreme", label = "Très difficile", rgb = { 255, 99, 99 } },
+}
+-- Libellé du niveau de l'IA adverse (Battle.towerAI / Battle.AI_PVP) : « novice » au bas de la tour, « experte » en haut et en classé.
+function BattleLayout.aiLabel(skill)
+	local s = isNum(skill) and skill or 0
+	if s >= 0.7 then
+		return "IA experte"
+	elseif s >= 0.35 then
+		return "IA rusée"
+	elseif s >= 0.2 then
+		return "IA attentive"
+	end
+	return "IA novice"
+end
+-- Difficulté d'après le rapport de puissance (équipe du joueur / équipe adverse), corrigé par le niveau de l'IA (jusqu'à -15 % au niveau maximal).
+function BattleLayout.difficulty(myPower, foePower, skill)
+	local mine = isNum(myPower) and math.max(0, myPower) or 0
+	local foe = isNum(foePower) and math.max(1, foePower) or 1
+	local sk = isNum(skill) and clamp(skill, 0, 1) or 0
+	local ratio = (mine / foe) * (1 - 0.15 * sk)
+	for _, d in ipairs(BattleLayout.DIFFICULTY) do
+		if ratio >= d.min then
+			return { key = d.key, label = d.label, rgb = d.rgb, ratio = ratio }
+		end
+	end
+	local last = BattleLayout.DIFFICULTY[#BattleLayout.DIFFICULTY]
+	return { key = last.key, label = last.label, rgb = last.rgb, ratio = ratio }
+end
+local function teamPowerOf(Battle, team)
+	local sum = 0
+	if type(Battle) == "table" and type(Battle.power) == "function" and type(team) == "table" then
+		for _, u in ipairs(team) do
+			local ok, pw = pcall(Battle.power, u)
+			if ok and isNum(pw) then
+				sum = sum + pw
+			end
+		end
+	end
+	return math.floor(sum)
+end
+-- ctx = { Config, Battle, Rewards (BattleRewards, facultatif), fmt (format des nombres, facultatif), best, floor, income, teamPower,
+--         fightsLeft, repeatsLeft, pvp = { trophies, fightsLeft, hasDefense } }
+-- Retour : liste de cartes { id = "tower" | "pvp", icon, title, foe, lines = { texte... }, reward, difficulty = {label, rgb}, recommend, enabled, note, floor }
+function BattleLayout.fightMenu(ctx)
+	local c = type(ctx) == "table" and ctx or {}
+	local Config, Battle = c.Config, c.Battle
+	local fmt = type(c.fmt) == "function" and c.fmt or function(n)
+		return tostring(math.floor(n))
+	end
+	local out = {}
+	if type(Config) ~= "table" or type(Config.TOWER) ~= "table" then
+		return out
+	end
+	local TW = Config.TOWER
+	local best = int(c.best, 0) or 0
+	local top = math.min(TW.floors, best + 1)
+	local floor = clamp(int(c.floor, top) or top, 1, top)
+	local income = isNum(c.income) and math.max(0, c.income) or 0
+	local mine = isNum(c.teamPower) and c.teamPower or 0
+	-- 1) Tour des Dresseurs, étage choisi (‹ › dans la carte)
+	local first = floor > best
+	local foeTeam
+	if type(Battle) == "table" and type(Battle.towerTeam) == "function" then
+		local ok, t = pcall(Battle.towerTeam, Config, floor)
+		foeTeam = ok and t or nil
+	end
+	local foePower = teamPowerOf(Battle, foeTeam)
+	local skill = (type(Battle) == "table" and type(Battle.towerAI) == "function") and Battle.towerAI(floor).skill or 0
+	local tierI = type(Config.towerTier) == "function" and Config.towerTier(floor) or 1
+	local tierName = (Config.TIERS and Config.TIERS[tierI] and Config.TIERS[tierI].name) or "?"
+	local boss = TW.bosses and TW.bosses[floor] ~= nil
+	local coins
+	if type(c.Rewards) == "table" and type(c.Rewards.makeCard) == "function" then
+		local ok, card = pcall(c.Rewards.makeCard, Config, "coins", { floor = floor, income = income, mode = first and "first" or "repeat" })
+		coins = ok and type(card) == "table" and card.amount or nil
+	end
+	local reward = (first and "1re victoire : 3 cartes au choix" or "Répétition : 3 cartes au choix") .. (coins and (" · ≈ " .. fmt(coins) .. " pièces") or "")
+	if boss and first then
+		reward = reward .. " · œuf garanti"
+	end
+	local left = first and (int(c.fightsLeft, 0) or 0) or (int(c.repeatsLeft, 0) or 0)
+	local diff = BattleLayout.difficulty(mine, foePower, skill)
+	out[#out + 1] = {
+		id = "tower", icon = boss and "👑" or "🗼", floor = floor, top = top,
+		title = "Tour · étage " .. floor .. (boss and " (boss)" or ""),
+		foe = (type(Config.towerFoeName) == "function" and Config.towerFoeName(floor) or ("Dresseur " .. floor)) .. " · " .. tierName,
+		difficulty = diff, ai = BattleLayout.aiLabel(skill),
+		recommend = "Puissance conseillée : " .. fmt(foePower) .. " (ton équipe : " .. fmt(mine) .. ")",
+		reward = reward,
+		enabled = left > 0, note = left > 0 and ((first and "Combats restants : " or "Répétitions récompensées : ") .. left) or (first and "Plus de combats aujourd'hui" or "Répétitions du jour épuisées (combat sans récompense)"),
+		canPrev = floor > 1, canNext = floor < top,
+	}
+	if not first and left <= 0 then
+		out[#out].enabled = true -- une répétition reste jouable (le serveur la refuse ou la joue sans récompense : il décide)
+	end
+	-- 2) Classé (défense enregistrée d'un autre joueur, IA experte qui joue SON ordre)
+	local pv = type(c.pvp) == "table" and c.pvp or {}
+	local trophies = int(pv.trophies, 0) or 0
+	local pleft = int(pv.fightsLeft, 0) or 0
+	local nextTier
+	local seasons = Config.LEAGUE_SEASON and Config.LEAGUE_SEASON.rewards or (Config.PVP and Config.PVP.rewards) or {}
+	for _, r in ipairs(seasons) do
+		if type(r) == "table" and isNum(r.trophies) and r.trophies > trophies and nextTier == nil then
+			nextTier = r
+		end
+	end
+	local pvpReward = "Victoire : +10 à +40 trophées · défaite : -" .. tostring((Config.PVP and Config.PVP.loss) or 15)
+	if nextTier then
+		local sc = type(Config.seasonCoins) == "function" and Config.seasonCoins(nextTier, income) or 0
+		pvpReward = pvpReward .. " · fin de saison à " .. nextTier.trophies .. " : " .. (sc > 0 and ("≈ " .. fmt(sc) .. " pièces + ") or "") .. "œuf"
+	end
+	local pskill = (type(Battle) == "table" and type(Battle.AI_PVP) == "table" and Battle.AI_PVP.skill) or 0.8
+	out[#out + 1] = {
+		id = "pvp", icon = "🏆",
+		title = "Classé · " .. trophies .. " trophées",
+		foe = "Défense d'un joueur de ton niveau",
+		difficulty = BattleLayout.difficulty(1, 1, pskill), ai = BattleLayout.aiLabel(pskill),
+		recommend = "Adversaire choisi selon tes trophées",
+		reward = pvpReward,
+		enabled = pv.hasDefense == true and pleft > 0,
+		note = (pv.hasDefense ~= true) and "Enregistre d'abord ta défense (🛡 dans l'écran d'équipe)" or (pleft > 0 and ("Combats classés restants : " .. pleft) or "Plus de combats classés aujourd'hui"),
+	}
+	return out
+end
+-- Disposition du menu dans un corps de `w` x `h` : 1 colonne en portrait / téléphone (w < 460), 2 sinon ; cartes d'au moins 150 px de haut, bouton « Choisir »
+-- et flèches d'étage >= MIN_TOUCH. Retour { cols, cardW, cardH, cards = { rect }, total } (le corps défile si total > h).
+function BattleLayout.menuRects(w, h, n)
+	local W = isNum(w) and math.max(240, math.floor(w)) or 340
+	local count = isNum(n) and clamp(math.floor(n), 0, 6) or 2
+	local g = BattleLayout.GAP
+	local cols = W >= 460 and 2 or 1
+	local cardW = math.floor((W - (cols - 1) * g) / cols)
+	local cardH = 168
+	local out = { cols = cols, cardW = cardW, cardH = cardH, cards = {} }
+	for i = 1, count do
+		local col, row = (i - 1) % cols, (i - 1) // cols
+		out.cards[i] = rect(col * (cardW + g), row * (cardH + g), cardW, cardH)
+	end
+	local rows = math.max(1, math.ceil(count / cols))
+	out.total = rows * cardH + (rows - 1) * g
+	out.button = { w = math.min(cardW - 16, 150), h = BattleLayout.MIN_TOUCH }
+	return out
 end
 
 return BattleLayout

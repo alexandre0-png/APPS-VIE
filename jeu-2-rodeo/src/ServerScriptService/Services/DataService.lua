@@ -244,8 +244,8 @@ function DataService.load(player)
 			task.spawn(function()
 				pcall(function()
 					player:Kick(
-						"Ta session precedente est peut-etre encore ouverte (autre serveur ou fermeture en cours). "
-							.. "Attends environ une minute puis reconnecte-toi ; ta progression est protegee."
+						"Ta session précédente est peut-être encore ouverte sur un autre serveur. "
+							.. "Attends une minute puis reconnecte-toi : ta progression est protégée."
 					)
 				end)
 			end)
@@ -470,7 +470,7 @@ function DataService.flushAll()
 end
 
 -- Surveillance des verrous de session tant que le joueur est present (LockGuard : rafraichissement, reprise, expulsion).
-local KICK_MESSAGE = "Ta partie est ouverte sur un autre serveur. Ta progression a ete sauvegardee : "
+local KICK_MESSAGE = "Ton jeu est ouvert sur un autre serveur. Ta progression est sauvegardée : "
 	.. "reconnecte-toi dans une minute pour continuer."
 local LOG_INTERVAL = 60
 

@@ -1,0 +1,552 @@
+{
+ "amelioration_possible": {
+  "cover32": 0.4092,
+  "group": "etat",
+  "h": 256,
+  "lumMax32": 202.2,
+  "lumMin32": 18.6,
+  "lumRange32": 183.6,
+  "opaque": 0.397,
+  "w": 256
+ },
+ "biome_banquise": {
+  "cover32": 0.5439,
+  "group": "biome",
+  "h": 512,
+  "lumMax32": 255.0,
+  "lumMin32": 20.4,
+  "lumRange32": 234.6,
+  "opaque": 0.5322,
+  "w": 512
+ },
+ "biome_jungle": {
+  "cover32": 0.6035,
+  "group": "biome",
+  "h": 512,
+  "lumMax32": 193.2,
+  "lumMin32": 22.4,
+  "lumRange32": 170.7,
+  "opaque": 0.5977,
+  "w": 512
+ },
+ "biome_montagne": {
+  "cover32": 0.4795,
+  "group": "biome",
+  "h": 512,
+  "lumMax32": 223.7,
+  "lumMin32": 19.6,
+  "lumRange32": 204.0,
+  "opaque": 0.4701,
+  "w": 512
+ },
+ "biome_ruines": {
+  "cover32": 0.5527,
+  "group": "biome",
+  "h": 512,
+  "lumMax32": 250.1,
+  "lumMin32": 16.2,
+  "lumRange32": 233.9,
+  "opaque": 0.5411,
+  "w": 512
+ },
+ "biome_savane": {
+  "cover32": 0.5635,
+  "group": "biome",
+  "h": 512,
+  "lumMax32": 241.8,
+  "lumMin32": 21.3,
+  "lumRange32": 220.5,
+  "opaque": 0.5534,
+  "w": 512
+ },
+ "boss_crane": {
+  "cover32": 0.3486,
+  "group": "objectif",
+  "h": 256,
+  "lumMax32": 255.0,
+  "lumMin32": 10.7,
+  "lumRange32": 244.3,
+  "opaque": 0.3389,
+  "w": 256
+ },
+ "cadre_commun": {
+  "cover32": 0.4912,
+  "group": "cadre",
+  "h": 512,
+  "lumMax32": 194.8,
+  "lumMin32": 20.6,
+  "lumRange32": 174.1,
+  "opaque": 0.4339,
+  "w": 512
+ },
+ "cadre_epique": {
+  "cover32": 0.4385,
+  "group": "cadre",
+  "h": 512,
+  "lumMax32": 137.3,
+  "lumMin32": 22.5,
+  "lumRange32": 114.8,
+  "opaque": 0.4162,
+  "w": 512
+ },
+ "cadre_legendaire": {
+  "cover32": 0.3691,
+  "group": "cadre",
+  "h": 512,
+  "lumMax32": 213.9,
+  "lumMin32": 13.0,
+  "lumRange32": 200.9,
+  "opaque": 0.3697,
+  "w": 512
+ },
+ "cadre_rare": {
+  "cover32": 0.4258,
+  "group": "cadre",
+  "h": 512,
+  "lumMax32": 171.1,
+  "lumMin32": 21.2,
+  "lumRange32": 149.9,
+  "opaque": 0.4086,
+  "w": 512
+ },
+ "caisse": {
+  "cover32": 0.5381,
+  "group": "menu",
+  "h": 512,
+  "lumMax32": 193.4,
+  "lumMin32": 35.0,
+  "lumRange32": 158.4,
+  "opaque": 0.535,
+  "w": 512
+ },
+ "calendrier": {
+  "cover32": 0.5332,
+  "group": "menu",
+  "h": 256,
+  "lumMax32": 254.7,
+  "lumMin32": 34.5,
+  "lumRange32": 220.2,
+  "opaque": 0.5408,
+  "w": 256
+ },
+ "distance": {
+  "cover32": 0.5381,
+  "group": "compteur",
+  "h": 256,
+  "lumMax32": 220.8,
+  "lumMin32": 17.7,
+  "lumRange32": 203.1,
+  "opaque": 0.5252,
+  "w": 256
+ },
+ "especes_capturees": {
+  "cover32": 0.3115,
+  "group": "compteur",
+  "h": 256,
+  "lumMax32": 213.3,
+  "lumMin32": 13.3,
+  "lumRange32": 200.0,
+  "opaque": 0.3003,
+  "w": 256
+ },
+ "especes_rencontrees": {
+  "cover32": 0.3672,
+  "group": "compteur",
+  "h": 256,
+  "lumMax32": 208.0,
+  "lumMin32": 24.0,
+  "lumRange32": 184.0,
+  "opaque": 0.3578,
+  "w": 256
+ },
+ "etat_bloque": {
+  "cover32": 0.6201,
+  "group": "pastille",
+  "h": 256,
+  "lumMax32": 200.1,
+  "lumMin32": 22.7,
+  "lumRange32": 177.4,
+  "opaque": 0.6083,
+  "w": 256
+ },
+ "etat_pret": {
+  "cover32": 0.5459,
+  "group": "pastille",
+  "h": 256,
+  "lumMax32": 189.4,
+  "lumMin32": 22.6,
+  "lumRange32": 166.8,
+  "opaque": 0.5344,
+  "w": 256
+ },
+ "etat_termine": {
+  "cover32": 0.4521,
+  "group": "pastille",
+  "h": 256,
+  "lumMax32": 253.6,
+  "lumMin32": 25.4,
+  "lumRange32": 228.3,
+  "opaque": 0.4522,
+  "w": 256
+ },
+ "explorations": {
+  "cover32": 0.498,
+  "group": "compteur",
+  "h": 256,
+  "lumMax32": 227.0,
+  "lumMin32": 16.5,
+  "lumRange32": 210.5,
+  "opaque": 0.4846,
+  "w": 256
+ },
+ "ile_a_venir": {
+  "cover32": 0.3799,
+  "group": "ile",
+  "h": 256,
+  "lumMax32": 255.0,
+  "lumMin32": 17.6,
+  "lumRange32": 237.4,
+  "opaque": 0.3715,
+  "w": 256
+ },
+ "ile_actuelle": {
+  "cover32": 0.3857,
+  "group": "ile",
+  "h": 256,
+  "lumMax32": 229.7,
+  "lumMin32": 18.8,
+  "lumRange32": 210.9,
+  "opaque": 0.3793,
+  "w": 256
+ },
+ "ile_terminee": {
+  "cover32": 0.3789,
+  "group": "ile",
+  "h": 256,
+  "lumMax32": 243.0,
+  "lumMin32": 18.9,
+  "lumRange32": 224.1,
+  "opaque": 0.3703,
+  "w": 256
+ },
+ "jeton_amelioration": {
+  "cover32": 0.5146,
+  "group": "compteur",
+  "h": 256,
+  "lumMax32": 176.0,
+  "lumMin32": 27.0,
+  "lumRange32": 149.0,
+  "opaque": 0.5174,
+  "w": 256
+ },
+ "mission_hebdo": {
+  "cover32": 0.5332,
+  "group": "menu",
+  "h": 256,
+  "lumMax32": 254.7,
+  "lumMin32": 34.6,
+  "lumRange32": 220.1,
+  "opaque": 0.5408,
+  "w": 256
+ },
+ "mission_journaliere": {
+  "cover32": 0.4541,
+  "group": "menu",
+  "h": 256,
+  "lumMax32": 221.0,
+  "lumMin32": 14.2,
+  "lumRange32": 206.9,
+  "opaque": 0.4444,
+  "w": 256
+ },
+ "niveau_1": {
+  "cover32": 0.6641,
+  "group": "niveau",
+  "h": 256,
+  "lumMax32": 219.7,
+  "lumMin32": 18.8,
+  "lumRange32": 200.9,
+  "opaque": 0.6532,
+  "w": 256
+ },
+ "niveau_2": {
+  "cover32": 0.6641,
+  "group": "niveau",
+  "h": 256,
+  "lumMax32": 232.2,
+  "lumMin32": 18.9,
+  "lumRange32": 213.2,
+  "opaque": 0.6532,
+  "w": 256
+ },
+ "niveau_3": {
+  "cover32": 0.6641,
+  "group": "niveau",
+  "h": 256,
+  "lumMax32": 230.5,
+  "lumMin32": 18.8,
+  "lumRange32": 211.7,
+  "opaque": 0.6532,
+  "w": 256
+ },
+ "niveau_4": {
+  "cover32": 0.6641,
+  "group": "niveau",
+  "h": 256,
+  "lumMax32": 229.6,
+  "lumMin32": 18.8,
+  "lumRange32": 210.8,
+  "opaque": 0.6532,
+  "w": 256
+ },
+ "niveau_5": {
+  "cover32": 0.6641,
+  "group": "niveau",
+  "h": 256,
+  "lumMax32": 226.8,
+  "lumMin32": 18.9,
+  "lumRange32": 207.8,
+  "opaque": 0.6532,
+  "w": 256
+ },
+ "niveau_6": {
+  "cover32": 0.6641,
+  "group": "niveau",
+  "h": 256,
+  "lumMax32": 243.3,
+  "lumMin32": 18.7,
+  "lumRange32": 224.7,
+  "opaque": 0.6532,
+  "w": 256
+ },
+ "niveau_7": {
+  "cover32": 0.6641,
+  "group": "niveau",
+  "h": 256,
+  "lumMax32": 218.8,
+  "lumMin32": 18.8,
+  "lumRange32": 200.0,
+  "opaque": 0.6532,
+  "w": 256
+ },
+ "niveau_8": {
+  "cover32": 0.6641,
+  "group": "niveau",
+  "h": 256,
+  "lumMax32": 240.1,
+  "lumMin32": 18.8,
+  "lumRange32": 221.3,
+  "opaque": 0.6532,
+  "w": 256
+ },
+ "niveau_9": {
+  "cover32": 0.6641,
+  "group": "niveau",
+  "h": 256,
+  "lumMax32": 243.7,
+  "lumMin32": 18.9,
+  "lumRange32": 224.8,
+  "opaque": 0.6532,
+  "w": 256
+ },
+ "niveau_habitat": {
+  "cover32": 0.4121,
+  "group": "compteur",
+  "h": 256,
+  "lumMax32": 253.6,
+  "lumMin32": 19.7,
+  "lumRange32": 233.8,
+  "opaque": 0.4104,
+  "w": 256
+ },
+ "niveau_max": {
+  "cover32": 0.4512,
+  "group": "etat",
+  "h": 256,
+  "lumMax32": 225.8,
+  "lumMin32": 19.8,
+  "lumRange32": 206.0,
+  "opaque": 0.4414,
+  "w": 256
+ },
+ "obj_courir": {
+  "cover32": 0.3555,
+  "group": "objectif",
+  "h": 256,
+  "lumMax32": 162.3,
+  "lumMin32": 21.9,
+  "lumRange32": 140.4,
+  "opaque": 0.3484,
+  "w": 256
+ },
+ "obj_sauter": {
+  "cover32": 0.3301,
+  "group": "objectif",
+  "h": 256,
+  "lumMax32": 193.7,
+  "lumMin32": 16.2,
+  "lumRange32": 177.5,
+  "opaque": 0.3235,
+  "w": 256
+ },
+ "obj_variantes": {
+  "cover32": 0.3486,
+  "group": "objectif",
+  "h": 256,
+  "lumMax32": 204.6,
+  "lumMin32": 13.5,
+  "lumRange32": 191.1,
+  "opaque": 0.3402,
+  "w": 256
+ },
+ "objectif_en_cours": {
+  "cover32": 0.4092,
+  "group": "objectif",
+  "h": 256,
+  "lumMax32": 250.9,
+  "lumMin32": 23.1,
+  "lumRange32": 227.9,
+  "opaque": 0.4004,
+  "w": 256
+ },
+ "objectif_termine": {
+  "cover32": 0.583,
+  "group": "objectif",
+  "h": 256,
+  "lumMax32": 253.5,
+  "lumMin32": 23.1,
+  "lumRange32": 230.4,
+  "opaque": 0.5706,
+  "w": 256
+ },
+ "perk_aimant": {
+  "cover32": 0.374,
+  "group": "avantage",
+  "h": 256,
+  "lumMax32": 192.1,
+  "lumMin32": 20.1,
+  "lumRange32": 172.1,
+  "opaque": 0.3603,
+  "w": 256
+ },
+ "perk_bouclier": {
+  "cover32": 0.4551,
+  "group": "avantage",
+  "h": 256,
+  "lumMax32": 248.7,
+  "lumMin32": 22.5,
+  "lumRange32": 226.2,
+  "opaque": 0.4535,
+  "w": 256
+ },
+ "perk_eclair": {
+  "cover32": 0.2188,
+  "group": "avantage",
+  "h": 256,
+  "lumMax32": 239.4,
+  "lumMin32": 12.7,
+  "lumRange32": 226.6,
+  "opaque": 0.2128,
+  "w": 256
+ },
+ "perk_lasso_grand": {
+  "cover32": 0.2627,
+  "group": "avantage",
+  "h": 256,
+  "lumMax32": 204.4,
+  "lumMin32": 11.4,
+  "lumRange32": 193.0,
+  "opaque": 0.2528,
+  "w": 256
+ },
+ "perk_sac_pieces": {
+  "cover32": 0.457,
+  "group": "avantage",
+  "h": 256,
+  "lumMax32": 208.8,
+  "lumMin32": 23.3,
+  "lumRange32": 185.5,
+  "opaque": 0.4522,
+  "w": 256
+ },
+ "perk_saut": {
+  "cover32": 0.3203,
+  "group": "avantage",
+  "h": 256,
+  "lumMax32": 233.1,
+  "lumMin32": 19.3,
+  "lumRange32": 213.8,
+  "opaque": 0.3188,
+  "w": 256
+ },
+ "pieces_minute": {
+  "cover32": 0.5078,
+  "group": "compteur",
+  "h": 256,
+  "lumMax32": 253.7,
+  "lumMin32": 19.6,
+  "lumRange32": 234.1,
+  "opaque": 0.5018,
+  "w": 256
+ },
+ "rarete_commun": {
+  "cover32": 0.3896,
+  "group": "rarete",
+  "h": 256,
+  "lumMax32": 255.0,
+  "lumMin32": 20.9,
+  "lumRange32": 234.1,
+  "opaque": 0.382,
+  "w": 256
+ },
+ "rarete_epique": {
+  "cover32": 0.3057,
+  "group": "rarete",
+  "h": 256,
+  "lumMax32": 200.5,
+  "lumMin32": 22.7,
+  "lumRange32": 177.8,
+  "opaque": 0.3008,
+  "w": 256
+ },
+ "rarete_legendaire": {
+  "cover32": 0.3213,
+  "group": "rarete",
+  "h": 256,
+  "lumMax32": 250.1,
+  "lumMin32": 14.8,
+  "lumRange32": 235.3,
+  "opaque": 0.3129,
+  "w": 256
+ },
+ "rarete_rare": {
+  "cover32": 0.4209,
+  "group": "rarete",
+  "h": 256,
+  "lumMax32": 238.4,
+  "lumMin32": 23.4,
+  "lumRange32": 215.0,
+  "opaque": 0.4146,
+  "w": 256
+ },
+ "recompense_prete": {
+  "cover32": 0.5664,
+  "group": "objectif",
+  "h": 256,
+  "lumMax32": 213.2,
+  "lumMin32": 23.0,
+  "lumRange32": 190.2,
+  "opaque": 0.565,
+  "w": 256
+ },
+ "succes": {
+  "cover32": 0.3545,
+  "group": "menu",
+  "h": 256,
+  "lumMax32": 199.7,
+  "lumMin32": 17.0,
+  "lumRange32": 182.7,
+  "opaque": 0.3511,
+  "w": 256
+ }
+}

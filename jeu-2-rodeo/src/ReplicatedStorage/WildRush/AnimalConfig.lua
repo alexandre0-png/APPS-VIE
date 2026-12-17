@@ -31,7 +31,7 @@ local LOCAL = {
 		Breaks = true,
 		Behaviour = "stay",
 	},
-	Giraffe = { Color = { 210, 155, 65 }, RideHeight = 8, Power = "Jump", Behaviour = "wander" },
+	Giraffe = { Color = { 210, 155, 65 }, RideHeight = 6.4, Power = "Jump", Behaviour = "wander" },
 	Gorilla = {
 		Color = { 60, 60, 65 },
 		RideHeight = 7,
@@ -66,6 +66,12 @@ local LOCAL = {
 		Behaviour = "wander",
 	},
 	Cheetah = { Color = { 215, 175, 95 }, RideHeight = 5.0, Power = "Boost", Behaviour = "charge" },
+	Flamingo = {
+		Color = { 240, 140, 170 },
+		RideHeight = 4.0,
+		Power = "Jump",
+		Behaviour = "flee",
+	},
 	-- Jungle (proposition Jungle, valeurs validees)
 	Hippo = { Color = { 120, 120, 135 }, RideHeight = 5.0, Power = "Water", Behaviour = "wander" },
 	Jaguar = { Color = { 190, 150, 70 }, RideHeight = 5.0, Power = "Sprint", Behaviour = "charge" },
@@ -157,6 +163,13 @@ local LOCAL = {
 		RideHeight = 4.2,
 		Power = "Sprint",
 		Behaviour = "flee",
+	},
+	Bison = {
+		Color = { 110, 75, 48 },
+		RideHeight = 5.0,
+		Power = "Charge",
+		Breaks = true,
+		Behaviour = "charge",
 	},
 	Eagle = {
 		Color = { 90, 65, 40 },
@@ -258,6 +271,12 @@ local LOCAL = {
 		Power = "Sprint",
 		Behaviour = "wander",
 	},
+	Camel = {
+		Color = { 205, 160, 100 },
+		RideHeight = 6.0,
+		Power = "Resistance",
+		Behaviour = "wander",
+	},
 	Monkey = {
 		Color = { 200, 140, 60 },
 		RideHeight = 3.4,
@@ -314,7 +333,11 @@ for _, species in ipairs(Catalog.Species) do
 			Rarity = species.Rarity,
 			Speed = species.Speed,
 			AngerTime = species.AngerTime,
-			TameTime = species.Capture, -- difficulte de capture 1 a 5 (catalogue)
+			-- refonte B (R21) : TameTime = SECONDES a rester sur l'animal pour le capturer (Capture.lua, cercle TameRing) ;
+			-- difficulte 1 a 5 du catalogue + 1 s (Buffle/Zebre 3 s ... Legendaires 6 s). CaptureLevel = difficulte brute
+			-- (maintien du plongeon : Flight.holdTime).
+			TameTime = species.Capture + 1,
+			CaptureLevel = species.Capture,
 			ZooPerMin = species.ZooPerMin,
 			Capacity = {
 				Kind = species.CapacityId,

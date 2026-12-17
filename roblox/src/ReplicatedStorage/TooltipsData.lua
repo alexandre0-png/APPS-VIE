@@ -21,12 +21,13 @@ TooltipsData.BY_NAME = {
 	Nav_quests = { title = "Missions", text = "Tes objectifs du moment : termine-les pour gagner des récompenses.", icon = "r_parchemin_xp" },
 	Nav_bonus = { title = "Bonus", text = "Cadeaux du jour, calendrier et récompenses à réclamer.", icon = "r_calendrier" },
 	Nav_top = { title = "Top", text = "Les meilleurs joueurs du serveur et ton classement.", icon = "ui_trophee" },
-	Nav_more = { title = "Plus", text = "Réglages, revoir la visite des lieux, rejouer le tutoriel.", icon = "ui_etoile" },
+	Nav_more = { title = "Plus", text = "Bonus et calendrier, Top, réglages, revoir la visite des lieux.", icon = "ui_etoile" },
+	Nav_robux = { title = "Robux", text = "La boutique en Robux : packs, passes, passe de combat, protections.", icon = "r_coffre" }, -- refonte v3 : rail de 6 boutons
+	Nav_combat = { title = "Combat", text = "Forme une équipe de pets et affronte la tour des Dresseurs.", icon = "ui_epee" },
 	ArenaButton = { title = "Arène", text = "Combattre : forme une équipe de pets et affronte la tour des Dresseurs.", icon = "ui_epee" },
 	-- lot 26 (P4-5) : boutons fixes ajoutés ou agrandis au lot 26
 	EvolveButton = { title = "Évolution", text = "Sacrifie 3 doublons de même rareté pour faire évoluer un pet.", icon = "ui_etoile" },
-	MiniMapToggle = { title = "Carte", text = "Affiche ou masque la mini-carte : ta base, les zones et les portails.", icon = "ui_etoile" },
-	SkipHit = { title = "Passer le tutoriel", text = "Touche deux fois pour passer. Tu peux le rejouer depuis le menu Plus.", icon = "r_parchemin_xp" },
+	SkipHit = { title = "Passer l'étape", text = "Saute cette étape du tutoriel. Menu Plus : l'arrêter ou le rejouer.", icon = "r_parchemin_xp" },
 	Hit = { title = "Frapper le boss", text = "Chaque coup compte : à plusieurs, le boss collectif tombe plus vite.", icon = "ui_epee" },
 }
 
@@ -52,8 +53,8 @@ TooltipsData.BY_TEXT = {
 	{ prefix = "bonus", title = "Bonus du jour", text = "Un cadeau à réclamer chaque jour : reviens demain pour le suivant.", icon = "r_cadeau" },
 	{ prefix = "calendrier", title = "Calendrier", text = "Une récompense par jour de connexion, sur 30 jours.", icon = "r_calendrier" },
 	{ prefix = "agenda", title = "Agenda", text = "Les événements et les récompenses à venir, avec leur heure.", icon = "r_calendrier" },
-	{ prefix = "activites", title = "Activités", text = "Coffres, boss collectif et couveuse : des activités en plus, seul ou à plusieurs.", icon = "r_coffre" },
-	{ prefix = "couver", title = "Couveuse", text = "Pose un œuf dans la couveuse : il sera prêt après un temps d'attente.", icon = "egg_r1" },
+	{ prefix = "activites", title = "Activités", text = "Carte au trésor, boss collectif et couveuse : des activités en plus, seul ou à plusieurs.", icon = "r_coffre" },
+	{ prefix = "couver", title = "Couveuse", text = "Devant ta base : ton œuf le plus long y éclot plus vite. Pastille verte = prêt.", icon = "egg_r1" },
 	{ prefix = "recuperer", title = "Récupérer", text = "L'œuf de la couveuse est prêt : récupère-le avec son bonus.", icon = "r_cadeau" },
 	-- échanges
 	{ prefix = "echanger", title = "Échanger", text = "Propose un échange à ce joueur : chacun vérifie et confirme avant tout transfert.", icon = "r_mystere" },
@@ -61,9 +62,11 @@ TooltipsData.BY_TEXT = {
 	{ prefix = "accepter", title = "Accepter", text = "Accepte l'invitation de ce joueur.", icon = "ui_coeur" },
 	{ prefix = "refuser", title = "Refuser", text = "Décline l'invitation : l'autre joueur est prévenu.", icon = "ui_cadenas" },
 	{ prefix = "confirmer", title = "Confirmer", text = "Valide ton choix. Un échange ne se fait que si les deux joueurs confirment.", icon = "ui_coeur" },
-	-- protections
-	{ prefix = "pieces", title = "Protection en pièces", text = "Achète le niveau suivant en pièces (la maison doit avoir le niveau requis).", icon = "ui_bouclier" },
-	{ prefix = "robux", title = "Achat en Robux", text = "Roblox demande ta confirmation, puis le serveur vérifie l'achat.", icon = "ui_bouclier" },
+	-- protections : SEULEMENT les boutons d'achat du comptoir (« Pièces : 800 », « Robux : R$ 45 »). Retour Studio du 2026-12-16 : la règle « pieces »
+	-- reconnaissait aussi la puce de filtre « Pièces » de la boutique (et « robux » l'onglet « Robux ») : l'infobulle « Protection en pièces » s'affichait
+	-- par-dessus la boutique. Le deux-points fait maintenant partie du préfixe.
+	{ prefix = "pieces :", title = "Protection en pièces", text = "Achète le niveau suivant en pièces (la maison doit avoir le niveau requis).", icon = "ui_bouclier" },
+	{ prefix = "robux :", title = "Achat en Robux", text = "Roblox demande ta confirmation, puis le serveur vérifie l'achat.", icon = "ui_bouclier" },
 }
 
 -- Minuscules sans accents (lettres françaises courantes), espaces de tête retirés.
@@ -140,6 +143,37 @@ function TooltipsData.place(target, size, screen)
 	x = math.max(m, math.min(x, sw - w - m))
 	y = math.max(m, math.min(y, sh - h - m))
 	return math.floor(x), math.floor(y)
+end
+
+-- Retour Studio du 2026-12-16 : UNE infobulle à la fois, jamais orpheline. Règles pures appliquées par Tooltips.client.lua.
+-- Afficher ? ctx = { cine = cinématique en cours, modalOpen = une fenêtre est ouverte, inModal = le bouton est DANS cette fenêtre, onScreen = bouton visible }.
+-- Une fenêtre ouverte (boutique, protections...) : aucune infobulle d'un bouton du HUD ou du monde par-dessus ; et dans la fenêtre, seulement à la manette
+-- (sélection) : à la souris et au toucher, les cartes portent déjà leur texte (l'infobulle couvrait les onglets).
+function TooltipsData.canShow(ctx, mode)
+	if type(ctx) ~= "table" or ctx.cine == true or ctx.onScreen == false then
+		return false
+	end
+	if ctx.modalOpen == true then
+		return ctx.inModal == true and mode == "select"
+	end
+	return true
+end
+-- Masquer ? st = { attached = bouton encore dans l'interface, visible = bouton et ses parents visibles, hovering = souris dessus (mode survol),
+-- modalChanged = une fenêtre s'est ouverte / fermée ou a changé d'onglet depuis l'affichage, elapsed = secondes depuis l'affichage }, mode = "hover" |
+-- "press" | "select". Retourne vrai si l'infobulle doit disparaître tout de suite.
+TooltipsData.HOVER_MAX = 8 -- filet : même souris immobile, une infobulle de survol ne reste pas plus de 8 s
+function TooltipsData.shouldHide(st, mode)
+	if type(st) ~= "table" then
+		return true
+	end
+	if st.attached ~= true or st.visible ~= true or st.modalChanged == true then
+		return true
+	end
+	local t = (type(st.elapsed) == "number" and st.elapsed == st.elapsed) and st.elapsed or math.huge
+	if mode == "hover" then
+		return st.hovering ~= true or t > TooltipsData.HOVER_MAX
+	end
+	return t > TooltipsData.SHOW_MAX
 end
 
 return TooltipsData

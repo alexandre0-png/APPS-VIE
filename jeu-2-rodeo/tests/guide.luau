@@ -99,13 +99,13 @@ do
 			and Guide.text(Guide.STEPS[1], "Touch") == "Glisse à gauche / droite pour esquiver"
 	)
 	check(
-		"bulle 2 (v87) : sauter puis lasso en l'air (geste vers le haut, Espace + E, A + X)",
-		Guide.text(Guide.STEPS[2], "Touch") == "Glisse en haut, lasso. Retombe SUR un animal"
-			and Guide.text(Guide.STEPS[2], "Pc") == "Espace saute, E lasso. Retombe SUR un animal"
-			and Guide.text(Guide.STEPS[2], "Pad") == "A saute, X lasso. Retombe SUR un animal"
+		"bulle 2 : sauter puis plonger en l'air (geste vers le haut, Espace, A + X) ; vocabulaire « plonger »",
+		Guide.text(Guide.STEPS[2], "Touch") == "Saute (glisse en haut), puis touche : plonge"
+			and Guide.text(Guide.STEPS[2], "Pc") == "Espace : saute. En l’air, Espace : plonge"
+			and Guide.text(Guide.STEPS[2], "Pad") == "A : saute. En l’air, X : plonge"
 	)
 	check("etape 3 : silencieuse jusqu'a l'arrivee", Guide.text(Guide.STEPS[3], "Pc") == nil)
-	check("fin : « Bravo ! »", Guide.BRAVO == "Bravo !")
+	check("fin : « Bravo ! »", Guide.BRAVO == "Bravo !")
 	check("support inconnu : texte du clavier", Guide.text(Guide.STEPS[1], "Autre") == Guide.text(Guide.STEPS[1], "Pc"))
 	local shown = 0
 	for _, step in ipairs(Guide.STEPS) do
@@ -245,10 +245,14 @@ do
 		Guide.paceLimit(st(2)) < TutorialCourse.LENGTH and Guide.paceLimit(st(1)) < Guide.paceLimit(st(2))
 	)
 	check(
-		"premier animal : la premiere espece non decouverte, sinon repli",
-		Guide.lessonSpecies({ "Buffalo" }) == "Ostrich"
-			and Guide.lessonSpecies({ "Buffalo", "Ostrich" }) == "Hyena"
-			and Guide.lessonSpecies(Guide.LESSON_SPECIES) == Guide.LESSON_FALLBACK
+		-- regle changee (retour v95, R3) : la lecon est toujours le Buffle (aucune espece offerte par le tutoriel)
+		"premier animal : toujours le Buffle deja possede (le tutoriel ne debloque aucune espece)",
+		Guide.lessonSpecies({ "Buffalo" }) == "Buffalo"
+			and Guide.lessonSpecies({ "Buffalo", "Ostrich" }) == "Buffalo"
+			and Guide.lessonSpecies({}) == "Buffalo"
+			and Guide.validLesson("Buffalo")
+			and not Guide.validLesson("Ostrich")
+			and not Guide.validLesson("")
 	)
 	local view = Guide.view(st(2))
 	check(
@@ -377,7 +381,7 @@ do
 	)
 	for old = 1, 13 do
 		check(
-			"ancien tutoriel a l'etape " .. old .. " : termine apres assainissement",
+			"ancien tutoriel a l'etape " .. old .. " : termine apres assainissement",
 			Profile.sanitize({ Tutorial = { Step = old, Flags = {} } }).Tutorial.Step == 14
 		)
 	end
@@ -464,6 +468,73 @@ do
 		"fusion avec un ancien tutoriel en cours : jamais bloque (termine apres normalisation)",
 		f ~= nil and Guide.normalize(f.Tutorial, false).Step == 14
 	)
+end
+
+-- AIDE DES COMMANDES (audit G7) : regle reelle par plateforme, deux lignes de 60 caracteres au plus ----------------------
+do
+	for _, kind in ipairs({ "Pc", "Touch", "Pad" }) do
+		local text = Guide.HELP[kind]
+		check("aide " .. kind .. " : presente", type(text) == "string")
+		local lines = {}
+		for line in (text .. "\n"):gmatch("([^\n]*)\n") do
+			table.insert(lines, line)
+		end
+		check("aide " .. kind .. " : exactement deux lignes", #lines == 2)
+		for i, line in ipairs(lines) do
+			check(
+				"aide " .. kind .. " : ligne " .. i .. " <= 60 caracteres (" .. utf8.len(line) .. ")",
+				utf8.len(line) <= Guide.HELP_MAX_LINE
+			)
+		end
+		check("aide " .. kind .. " : dit sauter", text:find("sauter", 1, true) ~= nil)
+		check(
+			"aide " .. kind .. " : dit la regle « Retombe sur un animal »",
+			text:find("Retombe sur un animal", 1, true) ~= nil
+		)
+		check(
+			"aide " .. kind .. " : dit que rater fait perdre",
+			text:find("sinon", 1, true) ~= nil and text:find("perd", 1, true) ~= nil
+		)
+		check("aide " .. kind .. " : dit plonger en l’air", text:find("en l’air : plonger", 1, true) ~= nil)
+		check("aide " .. kind .. " : jamais « lasso » pour l’action", text:lower():find("lasso", 1, true) == nil)
+		-- refonte A (regles de base, A) : les deux autres causes de mort sont dites (rochers et animaux a eviter)
+		check(
+			"aide " .. kind .. " : dit d’eviter les rochers et les animaux",
+			text:find("évite", 1, true) ~= nil and text:find("animaux", 1, true) ~= nil
+		)
+		check(
+			"aide " .. kind .. " : jamais « colère » (elle ne tue pas)",
+			text:lower():find("colère", 1, true) == nil
+		)
+	end
+	check(
+		"aide : touches reelles (Espace / glisser en haut / A ; X en l'air a la manette)",
+		Guide.HELP.Pc:find("^Espace : sauter") ~= nil
+			and Guide.HELP.Pc:find("Espace en l’air : plonger", 1, true) ~= nil
+			and Guide.HELP.Touch:find("^Glisse en haut : sauter") ~= nil
+			and Guide.HELP.Touch:find("Touche en l’air : plonger", 1, true) ~= nil
+			and Guide.HELP.Pad:find("^A : sauter") ~= nil
+			and Guide.HELP.Pad:find("X en l’air : plonger", 1, true) ~= nil
+	)
+	for i = 1, Guide.COUNT do
+		for _, kind in ipairs({ "Pc", "Touch", "Pad" }) do
+			local t = Guide.text(Guide.STEPS[i], kind)
+			check(
+				"bulle " .. i .. " " .. kind .. " : jamais « lasso »",
+				t == nil or t:lower():find("lasso", 1, true) == nil
+			)
+		end
+	end
+	-- rappel unique de la regle : premiere vraie course seulement
+	local memo = {}
+	check("rappel : jamais pendant le tutoriel", Guide.ruleReminder(memo, true) == nil and memo.RuleReminded == nil)
+	check(
+		"rappel : premiere vraie course = « Retombe sur un animal ! »",
+		Guide.ruleReminder(memo, false) == "Retombe sur un animal !"
+	)
+	check("rappel : une seule fois", Guide.ruleReminder(memo, false) == nil)
+	check("rappel : 3 s", Guide.RULE_REMINDER_SECONDS == 3)
+	check("rappel : memo absent = rien (jamais d'erreur)", Guide.ruleReminder(nil, false) == nil)
 end
 
 print(("guide : %d OK, %d echec(s)"):format(passed, failed))

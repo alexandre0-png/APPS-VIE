@@ -16,6 +16,8 @@ local CONFIG = {
 		obstacle = 1,
 		discover = 1,
 		finish_run = 1,
+		run = 1, -- evenement a champs (fin de course) : plafonds par champ (FieldCap)
+		collection = 1, -- evenement a champs (taille de la collection)
 		habitat_upgrade = 1,
 		boss = 1,
 	},
@@ -55,7 +57,160 @@ local CONFIG = {
 			reward = { coins = 300, gems = 2 },
 			label = "Capturer une variante rare ou mieux",
 		},
+		-- v98 S4 : succes par paliers (longs). `field` : champ d'un evenement « run » (fin de course) ou « collection »
+		-- (taille de la collection apres une capture) ; `best` : record (pas de cumul) ; `seed` : statistique du profil qui
+		-- rattrape un joueur existant au chargement (Missions.seed) : rien de deja accompli n'est a refaire.
+		{
+			id = "p_capture_25",
+			kind = "permanent",
+			event = "capture",
+			seed = "captures",
+			target = 25,
+			reward = { coins = 300 },
+			label = "Capturer 25 animaux",
+		},
+		{
+			id = "p_capture_100",
+			kind = "permanent",
+			event = "capture",
+			seed = "captures",
+			target = 100,
+			reward = { coins = 1000 },
+			label = "Capturer 100 animaux",
+		},
+		{
+			id = "p_capture_300",
+			kind = "permanent",
+			event = "capture",
+			seed = "captures",
+			target = 300,
+			reward = { coins = 2500 },
+			label = "Capturer 300 animaux",
+		},
+		{
+			id = "p_species_8",
+			kind = "permanent",
+			event = "collection",
+			field = "species",
+			best = true,
+			seed = "species",
+			target = 8,
+			reward = { coins = 600 },
+			label = "Posséder 8 espèces",
+		},
+		{
+			id = "p_species_20",
+			kind = "permanent",
+			event = "collection",
+			field = "species",
+			best = true,
+			seed = "species",
+			target = 20,
+			reward = { coins = 1500 },
+			label = "Posséder 20 espèces",
+		},
+		{
+			id = "p_species_40",
+			kind = "permanent",
+			event = "collection",
+			field = "species",
+			best = true,
+			seed = "species",
+			target = 40,
+			reward = { coins = 3000 },
+			label = "Posséder 40 espèces",
+		},
+		{
+			id = "p_variants_15",
+			kind = "permanent",
+			event = "collection",
+			field = "variants",
+			best = true,
+			seed = "variants",
+			target = 15,
+			reward = { coins = 500 },
+			label = "Collectionner 15 variantes",
+		},
+		{
+			id = "p_variants_40",
+			kind = "permanent",
+			event = "collection",
+			field = "variants",
+			best = true,
+			seed = "variants",
+			target = 40,
+			reward = { coins = 1500 },
+			label = "Collectionner 40 variantes",
+		},
+		{
+			id = "p_dist_2000",
+			kind = "permanent",
+			event = "run",
+			field = "distance",
+			best = true,
+			seed = "distance",
+			target = 2000,
+			reward = { coins = 400 },
+			label = "Parcourir 2 000 m en une seule course",
+		},
+		{
+			id = "p_dist_5000",
+			kind = "permanent",
+			event = "run",
+			field = "distance",
+			best = true,
+			seed = "distance",
+			target = 5000,
+			reward = { coins = 1500 },
+			label = "Parcourir 5 000 m en une seule course",
+		},
+		{
+			id = "p_dist_10000",
+			kind = "permanent",
+			event = "run",
+			field = "distance",
+			best = true,
+			seed = "distance",
+			target = 10000,
+			reward = { coins = 3500 },
+			label = "Parcourir 10 000 m en une seule course",
+		},
+		{
+			id = "p_swaps_25",
+			kind = "permanent",
+			event = "run",
+			field = "swaps",
+			best = true,
+			seed = "swaps",
+			target = 25,
+			reward = { coins = 600 },
+			label = "Enchaîner 25 sauts en une seule course",
+		},
+		{
+			id = "p_distinct_6",
+			kind = "permanent",
+			event = "run",
+			field = "distinct",
+			best = true,
+			seed = "distinct",
+			target = 6,
+			reward = { coins = 600 },
+			label = "Monter 6 espèces différentes en une seule course",
+		},
+		{
+			id = "p_distinct_10",
+			kind = "permanent",
+			event = "run",
+			field = "distinct",
+			best = true,
+			seed = "distinct",
+			target = 10,
+			reward = { coins = 1500 },
+			label = "Monter 10 espèces différentes en une seule course",
+		},
 	},
+	-- plafond des champs des evenements « run » / « collection » (valeurs serveur, bornees quand meme)
+	FieldCap = { distance = 1e6, swaps = 1000, distinct = 100, species = 1000, variants = 5000 },
 }
 Missions.CONFIG = CONFIG
 
@@ -111,14 +266,23 @@ function Missions.applyEvent(state: State, event: any, _now: number?): { string 
 	end
 	local amount = event.amount == nil and 1 or event.amount
 	if type(amount) ~= "number" or amount ~= amount or amount <= 0 or amount == math.huge then
-		return completed
+		amount = nil -- un evenement a champs (« run », « collection ») n'a pas de montant
+	else
+		amount = math.min(amount, cap)
 	end
-	amount = math.min(amount, cap)
 	for _, def in CONFIG.Defs do
 		if isActive(state, def.id) and matches(def, event) then
 			local before = state.progress[def.id] or 0
-			if before < def.target then
-				local after = math.min(def.target, before + amount)
+			local value = amount
+			if def.field then
+				local v = event[def.field]
+				value = (type(v) == "number" and v == v and v > 0 and v < math.huge)
+						and math.min(math.floor(v), CONFIG.FieldCap[def.field] or 0)
+					or nil
+			end
+			if value and value > 0 and before < def.target then
+				local after = def.best and math.min(def.target, math.max(before, value))
+					or math.min(def.target, before + value)
 				state.progress[def.id] = after
 				if after >= def.target then
 					table.insert(completed, def.id)
@@ -164,6 +328,30 @@ function Missions.view(state: State, _now: number?): { any }
 		end
 	end
 	return out
+end
+
+-- Rattrapage d'un joueur existant (au chargement, serveur) : stats = { captures, species, variants, distance, swaps,
+-- distinct } lues dans le profil. Chaque succes a `seed` prend max(progression, stat) borne a sa cible ; rien n'est
+-- verse ici (le succes devient reclamable). Renvoie les ids nouvellement termines.
+function Missions.seed(state: State, stats: any): { string }
+	local completed = {}
+	if type(stats) ~= "table" then
+		return completed
+	end
+	for _, def in CONFIG.Defs do
+		local v = def.seed and stats[def.seed]
+		if type(v) == "number" and v == v and v > 0 and v < math.huge then
+			local before = state.progress[def.id] or 0
+			local after = math.min(def.target, math.max(before, math.floor(v)))
+			if after > before then
+				state.progress[def.id] = after
+				if after >= def.target then
+					table.insert(completed, def.id)
+				end
+			end
+		end
+	end
+	return completed
 end
 
 -- Migration/lecture rétrocompatible d'un état sauvegardé (les anciennes données quotidiennes sont ignorées).

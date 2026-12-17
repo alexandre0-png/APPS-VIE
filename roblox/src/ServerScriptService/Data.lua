@@ -27,7 +27,23 @@ local Defense = require(game:GetService("ReplicatedStorage"):WaitForChild("Share
 local HatchFloor = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HatchFloor")) -- éclosion 3D : plancher d'animation (champ hf)
 local ZoneIntro = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ZoneIntro")) -- mission vol/gardiens : identifiants des cinématiques de zone (d.cine)
 local TradeMod = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Trade")) -- lot 21 : compteurs des échanges entre joueurs (champ trade)
-local Act = { R = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ActivitiesRules")), D = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ActivitiesData")) } -- lot 23 : activités (champ act : compteurs du jour, œuf de la couveuse)
+local Act = { R = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ActivitiesRules")), D = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("ActivitiesData")), DailyDex = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("DailyDex")) } -- lot 23 : activités (champ act : compteurs du jour, œuf de la couveuse)
+-- Avertissement court « [Module] message » sans spam (Shared/LogLine, fenêtre partagée par tout le serveur) ; non bloquant (FindFirstChild) ;
+-- repli : warn brut au même format si le module est introuvable (tests hors Roblox).
+local logLine = nil
+local function logWarn(tag, msg)
+	if not logLine then
+		local ok, m = pcall(function()
+			return require(game:GetService("ReplicatedStorage"):FindFirstChild("Shared"):FindFirstChild("LogLine"))
+		end)
+		logLine = (ok and type(m) == "table" and type(m.warn) == "function") and m or nil
+	end
+	if logLine then
+		logLine.warn(tag, msg)
+	else
+		warn("[" .. tostring(tag) .. "] " .. tostring(msg))
+	end
+end
 
 local STORE_NAME = "ChipeOeufs_v1"
 local CASTLE_NAME = "ChipeOeufs_Castle_v1"
@@ -49,7 +65,7 @@ local SAVE_RETRIES = 3
 -- v10 (REFONTE lot 5) : SLOT_COUNT 12 -> 20 (les 8 nouveaux emplacements sont vides), + baseLevelFloor (plancher du niveau de maison : jamais de recul),
 --   + tokens { remoteSteal }, + settings { blockFriendRavens }, puzzle étendu (step, feathers, hints, fragments) ; baseScore RECALCULÉ depuis dex avec Config.BASE_WEIGHTS2.
 -- v9 : + battle { team, best, day, fights, repeats } (Arène des pets : équipe, meilleur étage de la tour, compteurs du jour).
--- v11 (LOT 9) : 10 raretés. Raretés d'œufs (slots, tapis privé, journal des vols, quêtes) remappées par Config.TIER_MIGRATE ; étage de la tour remappé
+-- v11 (LOT 9) : 10 raretés. Raretés d'œufs (slots, œufs en attente pb, journal des vols, quêtes) remappées par Config.TIER_MIGRATE ; étage de la tour remappé
 --   (5 étages par rareté de Config.TOWER.tiers) ; pets : espèce inchangée, + x = 0 (XP, lot 12) ; baseScore conservé (mêmes poids pour les raretés
 --   migrées) et plancher de niveau = niveau atteint avec les seuils v10 (jamais de recul) ; + titles { oldCosmic } (Cosmique découvert),
 --   + firstSeen / lastSeen (jours UTC, mesure de rétention). Pièces, reçus, jetons, énigme, temps de jeu, PvP : inchangés.
@@ -145,7 +161,7 @@ local function markApiBlocked(err)
 	if Diag.isStudioApiError(err) then
 		if not apiBlocked then
 			apiBlocked = true
-			warn("[Data] Studio sans accès aux API : mode mémoire (rien n'est sauvegardé, pas de classement). Pour tester les sauvegardes : Game Settings > Security > Enable Studio Access to API Services.")
+			logWarn("Data", "Studio sans accès aux API : mode mémoire (rien n'est sauvegardé, pas de classement). Pour tester les sauvegardes : Game Settings > Security > Enable Studio Access to API Services.")
 		end
 		return true
 	end
@@ -210,6 +226,8 @@ function Data.default()
 		hf = HatchFloor.START, -- éclosion 3D : plancher d'animation (rareté à partir de laquelle la scène 3D complète est jouée ; Rare puis Épique), sans changement de version
 		heist = { cd = {}, day = 0, cl = 0 }, -- mission vol/gardiens : fin des délais de vol par territoire (os.time), jour UTC et nombre d'œufs Légendaire du Château (Heist.sanitize), sans changement de version
 		wg = false, -- mission Monde : œuf de bienvenue déjà donné (sans changement de version)
+		dd = nil, -- 2026-12-16 : défi des espèces du jour (DailyDex : { d, t, s, g, st }) ; absent = aucun défi encore (sans changement de version)
+		fe = 0, -- 2026-12-14 : œuf « premier pic » (Config.FIRST_EPIC) : 0 jamais (ancien profil), 1 en attente, 2 traité (sans changement de version : absent = 0)
 		sec = {}, -- mission Monde : modules de sécurité possédés { alarm = true, ... } (Security.sanitize), sans changement de version
 		prot = { lv = {}, wear = {}, rb = {}, day = 0, rn = 0 }, -- lot 22 : protections achetables (niveaux, charges, niveaux payés en Robux, achats Robux du jour) (Defense.sanitize), sans changement de version
 		baseScore = 0, -- progression de la base
@@ -246,8 +264,8 @@ function Data.default()
 		settings = { blockFriendRavens = false, duelOff = false }, -- réglages du joueur (lot 13 : duelOff = refuser automatiquement les duels)
 		raven = { day = 0, n = 0, cd = 0, sh = 0, ic = 0, icDay = 0 }, -- lot 7b : ic = indemnités de corbeau reçues le jour UTC icDay (plafonnées) ; lot 7 : vols à distance réussis ce jour UTC (day, n), fin du délai de la victime (cd) et du bouclier post-vol (sh), en os.time()
 		stealLog = {}, -- journal « Qui m'a volé ? » : 10 entrées { n = nom, t = rareté, at = os.time(), k = "p" (physique) | "r" (corbeau) }
-		srvBuff = { g = 0, l = 0 }, -- lot 7b : fin (os.time) du tapis doré / de la pluie de chance offerts par ce joueur, écrite à la FERMETURE du serveur et rendue une fois à son retour
-		pb = {}, -- œufs en attente sur le tapis privé (raretés), 3 au plus
+		srvBuff = { g = 0, l = 0 }, -- lot 7b : fin (os.time) de la pluie de pièces (l) offerte par ce joueur, écrite à la FERMETURE du serveur et rendue une fois à son retour ; g = champ HÉRITÉ (ancien bonus retiré) : relu et assaini, plus jamais utilisé
+		pb = {}, -- champ HÉRITÉ (ancien passe retiré) : œufs en attente (raretés, 3 au plus) ; relus ici, puis rangés dans la base / le sac par Main à l'arrivée (jamais perdus)
 		played = 0, -- temps de jeu cumulé en secondes (protection débutant, lot 4 : champ facultatif assaini, sans changement de version)
 		newbieOff = false, -- fin anticipée de la protection débutant (action newbieOff)
 		battle = { team = {}, best = 0, day = 0, fights = 0, repeats = 0, pvp = { season = 0, trophies = 0, wins = 0, losses = 0, defense = {}, day = 0, fights = 0 }, duel = { w = 0, l = 0, day = 0, n = 0, pairs = {} }, pve = { w = 0, l = 0 }, live = Ranked.sanitizeLive(nil, Config.PVP_LIVE) }, -- Arène des pets (lot 13 : duel, pve ; lot 14 : live)
@@ -458,7 +476,7 @@ local function merge(saved)
 	end
 	if type(saved.srvBuff) == "table" then -- champ facultatif assaini : une fin lointaine est ramenée au plafond cumulable
 		local nowt = os.time()
-		d.srvBuff.g = math.min(nowt + Config.BELT.golden.maxSeconds, math.floor(sane(saved.srvBuff.g, 0)))
+		d.srvBuff.g = math.min(nowt + Config.SERVER_LUCK.maxSeconds, math.floor(sane(saved.srvBuff.g, 0))) -- champ hérité : même garde technique de 30 jours
 		d.srvBuff.l = math.min(nowt + Config.SERVER_LUCK.maxSeconds, math.floor(sane(saved.srvBuff.l, 0)))
 	end
 	if type(saved.stealLog) == "table" then
@@ -470,7 +488,7 @@ local function merge(saved)
 	end
 	if type(saved.pb) == "table" then
 		for _, t in ipairs(saved.pb) do
-			if type(t) == "number" and t % 1 == 0 and t >= 1 and t <= #Config.TIERS and #d.pb < Config.BELT.private.pending then
+			if type(t) == "number" and t % 1 == 0 and t >= 1 and t <= #Config.TIERS and #d.pb < 3 then -- champ hérité : 3 œufs au plus (ancienne règle)
 				d.pb[#d.pb + 1] = t
 			end
 		end
@@ -488,6 +506,7 @@ local function merge(saved)
 		for _, id in ipairs(Config.CINE_IDS) do
 			d.cine[id] = saved.cine[id] == true
 		end
+		d.cine.fightTuto = saved.cine.fightTuto == true or nil -- retour Studio : mini-tutoriel du premier combat (absent = pas encore vu)
 		for _, id in ipairs(ZoneIntro.IDS) do -- mission vol/gardiens : cinématiques de première entrée (liste blanche ; absentes = pas encore vues)
 			d.cine[id] = saved.cine[id] == true or nil
 		end
@@ -495,6 +514,8 @@ local function merge(saved)
 	d.hf = HatchFloor.sanitize(saved.hf) -- éclosion 3D : champ facultatif (absent ou invalide = Rare), idempotent
 	d.heist = Heist.sanitize(Config, saved.heist, os.time()) -- mission vol/gardiens : champ facultatif (absent = aucun délai en cours)
 	d.wg = saved.wg == true
+	d.fe = (saved.fe == 1 or saved.fe == 2) and saved.fe or 0
+	d.dd = Act.DailyDex.sanitize(Config, saved.dd) -- 2026-12-16 : défi des espèces du jour (absent ou invalide = nil : un défi neuf sera créé par le serveur)
 	d.sec = Security.sanitize(Config, saved.sec) -- mission Monde : champ facultatif (absent = aucun module)
 	d.prot = Defense.sanitize(Config, saved.prot, d.sec) -- lot 22 : champ facultatif (absent = aucune protection ; un module legacy `sec` compte comme niveau 1), idempotent
 	if type(saved.ach) == "table" then
@@ -726,36 +747,56 @@ local function lockedByOther(rec)
 	return type(rec) == "table" and rec.lock ~= nil and rec.lock ~= Data.SERVER_ID and os.time() - (tonumber(rec.t) or 0) < LOCK_TTL
 end
 
--- Retourne (données, nePasSauvegarder). Données = nil si impossible de charger sans risque.
+-- Fiabilité serveur (audit #4) : clé -> true dès qu'une sauvegarde de DÉPART (release) a commencé, jusqu'au prochain Data.load réussi de cette clé sur ce
+-- serveur. Une sauvegarde sans release (autosave lente, reçu) qui arrive après ne repose JAMAIS le verrou (sinon : profil bloqué LOCK_TTL secondes ailleurs).
+local released = {}
+
+-- Le joueur a-t-il quitté ce serveur ? (objet Player sans parent ; les tables « fantômes » des sauvegardes différées passent toujours avec release)
+local function departed(player)
+	return typeof ~= nil and typeof(player) == "Instance" and player.Parent == nil
+end
+
+-- Retourne (données, nePasSauvegarder, dateDeLaDernièreSauvegardeStockée). Données = nil si impossible de charger sans risque.
 function Data.load(player)
 	if not store or apiBlocked then
 		return Data.default(), true
 	end
 	for attempt = 1, 8 do
-		local lockedElsewhere = false
+		local lockedElsewhere, newerSeen, seen = false, false, nil
 		local ok, result = pcall(function()
 			return store:UpdateAsync(key(player), function(old)
+				lockedElsewhere, newerSeen, seen = false, false, old
 				if lockedByOther(old) then
 					lockedElsewhere = true
 					return nil -- annule l'écriture
 				end
-				return { v = unwrap(old), lock = Data.SERVER_ID, t = os.time() }
+				local inner = unwrap(old)
+				if type(inner) == "table" and (tonumber(inner.ver) or 1) > VERSION then
+					newerSeen = true -- audit sécurité (MOYEN 4) : profil d'une version plus récente = lecture seule : AUCUN verrou posé (il ne serait
+					return nil -- jamais libéré, la session ne sauvegarde pas, et bloquerait le joueur LOCK_TTL secondes ailleurs)
+				end
+				return { v = inner, lock = Data.SERVER_ID, t = os.time() }
 			end)
 		end)
+		if ok and newerSeen then
+			result = seen -- écriture annulée : on lit l'enregistrement vu par la transformation
+		end
 		if ok and not lockedElsewhere then
-			local d, newer = merge(unwrap(result))
+			released[key(player)] = nil -- nouvelle session sur ce serveur : ses sauvegardes reprennent le verrou normalement
+			local raw = unwrap(result)
+			local d, newer = merge(raw)
 			if newer then
-				warn("[Data] " .. player.Name .. " : données d'une version plus récente du jeu, sauvegarde désactivée pour ne rien écraser")
+				logWarn("Data", player.Name .. " : données d'une version plus récente du jeu, sauvegarde désactivée pour ne rien écraser")
 			end
-			return d, newer
+			return d, newer, (type(raw) == "table" and tonumber(raw.last)) or 0 -- 3e valeur : date de la dernière sauvegarde stockée (0 : aucun profil)
 		end
 		if ok then
-			warn("[Data] " .. player.Name .. " est encore verrouillé sur un autre serveur (" .. attempt .. "/8)")
+			logWarn("Data", player.Name .. " est encore verrouillé sur un autre serveur (" .. attempt .. "/8)")
 			task.wait(4)
 		elseif markApiBlocked(result) then
 			return Data.default(), true
 		else
-			warn("[Data] Chargement échoué (" .. attempt .. "/8) : " .. tostring(result))
+			logWarn("Data", "Chargement échoué pour " .. player.Name .. " (" .. attempt .. "/8) : " .. tostring(result))
 			task.wait(1.5)
 		end
 	end
@@ -768,8 +809,10 @@ end
 local saving = {} -- clé -> true tant qu'une sauvegarde de cette clé est en cours (évite les écritures concurrentes)
 
 -- release = true : libère le verrou (départ du joueur). Refuse d'écrire si un autre serveur a pris le verrou.
+-- notAfter (facultatif, os.time) : profil d'un joueur PARTI (sauvegarde différée) : refuse d'écrire si le profil stocké a été sauvegardé APRÈS cet
+-- instant (le joueur a joué ailleurs depuis : on n'écrase pas un profil plus récent par un ancien). Retourne alors (false, "stale").
 -- Réessaie jusqu'à SAVE_RETRIES fois. Retourne true si la sauvegarde a réussi.
-function Data.save(player, d, release)
+function Data.save(player, d, release, notAfter)
 	if not store or not d or apiBlocked then
 		return false
 	end
@@ -780,6 +823,9 @@ function Data.save(player, d, release)
 		waited += 0.25
 	end
 	saving[k] = true
+	if release then
+		released[k] = true
+	end
 	d.last = os.time()
 	d.ver = VERSION
 	-- Le JSON ne supporte ni NaN ni l'infini : une seule valeur invalide rendrait la sauvegarde impossible pour toujours.
@@ -791,38 +837,48 @@ function Data.save(player, d, release)
 			d[f] = 1e300
 		end
 	end
-	local success = false
+	local success, stale = false, false
 	for attempt = 1, SAVE_RETRIES do
 		local abort = false
 		local ok, err = pcall(function()
 			store:UpdateAsync(k, function(old)
+				abort, stale = false, false
 				if lockedByOther(old) then
 					abort = true
 					return nil
 				end
+				local cur = unwrap(old)
+				if type(notAfter) == "number" and type(cur) == "table" and (tonumber(cur.last) or 0) > notAfter then
+					stale = true -- audit sécurité (MOYEN 5) : sauvegardé ailleurs depuis : ce profil est périmé
+					return nil
+				end
 				local rec = { v = d, t = os.time() }
-				if not release then
-					rec.lock = Data.SERVER_ID
+				if not release and not released[k] and not departed(player) then
+					rec.lock = Data.SERVER_ID -- (audit #4) jamais après le départ : l'écriture se fait alors SANS verrou
 				end
 				return rec
 			end)
 		end)
+		if ok and stale then
+			logWarn("Data", player.Name .. " : profil sauvegardé ailleurs depuis, ancienne sauvegarde différée abandonnée")
+			break
+		end
 		if ok and not abort then
 			success = true
 			break
 		end
 		if abort then
-			warn("[Data] " .. player.Name .. " : verrou pris par un autre serveur, sauvegarde annulée")
+			logWarn("Data", player.Name .. " : verrou pris par un autre serveur, sauvegarde annulée")
 			break
 		end
 		if markApiBlocked(err) then
 			break
 		end
-		warn("[Data] Sauvegarde échouée pour " .. player.Name .. " (" .. attempt .. "/" .. SAVE_RETRIES .. ") : " .. tostring(err))
+		logWarn("Data", "Sauvegarde échouée pour " .. player.Name .. " (" .. attempt .. "/" .. SAVE_RETRIES .. ") : " .. tostring(err))
 		task.wait(1.5 * attempt)
 	end
 	saving[k] = nil
-	return success
+	return success, (stale and "stale" or nil)
 end
 
 ---------------------------------------------------------------- Journal serveur du Corbeau (RavenLog)
@@ -867,7 +923,7 @@ function Data.logRavenBatch(entries)
 		if markApiBlocked(err) then
 			return false
 		end
-		warn("[RavenLog] écriture échouée (" .. attempt .. "/" .. Config.REMOTE_STEAL.logTries .. ") : " .. tostring(err))
+		logWarn("RavenLog", "écriture échouée (" .. attempt .. "/" .. Config.REMOTE_STEAL.logTries .. ") : " .. tostring(err))
 		if attempt < Config.REMOTE_STEAL.logTries then
 			task.wait(2 * attempt)
 		end
@@ -884,16 +940,10 @@ function Data.logRavenBatch(entries)
 		if okP then
 			ravenPruned = day
 		else
-			warn("[RavenLog] nettoyage des vieilles clés échoué (retenté plus tard, l'écriture est conservée) : " .. tostring(errP))
+			logWarn("RavenLog", "nettoyage des vieilles clés échoué (retenté plus tard, l'écriture est conservée) : " .. tostring(errP))
 		end
 	end
 	return true
-end
-function Data.logRaven(entry)
-	if type(entry) ~= "table" then
-		return false
-	end
-	return Data.logRavenBatch({ entry })
 end
 
 ---------------------------------------------------------------- Classement global
@@ -939,7 +989,9 @@ function Data.castleSubmit(player, seconds)
 	return ok
 end
 
-local nameCache = {}
+-- Fiabilité serveur (audit #17) : cache borné (NAME_CACHE_MAX entrées ; au-delà, vidé d'un coup : les classements ne listent que quelques dizaines de noms).
+local NAME_CACHE_MAX = 200
+local nameCache, nameCount = {}, 0
 local function nameOf(userId)
 	if nameCache[userId] then
 		return nameCache[userId]
@@ -947,8 +999,13 @@ local function nameOf(userId)
 	local ok, n = pcall(function()
 		return Players:GetNameFromUserIdAsync(userId)
 	end)
-	nameCache[userId] = ok and n or ("Joueur " .. userId)
-	return nameCache[userId]
+	if nameCount >= NAME_CACHE_MAX then
+		nameCache, nameCount = {}, 0
+	end
+	local name = ok and n or ("Joueur " .. userId)
+	nameCache[userId] = name
+	nameCount = nameCount + 1
+	return name
 end
 
 -- Meilleurs temps du Château : liste { {name=, time=secondes}, ... } triée (peut être vide).

@@ -17,25 +17,28 @@ local function check(name: string, cond: boolean)
 end
 
 -- DONNEES -----------------------------------------------------------------------------------------------------
-check("115 especes (104 + 11 des iles de course Desert, Canyon violet, Neige)", #ZooData.Species == 115)
+check(
+	"117 especes (104 + 11 des iles de course Desert, Canyon violet, Neige + Flamant, Bison)",
+	#ZooData.Species == 117
+)
 local expected = {
-	Savanna = 10,
+	Savanna = 11, -- + Flamant (atelier felins)
 	Jungle = 10,
 	Desert = 4,
 	PurpleCanyon = 3,
 	Snow = 4,
-	Glacier = 9,
-	Outback = 9,
+	Glacier = 10, -- + Bison
+	Outback = 8, -- Chameau passe a la Grande Muraille
 	Polar = 10,
 	Jurassic = 12,
 	Fantasy = 10,
 	Ocean = 14,
 	Olympus = 4,
 	Garden = 8,
-	GreatWall = 8,
+	GreatWall = 9, -- + Chameau
 }
 for island, n in pairs(expected) do
-	check(island .. " : " .. n .. " especes", #ZooData.SpeciesByIsland[island] == n)
+	check(island .. " : " .. n .. " especes", #ZooData.SpeciesByIsland[island] == n)
 end
 local seen, allValid = {}, true
 for _, sp in ipairs(ZooData.Species) do
@@ -279,7 +282,7 @@ do
 			and Zoo.nextUpgradeCost("Giraffe", 1) ~= nil
 	)
 	for id, rarity in pairs(Zoo.CONFIG.Species) do
-		check("Zoo.CONFIG " .. id .. " : meme rarete que ZooData", ZooData.SpeciesById[id].Class == rarity)
+		check("Zoo.CONFIG " .. id .. " : meme rarete que ZooData", ZooData.SpeciesById[id].Class == rarity)
 	end
 end
 
@@ -306,7 +309,8 @@ check(
 		and Habitats.income("Buffalo", 4) == 1.04
 		and Habitats.income("Buffalo", 5) == 1.28
 )
-check("cout Buffalo niv. 2..9 = tableau 4.1 (Savane, Commun)", table.concat({
+-- courbe allegee (IMPL-HABITATS-NIVEAUX) : avant 80,160,280,480,800,1280,2000,3200 ; controle exact conserve
+check("cout Buffalo niv. 2..9 = courbe allegee (Savane, Commun)", table.concat({
 	Habitats.upgradeCost("Buffalo", 2),
 	Habitats.upgradeCost("Buffalo", 3),
 	Habitats.upgradeCost("Buffalo", 4),
@@ -315,7 +319,7 @@ check("cout Buffalo niv. 2..9 = tableau 4.1 (Savane, Commun)", table.concat({
 	Habitats.upgradeCost("Buffalo", 7),
 	Habitats.upgradeCost("Buffalo", 8),
 	Habitats.upgradeCost("Buffalo", 9),
-}, ",") == "80,160,280,480,800,1280,2000,3200")
+}, ",") == "80,160,240,360,520,720,1040,1440")
 do
 	local good = true
 	for _, sp in ipairs(ZooData.Species) do
@@ -351,7 +355,7 @@ check(
 local pd = Habitats.describe("Buffalo", { level = 3, decor = {} })
 check(
 	"describe : perk du niveau suivant (niv. 4)",
-	pd.Perk ~= nil and pd.Perk.Level == 4 and pd.Perk.Text:find("50 %%") ~= nil and pd.Perks.Level == 3
+	pd.Perk ~= nil and pd.Perk.Level == 4 and pd.Perk.Text:find("50 %%") ~= nil and pd.Perks.Level == 3
 )
 check("describe niveau 9 : plus de perk suivant", Habitats.describe("Buffalo", { level = 9, decor = {} }).Perk == nil)
 check(

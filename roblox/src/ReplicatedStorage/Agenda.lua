@@ -143,7 +143,7 @@ function Agenda.build(Config, Rewards, SD, now, opts)
 	local W = Config.TIMED_EVENTS.weekend
 	local wa, wb = weekendWindow(Config, Rewards, today, now)
 	if wa then
-		out[#out + 1] = entry("weekend", "event", "🍀", "Week-end chanceux", "+" .. W.upgradePoints .. " points d'amélioration pour tous et un œuf sur le tapis toutes les " .. W.beltSeconds .. " s.", wa, wb, now)
+		out[#out + 1] = entry("weekend", "event", "🍀", "Week-end chanceux", "+" .. W.upgradePoints .. " points d'amélioration pour tous.", wa, wb, now)
 	end
 
 	-- Type en forme de la semaine (+20 % de dégâts PvE) et espèce vedette ; la semaine suivante est annoncée.
@@ -163,7 +163,17 @@ function Agenda.build(Config, Rewards, SD, now, opts)
 		local a, b = limitedWindow(Rewards, e, today, now)
 		if a then
 			local sp = type(e.species) == "number" and Config.PETS[e.species] or nil
-			local reward = type(sp) == "table" and (" Espèce exclusive : " .. tostring(sp.name) .. " (plumes d'événement).") or ""
+			local reward = ""
+			if type(sp) == "table" then
+				-- 2026-12-16 : rareté Exclusif = œuf contre plumes d'événement ; autre rareté (Divin #75 / #76) = tirage normal de son œuf, pendant la fenêtre seulement
+				local tn = Config.TIERS and Config.TIERS[sp.tier] and Config.TIERS[sp.tier].name or ""
+				local ex = Config.PLUMES and Config.PLUMES.exclusiveName or "Exclusif"
+				if tn == ex then
+					reward = " Espèce exclusive : " .. tostring(sp.name) .. " (plumes d'événement)."
+				else
+					reward = " Espèce exclusive : " .. tostring(sp.name) .. " (œuf " .. tn .. ", seulement pendant l'événement)."
+				end
+			end
 			out[#out + 1] = entry("limited_" .. tostring(e.id), "event", "🎉", tostring(e.name), "Du " .. Agenda.dateLabel(Rewards, a) .. " au " .. Agenda.dateLabel(Rewards, b - 1) .. "." .. reward, a, b, now)
 		end
 	end
@@ -260,6 +270,116 @@ function Agenda.status(e)
 		return e.secondsLeft and ("encore " .. Agenda.countdown(e.secondsLeft)) or "en permanence"
 	end
 	return "dans " .. Agenda.countdown(e.secondsTo)
+end
+
+---------------------------------------------------------------- Refonte v3 : calendrier TRÈS VISUEL (7 cases, jour courant, icône + nombre court, jauge de série)
+-- Le calendrier reste celui de 30 jours (Config.CALENDAR, décidé par le serveur) ; l'écran n'en montre qu'UNE semaine à la fois (7 cases), celle du jour
+-- courant par défaut. Aucun paragraphe : chaque case = icône de la récompense principale + nombre court (« x2 », « 8 min »).
+Agenda.WEEK = 7
+
+-- Récompense principale d'un jour : genre (draw, egg, cosm, title, plumes, tokens, scrolls, coins) et texte court. nil si le jour n'existe pas.
+function Agenda.calMain(Config, day)
+	local C = type(Config) == "table" and Config.CALENDAR
+	local r = C and C.rewards and C.rewards[day]
+	if type(r) ~= "table" then
+		return nil
+	end
+	if r.draw then
+		return { kind = "draw", short = "x1" }
+	elseif r.egg then
+		return { kind = "egg", short = "x1", tier = r.egg }
+	elseif r.cosm then
+		return { kind = "cosm", short = "x1" }
+	elseif r.title then
+		return { kind = "title", short = "x1" }
+	elseif r.plumes then
+		return { kind = "plumes", short = "x" .. r.plumes }
+	elseif r.tokens then
+		return { kind = "tokens", short = "x" .. r.tokens }
+	elseif r.scrolls then
+		return { kind = "scrolls", short = "x" .. r.scrolls }
+	end
+	return { kind = "coins", short = tostring(r.c or 0) .. " min" }
+end
+
+-- Semaine affichée. cal = vue serveur (Calendar.view : states, idx, streak, claimed) ; week = numéro voulu (nil : celle du jour courant).
+-- Retourne { week, weeks, idx, total, streak, claimed, streakFrac, days = { { d, st, today, legendary, milestone, kind, short } } } ou nil.
+function Agenda.week(Config, cal, week)
+	local C = type(Config) == "table" and Config.CALENDAR
+	if not C or type(cal) ~= "table" or type(cal.states) ~= "string" then
+		return nil
+	end
+	local total = C.days
+	local weeks = math.ceil(total / Agenda.WEEK)
+	local idx = (isnum(cal.idx) and cal.idx >= 1) and math.min(total, math.floor(cal.idx)) or 1
+	local w = (isnum(week) and week >= 1) and math.min(weeks, math.floor(week)) or math.ceil(idx / Agenda.WEEK)
+	local ms = {}
+	for _, m in ipairs(C.milestones or {}) do
+		ms[m] = true
+	end
+	local days = {}
+	local from = (w - 1) * Agenda.WEEK + 1
+	for d = from, math.min(total, from + Agenda.WEEK - 1) do
+		local main = Agenda.calMain(Config, d) or { kind = "coins", short = "" }
+		local st = string.sub(cal.states, d, d)
+		days[#days + 1] = { d = d, st = st ~= "" and st or "f", today = st == "t" or (d == idx and st ~= "c" and st ~= "m"), legendary = d == C.legendaryDay, milestone = ms[d] == true, kind = main.kind, short = main.short, tier = main.tier }
+	end
+	local streak = isnum(cal.streak) and math.max(0, math.floor(cal.streak)) or 0
+	return {
+		week = w, weeks = weeks, idx = idx, total = total, streak = streak, claimed = isnum(cal.claimed) and cal.claimed or 0,
+		streakFrac = math.min(1, streak / Agenda.WEEK), days = days,
+	}
+end
+
+-- Missions du jour (refonte v3) : 3 au plus, titre <= 24 caractères, jauge (0..1). quests = state.quests ; textFn(q) = texte complet (Config.questText) ; fmt = format des nombres.
+Agenda.MISSIONS_MAX, Agenda.MISSION_TITLE = 3, 24
+-- Titres courts (<= 24 caractères, ~4 mots) par type de mission ; {n} = objectif. Type inconnu : texte complet coupé à 24 caractères.
+Agenda.SHORT = {
+	steal = "Chiper {n} œufs", hatch = "Éclore {n} œufs", earn = "Gagner {n} pièces", train = "Courir {n} s", pvp = "Chiper {n} œufs (PvP)",
+	discover = "Découvrir {n} espèces", sell = "Vendre {n} pet(s)", castle = "Finir le Château", rare = "Éclore {n} Épique+",
+	secret = "Fouiller {n} secret(s)", pve = "Gagner {n} combats", duel = "Jouer {n} duel(s)", npcTrade = "{n} échange(s) PNJ",
+	typeWin = "{n} victoires (type)", odds = "Pet 1 sur 1 000+",
+}
+function Agenda.shortQuest(q, fmt)
+	if type(q) ~= "table" then
+		return ""
+	end
+	local tpl = Agenda.SHORT[q.t]
+	if type(tpl) ~= "string" then
+		return nil
+	end
+	local n = isnum(q.goal) and q.goal or 0
+	local txt = type(fmt) == "function" and fmt(n) or tostring(math.floor(n))
+	return (string.gsub(tpl, "{n}", txt))
+end
+function Agenda.missions(quests, textFn, fmt)
+	local out = {}
+	for i, q in ipairs(type(quests) == "table" and quests or {}) do
+		if #out >= Agenda.MISSIONS_MAX then
+			break
+		end
+		if type(q) == "table" then
+			local goal = isnum(q.goal) and q.goal > 0 and q.goal or 1
+			local prog = isnum(q.prog) and math.max(0, q.prog) or 0
+			local full = type(textFn) == "function" and textFn(q) or tostring(q.t or "")
+			local title = Agenda.shortQuest(q, fmt) or full
+			local n = 0
+			for _ in string.gmatch(title, "[\1-\127\194-\244][\128-\191]*") do
+				n = n + 1
+			end
+			if n > Agenda.MISSION_TITLE then
+				local chars = {}
+				for ch in string.gmatch(title, "[\1-\127\194-\244][\128-\191]*") do
+					if #chars < Agenda.MISSION_TITLE - 1 then
+						chars[#chars + 1] = ch
+					end
+				end
+				title = (string.gsub(table.concat(chars), "%s+$", "")) .. "…"
+			end
+			out[#out + 1] = { index = i, title = title, full = full, prog = math.min(prog, goal), goal = goal, frac = math.min(1, prog / goal), done = prog >= goal, claimed = q.claimed == true }
+		end
+	end
+	return out
 end
 
 return Agenda

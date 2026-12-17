@@ -1,7 +1,8 @@
 --!nocheck
 -- Vague 1 « GAMEPLAY » du correctif global : tests purs puis de bout en bout (vrai Main.server.lua + Data.lua, runtime factice tests/FakeRuntime.lua).
--- (1) œufs du tapis qui avancent (plus de tag EggShake, x(t) client), (2) achats Robux (retours, rangement annoncé, rareté fixe), (3) œuf de bienvenue redonné,
--- (4) porte et Corbeau, (5) tapis privé, (6) arrivée sans animation, (7) guidage unique, (8) Gus, (9) textes d'achat du tapis.
+-- (2) achats Robux (retours, rangement annoncé, rareté fixe), (4) porte et Corbeau, (6) arrivée sans animation, (7) guidage unique, (8) Gus.
+-- Les suites (1), (3), (5) et (9) couvraient l'ancien tapis du marché, le tapis privé et l'œuf de bienvenue sur tapis : retirées avec le tapis
+-- (l'œuf de bienvenue donné directement est couvert par tests/securite.luau et tests/run.luau).
 -- Forme : `return function(env) ... end`, env = { check, suite, luau, fs, newRuntime } (tests/run.luau).
 -- Style : pas de `+=`, pas de `continue`, pas de math.atan2, pas de math.random. État dans une table T (limite de 200 variables locales).
 return function(env)
@@ -13,62 +14,21 @@ return function(env)
 		end }
 	end
 	T.Config = luau.load(fs.readFile("roblox/src/ReplicatedStorage/Config.lua"), { debugName = "Config", environment = { Color3 = color3() } })()
-	T.Belt = luau.load(fs.readFile("roblox/src/ReplicatedStorage/Belt.lua"), { debugName = "Belt" })()
-	local Config, Belt = T.Config, T.Belt
+	local Config = T.Config
 	T.src = function(path)
 		return fs.readFile("roblox/src/" .. path)
 	end
 
-	---------------------------------------------------------------- 1. Tapis : x(t), pas de figeage, pas d'œuf « déjà au bout »
-	suite("Vague 1 (1) : œufs du tapis : x(t) côté client, aucun tag EggShake, aucun œuf né hors du tapis")
-	local B = Config.Map2.belt
-	T.life = (B.x1 - B.x0) / Config.BELT.speed
-	check("Belt.visualX : x0 à la naissance, x0 + v x t ensuite, borné à [x0, x1], valeurs invalides = x0",
-		Belt.visualX(B.x0, B.x1, 3, 100, 100) == B.x0 and math.abs(Belt.visualX(B.x0, B.x1, 3, 100, 110) - (B.x0 + 30)) < 1e-9
-		and Belt.visualX(B.x0, B.x1, 3, 100, 500) == B.x1 and Belt.visualX(B.x0, B.x1, 3, 100, 50) == B.x0
-		and Belt.visualX(B.x0, B.x1, 0 / 0, 100, 110) == B.x0 and Belt.visualX(B.x0, B.x1, 3, "x", 110) == B.x0)
-	T.ok = true
-	for k = 0, 200 do
-		local tt = k / 10
-		local vx = Belt.visualX(B.x0, B.x1, Config.BELT.speed, 1000, 1000 + tt)
-		local px = Belt.positionX(Config, { born = 0 }, tt)
-		if px and math.abs(vx - px) > 1e-9 then
-			T.ok = false
-		end
-	end
-	check("Belt.visualX (client) = Belt.positionX (serveur) à chaque dixième de seconde de la traversée (" .. T.life .. " s)", T.ok)
-	-- reprise après une pause serveur : aucun œuf né « dans le passé » au-delà du tapis (ni visuel, ni annonce)
-	T.st = Belt.new(5, 0)
-	Belt.step(Config, T.st, 0.1)
-	T.sp = Belt.step(Config, T.st, 45) -- 45 s sans pas (moins de 60 : rattrapage borné)
-	T.bad = 0
-	for _, e in ipairs(T.sp) do
-		if not Belt.positionX(Config, e, 45) then
-			T.bad = T.bad + 1
-		end
-	end
-	check("Pause serveur de 45 s : " .. #T.sp .. " œuf(s) de rattrapage, aucun déjà sorti du tapis (sinon : annonce puis disparition immédiate)", T.bad == 0)
-	T.sp2 = Belt.step(Config, Belt.new(5, 0), 600)
-	check("Pause serveur de 600 s : un seul œuf neuf, à l'entrée du tapis (garde AVANT la boucle)", #T.sp2 == 1 and T.sp2[1].born == 600)
 	T.main = T.src("ServerScriptService/Main.server.lua")
-	T.anim = T.src("StarterPlayerScripts/Animations.client.lua")
-	T.addVis = T.main:match("local function beltAddVisual.-\nend\n") or ""
-	check("Serveur : beltAddVisual ne pose PLUS le tag EggShake sur un œuf du tapis, pose BeltMover et ses attributs (BeltBorn, BeltSpeed, BeltX0, BeltX1, BeltY, BeltZ)",
-		T.addVis ~= "" and not T.addVis:find('AddTag(part, "EggShake")', 1, true) and T.addVis:find('"BeltMover"', 1, true) ~= nil
-		and T.addVis:find('"BeltBorn"', 1, true) ~= nil and T.addVis:find('"BeltSpeed"', 1, true) ~= nil and T.addVis:find('"BeltX1"', 1, true) ~= nil)
-	check("Client : le tremblement des œufs ignore les œufs BeltMover ; le mouvement du tapis passe par Belt.visualX et le temps serveur (gardé par type)",
-		T.anim:find('HasTag(egg, "BeltMover")', 1, true) ~= nil and T.anim:find("Belt.visualX(", 1, true) ~= nil and T.anim:find('GetTagged("BeltMover")', 1, true) ~= nil
-		and T.anim:find('if type(raw) ~= "number" then', 1, true) ~= nil)
 
-	-- bout en bout : vrai Main, œufs suivis pendant 60 s
-	suite("Vague 1 (1) : tapis de bout en bout (vrai Main.server.lua) : avance mesurée, durée de vie complète")
+	-- bout en bout : vrai Main
+	suite("Vague 1 : démarrage du vrai Main.server.lua (runtime factice)")
 	T.RT = newRuntime({ fs = fs, luau = luau, placeId = Config.Game.Places.game })
 	if not T.RT then
 		return
 	end
 	local RT = T.RT
 	T.mainScript = RT.buildTree("roblox/src", false)
-	RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config")).BELT.enabled = true -- mission Monde : ces tests couvrent l'ancien code des tapis (inerte en production)
 	RT.task.spawn(function()
 		RT.runScript(T.mainScript)
 	end)
@@ -79,60 +39,6 @@ return function(env)
 	check("Démarrage sans erreur" .. T.errs(), #RT.errors == 0)
 	T.cfg = RT.require(RT.services.ReplicatedStorage:FindFirstChild("Shared"):FindFirstChild("Config"))
 	T.hooks = RT.require(RT.services.ServerScriptService:FindFirstChild("Builder")).lot7Hooks
-	T.folder = RT.services.Workspace:FindFirstChild("BeltEggs")
-	T.track = {} -- [part] = { first x, first t, last x, last t, born }
-	T.prop = function(o, k)
-		return rawget(o, "__props")[k]
-	end
-	T.sample = function()
-		for _, part in ipairs(T.folder:GetChildren()) do
-			local cf = T.prop(part, "CFrame")
-			local x = cf and cf.Position.X
-			if type(x) == "number" then
-				local r = T.track[part]
-				if not r then
-					r = { x0 = x, t0 = RT.now, born = part:GetAttribute("BeltBorn"), speed = part:GetAttribute("BeltSpeed"), tags = 0 }
-					T.track[part] = r
-				end
-				r.x1, r.t1 = x, RT.now
-			end
-		end
-	end
-	for _ = 1, 600 do -- 60 s
-		RT.step(0.1)
-		T.sample()
-	end
-	T.n, T.moved, T.early, T.attr, T.client = 0, 0, 0, 0, 0
-	for part, r in pairs(T.track) do
-		T.n = T.n + 1
-		local dt = r.t1 - r.t0
-		if dt > 5 and math.abs((r.x1 - r.x0) - Config.BELT.speed * dt) <= Config.BELT.speed * 0.25 then
-			T.moved = T.moved + 1 -- avance de v x dt (tolérance : un pas de 0,1 s à 3 studs/s)
-		elseif dt <= 5 then
-			T.moved = T.moved + 1 -- trop récent pour mesurer : compté juste
-		end
-		local gone = T.prop(part, "Parent") ~= T.folder
-		if gone and r.x1 < B.x1 - Config.BELT.speed * 0.25 then
-			T.early = T.early + 1 -- détruit avant d'atteindre le bout du tapis (aucun achat dans ce test)
-		end
-		if type(r.born) == "number" and type(r.speed) == "number" then
-			T.attr = T.attr + 1
-			local vx = Belt.visualX(B.x0, B.x1, r.speed, r.born, 1700000000 + r.t1)
-			if math.abs(vx - r.x1) <= Config.BELT.speed * 0.15 then
-				T.client = T.client + 1
-			end
-		end
-	end
-	check("60 s de tapis : " .. T.n .. " œufs suivis ; chacun avance de " .. Config.BELT.speed .. " studs/s mesurés (" .. T.moved .. "/" .. T.n .. ")" .. T.errs(), T.n >= 10 and T.moved == T.n and #RT.errors == 0)
-	check("Aucun œuf détruit avant la fin du tapis (" .. T.early .. " détruit(s) trop tôt) ; aucun n'atteint le bout avant " .. T.life .. " s", T.early == 0)
-	check("Position calculée par le client (attributs + temps serveur) = position du serveur à 0,45 stud près (" .. T.client .. "/" .. T.attr .. ")", T.attr == T.n and T.client == T.attr)
-	T.shake = 0
-	for _, part in ipairs(T.folder:GetChildren()) do
-		if RT.services.CollectionService:HasTag(part, "EggShake") then
-			T.shake = T.shake + 1
-		end
-	end
-	check("Aucun œuf du tapis ne porte EggShake (les œufs des bases et nids le gardent)", T.shake == 0)
 
 	---------------------------------------------------------------- 2. Achats Robux : retours, rangement annoncé, rareté fixe, un crédit par reçu
 	suite("Vague 1 (2) : achats Robux d'œufs (vrai Main) : retour au joueur, œuf rangé et annoncé, rareté fixe sans amélioration, un crédit par reçu")
@@ -282,97 +188,6 @@ return function(env)
 	end
 	check("Témoin : 40 œufs Rares NON fixes avec la même chance : amélioration possible (" .. T.up2 .. "/40 améliorés)", T.up2 >= 1)
 
-	---------------------------------------------------------------- 3. Œuf de bienvenue : redonné tant qu'il n'est pas pris
-	suite("Vague 1 (3) : œuf de bienvenue manqué -> reposé (un à la fois) jusqu'à ce qu'il soit pris, réservé à son destinataire")
-	T.welcomeParts = function(uid)
-		local out = {}
-		for _, part in ipairs(T.folder:GetChildren()) do
-			if part:GetAttribute("ForUser") == uid then
-				out[#out + 1] = part
-			end
-		end
-		return out
-	end
-	T.pw = RT.addPlayer("V1W", 71002, { from = "hub", partyId = "V1A", size = 2, late = false })
-	RT.step(3)
-	T.sw = T.hooks.session(T.pw)
-	for _ = 1, 20 do if T.sw then break end RT.step(0.5) T.sw = T.hooks.session(T.pw) end
-	T.seen, T.maxAtOnce = {}, 0
-	for _ = 1, 1300 do -- 130 s : 20 s d'attente, 40 s de traversée, 6 s de pause, nouvelle traversée...
-		RT.step(0.1)
-		local list = T.welcomeParts(71002)
-		T.maxAtOnce = math.max(T.maxAtOnce, #list)
-		for _, part in ipairs(list) do
-			T.seen[part] = true
-		end
-	end
-	T.nSeen = 0
-	for _ in pairs(T.seen) do
-		T.nSeen = T.nSeen + 1
-	end
-	check("Œuf de bienvenue jamais pris en 130 s : reposé (" .. T.nSeen .. " passages), jamais deux à la fois, état « offered » ou « wait »" .. T.errs(),
-		T.nSeen >= 2 and T.maxAtOnce == 1 and T.sw ~= nil and (T.sw.welcome == "offered" or T.sw.welcome == "wait"))
-	check("Œuf de bienvenue : vitesse propre " .. tostring(Config.BELT.welcome.speed) .. " studs/s (traversée " .. ((B.x1 - B.x0) / (Config.BELT.welcome.speed or 3)) .. " s)", Config.BELT.welcome.speed == 1.5)
-	-- un autre joueur ne peut pas le prendre ; le destinataire le prend, il ne revient plus
-	for _ = 1, 600 do
-		if #T.welcomeParts(71002) > 0 then
-			break
-		end
-		RT.step(0.1)
-	end
-	T.wpart = T.welcomeParts(71002)[1]
-	T.stand = function(p, part)
-		local pos = rawget(part, "__props").CFrame.Position
-		local root = p.Character:FindFirstChild("HumanoidRootPart")
-		rawget(root, "__props").Position = RT.vec(pos.X, 3, pos.Z)
-		rawget(root, "__props").CFrame = RT.cf(pos.X, 3, pos.Z)
-	end
-	if T.wpart then
-		local prompt = T.wpart:FindFirstChildOfClass("ProximityPrompt")
-		T.stand(T.p, T.wpart)
-		T.s.carry = {}
-		RT.fire(RT.services.ProximityPromptService, "PromptTriggered", prompt, T.p)
-		RT.step(0.3)
-		T.stolenByOther = #T.s.carry > 0
-		T.stand(T.pw, T.wpart)
-		RT.fire(RT.services.ProximityPromptService, "PromptTriggered", prompt, T.pw)
-		RT.step(0.3)
-	end
-	check("Un autre joueur ne peut pas prendre l'œuf de bienvenue ; son destinataire le prend (porté, état « taken »)", T.wpart ~= nil and not T.stolenByOther and #T.sw.carry == 1 and T.sw.welcome == "taken")
-	T.sw.carry = {}
-	RT.step(80)
-	check("Une fois pris, l'œuf de bienvenue ne revient plus", #T.welcomeParts(71002) == 0 and T.sw.welcome == "taken")
-
-
-	---------------------------------------------------------------- 5. Tapis privé : coin avant-gauche, hors du trajet spawn -> emplacements
-	suite("Vague 1 (5) : tapis privé déplacé (x = -17, z = -19) : ne chevauche ni les emplacements, ni le couloir du spawn, ni le panneau, reste dans la base")
-	T.P = Config.BELT.private
-	T.px0, T.px1 = T.P.x - T.P.width / 2, T.P.x + T.P.width / 2
-	T.pz0, T.pz1 = T.P.z - T.P.depth / 2, T.P.z + T.P.depth / 2
-	T.overlap = function(ax0, ax1, az0, az1, bx0, bx1, bz0, bz1)
-		return ax0 < bx1 and bx0 < ax1 and az0 < bz1 and bz0 < az1
-	end
-	T.padHit, T.minPad = 0, math.huge
-	for i = 1, Config.SLOTS_MAX do
-		local x, z = Config.padLocal(i)
-		if T.overlap(T.px0, T.px1, T.pz0, T.pz1, x - 4, x + 4, z - 4, z + 4) then
-			T.padHit = T.padHit + 1
-		end
-		T.minPad = math.min(T.minPad, math.sqrt((x - T.P.x) ^ 2 + (z - T.P.z) ^ 2))
-	end
-	check("Aucun des " .. Config.SLOTS_MAX .. " emplacements (8 x 8 autour du centre) n'est sous le tapis privé ; pad le plus proche à " .. string.format("%.1f", T.minPad) .. " studs (> 10 + marge : invites séparées)", T.padHit == 0 and T.minPad > 12)
-	check("Couloir du spawn (|x| < 4 devant les emplacements) et spawn (0, -" .. Config.Map2.spawnForward .. ") libres", not T.overlap(T.px0, T.px1, T.pz0, T.pz1, -4, 4, -27, -8) and math.abs(T.P.x) > 8)
-	check("Panneau de base (x 8..26, z -25,4) non touché", not T.overlap(T.px0, T.px1, T.pz0, T.pz1, 8, 26, -26, -24.8))
-	T.inAll = true
-	for lv = 1, #Config.BASE_LEVELS do
-		for _, c in ipairs({ { T.px0, T.pz0 }, { T.px1, T.pz0 }, { T.px0, T.pz1 }, { T.px1, T.pz1 } }) do
-			if not Config.inBase(lv, c[1], c[2], 1.3) then
-				T.inAll = false
-			end
-		end
-	end
-	check("Les 4 coins du tapis privé restent dans la base à tous les niveaux (1 à " .. #Config.BASE_LEVELS .. ")", T.inAll)
-	check("Les 3 petits œufs (x + (i - 2) x 3,4) restent sur la bande", T.P.x - 3.4 >= T.px0 and T.P.x + 3.4 <= T.px1)
 	---------------------------------------------------------------- 4. Porte de base : elle arrête aussi le Corbeau (comportement = message)
 	suite("Vague 1 (4) : porte fermée = aucun vol, Corbeau compris (au départ et à l'arrivée) ; message et bouton cohérents")
 	T.Raven = luau.load(fs.readFile("roblox/src/ReplicatedStorage/Raven.lua"), { debugName = "Raven" })()
@@ -395,8 +210,9 @@ return function(env)
 	check("Serveur : victimCtx et worldOf lisent la porte (lockUntil) ; message d'échec « door » pour les deux joueurs ; texte du Corbeau « doorClosed »",
 		T.main:find("doorUntil = doorLeft > 0", 1, true) ~= nil and T.main:find("doorClosed = (vs.lockUntil or 0) > os.clock()", 1, true) ~= nil and T.main:find('reason == "door"', 1, true) ~= nil and T.main:find("doorClosed = \"🔒", 1, true) ~= nil)
 	T.client = T.src("StarterPlayerScripts/Client.client.lua")
-	check("Client : bouton de porte à 3 états lisibles (FERMÉE / recharge / Fermer), masqué sous protection débutant, le bouton PvP prend sa place",
-		T.client:find("Porte FERMÉE", 1, true) ~= nil and T.client:find("doorBtn.Visible = not newbie", 1, true) ~= nil and T.client:find("newbieBtn.Position = UDim2.fromOffset(0, newbie and 0 or 42)", 1, true) ~= nil)
+	-- retour Studio : la fin de la protection débutant n'est plus une bulle permanente du HUD, elle est rangée dans « Plus »
+	check("Client : bouton de porte à 3 états lisibles (FERMÉE / recharge / Fermer), masqué sous protection débutant ; fin de protection dans « Plus »",
+		T.client:find("Porte FERMÉE", 1, true) ~= nil and T.client:find("doorBtn.Visible = not newbie", 1, true) ~= nil and T.client:find('title = "Protection débutant"', 1, true) ~= nil)
 	T.s.data.newbieOff = true
 	T.s.data.played = 1e6
 	T.s.lockUntil, T.s.lockReadyAt = 0, 0
@@ -640,43 +456,6 @@ return function(env)
 		check("Crochet de test des gardiens disponible (lot7Hooks.guards)", false)
 	end
 
-	---------------------------------------------------------------- 9. Tapis du marché : textes d'achat lisibles (logique et données seulement)
-	suite("Vague 1 (9) : tapis du marché : invite « Acheter : N pièces », étiquette rareté + prix, refus explicites (mains pleines, pièces manquantes)")
-	T.pp, T.okTxt = nil, true
-	for _, part in ipairs(T.folder:GetChildren()) do
-		local pr = part:FindFirstChildOfClass("ProximityPrompt")
-		if pr and part:GetAttribute("ForUser") == nil then
-			local price = part:GetAttribute("Price")
-			local at = rawget(pr, "__props").ActionText
-			local ot = rawget(pr, "__props").ObjectText
-			T.pp = pr
-			if not (type(price) == "number" and at == "Acheter : " .. cfg.fmt(price) .. " pièces" and type(ot) == "string" and ot:find("Œuf ", 1, true) == 1 and ot:find("tapis du marché", 1, true) ~= nil) then
-				T.okTxt = false
-			end
-		end
-	end
-	check("Chaque œuf payant du tapis : action « Acheter : <prix> pièces », objet « Œuf <rareté> · tapis du marché »", T.pp ~= nil and T.okTxt)
-	if T.pp then
-		T.part = T.pp.Parent
-		T.stand(T.p, T.part)
-		T.s.data.coins = 0
-		T.s.carry = {}
-		T.s.lastBeltTry = nil
-		T.f0 = #RT.fired + 1
-		RT.fire(RT.services.ProximityPromptService, "PromptTriggered", T.pp, T.p)
-		RT.step(0.3)
-		T.poorMsg = T.notified(T.p, "il t'en manque", T.f0)
-		T.s.carry = { { t = 1, rem = 10 }, { t = 1, rem = 10 }, { t = 1, rem = 10 }, { t = 1, rem = 10 }, { t = 1, rem = 10 }, { t = 1, rem = 10 }, { t = 1, rem = 10 }, { t = 1, rem = 10 } }
-		T.s.data.coins = 1e9
-		T.f0 = #RT.fired + 1
-		RT.step(0.3)
-		RT.fire(RT.services.ProximityPromptService, "PromptTriggered", T.pp, T.p)
-		RT.step(0.3)
-		T.fullMsg = T.notified(T.p, "mains sont pleines", T.f0)
-		T.s.carry = {}
-		check("Refus explicites : pièces manquantes (prix et manque), mains pleines (pas le « sac d'œufs »)", T.poorMsg and T.fullMsg)
-	end
-
 	---------------------------------------------------------------- 10. « Combattre » : bouton client -> remote -> serveur -> moteur de combat
 	suite("Vague 1 (10) : « Combattre » (arène) : setTeam puis towerStart envoyés dans la MÊME image -> le combat démarre")
 	T.pb = RT.addPlayer("V1B", 71005, { from = "hub", partyId = "V1A", size = 2, late = false })
@@ -740,8 +519,9 @@ return function(env)
 	---------------------------------------------------------------- 11. Calendrier : réclamer chaque jour et chaque jalon, jamais deux fois
 	suite("Vague 1 (11) : calendrier : la carte du jour réclame ; chaque jour (1 à 30, jalons compris) se réclame UNE fois")
 	T.clientC = T.src("StarterPlayerScripts/Client.client.lua")
-	check("Client : bouton « Réclamer » en HAUT du calendrier dès qu'un jour est à réclamer", T.clientC:find("ta récompense t'attend", 1, true) ~= nil)
-	check("Client : toucher la carte du jour (état « t ») envoie calClaim (avant : simple sélection)", T.clientC:find('if st == "t" then\n\t\t\t\t\t\tRAction:FireServer("calClaim", { day = d, how = "today" })', 1, true) ~= nil)
+	T.calUiC = T.src("StarterPlayerScripts/CalendarUi.lua") -- retour Studio (calendrier visuel) : écran construit par CalendarUi
+	check("Client : bouton « Récupérer » en HAUT du calendrier dès qu'un jour est à réclamer", T.calUiC:find('"CalClaim"', 1, true) ~= nil and T.calUiC:find('"Récupérer le jour "', 1, true) ~= nil and T.clientC:find('RAction:FireServer("calClaim", { day = day, how = "today" })', 1, true) ~= nil) -- un seul gros bouton
+	check("Client : toucher la carte du jour (état « t ») envoie calClaim (avant : simple sélection)", T.calUiC:find('if c.state == "today" and m.canClaim then\n\t\t\t\tctx.onClaim(c.d)', 1, true) ~= nil) -- 7 cases (Agenda.week via CalendarView)
 	if T.sb then
 		T.dc = T.sb.data
 		T.dc.played = 1e6
@@ -807,14 +587,15 @@ return function(env)
 		check("Client : notes « Vendre … libères un emplacement » dans les onglets Œufs et Pets", T.clientC:find("« Vendre » un œuf : tu récupères des pièces et tu libères un emplacement", 1, true) ~= nil and T.clientC:find("« Vendre » un pet : tu récupères des pièces", 1, true) ~= nil)
 	end
 
-	---------------------------------------------------------------- 13. Voyages rapides : chaque destination, arrivée dégagée
-	suite("Vague 1 (13) : voyages rapides : chaque arche / portail téléporte au bon point, jamais dans un bâtiment ou un objet solide")
-	T.travel = {}
+	---------------------------------------------------------------- 13. Retour Studio (refonte v3) : voyages rapides retirés, seul « Retour à ma base » reste
+	suite("Vague 1 (13) : plus aucun voyage rapide sur la carte ; « Retour à ma base » (menu Plus) ramène au spawn de SA base, arrivée dégagée")
+	T.travel = 0
 	for _, o in ipairs(RT.all) do
-		if o.ClassName == "ProximityPrompt" and RT.services.CollectionService:HasTag(o, "FastTravel") then
-			T.travel[#T.travel + 1] = o
+		if o.ClassName == "ProximityPrompt" and (RT.services.CollectionService:HasTag(o, "FastTravel") or o:GetAttribute("Dest") ~= nil) then
+			T.travel = T.travel + 1
 		end
 	end
+	check("Carte : aucune invite de voyage rapide (portails, tapis, arches de base retirés) ; Config.TRAVEL2 n'existe plus", T.travel == 0 and cfg.TRAVEL2 == nil and cfg.travelDest == nil)
 	T.blocked = function(x, z)
 		local hits = {}
 		for _, o in ipairs(RT.services.Workspace:GetDescendants()) do
@@ -839,40 +620,22 @@ return function(env)
 		end
 		return hits
 	end
-	if T.sb then
-		T.sb.data.story.ch = 99
+	if T.sb and T.sb.plot then
 		T.sb.carry = {}
-		T.okTp, T.badTp, T.nTp = 0, "", 0
+		T.sb.sinceHit = 99
+		T.sb.battle = nil
 		local root = T.pb.Character:FindFirstChild("HumanoidRootPart")
-		for _, pr in ipairs(T.travel) do
-			local dest = pr:GetAttribute("Dest")
-			local own = type(dest) == "number" and (dest >= 0 or (T.sb.plot and T.sb.plot.index == -dest))
-			if own then
-				T.nTp = T.nTp + 1
-				local pp = rawget(pr.Parent, "__props").CFrame.Position
-				rawget(root, "__props").Position = RT.vec(pp.X, 3, pp.Z)
-				rawget(root, "__props").CFrame = RT.cf(pp.X, 3, pp.Z)
-				RT.now = RT.now + 6
-				T.sb.sinceHit = 99
-				RT.fire(RT.services.ProximityPromptService, "PromptTriggered", pr, T.pb)
-				RT.step(0.2)
-				local at = rawget(root, "__props").CFrame.Position
-				local ex, ez
-				if dest < 0 then
-					local sp = T.sb.plot.spawn.CFrame.Position
-					ex, ez = sp.X, sp.Z
-				else
-					ex, ez = cfg.travelDest(dest)
-				end
-				local hits = T.blocked(at.X, at.Z)
-				if math.abs(at.X - ex) < 0.01 and math.abs(at.Z - ez) < 0.01 and #hits == 0 then
-					T.okTp = T.okTp + 1
-				else
-					T.badTp = T.badTp .. string.format(" [dest %s -> %.0f,%.0f : %s]", tostring(dest), at.X, at.Z, table.concat(hits, ","))
-				end
-			end
-		end
-		check("Voyages rapides : " .. T.okTp .. "/" .. T.nTp .. " destinations (place, " .. #cfg.TRAVEL2.portals .. " portails, retour à sa base) au bon point et dégagées" .. T.badTp .. T.errs(), T.nTp >= #cfg.TRAVEL2.portals and T.okTp == T.nTp)
+		rawget(root, "__props").Position = RT.vec(0, 3, -20)
+		rawget(root, "__props").CFrame = RT.cf(0, 3, -20)
+		RT.now = RT.now + 30
+		RT.step(0.2)
+		T.act(T.pb, "toBase")
+		RT.step(0.2)
+		local at = rawget(root, "__props").CFrame.Position
+		local sp = T.sb.plot.spawn.CFrame.Position
+		local hits = T.blocked(at.X, at.Z)
+		check("Retour à ma base : arrivée au spawn de SA base (" .. string.format("%.0f,%.0f", at.X, at.Z) .. "), aucun objet solide sur place" .. (#hits == 0 and "" or " : " .. table.concat(hits, ",")) .. T.errs(),
+			math.abs(at.X - sp.X) < 0.01 and math.abs(at.Z - sp.Z) < 0.01 and #hits == 0)
 	end
 	T.env = { RT = RT, T = T }
 	env.vague1 = T

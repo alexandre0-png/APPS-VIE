@@ -158,13 +158,14 @@ check(
 -- prix
 check(
 	"prix Robux : R$ avec separateur de milliers",
-	ShopModel.price({ PriceHint = 1299 }).Text == "R$ 1 299" and ShopModel.price({ PriceHint = 99 }).Text == "R$ 99"
+	ShopModel.price({ PriceHint = 1299 }).Text == "1\u{00A0}299\u{00A0}R$"
+		and ShopModel.price({ PriceHint = 99 }).Text == "99\u{00A0}R$"
 )
 check(
 	"prix pieces distinct du Robux",
 	(function()
 		local c, r = ShopModel.price({ CoinPrice = 2500 }), ShopModel.price({ PriceHint = 99 })
-		return c.Kind == "coins" and r.Kind == "robux" and c.Text == "2 500 pièces" and r.Text:sub(1, 2) == "R$"
+		return c.Kind == "coins" and r.Kind == "robux" and c.Text == "2\u{00A0}500\u{00A0}pièces" and r.Text:sub(-2) == "R$"
 	end)()
 )
 check(
@@ -175,7 +176,24 @@ check(
 	"le prix affiche vient du catalogue (PriceHint)",
 	find(none, "Revive").Price.Amount == ShopCatalog.byKey("Revive").PriceHint
 )
-check("contenu fixe : pack debutant liste ses pieces", find(none, "CoinsStarter").Contents[1] == "2 500 pièces")
+check(
+	"contenu fixe : pack debutant liste ses pieces",
+	find(none, "CoinsStarter").Contents[1]:gsub("\u{00A0}", " ") == "2 500 pièces"
+)
+check(
+	"articles BIENTOT / hors vente masques sans le drapeau SOON_ITEMS",
+	(function()
+		local fake = {
+			{ State = "available" },
+			{ State = "owned" },
+			{ State = "locked" },
+			{ State = "soon" },
+			{ State = "off_sale" },
+			{ State = "unavailable" },
+		}
+		return #ShopModel.visibleCards(fake, false) == 3 and #ShopModel.visibleCards(fake, true) == 6
+	end)()
+)
 check(
 	"contenu fixe : pack de 3 skins liste ses skins",
 	(function()
@@ -251,8 +269,8 @@ check(
 	(function()
 		local t = ShopModel.confirmText(find(none, "CoinsStarter"))
 		return t:find("Pack débutant") ~= nil
-			and t:find("R%$ 99") ~= nil
-			and t:find("2 500 pièces") ~= nil
+			and t:find("99\u{00A0}R%$") ~= nil
+			and t:gsub("\u{00A0}", " "):find("2 500 pièces") ~= nil
 			and t:find("facultatif") ~= nil
 	end)()
 )

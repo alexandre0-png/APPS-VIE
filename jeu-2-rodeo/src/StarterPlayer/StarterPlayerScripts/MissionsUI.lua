@@ -9,14 +9,23 @@ local Players = game:GetService("Players")
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
 local Theme = require(WildRush:WaitForChild("Theme"))
 local ShopCatalog = require(WildRush:WaitForChild("ShopCatalog"))
+local Launch = require(WildRush:WaitForChild("Launch"))
+local HudText = require(WildRush:WaitForChild("HudText"))
 local Model = require(script.Parent:WaitForChild("MissionsModel"))
+local UIImageKit = require(WildRush:WaitForChild("UIImageKit")) -- images Blender (UIImages), repli sur le dessin
+local ZStack = require(WildRush:WaitForChild("ZStack")) -- croix toujours au-dessus de la feuille (ZIndex Global)
+local HudLayout = require(WildRush:WaitForChild("HudLayout")) -- zone sure commune des panneaux (retour v98 S2)
+local UiKit = require(script.Parent:WaitForChild("UiKit"))
+local ButtonGuard = require(WildRush:WaitForChild("ButtonGuard")) -- anti-rebond de RECLAMER (IMPL-BOUTONS)
+local MenuKit = require(WildRush:WaitForChild("MenuKit")) -- interieur des panneaux (icones, barres, etoiles, etats vides)
+local MenuStyle = require(WildRush:WaitForChild("MenuStyle"))
 
 local MissionsUI = {}
 MissionsUI.__index = MissionsUI
 
 local FONT = (function()
 	local ok, font = pcall(function()
-		return Enum.Font[Theme.Font]
+		return Enum.Font[Theme.fontName("Body")]
 	end)
 	return ok and font or Enum.Font.GothamBold
 end)()
@@ -40,16 +49,15 @@ local function limit(obj, minSize, maxSize)
 	c.Parent = obj
 end
 
-local PAD = rgb(Theme.Palette.PadBlue)
-local PAPER = rgb(Theme.Palette.PadPaper)
-local CLIP = rgb(Theme.Palette.PadClip)
-local INK = rgb(Theme.Palette.PadInk)
-local TAB_ON = rgb(Theme.Palette.TabYellow)
-local TAB_OFF = rgb(Theme.Palette.TabBlue)
+local PAD = rgb(Theme.UI.Panel) -- style unique des menus (refonte C2)
+local PAPER = rgb(Theme.UI.Card)
+local INK = rgb(Theme.UI.CardText)
+local TAB_ON = rgb(Theme.Buttons.Gold.Face)
+local TAB_OFF = rgb(Theme.Buttons.Blue.Face)
 local PINK = rgb(Theme.Palette.Pink)
 local ORANGE = rgb(Theme.Palette.Orange)
-local GREEN = rgb(Theme.Button.Green)
-local GREY = Color3.fromRGB(120, 120, 120)
+local GREEN = rgb(Theme.Buttons.Play.Face)
+local GREY = rgb(Theme.Buttons.Off.Face)
 local WHITE = rgb(Theme.Palette.White)
 local DARK = rgb(Theme.Palette.Outline)
 
@@ -68,7 +76,8 @@ local function text(parent, props)
 	else
 		l.Font = FONT
 	end
-	limit(l, 11, props.max or 22)
+	local minT = math.max(Theme.MinText, MenuKit.minText()) -- 16 px, 18 px sur console
+	limit(l, minT, math.max(props.max or 22, minT))
 	l.Parent = parent
 	return l
 end
@@ -82,9 +91,14 @@ local function button(parent, label, color, position, size, onClick)
 	b.TextColor3 = WHITE
 	b.TextScaled = true
 	styleText(b)
-	limit(b, 11, 24)
+	limit(b, math.max(Theme.MinText, MenuKit.minText()), 24)
 	b.Parent = parent
-	round(b, 10)
+	round(b, Theme.Radius.Button)
+	local edge = Instance.new("UIStroke")
+	edge.Color = rgb(Theme.UI.PanelEdge)
+	edge.Thickness = 2
+	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	edge.Parent = b
 	if onClick then
 		b.Activated:Connect(onClick)
 	end
@@ -94,66 +108,85 @@ end
 -- deps = { onClaim = fn(id), onRefresh = fn(), onClose = fn(), getCoins = fn() -> number }
 function MissionsUI.new(gui, deps)
 	local self = setmetatable({ deps = deps, tab = "daily", open = false, progress = nil, receivedAt = 0 }, MissionsUI)
+	self.guard = ButtonGuard.new() -- RECLAMER : une demande par mission par fenetre (double clic = un seul envoi)
 
+	-- Retour v98 S2 (capture : panneau sur la barre Roblox, rectangle gris flou en haut, mise en page brouillonne) :
+	--   * panneau pose par MissionsUI:Layout (HudLayout.panel) : toujours SOUS la barre Roblox, marges egales ;
+	--   * la « pince » grise (Frame PadClip a cheval sur le bord haut) est SUPPRIMEE : c'etait le rectangle gris flou ;
+	--   * une seule barre de titre : « Missions » a gauche, pieces, croix a droite ; puis la liste defilante ; onglets en bas.
 	local pad = Instance.new("Frame")
 	pad.Name = "MissionsPad"
-	pad.AnchorPoint = Vector2.new(0.5, 0.5)
-	pad.Position = UDim2.new(0.5, 0, 0.5, 0)
-	pad.Size = UDim2.new(0.9, 0, 0.9, 0)
 	pad.BackgroundColor3 = PAD
+	pad.BackgroundTransparency = 0
+	pad.Active = true -- un toucher sur le panneau ne traverse pas vers le bateau
 	pad.Visible = false
+	pad.ZIndex = 8
 	pad.Parent = gui
-	round(pad, 18)
-	local constraint = Instance.new("UISizeConstraint")
-	constraint.MaxSize = Vector2.new(780, 700)
-	constraint.MinSize = Vector2.new(320, 260)
-	constraint.Parent = pad
+	round(pad, Theme.Radius.Panel)
+	local padEdge = Instance.new("UIStroke")
+	padEdge.Color = rgb(Theme.UI.PanelEdge)
+	padEdge.Thickness = Theme.Stroke.Panel
+	padEdge.Parent = pad
 	self.pad = pad
+	self.gui = gui
 
-	-- pince en haut, pieces et croix rose
-	local clip = Instance.new("Frame")
-	clip.AnchorPoint = Vector2.new(0.5, 0.5)
-	clip.Position = UDim2.new(0.5, 0, 0, 0)
-	clip.Size = UDim2.new(0.22, 0, 0, 26)
-	clip.BackgroundColor3 = CLIP
-	clip.ZIndex = 3
-	clip.Parent = pad
-	round(clip, 8)
-	self.coins = text(pad, {
+	local header = Instance.new("Frame")
+	header.Name = "TitleBar"
+	header.BackgroundColor3 = rgb(Theme.UI.PanelDeep)
+	header.BorderSizePixel = 0
+	header.Parent = pad
+	round(header, Theme.Radius.Card)
+	self.header = header
+	self.title = text(header, {
+		text = "Missions",
+		color = rgb(Theme.UI.TitleText),
+		stroke = true,
+		position = UDim2.new(0, 12, 0, 0),
+		size = UDim2.new(0.5, -12, 1, 0),
+		max = 34,
+	})
+	self.title.Name = "Title"
+	self.coins = text(header, {
 		text = "",
 		color = rgb(Theme.Palette.GuideYellow),
 		stroke = true,
-		position = UDim2.new(0.02, 0, 0.012, 0),
-		size = UDim2.new(0.3, 0, 0.07, 0),
+		align = Enum.TextXAlignment.Right,
+		position = UDim2.new(0.5, 0, 0, 0),
+		size = UDim2.new(0.5, -12, 1, 0),
 		max = 24,
 	})
-	local close = button(pad, "X", PINK, UDim2.new(0.91, 0, 0.012, 0), UDim2.new(0.07, 0, 0.08, 0), function()
+	self.coins.Name = "Coins"
+	self.coinIcon = MenuKit.icon(header, "CoinsIcon", "piece", Theme.UI.Coin, nil, "$")
+	local close = button(pad, "X", PINK, UDim2.new(1, -56, 0, 6), UDim2.fromOffset(48, 48), function()
 		if self.deps.onClose then
 			self.deps.onClose()
 		end
 	end)
 	close.Name = "Close"
+	UIImageKit.closeImage(close)
+	self.close = close
+	ZStack.watch(pad)
 
 	-- feuille (contenu defilant)
 	local paper = Instance.new("Frame")
 	paper.Name = "Paper"
-	paper.Position = UDim2.new(0.03, 0, 0.1, 0)
-	paper.Size = UDim2.new(0.94, 0, 0.74, 0)
 	paper.BackgroundColor3 = PAPER
 	paper.Parent = pad
+	self.paper = paper
 	round(paper, 10)
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.Name = "Content"
-	scroll.Position = UDim2.new(0.015, 0, 0.015, 0)
-	scroll.Size = UDim2.new(0.97, 0, 0.97, 0)
+	scroll.Position = UDim2.new(0, 8, 0, 8)
+	scroll.Size = UDim2.new(1, -16, 1, -16)
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
 	scroll.ScrollBarThickness = 8
+	scroll.ScrollBarImageColor3 = rgb(Theme.UI.PanelEdge)
 	scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	scroll.Parent = paper
 	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 8)
+	layout.Padding = UDim.new(0, 10)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = scroll
 	self.scroll = scroll
@@ -173,6 +206,13 @@ function MissionsUI.new(gui, deps)
 			end
 		)
 		b.Name = "Tab_" .. tab.Id
+		-- picto de l'onglet (mission_journaliere, mission_hebdo, succes) devant son libelle
+		local icon = MenuKit.picto(b, "TabIcon", MissionsUI.TAB_ICONS[tab.Id], Theme.UI.Coin, nil, "M")
+		icon.Position = UDim2.new(0, 6, 0.5, -14)
+		icon.Size = UDim2.fromOffset(28, 28)
+		local padding = Instance.new("UIPadding")
+		padding.PaddingLeft = UDim.new(0, 36)
+		padding.Parent = b
 		self.tabButtons[tab.Id] = b
 	end
 
@@ -188,11 +228,36 @@ function MissionsUI.new(gui, deps)
 	return self
 end
 
+-- Mise en page (HudLayout.panel) : barre de titre, feuille, onglets (si plusieurs). Rappelee a l'ouverture et au rendu.
+function MissionsUI:Layout(tabsShown)
+	local size = self.gui.AbsoluteSize
+	local P = HudLayout.panel(size.X, size.Y, UiKit.insets(), { frac = 0.7, maxW = 780, maxH = 700 })
+	UiKit.place(self.pad, P)
+	local m = P.Margin
+	local hw = P.w - 3 * m - P.Close.w
+	UiKit.place(self.header, { x = m, y = P.Title.y, w = hw, h = P.Close.h })
+	-- titre a gauche, solde (icone de piece + montant) a droite, dans la barre
+	local cw = math.clamp(math.floor(hw * 0.42), 90, 200)
+	UiKit.place(self.title, { x = 12, y = 0, w = hw - cw - 24, h = P.Close.h })
+	local is = math.min(30, P.Close.h - 12)
+	UiKit.place(self.coinIcon, { x = hw - cw - 8, y = math.floor((P.Close.h - is) / 2), w = is, h = is })
+	UiKit.place(self.coins, { x = hw - cw - 8 + is + 4, y = 0, w = cw - is - 4, h = P.Close.h })
+	UiKit.place(self.close, P.Close)
+	local tabH = (tabsShown or 1) > 1 and P.ButtonH or 0
+	local bodyH = P.Body.h - (tabH > 0 and (tabH + m) or 0)
+	UiKit.place(self.paper, { x = P.Body.x, y = P.Body.y, w = P.Body.w, h = bodyH })
+	self.layoutInfo = { P = P, TabY = P.Body.y + bodyH + m, TabH = tabH }
+	return self.layoutInfo
+end
+
 function MissionsUI:IsOpen()
 	return self.open
 end
 
 function MissionsUI:Open(progress)
+	if not self.open then
+		MenuKit.popIn(self.pad) -- ouverture courte, echelle finale forcee
+	end
 	self.open = true
 	self.pad.Visible = true
 	if progress ~= nil and progress ~= self.progress then
@@ -309,6 +374,9 @@ function MissionsUI:Banner(order, banner)
 	return c
 end
 
+-- Pictos des onglets et en-tetes de liste (lot pictos).
+MissionsUI.TAB_ICONS = { daily = "mission_journaliere", weekly = "mission_hebdo", missions = "succes" }
+
 function MissionsUI:Render()
 	local scroll = self.scroll
 	for _, child in ipairs(scroll:GetChildren()) do
@@ -317,19 +385,54 @@ function MissionsUI:Render()
 		end
 	end
 	self.countdownLabel = nil
+	-- onglets : Quotidiennes toujours ; Hebdomadaires et Succès seulement avec les drapeaux Launch (sortie basique : aucun)
+	local shown = {}
+	for _, tab in ipairs(Model.TABS) do
+		if
+			tab.Id == "daily"
+			or (tab.Id == "weekly" and Launch.on("MISSIONS_WEEKLY"))
+			or (tab.Id == "missions" and Launch.on("ACHIEVEMENTS"))
+		then
+			table.insert(shown, tab.Id)
+		end
+	end
+	if not table.find(shown, self.tab) then
+		self.tab = "daily"
+	end
+	local single = #shown == 1
+	local L = self:Layout(#shown)
+	local P, gap = L.P, L.P.Margin
+	local tabW = math.floor((P.Body.w - gap * (#shown - 1)) / #shown)
 	for id, b in pairs(self.tabButtons) do
+		local i = table.find(shown, id)
+		b.Visible = i ~= nil and not single
+		if i then
+			b.Position = UDim2.fromOffset(P.Body.x + (i - 1) * (tabW + gap), L.TabY)
+			b.Size = UDim2.fromOffset(tabW, math.max(L.TabH, 48))
+		end
 		b.BackgroundColor3 = id == self.tab and TAB_ON or TAB_OFF
 		b.TextColor3 = id == self.tab and DARK or WHITE
 	end
-	self.coins.Text = "PIÈCES : " .. tostring(self.deps.getCoins and self.deps.getCoins() or 0)
+	self.coins.Text = HudText.coins(self.deps.getCoins and self.deps.getCoins() or 0)
 	local progress = self.progress
+	local rowW = math.max(240, L.P.Body.w - 16 - 12) -- feuille - marges du defilement - marge de la carte
 	if not progress then
-		text(scroll, { text = "Chargement…", position = UDim2.new(0, 0, 0, 0), size = UDim2.new(1, 0, 0, 40) })
+		local box = card(scroll, 1, 168, rgb(Theme.UI.PanelDeep))
+		box.Name = "Loading"
+		local t = text(box, {
+			text = "Chargement…",
+			color = WHITE,
+			stroke = true,
+			position = UDim2.fromOffset(12, 0),
+			size = UDim2.new(1, -24, 1, 0),
+			align = Enum.TextXAlignment.Center,
+		})
+		t.Name = "LoadingText"
 		return
 	end
 	local board = progress.Board or {}
 	local order = 0
-	if self.tab == "daily" then
+	if self.tab == "daily" and Launch.on("PURCHASE_BANNERS_IN_MISSIONS") then
 		order += 1
 		self:Banner(order, Model.muleBanner(board))
 		local offer = Model.firstRodeoOffer(board, self:Elapsed())
@@ -346,71 +449,107 @@ function MissionsUI:Render()
 			})
 		end
 	end
-	-- carte de compte a rebours (missions : delai de renouvellement ; defis : minuit UTC)
+	-- carte de compte a rebours (missions : delai de renouvellement ; defis : minuit UTC) : icone + une ligne
 	local countdown = Model.countdown(board, self:Elapsed(), self.tab)
 	if countdown then
 		order += 1
-		local c = card(scroll, order, 44, rgb(Theme.Palette.SlateBlue))
+		local c = card(scroll, order, 52, rgb(Theme.UI.PanelDeep))
+		c.Name = "Countdown"
+		-- picto de la liste (missions du jour / de la semaine / succes) devant le compte a rebours
+		MenuKit.picto(
+			c,
+			"TimerIcon",
+			MissionsUI.TAB_ICONS[self.tab] or "mission_journaliere",
+			Theme.UI.Coin,
+			{ x = 10, y = 10, w = 32, h = 32 },
+			"+"
+		)
 		self.countdownLabel = text(c, {
 			text = countdown,
 			color = WHITE,
 			stroke = true,
-			position = UDim2.new(0.03, 0, 0.1, 0),
-			size = UDim2.new(0.94, 0, 0.8, 0),
+			position = UDim2.fromOffset(52, 6),
+			size = UDim2.new(1, -62, 1, -12),
 			max = 20,
 		})
 	end
 	local rows = Model.rows(progress, self.tab)
 	if #rows == 0 then
 		order += 1
-		text(scroll, {
-			text = "Rien à faire pour le moment.",
-			position = UDim2.new(0, 0, 0, 0),
-			size = UDim2.new(1, 0, 0, 40),
-		}).LayoutOrder =
-			order
+		local box = card(scroll, order, 176, rgb(Theme.UI.PanelDeep))
+		box.Name = "Empty"
+		MenuKit.empty(box, "EmptyState", "missions", { x = 10, y = 10, w = rowW - 20, h = 156 })
 	end
+	-- lignes : icone du type, titre court + etoiles de difficulte, barre n/N en segments, recompense (piece), puis
+	-- RÉCLAMER (gros bouton vert) ou une pastille d'etat (EN COURS / FAIT). Disposition : MenuStyle.rowRects.
+	local ts = math.max(MenuKit.minText(), 18)
 	for _, row in ipairs(rows) do
 		order += 1
-		local c = card(scroll, order, 70, row.status == "claimed" and PAPER:Lerp(GREY, 0.25) or PAPER:Lerp(PAD, 0.12))
-		text(c, {
+		local R = MenuStyle.rowRects(rowW, 92, { stars = row.stars, textSize = ts })
+		local face = row.status == "claimable" and Color3.fromRGB(200, 246, 196)
+			or (row.status == "claimed" and rgb(Theme.UI.CardDull) or PAPER)
+		local c = MenuKit.card(scroll, "Mission_" .. tostring(row.id), nil, face)
+		c.LayoutOrder = order
+		c.Size = UDim2.fromOffset(R.W, R.H)
+		local disc = MenuKit.shape(c, "IconDisc", rgb(Theme.UI.PanelDeep), R.Icon, 999)
+		MenuKit.stroke(disc, 2, rgb(Theme.UI.PanelEdge))
+		local ic = MenuStyle.missionIcon(row.id)
+		-- picto du type de mission (lot pictos : especes_capturees, obj_courir, obj_sauter, explorations...) >= 28 px
+		local inset = math.max(1, math.min(math.floor(R.Icon.w * 0.12), math.floor((R.Icon.w - 28) / 2)))
+		MenuKit.picto(
+			disc,
+			"TypeIcon",
+			ic.Image,
+			ic.Color,
+			{ x = inset, y = inset, w = R.Icon.w - 2 * inset, h = R.Icon.h - 2 * inset },
+			ic.Glyph
+		)
+		if row.canClaim then
+			-- recompense prete : picto « recompense_prete » en coin du medaillon (en plus de la carte teintee en vert)
+			local bs = math.max(20, math.floor(R.Icon.w * 0.45))
+			local ready = MenuKit.picto(
+				c,
+				"ReadyIcon",
+				"recompense_prete",
+				Theme.UI.Badge,
+				{ x = R.Icon.x + R.Icon.w - bs + 6, y = R.Icon.y + R.Icon.h - bs + 6, w = bs, h = bs },
+				"!"
+			)
+			ready:SetAttribute("PictoBadge", true)
+		end
+		local title = text(c, {
 			text = row.label,
-			position = UDim2.new(0.03, 0, 0.06, 0),
-			size = UDim2.new(0.62, 0, 0.42, 0),
+			position = UDim2.fromOffset(R.Title.x, R.Title.y),
+			size = UDim2.fromOffset(R.Title.w, R.Title.h),
 			max = 22,
 		})
-		text(c, {
-			text = row.progressText .. "   ·   " .. row.rewardText,
-			position = UDim2.new(0.03, 0, 0.52, 0),
-			size = UDim2.new(0.62, 0, 0.36, 0),
-			max = 16,
-		})
-		-- barre de progression
-		local bar = Instance.new("Frame")
-		bar.Position = UDim2.new(0.03, 0, 0.9, -4)
-		bar.Size = UDim2.new(0.62, 0, 0, 6)
-		bar.BackgroundColor3 = DARK
-		bar.BackgroundTransparency = 0.6
-		bar.Parent = c
-		round(bar, 3)
-		local fill = Instance.new("Frame")
-		fill.Size = UDim2.new(row.fraction, 0, 1, 0)
-		fill.BackgroundColor3 = GREEN
-		fill.Parent = bar
-		round(fill, 3)
-		local claim = button(
-			c,
-			row.buttonText,
-			row.canClaim and GREEN or GREY,
-			UDim2.new(0.68, 0, 0.15, 0),
-			UDim2.new(0.3, 0, 0.7, 0),
-			function()
-				if row.canClaim and self.deps.onClaim then
+		title.Name = "Label"
+		if R.Stars then
+			MenuKit.stars(c, "Stars", row.stars, 3, R.Stars, R.StarSize)
+		end
+		MenuKit.segBar(c, "Progress", row.have, row.target, R.Bar, { textSize = 16 })
+		local reward = MenuKit.coins(c, "Reward", "+" .. HudText.coins(row.rewardCoins), R.Reward, 18, INK)
+		reward:FindFirstChild("Value").TextStrokeTransparency = 1
+		if row.canClaim then
+			local claim = MenuKit.button(
+				c,
+				"Claim",
+				row.buttonText,
+				"Play",
+				true,
+				R.Button,
+				MenuKit.fitText(row.buttonText, R.Button.w, 22)
+			)
+			claim.Activated:Connect(function()
+				if self.deps.onClaim and self.guard:try("Claim:" .. tostring(row.id), ButtonGuard.WINDOW.Claim) then
 					self.deps.onClaim(row.id)
 				end
-			end
-		)
-		claim.AutoButtonColor = row.canClaim
+			end)
+		else
+			local pr = { x = R.Button.x, y = R.Button.y + math.floor((R.Button.h - 30) / 2), w = R.Button.w, h = 30 }
+			-- FAIT : etat_termine ; EN COURS : objectif_en_cours (sablier) devant le mot
+			MenuKit.pill(c, "State", row.status == "claimed" and "done" or "progress", pr, row.buttonText)
+		end
 	end
 end
 

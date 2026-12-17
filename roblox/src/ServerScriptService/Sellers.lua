@@ -10,6 +10,22 @@
 --   Sellers.handle(player, action, ctx) -> { ok, id, tab, payload } | { ok = false, reason }   (validation serveur PURE)
 --   Sellers.inRange(info, id, px, pz, data) -> bool   (portée mesurée par le serveur)
 local Sellers = {}
+-- Avertissement court « [Module] message » sans spam (Shared/LogLine, fenêtre partagée par tout le serveur) ; non bloquant (FindFirstChild) ;
+-- repli : warn brut au même format si le module est introuvable (tests hors Roblox).
+local logLine = nil
+local function logWarn(tag, msg)
+	if not logLine then
+		local ok, m = pcall(function()
+			return require(game:GetService("ReplicatedStorage"):FindFirstChild("Shared"):FindFirstChild("LogLine"))
+		end)
+		logLine = (ok and type(m) == "table" and type(m.warn) == "function") and m or nil
+	end
+	if logLine then
+		logLine.warn(tag, msg)
+	else
+		warn("[" .. tostring(tag) .. "] " .. tostring(msg))
+	end
+end
 
 local function loadSellersData(cfg)
 	if type(cfg) == "table" and type(cfg.data) == "table" then
@@ -298,22 +314,37 @@ end
 
 local function addBillboard(et, v, D, Config)
 	local B = D.BILLBOARD
+	-- refonte v3 : carte en studs (Size en Scale), enfants en fractions, textes TextScaled bornés (UITextSizeConstraint), jamais AlwaysOnTop.
 	local gui = mk("BillboardGui", {
-		Name = "SellerBillboard", Adornee = et, Size = UDim2.fromOffset(B.width, B.height), StudsOffsetWorldSpace = Vector3.new(0, B.offsetY, 0),
-		MaxDistance = B.maxDistance, AlwaysOnTop = true, LightInfluence = 0, ResetOnSpawn = false,
+		Name = "SellerBillboard", Adornee = et, Size = UDim2.new(B.width, 0, B.height, 0), StudsOffsetWorldSpace = Vector3.new(0, B.offsetY, 0),
+		MaxDistance = B.maxDistance, AlwaysOnTop = false, LightInfluence = 0, ResetOnSpawn = false,
 	}, et)
 	local box = mk("Frame", { Name = "Fond", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(28, 24, 34), BackgroundTransparency = 0.25, BorderSizePixel = 0 }, gui)
-	mk("UICorner", { CornerRadius = UDim.new(0, 12) }, box)
+	mk("UICorner", { CornerRadius = UDim.new(0.12, 0) }, box)
 	local function line(name, text, y, h, size, color)
-		return mk("TextLabel", {
-			Name = name, Position = UDim2.fromOffset(8, y), Size = UDim2.new(1, -16, 0, h), BackgroundTransparency = 1, Text = text, TextSize = size,
+		local l = mk("TextLabel", {
+			Name = name, Position = UDim2.new(0.03, 0, y, 0), Size = UDim2.new(0.94, 0, h, 0), BackgroundTransparency = 1, Text = text, TextSize = size, TextScaled = true,
 			Font = Enum.Font.GothamBold, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd,
 		}, box)
+		mk("UITextSizeConstraint", { MaxTextSize = size, MinTextSize = 9 }, l) -- retour Studio du 2026-12-16 : plancher 9 (avant 6 : illisible)
+		return l
 	end
-	line("Icone", v.emoji .. " " .. v.title, 4, 36, 28, rgb(v.color))
-	line("Prix", D.priceLine(v, Config), 42, 30, 20, Color3.fromRGB(255, 255, 255))
-	line("Exemple1", v.lines[1], 74, 24, 16, Color3.fromRGB(215, 215, 225))
-	line("Exemple2", v.lines[2], 98, 24, 16, Color3.fromRGB(215, 215, 225))
+	-- Retour Studio du 2026-12-16 : 3 lignes au plus (SellersData.LINES) : titre, prix court, accroche courte (<= TAG_MAX caractères).
+	local L = D.LINES
+	local title = line(L[1][1], v.emoji .. " " .. v.title, L[1][2], L[1][3], L[1][4], rgb(v.color))
+	title:SetAttribute("CompactFill", true) -- carte réduite : le titre occupe toute la carte (le client restaure sa place en carte complète)
+	-- polish : 8 vendeurs autour du kiosque = 8 grandes cartes superposées. Le client (LabelFocus, tag FocusLabel) ne garde la carte complète que
+	-- pour le vendeur le plus proche ; les autres se réduisent au titre (CompactH) et cachent les lignes marquées Detail.
+	for _, d in ipairs({ line(L[2][1], D.priceShort(v, Config), L[2][2], L[2][3], L[2][4], Color3.fromRGB(255, 255, 255)), line(L[3][1], v.tag or v.lines[1], L[3][2], L[3][3], L[3][4], Color3.fromRGB(215, 215, 225)) }) do
+		d:SetAttribute("Detail", true)
+	end
+	gui:SetAttribute("FocusStuds", true)
+	gui:SetAttribute("FullW", B.width)
+	gui:SetAttribute("FullH", B.height)
+	gui:SetAttribute("CompactH", B.compact)
+	pcall(function()
+		game:GetService("CollectionService"):AddTag(gui, "FocusLabel")
+	end)
 	return gui
 end
 
@@ -370,7 +401,7 @@ local function buildOne(folder, v, spot, cfg, D, K)
 		res.reason = tostring(reason)
 		if cfg.quiet ~= true then
 			pcall(function()
-				warn("[Sellers] modèle " .. v.id .. " indisponible, repli procédural : " .. res.reason)
+				logWarn("Sellers", "modèle " .. v.id .. " indisponible, repli procédural : " .. res.reason)
 			end)
 		end
 		if model ~= nil then

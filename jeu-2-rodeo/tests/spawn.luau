@@ -119,7 +119,8 @@ check("aucun animal sur obstacle", obstacleOk)
 check("jamais deux Epic/Legendary dans un segment", highOk)
 check("au plus MaxPerSegment par segment", capOk)
 check("couloirs valides", laneOk)
-check(("densite croissante (%d tot debut < %d tot fin)"):format(early, late), late > early * 2)
+-- refonte B : densite cible 4-5 animaux / 100 m (6 -> 7,5 par segment), croissante
+check(("densite croissante (%d tot debut < %d tot fin)"):format(early, late), late > early)
 check("densite monotone", Spawner.density(0) < Spawner.density(20) and Spawner.density(20) < Spawner.density(40))
 
 -- Ile sans espece / arguments invalides : refus propre
@@ -212,7 +213,7 @@ do
 	for k, v in pairs(GameConfig) do
 		cfgJ[k] = v
 	end
-	cfgJ.IslandOverrides = { Savanna = {}, Jungle = { RowSpacingEasy = 40, RowSpacingHard = 40 } }
+	cfgJ.IslandOverrides = { Savanna = {}, Jungle = { RowSpacingEasy = 50, RowSpacingHard = 50 } }
 	local gen = Segments.newGenerator(4242, AnimalConfig.Animals, cfgJ)
 	local chain = {}
 	for _ = 1, 14 do
@@ -220,11 +221,14 @@ do
 	end
 	local jungle, savanna = chain[11], chain[2]
 	check(
-		"ile Jungle : espacement de rangees surcharge (40)",
-		jungle.Zone == "Jungle" and #jungle.Rows >= 2 and jungle.Rows[2].Dist - jungle.Rows[1].Dist == 40
+		"ile Jungle : espacement de rangees surcharge (50)",
+		jungle.Zone == "Jungle"
+			and #jungle.Rows >= 2
+			and jungle.Rows[2].Dist - jungle.Rows[1].Dist >= 50
+			and jungle.Rows[2].Dist - jungle.Rows[1].Dist <= 56 -- ecart irregulier (+0..6, refonte B)
 	)
 	check(
-		"ile Savane : espacement de base inchange (>= 36)",
+		"ile Savane : espacement de base inchange (>= MinRowSpacing)",
 		savanna.Zone == "Savanna"
 			and #savanna.Rows >= 2
 			and savanna.Rows[2].Dist - savanna.Rows[1].Dist >= GameConfig.MinRowSpacing
@@ -232,7 +236,7 @@ do
 	local pj = Segments.islandParams(cfgJ, "Jungle")
 	check(
 		"islandParams : valeur surchargee et valeur de base",
-		pj.RowSpacingEasy == 40 and pj.LaneCount == GameConfig.LaneCount
+		pj.RowSpacingEasy == 50 and pj.LaneCount == GameConfig.LaneCount
 	)
 	check(
 		"islandParams : sans surcharge = base",
@@ -313,7 +317,13 @@ do
 						distinct += 1
 					end
 				end
-				if distinct < 2 then
+				-- fluidite (B) : au plus 2 animaux par tranche de C.Window (~60) m, donc 3 animaux d'un segment s'etalent toujours
+				-- sur >= Window m en profondeur ; un meme couloir n'est un regroupement que si cette etendue est plus courte
+				local zmin, zmax = math.huge, -math.huge
+				for _, a in ipairs(list) do
+					zmin, zmax = math.min(zmin, a.Z), math.max(zmax, a.Z)
+				end
+				if distinct < 2 and zmax - zmin < C.Window then
 					laneOk = false
 				end
 				-- au plus un troupeau (HerdMax) entasse : voisins a moins de 12 studs (le pire seulement si deux groupes se frolent)
@@ -333,9 +343,11 @@ do
 	end
 	local earlyAvg, lateAvg = early / earlySegs, late / lateSegs
 	check(string.format("densite reelle : debut %.2f animaux / segment (>= 2, ancien ~0,7)", earlyAvg), earlyAvg >= 2)
+	-- fluidite (B, retour v114 « trop d'especes a cote ») : densite revue a la baisse ; la regle « au plus 2 animaux par
+	-- tranche de 60 m » plafonne un segment de 150 m a ~4 animaux en pratique (rangees d'obstacles comprises). Avant : 4 a 8.
 	check(
-		string.format("densite reelle : fin %.2f animaux / segment (4 a 8, soit un animal tous les 19-38 m)", lateAvg),
-		lateAvg >= 4 and lateAvg <= 8
+		string.format("densite reelle : fin %.2f animaux / segment (3,3 a 5, soit un animal tous les 30-45 m)", lateAvg),
+		lateAvg >= 3.3 and lateAvg <= 5
 	)
 	check(
 		string.format(
@@ -349,7 +361,7 @@ do
 		string.format("dispersion : distance minimale entre deux animaux >= MinSpacing (pire %.1f)", worstMin),
 		minDistOk
 	)
-	check("dispersion : au moins 2 couloirs differents des 3 animaux", laneOk)
+	check("dispersion : 3 animaux d'un segment dans 2 couloirs au moins, ou etales sur >= Window m", laneOk)
 	check("dispersion : jamais plus d'un troupeau entasse (voisins a moins de 12 studs)", clusterOk)
 	check("petits troupeaux : des animaux de la meme espece cote a cote apparaissent (" .. herds .. ")", herds > 50)
 end

@@ -1,5 +1,5 @@
 -- ModuleScript : ReplicatedStorage/Shared/ActivitiesRules
--- LOT 23 : règles PURES des activités secondaires (coffres au trésor, boss collectif, couveuse de base, heure des trésors). Aucun service Roblox,
+-- LOT 23 : règles PURES des activités secondaires (carte au trésor, boss collectif, couveuse de base). Aucun service Roblox,
 -- aucune horloge, aucun hasard : l'appelant passe `now` (secondes UNIX du serveur, UTC) et les données (ActivitiesData `D`, Config). Testé hors de Roblox
 -- (tests/activities.luau). Le serveur (ServerScriptService/Activities) applique ces règles ; le client (ActivitiesUi) n'en utilise que le formatage.
 -- Style : pas de `+=`, pas de `continue`, toute valeur d'origine incertaine est gardée par type avant une comparaison numérique.
@@ -55,19 +55,93 @@ function R.countdown(seconds)
 	return sec .. " s"
 end
 
+-- Ligne d'état de l'étiquette d'une couveuse (même principe que Shared/EggTimer) : le CLIENT la calcule à partir des attributs de la Base de la
+-- couveuse (IncState, IncTier, IncEnds) à l'heure du serveur (workspace:GetServerTimeNow) ; le serveur ne réécrit le Text qu'au changement de
+-- R.incKey (repli lisible, à la minute, pour un client en retard). state : "free" (aucun joueur sur cette base), "locked" (propriétaire sous les
+-- 20 min de jeu des activités), "empty" (couveuse vide), "egg" (œuf couvé, prêt dès now >= ends). nil si l'état est inconnu ou si ends / now
+-- sont invalides pour un œuf. Refonte v3 : textes plus courts et sans ambiguïté (« Vide », plus « Libre » qui se confondait avec « Base libre »).
+function R.incText(state, tierLabel, ends, now)
+	if state == "free" then
+		return "Base libre"
+	elseif state == "locked" then
+		return "Se débloque en jouant"
+	elseif state == "empty" then
+		return "Vide : mets un œuf"
+	elseif state ~= "egg" or not isnum(ends) or not isnum(now) then
+		return nil
+	elseif now >= ends then
+		return "Prêt ! Récupère ton œuf"
+	end
+	return "Œuf " .. tostring(tierLabel or "?") .. " · " .. R.countdown(ends - now)
+end
+
+-- Retour Studio (refonte v3, « Couveuse ? ») : vue complète d'une couveuse pour l'objet 3D (pur, testé) à partir des mêmes attributs + IncDur
+-- (durée totale de la couvaison, pour la jauge). Retourne nil si invalide, sinon { phase, frac, badge, heat, action } :
+--   phase  "free" | "locked" | "empty" | "busy" | "ready"
+--   frac   avancement 0..1 de la jauge (nil : pas de jauge ; busy sans durée connue : nil)
+--   badge  pastille « prêt » visible ; heat = lampe chauffante allumée (œuf dedans) ; action = texte de l'invite (D.INCUBATOR.act*)
+function R.incView(D, state, ends, now, dur)
+	local C = D and D.INCUBATOR or {}
+	local put, take, wait = C.actPut or "Mettre un œuf", C.actTake or "Récupérer", C.actWait or "Voir le temps"
+	if state == "free" then
+		return { phase = "free", frac = nil, badge = false, heat = false, action = put }
+	elseif state == "locked" then
+		return { phase = "locked", frac = nil, badge = false, heat = false, action = put }
+	elseif state == "empty" then
+		return { phase = "empty", frac = 0, badge = false, heat = false, action = put }
+	elseif state ~= "egg" or not isnum(ends) or not isnum(now) then
+		return nil
+	elseif now >= ends then
+		return { phase = "ready", frac = 1, badge = true, heat = true, action = take }
+	end
+	local frac = nil
+	if isnum(dur) and dur > 0 then
+		frac = math.max(0, math.min(1, 1 - (ends - now) / dur))
+	end
+	return { phase = "busy", frac = frac, badge = false, heat = true, action = wait }
+end
+
+-- Clé d'état côté serveur : change au changement d'état, d'œuf (rareté, fin : la fin d'un œuf couvé ne bouge jamais), au passage « prêt » et à chaque
+-- minute entière restante ; jamais d'une seconde à l'autre à l'intérieur d'une minute. nil si invalide (même domaine que R.incText).
+function R.incKey(state, tier, ends, now)
+	if state == "free" or state == "empty" or state == "locked" then
+		return state
+	elseif state ~= "egg" or not isnum(ends) or not isnum(now) then
+		return nil
+	end
+	local head = "egg|" .. tostring(tier) .. "|" .. tostring(ends) .. "|"
+	if now >= ends then
+		return head .. "ready"
+	end
+	return head .. tostring(math.ceil(math.ceil(ends - now) / 60))
+end
+
 ---------------------------------------------------------------- Profil (d.act) : assainissement et remise à zéro quotidienne
--- d.act = { day, ch (coffres du jour), bo (boss récompensés du jour), cv (œufs couvés du jour), inc = nil | { t, ends, og, fx, nst, rv, rvAt } }
+-- d.act = { day, mp (cartes au trésor reçues du jour), bo (boss récompensés du jour), cv (œufs couvés du jour), inc = nil | { t, ends, og, fx, nst, rv, rvAt, dur }, hlp (aide de la couveuse vue),
+--   map = nil | { n, s, cx, cz, c, at } (carte active : numéro, emplacement, centre de la zone, pièces FIGÉES, heure de remise), mapAt (dernière remise), mapN }
 -- Absent, corrompu ou d'une autre forme = valeurs neuves ; relire un profil déjà assaini ne change rien (idempotent). Aucun changement de version de Data.
+-- Migration (coffres temporisés retirés) : l'ancien compteur `ch` est simplement oublié ; les coffres ne vivaient que sur le serveur (aucun solde de
+-- coffre dans les profils), donc aucune pièce n'est perdue.
 function R.sanitize(Config, D, saved, now)
-	local a = { day = R.day(now), ch = 0, bo = 0, cv = 0, inc = nil }
+	local a = { day = R.day(now), mp = 0, bo = 0, cv = 0, inc = nil, map = nil, mapAt = 0, mapN = 0 }
 	if type(saved) ~= "table" then
 		return a
 	end
 	local day = int(saved.day, 0, 1e7, -1) -- jour illisible = pas aujourd'hui (compteurs remis à zéro)
 	if day == a.day then -- compteurs du jour seulement si le jour enregistré est aujourd'hui (sinon remis à zéro)
-		a.ch = int(saved.ch, 0, D.CHEST.perDay, 0)
+		a.mp = int(saved.mp, 0, D.MAP.perDay, 0)
 		a.bo = int(saved.bo, 0, D.BOSS.perDay, 0)
 		a.cv = int(saved.cv, 0, D.INCUBATOR.perDay, 0)
+	end
+	a.mapAt = isnum(saved.mapAt) and math.max(0, math.min(now, math.floor(saved.mapAt))) or 0
+	a.hlp = saved.hlp == true or nil -- refonte v3 : aide de la couveuse déjà montrée (une seule fois par joueur)
+	a.mapN = int(saved.mapN, 0, 1e9, 0)
+	local m = saved.map
+	if type(m) == "table" then
+		local sIdx = int(m.s, 1, #D.MAP.spots, nil)
+		if sIdx and m.s == sIdx and isnum(m.c) and m.c >= 0 and isnum(m.cx) and isnum(m.cz) and math.abs(m.cx) < 4000 and math.abs(m.cz) < 4000 then
+			a.map = { n = int(m.n, 1, 1e9, 1), s = sIdx, cx = m.cx, cz = m.cz, c = math.min(D.MAP.cap, math.floor(m.c)), at = isnum(m.at) and math.max(0, math.min(now, m.at)) or now }
+		end
 	end
 	local inc = saved.inc
 	if type(inc) == "table" then
@@ -91,6 +165,7 @@ function R.sanitize(Config, D, saved, now)
 			if isnum(inc.rvAt) then
 				e.rvAt = math.max(0, math.min(4e9, inc.rvAt))
 			end
+			e.dur = int(inc.dur, 1, DAY, nil) -- refonte v3 : durée totale de la couvaison (jauge) ; absente sur un ancien profil = jauge masquée
 			a.inc = e
 		end
 	end
@@ -101,61 +176,84 @@ end
 function R.roll(a, now)
 	local today = R.day(now)
 	if a.day ~= today then
-		a.day, a.ch, a.bo, a.cv = today, 0, 0, 0
+		a.day, a.mp, a.bo, a.cv = today, 0, 0, 0 -- la carte active (map) et l'heure de la dernière remise (mapAt) restent
 		return true
 	end
 	return false
 end
 
----------------------------------------------------------------- Heure des trésors
--- (actif, début, fin) de la fenêtre en cours ou de la prochaine.
-function R.treasureHour(D, now)
-	local T = D.TREASURE_HOUR
-	local today = R.day(now)
-	local a, b = today * DAY + T.fromHour * 3600, today * DAY + T.toHour * 3600
-	if now >= b then
-		a, b = a + DAY, b + DAY
-	end
-	return now >= a and now < b, a, b
+---------------------------------------------------------------- Carte au trésor
+-- Emplacement (indice de D.MAP.spots) de la n-ième carte d'un joueur : ordre fixe, aucun tirage.
+function R.mapSpot(D, n)
+	local o = D.MAP.order
+	return o[(int(n, 1, 1e9, 1) - 1) % #o + 1]
 end
 
-function R.chestRespawn(D, now)
-	local on = R.treasureHour(D, now)
-	return math.floor(D.CHEST.respawn * (on and D.TREASURE_HOUR.respawnMul or 1))
+-- Centre de la zone dorée de la carte n (posée sur l'emplacement sIdx) : décalé de façon déterministe, au plus zoneOffset studs (le trésor reste
+-- toujours dans la zone de rayon zoneR). Retour : cx, cz.
+function R.mapZone(D, n, sIdx)
+	local sp = D.MAP.spots[sIdx] or D.MAP.spots[1]
+	local k = int(n, 1, 1e9, 1)
+	local ang = math.rad((k * 137) % 360)
+	local d = D.MAP.zoneOffset * (0.45 + 0.55 * ((k * 37) % 100) / 99)
+	return sp.x + math.cos(ang) * d, sp.z + math.sin(ang) * d
 end
 
----------------------------------------------------------------- Coffres
--- Type du n-ième coffre du serveur (n >= 1) : cycle fixe, aucun tirage.
-function R.chestKind(D, seq)
-	local c = D.CHEST.cycle
-	local n = int(seq, 1, 1e9, 1)
-	return c[(n - 1) % #c + 1]
-end
-
--- Rareté de l'œuf garanti d'un coffre : meilleure rareté découverte - 1, bornée à [eggMin, eggMax] (jamais au-dessus de Rare, jamais la meilleure).
-function R.chestEggTier(D, dexTop)
-	local K = D.CHEST.kinds.egg
-	return math.max(K.eggMin, math.min(K.eggMax, int(dexTop, 0, 100, 0) - 1))
-end
-
--- Contenu EXACT d'un coffre pour un joueur : { kind, name, coins, scrolls, egg, text }. inc = revenu par seconde actuel du joueur (serveur).
-function R.chestReward(D, kind, inc, dexTop)
-	local K = D.CHEST.kinds[kind]
-	if not K then
-		return nil
-	end
-	local r = { kind = kind, name = K.name, coins = 0, scrolls = 0, egg = nil }
+-- Pièces d'une carte pour un revenu par seconde `inc` (serveur) : minutes de revenu, plancher et plafond dur. Calcul UNIQUE (remise de la carte).
+function R.mapReward(D, inc)
+	local M = D.MAP
 	local income = isnum(inc) and math.max(0, inc) or 0
-	if K.minutes then
-		r.coins = math.floor(math.max(K.floor or 0, income * 60 * K.minutes))
+	return math.floor(math.max(M.floor, math.min(M.cap, income * 60 * M.minutes)))
+end
+
+-- Le joueur peut-il recevoir une carte maintenant ? (ok, raison) ; raisons : "active" (une carte en cours), "cap" (plafond du jour), "wait" (moins de
+-- cooldown s depuis la dernière remise). Le verrou des 20 premières minutes (R.unlocked) est vérifié par l'appelant.
+function R.canGetMap(D, a, now)
+	if type(a) ~= "table" or not isnum(now) then
+		return false, "active"
 	end
-	if K.scrolls then
-		r.scrolls = K.scrolls
+	if a.map ~= nil then
+		return false, "active"
 	end
-	if kind == "egg" then
-		r.egg = R.chestEggTier(D, dexTop)
+	if (a.mp or 0) >= D.MAP.perDay then
+		return false, "cap"
 	end
-	return r
+	if isnum(a.mapAt) and a.mapAt > 0 and now - a.mapAt < D.MAP.cooldown then
+		return false, "wait"
+	end
+	return true, nil
+end
+
+-- Remet une nouvelle carte (appelant : R.canGetMap a dit oui). Met à jour a.map, a.mapAt, a.mapN, a.mp. Retour : la carte.
+function R.newMap(D, a, now, inc)
+	local n = int(a.mapN, 0, 1e9, 0) + 1
+	local sIdx = R.mapSpot(D, n)
+	local cx, cz = R.mapZone(D, n, sIdx)
+	local m = { n = n, s = sIdx, cx = cx, cz = cz, c = R.mapReward(D, inc), at = now }
+	a.map, a.mapAt, a.mapN, a.mp = m, now, n, (a.mp or 0) + 1
+	return m
+end
+
+-- Indice court « chaud / froid » pour une distance (studs) mesurée par le serveur.
+function R.mapHint(D, dist)
+	local dd = isnum(dist) and dist or math.huge
+	for _, h in ipairs(D.MAP.hints) do
+		if dd <= h[1] then
+			return h[2]
+		end
+	end
+	return D.MAP.hints[#D.MAP.hints][2]
+end
+
+-- Peut-on creuser ? (ok, raison) ; raisons : "none" (aucune carte active), "far" (distance serveur > range).
+function R.canDig(D, a, dist)
+	if type(a) ~= "table" or type(a.map) ~= "table" then
+		return false, "none"
+	end
+	if not isnum(dist) or dist > D.MAP.range then
+		return false, "far"
+	end
+	return true, nil
 end
 
 -- Texte exact d'une récompense ({ coins, scrolls, egg }) ; tierName(t) donne le nom d'une rareté.
@@ -174,41 +272,6 @@ function R.rewardText(r, tierName)
 		bits[#bits + 1] = r.scrolls .. " parchemin" .. (r.scrolls > 1 and "s" or "") .. " d'XP"
 	end
 	return table.concat(bits, " + ")
-end
-
--- Emplacement du n-ième coffre : D.CHEST.order[n], ou le suivant libre dans l'ordre (busy[spotIndex] = true si occupé). nil si tout est occupé.
-function R.chestSpot(D, seq, busy)
-	local order = D.CHEST.order
-	local n = #order
-	local start = (int(seq, 1, 1e9, 1) - 1) % n
-	for k = 0, n - 1 do
-		local idx = order[(start + k) % n + 1]
-		if not busy[idx] then
-			return idx
-		end
-	end
-	return nil
-end
-
--- Un joueur peut-il ouvrir ce coffre ? (ok, raison). chest = { uid, ends, opened = { [userId] = true } } ; a = d.act ; dist = distance serveur.
--- Raisons : "gone" (coffre expiré ou absent), "opened" (déjà ouvert par ce joueur), "cap" (plafond du jour), "far", "wait" (délai entre deux ouvertures).
-function R.canOpen(D, a, chest, userId, now, lastOpen, dist)
-	if type(chest) ~= "table" or not isnum(chest.ends) or now >= chest.ends then
-		return false, "gone"
-	end
-	if chest.opened and chest.opened[userId] then
-		return false, "opened"
-	end
-	if a.ch >= D.CHEST.perDay then
-		return false, "cap"
-	end
-	if not isnum(dist) or dist > D.CHEST.range then
-		return false, "far"
-	end
-	if isnum(lastOpen) and now - lastOpen < D.CHEST.cooldown then
-		return false, "wait"
-	end
-	return true, nil
 end
 
 ---------------------------------------------------------------- Boss collectif
@@ -372,13 +435,9 @@ function R.unlocked(D, played)
 end
 
 ---------------------------------------------------------------- Rythme : plafond théorique des accélérateurs
--- Pièces maximales par jour UTC, en minutes de revenu : coffres (perDay x meilleur contenu en minutes) + boss (perDay x (baseMin + propMin)).
+-- Pièces maximales par jour UTC, en minutes de revenu : cartes au trésor (perDay x minutes) + boss (perDay x (baseMin + propMin)).
 function R.maxCoinMinutesPerDay(D)
-	local best = 0
-	for _, k in ipairs(D.CHEST.cycle) do
-		best = math.max(best, D.CHEST.kinds[k].minutes or 0)
-	end
-	return D.CHEST.perDay * best + D.BOSS.perDay * (D.BOSS.baseMin + D.BOSS.propMin)
+	return D.MAP.perDay * D.MAP.minutes + D.BOSS.perDay * (D.BOSS.baseMin + D.BOSS.propMin)
 end
 
 return R

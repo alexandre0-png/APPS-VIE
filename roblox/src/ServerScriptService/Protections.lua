@@ -15,6 +15,22 @@ local CollectionService = game:GetService("CollectionService")
 local Defense = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Defense"))
 
 local Protections = {}
+-- Avertissement court « [Module] message » sans spam (Shared/LogLine, fenêtre partagée par tout le serveur) ; non bloquant (FindFirstChild) ;
+-- repli : warn brut au même format si le module est introuvable (tests hors Roblox).
+local logLine = nil
+local function logWarn(tag, msg)
+	if not logLine then
+		local ok, m = pcall(function()
+			return require(game:GetService("ReplicatedStorage"):FindFirstChild("Shared"):FindFirstChild("LogLine"))
+		end)
+		logLine = (ok and type(m) == "table" and type(m.warn) == "function") and m or nil
+	end
+	if logLine then
+		logLine.warn(tag, msg)
+	else
+		warn("[" .. tostring(tag) .. "] " .. tostring(msg))
+	end
+end
 
 local function utcDay()
 	return os.time() // 86400
@@ -214,7 +230,7 @@ function Protections.init(deps)
 		task.defer(function()
 			local ok, err = pcall(M.onHold, prompt, player)
 			if not ok then
-				warn("[Protections] " .. tostring(err))
+				logWarn("Protections", tostring(err))
 			end
 		end)
 	end)
@@ -326,8 +342,17 @@ function Protections.init(deps)
 		t.TextColor3 = Color3.fromRGB(244, 255, 246)
 		t.TextScaled = true
 		t.Font = Enum.Font.GothamBold
-		t.Text = "PROTECTIONS (" .. Defense.points(lv) .. "/" .. Defense.maxPoints(Config, house(s)) .. ")\n" .. (#lines > 0 and table.concat(lines, " · ") or "aucune : menu Base")
+		t.Text = "Protections (" .. Defense.points(lv) .. "/" .. Defense.maxPoints(Config, house(s)) .. ")\n" .. (#lines > 0 and table.concat(lines, " · ") or "aucune : comptoir du marché")
 		t.Parent = gui
+		local corner = Instance.new("UICorner") -- polish : fond arrondi, marge, taille bornée
+		corner.CornerRadius = UDim.new(0, 10)
+		corner.Parent = t
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft, pad.PaddingRight, pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 6), UDim.new(0, 6), UDim.new(0, 4), UDim.new(0, 4)
+		pad.Parent = t
+		local cap = Instance.new("UITextSizeConstraint") -- polish : TextScaled borné
+		cap.MaxTextSize, cap.MinTextSize = 20, 9
+		cap.Parent = t
 		gui.Parent = post
 	end
 
@@ -415,7 +440,7 @@ function Protections.init(deps)
 				if type(s.data) == "table" and s.player and s.player.Parent then
 					local ok, err = pcall(M.refresh, s, false)
 					if not ok then
-						warn("[Protections] " .. tostring(err))
+						logWarn("Protections", tostring(err))
 					end
 				end
 			end

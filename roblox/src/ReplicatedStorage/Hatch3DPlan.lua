@@ -8,7 +8,9 @@
 --   crack   : il se fige, s'éclaire, une fissure (petit choc)
 --   split   : la coquille se sépare : Coquille_haut s'envole en tournant, Coquille_bas s'enfonce et s'efface, 6 Eclat partent en arc
 --   reveal  : le pet apparaît à la place de l'œuf (sort du bas de la coquille en tournant) et joue Hatch (0,9 s) puis Happy
---   card    : nom + rareté + bouton « Continuer » ; Happy tourne en boucle jusqu'au clic
+--   card    : nom + rareté en PETIT sous le pet ; le pet tourne doucement, grand et net, au centre ; fermeture seule à t.close
+-- Retour Studio du 2026-12-13 : le PET est le héros (pas le côté épique). Tremblement <= 1,5 s, éclat court, aucune étincelle d'interface, aucun effet
+-- au sol ; durée totale (fermeture comprise) : Rare ≈ 4 s, Épique 5 s, Légendaire et plus 5,5 à 6 s ; toujours passable d'un appui.
 -- Passer (tap / clic / Espace / Entrée / bouton A) : Hatch3DPlan.skipTo. File (éclosions multiples / rapides) : Hatch3DPlan.queueMode, Hatch3DPlan.push.
 local Hatch3DPlan = {}
 
@@ -21,7 +23,17 @@ Hatch3DPlan.BURST_FROM = 6 -- dès 6 en attente : version éclair (pas de carte,
 Hatch3DPlan.SKIP_LOCK = 0.2 -- s : un tap juste après l'ouverture ne passe rien (évite qu'un double clic avale l'éclosion)
 Hatch3DPlan.EGG_HEIGHT = 3 -- studs : hauteur de l'œuf dans la scène
 Hatch3DPlan.PET_HEIGHT = 2.6 -- studs : hauteur du pet dans la scène (taille « Normal »)
-Hatch3DPlan.AUTO_CONTINUE = { normal = 0, fast = 2.2, burst = 0.9 } -- s de carte avant d'enchaîner seul (0 : attendre « Continuer »)
+Hatch3DPlan.AUTO_CONTINUE = { normal = 0, fast = 1.2, burst = 0.6 } -- s de carte avant d'enchaîner seul (normal : jusqu'à CLOSE[r])
+-- Durée TOTALE de la version complète (fermeture automatique, secondes) par rareté : Commun / Peu commun 3, Rare 4, Épique 5, Légendaire 5,5, au-delà 6.
+Hatch3DPlan.CLOSE = { 3, 3, 4, 5, 5.5, 6, 6, 6, 6, 6 }
+Hatch3DPlan.SPIN = 0.55 -- rad/s : rotation douce du pet une fois sorti
+Hatch3DPlan.PET_MARGIN = 1.35 -- cadrage du pet (1,35 = le pet occupe ~3/4 de la hauteur de l'écran)
+Hatch3DPlan.HALO_FROM = 4 -- halo discret de la couleur de rareté dès Épique (rien en dessous)
+-- Retours Studio 4 (2026-12-17) : RÉVÉLATION PROGRESSIVE des grandes raretés (Légendaire et au-delà, version complète seulement) : le pet sort en
+-- silhouette sombre sur le fond de rareté, puis la lumière monte en SHOWCASE_SECONDS (0,5 s Légendaire -> 0,9 s Divin) avant la carte. Total avant la
+-- carte : 2 à 5 s (testé). Passable comme le reste (skipTo saute à la carte : pet pleinement éclairé). Aucune instance en plus (éclairage du viewport).
+Hatch3DPlan.SHOWCASE_FROM = 5
+Hatch3DPlan.SHOWCASE_SECONDS = { 0.5, 0.9 } -- de SHOWCASE_FROM à 10
 
 local function isNum(v)
 	return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
@@ -91,7 +103,7 @@ function Hatch3DPlan.plan(r, opts)
 	local k = (r - 1) / 9 -- 0 (Commun) .. 1 (Divin)
 
 	-- durées de base (version complète) : un œuf rare tremble plus longtemps (suspense), le total reste <= MAX_TOTAL avant la carte
-	local dAppear, dShake, dCrack, dSplit, dRise = 0.45, 0.7 + 1.5 * k, 0.25 + 0.25 * k, 0.55, 0.45
+	local dAppear, dShake, dCrack, dSplit, dRise = 0.35, 0.6 + 0.6 * k, 0.2, 0.45, 0.5 -- tremblement <= 1,2 s
 	if mode == "fast" then
 		dAppear, dShake, dCrack, dSplit, dRise = 0.25, 0.4 + 0.4 * k, 0.15, 0.4, 0.3
 	elseif mode == "burst" then
@@ -104,9 +116,22 @@ function Hatch3DPlan.plan(r, opts)
 	t.split = t.crack + dCrack
 	t.reveal = t.split + 0.1 -- le pet sort dès que la coquille s'ouvre
 	t.happy = t.reveal + Hatch3DPlan.HATCH_SECONDS
-	t.card = t.reveal + dRise + (mode == "burst" and 0.15 or 0.45)
+	t.card = t.reveal + dRise + (mode == "burst" and 0.15 or 0.25)
+	local showcase = nil
+	if mode == "normal" and r >= Hatch3DPlan.SHOWCASE_FROM then
+		local S = Hatch3DPlan.SHOWCASE_SECONDS
+		local dShow = S[1] + (S[2] - S[1]) * (r - Hatch3DPlan.SHOWCASE_FROM) / math.max(1, 10 - Hatch3DPlan.SHOWCASE_FROM)
+		showcase = { from = t.reveal + dRise, d = dShow }
+		t.card = t.card + dShow
+	end
 	if t.card > Hatch3DPlan.MAX_TOTAL then -- garde-fou (ne se produit pas avec les durées ci-dessus)
 		t.card = Hatch3DPlan.MAX_TOTAL
+	end
+	-- fermeture automatique : version complète à CLOSE[r] (le pet reste au centre, il tourne) ; courte / éclair : quelques instants après la carte
+	if mode == "normal" then
+		t.close = math.max(t.card + 0.8, math.min(Hatch3DPlan.MAX_TOTAL, Hatch3DPlan.CLOSE[r]))
+	else
+		t.close = t.card + Hatch3DPlan.AUTO_CONTINUE[mode]
 	end
 
 	local plan = {
@@ -120,11 +145,15 @@ function Hatch3DPlan.plan(r, opts)
 		top = { up = 2.6 + 1.6 * k, side = (rand() - 0.5) * 1.6, spin = (rand() < 0.5 and -1 or 1) * (2.5 + 2 * k), fade = 0.45 },
 		bottom = { sink = 0.8, fade = 0.5 },
 		shards = {},
-		camera = { fov = 40, height = 0.38, orbit = (mode == "normal") and (0.08 + 0.12 * k) or 0, punch = (mode == "burst") and 0 or (0.06 + 0.1 * k) },
-		light = { flash = 0.5 + 0.5 * k },
+		camera = { fov = 40, height = 0.22, orbit = 0, punch = 0, petMargin = Hatch3DPlan.PET_MARGIN }, -- caméra stable, pet cadré grand
+		light = { flash = 0.2 + 0.15 * k }, -- éclat court et doux à la séparation
+		spin = Hatch3DPlan.SPIN,
+		halo = r >= Hatch3DPlan.HALO_FROM, -- halo discret (couleur de rareté) seulement aux raretés élevées
+		fx = false, -- aucun effet livré à la séparation (éclat / poussière au sol) : le pet seul est mis en avant
 		sparks = 0,
 		autoContinue = Hatch3DPlan.AUTO_CONTINUE[mode],
 		skipLock = Hatch3DPlan.SKIP_LOCK,
+		showcase = showcase,
 	}
 	-- 6 éclats : directions réparties sur le cercle (léger désordre), arc balistique, rotation ; ils partent avec un petit décalage
 	for i = 1, Hatch3DPlan.SHARDS do
@@ -138,18 +167,9 @@ function Hatch3DPlan.plan(r, opts)
 			delay = rand() * 0.08,
 		}
 	end
-	-- étincelles d'interface à la révélation : croissantes avec la rareté, divisées par 2 sur mobile, aucune en version éclair
-	local sparks = 4 + 2 * r
-	if reduced then
-		sparks = math.floor(sparks / 2)
-	end
-	if mode == "burst" then
-		sparks = 0
-	elseif mode == "fast" then
-		sparks = math.floor(sparks / 2)
-	end
-	plan.sparks = sparks
-	plan.total = t.card
+	-- aucune étincelle d'interface (retour Studio : le pet seul) ; champ gardé à 0 pour le contrôleur
+	plan.sparks = 0
+	plan.total = t.close
 	return plan
 end
 
@@ -273,6 +293,35 @@ function Hatch3DPlan.skipTo(plan, t)
 		return plan.t.card
 	end
 	return "close"
+end
+
+-- Révélation progressive : niveau de lumière du pet au temps t (0 = silhouette, 1 = pleinement éclairé, adouci), ou nil si le plan n'en a pas
+-- (raretés basses, versions courte et éclair). Avant la sortie du pet : 0 ; après la carte : 1.
+function Hatch3DPlan.showcaseAt(plan, t)
+	if type(plan) ~= "table" or type(plan.showcase) ~= "table" then
+		return nil
+	end
+	if not isNum(t) then
+		return 1
+	end
+	local sc = plan.showcase
+	if t <= sc.from then
+		return 0
+	end
+	local a = math.min(1, (t - sc.from) / math.max(0.05, sc.d))
+	return a * a * (3 - 2 * a)
+end
+
+-- Rotation douce (radians) du pet après sa sortie : 0 jusqu'à la fin de la sortie, puis plan.spin rad/s.
+function Hatch3DPlan.petSpinAt(plan, t)
+	if type(plan) ~= "table" or not isNum(t) then
+		return 0
+	end
+	local t0 = plan.t.reveal + plan.d.rise
+	if t <= t0 then
+		return 0
+	end
+	return (t - t0) * (isNum(plan.spin) and plan.spin or 0)
 end
 
 -- État de l'animation du pet au temps t (pour PetAnim) : nil avant la révélation, "Hatch" puis "Happy".

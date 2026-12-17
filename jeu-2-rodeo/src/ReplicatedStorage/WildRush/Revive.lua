@@ -7,6 +7,50 @@ local Revive = {}
 Revive.LIMIT_PER_RUN = 3
 Revive.COIN_LIMIT_PER_RUN = 1
 
+-- REAPPARITION (regle R30, refonte A) : au moins BACK m derriere ce qui a tue (obstacle, animal, point de chute), avec
+-- CLEAR_RADIUS m degages autour (obstacles caches, animaux sauvages ecartes), puis PROTECT_SECONDS s d'invincibilite
+-- totale (compte a rebours 3 2 1) pendant lesquelles la vitesse remonte de SPEED_START x la vitesse cible a 1.
+Revive.BACK = 40
+Revive.CLEAR_RADIUS = 60
+Revive.PROTECT_SECONDS = 3
+Revive.SPEED_START = 0.35
+
+local function finite(v: any): boolean
+	return type(v) == "number" and v == v and v > -math.huge and v < math.huge
+end
+
+-- Z de reapparition (repere piste : le joueur court vers -Z ; derriere = Z plus grand). Jamais devant la ligne de depart.
+function Revive.respawnZ(deathZ: number, killerZ: number?): number
+	local z = finite(deathZ) and deathZ or 0
+	if finite(killerZ) then
+		z = math.max(z, killerZ :: number)
+	end
+	return math.min(0, z + Revive.BACK)
+end
+
+-- Objet (obstacle ou animal) dans la zone degagee autour du point de reapparition ?
+function Revive.inClearZone(objZ: number, respawnZ: number): boolean
+	return finite(objZ) and finite(respawnZ) and math.abs(objZ - respawnZ) < Revive.CLEAR_RADIUS
+end
+
+-- Chiffre du compte a rebours (3, 2, 1) pour le temps de protection restant ; nil = protection finie.
+function Revive.countdown(left: number?): number?
+	if not finite(left) or (left :: number) <= 0 then
+		return nil
+	end
+	return math.clamp(math.ceil(left :: number), 1, Revive.PROTECT_SECONDS)
+end
+
+-- Facteur de vitesse pendant la protection : SPEED_START au debut, 1 a la fin (lissage), 1 hors protection.
+function Revive.speedFactor(left: number?): number
+	if not finite(left) or (left :: number) <= 0 then
+		return 1
+	end
+	local u = 1 - math.clamp((left :: number) / Revive.PROTECT_SECONDS, 0, 1)
+	local s = u * u * (3 - 2 * u)
+	return Revive.SPEED_START + (1 - Revive.SPEED_START) * s
+end
+
 -- Cout en pieces de la seconde chance, par ile (zones de course, ids courants et ids cibles : meme rang que Economy.IslandMult).
 -- Valeurs recalibrees avec tools/economy_sim.py --section secondchance : 6 a 11 courses du joueur du chemin principal,
 -- 100 a 150 minutes de revenu du zoo. Zone inconnue = cout de la Savane.
@@ -94,7 +138,7 @@ function Revive.buyAndRevive(
 	if not ok then
 		return false, cost
 	end
-	local revived, err = pcall(reviveFn)
+	local revived = pcall(reviveFn)
 	if not revived then
 		data.Coins = (data.Coins or 0) + cost -- remboursement : delta inverse du debit
 		return false, "error"

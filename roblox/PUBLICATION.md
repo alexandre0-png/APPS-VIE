@@ -61,14 +61,14 @@ Boutique rangée en 8 catégories dans l'ordre fixe ci-dessous (tri par prix cro
 | Œufs | Developer Product | Œuf Exclusif | 3499 R$ | non | aucune limite | `Config.PRODUCTS.EggExclusive.id` : 3736452061 |
 | Œufs | Developer Product | Œuf Divin | 6999 R$ | non | aucune limite | `Config.PRODUCTS.EggDivine.id` : 3736452072 |
 | Confort & boosts | Developer Product | Potion express | 29 R$ | non | aucune limite | `Config.PRODUCTS.LuckPotionMini.id` : 3736703579 |
-| Confort & boosts | Developer Product | Tapis doré | 99 R$ | non | aucune limite | `Config.PRODUCTS.GoldenBelt.id` : 3736121227 |
+| Retiré de la vente | Developer Product | Ancienne pluie de pièces | 99 R$ | non | (plus proposé en jeu) | `Config.PRODUCTS.GoldenBelt.id` : 3736121227 |
 | Confort & boosts | Developer Product | Potion de pièces | 99 R$ | non | aucune limite | `Config.PRODUCTS.LuckPotion.id` : 3734229337 |
 | Confort & boosts | Developer Product | Pluie de pièces pour tous | 129 R$ | non | aucune limite | `Config.PRODUCTS.ServerLuck.id` : 3736121217 |
 | Confort & boosts | Developer Product | Double pièces | 149 R$ | non | aucune limite | `Config.PRODUCTS.DoubleLuck.id` : 3736703673 |
 | Confort & boosts | Game Pass | Éclosion rapide | 149 R$ | non | achat unique | `Config.PASSES.Fast.id` : 2097173053 |
 | Confort & boosts | Game Pass | Revenus +10 % | 149 R$ | non | achat unique | `Config.PASSES.Lucky.id` : 2093447290 |
 | Confort & boosts | Game Pass | Vitesse +20 % | 149 R$ | non | achat unique | `Config.PASSES.Speed.id` : 2092253306 |
-| Confort & boosts | Game Pass | Tapis privé | 299 R$ | non | achat unique | `Config.PASSES.PrivateBelt.id` : 2098265697 |
+| Retiré de la vente | Game Pass | Ancien passe (retiré) | 299 R$ | non | (plus proposé en jeu) | `Config.PASSES.PrivateBelt.id` : 2098265697 |
 | Confort & boosts | Game Pass | Confort+ | 349 R$ | non | achat unique | `Config.PASSES.Lucky2.id` : 2102045961 |
 | Pièces | Developer Product | Petit sac de pièces | 19 R$ | non | aucune limite | `Config.PRODUCTS.CoinPackS.id` : 3736703557 |
 | Pièces | Developer Product | Sac de pièces | 99 R$ | non | aucune limite | `Config.PRODUCTS.CoinPack.id` : 3734229339 |
@@ -97,6 +97,15 @@ Boutique rangée en 8 catégories dans l'ordre fixe ci-dessous (tri par prix cro
 | Cosmétiques | Developer Product | Pose de victoire 4 | 39 R$ | non | achat unique | `Config.PRODUCTS.EmoteVictory4.id` : 3736703641 |
 | Cosmétiques | Developer Product | Pose de victoire 5 | 39 R$ | non | achat unique | `Config.PRODUCTS.EmoteVictory5.id` : 3736703649 |
 | Cosmétiques | Developer Product | Pose de victoire 6 | 39 R$ | non | achat unique | `Config.PRODUCTS.EmoteVictory6.id` : 3736703657 |
+| Protections (panneau Protections) | Developer Product | Protection : Clôture (+1 niveau) | 19 R$ | non | +1 niveau, jusqu'au niveau 2 en Robux, 3 achats Robux par jour | `Config.PRODUCTS.ProtFence.id` : 3745096270 |
+| Protections (panneau Protections) | Developer Product | Protection : Alarme (+1 niveau) | 25 R$ | non | +1 niveau, jusqu'au niveau 2 en Robux, 3 achats Robux par jour | `Config.PRODUCTS.ProtAlarm.id` : 3745096405 |
+| Protections (panneau Protections) | Developer Product | Protection : Porte renforcée (+1 niveau) | 29 R$ | non | +1 niveau, jusqu'au niveau 2 en Robux, 3 achats Robux par jour | `Config.PRODUCTS.ProtDoor.id` : 3745096408 |
+| Protections (panneau Protections) | Developer Product | Protection : Caméra (+1 niveau) | 39 R$ | non | +1 niveau, jusqu'au niveau 2 en Robux, 3 achats Robux par jour | `Config.PRODUCTS.ProtCamera.id` : 3745096415 |
+| Protections (panneau Protections) | Developer Product | Protection : Portique laser (+1 niveau) | 59 R$ | non | +1 niveau, jusqu'au niveau 2 en Robux, 3 achats Robux par jour | `Config.PRODUCTS.ProtLaser.id` : 3745096423 |
+| Protections (panneau Protections) | Developer Product | Protection : Poste de garde (+1 niveau) | 99 R$ | non | +1 niveau, jusqu'au niveau 2 en Robux, 3 achats Robux par jour | `Config.PRODUCTS.ProtGuard.id` : 3745096425 |
+| Protections (panneau Protections) | Developer Product | Protection : Clôture électrique (+1 niveau) | 129 R$ | non | +1 niveau, jusqu'au niveau 2 en Robux, 3 achats Robux par jour | `Config.PRODUCTS.ProtEFence.id` : 3745096431 |
+
+Lot 22 (2026-12-13) : les 7 protections de base ci-dessus sont créées (ids dans `Config.PROTECTION_IDS`). Elles ne sont pas dans les 8 onglets du kiosque : elles se vendent dans le panneau Protections (menu ⚙️ ou panneau devant la base), avec validation serveur avant l'invite. Détail et garde-fous : `audit/E_PRODUITS_PROTECTIONS.md`.
 
 Règle « mise à niveau » : avec le passe premium de la saison, « Passe de combat premium » affiche « Possédé », « + 10 paliers » et « Coffre royal » sont cachés, seuls « + (suite) » (400) et « Coffre royal sans passe » (1 100) restent. Avant le 1er décembre 2026 (début de la saison 1), tout ce qui contient le passe est caché.
 ### Tableau historique (lots 7 à 15) : OBSOLÈTE depuis le lot 18 (noms et textes actuels : `audit/E_PRODUITS_A_RENOMMER.md`)
@@ -119,9 +128,9 @@ Chaque ligne donne l'ID attendu et l'endroit exact où le coller. Tant qu'un ID 
 | Developer Product | Potion de chance | 99 R$ | +25 points de chances d'obtenir un pet supérieur pendant 15 minutes. | `Config.PRODUCTS.LuckPotion.id` (ligne 344) : `____` |
 | Developer Product | Sac de pièces | 99 R$ | Offre 20 minutes de revenus (minimum 5 000 pièces). | `Config.PRODUCTS.CoinPack.id` (ligne 348) : `____` |
 | Game Pass | +4 emplacements | 249 R$ | 4 emplacements d'œufs en plus dans ta base, pour toujours (jusqu'à 20). | `Config.PASSES.ExtraSlots.id` (ligne 125) : renseigné |
-| Game Pass | Tapis privé | 299 R$ | Un petit tapis au milieu de ta base : un œuf gratuit toutes les 3 min tant que tu joues. | `Config.PASSES.PrivateBelt.id` (ligne 126) : renseigné |
+| Game Pass | Ancien passe (retiré) | 299 R$ | Retiré de la vente (2026-12-12) : ne donne plus aucun avantage en jeu ; à mettre hors vente dans Creator Hub. | `Config.PASSES.PrivateBelt.id` (ligne 126) : renseigné |
 | Developer Product | Pluie de chance pour tous | 129 R$ | 10 min de +5 points de chance d'amélioration pour tout le serveur. | `Config.PRODUCTS.ServerLuck.id` (ligne 351) : renseigné |
-| Developer Product | Tapis doré | 99 R$ | 10 min : le tapis du marché livre un œuf toutes les 4 s (table dorée affichée, x2 à x2,5 sur les raretés >= Rare), durées cumulables (lot 16 : plus de plafond d'achat). | `Config.PRODUCTS.GoldenBelt.id` (ligne 352) : renseigné |
+| Developer Product | Ancienne pluie de pièces | 99 R$ | Retiré de la vente (2026-12-12) : un reçu tardif est livré en pluie de pièces (10 min, revenus x1,5 pour tout le serveur) ; à mettre hors vente dans Creator Hub. | `Config.PRODUCTS.GoldenBelt.id` (ligne 352) : renseigné |
 | Developer Product | Corbeau chipeur | 79 R$ | 1 jeton de vol à distance (rendu si la victime chasse le corbeau). | `Config.PRODUCTS.RemoteSteal.id` (ligne 353) : renseigné |
 | Developer Product | 3 Corbeaux chipeurs | 199 R$ | 3 jetons de vol à distance. | `Config.PRODUCTS.RemoteStealPack.id` (ligne 354) : renseigné |
 
@@ -139,7 +148,7 @@ Bandeaux et icônes : `publication/art/` (icône 512 px des 6 premiers achats ; 
 
 1. **Revenu** : plus un pet est rare, plus il rapporte : fourchettes `Config.INCOME_RANGE`, min(r+1) >= 1,8 x max(r) ; taille et mutation multiplient ensuite.
 2. **Combat** : plus un pet est rare, plus il est fort : `Battle.STATS[r]`, puissance (pv + 3 x attaque + 2 x vitesse) croissante d'au moins x1,25 ; au sein d'une rareté, profils tank / attaquant / rapide / équilibré (écart 8 à 15 %).
-3. **Pièces contre Robux** : tout ce qui s'achète aux deux est plus cher et plus long en pièces : temps de gain en pièces du débutant entre 4 et 12 fois le « temps Robux » (prix en R$ x 12,1 s, taux du Sac de pièces : 20 min de revenu pour 99 R$). Œuf Mythique (boutique, 370 M pièces), Œuf Secret (tapis, 48 Md), Œuf Divin (tapis, 1 080 Md) : mesuré de x4,5 à x8,9 (`Config.PRICING`). L'Exclusif ne s'achète jamais en pièces.
+3. **Pièces contre Robux** : tout ce qui s'achète aux deux est plus cher et plus long en pièces : temps de gain en pièces du débutant entre 4 et 12 fois le « temps Robux » (prix en R$ x 12,1 s, taux du Sac de pièces : 20 min de revenu pour 99 R$). Œuf Mythique (boutique, 460 M pièces), Œuf Secret (boutique, 45 Md), Œuf Divin (boutique, 1 080 Md) : mesuré de x4,8 à x11,0 dans le jeu réel (`Config.PRICING`, 2026-12-13). L'Exclusif ne s'achète jamais en pièces.
 
 ## 3ter. Offres à hasard, vol à distance et fiche de classification (lot 7) : historique, plus aucune offre à hasard depuis le lot 18
 
@@ -148,15 +157,14 @@ Bandeaux et icônes : `publication/art/` (icône 512 px des 6 premiers achats ; 
 | Offre | Ce qui est tiré au sort | Probabilités |
 |---|---|---|
 | Œuf Mythique (clé ExclusiveEgg) | Taille et mutation du pet (la rareté Mythique est fixe et annoncée) | Tables « taille » et « mutation » du menu Plus (`Config.oddsText()`) |
-| Tapis privé (pass) | Rareté de l'œuf gratuit (toutes les 3 min d'activité, 3 en attente au plus) | Table STANDARD du tapis (`Config.BELT.weights.normal`, raretés sans espèce reportées vers le bas ; texte exact : `Config.beltOddsText("normal")`, affiché sur le panneau et avant l'achat) |
-| Tapis doré (produit) | Rareté des œufs du tapis pendant 10 min (4 s au lieu de 5) | Table DORÉE (`Config.BELT.weights.golden` ; texte exact : `Config.beltOddsText("golden")`, affichée sur le panneau du tapis, en surbrillance quand elle est active) |
+| Table de référence (kiosque « Raretés et prix ») | Pourcentages par rareté affichés au kiosque | Table STANDARD `Config.ODDS.STANDARD` (raretés sans espèce reportées vers le bas ; texte exact : `Config.standardOddsText()`). Aucune offre payante ne tire de rareté au sort. |
 | Potion de chance, Chance +10 %, Pluie de chance pour tous | Amélioration d'UN cran de rareté à l'éclosion | Valeurs fixes affichées : base 5 %, +25 points (potion), +10 points (passe), +5 points (pluie), plafond 70 % ; jamais de rétrogradation |
 
-Aucune offre ne vend un œuf dont la rareté est tirée au sort sans que la table soit visible avant l'achat (panneau du tapis, menu Plus, description de l'offre « 🎲 Probabilités affichées »).
+Aucune offre ne vend un œuf dont la rareté est tirée au sort sans que la table soit visible avant l'achat (kiosque, menu Plus, description de l'offre « 🎲 Probabilités affichées »).
 
 **PolicyService** : si `ArePaidRandomItemsRestricted` est vrai (ou inconnu, ou si l'appel échoue), les 6 offres marquées `random = true` (ExclusiveEgg, PrivateBelt, GoldenBelt, LuckPotion, Lucky, ServerLuck) sont masquées dans la boutique et les cartes d'offre, et REFUSÉES côté serveur (reçu `NotProcessedYet`, pass non livré). À tester dans Studio avec un compte restreint.
 
-**Texte pour la fiche de classification (questionnaire de maturité)** : vol d'objets virtuels entre joueurs (œufs, y compris à distance via un « corbeau » payant en jetons), déjà déclaré. Le vol à distance : jeton par achat (1 ou 3), 3 vols réussis par jour au plus, protection débutant, bouclier de 5 min après tout vol, délai de 20 min par victime, indemnité de 50 % du prix de l'œuf, option « Refuser les corbeaux de mes amis », nom du voleur toujours affiché, aucun produit de protection vendu, journal « Qui m'a volé ? » et journal serveur `RavenLog` (30 jours) pour le support.
+**Texte pour la fiche de classification (questionnaire de maturité)** : vol d'objets virtuels entre joueurs (œufs, y compris à distance via un « corbeau » payant en jetons), déjà déclaré. Le vol à distance : jeton par achat (1 ou 3), 3 vols réussis par jour au plus, protection débutant, bouclier de 5 min après tout vol, délai de 20 min par victime, indemnité de 50 % du prix de l'œuf, option « Refuser les corbeaux de mes amis », nom du voleur toujours affiché, protections de base vendues (pièces ou Robux, effet plafonné : un vol réussit toujours en 2 essais au plus ; le corbeau n'est pas concerné), journal « Qui m'a volé ? » et journal serveur `RavenLog` (30 jours) pour le support.
 
 ## 4. État de la qualité (constaté par lecture et tests, pas en Studio)
 

@@ -182,12 +182,24 @@ local nCatalog = 0
 for _ in pairs(AnimalConfig.Animals) do
 	nCatalog += 1
 end
+-- atelier felins : + 3 especes deja modelisees (Flamant Savane, Bison Glacier, Chameau Grande Muraille) = 65
 check(
-	"especes de course : 31 + 31 originelles des iles 3 a 5 (AnimalConfig = 62)",
-	nCatalog == 62 and #Variants.Species == 62
+	"especes de course : 31 + 31 originelles des iles 3 a 5 + 3 (AnimalConfig = 65)",
+	nCatalog == 65 and #Variants.Species == 65
 )
 do
 	local code = { Common = "C", Uncommon = "U", Rare = "R", Epic = "E", Legendary = "L" }
+	-- tableau 10.2 + especes ajoutees apres le document (atelier felins : Bison Peu commun, Chameau Commun)
+	local function docPlus(list: { string }, extra: { string }): string
+		local out = table.clone(list)
+		for _, c in ipairs(extra) do
+			table.insert(out, c)
+		end
+		table.sort(out, function(x, y)
+			return string.find("CURELX", x, 1, true) < string.find("CURELX", y, 1, true)
+		end)
+		return table.concat(out, "")
+	end
 	local function raritiesOf(zones: { string }): string
 		local out = {}
 		for _, z in ipairs(zones) do
@@ -201,16 +213,16 @@ do
 		return table.concat(out, "")
 	end
 	check(
-		"raretes reelles Montagne (Glacier) = tableau 10.2",
-		raritiesOf({ "Glacier" }) == table.concat(DOC_SPECIES.Desert, "")
+		"raretes reelles Montagne (Glacier) = tableau 10.2 + Bison",
+		raritiesOf({ "Glacier" }) == docPlus(DOC_SPECIES.Desert, { "U" })
 	)
 	check(
 		"raretes reelles Neige (Polar) = tableau 10.2",
 		raritiesOf({ "Polar" }) == table.concat(DOC_SPECIES.PurpleCanyon, "")
 	)
 	check(
-		"raretes reelles Antique (Olympe + Grande Muraille) = tableau 10.2",
-		raritiesOf({ "Olympus", "GreatWall" }) == table.concat(DOC_SPECIES.Snow, "")
+		"raretes reelles Antique (Olympe + Grande Muraille) = tableau 10.2 + Chameau",
+		raritiesOf({ "Olympus", "GreatWall" }) == docPlus(DOC_SPECIES.Snow, { "C" })
 	)
 end
 check("Catalog : libelle « Peu commun »", Catalog.Rarities.Uncommon.DisplayName == "Peu commun")
@@ -237,26 +249,56 @@ local function tierOdds(progress: number, owned): { [string]: number }
 	return out
 end
 local o0, o3, o6 = tierOdds(0), tierOdds(0.5), tierOdds(1)
--- tableau 11 : debut 42,4 / 33,9 / 19,1 / 4,2 / 0,4 ; 3 000 m : 25,4->34,8 ... Mythique 0,7 ; >= 6 000 m : 0,9
-check("variantes debut de course : Normale 42,4 %", near(o0.Common, 0.424, 0.01))
+-- Regle changee (retour v95, R9 « trop de variantes des le debut ») : rampe de debut GameConfig.Variants.StartScale /
+-- StartCurve sur les variantes non communes. Ancien tableau 11 : debut 42,4 / 33,9 / 19,1 / 4,2 / 0,4 ; 3 000 m : Normale
+-- 34,8, Mythique 0,7. Nouveau : debut 86,0 / 8,3 / 4,6 / 1,0 / 0,1 ; 3 000 m : Normale 55,4, Mythique 0,48 ;
+-- >= 6 000 m : INCHANGE (29,6 / Mythique 0,9).
+check("variantes debut de course : Normale 86,0 %", near(o0.Common, 0.860, 0.01))
 check(
-	"variantes debut de course : Insolite 33,9 %, Rare 19,1 %",
-	near(o0.Uncommon, 0.339, 0.01) and near(o0.Rare, 0.191, 0.01)
+	"variantes debut de course : Insolite 8,3 %, Rare 4,6 %",
+	near(o0.Uncommon, 0.0825, 0.03) and near(o0.Rare, 0.0464, 0.03)
 )
 check(
-	"variantes debut de course : Precieuse 4,2 %, Mythique 0,4 %",
-	near(o0.Epic, 0.042, 0.02) and near(o0.Legendary, 0.0042, 0.05)
+	"variantes debut de course : Precieuse 1,0 %, Mythique 0,1 %",
+	near(o0.Epic, 0.0103, 0.03) and near(o0.Legendary, 0.00103, 0.05)
 )
 check(
-	"variantes a 3 000 m : Normale 34,8 %, Mythique 0,7 %",
-	near(o3.Common, 0.348, 0.02) and near(o3.Legendary, 0.007, 0.08)
+	"variantes a 3 000 m : Normale 55,4 %, Mythique 0,48 %",
+	near(o3.Common, 0.554, 0.02) and near(o3.Legendary, 0.00477, 0.08)
 )
 check(
 	"variantes a 6 000 m : Normale 29,6 %, Mythique 0,9 %",
 	near(o6.Common, 0.296, 0.02) and near(o6.Legendary, 0.009, 0.08)
 )
 check("la Mythique reste rare : < 1 % meme en fin de course", o6.Legendary < 0.01)
-check("la Mythique n'est jamais 9 fois plus probable qu'au depart", o6.Legendary < o0.Legendary * 3)
+-- (l'ancien plafond « Mythique < 3 fois sa chance de depart » ne tient plus : la chance de DEPART a ete divisee par ~4 ;
+-- la borne absolue « < 1 % en fin de course » ci-dessus reste le garde-fou)
+check("debut : la variante de base domine nettement (>= 80 %)", o0.Common >= 0.8)
+do
+	local intro = { Common = 0, Uncommon = 0, Rare = 0, Epic = 0, Legendary = 0 }
+	for id, p in pairs(Variants.odds("Buffalo", 1, nil, GameConfig, nil, "intro")) do
+		intro[Variants.get(id).Rarity] += p
+	end
+	check(
+		"joueur debutant (gate intro) : base + une seule Insolite, aucune Rare ni mieux",
+		intro.Rare == 0 and intro.Epic == 0 and intro.Legendary == 0 and intro.Uncommon > 0
+	)
+	-- equilibrage v112 (T2) : 8 especes possedees n'ouvrent plus les raretes (avant : gateFor(0, 8) == nil) ; paliers
+	-- « intro » jusqu'a la fin du niveau 3 de la Savane, « mid » (Insolites) ensuite, tout apres une ile terminee
+	check(
+		"gate : intro jusqu'a la Savane 3, mid ensuite, tout apres une ile terminee",
+		Variants.gateFor(0, 3, GameConfig) == "intro"
+			and Variants.gateFor(0, 8, GameConfig, 3) == "intro"
+			and Variants.gateFor(0, 8, GameConfig, 4) == "mid"
+			and Variants.gateFor(1, 3, GameConfig) == nil
+			and Variants.gateFor(1, 3, GameConfig, 99) == nil
+	)
+	check(
+		"progression : le niveau d'exploration ajoute de la progression (borne)",
+		Variants.progress(0, 0, GameConfig, 5) > Variants.progress(0, 0, GameConfig, 1)
+			and Variants.progress(0, 0, GameConfig, 99) == Variants.progress(0, 0, GameConfig, 5)
+	)
+end
 check(
 	"multiplicateurs de capture 1 / 1,5 / 2 / 4 / 10",
 	V.RewardMult.Common == 1
@@ -268,10 +310,11 @@ check(
 -- cumul : les multiplicateurs de variante ne s'additionnent pas a ceux d'ile, ils se multiplient une seule fois
 check(
 	"noms des paliers de variante",
-	V.RarityNames.Common == "Normale"
-		and V.RarityNames.Uncommon == "Insolite"
-		and V.RarityNames.Epic == "Précieuse"
-		and V.RarityNames.Legendary == "Mythique"
+	-- volet ecritures : une seule echelle de rarete (celle des especes, au feminin) au lieu de Normale/Insolite/Mythique
+	V.RarityNames.Common == "Commune"
+		and V.RarityNames.Uncommon == "Peu commune"
+		and V.RarityNames.Epic == "Épique"
+		and V.RarityNames.Legendary == "Légendaire"
 )
 -- une variante ne multiplie pas les especes : Dex et Variants gardent 31 especes de course
 check("variante possedee non sur-proposee", V.OwnedBoost == 1)

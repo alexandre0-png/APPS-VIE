@@ -21,7 +21,7 @@ local CinematicKitMod = require(Shared:WaitForChild("CinematicKit"))
 local Kit = CinematicKitMod.new(Easing, Cinema)
 local Castle = require(Shared:WaitForChild("Castle"))
 local ZoneIntro = require(Shared:WaitForChild("ZoneIntro")) -- mission vol/gardiens : cinématique de première entrée dans chaque zone
-local TourPlan = require(Shared:WaitForChild("TourPlan")) -- lot 24 : visite guidée des 10 lieux (plan pur, repères réels de la carte)
+local TourPlan = require(Shared:WaitForChild("TourPlan")) -- lot 24 : visite guidée des lieux (plan pur, repères réels de la carte)
 local MapGeo = require(Shared:WaitForChild("MapGeo"))
 local UpgradeMod = require(Shared:WaitForChild("Upgrade")).new(Config, Easing)
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -37,6 +37,7 @@ local state = nil
 local lastCh = nil
 local failed = {}
 local tryTour = nil -- lot 24 : visite guidée (définie plus bas, après le suivi du danger)
+local tourApi = {} -- retour Studio : { start, ctx } renseignés plus bas (chemin de test Studio ChipeTestIntro)
 
 ---------------------------------------------------------------- Interface : barres de cinéma, légende, bouton Passer
 local gui = Instance.new("ScreenGui")
@@ -70,9 +71,9 @@ end
 
 local caption = Instance.new("TextLabel")
 caption.BackgroundTransparency = 1
-caption.Size = UDim2.new(0.84, 0, 0.8, 0)
+caption.Size = UDim2.new(0.84, 0, 0.62, 0)
 caption.AnchorPoint = Vector2.new(0.5, 0.5)
-caption.Position = UDim2.fromScale(0.5, 0.5)
+caption.Position = UDim2.fromScale(0.5, 0.6)
 caption.Font = Enum.Font.GothamBold
 caption.TextColor3 = Color3.fromRGB(255, 244, 220)
 caption.TextStrokeTransparency = 0.5
@@ -85,16 +86,25 @@ limit.MaxTextSize = 28
 limit.MinTextSize = 12
 limit.Parent = caption
 
+-- Refonte du début de jeu : l'en-tête (« Visite des lieux : … 2/5 ») est dans le bandeau BAS, au-dessus du sous-titre : en haut à gauche il passait sous les
+-- boutons du menu Roblox et débordait sur « Tout passer » sur téléphone. Taille réduite seule si le texte est long (jamais de débordement).
 local header = Instance.new("TextLabel")
 header.BackgroundTransparency = 1
-header.Position = UDim2.fromOffset(16, 0)
-header.Size = UDim2.new(0.5, 0, 1, 0)
+header.AnchorPoint = Vector2.new(0.5, 0)
+header.Position = UDim2.new(0.5, 0, 0, 4)
+header.Size = UDim2.new(0.84, 0, 0.26, 0)
 header.Font = Enum.Font.GothamBold
-header.TextSize = 18
-header.TextXAlignment = Enum.TextXAlignment.Left
+header.TextSize = 16
+header.TextScaled = true
 header.TextColor3 = Color3.fromRGB(255, 214, 120)
 header.Text = ""
-header.Parent = topBar
+header.Parent = bottomBar
+do
+	local hl = Instance.new("UITextSizeConstraint")
+	hl.MaxTextSize = 16
+	hl.MinTextSize = 11
+	hl.Parent = header
+end
 
 local function button(text, xOffset, width)
 	local b = Instance.new("TextButton")
@@ -136,7 +146,7 @@ titleLimit.MaxTextSize = 54
 titleLimit.MinTextSize = 18
 titleLimit.Parent = titleCard
 
-local TITLES = { intro = "🎬 Il était une fois…", tutorial = "🎓 Comment jouer", firstZone = "🔓 Nouveau domaine", firstRare = "✨ Pet rare !", tour = "Visite des lieux" }
+local TITLES = { intro = "🎬 Il était une fois…", tutorial = "🎓 Comment jouer", firstZone = "🔓 Nouveau domaine", firstRare = "✨ Pet rare !", tour = "Visite des lieux" } -- (en-tête du bandeau bas)
 
 -- Lot 24 : fondu au noir entre deux prises éloignées (prises `fade = true` de la visite), jamais cliquable.
 local fadeFrame = Instance.new("Frame")
@@ -289,22 +299,35 @@ local function sparkleAt(position)
 	Debris:AddItem(p, 3)
 end
 
+-- Texte sûr : un plan peut n'avoir qu'un titre (ex. « Bienvenue ! » du kit) ; affecter nil à .Text lève une erreur côté client.
+local function safeText(v)
+	if type(v) == "string" then
+		return v
+	elseif type(v) == "number" then
+		return tostring(v)
+	end
+	return ""
+end
+
 local function onShot(id, index)
 	local plan = plans[id]
-	local shot = plan.seq.shots[index]
-	caption.Text = shot.text
+	local shot = plan and plan.seq and plan.seq.shots[index]
+	if not shot then
+		return
+	end
+	caption.Text = safeText(shot.text)
 	caption.TextTransparency = 1
 	TweenService:Create(caption, TweenInfo.new(0.3), { TextTransparency = 0 }):Play()
-	header.Text = (TITLES[id] or ZoneIntro.title(id) or "🎬") .. (shot.place and (" : " .. shot.place) or "") .. "   " .. index .. "/" .. #plan.seq.shots
+	header.Text = safeText(TITLES[id] or ZoneIntro.title(id) or "🎬") .. (type(shot.place) == "string" and (" : " .. shot.place) or "") .. "   " .. index .. "/" .. #plan.seq.shots
 	if shot.fade and index > 1 then -- lot 24 : changement de lieu adouci (noir bref puis retour)
 		fadeFrame.BackgroundTransparency = 0
 		TweenService:Create(fadeFrame, TweenInfo.new(0.45, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 }):Play()
 	end
-	if shot.title then
+	if type(shot.title) == "string" and shot.title ~= "" then
 		titleCard.Text = shot.title
 		titleCard.TextTransparency = 1
 		TweenService:Create(titleCard, TweenInfo.new(0.35, Enum.EasingStyle.Back), { TextTransparency = 0 }):Play()
-		task.delay(math.max(0.8, shot.dur - 0.5), function()
+		task.delay(math.max(0.8, (tonumber(shot.dur) or 2) - 0.5), function()
 			TweenService:Create(titleCard, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
 		end)
 	end
@@ -478,7 +501,10 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 	-- une cinématique d'éclosion se passe d'un simple tap dans le monde (un tap sur l'interface, par exemple l'inventaire, ne la passe pas et ne la bloque pas)
 	local cp = director.current and plans[director.current.id]
-	if cp and cp.skipOnTap and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+	-- Refonte du début de jeu : une cinématique « skipOnTap » (visite des lieux, éclosions, montée de niveau) se passe aussi avec N'IMPORTE QUELLE touche du clavier
+	-- ou bouton de manette (pas le stick) : un joueur qui veut bouger n'a pas à chercher le bouton « Passer ».
+	local pad = input.UserInputType == Enum.UserInputType.Gamepad1 and string.sub(input.KeyCode.Name, 1, 6) == "Button"
+	if cp and cp.skipOnTap and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.Keyboard or pad) then
 		skipCurrent()
 		return
 	end
@@ -514,10 +540,25 @@ local function onFirstState()
 		task.wait(0.25)
 	end
 	task.wait(1.5) -- laisse le jeu s'afficher
+	-- Retour Studio (« il n'y a plus le tuto de base ni l'animation de départ ») : la visite et le tutoriel ne se jouent d'eux-mêmes que sur un profil NEUF
+	-- (0 chapitre, 0 éclosion, visite jamais vue). Un profil Studio qui a déjà joué ne les revoit pas : menu Plus « Revoir la visite des lieux » /
+	-- « Rejouer le tutoriel », ou, EN STUDIO SEULEMENT, l'attribut booléen ChipeTestIntro = true sur Workspace : visite rejouée à chaque arrivée puis tutoriel relancé.
+	if RunService:IsStudio() and workspace:GetAttribute("ChipeTestIntro") == true then
+		if tourApi.start and TourPlan.canPlayNow(tourApi.ctx()) and tourApi.start() then
+			local t1 = os.clock()
+			while director.isActive() and os.clock() - t1 < 30 do
+				task.wait(0.25)
+			end
+		end
+		pcall(function()
+			RAction:FireServer("onbReplay") -- le serveur ne relance que si le tutoriel est terminé ou passé
+		end)
+		return
+	end
 	if not state or state.story.ch ~= 0 or state.hatched ~= 0 then
 		return
 	end
-	-- lot 24 : la VISITE GUIDÉE des 10 lieux remplace l'intro conte à la toute première arrivée (une seule cinématique, puis le tutoriel en 7 étapes) ;
+	-- lot 24 : la VISITE GUIDÉE (5 lieux, 14 s) remplace l'intro conte à la toute première arrivée (une seule cinématique, puis le tutoriel en 5 étapes) ;
 	-- si le joueur est occupé (combat, château, danger), elle est retentée quelques fois puis remise à la prochaine connexion (jamais marquée vue sans avoir démarré).
 	if tryTour and tryTour(true) then
 		return
@@ -611,7 +652,7 @@ local function alertPunch()
 		label.TextScaled = true
 		label.TextColor3 = Color3.fromRGB(255, 80, 70)
 		label.TextStrokeTransparency = 0.2
-		label.Text = A.title
+		label.Text = (type(A.title) == "string" and A.title) or "❗"
 		label.Active = false
 		local g = Instance.new("ScreenGui")
 		g.Name = "ChipeAlert"
@@ -730,7 +771,7 @@ task.spawn(function()
 	end
 end)
 
----------------------------------------------------------------- Lot 24 : VISITE GUIDÉE des 10 lieux (cinématique de départ, P4-4)
+---------------------------------------------------------------- Lot 24 : VISITE GUIDÉE (5 lieux, 14 s, passable d'un appui : cinématique de départ, P4-4)
 -- Plan pur TourPlan (repères réels : Config.Map2, Config.TERR, Config.CAROUSEL, MapGeo, base du joueur ; repli si un repère manque). Lecture par le même
 -- directeur que les autres cinématiques : skippable (bouton 44 px, toucher, Entrée, manette B), caméra rendue quoi qu'il arrive (fin, passage, erreur,
 -- délai de sécurité, mort, attaque, combat, château). Mémorisée côté serveur (d.cine.tour, liste blanche Config.CINE_IDS, profil assaini par Data)
@@ -794,6 +835,8 @@ local function startTour()
 	end
 	return begin(TourPlan.ID, plan, {}, false)
 end
+
+tourApi.start, tourApi.ctx = startTour, tourCtx
 
 -- Première arrivée : true si la visite a démarré OU est remise à plus tard dans cette session (le joueur est occupé) ; false = pas de visite (intro classique).
 tryTour = function(auto)
@@ -872,6 +915,7 @@ do
 	nc.Parent = notice
 end
 local function showNotice(text)
+	text = (type(text) == "string" and text) or ""
 	notice.Text = text
 	notice.Visible = true
 	task.delay(3, function()

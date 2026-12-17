@@ -224,9 +224,11 @@ check(
 check("buffle : hauteur de jeu <= 5 (audit V2 : ne plus masquer le chemin)", Assets.AnimalHeight.Buffalo <= 5)
 check("vautour : dimensionne sur l'envergure (hauteur <= 3.5)", Assets.AnimalHeight.Vulture <= 3.5)
 check(
-	"v4 : identifiants des modeles de savane",
-	Assets.Animals.Buffalo == 101316280094946
-		and Assets.Animals.Lion == 119021357725206
+	"v7 (detail, test v114) : identifiants des modeles de savane (v6 gardes dans Assets.Legacy)",
+	Assets.Animals.Buffalo == 76259417005771
+		and Assets.Legacy.Buffalo == 128300570269810
+		and Assets.Animals.Lion == 101583413048971
+		and Assets.Legacy.Lion == 117384907379267
 		and Assets.Animals.LionAncestral == 81309476923403
 )
 
@@ -334,11 +336,8 @@ local VOXEL_V1 = {
 	"Ptarmigan",
 }
 local okRead, raw = pcall(fs.readFile, "tests/data/voxel_v1_parts.json")
-if not okRead then
-	print(
-		"animrig : tests/data/voxel_v1_parts.json illisible (tools/blender/dump_voxel_parts.py) : noms de pieces NON verifies"
-	)
-else
+check("fixture tests/data/voxel_v1_parts.json lisible (tools/blender/dump_voxel_parts.py)", okRead)
+if okRead then
 	local parts = serde.decode("json", raw)
 	local function groupsOf(species)
 		local g = {}

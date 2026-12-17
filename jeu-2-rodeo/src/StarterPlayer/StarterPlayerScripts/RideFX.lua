@@ -8,9 +8,12 @@
 --     (mediane de 3, lisse), donc monture et cavalier bougent d'un bloc ; la camera suit RideFX.Focus (la meme pose, SANS
 --     balancement cosmetique). Avant (v80) : deux lissages independants + camera sur la racine apres rotations cosmetiques.
 --  5. Secousse de colere pleine (attribut de monture « Tantrum ») : cabrage, ruades, tremblement (RideAnim).
+--  6. Atterrissage en selle (LandingPose, pur) : fin du tir du canon, atterrissage sur un animal, retour en selle. La
+--     monture s'ecrase (descend, pique du nez ; pattes flechies si elle est riggee : attribut LOCAL WRLand lu par
+--     AnimalAnimator), le cavalier s'enfonce puis rebondit, petite poussiere (deps.OnLand). Repli sans rig : pivot seul ;
+--     sans monture visible : rien. La camera n'est jamais touchee (Focus calcule avant ces decalages).
 -- Degradation : sans monture, sans joints R15 (R6) ou racine non ancree (ejection, physique), on ne touche a rien.
 -- NON TESTE hors Studio : axes des Motor6D R15, ordre d'execution face a l'Animator, rendu des selles.
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
@@ -18,11 +21,13 @@ local GameConfig = require(WildRush:WaitForChild("GameConfig"))
 local AnimalConfig = require(WildRush:WaitForChild("AnimalConfig"))
 local RideSmooth = require(WildRush:WaitForChild("RideSmooth"))
 local RideAnim = require(WildRush:WaitForChild("RideAnim"))
+local LandingPose = require(WildRush:WaitForChild("LandingPose"))
 
 local RideFX = {}
 RideFX.__index = RideFX
 
--- deps : { IsActive = () -> boolean (course en cours), IsFlying = () -> boolean (saut-lasso) }
+-- deps : { IsActive = () -> boolean (course en cours), IsFlying = () -> boolean (saut-lasso),
+--          OnLand = (kind, ground: Vector3, dust: number) -> () (facultatif : poussiere d'atterrissage) }
 function RideFX.new(player: Player, deps)
 	local self = setmetatable({}, RideFX)
 	self.Player = player
@@ -43,6 +48,43 @@ function RideFX:Reset()
 	self.NextTrackStop = 0
 	self.OffS = RideSmooth.newOffset() -- decalage lisse monture - racine (studs)
 	self.Focus = nil -- { x, y, z } : pose lissee du cavalier pour la camera (nil = indisponible, la camera lit la racine)
+	self.Land = LandingPose.new()
+	self.WasFlying = false
+	self:ClearLandAttr()
+end
+
+-- Atterrissage demande par le client (remotes Cannon, Mounted, Remount, Revived) : joue des que la monture est visible.
+function RideFX:Landing(kind: string?)
+	return LandingPose.request(self.Land, kind or "mount")
+end
+
+-- Attribut LOCAL (jamais replique : ecrit par le client) lu par AnimalAnimator pour flechir les pattes du rig.
+function RideFX:SetLandAttr(mount, w: number)
+	if mount and mount.Parent then
+		local cur = mount:GetAttribute("WRLand")
+		if w > 0.005 then
+			if cur == nil or math.abs(cur - w) > 0.005 then
+				mount:SetAttribute("WRLand", math.floor(w * 1000 + 0.5) / 1000)
+			end
+		elseif cur ~= nil then
+			mount:SetAttribute("WRLand", nil)
+		end
+	end
+	if self.LandAttrOn and self.LandAttrOn ~= mount then
+		pcall(function()
+			self.LandAttrOn:SetAttribute("WRLand", nil)
+		end)
+	end
+	self.LandAttrOn = (w > 0.005) and mount or nil
+end
+
+function RideFX:ClearLandAttr()
+	if self.LandAttrOn then
+		pcall(function()
+			self.LandAttrOn:SetAttribute("WRLand", nil)
+		end)
+	end
+	self.LandAttrOn = nil
 end
 
 -- Decalage monture - racine (difference des derniers echantillons SERVEUR), filtre par RideSmooth.offset (mediane + lissage).
@@ -133,7 +175,7 @@ function RideFX:QuietAnimations(character, now)
 	end)
 end
 
-function RideFX:Pose(character, anim, now)
+function RideFX:Pose(character, anim, now, land)
 	local motors = self:FindMotors(character)
 	if not motors then
 		return
@@ -142,7 +184,17 @@ function RideFX:Pose(character, anim, now)
 	for key, motor in pairs(motors) do
 		local angles = anim.Joints[key]
 		if angles then
-			motor.Transform = CFrame.Angles(angles[1], angles[2], angles[3])
+			local extra = 0
+			if land and land.Active then
+				if key == "Waist" then
+					extra = land.Waist
+				elseif key == "RightKnee" or key == "LeftKnee" then
+					extra = land.Knee
+				elseif key == "RightHip" or key == "LeftHip" then
+					extra = land.Hip
+				end
+			end
+			motor.Transform = CFrame.Angles(angles[1] + extra, angles[2], angles[3])
 		end
 	end
 	self.Posed = true
@@ -172,8 +224,15 @@ function RideFX:Step(dt: number)
 	end
 	local rx, ry, rz = RideSmooth.sample(self.RootS, now, dt)
 	self.Focus = { x = rx, y = ry, z = rz } -- cible de camera : pose lissee, sans cosmetique
-	local mount = (not deps.IsFlying()) and self:FindMount() or nil
+	local flying = deps.IsFlying()
+	local mount = (not flying) and self:FindMount() or nil
+	if self.WasFlying and not flying then
+		LandingPose.request(self.Land, "mount") -- fin du saut : atterrissage (doublon du remote ignore)
+	end
+	self.WasFlying = flying
 	if not mount then
+		LandingPose.step(self.Land, dt, false)
+		self:ClearLandAttr()
 		if self.Posed then
 			self:Release()
 		end
@@ -183,7 +242,8 @@ function RideFX:Step(dt: number)
 
 	-- nouvelle monture : on repart de sa pose serveur et elle se cabre
 	if self.LastMount ~= mount then
-		if self.LastMount ~= nil then
+		-- changement de monture SANS atterrissage (rare) : elle se cabre ; a l'atterrissage, la compression la remplace
+		if self.LastMount ~= nil and not (self.Land.Pending or LandingPose.active(self.Land)) then
 			RideAnim.swap(self.Anim)
 		end
 		self.LastMount = mount
@@ -209,9 +269,18 @@ function RideFX:Step(dt: number)
 		Tantrum = mount:GetAttribute("Tantrum") == true,
 	})
 
-	local mountCF = CFrame.new(mx, my, mz) * self.MountRot * CFrame.Angles(anim.Pitch, 0, anim.Roll)
+	local land = LandingPose.step(self.Land, dt, true)
+	if land.Started and deps.OnLand then
+		local def0 = AnimalConfig.Animals[mount:GetAttribute("AnimalName") or mount.Name]
+		local seat0 = (def0 and def0.RideHeight or 5) + GameConfig.SeatHeight
+		pcall(deps.OnLand, self.Land.Kind, Vector3.new(rx, ry - seat0, rz), land.Dust)
+	end
+	self:SetLandAttr(mount, land.Crouch)
+	local mountCF = CFrame.new(mx, my - land.MountDrop, mz)
+		* self.MountRot
+		* CFrame.Angles(anim.Pitch + land.MountPitch, 0, anim.Roll)
 	mount:PivotTo(mountCF)
-	RideSmooth.mark(self.MountS, mx, my, mz) -- ce que le client a ecrit n'est pas un echantillon serveur
+	RideSmooth.mark(self.MountS, mx, my - land.MountDrop, mz) -- ce que le client a ecrit n'est pas un echantillon serveur
 
 	-- le serveur place la racine a (dos de la monture + SeatHeight) ; on retrouve le sol, puis on assoit le cavalier sur le vrai dos
 	local def = AnimalConfig.Animals[mount:GetAttribute("AnimalName") or mount.Name]
@@ -220,11 +289,11 @@ function RideFX:Step(dt: number)
 	local ground = Vector3.new(rx, ry - serverSeat, rz)
 	root.CFrame = CFrame.new(ground)
 		* self.RootRot
-		* CFrame.Angles(anim.Pitch, 0, anim.Roll)
-		* CFrame.new(0, visualSeat - anim.SeatDrop + anim.RiderDip, 0)
+		* CFrame.Angles(anim.Pitch + land.MountPitch, 0, anim.Roll)
+		* CFrame.new(0, visualSeat - anim.SeatDrop + anim.RiderDip - land.MountDrop - land.RiderDrop, 0)
 	local written = root.Position
 	RideSmooth.mark(self.RootS, written.X, written.Y, written.Z) -- la racine ecrite n'est pas au point rendu par sample
-	self:Pose(character, anim, now)
+	self:Pose(character, anim, now, land)
 end
 
 return RideFX

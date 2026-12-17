@@ -37,7 +37,21 @@ function MissionsModel.rewardText(reward, mult)
 	return string.format("%d pièces", coins)
 end
 
--- Lignes d'un onglet : { id, label, progressText, fraction, rewardText, status, buttonText, canClaim }.
+-- Pieces d'une recompense (meme calcul que rewardText) : nombre seul.
+function MissionsModel.rewardCoins(reward, mult)
+	local coins = (reward and reward.coins) or 0
+	if mult and mult > 1 then
+		coins = math.min(math.floor(coins * mult), MissionBoard.MAX_CLAIM_COINS)
+	end
+	local gems = (reward and reward.gems) or 0
+	if gems > 0 then
+		coins += math.floor(gems) * 100
+	end
+	return coins
+end
+
+-- Lignes d'un onglet : { id, label, progressText, fraction, have, target, rewardText, rewardCoins, status, buttonText,
+-- canClaim, stars }.
 function MissionsModel.rows(progress, tabId)
 	local out = {}
 	if type(progress) ~= "table" then
@@ -71,10 +85,14 @@ function MissionsModel.rows(progress, tabId)
 			label = m.label,
 			progressText = string.format("%d/%d", math.min(m.progress or 0, target), target),
 			fraction = math.clamp((m.progress or 0) / target, 0, 1),
+			have = math.clamp(math.floor(m.progress or 0), 0, target),
+			target = target,
 			rewardText = MissionsModel.rewardText(m.reward, rowMult),
+			rewardCoins = MissionsModel.rewardCoins(m.reward, rowMult),
 			status = m.status,
 			buttonText = STATUS_BUTTON[m.status] or "",
 			canClaim = m.status == "claimable",
+			stars = m.stars, -- difficulte d'une quotidienne (1 a 3, v98 S4) ; nil ailleurs
 		})
 	end
 	return out
@@ -94,7 +112,7 @@ function MissionsModel.countdown(board, elapsed, tabId)
 end
 
 local function priceText(product)
-	return product.PriceHint and (tostring(product.PriceHint) .. " R$") or "—"
+	return product.PriceHint and (tostring(product.PriceHint) .. "\u{00A0}R$") or "—"
 end
 
 -- Bandeau « Mule de mission » : { Title, Subtitle, Badge, PriceText, ButtonText, CanBuy, ProductKey }.
@@ -103,7 +121,7 @@ function MissionsModel.muleBanner(board)
 	local active = board and board.MuleActive == true
 	local out = {
 		Title = "Mule de mission",
-		Subtitle = "Pièces des quotidiennes et hebdomadaires x" .. MissionBoard.MULE_MULT,
+		Subtitle = "Pièces des missions ×" .. MissionBoard.MULE_MULT,
 		Badge = "x" .. MissionBoard.MULE_MULT,
 		PriceText = product and priceText(product) or "—",
 		ButtonText = "BIENTÔT",
@@ -112,8 +130,8 @@ function MissionsModel.muleBanner(board)
 		Active = active,
 	}
 	if active then
-		out.Subtitle = board.MuleForever and "Mule active : permanente"
-			or ("Mule active : encore " .. MissionBoard.formatDuration(board.MuleLeft))
+		out.Subtitle = board.MuleForever and "Mule active : permanente"
+			or ("Mule active : encore " .. MissionBoard.formatDuration(board.MuleLeft))
 	end
 	if product and product.Id ~= nil and ShopCatalog.ForSale and not (active and board.MuleForever) then
 		out.ButtonText = active and "PROLONGER" or "ACHETER"

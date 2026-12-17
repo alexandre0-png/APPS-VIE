@@ -27,10 +27,11 @@ end
 
 -- 1. Caisse de niveau pendant un gel : refus lisible cote client ---------------------------------------------------------
 do
+	local ErrorText = require("../src/ReplicatedStorage/WildRush/ErrorText")
 	local text = MapModel.openResultText({ Ok = false, Reason = "credits_paused" }, LevelCrates.Names)
 	check(
 		"caisse gelee : texte francais dedie (pas le refus generique)",
-		text == "Reconnexion en cours, réessaie dans quelques secondes."
+		text == ErrorText.REASONS.credits_paused and text:find("credits_paused", 1, true) == nil
 	)
 	check(
 		"caisse : un refus inconnu garde le texte generique",

@@ -4,7 +4,7 @@
   "output": {
     "decals": "art/out/decals/"
   },
-  "note": "Les modeles 3D ne sont plus listes ici : les builders cites par la v1 n'ont jamais existe. Voir blender/PREP.md. Seuls les decals (icones et fonds a produire, voir art/briefs/) restent a livrer.",
+  "note": "Les modeles 3D ne sont plus listes ici : les builders cites par la v1 n'ont jamais existe. Voir blender/README.md. Seuls les decals (icones et fonds a produire, voir art/briefs/) restent a livrer.",
   "decals": [
     {
       "id": "icone_zone_savane",

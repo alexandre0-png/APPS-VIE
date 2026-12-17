@@ -11,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local EggAura = require(Shared:WaitForChild("EggAura"))
+local Culling = require(Shared:WaitForChild("Culling")) -- niveau de détail par distance (Culling.lodDue, Config.AnimLod), comme Animations.client
 
 local cfg = EggAura.cfg(Config)
 if not cfg.enabled then
@@ -87,10 +88,12 @@ local function reselect()
 	for _, egg in ipairs(CollectionService:GetTagged("EggAura")) do
 		if egg:IsA("BasePart") and egg.Name ~= "FlyEgg" and egg:IsDescendantOf(workspace) then
 			local tier = egg:GetAttribute("Tier")
-			if type(tier) == "number" then
+			-- lot taille 2 : œuf PORTÉ (attribut Carried) : halo discret seulement à partir de Rare (EggAura.carriedHalo), jamais de bulle
+			local carried = egg:GetAttribute("Carried") == true
+			if type(tier) == "number" and (not carried or tier >= EggAura.cfg(Config).carried.minTier) then
 				local key = stableKey(egg)
 				local pos = egg.Position
-				items[#items + 1] = { key = key, x = pos.X, y = pos.Y, z = pos.Z, tier = tier, protect = protectOf(egg) }
+				items[#items + 1] = { key = key, x = pos.X, y = pos.Y, z = pos.Z, tier = tier, protect = (not carried) and protectOf(egg) or nil, carried = carried }
 				byKey[key] = egg
 			end
 		end
@@ -99,7 +102,9 @@ local function reselect()
 	eggs = byKey
 	for _, it in ipairs(sel.halos) do
 		if not styles[it.key] or styles[it.key].tier ~= it.tier then
-			styles[it.key] = EggAura.halo(Config, it.tier)
+			local egg = byKey[it.key]
+			local s = egg and egg.Size
+			styles[it.key] = (it.carried and s and EggAura.carriedHalo(Config, it.tier, math.max(s.X, s.Y, s.Z))) or EggAura.halo(Config, it.tier)
 			phases[it.key] = (it.key * 1.7) % (2 * math.pi)
 		end
 	end
@@ -125,16 +130,30 @@ local function reselect()
 	end
 end
 
+-- Niveau de détail (Config.AnimLod) : sous `near` studs de la caméra, chaque passage (visuel inchangé) ; au-delà, taille et pulsation une fois sur
+-- `every` passages (étalées par clé) ; un œuf non ancré (porté) garde son halo / sa bulle collés à chaque passage. range (110) <= far : jamais figé (testé).
+local lodFrame = 0
+local function due(egg, key, cp)
+	return cp == nil or Culling.lodDue((egg.Position - cp).Magnitude, lodFrame, key, Config.AnimLod)
+end
+
 local function place(t)
 	local live = manager.live
+	local cam = workspace.CurrentCamera
+	local cp = cam and cam.CFrame.Position or nil
+	lodFrame = (lodFrame + 1) % 1000000
 	for key, h in pairs(live.halo) do
 		local egg, st = eggs[key], styles[key]
 		if egg and egg.Parent and st then
-			local s = egg.Size
-			local d = EggAura.diameter(Config, st.tier, math.max(s.X, s.Y, s.Z), "halo")
-			h.Size = Vector3.new(d, d, d)
-			h.CFrame = egg.CFrame
-			h.Transparency = EggAura.alpha(st, t, phases[key])
+			if due(egg, key, cp) then
+				local s = egg.Size
+				local d = st.carried and st.diameter or EggAura.diameter(Config, st.tier, math.max(s.X, s.Y, s.Z), "halo")
+				h.Size = Vector3.new(d, d, d)
+				h.CFrame = egg.CFrame
+				h.Transparency = st.carried and EggAura.carriedAlpha(Config, st, t, phases[key]) or EggAura.alpha(st, t, phases[key])
+			elseif not egg.Anchored then
+				h.CFrame = egg.CFrame
+			end
 		else
 			h.Transparency = 1
 		end
@@ -142,10 +161,14 @@ local function place(t)
 	for key, b in pairs(live.bubble) do
 		local egg = eggs[key]
 		if egg and egg.Parent then
-			local s = egg.Size
-			local d = EggAura.diameter(Config, egg:GetAttribute("Tier"), math.max(s.X, s.Y, s.Z), "bubble")
-			b.Size = Vector3.new(d, d, d)
-			b.CFrame = egg.CFrame
+			if due(egg, key, cp) then
+				local s = egg.Size
+				local d = EggAura.diameter(Config, egg:GetAttribute("Tier"), math.max(s.X, s.Y, s.Z), "bubble")
+				b.Size = Vector3.new(d, d, d)
+				b.CFrame = egg.CFrame
+			elseif not egg.Anchored then
+				b.CFrame = egg.CFrame
+			end
 		else
 			b.Transparency = 1
 		end

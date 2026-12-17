@@ -198,7 +198,9 @@ end
 
 -- Nouveau combat. teamA/teamB : listes d'unités (Battle.unit). Camp A = joueur (ou attaquant), camp B = adversaire (ou défenseur).
 -- `seed` : graine injectable ; même graine + mêmes équipes + mêmes actions = même journal.
-function Battle.new(seed, teamA, teamB)
+-- Retours Studio 4 : `opts.ai = { skill = 0..1 }` (facultatif) confie le camp B à l'IA tactique (Battle.smartAction) au lieu de l'IA historique
+-- (Battle.aiAction). Sans `opts` : comportement d'avant, au bit près (duels et classé en direct : deux joueurs, aucune IA).
+function Battle.new(seed, teamA, teamB, opts)
 	local function side(team)
 		local units = {}
 		for i, u in ipairs(team) do
@@ -206,7 +208,15 @@ function Battle.new(seed, teamA, teamB)
 		end
 		return { units = units, active = 1 }
 	end
-	return { seed = seed, rnd = Battle.seedState(seed), turn = 0, sides = { side(teamA), side(teamB) }, over = false, winner = nil, log = {} }
+	local st = { seed = seed, rnd = Battle.seedState(seed), turn = 0, sides = { side(teamA), side(teamB) }, over = false, winner = nil, log = {}, swapAt = { -9, -9 } }
+	local ai = type(opts) == "table" and opts.ai or nil
+	if type(ai) == "table" and type(ai.skill) == "number" and ai.skill == ai.skill then
+		st.ai = { skill = math.max(0, math.min(1, ai.skill)) }
+		if ai.adapt == true then
+			Battle.adaptLead(st.sides[2], st.sides[1], st.ai.skill)
+		end
+	end
+	return st
 end
 
 local function alive(u)
@@ -276,6 +286,291 @@ function Battle.aiAction(st, sideIdx)
 	return { kind = "attack" }
 end
 
+---------------------------------------------------------------- IA tactique (retours Studio 4 : « les bots sont trop mauvais, trop programmés »)
+-- Choisit entre attaque, spécial et changement de pet en NOTANT chaque option d'après les mêmes formules que le moteur (dégâts attendus sans le tirage, type,
+-- concentration, garde, charge), puis ajoute un léger aléa BORNÉ et déterministe (graine du combat, tour, camp : jamais le tirage des dégâts `st.rnd`).
+-- Garde-fous : l'IA ne lit ni l'action du joueur pour ce tour ni les tirages à venir ; aucun dégât n'est modifié (elle ne fait que choisir une action
+-- valide) ; erreurs absurdes interdites (soin à PV pleins, garde inutile, spécial gaspillé sur un coup qui suffit, changements en boucle, changer pour un
+-- pet aussi mal placé). `skill` 0..1 : bruit d'autant plus faible et lecture du jeu d'autant meilleure que `skill` est haut (difficulté croissante).
+Battle.AI = {
+	noise = 0.12, -- amplitude maximale du bruit (x (1 - skill)), en fraction des PV max adverses
+	noiseMin = 0.005, -- bruit résiduel même au meilleur niveau (départage les égalités)
+	koBonus = 0.55, -- un coup qui met à terre vaut plus que ses dégâts
+	swapGain = 0.22, -- gain minimal d'un changement volontaire (en fraction de PV)
+	swapCooldown = 2, -- tours entre deux changements volontaires
+	slipMax = 0.25, -- part maximale de « distractions » (attaque simple au lieu du meilleur choix) au niveau 0
+	adaptFrom = 0.5, -- niveau à partir duquel l'adversaire choisit son pet d'ouverture selon l'équipe du joueur
+	horizon = 40, -- tours joués par une anticipation (au-delà : marge de PV)
+	rollMin = 1, rollMax = 8, -- anticipations par option : 1 au niveau 0, 8 au niveau 1
+	readWeight = 0.15, -- poids de la lecture du tour (Battle.aiOptions) à côté des anticipations
+	rolloutFrom = 0.35, -- en dessous : lecture du tour seule, au-dessus : anticipations
+	legacyBelow = 0.2, -- en dessous : IA historique, avec une part croissante (0 à 50 %) de choix de la lecture du tour (débuts de tour doux, mesurés)
+}
+
+-- Tirage d'IA dans [0, 1) : dépend de la graine, du tour, du camp et d'un sel ; ne consomme PAS st.rnd (les dégâts restent ceux du moteur).
+function Battle.aiNoise(st, sideIdx, salt)
+	local base = tonumber(st.seed) or 1
+	if base ~= base or base == math.huge or base == -math.huge then
+		base = 1
+	end
+	local s = Battle.seedState((math.floor(base) % 2147483646) + st.turn * 7919 + sideIdx * 104729 + (salt or 0) * 15485863)
+	local v = nextRnd(s)
+	return v
+end
+
+-- Dégâts attendus (sans tirage : facteur moyen 1) d'un coup de `a` sur `d` au multiplicateur `mul`, garde de `d` comprise.
+function Battle.expectedDamage(a, d, mul)
+	local atk = a.atk * ((a.focus or 0) > 0 and Battle.SKILLS.focus.boost or 1)
+	local dmg = math.max(1, atk * (mul or 1) * Battle.typeMul(a.type, d.type) * Battle.DAMAGE_MUL)
+	if (d.guard or 0) > 0 then
+		dmg = math.max(1, dmg * (d.guardKeep or 1))
+	end
+	return dmg
+end
+
+-- Adaptation à l'équipe du joueur (IA tactique, `skill` >= AI.adaptFrom) : l'adversaire ouvre avec le pet qui affronte le mieux le PREMIER pet du joueur
+-- (même règle de face-à-face que l'IA ; l'équipe adverse est montrée dès l'intro, rien n'est caché). Aucune unité n'est modifiée, seul l'ordre change.
+function Battle.adaptLead(foeSide, mySide, skill)
+	if (tonumber(skill) or 0) < Battle.AI.adaptFrom or type(foeSide) ~= "table" or type(mySide) ~= "table" then
+		return false
+	end
+	local lead = mySide.units[mySide.active or 1]
+	if not lead then
+		return false
+	end
+	-- règle douce (mesurée : le contre-choix systématique rendait les miroirs injouables) : l'adversaire ne garde pas un pet d'ouverture nettement
+	-- désavantagé ; il prend le PREMIER pet de son équipe qui n'est pas désavantagé (pas forcément le meilleur contre), sinon il ne change rien
+	local function edge(o)
+		local out = Battle.expectedDamage(o, lead, 1) / math.max(1, lead.maxHp)
+		local inc = Battle.expectedDamage(lead, o, 1) / math.max(1, o.maxHp)
+		return out - inc
+	end
+	local cur = foeSide.units[foeSide.active or 1]
+	if cur and cur.hp > 0 and edge(cur) >= -0.02 then
+		return false
+	end
+	for i, o in ipairs(foeSide.units) do
+		if o.hp > 0 and edge(o) >= -0.02 then
+			foeSide.active = i
+			return true
+		end
+	end
+	return false
+end
+
+-- Difficulté de l'IA d'un étage de la tour : 0 au premier étage (IA historique), 0,9 au dernier, +0,08 aux boss (plafond 0,95).
+function Battle.towerAI(floor)
+	local f = math.max(1, math.min(45, math.floor(tonumber(floor) or 1)))
+	-- difficulté croissante et mesurée (tests/ia_combat.luau) : étages bas proches de l'IA historique,
+	-- l'adaptation à l'équipe du joueur n'arrive qu'à partir de skill >= AI.adaptFrom (vers l'étage 25), boss un cran au-dessus
+	local s = 0.9 * (f - 1) / 44
+	if f % 5 == 0 then
+		s = s + 0.08
+	end
+	return { skill = math.min(0.95, s), adapt = true }
+end
+
+-- Réglages d'IA par mode (serveur) : PvP enregistré = équipe d'un autre joueur, jouée avec soin mais dans SON ordre ; PNJ = intermédiaire.
+Battle.AI_PVP = { skill = 0.8, adapt = false }
+Battle.AI_NPC = { skill = 0.6, adapt = true }
+
+-- Bilan d'un face-à-face (fraction des PV de l'adversaire retirée par tour moins fraction de ses propres PV perdue par tour) : > 0 = favorable.
+local function matchup(u, foe)
+	local out = Battle.expectedDamage(u, foe, 1) / math.max(1, foe.hp)
+	local inc = Battle.expectedDamage(foe, u, 1) / math.max(1, u.hp)
+	return out - inc, inc
+end
+
+-- Liste notée des options { { action, score, why } } (meilleure en tête), utile aux tests et au réglage. `skill` 0..1.
+function Battle.aiOptions(st, sideIdx, skill)
+	local sk = math.max(0, math.min(1, tonumber(skill) or 0.5))
+	local sd, foeSd = st.sides[sideIdx], st.sides[3 - sideIdx]
+	local u, f = sd.units[sd.active], foeSd.units[foeSd.active]
+	local C = Battle.AI
+	local opts = {}
+	local function add(action, score, why)
+		opts[#opts + 1] = { action = action, score = score, why = why }
+	end
+	local foeHp = math.max(1, f.hp)
+	local function dmgValue(mul)
+		local e = Battle.expectedDamage(u, f, mul)
+		local v = math.min(e, foeHp) / math.max(1, f.maxHp)
+		local kills = e * 0.9 >= foeHp -- même au tirage le plus bas (0,9), le coup met à terre
+		if kills then
+			v = v + C.koBonus
+		end
+		return v, kills, e
+	end
+	-- attaque simple : dégâts + charge gagnée (le spécial approche)
+	local aVal, aKills = dmgValue(1)
+	local gain = 1 + (Battle.typeMul(u.type, f.type) >= Battle.CHARGE_BONUS_MUL and 1 or 0)
+	local chargeVal = (u.charge < Battle.CHARGE_MAX) and 0.04 * math.min(gain, Battle.CHARGE_MAX - u.charge) or 0
+	add({ kind = "attack" }, aVal + chargeVal, aKills and "ko" or "attack")
+	-- menace adverse : un spécial prêt (ou presque) chez l'adversaire rend la garde et le soin plus utiles (adaptation à l'équipe du joueur)
+	local foeThreat = (f.charge >= Battle.CHARGE_MAX - 1) and 1.5 or 1
+	local incoming = Battle.expectedDamage(f, u, 1) * foeThreat
+	if u.charge >= Battle.CHARGE_MAX and (u.stun or 0) == 0 then
+		local key = u.skill
+		local S = Battle.SKILLS[key]
+		local v, why = nil, key
+		if key == "heal" then
+			local missing = u.maxHp - u.hp
+			local heal = math.min(missing, u.maxHp * S.heal)
+			v = (missing < u.maxHp * 0.2) and -1 or (heal / u.maxHp) * 1.25 + (incoming >= u.hp and 0.4 or 0) -- jamais de soin à PV (presque) pleins
+		elseif key == "guard" then
+			local saved = math.min(u.hp, incoming * S.hits) * (1 - S.keep)
+			v = (f.hp <= 0 or (f.stun or 0) > 0) and -1 or (saved / u.maxHp) * 1.1 -- inutile si l'adversaire ne peut pas frapper
+		else
+			local dv, kills, e = dmgValue(S.mul or 1)
+			v = dv
+			if aKills then
+				v = v - 0.25 -- le coup simple suffit : on garde la charge
+			end
+			if key == "drain" then
+				v = v + math.min(u.maxHp - u.hp, e * S.leech) / u.maxHp
+			elseif key == "stun" then
+				v = v + ((not kills) and 0.3 * math.min(1, incoming / math.max(1, u.hp)) + 0.12 or 0)
+			elseif key == "focus" then
+				v = v + ((not kills) and 0.18 or 0)
+			elseif key == "freeze" then
+				v = v + ((not kills) and 0.07 * math.min(f.charge, S.drain) or 0)
+			elseif key == "chain" then
+				local nxt = firstAlive(foeSd, foeSd.active + 1)
+				if nxt and nxt ~= foeSd.active then
+					local rs = foeSd.units[nxt]
+					v = v + math.min(rs.hp, e * S.splash) / math.max(1, rs.maxHp)
+				end
+			elseif key == "bulwark" then
+				v = v + (incoming * (1 - S.keep)) / math.max(1, u.maxHp) * 0.8
+			end
+		end
+		add({ kind = "skill" }, v, why)
+	end
+	-- changement volontaire : seulement si le face-à-face actuel est nettement perdant, qu'un pet en réserve fait nettement mieux, que l'on ne vient
+	-- pas de changer, et que le coup actuel ne met pas l'adversaire à terre (on ne quitte pas un K.O. assuré)
+	local lastSwap = type(st.swapAt) == "table" and st.swapAt[sideIdx] or -9
+	if not aKills and st.turn - lastSwap > C.swapCooldown and sk >= 0.15 then
+		local cur, curInc = matchup(u, f)
+		for i, o in ipairs(sd.units) do
+			if i ~= sd.active and alive(o) then
+				local m, oInc = matchup(o, f)
+				-- coût : l'adversaire frappe gratuitement le pet qui entre ; plus le pet actif est en danger, plus le changement vaut
+				local danger = (curInc >= 0.5) and 0.25 or 0
+				local g = (m - cur) - oInc * 0.6 + danger
+				if Battle.typeMul(f.type, o.type) < Battle.typeMul(f.type, u.type) and g > C.swapGain then
+					add({ kind = "swap", to = i }, aVal + g, "swap")
+				end
+			end
+		end
+	end
+	-- bruit borné (difficulté) et « distraction » rare aux bas niveaux : jamais un choix invalide ni absurde (options déjà filtrées)
+	local amp = C.noiseMin + C.noise * (1 - sk)
+	for k, o in ipairs(opts) do
+		o.score = o.score + (Battle.aiNoise(st, sideIdx, k) - 0.5) * 2 * amp
+	end
+	table.sort(opts, function(a, b)
+		if a.score ~= b.score then
+			return a.score > b.score
+		end
+		return a.why < b.why
+	end)
+	return opts
+end
+
+-- Copie de travail d'un combat pour une simulation d'anticipation : unités copiées, journal vide, IA tactique coupée (aucune récursion) et SURTOUT
+-- un tirage de dégâts NEUF (graine `rseed`) : l'IA ne connaît jamais les vrais tirages à venir du combat (aucune triche).
+local function totalFracOf(sd)
+	local hp, mx = 0, 0
+	for _, u in ipairs(sd.units) do
+		hp, mx = hp + math.max(0, u.hp), mx + u.maxHp
+	end
+	return mx > 0 and hp / mx or 0
+end
+
+local function scratch(st, rseed)
+	local c = { seed = st.seed, rnd = Battle.seedState(rseed), turn = st.turn, over = st.over, winner = st.winner, log = {}, sides = {}, swapAt = { -9, -9 } }
+	for i = 1, 2 do
+		local sd = st.sides[i]
+		local units = {}
+		for k, u in ipairs(sd.units) do
+			units[k] = copyUnit(u)
+		end
+		c.sides[i] = { units = units, active = sd.active }
+	end
+	return c
+end
+
+-- Valeur d'une action de départ pour le camp `sideIdx` : le combat est joué jusqu'à `horizon` tours (IA historique des deux camps ensuite : modèle
+-- simple et prudent du joueur), sur une copie aux tirages neufs. 1 = victoire nette ; 0 = défaite nette ; entre les deux : marge de PV restants.
+function Battle.rollout(st, sideIdx, action, rseed, horizon)
+	local c = scratch(st, rseed)
+	local first = true
+	local limit = c.turn + (horizon or 10)
+	while not c.over and c.turn < limit do
+		if first then
+			first = false
+			if sideIdx == 2 then
+				Battle.turn(c, Battle.aiAction(c, 1), action)
+			else
+				Battle.turn(c, action, Battle.aiAction(c, 2))
+			end
+		else
+			Battle.turn(c, Battle.aiAction(c, 1))
+		end
+	end
+	local mine, theirs = totalFracOf(c.sides[sideIdx]), totalFracOf(c.sides[3 - sideIdx])
+	if c.over then
+		return (c.winner == sideIdx and 0.75 or 0) + 0.25 * mine
+	end
+	return 0.375 + 0.375 * (mine - theirs)
+end
+
+-- Action de l'IA tactique pour le camp `sideIdx` (skill pris dans st.ai, sinon 0,5). Toujours une action valide.
+-- Chaque option raisonnable (attaque, spécial, changements utiles) est évaluée par 1 à 4 anticipations jouées sur des copies aux tirages neufs
+-- (plus `skill` est haut, plus il y en a), plus la note de Battle.aiOptions (lecture du tour) et un léger bruit borné.
+function Battle.smartAction(st, sideIdx, skill)
+	local sk = tonumber(skill) or (type(st.ai) == "table" and st.ai.skill) or 0.5
+	sk = math.max(0, math.min(1, sk))
+	local sd = st.sides[sideIdx]
+	local u = sd.units[sd.active]
+	if not u or u.hp <= 0 then
+		return { kind = "attack" }
+	end
+	if sk < Battle.AI.legacyBelow then -- tout premier niveau : IA historique, pimentée par moments de la lecture du tour (moins prévisible, à peine plus forte)
+		if Battle.aiNoise(st, sideIdx, 98) >= 0.5 * sk / Battle.AI.legacyBelow then
+			return Battle.aiAction(st, sideIdx)
+		end
+	end
+	-- distraction (niveaux bas seulement) : attaque simple, le choix le plus « humain » d'un débutant
+	if Battle.aiNoise(st, sideIdx, 99) < Battle.AI.slipMax * (1 - sk) then
+		return { kind = "attack" }
+	end
+	local opts = Battle.aiOptions(st, sideIdx, sk)
+	if sk < Battle.AI.rolloutFrom then -- bas niveau : meilleure option notée (bruit compris), sans anticipation
+		for _, o in ipairs(opts) do
+			if o.score > -0.5 and not Battle.validate(st, sideIdx, o.action) then
+				return o.action
+			end
+		end
+		return { kind = "attack" }
+	end
+	local n = Battle.AI.rollMin + math.floor(sk * (Battle.AI.rollMax - Battle.AI.rollMin) + 0.5) -- anticipations par option (plus nombreuses quand la difficulté monte)
+	local best, bestV = nil, -math.huge
+	for k, o in ipairs(opts) do
+		if o.score > -0.5 and not Battle.validate(st, sideIdx, o.action) then
+			local sum = 0
+			for r = 1, n do
+				sum = sum + Battle.rollout(st, sideIdx, o.action, math.floor(Battle.aiNoise(st, sideIdx, 200 + r) * 2147483000) + 1, Battle.AI.horizon)
+			end
+			local v = sum / n + Battle.AI.readWeight * o.score + (Battle.aiNoise(st, sideIdx, 300 + k) - 0.5) * 2 * (Battle.AI.noiseMin + Battle.AI.noise * (1 - sk)) * 0.5
+			if v > bestV then
+				best, bestV = o.action, v
+			end
+		end
+	end
+	return best or { kind = "attack" }
+end
+
 local function emit(st, ev)
 	st.log[#st.log + 1] = ev
 	return ev
@@ -313,6 +608,9 @@ local function perform(st, sideIdx, action)
 	end
 	if action.kind == "swap" then
 		sd.active = action.to -- la charge reste attachée au pet
+		if type(st.swapAt) == "table" then
+			st.swapAt[sideIdx] = st.turn -- IA tactique : jamais deux changements volontaires de suite (pas de valse des pets)
+		end
 		emit(st, { t = "swap", side = sideIdx, to = action.to, p = sd.units[action.to].p })
 		return
 	end
@@ -404,7 +702,7 @@ function Battle.turn(st, actionA, actionB)
 	if Battle.validate(st, 1, actionA) then
 		actionA = { kind = "attack" }
 	end
-	actionB = actionB or Battle.aiAction(st, 2)
+	actionB = actionB or (st.ai and Battle.smartAction(st, 2) or Battle.aiAction(st, 2))
 	if Battle.validate(st, 2, actionB) then
 		actionB = { kind = "attack" }
 	end

@@ -189,13 +189,16 @@ return function(env)
 	check("Revenus : tout revenu d'une rareté est strictement supérieur à tout revenu de la rareté inférieure", keyOk)
 	local evOk = true
 	for i, d in ipairs(P) do
-		if (d.tier == 9) ~= (d.event ~= nil) then
+		if d.tier == 9 and d.event == nil then
+			evOk = false
+		end
+		if d.tier ~= 9 and d.event ~= nil and i ~= 75 and i ~= 76 then
 			evOk = false
 		end
 	end
 	check(
-		"Exclusif (R9) : les 3 espèces portent un événement (halloween, noel, saison1), aucune autre espèce n'en porte",
-		evOk and P[72].event == "halloween" and P[73].event == "noel" and P[74].event == "saison1"
+		"Exclusif (R9) : les 3 espèces portent un événement (halloween, noel, saison1) ; hors R9, seuls les Divins #75 (spring) et #76 (summer) en portent (2026-12-16)",
+		evOk and P[72].event == "halloween" and P[73].event == "noel" and P[74].event == "saison1" and P[75].event == "spring" and P[76].event == "summer"
 	)
 
 	-- Quelques valeurs de la spec (C.2)
@@ -583,7 +586,7 @@ return function(env)
 		return seed2 / 2147483647
 	end
 	local rollOk, rollWhy = true, ""
-	local ALL_OPEN = { halloween = true, noel = true, saison1 = true } -- A5 : toutes les fenêtres ouvertes (sinon les espèces d'événement ne sortent pas)
+	local ALL_OPEN = { halloween = true, noel = true, saison1 = true, spring = true, summer = true } -- A5 : toutes les fenêtres ouvertes (sinon les espèces d'événement ne sortent pas)
 	for t = 1, 10 do
 		local seen = {}
 		for _ = 1, 6000 do
@@ -780,7 +783,7 @@ return function(env)
 		end
 	end
 	check("Odds.forPet : un N fini >= 1 pour chacune des 78 espèces, identique dans une même rareté", oddsOk and mono)
-	check("Odds : N croissant avec la rareté (Commun < Peu commun < ... < Divin, hors Exclusif jamais tiré au tapis)", (function()
+	check("Odds : N croissant avec la rareté (Commun < Peu commun < ... < Divin, hors Exclusif jamais tiré)", (function()
 		local prev = 0
 		for t = 1, 10 do
 			if t ~= 9 then
@@ -818,7 +821,7 @@ return function(env)
 				eventIdx[#eventIdx + 1] = i
 			end
 		end
-		check("Bestiaire : 3 espèces d'événement / de saison (#72 halloween, #73 noel, #74 saison1)", #eventIdx == 3 and eventIdx[1] == 72 and eventIdx[2] == 73 and eventIdx[3] == 74)
+		check("Bestiaire : 5 espèces d'événement / de saison (#72 halloween, #73 noel, #74 saison1, #75 spring, #76 summer)", #eventIdx == 5 and eventIdx[1] == 72 and eventIdx[2] == 73 and eventIdx[3] == 74 and eventIdx[4] == 75 and eventIdx[5] == 76)
 		-- fenêtres calculées par Rewards.openSpeciesEvents (dates UTC, saison 1 = 1er déc. 2026 + 60 jours)
 		local function openAt(now)
 			return Rewards.openSpeciesEvents(full, now, SA.currentSeason(now).n)
@@ -895,8 +898,8 @@ return function(env)
 				and math.abs(Reveal.probability(full, RulesA, 9, 0, false, perTier[8][1], 2, 1, false, nil) - Reveal.probability(full, RulesA, 8, 0, false, perTier[8][1], 2, 1, false, nil)) < 1e-15)
 		-- 3. tirage normal inchangé pour les raretés sans espèce d'événement (mêmes tirages avec ou sans fenêtre)
 		local same = true
-		for t = 1, 10 do
-			if t ~= 9 then
+		for t = 1, 8 do
+			do
 				local s1, s2 = 777 + t, 777 + t
 				local function g1()
 					s1 = (s1 * 48271) % 2147483647
@@ -914,10 +917,31 @@ return function(env)
 				end
 			end
 		end
-		check("Raretés 1-8 et 10 : tirage identique avec ou sans fenêtre ouverte (rien d'autre ne change)", same)
-		-- 4. tapis : aucune rareté Exclusif (poids nul, standard et doré) ; Odds : compteur de référence inchangé, indépendant de la date
-		local fw, fg = full.foldWeights(full.BELT.weights.normal), full.foldWeights(full.BELT.weights.golden)
-		check("Tapis (standard et doré) : poids Exclusif nul, aucune espèce d'événement ne peut y sortir", fw[9] == 0 and fg[9] == 0 and full.BELT.weights.normal[9] == 0 and full.BELT.weights.golden[9] == 0)
+		check("Raretés 1-8 : tirage identique avec ou sans fenêtre ouverte (rien d'autre ne change)", same)
+		-- 3 bis (2026-12-16) : Divins #75 (spring) et #76 (summer) exclusifs à leur fenêtre ; l'œuf Divin reste en vente toute l'année (4 autres Divins)
+		local function tier10(open, N)
+			local cnt, badT = {}, 0
+			for _ = 1, N do
+				local r = RulesA.rollPet(10, 0, false, pm, false, open)
+				cnt[r.p] = (cnt[r.p] or 0) + 1
+				if r.tier ~= 10 then
+					badT = badT + 1
+				end
+			end
+			return cnt, badT
+		end
+		local d0, b0 = tier10(openAt(T_NONE), 12000)
+		local dS, bS = tier10(openAt(T_SPRING), 12000)
+		local T_SUMMER = 1784289600 -- 17 juil. 2026 12:00 UTC (Fête de l'été : 14 au 23 juil.)
+		local dE, bE = tier10(openAt(T_SUMMER), 12000)
+		check("Divin hors fenêtre : jamais #75 ni #76, toujours une rareté Divin (4 espèces tirables : l'œuf Divin reste en vente, même prix)",
+			d0[75] == nil and d0[76] == nil and b0 == 0 and full.tierOpen(10, openAt(T_NONE)) and #full.speciesPool(10, nil) == 4)
+		check("Printemps : #75 sort (1 sur 5), jamais #76 ; été : #76 sort, jamais #75 (" .. (dS[75] or 0) .. " / " .. (dE[76] or 0) .. " sur 12 000)",
+			(dS[75] or 0) > 1800 and (dS[75] or 0) < 3000 and dS[76] == nil and bS == 0 and (dE[76] or 0) > 1800 and (dE[76] or 0) < 3000 and dE[75] == nil and bE == 0)
+		check("Fenêtres printemps / été : spring et summer seuls (le 17 juil. 2026 = summer)", keys(openAt(T_SUMMER)) == "summer")
+		-- 4. table standard : aucune rareté Exclusif (poids nul) ; Odds : compteur de référence inchangé, indépendant de la date
+		local fw = full.foldWeights(full.ODDS.STANDARD)
+		check("Table standard (Config.ODDS.STANDARD) : poids Exclusif nul, aucune espèce d'événement ne peut y sortir", fw[9] == 0 and full.ODDS.STANDARD[9] == 0)
 		check("Odds.forPet : compteur de référence fini et figé pour #72-#74 (indépendant des fenêtres, jamais recalculé)", type(OddsA.forPet(full, 72, 2, 1)) == "number" and OddsA.forPet(full, 72, 2, 1) == OddsA.forPet(full, 74, 2, 1))
 		-- 5. boutique : œuf Exclusif en vente seulement dans une fenêtre ; texte d'espèces = espèces tirables ; plumes refusées hors espèce
 		local function eggExVisible(open)

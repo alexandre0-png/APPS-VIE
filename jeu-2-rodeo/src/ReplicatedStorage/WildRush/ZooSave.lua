@@ -54,13 +54,15 @@ function ZooSave.serialize(state)
 		clean = state.clean,
 		reputation = state.reputation,
 		ticket = state.ticket,
-		name = state.name,
 		lastTick = state.lastTick,
 		chest = state.chest,
 		stats = ZooState.deepCopy(state.stats),
 		calendar = ZooState.deepCopy(state.calendar),
 		robuxGrants = ZooState.deepCopy(state.robuxGrants),
 		bonusGrants = ZooState.deepCopy(state.bonusGrants),
+		tokenGrants = ZooState.deepCopy(state.tokenGrants or {}),
+		tokenUsed = ZooState.deepCopy(state.tokenUsed or {}),
+		UpgradeTokens = ZooState.refreshTokens(state), -- informatif : toujours recalcule au chargement
 	}
 	for id, h in pairs(state.habitats) do
 		out.habitats[id] = { level = h.level, decor = ZooState.deepCopy(h.decor), style = h.style }
@@ -235,6 +237,12 @@ function ZooSave.deserialize(data, now)
 	local cal = type(data.calendar) == "table" and data.calendar or {}
 	state.calendar.start = math.min(num(cal.start, 0, 1e12, now), now)
 	state.calendar.cycle = int(cal.cycle, 1, 1e6, 1)
+	-- serie de connexion (absente des anciennes sauvegardes : 0). lastAt peut etre un peu en avance (horloge d'un autre
+	-- serveur) : borne a now + 1 jour, les reclamations attendent que l'horloge le rattrape (ReturnCalendar, anti-recul).
+	state.calendar.streak = int(cal.streak, 0, 1e6, 0)
+	state.calendar.best = math.max(int(cal.best, 0, 1e6, 0), state.calendar.streak)
+	state.calendar.lastDay = int(cal.lastDay, 0, 1e8, 0)
+	state.calendar.lastAt = math.min(num(cal.lastAt, 0, 1e12, 0), now + 86400)
 	for _, field in ipairs({ "claimed", "bought", "rewarded" }) do
 		if type(cal[field]) == "table" then
 			for k, v in pairs(cal[field]) do
@@ -252,6 +260,17 @@ function ZooSave.deserialize(data, now)
 			end
 		end
 	end
+	-- jetons d'amelioration (P3) : cles validees ; absents des anciennes sauvegardes (aucun jeton) ; UpgradeTokens recalcule
+	for _, field in ipairs({ "tokenGrants", "tokenUsed" }) do
+		if type(data[field]) == "table" then
+			for key, v in pairs(data[field]) do
+				if v == true and ZooState.parseTokenKey(key) ~= nil then
+					state[field][key] = true
+				end
+			end
+		end
+	end
+	ZooState.refreshTokens(state)
 	if type(data.robuxGrants) == "table" then
 		for receipt, key in pairs(data.robuxGrants) do
 			if
@@ -360,6 +379,14 @@ function ZooSave.merge(mine, storedData, now, frozen)
 	for key in pairs(stored.bonusGrants) do
 		merged.bonusGrants[key] = true
 	end
+	-- jetons : livraisons et utilisations ne font que grandir (union) ; disponibles = livres - utilises (jamais un jeton
+	-- depense rendu par une ecriture en retard, jamais un jeton livre perdu)
+	for _, field in ipairs({ "tokenGrants", "tokenUsed" }) do
+		for key in pairs(stored[field]) do
+			merged[field][key] = true
+		end
+	end
+	ZooState.refreshTokens(merged)
 	-- historique : maximum par jour et par champ
 	for day, d in pairs(stored.stats.days) do
 		local cur = merged.stats.days[day]
@@ -386,7 +413,14 @@ function ZooSave.merge(mine, storedData, now, frozen)
 				merged.calendar[field][day] = true
 			end
 		end
+		-- serie : celle de la reclamation la plus recente l'emporte (jamais de recul de lastAt)
+		if (stored.calendar.lastAt or 0) > (merged.calendar.lastAt or 0) then
+			merged.calendar.streak = stored.calendar.streak
+			merged.calendar.lastDay = stored.calendar.lastDay
+			merged.calendar.lastAt = stored.calendar.lastAt
+		end
 	end
+	merged.calendar.best = math.max(merged.calendar.best or 0, stored.calendar.best or 0)
 	return ZooSave.serialize(merged), nil
 end
 

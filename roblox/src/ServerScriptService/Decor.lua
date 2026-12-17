@@ -6,7 +6,7 @@
 --   Decor.refresh(handle)                      : reconstruit (hook onAssetsLoaded : les modèles arrivés remplacent les replis) ; Decor.clear(handle) : nettoie.
 -- Règles : rien dans l'eau, sur un chemin, une base, un territoire, la place (sauf la couronne du marché), l'arène, le château, ni sur les objets déjà posés
 -- (Placement.plan/forest/scenery/decor passés par deps.placement) ni dans le disque du kiosque central. Budgets de Parts : DecorData.budget (modèles : coût MESURÉ ;
--- repli : séparé). Les ANCRES (dôme du hall, Grand Œuf, colisée, tapis) superposent un modèle à un élément procédural qu'elles masquent (Transparency 1,
+-- repli : séparé). Les ANCRES (dôme du hall, Grand Œuf, colisée) superposent un modèle à un élément procédural qu'elles masquent (Transparency 1,
 -- collision conservée) SEULEMENT si le modèle est posé ; sinon l'élément procédural reste. Aucune fuite : clear() détruit le dossier et rend les transparences.
 -- Ne lève jamais d'erreur (tout sous pcall) ; compatible lupa (pas de += ni continue ni math.atan2).
 --
@@ -359,7 +359,7 @@ function Decor.plan(G, config, data, deps)
 		local rg = fam.region
 		local rnd = newRng(9000 + fi * 131)
 		local minP = num(fam.minPlaza, 0)
-		for _ = 1, 700 do
+		for _ = 1, 2500 do
 			local x, z = rg.x0 + rnd() * (rg.x1 - rg.x0), rg.z0 + rnd() * (rg.z1 - rg.z0)
 			if dist(x, z, pl.x, pl.z) >= minP then
 				out[#out + 1] = { x = x, z = z, rot = rnd() * 360 }
@@ -385,7 +385,7 @@ function Decor.plan(G, config, data, deps)
 	local function eachPath(fn)
 		for _, p in ipairs(M2.paths or {}) do
 			if (p.y or 0) == 0 and p.name ~= "Court" then
-				fn(p, p.kind == "dirt" and M2.dirtHalf or M2.pathHalf)
+				fn(p, p.kind == "minor" and M2.minorHalf or M2.pathHalf)
 			end
 		end
 	end
@@ -436,7 +436,7 @@ function Decor.plan(G, config, data, deps)
 		for _, name in ipairs(data.signPaths or {}) do
 			local p = byName[name]
 			if p then
-				local half = p.kind == "dirt" and M2.dirtHalf or M2.pathHalf
+				local half = p.kind == "minor" and M2.minorHalf or M2.pathHalf
 				local total = 0
 				for k = 1, #p.pts - 1 do
 					total = total + dist(p.pts[k][1], p.pts[k][2], p.pts[k + 1][1], p.pts[k + 1][2])
@@ -455,7 +455,7 @@ function Decor.plan(G, config, data, deps)
 				for _, extra in ipairs({ 0, 10, 20, 32, 46 }) do
 					if found and found + extra <= total then
 						local x, z, nx, nz = pathPoint(p.pts, found + extra)
-						local lat = half + fam.r + 2.5
+						local lat = half + num(G.pathClear, 2) + fam.r + 0.5 -- REFONTE V3 : juste au-delà du dégagement des chemins (MapGeo.PATH_CLEAR)
 						for _, side in ipairs({ 1, -1 }) do
 							out[#out + 1] = { x = x + nx * lat * side, z = z + nz * lat * side, rot = facing(-nx * side, -nz * side), group = name, label = (data.signLabels or {})[name] or name }
 						end
@@ -549,7 +549,8 @@ function Decor.plan(G, config, data, deps)
 		if not hl then
 			return
 		end
-		local s = { fam = famName, x = hl.x, z = hl.z, y = num(f.y0, 0), rot = 0, r = hl.r, anchor = true, length = hl.r * 2 + num(f.spanPad, 0), hide = f.hide }
+		local y = f.yFrac and num(hl.h, 0) * f.yFrac or num(f.y0, 0) -- REFONTE V3 : dôme posé sur les piliers (Scenery.plaza : hauteur hall.h x 0,55)
+		local s = { fam = famName, x = hl.x, z = hl.z, y = y, rot = 0, r = hl.r, anchor = true, length = hl.r * 2 + num(f.spanPad, 0), hide = f.hide }
 		slots[#slots + 1] = s
 		byFam[famName] = { s }
 	end
@@ -589,41 +590,14 @@ function Decor.plan(G, config, data, deps)
 		slots[#slots + 1] = s
 		byFam[famName] = { s }
 	end
-	-- Tapis : tuiles en `lanes` rangées + pièce de bout ; ignoré si le disque du kiosque touche le rectangle du tapis.
-	local function anchorBelt(famName, f)
-		local B = M2.belt
-		local d = f.dims
-		if not (B and d and num(d[1], 0) > 0 and num(d[2], 0) > 0 and num(d[3], 0) > 0) then
-			return
-		end
-		local len = B.x1 - B.x0
-		local rc = { x0 = B.x0, x1 = B.x1, z0 = B.z - B.width / 2, z1 = B.z + B.width / 2 }
-		if kiosk.r > 0 and circleRect(kiosk.x, kiosk.z, kiosk.r, rc) then
-			return
-		end
-		local s = num(f.topY, 1.3) / d[2]
-		local L, Wt = d[1] * s, d[3] * s
-		local lanes = math.max(1, math.floor(B.width / Wt + 0.5))
-		local n = math.max(0, math.ceil((len - L) / L - 1e-9))
-		local tiles = {}
-		for lane = 1, lanes do
-			local lz = B.z + (lane - (lanes + 1) / 2) * Wt
-			for i = 1, n do
-				local sp = (len - L) / n
-				tiles[#tiles + 1] = { fam = famName, x = B.x0 + sp * (i - 0.5), z = lz, rot = 0, length = L }
-			end
-			tiles[#tiles + 1] = { fam = f.endKey or "conveyor_end", x = B.x1 - L / 2, z = lz, rot = 0, length = L }
-		end
-		local slot = { fam = famName, x = (B.x0 + B.x1) / 2, z = B.z, y = 0, rot = 0, r = 0, anchor = true, tiles = tiles, hide = f.hide }
-		slots[#slots + 1] = slot
-		byFam[famName] = { slot }
-	end
 
 	---------------------------------------------------------------- pose des familles dans l'ordre de priorité
 	local fams = data.families or {}
+	local retired = data.retired or {}
 	for fi, famName in ipairs(data.order or {}) do
 		local f = fams[famName]
-		if f and not isOff(config, famName) then
+		-- refonte v3 : une famille retirée peut garder sa place dans `order` (fi stable = graines de pose des familles suivantes inchangées)
+		if f and not isOff(config, famName) and not retired[famName] then
 			local z = f.zone
 			if z == "hall" then
 				anchorHall(famName, f)
@@ -633,8 +607,6 @@ function Decor.plan(G, config, data, deps)
 				anchorArena(famName, f)
 			elseif z == "arenaGate" then
 				anchorArenaGate(famName, f)
-			elseif z == "belt" then
-				anchorBelt(famName, f)
 			elseif z == "plazaRim" then
 				placeFamily(famName, f, fi, candPlazaRim(f, fi), plazaFree, function()
 					return 0

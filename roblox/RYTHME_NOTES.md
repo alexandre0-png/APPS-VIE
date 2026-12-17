@@ -1,5 +1,60 @@
 # Lot 16 : correction des écarts de rythme du lot 9 (NON INTÉGRÉ)
 
+> **Mise à jour 2026-12-13 (lot Mythique, CHANGELOG)** : valeurs historiques ci-dessous. Depuis : tapis retiré, Divin vendu à prix fixe en boutique (cible utilisateur 12 à 19 jours au lieu de « environ 2 mois », mesurée 13,5 à 18,7 j), Légendaire 5,5 M, Mythique 460 M, seuils de maison 6 / 7 = 5 100 / 18 500 ; premier Mythique 6,2 à 12,3 h (médiane 9,3 h, 15 graines, jeu réel).
+
+## Début de partie ralenti (2026-12-13, `Config.EARLY_ECONOMY`) : rien n'a été joué dans Studio
+
+Retour Studio du propriétaire : 50 000 pièces en moins de 5 min. Cible d'un profil NEUF : 300 à 1 500 pièces à 5 min et premier œuf Commun,
+premier Peu commun vers 15 min, premier Rare vers 40 à 60 min ; Mythique, Ultra Rare, Secret, Divin inchangés. Sauvegarde : tag
+`backup/roblox-2026-12-13-eco-carte-eclosion`.
+
+**Sources de pièces des 5 premières minutes (profil neuf, joueur qui fait TOUT ce qui est accessible ; parts fixes, avant -> après)** :
+
+| Source | Avant | Après |
+|---|---|---|
+| Départ | 50 | 50 |
+| Revenu passif gagné (simulation, médiane 20 graines, projection) | ≈ 2 500 | ≈ 3 350 (dépensé en œufs : 561 en poche) |
+| Histoire, chapitres 1 à 4 (planchers ; ch. 3-4 : max avec 1-2 min de revenu) | 1 650 | 275 |
+| Succès palier 1 (œufs éclos 10, espèces 3, énigme 1) | 3 x 500 | 3 x 100 |
+| Missions du jour (plancher) | 3 x 250 | 3 x 60 |
+| Secrets (si les 3 lieux sont connus) | 14 500 | 1 700 |
+| Énigme du jour (plancher, + 1 œuf Épique inchangé) | 2 000 | 300 |
+| Série jour 1 et victoires de PNJ (plancher) | 500 chacune | 150 chacune |
+| Tour : carte « pièces » des 5 premiers étages (1re victoire x2) | 5 x 1 000 | 5 x 200 |
+| Total des parts FIXES accessibles | ≈ 27 000 | ≈ 3 900 |
+
+Profil de TEST Studio (ancienne sauvegarde) : revenu des pets déjà possédés, gains hors ligne mis de côté (jusqu'à 30 min x 0,4 = 12 min de
+revenu), et achats Robux gratuits en Studio (Pack de démarrage 20 000 pièces, Sac de pièces >= 5 000) : ces sources ne viennent pas d'un profil
+neuf et ne sont pas modifiées. Un nouveau compte est nécessaire pour juger le début de partie.
+
+**Prix** : Peu commun 99 -> 3 500, Rare 132 -> 20 000, Épique 26 000 -> 100 000 ; Légendaire 5,5 M et au-delà inchangés. `Config.PRICING`
+(règle 3) recalculé par `tools/sim_economy.py prix` (Mythique 19 350 -> 23 540 s débutant, Secret 158 590 -> 185 160 s, Divin 715 200 -> 784 560 s).
+Épique à 100 000 plutôt que 80 000 : à 80 000, une graine sur 20 sortait de la règle (3) pour le Divin (x12,5) et le premier Divin tombait à
+8,2 jours (bande 9 à 23,75) ; à 100 000 : ratios Divin 6,9 à 11,3, premier Divin 13,4 / 16,9 / 23,6 jours (min / médiane / max).
+Maison 7 : seuil 18 500 -> 20 500 (médiane 35,7 h -> 41,7 h, cible ≈ 2 jours ; Mythique et maison 8 inchangés).
+
+**Rythme mesuré (simulation, 20 graines, médiane (min-max))** :
+
+| Jalon | Avant, projection | Après, projection | Avant, jeu réel | Après, jeu réel |
+|---|---|---|---|---|
+| Pièces en poche à 5 min | 60 (42-817) | 561 (51-3 112) | 238 | 561 |
+| Pièces à 10 / 15 min | 57 / 69 | 2 543 / 3 278 | 9 508 / 24 462 | 4 595 / 9 418 |
+| 1er œuf Commun | 0 min | 0 min | 0 min | 0 min |
+| 1er Peu commun | 3 min | 10 min (5-15) | - | - |
+| 1er Rare | 11 min (3-67) | 52 min (33 min-2,6 h) | 3 min | 20 min |
+| 1er Épique | 1,9 h | 2,1 h (83 min-4,2 h) | 13 min | 78 min |
+| 1er Légendaire | 2,7 h | 3,5 h (2,4-5,4 h) | 84 min | 2,8 h |
+| 1er Mythique | 12,2 h | 10,9 h | 10,5 h (8,2-14,9) | 9,3 h (7,4-12,4) |
+| Maison 3 / 4 / 5 | 22 / 66 / 105 min | 23 / 57 / 82 min | 13 / 32 / 144 min | 56 / 126 / 192 min |
+
+Tests (`tests/run.luau`) : jalons du début mesurés en PROJECTION (Peu commun publié, comme le jeu) avec les nouvelles cibles (Peu commun
+10-20 min, Rare 40-60 min, Épique 1 h 30-2 h 30, Légendaire 2 h 30-3 h 30, maisons 2 / 3 / 4 / 5 : 3 / 23 / 60 / 90 min, pièces à 5 min
+300-1 500) ; Mythique, Ultra Rare, maisons 6 à 8, Secret, Divin : cibles et bandes inchangées, toujours en jeu réel.
+
+Non changé, à décider : l'énigme du jour donne toujours un œuf **Épique** (`PUZZLE_EGG_TIER = 4`), ce qui peut avancer le premier Épique
+d'un joueur qui la résout dès la première session.
+
+
 Branche de worktree, sauvegarde `git tag backup/roblox-lot16-rythme-2026-11-27` (sur 91f6907). Tout ce qui suit vient de la simulation
 (`tests/Economy.lua`, joueur-robot, temps de jeu ACTIF, graines 1 à 5 comme les tests). **Rien n'a été joué dans Studio.**
 

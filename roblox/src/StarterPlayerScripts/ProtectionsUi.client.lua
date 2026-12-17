@@ -1,6 +1,6 @@
 -- LocalScript : StarterPlayer/StarterPlayerScripts/ProtectionsUi (LOT 22 : boutique des protections de la base)
 -- Ouverture : menu de la base (ligne « Protections de la base » de Client.client.lua, via l'événement local ReplicatedStorage.OpenProtections) ou invite locale
--- « Protections » sur le panneau récapitulatif posé devant sa propre base (tag ProtSign). AFFICHAGE SEULEMENT : l'état vient des attributs du joueur publiés
+-- « Protections » sur le comptoir de sécurité du marché (tag ProtShop ; REFONTE V3, le panneau de la base n'est plus qu'un état). AFFICHAGE SEULEMENT : l'état vient des attributs du joueur publiés
 -- par le serveur (Defense.view) ; chaque bouton envoie une intention (protBuy, protRobux, protRepair) que le serveur revalide entièrement.
 -- Aperçu de chaque protection dans un ViewportFrame (petit modèle en Parts) + icône PNG de Config.ICONS si elle est publiée. Souris, tactile, manette (sélection
 -- automatique du premier bouton, B / Échap pour fermer). Ajuste aussi la barre de maintien des invites « Voler l'œuf » d'une base protégée (attribut ProtHold).
@@ -178,17 +178,27 @@ local frame = make("Frame", { Name = "Panel", AnchorPoint = Vector2.new(0.5, 0.5
 corner(frame, UiStyle.RADIUS.panel)
 make("UIStroke", { Color = COL.yellow, Thickness = UiStyle.STROKE.panel }, frame)
 local scale = make("UIScale", { Scale = 1 }, frame)
-make("TextLabel", { Name = "Title", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -120, 0, 28), Font = UiStyle.font(Enum, "title"), TextSize = UiStyle.TEXT.title, TextColor3 = COL.yellow, TextXAlignment = Enum.TextXAlignment.Left, Text = "Protections de la base" }, frame)
-local sub = make("TextLabel", { Name = "Sub", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 40), Size = UDim2.new(1, -124, 0, 34), Font = UiStyle.font(Enum, "desc"), TextSize = UiStyle.TEXT.desc, TextColor3 = COL.muted, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Text = "" }, frame)
-local closeBtn = make("TextButton", { Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 6), Size = UDim2.fromOffset(92, 44), BackgroundColor3 = COL.red, TextColor3 = COL.dark, Font = UiStyle.font(Enum, "body"), TextSize = UiStyle.TEXT.button, Text = "Fermer", AutoButtonColor = true }, frame)
-corner(closeBtn, UiStyle.RADIUS.button)
-local list = make("ScrollingFrame", { Name = "List", Position = UDim2.fromOffset(12, 80), Size = UDim2.new(1, -24, 1, -92), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, Selectable = false }, frame)
+make("TextLabel", { Name = "Title", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -70, 0, 28), Font = UiStyle.font(Enum, "title"), TextSize = UiStyle.TEXT.title, TextColor3 = COL.yellow, TextXAlignment = Enum.TextXAlignment.Left, Text = "Protections de la base" }, frame)
+local sub = make("TextLabel", { Name = "Sub", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 40), Size = UDim2.new(1, -70, 0, 34), Font = UiStyle.font(Enum, "desc"), TextSize = UiStyle.TEXT.desc, TextColor3 = COL.muted, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Text = "" }, frame)
+UiStyle.fit(Instance, sub, UiStyle.TEXT.desc, 9) -- polish : les deux phrases d'aide débordaient sur la liste
+-- refonte v3 : même croix de fermeture que le menu principal (44 x 44 px, ✕, coin rond, à 10 px du bord)
+local closeBtn = make("TextButton", { Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 4), Size = UDim2.fromOffset(UiStyle.CLOSE, UiStyle.CLOSE), BackgroundColor3 = COL.red, TextColor3 = COL.dark, Font = UiStyle.font(Enum, "body"), TextSize = 18, Text = "✕", AutoButtonColor = true }, frame)
+corner(closeBtn, UiStyle.CLOSE / 2)
+-- retours Studio 4 : même langage visuel que les menus v4 (UiKit) : cadre de fenêtre en dégradé, liseré d'accent (couveuse / défense : cyan), croix dessinée
+pcall(function()
+	local Kit = require(script.Parent:WaitForChild("UiKit", 5))
+	Kit.window(frame, UiStyle.ACCENT.hatch)
+	if Kit.icon(closeBtn, "cross", 22, { position = UDim2.fromScale(0.5, 0.5), anchor = Vector2.new(0.5, 0.5), tint = { 30, 30, 40 }, name = "CloseIcon" }) then
+		closeBtn.Text = "" -- « ✕ » s'affichait « ▯ »
+	end
+end)
+local list = make("ScrollingFrame", { Name = "List", Position = UDim2.fromOffset(12, 80), Size = UDim2.new(1, -24, 1, -102), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, Selectable = false }, frame) -- polish : 10 px de plus en bas, la ligne d'aide ne recouvre plus la liste
 make("UIListLayout", { Padding = UDim.new(0, UiStyle.SPACING.sm), SortOrder = Enum.SortOrder.LayoutOrder }, list)
 
 local function fitScreen()
 	local cam = workspace.CurrentCamera
 	local vs = cam and cam.ViewportSize or Vector2.new(1280, 720)
-	scale.Scale = math.clamp(math.min((vs.X - 24) / 560, (vs.Y - 40) / 470), 0.55, 1.15) -- téléphone : le panneau entier reste visible, gouttière 12 px
+	scale.Scale = math.clamp(math.min((vs.X - 24) / 560, (vs.Y - 40) / 470), 0.45, 1.15) -- téléphone : le panneau entier reste visible (<= 88 % de la hauteur, refonte v3), gouttière 12 px
 end
 
 local function attr(k, d)
@@ -217,8 +227,9 @@ local function button(parent, text, color, x, w, onClick, enabled)
 end
 
 local toastLabel = make("TextLabel", { Name = "Hint", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.new(1, -24, 0, 0), BackgroundTransparency = 1, Font = UiStyle.font(Enum, "desc"), TextSize = UiStyle.TEXT.small, TextColor3 = COL.muted, Text = "" }, frame)
+UiStyle.fit(Instance, toastLabel, UiStyle.TEXT.small, 8)
 local function hint(t)
-	toastLabel.Size = UDim2.new(1, -24, 0, t ~= "" and 14 or 0)
+	toastLabel.Size = UDim2.new(1, -24, 0, t ~= "" and 16 or 0)
 	toastLabel.Text = t
 end
 
@@ -298,6 +309,7 @@ local function close()
 	end
 	UI.open = false
 	gui.Enabled = false
+	UiStyle.releaseModal(player, "protections") -- refonte v3 : les étiquettes 3D réapparaissent
 	ContextActionService:UnbindAction("ProtClose")
 	if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(gui) then
 		GuiService.SelectedObject = nil
@@ -305,6 +317,7 @@ local function close()
 end
 local function open()
 	UI.open = true
+	UiStyle.claimModal(player, "protections") -- polish : une seule fenêtre à la fois (le menu principal se ferme)
 	fitScreen()
 	hint("")
 	gui.Enabled = true
@@ -317,6 +330,14 @@ local function open()
 	end, false, Enum.KeyCode.ButtonB, Enum.KeyCode.Escape)
 end
 closeBtn.Activated:Connect(close)
+UiStyle.watchModal(player, "protections", close) -- une autre fenêtre s'ouvre : celle-ci se ferme
+if workspace.CurrentCamera then -- polish : rotation de l'écran ou fenêtre redimensionnée : le panneau reste entier
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+		if UI.open then
+			fitScreen()
+		end
+	end)
+end
 
 -- rafraîchissement quand l'état publié change (achat, usure, entretien, pièces)
 local pending = false
@@ -344,22 +365,23 @@ ev.Event:Connect(function()
 end)
 ev.Parent = ReplicatedStorage
 
--- invite locale sur le panneau de SA base (jamais vue par le serveur)
+-- invite locale sur le comptoir de sécurité du marché (tag ProtShop, jamais vue par le serveur). REFONTE V3 : le panneau posé devant la base
+-- (tag ProtSign) n'est plus qu'un panneau d'ÉTAT : l'achat se fait au marché (ou par le menu de la base).
 local function watchSign(part)
-	if not part:IsA("BasePart") or part:GetAttribute("Owner") ~= player.UserId or part:FindFirstChild("ProtOpen") then
+	if not part:IsA("BasePart") or part:FindFirstChild("ProtOpen") then
 		return
 	end
 	local pr = Instance.new("ProximityPrompt")
 	pr.Name = "ProtOpen"
-	pr.ActionText = "Ouvrir"
-	pr.ObjectText = "Protections"
+	pr.ActionText = "Acheter"
+	pr.ObjectText = "Protections de ma base"
 	pr.HoldDuration = 0
 	pr.MaxActivationDistance = 10
 	pr.RequiresLineOfSight = false
 	pr.Triggered:Connect(open)
 	pr.Parent = part
 end
-for _, p in ipairs(CollectionService:GetTagged("ProtSign")) do
+for _, p in ipairs(CollectionService:GetTagged("ProtShop")) do
 	watchSign(p)
 end
-CollectionService:GetInstanceAddedSignal("ProtSign"):Connect(watchSign)
+CollectionService:GetInstanceAddedSignal("ProtShop"):Connect(watchSign)

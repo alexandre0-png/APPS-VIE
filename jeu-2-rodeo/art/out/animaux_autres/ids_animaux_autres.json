@@ -1,0 +1,142 @@
+{
+ "ambient_bird": {
+  "assetId": "125381402957010",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_anaconda": {
+  "assetId": "123991056577036",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_bear": {
+  "assetId": "77124195936106",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_bison": {
+  "assetId": "124697376290766",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_boar": {
+  "assetId": "82387212683811",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_camel": {
+  "assetId": "91430814840238",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_deer": {
+  "assetId": "77173652414192",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_eagle": {
+  "assetId": "130524490232878",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_emperorpenguin": {
+  "assetId": "107654030238968",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_flamingo": {
+  "assetId": "115084604053800",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_fox": {
+  "assetId": "131643992799109",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_goat": {
+  "assetId": "81241344661525",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_jaguar": {
+  "assetId": "113222066974052",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_kingpenguin": {
+  "assetId": "119755002144517",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_llama": {
+  "assetId": "112530221086737",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_lynx": {
+  "assetId": "89749743072346",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_monkey": {
+  "assetId": "85977669557984",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_moose": {
+  "assetId": "82675125803285",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_mouflon": {
+  "assetId": "75878359781750",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_oryx": {
+  "assetId": "115130952476887",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_panda": {
+  "assetId": "86282749527983",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_parrot": {
+  "assetId": "125858326165248",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_polarbear": {
+  "assetId": "81746348451351",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_reindeer": {
+  "assetId": "139601558283828",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_toucan": {
+  "assetId": "128159903183160",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_vulture": {
+  "assetId": "122982173714445",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_wolf": {
+  "assetId": "77698757544031",
+  "moderation": "Approved",
+  "error": null
+ },
+ "animal_yak": {
+  "assetId": "120062896148999",
+  "moderation": "Approved",
+  "error": null
+ }
+}

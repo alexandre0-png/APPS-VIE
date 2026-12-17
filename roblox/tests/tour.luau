@@ -27,29 +27,34 @@ return function(env)
 	end
 
 	---------------------------------------------------------------- 1. Plan pur
-	suite("Lot 24 : visite guidée, plan pur (10 lieux, repères réels, replis)")
+	suite("Lot 24 (refonte) : visite guidée, plan pur (5 lieux en 14 s, repères réels, replis)")
 	T.base = { x = 0, y = 1, z = -140, fx = 0, fz = 1 } -- base 1 : façade vers la place (+Z)
 	T.plan = TP.build(Config, G, T.base)
 	T.ok, T.why = TP.check(T.plan)
-	check("10 prises valides dans l'ordre base, maison, vendre, améliorations, boutique, œufs, kiosque, enclos, zones sauvages, arène (" .. T.why .. ")", T.ok and #T.plan.shots == 10)
+	check("5 prises valides dans l'ordre base, boutique, enclos, zones sauvages, arène (" .. T.why .. ")", T.ok and #T.plan.shots == 5)
 	T.keys = {}
 	for _, s in ipairs(T.plan.shots) do
 		T.keys[#T.keys + 1] = s.key
 	end
-	check("Les 10 lieux demandés sont tous présents", table.concat(T.keys, ",") == "base,house,sell,upgrades,shop,eggs,kiosk,pen,wild,arena")
+	check("Les 5 lieux essentiels sont présents ; les 5 autres restent calculés (plan.extra) sans être filmés", table.concat(T.keys, ",") == "base,shop,pen,wild,arena"
+		and T.plan.extra.house ~= nil and T.plan.extra.sell ~= nil and T.plan.extra.upgrades ~= nil and T.plan.extra.eggs ~= nil and T.plan.extra.kiosk ~= nil)
 	T.total = 0
 	for _, s in ipairs(T.plan.shots) do
 		T.total = T.total + s.dur
 	end
-	check("Durée totale raisonnable (20 à 45 s) : " .. T.total .. " s", T.total >= 20 and T.total <= 45)
+	check("Durée totale : 15 s au plus (demande utilisateur), au moins 10 s : " .. T.total .. " s", T.total >= 10 and T.total <= 15 and TP.MAX_TOTAL <= 15)
+	check("Passable d'un appui dès la première image (skipOnTap)", T.plan.skipOnTap == true)
 	T.by = {}
 	for _, s in ipairs(T.plan.shots) do
 		T.by[s.key] = s
 	end
+	for k, s in pairs(T.plan.extra) do
+		T.by[k] = s
+	end
 	check("Kiosque : point visé = Config.Map2.kiosk (repère réel)", near(T.by.kiosk.look[1], Config.Map2.kiosk.x) and near(T.by.kiosk.look[3], Config.Map2.kiosk.z))
 	check("Œufs : point visé = Config.CAROUSEL", near(T.by.eggs.look[1], Config.CAROUSEL.x) and near(T.by.eggs.look[3], Config.CAROUSEL.z))
 	check("Boutique : point visé = la halle (Config.Map2.hall)", near(T.by.shop.look[1], Config.Map2.hall.x) and near(T.by.shop.look[3], Config.Map2.hall.z))
-	check("Arène : point visé = Config.Map2.arena, caméra du côté de l'entrée", near(T.by.arena.look[1], Config.Map2.arena.x) and near(T.by.arena.look[3], Config.Map2.arena.z) and T.by.arena.pos[1] > Config.Map2.arena.x)
+	check("Arène : point visé = Config.Map2.arena, caméra du côté de l'entrée", near(T.by.arena.look[1], Config.Map2.arena.x) and near(T.by.arena.look[3], Config.Map2.arena.z) and ((T.by.arena.pos[1] - Config.Map2.arena.x) * (Config.Map2.arena.entry.x - Config.Map2.arena.x) + (T.by.arena.pos[3] - Config.Map2.arena.z) * (Config.Map2.arena.entry.z - Config.Map2.arena.z)) > 0) -- REFONTE V3 : côté de l'entrée dérivé (plus en dur « +X »)
 	check("Enclos sauvage : point visé = Config.TERR.wild ; zones sauvages : Config.TERR.gusNW", near(T.by.pen.look[1], Config.TERR.wild.x) and near(T.by.pen.look[3], Config.TERR.wild.z) and near(T.by.wild.look[1], Config.TERR.gusNW.x))
 	check("Base : point visé = centre de la base du joueur ; caméra devant la façade (côté place)", near(T.by.base.look[1], 0) and near(T.by.base.look[3], -140) and T.by.base.pos[3] > -140)
 	check("Maison : au fond de la base (z local +16 = monde -156 pour une façade +Z)", near(T.by.house.look[3], -156) and near(T.by.house.look[1], 0))
@@ -62,12 +67,12 @@ return function(env)
 	end
 	check("Prises en coordonnées monde (ancre « abs »), fondu entre lieux, sous-titres courts sans emoji", T.allAbs and T.allFade and T.allShort)
 	T.src = fs.readFile("roblox/src/StarterPlayerScripts/Cinematics.client.lua")
-	check("Sous-titres affichés en ÉCRAN (TextLabel du bandeau bas de ChipeCine), jamais en BillboardGui 3D", T.src:find("caption.Text = shot.text", 1, true) ~= nil and T.src:find("BillboardGui", 1, true) == nil)
+	check("Sous-titres affichés en ÉCRAN (TextLabel du bandeau bas de ChipeCine), jamais en BillboardGui 3D", T.src:find("caption.Text = safeText(shot.text)", 1, true) ~= nil and T.src:find("BillboardGui", 1, true) == nil)
 	check("Ancre « abs » déclarée côté client", T.src:find("abs = function()", 1, true) ~= nil)
 
 	-- Base tournée autrement : la maison suit l'orientation de la base
 	T.p2 = TP.build(Config, G, { x = 200, y = 1, z = -45, fx = -1, fz = 0 })
-	T.h2 = T.p2.shots[2]
+	T.h2 = T.p2.extra.house
 	check("Base orientée ouest : maison 16 studs à l'est du centre", near(T.h2.look[1], 216) and near(T.h2.look[3], -45) and TP.check(T.p2))
 
 	-- Replis
@@ -87,7 +92,7 @@ return function(env)
 	end }, { __index = Config })
 	T.pMiss = TP.build(T.cfg2, nil, nil)
 	T.ok2, T.why2 = TP.check(T.pMiss)
-	check("Repères manquants (kiosque, halle, arène, TERR, carrousel, padLocal en erreur, sans MapGeo) : 10 prises valides (" .. T.why2 .. ")", T.ok2)
+	check("Repères manquants (kiosque, halle, arène, TERR, carrousel, padLocal en erreur, sans MapGeo) : 5 prises valides (" .. T.why2 .. ")", T.ok2)
 	check("Repères manquants signalés (kiosk, shop, arena, eggs, wild, sell, base)", T.pMiss.fallbacks.kiosk and T.pMiss.fallbacks.shop and T.pMiss.fallbacks.arena and T.pMiss.fallbacks.eggs and T.pMiss.fallbacks.wild and T.pMiss.fallbacks.sell and T.pMiss.fallbacks.base)
 	check("Config vide : plan quand même complet", TP.check(TP.build({}, nil, nil)) == true)
 	check("check refuse un plan tronqué ou une coordonnée NaN", not TP.check({ shots = {} }) and not TP.check(nil) and not (function()
@@ -250,8 +255,20 @@ return function(env)
 	RT.fire(T.replay, "Event", "tour")
 	RT.step(1)
 	T.on2 = cineOn()
-	RT.step(TP.SHOT_SECONDS * 10 + 2)
+	RT.step(TP.SHOT_SECONDS * #TP.ORDER + 2)
 	check("Visite complète : fin naturelle, caméra rendue, aucune erreur" .. errs(), T.on2 and not cineOn() and camType():find("Scriptable", 1, true) == nil and #RT.errors == 0)
+
+	-- Refonte : un appui (clic, toucher ou une touche quelconque) passe la visite dès la première seconde
+	RT.fire(T.replay, "Event", "tour")
+	RT.step(0.6)
+	T.on3 = cineOn()
+	T.uis = RT.services.UserInputService
+	if T.uis then
+		RT.fire(T.uis, "InputBegan", { UserInputType = RT.Enum.UserInputType.Keyboard, KeyCode = RT.Enum.KeyCode.W }, false)
+	end
+	RT.step(0.4)
+	check("Visite passée par une touche du clavier dès la première seconde (skipOnTap), caméra rendue" .. errs(), T.uis ~= nil and T.on3 and not cineOn() and camType():find("Scriptable", 1, true) == nil and #RT.errors == 0)
+	check("Client : la visite se passe avec n'importe quelle touche (Keyboard) ou bouton de manette", T.src:find("input.UserInputType == Enum.UserInputType.Keyboard or pad", 1, true) ~= nil)
 
 	-- Reconnexion : l'état envoyé dit « vue », aucune lecture automatique
 	RT.removePlayer(T.me)

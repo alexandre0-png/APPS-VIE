@@ -33,13 +33,14 @@ local function finite(v: any, fallback: number): number
 end
 
 -- Distance qui montre au moins `radius` studs de chaque cote du cavalier en largeur ET en hauteur d'ecran.
-function HubCamera.distanceFor(aspect: number, fovDeg: number, radius: number): number
+function HubCamera.distanceFor(aspect: number, fovDeg: number, radius: number, maxDistance: number?): number
 	aspect = math.max(finite(aspect, 1), 0.2)
 	local t = math.tan(math.rad(finite(fovDeg, HubCamera.Fov)) / 2)
 	local r = math.max(finite(radius, HubCamera.ViewRadius), 1)
 	local byWidth = r / (t * aspect)
 	local byHeight = r / t
-	return math.clamp(math.max(byWidth, byHeight), HubCamera.MinDistance, HubCamera.MaxDistance)
+	local cap = math.max(finite(maxDistance, HubCamera.MaxDistance), HubCamera.MinDistance)
+	return math.clamp(math.max(byWidth, byHeight), HubCamera.MinDistance, cap)
 end
 
 -- Rayon de cadrage d'un ensemble de boites autour de la cible : moitie de la plus grande dimension horizontale du bateau,
@@ -192,9 +193,18 @@ HubCamera.ZooPitchSteps = { 45, 50, 40, 56, 62 }
 HubCamera.ZooYawSteps = { 0, 18, -18, 36, -36 }
 HubCamera.ZooLookUp = 1.5 -- point vise au-dessus du pont (le pont lui-meme, agrandi de Pad, ne doit pas le contenir)
 HubCamera.ZooFill = 0.42 -- demi-largeur visible = span * ZooFill (span 62 => ~26 studs de chaque cote)
+-- Enclos grands (T8, Jeu-2-Rodeo-IMPL-ENCLOS-GRANDS.md) : le pont est 1,4 fois plus grand (ZooDeck.DeckScale) ; bornes du
+-- cadrage du zoo agrandies (avant : rayon <= 60, recul <= 220) pour voir toutes les parcelles et la proue, telephone en
+-- portrait compris. La camera de course (CameraRig) n'est pas touchee.
+-- Ecran en portrait (largeur < hauteur) : la rangee la plus proche de la camera, vue en perspective, deborde sur les
+-- cotes avec ZooFill ; un remplissage plus large garde le pont entier (rambardes comprises) a l'ecran.
+HubCamera.ZooMaxRadius = 110
+HubCamera.ZooMaxDistance = 320
+HubCamera.ZooFillPortrait = 0.62
 
-function HubCamera.zooRadius(span: number): number
-	return math.clamp(finite(span, 62) * HubCamera.ZooFill, 22, 60)
+function HubCamera.zooRadius(span: number, aspect: number?): number
+	local fill = finite(aspect, 1) < 1 and HubCamera.ZooFillPortrait or HubCamera.ZooFill
+	return math.clamp(finite(span, 62) * fill, 22, HubCamera.ZooMaxRadius)
 end
 
 function HubCamera.frameZoo(center, span: number, boxes: any, viewW: number, viewH: number)
@@ -208,10 +218,10 @@ function HubCamera.frameZoo(center, span: number, boxes: any, viewW: number, vie
 		z = finite(center and center.z, 0),
 	}
 	local fov = HubCamera.Fov
-	local base = HubCamera.distanceFor(w / h, fov, HubCamera.zooRadius(span))
+	local base = HubCamera.distanceFor(w / h, fov, HubCamera.zooRadius(span, w / h), HubCamera.ZooMaxDistance)
 	local best = nil
 	for _, extra in ipairs({ 1, 1.2 }) do
-		local d = math.min(base * extra, HubCamera.MaxDistance)
+		local d = math.min(base * extra, HubCamera.ZooMaxDistance)
 		for _, yaw in ipairs(HubCamera.ZooYawSteps) do
 			for _, pitch in ipairs(HubCamera.ZooPitchSteps) do
 				local pos = poseAt(look, d, pitch, HubCamera.YawDeg + yaw)

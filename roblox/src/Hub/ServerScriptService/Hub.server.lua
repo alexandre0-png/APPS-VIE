@@ -8,6 +8,8 @@ local HttpService = game:GetService("HttpService")
 local MemoryStoreService = game:GetService("MemoryStoreService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local DebugLog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DebugLog")) -- journal de démarrage : Studio ou Config.DEBUG_LOG (warn toujours)
+local LogLine = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LogLine")) -- warn court « [Module] message » sans spam (toujours affiché)
 if Config.Game.roleFor(game.PlaceId) == "game" then
 	return -- lieu de jeu : le code de la partie (Main) s'en charge
 end
@@ -66,7 +68,8 @@ task.spawn(function()
 	local placed = 0
 	for _, spot in ipairs(Config.HubDecor) do
 		local clone = assets.cloneDecor(spot[1])
-		if clone and HubWorld.placeModel(clone, spot[2], spot[3], spot[4], spot[5], world.folder) then
+		local sx, sz = HubWorld.fitSpot(spot[2], spot[3], 4) -- PASSE 3 MONDE : hub de 300 x 300, décor ramené dans l'emprise
+		if clone and HubWorld.placeModel(clone, sx, sz, spot[4], spot[5], world.folder) then
 			placed += 1
 		end
 	end
@@ -80,14 +83,15 @@ task.spawn(function()
 		local cost = st and st.ok and st.parts or 0
 		if dims and cost > 0 and vParts + cost <= Config.Assets.sceneryBudgetParts then
 			local clone = assets.cloneModel("scenery", e[1])
-			local rot = e[4] or Placement.facing(-e[2], -e[3])
-			if clone and assets.place(clone, e[2], e[3], rot, (not e[5]) and dims.h or nil, world.folder, e[5] or dims.len, 0) then
+			local ex, ez = HubWorld.fitSpot(e[2], e[3], dims.r) -- PASSE 3 MONDE : positions prévues pour l'ancien hub de 420, ramenées dans 300 x 300
+			local rot = e[4] or Placement.facing(-ex, -ez)
+			if clone and assets.place(clone, ex, ez, rot, (not e[5]) and dims.h or nil, world.folder, e[5] or dims.len, 0) then
 				village += 1
 				vParts += cost
 				for _, d in ipairs(world.folder:GetChildren()) do
 					local n = d.Name
 					if (n == "Trunk" or n == "Leaves" or n == "Flower" or n == "PathStone") and d:IsA("BasePart") then
-						if math.sqrt((d.Position.X - e[2]) ^ 2 + (d.Position.Z - e[3]) ^ 2) < dims.r + 2 then
+						if math.sqrt((d.Position.X - ex) ^ 2 + (d.Position.Z - ez) ^ 2) < dims.r + 2 then
 							d:Destroy()
 						end
 					end
@@ -95,23 +99,24 @@ task.spawn(function()
 			end
 		end
 	end
-	print("[Hub] village : " .. village .. " modèle(s), " .. vParts .. " Parts (budget " .. Config.Assets.sceneryBudgetParts .. ")")
+	DebugLog.print("[Hub] village : " .. village .. " modèle(s), " .. vParts .. " Parts (budget " .. Config.Assets.sceneryBudgetParts .. ")")
 	local lines, loadedN, requestedN = assets.reportLines()
+	-- Hors Studio (sans Config.DEBUG_LOG) : un échec est déjà signalé UNE fois par un warn au chargement (Assets : nom, ID, raison) ; le rapport ne le répète pas.
 	for _, l in ipairs(lines) do
-		if l:find("ÉCHEC", 1, true) then
+		if not l:find("ÉCHEC", 1, true) then
+			DebugLog.print(l)
+		elseif DebugLog.enabled() then
 			warn(l)
-		else
-			print(l)
 		end
 	end
-	print(("[Assets] TOTAL Blender (hub) %d/%d (repli procédural : %d)"):format(loadedN, requestedN, requestedN - loadedN))
+	DebugLog.print(("[Assets] TOTAL Blender (hub) %d/%d (repli procédural : %d)"):format(loadedN, requestedN, requestedN - loadedN))
 	local rv = Instance.new("StringValue")
 	rv.Name = "AssetReport"
 	rv:SetAttribute("Loaded", loadedN)
 	rv:SetAttribute("Requested", requestedN)
 	rv.Value = table.concat(lines, "\n"):sub(1, 15000)
 	rv.Parent = ReplicatedStorage
-	print("[Hub] décor catalogue : " .. loaded .. " modèle(s) chargé(s), " .. placed .. " placé(s), " .. swapped .. " banc(s)/lampadaire(s) Blender")
+	DebugLog.print("[Hub] décor catalogue : " .. loaded .. " modèle(s) chargé(s), " .. placed .. " placé(s), " .. swapped .. " banc(s)/lampadaire(s) Blender")
 end)
 
 local remote = Instance.new("RemoteEvent")
@@ -131,7 +136,7 @@ do
 	if ok then
 		map = m
 	else
-		warn("[Hub] MemoryStore indisponible : pas de liste de parties d'amis (" .. tostring(m) .. ")")
+		LogLine.warn("Hub", "MemoryStore indisponible : pas de liste de parties d'amis (" .. tostring(m) .. ")")
 	end
 end
 
@@ -213,13 +218,13 @@ local function doLaunch(group)
 	local members = {}
 	for _, p in ipairs(players) do
 		members[#members + 1] = p.UserId
-		say(p, "🚀 Départ vers la partie…", "info")
+		say(p, "Départ vers la partie…", "info")
 	end
 	local res = P.launch({ size = group.size, mode = group.mode, members = members, players = players, hostName = players[1].DisplayName })
 	if not res.ok then
 		for _, p in ipairs(players) do
 			launching[p.UserId] = nil
-			say(p, "⚠️ " .. res.message, "error")
+			say(p, res.message, "error")
 		end
 	else
 		task.delay(20, function() -- si la téléportation n'a pas fini par déplacer le joueur, on le libère
@@ -243,34 +248,41 @@ local function statusText(size, mode)
 end
 
 local lastStatus = {}
+-- Audit perf (#6) : le corps de la boucle de file d'attente (4 Hz) est sous pcall ; une erreur (joueur parti pendant le tour, zone détruite) est signalée via
+-- LogLine (anti-spam) et la boucle continue au tour suivant, au lieu d'arrêter le matchmaking pour tout le serveur.
 task.spawn(function()
 	while true do
-		for _, player in ipairs(Players:GetPlayers()) do
-			if not launching[player.UserId] then
-				local root = rootOf(player)
-				local zone = root and zoneAt(root.Position) or nil
-				local size = zone and P.key(zone.size, zone.mode) or nil
-				local cur = P.where[player.UserId]
-				if size ~= cur then
-					if size then
-						if not P.enter(player.UserId, zone.size, zone.mode) then
-							say(player, "Cette zone est pleine, choisis-en une autre.", "info")
+		local ok, err = pcall(function()
+			for _, player in ipairs(Players:GetPlayers()) do
+				if not launching[player.UserId] then
+					local root = rootOf(player)
+					local zone = root and zoneAt(root.Position) or nil
+					local size = zone and P.key(zone.size, zone.mode) or nil
+					local cur = P.where[player.UserId]
+					if size ~= cur then
+						if size then
+							if not P.enter(player.UserId, zone.size, zone.mode) then
+								say(player, "Cette zone est pleine, choisis-en une autre.", "info")
+							end
+						else
+							P.leave(player.UserId)
 						end
-					else
-						P.leave(player.UserId)
 					end
 				end
 			end
-		end
-		for _, group in ipairs(P.collectLaunches()) do
-			task.spawn(doLaunch, group)
-		end
-		for key, z in pairs(world.zones) do
-			local txt = statusText(z.size, z.mode)
-			if lastStatus[key] ~= txt then
-				lastStatus[key] = txt
-				z.status.Text = txt
+			for _, group in ipairs(P.collectLaunches()) do
+				task.spawn(doLaunch, group)
 			end
+			for key, z in pairs(world.zones) do
+				local txt = statusText(z.size, z.mode)
+				if lastStatus[key] ~= txt then
+					lastStatus[key] = txt
+					z.status.Text = txt
+				end
+			end
+		end)
+		if not ok then
+			LogLine.warn("Hub", "file d'attente : " .. tostring(err))
 		end
 		task.wait(0.25)
 	end
@@ -322,9 +334,9 @@ remote.OnServerEvent:Connect(function(player, action, arg)
 		local res = P.join(arg, player, player.UserId, friendsOf(player))
 		if not res.ok then
 			launching[player.UserId] = nil
-			say(player, "⚠️ " .. res.message, "error")
+			say(player, res.message, "error")
 		else
-			say(player, "🚀 Tu rejoins la partie…", "info")
+			say(player, "Tu rejoins la partie…", "info")
 			task.delay(20, function()
 				launching[player.UserId] = nil
 			end)
@@ -357,7 +369,7 @@ Players.PlayerAdded:Connect(function(player)
 			end
 		end)
 		if not okSeen then
-			warn("[Hub] mémoire du survol indisponible (pas de survol) : " .. tostring(err))
+			LogLine.warn("Hub", "mémoire du survol indisponible (pas de survol) : " .. tostring(err))
 		end
 		if player.Parent and player:GetAttribute("HubFirst") ~= true then
 			player:SetAttribute("HubFirst", false) -- réponse donnée : le client ne joue rien

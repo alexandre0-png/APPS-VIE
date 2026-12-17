@@ -60,9 +60,9 @@ function Config.oldTier(t)
 end
 -- Seuils d'effets indexés par rareté (remplacent tous les `tier >= N` codés en dur ; test grep dans tests/run.luau).
 -- shine : brillance du bandeau ; announce : annonce serveur, grande révélation ; aura : cercle runique ; pillar : pilier de lumière ;
--- beam : faisceau de portage ; serverBanner / globalBanner : annonces (lot 10) ; rareCine : cinématique « premier rare » ; belt2s : anti-monopole du tapis ;
+-- beam : faisceau de portage ; serverBanner / globalBanner : annonces (lot 10) ; rareCine : cinématique « premier rare » ;
 -- ability : capacité animée des pets ; secret : son et effet « secret » de la rareté ; fullCine : grande cinématique d'éclosion.
-Config.TIER_GATE = { shine = 4, announce = 5, aura = 5, pillar = 6, beam = 5, serverBanner = 7, globalBanner = 8, rareCine = 5, belt2s = 5, ability = 4, secret = 7, fullCine = 7 }
+Config.TIER_GATE = { shine = 4, announce = 5, aura = 5, pillar = 6, beam = 5, serverBanner = 7, globalBanner = 8, rareCine = 5, ability = 4, secret = 7, fullCine = 7 }
 function Config.tierAtLeast(tier, gate)
 	local g = Config.TIER_GATE[gate]
 	return type(tier) == "number" and tier == tier and type(g) == "number" and tier >= g
@@ -162,11 +162,39 @@ Config.INCOME_GROWTH_MIN = 1.8
 -- Prix et durées calibrés avec la simulation tests/Economy.lua (joueur-robot) : ~15 pièces/s après 1 min, œuf Rare vers 2 min,
 -- Épique vers 5-8 min, Légendaire vers 15-20 min, Mythique après ~1 h, Cosmique après plusieurs heures ; première renaissance vers 1 h.
 Config.START_COINS = 50
+-- EARLY_ECONOMY (2026-12-13, retour Studio du propriétaire : 50 000 pièces en moins de 5 min). Cible d'un profil NEUF : 300 à 1 500 pièces à 5 min
+-- (premier œuf Commun acheté), premier Peu commun vers 15 min, premier Rare vers 40 à 60 min ; Mythique, Ultra Rare, Secret et Divin inchangés.
+-- Leviers : prix Peu commun / Rare / Épique (99 / 132 / 26 000 -> 3 500 / 20 000 / 100 000) et planchers FIXES des récompenses des premières minutes,
+-- qui écrasaient le revenu d'un débutant : chapitres 1 à 4 de l'histoire (100/250/500/800 -> 25/50/80/120), succès paliers 1-2 (500/5 000 ->
+-- 100/1 500), missions (250 -> QUEST_FLOOR), secrets (1 500/4 000/9 000 -> 200/500/1 000), énigme (2 000 -> 300), série et PNJ (500 -> 150),
+-- carte « pièces » de la tour (500 -> 100). Les parts proportionnelles au revenu (minutes de revenu) sont inchangées. Mesures : RYTHME_NOTES.md.
+Config.QUEST_FLOOR = 60 -- plancher d'une mission du jour (ancien : 250) ; récompense = max(QUEST_FLOOR, 150 s de revenu)
+-- RÈGLE UNIQUE DES RÉCOMPENSES EN PIÈCES (retours Studio 4, 2026-12-17 : « 25 000 pièces fixes, disproportionné ») : toute récompense s'exprime en SECONDES
+-- DE REVENU proportionnées à l'effort, avec un plancher de `floorRate` pièce par seconde d'effort (ne compte que pour un revenu quasi nul) et un plafond
+-- (`maxSeconds` de revenu, `cap` dur). Plus aucun montant fixe qui écrase le revenu d'un débutant ni ne devient dérisoire plus tard. Tableau avant/après :
+-- audit/ECONOMIE_FINALITE.md (section « Retours Studio 4 »). La courbe d'achat d'œufs (tests/Economy.lua, tools/sim_economy.py) n'est pas touchée.
+Config.REWARD_RULE = { floorRate = 1, maxSeconds = 5400, cap = 1e15 }
+function Config.rewardCoins(seconds, income)
+	local R = Config.REWARD_RULE
+	local secs = tonumber(seconds) or 0
+	local inc = tonumber(income) or 0
+	if secs ~= secs or secs < 0 then
+		secs = 0
+	end
+	if inc ~= inc or inc < 0 or inc == math.huge then
+		inc = 0
+	end
+	secs = math.min(R.maxSeconds, secs)
+	return math.floor(math.min(R.cap, math.max(secs * R.floorRate, inc * secs)))
+end
 Config.FIRST_EGG_SECONDS = 12 -- lot 9 : l'œuf de départ (gratuit) éclot en 12 s (cible : première éclosion entre 10 et 15 s)
-Config.EGG_PRICE = { 45, 99, 220, 26000, 7500000, 609975778, 42933105815, 75000000000, 0, 1800000000000 } -- lot 9 : 10 raretés recalibrées (tests/Economy.lua, tools/sim_economy.py) ; Exclusif (9) jamais en pièces ; lot 16 : Mythique et Ultra Rare réajustés (RYTHME_NOTES.md)
--- Lot 8A (B.3) : la boutique vend les raretés 1 à SHOP_MAX_TIER ; Mythique et Cosmique ne s'achètent qu'au tapis du marché (rareté visible, prix x 0,6).
-Config.SHOP_MAX_TIER = 10 -- mission Monde : plus AUCUN tapis, la boutique d'œufs vend toutes les raretés payables en pièces (prix 0 = jamais en pièces : Exclusif) ; avant : 6 -- lot 9 : la boutique vend jusqu'au Mythique (sans lui, la maison stagnait entre 1 et 3 jours de jeu) ; Ultra Rare et au-delà : tapis seulement
-Config.HATCH = { 18, 20, 30, 106.14, 450, 527, 560, 600, 600, 900 } -- secondes (lot 9 : recalibrées ; l'œuf de départ éclot en Config.FIRST_EGG_SECONDS ; lot 16 : Épique, Mythique, Ultra Rare)
+-- ÉCONOMIE ET FINALITÉ (2026-12-14, décision du propriétaire : accrocher dans les premières minutes puis durcir en douceur, audit/ECONOMIE_FINALITE.md) :
+-- Peu commun / Rare / Épique / Légendaire 3 500 / 20 000 / 100 000 / 5,5 M -> 1 000 / 4 000 / 25 000 / 2,5 M ; Mythique, Ultra Rare, Secret, Divin INCHANGÉS
+-- (règle (3) tenue sur 20 graines : Mythique 249 R$ >= x4,2). Œufs offerts : Config.WELCOME.eggTier (Rare), Config.FIRST_EPIC (Épique « premier pic »).
+Config.EGG_PRICE = { 45, 1000, 4000, 25000, 2500000, 460000000, 42933105815, 45000000000, 0, 1080000000000 } -- lot 9 : 10 raretés recalibrées (tests/Economy.lua, tools/sim_economy.py) ; Exclusif (9) jamais en pièces ; lot 16 : Mythique et Ultra Rare réajustés (RYTHME_NOTES.md) ; sans tapis : Rare 220 -> 132, Secret 75 Md -> 45 Md, Divin 1,8 T -> 1,08 T (anciens prix effectifs du tapis, x 0,6 ; prix validés par la règle (3), affichés par le kiosque) ; lot Mythique (2026-12-13) : Légendaire 7,5 M -> 5,5 M et Mythique 610 M -> 460 M (premier Mythique 11-17 h -> 6-12,3 h, médiane 9,3 h sur 15 graines ; Mythique < 0,7 x 683 M : acheté avant le Festin 15)
+-- La boutique d'œufs vend les raretés 1 à SHOP_MAX_TIER (offres fixes : rareté et prix affichés, aucun tirage payant).
+Config.SHOP_MAX_TIER = 10 -- mission Monde : la boutique d'œufs vend toutes les raretés payables en pièces (prix 0 = jamais en pièces : Exclusif)
+Config.HATCH = { 18, 20, 20, 106.14, 450, 527, 560, 600, 600, 900 } -- secondes (lot 9 : recalibrées ; l'œuf de départ éclot en Config.FIRST_EGG_SECONDS ; lot 16 : Épique, Mythique, Ultra Rare ; sans tapis : Rare 30 -> 20 s)
 
 -- tier, emoji (UI), nom, revenu/s, couleur du modèle 3D, oreilles, extra
 Config.PETS = {
@@ -410,7 +438,7 @@ Config.EVOLUTION = {
 }
 
 -- Rivaux PNJ : poids de tirage des œufs (par rareté), vitesses des gardiens en studs/s
--- (le joueur démarre à 16 : il doit s'entraîner sur le tapis pour battre Mara puis Zed)
+-- (le joueur démarre à 16 : il doit s'entraîner pour battre Mara puis Zed)
 Config.RIVALS = {
 	{ name = "Gus", emoji = "🤠", stars = 1, guards = 1, weights = { 45, 35, 17, 3, 0, 0, 0, 0, 0, 0 }, guardSpeed = 9.5, patrolSpeed = 4.5, viewDist = 16, viewAngle = 80, hearRadius = 7, damage = 10, alertDelay = 1.6, gentle = true, color = Color3.fromRGB(111, 191, 115) },
 	{ name = "Mara", emoji = "🧛", stars = 3, guards = 2, weights = { 0, 20, 45, 33.2, 1.8, 0, 0, 0, 0, 0 }, guardSpeed = 19, patrolSpeed = 10, viewDist = 28, viewAngle = 110, hearRadius = 14, damage = 20, color = Color3.fromRGB(224, 164, 59) },
@@ -432,15 +460,13 @@ Config.GUARD = {
 -- Mode Château : dégâts non mortels des pièges (mêmes pv et invulnérabilité que les gardiens), animation des pièges à 10 Hz, tableau des temps.
 Config.CASTLE = { damage = { spikes = 18, blade = 24, ball = 28, knight = 22 }, step = 0.1, boardSeconds = 120, boardSize = 5 }
 
--- Événements serveur (tous les joueurs en profitent)
+-- Événement serveur (tous les joueurs en profitent). Retour Studio (décembre 2026) : les événements de zone en ROTATION AUTOMATIQUE (Biome Alien, Ruée vers
+-- l'or, Marathon « Entraînement x3 ») et leur bandeau sont SUPPRIMÉS. Seule reste la « Pluie de chance », jamais tirée au hasard : c'est la récompense collective
+-- de l'énigme de la Mère Poule (HenQuest : 3 berceuses chantées le même jour sur le serveur). Aucun champ de profil n'était lié à ces événements.
 Config.EVENTS = {
-	{ key = "alien", name = "Biome Alien", emoji = "👽", desc = "Mutation Alien x5", tint = Color3.fromRGB(205, 160, 255) },
-	{ key = "gold", name = "Ruée vers l'or", emoji = "💰", desc = "Revenus x2", tint = Color3.fromRGB(255, 232, 160) },
 	{ key = "luck", name = "Pluie de chance", emoji = "🍀", desc = "Pets supérieurs +10%", tint = Color3.fromRGB(175, 255, 195) },
-	{ key = "run", name = "Marathon", emoji = "🏃", desc = "Entraînement x3", tint = Color3.fromRGB(175, 215, 255) },
 }
 Config.EVENT_DURATION = 60
-Config.EVENT_GAP = { 120, 200 } -- délai aléatoire entre deux événements
 
 -- Game Passes : crée-les sur create.roblox.com puis colle les ID ici (0 = désactivé)
 Config.PASSES = {
@@ -450,7 +476,7 @@ Config.PASSES = {
 	Speed = { id = 2092253306, name = "Vitesse +20 %", emoji = "👟", desc = "Cours 20 % plus vite, pour toujours." },
 	VipBase = { id = 2094209172, name = "Base VIP", emoji = "👑", desc = "Boucliers d'œufs x2 et bonus quotidien x2." },
 	ExtraSlots = { id = 2098181699, name = "+4 emplacements", emoji = "🧺", desc = "4 emplacements d'œufs en plus dans ta base, pour toujours (jusqu'à 20)." },
-	PrivateBelt = { id = 2098265697, name = "Tapis privé", emoji = "🛤️", desc = "Un petit tapis dans ta base : un œuf Peu commun toutes les 3 min tant que tu joues, avec sa créature GARANTIE du jour (affichée), 3 en attente au plus." },
+	PrivateBelt = { id = 2098265697, name = "Ancien passe (retiré)", emoji = "🥚", desc = "Offre retirée de la vente : elle ne donne plus aucun avantage en jeu." },
 	-- Lot 16 : passes créés par la gestion (2026-11-26)
 	EggBagPlus = { id = 2099454839, name = "Sac d'œufs +10", emoji = "🎒", desc = "Ton sac d'œufs passe de 10 à 20 places, pour toujours." },
 	Collector = { id = 2099556764, name = "Collectionneur", emoji = "📒", desc = "Un pet suiveur de plus (4 au lieu de 3), des indices de silhouette dans la collection." },
@@ -482,6 +508,7 @@ function Config.rebirthCost(rb)
 	return 5e7 * 7 ^ rb
 end
 
+Config.CREST = { base = 1e12, growth = 2.2, max = 10 } -- Blason du Nid (puits de fin de partie, voir l'amélioration « crest »)
 Config.UPGRADES = {
 	{ key = "slots", name = "Emplacements", emoji = "🏠", max = 8, cost = function(l) return 500 * 6 ^ l end,
 		desc = function(l) return (4 + l) .. " → " .. (5 + l) .. " emplacements" end },
@@ -499,7 +526,20 @@ Config.UPGRADES = {
 		desc = function(l) return "Revenus +" .. (20 * l) .. "% → +" .. (20 * (l + 1)) .. "%" end },
 	{ key = "lock", name = "Verrou", emoji = "🔒", max = 6, cost = function(l) return 300 * 3.5 ^ l end,
 		desc = function(l) return "Œufs protégés " .. (Config.SHIELD_BASE + Config.SHIELD_PER_LEVEL * l) .. "s → " .. (Config.SHIELD_BASE + Config.SHIELD_PER_LEVEL * (l + 1)) .. "s" end },
+	-- ÉCONOMIE ET FINALITÉ (2026-12-14) : puits de FIN DE PARTIE, prestige SANS effet de jeu (ni revenu, ni chance, ni combat : non pay-to-win, aucune
+	-- spirale). Plafonné à Config.CREST.max niveaux ; affiché sur le panneau de la base (Config.crestText) ; survit à la renaissance. Coûts mesurés
+	-- par tools/sim_economy.py fin (premier niveau vers la fin du Grand Index, dernier en plusieurs mois de jeu actif) : audit/ECONOMIE_FINALITE.md.
+	{ key = "crest", name = "Blason du Nid", emoji = "🛡️", max = Config.CREST.max, cost = function(l) return Config.CREST.base * Config.CREST.growth ^ l end,
+		desc = function(l) return "Prestige seulement (aucun bonus) : blason " .. l .. " → " .. (l + 1) .. " sur ton panneau" end },
 }
+-- Texte ajouté au panneau de la base : vide au niveau 0.
+function Config.crestText(level)
+	local l = type(level) == "number" and level == level and math.floor(math.min(math.max(level, 0), Config.CREST.max)) or 0
+	if l <= 0 then
+		return ""
+	end
+	return " · Blason " .. l
+end
 
 function Config.upgrade(key)
 	for _, u in ipairs(Config.UPGRADES) do
@@ -616,7 +656,7 @@ end
 
 -- Sons : par défaut, sons intégrés au client Roblox (non vérifiés ici : si l'un manque, il reste simplement silencieux).
 -- Remplace "id" par un ID du Creator Store ("rbxassetid://123456") pour de vrais sons ; id = "" désactive le son. speed = hauteur, vol = volume.
--- Sons synthétiques du jeu (approuvés, rbxassetid://). Effets : volume 0,5 à 0,7 ; ambiances en boucle (loop = true) : 0,25 à 0,4.
+-- Sons synthétiques du jeu (approuvés, rbxassetid://). Effets : volume 0,5 à 0,7 ; boucles (loop = true) : 0,25 à 0,5. Ambiances (ambCastle, ambMeadow) gardées dans la liste approuvée mais plus jouées.
 Config.SOUNDS = {
 	hatch = { id = "rbxassetid://84390525214058", speed = 1.0, vol = 0.55 }, -- éclosion commune (pop)
 	rare = { id = "rbxassetid://111600385012831", speed = 1.0, vol = 0.6 },
@@ -634,8 +674,8 @@ Config.SOUNDS = {
 	ball = { id = "rbxassetid://93517357278251", speed = 1.0, vol = 0.5, loop = true }, -- près d'un boulet qui roule
 	fanfare = { id = "rbxassetid://126605194205875", speed = 1.0, vol = 0.7 },
 	levelup = { id = "rbxassetid://126605194205875", speed = 1.15, vol = 0.7 }, -- montée de niveau de la maison (même son que la fanfare, sans déclencher la cinématique du château)
-	ambCastle = { id = "rbxassetid://123273835786709", speed = 1.0, vol = 0.3, loop = true },
-	ambMeadow = { id = "rbxassetid://89353143614427", speed = 1.0, vol = 0.3, loop = true },
+	ambCastle = { id = "rbxassetid://123273835786709", speed = 1.0, vol = 0.3, loop = true }, -- approuvé, plus joué (ambiances coupées : Config.AMBIENT_LOOPS)
+	ambMeadow = { id = "rbxassetid://89353143614427", speed = 1.0, vol = 0.3, loop = true }, -- approuvé, plus joué (ambiances coupées : Config.AMBIENT_LOOPS)
 	steal = { id = "rbxasset://sounds/action_jump.mp3", speed = 1.5, vol = 0.5 },
 	caught = { id = "rbxasset://sounds/uuhhh.mp3", speed = 1.0, vol = 0.6 },
 	claim = { id = "rbxassetid://110088134711268", speed = 1.15, vol = 0.55 },
@@ -653,7 +693,7 @@ Config.SOUNDS = {
 	plume_ramassee = { id = "rbxassetid://118620801437766", speed = 1.0, vol = 0.55 }, -- ramassage d'une plume dorée
 	poule_glousse = { id = "rbxassetid://125679862476345", speed = 1.0, vol = 0.3 }, -- la Mère Poule parle (chaque page de dialogue), volume bas
 	secret_decouvert = { id = "rbxassetid://119606421875553", speed = 1.0, vol = 0.65 }, -- énigme réussie, secret de la carte, plume cachée repérée
-	-- Lot 10 : 37 sons approuvés (lot 28 de la gestion ; ne pas modifier ces identifiants). Correspondance : hatch_r1..r10 = éclosion par rareté (HatchFx),	-- atk_<type> = attaque (TypeFx), battle_* = intro et fin de combat, calendar_* = calendrier, belt_* = tapis (boucle atténuée par la distance), kiosk_ambience = kiosque central (lot 8B, Config.Map2.kiosk).
+	-- Lot 10 : 37 sons approuvés (lot 28 de la gestion ; ne pas modifier ces identifiants). Correspondance : hatch_r1..r10 = éclosion par rareté (HatchFx),	-- atk_<type> = attaque (TypeFx), battle_* = intro et fin de combat, calendar_* = calendrier, kiosk_ambience = kiosque central (lot 8B, Config.Map2.kiosk).
 	-- Les anciennes clés restent ; Config.SOUND_ALIAS redirige quelques anciennes clés vers les nouveaux sons (sans changer le nom de la clé jouée).
 	atk_ciel = { id = "rbxassetid://111809409022959", speed = 1.0, vol = 0.6 },
 	atk_eau = { id = "rbxassetid://126099928196969", speed = 1.0, vol = 0.6 },
@@ -667,8 +707,6 @@ Config.SOUNDS = {
 	battle_lose = { id = "rbxassetid://75714072353851", speed = 1.0, vol = 0.6 },
 	battle_start = { id = "rbxassetid://133857375212321", speed = 1.0, vol = 0.7 },
 	battle_win = { id = "rbxassetid://74841129152048", speed = 1.0, vol = 0.7 },
-	belt_buy = { id = "rbxassetid://73924816898255", speed = 1.0, vol = 0.6 },
-	belt_loop = { id = "rbxassetid://127299224836728", speed = 1.0, vol = 0.3, loop = true },
 	calendar_claim = { id = "rbxassetid://97907407134977", speed = 1.0, vol = 0.6 },
 	calendar_milestone = { id = "rbxassetid://134993322632871", speed = 1.0, vol = 0.7 },
 	calendar_open = { id = "rbxassetid://119109992802741", speed = 1.0, vol = 0.6 },
@@ -739,14 +777,7 @@ function Config.guardSoundKey(guardKind)
 	return guardKind == "dog" and "bark" or "growl"
 end
 
--- Ambiance en boucle : château ou prairie (dehors). Aucune avant que la carte soit prête (ready = false).
-Config.AMBIENT_LOOPS = false -- décision utilisateur : plus aucun son d'ambiance en boucle (oiseaux de la prairie, kiosque, château)
-function Config.ambienceKey(ready, inCastle)
-	if not ready or Config.AMBIENT_LOOPS == false then
-		return nil
-	end
-	return inCastle and "ambCastle" or "ambMeadow"
-end
+Config.AMBIENT_LOOPS = false -- décision utilisateur : plus aucun son d'ambiance en boucle (oiseaux de la prairie, kiosque, château) ; lu par Kiosk.build
 
 -- Volume d'une boucle localisée (lame, boulet) : plein près de la source, nul au-delà de maxDist (décroissance linéaire).
 function Config.loopFade(dist, maxDist)
@@ -762,7 +793,7 @@ end
 Config.PRODUCTS = {
 	InstantHatch = { id = 3734229329, robux = 49, name = "Éclosion instantanée", emoji = "⚡", desc = "Fait éclore tous tes œufs tout de suite." },
 	LuckPotion = { id = 3734229337, robux = 99, name = "Potion de pièces", emoji = "🧪", desc = "Revenus de pièces x2 pendant 15 min. Les durées s'ajoutent." },
-	StarterPack = { id = 3734229313, robux = 99, once = true, name = "Pack de départ", emoji = "🎁", desc = "Une seule fois : 20 000 pièces, 3 œufs Rares garantis (🐱 Chat, 🐶 Chien, 🦊 Renard) et 15 min de Double pièces." },
+	StarterPack = { id = 3734229313, robux = 99, once = true, name = "Pack de départ", emoji = "🎁", desc = "Une seule fois : 20 000 pièces, 3 œufs Rares garantis (Chat, Chien, Renard) et 15 min de Double pièces." },
 	ExclusiveEgg = { id = 3734229320, robux = 249, name = "Œuf Mythique", emoji = "🥚", eggTier = 6, desc = "Œuf Mythique GARANTI : avant de payer, tu choisis la créature précise (liste de la rareté ou trois créatures du jour) ; tu reçois exactement celle-là, taille Normale, sans mutation, niveau 1. Rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu)." },
 	-- Lot 9 : œufs de rareté FIXE à très haut prix (décision de l'utilisateur). Achat refusé (NotProcessedYet, rien n'est débité) si la base est
 	-- pleine, si le compte est restreint (PolicyService) ou tant que la rareté n'a aucune espèce publiée (Config.tierLive) : l'offre reste alors masquée.
@@ -771,9 +802,9 @@ Config.PRODUCTS = {
 	EggDivine = { id = 3736452072, robux = 6999, name = "Œuf Divin", emoji = "😇", eggTier = 10, desc = "Œuf Divin GARANTI : avant de payer, tu choisis la créature précise (liste de la rareté ou trois créatures du jour) ; tu reçois exactement celle-là, taille Normale, sans mutation, niveau 1. Rangé dans ta base, sinon ton sac, sinon le coffre de débordement (jamais perdu). Aucun bonus de combat." },
 	Revive = { id = 3734229323, robux = 49, name = "Relance immédiate", emoji = "💫", desc = "Au Château : repars aussitôt là où tu es tombé, pv rétablis, sans compter la défaite. Si l'offre a expiré : une Potion de pièces (revenus x2, 15 min) à la place." },
 	ServerLuck = { id = 3736121217, robux = 129, name = "Pluie de pièces pour tous", emoji = "🌧️", desc = "10 min : revenus de pièces x1,5 pour TOUS les joueurs du serveur. Ton nom est remercié. Durées cumulables." },
-	GoldenBelt = { id = 3736121227, robux = 99, name = "Tapis doré", emoji = "🌟", desc = "10 min : le tapis du marché livre un œuf toutes les 4 s au lieu de 5, pour tout le serveur (mêmes raretés que le tapis standard). Durées cumulables." },
-	RemoteSteal = { id = 3736121232, robux = 79, name = "Corbeau chipeur", emoji = "🐦‍⬛", desc = "1 jeton de vol à distance. Le corbeau tente de rapporter un œuf en incubation d'un joueur du serveur. La victime peut le chasser ; si ça échoue, ton jeton t'est rendu." },
-	RemoteStealPack = { id = 3736121238, robux = 199, name = "3 Corbeaux chipeurs", emoji = "🐦‍⬛", desc = "3 jetons de vol à distance." },
+	GoldenBelt = { id = 3736121227, robux = 99, name = "Ancienne pluie de pièces", emoji = "🌧️", desc = "Offre retirée de la vente. Un achat déjà payé est livré en pluie de pièces : 10 min de revenus x1,5 pour TOUS les joueurs du serveur." },
+	RemoteSteal = { id = 3736121232, robux = 79, name = "Corbeau chipeur", emoji = "🐦", desc = "1 jeton de vol à distance. Le corbeau tente de rapporter un œuf en incubation d'un joueur du serveur. La victime peut le chasser ; si ça échoue, ton jeton t'est rendu." },
+	RemoteStealPack = { id = 3736121238, robux = 199, name = "3 Corbeaux chipeurs", emoji = "🐦", desc = "3 jetons de vol à distance." },
 	-- Lot 9b : rattrapage d'UN jour manqué du calendrier (29 R$). ID 0 = à créer dans le Creator Hub (A_FAIRE_UTILISATEUR.md) : tant que l'ID vaut 0, l'achat est désactivé
 	-- (restent les deux rattrapages gratuits : jour de grâce et 3 missions). Livre un jeton de rattrapage (profil cal.catch), jamais un tirage au sort payant.
 	CalendarCatchup = { id = 3736695392, robux = 29, name = "Rattrapage du calendrier", emoji = "📅", desc = "Rattrape UN jour manqué du calendrier de 30 jours : tu en choisis le jour, la récompense est celle affichée sur la carte." },
@@ -791,15 +822,14 @@ Config.PRODUCTS = {
 	SeasonPremium = { name = "Passe de combat premium", emoji = "🏅", desc = "La piste premium de la saison en cours (paliers déjà atteints crédités une fois ; chaque œuf de la piste contient une créature précise, affichée sur son palier)." },
 	SeasonPremiumPlus = { name = "Passe de combat + 10 paliers", emoji = "🏅", desc = "Le passe premium de la saison et 10 paliers tout de suite." },
 	SeasonUpgradePlus = { name = "Passe de combat + (suite)", emoji = "🏅", desc = "Pour qui a déjà le premium de la saison : 10 paliers tout de suite." },
-	BundleLegend = { name = "Pack Légende", emoji = "🧰", desc = "🐉 Wyrm astral (Ultra Rare), 🦁 Lion, 🐯 Tigre et 🦄 Licorne (Légendaires) garantis, et 60 min de Double pièces." },
-	BundleRoyal = { name = "Coffre royal", emoji = "👑", desc = "👽 Alien, 🦑 Calmar stellaire (Ultra Rares), 🐲 Dragon, 🦖 T-Rex, 🐙 Kraken (Mythiques) garantis et le passe de combat premium de la saison." },
-	BundleRoyalNoPass = { name = "Coffre royal sans passe", emoji = "👑", desc = "Pour qui a déjà le passe premium : 👽 Alien, 🦑 Calmar stellaire, 🐲 Dragon, 🦖 T-Rex et 🐙 Kraken garantis." },
+	BundleLegend = { name = "Pack Légende", emoji = "🧰", desc = "Wyrm astral (Ultra Rare), Lion, Tigre et Licorne (Légendaires) garantis, et 60 min de Double pièces." },
+	BundleRoyal = { name = "Coffre royal", emoji = "👑", desc = "Alien, Calmar stellaire (Ultra Rares), Dragon, T-Rex, Kraken (Mythiques) garantis et le passe de combat premium de la saison." },
+	BundleRoyalNoPass = { name = "Coffre royal sans passe", emoji = "👑", desc = "Pour qui a déjà le passe premium : Alien, Calmar stellaire, Dragon, T-Rex et Kraken garantis." },
 }
 for n = 1, 6 do
 	Config.PRODUCTS["EmoteVictory" .. n] = { name = "Pose de victoire " .. n, emoji = ({ "🎉", "✌️", "💃", "🏆", "⭐", "🔥" })[n], desc = "Une pose jouée par ton personnage après une victoire. Purement visuelle." }
 end
 Config.STARTER_PACK = { coins = 20000, eggTier = 3, eggs = 3 }
-Config.EXCLUSIVE_EGG_TIER = 6
 Config.REVIVE = { offerSeconds = 20, iframes = 4 } -- offre de relance après une défaite au château (non bloquante), invulnérabilité après la relance
 Config.COIN_PACK_MINUTES = 20 -- lot 9 : sert aussi de taux de référence du Robux (20 min de revenu pour le prix du Sac de pièces, voir Config.PRICING)
 Config.COIN_PACK_MIN = 5000
@@ -808,12 +838,14 @@ Config.COIN_PACK_MIN = 5000
 -- par R$). `timeToAffordCoin` = temps de jeu actif pour GAGNER `coinCost` pièces, mesuré par tests/Economy.lua (médiane de 5 graines, roster projeté du
 -- lot 11) pour 3 profils : débutant (profil neuf), milieu (après 10 h de jeu), avancé (après 100 h) ; recalculé par tools/sim_economy.py prix et
 -- vérifié par tests/run.luau : pour le débutant, 4 x timeRobux <= timeToAffordCoin <= 12 x timeRobux (chaque graine). L'Exclusif n'a pas de
--- prix en pièces (jamais vendu en pièces) : hors règle, documenté. coinCost : prix boutique si la rareté y est vendue, sinon prix du tapis (x 0,6).
+-- prix en pièces (jamais vendu en pièces) : hors règle, documenté. coinCost = Config.EGG_PRICE de la rareté (recalibrage sans tapis : UNE seule source
+-- de vérité, le kiosque affiche exactement le prix de la boutique ; testé par tests/run.luau). Lot Mythique (2026-12-13) : temps mesurés dans le JEU RÉEL
+-- (boutique seule, opts.stream = false) et non plus sur le flux de référence retiré du jeu.
 Config.PRICING_REF = { secondsPerRobux = Config.COIN_PACK_MINUTES * 60 / Config.PRODUCTS.CoinPack.robux, minRatio = 4, maxRatio = 12 }
-Config.PRICING = {
-	ExclusiveEgg = { tier = 6, coinCost = 609975778, robuxCost = 249, where = "boutique", timeToAffordCoin = { beginner = 22750, mid = 6420, advanced = 420 } },
-	EggSecret = { tier = 8, coinCost = 45000000000, robuxCost = 1499, where = "tapis", timeToAffordCoin = { beginner = 179220, mid = 146340, advanced = 26220 } },
-	EggDivine = { tier = 10, coinCost = 1080000000000, robuxCost = 6999, where = "tapis", timeToAffordCoin = { beginner = 625440, mid = 589620, advanced = 293700 } },
+Config.PRICING = { -- 2026-12-14 : timeToAffordCoin recalculés (tools/sim_economy.py prix) après la courbe du début (économie et finalité)
+	ExclusiveEgg = { tier = 6, coinCost = Config.EGG_PRICE[6], robuxCost = 249, where = "boutique", timeToAffordCoin = { beginner = 17410, mid = 4050, advanced = 420 } },
+	EggSecret = { tier = 8, coinCost = Config.EGG_PRICE[8], robuxCost = 1499, where = "boutique", timeToAffordCoin = { beginner = 143210, mid = 110860, advanced = 35880 } },
+	EggDivine = { tier = 10, coinCost = Config.EGG_PRICE[10], robuxCost = 6999, where = "boutique", timeToAffordCoin = { beginner = 672180, mid = 636840, advanced = 407460 } },
 	EggExclusive = { tier = 9, coinCost = nil, robuxCost = 3499, where = "jamais en pièces", timeToAffordCoin = nil },
 }
 function Config.timeRobux(robux)
@@ -826,7 +858,7 @@ end
 Config.UNAVAILABLE_MESSAGE = "🛒 Cet achat n'est pas encore disponible. Reviens bientôt !"
 
 Config.LUCK_POTION_BONUS = 25
--- Lot 9 : plafond du CUMUL des bonus (tapis doré + tapis privé + potion + pass Chance + pluie de chance). `paidUp` = points d'amélioration payants
+-- Lot 9 : plafond du CUMUL des bonus (potion + pass Chance + pluie de chance). `paidUp` = points d'amélioration payants
 -- cumulés au plus (appliqué par le serveur dans Rules.upPoints) ; `gain` = gain de progression maximal mesuré par tests/Economy.lua (testé, +60 %).
 Config.BOOST_CAP = { paidUp = 30, gain = 0.6 }
 Config.LUCK_POTION_SECONDS = 900
@@ -998,14 +1030,14 @@ Config.Assets = {
 	textures = {
 		grass = { id = 122917279401510, tile = 8, targets = { { name = "Ground", faces = { "Top" } } } },
 		-- REFONTE (lot 2) : cibles renommées (A.6) : RiverNorth, BrookMill, BrookWillow, LakeMill, LakeWillow, Fountain, CastleMoat
-		water = { id = 72897294450066, tile = 10, transparency = 0.2, targets = { { name = "RiverNorth", faces = { "Top" } }, { name = "BrookMill", faces = { "Top" } }, { name = "BrookWillow", faces = { "Top" } }, { name = "LakeMill", faces = { "Top" } }, { name = "LakeWillow", faces = { "Top" } }, { name = "CastleMoat", faces = { "Top" } } } },
+		water = { id = 72897294450066, tile = 10, transparency = 0.2, targets = { { name = "RiverNorth", faces = { "Top" } }, { name = "BrookMill", faces = { "Top" } }, { name = "BrookWillow", faces = { "Top" } }, { name = "LakeMill", faces = { "Top" } }, { name = "LakeWillow", faces = { "Top" } }, { name = "FallBrook", faces = { "Top" } }, { name = "FallPool", faces = { "Top" } } } },
 		castleFloor = { id = 90865253086689, tile = 8, targets = { { prefix = "CastleFloor", faces = { "Top" } } } },
 		castleStone = { id = 87480813124386, tile = 6, targets = { { name = "CastleWall", faces = { "Left", "Right" } }, { name = "CourtWall", faces = { "Left", "Right" } } } },
 		wood = { id = 136082705365776, tile = 4, targets = { { name = "BridgePlank", faces = { "Top" } } } },
 		sand = { id = 83914325296472, tile = 8, targets = { { name = "LakeShore", faces = { "Right" } }, { name = "ArenaSand", faces = { "Right" } } } }, -- disques (cylindres) : face plate = Right
 		path = { id = 84243738566468, tile = 8, targets = { { name = "PathStone", faces = { "Top" } } } }, -- dalles des routes pavées (blocs) : face du dessus
 	},
-	textureOrder = { "grass", "water", "castleFloor", "castleStone", "wood", "sand", "path" },
+	textureOrder = { "grass", "water", "castleFloor", "castleStone", "wood", "sand" }, -- REFONTE V3 : plus de texture « path » (couleur identique sur toutes les faces des dalles)
 	textureMaxCount = 220,
 	groundBudgetParts = 600, groundMaxTiles = 120, -- dallage : Parts réelles (mesurées) et nombre de tuiles maximum
 	arenaBudgetParts = 500, -- pire cas de Parts des modèles Blender de l'arène (place, bancs, lampadaires, moulin, enclos)
@@ -1018,8 +1050,9 @@ Config.Assets = {
 	decorFallbackParts = 240, -- Parts procédurales de repli de ce décor (modèle absent, refusé ou trop lourd)
 	hubShopBudgetParts = 240, -- lot modèles texturés : boutique d'œufs, présentoirs, panneaux, caisses et étals de la place : coût MESURÉ (209 Parts), budget séparé, contrôlé à la pose (HubShop.build)
 	groveBudgetParts = 800, -- lot modèles texturés : bosquets (grove_*, clairière, lisière) posés d'un bloc, coût MESURÉ, budget SÉPARÉ (DecorData pool « groves »)
-	decorOff = { conveyor_belt = true }, -- mission Monde : plus aucun tapis (le carrousel d'œufs prend sa place) ; -- { famille = true } désactive une famille de DecorData (ex. { conveyor_belt = true, hub_dome = true })
+	decorOff = {}, -- { famille = true } désactive une famille de DecorData (ex. { hub_dome = true })
 	reliefBudgetParts = 700, -- falaises, cascades, îlots Blender : budget séparé, posé après la carte
+	reliefRow = false, -- PASSE 2 MONDE : la crête de falaises Blender au nord (posée en partie au-dessus du vide, cascades sans rivière) n'est plus posée
 	-- Arbres Blender (6 variantes) : hauteur cible de chacun (studs) ; variante choisie selon la zone (Placement.treeVariant), échelle ±15 %, rotation libre.
 	treeHeights = { tree_oak_a = 10, tree_oak_b = 10, tree_birch = 10, tree_pine = 11, tree_sakura = 10, tree_round = 8 },
 	treeScaleJitter = 0.15,
@@ -1047,9 +1080,10 @@ Config.Assets = {
 	guardHeights = { dog = 2.5, wolf = 3, bear = 5, knight = 4.5 }, -- hauteur en studs (= targetHeights)
 	propsMaxParts = { tree = 40, fir = 40, rock = 25, bush = 20, hut = 120, fence = 20, bridge = 30, fountain = 150, nest = 15 },
 	-- Nombre d'exemplaires posés sur la carte de la partie et hauteur en studs (le pont est mis à l'échelle sur sa longueur).
-	propsPlan = { tree = 12, fir = 5, rock = 10, bush = 10, hut = 3, fence = 12, bridge = 4 }, -- lot modèles texturés : 18 -> 12 arbres et 10 -> 5 sapins isolés, remplacés par des bosquets (groveBudgetParts)
+	propsPlan = { tree = 12, fir = 5, rock = 10, bush = 10, hut = 3, fence = 0, bridge = 0 }, -- PASSE 4 DÉCOR : bridge = 0 (le modèle de pont Blender n'est plus posé sur le pont procédural, voir bridgeModel) -- PASSE 2 MONDE : fence = 0 (les lignes de barrières dans les domaines doublaient les haies et chevauchaient meules et tombes) -- lot modèles texturés : 18 -> 12 arbres et 10 -> 5 sapins isolés, remplacés par des bosquets (groveBudgetParts)
 	propsHeight = { tree = 12, fir = 14, rock = 3.5, bush = 2.5, hut = 11, fence = 3, bridge = 1.5, fountain = 7, nest = 1.2 },
 	bridgeLength = 18,
+	bridgeModel = false, -- PASSE 4 DÉCOR : le modèle `props.bridge_rail` posé PAR-DESSUS le pont procédural (lisses croisées, planches décalées, rails au sol) n'est plus posé ; le pont est entièrement procédural (Shared/BridgeKit)
 	propsBudgetParts = 2600, -- pire cas (exemplaires x plafond de Parts) à ne jamais dépasser ; le placement s'arrête aussi au compte réel
 	smallDetail = 0.6, -- pièces dont la plus grande arête est inférieure : CastShadow = false
 	-- Décor du hub (modèles catalogue fournis par l'utilisateur) : chargés par Assets.loadDecor, placés selon Config.HubDecor. Le hub est déjà
@@ -1280,10 +1314,53 @@ Config.PET_HEIGHT_CAP = {
 	["Dragon de lave"] = 3.2, ["Léviathan"] = 3.2, ["Dragon de cristal"] = 3.2, ["Titan de l'orage"] = 3.2, ["Dragon céleste"] = 3.2,
 	["Baleine des étoiles"] = 3.2, ["Dragon squelette"] = 3.2, ["Minotaure"] = 3.2, ["Yéti"] = 3.2, ["Cerbère"] = 3.2, ["Manticore"] = 3.2,
 }
-function Config.petHeightCap(petIdx)
+-- LOT TAILLE (retour Studio « pets beaucoup trop grands ») : plafonds ABSOLUS par contexte, en studs, joueur R15 = 5. Source unique :
+--   base   : pets posés (maison, Parc des pets, salon du Château) : 2,5 (Commun, 50 %) -> 3,4 (Mythique et au-delà, 68 %), jamais > 3,5 (70 %) ;
+--   world  : pet posé ailleurs dans le monde (zone, enclos, galerie) : mêmes plafonds que « base » (lot taille 2 : avant 2,7 -> 4) ;
+--   follower : suiveur = followerK x la hauteur posée, puis plafond 2,0 (Commun, 40 %) -> 3,0 (60 %, Mythique et au-delà) (lot taille 2 : avant 2,7 -> 4).
+-- LOT TAILLE 2 (retour Studio « animaux trop gros », grenouille géante) : LARGEUR / PROFONDEUR (plus grande arête horizontale) <= spanK (1,3) x le
+-- plafond de hauteur du contexte (Config.petSpanCeiling) : la hauteur seule ne suffit pas pour les pets plats et larges (tortue, grenouille, éléphant).
+-- Combat, éclosion et vitrines (ViewportFrame, cadrés par leur caméra) gardent leurs propres règles (BattleLayout, Hatch3DPlan).
+-- RETOURS STUDIO 4 (« les pets sont TOUJOURS trop gros ») : plafonds du monde baissés de 25 % (posé 2,5 -> 1,9 Commun, 3,4 -> 2,55 Mythique et
+-- au-delà, jamais > 2,65 ; suiveur 2 -> 1,5 et 3 -> 2,25) ET hauteur posée dans le monde = hauteur cible x worldK (0,75) : les pets de taille Normale
+-- rapetissent aussi (avant, le plafond ne touchait que les grandes tailles). Proportions par rareté et par taille conservées (même facteur pour tous).
+-- shapeLow / shapeHigh / shapeMax : anciens plafonds, gardés pour la FORME de la courbe des tailles (Config.petTargetHeight, Config.petHeightCap) que
+-- lit aussi le combat (BattleLayout : hauteur de combat = hauteur cible x MODEL_K) : le combat ne change pas.
+Config.PET_CEILING = { player = 5, low = 1.9, high = 2.55, highTier = 6, baseMax = 2.65, followerLow = 1.5, followerHigh = 2.25, followerK = 0.45, spanK = 1.3,
+	worldK = 0.75, shapeLow = 2.5, shapeHigh = 3.4, shapeMax = 3.5 }
+function Config.petCeiling(ctx, tier)
+	local C = Config.PET_CEILING
+	local t = (type(tier) == "number" and tier == tier) and tier or 1
+	local k = math.min(math.max((t - 1) / math.max(C.highTier - 1, 1), 0), 1)
+	if ctx == "follower" then
+		return C.followerLow + (C.followerHigh - C.followerLow) * k
+	elseif ctx == "shape" then -- courbe des tailles (hors monde) : anciens plafonds
+		return math.min(C.shapeLow + (C.shapeHigh - C.shapeLow) * k, C.shapeMax)
+	end
+	return math.min(C.low + (C.high - C.low) * k, C.baseMax)
+end
+-- RETOURS STUDIO 4 : hauteur d'un pet POSÉ DANS LE MONDE (base, enclos, parc ; le suiveur en dérive) et son plafond d'espèce. Pur, testé.
+function Config.petWorldHeight(tier, sizeScale, petIdx)
+	local t = (type(tier) == "number" and tier == tier) and tier or 1
+	return math.min(Config.petTargetHeight(t, sizeScale, petIdx) * Config.PET_CEILING.worldK, Config.petCeiling("base", t))
+end
+function Config.petWorldCap(petIdx)
+	local def = type(petIdx) == "number" and Config.PETS[petIdx] or nil
+	return math.min(Config.petHeightCap(petIdx) * Config.PET_CEILING.worldK, Config.petCeiling("base", def and def.tier or 1))
+end
+-- LOT TAILLE 2 : plafond de LARGEUR / PROFONDEUR (studs) d'un pet dans un contexte = spanK x plafond de hauteur. Pur, testé.
+function Config.petSpanCeiling(ctx, tier)
+	return Config.PET_CEILING.spanK * Config.petCeiling(ctx, tier)
+end
+
+function Config.petHeightCap(petIdx, tier)
 	local H = Config.Assets.targetHeights
 	local def = type(petIdx) == "number" and Config.PETS[petIdx] or nil
 	local c = def and Config.PET_HEIGHT_CAP[def.name] or H.petHard
+	local t = tier or (def and def.tier) or nil
+	if t then -- lot taille : plafond de la rareté (Commun 2,5 ... Mythique et au-delà 3,4) ; RETOURS STUDIO 4 : courbe « shape » (monde : petWorldCap)
+		c = math.min(c, Config.petCeiling("shape", t))
+	end
 	return math.min(c, H.petHard)
 end
 
@@ -1299,7 +1376,7 @@ function Config.petTargetHeight(tier, sizeScale, petIdx)
 	local base = H.petMin + (H.petMax - H.petMin) * (t - 1) / (Config.TIER_COUNT - 1)
 	local k = (type(sizeScale) == "number" and sizeScale == sizeScale and sizeScale > 0) and sizeScale or 1
 	local raw = base * k
-	local cap = Config.petHeightCap(petIdx)
+	local cap = Config.petHeightCap(petIdx, t)
 	if raw > base then
 		local maxScale = 1
 		for _, z in ipairs(Config.SIZES) do
@@ -1323,6 +1400,31 @@ function Config.petEvolvedScale(petIdx, sizeScale)
 	end
 	local h = Config.petTargetHeight(def.tier, sizeScale, petIdx)
 	return math.max(1, math.min(k, Config.petHeightCap(petIdx) / h))
+end
+
+-- LOT TAILLE : FONCTION D'ÉCHELLE CENTRALE. Hauteur visée (studs) d'un pet dans un contexte : « base » (posé), « follower » (suiveur), « world ».
+-- form = 2 : forme évoluée (bornée par le plafond de l'espèce). Le résultat ne dépasse JAMAIS Config.petCeiling(ctx, rareté). Pur, testé.
+function Config.petHeight(ctx, petIdx, sizeScale, form)
+	local def = Config.PETS[petIdx]
+	local tier = def and def.tier or 1
+	local h = Config.petTargetHeight(tier, sizeScale, def and petIdx or nil) * Config.PET_CEILING.worldK -- RETOURS STUDIO 4 : hauteur du monde
+	if form == 2 and def then
+		h = h * Config.petEvolvedScale(petIdx, sizeScale)
+	end
+	if ctx == "follower" then
+		h = h * Config.PET_CEILING.followerK
+	end
+	return math.min(h, Config.petCeiling(ctx, tier))
+end
+
+-- LOT TAILLE 2 : diagnostic Studio (ServerScriptService/DebugTaille, jamais hors Studio) : UNE ligne par pet suiveur chargé, pour les maxLines premiers,
+-- « [Taille] <espèce> h=<hauteur> l=<largeur> ctx=<contexte> » (attributs WorldHeight / WorldSpan / SizeCtx posés par Builder). enabled = false : muet.
+Config.SIZE_DIAG = { enabled = true, maxLines = 6 }
+function Config.sizeDiagLine(species, h, span, ctx)
+	local function num(v)
+		return (type(v) == "number" and v == v) and string.format("%.2f", v) or "?"
+	end
+	return string.format("[Taille] %s h=%s l=%s ctx=%s", tostring(species or "?"), num(h), num(span), tostring(ctx or "?"))
 end
 
 -- Protection de l'œuf de rareté `tier` : Commun = nid à barrière, Rare/Épique = dôme de verre, Légendaire = cage, Mythique/Cosmique = cristaux.
@@ -1402,9 +1504,11 @@ Config.HubDecor = {
 -- Décor de village du HUB (lot scn_*) : { modèle, x, z, rotation (nil = face au centre), largeur forcée (nil = dimension par défaut) }. Placé après le décor
 -- procédural ; les arbres et fleurs procéduraux sous l'empreinte sont retirés. Mare procédurale : Config.HubPond.
 Config.HubPond = { x = -125, z = 30, w = 36, d = 18 }
+-- PASSE 4 DÉCOR : pont de bois procédural (Shared/BridgeKit) en travers de la mare, dans sa petite largeur ; culées sur l'herbe (|s| > d/2 + 1),
+-- pieux dans le fond. Remplace le modèle Blender scn_pont_pierre (40 studs, plus large que la mare, retiré de Config.HubScenery).
+Config.HubBridge = { x = -125, z = 30, axis = "NS", len = 26, w = 10, deckTop = 0.7, piles = { -4, 4 } }
 Config.HubScenery = {
 	{ "scn_ile_sakura", 130, 40 },
-	{ "scn_pont_pierre", -125, 30, 0 },
 	{ "scn_puits", -100, 75 },
 	{ "scn_maison_colombages", -150, -40 }, { "scn_maison_colombages", 155, -45 }, { "scn_maison_colombages", 95, 115 }, { "scn_maison_colombages", -95, 125 },
 	{ "scn_tour_cloche", 0, 165 },
@@ -1568,12 +1672,11 @@ end
 
 ---------------------------------------------------------------- Bannière de zone et promesse d'accueil
 Config.ZONE_BANNERS = {
-	arena = { title = "LA PLACE DU MARCHÉ", sub = "Le Grand Œuf, la halle et les portails", color = Color3.fromRGB(255, 210, 63) },
+	arena = { title = "LA PLACE DU MARCHÉ", sub = "Le Grand Œuf, la halle et les routes du royaume", color = Color3.fromRGB(255, 210, 63) },
 	gus = { title = "DOMAINE DE GUS", sub = "La ferme dorée : œufs communs et rares", color = Color3.fromRGB(255, 190, 70) },
 	mara = { title = "DOMAINE DE MARA", sub = "Les bois ensorcelés : œufs rares à légendaires", color = Color3.fromRGB(190, 120, 255) },
 	zed = { title = "CITADELLE DE ZED", sub = "La lave et l'obsidienne : œufs mythiques et cosmiques", color = Color3.fromRGB(255, 100, 60) },
 }
-Config.ZONE_BANNER_SECONDS = 2.6
 
 function Config.zoneBanner(key)
 	return Config.ZONE_BANNERS[key]
@@ -1590,10 +1693,10 @@ Config.TUTORIAL = {
 	{ id = "hatch3", stat = "hatched", goal = 4, text = "Fais éclore 4 œufs" },
 	{ id = "species3", stat = "species", goal = 3, text = "Découvre 3 espèces de pets" },
 }
--- Onboarding en 4 étapes (Config.ONBOARD2), chacune passable : 1 toucher son œuf (aller vers lui, le toucher, le voir éclore), 2 prendre l'œuf de bienvenue sur le
--- tapis (flèche vers (10, 0)), 3 le poser dans sa base, 4 chiper un œuf dans l'enclos sauvage (flèche vers (75, -105)). `nearEgg` : le joueur est près de sa base ;
+-- Onboarding en 4 étapes (Config.ONBOARD2), chacune passable : 1 toucher son œuf (aller vers lui, le toucher, le voir éclore), 2 l'œuf de bienvenue (posé dans
+-- la base : flèche vers la base), 3 le poser dans sa base, 4 chiper un œuf dans l'enclos sauvage (flèche vers (75, -105)). `nearEgg` : le joueur est près de sa base ;
 -- `remaining` : secondes avant l'éclosion ; `extra` = { stolen, carry, welcome } (état du serveur : welcome = wait / offered / taken / gone / none).
--- Retourne { index, total, text, target } (target : home / belt / wild) ou nil quand tout est fait.
+-- Retourne { index, total, text, target } (target : home / wild) ou nil quand tout est fait.
 function Config.onboarding(hatched, nearEgg, remaining, extra)
 	if type(hatched) ~= "number" then
 		return nil
@@ -1615,7 +1718,7 @@ function Config.onboarding(hatched, nearEgg, remaining, extra)
 		return { index = 3, total = #T, text = T[3], target = "home" }
 	end
 	if extra.welcome == "wait" or extra.welcome == "offered" then
-		return { index = 2, total = #T, text = T[2], target = "belt" }
+		return { index = 2, total = #T, text = T[2], target = "home" } -- l'œuf de bienvenue est posé dans la base
 	end
 	return { index = 4, total = #T, text = T[4], target = "wild" }
 end
@@ -1862,7 +1965,7 @@ Config.LORE = "Il y a longtemps, la Grande Couvée donnait vie à tout le royaum
 -- dérivée (bases orientées, chemins, eau, murs de rivière, portails, accessibilité) est calculée par le module pur MapGeo. Config.Map ne garde que
 -- les réglages qui ne sont pas de la géométrie (budgets, streaming, ambiances) : c'est l'alias conservé pour le code et les tests qui le lisent.
 Config.Map = {
-	groundSize = 900, -- côté du plus grand axe du sol d'herbe (900 x 700 : zone jouable 700 x 500 + décor de fond)
+	groundSize = 760, -- côté du plus grand axe du sol d'herbe (Map2.backdrop 520 x 760 : zone jouable 344 x 490 + lisière de collines basses, PASSE 2 MONDE)
 	ambienceRadius = 62, -- portée maximale d'une ambiance de territoire (rayon du territoire + 12, plafonné ici)
 	pedestals = true, -- piédestal hexagonal sous chaque emplacement
 	budgetParts = 1200, -- le serveur avertit au démarrage si la carte procédurale dépasse ce nombre de Parts (budget mobile) ; les modèles Blender ont leurs propres budgets
@@ -1903,20 +2006,6 @@ function Config.rivalHeight(i)
 		return c.h
 	end
 	return 0
-end
-
--- Poste (x, z) du gardien j sur `count` du rival i : les postes de tous ses territoires, dans l'ordre (Gus : NO puis SO).
-function Config.guardTerritory(i, j, count)
-	local k = 0
-	for _, t in ipairs(Config.rivalTerritories(i)) do
-		for _, p in ipairs(t.data.posts or {}) do
-			k = k + 1
-			if k == j then
-				return p[1], p[2]
-			end
-		end
-	end
-	return Config.rivalCenter(i)
 end
 
 -- Nom du dossier d'un territoire dans World : « Rival_<nom> » pour le premier territoire d'un rival, « Rival_<nom>_<clé> » pour les suivants,
@@ -1983,41 +2072,20 @@ function Config.compass(px, pz, lookX, lookZ, tx, tz)
 	return a, dist
 end
 
--- Voyage rapide (Config.TRAVEL2, plan A.4) : quatre portails sur la rose des portails de la place, un tapis de retour (vers la place) posé près de
--- chaque arrivée, et une arche « Retour à la base » par base sur la place. Attribut Dest d'un prompt : k > 0 = portail k ; 0 = retour à la place ;
--- -i = arche de la base i (seul son propriétaire l'utilise). Le serveur valide tout (voir Main.fastTravel).
-function Config.portalPad(k)
-	local h = Config.Map2.portalHub
-	return h.x0 + (k - 1) * h.gap, h.z
-end
-function Config.homeArch(i)
-	return -30 + (i - 1) * 15, 50
-end
--- Point d'arrivée d'une destination de voyage : 0 = la place (près de la rose des portails), k = arrivée du portail k.
-function Config.travelDest(dest)
+-- Retour Studio (refonte v3, « enlève les voyages rapides ») : plus de portails, de tapis de retour ni d'arches de base sur la place. Tout se rejoint
+-- à pied par les routes ; seul reste le bouton « Retour à ma base » du menu Plus (Main : actions.toBase, Config.HOME_RETURN) et le retour au hub.
+-- Cible de la boussole : 0 = la place (point sûr Map2.plazaArrival) ; i = entrée du premier territoire du rival i.
+function Config.compassPoint(dest)
 	if dest == 0 then
 		return Config.Map2.plazaArrival.x, Config.Map2.plazaArrival.z
-	end
-	local p = Config.TRAVEL2.portals[dest]
-	return p.to[1], p.to[2]
-end
--- Portail k débloqué au chapitre `chaptersDone` ?
-function Config.portalUnlocked(chaptersDone, k)
-	local p = Config.TRAVEL2.portals[k]
-	return p ~= nil and (chaptersDone or 0) >= (p.chapter or 0)
-end
--- Cible de la boussole : 0 = la place ; i = entrée du premier territoire du rival i (compatibilité : ancien nom conservé).
-function Config.travelPoint(dest)
-	if dest == 0 then
-		return Config.travelDest(0)
 	end
 	return Config.territoryEntry(Config.rivalTerritories(dest)[1].key)
 end
 -- Secrets : un lieu caché par domaine ; une récompense par jour et par secret (max(minCoins, revenus de `mins` minutes)).
 Config.SECRETS = {
-	{ id = "verger", name = "L'œuf d'or du verger", emoji = "🥇", x = -330, z = -25, mins = 4, minCoins = 1500, hint = "Au fond du bois de l'Ouest, derrière les champs de Gus, un verger oublié garde un trésor." },
-	{ id = "lanterne", name = "La lanterne de Mara", emoji = "🏮", x = 35, z = 125, mins = 6, minCoins = 4000, hint = "Au sud des bois de Mara, une lueur persiste là où personne ne va." },
-	{ id = "coeur", name = "Le cœur de lave", emoji = "🔥", x = 335, z = -165, mins = 8, minCoins = 9000, hint = "Sur le plateau du château, à l'est de la cour de Zed, un cœur brûlant attend." },
+	{ id = "verger", name = "L'œuf d'or du verger", emoji = "🥇", x = -158, z = -150, mins = 4, minCoins = 240, hint = "Au fond du bois de l'Ouest, derrière les champs de Gus, un verger oublié garde un trésor." },
+	{ id = "lanterne", name = "La lanterne de Mara", emoji = "🏮", x = -20, z = -300, mins = 6, minCoins = 360, hint = "Derrière les bois de Mara, au-delà de la rivière, une lueur persiste là où personne ne va." },
+	{ id = "coeur", name = "Le cœur de lave", emoji = "🔥", x = 130, z = -245, mins = 8, minCoins = 480, hint = "Sur le plateau du château, à l'est de la cour de Zed, un cœur brûlant attend." },
 }
 
 function Config.secret(id)
@@ -2050,20 +2118,21 @@ Config.RANKS = {
 }
 
 -- Histoire : suite de chapitres. type = hatch | steal | train (secondes) | species (espèces découvertes) | tier (pet de rareté >= `tier` obtenu)
--- | mut (pet muté obtenu) | puzzle (énigme du jour résolue) | rebirth. `rival` : ne compte que les vols chez ce rival. Récompense = max(coins, revenus de `mins` minutes).
+-- | mut (pet muté obtenu) | puzzle (énigme du jour résolue) | rebirth. `rival` : ne compte que les vols chez ce rival. Récompense = max(coins, revenus de `mins` minutes). Retours Studio 4 : planchers des
+-- chapitres 5 à 12 ramenés à la règle unique (mins x 60 x REWARD_RULE.floorRate ; anciens 2 000 à 300 000 fixes, dont « Chipeur confirmé » 25 000).
 Config.STORY = {
-	{ title = "L'œuf d'argent", text = "Le Grand Nid s'est brisé, mais un dernier œuf dort dans ta base. Fais-le éclore : touche-le pour l'aider !", type = "hatch", goal = 1, coins = 100, mins = 0 },
-	{ title = "Premier larcin", text = "Les brigands de Gus gardent des œufs au nord. Maintiens le bouton devant un nid pour en chiper un, puis rapporte-le chez toi.", type = "steal", goal = 1, coins = 250, mins = 0 },
-	{ title = "Souffle court", text = "Les chiens de garde courent vite. Entraîne-toi sur la piste d'entraînement de la place : plus tu es rapide, plus tu es libre.", type = "train", goal = 45, coins = 500, mins = 1 },
-	{ title = "Le petit cabinet", text = "Un vrai Chipeur collectionne. Découvre 3 espèces différentes : chaque série de 3 augmente tes revenus pour toujours.", type = "species", goal = 3, coins = 800, mins = 2 },
-	{ title = "La Dame Mara", text = "Le domaine de Mara s'ouvre à toi. Ses œufs sont épiques, mais son loup est plus rapide que le chien de Gus. Chipe 5 œufs chez elle.", type = "steal", goal = 5, rival = 2, coins = 2000, mins = 5 },
-	{ title = "Éclat épique", text = "Fais éclore un pet Épique ou mieux. Les œufs plus rares donnent plus souvent des pets plus rares.", type = "tier", goal = 1, tier = 4, coins = 5000, mins = 8 },
-	{ title = "Mutation !", text = "La Citadelle de Zed est ouverte. Mais d'abord, un miracle : fais éclore un pet muté (Doré, Néon, Arc-en-ciel ou Alien).", type = "mut", goal = 1, coins = 10000, mins = 10 },
-	{ title = "Le murmure des runes", text = "Les runes du Grand Œuf s'éveillent chaque jour. Lis l'énigme de Mère Poule (Missions > Énigme), tourne les 4 runes autour du Grand Œuf (à l'est de la place), puis touche-le pour valider.", type = "puzzle", goal = 1, coins = 15000, mins = 12 },
-	{ title = "Chipeur confirmé", text = "Ta réputation grandit. Chipe 15 œufs au total, chez les rivaux ou chez d'autres Chipeurs.", type = "steal", goal = 15, coins = 25000, mins = 15 },
-	{ title = "Le Roi Zed", text = "Zed garde les meilleurs œufs, dont les Cosmiques. Son ours ne rigole pas. Chipe 8 œufs dans sa citadelle.", type = "steal", goal = 8, rival = 3, coins = 60000, mins = 20 },
-	{ title = "Légende vivante", text = "Fais éclore un pet Mythique : l'œuf du Dragon n'est plus loin.", type = "tier", goal = 1, tier = 6, coins = 150000, mins = 30 },
-	{ title = "Le Grand Nid s'éveille", text = "Le Nid est prêt à renaître. Renais une fois pour le reconstruire, plus fort, et deviens Roi des Couvées !", type = "rebirth", goal = 1, coins = 300000, mins = 45 },
+	{ title = "L'œuf d'argent", text = "Le Grand Nid s'est brisé, mais un dernier œuf dort dans ta base. Fais-le éclore : touche-le pour l'aider !", type = "hatch", goal = 1, coins = 25, mins = 0 },
+	{ title = "Premier larcin", text = "Les brigands de Gus gardent des œufs au nord. Maintiens le bouton devant un nid pour en chiper un, puis rapporte-le chez toi.", type = "steal", goal = 1, coins = 50, mins = 0 },
+	{ title = "Souffle court", text = "Les chiens de garde courent vite. Entraîne-toi sur la piste d'entraînement de la place : plus tu es rapide, plus tu es libre.", type = "train", goal = 45, coins = 60, mins = 1 },
+	{ title = "Le petit cabinet", text = "Un vrai Chipeur collectionne. Découvre 3 espèces différentes : chaque série de 3 augmente tes revenus pour toujours.", type = "species", goal = 3, coins = 120, mins = 2 },
+	{ title = "La Dame Mara", text = "Le domaine de Mara s'ouvre à toi. Ses œufs sont épiques, mais son loup est plus rapide que le chien de Gus. Chipe 5 œufs chez elle.", type = "steal", goal = 5, rival = 2, coins = 300, mins = 5 },
+	{ title = "Éclat épique", text = "Fais éclore un pet Épique ou mieux. Les œufs plus rares donnent plus souvent des pets plus rares.", type = "tier", goal = 1, tier = 4, coins = 480, mins = 8 },
+	{ title = "Mutation !", text = "La Citadelle de Zed est ouverte. Mais d'abord, un miracle : fais éclore un pet muté (Doré, Néon, Arc-en-ciel ou Alien).", type = "mut", goal = 1, coins = 600, mins = 10 },
+	{ title = "Le murmure des runes", text = "Les runes du Grand Œuf s'éveillent chaque jour. Lis l'énigme de Mère Poule (Missions > Énigme), tourne les 4 runes autour du Grand Œuf (à l'est de la place), puis touche-le pour valider.", type = "puzzle", goal = 1, coins = 720, mins = 12 },
+	{ title = "Chipeur confirmé", text = "Ta réputation grandit. Chipe 15 œufs au total, chez les rivaux ou chez d'autres Chipeurs.", type = "steal", goal = 15, coins = 900, mins = 15 },
+	{ title = "Le Roi Zed", text = "Zed garde les meilleurs œufs, dont les Cosmiques. Son ours ne rigole pas. Chipe 8 œufs dans sa citadelle.", type = "steal", goal = 8, rival = 3, coins = 1200, mins = 20 },
+	{ title = "Légende vivante", text = "Fais éclore un pet Mythique : l'œuf du Dragon n'est plus loin.", type = "tier", goal = 1, tier = 6, coins = 1800, mins = 30 },
+	{ title = "Le Grand Nid s'éveille", text = "Le Nid est prêt à renaître. Renais une fois pour le reconstruire, plus fort, et deviens Roi des Couvées !", type = "rebirth", goal = 1, coins = 2700, mins = 45 },
 }
 
 Config.COLLECTION_STEP = 3 -- tous les 3 espèces découvertes...
@@ -2078,7 +2147,8 @@ Config.TOWER = { floors = 45, tiers = { 1, 2, 3, 4, 5, 6, 7, 8, 10 }, teamSize =
 -- récompense de fin de saison selon le palier de trophées atteint ; 10 combats classés par jour. Aucun achat ne touche à la force des pets.
 Config.PVP = {
 	seasonSeconds = 7 * 86400, dailyFights = 10, winBase = 25, winMin = 10, winMax = 40, loss = 15, start = 0,
-	rewards = { { trophies = 100, coins = 5000, eggTier = 3 }, { trophies = 300, coins = 25000, eggTier = 4 }, { trophies = 600, coins = 100000, eggTier = 5, potion = true }, { trophies = 1000, coins = 400000, eggTier = 6, potion = true } },
+	-- retours Studio 4 : pièces de fin de saison en MINUTES DE REVENU (`mins`, Config.seasonCoins) au lieu de 5 000 / 25 000 / 100 000 / 400 000 fixes
+	rewards = { { trophies = 100, mins = 10, eggTier = 3 }, { trophies = 300, mins = 20, eggTier = 4 }, { trophies = 600, mins = 45, eggTier = 5, potion = true }, { trophies = 1000, mins = 90, eggTier = 6, potion = true } },
 }
 -- Lot 13 (E.2) : duel local amical (même serveur, sable du colisée, aucun trophée). Règles dans ReplicatedStorage/Duel.lua.
 Config.DUEL = { range = 30, requestTimeout = 20, sameTargetCooldown = 120, rewardedPerDay = 10, samePairRewardedPerDay = 3, turnSeconds = 10, afkTurnsToForfeit = 2, coinsWinMins = 1, coinsLoseMins = 0.25,
@@ -2095,8 +2165,8 @@ Config.LEAGUES = {
 Config.LEAGUE_SEASON = {
 	resetAbove = 300, resetFactor = 0.6,
 	rewards = {
-		{ trophies = 100, coins = 5000, eggTier = 3 }, { trophies = 300, coins = 25000, eggTier = 4 }, { trophies = 600, coins = 100000, eggTier = 5, potion = true },
-		{ trophies = 1000, coins = 400000, eggTier = 6, potion = true }, { trophies = 1500, coins = 0, eggName = "Mythique", potionSeconds = 30 * 60, title = "Champion de la saison" },
+		{ trophies = 100, mins = 10, eggTier = 3 }, { trophies = 300, mins = 20, eggTier = 4 }, { trophies = 600, mins = 45, eggTier = 5, potion = true },
+		{ trophies = 1000, mins = 90, eggTier = 6, potion = true }, { trophies = 1500, coins = 0, eggName = "Mythique", potionSeconds = 30 * 60, title = "Champion de la saison" },
 	},
 	-- Palier 1500 (décision de l'utilisateur, 2026-11-27) : 1 œuf Mythique (rareté retrouvée par son NOM dans Config.TIERS, aucun rang en dur) + potion de chance 30 min,
 	-- sans pièces. L'œuf passe par Lot7.L16.storeEgg (place libre -> sac d'œufs -> coffre de débordement : jamais perdu, un seul crédit).
@@ -2117,6 +2187,16 @@ end
 function Config.pvpGain(mine, theirs)
 	return math.min(Config.PVP.winMax, math.max(Config.PVP.winMin, Config.PVP.winBase + math.floor((theirs - mine) / 10)))
 end
+-- Pièces d'un palier de saison : `mins` minutes de revenu (règle unique Config.rewardCoins) ; ancien format `coins` fixe encore lu (repli), 0 sinon.
+function Config.seasonCoins(r, income)
+	if type(r) ~= "table" then
+		return 0
+	end
+	if type(r.mins) == "number" and r.mins > 0 then
+		return Config.rewardCoins(r.mins * 60, income)
+	end
+	return math.max(0, math.floor(tonumber(r.coins) or 0))
+end
 function Config.pvpSeasonReward(trophies)
 	local best
 	for _, r in ipairs(Config.PVP.rewards) do
@@ -2129,10 +2209,11 @@ end
 -- LOT 14 (E.3) : classé EN DIRECT (file MemoryStore, serveur réservé « ranked »). Règles pures : ReplicatedStorage/Shared/Ranked ; transport : PvpLive.
 -- `enabled` = interrupteur maître (false tant que le test réel à 2 comptes n'est pas fait) ; même activé, la file reste FERMÉE sous `minCCU` joueurs
 -- simultanés dans l'expérience (le bouton propose alors directement le classé asynchrone). Durées en secondes.
+-- waitMatch (audit 2, M2) : l'arène attend au moins jusqu'à création du match + waitMatch (chargement du profil du second joueur).
 Config.PVP_LIVE = {
 	enabled = false, minCCU = 60, ccuPublish = 30, ccuTtl = 75,
 	queueTtl = 90, refresh = 10, leaderTtl = 10, leaderEvery = 3, pollTicket = 2, ticketTtl = 30, matchTtl = 300, scan = 200,
-	waitArena = 25, fallbackAfter = 45, turnSeconds = 10, teleportRetries = 2, teleportRetryDelay = 3,
+	waitArena = 25, waitMatch = 45, fallbackAfter = 45, turnSeconds = 10, teleportRetries = 2, teleportRetryDelay = 3,
 	dailyFights = 15, dailyTrophyCap = 300, minTurnsForGain = 3, rematchCooldown = 3600, peerWindow = 600, recentMax = 20, peersMax = 20,
 	trophyWindow = { base = 100, step = 50, every = 10, max = 400 },
 	power = { lo = 0.75, hi = 1.33, wideAfter = 30, wideLo = 0.6, wideHi = 1.67 },
@@ -2223,12 +2304,19 @@ Config.VFX = { quality = nil }
 
 -- Masquage des zones éloignées (client, sans StreamingEnabled) : masquées au-delà de cullAt studs du bord d'un domaine, réaffichées sous showAt.
 Config.Culling = { enabled = true, cullAt = 170, showAt = 140, interval = 1, batch = 150, refresh = 20 }
+-- Niveau de détail des animations locales (Culling.lodDue) : sous `near` studs de la caméra, chaque image ; jusqu'à `far`, une image sur `every` ; au-delà, figé.
+-- near = 90 couvre la vue de jeu normale (caméra à ~15-40 studs du personnage) ; far = 220 dépasse cullAt (170 du bord d'un domaine : déjà masqué au-delà).
+Config.AnimLod = { near = 90, far = 220, every = 4 }
 
--- Diagnostic des modèles Blender : petit « Blender N/M » en bas à gauche (hub et partie) et rapport complet par F3. À repasser à false après le test.
+-- Diagnostic des modèles Blender : rapport imprimé dans l'Output SEULEMENT en Studio ou avec DEBUG_LOG = true (AssetReportUi.shouldPrint +
+-- DebugLog.enabled). Refonte v3 : plus aucune étiquette « Blender N/M » à l'écran (hub et partie, même en Studio).
 -- A9 : forceHatch = rareté (1 à 10) imposée à CHAQUE éclosion, pour voir les 10 animations et les espèces Secret / Exclusif / Divin dans Studio
 -- (acceptation du lot 10, test 3 du lot 11). DÉSACTIVÉ par défaut (false) et SANS EFFET en production : le serveur ne le lit qu'avec
 -- RunService:IsStudio() (Config.debugForceTier). Avec lui, toutes les fenêtres d'espèces d'événement sont ouvertes (A5) pour tester l'Exclusif.
 Config.Debug = { AssetReport = true, forceHatch = false }
+-- Journal de diagnostic (DebugLog) : les lignes d'information du démarrage ([Assets], [Textures], [Spawn], [Hub]...) s'affichent toujours en Studio,
+-- et en ligne SEULEMENT avec true (serveur à diagnostiquer). Les warn des vrais problèmes (modèle refusé, budget dépassé...) restent toujours affichés.
+Config.DEBUG_LOG = false
 -- Rareté imposée par Debug.forceHatch, ou nil : seulement si isStudio == true et si la valeur est une rareté publiée (entier 1..TIER_COUNT).
 function Config.debugForceTier(isStudio)
 	local f = type(Config.Debug) == "table" and Config.Debug.forceHatch or nil
@@ -2261,10 +2349,6 @@ function Config.contactLines()
 	return { Config.CONTACT.line, Config.CONTACT.hint, Config.CONTACT.note }
 end
 
--- Mini-carte (coin droit) : activable par le bouton 🗺 ; `radius` studs du centre au bord, `size` pixels, `hz` mises à jour par seconde (faible : mobile).
-Config.MINIMAP = { enabled = false, -- décision utilisateur : pas de minimap
-	 radius = 260, size = 112, sizeSmall = 84, hz = 4, guardRange = 90, maxDots = 24 }
-
 Config.HUD = {
 	debugStats = false, -- compteur FPS / ping / Parts affiché en haut (F3 l'affiche ou le masque en jeu)
 	objective = true, -- carte « objectif en cours » (chapitre de l'histoire) sous les compteurs
@@ -2293,8 +2377,9 @@ end
 Config.RUNES = { "🔥", "🌊", "🌿", "⭐" }
 Config.RUNE_DIRECTIONS = { "Nord", "Est", "Sud", "Ouest" }
 Config.RUNE_LOCK_SECONDS = 6 -- pause après une mauvaise combinaison (empêche d'essayer au hasard en boucle)
-Config.PUZZLE_EGG_TIER = 4 -- récompense : un œuf Épique (ou son prix en pièces si la base est pleine)
-Config.PUZZLE_MINS = 10 -- + pièces : max(2000, 10 minutes de revenus)
+Config.PUZZLE_EGG_TIER = 3 -- récompense : un œuf Rare (décision : l'Épique avançait trop le premier Épique) (ou son prix en pièces si la base est pleine)
+Config.PUZZLE_MINS = 10 -- + pièces : max(PUZZLE_FLOOR, 10 minutes de revenus)
+Config.PUZZLE_FLOOR = 300 -- 2026-12-13 (retour Studio : 50 000 pièces en 5 min) : plancher 2 000 -> 300, voir EARLY_ECONOMY
 
 local RUNE_CLUES = {
 	{ "ce qui danse et brûle", "la flamme qui crépite", "ce qui réchauffe et consume" },
@@ -2340,11 +2425,69 @@ function Config.riddleFor(day)
 end
 
 function Config.puzzleCoins(income)
-	return math.floor(math.max(2000, income * Config.PUZZLE_MINS * 60))
+	return math.floor(math.max(Config.PUZZLE_FLOOR, income * Config.PUZZLE_MINS * 60))
+end
+
+---------------------------------------------------------------- Grand Index (ÉCONOMIE ET FINALITÉ, 2026-12-14, audit/ECONOMIE_FINALITE.md)
+-- But à long terme du joueur : compléter le Grand Index = toutes les espèces OBTENABLES EN PIÈCES (hors espèces d'événement, hors raretés jamais
+-- vendues en pièces : Exclusif). Aucune espèce payante ni limitée dans le temps n'est exigée (non pay-to-win, pas de FOMO). Paliers = 25 / 50 / 75 /
+-- 100 % de ce total, portés par le succès « index » (Config.ACHIEVEMENTS : réclamation serveur, titres, récompense Config.achReward). Les dernières
+-- espèces Secret et Divin demandent plusieurs œufs (tirage d'espèce uniforme) : c'est le PUITS de fin de partie, prix fixes de la boutique.
+-- targetHours : bandes mesurées par tools/sim_economy.py fin (bestiaire réel, couveuse de collection) et vérifiées par tests/economie_fin.luau.
+-- shares : 38 / 61 / 79 / 100 % (86 espèces depuis le 2026-12-16, Divins #75 / #76 devenus exclusifs à leur événement -> 33 / 53 / 68 / 86 ; avant : 88 -> 34 / 54 / 70 / 88) : un palier dans la 1re session, le 1er jour, la 1re semaine, en 2 à 3 semaines.
+-- targetHours : bandes de la MÉDIANE (heures de jeu actif) mesurées sur le joueur de référence (Economy.refOpts + couveuse de collection).
+Config.INDEX = { shares = { 0.38, 0.61, 0.79, 1 }, targetHours = { { 0.25, 1 }, { 4, 16 }, { 48, 168 }, { 240, 600 } } }
+-- 2026-12-16 : DÉFI DES ESPÈCES DU JOUR (ReplicatedStorage/DailyDex, serveur autoritaire) : 3 espèces du Grand Index d'une rareté INFÉRIEURE à la meilleure
+-- rareté découverte (œuf <= budgetSeconds de revenu, au plus maxTier), rotation par jour UTC du serveur ; réussi par 1 de ces espèces ou `guarantee` éclosions
+-- de la rareté cible ou mieux ; récompense versée d'office = pièces d'une mission du jour (rewardIncomeSeconds de revenu, plancher QUEST_FLOOR) + 1 œuf de la
+-- rareté cible. Proposé après le tutoriel et minPlayed secondes de jeu (après l'œuf Épique offert à 270 s) : courbe d'accroche inchangée.
+Config.DAILY_DEX = { picks = 3, guarantee = 5, budgetSeconds = 600, maxTier = 8, minPlayed = 360, rewardIncomeSeconds = 150 }
+-- Espèce comptée au Grand Index (indice de Config.PETS) : pas d'étiquette d'événement, rareté vendue en pièces dans la boutique.
+function Config.indexSpecies(p)
+	local def = type(p) == "number" and Config.PETS[p] or nil
+	if type(def) ~= "table" or def.event ~= nil then
+		return false
+	end
+	local price = Config.EGG_PRICE[def.tier]
+	return type(price) == "number" and price > 0
+end
+function Config.indexTotal()
+	local n = 0
+	for i = 1, #Config.PETS do
+		if Config.indexSpecies(i) then
+			n = n + 1
+		end
+	end
+	return n
+end
+-- Nombre d'espèces du Grand Index découvertes ; dex = profil.dex ({ ["indice"] = { n, b } }, clés texte) ; entrée invalide = 0.
+function Config.indexCount(dex)
+	local n = 0
+	if type(dex) ~= "table" then
+		return 0
+	end
+	for i = 1, #Config.PETS do
+		if dex[tostring(i)] ~= nil and Config.indexSpecies(i) then
+			n = n + 1
+		end
+	end
+	return n
+end
+-- Seuils des paliers (strictement croissants, dernier = total). Calculés au chargement, après le bestiaire.
+function Config.indexGoals()
+	local total = Config.indexTotal()
+	local out, prev = {}, 0
+	for i, sh in ipairs(Config.INDEX.shares) do
+		local g = (i == #Config.INDEX.shares) and total or math.ceil(total * sh)
+		g = math.max(g, prev + 1)
+		out[i] = g
+		prev = g
+	end
+	return out
 end
 
 ---------------------------------------------------------------- Succès à paliers (récompenses permanentes de progression)
--- stat : hatched | stolen | species | rb | puzzles. goals : seuils des paliers successifs.
+-- stat : hatched | stolen | species | rb | puzzles | tower | index. goals : seuils des paliers successifs.
 Config.ACHIEVEMENTS = {
 	{ id = "hatched", name = "Éleveur", emoji = "🐣", stat = "hatched", unit = "œufs éclos", goals = { 10, 50, 250, 1000 } },
 	{ id = "stolen", name = "Chipeur", emoji = "🧤", stat = "stolen", unit = "œufs chipés", goals = { 10, 50, 200, 800 } },
@@ -2352,8 +2495,9 @@ Config.ACHIEVEMENTS = {
 	{ id = "rebirth", name = "Renaissant", emoji = "🌅", stat = "rb", unit = "renaissances", goals = { 1, 2, 4, 8 } },
 	{ id = "tower", name = "Dresseur", emoji = "⚔️", stat = "tower", unit = "étages de la tour", goals = { 5, 10, 20, 30 } },
 	{ id = "puzzle", name = "Déchiffreur", emoji = "🔮", stat = "puzzles", unit = "énigmes résolues", goals = { 1, 5, 15, 40 } },
+	{ id = "index", name = "Grand Index", emoji = "📖", stat = "index", unit = "espèces du Grand Index", goals = Config.indexGoals() }, -- 2026-12-14 : finalité (Config.INDEX)
 }
-Config.ACH_REWARD = { coins = { 500, 5000, 50000, 500000 }, mins = { 1, 5, 20, 60 } }
+Config.ACH_REWARD = { coins = { 60, 300, 1200, 3600 }, mins = { 1, 5, 20, 60 } } -- retours Studio 4 : planchers = mins x 60 x REWARD_RULE.floorRate (anciens 100 / 1 500 / 50 000 / 500 000 : 500 000 pièces pour un succès réussi tôt) -- 2026-12-13 : planchers des paliers 1 et 2 : 500 -> 100, 5 000 -> 1 500 (EARLY_ECONOMY)
 
 function Config.achievement(id)
 	for _, a in ipairs(Config.ACHIEVEMENTS) do
@@ -2416,12 +2560,9 @@ function Config.eggContentText(r, upPoints)
 	return string.format("%s : 100%% %s", t.name, t.name)
 end
 
--- « Commun 75 % · Rare 14 % ... » pour une table de tapis (« normal » ou « golden ») : poids EFFECTIFS (raretés non publiées reportées).
-function Config.beltOddsText(kind)
-	if kind == "golden" then
-		kind = "normal" -- lot 18 : le tapis doré (payant) ne change plus les raretés, seulement la cadence : table affichée = table standard
-	end
-	local w, out = Config.foldWeights(Config.BELT.weights[kind]), {}
+-- « Commun 75 % · Rare 14 % ... » pour la table de rareté STANDARD (Config.ODDS.STANDARD) : poids EFFECTIFS (raretés non publiées reportées).
+function Config.standardOddsText()
+	local w, out = Config.foldWeights(Config.ODDS.STANDARD), {}
 	for i, t in ipairs(Config.TIERS) do
 		if w[i] > 0 then
 			out[#out + 1] = string.format("%s %s%%", t.name, tostring(math.floor(w[i] * 100 + 0.5) / 100))
@@ -2442,66 +2583,139 @@ function Config.oddsText()
 		end
 		return table.concat(out, " · ")
 	end
-	return "🎲 Probabilités de base. L'œuf annoncé fixe la rareté du pet. Seule exception : " .. Config.UPGRADE.base .. "% de chances d'une amélioration d'un cran, signalée « AMÉLIORÉ ! » (Trèfle, événements, Pass Chance et Potion augmentent cette part, plafonnée à 70%). Jamais de rareté inférieure. Par œuf : " .. Config.eggOddsText() .. " Rareté des œufs du tapis du marché (standard) : " .. Config.beltOddsText("normal") .. " Mutations : "
-		.. pct(Config.MUTS, "Aucune") .. " (le Biome Alien multiplie la mutation Alien par 5). Chaque espèce n'a que les variantes qui existent pour elle (créatures mythiques : normal ou doré) : la part totale de mutation reste la même, répartie sur ses variantes. Tailles : " .. pct(Config.SIZES, "Normal") .. "."
+	return "🎲 Probabilités de base. L'œuf annoncé fixe la rareté du pet. Seule exception : " .. Config.UPGRADE.base .. "% de chances d'une amélioration d'un cran, signalée « AMÉLIORÉ ! » (Trèfle, Pluie de chance, Pass Chance et Potion augmentent cette part, plafonnée à 70%). Jamais de rareté inférieure. Par œuf : " .. Config.eggOddsText() .. " Rareté de base (table standard) : " .. Config.standardOddsText() .. " Mutations : "
+		.. pct(Config.MUTS, "Aucune") .. ". Chaque espèce n'a que les variantes qui existent pour elle (créatures mythiques : normal ou doré) : la part totale de mutation reste la même, répartie sur ses variantes. Tailles : " .. pct(Config.SIZES, "Normal") .. "."
 end
 
----------------------------------------------------------------- REFONTE (lot 1) : tables de données de la nouvelle carte, du tapis, des territoires, de l'énigme
+---------------------------------------------------------------- REFONTE (lot 1) : tables de données de la nouvelle carte, des territoires, de l'énigme
 -- Source : obsidian-studio/Jeux/REFONTE_CHIPE_OEUFS.md. Nord = -Z, Est = +X, marche de référence 16 studs/s. Ces tables sont des DONNÉES : les lots suivants les branchent.
 
--- A. Nouvelle carte 700 x 500 (remplace Config.Map au lot 2 ; Config.Map reste lu par les tests existants jusque-là).
-Config.Map2 = {
-	bounds = { x0 = -350, x1 = 350, z0 = -250, z1 = 250 }, backdrop = { w = 900, d = 700 }, pathHalf = 5, dirtHalf = 3,
-	plaza = { x = 0, z = 0, r = 60 }, hall = { x = -40, z = 0, r = 18, h = 30 }, fountain = { x = 10, z = -38, r = 7 },
-	belt = { x0 = -22, x1 = 38, z = 0, width = 8, height = 2, bin = { x = 42, z = 0 } },
-	stalls = { { x = -35, z = 38 }, { x = 5, z = 42 }, { x = 40, z = 36 } },
-	kiosk = { x = 14, z = 22, r = 12 }, -- lot 8B : kiosque central (Kiosk.lua, KioskData.CENTER) ; r = rayon d'exclusion du décor (socle 7,7 + circulation), ambiance kiosk_ambience à 30 studs
-	track = { x = -60, z = -45, w = 16, d = 40 }, -- ancien Treadmill : « Piste d'entraînement » (clé `train` inchangée)
-	portalHub = { x0 = 0, x1 = 40, z = -50, count = 4, gap = 13 },
-	bigEgg = { x = 70, z = -20, r = 22, h = 16 }, hen = { x = 52, z = -28 },
-	runeStones = { { x = 70, z = -34, dir = "N" }, { x = 84, z = -20, dir = "E" }, { x = 70, z = -6, dir = "S" }, { x = 56, z = -20, dir = "O" } },
-	bases = { { x = 0, z = -140 }, { x = -205, z = -45 }, { x = 200, z = -45 }, { x = -30, z = 165 }, { x = 175, z = 135 } },
-	wildPen = { x = 75, z = -105, w = 18, d = 14, nests = 3 },
-	castle = { keep = { x = 300, z = -205 }, court = { x = 265, z = -170 }, h = 10, x0 = 215, x1 = 345, z0 = -250, z1 = -135, door = { x = 300, z = -185 } },
-	arena = { x = -265, z = 165, r = 42, sand = 28, entry = { x = -235, z = 135 } },
-	lakes = { { name = "LakeMill", x = -285, z = -105, r = 38, shore = 5 }, { name = "LakeWillow", x = 280, z = 200, r = 32, shore = 5 } },
-	rivers = {
-		{ name = "RiverNorth", width = 22, pts = { { -350, -205 }, { -200, -212 }, { -60, -208 }, { 60, -198 }, { 150, -160 }, { 215, -118 }, { 285, -105 }, { 350, -110 } } },
-		{ name = "BrookMill", width = 8, pts = { { -285, -143 }, { -288, -197 } } },
-		{ name = "BrookWillow", width = 6, ford = true, fordSpeed = 0.7, pts = { { 248, 205 }, { 150, 232 }, { 20, 238 }, { -120, 236 } } },
-	},
-	waterfall = { x = 330, z = -138, h = 10 },
-	bridges = { { name = "Castle", x = 215, z = -118, axis = "NS", w = 12, len = 30, stone = true }, { name = "North", x = -20, z = -203, axis = "NS", w = 6, len = 28 }, { name = "Mill", x = -286, z = -170, axis = "EW", w = 6, len = 14 } },
-	forests = { { x0 = -350, x1 = -310, z0 = -40, z1 = 120, max = 40 }, { x0 = -350, x1 = 340, z0 = -250, z1 = -222, max = 50 }, { x0 = 312, x1 = 350, z0 = -60, z1 = 150, max = 25 }, { x0 = -200, x1 = 230, z0 = 228, z1 = 250, max = 40 } },
-	groves = { { x = -160, z = -150 }, { x = 140, z = -20 }, { x = -200, z = 120 }, { x = 60, z = 190 } }, groveRadius = 12, groveTrees = 6,
-	hills = { { x = -300, z = -232, h = 18, r = 40 }, { x = 120, z = -238, h = 14, r = 35 }, { x = -330, z = 235, h = 12, r = 30 }, { x = 330, z = 240, h = 10, r = 30 } },
-	baseSizeMax = 72, -- emprise maximale d'une base (niveau 8)
-	-- REFONTE (lot 2) : données de construction ajoutées (chemins, arrivée sur la place, pontons, cabane, murs, budgets du décor procédural)
-	basePlatform = 52, spawnForward = 20, -- plateforme actuelle d'une base (52 x 52) ; le spawn est 20 studs devant son centre, côté place
-	plazaArrival = { x = 28, z = -34 }, -- arrivée des tapis de retour (près de la rose des portails, hors fontaine et chemins)
-	bridgeHalfGap = 3, -- demi-largeur minimale du passage laissé dans le mur invisible de la rivière du Nord à un pont (sinon demi-largeur du pont)
-	wallHeight = 40, -- murs invisibles (bornes) : plus hauts que les collines (on ne les enjambe jamais)
-	riverWall = false, -- VAGUE 1 : plus de mur invisible sur la ligne médiane de la rivière du Nord (poche fermée au pied du château) : elle se passe à gué
-	docks = { { lake = 1, x = -262, z = -90, len = 14, w = 4 }, { lake = 2, x = 255, z = 185, len = 14, w = 4 } }, -- pontons (avancent vers le centre du lac)
-	cabin = { x = -300, z = -58, w = 10, d = 8 }, -- cabane du pêcheur (lac du Moulin)
-	procTrees = 40, -- arbres procéduraux des forêts (2 Parts chacun ; les bosquets en ajoutent groveTrees chacun) : le reste vient des modèles Blender
-	paths = { -- routes pavées (paved, demi-largeur pathHalf) et chemins de terre (dirt, dirtHalf) ; polylignes (x, z) depuis le centre de la place
-		{ name = "B1", kind = "paved", pts = { { 0, 0 }, { 0, -140 } } },
-		{ name = "B2", kind = "paved", pts = { { 0, 0 }, { -205, -45 } } },
-		{ name = "B3", kind = "paved", pts = { { 0, 0 }, { 60, 15 }, { 150, 5 }, { 200, -45 } } }, -- coudes : contourne la place du Grand Œuf et le bosquet est
-		{ name = "B4", kind = "paved", pts = { { 0, 0 }, { -30, 165 } } },
-		{ name = "B5", kind = "paved", pts = { { 0, 0 }, { 110, 25 }, { 175, 135 } } }, -- coude : contourne le territoire de Mara par le nord
-		{ name = "Castle", kind = "paved", pts = { { 40, -40 }, { 140, -75 }, { 215, -103 } } }, -- jusqu'au pied du Pont du Château
-		{ name = "Court", kind = "paved", y = 10, pts = { { 215, -137 }, { 232, -137 } } }, -- sur le plateau : du pont vers la herse de la cour (240, -138), hors du territoire
-		{ name = "Arena", kind = "paved", pts = { { -20, 110 }, { -150, 145 }, { -235, 135 } } }, -- embranchement en J vers l'arène
-		{ name = "MillLake", kind = "dirt", pts = { { -205, -45 }, { -255, -70 } } },
-		{ name = "B1B2", kind = "dirt", pts = { { 0, -140 }, { -100, -135 }, { -205, -45 } } }, -- voisins : contourne Gus Nord-Ouest par le nord
-		{ name = "B1B3", kind = "dirt", pts = { { 0, -140 }, { 75, -130 }, { 200, -45 } } }, -- voisins : contourne l'enclos sauvage
-		{ name = "B3B5", kind = "dirt", pts = { { 200, -45 }, { 175, 135 } } },
-		{ name = "B5B4", kind = "dirt", pts = { { 175, 135 }, { -30, 165 } } },
-	},
-	neighbors = { { 1, 2, "B1B2" }, { 1, 3, "B1B3" }, { 3, 5, "B3B5" }, { 5, 4, "B5B4" } }, -- bases voisines et chemin qui les relie (B2 et B4 : par la place)
-}
+-- A. Carte (REFONTE V3, mission monde : audit/REFONTE_V3_CARTE.md). Carte compacte 344 x 490 (au lieu de 700 x 500) : place de 76 studs au
+-- centre (vide, seul le carrousel bas au milieu), les 5 bases en demi-cercle au SUD (rayon 124 : 7,8 s de marche), les pôles du jeu de base au NORD
+-- à moins de 10 s (marché et sécurité, Grand Œuf, piste et arène, enclos sauvage, champs de Gus), puis la rivière du Nord et, au-delà, les zones
+-- avancées groupées (bois de Mara, château de Zed, lac du Moulin). Un seul langage de chemins : pierre claire, routes 10 de large, sentiers 6.
+-- Toutes les positions dérivées (entrées, pierres runiques, Mère Poule, halle) sont calculées depuis ces valeurs.
+do
+	local function polar(deg, d)
+		return math.floor(d * math.cos(math.rad(deg)) * 10 + 0.5) / 10, math.floor(d * math.sin(math.rad(deg)) * 10 + 0.5) / 10
+	end
+	local RING = 124 -- rayon du demi-cercle des bases (emprise 72 : 45° d'écart exige >= 123)
+	local bases = {}
+	for i = 1, 5 do
+		local x, z = polar((i - 1) * 45, RING) -- B1 à l'est, puis sud-est, sud, sud-ouest, B5 à l'ouest
+		bases[i] = { x = x, z = z }
+	end
+	local mx, mz = polar(-116, 90) -- place du marché (boutique, vendeurs, kiosque, comptoir de sécurité)
+	local hx, hz = polar(-116, 127) -- halle aux œufs : au fond du marché, côté opposé à la place (rayon 13 : la boutique d'œufs et ses 5 présentoirs y tiennent)
+	local ex, ez = polar(-68, 86) -- Grand Œuf (énigme de la Mère Poule)
+	local court = { x = 80, z = -259 } -- cour de Zed (= Config.TERR.zed) : le château entier en dérive
+	Config.Map2 = {
+		bounds = { x0 = -172, x1 = 172, z0 = -318, z1 = 172 }, backdrop = { w = 520, d = 760 }, pathHalf = 5, minorHalf = 3,
+		plaza = { x = 0, z = 0, r = 38 }, market = { x = mx, z = mz, r = 30 }, hall = { x = hx, z = hz, r = 13, h = 20 },
+		belt = { x0 = -14, x1 = 14, z = 0, width = 28, height = 2, bin = { x = 0, z = 0 } }, -- emprise centrale réservée (carrousel d'œufs) : obstacle du décor
+		stalls = {}, -- REFONTE V3 : plus d'étals décoratifs (les vendeurs du marché les remplacent)
+		kiosk = { x = mx, z = mz, r = 12 }, -- lot 8B : kiosque au centre du marché (Kiosk.lua) ; r = rayon d'exclusion du décor, ambiance kiosk_ambience à 30 studs
+		security = { x = mx - 16.5, z = mz + 9.5, r = 9 }, -- REFONTE V3 : comptoir des protections (5 postes d'achat) sur le bord sud-ouest du marché (plus devant la maison)
+		track = { x = 62, z = -16, w = 30, d = 14 }, -- « Piste d'entraînement » (clé `train`) : entre la place et l'arène
+		bigEgg = { x = ex, z = ez, r = 20, h = 16 }, hen = { x = ex - 18, z = ez - 8 },
+		runeStones = { { x = ex, z = ez - 14, dir = "N" }, { x = ex + 14, z = ez, dir = "E" }, { x = ex, z = ez + 14, dir = "S" }, { x = ex - 14, z = ez, dir = "O" } },
+		bases = bases,
+		wildPen = { x = -30, z = -140, w = 18, d = 14, nests = 3 },
+		castle = { keep = { x = court.x + 35, z = court.z - 35 }, court = court, h = 10, x0 = court.x - 50, x1 = court.x + 62, z0 = court.z - 52, z1 = court.z + 35, door = { x = court.x + 35, z = court.z - 15 } },
+		arena = { x = 118, z = -105, r = 42, sand = 28, entry = { x = 86.6, z = -77.1 } }, -- entrée = bord tourné vers la place
+		lakes = { { name = "LakeMill", x = -145, z = -250, r = 16, shore = 4 } },
+		-- PASSE 2 MONDE : la rivière du Nord traverse TOUTE la carte (Scenery prolonge jusqu'au bord du sol chaque extrémité posée sur une borne) ; le
+		-- ruisseau de la cascade (FallBrook) relie le bassin au pied de la cascade du château à la rivière (plus de douve rectangulaire qui s'arrêtait net).
+		rivers = {
+			{ name = "RiverNorth", width = 14, pts = { { -172, -200 }, { 172, -200 } } },
+			{ name = "FallBrook", width = 5, pts = { { court.x + 55, court.z + 38 }, { court.x + 55, -200 } } },
+		},
+		fallPool = { x = court.x + 55, z = court.z + 39, r = 5 }, -- bassin rond au pied de la cascade (source du ruisseau)
+		waterfall = { x = court.x + 55, z = court.z + 32, h = 10 },
+		bridges = { { name = "Castle", x = court.x - 50, z = court.z + 52, axis = "NS", w = 12, len = 30, stone = true }, { name = "North", x = -50, z = -200, axis = "NS", w = 10, len = 30 } }, -- PASSE 2 MONDE : 28 -> 30, le sentier du lac part du bout nord (-215), hors des berges ; PASSE 4 DÉCOR : largeur 6 -> 10 (route de 10, passage libre de 8,8 entre les garde-corps)
+		forests = { { x0 = -172, x1 = -162, z0 = -205, z1 = -45, max = 12 }, { x0 = -172, x1 = 20, z0 = -318, z1 = -309, max = 12 }, { x0 = 162, x1 = 172, z0 = -195, z1 = -45, max = 10 }, { x0 = -172, x1 = 172, z0 = 163, z1 = 172, max = 16 } },
+		groves = { { x = -150, z = 128 }, { x = 150, z = 128 } }, groveRadius = 10, groveTrees = 5,
+		hills = { { x = -150, z = -298, h = 8, r = 18 }, { x = -160, z = 158, h = 4, r = 12 } },
+		-- PASSE 2 MONDE (« soucis grosse pierre ») : plus de dômes gris de 150 studs ; une LISIÈRE de collines basses (calottes d'herbe de 12 à 16 studs,
+		-- 90 à 100 de large, qui se recouvrent : des croupes allongées) HORS de la zone jouable, au pied à au moins 2 studs des bornes. Dérivée ici, ajoutée
+		-- à `hills` (MapGeo.groundY les connaît). Aucune n'approche une zone jouable à moins de son rayon.
+		ridgeRows = {
+			{ axis = "x", at = -366, from = -250, to = 250, step = 62, r = 46, h = 16 }, -- nord, derrière Mara et le château
+			{ axis = "x", at = 222, from = -190, to = 190, step = 64, r = 46, h = 12 }, -- sud, derrière les bases
+			{ axis = "z", at = -222, from = -320, to = 200, step = 64, r = 46, h = 14 }, -- ouest
+			{ axis = "z", at = 222, from = -320, to = 200, step = 64, r = 46, h = 14 }, -- est
+		},
+		baseSizeMax = 72, -- emprise maximale d'une base (niveau 8)
+		basePlatform = 52, spawnForward = 20, -- plateforme actuelle d'une base (52 x 52) ; le spawn est 20 studs devant son centre, côté place
+		plazaArrival = { x = 0, z = -20 }, -- point sûr de la place (au nord du carrousel) : repli de SpawnGuard, cible « place » de la boussole
+		bridgeHalfGap = 3, -- demi-largeur minimale du passage laissé dans le mur invisible de la rivière du Nord à un pont (sinon demi-largeur du pont)
+		wallHeight = 40, -- murs invisibles (bornes) : plus hauts que les collines (on ne les enjambe jamais)
+		riverWall = false, -- VAGUE 1 : pas de mur invisible sur la ligne médiane de la rivière du Nord : elle se passe à gué
+		docks = { { lake = 1, x = -131.3, z = -243.9, len = 9, w = 5 } }, -- ponton (avance vers le centre du lac). PASSE 4 DÉCOR : point d'ancrage à 15 du centre (1 stud dans l'eau) : le tablier part de la rive de gravier (culée posée sur la berge, plus dans l'eau) ; largeur 4 -> 5
+		cabin = { x = -112, z = -211, w = 10, d = 8, door = "north" }, -- cabane du pêcheur (lac du Moulin). PASSE 2 MONDE : posée au bout du sentier MillLake, porte face au sentier (avant : à 14 studs du bout du sentier, porte côté lac)
+		procTrees = 24, -- arbres procéduraux des forêts de bordure (2 Parts chacun ; les bosquets en ajoutent groveTrees chacun)
+		-- Chemins : routes (paved, demi-largeur pathHalf) et sentiers (minor, minorHalf), MÊME matériau. Polylignes (x, z). Les routes partent du centre
+		-- de la place (cachées sous son dallage) ; chaque sentier s'arrête à l'entrée de sa zone (jamais dedans).
+		paths = {
+			{ name = "B1", kind = "paved", pts = { { 0, 0 }, { bases[1].x, bases[1].z } } },
+			{ name = "B2", kind = "paved", pts = { { 0, 0 }, { bases[2].x, bases[2].z } } },
+			{ name = "B3", kind = "paved", pts = { { 0, 0 }, { bases[3].x, bases[3].z } } },
+			{ name = "B4", kind = "paved", pts = { { 0, 0 }, { bases[4].x, bases[4].z } } },
+			{ name = "B5", kind = "paved", pts = { { 0, 0 }, { bases[5].x, bases[5].z } } },
+			{ name = "Market", kind = "paved", pts = { { 0, 0 }, { -26.3, -53.9 } } }, -- jusqu'au bord du marché
+			{ name = "North", kind = "paved", pts = { { 0, 0 }, { 0, -172 } } }, -- grande allée du nord : enclos, Gus Nord, rivière
+			{ name = "Arena", kind = "paved", pts = { { 0, 0 }, { 86.6, -77.1 } } }, -- jusqu'à l'entrée de l'arène
+			{ name = "Castle", kind = "paved", pts = { { 0, -172 }, { court.x - 50, court.z + 67 } } }, -- jusqu'au pied du Pont du Château
+			{ name = "Court", kind = "paved", y = 10, pts = { { court.x - 50, court.z + 33 }, { court.x - 28, court.z + 33 } } }, -- sur le plateau : du pont jusqu'au pied de la herse (passe 2 : avant, s'arrêtait 8 studs avant), hors du territoire
+			{ name = "Mara", kind = "paved", pts = { { 0, -172 }, { -50, -186 } } }, -- jusqu'au pont de bois du Nord (le bois de Mara est juste au-delà)
+			{ name = "Wild", kind = "minor", pts = { { 0, -124.8 }, { -26.8, -124.8 } } }, -- enclos sauvage
+			{ name = "GusB", kind = "minor", pts = { { 0, -117.9 }, { 35.4, -117.9 } } }, -- champs de Gus (nord)
+			{ name = "GusA", kind = "minor", pts = { { -69.5, -82.2 }, { -99.3, -83.5 } } }, -- champs de Gus (ouest), depuis le marché
+			{ name = "MillLake", kind = "minor", pts = { { -50, -215 }, { -110, -218 } } }, -- du pont du Nord à la porte de la cabane du lac (passe 2 : la cabane est venue au bout du sentier ; départ à -215 : à distance des berges)
+			{ name = "B1B2", kind = "minor", pts = { { bases[1].x, bases[1].z }, { bases[2].x, bases[2].z } } }, -- voisins
+			{ name = "B2B3", kind = "minor", pts = { { bases[2].x, bases[2].z }, { bases[3].x, bases[3].z } } },
+			{ name = "B3B4", kind = "minor", pts = { { bases[3].x, bases[3].z }, { bases[4].x, bases[4].z } } },
+			{ name = "B4B5", kind = "minor", pts = { { bases[4].x, bases[4].z }, { bases[5].x, bases[5].z } } },
+		},
+		neighbors = { { 1, 2, "B1B2" }, { 2, 3, "B2B3" }, { 3, 4, "B3B4" }, { 4, 5, "B4B5" } }, -- bases voisines et sentier qui les relie
+	}
+	-- PASSE 2 MONDE : calottes de la lisière (Map2.ridgeRows) ajoutées aux collines, marquées `ridge` (décor de fond hors des bornes)
+	local hills = Config.Map2.hills
+	for ri, row in ipairs(Config.Map2.ridgeRows) do
+		local k = 0
+		local v = row.from
+		while v <= row.to + 1e-6 do
+			local wob = (k % 2 == 0) and 0 or 5 -- crête légèrement ondulée (pas d'alignement au cordeau)
+			local hh = row.h - ((k + ri) % 3) * 2
+			local valley = false -- une rivière qui sort par un bord passe dans un VALLON : aucune calotte sur son passage
+			for _, rv in ipairs(Config.Map2.rivers) do
+				for _, e in ipairs({ rv.pts[1], rv.pts[#rv.pts] }) do
+					local B = Config.Map2.bounds
+					if row.axis == "z" and (e[1] - (B.x0 + B.x1) / 2) * row.at > 0 and math.abs(math.abs(e[1]) - (B.x1 - B.x0) / 2) < 0.5 and math.abs(v - e[2]) < row.r + 8 then
+						valley = true
+					end
+				end
+			end
+			if valley then
+				hh = 0
+			end
+			if hh <= 0 then
+				-- vallon : pas de calotte
+			elseif row.axis == "x" then
+				hills[#hills + 1] = { x = v, z = row.at + (row.at < 0 and -wob or wob), h = hh, r = row.r, ridge = true }
+			else
+				hills[#hills + 1] = { x = row.at + (row.at < 0 and -wob or wob), z = v, h = hh, r = row.r, ridge = true }
+			end
+			k = k + 1
+			v = v + row.step
+		end
+	end
+end
+-- REFONTE V3 : UN SEUL langage de sol pour la place, le marché, les routes et les sentiers : même matériau, même couleur sur toutes les faces (aucune
+-- texture de dessus), dessus à `top` au-dessus de l'herbe (ras du sol, cahier des références §5 : 0,05 à 0,2), deux largeurs (Map2.pathHalf,
+-- Map2.minorHalf). `topJitter` décale une dalle sur deux (pas de scintillement aux recouvrements). blenderTiles = false : plus de tuiles Blender
+-- sinueuses ni de pavés par-dessus (cause des « dalles beiges dessous » : la dalle procédurale dépassait des tuiles grises).
+Config.PATH_STYLE = { color = { 178, 172, 160 }, material = "Cobblestone", top = 0.14, lowTop = 0.08, topJitter = 0.03, plazaTop = 0.2, blenderTiles = false } -- plazaTop : dessus du dallage de la place et du marché (au-dessus des dalles qu'il recouvre)
 -- VAGUE 1 (demandé par la mission monde) : exceptions d'orientation des pets Blender, par indice d'espèce : { yaw, pitch, roll } en degrés = direction du
 -- museau du modèle livré par rapport à -Z (ex. [12] = { yaw = 90 } pour un modèle livré museau vers +X). Vide : tous les modèles sont livrés face -Z,
 -- debout (règle de BLENDER_REQUESTS) ; à remplir d'après un contrôle dans Studio (A_FAIRE_UTILISATEUR). Lu par Builder (customPet).
@@ -2556,11 +2770,13 @@ function Config.lightingZoneAt(x, z)
 end
 
 -- Sol, arbres, performance : toutes les valeurs du lot graphismes (planificateur pur ReplicatedStorage/Shared/Graphics, posé par Builder.dressGraphics).
+-- PASSE 4 DÉCOR (audit/DIRECTIVES_DECOR_V4.md) : identité visuelle des zones (Shared/ZoneDecor, Builder.dressZones), budget de Parts SÉPARÉ.
+Config.ZONE_DECOR = { enabled = true, budgetParts = 380 }
 Config.GRAPHICS = {
 	enabled = true,
 	budgetParts = 700, -- Parts du lot (chemins, bordures, touffes, fleurs) : budget SÉPARÉ posé après la carte (la carte procédurale garde son plafond de 1200)
 	ground = {
-		pathPatchCap = 240, edgeCap = 160, tuftCap = 110, clusterCap = 30, flowersPerCluster = { 3, 5 }, -- plafonds de Parts (grappe = 1 touffe + 3 à 5 fleurs)
+		pathPatchCap = 0, edgeCap = 0, tuftCap = 110, clusterCap = 30, flowersPerCluster = { 3, 5 }, -- plafonds de Parts (grappe = 1 touffe + 3 à 5 fleurs) ; REFONTE V3 : plus de taches ni de bordures sur les chemins (Config.PATH_STYLE)
 		pathPatchSpacing = 8, edgeSpacing = 13, -- pas minimal (studs) le long d'un chemin ; élargi si le plafond le demande
 		maxPerCell = 7, cell = 20, -- densité : au plus 7 pièces de sol (touffes, fleurs) par cellule de 20 x 20 studs (0,0175 / m2)
 		scatterRange = 85, -- touffes et fleurs seulement à moins de 85 studs d'un chemin ou de la place (là où le joueur regarde)
@@ -2568,7 +2784,7 @@ Config.GRAPHICS = {
 		pathPaletteDirt = { { 150, 118, 80 }, { 140, 110, 76 }, { 160, 128, 90 } },
 		edgePalette = { { 84, 150, 76 }, { 104, 170, 88 }, { 96, 156, 70 }, { 88, 158, 84 } },
 		tuftPalette = { { 70, 140, 66 }, { 84, 156, 72 }, { 62, 128, 62 } },
-		flowerPalette = { { 255, 120, 154 }, { 255, 210, 63 }, { 255, 255, 255 }, { 255, 170, 90 }, { 190, 150, 240 } },
+		flowerPalette = { { 255, 120, 154 }, { 255, 210, 63 }, { 250, 232, 150 }, { 255, 170, 90 }, { 190, 150, 240 } }, -- PASSE 2 MONDE : plus de fleurs blanc pur (points blancs isolés)
 	},
 	trees = {
 		minSameDist = 40, -- distance minimale (studs) entre deux arbres Blender de MÊME style (modèle et classe de taille)
@@ -2592,35 +2808,46 @@ Config.GRAPHICS = {
 -- voleur, qui le CHARGE `delay` s plus tard ; si CE gardien le frappe pendant qu'il porte un œuf du territoire, l'œuf retourne à son nid (B.4 « prise
 -- par un gardien »). La vitesse de fuite décide : simulation tests/SimSteal.lua, Zed 23 % sans amélioration, 97 % à vitesse 30 ; Mara 59 à 64 % (vitesses 0 à 30) ; Gus 88 à 100 %.
 Config.TERR = {
-	wild = { x = 75, z = -105, r = 12, rival = 0, guards = 0, hold = 0.8, respawn = { 20, 30 }, weights = { 100, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, nests = { { 70, -105 }, { 75, -105 }, { 80, -105 } } },
-	gusNW = { x = -95, z = -80, r = 40, rival = 1, guards = 1, hold = 1.3, respawn = { 20, 32 }, weights = { 45, 35, 17, 3, 0, 0, 0, 0, 0, 0 }, nests = { { -75, -100 }, { -120, -95 }, { -95, -55 } }, posts = { { -95, -80 } } },
-	gusSW = { x = -120, z = 75, r = 40, rival = 1, guards = 1, hold = 1.3, respawn = { 20, 32 }, weights = { 45, 35, 17, 3, 0, 0, 0, 0, 0, 0 }, nests = { { -145, 55 }, { -115, 105 }, { -90, 60 } }, posts = { { -120, 75 } } },
-	mara = { x = 85, z = 80, r = 42, rival = 2, guards = 2, hold = 2.2, respawn = { 40, 70 }, weights = { 0, 20, 45, 33.2, 1.8, 0, 0, 0, 0, 0 }, nests = { { 65, 70 }, { 105, 65 }, { 90, 110 } }, posts = { { 72, 82 }, { 100, 82 } },
+	wild = { x = -30, z = -140, r = 12, rival = 0, guards = 0, hold = 0.8, respawn = { 20, 30 }, weights = { 100, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, nests = { { -35, -140 }, { -30, -140 }, { -25, -140 } } },
+	gusNW = { x = -125, z = -105, r = 30, rival = 1, guards = 1, hold = 1.3, respawn = { 20, 32 }, weights = { 45, 35, 17, 3, 0, 0, 0, 0, 0, 0 }, nests = { { -110, -112 }, { -138, -96 }, { -122, -84 } }, posts = { { -125, -105 } } },
+	gusSW = { x = 45, z = -150, r = 30, rival = 1, guards = 1, hold = 1.3, respawn = { 20, 32 }, weights = { 45, 35, 17, 3, 0, 0, 0, 0, 0, 0 }, nests = { { 26, -165 }, { 49, -128 }, { 67, -161 } }, posts = { { 45, -150 } } },
+	mara = { x = -70, z = -262, r = 42, rival = 2, guards = 2, hold = 2.2, respawn = { 40, 70 }, weights = { 0, 20, 45, 33.2, 1.8, 0, 0, 0, 0, 0 }, nests = { { -50, -280 }, { -96, -262 }, { -58, -243 } }, posts = { { -58, -257 }, { -82, -272 } },
 		traps = { bells = 3, mud = 2 }, speed = { chase = 19, patrol = 10 }, view = { 28, 110, 14 }, hit = 25,
 		nestAlarm = { delay = 0.9 } }, -- lot 8A : coup du loup 20 -> 25 pv (Mara 61 à 64 % aux vitesses 0 à 30 au lieu de 66 à 70 %)
-	zed = { x = 265, z = -170, r = 38, rival = 3, guards = 3, hold = 3.5, respawn = { 60, 100 }, weights = { 0, 0, 0, 97.3, 1.5, 1.15, 0.05, 0, 0, 0 }, nests = { { 240, -160 }, { 265, -185 }, { 290, -160 } }, posts = { { 240, -165 }, { 265, -180 }, { 290, -165 } },
-		traps = { gate = { x = 240, z = -138, open = 3, closed = 3 }, plates = 4, searchlights = 2, searchlightRev = 0.5 }, speed = { chase = 26, patrol = 13 }, view = { 32, 120, 16 }, hit = 28, freshness = 75,
+	zed = { x = 80, z = -259, r = 38, rival = 3, guards = 3, hold = 3.5, respawn = { 60, 100 }, weights = { 0, 0, 0, 97.3, 1.5, 1.15, 0.05, 0, 0, 0 }, nests = { { 55, -249 }, { 80, -274 }, { 105, -249 } }, posts = { { 55, -254 }, { 80, -269 }, { 105, -254 } },
+		traps = { gate = { x = 55, z = -227, open = 3, closed = 3 }, plates = 4, searchlights = 2, searchlightRev = 0.5 }, speed = { chase = 26, patrol = 13 }, view = { 32, 120, 16 }, hit = 28, freshness = 75,
 		nestAlarm = { delay = 1.2 } },
 }
 Config.TERR_ORDER = { "wild", "gusNW", "gusSW", "mara", "zed" }
 Config.VIGILANCE = { perSteal = 0.15, max = 0.45, window = 60, decay = 30 } -- +15 % vue et ouïe par vol réussi dans les 60 s, plafond +45 %, retour à la normale 30 s après le dernier vol
 
--- Carrousel d'œufs (mission Monde, décision utilisateur : plus AUCUN tapis) : un anneau d'œufs de TOUTES les raretés tourne au centre de la place, à l'ancien
--- emplacement du tapis. Chaque œuf est une OFFRE FIXE (jamais un tirage : le prix et la rareté sont affichés, la rotation est purement visuelle et le serveur ne lit
+-- Carrousel d'œufs (mission Monde, décision utilisateur : aucune vente aléatoire) : un anneau d'œufs de TOUTES les raretés tourne au centre de la place. Chaque œuf est une OFFRE FIXE (jamais un tirage : le prix et la rareté sont affichés, la rotation est purement visuelle et le serveur ne lit
 -- jamais la position de l'œuf, seulement sa rareté et la distance au centre). Pièces : achat direct de la rareté choisie ; Exclusif (jamais en pièces) et achats
 -- en Robux : l'invite ouvre l'onglet des œufs de la boutique (produits garantis existants).
-Config.CAROUSEL = { x = 10, z = 0, ringR = 8, platformR = 12.5, degPerSec = 16, range = 24, eggY = 4.2 }
--- B.3 Tapis roulant central (désactivé : voir Config.BELT.enabled)
-Config.BELT = {
-	enabled = false, -- mission Monde (décision utilisateur) : AUCUN tapis (central, doré, privé) ; le code reste inerte tant que ce drapeau est faux. Achats d'œufs rares : boutique d'œufs ; bienvenue : œuf donné directement
-	speed = 3, length = 60, maxEggs = 12, interval = 5, priceRatio = 0.6, buyCooldown = 3, legendaryDelay = 2, legendaryPerMinute = 1,
-	-- BESTIAIRE V2 : baisse des raretés de base ESSAYÉE puis annulée (casse les bandes de rythme des lots 9/16) : voir roblox/BESTIAIRE_V2_NOTES.md §3.
-	weights = { normal = { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0, 0.00025 }, golden = { 29.3205, 14.55, 31.5, 15.75, 6.5, 1.9, 0.469925, 0.009, 0, 0.000575 } }, -- lot 9 : doré = x2 à x2,5 du standard sur les raretés >= Rare (mesuré : +15 à +35 % de progression)
-	golden = { interval = 4, seconds = 600, maxSeconds = 2592000 }, welcome = { delay = 20, maxHatched = 5, speed = 1.5, retry = 6, retries = 5 }, -- vague 1 (A2-A5) : œuf de bienvenue plus lent (40 s de traversée), reposé 6 s après chaque passage manqué jusqu'à ce qu'il soit pris (5 nouvelles chances par session au plus : pas de rappel sans fin pour un joueur absent) ; -- lot 9 : doré 3 s -> 4 s (trop fort : -34 % de temps au premier Mythique)
-	private = { interval = 180, pending = 3, width = 10, depth = 3, x = -17, z = -19 }, -- tapis privé : coin avant-gauche de la base (vague 1, audit A2-D : hors du trajet spawn -> emplacements, loin des invites des pads), x et z locaux de son centre
-}
+-- RETOURS STUDIO 4 (« les trucs au milieu qui tournent, qui relient toutes les bases, sont gros ») : emprise ramenée à 60 % en largeur (socle r 12,5 -> 7,5,
+-- soit 36 % de la surface ; anneau 8 -> 5), œufs à 60 % de leur hauteur de rareté (eggScale), pilier et étiquettes réduits. Les offres sont inchangées.
+Config.CAROUSEL = { x = 0, z = 0, ringR = 5, platformR = 7.5, degPerSec = 16, range = 24, eggY = 2.9, eggScale = 0.6, pillar = { w = 1.4, h = 4.4 }, labelY = 2.2, labelDist = 45, oldPlatformR = 12.5 }
+-- Œuf de bienvenue : donné directement dans la base `delay` secondes après l'arrivée, une fois par profil (champ wg), tant que hatched < maxHatched.
+-- 2026-12-14 (économie et finalité) : eggTier 1 -> 3, l'œuf de bienvenue est RARE (un pet Rare dans les 2-3 premières minutes, juste après le tutoriel).
+Config.WELCOME = { delay = 20, maxHatched = 5, eggTier = 3 }
+-- Œuf « premier pic » (2026-12-14, décision du propriétaire) : UN œuf Épique offert une seule fois par profil (champ fe), donné par le serveur après la fin
+-- du tutoriel et au plus tôt à `atPlayed` secondes de jeu cumulé (éclosion vers la 6e minute). Seulement pour un profil qui n'a encore aucun pet Épique ou
+-- mieux et moins de `maxHatched` éclosions (anciens profils : rien, champ posé). Aucune pièce : le compteur du début n'est pas gonflé.
+Config.FIRST_EPIC = { tier = 4, atPlayed = 270, maxHatched = 60 }
 -- Portage : vitesse selon la rareté de l'œuf porté (produit pour plusieurs œufs, plancher 0,70).
 Config.CARRY = { weight = { 1, 1, 1, 0.95, 0.9, 0.85, 0.8, 0.78, 0.78, 0.75 }, floor = 0.7, beamTier = 5, beamRange = 120 }
+-- LOT TAILLE 2 (retour Studio : l'œuf porté masquait la vue) : œuf porté de `height` studs (coque ; modèle entier <= maxH x maxW), tenu `gap` studs
+-- au-dessus du HAUT de la tête, œufs suivants empilés tous les `stack` studs ; sans tête : `rootToHeadTop` studs au-dessus du centre du HumanoidRootPart.
+-- Aucune PointLight, aucun détail procédural, halo, orbite ni particule sur l'œuf porté (halo discret côté client : EggAura.carriedHalo).
+Config.CARRY.egg = { height = 1.1, maxH = 1.4, maxW = 1.3, gap = 0.3, stack = 1.2, rootToHeadTop = 2.2 }
+-- Décalage vertical (studs) du centre du i-ème œuf porté au-dessus du centre de la tête (headSizeY = hauteur de la tête), ou du centre du
+-- HumanoidRootPart si headSizeY est nil. Pur, testé.
+function Config.carryOffset(i, headSizeY)
+	local E = Config.CARRY.egg
+	local n = (type(i) == "number" and i == i and i >= 1) and math.floor(i) or 1
+	local top = (type(headSizeY) == "number" and headSizeY == headSizeY and headSizeY > 0) and headSizeY / 2 or E.rootToHeadTop
+	return top + E.gap + E.height / 2 + (n - 1) * E.stack
+end
 Config.NEWBIE = { minutes = 15, untilLevel = 3 }
 -- Réglages de gardien d'un territoire : le rival (Config.RIVALS) complété par les valeurs propres du territoire (Config.TERR.speed / view / hit), source
 -- unique de Main (vitesses, vue, ouïe, coup). Gus (aucune valeur propre) garde celles de son rival : clément, inchangé.
@@ -2673,12 +2900,10 @@ function Config.isNewbie(playedSeconds, baseLevel, off)
 	end
 	return (playedSeconds or 0) < Config.NEWBIE.minutes * 60 and (baseLevel or 1) < Config.NEWBIE.untilLevel
 end
--- A.4 Voyage rapide (remplace Config.TRAVEL au lot 2).
-Config.TRAVEL2 = {
-	cooldown = 4, combatLock = 4, maxDistance = 10, blockWhileCarrying = true,
-	portals = { { name = "Arène", to = { -225, 135 }, back = { -215, 128 }, chapter = 0 }, { name = "Pont du Château", to = { 205, -95 }, back = { 195, -90 }, chapter = 6 },
-		{ name = "Lac du Moulin", to = { -245, -75 }, back = { -238, -68 }, chapter = 0 }, { name = "Lac des Saules", to = { 240, 175 }, back = { 232, 170 }, chapter = 0 } },
-}
+-- Retour Studio (refonte v3) : les voyages rapides (Config.TRAVEL2 : portails, tapis, arches) sont retirés. Reste UN bouton « Retour à ma base »
+-- (menu Plus -> action serveur toBase) : délai entre deux retours, refusé en combat (coup reçu depuis moins de combatLock s, duel), au château,
+-- au salon, étourdi, ou avec un œuf porté (on ne téléporte jamais un œuf : on le rapporte à pied).
+Config.HOME_RETURN = { cooldown = 20, combatLock = 4, blockWhileCarrying = true }
 -- E.3 Vol à distance « Corbeau chipeur ».
 Config.REMOTE_STEAL = { tokenMax = 5, dailyMax = 3, maxTier = 5, flightSeconds = 8, victimCooldown = 1200, postStealShield = 300, compensationRatio = 0.5, levelGap = 1, minEggSecondsLeft = 10, minPlayMinutes = 30, victimMinMinutes = 15, launchCooldown = 10,
 	minAccountAgeDays = 3, reStealSeconds = 1200, compensationCapTier = 3, victimFailCooldown = 180, logQueueMax = 60, logBatch = 20, logTries = 3,
@@ -2707,15 +2932,16 @@ Config.INTERCEPT = { enabled = true, lead = 0.6, maxHelpers = 2, near = { 6, 9, 
 -- D. Maison évolutive : poids par rareté (migration au lot 5) et table des 8 niveaux. `model` = clé de Config.Assets.models.house ; `slots` = emplacements bonus ;
 -- `income` = bonus de revenu ; `lock` = durée de la porte de base (s) ; `needTier` = rareté qu'il faut avoir découverte.
 Config.BASE_WEIGHTS2 = { 1, 2, 4, 15, 50, 180, 700, 2500, 2500, 9000 } -- lot 9 : anciennes valeurs inchangées pour les raretés migrées
+-- Lot Mythique (2026-12-13) : seuils 6 et 7 relevés (4 695 -> 5 100, 17 754 -> 18 500) pour compenser le Mythique plus tôt (tools/sim_economy.py reel 480 15).
 Config.BASE_LEVELS2 = {
 	{ score = 0, name = "Enclos de bois", emoji = "🪵", model = "level1", size = 52, slots = 0, income = 0, lock = 0 },
 	{ score = 18, name = "Chalet du Couvoir", emoji = "🛖", model = "l2", size = 56, slots = 1, income = 0.05, lock = 20 },
 	{ score = 337, name = "Maison-Tour", emoji = "🏡", model = "l3", size = 58, slots = 1, income = 0.10, lock = 25 },
 	{ score = 1092, name = "Maison à l'auvent", emoji = "🏠", model = "l4", size = 60, slots = 2, income = 0.15, lock = 30 },
 	{ score = 1866, name = "Maison au garage", emoji = "🏘️", model = "l5", size = 64, slots = 2, income = 0.20, lock = 35 },
-	{ score = 4695, name = "Villa moderne", emoji = "🏢", model = "l6", size = 66, slots = 3, income = 0.30, lock = 40 },
-	{ score = 17754, name = "Grande villa", emoji = "🏰", model = "l7", size = 68, slots = 3, income = 0.40, lock = 50, needTier = 5 },
-	{ score = 64000, name = "Château doré", emoji = "👑", model = "l8", size = 72, slots = 4, income = 0.50, lock = 60, needTier = 6 },
+	{ score = 4200, name = "Villa moderne", emoji = "🏢", model = "l6", size = 66, slots = 3, income = 0.30, lock = 40 }, -- 2026-12-14 : 5 100 -> 4 200 (palier intermédiaire entre Légendaire et Mythique : aucun mur > x4, tests/economie_fin.luau)
+	{ score = 20500, name = "Grande villa", emoji = "🏰", model = "l7", size = 68, slots = 3, income = 0.40, lock = 50, needTier = 5 }, -- 2026-12-13 : 18 500 -> 20 500 (maison 7 gardée vers 2 jours après le début ralenti : EARLY_ECONOMY)
+	{ score = 60000, name = "Château doré", emoji = "👑", model = "l8", size = 72, slots = 4, income = 0.50, lock = 60, needTier = 6 }, -- 2026-12-14 : 54 000 -> 60 000 (début plus rapide : maison 8 gardée vers 8 jours, pas avancée)
 }
 -- Montée de niveau de la maison (D.4) : durée totale 4,5 s, phases ① échafaudage 0,8 s ② poussière + onde 0,4 s ③ échange ancienne/nouvelle maison 1,5 s ④ fête 1,8 s.
 -- `hide` = profondeur (studs) où la nouvelle maison attend sous le sol ; `announceFrom` = niveau à partir duquel tout le serveur est prévenu.
@@ -2750,8 +2976,8 @@ Config.SECURITY = {
 	laserZ = -24.5, laserHalf = 12, -- faisceaux : devant la base (z local), demi-largeur
 	ravenUnaffected = true, -- le corbeau chipeur n'est PAS concerné : aucune protection payante (lot 7b), seulement des alertes
 }
--- Visiteur ralenti par un module : multiplicateur posé par `Security` (x0,5 lasers, x0,35 clôture) ; le chien intégré (x0,7) n'existe plus.
-Config.INTRUDER = { margin = 1 }
+-- Visiteur ralenti par un module : multiplicateur posé par `Security` (x0,5 lasers, x0,35 clôture) ; le chien intégré (x0,7) n'existe plus
+-- (nettoyage 2026-12-16 : l'ancienne table Config.INTRUDER, jamais lue, est retirée).
 -- LOT 22 : PROTECTIONS DE BASE ACHETABLES (décision utilisateur : en PIÈCES et en ROBUX, quantités limitées). Règles pures : Shared/Defense.lua ; serveur :
 -- ServerScriptService/Protections.lua ; interface : StarterPlayerScripts/ProtectionsUi.client.lua. 7 protections à 3 niveaux. Une protection RETARDE ou DISSUADE
 -- un vol à pied dans la base (oeuf posé sur un emplacement) sans jamais le rendre impossible : `hold` = secondes ajoutées au maintien du bouton « Voler l'œuf »,
@@ -2783,10 +3009,10 @@ Config.PROTECTIONS = {
 	retryAfterFail = true, -- après une tentative repoussée, la suivante du même voleur n'est jamais repoussée
 	buyGap = 0.4, -- secondes entre deux achats du même joueur (double clic)
 }
--- Produits Robux des protections (catégorie « protections ») : id 0 = INDISPONIBLE (aucun id inventé) ; l'utilisateur les crée dans le Creator Hub
--- (audit/E_PRODUITS_PROTECTIONS.md) puis renseigne l'id dans PROTECTION_IDS. Un produit n'entre dans Config.PRODUCTS (donc dans ProcessReceipt et dans les tests
--- de catalogue, qui exigent un id réel, une fiche et un vendeur) qu'une fois son id renseigné.
-Config.PROTECTION_IDS = { ProtFence = 0, ProtDoor = 0, ProtAlarm = 0, ProtCamera = 0, ProtLaser = 0, ProtEFence = 0, ProtGuard = 0 }
+-- Produits Robux des protections (catégorie « protections ») : id 0 = INDISPONIBLE (aucun id inventé). Les 7 produits sont créés (2026-12-13,
+-- audit/E_PRODUITS_PROTECTIONS.md). Un produit n'entre dans Config.PRODUCTS (donc dans ProcessReceipt et dans les tests de catalogue : fiche ShopInfo,
+-- vendeur « Combat & vol » de SellersData) que si son id est renseigné. Vendus dans le panneau Protections seulement (Shop.catalog ignore la catégorie).
+Config.PROTECTION_IDS = { ProtFence = 3745096270, ProtDoor = 3745096408, ProtAlarm = 3745096405, ProtCamera = 3745096415, ProtLaser = 3745096423, ProtEFence = 3745096431, ProtGuard = 3745096425 } -- produits créés dans le Creator Hub (Open Cloud) le 13 déc. 2026
 Config.PROTECTION_PRODUCTS = {}
 for key, k in pairs(Config.PROTECTIONS.kinds) do
 	local desc = k.desc .. " Ajoute 1 niveau (jusqu'au niveau " .. Config.PROTECTIONS.robuxMaxLevel .. " en Robux ; niveau 3 en pièces seulement). Limité par le niveau de ta maison, au plus " .. Config.PROTECTIONS.robuxPerDay .. " achats par jour. Ne rend jamais un vol impossible."
@@ -2852,17 +3078,17 @@ Config.HEN_LINES = {
 	runesLocked = "Les runes se reposent… patiente quelques secondes.",
 	listen = "Écoute… la berceuse commence.",
 }
--- REFONTE (lot 2) : trois plumes déplacées pour rester atteignables (E2 était entre la rivière et la falaise, S1 hors du ponton, O1 dans la cabane).
+-- REFONTE V3 (carte compacte) : 12 emplacements replacés sur la nouvelle carte (atteignables, hors territoires, un sur le ponton du lac du Moulin).
 Config.FEATHER_SPOTS = {
-	N = { { x = -20, z = -228, where = "au-delà du pont de bois" }, { x = -280, z = -225, where = "sur la colline des vents" }, { x = 120, z = -232, where = "sous les sapins de la colline" } },
-	E = { { x = 215, z = -100, where = "au pied du pont de pierre" }, { x = 325, z = -90, where = "face à l'eau qui tombe" }, { x = 330, z = 40, where = "à l'orée du bois de l'Est" } },
-	S = { { x = 262, z = 189, where = "sur le ponton des saules", dock = true }, { x = 60, z = 195, where = "entre les arbres du sud" }, { x = -60, z = 215, where = "près du ruisseau du Sud" } },
-	O = { { x = -300, z = -47, where = "devant la cabane du lac" }, { x = -265, z = 120, where = "sur les gradins de l'arène" }, { x = -330, z = 40, where = "au fond du bois de l'Ouest" } },
+	N = { { x = -30, z = -224, where = "au-delà du pont de bois" }, { x = -150, z = -296, where = "sur la colline des vents" }, { x = 10, z = -302, where = "sous les sapins du nord" } },
+	E = { { x = 152, z = -165, where = "à l'orée du bois de l'Est" }, { x = 152, z = -214, where = "face à l'eau qui tombe" }, { x = 130, z = -45, where = "entre l'arène et la base de l'Est" } },
+	S = { { x = -48, z = 158, where = "derrière les bases du sud" }, { x = 48, z = 158, where = "au bord du bois du Sud" }, { x = -26, z = 64, where = "entre deux routes du sud" } },
+	O = { { x = -137, z = -246.5, where = "sur le ponton du lac", dock = true }, { x = -150, z = -60, where = "près des champs de Gus" }, { x = -166, z = -120, where = "au fond du bois de l'Ouest" } },
 }
 Config.HEN = {
 	fragmentsForEgg = 7, hintsPerDay = 2, hintAfterSeconds = 300, lullabyLength = 5, lullabyNote = 0.8, lullabyGap = 0.3, tapMinGap = 0.25, collectiveSolves = 3, collectiveSeconds = 300,
 	-- lot 6 : distances (studs) et cadences. pickupDistance : le serveur refuse une plume plus loin (11 studs = refusé) ; pickupGap : 1 ramassage / s.
-	talkDistance = 14, pickupDistance = 10, pickupGap = 1, singDistance = 16, failsForHint = 3, sparkleDistance = 40, quarterReach = 70, markerRange = 90, bubbleCps = 40, alertRange = 150,
+	talkDistance = 14, pickupDistance = 10, pickupGap = 1, singDistance = 16, failsForHint = 3, sparkleDistance = 40, quarterReach = 70, bubbleCps = 40, alertRange = 150,
 }
 -- Textes du HUD (onboarding et chapitres) : tous < 110 octets.
 Config.ONBOARD2 = {
@@ -2917,19 +3143,22 @@ Config.CALENDAR = {
 	},
 }
 
--- LOT 10 : compteur « 1 sur N » (module Odds). REF = poids de référence par rareté (en %), alignés sur la table STANDARD du tapis (Config.BELT.weights.normal) pour
--- r1..r8 et r10 (décision : la valeur du brief r8 = 0,04, r10 = 0,01 sous-estimait la rareté réelle du lot 9 d'un facteur 2 à 5) ; r9 Exclusif ne sort jamais du tapis
+-- LOT 10 : compteur « 1 sur N » (module Odds). REF = poids de référence par rareté (en %), alignés sur la table STANDARD (Config.ODDS.STANDARD) pour
+-- r1..r8 et r10 (décision : la valeur du brief r8 = 0,04, r10 = 0,01 sous-estimait la rareté réelle du lot 9 d'un facteur 2 à 5) ; r9 Exclusif ne sort jamais d'un tirage
 -- (poids 0, achat seulement) : référence 0,006 (plus rare que Secret 0,008, moins que Divin 0,005), car le compteur exige un poids > 0. N figé dans le slot à l'éclosion
 -- (slot.o, slot.ov = version) : changer REF plus tard ne réécrit jamais un ancien chiffre ; un slot sans `o` (pet éclos avant le lot 10) affiche « — ».
 -- Lot B : version 2 = part de mutation PROPRE À L'ESPÈCE (Odds.forPet) et 6 tailles (Minuscule) ; les slots figés en version 1 gardent leur chiffre.
-Config.ODDS = { version = 2, billboardMin = 1000, REF = { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0.001, 0.00025 } }
+-- STANDARD : table de rareté de base (en %, somme 100), source unique des cotes affichées (kiosque, texte des probabilités), de REF et des simulations
+-- d'économie (tests/Economy.lua). BESTIAIRE V2 : baisse des raretés de base ESSAYÉE puis annulée (casse les bandes de rythme des lots 9/16) : voir roblox/BESTIAIRE_V2_NOTES.md §3.
+Config.ODDS = { version = 2, billboardMin = 1000, STANDARD = { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0, 0.00025 } }
+Config.ODDS.REF = { 50.037, 25, 14, 7, 2.9, 0.85, 0.20875, 0.004, 0.001, 0.00025 } -- = STANDARD sauf r9 (0,001 : le compteur exige un poids > 0)
 -- LOT 10 : effets d'éclosion (HatchPlan + HatchFx) et de combat (IntroPlan + BattleIntro, TypeFx). replaceCine : la cinématique 3D d'éclosion (CinematicKit.hatchPlan)
 -- n'est plus jouée (HatchFx gère lui-même le zoom). Mobile : reduced (particules / 2), plafonds 220 / 120 / 80 instances (dans les modules), 30 FPS visés.
 Config.HATCH_FX = { Enabled = true, replaceCine = true, billboardSeconds = 6 }
 -- Éclosion 3D (StarterPlayerScripts/Hatch3D + Shared/Hatch3DPlan) : scène 3D indépendante (ViewportFrame) à la place de l'écran 2D de HatchFx ; une erreur
 -- coupe la 3D pour la session et rend la main à l'écran 2D. false : écran 2D seul (comportement d'avant).
 Config.HATCH_3D = { Enabled = true }
-Config.BATTLE_FX = { Enabled = true, intro = true, typeFx = true, specialEvery = 5, scene = true } -- scene : combat en vue face à face (BattleScene) ; false = ancien panneau compact
+Config.BATTLE_FX = { Enabled = true, intro = true, typeFx = true, specialEvery = 5, scene = true, punch = true, shake = true } -- scene : combat en vue face à face (BattleScene) ; false = ancien panneau compact ; punch : retours de jeu (flash du pet touché, gonflement des nombres, secousse légère du monde 3D sur gros coup), false = comportement d'avant ; shake = false : pas de secousse (Config.REVEAL.forceReduced coupe aussi secousse et gonflement)
 -- Données des effets par type (ReplicatedStorage/TypeFx, partagé) ; absent hors de Roblox (tests purs) : le client relit alors le module directement.
 do
 	local ok, mod = pcall(function()
@@ -3082,7 +3311,8 @@ Config.TYPE_WEAK = { Feu = "Eau", Eau = "Plante", Plante = "Feu", Glace = "Foudr
 -- eggs : noms de raretés ; c : minutes de revenu (min coinFloor) ; luck = potion de chance { minutes, points } ; boost = { key, mul, minutes } ; fragments : Fragments du Grand Œuf.
 -- Jour 7 : eggsMonth = œufs à la place de `eggs` à chaque 4e semaine complète.
 Config.STREAK = {
-	coinFloor = 500, mythicEveryWeeks = 4, restoreQuests = 3, resetAfterMissed = 3,
+	-- 2026-12-13 : coinFloor 500 -> 150 (série du jour 1 et victoires de PNJ dès la 1re minute : Config.EARLY_ECONOMY)
+	coinFloor = 150, mythicEveryWeeks = 4, restoreQuests = 3, resetAfterMissed = 3,
 	days = {
 		{ eggs = { "Peu commun" }, c = 5 },
 		{ eggs = { "Rare" } },
@@ -3126,7 +3356,7 @@ Config.PLUMES = { perQuest = 10, questCapDay = 40, perPveWin = 2, pveCapDay = 20
 
 -- days : jours de la semaine UTC (0 = dimanche) ; le week-end chanceux va de samedi 00:00 à lundi 00:00 (dimanche inclus).
 Config.TIMED_EVENTS = {
-	weekend = { days = { 6, 0 }, upgradePoints = 5, beltSeconds = 4, beltDefault = 5 },
+	weekend = { days = { 6, 0 }, upgradePoints = 5 },
 	goldenHour = { fromHour = 18, toHour = 19, key = "gold" },
 }
 
@@ -3187,10 +3417,12 @@ Config.PRODUCTS.StreakRestore = { name = "Sauver ma série", emoji = "🔥", des
 
 
 ---------------------------------------------------------------- LOT 16 : boutique en 8 catégories, passe de combat, offres, vendeurs, mesure
--- Catalogue : copie EXACTE de ReplicatedStorage/ShopData.ENTRIES (vérifiée par tests/run.luau : mêmes clés, ids, prix, catégories, drapeaux). Config ne peut pas
--- faire require (il est chargé hors de Roblox par les tests). Décision utilisateur : PLUS AUCUN PLAFOND D'ACHAT ; seuls `once` (achat unique à vie : passes,
+-- Catalogue : SOURCE UNIQUE des achats (ids, prix, catégories, drapeaux). ReplicatedStorage/ShopData n'en est plus une copie : ShopData.ENTRIES est cette
+-- même table (ShopData requiert Config ; Config ne requiert jamais ShopData). Décision utilisateur : PLUS AUCUN PLAFOND D'ACHAT ; seuls `once` (achat unique à vie : passes,
 -- Pack de départ, chaque pose) et `season` (une fois par saison : season.premium = n) limitent. random = masqué et refusé sans PolicyService « non restreint ».
 Config.SHOP = {}
+-- Champs de catalogue recopiés de Config.SHOP dans PRODUCTS / PASSES : LISTE UNIQUE (ShopData.FIELDS EST cette table, ShopData.merge l'utilise aussi).
+Config.SHOP_FIELDS = { "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed", "retired" }
 do
 	local function P(id, robux, cat, extra)
 		local e = { kind = "product", id = id, robux = robux, cat = cat }
@@ -3216,13 +3448,13 @@ do
 	S.EggDivine = P(3736452072, 6999, "eggs", { eggTier = 10, guaranteed = true })
 	S.LuckPotionMini = P(3736703579, 29, "luck")
 	S.LuckPotion = P(3734229337, 99, "luck")
-	S.GoldenBelt = P(3736121227, 99, "luck", { retired = true }) -- plus de tapis : retiré de la vente
+	S.GoldenBelt = P(3736121227, 99, "luck", { retired = true }) -- ancienne offre retirée de la vente (un reçu tardif livre une pluie de pièces)
 	S.ServerLuck = P(3736121217, 129, "luck")
 	S.DoubleLuck = P(3736703673, 149, "luck")
 	S.Lucky = G(2093447290, 149, "luck")
 	S.Fast = G(2097173053, 149, "luck")
 	S.Speed = G(2092253306, 149, "luck")
-	S.PrivateBelt = G(2098265697, 299, "luck", { retired = true }) -- plus de tapis : retiré de la vente
+	S.PrivateBelt = G(2098265697, 299, "luck", { retired = true }) -- ancien passe retiré de la vente
 	S.Lucky2 = G(2102045961, 349, "luck")
 	S.CoinPackS = P(3736703557, 19, "coins")
 	S.CoinPack = P(3734229339, 99, "coins")
@@ -3253,12 +3485,15 @@ do
 		local bag = e.kind == "pass" and Config.PASSES or Config.PRODUCTS
 		local def = bag[key] or { name = key, emoji = "🛒", desc = "" }
 		bag[key] = def
-		for _, f in ipairs({ "id", "robux", "cat", "random", "once", "season", "eggTier", "guaranteed", "retired" }) do
+		for _, f in ipairs(Config.SHOP_FIELDS) do
 			def[f] = e[f]
 		end
 	end
 end
 -- LOT 18 : chaque achat déclare son contenu EXACT (`contents`, affiché avant l'achat) et `random = false` : plus aucun hasard payant (tests/lot18.luau).
+for _, e in pairs(Config.SHOP) do
+	e.random = false -- le catalogue lui-même (ShopData.ENTRIES) porte aussi random = false
+end
 for _, bag in ipairs({ Config.PRODUCTS, Config.PASSES }) do
 	for _, def in pairs(bag) do
 		if type(def) == "table" then
@@ -3272,8 +3507,8 @@ end
 -- LOT 18 « monétisation transparente » : avantages FIXES qui remplacent les chances payantes (aucune probabilité n'est vendue).
 -- coinPotionMul : Potion de pièces (LuckPotion, 15 min), Double pièces (DoubleLuck 30 min, Pack Légende 60 min), Pack de départ, repli de la Relance ;
 -- serverCoinMul : Pluie de pièces pour tous (ServerLuck, tous les joueurs du serveur) ; luckyIncomeMul / lucky2IncomeMul / lucky2Hatch : passes Lucky et Lucky2 ;
--- expressFactor : Potion express (temps d'incubation restant x 0,5) ; privateBeltTier : rareté FIXE des œufs du tapis privé (créature du jour garantie).
-Config.TRANSPARENT = { coinPotionMul = 2, potionSeconds = 900, serverCoinMul = 1.5, luckyIncomeMul = 1.1, lucky2IncomeMul = 1.15, lucky2Hatch = 0.9, expressFactor = 0.5, privateBeltTier = 2 }
+-- expressFactor : Potion express (temps d'incubation restant x 0,5).
+Config.TRANSPARENT = { coinPotionMul = 2, potionSeconds = 900, serverCoinMul = 1.5, luckyIncomeMul = 1.1, lucky2IncomeMul = 1.15, lucky2Hatch = 0.9, expressFactor = 0.5 }
 -- Les 8 catégories de la boutique, ordre FIXE (= Shop.CATEGORIES, vérifié par les tests). L'onglet « season » est le passe de combat (Season.lua).
 Config.SHOP_CATEGORIES = {
 	{ key = "eggs", title = "Créatures garanties", icon = "egg_r3" }, -- lot 18 : œufs au contenu choisi avant paiement
@@ -3306,9 +3541,6 @@ Config.SHOWCASE = { enabled = false, origins = { g = true, c = true }, minTier =
 -- Lot graphismes 4 : halos d'œufs (couleur de la rareté, pulsation lente) et bulles de protection, côté client (ReplicatedStorage/EggAura, StarterPlayerScripts/EggAura).
 -- AUCUNE PointLight ; au plus maxHalos / maxBubbles objets (réduits sur mobile), les plus proches à moins de range studs. Valeurs par défaut dans EggAura.DEFAULTS.
 Config.EGG_AURA = { enabled = true, range = 110, maxHalos = 24, maxHalosMobile = 10, maxBubbles = 12, maxBubblesMobile = 6 }
--- Graphismes 9 : musique par zone (ReplicatedStorage/Music, StarterPlayerScripts/Music). Pistes VIDES tant qu'aucune musique approuvée n'existe : système prêt
--- mais muet. Format attendu : "rbxassetid://<chiffres>" (piste en boucle, libre de droits, voir A_FAIRE_UTILISATEUR.md « pistes à fournir »). Volume plafonné à 0,3.
-Config.MUSIC = { enabled = true, volume = 0.15, fade = 2.5, interval = 0.5, tracks = { hub = "", arena = "", castle = "" } }
 -- Version publiée (étiquette des événements AnalyticsService « version », I.2) : à changer à chaque publication.
 Config.BUILD = "1.16.0"
 -- Vendeurs PNJ du hub (modèles Blender du lot 30 de la gestion ; repli procédural si le chargement échoue). Écart accepté : 2 vendeurs à 14-22 studs, 6 plus loin.
@@ -3393,8 +3625,9 @@ end
 
 -- LOT 20 (lot FINAL Blender : roblox/blender/uploaded_ids_final_blender.json, tous Approved). Rien n'est vu dans Studio.
 -- Chaîne de repli : nouveau modèle -> ancien modèle (gardiens : modèle d'origine de Config.Assets.models.guards ; méduse : modèle du lot 19 ; grand œuf et colisée :
--- prevId de DecorData) -> repli procédural. Les ids du lot 19 des gardiens sont REMPLACÉS (plus chargés). Tapis (conveyor_belt_wide, conveyor_end) livrés mais NON
--- branchés : les tapis sont supprimés du jeu (decorOff.conveyor_belt). ui_mutation_celeste (FBX) non utilisé : l'icône PNG (décal) suffit à l'interface.
+-- prevId de DecorData) -> repli procédural. Les ids du lot 19 des gardiens sont REMPLACÉS (plus chargés). Modèles conveyor_belt_wide et conveyor_end livrés mais NON
+-- branchés (élément retiré du jeu, décision utilisateur). ui_mutation_celeste (FBX) non utilisé : l'icône PNG (décal) suffit à l'interface. Leurs ids sont
+-- archivés dans roblox/blender/uploaded_ids_final_blender.json (l'ancienne table LOT20.unused, jamais lue, est retirée).
 Config.LOT20 = {
 	enabled = true,
 	guards = { dog = 114770034176211, wolf = 75213017939108, bear = 105153856623240 }, -- guards_dog_gus, guards_wolf_mara, guards_bear_zed (retouchés)
@@ -3402,7 +3635,6 @@ Config.LOT20 = {
 	fx = { aura_celeste = 126051712128435 }, -- aura des pets Céleste (mutation 6) à l'éclosion 3D (Hatch3DPlan.fxKeys)
 	decor = { grand_oeuf = 105937533403248, arena_colosseum = 82892534145235 }, -- DecorData (ancien id en prevId)
 	pierreClair = 107000059120476, -- texture `pierre_clair` (décal) : repli sur `pierre` si elle ne se résout pas (Config.TEXTURE_FALLBACK)
-	unused = { conveyor_belt_wide = 106219607473512, conveyor_end = 97551560077039, ui_mutation_celeste_fbx = 116931381356548 },
 	-- Runes du Grand Œuf (pièces Runes_G1..Runes_G6 du nouveau modèle, au hub) : le CLIENT les fait pulser une par une (Animations.client, balise « RunePulse »).
 	-- Repli : ancien modèle ou monument procédural = aucune rune balisée, rien ne pulse. period = tour complet des 6 runes (s) ; trMin / trMax = transparence.
 	runes = { prefix = "Runes_G", count = 6, period = 4.8, trMin = 0, trMax = 0.55, range = 140 },
@@ -3455,8 +3687,8 @@ Config.ENV_ANIM = {
 		leaves = { amp = 0.022, w = 1.1, maxSize = 30 }, flag = { amp = 0.16, w = 4.2, maxSize = 12 }, cloth = { amp = 0.02, w = 1.6, maxSize = 14 },
 	},
 	water = {
-		names = { RiverNorth = true, BrookMill = true, BrookWillow = true, LakeMill = true, LakeWillow = true, CastleMoat = true, Fountain = true, Waterfall = true },
-		surfaceY = 0.95, fountainY = 1.3, footClear = 1.4, -- surface de l'eau ; pieds plus hauts que surface + footClear = hors de l'eau (pont, rive)
+		names = { RiverNorth = true, FallBrook = true, FallPool = true, BrookMill = true, BrookWillow = true, LakeMill = true, LakeWillow = true, CastleMoat = true, Fountain = true, Waterfall = true },
+		surfaceY = 0.2, fountainY = 1.3, footClear = 1.4, -- surface de l'eau ; pieds plus hauts que surface + footClear = hors de l'eau (pont, rive)
 		scroll = 1.2, lakeScroll = 0.35, flowSign = 1, -- vitesse de défilement (studs/s) ; flowSign = -1 inverse le sens si Studio montre un courant à l'envers
 		reflAmp = 0.04, reflW = 0.6, -- variation de reflet autour de la valeur d'origine (0,12)
 		wakeSpeed = 9, wakeInterval = 0.35, ringLife = 1.2, ringSize = { 2, 7 }, splashRing = { 3, 10 }, splashCount = 14,
