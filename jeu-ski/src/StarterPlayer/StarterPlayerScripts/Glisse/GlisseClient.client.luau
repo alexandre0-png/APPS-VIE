@@ -36,6 +36,7 @@ local Zones = require(Mods:WaitForChild("GlisseZones"))
 local Tricks = require(Mods:WaitForChild("GlisseTricks"))
 local Rules = require(Mods:WaitForChild("GlisseClientRules"))
 local Messages = require(Mods:WaitForChild("GlisseMessages"))
+local ScoreFx = require(Mods:WaitForChild("GlisseScoreFx"))
 local AudioMix = require(Mods:WaitForChild("GlisseAudioMix"))
 local ConfigFolder = ReplicatedStorage:WaitForChild("Config")
 local Limits = require(ConfigFolder:WaitForChild("Limits")) :: any
@@ -310,9 +311,16 @@ local function startPoint(): (Vector3?, number?)
 end
 
 -- Lacet de trajectoire à partir de l'orientation du corps (planche : corps de profil)
+-- Lu sur l'axe DROIT de la trajectoire (l'axe avant devient vertical pendant un salto) : même lecture que le serveur.
 local function travelYaw(rootCf: CFrame): number
 	local controller = Controllers[settings.discipline]
-	return Physics.wrapAngle(Physics.yawOf(rootCf.LookVector) - controller.bodyYaw(Config, { switch = false }))
+	local travel = rootCf * CFrame.Angles(0, -controller.bodyYaw(Config, { switch = false }), 0)
+	local up: Vector3 = Vector3.new(0, 1, 0)
+	local f = up:Cross(travel.RightVector)
+	if f.Magnitude < 1e-6 then
+		return Physics.yawOf(travel.LookVector)
+	end
+	return Physics.yawOf(f)
 end
 
 local function newContext()
@@ -603,9 +611,30 @@ end
 
 controls = Controls.new(Config, onAction)
 controls.glisseInput = GlisseInput
-hud = GlisseHud.new({ cfg = Config, controls = controls, onAction = onAction, Messages = Messages, t = t, external = false })
-tricks.onText = function(txt: string)
-	hud:text(txt)
+hud = GlisseHud.new({ cfg = Config, controls = controls, onAction = onAction, Messages = Messages, ScoreFx = ScoreFx, t = t, external = false })
+tricks.onTrick = function(trick: any, info: any)
+	-- hors snowpark le serveur ne compte pas les figures : nom seulement, pas de chiffres trompeurs
+	hud:trickLanded(trick, info, session ~= nil and session.inPark == true)
+end
+tricks.onComboBanked = function(value: number)
+	if not (session and session.inPark) then
+		return
+	end
+	hud:comboBanked(value)
+	if session and session.audio then
+		session.audio:event({ type = "combo_banked" })
+	end
+end
+local comboLostAt = -math.huge
+tricks.onComboLost = function(value: number)
+	if not (session and session.inPark) then
+		return
+	end
+	comboLostAt = os.clock()
+	hud:comboLost(value) -- remplace le message de chute de la même image (un seul message, le plus utile)
+	if session and session.audio then
+		session.audio:event({ type = "combo_lost" })
+	end
 end
 task.spawn(function()
 	-- score freestyle VALIDÉ PAR LE SERVEUR (fin de session)
@@ -718,8 +747,8 @@ for _, p in Players:GetPlayers() do
 end
 
 -- Zones sans glisse (même test de boîte que le serveur et AntiExploit)
-local function inNoGlide(pos: Vector3): boolean
-	for _, zone in CollectionService:GetTagged(Limits.NoGlideTag) do
+local function inTagged(tag: string, pos: Vector3): boolean
+	for _, zone in CollectionService:GetTagged(tag) do
 		if zone:IsA("BasePart") then
 			local lp = zone.CFrame:PointToObjectSpace(pos)
 			local h = zone.Size / 2
@@ -734,9 +763,9 @@ end
 local function contextOf(s: any): string?
 	local liftAttr = Config.tracks.liftAttr
 	return Rules.ridingBlock({
-		onLift = s.character:GetAttribute(liftAttr) == true or player:GetAttribute(liftAttr) == true,
+		onLift = s.character:GetAttribute(liftAttr) == true, -- écrivain unique : LiftService (personnage)
 		seated = s.humanoid.SeatPart ~= nil,
-		raceLocked = s.character:GetAttribute("RaceLocked") == true,
+		raceLocked = s.character:GetAttribute(Config.tracks.raceLockAttr) == true, -- écrivain unique : Compétitions
 		inMatch = s.character:GetAttribute(Limits.InMatchAttribute) == true,
 		noGlide = s.inZone == true,
 	})
@@ -744,7 +773,7 @@ end
 
 -- Contexte immédiat (nouveau personnage) : zone balayée tout de suite, suspension fixée sans hystérésis ni message.
 evaluateContextNow = function(s: any)
-	s.inZone = inNoGlide(s.root.Position - Vector3.new(0, s.rootOffset, 0))
+	s.inZone = inTagged(Limits.NoGlideTag, s.root.Position - Vector3.new(0, s.rootOffset, 0))
 	s.zoneCheck = Config.net.zoneCheckInterval
 	block = contextOf(s)
 	pendingClear = 0
@@ -756,7 +785,10 @@ local function checkContext(s: any, dt: number)
 	s.zoneCheck -= dt
 	if s.zoneCheck <= 0 then
 		s.zoneCheck = Config.net.zoneCheckInterval
-		s.inZone = inNoGlide(s.root.Position - Vector3.new(0, s.rootOffset, 0))
+		local feet = s.root.Position - Vector3.new(0, s.rootOffset, 0)
+		s.inZone = inTagged(Limits.NoGlideTag, feet)
+		-- snowpark (zone où le serveur compte les figures) : chiffres de score affichés seulement là
+		s.inPark = inTagged(Config.freestyle.zoneTag, feet)
 		s.zoneTick = true
 	end
 	local reason = contextOf(s)
@@ -888,7 +920,8 @@ RunService.PreSimulation:Connect(function(dt: number)
 		cf = base * CFrame.new(0, 1.4, 0) * CFrame.Angles(-math.pi / 2 + math.sin(tumble) * 0.3, 0, math.sin(tumble * 0.7) * 0.6)
 	else
 		tumble = 0
-		cf = base * CFrame.Angles(0, controller.bodyYaw(Config, st), 0) * CFrame.new(0, s.rootOffset, 0)
+		-- salto autour de l'axe droit de la trajectoire (même composition que FreestyleValidator.orientation)
+		cf = base * CFrame.new(0, s.rootOffset, 0) * CFrame.Angles(st.flip or 0, 0, 0) * CFrame.Angles(0, controller.bodyYaw(Config, st), 0)
 	end
 	s.root.CFrame = cf
 	s.root.AssemblyLinearVelocity = st.vel
@@ -898,7 +931,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 
 	-- effets et sons
 	local snow = Config.snowTypes[st.snow] or Config.snowTypes[Config.defaultSnow]
-	s.effects:update(controller.spray(st, snow), not st.grounded or st.crashed, st.snow, st.speed)
+	s.effects:update(controller.spray(st, snow), not st.grounded or st.crashed, st.snow, st.speed, st.carving)
 	s.audio:update(st, dt)
 	hudCall("setSpeed", st.speed)
 
@@ -942,14 +975,17 @@ RunService.PreSimulation:Connect(function(dt: number)
 	for _, e in events do
 		if e.type == "land" then
 			camera:kick(math.clamp(e.impact / 70, 0, 1))
-			s.effects:burst(10 + e.impact * 0.4)
+			-- gerbe proportionnelle à l'impact ET à la vitesse
+			s.effects:burst(Config.effects.landBurst + e.impact * 0.4 + st.speed * Config.effects.landBurstPerSpeed)
 			if e.switch then
 				hud:message("switch", "ui.glisse.switch.hint")
 			end
 		elseif e.type == "crash" then
 			camera:kick(1)
-			s.effects:burst(30)
-			hud:message("crash", "ui.glisse.crash.hint")
+			s.effects:burst(20 + st.speed * 0.2)
+			if os.clock() - comboLostAt > 0.1 then
+				hud:message("crash", "ui.glisse.crash.hint")
+			end
 		elseif e.type == "nan_recovered" then
 			warn("[Glisse] état numérique invalide corrigé")
 		end

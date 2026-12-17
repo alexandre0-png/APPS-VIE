@@ -39,10 +39,23 @@ local function stop(reason: string)
 	player:SetAttribute("LiftLastEnd", reason)
 end
 
+-- Indice contextuel au premier trajet (UIController.hint("lift") : une fois par session ; absent ou en erreur : sans effet).
+local function liftHint()
+	local scripts = script.Parent and script.Parent.Parent
+	local ui = scripts and scripts:FindFirstChild("UIController")
+	if ui and ui:IsA("ModuleScript") then
+		local ok, mod = pcall(require, ui)
+		if ok and type(mod) == "table" and type(mod.hint) == "function" then
+			pcall(mod.hint, "lift")
+		end
+	end
+end
+
 RideEvent.OnClientEvent:Connect(function(info)
 	if type(info) ~= "table" then
 		return
 	end
+	task.defer(liftHint)
 	local lift = Lifts.get(info.liftId)
 	if not lift then
 		return

@@ -502,4 +502,46 @@ H.test("gel réseau : le coureur honnête repart sans disqualification ; le saut
 	H.eq(race:runner("b").cp, 0, "aucun point de contrôle crédité par les sauts")
 end)
 
+H.test("arrivée : ordre, écart au premier et photo-finish", function()
+	local race, goAt = F.started("classic", { "a", "b", "c" })
+	race:update(goAt)
+	local evsA = finishAt(race, "a", 40, goAt)
+	local evsB = finishAt(race, "b", 39.9, goAt) -- ~0,06 s derrière
+	local evsC = finishAt(race, "c", 30, goAt) -- ~7 s derrière
+	local fa, fb, fc = F.find(evsA, "finish")[1], F.find(evsB, "finish")[1], F.find(evsC, "finish")[1]
+	H.eq(fa.place, 1)
+	H.eq(fa.gap, 0)
+	H.ok(not fa.photo, "le premier n'est pas un photo-finish")
+	H.eq(fb.place, 2)
+	H.ok(fb.gap > 0 and fb.gap < F.cfg.PhotoFinishGap, "écart b = " .. fb.gap)
+	H.ok(fb.photo, "b finit dans le mouchoir")
+	H.eq(fc.place, 3)
+	H.ok(fc.gap > 1 and not fc.photo, "c loin derrière")
+end)
+
+H.test("porte manquée : l'événement porte le cumul et la pénalité (sans bloquer la course)", function()
+	local track = F.track({ gates = F.slalomGates(15), checkpoints = {} })
+	local race, goAt = F.started("slalom", { "b" }, { track = track })
+	race:update(goAt)
+	local missed = {}
+	local startAt = race:runner("b").startAt
+	race:sample("b", F.posAt(0, 0), startAt - 1)
+	-- reprise de driveLane avec capture des événements
+	local lastD = 0
+	for d = 0, 950, 10 do
+		local x = lane(d, 40, 100, 260, 80)
+		for _, e in race:sample("b", F.posAt(d, x), startAt + d / 40) do
+			if e.type == "gate_missed" then
+				table.insert(missed, e)
+			end
+		end
+		lastD = d
+	end
+	H.ok(lastD > 0 and #missed >= 3, "portes manquées signalées : " .. #missed)
+	H.eq(missed[1].penalty, F.cfg.MissedGatePenalty)
+	H.eq(missed[1].missed, 1)
+	H.eq(missed[#missed].missed, #missed, "cumul croissant")
+	H.eq(race:runner("b").status, "finished", "la course continue malgré les portes manquées")
+end)
+
 H.finish("race")

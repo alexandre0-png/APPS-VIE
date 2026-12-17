@@ -270,7 +270,8 @@ local function restartInfo(player: Player, character: Model?): any
 		alive = humanoid ~= nil and humanoid.Health > 0,
 		discipline = character and character:GetAttribute("GlisseDiscipline"),
 		seated = humanoid ~= nil and humanoid.SeatPart ~= nil,
-		onLift = (character ~= nil and character:GetAttribute(liftAttr) == true) or player:GetAttribute(liftAttr) == true,
+		-- écrivain unique : LiftService, sur le personnage
+		onLift = character ~= nil and character:GetAttribute(liftAttr) == true,
 		inMatch = character ~= nil and character:GetAttribute(Limits.InMatchAttribute) == true,
 		inCompetition = inCompetition(player),
 		noGlide = feet ~= nil and inNoGlideZone(feet),

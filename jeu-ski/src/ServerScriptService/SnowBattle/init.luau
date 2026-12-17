@@ -20,6 +20,7 @@ local ProjectilePool = require(script.ProjectilePool)
 local Ballistics = require(script.Ballistics)
 local ZoneControl = require(script.ZoneControl)
 local Matchmaker = require(script.Matchmaker)
+local Recovery = require(script.Recovery)
 local BattleRewards = require(script.BattleRewards)
 local Geometry = require(ServerScriptService.Competitions.Geometry)
 local RewardBridge = require(ServerScriptService.Competitions.RewardBridge)
@@ -80,6 +81,7 @@ function Service.init(deps)
 			Ballistics = Ballistics,
 			ZoneControl = ZoneControl,
 			Matchmaker = Matchmaker,
+			Recovery = Recovery,
 			Geometry = Geometry,
 			BattleRewards = BattleRewards,
 			RewardBridge = RewardBridge,

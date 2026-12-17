@@ -594,4 +594,420 @@ H.test("isNight : seuils invalides (NaN) conservent l'état précédent sans err
 	H.eq(Core.isNight(0.5, false, NAN, NAN), false)
 end)
 
+-- Météo vivante : trous restants de ambience_weather.luau ----------------------------------------------------------------------
+local Sounds = require("../src/ReplicatedStorage/Config/Sounds")
+
+local function deep(t)
+	if type(t) ~= "table" then
+		return t
+	end
+	local o = {}
+	for k, v in t do
+		o[k] = deep(v)
+	end
+	return o
+end
+local function nearly(a, b, eps, msg)
+	H.ok(math.abs(a - b) <= eps, (msg or "") .. " : " .. tostring(a) .. " ~ " .. tostring(b))
+end
+
+H.test("validate : toute valeur numérique des sections météo mise à NaN / +inf / -inf / énorme est refusée", function()
+	local sections = { "Weather", "Wind", "Interior", "LowFog", "Sparkle", "Frost", "Aurora", "Audio" }
+	local missed = {}
+	local function walk(node, path, name)
+		for k, v in node do
+			if type(v) == "number" then
+				for _, bad in { NAN, INF, -INF, 1e300 } do
+					local c = deep(Config)
+					local cur = c
+					for _, step in path do
+						cur = cur[step]
+					end
+					cur[k] = bad
+					local ok, res = pcall(Core.validate, c)
+					if ok and #res == 0 then
+						table.insert(missed, name .. "." .. tostring(k) .. "=" .. tostring(bad))
+					end
+				end
+			elseif type(v) == "table" then
+				local p2 = table.clone(path)
+				table.insert(p2, k)
+				walk(v, p2, name .. "." .. tostring(k))
+			end
+		end
+	end
+	for _, sec in sections do
+		walk(Config[sec], { sec }, sec)
+	end
+	H.eq(#missed, 0, "non refusées : " .. table.concat(missed, ", "))
+end)
+
+H.test("validate : champs météo des profils qualité (frost, weatherHz, soundLayers, lowFog) NaN / inf / mauvais type refusés", function()
+	for q = 1, 4 do
+		for _, field in { "frost", "sparkle", "aurora", "weatherHz", "soundLayers", "lowFog" } do
+			for _, bad in { NAN, INF, -INF, "x", {} } do
+				local c = deep(Config)
+				c.QualityProfiles[q][field] = bad
+				local ok, res = pcall(Core.validate, c)
+				H.ok(ok and #res > 0, "profil " .. q .. "." .. field .. " = " .. tostring(bad) .. " accepté ou erreur levée")
+			end
+			local c = deep(Config)
+			c.QualityProfiles[q][field] = nil
+			local ok, res = pcall(Core.validate, c)
+			H.ok(ok and #res > 0, "profil " .. q .. "." .. field .. " absent accepté")
+		end
+	end
+end)
+
+H.test("validate : sections météo absentes ou ambiance sans profil signalées sans lever d'erreur", function()
+	for _, sec in { "Weather", "Wind", "Interior", "LowFog", "Sparkle", "Frost", "Aurora", "Audio" } do
+		local c = deep(Config)
+		c[sec] = nil
+		local ok, res = pcall(Core.validate, c)
+		H.ok(ok and #res > 0, sec .. " absent : " .. tostring(res))
+	end
+	for _, id in IDS do
+		local c = deep(Config)
+		c.Weather.Profiles[id] = nil
+		c.Audio.Weights[id] = nil
+		local ok, res = pcall(Core.validate, c)
+		H.ok(ok and #res > 0, id .. " sans profil météo/audio")
+	end
+end)
+
+H.test("sons : toutes les couches du Config pointent une clé de Config/Sounds avec id entier > 0 et vol 0..1", function()
+	for name, layer in Config.Audio.Layers do
+		local id = Core.soundId(Sounds, layer.key)
+		H.ok(id, "couche " .. name .. " : clé " .. layer.key .. " sans id utilisable")
+		local vol = Sounds[layer.key].vol
+		H.ok(type(vol) == "number" and vol > 0 and vol <= 1, "vol " .. layer.key)
+	end
+	for _, name in { "montagne", "nuit", "ventLeger", "ventFort" } do
+		H.ok(Config.Audio.Layers[name], "couche manquante " .. name)
+	end
+end)
+
+H.known("session-ambiance", "validate devrait refuser deux couches audio sur la même clé de son (volume écrasé)", function()
+	local c = deep(Config)
+	c.Audio.Layers.ventFort.key = c.Audio.Layers.ventLeger.key
+	local ok, res = pcall(Core.validate, c)
+	H.ok(ok and #res > 0, "clé dupliquée acceptée par validate")
+end)
+
+H.known("session-ambiance", "validate devrait refuser une couche audio dont le nom n'a aucun poids dans mixSounds (couche muette)", function()
+	local c = deep(Config)
+	c.Audio.Layers.pluie = { key = "vent_fort_loop" }
+	local ok, res = pcall(Core.validate, c)
+	H.ok(ok and #res > 0, "couche inconnue acceptée")
+end)
+
+H.test("mixSounds : id inconnu = poids par défaut, maxLayers fractionnaire / négatif / NaN, poids hostiles bornés", function()
+	local w = { windIntensity = 0.6 }
+	local a = Core.mixSounds(Config, Sounds, "inconnue", w, 0, 4)
+	local b = Core.mixSounds(Config, Sounds, Config.Default, w, 0, 4)
+	for k, v in b.volumes do
+		nearly(a.volumes[k], v, 1e-12, k)
+	end
+	local audible = 0
+	for _, v in Core.mixSounds(Config, Sounds, "snowfall", w, 0, 2.9).volumes do
+		if v > 0 then
+			audible += 1
+		end
+	end
+	H.ok(audible <= 2, "2.9 couches = 2 au plus : " .. audible)
+	for _, ml in { -5, 0 } do
+		for _, v in Core.mixSounds(Config, Sounds, "snowfall", w, 0, ml).volumes do
+			H.eq(v, 0, "maxLayers " .. tostring(ml))
+		end
+	end
+	for _, ml in { NAN, "x" } do
+		local n = 0
+		for _, v in Core.mixSounds(Config, Sounds, "snowfall", w, 0, ml).volumes do
+			H.ok(v == v and v >= 0 and v <= 1)
+			if v > 0 then
+				n += 1
+			end
+		end
+		H.ok(n <= 1, "maxLayers invalide : repli sur 1 couche")
+	end
+	local hostile = deep(Config)
+	hostile.Audio.Weights.snowfall = { montagne = 50, nuit = -3, wind = 9 }
+	for _, v in Core.mixSounds(hostile, Sounds, "snowfall", { windIntensity = 1 }, 0, 4).volumes do
+		H.ok(v >= 0 and v <= 1, "volume hors 0..1 avec poids hostiles : " .. v)
+	end
+	for _, v in Core.mixSounds(Config, Sounds, "snowfall", nil, nil, 4).volumes do
+		H.ok(v == v and v >= 0 and v <= 1)
+	end
+end)
+
+H.test("mixSounds : volume du catalogue absent / NaN / négatif / > 1 borné, id flottant ou infini = silence", function()
+	local cat = {
+		ambiance_montagne_loop = { id = 5 },
+		ambiance_nuit_loop = { id = 6, vol = NAN },
+		vent_leger_loop = { id = 7, vol = -2 },
+		vent_fort_loop = { id = 8, vol = 40 },
+	}
+	for _, v in Core.mixSounds(Config, cat, "snowfall", { windIntensity = 1 }, 0, 4).volumes do
+		H.ok(v >= 0 and v <= 1 and v == v)
+	end
+	for _, id in { 1.5, INF, -INF, NAN, -3, "9" } do
+		H.eq(Core.soundId({ k = { id = id } }, "k"), nil, "id " .. tostring(id))
+	end
+	H.eq(Core.soundId({ k = { id = 9 } }, "k"), 9)
+	H.eq(Core.soundId({ k = 9 }, "k"), nil)
+	H.eq(Core.soundId(nil, "k"), nil)
+	H.eq(Core.soundId({}, 5), nil)
+end)
+
+H.test("mixSounds : transitions de vent continues et vent léger éteint à vent plein", function()
+	local prev: any = nil
+	for i = 0, 100 do
+		local m = Core.mixSounds(Config, Sounds, "snowfall", { windIntensity = i / 100 }, 0, 4)
+		local light, strong = m.volumes.vent_leger_loop, m.volumes.vent_fort_loop
+		if prev then
+			H.ok(math.abs(light - prev[1]) <= 0.08 and math.abs(strong - prev[2]) <= 0.08, "saut de volume au vent " .. i / 100)
+		end
+		prev = { light, strong }
+	end
+	local calm = Core.mixSounds(Config, Sounds, "snowfall", { windIntensity = 0 }, 0, 4)
+	H.eq(calm.volumes.vent_leger_loop, 0)
+	H.eq(calm.volumes.vent_fort_loop, 0)
+	local gale = Core.mixSounds(Config, Sounds, "snowfall", { windIntensity = 1 }, 0, 4)
+	H.eq(gale.volumes.vent_leger_loop, 0, "vent léger éteint à vent plein")
+	H.ok(gale.volumes.vent_fort_loop > 0)
+end)
+
+H.test("weatherAt : direction du vent dans [0, 360] même pour t négatif, éclaircie continue aux bords de fenêtre", function()
+	for _, id in IDS do
+		for _, t in { -1e9, -12345.5, -0.0001, 0, 1e9 } do
+			local w = Core.weatherAt(Config, id, t)
+			H.ok(w.windDirection >= 0 and w.windDirection <= 360, id .. " direction " .. w.windDirection)
+		end
+		local prof = Config.Weather.Profiles[id].clearing
+		if prof.durationSeconds > 0 then
+			for _, edge in { 0, prof.durationSeconds } do
+				local base = -prof.offsetSeconds + prof.periodSeconds * 3 + edge
+				local a = Core.weatherAt(Config, id, base - 0.01).clearing
+				local b = Core.weatherAt(Config, id, base + 0.01).clearing
+				H.ok(math.abs(a - b) < 0.01, id .. " saut d'éclaircie au bord " .. edge)
+			end
+			local mid = -prof.offsetSeconds + prof.periodSeconds * 3 + prof.durationSeconds / 2
+			H.ok(Core.weatherAt(Config, id, mid).clearing > 0.5, id .. " éclaircie atteint un maximum")
+		end
+	end
+end)
+
+H.test("weatherAt : éclaircie couvrant toute la période, rampe plus longue que la durée, amplitude de neige 1 : bornes tenues", function()
+	local c = deep(Config)
+	local cl = c.Weather.Profiles.snowfall.clearing
+	cl.durationSeconds, cl.rampSeconds, cl.depth, cl.cloudDepth = cl.periodSeconds, 3600, 1, 1
+	c.Weather.Profiles.snowfall.snow.amplitude = 1
+	H.eq(#Core.validate(c), 0, table.concat(Core.validate(c), ";"))
+	for t = 0, 3 * cl.periodSeconds, 7 do
+		local w = Core.weatherAt(c, "snowfall", t)
+		for _, k in { "snowFactor", "cloudFactor", "clearing", "windIntensity" } do
+			H.ok(w[k] == w[k] and w[k] >= 0 and w[k] <= 1, k .. " hors 0..1 à t=" .. t)
+		end
+	end
+end)
+
+H.test("weatherAt : ambienceId inattendu (nombre, chaîne vide, __index, nil) retombe sur l'ambiance par défaut", function()
+	local ref = Core.weatherAt(Config, Config.Default, 777)
+	for _, id in { 5, "", "__index" } do
+		H.eq(Core.weatherAt(Config, id :: any, 777).windIntensity, ref.windIntensity, tostring(id))
+	end
+	H.eq(Core.weatherAt(Config, nil, 777).windIntensity, ref.windIntensity)
+end)
+
+H.test("smoothWeather : arc 359 -> 1 par le court chemin, cible intacte, clé absente initialisée, dt énorme = cible, dt infini sans NaN", function()
+	local target = Core.weatherAt(Config, "snowfall", 100)
+	target.windDirection = 1
+	local snapshot = deep(target)
+	local cur = { windDirection = 359, snowFactor = 0, windIntensity = 0 }
+	Core.smoothWeather(cur, target, 1, 6)
+	H.ok(cur.windDirection > 359 or cur.windDirection < 1, "traverse 0 : " .. cur.windDirection)
+	for k, v in snapshot do
+		H.eq(target[k], v, "cible modifiée " .. k)
+	end
+	H.eq(cur.fogFactor, target.fogFactor, "clé absente = cible")
+	Core.smoothWeather(cur, target, 1e9, 6)
+	nearly(cur.snowFactor, target.snowFactor, 1e-9)
+	nearly(cur.windDirection, 1, 1e-6)
+	local copy = Core.smoothWeather(nil, target, 1, 6)
+	H.ok(copy ~= target and copy.windDirection == target.windDirection, "copie indépendante")
+	local still = { snowFactor = 0.2 }
+	Core.smoothWeather(still, { snowFactor = 1 }, INF, 6)
+	H.ok(still.snowFactor == still.snowFactor, "NaN avec dt infini")
+end)
+
+H.test("interiorUpdate : confirm NaN / inf / 0 / négatif / fractionnaire, lectures alternées sans bascule", function()
+	for _, confirm in { NAN, INF, 0, -4, "x" } do
+		local s = { covered = false, streak = 0 }
+		Core.interiorUpdate(s, true, confirm)
+		H.eq(s.covered, true, "confirm " .. tostring(confirm) .. " : repli sur 1 lecture")
+	end
+	local frac = { covered = false, streak = 0 }
+	Core.interiorUpdate(frac, true, 2.5)
+	Core.interiorUpdate(frac, true, 2.5)
+	H.eq(frac.covered, false, "2.5 : pas encore")
+	Core.interiorUpdate(frac, true, 2.5)
+	H.eq(frac.covered, true, "2.5 : 3 lectures")
+	local alt = { covered = false, streak = 0 }
+	for i = 1, 200 do
+		Core.interiorUpdate(alt, i % 2 == 1, 2)
+	end
+	H.eq(alt.covered, false, "lectures alternées : jamais de bascule")
+end)
+
+H.test("interiorCovered : distances limites, tag étend à RayLength, RoofDistance > RayLength borné", function()
+	local I = Config.Interior
+	H.eq(Core.interiorCovered(Config, 0, false), true)
+	H.eq(Core.interiorCovered(Config, I.RoofDistance, false), true)
+	H.eq(Core.interiorCovered(Config, I.RoofDistance + 1e-6, false), false)
+	H.eq(Core.interiorCovered(Config, I.RoofDistance + 1e-6, true), true)
+	H.eq(Core.interiorCovered(Config, I.RayLength + 1e-6, true), false)
+	H.eq(Core.interiorCovered(Config, -1, true), false)
+	H.eq(Core.interiorCovered(Config, INF, true), false)
+	H.eq(Core.interiorCovered(Config, nil, true), false)
+	H.eq(Core.interiorCovered(Config, NAN, true), false)
+	local odd = deep(Config)
+	odd.Interior.RoofDistance = 500
+	H.eq(Core.interiorCovered(odd, I.RayLength + 1, false), false, "RoofDistance borné par RayLength")
+end)
+
+H.test("givre : visible seulement en tempête (snowfall), nul par beau temps, 4 qualités, 2 h simulées ; profil.frost faux au niveau 1", function()
+	for _, id in IDS do
+		for q = 1, 4 do
+			local st = Core.resolve(Config, id, q, false, 1)
+			local top = 0
+			for t = 0, 7200, 5 do
+				local w = Core.weatherAt(Config, id, t)
+				local f = Core.applyWeather(Config, st, w, { interior = 0, mist = 0 }, t)
+				local lv = Core.frostLevel(Config, f.snow.rate, st.limits.snowMaxParticles / Config.Snow.LifetimeMax, w.windIntensity, 0)
+				H.ok(lv >= 0 and lv <= 1 and lv == lv, "niveau hors 0..1")
+				top = math.max(top, lv)
+			end
+			if id == "snowfall" then
+				H.ok(top > 0.3, "tempête : givre visible (" .. top .. ") qualité " .. q)
+			elseif id ~= "fog" then
+				H.eq(top, 0, id .. " qualité " .. q .. " : givre sans neige")
+			end
+			H.eq(st.limits.frost, q >= 2, "profil " .. q .. ".frost")
+		end
+	end
+end)
+
+H.test("frostLevel : intérieur total = 0, entrées hostiles bornées, plafond < 1 ramené à 1", function()
+	for _, bad in { NAN, -5, INF, -INF, 1e300 } do
+		local v = Core.frostLevel(Config, bad, bad, bad, bad)
+		H.ok(v == v and v >= 0 and v <= 1, "frostLevel(" .. tostring(bad) .. ") = " .. tostring(v))
+	end
+	H.eq(Core.frostLevel(Config, 1e9, 100, 1, 1), 0)
+	H.eq(Core.frostLevel(Config, 1e9, 100, 1, 0), 1)
+	H.ok(Core.frostLevel(Config, 5, 0.001, 1, 0) <= 1)
+end)
+
+H.test("sparkleLevel / sunElevationDeg : minuit, 24 h, négatif, NaN, nuit, couverture et neige", function()
+	nearly(Core.sunElevationDeg(12), 90, 1e-9)
+	nearly(Core.sunElevationDeg(6), 0, 1e-9)
+	nearly(Core.sunElevationDeg(0), Core.sunElevationDeg(24), 1e-9)
+	nearly(Core.sunElevationDeg(-6), Core.sunElevationDeg(18), 1e-9)
+	for _, c in { NAN, INF, -INF, 1e12, -1e12 } do
+		local e = Core.sunElevationDeg(c)
+		H.ok(e == e and e >= -90 and e <= 90, "élévation " .. tostring(c))
+	end
+	for _, c in { 0, 3, 5.99, 20, 23.99 } do
+		H.eq(Core.sparkleLevel(Config, c, 0, 0, true), 0, "nuit ou horizon " .. c)
+	end
+	H.ok(Core.sparkleLevel(Config, 12, 0, 0, true) > 0.99)
+	H.eq(Core.sparkleLevel(Config, 12, 1, 0, true), 0)
+	H.eq(Core.sparkleLevel(Config, 12, 0, Config.Sparkle.SnowCutoff, true), 0)
+	H.eq(Core.sparkleLevel(Config, 12, 0, -50, true), 1, "débit négatif = pas de neige")
+	H.eq(Core.sparkleLevel(Config, 12, NAN, NAN, true), 0, "couverture inconnue = nuageux")
+end)
+
+H.test("auroraColor : canaux 0..255 finis pour t extrême, périodique, extrémités = ColorA / ColorB", function()
+	for _, t in { 0, -1e12, 1e12, NAN, INF, 12345.678 } do
+		for _, ch in Core.auroraColor(Config, t) do
+			H.ok(ch == ch and ch >= 0 and ch <= 255, "canal " .. tostring(ch) .. " t=" .. tostring(t))
+		end
+	end
+	local P = Config.Aurora.PeriodSeconds
+	local a, b = Core.auroraColor(Config, 3), Core.auroraColor(Config, 3 + P)
+	for i = 1, 3 do
+		nearly(a[i], b[i], 1e-6, "période")
+	end
+	local lo, hi = Core.auroraColor(Config, -P / 4), Core.auroraColor(Config, P / 4)
+	for i = 1, 3 do
+		nearly(lo[i], Config.Aurora.ColorA[i], 1e-6)
+		nearly(hi[i], Config.Aurora.ColorB[i], 1e-6)
+	end
+end)
+
+H.test("applyWeather : météo / environnement hostiles (NaN, hors plage, vides) : bornes d'atmosphère, nuages, neige, Decay", function()
+	for _, id in IDS do
+		for q = 1, 4 do
+			local st = Core.resolve(Config, id, q, false, 1)
+			for _, w in
+				{
+					{ snowFactor = NAN, cloudFactor = NAN, fogFactor = NAN, windIntensity = NAN },
+					{ snowFactor = 9, cloudFactor = -9, fogFactor = 99, windIntensity = 9 },
+					{ snowFactor = -INF, cloudFactor = INF, fogFactor = -INF, windIntensity = INF },
+					{},
+				}
+			do
+				for _, env in { { interior = NAN, mist = NAN }, { interior = 9, mist = 9 }, { interior = -9, mist = -9 }, {} } do
+					local out = Core.applyWeather(Config, st, w, env, NAN)
+					H.ok(out.atmosphere.Density >= Config.Bounds.Density[1] and out.atmosphere.Density <= Config.Bounds.Density[2], "Density")
+					H.ok(out.atmosphere.Haze >= Config.Bounds.Haze[1] and out.atmosphere.Haze <= Config.Bounds.Haze[2], "Haze")
+					H.ok(out.clouds.Cover >= 0 and out.clouds.Cover <= 1 and out.clouds.Cover == out.clouds.Cover, "Cover")
+					H.ok(out.snow.rate >= 0 and out.snow.rate <= st.limits.snowMaxParticles / Config.Snow.LifetimeMax + 1, "rate")
+					H.ok(out.sparkle >= 0 and out.sparkle <= 1 and out.sparkle == out.sparkle, "sparkle")
+					for _, ch in out.atmosphere.Decay do
+						H.ok(ch == ch and ch >= 0 and ch <= 255, "Decay")
+					end
+				end
+			end
+			if id ~= "night" or not st.limits.aurora then
+				local out = Core.applyWeather(Config, st, { snowFactor = 1, cloudFactor = 1, fogFactor = 1 }, {}, 10)
+				for i = 1, 3 do
+					H.eq(out.atmosphere.Decay[i], st.atmosphere.Decay[i], id .. " q" .. q .. " Decay inchangé")
+				end
+			end
+		end
+	end
+end)
+
+H.test("profils qualité 1..4 : weatherHz, soundLayers, lowFog cohérents, fonctions activées jamais coupées en montant", function()
+	local layers = 0
+	for _ in Config.Audio.Layers do
+		layers += 1
+	end
+	local last = nil
+	for q = 1, 4 do
+		local p = Config.QualityProfiles[q]
+		H.ok(p.weatherHz <= 4 and p.weatherHz >= 0.5, "weatherHz " .. q)
+		H.ok(p.soundLayers >= 1 and p.soundLayers <= layers, "soundLayers " .. q)
+		H.ok(p.lowFog >= 0 and p.lowFog <= 1)
+		if last then
+			H.ok(p.weatherHz >= last.weatherHz and p.soundLayers >= last.soundLayers and p.lowFog >= last.lowFog, "décroissance entre " .. (q - 1) .. " et " .. q)
+			for _, f in { "frost", "sparkle", "aurora" } do
+				H.ok(p[f] or not last[f], f .. " activé puis coupé à la qualité supérieure")
+			end
+		end
+		last = p
+	end
+	H.eq(Config.QualityProfiles[1].frost, false)
+	H.eq(Config.QualityProfiles[1].sparkle, false)
+	H.eq(Config.QualityProfiles[2].sparkle, false, "pas de Bloom à la qualité 2")
+end)
+
+H.test("contrôleur : le givre est coupé par « réduire les effets » et par le réglage weather_frost (lecture du source)", function()
+	local fs = require("@lune/fs")
+	local src = fs.readFile("src/StarterPlayer/StarterPlayerScripts/Ambience/AmbienceController.client.luau")
+	H.ok(string.find(src, 'Ski_ReduceEffects") ~= true', 1, true), "givre non coupé par réduire les effets")
+	H.ok(string.find(src, 'Ski_WeatherFrost") ~= false', 1, true), "réglage weather_frost non lu")
+	H.ok(string.find(src, "profile.frost and", 1, true), "profil qualité ignoré")
+end)
+
 H.finish("ambience_qa")

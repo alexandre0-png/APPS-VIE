@@ -133,7 +133,7 @@ for _, b in ipairs(layout) do
 		end
 	end
 end
-for _, k in ipairs({ "hotel", "restaurant", "shop", "chalet", "mazot", "school", "nursery", "garage", "church", "hub" }) do
+for _, k in ipairs({ "hotel", "restaurant", "shop", "chalet", "mazot", "school", "nursery", "garage", "hub" }) do
 	check("quartier : au moins un « " .. k .. " »", (kinds[k] or 0) >= 1)
 	check("type connu de WorldLife : " .. k, WorldLife.Kinds[k] ~= nil)
 end

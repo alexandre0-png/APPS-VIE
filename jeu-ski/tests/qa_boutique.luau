@@ -551,11 +551,8 @@ H.test("confirm : API confirme tout de suite / après propagation (10 s) / refus
 	c3:onPurchased(1, 2)
 	H.eq(c3:confirm(1, "b"), false, "refusé")
 	H.eq(c3:multiplier(1, "xp", "descent"), 1)
-	local c4 = confirmCore(0)
-	c4:onPurchased(1, 2)
-	c4:forget(1)
-	H.eq(c4:confirm(1, "b"), false, "joueur parti")
-	H.eq(c4.cache[1], nil)
+	-- joueur parti PENDANT la confirmation : voir tests/shop.luau (« confirm() ... joueur parti ») ; hors opération en vol,
+	-- GamePassService n'appelle plus onPurchased/confirm pour un joueur absent (player.Parent).
 	H.eq(confirmCore(0):confirm(1, "inconnu"), false, "clé inconnue")
 end)
 

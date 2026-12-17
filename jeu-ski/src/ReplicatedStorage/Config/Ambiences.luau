@@ -61,6 +61,106 @@ Ambiences.Night = {
 	Tags = { lamp = "NightLamp", window = "NightWindow", sign = "NightSign" },
 }
 
+-- Météo vivante (AmbienceCore.weatherAt) : dérivée de l'ambiance et de l'heure serveur, donc identique chez tous les joueurs,
+-- sans remote. Par ambiance : densité de neige lente (snow), vent avec rafales (wind), brouillard qui monte et descend (fog),
+-- éclaircies périodiques (clearing). Les facteurs ne dépassent jamais les bornes ci-dessous ; la neige reste sous le plafond dur.
+Ambiences.Weather = {
+	SmoothSeconds = 6, -- constante de temps du lissage client (aucun saut à un changement d'ambiance)
+	FogRange = { 0.4, 1.6 }, -- bornes du facteur de brouillard (Density/Haze)
+	Profiles = {
+		-- snow : amplitude 0..1 (baisse maximale de densité), periodSeconds >= 30, phase 0..1
+		-- wind : base 0..1, gust 0..1 (ajout en rafale), gustPeriod >= 5 s, directionDeg 0..360, directionSwing 0..180, directionPeriod >= 60 s
+		-- fog : amplitude 0..0.6 (+/- autour de 1), periodSeconds >= 30, phase 0..1
+		-- clearing : periodSeconds >= 60, durationSeconds 0..period, rampSeconds > 0, depth 0..1 (baisse de neige), cloudDepth 0..1, offsetSeconds
+		day = {
+			snow = { amplitude = 0, periodSeconds = 300, phase = 0.1 },
+			wind = { base = 0.1, gust = 0.25, gustPeriod = 43, directionDeg = 250, directionSwing = 35, directionPeriod = 900 },
+			fog = { amplitude = 0.1, periodSeconds = 700, phase = 0.2 },
+			clearing = { periodSeconds = 900, durationSeconds = 0, rampSeconds = 30, depth = 0, cloudDepth = 0, offsetSeconds = 0 },
+		},
+		high_altitude = {
+			snow = { amplitude = 0, periodSeconds = 300, phase = 0.4 },
+			wind = { base = 0.25, gust = 0.45, gustPeriod = 37, directionDeg = 290, directionSwing = 30, directionPeriod = 800 },
+			fog = { amplitude = 0.08, periodSeconds = 650, phase = 0.5 },
+			clearing = { periodSeconds = 900, durationSeconds = 0, rampSeconds = 30, depth = 0, cloudDepth = 0, offsetSeconds = 0 },
+		},
+		sunset = {
+			snow = { amplitude = 0, periodSeconds = 300, phase = 0.7 },
+			wind = { base = 0.08, gust = 0.2, gustPeriod = 47, directionDeg = 230, directionSwing = 25, directionPeriod = 900 },
+			fog = { amplitude = 0.12, periodSeconds = 600, phase = 0.9 },
+			clearing = { periodSeconds = 900, durationSeconds = 0, rampSeconds = 30, depth = 0, cloudDepth = 0, offsetSeconds = 0 },
+		},
+		fog = {
+			snow = { amplitude = 0.3, periodSeconds = 420, phase = 0.3 },
+			wind = { base = 0.05, gust = 0.12, gustPeriod = 53, directionDeg = 200, directionSwing = 40, directionPeriod = 1000 },
+			fog = { amplitude = 0.3, periodSeconds = 360, phase = 0.6 }, -- brume qui monte et descend nettement
+			clearing = { periodSeconds = 420, durationSeconds = 90, rampSeconds = 30, depth = 0.5, cloudDepth = 0.25, offsetSeconds = 120 },
+		},
+		snowfall = {
+			snow = { amplitude = 0.45, periodSeconds = 300, phase = 0 }, -- chute de neige par vagues lentes
+			wind = { base = 0.35, gust = 0.55, gustPeriod = 29, directionDeg = 270, directionSwing = 45, directionPeriod = 700 },
+			fog = { amplitude = 0.2, periodSeconds = 420, phase = 0.1 },
+			clearing = { periodSeconds = 360, durationSeconds = 70, rampSeconds = 25, depth = 0.75, cloudDepth = 0.4, offsetSeconds = 200 }, -- éclaircies
+		},
+		night = {
+			snow = { amplitude = 0, periodSeconds = 300, phase = 0.5 },
+			wind = { base = 0.06, gust = 0.15, gustPeriod = 61, directionDeg = 240, directionSwing = 20, directionPeriod = 1100 },
+			fog = { amplitude = 0.08, periodSeconds = 800, phase = 0.3 },
+			clearing = { periodSeconds = 900, durationSeconds = 0, rampSeconds = 30, depth = 0, cloudDepth = 0, offsetSeconds = 0 },
+		},
+	},
+}
+
+-- Vent : accélération maximale appliquée aux flocons (studs/s^2) et décalage de la plaque de neige au vent (studs).
+Ambiences.Wind = { MaxAccel = 28, CanopyShift = 18 }
+
+-- Détection d'intérieur (neige coupée sous un toit) : raycast vertical depuis la caméra, au plus Hz fois par seconde.
+-- Une pièce taguée « Interior » (ou dont un ancêtre l'est) au-dessus compte jusqu'à RayLength ; sans tag, un toit solide
+-- compte seulement s'il est à moins de RoofDistance (les arbres hauts ne coupent pas la neige). Confirm = lectures
+-- identiques consécutives avant de changer d'état (hystérésis) ; FadeSeconds = fondu du débit de neige.
+Ambiences.Interior = { Hz = 4, RayLength = 40, RoofDistance = 14, Confirm = 2, FadeSeconds = 1.5, Tag = "Interior" }
+
+-- Brume de basse altitude : facteur 0..1 selon la hauteur de la caméra au-dessus du sol (rayon vers le bas),
+-- 1 sous LowHeight, 0 au-dessus de HighHeight. Gains sur Atmosphere.Haze / Density (multipliés par le profil lowFog).
+Ambiences.LowFog = { LowHeight = 4, HighHeight = 45, HazeGain = 0.7, DensityGain = 0.15, RayLength = 120 }
+
+-- Scintillement de neige au soleil : ajoute au plus MaxBloom à l'intensité du Bloom, par jour dégagé et soleil haut
+-- (élévation en degrés entre MinElevation et FullElevation), nul si la neige tombe (débit >= SnowCutoff). Qualité 3-4 seulement.
+Ambiences.Sparkle = { MaxBloom = 0.12, MinElevation = 15, FullElevation = 40, SnowCutoff = 30 }
+
+-- Givre d'écran en tempête (FrostOverlay) : dégradés sur les bords, intensité = neige x vent x (1 - intérieur).
+-- WindThreshold : vent en dessous duquel il n'y a pas de givre. SnowRef : débit relatif (rate / plafond) donnant la neige pleine.
+Ambiences.Frost = { MaxOpacity = 0.4, FadeSeconds = 6, WindThreshold = 0.3, SnowRef = 0.12, EdgeFraction = 0.16, Color = { 228, 238, 255 } }
+
+-- Aurore douce (nuit) : le Decay de l'atmosphère glisse lentement vers une teinte verte puis violette (mélange <= Strength).
+Ambiences.Aurora = { Strength = 0.12, PeriodSeconds = 150, ColorA = { 70, 200, 150 }, ColorB = { 140, 90, 210 } }
+
+-- Sons d'ambiance par météo : chaque couche pointe une clé de Config/Sounds (clé absente ou id 0 = silence, aucune erreur).
+-- Weights[ambiance] = poids 0..1 des boucles de fond et gain de vent ; le vent léger/fort dépend de l'intensité du vent.
+-- Le volume final = vol de la clé x poids x (1 - intérieur x (1 - InteriorGain)), fondu en FadeSeconds, au plus soundLayers couches.
+Ambiences.Audio = {
+	FadeSeconds = 4,
+	InteriorGain = 0.35,
+	StrongFrom = 0.45, -- vent à partir duquel la boucle de vent fort apparaît
+	StrongFull = 0.85, -- vent où la boucle de vent léger a disparu
+	LightFull = 0.3, -- vent où la boucle de vent léger atteint son plein volume
+	Group = "Ambience", -- SoundGroup de SoundService (créé par SettingsApply, créé ici s'il manque : même nom, pas de doublon)
+	Layers = {
+		montagne = { key = "ambiance_montagne_loop" },
+		nuit = { key = "ambiance_nuit_loop" },
+		ventLeger = { key = "vent_leger_loop" },
+		ventFort = { key = "vent_fort_loop" },
+	},
+	Weights = {
+		day = { montagne = 1, nuit = 0, wind = 0.8 },
+		high_altitude = { montagne = 0.7, nuit = 0, wind = 1 },
+		sunset = { montagne = 0.6, nuit = 0.25, wind = 0.7 },
+		fog = { montagne = 0.3, nuit = 0, wind = 0.8 },
+		snowfall = { montagne = 0.2, nuit = 0, wind = 1 },
+		night = { montagne = 0, nuit = 0.4, wind = 0.6 }, -- nuit presque silencieuse
+	},
+}
+
 -- Champs autorisés (le client n'applique que ceux-ci : une faute de frappe dans un preset est détectée par les tests).
 Ambiences.Fields = {
 	lighting = {
@@ -125,6 +225,7 @@ Ambiences.Bounds = {
 Ambiences.Presets = {
 	day = { -- grand beau, ciel bleu profond, neige éclatante sans brûler les blancs
 		lamps = 0, -- niveau des éclairages artificiels 0..1 (lampadaires, fenêtres, enseignes)
+		aurora = 0, -- aurore douce 0..1 (nuit seulement), teinte très discrète, coupée aux basses qualités
 		lighting = {
 			ClockTime = 13,
 			GeographicLatitude = 45,
@@ -149,6 +250,7 @@ Ambiences.Presets = {
 	},
 	high_altitude = { -- air sec et froid au sommet : ciel plus sombre, contraste fort, ombres nettes
 		lamps = 0, -- niveau des éclairages artificiels 0..1 (lampadaires, fenêtres, enseignes)
+		aurora = 0, -- aurore douce 0..1 (nuit seulement), teinte très discrète, coupée aux basses qualités
 		lighting = {
 			ClockTime = 11.5,
 			GeographicLatitude = 46,
@@ -173,6 +275,7 @@ Ambiences.Presets = {
 	},
 	sunset = { -- soleil rasant orangé, neige rose, ombres longues bleutées
 		lamps = 0.6, -- niveau des éclairages artificiels 0..1 (lampadaires, fenêtres, enseignes)
+		aurora = 0, -- aurore douce 0..1 (nuit seulement), teinte très discrète, coupée aux basses qualités
 		lighting = {
 			ClockTime = 17.6,
 			GeographicLatitude = 45,
@@ -197,6 +300,7 @@ Ambiences.Presets = {
 	},
 	fog = { -- brouillard épais : visibilité ~ 60-100 m, lumière plate, aucun soleil visible
 		lamps = 0, -- niveau des éclairages artificiels 0..1 (lampadaires, fenêtres, enseignes)
+		aurora = 0, -- aurore douce 0..1 (nuit seulement), teinte très discrète, coupée aux basses qualités
 		lighting = {
 			ClockTime = 12,
 			GeographicLatitude = 45,
@@ -221,6 +325,7 @@ Ambiences.Presets = {
 	},
 	snowfall = { -- chutes de neige : ciel couvert, lumière diffuse, flocons denses
 		lamps = 0, -- niveau des éclairages artificiels 0..1 (lampadaires, fenêtres, enseignes)
+		aurora = 0, -- aurore douce 0..1 (nuit seulement), teinte très discrète, coupée aux basses qualités
 		lighting = {
 			ClockTime = 12.5,
 			GeographicLatitude = 45,
@@ -245,6 +350,7 @@ Ambiences.Presets = {
 	},
 	night = { -- nuit claire, lune, étoiles ; les éclairages artificiels (village, pistes) relèvent de Montagne
 		lamps = 1, -- niveau des éclairages artificiels 0..1 (lampadaires, fenêtres, enseignes)
+		aurora = 1, -- aurore douce 0..1 (nuit seulement), teinte très discrète, coupée aux basses qualités
 		lighting = {
 			ClockTime = 22.5,
 			GeographicLatitude = 45,
@@ -274,9 +380,28 @@ Ambiences.Presets = {
 -- (reflets PBR coûteux sur mobile) ; snowScale = facteur sur la densité de flocons ; atmosphere toujours active (peu coûteuse).
 -- Champs d'un profil : post, specular, diffuse, snowScale (0..1) ; haze (facteur sur Atmosphere.Haze) ; clouds (nuages actifs) ;
 -- snowMaxParticles (plafond DUR de flocons simultanés) ; snowRadius (demi-côté de la plaque de neige, studs) ;
--- nightLightsMax / nightEmissiveMax (éclairages PointLight / surfaces Neon allumés en même temps autour de la caméra).
+-- nightLightsMax / nightEmissiveMax (éclairages PointLight / surfaces Neon allumés en même temps autour de la caméra) ;
+-- frost (givre d'écran), sparkle (scintillement de neige), aurora (aurore douce) : booléens ; weatherHz (mises à jour de la météo
+-- par seconde, <= 4) ; soundLayers (boucles d'ambiance audibles en même temps) ; lowFog (facteur sur la brume de basse altitude).
 Ambiences.QualityProfiles = {
-	[1] = { post = {}, specular = 0.3, diffuse = 0.7, snowScale = 0.2, haze = 0.5, clouds = false, snowMaxParticles = 240, snowRadius = 45, nightLightsMax = 4, nightEmissiveMax = 24 },
+	[1] = {
+		post = {},
+		specular = 0.3,
+		diffuse = 0.7,
+		snowScale = 0.2,
+		haze = 0.5,
+		clouds = false,
+		snowMaxParticles = 240,
+		snowRadius = 45,
+		nightLightsMax = 4,
+		nightEmissiveMax = 24,
+		frost = false,
+		sparkle = false,
+		aurora = false,
+		weatherHz = 1,
+		soundLayers = 2,
+		lowFog = 0.3,
+	},
 	[2] = {
 		post = { colorCorrection = true },
 		specular = 0.6,
@@ -288,6 +413,12 @@ Ambiences.QualityProfiles = {
 		snowRadius = 55,
 		nightLightsMax = 8,
 		nightEmissiveMax = 48,
+		frost = true,
+		sparkle = false,
+		aurora = true,
+		weatherHz = 2,
+		soundLayers = 3,
+		lowFog = 0.7,
 	},
 	[3] = {
 		post = { colorCorrection = true, bloom = true, sunRays = true },
@@ -300,6 +431,12 @@ Ambiences.QualityProfiles = {
 		snowRadius = 70,
 		nightLightsMax = 16,
 		nightEmissiveMax = 100,
+		frost = true,
+		sparkle = true,
+		aurora = true,
+		weatherHz = 3,
+		soundLayers = 4,
+		lowFog = 1,
 	},
 	[4] = {
 		post = { colorCorrection = true, bloom = true, sunRays = true, depthOfField = true },
@@ -312,6 +449,12 @@ Ambiences.QualityProfiles = {
 		snowRadius = 70,
 		nightLightsMax = 32,
 		nightEmissiveMax = 200,
+		frost = true,
+		sparkle = true,
+		aurora = true,
+		weatherHz = 4,
+		soundLayers = 4,
+		lowFog = 1,
 	},
 }
 -- « Réduire les effets » (accessibilité) : pas de flou de profondeur, ni de rayons, flocons réduits.

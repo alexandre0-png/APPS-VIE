@@ -44,11 +44,27 @@ Statut : tout le code est vérifié par tests logiques (Lune) et analyse statiqu
 - Tester un skybox photo : renseigner `Ambiences.SkyTextures.<id>` avec des assets dont l'utilisateur détient les droits ; vérifier le retour au ciel par défaut sur une ambiance sans texture.
 - `Lighting.FogEnd` n'est pas utilisé : si un voile gênant apparaît malgré l'Atmosphere, c'est le point à examiner.
 
+## Météo, vent, intérieur
+- Pour chaque ambiance, observer 10 minutes : la neige varie lentement (snowfall), le brouillard monte et descend (fog), des éclaircies passent (snowfall, fog), le vent a des rafales. Deux clients (deux fenêtres Studio ou un serveur de test) doivent montrer la même météo au même instant.
+- Neige et vent : les flocons dérivent dans le sens du vent et s'inclinent plus fort en rafale ; pas de ligne ou de bord de plaque visible ; pas de saccade quand le vent change de direction.
+- Intérieur : entrer sous un toit (chalet, gare, tunnel) : la neige s'estompe en moins de 2 s, sans clignotement près de l'entrée ; sous un grand arbre ou un surplomb haut elle continue (sans tag). Taguer `Interior` un toit haut pour tester la zone. Ressortir : elle revient.
+- Brume basse : au ras du sol (tout près de la piste) la brume est plus dense que 40 studs plus haut, transition douce ; plus légère sur mobile.
+- Scintillement : jour dégagé, soleil haut, qualité 3-4 : léger éclat de la neige sans brûler les blancs ; absent avec « réduire les effets » et en qualité 1-2.
+- Coucher : ombres longues et bleutées, lampes à demi allumées. Aurore : nuit, teinte verte puis violette à peine perceptible dans le ciel lointain (à retirer ou réduire `Aurora.Strength` si elle gêne) ; absente en qualité 1.
+- Givre d'écran : tempête (snowfall, rafales fortes, dehors) : voile blanc discret sur les bords, apparition et disparition lentes, jamais devant les boutons ; absent à l'intérieur, en qualité 1, avec « réduire les effets » et quand `weather_frost` est décoché dans les réglages (Graphismes). Vérifier que les clics passent à travers.
+- Sons : pas de silence entre deux boucles lors d'un changement d'ambiance (fondu de 4 s), vent léger puis vent fort selon les rafales, nuit très basse, étouffé à l'intérieur ; volume piloté par le curseur « Ambiance ». Si une clé de `Config/Sounds` est muette (id 0, modération), aucune erreur dans la sortie.
+- Mobile : compter les couches audio actives (2 en qualité 1, 3 en qualité 2) et vérifier les 30 images/s en tempête.
+
 ## Non testé à ce jour
-Tout le rendu (couleurs, exposition, nuages, étoiles, fondu des lumières, Neon, particules), l'effet de la qualité mobile, la performance réelle, la compatibilité manette et mobile des réglages, StreamingEnabled en conditions réelles, `luau-analyze` (outil absent de l'environnement).
+Tout le rendu et tout ce qui précède dans « Météo, vent, intérieur » (météo, vent, détection d'intérieur par raycast, givre, sons, aurore, scintillement) ; tout le rendu (couleurs, exposition, nuages, étoiles, fondu des lumières, Neon, particules), l'effet de la qualité mobile, la performance réelle, la compatibilité manette et mobile des réglages, StreamingEnabled en conditions réelles, `luau-analyze` (outil absent de l'environnement).
 
 ## Défauts bas connus (non bloquants, revue 2026-12-16)
 - `NightLights` : une lampe taguée déjà allumée à l'origine reste à Brightness 0 après la première nuit ; poser les `NightLamp` éteintes (comme SignBuilder).
 - Une instance portant deux tags `Night*` n'est suivie que sous le premier.
 - `AmbienceCore.validate` ne contrôle pas `Snow.HeightAbove`, `Night.Tags` ni `ReduceEffects.disable` (config livrée par le développeur).
 - `Ski_Night` vaut nil (et non false) tant que la première bascule n'a pas eu lieu.
+
+## Défauts bas connus — lot météo (revue 2026-12-17, non bloquants)
+- `AmbienceCore.validate` accepte deux couches audio de même clé et une couche au nom inconnu (muette) : suivis par `H.known` dans `tests/ambience_qa.luau`.
+- Fondus audio et givre : avancés au rythme `weatherHz` (1 Hz en qualité 1) sans interpolation, donc par paliers possibles : à écouter/voir dans Studio.
+- `AmbienceController` : déclaration anticipée de `applySnow` à 2 paramètres (3 réels) ; `render()` réécrit les propriétés à chaque cycle même sans changement ; le rayon vers le bas ne filtre pas CanCollide/transparence (brume basse).

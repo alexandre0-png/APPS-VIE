@@ -3,7 +3,8 @@
 -- Les scores sont mesurés par le serveur (FreestyleService + FreestyleValidator) ; rien ne vient du client.
 --
 --   FreestyleApi.trickLanded:connect(fn(player, trick))
---       trick = { points: int 0..tricks.maxTrickScore, spin: 0|180..1080, grab: string?, airTime: s, switch: bool, sketchy: bool }
+--       trick = { points: int 0..tricks.maxTrickScore, spin: 0|180..1080, flips: int (+ backflip, − frontflip, 0..±2),
+--                 grab: string?, airTime: s, switch: bool, sketchy: bool }
 --   FreestyleApi.sessionFinished:connect(fn(player, summary, plan?))
 --       summary = { score: int 0..tricks.maxRunScore, tricksLanded, combosBanked, bestCombo, factor 0..1,
 --                   durationSec, discipline, zone, suspicious: int, rejected = { [raison] = n } }

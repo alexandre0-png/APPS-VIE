@@ -88,7 +88,7 @@ function GamePassService.init(deps)
 			deps_.announce(player, "gamepass", key, "cancelled", nil)
 			return
 		end
-		if wasPurchased then
+		if wasPurchased and player.Parent then
 			deps_.announce(player, "gamepass", key, "pending", nil)
 			core:onPurchased(player.UserId, passId)
 			pcall(deps_.history.recordGamePass, player, key, Products.GamePasses[key].robux, passId) -- l'historique ne doit jamais bloquer la confirmation

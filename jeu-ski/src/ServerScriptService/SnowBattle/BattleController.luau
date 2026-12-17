@@ -182,6 +182,9 @@ local function createMatch(self, mode: string, group, now: number)
 		return nil
 	end
 	local m = { id = id, core = core, mode = mode, arena = arena, createdAt = now, lastUpdate = -math.huge, spawnIndex = 0 }
+	if M.Recovery and self.d.cfg.Recovery then
+		m.recovery = M.Recovery.new(M.Recovery.bounds(arena, self.d.cfg.Recovery), self.d.cfg.Recovery)
+	end
 	for _, k in group do
 		core:addPlayer(k, self.d.levelOf(k), now)
 		self.byPlayer[k] = id
@@ -362,6 +365,15 @@ function Controller:tick(now: number)
 				local pos = self.d.positionOf(k)
 				if pos then
 					m.core:setPosition(k, pos)
+					-- filet de sécurité : joueur vivant sorti de l'arène ou tombé sous le plancher = remis à un point d'apparition
+					local p = m.core.players[k]
+					if m.recovery and p and p.alive and p.connected and m.core.phase == "running" and m.recovery:step(k, pos, now) then
+						local spawn = spawnFor(m, k)
+						if spawn then
+							self.d.respawn(k, spawn)
+							self.d.send(k, "BattleEvent", { type = "recovered", player = k })
+						end
+					end
 				end
 			end
 			-- état personnel (vie, munitions, scores, zone) : valeurs serveur, diffusées à StatusInterval
