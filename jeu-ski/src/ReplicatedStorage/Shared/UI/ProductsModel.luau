@@ -66,7 +66,7 @@ function ProductsModel.initial(row): string
 	return S.IDLE
 end
 
--- Événements : "click" | "cancel" (fenêtre fermée sans achat) | "purchased" (payé) | "granted" | "failed" | "timeout" |
+-- Événements : "click" | "busy" (achat déjà en attente côté serveur) | "cancel" (fenêtre fermée sans achat) | "purchased" (payé) | "granted" | "failed" | "timeout" |
 -- "settle" (fin de l'animation de succès) | "owned" (synchronisation serveur).
 -- Retour : nouvel état, action ("prompt" = envoyer PromptPurchase, un seul envoi par clic accepté).
 function ProductsModel.step(state: string, event: string): (string, string?)
@@ -80,7 +80,9 @@ function ProductsModel.step(state: string, event: string): (string, string?)
 		return state, nil -- double clic, achat en cours, déjà possédé, indisponible : ignoré
 	end
 	if state == S.LOADING then
-		if event == "cancel" then
+		if event == "busy" then
+			return S.CONFIRMING, nil -- un achat de ce produit est déjà en attente : on attend son issue
+		elseif event == "cancel" then
 			return S.IDLE, nil
 		elseif event == "purchased" then
 			return S.CONFIRMING, nil
@@ -111,6 +113,8 @@ function ProductsModel.eventOfStatus(status: string): string?
 		return "granted"
 	elseif status == "failed" then
 		return "failed"
+	elseif status == "busy" then
+		return "busy"
 	end
 	return nil
 end

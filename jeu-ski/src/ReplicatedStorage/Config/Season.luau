@@ -11,7 +11,8 @@ Season.Current = {
 	-- 0 = aucune date de fin annoncée : l'interface n'affiche AUCUN compte à rebours (pas de fausse urgence).
 	endsAt = 0,
 	-- Le Season Pass premium n'est plus vendu pendant les `noSaleDays` derniers jours d'une saison dont la fin est annoncée
-	-- (la piste premium repart à zéro au changement de saison). Avant de changer `id`, fixer `endsAt` à l'avance.
+	-- (au changement de saison, les récompenses atteintes et non réclamées restent récupérables : voir Season.Archive).
+	-- Avant de changer `id`, fixer `endsAt` à l'avance et archiver la saison dans Season.Archive.
 	noSaleDays = 3,
 	tiers = 50,
 	pointsPerTier = 150,
