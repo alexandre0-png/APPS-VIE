@@ -55,6 +55,14 @@ local DecorModels = {
 		{ name = "Banniere", size = { 2, 12, 1 }, group = "prop", pending = true },
 		{ name = "Fontaine", size = { 14, 8, 14 }, group = "prop", pending = true },
 		{ name = "Dameuse", size = { 10, 6, 16 }, group = "prop", pending = true },
+		{ name = "Tree_Spruce_D", size = { 9, 32, 9 }, group = "vegetation", pending = true },
+		{ name = "Tree_Spruce_E", size = { 8, 28, 8 }, group = "vegetation", pending = true },
+		{ name = "Pin_Nain", size = { 6, 9, 6 }, group = "vegetation", pending = true },
+		{ name = "Arbre_Mort", size = { 4, 16, 4 }, group = "vegetation", pending = true },
+		{ name = "Souche", size = { 3, 2, 3 }, group = "vegetation", pending = true },
+		{ name = "Rocher_A", size = { 5, 3, 4 }, group = "rock", pending = true },
+		{ name = "Rocher_B", size = { 8, 5, 6 }, group = "rock", pending = true },
+		{ name = "Rocher_C", size = { 12, 8, 10 }, group = "rock", pending = true },
 	},
 }
 return DecorModels

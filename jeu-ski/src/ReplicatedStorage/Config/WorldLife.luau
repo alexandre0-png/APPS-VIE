@@ -41,4 +41,46 @@ WorldLife.Village = {
 	maxProps = 200,
 }
 
+-- Forêt : règles de placement (ServerScriptService/Tracks/ForestPlan). Altitudes en studs (monde Y), distances en studs.
+WorldLife.Forest = {
+	enabled = true,
+	replacesTrackDecor = true, -- la forêt remplace le semis par bandes de TrackBuilder
+	seed = 90210,
+	cell = 14, -- maille de candidats (un arbre au plus par maille, décalé)
+	jitter = 5,
+	chunk = 288, -- taille de bloc de construction (studs) : un Model Atomic par bloc
+	maxTrees = 9000, -- plafond serveur ; `quality` (0..1) amincit uniformément
+	treeLine = { start = 690, finish = 800 }, -- densité → 0 entre les deux
+	maxSlope = 0.62, -- pente (dy/dx) au-delà de laquelle aucun arbre
+	softSlope = 0.38, -- au-dessus : densité réduite
+	clearing = { scale = 150, threshold = 0.34, soft = 0.14 }, -- bruit basse fréquence : < seuil = clairière
+	grove = { scale = 70, bonus = 0.35 }, -- bruit moyen : bosquets plus denses
+	edgeBand = 36, -- bande le long des pistes où la densité est renforcée (arbres en bordure)
+	edgeBonus = 0.3,
+	trackMargin = 7, -- distance minimale au bord de la zone jouable
+	liftMargin = 14, -- distance minimale au bord du couloir de remontée
+	rectMargin = 26, -- village, plateaux, arène
+	baseDensity = 0.85,
+	-- Espèces par altitude : tente (min, pic, max). `models` = noms du catalogue (modèles Blender), `lod` = variante lointaine.
+	species = {
+		{
+			id = "spruce",
+			min = 90,
+			peak = 280,
+			max = 640,
+			models = { "Tree_Spruce_A", "Tree_Spruce_B", "Tree_Spruce_C", "Tree_Spruce_D", "Tree_Spruce_E" },
+			height = { 24, 38 },
+			crown = { 30, 70, 48 },
+			trunk = { 74, 52, 34 },
+		},
+		{ id = "larch", min = 330, peak = 520, max = 760, models = { "Tree_Larch_A", "Tree_Larch_B" }, height = { 22, 32 }, crown = { 112, 128, 64 }, trunk = { 88, 66, 44 } },
+		{ id = "dwarf_pine", min = 600, peak = 720, max = 820, models = { "Pin_Nain" }, height = { 6, 11 }, crown = { 40, 80, 56 }, trunk = { 80, 60, 44 } },
+	},
+	scale = { 0.8, 1.25 },
+	tiltDeg = 4,
+	-- Compagnons au pied des arbres (probabilités par arbre) : souche, rocher, bois mort.
+	companions = { stump = 0.05, rock = 0.07, deadwood = 0.035 },
+	companionModels = { stump = "Souche", rock = "Rocher_A", deadwood = "Arbre_Mort" },
+}
+
 return WorldLife
