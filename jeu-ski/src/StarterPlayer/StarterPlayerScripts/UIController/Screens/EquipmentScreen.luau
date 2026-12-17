@@ -7,11 +7,9 @@ local Items = require(ReplicatedStorage.Config.Items)
 local Locale = require(ReplicatedStorage.Config.Locale)
 local Net = require(script.Parent.Parent.Net)
 local State = require(script.Parent.Parent.State)
-local Theme = require(script.Parent.Parent.Theme)
 local W = require(script.Parent.Parent.Widgets)
 
 local EquipmentScreen = {}
-local c = Theme.c
 
 function EquipmentScreen.render(container: Instance, ctx, env)
 	local root = W.frame(container, { Size = UDim2.fromScale(1, 1), Name = "Equipment" })
@@ -70,29 +68,35 @@ function EquipmentScreen.render(container: Instance, ctx, env)
 		end
 		local rows = ShopModel.equipment(Items, State.inventory, State.equipped, State.discipline)
 		if #rows == 0 then
-			W.label(ctx, list, { text = ctx.t("ui.equip.empty.body"), size = 18, color = c.TextDim, height = 50 })
+			W.label(ctx, list, { text = ctx.t("ui.equip.empty.body"), size = 18, height = 50, alignX = Enum.TextXAlignment.Center })
 			return
 		end
 		local order = 0
 		for _, row in rows do
 			order += 1
-			W.label(ctx, list, { text = ctx.t("slot." .. row.slot), size = 22, bold = true, color = c.Accent, height = 30, order = order })
+			W.label(ctx, list, { text = ctx.t("slot." .. row.slot), size = 22, title = true, height = 30, order = order })
 			for _, item in row.owned do
 				order += 1
-				local line = W.frame(list, { Size = UDim2.new(1, 0, 0, ctx.size(56)), BackgroundColor3 = c.Panel, LayoutOrder = order, Name = "Item_" .. item.id })
-				W.corner(line, 8)
-				W.padding(line, 6)
-				local btnW = ctx.size(130)
+				local _, line = W.card(ctx, list, { sizeUDim = UDim2.new(1, 0, 0, ctx.size(68)), order = order, name = "Item_" .. item.id })
+				local btnW = ctx.size(140)
 				local equippedKey = ShopModel.isEquipped(row, item.id)
+				local textLeft = 0
+				if equippedKey then
+					textLeft = ctx.px(28)
+					W.icon(line, "icon_check", { size = ctx.px(22), position = UDim2.new(0, 0, 0.5, 0), anchor = Vector2.new(0, 0.5), color = Color3.fromRGB(70, 200, 130) })
+				end
 				W.label(ctx, line, {
 					text = ShopModel.displayName(item, ctx.t) .. (if equippedKey then "  ·  " .. ctx.t("ui.equip.equipped.tag") else ""),
 					size = 19,
-					sizeUDim = UDim2.new(1, -(btnW + 8), 1, 0),
+					bold = true,
+					dark = true,
+					sizeUDim = UDim2.new(1, -(btnW + 8 + textLeft), 1, 0),
+					position = UDim2.fromOffset(textLeft, 0),
 					name = "Name",
 				})
 				W.button(ctx, line, {
 					text = if equippedKey then ctx.t("ui.equip.unequip.btn") else ctx.t("ui.equip.equip.btn"),
-					kind = if equippedKey then "flat" else "primary",
+					kind = if equippedKey then "flat" else "gold",
 					sizeUDim = UDim2.new(0, btnW, 1, 0),
 					position = UDim2.new(1, -btnW, 0, 0),
 					name = "Toggle",

@@ -2,15 +2,16 @@
 -- Proposition à l'arrivée (Commencer / Passer), puis une carte par étape avec progression, indice de commande selon la
 -- plateforme, « Suivant » (étapes sans action, informatives, ou délai de secours) et « Passer le tutoriel » toujours visible.
 local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local UI = require(ReplicatedStorage.Config.UI)
+local SkinModel = require(ReplicatedStorage.Shared.UI.SkinModel)
 local State = require(script.Parent.State)
 local Theme = require(script.Parent.Theme)
 local W = require(script.Parent.Widgets)
 
 local TutorialView = {}
-local c = Theme.c
 
 -- tutorial : modèle (Shared/UI/Tutorial) ; env : { chooseDiscipline(d) }
 function TutorialView.build(ctx, tutorial, env)
@@ -24,27 +25,71 @@ function TutorialView.build(ctx, tutorial, env)
 
 	local touch = ctx.profile.platform == "touch"
 	local cardW = ctx.px(520)
-	local card = W.frame(gui, {
+
+	-- Hauteur de la bulle : marges du panneau de glace + contenu affiché (progression et indice absents pendant la proposition).
+	local gap = ctx.size(4)
+	local panelScale = 0.5 * ctx.profile.scale
+	local insets = SkinModel.insets(Theme.def("panel_ice") or {}, panelScale, 0.7)
+	local LINE = { progress = 22, bar = 22, title = 34, body = 60, hint = 24 }
+	local function heightFor(showProgress: boolean, showHint: boolean): number
+		local total = insets.top + insets.bottom + ctx.px(LINE.title) + ctx.px(LINE.body) + ctx.size(48) + gap * 2
+		if showProgress then
+			total += ctx.px(LINE.progress) + ctx.px(LINE.bar) + gap * 2
+		end
+		if showHint then
+			total += ctx.px(LINE.hint) + gap
+		end
+		return math.ceil(total)
+	end
+
+	-- CanvasGroup : permet le fondu de toute la bulle (apparition 0,16 s, sans animation si « réduire les mouvements »).
+	local card = W.create("CanvasGroup", {
 		Name = "Card",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
 		AnchorPoint = if touch then Vector2.new(0.5, 0) else Vector2.new(0.5, 1),
 		Position = if touch then UDim2.new(0.5, 0, 0, ctx.px(70)) else UDim2.new(0.5, 0, 1, -ctx.px(90)),
-		Size = UDim2.new(0, cardW, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = c.Panel,
-		BackgroundTransparency = 0.05,
+		Size = UDim2.new(0, cardW, 0, heightFor(true, true)),
 		Visible = false,
-	})
-	W.corner(card, 12)
-	W.stroke(card, c.Accent, 2)
-	W.padding(card, ctx.size(10))
-	W.list(card, true, ctx.size(4))
+	}, gui)
+	local cardScale = W.create("UIScale", { Scale = 1 }, card)
+	local _, panelBody = W.panel(ctx, card, { variant = "ice", name = "Panel" })
+	W.list(panelBody, true, gap)
 
-	local progress = W.label(ctx, card, { text = "", size = 16, color = c.TextDim, height = 22, order = 1, name = "Progress" })
-	local title = W.label(ctx, card, { text = "", size = 26, bold = true, height = 34, order = 2, name = "Title" })
-	local body = W.label(ctx, card, { text = "", size = 18, height = 60, order = 3, alignY = Enum.TextYAlignment.Top, name = "Body" })
-	local hint = W.label(ctx, card, { text = "", size = 16, color = c.Focus, height = 24, order = 4, name = "Hint" })
-	local buttons = W.frame(card, { Size = UDim2.new(1, 0, 0, ctx.size(48)), LayoutOrder = 5, Name = "Buttons" })
+	local progress = W.label(ctx, panelBody, { text = "", size = 16, bold = true, height = LINE.progress, order = 1, name = "Progress" })
+	local bar, barCtl = W.bar(ctx, panelBody, {
+		value = 0,
+		variant = "gold",
+		sizeUDim = UDim2.new(1, 0, 0, ctx.px(LINE.bar)),
+		order = 2,
+		name = "ProgressBar",
+	})
+	local title = W.label(ctx, panelBody, { text = "", size = 26, title = true, height = LINE.title, order = 3, name = "Title" })
+	local body = W.label(ctx, panelBody, { text = "", size = 18, height = LINE.body, order = 4, alignY = Enum.TextYAlignment.Top, name = "Body" })
+	local hint = W.label(ctx, panelBody, { text = "", size = 16, bold = true, color = Theme.p.gold, height = LINE.hint, order = 5, name = "Hint" })
+	local buttons = W.frame(panelBody, { Size = UDim2.new(1, 0, 0, ctx.size(48)), LayoutOrder = 6, Name = "Buttons" })
 	W.list(buttons, false, ctx.size(8))
+
+	local shown = false
+	local lastFraction = -1
+	local function setLayout(showProgress: boolean, showHint: boolean)
+		progress.Visible = showProgress
+		bar.Visible = showProgress
+		hint.Visible = showHint
+		card.Size = UDim2.new(0, cardW, 0, heightFor(showProgress, showHint))
+	end
+	local function appear()
+		if ctx.reduceMotion() then
+			card.GroupTransparency = 0
+			cardScale.Scale = 1
+			return
+		end
+		card.GroupTransparency = 1
+		cardScale.Scale = 0.94
+		local info = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		TweenService:Create(card, info, { GroupTransparency = 0 }):Play()
+		TweenService:Create(cardScale, info, { Scale = 1 }):Play()
+	end
 
 	local function clearButtons()
 		for _, child in buttons:GetChildren() do
@@ -65,11 +110,17 @@ function TutorialView.build(ctx, tutorial, env)
 	local function refresh()
 		if not tutorial:isVisible() then
 			card.Visible = false
+			shown = false
 			built = nil
 			return
 		end
 		card.Visible = true
+		if not shown then
+			shown = true
+			appear()
+		end
 		if tutorial.status == "offer" then
+			setLayout(false, false)
 			local sig = "offer"
 			progress.Text = ""
 			title.Text = ctx.t("ui.tuto.offer.title")
@@ -80,7 +131,7 @@ function TutorialView.build(ctx, tutorial, env)
 				clearButtons()
 				W.button(ctx, buttons, {
 					text = ctx.t("ui.tuto.start.btn"),
-					kind = "primary",
+					kind = "gold",
 					sizeUDim = UDim2.new(0.5, -4, 1, 0),
 					order = 1,
 					name = "Start",
@@ -106,8 +157,13 @@ function TutorialView.build(ctx, tutorial, env)
 		progress.Text = ctx.t("ui.tuto.progress.label", { n = v.index, total = v.total }) .. (if v.info then "  ·  " .. ctx.t("ui.soon.tag") else "")
 		title.Text = ctx.t(v.titleKey)
 		body.Text = ctx.t(v.bodyKey)
-		hint.Visible = v.hint ~= nil and not v.info
+		setLayout(true, v.hint ~= nil and not v.info)
 		hint.Text = if v.hint then hintText(step) else ""
+		local fraction = if v.total > 0 then v.index / v.total else 0
+		if fraction ~= lastFraction then
+			barCtl.set(fraction, lastFraction >= 0)
+			lastFraction = fraction
+		end
 		local sig = string.format("%s|%s|%s", v.id, tostring(v.canContinue), ctx.lang())
 		if built ~= sig then
 			built = sig
@@ -126,7 +182,7 @@ function TutorialView.build(ctx, tutorial, env)
 					order += 1
 					W.button(ctx, buttons, {
 						text = ctx.t("ui.discipline." .. d .. ".btn"),
-						kind = "primary",
+						kind = "gold",
 						sizeUDim = width,
 						order = order,
 						name = "Discipline_" .. d,
@@ -140,7 +196,7 @@ function TutorialView.build(ctx, tutorial, env)
 				order += 1
 				W.button(ctx, buttons, {
 					text = ctx.t("ui.common.next.btn"),
-					kind = "primary",
+					kind = "gold",
 					sizeUDim = width,
 					order = order,
 					name = "Next",

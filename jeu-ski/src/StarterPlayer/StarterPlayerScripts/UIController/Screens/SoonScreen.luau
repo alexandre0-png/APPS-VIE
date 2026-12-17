@@ -3,6 +3,8 @@ local Theme = require(script.Parent.Parent.Theme)
 local W = require(script.Parent.Parent.Widgets)
 
 local SoonScreen = {}
+local p = Theme.p
+local FROST_TINT = Color3.fromRGB(190, 225, 255)
 
 -- screenId : identifiant du menu (pour le titre). Retourne une fonction de nettoyage.
 function SoonScreen.render(container: Instance, ctx, screenId: string)
@@ -10,44 +12,45 @@ function SoonScreen.render(container: Instance, ctx, screenId: string)
 	W.padding(box, ctx.size(16))
 	local list = W.list(box, true, ctx.size(10), Enum.HorizontalAlignment.Center)
 	list.VerticalAlignment = Enum.VerticalAlignment.Center
+	W.icon(box, "icon_snowflake", { size = ctx.px(96), color = FROST_TINT, order = 1, name = "Flake" })
 	W.label(ctx, box, {
 		text = ctx.t("ui.nav." .. screenId .. ".btn"),
 		size = 34,
-		bold = true,
-		height = 44,
+		title = true,
+		height = 46,
 		alignX = Enum.TextXAlignment.Center,
-		order = 1,
+		order = 2,
 	})
-	local tag = W.frame(box, {
-		Size = UDim2.new(0, ctx.size(140), 0, ctx.size(36)),
-		BackgroundColor3 = Theme.c.PanelAlt,
-		LayoutOrder = 2,
-		Name = "SoonTag",
+	local tag, tagBody = W.card(ctx, box, {
+		variant = "dark",
+		sizeUDim = UDim2.new(0, ctx.size(150), 0, ctx.size(40)),
+		order = 3,
+		name = "SoonTag",
 	})
-	W.corner(tag, 18)
-	W.label(ctx, tag, {
+	tag.Name = "SoonTag"
+	W.label(ctx, tagBody, {
 		text = ctx.t("ui.soon.tag"),
 		size = 20,
-		bold = true,
-		color = Theme.c.Focus,
+		title = true,
+		color = p.gold,
 		alignX = Enum.TextXAlignment.Center,
 		sizeUDim = UDim2.fromScale(1, 1),
 	})
 	W.label(ctx, box, {
 		text = ctx.t("ui.soon.title"),
 		size = 24,
+		bold = true,
 		height = 34,
 		alignX = Enum.TextXAlignment.Center,
-		order = 3,
+		order = 4,
 	})
 	W.label(ctx, box, {
 		text = ctx.t("ui.soon.body"),
 		size = 18,
-		color = Theme.c.TextDim,
 		height = 90,
 		alignX = Enum.TextXAlignment.Center,
 		alignY = Enum.TextYAlignment.Top,
-		order = 4,
+		order = 5,
 	})
 	return function()
 		box:Destroy()

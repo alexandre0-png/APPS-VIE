@@ -15,12 +15,13 @@ local W = require(script.Parent.Parent.Widgets)
 local ShopScreen = {}
 local c = Theme.c
 
+-- Teintes foncées, lisibles sur les cartes de givre claires.
 local RARITY_COLOR = {
-	common = Color3.fromRGB(190, 200, 214),
-	uncommon = Color3.fromRGB(110, 210, 130),
-	rare = Color3.fromRGB(90, 160, 255),
-	epic = Color3.fromRGB(190, 120, 255),
-	legendary = Color3.fromRGB(255, 190, 70),
+	common = Color3.fromRGB(96, 110, 130),
+	uncommon = Color3.fromRGB(30, 140, 70),
+	rare = Color3.fromRGB(30, 100, 210),
+	epic = Color3.fromRGB(130, 60, 200),
+	legendary = Color3.fromRGB(190, 120, 0),
 }
 
 -- env : { toast(text) }
@@ -34,7 +35,7 @@ function ShopScreen.render(container: Instance, ctx, env)
 	slotBar.CanvasSize = UDim2.new()
 	slotBar.LayoutOrder = 1
 	W.list(slotBar, false, ctx.size(6))
-	W.label(ctx, root, { text = ctx.t("ui.shop.coins_only.hint"), size = 15, color = c.TextDim, height = 22, order = 2 })
+	W.label(ctx, root, { text = ctx.t("ui.shop.coins_only.hint"), size = 15, height = 22, order = 2 })
 	local listArea = W.frame(root, { Size = UDim2.new(1, 0, 1, -(ctx.size(52) + ctx.px(22) + ctx.size(12))), LayoutOrder = 3, Name = "ListArea" })
 	local list = W.scroll(listArea, { name = "Items" })
 	W.list(list, true, ctx.size(6))
@@ -131,23 +132,44 @@ function ShopScreen.render(container: Instance, ctx, env)
 		end
 		local shown = ShopModel.filterBySlot(entries, selectedSlot)
 		if #shown == 0 then
-			W.label(ctx, list, { text = ctx.t("ui.shop.empty.body"), size = 18, color = c.TextDim, height = 50 })
+			W.label(ctx, list, { text = ctx.t("ui.shop.empty.body"), size = 18, height = 50, alignX = Enum.TextXAlignment.Center })
 			return
 		end
 		for i, e in shown do
-			local row = W.frame(list, { Size = UDim2.new(1, 0, 0, ctx.size(64)), BackgroundColor3 = c.Panel, LayoutOrder = i, Name = "Item_" .. e.id })
-			W.corner(row, 8)
-			W.padding(row, 6)
-			local btnW = ctx.size(130)
-			local title = W.label(ctx, row, { text = name(e.item), size = 20, bold = true, sizeUDim = UDim2.new(1, -(btnW + 8), 0, ctx.px(26)), name = "Name" })
+			local _, row = W.card(ctx, list, { sizeUDim = UDim2.new(1, 0, 0, ctx.size(76)), order = i, name = "Item_" .. e.id })
+			local btnW = ctx.size(140)
+			local title = W.label(ctx, row, {
+				text = name(e.item),
+				size = 20,
+				title = true,
+				dark = true,
+				sizeUDim = UDim2.new(1, -(btnW + 8), 0.5, 0),
+				name = "Name",
+			})
 			title.TextColor3 = RARITY_COLOR[e.rarity] or c.Text
-			W.label(ctx, row, {
-				text = ctx.t("rarity." .. e.rarity) .. "  ·  " .. string.format("%s %d", ctx.t("ui.profile.coins.label"), e.price),
+			local detail = W.frame(row, {
+				Size = UDim2.new(1, -(btnW + 8), 0.5, 0),
+				Position = UDim2.fromScale(0, 0.5),
+				Name = "Detail",
+			})
+			W.list(detail, false, ctx.px(6))
+			W.label(ctx, detail, {
+				text = ctx.t("rarity." .. e.rarity),
 				size = 15,
-				color = c.TextDim,
-				sizeUDim = UDim2.new(1, -(btnW + 8), 0, ctx.px(20)),
-				position = UDim2.new(0, 0, 0, ctx.px(28)),
-				name = "Detail",
+				dark = true,
+				sizeUDim = UDim2.new(0.5, 0, 1, 0),
+				order = 1,
+				name = "Rarity",
+			})
+			W.icon(detail, "icon_coin", { size = ctx.px(22), order = 2 })
+			W.label(ctx, detail, {
+				text = tostring(e.price),
+				size = 17,
+				number = true,
+				dark = true,
+				sizeUDim = UDim2.new(0.4, 0, 1, 0),
+				order = 3,
+				name = "Price",
 			})
 			W.button(ctx, row, {
 				text = if e.owned
@@ -155,7 +177,8 @@ function ShopScreen.render(container: Instance, ctx, env)
 					elseif flash[e.id] then flash[e.id]
 					elseif busy then (if Locale.Strings["shop.in_progress"] then ctx.t("shop.in_progress") else "…")
 					else ctx.t("ui.shop.buy.btn"),
-				kind = if e.owned then "flat" else "primary",
+				kind = if e.owned then "flat" else "gold",
+				icon = if e.owned then "icon_check" else "icon_coin",
 				disabled = e.owned or busy,
 				sizeUDim = UDim2.new(0, btnW, 1, 0),
 				position = UDim2.new(1, -btnW, 0, 0),

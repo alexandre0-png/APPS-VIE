@@ -8,7 +8,8 @@ local Theme = require(script.Parent.Parent.Theme)
 local W = require(script.Parent.Parent.Widgets)
 
 local MissionsScreen = {}
-local c = Theme.c
+local p = Theme.p
+local DANGER_LIGHT = Color3.fromRGB(255, 150, 150)
 local Names = Remotes.Names
 
 local REWARD_LABEL = {
@@ -73,34 +74,47 @@ function MissionsScreen.render(container: Instance, ctx, env)
 			return order
 		end
 		if failed then
-			W.label(ctx, scroll, { text = ctx.t("ui.missions.error.body"), size = 18, color = c.Danger, height = 60, order = nextOrder() })
+			W.label(ctx, scroll, { text = ctx.t("ui.missions.error.body"), size = 18, color = DANGER_LIGHT, height = 60, order = nextOrder() })
 			return
 		end
 		if loaded and model.count == 0 then
-			W.label(ctx, scroll, { text = ctx.t("ui.missions.empty.body"), size = 18, color = c.TextDim, height = 60, order = nextOrder() })
+			W.label(ctx, scroll, { text = ctx.t("ui.missions.empty.body"), size = 18, height = 60, order = nextOrder() })
 			return
 		end
 		local now = os.time()
 		for _, kind in MissionsModel.Kinds do
 			local list = model.groups[kind]
 			if #list > 0 then
-				W.label(ctx, scroll, { text = ctx.t("ui.missions." .. kind .. ".title"), size = 24, bold = true, color = c.Accent, height = 34, order = nextOrder() })
+				W.label(ctx, scroll, { text = ctx.t("ui.missions." .. kind .. ".title"), size = 26, title = true, color = p.gold, height = 36, order = nextOrder() })
 				local countdown = MissionsModel.countdown(model.resets[kind], now)
 				if countdown and (kind == "daily" or kind == "weekly") then
 					W.label(ctx, scroll, {
 						text = ctx.t("ui.missions.reset_" .. kind .. ".label", { time = countdown }),
 						size = 16,
-						color = c.TextDim,
-						height = 22,
+						height = 24,
 						order = nextOrder(),
 					})
 				end
 				for _, m in list do
-					local row = W.frame(scroll, { Size = UDim2.new(1, 0, 0, ctx.size(78)), BackgroundColor3 = c.Panel, LayoutOrder = nextOrder(), Name = "Mission_" .. m.id })
-					W.corner(row, 8)
-					W.padding(row, 6)
+					local _, body = W.card(ctx, scroll, { sizeUDim = UDim2.new(1, 0, 0, ctx.px(116)), order = nextOrder(), name = "Mission_" .. m.id })
 					local btnW = ctx.size(130)
-					W.label(ctx, row, { text = ctx.t(m.titleKey), size = 20, bold = true, sizeUDim = UDim2.new(1, -(btnW + 8), 0, ctx.px(26)), name = "Title" })
+					local iconPx = ctx.px(30)
+					local textX = iconPx + ctx.px(8)
+					W.icon(body, if m.ready then "icon_check" else "icon_bolt", {
+						size = iconPx,
+						color = if m.ready then p.gold else p.textDark,
+						position = UDim2.new(0, 0, 0, ctx.px(2)),
+						name = "StateIcon",
+					})
+					W.label(ctx, body, {
+						text = ctx.t(m.titleKey),
+						size = 20,
+						bold = true,
+						dark = true,
+						sizeUDim = UDim2.new(1, -(btnW + 8 + textX), 0.3, 0),
+						position = UDim2.new(0, textX, 0, 0),
+						name = "Title",
+					})
 					local parts = {}
 					for _, part in MissionsModel.rewardParts(m.reward) do
 						table.insert(parts, if part.amount then string.format("%s %d", ctx.t(REWARD_LABEL[part.key]), part.amount) else ctx.t(REWARD_LABEL[part.key]))
@@ -108,36 +122,36 @@ function MissionsScreen.render(container: Instance, ctx, env)
 					if m.steps > 1 then
 						table.insert(parts, 1, ctx.t("ui.missions.step.label", { n = m.step, total = m.steps }))
 					end
-					W.label(ctx, row, {
+					W.label(ctx, body, {
 						text = table.concat(parts, "  ·  "),
 						size = 15,
-						color = c.TextDim,
-						sizeUDim = UDim2.new(1, -(btnW + 8), 0, ctx.px(20)),
-						position = UDim2.new(0, 0, 0, ctx.px(28)),
+						dark = true,
+						sizeUDim = UDim2.new(1, -(btnW + 8), 0.3, 0),
+						position = UDim2.new(0, 0, 0.32, 0),
 						name = "Rewards",
 					})
-					local bar = W.frame(row, {
-						Size = UDim2.new(1, -(btnW + 8), 0, 10),
-						Position = UDim2.new(0, 0, 1, -12),
-						BackgroundColor3 = c.PanelAlt,
-						Name = "Bar",
+					local _, barCtl = W.bar(ctx, body, {
+						value = 0,
+						variant = if m.ready then "gold" else "blue",
+						sizeUDim = UDim2.new(1, -(btnW + 8), 0, ctx.px(22)),
+						position = UDim2.new(0, 0, 1, 0),
+						anchor = Vector2.new(0, 1),
+						name = "Bar",
 					})
-					W.corner(bar, 5)
-					local fill = W.frame(bar, { Size = UDim2.fromScale(math.clamp(m.fraction, 0, 1), 1), BackgroundColor3 = c.Accent, Name = "Fill" })
-					W.corner(fill, 5)
+					barCtl.set(math.clamp(m.fraction, 0, 1), true)
 					-- Bouton actif uniquement si le serveur déclare la mission prête.
-					local btn = W.button(ctx, row, {
+					W.button(ctx, body, {
 						text = if m.ready then ctx.t("ui.missions.claim.btn") else ctx.t("ui.missions.active.tag"),
-						kind = if m.ready then "primary" else "flat",
+						kind = if m.ready then "gold" else "flat",
 						disabled = not m.ready,
-						sizeUDim = UDim2.new(0, btnW, 1, 0),
-						position = UDim2.new(1, -btnW, 0, 0),
+						sizeUDim = UDim2.new(0, btnW, 0, ctx.size(52)),
+						position = UDim2.new(1, 0, 0.5, 0),
+						anchor = Vector2.new(1, 0.5),
 						name = "Claim",
 						onClick = function()
 							claim(m.id)
 						end,
 					})
-					btn.AnchorPoint = Vector2.zero
 				end
 			end
 		end

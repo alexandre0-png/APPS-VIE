@@ -11,31 +11,36 @@ local Theme = require(script.Parent.Parent.Theme)
 local W = require(script.Parent.Parent.Widgets)
 
 local PlayScreen = {}
-local c = Theme.c
 
 function PlayScreen.render(container: Instance, ctx, env)
 	local scroll = W.scroll(container, { name = "PlayScroll" })
 	W.padding(scroll, ctx.size(10))
 	W.list(scroll, true, ctx.size(6))
-	W.label(ctx, scroll, { text = ctx.t("ui.play.races.title"), size = 24, bold = true, color = c.Accent, height = 34, order = 1 })
-	W.label(ctx, scroll, { text = ctx.t("ui.race.hint"), size = 16, color = c.TextDim, height = 24, order = 2 })
+	W.label(ctx, scroll, { text = ctx.t("ui.play.races.title"), size = 24, title = true, height = 34, order = 1 })
+	W.label(ctx, scroll, { text = ctx.t("ui.race.hint"), size = 16, height = 24, order = 2 })
 	local tracks = TracksConfig.list(RunService:IsStudio())
 	if #tracks == 0 then
-		W.label(ctx, scroll, { text = ctx.t("ui.race.empty.body"), size = 18, color = c.TextDim, height = 50, order = 2 })
+		W.label(ctx, scroll, { text = ctx.t("ui.race.empty.body"), size = 18, height = 50, order = 2, alignX = Enum.TextXAlignment.Center })
 	end
 	for i, track in tracks do
-		local row = W.frame(scroll, { Size = UDim2.new(1, 0, 0, ctx.size(96)), BackgroundColor3 = c.Panel, LayoutOrder = 10 + i, Name = "Track_" .. track.id })
-		W.corner(row, 8)
-		W.padding(row, 6)
+		local _, row = W.card(ctx, scroll, { sizeUDim = UDim2.new(1, 0, 0, ctx.size(112)), order = 10 + i, name = "Track_" .. track.id })
 		local glyph = (UI.Difficulty[track.difficulty] or { glyph = "" }).glyph
-		local title = W.label(ctx, row, {
+		local pill = W.frame(row, {
+			Size = UDim2.new(0, ctx.px(8), 0, ctx.px(26)),
+			BackgroundColor3 = Theme.difficultyColor(track.difficulty),
+			Position = UDim2.fromOffset(0, ctx.px(1)),
+			Name = "Difficulty",
+		})
+		W.corner(pill, 4)
+		W.label(ctx, row, {
 			text = glyph .. "  " .. ctx.t(track.nameKey),
 			size = 20,
-			bold = true,
-			sizeUDim = UDim2.new(1, 0, 0, ctx.px(28)),
+			title = true,
+			dark = true,
+			sizeUDim = UDim2.new(1, -ctx.px(16), 0, ctx.px(28)),
+			position = UDim2.fromOffset(ctx.px(16), 0),
 			name = "Name",
 		})
-		title.TextColor3 = Theme.difficultyColor(track.difficulty)
 		local modes = W.frame(row, {
 			Size = UDim2.new(1, 0, 0, ctx.size(48)),
 			Position = UDim2.new(0, 0, 1, -ctx.size(48)),
@@ -58,7 +63,7 @@ function PlayScreen.render(container: Instance, ctx, env)
 	end
 	-- Bataille de neige : file d'attente par mode (BattleJoin(mode) seul ; le serveur valide, forme les groupes et choisit l'arène).
 	if env.joinBattle then
-		W.label(ctx, scroll, { text = ctx.t("ui.play.battle.title"), size = 24, bold = true, color = c.Accent, height = 34, order = 500 })
+		W.label(ctx, scroll, { text = ctx.t("ui.play.battle.title"), size = 24, title = true, height = 34, order = 500 })
 		local row = W.frame(scroll, { Size = UDim2.new(1, 0, 0, ctx.size(56)), LayoutOrder = 501, Name = "BattleModes" })
 		W.create("UIGridLayout", {
 			CellSize = UDim2.new(0.5, -4, 0, ctx.size(52)),
@@ -80,10 +85,10 @@ function PlayScreen.render(container: Instance, ctx, env)
 	end
 	-- Concours de freestyle : inscription sans argument (FreestyleJoin) ; zone, manches et score sont décidés par le serveur.
 	if env.joinFreestyle then
-		W.label(ctx, scroll, { text = ctx.t("ui.play.freestyle.title"), size = 24, bold = true, color = c.Accent, height = 34, order = 600 })
+		W.label(ctx, scroll, { text = ctx.t("ui.play.freestyle.title"), size = 24, title = true, height = 34, order = 600 })
 		W.button(ctx, scroll, {
 			text = ctx.t("ui.freestyle.join.btn"),
-			kind = "primary",
+			kind = "gold",
 			sizeUDim = UDim2.new(1, 0, 0, ctx.size(52)),
 			order = 601,
 			name = "JoinFreestyle",

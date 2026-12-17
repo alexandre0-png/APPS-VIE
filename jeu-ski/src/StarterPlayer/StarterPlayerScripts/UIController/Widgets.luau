@@ -334,9 +334,12 @@ function W.button(ctx, parent: Instance, props: { [string]: any })
 		setSkinImage(skin, name, s)
 		local off = if st == "press" then math.floor(SkinModel.pressOffset(def, s) + 0.5) else 0
 		content.Position = UDim2.new(0, 0, 0, off)
-		skin.ImageColor3 = if disabled then Color3.fromRGB(150, 160, 178) else WHITE
+		skin.ImageColor3 = if disabled or btn:GetAttribute("Dim") == true then Color3.fromRGB(150, 160, 178) else WHITE
 	end
 	btn:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		show(state)
+	end)
+	btn:GetAttributeChangedSignal("Dim"):Connect(function()
 		show(state)
 	end)
 	show("rest")
@@ -420,6 +423,11 @@ function W.setVariant(btn: Instance, variant: string)
 		local s = if h > 0 then SkinModel.scaleForBody(def, h) else 0.5
 		setSkinImage(skin, SkinModel.buttonImage(variant), s)
 	end
+end
+
+-- Atténue un bouton sans le désactiver (entrée « bientôt » d'une liste) : image grisée, aucune autre différence.
+function W.setDim(btn: Instance, dim: boolean)
+	btn:SetAttribute("Dim", dim)
 end
 
 -- Compatibilité : « recolore » un bouton. La couleur d'accent donne la variante dorée, la couleur de danger la rouge, le reste la glace.

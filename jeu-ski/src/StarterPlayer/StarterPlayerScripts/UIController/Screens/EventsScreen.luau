@@ -8,7 +8,8 @@ local Theme = require(script.Parent.Parent.Theme)
 local W = require(script.Parent.Parent.Widgets)
 
 local EventsScreen = {}
-local c = Theme.c
+local p = Theme.p
+local DANGER_LIGHT = Color3.fromRGB(255, 150, 150)
 
 function EventsScreen.render(container: Instance, ctx)
 	local scroll = W.scroll(container, { name = "EventsScroll" })
@@ -44,34 +45,54 @@ function EventsScreen.render(container: Instance, ctx)
 			end
 		end
 		if failed then
-			W.label(ctx, scroll, { text = ctx.t("ui.events.error.body"), size = 18, color = c.Danger, height = 50 })
+			W.label(ctx, scroll, { text = ctx.t("ui.events.error.body"), size = 18, color = DANGER_LIGHT, height = 50 })
 			return
 		end
 		if not rows then
 			return
 		end
 		if #rows == 0 then
-			W.label(ctx, scroll, { text = ctx.t("ui.events.empty.body"), size = 18, color = c.TextDim, height = 50 })
+			W.label(ctx, scroll, { text = ctx.t("ui.events.empty.body"), size = 18, height = 50 })
 			return
 		end
 		local now = workspace:GetServerTimeNow()
 		details = {}
 		signature = signatureOf(rows)
 		for i, e in rows do
-			local line = W.frame(scroll, { Size = UDim2.new(1, 0, 0, ctx.size(64)), BackgroundColor3 = c.Panel, LayoutOrder = i, Name = "Event_" .. e.id })
-			W.corner(line, 8)
-			W.padding(line, 6)
-			W.label(ctx, line, { text = ctx.t("event." .. e.id .. ".name"), size = 20, bold = true, sizeUDim = UDim2.new(1, 0, 0, ctx.px(28)), name = "Name" })
-			local detail = detailText(e, now)
-			local label = W.label(ctx, line, {
-				text = detail,
-				size = 16,
-				color = if e.running then c.Focus else c.TextDim,
-				sizeUDim = UDim2.new(1, 0, 0, ctx.px(22)),
-				position = UDim2.new(0, 0, 0, ctx.px(30)),
+			local _, body = W.card(ctx, scroll, {
+				variant = if e.running then "dark" else "frost",
+				sizeUDim = UDim2.new(1, 0, 0, ctx.size(72)),
+				order = i,
+				name = "Event_" .. e.id,
+			})
+			local light = e.running
+			local iconPx = ctx.px(34)
+			W.icon(body, "icon_clock", {
+				size = iconPx,
+				color = if light then p.gold else p.textDark,
+				position = UDim2.new(0, 0, 0.5, 0),
+				anchor = Vector2.new(0, 0.5),
+			})
+			local textX = iconPx + ctx.px(10)
+			W.label(ctx, body, {
+				text = ctx.t("event." .. e.id .. ".name"),
+				size = 20,
+				bold = true,
+				dark = not light,
+				sizeUDim = UDim2.new(1, -textX, 0.5, 0),
+				position = UDim2.new(0, textX, 0, 0),
+				name = "Name",
+			})
+			local label = W.label(ctx, body, {
+				text = detailText(e, now),
+				size = 17,
+				number = true,
+				dark = not light,
+				color = if light then p.gold else nil,
+				sizeUDim = UDim2.new(1, -textX, 0.5, 0),
+				position = UDim2.new(0, textX, 0.5, 0),
 				name = "Detail",
 			})
-			label.Name = "Detail"
 			details[e.id .. e.startAt] = label
 		end
 	end

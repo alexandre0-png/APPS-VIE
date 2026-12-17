@@ -97,16 +97,16 @@ UI.Hud = {
 -- Un écran dont le service n'est pas enregistré affiche l'état « bientôt » (aucun bouton d'action).
 UI.Menu = {
 	Screens = {
-		{ id = "play", needs = "play" },
-		{ id = "map", needs = nil },
-		{ id = "equipment", needs = "equipment" },
-		{ id = "shop", needs = "shop" },
-		{ id = "missions", needs = "missions" },
-		{ id = "events", needs = "events" },
-		{ id = "season", needs = "season" },
-		{ id = "leaderboards", needs = "leaderboards" },
-		{ id = "profile", needs = nil },
-		{ id = "settings", needs = nil },
+		{ id = "play", needs = "play", icon = "icon_arrow" },
+		{ id = "map", needs = nil, icon = "icon_map" },
+		{ id = "equipment", needs = "equipment", icon = "icon_board" },
+		{ id = "shop", needs = "shop", icon = "icon_bag" },
+		{ id = "missions", needs = "missions", icon = "icon_check" },
+		{ id = "events", needs = "events", icon = "icon_star" },
+		{ id = "season", needs = "season", icon = "icon_crown" },
+		{ id = "leaderboards", needs = "leaderboards", icon = "icon_trophy" },
+		{ id = "profile", needs = nil, icon = "icon_snowball" },
+		{ id = "settings", needs = nil, icon = "icon_gear" },
 	},
 	OpenKeyboard = "M", -- touche d'ouverture/fermeture du menu (clavier)
 	TabsKeyboard = { prev = "Q", next = "E" },
@@ -206,6 +206,6 @@ UI.ReduceEffectsParticleFactor = 0.3
 
 ----------------------------------------------------------------------------------------------------
 -- Animations (secondes) ; ramenées à 0 si « réduire les effets ».
-UI.Anim = { Fast = 0.12, Normal = 0.2, ToastSeconds = 3.5 }
+UI.Anim = { Fast = 0.12, Normal = 0.2, Open = 0.16, Counter = 0.5, ToastSeconds = 3.5 }
 
 return UI

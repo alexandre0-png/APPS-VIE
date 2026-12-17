@@ -1,6 +1,7 @@
 -- Tests du kit d'interface « Hiver » : cohérence des images (ids, découpes 9-slice, états des boutons) et calculs purs (SkinModel).
 local H = require("./lib/harness")
 local UIAssets = require("../src/ReplicatedStorage/Config/UIAssets")
+local UI = require("../src/ReplicatedStorage/Config/UI")
 local SkinModel = require("../src/ReplicatedStorage/Shared/UI/SkinModel")
 
 H.test("kit : images cohérentes (ids, découpes dans l'image, boutons avec hover et press)", function()
@@ -145,6 +146,12 @@ H.test("skin : insets d'un panneau excluent la neige du haut", function()
 	H.ok(math.abs(i.left - 22) < 1e-9)
 	H.ok(math.abs(i.top - 20) < 1e-9, "(66-26)*0,5")
 	H.eq(SkinModel.insets(UIAssets.Images.icon_coin, 1, 1).left, 0)
+end)
+
+H.test("menu : chaque écran a une icône du kit", function()
+	for _, entry in UI.Menu.Screens do
+		H.ok(entry.icon ~= nil and UIAssets.Images[entry.icon] ~= nil, "icône de " .. entry.id)
+	end
 end)
 
 H.finish("ui_skin")

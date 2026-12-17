@@ -21,6 +21,7 @@ function SeasonScreen.render(container: Instance, ctx, env)
 	local season = nil
 	local failed = false
 	local busy = false
+	local shownFraction = 0 -- dernière fraction affichée : la barre se remplit depuis cette valeur
 
 	local draw
 
@@ -69,46 +70,74 @@ function SeasonScreen.render(container: Instance, ctx, env)
 			end
 		end
 		if failed then
-			W.label(ctx, scroll, { text = ctx.t("ui.season.error.body"), size = 18, color = c.Danger, height = 60 })
+			W.label(ctx, scroll, { text = ctx.t("ui.season.error.body"), size = 18, color = c.Danger, height = 60, alignX = Enum.TextXAlignment.Center })
 			return
 		end
 		if not season then
 			return -- chargement en cours
 		end
-		W.label(ctx, scroll, { text = ctx.t(season.nameKey), size = 28, bold = true, height = 38, order = 1 })
+		W.label(ctx, scroll, { text = ctx.t(season.nameKey), size = 28, title = true, height = 40, order = 1, alignX = Enum.TextXAlignment.Center })
 		W.label(ctx, scroll, {
 			text = ctx.t("ui.season.tier.label", { n = season.tier, total = season.tiers }),
 			size = 20,
-			color = c.TextDim,
+			number = true,
 			height = 28,
 			order = 2,
+			alignX = Enum.TextXAlignment.Center,
 		})
-		local bar = W.frame(scroll, { Size = UDim2.new(1, 0, 0, 12), BackgroundColor3 = c.PanelAlt, LayoutOrder = 3, Name = "Bar" })
-		W.corner(bar, 6)
-		local fill = W.frame(bar, { Size = UDim2.fromScale(season.fraction, 1), BackgroundColor3 = c.Accent, Name = "Fill" })
-		W.corner(fill, 6)
+		local _, ctl = W.bar(ctx, scroll, { variant = "gold", value = shownFraction, order = 3, name = "SeasonBar" })
+		ctl.set(season.fraction, true)
+		shownFraction = season.fraction
 		if season.pointsToNext > 0 then
-			W.label(ctx, scroll, { text = ctx.t("ui.season.next.label", { n = math.ceil(season.pointsToNext) }), size = 16, color = c.TextDim, height = 24, order = 4 })
+			W.label(ctx, scroll, {
+				text = ctx.t("ui.season.next.label", { n = math.ceil(season.pointsToNext) }),
+				size = 16,
+				height = 24,
+				order = 4,
+				alignX = Enum.TextXAlignment.Center,
+			})
 		end
 		for i, row in season.rows do
-			local line = W.frame(scroll, { Size = UDim2.new(1, 0, 0, ctx.size(84)), BackgroundColor3 = c.Panel, LayoutOrder = 10 + i, Name = "Tier_" .. row.tier })
-			W.corner(line, 8)
-			W.padding(line, 6)
-			W.label(ctx, line, { text = tostring(row.tier), size = 24, bold = true, color = if row.reached then c.Accent else c.TextDim, sizeUDim = UDim2.new(0, ctx.px(40), 1, 0), name = "Tier" })
+			local _, line = W.card(ctx, scroll, { sizeUDim = UDim2.new(1, 0, 0, ctx.size(124)), order = 10 + i, name = "Tier_" .. row.tier })
+			local tierBox = W.frame(line, { Size = UDim2.new(0, ctx.px(48), 1, 0), Name = "Tier" })
+			W.icon(tierBox, "icon_star", {
+				size = ctx.px(34),
+				color = if row.reached then Color3.new(1, 1, 1) else Color3.fromRGB(150, 165, 185),
+				position = UDim2.new(0.5, 0, 0, ctx.px(4)),
+				anchor = Vector2.new(0.5, 0),
+			})
+			W.label(ctx, tierBox, {
+				text = tostring(row.tier),
+				size = 22,
+				number = true,
+				dark = true,
+				alignX = Enum.TextXAlignment.Center,
+				sizeUDim = UDim2.new(1, 0, 0, ctx.px(30)),
+				position = UDim2.new(0, 0, 0, ctx.px(42)),
+				name = "TierNumber",
+			})
 			for t, track in { "free", "premium" } do
 				local reward = if track == "free" then row.free else row.premium
 				local claimed = if track == "free" then row.freeClaimed else row.premiumClaimed
 				local cell = W.frame(line, {
-					Size = UDim2.new(0.5, -ctx.px(24), 1, 0),
-					Position = UDim2.new(if t == 1 then 0 else 0.5, ctx.px(40) + (if t == 1 then 0 else -ctx.px(16)), 0, 0),
+					Size = UDim2.new(0.5, -ctx.px(28), 1, 0),
+					Position = UDim2.new(if t == 1 then 0 else 0.5, ctx.px(48) + (if t == 1 then 0 else -ctx.px(20)), 0, 0),
 					Name = "Track_" .. track,
 				})
 				W.label(ctx, cell, {
-					text = ctx.t("ui.season." .. track .. ".label") .. " · " .. rewardText(reward),
-					size = 15,
-					color = c.TextDim,
-					sizeUDim = UDim2.new(1, 0, 0, ctx.px(34)),
-					alignY = Enum.TextYAlignment.Top,
+					text = ctx.t("ui.season." .. track .. ".label"),
+					size = 14,
+					bold = true,
+					dark = true,
+					sizeUDim = UDim2.new(1, 0, 0, ctx.px(18)),
+					name = "TrackName",
+				})
+				W.label(ctx, cell, {
+					text = rewardText(reward),
+					size = 16,
+					dark = true,
+					sizeUDim = UDim2.new(1, 0, 0, ctx.px(26)),
+					position = UDim2.new(0, 0, 0, ctx.px(18)),
 					name = "Reward",
 				})
 				if reward then
@@ -123,10 +152,11 @@ function SeasonScreen.render(container: Instance, ctx, env)
 					end
 					W.button(ctx, cell, {
 						text = text,
-						kind = if can then "primary" else "flat",
+						kind = if can then "gold" else "flat",
+						icon = if claimed then "icon_check" elseif can then nil else "icon_lock",
 						disabled = not can,
-						sizeUDim = UDim2.new(1, 0, 0, ctx.size(40)),
-						position = UDim2.new(0, 0, 1, -ctx.size(40)),
+						sizeUDim = UDim2.new(1, 0, 0, ctx.size(48)),
+						position = UDim2.new(0, 0, 1, -ctx.size(48)),
 						name = "Claim_" .. track,
 						onClick = function()
 							claim(track, row.tier)
