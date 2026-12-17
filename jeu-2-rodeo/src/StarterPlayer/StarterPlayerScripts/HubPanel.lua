@@ -13,6 +13,7 @@ local AnimalConfig = require(WildRush:WaitForChild("AnimalConfig"))
 local Variants = require(WildRush:WaitForChild("Variants"))
 local Skins = require(WildRush:WaitForChild("Skins"))
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
+local MenuSkin = require(WildRush:WaitForChild("MenuSkin")) -- identite des menus
 local QuestModel = require(script.Parent:WaitForChild("QuestModel"))
 local MenuKit = require(WildRush:WaitForChild("MenuKit")) -- interieur des panneaux (portraits, icones, etat vide)
 
@@ -41,6 +42,7 @@ function HubPanel.new(gui, deps)
 	panel.Parent = gui
 	UiKit.round(panel, Theme.Radius.Panel)
 	UiKit.stroke(panel, Theme.Stroke.Panel, UiKit.UI.PanelEdge)
+	MenuSkin.panel(panel) -- identite : planches, cadre a equerres de laiton
 	self.panel = panel
 	ZStack.watch(panel) -- retour v95 R11 : sans cela la croix (ZIndex 1) restait derriere le panneau (ZIndex 8)
 	local title = Instance.new("TextLabel")
@@ -54,6 +56,7 @@ function HubPanel.new(gui, deps)
 	UiKit.limitText(title, 16, 30)
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.Parent = panel
+	MenuSkin.titleRibbon(title) -- identite : ruban rouge
 	self.title = title
 	local close =
 		UiKit.button(panel, "Close", "X", UDim2.new(1, -56, 0, 8), UDim2.new(0, 48, 0, 48), UiKit.rgb(Theme.Button.Red))

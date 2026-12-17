@@ -109,39 +109,42 @@ end
 -- Epaisseur du contour sombre autour du texte (0 = opaque).
 Theme.TextStrokeTransparency = 0
 
--- STYLE UNIQUE DES MENUS (refonte C2, references zoo_ref_habitat.jpg / zoo_ref_avantages.jpg) : panneaux bleu-gris
--- arrondis a bord sombre, cartes cyan clair a bord sombre, titres en casse mixte epais avec contour, gros boutons a
--- relief deux tons (vert « Jouer », brun « Retour »), pastilles rouges de notification. Tous les ecrans 2D des menus
--- (zoo, habitat, avantages, album, carte, missions, boutique, caisses, « Continuer ? », fin de course) lisent ces jetons.
+-- IDENTITE DES MENUS « affiche de rodeo / billet de fete foraine » (2026-12-17, obsidian-studio/Jeux/Jeu-2-Rodeo-IDENTITE-MENUS.md) :
+-- planches de bois chaud (Panel), cuir sombre (PanelDeep, PanelEdge), papier creme des billets (Card), ruban rouge des
+-- titres (TitleText creme), laiton / or comme SEUL accent d'un panneau (Coin, Segment). Les cles sont celles de la
+-- refonte C2 (tous les ecrans les lisent) : changer une couleur ici change TOUS les menus ensemble. Les calques d'images
+-- (MenuSkin) se posent par-dessus ; sans image, ces couleurs et le contour suffisent (repli 100 % code).
 Theme.UI = {
-	Panel = { 78, 98, 120 }, -- fond des panneaux (bleu-gris)
-	PanelDeep = { 58, 74, 94 }, -- bandeau de titre, zones creusees
-	PanelEdge = { 34, 44, 58 }, -- bord sombre des panneaux et des cartes
-	Card = { 160, 238, 248 }, -- carte cyan clair
-	CardDull = { 118, 156, 170 }, -- carte inactive / verrouillee
-	CardText = { 30, 42, 56 }, -- texte sombre sur carte claire
-	TitleText = { 176, 244, 252 }, -- titre cyan sur bandeau sombre
-	Text = { 255, 255, 255 }, -- texte clair sur panneau
-	TextMuted = { 224, 232, 240 }, -- texte secondaire sur panneau (contraste >= 4,5 sur Panel)
-	Coin = { 255, 206, 64 }, -- pieces
-	Badge = { 230, 46, 46 }, -- pastille rouge de notification
-	Veil = { 12, 18, 28 }, -- voile derriere un panneau plein ecran
-	Segment = { 150, 236, 248 }, -- segment de niveau atteint
-	SegmentOff = { 50, 64, 80 }, -- segment de niveau futur
+	Panel = { 96, 62, 40 }, -- planche de bois chaud (fond des panneaux)
+	PanelDeep = { 58, 38, 25 }, -- cuir sombre : bandeaux, zones creusees
+	PanelEdge = { 30, 18, 12 }, -- cuir tres sombre : bords, contours, levres
+	Card = { 246, 232, 200 }, -- papier creme du billet
+	CardDull = { 196, 178, 146 }, -- billet inactif / verrouille (papier terni)
+	CardText = { 58, 36, 22 }, -- encre brune sur le papier
+	TitleText = { 255, 240, 200 }, -- creme du ruban et des titres
+	Text = { 255, 255, 255 }, -- texte clair sur bois
+	TextMuted = { 238, 224, 198 }, -- texte secondaire creme (contraste >= 4,5 sur Panel)
+	Coin = { 255, 206, 64 }, -- pieces, or
+	Badge = { 214, 52, 40 }, -- pastille rouge de notification (rouge ruban vif)
+	Veil = { 20, 12, 8 }, -- voile derriere un panneau plein ecran
+	Segment = { 244, 190, 64 }, -- segment atteint : laiton
+	SegmentOff = { 52, 34, 22 }, -- segment futur : cuir
+	Ribbon = { 178, 52, 40 }, -- rouge du ruban de titre
+	Brass = { 214, 164, 64 }, -- laiton (rivets, equerres, liseres)
 }
 
--- Boutons a relief (Face = dessus, Edge = levre du dessous, plus sombre).
+-- Boutons a relief (Face = dessus, Edge = levre du dessous, plus sombre) : encres de fete foraine, un peu denses.
 Theme.Buttons = {
-	Play = { Face = { 104, 200, 84 }, Edge = { 56, 130, 46 } }, -- vert « Jouer »
-	Back = { Face = { 200, 112, 82 }, Edge = { 128, 62, 42 } }, -- brun « Retour »
-	Blue = { Face = { 70, 150, 222 }, Edge = { 36, 92, 150 } },
-	Gold = { Face = { 240, 186, 52 }, Edge = { 170, 120, 24 } },
-	Purple = { Face = { 146, 92, 206 }, Edge = { 92, 54, 140 } },
-	Red = { Face = { 214, 64, 54 }, Edge = { 140, 34, 28 } },
-	Off = { Face = { 112, 120, 130 }, Edge = { 70, 76, 84 } }, -- desactive
+	Play = { Face = { 96, 160, 72 }, Edge = { 48, 98, 40 } }, -- vert sapin « Jouer »
+	Back = { Face = { 160, 104, 66 }, Edge = { 92, 56, 34 } }, -- cuir « Retour »
+	Blue = { Face = { 66, 124, 168 }, Edge = { 32, 72, 108 } }, -- denim
+	Gold = { Face = { 232, 176, 52 }, Edge = { 150, 102, 24 } },
+	Purple = { Face = { 134, 88, 156 }, Edge = { 82, 52, 100 } },
+	Red = { Face = { 198, 64, 48 }, Edge = { 122, 32, 26 } },
+	Off = { Face = { 122, 108, 92 }, Edge = { 78, 66, 54 } }, -- desactive
 }
 
-Theme.Radius = { Panel = 18, Card = 14, Button = 14, Badge = 999 }
+Theme.Radius = { Panel = 12, Card = 8, Button = 10, Badge = 999 }
 Theme.Stroke = { Panel = 3, Card = 2, Title = 2 }
 Theme.MinText = 16 -- aucune police de menu sous 16 px
 Theme.MinTouch = 44 -- aucune cible tactile sous 44 px

@@ -18,6 +18,7 @@ local HudLayout = require(WildRush:WaitForChild("HudLayout")) -- zone sure commu
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
 local ButtonGuard = require(WildRush:WaitForChild("ButtonGuard")) -- anti-rebond de RECLAMER (IMPL-BOUTONS)
 local MenuKit = require(WildRush:WaitForChild("MenuKit")) -- interieur des panneaux (icones, barres, etoiles, etats vides)
+local MenuSkin = require(WildRush:WaitForChild("MenuSkin")) -- identite des menus (planches, billets, ruban, tampons)
 local MenuStyle = require(WildRush:WaitForChild("MenuStyle"))
 
 local MissionsUI = {}
@@ -94,6 +95,7 @@ local function button(parent, label, color, position, size, onClick)
 	limit(b, math.max(Theme.MinText, MenuKit.minText()), 24)
 	b.Parent = parent
 	round(b, Theme.Radius.Button)
+	MenuSkin.button(b)
 	local edge = Instance.new("UIStroke")
 	edge.Color = rgb(Theme.UI.PanelEdge)
 	edge.Thickness = 2
@@ -127,6 +129,7 @@ function MissionsUI.new(gui, deps)
 	padEdge.Color = rgb(Theme.UI.PanelEdge)
 	padEdge.Thickness = Theme.Stroke.Panel
 	padEdge.Parent = pad
+	MenuSkin.panel(pad) -- identite : planches, cadre a equerres de laiton
 	self.pad = pad
 	self.gui = gui
 
@@ -136,13 +139,14 @@ function MissionsUI.new(gui, deps)
 	header.BorderSizePixel = 0
 	header.Parent = pad
 	round(header, Theme.Radius.Card)
+	MenuSkin.ribbon(header) -- identite : ruban rouge a queues d'aronde
 	self.header = header
 	self.title = text(header, {
 		text = "Missions",
 		color = rgb(Theme.UI.TitleText),
 		stroke = true,
-		position = UDim2.new(0, 12, 0, 0),
-		size = UDim2.new(0.5, -12, 1, 0),
+		position = UDim2.new(0, 28, 0, 0),
+		size = UDim2.new(0.5, -28, 1, 0),
 		max = 34,
 	})
 	self.title.Name = "Title"

@@ -9,7 +9,9 @@ ROOT = os.path.join(HERE, "..", "..")
 IDS = json.load(open(os.path.join(ROOT, "art", "out", "icones", "ids_icones.json")))
 _PJ = os.path.join(ROOT, "art", "out", "pictos", "ids_pictos.json")
 PIDS = json.load(open(_PJ)) if os.path.exists(_PJ) else {}
-_clash = sorted(set(IDS) & set(PIDS))
+_IJ = os.path.join(ROOT, "art", "out", "identite", "ids_identite.json")  # lot identite des menus (v9_identite.py)
+IIDS = json.load(open(_IJ)) if os.path.exists(_IJ) else {}
+_clash = sorted((set(IDS) & set(PIDS)) | (set(IDS) & set(IIDS)) | (set(PIDS) & set(IIDS)))
 assert not _clash, "noms en double entre icones et pictos : %s" % _clash
 OUT = os.path.join(ROOT, "src", "ReplicatedStorage", "WildRush", "UIImages.lua")
 SPECIES = {
@@ -20,6 +22,7 @@ SPECIES = {
 
 ok = {k: v for k, v in IDS.items() if v.get("moderation") == "Approved" and v.get("assetId")}
 pok = {k: v for k, v in PIDS.items() if v.get("moderation") == "Approved" and v.get("assetId")}
+iok = {k: v for k, v in IIDS.items() if v.get("moderation") == "Approved" and v.get("assetId")}
 lines = [
     "-- UIImages : images d'interface rendues avec Blender (lot art4 blender/v5_icones.py, lot pictos blender/v5_pictos.py),",
     "-- televersees en Image (Open Cloud).",
@@ -39,6 +42,11 @@ if pok:
     lines.append("\t-- (usage de chaque cle : obsidian-studio/Jeux/Jeu-2-Rodeo-IMPL-PICTOS.md)")
     for k in sorted(pok):
         lines.append('\t%s = "rbxassetid://%s",' % (k, pok[k]["assetId"]))
+if iok:
+    lines.append("\t-- lot identite des menus (tools/blender/v9_identite.py) : planches, papier, ruban, boutons, tampons, medaillon")
+    lines.append("\t-- (usage : obsidian-studio/Jeux/Jeu-2-Rodeo-IDENTITE-MENUS.md, module MenuSkin)")
+    for k in sorted(iok):
+        lines.append('\t%s = "rbxassetid://%s",' % (k, iok[k]["assetId"]))
 lines += [
     "}",
     "",

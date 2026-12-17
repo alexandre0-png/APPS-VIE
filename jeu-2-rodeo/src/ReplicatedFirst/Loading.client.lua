@@ -276,6 +276,12 @@ local function main()
 		local seam = box(board, "Seam", C.PlankEdge, UDim2.fromScale(0, y), UDim2.new(1, 0, 0, 2))
 		seam.BackgroundTransparency = 0.4
 	end
+	pcall(
+		function() -- identite des menus : planches et cadre a equerres de laiton (facultatif ; repli : planche coloree)
+			local skin = require(ReplicatedStorage.WildRush:WaitForChild("MenuSkin", 2))
+			skin.panel(board)
+		end
+	)
 	local status = label(root, "Status", "Small", 16)
 	status.TextXAlignment = Enum.TextXAlignment.Left
 	local percent = label(root, "Percent", "Number", 16)

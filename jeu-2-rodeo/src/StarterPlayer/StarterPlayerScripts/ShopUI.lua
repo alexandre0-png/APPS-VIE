@@ -21,6 +21,7 @@ local ZStack = require(WildRush:WaitForChild("ZStack")) -- croix, titre et pied 
 local HudLayout = require(WildRush:WaitForChild("HudLayout")) -- zone sure commune des panneaux (retour v98 S2)
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
 local MenuKit = require(WildRush:WaitForChild("MenuKit")) -- interieur des panneaux (pastilles, prix, etat vide)
+local MenuSkin = require(WildRush:WaitForChild("MenuSkin")) -- identite des menus (planches, billets, ruban, tampons)
 
 local ShopUI = {}
 ShopUI.__index = ShopUI
@@ -103,6 +104,7 @@ local function button(parent, text, size, pos, color, onClick)
 	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	edge.Parent = b
 	b.Parent = parent
+	MenuSkin.button(b)
 	if onClick then
 		b.Activated:Connect(onClick)
 	end
@@ -277,6 +279,7 @@ function ShopUI:_build()
 	panel.ZIndex = 21
 	round(panel, Theme.Radius.Panel)
 	panel.Parent = root
+	MenuSkin.panel(panel) -- identite : planches, cadre a equerres de laiton
 	self.panel = panel
 	self:Layout()
 	pcall(function()
@@ -285,7 +288,7 @@ function ShopUI:_build()
 		end)
 	end)
 
-	label(panel, {
+	local shopTitle = label(panel, {
 		name = "Title",
 		text = "BOUTIQUE",
 		size = UDim2.new(0.5, -8, 0, 34),
@@ -293,6 +296,7 @@ function ShopUI:_build()
 		color = GOLD,
 		maxText = 28,
 	})
+	MenuSkin.titleRibbon(shopTitle) -- identite : ruban rouge
 	-- croix de fermeture (retour v95 R11) : 52 px, rouge, en haut a droite ; elle etait dessinee DERRIERE le panneau
 	-- (ZIndex 1 < 21 sous un ScreenGui Global) : ZStack remonte tout le contenu. Echap et B de manette ferment aussi.
 	local close = button(panel, "X", UDim2.new(0, 52, 0, 52), UDim2.new(1, -60, 0, 4), RED, function()

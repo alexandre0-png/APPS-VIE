@@ -15,6 +15,7 @@ local Theme = dep("Theme")
 local UIImageKit = dep("UIImageKit")
 local MenuStyle = dep("MenuStyle")
 local DeviceProfile = dep("DeviceProfile")
+local MenuSkin = dep("MenuSkin")
 
 local MenuKit = {}
 MenuKit.Style = MenuStyle
@@ -177,6 +178,9 @@ function MenuKit.card(parent, name, r, color, opts)
 		lip.ZIndex = f.ZIndex
 		lip.Parent = f
 		MenuKit.round(lip, opts.radius or Theme.Radius.Card)
+	end
+	if opts.skin ~= false then
+		MenuSkin.card(f) -- identite : billet de papier a coins en encoche (retire le contour et la levre dessines)
 	end
 	return f
 end
@@ -386,6 +390,7 @@ function MenuKit.pill(parent, name, kind, r, text)
 	p.Parent = parent
 	MenuKit.round(p, 999)
 	MenuKit.stroke(p, 2, MenuKit.C.Edge)
+	MenuSkin.stamp(p) -- identite : tampon d'encre (filet double a l'usure) au lieu d'une capsule
 	local h = type(r) == "table" and r.h or 24
 	local w = type(r) == "table" and r.w or 120
 	local x0 = 6
@@ -556,13 +561,19 @@ function MenuKit.empty(parent, name, kind, r, line)
 	local s = math.clamp(H - 2 * (ts + 10) - 12, 36, 84)
 	local disc = MenuKit.shape(f, "Disc", MenuKit.C.Deep, { x = math.floor((W - s) / 2), y = 0, w = s, h = s }, 999)
 	MenuKit.stroke(disc, 3, MenuKit.C.Edge)
-	MenuKit.icon(
-		disc,
-		"EmptyIcon",
-		e.Image,
-		Theme.UI.CardDull,
+	local ir =
 		{ x = math.floor(s * 0.18), y = math.floor(s * 0.18), w = math.floor(s * 0.64), h = math.floor(s * 0.64) }
-	)
+	if MenuSkin.has("panel") then
+		-- identite : medaillon fer a cheval (le disque de cuir est dans l'image) au lieu du disque uni
+		disc.BackgroundTransparency = 1
+		local st = disc:FindFirstChildOfClass("UIStroke")
+		if st then
+			st:Destroy()
+		end
+		MenuSkin.medal(disc, "Medal", { x = 0, y = 0, w = s, h = s })
+		ir = MenuSkin.medalInner({ x = 0, y = 0, w = s, h = s })
+	end
+	MenuKit.icon(disc, "EmptyIcon", e.Image, Theme.UI.CardDull, ir)
 	local t = MenuKit.line(f, "EmptyTitle", e.Title, ts + 4, MenuKit.C.Title, Enum.TextXAlignment.Center)
 	t.Position = UDim2.fromOffset(0, s + 6)
 	t.Size = UDim2.new(1, 0, 0, ts + 10)
@@ -583,10 +594,17 @@ function MenuKit.section(parent, name, text, r, size)
 	place(f, r)
 	f.Parent = parent
 	local h = type(r) == "table" and r.h or 28
-	MenuKit.shape(f, "Accent", MenuKit.C.Coin, { x = 0, y = 4, w = 6, h = math.max(8, h - 8) }, 3)
+	local sz = math.min(h, 22)
+	local star = MenuSkin.star(f, "Accent", { x = 0, y = math.floor((h - sz) / 2), w = sz, h = sz })
+	local gap = 14
+	if star then
+		gap = sz + 6 -- identite : etoile de sherif en puce de section (repli : barre coloree)
+	else
+		MenuKit.shape(f, "Accent", MenuKit.C.Coin, { x = 0, y = 4, w = 6, h = math.max(8, h - 8) }, 3)
+	end
 	local l = MenuKit.line(f, "Text", text, size or 18, MenuKit.C.Title)
-	l.Position = UDim2.fromOffset(14, 0)
-	l.Size = UDim2.new(1, -14, 1, 0)
+	l.Position = UDim2.fromOffset(gap, 0)
+	l.Size = UDim2.new(1, -gap, 1, 0)
 	return f
 end
 
@@ -624,6 +642,7 @@ function MenuKit.button(parent, name, text, kind, enabled, r, size)
 	lip.ZIndex = b.ZIndex
 	lip.Parent = b
 	MenuKit.round(lip, Theme.Radius.Button)
+	MenuSkin.button(b) -- identite : bouton-planche
 	return b
 end
 

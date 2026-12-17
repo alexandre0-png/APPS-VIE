@@ -46,7 +46,7 @@ do
 	end
 	check("theme : Jouer vert, Retour brun", Theme.Buttons.Play.Face[2] > Theme.Buttons.Play.Face[1])
 	check("theme : bouton desactive = gris", Theme.buttonColors("Play", false) == Theme.Buttons.Off)
-	check("theme : carte cyan claire, texte sombre dessus", ui.Card[3] > 200 and ui.CardText[1] < 80)
+	check("theme : carte papier creme claire, texte sombre dessus", ui.Card[1] > 200 and ui.Card[2] > 200 and ui.CardText[1] < 80)
 	for _, sz in ipairs(SCREENS) do
 		local ok = true
 		for _, kind in ipairs({ "Title", "Big", "Body", "Small", "Button" }) do

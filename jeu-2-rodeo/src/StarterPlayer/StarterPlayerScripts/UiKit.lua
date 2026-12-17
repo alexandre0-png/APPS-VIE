@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Theme = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("Theme"))
 local UIImageKit = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("UIImageKit"))
 local DeviceProfile = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("DeviceProfile"))
+local MenuSkin = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("MenuSkin"))
 
 local UiKit = {}
 
@@ -121,6 +122,7 @@ function UiKit.button(parent, name, text, position, size, color)
 	button.AutoButtonColor = true
 	button.Parent = parent
 	UiKit.round(button, 14)
+	MenuSkin.button(button) -- identite : bouton-planche
 	return button
 end
 
@@ -165,6 +167,11 @@ function UiKit.panel(parent, name, color)
 	f.Parent = parent
 	UiKit.round(f, Theme.Radius.Panel)
 	UiKit.stroke(f, Theme.Stroke.Panel, UiKit.UI.PanelEdge)
+	if color == nil or color == UiKit.UI.Panel then
+		MenuSkin.panel(f) -- identite : planches, cadre a equerres de laiton (une zone creusee, `color` donne, reste unie)
+	else
+		MenuSkin.well(f)
+	end
 	return f
 end
 
@@ -177,6 +184,7 @@ function UiKit.card(parent, name, color)
 	f.Parent = parent
 	UiKit.round(f, Theme.Radius.Card)
 	UiKit.stroke(f, Theme.Stroke.Card, UiKit.UI.PanelEdge)
+	MenuSkin.card(f) -- identite : billet de papier a coins en encoche
 	return f
 end
 
@@ -189,6 +197,7 @@ function UiKit.titleBar(parent, name, text, size)
 	bar.Parent = parent
 	UiKit.round(bar, Theme.Radius.Card)
 	UiKit.stroke(bar, Theme.Stroke.Title, UiKit.UI.PanelEdge)
+	MenuSkin.ribbon(bar) -- identite : ruban rouge a queues d'aronde
 	local label = UiKit.text(bar, "Text", text, size or 24, UiKit.UI.TitleText, Enum.TextXAlignment.Center)
 	label.Size = UDim2.new(1, -16, 1, 0)
 	label.Position = UDim2.fromOffset(8, 0)
@@ -227,6 +236,7 @@ function UiKit.bigButton(parent, name, text, kind, enabled, size)
 	lip.ZIndex = b.ZIndex
 	lip.Parent = b
 	UiKit.round(lip, Theme.Radius.Button)
+	MenuSkin.button(b) -- identite : bouton-planche (relief, reflet, levre) ; la couleur d'etat reste celle du fond
 	return b
 end
 

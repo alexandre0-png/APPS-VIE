@@ -109,6 +109,23 @@ UIImages.Icons = {
 	rarete_rare = "rbxassetid://111261398912923",
 	recompense_prete = "rbxassetid://111296582412288",
 	succes = "rbxassetid://77758155260883",
+	-- lot identite des menus (tools/blender/v9_identite.py) : planches, papier, ruban, boutons, tampons, medaillon
+	-- (usage : obsidian-studio/Jeux/Jeu-2-Rodeo-IDENTITE-MENUS.md, module MenuSkin)
+	id_bouton_planche = "rbxassetid://79028196915248",
+	id_cadre_planche = "rbxassetid://111936271719878",
+	id_corde_h = "rbxassetid://88609106268093",
+	id_corde_v = "rbxassetid://77202181266964",
+	id_couture_h = "rbxassetid://103490239123092",
+	id_couture_v = "rbxassetid://128586360078246",
+	id_etoile_sherif = "rbxassetid://99123056207715",
+	id_medaillon_fer = "rbxassetid://124224602483046",
+	id_motif_bandana = "rbxassetid://101661383845730",
+	id_ombre_creux = "rbxassetid://83578877250369",
+	id_papier_carte = "rbxassetid://102078944295265",
+	id_planches_fond = "rbxassetid://139659862947820",
+	id_rivet = "rbxassetid://84270684076586",
+	id_ruban_titre = "rbxassetid://110879910885364",
+	id_tampon_etat = "rbxassetid://122195509657544",
 }
 
 -- Vignettes d'album par identifiant d'espece du jeu (AnimalConfig).

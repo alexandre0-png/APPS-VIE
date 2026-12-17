@@ -15,6 +15,7 @@ local ZStack = require(WildRush:WaitForChild("ZStack")) -- contenu au-dessus du 
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
 local QuestModel = require(script.Parent:WaitForChild("QuestModel"))
 local MenuKit = require(WildRush:WaitForChild("MenuKit")) -- interieur des panneaux (carte vedette, icones des lignes)
+local MenuSkin = require(WildRush:WaitForChild("MenuSkin")) -- identite des menus (planches, billets, ruban, tampons)
 
 local EndScreenUI = {}
 EndScreenUI.__index = EndScreenUI
@@ -56,6 +57,7 @@ function EndScreenUI.new(gui, deps)
 	frame.Parent = gui
 	UiKit.round(frame, Theme.Radius.Panel)
 	UiKit.stroke(frame, Theme.Stroke.Panel, UiKit.UI.PanelEdge)
+	MenuSkin.panel(frame) -- identite : planches, cadre a equerres de laiton
 	self.frame = frame
 	self.title = textLabel(frame, "Title", UDim2.new(0.04, 0, 0.02, 0), UDim2.new(0.92, 0, 0.09, 0))
 	-- carte vedette (menus interieur) : la distance en grand et le gain de pieces avec l'icone de piece ; trophee si record
@@ -90,6 +92,7 @@ function EndScreenUI.new(gui, deps)
 	board.Visible = false
 	board.Parent = frame
 	UiKit.round(board, 14)
+	MenuSkin.well(board) -- identite : creux de cuir cousu
 	self.board = board
 
 	local function endButton(name, label, color)

@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local WildRush = ReplicatedStorage:WaitForChild("WildRush")
+local MenuSkin = require(WildRush:WaitForChild("MenuSkin")) -- identite des menus
 local Theme = require(WildRush:WaitForChild("Theme"))
 local ReviveView = require(WildRush:WaitForChild("ReviveView"))
 local Revive = require(WildRush:WaitForChild("Revive"))
@@ -92,13 +93,14 @@ function ReviveUI.new(gui, deps)
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.Position = UDim2.new(0.5, 0, 0.6, 0)
 	frame.Size = UDim2.new(0, 400, 0, 260)
-	frame.BackgroundColor3 = UiKit.rgb(Theme.Palette.GuidePurple)
+	frame.BackgroundColor3 = UiKit.UI.Panel -- identite : planches (etait violet)
 	frame.BackgroundTransparency = 0 -- retour v98 S3 : panneau plein, jamais translucide
 	frame.Visible = false
 	frame.ZIndex = 20
 	frame.Parent = gui
 	UiKit.round(frame, Theme.Radius.Panel)
 	UiKit.stroke(frame, Theme.Stroke.Panel, UiKit.UI.PanelEdge) -- style unique des menus (refonte C2)
+	MenuSkin.panel(frame) -- identite : planches, cadre a equerres de laiton
 	self.frame = frame
 	self.title = text(frame, "ReviveTitle", UDim2.new(0.1, 0, 0.02, 0), UDim2.new(0.8, 0, 0.2, 0))
 	self.count = text(frame, "ReviveCount", UDim2.new(0.3, 0, 0.2, 0), UDim2.new(0.4, 0, 0.26, 0))

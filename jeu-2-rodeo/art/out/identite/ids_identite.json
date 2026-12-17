@@ -1,0 +1,107 @@
+{
+ "id_bouton_planche": {
+  "assetId": "79028196915248",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "dd90600ca93527990ad701832e37f8ddfa6d33edb1374c54989907478d4e41ec"
+ },
+ "id_cadre_planche": {
+  "assetId": "111936271719878",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "eace6f6b2abd07d826d1bc21733c0a7501e97555a18dd69d1506530db06d5d00"
+ },
+ "id_corde_h": {
+  "assetId": "88609106268093",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "888d2b46de2ca4840835a09bb92eabf51093c86891285c54ad0a36ef9ef2e632"
+ },
+ "id_corde_v": {
+  "assetId": "77202181266964",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "8385b0e11a640c6dbb39c0e6fe5e4d28f6c2c4afe64722f0a535ff491b6eac94"
+ },
+ "id_couture_h": {
+  "assetId": "103490239123092",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "4d38fa2087ea8d2cfd5ac622ba441b6ae6a7d7f46dbd1193360396bbba0ab04b"
+ },
+ "id_couture_v": {
+  "assetId": "128586360078246",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "c9a97caeb90814bee3dc5b713f3bb2678db4bf440588ec1d652e48fd409b0806"
+ },
+ "id_etoile_sherif": {
+  "assetId": "99123056207715",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "f401f7c5caa1714cc756ab7765fd9996b0f672e0c965c1b5e611fd5f9775d33b"
+ },
+ "id_medaillon_fer": {
+  "assetId": "124224602483046",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "81f148031b174cda839ffb575f9a0305163489e8680bef768ded2c22c66c0ab8"
+ },
+ "id_motif_bandana": {
+  "assetId": "101661383845730",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "0494149b72e9559ea5714f5de2632bd9a1e62a31318861ed9a792d7c436b4688"
+ },
+ "id_ombre_creux": {
+  "assetId": "83578877250369",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "6d98e830246ac7894764f973a6488970b7632fcd5dbfb1c39cee0ba6b2b8db2b"
+ },
+ "id_papier_carte": {
+  "assetId": "102078944295265",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "4a3e40f6881b5be7c84e443035b86408b9e0639b7f226bc70fc9bbf76accd9ce"
+ },
+ "id_planches_fond": {
+  "assetId": "139659862947820",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "32f417b2bb7ebd70dff802c8d9b8c69c1d82b6c5a6748af6bebc9a7a024f78ab"
+ },
+ "id_rivet": {
+  "assetId": "84270684076586",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "7f97bc382db9788385d9864363baa8acb566c8b8722c0aba57ff3277cb7d4870"
+ },
+ "id_ruban_titre": {
+  "assetId": "110879910885364",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "5fd33acc1a7b4aacc56d9dc6e38f1892eb80e393b6f15dd6cd8105bcb74a4181"
+ },
+ "id_tampon_etat": {
+  "assetId": "122195509657544",
+  "assetType": "Image",
+  "error": null,
+  "moderation": "Approved",
+  "sha256": "02d6a3b25704b1e4da493d2a4e325fb06a13c45b22dd94a5c56a22d0ca6d3dc3"
+ }
+}

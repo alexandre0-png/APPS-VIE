@@ -57,8 +57,12 @@ end
 local pictoIds = if fs.isFile("art/out/pictos/ids_pictos.json")
 	then serde.decode("json", fs.readFile("art/out/pictos/ids_pictos.json"))
 	else {}
+-- lot identite des menus (tools/blender/v9_identite.py ; tests/identitemenus.luau)
+local identIds = if fs.isFile("art/out/identite/ids_identite.json")
+	then serde.decode("json", fs.readFile("art/out/identite/ids_identite.json"))
+	else {}
 for k, v in UIImages.Icons do
-	local e = ids[k] or pictoIds[k]
+	local e = ids[k] or pictoIds[k] or identIds[k]
 	check("UIImages." .. k .. " vient du JSON", e ~= nil and v == "rbxassetid://" .. tostring(e.assetId))
 	check("UIImages." .. k .. " approuve", e ~= nil and e.moderation == "Approved")
 end

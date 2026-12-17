@@ -25,6 +25,7 @@ local HabitatPerks = require(WildRush:WaitForChild("HabitatPerks"))
 local UIImageKit = require(WildRush:WaitForChild("UIImageKit")) -- images Blender (UIImages), repli sur le dessin
 local VariantSeen = require(WildRush:WaitForChild("VariantSeen")) -- variantes « vues » (etiquettes NOUVEAU, D2)
 local MenuKit = require(WildRush:WaitForChild("MenuKit")) -- interieur des panneaux (cartes, portraits, barres, pastilles)
+local MenuSkin = require(WildRush:WaitForChild("MenuSkin")) -- identite des menus (planches, billets, ruban, tampons)
 local IslandProgress = require(WildRush:WaitForChild("IslandProgress")) -- ile d'une espece (bandeau d'objectif)
 local AnimalConfig = require(WildRush:WaitForChild("AnimalConfig")) -- couleur de base (portrait de repli)
 local Catalog = require(WildRush:WaitForChild("Catalog")) -- rarete d'une espece (cadre et gemme du portrait)
@@ -154,6 +155,7 @@ local function button(parent, text, position, size, color, enabled, onClick)
 	lip.Size = UDim2.new(1, 0, 0, 5)
 	lip.Parent = b
 	round(lip, Theme.Radius.Button)
+	MenuSkin.button(b)
 	if enabled and onClick then
 		b.Activated:Connect(onClick)
 	end
@@ -264,6 +266,7 @@ function ZooUI.new(gui, remote, getCoins, opts)
 	rootStroke.Thickness = Theme.Stroke.Panel
 	rootStroke.Color = EDGE
 	rootStroke.Parent = root
+	MenuSkin.panel(root) -- identite : planches, cadre a equerres de laiton
 	self.root = root
 	self.gui = gui
 	-- Empilement : sous un ScreenGui en ZIndexBehavior Global, un enfant a ZIndex 1 passe DERRIERE le panneau (ZIndex 20)
@@ -277,6 +280,7 @@ function ZooUI.new(gui, remote, getCoins, opts)
 	self.title =
 		label(root, "MON ZOO", UDim2.fromOffset(14, 8), UDim2.new(0.42, -14, 0, 40), { color = TITLE, max = 28 })
 	self.title.Name = "Title"
+	MenuSkin.titleRibbon(self.title) -- identite : ruban rouge sous « MON ZOO »
 	-- solde : icone de piece + montant (menus interieur), a gauche de la croix
 	self.coinsLabel = label(
 		root,

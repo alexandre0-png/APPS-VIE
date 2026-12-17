@@ -13,6 +13,7 @@ local UIImageKit = require(WildRush:WaitForChild("UIImageKit"))
 local ZStack = require(WildRush:WaitForChild("ZStack"))
 local MapModel = require(script.Parent:WaitForChild("MapModel"))
 local MenuKit = require(WildRush:WaitForChild("MenuKit")) -- interieur des panneaux (cartes, icones, etats vides)
+local MenuSkin = require(WildRush:WaitForChild("MenuSkin")) -- identite des menus (planches, billets, ruban, tampons)
 
 local CrateUI = {}
 CrateUI.__index = CrateUI
@@ -147,6 +148,7 @@ function CrateUI.new(parent, deps)
 	edge.Color = rgb(Theme.UI.PanelEdge)
 	edge.Thickness = Theme.Stroke.Panel
 	edge.Parent = panel
+	MenuSkin.panel(panel) -- identite : planches, cadre a equerres de laiton
 	self.panel = panel
 
 	self.headerIcon = MenuKit.icon(panel, "HeaderIcon", "coffre_ferme", Theme.Buttons.Gold.Face, nil, "$")
