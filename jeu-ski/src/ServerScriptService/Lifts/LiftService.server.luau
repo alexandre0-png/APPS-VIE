@@ -29,7 +29,7 @@ end
 
 local BOARD_DISTANCE = 16 -- studs max entre le joueur et la gare basse pour monter
 local DESYNC_TOLERANCE = 22 -- écart attendu/réel toléré en trajet (studs)
-local DESYNC_STRIKES = 4 -- contrôles consécutifs (0,5 s) avant éjection
+local DESYNC_STRIKES = 3 -- contrôles (0,5 s) avant éjection : la fenêtre AntiExploit est déjà bornée à la durée restante du trajet + 3 s
 local BOARD_COOLDOWN = 1 -- secondes entre deux demandes d'un joueur
 local WAIT_ABANDON = 28 -- distance au-delà de laquelle l'attente est annulée
 
