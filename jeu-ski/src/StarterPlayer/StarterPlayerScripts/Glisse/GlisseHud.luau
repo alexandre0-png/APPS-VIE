@@ -273,6 +273,9 @@ function GlisseHud.new(deps: any): any
 	gui.Parent = player:WaitForChild("PlayerGui")
 	return setmetatable({
 		ScoreFx = deps.ScoreFx,
+		HudLayout = deps.HudLayout,
+		layoutKey = "",
+		scoreLayer = scoreLayer,
 		pool = pool,
 		poolNext = 1,
 		combo = combo,
@@ -421,9 +424,52 @@ function GlisseHud:_applyOfficial()
 	end
 	self.official, self.inset = official, inset
 	self.legacy.Visible = not official
-	local y = if official then (inset or 140) else 56
-	self.panel.Position = UDim2.new(1, -12, 0, y + 6)
-	self.toast.Position = UDim2.new(0.5, 0, 0, if official then (inset or 140) + 20 else 96)
+end
+
+-- Placement de tous les éléments (GlisseHudLayout, testé) : recalculé quand la taille d'écran, l'inset d'Interface,
+-- l'affichage tactile ou l'aide changent. Positions en pixels, ancres en haut à gauche.
+function GlisseHud:_applyLayout(touch: boolean, help: boolean)
+	if not self.HudLayout then
+		return
+	end
+	local size = self.gui.AbsoluteSize
+	if size == nil then
+		return
+	end
+	local w, h = size.X, size.Y
+	if w < 50 or h < 50 then
+		return
+	end
+	local key = string.format("%d:%d:%s:%s:%s", w, h, tostring(self.inset), tostring(touch), tostring(help))
+	if key == self.layoutKey then
+		return
+	end
+	self.layoutKey = key
+	local L = self.HudLayout.compute(self.cfg, w, h, self.inset, { touch = touch, help = help })
+	local function place(obj: GuiObject, r: any)
+		obj.AnchorPoint = Vector2.zero
+		obj.Position = UDim2.fromOffset(r.x, r.y)
+		obj.Size = UDim2.fromOffset(r.w, r.h)
+	end
+	place(self.toast, L.toast)
+	place(self.panel, L.panel)
+	self.bRestart.Size = UDim2.fromOffset(L.panel.w, self.cfg.hudLayout.buttonHeight)
+	self.bRide.Size = UDim2.fromOffset(L.panel.w, self.cfg.hudLayout.buttonHeight)
+	place(self.scoreLayer, L.score)
+	self.info.AnchorPoint = Vector2.zero
+	self.info.Position = UDim2.fromOffset(L.info.x, L.info.y)
+	self.info.Size = UDim2.fromOffset(L.info.w, 22)
+	self.barBack.AnchorPoint = Vector2.zero
+	self.barBack.Position = UDim2.fromOffset(L.info.x, L.info.y + L.info.h - 6)
+	self.barBack.Size = UDim2.fromOffset(math.min(180, L.info.w), 6)
+	if L.help then
+		place(self.help, L.help)
+	end
+	if L.jump then
+		place(self.jump, L.jump)
+		place(self.trick, L.trick)
+		place(self.grab, L.grab)
+	end
 end
 
 function GlisseHud:update(_dt: number, view: any)
@@ -467,6 +513,7 @@ function GlisseHud:update(_dt: number, view: any)
 	-- tactile : boutons de glisse seulement en glisse (à pied, le saut Roblox reprend la main)
 	local touch = UserInputService.TouchEnabled and (src == "touch" or not UserInputService.KeyboardEnabled)
 	self.touchFrame.Visible = touch and riding
+	self:_applyLayout(touch and riding, self.help.Visible)
 	if self.touchFrame.Visible then
 		self:_set(self.jump, t("ui.glisse.jump.btn"))
 		self:_set(self.trick, t("ui.glisse.trick.btn"))

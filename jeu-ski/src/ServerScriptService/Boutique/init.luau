@@ -5,6 +5,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Names = require(ReplicatedStorage.Remotes.Definitions).Names
 local ErrorCodes = require(script.ErrorCodes)
+local PurchaseGuards = require(script.PurchaseGuards)
+local Season = require(ReplicatedStorage.Config.Season)
 local Products = require(ReplicatedStorage.Config.Products)
 
 local Boutique = {}
@@ -26,7 +28,8 @@ end
 
 function Boutique.init(deps)
 	local router = deps.router
-	local shared = { playerData = deps.playerData, economy = deps.economy, router = router }
+	local blocked = {} -- [clé de produit] = true : prix réel <> prix configuré, vente bloquée (voir PurchaseGuards)
+	local shared = { playerData = deps.playerData, economy = deps.economy, router = router, blocked = blocked }
 	local function with(extra)
 		local d = table.clone(shared)
 		for k, v in extra do
@@ -127,7 +130,8 @@ function Boutique.init(deps)
 		-- Possession affichée sur l'écran des produits : passes (vérifiés serveur), Season Pass premium, packs complets.
 		local owned = {}
 		for key in Products.GamePasses do
-			if Boutique.GamePasses.owns(player, key) == true then
+			-- cache seul : cet affichage ne doit jamais attendre l'API (UserOwnsGamePassAsync peut durer ~14 s en cas de panne)
+			if Boutique.GamePasses.cachedOwns(player, key) then
 				owned[key] = true
 			end
 		end
@@ -147,7 +151,16 @@ function Boutique.init(deps)
 				end
 			end
 		end
-		return { owned = owned }
+		return {
+			owned = owned,
+			blocked = table.clone(blocked),
+			season = {
+				id = Season.Current.id,
+				nameKey = Season.Current.nameKey,
+				endsAt = Season.Current.endsAt,
+				saleOpen = PurchaseGuards.seasonSaleOpen(Season.Current, os.time()),
+			},
+		}
 	end)
 	router.onInvoke(Names.PurchaseHistory, function(player)
 		return Boutique.History.list(player, 50)

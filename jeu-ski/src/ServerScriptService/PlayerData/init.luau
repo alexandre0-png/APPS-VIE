@@ -184,7 +184,8 @@ function PlayerData.init(deps)
 	end
 	core = Core.new({
 		store = store,
-		jobId = if game.JobId ~= "" then game.JobId else "studio",
+		-- Studio : JobId vide ; un identifiant unique par session évite que deux sessions Studio se volent le verrou.
+		jobId = if game.JobId ~= "" then game.JobId else "studio-" .. HttpService:GenerateGUID(false),
 		schema = Schema,
 		starting = EconomyConfig.StartingBalances,
 		wait = task.wait,

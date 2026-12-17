@@ -18,6 +18,7 @@ ErrorCodes.Shop = {
 	not_on_sale = true,
 	already_have = true,
 	over_max_balance = true,
+	season_ending = true,
 	unavailable = true,
 }
 

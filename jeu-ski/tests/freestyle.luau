@@ -746,4 +746,32 @@ H.test("concours : peloton réduit = ni médaille ni podium ; départ en cours =
 	H.eq(#e.podium, 0)
 end)
 
+H.test("jury : saltos (flips) valent plus en difficulté, combo flip + vrille + saisie bonifié en enchaînement, flips invalides = 0", function()
+	local jc = cfg.Jury
+	local function one(extra)
+		return { Jury.cleanTrick(jc, trick(360, 1.5, extra)) }
+	end
+	local plain = Jury.score(jc, one({ grab = false, flips = 0 }), "slopestyle")
+	local back = Jury.score(jc, one({ grab = false, flips = 1 }), "slopestyle")
+	local front2 = Jury.score(jc, one({ grab = false, flips = -2 }), "slopestyle")
+	H.ok(back.notes.difficulty > plain.notes.difficulty, "salto arrière")
+	H.ok(front2.notes.difficulty > back.notes.difficulty, "double salto avant")
+	H.eq(Jury.cleanTrick(jc, trick(360, 1.5, { flips = 5 })).flips, 0, "flips hors borne")
+	H.eq(Jury.cleanTrick(jc, trick(360, 1.5, { flips = 0 / 0 })).flips, 0)
+	H.eq(Jury.cleanTrick(jc, trick(360, 1.5)).flips, 0, "ancien format sans flips")
+	-- combo : mêmes figures, avec / sans association d'éléments
+	local mk = function(spin, flips, grab)
+		local list = {}
+		for i = 1, 6 do
+			table.insert(list, Jury.cleanTrick(jc, { spin = spin + i * 180 % 540, flips = flips, grab = grab, airTime = 1.5 + i * 0.1, switch = false, sketchy = false }))
+		end
+		return list
+	end
+	local combo = Jury.score(jc, mk(180, 1, "indy"), "slopestyle")
+	local single = Jury.score(jc, mk(0, 0, false), "slopestyle")
+	H.ok(combo.notes.chaining > single.notes.chaining, "combo bonifié")
+	H.ok(combo.total <= 100 and combo.notes.chaining <= 10)
+	H.eq(combo.best.flips, 1)
+end)
+
 H.finish("freestyle")

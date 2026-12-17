@@ -79,6 +79,9 @@ local function newInstance(className: string, name: string?)
 		_attrSignals = {},
 		_events = {},
 	}
+	if className == "ScreenGui" then
+		inst.AbsoluteSize = roblox.Vector2.new(800, 360) -- mobile paysage : mise en page réelle appliquée
+	end
 	table.insert(allInstances, inst)
 	return setmetatable(inst, Fake)
 end
@@ -764,6 +767,22 @@ H.test("G / bouton : à pied puis rechaussé ; nouveau personnage : glisse réin
 	w.player.CharacterAdded:Fire(char2)
 	w.frames(10)
 	H.eq(hum2.PlatformStand, true, "nouveau personnage en glisse")
+end)
+
+H.test("mise en page appliquée (800×360) : message sous la bande des indices, panneau sous les boutons d'Interface", function()
+	local w = boot()
+	w.frames(5)
+	local gui = w.player:FindFirstChild("PlayerGui"):FindFirstChild("GlisseHud")
+	local toast, panel
+	for _, d in gui:GetDescendants() do
+		if d.Name == "Message" then
+			toast = d
+		elseif d.Name == "Actions" then
+			panel = d
+		end
+	end
+	H.ok(toast and toast.Position.Y.Offset >= 150, "message sous y 150 : " .. tostring(toast and toast.Position))
+	H.ok(panel and panel.Position.Y.Offset >= 124, "panneau sous Ski_TopRightInset : " .. tostring(panel and panel.Position))
 end)
 
 H.finish("glisse_client_start")

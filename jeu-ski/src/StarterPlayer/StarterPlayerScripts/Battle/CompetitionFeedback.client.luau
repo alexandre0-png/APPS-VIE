@@ -66,12 +66,26 @@ end
 -- Toasts de course (haut centre, sous le chrono de l'interface) : un seul à la fois par rang, effacés en fondu
 ----------------------------------------------------------------------------------------------------
 local toastSlots = {}
+local function applyToastRect(l: TextLabel, slot: number)
+	local cam = Workspace.CurrentCamera
+	local size = if cam then cam.ViewportSize else Vector2.new(800, 360)
+	local r = Feed.toastRect(size.X, size.Y, slot, player:GetAttribute("Ski_TopRightInset"))
+	l.Size = UDim2.fromOffset(r.w, r.h)
+	l.Position = UDim2.fromOffset(r.x, r.y)
+end
 local function toast(slot: number, str: string, color: Color3, seconds: number, size: number?)
+	slot = math.clamp(slot, 1, Feed.ToastSlots)
 	local l = toastSlots[slot]
 	if not l then
-		l = label(gui, UDim2.fromOffset(520, 34), UDim2.new(0.5, 0, 0.2, (slot - 1) * 38), Vector2.new(0.5, 0), size or 24)
+		l = label(gui, UDim2.fromOffset(520, Feed.ToastHeight), UDim2.new(), Vector2.zero, size or 24)
+		l.TextScaled = true -- texte long : réduit pour tenir dans la largeur bornée (mobile)
+		local limit = Instance.new("UITextSizeConstraint")
+		limit.MinTextSize = 12
+		limit.MaxTextSize = 28
+		limit.Parent = l
 		toastSlots[slot] = l
 	end
+	applyToastRect(l, slot)
 	local token = (l:GetAttribute("token") or 0) + 1
 	l:SetAttribute("token", token)
 	l.Text = str
@@ -154,7 +168,10 @@ raceResult.OnClientEvent:Connect(function(r: any)
 		for _, e in podium do
 			table.insert(parts, (MEDAL_ICON[({ "gold", "silver", "bronze" })[e.rank]] or "") .. " " .. nameOf(e.key) .. (if e.time then " " .. e.time else ""))
 		end
-		toast(4, table.concat(parts, "   "), WHITE, 8, 18)
+		local wait = if r.personalBest == true then 6.5 else 0 -- le podium prend la place du record une fois celui-ci effacé
+		task.delay(wait, function()
+			toast(3, table.concat(parts, "   "), WHITE, 8, 18)
+		end)
 	end
 end)
 
@@ -181,7 +198,15 @@ list.SortOrder = Enum.SortOrder.LayoutOrder
 -- mobile : la carte ne dépasse jamais 90 % de la largeur
 local limit = Instance.new("UISizeConstraint")
 limit.Parent = card
-limit.MaxSize = Vector2.new(420, 100000)
+card.ClipsDescendants = true
+local function fitCard()
+	local cam = Workspace.CurrentCamera
+	if cam then
+		local r = Feed.cardRect(cam.ViewportSize.X, cam.ViewportSize.Y)
+		limit.MaxSize = Vector2.new(r.w, r.h)
+	end
+end
+fitCard()
 
 local cardToken = 0
 local counters = {} -- { label, from, to, fmt } animés à chaque image
@@ -255,6 +280,7 @@ local function notesBlock(notes: any, jury: number?, startDelay: number)
 end
 
 local function show(seconds: number)
+	fitCard()
 	cardToken += 1
 	local mine = cardToken
 	card.Visible = true

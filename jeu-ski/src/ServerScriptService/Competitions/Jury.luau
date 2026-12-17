@@ -29,9 +29,11 @@ function Jury.cleanTrick(cfg, trick: any)
 	if trick.spin < 0 or trick.spin > cfg.MaxSpin or trick.airTime < 0 or trick.airTime > cfg.MaxAirTime then
 		return nil
 	end
+	local flips = if finite(trick.flips) and math.abs(trick.flips) <= cfg.MaxFlips then math.floor(trick.flips) else 0
 	local grab = if type(trick.grab) == "string" and #trick.grab > 0 then string.sub(trick.grab, 1, 24) else nil
 	return {
 		spin = math.floor(trick.spin),
+		flips = flips, -- signé : + salto arrière, − salto avant (Glisse)
 		grab = grab,
 		airTime = trick.airTime,
 		switch = trick.switch == true,
@@ -41,7 +43,11 @@ end
 
 local function difficultyOf(cfg, t): number
 	local d = cfg.Difficulty
-	local v = t.spin / d.SpinDivisor * d.SpinWeight + (if t.grab then d.GrabBonus else 0) + (if t.switch then d.SwitchBonus else 0) + math.min(1, t.airTime / 3) * d.AirBonus
+	local v = t.spin / d.SpinDivisor * d.SpinWeight
+		+ (if t.grab then d.GrabBonus else 0)
+		+ (if t.switch then d.SwitchBonus else 0)
+		+ math.abs(t.flips) * d.FlipBonus
+		+ math.min(1, t.airTime / 3) * d.AirBonus
 	return clamp10(v)
 end
 
@@ -68,7 +74,7 @@ function Jury.score(cfg, tricks: { any }, event: string?)
 	if n == 0 then
 		return { notes = { difficulty = 0, execution = 0, amplitude = 0, chaining = 0 }, total = 0, tricks = 0 }
 	end
-	local diffs, airs, sketchy, signatures, distinct = {}, {}, 0, {}, 0
+	local diffs, airs, sketchy, signatures, distinct, combos = {}, {}, 0, {}, 0, 0
 	local best
 	for _, t in tricks do
 		table.insert(diffs, difficultyOf(cfg, t))
@@ -76,7 +82,12 @@ function Jury.score(cfg, tricks: { any }, event: string?)
 		if t.sketchy then
 			sketchy += 1
 		end
-		local sig = tostring(t.spin) .. ":" .. tostring(t.grab) .. ":" .. tostring(t.switch)
+		local sig = tostring(t.spin) .. ":" .. tostring(t.flips) .. ":" .. tostring(t.grab) .. ":" .. tostring(t.switch)
+		-- combo : figure qui associe au moins deux éléments (vrille, salto, saisie)
+		local elements = (if t.spin >= 180 then 1 else 0) + (if t.flips ~= 0 then 1 else 0) + (if t.grab then 1 else 0)
+		if elements >= 2 then
+			combos += 1
+		end
 		if not signatures[sig] then
 			signatures[sig] = true
 			distinct += 1
@@ -91,7 +102,7 @@ function Jury.score(cfg, tricks: { any }, event: string?)
 		difficulty = round1(topMean(diffs, cfg.Difficulty.TopN)),
 		execution = round1(clamp10(10 * (1 - sketchy / n * cfg.SketchyWeight))),
 		amplitude = round1(clamp10(topMean(airs, 3) / ev.targetAir * 10)),
-		chaining = round1(clamp10(10 * volume * (0.5 + 0.5 * variety))),
+		chaining = round1(clamp10(10 * volume * (0.5 + 0.5 * variety) + cfg.ComboBonus * math.min(1, combos / n) * volume)),
 	}
 	local w = ev.weights
 	local total = (notes.difficulty * w.difficulty + notes.execution * w.execution + notes.amplitude * w.amplitude + notes.chaining * w.chaining) * 10
@@ -99,7 +110,7 @@ function Jury.score(cfg, tricks: { any }, event: string?)
 		notes = notes,
 		total = round1(math.clamp(total, 0, 100)),
 		tricks = n,
-		best = { spin = best.spin, grab = best.grab, airTime = round1(best.airTime) },
+		best = { spin = best.spin, flips = best.flips, grab = best.grab, airTime = round1(best.airTime) },
 	}
 end
 
@@ -161,7 +172,7 @@ function Jury:summary(key: string, rounds: number, event: string?)
 				acc[k] += s.notes[k]
 			end
 			if s.best and (not best or s.total > best.total) then
-				best = { spin = s.best.spin, grab = s.best.grab, airTime = s.best.airTime, total = s.total }
+				best = { spin = s.best.spin, flips = s.best.flips, grab = s.best.grab, airTime = s.best.airTime, total = s.total }
 			end
 		end
 	end

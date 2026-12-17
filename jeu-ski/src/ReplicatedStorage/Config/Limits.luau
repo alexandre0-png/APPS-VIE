@@ -17,6 +17,11 @@ Limits.Movement = {
 	-- Contrat de repositionnement serveur (AntiExploit.reposition, docs/INTERFACES.md) : après un déplacement serveur
 	-- déclaré, les échantillons encore issus de l'ancien état client (en vol réseau) sont ignorés sans infraction jusqu'à
 	-- ce que le client soit vu près de la nouvelle position (accusé), au plus RepositionGraceSeconds.
+	-- Limite de glisse conditionnée au sol (audit sécurité M4) : la discipline déclarée n'ouvre la limite haute que si
+	-- le serveur trouve un sol à moins de GlideGroundProbe studs sous le joueur, ou s'il est en l'air depuis moins de
+	-- GlideMaxAirborne s (sauts, tremplins, falaises). Au-delà : limite « à pied » (vol au-dessus de la carte recalé).
+	GlideGroundProbe = 60,
+	GlideMaxAirborne = 6,
 	RepositionGraceSeconds = 1.5,
 	RepositionAckRadius = 12, -- studs : le client est considéré comme repositionné à moins de cette distance
 	-- Raisons acceptées (le client reçoit la raison dans PositionCorrected ; toute autre valeur est refusée).

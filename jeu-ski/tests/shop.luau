@@ -740,6 +740,16 @@ H.test("passes : aucune pierre tombale ni compteur résiduel après le départ d
 	H.eq(n, 0, "aucune entrée par joueur parti")
 end)
 
+H.test("passes : peek lit le cache sans jamais appeler l'API (affichage sans attente)", function()
+	local core, _, calls = passes({ [11] = true })
+	H.eq(core:peek(1, "station_vip"), false, "cache vide : faux")
+	H.eq(calls(), 0)
+	core:owns(1, "station_vip")
+	H.eq(calls(), 1)
+	H.eq(core:peek(1, "station_vip"), true)
+	H.eq(calls(), 1, "peek sans appel")
+end)
+
 H.test("passes : achat annoncé = possédé en attente, revérifié par l'API (refus/remboursement corrigé, erreur API tolérée)", function()
 	-- confirmé par l'API
 	local ok, _, calls = passes({ [12] = true })
