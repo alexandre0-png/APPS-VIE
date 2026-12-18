@@ -32,7 +32,7 @@ Espacement 9–24 studs par grille de cellules de 16. Sous-bois (arbustes, rondi
 Neige déposée branche par branche, verticilles d'épicéa non uniformes, troncs visibles dans le bas. Teinte en jeu par suffixe hex du nom de pièce (Roblox ignore les couleurs FBX).
 
 ## LOD (`ForestPlan.modelFor(cfg, model, distance)`)
-LOD0 < 260 studs, LOD1 < 620, LOD2 < 1500, au-delà `Bosquet_*` ou rien. Les distances et `hasLod` sont dans `Config/Forest.luau`.
+Valeurs de base dans `Config/Forest.luau` (LOD0 < 260 studs, LOD1 < 620, LOD2 < 1 500), utilisées par les tests du plan. Le CLIENT utilise des seuils par qualité (`Config/PerfBudget.Forest`, `PerfKit.forestLodCfg`) : LOD1 de 45 à 100 studs, LOD2 de 90 à 150 studs ; aucun LOD0 de plus de 6 k triangles au-delà de 100 studs ; LOD0 plafonné (12 / 24 / 50 / 120 éléments). Rayon, plafond d'éléments, plafond de triangles estimés : voir `docs/PERF.md`.
 
 ## Intégration attendue (Montagne)
 - Instancier par `chunk(items, 256)` dans `DecorLoader`, un chunk par frame, parenter tardivement.

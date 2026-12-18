@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 local Config = ReplicatedStorage:WaitForChild("Config")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AmbientKit = require(Shared:WaitForChild("AmbientKit")) :: any
+local Probe = require(Shared:WaitForChild("PerfProbe")) :: any
 local AvalancheKit = require(Shared:WaitForChild("AvalancheKit")) :: any
 local TrackKit = require(Shared:WaitForChild("TrackKit")) :: any
 local Tracks = require(Config:WaitForChild("Tracks")) :: any
@@ -111,7 +112,7 @@ local function headCFrame(slot: any, progress: number): CFrame
 end
 
 local acc = 0
-RunService.Heartbeat:Connect(function(dt)
+local function step(dt: number)
 	acc += dt
 	if acc < 0.1 then
 		return
@@ -170,4 +171,9 @@ RunService.Heartbeat:Connect(function(dt)
 			entry.warned = false
 		end
 	end
+end
+RunService.Heartbeat:Connect(function(dt)
+	local t0 = Probe.start()
+	step(dt)
+	Probe.stop("avalanche", t0)
 end)

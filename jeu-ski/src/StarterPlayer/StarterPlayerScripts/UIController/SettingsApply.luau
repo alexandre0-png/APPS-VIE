@@ -9,6 +9,7 @@ local SoundService = game:GetService("SoundService")
 
 local Settings = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("Settings"))
 local UI = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("UI"))
+local PerfKit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PerfKit")) :: any
 
 local Apply = {}
 
@@ -44,8 +45,41 @@ local function applyPostEffects(enabled: boolean)
 	end
 end
 
+local lastValues: { [string]: any }? = nil
+local watching = false
+
+-- Qualité effective = min(réglage du joueur, limite automatique de Perf/AutoQuality). Le réglage enregistré n'est jamais modifié.
+-- Renvoie les valeurs « effectives » (graphics_quality abaissé si la limite automatique l'impose) utilisées pour les effets et post-traitements.
+local function applyQuality(values: { [string]: any }): { [string]: any }
+	local player = Players.LocalPlayer
+	local cap = player:GetAttribute("Ski_AutoCap")
+	local effective = PerfKit.effectiveQuality(values.graphics_quality, if type(cap) == "number" then cap else 4)
+	local eff = table.clone(values)
+	eff.graphics_quality = effective
+	player:SetAttribute("Ski_QualityBase", values.graphics_quality)
+	player:SetAttribute("Ski_ParticleScale", Settings.particleScale(UI, eff)) -- avant Ski_Quality : les écouteurs de qualité lisent l'échelle à jour
+	player:SetAttribute("Ski_Quality", effective)
+	local profile = UI.Quality[effective]
+	if profile then
+		pcall(function()
+			settings().Rendering.QualityLevel = Enum.QualityLevel[string.format("Level%02d", profile.renderLevel)]
+		end)
+		Lighting.GlobalShadows = profile.shadows
+	end
+	return eff
+end
+
 function Apply.all(values: { [string]: any })
 	local player = Players.LocalPlayer
+	lastValues = values
+	if not watching then
+		watching = true
+		player:GetAttributeChangedSignal("Ski_AutoCap"):Connect(function()
+			if lastValues then
+				applyPostEffects(Settings.postEffectsEnabled(UI, applyQuality(lastValues)))
+			end
+		end)
+	end
 	for key, groupName in UI.Settings.SoundGroups do
 		soundGroup(groupName).Volume = values[key]
 	end
@@ -55,18 +89,8 @@ function Apply.all(values: { [string]: any })
 	player:SetAttribute("Ski_ReduceCameraMotion", values.reduce_camera_motion)
 	player:SetAttribute("Ski_TurnAssist", values.turn_assist == true) -- lu par Glisse (aide au virage)
 	player:SetAttribute("Ski_CameraShake", values.camera_shake ~= false) -- lu par Glisse (secousses de caméra)
-	player:SetAttribute("Ski_Quality", values.graphics_quality)
 	player:SetAttribute("Ski_WeatherFrost", values.weather_frost ~= false) -- lu par Ambience/AmbienceController (givre d'écran)
-	player:SetAttribute("Ski_ParticleScale", Settings.particleScale(UI, values))
-
-	local profile = UI.Quality[values.graphics_quality]
-	if profile then
-		pcall(function()
-			settings().Rendering.QualityLevel = Enum.QualityLevel[string.format("Level%02d", profile.renderLevel)]
-		end)
-		Lighting.GlobalShadows = profile.shadows
-	end
-	applyPostEffects(Settings.postEffectsEnabled(UI, values))
+	applyPostEffects(Settings.postEffectsEnabled(UI, applyQuality(values)))
 end
 
 return Apply

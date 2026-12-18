@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 local Config = ReplicatedStorage:WaitForChild("Config")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AmbientKit = require(Shared:WaitForChild("AmbientKit")) :: any
+local Probe = require(Shared:WaitForChild("PerfProbe")) :: any
 local PedestrianKit = require(Shared:WaitForChild("PedestrianKit")) :: any
 local NpcSkierKit = require(Shared:WaitForChild("NpcSkierKit")) :: any
 local VillageKit = require(Shared:WaitForChild("VillageKit")) :: any
@@ -95,7 +96,7 @@ local function place(ped: Ped, t: number, vis: number)
 end
 
 local acc = 1
-RunService.Heartbeat:Connect(function(dt)
+local function step(dt: number)
 	local cam = Workspace.CurrentCamera
 	if not cam then
 		return
@@ -130,4 +131,9 @@ RunService.Heartbeat:Connect(function(dt)
 	for _, ped in pairs(alive) do
 		place(ped, t, vis)
 	end
+end
+RunService.Heartbeat:Connect(function(dt)
+	local t0 = Probe.start()
+	step(dt)
+	Probe.stop("pedestrians", t0)
 end)

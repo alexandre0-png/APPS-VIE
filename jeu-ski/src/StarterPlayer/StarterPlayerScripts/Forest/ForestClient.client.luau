@@ -6,6 +6,7 @@
 -- Tout est Anchored, CanCollide = false, CanQuery = false, CanTouch = false. NON TESTÉ DANS STUDIO.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
@@ -15,6 +16,9 @@ local ForestPlan = require(Shared:WaitForChild("ForestPlan")) :: any
 local ForestWorld = require(Shared:WaitForChild("ForestWorld")) :: any
 local Forest = require(Config:WaitForChild("Forest")) :: any
 local WorldLife = require(Config:WaitForChild("WorldLife")) :: any
+local PerfBudget = require(Config:WaitForChild("PerfBudget")) :: any
+local PerfKit = require(Shared:WaitForChild("PerfKit")) :: any
+local Probe = require(Shared:WaitForChild("PerfProbe")) :: any
 local F = WorldLife.Forest
 
 if not F.enabled then
@@ -32,11 +36,16 @@ local libs = {
 	World = require(Config:WaitForChild("World")) :: any,
 }
 
+local player = Players.LocalPlayer
 local mobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-local quality = if mobile then F.mobileQuality else 1
-local radius = if mobile then F.radius.mobile else F.radius.pc
-local maxItems = if mobile then F.maxItems.mobile else F.maxItems.pc
-local activeItems = 0 -- éléments vivants (plafond maxItems)
+local caps: any = nil -- plafonds de la qualité courante (Config/PerfBudget.Forest), recalculés quand Ski_Quality change
+local lodCfg: any = nil
+local ledger = PerfKit.newLedger() -- éléments / triangles estimés / LOD0 vivants (plafonds caps.maxItems, maxTris, maxLod0)
+local budget = PerfKit.newBudget(2, os.clock)
+local function currentQuality(): number
+	local a = player:GetAttribute("Ski_Quality")
+	return PerfKit.clampQuality(if type(a) == "number" then a else (if mobile then 2 else 3))
+end
 
 local root = Instance.new("Folder")
 root.Name = "ForestLocal"
@@ -84,6 +93,44 @@ local function template(name: string): Instance?
 	return t
 end
 
+-- Gabarits PRÉPARÉS : un clone par (variante, ombre) dont les propriétés sont déjà posées (Anchored, collisions coupées, ombres, fidélité).
+-- Chaque arbre est un Clone() de ce gabarit : plus de GetDescendants() ni de boucle de propriétés par arbre.
+local prepared: { [string]: Model } = {}
+local function prepare(variant: string, shadow: boolean, near: boolean): Model?
+	local key = variant .. (if shadow then "|S" else "|N") .. (if near then "|n" else "|f")
+	local ready = prepared[key]
+	if ready then
+		return ready
+	end
+	local t = templates[variant]
+	if t == nil then
+		t = template(variant)
+	end
+	if not (t and t:IsA("Model")) then
+		return nil -- modèle pas (encore) chargé : repère procédural, la préparation sera retentée
+	end
+	local m = (t :: Model):Clone()
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+			d.CastShadow = shadow
+			if d:IsA("MeshPart") then
+				pcall(function()
+					d.RenderFidelity = if near then Enum.RenderFidelity.Automatic else Enum.RenderFidelity.Performance
+					if not near then
+						d.DoubleSided = false -- inutile au loin : les feuillages sont des volumes
+					end
+				end)
+			end
+		end
+	end
+	prepared[key] = m
+	return m
+end
+
 local function classOf(model: string): string
 	if string.find(model, "Birch") then
 		return "birch"
@@ -117,80 +164,65 @@ local function newPart(parent: Instance, size: Vector3, cf: CFrame, color: Color
 	return p
 end
 
--- Repère procédural léger quand le modèle n'est pas (encore) chargé.
-local function proceduralTree(parent: Instance, item: any, base: CFrame)
+-- Repère procédural léger quand le modèle n'est pas (encore) chargé. Renvoie le nombre de pièces créées.
+local function proceduralTree(parent: Instance, item: any, base: CFrame): number
 	local class = classOf(item.model)
 	local s = item.scale
 	if class == "rock" then
 		newPart(parent, Vector3.new(7, 4, 6) * s, base * CFrame.new(0, 1.4 * s, 0), Color3.fromRGB(150, 152, 158), Enum.Material.Slate, nil)
+		return 1
 	elseif class == "wood" then
 		newPart(parent, Vector3.new(9, 1.4, 1.4) * s, base * CFrame.new(0, 0.8, 0), Color3.fromRGB(92, 70, 52), Enum.Material.Wood, nil)
+		return 1
 	elseif class == "low" then
 		newPart(parent, Vector3.new(5, 3.4, 5) * s, base * CFrame.new(0, 1.6 * s, 0), Color3.fromRGB(70, 96, 70), Enum.Material.Grass, Enum.PartType.Ball)
-	else
-		local h = (if class == "birch" then 22 elseif class == "larch" then 26 else 30) * s
-		newPart(
-			parent,
-			Vector3.new(1.4, h * 0.35, 1.4),
-			base * CFrame.new(0, h * 0.175, 0),
-			if class == "birch" then Color3.fromRGB(205, 205, 200) else Color3.fromRGB(80, 56, 38),
-			Enum.Material.Wood,
-			nil
-		)
-		if class == "birch" then
-			return -- feuillus nus d'hiver : tronc seul
-		end
-		local crown = if class == "larch" then Color3.fromRGB(112, 120, 64) else Color3.fromRGB(34, 78, 52)
-		newPart(parent, Vector3.new(h * 0.5, h * 0.45, h * 0.5), base * CFrame.new(0, h * 0.5, 0) * CFrame.Angles(0, math.rad(45), 0), crown, Enum.Material.Grass, nil)
-		newPart(parent, Vector3.new(h * 0.3, h * 0.35, h * 0.3), base * CFrame.new(0, h * 0.78, 0), crown, Enum.Material.Grass, nil)
+		return 1
 	end
+	local h = (if class == "birch" then 22 elseif class == "larch" then 26 else 30) * s
+	newPart(
+		parent,
+		Vector3.new(1.4, h * 0.35, 1.4),
+		base * CFrame.new(0, h * 0.175, 0),
+		if class == "birch" then Color3.fromRGB(205, 205, 200) else Color3.fromRGB(80, 56, 38),
+		Enum.Material.Wood,
+		nil
+	)
+	if class == "birch" then
+		return 1 -- feuillus nus d'hiver : tronc seul
+	end
+	local crown = if class == "larch" then Color3.fromRGB(112, 120, 64) else Color3.fromRGB(34, 78, 52)
+	newPart(parent, Vector3.new(h * 0.5, h * 0.45, h * 0.5), base * CFrame.new(0, h * 0.5, 0) * CFrame.Angles(0, math.rad(45), 0), crown, Enum.Material.Grass, nil)
+	newPart(parent, Vector3.new(h * 0.3, h * 0.35, h * 0.3), base * CFrame.new(0, h * 0.78, 0), crown, Enum.Material.Grass, nil)
+	return 3
 end
 
-local function instantiate(parent: Instance, item: any, variant: string)
+-- Instancie un élément ; renvoie (triangles estimés, vrai si LOD0).
+local function instantiate(parent: Instance, item: any, variant: string, dist: number): (number, boolean)
 	local base = CFrame.new(item.x, item.y - 0.4, item.z) * CFrame.Angles(0, item.yaw, 0) * CFrame.fromAxisAngle(Vector3.new(math.cos(item.tiltYaw), 0, math.sin(item.tiltYaw)), item.tilt)
-	local t = templates[variant]
-	if t == nil then
-		t = template(variant)
-	end
-	if t and t:IsA("Model") then
-		local m = (t :: Model):Clone()
-		for _, d in ipairs(m:GetDescendants()) do
-			if d:IsA("BasePart") then
-				d.Anchored = true
-				d.CanCollide = false
-				d.CanQuery = false
-				d.CanTouch = false
-			end
-		end
+	local shadow = caps.shadowDist > 0 and dist <= caps.shadowDist
+	local near = dist <= caps.lod1
+	local tpl = prepare(variant, shadow, near)
+	if tpl then
+		local m = tpl:Clone()
 		m:ScaleTo(item.scale)
 		m:PivotTo(base)
 		m.Parent = parent
-	else
-		proceduralTree(parent, item, base)
+		return PerfKit.trisOf(PerfBudget, variant), PerfKit.isLod0(variant)
 	end
+	local n = proceduralTree(parent, item, base)
+	return n * PerfBudget.DefaultTris.part, false
 end
 
 -- ===== Blocs =====
-type Chunk = { key: string, cx: number, cz: number, band: number, folder: Folder?, count: number }
+type Chunk = { key: string, cx: number, cz: number, band: number, folder: Folder? }
 local chunks: { [string]: Chunk } = {}
 local planCache: { [string]: { any } } = {}
 
-local function bandOf(dist: number): number
-	if dist > Forest.lod.cull then
-		return 4
-	elseif dist > Forest.lod.lod2 then
-		return 3
-	elseif dist > Forest.lod.lod1 then
-		return 2
-	end
-	return 1
-end
-
 local function keepItem(it: any): boolean
-	if quality >= 1 then
+	if caps.density >= 1 then
 		return true
 	end
-	return ForestPlan.noise(it.x, it.z, 5, 777) < quality -- amincissement déterministe (même sous-ensemble pour tous les appareils mobiles)
+	return ForestPlan.noise(it.x, it.z, 5, 777) < caps.density -- amincissement déterministe (même sous-ensemble pour tous les appareils de même qualité)
 end
 
 -- Plan d'un bloc : étalé sur plusieurs images (sous-blocs).
@@ -204,6 +236,7 @@ local function planChunk(cx: number, cz: number): { any }
 	local items = {}
 	for ox = 0, size - 1, sub do
 		for oz = 0, size - 1, sub do
+			local t0 = Probe.start()
 			local x0, z0 = cx * size + ox, cz * size + oz
 			local rect = { x0 = x0, z0 = z0, x1 = x0 + sub, z1 = z0 + sub }
 			local sub_env = { heightAt = env.heightAt, clearance = env.clearance, rect = rect, qualityScale = 1 }
@@ -212,6 +245,7 @@ local function planChunk(cx: number, cz: number): { any }
 					table.insert(items, it)
 				end
 			end
+			Probe.stop("forest", t0)
 			task.wait() -- une image par sous-bloc
 		end
 	end
@@ -221,60 +255,130 @@ end
 
 local function destroyChunk(c: Chunk)
 	if c.folder then
-		c.folder:Destroy()
+		c.folder:Destroy() -- libère toutes les instances du bloc (modèles et pièces)
 	end
-	activeItems -= c.count
-	c.count = 0
+	ledger.remove(c.key)
+	c.folder = nil
 	chunks[c.key] = nil
+end
+
+-- Variante d'un élément : LOD par distance (caps), et LOD0 plafonné (au-delà, la variante LOD1 si elle existe).
+local function variantOf(it: any, dist: number, lod0Used: number): string?
+	local variant = ForestPlan.modelFor(lodCfg, it.model, dist)
+	if variant == it.model and lod0Used >= caps.maxLod0 and Forest.hasLod[it.model] then
+		variant = it.model .. "_LOD1"
+	end
+	return variant
 end
 
 local building = false
 local function buildChunk(c: Chunk, camPos: Vector3)
 	building = true
 	task.spawn(function()
+		local folder: Folder? = nil
 		local ok, err = pcall(function()
 			local items = planChunk(c.cx, c.cz)
 			if chunks[c.key] ~= c then
 				return -- retiré entre-temps
 			end
-			local folder = Instance.new("Folder")
-			folder.Name = "Forest_" .. c.key
-			local n = 0
+			-- du plus proche au plus lointain : si un plafond (éléments, triangles) est atteint, ce sont les plus lointains qui manquent
+			local ordered = table.create(#items)
 			for _, it in ipairs(items) do
-				if activeItems + n >= maxItems then
-					break -- plafond d'éléments atteint : le reste du bloc est omis (les plus proches ont été construits d'abord)
+				local dx, dz = it.x - camPos.X, it.z - camPos.Z
+				table.insert(ordered, { it = it, d = math.sqrt(dx * dx + dz * dz) })
+			end
+			table.sort(ordered, function(a, b)
+				return a.d < b.d
+			end)
+			local f = Instance.new("Folder")
+			f.Name = "Forest_" .. c.key
+			folder = f
+			local n, tris, lod0 = 0, 0, 0
+			PerfKit.budgetBegin(budget)
+			for _, o in ipairs(ordered) do
+				if PerfKit.atCap(caps, ledger.items + n, ledger.tris + tris) then
+					break -- plafond atteint : le reste du bloc est omis
 				end
-				local center = Vector3.new((c.cx + 0.5) * F.chunk, it.y, (c.cz + 0.5) * F.chunk)
-				local dist = (center - Vector3.new(camPos.X, it.y, camPos.Z)).Magnitude
-				local variant = ForestPlan.modelFor(Forest, it.model, dist)
+				local variant = variantOf(o.it, o.d, ledger.lod0 + lod0)
 				if variant then
-					instantiate(folder, it, variant)
+					local t0 = Probe.start()
+					local itemTris, isLod0 = instantiate(f, o.it, variant, o.d)
+					Probe.stop("forest", t0)
+					Probe.created("forest", 1)
 					n += 1
-					if n % F.itemsPerFrame == 0 then
+					tris += itemTris
+					if isLod0 then
+						lod0 += 1
+					end
+					-- création étalée : on rend la main dès que le budget de temps de l'image est épuisé (ou après itemsPerFrame éléments)
+					if n % F.itemsPerFrame == 0 or PerfKit.budgetExhausted(budget) then
 						task.wait()
+						PerfKit.budgetBegin(budget)
 						if chunks[c.key] ~= c then
-							folder:Destroy()
+							f:Destroy()
+							folder = nil
 							return
 						end
 					end
 				end
 			end
 			if chunks[c.key] ~= c then
-				folder:Destroy()
+				f:Destroy()
+				folder = nil
 				return
 			end
-			folder.Parent = root -- parenté tardive : le bloc apparaît d'un coup
-			c.folder = folder
-			c.count = n
-			activeItems += n
+			f.Parent = root -- parenté tardive : le bloc apparaît d'un coup
+			c.folder = f
+			ledger.add(c.key, n, tris, lod0)
+			folder = nil
 		end)
 		if not ok then
 			warn("[Forest] bloc " .. c.key .. " : " .. tostring(err))
+			if folder then
+				(folder :: Folder):Destroy() -- pas de fuite d'un bloc à moitié construit
+			end
 			chunks[c.key] = nil
 		end
 		building = false
 	end)
 end
+
+-- Distance horizontale de la caméra au bord le plus proche d'un bloc (0 si dedans) : le niveau de détail suit les arbres proches du bloc.
+local function edgeDist(cx: number, cz: number, camPos: Vector3): number
+	local size = F.chunk
+	local x0, z0 = cx * size, cz * size
+	local dx = math.max(x0 - camPos.X, 0, camPos.X - (x0 + size))
+	local dz = math.max(z0 - camPos.Z, 0, camPos.Z - (z0 + size))
+	return math.sqrt(dx * dx + dz * dz)
+end
+
+local BAND_HYSTERESIS = 60 -- studs : un bloc ne passe à un niveau plus grossier qu'une fois nettement plus loin (pas de reconstruction en boucle)
+local function needsRebuild(c: Chunk, camPos: Vector3): boolean
+	local d = edgeDist(c.cx, c.cz, camPos)
+	local want = PerfKit.band(caps, d)
+	if want < c.band then
+		return true -- plus proche : détail supérieur tout de suite
+	end
+	return want > c.band and PerfKit.band(caps, math.max(d - BAND_HYSTERESIS, 0)) > c.band
+end
+
+-- Qualité : recalcule les plafonds ; un changement de densité invalide les plans et les blocs (reconstruits peu à peu, plus proches d'abord).
+local function applyQuality()
+	local q = currentQuality()
+	local newCaps = PerfKit.forestCaps(PerfBudget, q, mobile, F)
+	local densityChanged = caps ~= nil and caps.density ~= newCaps.density
+	caps = newCaps
+	lodCfg = PerfKit.forestLodCfg(caps, Forest)
+	budget.limit = caps.budgetMs / 1000
+	if densityChanged then
+		for _, c in pairs(chunks) do
+			destroyChunk(c)
+		end
+		table.clear(planCache)
+	end
+end
+applyQuality()
+player:GetAttributeChangedSignal("Ski_Quality"):Connect(applyQuality)
 
 local acc = 0
 RunService.Heartbeat:Connect(function(dt)
@@ -287,19 +391,21 @@ RunService.Heartbeat:Connect(function(dt)
 	if not cam then
 		return
 	end
+	local t0 = Probe.start()
 	local camPos = cam.CFrame.Position
 	local size = F.chunk
+	local radius = caps.radius
 	local ccx, ccz = math.floor(camPos.X / size), math.floor(camPos.Z / size)
 	local reach = math.ceil(radius / size)
 	-- blocs voulus : dans le rayon, du plus proche au plus lointain
-	local wanted: { { c: Chunk?, cx: number, cz: number, d: number, band: number } } = {}
+	local wanted: { { cx: number, cz: number, d: number, band: number } } = {}
 	local wantedKeys: { [string]: boolean } = {}
 	for cx = ccx - reach, ccx + reach do
 		for cz = ccz - reach, ccz + reach do
 			local center = Vector3.new((cx + 0.5) * size, camPos.Y, (cz + 0.5) * size)
 			local d = (center - camPos).Magnitude
 			if d <= radius and cx * size < env.bounds.maxX and (cx + 1) * size > env.bounds.minX and cz * size < env.bounds.maxZ and (cz + 1) * size > env.bounds.minZ then
-				table.insert(wanted, { cx = cx, cz = cz, d = d, band = bandOf(d) })
+				table.insert(wanted, { cx = cx, cz = cz, d = d, band = PerfKit.band(caps, edgeDist(cx, cz, camPos)) })
 				wantedKeys[cx .. ":" .. cz] = true
 			end
 		end
@@ -308,34 +414,45 @@ RunService.Heartbeat:Connect(function(dt)
 		return a.d < b.d
 	end)
 	-- suppression des blocs sortis du rayon (marge de 1 bloc) ; refonte de ceux dont le niveau de détail a changé
+	local alive, farthest, farthestD = 0, nil :: Chunk?, -1
 	for key, c in pairs(chunks) do
 		local center = Vector3.new((c.cx + 0.5) * size, camPos.Y, (c.cz + 0.5) * size)
 		local d = (center - camPos).Magnitude
-		if d > radius + size or (wantedKeys[key] and c.folder ~= nil and bandOf(d) ~= c.band) then
+		if d > radius + size or (wantedKeys[key] and c.folder ~= nil and needsRebuild(c, camPos)) then
 			destroyChunk(c)
+		else
+			alive += 1
+			if c.folder and d > farthestD then
+				farthest, farthestD = c, d
+			end
 		end
+	end
+	-- plafonds abaissés (qualité réduite) : on retire le bloc le plus lointain, un par passage
+	if farthest and (ledger.items > caps.maxItems or ledger.tris > caps.maxTris) then
+		destroyChunk(farthest)
+		alive -= 1
 	end
 	for k in pairs(planCache) do -- le cache des plans suit les blocs proches
 		local cx, cz = string.match(k, "(-?%d+):(-?%d+)")
 		if cx and cz then
 			local center = Vector3.new((tonumber(cx) + 0.5) * size, camPos.Y, (tonumber(cz) + 0.5) * size)
-			if (center - camPos).Magnitude > radius * 2 then
+			if (center - camPos).Magnitude > radius * 1.5 then
 				planCache[k] = nil
 			end
 		end
 	end
-	local alive = 0
-	for _ in pairs(chunks) do
-		alive += 1
-	end
 	-- un seul nouveau bloc par passage
-	for _, w in ipairs(wanted) do
-		local key = w.cx .. ":" .. w.cz
-		if not chunks[key] and alive < F.maxChunks then
-			local c: Chunk = { key = key, cx = w.cx, cz = w.cz, band = w.band, folder = nil, count = 0 }
-			chunks[key] = c
-			buildChunk(c, camPos)
-			break
+	if not PerfKit.atCap(caps, ledger.items, ledger.tris) then
+		for _, w in ipairs(wanted) do
+			local key = w.cx .. ":" .. w.cz
+			if not chunks[key] and alive < F.maxChunks then
+				local c: Chunk = { key = key, cx = w.cx, cz = w.cz, band = w.band, folder = nil }
+				chunks[key] = c
+				buildChunk(c, camPos)
+				break
+			end
 		end
 	end
+	Probe.stop("forest", t0)
+	Probe.gauge("forest", "tris", ledger.tris) -- estimation (assets/MESURES.txt) ; pièces et lumières sont comptées par Perf/PerfSys
 end)

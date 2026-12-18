@@ -1013,6 +1013,13 @@ function UIController.start()
 	Theme.preload() -- images du kit en arrière-plan, sans bloquer
 	State.platform = detectPlatform()
 	SettingsApply.all(State.settings)
+	-- Adaptation automatique de la qualité (Perf/AutoQuality) : message discret, jamais bloquant.
+	player:GetAttributeChangedSignal("Ski_AutoQualityNotice"):Connect(function()
+		local v = player:GetAttribute("Ski_AutoQualityNotice")
+		if type(v) == "string" then
+			showToast(text:t(if string.sub(v, 1, 4) == "down" then "ui.perf.auto_down.hint" else "ui.perf.auto_up.hint", State.language))
+		end
+	end)
 	player:SetAttribute("Ski_MenuOpen", false)
 	publishLanguage()
 	-- Indices déjà vus (persistés côté serveur, progression.hints) : restaurés avant tout affichage.

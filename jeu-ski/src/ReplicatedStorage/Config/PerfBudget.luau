@@ -1,0 +1,100 @@
+--!strict
+-- Config/PerfBudget : plafonds de rendu CLIENT par qualité (Ski_Quality 1..4), triangles estimés et réglages de l'adaptation automatique.
+-- Logique pure dans Shared/PerfKit (testée par tests/perf_client.luau). Chiffres : docs/PERF.md. NON MESURÉ EN STUDIO.
+local PerfBudget = {}
+
+-- Forêt locale (ForestClient). Qualité 4 = valeurs historiques de WorldLife.Forest (900 studs / 1 700 éléments).
+-- lod1 / lod2 : distance (studs) à partir de laquelle la variante _LOD1 / _LOD2 est prise ; lod2 <= 150 partout (LOD le plus bas dès 150 studs),
+-- lod1 <= 100 partout (aucun LOD0 de plus de 6 k triangles au-delà de 100 studs). maxLod0 : nombre maximal d'éléments en LOD0 vivants.
+-- maxTris : budget de triangles estimés (forêt seule). budgetMs : temps de création par image. shadowDist : CastShadow seulement en deçà.
+PerfBudget.Forest = {
+	[1] = { radius = 320, maxItems = 250, maxTris = 120000, maxLod0 = 12, lod1 = 45, lod2 = 90, budgetMs = 1.0, density = 0.4, shadowDist = 0 },
+	[2] = { radius = 450, maxItems = 450, maxTris = 220000, maxLod0 = 24, lod1 = 60, lod2 = 110, budgetMs = 1.5, density = 0.5, shadowDist = 0 },
+	[3] = { radius = 600, maxItems = 900, maxTris = 420000, maxLod0 = 50, lod1 = 80, lod2 = 130, budgetMs = 2.0, density = 1, shadowDist = 50 },
+	[4] = { radius = 900, maxItems = 1700, maxTris = 900000, maxLod0 = 120, lod1 = 100, lod2 = 150, budgetMs = 3.0, density = 1, shadowDist = 80 },
+}
+
+-- Piquets locaux (PoleClient) : pièces vivantes maximales par qualité (limites / bords de piste). Le rayon de lecture de la signalisation
+-- reste >= 180 studs partout (signalisation visible à 150 studs).
+PerfBudget.Poles = {
+	[1] = { limitParts = 90, edgeParts = 90, limitRadius = 200, edgeRadius = 180, createPerPass = 12 },
+	[2] = { limitParts = 120, edgeParts = 110, limitRadius = 260, edgeRadius = 180, createPerPass = 16 },
+	[3] = { limitParts = 250, edgeParts = 220, limitRadius = 420, edgeRadius = 300, createPerPass = 24 },
+	[4] = { limitParts = 250, edgeParts = 220, limitRadius = 420, edgeRadius = 300, createPerPass = 32 },
+}
+
+-- Particules d'ambiance (canons à neige, AmbientClient) : plafond de particules vivantes estimées (Rate × durée de vie) et de canons actifs.
+-- Avant : 14 canons × 90 /s × ~2,1 s = jusqu'à ~2 600 particules vivantes. La neige d'ambiance est plafonnée à part (Config/Ambiences).
+PerfBudget.Particles = {
+	[1] = { maxLive = 80, cannons = 2 },
+	[2] = { maxLive = 200, cannons = 4 },
+	[3] = { maxLive = 400, cannons = 6 },
+	[4] = { maxLive = 700, cannons = 8 },
+}
+
+-- Triangles estimés (assets/MESURES.txt, docs/FORET.md). Hors table : valeur par défaut selon le suffixe.
+PerfBudget.Tris = {
+	Tree_Spruce_A = 2484,
+	Tree_Spruce_B = 2984,
+	Tree_Spruce_C = 2044,
+	Tree_Larch_A = 2876,
+	Tree_Larch_B = 2348,
+	Tree_Spruce_A_LOD1 = 352,
+	Tree_Spruce_B_LOD1 = 444,
+	Tree_Spruce_C_LOD1 = 432,
+	Tree_Larch_A_LOD1 = 430,
+	Tree_Larch_B_LOD1 = 464,
+	Tree_Spruce_D = 6872,
+	Tree_Spruce_D_LOD1 = 1916,
+	Tree_Spruce_D_LOD2 = 920,
+	Tree_Spruce_E = 4132,
+	Tree_Spruce_E_LOD1 = 1392,
+	Tree_Spruce_E_LOD2 = 676,
+	Tree_Spruce_F = 9128,
+	Tree_Spruce_F_LOD1 = 2356,
+	Tree_Spruce_F_LOD2 = 1096,
+	Tree_Fir_A = 5168,
+	Tree_Fir_A_LOD1 = 1496,
+	Tree_Fir_A_LOD2 = 680,
+	Sapling_Spruce = 1712,
+	Sapling_Spruce_LOD1 = 676,
+	Sapling_Spruce_LOD2 = 552,
+	Tree_Pine_A = 1094,
+	Tree_Pine_A_LOD1 = 270,
+	Tree_Pine_A_LOD2 = 270,
+	Tree_Birch_A = 792,
+	Tree_Birch_A_LOD1 = 288,
+	Tree_Birch_A_LOD2 = 288,
+	Tree_Birch_B = 792,
+	Tree_Birch_B_LOD1 = 288,
+	Tree_Birch_B_LOD2 = 288,
+	Shrub_Snow_A = 480,
+	Shrub_Snow_B = 480,
+	Log_Fallen = 140,
+	Pole_Marker = 186,
+	Chalet_A = 3624,
+	Chalet_B = 2180,
+	Chalet_C = 5084,
+	Shop_Rental = 4024,
+	Office_Pistes = 2494,
+	Lodge_VIP = 3910,
+}
+PerfBudget.DefaultTris = { mesh = 1500, mesh_lod1 = 500, mesh_lod2 = 250, part = 12 } -- 12 = un pavé
+
+-- Adaptation automatique de la qualité (AutoQuality) : abaisse d'un cran quand le p10 des fps passe sous `lowFps` pendant `windowSec`,
+-- remonte seulement après `raiseAfterSec` stables (p10 >= raiseFps), avec un temps de blocage doublé à chaque nouvelle baisse (anti-oscillation).
+PerfBudget.Auto = {
+	sampleSec = 0.5, -- période d'échantillonnage des fps
+	warmupSec = 15, -- rien avant : le chargement du monde ne compte pas
+	windowSec = 10, -- fenêtre du p10 pour baisser
+	lowFps = 24,
+	raiseAfterSec = 60,
+	raiseFps = 40,
+	holdStartSec = 60, -- blocage de remontée après une baisse ; doublé à chaque baisse, plafonné à holdMaxSec
+	holdMaxSec = 600,
+	minQuality = 1,
+}
+
+PerfBudget.Diag = { intervalSec = 10 } -- journal [PerfSys] (attribut Workspace PerfDebug = true)
+
+return PerfBudget
