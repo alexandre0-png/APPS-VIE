@@ -10,6 +10,7 @@ local TrailKit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("
 
 local player = Players.LocalPlayer
 local TICK = 0.25
+player:SetAttribute("TrailFxReady", true) -- lu par World/WorldAuditClient
 
 local active = {} -- [Player] = { emitter = ParticleEmitter, root = BasePart, last = Vector3?, at = number }
 

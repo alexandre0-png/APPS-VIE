@@ -95,6 +95,7 @@ end
 
 local folder = Instance.new("Folder")
 folder.Name = "PolesLocal"
+folder:SetAttribute("Planned", #items) -- lu par World/WorldAuditClient
 folder.Parent = Workspace
 local alive: { [string]: Instance } = {}
 local current: { [string]: boolean } = {}
@@ -173,9 +174,14 @@ RunService.Heartbeat:Connect(function(dt)
 			alive[id] = nil
 		end
 	end
+	local wanted, living = 0, 0
 	for id in pairs(current) do
+		wanted += 1
 		if not alive[id] then
 			alive[id] = build(id)
 		end
+		living += 1
 	end
+	folder:SetAttribute("Wanted", wanted) -- lu par World/WorldAuditClient
+	folder:SetAttribute("Alive", living)
 end)

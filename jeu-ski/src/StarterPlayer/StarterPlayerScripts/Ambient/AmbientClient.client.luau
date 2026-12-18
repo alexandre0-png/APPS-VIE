@@ -245,6 +245,7 @@ local function buildCannon(d: { c: any, pos: Vector3, yaw: number, id: string })
 end
 
 planAll()
+folder:SetAttribute("Planned", #A.groomers + #cannonDefs) -- lu par World/WorldAuditClient
 
 local lastCannonTick = 0
 RunService.Heartbeat:Connect(function()

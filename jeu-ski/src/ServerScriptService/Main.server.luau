@@ -43,6 +43,7 @@ local Descent = safeRequire("Descent")
 local Ambience = safeRequire("Ambience")
 local CharacterSpawn = safeRequire("CharacterSpawn")
 local Emotes = safeRequire("Emotes")
+local WorldAudit = safeRequire("WorldAudit")
 
 start("RemoteRouter", RemoteRouter, function()
 	RemoteRouter.init({
@@ -147,9 +148,25 @@ start("Ambience", Ambience, function()
 	Ambience.init()
 end)
 start("CharacterSpawn", CharacterSpawn, function()
-	CharacterSpawn.init()
+	-- Filet d'apparition : replace au village un personnage apparu hors du plateau (voir CharacterSpawn/Placement).
+	local okPl, Placement = pcall(function()
+		return require((ServerScriptService:FindFirstChild("CharacterSpawn") :: Instance):WaitForChild("Placement", 10))
+	end)
+	if not okPl then
+		warn("[Main] CharacterSpawn/Placement indisponible : " .. tostring(Placement))
+	end
+	CharacterSpawn.init({
+		afterLoad = if okPl
+			then function(player: Player)
+				(Placement :: any).place(player, AntiExploit)
+			end
+			else nil,
+	})
 end)
 start("Emotes", Emotes, function()
 	assert(PlayerData and RemoteRouter, "PlayerData et RemoteRouter requis")
 	Emotes.init({ playerData = PlayerData, router = RemoteRouter, activity = Competitions and Competitions.activity() })
+end)
+start("WorldAudit", WorldAudit, function()
+	WorldAudit.init()
 end)

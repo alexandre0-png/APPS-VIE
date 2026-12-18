@@ -13,8 +13,8 @@ local AmbientKit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild
 local WorldLife = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("WorldLife")) :: any
 local Players = game:GetService("Players")
 
-local ACTIVE_DISTANCE = 900 -- studs (distance caméra → milieu de la remontée)
-local MAX_VISUALS = 60
+local ACTIVE_DISTANCE = WorldLife.LiftVisuals.activeDistance -- studs (distance caméra → milieu de la remontée)
+local MAX_VISUALS = WorldLife.LiftVisuals.maxCarriers
 
 type Visual = { P: any, t0: number, parts: { Instance }, riders: { BasePart? }, folder: Folder }
 local visuals: { [string]: Visual } = {}

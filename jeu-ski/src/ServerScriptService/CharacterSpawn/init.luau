@@ -9,9 +9,11 @@ local Workspace = game:GetService("Workspace")
 local CharacterSpawn = {}
 
 CharacterSpawn.READY_TIMEOUT = 60
+CharacterSpawn.LATE_TIMEOUT = 240 -- attente supplémentaire de TerrainReady après une apparition forcée
 
 local started = false
 local spawning: { [Player]: boolean } = {}
+local afterLoad: ((Player) -> ())? = nil -- Placement : replace au village un personnage apparu hors du plateau (monde incomplet)
 
 local function waitWorldReady(timeout: number): boolean
 	local t0 = os.clock()
@@ -35,6 +37,11 @@ local function spawnCharacter(player: Player)
 	spawning[player] = nil
 	if not ok then
 		warn("[CharacterSpawn] LoadCharacter " .. player.UserId .. " : " .. tostring(err))
+	elseif afterLoad then
+		local okAfter, errAfter = pcall(afterLoad, player)
+		if not okAfter then
+			warn("[CharacterSpawn] placement au village " .. player.UserId .. " : " .. tostring(errAfter))
+		end
 	end
 end
 
@@ -51,20 +58,30 @@ local function watch(player: Player)
 		end
 	end)
 	task.spawn(function()
-		if not waitWorldReady(CharacterSpawn.READY_TIMEOUT) then
+		local ready = waitWorldReady(CharacterSpawn.READY_TIMEOUT)
+		if not ready then
 			warn("[CharacterSpawn] TerrainReady absent après " .. CharacterSpawn.READY_TIMEOUT .. " s : apparition quand même")
 		end
 		if player.Parent and not player.Character then
 			spawnCharacter(player)
 		end
+		-- Apparu avant le terrain : le monde est prêt plus tard, le joueur est alors replacé au village (il serait tombé dans le vide).
+		if not ready and afterLoad and waitWorldReady(CharacterSpawn.LATE_TIMEOUT) and player.Parent then
+			local okLate, errLate = pcall(afterLoad, player)
+			if not okLate then
+				warn("[CharacterSpawn] placement tardif au village " .. player.UserId .. " : " .. tostring(errLate))
+			end
+		end
 	end)
 end
 
-function CharacterSpawn.init()
+-- opts.afterLoad(player) (facultatif) : appelé après chaque LoadCharacter réussi et après une apparition forcée avant TerrainReady.
+function CharacterSpawn.init(opts: { afterLoad: ((Player) -> ())? }?)
 	if started then
 		return
 	end
 	started = true
+	afterLoad = if opts then opts.afterLoad else nil
 	if Players.CharacterAutoLoads then
 		-- Filet : le projet Rojo le pose déjà à false ; sinon (place éditée à la main) on le force ici.
 		Players.CharacterAutoLoads = false

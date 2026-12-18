@@ -629,7 +629,9 @@ local function boot()
 		}
 	end
 
+	local ServerStorage = newInstance("ServerStorage", "ServerStorage")
 	local services = {
+		ServerStorage = ServerStorage,
 		Players = Players,
 		ReplicatedStorage = RS,
 		ServerScriptService = SSS,

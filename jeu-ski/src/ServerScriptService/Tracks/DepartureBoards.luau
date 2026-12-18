@@ -26,7 +26,8 @@ function DepartureBoards.placement(lift: any): (Vector3, Vector3)
 	return pos, Vector3.new(pos.X - ux * 20, pos.Y, pos.Z - uz * 20) -- face tournée vers l'arrivée de la remontée
 end
 
-function DepartureBoards.build()
+-- Remontées qui desservent au moins un départ de piste (liste commune à la construction et à l'audit du monde).
+function DepartureBoards.plan(): { any }
 	local starts = {}
 	for _, def in ipairs(Tracks.list(false)) do
 		if def.loadAtStart then
@@ -34,6 +35,20 @@ function DepartureBoards.build()
 			table.insert(starts, { x = p.x, y = p.y, z = p.z })
 		end
 	end
+	local out = {}
+	for _, lift in ipairs(Lifts.list(false)) do
+		local serves = false
+		for _, s in ipairs(starts) do
+			serves = serves or GoToStart.liftServes(lift, s, GoToStartConfig)
+		end
+		if serves then
+			table.insert(out, lift)
+		end
+	end
+	return out
+end
+
+function DepartureBoards.build()
 	local folder = Workspace:FindFirstChild("DepartureBoards")
 	if folder then
 		folder:Destroy()
@@ -41,29 +56,23 @@ function DepartureBoards.build()
 	folder = Instance.new("Folder")
 	folder.Name = "DepartureBoards"
 	local count = 0
-	for _, lift in ipairs(Lifts.list(false)) do
-		local serves = false
-		for _, s in ipairs(starts) do
-			serves = serves or GoToStart.liftServes(lift, s, GoToStartConfig)
+	for _, lift in ipairs(DepartureBoards.plan()) do
+		local pos, look = DepartureBoards.placement(lift)
+		local board = SignBuilder.make(folder, "Departs_" .. lift.id, pos, look, "Départs", nil, Color3.fromRGB(50, 70, 110), nil, "sign.departs", nil)
+		CollectionService:AddTag(board, "LocalizedSign")
+		local anchor = board:FindFirstChild("Board")
+		if anchor and anchor:IsA("BasePart") then
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.ActionText = "Carte des départs"
+			prompt.ObjectText = "Départs"
+			prompt.HoldDuration = 0
+			prompt.MaxActivationDistance = 14
+			prompt.RequiresLineOfSight = false
+			prompt:SetAttribute("LabelKey", "board.departs.action")
+			prompt.Parent = anchor
+			CollectionService:AddTag(prompt, "DepartureBoardPrompt")
 		end
-		if serves then
-			local pos, look = DepartureBoards.placement(lift)
-			local board = SignBuilder.make(folder, "Departs_" .. lift.id, pos, look, "Départs", nil, Color3.fromRGB(50, 70, 110), nil, "sign.departs", nil)
-			CollectionService:AddTag(board, "LocalizedSign")
-			local anchor = board:FindFirstChild("Board")
-			if anchor and anchor:IsA("BasePart") then
-				local prompt = Instance.new("ProximityPrompt")
-				prompt.ActionText = "Carte des départs"
-				prompt.ObjectText = "Départs"
-				prompt.HoldDuration = 0
-				prompt.MaxActivationDistance = 14
-				prompt.RequiresLineOfSight = false
-				prompt:SetAttribute("LabelKey", "board.departs.action")
-				prompt.Parent = anchor
-				CollectionService:AddTag(prompt, "DepartureBoardPrompt")
-			end
-			count += 1
-		end
+		count += 1
 	end
 	folder.Parent = Workspace
 	return count

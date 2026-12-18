@@ -145,6 +145,9 @@ WorldLife.Poles = {
 	edgeRadius = { pc = 300, mobile = 180 },
 }
 
+-- Porteurs des remontées (LiftVisuals) : distance caméra → milieu de la remontée sous laquelle les porteurs existent (rapport de monde : même seuil).
+WorldLife.LiftVisuals = { activeDistance = 900, maxCarriers = 60 }
+
 -- Passagers figurants des remontées (LiftVisuals) : part de porteurs occupés par type de remontée (déterministe), cosmétique local.
 WorldLife.Riders = {
 	enabled = true,
