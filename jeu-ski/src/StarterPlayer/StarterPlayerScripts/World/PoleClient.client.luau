@@ -16,6 +16,9 @@ local DecorFit = require(Shared:WaitForChild("DecorFit")) :: any
 local Tracks = require(Config:WaitForChild("Tracks")) :: any
 local WorldLife = require(Config:WaitForChild("WorldLife")) :: any
 local DecorModels = require(Config:WaitForChild("DecorModels")) :: any
+local PerfBudget = require(Config:WaitForChild("PerfBudget")) :: any
+local PerfKit = require(Shared:WaitForChild("PerfKit")) :: any
+local Probe = require(Shared:WaitForChild("PerfProbe")) :: any
 
 local cfg = WorldLife.Poles
 if not cfg.enabled then
@@ -145,15 +148,28 @@ RunService.Heartbeat:Connect(function(dt)
 	if not cam then
 		return
 	end
+	local t0 = Probe.start()
 	local fx = AmbientKit.effectScale(player:GetAttribute("Ski_Quality"), player:GetAttribute("Ski_ReduceEffects"), player:GetAttribute("Ski_ParticleScale"))
 	local mobile = fx <= 0.5
+	local q = PerfKit.clampQuality(if type(player:GetAttribute("Ski_Quality")) == "number" then player:GetAttribute("Ski_Quality") else 3)
+	local pc = PerfBudget.Poles[q]
 	local _, partsPer = template()
 	local camPos = cam.CFrame.Position
 	local nextCurrent: { [string]: boolean } = {}
 	-- deux plafonds séparés : limites (modèle, 5 pièces ou repli 1) et bords de piste (1 pièce, couleur de difficulté)
 	for _, spec in ipairs({
-		{ kind = "limit", parts = if mobile then cfg.maxParts.mobile else cfg.maxParts.pc, per = partsPer, radius = if mobile then cfg.radius.mobile else cfg.radius.pc },
-		{ kind = "edge", parts = if mobile then cfg.edgeMaxParts.mobile else cfg.edgeMaxParts.pc, per = 1, radius = if mobile then cfg.edgeRadius.mobile else cfg.edgeRadius.pc },
+		{
+			kind = "limit",
+			parts = math.min(pc.limitParts, if mobile then cfg.maxParts.mobile else cfg.maxParts.pc),
+			per = partsPer,
+			radius = math.min(pc.limitRadius, if mobile then cfg.radius.mobile else cfg.radius.pc),
+		},
+		{
+			kind = "edge",
+			parts = math.min(pc.edgeParts, if mobile then cfg.edgeMaxParts.mobile else cfg.edgeMaxParts.pc),
+			per = 1,
+			radius = math.min(pc.edgeRadius, if mobile then cfg.edgeRadius.mobile else cfg.edgeRadius.pc),
+		},
 	}) do
 		local cands = {}
 		for _, it in ipairs(items) do
@@ -173,9 +189,27 @@ RunService.Heartbeat:Connect(function(dt)
 			alive[id] = nil
 		end
 	end
+	-- création étalée : les plus proches d'abord, au plus `createPerPass` par passage (les autres suivent au passage suivant)
+	local missing = {}
 	for id in pairs(current) do
 		if not alive[id] then
-			alive[id] = build(id)
+			table.insert(missing, { id = id, d = (positions[id] - camPos).Magnitude })
 		end
 	end
+	table.sort(missing, function(a, b)
+		return a.d < b.d
+	end)
+	local made, parts = 0, 0
+	for i = 1, math.min(#missing, pc.createPerPass) do
+		alive[missing[i].id] = build(missing[i].id)
+		made += 1
+	end
+	local n = 0
+	for _ in pairs(alive) do
+		n += 1
+	end
+	Probe.created("poles", made)
+	Probe.stop("poles", t0)
+	parts = n * partsPer
+	Probe.gauge("poles", "parts", parts)
 end)

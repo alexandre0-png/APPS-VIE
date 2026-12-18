@@ -156,37 +156,56 @@ function Theme.track(inst: Instance, name: string, fallback: () -> ())
 	Theme.trackId(inst, Theme.image(name), fallback)
 end
 
--- Lance le préchargement une seule fois, en tâche de fond.
+-- Lance le préchargement une seule fois, en tâche de fond. Mémoire : seules les images du kit (déjà préchargées par l'écran de chargement) le
+-- sont tout de suite ; les ~70 visuels de présentation (Config/ArtAssets) et icônes d'emplacements (Config/SlotIcons) arrivent plus tard, par
+-- petits lots espacés (pas de PreloadAsync de masse au démarrage). Une image jamais préchargée se charge à son premier affichage.
+local LATE_START = 30 -- s après le démarrage de l'interface
+local LATE_BATCH = 6 -- images par lot
+local LATE_GAP = 2 -- s entre deux lots
+
+local function recheckPending()
+	for inst, check in pending do
+		if inst.Parent then
+			check()
+		end
+	end
+end
+
+local function preloadBatch(ids: { string })
+	local ok = pcall(function()
+		ContentProvider:PreloadAsync(ids, function(contentId: string, status: Enum.AssetFetchStatus)
+			if status == Enum.AssetFetchStatus.Failure or status == Enum.AssetFetchStatus.TimedOut then
+				failed[contentId] = true
+			end
+		end)
+	end)
+	if ok then
+		recheckPending()
+	end
+end
+
 function Theme.preload()
 	if preloadStarted then
 		return
 	end
 	preloadStarted = true
-	local ids = {}
+	local kit = {}
 	for name in UIAssets.Images do
-		table.insert(ids, Theme.image(name))
+		table.insert(kit, Theme.image(name))
 	end
+	local late = {}
 	for _, id in artImages do
-		table.insert(ids, id)
+		table.insert(late, id)
 	end
 	for _, id in slotImages do
-		table.insert(ids, id)
+		table.insert(late, id)
 	end
 	task.spawn(function()
-		local ok = pcall(function()
-			ContentProvider:PreloadAsync(ids, function(contentId: string, status: Enum.AssetFetchStatus)
-				if status == Enum.AssetFetchStatus.Failure or status == Enum.AssetFetchStatus.TimedOut then
-					failed[contentId] = true
-				end
-			end)
-		end)
-		if not ok then
-			return
-		end
-		for inst, check in pending do
-			if inst.Parent then
-				check()
-			end
+		preloadBatch(kit)
+		task.wait(LATE_START)
+		for first = 1, #late, LATE_BATCH do
+			preloadBatch(table.move(late, first, math.min(first + LATE_BATCH - 1, #late), 1, {}))
+			task.wait(LATE_GAP)
 		end
 	end)
 end

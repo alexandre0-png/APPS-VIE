@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local Config = ReplicatedStorage:WaitForChild("Config")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AmbientKit = require(Shared:WaitForChild("AmbientKit")) :: any
+local Probe = require(Shared:WaitForChild("PerfProbe")) :: any
 local NpcSkierKit = require(Shared:WaitForChild("NpcSkierKit")) :: any
 local TrackKit = require(Shared:WaitForChild("TrackKit")) :: any
 local Tracks = require(Config:WaitForChild("Tracks")) :: any
@@ -173,7 +174,7 @@ local function refresh(camPos: Vector3, t: number, fx: number)
 end
 
 local acc = SELECT_INTERVAL
-RunService.Heartbeat:Connect(function(dt)
+local function step(dt: number)
 	local cam = Workspace.CurrentCamera
 	if not cam then
 		return
@@ -195,4 +196,9 @@ RunService.Heartbeat:Connect(function(dt)
 			currentSet[id] = nil
 		end
 	end
+end
+RunService.Heartbeat:Connect(function(dt)
+	local t0 = Probe.start()
+	step(dt)
+	Probe.stop("npc", t0)
 end)

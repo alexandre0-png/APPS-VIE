@@ -16,6 +16,9 @@ local DecorFit = require(Shared:WaitForChild("DecorFit")) :: any
 local Tracks = require(Config:WaitForChild("Tracks")) :: any
 local WorldLife = require(Config:WaitForChild("WorldLife")) :: any
 local DecorModels = require(Config:WaitForChild("DecorModels")) :: any
+local PerfBudget = require(Config:WaitForChild("PerfBudget")) :: any
+local PerfKit = require(Shared:WaitForChild("PerfKit")) :: any
+local Probe = require(Shared:WaitForChild("PerfProbe")) :: any
 
 local A = WorldLife.Ambient
 local player = Players.LocalPlayer
@@ -210,6 +213,8 @@ local function buildCannon(d: { c: any, pos: Vector3, yaw: number, id: string })
 				p.Anchored = true
 				p.CanCollide = false
 				p.CanQuery = false
+				p.CanTouch = false
+				p.CastShadow = false
 			end
 		end
 		m:PivotTo(base * CFrame.Angles(0, math.rad(DecorFit.placement("CanonNeige").yaw), 0))
@@ -247,7 +252,8 @@ end
 planAll()
 
 local lastCannonTick = 0
-RunService.Heartbeat:Connect(function()
+local CANNON_LIFE = 2.1 -- durée de vie moyenne d'une particule de jet (s) : Lifetime 1,6-2,6
+local function step()
 	local cam = Workspace.CurrentCamera
 	if not cam then
 		return
@@ -285,7 +291,10 @@ RunService.Heartbeat:Connect(function()
 	if t - lastCannonTick >= 0.25 then
 		lastCannonTick = t
 		local active = 0
-		local maxActive = math.floor(A.maxActiveCannons * fx + 0.5) -- moins de canons actifs quand les effets sont réduits
+		local budget = PerfBudget.Particles[PerfKit.clampQuality(if type(player:GetAttribute("Ski_Quality")) == "number" then player:GetAttribute("Ski_Quality") else 3)]
+		local maxActive = math.min(math.floor(A.maxActiveCannons * fx + 0.5), budget.cannons) -- moins de canons quand les effets sont réduits
+		local jets: { { jet: ParticleEmitter, rate: number } } = {}
+		local sumLive = 0
 		for _, d in ipairs(cannonDefs) do
 			local existing = cannons[d.id]
 			local near = (d.pos - camPos).Magnitude < A.activeDistance.cannon * (if existing then HYSTERESIS else 1)
@@ -305,8 +314,21 @@ RunService.Heartbeat:Connect(function()
 			if existing then
 				active += 1
 				local _on, power = AmbientKit.cannon(d.c, A.cannons, t)
-				existing.jet.Rate = math.floor(90 * power * fx)
+				local rate = math.floor(90 * power * fx)
+				table.insert(jets, { jet = existing.jet, rate = rate })
+				sumLive += rate * CANNON_LIFE
 			end
 		end
+		-- plafond global de particules vivantes : tous les jets sont réduits dans la même proportion
+		local k = if sumLive > budget.maxLive then budget.maxLive / sumLive else 1
+		for _, j in ipairs(jets) do
+			j.jet.Rate = math.floor(j.rate * k)
+		end
+		Probe.gauge("ambient", "particles", math.min(sumLive, budget.maxLive))
 	end
+end
+RunService.Heartbeat:Connect(function()
+	local t0 = Probe.start()
+	step()
+	Probe.stop("ambient", t0)
 end)

@@ -247,6 +247,24 @@ k("ui.settings.assist_light.btn", "Légère", "Light", "Ligera", "Leicht", "Lige
 k("ui.settings.assist_strong.btn", "Forte", "Strong", "Fuerte", "Stark", "Forte", "Forte")
 k("ui.settings.reduce_effects.label", "Réduire les effets", "Reduce effects", "Reducir efectos", "Effekte reduzieren", "Reduzir efeitos", "Riduci gli effetti")
 k(
+	"ui.perf.auto_down.hint",
+	"Qualité réduite automatiquement pour fluidifier le jeu",
+	"Quality lowered automatically to keep the game smooth",
+	"Calidad reducida automáticamente para mayor fluidez",
+	"Qualität automatisch gesenkt für flüssigeres Spiel",
+	"Qualidade reduzida automaticamente para maior fluidez",
+	"Qualità ridotta automaticamente per maggiore fluidità"
+)
+k(
+	"ui.perf.auto_up.hint",
+	"Qualité remontée : le jeu tourne bien",
+	"Quality raised again: the game runs well",
+	"Calidad restaurada: el juego va bien",
+	"Qualität wieder erhöht: das Spiel läuft gut",
+	"Qualidade restaurada: o jogo está fluido",
+	"Qualità ripristinata: il gioco va bene"
+)
+k(
 	"ui.settings.reduce_camera_motion.label",
 	"Réduire les mouvements de caméra",
 	"Reduce camera motion",

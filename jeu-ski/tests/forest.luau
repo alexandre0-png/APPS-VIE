@@ -187,8 +187,8 @@ H.test("client : local, un bloc par passage, LOD, parts inertes, pcall, aucun Re
 		"pcall(",
 		"task.wait()",
 		"F.maxChunks",
-		"mobileQuality",
-		"folder.Parent = root",
+		"PerfKit.forestCaps",
+		"f.Parent = root",
 		"ScaleTo",
 	}) do
 		H.ok(c:find(needle, 1, true) ~= nil, "client : " .. needle)

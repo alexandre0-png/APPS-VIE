@@ -84,3 +84,58 @@ Tout ce qui suit est local (client) sauf le balisage, aucun Remote, aucune colli
 Pire cas ajouté par ce lot sur un client PC au village avec 12 skieurs, 8 piétons, 250 pièces de piquets et l'avalanche : ≈ 350 pièces ancrées, ≤ 24 traces et ≤ 1 200 particules. À mesurer au MicroProfiler (coût des `CFrame` par image, `Trail`, mémoire des 3 310 pièces de piquets en streaming) avant publication publique.
 
 Panneaux « Départs » : 6 panneaux serveur (2 pièces chacun) + 1 ProximityPrompt chacun. « Aller au départ » : 1 Remote c2s limité à 1 / 8 s, aucun coût continu.
+
+
+## Performance CLIENT (2026-12-18, branche claude/ski-perf-client) — plafonds posés et testés sous Lune, RIEN mesuré en Studio
+Problème mesuré par le propriétaire en Studio (portable, un joueur) : fps client p50 13-14, p10 3-7, p90 16-18 ; mémoire du processus 3,18 → 3,43 Go en 3 min ; fps serveur 59. Le goulot est le client (rendu de la forêt, surtout). Aucun chiffre « après » ci-dessous n'est mesuré : ce sont des estimations de triangles (assets/MESURES.txt) et des plafonds testés.
+
+### Ce qui change
+| Levier | Avant | Après |
+|---|---|---|
+| Forêt, qualité par défaut PC (3) | 900 studs, 1 700 éléments, LOD1 à 260, LOD2 à 620 | 600 studs, 900 éléments, ≤ 50 LOD0, ≤ 420 k triangles estimés, LOD1 à 80, LOD2 à 130 |
+| Forêt, qualité 4 (max) | idem | valeurs historiques 900 / 1 700 conservées, mais LOD1 à 100, LOD2 à 150, ≤ 120 LOD0, ≤ 900 k triangles |
+| Forêt, qualité 2 (défaut mobile) / 1 | 540 studs, 650 éléments, densité 0,5 | q2 : 450 studs, 450 éléments, densité 0,5 ; q1 : 320 studs, 250 éléments, densité 0,4 |
+| LOD | LOD0 jusqu'à 260 studs (modèles de 4-9 k triangles) | aucun LOD0 > 6 k triangles au-delà de 100 studs ; variante la plus basse dès 150 studs (toutes qualités) ; LOD0 plafonné par qualité |
+| Création | 40 éléments par image | budget de temps par image (1 / 1,5 / 2 / 3 ms selon la qualité) et 40 éléments au plus ; un seul bloc à la fois ; éléments créés du plus proche au plus lointain |
+| Par arbre | `GetDescendants` + 4 propriétés par pièce à chaque clone ; ombres par défaut | gabarit préparé une fois (Anchored, CanCollide/CanQuery/CanTouch faux, CastShadow, RenderFidelity Performance au loin, DoubleSided faux au loin), puis `Clone` seul |
+| Ombres des arbres | toutes | seulement sous 50 studs (q3) / 80 studs (q4) ; aucune en q1-q2 |
+| Reconstruction des blocs | selon la distance du centre, seuils proches de la caméra | selon le bord le plus proche du bloc, hystérésis de 60 studs vers un niveau plus grossier (pas de reconstruction en boucle) |
+| Piquets locaux | ≤ 470 pièces PC, tout créé en un passage | q3-q4 : 250 + 220 ; q2 : 120 + 110 ; q1 : 90 + 90 ; rayon de lecture ≥ 180 studs partout ; création étalée de 12 à 32 par passage (0,5 s), plus proches d'abord |
+| Canons à neige (particules) | ≤ 14 canons × 90 /s ≈ 2 600 particules vivantes au pire | ≤ 8 / 6 / 4 / 2 canons selon la qualité, total plafonné à 700 / 400 / 200 / 80 particules vivantes (tous les jets réduits proportionnellement) |
+| Décor du village (serveur, `DecorSwap`) | ombres sur toutes les pièces | pas d'ombre sous 3 studs, `DoubleSided` faux ; collisions et fidélité de rendu inchangées |
+| Images de présentation | 14 + 53 + 18 images préchargées d'un coup au démarrage de l'interface | images du kit tout de suite (déjà chargées par l'écran de chargement) ; visuels de présentation et icônes d'emplacements par lots de 6, toutes les 2 s, à partir de 30 s |
+| Qualité | réglage fixe (défaut 3 PC / 2 tactile) | adaptation automatique (voir ci-dessous) |
+
+Estimation calculée (`lune run tools/perf_forest_estimate.luau`, remplissage simulé sur la forêt réelle, triangles de `Config/PerfBudget.Tris`) : éléments / triangles de forêt vivants autour de 6 positions de caméra, moyenne.
+| | Avant | q1 | q2 | q3 (défaut PC) | q4 |
+|---|---|---|---|---|---|
+| Triangles de forêt estimés | ≈ 895 k | ≈ 22 k | ≈ 93 k | ≈ 298 k | ≈ 606 k |
+| Au village | 1 168 él. / 888 k | 21 él. / 10 k | 183 él. / 98 k | 627 él. / 356 k | 1 168 él. / 654 k |
+| Au plus dense (Prairie) | 1 410 él. / 1 503 k | 63 / 42 k | 223 / 141 k | 671 / 420 k | 1 410 / 890 k |
+Lecture : au défaut PC, forêt ≈ −67 % de triangles estimés. Ce chiffre estime la charge de rendu, pas les fps : seule la mesure Studio dira si p50 ≥ 30 est atteint.
+
+### Adaptation automatique de la qualité (`StarterPlayerScripts/Perf/AutoQuality`, logique pure `Shared/PerfKit`)
+- Échantillon de fps toutes les 0,5 s ; rien pendant les 15 premières secondes (chargement) ni fenêtre inactive ; images > 1 s ignorées.
+- Baisse d'un cran (limite `Ski_AutoCap`) si le p10 des 10 dernières secondes < 24 fps ; plancher : qualité 1. Un message discret l'annonce (toast).
+- Remontée d'un cran seulement après 60 s stables avec p10 ≥ 40 fps, et pas avant la fin du blocage : 60 s après la 1re baisse, puis 120, 240, 480, 600 s (doublé à chaque baisse, plafonné). Sur 1 h avec un cran « injouable », au plus 17 changements (≈ 8 remontées espacées de plus en plus), jamais d'oscillation rapide.
+- La qualité effective (`Ski_Quality`) = min(réglage du joueur `Ski_QualityBase`, limite automatique) ; le réglage enregistré n'est jamais modifié ; si le joueur monte son réglage, la limite est levée.
+- Aucun Remote : purement local.
+
+### Diagnostic `[PerfSys]` (inactif par défaut)
+Activer : Explorer > Workspace > Properties > Attributes > `PerfDebug` (bool) = true, en cours de partie. Toutes les 10 s : une ligne par système (`forest`, `poles`, `npc`, `pedestrians`, `avalanche`, `ambient`, `village`, `world`, `lights`, `particles`) :
+`[PerfSys] t=125 sys=forest parts=1200 meshes=800 tris=456789 lights=0 emitters=0 particles=0 frameMs=1.23 created=40`
+puis `[PerfSys] t=125 sys=_total luaMb=.. totalMb=.. gfxMeshMb=.. gfxTexMb=.. fps=.. p10=.. p50=.. p90=.. quality=.. cap=..`.
+`parts` / `meshes` / `lights` / `emitters` sont comptés sur les instances vivantes ; `tris` est ESTIMÉ (table `PerfBudget.Tris`, pas une mesure du moteur) ; `frameMs` = temps moyen par image passé dans les boucles du système (`os.clock`) ; `created` = éléments créés depuis la ligne précédente ; `world` inclut le décor du village (pas de soustraction). Éteint, la sonde ne lit aucune horloge.
+
+### Procédure de mesure en Studio (à faire, voir CHECKLIST-TEST-STUDIO §11)
+1. Un seul joueur, test local, qualité par défaut (ne pas toucher au réglage), `PerfDebug` = true ; laisser tourner 3 min au village, puis 3 min en descente.
+2. Relever dans Output : lignes `[PerfSys]` (fps p10 / p50 / p90, `totalMb` au début et à 3 min, `tris` et `frameMs` de `forest`, `poles`, `npc`).
+3. Stats (Shift+F3) : FPS, `Render` et `Physics` ; Performance > Stats > Memory ; Developer Console (F9) > Memory : `GraphicsMeshParts`, `GraphicsTexture`, `Instances`.
+4. MicroProfiler (Ctrl+F6) : cadre long (rouge) ; chercher `Heartbeat` > scripts clients et `Render` (`Prepare`, `Perform`, `Shadow`) ; 3 captures (village, mi-pente, descente rapide).
+5. Comparer avec les chiffres propriétaires du 2026-12-18 (p50 13-14, mémoire +250 Mo en 3 min). Un gain de mémoire attendu aux premières minutes seulement (images tardives) ; une dérive qui continue est une fuite à signaler.
+
+### Non fait / limites
+- Les fps réels n'ont pas été mesurés : seuils visés p50 ≥ 30 (qualité par défaut, portable) et ≥ 45 (qualité basse).
+- Terrain de la montagne, Atmosphere / Bloom / SunRays / nuages, traînées, traces de ski : non retouchés (déjà plafonnés par `Config/Ambiences`) ; à regarder dans le MicroProfiler si le p50 reste < 30 après ce lot.
+- La mémoire qui monte (3,18 → 3,43 Go) a plusieurs causes possibles : charge progressive de la forêt et du terrain (streaming), images différées, fuite éventuelle. Le registre de blocs et les tests garantissent que les blocs détruits sont libérés côté script ; la mémoire graphique ne se vérifie qu'en Studio (ligne `_total`).
+- Matériaux des modèles Blender non modifiés (SurfaceAppearance par matériau) : à évaluer après la mesure.

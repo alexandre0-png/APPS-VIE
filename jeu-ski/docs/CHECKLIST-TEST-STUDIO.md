@@ -113,6 +113,17 @@ En cas d'échec, noter : section et numéro de la case, appareil émulé, langue
 - [ ] Serveur de test lancé 30 minutes ou plus : mémoire serveur stable (F9 > Memory, onglet Server). Le rapport `Analytics` en console serveur toutes les 60 s ne montre aucune erreur. Le rapport `PerfReporter` client arrive toutes les 30 s.
 - [ ] Clients and Servers, 6 joueurs (une course et une bataille en même temps) : pas de chute de FPS serveur visible. Après 3 courses et 1 match, aucune erreur en Output.
 
+### 11 bis. Performance client (branche claude/ski-perf-client ; rien n'a tourné dans Studio)
+Mesure : `docs/PERF.md` § « Procédure de mesure en Studio ». Un joueur, qualité par défaut, portable, test local, attribut Workspace `PerfDebug` = true.
+- [ ] Lignes `[PerfSys]` toutes les 10 s dans Output (un format unique) ; sans `PerfDebug`, aucune ligne et aucun surcoût.
+- [ ] **fps p50 ≥ 30** en qualité par défaut sur portable (avant : 13-14), p10 ≥ 24 ; **p50 ≥ 45** en qualité basse (réglage 1). Relever p10 / p50 / p90 de la ligne `_total` après 3 min au village et 3 min en descente.
+- [ ] Mémoire (`totalMb`) : montée de moins de ~100 Mo entre la 1re et la 3e minute (avant : +250 Mo) ; stable ensuite jusqu'à 10 min.
+- [ ] `forest` : `tris` ≤ 420 000 et `frameMs` < 2 en défaut ; `created` retombe à 0 à l'arrêt ; `poles` ≤ 470 pièces ; `npc` + `pedestrians` + `ambient` + `avalanche` < 1 ms au total.
+- [ ] Adaptation : forcer une machine lente (qualité 4, fenêtre réduite ou VM) : un toast « Qualité réduite automatiquement… » apparaît après ~15-25 s, une seule fois par cran ; pas de va-et-vient avant plusieurs minutes ; le réglage affiché dans le menu ne change pas.
+- [ ] Lisibilité : les pistes restent lisibles (forêt dégagée de part et d'autre, aucun arbre sur la piste), les panneaux de piste et piquets de limite se lisent à 150 studs, y compris à la qualité 1.
+- [ ] Pas de pop visible gênant à 80-150 studs quand les arbres passent de LOD0 à LOD1/LOD2 ; pas de reconstruction de blocs en boucle (surveiller `created` en roulant en ligne droite : valeur modérée et régulière).
+- [ ] MicroProfiler : 3 captures (village, mi-pente, descente rapide) ; noter le cadre le plus long et son script.
+
 ## 12. Mobile
 - [ ] Émulateur (Test > Appareil) en 390x844, puis 800x360 et une tablette : HUD, menu, boutique (4 onglets non coupés) et carte de résultat sans chevauchement. Cibles tactiles de 56 px ou plus.
 - [ ] Glisse tactile : joystick à gauche (haut = vitesse, bas = frein, côtés = virage), bouton Saut (maintenir = charger), glissé à droite = caméra. Boutons Figure, Grab, Recommencer et À pied atteignables au pouce, sous les boutons Menu et Quitter.
