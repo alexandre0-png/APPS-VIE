@@ -94,6 +94,21 @@ do
 	check("erreur repetee : retour au hub demande", lastHub ~= nil and lastHub.Enabled == true)
 end
 
+-- E. garde-fou client : le depart est redemande si l'entrainement ne part pas (lecture des sources)
+do
+	local fs = require("@lune/fs")
+	local client = fs.readFile("src/StarterPlayer/StarterPlayerScripts/WildRushClient.client.lua")
+	check(
+		"client : garde-fou du depart de l'entrainement",
+		client:find("function hubState.tutorialWatchdog", 1, true) ~= nil
+	)
+	check(
+		"client : garde-fou appele avec la synchro du hub",
+		client:find("hubState.tutorialWatchdog()", 1, true) ~= nil
+	)
+	check("client : au plus 6 demandes", client:find("(hubState.tutorialAsks or 0) < 6", 1, true) ~= nil)
+end
+
 print(string.format("tutorialretard : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then
 	process.exit(1)

@@ -891,6 +891,33 @@ function hubState.holdForTutorial()
 		hubState.closePanels() -- un panneau ouvert juste avant est referme (closePanels resynchronise)
 	end
 end
+-- Garde-fou du depart de l'entrainement (retour v124 : joueur reste sur le sol de secours, sans course ni bateau). Si le
+-- tutoriel est annonce et qu'aucune course n'est partie 4 s apres, le client DEMANDE la course (remote Run : le serveur
+-- decide seul du mode, « Tutorial » tant que l'etat serveur n'est pas termine). Une demande toutes les 4 s, 6 au plus,
+-- seulement avant la toute premiere course de la session, jamais sur l'ecran de fin ni avec un panneau ouvert.
+function hubState.tutorialWatchdog()
+	local state = tutorialUI.state
+	local waiting = hubState.runs == 0
+		and not inRun
+		and type(state) == "table"
+		and state.Finished ~= true
+		and not (endScreenUI and endScreenUI:IsVisible())
+	if not waiting then
+		hubState.tutorialWaitSince = nil
+		return
+	end
+	local now = os.clock()
+	hubState.tutorialWaitSince = hubState.tutorialWaitSince or now
+	if
+		now - hubState.tutorialWaitSince >= 4
+		and now - (hubState.tutorialAskedAt or -math.huge) >= 4
+		and (hubState.tutorialAsks or 0) < 6
+	then
+		hubState.tutorialAskedAt = now
+		hubState.tutorialAsks = (hubState.tutorialAsks or 0) + 1
+		hubState.requestRun() -- anti-rebond ButtonGuard comme JOUER
+	end
+end
 function hubState.renderPanels()
 	local mapShown = mapUI:Render(hubState.panelMode == "map", lastProgress)
 	if hubState.panelMode == "missions" then
@@ -1100,6 +1127,7 @@ do
 		if acc >= 0.25 then
 			acc = 0
 			hubState.sync()
+			hubState.tutorialWatchdog()
 		end
 	end)
 end
