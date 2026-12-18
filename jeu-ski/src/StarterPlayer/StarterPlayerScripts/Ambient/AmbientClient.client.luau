@@ -250,6 +250,7 @@ local function buildCannon(d: { c: any, pos: Vector3, yaw: number, id: string })
 end
 
 planAll()
+folder:SetAttribute("Planned", #A.groomers + #cannonDefs) -- lu par World/WorldAuditClient
 
 local lastCannonTick = 0
 local CANNON_LIFE = 2.1 -- durée de vie moyenne d'une particule de jet (s) : Lifetime 1,6-2,6

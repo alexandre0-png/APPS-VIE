@@ -44,6 +44,7 @@ end
 
 local folder = Instance.new("Folder")
 folder.Name = "NpcSkiersLocal"
+folder:SetAttribute("Planned", #defs) -- lu par World/WorldAuditClient (définitions planifiées)
 folder.Parent = Workspace
 
 type Skier = { def: any, model: Model, parts: { BasePart }, trails: { Trail } }

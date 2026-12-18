@@ -17,3 +17,9 @@ Dossier du jeu : `jeu-ski/` (Rojo : `jeu-ski/default.project.json`, sources `jeu
 6. Textes via `Config/Locale` (fr, en, es, de, pt, it) ; ne jamais traduire les identifiants internes.
 7. Modifier un fichier hors de son périmètre : proposer à l'agent central, pas de modification directe. Deux sessions ne touchent pas le même fichier sans ordre défini.
 8. Branches : chaque session sur `claude/ski-<domaine>`, intégration dans `claude/ski-integration` par la session Technique. Le registre `docs/REGISTRE.md` est mis à jour par l'agent central uniquement.
+
+## Rapport de monde (claude/ski-audit-monde)
+- `Shared/WorldAudit` : logique pure (attendus tirés de la config, seuils, causes, résumé, calendrier). Testée sous Lune (`tests/world_audit.luau`).
+- `ServerScriptService/WorldAudit` (démarré par `Main`) : compte les instances construites (village, remontées, pistes, panneaux, arènes, rails, apparition, modèles de décor) à 45 s après `TerrainReady` puis toutes les 120 s, 5 passes. `World/WorldAuditClient` : forêt, piquets, PNJ, porteurs, modèles reçus, traînées. Les deux sont en lecture seule et se coupent par l'attribut `Workspace.WorldAudit = false`.
+- `MountainBootstrap` publie `WorldStages`, `TerrainBlocks`, `AllowDevContent` (avant la construction). `CharacterSpawn/Placement` garantit l'apparition au village.
+- Procédure de lecture et de remontée d'un rapport INCOMPLET : `CHECKLIST-TEST-STUDIO.md` section 16.

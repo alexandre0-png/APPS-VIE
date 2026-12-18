@@ -46,10 +46,18 @@ local function currentQuality(): number
 	local a = player:GetAttribute("Ski_Quality")
 	return PerfKit.clampQuality(if type(a) == "number" then a else (if mobile then 2 else 3))
 end
+local activeItems = 0 -- éléments vivants (publié pour WorldAuditClient)
+local plannedItems = 0 -- éléments planifiés des blocs vivants (lu par World/WorldAuditClient avec Alive)
 
 local root = Instance.new("Folder")
 root.Name = "ForestLocal"
 root.Parent = Workspace
+
+-- Chiffres lus par World/WorldAuditClient : éléments vivants / planifiés, état du monde de la forêt.
+local function publish()
+	root:SetAttribute("Alive", activeItems)
+	root:SetAttribute("Planned", plannedItems)
+end
 
 -- ===== Monde (construit en tâche de fond, sans bloquer le démarrage) =====
 local env: any = nil
@@ -69,7 +77,9 @@ task.spawn(function()
 	end)
 	if ok then
 		env = res
+		root:SetAttribute("EnvReady", true)
 	else
+		root:SetAttribute("EnvReady", false)
 		warn("[Forest] monde indisponible : " .. tostring(res))
 	end
 end)
@@ -214,7 +224,7 @@ local function instantiate(parent: Instance, item: any, variant: string, dist: n
 end
 
 -- ===== Blocs =====
-type Chunk = { key: string, cx: number, cz: number, band: number, folder: Folder? }
+type Chunk = { key: string, cx: number, cz: number, band: number, folder: Folder?, count: number, planned: number }
 local chunks: { [string]: Chunk } = {}
 local planCache: { [string]: { any } } = {}
 
@@ -259,7 +269,12 @@ local function destroyChunk(c: Chunk)
 	end
 	ledger.remove(c.key)
 	c.folder = nil
+	activeItems -= c.count
+	plannedItems -= c.planned
+	c.count = 0
+	c.planned = 0
 	chunks[c.key] = nil
+	publish()
 end
 
 -- Variante d'un élément : LOD par distance (caps), et LOD0 plafonné (au-delà, la variante LOD1 si elle existe).
@@ -330,6 +345,11 @@ local function buildChunk(c: Chunk, camPos: Vector3)
 			f.Parent = root -- parenté tardive : le bloc apparaît d'un coup
 			c.folder = f
 			ledger.add(c.key, n, tris, lod0)
+			c.count = n
+			c.planned = #items
+			activeItems += n
+			plannedItems += #items
+			publish()
 			folder = nil
 		end)
 		if not ok then
@@ -446,7 +466,7 @@ RunService.Heartbeat:Connect(function(dt)
 		for _, w in ipairs(wanted) do
 			local key = w.cx .. ":" .. w.cz
 			if not chunks[key] and alive < F.maxChunks then
-				local c: Chunk = { key = key, cx = w.cx, cz = w.cz, band = w.band, folder = nil }
+				local c: Chunk = { key = key, cx = w.cx, cz = w.cz, band = w.band, folder = nil, count = 0, planned = 0 }
 				chunks[key] = c
 				buildChunk(c, camPos)
 				break

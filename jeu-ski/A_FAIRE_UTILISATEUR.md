@@ -22,6 +22,10 @@ Expérience « jeu-neige » : univers **10785783231**, place **89525919353800**.
 
   C'est fait quand : les 5 existent avec ces ids et ces prix, sont « En vente », et affichent leur icône (les mêmes images que `jeu-ski/assets/icones/*.png`). Une icône en attente de modération ou refusée est à signaler. Pour retirer un produit de la vente, le passer « Hors vente » dans cette page, et prévenir l'agent, qui mettra `onSale = false`.
 
+- [ ] **2bis. Relancer un test Studio et copier les lignes `[Monde]` (nouveau rapport de monde, branche claude/ski-audit-monde).**
+  Où : Test > Démarrer, attendre 50 s, Output filtré sur `[Monde]`. Procédure détaillée : `docs/CHECKLIST-TEST-STUDIO.md` section 16.
+  C'est fait quand : tu as copié le dernier bloc serveur et le dernier bloc client (ou la ligne `[Monde] OK`) et le contenu des lignes rouges qui les précèdent, pour l'agent.
+
 - [ ] **3. Tester la version 4 publiée avec la checklist Studio.**
   Où : `jeu-ski/docs/CHECKLIST-TEST-STUDIO.md`. Remplir d'abord ses prérequis : connecté en ahmzk0 (sinon les modèles 3D ne se chargent pas), expérience privée, **aucun achat réel**, et Annuler dans chaque fenêtre d'achat.
   La section 15 (récompense de rang de la course hebdomadaire, branche `claude/ski-rang-hebdo`) ne concerne que les versions qui contiennent cette branche.

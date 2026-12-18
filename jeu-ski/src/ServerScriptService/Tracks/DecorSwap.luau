@@ -146,7 +146,9 @@ function DecorSwap.swap(placeholder: Instance, modelName: string): boolean
 		return true
 	end
 	-- Autres repères : ils disparaissent visuellement mais restent en place (collisions, logique et repli éventuel inchangés).
-	for _, p in ipairs(if placeholder:IsA("Model") then placeholder:GetDescendants() else { placeholder }) do
+	local hidden = placeholder:GetDescendants()
+	table.insert(hidden, placeholder) -- le repère lui-même et ses pièces enfants (abri de gare, détails)
+	for _, p in ipairs(hidden) do
 		if p:IsA("BasePart") then
 			p.Transparency = 1
 		end

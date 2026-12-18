@@ -27,6 +27,7 @@ local defs = PedestrianKit.plan(Village.streets or {}, cfg)
 local center = Village.center
 local folder = Instance.new("Folder")
 folder.Name = "PedestriansLocal"
+folder:SetAttribute("Planned", #defs) -- lu par World/WorldAuditClient
 folder.Parent = Workspace
 
 type Ped = { def: any, model: Model, parts: { BasePart } }

@@ -98,6 +98,7 @@ end
 
 local folder = Instance.new("Folder")
 folder.Name = "PolesLocal"
+folder:SetAttribute("Planned", #items) -- lu par World/WorldAuditClient
 folder.Parent = Workspace
 local alive: { [string]: Instance } = {}
 local current: { [string]: boolean } = {}
@@ -191,7 +192,9 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	-- création étalée : les plus proches d'abord, au plus `createPerPass` par passage (les autres suivent au passage suivant)
 	local missing = {}
+	local wanted = 0
 	for id in pairs(current) do
+		wanted += 1
 		if not alive[id] then
 			table.insert(missing, { id = id, d = (positions[id] - camPos).Magnitude })
 		end
@@ -212,4 +215,6 @@ RunService.Heartbeat:Connect(function(dt)
 	Probe.stop("poles", t0)
 	parts = n * partsPer
 	Probe.gauge("poles", "parts", parts)
+	folder:SetAttribute("Wanted", wanted) -- lu par World/WorldAuditClient
+	folder:SetAttribute("Alive", n)
 end)
