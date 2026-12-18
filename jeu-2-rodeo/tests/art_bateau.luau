@@ -305,7 +305,10 @@ do
 	for zone in pairs(ZooDeck.BackdropOfZone) do
 		local _, used = ZooDeck.backdropPlan(8, zone)
 		local plan = ZooDeck.backdropPlan(8, zone)
-		check(zone .. " : deux ilots dans BackdropBudget (" .. used .. ")", #plan == 2 and used <= ZooDeck.BackdropBudget)
+		check(
+			zone .. " : deux ilots dans BackdropBudget (" .. used .. ")",
+			#plan == 2 and used <= ZooDeck.BackdropBudget
+		)
 	end
 	local boat = fs.readFile("src/ServerScriptService/Services/BoatFactory.lua")
 	check(

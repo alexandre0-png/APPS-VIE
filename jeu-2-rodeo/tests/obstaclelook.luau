@@ -296,7 +296,8 @@ do
 	-- fluidite (A) : oiseaux perches supprimes (AmbientFauna) ; l'attribut « Perch » n'a plus de lecteur et n'est plus ecrit
 	check(
 		"oiseaux perches supprimes : plus d'attribut Perch",
-		not fs.isFile("src/StarterPlayer/StarterPlayerScripts/AmbientFauna.lua") and track:find('"Perch"', 1, true) == nil
+		not fs.isFile("src/StarterPlayer/StarterPlayerScripts/AmbientFauna.lua")
+			and track:find('"Perch"', 1, true) == nil
 	)
 	check("DangerFX toujours absent (regle R9)", not fs.isFile("src/StarterPlayer/StarterPlayerScripts/DangerFX.lua"))
 end

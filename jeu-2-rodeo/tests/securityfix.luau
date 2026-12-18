@@ -266,7 +266,8 @@ end
 do
 	check(
 		"carte : recompense de niveau avec mention de la caisse (lot 6)",
-		MapModel.rewardLine({ Level = 2, Coins = 250, Crate = "Rare" }) == "Récompense du niveau : +250 pièces + caisse Rare (à ouvrir)"
+		MapModel.rewardLine({ Level = 2, Coins = 250, Crate = "Rare" })
+			== "Récompense du niveau : +250 pièces + caisse Rare (à ouvrir)"
 	)
 	check(
 		"carte : points de saison au lieu d'XP",
@@ -286,7 +287,8 @@ do
 	local prog = fs.readFile("src/ServerScriptService/Services/Progress.lua")
 	check(
 		"message de niveau : la caisse est annoncee ET le serveur sait l'ouvrir (lot 6)",
-		string.find(prog, "+ caisse ", 1, true) ~= nil and string.find(prog, "function Progress.openCrate", 1, true) ~= nil
+		string.find(prog, "+ caisse ", 1, true) ~= nil
+			and string.find(prog, "function Progress.openCrate", 1, true) ~= nil
 	)
 	local g = { Coins = 0, LevelCrates = {}, LevelClaimed = {} }
 	LevelRewards.claim(g, "Savanna", 2)

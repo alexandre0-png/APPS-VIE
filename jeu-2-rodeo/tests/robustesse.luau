@@ -39,7 +39,10 @@ do
 	w.advance(0.5)
 	local ended = w.events(a, "RunEnded")
 	check("1a : RunEnded envoye malgre l'erreur de recompense", #ended == 1)
-	check("1a : valeurs de repli lisibles", ended[1] ~= nil and type(ended[1][3].Distance) == "number" and type(ended[1][3].Breakdown) == "table")
+	check(
+		"1a : valeurs de repli lisibles",
+		ended[1] ~= nil and type(ended[1][3].Distance) == "number" and type(ended[1][3].Breakdown) == "table"
+	)
 	check("1a : une nouvelle course demarre ensuite", startRun(w, a) == 2)
 	-- (b) erreur de course (Heartbeat) puis erreur de recompense : endRun(run, "Error") termine quand meme
 	local Track = w.module("Services/Track")
@@ -64,7 +67,10 @@ do
 	local a2 = w.join(5001, "Ana")
 	w.advance(1.5)
 	local prof = DataService.get(a2)
-	check("1c : verrou rendu (reconnexion acceptee)", prof ~= nil and prof.Loaded and not prof.LockBusy and not prof.Failed)
+	check(
+		"1c : verrou rendu (reconnexion acceptee)",
+		prof ~= nil and prof.Loaded and not prof.LockBusy and not prof.Failed
+	)
 	check("1c : slot libere (piste recreee)", w.trackFolder(a2) ~= nil)
 end
 
@@ -224,7 +230,10 @@ do
 	end
 	check("5 : LRU borne a 3", c:count() == 3)
 	check("5 : modele garde jamais evince", not m[1].Dead and c:get("k1") == m[1])
-	check("5 : plus anciens non gardes evinces et detruits", m[2].Dead and m[3].Dead and not m[4].Dead and not m[5].Dead)
+	check(
+		"5 : plus anciens non gardes evinces et detruits",
+		m[2].Dead and m[3].Dead and not m[4].Dead and not m[5].Dead
+	)
 	c:get("k4") -- k4 devient recent : k5 est le plus ancien non garde
 	c:put("k6", fake("m6"))
 	c:trim({ [m[1]] = true })
@@ -351,7 +360,8 @@ do
 	for i, id in ipairs(ids) do
 		table.insert(i % 2 == 0 and mine or stored, id)
 	end
-	local merged = SaveMerge.merge(Profile, Profile.sanitize({ Variants = mine }), Profile.sanitize({ Variants = stored }))
+	local merged =
+		SaveMerge.merge(Profile, Profile.sanitize({ Variants = mine }), Profile.sanitize({ Variants = stored }))
 	local got = {}
 	for _, id in ipairs(merged and merged.Variants or {}) do
 		got[id] = true

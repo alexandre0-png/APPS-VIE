@@ -17,17 +17,54 @@ end
 
 local EXPECTED = {
 	-- monnaies et recompenses
-	"piece", "etoile", "gemme", "couronne", "trophee", "cle", "coffre_ferme", "coffre_ouvert", "caisse_argent", "billet_zoo",
+	"piece",
+	"etoile",
+	"gemme",
+	"couronne",
+	"trophee",
+	"cle",
+	"coffre_ferme",
+	"coffre_ouvert",
+	"caisse_argent",
+	"billet_zoo",
 	-- menus
-	"zoo_maison", "missions", "album", "carte", "boutique", "parametres", "patte", "chapeau_cowboy", "pot_peinture",
-	"coeur", "cadenas", "fleche_gauche", "fleche_droite", "croix", "coche", "question", "exclamation",
+	"zoo_maison",
+	"missions",
+	"album",
+	"carte",
+	"boutique",
+	"parametres",
+	"patte",
+	"chapeau_cowboy",
+	"pot_peinture",
+	"coeur",
+	"cadenas",
+	"fleche_gauche",
+	"fleche_droite",
+	"croix",
+	"coche",
+	"question",
+	"exclamation",
 	-- notifications
-	"notif_pastille", "notif_alerte", "notif_nouveau",
+	"notif_pastille",
+	"notif_alerte",
+	"notif_nouveau",
 	-- titre
-	"logo_wild_rush", "banniere_evenement",
+	"logo_wild_rush",
+	"banniere_evenement",
 	-- especes
-	"espece_buffle", "espece_zebre", "espece_elephant", "espece_girafe", "espece_lion", "espece_rhinoceros",
-	"espece_hippopotame", "espece_autruche", "espece_crocodile", "espece_gorille", "espece_tigre", "espece_vautour",
+	"espece_buffle",
+	"espece_zebre",
+	"espece_elephant",
+	"espece_girafe",
+	"espece_lion",
+	"espece_rhinoceros",
+	"espece_hippopotame",
+	"espece_autruche",
+	"espece_crocodile",
+	"espece_gorille",
+	"espece_tigre",
+	"espece_vautour",
 }
 
 local DIR = "art/out/icones/"
@@ -68,7 +105,22 @@ for k, v in UIImages.Icons do
 end
 
 -- vignettes par espece du jeu
-for _, sp in { "Buffalo", "Zebra", "Elephant", "Giraffe", "Lion", "Rhino", "Hippo", "Ostrich", "Crocodile", "Gorilla", "Tiger", "Vulture" } do
+for _, sp in
+	{
+		"Buffalo",
+		"Zebra",
+		"Elephant",
+		"Giraffe",
+		"Lion",
+		"Rhino",
+		"Hippo",
+		"Ostrich",
+		"Crocodile",
+		"Gorilla",
+		"Tiger",
+		"Vulture",
+	}
+do
 	check("UIImages.Species." .. sp, type(UIImages.Species[sp]) == "string")
 end
 

@@ -42,19 +42,9 @@ do
 		local p = HubCamera.Profile[cls]
 		check("profil " .. cls .. " present", type(p) == "table")
 		if p then
-			if LANDSCAPE[cls] then
-				-- paysage / PC / console : elevation moderee 30-35 (28-38 tolere), bateau en long : lacet de 20 a 30
-				-- degres par rapport au flanc (cap 60-70)
-				check(cls .. string.format(" : elevation %d dans [30, 35]", p.Pitch), p.Pitch >= 30 and p.Pitch <= 35)
-				check(
-					cls .. string.format(" : lacet %d degres du flanc dans [20, 30]", 90 - p.Yaw),
-					90 - p.Yaw >= 20 and 90 - p.Yaw <= 30
-				)
-			else
-				-- portrait : plus vertical mais toujours incline
-				check(cls .. string.format(" : elevation %d dans [38, 45]", p.Pitch), p.Pitch >= 38 and p.Pitch <= 45)
-				check(cls .. " : cap <= 30 (bateau dans la hauteur de l'ecran)", math.abs(p.Yaw) <= 30)
-			end
+			-- retour v122 (« l'angle doit etre celui de base ») : 35 degres, de face, pour toutes les classes d'ecran
+			check(cls .. string.format(" : elevation %d = 35 (angle de base)", p.Pitch), p.Pitch == 35)
+			check(cls .. string.format(" : cap %d = 0 (de face)", p.Yaw), p.Yaw == 0)
 			check(cls .. " : champ dans [35, 70]", p.Fov >= 35 and p.Fov <= 70)
 			check(cls .. " : remplissage dans [0,8 ; 1]", p.Fill >= 0.8 and p.Fill <= 1)
 			check(cls .. " : rotation lente <= 6 degres", p.Swing >= 0 and p.Swing <= HubCamera.MaxSwing)
@@ -188,10 +178,7 @@ for _, sc in ipairs(SCREENS) do
 		-- elevation reelle (de la pose)
 		local rel = { pose.Position.x - pose.Look.x, pose.Position.y - pose.Look.y, pose.Position.z - pose.Look.z }
 		local elev = math.deg(math.atan2(rel[2], math.sqrt(rel[1] ^ 2 + rel[3] ^ 2)))
-		local lo, hi = 28, 38 + 8 -- paysage : 28-38, +8 si une piece oblige a monter (PitchRetry)
-		if not LANDSCAPE[cls] then
-			lo, hi = 38, 45 + 8
-		end
+		local lo, hi = 35, 35 + 8 -- angle de base 35 degres, +8 si une piece oblige a monter (PitchRetry)
 		check(
 			tag .. string.format(" : elevation %.1f dans [%d, %d]", elev, lo, hi),
 			elev >= lo - 0.1 and elev <= hi + 0.1
@@ -398,8 +385,8 @@ end
 do
 	local client = fs.readFile("src/StarterPlayer/StarterPlayerScripts/WildRushClient.client.lua")
 	check(
-		"client : cadrage dans la zone libre",
-		client:find("Free = hubState.layout and HudLayout.hubFree(hubState.layout)", 1, true) ~= nil
+		"client : bateau centre sur l'ecran (angle de base, pas de zone libre)",
+		client:find("Free = nil,", 1, true) ~= nil
 	)
 	check("client : parcelles du bateau transmises", client:find("Slots = hubState.slots", 1, true) ~= nil)
 	check(
@@ -428,7 +415,7 @@ do
 	check("HubZoo : source du cadrage transmise au releve", zoo:find("Frame = state.FrameFn", 1, true) ~= nil)
 	check("ZooHerd : cap des animaux articules = profil PC", ZooHerd.CameraYawDeg == HubCamera.Profile.Desktop.Yaw)
 	local cp = ZooHerd.cameraPoint({ cx = 0, cz = 0, span = 100 })
-	check("ZooHerd : point camera du cote +X +Z", cp.x > 0 and cp.z > 0)
+	check("ZooHerd : point camera du cote +Z (de face)", math.abs(cp.x) < 1e-6 and cp.z > 0)
 end
 
 print(string.format("angleBateau : %d OK, %d echec(s)", passed, failed))

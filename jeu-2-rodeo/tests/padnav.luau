@@ -112,7 +112,13 @@ local nav = PadNav.new({
 
 -- 1. utilitaires purs
 check("isGamepad : Gamepad1", PadNav.isGamepad("Enum.UserInputType.Gamepad1"))
-check("isGamepad : souris / tactile / clavier = non", not PadNav.isGamepad("Enum.UserInputType.MouseButton1") and not PadNav.isGamepad("Enum.UserInputType.Touch") and not PadNav.isGamepad("Enum.UserInputType.Keyboard") and not PadNav.isGamepad(nil))
+check(
+	"isGamepad : souris / tactile / clavier = non",
+	not PadNav.isGamepad("Enum.UserInputType.MouseButton1")
+		and not PadNav.isGamepad("Enum.UserInputType.Touch")
+		and not PadNav.isGamepad("Enum.UserInputType.Keyboard")
+		and not PadNav.isGamepad(nil)
+)
 check("usable : bouton visible dans un ScreenGui actif", PadNav.usable(play))
 check("usable : parent cache = non", not PadNav.usable(retry))
 check("usable : detache = non", not PadNav.usable(node("TextButton", "Lost", nil)))
@@ -208,7 +214,10 @@ end) and broken.deps.GuiService.SelectedObject == nil)
 -- 10. le client ne s'en sert qu'a travers une table (aucune locale racine ajoutee) et branche les contextes attendus
 local fs = require("@lune/fs")
 local client = fs.readFile("src/StarterPlayer/StarterPlayerScripts/WildRushClient.client.lua")
-check("client : PadNav charge sans locale racine", client:find("\nlocal PadNav") == nil and client:find("PadNav", 1, true) ~= nil)
+check(
+	"client : PadNav charge sans locale racine",
+	client:find("\nlocal PadNav") == nil and client:find("PadNav", 1, true) ~= nil
+)
 for _, ctx in ipairs({ '"hub"', '"end"', '"revive"', '"zoo"', '"shop"', '"missions"', '"map"', '"panel"' }) do
 	check("client : contexte manette " .. ctx, client:find(ctx, 1, true) ~= nil)
 end

@@ -20,7 +20,10 @@ do
 	local D = 0.6
 	check("courbe : nulle a t = 0", LandingPose.curve(0, D) == 0)
 	check("courbe : nulle a la fin", LandingPose.curve(D, D) == 0 and LandingPose.curve(D + 1, D) == 0)
-	check("courbe : nulle avant le debut et pour une entree invalide", LandingPose.curve(-0.1, D) == 0 and LandingPose.curve(0 / 0, D) == 0)
+	check(
+		"courbe : nulle avant le debut et pour une entree invalide",
+		LandingPose.curve(-0.1, D) == 0 and LandingPose.curve(0 / 0, D) == 0
+	)
 	local peak, peakT, minV, maxJump = -1, 0, 1, 0
 	local prev = 0
 	for i = 1, 600 do
@@ -49,7 +52,10 @@ do
 	local out = LandingPose.step(s, 1 / 60, false)
 	check("etat : sans monture visible, rien n'est joue (repli)", out.Active == false and s.Pending == "cannon")
 	out = LandingPose.step(s, 1 / 60, true)
-	check("etat : la monture visible demarre l'animation (Started une fois)", out.Active and out.Started and out.Dust == 1)
+	check(
+		"etat : la monture visible demarre l'animation (Started une fois)",
+		out.Active and out.Started and out.Dust == 1
+	)
 	out = LandingPose.step(s, 1 / 60, true)
 	check("etat : Started ne revient pas", out.Started == false and out.Dust == 0)
 	check("etat : doublon rapproche ignore (remote + detection)", LandingPose.request(s, "mount") == false)
@@ -70,7 +76,10 @@ do
 	for _ = 1, 70 do
 		LandingPose.step(s, 1 / 60, false)
 	end
-	check("etat : demande sans monture expiree apres 1 s", s.Pending == nil and LandingPose.step(s, 1 / 60, true).Active == false)
+	check(
+		"etat : demande sans monture expiree apres 1 s",
+		s.Pending == nil and LandingPose.step(s, 1 / 60, true).Active == false
+	)
 	-- une demande plus forte remplace une plus faible en attente, jamais l'inverse
 	LandingPose.request(s, "remount")
 	check("etat : demande plus forte retenue", LandingPose.request(s, "cannon") and s.Pending == "cannon")
@@ -83,9 +92,15 @@ do
 	local k = LandingPose.Kinds
 	check("especes : canon > animal > retour en selle", k.cannon.Amp > k.mount.Amp and k.mount.Amp > k.remount.Amp)
 	check("especes : nom inconnu = atterrissage sur animal", LandingPose.kind("???") == k.mount)
-	check("amplitudes : cavalier jamais sorti de la selle (< 1 stud au total)", LandingPose.MountDrop + LandingPose.RiderDrop < 1)
+	check(
+		"amplitudes : cavalier jamais sorti de la selle (< 1 stud au total)",
+		LandingPose.MountDrop + LandingPose.RiderDrop < 1
+	)
 	local c = LandingPose.crouch(1)
-	check("rig : pattes avant vers l'avant, arriere vers l'arriere, tete basse", c.LegFL > 0 and c.LegBL < 0 and c.Head < 0)
+	check(
+		"rig : pattes avant vers l'avant, arriere vers l'arriere, tete basse",
+		c.LegFL > 0 and c.LegBL < 0 and c.Head < 0
+	)
 	check("rig : poids nul = aucune flexion", next(LandingPose.crouch(0)) == nil)
 	check("rig : poids borne", LandingPose.crouch(5).LegFL == LandingPose.CrouchAngles.LegFL)
 end
@@ -100,12 +115,24 @@ do
 	-- la cible de camera (Focus) est posee AVANT l'application des decalages d'atterrissage
 	local focusAt = ride:find("self.Focus = { x = rx", 1, true)
 	local landAt = ride:find("LandingPose.step(self.Land, dt, true)", 1, true)
-	check("RideFX : Focus de camera calcule avant l'atterrissage", focusAt ~= nil and landAt ~= nil and focusAt < landAt)
+	check(
+		"RideFX : Focus de camera calcule avant l'atterrissage",
+		focusAt ~= nil and landAt ~= nil and focusAt < landAt
+	)
 	check("RideFX : la compression change le pivot de la monture", ride:find("my - land.MountDrop", 1, true) ~= nil)
-	check("RideFX : la cabre du changement de monture est remplacee a l'atterrissage", ride:find("not (self.Land.Pending or LandingPose.active(self.Land))", 1, true) ~= nil)
-	check("client : Mounted, Remount, Cannon et Revived declenchent l'atterrissage", select(2, client:gsub('landing%("', "")) >= 4)
+	check(
+		"RideFX : la cabre du changement de monture est remplacee a l'atterrissage",
+		ride:find("not (self.Land.Pending or LandingPose.active(self.Land))", 1, true) ~= nil
+	)
+	check(
+		"client : Mounted, Remount, Cannon et Revived declenchent l'atterrissage",
+		select(2, client:gsub('landing%("', "")) >= 4
+	)
 	local cannonBlock = client:match('action == "Cannon" then(.-)elseif action ==') or ""
-	check("client : bloc Cannon sans shake ni Burst", cannonBlock ~= "" and not cannonBlock:find("shake", 1, true) and not cannonBlock:find("Burst", 1, true))
+	check(
+		"client : bloc Cannon sans shake ni Burst",
+		cannonBlock ~= "" and not cannonBlock:find("shake", 1, true) and not cannonBlock:find("Burst", 1, true)
+	)
 	check("AnimalAnimator : flexion par l'attribut local WRLand", anim:find('GetAttribute("WRLand")', 1, true) ~= nil)
 	check("serveur : n'ecrit jamais WRLand (attribut client, aucun cout reseau)", server:find("WRLand", 1, true) == nil)
 	check("serveur : rebond SwitchTime inchange", server:find("lift = math.sin(math.pi * s) * 2", 1, true) ~= nil)

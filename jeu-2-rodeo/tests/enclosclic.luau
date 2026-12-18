@@ -481,7 +481,10 @@ do
 	check("fermeture : plus de surbrillance", w.sel.highlight.Enabled == false and w.sel.opened == nil)
 	w.sel.scanT = 0
 	w.sel:Step(0.1)
-	check("variante vue : pas de NOUVEAU au rescan", dore:FindFirstChild(PenSelect.LABEL) == nil and not anyBillboard(dore))
+	check(
+		"variante vue : pas de NOUVEAU au rescan",
+		dore:FindFirstChild(PenSelect.LABEL) == nil and not anyBillboard(dore)
+	)
 
 	-- toucher : enclos verrouille et parcelle libre
 	local locked = tap(w, 200, 90, "Touch", 0.15)
@@ -627,7 +630,8 @@ do
 	check(
 		"T4 : PenSelect ne cree plus aucune etiquette 3D (BillboardGui) ; NewBadge course intact",
 		pen:find("BillboardGui", 1, true) == nil
-			and fs.readFile("src/StarterPlayer/StarterPlayerScripts/NewBadge.lua"):find("BillboardGui", 1, true) ~= nil
+			and fs.readFile("src/StarterPlayer/StarterPlayerScripts/NewBadge.lua"):find("BillboardGui", 1, true)
+				~= nil
 	)
 	check(
 		"rayon filtre Include sur le dossier des pieces de selection",

@@ -64,7 +64,10 @@ for _, line in ipairs(pack.Perks) do
 		hasDecor = true
 	end
 end
-check("Pack Premier Rodeo : ligne decoration si et seulement si ZOO_TABS_ADVANCED", hasDecor == Launch.on("ZOO_TABS_ADVANCED"))
+check(
+	"Pack Premier Rodeo : ligne decoration si et seulement si ZOO_TABS_ADVANCED",
+	hasDecor == Launch.on("ZOO_TABS_ADVANCED")
+)
 check("Pack Premier Rodeo : toujours en vente (pieces + Mule visibles)", ShopCatalog.onSale(pack))
 check("catalogue valide", #ShopCatalog.validate() == 0)
 

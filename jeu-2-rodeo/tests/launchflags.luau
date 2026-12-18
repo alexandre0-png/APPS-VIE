@@ -77,8 +77,14 @@ do
 	local client = fs.readFile("src/StarterPlayer/StarterPlayerScripts/WildRushClient.client.lua")
 	local server = fs.readFile("src/ServerScriptService/WildRushServer.server.lua")
 	local serverPause = server:find('createRemote%("Pause"') ~= nil
-	check("PAUSE_BUTTON = false tant que le serveur n'a pas de remote Pause", serverPause or Launch.Flags.PAUSE_BUTTON == false)
-	check("client : le bouton pause n'est jamais rendu visible en dur", client:find("pauseButton%.Visible%s*=%s*true") == nil)
+	check(
+		"PAUSE_BUTTON = false tant que le serveur n'a pas de remote Pause",
+		serverPause or Launch.Flags.PAUSE_BUTTON == false
+	)
+	check(
+		"client : le bouton pause n'est jamais rendu visible en dur",
+		client:find("pauseButton%.Visible%s*=%s*true") == nil
+	)
 	check("client : le bouton pause suit le drapeau PAUSE_BUTTON", client:find('Pause%s*=%s*"PAUSE_BUTTON"') ~= nil)
 end
 

@@ -2207,9 +2207,7 @@ do
 			services.MarketplaceService = nil
 			check(
 				"revive : REPRENDRE envoie « ReviveBuy » avant la fenetre d'achat",
-				runLog[#runLog][1] == "ReviveBuy"
-					and #prompts == 1
-					and prompts[1][2] == 123
+				runLog[#runLog][1] == "ReviveBuy" and #prompts == 1 and prompts[1][2] == 123
 			)
 			UpdateRemote.OnClientEvent:Fire("ReviveWait", { Seconds = 30, Buying = true })
 			advance(0.3)
@@ -2218,19 +2216,16 @@ do
 				offer:FindFirstChild("ReviveCount").Text == "30"
 					and offer:FindFirstChild("ReviveSub").Text:find("Achat en cours", 1, true) ~= nil
 			)
-			UpdateRemote.OnClientEvent:Fire(
-				"ReviveOffer",
-				{
-					ProductId = 123,
-					Price = 45,
-					CoinCost = 900,
-					CoinAvailable = false,
-					CoinReason = "solde_insuffisant",
-					Seconds = 7,
-					Max = 3,
-					Left = 3,
-				}
-			)
+			UpdateRemote.OnClientEvent:Fire("ReviveOffer", {
+				ProductId = 123,
+				Price = 45,
+				CoinCost = 900,
+				CoinAvailable = false,
+				CoinReason = "solde_insuffisant",
+				Seconds = 7,
+				Max = 3,
+				Left = 3,
+			})
 			advance(0.05)
 			check("vue v3 : pieces insuffisantes = bouton grise", coinBtn.BackgroundColor3.R < 0.4)
 			check(
@@ -3582,9 +3577,7 @@ do
 		end
 		check(
 			"missions : sortie basique : quotidiennes seules (onglets Hebdomadaires / Succes masques), bannieres d'achat Mule / Pack en vente",
-			pad.Tab_weekly.Visible == false
-				and pad.Tab_missions.Visible == false
-				and padButton("RÉCLAMER") ~= nil
+			pad.Tab_weekly.Visible == false and pad.Tab_missions.Visible == false and padButton("RÉCLAMER") ~= nil
 		)
 		check("missions : croix de fermeture >= 44 px", pad.Close.Size.X.Offset >= 44 and pad.Close.Size.Y.Offset >= 44)
 		-- fonctions rallumees par les seuls drapeaux Launch : le comportement complet reste teste

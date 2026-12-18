@@ -249,10 +249,7 @@ do
 	-- en l'air : un toucher bref commence APRES le decollage suffit pour plonger
 	local tap = T.new("Touch", 300, 600, 1)
 	local fly1 = { Flying = true, FlightStart = 0.9 }
-	check(
-		"en l'air : toucher bref (HoldFlight) = plongeon",
-		not T.ready(tap, 1.02, fly1) and T.ready(tap, 1.07, fly1)
-	)
+	check("en l'air : toucher bref (HoldFlight) = plongeon", not T.ready(tap, 1.02, fly1) and T.ready(tap, 1.07, fly1))
 	T.fire(tap)
 	check("en l'air : ne part qu'une fois", not T.ready(tap, 2, fly1))
 	local early = T.new("Touch", 300, 600, 0.5)

@@ -41,7 +41,10 @@ do
 	check("A : AmbientFauna supprime", not fs.isFile("src/StarterPlayer/StarterPlayerScripts/AmbientFauna.lua"))
 	local client = src("StarterPlayer/StarterPlayerScripts/WildRushClient.client.lua")
 	check("A : client sans faune d'ambiance", client:find("AmbientFauna", 1, true) == nil)
-	check("A : serveur ne copie plus l'oiseau perche", src("ServerScriptService/WildRushServer.server.lua"):find("decorIds.AmbientBird", 1, true) == nil)
+	check(
+		"A : serveur ne copie plus l'oiseau perche",
+		src("ServerScriptService/WildRushServer.server.lua"):find("decorIds.AmbientBird", 1, true) == nil
+	)
 	-- aucun decor de course ne represente un animal (nom de piece ou de recette)
 	local animalWords = { "Vulture", "Buffalo", "Bird", "Herd", "Deer", "Zebra" }
 	local bad = {}
@@ -63,7 +66,10 @@ do
 	local scenery = src("ReplicatedStorage/WildRush/Scenery.lua")
 	check("A : plus de VultureMound dans les plans d'ile", scenery:find('"VultureMound"', 1, true) == nil)
 	-- les seuls modeles d'animaux poses en course viennent de Track (Spawner, scriptes, renforts) et de la monture
-	check("A : Track ne pose plus d'attribut Perch", src("ServerScriptService/Services/Track.lua"):find('"Perch"', 1, true) == nil)
+	check(
+		"A : Track ne pose plus d'attribut Perch",
+		src("ServerScriptService/Services/Track.lua"):find('"Perch"', 1, true) == nil
+	)
 	-- repli procedural : jamais une silhouette noire
 	local dark, fixed, worst = 0, 0, 255
 	for _, v in pairs(Variants.ById) do
@@ -82,9 +88,21 @@ do
 			fixed = -1000 -- une variante lisible ne doit pas etre modifiee
 		end
 	end
-	print(string.format("  A : %d variantes sombres eclaircies pour le repli procedural (pire luminance %.0f)", dark, worst))
-	check("A : repli procedural lisible (luminance >= ReadableMin - 2) pour toutes les variantes", dark > 0 and fixed == dark)
-	check("A : Track colore le repli avec Variants.readable", src("ServerScriptService/Services/Track.lua"):find("Variants.readable(variant)", 1, true) ~= nil)
+	print(
+		string.format(
+			"  A : %d variantes sombres eclaircies pour le repli procedural (pire luminance %.0f)",
+			dark,
+			worst
+		)
+	)
+	check(
+		"A : repli procedural lisible (luminance >= ReadableMin - 2) pour toutes les variantes",
+		dark > 0 and fixed == dark
+	)
+	check(
+		"A : Track colore le repli avec Variants.readable",
+		src("ServerScriptService/Services/Track.lua"):find("Variants.readable(variant)", 1, true) ~= nil
+	)
 	check("A : readable tolere une entree invalide", Variants.readable(nil) == nil and Variants.readable({}) ~= nil)
 end
 
@@ -109,7 +127,10 @@ do
 			local seg = gen:Next()
 			segs += 1
 			for _, a in ipairs(seg.Animals) do
-				table.insert(all, { Z = -a.Z, X = a.X, G = seg.Index * 100 + (a.Group or 0), Name = a.Name, Zone = seg.Zone })
+				table.insert(
+					all,
+					{ Z = -a.Z, X = a.X, G = seg.Index * 100 + (a.Group or 0), Name = a.Name, Zone = seg.Zone }
+				)
 			end
 		end
 		animals += #all
@@ -155,12 +176,22 @@ do
 			end
 		end
 	end
-	print(string.format("  B : %.2f animaux / 150 m (avant 6,19 au niveau 5), au plus %d par %d m (avant 8 par 60 m)", animals / segs, maxWin, C.Window))
+	print(
+		string.format(
+			"  B : %.2f animaux / 150 m (avant 6,19 au niveau 5), au plus %d par %d m (avant 8 par 60 m)",
+			animals / segs,
+			maxWin,
+			C.Window
+		)
+	)
 	check("B : au plus 2 animaux par tranche de Window (~60) m (200 graines, 3 000 m)", windowBad == 0 and maxWin <= 2)
 	check("B : groupes differents a >= InterSpacing (13 studs)", interBad == 0)
 	check("B : jamais deux groupes de front (ecart en profondeur >= LongMin)", frontBad == 0)
 	check("B : especes nouvelles presentes (" .. newSeen .. ")", newSeen > 50)
-	check("B : une seule espece nouvelle visible a la fois (" .. newBad .. " paires d'especes nouvelles dans le champ)", newBad == 0)
+	check(
+		"B : une seule espece nouvelle visible a la fois (" .. newBad .. " paires d'especes nouvelles dans le champ)",
+		newBad == 0
+	)
 	check("B : densite reduite d'au moins 20 %", animals / segs <= 0.8 * 6.19)
 	-- sans table d'especes connues : aucun filtrage (outils, tests, tutoriel)
 	local g1 = Segments.newGenerator(77, AnimalConfig.Animals, GameConfig)
@@ -171,7 +202,10 @@ do
 		same = same and #a.Animals == #b.Animals
 	end
 	check("B : generateur sans Known identique (deterministe)", same)
-	check("B : Track passe les especes capturees au generateur", src("ServerScriptService/Services/Track.lua"):find("{ Known = self.Known }", 1, true) ~= nil)
+	check(
+		"B : Track passe les especes capturees au generateur",
+		src("ServerScriptService/Services/Track.lua"):find("{ Known = self.Known }", 1, true) ~= nil
+	)
 end
 
 -- C. FLUIDITE --------------------------------------------------------------------------------------------------------------
@@ -233,9 +267,20 @@ do
 			end
 		end
 	end
-	print(string.format("  C1 : pas par image irregulier : %.2f studs (avant %.2f) ; ecart a la pose reelle <= %.2f studs ; %.1f instantanes / s", worstNew, worstOld, worstLag, snaps / (40 * 8)))
+	print(
+		string.format(
+			"  C1 : pas par image irregulier : %.2f studs (avant %.2f) ; ecart a la pose reelle <= %.2f studs ; %.1f instantanes / s",
+			worstNew,
+			worstOld,
+			worstLag,
+			snaps / (40 * 8)
+		)
+	)
 	check("C1 : avant, la pose repliquee sautait (> 0,5 stud d'irregularite par image)", worstOld > 0.5)
-	check("C1 : apres, pas par image regulier (ecart < 0,25 stud, >= 3 fois moins)", worstNew < 0.25 and worstNew * 3 <= worstOld)
+	check(
+		"C1 : apres, pas par image regulier (ecart < 0,25 stud, >= 3 fois moins)",
+		worstNew < 0.25 and worstNew * 3 <= worstOld
+	)
 	check("C1 : position affichee fidele (<= 2 studs de la pose serveur)", worstLag <= 2)
 	check("C1 : <= 12 instantanes par seconde et par animal", snaps / (40 * 8) <= 12)
 	-- reapparition : saut net, pas de glissement de 50 studs
@@ -252,7 +297,10 @@ do
 		_, _, zEnd = WildSync.sample(v2, k / 60, 1 / 60)
 	end
 	check("C1 : sans instantane, l'animal s'arrete (extrapolation bornee)", zEnd > -(10 * WildSync.MaxExtrap) - 1)
-	check("C1 : tangage d'oiseau borne", math.abs(WildSync.pitchFromVy(99, WildMotion.CONFIG)) <= WildMotion.CONFIG.FlyPitch + 1e-9)
+	check(
+		"C1 : tangage d'oiseau borne",
+		math.abs(WildSync.pitchFromVy(99, WildMotion.CONFIG)) <= WildMotion.CONFIG.FlyPitch + 1e-9
+	)
 	check("C1 : WildSync.due respecte MaxRate", not WildSync.due(WildSync.sent(nil, 1, 0, 0, 0), 1.01, 50, 0, 0))
 end
 
@@ -272,7 +320,8 @@ do
 	w.fire(w.Remotes.Run, p)
 	w.advance(40) -- montee en regime (segments poses, caches d'animaux remplis)
 	local c = w.counters
-	local a = { New = c.New, Destroy = c.Destroy, PivotWild = c.PivotWild, WS = c.AttrBy.WS or 0, WV = c.AttrBy.WV or 0 }
+	local a =
+		{ New = c.New, Destroy = c.Destroy, PivotWild = c.PivotWild, WS = c.AttrBy.WS or 0, WV = c.AttrBy.WV or 0 }
 	local hud0 = #w.events(p, "Hud")
 	local t0 = w.now()
 	w.advance(20)
@@ -292,7 +341,19 @@ do
 	local before = 1210 * WildSync.BytesCFrame
 	local after = pivots * WildSync.BytesCFrame + snaps * WildSync.BytesAttr
 	local hudRate = (#w.events(p, "Hud") - hud0) / dt
-	print(string.format("  C2 : %d sauvages ; PivotTo sauvages %.0f / s (avant 1 210) ; instantanes %.0f attributs / s ; ~%.1f Ko/s (avant ~%.1f) ; creations %.1f / s (avant 11,5) ; destructions %.1f / s ; Hud %.1f / s", wild, pivots, snaps, after / 1000, before / 1000, news, destroys, hudRate))
+	print(
+		string.format(
+			"  C2 : %d sauvages ; PivotTo sauvages %.0f / s (avant 1 210) ; instantanes %.0f attributs / s ; ~%.1f Ko/s (avant ~%.1f) ; creations %.1f / s (avant 11,5) ; destructions %.1f / s ; Hud %.1f / s",
+			wild,
+			pivots,
+			snaps,
+			after / 1000,
+			before / 1000,
+			news,
+			destroys,
+			hudRate
+		)
+	)
 	check("C2 : course en cours pendant la mesure", #w.events(p, "RunEnded") == 0 and wild > 5)
 	check("C2 : plus aucun PivotTo serveur d'animal sauvage en regime etabli", pivots == 0)
 	check("C2 : instantanes <= 2 attributs x 12 Hz par animal", snaps <= wild * 2 * 12)
@@ -311,7 +372,13 @@ end
 
 -- C3. Budgets client (AnimLod, boucles d'image, decor, effets) et sources.
 do
-	check("C3 : rigs animes <= 20 PC / 10 mobile, 60 Hz <= 14 / 6", AnimLod.maxActive(false) <= 20 and AnimLod.maxActive(true) <= 10 and AnimLod.maxFull(false) <= 14 and AnimLod.maxFull(true) <= 6)
+	check(
+		"C3 : rigs animes <= 20 PC / 10 mobile, 60 Hz <= 14 / 6",
+		AnimLod.maxActive(false) <= 20
+			and AnimLod.maxActive(true) <= 10
+			and AnimLod.maxFull(false) <= 14
+			and AnimLod.maxFull(true) <= 6
+	)
 	check("C3 : aucun rig anime au-dela de 120 studs", AnimLod.FAR <= 120 and AnimLod.plan({ 121 })[1].Interval == nil)
 	local dists = {}
 	for i = 1, 30 do
@@ -327,8 +394,14 @@ do
 			prev = e.Interval
 		end
 	end
-	check("C3 : 30 animaux proches => " .. n .. " rigs animes (<= 20), cadence decroissante avec la distance", n <= 20 and decreasing)
-	check("C3 : budget de modele attendu du lot detail : <= 80 pieces, <= 3 500 triangles", AnimLod.ModelParts == 80 and AnimLod.ModelTris == 3500)
+	check(
+		"C3 : 30 animaux proches => " .. n .. " rigs animes (<= 20), cadence decroissante avec la distance",
+		n <= 20 and decreasing
+	)
+	check(
+		"C3 : budget de modele attendu du lot detail : <= 80 pieces, <= 3 500 triangles",
+		AnimLod.ModelParts == 80 and AnimLod.ModelTris == 3500
+	)
 	-- boucles d'image du client
 	local loops = 0
 	for _, f in ipairs(fs.readDir("src/StarterPlayer/StarterPlayerScripts")) do
@@ -347,19 +420,44 @@ do
 	check("C3 : boucles d'image <= 6 (WildView reutilise celle d'AnimalAnimator)", loops <= 6)
 	local animator = src("StarterPlayer/StarterPlayerScripts/AnimalAnimator.lua")
 	local view = src("StarterPlayer/StarterPlayerScripts/WildView.lua")
-	check("C3 : WildView sans connexion propre", view:find(":Connect(function", 1, true) == nil or view:find("RenderStepped", 1, true) == nil)
-	check("C3 : AnimalAnimator avance WildView et compte les images", animator:find("WildView.step", 1, true) ~= nil and animator:find("PerfStats.frame", 1, true) ~= nil)
+	check(
+		"C3 : WildView sans connexion propre",
+		view:find(":Connect(function", 1, true) == nil or view:find("RenderStepped", 1, true) == nil
+	)
+	check(
+		"C3 : AnimalAnimator avance WildView et compte les images",
+		animator:find("WildView.step", 1, true) ~= nil and animator:find("PerfStats.frame", 1, true) ~= nil
+	)
 	check("C3 : rigs hors champ figes (projection camera)", animator:find("WorldToViewportPoint", 1, true) ~= nil)
 	local track = src("ServerScriptService/Services/Track.lua")
-	check("C3 : Track publie des instantanes WildSync (plus de PivotTo par image)", track:find("WildSync.due", 1, true) ~= nil and track:find("a.Model:PivotTo(CFrame.new(self.Origin + Vector3.new(a.X, y, a.Z))", 1, true) == nil)
-	check("C3 : modeles d'animaux recycles par rang de variante", track:find('variant.Id .. ":" .. rank', 1, true) ~= nil)
+	check(
+		"C3 : Track publie des instantanes WildSync (plus de PivotTo par image)",
+		track:find("WildSync.due", 1, true) ~= nil
+			and track:find("a.Model:PivotTo(CFrame.new(self.Origin + Vector3.new(a.X, y, a.Z))", 1, true) == nil
+	)
+	check(
+		"C3 : modeles d'animaux recycles par rang de variante",
+		track:find('variant.Id .. ":" .. rank', 1, true) ~= nil
+	)
 	local server = src("ServerScriptService/WildRushServer.server.lua")
-	check("C3 : fantome de monture repris (plus de Clone / Destroy a chaque saut)", server:find("run.Ghosts[run.Mount]", 1, true) ~= nil and server:find("runaway.Model:Destroy()", 1, true) == nil)
+	check(
+		"C3 : fantome de monture repris (plus de Clone / Destroy a chaque saut)",
+		server:find("run.Ghosts[run.Mount]", 1, true) ~= nil and server:find("runaway.Model:Destroy()", 1, true) == nil
+	)
 	-- decor : herbes dans le champ seulement, oiseaux sans ecriture de couleur par image, budgets inchanges
-	check("C3 : herbes <= 30 touffes a <= 12 Hz, hors champ ignorees", Scenery.Sway.Limit <= 30 and Scenery.Sway.Hz <= 12 and Scenery.Sway.Behind <= 72)
+	check(
+		"C3 : herbes <= 30 touffes a <= 12 Hz, hors champ ignorees",
+		Scenery.Sway.Limit <= 30 and Scenery.Sway.Hz <= 12 and Scenery.Sway.Behind <= 72
+	)
 	local scen = src("StarterPlayer/StarterPlayerScripts/SceneryClient.lua")
-	check("C3 : oiseaux recolores au changement de zone seulement", scen:find("local recolor = birds.Zone ~= zone", 1, true) ~= nil)
-	check("C3 : budgets de decor 600 / 180 tenus", Scenery.Budgets.High.Parts <= 600 and Scenery.Budgets.Low.Parts <= 180)
+	check(
+		"C3 : oiseaux recolores au changement de zone seulement",
+		scen:find("local recolor = birds.Zone ~= zone", 1, true) ~= nil
+	)
+	check(
+		"C3 : budgets de decor 600 / 180 tenus",
+		Scenery.Budgets.High.Parts <= 600 and Scenery.Budgets.Low.Parts <= 180
+	)
 	-- ligne [Perf]
 	local ps = PerfStats.new()
 	for k = 1, 300 do
@@ -369,8 +467,14 @@ do
 	local line = PerfStats.format(sum, { Wild = 12, Rigs = 9, RigsFull = 6, Parts = 410, Particles = 30 })
 	print("  C3 : " .. line)
 	check("C3 : [Perf] moyenne et minimum sur 5 s", math.abs(sum.MinFps - 20) < 0.01 and sum.Fps > 50 and sum.Fps < 60)
-	check("C3 : [Perf] ligne lisible", line:find("[Perf] fps", 1, true) == 1 and line:find("sauvages 12", 1, true) ~= nil)
-	check("C3 : RenderDiag imprime [Perf] pendant toute la course", src("StarterPlayer/StarterPlayerScripts/RenderDiag.lua"):find("perfLine", 1, true) ~= nil)
+	check(
+		"C3 : [Perf] ligne lisible",
+		line:find("[Perf] fps", 1, true) == 1 and line:find("sauvages 12", 1, true) ~= nil
+	)
+	check(
+		"C3 : RenderDiag imprime [Perf] pendant toute la course",
+		src("StarterPlayer/StarterPlayerScripts/RenderDiag.lua"):find("perfLine", 1, true) ~= nil
+	)
 	check("C3 : tampon [Perf] borne (circulaire)", ps.N <= PerfStats.MaxFrames)
 end
 

@@ -63,7 +63,10 @@ do
 	)
 	check("jour 1 : drapeaux poses", s.calendar.rewarded["1"] == true and s.calendar.claimed["1"] == true)
 	local again = RC.claim(s, 1, T0 + 120, { mult = 1 })
-	check("pas de double reclamation", not again.ok and again.reason == "already_claimed" and s.inventory.fence_wood == 1)
+	check(
+		"pas de double reclamation",
+		not again.ok and again.reason == "already_claimed" and s.inventory.fence_wood == 1
+	)
 	check("jour futur refuse", RC.claim(s, 2, T0 + 180).reason == "not_yet")
 	check(
 		"jour invalide refuse (0, 31, 1.5, NaN, texte)",
@@ -77,7 +80,8 @@ do
 	check("multiplicateur d'ile : 40 x 2,5 = 100", RC.claim(fresh(), 1, T0, { mult = 2.5 }).gained == 100)
 	check(
 		"multiplicateur hostile borne a 10, NaN = 1",
-		RC.claim(fresh(), 1, T0, { mult = 1e9 }).gained == 400 and RC.claim(fresh(), 1, T0, { mult = 0 / 0 }).gained == 40
+		RC.claim(fresh(), 1, T0, { mult = 1e9 }).gained == 400
+			and RC.claim(fresh(), 1, T0, { mult = 0 / 0 }).gained == 40
 	)
 	-- jour sans decor offert (jour 2 : palmier vendu en pieces) : seulement les pieces, aucun achat
 	local s2 = fresh()
@@ -164,11 +168,17 @@ do
 		RC.claim(s, 30, T0 + 59 * DAY + 10).ok and s.inventory.deco_cycle_day30 == 1
 	)
 	local v = RC.view(s, now, 1)
-	check("vue : cycle 2, jour 1 aujourd'hui", v.Cycle == 2 and v.Today == 1 and v.Days[1].Today and v.Days[1].Status == "claimed")
+	check(
+		"vue : cycle 2, jour 1 aujourd'hui",
+		v.Cycle == 2 and v.Today == 1 and v.Days[1].Today and v.Days[1].Status == "claimed"
+	)
 	check("vue : jours futurs verrouilles", v.Days[2].Status == "locked" and v.Days[30].Status == "locked")
 	local long = fresh()
 	long.inventory.lamp = 3
-	check("longue absence (100 j) : jour 1 du cycle 4, inventaire intact", RC.view(long, T0 + 100 * DAY, 1).Cycle == 4 and long.inventory.lamp == 3)
+	check(
+		"longue absence (100 j) : jour 1 du cycle 4, inventaire intact",
+		RC.view(long, T0 + 100 * DAY, 1).Cycle == 4 and long.inventory.lamp == 3
+	)
 end
 
 -- 5. HORLOGE QUI RECULE ----------------------------------------------------------------------------------------------
@@ -223,7 +233,10 @@ do
 	for _, e in ipairs(ZooData.Calendar) do
 		if e.Robux then
 			robuxDays += 1
-			check("jour " .. e.Day .. " (Robux) : Sale = false, aucune cle, non offert", e.Sale == false and e.ProductKey == nil and e.Free == false)
+			check(
+				"jour " .. e.Day .. " (Robux) : Sale = false, aucune cle, non offert",
+				e.Sale == false and e.ProductKey == nil and e.Free == false
+			)
 		end
 	end
 	check("le catalogue contient bien des jours Robux (masques)", robuxDays >= 1)
@@ -249,7 +262,10 @@ do
 	end
 	check("vue du zoo : aucune offre Robux exposee (" .. tostring(leak) .. ")", leak == nil)
 	local r6 = RC.claim(s, 6, T0 + 20 * DAY, { mult = 1 })
-	check("jour 6 (decor Robux) : pieces seules, jamais le Sol dore", r6.ok and r6.item == nil and s.inventory.floor_gold == nil)
+	check(
+		"jour 6 (decor Robux) : pieces seules, jamais le Sol dore",
+		r6.ok and r6.item == nil and s.inventory.floor_gold == nil
+	)
 	check(
 		"achat en pieces d'une offre Robux toujours refuse",
 		Calendar.buy(s, 6, 1e9, T0 + 20 * DAY).reason == "robux_only"
@@ -257,17 +273,28 @@ do
 	local ui = fs.readFile("src/StarterPlayer/StarterPlayerScripts/CalendarUI.lua")
 	check(
 		"panneau : aucune invite d'achat (MarketplaceService, Prompt*, R$)",
-		ui:find("MarketplaceService", 1, true) == nil and ui:find("Prompt", 1, true) == nil and ui:find("R$", 1, true) == nil
+		ui:find("MarketplaceService", 1, true) == nil
+			and ui:find("Prompt", 1, true) == nil
+			and ui:find("R$", 1, true) == nil
 	)
-	check("panneau : aucun tirage aleatoire", ui:find("math.random", 1, true) == nil and ui:find("Random.new", 1, true) == nil)
+	check(
+		"panneau : aucun tirage aleatoire",
+		ui:find("math.random", 1, true) == nil and ui:find("Random.new", 1, true) == nil
+	)
 	local rc = fs.readFile("src/ReplicatedStorage/WildRush/ReturnCalendar.lua")
-	check("logique : deterministe (aucun math.random / rng)", rc:find("math.random", 1, true) == nil and rc:find("rng", 1, true) == nil)
+	check(
+		"logique : deterministe (aucun math.random / rng)",
+		rc:find("math.random", 1, true) == nil and rc:find("rng", 1, true) == nil
+	)
 end
 
 -- 8. PLAFOND ECONOMIQUE -----------------------------------------------------------------------------------------------
 do
 	local maxBase = RC.cycleMaxBase()
-	check("cycle complet (series comprises) <= " .. RC.MAX_CYCLE_BASE .. " pieces de base (" .. maxBase .. ")", maxBase <= RC.MAX_CYCLE_BASE)
+	check(
+		"cycle complet (series comprises) <= " .. RC.MAX_CYCLE_BASE .. " pieces de base (" .. maxBase .. ")",
+		maxBase <= RC.MAX_CYCLE_BASE
+	)
 	-- simulation : 120 jours reclames chaque jour, plus gros gain sur 30 jours consecutifs et par reclamation
 	local s = fresh()
 	local gains, maxClaim = {}, 0
@@ -293,7 +320,10 @@ do
 		worst = math.max(worst, w)
 	end
 	check("simulation 120 j : pire fenetre de 30 jours <= borne calculee (" .. worst .. ")", worst <= maxBase)
-	check("une reclamation <= " .. RC.MAX_CLAIM_BASE .. " pieces de base (" .. maxClaim .. ")", maxClaim <= RC.MAX_CLAIM_BASE)
+	check(
+		"une reclamation <= " .. RC.MAX_CLAIM_BASE .. " pieces de base (" .. maxClaim .. ")",
+		maxClaim <= RC.MAX_CLAIM_BASE
+	)
 	-- jamais assez pour contourner le prix des zones : un cycle au multiplicateur de l'ile <= 60 % de la zone suivante
 	local islandZone = { "Savanna", "Jungle", "Glacier", "Polar", "Olympus" }
 	for rank = 1, #Hub.Zones - 1 do
@@ -307,7 +337,10 @@ do
 	end
 	-- un jour normal ne vaut pas plus qu'une course Savane de debutant (~146 pieces, tools/economy_sim.py)
 	check("jour normal (40) < une course de debutant (146)", ZooData.CalendarRewardBase < 146)
-	check("plafond par reclamation < garde-fou d'une course (Economy.MaxCoinsPerRunBase)", RC.MAX_CLAIM_BASE < Economy.CONFIG.MaxCoinsPerRunBase)
+	check(
+		"plafond par reclamation < garde-fou d'une course (Economy.MaxCoinsPerRunBase)",
+		RC.MAX_CLAIM_BASE < Economy.CONFIG.MaxCoinsPerRunBase
+	)
 end
 
 -- 9. ACTION SERVEUR returnClaim (montants du serveur uniquement) -------------------------------------------------------
@@ -318,38 +351,84 @@ do
 		{ action = "returnClaim", day = 1, gained = 1e9, coins = 1e9, mult = 99 },
 		{ coins = 10, now = T0 + 5, rng = ZooState.rng(2), rewardMult = 1.4 }
 	)
-	check("returnClaim : montant serveur (40 x 1,4 = 56), client ignore", res.ok and res.gained == 56 and res.coins == 66)
+	check(
+		"returnClaim : montant serveur (40 x 1,4 = 56), client ignore",
+		res.ok and res.gained == 56 and res.coins == 66
+	)
 	check("returnClaim : recu d'annulation fourni au serveur", type(res.receipt) == "table" and res.receipt.day == 1)
-	local again = Actions.handle(s, { action = "returnClaim", day = 1 }, { coins = 66, now = T0 + 9, rng = ZooState.rng(2) })
+	local again = Actions.handle(
+		s,
+		{ action = "returnClaim", day = 1 },
+		{ coins = 66, now = T0 + 9, rng = ZooState.rng(2) }
+	)
 	check("returnClaim deux fois : refuse, solde inchange", not again.ok and again.coins == 66)
-	check("returnClaim : solde plafonne", Actions.handle(fresh(), { action = "returnClaim", day = 1 }, { coins = ZooState.MAX_COINS, now = T0, rng = ZooState.rng(2) }).coins == ZooState.MAX_COINS)
+	check(
+		"returnClaim : solde plafonne",
+		Actions.handle(
+			fresh(),
+			{ action = "returnClaim", day = 1 },
+			{ coins = ZooState.MAX_COINS, now = T0, rng = ZooState.rng(2) }
+		).coins == ZooState.MAX_COINS
+	)
 	local svc = fs.readFile("src/ServerScriptService/Services/ZooService.lua")
-	check("serveur : returnClaim soumis au verrou de session (canCredit)", svc:find("returnClaim = true", 1, true) ~= nil and svc:find("DataService.canCredit(player)", 1, true) ~= nil)
-	check("serveur : ecriture avant credit, annulation exacte si echec", svc:find("ReturnCalendar.undo(rec.State, result.receipt)", 1, true) ~= nil)
-	check("serveur : cadence propre au calendrier", svc:find("ReturnCalendar.CLAIM_INTERVAL", 1, true) ~= nil and RC.CLAIM_INTERVAL >= 0.5)
+	check(
+		"serveur : returnClaim soumis au verrou de session (canCredit)",
+		svc:find("returnClaim = true", 1, true) ~= nil and svc:find("DataService.canCredit(player)", 1, true) ~= nil
+	)
+	check(
+		"serveur : ecriture avant credit, annulation exacte si echec",
+		svc:find("ReturnCalendar.undo(rec.State, result.receipt)", 1, true) ~= nil
+	)
+	check(
+		"serveur : cadence propre au calendrier",
+		svc:find("ReturnCalendar.CLAIM_INTERVAL", 1, true) ~= nil and RC.CLAIM_INTERVAL >= 0.5
+	)
 	check("serveur : pastille calculee par le serveur", svc:find("function ZooService.calendarBadge", 1, true) ~= nil)
 end
 
 -- 10. SAUVEGARDES ----------------------------------------------------------------------------------------------------------
 do
 	-- ancienne sauvegarde (champ calendar sans serie)
-	local old = { version = ZooState.VERSION, calendar = { start = T0, cycle = 1, claimed = { ["1"] = true }, rewarded = { ["1"] = true } } }
+	local old = {
+		version = ZooState.VERSION,
+		calendar = { start = T0, cycle = 1, claimed = { ["1"] = true }, rewarded = { ["1"] = true } },
+	}
 	local s = ZooSave.deserialize(old, T0 + DAY + 5)
-	check("ancienne sauvegarde : chargee, serie a 0", s.calendar.streak == 0 and s.calendar.lastDay == 0 and s.calendar.lastAt == 0)
-	check("ancienne sauvegarde : jour 1 deja pris, jour 2 reclamable", RC.claim(s, 1, T0 + DAY + 5).reason == "already_claimed" and RC.claim(s, 2, T0 + DAY + 6).ok)
+	check(
+		"ancienne sauvegarde : chargee, serie a 0",
+		s.calendar.streak == 0 and s.calendar.lastDay == 0 and s.calendar.lastAt == 0
+	)
+	check(
+		"ancienne sauvegarde : jour 1 deja pris, jour 2 reclamable",
+		RC.claim(s, 1, T0 + DAY + 5).reason == "already_claimed" and RC.claim(s, 2, T0 + DAY + 6).ok
+	)
 	local back = ZooSave.deserialize(ZooSave.serialize(s), T0 + DAY + 10)
-	check("aller-retour : serie et horloge conservees", back.calendar.streak == 1 and back.calendar.lastAt == T0 + DAY + 6 and back.calendar.lastDay == 2)
+	check(
+		"aller-retour : serie et horloge conservees",
+		back.calendar.streak == 1 and back.calendar.lastAt == T0 + DAY + 6 and back.calendar.lastDay == 2
+	)
 	check("aller-retour : pas de double reclamation", RC.claim(back, 2, T0 + DAY + 20).reason == "already_claimed")
 	-- valeurs hostiles
-	local bad = ZooSave.deserialize({ version = ZooState.VERSION, calendar = { start = T0, cycle = 1, streak = -5, lastDay = "x", lastAt = 0 / 0, best = 1e99 } }, T0)
-	check("valeurs hostiles assainies", bad.calendar.streak == 0 and bad.calendar.lastDay == 0 and bad.calendar.lastAt == 0 and bad.calendar.best <= 1e6)
+	local bad = ZooSave.deserialize({
+		version = ZooState.VERSION,
+		calendar = { start = T0, cycle = 1, streak = -5, lastDay = "x", lastAt = 0 / 0, best = 1e99 },
+	}, T0)
+	check(
+		"valeurs hostiles assainies",
+		bad.calendar.streak == 0 and bad.calendar.lastDay == 0 and bad.calendar.lastAt == 0 and bad.calendar.best <= 1e6
+	)
 	-- fusion : la reclamation la plus recente l'emporte
 	local a, b = fresh(), fresh()
 	RC.claim(a, 1, T0 + 10)
 	RC.claim(b, 1, T0 + 10)
 	RC.claim(b, 2, T0 + DAY + 10)
 	local merged = ZooSave.deserialize((ZooSave.merge(a, ZooSave.serialize(b), T0 + DAY + 20)), T0 + DAY + 20)
-	check("fusion : serie de la reclamation la plus recente, jours reunis", merged.calendar.streak == 2 and merged.calendar.lastAt == T0 + DAY + 10 and merged.calendar.rewarded["2"] == true)
+	check(
+		"fusion : serie de la reclamation la plus recente, jours reunis",
+		merged.calendar.streak == 2
+			and merged.calendar.lastAt == T0 + DAY + 10
+			and merged.calendar.rewarded["2"] == true
+	)
 end
 
 -- 11. VUE, PASTILLE, TUTORIEL, DRAPEAUX ----------------------------------------------------------------------------------
@@ -358,21 +437,46 @@ do
 	local v = RC.view(s, T0 + 2 * DAY + 3600, 1)
 	check("vue : aujourd'hui = jour 3, mis en evidence", v.Today == 3 and v.Days[3].Today and not v.Days[2].Today)
 	check("vue : 3 jours a reclamer", v.Ready == 3 and v.Days[1].Status == "ready" and v.Days[4].Status == "locked")
-	check("vue : prochain jour dans 23 h (horloge serveur)", v.NextDayIn == DAY - 3600 and v.ServerTime == T0 + 2 * DAY + 3600)
-	check("vue : heure serveur UTC", RC.utcText(v.ServerTime) == "16:00 UTC" and RC.durationText(v.NextDayIn) == "23 h 00 min")
-	check("vue : decor offert nomme, jour 30 exclusif", v.Days[1].Decor == "Clôture en bois" and v.Days[30].Exclusive == "Arche du grand rodéo")
+	check(
+		"vue : prochain jour dans 23 h (horloge serveur)",
+		v.NextDayIn == DAY - 3600 and v.ServerTime == T0 + 2 * DAY + 3600
+	)
+	check(
+		"vue : heure serveur UTC",
+		RC.utcText(v.ServerTime) == "16:00 UTC" and RC.durationText(v.NextDayIn) == "23 h 00 min"
+	)
+	check(
+		"vue : decor offert nomme, jour 30 exclusif",
+		v.Days[1].Decor == "Clôture en bois" and v.Days[30].Exclusive == "Arche du grand rodéo"
+	)
 	check("vue : jour par defaut = aujourd'hui", RC.defaultDay(v) == 3)
-	check("bouton : texte avec pieces et decor", (RC.buttonText(v, 1)):find("+40 pièces + Clôture en bois", 1, true) ~= nil)
-	check("pastille : rouge si un jour est a reclamer", MenuModel.hubBadges({ Calendar = { Ready = 1 } }).Calendar == true)
-	check("pastille : eteinte sinon", MenuModel.hubBadges({ Calendar = { Ready = 0 } }).Calendar == false and MenuModel.hubBadges({}).Calendar == false)
-	check("tracker : cadeau du jour pointe la tuile Calendrier", HubGuide.tracker({}, { Calendar = true }).Target == "Calendar")
+	check(
+		"bouton : texte avec pieces et decor",
+		(RC.buttonText(v, 1)):find("+40 pièces + Clôture en bois", 1, true) ~= nil
+	)
+	check(
+		"pastille : rouge si un jour est a reclamer",
+		MenuModel.hubBadges({ Calendar = { Ready = 1 } }).Calendar == true
+	)
+	check(
+		"pastille : eteinte sinon",
+		MenuModel.hubBadges({ Calendar = { Ready = 0 } }).Calendar == false
+			and MenuModel.hubBadges({}).Calendar == false
+	)
+	check(
+		"tracker : cadeau du jour pointe la tuile Calendrier",
+		HubGuide.tracker({}, { Calendar = true }).Target == "Calendar"
+	)
 	local card = nil
 	for _, c in ipairs(HubGuide.CARDS) do
 		if c.Id == "Calendar" then
 			card = c
 		end
 	end
-	check("tutoriel des menus : carte « Calendrier » sur la tuile", card ~= nil and card.Target == "Calendar" and #card.Text <= HubGuide.MAX_TEXT)
+	check(
+		"tutoriel des menus : carte « Calendrier » sur la tuile",
+		card ~= nil and card.Target == "Calendar" and #card.Text <= HubGuide.MAX_TEXT
+	)
 	local tile = false
 	for _, def in ipairs(HudLayout.HubButtons) do
 		tile = tile or (def.Id == "Calendar" and def.Label == "Calendrier")
@@ -382,13 +486,21 @@ do
 end
 
 -- 12. MISE EN PAGE DU PANNEAU (4 tailles) --------------------------------------------------------------------------------
-for _, sz in ipairs({ { 360, 640, "telephone portrait" }, { 844, 390, "telephone paysage" }, { 1024, 768, "tablette" }, { 1920, 1080, "PC" } }) do
+for _, sz in ipairs({
+	{ 360, 640, "telephone portrait" },
+	{ 844, 390, "telephone paysage" },
+	{ 1024, 768, "tablette" },
+	{ 1920, 1080, "PC" },
+}) do
 	local w, h, name = sz[1], sz[2], sz[3]
 	for _, top in ipairs({ 36, 58 }) do
 		local tag = string.format("%s %dx%d barre %d", name, w, h, top)
 		local P = HudLayout.panel(w, h, { top = top }, { frac = 0.62, maxW = 760, maxH = 720 })
 		local L = RC.layout(P.Body.w, P.Body.h, P.ButtonH, P.BodySize)
-		check(tag .. " : panneau sous la barre Roblox et dans l’ecran", P.y >= top and P.x >= 0 and P.right <= w and P.bottom <= h)
+		check(
+			tag .. " : panneau sous la barre Roblox et dans l’ecran",
+			P.y >= top and P.x >= 0 and P.right <= w and P.bottom <= h
+		)
 		check(tag .. " : croix >= 48 px", P.Close.w >= 48 and P.Close.h >= 48)
 		check(
 			tag .. " : infos, grille, bouton empiles sans chevauchement",
@@ -401,7 +513,10 @@ for _, sz in ipairs({ { 360, 640, "telephone portrait" }, { 844, 390, "telephone
 		for d = 1, 30 do
 			widest = math.max(widest, RC.cellRect(L, d).right)
 		end
-		check(tag .. " : 30 cases dans la largeur, canevas defilant suffisant", widest <= L.Grid.w and last.bottom <= L.CanvasH)
+		check(
+			tag .. " : 30 cases dans la largeur, canevas defilant suffisant",
+			widest <= L.Grid.w and last.bottom <= L.CanvasH
+		)
 		check(tag .. " : grille visible (>= 1 rangee)", L.Grid.h >= L.CellH)
 		check(tag .. " : textes >= 16 px", L.TextSize >= 16 and P.TitleSize >= 24)
 	end

@@ -205,7 +205,10 @@ end
 
 -- 5. PARCELLES SANS ANIMAL (retours v98 S14) : pen_locked (???) et pen_free (LIBRE), meme gabarit que les dioramas -------
 do
-	check("Assets.PenState : Locked et Free", type(Assets.PenState) == "table" and Assets.PenState.Locked and Assets.PenState.Free)
+	check(
+		"Assets.PenState : Locked et Free",
+		type(Assets.PenState) == "table" and Assets.PenState.Locked and Assets.PenState.Free
+	)
 	for key, model in pairs({ Locked = "pen_locked", Free = "pen_free" }) do
 		local id = Assets.PenState and Assets.PenState[key]
 		check("PenState." .. key .. " = " .. model .. " Approved", id ~= nil and byId[id] == model)
@@ -218,7 +221,11 @@ do
 				sx <= 11.2 and sz <= 11.2 and sx >= 10.9 and sz >= 10.9
 			)
 			check(model .. " : <= ZooDeck.PenBudget - 2 (panneau)", v.parts <= ZooDeck.PenBudget - 2)
-			local f = AssetGauge.fitFactor("Structure", { X = sx, Y = v.height, Z = sz }, { Target = HubScene.PenTarget })
+			local f = AssetGauge.fitFactor(
+				"Structure",
+				{ X = sx, Y = v.height, Z = sz },
+				{ Target = HubScene.PenTarget }
+			)
 			check(
 				model .. " : passe le garde-fou Structure (PenGauge)",
 				AssetGauge.check(

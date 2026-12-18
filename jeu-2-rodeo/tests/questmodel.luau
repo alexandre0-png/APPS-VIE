@@ -95,10 +95,7 @@ check(
 	Q.formatObjective({ Kind = "RunDistance", Min = 1500, Have = 600, Target = 1500 })
 		== "Distance 1\u{00A0}500\u{00A0}m : 600/1\u{00A0}500"
 )
-check(
-	"objectif : plus de « seuil a venir »",
-	Q.formatObjective({ Kind = "Captures", Have = 3 }) == "Captures : 3"
-)
+check("objectif : plus de « seuil a venir »", Q.formatObjective({ Kind = "Captures", Have = 3 }) == "Captures : 3")
 
 print(string.format("questmodel : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then

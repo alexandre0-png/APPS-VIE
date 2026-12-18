@@ -59,8 +59,14 @@ do
 	check("danger : obstacle a 20 studs devant dans le couloir", PauseRules.dangerAhead(0, 0, 30, obs))
 	check("danger : obstacle derriere ignore", not PauseRules.dangerAhead(0, -40, 30, obs))
 	check("danger : obstacle dans un autre couloir ignore", not PauseRules.dangerAhead(15, 0, 30, obs))
-	check("danger : obstacle detruit ignore", not PauseRules.dangerAhead(0, 0, 30, { { X = 0, Z = -20, W = 4, Destroyed = true } }))
-	check("danger : portee = vitesse x 0,8 s (100 studs/s : 80 studs)", PauseRules.dangerAhead(0, 0, 100, { { X = 0, Z = -70, W = 2 } }))
+	check(
+		"danger : obstacle detruit ignore",
+		not PauseRules.dangerAhead(0, 0, 30, { { X = 0, Z = -20, W = 4, Destroyed = true } })
+	)
+	check(
+		"danger : portee = vitesse x 0,8 s (100 studs/s : 80 studs)",
+		PauseRules.dangerAhead(0, 0, 100, { { X = 0, Z = -70, W = 2 } })
+	)
 	check("danger : loin devant ignore", not PauseRules.dangerAhead(0, 0, 30, { { X = 0, Z = -60, W = 2 } }))
 	-- etats
 	local p = PauseRules.start(100)
@@ -70,8 +76,18 @@ do
 	check("etat : toujours gele pendant le compte a rebours", PauseRules.step(p, 112.9) == nil)
 	check("etat : reprise a la fin du compte a rebours", PauseRules.step(p, 113) == "resume")
 	local q = PauseRules.start(0)
-	check("etat : reprise automatique au-dela de MaxPause", PauseRules.step(q, PauseRules.MaxPause) == "countdown" and q.Phase == "countdown")
-	check("chiffres : 3, 2, 1, 0", PauseRules.countdownDigit(3) == 3 and PauseRules.countdownDigit(2.5) == 3 and PauseRules.countdownDigit(1.2) == 2 and PauseRules.countdownDigit(0.3) == 1 and PauseRules.countdownDigit(0) == 0)
+	check(
+		"etat : reprise automatique au-dela de MaxPause",
+		PauseRules.step(q, PauseRules.MaxPause) == "countdown" and q.Phase == "countdown"
+	)
+	check(
+		"chiffres : 3, 2, 1, 0",
+		PauseRules.countdownDigit(3) == 3
+			and PauseRules.countdownDigit(2.5) == 3
+			and PauseRules.countdownDigit(1.2) == 2
+			and PauseRules.countdownDigit(0.3) == 1
+			and PauseRules.countdownDigit(0) == 0
+	)
 end
 
 -- 2. SERVEUR REEL (faux runtime) --------------------------------------------------------------------------------------
@@ -122,7 +138,15 @@ local function askPause(p, tries, waitOk)
 		if e and e.State == "paused" then
 			return e
 		end
-		if e and e.State == "refused" and e.Reason ~= "danger" and e.Reason ~= "anger" and e.Reason ~= "landing" and e.Reason ~= "air" and not (waitOk and e.Reason == "wait") then
+		if
+			e
+			and e.State == "refused"
+			and e.Reason ~= "danger"
+			and e.Reason ~= "anger"
+			and e.Reason ~= "landing"
+			and e.Reason ~= "air"
+			and not (waitOk and e.Reason == "wait")
+		then
 			return e
 		end
 		w.advance(0.5)
@@ -144,17 +168,26 @@ check("serveur : deux courses demarrees", #w.events(a, "RunStarted") == 1 and #w
 w.fire(w.Remotes.Pause, a, true)
 w.advance(1 / 60)
 local zero = lastPause(a)
-check("depart : pause refusee a l'arrivee du canon", zero ~= nil and zero.State == "refused" and zero.Reason == "landing")
+check(
+	"depart : pause refusee a l'arrivee du canon",
+	zero ~= nil and zero.State == "refused" and zero.Reason == "landing"
+)
 w.advance(1.1)
 w.fire(w.Remotes.Pause, a, true)
 w.advance(1 / 60)
 local first = lastPause(a)
-check("depart : pause refusee pendant la protection", first ~= nil and first.State == "refused" and first.Reason == "protect")
+check(
+	"depart : pause refusee pendant la protection",
+	first ~= nil and first.State == "refused" and first.Reason == "protect"
+)
 w.advance(3)
 w.fire(w.Remotes.Pause, a, true)
 w.advance(1 / 60)
 local second = lastPause(a)
-check("depart : pause refusee avant 20 s de course", second ~= nil and second.State == "refused" and second.Reason == "wait")
+check(
+	"depart : pause refusee avant 20 s de course",
+	second ~= nil and second.State == "refused" and second.Reason == "wait"
+)
 -- arguments invalides ignores
 local nBad = #pauseEvents(a)
 w.fire(w.Remotes.Pause, a, "oui")
@@ -164,7 +197,10 @@ check("remote : argument non booleen ignore", #pauseEvents(a) == nBad)
 
 w.advance(PauseRules.MinRunBetween)
 local p1 = askPause(a)
-check("pause : acceptee apres 20 s de course calme", p1 ~= nil and p1.State == "paused" and p1.Left == PauseRules.MaxPerRun - 1)
+check(
+	"pause : acceptee apres 20 s de course calme",
+	p1 ~= nil and p1.State == "paused" and p1.Left == PauseRules.MaxPerRun - 1
+)
 
 -- gel : la course de A ne bouge plus, celle de B continue
 local zA, zB = rootZ(a), rootZ(b)
@@ -183,7 +219,10 @@ check("gel : ni saut ni lasso pendant la pause", #w.events(a, "Leap") == leaps a
 -- une seconde pause ne s'empile pas
 w.fire(w.Remotes.Pause, a, true)
 w.advance(1 / 60)
-check("gel : seconde demande refusee (deja en pause)", lastPause(a).State == "refused" and lastPause(a).Reason == "paused")
+check(
+	"gel : seconde demande refusee (deja en pause)",
+	lastPause(a).State == "refused" and lastPause(a).Reason == "paused"
+)
 
 -- reprise : compte a rebours 3 s, toujours gele, puis la course repart SANS protection
 w.fire(w.Remotes.Pause, a, false)
@@ -199,7 +238,10 @@ for _, e in ipairs(pauseEvents(a)) do
 end
 check("reprise : seconde demande sans nouveau compte a rebours", cdCount == 1)
 w.advance(2.8)
-check("reprise : toujours gele pendant le compte a rebours", math.abs(rootZ(a) - zA) < 1e-6 and lastPause(a).State == "countdown")
+check(
+	"reprise : toujours gele pendant le compte a rebours",
+	math.abs(rootZ(a) - zA) < 1e-6 and lastPause(a).State == "countdown"
+)
 w.advance(0.3)
 check("reprise : course relancee apres 3 s", lastPause(a).State == "running")
 w.advance(1)
@@ -207,7 +249,10 @@ check("reprise : le cavalier repart", rootZ(a) < zA - 5)
 -- aucune protection offerte par la reprise : une pause immediate est refusee pour « wait » (et non « protect »)
 w.fire(w.Remotes.Pause, a, true)
 w.advance(1 / 60)
-check("reprise : nouvelle pause refusee avant 20 s de course (rate-limit)", lastPause(a).State == "refused" and lastPause(a).Reason == "wait")
+check(
+	"reprise : nouvelle pause refusee avant 20 s de course (rate-limit)",
+	lastPause(a).State == "refused" and lastPause(a).Reason == "wait"
+)
 
 -- limite : 3 pauses par course
 for i = 2, 3 do
@@ -243,7 +288,10 @@ w.advance(1)
 check("duree : fin de course pendant la pause sans erreur", w.threadErrors() == 0)
 check(
 	"duree : la pause n'est pas comptee dans la duree de course",
-	pc ~= nil and pc.State == "paused" and lastRunEnd ~= nil and type(lastRunEnd.Duration) == "number"
+	pc ~= nil
+		and pc.State == "paused"
+		and lastRunEnd ~= nil
+		and type(lastRunEnd.Duration) == "number"
 		-- pause automatique (MaxPause + 3 s) deduite ET pause en cours (30 s) non comptee
 		and lastRunEnd.Duration <= (tPause - startB) - PauseRules.MaxPause - 3 + 0.2
 		and lastRunEnd.Duration > 0
@@ -252,9 +300,18 @@ check(
 -- 3. SOURCES : cablage serveur
 do
 	local server = fs.readFile("src/ServerScriptService/WildRushServer.server.lua")
-	check("sources : cadence limitee (remoteAllowed « Pause »)", server:find('remoteAllowed(player, "Pause")', 1, true) ~= nil)
-	check("sources : temps gele retire de l'horloge des sauvages", server:find("os.clock() - (run.PauseTotal or 0)", 1, true) ~= nil)
-	check("sources : temps gele retire de la duree (FrozenTotal)", server:find("run.FrozenTotal = (run.FrozenTotal or 0) + frozen", 1, true) ~= nil)
+	check(
+		"sources : cadence limitee (remoteAllowed « Pause »)",
+		server:find('remoteAllowed(player, "Pause")', 1, true) ~= nil
+	)
+	check(
+		"sources : temps gele retire de l'horloge des sauvages",
+		server:find("os.clock() - (run.PauseTotal or 0)", 1, true) ~= nil
+	)
+	check(
+		"sources : temps gele retire de la duree (FrozenTotal)",
+		server:find("run.FrozenTotal = (run.FrozenTotal or 0) + frozen", 1, true) ~= nil
+	)
 	check("sources : saut refuse pendant la pause (tryLeap)", server:find("or run.Paused\n", 1, true) ~= nil)
 end
 

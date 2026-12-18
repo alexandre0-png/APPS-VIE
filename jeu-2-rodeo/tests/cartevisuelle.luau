@@ -94,7 +94,10 @@ for _, sz in ipairs(SCREENS) do
 				and L.Sheet.y <= L.Map.y
 				and L.Sheet.y + L.Sheet.h >= L.Map.y + L.Map.h
 		)
-		check(t .. " : textes >= texte minimal de l’appareil", L.SmallSize >= (k == 4 and 18 or 16) and L.BodySize >= L.SmallSize and L.TitleSize >= 24)
+		check(
+			t .. " : textes >= texte minimal de l’appareil",
+			L.SmallSize >= (k == 4 and 18 or 16) and L.BodySize >= L.SmallSize and L.TitleSize >= 24
+		)
 		local A = L.Atlas
 		-- menus pictos (2026-12-17) : le bandeau « Prochaine etape » passe au-dessus de la carte en portrait (la carte
 		-- devient plus large que haute sur 360x640 / 768x1024) ou en colonne a gauche en paysage. Le critere est donc
@@ -110,12 +113,20 @@ for _, sz in ipairs(SCREENS) do
 			end
 		end
 		check(t .. " : 5 iles dans la toile, sans chevauchement, taille lisible", ok)
-		check(
-			t .. " : defilement nul ou tres court (<= 1/3 de la carte)",
-			A.Scroll <= math.max(L.Map.w, L.Map.h) / 3
-		)
+		check(t .. " : defilement nul ou tres court (<= 1/3 de la carte)", A.Scroll <= math.max(L.Map.w, L.Map.h) / 3)
 		if k == 1 then
-			print(string.format("  %s : carte %dx%d, ile %dx%d, %s, defilement %d px", tag, L.Map.w, L.Map.h, A.Islands[1].w, A.Islands[1].h, A.Vertical and "verticale" or "horizontale", A.Scroll))
+			print(
+				string.format(
+					"  %s : carte %dx%d, ile %dx%d, %s, defilement %d px",
+					tag,
+					L.Map.w,
+					L.Map.h,
+					A.Islands[1].w,
+					A.Islands[1].h,
+					A.Vertical and "verticale" or "horizontale",
+					A.Scroll
+				)
+			)
 		end
 		-- ordre de progression : verticale de haut en bas, horizontale de gauche a droite
 		local ordered = true
@@ -162,7 +173,10 @@ for _, sz in ipairs(SCREENS) do
 			local b = MapAtlas.boat(A, i)
 			partsOk = partsOk and inside(b, canvas)
 		end
-		check(t .. " : contenu des iles (nom, couronne, anneau, especes, cadenas, condition, bateau) en place", partsOk)
+		check(
+			t .. " : contenu des iles (nom, couronne, anneau, especes, cadenas, condition, bateau) en place",
+			partsOk
+		)
 	end
 end
 do
@@ -202,7 +216,10 @@ do
 		kinds.Crown and kinds.Dune and kinds.Mountain and kinds.Berg and kinds.Column and kinds.Wall
 	)
 	local g = MapAtlas.grey({ 236, 206, 120 })
-	check("ile verrouillee grisee (couleurs proches et plus sombres)", math.abs(g[1] - g[3]) < 40 and g[1] < 236 and g[2] < 206)
+	check(
+		"ile verrouillee grisee (couleurs proches et plus sombres)",
+		math.abs(g[1] - g[3]) < 40 and g[1] < 236 and g[2] < 206
+	)
 	local w1, w2 = MapAtlas.waves(14), MapAtlas.waves(14)
 	local wok = #w1 == 14
 	for i, wv in ipairs(w1) do
@@ -223,7 +240,13 @@ local names = Islands.Names
 local function rowsOf(progress)
 	return MapModel.islandRows(progress, { order = Islands.Order, names = names, levels = 5 })
 end
-local BOSSES = { Savanna = "Lion ancestral", Jungle = "Anaconda ancestrale", Glacier = "Yéti", Polar = "Ours", Antique = "Minotaure" }
+local BOSSES = {
+	Savanna = "Lion ancestral",
+	Jungle = "Anaconda ancestrale",
+	Glacier = "Yéti",
+	Polar = "Ours",
+	Antique = "Minotaure",
+}
 local MAP = {
 	{ Id = 1, Name = "Découverte", State = "done", Objectives = {}, Reward = { Level = 1, Coins = 150 } },
 	{ Id = 2, Name = "Exploration", State = "done", Objectives = {}, Reward = { Level = 2, Coins = 250 } },
@@ -294,7 +317,11 @@ do
 	local okLocked = #isl[4].Species >= 5
 	for _, sp in ipairs(isl[4].Species) do
 		-- PolarBear est dans Seen, mais l'ile Polaire est verrouillee : silhouette quand meme
-		okLocked = okLocked and sp.State == "unknown" and sp.Name == "?" and sp.Image == nil and sp.Color == MapAtlas.SILHOUETTE
+		okLocked = okLocked
+			and sp.State == "unknown"
+			and sp.Name == "?"
+			and sp.Image == nil
+			and sp.Color == MapAtlas.SILHOUETTE
 	end
 	check("ile verrouillee : toutes les especes en silhouette « ? » (meme une espece deja vue)", okLocked)
 	local lion, zebra, unknown
@@ -322,7 +349,11 @@ do
 	local noVariant = true
 	for _, i in ipairs(isl) do
 		for _, sp in ipairs(i.Species) do
-			noVariant = noVariant and sp.Golden == nil and sp.Badge == nil and sp.Variants == nil and sp.TopRarity == nil
+			noVariant = noVariant
+				and sp.Golden == nil
+				and sp.Badge == nil
+				and sp.Variants == nil
+				and sp.TopRarity == nil
 		end
 	end
 	local base = AlbumModel.entries({ Discovered = { "Lion" } })
@@ -344,7 +375,11 @@ do
 	local fresh = MapAtlas.islands(rowsOf({}), {}, {})
 	check(
 		"nouveau joueur : Savane ouverte et actuelle (0/5), le reste verrouille",
-		fresh[1].State == "open" and fresh[1].Active and fresh[1].RingText == "0/5" and fresh[2].Locked and fresh[5].Locked
+		fresh[1].State == "open"
+			and fresh[1].Active
+			and fresh[1].RingText == "0/5"
+			and fresh[2].Locked
+			and fresh[5].Locked
 	)
 end
 
@@ -353,15 +388,32 @@ do
 	local c = MapAtlas.counters(progress.IslandStats, true)
 	check(
 		"compteurs justes : 7 explorations, 4/11 rencontrees, 3/11 capturees",
-		c[1].Value == "7" and c[2].Value == "4/11" and c[3].Value == "3/11" and c[1].Text == "7 courses" and c[2].Text == "4/11 rencontrées" and c[3].Text == "3/11 capturées"
+		c[1].Value == "7"
+			and c[2].Value == "4/11"
+			and c[3].Value == "3/11"
+			and c[1].Text == "7 courses"
+			and c[2].Text == "4/11 rencontrées"
+			and c[3].Text == "3/11 capturées"
 	)
-	check("compteurs : memes nombres que l'ancienne ligne", QuestModel.islandSummary(progress.IslandStats) == "7 courses · 4/11 rencontrées · 3/11 capturées")
+	check(
+		"compteurs : memes nombres que l'ancienne ligne",
+		QuestModel.islandSummary(progress.IslandStats) == "7 courses · 4/11 rencontrées · 3/11 capturées"
+	)
 	local n = MapAtlas.counters({ Explorations = 1, Seen = 0, Captured = 0, SpeciesTotal = 10 }, false)
-	check("compteurs : nombre seul sur ecran etroit, singulier", n[1].Text == "1" and n[1].Word == "course" and n[3].Text == "0/10")
+	check(
+		"compteurs : nombre seul sur ecran etroit, singulier",
+		n[1].Text == "1" and n[1].Word == "course" and n[3].Text == "0/10"
+	)
 	local bad = MapAtlas.counters({ Explorations = -4, Seen = "x" }, true)
 	check("compteurs : valeurs invalides -> 0", bad[1].Value == "0" and bad[2].Value == "0/0")
-	check("compteurs : libelle seulement si la case est assez large", MapAtlas.countersWide(300, 16) and not MapAtlas.countersWide(110, 16))
-	check("icones des compteurs : images existantes (repli dessine sinon)", UIImages.Icons[c[1].Icon] ~= nil and UIImages.Icons[c[2].Icon] ~= nil and UIImages.Icons[c[3].Icon] ~= nil)
+	check(
+		"compteurs : libelle seulement si la case est assez large",
+		MapAtlas.countersWide(300, 16) and not MapAtlas.countersWide(110, 16)
+	)
+	check(
+		"icones des compteurs : images existantes (repli dessine sinon)",
+		UIImages.Icons[c[1].Icon] ~= nil and UIImages.Icons[c[2].Icon] ~= nil and UIImages.Icons[c[3].Icon] ~= nil
+	)
 end
 
 -- 6. FICHE ---------------------------------------------------------------------------------------------------------------
@@ -391,7 +443,12 @@ do
 	local D = MapAtlas.sheet(isl[1], MAP, deps)
 	check(
 		"fiche d'une ile terminee : 5 niveaux faits, couronne, pas de Y aller (les courses partent de l'ile en cours)",
-		not D.CanGo and D.BossBeaten and #D.Nodes == 5 and D.Nodes[5].State == "done" and D.Info ~= nil and #D.Objectives == 0
+		not D.CanGo
+			and D.BossBeaten
+			and #D.Nodes == 5
+			and D.Nodes[5].State == "done"
+			and D.Info ~= nil
+			and #D.Objectives == 0
 	)
 	local Lk = MapAtlas.sheet(isl[3], MAP, deps)
 	local silh = #Lk.Species > 0
@@ -409,7 +466,12 @@ do
 			and Lk.Nodes[1].State == "locked"
 			and silh
 	)
-	check("barre d'objectif bornee", MapAtlas.objectiveFrac({ Have = 9, Target = 3 }) == 1 and MapAtlas.objectiveFrac({ Have = 1, Target = 0 }) == 0 and MapAtlas.objectiveFrac(nil) == 0)
+	check(
+		"barre d'objectif bornee",
+		MapAtlas.objectiveFrac({ Have = 9, Target = 3 }) == 1
+			and MapAtlas.objectiveFrac({ Have = 1, Target = 0 }) == 0
+			and MapAtlas.objectiveFrac(nil) == 0
+	)
 end
 
 -- 7. MANETTE ------------------------------------------------------------------------------------------------------------
@@ -445,17 +507,46 @@ end
 -- 8. SOURCES (rendu) --------------------------------------------------------------------------------------------------
 do
 	local ui = src("MapUI")
-	check("MapUI : mise en page par MapAtlas.layout avec les insets reels", ui:find("MapAtlas.layout(size.X, size.Y, UiKit.insets()", 1, true) ~= nil)
-	check("MapUI : plus de grand bandeau RÉCOMPENSES : bouton coffre dans la barre de titre", ui:find("place(rb, L.Rewards)", 1, true) ~= nil and ui:find('"coffre_ferme"', 1, true) ~= nil)
+	check(
+		"MapUI : mise en page par MapAtlas.layout avec les insets reels",
+		ui:find("MapAtlas.layout(size.X, size.Y, UiKit.insets()", 1, true) ~= nil
+	)
+	check(
+		"MapUI : plus de grand bandeau RÉCOMPENSES : bouton coffre dans la barre de titre",
+		ui:find("place(rb, L.Rewards)", 1, true) ~= nil and ui:find('"coffre_ferme"', 1, true) ~= nil
+	)
 	check("MapUI : 3 compteurs (Counter_)", ui:find('"Counter_" .. key', 1, true) ~= nil)
-	check("MapUI : mer en degrade (UIGradient) et vagues", ui:find('"UIGradient"', 1, true) ~= nil and ui:find('"Wave" .. i', 1, true) ~= nil)
-	check("MapUI : ile actuelle : halo, drapeau, bateau, pulsation breve", ui:find('"Halo"', 1, true) ~= nil and ui:find('"Flag"', 1, true) ~= nil and ui:find('"Boat"', 1, true) ~= nil and ui:find('"PulseScale"', 1, true) ~= nil)
-	check("MapUI : especes en image UIImages.Species (via MapAtlas) ou pastille ; silhouette « ? »", ui:find("sp.Image", 1, true) ~= nil and ui:find('text = "?"', 1, true) ~= nil)
-	check("MapUI : fiche avec croix, objectifs en barres, Y aller", ui:find('"DetailClose"', 1, true) ~= nil and ui:find('"Fill"', 1, true) ~= nil and ui:find('"Play", "Y aller"', 1, true) ~= nil)
+	check(
+		"MapUI : mer en degrade (UIGradient) et vagues",
+		ui:find('"UIGradient"', 1, true) ~= nil and ui:find('"Wave" .. i', 1, true) ~= nil
+	)
+	check(
+		"MapUI : ile actuelle : halo, drapeau, bateau, pulsation breve",
+		ui:find('"Halo"', 1, true) ~= nil
+			and ui:find('"Flag"', 1, true) ~= nil
+			and ui:find('"Boat"', 1, true) ~= nil
+			and ui:find('"PulseScale"', 1, true) ~= nil
+	)
+	check(
+		"MapUI : especes en image UIImages.Species (via MapAtlas) ou pastille ; silhouette « ? »",
+		ui:find("sp.Image", 1, true) ~= nil and ui:find('text = "?"', 1, true) ~= nil
+	)
+	check(
+		"MapUI : fiche avec croix, objectifs en barres, Y aller",
+		ui:find('"DetailClose"', 1, true) ~= nil
+			and ui:find('"Fill"', 1, true) ~= nil
+			and ui:find('"Play", "Y aller"', 1, true) ~= nil
+	)
 	check("MapUI : aucun texte mis a l'echelle", ui:find("TextScaled = true", 1, true) == nil)
-	check("MapUI : aucune ressource 3D (ni ViewportFrame ni modele)", ui:find("ViewportFrame", 1, true) == nil and ui:find("rbxassetid", 1, true) == nil)
+	check(
+		"MapUI : aucune ressource 3D (ni ViewportFrame ni modele)",
+		ui:find("ViewportFrame", 1, true) == nil and ui:find("rbxassetid", 1, true) == nil
+	)
 	local atlas = fs.readFile("src/ReplicatedStorage/WildRush/MapAtlas.lua")
-	check("MapAtlas : module pur (aucun service Roblox)", atlas:find("GetService", 1, true) == nil and atlas:find("Instance.new", 1, true) == nil)
+	check(
+		"MapAtlas : module pur (aucun service Roblox)",
+		atlas:find("GetService", 1, true) == nil and atlas:find("Instance.new", 1, true) == nil
+	)
 end
 
 print(string.format("cartevisuelle : %d OK, %d echec(s)", passed, failed))

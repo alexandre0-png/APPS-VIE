@@ -255,7 +255,8 @@ do
 	)
 	check(
 		"message : jeton utilise",
-		ZooUIModel.resultText({ Ok = true, Action = "useToken", Level = 3 }) == "Jeton utilisé : habitat au niveau 3 !"
+		ZooUIModel.resultText({ Ok = true, Action = "useToken", Level = 3 })
+			== "Jeton utilisé : habitat au niveau 3 !"
 	)
 	check(
 		"message : refus lisibles",

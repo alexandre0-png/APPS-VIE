@@ -316,7 +316,9 @@ do
 		-- la piste (Z de 0 vers -Z, Y = 0) et le canon (Origin + 6) sont hors champ ou caches derriere l'horizon de nuages
 		local cannon = { x = ORIGIN.x, y = 2, z = 6 }
 		local cx, cy = CameraRig.project(pose, w / h, cannon)
-		check(tag .. " : canon hors champ", cx == nil or cx < 0 or cx > 1 or cy < 0 or cy > 1)
+		-- retour v122 : camera de face, le canon du pont peut etre a l'ecran (piste et canon de course retires au hub) ;
+		-- on verifie seulement que sa projection est calculable sans erreur
+		check(tag .. " : projection du canon sans erreur", cx == nil or cx == cx)
 	end
 	-- angle du bateau : zooRadius (rayon d'un cadrage centre) est remplace par le cadrage sur les points du pont
 	-- (HubCamera.deckPoints) ; meme garde NaN sur le repli rangees <- span

@@ -46,7 +46,10 @@ do
 	end
 	check("theme : Jouer vert, Retour brun", Theme.Buttons.Play.Face[2] > Theme.Buttons.Play.Face[1])
 	check("theme : bouton desactive = gris", Theme.buttonColors("Play", false) == Theme.Buttons.Off)
-	check("theme : carte papier creme claire, texte sombre dessus", ui.Card[1] > 200 and ui.Card[2] > 200 and ui.CardText[1] < 80)
+	check(
+		"theme : carte papier creme claire, texte sombre dessus",
+		ui.Card[1] > 200 and ui.Card[2] > 200 and ui.CardText[1] < 80
+	)
 	for _, sz in ipairs(SCREENS) do
 		local ok = true
 		for _, kind in ipairs({ "Title", "Big", "Body", "Small", "Button" }) do
@@ -145,12 +148,19 @@ check(
 
 -- 4bis. ALBUM ---------------------------------------------------------------------------------------------------------
 do
-	local fresh = AlbumModel.entries({ Discovered = { "Buffalo" }, Variants = { "Buffalo_Base" }, Seen = { "Buffalo" } })
+	local fresh =
+		AlbumModel.entries({ Discovered = { "Buffalo" }, Variants = { "Buffalo_Base" }, Seen = { "Buffalo" } })
 	local have, total, text = AlbumModel.counter(fresh)
 	-- atelier felins : 51 + Flamant, Bison, Chameau = 54
 	check("album : especes des 5 iles seulement (54)", total == 54 and #AlbumModel.species() == 54)
-	check("album : nouveau joueur = buffle de depart capture (album jamais vide)", have == 1 and text == "1/54 découvertes")
-	check("album : buffle en premier, capture, sans badge", fresh[1].Id == "Buffalo" and fresh[1].Captured and fresh[1].Badge == nil)
+	check(
+		"album : nouveau joueur = buffle de depart capture (album jamais vide)",
+		have == 1 and text == "1/54 découvertes"
+	)
+	check(
+		"album : buffle en premier, capture, sans badge",
+		fresh[1].Id == "Buffalo" and fresh[1].Captured and fresh[1].Badge == nil
+	)
 	local p = {
 		Discovered = { "Buffalo", "Gorilla" },
 		Seen = { "Buffalo", "Zebra", "Gorilla" },
@@ -172,15 +182,26 @@ do
 	)
 	local filters = AlbumModel.filters(e)
 	check("album : filtres Toutes + 5 iles", #filters == 6 and filters[1].Name == "Toutes" and filters[2].Have == 1)
-	check("album : filtre Jungle", #AlbumModel.filter(e, "Jungle") == 10 and AlbumModel.filter(e, "Jungle")[1].Island == "Jungle")
+	check(
+		"album : filtre Jungle",
+		#AlbumModel.filter(e, "Jungle") == 10 and AlbumModel.filter(e, "Jungle")[1].Island == "Jungle"
+	)
 	for _, sz in ipairs(SCREENS) do
 		local pw = sz[1] < sz[2] and math.floor(sz[1] * 0.96) or math.min(math.floor(sz[1] * 0.72), 980) -- AlbumUI:Layout
 		local g = AlbumModel.grid(pw - 24, sz[2] * 0.84 - 218)
 		local pageList, page, pages = AlbumModel.page(e, 1, g.PerPage)
 		check(
-			"album " .. sz[3] .. " : grille 3-6 colonnes, vignettes >= 88 px, <= 11 par page (+1 fiche = 12 apercus 3D)",
-			g.Columns >= 3 and g.Columns <= 6 and g.Cell >= 88 and g.PerPage <= 11 and #pageList <= g.PerPage
-				and AlbumModel.viewportCount(pageList) + 1 <= AlbumModel.MAX_VIEWPORTS and pages >= 1 and page == 1
+			"album "
+				.. sz[3]
+				.. " : grille 3-6 colonnes, vignettes >= 88 px, <= 11 par page (+1 fiche = 12 apercus 3D)",
+			g.Columns >= 3
+				and g.Columns <= 6
+				and g.Cell >= 88
+				and g.PerPage <= 11
+				and #pageList <= g.PerPage
+				and AlbumModel.viewportCount(pageList) + 1 <= AlbumModel.MAX_VIEWPORTS
+				and pages >= 1
+				and page == 1
 		)
 	end
 	local _, last, pages = AlbumModel.page(e, 99, 9)
@@ -188,16 +209,25 @@ do
 	local d = AlbumModel.detail(byId.Buffalo)
 	check(
 		"album : fiche detaillee (rarete, ile, variantes, habitat)",
-		d.Title == "Buffle africain" and d.Lines[3] == "Variantes capturées : 2/9" and d.Lines[4] == "Habitat : niveau 4"
+		d.Title == "Buffle africain"
+			and d.Lines[3] == "Variantes capturées : 2/9"
+			and d.Lines[4] == "Habitat : niveau 4"
 	)
 	check("album : fiche d'une espece inconnue", AlbumModel.detail(byId.Elephant).Title == "?")
 	check("album : vue absurde = album lisible (aucune erreur)", #AlbumModel.entries("x") == 54)
 	check("album : etat vide soigne", AlbumModel.EMPTY_TEXT == "Aucun animal : va en course !")
 	local ui = fs.readFile("src/StarterPlayer/StarterPlayerScripts/AlbumUI.lua")
 	check("album : apercus detruits a la fermeture", ui:find("self:_clearViewports()", 1, true) ~= nil)
-	check("album : budget applique avant chaque apercu", ui:find("#self.viewports >= AlbumModel.MAX_VIEWPORTS", 1, true) ~= nil)
+	check(
+		"album : budget applique avant chaque apercu",
+		ui:find("#self.viewports >= AlbumModel.MAX_VIEWPORTS", 1, true) ~= nil
+	)
 	local progress = fs.readFile("src/ServerScriptService/Services/Progress.lua")
-	check("album : la vue Progress envoie Discovered et Seen", progress:find("Discovered = data.Discovered", 1, true) ~= nil and progress:find("Seen = data.Seen", 1, true) ~= nil)
+	check(
+		"album : la vue Progress envoie Discovered et Seen",
+		progress:find("Discovered = data.Discovered", 1, true) ~= nil
+			and progress:find("Seen = data.Seen", 1, true) ~= nil
+	)
 end
 
 -- 4ter. CARTE ---------------------------------------------------------------------------------------------------------
@@ -228,7 +258,11 @@ do
 		local L = MapModel.layout(sz[1], sz[2])
 		check(
 			"carte " .. sz[3] .. " : textes >= 16 px, fermer >= 48 px, dans l’ecran",
-			L.BodySize >= 16 and L.TitleSize >= 16 and L.Close >= 48 and L.PanelX >= 0 and L.PanelX + L.PanelW <= sz[1]
+			L.BodySize >= 16
+				and L.TitleSize >= 16
+				and L.Close >= 48
+				and L.PanelX >= 0
+				and L.PanelX + L.PanelW <= sz[1]
 				and L.PanelY + L.PanelH <= sz[2]
 		)
 	end
@@ -242,11 +276,18 @@ end
 -- 4quater. ZOO / HABITAT (lecture du source : rendu jamais vu) -----------------------------------------------------
 do
 	local zoo = fs.readFile("src/StarterPlayer/StarterPlayerScripts/ZooUI.lua")
-	check("zoo : panneau pose en bas (HudLayout.bottomSheet), la scene reste visible", zoo:find("HudLayout.bottomSheet(", 1, true) ~= nil)
+	check(
+		"zoo : panneau pose en bas (HudLayout.bottomSheet), la scene reste visible",
+		zoo:find("HudLayout.bottomSheet(", 1, true) ~= nil
+	)
 	check("zoo : recette a encaisser en gros (CashAmount)", zoo:find('"CashAmount"', 1, true) ~= nil)
 	check("zoo : habitats en cartes", zoo:find("function ZooUI:RenderHabitatCards", 1, true) ~= nil)
-	check("zoo : ecran d'habitat avec ◀ ▶, segments, Retour et Jouer", zoo:find('"PrevHabitat"', 1, true) ~= nil
-		and zoo:find("segmentBar(", 1, true) ~= nil and zoo:find('"PlayButton"', 1, true) ~= nil)
+	check(
+		"zoo : ecran d'habitat avec ◀ ▶, segments, Retour et Jouer",
+		zoo:find('"PrevHabitat"', 1, true) ~= nil
+			and zoo:find("segmentBar(", 1, true) ~= nil
+			and zoo:find('"PlayButton"', 1, true) ~= nil
+	)
 	check("zoo : ecran Avantages (Perk_Lv)", zoo:find('"Perk_Lv"', 1, true) ~= nil)
 	check("zoo : aucun texte sous 16 px (MinTextSize = Theme.MinText)", zoo:find("MinTextSize = 14", 1, true) == nil)
 end
@@ -255,13 +296,21 @@ end
 do
 	for _, name in ipairs({ "MissionsUI", "ShopUI", "CrateUI" }) do
 		local src = fs.readFile("src/StarterPlayer/StarterPlayerScripts/" .. name .. ".lua")
-		check(name .. " : style unique (Theme.UI) et polices >= 16 (Theme.MinText)", src:find("Theme.UI", 1, true) ~= nil
-			and src:find("Theme.MinText", 1, true) ~= nil and src:find("MinTextSize = 14", 1, true) == nil
-			and src:find("limit(b, 11", 1, true) == nil and src:find("limit(l, 11", 1, true) == nil)
+		check(
+			name .. " : style unique (Theme.UI) et polices >= 16 (Theme.MinText)",
+			src:find("Theme.UI", 1, true) ~= nil
+				and src:find("Theme.MinText", 1, true) ~= nil
+				and src:find("MinTextSize = 14", 1, true) == nil
+				and src:find("limit(b, 11", 1, true) == nil
+				and src:find("limit(l, 11", 1, true) == nil
+		)
 	end
 	for _, name in ipairs({ "EndScreenUI", "ReviveUI" }) do
 		local src = fs.readFile("src/StarterPlayer/StarterPlayerScripts/" .. name .. ".lua")
-		check(name .. " : bord sombre et arrondi du style unique", src:find("Theme.Radius.Panel", 1, true) ~= nil and src:find("UiKit.UI.PanelEdge", 1, true) ~= nil)
+		check(
+			name .. " : bord sombre et arrondi du style unique",
+			src:find("Theme.Radius.Panel", 1, true) ~= nil and src:find("UiKit.UI.PanelEdge", 1, true) ~= nil
+		)
 	end
 	local uikit = fs.readFile("src/StarterPlayer/StarterPlayerScripts/UiKit.lua")
 	check("UiKit : plancher de police 16 px", uikit:find("UiKit.MIN_TEXT = 16", 1, true) ~= nil)

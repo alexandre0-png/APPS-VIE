@@ -309,7 +309,8 @@ do
 		"tour de guet posee sur le dessus de la tuile (socle)",
 		-- T8 : tuile-socle de 6 x DeckScale studs (decor de poupe a l'echelle du pont)
 		tile ~= nil
-			and math.abs(tower:GetPivot().Position.Y - (deckY + ZooDeck.plinthTop("grass", 6 * ZooDeck.DeckScale))) < 1e-3
+			and math.abs(tower:GetPivot().Position.Y - (deckY + ZooDeck.plinthTop("grass", 6 * ZooDeck.DeckScale)))
+				< 1e-3
 	)
 	check(
 		"pieces de la scene <= budget (decor du pont compris)",
@@ -467,7 +468,8 @@ do
 	local server = fs.readFile("src/ServerScriptService/WildRushServer.server.lua")
 	check(
 		"serveur : plus de copie AmbientBird (faune d'ambiance supprimee)",
-		server:find("decorIds.AmbientBird", 1, true) == nil and not fs.isFile("src/StarterPlayer/StarterPlayerScripts/AmbientFauna.lua")
+		server:find("decorIds.AmbientBird", 1, true) == nil
+			and not fs.isFile("src/StarterPlayer/StarterPlayerScripts/AmbientFauna.lua")
 	)
 	local man = serde.decode("json", fs.readFile("art/out/animaux_autres/manifest_animaux_autres.json")).ambient_bird
 	check("oiseau : <= 8 pieces (famille Decor)", man ~= nil and man.parts <= 8)

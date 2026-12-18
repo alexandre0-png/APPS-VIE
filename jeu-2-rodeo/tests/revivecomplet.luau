@@ -39,19 +39,31 @@ do
 	end
 	-- raisons de refus (bouton grise AVANT le clic)
 	check("refus : achetable = nil", Revive.coinRefusal({ Coins = 2619 }, 0, 0, "Savanna") == nil)
-	check("refus : 2 619 pieces en Jungle = solde", Revive.coinRefusal({ Coins = 2619 }, 0, 0, "Jungle") == "solde_insuffisant")
+	check(
+		"refus : 2 619 pieces en Jungle = solde",
+		Revive.coinRefusal({ Coins = 2619 }, 0, 0, "Jungle") == "solde_insuffisant"
+	)
 	check("refus : 1 par course", Revive.coinRefusal({ Coins = 9999 }, 1, 1, "Savanna") == "deja_utilisee")
 	check("refus : limite de 3", Revive.coinRefusal({ Coins = 9999 }, 3, 0, "Savanna") == "limite_course")
 	check("refus : profil absent", Revive.coinRefusal(nil, 0, 0, "Savanna") == "profil_absent")
 	-- fenetre de sortie de protection : juste devant (vers -Z), jamais derriere, bornee par la vitesse
 	check("sortie : objet 5 studs devant a 30 studs/s", Revive.inExitWindow(-105, -100, 30))
-	check("sortie : objet 30 studs devant a 30 studs/s = hors fenetre (0,6 s = 18 studs)", not Revive.inExitWindow(-130, -100, 30))
+	check(
+		"sortie : objet 30 studs devant a 30 studs/s = hors fenetre (0,6 s = 18 studs)",
+		not Revive.inExitWindow(-130, -100, 30)
+	)
 	check("sortie : objet derriere ignore", not Revive.inExitWindow(-90, -100, 30))
-	check("sortie : valeurs invalides", not Revive.inExitWindow(0 / 0, -100, 30) and not Revive.inExitWindow(-100, nil, 30))
+	check(
+		"sortie : valeurs invalides",
+		not Revive.inExitWindow(0 / 0, -100, 30) and not Revive.inExitWindow(-100, nil, 30)
+	)
 	-- protection : 3 2 1 puis fin ; vitesse de 35 % a 100 %
 	check(
 		"compte a rebours 3 2 1",
-		Revive.countdown(3) == 3 and Revive.countdown(2.2) == 3 and Revive.countdown(1.5) == 2 and Revive.countdown(0.1) == 1
+		Revive.countdown(3) == 3
+			and Revive.countdown(2.2) == 3
+			and Revive.countdown(1.5) == 2
+			and Revive.countdown(0.1) == 1
 	)
 	check("compte a rebours fini", Revive.countdown(0) == nil)
 	check(
@@ -72,13 +84,32 @@ do
 	local function msg(raw)
 		return ErrorText.serverMessage(raw, { InRun = true })
 	end
-	check("message : pas assez de pieces", msg("Seconde chance impossible : solde_insuffisant") == "Pas assez de pièces pour une seconde chance.")
-	check("message : limite atteinte", (msg("Seconde chance impossible : limite_course") or ""):find("Limite de secondes chances atteinte", 1, true) == 1)
-	check("message : 1 par course", (msg("Seconde chance impossible : deja_utilisee") or ""):find("par course", 1, true) ~= nil)
+	check(
+		"message : pas assez de pieces",
+		msg("Seconde chance impossible : solde_insuffisant") == "Pas assez de pièces pour une seconde chance."
+	)
+	check(
+		"message : limite atteinte",
+		(msg("Seconde chance impossible : limite_course") or ""):find("Limite de secondes chances atteinte", 1, true)
+			== 1
+	)
+	check(
+		"message : 1 par course",
+		(msg("Seconde chance impossible : deja_utilisee") or ""):find("par course", 1, true) ~= nil
+	)
 	check("message : offre expiree", msg("Seconde chance impossible : fenetre_expiree") == "Offre expirée.")
-	check("message : profil absent", (msg("Seconde chance impossible : profil_absent") or ""):find("Profil", 1, true) == 1)
-	check("message : sauvegarde indisponible (recu en attente)", (msg("Revive : revive_attente") or ""):find("Sauvegarde indisponible", 1, true) == 1)
-	check("message : seconde chance gardee", (msg("Revive : revive_stocke") or ""):find("Seconde chance gardée", 1, true) == 1)
+	check(
+		"message : profil absent",
+		(msg("Seconde chance impossible : profil_absent") or ""):find("Profil", 1, true) == 1
+	)
+	check(
+		"message : sauvegarde indisponible (recu en attente)",
+		(msg("Revive : revive_attente") or ""):find("Sauvegarde indisponible", 1, true) == 1
+	)
+	check(
+		"message : seconde chance gardee",
+		(msg("Revive : revive_stocke") or ""):find("Seconde chance gardée", 1, true) == 1
+	)
 	check("message : mode test Studio", (msg("Revive : revive_studio") or ""):find("Mode test Studio", 1, true) == 1)
 	check("message : achat annule", msg("Revive : achat_annule") == "Achat annulé.")
 	for _, code in ipairs({ "revive_attente", "revive_stocke", "revive_studio", "limite_course", "deja_utilisee" }) do
@@ -184,7 +215,10 @@ do
 	startRun(w, p)
 	check("obstacle : offre recue", untilOffer(w, p, 1))
 	local offer = last(w, p, "ReviveOffer")
-	check("obstacle : 1 000 pieces, achetable, revive Robux propose", offer.CoinCost == 1000 and offer.CoinAvailable == true and offer.ProductId == REVIVE_ID)
+	check(
+		"obstacle : 1 000 pieces, achetable, revive Robux propose",
+		offer.CoinCost == 1000 and offer.CoinAvailable == true and offer.ProductId == REVIVE_ID
+	)
 	check("obstacle : offre de 10 s", offer.Seconds == 10 and offer.Left == 3 and offer.Max == 3)
 	check("diagnostic : offre journalisee avec sa cause", (diag(w, "offre cause=Obstacle")) ~= nil)
 	local coins = w.module("Services/DataService").data(p).Coins
@@ -195,7 +229,10 @@ do
 	check("obstacle : debit exact de 1 000", rv ~= nil and rv.Coins == coins - 1000)
 	check("obstacle : protection de 3 s annoncee (compte a rebours client)", rv ~= nil and rv.Protect == 3)
 	check("obstacle : 2 revives restants dans la course", rv ~= nil and rv.Left == 2)
-	check("diagnostic : clic, reapparition", diag(w, "clic_pieces") ~= nil and diag(w, "reapparition cause=Obstacle") ~= nil)
+	check(
+		"diagnostic : clic, reapparition",
+		diag(w, "clic_pieces") ~= nil and diag(w, "reapparition cause=Obstacle") ~= nil
+	)
 	w.advance(3.0)
 	check("protection : aucune mort pendant 3 s", count(w, p, "ReviveOffer") == 1 and count(w, p, "RunEnded") == 0)
 	w.advance(0.3)
@@ -230,11 +267,17 @@ do
 	startRun(w, p)
 	check("pauvre : offre recue (voie Robux)", untilOffer(w, p, 1))
 	local offer = last(w, p, "ReviveOffer")
-	check("pauvre : raison envoyee AVANT le clic", offer.CoinAvailable == false and offer.CoinReason == "solde_insuffisant")
+	check(
+		"pauvre : raison envoyee AVANT le clic",
+		offer.CoinAvailable == false and offer.CoinReason == "solde_insuffisant"
+	)
 	w.fire(w.Remotes.Run, p, "ReviveCoins")
 	w.advance(0.05)
 	check("pauvre : aucun revive", count(w, p, "Revived") == 0)
-	check("pauvre : message « Pas assez de pièces »", ErrorText.serverMessage(lastMessage(w, p)) == "Pas assez de pièces pour une seconde chance.")
+	check(
+		"pauvre : message « Pas assez de pièces »",
+		ErrorText.serverMessage(lastMessage(w, p)) == "Pas assez de pièces pour une seconde chance."
+	)
 	check("diagnostic : refus avec raison", diag(w, "refus solde_insuffisant") ~= nil)
 	-- clic tardif (apres expiration) : message, jamais de silence
 	w.advance(11)
@@ -252,7 +295,10 @@ do
 	check("studio : pieces achetables (1 000 sur 2 619)", last(w, p, "ReviveOffer").CoinAvailable == true)
 	w.fire(w.Remotes.Run, p, "ReviveCoins")
 	w.advance(0.05)
-	check("studio : seconde chance en pieces appliquee", count(w, p, "Revived") == 1 and DataService.data(p).Coins == 1619)
+	check(
+		"studio : seconde chance en pieces appliquee",
+		count(w, p, "Revived") == 1 and DataService.data(p).Coins == 1619
+	)
 	w.advance(3.5)
 	check("studio : deuxieme offre", untilOffer(w, p, 2))
 	check("studio : pieces = 1 par course", last(w, p, "ReviveOffer").CoinReason == "deja_utilisee")
@@ -262,14 +308,22 @@ do
 	local decision = w.Marketplace.ProcessReceipt({ PlayerId = 8105, ProductId = REVIVE_ID, PurchaseId = "studio-1" })
 	w.advance(0.05)
 	check("studio : recu de test accepte (PurchaseGranted)", tostring(decision):find("PurchaseGranted", 1, true) ~= nil)
-	check("studio : REPRENDRE fait reapparaitre", count(w, p, "Revived") == 2 and last(w, p, "Revived").ByCoins == false)
+	check(
+		"studio : REPRENDRE fait reapparaitre",
+		count(w, p, "Revived") == 2 and last(w, p, "Revived").ByCoins == false
+	)
 	check("studio : credit de test consomme (rien ne reste)", (DataService.data(p).Revives or 0) == 0)
-	check("studio : message mode test", (ErrorText.serverMessage(lastMessage(w, p)) or ""):find("Mode test Studio", 1, true) == 1)
+	check(
+		"studio : message mode test",
+		(ErrorText.serverMessage(lastMessage(w, p)) or ""):find("Mode test Studio", 1, true) == 1
+	)
 	local again = w.Marketplace.ProcessReceipt({ PlayerId = 8105, ProductId = REVIVE_ID, PurchaseId = "studio-1" })
 	w.advance(0.05)
 	check(
 		"studio : meme recu rejoue = aucun second revive",
-		tostring(again):find("PurchaseGranted", 1, true) ~= nil and count(w, p, "Revived") == 2 and (DataService.data(p).Revives or 0) == 0
+		tostring(again):find("PurchaseGranted", 1, true) ~= nil
+			and count(w, p, "Revived") == 2
+			and (DataService.data(p).Revives or 0) == 0
 	)
 	check("studio : aucune erreur", w.threadErrors() == 0)
 end
@@ -284,13 +338,19 @@ do
 	w.fire(w.Remotes.Run, p, "ReviveBuy")
 	w.advance(0.05)
 	local wait = last(w, p, "ReviveWait")
-	check("robux : offre prolongee pendant l'achat", wait ~= nil and wait.Buying == true and wait.Seconds == Revive.PROMPT_SECONDS)
+	check(
+		"robux : offre prolongee pendant l'achat",
+		wait ~= nil and wait.Buying == true and wait.Seconds == Revive.PROMPT_SECONDS
+	)
 	w.advance(14) -- confirmation lente (mot de passe) : au-dela des 10 s de l'offre
 	check("robux : course toujours en attente (pas de fin pendant l'achat)", count(w, p, "RunEnded") == 0)
 	local decision = w.Marketplace.ProcessReceipt({ PlayerId = 8106, ProductId = REVIVE_ID, PurchaseId = "live-1" })
 	w.advance(0.05)
 	check("robux : recu accorde", tostring(decision):find("PurchaseGranted", 1, true) ~= nil)
-	check("robux : reapparition immediate, credit consomme", count(w, p, "Revived") == 1 and (DataService.data(p).Revives or 0) == 0)
+	check(
+		"robux : reapparition immediate, credit consomme",
+		count(w, p, "Revived") == 1 and (DataService.data(p).Revives or 0) == 0
+	)
 	check("robux : diagnostic recu", diag(w, "recu_robux revive") ~= nil)
 	-- seconde prolongation refusee dans la meme offre (une fois) : nouvelle defaite = nouvelle offre
 	w.advance(3.5)
@@ -301,7 +361,10 @@ do
 	w.Marketplace.PromptProductPurchaseFinished:Fire(8106, REVIVE_ID, false)
 	w.advance(0.05)
 	local back = last(w, p, "ReviveWait")
-	check("robux : fenetre fermee = offre raccourcie", back ~= nil and back.Buying == false and back.Seconds <= Revive.PROMPT_CANCEL_SECONDS)
+	check(
+		"robux : fenetre fermee = offre raccourcie",
+		back ~= nil and back.Buying == false and back.Seconds <= Revive.PROMPT_CANCEL_SECONDS
+	)
 	check("robux : message achat annule", ErrorText.serverMessage(lastMessage(w, p)) == "Achat annulé.")
 	w.advance(Revive.PROMPT_CANCEL_SECONDS + 0.5)
 	check("robux : puis fin de course", count(w, p, "RunEnded") == 1)
@@ -309,7 +372,10 @@ do
 	w.Marketplace.ProcessReceipt({ PlayerId = 8106, ProductId = REVIVE_ID, PurchaseId = "live-2" })
 	w.advance(0.05)
 	check("robux : recu tardif = credit garde", (DataService.data(p).Revives or 0) == 1)
-	check("robux : recu tardif annonce", (ErrorText.serverMessage(lastMessage(w, p)) or ""):find("Seconde chance gardée", 1, true) == 1)
+	check(
+		"robux : recu tardif annonce",
+		(ErrorText.serverMessage(lastMessage(w, p)) or ""):find("Seconde chance gardée", 1, true) == 1
+	)
 	-- un achat d'un AUTRE produit ne fait jamais reapparaitre
 	check("aucune erreur", w.threadErrors() == 0)
 end
@@ -344,10 +410,16 @@ do
 	check("limite : offre 1", untilOffer(w, p, 1))
 	w.fire(w.Remotes.Run, p, "ReviveCoins")
 	w.advance(3.5)
-	check("limite : offre 2 (pieces deja utilisees)", untilOffer(w, p, 2) and last(w, p, "ReviveOffer").CoinReason == "deja_utilisee")
+	check(
+		"limite : offre 2 (pieces deja utilisees)",
+		untilOffer(w, p, 2) and last(w, p, "ReviveOffer").CoinReason == "deja_utilisee"
+	)
 	w.fire(w.Remotes.Run, p, "ReviveCoins")
 	w.advance(0.05)
-	check("limite : clic pieces refuse et explique", ErrorText.serverMessage(lastMessage(w, p)) == ErrorText.REASONS.deja_utilisee)
+	check(
+		"limite : clic pieces refuse et explique",
+		ErrorText.serverMessage(lastMessage(w, p)) == ErrorText.REASONS.deja_utilisee
+	)
 	w.Marketplace.ProcessReceipt({ PlayerId = 8108, ProductId = REVIVE_ID, PurchaseId = "seq-2" })
 	w.advance(3.5)
 	check("limite : offre 3", untilOffer(w, p, 3) and last(w, p, "ReviveOffer").Left == 1)
@@ -386,7 +458,10 @@ for _, what in ipairs({ "animal", "obstacle" }) do
 		end
 	end
 	w.advance(0.35)
-	check("sortie " .. what .. " : pas de mort a la fin de la protection", count(w, p, "ReviveOffer") == 1 and count(w, p, "RunEnded") == 0)
+	check(
+		"sortie " .. what .. " : pas de mort a la fin de la protection",
+		count(w, p, "ReviveOffer") == 1 and count(w, p, "RunEnded") == 0
+	)
 	check("sortie " .. what .. " : ecarte et journalise", (diag(w, "ecartes=1")) ~= nil)
 	if far then
 		check("sortie : un animal loin devant reste en place (pas d'immunite)", far.Taken ~= true)

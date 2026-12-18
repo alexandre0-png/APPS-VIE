@@ -21,8 +21,14 @@ end
 
 -- 1. Seuils
 -- fluidite (C, retour v114) : budgets resserres. Avant : seuils 90 / 120 / 160, 30 rigs animes, 16 a 60 Hz (8 mobile).
-check("seuils 70 / 100 / 120 (aucun rig anime au-dela de 120 studs)", AnimLod.NEAR == 70 and AnimLod.MID == 100 and AnimLod.FAR == 120)
-check("au plus 20 rigs animes (10 sur mobile)", AnimLod.MaxActive == 20 and AnimLod.maxActive(true) == 10 and AnimLod.maxActive(false) == 20)
+check(
+	"seuils 70 / 100 / 120 (aucun rig anime au-dela de 120 studs)",
+	AnimLod.NEAR == 70 and AnimLod.MID == 100 and AnimLod.FAR == 120
+)
+check(
+	"au plus 20 rigs animes (10 sur mobile)",
+	AnimLod.MaxActive == 20 and AnimLod.maxActive(true) == 10 and AnimLod.maxActive(false) == 20
+)
 check("mobile : 6 rigs a 60 Hz, PC : 14", AnimLod.maxFull(true) == 6 and AnimLod.maxFull(false) == 14)
 
 -- 2. Scenario de l'audit : telephone en portrait, camera a ~150 studs du cavalier
@@ -58,7 +64,10 @@ do
 	check("130 studs : fige, sans ombre (au-dela de 120)", plan[4].Interval == nil and not plan[4].Shadow)
 	check("distance invalide : fige", plan[5].Interval == nil)
 	local hidden = AnimLod.plan({ 10, 20 }, 14, 20, { false, true })
-	check("hors champ : fige meme tout pres ; le suivant prend la place", hidden[1].Interval == nil and hidden[2].Interval == AnimLod.Rates.Full)
+	check(
+		"hors champ : fige meme tout pres ; le suivant prend la place",
+		hidden[1].Interval == nil and hidden[2].Interval == AnimLod.Rates.Full
+	)
 	check(
 		"cadence decroissante avec la distance",
 		AnimLod.Rates.Full < AnimLod.Rates.Mid and AnimLod.Rates.Mid < AnimLod.Rates.Low

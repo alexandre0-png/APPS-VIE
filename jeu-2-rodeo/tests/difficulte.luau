@@ -93,7 +93,10 @@ end
 check("zone d'accroche : monotone decroissante, jamais sous 3,6", mono)
 check("plongeon : retrecit dans la meme proportion", Flight.diveRange(cfg, 2000) < Flight.diveRange(cfg, 0))
 -- equilibrage v112 : portee de depart 16 -> 14 (saut adaptatif ; tolerance resserree)
-check("plongeon : portee de depart = DiveRange (14)", Flight.diveRange(cfg, 0) == cfg.Flight.DiveRange and cfg.Flight.DiveRange == 14)
+check(
+	"plongeon : portee de depart = DiveRange (14)",
+	Flight.diveRange(cfg, 0) == cfg.Flight.DiveRange and cfg.Flight.DiveRange == 14
+)
 
 -- 3. Densite : rangees plus rapprochees avec la distance
 do
@@ -290,7 +293,10 @@ do
 		)
 	)
 	check("bot parfait : franchit 5 000 m sans erreur (la course est juste)", perfectMin >= 5000)
-	check("bot humain (reaction 0,35 s) : meurt avant 5 000 m sur au moins 30 % des graines", humanDeaths >= SEEDS * 0.3)
+	check(
+		"bot humain (reaction 0,35 s) : meurt avant 5 000 m sur au moins 30 % des graines",
+		humanDeaths >= SEEDS * 0.3
+	)
 	check("bot humain : meurt avant 7 000 m sur au moins 1/3 des graines", deaths7 >= SEEDS / 3)
 	check("bot humain : meurt avant 12 000 m sur au moins 95 % des graines", deaths12 >= SEEDS * 0.95)
 	check("bot humain : 300 000 m pas facile (survie extrapolee < 0,1 %)", q ^ 60 < 1e-3)

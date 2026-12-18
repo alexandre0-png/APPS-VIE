@@ -165,7 +165,10 @@ check(
 	"prix pieces distinct du Robux",
 	(function()
 		local c, r = ShopModel.price({ CoinPrice = 2500 }), ShopModel.price({ PriceHint = 99 })
-		return c.Kind == "coins" and r.Kind == "robux" and c.Text == "2\u{00A0}500\u{00A0}pièces" and r.Text:sub(-2) == "R$"
+		return c.Kind == "coins"
+			and r.Kind == "robux"
+			and c.Text == "2\u{00A0}500\u{00A0}pièces"
+			and r.Text:sub(-2) == "R$"
 	end)()
 )
 check(

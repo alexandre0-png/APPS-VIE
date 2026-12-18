@@ -27,9 +27,7 @@ check("distance croissante avec la vitesse", Flight.distance(30, cfg) < Flight.d
 -- equilibrage v112 (T6) : la duree NOMINALE plafonne a AirNominalMax (1,7 s) ; le saut adaptatif peut aller jusqu'a AirMax
 check(
 	"duree bornee",
-	Flight.airTime(1e9, cfg) == f.AirNominalMax
-		and f.AirNominalMax <= f.AirMax
-		and Flight.airTime(-5, cfg) == f.AirBase
+	Flight.airTime(1e9, cfg) == f.AirNominalMax and f.AirNominalMax <= f.AirMax and Flight.airTime(-5, cfg) == f.AirBase
 )
 check("hauteur bornee", Flight.peak(1e9, cfg) == f.PeakMax)
 

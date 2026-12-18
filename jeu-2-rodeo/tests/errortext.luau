@@ -53,7 +53,10 @@ for code, phrase in pairs(ErrorText.REASONS) do
 	check("phrase <= 60 caracteres : " .. code, (utf8.len(phrase) or #phrase) <= ErrorText.MAX_LEN)
 end
 check("raison inconnue : phrase generique", ErrorText.text("zzz_raw") == ErrorText.FALLBACK)
-check("raison non texte : phrase generique", ErrorText.text(nil) == ErrorText.FALLBACK and ErrorText.text(12) == ErrorText.FALLBACK)
+check(
+	"raison non texte : phrase generique",
+	ErrorText.text(nil) == ErrorText.FALLBACK and ErrorText.text(12) == ErrorText.FALLBACK
+)
 check("ZooUIModel utilise la meme table", ZooUIModel.REASONS == ErrorText.REASONS)
 
 -- 2. messages du serveur reels (textes copies des appels FireClient / notify du serveur)
@@ -70,7 +73,10 @@ check(
 	"NOUVELLE ZONE : nom francais, pas l'identifiant",
 	msg("NOUVELLE ZONE : AQUATIC — LE BATEAU ÉVOLUE !") == "NOUVELLE ÎLE : OCÉAN MYSTÉRIEUX" -- volet ecritures : « île » partout, majuscules accentuees
 )
-check("NOUVELLE ZONE : identifiant inconnu = texte sur", msg("NOUVELLE ZONE : XYZ — LE BATEAU ÉVOLUE !") == "NOUVELLE ÎLE : OUVERTE")
+check(
+	"NOUVELLE ZONE : identifiant inconnu = texte sur",
+	msg("NOUVELLE ZONE : XYZ — LE BATEAU ÉVOLUE !") == "NOUVELLE ÎLE : OUVERTE"
+)
 check(
 	"zone impossible : ile non terminee",
 	msg("Zone impossible : objectifs de l’île non terminés : Jungle") == "Termine d’abord l’île Jungle."
@@ -82,19 +88,30 @@ check(
 )
 check(
 	"recompense du boss en attente : <= 60 caracteres",
-	(utf8.len(
-		msg("Récompense du boss en attente (synchronisation de ta session) : elle sera versée dans un instant.")
-	) or 99) <= 60
+	(
+		utf8.len(
+			msg("Récompense du boss en attente (synchronisation de ta session) : elle sera versée dans un instant.")
+		) or 99
+	) <= 60
 )
-check("bavardage de course masque", msg("CHARGE !", true) == nil and msg("MIAM !") == nil and msg("Obstacle détruit !") == nil)
-check("sauvegarde indisponible : laissee a la pastille", msg("Sauvegarde indisponible : cette partie ne sera pas enregistrée.") == nil)
+check(
+	"bavardage de course masque",
+	msg("CHARGE !", true) == nil and msg("MIAM !") == nil and msg("Obstacle détruit !") == nil
+)
+check(
+	"sauvegarde indisponible : laissee a la pastille",
+	msg("Sauvegarde indisponible : cette partie ne sera pas enregistrée.") == nil
+)
 check(
 	"niveau valide : version courte",
 	msg("NIVEAU 2 VALIDÉ (Savane) : +250 pièces + caisse Améliorée (à ouvrir sur la carte)")
 		== "NIVEAU 2 VALIDÉ : +250 pièces + caisse"
 )
 check("mission de course en course : masquee", msg("MISSION : Sauter 3 fois (+40 pièces)", true) == nil)
-check("multiplicateur typographique", msg("Récompense du jour : +100 pièces (Mule x2)") == "Récompense du jour : +100 pièces (Mule ×2)")
+check(
+	"multiplicateur typographique",
+	msg("Récompense du jour : +100 pièces (Mule x2)") == "Récompense du jour : +100 pièces (Mule ×2)"
+)
 check("message normal garde", msg("Habitat amélioré !") == "Habitat amélioré !")
 check("non texte = rien", ErrorText.serverMessage(nil, ctx) == nil and ErrorText.serverMessage({}, ctx) == nil)
 local long = msg(string.rep("mot ", 30))

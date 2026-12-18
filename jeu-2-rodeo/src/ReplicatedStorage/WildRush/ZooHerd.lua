@@ -158,7 +158,7 @@ end
 -- Point camera du zoo (repere de la coque), recul ~ span : sert a choisir les animaux articules (les plus proches de la
 -- camera). Angle du bateau (IMPL-ANGLE-BATEAU) : camera de trois-quarts du cote +X +Z, cap = HubCamera.Profile.Desktop.Yaw
 -- (le serveur ne connait pas l'ecran du joueur : le cap paysage / PC, le plus courant ; verifie par tests/angleBateau).
-ZooHerd.CameraYawDeg = 60
+ZooHerd.CameraYawDeg = 0 -- retour v122 : camera de base, de face (cote poupe +Z)
 function ZooHerd.cameraPoint(frame: any)
 	local f = type(frame) == "table" and frame or {}
 	local a, span = math.rad(ZooHerd.CameraYawDeg), finite(f.span, 0)

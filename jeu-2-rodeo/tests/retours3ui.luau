@@ -577,7 +577,10 @@ do
 				vitrine = false
 			end
 		end
-		check(open .. " ile(s) : especes des iles fermees verrouillees (« ? », « Débloque l’île X »)", lockedOk)
+		check(
+			open .. " ile(s) : especes des iles fermees verrouillees (« ? », « Débloque l’île X »)",
+			lockedOk
+		)
 		check(open .. " ile(s) : especes des iles ouvertes jamais verrouillees", unlockedOk)
 		check(open .. " ile(s) : aucune variante en vitrine pour une espece non possedee", vitrine)
 	end

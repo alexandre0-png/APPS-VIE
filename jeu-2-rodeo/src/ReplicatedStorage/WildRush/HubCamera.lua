@@ -211,17 +211,18 @@ HubCamera.ZooMaxDistance = 380
 --   Swing : rotation lente automatique (amplitude en degres, periode en s) ; Breath : respiration (variation relative
 --   du recul) ; Roll / Tilt : roulis / tangage du bateau (degres, <= 1,5 ; periode ~6 s).
 HubCamera.Profile = {
-	PhonePortrait = { Pitch = 44, Yaw = 12, Fov = 60, Fill = 0.94, Margin = 0.02, Swing = 5, Breath = 0.012 },
-	TabletPortrait = { Pitch = 40, Yaw = 30, Fov = 52, Fill = 0.94, Margin = 0.02, Swing = 4, Breath = 0.012 },
-	PhoneLandscape = { Pitch = 31, Yaw = 66, Fov = 46, Fill = 0.95, Margin = 0.02, Swing = 2.5, Breath = 0.01 },
-	Desktop = { Pitch = 32, Yaw = 60, Fov = 42, Fill = 0.94, Margin = 0.02, Swing = 2.5, Breath = 0.01 },
-	Console = { Pitch = 34, Yaw = 60, Fov = 44, Fill = 0.92, Margin = 0.05, Swing = 2.5, Breath = 0.01 },
+	-- retour v122 (« l'angle doit etre celui de base ») : 35 degres, de face (cote poupe +Z), bateau centre, sans rotation lente
+	PhonePortrait = { Pitch = 35, Yaw = 0, Fov = 60, Fill = 0.94, Margin = 0.02, Swing = 0, Breath = 0 },
+	TabletPortrait = { Pitch = 35, Yaw = 0, Fov = 50, Fill = 0.94, Margin = 0.02, Swing = 0, Breath = 0 },
+	PhoneLandscape = { Pitch = 35, Yaw = 0, Fov = 50, Fill = 0.94, Margin = 0.02, Swing = 0, Breath = 0 },
+	Desktop = { Pitch = 35, Yaw = 0, Fov = 50, Fill = 0.94, Margin = 0.02, Swing = 0, Breath = 0 },
+	Console = { Pitch = 35, Yaw = 0, Fov = 50, Fill = 0.92, Margin = 0.05, Swing = 0, Breath = 0 },
 }
 -- Mouvement commun (toutes classes) : sinusoides lentes, jamais de bruit (aucun tremblement), amplitude bornee.
 HubCamera.Motion = {
-	Roll = 1.2, -- roulis (degres, <= 1,5)
+	Roll = 0, -- roulis (degres, <= 1,5) : coupe, camera fixe comme avant la v118
 	RollPeriod = 6,
-	Tilt = 0.6, -- tangage (degres, <= 1,5)
+	Tilt = 0, -- tangage (degres, <= 1,5) : coupe
 	TiltPeriod = 7.4,
 	SwingPeriod = 40, -- rotation lente automatique (aller-retour)
 	BreathPeriod = 9,

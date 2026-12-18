@@ -1390,7 +1390,7 @@ RunService:BindToRenderStep("WildRushCamera", Enum.RenderPriority.Camera.Value +
 				vh,
 				{
 					Slots = hubState.slots,
-					Free = hubState.layout and HudLayout.hubFree(hubState.layout),
+					Free = nil, -- bateau centre sur tout l'ecran (retour v122 : angle de base)
 					Class = hubState.camClass,
 				}
 			)

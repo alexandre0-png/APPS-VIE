@@ -885,7 +885,13 @@ local function pictoAudit(tag, root)
 			end
 		end
 	end
-	check(tag .. " : pictos existants (UIImages) ou repli dessine (" .. table.concat(missing, ",", 1, math.min(#missing, 6)) .. ")", #missing == 0)
+	check(
+		tag
+			.. " : pictos existants (UIImages) ou repli dessine ("
+			.. table.concat(missing, ",", 1, math.min(#missing, 6))
+			.. ")",
+		#missing == 0
+	)
 	check(tag .. " : pictos >= 28 px (" .. table.concat(small, ",", 1, math.min(#small, 6)) .. ")", #small == 0)
 	return n, keys
 end
@@ -899,11 +905,19 @@ local function mutePastilles(root)
 			local corner = d:FindFirstChildOfClass("UICorner")
 			local r = absRect(d)
 			local side = math.min(r.w, r.h)
-			if corner and side >= 6 and math.max(r.w, r.h) <= 48 and math.abs(r.w - r.h) <= 0.25 * math.max(r.w, r.h)
-				and corner.CornerRadius.Offset >= side / 2 - 1 then
+			if
+				corner
+				and side >= 6
+				and math.max(r.w, r.h) <= 48
+				and math.abs(r.w - r.h) <= 0.25 * math.max(r.w, r.h)
+				and corner.CornerRadius.Offset >= side / 2 - 1
+			then
 				local speaks = false
 				for _, c in ipairs(d:GetDescendants()) do
-					if c.ClassName == "ImageLabel" or ((c.ClassName == "TextLabel" or c.ClassName == "TextButton") and c.Text ~= "") then
+					if
+						c.ClassName == "ImageLabel"
+						or ((c.ClassName == "TextLabel" or c.ClassName == "TextButton") and c.Text ~= "")
+					then
 						speaks = true
 					end
 				end
@@ -963,36 +977,76 @@ do
 			return tostring(o.Kind) .. " " .. tostring(o.Have) .. "/" .. tostring(o.Target)
 		end,
 	})
-	check("bandeau : « Prochaine étape : Montagnes » depuis la Jungle", g.Title == "Prochaine étape : Montagnes" and g.NextId == "Glacier")
-	check("bandeau : 5 marches, 2 faites, la 3e en cours", #g.Steps == 5 and g.Steps[2].State == "done" and g.Steps[3].State == "current" and g.Steps[4].State == "locked")
-	check("bandeau : ile suivante verrouillee (cadenas) avec son picto de biome", g.NextLocked and g.NextIcon == "biome_montagne")
-	check("bandeau : 4 objectifs au plus, ceux a faire d'abord, le reste compte", #g.Objectives == 4 and g.More == 1 and not g.Objectives[1].Done and g.Objectives[4].Kind ~= "SpeciesCaptured")
-	check("bandeau : nombres compacts (1,5 k/3 k)", (function()
-		for _, o in ipairs(g.Objectives) do
-			if o.Kind == "CoinsEarned" then
-				return o.Count == "1,5\u{00A0}k/3\u{00A0}k"
+	check(
+		"bandeau : « Prochaine étape : Montagnes » depuis la Jungle",
+		g.Title == "Prochaine étape : Montagnes" and g.NextId == "Glacier"
+	)
+	check(
+		"bandeau : 5 marches, 2 faites, la 3e en cours",
+		#g.Steps == 5 and g.Steps[2].State == "done" and g.Steps[3].State == "current" and g.Steps[4].State == "locked"
+	)
+	check(
+		"bandeau : ile suivante verrouillee (cadenas) avec son picto de biome",
+		g.NextLocked and g.NextIcon == "biome_montagne"
+	)
+	check(
+		"bandeau : 4 objectifs au plus, ceux a faire d'abord, le reste compte",
+		#g.Objectives == 4 and g.More == 1 and not g.Objectives[1].Done and g.Objectives[4].Kind ~= "SpeciesCaptured"
+	)
+	check(
+		"bandeau : nombres compacts (1,5 k/3 k)",
+		(function()
+			for _, o in ipairs(g.Objectives) do
+				if o.Kind == "CoinsEarned" then
+					return o.Count == "1,5\u{00A0}k/3\u{00A0}k"
+				end
 			end
-		end
-		return false
-	end)())
-	check("bandeau : message explicite (niveau 3/5, ouvrir les Montagnes)", g.Message == "Niveau 3/5 : valide les 5 niveaux pour ouvrir les Montagnes." and g.MessageIcon == "objectif_en_cours")
+			return false
+		end)()
+	)
+	check(
+		"bandeau : message explicite (niveau 3/5, ouvrir les Montagnes)",
+		g.Message == "Niveau 3/5 : valide les 5 niveaux pour ouvrir les Montagnes."
+			and g.MessageIcon == "objectif_en_cours"
+	)
 	local kinds = {}
 	for _, o in ipairs(g.Objectives) do
 		kinds[o.Kind] = o.Image
 	end
-	check("bandeau : pictos par type (explorations, niveau_habitat, piece, boss_crane)", kinds.Explorations == "explorations" and kinds.HabitatUpgrades == "niveau_habitat" and kinds.CoinsEarned == "piece" and kinds.BossDefeated == "boss_crane")
+	check(
+		"bandeau : pictos par type (explorations, niveau_habitat, piece, boss_crane)",
+		kinds.Explorations == "explorations"
+			and kinds.HabitatUpgrades == "niveau_habitat"
+			and kinds.CoinsEarned == "piece"
+			and kinds.BossDefeated == "boss_crane"
+	)
 	check("objectif boss vaincu : couronne", MapAtlas.objectiveIcon("BossDefeated", true).Image == "couronne")
 	-- dernier niveau : « Termine ces objectifs pour ouvrir ... » ; ile terminee ; derniere ile
 	local last = table.clone(isl)
 	last[2] = table.clone(isl[2])
 	last[2].Done = 4
 	local g5 = MapAtlas.goal(last, MAP, {})
-	check("bandeau : niveau 5 : « Termine ces objectifs pour ouvrir les Montagnes. »", g5.Message == "Termine ces objectifs pour ouvrir les Montagnes.")
+	check(
+		"bandeau : niveau 5 : « Termine ces objectifs pour ouvrir les Montagnes. »",
+		g5.Message == "Termine ces objectifs pour ouvrir les Montagnes."
+	)
 	last[2].Done, last[2].State = 5, "done"
 	local gd = MapAtlas.goal(last, MAP, {})
-	check("bandeau : ile terminee : « Île terminée ! » + etat_termine, aucun objectif", gd.State == "done" and gd.Message:find("Île terminée !", 1, true) == 1 and gd.MessageIcon == "etat_termine" and #gd.Objectives == 0)
-	check("fiche d'une ile verrouillee : « Verrouillée : finis d’abord la Jungle »", isl[3].LockedMessage == "Verrouillée : finis d’abord la Jungle")
-	check("statuts : terminee / en cours / verrouillee", isl[1].Status == "done" and isl[2].Status == "current" and isl[3].Status == "locked")
+	check(
+		"bandeau : ile terminee : « Île terminée ! » + etat_termine, aucun objectif",
+		gd.State == "done"
+			and gd.Message:find("Île terminée !", 1, true) == 1
+			and gd.MessageIcon == "etat_termine"
+			and #gd.Objectives == 0
+	)
+	check(
+		"fiche d'une ile verrouillee : « Verrouillée : finis d’abord la Jungle »",
+		isl[3].LockedMessage == "Verrouillée : finis d’abord la Jungle"
+	)
+	check(
+		"statuts : terminee / en cours / verrouillee",
+		isl[1].Status == "done" and isl[2].Status == "current" and isl[3].Status == "locked"
+	)
 	-- tous les pictos references par la carte existent
 	local ok = true
 	for _, k in pairs(MapAtlas.BIOME_ICON) do
@@ -1014,22 +1068,41 @@ do
 	local leg = MapAtlas.legend()
 	check(
 		"legende complete : 4 entrees (Tu es ici, Terminée, Verrouillée, Caisses à ouvrir) avec leur picto",
-		#leg == 4 and leg[1].Image == "ile_actuelle" and leg[2].Image == "ile_terminee" and leg[3].Image == "cadenas"
-			and leg[4].Image == "recompense_prete" and leg[1].Text == "Tu es ici"
+		#leg == 4
+			and leg[1].Image == "ile_actuelle"
+			and leg[2].Image == "ile_terminee"
+			and leg[3].Image == "cadenas"
+			and leg[4].Image == "recompense_prete"
+			and leg[1].Text == "Tu es ici"
 	)
 	-- mise en page pure du bandeau : rien ne deborde, pictos >= 28 px, sur toutes les largeurs utiles
 	local okL = true
 	for w = 236, 1400, 12 do
 		for _, col in ipairs({ true, false }) do
 			for _, legend in ipairs({ false, true }) do
-				local G = MapAtlas.goalLayout(w, 16, 4, { column = col, legend = legend, title = g.Title, message = g.Message })
+				local G = MapAtlas.goalLayout(
+					w,
+					16,
+					4,
+					{ column = col, legend = legend, title = g.Title, message = g.Message }
+				)
 				local box = { x = 0, y = 0, w = w, h = G.H }
 				local function inb(r)
 					return r.x >= 0 and r.y >= 0 and r.x + r.w <= box.w + 0.5 and r.y + r.h <= box.h + 0.5
 				end
-				okL = okL and inb(G.HeadIcon) and inb(G.Title) and inb(G.Arrow) and inb(G.Next) and inb(G.Message) and G.StepSize >= 28 and G.Arrow.w >= 28
+				okL = okL
+					and inb(G.HeadIcon)
+					and inb(G.Title)
+					and inb(G.Arrow)
+					and inb(G.Next)
+					and inb(G.Message)
+					and G.StepSize >= 28
+					and G.Arrow.w >= 28
 				for i, r in ipairs(G.Steps) do
-					okL = okL and inb(r) and not MapAtlas.overlaps(r, G.Arrow) and (i == 1 or not MapAtlas.overlaps(r, G.Steps[i - 1]))
+					okL = okL
+						and inb(r)
+						and not MapAtlas.overlaps(r, G.Arrow)
+						and (i == 1 or not MapAtlas.overlaps(r, G.Steps[i - 1]))
 				end
 				okL = okL and not MapAtlas.overlaps(G.Arrow, G.Next) and not MapAtlas.overlaps(G.HeadIcon, G.Title)
 				if G.NextName then
@@ -1071,21 +1144,38 @@ if MapUI then
 		audit(tag, sc, screen)
 		local n, keys = pictoAudit(tag, screen)
 		local mute = mutePastilles(screen)
-		check(tag .. " : aucune pastille de couleur sans pictogramme (" .. table.concat(mute, ",", 1, math.min(#mute, 6)) .. ")", #mute == 0)
+		check(
+			tag
+				.. " : aucune pastille de couleur sans pictogramme ("
+				.. table.concat(mute, ",", 1, math.min(#mute, 6))
+				.. ")",
+			#mute == 0
+		)
 		check(
 			tag .. " : compteurs = pictos explorations / especes_rencontrees / especes_capturees",
 			keys.explorations ~= nil
 				and screen:FindFirstChild("Counter_Seen"):FindFirstChild("Icon"):FindFirstChild("Image").Image == UIImages.Icons.especes_rencontrees
-				and screen:FindFirstChild("Counter_Captured"):FindFirstChild("Icon"):FindFirstChild("Image").Image == UIImages.Icons.especes_capturees
+				and screen:FindFirstChild("Counter_Captured"):FindFirstChild("Icon"):FindFirstChild("Image").Image
+					== UIImages.Icons.especes_capturees
 		)
 		check(
 			tag .. " : iles = biome_* + statut en picto (ile_actuelle, ile_terminee, cadenas) + niveau_n",
-			keys.biome_savane and keys.biome_jungle and keys.biome_montagne and keys.biome_banquise and keys.biome_ruines
-				and keys.ile_actuelle and keys.ile_terminee and keys.niveau_5 and keys.niveau_2
+			keys.biome_savane
+				and keys.biome_jungle
+				and keys.biome_montagne
+				and keys.biome_banquise
+				and keys.biome_ruines
+				and keys.ile_actuelle
+				and keys.ile_terminee
+				and keys.niveau_5
+				and keys.niveau_2
 				and screen:FindFirstChild("Island_Glacier", true):FindFirstChild("LockImage", true) ~= nil
 		)
 		check(tag .. " : caisses pretes en picto recompense_prete", keys.recompense_prete == true)
-		check(tag .. " : boss non vaincu = boss_crane, vaincu = couronne", keys.boss_crane == true and keys.couronne == true)
+		check(
+			tag .. " : boss non vaincu = boss_crane, vaincu = couronne",
+			keys.boss_crane == true and keys.couronne == true
+		)
 		local arrows = 0
 		for _, d in ipairs(screen:FindFirstChild("PathMarks", true):GetChildren()) do
 			arrows += (d:GetAttribute("Picto") == "fleche_droite") and 1 or 0
@@ -1110,7 +1200,8 @@ if MapUI then
 			end
 		end
 		check(
-			tag .. " : bandeau : titre, 5 marches (la 3e en surbrillance), ile suivante, message, 4 objectifs a pictos",
+			tag
+				.. " : bandeau : titre, 5 marches (la 3e en surbrillance), ile suivante, message, 4 objectifs a pictos",
 			goal:FindFirstChild("GoalTitle").Text == "Prochaine étape : Montagnes"
 				and stairs == 5
 				and current == 3
@@ -1123,13 +1214,19 @@ if MapUI then
 		screen:FindFirstChild("Counter_Seen").Activated:Fire()
 		advance(0.05)
 		local tip = screen:FindFirstChild("Tooltip")
-		check(tag .. " : infobulle du compteur au toucher", tip.Visible and tip.Text:find("rencontrées", 1, true) ~= nil)
+		check(
+			tag .. " : infobulle du compteur au toucher",
+			tip.Visible and tip.Text:find("rencontrées", 1, true) ~= nil
+		)
 		audit(tag .. " infobulle", sc, screen, { root = tip })
 		advance(3.2)
 		check(tag .. " : infobulle cachee apres 3 s", tip.Visible == false)
 		ui.goalButtons[1].Activated:Fire()
 		advance(0.05)
-		check(tag .. " : infobulle d'un objectif (texte complet)", tip.Visible and tip.Text:find("Courses terminées", 1, true) ~= nil)
+		check(
+			tag .. " : infobulle d'un objectif (texte complet)",
+			tip.Visible and tip.Text:find("Courses terminées", 1, true) ~= nil
+		)
 		ui:HideTip()
 		-- manette : chaque bouton du bandeau a ses voisins ; la premiere ile remonte au bandeau
 		check(
@@ -1148,12 +1245,17 @@ if MapUI then
 			local e = legend and legend:FindFirstChild("Legend_" .. key)
 			entries += (e and e:FindFirstChild("Icon") and e:FindFirstChild("Text") and e:FindFirstChild("Text").Text ~= "") and 1 or 0
 		end
-		check(tag .. " : legende ouverte : 4 entrees picto + mot, visibles sans defiler", ui:LegendOpen() and entries == 4 and (function()
-			-- la colonne qui defile amene la legende a l'ecran (CanvasPosition) : partie visible = fenetre du bandeau
-			local lr, gr = absRect(legend), absRect(goal)
-			local y = lr.y - goal.CanvasPosition.Y
-			return y >= gr.y - 1 and y + lr.h <= gr.y + gr.h + 1
-		end)())
+		check(
+			tag .. " : legende ouverte : 4 entrees picto + mot, visibles sans defiler",
+			ui:LegendOpen()
+				and entries == 4
+				and (function()
+					-- la colonne qui defile amene la legende a l'ecran (CanvasPosition) : partie visible = fenetre du bandeau
+					local lr, gr = absRect(legend), absRect(goal)
+					local y = lr.y - goal.CanvasPosition.Y
+					return y >= gr.y - 1 and y + lr.h <= gr.y + gr.h + 1
+				end)()
+		)
 		audit(tag .. " legende", sc, screen)
 		pictoAudit(tag .. " legende", screen)
 		screen:FindFirstChild("LegendButton").Activated:Fire()
@@ -1174,7 +1276,12 @@ if MapUI then
 		screen:FindFirstChild("Island_Glacier", true).Activated:Fire()
 		advance(0.3)
 		local sm = ui.sheet:FindFirstChild("StateMessage", true)
-		check(tag .. " : fiche verrouillee : « Verrouillée : finis d’abord la Jungle » + etat_bloque", sm ~= nil and sm.Text == "Verrouillée : finis d’abord la Jungle" and ui.sheet:FindFirstChild("StateIcon", true):GetAttribute("Picto") == "etat_bloque")
+		check(
+			tag .. " : fiche verrouillee : « Verrouillée : finis d’abord la Jungle » + etat_bloque",
+			sm ~= nil
+				and sm.Text == "Verrouillée : finis d’abord la Jungle"
+				and ui.sheet:FindFirstChild("StateIcon", true):GetAttribute("Picto") == "etat_bloque"
+		)
 		audit(tag .. " fiche verrouillee", sc, ui.sheet)
 		ui:Hide()
 		gui.Parent = nil
@@ -1188,7 +1295,13 @@ if MapUI then
 		clientImages.Icons, clientImages.Species = {}, {}
 		setDevice(SCREENS[1])
 		local gui = newGui()
-		local ui = MapUI.new(gui, { onClose = function() end, onPlay = function() end, formatObjective = function() return "" end })
+		local ui = MapUI.new(gui, {
+			onClose = function() end,
+			onPlay = function() end,
+			formatObjective = function()
+				return ""
+			end,
+		})
 		ui:Render(true, PROGRESS)
 		advance(0.3)
 		local fallback, glyphs = 0, 0
@@ -1225,13 +1338,20 @@ do
 	check("avantages : chaque niveau de chaque espece a un picto existant (UIImages)", okAll)
 	check(
 		"avantages : perk_eclair, perk_aimant, perk_lasso_grand, perk_saut, perk_bouclier, perk_sac_pieces utilises",
-		used.perk_eclair and used.perk_aimant and used.perk_lasso_grand and used.perk_saut and used.perk_bouclier
+		used.perk_eclair
+			and used.perk_aimant
+			and used.perk_lasso_grand
+			and used.perk_saut
+			and used.perk_bouclier
 			and used.perk_sac_pieces
 	)
 	check("avantages : aucun repli generique (etoile)", fallbackStar == 0)
 	for _, r in ipairs({ "Common", "Uncommon", "Rare", "Epic", "Legendary" }) do
 		local info = MenuStyleP.rarity(r)
-		check("rarete " .. r .. " : gemme et cadre existants", UIImages.Icons[info.Gem] ~= nil and UIImages.Icons[info.Frame] ~= nil)
+		check(
+			"rarete " .. r .. " : gemme et cadre existants",
+			UIImages.Icons[info.Gem] ~= nil and UIImages.Icons[info.Frame] ~= nil
+		)
 	end
 	for kind, st in pairs(MenuStyleP.STATUS) do
 		if st.Image then
@@ -1240,9 +1360,21 @@ do
 	end
 	check(
 		"pastilles PRET / VERROUILLE / FAIT : trois pictos differents (silhouettes)",
-		MenuStyleP.STATUS.ready.Image == "etat_pret" and MenuStyleP.STATUS.locked.Image == "etat_bloque" and MenuStyleP.STATUS.done.Image == "etat_termine"
+		MenuStyleP.STATUS.ready.Image == "etat_pret"
+			and MenuStyleP.STATUS.locked.Image == "etat_bloque"
+			and MenuStyleP.STATUS.done.Image == "etat_termine"
 	)
-	for _, id in ipairs({ "d_capture", "d_run_distance", "d_run_swaps", "w_explore", "d_upgrade", "w_variant", "d_crate", "d_boss", "d_coins" }) do
+	for _, id in ipairs({
+		"d_capture",
+		"d_run_distance",
+		"d_run_swaps",
+		"w_explore",
+		"d_upgrade",
+		"w_variant",
+		"d_crate",
+		"d_boss",
+		"d_coins",
+	}) do
 		check("mission " .. id .. " : picto existant", UIImages.Icons[MenuStyleP.missionIcon(id).Image] ~= nil)
 	end
 end
@@ -1292,11 +1424,15 @@ if ZooUI then
 		local portrait, frame = hb:FindFirstChild("Portrait"), hb:FindFirstChild("RarityFrame")
 		local pr, fr = portrait and absRect(portrait), frame and absRect(frame)
 		check(
-			tag .. " : carte : portrait encadre (cadre_* ~1,4 x le portrait, centre), niveau_habitat, pieces_minute, POSSIBLE en picto",
-			pr ~= nil and fr ~= nil
+			tag
+				.. " : carte : portrait encadre (cadre_* ~1,4 x le portrait, centre), niveau_habitat, pieces_minute, POSSIBLE en picto",
+			pr ~= nil
+				and fr ~= nil
 				and math.abs(fr.w / pr.w - 1.4) < 0.08
 				and math.abs((fr.x + fr.w / 2) - (pr.x + pr.w / 2)) <= 1
-				and keys.niveau_habitat and keys.pieces_minute and keys.amelioration_possible
+				and keys.niveau_habitat
+				and keys.pieces_minute
+				and keys.amelioration_possible
 				and frame:GetAttribute("Picto"):sub(1, 6) == "cadre_"
 		)
 		ui.detail, ui.detailMode = "Buffalo", "habitat"
@@ -1313,18 +1449,27 @@ if ZooUI then
 			end
 		end
 		check(
-			tag .. " : habitat : niveau actuel -> suivant en pictos (niveau_1, fleche, niveau_2), avantage suivant en picto",
+			tag
+				.. " : habitat : niveau actuel -> suivant en pictos (niveau_1, fleche, niveau_2), avantage suivant en picto",
 			lvBox:FindFirstChild("LevelNow"):GetAttribute("Picto") == "niveau_1"
 				and lvBox:FindFirstChild("LevelNext"):GetAttribute("Picto") == "niveau_2"
 				and lvBox:FindFirstChild("LevelArrow") ~= nil
-				and nextIcon ~= nil and UIImages.Icons[nextIcon:GetAttribute("Picto")] ~= nil
+				and nextIcon ~= nil
+				and UIImages.Icons[nextIcon:GetAttribute("Picto")] ~= nil
 				and nextIcon:GetAttribute("Picto") ~= "etoile"
 		)
-		check(tag .. " : habitat : variantes en vignettes colorees avec gemme de rarete", gems == 3 and ui.root:FindFirstChild("Swatch", true) ~= nil)
+		check(
+			tag .. " : habitat : variantes en vignettes colorees avec gemme de rarete",
+			gems == 3 and ui.root:FindFirstChild("Swatch", true) ~= nil
+		)
 		check(
 			tag .. " : habitat : objectif d'habitat, domptes et revenu en pictos, jeton d'amelioration",
-			k2.niveau_habitat and k2.especes_capturees and k2.pieces_minute and k2.jeton_amelioration
-				and ui.root:FindFirstChild("HabitatGoal", true):FindFirstChild("GoalIcon"):GetAttribute("Picto") == "niveau_habitat"
+			k2.niveau_habitat
+				and k2.especes_capturees
+				and k2.pieces_minute
+				and k2.jeton_amelioration
+				and ui.root:FindFirstChild("HabitatGoal", true):FindFirstChild("GoalIcon"):GetAttribute("Picto")
+					== "niveau_habitat"
 		)
 		ui.detailMode = "perks"
 		ui:Render()
@@ -1336,14 +1481,18 @@ if ZooUI then
 			local row = ui.root:FindFirstChild("Perk_Lv" .. lv, true)
 			local pi = row and row:FindFirstChild("PerkIcon")
 			local li = row and row:FindFirstChild("LevelImage", true)
-			okRows = okRows and pi ~= nil and UIImages.Icons[pi:GetAttribute("Picto")] ~= nil and li ~= nil
+			okRows = okRows
+				and pi ~= nil
+				and UIImages.Icons[pi:GetAttribute("Picto")] ~= nil
+				and li ~= nil
 				and li:GetAttribute("Picto") == "niveau_" .. lv
 		end
 		check(tag .. " : avantages : 9 lignes, picto d'avantage + niveau_n", okRows)
 		check(
 			tag .. " : avantages : atteint = etat_termine, futur = etat_bloque",
 			ui.root:FindFirstChild("Perk_Lv1", true):FindFirstChild("DoneIcon"):GetAttribute("Picto") == "etat_termine"
-				and ui.root:FindFirstChild("Perk_Lv9", true):FindFirstChild("LockIcon"):GetAttribute("Picto") == "etat_bloque"
+				and ui.root:FindFirstChild("Perk_Lv9", true):FindFirstChild("LockIcon"):GetAttribute("Picto")
+					== "etat_bloque"
 		)
 		ui:Close()
 		gui.Parent = nil
@@ -1359,7 +1508,16 @@ end
 local MissionsUI = client("MissionsUI")
 if MissionsUI then
 	local function mission(id, status, label, p, t, coins, stars)
-		return { id = id, kind = "daily", status = status, label = label, progress = p, target = t, reward = { coins = coins }, stars = stars }
+		return {
+			id = id,
+			kind = "daily",
+			status = status,
+			label = label,
+			progress = p,
+			target = t,
+			reward = { coins = coins },
+			stars = stars,
+		}
 	end
 	local PROG = {
 		Board = { MuleActive = false, Mult = 1, DayLeft = 7200, WeekLeft = 90000 },
@@ -1373,7 +1531,13 @@ if MissionsUI then
 	for _, sc in ipairs(SCREENS) do
 		setDevice(sc)
 		local gui = newGui()
-		local mui = MissionsUI.new(gui, { onClaim = function() end, onClose = function() end, getCoins = function() return 10 end })
+		local mui = MissionsUI.new(gui, {
+			onClaim = function() end,
+			onClose = function() end,
+			getCoins = function()
+				return 10
+			end,
+		})
 		mui:Open(PROG)
 		advance(0.05)
 		local tag = "missions " .. sc.tag
@@ -1386,16 +1550,22 @@ if MissionsUI then
 		end
 		check(
 			tag .. " : type en picto obj_* (capture, course, sauts, caisses)",
-			typeKey("d_capture") == "especes_capturees" and typeKey("d_run_distance") == "obj_courir"
-				and typeKey("d_run_swaps") == "obj_sauter" and typeKey("d_crate") == "caisse"
+			typeKey("d_capture") == "especes_capturees"
+				and typeKey("d_run_distance") == "obj_courir"
+				and typeKey("d_run_swaps") == "obj_sauter"
+				and typeKey("d_crate") == "caisse"
 		)
 		check(
 			tag .. " : recompense prete en picto, EN COURS = objectif_en_cours, FAIT = etat_termine",
-			mui.pad:FindFirstChild("Mission_d_capture", true):FindFirstChild("ReadyIcon"):GetAttribute("Picto") == "recompense_prete"
+			mui.pad:FindFirstChild("Mission_d_capture", true):FindFirstChild("ReadyIcon"):GetAttribute("Picto")
+					== "recompense_prete"
 				and statusPicto(mui.pad:FindFirstChild("Mission_d_run_swaps", true), "State") == "objectif_en_cours"
 				and statusPicto(mui.pad:FindFirstChild("Mission_d_crate", true), "State") == "etat_termine"
 		)
-		check(tag .. " : en-tete (compte a rebours) en picto mission_journaliere", mui.pad:FindFirstChild("TimerIcon", true):GetAttribute("Picto") == "mission_journaliere")
+		check(
+			tag .. " : en-tete (compte a rebours) en picto mission_journaliere",
+			mui.pad:FindFirstChild("TimerIcon", true):GetAttribute("Picto") == "mission_journaliere"
+		)
 		check(
 			tag .. " : onglets a picto (mission_journaliere, mission_hebdo, succes)",
 			mui.tabButtons.daily:FindFirstChild("TabIcon"):GetAttribute("Picto") == "mission_journaliere"
@@ -1427,7 +1597,12 @@ if AlbumUI then
 		pictoAudit(tag, album.panel)
 		local bcell = album.panel:FindFirstChild("Cell_Buffalo", true)
 		local gem = bcell and bcell:FindFirstChild("Badge") and bcell:FindFirstChild("Badge"):FindFirstChild("Gem")
-		check(tag .. " : vignette : gemme de rarete (rarete_*) au lieu d'une pastille, capture en picto", gem ~= nil and tostring(gem:GetAttribute("Picto")):sub(1, 7) == "rarete_" and bcell:FindFirstChild("CapturedMark", true):GetAttribute("Picto") == "especes_capturees")
+		check(
+			tag .. " : vignette : gemme de rarete (rarete_*) au lieu d'une pastille, capture en picto",
+			gem ~= nil
+				and tostring(gem:GetAttribute("Picto")):sub(1, 7) == "rarete_"
+				and bcell:FindFirstChild("CapturedMark", true):GetAttribute("Picto") == "especes_capturees"
+		)
 		album.panel:FindFirstChild("Open_Buffalo", true).Activated:Fire()
 		advance(0.1)
 		audit(tag .. " fiche", sc, album.panel)
@@ -1437,7 +1612,9 @@ if AlbumUI then
 		local fr, br = frame and absRect(frame), big and absRect(big)
 		check(
 			tag .. " : fiche : photo dans son cadre de rarete (1,4 x, centre), gemme + mot, lignes a picto",
-			fr ~= nil and br ~= nil and math.abs(fr.w / br.w - 1.4) < 0.08
+			fr ~= nil
+				and br ~= nil
+				and math.abs(fr.w / br.w - 1.4) < 0.08
 				and math.abs((fr.x + fr.w / 2) - (br.x + br.w / 2)) <= 1
 				and album.detail:FindFirstChild("RarityPill", true):FindFirstChild("Gem") ~= nil
 				and album.detail:FindFirstChild("LineIcon1", true):GetAttribute("Picto") ~= nil
@@ -1464,9 +1641,23 @@ if CalendarUI then
 		cal:Open()
 		local days = {}
 		for d = 1, 30 do
-			days[d] = { Day = d, Status = d <= 2 and "claimed" or (d == 3 and "ready" or "locked"), Coins = 40 + d, Today = d == 3 }
+			days[d] = {
+				Day = d,
+				Status = d <= 2 and "claimed" or (d == 3 and "ready" or "locked"),
+				Coins = 40 + d,
+				Today = d == 3,
+			}
 		end
-		cal:OnView({ Return = { Days = days, Today = 3, Streak = 2, NextDayIn = 3600, ServerTime = 1700000000, NextBonus = { At = 7, Coins = 100 } } })
+		cal:OnView({
+			Return = {
+				Days = days,
+				Today = 3,
+				Streak = 2,
+				NextDayIn = 3600,
+				ServerTime = 1700000000,
+				NextBonus = { At = 7, Coins = 100 },
+			},
+		})
 		advance(0.05)
 		local tag = "calendrier " .. sc.tag
 		audit(tag, sc, cal.root)
@@ -1477,8 +1668,13 @@ if CalendarUI then
 			return img ~= nil and img.Visible == true
 		end
 		check(
-			tag .. " : etats en pictos : pret (etat_pret), fait (etat_termine), futur (etat_bloque) ; serie = calendrier",
-			vis(3, "ready") and vis(1, "done") and vis(9, "lock") and not vis(3, "lock") and not vis(1, "ready")
+			tag
+				.. " : etats en pictos : pret (etat_pret), fait (etat_termine), futur (etat_bloque) ; serie = calendrier",
+			vis(3, "ready")
+				and vis(1, "done")
+				and vis(9, "lock")
+				and not vis(3, "lock")
+				and not vis(1, "ready")
 				and cal.cells[3].ready:GetAttribute("Picto") == "etat_pret"
 				and cal.root:FindFirstChild("StreakIcon", true):GetAttribute("Picto") == "calendrier"
 		)
@@ -1501,7 +1697,17 @@ if CrateUI then
 		screen.Parent = gui
 		local cu = CrateUI.new(screen, { open = function() end })
 		cu:Update({
-			Crates = { { Key = "Rare@Jungle", Tier = "Rare", Name = "Rare", Island = "Jungle", IslandName = "Jungle", Count = 2, Coins = 300 } },
+			Crates = {
+				{
+					Key = "Rare@Jungle",
+					Tier = "Rare",
+					Name = "Rare",
+					Island = "Jungle",
+					IslandName = "Jungle",
+					Count = 2,
+					Coins = 300,
+				},
+			},
 			LevelHistory = { { Island = "Jungle", IslandName = "Jungle", Level = 3, Coins = 800, Crate = "Rare" } },
 		})
 		cu:Show()
@@ -1509,7 +1715,11 @@ if CrateUI then
 		local tag = "caisses " .. sc.tag
 		audit(tag, sc, cu.panel, { root = cu.panel })
 		pictoAudit(tag, cu.panel)
-		check(tag .. " : carte de caisse en picto « caisse »", cu.panel:FindFirstChild("Crate_Rare@Jungle", true):FindFirstChild("CrateIcon"):GetAttribute("Picto") == "caisse")
+		check(
+			tag .. " : carte de caisse en picto « caisse »",
+			cu.panel:FindFirstChild("Crate_Rare@Jungle", true):FindFirstChild("CrateIcon"):GetAttribute("Picto")
+				== "caisse"
+		)
 		cu:Close()
 		gui.Parent = nil
 	end
@@ -1541,7 +1751,10 @@ if ShopUI then
 				withPicto += d:FindFirstChild("StatusIcon") and 1 or 0
 			end
 		end
-		check(tag .. " : pastilles d'etat de la boutique avec leur picto (" .. withPicto .. "/" .. pills .. ")", pills == 0 or withPicto == pills)
+		check(
+			tag .. " : pastilles d'etat de la boutique avec leur picto (" .. withPicto .. "/" .. pills .. ")",
+			pills == 0 or withPicto == pills
+		)
 		shop:Close()
 		gui.Parent = nil
 	end
@@ -1578,7 +1791,10 @@ if EndScreenUI then
 		local tag = "fin " .. sc.tag
 		audit(tag, sc, es.frame)
 		local _, keys = pictoAudit(tag, es.frame)
-		check(tag .. " : distance et captures en pictos (distance, especes_capturees)", keys.distance == true and keys.especes_capturees == true)
+		check(
+			tag .. " : distance et captures en pictos (distance, especes_capturees)",
+			keys.distance == true and keys.especes_capturees == true
+		)
 		es:Hide()
 		gui.Parent = nil
 	end

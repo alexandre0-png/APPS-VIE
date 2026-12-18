@@ -20,30 +20,71 @@ end
 -- cle -> taille attendue du PNG final (px)
 local EXPECTED: { [string]: number } = {
 	-- statuts des iles (carte)
-	ile_actuelle = 256, ile_terminee = 256, ile_a_venir = 256,
+	ile_actuelle = 256,
+	ile_terminee = 256,
+	ile_a_venir = 256,
 	-- objectifs et recompenses
-	objectif_termine = 256, objectif_en_cours = 256, recompense_prete = 256, boss_crane = 256,
-	obj_courir = 256, obj_sauter = 256, obj_variantes = 256,
+	objectif_termine = 256,
+	objectif_en_cours = 256,
+	recompense_prete = 256,
+	boss_crane = 256,
+	obj_courir = 256,
+	obj_sauter = 256,
+	obj_variantes = 256,
 	-- compteurs
-	explorations = 256, especes_rencontrees = 256, especes_capturees = 256, distance = 256, pieces_minute = 256,
-	jeton_amelioration = 256, niveau_habitat = 256,
+	explorations = 256,
+	especes_rencontrees = 256,
+	especes_capturees = 256,
+	distance = 256,
+	pieces_minute = 256,
+	jeton_amelioration = 256,
+	niveau_habitat = 256,
 	-- avantages d'habitat
-	perk_eclair = 256, perk_aimant = 256, perk_lasso_grand = 256, perk_saut = 256, perk_bouclier = 256, perk_sac_pieces = 256,
+	perk_eclair = 256,
+	perk_aimant = 256,
+	perk_lasso_grand = 256,
+	perk_saut = 256,
+	perk_bouclier = 256,
+	perk_sac_pieces = 256,
 	-- etats d'amelioration
-	amelioration_possible = 256, niveau_max = 256,
+	amelioration_possible = 256,
+	niveau_max = 256,
 	-- raretes
-	rarete_commun = 256, rarete_rare = 256, rarete_epique = 256, rarete_legendaire = 256,
+	rarete_commun = 256,
+	rarete_rare = 256,
+	rarete_epique = 256,
+	rarete_legendaire = 256,
 	-- menus
-	caisse = 512, calendrier = 256, mission_journaliere = 256, mission_hebdo = 256, succes = 256,
+	caisse = 512,
+	calendrier = 256,
+	mission_journaliere = 256,
+	mission_hebdo = 256,
+	succes = 256,
 	-- biomes (mini iles)
-	biome_savane = 512, biome_jungle = 512, biome_montagne = 512, biome_banquise = 512, biome_ruines = 512,
+	biome_savane = 512,
+	biome_jungle = 512,
+	biome_montagne = 512,
+	biome_banquise = 512,
+	biome_ruines = 512,
 	-- cadres de rarete
-	cadre_commun = 512, cadre_rare = 512, cadre_epique = 512, cadre_legendaire = 512,
+	cadre_commun = 512,
+	cadre_rare = 512,
+	cadre_epique = 512,
+	cadre_legendaire = 512,
 	-- medaillons de niveau
-	niveau_1 = 256, niveau_2 = 256, niveau_3 = 256, niveau_4 = 256, niveau_5 = 256, niveau_6 = 256, niveau_7 = 256,
-	niveau_8 = 256, niveau_9 = 256,
+	niveau_1 = 256,
+	niveau_2 = 256,
+	niveau_3 = 256,
+	niveau_4 = 256,
+	niveau_5 = 256,
+	niveau_6 = 256,
+	niveau_7 = 256,
+	niveau_8 = 256,
+	niveau_9 = 256,
 	-- pastilles d'etat
-	etat_pret = 256, etat_bloque = 256, etat_termine = 256,
+	etat_pret = 256,
+	etat_bloque = 256,
+	etat_termine = 256,
 }
 
 local DIR = "art/out/pictos/"
@@ -131,7 +172,10 @@ local src = fs.readFile("src/ReplicatedStorage/WildRush/UIImages.lua")
 local _, nDecl = string.gsub(src, "UIImages%.Icons%s*=%s*{", "")
 check("UIImages.Icons declaree une seule fois", nDecl == 1)
 check("UIImages.lua genere (mention du generateur)", string.find(src, "gen_uiimages.py", 1, true) ~= nil)
-check("generateur lit ids_pictos.json", string.find(fs.readFile("tools/blender/gen_uiimages.py"), "ids_pictos.json", 1, true) ~= nil)
+check(
+	"generateur lit ids_pictos.json",
+	string.find(fs.readFile("tools/blender/gen_uiimages.py"), "ids_pictos.json", 1, true) ~= nil
+)
 
 print(("art_pictos : %d OK, %d echec(s)"):format(passed, failed))
 if failed > 0 then

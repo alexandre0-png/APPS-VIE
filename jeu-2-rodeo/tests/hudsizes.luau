@@ -52,7 +52,10 @@ for _, sc in ipairs(SCREENS) do
 	end
 	check(name .. " : tout le HUD de course dans l'ecran, sous la barre Roblox", inside)
 	check(name .. " : pause >= 44 px", L.Pause.w >= 44 and L.Pause.h >= 44)
-	check(name .. " : PASSER >= 44 px de haut et sous le total de pieces", skip.h >= 44 and skip.y >= L.CoinsGain.bottom)
+	check(
+		name .. " : PASSER >= 44 px de haut et sous le total de pieces",
+		skip.h >= 44 and skip.y >= L.CoinsGain.bottom
+	)
 	check(name .. " : bouton PHOTO >= 44 px (s'il est rallume)", L.Photo.h >= 44 and L.Photo.w >= 44)
 	local minText = phone and 16 or 14
 	check(name .. " : textes du HUD >= " .. minText .. " px", L.SmallSize >= minText and L.DistanceSize >= 26)
@@ -85,20 +88,29 @@ for _, sc in ipairs(SCREENS) do
 	check(name .. " : message du bateau lisible (>= 28 px de haut)", H.Message.h >= 28)
 	-- « Continuer ? »
 	local v = ReviveView.layout(w, h)
-	check(name .. " : Continuer ? dans l'ecran, boutons >= 48 px", v.Panel.w <= w and v.Panel.h <= h and v.ButtonH >= 48)
+	check(
+		name .. " : Continuer ? dans l'ecran, boutons >= 48 px",
+		v.Panel.w <= w and v.Panel.h <= h and v.ButtonH >= 48
+	)
 end
 
 -- formats uniques : distance « 447 m » (espace insecable), jamais negative
 check("distance : format unique « 447 m »", HudLayout.distanceText(447) == "447\u{00A0}m")
-check("distance : NaN / negatif -> 0 m", HudLayout.distanceText(0 / 0) == "0\u{00A0}m" and HudLayout.distanceText(-5) == "0\u{00A0}m")
-check("libelles du bateau sans emoji", (function()
-	for _, def in ipairs(HudLayout.HubButtons) do
-		if def.Icon ~= nil or def.Label:find("[\240-\244]") then
-			return false
+check(
+	"distance : NaN / negatif -> 0 m",
+	HudLayout.distanceText(0 / 0) == "0\u{00A0}m" and HudLayout.distanceText(-5) == "0\u{00A0}m"
+)
+check(
+	"libelles du bateau sans emoji",
+	(function()
+		for _, def in ipairs(HudLayout.HubButtons) do
+			if def.Icon ~= nil or def.Label:find("[\240-\244]") then
+				return false
+			end
 		end
-	end
-	return true
-end)())
+		return true
+	end)()
+)
 
 print(string.format("hudsizes : %d OK, %d echec(s)", passed, failed))
 if failed > 0 then

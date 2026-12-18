@@ -206,23 +206,20 @@ check(
 local inner = skin.medalInner({ x = 0, y = 0, w = 64, h = 64 })
 check("medaillon : l'icone tient dans le disque", inner.x >= 8 and inner.x + inner.w <= 56 and inner.y + inner.h <= 56)
 -- REPLI : sans image, rien n'est pose et le Frame reste intact
-local bare = luau.load(
-	src,
-	{
-		debugName = "MenuSkinBare",
-		environment = (function()
-			local e2 = table.clone(env)
-			e2.require = function()
-				return {
-					get = function()
-						return nil
-					end,
-				}
-			end
-			return e2
-		end)(),
-	}
-)()
+local bare = luau.load(src, {
+	debugName = "MenuSkinBare",
+	environment = (function()
+		local e2 = table.clone(env)
+		e2.require = function()
+			return {
+				get = function()
+					return nil
+				end,
+			}
+		end
+		return e2
+	end)(),
+})()
 local plain = roblox.Instance.new("Frame")
 plain.BackgroundColor3 = roblox.Color3.fromRGB(96, 62, 40)
 check("repli : panel sans image ne pose rien", bare.panel(plain) == nil and #plain:GetChildren() == 0)
