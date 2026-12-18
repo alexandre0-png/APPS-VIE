@@ -1,7 +1,8 @@
 -- Controls : commandes de course du client (clavier, manette, tactile, souris). N'envoie que des intentions au serveur
 -- (Move, Jump, Tame), qui valide tout. Regles (TouchGesture, pur) :
 --   PC      : A / D ou fleches = esquiver ; Espace = sauter ; Espace en l'air = plonger. E : alias silencieux.
---   Tactile : glisser a gauche / droite = esquiver ; glisser vers le HAUT = sauter ; toucher en l'air = plonger.
+--   Tactile : glisser a gauche / droite = esquiver ; glisser vers le HAUT = sauter ; toucher en l'air = plonger ;
+--             bouton SAUT (coin bas droit, hors de la zone de deplacement) = sauter, tenu en l'air = plonger.
 --             Un pouce pose immobile ne fait JAMAIS sauter (cause de morts involontaires).
 --   Manette : stick gauche ou croix = esquiver ; A (ou R2) = sauter ; X (ou A) en l'air = plonger.
 --   Pause   : P (clavier) ; bouton « II » (tactile, souris) ; menu Roblox ouvert (Echap, bouton Menu de la manette) en course
@@ -18,6 +19,8 @@ local UserInputService = game:GetService("UserInputService")
 local TouchGesture = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("TouchGesture"))
 local Guide = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("Guide"))
 local DeviceProfile = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("DeviceProfile"))
+local HudLayout = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("HudLayout"))
+local Theme = require(ReplicatedStorage:WaitForChild("WildRush"):WaitForChild("Theme"))
 
 local Controls = {}
 Controls.__index = Controls
@@ -68,6 +71,9 @@ function Controls.new(deps)
 	self.reported = nil -- dernier support envoye au serveur
 	self:LoadDefaultControls()
 	self:Connect()
+	pcall(function()
+		self:BuildJumpButton()
+	end)
 	self:ReportInput()
 	return self
 end
@@ -142,6 +148,87 @@ end
 function Controls:Jump()
 	if self:Active() then
 		self.deps.Jump:FireServer()
+	end
+end
+
+-- Bouton SAUT tactile (retour v122 : « une touche saut, differente de la zone de deplacement »). Pose dans la zone du bouton
+-- de saut de Roblox (coin bas droit, HudLayout.jumpZone), visible seulement sur appareil tactile pendant une course.
+-- En selle : appui = saut. En l'air : appui tenu = plongeon (meme maintien Tame que le toucher en l'air).
+-- Un toucher sur ce bouton est « traite » par l'interface : il ne devient jamais un geste de deplacement.
+function Controls:BuildJumpButton()
+	local player = Players.LocalPlayer
+	local playerGui = player and player:FindFirstChildOfClass("PlayerGui")
+	if not playerGui then
+		return
+	end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "JumpButtonGui"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 20
+	gui.Enabled = false
+	local view = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(800, 600)
+	local zone = HudLayout.jumpZone(view.X, view.Y)
+	local size = math.max(zone.w or zone.W or 96, 96)
+	local button = Instance.new("TextButton")
+	button.Name = "JumpButton"
+	button.AnchorPoint = Vector2.new(1, 1)
+	button.Size = UDim2.fromOffset(size, size)
+	button.Position = UDim2.new(1, -24, 1, -24)
+	button.BackgroundColor3 = Color3.fromRGB(246, 196, 64)
+	button.BackgroundTransparency = 0.05
+	button.AutoButtonColor = true
+	button.Text = "SAUT"
+	button.TextColor3 = Color3.fromRGB(60, 36, 16)
+	button.Font = Enum.Font[Theme.fontName("Title")]
+	button.TextSize = math.floor(size * 0.26)
+	button.ZIndex = 5
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = button
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 4
+	stroke.Color = Color3.fromRGB(96, 58, 24)
+	stroke.Parent = button
+	button.Parent = gui
+	gui.Parent = playerGui
+	self.jumpGui = gui
+	self.jumpButton = button
+	self.jumpFinger = nil
+	-- appui / relache lus sur UserInputService (une seule famille de gestionnaires dans le jeu : tests/boutons) : le doigt
+	-- pose dans le rectangle du bouton est le doigt de saut.
+	UserInputService.TouchStarted:Connect(function(input)
+		if not gui.Enabled or not self:Active() then
+			return
+		end
+		local pos, abs, size = input.Position, button.AbsolutePosition, button.AbsoluteSize
+		if pos.X < abs.X or pos.X > abs.X + size.X or pos.Y < abs.Y or pos.Y > abs.Y + size.Y then
+			return
+		end
+		self.jumpFinger = input
+		if self:Flying() then
+			self:SetHold(true) -- plongeon
+		else
+			self:Jump()
+		end
+	end)
+	UserInputService.TouchEnded:Connect(function(input)
+		if self.jumpFinger == input then
+			self.jumpFinger = nil
+			self:SetHold(false)
+		end
+	end)
+end
+
+-- Visible : appareil tactile ET course en cours (jamais dans les menus ni au zoo).
+function Controls:UpdateJumpButton()
+	local gui = self.jumpGui
+	if not gui then
+		return
+	end
+	local want = self:Active() and Controls.inputKind() == "Touch"
+	if gui.Enabled ~= want then
+		gui.Enabled = want
 	end
 end
 
@@ -256,6 +343,7 @@ function Controls:Connect()
 	local uis = UserInputService
 	-- plongeon en l'air : un geste (doigt ou clic) commence apres le decollage et tenu HoldFlight
 	RunService.Heartbeat:Connect(function()
+		self:UpdateJumpButton()
 		local ctx = self:Context()
 		if not ctx then
 			return

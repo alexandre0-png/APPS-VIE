@@ -192,7 +192,7 @@ end
 -- CONSIGNES PAR APPAREIL (une seule table ; Guide.HELP et les etapes du tutoriel restent la reference des courses).
 -- Les commandes citees sont celles que Controls gere reellement.
 DeviceProfile.TEXT = {
-	Jump = { Pc = "Espace : sauter", Touch = "Glisse vers le haut : sauter", Pad = "A : sauter" },
+	Jump = { Pc = "Espace : sauter", Touch = "Glisse en haut ou SAUT : sauter", Pad = "A : sauter" },
 	Steer = {
 		Pc = "A / D ou flèches : esquiver",
 		Touch = "Glisse à gauche / droite",

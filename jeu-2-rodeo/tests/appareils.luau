@@ -200,6 +200,16 @@ check(
 	"Controls : A / R2 manette = saut",
 	controls:find("K.ButtonA", 1, true) ~= nil and controls:find("K.ButtonR2", 1, true) ~= nil
 )
+-- retour v122 : bouton SAUT tactile separe de la zone de deplacement
+check("Controls : bouton SAUT tactile construit", controls:find("function Controls:BuildJumpButton", 1, true) ~= nil)
+check(
+	"Controls : bouton SAUT visible seulement en course sur appareil tactile",
+	controls:find('self:Active() and Controls.inputKind() == "Touch"', 1, true) ~= nil
+)
+check(
+	"Controls : bouton SAUT = saut en selle, plongeon en l'air",
+	controls:find("self:SetHold(true) -- plongeon", 1, true) ~= nil and controls:find("self:Jump()", 1, true) ~= nil
+)
 check("Controls : P = pause", controls:find("K.P then", 1, true) ~= nil)
 check("Controls : menu Roblox ouvert = pause", controls:find("MenuOpened", 1, true) ~= nil)
 check(
