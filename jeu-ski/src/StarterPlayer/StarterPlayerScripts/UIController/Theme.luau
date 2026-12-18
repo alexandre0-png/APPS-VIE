@@ -3,17 +3,17 @@
 -- (repli propre, jamais d'écran vide). Les couleurs historiques (Theme.c) restent disponibles pour les écrans non encore refaits.
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local UI = require(ReplicatedStorage.Config.UI)
-local UIAssets = require(ReplicatedStorage.Config.UIAssets)
+local UI = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("UI"))
+local UIAssets = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("UIAssets"))
 local failed: { [string]: boolean } = {}
 -- Icônes d'emplacement d'équipement (rendus Blender 3D, module généré Config/SlotIcons) : facultatives, repli sur le nom.
 local okSlots, SlotIcons = pcall(function()
-	return require(ReplicatedStorage.Config.SlotIcons)
+	return require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("SlotIcons"))
 end)
 local slotImages: { [string]: string } = if okSlots and type(SlotIcons) == "table" and type(SlotIcons.Images) == "table" then SlotIcons.Images else {}
 -- Visuels de présentation (rendus Blender : fonds, bannières) : module généré, facultatif (repli si absent).
 local okArt, ArtAssets = pcall(function()
-	return require(ReplicatedStorage.Config.ArtAssets)
+	return require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("ArtAssets"))
 end)
 local artImages: { [string]: string } = if okArt and type(ArtAssets) == "table" and type(ArtAssets.Images) == "table" then ArtAssets.Images else {}
 

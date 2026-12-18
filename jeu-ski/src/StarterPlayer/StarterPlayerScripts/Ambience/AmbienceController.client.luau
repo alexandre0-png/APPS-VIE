@@ -13,11 +13,11 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
-local Config = require(ReplicatedStorage.Config.Ambiences)
-local AmbienceCore = require(ReplicatedStorage.Shared.AmbienceCore)
-local NightLights = require(script.Parent.NightLights)
-local FrostOverlay = require(script.Parent.FrostOverlay)
-local AmbienceAudio = require(script.Parent.AmbienceAudio)
+local Config = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Ambiences"))
+local AmbienceCore = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AmbienceCore"))
+local NightLights = require(script.Parent:WaitForChild("NightLights"))
+local FrostOverlay = require(script.Parent:WaitForChild("FrostOverlay"))
+local AmbienceAudio = require(script.Parent:WaitForChild("AmbienceAudio"))
 local CollectionService = game:GetService("CollectionService")
 
 local player = Players.LocalPlayer

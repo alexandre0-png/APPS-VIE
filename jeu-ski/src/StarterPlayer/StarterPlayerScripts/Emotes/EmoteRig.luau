@@ -6,7 +6,7 @@
 -- NON TESTÉ DANS STUDIO : signes des articulations et décalage de la tasse (voir docs/CHECKLIST-TEST-STUDIO.md).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local cfg = require(ReplicatedStorage.Config.Emotes)
+local cfg = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Emotes"))
 
 local Rig = {}
 Rig.__index = Rig

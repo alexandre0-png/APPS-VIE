@@ -7,11 +7,11 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
-local Config = ReplicatedStorage.Config
+local Config = ReplicatedStorage:WaitForChild("Config")
 local Arenas = require(Config.Arenas)
 local Competitions = require(Config.Competitions)
 local Ambiences = require(Config.Ambiences)
-local Scene = require(ReplicatedStorage.Shared.SceneLayout)
+local Scene = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SceneLayout"))
 
 local BUILD_RADIUS, DROP_RADIUS = 450, 650
 local lampTag = Scene.lampTag(Ambiences) -- Config/Ambiences.Night.Tags.lamp (repli « NightLamp »)

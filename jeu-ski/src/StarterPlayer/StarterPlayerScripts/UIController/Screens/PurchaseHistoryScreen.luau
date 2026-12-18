@@ -5,9 +5,9 @@
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Locale = require(ReplicatedStorage.Config.Locale)
-local Products = require(ReplicatedStorage.Config.Products)
-local HistoryModel = require(ReplicatedStorage.Shared.UI.HistoryModel)
+local Locale = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Locale"))
+local Products = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Products"))
+local HistoryModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("HistoryModel"))
 local Net = require(script.Parent.Parent.Net)
 local W = require(script.Parent.Parent.Widgets)
 

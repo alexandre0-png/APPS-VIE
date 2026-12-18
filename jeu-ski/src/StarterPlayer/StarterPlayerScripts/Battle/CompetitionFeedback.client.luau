@@ -10,13 +10,13 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
-local Config = ReplicatedStorage.Config
+local Config = ReplicatedStorage:WaitForChild("Config")
 local Locale = require(Config.Locale)
 local LocaleUI = require(Config.LocaleUI)
-local Remotes = require(ReplicatedStorage.Remotes.Client)
+local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Client"))
 local Names = Remotes.Names
-local Feed = require(ReplicatedStorage.Shared.UI.CompetitionFeedModel)
-local Text = require(ReplicatedStorage.Shared.UI.Text)
+local Feed = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("CompetitionFeedModel"))
+local Text = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("Text"))
 
 Locale.merge(LocaleUI)
 

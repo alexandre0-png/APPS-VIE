@@ -6,10 +6,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
-local Hud = require(ReplicatedStorage.Shared.UI.Hud)
-local UI = require(ReplicatedStorage.Config.UI)
-local Theme = require(script.Parent.Theme)
-local W = require(script.Parent.Widgets)
+local Hud = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("Hud"))
+local UI = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("UI"))
+local Theme = require(script.Parent:WaitForChild("Theme"))
+local W = require(script.Parent:WaitForChild("Widgets"))
 
 local HudView = {}
 local c = Theme.c

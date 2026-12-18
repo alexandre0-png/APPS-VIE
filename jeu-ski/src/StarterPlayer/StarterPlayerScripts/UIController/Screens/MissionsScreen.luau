@@ -2,8 +2,8 @@
 -- Le client ne transmet que l'identifiant à réclamer (ClaimMission) ; progression, récompense et versement sont serveur.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local MissionsModel = require(ReplicatedStorage.Shared.UI.MissionsModel)
-local StreakModel = require(ReplicatedStorage.Shared.UI.StreakModel)
+local MissionsModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("MissionsModel"))
+local StreakModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("StreakModel"))
 local Net = require(script.Parent.Parent.Net)
 local Theme = require(script.Parent.Parent.Theme)
 local W = require(script.Parent.Parent.Widgets)

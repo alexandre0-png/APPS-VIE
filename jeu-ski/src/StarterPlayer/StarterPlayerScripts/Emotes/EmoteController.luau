@@ -10,12 +10,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local cfg = require(ReplicatedStorage.Config.Emotes)
-local Rules = require(ReplicatedStorage.Shared.EmoteRules)
-local Anim = require(ReplicatedStorage.Shared.EmoteAnim)
-local EmoteState = require(ReplicatedStorage.Shared.EmoteState)
-local Remotes = require(ReplicatedStorage.Remotes.Client)
-local Rig = require(script.Parent.EmoteRig)
+local cfg = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Emotes"))
+local Rules = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EmoteRules"))
+local Anim = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EmoteAnim"))
+local EmoteState = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EmoteState"))
+local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Client"))
+local Rig = require(script.Parent:WaitForChild("EmoteRig"))
 
 local player = Players.LocalPlayer
 local CLIENT_COOLDOWN_MARGIN = 0.25 -- s : le serveur mesure le cooldown à la réception, le client à l'envoi

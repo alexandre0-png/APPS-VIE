@@ -5,11 +5,11 @@
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local PastRewardsModel = require(ReplicatedStorage.Shared.UI.PastRewardsModel)
-local SeasonModel = require(ReplicatedStorage.Shared.UI.SeasonModel)
-local ShopModel = require(ReplicatedStorage.Shared.UI.ShopModel)
-local Items = require(ReplicatedStorage.Config.Items)
-local Locale = require(ReplicatedStorage.Config.Locale)
+local PastRewardsModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("PastRewardsModel"))
+local SeasonModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("SeasonModel"))
+local ShopModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("ShopModel"))
+local Items = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Items"))
+local Locale = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Locale"))
 local Net = require(script.Parent.Parent.Net)
 local W = require(script.Parent.Parent.Widgets)
 

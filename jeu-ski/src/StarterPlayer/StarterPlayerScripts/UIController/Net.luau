@@ -1,6 +1,6 @@
 -- UIController/Net : appels de RemoteFunction côté client, sans jamais lever d'erreur (serveur absent, remote non déclarée…).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Remotes = require(ReplicatedStorage.Remotes.Client)
+local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Client"))
 
 local Net = {}
 

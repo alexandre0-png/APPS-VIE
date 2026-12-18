@@ -8,10 +8,10 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Players = game:GetService("Players")
 
-local UI = require(ReplicatedStorage.Config.UI)
-local State = require(script.Parent.State)
-local Theme = require(script.Parent.Theme)
-local W = require(script.Parent.Widgets)
+local UI = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("UI"))
+local State = require(script.Parent:WaitForChild("State"))
+local Theme = require(script.Parent:WaitForChild("Theme"))
+local W = require(script.Parent:WaitForChild("Widgets"))
 local SoonScreen = require(script.Parent.Screens.SoonScreen)
 
 local MenuView = {}

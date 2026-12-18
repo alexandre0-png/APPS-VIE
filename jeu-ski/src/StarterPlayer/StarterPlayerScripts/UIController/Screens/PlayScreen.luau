@@ -6,10 +6,10 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local BoardModel = require(ReplicatedStorage.Shared.UI.BoardModel)
-local RaceModel = require(ReplicatedStorage.Shared.UI.RaceModel)
-local UI = require(ReplicatedStorage.Config.UI)
-local TracksConfig = require(ReplicatedStorage.Config.Tracks)
+local BoardModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("BoardModel"))
+local RaceModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("RaceModel"))
+local UI = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("UI"))
+local TracksConfig = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Tracks"))
 local Theme = require(script.Parent.Parent.Theme)
 local W = require(script.Parent.Parent.Widgets)
 

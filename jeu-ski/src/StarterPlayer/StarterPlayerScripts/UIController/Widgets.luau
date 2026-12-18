@@ -6,10 +6,10 @@
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Theme = require(script.Parent.Theme)
-local UI = require(ReplicatedStorage.Config.UI)
-local SkinModel = require(ReplicatedStorage.Shared.UI.SkinModel)
-local TextModel = require(ReplicatedStorage.Shared.UI.TextModel)
+local Theme = require(script.Parent:WaitForChild("Theme"))
+local UI = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("UI"))
+local SkinModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("SkinModel"))
+local TextModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("TextModel"))
 
 local W = {}
 local p = Theme.p

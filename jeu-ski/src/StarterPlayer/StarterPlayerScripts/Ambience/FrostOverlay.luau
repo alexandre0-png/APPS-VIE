@@ -6,8 +6,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config = require(ReplicatedStorage.Config.Ambiences)
-local AmbienceCore = require(ReplicatedStorage.Shared.AmbienceCore)
+local Config = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Ambiences"))
+local AmbienceCore = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AmbienceCore"))
 
 local FrostOverlay = {}
 

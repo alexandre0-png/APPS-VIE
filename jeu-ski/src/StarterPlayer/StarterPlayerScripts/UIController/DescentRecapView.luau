@@ -5,10 +5,10 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local UI = require(ReplicatedStorage.Config.UI)
-local DescentModel = require(ReplicatedStorage.Shared.UI.DescentModel)
-local Theme = require(script.Parent.Theme)
-local W = require(script.Parent.Widgets)
+local UI = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("UI"))
+local DescentModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("DescentModel"))
+local Theme = require(script.Parent:WaitForChild("Theme"))
+local W = require(script.Parent:WaitForChild("Widgets"))
 
 local DescentRecapView = {}
 

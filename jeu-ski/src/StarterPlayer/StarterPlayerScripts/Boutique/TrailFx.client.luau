@@ -5,8 +5,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local AmbientKit = require(ReplicatedStorage.Shared.AmbientKit)
-local TrailKit = require(ReplicatedStorage.Shared.TrailKit)
+local AmbientKit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AmbientKit"))
+local TrailKit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TrailKit"))
 
 local player = Players.LocalPlayer
 local TICK = 0.25

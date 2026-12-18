@@ -4,7 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Stats = game:GetService("Stats")
 
-local Remotes = require(ReplicatedStorage.Remotes.Client)
+local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Client"))
 local report = Remotes.get(Remotes.Names.ClientPerfReport)
 
 local INTERVAL = 30

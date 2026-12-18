@@ -3,9 +3,9 @@
 -- léger, sortie en fondu (sans animation si « réduire les effets »). Erreur : carte teintée de rouge.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
-local UI = require(ReplicatedStorage.Config.UI)
-local Theme = require(script.Parent.Theme)
-local W = require(script.Parent.Widgets)
+local UI = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("UI"))
+local Theme = require(script.Parent:WaitForChild("Theme"))
+local W = require(script.Parent:WaitForChild("Widgets"))
 
 local Toast = {}
 

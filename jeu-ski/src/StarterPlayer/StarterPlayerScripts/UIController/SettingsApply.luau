@@ -7,8 +7,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
-local Settings = require(ReplicatedStorage.Shared.UI.Settings)
-local UI = require(ReplicatedStorage.Config.UI)
+local Settings = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("Settings"))
+local UI = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("UI"))
 
 local Apply = {}
 

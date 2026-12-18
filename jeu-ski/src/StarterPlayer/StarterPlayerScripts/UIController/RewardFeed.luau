@@ -3,7 +3,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local RewardModel = require(ReplicatedStorage.Shared.UI.RewardModel)
+local RewardModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("RewardModel"))
 
 local RewardFeed = {}
 

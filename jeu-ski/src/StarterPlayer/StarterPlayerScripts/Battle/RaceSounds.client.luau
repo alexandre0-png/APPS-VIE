@@ -4,9 +4,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
-local Competitions = require(ReplicatedStorage.Config.Competitions)
-local Remotes = require(ReplicatedStorage.Remotes.Client)
-local SoundBank = require(script.Parent.SoundBank)
+local Competitions = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Competitions"))
+local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Client"))
+local SoundBank = require(script.Parent:WaitForChild("SoundBank"))
 
 local bank = SoundBank.new()
 local keys = Competitions.BattleHud.Sounds

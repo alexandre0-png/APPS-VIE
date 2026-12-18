@@ -9,13 +9,13 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local EmoteCfg = require(ReplicatedStorage.Config.Emotes)
-local Items = require(ReplicatedStorage.Config.Items)
-local Rules = require(ReplicatedStorage.Shared.EmoteRules)
-local Model = require(ReplicatedStorage.Shared.UI.EmoteModel)
-local GlisseConfig = require(ReplicatedStorage.Modules.Glisse.GlisseConfig)
-local HudLayout = require(ReplicatedStorage.Modules.Glisse.GlisseHudLayout)
-local W = require(script.Parent.Widgets)
+local EmoteCfg = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Emotes"))
+local Items = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Items"))
+local Rules = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EmoteRules"))
+local Model = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("EmoteModel"))
+local GlisseConfig = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Glisse"):WaitForChild("GlisseConfig"))
+local HudLayout = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Glisse"):WaitForChild("GlisseHudLayout"))
+local W = require(script.Parent:WaitForChild("Widgets"))
 
 local EmoteView = {}
 

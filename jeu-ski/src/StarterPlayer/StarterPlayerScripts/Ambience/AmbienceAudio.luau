@@ -6,8 +6,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
-local Config = require(ReplicatedStorage.Config.Ambiences)
-local AmbienceCore = require(ReplicatedStorage.Shared.AmbienceCore)
+local Config = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Ambiences"))
+local AmbienceCore = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AmbienceCore"))
 
 local AmbienceAudio = {}
 

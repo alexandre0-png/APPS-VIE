@@ -4,12 +4,12 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config = ReplicatedStorage.Config
-local Shared = ReplicatedStorage.Shared
+local Config = ReplicatedStorage:WaitForChild("Config")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Signal = require(Shared.Signal)
 local Settings = require(Shared.UI.Settings)
 local UI = require(Config.UI)
-local Remotes = require(ReplicatedStorage.Remotes.Client)
+local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Client"))
 
 local Names = Remotes.Names
 

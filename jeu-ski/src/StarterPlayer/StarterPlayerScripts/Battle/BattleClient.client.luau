@@ -11,16 +11,16 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
-local Config = ReplicatedStorage.Config
+local Config = ReplicatedStorage:WaitForChild("Config")
 local Competitions = require(Config.Competitions)
 local Locale = require(Config.Locale)
 local LocaleUI = require(Config.LocaleUI)
-local Remotes = require(ReplicatedStorage.Remotes.Client)
+local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Client"))
 local Names = Remotes.Names
-local BattleHudModel = require(ReplicatedStorage.Shared.UI.BattleHudModel)
-local SnowBallistics = require(ReplicatedStorage.Shared.SnowBallistics)
-local Text = require(ReplicatedStorage.Shared.UI.Text)
-local SoundBank = require(script.Parent.SoundBank)
+local BattleHudModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("BattleHudModel"))
+local SnowBallistics = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SnowBallistics"))
+local Text = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("Text"))
+local SoundBank = require(script.Parent:WaitForChild("SoundBank"))
 
 Locale.merge(LocaleUI)
 

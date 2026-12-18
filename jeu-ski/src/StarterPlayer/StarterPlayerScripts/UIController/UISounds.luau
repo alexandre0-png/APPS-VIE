@@ -4,8 +4,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
-local SoundModel = require(ReplicatedStorage.Shared.UI.SoundModel)
-local Sounds = require(ReplicatedStorage.Config.Sounds)
+local SoundModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("SoundModel"))
+local Sounds = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Sounds"))
 
 local UISounds = {}
 
