@@ -18,10 +18,10 @@ Tests de mutation faits à la main : retirer le contrôle de verrou à la sauveg
 NON TESTÉ (Studio / serveur live requis) : colle Roblox (`init.luau` des services, `Main.server.luau`, `PerfReporter.client.luau`), vrai DataStore (latence, budgets, UpdateAsync concurrent entre serveurs réels), réplication/propriété réseau pour l'anti-triche, kicks et messages localisés, BindToClose réel, perf à 40-100 joueurs.
 
 ## État de l'intégration (claude/ski-integration 7ca37fe, 2026-12-17)
-`scripts/check-game.sh jeu-ski` : vert, 113 contrôles (stylua, selene, rojo build, suites Lune). Build figé : `build/SkiSnowBattle_12ec8f5.rbxl`.
+`scripts/check-game.sh jeu-ski` : vert, 113 contrôles (stylua, selene, rojo build, suites Lune). Build figé : `build/SkiSnowBattle_78bc1f7.rbxl`.
 Démarrage à froid (`tests/cold_start.luau`) : les 15 services de Main démarrent avec leur vrai code ; 8 joueurs entrent, agissent puis partent sans laisser d'état.
 
-**Publiée :** version 4 de la place 89525919353800 (2026-12-17), code `claude/ski-integration` 3e5342c3, build `SkiSnowBattle_12ec8f5.rbxl` (identique au rojo build, retiré de build/ depuis : récupérable dans l'historique git). Expérience PRIVÉE ; produits en vente. Publication faite par Pilotage sur ordre de l'utilisateur.
+**Publiée :** version 4 de la place 89525919353800 (2026-12-17), code `claude/ski-integration` 3e5342c3, build `SkiSnowBattle_78bc1f7.rbxl` (identique au rojo build, retiré de build/ depuis : récupérable dans l'historique git). Expérience PRIVÉE ; produits en vente. Publication faite par Pilotage sur ordre de l'utilisateur.
 
 **Ménage (2026-12-17)** : branches « nettoyage » des 7 sessions fusionnées ; check-game vert après chacune, cold_start 21/21. Corrigé à l'intégration : Live.wrapMultiplier perdait le joueur (tous les versements auraient échoué).
 
