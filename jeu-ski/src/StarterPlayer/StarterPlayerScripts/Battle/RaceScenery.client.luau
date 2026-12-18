@@ -23,6 +23,24 @@ local Text = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI")
 Locale.merge(LocaleUI)
 
 local player = Players.LocalPlayer
+
+-- Animations de scène (clips race_*, finish_celebrate, podium_*) par Anim/AnimActor : cosmétique, local, facultatif.
+local AnimActor: any = nil
+task.spawn(function()
+	local anim = script.Parent.Parent:WaitForChild("Anim", 10)
+	local mod = anim and anim:WaitForChild("AnimActor", 10)
+	if mod then
+		local ok, m = pcall(require, mod)
+		if ok then
+			AnimActor = m
+		end
+	end
+end)
+local function scene(state: string, seconds: number)
+	if AnimActor then
+		AnimActor.pin(state, seconds)
+	end
+end
 local text = Text.new(Locale)
 local language = text:pickLanguage(nil, player.LocaleId)
 local function t(key: string, params: { [string]: any }?): string
@@ -217,6 +235,15 @@ raceState.OnClientEvent:Connect(function(state: any)
 		end
 	elseif state.phase == "countdown" and type(state.goAt) == "number" then
 		active.goAt = state.goAt
+		local untilGo = state.goAt - serverNow()
+		if untilGo > 0.2 and untilGo < 30 then
+			scene("raceReady", untilGo) -- position de départ jusqu'au top (le serveur juge le départ)
+			task.delay(untilGo, function()
+				if active.goAt == state.goAt then
+					scene("raceGo", 0.7)
+				end
+			end)
+		end
 		local b = activeBuilt()
 		if b then
 			setBarrier(b, false)
@@ -227,6 +254,9 @@ raceState.OnClientEvent:Connect(function(state: any)
 			end)
 		end
 	elseif state.phase == "cancelled" then
+		if AnimActor then
+			AnimActor.unpin()
+		end
 		local b = activeBuilt()
 		if b then
 			setBarrier(b, true)
@@ -235,6 +265,9 @@ raceState.OnClientEvent:Connect(function(state: any)
 	elseif state.phase == "event" and type(state.event) == "table" and state.event.type == "finish" then
 		local v = Feed.finishView(state.event)
 		active.finalTime = if v then v.time else nil
+		if v and state.event.key == tostring(player.UserId) then
+			scene("finish", 2.5)
+		end
 	end
 end)
 
@@ -318,6 +351,9 @@ local function showPodium(entries: any, valueOf: (any) -> string)
 	folder.Name = "PodiumScenery"
 	podiumFolder = folder
 	for _, e in entries do
+		if e.key == tostring(player.UserId) then
+			scene("podium" .. tostring(e.rank), 8) -- le joueur fait la pose de son rang (cosmétique ; le classement vient du serveur)
+		end
 		local step = layout.steps[e.rank]
 		if step then
 			local p = part(

@@ -24,7 +24,7 @@ return { name, dur (s, multiple de 1/30), loop, partial, additive,
   tracks = { R = { f = {0, 12, 30}, q = {x,y,z,w, x,y,z,w, ...} }, W = ..., LS = ... },   -- 15 articulations : R W N LS LE LW RS RE RW LH LK LA RH RK RA
   root = { f = {...}, p = {x,y,z, ...} } }                                          -- translation du Transform de Root (studs)
 ```
-- Images à 30 Hz, clés réduites (Douglas-Peucker, tolérance 0,30° et 0,004 stud) ; interpolation sphérique entre clés.
+- Images à 30 Hz, clés réduites (Douglas-Peucker, tolérance 0,08° et 0,002 stud (`QTOL`, `PTOL` dans `author.py` ; ~19 900 clés, 1,1 Mo de clips)) ; interpolation sphérique entre clés.
 - Quaternion (x,y,z,w) = `Motor6D.Transform` (rotation seule ; les C0/C1 R15 n'ont pas de rotation). Root porte aussi la translation.
 - `partial` : seules les articulations présentes sont écrites (surcouches, grabs). `additive` : delta `D` appliqué `Transform' = D * Transform`.
 - Miroir : échange gauche/droite et `(x,y,z,w) → (x,-y,-z,w)`, translation x inversée. Le virage à droite = miroir du virage à gauche (`mirrorNeg`).
@@ -46,11 +46,15 @@ return { name, dur (s, multiple de 1/30), loop, partial, additive,
    Les durées sont ramenées à un multiple de 1/30 s.
 4. `clips/*.py` : un module par famille (`ski`, `jump`, `board`, `fall`, `foot`, `lift`, `race`, `battle`, `emotes`).
 5. `blender_rig.py` + `sheets.py` : armature Blender fidèle (os aux positions d'articulation, pièces en boîtes colorées, skis/bâtons/planche), planches de poses (côté + face).
-   Contrôles visuels : `apercu/<clip>.png` (un par clip).
-6. `build.py` : `.venv/bin/python build.py [--only a,b] [--render] [--verify] [--golden] [--no-export]` exporte Luau + JSON (`export/`), formate avec stylua,
+   Contrôles visuels : `apercu/planche_<famille>.png` (9 planches de contact, ~0,9 Mo au total ; `build.py --contact` les régénère, les planches pleine taille d'un clip se rendent à la demande avec `--render`).
+6. `build.py` : `.venv/bin/python build.py [--only a,b] [--render] [--contact] [--verify] [--golden] [--no-export]` exporte Luau + JSON (`export/`), formate avec stylua,
    `--verify` compare export → FK Python → armature Blender, `--golden` régénère `tests/data/anim_golden.luau`. `check_smooth.py [seuil]` mesure la continuité (° par 1/120 s).
-7. Vérifications obtenues : armature Blender = FK Roblox à 1e-7 stud ; données exportées reconstruites = pose résolue à **0,023 stud au pire** (0,6 cm à l'échelle réelle,
-   cible < 0,01 stud NON atteinte : tolérance de réduction de clés 0,30° ; resserrer `QTOL` dans `author.py` coûte du poids).
+7. Vérifications obtenues : armature Blender = FK Roblox à 1e-7 stud ; données exportées reconstruites = pose résolue à **0,0059 stud au pire** (cible < 0,01 stud atteinte ;
+   test Lune avec tolérance 0,01 sur le jeu d'or). Continuité : limiteur de vitesse angulaire `_rate_limit` (45° par image 30 Hz, passes avant/arrière) ; `check_smooth.py 12` :
+   **0 clip au-dessus de 12° par 1/120 s (8 ms)**, contre 29 clips au-dessus de 6° avant correction.
+8. Relecture visuelle (10 clips les plus visibles : carve, tuck, saut, atterrissage, chute, relevé, idle, marche, remontée, podium) : `lift_sit` avait les jambes cachées par le bassin trop bas
+   (corrigé), `podium_1` bras relevés plus haut, grabs : clés intermédiaires à 0,12 et 0,88 pour éviter le croisement des bras. Restent : bras de `foot_walk` devant les jambes au passage de pas ;
+   les bâtons/accessoires des planches sont des hypothèses de visualisation, pas des données de jeu.
 
 ### Ajouter un clip
 1. Écrire le clip dans `clips/<famille>.py` (`Clip(nom, durée, loop=…)`, `k(t, R=…, P=…, W=…, N=…, **feet(…), **hands(…))`, `event`, `osc`, `follow`).
@@ -61,14 +65,25 @@ return { name, dur (s, multiple de 1/30), loop, partial, additive,
 ## Intégration
 - **Glisse** (`GlisseAnimator`) : joueur local et autres joueurs (états répliqués `GlisseDiscipline` / `GlisseState`). R15 : contrôleur par personnage (graphe `ski` ou `board`), paramètres
   `tuck`, `lean` (ou `toe`/`heel`), surcouche de grab. Repli R6 ou clips absents : ancien rendu procédural `GlissePose`. L'inclinaison (`bank`) passe par `AnimGraphs.leanSign`.
-  Le contrôleur par défaut `Animate` est déjà désactivé par `GlisseClient` pendant la glisse (pistes de l'Animator arrêtées) ; il n'y a pas de prise de contrôle supplémentaire.
+  `GlissePose.SIGNS.waist` corrigé (−1 : un X négatif sur `Waist` penche vers l'avant ; test FK `tests/animkit.luau`). Le signe de `bank` reste à valider (`leanSign`).
 - **Emotes** (`EmoteController`) : validation, durée, arrêt sur mouvement, cooldown, serveur INCHANGÉS ; seul le rendu change (clip `def.clip` en R15 ; `kind` = repli R6). La tasse reste gérée par `EmoteRig`.
 - **Figurants** : `NpcSkiers` et `Pedestrians` utilisent `AnimDoll` (poupée de 15 pièces) pour les plus proches, dans la limite de `AnimConfig.Npc[qualité].maxRigged` (2/3/6/10) et `riggedRadius` ;
   au-delà, anciennes silhouettes de 4-5 pièces.
 - **LOD** (autres joueurs) : `AnimLod.plan` : pleine qualité sous `fullRadius`, demi-qualité (12-20 Hz) jusqu'à `halfRadius`, rien au-delà ; plafonds `maxFull` / `maxHalf` ; mobile ≤ 3 pleins.
-- **Non intégrés** (clips livrés, pas encore branchés) : `foot_*` / `don_skis` / `doff_skis` sur le personnage réel à pied, `lift_sit` (remontée), `race_*`, `finish_celebrate`, `podium_*`, `snow_*`,
-  aperçu ViewportFrame (essai avant achat) et écran Équipement (pose de repos). Les clips existent, sont testés et prêts ; il manque un branchement par système propriétaire de l'état
-  (course, remontée, bataille, boutique), à faire avec leurs auteurs pour ne pas toucher leurs fichiers.
+- **À pied** (`Anim/FootAnim.client`, décision pure `Shared/FootLogic`, testée) : `foot_idle` / `foot_walk` / `foot_run` (cadence = vitesse réelle / 7 ou 15 studs/s, bornée 0,6-1,6,
+  hystérésis marche/course), variantes `*_skis` quand la touche G a chaussé les skis sans glisser (zone piétonne), `lift_sit` quand `LiftStatus == "riding"` (LiftClient inchangé),
+  `don_skis` / `doff_skis` au changement de `Ski_Want` (G). En l'air, assis sur un siège, mort, emote en cours ou à ski : aucun pilotage, `Animate` d'origine. `GlisseClient` écrit les
+  attributs joueur `Ski_Want` / `Ski_Riding` (cosmétique, lus uniquement par FootAnim et AnimActor). G pour monter directement à ski : pas de clip de chaussage (aucun temps mort imposé).
+- **Scènes** (`Anim/AnimActor.pin`) : `RaceScenery` épingle `race_ready` jusqu'au top (`goAt`), `race_go` 0,7 s, `finish_celebrate` 2,5 s à l'arrivée du joueur, `podium_<rang>` 8 s au podium.
+  Même à ski : `EmoteState` fait céder GlisseAnimator pendant la scène, puis il reprend (coupure franche, sans fondu entre systèmes).
+- **Bataille de boules** (`BattleClient`) : `snow_aim` pendant la charge, `snow_throw` au tir (l'événement `release` est à 0,36 s), `snow_hit` quand le joueur est touché ; repli = ancien tween d'épaule
+  (R6, à ski, clips absents). Aucun effet sur le tir (origine, vitesse, dégâts restent serveur).
+- **Aperçu boutique** (`ProductsScreen.buildViewport`) : le clone du ViewportFrame joue `ski_idle` via `AnimBinding` (jamais les Motor6D du vrai personnage). Rendu dans un ViewportFrame non vérifié.
+- **Prise de contrôle d'`Animate`** (`Shared/AnimTakeover` pur + testé, `AnimBinding.acquire/release`) : comptage de références par personnage (glisse, emote, scène, à pied). Le premier `acquire`
+  mémorise `Animate.Enabled` puis le coupe, arrête les pistes de l'Animator et ferme toute nouvelle piste (`AnimationPlayed`) ; le dernier `release` restaure exactement l'état d'origine (jamais
+  d'activation d'un script qui était coupé). `Destroying` (respawn) nettoie sans restaurer. À ski, la restauration est sautée (GlisseClient rend `Animate` lui-même au retour à pied).
+  Autres joueurs : `GlisseAnimator.updateOthers` relâche les personnages qui ne sont plus pilotés (parti, hors portée, plus à ski).
+  Bug corrigé au passage : `rig.bind == false` (R6) provoquait un appel de méthode sur un booléen à chaque image.
 
 ## Clips (57)
 | Clip | Durée | Type | Événements | Usage |
@@ -136,6 +151,6 @@ Mesure Lune (hors Roblox, FK + échantillonnage d'un personnage) : ~0,006-0,009 
 Plafonds : qualité 3 (défaut) ≤ 6 personnages pleins hors joueur local, qualités 1-2 et mobile ≤ 3.
 
 ## À vérifier dans Studio (voir aussi `CHECKLIST-TEST-STUDIO.md`, section Animations)
-Signes d'axes (surtout le roulis de virage `bank` / `leanSign`, l'ancien `SIGNS.waist` de `GlissePose` probablement inversé : + penche en arrière), position des pieds par rapport aux skis,
+Signes d'axes (surtout le roulis de virage `bank` / `leanSign` ; `SIGNS.waist` corrigé par calcul et test FK, pas vu à l'écran), position des pieds par rapport aux skis,
 glissement des pieds à pied (vitesses de référence 7 et 15 studs/s), saccade à la bascule d'état, prise des bâtons, absence de conflit avec `Animate`, pics de torsion IK (clips `grab_*` : jusqu'à ~24°
 par 1/120 s mesurés).

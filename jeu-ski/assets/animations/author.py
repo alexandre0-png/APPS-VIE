@@ -194,12 +194,37 @@ class Clip:
             quats[fi], rootp[fi] = solve_frame({k: v[fi] for k, v in ch.items()})
         if self.loop:
             quats = quats[N:2 * N + 1]; rootp = rootp[N:2 * N + 1]
+        # limiteur de vitesse angulaire (IK : bascules de torsion) : au plus MAX_STEP degrés par image à 30 Hz (soit ~12° par 8 ms),
+        # passes avant puis arrière pour ne pas déphaser le geste ; les boucles sont traitées sur 3 périodes avant d'être recoupées.
+        quats = _rate_limit(quats, MAX_STEP * D2R)
         # continuité de signe
         for j in range(15):
             for fi in range(1, len(quats)):
                 if np.dot(quats[fi, j], quats[fi - 1, j]) < 0:
                     quats[fi, j] *= -1
         return N + 1, quats, rootp
+
+
+MAX_STEP = 45.0
+
+
+def _rate_limit(q, max_ang):
+    out = q.copy()
+    n = len(out)
+    for order in (range(1, n), range(n - 2, -1, -1)):
+        prev = None
+        for i in order:
+            j0 = i - 1 if order.start < order.stop else i + 1
+            for j in range(15):
+                a, b = out[j0, j], out[i, j]
+                if np.dot(a, b) < 0:
+                    b = -b
+                ang = r15.qangle(a, b)
+                if ang > max_ang:
+                    out[i, j] = r15.qslerp(a, b, max_ang / ang)
+                else:
+                    out[i, j] = b
+    return out
 
 
 def _eq(v):
@@ -359,8 +384,8 @@ def reduce_track(frames, values, tol, is_quat):
     return sorted(keep)
 
 
-QTOL = 0.30 * D2R   # 0,3 degré
-PTOL = 0.004        # 4 mm
+QTOL = 0.08 * D2R   # 0,08 degré (0,3 : 0,023 stud d'erreur au pire ; < 0,01 stud visé)
+PTOL = 0.002        # 2 mm
 
 
 def build(clip: Clip):

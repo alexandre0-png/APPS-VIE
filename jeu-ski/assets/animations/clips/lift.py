@@ -6,9 +6,9 @@ CLIPS = []
 c = Clip("lift_sit", 6.0, loop=True, usage="Assis sur le télésiège : regarde autour, jambes qui se balancent, bâtons sur les genoux", props="skinopole")
 CLIPS.append(c)
 # assis : bassin abaissé, jambes tendues vers l'avant, genoux ~ 100°
-SIT = dict(R=(3, 0, 0), P=(0, -1.55, 0.55), W=(-4, 0, 0), N=(4, 0, 0))
+SIT = dict(R=(3, 0, 0), P=(0, -1.0, 0.55), W=(-4, 0, 0), N=(4, 0, 0))
 def seat(sway, ly, ry, look, hl, hr):
-    return dict(**SIT, **feet(-1.15 + sway, -1.15 - sway, yl=-3.0 + 0.55 + ly, yr=-3.0 + 0.55 + ry, x=0.45, pl=-24, pr=-24), **hands(hl, hr))
+    return dict(**SIT, **feet(-1.25 + sway, -1.25 - sway, yl=-2.75 + ly, yr=-2.75 + ry, x=0.45, pl=-24, pr=-24), **hands(hl, hr))
 HL, HR = (-0.75, -1.05, -0.95), (0.75, -1.05, -0.95)
 c.k(0.0, **seat(0.00, 0.00, 0.00, 0, HL, HR))
 c.k(1.5, **{**seat(0.12, 0.08, -0.04, 0, HL, HR), "N": (4, -30, -2), "W": (-6, 4, 1)})

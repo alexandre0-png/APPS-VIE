@@ -93,7 +93,7 @@ local function stopSession(character: Model)
 	sessions[character] = nil
 	s.rig:release()
 	if s.bind then
-		s.bind:reset()
+		s.bind:release()
 	end
 	if s.cup then
 		cups -= 1
@@ -190,6 +190,9 @@ local function startSession(plr: Player, character: Model)
 	end
 	local clip = if def.clip and not rig.r6 then AnimBinding.getClip(def.clip) else nil
 	local bind = if clip then AnimBinding.new(character) else nil
+	if bind then
+		bind:acquire()
+	end
 	EmoteState.set(character, true)
 	sessions[character] = {
 		bind = bind,

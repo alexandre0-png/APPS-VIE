@@ -484,6 +484,9 @@ local function applyRideState()
 	local shouldRide = settings.wantRide and Rules.keepsRide(block)
 	local wasRiding = settings.riding
 	settings.riding = shouldRide
+	-- lus par Anim/FootAnim (animations à pied, chaussage des skis) : cosmétique seulement
+	player:SetAttribute("Ski_Want", settings.wantRide == true)
+	player:SetAttribute("Ski_Riding", shouldRide == true)
 	Runtime._discipline = if shouldRide then settings.discipline else "none"
 	if not s then
 		return

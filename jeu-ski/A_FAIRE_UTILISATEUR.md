@@ -52,5 +52,5 @@ Expérience « jeu-neige » : univers **10785783231**, place **89525919353800**.
   C'est fait quand : la page du passe sur roblox.com reprend ce texte ET que le test Studio de `docs/CHECKLIST-TEST-STUDIO.md` (couleurs VIP, salon VIP) est passé. Sinon, ne pas laisser une promesse non vérifiée.
 
 - [ ] **9. Regarder les animations dans Studio (section 17 de `docs/CHECKLIST-TEST-STUDIO.md`).**
-  Où : Studio, test à 1 joueur puis 2 clients : glisse à ski et en snowboard, virages gauche/droite, saut, chute, emotes, figurants. Aucune animation n'a été vue dans Studio, seulement calculée et testée sous Lune.
+  Où : Studio, test à 1 joueur puis 2 clients : glisse à ski et en snowboard, virages gauche/droite, saut, chute, emotes, figurants, marche et course à pied, G (chausser/déchausser), remontée, départ/arrivée/podium de course, bataille de boules, aperçu boutique. Aucune animation n'a été vue dans Studio, seulement calculée et testée sous Lune.
   C'est fait quand : les virages penchent du bon côté (sinon `AnimGraphs.leanSign = 1`), aucun membre ne plie à l'envers, aucun conflit avec les animations par défaut après un respawn ; renvoie-moi les défauts vus (capture ou description).

@@ -15,3 +15,11 @@ def collect():
     names = [c.name for c in out]
     assert len(names) == len(set(names)), "noms de clips en double"
     return out
+
+
+FAMILIES = {"ski": "ski", "jump": "saut", "board": "snowboard", "grab": "snowboard", "fall": "chute", "foot": "pied", "don": "pied", "doff": "pied",
+            "lift": "remontee", "race": "course", "finish": "course", "podium": "course", "snow": "boules", "emote": "emotes"}
+
+
+def family_of(name):
+    return FAMILIES[name.split("_")[0]]

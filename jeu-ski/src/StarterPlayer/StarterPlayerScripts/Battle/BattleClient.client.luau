@@ -236,7 +236,30 @@ local function aimDirection(): Vector3?
 	return if d then Vector3.new(d.X, d.Y, d.Z) else nil
 end
 
+-- Animation de lancer : clips snow_* via Anim/AnimActor (R15). Repli : ancien tween d'épaule (R6, joueur à ski, clips absents).
+local AnimActor: any = nil
+task.spawn(function()
+	local anim = script.Parent.Parent:WaitForChild("Anim", 10)
+	local mod = anim and anim:WaitForChild("AnimActor", 10)
+	if mod then
+		local ok, m = pcall(require, mod)
+		if ok then
+			AnimActor = m
+		end
+	end
+end)
+local aimCue: string? = nil
+
 local function throwAnimation()
+	if AnimActor then
+		if aimCue then
+			AnimActor.stop(aimCue, 0.1)
+			aimCue = nil
+		end
+		if AnimActor.cue("snow_throw", { fadeIn = 0.08 }) then
+			return
+		end
+	end
 	local character = player.Character
 	local arm = character and character:FindFirstChild("RightUpperArm")
 	local shoulder = arm and arm:FindFirstChild("RightShoulder") :: Motor6D?
@@ -262,6 +285,9 @@ local function beginCharge()
 	end
 	pressedAt = serverNow()
 	chargeBack.Visible = true
+	if AnimActor then
+		aimCue = AnimActor.cue("snow_aim", { fadeIn = 0.15 }) -- boucle tant que la charge dure (arrêtée au tir ou à l'annulation)
+	end
 end
 
 local function releaseThrow()
@@ -273,10 +299,18 @@ local function releaseThrow()
 	end
 	local now = serverNow()
 	if not model:canThrow(now) then
+		if AnimActor and aimCue then
+			AnimActor.stop(aimCue)
+			aimCue = nil
+		end
 		return
 	end
 	local dir = aimDirection()
 	if not dir then
+		if AnimActor and aimCue then
+			AnimActor.stop(aimCue)
+			aimCue = nil
+		end
 		return
 	end
 	model:markThrown(now)
@@ -343,6 +377,9 @@ local function onBattleEvent(ev: any)
 		end
 		if ev.victim == me then
 			play("hurt")
+			if AnimActor then
+				AnimActor.cue("snow_hit", { fadeIn = 0.05 })
+			end
 			flash.BackgroundTransparency = 0.6
 			TweenService:Create(flash, TweenInfo.new(hudCfg.DamageFlashSeconds), { BackgroundTransparency = 1 }):Play()
 		end

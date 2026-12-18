@@ -73,10 +73,19 @@ end
 -- Rendu par clips. Retourne false si indisponible (R6, clips absents) : l'appelant retombe sur GlissePose.
 function GlisseAnimator:_applyClips(character: Model, rig: any, s: any, discipline: string, dt: number, grab: string?): boolean
 	local bind = rig.bind
+	if bind == false then
+		return false -- R6 ou rig incomplet : repli GlissePose (déjà constaté)
+	end
 	if bind == nil or not bind:valid() then
+		if bind then
+			bind:release() -- ancienne liaison invalide : rend sa prise de contrôle
+		end
 		bind = AnimBinding.new(character)
 		rig.bind = bind or false
 		rig.ctl = nil
+		if bind then
+			bind:acquire() -- Animate coupé tant que le clip pilote le corps ; restauré par clear()
+		end
 	end
 	if not bind then
 		return false
@@ -141,7 +150,7 @@ function GlisseAnimator:clear(character: Model)
 	local rig = self.rigs[character]
 	if rig then
 		if rig.bind then
-			rig.bind:reset()
+			rig.bind:release() -- restaure Animate (si le joueur n'est plus piloté ailleurs) et remet les Transform à zéro
 		end
 		for _, motor in rig.motors do
 			motor.Transform = CFrame.identity
@@ -166,6 +175,8 @@ function GlisseAnimator:updateOthers(localPlayer: Player, dt: number)
 		end
 	end
 	self.lodPrev = Lod.plan(lodCfg, cands, self.lodPrev)
+	-- personnages qui ne sont plus pilotés (parti, hors portée, plus à ski) : relâche la prise de contrôle
+	local seen: { [Model]: boolean } = {}
 	self.lodClock = (self.lodClock or 0) + dt
 	for _, player in Players:GetPlayers() do
 		if player ~= localPlayer then
@@ -174,6 +185,7 @@ function GlisseAnimator:updateOthers(localPlayer: Player, dt: number)
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local level = if character then self.lodPrev[character] or 0 else 0
 			if character and root and (disc == "ski" or disc == "snowboard") and (root.Position - eye).Magnitude <= maxD and level > 0 then
+				seen[character] = true
 				local rig = self:_rig(character)
 				local pdt = dt
 				if level == 1 then
@@ -205,6 +217,11 @@ function GlisseAnimator:updateOthers(localPlayer: Player, dt: number)
 				proxy.bank = math.asin(math.clamp(-axis.Y, -1, 1))
 				self:apply(character, proxy, disc, pdt)
 			end
+		end
+	end
+	for character, rig in self.rigs do
+		if rig.bind and not seen[character] and character ~= localPlayer.Character then
+			self:clear(character)
 		end
 	end
 end

@@ -2,10 +2,13 @@
 -- AnimBinding : adaptateur Roblox du moteur AnimKit. Lit les Motor6D R15 d'un personnage et y écrit une pose
 -- (Motor6D.Transform), côté client uniquement et en PreSimulation (après l'Animator par défaut). Aucun effet sur la physique.
 -- Non vérifié hors Studio : docs/CHECKLIST-TEST-STUDIO.md, section Animations.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Kit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AnimKit")) :: any
 local Rig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AnimRig")) :: any
+local Takeover = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AnimTakeover")) :: any
+local AnimConfig = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("AnimConfig")) :: any
 
 local AnimBinding = {}
 AnimBinding.__index = AnimBinding
@@ -43,6 +46,64 @@ function AnimBinding.getClip(name: string): any?
 	compiled[name] = clip
 	return clip
 end
+
+-- Prise de contrôle : coupe le script Animate et les pistes de l'Animator pendant qu'un clip pilote les Motor6D (comptage de références) ---
+local function animatorOf(character: Model): Animator?
+	local hum = character:FindFirstChildOfClass("Humanoid")
+	return hum and hum:FindFirstChildOfClass("Animator")
+end
+
+local takeover = Takeover.new({
+	disable = function(character: Model)
+		local animate = character:FindFirstChild("Animate")
+		if animate and animate:IsA("LocalScript") then
+			local was = animate.Enabled
+			animate.Enabled = false
+			return was
+		end
+		return nil
+	end,
+	restore = function(character: Model, was: any)
+		-- joueur local à ski : GlisseClient garde Animate coupé (il le rend lui-même au retour à pied)
+		local lp = Players.LocalPlayer
+		if lp and lp.Character == character and lp:GetAttribute("Ski_Riding") == true then
+			return
+		end
+		local animate = character:FindFirstChild("Animate")
+		if was == true and animate and animate:IsA("LocalScript") then
+			animate.Enabled = true
+		end
+	end,
+	stopTracks = function(character: Model)
+		local animator = animatorOf(character)
+		if animator then
+			for _, track in animator:GetPlayingAnimationTracks() do
+				track:Stop(0.1)
+			end
+		end
+	end,
+	connect = function(character: Model)
+		local animator = animatorOf(character)
+		local conn = if animator
+			then animator.AnimationPlayed:Connect(function(track)
+				track:Stop(0)
+			end)
+			else nil
+		local died = character.Destroying:Once(function()
+			AnimBinding.takeover:destroy(character)
+		end)
+		return function()
+			if conn then
+				conn:Disconnect()
+			end
+			died:Disconnect()
+		end
+	end,
+	mark = function(character: Model, on: boolean)
+		character:SetAttribute(AnimConfig.Takeover.attr, if on then true else nil)
+	end,
+})
+AnimBinding.takeover = takeover
 
 -- Liaison ------------------------------------------------------------------------------------------------------------------
 -- Retourne nil si le personnage n'est pas un R15 complet (R6 : repli sur l'ancien rendu procédural).
@@ -92,6 +153,21 @@ function AnimBinding:write(pose: any)
 			end
 		end
 	end
+end
+
+function AnimBinding:acquire()
+	if not self.held then
+		self.held = true
+		takeover:acquire(self.character)
+	end
+end
+
+function AnimBinding:release()
+	if self.held then
+		self.held = false
+		takeover:release(self.character)
+	end
+	self:reset()
 end
 
 function AnimBinding:reset()

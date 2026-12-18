@@ -144,7 +144,7 @@ def interp_p(root, frame):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--only"); ap.add_argument("--render", action="store_true"); ap.add_argument("--verify", action="store_true")
-    ap.add_argument("--no-export", action="store_true"); ap.add_argument("--golden", action="store_true"); ap.add_argument("--views", default="side,front")
+    ap.add_argument("--no-export", action="store_true"); ap.add_argument("--golden", action="store_true"); ap.add_argument("--contact", action="store_true"); ap.add_argument("--views", default="side,front")
     ap.add_argument("--n", type=int, default=8)
     a = ap.parse_args()
     clips = C.collect()
@@ -160,6 +160,24 @@ if __name__ == "__main__":
         for n, f, b in rep:
             print(f"  {n:24s} export->FK {f:7.4f} stud   Blender {b:7.4f} stud")
         print("PIRE export->FK %.4f stud ; Blender %.4f stud" % (max(r[1] for r in rep), max(r[2] for r in rep)))
+    if a.contact:
+        import sheets, tempfile, shutil
+        fam = {}
+        for c in sel:
+            fam.setdefault(C.family_of(c.name), []).append(c)
+        tmp = tempfile.mkdtemp(prefix="anim_sheets_")
+        os.makedirs(PREVIEW, exist_ok=True)
+        for f in os.listdir(PREVIEW):
+            if f.endswith(".png"):
+                os.remove(os.path.join(PREVIEW, f))
+        sheets.render_clips(sel, tmp, n=6, views=("side",), cell=(120, 160))
+        from PIL import Image
+        for name, cs in fam.items():
+            out = os.path.join(PREVIEW, f"planche_{name}.png")
+            sheets.combine([os.path.join(tmp, c.name + ".png") for c in cs], out, maxw=720)
+            Image.open(out).convert("P", palette=Image.ADAPTIVE, colors=48).save(out, optimize=True)
+        shutil.rmtree(tmp)
+        print("planches par famille :", PREVIEW)
     if a.render:
         import sheets
         sheets.render_clips(sel, PREVIEW, n=a.n, views=tuple(a.views.split(",")))
