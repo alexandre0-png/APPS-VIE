@@ -2,11 +2,10 @@
 -- Séquence de construction du monde : terrain composite → pistes (repères, panneaux, décor) → village → signal « TerrainReady ».
 -- LiftService attend l'attribut Workspace.TerrainReady avant de poser pylônes et câbles (raycast sur le terrain).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 local Workspace = game:GetService("Workspace")
 
-local allowDev = RunService:IsStudio() or Workspace:GetAttribute("DevTracks") == true
+local allowDev = Workspace:GetAttribute("DevTracks") == true
 local DecorSwap: any = nil
 
 -- Toute la construction est sous pcall : un module qui échoue ne doit jamais empêcher TerrainReady (LiftService et les clients l'attendent).

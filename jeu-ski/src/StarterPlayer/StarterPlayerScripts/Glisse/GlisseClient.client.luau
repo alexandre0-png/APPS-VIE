@@ -108,7 +108,7 @@ do
 	local ok, err = pcall(function()
 		local Tracks = require(ConfigFolder:WaitForChild("Tracks")) :: any
 		local TrackKit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TrackKit")) :: any
-		local allowDev = RunService:IsStudio() or Workspace:GetAttribute("DevTracks") == true
+		local allowDev = Workspace:GetAttribute("DevTracks") == true
 		trackZones = Zones.new(Config, TrackKit, Tracks.list(allowDev))
 	end)
 	if not ok then

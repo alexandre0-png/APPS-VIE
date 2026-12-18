@@ -2,7 +2,6 @@
 -- Lecture seule : RequestRaceBoard / RequestBattleBoard (6 appels par 30 s côté serveur) ; cache client de 30 s par requête.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local BoardModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("BoardModel"))
 local Hud = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("Hud"))
@@ -29,7 +28,7 @@ function BoardsScreen.render(container: Instance, ctx)
 	local alive = true
 	local kind = "race"
 	local period = "day"
-	local tracks = TracksConfig.list(RunService:IsStudio())
+	local tracks = TracksConfig.list(workspace:GetAttribute("DevTracks") == true)
 	local trackIndex = 1
 	local raceMode = "time_trial"
 	local battleMode = "ffa"

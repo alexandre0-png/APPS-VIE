@@ -6,7 +6,6 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local LiftLogic = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LiftLogic")) :: any
@@ -436,7 +435,7 @@ do
 	end
 end
 
-local allowDev = RunService:IsStudio() or Workspace:GetAttribute("DevTracks") == true
+local allowDev = Workspace:GetAttribute("DevTracks") == true
 for _, def in ipairs(Lifts.list(allowDev)) do
 	if def.enabled then
 		local ok, res = pcall(build, def)

@@ -4,7 +4,6 @@
 -- anti double clic), échec d'envoi local (son d'erreur + toast si env.toast, sinon message en tête d'écran).
 -- env : { join(trackId, mode), joinBattle?(mode), joinFreestyle?(), toast?(texte) }
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local BoardModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("BoardModel"))
 local RaceModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("RaceModel"))
@@ -73,7 +72,7 @@ function PlayScreen.render(container: Instance, ctx, env)
 
 	local fill
 	local function fillTracks()
-		local ok, tracks = pcall(TracksConfig.list, RunService:IsStudio())
+		local ok, tracks = pcall(TracksConfig.list, workspace:GetAttribute("DevTracks") == true)
 		if not ok or type(tracks) ~= "table" then
 			W.stateView(ctx, scroll, {
 				kind = "error",

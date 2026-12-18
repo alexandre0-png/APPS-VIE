@@ -7,7 +7,6 @@ local Players = game:GetService("Players")
 local DiscoveriesModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("DiscoveriesModel"))
 local Locale = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Locale"))
 local MapLayout = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("MapLayout"))
-local RunService = game:GetService("RunService")
 local TracksConfig = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Tracks"))
 local UI = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("UI"))
 local MapModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("MapModel"))
@@ -19,7 +18,7 @@ local W = require(script.Parent.Parent.Widgets)
 local MapScreen = {}
 local EMPTY_MODEL = { runs = {}, lifts = {}, pois = {}, zones = {}, discoveredCount = 0, zoneCount = 0 }
 -- Pistes exposées : les pistes de développement ne sont listées qu'en Studio.
-local Tracks = { List = TracksConfig.list(RunService:IsStudio()) }
+local Tracks = { List = TracksConfig.list(workspace:GetAttribute("DevTracks") == true) }
 local c = Theme.c
 
 local function segment(parent: Instance, canvasSize: Vector2, a: { number }, b: { number }, thickness: number, color: Color3, z: number)

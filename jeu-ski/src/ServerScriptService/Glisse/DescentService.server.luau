@@ -40,7 +40,7 @@ do
 		TrackKit = require(ReplicatedStorage.Shared.TrackKit) :: any
 		local ProgressionConfig = require(ReplicatedStorage.Config.Progression) :: any
 		trackDifficulty = ProgressionConfig.TrackDifficulty or {}
-		local allowDev = RunService:IsStudio() or Workspace:GetAttribute("DevTracks") == true
+		local allowDev = Workspace:GetAttribute("DevTracks") == true
 		for _, def in Tracks.list(allowDev) do
 			local okP, prep = pcall(TrackKit.prepare, def)
 			if okP then

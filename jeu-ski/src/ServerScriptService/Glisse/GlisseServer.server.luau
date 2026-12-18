@@ -18,7 +18,6 @@ local Equipment = require(script.Parent.GlisseEquipment)
 local DevTrack = require(script.Parent.DevTrack)
 local Zones = require(ReplicatedStorage.Modules.Glisse.GlisseZones)
 local Limits = require(ReplicatedStorage.Config.Limits)
-local RunService = game:GetService("RunService")
 
 -- Services du socle Technique (isolés : la glisse fonctionne même si l'un d'eux manque)
 local function optional(name: string): any
@@ -200,7 +199,7 @@ do
 	local ok, err = pcall(function()
 		local Tracks = require(ReplicatedStorage.Config.Tracks) :: any
 		local TrackKit = require(ReplicatedStorage.Shared.TrackKit) :: any
-		local allowDev = RunService:IsStudio() or Workspace:GetAttribute("DevTracks") == true
+		local allowDev = Workspace:GetAttribute("DevTracks") == true
 		trackArea = Zones.newTrackArea(Config, TrackKit, Tracks.list(allowDev))
 	end)
 	if not ok then
@@ -457,10 +456,10 @@ local function onGoToStart(player: Player, trackId: string)
 	goToStartResult(player, false, "busy")
 end
 
--- Piste d'essai : Studio ou attribut DevTracks seulement. En production, Workspace.Tracks est encore vide à ce moment
+-- Piste d'essai : attribut Workspace DevTracks = true seulement (jamais automatique en Studio : le test Studio doit montrer le vrai jeu). En production, Workspace.Tracks est encore vide à ce moment
 -- (MountainBootstrap construit les pistes plus tard) : sans ce garde-fou, la piste d'essai et son SpawnLocation isolé
 -- étaient construits à chaque démarrage (revue transversale, C2).
-if RunService:IsStudio() or Workspace:GetAttribute("DevTracks") == true then
+if Workspace:GetAttribute("DevTracks") == true then
 	devTrackModel = DevTrack.build(Config)
 end
 
