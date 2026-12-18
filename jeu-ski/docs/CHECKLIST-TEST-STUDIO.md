@@ -194,3 +194,16 @@ Contexte : un test Studio a montré un monde presque vide (neige, montagnes loin
 5. Une capture du village et d'une remontée si le bloc affiche OK mais que le monde paraît vide (ce serait alors un problème de streaming ou de rendu, pas de construction).
 
 **Lecture rapide des causes** : `terrain` bas = MountainBuilder ; `village` bas = VillageBuilder ; `gares/pylônes/câbles` bas = LiftService (attend `TerrainReady` 180 s au plus) ; `pistes/balisage/panneaux de piste` bas = TrackBuilder d'une piste précise (voir la ligne `[Monde] étape « piste … » en échec`) ; `modèles de décor` bas = `InsertService:LoadAsset` refusé (les modèles doivent appartenir au créateur de l'expérience ; en Studio, être connecté avec ce compte) ; `forêt` basse = `[Forest] monde indisponible` ou ForestClient arrêté.
+
+## 17. Animations par clips (branche claude/ski-animations ; rien n'a tourné dans Studio)
+À regarder, dans l'ordre (R15 par défaut ; refaire en R6 : ancien rendu procédural attendu) :
+1. Glisse à ski : au repos `ski_idle` (respiration, regard), départ (`ski_push`), glisse puis tuck à haute vitesse (fondu continu), virage gauche/droite (inclinaison progressive du corps, des skis).
+   **Si le corps penche du mauvais côté dans les virages : mettre `AnimGraphs.leanSign = 1`** (Config/AnimGraphs).
+2. Chasse-neige, dérapage, saut (préparation, vol, réception amortie), vrille, salto groupé, grind, chute (culbute puis étalé), relevé.
+3. Snowboard : repos, glisse, carre orteils/talons, saut, grabs (mute, indy, nose, tail, melon pour la méthode). Réglage goofy (`stanceSide = -1`) : tout doit être en miroir.
+4. Autres joueurs (deux clients) : même rendu, qualité réduite au loin (15 Hz), rien au-delà de `halfRadius`.
+5. Emotes (8) : même durée qu'avant, tasse bien en main pour trinquer et VIP, arrêt immédiat au déplacement.
+6. Figurants : skieurs et piétons articulés près de la caméra (≤ 2/3/6/10 selon la qualité), silhouettes simples au-delà ; pas de saccade en les traversant.
+Défauts probables : signes d'axes inversés (membre qui plie à l'envers, buste qui part en arrière), pieds qui flottent ou s'enfoncent dans les skis, glissement des pieds à pied (vitesses de référence 7 / 15 studs/s),
+saccade au changement d'état (fondus dans `AnimGraphs.fade`), bâtons non tenus (prise définie par le jeu), Animate qui reprend la main après un respawn, torsion brusque d'un bras sur les grabs.
+Mesure : `MicroProfiler` ou `PerfReporter`, étiquette `npc` / `pedestrians` ; budget 0,3 ms par personnage plein, 1,0-3,0 ms au total selon la qualité.

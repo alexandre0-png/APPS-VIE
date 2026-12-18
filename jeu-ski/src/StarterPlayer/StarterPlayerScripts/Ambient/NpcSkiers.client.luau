@@ -16,6 +16,10 @@ local NpcSkierKit = require(Shared:WaitForChild("NpcSkierKit")) :: any
 local TrackKit = require(Shared:WaitForChild("TrackKit")) :: any
 local Tracks = require(Config:WaitForChild("Tracks")) :: any
 local WorldLife = require(Config:WaitForChild("WorldLife")) :: any
+-- Poupées articulées (clips AnimKit) pour les figurants proches ; au-delà du plafond, ancienne silhouette de 5 pièces.
+local AnimConfig = require(Config:WaitForChild("AnimConfig")) :: any
+local AnimGraphs = require(Config:WaitForChild("AnimGraphs")) :: any
+local AnimDoll = require(script.Parent.Parent:WaitForChild("Anim"):WaitForChild("AnimDoll")) :: any
 
 local cfg = WorldLife.NpcSkiers
 if not cfg.enabled then
@@ -47,7 +51,7 @@ folder.Name = "NpcSkiersLocal"
 folder:SetAttribute("Planned", #defs) -- lu par World/WorldAuditClient (définitions planifiées)
 folder.Parent = Workspace
 
-type Skier = { def: any, model: Model, parts: { BasePart }, trails: { Trail } }
+type Skier = { def: any, model: Model, parts: { BasePart }, trails: { Trail }, skis: { BasePart }, doll: any? }
 local alive: { [string]: Skier } = {}
 local currentSet: { [string]: boolean } = {}
 
@@ -73,14 +77,23 @@ local function newPart(model: Model, name: string, size: Vector3, color: Color3,
 	return p
 end
 
-local function build(def: any, withTrails: boolean): Skier
+local function build(def: any, withTrails: boolean, rigged: boolean): Skier
 	local c = cfg.palette[def.colorIndex]
 	local suit = Color3.fromRGB(c[1], c[2], c[3])
 	local model = Instance.new("Model")
 	model.Name = "Skieur_" .. def.id
-	local body = newPart(model, "Body", Vector3.new(1.6, 2.6, 1), suit, Enum.Material.Fabric, nil)
-	newPart(model, "Head", Vector3.new(1.1, 1.1, 1.1), Color3.fromRGB(230, 190, 160), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
-	newPart(model, "Hat", Vector3.new(1.3, 0.6, 1.3), Color3.fromRGB(40, 40, 46), Enum.Material.Fabric, nil)
+	local body, doll
+	if rigged then
+		doll = AnimDoll.new(model, AnimGraphs.ski, { suit = suit, legs = Color3.fromRGB(40, 40, 46) })
+		doll.ctl:setParam("tuck", 0.15, true)
+		doll.ctl:play("ride")
+		doll.ctl:update(def.colorIndex * 0.37, doll.pose) -- déphasage : les figurants ne bougent pas en chœur
+		body = doll.parts[1]
+	else
+		body = newPart(model, "Body", Vector3.new(1.6, 2.6, 1), suit, Enum.Material.Fabric, nil)
+		newPart(model, "Head", Vector3.new(1.1, 1.1, 1.1), Color3.fromRGB(230, 190, 160), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+		newPart(model, "Hat", Vector3.new(1.3, 0.6, 1.3), Color3.fromRGB(40, 40, 46), Enum.Material.Fabric, nil)
+	end
 	local skiL = newPart(model, "SkiL", Vector3.new(0.35, 0.2, 4.4), Color3.fromRGB(35, 35, 40), Enum.Material.Plastic, nil)
 	local skiR = newPart(model, "SkiR", Vector3.new(0.35, 0.2, 4.4), Color3.fromRGB(35, 35, 40), Enum.Material.Plastic, nil)
 	model.PrimaryPart = body
@@ -109,7 +122,7 @@ local function build(def: any, withTrails: boolean): Skier
 			table.insert(parts, d)
 		end
 	end
-	return { def = def, model = model, parts = parts, trails = trails }
+	return { def = def, model = model, parts = parts, trails = trails, skis = { skiL, skiR }, doll = doll }
 end
 
 local function setFade(sk: Skier, fade: number)
@@ -119,7 +132,7 @@ local function setFade(sk: Skier, fade: number)
 	end
 end
 
-local function place(sk: Skier, st: any)
+local function place(sk: Skier, st: any, dt: number)
 	local tp = prep(sk.def.trackId)
 	local w = TrackKit.worldPoint(tp, st.s, st.lateral)
 	local ahead = TrackKit.worldPoint(tp, st.s + 3, st.lateral)
@@ -131,24 +144,39 @@ local function place(sk: Skier, st: any)
 		return
 	end
 	local base = CFrame.lookAt(pos, pos + fwd) -- -Z dans le sens de la descente
-	local body, head, hat = sk.parts[1], sk.parts[2], sk.parts[3]
-	local lean = CFrame.Angles(math.rad(-12), 0, 0)
-	body.CFrame = base * CFrame.new(0, 2.1, 0) * lean
-	head.CFrame = base * CFrame.new(0, 3.9, -0.2)
-	hat.CFrame = base * CFrame.new(0, 4.5, -0.2)
-	sk.parts[4].CFrame = base * CFrame.new(-0.55, 0.1, 0)
-	sk.parts[5].CFrame = base * CFrame.new(0.55, 0.1, 0)
+	if sk.doll then
+		-- virage doux : braquage lent propre à chaque figurant (cosmétique)
+		sk.doll.ctl:setParam("lean", math.sin(os.clock() * 0.45 + sk.def.colorIndex * 1.7) * 0.6)
+		-- semelles à 3 studs sous la HumanoidRootPart ; skis de 0,2 d'épaisseur
+		sk.doll:update(dt, base * CFrame.new(0, 3.2, 0))
+	else
+		local body, head, hat = sk.parts[1], sk.parts[2], sk.parts[3]
+		local lean = CFrame.Angles(math.rad(-12), 0, 0)
+		body.CFrame = base * CFrame.new(0, 2.1, 0) * lean
+		head.CFrame = base * CFrame.new(0, 3.9, -0.2)
+		hat.CFrame = base * CFrame.new(0, 4.5, -0.2)
+	end
+	sk.skis[1].CFrame = base * CFrame.new(-0.55, 0.1, 0)
+	sk.skis[2].CFrame = base * CFrame.new(0.55, 0.1, 0)
 end
 
 -- Sélection : distance caméra des figurants actifs, plafond selon l'échelle d'effets.
+local function qualityIndex(): number
+	local q = player:GetAttribute("Ski_Quality")
+	return if type(q) == "number" then math.clamp(math.floor(q + 0.5), 1, 4) else AnimConfig.DefaultQuality
+end
+
 local function refresh(camPos: Vector3, t: number, fx: number)
 	local cands = {}
+	local distOf: { [string]: number } = {}
 	for _, def in ipairs(defs) do
 		local track = trackDefs[def.trackId]
 		local st = NpcSkierKit.state(def, track.length, cfg, t)
 		if st.active then
 			local pt = TrackKit.pointAt(prep(def.trackId), st.s)
-			table.insert(cands, { id = def.id, dist = (Vector3.new(pt.x, pt.y, pt.z) - camPos).Magnitude })
+			local d = (Vector3.new(pt.x, pt.y, pt.z) - camPos).Magnitude
+			table.insert(cands, { id = def.id, dist = d })
+			distOf[def.id] = d
 		end
 	end
 	local radius = if fx <= 0.5 then cfg.radius.mobile else cfg.radius.pc
@@ -161,7 +189,15 @@ local function refresh(camPos: Vector3, t: number, fx: number)
 	end
 	for _, def in ipairs(defs) do
 		if currentSet[def.id] and not alive[def.id] then
-			alive[def.id] = build(def, fx >= cfg.trailMinScale)
+			local ncfg = AnimConfig.Npc[qualityIndex()]
+			local riggedNow = 0
+			for _, other in pairs(alive) do
+				if other.doll then
+					riggedNow += 1
+				end
+			end
+			local rigged = riggedNow < ncfg.maxRigged and (distOf[def.id] or math.huge) <= ncfg.riggedRadius
+			alive[def.id] = build(def, fx >= cfg.trailMinScale, rigged)
 		end
 	end
 	-- réglages abaissés en cours de partie : les traces existantes sont coupées
@@ -189,7 +225,7 @@ local function step(dt: number)
 	for id, sk in pairs(alive) do
 		local st = NpcSkierKit.state(sk.def, trackDefs[sk.def.trackId].length, cfg, t)
 		if st.active then
-			place(sk, st)
+			place(sk, st, dt)
 			setFade(sk, st.fade)
 		else
 			sk.model:Destroy() -- fin de descente : le figurant disparaît (réapparaît au départ à son prochain cycle)

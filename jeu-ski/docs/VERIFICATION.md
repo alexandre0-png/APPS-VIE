@@ -86,3 +86,12 @@ Problème : monde vide vu en Studio (neige, montagnes, quelques piquets, un port
 **Constats de l'audit statique** (ce qui peut échouer en silence) : voir la liste dans le message de livraison à Pilotage. Hors périmètre, relevé : `Competitions/init.luau:106` utilise `RunService:IsStudio()` pour inclure les pistes de dev (piste d'essai) dans la config des compétitions seulement ; le monde, lui, dépend de l'attribut `DevTracks`.
 **Tests** : `tests/world_audit.luau` (11 : calendrier, format des lignes, attendus lus dans la config réelle — 18 pistes, bâtiments, gares, pylônes, câbles, arènes —, monde complet = OK, village vide = INCOMPLET avec cause, modèles absents = manque souple, cause dédiée pour chaque catégorie, forêt vide / plafond / désactivée, noms de modèles manquants, apparition au village, contrats statiques des services).
 NON vérifié (Studio requis) : tout ce qui touche au moteur : comptage réel des instances, `Terrain:ReadVoxels`, rendu des abris de gare, `Placement` face à une vraie SpawnLocation, ordre de démarrage réel entre MountainBootstrap, LiftService et les clients, `InsertService:LoadAsset` en Studio.
+
+### Animations par clips (2026-12-18, claude/ski-animations)
+Base : 132 contrôles verts (`claude/ski-jeu3`). Ajout : `tests/animkit.luau` (27 tests) ; `tests/emotes.luau` +1 (clip par emote, champ `clip` autorisé).
+**Exécuté** : `lune run tests/animkit` (57 clips : durée, quaternions unitaires, continuité à 120 Hz < 25° par pas, fermeture des boucles < 1,5°, drapeaux additif/partiel ; mélange, masque, additif, miroir, double miroir,
+événements y compris au bouclage ; contrôleur : fondu sans saut, paramètres lissés/bornés, arbre 1D, surcouche, clip manquant ; graphe d'états de glisse ; LOD, plafonds par qualité, budget ; coût du moteur ≈ 0,006-0,009 ms
+par personnage sous Lune ; reconstruction de pose sur 5 clips × 4 images × 6 pièces < 0,02 stud contre les données d'or Python), `build.py --verify` (export → FK : 0,023 stud au pire ; armature Blender = FK : 0 stud),
+planches de poses lues à l'œil (`assets/animations/apercu/`), `stylua`, `selene` (0 erreur), `check-game.sh jeu-ski`.
+**Analysé seulement** : signes des axes (dérivés des conventions Roblox, jamais vus dans Studio), intégration `GlisseAnimator`, `EmoteController`, `NpcSkiers`, `Pedestrians`, `AnimBinding`, `AnimDoll`.
+**NON vérifié (Studio requis)** : tout rendu Motor6D, conflit avec `Animate` / l'Animator, glissement des pieds, coût réel par image, mémoire des 15 pièces par figurant, lisibilité à la distance de jeu.

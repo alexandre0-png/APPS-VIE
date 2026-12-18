@@ -40,8 +40,14 @@ H.test("emplacements = Items.Slots.emote ; cosmétique pur (aucun champ de jeu)"
 	H.eq(table.concat(Cfg.Slots, ","), table.concat(Items.Slots.emote.keys, ","))
 	for id, def in Cfg.Defs do
 		for k in def do
-			H.ok(k == "kind" or k == "duration" or k == "cup", "champ inattendu " .. k .. " dans " .. id)
+			H.ok(k == "kind" or k == "clip" or k == "duration" or k == "cup", "champ inattendu " .. k .. " dans " .. id)
 		end
+	end
+end)
+
+H.test("chaque emote a un clip AnimKit généré (rendu R15)", function()
+	for id, def in Cfg.Defs do
+		H.ok(def.clip ~= nil and fs.isFile("src/ReplicatedStorage/Config/AnimClips/" .. def.clip .. ".luau"), "clip manquant : " .. id)
 	end
 end)
 

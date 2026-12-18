@@ -16,6 +16,10 @@ local Anim = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Emot
 local EmoteState = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EmoteState"))
 local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Client"))
 local Rig = require(script.Parent:WaitForChild("EmoteRig"))
+-- Rendu par clips (AnimKit) en R15 ; l'ancien rendu procédural (EmoteAnim + EmoteRig) reste le repli R6 / clip absent.
+-- La validation (durée, arrêt sur mouvement, cooldown, serveur) est inchangée : seul le rendu des articulations diffère.
+local Kit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AnimKit")) :: any
+local AnimBinding = require(script.Parent.Parent:WaitForChild("Anim"):WaitForChild("AnimBinding")) :: any
 
 local player = Players.LocalPlayer
 local CLIENT_COOLDOWN_MARGIN = 0.25 -- s : le serveur mesure le cooldown à la réception, le client à l'envoi
@@ -88,6 +92,9 @@ local function stopSession(character: Model)
 	end
 	sessions[character] = nil
 	s.rig:release()
+	if s.bind then
+		s.bind:reset()
+	end
 	if s.cup then
 		cups -= 1
 	end
@@ -120,6 +127,9 @@ local function step()
 		end
 		if stop then
 			stopSession(character)
+		elseif s.bind and s.clip then
+			Kit.sample(s.clip, math.min(now - s.startedAt, s.clip.dur), s.animPose, false)
+			s.bind:write(s.animPose)
 		else
 			s.rig:apply(pose)
 		end
@@ -178,8 +188,13 @@ local function startSession(plr: Player, character: Model)
 		hasCup = true
 		cups += 1
 	end
+	local clip = if def.clip and not rig.r6 then AnimBinding.getClip(def.clip) else nil
+	local bind = if clip then AnimBinding.new(character) else nil
 	EmoteState.set(character, true)
 	sessions[character] = {
+		bind = bind,
+		clip = if bind then clip else nil,
+		animPose = if bind then Kit.newPose() else nil,
 		character = character,
 		humanoid = humanoid,
 		root = root,

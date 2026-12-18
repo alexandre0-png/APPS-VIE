@@ -50,3 +50,7 @@ Expérience « jeu-neige » : univers **10785783231**, place **89525919353800**.
 - [x] **8. Description du passe « Station VIP » : envoyée sur Roblox le 2026-12-17 (version FR, prix 299 R$ inchangé, relue par l'API).** À vérifier par vous en Studio : le salon VIP, les couleurs personnalisées et leur rendu n'ont PAS été vus. Si l'un des deux ne marche pas, retirez-le de la description (Creator Hub > Monétisation > Passes) et dites-le-moi. Version EN prête dans `docs/PRODUITS-ROBUX.md`.
 
   C'est fait quand : la page du passe sur roblox.com reprend ce texte ET que le test Studio de `docs/CHECKLIST-TEST-STUDIO.md` (couleurs VIP, salon VIP) est passé. Sinon, ne pas laisser une promesse non vérifiée.
+
+- [ ] **9. Regarder les animations dans Studio (section 17 de `docs/CHECKLIST-TEST-STUDIO.md`).**
+  Où : Studio, test à 1 joueur puis 2 clients : glisse à ski et en snowboard, virages gauche/droite, saut, chute, emotes, figurants. Aucune animation n'a été vue dans Studio, seulement calculée et testée sous Lune.
+  C'est fait quand : les virages penchent du bon côté (sinon `AnimGraphs.leanSign = 1`), aucun membre ne plie à l'envers, aucun conflit avec les animations par défaut après un respawn ; renvoie-moi les défauts vus (capture ou description).

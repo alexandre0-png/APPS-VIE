@@ -548,3 +548,17 @@ Bouton « Aller au départ » de l'écran Carte (piste sélectionnée) et pannea
 | Zone (`area`) | Données : `Config/GoToStart` (rayon 120, plateau, tolérances), `Config/Lifts` (remontées `enabled`), `Config/World.plains`. Autorisé si le joueur est à ≤ 120 studs (3D) de l'arrivée d'une remontée ouverte qui dessert le départ (même altitude ± 40, ≤ 900 studs), OU sur le plateau qui contient le départ (± 25 d'altitude). Depuis le village ou la base : refusé, on ne saute pas les remontées. Remontées de l'Aiguille fermées : elles ne comptent pas. |
 | Placement | `GoToStart.target` (pur) : s = −2,5, décalage latéral déterministe ≤ 1,2 par UserId, regard dans le sens de la descente ; `AntiExploit.reposition(player, cframe, "go_to_start")` (raison ajoutée à `Limits.Movement.RepositionReasons`) ; `FreestyleApi.endSession` avant. Position finale = départ ± 3 studs (testé sur les 18 pistes). |
 | Interface | Bouton `ui.map.gostart.btn` (≥ 48 px, désactivé 8 s, focus manette comme les autres boutons), messages `ui.map.gostart.<raison>.body`, 6 langues dans `LocaleUI`. |
+
+## Animations par clips (session claude/ski-animations) — logique testée sous Lune (`tests/animkit.luau`), NON testé en Studio
+Détail et format : `docs/ANIMATIONS.md`. Aucun Remote, aucun attribut serveur ajoutés ; cosmétique pur.
+| Élément | Contrat |
+|---|---|
+| `Shared/AnimKit` | `compile(data)`, `sample(clip, t, pose, mirror)`, `blend/add(dst, src, w, mask)`, `Masks`, `eventsBetween`, `newController(graph, getClip)` → `play`, `setParam`, `overlay`, `stopOverlay`, `update(dt, pose)`, `mirrorAll`. Pose = `{ q = 60 nombres (15 × xyzw), p = 3, has, hasP }`. |
+| `Shared/AnimRig` | `JOINTS`, `MOTOR`, `PART`, `C0`, `C1`, `SIZE`, `fk(pose, out?, hrp?, rootScale?)`, `sole`, `legScale`. |
+| `Shared/AnimLod`, `Config/AnimConfig` | `level`, `plan` (plafonds par qualité), `interval`, `allowedFull`, `resolve(cfg, qualité, mobile)`. |
+| `Config/AnimGraphs` | graphes `ski`, `board`, `foot`, `grabClip`, `leanSign`. |
+| `Config/AnimClips` | 57 clips générés (`init.luau` : `meta`, `names`, `raw`, `register`). Ne jamais éditer à la main : `assets/animations/build.py`. |
+| `Modules/Glisse/GlisseAnimGraph` | `new()`, `decide(mem, état physique, discipline, dt, leanMax, leanSign)` → (état, paramètres). Lecture seule de l'état. |
+| `GlisseAnimator:apply(character, s, discipline, dt, grab?)` | nouveau paramètre optionnel `grab` (nom du grab tenu, `tricks.grab`). R15 : clips ; repli : `GlissePose`. |
+| `Config/Emotes.Defs[id].clip` | champ optionnel : clip AnimKit pour le rendu R15 (`kind` = repli R6). Test : chaque emote a un clip généré. |
+| `AnimBinding`, `AnimDoll` | client seulement (`StarterPlayerScripts/Anim`) : écriture des Motor6D, poupée de 15 pièces des figurants. |
