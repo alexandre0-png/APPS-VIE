@@ -72,7 +72,20 @@ AnimGraphs.foot = {
 		walkSkis = { clip = "foot_walk_skis" },
 		runSkis = { clip = "foot_run_skis" },
 		sit = { clip = "lift_sit" },
+		-- scènes de course (Anim/AnimActor.pin) : départ, arrivée, podium
+		raceReady = { clip = "race_ready" },
+		raceGo = { clip = "race_go" },
+		finish = { clip = "finish_celebrate" },
+		podium1 = { clip = "podium_1" },
+		podium2 = { clip = "podium_2" },
+		podium3 = { clip = "podium_3" },
 	},
+	fade = { default = 0.2 },
+	params = {},
+}
+-- Aperçu de la boutique (ViewportFrame) : pose de repos du skieur, boucle douce.
+AnimGraphs.preview = {
+	states = { idle = { clip = "ski_idle" } },
 	fade = { default = 0.2 },
 	params = {},
 }

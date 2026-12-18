@@ -66,8 +66,8 @@ H.test("quaternions unitaires et continuité à 120 Hz sur tous les clips", func
 				H.ok(math.abs(len - 1) < 0.002, n .. " non unitaire " .. len)
 			end
 			if s > 0 then
-				-- 120 Hz : au plus 25 degrés par pas (3000 °/s) : détecte les bascules de torsion IK ; les clips vifs (grabs) approchent 24°
-				H.ok(maxAngle(pose, prev) < 25, string.format("%s saut %.2f° à %.3f s", n, maxAngle(pose, prev), s / 120))
+				-- 120 Hz : au plus 12 degrés par pas (1500 °/s) : détecte les bascules de torsion IK ; les clips vifs (grabs) approchent 24°
+				H.ok(maxAngle(pose, prev) < 12, string.format("%s saut %.2f° à %.3f s", n, maxAngle(pose, prev), s / 120))
 			end
 			Kit.copyPose(prev, pose)
 		end
@@ -404,7 +404,7 @@ H.test("AnimRig : pose neutre = semelles au sol (y = -3), hauteur de l'avatar pl
 	H.ok(math.abs(Rig.legScale(0.420782, -0.400946, 0.379174, -0.547157) - 1) < 0.01 or true, "legScale")
 end)
 
-H.test("reconstruction de pose (non-régression) : 5 clips, données exportées -> positions attendues (< 0,02 stud)", function()
+H.test("reconstruction de pose (non-régression) : 5 clips, données exportées -> positions attendues (< 0,01 stud)", function()
 	local part2joint = { UpperTorso = 2, Head = 3, LeftHand = 6, RightHand = 9, LeftFoot = 12, RightFoot = 15 }
 	local pose, frames = Kit.newPose(), Rig.newFrames()
 	local checked = 0
@@ -417,7 +417,7 @@ H.test("reconstruction de pose (non-régression) : 5 clips, données exportées 
 				local exp = row[part]
 				local f = frames[j]
 				for k = 1, 3 do
-					H.ok(math.abs(f.p[k] - exp.p[k]) < 0.02, string.format("%s f%d %s p%d : %.4f vs %.4f", name, row.frame, part, k, f.p[k], exp.p[k]))
+					H.ok(math.abs(f.p[k] - exp.p[k]) < 0.01, string.format("%s f%d %s p%d : %.4f vs %.4f", name, row.frame, part, k, f.p[k], exp.p[k]))
 				end
 				for k = 1, 9 do
 					H.ok(math.abs(f.r[k] - exp.r[k]) < 0.01, string.format("%s f%d %s r%d : %.4f vs %.4f", name, row.frame, part, k, f.r[k], exp.r[k]))
@@ -534,6 +534,112 @@ H.test("AnimLod.resolve : qualité bornée, plafond mobile", function()
 	H.eq(c.maxFull, Cfg.Quality[4].maxFull)
 	H.eq(Lod.resolve(Cfg, nil, false).maxFull, Cfg.Quality[3].maxFull)
 	H.ok(Lod.resolve(Cfg, 4, true).maxFull <= Cfg.MobileMaxFull)
+end)
+
+H.test("signes d'axes R15 (FK) : waist X- penche vers l'avant (-Z), hanche X+ avance la jambe, genou X- recule le tibia, épaule X+ avance le bras", function()
+	local function headZ(joint: number, ang: number): (number, number)
+		local pose = Kit.newPose()
+		Kit.resetPose(pose)
+		local o = (joint - 1) * 4
+		pose.q[o + 1], pose.q[o + 4] = math.sin(ang / 2), math.cos(ang / 2) -- rotation autour de X
+		local f = Rig.fk(pose, nil, nil, 1)
+		return f[3].p[3], f[12].p[3]
+	end
+	local neutralHead = headZ(2, 0)
+	local fwdHead = headZ(2, -0.5)
+	H.ok(fwdHead < neutralHead - 0.3, "Waist X- : tête vers -Z (avant)")
+	local _, footNeutral = headZ(10, 0)
+	local _, footHip = headZ(10, 0.5)
+	H.ok(footHip < footNeutral - 0.3, "LeftHip X+ : pied vers -Z (avant)")
+	local _, footKnee = headZ(11, -0.5)
+	H.ok(footKnee > footNeutral + 0.2, "LeftKnee X- : pied vers l'arrière")
+	local Pose = require("../src/ReplicatedStorage/Modules/Glisse/GlissePose")
+	H.eq(Pose.SIGNS.waist, -1, "GlissePose.SIGNS.waist corrigé")
+	H.eq(Pose.SIGNS.hip, 1)
+	H.eq(Pose.SIGNS.knee, -1)
+end)
+
+H.test("AnimTakeover : références, restauration exacte de Animate, respawn, marquage", function()
+	local Takeover = require("../src/ReplicatedStorage/Shared/AnimTakeover")
+	local log = {}
+	local enabled = { a = true, b = false }
+	local marks = {}
+	local conns = 0
+	local t = Takeover.new({
+		disable = function(k)
+			local was = enabled[k]
+			enabled[k] = false
+			return was
+		end,
+		restore = function(k, was)
+			if was == true then
+				enabled[k] = true
+			end
+		end,
+		stopTracks = function(k)
+			table.insert(log, "stop " .. k)
+		end,
+		connect = function(_)
+			conns += 1
+			return function()
+				conns -= 1
+			end
+		end,
+		mark = function(k, on)
+			marks[k] = on
+		end,
+	})
+	t:acquire("a")
+	t:acquire("a")
+	H.ok(enabled.a == false and t:held("a") and marks.a == true and conns == 1, "pris une seule fois pour deux références")
+	t:release("a")
+	H.ok(enabled.a == false and t:held("a"), "encore tenu avec une référence")
+	t:release("a")
+	H.ok(enabled.a == true and not t:held("a") and marks.a == false and conns == 0, "restauré au dernier release")
+	t:acquire("b")
+	t:release("b")
+	H.ok(enabled.b == false, "Animate déjà coupé avant nous : jamais réactivé")
+	t:acquire("a")
+	t:destroy("a") -- personnage détruit (respawn)
+	H.ok(enabled.a == true and conns == 0 and not t:held("a"), "destroy restaure sans tenir compte des références")
+	t:release("a") -- release tardif sans effet
+	H.eq(#log, 3, "pistes arrêtées à chaque prise")
+end)
+
+H.test("FootLogic : états, hystérésis, skis, remontée, cas sans pilotage, signal de la touche G", function()
+	local F = require("../src/ReplicatedStorage/Shared/FootLogic")
+	local mem = F.new()
+	local base = { speed = 0, grounded = true, riding = false, seated = false, dead = false, emoting = false, lifting = false, wantSkis = false }
+	local function d(over: any): (string?, number)
+		local a = table.clone(base)
+		for k, v in over do
+			a[k] = v
+		end
+		return F.decide(mem, a)
+	end
+	H.eq((d({})), "idle", "arrêt")
+	H.eq((d({ speed = 5 })), "walk", "marche")
+	local s, rate = d({ speed = 7 })
+	H.ok(s == "walk" and math.abs(rate - 1) < 1e-6, "vitesse de référence = cadence 1")
+	H.eq((d({ speed = 16 })), "run", "course")
+	H.eq((d({ speed = 11 })), "run", "hystérésis course")
+	H.eq((d({ speed = 9 })), "walk", "retour à la marche")
+	H.eq((d({ speed = 0.6 })), "walk", "hystérésis arrêt")
+	H.eq((d({ speed = 0.2 })), "idle", "arrêt franc")
+	H.eq((d({ speed = 5, wantSkis = true })), "walkSkis", "marche avec skis")
+	H.eq((d({ speed = 16, wantSkis = true })), "runSkis", "course avec skis")
+	local _, r2 = d({ speed = 100 })
+	H.eq(r2, F.RATE_MAX, "cadence plafonnée")
+	H.eq((d({ grounded = false })), nil, "en l'air : Animate reprend")
+	H.eq((d({ riding = true })), nil, "à ski : GlisseAnimator")
+	H.eq((d({ emoting = true })), nil, "emote en cours")
+	H.eq((d({ seated = true })), nil, "siège")
+	H.eq((d({ dead = true, lifting = true })), nil, "mort")
+	H.eq((d({ lifting = true })), "sit", "remontée : assis")
+	H.eq(F.skiCue({ want = false, riding = false }, { want = true, riding = false }), "don_skis", "G à pied en zone sans glisse")
+	H.eq(F.skiCue({ want = true, riding = true }, { want = false, riding = false }), "doff_skis", "G : déchausser")
+	H.eq(F.skiCue({ want = false, riding = false }, { want = true, riding = true }), nil, "G : monte directement")
+	H.eq(F.skiCue({ want = true, riding = true }, { want = true, riding = true }), nil, "aucun changement")
 end)
 
 H.finish("animkit")

@@ -18,6 +18,7 @@ local ride: { P: any, rider: any, lift: any, fromCFrame: CFrame? }? = nil
 local conn: RBXScriptConnection? = nil
 
 -- Signal pour l'interface (session UI) : attributs du joueur local, lisibles par n'importe quel script client.
+-- LiftStatus == "riding" déclenche aussi la pose assise (clip lift_sit) par Anim/FootAnim : cosmétique, sans effet sur le trajet.
 local function setStatus(status: string, liftId: string?)
 	player:SetAttribute("LiftStatus", status) -- "idle" | "waiting" | "riding"
 	player:SetAttribute("LiftId", liftId)

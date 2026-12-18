@@ -13,7 +13,7 @@ local SIGNS = {
 	hip = 1, -- X+ : cuisse vers l'avant
 	knee = -1, -- X- : tibia vers l'arrière
 	ankle = 1,
-	waist = 1, -- X+ : buste penché vers l'avant (R15 : Waist X- redresse)
+	waist = -1, -- corrigé : le personnage regarde -Z, donc une rotation X+ penche le buste vers l'ARRIÈRE ; X- vers l'avant (vérifié par tests/animkit.luau via AnimRig.fk)
 	shoulder = 1,
 }
 Pose.SIGNS = SIGNS

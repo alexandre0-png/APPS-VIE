@@ -154,6 +154,33 @@ local function buildViewport(host: Instance, ctx): (() -> ())?
 	}, frame)
 	frame.CurrentCamera = camera
 
+	-- Pose de repos (clip ski_idle) sur le clone : AnimBinding écrit les Motor6D du clone, jamais ceux du vrai personnage.
+	-- Sans clips, R6 ou rig incomplet : le clone reste en pose neutre. Rendu dans un ViewportFrame : NON vérifié hors Studio.
+	local posePreview: ((number) -> ())? = nil
+	do
+		local anim = script.Parent.Parent.Parent:FindFirstChild("Anim")
+		local okMod, binding = pcall(function()
+			return if anim then require(anim:WaitForChild("AnimBinding", 5) :: ModuleScript) else nil
+		end)
+		local okKit, Kit = pcall(function()
+			return require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AnimKit"))
+		end)
+		local okGraphs, Graphs = pcall(function()
+			return require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("AnimGraphs"))
+		end)
+		local bind = if okMod and okKit and okGraphs and binding then (binding :: any).new(clone) else nil
+		if bind then
+			local ctl = (Kit :: any).newController((Graphs :: any).preview, (binding :: any).getClip)
+			local pose = (Kit :: any).newPose()
+			ctl:play("idle")
+			posePreview = function(dt: number)
+				ctl:update(dt, pose)
+				bind:write(pose)
+			end
+			posePreview(0)
+		end
+	end
+
 	local connection: RBXScriptConnection? = nil
 	if not ctx.reduceMotion() then
 		local angle = 0
@@ -161,6 +188,9 @@ local function buildViewport(host: Instance, ctx): (() -> ())?
 		connection = RunService.RenderStepped:Connect(function(dt: number)
 			angle = (angle + speed * dt) % (math.pi * 2)
 			clone:PivotTo(CFrame.new(0, 0, 0) * CFrame.Angles(0, angle, 0))
+			if posePreview then
+				posePreview(dt)
+			end
 		end)
 	end
 	return function()

@@ -204,6 +204,11 @@ Contexte : un test Studio a montré un monde presque vide (neige, montagnes loin
 4. Autres joueurs (deux clients) : même rendu, qualité réduite au loin (15 Hz), rien au-delà de `halfRadius`.
 5. Emotes (8) : même durée qu'avant, tasse bien en main pour trinquer et VIP, arrêt immédiat au déplacement.
 6. Figurants : skieurs et piétons articulés près de la caméra (≤ 2/3/6/10 selon la qualité), silhouettes simples au-delà ; pas de saccade en les traversant.
+7. À pied : marche et course (pas de glissement des pieds, cadence qui suit la vitesse), arrêt, skis sur l'épaule après G en zone piétonne (`don_skis`), G pour les retirer (`doff_skis`),
+   saut (Animate reprend en l'air), siège, remontée (`lift_sit`, jambes visibles). Respawn pendant chaque cas : `Animate` doit être activé à pied, coupé seulement à ski ; vérifier l'attribut `SkiAnimTakeover`.
+8. Course : `race_ready` au compte à rebours, `race_go` au top puis retour à la glisse sans pop gênant, `finish_celebrate` à l'arrivée, `podium_<rang>` sur le podium ; en bataille : `snow_aim`, `snow_throw`, `snow_hit`.
+9. Boutique, aperçu sur le personnage : le clone doit tenir la pose `ski_idle` (si le ViewportFrame ignore `Motor6D.Transform`, le clone reste en pose neutre : à signaler).
+10. Signe de taille : `GlissePose.SIGNS.waist` corrigé (−1) pour le repli R6 : le buste doit se pencher vers l'avant en tuck.
 Défauts probables : signes d'axes inversés (membre qui plie à l'envers, buste qui part en arrière), pieds qui flottent ou s'enfoncent dans les skis, glissement des pieds à pied (vitesses de référence 7 / 15 studs/s),
 saccade au changement d'état (fondus dans `AnimGraphs.fade`), bâtons non tenus (prise définie par le jeu), Animate qui reprend la main après un respawn, torsion brusque d'un bras sur les grabs.
 Mesure : `MicroProfiler` ou `PerfReporter`, étiquette `npc` / `pedestrians` ; budget 0,3 ms par personnage plein, 1,0-3,0 ms au total selon la qualité.
