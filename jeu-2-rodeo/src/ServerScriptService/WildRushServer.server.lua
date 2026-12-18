@@ -2936,15 +2936,45 @@ end)
 
 -- Premiere connexion : le joueur est place directement au depart de la plaine d'entrainement (aucun ecran de hub).
 -- Un tutoriel en cours repart de la meme facon (la course est courte). Delai court : le client a recu « Loaded ».
+local tutorialLaunching = {} -- [player] = true : une seule boucle de depart par joueur
 local function tutorialLaunch(player)
-	if not Tutorial.active(player) then
+	if not Tutorial.active(player) or tutorialLaunching[player] then
 		return
 	end
-	task.delay(0.6, function()
-		local run = runs[player]
-		if run and not run.Active and player.Parent and Tutorial.active(player) then
-			startRun(player, nil)
+	tutorialLaunching[player] = true
+	-- Retour v123 : le joueur restait sur le sol de secours (« WildRushLobby ») quand le personnage n'etait pas encore
+	-- charge au bout de 0,6 s : startRun sortait sans rien dire et n'etait jamais relance. On reessaie toutes les 0,5 s
+	-- (jusqu'a 30 s) tant que le tutoriel est actif et qu'aucune course n'est lancee ni en cours de demarrage.
+	task.spawn(function()
+		task.wait(0.6)
+		local errors = 0
+		for _ = 1, 60 do
+			local run = runs[player]
+			if not player.Parent or not Tutorial.active(player) then
+				break
+			end
+			if run and (run.Active or run.Starting) then
+				break
+			end
+			if run then
+				-- sans effet tant que le personnage, le profil ou la piste ne sont pas prets ; une erreur ne doit jamais
+				-- laisser le joueur sur le sol de secours (meme garde que le remote Run : Starting remis a zero)
+				local ok, err = pcall(startRun, player, nil)
+				if not ok then
+					run.Starting = nil
+					errors += 1
+					warn("[WildRush] depart du tutoriel en erreur (" .. errors .. "/3) :", err)
+					if errors >= 3 then
+						-- erreur qui se repete : on libere le joueur (PASSER) plutot que de le laisser bloque
+						Tutorial.skip(player)
+						safeEnterHub(player)
+						break
+					end
+				end
+			end
+			task.wait(0.5)
 		end
+		tutorialLaunching[player] = nil
 	end)
 end
 
