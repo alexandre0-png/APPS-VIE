@@ -18,6 +18,10 @@ local Village = require(Config:WaitForChild("Village")) :: any
 local WorldLife = require(Config:WaitForChild("WorldLife")) :: any
 
 local cfg = WorldLife.Pedestrians
+-- Poupées articulées (clips AnimKit) pour les piétons proches, dans la limite Config/AnimConfig.Npc ; sinon silhouette de 4 pièces.
+local AnimConfig = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("AnimConfig")) :: any
+local AnimGraphs = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("AnimGraphs")) :: any
+local AnimDoll = require(script.Parent.Parent:WaitForChild("Anim"):WaitForChild("AnimDoll")) :: any
 if not cfg.enabled then
 	return
 end
@@ -30,7 +34,7 @@ folder.Name = "PedestriansLocal"
 folder:SetAttribute("Planned", #defs) -- lu par World/WorldAuditClient
 folder.Parent = Workspace
 
-type Ped = { def: any, model: Model, parts: { BasePart } }
+type Ped = { def: any, model: Model, parts: { BasePart }, doll: any? }
 local alive: { [string]: Ped } = {}
 local current: { [string]: boolean } = {}
 
@@ -62,10 +66,18 @@ local function newPart(model: Model, size: Vector3, color: Color3, shape: Enum.P
 	return p
 end
 
-local function build(def: any): Ped
+local function build(def: any, rigged: boolean): Ped
 	local c = cfg.palette[def.colorIndex]
 	local model = Instance.new("Model")
 	model.Name = def.id
+	if rigged then
+		local doll = AnimDoll.new(model, AnimGraphs.foot, { suit = Color3.fromRGB(c[1], c[2], c[3]), legs = Color3.fromRGB(45, 45, 55) })
+		doll.ctl:play("walk")
+		doll.ctl:update(def.phase * 10, doll.pose) -- déphasage
+		model.PrimaryPart = doll.parts[1]
+		model.Parent = folder
+		return { def = def, model = model, parts = doll.parts, doll = doll }
+	end
 	local body = newPart(model, Vector3.new(1.6, 2.6, 1), Color3.fromRGB(c[1], c[2], c[3]), nil)
 	local head = newPart(model, Vector3.new(1.1, 1.1, 1.1), Color3.fromRGB(230, 190, 160), Enum.PartType.Ball)
 	local legs = newPart(model, Vector3.new(1.4, 2, 0.9), Color3.fromRGB(45, 45, 55), nil)
@@ -75,7 +87,7 @@ local function build(def: any): Ped
 	return { def = def, model = model, parts = { body, head, legs, hat } }
 end
 
-local function place(ped: Ped, t: number, vis: number)
+local function place(ped: Ped, t: number, vis: number, dt: number)
 	local st = PedestrianKit.state(ped.def, t)
 	local pos = worldPos(ped.def, st)
 	local yaw
@@ -85,6 +97,14 @@ local function place(ped: Ped, t: number, vis: number)
 		yaw = if st.dir > 0 then math.rad(180) else 0
 	end
 	-- léger balancement quand il marche
+	if ped.doll then
+		ped.doll.ctl:play(if st.walking then "walk" else "idle")
+		ped.doll:update(dt, CFrame.new(pos + Vector3.new(0, 3, 0)) * CFrame.Angles(0, yaw, 0))
+		for _, p in ipairs(ped.parts) do
+			p.Transparency = 1 - vis
+		end
+		return
+	end
 	local bob = if st.walking then math.abs(math.sin(t * 6 + ped.def.phase * 10)) * 0.15 else 0
 	local base = CFrame.new(pos + Vector3.new(0, bob, 0)) * CFrame.Angles(0, yaw, 0)
 	ped.parts[3].CFrame = base * CFrame.new(0, 1, 0)
@@ -125,12 +145,20 @@ local function step(dt: number)
 		end
 		for _, def in ipairs(defs) do
 			if current[def.id] and not alive[def.id] then
-				alive[def.id] = build(def)
+				local qv = player:GetAttribute("Ski_Quality")
+				local ncfg = AnimConfig.Npc[if type(qv) == "number" then math.clamp(math.floor(qv + 0.5), 1, 4) else AnimConfig.DefaultQuality]
+				local riggedNow = 0
+				for _, other in pairs(alive) do
+					if other.doll then
+						riggedNow += 1
+					end
+				end
+				alive[def.id] = build(def, riggedNow < ncfg.maxRigged)
 			end
 		end
 	end
 	for _, ped in pairs(alive) do
-		place(ped, t, vis)
+		place(ped, t, vis, dt)
 	end
 end
 RunService.Heartbeat:Connect(function(dt)

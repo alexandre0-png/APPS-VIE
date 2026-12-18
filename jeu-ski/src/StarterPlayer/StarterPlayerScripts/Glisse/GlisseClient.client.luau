@@ -1005,7 +1005,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 	s.root.AssemblyLinearVelocity = st.vel
 	s.root.AssemblyAngularVelocity = Vector3.zero
 	s.lastWritten = cf.Position
-	animator:apply(s.character, st, settings.discipline, dt)
+	animator:apply(s.character, st, settings.discipline, dt, tricks.grab)
 
 	-- effets et sons
 	local snow = Config.snowTypes[st.snow] or Config.snowTypes[Config.defaultSnow]

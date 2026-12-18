@@ -44,17 +44,18 @@ Emotes.Keys = { keyboard = "V", gamepadToggle = "DPadUp" }
 
 -- Une définition PAR objet de l'emplacement « emote » (tests : aucun objet sans définition, aucune définition orpheline).
 --   kind     : animation procédurale (Shared/EmoteAnim.kinds)
+--   clip     : (optionnel) clip AnimKit (Config/AnimClips) utilisé en R15 à la place de `kind` ; `kind` reste le repli R6
 --   duration : secondes (au moins la durée de l'animation ; le serveur libère l'attribut à ce délai)
 --   cup      : (optionnel) tasse tenue en main { color = {r,g,b}, glow? = bool }
 Emotes.Defs = {
-	emote_wave = { kind = "wave", duration = 2.4 },
-	emote_cheer = { kind = "cheer", duration = 2.6 },
-	emote_bow = { kind = "bow", duration = 2.2 },
-	emote_snowangel = { kind = "snowangel", duration = 4.0 },
-	emote_dance = { kind = "dance", duration = 4.2 },
-	emote_flip = { kind = "flip", duration = 1.25 },
-	emote_s1_toast = { kind = "toast", duration = 3.0, cup = { color = { 196, 138, 78 } } },
-	emote_vip = { kind = "toast", duration = 3.0, cup = { color = { 236, 196, 92 }, glow = true } },
+	emote_wave = { kind = "wave", clip = "emote_wave", duration = 2.4 },
+	emote_cheer = { kind = "cheer", clip = "emote_cheer", duration = 2.6 },
+	emote_bow = { kind = "bow", clip = "emote_bow", duration = 2.2 },
+	emote_snowangel = { kind = "snowangel", clip = "emote_snowangel", duration = 4.0 },
+	emote_dance = { kind = "dance", clip = "emote_dance", duration = 4.2 },
+	emote_flip = { kind = "flip", clip = "emote_flip", duration = 1.25 },
+	emote_s1_toast = { kind = "toast", clip = "emote_s1_toast", duration = 3.0, cup = { color = { 196, 138, 78 } } },
+	emote_vip = { kind = "toast", clip = "emote_vip", duration = 3.0, cup = { color = { 236, 196, 92 }, glow = true } },
 }
 
 -- Tasse : cylindre simple (Shape Cylinder : axe X), soudé à la main (R15 RightHand, R6 Right Arm), jamais de collision.

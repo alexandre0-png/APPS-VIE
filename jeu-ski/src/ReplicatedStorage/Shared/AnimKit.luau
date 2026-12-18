@@ -389,6 +389,7 @@ function AnimKit.newController(graph: any, getClip: (string) -> any?): any
 		overlays = {},
 		params = {},
 		speed = 1,
+		mirrorAll = false, -- true : tout le contrôleur en miroir (planche « goofy »)
 		onEvent = nil :: ((string, string) -> ())?,
 		scratch = AnimKit.newPose(),
 		scratch2 = AnimKit.newPose(),
@@ -533,12 +534,12 @@ local function evalInstance(self: any, inst: any, out: any)
 		end
 		local phase = if ref.loop then (inst.time / ref.dur) % 1 else math.min(1, inst.time / ref.dur)
 		if ca then
-			AnimKit.sample(ca, phase * ca.dur, out, a.mirror)
+			AnimKit.sample(ca, phase * ca.dur, out, (a.mirror == true) ~= (self.mirrorAll == true))
 		else
 			AnimKit.resetPose(out)
 		end
 		if u > 0 and cc and c ~= a then
-			AnimKit.sample(cc, phase * cc.dur, scratch, c.mirror)
+			AnimKit.sample(cc, phase * cc.dur, scratch, (c.mirror == true) ~= (self.mirrorAll == true))
 			AnimKit.blend(out, scratch, u, nil)
 		end
 	else
@@ -547,7 +548,7 @@ local function evalInstance(self: any, inst: any, out: any)
 			AnimKit.resetPose(out)
 			return
 		end
-		AnimKit.sample(clip, inst.time, out, def.mirror)
+		AnimKit.sample(clip, inst.time, out, (def.mirror == true) ~= (self.mirrorAll == true))
 	end
 	-- couches additives de l'état (ex. inclinaison de virage continue selon le braquage)
 	if def.add then
@@ -571,7 +572,7 @@ local function evalInstance(self: any, inst: any, out: any)
 							t = ((inst.time / ref.dur) % 1) * clip.dur
 						end
 					end
-					AnimKit.sample(clip, t, scratch, mir)
+					AnimKit.sample(clip, t, scratch, mir ~= (self.mirrorAll == true))
 					AnimKit.add(out, scratch, w, ad.mask)
 				end
 			end
@@ -649,7 +650,7 @@ function Controller:update(dt: number, out: any): { any }
 		if ov.alpha <= 0 and ov.ending then
 			self.overlays[id] = nil
 		else
-			AnimKit.sample(clip, ov.time, self.scratch, ov.mirror)
+			AnimKit.sample(clip, ov.time, self.scratch, ov.mirror ~= (self.mirrorAll == true))
 			local w = ov.weight * AnimKit.Ease.smooth(math.max(0, math.min(1, ov.alpha)))
 			if ov.additive then
 				AnimKit.add(out, self.scratch, w, ov.mask)

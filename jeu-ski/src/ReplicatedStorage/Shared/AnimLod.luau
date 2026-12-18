@@ -78,4 +78,15 @@ function AnimLod.allowedFull(cfg: any, avgCostMs: number, totalBudgetMs: number)
 	return math.max(1, math.min(cfg.maxFull, math.floor(totalBudgetMs / avgCostMs)))
 end
 
+-- Réglages effectifs : Config/AnimConfig + qualité (1..4, défaut 3) + plafond mobile.
+function AnimLod.resolve(animCfg: any, quality: any, mobile: boolean): any
+	local q = if type(quality) == "number" and quality == quality then math.clamp(math.floor(quality + 0.5), 1, 4) else animCfg.DefaultQuality
+	local src = animCfg.Quality[q]
+	local cfg = table.clone(src)
+	if mobile then
+		cfg.maxFull = math.min(cfg.maxFull, animCfg.MobileMaxFull)
+	end
+	return cfg
+end
+
 return AnimLod

@@ -8,6 +8,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- Registre local des personnages animés par un emote (Shared/EmoteState) : leurs articulations appartiennent à l'emote.
 local EmoteState = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EmoteState")) :: any
+-- Moteur d'animation par clips (AnimKit) : rendu principal en R15 ; l'ancien rendu procédural (GlissePose) reste le repli
+-- R6 / clips absents. Cosmétique pur : lecture de l'état physique, aucune écriture dans la physique ni côté serveur.
+local Kit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AnimKit")) :: any
+local Lod = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AnimLod")) :: any
+local AnimConfig = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("AnimConfig")) :: any
+local AnimGraphs = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("AnimGraphs")) :: any
+local GlisseAnimGraph = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Glisse"):WaitForChild("GlisseAnimGraph")) :: any
+local AnimBinding = require(script.Parent.Parent:WaitForChild("Anim"):WaitForChild("AnimBinding")) :: any
+local UserInputService = game:GetService("UserInputService")
 
 local GlisseAnimator = {}
 GlisseAnimator.__index = GlisseAnimator
@@ -61,11 +70,58 @@ function GlisseAnimator:_rig(character: Model): any
 	return rig
 end
 
-function GlisseAnimator:apply(character: Model, s: any, discipline: string, dt: number)
+-- Rendu par clips. Retourne false si indisponible (R6, clips absents) : l'appelant retombe sur GlissePose.
+function GlisseAnimator:_applyClips(character: Model, rig: any, s: any, discipline: string, dt: number, grab: string?): boolean
+	local bind = rig.bind
+	if bind == nil or not bind:valid() then
+		bind = AnimBinding.new(character)
+		rig.bind = bind or false
+		rig.ctl = nil
+	end
+	if not bind then
+		return false
+	end
+	local graph = if discipline == "snowboard" then AnimGraphs.board else AnimGraphs.ski
+	if rig.ctl == nil or rig.ctlDiscipline ~= discipline then
+		rig.ctl = Kit.newController(graph, AnimBinding.getClip)
+		rig.ctl.mirrorAll = discipline == "snowboard" and (self.cfg.disciplines.snowboard.stanceSide or 1) < 0
+		rig.ctlDiscipline = discipline
+		rig.mem = GlisseAnimGraph.new()
+		rig.out = Kit.newPose()
+	end
+	local leanMax = self.cfg.pose.leanMax
+	local state, params = GlisseAnimGraph.decide(rig.mem, s, discipline, dt, leanMax, AnimGraphs.leanSign)
+	local ctl = rig.ctl
+	for name, v in params do
+		ctl:setParam(name, v)
+	end
+	ctl:play(state)
+	-- grab : surcouche partielle tant qu'il est tenu et que le personnage est en l'air
+	local gid = rig.grabId
+	local clipName = if grab and not s.grounded then AnimGraphs.grabClip[grab] else nil
+	if clipName ~= rig.grabClip then
+		if gid then
+			ctl:stopOverlay(gid, 0.15)
+			rig.grabId = nil
+		end
+		rig.grabClip = clipName
+		if clipName then
+			rig.grabId = ctl:overlay(clipName, { id = "grab", hold = true, fadeIn = 0.12, fadeOut = 0.18 })
+		end
+	end
+	ctl:update(dt, rig.out)
+	bind:write(rig.out)
+	return true
+end
+
+function GlisseAnimator:apply(character: Model, s: any, discipline: string, dt: number, grab: string?)
 	if EmoteState.isActive(character) then
 		return -- un emote pilote les Motor6D de ce personnage : on ne les réécrit pas
 	end
 	local rig = self:_rig(character)
+	if self:_applyClips(character, rig, s, discipline, dt, grab) then
+		return
+	end
 	local out = self.Pose.update(rig.pose, self.cfg, s, discipline, dt)
 	local m = rig.motors
 	for _, name in JOINTS do
@@ -84,6 +140,9 @@ end
 function GlisseAnimator:clear(character: Model)
 	local rig = self.rigs[character]
 	if rig then
+		if rig.bind then
+			rig.bind:reset()
+		end
 		for _, motor in rig.motors do
 			motor.Transform = CFrame.identity
 		end
@@ -96,13 +155,38 @@ function GlisseAnimator:updateOthers(localPlayer: Player, dt: number)
 	local cam = workspace.CurrentCamera
 	local eye = if cam then cam.CFrame.Position else Vector3.zero
 	local maxD = self.cfg.pose.othersMaxDistance
+	-- LOD d'animation : pleine qualité près de la caméra, 15 Hz au milieu, rien au loin ; plafonds par qualité (AnimLod)
+	local lodCfg = Lod.resolve(AnimConfig, localPlayer:GetAttribute("Ski_Quality"), UserInputService.TouchEnabled)
+	local cands = {}
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if player ~= localPlayer and character and root then
+			table.insert(cands, { id = character, dist = (root.Position - eye).Magnitude })
+		end
+	end
+	self.lodPrev = Lod.plan(lodCfg, cands, self.lodPrev)
+	self.lodClock = (self.lodClock or 0) + dt
 	for _, player in Players:GetPlayers() do
 		if player ~= localPlayer then
 			local character = player.Character
 			local disc = character and character:GetAttribute("GlisseDiscipline")
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if character and root and (disc == "ski" or disc == "snowboard") and (root.Position - eye).Magnitude <= maxD then
+			local level = if character then self.lodPrev[character] or 0 else 0
+			if character and root and (disc == "ski" or disc == "snowboard") and (root.Position - eye).Magnitude <= maxD and level > 0 then
 				local rig = self:_rig(character)
+				local pdt = dt
+				if level == 1 then
+					-- demi-qualité : pose recalculée à cadence réduite, avec le dt cumulé
+					rig.acc = (rig.acc or 0) + dt
+					if rig.acc < Lod.interval(lodCfg, 1) then
+						continue
+					end
+					pdt = rig.acc
+					rig.acc = 0
+				else
+					rig.acc = 0
+				end
 				local proxy = rig.proxy
 				if not proxy then
 					proxy = { tuck = 0, jumpCharge = 0, lastImpact = 0, bumpOffset = 0, stability = 1, bank = 0 }
@@ -119,7 +203,7 @@ function GlisseAnimator:updateOthers(localPlayer: Player, dt: number)
 				-- (ski : axe droit du corps ; planche de profil : axe avant du corps). Signe à valider dans Studio.
 				local axis = if disc == "snowboard" then root.CFrame.LookVector else root.CFrame.RightVector
 				proxy.bank = math.asin(math.clamp(-axis.Y, -1, 1))
-				self:apply(character, proxy, disc, dt)
+				self:apply(character, proxy, disc, pdt)
 			end
 		end
 	end

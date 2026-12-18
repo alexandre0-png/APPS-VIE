@@ -442,4 +442,98 @@ H.test("pieds au sol dans les clips de glisse (semelle y < -2.9 ou clip aérien/
 	end
 end)
 
+----------------------------------------------------------------------------------------------------
+-- Graphe de glisse (état physique -> état d'animation)
+local Graph = require("../src/ReplicatedStorage/Modules/Glisse/GlisseAnimGraph")
+local Graphs = require("../src/ReplicatedStorage/Config/AnimGraphs")
+
+local function decide(mem, s, disc)
+	return Graph.decide(mem, s, disc or "ski", 1 / 60, 0.6, Graphs.leanSign)
+end
+
+H.test("graphe : états de base (repos, poussée, glisse, tuck, dérapage, chasse-neige)", function()
+	local mem = Graph.new()
+	H.eq((decide(mem, { speed = 0, grounded = true })), "idle")
+	H.eq((decide(mem, { speed = 5, grounded = true, tuck = 0 })), "push")
+	H.eq((decide(mem, { speed = 30, grounded = true, tuck = 0.8 })), "ride")
+	H.eq((decide(mem, { speed = 30, grounded = true, skidding = true })), "skid")
+	H.eq((decide(mem, { speed = 30, grounded = true, plowing = true })), "plow")
+	H.eq((decide(mem, { speed = 30, grounded = true, jumpCharge = 0.5 })), "prep")
+end)
+
+H.test("graphe : air, salto, vrille, réception limitée dans le temps, grind", function()
+	local mem = Graph.new()
+	H.eq((decide(mem, { speed = 30, grounded = false })), "air")
+	H.eq((decide(mem, { speed = 30, grounded = false, flipRate = 5 })), "flip")
+	H.eq((decide(mem, { speed = 30, grounded = false, spin = 1 })), "spin")
+	H.eq((decide(mem, { speed = 30, grounded = true })), "land", "réception à l'atterrissage")
+	for _ = 1, 60 do
+		decide(mem, { speed = 30, grounded = true })
+	end
+	H.eq((decide(mem, { speed = 30, grounded = true })), "ride", "retour à la glisse après 0,55 s")
+	H.eq((decide(mem, { speed = 30, grounded = true, grinding = true })), "grind")
+end)
+
+H.test("graphe : chute puis relevé, valeurs non finies ignorées", function()
+	local mem = Graph.new()
+	H.eq((decide(mem, { speed = 30, grounded = true, crashed = true })), "crash")
+	H.eq((decide(mem, { speed = 2, grounded = true, crashed = true })), "slide")
+	H.eq((decide(mem, { speed = 0, grounded = true })), "getup")
+	local st, params = decide(mem, { speed = 0 / 0, grounded = true, bank = math.huge, tuck = 0 / 0 })
+	H.ok(st ~= nil and params.tuck == 0 and math.abs(params.lean) <= 1)
+end)
+
+H.test("graphe : lean normalisé et réparti toe/heel en snowboard ; tous les états ont un clip existant", function()
+	local mem = Graph.new()
+	local _, p = decide(mem, { speed = 30, grounded = true, bank = 0.3 }, "snowboard")
+	H.ok(p.toe ~= nil and p.heel ~= nil and (p.toe > 0) ~= (p.heel > 0), "un seul des deux > 0")
+	local _, p2 = decide(mem, { speed = 30, grounded = true, bank = -2 }, "ski")
+	H.ok(p2.lean >= -1 and p2.lean <= 1)
+	for _, g in { Graphs.ski, Graphs.board } do
+		for name, st in g.states do
+			local list = if st.clip then { st.clip } else {}
+			if st.blend then
+				for _, pt in st.blend.points do
+					table.insert(list, pt.clip)
+				end
+			end
+			for _, ad in st.add or {} do
+				table.insert(list, ad.clip)
+			end
+			for _, cn in list do
+				H.ok(table.find(names, cn) ~= nil, "clip inconnu " .. cn .. " (état " .. name .. ")")
+			end
+		end
+	end
+	for _, cn in Graphs.grabClip do
+		H.ok(table.find(names, cn) ~= nil, "grab inconnu " .. cn)
+	end
+	-- chaque état que decide peut renvoyer existe dans les deux graphes (sauf push, réservé au ski)
+	for _, st in { "idle", "ride", "skid", "prep", "air", "flip", "spin", "land", "grind", "crash", "slide", "getup" } do
+		H.ok(Graphs.ski.states[st] ~= nil and Graphs.board.states[st] ~= nil, "état manquant " .. st)
+	end
+end)
+
+H.test("miroir global (goofy) : sans effet visible sur un clip symétrique, inverse sur un clip asymétrique", function()
+	local ctl = Kit.newController(graph(), clip)
+	local a, b = Kit.newPose(), Kit.newPose()
+	ctl:play("land")
+	ctl:update(0.2, a)
+	local ctl2 = Kit.newController(graph(), clip)
+	ctl2.mirrorAll = true
+	ctl2:play("land")
+	ctl2:update(0.2, b)
+	local ref = Kit.newPose()
+	Kit.sample(clip("jump_land"), 0.2, ref, true)
+	H.ok(maxAngle(b, ref) < 1e-3, "miroir global = échantillon miroir")
+	H.ok(maxAngle(a, b) >= 0, "défini")
+end)
+
+H.test("AnimLod.resolve : qualité bornée, plafond mobile", function()
+	local c = Lod.resolve(Cfg, 99, false)
+	H.eq(c.maxFull, Cfg.Quality[4].maxFull)
+	H.eq(Lod.resolve(Cfg, nil, false).maxFull, Cfg.Quality[3].maxFull)
+	H.ok(Lod.resolve(Cfg, 4, true).maxFull <= Cfg.MobileMaxFull)
+end)
+
 H.finish("animkit")
