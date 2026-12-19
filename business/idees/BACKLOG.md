@@ -13,3 +13,15 @@
 | Scribe IA pour kinés | 2,0 | À écarter sans accès à des kinés | faible | 15 kinés contactés ; HDS/RGPD, gros éditeurs |
 | Réservation pour services à domicile | 2,0 | À écarter sans entretiens | faible | 20 entretiens, 5 pré-engagements à 19 €/mois |
 | Générateur SBOM (Cyber Resilience Act) | 1,8 | À écarter (cible étroite, anglophone) | 30 % | Outil gratuit GitHub, 50 utilisateurs |
+
+## Reclassement après analyses détaillées (voir `recherches/analyses/00-SYNTHESE.md`)
+| Idée | Verdict | Slot |
+|---|---|---|
+| Pré-audit accessibilité EAA | Tester petit | A (trésorerie) |
+| Newsletter + job board d'une niche (cyber ou nucléaire/industrie) | Oui, actif d'audience | B |
+| Diagnostic NIS2 | Tester petit, dérivé du slot B | B |
+| Cohorte live d'ateliers | Option selon compétence | C |
+| Appels d'offres TPE (un métier) | En veille, 2e vague | - |
+| Facture électronique artisans | Contenu d'acquisition seulement | - |
+| Services à domicile / scribe santé | Parqués | - |
+| PV de CSE / SBOM-CRA | Abandonnés | - |

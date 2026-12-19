@@ -2,6 +2,12 @@
 
 Chaque session ajoute une entrée : date, ce qui a été fait, décisions, blocages, prochaine action. La première lecture d'une nouvelle session : `business/README.md`, `PROJETS.md`, les 3 dernières entrées ci-dessous.
 
+## 2026-12-19 (analyses détaillées)
+- 7 agents : 10 analyses + autres marchés + tendances, dans `recherches/analyses/` ; synthèse dans `00-SYNTHESE.md`.
+- Décisions proposées (non validées par l'utilisateur) : slot A pré-audit accessibilité, slot B newsletter + job board d'une niche, slot C cohorte live si compétence.
+- Limites : textes officiels non lus à la source, revenus = hypothèses, DNS bloqué pour plusieurs sites malgré l'autorisation (trustmrr, indiehackers, legifrance, service-public).
+- Prochaine action : l'utilisateur choisit la niche du slot B et dit s'il a une compétence à enseigner ; puis construction du scanner (slot A).
+
 ## 2026-12-19 (idées)
 - 4 lentilles de recherche lancées (écart US-FR, réglementation FR, plaintes réelles, coût IA) : fiches dans `recherches/idees-lentille-*.md`. 10 idées classées dans `idees/BACKLOG.md`.
 - Limites : WebSearch seul (Firecrawl non appelé par les agents) ; trustmrr, Reddit, Indie Hackers, Capterra, sites officiels bloqués ; aucune citation primaire d'utilisateur trouvée ; tailles de métiers de mémoire ; textes de loi non relus à la source.
