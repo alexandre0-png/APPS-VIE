@@ -21,3 +21,7 @@ Sur 11 vidéos, 1 contient un modèle concret (map selling), 2 un principe solid
 
 ## Carrousel « Combien coûte un SaaS » (images)
 Total affiché ≈ 100 $/mois : Claude 20 $, Cursor 20 $, Supabase 25 $, Cloudflare 5 $, Makelead dès 29,99 €. Fiable à l'ordre de grandeur. Observations : Claude Code remplace Cursor (économie de 20 $) ; Makelead (extraction de personnes ayant réagi à un post) soulève un problème RGPD en Europe ; le carrousel dit lui-même que la distribution est le seul poste qui rapporte.
+
+## Addendum visuel (images extraites des vidéos)
+- **aee8c089 (map selling)** : l'écran montre un outil nommé **WebSell** (compte TikTok `louis.websites`). La vidéo est donc une publicité pour cet outil (« commente outil »), pas un retour d'expérience. Le chiffre affiché à l'écran est **9 508 €** de « ventes possibles dans la zone », avec la mention « potentiel, pas une promesse » ; la transcription audio avait entendu 14 700 € (erreur de reconnaissance ou propos différent). Aucun revenu réel n'est montré. Conséquence : le modèle existe déjà sous forme d'outil commercial, donc le marché n'est pas « inconnu en France » comme dit. Test de saturation prioritaire pour `market-researcher`.
+- 04da8892, 19b6eca5, 34c5e972, 874e79e2, 81cdc257 : visage face caméra, sous-titres identiques à l'audio, aucune information supplémentaire.
