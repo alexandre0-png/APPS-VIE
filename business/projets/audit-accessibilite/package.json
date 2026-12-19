@@ -1,0 +1,17 @@
+{
+  "name": "audit-accessibilite",
+  "version": "1.0.0",
+  "description": "Pré-diagnostic automatique d'accessibilité (axe-core + Playwright), rapports en français",
+  "main": "index.js",
+  "scripts": {
+    "test": "./test.sh",
+    "scan": "node scan.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "axe-core": "^4.14.1",
+    "playwright": "^1.49.0"
+  }
+}
