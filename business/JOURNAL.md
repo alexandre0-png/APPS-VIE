@@ -2,6 +2,12 @@
 
 Chaque session ajoute une entrée : date, ce qui a été fait, décisions, blocages, prochaine action. La première lecture d'une nouvelle session : `business/README.md`, `PROJETS.md`, les 3 dernières entrées ci-dessous.
 
+## 2026-12-19 (lancement slots A et B)
+- Slot A : scanner `projets/audit-accessibilite/` (test OK sur pages locales), `cibles.csv` (33 lignes, 27 URL retenues dans `urls.txt`), messages et offre dans `messages/`.
+- Slot B : `projets/cyber-hub/` (positionnement, page d'inscription 0 défaut axe à 375 px, numéro 0 sourcé CERT-FR/ANSSI, 15 offres, juridique). Marché très encombré (cyber-securite.fr ~20 000 abonnés) : le différenciateur est une hypothèse.
+- Limites : URL des cibles non vérifiées (réseau), tailles non issues des registres officiels, nom de marque non vérifié à l'INPI, juridique.md de mémoire.
+- Prochaine action : l'utilisateur exécute `A-FAIRE-UTILISATEUR.md` (slot A d'abord).
+
 ## 2026-12-19 (analyses détaillées)
 - 7 agents : 10 analyses + autres marchés + tendances, dans `recherches/analyses/` ; synthèse dans `00-SYNTHESE.md`.
 - Décisions proposées (non validées par l'utilisateur) : slot A pré-audit accessibilité, slot B newsletter + job board d'une niche, slot C cohorte live si compétence.

@@ -21,3 +21,7 @@ npx playwright install chromium
 - La correspondance RGAA est indicative. Vérifier à la main avant d'envoyer.
 - Cet environnement cloud n'a pas accès aux sites tiers (réseau limité) : le scan de vrais sites se fait chez vous. Le code est testé ici uniquement sur des pages locales (`fixtures/`).
 - Prospection : sociétés uniquement (pas d'entrepreneurs individuels), identité de l'expéditeur, lien de désinscription, offre liée à leur activité.
+
+## Liste de cibles (état au 2026-12-19)
+`cibles.csv` : 33 sociétés repérées, `urls.txt` : 27 URL retenues. Retirés d'`urls.txt` : Greenweez (groupe à vérifier), Cyclable (3-5 salariés au siège), Aroma-Zone (~550 salariés, équipe interne), 1083 (redressement judiciaire), Willemse (procédure collective), HelloPro (place de marché).
+ATTENTION : les URL viennent de la connaissance de l'agent, non vérifiées (réseau bloqué), et les tailles de recherches web, pas des registres officiels. Avant de scanner : ouvrir chaque site, confirmer qu'il vend en ligne, lire les mentions légales (forme juridique, SIRET), contrôler la taille sur Pappers. Pour atteindre 50 : relancer une 2e passe depuis une machine qui accède aux sites.

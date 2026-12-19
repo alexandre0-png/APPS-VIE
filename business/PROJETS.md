@@ -9,3 +9,5 @@ Règle : un seul projet « actif » à la fois ; les autres restent en veille ta
 
 ## Mise à jour 2026-12-19 (après analyses)
 Le map selling est remplacé par le portefeuille décrit dans `recherches/analyses/00-SYNTHESE.md` : slot A pré-audit accessibilité, slot B newsletter + job board d'une niche (cyber/industrie), slot C option. Aucun n'est encore lancé.
+
+Statut slots : A (audit accessibilité) = prêt à tester, en attente de l'utilisateur ; B (cyber-hub) = socle posé, non publié ; C = vide (aucune compétence à enseigner).
