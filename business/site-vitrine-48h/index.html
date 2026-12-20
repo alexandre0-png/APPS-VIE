@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Votre site professionnel, livré en quelques jours | {{NOM_COMMERCIAL}}</title>
+<meta name="description" content="Un site d'une page, rapide sur mobile, avec vos coordonnées, vos services et un formulaire de demande de devis. 490 € HT, sans abonnement obligatoire.">
+<style>
+:root{--ink:#14212b;--mut:#51606b;--bg:#fbfaf7;--card:#fff;--acc:#0b6b5c;--acc2:#0a5548;--line:#e3e0d8}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+.w{max-width:960px;margin:0 auto;padding:0 20px}
+header{padding:56px 0 40px}
+.tag{display:inline-block;font-size:14px;color:var(--acc);border:1px solid var(--acc);border-radius:99px;padding:3px 12px;margin-bottom:18px}
+h1{font-size:clamp(30px,6vw,48px);line-height:1.12;margin:0 0 16px;letter-spacing:-.02em}
+.lead{font-size:19px;color:var(--mut);max-width:620px;margin:0 0 28px}
+.btn{display:inline-block;background:var(--acc);color:#fff;text-decoration:none;padding:14px 24px;border-radius:10px;font-weight:600}
+.btn:hover{background:var(--acc2)}
+section{padding:36px 0;border-top:1px solid var(--line)}
+h2{font-size:26px;margin:0 0 18px;letter-spacing:-.01em}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.card h3{margin:0 0 8px;font-size:18px}
+.card p,.card li{color:var(--mut);margin:0}
+ul{padding-left:20px;margin:0}
+li{margin:6px 0}
+.price{font-size:40px;font-weight:700;margin:4px 0}
+.price small{font-size:16px;font-weight:400;color:var(--mut)}
+details{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:14px 18px;margin:10px 0}
+summary{cursor:pointer;font-weight:600}
+details p{color:var(--mut);margin:10px 0 0}
+footer{padding:28px 0 48px;color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header class="w">
+  <span class="tag">Artisans, commerces, indépendants</span>
+  <h1>Un site professionnel pour votre activité, livré en quelques jours.</h1>
+  <p class="lead">Une page claire, rapide sur téléphone, avec vos services, vos horaires, votre zone d'intervention et un formulaire de demande de devis. Vous m'envoyez vos informations, je m'occupe du reste.</p>
+  <a class="btn" href="mailto:{{EMAIL}}?subject=Demande%20de%20site%20vitrine">Demander un devis gratuit</a>
+</header>
+
+<main class="w">
+<section>
+  <h2>Ce qui est inclus</h2>
+  <div class="grid">
+    <div class="card"><h3>Une page soignée</h3><p>Présentation, services, photos, zone d'intervention, avis que vous m'indiquez.</p></div>
+    <div class="card"><h3>Lisible sur mobile</h3><p>Vos clients cherchent depuis leur téléphone. Le bouton d'appel est à un doigt.</p></div>
+    <div class="card"><h3>Demande de devis</h3><p>Un formulaire ou un bouton d'appel et de message, selon ce qui vous convient.</p></div>
+    <div class="card"><h3>Trouvable</h3><p>Titre, description et fiche de base pour apparaître correctement dans les recherches locales.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Comment ça se passe</h2>
+  <div class="grid">
+    <div class="card"><h3>1. Vous me répondez</h3><p>Nom de l'activité, services, téléphone, photos, quelques lignes sur vous.</p></div>
+    <div class="card"><h3>2. Je prépare la page</h3><p>Vous la voyez avant mise en ligne et demandez les modifications.</p></div>
+    <div class="card"><h3>3. Mise en ligne</h3><p>Votre site est publié. Le site vous appartient, les fichiers vous sont remis.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Tarif</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>Site d'une page</h3>
+      <div class="price">490 € <small>HT, une fois</small></div>
+      <ul><li>Création et mise en ligne</li><li>2 séries de modifications incluses</li><li>Acompte de 50 % à la commande, solde à la livraison</li></ul>
+    </div>
+    <div class="card">
+      <h3>Maintenance (optionnelle)</h3>
+      <div class="price">29 € <small>HT / mois</small></div>
+      <ul><li>Hébergement et mises à jour</li><li>Petites modifications de contenu</li><li>Résiliable à tout moment</li></ul>
+    </div>
+  </div>
+  <p style="color:var(--mut);margin-top:14px">Le nom de domaine (environ 10 à 35 € par an) est à votre charge et enregistré à votre nom. {{MENTION_TVA}}</p>
+</section>
+
+<section>
+  <h2>Questions fréquentes</h2>
+  <details><summary>Le site m'appartient-il ?</summary><p>Oui. Le nom de domaine est à votre nom et les fichiers du site vous sont remis à la livraison.</p></details>
+  <details><summary>Quel délai ?</summary><p>Livraison sous 5 jours ouvrés après réception de vos informations. Plus rapide si tout est fourni dès le départ.</p></details>
+  <details><summary>Et si le résultat ne me convient pas ?</summary><p>Deux séries de modifications sont incluses. Le devis précise ce qui est livré avant tout paiement du solde.</p></details>
+  <details><summary>Je dois payer un abonnement ?</summary><p>Non. La maintenance est une option que vous pouvez refuser ou arrêter.</p></details>
+</section>
+
+<section>
+  <h2>Parlons de votre site</h2>
+  <p class="lead" style="margin-bottom:20px">Décrivez votre activité en deux lignes, je vous réponds avec un devis.</p>
+  <a class="btn" href="mailto:{{EMAIL}}?subject=Demande%20de%20site%20vitrine">Écrire à {{PRENOM}}</a>
+  &nbsp; <a href="tel:{{TELEPHONE}}" style="color:var(--acc)">{{TELEPHONE}}</a>
+</section>
+</main>
+
+<footer>
+  <div class="w">
+    {{NOM_PRENOM}} · Entrepreneur individuel · SIRET {{SIRET}} · {{ADRESSE_PROFESSIONNELLE}}<br>
+    Contact : {{EMAIL}}. Les données transmises par email servent uniquement à répondre à votre demande et sont conservées 3 ans maximum. Vous pouvez demander leur suppression à la même adresse.
+  </div>
+</footer>
+</body>
+</html>
