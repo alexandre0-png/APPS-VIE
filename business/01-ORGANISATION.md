@@ -20,7 +20,7 @@
 Raison : tant qu'aucun client n'existe, il n'y a aucun flux à automatiser. Les agents natifs et les tâches planifiées couvrent la recherche.
 Déclencheur de réexamen : un flux de production répété chaque semaine pour des clients payants (n8n en premier choix).
 
-**Budget technologique minimal actuel : 0 € en plus de l'abonnement existant.** Plafond proposé pour le premier test commercial : 150 € (nom de domaine, encaissement, éventuels frais de test), à autoriser.
+**Budget technologique minimal actuel : 0 € en plus de l'abonnement existant.** Plafond proposé pour le premier test commercial : 450 € (voir DOSSIER.md), à autoriser.
 
 ## Équipe (8 rôles, un agent n'existe que s'il apporte une compétence distincte)
 | Rôle | Mission | Quand |
