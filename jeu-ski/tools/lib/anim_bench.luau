@@ -15,6 +15,8 @@ local LinkCfg = require("../../src/ReplicatedStorage/Config/GlisseLink")
 local AnimGraphs = require("../../src/ReplicatedStorage/Config/AnimGraphs")
 local Graph = require("../../src/ReplicatedStorage/Modules/Glisse/GlisseAnimGraph")
 local Physics = require("../../src/ReplicatedStorage/Modules/Glisse/GlissePhysics")
+local RootPose = require("../../src/ReplicatedStorage/Modules/Glisse/GlisseRootPose")
+local roblox = require("@lune/roblox")
 local Terrain = require("../../tests/lib/Terrain")
 local V = Terrain.V
 Link.use(Rig, IK)
@@ -56,39 +58,38 @@ function AB.ground(x: number, z: number): (number?, number?, number?, number?)
 	return y, nx / m, 1 / m, nz / m
 end
 
-local function heightOnly(x: number, z: number): number?
+-- Lecteurs à portée limitée, comme les rayons du jeu (GlisseGround : départ à ref + probeUp, portée probeUp + probeDown) :
+-- un sol hors de la fenêtre n'est pas lu. AB.RANGE = { up, down } est posé par AB.run depuis la configuration.
+AB.RANGE = { up = 3, down = 8 }
+local function inRange(y: number, ref: number): boolean
+	return y == y and y <= ref + AB.RANGE.up and y >= ref - AB.RANGE.down
+end
+-- lèvre : (x, z, ref) -> hauteur
+local function lipGround(x: number, z: number, ref: number): number?
 	local y = FB.height(x, z)
-	return if y == y then y else nil
+	return if inRange(y, ref) then y else nil
+end
+-- pieds : (x, z) -> hauteur + normale, fenêtre centrée sur les pieds du skieur (AB.refY, posé à chaque image)
+AB.refY = 0
+local function footGround(x: number, z: number): (number?, number?, number?, number?)
+	local y, nx, ny, nz = AB.ground(x, z)
+	if y == nil or not inRange(y, AB.refY) then
+		return nil
+	end
+	return y, nx, ny, nz
 end
 
-local function rot(base: { number }, flip: number, yaw: number, out: { number })
-	-- base * Rx(flip) * Ry(yaw)
-	local cf, sf, cy, sy = math.cos(flip), math.sin(flip), math.cos(yaw), math.sin(yaw)
-	local l = { cy, 0, sy, sf * sy, cf, -sf * cy, -cf * sy, sf, cf * cy }
-	IK.mul(base, l, out)
-end
-
--- Repère monde de la racine, comme GlisseClient : base(avant, haut incliné) * décalage * salto * lacet du corps.
--- bank : inclinaison utilisée (physique = avant ; lissée = après).
-local function rootFrame(s: any, bank: number, bodyYaw: number, hrp: any)
-	local n = if s.grounded then s.normal else V.new(0, 1, 0)
-	local yv = Physics.yawVector(V, s.yaw + s.skid)
-	local fwd = yv - n * yv:Dot(n)
-	fwd = if fwd.Magnitude > 1e-6 then fwd.Unit else Physics.yawVector(V, s.yaw)
-	local right = fwd:Cross(n)
-	local b = math.clamp(bank, -1.2, 1.2)
-	local up = n * math.cos(b) + right * math.sin(b)
-	right = fwd:Cross(up)
-	local z = right:Cross(up)
-	local base = IK.fromAxes(right.X, right.Y, right.Z, up.X, up.Y, up.Z, z.X, z.Y, z.Z)
-	rot(base, s.flip or 0, bodyYaw, hrp.r)
-	local p = s.pos + up * AB.ROOT_OFFSET
-	hrp.p[1], hrp.p[2], hrp.p[3] = p.X, p.Y, p.Z
-	return up
+-- Repère monde de la racine : la composition du client (Modules/Glisse/GlisseRootPose), pas une copie.
+-- mem : mémoire de liaison dont `bank` est l'inclinaison utilisée (physique = avant ; lissée = après).
+local TYPES = { CFrame = roblox.CFrame, Vector3 = roblox.Vector3, up = roblox.Vector3.yAxis }
+local function rootFrame(ctx: any, s: any, mem: any, bodyYaw: number, hrp: any, dt: number)
+	local cf = RootPose.compose(TYPES, Physics, Link, LinkCfg, ctx, s, mem, AB.ROOT_OFFSET, bodyYaw, dt)
+	local r = hrp.r
+	hrp.p[1], hrp.p[2], hrp.p[3], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9] = cf:GetComponents()
 end
 
 local function newSide(): any
-	return { frames = 0, worstPen = 0, worstFloat = 0, penFrames = 0, floatFrames = 0, sumPen = 0, maxJointStep = 0, maxKnee = 0, worstShort = 0, worstOver = 0 }
+	return { frames = 0, worstPen = 0, worstFloat = 0, penFrames = 0, floatFrames = 0, sumPen = 0, maxJointStep = 0, maxKnee = 0, worstShort = 0, worstOver = 0, poses = 0, over30 = 0, over45 = 0 }
 end
 
 -- Mesure d'une image : skis (6 points) contre le terrain, ou semelles contre le dessus de la planche.
@@ -143,6 +144,7 @@ end
 -- Retourne { before, after (mesures), run (résultat de feel_bench), board (planche contre le terrain), lip (prévisions) }.
 function AB.run(cfg: any, track: any, discipline: string, pilot: string, seed: number?, opts: any?): any
 	local every = (opts and opts.every) or 1
+	AB.RANGE.up, AB.RANGE.down = cfg.world.probeUp, cfg.world.probeDown
 	local graph = if discipline == "snowboard" then AnimGraphs.board else AnimGraphs.ski
 	local mode = if discipline == "snowboard" then LinkCfg.ik.board else LinkCfg.ik.ski
 	local disc = cfg.disciplines[discipline]
@@ -161,6 +163,8 @@ function AB.run(cfg: any, track: any, discipline: string, pilot: string, seed: n
 	end
 	local A, B = chain(), chain()
 	local link = Link.new()
+	local memA = Link.new()
+	local ctxPose = Physics.newContext(cfg, V, discipline)
 	local board = { worstPen = 0, worstFloat = 0, frames = 0, penFrames = 0 }
 	local lip = { predicted = 0, takeoffs = 0, warned = 0, streaks = 0, lead = {} :: { number }, err = {} :: { number }, last = nil :: number?, lastT = 0, startT = 0, startPred = 0 }
 	local k = 0
@@ -168,8 +172,17 @@ function AB.run(cfg: any, track: any, discipline: string, pilot: string, seed: n
 	local maxStepBank, maxStepEdge, maxStepComp, maxStepW, maxStepBankGround = 0, 0, 0, 0, 0
 	local function jointStep(c: any)
 		if c.has then
+			local worst = 0
 			for j = 10, 15 do
-				c.m.maxJointStep = math.max(c.m.maxJointStep, qangle(c.pose.q, c.prev.q, (j - 1) * 4))
+				worst = math.max(worst, qangle(c.pose.q, c.prev.q, (j - 1) * 4))
+			end
+			c.m.maxJointStep = math.max(c.m.maxJointStep, worst)
+			c.m.poses += 1
+			if worst > 30 then
+				c.m.over30 += 1
+			end
+			if worst > 45 then
+				c.m.over45 += 1
 			end
 		end
 		Kit.copyPose(c.prev, c.pose)
@@ -195,7 +208,8 @@ function AB.run(cfg: any, track: any, discipline: string, pilot: string, seed: n
 			end
 			A.ctl:play(stateA)
 			A.ctl:update(dt, A.pose)
-			rootFrame(s, s.bank, bodyYaw, A.hrp)
+			memA.bank = math.clamp(s.bank, -1.2, 1.2)
+			rootFrame(ctxPose, s, memA, bodyYaw, A.hrp, dt)
 			Rig.fk(A.pose, A.frames, A.hrp)
 			-- APRÈS : liaison
 			local pb, pe, pc, pw = link.bank, link.edgeL, link.comp, link.ikW
@@ -212,10 +226,9 @@ function AB.run(cfg: any, track: any, discipline: string, pilot: string, seed: n
 			end
 			B.ctl:play(stateB)
 			B.ctl:update(dt, B.pose)
-			local tLip = nil
-			if active then
-				tLip = Link.findLip(LinkCfg, cfg.world, s.pos.X, s.pos.Y, s.pos.Z, s.vel.X, s.vel.Z, heightOnly)
-			end
+			-- lèvre : même suivi que GlisseClient (10 recherches par seconde, lecteur à portée limitée, deux recherches concordantes) ;
+			-- budget bas (--plan, PerfBudget.Glisse[1].lipRays = false) : aucune recherche
+			local tLip = Link.lipTrack(link, LinkCfg, cfg.world, s.grounded and not s.crashed and not (opts and opts.plane), s.pos.X, s.pos.Y, s.pos.Z, s.vel.X, s.vel.Z, lipGround, dt)
 			if tLip then
 				lip.predicted += 1
 				if lip.last == nil or t - lip.lastT > 0.1 then
@@ -235,8 +248,11 @@ function AB.run(cfg: any, track: any, discipline: string, pilot: string, seed: n
 			end
 			wasGrounded = s.grounded
 			local comp = Link.compress(link, LinkCfg, s, tLip, dt)
-			local up = rootFrame(s, link.bank, bodyYaw, B.hrp)
-			local ground = AB.ground
+			rootFrame(ctxPose, s, link, bodyYaw, B.hrp, dt)
+			local hr = B.hrp.r
+			local up = V.new(hr[2], hr[5], hr[8])
+			AB.refY = s.pos.Y
+			local ground = footGround
 			if opts and opts.plane and discipline ~= "snowboard" and active then
 				-- budget bas (PerfBudget.Glisse[1].ikRays = false) : plan du sol lu par la physique, aucun rayon
 				ground = Link.plane(s.pos.X, s.pos.Y, s.pos.Z, s.normal.X, s.normal.Y, s.normal.Z)
@@ -256,7 +272,7 @@ function AB.run(cfg: any, track: any, discipline: string, pilot: string, seed: n
 				end
 			end
 			link.keepLift = stateB == "push"
-			Link.legs(link, LinkCfg, B.pose, B.hrp, ground, mode, contact, active, comp, dt)
+			Link.body(link, LinkCfg, B.pose, B.hrp, if discipline == "snowboard" then nil else s, AB.ROOT_OFFSET, ground, mode, contact, active, comp, dt)
 			Rig.fk(B.pose, B.frames, B.hrp)
 			maxStepBank = math.max(maxStepBank, math.abs(link.bank - pb) / dt)
 			if active then
@@ -324,6 +340,9 @@ function AB.merge(into: any, m: any)
 	into.maxJointStep = math.max(into.maxJointStep, m.maxJointStep)
 	into.worstShort = math.max(into.worstShort, m.worstShort)
 	into.worstOver = math.max(into.worstOver, m.worstOver)
+	into.poses += m.poses
+	into.over30 += m.over30
+	into.over45 += m.over45
 end
 AB.newTotals = newSide
 

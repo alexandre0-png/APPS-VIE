@@ -47,6 +47,8 @@ local Draft = require(Mods:WaitForChild("GlisseDraft"))
 local Grind = require(Mods:WaitForChild("GlisseGrind"))
 local AudioMix = require(Mods:WaitForChild("GlisseAudioMix"))
 local AnimLink = require(Mods:WaitForChild("GlisseAnimLink")) :: any
+local RootPose = require(Mods:WaitForChild("GlisseRootPose")) :: any
+local ROOT_TYPES = { CFrame = CFrame, Vector3 = Vector3, up = Vector3.yAxis }
 local Feedback = require(Mods:WaitForChild("GlisseFeedback")) :: any
 local ConfigFolder = ReplicatedStorage:WaitForChild("Config")
 local LinkConfig = require(ConfigFolder:WaitForChild("GlisseLink")) :: any
@@ -73,6 +75,7 @@ local CameraSystem = require(here:WaitForChild("CameraSystem"))
 local GlisseAnimator = require(here:WaitForChild("GlisseAnimator"))
 local GlisseHud = require(here:WaitForChild("GlisseHud"))
 local GlisseEffects = require(here:WaitForChild("GlisseEffects"))
+GlisseEffects.use(Feedback)
 local GlisseAudio = require(here:WaitForChild("GlisseAudio"))
 local Runtime = require(here:WaitForChild("GlisseRuntime"))
 local TrickSystem = require(here:WaitForChild("TrickSystem"))
@@ -89,6 +92,7 @@ local settings = {
 	sensitivity = 1,
 	particleScale = 1,
 	reduceEffects = false,
+	cameraShake = true, -- secousses de caméra ; coupées, la vibration de la manette l'est aussi (accessibilité)
 	wantRide = true, -- préférence du joueur (G / L3 / bouton)
 	riding = true, -- état effectif (faux si à pied, volontairement ou dans une zone sans glisse)
 }
@@ -134,18 +138,37 @@ local function glisseBudget(): any
 	return (Feedback.budget(PerfBudget, player:GetAttribute("Ski_Quality"), UserInputService.TouchEnabled))
 end
 
+local budget = glisseBudget() -- relu par applyQuality (changement de qualité), jamais par image
+
 -- Vibration de la manette : grand moteur = chocs, petit moteur = texture de carre et de dérapage (GlisseFeedback.haptic).
+-- Seulement si la manette est la dernière entrée utilisée (pas de vibration d'une manette posée pendant qu'on joue au clavier).
+local padActive = false
+local function notePad(kind: any)
+	local name = if typeof(kind) == "EnumItem" then kind.Name else ""
+	if string.sub(name, 1, 7) == "Gamepad" then
+		padActive = true
+	elseif name == "Keyboard" or name == "Touch" or string.sub(name, 1, 11) == "MouseButton" then
+		padActive = false
+	end
+end
+pcall(function()
+	notePad(UserInputService:GetLastInputType())
+	UserInputService.LastInputTypeChanged:Connect(notePad)
+end)
 local hapticMem = Feedback.newHaptic()
 local hapticOn = false
 local function setMotors(large: number, small: number)
-	pcall(function()
+	local ok = pcall(function()
 		local pad = Enum.UserInputType.Gamepad1
 		if HapticService:IsVibrationSupported(pad) then
 			HapticService:SetMotor(pad, Enum.VibrationMotor.Large, large)
 			HapticService:SetMotor(pad, Enum.VibrationMotor.Small, small)
 		end
 	end)
-	hapticOn = large > 0 or small > 0
+	-- un ordre d'arrêt qui échoue laisse hapticOn vrai : il sera renvoyé
+	if ok or large > 0 or small > 0 then
+		hapticOn = large > 0 or small > 0
+	end
 end
 local function stopHaptics()
 	hapticMem.large, hapticMem.small, hapticMem.sentLarge, hapticMem.sentSmall = 0, 0, 0, 0
@@ -638,7 +661,7 @@ local function setAssist(level: string)
 end
 
 local function applyQuality()
-	local budget = glisseBudget()
+	budget = glisseBudget()
 	if session and session.effects then
 		session.effects:setQuality(settings.particleScale, settings.reduceEffects)
 		session.effects:setBudget(budget.maxRate, budget.maxBurst)
@@ -686,6 +709,7 @@ local function readSettings()
 	settings.reduced = v.reduceCamera
 	camera.reduced = v.reduceCamera
 	camera.noShake = not v.cameraShake
+	settings.cameraShake = v.cameraShake ~= false
 	settings.turnAssist = v.turnAssist
 	inputState.turnAssist = v.turnAssist
 	settings.particleScale = v.particleScale
@@ -800,6 +824,11 @@ local function onCharacter(character: Model)
 	local rootOffset = if humanoid.RigType == Enum.HumanoidRigType.R15 then humanoid.HipHeight + root.Size.Y / 2 else root.Size.Y / 2 + 2
 	local list = characterList()
 	local sample, params = Ground.newSampler(Config, list, trackZones, Zones)
+	-- lecteur léger (hauteur + normale) pour l'animation ; lèvre : chaque point part de la hauteur du point précédent
+	local probe = Ground.newProbe(Config, params)
+	local function lipGround(x: number, z: number, ref: number): number?
+		return (probe(x, ref, z))
+	end
 	session = {
 		character = character,
 		humanoid = humanoid,
@@ -807,6 +836,8 @@ local function onCharacter(character: Model)
 		rootOffset = rootOffset,
 		sample = sample,
 		params = params,
+		probe = probe,
+		lipGround = lipGround,
 		spawnPos = root.Position - Vector3.new(0, rootOffset, 0),
 		spawnYaw = Physics.yawOf(root.CFrame.LookVector),
 		gates = findGates(),
@@ -942,8 +973,7 @@ readSettings()
 
 local UP = Vector3.yAxis
 -- Liaison d'animation du joueur local : budget par qualité (Config/PerfBudget.Glisse), lecteur de sol, temps avant la lèvre
-local animEnv: any = { sample = nil, rootOffset = 3, tLip = nil, rays = true }
-local lipClock = 0
+local animEnv: any = { probe = nil, rootOffset = 3, tLip = nil, rays = true }
 
 RunService.PreSimulation:Connect(function(dt: number)
 	animator:updateOthers(player, dt)
@@ -951,6 +981,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 	othersFx:update(Players:GetPlayers(), player, if cam then cam.CFrame.Position else nil, dt)
 	local s = session
 	if not s or not s.root.Parent or s.humanoid.Health <= 0 then
+		stopHaptics() -- mort, respawn : la manette ne reste jamais sur son dernier ordre
 		return
 	end
 	checkContext(s, dt)
@@ -959,6 +990,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 		s.gates = findGates()
 	end
 	if not settings.riding or not s.state or not s.mounted then
+		stopHaptics()
 		if s.audio then
 			s.audio:update(nil, dt)
 			-- à pied : pas dans la neige (vitesse horizontale, au sol)
@@ -994,6 +1026,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 		end
 		s.lastWritten = s.root.Position
 		s.audio:update(nil, dt)
+		stopHaptics()
 		return
 	end
 
@@ -1036,6 +1069,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 		elseif not remoteRestart then
 			local pos, yaw = startPoint()
 			placeAt(pos or s.spawnPos, yaw)
+			stopHaptics()
 			return
 		end
 	end
@@ -1044,51 +1078,20 @@ RunService.PreSimulation:Connect(function(dt: number)
 		setDiscipline(pendingDiscipline)
 	end
 
-	-- orientation du corps : repère de la physique, inclinaison visuelle lissée par la liaison d'animation (GlisseAnimLink)
-	local fwd, up, right = Physics.frame(s.ctx, st)
+	-- orientation du corps : repère de la physique, inclinaison visuelle lissée par la liaison d'animation, normale
+	-- exacte de la physique, salto, chute orientée (Modules/Glisse/GlisseRootPose : même code rejoué contre le validateur)
 	local controller = Controllers[settings.discipline]
 	local link = animator:drive(s.character, st, settings.discipline, dt)
-	if not st.crashed then
-		local gn = if st.grounded then st.normal else UP
-		local r0 = fwd:Cross(gn)
-		up = gn * math.cos(link.bank) + r0 * math.sin(link.bank)
-		right = fwd:Cross(up)
-	end
-	local base = CFrame.fromMatrix(st.pos, right, up)
-	local cf
-	-- chute : corps allongé dans le sens de la glissade, roulé-boulé selon la vitesse (0 hors chute : remise à zéro)
-	local pitch, fallYaw, roll = AnimLink.fall(link, LinkConfig, st.crashed, st.vel:Dot(fwd), st.vel:Dot(right), st.speed, dt)
-	if st.crashed then
-		cf = base * CFrame.new(0, LinkConfig.fall.lift, 0) * CFrame.Angles(0, fallYaw, 0) * CFrame.Angles(pitch, 0, roll)
-	else
-		-- salto autour de l'axe droit de la trajectoire (même composition que FreestyleValidator.orientation)
-		cf = base * CFrame.new(0, s.rootOffset, 0) * CFrame.Angles(st.flip or 0, 0, 0) * CFrame.Angles(0, controller.bodyYaw(Config, st), 0)
-	end
+	local cf = RootPose.compose(ROOT_TYPES, Physics, AnimLink, LinkConfig, s.ctx, st, link, s.rootOffset, controller.bodyYaw(Config, st), dt)
 	s.root.CFrame = cf
 	s.root.AssemblyLinearVelocity = st.vel
 	s.root.AssemblyAngularVelocity = Vector3.zero
 	s.lastWritten = cf.Position
-	-- lèvre d'un tremplin ou d'une crête devant : cherchée 10 fois par seconde, décomptée entre deux recherches
-	local budget = glisseBudget()
-	animEnv.sample = s.sample
+	-- lèvre d'un tremplin ou d'une crête devant : cherchée 10 fois par seconde, confirmée par deux recherches, décomptée entre
+	animEnv.probe = s.probe
 	animEnv.rootOffset = s.rootOffset
 	animEnv.rays = budget.ikRays
-	if st.grounded and not st.crashed and budget.lipRays then
-		lipClock -= dt
-		if lipClock <= 0 then
-			lipClock = LinkConfig.jump.lipEvery
-			local sample, refY = s.sample, st.pos.Y
-			animEnv.tLip = AnimLink.findLip(LinkConfig, Config.world, st.pos.X, st.pos.Y, st.pos.Z, st.vel.X, st.vel.Z, function(x: number, z: number): number?
-				local g = sample(Vector3.new(x, refY, z))
-				return if g then g.position.Y else nil
-			end)
-		elseif animEnv.tLip then
-			animEnv.tLip = math.max(0, animEnv.tLip - dt)
-		end
-	else
-		animEnv.tLip = nil
-		lipClock = 0
-	end
+	animEnv.tLip = AnimLink.lipTrack(link, LinkConfig, Config.world, st.grounded and not st.crashed and budget.lipRays, st.pos.X, st.pos.Y, st.pos.Z, st.vel.X, st.vel.Z, s.lipGround, dt)
 	animator:apply(s.character, st, settings.discipline, dt, tricks.grab, animEnv)
 
 	-- effets et sons
@@ -1163,7 +1166,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 		Runtime.events:fire(e, st)
 	end
 	-- vibration : coupée avec les secousses de caméra (accessibilité) ou la réduction d'effets ; ordres à cadence bornée
-	local large, small = Feedback.haptic(hapticMem, LinkConfig.feedback, st, skidMax, dt, settings.cameraShake and not settings.reduceEffects)
+	local large, small = Feedback.haptic(hapticMem, LinkConfig.feedback, st, skidMax, dt, padActive and settings.cameraShake and not settings.reduceEffects)
 	if Feedback.hapticDue(hapticMem, budget, large, small, dt) then
 		setMotors(large, small)
 	end

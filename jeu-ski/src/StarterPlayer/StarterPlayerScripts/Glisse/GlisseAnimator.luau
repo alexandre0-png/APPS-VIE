@@ -61,17 +61,32 @@ function GlisseAnimator.new(cfg: any, Pose: any): any
 	}, GlisseAnimator)
 end
 
+-- Sans Motor6D « Root » (R6, rig incomplet, personnage en cours de chargement) le rig n'est PAS reconstruit à chaque image :
+-- les moteurs sont recherchés de nouveau au plus une fois par seconde, et la mémoire de liaison (inclinaison, lèvre, sol)
+-- survit à toute reconstruction.
+local MOTOR_RETRY = 1
 function GlisseAnimator:_rig(character: Model): any
 	local rig = self.rigs[character]
-	if rig == nil or rig.motors.Root == nil or rig.motors.Root.Parent == nil then
-		local fresh = rig == nil
-		rig = { motors = findMotors(character), pose = self.Pose.new(), proxy = nil }
+	local rebuild = rig == nil
+	if rig ~= nil then
+		local rootMotor = rig.motors.Root
+		if rootMotor ~= nil then
+			rebuild = rootMotor.Parent == nil
+		else
+			rebuild = os.clock() - rig.checked >= MOTOR_RETRY
+		end
+	end
+	if rebuild then
+		local old = rig
+		rig = { motors = findMotors(character), pose = self.Pose.new(), proxy = nil, checked = os.clock() }
 		self.rigs[character] = rig
-		if fresh then
+		if old == nil then
 			-- une seule connexion par personnage (pas à chaque reconstruction du rig)
 			character.Destroying:Once(function()
 				self.rigs[character] = nil
 			end)
+		else
+			rig.link, rig.hrp, rig.ground = old.link, old.hrp, old.ground
 		end
 	end
 	return rig
@@ -99,8 +114,36 @@ function GlisseAnimator:drive(character: Model, s: any, discipline: string, dt: 
 	return link
 end
 
--- Pieds sur la neige. env (joueur local) : { sample = lecteur de sol de la physique, rootOffset, tLip, rays } ; nil = autre joueur
--- (aucun rayon : plan de la racine). Modifie rig.out sur place.
+-- Sol lu par les pieds d'un personnage : fermeture créée une fois par personnage (aucune allocation par image), réglée à
+-- chaque image par `_applyLink` : soit un plan (point + normale, unités du rig), soit le lecteur de terrain (rayons).
+local function newGround(): any
+	local g: any = { probe = nil, refY = 0, scale = 1, px = 0, py = 0, pz = 0, nx = 0, ny = 1, nz = 0 }
+	g.fn = function(x: number, z: number): (number?, number?, number?, number?)
+		local probe = g.probe
+		if probe then
+			local scale = g.scale
+			local y, nx, ny, nz = probe(x * scale, g.refY, z * scale)
+			if y == nil then
+				return nil
+			end
+			return y / scale, nx, ny, nz
+		end
+		local ny = g.ny
+		if ny < 0.05 then
+			return nil
+		end
+		return g.py - (g.nx * (x - g.px) + g.nz * (z - g.pz)) / ny, g.nx, ny, g.nz
+	end
+	return g
+end
+
+local function setPlane(g: any, px: number, py: number, pz: number, nx: number, ny: number, nz: number)
+	g.probe = nil
+	g.px, g.py, g.pz, g.nx, g.ny, g.nz = px, py, pz, nx, ny, nz
+end
+
+-- Pieds sur la neige. env (joueur local) : { probe = lecteur hauteur + normale (GlisseGround.newProbe), rootOffset, tLip, rays } ;
+-- nil = autre joueur (aucun rayon : plan de la racine). Modifie rig.out sur place.
 function GlisseAnimator:_applyLink(character: Model, rig: any, s: any, discipline: string, dt: number, state: string, env: any?)
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root then
@@ -121,42 +164,39 @@ function GlisseAnimator:_applyLink(character: Model, rig: any, s: any, disciplin
 	local contact = if planted then 1 else 0
 	local offset = (if env then env.rootOffset else 3 * scale) / scale
 	local ux, uy, uz = r[2], r[5], r[8]
-	local ground
+	local g = rig.ground
+	if g == nil then
+		g = newGround()
+		rig.ground = g
+	end
 	if board then
 		-- la planche est soudée à la racine : les pieds restent sur son dessus, en l'air aussi
 		contact = if s.crashed then 0 else 1
 		local o = -(offset - mode.top)
-		ground = Link.plane(hrp.p[1] + ux * o, hrp.p[2] + uy * o, hrp.p[3] + uz * o, ux, uy, uz)
-	elseif env and env.rays and env.sample then
-		local sample = env.sample
-		local refY = if s.pos then s.pos.Y else y - offset * scale
-		ground = function(gx: number, gz: number): (number?, number?, number?, number?)
-			local g = sample(Vector3.new(gx * scale, refY, gz * scale))
-			if not g then
-				return nil
-			end
-			local n = g.normal
-			return g.position.Y / scale, n.X, n.Y, n.Z
-		end
-		if not planted and not s.crashed and not s.grinding and s.vel and s.vel.Y < 0 and s.pos then
+		setPlane(g, hrp.p[1] + ux * o, hrp.p[2] + uy * o, hrp.p[3] + uz * o, ux, uy, uz)
+	elseif env and env.rays and env.probe and s.pos then
+		g.probe, g.scale, g.refY = env.probe, scale, s.pos.Y
+		if not planted and not s.crashed and not s.grinding and s.vel and s.vel.Y < 0 then
 			-- en descente, près de la neige : les jambes vont chercher le sol avant la réception
-			local g = sample(s.pos)
-			if g then
-				contact = math.clamp(1 - (s.pos.Y - g.position.Y) / LinkConfig.ik.airReach, 0, 1)
+			local gy = env.probe(s.pos.X, s.pos.Y, s.pos.Z)
+			if gy then
+				contact = math.clamp(1 - (s.pos.Y - gy) / LinkConfig.ik.airReach, 0, 1)
 			end
 		end
 	elseif env and s.pos and s.normal and planted then
 		-- budget bas : plan du sol lu par la physique (aucun rayon de plus)
 		local n = s.normal
-		ground = Link.plane(s.pos.X / scale, s.pos.Y / scale, s.pos.Z / scale, n.X, n.Y, n.Z)
+		setPlane(g, s.pos.X / scale, s.pos.Y / scale, s.pos.Z / scale, n.X, n.Y, n.Z)
 	else
-		-- autre joueur : plan de la racine (son roulis porte déjà l'inclinaison), carre non ajoutée
+		-- autre joueur (ou budget bas en l'air) : plan de la racine (son roulis porte déjà l'inclinaison), carre non ajoutée
 		link.edgeL, link.edgeR = 0, 0
-		ground = Link.plane(hrp.p[1] - ux * offset, hrp.p[2] - uy * offset, hrp.p[3] - uz * offset, ux, uy, uz)
+		setPlane(g, hrp.p[1] - ux * offset, hrp.p[2] - uy * offset, hrp.p[3] - uz * offset, ux, uy, uz)
 	end
 	local comp = Link.compress(link, LinkConfig, s, if env then env.tLip else nil, dt)
 	link.keepLift = state == "push"
-	Link.legs(link, LinkConfig, rig.out, hrp, ground, mode, contact, planted, comp, dt)
+	-- bascule visuelle puis jambes ; la racine elle-même reste exacte. Joueur local à ski seulement : l'état physique est
+	-- connu, et une planche est soudée à la racine (le corps la suit d'un bloc, sinon les jambes encaissent l'écart)
+	Link.body(link, LinkConfig, rig.out, hrp, if env and s.pos and not board then s else nil, offset, g.fn, mode, contact, planted, comp, dt)
 end
 
 -- Rendu par clips. Retourne false si indisponible (R6, clips absents) : l'appelant retombe sur GlissePose.

@@ -120,6 +120,17 @@ for _, disc in FB.DISCIPLINES do
 				b.worstOver
 			)
 		)
+		print(
+			string.format(
+				"      %-9s pas d'articulation des jambes : images au-delà de 30° %d -> %d, au-delà de 45° %d -> %d (sur %d poses)",
+				disc,
+				a.over30,
+				b.over30,
+				a.over45,
+				b.over45,
+				b.poses
+			)
+		)
 	end
 end
 table.sort(leads)
@@ -129,10 +140,11 @@ local function pct(t, p)
 end
 print(
 	string.format(
-		"Lèvres : %d décollages, %d annoncés par findLip (%d annonces en tout) ; avance médiane %.2f s (10e centile %.2f s) ; erreur de temps médiane %.2f s, 90e centile %.2f s",
+		"Lèvres : %d décollages, %d annoncés (%d annonces en tout, %.0f %% sans décollage) ; avance médiane %.2f s (10e centile %.2f s) ; erreur de temps médiane %.2f s, 90e centile %.2f s",
 		lipTake,
 		lipWarn,
 		lipStreaks,
+		100 * math.max(0, lipStreaks - lipWarn) / math.max(lipStreaks, 1),
 		pct(leads, 0.5),
 		pct(leads, 0.1),
 		pct(errs, 0.5),

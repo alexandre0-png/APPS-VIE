@@ -116,7 +116,7 @@ do
 	local ok = pcall(function()
 		RunService.PostSimulation:Connect(function(dt: number)
 			frameId += 1
-			frameDt = math.clamp(dt, 0, 0.1)
+			frameDt = math.clamp(dt, 0, 0.5) -- durée réelle de l'image : une image longue ne rend pas le propriétaire « inactif »
 		end)
 	end)
 	frameCounted = ok

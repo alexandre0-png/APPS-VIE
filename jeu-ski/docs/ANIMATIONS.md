@@ -87,7 +87,7 @@ return { name, dur (s, multiple de 1/30), loop, partial, additive,
 
 ## Liaison avec la physique et fondus (lot 3 du ressenti, 2026-12-23)
 Logique pure, testée sous Lune ; la partie Roblox se limite à lire la CFrame de la racine et à lancer des rayons. Réglages : `Config/GlisseLink.luau` ; plafonds : `Config/PerfBudget.Glisse`.
-- **`Shared/AnimHandoff`** (appelé par `AnimBinding:write`) : un seul système écrit les Motor6D d'un personnage par image (le second est refusé) ; au changement de système (`foot`, `glisse`, `scene`, `emote`),
+- **`Shared/AnimHandoff`** (appelé par `AnimBinding:write`) : un seul système écrit les Motor6D d'un personnage par image, avec une priorité fixe emote > scène > glisse > à pied (`handoff.priority` : un système moins prioritaire est refusé dans l'image du propriétaire, et n'écrit que collé à sa dernière pose tant que celui-ci est actif) ; au changement de système (`foot`, `glisse`, `scene`, `emote`),
   la pose est fondue depuis la dernière pose écrite (0,18 à 0,3 s selon la paire, `handoff.pairs`). `AnimBinding.new(character, système)` ; sans système (aperçu boutique) : comportement d'avant.
   Limites : pas de fondu depuis ou vers le script `Animate` de Roblox ; `bind:release()` remet les Motor6D à l'identité, une image en pose neutre reste possible avant la première écriture du système suivant.
 - **`Modules/Glisse/GlisseAnimLink`** (appelé par `GlisseAnimator` et `GlisseClient`) :
@@ -96,10 +96,11 @@ Logique pure, testée sous Lune ; la partie Roblox se limite à lire la CFrame d
   `findLip` + `compress` : flexion avant la lèvre d'un tremplin puis extension, réception proportionnelle à la vitesse verticale d'impact (ressort critique) ;
   `legs` : pieds et skis posés sur la neige (normale du sol, carre, lacet du chasse-neige) par cinématique inverse à 2 os (`Shared/AnimIK`, bornée aux longueurs du rig : jamais de jambe étirée ni retournée) ;
   `fall` : en chute, corps allongé dans le sens de la glissade et roulé-boulé proportionnel à la vitesse.
-- Joueur local : 6 rayons par image pour les skis (qualité 2 et plus ; qualité 1 : plan du sol de la physique, 0 rayon), 14 rayons 10 fois par seconde pour la lèvre. Autres joueurs : aucun rayon (plan de leur racine).
+- `Modules/Glisse/GlisseRootPose.compose` : CFrame de la racine, sans filtre (normale exacte de la physique, inclinaison lissée, salto, lacet du corps, pose de chute) ; le lissage de la bascule est visuel seulement (`GlisseAnimLink.body` : rotation du Motor6D Root autour du point de contact, à ski, joueur local) ; même code dans `GlisseClient` et dans `tests/glisse_anim_validateur.luau`.
+- Joueur local : 6 rayons par image pour les skis et 1 sous la racine en l'air, par `GlisseGround.newProbe` (hauteur et normale seulement, aucune table ; qualité 2 et plus ; qualité 1 et tout appareil tactile : plan du sol de la physique, 0 rayon), 16 rayons par recherche, 10 recherches par seconde pour la lèvre (annonce après deux recherches concordantes). Autres joueurs : aucun rayon (plan de leur racine).
   Snowboard : les pieds sont posés sur le dessus de la planche (soudée à la racine), la planche elle-même ne suit pas le terrain.
 - **Vérification FK** : `lune run tools/banc_anim.luau [--rapide] [--csv] [--plan]` rejoue les 18 pistes (expert et débutant, ski et snowboard) et mesure, pose par pose, la pénétration et le flottement
-  des skis (5 points par ski) ; tests `tests/glisse_anim_sol.luau`, `tests/glisse_anim_liaison.luau`, `tests/anim_handoff.luau`. Chiffres : `docs/RESSENTI_GLISSE.md`, lot 3.
+  des skis (5 points par ski) ; tests `tests/glisse_anim_sol.luau`, `tests/glisse_anim_liaison.luau`, `tests/glisse_anim_edges.luau`, `tests/glisse_anim_validateur.luau`, `tests/anim_handoff.luau`, et le câblage par exécution dans `tests/glisse_client_start.luau`. Chiffres : `docs/RESSENTI_GLISSE.md`, lot 3.
 
 ## Clips (57)
 | Clip | Durée | Type | Événements | Usage |

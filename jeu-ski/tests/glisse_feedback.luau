@@ -1,7 +1,6 @@
 -- Retours sensoriels de la glisse (Modules/Glisse/GlisseFeedback, logique pure) et budget mobile (Config/PerfBudget.Glisse).
 -- Règles : gerbe et sons continus et bornés, calés sur la vitesse et la carre ; budget décroissant avec la qualité ; appareil
 -- tactile plafonné ; plafonds respectés sur les 18 pistes ; vibration bornée, éteinte sur demande, cadence d'ordres bornée.
-local fs = require("@lune/fs")
 local H = require("./lib/harness")
 local F = require("../src/ReplicatedStorage/Modules/Glisse/GlisseFeedback")
 local LC = require("../src/ReplicatedStorage/Config/GlisseLink")
@@ -227,28 +226,6 @@ H.test("18 pistes : gerbe et vibration finies et bornées, débit sous le budget
 	print(string.format("  info : %d images, débit maximal %.0f particules/s (plafond mobile %d)", frames, peak, mobile.maxRate))
 end)
 
-H.test("câblage : effets, sons et vibration passent par GlisseFeedback et le budget", function()
-	local dir = "src/StarterPlayer/StarterPlayerScripts/Glisse/"
-	local c = fs.readFile(dir .. "GlisseClient.client.luau")
-	for _, needle in
-		{
-			"Feedback.budget(PerfBudget",
-			"Feedback.spray(LinkConfig.feedback",
-			"session.effects:setBudget(budget.maxRate, budget.maxBurst)",
-			"othersFx:setBudget(budget.maxEmitters - 2)",
-			"Feedback.limitLoops(budget, loops, AudioMix.LOOPS)",
-			"Feedback.allowOneShot(budget, playing, role)",
-			"Feedback.hapticEvent(hapticMem",
-			"Feedback.hapticDue(hapticMem, budget",
-			"stopHaptics()",
-		}
-	do
-		H.ok(string.find(c, needle, 1, true) ~= nil, "client : " .. needle)
-	end
-	local e = fs.readFile(dir .. "GlisseEffects.luau")
-	H.ok(string.find(e, "total > self.maxRate", 1, true) ~= nil and string.find(e, "self.maxBurst or 80", 1, true) ~= nil, "plafonds dans GlisseEffects")
-	local a = fs.readFile(dir .. "GlisseAudio.luau")
-	H.ok(string.find(a, "self.shape(st, target)", 1, true) ~= nil and string.find(a, "self.allow(role", 1, true) ~= nil, "plafonds dans GlisseAudio")
-end)
+-- Câblage (client, effets, sons, vibration) : vérifié par exécution dans tests/glisse_client_start.luau (« câblage réel »).
 
 H.finish("glisse_feedback")

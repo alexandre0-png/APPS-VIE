@@ -34,7 +34,7 @@ PerfBudget.Particles = {
 
 -- Glisse : liaison animation-physique et retours sensoriels du joueur LOCAL (Modules/Glisse/GlisseAnimLink, GlisseFeedback).
 -- ikRays : pieds posés par lancers de rayon (6 par image à ski) ; false = plan du sol de la physique (0 rayon).
--- lipRays : recherche de la lèvre des tremplins (14 rayons, 10 fois par seconde).
+-- lipRays : recherche de la lèvre des tremplins (16 rayons par recherche, 10 recherches par seconde).
 -- maxEmitters : émetteurs de neige de glisse vivants (2 pour le joueur local, le reste pour les skieurs les plus proches).
 -- maxRate : particules/s émises par le joueur local (gerbe + nuage) ; particules vivantes <= maxRate × 1,6 s (durée de vie max).
 -- maxBurst : particules d'une gerbe de réception. maxLoops : boucles sonores de glisse audibles en même temps (les plus fortes).
@@ -46,7 +46,7 @@ PerfBudget.Glisse = {
 	[3] = { ikRays = true, lipRays = true, maxEmitters = 6, maxRate = 220, maxBurst = 80, maxLoops = 5, maxSounds = 7, hapticHz = 30 },
 	[4] = { ikRays = true, lipRays = true, maxEmitters = 8, maxRate = 320, maxBurst = 80, maxLoops = 5, maxSounds = 8, hapticHz = 30 },
 }
-PerfBudget.GlisseMobileMax = 2
+PerfBudget.GlisseMobileMax = 1 -- aucun rayon d'animation sur tactile tant que le coût n'est pas mesuré sur un appareil
 PerfBudget.GlisseDefault = 3
 
 -- Triangles estimés (assets/MESURES.txt, docs/FORET.md). Hors table : valeur par défaut selon le suffixe.
