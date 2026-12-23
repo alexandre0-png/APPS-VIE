@@ -125,7 +125,8 @@ function MapScreen.render(container: Instance, ctx, env)
 	local rebuildLists
 	local refreshGo
 	-- Retour : visible seulement quand une entité est sélectionnée (désélection claire, manette comprise).
-	local backBtn = W.button(ctx, sideScroll, {
+	local backBtn: any
+	backBtn = W.button(ctx, sideScroll, {
 		text = ctx.t("ui.common.back.btn"),
 		sizeUDim = UDim2.new(1, 0, 0, ctx.size(48)),
 		order = 6,
