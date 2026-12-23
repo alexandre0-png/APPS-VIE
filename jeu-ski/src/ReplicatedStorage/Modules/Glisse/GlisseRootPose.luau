@@ -3,6 +3,7 @@
 -- d'animation (GlisseAnimLink). Une seule définition, utilisée par GlisseClient et rejouée hors ligne contre le validateur
 -- freestyle du serveur (tests/glisse_anim_validateur.luau), qui lit le lacet et le salto sur cette CFrame :
 --   base(avant, haut incliné) * décalage * Angles(salto, 0, 0) * Angles(0, bodyYaw, 0)
+-- Aucun filtre ici : la CFrame est une fonction de l'état physique et de link.bank seulement.
 -- Les types CFrame et Vector3 sont injectés (Roblox en jeu, @lune/roblox en test).
 local RootPose = {}
 
@@ -12,17 +13,14 @@ local RootPose = {}
 function RootPose.compose(T: any, Physics: any, Link: any, lc: any, ctx: any, st: any, link: any, rootOffset: number, bodyYaw: number, dt: number): any
 	local CF = T.CFrame
 	local fwd, up, right = Physics.frame(ctx, st)
-	-- normale portée par la racine : elle rejoint celle du terrain (au sol) ou la verticale (en l'air) à vitesse bornée ;
-	-- dès qu'un salto commence elle vaut exactement la verticale (le serveur lit le salto sur cette CFrame)
-	local n0 = if st.grounded then st.normal else T.up
-	local nx, ny, nz = Link.rootNormal(link, lc, n0.X, n0.Y, n0.Z, Link.rootFiltered(st), dt)
+	-- La racine porte EXACTEMENT la normale de la physique (terrain au sol, verticale en l'air) : le serveur lit lacet et
+	-- salto sur cette CFrame, rien n'y est filtré. Le lissage de la bascule (décollage, réception, cassure de pente) est
+	-- purement visuel : GlisseAnimLink.body le porte sur le Motor6D Root, que le serveur ne lit pas.
 	if not st.crashed then
-		local gn = T.Vector3.new(nx, ny, nz)
-		local r0 = fwd:Cross(gn)
+		local n0 = if st.grounded then st.normal else T.up
+		local r0 = fwd:Cross(n0)
 		r0 = if r0.Magnitude > 1e-6 then r0.Unit else right
-		up = gn * math.cos(link.bank) + r0 * math.sin(link.bank)
-		-- pendant le rattrapage de la normale, fwd n'est plus perpendiculaire à up : l'axe droit est renormé pour que
-		-- la CFrame écrite dans la racine reste une rotation rigide
+		up = n0 * math.cos(link.bank) + r0 * math.sin(link.bank)
 		local r1 = fwd:Cross(up)
 		right = if r1.Magnitude > 1e-6 then r1.Unit else r0
 	end

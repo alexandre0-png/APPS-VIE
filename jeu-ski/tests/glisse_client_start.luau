@@ -1115,7 +1115,7 @@ H.test("câblage réel : une réception fait vibrer le grand moteur, puis il s'�
 	H.eq(w.motors.Large, 0, "grand moteur éteint une seconde après la réception")
 end)
 
-H.known("ski-ressenti", "personnage sans Motor6D « Root » (R6, rig incomplet) : l'inclinaison du corps et la cadence de la recherche de lèvre doivent tenir", function()
+H.test("personnage sans Motor6D « Root » (R6, rig incomplet) : l'inclinaison du corps et la cadence de la recherche de lèvre doivent tenir", function()
 	-- GlisseAnimator.luau:65-67 : sans moteur Root, le rig est reconstruit à chaque appel de _rig (deux fois par image) ; la
 	-- mémoire de liaison (rig.link, GlisseAnimator.luau:82-88) repart donc de zéro à chaque image : l'inclinaison visuelle
 	-- reste à bankSlew × dt (4,3°) et la recherche de lèvre (lipClock remis à 0) lance ses 16 rayons à chaque image.

@@ -99,7 +99,7 @@ function Handoff.write(h: any, key: any, system: string, frame: number, now: num
 			if e.frame == frame then
 				return false -- même priorité : le premier écrivain de l'image garde la main
 			end
-		elseif mine < theirs and frame - e.frame <= 1 and not (elapsed > (cfg.activeFor or 0.1)) then
+		elseif mine < theirs and frame - e.frame <= 1 and not (elapsed > math.max(cfg.activeFor or 0.1, 2 * (if dt == dt and dt > 0 then dt else 0))) then
 			if e.frame == frame then
 				return false -- un système plus prioritaire a déjà écrit cette image
 			end

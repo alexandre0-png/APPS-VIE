@@ -359,30 +359,72 @@ for _, cheat in CHEATS do
 	end)
 end
 
--- Contre-revue du tour 2 (QA) : pilote honnête qui tourne (rotation seule) dès le décollage, jusqu'à un angle donné.
--- Les pilotes ci-dessus s'arrêtent à 345° et ne voient pas ce cas : un 360 posé avec un peu d'avance (≈ 395°).
-H.known("ski-ressenti", "honnête, ski, rotation seule arrêtée entre 400 et 520° : même score et mêmes figures qu'avant la liaison", function()
-	-- GlisseRootPose.luau:20-21 + GlisseAnimLink.rootNormal : la normale filtrée (8 rad/s) reste sur la CFrame de la racine après
-	-- le décollage et à la réception ; le serveur, qui lit lacet et salto sur cette CFrame, voit un salto fantôme (jusqu'à 23°)
-	-- et un lacet décalé (6 à 16°) : le 360 n'est plus compté (37 points au lieu de 162). Sans filtre : aucun écart.
-	local lost = {}
-	for _, cap in { 405, 450, 495 } do
-		local fn = function(t: number, s: any)
-			local i = base(t)
-			if not s.grounded and not s.crashed and math.abs(s.airYaw or 0) < math.rad(cap) then
-				i.spin, i.steer = 1, 0
+-- Contre-revue du tour 2 (QA) : pilote honnête qui tourne (rotation seule) dès le décollage, jusqu'à un angle donné, dans
+-- les deux sens. Avec la normale filtrée sur la racine (tour 2), un 360 posé avec un peu d'avance (≈ 395°) n'était plus
+-- compté (37 points au lieu de 162) ; la racine porte de nouveau la normale exacte : aucun écart toléré.
+for _, disc in { "ski", "snowboard" } do
+	H.test("honnête, " .. disc .. ", rotation seule arrêtée de 90 à 720° dans les deux sens : mêmes figures, mêmes rejets et même score qu'avant la liaison", function()
+		local diff, rides, scored = {}, 0, 0
+		for _, dir in { 1, -1 } do
+			for cap = 90, 720, 45 do
+				for _, extra in { 0, 20 } do
+					local stop = cap + extra
+					local fn = function(t: number, s: any)
+						local i = base(t)
+						if not s.grounded and not s.crashed and math.abs(s.airYaw or 0) < math.rad(stop) then
+							i.spin, i.steer = dir, 0
+						end
+						return i
+					end
+					local new, old = ride(disc, fn)
+					local lN, rN, sN = judge(disc, new)
+					local lO, rO, sO = judge(disc, old)
+					rides += 1
+					if sO.score > 0 then
+						scored += 1
+					end
+					if sN.score ~= sO.score or table.concat(lN, " ") ~= table.concat(lO, " ") or table.concat(rN, ",") ~= table.concat(rO, ",") then
+						table.insert(
+							diff,
+							string.format(
+								"%+d×%d° : %s points (%s | %s) contre %s (%s | %s) avant",
+								dir,
+								stop,
+								tostring(sN.score),
+								table.concat(lN, " "),
+								table.concat(rN, ","),
+								tostring(sO.score),
+								table.concat(lO, " "),
+								table.concat(rO, ",")
+							)
+						)
+					end
+				end
 			end
-			return i
 		end
-		local new, old = ride("ski", fn)
-		local lN, rN, sN = judge("ski", new)
-		local lO, _, sO = judge("ski", old)
-		H.eq(#rN, 0, "aucun rejet")
-		if sN.score ~= sO.score or table.concat(lN, " ") ~= table.concat(lO, " ") then
-			table.insert(lost, string.format("arrêt à %d° : %s points (%s) contre %s (%s) avant", cap, tostring(sN.score), table.concat(lN, " "), tostring(sO.score), table.concat(lO, " ")))
-		end
+		H.ok(scored >= 10, string.format("le test voit des figures notées : %d descentes sur %d", scored, rides))
+		H.eq(#diff, 0, string.format("%d descentes sur %d changent de score : %s", #diff, rides, table.concat(diff, " ; ")))
+	end)
+end
+
+-- La racine ne dépend que de l'état physique et de link.bank : deux mémoires de liaison au passé différent donnent la même CFrame.
+H.test("la CFrame de la racine ne garde aucune mémoire (décollage, réception, cassure de pente) : normale exacte à chaque image", function()
+	local ctx = Physics.newContext(Config, V, "ski")
+	local a = math.rad(35)
+	local worst = 0
+	for _, grounded in { true, false } do
+		local st = Physics.newState(ctx, V.new(0, 10, 0), 0.3)
+		st.grounded, st.normal, st.vel, st.speed = grounded, V.new(0, math.cos(a), -math.sin(a)), V.new(0, 0, -40), 40
+		local fresh, used = Link.new(), Link.new()
+		-- mémoire « usée » : normale visuelle restée ailleurs
+		Link.rootNormal(used, LC, 0.6, 0.8, 0, false, DT)
+		local c1 = RootPose.compose(TYPES, Physics, Link, LC, ctx, st, fresh, ROOT_OFFSET, 0, DT)
+		local c2 = RootPose.compose(TYPES, Physics, Link, LC, ctx, st, used, ROOT_OFFSET, 0, DT)
+		worst = math.max(worst, (c1.UpVector - c2.UpVector).Magnitude, (c1.Position - c2.Position).Magnitude)
+		local want = if grounded then st.normal else Vector3.yAxis
+		worst = math.max(worst, (c1.UpVector - want).Magnitude)
 	end
-	H.eq(#lost, 0, table.concat(lost, " ; "))
+	H.ok(worst < 1e-5, "écart " .. worst)
 end)
 
 H.finish("glisse_anim_validateur")

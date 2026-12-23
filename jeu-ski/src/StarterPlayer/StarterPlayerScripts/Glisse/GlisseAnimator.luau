@@ -61,17 +61,32 @@ function GlisseAnimator.new(cfg: any, Pose: any): any
 	}, GlisseAnimator)
 end
 
+-- Sans Motor6D « Root » (R6, rig incomplet, personnage en cours de chargement) le rig n'est PAS reconstruit à chaque image :
+-- les moteurs sont recherchés de nouveau au plus une fois par seconde, et la mémoire de liaison (inclinaison, lèvre, sol)
+-- survit à toute reconstruction.
+local MOTOR_RETRY = 1
 function GlisseAnimator:_rig(character: Model): any
 	local rig = self.rigs[character]
-	if rig == nil or rig.motors.Root == nil or rig.motors.Root.Parent == nil then
-		local fresh = rig == nil
-		rig = { motors = findMotors(character), pose = self.Pose.new(), proxy = nil }
+	local rebuild = rig == nil
+	if rig ~= nil then
+		local rootMotor = rig.motors.Root
+		if rootMotor ~= nil then
+			rebuild = rootMotor.Parent == nil
+		else
+			rebuild = os.clock() - rig.checked >= MOTOR_RETRY
+		end
+	end
+	if rebuild then
+		local old = rig
+		rig = { motors = findMotors(character), pose = self.Pose.new(), proxy = nil, checked = os.clock() }
 		self.rigs[character] = rig
-		if fresh then
+		if old == nil then
 			-- une seule connexion par personnage (pas à chaque reconstruction du rig)
 			character.Destroying:Once(function()
 				self.rigs[character] = nil
 			end)
+		else
+			rig.link, rig.hrp, rig.ground = old.link, old.hrp, old.ground
 		end
 	end
 	return rig
@@ -179,7 +194,9 @@ function GlisseAnimator:_applyLink(character: Model, rig: any, s: any, disciplin
 	end
 	local comp = Link.compress(link, LinkConfig, s, if env then env.tLip else nil, dt)
 	link.keepLift = state == "push"
-	Link.legs(link, LinkConfig, rig.out, hrp, g.fn, mode, contact, planted, comp, dt)
+	-- bascule visuelle puis jambes ; la racine elle-même reste exacte. Joueur local à ski seulement : l'état physique est
+	-- connu, et une planche est soudée à la racine (le corps la suit d'un bloc, sinon les jambes encaissent l'écart)
+	Link.body(link, LinkConfig, rig.out, hrp, if env and s.pos and not board then s else nil, offset, g.fn, mode, contact, planted, comp, dt)
 end
 
 -- Rendu par clips. Retourne false si indisponible (R6, clips absents) : l'appelant retombe sur GlissePose.

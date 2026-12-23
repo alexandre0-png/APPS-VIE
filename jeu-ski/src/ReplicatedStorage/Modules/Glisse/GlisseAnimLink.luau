@@ -198,10 +198,10 @@ function Link.lipTrack(mem: any, lc: any, world: any, active: boolean, px: numbe
 	return mem.lipT
 end
 
--- Normale portée par la racine : elle rejoint la normale voulue (terrain au sol, verticale en l'air) à vitesse angulaire
+-- Normale VISUELLE du corps : elle rejoint la normale de la racine (terrain au sol, verticale en l'air) à vitesse angulaire
 -- bornée (`body.normalSlew`), pour que le décollage, la réception ou une cassure de pente ne basculent pas le corps en une
--- image. filtered = false (chute, salto en cours) : valeur donnée, sans filtre ; le serveur lit le salto sur la CFrame de
--- la racine, rien ne doit s'y ajouter pendant un salto (voir Link.rootFiltered).
+-- image. filtered = false (chute, salto en cours) : valeur donnée, sans filtre. Cette normale ne touche JAMAIS la CFrame de
+-- la racine (lue par le serveur) : Link.body en tire une rotation du Motor6D Root.
 function Link.rootNormal(mem: any, lc: any, nx: number, ny: number, nz: number, filtered: boolean, dt: number): (number, number, number)
 	local n = mem.rootN
 	if n == nil then
@@ -232,7 +232,7 @@ function Link.rootNormal(mem: any, lc: any, nx: number, ny: number, nz: number, 
 	return nx, ny, nz
 end
 
--- La normale de la racine est-elle filtrée ? Jamais en chute ; en l'air seulement tant qu'aucun salto n'a commencé.
+-- La normale visuelle du corps est-elle filtrée ? Jamais en chute ; en l'air seulement tant qu'aucun salto n'a commencé.
 function Link.rootFiltered(s: any): boolean
 	if s == nil or s.crashed then
 		return false
@@ -655,6 +655,84 @@ function Link.legs(mem: any, lc: any, pose: any, hrp: any, ground: any, mode: an
 	pose.p[2] -= drop * w
 	pose.hasP = true
 	return w
+end
+
+-- Corps complet d'une image : bascule visuelle puis jambes.
+-- hrp : repère EXACT de la racine (celui que le serveur lit), jamais modifié. s : état physique (grounded, normal, crashed,
+-- flip) ou nil (autre joueur : aucune bascule). offset : distance racine -> semelles le long du haut du corps (unités du rig).
+-- La normale visuelle (Link.rootNormal) suit celle de la racine à vitesse bornée ; l'écart « exacte -> visuelle » est une
+-- rotation autour du point de contact (racine - haut × offset) : les jambes sont résolues dans le repère basculé (cibles des
+-- pieds en monde : les skis restent sur la neige), puis la rotation est écrite dans l'articulation Root de la pose
+-- (rotation et translation), pour que FK(pose, hrp exact) soit le corps basculé.
+local TILT_R = table.create(9, 0)
+local TILT_L = table.create(9, 0)
+local TILT_T = table.create(9, 0)
+function Link.body(mem: any, lc: any, pose: any, hrp: any, s: any, offset: number, ground: any, mode: any, contact: number, planted: boolean, comp: number, dt: number): number
+	local H = hrp.r
+	local ang, ax, ay, az = 0, 0, 0, 0
+	if s ~= nil and (s.grounded == false or s.normal ~= nil) then
+		local n0x, n0y, n0z = 0, 1, 0
+		if s.grounded ~= false then
+			n0x, n0y, n0z = num(s.normal.X), num(s.normal.Y), num(s.normal.Z)
+		end
+		local m0 = math.sqrt(n0x * n0x + n0y * n0y + n0z * n0z)
+		if m0 > 1e-6 then
+			n0x, n0y, n0z = n0x / m0, n0y / m0, n0z / m0
+			local fx, fy, fz = Link.rootNormal(mem, lc, n0x, n0y, n0z, Link.rootFiltered(s), dt)
+			-- rotation la plus courte de la normale exacte vers la normale visuelle
+			local cx, cy, cz = n0y * fz - n0z * fy, n0z * fx - n0x * fz, n0x * fy - n0y * fx
+			local sn = math.sqrt(cx * cx + cy * cy + cz * cz)
+			if sn > 1e-6 then
+				ang = math.atan2(sn, n0x * fx + n0y * fy + n0z * fz)
+				ax, ay, az = cx / sn, cy / sn, cz / sn
+			end
+		end
+	end
+	mem.tilt = ang
+	if not (ang > 1e-5) then
+		return Link.legs(mem, lc, pose, hrp, ground, mode, contact, planted, comp, dt)
+	end
+	-- Rw (monde), par lignes
+	local c, sn = math.cos(ang), math.sin(ang)
+	local k = 1 - c
+	local R = TILT_R
+	R[1], R[2], R[3] = c + ax * ax * k, ax * ay * k - az * sn, ax * az * k + ay * sn
+	R[4], R[5], R[6] = ay * ax * k + az * sn, c + ay * ay * k, ay * az * k - ax * sn
+	R[7], R[8], R[9] = az * ax * k - ay * sn, az * ay * k + ax * sn, c + az * az * k
+	local eff = mem.eff
+	if eff == nil then
+		eff = { r = table.create(9, 0), p = { 0, 0, 0 } }
+		mem.eff = eff
+	end
+	IK.mul(R, H, eff.r)
+	-- pivot : point de contact ; d = racine - pivot = haut du corps × offset
+	local dx, dy, dz = H[2] * offset, H[5] * offset, H[8] * offset
+	local hp = hrp.p
+	local ex = hp[1] - dx + R[1] * dx + R[2] * dy + R[3] * dz
+	local ey = hp[2] - dy + R[4] * dx + R[5] * dy + R[6] * dz
+	local ez = hp[3] - dz + R[7] * dx + R[8] * dy + R[9] * dz
+	eff.p[1], eff.p[2], eff.p[3] = ex, ey, ez
+	local res = Link.legs(mem, lc, pose, eff, ground, mode, contact, planted, comp, dt)
+	-- la même bascule, écrite dans l'articulation Root : Rl = Hᵀ Rw H ; q1' = ql ⊗ q1 ; c0 + t' = Rl (c0 + t) + Hᵀ (eff.p - hrp.p)
+	local T, L = TILT_T, TILT_L
+	T[1], T[2], T[3], T[4], T[5], T[6], T[7], T[8], T[9] = H[1], H[4], H[7], H[2], H[5], H[8], H[3], H[6], H[9]
+	IK.mul(T, eff.r, L)
+	local lx, ly, lz, lw = IK.toQuat(L)
+	local q, p = pose.q, pose.p
+	local qx, qy, qz, qw = q[1], q[2], q[3], q[4]
+	q[1] = lw * qx + lx * qw + ly * qz - lz * qy
+	q[2] = lw * qy - lx * qz + ly * qw + lz * qx
+	q[3] = lw * qz + lx * qy - ly * qx + lz * qw
+	q[4] = lw * qw - lx * qx - ly * qy - lz * qz
+	pose.has[1] = true
+	pose.hasP = true
+	local c0 = Rig.C0[1]
+	local tx, ty, tz = c0[1] + p[1], c0[2] + p[2], c0[3] + p[3]
+	local wx, wy, wz = ex - hp[1], ey - hp[2], ez - hp[3]
+	p[1] = L[1] * tx + L[2] * ty + L[3] * tz - c0[1] + T[1] * wx + T[2] * wy + T[3] * wz
+	p[2] = L[4] * tx + L[5] * ty + L[6] * tz - c0[2] + T[4] * wx + T[5] * wy + T[6] * wz
+	p[3] = L[7] * tx + L[8] * ty + L[9] * tz - c0[3] + T[7] * wx + T[8] * wy + T[9] * wz
+	return res
 end
 
 -- Points bas du ski (pointe, milieu, talon) d'un pied, à partir de repères de FK : pour la vérification hors ligne.

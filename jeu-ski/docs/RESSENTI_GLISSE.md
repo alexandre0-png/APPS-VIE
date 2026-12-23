@@ -150,15 +150,16 @@ Composition de la racine : `Modules/Glisse/GlisseRootPose` (partagée entre le c
 | Pénétration maximale | 2,42 → 0,20 stud | semelle dans la planche 0,24 → 0,00 |
 | Images au-delà de 0,12 stud | 98,69 % → 0,08 % | 99,69 % → 0,00 % |
 | Pénétration moyenne | 0,291 → 0,004 | 0,182 → 0,000 |
-| Flottement maximal | 0,54 → 0,08 | 0,22 → 0,00 |
+| Flottement maximal | 0,54 → 0,07 | 0,22 → 0,00 |
 | Images au-delà de 0,3 stud | 0,25 % → 0,00 % | 0,00 % → 0,00 % |
-| Plus grand pas d'articulation par image | 18,0° → 35,1° (97,1° avant le tour 2) | 9,4° → 29,9° |
+| Plus grand pas d'articulation par image | 18,0° → 35,1° (97,1° avant le tour 2) | 9,4° → 30,0° |
 | Images au-delà de 30° / de 45° (jambes) | 10 / 0 sur 55 712 poses | 0 / 0 sur 63 245 poses |
 
 - Le « avant » à ski contient un défaut constant de construction : le ski est soudé 0,12 stud sous la semelle, donc toute pose à plat le plantait de 0,12.
 - Le banc lit maintenant le sol comme le jeu : rayon parti de 3 studs au-dessus de la référence, portée 11 studs (avant le tour 2 il lisait le champ de hauteur sans limite, ce qui cachait les fausses lèvres et les rayons manqués).
-- Pas d'articulation (tour 2) : en l'air la flexion ne s'ajoute plus à l'enfoncement de la racine, la normale portée par la racine tourne à 8 rad/s au plus (jamais pendant un salto ni une chute), le pied ne descend plus que de `ik.airStep` en l'air, tangage et roulis des skis bornés à `skis.tiltSlew`, pied gardé 0,1 s quand un rayon manque. Reste : 10 images entre 30° et 35,1° sur 55 712 poses de ski (réceptions sur bosses à plus de 80 studs/s). Planche : le maximum monte de 15,7° à 29,9° (normale de la racine filtrée : les jambes absorbent l'écart au décollage).
-- Budget bas (qualité 1, `--plan`, aucun rayon) : pénétration maximale 2,42 → 1,32, images en défaut 98,69 % → 6,42 %, moyenne 0,030, pas maximal 38,3°. Moins bon sur les bosses, attendu ; c'est le réglage de tout appareil tactile.
+- **Tour 3 : la racine redevient exacte.** La CFrame de `HumanoidRootPart` porte la normale de la physique sans aucun filtre (terrain au sol, verticale en l'air, avec l'inclinaison lissée, le salto et le lacet du corps). Au tour 2 la normale filtrée était écrite dans la racine : le serveur y lisait un salto fantôme et un lacet décalé, un 360 honnête posé avec un peu d'avance n'était plus compté. Le lissage de la bascule (8 rad/s, `body.normalSlew`) est maintenant purement visuel : `GlisseAnimLink.body` l'écrit dans le Motor6D Root (LowerTorso), autour du point de contact, et résout les jambes dans le repère basculé (cibles des pieds en monde). **Lissage visuel gardé**, à ski seulement : en planche le corps suit la racine d'un bloc (la planche y est soudée ; avec la bascule visuelle les jambes encaissaient l'écart : 69,3°, 3 images au-delà de 45°, mesuré puis retiré). Les autres joueurs n'ont pas ce lissage (leur état physique n'est pas connu du client).
+- Pas d'articulation : en l'air la flexion ne s'ajoute plus à l'enfoncement de la racine, le pied ne descend plus que de `ik.airStep` en l'air, tangage et roulis des skis bornés à `skis.tiltSlew`, pied gardé 0,1 s quand un rayon manque. Mesure finale (tour 3, banc passé par la composition du client `GlisseRootPose` puis `GlisseAnimLink.body`) : ski 35,1° au plus, 10 images entre 30° et 35,1° sur 55 712 poses, 0 au-delà de 45° ; planche 30,0° au plus, 0 image au-delà de 30° ; pénétration maximale 0,20 stud.
+- Budget bas (qualité 1, `--plan`, aucun rayon) : pénétration maximale 2,42 → 1,32, images en défaut 98,69 % → 6,42 %, moyenne 0,030, pas maximal 38,1°, aucune recherche de lèvre (donc aucune flexion d'anticipation). Moins bon sur les bosses, attendu ; c'est le réglage de tout appareil tactile.
 - Lèvres : 112 décollages, 40 annoncés (36 %), 57 annonces dont 30 % sans décollage (39 % avant l'exigence de deux recherches concordantes) ; avance médiane 0,32 s, erreur de temps médiane 0,02 s (90e centile 0,03 s). Les autres décollages n'ont pas d'anticipation, seulement la réception.
 - Vitesses maximales mesurées : carre 4,50 rad/s, inclinaison en l'air 11,23 rad/s (retour à plat), flexion 3,60 studs/s.
 - Planche de snowboard contre le terrain (hors de portée de l'animation, la planche est soudée à la racine par le serveur) : jusqu'à 1,16 stud, 4,8 % des images au-delà de 0,12. Non corrigé.
@@ -168,7 +169,7 @@ Composition de la racine : `Modules/Glisse/GlisseRootPose` (partagée entre le c
 - Gerbe : la plus forte de l'ancienne règle (par état) et d'une règle continue carre × vitesse et angle de dérapage × vitesse. Débit des deux émetteurs réduit ensemble sous le plafond ; gerbe de réception bornée ; seuls les skieurs les plus proches gardent une gerbe.
 - Sons (complète `GlisseAudioMix`, ne le remplace pas) : volume du dérapage selon l'angle, identique des deux côtés ; crissement de carre plus aigu en carre forte ; les boucles les plus faibles sont coupées au-delà du plafond ; chocs et portes de chrono toujours joués.
 - Vibration manette (`HapticService:SetMotor`, grand moteur = réception et chute, petit moteur = carre et dérapage), coupée avec « secousses de caméra » ou « réduire les effets », et tant que la manette n'est pas la dernière entrée utilisée. Jusqu'au tour 2 elle ne partait jamais (réglage `cameraShake` jamais renseigné côté client, trouvé par le test d'exécution). **Pas de vibration sur téléphone** (non fait).
-- Validateur freestyle (`tests/glisse_anim_validateur.luau`) : 10 descentes honnêtes (sauts, backflips, frontflips, 360, mêlés ; ski et planche) composées par le code du client et relues comme le serveur : 0 rejet, mêmes figures et mêmes scores qu'avec la composition d'avant la liaison ; 3 tricheurs (salto trop rapide, réception à l'envers, salto au sol) : mêmes rejets qu'avant.
+- Validateur freestyle (`tests/glisse_anim_validateur.luau`) : descentes honnêtes (sauts, backflips, frontflips, 360, mêlés ; ski et planche) composées par le code du client et relues comme le serveur : 0 rejet, mêmes figures et mêmes scores qu'avec la composition d'avant la liaison ; rotations seules arrêtées de 90 à 720° (pas de 45°, avec et sans 20° d'avance, deux sens, ski et planche : 120 descentes) : aucune ne gagne ni ne perd de points ; 3 tricheurs (salto trop rapide, réception à l'envers, salto au sol) : mêmes rejets qu'avant.
 
 ### Ce que seul Studio peut juger (lot 3)
 1. Rien de ce lot n'a été vu en jeu : la mesure porte sur des poses calculées, pas sur l'image.
@@ -178,7 +179,7 @@ Composition de la racine : `Modules/Glisse/GlisseRootPose` (partagée entre le c
 5. Fondus : durée agréable ou molle ? Pose neutre visible une image à la sortie d'un emote ?
 6. Chute orientée et anticipation de saut : lisibles ou exagérées ?
 7. Vibration : intensité sur une vraie manette ; coût des 6 rayons par image sur mobile (désactivés sur tactile tant que ce coût n'est pas mesuré : `PerfBudget.GlisseMobileMax`).
-9. Normale de la racine filtrée à 8 rad/s : le corps peut sembler en retard d'une image ou deux sur une rupture de pente franche.
+9. Bascule visuelle du corps à 8 rad/s (Motor6D Root, à ski) : le corps peut sembler en retard sur une rupture de pente franche ; la caméra, elle, suit la racine exacte. Autres joueurs et planche : pas de lissage, la bascule est franche.
 8. Autres joueurs : leurs jambes suivent le plan de leur racine, sans rayon ; à vérifier à 10 joueurs.
 
 ## Ce que seul Studio peut juger

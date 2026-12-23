@@ -830,39 +830,74 @@ H.test("lipTrack (portée réelle, 30 et 60 images/s) : la lèvre d'un tremplin 
 	end
 end)
 
-H.test("GlisseRootPose.compose (code du client) : à la réception sur une pente à 35°, la racine rejoint la normale à normalSlew au plus", function()
-	-- mutation « filtre retiré dans GlisseRootPose » : non vue par glisse_anim_sol (le banc a sa propre composition) ni par
-	-- glisse_anim_validateur ; ce test la voit.
+H.test("réception sur une pente à 35° : la racine prend la normale exacte en une image, le corps (Motor6D Root) bascule à normalSlew au plus, les skis restent sur la neige", function()
+	-- tour 3 : le lissage est purement visuel (Link.body -> articulation Root) ; la CFrame de la racine, lue par le serveur,
+	-- n'est plus filtrée (GlisseRootPose). Mutations vues ici : filtre remis dans la racine, bascule visuelle retirée.
 	local V = Terrain.V
 	local T = { CFrame = roblox.CFrame, Vector3 = roblox.Vector3, up = roblox.Vector3.yAxis }
 	local ctx = Physics.newContext(Config, V, "ski")
 	local st = Physics.newState(ctx, V.new(0, 20, 0), 0)
 	local link = Link.new()
-	st.grounded, st.vel, st.speed = false, V.new(0, -20, -50), 54
-	for _ = 1, 30 do
-		Link.drive(link, LC, st, SKID, Config.pose.leanMax, DT)
-		RootPose.compose(T, Physics, Link, LC, ctx, st, link, 3, 0, DT)
-	end
+	local hrp = { r = table.create(9, 0), p = { 0, 0, 0 } }
+	local pose = Kit.newPose()
+	local frames = Rig.newFrames()
 	local a = math.rad(35)
-	st.grounded, st.normal = true, V.new(0, math.cos(a), -math.sin(a))
-	local prev = roblox.Vector3.yAxis
-	local worst, frames = 0, 0
-	for _ = 1, 30 do
+	local slope = V.new(0, math.cos(a), -math.sin(a))
+	local function image(): (any, any, number)
 		Link.drive(link, LC, st, SKID, Config.pose.leanMax, DT)
-		local up = RootPose.compose(T, Physics, Link, LC, ctx, st, link, 3, 0, DT).UpVector
-		local step = math.acos(math.clamp(up:Dot(prev), -1, 1))
+		local cf = RootPose.compose(T, Physics, Link, LC, ctx, st, link, 3, 0, DT)
+		local r = hrp.r
+		hrp.p[1], hrp.p[2], hrp.p[3], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9] = cf:GetComponents()
+		for j = 1, 15 do
+			local o = (j - 1) * 4
+			pose.has[j] = true
+			pose.q[o + 1], pose.q[o + 2], pose.q[o + 3], pose.q[o + 4] = 0, 0, 0, 1
+		end
+		pose.p[1], pose.p[2], pose.p[3] = 0, 0, 0
+		local n = if st.grounded then st.normal else V.new(0, 1, 0)
+		local ground = Link.plane(st.pos.X, st.pos.Y, st.pos.Z, n.X, n.Y, n.Z)
+		Link.body(link, LC, pose, hrp, st, 3, ground, LC.ik.ski, if st.grounded then 1 else 0, st.grounded, 0, DT)
+		Rig.fk(pose, frames, hrp)
+		local f = frames[1].r
+		local pen = 0
+		if st.grounded then
+			for _, side in { "L", "R" } do
+				for _, pt in { Link.skiPoints(frames, side, LC.ik.ski) } do
+					pen = math.max(pen, math.abs((pt[1] - st.pos.X) * n.X + (pt[2] - st.pos.Y) * n.Y + (pt[3] - st.pos.Z) * n.Z))
+				end
+			end
+		end
+		return cf.UpVector, roblox.Vector3.new(f[2], f[5], f[8]), pen
+	end
+	st.grounded, st.vel, st.speed = false, V.new(0, -20, -50), 54
+	local prevBody = roblox.Vector3.yAxis
+	for _ = 1, 30 do
+		local _, body = image()
+		prevBody = body
+	end
+	H.ok(prevBody:Dot(roblox.Vector3.yAxis) > 0.9999, "en l'air : corps vertical")
+	st.grounded, st.normal = true, slope
+	local worst, moving, worstPen = 0, 0, 0
+	for i = 1, 40 do
+		local up, body, pen = image()
+		H.ok(math.acos(math.clamp(up:Dot(slope), -1, 1)) < 1e-3, "image " .. i .. " : la racine porte exactement la normale du terrain")
+		local step = math.acos(math.clamp(body:Dot(prevBody), -1, 1))
 		worst = math.max(worst, step)
 		if step > 1e-4 then
-			frames += 1
+			moving += 1
 		end
-		prev = up
+		if i > 12 then
+			worstPen = math.max(worstPen, pen) -- une fois les poids des pieds établis
+		end
+		prevBody = body
 	end
-	H.ok(worst <= LC.body.normalSlew * DT + 1e-3, string.format("bascule de la racine %.1f° en une image (borne %.1f°)", math.deg(worst), math.deg(LC.body.normalSlew * DT)))
-	H.ok(frames >= 4, "la bascule est étalée sur plusieurs images : " .. frames)
-	H.ok(math.acos(math.clamp(prev:Dot(roblox.Vector3.new(0, math.cos(a), -math.sin(a))), -1, 1)) < 1e-3, "la racine finit exactement sur la normale du terrain")
+	H.ok(worst <= LC.body.normalSlew * DT + 1e-3, string.format("bascule du corps %.1f° en une image (borne %.1f°)", math.deg(worst), math.deg(LC.body.normalSlew * DT)))
+	H.ok(moving >= 4, "la bascule du corps est étalée sur plusieurs images : " .. moving)
+	H.ok(math.acos(math.clamp(prevBody:Dot(slope), -1, 1)) < 1e-3, "le corps finit exactement sur la normale du terrain")
+	H.ok(worstPen <= 0.2, string.format("skis à %.2f stud du plan de la neige pendant la bascule", worstPen))
 end)
 
-H.known("ski-ressenti", "handoff : une image longue (> activeFor = 0,1 s) ne doit pas laisser le système moins prioritaire prendre la main", function()
+H.test("handoff : une image longue (> activeFor = 0,1 s) ne doit pas laisser le système moins prioritaire prendre la main", function()
 	-- AnimHandoff.luau:105 : `not (elapsed > activeFor)` ; après une image de plus de 0,1 s (à-coup de chargement, mobile), le
 	-- système moins prioritaire qui écrit en premier devient propriétaire, le prioritaire reprend dans la même image et son
 	-- fondu repart de zéro : la pose affichée s'écarte de celle du système prioritaire. En dessous de 10 images/s en continu,

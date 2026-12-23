@@ -34,7 +34,7 @@ PerfBudget.Particles = {
 
 -- Glisse : liaison animation-physique et retours sensoriels du joueur LOCAL (Modules/Glisse/GlisseAnimLink, GlisseFeedback).
 -- ikRays : pieds posés par lancers de rayon (6 par image à ski) ; false = plan du sol de la physique (0 rayon).
--- lipRays : recherche de la lèvre des tremplins (14 rayons, 10 fois par seconde).
+-- lipRays : recherche de la lèvre des tremplins (16 rayons par recherche, 10 recherches par seconde).
 -- maxEmitters : émetteurs de neige de glisse vivants (2 pour le joueur local, le reste pour les skieurs les plus proches).
 -- maxRate : particules/s émises par le joueur local (gerbe + nuage) ; particules vivantes <= maxRate × 1,6 s (durée de vie max).
 -- maxBurst : particules d'une gerbe de réception. maxLoops : boucles sonores de glisse audibles en même temps (les plus fortes).

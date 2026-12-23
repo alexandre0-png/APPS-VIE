@@ -158,14 +158,17 @@ end)
 local hapticMem = Feedback.newHaptic()
 local hapticOn = false
 local function setMotors(large: number, small: number)
-	pcall(function()
+	local ok = pcall(function()
 		local pad = Enum.UserInputType.Gamepad1
 		if HapticService:IsVibrationSupported(pad) then
 			HapticService:SetMotor(pad, Enum.VibrationMotor.Large, large)
 			HapticService:SetMotor(pad, Enum.VibrationMotor.Small, small)
 		end
 	end)
-	hapticOn = large > 0 or small > 0
+	-- un ordre d'arrêt qui échoue laisse hapticOn vrai : il sera renvoyé
+	if ok or large > 0 or small > 0 then
+		hapticOn = large > 0 or small > 0
+	end
 end
 local function stopHaptics()
 	hapticMem.large, hapticMem.small, hapticMem.sentLarge, hapticMem.sentSmall = 0, 0, 0, 0
@@ -1075,8 +1078,8 @@ RunService.PreSimulation:Connect(function(dt: number)
 		setDiscipline(pendingDiscipline)
 	end
 
-	-- orientation du corps : repère de la physique, inclinaison visuelle lissée par la liaison d'animation, normale de la
-	-- racine à vitesse bornée, salto, chute orientée (Modules/Glisse/GlisseRootPose : même code rejoué contre le validateur)
+	-- orientation du corps : repère de la physique, inclinaison visuelle lissée par la liaison d'animation, normale
+	-- exacte de la physique, salto, chute orientée (Modules/Glisse/GlisseRootPose : même code rejoué contre le validateur)
 	local controller = Controllers[settings.discipline]
 	local link = animator:drive(s.character, st, settings.discipline, dt)
 	local cf = RootPose.compose(ROOT_TYPES, Physics, AnimLink, LinkConfig, s.ctx, st, link, s.rootOffset, controller.bodyYaw(Config, st), dt)
