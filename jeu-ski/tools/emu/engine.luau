@@ -482,7 +482,7 @@ local EnumProxy = setmetatable({}, {
 	__index = function(_, enumName)
 		local def = API.enums[enumName]
 		if not def then
-			error(("%s is not a valid member of \"Enum\""):format(tostring(enumName)), 2)
+			error(('%s is not a valid member of "Enum"'):format(tostring(enumName)), 2)
 		end
 		local okE, real = pcall(function()
 			return Enum[enumName]
@@ -499,7 +499,7 @@ local EnumProxy = setmetatable({}, {
 					end
 				end
 				if def[itemName] == nil then
-					error(("%s is not a valid member of \"Enum.%s\""):format(tostring(itemName), enumName), 2)
+					error(('%s is not a valid member of "Enum.%s"'):format(tostring(itemName), enumName), 2)
 				end
 				if okE then
 					local okI, item = pcall(function()
@@ -562,15 +562,49 @@ end
 -- Valeurs par défaut des services (documentation Roblox), absentes du dump.
 local LUNE_PROBE = {}
 local SERVICE_DEFAULTS = {
-	Workspace = { FallenPartsDestroyHeight = -500, Gravity = 196.2, StreamingEnabled = false, StreamingMinRadius = 64, StreamingTargetRadius = 1024, AirDensity = 0.0012, GlobalWind = roblox.Vector3.new(0, 0, 0), AllowThirdPartySales = false },
+	Workspace = {
+		FallenPartsDestroyHeight = -500,
+		Gravity = 196.2,
+		StreamingEnabled = false,
+		StreamingMinRadius = 64,
+		StreamingTargetRadius = 1024,
+		AirDensity = 0.0012,
+		GlobalWind = roblox.Vector3.new(0, 0, 0),
+		AllowThirdPartySales = false,
+	},
 	Players = { RespawnTime = 5, CharacterAutoLoads = true, MaxPlayers = 50, PreferredPlayers = 50, BubbleChat = false, ClassicChat = true },
 	Lighting = {
-		Ambient = roblox.Color3.fromRGB(70, 70, 70), OutdoorAmbient = roblox.Color3.fromRGB(70, 70, 70), Brightness = 3, ClockTime = 14, TimeOfDay = "14:00:00",
-		GeographicLatitude = 0, FogEnd = 100000, FogStart = 0, FogColor = roblox.Color3.fromRGB(192, 192, 192), ExposureCompensation = 0, GlobalShadows = true,
-		EnvironmentDiffuseScale = 1, EnvironmentSpecularScale = 1, ShadowSoftness = 0.2, ColorShift_Top = roblox.Color3.new(0, 0, 0), ColorShift_Bottom = roblox.Color3.new(0, 0, 0),
+		Ambient = roblox.Color3.fromRGB(70, 70, 70),
+		OutdoorAmbient = roblox.Color3.fromRGB(70, 70, 70),
+		Brightness = 3,
+		ClockTime = 14,
+		TimeOfDay = "14:00:00",
+		GeographicLatitude = 0,
+		FogEnd = 100000,
+		FogStart = 0,
+		FogColor = roblox.Color3.fromRGB(192, 192, 192),
+		ExposureCompensation = 0,
+		GlobalShadows = true,
+		EnvironmentDiffuseScale = 1,
+		EnvironmentSpecularScale = 1,
+		ShadowSoftness = 0.2,
+		ColorShift_Top = roblox.Color3.new(0, 0, 0),
+		ColorShift_Bottom = roblox.Color3.new(0, 0, 0),
 	},
 	SoundService = { DistanceFactor = 3.33, DopplerScale = 1, RolloffScale = 1, RespectFilteringEnabled = false },
-	StarterPlayer = { CameraMaxZoomDistance = 128, CameraMinZoomDistance = 0.5, CharacterWalkSpeed = 16, CharacterJumpPower = 50, CharacterJumpHeight = 7.2, CharacterUseJumpPower = true, CharacterMaxSlopeAngle = 89, AutoJumpEnabled = true, NameDisplayDistance = 100, HealthDisplayDistance = 100, LoadCharacterAppearance = true },
+	StarterPlayer = {
+		CameraMaxZoomDistance = 128,
+		CameraMinZoomDistance = 0.5,
+		CharacterWalkSpeed = 16,
+		CharacterJumpPower = 50,
+		CharacterJumpHeight = 7.2,
+		CharacterUseJumpPower = true,
+		CharacterMaxSlopeAngle = 89,
+		AutoJumpEnabled = true,
+		NameDisplayDistance = 100,
+		HealthDisplayDistance = 100,
+		LoadCharacterAppearance = true,
+	},
 	StarterGui = { ShowDevelopmentGui = true, ResetPlayerGuiOnSpawn = true },
 	GuiService = { MenuIsOpen = false, AutoSelectGuiEnabled = true, GuiNavigationEnabled = true, TouchControlsEnabled = true, ReducedMotionEnabled = false, PreferredTransparency = 1 },
 	UserInputService = { MouseIconEnabled = true, MouseDeltaSensitivity = 1, ModalEnabled = false },
@@ -706,7 +740,7 @@ local function coerce(inst, k: string, m, v)
 					return EnumProxy[vt][name]
 				end
 			end
-			error(("Invalid value \"%s\" for enum %s"):format(tostring(v), vt), 3)
+			error(('Invalid value "%s" for enum %s'):format(tostring(v), vt), 3)
 		end
 		error(("invalid argument #3 (Enum.%s expected, got %s)"):format(vt, describe(v)), 3)
 	elseif cat == "Class" then
@@ -746,7 +780,7 @@ E.IMPL = {} -- [classe][méthode] = function(self, ...)
 E.AFTER_NEW = {} -- [classe] = function(inst)
 
 local function invalidMember(inst, k)
-	error(("%s is not a valid member of %s \"%s\""):format(tostring(k), rawget(inst, "_c"), fullName(inst)), 3)
+	error(('%s is not a valid member of %s "%s"'):format(tostring(k), rawget(inst, "_c"), fullName(inst)), 3)
 end
 
 local function resolveImpl(ci, name)
@@ -911,7 +945,7 @@ Inst.__newindex = function(self, k, v)
 		end
 		return
 	elseif m.k ~= "P" then
-		error(("%s is not a valid member of %s \"%s\""):format(tostring(k), rawget(self, "_c"), fullName(self)), 2)
+		error(('%s is not a valid member of %s "%s"'):format(tostring(k), rawget(self, "_c"), fullName(self)), 2)
 	end
 	if m.t and table.find(m.t, "ReadOnly") then
 		error(("Unable to assign property %s. Property is read only"):format(k), 2)
@@ -942,7 +976,7 @@ end
 function E.rawNew(peer, className: string)
 	local ci = classInfo(className)
 	if not ci then
-		error(("Unable to create an Instance of type \"%s\""):format(tostring(className)), 3)
+		error(('Unable to create an Instance of type "%s"'):format(tostring(className)), 3)
 	end
 	local w = peer.world
 	w.nextId += 1
@@ -1175,10 +1209,35 @@ end
 -- Scripts : environnement, require, exécution
 ----------------------------------------------------------------------------------------------------------------------
 local BASE = {
-	assert = assert, error = error, getmetatable = getmetatable, setmetatable = setmetatable, ipairs = ipairs, pairs = pairs, next = next,
-	pcall = pcall, xpcall = xpcall, rawequal = rawequal, rawget = rawget, rawset = rawset, rawlen = rawlen, select = select,
-	tonumber = tonumber, tostring = tostring, type = type, unpack = unpack, newproxy = newproxy, gcinfo = gcinfo,
-	math = math, string = string, table = table, coroutine = coroutine, bit32 = bit32, utf8 = utf8, buffer = buffer, debug = debug, vector = vector,
+	assert = assert,
+	error = error,
+	getmetatable = getmetatable,
+	setmetatable = setmetatable,
+	ipairs = ipairs,
+	pairs = pairs,
+	next = next,
+	pcall = pcall,
+	xpcall = xpcall,
+	rawequal = rawequal,
+	rawget = rawget,
+	rawset = rawset,
+	rawlen = rawlen,
+	select = select,
+	tonumber = tonumber,
+	tostring = tostring,
+	type = type,
+	unpack = unpack,
+	newproxy = newproxy,
+	gcinfo = gcinfo,
+	math = math,
+	string = string,
+	table = table,
+	coroutine = coroutine,
+	bit32 = bit32,
+	utf8 = utf8,
+	buffer = buffer,
+	debug = debug,
+	vector = vector,
 }
 
 function E.makeEnv(peer, scriptInst)

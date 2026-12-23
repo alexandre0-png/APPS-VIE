@@ -189,7 +189,7 @@ local function startSession(plr: Player, character: Model)
 		cups += 1
 	end
 	local clip = if def.clip and not rig.r6 then AnimBinding.getClip(def.clip) else nil
-	local bind = if clip then AnimBinding.new(character) else nil
+	local bind = if clip then AnimBinding.new(character, "emote") else nil
 	if bind then
 		bind:acquire()
 	end

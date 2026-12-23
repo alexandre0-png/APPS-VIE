@@ -16,6 +16,13 @@ local AnimConfig = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild
 local AnimGraphs = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("AnimGraphs")) :: any
 local GlisseAnimGraph = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Glisse"):WaitForChild("GlisseAnimGraph")) :: any
 local AnimBinding = require(script.Parent.Parent:WaitForChild("Anim"):WaitForChild("AnimBinding")) :: any
+-- Liaison animation <-> physique (lot 3 du ressenti) : inclinaison lissée, carre des skis, flexions, pieds posés par cinématique
+-- inverse. Logique pure (GlisseAnimLink, AnimIK, AnimRig) ; ce module ne fait que lire la CFrame de la racine et lancer les rayons.
+local Rig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AnimRig")) :: any
+local IK = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AnimIK")) :: any
+local Link = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Glisse"):WaitForChild("GlisseAnimLink")) :: any
+local LinkConfig = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("GlisseLink")) :: any
+Link.use(Rig, IK)
 local UserInputService = game:GetService("UserInputService")
 
 local GlisseAnimator = {}
@@ -70,8 +77,90 @@ function GlisseAnimator:_rig(character: Model): any
 	return rig
 end
 
+-- Mémoire de liaison d'un personnage (créée à la demande).
+function GlisseAnimator:_link(rig: any): any
+	local link = rig.link
+	if link == nil then
+		link = Link.new()
+		rig.link = link
+		rig.hrp = { r = table.create(9, 0), p = { 0, 0, 0 } }
+	end
+	return link
+end
+
+-- Joueur local : avance l'inclinaison visuelle et l'angle des skis AVANT l'écriture de la CFrame de la racine (GlisseClient
+-- l'incline avec `bank`). Retourne la mémoire de liaison (champs bank, edgeL, edgeR…).
+function GlisseAnimator:drive(character: Model, s: any, discipline: string, dt: number): any
+	local rig = self:_rig(character)
+	local link = self:_link(rig)
+	local disc = self.cfg.disciplines[discipline]
+	Link.drive(link, LinkConfig, s, if disc then disc.skidMaxAngle else 0, self.cfg.pose.leanMax, dt)
+	rig.driven = true
+	return link
+end
+
+-- Pieds sur la neige. env (joueur local) : { sample = lecteur de sol de la physique, rootOffset, tLip, rays } ; nil = autre joueur
+-- (aucun rayon : plan de la racine). Modifie rig.out sur place.
+function GlisseAnimator:_applyLink(character: Model, rig: any, s: any, discipline: string, dt: number, state: string, env: any?)
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	local link = self:_link(rig)
+	local scale = math.max(rig.bind.rootScale or 1, 0.1)
+	local hrp = rig.hrp
+	local cf = root.CFrame
+	local r = hrp.r
+	local x, y, z
+	x, y, z, r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9] = cf:GetComponents()
+	-- unités du rig : le monde est ramené à l'échelle des jambes de l'avatar
+	hrp.p[1], hrp.p[2], hrp.p[3] = x / scale, y / scale, z / scale
+	local board = discipline == "snowboard"
+	local mode = if board then LinkConfig.ik.board else LinkConfig.ik.ski
+	local planted = s.grounded ~= false and not s.crashed and not s.grinding
+	local contact = if planted then 1 else 0
+	local offset = (if env then env.rootOffset else 3 * scale) / scale
+	local ux, uy, uz = r[2], r[5], r[8]
+	local ground
+	if board then
+		-- la planche est soudée à la racine : les pieds restent sur son dessus, en l'air aussi
+		contact = if s.crashed then 0 else 1
+		local o = -(offset - mode.top)
+		ground = Link.plane(hrp.p[1] + ux * o, hrp.p[2] + uy * o, hrp.p[3] + uz * o, ux, uy, uz)
+	elseif env and env.rays and env.sample then
+		local sample = env.sample
+		local refY = if s.pos then s.pos.Y else y - offset * scale
+		ground = function(gx: number, gz: number): (number?, number?, number?, number?)
+			local g = sample(Vector3.new(gx * scale, refY, gz * scale))
+			if not g then
+				return nil
+			end
+			local n = g.normal
+			return g.position.Y / scale, n.X, n.Y, n.Z
+		end
+		if not planted and not s.crashed and not s.grinding and s.vel and s.vel.Y < 0 and s.pos then
+			-- en descente, près de la neige : les jambes vont chercher le sol avant la réception
+			local g = sample(s.pos)
+			if g then
+				contact = math.clamp(1 - (s.pos.Y - g.position.Y) / LinkConfig.ik.airReach, 0, 1)
+			end
+		end
+	elseif env and s.pos and s.normal and planted then
+		-- budget bas : plan du sol lu par la physique (aucun rayon de plus)
+		local n = s.normal
+		ground = Link.plane(s.pos.X / scale, s.pos.Y / scale, s.pos.Z / scale, n.X, n.Y, n.Z)
+	else
+		-- autre joueur : plan de la racine (son roulis porte déjà l'inclinaison), carre non ajoutée
+		link.edgeL, link.edgeR = 0, 0
+		ground = Link.plane(hrp.p[1] - ux * offset, hrp.p[2] - uy * offset, hrp.p[3] - uz * offset, ux, uy, uz)
+	end
+	local comp = Link.compress(link, LinkConfig, s, if env then env.tLip else nil, dt)
+	link.keepLift = state == "push"
+	Link.legs(link, LinkConfig, rig.out, hrp, ground, mode, contact, planted, comp, dt)
+end
+
 -- Rendu par clips. Retourne false si indisponible (R6, clips absents) : l'appelant retombe sur GlissePose.
-function GlisseAnimator:_applyClips(character: Model, rig: any, s: any, discipline: string, dt: number, grab: string?): boolean
+function GlisseAnimator:_applyClips(character: Model, rig: any, s: any, discipline: string, dt: number, grab: string?, env: any?): boolean
 	local bind = rig.bind
 	if bind == false then
 		return false -- R6 ou rig incomplet : repli GlissePose (déjà constaté)
@@ -80,7 +169,7 @@ function GlisseAnimator:_applyClips(character: Model, rig: any, s: any, discipli
 		if bind then
 			bind:release() -- ancienne liaison invalide : rend sa prise de contrôle
 		end
-		bind = AnimBinding.new(character)
+		bind = AnimBinding.new(character, "glisse")
 		rig.bind = bind or false
 		rig.ctl = nil
 		if bind then
@@ -100,6 +189,19 @@ function GlisseAnimator:_applyClips(character: Model, rig: any, s: any, discipli
 	end
 	local leanMax = self.cfg.pose.leanMax
 	local state, params = GlisseAnimGraph.decide(rig.mem, s, discipline, dt, leanMax, AnimGraphs.leanSign)
+	-- inclinaison des clips : valeur lissée de la liaison (aucun saut quand l'état physique change)
+	local link = self:_link(rig)
+	if not rig.driven then
+		local disc = self.cfg.disciplines[discipline]
+		Link.drive(link, LinkConfig, s, if disc then disc.skidMaxAngle else 0, leanMax, dt)
+	end
+	rig.driven = false
+	local lean = math.clamp(link.lean * AnimGraphs.leanSign, -1, 1)
+	if discipline == "snowboard" then
+		params.toe, params.heel = math.clamp(lean, 0, 1), math.clamp(-lean, 0, 1)
+	else
+		params.lean = lean
+	end
 	local ctl = rig.ctl
 	for name, v in params do
 		ctl:setParam(name, v)
@@ -119,16 +221,18 @@ function GlisseAnimator:_applyClips(character: Model, rig: any, s: any, discipli
 		end
 	end
 	ctl:update(dt, rig.out)
+	self:_applyLink(character, rig, s, discipline, dt, state, env)
 	bind:write(rig.out)
 	return true
 end
 
-function GlisseAnimator:apply(character: Model, s: any, discipline: string, dt: number, grab: string?)
+-- env : seulement pour le joueur local (voir _applyLink).
+function GlisseAnimator:apply(character: Model, s: any, discipline: string, dt: number, grab: string?, env: any?)
 	if EmoteState.isActive(character) then
 		return -- un emote pilote les Motor6D de ce personnage : on ne les réécrit pas
 	end
 	local rig = self:_rig(character)
-	if self:_applyClips(character, rig, s, discipline, dt, grab) then
+	if self:_applyClips(character, rig, s, discipline, dt, grab, env) then
 		return
 	end
 	local out = self.Pose.update(rig.pose, self.cfg, s, discipline, dt)

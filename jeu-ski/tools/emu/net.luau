@@ -151,7 +151,26 @@ return function(E)
 		w.server = peer
 		w.clients = {}
 		E.setupPeerHooks(peer)
-		for _, n in { "Workspace", "Players", "ReplicatedStorage", "ReplicatedFirst", "ServerScriptService", "ServerStorage", "StarterPlayer", "StarterGui", "StarterPack", "Lighting", "SoundService", "RunService", "CollectionService", "TweenService", "HttpService", "Teams" } do
+		for _, n in
+			{
+				"Workspace",
+				"Players",
+				"ReplicatedStorage",
+				"ReplicatedFirst",
+				"ServerScriptService",
+				"ServerStorage",
+				"StarterPlayer",
+				"StarterGui",
+				"StarterPack",
+				"Lighting",
+				"SoundService",
+				"RunService",
+				"CollectionService",
+				"TweenService",
+				"HttpService",
+				"Teams",
+			}
+		do
 			peer:service(n)
 		end
 		E.setupGlobals(peer)
@@ -972,7 +991,23 @@ return function(E)
 		peer.viewport = copts.viewport or Vector2.new(1280, 720)
 		peer.touch = copts.touch == true
 		peer.joinedAt = w.now
-		for _, n in { "Workspace", "Players", "ReplicatedStorage", "ReplicatedFirst", "StarterPlayer", "StarterGui", "StarterPack", "Lighting", "SoundService", "RunService", "CollectionService", "TweenService", "Teams" } do
+		for _, n in
+			{
+				"Workspace",
+				"Players",
+				"ReplicatedStorage",
+				"ReplicatedFirst",
+				"StarterPlayer",
+				"StarterGui",
+				"StarterPack",
+				"Lighting",
+				"SoundService",
+				"RunService",
+				"CollectionService",
+				"TweenService",
+				"Teams",
+			}
+		do
 			peer:service(n)
 		end
 		E.setupGlobals(peer)
@@ -1083,7 +1118,8 @@ return function(E)
 		w.task.delay(w.opts.playerModuleDelay or 0.3, function()
 			local pm = rawNew(peer, "ModuleScript")
 			P(pm).Name = "PlayerModule"
-			P(pm).Source = "local controls = {}\nfunction controls:Enable() end\nfunction controls:Disable() end\nfunction controls:GetMoveVector() return Vector3.zero end\nlocal pm = {}\nfunction pm:GetControls() return controls end\nfunction pm:GetCameras() return {} end\nreturn pm\n"
+			P(pm).Source =
+				"local controls = {}\nfunction controls:Enable() end\nfunction controls:Disable() end\nfunction controls:GetMoveVector() return Vector3.zero end\nlocal pm = {}\nfunction pm:GetControls() return controls end\nfunction pm:GetCameras() return {} end\nreturn pm\n"
 			setParent(pm, pscripts)
 		end)
 

@@ -84,14 +84,17 @@ return function(E)
 	end
 	local OverlapParams = {
 		new = function()
-			return setmetatable({ _emuType = "OverlapParams", FilterDescendantsInstances = {}, FilterType = Enum.RaycastFilterType.Exclude, MaxParts = 0, CollisionGroup = "Default", RespectCanCollide = false }, {
-				__index = function(_, k)
-					error(("%s is not a valid member of OverlapParams"):format(tostring(k)), 2)
-				end,
-				__newindex = function(_, k)
-					error(("%s is not a valid member of OverlapParams"):format(tostring(k)), 2)
-				end,
-			})
+			return setmetatable(
+				{ _emuType = "OverlapParams", FilterDescendantsInstances = {}, FilterType = Enum.RaycastFilterType.Exclude, MaxParts = 0, CollisionGroup = "Default", RespectCanCollide = false },
+				{
+					__index = function(_, k)
+						error(("%s is not a valid member of OverlapParams"):format(tostring(k)), 2)
+					end,
+					__newindex = function(_, k)
+						error(("%s is not a valid member of OverlapParams"):format(tostring(k)), 2)
+					end,
+				}
+			)
 		end,
 	}
 	local TweenInfo = {
@@ -212,7 +215,32 @@ return function(E)
 		g.Enum = Enum
 		g.task = w.task
 		g.typeof = E.typeof
-		for _, n in { "Vector3", "Vector2", "CFrame", "Color3", "UDim", "UDim2", "BrickColor", "Rect", "NumberRange", "NumberSequence", "NumberSequenceKeypoint", "ColorSequence", "ColorSequenceKeypoint", "Font", "Faces", "Axes", "Ray", "Region3", "Vector3int16", "Vector2int16", "Region3int16", "PhysicalProperties" } do
+		for _, n in
+			{
+				"Vector3",
+				"Vector2",
+				"CFrame",
+				"Color3",
+				"UDim",
+				"UDim2",
+				"BrickColor",
+				"Rect",
+				"NumberRange",
+				"NumberSequence",
+				"NumberSequenceKeypoint",
+				"ColorSequence",
+				"ColorSequenceKeypoint",
+				"Font",
+				"Faces",
+				"Axes",
+				"Ray",
+				"Region3",
+				"Vector3int16",
+				"Vector2int16",
+				"Region3int16",
+				"PhysicalProperties",
+			}
+		do
 			g[n] = roblox[n]
 		end
 		g.RaycastParams = RaycastParams
@@ -231,10 +259,10 @@ return function(E)
 				end
 				local ci = E.classInfo(className)
 				if not ci then
-					error(("Unable to create an Instance of type \"%s\""):format(className), 2)
+					error(('Unable to create an Instance of type "%s"'):format(className), 2)
 				end
 				if ci.tags.NotCreatable or ci.tags.Service then
-					error(("Unable to create an Instance of type \"%s\""):format(className), 2)
+					error(('Unable to create an Instance of type "%s"'):format(className), 2)
 				end
 				local inst = rawNew(peer, className)
 				if parent ~= nil then
@@ -521,7 +549,24 @@ return function(E)
 	end
 
 	-- Attributs
-	local ATTR_TYPES = { string = true, boolean = true, number = true, UDim = true, UDim2 = true, BrickColor = true, Color3 = true, Vector2 = true, Vector3 = true, CFrame = true, NumberSequence = true, ColorSequence = true, NumberRange = true, Rect = true, Font = true, EnumItem = true }
+	local ATTR_TYPES = {
+		string = true,
+		boolean = true,
+		number = true,
+		UDim = true,
+		UDim2 = true,
+		BrickColor = true,
+		Color3 = true,
+		Vector2 = true,
+		Vector3 = true,
+		CFrame = true,
+		NumberSequence = true,
+		ColorSequence = true,
+		NumberRange = true,
+		Rect = true,
+		Font = true,
+		EnumItem = true,
+	}
 	function I.SetAttribute(self, name, value)
 		checkSelf(self, "SetAttribute")
 		if type(name) ~= "string" then
@@ -737,7 +782,8 @@ return function(E)
 	end
 
 	-- Clone
-	local REF_PROPS = { "PrimaryPart", "Part0", "Part1", "Adornee", "Attachment0", "Attachment1", "Value", "SoundGroup", "CameraSubject", "SelectionImageObject", "NextSelectionDown", "NextSelectionUp" }
+	local REF_PROPS =
+		{ "PrimaryPart", "Part0", "Part1", "Adornee", "Attachment0", "Attachment1", "Value", "SoundGroup", "CameraSubject", "SelectionImageObject", "NextSelectionDown", "NextSelectionUp" }
 	local function cloneInto(src, map, peer)
 		if rawget(src, "_p").Archivable == false then
 			return nil
@@ -1275,7 +1321,22 @@ return function(E)
 				error(("TweenService:Create no property named '%s' for object '%s'"):format(tostring(k), rawget(inst, "_p").Name), 2)
 			end
 			local t = m.v
-			local okT = ({ float = true, double = true, int = true, bool = true, Vector3 = true, Vector2 = true, CFrame = true, Color3 = true, UDim = true, UDim2 = true, Rect = true, NumberRange = true, Vector2int16 = true, EnumItem = true })[t]
+			local okT = ({
+				float = true,
+				double = true,
+				int = true,
+				bool = true,
+				Vector3 = true,
+				Vector2 = true,
+				CFrame = true,
+				Color3 = true,
+				UDim = true,
+				UDim2 = true,
+				Rect = true,
+				NumberRange = true,
+				Vector2int16 = true,
+				EnumItem = true,
+			})[t]
 			if not okT then
 				error(("TweenService:Create property named '%s' cannot be tweened due to type mismatch (property is a '%s', but given type is '%s')"):format(k, t, E.typeof(v)), 2)
 			end

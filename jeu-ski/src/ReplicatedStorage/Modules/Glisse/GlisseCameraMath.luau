@@ -77,6 +77,9 @@ function CameraMath.new(): any
 		roll = 0,
 		height = 0,
 		focusY = 0, -- hauteur suivie (amortissement vertical)
+		vyS = 0, -- vitesse verticale lissée (tendance de la pente)
+		trajYaw = false, -- dernier cap de trajectoire en l'air (false : aucun)
+		backSide = 0, -- côté gardé en marche arrière (0 : aucun)
 		airT = 0, -- part « en l'air » 0..1 (rampe)
 		lift = 0, -- relèvement au-dessus du relief (studs)
 		occl = math.huge, -- distance autorisée par les obstacles
@@ -152,7 +155,31 @@ function CameraMath.update(cam: any, cfg: any, s: any, reduced: boolean, dt: num
 		if not grounded then
 			t = 1 -- en l'air : la caméra suit la trajectoire, pas la rotation de figure
 		end
-		targetYaw = sYaw + wrapAngle(velYaw - sYaw) * t
+		local d = wrapAngle(velYaw - sYaw)
+		-- marche arrière : près du demi-tour, le côté déjà choisi est gardé (sinon une vitesse latérale infime
+		-- fait basculer la caméra d'un côté à l'autre)
+		if grounded and math.abs(d) > 2.6 then
+			if cam.backSide ~= 0 then
+				d = cam.backSide * math.abs(d)
+			else
+				cam.backSide = if d >= 0 then 1 else -1
+			end
+		else
+			cam.backSide = 0
+		end
+		targetYaw = sYaw + d * t
+		if not grounded then
+			cam.trajYaw = velYaw
+		end
+	elseif not grounded then
+		-- figure sur place : dernier cap de trajectoire (ou cap au décollage), pas la rotation du corps
+		if cam.trajYaw == false then
+			cam.trajYaw = cam.yaw
+		end
+		targetYaw = cam.trajYaw
+	end
+	if grounded then
+		cam.trajYaw = false
 	end
 
 	-- Anticipation du virage : le regard précède le cap (vers la sortie du virage), proportionnel au taux de lacet
@@ -224,6 +251,11 @@ function CameraMath.update(cam: any, cfg: any, s: any, reduced: boolean, dt: num
 		if math.abs(cam.focusY - posY) > (p.verticalSnap or 30) then
 			cam.focusY = posY -- téléportation, retour au départ : pas de traînée
 		end
+		-- tendance verticale (vitesse lissée) : la descente régulière est suivie sans retard, le filtre n'absorbe que
+		-- les écarts à cette tendance (bosses, marches). Sans elle, le retard saturait en descente rapide et la
+		-- borne transmettait chaque marche entière.
+		cam.vyS = smooth(cam.vyS, clamp(num(s.vel and s.vel.Y, 0), -200, 200), p.verticalTrendRate or 3, dt)
+		cam.focusY += cam.vyS * dt
 		cam.focusY = smooth(cam.focusY, posY, if grounded then (p.verticalRate or 12) else (p.verticalAirRate or 12), dt)
 		cam.focusY = clamp(cam.focusY, posY - maxLag, posY + maxLag)
 		focusLift = cam.focusY - posY

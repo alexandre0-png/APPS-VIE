@@ -250,7 +250,10 @@ function M.physics(w, dt)
 				st.fell += pos.Y - ny
 				M.setCharacterCFrame(w, pl, CFrame.new(pos.X, ny, pos.Z) * (cf - cf.Position))
 				if ny < (server.services.Workspace.FallenPartsDestroyHeight or -500) then
-					w:note("personnage tombé sous FallenPartsDestroyHeight (chute dans le vide)", ("%s, apparu à %s"):format(P(pl).Name, tostring(rawget(pl, "_spawnedAt") and rawget(pl, "_spawnedAt").pos)))
+					w:note(
+						"personnage tombé sous FallenPartsDestroyHeight (chute dans le vide)",
+						("%s, apparu à %s"):format(P(pl).Name, tostring(rawget(pl, "_spawnedAt") and rawget(pl, "_spawnedAt").pos))
+					)
 					local hum = I.FindFirstChildOfClass(char, "Humanoid")
 					if hum then
 						hum.Health = 0
@@ -482,7 +485,7 @@ function M.blockedWaits(w)
 	local out = {}
 	for rec in w.waiting or {} do
 		if not rec.timeout and w.now - rec.t >= 5 then
-			table.insert(out, ("%s : %s:WaitForChild(\"%s\") depuis %.0f s (%s)"):format(rec.peer, E.fullName(rec.inst), rec.name, w.now - rec.t, rec.script and E.fullName(rec.script) or "?"))
+			table.insert(out, ('%s : %s:WaitForChild("%s") depuis %.0f s (%s)'):format(rec.peer, E.fullName(rec.inst), rec.name, w.now - rec.t, rec.script and E.fullName(rec.script) or "?"))
 		end
 	end
 	table.sort(out)

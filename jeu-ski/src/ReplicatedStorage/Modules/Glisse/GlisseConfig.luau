@@ -405,6 +405,7 @@ GlisseConfig.camera = {
 	airReturnTime = 0.5, -- s : retour du recul / de la hauteur / du tangage après une réception
 	-- Amortissement vertical (bosses, ruptures de pente) : le point visé suit la hauteur du skieur avec un retard borné
 	verticalRate = 9, -- 1/s au sol
+	verticalTrendRate = 3, -- 1/s : lissage de la vitesse verticale suivie sans retard (pente régulière)
 	verticalAirRate = 14, -- 1/s en l'air (le saut reste cadré)
 	verticalMaxLag = 2.0, -- studs : écart max entre le point visé et le skieur
 	verticalSnap = 30, -- studs : au-delà (téléportation), recalage immédiat
@@ -423,6 +424,7 @@ GlisseConfig.camera = {
 	occludeMinSize = 4, -- studs : en dessous (tronc, piquet), la caméra ne se rapproche pas
 	occludeRadius = 0.5, -- studs : rayon du lancer de sphère
 	enterBlendTime = 0.45, -- s : fondu depuis la caméra précédente à l'entrée en glisse (0 = coupure)
+	enterCutDistance = 60, -- studs : au-delà, pas de fondu d'entrée (téléportation)
 	fovRate = 3,
 	shakeAmount = 0.12, -- vibrations (neige bosselée, réception)
 	landShake = 0.5,
@@ -444,7 +446,6 @@ GlisseConfig.camera = {
 		yawSmoothTime = 0.4, -- cap plus posé
 		yawMaxSpeed = 2.2,
 		lookAheadTime = 0, -- aucune anticipation (la caméra ne bouge que si le skieur tourne)
-		verticalRate = 6,
 		liftUpRate = 14,
 		airReturnTime = 0.8,
 		liftDownRate = 2,

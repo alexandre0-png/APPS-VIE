@@ -98,4 +98,13 @@ for _, s in ipairs(spots) do
 	end
 	print(string.format("%-14s | %-22s | %-22s | %-22s | %-22s | %-22s", s[1], cells[1], cells[2], cells[3], cells[4], cells[5]))
 end
-print(string.format("moyenne triangles : avant %dk, q1 %dk, q2 %dk, q3 %dk, q4 %dk", sums.old // #spots // 1000, sums[1] // #spots // 1000, sums[2] // #spots // 1000, sums[3] // #spots // 1000, sums[4] // #spots // 1000))
+print(
+	string.format(
+		"moyenne triangles : avant %dk, q1 %dk, q2 %dk, q3 %dk, q4 %dk",
+		sums.old // #spots // 1000,
+		sums[1] // #spots // 1000,
+		sums[2] // #spots // 1000,
+		sums[3] // #spots // 1000,
+		sums[4] // #spots // 1000
+	)
+)

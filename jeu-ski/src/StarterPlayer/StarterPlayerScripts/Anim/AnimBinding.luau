@@ -9,6 +9,9 @@ local Kit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AnimK
 local Rig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AnimRig")) :: any
 local Takeover = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AnimTakeover")) :: any
 local AnimConfig = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("AnimConfig")) :: any
+local Handoff = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AnimHandoff")) :: any
+local LinkConfig = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("GlisseLink")) :: any
+local RunService = game:GetService("RunService")
 
 local AnimBinding = {}
 AnimBinding.__index = AnimBinding
@@ -105,9 +108,25 @@ local takeover = Takeover.new({
 })
 AnimBinding.takeover = takeover
 
+-- Passage de témoin entre systèmes (Shared/AnimHandoff) : un seul écrivain par image et par personnage, fondu au changement.
+-- Tous les systèmes écrivent en PreSimulation ; le compteur d'images avance en PostSimulation (après eux, avant l'image suivante).
+local handoff = Handoff.new(LinkConfig.handoff)
+local frameId, frameDt, frameCounted = 0, 1 / 60, false
+do
+	local ok = pcall(function()
+		RunService.PostSimulation:Connect(function(dt: number)
+			frameId += 1
+			frameDt = math.clamp(dt, 0, 0.1)
+		end)
+	end)
+	frameCounted = ok
+end
+AnimBinding.handoff = handoff
+
 -- Liaison ------------------------------------------------------------------------------------------------------------------
 -- Retourne nil si le personnage n'est pas un R15 complet (R6 : repli sur l'ancien rendu procédural).
-function AnimBinding.new(character: Model): any?
+-- system : "glisse", "foot", "scene", "emote" (fondu et arbitrage entre systèmes) ; nil = liaison isolée (aperçu boutique).
+function AnimBinding.new(character: Model, system: string?): any?
 	local motors = {}
 	local found = 0
 	for _, d in character:GetDescendants() do
@@ -129,6 +148,7 @@ function AnimBinding.new(character: Model): any?
 		character = character,
 		motors = motors,
 		pose = Kit.newPose(),
+		system = system,
 		rootScale = if scaleValue and scaleValue:IsA("NumberValue") then scaleValue.Value else 1,
 	}, AnimBinding)
 end
@@ -138,8 +158,17 @@ function AnimBinding:valid(): boolean
 	return m ~= nil and m.Parent ~= nil
 end
 
--- Écrit une pose AnimKit dans les Motor6D.
-function AnimBinding:write(pose: any)
+-- Écrit une pose AnimKit dans les Motor6D. Retourne false (rien d'écrit) si un autre système a déjà écrit ce personnage
+-- pendant cette image ; au changement de système, la pose est fondue depuis la dernière pose écrite (modifiée sur place).
+function AnimBinding:write(pose: any): boolean
+	if self.system then
+		if not frameCounted then
+			frameId += 1 -- pas de signal d'image (moteur de test) : l'arbitrage par image est neutralisé, le fondu reste actif
+		end
+		if not Handoff.write(handoff, self.character, self.system, frameId, os.clock(), pose, frameDt) then
+			return false
+		end
+	end
 	local q, p = pose.q, pose.p
 	local rs = self.rootScale
 	for j = 1, 15 do
@@ -153,6 +182,7 @@ function AnimBinding:write(pose: any)
 			end
 		end
 	end
+	return true
 end
 
 function AnimBinding:acquire()

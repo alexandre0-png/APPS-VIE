@@ -93,9 +93,9 @@ Calcul dans `Modules/Glisse/GlisseCameraMath` (pur, mesuré hors ligne) ; `Start
 | Recul et FOV selon la vitesse | inchangé (recul 12 → 19 studs, FOV 70 → 84°) | `baseDistance`, `distancePerSpeed`, `maxDistance`, `fovKick`, `fovRate` |
 | Anticipation du virage | le regard précède le cap : taux de lacet × 0,22 s, borné à 12°, lissé ; nul sous 12 studs/s | `lookAheadTime`, `lookAheadMax`, `lookAheadRate`, `lookAheadMinSpeed` |
 | Cap sans à-coup | ressort critique à vitesse angulaire bornée (3,2 rad/s) au lieu d'un filtre du premier ordre ; cible continue au seuil de vitesse | `yawSmoothTime`, `yawMaxSpeed` |
-| Amortissement des bosses | le point visé suit la hauteur du skieur avec un retard borné à 2 studs (9/s au sol, 14/s en l'air) | `verticalRate`, `verticalAirRate`, `verticalMaxLag` |
+| Amortissement des bosses | le point visé suit la tendance de la pente (vitesse verticale lissée) sans retard et n'amortit que les écarts (bosses, marches), retard borné à 2 studs | `verticalRate`, `verticalAirRate`, `verticalTrendRate`, `verticalMaxLag` |
 | Jamais dans le terrain | la caméra est **relevée** au-dessus du relief (3 rayons verticaux par image : caméra et 2 points du rayon de visée), garde visée 3 studs, plancher dur 1,2 stud à chaque image | `groundClearance`, `hardClearance`, `liftUpRate`, `liftDownRate` |
-| Obstacles (arbres, bâtiments) | lancer de sphère skieur → caméra : rapprochement immédiat, retour à 10 studs/s ; obstacle fin (moins de 4 studs : tronc, piquet, barrière) ignoré | `occludeMargin`, `occludeReleaseSpeed`, `occludeMinSize`, `occludeRadius`, `minDistance` |
+| Obstacles (bâtiments, structures) | lancer de sphère skieur → caméra : rapprochement immédiat, retour à 10 studs/s ; obstacle fin (moins de 4 studs : tronc, piquet, barrière) ignoré | `occludeMargin`, `occludeReleaseSpeed`, `occludeMinSize`, `occludeRadius`, `minDistance` |
 | Retour doux après un saut | recul, hauteur et tangage reviennent en rampe sur 0,5 s au lieu de retomber à la réception | `airReturnTime` |
 | Retour doux après une chute | cap figé pendant la chute (la vitesse angulaire s'éteint), puis recalage 2,5× plus lent pendant 0,8 s | `settleTime`, `settleSlow` |
 | Entrée en glisse | fondu en S de 0,45 s depuis la caméra précédente (à pied, scène) | `enterBlendTime` |
@@ -108,8 +108,8 @@ Direction de visée (cap + tangage) dérivée image par image ; relief = champ d
 |---|---|---|---|---|---|---|---|
 | origine | 2,23 | 44,2 | 4,5 | 69 | 2,41 | 0 % | 11,5° |
 | origine, confort | 2,23 | 40,1 | 4,4 | 57 | 2,35 | 0 % | 11,5° |
-| actuelle | 2,04 | 11,4 | 3,5 | 14 | 3,42 | 0 % | 11,0° |
-| actuelle, confort | 1,49 | 7,4 | 2,0 | 6 | 3,97 | 0 % | 12,4° |
+| actuelle | 2,04 | 11,4 | 3,5 | 14 | 3,10 | 0 % | 11,0° |
+| actuelle, confort | 1,49 | 7,4 | 2,0 | 6 | 3,20 | 0 % | 12,4° |
 
 Lecture : les pics d'origine venaient de la réception (tangage qui retombe d'un coup, 27 à 38 rad/s² à chaque saut) et des demi-tours à basse vitesse (saut de cible à 2 studs/s). L'à-coup moyen est divisé par 5 (par 10 en confort). Le pic restant (35 rad/s²) est un relèvement au-dessus du relief pendant un pivot sur place du débutant dans la noire.
 L'anticipation coûte un peu de mouvement (ω au 99e centile 0,95 → 1,05 rad/s) pour 0,6° de regard en plus vers la sortie : gain faible sur ces pistes peu sinueuses, à juger en jeu.
@@ -118,10 +118,11 @@ Courbes : `assets/apercu/ressenti/camera_stabilite.png`, `camera_descente.png`. 
 **Constat honnête** : l'ancienne caméra n'était jamais dans le relief (0 % des images sur ces descentes ; mesures refaites après les correctifs de freinage, qui ont supprimé les rares chutes où elle y entrait) ni écrasée contre le skieur (0 %) sur ces pistes ; le gain mesurable est la stabilité, pas le placement. Les arbres et bâtiments ne sont pas dans le banc : la règle d'obstacle est testée en logique, pas en situation.
 
 ### Ce que seul Studio peut juger (caméra)
-1. Forêt : la caméra traverse-t-elle des feuillages (pièces larges → rapprochement) ou pompe-t-elle entre deux arbres ? Régler `occludeMinSize` et `occludeReleaseSpeed`.
+1. Forêt : les arbres (`ForestClient`) et le décor (`DecorLoader`) sont en `CanQuery = false`, donc invisibles aux lancers : la caméra les traverse sans se rapprocher. À juger : est-ce gênant ? Si oui, il faut rendre les troncs interrogeables (coût) ; `occludeMinSize` ne règle que les pièces interrogeables.
 2. Le terrain Roblox est en voxels de 4 studs : la garde réelle diffère du champ de hauteur du banc ; vérifier dans les couloirs raides.
 3. Anticipation : aide-t-elle ou donne-t-elle le tournis ? (`lookAheadTime` à 0 pour la couper.)
-4. Le skieur est environ 1,4 stud plus bas dans l'image à 60 studs/s (retard vertical) : voulu pour voir devant, à confirmer.
+4. Seul le Terrain compte comme relief pour le relèvement (un toit ou un pont sous la caméra ne la soulève pas) ; les bâtiments passent par le lancer de sphère. Vérifier au village et près des chalets.
+5. Limites connues, gardées comme `H.known` dans `tests/glisse_camera_edges.luau` : une falaise verticale du terrain sous la caméra la relève en une image (plancher dur) ; un mur à moins de 3,8 studs du skieur laisse la caméra derrière lui (distance minimale de 3 studs).
 5. Sortie de glisse (glisse → à pied) : la caméra Roblox reprend sans fondu.
 6. Coût : 3 rayons + 1 lancer de sphère par image, à mesurer sur mobile.
 
