@@ -158,7 +158,7 @@ function CameraMath.update(cam: any, cfg: any, s: any, reduced: boolean, dt: num
 		local d = wrapAngle(velYaw - sYaw)
 		-- marche arrière : près du demi-tour, le côté déjà choisi est gardé (sinon une vitesse latérale infime
 		-- fait basculer la caméra d'un côté à l'autre)
-		if math.abs(d) > 2.6 then
+		if grounded and math.abs(d) > 2.6 then
 			if cam.backSide ~= 0 then
 				d = cam.backSide * math.abs(d)
 			else
