@@ -169,7 +169,7 @@ function SignBuilder.buildTrack(prep: any, root: Folder)
 		local trailModel = if sign.kind == "trail" then SignPlan.trailModel(track.difficulty) else nil
 		local model
 		if trailModel then
-			model = SignBuilder.makeTrail(group, sign.id, pos, upstream, trailModel, text, sign.labelKey, sub or "", color)
+			model = SignBuilder.makeTrail(group, sign.id, pos, upstream, trailModel, text, sign.labelKey, prefix, sub or "", color)
 		else
 			model = SignBuilder.make(group, sign.id, pos, upstream, text, sub, color, if sign.kind == "hazard" then Color3.new(0, 0, 0) else nil, sign.labelKey, prefix)
 		end
