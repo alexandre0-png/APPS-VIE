@@ -160,3 +160,5 @@ Leviers si la mémoire ou le débit de remplissage posent problème, du moins co
 2. Retirer une variante de `Config/Materials.luau` et relancer `gen_material_project.py` : la pièce retombe sur le matériau d'origine.
 3. `WorldField.Relief.enabled = false` : terrain d'avant, aucune autre conséquence.
 4. `Ambiences.SkyTextures = {}` : ciel par défaut.
+
+Lot 3 (même date) : conifères v3 = 10 à 19 % de triangles EN MOINS par arbre et par LOD (`PerfBudget.Tris` à jour) ; neige des toits = + 530 à 592 triangles et + 1 pièce sur 12 bâtiments (environ + 7 000 triangles au total si tous sont visibles, soit moins de deux épicéas LOD0) ; patine = 0. Bilan estimé : triangles de la scène en baisse dès qu'une dizaine d'arbres LOD0 sont à l'écran. Non mesuré.

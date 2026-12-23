@@ -132,6 +132,13 @@ Voir `CHECKLIST-TEST-STUDIO.md` § 18. Incertitudes principales :
 | Faces du ciel sans couture ni face retournée | 65 % | couture visible → permuter dans `sky_upload_ski.py` / `Ambiences.SkyTextures` |
 | Coût nul par image | 80 % | chute de fps → voir PERF.md, retirer les variantes les moins visibles |
 
+## 8bis. Lot 3 : végétation, toits, patine
+
+- **Conifères v3** (`assets/src/make_trees_v3.py`, `assets/fbx_v3/`, planche `arbres.jpg`) : Spruce_D/E/F, Fir_A, Sapling_Spruce × 3 LOD. Rameaux retombants à ramilles, coussins de neige sur le dessus, tronc à empattement. Mêmes noms, mêmes dimensions, 10 à 19 % de triangles en moins. Reste stylisé de près (ramilles en triangles, pas d'alpha possible) ; LOD2 grossier, prévu pour le lointain.
+- **Neige des toits** (`assets/src/retouche_neige_toits.py`, `assets/fbx_v4/`, planche `toits.jpg`) : 12 bâtiments (Chalet_A/B/C, Hotel_A/B, Restaurant_Terrasse, Gondola_StationBottom/Top, Lodge_VIP, Refuge_Sommet, Mazot_A/B). La dalle est remplacée par des plaques irrégulières (toit à nu 50 à 53 %, versant chargé / versant soufflé, faîtage et tour de cheminée dégagés, corniches à l'égout) et des stalactites (`Glace__CFE3F2`, 8 à 14 par modèle). Les autres pièces sont identiques au sommet près. + 530 à 592 triangles par bâtiment ; boîte englobante à ±0,25 stud. La source des bâtiments (`lib_ski.py`) est absente du dépôt : le script retouche les FBX, il ne les régénère pas. Non traités : Shop_Rental, Office_Pistes, Ecole_Ski (même dalle).
+- **Patine** (`DecorMaterials.Patina`) : laques très saturées des pylônes, cabines, sièges, dameuse ramenées de 30 % vers leur gris et assombries de 10 %. Piquets, balises et panneaux intacts. Numéros de pylônes : non faits.
+- **Repli** : `assets/models/ids.json` garde l'ancien id de chaque modèle refait (`prev`) ; pour revenir en arrière, remettre `prev` dans `id` et relancer `gen_decor_assets.py`.
+
 ## 9. Limites connues
 
 - Massifs lointains du ciel : chaîne continue avec perspective aérienne, mais sommets encore trop tabulaires (relief procédural). Acceptable derrière la brume ; à refaire si cela se voit en jeu.

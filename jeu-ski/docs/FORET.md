@@ -18,10 +18,10 @@ Espacement 9–24 studs par grille de cellules de 16. Sous-bois (arbustes, rondi
 ## Modèles (FBX → Open Cloud, ids dans `assets/models/ids.json`, config `Config/DecorAssets.luau`)
 | Modèle | LOD0 tris | LOD1 | LOD2 | Dim. (studs) | Bande |
 |---|---|---|---|---|---|
-| Tree_Spruce_D | 6872 | 1916 | 920 | 14×35×13 | vallée/mi-pente |
-| Tree_Spruce_E | 4132 | 1392 | 676 | 12×22×13 | mi-pente |
-| Tree_Spruce_F | 9128 | 2356 | 1096 | 15×39×16 | vallée (grand) |
-| Tree_Fir_A | 5168 | 1496 | 680 | 11×31×12 | mi-pente |
+| Tree_Spruce_D | 5909 | 1631 | 823 | 14×35×13 | vallée/mi-pente |
+| Tree_Spruce_E | 3479 | 1163 | 599 | 12×22×13 | mi-pente |
+| Tree_Spruce_F | 7665 | 2051 | 883 | 15×39×16 | vallée (grand) |
+| Tree_Fir_A | 4217 | 1217 | 589 | 11×31×12 | mi-pente |
 | Sapling_Spruce | 1712 | 676 | 552 | 6×10×6 | lisière haute |
 | Tree_Pine_A | 1094 | 270 | 270 | 18×30×16 | basse altitude |
 | Tree_Birch_A/B | 792 | 288 | 288 | 16×25 / 14×20 | vallée (feuillus nus d'hiver) |
@@ -30,6 +30,8 @@ Espacement 9–24 studs par grille de cellules de 16. Sous-bois (arbustes, rondi
 | Bosquet_A/B/C | 4490–7162 | | | ~35×38×35 | groupes de 5–7 arbres en un modèle (lointain / remplissage) |
 
 Neige déposée branche par branche, verticilles d'épicéa non uniformes, troncs visibles dans le bas. Teinte en jeu par suffixe hex du nom de pièce (Roblox ignore les couleurs FBX).
+
+Conifères v3 (2026-12-23, `assets/src/make_trees_v3.py`, `assets/fbx_v3/`) : Spruce_D/E/F, Fir_A et Sapling_Spruce refaits (rameaux retombants à ramilles, coussins de neige sur le dessus, tronc à empattement), mêmes noms, mêmes dimensions, 10 à 19 % de triangles en moins. Anciens ids gardés dans `assets/models/ids.json` (`prev`). Planche : `assets/apercu/realisme/arbres.jpg`. Non vus en Studio.
 
 ## LOD (`ForestPlan.modelFor(cfg, model, distance)`)
 Valeurs de base dans `Config/Forest.luau` (LOD0 < 260 studs, LOD1 < 620, LOD2 < 1 500), utilisées par les tests du plan. Le CLIENT utilise des seuils par qualité (`Config/PerfBudget.Forest`, `PerfKit.forestLodCfg`) : LOD1 de 45 à 100 studs, LOD2 de 90 à 150 studs ; aucun LOD0 de plus de 6 k triangles au-delà de 100 studs ; LOD0 plafonné (12 / 24 / 50 / 120 éléments). Rayon, plafond d'éléments, plafond de triangles estimés : voir `docs/PERF.md`.

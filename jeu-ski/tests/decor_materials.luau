@@ -99,6 +99,8 @@ H.test("règles : cas types (chalet, hôtel, gare, pylône, cabine, arbre, roche
 	H.eq(v, "Ski_Acier", "clé à tiret")
 	m, v = r("Gondola_Cabin", "Pare-chocs__1C1C1E")
 	H.eq(v, "Ski_Caoutchouc")
+	m, v = r("Chalet_A", "Glace__CFE3F2")
+	H.eq(v, "Ski_Glace", "stalactites de rive")
 	H.eq(DecorMaterials.resolve("Hotel_A", "Murs__D2B48C__"), nil, "suffixe vide refusé")
 	H.eq(DecorMaterials.resolve("Hotel_A", "Murs__D2B48C_x"), nil)
 	m, v = r("Mazot_A", "Pied__8A857E")
@@ -124,7 +126,7 @@ end)
 H.test("tous les FBX du jeu : chaque pièce nommée Clé__RRGGBB reçoit un matériau, variantes toutes au catalogue", function()
 	local total, resolved, missing = 0, 0, {}
 	local seen: { [string]: boolean } = {}
-	for _, dir in ipairs({ "assets/fbx", "assets/fbx_v2" }) do
+	for _, dir in ipairs({ "assets/fbx", "assets/fbx_v2", "assets/fbx_v3", "assets/fbx_v4" }) do
 		for _, f in ipairs(fs.readDir(dir)) do
 			if string.sub(f, -4) == ".fbx" then
 				local model = string.gsub(string.sub(f, 1, -5), "_LOD%d$", "")
@@ -172,6 +174,20 @@ H.test("teinte de forêt : bornée, déterministe, étalement conforme à la con
 	local a1, a2, a3 = DecorMaterials.forestTint(44, 90, 68, 0.3, 0.7, cfg)
 	local b1, b2, b3 = DecorMaterials.forestTint(44, 90, 68, 0.3, 0.7, cfg)
 	H.ok(a1 == b1 and a2 == b2 and a3 == b3)
+end)
+
+H.test("patine : rouges vifs du matériel désaturés et assombris, teinte conservée, signalisation de piste intacte", function()
+	local look = DecorMaterials.resolve("Pylon_Lift_A", "Mat__C23127") :: any
+	H.eq(look.variant, "Ski_Peinture")
+	local c = look.color
+	H.ok(c ~= nil and c[1] < 0xC2 and c[1] > c[2] + 60 and c[2] > 0x31, "rouge patiné : " .. table.concat(c or {}, ","))
+	H.ok(c[1] - math.min(c[2], c[3]) < 0xC2 - 0x27, "saturation réduite")
+	local pole = DecorMaterials.resolve("Pole_Marker", "Pointe__E8701F") :: any
+	H.eq(pole.color, nil, "piquet : couleur de sécurité intacte")
+	local grey = DecorMaterials.resolve("Gondola_Cabin", "Toit__E9ECEF") :: any
+	H.eq(grey.color, nil, "teinte peu saturée inchangée")
+	local r, g, b = DecorMaterials.patina(200, 30, 30, DecorMaterials.Patina)
+	H.ok(r > g and g == b and r <= 255 and g >= 0)
 end)
 
 H.test("indice de teinte : tirage uniforme (aucune teinte sous 15 % ni au-dessus de 35 % sur 4), déterministe", function()
