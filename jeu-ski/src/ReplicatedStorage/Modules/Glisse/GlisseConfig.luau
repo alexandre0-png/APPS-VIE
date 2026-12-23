@@ -39,16 +39,16 @@ GlisseConfig.disciplines = {
 		stance = 0, -- rotation du corps par rapport à la trajectoire (rad) : face à la pente
 		frictionMult = 1.0,
 		dragK = 0.0062, -- traînée au sol (k·v²)
-		tuckDrag = 0.58, -- multiplicateur de traînée en position de recherche de vitesse
+		tuckDrag = 0.34, -- multiplicateur de traînée en position de recherche de vitesse (levier de vitesse de l'expert)
 		tuckTurnMult = 0.6, -- virages moins forts en recherche de vitesse
 		pushAccel = 26, -- poussée des bâtons / pas de patineur (studs/s²)
 		pushMaxSpeed = 24, -- au-delà, la poussée ne sert plus
 		walkSpeed = 8, -- marche / pas de canard (anti-blocage sur le plat et en montée), touche avant
 		walkAccel = 20,
 		walkMaxSlope = 16, -- pente max franchissable en marchant (degrés)
-		maxYawRate = 3.6, -- pivot maximal à basse vitesse (rad/s)
-		maxLatAccel = 150, -- accélération latérale max en virage (définit le rayon mini à haute vitesse)
-		carveLatAccelBonus = 1.35, -- multiplicateur d'accélération latérale quand la carre est bien engagée
+		maxYawRate = 2.6, -- pivot maximal à basse vitesse (rad/s) ; 150°/s : vif sans tête-à-queue sur une touche tenue
+		maxLatAccel = 125, -- accélération latérale max en virage (définit le rayon mini à haute vitesse)
+		carveLatAccelBonus = 1.3, -- multiplicateur d'accélération latérale quand la carre est bien engagée
 		edgeRate = 7.0, -- vitesse de prise de carre (unités/s), presque immédiate
 		edgeSwitchPenalty = 0.0, -- pas de temps mort entre deux carres
 		gripFlat = 5.0, -- adhérence latérale skis à plat (deux carres)
@@ -60,12 +60,17 @@ GlisseConfig.disciplines = {
 		skidEff = 0.05, -- rendement en dérapage (freinage)
 		skidMinSpeed = 18, -- sous cette vitesse, le frein = chasse-neige
 		skidMaxAngle = math.rad(78), -- angle de dérapage (dérapage-arrêt)
-		skidDecel = 52, -- décélération latérale en dérapage (studs/s²)
+		skidDecel = 66, -- décélération latérale en dérapage (studs/s²) ; 0,55 g de glisse : s'arrête jusqu'à ~30° de pente
 		skidRate = 6.0, -- vitesse de mise en dérapage (rad/s)
 		skidReturnRate = 5.0,
 		skidAlignRate = 3.0, -- réalignement de la trajectoire voulue sur la vitesse pendant un dérapage
 		plowDecel = 22, -- chasse-neige (studs/s²)
 		plowTurnMult = 0.7,
+		skidLongDecel = 32, -- studs/s² : freinage de la vitesse restée dans l'axe pendant un dérapage (× frein)
+		skidFullAt = 0.85, -- part de dérapage à partir de laquelle les carres ont entièrement décroché
+		skidSteerCut = 0.8, -- part du virage retirée en dérapage-frein à fond
+		brakeHoldSpeed = 18, -- sous cette vitesse, frein franc = arrêt tenu (carres en travers), voir GlissePhysics
+		brakeHoldDecel = 70, -- studs/s² : tient jusqu'à ~33° sur neige damée (120 × sin 33° ≈ 65 + frottement)
 		toeTurnMult = 1.0,
 		heelTurnMult = 1.0,
 		sinkMult = 1.0, -- sensibilité à l'enfoncement en neige molle
@@ -94,15 +99,15 @@ GlisseConfig.disciplines = {
 		stance = math.rad(90), -- de profil
 		frictionMult = 1.08, -- semelle plus large : un peu plus de frottement sur neige dure
 		dragK = 0.0068,
-		tuckDrag = 0.8,
+		tuckDrag = 0.55,
 		tuckTurnMult = 0.75,
-		pushAccel = 9, -- pas de bâtons : poussée faible (pied libre)
-		pushMaxSpeed = 12,
+		pushAccel = 12, -- pas de bâtons : poussée faible (pied libre)
+		pushMaxSpeed = 14,
 		walkSpeed = 6, -- planche : pied libre, plus lent
 		walkAccel = 14,
 		walkMaxSlope = 12,
-		maxYawRate = 2.8,
-		maxLatAccel = 135,
+		maxYawRate = 2.2,
+		maxLatAccel = 115,
 		carveLatAccelBonus = 1.2,
 		edgeRate = 3.2, -- transition de carre lente : flottement à plat entre deux virages
 		edgeSwitchPenalty = 0.35, -- adhérence réduite pendant le passage d'une carre à l'autre
@@ -115,12 +120,17 @@ GlisseConfig.disciplines = {
 		skidEff = 0.03,
 		skidMinSpeed = 0, -- dérapage latéral à toute vitesse
 		skidMaxAngle = math.rad(86),
-		skidDecel = 62, -- le dérapage latéral freine plus fort qu'au ski
+		skidDecel = 80, -- le dérapage latéral freine plus fort qu'au ski
 		skidRate = 4.5,
 		skidReturnRate = 3.5,
 		skidAlignRate = 2.4,
 		plowDecel = 0, -- pas de chasse-neige
 		plowTurnMult = 1.0,
+		skidLongDecel = 90, -- studs/s² : freinage de la vitesse restée dans l'axe pendant un dérapage (× frein)
+		skidFullAt = 0.85, -- part de dérapage à partir de laquelle les carres ont entièrement décroché
+		skidSteerCut = 0.8, -- part du virage retirée en dérapage-frein à fond
+		brakeHoldSpeed = 14, -- arrêt tenu (voir ski)
+		brakeHoldDecel = 70,
 		toeTurnMult = 1.12, -- virage frontside plus franc
 		heelTurnMult = 0.9, -- backside plus large
 		sinkMult = 0.55, -- portance en poudreuse
@@ -300,31 +310,70 @@ GlisseConfig.crash = {
 	graceMult = 2.0,
 }
 
--- Assistance débutant (facultative, désactivée par défaut, réglable par le joueur) -----------------
+-- Assistance (facultative, réglage du menu Ski_Assist : off / light / strong ; « light » par défaut dans Config/UI) --
+-- UN JEU DE PARAMÈTRES PAR NIVEAU, lisible tel quel. Un niveau numérique intermédiaire (0..1, compatibilité) est
+-- interpolé linéairement entre les deux niveaux qui l'encadrent (GlissePhysics.assistValue, GlisseInput).
+-- Règle d'équité (testée par tests/glisse_ressenti.luau) : une aide ne donne JAMAIS de vitesse. Elle tolère plus
+-- (chocs, réceptions), stabilise (pivot moins vif, récupération) et plafonne la vitesse ; elle n'ajoute ni poussée ni
+-- rendement. Réglages mesurés par le banc de ressenti : docs/RESSENTI_GLISSE.md.
+local ASSIST_SPEED_CAP = 70 -- studs/s : plafond ENTIER dès qu'une aide est active (56 % de world.maxSpeed)
+local ASSIST_FLIP_ALIGN = 3.0 -- rad/s : rappel du salto vers la position debout au niveau « strong »
 GlisseConfig.assist = {
 	enabledByDefault = false,
-	-- réglage du menu (attribut joueur Ski_Assist) -> niveau 0..1 ; chaque aide est interpolée (1 = valeurs ci-dessous)
+	-- réglage du menu (attribut joueur Ski_Assist) -> niveau 0..1
 	levels = { off = 0, light = 0.5, strong = 1 },
-	speedCap = 70,
-	stabilityRecoverMult = 2.0,
-	crashThresholdMult = 1.5, -- impacts tolérés ×1,5
-	landYawMult = 1.4,
-	airAutoAlign = 4.0, -- réaligne la planche/les skis sur la trajectoire en l'air (rad/s) si aucun virage demandé
-	steerRampMult = 0.7, -- virages au clavier plus progressifs
-	carveHelp = 0.15, -- rendement de carving ajouté
-	airFlipAlign = 3.0, -- salto relâché : retour vers la position debout la plus proche (rad/s)
+	speedCap = ASSIST_SPEED_CAP, -- plafond le plus haut de tous les niveaux aidés (lu par les tests et le grind)
+	airFlipAlign = ASSIST_FLIP_ALIGN, -- valeur la plus forte (lue par FreestyleValidator : salto atteignable)
+	byLevel = {
+		-- Sans aide : valeurs neutres (aucun effet).
+		off = {
+			stabilityRecoverMult = 1.0, -- × récupération de stabilité
+			crashThresholdMult = 1.0, -- × impacts tolérés avant chute
+			landYawMult = 1.0, -- × désalignement toléré à la réception
+			airAutoAlign = 0, -- rad/s : réalignement aérien automatique sur la trajectoire
+			airFlipAlign = 0, -- rad/s : salto relâché ramené debout
+			steerRampMult = 1.0, -- × montée du virage au clavier
+			turnRateMult = 1.0, -- × pivot maximal (lacet)
+			carveHelp = 0, -- rendement de carving ajouté : toujours 0 (ce serait un avantage de vitesse)
+		},
+		-- Légère (par défaut) : mêmes sensations, un peu plus de marge. Plafond de vitesse entier.
+		light = {
+			speedCap = ASSIST_SPEED_CAP,
+			stabilityRecoverMult = 1.5,
+			crashThresholdMult = 1.25,
+			landYawMult = 1.2,
+			airAutoAlign = 2.0,
+			airFlipAlign = 1.5,
+			steerRampMult = 0.9,
+			turnRateMult = 0.85,
+			carveHelp = 0,
+		},
+		-- Forte (débutant) : pivot nettement moins vif (une touche tenue trop longtemps ne fait plus faire demi-tour),
+		-- chocs et réceptions très tolérés, réalignement aérien.
+		strong = {
+			speedCap = ASSIST_SPEED_CAP,
+			stabilityRecoverMult = 2.0,
+			crashThresholdMult = 1.5,
+			landYawMult = 1.4,
+			airAutoAlign = 4.0,
+			airFlipAlign = ASSIST_FLIP_ALIGN,
+			steerRampMult = 0.8,
+			turnRateMult = 0.6,
+			carveHelp = 0,
+		},
+	},
 }
 
 -- Commandes ------------------------------------------------------------------------------------------
 GlisseConfig.input = {
-	keyboardSteerRampUp = 2.6, -- intensité de virage gagnée par seconde au clavier (tapoter = petit virage)
+	keyboardSteerRampUp = 5.0, -- intensité de virage gagnée par seconde au clavier (tapoter 0,1 s = demi-virage)
 	keyboardSteerReturn = 7.0, -- retour au centre
 	keyboardAxisRamp = 5.0, -- montée de la recherche de vitesse / du frein au clavier
 	analogDeadzone = 0.12,
 	analogExpo = 1.5, -- courbe de réponse (1 = linéaire)
 	touchDeadzone = 0.15,
 	touchJoystickRadius = 70, -- pixels
-	steerSmoothing = 14, -- lissage final de toutes les sources (1/s)
+	steerSmoothing = 20, -- lissage final de toutes les sources (1/s) : constante de temps 50 ms
 }
 
 -- Caméra ----------------------------------------------------------------------------------------------
@@ -341,8 +390,39 @@ GlisseConfig.camera = {
 	fovKick = 14, -- FOV ajouté à vitesse max
 	rollFactor = 0.45, -- part du roulis du skieur reprise par la caméra
 	maxRoll = math.rad(9),
-	followRate = 7, -- poursuite de la position (1/s)
-	yawRate = 4.5, -- poursuite de la direction
+	followRate = 7, -- poursuite de la distance, du roulis et de la hauteur (1/s)
+	-- Cap : ressort critique (vitesse et accélération angulaires bornées, aucun à-coup quand la cible saute)
+	yawSmoothTime = 0.28, -- s : temps de réponse du cap (plus grand = caméra plus posée, plus de retard en virage)
+	yawMaxSpeed = 3.2, -- rad/s : vitesse angulaire max de la caméra (le pivot max du skieur est 2,6)
+	-- Anticipation du virage : le regard précède le cap vers la sortie (taux de lacet × temps, borné)
+	lookAheadTime = 0.22, -- s
+	lookAheadMax = math.rad(12),
+	lookAheadRate = 5, -- 1/s : lissage de l'anticipation
+	lookAheadMinSpeed = 12, -- studs/s : en dessous, pas d'anticipation (pivot sur place)
+	-- Retour doux après un relevé ou une réception : le cap se recale plus lentement pendant settleTime
+	settleTime = 0.8, -- s
+	settleSlow = 1.5, -- temps de réponse du cap × (1 + settleSlow) au début du retour
+	airReturnTime = 0.5, -- s : retour du recul / de la hauteur / du tangage après une réception
+	-- Amortissement vertical (bosses, ruptures de pente) : le point visé suit la hauteur du skieur avec un retard borné
+	verticalRate = 9, -- 1/s au sol
+	verticalAirRate = 14, -- 1/s en l'air (le saut reste cadré)
+	verticalMaxLag = 2.0, -- studs : écart max entre le point visé et le skieur
+	verticalSnap = 30, -- studs : au-delà (téléportation), recalage immédiat
+	-- Relief : la caméra est relevée au-dessus du sol (jamais dans le terrain), pas collée au skieur
+	groundClearance = 3.0, -- studs au-dessus du relief (visé, lissé)
+	hardClearance = 1.2, -- studs : plancher garanti à chaque image
+	liftUpRate = 20, -- 1/s : montée
+	liftDownRate = 3, -- 1/s : redescente
+	maxLift = 30, -- studs
+	groundProbeUp = 8, -- studs : départ du rayon vertical au-dessus de la caméra
+	groundProbeDown = 60, -- studs : portée du rayon vertical
+	-- Obstacles (arbres, bâtiments) : rapprochement immédiat, retour lent ; obstacle fin ignoré
+	minDistance = 3, -- studs
+	occludeMargin = 0.8, -- studs devant l'obstacle
+	occludeReleaseSpeed = 10, -- studs/s : retour à la distance normale
+	occludeMinSize = 4, -- studs : en dessous (tronc, piquet), la caméra ne se rapproche pas
+	occludeRadius = 0.5, -- studs : rayon du lancer de sphère
+	enterBlendTime = 0.45, -- s : fondu depuis la caméra précédente à l'entrée en glisse (0 = coupure)
 	fovRate = 3,
 	shakeAmount = 0.12, -- vibrations (neige bosselée, réception)
 	landShake = 0.5,
@@ -361,6 +441,13 @@ GlisseConfig.camera = {
 		landShake = 0,
 		speedShake = 0,
 		followRate = 5,
+		yawSmoothTime = 0.4, -- cap plus posé
+		yawMaxSpeed = 2.2,
+		lookAheadTime = 0, -- aucune anticipation (la caméra ne bouge que si le skieur tourne)
+		verticalRate = 6,
+		liftUpRate = 14,
+		airReturnTime = 0.8,
+		liftDownRate = 2,
 	},
 }
 

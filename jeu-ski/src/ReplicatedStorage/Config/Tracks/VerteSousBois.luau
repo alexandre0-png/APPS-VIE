@@ -57,6 +57,6 @@ return {
 		{ id = "allCheckpoints", kind = "checkpoints" },
 		{ id = "medal", kind = "time" },
 	},
-	medals = { gold = 18, silver = 21, bronze = 29 }, -- or = ski simulé + 5 %, argent = moyenne + 15 %, bronze = moyenne + 60 %
+	medals = { gold = 17, silver = 21, bronze = 29 }, -- or = ski simulé + 5 %, argent = moyenne + 15 %, bronze = moyenne + 60 %
 	reward = { key = "descent" },
 }

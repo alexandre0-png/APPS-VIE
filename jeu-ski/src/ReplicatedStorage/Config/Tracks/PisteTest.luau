@@ -96,7 +96,7 @@ return {
 		{ id = "allCheckpoints", kind = "checkpoints" },
 		{ id = "medal", kind = "time" }, -- seuils dans `medals`
 	},
-	medals = { gold = 26, silver = 31, bronze = 43 }, -- or = ski simulé + 5 %, argent = moyenne + 15 %, bronze = moyenne + 60 %
+	medals = { gold = 24, silver = 31, bronze = 43 }, -- or = ski simulé + 5 %, argent = moyenne + 15 %, bronze = moyenne + 60 %
 
 	-- Récompense : seule la clé est ici ; la valeur vit dans Config/Rewards (Économie), versée via Economy.grant (Technique).
 	reward = { key = "descent" },

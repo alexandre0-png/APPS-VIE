@@ -47,6 +47,28 @@ function GlisseInput.shapeAxis(x: number, deadzone: number, expo: number): numbe
 	return if x < 0 then -t else t
 end
 
+-- Multiplicateur de rampe clavier au niveau d'assistance k (0..1) : valeur du niveau du menu (cfg.assist.byLevel),
+-- interpolée linéairement entre les deux niveaux qui encadrent k (même règle que GlissePhysics.assistValue).
+local function assistRamp(cfg: any, k: number): number
+	local a = cfg.assist
+	local by, lv = a.byLevel, a.levels
+	if k <= 0 then
+		return by.off.steerRampMult or 1
+	end
+	local mid = lv.light
+	local lo, hi, t
+	if k <= mid then
+		lo, hi, t = by.off, by.light, if mid > 0 then k / mid else 1
+	else
+		lo, hi, t = by.light, by.strong, if lv.strong > mid then (k - mid) / (lv.strong - mid) else 1
+	end
+	local x, y = lo.steerRampMult or 1, hi.steerRampMult or 1
+	if t >= 1 then
+		return y
+	end
+	return x + (y - x) * t
+end
+
 function GlisseInput.new(cfg: any): any
 	return {
 		cfg = cfg,
@@ -71,7 +93,7 @@ function GlisseInput.update(state: any, raw: any, dt: number): any
 	local ramp = ic.keyboardSteerRampUp
 	-- assistance : booléen (pleine) ou niveau 0..1 (réglage off / light / strong)
 	local ak = if state.assist == true then 1 elseif type(state.assist) == "number" and state.assist == state.assist then clamp(state.assist, 0, 1) else 0
-	ramp *= 1 + (state.cfg.assist.steerRampMult - 1) * ak
+	ramp *= assistRamp(state.cfg, ak)
 	local movingOut = math.abs(kTarget) > math.abs(state.keySteer) and (kTarget == 0 or kTarget * state.keySteer >= 0)
 	local rate = if movingOut then ramp else ic.keyboardSteerReturn
 	state.keySteer = approach(state.keySteer, kTarget, rate * dt)

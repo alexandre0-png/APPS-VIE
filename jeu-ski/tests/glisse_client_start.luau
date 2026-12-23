@@ -308,6 +308,7 @@ local function boot(opts)
 	Workspace.CurrentCamera = camera
 	local ground = newInstance("Part", "Sol")
 	ground.Material = Enum.Material.Snow
+	ground.Size = Vector3.new(2048, 4, 2048) -- une Part a toujours une taille (lue par la caméra pour ignorer les obstacles fins)
 	ground.Parent = Workspace
 	local SLOPE = 0.3 -- y = SLOPE * z : descente vers -Z
 	function Workspace:Raycast(origin, dir)
