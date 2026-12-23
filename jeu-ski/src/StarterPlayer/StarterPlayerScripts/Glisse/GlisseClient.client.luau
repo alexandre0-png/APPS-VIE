@@ -92,6 +92,7 @@ local settings = {
 	sensitivity = 1,
 	particleScale = 1,
 	reduceEffects = false,
+	cameraShake = true, -- secousses de caméra ; coupées, la vibration de la manette l'est aussi (accessibilité)
 	wantRide = true, -- préférence du joueur (G / L3 / bouton)
 	riding = true, -- état effectif (faux si à pied, volontairement ou dans une zone sans glisse)
 }
@@ -705,6 +706,7 @@ local function readSettings()
 	settings.reduced = v.reduceCamera
 	camera.reduced = v.reduceCamera
 	camera.noShake = not v.cameraShake
+	settings.cameraShake = v.cameraShake ~= false
 	settings.turnAssist = v.turnAssist
 	inputState.turnAssist = v.turnAssist
 	settings.particleScale = v.particleScale

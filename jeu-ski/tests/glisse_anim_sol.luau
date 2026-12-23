@@ -14,6 +14,7 @@ local steps = { bank = 0, bankGround = 0, edge = 0, comp = 0, weight = 0 }
 local worstRun = { pen = 0, id = "" }
 local runs, finished = 0, 0
 local lipTake, lipWarn = 0, 0
+local lipStreaks, over30, over45, maxStep = 0, 0, 0, 0
 
 for _, track in ipairs(tracks) do
 	for _, disc in FB.DISCIPLINES do
@@ -33,6 +34,10 @@ for _, track in ipairs(tracks) do
 			end
 			lipTake += r.lip.takeoffs
 			lipWarn += r.lip.warned
+			lipStreaks += r.lip.streaks
+			over30 += r.after.over30
+			over45 += r.after.over45
+			maxStep = math.max(maxStep, r.after.maxJointStep)
 		end
 	end
 end
@@ -114,6 +119,17 @@ end)
 H.test("la lèvre est annoncée avant une part notable des décollages", function()
 	H.ok(lipTake >= 50, "décollages observés : " .. lipTake)
 	H.ok(lipWarn / lipTake >= 0.35, "part annoncée : " .. lipWarn / lipTake)
+end)
+
+H.test("lèvre : au plus 35 % des annonces ne sont suivies d'aucun décollage (deux recherches concordantes exigées)", function()
+	H.ok(lipStreaks >= 30, "annonces observées : " .. lipStreaks)
+	local falseShare = (lipStreaks - lipWarn) / lipStreaks
+	H.ok(falseShare <= 0.35, string.format("part d'annonces sans décollage : %.0f %% (%d annonces, %d suivies)", 100 * falseShare, lipStreaks, lipWarn))
+end)
+
+H.test("pose : aucune articulation de jambe ne tourne de plus de 45° en une image (réception, décollage, bosses)", function()
+	H.eq(over45, 0, string.format("images au-delà de 45° (pas max %.1f°)", maxStep))
+	H.ok(over30 <= 20, "images au-delà de 30° : " .. over30)
 end)
 
 H.finish("glisse_anim_sol")

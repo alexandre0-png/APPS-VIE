@@ -288,6 +288,25 @@ H.test("la normale de la racine n'est jamais filtrée pendant un salto (le serve
 	H.ok(worst < 1e-3, "écart de salto relu : " .. worst)
 end)
 
+H.test("la racine porte l'inclinaison lissée de la liaison (roulis), le décalage du matériel et la pose de chute", function()
+	local ctx = Physics.newContext(Config, V, "ski")
+	local st = Physics.newState(ctx, V.new(0, 10, 0), 0)
+	st.grounded, st.normal, st.vel, st.speed = true, V.new(0, 1, 0), V.new(0, 0, -40), 40
+	local link = Link.new()
+	link.bank = 0.5
+	local cf = RootPose.compose(TYPES, Physics, Link, LC, ctx, st, link, ROOT_OFFSET, 0, DT)
+	H.ok(math.abs(cf.UpVector.Y - math.cos(0.5)) < 1e-4, "roulis de la racine = link.bank : " .. cf.UpVector.Y)
+	H.ok(math.abs(math.abs(cf.UpVector.X) - math.sin(0.5)) < 1e-4, "inclinaison autour de l'axe d'avance")
+	H.ok((cf.Position - (st.pos + cf.UpVector * ROOT_OFFSET)).Magnitude < 1e-4, "décalage du matériel le long du haut du corps")
+	-- l'état physique n'est jamais modifié par la composition
+	H.eq(st.bank, 0, "st.bank intact")
+	H.eq(st.vel, V.new(0, 0, -40), "st.vel intact")
+	st.crashed = true
+	local fallen = RootPose.compose(TYPES, Physics, Link, LC, ctx, st, link, ROOT_OFFSET, 0, DT)
+	H.ok(math.abs(fallen.Position.Y - (st.pos.Y + LC.fall.lift)) < 1e-4, "chute : corps posé à fall.lift")
+	H.ok(fallen.UpVector.Y < 0.6, "chute : corps allongé (" .. fallen.UpVector.Y .. ")")
+end)
+
 -- Tricheurs : l'état montré est forgé ; la composition du client ne doit rien cacher au serveur -------------------------
 local CHEATS = {
 	{

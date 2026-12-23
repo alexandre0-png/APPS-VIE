@@ -63,6 +63,9 @@ local EVENTS = {
 	PlayerRemoving = true,
 	OnClientEvent = true,
 	PreSimulation = true,
+	PostSimulation = true,
+	AnimationPlayed = true,
+	LastInputTypeChanged = true,
 	Heartbeat = true,
 	RenderStepped = true,
 }
@@ -175,7 +178,9 @@ end
 function methods:Stop()
 	self.IsPlaying = false
 end
-function methods:Emit() end
+function methods:Emit(n)
+	rawset(self, "_emitted", (rawget(self, "_emitted") or 0) + (n or 0))
+end
 function methods:GetGuiInset()
 	return roblox.Vector2.new(0, 36), roblox.Vector2.zero
 end
@@ -358,6 +363,32 @@ local function boot(opts)
 		root.AssemblyMass = 10
 		root.AssemblyLinearVelocity = Vector3.zero
 		root.Parent = char
+		if opts.r15 then
+			-- les 15 Motor6D d'un R15 (noms d'AnimRig) : la liaison d'animation écrit leurs Transform
+			for _, name in
+				{
+					"Root",
+					"Waist",
+					"Neck",
+					"LeftShoulder",
+					"LeftElbow",
+					"LeftWrist",
+					"RightShoulder",
+					"RightElbow",
+					"RightWrist",
+					"LeftHip",
+					"LeftKnee",
+					"LeftAnkle",
+					"RightHip",
+					"RightKnee",
+					"RightAnkle",
+				}
+			do
+				local m = newInstance("Motor6D", name)
+				m.Transform = CFrame.identity
+				m.Parent = char
+			end
+		end
 		char.Parent = Workspace
 		return char, hum, root
 	end
@@ -377,11 +408,37 @@ local function boot(opts)
 	function UIS:GetFocusedTextBox()
 		return nil
 	end
-	function UIS:IsKeyDown()
-		return false
+	local keys = {}
+	function UIS:IsKeyDown(k)
+		return keys[k.Name] == true
 	end
 	function UIS:IsMouseButtonPressed()
 		return false
+	end
+	-- manette (opts.pad) : dernière entrée utilisée, vibration enregistrée
+	UIS.GamepadEnabled = opts.pad == true
+	local lastInput = if opts.pad then Enum.UserInputType.Gamepad1 else Enum.UserInputType.Keyboard
+	function UIS:GetLastInputType()
+		return lastInput
+	end
+	function UIS:GetGamepadState()
+		return {}
+	end
+	function UIS:IsGamepadButtonDown()
+		return false
+	end
+	function UIS:GetConnectedGamepads()
+		return if opts.pad then { Enum.UserInputType.Gamepad1 } else {}
+	end
+	local HapticService = newInstance("HapticService", "HapticService")
+	local motors = { Large = 0, Small = 0, orders = 0, peak = 0 }
+	function HapticService:IsVibrationSupported()
+		return opts.pad == true
+	end
+	function HapticService:SetMotor(_pad, motor, value)
+		motors[motor.Name] = value
+		motors.orders += 1
+		motors.peak = math.max(motors.peak, value)
 	end
 	local GuiService = newInstance("GuiService", "GuiService")
 	GuiService.MenuIsOpen = false
@@ -407,6 +464,7 @@ local function boot(opts)
 		RunService = RunService,
 		Workspace = Workspace,
 		UserInputService = UIS,
+		HapticService = HapticService,
 		GuiService = GuiService,
 		SoundService = SoundService,
 		CollectionService = CollectionService,
@@ -554,7 +612,35 @@ local function boot(opts)
 		tagged = tagged,
 		Workspace = Workspace,
 		character = character,
+		motors = motors,
+		keys = keys,
+		all = allInstances,
+		require = requireModule,
+		RS = RS,
+		RunService = RunService,
 	}
+	function w.setLastInput(kind)
+		lastInput = kind
+		UIS.LastInputTypeChanged:Fire(kind)
+	end
+	-- somme des débits des émetteurs de particules en vie
+	function w.particleRate()
+		local total = 0
+		for _, inst in allInstances do
+			if inst.ClassName == "ParticleEmitter" and not rawget(inst, "_destroyed") and type(inst.Rate) == "number" then
+				total += inst.Rate
+			end
+		end
+		return total
+	end
+	function w.motor(name)
+		for _, c in char._children do
+			if c.ClassName == "Motor6D" and c.Name == name then
+				return c
+			end
+		end
+		return nil
+	end
 	-- Lune ne réplique rien : la position lue est celle écrite (CFrame -> Position)
 	function w.frame(dt)
 		dt = dt or 1 / 60
@@ -564,6 +650,10 @@ local function boot(opts)
 		for _, fn in renderSteps do
 			fn(dt)
 		end
+		if w.endOfFrame then
+			w.endOfFrame()
+		end
+		RunService.PostSimulation:Fire(dt)
 	end
 	function w.frames(n, dt)
 		for _ = 1, n do
@@ -784,6 +874,147 @@ H.test("mise en page appliquée (800×360) : message sous la bande des indices, 
 	end
 	H.ok(toast and toast.Position.Y.Offset >= 150, "message sous y 150 : " .. tostring(toast and toast.Position))
 	H.ok(panel and panel.Position.Y.Offset >= 124, "panneau sous Ski_TopRightInset : " .. tostring(panel and panel.Position))
+end)
+
+-- Câblage par exécution : le vrai client, les vrais modules (GlisseAnimator, AnimBinding, AnimHandoff, GlisseEffects,
+-- GlisseFeedback), de faux Motor6D, de faux émetteurs et un faux HapticService. Remplace les contrôles « sur le texte ».
+local function animBinding(w)
+	return w.require(w.PS:FindFirstChild("Anim"):FindFirstChild("AnimBinding"))
+end
+local function identity(cf): boolean
+	return cf == CFrame.identity
+end
+
+H.test("câblage réel : la liaison d'animation écrit les Motor6D du R15 à chaque image de glisse", function()
+	local w = boot({ r15 = true })
+	w.frames(90)
+	H.ok(not identity(w.motor("LeftKnee").Transform), "genou gauche piloté par la liaison (jambes posées sur la pente)")
+	H.ok(not identity(w.motor("RightHip").Transform), "hanche droite pilotée")
+	local a = w.motor("LeftHip").Transform
+	w.keys.D = true
+	w.frames(40)
+	H.ok(w.motor("LeftHip").Transform ~= a, "la pose suit le virage (carre, inclinaison)")
+	H.eq(w.char:GetAttribute("SkiAnimTakeover"), true, "prise en charge des Motor6D déclarée pendant la glisse")
+end)
+
+H.test("câblage réel : un seul écrivain par image (AnimBinding + AnimHandoff), reprise par l'autre système dès que la glisse s'arrête", function()
+	local w = boot({ r15 = true })
+	local Binding = animBinding(w)
+	local foot = Binding.new(w.char, "foot")
+	H.ok(foot ~= nil, "liaison à pied créée sur le même personnage")
+	local Kit = w.require(w.RS:FindFirstChild("Shared"):FindFirstChild("AnimKit"))
+	local pose = Kit.newPose()
+	for j = 1, 15 do
+		pose.has[j] = true
+		pose.q[(j - 1) * 4 + 4] = 1
+	end
+	-- pendant la glisse : écriture d'un système moins prioritaire dans la même image -> refusée, moteurs intacts
+	local refused, same = 0, 0
+	w.endOfFrame = function()
+		local before = w.motor("LeftKnee").Transform
+		if not foot:write(pose) then
+			refused += 1
+		end
+		if w.motor("LeftKnee").Transform == before then
+			same += 1
+		end
+	end
+	w.frames(30)
+	H.eq(refused, 30, "écritures concurrentes refusées dans l'image de la glisse")
+	H.eq(same, 30, "moteurs laissés à la glisse")
+	-- la glisse s'arrête (remontée) : le compteur d'images avance, l'autre système reprend la main sans attendre
+	w.char:SetAttribute("OnLift", true)
+	w.endOfFrame = nil
+	w.frames(3)
+	H.eq(foot:write(pose), true, "à pied reprend après deux images sans écriture de la glisse (compteur d'images vivant)")
+	w.frames(40)
+	foot:write(pose)
+end)
+
+H.test("câblage réel : vibration envoyée à la manette en virage, à cadence bornée, coupée à la sortie de la glisse", function()
+	local w = boot({ pad = true, r15 = true })
+	w.frames(120)
+	w.keys.D = true
+	w.frames(90)
+	H.ok(w.motors.peak > 0.02, "petit moteur en virage carvé : " .. w.motors.peak)
+	H.ok(w.motors.peak <= 1, "ordre borné")
+	H.ok(w.motors.Small > 0, "moteur encore en marche pendant le virage")
+	-- 210 images à 60 i/s = 3,5 s ; qualité par défaut 3 : 30 ordres/s au plus, deux moteurs par ordre
+	H.ok(w.motors.orders <= 2 * (30 * 3.5 + 2), "cadence des ordres : " .. w.motors.orders)
+	w.char:SetAttribute("OnLift", true) -- sortie de la glisse (remontée) : unmountRide
+	w.frame()
+	H.eq(w.motors.Large, 0, "grand moteur arrêté")
+	H.eq(w.motors.Small, 0, "petit moteur arrêté")
+end)
+
+H.test("câblage réel : aucune vibration si la manette n'est pas la dernière entrée, ni secousses coupées", function()
+	local w = boot({ pad = true })
+	w.setLastInput(Enum.UserInputType.Keyboard)
+	w.frames(120)
+	w.keys.D = true
+	w.frames(90)
+	H.eq(w.motors.peak, 0, "clavier utilisé : manette posée muette")
+	w.setLastInput(Enum.UserInputType.Gamepad1)
+	w.frames(30)
+	H.ok(w.motors.peak > 0, "manette reprise : vibration")
+	local w2 = boot({ pad = true, attrs = { Ski_CameraShake = false } })
+	w2.frames(120)
+	w2.keys.D = true
+	w2.frames(90)
+	H.eq(w2.motors.peak, 0, "secousses coupées (accessibilité) : pas de vibration")
+end)
+
+H.test("câblage réel : débit des gerbes sous le plafond du budget, relu quand la qualité change", function()
+	local Budget = require("../src/ReplicatedStorage/Config/PerfBudget")
+	local function worst(w, n)
+		local m = 0
+		for _ = 1, n do
+			w.frame()
+			m = math.max(m, w.particleRate())
+		end
+		return m
+	end
+	local w = boot({ attrs = { Ski_Quality = 1 } })
+	w.frames(240)
+	w.keys.D = true
+	local low = worst(w, 60)
+	H.ok(low > 10, "la gerbe est bien émise : " .. low)
+	H.ok(low <= Budget.Glisse[1].maxRate + 1e-6, string.format("qualité 1 : %.1f particules/s pour un plafond de %d", low, Budget.Glisse[1].maxRate))
+	-- même manœuvre en qualité 4 : le débit dépasse le plafond de la qualité 1 (le test voit bien le plafond agir)
+	local w4 = boot({ attrs = { Ski_Quality = 4 } })
+	w4.frames(240)
+	w4.keys.D = true
+	local high = worst(w4, 60)
+	H.ok(high > Budget.Glisse[1].maxRate, "qualité 4 : débit libre " .. high)
+	H.ok(high <= Budget.Glisse[4].maxRate + 1e-6, "qualité 4 sous son plafond")
+	-- changement en cours de descente : le budget en cache est relu
+	local w5 = boot({ attrs = { Ski_Quality = 4 } })
+	w5.frames(240)
+	w5.player:SetAttribute("Ski_Quality", 1)
+	w5.keys.D = true
+	local after = worst(w5, 60)
+	H.ok(after > 10, "gerbe émise après le changement : " .. after)
+	H.ok(after <= Budget.Glisse[1].maxRate + 1e-6, "après passage en qualité 1 : " .. after)
+end)
+
+H.test("câblage réel : boucles sonores plafonnées par le budget (GlisseAudio.shape posé par le client)", function()
+	local Budget = require("../src/ReplicatedStorage/Config/PerfBudget")
+	local function loops(q: number): number
+		local w = boot({ attrs = { Ski_Quality = q } })
+		w.frames(200)
+		w.keys.D = true
+		w.frames(45) -- virage carvé à pleine vitesse, fondus terminés (0,75 s)
+		local n = 0
+		for _, inst in w.all do
+			if inst.ClassName == "Sound" and not rawget(inst, "_destroyed") and inst.Looped and type(inst.Volume) == "number" and inst.Volume > 0.02 then
+				n += 1
+			end
+		end
+		return n
+	end
+	local low, high = loops(1), loops(4)
+	H.ok(high > Budget.Glisse[1].maxLoops, "qualité 4 : la manœuvre fait entendre plus de boucles que le plafond de la qualité 1 (" .. high .. ")")
+	H.ok(low <= Budget.Glisse[1].maxLoops, "qualité 1 : " .. low .. " boucles pour un plafond de " .. Budget.Glisse[1].maxLoops)
 end)
 
 H.finish("glisse_client_start")

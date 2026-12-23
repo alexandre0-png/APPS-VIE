@@ -490,50 +490,21 @@ H.test("fall : le corps s'aligne sur la direction de la vitesse, le roulé-boul�
 	H.ok(p == 0 and y == 0 and r == 0 and a == 0, "remis à zéro au relevé")
 end)
 
--- 6. Câblage (lecture des sources : le client Roblox ne tourne pas sous Lune avec un R15) ----------------------------------------
-local fs = require("@lune/fs")
-local function src(path: string): string
-	return fs.readFile("src/" .. path)
-end
-local function before(text: string, a: string, b: string): boolean
-	local i, j = string.find(text, a, 1, true), string.find(text, b, 1, true)
-	return i ~= nil and j ~= nil and i < j
-end
-
-H.test("câblage : GlisseClient incline la racine avec l'inclinaison lissée, oriente la chute et transmet sol et lèvre", function()
-	local c = src("StarterPlayer/StarterPlayerScripts/Glisse/GlisseClient.client.luau")
-	H.ok(before(c, "animator:drive(s.character, st, settings.discipline, dt)", "s.root.CFrame = cf"), "drive avant l'écriture de la CFrame")
-	H.ok(string.find(c, "math.cos(link.bank)", 1, true) ~= nil, "roulis de la racine = inclinaison de la liaison")
-	H.ok(string.find(c, "AnimLink.fall(link, LinkConfig, st.crashed", 1, true) ~= nil, "chute orientée")
-	H.ok(string.find(c, "AnimLink.lipTrack(link, LinkConfig, Config.world", 1, true) ~= nil, "recherche de la lèvre")
-	H.ok(string.find(c, "animator:apply(s.character, st, settings.discipline, dt, tricks.grab, animEnv)", 1, true) ~= nil, "environnement transmis à l'animateur")
-	H.ok(string.find(c, "Feedback.budget(PerfBudget", 1, true) ~= nil, "budget par qualité")
-	H.ok(not string.find(c, "st.bank =", 1, true) and not string.find(c, "st.vel =", 1, true), "aucune écriture dans l'état physique")
-end)
-
-H.test("câblage : GlisseAnimator applique la liaison entre le contrôleur de clips et l'écriture des Motor6D", function()
-	local a = src("StarterPlayer/StarterPlayerScripts/Glisse/GlisseAnimator.luau")
-	H.ok(string.find(a, "Link.use(Rig, IK)", 1, true) ~= nil, "dépendances injectées")
-	H.ok(before(a, "ctl:update(dt, rig.out)", "self:_applyLink(character, rig, s, discipline, dt, state, env)"), "liaison après les clips")
-	H.ok(before(a, "self:_applyLink(character, rig, s, discipline, dt, state, env)", "bind:write(rig.out)"), "liaison avant l'écriture")
-	H.ok(before(a, "Link.compress(link, LinkConfig, s", "Link.legs(link, LinkConfig, rig.out, hrp, g.fn, mode, contact, planted, comp, dt)"), "flexion puis jambes")
-	H.ok(string.find(a, 'AnimBinding.new(character, "glisse")', 1, true) ~= nil, "système déclaré pour les fondus")
-end)
-
-H.test("câblage : chaque système d'animation se déclare et toute écriture passe par AnimHandoff", function()
-	local b = src("StarterPlayer/StarterPlayerScripts/Anim/AnimBinding.luau")
-	H.ok(before(b, "Handoff.write(handoff, self.character, self.system", "motor.Transform ="), "arbitrage avant l'écriture des Motor6D")
-	H.ok(string.find(b, "RunService.PostSimulation:Connect", 1, true) ~= nil, "compteur d'images")
-	H.ok(string.find(src("StarterPlayer/StarterPlayerScripts/Anim/AnimActor.luau"), 'AnimBinding.new(character, "foot")', 1, true) ~= nil, "à pied")
-	H.ok(string.find(src("StarterPlayer/StarterPlayerScripts/Anim/AnimActor.luau"), 'a.bind.system = "scene"', 1, true) ~= nil, "scène")
-	H.ok(string.find(src("StarterPlayer/StarterPlayerScripts/Emotes/EmoteController.luau"), 'AnimBinding.new(character, "emote")', 1, true) ~= nil, "emote")
+-- 6. Câblage : vérifié par exécution du vrai client et des vrais modules (faux Motor6D, faux émetteurs, faux HapticService)
+-- dans tests/glisse_client_start.luau (« câblage réel ») et tests/glisse_anim_validateur.luau (CFrame de la racine).
+H.test("chaque système d'animation a une priorité et des durées de fondu réglées", function()
 	for _, name in { "foot", "glisse", "scene", "emote" } do
+		H.ok(type(LC.handoff.priority[name]) == "number", "priorité de " .. name)
 		local known = false
 		for pair in LC.handoff.pairs do
 			known = known or string.find(pair, name, 1, true) ~= nil
 		end
 		H.ok(known, "durée de fondu réglée pour " .. name)
 	end
+	H.ok(
+		LC.handoff.priority.emote > LC.handoff.priority.scene and LC.handoff.priority.scene > LC.handoff.priority.glisse and LC.handoff.priority.glisse > LC.handoff.priority.foot,
+		"emote > scène > glisse > à pied"
+	)
 end)
 
 H.finish("glisse_anim_liaison")
