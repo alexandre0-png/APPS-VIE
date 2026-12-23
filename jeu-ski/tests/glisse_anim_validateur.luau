@@ -359,4 +359,30 @@ for _, cheat in CHEATS do
 	end)
 end
 
+-- Contre-revue du tour 2 (QA) : pilote honnête qui tourne (rotation seule) dès le décollage, jusqu'à un angle donné.
+-- Les pilotes ci-dessus s'arrêtent à 345° et ne voient pas ce cas : un 360 posé avec un peu d'avance (≈ 395°).
+H.known("ski-ressenti", "honnête, ski, rotation seule arrêtée entre 400 et 520° : même score et mêmes figures qu'avant la liaison", function()
+	-- GlisseRootPose.luau:20-21 + GlisseAnimLink.rootNormal : la normale filtrée (8 rad/s) reste sur la CFrame de la racine après
+	-- le décollage et à la réception ; le serveur, qui lit lacet et salto sur cette CFrame, voit un salto fantôme (jusqu'à 23°)
+	-- et un lacet décalé (6 à 16°) : le 360 n'est plus compté (37 points au lieu de 162). Sans filtre : aucun écart.
+	local lost = {}
+	for _, cap in { 405, 450, 495 } do
+		local fn = function(t: number, s: any)
+			local i = base(t)
+			if not s.grounded and not s.crashed and math.abs(s.airYaw or 0) < math.rad(cap) then
+				i.spin, i.steer = 1, 0
+			end
+			return i
+		end
+		local new, old = ride("ski", fn)
+		local lN, rN, sN = judge("ski", new)
+		local lO, _, sO = judge("ski", old)
+		H.eq(#rN, 0, "aucun rejet")
+		if sN.score ~= sO.score or table.concat(lN, " ") ~= table.concat(lO, " ") then
+			table.insert(lost, string.format("arrêt à %d° : %s points (%s) contre %s (%s) avant", cap, tostring(sN.score), table.concat(lN, " "), tostring(sO.score), table.concat(lO, " ")))
+		end
+	end
+	H.eq(#lost, 0, table.concat(lost, " ; "))
+end)
+
 H.finish("glisse_anim_validateur")

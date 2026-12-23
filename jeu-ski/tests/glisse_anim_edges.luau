@@ -751,4 +751,255 @@ H.test("GlisseEffects.burst (code réel) : une gerbe de réception ne dépasse p
 	H.eq(worst, "", worst)
 end)
 
+-- 9. Contre-revue du tour 2 (QA) ---------------------------------------------------------------------------------------------------
+local roblox = require("@lune/roblox")
+local luau = require("@lune/luau")
+local fs = require("@lune/fs")
+local Terrain = require("./lib/Terrain")
+local Physics = require("../src/ReplicatedStorage/Modules/Glisse/GlissePhysics")
+local RootPose = require("../src/ReplicatedStorage/Modules/Glisse/GlisseRootPose")
+
+-- lecteur à portée limitée, comme GlisseGround.newProbe (départ à ref + probeUp, portée probeUp + probeDown)
+local function ranged(hf: (number, number) -> number): (number, number, number) -> number?
+	local w = Config.world
+	return function(x: number, z: number, ref: number): number?
+		local y = hf(x, z)
+		if y ~= y or y > ref + w.probeUp or y < ref - w.probeDown then
+			return nil
+		end
+		return y
+	end
+end
+
+H.test("findLip (portée réelle) : pentes régulières de 5 à 50°, 15 à 160 studs/s, prises droit ou de biais -> aucune lèvre", function()
+	local falses, total, first = 0, 0, ""
+	for deg = 5, 50 do
+		local t = math.tan(math.rad(deg))
+		local rd = ranged(function(_x: number, z: number)
+			return t * z
+		end)
+		for v = 15, 160, 5 do
+			for _, ang in { 0, 20, 45, 70 } do
+				local a = math.rad(ang)
+				total += 1
+				local tl = Link.findLip(LC, Config.world, 3, t * -50, -50, v * math.sin(a), -v * math.cos(a), rd)
+				if tl ~= nil then
+					falses += 1
+					if first == "" then
+						first = string.format("%d°, %d studs/s, cap %d° -> %.2f s", deg, v, ang, tl)
+					end
+				end
+			end
+		end
+	end
+	H.eq(falses, 0, string.format("fausses lèvres (%d sur %d ; premier cas : %s)", falses, total, first))
+end)
+
+H.test("lipTrack (portée réelle, 30 et 60 images/s) : la lèvre d'un tremplin reste annoncée, avec de l'avance ; rien sur la pente d'approche", function()
+	-- pente de 15°, rampe relevée sur 14 studs, cassure nette (même profil que tests/glisse_anim_liaison.luau)
+	local function kicker(_x: number, z: number): number
+		local d = -z
+		local base = -d * math.tan(math.rad(15))
+		if d >= 100 and d < 114 then
+			return base + (d - 100) ^ 2 * 0.022
+		elseif d >= 114 then
+			return base - 2
+		end
+		return base
+	end
+	local rd = ranged(kicker)
+	for _, dt in { 1 / 60, 1 / 30 } do
+		for _, v in { 30, 50, 70, 90 } do
+			local mem = Link.new()
+			local z, firstAt, early = 0, nil, 0
+			while z > -114 do
+				local tl = Link.lipTrack(mem, LC, Config.world, true, 0, kicker(0, z), z, 0, -v, rd, dt)
+				if tl ~= nil then
+					if -z < 60 then
+						early += 1
+					end
+					firstAt = firstAt or -z
+				end
+				z -= v * dt
+			end
+			H.eq(early, 0, string.format("annonce sur la pente d'approche (%d studs/s)", v))
+			H.ok(firstAt ~= nil, string.format("lèvre jamais annoncée à %d studs/s, %d images/s", v, math.floor(1 / dt + 0.5)))
+			local lead = (114 - firstAt) / v
+			H.ok(lead >= 0.15, string.format("avance %.2f s à %d studs/s, %d images/s", lead, v, math.floor(1 / dt + 0.5)))
+		end
+	end
+end)
+
+H.test("GlisseRootPose.compose (code du client) : à la réception sur une pente à 35°, la racine rejoint la normale à normalSlew au plus", function()
+	-- mutation « filtre retiré dans GlisseRootPose » : non vue par glisse_anim_sol (le banc a sa propre composition) ni par
+	-- glisse_anim_validateur ; ce test la voit.
+	local V = Terrain.V
+	local T = { CFrame = roblox.CFrame, Vector3 = roblox.Vector3, up = roblox.Vector3.yAxis }
+	local ctx = Physics.newContext(Config, V, "ski")
+	local st = Physics.newState(ctx, V.new(0, 20, 0), 0)
+	local link = Link.new()
+	st.grounded, st.vel, st.speed = false, V.new(0, -20, -50), 54
+	for _ = 1, 30 do
+		Link.drive(link, LC, st, SKID, Config.pose.leanMax, DT)
+		RootPose.compose(T, Physics, Link, LC, ctx, st, link, 3, 0, DT)
+	end
+	local a = math.rad(35)
+	st.grounded, st.normal = true, V.new(0, math.cos(a), -math.sin(a))
+	local prev = roblox.Vector3.yAxis
+	local worst, frames = 0, 0
+	for _ = 1, 30 do
+		Link.drive(link, LC, st, SKID, Config.pose.leanMax, DT)
+		local up = RootPose.compose(T, Physics, Link, LC, ctx, st, link, 3, 0, DT).UpVector
+		local step = math.acos(math.clamp(up:Dot(prev), -1, 1))
+		worst = math.max(worst, step)
+		if step > 1e-4 then
+			frames += 1
+		end
+		prev = up
+	end
+	H.ok(worst <= LC.body.normalSlew * DT + 1e-3, string.format("bascule de la racine %.1f° en une image (borne %.1f°)", math.deg(worst), math.deg(LC.body.normalSlew * DT)))
+	H.ok(frames >= 4, "la bascule est étalée sur plusieurs images : " .. frames)
+	H.ok(math.acos(math.clamp(prev:Dot(roblox.Vector3.new(0, math.cos(a), -math.sin(a))), -1, 1)) < 1e-3, "la racine finit exactement sur la normale du terrain")
+end)
+
+H.known("ski-ressenti", "handoff : une image longue (> activeFor = 0,1 s) ne doit pas laisser le système moins prioritaire prendre la main", function()
+	-- AnimHandoff.luau:105 : `not (elapsed > activeFor)` ; après une image de plus de 0,1 s (à-coup de chargement, mobile), le
+	-- système moins prioritaire qui écrit en premier devient propriétaire, le prioritaire reprend dans la même image et son
+	-- fondu repart de zéro : la pose affichée s'écarte de celle du système prioritaire. En dessous de 10 images/s en continu,
+	-- la priorité ne tient plus du tout.
+	local function run(order: { string }, hitch: number?, dt: number): number
+		local h = Handoff.new(LC.handoff)
+		local key = {}
+		local ang = { foot = 0, glisse = 0.6, emote = 1.8 }
+		local top = if LC.handoff.priority[order[1]] > LC.handoff.priority[order[2]] then order[1] else order[2]
+		local now, worst = 0, 0
+		for f = 1, 200 do
+			local d = if hitch and f == 100 then hitch else dt
+			now += d
+			local shown = 0
+			for _, sys in order do
+				local p = hpose(ang[sys], 0)
+				if Handoff.write(h, key, sys, f, now, p, d) then
+					shown = hangle(p)
+				end
+			end
+			if f >= 60 then
+				worst = math.max(worst, math.abs(shown - ang[top]))
+			end
+		end
+		return worst
+	end
+	H.ok(run({ "glisse", "emote" }, nil, 1 / 60) < 1e-6, "sans à-coup : l'emote garde la main")
+	local blip = run({ "glisse", "emote" }, 0.15, 1 / 60)
+	local slow = run({ "foot", "glisse" }, nil, 1 / 9)
+	H.ok(blip < 0.02 and slow < 0.02, string.format("écart à la pose prioritaire : %.3f rad après une image de 0,15 s (emote/glisse), %.3f rad à 9 images/s (glisse/à pied)", blip, slow))
+end)
+
+-- GlisseEffects.Others réel : le module est chargé avec de fausses instances (Attachment, ParticleEmitter comptés).
+local function loadEffects(): (any, any)
+	local live = { emitters = 0 }
+	local env: any = {}
+	for k, v in roblox do
+		if k ~= "Instance" then
+			env[k] = v
+		end
+	end
+	for _, k in { "math", "table", "string", "type", "typeof", "setmetatable", "pairs", "ipairs", "next", "tostring", "tonumber", "error", "pcall", "select" } do
+		env[k] = (getfenv() :: any)[k]
+	end
+	env.Instance = {
+		new = function(class: string): any
+			local inst: any = { ClassName = class, Rate = 0 }
+			if class == "ParticleEmitter" then
+				live.emitters += 1
+			end
+			function inst.Destroy(self: any)
+				if self.Parent ~= nil then
+					self.Parent = nil
+					for _, c in self._children or {} do
+						if c.ClassName == "ParticleEmitter" then
+							live.emitters -= 1
+						end
+					end
+				end
+			end
+			return setmetatable(inst, {
+				__newindex = function(t: any, k: any, v: any)
+					rawset(t, k, v)
+					if k == "Parent" and type(v) == "table" then
+						v._children = v._children or {}
+						table.insert(v._children, t)
+					end
+				end,
+			})
+		end,
+	}
+	local src = fs.readFile("src/StarterPlayer/StarterPlayerScripts/Glisse/GlisseEffects.luau")
+	local mod = luau.load(luau.compile(src), { debugName = "GlisseEffects", environment = env })()
+	mod.use(F)
+	return mod, live
+end
+local function fakePlayer(dist: number, disc: string?, speed: number): any
+	local root: any = { Position = roblox.Vector3.new(dist, 0, 0), AssemblyLinearVelocity = roblox.Vector3.new(0, 0, -speed) }
+	local char: any = { root = root }
+	function char.FindFirstChild(_self: any, name: string)
+		return if name == "HumanoidRootPart" then root else nil
+	end
+	function char.GetAttribute(_self: any, name: string)
+		return if name == "GlisseDiscipline" then disc else nil
+	end
+	return { Character = char }
+end
+
+H.test("GlisseEffects.Others (code réel) : gerbes des voisins <= maxEmitters - 2, les plus proches, piétons exclus, à toutes les qualités", function()
+	local Fx, live = loadEffects()
+	for q = 1, 4 do
+		local b = PB.Glisse[q]
+		local room = b.maxEmitters - 2
+		local others = Fx.Others.new(Config)
+		others:setQuality(1, false)
+		others:setBudget(room)
+		local me = fakePlayer(0, "ski", 40)
+		-- 6 piétons tout près (dont « none » et attribut absent), puis 12 skieurs de plus en plus loin, un hors de portée
+		local players = { me }
+		for i = 1, 6 do
+			table.insert(players, fakePlayer(2 + i, if i % 2 == 0 then "none" else nil, 5))
+		end
+		local riders = {}
+		for i = 1, 12 do
+			local p = fakePlayer(20 + i * 10, if i % 2 == 0 then "ski" else "snowboard", 50)
+			table.insert(riders, p)
+			table.insert(players, p)
+		end
+		table.insert(players, fakePlayer(Config.othersEffects.maxDistance + 50, "ski", 50))
+		local before = live.emitters
+		for _ = 1, 5 do
+			others:update(players, me, roblox.Vector3.zero, Config.othersEffects.updateInterval)
+		end
+		local n = 0
+		for _ in others.byChar do
+			n += 1
+		end
+		H.eq(n, room, string.format("qualité %d : skieurs voisins avec gerbe", q))
+		H.eq(live.emitters - before, room, string.format("qualité %d : émetteurs vivants", q))
+		for i = 1, 12 do
+			H.eq(others.byChar[riders[i].Character] ~= nil, i <= room, string.format("qualité %d : skieur n° %d (du plus proche au plus loin)", q, i))
+		end
+		for i = 2, 7 do
+			H.eq(others.byChar[players[i].Character], nil, "un piéton n'a jamais de gerbe")
+		end
+		-- les plus proches déchaussent : les suivants prennent leur place, le total ne dépasse jamais le plafond
+		for i = 1, 3 do
+			riders[i].Character.GetAttribute = function()
+				return "none"
+			end
+		end
+		others:update(players, me, roblox.Vector3.zero, Config.othersEffects.updateInterval)
+		H.eq(live.emitters - before, room, "plafond tenu après un changement de voisins")
+		H.eq(others.byChar[riders[1].Character], nil, "le voisin déchaussé perd sa gerbe")
+		others:destroy()
+		H.eq(live.emitters - before, 0, "destroy : aucun émetteur laissé")
+	end
+end)
+
 H.finish("glisse_anim_edges")

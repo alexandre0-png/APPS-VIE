@@ -316,7 +316,9 @@ local function boot(opts)
 	ground.Size = Vector3.new(2048, 4, 2048) -- une Part a toujours une taille (lue par la caméra pour ignorer les obstacles fins)
 	ground.Parent = Workspace
 	local SLOPE = 0.3 -- y = SLOPE * z : descente vers -Z
+	local rayCount = 0
 	function Workspace:Raycast(origin, dir)
+		rayCount += 1
 		-- sol en pente infinie
 		local o, d = origin, dir
 		local denom = d.Y - SLOPE * d.Z
@@ -402,7 +404,7 @@ local function boot(opts)
 		return true
 	end
 	local UIS = newInstance("UserInputService", "UserInputService")
-	UIS.TouchEnabled = false
+	UIS.TouchEnabled = opts.touch == true -- opts.touch : appareil tactile (budget de glisse plafonné)
 	UIS.KeyboardEnabled = true
 	UIS.GamepadEnabled = false
 	function UIS:GetFocusedTextBox()
@@ -619,6 +621,10 @@ local function boot(opts)
 		RS = RS,
 		RunService = RunService,
 	}
+	-- nombre de lancers de rayon depuis le démarrage
+	function w.rays()
+		return rayCount
+	end
 	function w.setLastInput(kind)
 		lastInput = kind
 		UIS.LastInputTypeChanged:Fire(kind)
@@ -1015,6 +1021,120 @@ H.test("câblage réel : boucles sonores plafonnées par le budget (GlisseAudio.
 	local low, high = loops(1), loops(4)
 	H.ok(high > Budget.Glisse[1].maxLoops, "qualité 4 : la manœuvre fait entendre plus de boucles que le plafond de la qualité 1 (" .. high .. ")")
 	H.ok(low <= Budget.Glisse[1].maxLoops, "qualité 1 : " .. low .. " boucles pour un plafond de " .. Budget.Glisse[1].maxLoops)
+end)
+
+-- Contre-revue du tour 2 (QA) : ce que les tests de câblage ci-dessus ne voyaient pas (mutations non détectées).
+local function raysPerFrame(o): number
+	local w = boot(o)
+	w.frames(120)
+	local a = w.rays()
+	w.frames(120)
+	return (w.rays() - a) / 120
+end
+
+H.test("câblage réel : appareil tactile -> budget 1 quelle que soit la qualité choisie, aucun rayon d'animation (pieds, lèvre)", function()
+	local q1 = raysPerFrame({ r15 = true, attrs = { Ski_Quality = 1 } })
+	local q4 = raysPerFrame({ r15 = true, attrs = { Ski_Quality = 4 } })
+	local touch4 = raysPerFrame({ r15 = true, touch = true, attrs = { Ski_Quality = 4 } })
+	local touchDefault = raysPerFrame({ r15 = true, touch = true })
+	-- pieds : 6 rayons + 1 sous le skieur par image ; lèvre : 16 rayons toutes les 0,1 s (> 1 par image en moyenne). Si la
+	-- qualité 1 cherchait aussi la lèvre, l'écart tomberait à 7.
+	H.ok(q4 >= q1 + 7.5, string.format("qualité 4 : rayons de pieds ET de lèvre lancés, aucun en qualité 1 (%.1f par image contre %.1f)", q4, q1))
+	H.eq(touch4, q1, "tactile, qualité 4 demandée : mêmes rayons qu'en qualité 1")
+	H.eq(touchDefault, q1, "tactile, qualité par défaut : mêmes rayons qu'en qualité 1")
+	-- 6 rayons de pieds + 1 sous le skieur par image, recherche de lèvre 10 fois par seconde : pas plus de 10 par image en plus
+	H.ok(q4 - q1 <= 10, string.format("qualité 4 : %.1f rayons d'animation par image", q4 - q1))
+end)
+
+local function vibrating(o)
+	o = o or {}
+	o.pad = true
+	local w = boot(o)
+	w.frames(120)
+	w.keys.D = true
+	w.frames(90)
+	return w
+end
+local function silent(w, what: string)
+	H.eq(w.motors.Large, 0, what .. " : grand moteur arrêté")
+	H.eq(w.motors.Small, 0, what .. " : petit moteur arrêté")
+	w.motors.peak = 0
+	w.frames(60)
+	H.eq(w.motors.peak, 0, what .. " : aucun ordre non nul ensuite")
+end
+
+H.test("câblage réel : vibration coupée à la mort, au verrou de départ, à pied et quand la réduction d'effets est activée", function()
+	local w = vibrating()
+	H.ok(w.motors.Small > 0, "moteur en marche avant la mort : " .. w.motors.Small)
+	w.hum.Health = 0
+	w.frame()
+	silent(w, "mort")
+
+	w = vibrating()
+	H.ok(w.motors.Small > 0, "moteur en marche avant le verrou")
+	w.char:SetAttribute("RaceLocked", true)
+	w.frames(2)
+	silent(w, "verrou de départ")
+
+	w = vibrating()
+	H.ok(w.motors.Small > 0, "moteur en marche avant de déchausser")
+	for _, d in w.player:FindFirstChild("PlayerGui"):FindFirstChild("GlisseHud"):GetDescendants() do
+		if d.Name == "Chausser" then
+			d.Activated:Fire()
+		end
+	end
+	w.frame()
+	H.eq(w.hum.PlatformStand, false, "à pied")
+	silent(w, "à pied")
+
+	w = vibrating()
+	H.ok(w.motors.Small > 0, "moteur en marche avant la réduction d'effets")
+	w.player:SetAttribute("Ski_ReduceEffects", true)
+	w.frames(6) -- un ordre zéro à l'échéance suivante (30 ordres/s)
+	silent(w, "réduction d'effets activée en cours de virage")
+
+	local w2 = vibrating({ attrs = { Ski_ReduceEffects = true } })
+	H.eq(w2.motors.peak, 0, "réduction d'effets au démarrage : aucune vibration")
+	local w3 = vibrating({ attrs = { Ski_ReduceCameraMotion = true } })
+	H.eq(w3.motors.peak, 0, "mouvements de caméra réduits (secousses coupées) : aucune vibration")
+end)
+
+H.test("câblage réel : une réception fait vibrer le grand moteur, puis il s'éteint seul", function()
+	local w = boot({ pad = true, r15 = true })
+	w.frames(200)
+	w.keys.Space = true
+	w.frames(20)
+	w.keys.Space = false
+	local peak = 0
+	for _ = 1, 120 do
+		w.frame()
+		peak = math.max(peak, w.motors.Large)
+	end
+	H.ok(peak > 0.05, "choc de réception sur le grand moteur : " .. peak)
+	w.frames(60)
+	H.eq(w.motors.Large, 0, "grand moteur éteint une seconde après la réception")
+end)
+
+H.known("ski-ressenti", "personnage sans Motor6D « Root » (R6, rig incomplet) : l'inclinaison du corps et la cadence de la recherche de lèvre doivent tenir", function()
+	-- GlisseAnimator.luau:65-67 : sans moteur Root, le rig est reconstruit à chaque appel de _rig (deux fois par image) ; la
+	-- mémoire de liaison (rig.link, GlisseAnimator.luau:82-88) repart donc de zéro à chaque image : l'inclinaison visuelle
+	-- reste à bankSlew × dt (4,3°) et la recherche de lèvre (lipClock remis à 0) lance ses 16 rayons à chaque image.
+	local slope = Vector3.new(0, 1, -0.3).Unit
+	local function turn(o): (number, number)
+		local w = boot(o)
+		w.frames(150)
+		w.keys.D = true
+		local lean, r0 = 0, w.rays()
+		for _ = 1, 90 do
+			w.frame()
+			lean = math.max(lean, math.deg(math.acos(math.clamp(w.root.CFrame.UpVector:Dot(slope), -1, 1))))
+		end
+		return lean, (w.rays() - r0) / 90
+	end
+	local leanR15, raysR15 = turn({ r15 = true, attrs = { Ski_Quality = 4 } })
+	local lean, rays = turn({ attrs = { Ski_Quality = 4 } })
+	H.ok(leanR15 > 30, "R15 : le corps s'incline en virage (" .. leanR15 .. "°)")
+	H.ok(lean > 0.7 * leanR15 and rays <= raysR15 + 1, string.format("sans moteur Root : inclinaison %.1f° (R15 : %.1f°), %.1f rayons par image (R15 : %.1f)", lean, leanR15, rays, raysR15))
 end)
 
 H.finish("glisse_client_start")
