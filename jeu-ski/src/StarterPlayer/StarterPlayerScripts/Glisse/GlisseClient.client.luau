@@ -21,6 +21,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local player = Players.LocalPlayer
@@ -41,7 +42,10 @@ local HudLayout = require(Mods:WaitForChild("GlisseHudLayout"))
 local Draft = require(Mods:WaitForChild("GlisseDraft"))
 local Grind = require(Mods:WaitForChild("GlisseGrind"))
 local AudioMix = require(Mods:WaitForChild("GlisseAudioMix"))
+local AnimLink = require(Mods:WaitForChild("GlisseAnimLink")) :: any
 local ConfigFolder = ReplicatedStorage:WaitForChild("Config")
+local LinkConfig = require(ConfigFolder:WaitForChild("GlisseLink")) :: any
+local PerfBudget = require(ConfigFolder:WaitForChild("PerfBudget")) :: any
 local Limits = require(ConfigFolder:WaitForChild("Limits")) :: any
 local Locale = require(ConfigFolder:WaitForChild("Locale")) :: any
 -- Sons du jeu (source unique des identifiants et volumes) ; absent : glisse muette, sans erreur
@@ -890,7 +894,17 @@ end
 readSettings()
 
 local UP = Vector3.yAxis
-local tumble = 0
+-- Liaison d'animation du joueur local : budget par qualité (Config/PerfBudget.Glisse), lecteur de sol, temps avant la lèvre
+local animEnv: any = { sample = nil, rootOffset = 3, tLip = nil, rays = true }
+local lipClock = 0
+local function glisseBudget(): any
+	local q = tonumber(player:GetAttribute("Ski_Quality")) or PerfBudget.GlisseDefault
+	q = math.clamp(math.floor(q), 1, 4)
+	if UserInputService.TouchEnabled then
+		q = math.min(q, PerfBudget.GlisseMobileMax)
+	end
+	return PerfBudget.Glisse[q]
+end
 
 RunService.PreSimulation:Connect(function(dt: number)
 	animator:updateOthers(player, dt)
@@ -991,16 +1005,23 @@ RunService.PreSimulation:Connect(function(dt: number)
 		setDiscipline(pendingDiscipline)
 	end
 
-	-- orientation du corps
-	local _, up, right = Physics.frame(s.ctx, st)
+	-- orientation du corps : repère de la physique, inclinaison visuelle lissée par la liaison d'animation (GlisseAnimLink)
+	local fwd, up, right = Physics.frame(s.ctx, st)
 	local controller = Controllers[settings.discipline]
+	local link = animator:drive(s.character, st, settings.discipline, dt)
+	if not st.crashed then
+		local gn = if st.grounded then st.normal else UP
+		local r0 = fwd:Cross(gn)
+		up = gn * math.cos(link.bank) + r0 * math.sin(link.bank)
+		right = fwd:Cross(up)
+	end
 	local base = CFrame.fromMatrix(st.pos, right, up)
 	local cf
+	-- chute : corps allongé dans le sens de la glissade, roulé-boulé selon la vitesse (0 hors chute : remise à zéro)
+	local pitch, fallYaw, roll = AnimLink.fall(link, LinkConfig, st.crashed, st.vel:Dot(fwd), st.vel:Dot(right), st.speed, dt)
 	if st.crashed then
-		tumble += st.speed * dt * 0.08
-		cf = base * CFrame.new(0, 1.4, 0) * CFrame.Angles(-math.pi / 2 + math.sin(tumble) * 0.3, 0, math.sin(tumble * 0.7) * 0.6)
+		cf = base * CFrame.new(0, LinkConfig.fall.lift, 0) * CFrame.Angles(0, fallYaw, 0) * CFrame.Angles(pitch, 0, roll)
 	else
-		tumble = 0
 		-- salto autour de l'axe droit de la trajectoire (même composition que FreestyleValidator.orientation)
 		cf = base * CFrame.new(0, s.rootOffset, 0) * CFrame.Angles(st.flip or 0, 0, 0) * CFrame.Angles(0, controller.bodyYaw(Config, st), 0)
 	end
@@ -1008,7 +1029,28 @@ RunService.PreSimulation:Connect(function(dt: number)
 	s.root.AssemblyLinearVelocity = st.vel
 	s.root.AssemblyAngularVelocity = Vector3.zero
 	s.lastWritten = cf.Position
-	animator:apply(s.character, st, settings.discipline, dt, tricks.grab)
+	-- lèvre d'un tremplin ou d'une crête devant : cherchée 10 fois par seconde, décomptée entre deux recherches
+	local budget = glisseBudget()
+	animEnv.sample = s.sample
+	animEnv.rootOffset = s.rootOffset
+	animEnv.rays = budget.ikRays
+	if st.grounded and not st.crashed and budget.lipRays then
+		lipClock -= dt
+		if lipClock <= 0 then
+			lipClock = LinkConfig.jump.lipEvery
+			local sample, refY = s.sample, st.pos.Y
+			animEnv.tLip = AnimLink.findLip(LinkConfig, Config.world, st.pos.X, st.pos.Y, st.pos.Z, st.vel.X, st.vel.Z, function(x: number, z: number): number?
+				local g = sample(Vector3.new(x, refY, z))
+				return if g then g.position.Y else nil
+			end)
+		elseif animEnv.tLip then
+			animEnv.tLip = math.max(0, animEnv.tLip - dt)
+		end
+	else
+		animEnv.tLip = nil
+		lipClock = 0
+	end
+	animator:apply(s.character, st, settings.discipline, dt, tricks.grab, animEnv)
 
 	-- effets et sons
 	local snow = Config.snowTypes[st.snow] or Config.snowTypes[Config.defaultSnow]

@@ -16,9 +16,29 @@ return function(E)
 
 	local MAX_VOXELS = 4194304 -- plafond d'une région de WriteVoxels / ReadVoxels
 	local TERRAIN_MATERIALS = {
-		Air = true, Water = true, Grass = true, Slate = true, Concrete = true, Brick = true, Sand = true, WoodPlanks = true, Rock = true, Glacier = true, Snow = true,
-		Sandstone = true, Mud = true, Basalt = true, Ground = true, CrackedLava = true, Asphalt = true, Cobblestone = true, Ice = true, LeafyGrass = true, Salt = true,
-		Limestone = true, Pavement = true,
+		Air = true,
+		Water = true,
+		Grass = true,
+		Slate = true,
+		Concrete = true,
+		Brick = true,
+		Sand = true,
+		WoodPlanks = true,
+		Rock = true,
+		Glacier = true,
+		Snow = true,
+		Sandstone = true,
+		Mud = true,
+		Basalt = true,
+		Ground = true,
+		CrackedLava = true,
+		Asphalt = true,
+		Cobblestone = true,
+		Ice = true,
+		LeafyGrass = true,
+		Salt = true,
+		Limestone = true,
+		Pavement = true,
 	}
 
 	local matCache = {} -- EnumItem -> nom (validé une fois)

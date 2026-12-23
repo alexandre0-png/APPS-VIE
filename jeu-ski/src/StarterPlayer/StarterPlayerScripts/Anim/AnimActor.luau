@@ -45,6 +45,7 @@ local function step(dt: number)
 	end
 	if a.pinState ~= nil and os.clock() >= a.pinUntil then
 		a.pinState = nil
+		a.bind.system = "foot"
 		a.base = nil -- scène terminée : la base repart de FootAnim (ou Animate / GlisseAnimator reprennent)
 		if a.forced then
 			release()
@@ -76,7 +77,7 @@ local function ensure(force: boolean?): Actor?
 	if riding and not force then
 		return nil
 	end
-	local bind = AnimBinding.new(character)
+	local bind = AnimBinding.new(character, "foot")
 	if not bind then
 		return nil -- R6 ou rig incomplet : on laisse Animate
 	end
@@ -147,6 +148,7 @@ function AnimActor.pin(state: string, seconds: number): boolean
 		return false
 	end
 	a.pinState = state
+	a.bind.system = "scene" -- fondu propre à la scène (AnimHandoff) depuis la marche ou la glisse
 	a.pinUntil = os.clock() + seconds
 	a.base = state
 	a.ctl.speed = 1

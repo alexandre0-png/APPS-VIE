@@ -210,7 +210,11 @@ function S.run(opts)
 						return p ~= nil and dist2(p, top) < 40 and I.GetAttribute(sp, "OnLift") ~= true
 					end, maxT)
 					local p = M.characterPosition(sp)
-					step(("remontée %s : arrivée en gare haute"):format(best.id), reached, p and ("à %.0f studs du sommet après %.0f s max, position %s"):format(dist2(p, top), maxT, tostring(p)) or "plus de personnage")
+					step(
+						("remontée %s : arrivée en gare haute"):format(best.id),
+						reached,
+						p and ("à %.0f studs du sommet après %.0f s max, position %s"):format(dist2(p, top), maxT, tostring(p)) or "plus de personnage"
+					)
 					w:run(3)
 					topPos = M.characterPosition(sp)
 				end
@@ -263,7 +267,11 @@ function S.run(opts)
 				end
 			end
 			step(("descente %s : RequestGoToStart traité sans erreur côté serveur"):format(best.id), routerErr == nil, routerErr)
-			step(("descente %s : « Aller au départ » place le joueur au départ"):format(best.id), okF and dStart < 80, if not okF then tostring(errF) else ("à %.0f studs du départ, position %s"):format(dStart, tostring(p0)))
+			step(
+				("descente %s : « Aller au départ » place le joueur au départ"):format(best.id),
+				okF and dStart < 80,
+				if not okF then tostring(errF) else ("à %.0f studs du départ, position %s"):format(dStart, tostring(p0))
+			)
 			if p0 and dStart < 80 then
 				-- Glisse réelle : la touche « avancer » tenue, c'est la physique de GlisseClient qui descend (aucune position imposée).
 				-- Le départ est une aire à pied (zone sans glisse) : le joueur fait quelques pas vers le tracé, puis la glisse prend la main.
@@ -295,9 +303,17 @@ function S.run(opts)
 				M.setKey(client, "W", false)
 				local p1 = M.characterPosition(sp)
 				local run = p1 and dist2(p1, p0) or 0
-				step(("descente %s : la glisse avance (≥ 60 studs en %d s)"):format(best.id, opts.descentSeconds or 45), not lost and run >= 60, p1 and ("%.0f studs parcourus, altitude %.0f → %.0f"):format(run, p0.Y, p1.Y) or "plus de personnage")
+				step(
+					("descente %s : la glisse avance (≥ 60 studs en %d s)"):format(best.id, opts.descentSeconds or 45),
+					not lost and run >= 60,
+					p1 and ("%.0f studs parcourus, altitude %.0f → %.0f"):format(run, p0.Y, p1.Y) or "plus de personnage"
+				)
 				step(("descente %s : le joueur descend"):format(best.id), p1 ~= nil and p1.Y < p0.Y - 3, p1 and ("%.1f → %.1f"):format(p0.Y, p1.Y) or "")
-				step(("descente %s : reste au contact du terrain (ni sous le sol, ni en l'air)"):format(best.id), minGap > -6 and maxGap < 40, ("écart au sol de %.1f à %.1f studs ; extrême : %s"):format(minGap, maxGap, worst))
+				step(
+					("descente %s : reste au contact du terrain (ni sous le sol, ni en l'air)"):format(best.id),
+					minGap > -6 and maxGap < 40,
+					("écart au sol de %.1f à %.1f studs ; extrême : %s"):format(minGap, maxGap, worst)
+				)
 				local flagged = {}
 				for i = warnBefore + 1, #w.warnings do
 					local t = w.warnings[i].text
