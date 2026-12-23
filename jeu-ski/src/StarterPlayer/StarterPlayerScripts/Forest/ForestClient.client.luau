@@ -17,6 +17,8 @@ local ForestWorld = require(Shared:WaitForChild("ForestWorld")) :: any
 local Forest = require(Config:WaitForChild("Forest")) :: any
 local WorldLife = require(Config:WaitForChild("WorldLife")) :: any
 local PerfBudget = require(Config:WaitForChild("PerfBudget")) :: any
+local Materials = require(Config:WaitForChild("Materials")) :: any
+local DecorMaterials = require(Shared:WaitForChild("DecorMaterials")) :: any
 local PerfKit = require(Shared:WaitForChild("PerfKit")) :: any
 local Probe = require(Shared:WaitForChild("PerfProbe")) :: any
 local F = WorldLife.Forest
@@ -105,9 +107,13 @@ end
 
 -- Gabarits PRÉPARÉS : un clone par (variante, ombre) dont les propriétés sont déjà posées (Anchored, collisions coupées, ombres, fidélité).
 -- Chaque arbre est un Clone() de ce gabarit : plus de GetDescendants() ni de boucle de propriétés par arbre.
+-- Variation de teinte : TINTS gabarits par variante, dont le feuillage (pièces LeafyGrass) reçoit une nuance déterministe
+-- (Config/Materials.ForestTint). Un arbre choisit son gabarit par un tirage sur sa position : aucun coût par clone, et une forêt
+-- où deux arbres voisins n'ont pas la même couleur (une teinte unique sur toute une forêt fait « jouet »).
+local TINTS = 4
 local prepared: { [string]: Model } = {}
-local function prepare(variant: string, shadow: boolean, near: boolean): Model?
-	local key = variant .. (if shadow then "|S" else "|N") .. (if near then "|n" else "|f")
+local function prepare(variant: string, shadow: boolean, near: boolean, tintIndex: number): Model?
+	local key = variant .. (if shadow then "|S" else "|N") .. (if near then "|n" else "|f") .. tintIndex
 	local ready = prepared[key]
 	if ready then
 		return ready
@@ -127,6 +133,11 @@ local function prepare(variant: string, shadow: boolean, near: boolean): Model?
 			d.CanQuery = false
 			d.CanTouch = false
 			d.CastShadow = shadow
+			if d.Material == Enum.Material.LeafyGrass then
+				local c = d.Color
+				local r, g, b = DecorMaterials.forestTint(c.R * 255, c.G * 255, c.B * 255, (tintIndex + 0.5) / TINTS, ((tintIndex * 7) % TINTS + 0.5) / TINTS, Materials.ForestTint)
+				d.Color = Color3.fromRGB(r, g, b)
+			end
 			if d:IsA("MeshPart") then
 				pcall(function()
 					d.RenderFidelity = if near then Enum.RenderFidelity.Automatic else Enum.RenderFidelity.Performance
@@ -211,7 +222,8 @@ local function instantiate(parent: Instance, item: any, variant: string, dist: n
 	local base = CFrame.new(item.x, item.y - 0.4, item.z) * CFrame.Angles(0, item.yaw, 0) * CFrame.fromAxisAngle(Vector3.new(math.cos(item.tiltYaw), 0, math.sin(item.tiltYaw)), item.tilt)
 	local shadow = caps.shadowDist > 0 and dist <= caps.shadowDist
 	local near = dist <= caps.lod1
-	local tpl = prepare(variant, shadow, near)
+	local tintIndex = DecorMaterials.tintIndex(item.x, item.z, TINTS)
+	local tpl = prepare(variant, shadow, near, tintIndex)
 	if tpl then
 		local m = tpl:Clone()
 		m:ScaleTo(item.scale)
@@ -309,10 +321,12 @@ local function buildChunk(c: Chunk, camPos: Vector3)
 			f.Name = "Forest_" .. c.key
 			folder = f
 			local n, tris, lod0 = 0, 0, 0
+			local skipped = 0 -- éléments volontairement non instanciés (variantOf = nil, ou plafonds de la qualité courante atteints)
 			PerfKit.budgetBegin(budget)
-			for _, o in ipairs(ordered) do
+			for index, o in ipairs(ordered) do
 				if PerfKit.atCap(caps, ledger.items + n, ledger.tris + tris) then
-					break -- plafond atteint : le reste du bloc est omis
+					skipped += #ordered - index + 1 -- plafond d'éléments ou de triangles atteint : le reste du bloc est omis volontairement
+					break
 				end
 				local variant = variantOf(o.it, o.d, ledger.lod0 + lod0)
 				if variant then
@@ -335,6 +349,8 @@ local function buildChunk(c: Chunk, camPos: Vector3)
 							return
 						end
 					end
+				else
+					skipped += 1
 				end
 			end
 			if chunks[c.key] ~= c then
@@ -346,9 +362,12 @@ local function buildChunk(c: Chunk, camPos: Vector3)
 			c.folder = f
 			ledger.add(c.key, n, tris, lod0)
 			c.count = n
-			c.planned = #items
+			-- Planned = ce qui devait réellement être instancié (hors éléments écartés par variantOf ou par les plafonds de
+			-- triangles / d'éléments de la qualité courante) : sinon le rapport [Monde] annonce « INCOMPLET : forêt locale » pour
+			-- une forêt complète (vu à l'émulateur : 666 vivants / 675 planifiés en qualité 3, plafond de 420 000 triangles).
+			c.planned = #items - skipped
 			activeItems += n
-			plannedItems += #items
+			plannedItems += c.planned
 			publish()
 			folder = nil
 		end)

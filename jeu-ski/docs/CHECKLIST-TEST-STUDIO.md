@@ -1,6 +1,6 @@
 # Checklist unique du premier test dans Roblox Studio
 
-Ski & Snow Battle, branche `claude/ski-integration`, place `build/SkiSnowBattle_cbafebe.rbxl` (ou plus récente). **Rien n'a encore tourné dans Studio** : chaque case se coche sur le résultat réellement observé.
+Ski & Snow Battle, branche `claude/ski-integration`, place `build/SkiSnowBattle_7249a05.rbxl` (ou plus récente). **Rien n'a encore tourné dans Studio** : chaque case se coche sur le résultat réellement observé.
 Cette liste remplace les checklists Studio de `CHECKLIST-PLAYTEST-COMPETITIONS.md`, `UI-KIT.md`, `GLISSE.md`, `BOUTIQUE.md`, `AMBIANCE-STUDIO.md`, `PLAN-STATION.md` (§8, §11), `PERF.md`, `VERIFICATION.md`, `INTERFACES.md` et `RESSENTI_GLISSE.md`. Pour le détail visuel des 6 ambiances, voir le tableau de `AMBIANCE-STUDIO.md`.
 
 En cas d'échec, noter : section et numéro de la case, appareil émulé, langue, texte exact de l'erreur rouge (Output ou F9), et prendre une capture.
@@ -212,3 +212,42 @@ Contexte : un test Studio a montré un monde presque vide (neige, montagnes loin
 Défauts probables : signes d'axes inversés (membre qui plie à l'envers, buste qui part en arrière), pieds qui flottent ou s'enfoncent dans les skis, glissement des pieds à pied (vitesses de référence 7 / 15 studs/s),
 saccade au changement d'état (fondus dans `AnimGraphs.fade`), bâtons non tenus (prise définie par le jeu), Animate qui reprend la main après un respawn, torsion brusque d'un bras sur les grabs.
 Mesure : `MicroProfiler` ou `PerfReporter`, étiquette `npc` / `pedestrians` ; budget 0,3 ms par personnage plein, 1,0-3,0 ms au total selon la qualité.
+
+## 18. Réalisme visuel (branche claude/ski-realisme ; rien n'a tourné dans Studio)
+Référence : `docs/REALISME.md`. Planches hors moteur : `assets/apercu/realisme/`.
+1. Sortie serveur au démarrage : `Workspace.TerrainVariants` doit valoir 7. S'il vaut 0 : les `MaterialVariant` du projet ne sont pas dans `MaterialService` (place construite sans `default.project.json` à jour).
+2. Explorateur > MaterialService : 23 variantes `Ski_*`, chacune avec ColorMap, NormalMap, RoughnessMap non vides. Texture grise ou damier : l'expérience n'a pas le droit d'utiliser l'image (Creator Hub > image > Permissions > ajouter l'expérience).
+3. Neige : grain visible de près, blanc froid sans brûlure à midi (`day`), pas de gris. Trop sombre ou trop bleue : `Config/Terrain.Colors`.
+4. Pistes : bandes de 12 studs alternées, velours côtelé (stries fines) et damé dur ; les stries doivent suivre la pente. En travers : `Terrain.Variants.Limestone = "Ski_Damee_T"`.
+5. Glisse sur piste : même adhérence qu'avant sur les deux bandes (aucune bande ne doit freiner ni glisser davantage).
+6. Hors-piste : congères et bosses visibles, aucune marche au bord des pistes (raccord sur 36 studs), aucun trou. Longer le bord de 3 pistes et le tour du village.
+7. Roche : faces au vent (ouest-nord-ouest) plus dénudées que les faces opposées ; schiste sur les parois ; éboulis en bas ; glace bleue rare en haut. Aucune roche sur une piste.
+8. Bâtiments : bardage, rondins, pierre, enduit, lauzes, tavaillons lisibles à 20 studs, sans étirement sur les grandes façades ni motif géant ou minuscule (`tile` dans `Config/Materials`).
+9. Fenêtres : verre sombre avec reflet de ciel le jour ; chaudes et lumineuses la nuit et au coucher ; retour au verre sombre au matin.
+10. Remontées : acier galvanisé mat sur les pylônes, laque sur les cabines, vitres transparentes.
+11. Forêt : plusieurs verts côte à côte, écorce sur les troncs ; aucune saccade en traversant la forêt (cache de gabarits × 4).
+12. Ciel : pour chacune des 6 ambiances, tourner la caméra sur 360° et regarder le zénith : pas de couture, pas de face retournée, massifs à l'horizon continus. Au coucher, le halo peint doit être sous le soleil du moteur : régler `Ambiences.SkyYawDegrees`.
+13. Noms des pièces importées : ouvrir un modèle (ex. Chalet_A) et relever le nom d'une MeshPart (`Murs__D2B48C` ou `Murs__D2B48C__rondins`) ; les deux sont gérés, mais une troisième forme laisserait la pièce en aplat.
+14. Conifères v3 : silhouette d'épicéa (rameaux retombants, neige sur le dessus), pas de trou vu de dessous, bascule LOD0 → LOD1 → LOD2 sans saut de teinte ni de volume choquant ; pied au sol (ni flottant ni enterré).
+15. Toits : plaques de neige irrégulières, couverture visible (lauzes, tavaillons, tôle), stalactites en rive ; aucun bâtiment déplacé ni décalé par rapport à son emplacement (boîte englobante ±0,25 stud) ; fumées de cheminée toujours au bon endroit.
+16. Pylônes et cabines : rouge patiné, encore lisible ; piquets et balises de piste aux couleurs vives d'origine.
+17. Performance : relever fps p50 avant / après sur le même appareil (PerfReporter) et la mémoire (`F9 > Memory > GraphicsTexture`). Budget : aucune baisse de fps mesurable, + 60 Mo au plus.
+Défauts probables : textures non autorisées (point 2), stries en travers (4), couture de ciel ou face tournée (12), teinte multipliée deux fois (neige grise, 3), motif trop répété sur les grandes pentes de roche (passer `Ski_Roche.tile` à 32).
+## 19. Exécution réelle (branche claude/ski-execution-reelle ; rien n'a tourné dans Studio)
+Contexte : le jeu a été exécuté en entier dans un émulateur de Roblox sous Lune (`docs/EXECUTION-REELLE.md`). Les points ci-dessous sont ce que l'émulateur ne peut pas trancher. Pour chacun : la ligne de Sortie attendue, et ce qu'elle signifie si elle manque.
+
+**À faire** : Test > Démarrer (Play Solo), Output ouvert sans filtre, noter l'heure de début.
+- [ ] Durée de construction du monde : noter le nombre de secondes entre le début du test et l'apparition du personnage au village (55 s de calcul mesurées dans l'émulateur ; la vraie durée dans Roblox est inconnue). Attendu : aucune ligne `[CharacterSpawn] TerrainReady absent après 180 s : apparition quand même`. Si elle apparaît : la construction dépasse 3 minutes ; noter si `[Monde] joueur … replacé au village` suit. Si le personnage n'apparaît jamais : défaut bloquant, copier tout l'Output.
+- [ ] Aucune ligne rouge contenant `is not a valid member of`, `invalid argument #3`, `attempt to index nil`, `Infinite yield possible`. L'émulateur n'en produit aucune sur 300 s de scénario ; une seule dans Studio est un écart entre l'émulateur et Roblox : copier la ligne entière avec le nom du script.
+- [ ] Aucune ligne `[Monde] étape « … » en échec` ni `[Tracks] échec de construction de …` (les 18 pistes échouaient avant le correctif de `SignBuilder`).
+- [ ] Rapport serveur : `[Monde] panneaux de piste : trouvé 348 / attendu ≥ 348` (0 avant correctif).
+- [ ] Rapport client : `[Monde] forêt locale (éléments vivants) : trouvé N / attendu ≥ N` avec les deux nombres égaux ou N supérieur (avant correctif : 666 / 675 et `INCOMPLET : forêt locale` à chaque passe).
+- [ ] Dernière ligne des deux blocs : `[Monde] OK`, ou `[Monde] INCOMPLET : aucun élément bloquant (repli procédural actif : modèles de décor …)`. Toute autre catégorie citée après `INCOMPLET :` est un défaut.
+- [ ] Modèles de décor : aucune ligne `[DecorLoader] … échec après 3 tentatives` si les 61 modèles appartiennent au créateur de l'expérience. Si elles apparaissent : `InsertService:LoadAsset` est refusé (droits) ; le jeu reste jouable avec le décor procédural.
+- [ ] Prix : aucune ligne `prix réel … <> configuré … : vente bloquée` (l'émulateur en affiche 4 parce que son prix fictif vaut 99 R$ ; dans Studio elles signifient un vrai écart entre Roblox et `Config/Prices`).
+- [ ] Carte > une piste verte > « Aller au départ », depuis le sommet d'une remontée : le joueur est placé au départ, aucune ligne `[RemoteRouter] RequestGoToStart : gestionnaire en erreur`.
+- [ ] Carte > bouton « retour » de la fiche d'une piste : retour à la liste, aucune erreur rouge (le bouton lisait une variable nil avant correctif).
+- [ ] Remontée « Les Écureuils » (téléski près du village) : invite « Monter », trajet, arrivée en haut ; aucune ligne `[Lifts]` en alerte ; le joueur n'est pas renvoyé en bas.
+- [ ] Descente d'une piste verte, 30 s : le joueur reste posé sur la neige (ne traverse pas le sol, ne flotte pas), aucun retour au départ non demandé, aucune ligne `[AntiExploit]`.
+- [ ] Performance (non mesurable par l'émulateur) : relever `fpsClients p50` et `mémoire` sur la ligne `[Perf]` après 2 minutes. Référence du premier test : 14 fps p50, 3,2 à 3,4 Go.
+- [ ] Talus de bord de piste : sur « Sous-Bois » (verte), 80 studs après le départ, glisser volontairement en travers vers le talus de gauche (pente d'environ 63°). Attendu : le skieur rebondit ou remonte le talus, il ne passe PAS sous la neige. Dans l'émulateur il traverse le talus, tombe, puis le secours « chute dans le vide » le ramène au départ ; le raycast de terrain de l'émulateur n'est pas celui de Roblox, donc incertain. S'il passe sous la neige dans Studio : défaut réel de `GlissePhysics` / `GlisseGround` (sonde de sol partant 3 studs au-dessus des pieds), à signaler.

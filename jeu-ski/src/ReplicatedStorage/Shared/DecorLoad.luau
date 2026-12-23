@@ -80,8 +80,9 @@ end
 
 -- `Nom__RRGGBB` → r, g, b (0..255) ou nil.
 function DecorLoad.parseColor(partName: string): (number?, number?, number?)
-	local hex = string.match(partName, "^[%w_]+__(%x%x%x%x%x%x)$")
-	if not hex then
+	-- suffixe de matière facultatif (`Murs__D2B48C__rondins`) et tirets admis (`Garde-corps__8D949C`)
+	local hex, rest = string.match(partName, "^[%w_%-]+__(%x%x%x%x%x%x)(.*)$")
+	if not hex or (rest ~= "" and not string.match(rest, "^__[%w_%-]+$")) then
 		return nil, nil, nil
 	end
 	return tonumber(string.sub(hex, 1, 2), 16), tonumber(string.sub(hex, 3, 4), 16), tonumber(string.sub(hex, 5, 6), 16)

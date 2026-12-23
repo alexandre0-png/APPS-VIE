@@ -92,8 +92,8 @@ H.test("bandes de détail cohérentes avec les seuils", function()
 end)
 
 H.test("estimation de triangles : table mesurée, défauts par suffixe", function()
-	H.eq(PerfKit.trisOf(PerfBudget, "Tree_Spruce_F"), 9128)
-	H.eq(PerfKit.trisOf(PerfBudget, "Tree_Spruce_F_LOD2"), 1096)
+	H.eq(PerfKit.trisOf(PerfBudget, "Tree_Spruce_F"), 7665)
+	H.eq(PerfKit.trisOf(PerfBudget, "Tree_Spruce_F_LOD2"), 883)
 	H.eq(PerfKit.trisOf(PerfBudget, "Inconnu"), PerfBudget.DefaultTris.mesh)
 	H.eq(PerfKit.trisOf(PerfBudget, "Inconnu_LOD1"), PerfBudget.DefaultTris.mesh_lod1)
 	H.eq(PerfKit.trisOf(PerfBudget, "Inconnu_LOD2"), PerfBudget.DefaultTris.mesh_lod2)
@@ -108,14 +108,14 @@ H.test("pire cas de la forêt par qualité : le plafond de triangles borne le to
 		-- éléments tous lourds (LOD0 d'un grand épicéa, 9 128 tris) : le remplissage s'arrête au plafond, jamais au-delà d'un élément
 		while not PerfKit.atCap(caps, items, tris) and n < 100000 do
 			items += 1
-			tris += 9128
+			tris += 7665
 			n += 1
 		end
 		ledger.add("worst", items, tris, items)
 		H.ok(items <= caps.maxItems, "éléments q" .. q)
-		H.ok(tris <= caps.maxTris + 9128, "triangles q" .. q .. " : " .. tris)
+		H.ok(tris <= caps.maxTris + 7665, "triangles q" .. q .. " : " .. tris)
 		-- avec le LOD0 plafonné et le reste en LOD1/LOD2 (modèle lourd) le total reste sous le budget
-		local mixed = math.min(caps.maxLod0, 1e9) * 9128 + (caps.maxItems - caps.maxLod0) * 1096
+		local mixed = math.min(caps.maxLod0, 1e9) * 7665 + (caps.maxItems - caps.maxLod0) * 883
 		H.ok(mixed > 0)
 	end
 	H.ok(PerfBudget.Forest[3].maxTris < PerfBudget.Forest[4].maxTris and PerfBudget.Forest[1].maxTris <= 150000)

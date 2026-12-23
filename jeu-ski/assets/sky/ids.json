@@ -1,0 +1,182 @@
+{
+ "day_Bk": {
+  "id": "90129187706932",
+  "mod": "Approved",
+  "err": null
+ },
+ "day_Dn": {
+  "id": "132848608695455",
+  "mod": "Approved",
+  "err": null
+ },
+ "day_Ft": {
+  "id": "131267096830172",
+  "mod": "Approved",
+  "err": null
+ },
+ "day_Lf": {
+  "id": "134369341002587",
+  "mod": "Approved",
+  "err": null
+ },
+ "day_Rt": {
+  "id": "101886737740907",
+  "mod": "Approved",
+  "err": null
+ },
+ "day_Up": {
+  "id": "115024107961822",
+  "mod": "Approved",
+  "err": null
+ },
+ "high_altitude_Bk": {
+  "id": "94223265946950",
+  "mod": "Approved",
+  "err": null
+ },
+ "high_altitude_Dn": {
+  "id": "133184217913081",
+  "mod": "Approved",
+  "err": null
+ },
+ "high_altitude_Ft": {
+  "id": "84575200510704",
+  "mod": "Approved",
+  "err": null
+ },
+ "high_altitude_Lf": {
+  "id": "83708228175061",
+  "mod": "Approved",
+  "err": null
+ },
+ "high_altitude_Rt": {
+  "id": "105580933093740",
+  "mod": "Approved",
+  "err": null
+ },
+ "high_altitude_Up": {
+  "id": "98780106806003",
+  "mod": "Approved",
+  "err": null
+ },
+ "sunset_Bk": {
+  "id": "75175500338000",
+  "mod": "Approved",
+  "err": null
+ },
+ "sunset_Dn": {
+  "id": "84053884901975",
+  "mod": "Approved",
+  "err": null
+ },
+ "sunset_Ft": {
+  "id": "114117874366083",
+  "mod": "Approved",
+  "err": null
+ },
+ "sunset_Lf": {
+  "id": "134627757321744",
+  "mod": "Approved",
+  "err": null
+ },
+ "sunset_Rt": {
+  "id": "111882492919155",
+  "mod": "Approved",
+  "err": null
+ },
+ "sunset_Up": {
+  "id": "109562668247137",
+  "mod": "Approved",
+  "err": null
+ },
+ "night_Bk": {
+  "id": "129477467381281",
+  "mod": "Approved",
+  "err": null
+ },
+ "night_Dn": {
+  "id": "124647433811852",
+  "mod": "Approved",
+  "err": null
+ },
+ "night_Ft": {
+  "id": "132776549600095",
+  "mod": "Approved",
+  "err": null
+ },
+ "night_Lf": {
+  "id": "79197567305026",
+  "mod": "Approved",
+  "err": null
+ },
+ "night_Rt": {
+  "id": "125204187914650",
+  "mod": "Approved",
+  "err": null
+ },
+ "night_Up": {
+  "id": "90902845450564",
+  "mod": "Approved",
+  "err": null
+ },
+ "fog_Bk": {
+  "id": "84613932498751",
+  "mod": "Approved",
+  "err": null
+ },
+ "fog_Dn": {
+  "id": "108844669142674",
+  "mod": "Approved",
+  "err": null
+ },
+ "fog_Ft": {
+  "id": "128947241962286",
+  "mod": "Approved",
+  "err": null
+ },
+ "fog_Lf": {
+  "id": "114215727892275",
+  "mod": "Approved",
+  "err": null
+ },
+ "fog_Rt": {
+  "id": "81671166029730",
+  "mod": "Approved",
+  "err": null
+ },
+ "fog_Up": {
+  "id": "117618791725765",
+  "mod": "Approved",
+  "err": null
+ },
+ "snowfall_Bk": {
+  "id": "134828209591996",
+  "mod": "Approved",
+  "err": null
+ },
+ "snowfall_Dn": {
+  "id": "88026957879479",
+  "mod": "Approved",
+  "err": null
+ },
+ "snowfall_Ft": {
+  "id": "138100598017868",
+  "mod": "Approved",
+  "err": null
+ },
+ "snowfall_Lf": {
+  "id": "131681052311600",
+  "mod": "Approved",
+  "err": null
+ },
+ "snowfall_Rt": {
+  "id": "88254166123200",
+  "mod": "Approved",
+  "err": null
+ },
+ "snowfall_Up": {
+  "id": "111706804927085",
+  "mod": "Approved",
+  "err": null
+ }
+}

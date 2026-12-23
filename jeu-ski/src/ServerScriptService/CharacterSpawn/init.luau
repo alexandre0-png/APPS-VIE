@@ -8,7 +8,11 @@ local Workspace = game:GetService("Workspace")
 
 local CharacterSpawn = {}
 
-CharacterSpawn.READY_TIMEOUT = 60
+-- 180 s (60 s auparavant) : la construction du monde consomme environ 55 s de calcul Luau mesurées dans l'émulateur
+-- (docs/EXECUTION-REELLE.md), donc 60 s tombait en pleine construction : le joueur apparaissait en (0, 100, 0), sans sol ni
+-- SpawnLocation, tombait dans le vide puis était replacé. Attendre est strictement préférable : TerrainReady est posé dans tous
+-- les cas par MountainBootstrap, même si une étape échoue.
+CharacterSpawn.READY_TIMEOUT = 180
 CharacterSpawn.LATE_TIMEOUT = 240 -- attente supplémentaire de TerrainReady après une apparition forcée
 
 local started = false

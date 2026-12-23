@@ -272,6 +272,7 @@ GlisseConfig.riderCollisionGroup = "GlisseRider"
 -- Correspondance matériau Roblox -> type de neige (un attribut « SnowType » sur la pièce ou une zone l'emporte).
 GlisseConfig.materialSnow = {
 	Snow = "damee",
+	Limestone = "damee", -- neige damée du terrain (Config/Terrain.Shade.groomA) : même glisse que l'ancienne bande Snow
 	Glacier = "glacee",
 	Ice = "glacee",
 	Sand = "profonde", -- non utilisé en décor final ; permet de tester sans attribut

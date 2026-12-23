@@ -3,7 +3,7 @@
 Cette liste ne contient que ce qu'un agent ne peut pas faire à ta place : ton compte Roblox (ahmzk0), Roblox Studio, le Creator Hub et les décisions de mise en ligne.
 Expérience « jeu-neige » : univers **10785783231**, place **89525919353800**. Les points sont dans l'ordre où les faire.
 
-**Déjà fait (2026-12-23) :** la version 16 de la place est publiée en privé (code `claude/ski-jeu3` cbafebe2, `build/SkiSnowBattle_cbafebe.rbxl`, 134 contrôles verts). L'expérience reste PRIVÉE.
+**Déjà fait (2026-12-23) :** la version 19 de la place est publiée en privé (code `claude/ski-jeu3` 7249a058, `build/SkiSnowBattle_7249a05.rbxl`, 141 contrôles verts). L'expérience reste PRIVÉE.
 
 - [ ] **1. Activer l'accès API aux DataStores (Studio).**
   Où : dans Studio, avec la place publiée ouverte depuis Roblox (onglet Mes jeux) : Accueil > Paramètres du jeu > Sécurité > « Enable Studio Access to API Services » sur On, puis Enregistrer.
@@ -25,6 +25,8 @@ Expérience « jeu-neige » : univers **10785783231**, place **89525919353800**.
 - [ ] **2bis. Relancer un test Studio et copier les lignes `[Monde]` (nouveau rapport de monde, branche claude/ski-audit-monde).**
   Où : Test > Démarrer, attendre 50 s, Output filtré sur `[Monde]`. Procédure détaillée : `docs/CHECKLIST-TEST-STUDIO.md` section 16.
   C'est fait quand : tu as copié le dernier bloc serveur et le dernier bloc client (ou la ligne `[Monde] OK`) et le contenu des lignes rouges qui les précèdent, pour l'agent.
+
+- [ ] **2ter. Au prochain test Studio, suivre la section 18 de `docs/CHECKLIST-TEST-STUDIO.md` (exécution réelle).** Treize lignes de Sortie à constater ; les deux plus importantes : pas de `[CharacterSpawn] TerrainReady absent après 60 s`, et `[Monde] panneaux de piste : trouvé 348 / attendu ≥ 348`. Copier tout l'Output si une ligne rouge apparaît.
 
 - [ ] **3. Tester la version 4 publiée avec la checklist Studio.**
   Où : `jeu-ski/docs/CHECKLIST-TEST-STUDIO.md`. Remplir d'abord ses prérequis : connecté en ahmzk0 (sinon les modèles 3D ne se chargent pas), expérience privée, **aucun achat réel**, et Annuler dans chaque fenêtre d'achat.

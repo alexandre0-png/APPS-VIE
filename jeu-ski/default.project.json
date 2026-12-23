@@ -79,6 +79,264 @@
       "EventZones": {
         "$className": "Folder"
       }
+    },
+    "MaterialService": {
+      "$className": "MaterialService",
+      "Ski_Acier": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Metal",
+          "ColorMap": "rbxassetid://110253583080692",
+          "NormalMap": "rbxassetid://81610788952578",
+          "RoughnessMap": "rbxassetid://113510438017262",
+          "StudsPerTile": 3,
+          "MaterialPattern": "Regular",
+          "MetalnessMap": "rbxassetid://75427388220913"
+        }
+      },
+      "Ski_Aiguilles": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "LeafyGrass",
+          "ColorMap": "rbxassetid://107667988101300",
+          "NormalMap": "rbxassetid://137967221758732",
+          "RoughnessMap": "rbxassetid://138962590698821",
+          "StudsPerTile": 2.5,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "Ski_Bardage": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "WoodPlanks",
+          "ColorMap": "rbxassetid://138666153666601",
+          "NormalMap": "rbxassetid://74747458279414",
+          "RoughnessMap": "rbxassetid://76699714698121",
+          "StudsPerTile": 6,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "Ski_Bardeaux": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "WoodPlanks",
+          "ColorMap": "rbxassetid://104754685908818",
+          "NormalMap": "rbxassetid://135875255799256",
+          "RoughnessMap": "rbxassetid://85386061877487",
+          "StudsPerTile": 6,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "Ski_Beton": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Concrete",
+          "ColorMap": "rbxassetid://81565915087177",
+          "NormalMap": "rbxassetid://100554950371014",
+          "RoughnessMap": "rbxassetid://71979473358793",
+          "StudsPerTile": 10,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "Ski_BoisVieux": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Wood",
+          "ColorMap": "rbxassetid://133171758375761",
+          "NormalMap": "rbxassetid://129008942661718",
+          "RoughnessMap": "rbxassetid://80882550951539",
+          "StudsPerTile": 4,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "Ski_Caoutchouc": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Rubber",
+          "ColorMap": "rbxassetid://120353172452550",
+          "NormalMap": "rbxassetid://100749337812261",
+          "RoughnessMap": "rbxassetid://83283925407951",
+          "StudsPerTile": 4,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "Ski_Crepi": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Concrete",
+          "ColorMap": "rbxassetid://118043143817290",
+          "NormalMap": "rbxassetid://82511930234710",
+          "RoughnessMap": "rbxassetid://118781546326009",
+          "StudsPerTile": 8,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "Ski_Damee": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Limestone",
+          "ColorMap": "rbxassetid://132890521427237",
+          "NormalMap": "rbxassetid://95451941424667",
+          "RoughnessMap": "rbxassetid://96628043056109",
+          "StudsPerTile": 12,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "Ski_DameeDure": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Glacier",
+          "ColorMap": "rbxassetid://121077586280790",
+          "NormalMap": "rbxassetid://103906508984161",
+          "RoughnessMap": "rbxassetid://109228890013315",
+          "StudsPerTile": 12,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "Ski_Damee_T": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Limestone",
+          "ColorMap": "rbxassetid://81171002666034",
+          "NormalMap": "rbxassetid://131033310461096",
+          "RoughnessMap": "rbxassetid://136886218026088",
+          "StudsPerTile": 12,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "Ski_Eboulis": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Ground",
+          "ColorMap": "rbxassetid://116666244368334",
+          "NormalMap": "rbxassetid://116759656156627",
+          "RoughnessMap": "rbxassetid://107704750338538",
+          "StudsPerTile": 12,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "Ski_Ecorce": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Wood",
+          "ColorMap": "rbxassetid://128186738884490",
+          "NormalMap": "rbxassetid://132527035227076",
+          "RoughnessMap": "rbxassetid://92167052778473",
+          "StudsPerTile": 4,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "Ski_Glace": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Ice",
+          "ColorMap": "rbxassetid://139786935542649",
+          "NormalMap": "rbxassetid://106036709389460",
+          "RoughnessMap": "rbxassetid://97582834381105",
+          "StudsPerTile": 14,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "Ski_Lauze": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Slate",
+          "ColorMap": "rbxassetid://81189364094142",
+          "NormalMap": "rbxassetid://100376489989401",
+          "RoughnessMap": "rbxassetid://104762191265223",
+          "StudsPerTile": 8,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "Ski_Peinture": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "SmoothPlastic",
+          "ColorMap": "rbxassetid://120236033028907",
+          "NormalMap": "rbxassetid://133562862591658",
+          "RoughnessMap": "rbxassetid://70633494719093",
+          "StudsPerTile": 12,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "Ski_Pierre": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Cobblestone",
+          "ColorMap": "rbxassetid://127073758659804",
+          "NormalMap": "rbxassetid://102276910803459",
+          "RoughnessMap": "rbxassetid://73950579568092",
+          "StudsPerTile": 8,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "Ski_Poudreuse": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Snow",
+          "ColorMap": "rbxassetid://128336260219241",
+          "NormalMap": "rbxassetid://135387597945867",
+          "RoughnessMap": "rbxassetid://113884874524522",
+          "StudsPerTile": 16,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "Ski_Roche": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Rock",
+          "ColorMap": "rbxassetid://80090662752301",
+          "NormalMap": "rbxassetid://139600960491800",
+          "RoughnessMap": "rbxassetid://71264517247750",
+          "StudsPerTile": 24,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "Ski_RocheBloc": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Rock",
+          "ColorMap": "rbxassetid://80090662752301",
+          "NormalMap": "rbxassetid://139600960491800",
+          "RoughnessMap": "rbxassetid://71264517247750",
+          "StudsPerTile": 9,
+          "MaterialPattern": "Organic"
+        }
+      },
+      "Ski_Rondins": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "WoodPlanks",
+          "ColorMap": "rbxassetid://107238829926975",
+          "NormalMap": "rbxassetid://113788131673468",
+          "RoughnessMap": "rbxassetid://101780732788492",
+          "StudsPerTile": 10,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "Ski_Schiste": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Slate",
+          "ColorMap": "rbxassetid://88460533744409",
+          "NormalMap": "rbxassetid://99057170113613",
+          "RoughnessMap": "rbxassetid://79619560745495",
+          "StudsPerTile": 24,
+          "MaterialPattern": "Regular"
+        }
+      },
+      "Ski_Tole": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Metal",
+          "ColorMap": "rbxassetid://84261726122070",
+          "NormalMap": "rbxassetid://70569719413036",
+          "RoughnessMap": "rbxassetid://134361996878623",
+          "StudsPerTile": 6,
+          "MaterialPattern": "Regular",
+          "MetalnessMap": "rbxassetid://94439247620996"
+        }
+      }
     }
   }
 }

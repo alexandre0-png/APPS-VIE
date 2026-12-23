@@ -18,10 +18,10 @@ Tests de mutation faits à la main : retirer le contrôle de verrou à la sauveg
 NON TESTÉ (Studio / serveur live requis) : colle Roblox (`init.luau` des services, `Main.server.luau`, `PerfReporter.client.luau`), vrai DataStore (latence, budgets, UpdateAsync concurrent entre serveurs réels), réplication/propriété réseau pour l'anti-triche, kicks et messages localisés, BindToClose réel, perf à 40-100 joueurs.
 
 ## État de l'intégration (claude/ski-integration 7ca37fe, 2026-12-17)
-`scripts/check-game.sh jeu-ski` : vert, 113 contrôles (stylua, selene, rojo build, suites Lune). Build figé : `build/SkiSnowBattle_cbafebe.rbxl`.
+`scripts/check-game.sh jeu-ski` : vert, 113 contrôles (stylua, selene, rojo build, suites Lune). Build figé : `build/SkiSnowBattle_7249a05.rbxl`.
 Démarrage à froid (`tests/cold_start.luau`) : les 15 services de Main démarrent avec leur vrai code ; 8 joueurs entrent, agissent puis partent sans laisser d'état.
 
-**Publiée :** version 4 de la place 89525919353800 (2026-12-17), code `claude/ski-integration` 3e5342c3, build `SkiSnowBattle_cbafebe.rbxl` (identique au rojo build, retiré de build/ depuis : récupérable dans l'historique git). Expérience PRIVÉE ; produits en vente. Publication faite par Pilotage sur ordre de l'utilisateur.
+**Publiée :** version 4 de la place 89525919353800 (2026-12-17), code `claude/ski-integration` 3e5342c3, build `SkiSnowBattle_7249a05.rbxl` (identique au rojo build, retiré de build/ depuis : récupérable dans l'historique git). Expérience PRIVÉE ; produits en vente. Publication faite par Pilotage sur ordre de l'utilisateur.
 
 **Ménage (2026-12-17)** : branches « nettoyage » des 7 sessions fusionnées ; check-game vert après chacune, cold_start 21/21. Corrigé à l'intégration : Live.wrapMultiplier perdait le joueur (tous les versements auraient échoué).
 
@@ -96,6 +96,20 @@ planches de contact par famille lues à l'œil (`assets/animations/apercu/planch
 **Analysé seulement** : signes des axes (dérivés des conventions Roblox, jamais vus dans Studio), intégration `GlisseAnimator`, `EmoteController`, `NpcSkiers`, `Pedestrians`, `AnimBinding`, `AnimDoll`, `AnimActor`, `FootAnim`, intégrations `RaceScenery` / `BattleClient` / `ProductsScreen` (aperçu).
 **NON vérifié (Studio requis)** : tout rendu Motor6D, conflit avec `Animate` / l'Animator, glissement des pieds, coût réel par image, mémoire des 15 pièces par figurant, lisibilité à la distance de jeu.
 
+### Exécution réelle (2026-12-23, claude/ski-execution-reelle)
+Problème : jeu écrit et testé sous Lune avec des faux moteurs permissifs ; erreurs d'exécution découvertes seulement en Studio. Détail : `docs/EXECUTION-REELLE.md`.
+
+| Contrôle | État | Résultat |
+|---|---|---|
+| `python3 tools/api_check.py` (API Roblox contre le dump officiel 0.751) | Exécuté | 346 fichiers, 620 enums, 225 `Instance.new`, 3 834 appels de méthode, 2 551 accès typés : 0 erreur, 4 alertes de dépréciation, 3 exceptions justifiées |
+| `lune run tests/api_static.luau` | Exécuté | 4 réussis, dont la détection sur un fichier volontairement faux |
+| `lune run tests/execution_reelle.luau` (émulateur, scénario complet) | Exécuté | 4 réussis ; 0 erreur de script sur environ 270 s simulées, 0 problème sur 41 étapes |
+| `bash tools/emu_replay.sh 60c36ff^` (révision du premier test Studio) | Exécuté | échoue comme attendu : joueur en (0, 404, 30) à 4 832 studs du village, aucun rapport `[Monde]`, 0 piquet |
+| `bash scripts/check-game.sh jeu-ski` | Exécuté | exit 0, 135 contrôles `[OK]` (133 avant, plus `api_static` et `execution_reelle`) |
+| Arbre de l'émulateur comparé à `rojo sourcemap` | Exécuté | 442 nœuds identiques (classe et chemin) |
+| Tout ce qui précède dans Roblox Studio | NON testé | section 18 de `docs/CHECKLIST-TEST-STUDIO.md` |
+
+Corrections : `SignBuilder.makeTrail` (argument manquant, 18 pistes sans panneaux), `ForestClient` (faux « INCOMPLET : forêt locale »), `MapScreen` (bouton retour), `GlisseServer` (`RequestGoToStart`, tables au lieu de Vector3).
 ### Ressenti de glisse, lot 1 : banc et réglage (2026-12-23, claude/ski-ressenti)
 Base : 133 contrôles verts. Ajout : `tests/glisse_ressenti.luau` (27 règles), `tools/banc_ressenti.luau`, `tools/lib/feel_bench.luau`, `tools/lib/feel_baseline.luau`, `tools/plot_ressenti.py`.
 **Exécuté** : `bash scripts/check-game.sh jeu-ski` (135 [OK], 0 [ECHEC]), `python3 tools/api_check.py` (0 erreur), banc complet origine + actuel (18 pistes, 2 disciplines, 6 pilotes, jusqu'à 10 graines), 19 courbes PNG.

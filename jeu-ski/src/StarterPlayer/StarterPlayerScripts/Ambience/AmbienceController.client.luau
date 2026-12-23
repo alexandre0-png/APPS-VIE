@@ -222,12 +222,29 @@ function applySnow(snow, radius: number, weather: any)
 	end
 end
 
+-- Lacet du ciel photo (Config.SkyYawDegrees) : aligne le halo solaire peint dans les faces sur le soleil du moteur. Sans effet sur
+-- le ciel par défaut. pcall : SkyboxOrientation est récent, son absence ne doit pas casser l'ambiance.
+local skyYawApplied: number? = nil
+local skyYawTarget: any = nil
+local function applySkyYaw(sky: any, textured: boolean)
+	local yaw = if textured then Config.SkyYawDegrees or 0 else 0
+	if yaw ~= skyYawApplied or sky ~= skyYawTarget then
+		local ok = pcall(function()
+			sky.SkyboxOrientation = Vector3.new(0, yaw, 0)
+		end)
+		if ok then
+			skyYawApplied, skyYawTarget = yaw, sky
+		end
+	end
+end
+
 local function apply(state)
 	setProps(Lighting, state.lighting)
 	setProps(single("Atmosphere", "Ski_Atmosphere"), state.atmosphere)
 	local sky = single("Sky", "Ski_Sky") :: any
 	setProps(sky, state.sky)
 	applySkyTextures(sky, state.skyTextures)
+	applySkyYaw(sky, state.skyTextures ~= nil)
 	applyClouds(state.clouds)
 	for _, group in AmbienceCore.PostGroups do
 		local post = state.post[group]

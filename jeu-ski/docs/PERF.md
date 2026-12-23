@@ -139,3 +139,26 @@ puis `[PerfSys] t=125 sys=_total luaMb=.. totalMb=.. gfxMeshMb=.. gfxTexMb=.. fp
 - Terrain de la montagne, Atmosphere / Bloom / SunRays / nuages, traînées, traces de ski : non retouchés (déjà plafonnés par `Config/Ambiences`) ; à regarder dans le MicroProfiler si le p50 reste < 30 après ce lot.
 - La mémoire qui monte (3,18 → 3,43 Go) a plusieurs causes possibles : charge progressive de la forêt et du terrain (streaming), images différées, fuite éventuelle. Le registre de blocs et les tests garantissent que les blocs détruits sont libérés côté script ; la mémoire graphique ne se vérifie qu'en Studio (ligne `_total`).
 - Matériaux des modèles Blender non modifiés (SurfaceAppearance par matériau) : à évaluer après la mesure.
+
+## Réalisme visuel (2026-12-23, branche claude/ski-realisme) — estimations, RIEN mesuré en Studio
+
+Contrainte de départ : p50 de 13-14 images/s mesuré par le propriétaire. Aucun ajout de ce lot n'ajoute d'instance, de script par image
+ni de triangle.
+
+| Poste | Coût par image | Coût mémoire | Coût au chargement |
+|---|---|---|---|
+| 22 `MaterialVariant` (68 cartes 1024²) | 0 script ; shader PBR du moteur à la place de la texture d'origine (même classe de coût) | estimé 40-60 Mo de mémoire graphique en pleine résolution, moins sur mobile (le moteur réduit les mips) | 68 téléchargements d'images, en flux |
+| Matériaux des 765 pièces de modèles | 0 (propriétés posées une fois par gabarit dans `DecorLoader`) | 0 | < 1 ms par modèle |
+| Relief fin (`WorldField.Relief`) | 0 | 0 (même nombre de voxels écrits, à ±6 studs près en hauteur) | + 4 bruits par colonne de terrain libre à la génération serveur : estimé + 10 à 20 % du temps de `buildTerrain` |
+| Règles de matériaux (`TerrainPlan.shade`) | 0 | 0 | négligeable |
+| 4 teintes de forêt | 0 | × 4 au plus sur le cache de gabarits d'arbres clonés côté client (gabarits, pas d'instances visibles en plus) | négligeable |
+| Ciel cubemap (6 faces par ambiance) | 0 | 6 faces 1024² chargées par ambiance active (~8 Mo) | 6 images au changement d'ambiance |
+| Verre réfléchissant des fenêtres | réflexion d'environnement du moteur (déjà active en Future) | 0 | 0 |
+
+Leviers si la mémoire ou le débit de remplissage posent problème, du moins coûteux visuellement au plus coûteux :
+1. Régénérer en 512² les cartes des petits matériaux (peinture, caoutchouc, acier, béton, enduit) : − 75 % sur ces cartes.
+2. Retirer une variante de `Config/Materials.luau` et relancer `gen_material_project.py` : la pièce retombe sur le matériau d'origine.
+3. `WorldField.Relief.enabled = false` : terrain d'avant, aucune autre conséquence.
+4. `Ambiences.SkyTextures = {}` : ciel par défaut.
+
+Lot 3 (même date) : conifères v3 = 10 à 19 % de triangles EN MOINS par arbre et par LOD (`PerfBudget.Tris` à jour) ; neige des toits = + 530 à 592 triangles et + 1 pièce sur 12 bâtiments (environ + 7 000 triangles au total si tous sont visibles, soit moins de deux épicéas LOD0) ; patine = 0. Bilan estimé : triangles de la scène en baisse dès qu'une dizaine d'arbres LOD0 sont à l'écran. Non mesuré.

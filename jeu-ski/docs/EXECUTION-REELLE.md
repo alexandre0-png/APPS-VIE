@@ -1,0 +1,140 @@
+# Exécution réelle : vérifier le jeu comme Roblox l'exécuterait, sans Roblox
+
+Tout le jeu a été écrit et testé sous Lune avec des faux moteurs permissifs. Le premier test Studio a montré des erreurs que ces
+faux moteurs ne pouvaient pas voir. Ce document décrit les deux outils qui cherchent ces erreurs avant un test Studio, ce qu'ils
+ont trouvé, et ce qu'ils ne peuvent pas voir.
+
+**Rien de ce qui suit n'a été exécuté dans Roblox Studio.** L'émulateur reproduit des règles documentées de Roblox ; il se trompe
+là où ces règles sont mal connues ou non modélisées (section « Limites »).
+
+## 1. Sémantiques Roblox où le code peut se tromper
+
+| Sémantique | Risque | Couvert par |
+|---|---|---|
+| Membre, enum, classe, service inexistant ou mal orthographié | erreur à l'exécution (« X is not a valid member of Y ») | analyse statique + émulateur (instances strictes) |
+| Type de valeur écrit dans une propriété (`Color = nil`, enum d'un autre type) | erreur « invalid argument #3 » ; les faux moteurs acceptaient tout | émulateur (contrôle de type par le dump) |
+| Service ou méthode réservés à un côté (DataStore, `FireClient`, `RenderStepped`, `LocalPlayer`) | erreur ou nil | analyse statique (contexte du script) + émulateur |
+| Propriété en lecture seule, sécurité (RobloxScriptSecurity…) | erreur | les deux |
+| Ordre et délai de réplication (ReplicatedFirst, ReplicatedStorage, PlayerScripts copié enfant par enfant, PlayerGui) | accès direct à un enfant pas encore arrivé | émulateur (réplication FIFO différée, ordre hostile des scripts) |
+| `WaitForChild` sans délai sur un objet qui n'arrive jamais | attente infinie silencieuse | émulateur (liste des attentes bloquées, alerte « Infinite yield possible ») |
+| StreamingEnabled : instances et terrain absents hors rayon côté client | nil côté client, raycasts dans le vide | émulateur (grille de streaming, modèles atomiques / persistants, terrain borné au rayon) |
+| `CharacterAutoLoads = false`, `LoadCharacter` sans SpawnLocation | apparition à (0, 100, 0), chute dans le vide | émulateur (note + physique de chute) |
+| RemoteEvent tiré avant la connexion du récepteur | file d'attente, perte au-delà | émulateur (file avant connexion, sérialisation des arguments) |
+| Erreur dans `task.spawn` / signal | ne remonte pas, le reste continue | émulateur (toutes les erreurs comptées avec script et pile) |
+| `Terrain:WriteVoxels` : résolution 4, alignement, 4 194 304 voxels max | erreur | émulateur |
+| `InsertService:LoadAsset` : yield, droits, échec | modèles absents | émulateur (mode échec par défaut = pire cas ; `--loadasset-ok`) |
+| DataStore : yield, API désactivée, place non publiée | erreur à l'appel | émulateur (modes ok / apiDisabled / unpublished) |
+| Valeurs par défaut (Anchored = false, CanCollide = true, Visible = true…) | pièces qui tombent, interfaces invisibles | émulateur (défauts du dump, complétés par la base de réflexion de Lune ; inventaire des pièces non ancrées) |
+| Attributs (types autorisés, nom), tags CollectionService (seulement dans le DataModel) | erreur ou tag invisible | émulateur |
+| Temps : `task.wait`, Heartbeat, `os.clock` pendant un calcul long | délais d'attente dépassés pendant la construction | émulateur (temps virtuel + temps de calcul réel ajouté à `os.clock`) |
+| Arité entre modules (argument manquant → nil) | valeur nil propagée | analyse statique (règle `arite`) |
+
+## 2. Analyse statique : `tools/api_check.py`
+
+- Source : `Full-API-Dump.json` officiel, version 0.751.0.7511598, pris sur le miroir public
+  `MaximumADHD/Roblox-Client-Tracker` (branche `roblox`). `setup.rbxcdn.com` est refusé par le proxy de cet environnement (403).
+  `tools/api/build_api_db.py` le compacte en `tools/api/roblox-api.json` (983 classes, 682 enums).
+- Extrait de `src/` : enums, `Instance.new`, noms de classe (`IsA`, `FindFirstChildOfClass`…), `GetService`, appels de méthode,
+  accès aux membres des variables dont le type est connu.
+- Règles en erreur (échec de `check-game`) : `enum`, `classe`, `service`, `contexte`, `methode`, `securite`, `membre`,
+  `lectureSeule`, `arite`, `autoReference`. En alerte : `deprecie`.
+- Exceptions justifiées : `tools/api/allow.txt` (3 : API du PlayerModule de Roblox, absent du dump).
+- Test : `tests/api_static.luau` (dont un fichier volontairement faux, pour prouver que l'outil détecte).
+- Limite : sans inférence de types complète, un membre lu sur une variable non typée n'est validé que par son nom.
+
+## 3. Émulateur : `tools/emu/`
+
+| Fichier | Rôle |
+|---|---|
+| `engine.luau` | instances strictes pilotées par le dump (membre inexistant, type, lecture seule, sécurité), ordonnanceur en temps virtuel, signaux, `require` par côté |
+| `services.luau` | globales Roblox, méthodes d'Instance, RunService, TweenService, Humanoid, GUI, UserInputService, etc. |
+| `terrain.luau` | `WriteVoxels` / `ReadVoxels` avec leurs limites, hauteur de terrain, raycast (pièces orientées + terrain), requêtes spatiales |
+| `net.luau` | deux DataModels (serveur + un par client), réplication différée, streaming, Players / personnage R15, Remotes, DataStore, Marketplace, InsertService |
+| `world.luau` | arbre construit depuis `default.project.json` (identique à `rojo sourcemap` : 442 nœuds), démarrage, physique minimale, aides de scénario |
+| `scenario.luau` | le scénario et le rapport |
+
+Commandes :
+
+```
+export PATH="$HOME/.roblox-tools/bin:$PATH"
+lune run tools/run_emu.luau                      # scénario complet, 2 à 3 minutes, code de sortie 1 s'il reste un problème
+lune run tools/run_emu.luau -- --verbose         # avec piles d'erreur et détail des étapes
+lune run tools/run_emu.luau -- --loadasset-ok    # InsertService:LoadAsset réussit
+lune run tools/run_emu.luau -- --deferred        # SignalBehavior = Deferred
+bash tools/emu_replay.sh <révision git>          # même scénario sur une autre révision du jeu
+lune run tests/execution_reelle.luau             # le test intégré à check-game
+```
+
+Scénario : serveur vide ; un joueur rejoint à t = 0 (cas « Jouer » de Studio) ; 90 s simulées ; contrôles du monde (rapport
+`[Monde]` serveur et client, SpawnLocation, joueur au village et posé au sol, village / remontées / forêt / piquets visibles du
+client, terrain sous le joueur, interface construite, aucune attente bloquée, aucune pièce libre) ; marche au village ; remontée
+(placement par `AntiExploit.reposition`, marche jusqu'au socle, invite « Monter », trajet piloté par `LiftClient`, arrivée
+validée par le serveur) ; descente (`RequestGoToStart` par la vraie remote, sortie à pied de l'aire de départ, touche « avancer »
+tenue : c'est la physique de `GlisseClient` qui descend) ; ouverture des 10 écrans du menu avec clic sur chaque bouton ; départ
+du joueur et `BindToClose`.
+
+## 4. Résultats
+
+### Cause du monde presque vide (premier test Studio)
+
+Rejouée par l'émulateur sur la révision testée ce jour-là (`bash tools/emu_replay.sh 60c36ff^`) :
+
+1. En Studio, `allowDev = RunService:IsStudio()` construisait la piste d'essai des développeurs, placée autour de l'origine du
+   monde (0, 0), avec son terrain.
+2. Aucune SpawnLocation n'existe pendant la construction ; au bout des 60 s de `READY_TIMEOUT`, `LoadCharacter` fait apparaître
+   le joueur en (0, 100, 0) : il tombe sur la piste d'essai. Émulateur : joueur en (0, 404, 30) à la fin.
+3. Le village est en (3200, 124, 3650), à environ 4 800 studs. Rayon de streaming : 1 024 studs. Côté client : 3 pièces du
+   village sur 396, 0 repère, 0 panneau « Départs », 0 piquet.
+4. Sur toutes les pistes, `SignBuilder.makeTrail` était appelé avec 9 arguments au lieu de 10 : `board.Color = nil`, erreur
+   « Color3 expected, got nil », piste abandonnée après ses portiques. 18 pistes sur 18 en échec : aucun panneau.
+
+Ce que montre la vidéo (neige, montagnes lointaines, quelques piquets, un portique, ni village ni remontées ni panneaux) est la
+piste d'essai vue depuis l'origine. Corrections : `60c36ff` (plus de contenu de développement automatique en Studio), `a09ee99`
+(étapes isolées, placement garanti au village), `039a117` (argument manquant de `makeTrail`). Preuve : le test
+`tests/execution_reelle.luau` échoue sur `60c36ff^` (joueur à 4 800 studs du village, village invisible) et passe sur la
+révision courante (joueur à moins de 150 studs de la SpawnLocation, 396 pièces du village visibles, 348 panneaux sur 348).
+
+Confiance : élevée sur le mécanisme (chaque maillon est reproduit) ; la confirmation finale reste la ligne `[Monde] COMPLET` ou
+`INCOMPLET : aucun élément bloquant` dans la Sortie de Studio.
+
+### Erreurs certaines corrigées
+
+| # | Gravité | Fichier | Défaut | Preuve |
+|---|---|---|---|---|
+| 1 | Bloquant | `Tracks/SignBuilder.luau` | `makeTrail` : 9 arguments au lieu de 10 → `Color = nil` → 18 pistes sans panneaux, marques, filets, lampes, snowpark | `tests/api_static.luau` (règle `arite`), émulateur : 348 panneaux / 348 |
+| 2 | Élevé | `Forest/ForestClient.client.luau` | `Planned` comptait les arbres écartés volontairement (niveau de détail, plafond de triangles) : le rapport client annonçait toujours « INCOMPLET : forêt locale » (666 / 675) | émulateur : étape `[Monde] client` |
+| 3 | Moyen | `UIController/Screens/MapScreen.luau` | `backBtn` lu dans son propre initialiseur : global nil au clic « retour » | `tests/api_static.luau` (règle `autoReference`) |
+| 5 | Moyen | `CharacterSpawn/init.luau` | `READY_TIMEOUT` de 60 s inférieur ou égal à la durée de construction : apparition en (0, 100, 0) dans le vide avant replacement ; passé à 180 s | émulateur : plus de note « LoadCharacter sans aucune SpawnLocation » |
+| 4 | Faible | `Glisse/GlisseServer.server.luau` | `RequestGoToStart` passait des Vector3 à un module qui lit `.x .y .z` ; ne fonctionnait que par les alias minuscules du moteur | émulateur : étape `RequestGoToStart traité sans erreur` |
+
+### Mesure à connaître
+
+La construction du monde consomme environ 55 s de calcul Luau dans l'émulateur (355 blocs de terrain, 7,2 millions de voxels,
+puis environ 2 700 pièces). `CharacterSpawn.READY_TIMEOUT` valait 60 s : le joueur qui rejoint à t = 0 apparaissait avant la fin,
+en (0, 100, 0), sans sol, puis était replacé au village. Le délai passe à 180 s (correction 5) : le joueur attend le monde et
+apparaît directement au village. La durée réelle dans Roblox reste inconnue (« À vérifier en Studio »).
+
+### Observation incertaine : talus de bord de piste
+
+En abordant en travers le talus gauche de « Sous-Bois » (pente d'environ 63°, position 2771, 240, 2680), le skieur de
+l'émulateur passe sous la surface, tombe, puis le secours « chute dans le vide » le ramène au départ. Le raycast de terrain de
+l'émulateur (champ de hauteur interpolé) n'est pas celui de Roblox (voxels lissés) : ni confirmé ni infirmé. Point de la
+checklist Studio.
+
+## 5. Limites de l'émulation
+
+- Vitesse : le temps de calcul mesuré est celui de Lune, pas celui de Roblox. Les seuils en secondes ne sont pas transposables.
+- Physique : chute verticale et contact au sol seulement. Pas de collisions latérales, pas de contraintes, pas de sièges.
+  Le personnage en glisse est piloté par `GlisseClient` (fidèle), la marche est imposée par le scénario (non fidèle).
+- Rendu, mémoire, images par seconde : non mesurables. Les 14 fps et 3,2 Go observés en Studio ne sont pas vérifiés ici.
+- Animations : `Animator` et `AnimationTrack` sont des coquilles (aucune pose calculée).
+- Interface : tailles absolues approximatives, pas de mise en page réelle (UIListLayout, texte), pas de saisie tactile.
+- Marketplace : prix fictif de 99 R$ pour tout produit → alertes « prix réel <> configuré : vente bloquée » attendues ici.
+- `InsertService:LoadAsset` échoue par défaut (pire cas) : les 61 modèles de décor sont remplacés par le repli procédural.
+- `Vector3.x / .y / .z` en minuscules existent dans Roblox, pas dans Lune : un tel accès vaut nil dans l'émulateur.
+- Tout membre du dump appelé sans émulation est compté dans « API appelée mais non émulée » : jamais silencieux.
+- Un seul joueur, un seul serveur. Pas de téléportation entre places, pas de MessagingService réel.
+
+## 6. À vérifier en Studio
+
+Voir `docs/CHECKLIST-TEST-STUDIO.md`, section « Exécution réelle ». Chaque point y donne la ligne de Sortie attendue.
