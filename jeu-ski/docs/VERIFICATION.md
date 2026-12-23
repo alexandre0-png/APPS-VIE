@@ -113,3 +113,8 @@ Ajout : `tests/glisse_camera.luau` (14 règles), `tools/banc_camera.luau`, `tool
 Revue QA : 3 défauts moyens de freinage corrigés (`skidSteerCut`, `skidLongDecel`, `skidFullAt`, arrêt tenu plein dès frein 0,75), `tests/glisse_ressenti_edges.luau` (19 règles). Revue sécurité : aucun défaut critique ou élevé ; marge des planchers de temps rétablie par le recalage de l'or sur 17 pistes (`tools/recalibrate_times.luau`).
 **Exécuté** : `check-game.sh jeu-ski` vert, `api_check.py` 0 erreur, bancs ressenti et caméra régénérés.
 **NON vérifié (Studio requis)** : limite verticale de l'anti-triche sur les tremplins à ~119 studs/s (relevé F2 de la revue), sensation du freinage.
+
+### Ressenti de glisse, correctifs de la revue QA du lot 2 (2026-12-23, claude/ski-ressenti)
+Revue : 0 critique, 2 élevés, 4 moyens, 7 faibles. Corrigés : confort plus brusque verticalement (E1), toit pris pour du sol (E2), amortissement vertical saturé en descente rapide (M1, tendance verticale), travelling après téléportation (M2, `enterCutDistance`), bascule en marche arrière (M3), mur masqué par des pièces fines (M4), réécritures du filtre (F1), vrille sur place (F2). Restent en `H.known` : falaise verticale sous la caméra, mur à moins de 3,8 studs.
+**Exécuté** : `tests/glisse_camera_edges.luau` (33 règles + 2 défauts connus, dont 6 sur le vrai `CameraSystem` avec Workspace factice), 12 mutations de `GlisseCameraMath` toutes détectées (revue), banc caméra relancé.
+**NON vérifié (Studio requis)** : tout le comportement réel de `Workspace:Spherecast`/`Raycast`, village, forêt (arbres non interrogeables : la caméra les traverse).

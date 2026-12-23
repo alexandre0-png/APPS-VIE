@@ -11,6 +11,7 @@ local CameraSystem = {}
 CameraSystem.__index = CameraSystem
 
 local MAX_THIN = 48 -- obstacles fins mémorisés (ajoutés au filtre) avant remise à zéro
+local MAX_CASTS = 5 -- lancers de sphère par image (obstacles fins traversés avant un vrai obstacle)
 
 function CameraSystem.new(cfg: any, CameraMath: any): any
 	local self = setmetatable({
@@ -41,8 +42,20 @@ function CameraSystem:_applyFilter()
 end
 
 function CameraSystem:setIgnore(list: { Instance })
+	-- liste inchangée (rafraîchie toutes les 2 s par le client) : les obstacles fins déjà connus sont gardés
+	local same = #list == #self.ignore
+	if same then
+		for i, inst in list do
+			if self.ignore[i] ~= inst then
+				same = false
+				break
+			end
+		end
+	end
 	self.ignore = list
-	table.clear(self.thin)
+	if not same then
+		table.clear(self.thin)
+	end
 	self:_applyFilter()
 end
 
@@ -91,7 +104,7 @@ function CameraSystem:_blocks(hit: RaycastResult): boolean
 		table.clear(self.thin)
 	end
 	table.insert(self.thin, inst)
-	self:_applyFilter()
+	self.dirty = true
 	return false
 end
 
@@ -114,7 +127,9 @@ function CameraSystem:update(focus: Vector3, s: any, dt: number)
 	local span = probeTop - focus.Y + c.groundProbeDown
 	local function groundAt(x: number, z: number): number?
 		local hit = Workspace:Raycast(Vector3.new(x, probeTop, z), Vector3.new(0, -span, 0), self.params)
-		if hit and hit.Normal.Y > 0.3 and self:_blocks(hit) then
+		-- seul le terrain compte comme relief : un toit ou un pont sous le rayon ferait sauter la caméra dessus
+		-- (les bâtiments sont traités par le lancer de sphère ci-dessous)
+		if hit and hit.Normal.Y > 0.3 and hit.Instance:IsA("Terrain") then
 			return hit.Position.Y
 		end
 		return nil
@@ -128,20 +143,37 @@ function CameraSystem:update(focus: Vector3, s: any, dt: number)
 	local free = dir.Magnitude
 	if free > 1e-3 then
 		local hitDist: number? = nil
-		for _ = 1, 3 do
-			local hit = Workspace:Spherecast(target, c.occludeRadius, dir, self.params)
+		-- un obstacle fin est mémorisé puis dépassé (le lancer repart juste derrière lui) ; le filtre n'est réécrit
+		-- qu'une fois, en fin d'image
+		local unit = dir / free
+		local start = 0
+		for _ = 1, MAX_CASTS do
+			local hit = Workspace:Spherecast(target + unit * start, c.occludeRadius, unit * (free - start), self.params)
 			if not hit then
 				break
 			end
 			if self:_blocks(hit) then
-				hitDist = hit.Distance
+				hitDist = start + hit.Distance
 				break
 			end
+			start += hit.Distance + 0.5
+			if start >= free then
+				break
+			end
+		end
+		if self.dirty then
+			self.dirty = false
+			self:_applyFilter()
 		end
 		local allowed = M.occlude(self.cam, self.cfg, free, hitDist, dt)
 		if allowed < free then
 			desired = target + dir * (allowed / free)
 		end
+	end
+
+	-- téléportation (retour au départ, recalage serveur) : coupe franche, pas de travelling à travers la carte
+	if self.fromCFrame and (self.fromCFrame.Position - desired).Magnitude > c.enterCutDistance then
+		self.fromCFrame = nil
 	end
 
 	local cf = CFrame.lookAt(desired, target) * CFrame.Angles(0, 0, o.roll)
