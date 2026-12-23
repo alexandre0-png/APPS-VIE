@@ -216,7 +216,7 @@ Mesure : `MicroProfiler` ou `PerfReporter`, étiquette `npc` / `pedestrians` ; b
 ## 18. Réalisme visuel (branche claude/ski-realisme ; rien n'a tourné dans Studio)
 Référence : `docs/REALISME.md`. Planches hors moteur : `assets/apercu/realisme/`.
 1. Sortie serveur au démarrage : `Workspace.TerrainVariants` doit valoir 7. S'il vaut 0 : les `MaterialVariant` du projet ne sont pas dans `MaterialService` (place construite sans `default.project.json` à jour).
-2. Explorateur > MaterialService : 22 variantes `Ski_*`, chacune avec ColorMap, NormalMap, RoughnessMap non vides. Texture grise ou damier : l'expérience n'a pas le droit d'utiliser l'image (Creator Hub > image > Permissions > ajouter l'expérience).
+2. Explorateur > MaterialService : 23 variantes `Ski_*`, chacune avec ColorMap, NormalMap, RoughnessMap non vides. Texture grise ou damier : l'expérience n'a pas le droit d'utiliser l'image (Creator Hub > image > Permissions > ajouter l'expérience).
 3. Neige : grain visible de près, blanc froid sans brûlure à midi (`day`), pas de gris. Trop sombre ou trop bleue : `Config/Terrain.Colors`.
 4. Pistes : bandes de 12 studs alternées, velours côtelé (stries fines) et damé dur ; les stries doivent suivre la pente. En travers : `Terrain.Variants.Limestone = "Ski_Damee_T"`.
 5. Glisse sur piste : même adhérence qu'avant sur les deux bandes (aucune bande ne doit freiner ni glisser davantage).
@@ -227,5 +227,6 @@ Référence : `docs/REALISME.md`. Planches hors moteur : `assets/apercu/realisme
 10. Remontées : acier galvanisé mat sur les pylônes, laque sur les cabines, vitres transparentes.
 11. Forêt : plusieurs verts côte à côte, écorce sur les troncs ; aucune saccade en traversant la forêt (cache de gabarits × 4).
 12. Ciel : pour chacune des 6 ambiances, tourner la caméra sur 360° et regarder le zénith : pas de couture, pas de face retournée, massifs à l'horizon continus. Au coucher, le halo peint doit être sous le soleil du moteur : régler `Ambiences.SkyYawDegrees`.
-13. Performance : relever fps p50 avant / après sur le même appareil (PerfReporter) et la mémoire (`F9 > Memory > GraphicsTexture`). Budget : aucune baisse de fps mesurable, + 60 Mo au plus.
+13. Noms des pièces importées : ouvrir un modèle (ex. Chalet_A) et relever le nom d'une MeshPart (`Murs__D2B48C` ou `Murs__D2B48C__rondins`) ; les deux sont gérés, mais une troisième forme laisserait la pièce en aplat.
+14. Performance : relever fps p50 avant / après sur le même appareil (PerfReporter) et la mémoire (`F9 > Memory > GraphicsTexture`). Budget : aucune baisse de fps mesurable, + 60 Mo au plus.
 Défauts probables : textures non autorisées (point 2), stries en travers (4), couture de ciel ou face tournée (12), teinte multipliée deux fois (neige grise, 3), motif trop répété sur les grandes pentes de roche (passer `Ski_Roche.tile` à 32).

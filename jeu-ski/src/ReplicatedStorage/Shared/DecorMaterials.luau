@@ -24,7 +24,7 @@ local STEEL: Look = { material = "Metal", variant = "Ski_Acier" }
 local PAINT: Look = { material = "SmoothPlastic", variant = "Ski_Peinture" }
 local RUBBER: Look = { material = "Rubber", variant = "Ski_Caoutchouc" }
 local FABRIC: Look = { material = "Fabric" }
-local ROCK: Look = { material = "Rock", variant = "Ski_Roche" }
+local ROCK: Look = { material = "Rock", variant = "Ski_RocheBloc" } -- rochers : même texture que le terrain, tuile plus petite
 local ICE: Look = { material = "Ice", variant = "Ski_Glace" }
 
 -- Clé (minuscules) → aspect fixe.
@@ -106,8 +106,10 @@ set(STEEL, {
 	"flasque",
 	"poulie",
 	"lanterneau",
+	"garde-corps",
+	"garde-cable",
 })
-set(RUBBER, { "chocs", "pieds", "joint", "chenille", "tapis" })
+set(RUBBER, { "pare-chocs", "repose-pieds", "chocs", "pieds", "joint", "chenille", "tapis" })
 set(PAINT, {
 	"caisse",
 	"peint",
@@ -184,8 +186,9 @@ end
 
 -- Clé et couleur d'un nom de pièce `Clé__RRGGBB` (clé en minuscules) ; nil si le nom ne suit pas la convention.
 function DecorMaterials.parse(partName: string): (string?, number?, number?, number?)
-	local key, hex = string.match(partName, "^([%w_]+)__(%x%x%x%x%x%x)$")
-	if not key or not hex then
+	-- suffixe de matière facultatif (`Murs__D2B48C__rondins`, nom d'objet des FBX) et tirets admis dans la clé (`Garde-corps`)
+	local key, hex, rest = string.match(partName, "^([%w_%-]+)__(%x%x%x%x%x%x)(.*)$")
+	if not key or not hex or (rest ~= "" and not string.match(rest, "^__[%w_%-]+$")) then
 		return nil, nil, nil, nil
 	end
 	return string.lower(key), tonumber(string.sub(hex, 1, 2), 16), tonumber(string.sub(hex, 3, 4), 16), tonumber(string.sub(hex, 5, 6), 16)
@@ -214,10 +217,13 @@ function DecorMaterials.resolve(modelName: string, partName: string): Look?
 		return if string.sub(modelName, 1, 4) == "Pole" then PAINT else NEEDLES
 	end
 	if GLASS[key] then
-		if key == "fenetres" then
+		if key == "fenetres" or (key == "vitres" and string.sub(modelName, 1, 15) == "Gondola_Station") then
 			return { material = "Glass", color = { 46, 58, 76 }, reflectance = 0.4 }
 		end
-		return { material = "Glass", reflectance = 0.3, transparency = if key == "phare" then 0 else 0.35 }
+		if key == "phare" or key == "eau" then
+			return { material = "Glass", reflectance = 0.3, transparency = if key == "phare" then 0 else 0.35 }
+		end
+		return { material = "Glass", color = { 70, 90, 105 }, reflectance = 0.3, transparency = 0.6 } -- vitres de cabine : verre fumé
 	end
 	local fixed = FIXED[key]
 	if fixed then

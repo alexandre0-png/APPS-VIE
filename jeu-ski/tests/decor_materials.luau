@@ -92,7 +92,15 @@ H.test("règles : cas types (chalet, hôtel, gare, pylône, cabine, arbre, roche
 	m, v = r("Tree_Spruce_D", "Tronc__5A4636")
 	H.eq(v, "Ski_Ecorce")
 	m, v = r("Rocher_A", "Roche__6E6A66")
-	H.eq(v, "Ski_Roche")
+	H.eq(v, "Ski_RocheBloc")
+	m, v = r("Chalet_A", "Murs__D2B48C__rondins")
+	H.eq(v, "Ski_Rondins", "suffixe de matière accepté")
+	m, v = r("Pylon_Lift_A", "Garde-corps__8D949C")
+	H.eq(v, "Ski_Acier", "clé à tiret")
+	m, v = r("Gondola_Cabin", "Pare-chocs__1C1C1E")
+	H.eq(v, "Ski_Caoutchouc")
+	H.eq(DecorMaterials.resolve("Hotel_A", "Murs__D2B48C__"), nil, "suffixe vide refusé")
+	H.eq(DecorMaterials.resolve("Hotel_A", "Murs__D2B48C_x"), nil)
 	m, v = r("Mazot_A", "Pied__8A857E")
 	H.eq(v, "Ski_Pierre")
 	m, v = r("Lampadaire", "Lueur__FFC96B")
@@ -108,7 +116,9 @@ H.test("vitrages : verre sombre réfléchissant de jour (plus d'aplat orange), c
 	H.ok(w.reflectance >= 0.3 and w.reflectance <= 0.6)
 	local c = DecorMaterials.resolve("Gondola_Cabin", "Vitre__9FC3D6") :: any
 	H.eq(c.material, "Glass")
-	H.ok(c.transparency > 0.2 and c.transparency < 0.6)
+	H.ok(c.transparency >= 0.5 and c.transparency <= 0.75 and c.color[1] < 110, "verre fumé transparent")
+	local g = DecorMaterials.resolve("Gondola_StationBottom", "Vitres__A9D3EA") :: any
+	H.ok(g.color[1] < 90 and (g.transparency or 0) == 0, "baies de gare : verre sombre, comme les fenêtres")
 end)
 
 H.test("tous les FBX du jeu : chaque pièce nommée Clé__RRGGBB reçoit un matériau, variantes toutes au catalogue", function()
@@ -119,9 +129,10 @@ H.test("tous les FBX du jeu : chaque pièce nommée Clé__RRGGBB reçoit un mat�
 			if string.sub(f, -4) == ".fbx" then
 				local model = string.gsub(string.sub(f, 1, -5), "_LOD%d$", "")
 				local out = process.exec("strings", { dir .. "/" .. f }).stdout
-				for part in string.gmatch(out, "[%w_]+__%x%x%x%x%x%x") do
+				-- noms d'objets complets : clé (tirets admis), couleur, suffixe de matière facultatif
+				for part in string.gmatch(out, "[%w_%-]+__%x%x%x%x%x%x[%w_%-]*") do
 					local id = model .. "/" .. part
-					if not seen[id] and string.match(part, "^[%w_]+__%x%x%x%x%x%x$") then
+					if not seen[id] then
 						seen[id] = true
 						total += 1
 						local look = DecorMaterials.resolve(model, part)
