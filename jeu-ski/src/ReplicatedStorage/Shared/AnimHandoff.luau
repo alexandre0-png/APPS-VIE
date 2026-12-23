@@ -1,7 +1,9 @@
 --!strict
 -- AnimHandoff : passage de témoin PUR entre systèmes d'animation qui écrivent les Motor6D d'un même personnage
 -- (à pied, glisse, scène, emote). Deux garanties :
---   1. un seul écrivain par image : si un autre système a déjà écrit ce personnage pendant l'image `frame`, l'écriture est refusée ;
+--   1. un seul écrivain par image, par priorité fixe (cfg.priority : emote > scène > glisse > à pied) : un système moins
+--      prioritaire est refusé tant que le plus prioritaire est actif (a écrit à l'image précédente ou à celle-ci) ; à priorité
+--      égale, le premier écrivain de l'image garde la main ;
 --   2. fondu : quand le système change, la dernière pose écrite est mémorisée et la pose du nouveau système part d'elle
 --      (courbe douce, durée réglable par paire de systèmes) ; un fondu interrompu repart de la pose réellement affichée.
 -- Une pose plus ancienne que `staleAfter` (le script Animate de Roblox a repris entre-temps) n'est pas un point de départ.
@@ -33,11 +35,19 @@ local function remember(buf: any, pose: any)
 	for j = 1, 15 do
 		if pose.has[j] then
 			local o = (j - 1) * 4
-			bq[o + 1], bq[o + 2], bq[o + 3], bq[o + 4] = q[o + 1], q[o + 2], q[o + 3], q[o + 4]
+			local m = q[o + 1] ^ 2 + q[o + 2] ^ 2 + q[o + 3] ^ 2 + q[o + 4] ^ 2
+			if m > 1e-9 and m < math.huge then
+				bq[o + 1], bq[o + 2], bq[o + 3], bq[o + 4] = q[o + 1], q[o + 2], q[o + 3], q[o + 4]
+			end
 		end
 	end
 	if pose.hasP ~= false then
-		buf.p[1], buf.p[2], buf.p[3] = pose.p[1], pose.p[2], pose.p[3]
+		for i = 1, 3 do
+			local v = pose.p[i]
+			if v == v and v ~= math.huge and v ~= -math.huge then
+				buf.p[i] = v
+			end
+		end
 	end
 end
 
@@ -54,14 +64,19 @@ local function mix(from: any, pose: any, w: number)
 			end
 			ax, ay, az, aw = ax + (bx - ax) * w, ay + (by - ay) * w, az + (bz - az) * w, aw + (bw - aw) * w
 			local m = math.sqrt(ax * ax + ay * ay + az * az + aw * aw)
-			if m > 1e-9 then
+			if m > 1e-9 and m < math.huge then
 				q[o + 1], q[o + 2], q[o + 3], q[o + 4] = ax / m, ay / m, az / m, aw / m
 			end
 		end
 	end
 	if pose.hasP ~= false then
 		local p, fp = pose.p, from.p
-		p[1], p[2], p[3] = fp[1] + (p[1] - fp[1]) * w, fp[2] + (p[2] - fp[2]) * w, fp[3] + (p[3] - fp[3]) * w
+		for i = 1, 3 do
+			local v = fp[i] + (p[i] - fp[i]) * w
+			if v == v and v ~= math.huge and v ~= -math.huge then
+				p[i] = v -- départ invalide (NaN écrit par un autre système) : la translation du nouveau système est gardée
+			end
+		end
 	end
 end
 
@@ -76,10 +91,30 @@ function Handoff.write(h: any, key: any, system: string, frame: number, now: num
 		h.entries[key] = e
 		return true
 	end
-	if e.frame == frame and e.owner ~= system then
-		return false
+	local elapsed = now - e.t
+	if e.owner ~= system then
+		local prio = cfg.priority
+		local mine, theirs = prio and prio[system] or 0, prio and prio[e.owner] or 0
+		if mine == theirs then
+			if e.frame == frame then
+				return false -- même priorité : le premier écrivain de l'image garde la main
+			end
+		elseif mine < theirs and frame - e.frame <= 1 and not (elapsed > (cfg.activeFor or 0.1)) then
+			if e.frame == frame then
+				return false -- un système plus prioritaire a déjà écrit cette image
+			end
+			-- le plus prioritaire a écrit l'image précédente et n'a pas encore écrit celle-ci : écriture provisoire, collée à
+			-- sa dernière pose (début du fondu), sans changer de propriétaire. S'il écrit ensuite, il la remplace ; s'il a
+			-- cessé, la prise de main se fait à l'image suivante, sans image figée ni saut.
+			local dur = Handoff.duration(cfg, e.owner, system)
+			if dur > 0 then
+				local x = math.clamp((if elapsed == elapsed and elapsed > 0 then elapsed else 0) / dur, 0, 1)
+				mix(e.last, pose, x * x * (3 - 2 * x))
+			end
+			return true
+		end
 	end
-	local stale = now - e.t > cfg.staleAfter
+	local stale = elapsed > cfg.staleAfter
 	if e.owner ~= system then
 		if stale then
 			e.fadeDur = 0
@@ -98,7 +133,9 @@ function Handoff.write(h: any, key: any, system: string, frame: number, now: num
 		e.fadeDur = 0
 	end
 	if e.fadeDur > 0 and e.fadeT < e.fadeDur then
-		e.fadeT += math.max(0, dt)
+		-- avance du temps réellement écoulé depuis la dernière écriture (dt : repli si l'horloge n'avance pas)
+		local step = if elapsed == elapsed and elapsed > 0 then elapsed else dt
+		e.fadeT += if step == step then math.clamp(step, 0, 0.1) else 0
 		local x = math.clamp(e.fadeT / e.fadeDur, 0, 1)
 		mix(e.from, pose, x * x * (3 - 2 * x))
 	end

@@ -110,8 +110,8 @@ local function nlerpInto(q: { number }, o: number, x: number, y: number, z: numb
 	end
 	local bx, by, bz, bw = ax + (x - ax) * t, ay + (y - ay) * t, az + (z - az) * t, aw + (w - aw) * t
 	local m = math.sqrt(bx * bx + by * by + bz * bz + bw * bw)
-	if m < 1e-9 then
-		return
+	if not (m > 1e-9 and m < math.huge) then
+		return -- quaternion nul, NaN ou infini : l'articulation garde sa valeur
 	end
 	q[o + 1], q[o + 2], q[o + 3], q[o + 4] = bx / m, by / m, bz / m, bw / m
 end

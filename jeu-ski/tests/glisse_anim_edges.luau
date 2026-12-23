@@ -1,6 +1,6 @@
 -- Cas limites du lot 3 du ressenti (revue QA) : cinématique inverse (AnimIK), liaison animation <-> physique (GlisseAnimLink),
 -- fondus entre systèmes (AnimHandoff), retours sensoriels et budgets (GlisseFeedback, GlisseEffects).
--- Logique PURE sous Lune : rien ici ne dit ce que l'on voit dans Studio. H.known = défaut confirmé, suivi par « ski-ressenti ».
+-- Logique PURE sous Lune : rien ici ne dit ce que l'on voit dans Studio. Les 9 défauts confirmés par la revue (H.known) sont corrigés et repassés en H.test.
 -- Mesures associées (banc des 18 pistes, hors de ce fichier) : voir le rapport QA du lot 3.
 local H = require("./lib/harness")
 local Kit = require("../src/ReplicatedStorage/Shared/AnimKit")
@@ -127,7 +127,7 @@ H.test("IK : butées dégénérées (min = max, min > max, hors de 0..1) et rep�
 	expectFinite(pose, "repère de pied nul")
 end)
 
-H.known("ski-ressenti", "IK : une entrée NaN (cible ou repère du pied) ne doit pas écrire de NaN dans la pose", function()
+H.test("IK : une entrée NaN (cible ou repère du pied) ne doit pas écrire de NaN dans la pose", function()
 	-- AnimIK.luau:106-116 (nlerpInto) : `if m < 1e-9 then return end` laisse passer m = NaN, contrairement à AnimHandoff.mix
 	-- et à GlisseAnimLink.mixLegs (`if m > 1e-9`). Une pose NaN écrite dans Motor6D.Transform fait disparaître le personnage.
 	local pose = crouched(0.2)
@@ -157,7 +157,7 @@ H.test("legs : sol absent, normale nulle, plan vertical -> pose du clip intacte 
 	end
 end)
 
-H.known("ski-ressenti", "legs : une normale de mur (n.Y < minGroundNormalY, refusée comme sol par la physique) ne doit pas coucher le pied", function()
+H.test("legs : une normale de mur (n.Y < minGroundNormalY, refusée comme sol par la physique) ne doit pas coucher le pied", function()
 	-- GlisseAnimLink.luau:261-296 (footTarget) : toute normale non nulle est acceptée ; un rayon de pied qui touche le flanc d'un
 	-- module, d'un rocher ou une paroi (GlisseGround rend la normale de la face touchée) couche le pied de 90° sur le côté.
 	-- La physique écarte ces faces (GlissePhysics : normale.Y < world.minGroundNormalY = mur).
@@ -174,7 +174,7 @@ H.known("ski-ressenti", "legs : une normale de mur (n.Y < minGroundNormalY, refu
 	end
 end)
 
-H.known("ski-ressenti", "legs : normale du sol vers le bas (rayon parti de dessous, plan retourné) -> le pied ne doit pas se retourner", function()
+H.test("legs : normale du sol vers le bas (rayon parti de dessous, plan retourné) -> le pied ne doit pas se retourner", function()
 	-- GlisseAnimLink.luau:261-296 (footTarget) : aucune garde sur le signe de normale · haut du corps ; le pied suit la normale telle quelle.
 	local pose = crouched(0.3)
 	local hrp = hrpAt(0, 3, 0)
@@ -242,7 +242,7 @@ H.test("legs : loin de l'origine (x, z = 40 000 studs) les skis restent posés a
 	end
 end)
 
-H.known("ski-ressenti", "legs : un rayon manqué pendant UNE image à plein poids ne doit pas faire sauter la jambe (> 30° par image)", function()
+H.test("legs : un rayon manqué pendant UNE image à plein poids ne doit pas faire sauter la jambe (> 30° par image)", function()
 	-- GlisseAnimLink.luau:367-370 puis 400-412 : un pied sans sol (OKF = false) retombe sur le clip en une image, à plein poids,
 	-- puis revient en une image. Le poids `ikW` ne rampe que sur `contact`, pas sur la validité de chaque pied.
 	local hole = false
@@ -267,7 +267,7 @@ H.known("ski-ressenti", "legs : un rayon manqué pendant UNE image à plein poid
 	H.ok(worst <= 30, string.format("pas d'articulation de %.1f° en une image", worst))
 end)
 
-H.known("ski-ressenti", "legs : enfoncement en l'air puis réception (fenêtre minAirTime de la physique) -> pas d'articulation <= 30° par image", function()
+H.test("legs : enfoncement en l'air puis réception (fenêtre minAirTime de la physique) -> pas d'articulation <= 30° par image", function()
 	-- Mécanisme mesuré au banc (noire_bosses, noire_couloir, freeride) : après un décollage la physique laisse le skieur passer
 	-- jusqu'à ~0,65 stud SOUS la neige pendant minAirTime (GlissePhysics.luau:920, `justLeft`) ; contact vaut 1 (hauteur <= 0),
 	-- les pieds restent sur la neige et la jambe s'écrase jusqu'à la butée minReach ; à la réception la racine remonte d'un coup
@@ -358,7 +358,7 @@ H.test("findLip : sol vide, NaN, vitesse énorme ou NaN -> pas d'erreur, temps f
 	end
 end)
 
-H.known("ski-ressenti", "findLip : pente régulière lue avec la portée réelle des rayons (probeUp / probeDown) -> aucune fausse lèvre", function()
+H.test("findLip : pente régulière lue avec la portée réelle des rayons (probeUp / probeDown) -> aucune fausse lèvre", function()
 	-- GlisseClient.client.luau:1084-1088 : tous les points de sol sont lus avec refY = st.pos.Y, donc dans la fenêtre
 	-- [pos.Y - probeDown, pos.Y + probeUp] de GlisseGround (8 studs sous les skis). À vitesse, le sol de la pente sort de la fenêtre
 	-- dès quelques pas ; le rayon manque, findLip lit « vide = falaise » (GlisseAnimLink.luau:136) et annonce une lèvre.
@@ -369,11 +369,12 @@ H.known("ski-ressenti", "findLip : pente régulière lue avec la portée réelle
 	for _, deg in { 15, 25, 35 } do
 		local t = math.tan(math.rad(deg))
 		for _, v in { 40, 60, 80, 100 } do
-			local refY = 0
-			local reader = function(_x: number, z: number): number?
+			-- lecteur du jeu (GlisseGround.newProbe) : le rayon part de ref + probeUp, portée probeUp + probeDown ; findLip passe
+			-- en ref la hauteur du dernier point lu (correctif E1 : avec une référence fixe, le sol sortait de la fenêtre)
+			local reader = function(_x: number, z: number, ref: number): number?
 				local y = t * z -- descente vers -Z
-				if y > refY + w.probeUp or y < refY - w.probeDown then
-					return nil -- rayon de GlisseGround : part de refY + probeUp, portée probeUp + probeDown
+				if y > ref + w.probeUp or y < ref - w.probeDown then
+					return nil
 				end
 				return y
 			end
@@ -421,7 +422,7 @@ H.test("fall : chute à l'arrêt, dt nul ou invalide, demi-tour de la vitesse ->
 	H.eq(low, held, "lacet gelé sous le seuil de vitesse")
 end)
 
-H.known("ski-ressenti", "fall : chute presque verticale (vitesse horizontale infime, bruitée) -> le lacet ne doit pas dériver", function()
+H.test("fall : chute presque verticale (vitesse horizontale infime, bruitée) -> le lacet ne doit pas dériver", function()
 	-- GlisseAnimLink.luau:449 : le seuil `speed > 2` porte sur la norme totale (verticale comprise) alors que la direction vient de
 	-- (vf, vr) ; en chute libre après une chute, atan2 d'un bruit numérique choisit un cap au hasard et le corps pivote à 6 rad/s.
 	local mem = Link.new()
@@ -483,7 +484,7 @@ H.test("handoff : fondus interrompus en chaîne (4 systèmes, toutes les 3 image
 	H.ok(math.abs(prev - targets[system]) < 1e-9, "arrivée sur la pose du dernier système")
 end)
 
-H.test("handoff : dt nul, négatif, NaN, énorme -> pose finie, fondu jamais dépassé", function()
+H.test("handoff : le fondu avance du temps écoulé ; horloge figée -> repli sur dt (nul, négatif, NaN, énorme) ; pose finie", function()
 	for _, dt in { 0, -1, NAN, 1e9 } do
 		local h = Handoff.new(LC.handoff)
 		local key = {}
@@ -491,16 +492,32 @@ H.test("handoff : dt nul, négatif, NaN, énorme -> pose finie, fondu jamais dé
 		local a = 0
 		for i = 1, 5 do
 			local p = hpose(1, 0)
-			Handoff.write(h, key, "glisse", 1 + i, i * DT, p, dt)
+			Handoff.write(h, key, "glisse", 1 + i, 0, p, dt) -- horloge figée : seul dt peut faire avancer le fondu
 			expectFinite(p, "dt = " .. tostring(dt))
 			a = hangle(p)
 			H.ok(a >= -1e-9 and a <= 1 + 1e-9, "entre les deux poses : " .. a)
 		end
 		if dt == 1e9 then
-			H.ok(math.abs(a - 1) < 1e-9, "dt énorme : fondu terminé")
+			H.ok(math.abs(a - 1) < 1e-9, "dt énorme : fondu terminé (pas de 0,1 s au plus par image)")
 		else
 			H.ok(a < 1e-9, "sans temps écoulé le fondu n'avance pas")
 		end
+	end
+	-- image longue (0,1 s réel) annoncée avec un dt de 1/60 : le fondu suit l'horloge, pas le dt annoncé
+	local h = Handoff.new(LC.handoff)
+	local key = {}
+	Handoff.write(h, key, "foot", 1, 0, hpose(0, 0), DT)
+	local p
+	for i = 1, 3 do
+		p = hpose(1, 0)
+		Handoff.write(h, key, "glisse", 1 + i, i * 0.1, p, DT)
+	end
+	H.ok(math.abs(hangle(p) - 1) < 1e-9, "0,3 s écoulées : fondu foot>glisse (0,25 s) terminé, obtenu " .. hangle(p))
+	-- horloge invalide ou qui recule : pose finie
+	for _, now in { NAN, -5, INF } do
+		local q = hpose(1, 0)
+		Handoff.write(h, key, "scene", 10, now, q, DT)
+		expectFinite(q, "horloge " .. tostring(now))
 	end
 end)
 
@@ -539,7 +556,7 @@ H.test("handoff : aucune fuite, 2 000 personnages écrits puis lâchés sont ren
 	Handoff.forget(h, {}) -- clé inconnue : sans effet
 end)
 
-H.known("ski-ressenti", "handoff : une pose NaN écrite par un système ne doit pas contaminer la racine du système suivant", function()
+H.test("handoff : une pose NaN écrite par un système ne doit pas contaminer la racine du système suivant", function()
 	-- AnimHandoff.luau:62-65 (mix) : les quaternions sont protégés (`if m > 1e-9`), pas la translation de la racine ;
 	-- pendant tout le fondu (0,18 à 0,3 s) la translation écrite vaut NaN.
 	local h = Handoff.new(LC.handoff)
@@ -683,6 +700,7 @@ end)
 
 -- GlisseEffects réel, émetteurs remplacés par des compteurs (aucune API Roblox dans update / burst quand les traces sont coupées).
 local Effects = require("../src/StarterPlayer/StarterPlayerScripts/Glisse/GlisseEffects")
+Effects.use(F) -- règles de budget injectées, comme GlisseClient
 local function fakeEffects(q: number, snow: string): any
 	local b = PB.Glisse[q]
 	local emitted = { n = 0 }
@@ -716,7 +734,7 @@ H.test("GlisseEffects.update (code réel) : débit total des deux émetteurs sou
 	end
 end)
 
-H.known("ski-ressenti", "GlisseEffects.burst (code réel) : une gerbe de réception ne dépasse pas maxBurst, poudreuse comprise", function()
+H.test("GlisseEffects.burst (code réel) : une gerbe de réception ne dépasse pas maxBurst, poudreuse comprise", function()
 	-- GlisseEffects.luau:114-121 : le plafond borne `count`, puis la poudreuse ajoute count × 0,5 × landBurstPowderMult (2,5)
 	-- sur le second émetteur : 2,25 × maxBurst particules en poudreuse, alors que PerfBudget documente maxBurst comme
 	-- « particules d'une gerbe de réception ».

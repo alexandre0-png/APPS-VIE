@@ -246,7 +246,10 @@ H.test("câblage : effets, sons et vibration passent par GlisseFeedback et le bu
 		H.ok(string.find(c, needle, 1, true) ~= nil, "client : " .. needle)
 	end
 	local e = fs.readFile(dir .. "GlisseEffects.luau")
-	H.ok(string.find(e, "total > self.maxRate", 1, true) ~= nil and string.find(e, "self.maxBurst or 80", 1, true) ~= nil, "plafonds dans GlisseEffects")
+	H.ok(
+		string.find(e, "Feedback.rates(self.budget", 1, true) ~= nil and string.find(e, "Feedback.burst(self.budget", 1, true) ~= nil and string.find(e, "Feedback.others(self.budget", 1, true) ~= nil,
+		"plafonds dans GlisseEffects"
+	)
 	local a = fs.readFile(dir .. "GlisseAudio.luau")
 	H.ok(string.find(a, "self.shape(st, target)", 1, true) ~= nil and string.find(a, "self.allow(role", 1, true) ~= nil, "plafonds dans GlisseAudio")
 end)

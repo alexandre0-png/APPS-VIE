@@ -8,6 +8,13 @@
 local GlisseEffects = {}
 GlisseEffects.__index = GlisseEffects
 
+-- Règles de budget (Modules/Glisse/GlisseFeedback : rates, burst, others), injectées par GlisseClient : une seule
+-- définition des plafonds, testable sous Lune avec de faux émetteurs.
+local Feedback: any = nil
+function GlisseEffects.use(feedback: any)
+	Feedback = feedback
+end
+
 local TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
 
 local function emitter(parent: Instance, size0: number, size1: number, life0: number, life1: number, speed0: number, speed1: number): ParticleEmitter
@@ -81,8 +88,7 @@ end
 
 -- Plafonds du budget (Config/PerfBudget.Glisse) : débit total des deux émetteurs (particules/s) et gerbe ponctuelle.
 function GlisseEffects:setBudget(maxRate: number, maxBurst: number)
-	self.maxRate = maxRate
-	self.maxBurst = maxBurst
+	self.budget = { maxRate = maxRate, maxBurst = maxBurst }
 end
 
 -- amount 0..1 (contrôleur de discipline), airborne, snow (type de neige), speed (studs/s).
@@ -94,10 +100,9 @@ function GlisseEffects:update(amount: number, airborne: boolean, snow: string?, 
 	local sprayRate = if airborne then 0 else amount * ec.sprayRate * self.quality
 	local powderK = (ec.powder[self.snow] or 0) + (if carving then ec.carvePowder else 0)
 	local powderRate = if airborne then 0 else powderK * ec.powderRate * math.clamp(sp / ec.powderRefSpeed, 0, 1.5) * self.quality
-	-- budget : les deux débits sont réduits ensemble pour tenir sous le plafond (même règle que GlisseFeedback.rates)
-	local total = sprayRate + powderRate
-	if self.maxRate and total > self.maxRate then
-		sprayRate, powderRate = sprayRate * self.maxRate / total, powderRate * self.maxRate / total
+	-- budget : les deux débits sont réduits ensemble pour tenir sous le plafond
+	if self.budget then
+		sprayRate, powderRate = Feedback.rates(self.budget, sprayRate, powderRate)
 	end
 	self.pe.Rate = sprayRate
 	self.powder.Rate = powderRate
@@ -112,12 +117,20 @@ end
 
 -- Gerbe à la réception ou à la chute ; plus forte en poudreuse. Bornée (mobile).
 function GlisseEffects:burst(count: number)
-	count = math.clamp(if count == count then count else 0, 0, self.maxBurst or 80)
+	count = math.clamp(if count == count then count else 0, 0, 80)
 	local ec = self.cfg.effects
 	local k = if (ec.powder[self.snow] or 0) > 0 then ec.landBurstPowderMult else 1
-	self.pe:Emit(math.floor(count * self.quality))
-	if k > 1 then
-		self.powder:Emit(math.floor(count * 0.5 * k * self.quality))
+	local spray = count * self.quality
+	local powder = if k > 1 then count * 0.5 * k * self.quality else 0
+	-- budget : maxBurst est le total des deux émetteurs (réparti dans les mêmes proportions)
+	if self.budget then
+		local total = Feedback.burst(self.budget, spray + powder)
+		local scale = if spray + powder > 0 then total / (spray + powder) else 0
+		spray, powder = spray * scale, powder * scale
+	end
+	self.pe:Emit(math.floor(spray))
+	if powder >= 1 then
+		self.powder:Emit(math.floor(powder))
 	end
 end
 
@@ -139,7 +152,7 @@ end
 
 -- Nombre maximal de skieurs voisins avec gerbe (budget : émetteurs restants une fois ceux du joueur local comptés).
 function Others:setBudget(maxOthers: number)
-	self.maxOthers = math.max(0, maxOthers)
+	self.budget = { maxEmitters = math.max(0, maxOthers) + 2 } -- GlisseFeedback.others réserve 2 émetteurs au joueur local
 end
 
 function Others:setQuality(scale: number, reduced: boolean)
@@ -164,23 +177,22 @@ function Others:update(players: { Player }, me: Player, focus: Vector3?, dt: num
 	local seen = {}
 	local off = self.reduced or self.quality <= 0
 	-- budget : seuls les skieurs les plus proches gardent une gerbe
-	local allowed: { [Model]: boolean }? = nil
-	if self.maxOthers and not off then
+	local allowed: { [any]: boolean }? = nil
+	if self.budget and not off then
 		local cands = {}
 		for _, p in players do
 			local char = p.Character
 			local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if p ~= me and char and root then
-				table.insert(cands, { id = char, dist = if focus then (root.Position - focus).Magnitude else 0 })
+				-- seuls les glisseurs comptent : un piéton proche ne prend pas la place d'un skieur
+				local disc = char:GetAttribute("GlisseDiscipline")
+				local dist = if focus then (root.Position - focus).Magnitude else 0
+				if type(disc) == "string" and disc ~= "none" and dist <= oc.maxDistance then
+					table.insert(cands, { id = char, dist = dist })
+				end
 			end
 		end
-		table.sort(cands, function(a, b)
-			return a.dist < b.dist
-		end)
-		allowed = {}
-		for i = 1, math.min(self.maxOthers, #cands) do
-			allowed[cands[i].id] = true
-		end
+		allowed = Feedback.others(self.budget, cands)
 	end
 	for _, p in players do
 		local char = p.Character

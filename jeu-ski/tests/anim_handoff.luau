@@ -31,18 +31,51 @@ H.test("durées : paire exacte, puis *>b, puis a>*, puis défaut", function()
 	end
 end)
 
-H.test("un seul écrivain par image : le second système est refusé, le même système peut réécrire", function()
+H.test("arbitrage : priorité fixe emote > scène > glisse > à pied, quel que soit l'ordre d'écriture dans l'image", function()
 	local h = Handoff.new(LC.handoff)
 	local key = {}
 	H.ok(Handoff.write(h, key, "glisse", 10, 1.0, pose(0.2, 0), DT), "premier écrivain")
-	local p = pose(1, 0)
-	H.eq(Handoff.write(h, key, "emote", 10, 1.0, p, DT), false, "second système refusé la même image")
-	H.ok(math.abs(angle(p) - 1) < 1e-12, "pose refusée intacte")
-	H.ok(Handoff.write(h, key, "glisse", 10, 1.0, pose(0.2, 0), DT), "même système : accepté")
-	H.ok(Handoff.write(h, {}, "emote", 10, 1.0, pose(1, 0), DT), "autre personnage : indépendant")
-	H.ok(Handoff.write(h, key, "emote", 11, 1.0 + DT, pose(1, 0), DT), "image suivante : le nouveau système prend la main")
+	-- le plus prioritaire écrit APRÈS dans la même image : il prend la main
+	H.ok(Handoff.write(h, key, "emote", 10, 1.0, pose(1, 0), DT), "emote après glisse, même image : accepté")
 	H.eq(Handoff.owner(h, key), "emote", "propriétaire")
-	H.eq(Handoff.write(h, key, "glisse", 11, 1.0 + DT, pose(0.2, 0), DT), false, "l'ancien est refusé à son tour")
+	-- le moins prioritaire écrit après dans la même image : refusé, pose intacte
+	local p = pose(0.2, 0)
+	H.eq(Handoff.write(h, key, "glisse", 10, 1.0, p, DT), false, "glisse après emote, même image : refusé")
+	H.ok(math.abs(angle(p) - 0.2) < 1e-12, "pose refusée intacte")
+	H.eq(Handoff.write(h, key, "foot", 10, 1.0, pose(0, 0), DT), false, "à pied refusé aussi")
+	H.ok(Handoff.write(h, {}, "foot", 10, 1.0, pose(1, 0), DT), "autre personnage : indépendant")
+	-- images suivantes, le moins prioritaire écrit AVANT : écriture provisoire collée à la pose de l'emote, propriétaire inchangé
+	local lastE = 0.2
+	for f = 11, 40 do
+		local now = 1.0 + (f - 10) * DT
+		local g = pose(0.2, 0)
+		H.ok(Handoff.write(h, key, "glisse", f, now, g, DT), "écriture provisoire acceptée")
+		H.ok(math.abs(angle(g) - lastE) < 0.05, "provisoire : collée à la dernière pose de l'emote (" .. angle(g) .. " / " .. lastE .. ")")
+		H.eq(Handoff.owner(h, key), "emote", "le propriétaire ne change pas")
+		local e = pose(1, 0)
+		H.ok(Handoff.write(h, key, "emote", f, now, e, DT), "emote")
+		H.ok(angle(e) >= lastE - 1e-9, "le fondu de l'emote avance, jamais relancé")
+		lastE = angle(e)
+		H.ok(math.abs(lastE - 1) < 1e-9 or f < 30, "fondu de l'emote terminé")
+	end
+	-- l'emote cesse : la glisse reprend, fondu continu depuis la pose de l'emote, sans image refusée
+	local prev = 1
+	for f = 41, 80 do
+		local g = pose(0.2, 0)
+		H.ok(Handoff.write(h, key, "glisse", f, 1.0 + (f - 10) * DT, g, DT), "reprise acceptée dès la première image")
+		H.ok(angle(g) <= prev + 1e-9 and prev - angle(g) < 0.12, "fondu continu : " .. prev .. " -> " .. angle(g))
+		prev = angle(g)
+	end
+	H.eq(Handoff.owner(h, key), "glisse", "la glisse a repris la main")
+	H.ok(math.abs(prev - 0.2) < 1e-9, "arrivée sur la pose de glisse")
+	-- priorités égales ou inconnues : le premier écrivain de l'image garde la main
+	local h2, k2 = Handoff.new(LC.handoff), {}
+	H.ok(Handoff.write(h2, k2, "a", 1, 0, pose(0, 0), DT), "premier")
+	H.eq(Handoff.write(h2, k2, "b", 1, 0, pose(1, 0), DT), false, "second refusé la même image")
+	H.ok(Handoff.write(h2, k2, "b", 2, DT, pose(1, 0), DT), "image suivante : accepté")
+	-- ordre de priorité complet
+	local pr = LC.handoff.priority
+	H.ok(pr.emote > pr.scene and pr.scene > pr.glisse and pr.glisse > pr.foot, "emote > scène > glisse > à pied")
 end)
 
 H.test("fondu : part de la dernière pose écrite, courbe douce, arrive à la pose du nouveau système en la durée prévue", function()

@@ -11,6 +11,7 @@ GlisseLink.body = {
 	bankMax = 1.0, -- rad : borne de l'inclinaison visuelle (la physique borne à 1,2)
 	bankRate = 14, -- 1/s : lissage exponentiel vers la cible
 	bankSlew = 4.5, -- rad/s : vitesse maximale de l'inclinaison
+	normalSlew = 8, -- rad/s : au sol, vitesse à laquelle la racine rejoint la normale du terrain (réception, cassure de pente)
 	airSlew = 12, -- rad/s : en l'air, rattrapage de l'inclinaison physique (exact pendant un salto)
 }
 
@@ -24,6 +25,7 @@ GlisseLink.skis = {
 	plowYaw = math.rad(4), -- chasse-neige : pointes rapprochées, en plus du clip ski_plow
 	weightRate = 10, -- 1/s : lissage des poids (dérapage, chasse-neige, schuss)
 	weightSlew = 6, -- 1/s : vitesse maximale d'un poids
+	tiltSlew = 12, -- rad/s : vitesse maximale de tangage et de roulis d'un ski imposés par le terrain, par rapport au corps (bosses prises vite)
 	slew = 4.5, -- rad/s : vitesse maximale de la carre d'un ski
 }
 
@@ -38,6 +40,10 @@ GlisseLink.ik = {
 	pelvisRelease = 2.5, -- studs/s : remontée du bassin
 	liftFade = 0.15, -- s : fondu de la levée de pied gardée pendant la poussée (pas de patineur)
 	liftDead = 0.04, -- studs : en dessous, un pied « levé » par le clip est considéré posé
+	minNormalDot = 0.4, -- normale du sol · haut du corps : en dessous (mur, flanc de rocher, plan retourné), le pied n'y prend pas appui
+	sinkMax = 1, -- studs : enfoncement de la racine sous la neige, en l'air, compensé par le bassin (la physique force la réception à 0,5)
+	stepRelease = 8, -- studs/s : après la réception, vitesse à laquelle cette limite revient à maxStep
+	airStep = 0.8, -- studs : en l'air, descente maximale du pied sous sa position du clip pour aller chercher la neige
 	maxStep = 1.6, -- studs : écart vertical maximal entre le pied du clip et le sol suivi (au-delà : marche, falaise -> borné)
 	-- skis : pièce de 6,2 studs soudée au pied par GlisseEquipment (0,4 stud en avant, 0,12 d'épaisseur)
 	ski = { half = 3.1, fwd = 0.4, drop = 0.12 },
@@ -51,6 +57,7 @@ GlisseLink.jump = {
 	lipMinSpeed = 12, -- studs/s : pas de recherche de lèvre en dessous
 	lipSamples = 10, -- points de sol lus devant (un rayon chacun dans Roblox, plus 4 de bordure)
 	lipStep = 0.05, -- s entre deux points
+	lipAgree = 0.15, -- s : deux recherches consécutives doivent annoncer la même lèvre à cet écart près avant de fléchir
 	lipEvery = 0.1, -- s : cadence de la recherche dans Roblox (10 Hz)
 	lipWindow = 0.5, -- s avant la lèvre : début de la flexion
 	lipPeak = 0.18, -- s avant la lèvre : flexion maximale, puis extension
@@ -65,6 +72,7 @@ GlisseLink.jump = {
 -- Chute : le corps s'allonge dans le sens de la glissade, le roulé-boulé dépend de la vitesse.
 GlisseLink.fall = {
 	refSpeed = 50, -- studs/s : roulé-boulé à pleine amplitude
+	yawMinSpeed = 2, -- studs/s de vitesse HORIZONTALE : en dessous, la direction n'est pas lisible, le lacet est gelé
 	yawRate = 6, -- rad/s : vitesse d'alignement sur la direction de la vitesse
 	rockPitch = 0.3, -- rad : amplitude du tangage à pleine intensité
 	rockRoll = 0.6, -- rad
@@ -83,6 +91,9 @@ GlisseLink.handoff = {
 		["*>emote"] = 0.18,
 		["emote>*"] = 0.22,
 	},
+	-- arbitrage : le système de priorité la plus haute écrit ; un système moins prioritaire est refusé tant que l'autre est actif
+	priority = { foot = 1, glisse = 2, scene = 3, emote = 4 },
+	activeFor = 0.1, -- s : un système qui n'a plus écrit depuis ce délai n'est plus actif
 	staleAfter = 0.25, -- s : une pose plus ancienne n'est plus un point de départ valable (Animate a repris entre-temps)
 }
 

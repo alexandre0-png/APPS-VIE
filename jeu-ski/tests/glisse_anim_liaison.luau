@@ -391,9 +391,17 @@ H.test("findLip : annonce la lèvre d'un tremplin au bon moment (physique réell
 	H.ok(math.abs(firstPred - lead) <= 0.12, "temps annoncé " .. firstPred .. " pour " .. lead .. " réel")
 	H.ok(lastPred <= 0.1, "dernière annonce proche de zéro : " .. lastPred)
 	H.eq(Link.findLip(LC, Config.world, 0, kicker(105), -105, 0, -(LC.jump.lipMinSpeed - 1), kickerGround), nil, "trop lent")
-	H.ok(Link.findLip(LC, Config.world, 0, kicker(105), -105, 0, -40, function()
-		return nil
+	-- vide juste devant un sol lu = lèvre ; aucun sol lu sous le skieur = rien à prévoir
+	H.ok(Link.findLip(LC, Config.world, 0, kicker(105), -105, 0, -40, function(_x: number, z: number)
+		return if z > -106 then kicker(-z) else nil
 	end) ~= nil, "vide devant = lèvre")
+	H.eq(
+		Link.findLip(LC, Config.world, 0, kicker(105), -105, 0, -40, function()
+			return nil
+		end),
+		nil,
+		"aucun sol lu : pas d'annonce"
+	)
 end)
 
 H.test("compress : flexion avant la lèvre, extension à la lèvre, sans à-coup", function()
@@ -497,7 +505,7 @@ H.test("câblage : GlisseClient incline la racine avec l'inclinaison lissée, or
 	H.ok(before(c, "animator:drive(s.character, st, settings.discipline, dt)", "s.root.CFrame = cf"), "drive avant l'écriture de la CFrame")
 	H.ok(string.find(c, "math.cos(link.bank)", 1, true) ~= nil, "roulis de la racine = inclinaison de la liaison")
 	H.ok(string.find(c, "AnimLink.fall(link, LinkConfig, st.crashed", 1, true) ~= nil, "chute orientée")
-	H.ok(string.find(c, "AnimLink.findLip(LinkConfig, Config.world", 1, true) ~= nil, "recherche de la lèvre")
+	H.ok(string.find(c, "AnimLink.lipTrack(link, LinkConfig, Config.world", 1, true) ~= nil, "recherche de la lèvre")
 	H.ok(string.find(c, "animator:apply(s.character, st, settings.discipline, dt, tricks.grab, animEnv)", 1, true) ~= nil, "environnement transmis à l'animateur")
 	H.ok(string.find(c, "Feedback.budget(PerfBudget", 1, true) ~= nil, "budget par qualité")
 	H.ok(not string.find(c, "st.bank =", 1, true) and not string.find(c, "st.vel =", 1, true), "aucune écriture dans l'état physique")
@@ -508,7 +516,7 @@ H.test("câblage : GlisseAnimator applique la liaison entre le contrôleur de cl
 	H.ok(string.find(a, "Link.use(Rig, IK)", 1, true) ~= nil, "dépendances injectées")
 	H.ok(before(a, "ctl:update(dt, rig.out)", "self:_applyLink(character, rig, s, discipline, dt, state, env)"), "liaison après les clips")
 	H.ok(before(a, "self:_applyLink(character, rig, s, discipline, dt, state, env)", "bind:write(rig.out)"), "liaison avant l'écriture")
-	H.ok(before(a, "Link.compress(link, LinkConfig, s", "Link.legs(link, LinkConfig, rig.out, hrp, ground, mode, contact, planted, comp, dt)"), "flexion puis jambes")
+	H.ok(before(a, "Link.compress(link, LinkConfig, s", "Link.legs(link, LinkConfig, rig.out, hrp, g.fn, mode, contact, planted, comp, dt)"), "flexion puis jambes")
 	H.ok(string.find(a, 'AnimBinding.new(character, "glisse")', 1, true) ~= nil, "système déclaré pour les fondus")
 end)
 

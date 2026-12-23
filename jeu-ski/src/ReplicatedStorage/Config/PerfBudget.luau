@@ -46,7 +46,7 @@ PerfBudget.Glisse = {
 	[3] = { ikRays = true, lipRays = true, maxEmitters = 6, maxRate = 220, maxBurst = 80, maxLoops = 5, maxSounds = 7, hapticHz = 30 },
 	[4] = { ikRays = true, lipRays = true, maxEmitters = 8, maxRate = 320, maxBurst = 80, maxLoops = 5, maxSounds = 8, hapticHz = 30 },
 }
-PerfBudget.GlisseMobileMax = 2
+PerfBudget.GlisseMobileMax = 1 -- aucun rayon d'animation sur tactile tant que le coût n'est pas mesuré sur un appareil
 PerfBudget.GlisseDefault = 3
 
 -- Triangles estimés (assets/MESURES.txt, docs/FORET.md). Hors table : valeur par défaut selon le suffixe.
