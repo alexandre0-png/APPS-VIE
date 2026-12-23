@@ -1,0 +1,5 @@
+# Exceptions justifiées de tools/api_check.py : `fichier:règle:nom` (ou `*:règle:nom`). Une ligne = une justification.
+# PlayerModule (module Lua de Roblox, pas une classe du dump) : GetControls() rend l'objet de contrôles, qui a Enable() / Disable().
+src/StarterPlayer/StarterPlayerScripts/Glisse/GlisseClient.client.luau:methode:GetControls
+src/StarterPlayer/StarterPlayerScripts/Glisse/GlisseClient.client.luau:methode:Enable
+src/StarterPlayer/StarterPlayerScripts/Glisse/GlisseClient.client.luau:securite:Disable
