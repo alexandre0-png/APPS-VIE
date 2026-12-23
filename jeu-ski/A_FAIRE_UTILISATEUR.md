@@ -56,3 +56,8 @@ Expérience « jeu-neige » : univers **10785783231**, place **89525919353800**.
 - [ ] **9. Regarder les animations dans Studio (section 17 de `docs/CHECKLIST-TEST-STUDIO.md`).**
   Où : Studio, test à 1 joueur puis 2 clients : glisse à ski et en snowboard, virages gauche/droite, saut, chute, emotes, figurants, marche et course à pied, G (chausser/déchausser), remontée, départ/arrivée/podium de course, bataille de boules, aperçu boutique. Aucune animation n'a été vue dans Studio, seulement calculée et testée sous Lune.
   C'est fait quand : les virages penchent du bon côté (sinon `AnimGraphs.leanSign = 1`), aucun membre ne plie à l'envers, aucun conflit avec les animations par défaut après un respawn ; renvoie-moi les défauts vus (capture ou description).
+
+- [ ] **10. Juger le ressenti de glisse dans Studio (freinage, caméra, liaison animation).** Rien de ce chantier n'a tourné dans Roblox : tout est simulé.
+  Où : Studio, clavier puis manette puis téléphone ; listes « ce que seul Studio peut juger » de `docs/RESSENTI_GLISSE.md` (lots 1, 2 et 3).
+  À regarder en priorité : (a) arrêt au frein sur bleue et noire, virage clavier ; (b) caméra au village, près des chalets, en forêt (elle traverse les arbres : gênant ou non ?), retour au départ ; (c) skis posés sur la neige sur noire_bosses, genoux à la réception, flexion avant un tremplin, 360 au snowpark compté comme avant ; (d) vibration manette, coupée à la mort et à pied ; (e) fluidité sur téléphone.
+  C'est fait quand : vous avez noté ce qui gêne ; chaque gêne se règle avec le tableau « si tu ressens X, change Y » de `docs/RESSENTI_GLISSE.md`.
