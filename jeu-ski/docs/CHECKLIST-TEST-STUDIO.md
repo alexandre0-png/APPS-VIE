@@ -228,5 +228,8 @@ Référence : `docs/REALISME.md`. Planches hors moteur : `assets/apercu/realisme
 11. Forêt : plusieurs verts côte à côte, écorce sur les troncs ; aucune saccade en traversant la forêt (cache de gabarits × 4).
 12. Ciel : pour chacune des 6 ambiances, tourner la caméra sur 360° et regarder le zénith : pas de couture, pas de face retournée, massifs à l'horizon continus. Au coucher, le halo peint doit être sous le soleil du moteur : régler `Ambiences.SkyYawDegrees`.
 13. Noms des pièces importées : ouvrir un modèle (ex. Chalet_A) et relever le nom d'une MeshPart (`Murs__D2B48C` ou `Murs__D2B48C__rondins`) ; les deux sont gérés, mais une troisième forme laisserait la pièce en aplat.
-14. Performance : relever fps p50 avant / après sur le même appareil (PerfReporter) et la mémoire (`F9 > Memory > GraphicsTexture`). Budget : aucune baisse de fps mesurable, + 60 Mo au plus.
+14. Conifères v3 : silhouette d'épicéa (rameaux retombants, neige sur le dessus), pas de trou vu de dessous, bascule LOD0 → LOD1 → LOD2 sans saut de teinte ni de volume choquant ; pied au sol (ni flottant ni enterré).
+15. Toits : plaques de neige irrégulières, couverture visible (lauzes, tavaillons, tôle), stalactites en rive ; aucun bâtiment déplacé ni décalé par rapport à son emplacement (boîte englobante ±0,25 stud) ; fumées de cheminée toujours au bon endroit.
+16. Pylônes et cabines : rouge patiné, encore lisible ; piquets et balises de piste aux couleurs vives d'origine.
+17. Performance : relever fps p50 avant / après sur le même appareil (PerfReporter) et la mémoire (`F9 > Memory > GraphicsTexture`). Budget : aucune baisse de fps mesurable, + 60 Mo au plus.
 Défauts probables : textures non autorisées (point 2), stries en travers (4), couture de ciel ou face tournée (12), teinte multipliée deux fois (neige grise, 3), motif trop répété sur les grandes pentes de roche (passer `Ski_Roche.tile` à 32).

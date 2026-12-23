@@ -72,12 +72,12 @@ PerfBudget.Tris = {
 	Shrub_Snow_B = 480,
 	Log_Fallen = 140,
 	Pole_Marker = 186,
-	Chalet_A = 3624,
-	Chalet_B = 2180,
-	Chalet_C = 5084,
+	Chalet_A = 4215,
+	Chalet_B = 2771,
+	Chalet_C = 5675,
 	Shop_Rental = 4024,
 	Office_Pistes = 2494,
-	Lodge_VIP = 3910,
+	Lodge_VIP = 4502,
 }
 PerfBudget.DefaultTris = { mesh = 1500, mesh_lod1 = 500, mesh_lod2 = 250, part = 12 } -- 12 = un pavé
 
