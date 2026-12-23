@@ -694,6 +694,8 @@ local function groundStep(ctx: any, s: any, inp: Input, g: GroundSample, n: Vec,
 	end
 	local edgeTurn = lerp(disc.flatTurn, 1, edgeAbs)
 	local yawRate = -steer * yawMax * turnMult * edgeTurn
+	-- en dérapage-frein, le virage tenu ne relance pas la courbe (sinon frein + virage = carving sans fin dans la pente)
+	yawRate *= 1 - (disc.skidSteerCut or 0) * skidFactor * inp.brake
 	s.yaw = wrapAngle(s.yaw + yawRate * h)
 	s.yawRate = yawRate
 	if skidFactor > 0.05 and speed > 1 then
@@ -736,7 +738,9 @@ local function groundStep(ctx: any, s: any, inp: Input, g: GroundSample, n: Vec,
 	local vTgrip = vT * math.exp(-grip * h)
 	local coulomb = disc.skidDecel * snow.brakeGrip * (0.4 + 0.6 * inp.brake) * h
 	local vTskid = sign(vT) * math.max(0, math.abs(vT) - coulomb)
-	vT = lerp(vTgrip, vTskid, skidFactor)
+	-- skidFullAt : part de dérapage à partir de laquelle les carres ont entièrement décroché (glissement pur). Sans ce
+	-- seuil, le frein partiel gardait une part d'accroche exponentielle et freinait plus que le frein à fond.
+	vT = lerp(vTgrip, vTskid, math.min(1, skidFactor / (disc.skidFullAt or 1)))
 	if math.abs(vT) > math.abs(vT0) then
 		vT = vT0
 	end
@@ -753,6 +757,11 @@ local function groundStep(ctx: any, s: any, inp: Input, g: GroundSample, n: Vec,
 	end
 	if plowing then
 		decel += disc.plowDecel * inp.brake * snow.brakeGrip
+	end
+	-- dérapage : les carres en travers freinent aussi la composante de vitesse restée dans l'axe de l'équipement
+	-- (sans cela, frein à fond = traversée qui accélère dans les pentes raides, moins efficace que le frein partiel)
+	if skidFactor > 0 and disc.skidLongDecel then
+		decel += disc.skidLongDecel * skidFactor * inp.brake * snow.brakeGrip
 	end
 	local refB = cfg.bumps.refSpeed
 	if snow.bump > 0 then
@@ -782,7 +791,7 @@ local function groundStep(ctx: any, s: any, inp: Input, g: GroundSample, n: Vec,
 	-- que brakeHoldDecel × brakeGrip de la neige ; clés absentes = pas d'arrêt tenu (comportement d'origine).
 	local holdSpeed = disc.brakeHoldSpeed
 	if holdSpeed and inp.brake > 0.5 and speed < holdSpeed then
-		local dec = (disc.brakeHoldDecel or 0) * snow.brakeGrip * clamp((inp.brake - 0.5) * 2, 0, 1) * h
+		local dec = (disc.brakeHoldDecel or 0) * snow.brakeGrip * clamp((inp.brake - 0.5) * 4, 0, 1) * h
 		if speed <= dec then
 			s.vel = ctx.zero
 			speed = 0

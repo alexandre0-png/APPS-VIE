@@ -63,6 +63,6 @@ return {
 		{ id = "allCheckpoints", kind = "checkpoints" },
 		{ id = "medal", kind = "time" },
 	},
-	medals = { gold = 26, silver = 34, bronze = 47 },
+	medals = { gold = 25, silver = 34, bronze = 47 },
 	reward = { key = "descent" },
 }

@@ -66,6 +66,9 @@ GlisseConfig.disciplines = {
 		skidAlignRate = 3.0, -- réalignement de la trajectoire voulue sur la vitesse pendant un dérapage
 		plowDecel = 22, -- chasse-neige (studs/s²)
 		plowTurnMult = 0.7,
+		skidLongDecel = 32, -- studs/s² : freinage de la vitesse restée dans l'axe pendant un dérapage (× frein)
+		skidFullAt = 0.85, -- part de dérapage à partir de laquelle les carres ont entièrement décroché
+		skidSteerCut = 0.8, -- part du virage retirée en dérapage-frein à fond
 		brakeHoldSpeed = 18, -- sous cette vitesse, frein franc = arrêt tenu (carres en travers), voir GlissePhysics
 		brakeHoldDecel = 70, -- studs/s² : tient jusqu'à ~33° sur neige damée (120 × sin 33° ≈ 65 + frottement)
 		toeTurnMult = 1.0,
@@ -123,6 +126,9 @@ GlisseConfig.disciplines = {
 		skidAlignRate = 2.4,
 		plowDecel = 0, -- pas de chasse-neige
 		plowTurnMult = 1.0,
+		skidLongDecel = 90, -- studs/s² : freinage de la vitesse restée dans l'axe pendant un dérapage (× frein)
+		skidFullAt = 0.85, -- part de dérapage à partir de laquelle les carres ont entièrement décroché
+		skidSteerCut = 0.8, -- part du virage retirée en dérapage-frein à fond
 		brakeHoldSpeed = 14, -- arrêt tenu (voir ski)
 		brakeHoldDecel = 70,
 		toeTurnMult = 1.12, -- virage frontside plus franc
@@ -383,8 +389,39 @@ GlisseConfig.camera = {
 	fovKick = 14, -- FOV ajouté à vitesse max
 	rollFactor = 0.45, -- part du roulis du skieur reprise par la caméra
 	maxRoll = math.rad(9),
-	followRate = 7, -- poursuite de la position (1/s)
-	yawRate = 4.5, -- poursuite de la direction
+	followRate = 7, -- poursuite de la distance, du roulis et de la hauteur (1/s)
+	-- Cap : ressort critique (vitesse et accélération angulaires bornées, aucun à-coup quand la cible saute)
+	yawSmoothTime = 0.28, -- s : temps de réponse du cap (plus grand = caméra plus posée, plus de retard en virage)
+	yawMaxSpeed = 3.2, -- rad/s : vitesse angulaire max de la caméra (le pivot max du skieur est 2,6)
+	-- Anticipation du virage : le regard précède le cap vers la sortie (taux de lacet × temps, borné)
+	lookAheadTime = 0.22, -- s
+	lookAheadMax = math.rad(12),
+	lookAheadRate = 5, -- 1/s : lissage de l'anticipation
+	lookAheadMinSpeed = 12, -- studs/s : en dessous, pas d'anticipation (pivot sur place)
+	-- Retour doux après un relevé ou une réception : le cap se recale plus lentement pendant settleTime
+	settleTime = 0.8, -- s
+	settleSlow = 1.5, -- temps de réponse du cap × (1 + settleSlow) au début du retour
+	airReturnTime = 0.5, -- s : retour du recul / de la hauteur / du tangage après une réception
+	-- Amortissement vertical (bosses, ruptures de pente) : le point visé suit la hauteur du skieur avec un retard borné
+	verticalRate = 9, -- 1/s au sol
+	verticalAirRate = 14, -- 1/s en l'air (le saut reste cadré)
+	verticalMaxLag = 2.0, -- studs : écart max entre le point visé et le skieur
+	verticalSnap = 30, -- studs : au-delà (téléportation), recalage immédiat
+	-- Relief : la caméra est relevée au-dessus du sol (jamais dans le terrain), pas collée au skieur
+	groundClearance = 3.0, -- studs au-dessus du relief (visé, lissé)
+	hardClearance = 1.2, -- studs : plancher garanti à chaque image
+	liftUpRate = 20, -- 1/s : montée
+	liftDownRate = 3, -- 1/s : redescente
+	maxLift = 30, -- studs
+	groundProbeUp = 8, -- studs : départ du rayon vertical au-dessus de la caméra
+	groundProbeDown = 60, -- studs : portée du rayon vertical
+	-- Obstacles (arbres, bâtiments) : rapprochement immédiat, retour lent ; obstacle fin ignoré
+	minDistance = 3, -- studs
+	occludeMargin = 0.8, -- studs devant l'obstacle
+	occludeReleaseSpeed = 10, -- studs/s : retour à la distance normale
+	occludeMinSize = 4, -- studs : en dessous (tronc, piquet), la caméra ne se rapproche pas
+	occludeRadius = 0.5, -- studs : rayon du lancer de sphère
+	enterBlendTime = 0.45, -- s : fondu depuis la caméra précédente à l'entrée en glisse (0 = coupure)
 	fovRate = 3,
 	shakeAmount = 0.12, -- vibrations (neige bosselée, réception)
 	landShake = 0.5,
@@ -403,6 +440,13 @@ GlisseConfig.camera = {
 		landShake = 0,
 		speedShake = 0,
 		followRate = 5,
+		yawSmoothTime = 0.4, -- cap plus posé
+		yawMaxSpeed = 2.2,
+		lookAheadTime = 0, -- aucune anticipation (la caméra ne bouge que si le skieur tourne)
+		verticalRate = 6,
+		liftUpRate = 14,
+		airReturnTime = 0.8,
+		liftDownRate = 2,
 	},
 }
 

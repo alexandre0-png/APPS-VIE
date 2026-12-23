@@ -102,3 +102,14 @@ Base : 133 contrôles verts. Ajout : `tests/glisse_ressenti.luau` (27 règles), 
 Bancs de triche et tests serveur inchangés et verts (`glisse_securite` 129, `glisse_freestyle` 123, `glisse_descente` 56, `anti_exploit`, `qa_descent`, `qa_freestyle`, `track_times`).
 **Analysé seulement** : effet des nouveaux réglages sur le client réel (`GlisseClient`, `Controls`) : mêmes modules purs, non exécutés dans Roblox.
 **NON vérifié (Studio requis)** : toute sensation (voir `docs/RESSENTI_GLISSE.md`), arbres et rochers (absents du banc), tactile réel.
+
+### Ressenti de glisse, lot 2 : caméra (2026-12-23, claude/ski-ressenti)
+Ajout : `tests/glisse_camera.luau` (14 règles), `tools/banc_camera.luau`, `tools/lib/camera_bench.luau`, `tools/lib/camera_baseline.luau` (ancienne caméra figée pour la comparaison).
+**Exécuté** : banc caméra (18 pistes × 3 pilotes × 4 caméras), tests, 3 mutations (plancher dur retiré, anticipation nulle, retour de saut brutal : chacune fait échouer au moins une règle), `api_check.py` (0 erreur), `check-game.sh`.
+**Analysé seulement** : `CameraSystem` (rayons verticaux, `Workspace:Spherecast`, mémorisation des obstacles fins, fondu d'entrée par `CFrame:Lerp`) : jamais exécuté dans Roblox.
+**NON vérifié (Studio requis)** : comportement en forêt et près des bâtiments, relief en voxels, mal des transports, coût des lancers sur mobile, sortie de glisse.
+
+### Ressenti de glisse, correctifs des revues du lot 1 (2026-12-23, claude/ski-ressenti)
+Revue QA : 3 défauts moyens de freinage corrigés (`skidSteerCut`, `skidLongDecel`, `skidFullAt`, arrêt tenu plein dès frein 0,75), `tests/glisse_ressenti_edges.luau` (19 règles). Revue sécurité : aucun défaut critique ou élevé ; marge des planchers de temps rétablie par le recalage de l'or sur 17 pistes (`tools/recalibrate_times.luau`).
+**Exécuté** : `check-game.sh jeu-ski` vert, `api_check.py` 0 erreur, bancs ressenti et caméra régénérés.
+**NON vérifié (Studio requis)** : limite verticale de l'anti-triche sur les tremplins à ~119 studs/s (relevé F2 de la revue), sensation du freinage.

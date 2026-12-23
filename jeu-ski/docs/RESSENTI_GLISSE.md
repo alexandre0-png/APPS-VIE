@@ -38,8 +38,8 @@ Pilotes : débutant (aide forte, retard 0,35 s, freine tard, sur-corrige), moyen
 ### Mesures avant → après (ski, sauf mention)
 | Indicateur | Origine | Après | Cible tenue |
 |---|---|---|---|
-| Arrêt frein tenu, 10° damée, depuis 60 | **ne s'arrête jamais** (dérive à 4 studs/s) | 1,0 s / 36 studs | oui |
-| Arrêt 20° damée depuis 60 | ne s'arrête jamais (13 studs/s) | 1,7 s / 58 studs | oui |
+| Arrêt frein tenu, 10° damée, depuis 60 | **ne s'arrête jamais** (dérive à 4 studs/s) | 1,1 s / 37 studs | oui |
+| Arrêt 20° damée depuis 60 | ne s'arrête jamais (13 studs/s) | 1,6 s / 59 studs | oui |
 | Arrêt snowboard 20° damée depuis 60 | 2,7 s / 71 studs | 1,3 s / 44 studs | oui |
 | Arrêt 20° glacée depuis 30 / 60 | chute | pas de chute, pas d'arrêt complet | non (voulu : la glace à 20° ne tient pas) |
 | Braquage clavier : 50 % du lacet / 10° de cap à 40 studs/s | 0,28 s / 0,25 s | 0,15 s / 0,20 s | oui |
@@ -64,6 +64,8 @@ Courbes : `assets/apercu/ressenti/` (`schuss_*`, `rayon_virage`, `arret_*`, `rep
 | Paramètre (`GlisseConfig`) | Avant → après | Mesure qui le motive |
 |---|---|---|
 | `disciplines.ski.skidDecel` / `snowboard` | 52 → 66 / 62 → 80 | arrêt trop long |
+| `disciplines.*.skidSteerCut` 0,8, `skidLongDecel` 32 (ski) / 90 (planche), `skidFullAt` 0,85 (nouveaux, `GlissePhysics`) ; arrêt tenu plein dès frein 0,75 | correctifs de la revue QA | frein + virage tenu : la planche accélérait à 20° ; au ski le frein à fond s'arrêtait 2 à 4 fois plus loin que le frein à 85 % ; frein partiel qui glissait sans fin. Vérifié par `tests/glisse_ressenti_edges.luau` |
+| `Config/Tracks/*` : `medals.gold` −1 à −2 s sur 17 pistes (valeurs de `tools/recalibrate_times.luau`) | revue sécurité | la glisse plus rapide ne laissait que 7 à 10 % de marge entre un schuss honnête et le plancher « temps impossible » (or × 0,6) sur noire et freeride ; argent, bronze et temps moyen inchangés |
 | `disciplines.*.brakeHoldSpeed`, `brakeHoldDecel` (nouveau, `GlissePhysics`) | 18 et 14 studs/s, 70 studs/s² | défaut de modèle : l'adhérence latérale exponentielle ne donne aucune tenue statique, le ski en chasse-neige dérivait sans fin ; arrêt tenu = décélération de Coulomb sous cette vitesse, frein > 0,5 |
 | `disciplines.ski.maxYawRate` / `snowboard` | 3,6 → 2,6 / 2,8 → 2,2 | touche tenue = demi-tour, zigzags hors piste (36 % du temps sur bleue) |
 | `disciplines.ski.maxLatAccel`, `carveLatAccelBonus` / `snowboard.maxLatAccel` | 150 → 125, 1,35 → 1,3 / 135 → 115 | virage trop nerveux à haute vitesse ; reste 1 à 1,35 g de jeu |
@@ -81,6 +83,47 @@ Inchangés (lus par le serveur) : `world.maxSpeed`, `world.gravity`, `jumpMax`, 
 2. Débutant hors piste 12 % du temps sur bleue (4 % avant) : il va plus vite qu'avant (47 s au lieu de 80 s) avec un pivot adouci.
 3. Noire et freeride : chutes rares (≤ 0,17 par descente) apparues au tactile avec aide et au niveau moyen, causes réception / compression sur le relief.
 4. Glace à 20° : aucun arrêt complet depuis 30 à 60 studs/s.
+
+## Lot 2 : caméra (2026-12-23)
+
+Calcul dans `Modules/Glisse/GlisseCameraMath` (pur, mesuré hors ligne) ; `StarterPlayerScripts/Glisse/CameraSystem` ne fait que les lancers de rayon et l'écriture du CFrame. Réglages : `GlisseConfig.camera` (mode confort : `camera.reduced`).
+
+| Règle | Mise en œuvre | Réglages |
+|---|---|---|
+| Recul et FOV selon la vitesse | inchangé (recul 12 → 19 studs, FOV 70 → 84°) | `baseDistance`, `distancePerSpeed`, `maxDistance`, `fovKick`, `fovRate` |
+| Anticipation du virage | le regard précède le cap : taux de lacet × 0,22 s, borné à 12°, lissé ; nul sous 12 studs/s | `lookAheadTime`, `lookAheadMax`, `lookAheadRate`, `lookAheadMinSpeed` |
+| Cap sans à-coup | ressort critique à vitesse angulaire bornée (3,2 rad/s) au lieu d'un filtre du premier ordre ; cible continue au seuil de vitesse | `yawSmoothTime`, `yawMaxSpeed` |
+| Amortissement des bosses | le point visé suit la hauteur du skieur avec un retard borné à 2 studs (9/s au sol, 14/s en l'air) | `verticalRate`, `verticalAirRate`, `verticalMaxLag` |
+| Jamais dans le terrain | la caméra est **relevée** au-dessus du relief (3 rayons verticaux par image : caméra et 2 points du rayon de visée), garde visée 3 studs, plancher dur 1,2 stud à chaque image | `groundClearance`, `hardClearance`, `liftUpRate`, `liftDownRate` |
+| Obstacles (arbres, bâtiments) | lancer de sphère skieur → caméra : rapprochement immédiat, retour à 10 studs/s ; obstacle fin (moins de 4 studs : tronc, piquet, barrière) ignoré | `occludeMargin`, `occludeReleaseSpeed`, `occludeMinSize`, `occludeRadius`, `minDistance` |
+| Retour doux après un saut | recul, hauteur et tangage reviennent en rampe sur 0,5 s au lieu de retomber à la réception | `airReturnTime` |
+| Retour doux après une chute | cap figé pendant la chute (la vitesse angulaire s'éteint), puis recalage 2,5× plus lent pendant 0,8 s | `settleTime`, `settleSlow` |
+| Entrée en glisse | fondu en S de 0,45 s depuis la caméra précédente (à pied, scène) | `enterBlendTime` |
+| Mode confort | aucun FOV, roulis, secousse ni anticipation ; cap plus posé (0,4 s, 2,2 rad/s) ; retours plus lents | `camera.reduced.*` |
+
+### Mesure hors ligne (`lune run tools/banc_camera.luau`, 18 pistes × 3 pilotes, ski, 60 Hz)
+Direction de visée (cap + tangage) dérivée image par image ; relief = champ de hauteur du massif.
+
+| Caméra | ω max (rad/s) | α max (rad/s²) | α 99e centile | à-coup moyen (rad/s³) | garde mini (studs) | images à moins d'1 stud du relief | angle vers la sortie de virage |
+|---|---|---|---|---|---|---|---|
+| origine | 2,23 | 44,2 | 4,5 | 69 | 2,41 | 0 % | 11,5° |
+| origine, confort | 2,23 | 40,1 | 4,4 | 57 | 2,35 | 0 % | 11,5° |
+| actuelle | 2,04 | 11,4 | 3,5 | 14 | 3,42 | 0 % | 11,0° |
+| actuelle, confort | 1,49 | 7,4 | 2,0 | 6 | 3,97 | 0 % | 12,4° |
+
+Lecture : les pics d'origine venaient de la réception (tangage qui retombe d'un coup, 27 à 38 rad/s² à chaque saut) et des demi-tours à basse vitesse (saut de cible à 2 studs/s). L'à-coup moyen est divisé par 5 (par 10 en confort). Le pic restant (35 rad/s²) est un relèvement au-dessus du relief pendant un pivot sur place du débutant dans la noire.
+L'anticipation coûte un peu de mouvement (ω au 99e centile 0,95 → 1,05 rad/s) pour 0,6° de regard en plus vers la sortie : gain faible sur ces pistes peu sinueuses, à juger en jeu.
+Courbes : `assets/apercu/ressenti/camera_stabilite.png`, `camera_descente.png`. Tests : `tests/glisse_camera.luau` (14 règles, 3 mutations vérifiées).
+
+**Constat honnête** : l'ancienne caméra n'était jamais dans le relief (0 % des images sur ces descentes ; mesures refaites après les correctifs de freinage, qui ont supprimé les rares chutes où elle y entrait) ni écrasée contre le skieur (0 %) sur ces pistes ; le gain mesurable est la stabilité, pas le placement. Les arbres et bâtiments ne sont pas dans le banc : la règle d'obstacle est testée en logique, pas en situation.
+
+### Ce que seul Studio peut juger (caméra)
+1. Forêt : la caméra traverse-t-elle des feuillages (pièces larges → rapprochement) ou pompe-t-elle entre deux arbres ? Régler `occludeMinSize` et `occludeReleaseSpeed`.
+2. Le terrain Roblox est en voxels de 4 studs : la garde réelle diffère du champ de hauteur du banc ; vérifier dans les couloirs raides.
+3. Anticipation : aide-t-elle ou donne-t-elle le tournis ? (`lookAheadTime` à 0 pour la couper.)
+4. Le skieur est environ 1,4 stud plus bas dans l'image à 60 studs/s (retard vertical) : voulu pour voir devant, à confirmer.
+5. Sortie de glisse (glisse → à pied) : la caméra Roblox reprend sans fondu.
+6. Coût : 3 rayons + 1 lancer de sphère par image, à mesurer sur mobile.
 
 ## Ce que seul Studio peut juger
 1. Si 150°/s de pivot et 0,15 s de réponse sont agréables au clavier, et si le tactile réel ressemble au bruit simulé.
@@ -111,6 +154,20 @@ Tout est dans `src/ReplicatedStorage/Modules/Glisse/GlisseConfig.luau`. Après u
 | Sauts qui planent | `world.gravity` (lu par le serveur : relancer `glisse_freestyle`, `qa_freestyle`) | augmenter | +10 |
 | Chutes injustes à la réception | `disciplines.<d>.maxLandImpact`, `maxLandYaw` | augmenter | +6, +5° |
 | Chutes injustes sur les bosses | `snowTypes.bosselee.stabilityLoss` | diminuer | −0,05 |
+| La caméra a du retard dans les virages | `camera.yawSmoothTime` | diminuer | −0,05 |
+| La caméra est nerveuse | `camera.yawSmoothTime`, `camera.yawMaxSpeed` | augmenter, diminuer | +0,05, −0,4 |
+| Je ne vois pas la sortie du virage | `camera.lookAheadTime`, `camera.lookAheadMax` | augmenter | +0,05 s, +3° |
+| Le regard anticipé donne le tournis | `camera.lookAheadTime` | diminuer (0 = coupé) | −0,05 |
+| La caméra tressaute sur les bosses | `camera.verticalRate` | diminuer | −2 |
+| Le skieur sort du cadre dans les compressions | `camera.verticalMaxLag` | diminuer | −0,5 |
+| La caméra rase la neige | `camera.groundClearance` | augmenter | +0,5 |
+| La caméra pompe en forêt | `camera.occludeReleaseSpeed` (et `occludeMinSize` ↑) | diminuer | −3 (+1) |
+| La caméra entre dans les troncs | `camera.occludeMinSize` | diminuer | −1 |
+| Pas de sensation de vitesse | `camera.fovKick`, `camera.distancePerSpeed` | augmenter | +3, +0,01 |
+| Mal des transports | activer le mode confort ; sinon `camera.fovKick`, `camera.rollFactor` | diminuer | −3, −0,1 |
+| La réception secoue trop | `camera.landShake` | diminuer | −0,1 |
+| La reprise après une chute est brusque | `camera.settleTime`, `camera.settleSlow` | augmenter | +0,2, +0,5 |
+| L'entrée en glisse traîne | `camera.enterBlendTime` | diminuer | −0,1 |
 | L'aide légère change trop la conduite | `assist.byLevel.light.turnRateMult` | vers 1 | +0,05 |
 | Le débutant zigzague encore | `assist.byLevel.strong.turnRateMult` | diminuer | −0,05 |
 | Le débutant trouve le plafond frustrant | `assist.byLevel.<niveau>.speedCap` (≤ `assist.speedCap`) | augmenter les deux | +5 |

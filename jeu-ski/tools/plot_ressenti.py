@@ -236,8 +236,46 @@ def durees():
         finir(fig, "Durée de descente par piste (%s) — échelle logarithmique" % DISC_FR[disc], "durees_%s.png" % disc, axes[0])
 
 
+def camera():
+    """Caméra : stabilité avant / après et série temporelle d'une descente (tools/banc_camera.luau)."""
+    if not os.path.exists(os.path.join(SRC, "camera.csv")):
+        print("camera.csv absent : lancer lune run tools/banc_camera.luau")
+        return
+    rows = lire("camera")
+    modes = [("origine", "false", "origine (avant)", "#f47230"), ("actuel", "false", "actuel (après)", "#257de0"), ("actuel", "true", "actuel, mode confort", "#2a9d6f")]
+    indic = [("alpha_max", "accélération angulaire max (rad/s²)"), ("alpha_p99", "accélération angulaire, 99e centile (rad/s²)"), ("jerk_rms", "à-coup moyen (rad/s³)"), ("garde_min", "garde mini au-dessus du relief (studs)")]
+    fig, axes = plt.subplots(1, 4, figsize=(13, 3.6))
+    for ax, (cle, titre) in zip(axes, indic):
+        for k, (cam, conf, nom, coul) in enumerate(modes):
+            vals = []
+            for c in COULEURS[:5]:
+                v = [num(r[cle]) for r in rows if r["camera"] == cam and r["confort"] == conf and r["couleur"] == c]
+                vals.append((min(v) if cle == "garde_min" else max(v) if cle == "alpha_max" else sum(v) / len(v)) if v else 0)
+            ax.bar([i + (k - 1) * 0.27 for i in range(5)], vals, width=0.25, color=coul, label=nom)
+        ax.set_xticks(range(5))
+        ax.set_xticklabels([COULEUR_FR[c] for c in COULEURS[:5]])
+        ax.set_title(titre)
+    finir(fig, "Caméra de glisse : stabilité et garde au relief par couleur de piste (3 pilotes simulés, ski)", "camera_stabilite.png", axes[0])
+
+    serie = lire("camera_serie")
+    fig, axes = plt.subplots(3, 1, figsize=(10, 7), sharex=True)
+    noms = [("origine", "origine (avant)", "#f47230", (0, (4, 2))), ("actuel", "actuel (après)", "#257de0", "-"), ("actuel_confort", "actuel, mode confort", "#2a9d6f", "-")]
+    for cam, nom, coul, ls in noms:
+        r = [x for x in serie if x["camera"] == cam]
+        t = [num(x["t"]) for x in r]
+        axes[0].plot(t, [num(x["cap_deg"]) for x in r], color=coul, linestyle=ls, linewidth=1.6, label=nom)
+        axes[1].plot(t, [num(x["tangage_deg"]) for x in r], color=coul, linestyle=ls, linewidth=1.6)
+        axes[2].plot(t, [num(x["garde"]) for x in r], color=coul, linestyle=ls, linewidth=1.6)
+    axes[0].set_title("cap de la visée (°, cumulé)")
+    axes[1].set_title("tangage de la visée (°)")
+    axes[2].set_title("garde de la caméra au-dessus du relief (studs)")
+    axes[2].set_xlabel("temps (s)")
+    finir(fig, "Caméra sur une descente : Rouge Chamois, expert, ski", "camera_descente.png", axes[0])
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
+    camera()
     schuss()
     rayon()
     arret()
