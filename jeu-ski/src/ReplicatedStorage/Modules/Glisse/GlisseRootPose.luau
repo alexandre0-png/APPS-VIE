@@ -21,7 +21,10 @@ function RootPose.compose(T: any, Physics: any, Link: any, lc: any, ctx: any, st
 		local r0 = fwd:Cross(gn)
 		r0 = if r0.Magnitude > 1e-6 then r0.Unit else right
 		up = gn * math.cos(link.bank) + r0 * math.sin(link.bank)
-		right = fwd:Cross(up)
+		-- pendant le rattrapage de la normale, fwd n'est plus perpendiculaire à up : l'axe droit est renormé pour que
+		-- la CFrame écrite dans la racine reste une rotation rigide
+		local r1 = fwd:Cross(up)
+		right = if r1.Magnitude > 1e-6 then r1.Unit else r0
 	end
 	local base = CF.fromMatrix(st.pos, right, up)
 	-- chute : corps allongé dans le sens de la glissade, roulé-boulé selon la vitesse (0 hors chute : remise à zéro)

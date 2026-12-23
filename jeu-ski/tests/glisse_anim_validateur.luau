@@ -138,6 +138,12 @@ local function ride(disc: string, inputFn: (number, any) -> any, forge: ((number
 		-- client : la liaison avance à chaque image (comme GlisseAnimator:drive puis GlisseRootPose.compose)
 		Link.drive(link, LC, shown, d.skidMaxAngle, Config.pose.leanMax, DT)
 		local cfNew = RootPose.compose(TYPES, Physics, Link, LC, ctx, shown, link, ROOT_OFFSET, bodyYaw(disc, shown), DT)
+		-- la CFrame écrite dans la racine doit rester une rotation rigide, y compris pendant le rattrapage de la normale
+		local rv, uv = cfNew.RightVector, cfNew.UpVector
+		local skew = math.max(math.abs(rv.Magnitude - 1), math.abs(uv.Magnitude - 1), math.abs(rv:Dot(uv)))
+		if skew > 1e-4 then
+			error(("CFrame de racine non orthonormée à t = %.2f s (écart %.4f)"):format(t, skew))
+		end
 		if t >= nextSample then
 			nextSample = t + 1 / rate
 			table.insert(new, serverSample(t, cfNew, disc, shown.crashed))
