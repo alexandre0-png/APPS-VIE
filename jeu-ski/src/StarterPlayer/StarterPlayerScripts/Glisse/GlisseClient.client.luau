@@ -47,6 +47,8 @@ local Draft = require(Mods:WaitForChild("GlisseDraft"))
 local Grind = require(Mods:WaitForChild("GlisseGrind"))
 local AudioMix = require(Mods:WaitForChild("GlisseAudioMix"))
 local AnimLink = require(Mods:WaitForChild("GlisseAnimLink")) :: any
+local RootPose = require(Mods:WaitForChild("GlisseRootPose")) :: any
+local ROOT_TYPES = { CFrame = CFrame, Vector3 = Vector3, up = Vector3.yAxis }
 local Feedback = require(Mods:WaitForChild("GlisseFeedback")) :: any
 local ConfigFolder = ReplicatedStorage:WaitForChild("Config")
 local LinkConfig = require(ConfigFolder:WaitForChild("GlisseLink")) :: any
@@ -1071,31 +1073,11 @@ RunService.PreSimulation:Connect(function(dt: number)
 		setDiscipline(pendingDiscipline)
 	end
 
-	-- orientation du corps : repère de la physique, inclinaison visuelle lissée par la liaison d'animation (GlisseAnimLink)
-	local fwd, up, right = Physics.frame(s.ctx, st)
+	-- orientation du corps : repère de la physique, inclinaison visuelle lissée par la liaison d'animation, normale de la
+	-- racine à vitesse bornée, salto, chute orientée (Modules/Glisse/GlisseRootPose : même code rejoué contre le validateur)
 	local controller = Controllers[settings.discipline]
 	local link = animator:drive(s.character, st, settings.discipline, dt)
-	-- normale portée par la racine : elle rejoint celle du terrain (au sol) ou la verticale (en l'air) à vitesse bornée ;
-	-- dès qu'un salto commence elle vaut exactement la verticale (le serveur lit le salto sur cette CFrame)
-	local n0 = if st.grounded then st.normal else UP
-	local gnx, gny, gnz = AnimLink.rootNormal(link, LinkConfig, n0.X, n0.Y, n0.Z, AnimLink.rootFiltered(st), dt)
-	if not st.crashed then
-		local gn = Vector3.new(gnx, gny, gnz)
-		local r0 = fwd:Cross(gn)
-		r0 = if r0.Magnitude > 1e-6 then r0.Unit else right
-		up = gn * math.cos(link.bank) + r0 * math.sin(link.bank)
-		right = fwd:Cross(up)
-	end
-	local base = CFrame.fromMatrix(st.pos, right, up)
-	local cf
-	-- chute : corps allongé dans le sens de la glissade, roulé-boulé selon la vitesse (0 hors chute : remise à zéro)
-	local pitch, fallYaw, roll = AnimLink.fall(link, LinkConfig, st.crashed, st.vel:Dot(fwd), st.vel:Dot(right), st.speed, dt)
-	if st.crashed then
-		cf = base * CFrame.new(0, LinkConfig.fall.lift, 0) * CFrame.Angles(0, fallYaw, 0) * CFrame.Angles(pitch, 0, roll)
-	else
-		-- salto autour de l'axe droit de la trajectoire (même composition que FreestyleValidator.orientation)
-		cf = base * CFrame.new(0, s.rootOffset, 0) * CFrame.Angles(st.flip or 0, 0, 0) * CFrame.Angles(0, controller.bodyYaw(Config, st), 0)
-	end
+	local cf = RootPose.compose(ROOT_TYPES, Physics, AnimLink, LinkConfig, s.ctx, st, link, s.rootOffset, controller.bodyYaw(Config, st), dt)
 	s.root.CFrame = cf
 	s.root.AssemblyLinearVelocity = st.vel
 	s.root.AssemblyAngularVelocity = Vector3.zero
