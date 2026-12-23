@@ -408,13 +408,18 @@ local function onGoToStart(player: Player, trackId: string)
 			goToStartPreps[trackId] = prep
 		end
 	end
-	local startPos = if prep
-		then (function()
-			local p = TrackKitShared.pointAt(prep, 0)
-			return Vector3.new(p.x, p.y, p.z)
-		end)()
-		else Vector3.zero
-	local feet = if root and character then root.Position - Vector3.new(0, rootOffsetOf(character), 0) else Vector3.zero
+	-- Tables { x, y, z } : c'est le contrat de Shared/GoToStart (champs en minuscules). Un Vector3 n'y répond que par les alias
+	-- minuscules du moteur ; la table rend la décision identique sous Roblox, sous Lune et dans l'émulateur.
+	local startPos = { x = 0, y = 0, z = 0 }
+	if prep then
+		local p = TrackKitShared.pointAt(prep, 0)
+		startPos = { x = p.x, y = p.y, z = p.z }
+	end
+	local feet = { x = 0, y = 0, z = 0 }
+	if root and character then
+		local f = root.Position - Vector3.new(0, rootOffsetOf(character), 0)
+		feet = { x = f.X, y = f.Y, z = f.Z }
+	end
 	local ok, why = GoToStart.decide({
 		trackOpen = open and prep ~= nil,
 		licence = open and canEnter(player, trackId),

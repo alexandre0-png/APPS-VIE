@@ -26,6 +26,8 @@ Expérience « jeu-neige » : univers **10785783231**, place **89525919353800**.
   Où : Test > Démarrer, attendre 50 s, Output filtré sur `[Monde]`. Procédure détaillée : `docs/CHECKLIST-TEST-STUDIO.md` section 16.
   C'est fait quand : tu as copié le dernier bloc serveur et le dernier bloc client (ou la ligne `[Monde] OK`) et le contenu des lignes rouges qui les précèdent, pour l'agent.
 
+- [ ] **2ter. Au prochain test Studio, suivre la section 18 de `docs/CHECKLIST-TEST-STUDIO.md` (exécution réelle).** Treize lignes de Sortie à constater ; les deux plus importantes : pas de `[CharacterSpawn] TerrainReady absent après 60 s`, et `[Monde] panneaux de piste : trouvé 348 / attendu ≥ 348`. Copier tout l'Output si une ligne rouge apparaît.
+
 - [ ] **3. Tester la version 4 publiée avec la checklist Studio.**
   Où : `jeu-ski/docs/CHECKLIST-TEST-STUDIO.md`. Remplir d'abord ses prérequis : connecté en ahmzk0 (sinon les modèles 3D ne se chargent pas), expérience privée, **aucun achat réel**, et Annuler dans chaque fenêtre d'achat.
   La section 15 (récompense de rang de la course hebdomadaire, branche `claude/ski-rang-hebdo`) ne concerne que les versions qui contiennent cette branche.
