@@ -132,11 +132,58 @@ function Physics.assistLevel(cfg: any, assist: any): number
 	return 0
 end
 
+-- Valeur d'une aide au niveau k (0..1). cfg.assist.byLevel donne UN JEU DE PARAMÈTRES PAR NIVEAU du menu (off, light,
+-- strong) ; un niveau intermédiaire (nombre) est interpolé linéairement entre les deux niveaux qui l'encadrent.
+-- `neutral` = valeur sans effet, utilisée si la clé est absente d'un niveau.
+local function assistValue(cfg: any, k: number, key: string, neutral: number): number
+	local a = cfg.assist
+	local by, lv = a.byLevel, a.levels
+	if k <= 0 then
+		return by.off[key] or neutral
+	end
+	local mid = lv.light
+	local lo, hi, t
+	if k <= mid then
+		lo, hi, t = by.off, by.light, if mid > 0 then k / mid else 1
+	else
+		lo, hi, t = by.light, by.strong, if lv.strong > mid then (k - mid) / (lv.strong - mid) else 1
+	end
+	local x, y = lo[key] or neutral, hi[key] or neutral
+	if t >= 1 then
+		return y
+	end
+	return x + (y - x) * t
+end
+
+-- Jeu de paramètres d'assistance effectif du contexte (recalculé si le niveau change).
+local function assistOf(ctx: any): any
+	local k = ctx.assistK or 0
+	local ap = ctx.assistParams
+	if ap == nil or ap.k ~= k then
+		local cfg = ctx.cfg
+		ap = {
+			k = k,
+			stabilityRecoverMult = assistValue(cfg, k, "stabilityRecoverMult", 1),
+			crashThresholdMult = assistValue(cfg, k, "crashThresholdMult", 1),
+			landYawMult = assistValue(cfg, k, "landYawMult", 1),
+			airAutoAlign = assistValue(cfg, k, "airAutoAlign", 0),
+			carveHelp = assistValue(cfg, k, "carveHelp", 0),
+			airFlipAlign = assistValue(cfg, k, "airFlipAlign", 0),
+			turnRateMult = assistValue(cfg, k, "turnRateMult", 1),
+		}
+		ctx.assistParams = ap
+	end
+	return ap
+end
+Physics.assistValue = assistValue
+Physics.assistParams = assistOf
+
 -- Change l'assistance d'un contexte existant (réglage modifié en pleine descente : effet à l'image suivante).
 function Physics.setAssist(ctx: any, assist: any)
 	local k = Physics.assistLevel(ctx.cfg, assist)
 	ctx.assistK = k
 	ctx.assist = k > 0
+	ctx.assistParams = nil
 end
 
 -- Contexte : configuration, type vecteur, discipline, assistance (voir assistLevel).
@@ -255,7 +302,7 @@ end
 
 local function toleranceMult(ctx: any, s: any): number
 	local m = 1
-	m *= lerp(1, ctx.cfg.assist.crashThresholdMult, ctx.assistK or 0)
+	m *= assistOf(ctx).crashThresholdMult
 	if s.grace > 0 then
 		m *= ctx.cfg.crash.graceMult
 	end
@@ -264,9 +311,13 @@ end
 
 local function speedCap(ctx: any): number
 	local cap = ctx.cfg.world.maxSpeed
-	if (ctx.assistK or 0) > 0 then
-		-- plafond débutant ENTIER dès qu'une aide est active (équité en course : aucune aide sans contrepartie)
-		cap = math.min(cap, ctx.cfg.assist.speedCap)
+	local k = ctx.assistK or 0
+	if k > 0 then
+		-- plafond débutant ENTIER dès qu'une aide est active (équité en course : aucune aide sans contrepartie) :
+		-- celui du niveau du menu atteint ou dépassé (jamais interpolé vers « sans plafond »)
+		local a = ctx.cfg.assist
+		local level = if k <= a.levels.light then a.byLevel.light else a.byLevel.strong
+		cap = math.min(cap, level.speedCap or a.speedCap)
 	end
 	return cap
 end
@@ -383,8 +434,8 @@ local function land(ctx: any, s: any, g: GroundSample, n: Vec, height: number, e
 	local tol = toleranceMult(ctx, s)
 	local yawTol = disc.maxLandYaw * tol
 	if (ctx.assistK or 0) > 0 then
-		local a = ctx.cfg.assist
-		yawTol *= lerp(1, a.landYawMult, ctx.assistK) / lerp(1, a.crashThresholdMult, ctx.assistK)
+		local ap = assistOf(ctx)
+		yawTol *= ap.landYawMult / ap.crashThresholdMult
 	end
 	local impactTol = disc.maxLandImpact * snow.landSoftness * tol
 	s.pos = s.pos - n * height
@@ -518,7 +569,7 @@ local function airStep(ctx: any, s: any, inp: Input, h: number)
 	local hd = safeUnit(hv, nil)
 	local noInput = math.abs(inp.steer) < 0.1 and math.abs(inp.spin or 0) < 0.1
 	if hd and noInput and hv.Magnitude > 4 then
-		local align = disc.airAlignRate + cfg.assist.airAutoAlign * (ctx.assistK or 0)
+		local align = disc.airAlignRate + assistOf(ctx).airAutoAlign
 		local target = Physics.yawOf(hd)
 		if disc.allowSwitchLanding and math.abs(wrapAngle(target - s.yaw)) > PI / 2 then
 			target = wrapAngle(target + PI) -- planche : on se réaligne sur l'axe le plus proche (switch)
@@ -538,11 +589,11 @@ local function airStep(ctx: any, s: any, inp: Input, h: number)
 		s.flipRate = approach(s.flipRate, flipIn * disc.airFlipRate, disc.airFlipAccel * h)
 	else
 		s.flipRate = approach(s.flipRate, 0, disc.airFlipAccel * 0.6 * h)
-		local k = ctx.assistK or 0
-		if k > 0 then
+		local flipAlign = assistOf(ctx).airFlipAlign
+		if flipAlign > 0 then
 			local nearest = math.floor(s.flip / (2 * PI) + 0.5) * 2 * PI
 			local before = s.flip
-			s.flip = approach(s.flip, nearest, cfg.assist.airFlipAlign * k * h)
+			s.flip = approach(s.flip, nearest, flipAlign * h)
 			s.airFlip += s.flip - before
 		end
 	end
@@ -635,7 +686,9 @@ local function groundStep(ctx: any, s: any, inp: Input, g: GroundSample, n: Vec,
 	if carving then
 		latA *= disc.carveLatAccelBonus
 	end
-	local yawMax = math.min(disc.maxYawRate * snow.turn, latA / math.max(speed, w.turnSpeedFloor))
+	local ap = assistOf(ctx)
+	-- assistance : pivot moins vif (une sur-correction fait moins tourner), jamais plus vif
+	local yawMax = math.min(disc.maxYawRate * snow.turn, latA / math.max(speed, w.turnSpeedFloor)) * ap.turnRateMult
 	if plowing then
 		yawMax *= disc.plowTurnMult
 	end
@@ -674,8 +727,10 @@ local function groundStep(ctx: any, s: any, inp: Input, g: GroundSample, n: Vec,
 		grip *= 1 - disc.edgeSwitchPenalty
 	end
 	grip *= 1 - cfg.stability.gripPenalty * (1 - clamp(s.stability, 0, 1))
-	local eff = lerp(disc.flatEff, disc.carveEff * snow.carveEff, edgeAbs)
-	eff += cfg.assist.carveHelp * (ctx.assistK or 0)
+	-- équité : l'aide réduit le pivot (turnRateMult), donc à virage égal l'assisté engage plus de carre ; le rendement
+	-- est calculé sur la carre ramenée au même virage, pour qu'une aide ne conserve jamais plus de vitesse en courbe
+	local eff = lerp(disc.flatEff, disc.carveEff * snow.carveEff, edgeAbs * math.min(1, ap.turnRateMult))
+	eff += ap.carveHelp
 	eff = clamp(lerp(eff, disc.skidEff, skidFactor), 0, 0.995)
 	local vT0 = vT
 	local vTgrip = vT * math.exp(-grip * h)
@@ -721,6 +776,22 @@ local function groundStep(ctx: any, s: any, inp: Input, g: GroundSample, n: Vec,
 	s.vel = eqFwd * vL + right * vT
 	speed = s.vel.Magnitude
 
+	-- Arrêt tenu : frein franc à basse vitesse = carres en travers. Décélération de Coulomb sur TOUTE la vitesse
+	-- (longitudinale et latérale) : le skieur s'immobilise et tient dans la pente au lieu de glisser de côté sans fin
+	-- (l'adhérence latérale exponentielle seule ne donne aucune tenue statique). Tient tant que la pente tire moins
+	-- que brakeHoldDecel × brakeGrip de la neige ; clés absentes = pas d'arrêt tenu (comportement d'origine).
+	local holdSpeed = disc.brakeHoldSpeed
+	if holdSpeed and inp.brake > 0.5 and speed < holdSpeed then
+		local dec = (disc.brakeHoldDecel or 0) * snow.brakeGrip * clamp((inp.brake - 0.5) * 2, 0, 1) * h
+		if speed <= dec then
+			s.vel = ctx.zero
+			speed = 0
+		elseif dec > 0 then
+			s.vel = s.vel * (1 - dec / speed)
+			speed -= dec
+		end
+	end
+
 	-- Arrêt net à très basse vitesse sur faible pente (pas de micro-dérive)
 	if speed < w.restSpeed and inp.tuck <= 0 and gT.Magnitude < snow.friction * N * 1.5 then
 		s.vel = ctx.zero
@@ -732,7 +803,7 @@ local function groundStep(ctx: any, s: any, inp: Input, g: GroundSample, n: Vec,
 	local sr = (speed / refS) ^ 2
 	local stressEdge = math.max(edgeAbs, skidFactor)
 	local lossRate = snow.stabilityLoss * sr * (if snow.bump > 0 then 1 else 0.4 + 0.6 * stressEdge)
-	local recover = disc.stabilityRecover * lerp(1, cfg.assist.stabilityRecoverMult, ctx.assistK or 0)
+	local recover = disc.stabilityRecover * ap.stabilityRecoverMult
 	s.stability = clamp(s.stability + (recover - lossRate) * h, -1, 1)
 
 	-- Bosses procédurales (visuel / caméra)
@@ -855,7 +926,8 @@ local function substep(ctx: any, s: any, inp: Input, sample: (Vec) -> GroundSamp
 	local cap = speedCap(ctx)
 	local sp = s.vel.Magnitude
 	if sp > cap then
-		s.vel = s.vel * (cap / sp)
+		-- marge de 4e-7 : l'arrondi simple précision du vecteur ne doit jamais laisser la vitesse AU-DESSUS du plafond
+		s.vel = s.vel * (cap / sp * (1 - 4e-7))
 	end
 	s.speed = math.min(sp, cap)
 	s.tuck = inp.tuck
