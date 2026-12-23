@@ -204,8 +204,44 @@ function DecorMaterials.isGrey(r: number, g: number, b: number): boolean
 	return math.max(r, g, b) - math.min(r, g, b) <= 26
 end
 
+-- Patine des laques vives du matériel d'exploitation (pylônes, cabines, sièges, dameuse) : un rouge pur lit comme du plastique.
+-- La teinte est ramenée vers son gris (desat) et assombrie (darken) quand sa saturation dépasse minSpread. Les piquets, balises et
+-- panneaux de piste gardent leur couleur de sécurité intacte (lisibilité des pistes).
+DecorMaterials.Patina = {
+	desat = 0.3,
+	darken = 0.9,
+	minSpread = 110, -- max(r,g,b) - min(r,g,b)
+	models = { "Pylon_", "Gondola_", "Chair_", "Tbar_", "Carpet_", "Dameuse", "CanonNeige" },
+}
+
+function DecorMaterials.patina(r: number, g: number, b: number, cfg: any): (number, number, number)
+	if math.max(r, g, b) - math.min(r, g, b) < cfg.minSpread then
+		return r, g, b
+	end
+	local luma = 0.299 * r + 0.587 * g + 0.114 * b
+	local function f(c: number): number
+		return math.clamp(math.floor((c + (luma - c) * cfg.desat) * cfg.darken + 0.5), 0, 255)
+	end
+	return f(r), f(g), f(b)
+end
+
+local resolveLook: (modelName: string, partName: string) -> Look?
+
 -- Aspect de la pièce `partName` du modèle `modelName`, ou nil (pièce laissée telle quelle : nom hors convention, clé inconnue, lueurs).
 function DecorMaterials.resolve(modelName: string, partName: string): Look?
+	local look = resolveLook(modelName, partName)
+	if look == PAINT and startsWith(modelName, DecorMaterials.Patina.models) then
+		local _, r, g, b = DecorMaterials.parse(partName)
+		local pr, pg, pb = DecorMaterials.patina(r :: number, g :: number, b :: number, DecorMaterials.Patina)
+		if pr ~= r or pg ~= g or pb ~= b then
+			return { material = PAINT.material, variant = PAINT.variant, color = { pr, pg, pb } }
+		end
+	end
+	return look
+end
+
+-- Aspect de la pièce `partName` du modèle `modelName`, ou nil (pièce laissée telle quelle : nom hors convention, clé inconnue, lueurs).
+function resolveLook(modelName: string, partName: string): Look?
 	local key, r, g, b = DecorMaterials.parse(partName)
 	if not key or not r or not g or not b then
 		return nil
