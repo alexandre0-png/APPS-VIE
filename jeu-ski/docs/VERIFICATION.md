@@ -95,3 +95,17 @@ par personnage sous Lune ; reconstruction de pose sur 5 clips × 4 images × 6 p
 planches de contact par famille lues à l'œil (`assets/animations/apercu/planche_*.png`, 0,9 Mo), `stylua`, `selene` (0 erreur), `check-game.sh jeu-ski`.
 **Analysé seulement** : signes des axes (dérivés des conventions Roblox, jamais vus dans Studio), intégration `GlisseAnimator`, `EmoteController`, `NpcSkiers`, `Pedestrians`, `AnimBinding`, `AnimDoll`, `AnimActor`, `FootAnim`, intégrations `RaceScenery` / `BattleClient` / `ProductsScreen` (aperçu).
 **NON vérifié (Studio requis)** : tout rendu Motor6D, conflit avec `Animate` / l'Animator, glissement des pieds, coût réel par image, mémoire des 15 pièces par figurant, lisibilité à la distance de jeu.
+
+### Exécution réelle (2026-12-23, claude/ski-execution-reelle)
+Problème : jeu écrit et testé sous Lune avec des faux moteurs permissifs ; erreurs d'exécution découvertes seulement en Studio. Détail : `docs/EXECUTION-REELLE.md`.
+
+| Contrôle | État | Résultat |
+|---|---|---|
+| `python3 tools/api_check.py` (API Roblox contre le dump officiel 0.751) | Exécuté | 346 fichiers, 620 enums, 225 `Instance.new`, 3 834 appels de méthode, 2 551 accès typés : 0 erreur, 4 alertes de dépréciation, 3 exceptions justifiées |
+| `lune run tests/api_static.luau` | Exécuté | 4 réussis, dont la détection sur un fichier volontairement faux |
+| `lune run tests/execution_reelle.luau` (émulateur, scénario complet) | Exécuté | voir le rapport de fin de mission ; 0 erreur de script sur environ 300 s simulées |
+| `bash tools/emu_replay.sh 60c36ff^` (révision du premier test Studio) | Exécuté | reproduit le monde presque vide : joueur en (0, 404, 30), 3 pièces du village visibles sur 396, 18 pistes en échec |
+| Arbre de l'émulateur comparé à `rojo sourcemap` | Exécuté | 442 nœuds identiques (classe et chemin) |
+| Tout ce qui précède dans Roblox Studio | NON testé | section 18 de `docs/CHECKLIST-TEST-STUDIO.md` |
+
+Corrections : `SignBuilder.makeTrail` (argument manquant, 18 pistes sans panneaux), `ForestClient` (faux « INCOMPLET : forêt locale »), `MapScreen` (bouton retour), `GlisseServer` (`RequestGoToStart`, tables au lieu de Vector3).

@@ -212,3 +212,21 @@ Contexte : un test Studio a montré un monde presque vide (neige, montagnes loin
 Défauts probables : signes d'axes inversés (membre qui plie à l'envers, buste qui part en arrière), pieds qui flottent ou s'enfoncent dans les skis, glissement des pieds à pied (vitesses de référence 7 / 15 studs/s),
 saccade au changement d'état (fondus dans `AnimGraphs.fade`), bâtons non tenus (prise définie par le jeu), Animate qui reprend la main après un respawn, torsion brusque d'un bras sur les grabs.
 Mesure : `MicroProfiler` ou `PerfReporter`, étiquette `npc` / `pedestrians` ; budget 0,3 ms par personnage plein, 1,0-3,0 ms au total selon la qualité.
+
+## 18. Exécution réelle (branche claude/ski-execution-reelle ; rien n'a tourné dans Studio)
+Contexte : le jeu a été exécuté en entier dans un émulateur de Roblox sous Lune (`docs/EXECUTION-REELLE.md`). Les points ci-dessous sont ce que l'émulateur ne peut pas trancher. Pour chacun : la ligne de Sortie attendue, et ce qu'elle signifie si elle manque.
+
+**À faire** : Test > Démarrer (Play Solo), Output ouvert sans filtre, noter l'heure de début.
+- [ ] Durée de construction du monde. Attendu : aucune ligne `[CharacterSpawn] TerrainReady absent après 60 s : apparition quand même`. Si elle apparaît : la construction dépasse 60 s dans Roblox (55 s de calcul mesurées dans l'émulateur, donc limite) ; noter combien de secondes après elle arrive `[Monde] joueur … replacé au village`. Si cette seconde ligne n'arrive jamais dans les 5 minutes : défaut bloquant, copier tout l'Output.
+- [ ] Aucune ligne rouge contenant `is not a valid member of`, `invalid argument #3`, `attempt to index nil`, `Infinite yield possible`. L'émulateur n'en produit aucune sur 300 s de scénario ; une seule dans Studio est un écart entre l'émulateur et Roblox : copier la ligne entière avec le nom du script.
+- [ ] Aucune ligne `[Monde] étape « … » en échec` ni `[Tracks] échec de construction de …` (les 18 pistes échouaient avant le correctif de `SignBuilder`).
+- [ ] Rapport serveur : `[Monde] panneaux de piste : trouvé 348 / attendu ≥ 348` (0 avant correctif).
+- [ ] Rapport client : `[Monde] forêt locale (éléments vivants) : trouvé N / attendu ≥ N` avec les deux nombres égaux ou N supérieur (avant correctif : 666 / 675 et `INCOMPLET : forêt locale` à chaque passe).
+- [ ] Dernière ligne des deux blocs : `[Monde] OK`, ou `[Monde] INCOMPLET : aucun élément bloquant (repli procédural actif : modèles de décor …)`. Toute autre catégorie citée après `INCOMPLET :` est un défaut.
+- [ ] Modèles de décor : aucune ligne `[DecorLoader] … échec après 3 tentatives` si les 61 modèles appartiennent au créateur de l'expérience. Si elles apparaissent : `InsertService:LoadAsset` est refusé (droits) ; le jeu reste jouable avec le décor procédural.
+- [ ] Prix : aucune ligne `prix réel … <> configuré … : vente bloquée` (l'émulateur en affiche 4 parce que son prix fictif vaut 99 R$ ; dans Studio elles signifient un vrai écart entre Roblox et `Config/Prices`).
+- [ ] Carte > une piste verte > « Aller au départ », depuis le sommet d'une remontée : le joueur est placé au départ, aucune ligne `[RemoteRouter] RequestGoToStart : gestionnaire en erreur`.
+- [ ] Carte > bouton « retour » de la fiche d'une piste : retour à la liste, aucune erreur rouge (le bouton lisait une variable nil avant correctif).
+- [ ] Remontée « Les Écureuils » (téléski près du village) : invite « Monter », trajet, arrivée en haut ; aucune ligne `[Lifts]` en alerte ; le joueur n'est pas renvoyé en bas.
+- [ ] Descente d'une piste verte, 30 s : le joueur reste posé sur la neige (ne traverse pas le sol, ne flotte pas), aucun retour au départ non demandé, aucune ligne `[AntiExploit]`.
+- [ ] Performance (non mesurable par l'émulateur) : relever `fpsClients p50` et `mémoire` sur la ligne `[Perf]` après 2 minutes. Référence du premier test : 14 fps p50, 3,2 à 3,4 Go.

@@ -559,6 +559,24 @@ local function nums(s): { number }
 	return out
 end
 
+-- Valeurs par défaut des services (documentation Roblox), absentes du dump.
+local LUNE_PROBE = {}
+local SERVICE_DEFAULTS = {
+	Workspace = { FallenPartsDestroyHeight = -500, Gravity = 196.2, StreamingEnabled = false, StreamingMinRadius = 64, StreamingTargetRadius = 1024, AirDensity = 0.0012, GlobalWind = roblox.Vector3.new(0, 0, 0), AllowThirdPartySales = false },
+	Players = { RespawnTime = 5, CharacterAutoLoads = true, MaxPlayers = 50, PreferredPlayers = 50, BubbleChat = false, ClassicChat = true },
+	Lighting = {
+		Ambient = roblox.Color3.fromRGB(70, 70, 70), OutdoorAmbient = roblox.Color3.fromRGB(70, 70, 70), Brightness = 3, ClockTime = 14, TimeOfDay = "14:00:00",
+		GeographicLatitude = 0, FogEnd = 100000, FogStart = 0, FogColor = roblox.Color3.fromRGB(192, 192, 192), ExposureCompensation = 0, GlobalShadows = true,
+		EnvironmentDiffuseScale = 1, EnvironmentSpecularScale = 1, ShadowSoftness = 0.2, ColorShift_Top = roblox.Color3.new(0, 0, 0), ColorShift_Bottom = roblox.Color3.new(0, 0, 0),
+	},
+	SoundService = { DistanceFactor = 3.33, DopplerScale = 1, RolloffScale = 1, RespectFilteringEnabled = false },
+	StarterPlayer = { CameraMaxZoomDistance = 128, CameraMinZoomDistance = 0.5, CharacterWalkSpeed = 16, CharacterJumpPower = 50, CharacterJumpHeight = 7.2, CharacterUseJumpPower = true, CharacterMaxSlopeAngle = 89, AutoJumpEnabled = true, NameDisplayDistance = 100, HealthDisplayDistance = 100, LoadCharacterAppearance = true },
+	StarterGui = { ShowDevelopmentGui = true, ResetPlayerGuiOnSpawn = true },
+	GuiService = { MenuIsOpen = false, AutoSelectGuiEnabled = true, GuiNavigationEnabled = true, TouchControlsEnabled = true, ReducedMotionEnabled = false, PreferredTransparency = 1 },
+	UserInputService = { MouseIconEnabled = true, MouseDeltaSensitivity = 1, ModalEnabled = false },
+	RunService = {},
+}
+
 local function parseDefault(m)
 	local d, v, cat = m.d, m.v, m.c
 	if d == nil then
@@ -809,6 +827,36 @@ Inst.__index = function(self, k)
 			end
 			local d = ci.defaults[k]
 			if d == nil then
+				-- Le dump ne donne aucune valeur par défaut pour les services (classes non créables) : table tenue à la main.
+				local sd = SERVICE_DEFAULTS[rawget(self, "_c")]
+				if sd and sd[k] ~= nil then
+					ci.defaults[k] = sd[k]
+					return sd[k]
+				end
+				if m.d == "__api_dump_class_not_creatable__" then
+					-- Membre hérité d'une classe abstraite (BasePart, GuiObject…) : le dump est muet, la base de réflexion de Lune
+					-- (rbx-dom) donne la vraie valeur par défaut de la classe concrète (CanCollide = true, Visible = true…).
+					local cls = rawget(self, "_c")
+					local probe = LUNE_PROBE[cls]
+					if probe == nil then
+						local okNew, inst = pcall(roblox.Instance.new, cls)
+						probe = if okNew then inst else false
+						LUNE_PROBE[cls] = probe
+					end
+					if probe then
+						local okGet, val = pcall(function()
+							return probe[k]
+						end)
+						if okGet and val ~= nil then
+							ci.defaults[k] = val
+							return val
+						end
+					end
+				end
+				if m.d == "__api_dump_class_not_creatable__" then
+					rawget(self, "_peer").world:note("propriété de service lue sans valeur par défaut connue (dump muet, valeur neutre renvoyée)", rawget(self, "_c") .. "." .. tostring(k))
+					m = { v = m.v, c = m.c }
+				end
 				d = parseDefault(m)
 				ci.defaults[k] = if d == nil then E.NIL else d
 			elseif d == E.NIL then

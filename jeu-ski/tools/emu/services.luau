@@ -809,6 +809,15 @@ return function(E)
 		end
 		return peer:service(name)
 	end
+	local SP = impl("ServiceProvider")
+	function SP.GetService(self, name)
+		-- UserSettings():GetService("UserGameSettings")
+		local found = I.FindFirstChildOfClass(self, name)
+		if not found then
+			error(("'%s' is not a valid Service name"):format(tostring(name)), 2)
+		end
+		return found
+	end
 	DM.getService = DM.GetService
 	DM.service = DM.GetService
 	function DM.FindService(self, name)
@@ -1563,7 +1572,8 @@ return function(E)
 		if E.enumTypeName(key) ~= "KeyCode" then
 			error("invalid argument #1 to 'IsKeyDown' (KeyCode expected)", 2)
 		end
-		return false
+		local keys = rawget(_, "_peer").keysDown
+		return keys ~= nil and keys[key.Name] == true
 	end
 	function UIS.IsMouseButtonPressed(_, b)
 		if E.enumTypeName(b) ~= "UserInputType" then

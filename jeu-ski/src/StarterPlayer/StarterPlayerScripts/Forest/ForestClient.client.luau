@@ -309,10 +309,12 @@ local function buildChunk(c: Chunk, camPos: Vector3)
 			f.Name = "Forest_" .. c.key
 			folder = f
 			local n, tris, lod0 = 0, 0, 0
+			local skipped = 0 -- éléments volontairement non instanciés (variantOf = nil, ou plafonds de la qualité courante atteints)
 			PerfKit.budgetBegin(budget)
-			for _, o in ipairs(ordered) do
+			for index, o in ipairs(ordered) do
 				if PerfKit.atCap(caps, ledger.items + n, ledger.tris + tris) then
-					break -- plafond atteint : le reste du bloc est omis
+					skipped += #ordered - index + 1 -- plafond d'éléments ou de triangles atteint : le reste du bloc est omis volontairement
+					break
 				end
 				local variant = variantOf(o.it, o.d, ledger.lod0 + lod0)
 				if variant then
@@ -335,6 +337,8 @@ local function buildChunk(c: Chunk, camPos: Vector3)
 							return
 						end
 					end
+				else
+					skipped += 1
 				end
 			end
 			if chunks[c.key] ~= c then
@@ -346,9 +350,12 @@ local function buildChunk(c: Chunk, camPos: Vector3)
 			c.folder = f
 			ledger.add(c.key, n, tris, lod0)
 			c.count = n
-			c.planned = #items
+			-- Planned = ce qui devait réellement être instancié (hors éléments écartés par variantOf ou par les plafonds de
+			-- triangles / d'éléments de la qualité courante) : sinon le rapport [Monde] annonce « INCOMPLET : forêt locale » pour
+			-- une forêt complète (vu à l'émulateur : 666 vivants / 675 planifiés en qualité 3, plafond de 420 000 triangles).
+			c.planned = #items - skipped
 			activeItems += n
-			plannedItems += #items
+			plannedItems += c.planned
 			publish()
 			folder = nil
 		end)

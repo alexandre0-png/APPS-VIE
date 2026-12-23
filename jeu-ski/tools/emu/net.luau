@@ -1050,6 +1050,7 @@ return function(E)
 				local s = client.rev[inst]
 				if s and rawget(s, "_netOwner") == sp then
 					if not rawget(s, "_p").Anchored then
+						rawset(sp, "_clientMovedAt", w.now) -- le client pilote son personnage : la physique de l'émulateur s'efface
 						P(s).CFrame = P(inst).CFrame
 						E.streamIndex(server, s, rawget(s, "_inWs") == true)
 						E.indexPart(server, s)

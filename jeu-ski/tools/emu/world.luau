@@ -216,7 +216,8 @@ function M.physics(w, dt)
 	for _, pl in E.IMPL.Players.GetPlayers(server.services.Players) do
 		local char = P(pl).Character
 		local hrp = char and I.FindFirstChild(char, "HumanoidRootPart")
-		if hrp and not P(hrp).Anchored and not rawget(char, "_emuHeld") then
+		local driven = rawget(pl, "_clientMovedAt")
+		if hrp and not P(hrp).Anchored and not rawget(char, "_emuHeld") and not (driven and w.now - driven < 0.25) then
 			local cf = E.partCF(hrp)
 			local pos = cf.Position
 			local st = rawget(char, "_phys")
@@ -382,6 +383,13 @@ function M.click(w, button)
 		end
 	end
 	w:flushDeferred()
+end
+
+-- Touche du clavier tenue ou relâchée chez le client (UserInputService:IsKeyDown).
+function M.setKey(client, keyName: string, down: boolean)
+	local peer = client.peer
+	peer.keysDown = peer.keysDown or {}
+	peer.keysDown[keyName] = down or nil
 end
 
 function M.addPlayer(w, userId: number, name: string, copts)
