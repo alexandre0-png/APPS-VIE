@@ -1,17 +1,20 @@
 -- Banc d'animation : skis / semelles contre le sol sur les 18 pistes, avant (clips seuls) et après (GlisseAnimLink).
--- Usage : lune run tools/banc_anim.luau [--rapide] [--csv]   (--rapide : 6 pistes ; --csv : build/ressenti/anim_sol.csv)
+-- Usage : lune run tools/banc_anim.luau [--rapide] [--csv] [--plan]
+-- (--rapide : 6 pistes ; --csv : build/ressenti/anim_sol.csv ; --plan : budget bas, sol = plan de la physique, aucun rayon)
 -- Tout est simulé (physique réelle, pilotes types, FK du R15 par défaut, champ de hauteur du massif) : rien n'est vu à l'écran.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local FB = require("./lib/feel_bench")
 local AB = require("./lib/anim_bench")
 
-local rapide, csv = false, false
+local rapide, csv, plane = false, false, false
 for _, a in process.args do
 	if a == "--rapide" then
 		rapide = true
 	elseif a == "--csv" then
 		csv = true
+	elseif a == "--plan" then
+		plane = true -- budget bas : pieds posés sur le plan du sol de la physique (aucun rayon)
 	end
 end
 
@@ -30,7 +33,7 @@ for i, track in ipairs(tracks) do
 	if not rapide or i % 3 == 1 then
 		for _, disc in FB.DISCIPLINES do
 			for _, pilot in pilots do
-				local r = AB.run(cfg, track, disc, pilot, 1)
+				local r = AB.run(cfg, track, disc, pilot, 1, { plane = plane })
 				local a, b = r.before, r.after
 				local n = math.max(a.frames, 1)
 				print(

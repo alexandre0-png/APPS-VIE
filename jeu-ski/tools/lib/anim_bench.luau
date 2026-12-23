@@ -139,7 +139,7 @@ local function qangle(a: any, b: any, o: number): number
 	return 2 * math.acos(math.min(1, d)) * 180 / math.pi
 end
 
--- Rejoue une piste. opts : { every = n (une image d'animation toutes les n images de physique, défaut 1), onFrame = fn }.
+-- Rejoue une piste. opts : { plane = true (sol = plan de la physique, sans rayon), every = n (une image d'animation toutes les n images de physique, défaut 1), onFrame = fn }.
 -- Retourne { before, after (mesures), run (résultat de feel_bench), board (planche contre le terrain), lip (prévisions) }.
 function AB.run(cfg: any, track: any, discipline: string, pilot: string, seed: number?, opts: any?): any
 	local every = (opts and opts.every) or 1
@@ -237,6 +237,10 @@ function AB.run(cfg: any, track: any, discipline: string, pilot: string, seed: n
 			local comp = Link.compress(link, LinkCfg, s, tLip, dt)
 			local up = rootFrame(s, link.bank, bodyYaw, B.hrp)
 			local ground = AB.ground
+			if opts and opts.plane and discipline ~= "snowboard" and active then
+				-- budget bas (PerfBudget.Glisse[1].ikRays = false) : plan du sol lu par la physique, aucun rayon
+				ground = Link.plane(s.pos.X, s.pos.Y, s.pos.Z, s.normal.X, s.normal.Y, s.normal.Z)
+			end
 			if discipline == "snowboard" then
 				local h = B.hrp
 				local o = -(AB.ROOT_OFFSET - mode.top)
