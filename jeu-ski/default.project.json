@@ -89,7 +89,7 @@
           "ColorMap": "rbxassetid://110253583080692",
           "NormalMap": "rbxassetid://81610788952578",
           "RoughnessMap": "rbxassetid://113510438017262",
-          "StudsPerTile": 6,
+          "StudsPerTile": 3,
           "MaterialPattern": "Regular",
           "MetalnessMap": "rbxassetid://75427388220913"
         }
@@ -101,7 +101,7 @@
           "ColorMap": "rbxassetid://107667988101300",
           "NormalMap": "rbxassetid://137967221758732",
           "RoughnessMap": "rbxassetid://138962590698821",
-          "StudsPerTile": 5,
+          "StudsPerTile": 2.5,
           "MaterialPattern": "Organic"
         }
       },
@@ -255,7 +255,7 @@
           "ColorMap": "rbxassetid://120236033028907",
           "NormalMap": "rbxassetid://133562862591658",
           "RoughnessMap": "rbxassetid://70633494719093",
-          "StudsPerTile": 6,
+          "StudsPerTile": 12,
           "MaterialPattern": "Organic"
         }
       },
@@ -292,6 +292,17 @@
           "MaterialPattern": "Organic"
         }
       },
+      "Ski_RocheBloc": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Rock",
+          "ColorMap": "rbxassetid://80090662752301",
+          "NormalMap": "rbxassetid://139600960491800",
+          "RoughnessMap": "rbxassetid://71264517247750",
+          "StudsPerTile": 9,
+          "MaterialPattern": "Organic"
+        }
+      },
       "Ski_Rondins": {
         "$className": "MaterialVariant",
         "$properties": {
@@ -299,7 +310,7 @@
           "ColorMap": "rbxassetid://107238829926975",
           "NormalMap": "rbxassetid://113788131673468",
           "RoughnessMap": "rbxassetid://101780732788492",
-          "StudsPerTile": 6,
+          "StudsPerTile": 10,
           "MaterialPattern": "Regular"
         }
       },

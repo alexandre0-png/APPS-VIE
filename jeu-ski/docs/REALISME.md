@@ -31,7 +31,7 @@ La lumière (6 ambiances, Future, Atmosphere, post-traitements) était déjà r�
 Un script de jeu ne peut pas écrire les cartes d'une `MaterialVariant` ni d'une `SurfaceAppearance` (sécurité Plugin). Seul le fichier de
 place le peut. Chaîne retenue :
 
-1. `assets/src/make_materials_pbr.py` génère 22 jeux de cartes 1024² tuilables (albédo, normale OpenGL, rugosité, métal pour 2), déterministes.
+1. `assets/src/make_materials_pbr.py` génère 22 jeux de cartes (23 variantes : la roche sert deux tuiles) 1024² tuilables (albédo, normale OpenGL, rugosité, métal pour 2), déterministes.
 2. `assets/src/pbr_upload_ski.py` les téléverse (images privées, propriétaire 11905484366) et écrit `assets/textures_pbr/ids.json`.
 3. `assets/src/gen_material_project.py` écrit `default.project.json > MaterialService` à partir de `Config/Materials.luau` et des ids
    (`--check` vérifie que le projet est à jour ; `tests/decor_materials.luau` le vérifie aussi).
@@ -94,6 +94,13 @@ Fenêtres la nuit : `AmbienceCore.windowWarmth` rend la teinte chaude dès le co
 
 Coupe-circuit : `Terrain.UseVariants = false` (terrain et pièces sans variante retrouvent l'aspect d'origine) ; `Ambiences.SkyTextures = {}` après le bloc généré (ciel par défaut).
 
+## 5bis. Retouches après lecture des planches Blender
+
+- Noms de pièces : suffixe de matière facultatif accepté (`Murs__D2B48C__rondins`, nom d'objet réel des FBX) et tirets admis (`Garde-corps`), dans `DecorMaterials.parse` et `DecorLoad.parseColor`. Le nom exact des MeshPart après import Roblox n'a pas pu être vérifié : les deux formes sont gérées.
+- Tuiles : rondins 6 → 10 studs (rangs calés sur les bouts de rondins en volume), acier 6 → 3, laque 6 → 12, aiguilles 5 → 2,5 ; rochers : variante `Ski_RocheBloc` (tuile 9, la roche du terrain reste à 24).
+- Vitrages : baies des gares traitées comme les fenêtres (verre sombre) ; vitres de cabine en verre fumé, transparence 0,6.
+- Restent « jouet » d'après les planches : dalle de neige uniforme qui masque les toits (géométrie des modèles), rouges très saturés des pylônes et cabines (couleur du FBX), arbres (lot 3).
+
 ## 6. Ciel
 
 Six cubemaps (36 faces JPEG 1024², `assets/sky/`, source `assets/src/make_sky.py`), une par ambiance, avec chaîne de sommets enneigés
@@ -110,6 +117,7 @@ soleil du moteur : **à régler en Studio**.
 ## 7. Planches
 
 - `assets/apercu/realisme/materiaux.jpg` : aplat d'origine / cartes éclairées (rendu numpy).
+- `assets/apercu/realisme/batiments.jpg`, `remontees_arbres.jpg` : avant / après sous Blender (Cycles), 7 modèles, règles lues depuis le vrai `DecorMaterials.resolve` (`assets/src/apercu_realisme.py`). Rendus faits AVANT les retouches du § 5bis (tuiles, vitrages).
 - `assets/sky/apercu_ciels.jpg` : les six ciels dépliés.
 
 ## 8. Ce qui reste à voir en Studio

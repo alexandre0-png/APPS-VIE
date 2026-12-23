@@ -16,11 +16,12 @@ Materials.Variants = {
 	Ski_DameeDure = { base = "Glacier", texture = "dameedure", tile = 12, organic = false },
 	Ski_Glace = { base = "Ice", texture = "glace", tile = 14, organic = true },
 	Ski_Roche = { base = "Rock", texture = "roche", tile = 24, organic = true },
+	Ski_RocheBloc = { base = "Rock", texture = "roche", tile = 9, organic = true },
 	Ski_Schiste = { base = "Slate", texture = "schiste", tile = 24, organic = false },
 	Ski_Eboulis = { base = "Ground", texture = "eboulis", tile = 12, organic = true },
 	-- bâtiments
 	Ski_Bardage = { base = "WoodPlanks", texture = "bardage", tile = 6, organic = false },
-	Ski_Rondins = { base = "WoodPlanks", texture = "rondins", tile = 6, organic = false },
+	Ski_Rondins = { base = "WoodPlanks", texture = "rondins", tile = 10, organic = false },
 	Ski_Bardeaux = { base = "WoodPlanks", texture = "bardeaux", tile = 6, organic = false },
 	Ski_BoisVieux = { base = "Wood", texture = "boisvieux", tile = 4, organic = false },
 	Ski_Pierre = { base = "Cobblestone", texture = "pierre", tile = 8, organic = false },
@@ -30,10 +31,10 @@ Materials.Variants = {
 	Ski_Tole = { base = "Metal", texture = "tole", tile = 6, organic = false, metal = true },
 	-- végétation
 	Ski_Ecorce = { base = "Wood", texture = "ecorce", tile = 4, organic = true },
-	Ski_Aiguilles = { base = "LeafyGrass", texture = "aiguilles", tile = 5, organic = true },
+	Ski_Aiguilles = { base = "LeafyGrass", texture = "aiguilles", tile = 2.5, organic = true },
 	-- remontées, mobilier
-	Ski_Acier = { base = "Metal", texture = "acier", tile = 6, organic = false, metal = true },
-	Ski_Peinture = { base = "SmoothPlastic", texture = "peinture", tile = 6, organic = true },
+	Ski_Acier = { base = "Metal", texture = "acier", tile = 3, organic = false, metal = true },
+	Ski_Peinture = { base = "SmoothPlastic", texture = "peinture", tile = 12, organic = true },
 	Ski_Caoutchouc = { base = "Rubber", texture = "caoutchouc", tile = 4, organic = true },
 }
 
