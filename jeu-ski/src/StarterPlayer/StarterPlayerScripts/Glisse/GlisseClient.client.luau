@@ -951,6 +951,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 	othersFx:update(Players:GetPlayers(), player, if cam then cam.CFrame.Position else nil, dt)
 	local s = session
 	if not s or not s.root.Parent or s.humanoid.Health <= 0 then
+		stopHaptics() -- mort, respawn : la manette ne reste jamais sur son dernier ordre
 		return
 	end
 	checkContext(s, dt)
@@ -959,6 +960,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 		s.gates = findGates()
 	end
 	if not settings.riding or not s.state or not s.mounted then
+		stopHaptics()
 		if s.audio then
 			s.audio:update(nil, dt)
 			-- à pied : pas dans la neige (vitesse horizontale, au sol)
@@ -994,6 +996,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 		end
 		s.lastWritten = s.root.Position
 		s.audio:update(nil, dt)
+		stopHaptics()
 		return
 	end
 
@@ -1036,6 +1039,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 		elseif not remoteRestart then
 			local pos, yaw = startPoint()
 			placeAt(pos or s.spawnPos, yaw)
+			stopHaptics()
 			return
 		end
 	end
