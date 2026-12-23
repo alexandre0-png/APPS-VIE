@@ -99,13 +99,12 @@ GlisseLink.feedback = {
 	haptic = {
 		landGain = 1 / 45, -- par stud/s d'impact
 		landMin = 6, -- studs/s : en dessous, pas de vibration de réception
-		landTime = 0.18, -- s
 		crashLevel = 1.0,
-		crashTime = 0.35,
 		carveGain = 0.35, -- petit moteur à carre × vitesse = 1
 		skidGain = 0.5,
 		carveMinSpeed = 12,
-		decay = 9, -- 1/s : extinction des chocs
+		smallMax = 0.6, -- plafond du petit moteur (texture)
+		decay = 9, -- 1/s : extinction des chocs (≈ 0,25 s pour une réception forte)
 	},
 }
 

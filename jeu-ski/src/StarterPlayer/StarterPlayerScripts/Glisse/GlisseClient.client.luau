@@ -22,6 +22,10 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local HapticService: any = nil
+pcall(function()
+	HapticService = game:GetService("HapticService")
+end)
 local Workspace = game:GetService("Workspace")
 
 local player = Players.LocalPlayer
@@ -43,6 +47,7 @@ local Draft = require(Mods:WaitForChild("GlisseDraft"))
 local Grind = require(Mods:WaitForChild("GlisseGrind"))
 local AudioMix = require(Mods:WaitForChild("GlisseAudioMix"))
 local AnimLink = require(Mods:WaitForChild("GlisseAnimLink")) :: any
+local Feedback = require(Mods:WaitForChild("GlisseFeedback")) :: any
 local ConfigFolder = ReplicatedStorage:WaitForChild("Config")
 local LinkConfig = require(ConfigFolder:WaitForChild("GlisseLink")) :: any
 local PerfBudget = require(ConfigFolder:WaitForChild("PerfBudget")) :: any
@@ -123,6 +128,32 @@ local inputState = GlisseInput.new(Config)
 local chrono = Chrono.new(Config)
 local camera = CameraSystem.new(Config, CameraMath)
 local animator = GlisseAnimator.new(Config, Pose)
+
+-- Budget de la glisse selon la qualité choisie (Config/PerfBudget.Glisse) ; appareil tactile plafonné.
+local function glisseBudget(): any
+	return (Feedback.budget(PerfBudget, player:GetAttribute("Ski_Quality"), UserInputService.TouchEnabled))
+end
+
+-- Vibration de la manette : grand moteur = chocs, petit moteur = texture de carre et de dérapage (GlisseFeedback.haptic).
+local hapticMem = Feedback.newHaptic()
+local hapticOn = false
+local function setMotors(large: number, small: number)
+	pcall(function()
+		local pad = Enum.UserInputType.Gamepad1
+		if HapticService:IsVibrationSupported(pad) then
+			HapticService:SetMotor(pad, Enum.VibrationMotor.Large, large)
+			HapticService:SetMotor(pad, Enum.VibrationMotor.Small, small)
+		end
+	end)
+	hapticOn = large > 0 or small > 0
+end
+local function stopHaptics()
+	hapticMem.large, hapticMem.small, hapticMem.sentLarge, hapticMem.sentSmall = 0, 0, 0, 0
+	if hapticOn then
+		setMotors(0, 0)
+	end
+end
+
 local othersFx = GlisseEffects.Others.new(Config)
 local restartFlow = Rules.newRestart()
 local tutorial = Rules.newTutorial()
@@ -474,6 +505,7 @@ local function unmountRide(toWalk: boolean)
 	Runtime._state = nil
 	animator:clear(s.character)
 	camera:disable()
+	stopHaptics()
 	if s.effects then
 		s.effects:update(0, true)
 	end
@@ -606,10 +638,24 @@ local function setAssist(level: string)
 end
 
 local function applyQuality()
+	local budget = glisseBudget()
 	if session and session.effects then
 		session.effects:setQuality(settings.particleScale, settings.reduceEffects)
+		session.effects:setBudget(budget.maxRate, budget.maxBurst)
+	end
+	if session and session.audio then
+		-- sons : dérapage selon l'angle, carre plus aiguë, puis plafond de boucles et de sons simultanés
+		session.audio.shape = function(st: any, loops: any)
+			local disc = Config.disciplines[settings.discipline]
+			Feedback.audio(LinkConfig.feedback, st, loops, if disc then disc.skidMaxAngle else 0)
+			Feedback.limitLoops(budget, loops, AudioMix.LOOPS)
+		end
+		session.audio.allow = function(role: string, playing: number): boolean
+			return Feedback.allowOneShot(budget, playing, role)
+		end
 	end
 	othersFx:setQuality(settings.particleScale, settings.reduceEffects)
+	othersFx:setBudget(budget.maxEmitters - 2)
 end
 
 -- Attributs du menu (Interface/SettingsApply) : lus au démarrage et à chaque changement.
@@ -622,6 +668,7 @@ local SETTING_ATTRS = {
 	"Ski_ParticleScale",
 	"Ski_TurnAssist",
 	"Ski_CameraShake",
+	"Ski_Quality", -- budget de la glisse (Config/PerfBudget.Glisse) : relu par applyQuality
 }
 local function readSettings()
 	local attrs = {}
@@ -897,14 +944,6 @@ local UP = Vector3.yAxis
 -- Liaison d'animation du joueur local : budget par qualité (Config/PerfBudget.Glisse), lecteur de sol, temps avant la lèvre
 local animEnv: any = { sample = nil, rootOffset = 3, tLip = nil, rays = true }
 local lipClock = 0
-local function glisseBudget(): any
-	local q = tonumber(player:GetAttribute("Ski_Quality")) or PerfBudget.GlisseDefault
-	q = math.clamp(math.floor(q), 1, 4)
-	if UserInputService.TouchEnabled then
-		q = math.min(q, PerfBudget.GlisseMobileMax)
-	end
-	return PerfBudget.Glisse[q]
-end
 
 RunService.PreSimulation:Connect(function(dt: number)
 	animator:updateOthers(player, dt)
@@ -1054,7 +1093,10 @@ RunService.PreSimulation:Connect(function(dt: number)
 
 	-- effets et sons
 	local snow = Config.snowTypes[st.snow] or Config.snowTypes[Config.defaultSnow]
-	s.effects:update(controller.spray(st, snow), not st.grounded or st.crashed or st.grinding == true, st.snow, st.speed, st.carving)
+	-- gerbe : la plus forte de la règle de la discipline et de la règle carre × vitesse / angle de dérapage
+	local skidMax = Config.disciplines[settings.discipline].skidMaxAngle
+	local sprayAmount = math.max(controller.spray(st, snow), Feedback.spray(LinkConfig.feedback, st, if snow then snow.spray else 0, skidMax))
+	s.effects:update(sprayAmount, not st.grounded or st.crashed or st.grinding == true, st.snow, st.speed, st.carving)
 	s.audio:update(st, dt)
 	hudCall("setSpeed", st.speed)
 
@@ -1117,7 +1159,13 @@ RunService.PreSimulation:Connect(function(dt: number)
 			warn("[Glisse] état numérique invalide corrigé")
 		end
 		s.audio:event(e)
+		Feedback.hapticEvent(hapticMem, LinkConfig.feedback, e)
 		Runtime.events:fire(e, st)
+	end
+	-- vibration : coupée avec les secousses de caméra (accessibilité) ou la réduction d'effets ; ordres à cadence bornée
+	local large, small = Feedback.haptic(hapticMem, LinkConfig.feedback, st, skidMax, dt, settings.cameraShake and not settings.reduceEffects)
+	if Feedback.hapticDue(hapticMem, budget, large, small, dt) then
+		setMotors(large, small)
 	end
 	sendState(if st.crashed then STATE.Crash elseif st.grounded then STATE.Ride else STATE.Air)
 end)
