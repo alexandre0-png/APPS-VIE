@@ -499,7 +499,7 @@ H.test("câblage : GlisseClient incline la racine avec l'inclinaison lissée, or
 	H.ok(string.find(c, "AnimLink.fall(link, LinkConfig, st.crashed", 1, true) ~= nil, "chute orientée")
 	H.ok(string.find(c, "AnimLink.findLip(LinkConfig, Config.world", 1, true) ~= nil, "recherche de la lèvre")
 	H.ok(string.find(c, "animator:apply(s.character, st, settings.discipline, dt, tricks.grab, animEnv)", 1, true) ~= nil, "environnement transmis à l'animateur")
-	H.ok(string.find(c, "PerfBudget.Glisse[q]", 1, true) ~= nil, "budget par qualité")
+	H.ok(string.find(c, "Feedback.budget(PerfBudget", 1, true) ~= nil, "budget par qualité")
 	H.ok(not string.find(c, "st.bank =", 1, true) and not string.find(c, "st.vel =", 1, true), "aucune écriture dans l'état physique")
 end)
 

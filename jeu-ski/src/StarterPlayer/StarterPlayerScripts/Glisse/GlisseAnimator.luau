@@ -312,6 +312,7 @@ function GlisseAnimator:updateOthers(localPlayer: Player, dt: number)
 				local speed = vel.Magnitude
 				local state = character:GetAttribute("GlisseState")
 				proxy.speed = speed
+				proxy.vel = vel -- vitesse verticale d'impact : flexion d'amorti à la réception
 				proxy.crashed = state == 2
 				proxy.grounded = state ~= 1
 				proxy.tuck = math.clamp((speed - 55) / 30, 0, 1)

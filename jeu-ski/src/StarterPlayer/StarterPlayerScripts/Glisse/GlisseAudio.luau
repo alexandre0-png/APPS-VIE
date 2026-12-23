@@ -80,6 +80,9 @@ end
 function GlisseAudio:update(st: any?, dt: number)
 	local ac = self.cfg.audio
 	local target = if st then self.Mix.loops(self.cfg, st) else nil
+	if target and self.shape then
+		self.shape(st, target) -- retours liés à la carre et plafond de boucles (GlisseFeedback), posé par GlisseClient
+	end
 	local k = 1 - math.exp(-ac.smoothing * math.clamp(dt, 0, 0.1))
 	for _, name in self.Mix.LOOPS do
 		local goal = if target then target[name].volume else 0
@@ -102,10 +105,24 @@ function GlisseAudio:update(st: any?, dt: number)
 	end
 end
 
+-- Sons de glisse en cours de lecture (boucles comprises).
+function GlisseAudio:playing(): number
+	local n = 0
+	for _, h in self.sounds do
+		if h.sound and h.sound.IsPlaying then
+			n += 1
+		end
+	end
+	return n
+end
+
 -- Événement physique ou de chrono -> son ponctuel.
 function GlisseAudio:event(e: any)
 	local role, rel = self.Mix.oneShot(self.cfg, e)
 	local h = role and self.sounds[role]
+	if h and self.allow and not self.allow(role, self:playing()) then
+		return -- budget de sons simultanés atteint (GlisseFeedback.allowOneShot)
+	end
 	if h then
 		local s = h.sound
 		self:_regroup(s)
