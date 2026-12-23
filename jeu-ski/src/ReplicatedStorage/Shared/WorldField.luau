@@ -14,6 +14,66 @@ local COVERAGE = 0.02 -- poids total minimal pour qu'un point porte du terrain
 local LAYERS = { "plain", "village", "corridor", "track" } -- ordre d'application (le dernier domine)
 local BLEND_RANGE = 160 -- studs au-delà de la zone jouable où une entrée contribue encore au fond (poids 1/(1+(d/40)^4))
 
+-- Relief fin HORS des zones jouables (congères, combes, bosses, crêtes) : bruit de valeur multi-échelle, déterministe, ajouté à la
+-- hauteur composite avec un masque nul dans toute zone jouable (pistes, village, plateaux, couloirs, sentiers) et sur `start` studs
+-- autour, plein à `start + ramp`. Le terrain écrit par le serveur, la forêt et les rochers du client lisent tous `heightAt` : même relief.
+-- Le terrain Roblox a des voxels de 4 studs : aucune échelle sous ~10 studs n'est utile.
+WorldField.Relief = {
+	enabled = true,
+	start = 12, -- studs au-delà de la zone jouable sans aucun relief (bords de piste, pieds de pylônes et de bâtiments intacts)
+	ramp = 36, -- studs de montée progressive du relief
+	windDeg = 290, -- direction d'où vient le vent dominant (0 = +Z, 90 = +X) : les congères s'allongent en travers du vent
+	drift = { amp = 2.4, along = 46, across = 15 }, -- congères : vagues allongées (studs)
+	bump = { amp = 1.1, cell = 13 }, -- bosses de neige soufflée
+	combe = { amp = 6, cell = 130, far = 70 }, -- combes et épaules : seulement au-delà de `far` studs des zones jouables
+	ridge = { amp = 3.5, cell = 64, far = 50 }, -- arêtes vives (bruit plié) : crêtes secondaires, corniches suggérées
+}
+
+local function hash2(ix: number, iz: number, seed: number): number
+	local n = (ix * 374761393 + iz * 668265263 + seed * 1442695041) % 4294967296
+	n = bit32.bxor(n, bit32.rshift(n, 13))
+	n = (n * 1274126177) % 4294967296
+	n = bit32.bxor(n, bit32.rshift(n, 16))
+	return n / 4294967295
+end
+
+-- Bruit de valeur 2D lissé dans [0,1] (même schéma que TrackKit.noise, recopié pour garder ce module sans dépendance).
+local function vnoise(x: number, z: number, seed: number): number
+	local ix, iz = math.floor(x), math.floor(z)
+	local fx, fz = x - ix, z - iz
+	local ux, uz = fx * fx * (3 - 2 * fx), fz * fz * (3 - 2 * fz)
+	local a, b = hash2(ix, iz, seed), hash2(ix + 1, iz, seed)
+	local c, d = hash2(ix, iz + 1, seed), hash2(ix + 1, iz + 1, seed)
+	local top = a + (b - a) * ux
+	return top + ((c + (d - c) * ux) - top) * uz
+end
+
+-- Décalage de hauteur (studs) du relief fin en (x, z) à `over` studs de la zone jouable la plus proche. 0 dans et près des zones jouables.
+function WorldField.reliefAt(x: number, z: number, over: number): number
+	local R = WorldField.Relief
+	if not R.enabled or over <= R.start then
+		return 0
+	end
+	local t = math.clamp((over - R.start) / R.ramp, 0, 1)
+	local mask = t * t * (3 - 2 * t)
+	-- repère du vent : u le long du vent, v en travers
+	local a = math.rad(R.windDeg)
+	local wx, wz = math.sin(a), math.cos(a)
+	local u, v = x * wx + z * wz, -x * wz + z * wx
+	local h = (vnoise(u / R.drift.across, v / R.drift.along, 11) - 0.5) * 2 * R.drift.amp
+	h += (vnoise(x / R.bump.cell, z / R.bump.cell, 23) - 0.5) * 2 * R.bump.amp
+	local farC = math.clamp((over - R.combe.far) / 80, 0, 1)
+	if farC > 0 then
+		h += (vnoise(x / R.combe.cell, z / R.combe.cell, 37) - 0.5) * 2 * R.combe.amp * farC
+	end
+	local farR = math.clamp((over - R.ridge.far) / 60, 0, 1)
+	if farR > 0 then
+		local n = vnoise(x / R.ridge.cell, z / R.ridge.cell, 53)
+		h += (1 - math.abs(2 * n - 1)) ^ 2 * R.ridge.amp * farR -- pli : arête vive là où le bruit croise 0,5
+	end
+	return h * mask
+end
+
 export type Entry = {
 	kind: string, -- "track" | "village"
 	id: string,
@@ -147,14 +207,18 @@ function WorldField.pathEntry(path: any): Entry
 	}
 end
 
--- Hauteur composite en (x, z) : (hauteur, matériau) ; nil hors du massif (aucun terrain).
-function WorldField.heightAt(entries: { Entry }, x: number, z: number): (number?, string?)
+-- Hauteur composite en (x, z) : (hauteur, matériau, libre) ; nil hors du massif (aucun terrain).
+-- `libre` (0..1) : 0 dans et près d'une zone jouable, 1 en terrain libre (même masque que le relief fin) ; sert aux règles de
+-- matériaux (TerrainPlan.shade : roche au vent, glace, éboulis seulement en terrain libre, jamais là où l'on skie).
+function WorldField.heightAt(entries: { Entry }, x: number, z: number): (number?, string?, number?)
 	local sumW, sumWH = 0, 0
 	local bestW, bestMat = -1, "Snow"
 	local hit: { { e: Entry, h: number, m: string, over: number } } = {}
+	local minOver = math.huge
 	for _, e in ipairs(entries) do
 		if x >= e.minX and x <= e.maxX and z >= e.minZ and z <= e.maxZ then
 			local h, m, over = e.eval(x, z)
+			minOver = math.min(minOver, over)
 			table.insert(hit, { e = e, h = h, m = m, over = over })
 			local w = (1 / (1 + (over / 40) ^ 4)) * (1 - smooth(over / BLEND_RANGE)) -- nul à BLEND_RANGE : aucune marge de coupe
 			sumW += w
@@ -185,7 +249,9 @@ function WorldField.heightAt(entries: { Entry }, x: number, z: number): (number?
 			end
 		end
 	end
-	return H, mat
+	local R = WorldField.Relief
+	local free = math.clamp((minOver - R.start) / R.ramp, 0, 1)
+	return H + WorldField.reliefAt(x, z, minOver), mat, free * free * (3 - 2 * free)
 end
 
 -- Rectangle englobant de toutes les entrées.

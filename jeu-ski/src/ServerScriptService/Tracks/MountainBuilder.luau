@@ -13,17 +13,46 @@ local Tracks = require(Config:WaitForChild("Tracks")) :: any
 local Lifts = require(Config:WaitForChild("Lifts")) :: any
 local Village = require(Config:WaitForChild("Village")) :: any
 local World = require(Config:WaitForChild("World")) :: any
+local TerrainConfig = require(Config:WaitForChild("Terrain")) :: any
 local TerrainPlan = require(script.Parent:WaitForChild("TerrainPlan")) :: any
 local TerrainWriter = require(script.Parent:WaitForChild("TerrainWriter")) :: any
 
 local MountainBuilder = {}
 
-MountainBuilder.MaterialColors = {
-	[Enum.Material.Snow] = Color3.fromRGB(238, 243, 249),
-	[Enum.Material.Glacier] = Color3.fromRGB(226, 237, 247),
-	[Enum.Material.Rock] = Color3.fromRGB(122, 119, 114),
-	[Enum.Material.Slate] = Color3.fromRGB(88, 90, 96),
-}
+-- Teintes et variantes du terrain : Config/Terrain (source de vérité). Table par Enum.Material, construite une fois.
+MountainBuilder.MaterialColors = {} :: { [Enum.Material]: Color3 }
+for name, c in pairs(TerrainConfig.Colors) do
+	local okM, material = pcall(function()
+		return (Enum.Material :: any)[name]
+	end)
+	if okM and material then
+		MountainBuilder.MaterialColors[material] = Color3.fromRGB(c[1], c[2], c[3])
+	end
+end
+
+-- Remplace l'aspect d'origine des matériaux du terrain par les MaterialVariant PBR du projet (MaterialService), s'ils existent.
+-- Variante absente (place construite sans le projet Rojo, asset refusé) : le matériau d'origine reste, rien ne casse.
+-- Retourne le nombre de variantes appliquées. NON TESTÉ DANS STUDIO.
+function MountainBuilder.applyVariants(): number
+	local MaterialService = game:GetService("MaterialService")
+	local n = 0
+	if TerrainConfig.UseVariants == false then
+		return 0 -- coupe-circuit (textures refusées en jeu publié : aplat sans texture)
+	end
+	for name, variant in pairs(TerrainConfig.Variants) do
+		local ok = pcall(function()
+			local material = (Enum.Material :: any)[name]
+			if MaterialService:GetMaterialVariant(material, variant) then
+				MaterialService:SetBaseMaterialOverride(material, variant)
+				n += 1
+			end
+		end)
+		if not ok then
+			warn(("[Terrain] variante %s (%s) non appliquée"):format(tostring(variant), tostring(name)))
+		end
+	end
+	return n
+end
 
 -- Entrées du champ composite pour les contenus autorisés.
 function MountainBuilder.entries(includeDev: boolean): { any }
@@ -51,11 +80,12 @@ end
 
 -- Écrit tout le terrain ; retourne le nombre de blocs.
 function MountainBuilder.buildTerrain(includeDev: boolean): number
-	-- Teintes du terrain (photoréalisme : neige blanc-bleuté froid, glace des bandes damées, roche grise, ardoise sombre).
+	-- Teintes du terrain (photoréalisme : neige blanc froid, damé, glace, roche sombre, schiste, éboulis) puis variantes PBR.
 	local terrain = game:GetService("Workspace").Terrain
 	for material, color in pairs(MountainBuilder.MaterialColors) do
 		terrain:SetMaterialColor(material, color)
 	end
+	game:GetService("Workspace"):SetAttribute("TerrainVariants", MountainBuilder.applyVariants())
 	local entries = MountainBuilder.entries(includeDev)
 	local minX, maxX, minZ, maxZ = WorldField.bounds(entries)
 	local vx0, vx1, vz0, vz1 = TerrainPlan.extentFromRect(minX, maxX, minZ, maxZ, 0)
@@ -65,13 +95,14 @@ function MountainBuilder.buildTerrain(includeDev: boolean): number
 		vz0,
 		vz1,
 		function(x, z)
-			local h, m = WorldField.heightAt(entries, x, z)
-			return h or TerrainPlan.EMPTY - 1, m or "Rock"
+			local h, m, free = WorldField.heightAt(entries, x, z)
+			return h or TerrainPlan.EMPTY - 1, m or "Rock", free
 		end,
 		TerrainWriter.writeChunk,
 		function(x0, x1, z0, z1)
 			return WorldField.intersects(entries, x0, x1, z0, z1)
-		end
+		end,
+		TerrainConfig.Shade
 	)
 end
 

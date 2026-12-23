@@ -37,12 +37,65 @@ Ambiences.Rotation = {
 	{ id = "fog", minutes = 6 },
 }
 
--- Textures de ciel : AUCUN ID n'est fourni (le ciel par défaut de Roblox reste utilisé). Pour un skybox photo, renseigner
--- l'ambiance voulue avec des assets dont l'utilisateur détient les droits, par exemple :
---   Ambiences.SkyTextures.day = { SkyboxBk = "rbxassetid://<id>", SkyboxDn = ..., SkyboxFt = ..., SkyboxLf = ...,
---                                 SkyboxRt = ..., SkyboxUp = ..., SunTextureId = ..., MoonTextureId = ... }
+-- Textures de ciel : un cubemap par ambiance (assets/sky, rendu Blender, source assets/src/make_sky.py ; docs/REALISME.md § 6).
 -- Clés autorisées : voir AmbienceCore.SkyTextureFields ; valeurs au format "rbxassetid://<nombre>" (validé par les tests).
-Ambiences.SkyTextures = {}
+-- Table vide = ciel par défaut de Roblox (repli). RIEN n'est vu en Studio.
+-- <ciels> (généré par assets/src/gen_sky_config.py, ne pas modifier à la main)
+Ambiences.SkyTextures = {
+	day = {
+		SkyboxBk = "rbxassetid://90129187706932",
+		SkyboxDn = "rbxassetid://132848608695455",
+		SkyboxFt = "rbxassetid://131267096830172",
+		SkyboxLf = "rbxassetid://134369341002587",
+		SkyboxRt = "rbxassetid://101886737740907",
+		SkyboxUp = "rbxassetid://115024107961822",
+	},
+	high_altitude = {
+		SkyboxBk = "rbxassetid://94223265946950",
+		SkyboxDn = "rbxassetid://133184217913081",
+		SkyboxFt = "rbxassetid://84575200510704",
+		SkyboxLf = "rbxassetid://83708228175061",
+		SkyboxRt = "rbxassetid://105580933093740",
+		SkyboxUp = "rbxassetid://98780106806003",
+	},
+	sunset = {
+		SkyboxBk = "rbxassetid://75175500338000",
+		SkyboxDn = "rbxassetid://84053884901975",
+		SkyboxFt = "rbxassetid://114117874366083",
+		SkyboxLf = "rbxassetid://134627757321744",
+		SkyboxRt = "rbxassetid://111882492919155",
+		SkyboxUp = "rbxassetid://109562668247137",
+	},
+	night = {
+		SkyboxBk = "rbxassetid://129477467381281",
+		SkyboxDn = "rbxassetid://124647433811852",
+		SkyboxFt = "rbxassetid://132776549600095",
+		SkyboxLf = "rbxassetid://79197567305026",
+		SkyboxRt = "rbxassetid://125204187914650",
+		SkyboxUp = "rbxassetid://90902845450564",
+	},
+	fog = {
+		SkyboxBk = "rbxassetid://84613932498751",
+		SkyboxDn = "rbxassetid://108844669142674",
+		SkyboxFt = "rbxassetid://128947241962286",
+		SkyboxLf = "rbxassetid://114215727892275",
+		SkyboxRt = "rbxassetid://81671166029730",
+		SkyboxUp = "rbxassetid://117618791725765",
+	},
+	snowfall = {
+		SkyboxBk = "rbxassetid://134828209591996",
+		SkyboxDn = "rbxassetid://88026957879479",
+		SkyboxFt = "rbxassetid://138100598017868",
+		SkyboxLf = "rbxassetid://131681052311600",
+		SkyboxRt = "rbxassetid://88254166123200",
+		SkyboxUp = "rbxassetid://111706804927085",
+	},
+}
+-- </ciels>
+
+-- Lacet du ciel photo en degrés (Sky.SkyboxOrientation.Y) : aligne le halo peint (coucher : azimut 270° depuis -Z vers +X, soit -X)
+-- sur le soleil du moteur. À régler en Studio.
+Ambiences.SkyYawDegrees = 0
 
 -- Neige (émetteur local qui suit la caméra) : bornes fixes, le budget par qualité est dans QualityProfiles.
 Ambiences.Snow = {

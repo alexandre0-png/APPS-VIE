@@ -11,16 +11,30 @@ local MATERIALS: { [string]: Enum.Material } = {
 	Rock = Enum.Material.Rock,
 	Glacier = Enum.Material.Glacier,
 	Slate = Enum.Material.Slate,
+	Limestone = Enum.Material.Limestone, -- neige damée (Config/Terrain.Shade.groomA), variante Ski_Damee
+	Ice = Enum.Material.Ice,
+	Ground = Enum.Material.Ground,
 }
 
 local TerrainWriter = {}
+local warned: { [string]: boolean } = {}
 
 function TerrainWriter.writeChunk(chunk: any)
 	local materials = chunk.materials
 	for i = 1, chunk.nx do
 		for j = 1, chunk.ny do
 			for k = 1, chunk.nz do
-				materials[i][j][k] = MATERIALS[materials[i][j][k]] :: any
+				local name = materials[i][j][k]
+				local material = MATERIALS[name]
+				if not material then
+					-- nom inconnu (faute dans Config/Terrain.Shade) : neige plutôt qu'un trou dans le terrain
+					if not warned[name] then
+						warned[name] = true
+						warn("[TerrainWriter] matériau inconnu : " .. tostring(name) .. " (remplacé par Snow)")
+					end
+					material = Enum.Material.Snow
+				end
+				materials[i][j][k] = material :: any
 			end
 		end
 	end

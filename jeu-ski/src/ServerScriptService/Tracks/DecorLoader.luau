@@ -10,6 +10,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Config = ReplicatedStorage:WaitForChild("Config")
 local DecorLoad = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DecorLoad")) :: any
+local DecorMaterials = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DecorMaterials")) :: any
 local DecorModels = require(Config:WaitForChild("DecorModels")) :: any
 
 local DecorLoader = {}
@@ -30,8 +31,30 @@ local function folder(parent: Instance): Folder
 	return n
 end
 
--- Teinte des pièces `Nom__RRGGBB` (Roblox ignore les couleurs du FBX).
-local function tint(model: Instance)
+-- Matériau PBR d'une pièce selon sa clé de nom (Shared/DecorMaterials) : Material + MaterialVariant, et pour les vitrages couleur,
+-- réflectance et transparence. Toute erreur (matériau inconnu du moteur) laisse la pièce avec sa seule teinte.
+local function dress(modelName: string, p: BasePart)
+	local look = DecorMaterials.resolve(modelName, p.Name)
+	if not look then
+		return
+	end
+	pcall(function()
+		p.Material = (Enum.Material :: any)[look.material]
+		p.MaterialVariant = look.variant or ""
+		if look.color then
+			p.Color = Color3.fromRGB(look.color[1], look.color[2], look.color[3])
+		end
+		if look.reflectance then
+			p.Reflectance = look.reflectance
+		end
+		if look.transparency then
+			p.Transparency = look.transparency
+		end
+	end)
+end
+
+-- Teinte des pièces `Nom__RRGGBB` (Roblox ignore les couleurs du FBX), puis matériau PBR par règle de nom.
+local function tint(model: Instance, modelName: string)
 	for _, p in ipairs(model:GetDescendants()) do
 		if p:IsA("LuaSourceContainer") or p:IsA("ProximityPrompt") or p:IsA("ClickDetector") or p:IsA("Sound") then
 			p:Destroy() -- un modèle de décor n'exécute pas de code, n'est pas interactif et n'émet aucun son
@@ -40,6 +63,7 @@ local function tint(model: Instance)
 			if r and g and b then
 				p.Color = Color3.fromRGB(r, g, b)
 			end
+			dress(modelName, p)
 			p.Anchored = true
 			p.CanCollide = false
 			p.CanQuery = false
@@ -128,7 +152,7 @@ function DecorLoader.start(assets: { [string]: number }, onBatch: ((number) -> (
 					return
 				end
 				model.Name = entry.name
-				tint(model)
+				tint(model, entry.name)
 				if serverLib:FindFirstChild(entry.name) == nil then
 					model.Parent = serverLib
 				end

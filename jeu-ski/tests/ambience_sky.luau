@@ -55,8 +55,25 @@ H.test("validate refuse champ ciel/nuage inconnu, booléen invalide, Cover hors 
 	H.ok(string.find(text, "clouds.Color : couleur", 1, true), text)
 end)
 
-H.test("textures de ciel : vide par défaut (aucun id inventé), format et clés validés", function()
-	H.eq(next(Config.SkyTextures), nil, "aucun id fourni par défaut")
+H.test("textures de ciel : un cubemap complet par ambiance, ids issus de assets/sky/ids.json, format et clés validés", function()
+	local fs = require("@lune/fs")
+	local serde = require("@lune/serde")
+	local ids = serde.decode("json", fs.readFile("assets/sky/ids.json"))
+	local seen: { [string]: boolean } = {}
+	for id in pairs(Config.Presets) do
+		local set = Config.SkyTextures[id]
+		H.ok(set ~= nil, "ciel manquant pour l'ambiance " .. id)
+		for _, face in ipairs({ "Bk", "Dn", "Ft", "Lf", "Rt", "Up" }) do
+			local value = set["Skybox" .. face]
+			local entry = ids[id .. "_" .. face]
+			H.ok(entry ~= nil and entry.id ~= nil, "face non téléversée : " .. id .. "_" .. face)
+			H.eq(value, "rbxassetid://" .. tostring(entry.id), id .. "." .. face)
+			H.ok(not seen[value], "id de face en double : " .. value)
+			seen[value] = true
+		end
+		H.eq(set.SunTextureId, nil, "soleil du moteur conservé")
+	end
+	H.ok(type(Config.SkyYawDegrees) == "number" and Config.SkyYawDegrees >= -180 and Config.SkyYawDegrees <= 360, "lacet du ciel")
 	local text = cloneWith(function(c)
 		c.SkyTextures = { day = { SkyboxBk = "rbxassetid://12345", SkyboxXx = "rbxassetid://1" }, inconnue = {} }
 		c.SkyTextures.night = { SkyboxUp = "http://exemple" }
@@ -354,6 +371,20 @@ H.test("resolve/blend : aurore (nuit seulement, coupée au niveau 1) et limites 
 		H.eq(l.weatherHz, Config.QualityProfiles[q].weatherHz)
 		H.eq(l.soundLayers, Config.QualityProfiles[q].soundLayers)
 	end
+end)
+
+H.test("fenêtres : teinte chaude dès le coucher (lamps 0,6), continue de 0 à 1, monotone", function()
+	H.eq(Core.windowWarmth(0), 0)
+	H.eq(Core.windowWarmth(1), 1)
+	H.ok(Core.windowWarmth(0.6) >= 0.85, "coucher : " .. Core.windowWarmth(0.6))
+	local prev = 0
+	for i = 1, 100 do
+		local w = Core.windowWarmth(i / 100)
+		H.ok(w >= prev and w <= 1)
+		prev = w
+	end
+	H.eq(Core.windowWarmth(-3), 0)
+	H.eq(Core.windowWarmth(7), 1)
 end)
 
 H.finish("ambience_sky")

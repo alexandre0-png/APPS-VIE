@@ -17,6 +17,8 @@ local ForestWorld = require(Shared:WaitForChild("ForestWorld")) :: any
 local Forest = require(Config:WaitForChild("Forest")) :: any
 local WorldLife = require(Config:WaitForChild("WorldLife")) :: any
 local PerfBudget = require(Config:WaitForChild("PerfBudget")) :: any
+local Materials = require(Config:WaitForChild("Materials")) :: any
+local DecorMaterials = require(Shared:WaitForChild("DecorMaterials")) :: any
 local PerfKit = require(Shared:WaitForChild("PerfKit")) :: any
 local Probe = require(Shared:WaitForChild("PerfProbe")) :: any
 local F = WorldLife.Forest
@@ -105,9 +107,13 @@ end
 
 -- Gabarits PRÉPARÉS : un clone par (variante, ombre) dont les propriétés sont déjà posées (Anchored, collisions coupées, ombres, fidélité).
 -- Chaque arbre est un Clone() de ce gabarit : plus de GetDescendants() ni de boucle de propriétés par arbre.
+-- Variation de teinte : TINTS gabarits par variante, dont le feuillage (pièces LeafyGrass) reçoit une nuance déterministe
+-- (Config/Materials.ForestTint). Un arbre choisit son gabarit par un tirage sur sa position : aucun coût par clone, et une forêt
+-- où deux arbres voisins n'ont pas la même couleur (une teinte unique sur toute une forêt fait « jouet »).
+local TINTS = 4
 local prepared: { [string]: Model } = {}
-local function prepare(variant: string, shadow: boolean, near: boolean): Model?
-	local key = variant .. (if shadow then "|S" else "|N") .. (if near then "|n" else "|f")
+local function prepare(variant: string, shadow: boolean, near: boolean, tintIndex: number): Model?
+	local key = variant .. (if shadow then "|S" else "|N") .. (if near then "|n" else "|f") .. tintIndex
 	local ready = prepared[key]
 	if ready then
 		return ready
@@ -127,6 +133,11 @@ local function prepare(variant: string, shadow: boolean, near: boolean): Model?
 			d.CanQuery = false
 			d.CanTouch = false
 			d.CastShadow = shadow
+			if d.Material == Enum.Material.LeafyGrass then
+				local c = d.Color
+				local r, g, b = DecorMaterials.forestTint(c.R * 255, c.G * 255, c.B * 255, (tintIndex + 0.5) / TINTS, ((tintIndex * 7) % TINTS + 0.5) / TINTS, Materials.ForestTint)
+				d.Color = Color3.fromRGB(r, g, b)
+			end
 			if d:IsA("MeshPart") then
 				pcall(function()
 					d.RenderFidelity = if near then Enum.RenderFidelity.Automatic else Enum.RenderFidelity.Performance
@@ -211,7 +222,8 @@ local function instantiate(parent: Instance, item: any, variant: string, dist: n
 	local base = CFrame.new(item.x, item.y - 0.4, item.z) * CFrame.Angles(0, item.yaw, 0) * CFrame.fromAxisAngle(Vector3.new(math.cos(item.tiltYaw), 0, math.sin(item.tiltYaw)), item.tilt)
 	local shadow = caps.shadowDist > 0 and dist <= caps.shadowDist
 	local near = dist <= caps.lod1
-	local tpl = prepare(variant, shadow, near)
+	local tintIndex = DecorMaterials.tintIndex(item.x, item.z, TINTS)
+	local tpl = prepare(variant, shadow, near, tintIndex)
 	if tpl then
 		local m = tpl:Clone()
 		m:ScaleTo(item.scale)

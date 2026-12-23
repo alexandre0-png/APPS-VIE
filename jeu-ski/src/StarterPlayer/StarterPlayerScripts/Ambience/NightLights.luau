@@ -35,6 +35,7 @@ type Record = {
 	parts: { BasePart }, -- fenêtres / enseignes : la pièce taguée, ou les pièces d'un Model tagué
 	origMaterials: { Enum.Material },
 	origColors: { Color3 },
+	origReflectances: { number },
 	level: number, -- niveau affiché 0..1 (fondu)
 	lit: boolean, -- sélectionné par le plafond de qualité
 	neonApplied: boolean, -- vrai quand NOUS avons posé Neon + couleur chaude sur cette part
@@ -104,6 +105,7 @@ local function register(kind: string, inst: Instance)
 		parts = {},
 		origMaterials = {},
 		origColors = {},
+		origReflectances = {},
 		level = 0,
 		lit = false,
 		neonApplied = false,
@@ -145,6 +147,7 @@ local function register(kind: string, inst: Instance)
 			rec.parts[i] = part
 			rec.origMaterials[i] = part.Material
 			rec.origColors[i] = part.Color
+			rec.origReflectances[i] = part.Reflectance
 		end
 	end
 	pending[inst] = nil
@@ -191,6 +194,7 @@ local function restore(rec: Record)
 			if part.Parent and AmbienceCore.shouldRestoreNeon(true, part.Material == Enum.Material.Neon) then
 				part.Material = rec.origMaterials[i]
 				part.Color = rec.origColors[i]
+				part.Reflectance = rec.origReflectances[i] or 0
 			end
 		end
 		rec.neonApplied = false
@@ -210,7 +214,9 @@ local function apply(rec: Record)
 			rec.neonApplied = true
 			for i, part in rec.parts do
 				part.Material = Enum.Material.Neon
-				part.Color = rec.origColors[i]:Lerp(warmColor, level)
+				-- teinte chaude dès l'allumage (vitrage de jour sombre : un mélange linéaire donnerait un beige gris au coucher)
+				part.Color = rec.origColors[i]:Lerp(warmColor, AmbienceCore.windowWarmth(level))
+				part.Reflectance = 0
 			end
 		elseif rec.neonApplied then
 			restore(rec) -- ne touche la part que si nous y avons posé le Neon

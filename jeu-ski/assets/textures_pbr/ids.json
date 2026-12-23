@@ -1,0 +1,342 @@
+{
+ "acier_albedo": {
+  "err": null,
+  "id": "110253583080692",
+  "mod": "Approved"
+ },
+ "acier_metalness": {
+  "err": null,
+  "id": "75427388220913",
+  "mod": "Approved"
+ },
+ "acier_normal": {
+  "err": null,
+  "id": "81610788952578",
+  "mod": "Approved"
+ },
+ "acier_roughness": {
+  "err": null,
+  "id": "113510438017262",
+  "mod": "Approved"
+ },
+ "aiguilles_albedo": {
+  "err": null,
+  "id": "107667988101300",
+  "mod": "Approved"
+ },
+ "aiguilles_normal": {
+  "err": null,
+  "id": "137967221758732",
+  "mod": "Approved"
+ },
+ "aiguilles_roughness": {
+  "err": null,
+  "id": "138962590698821",
+  "mod": "Approved"
+ },
+ "bardage_albedo": {
+  "err": null,
+  "id": "138666153666601",
+  "mod": "Approved"
+ },
+ "bardage_normal": {
+  "err": null,
+  "id": "74747458279414",
+  "mod": "Approved"
+ },
+ "bardage_roughness": {
+  "err": null,
+  "id": "76699714698121",
+  "mod": "Approved"
+ },
+ "bardeaux_albedo": {
+  "err": null,
+  "id": "104754685908818",
+  "mod": "Approved"
+ },
+ "bardeaux_normal": {
+  "err": null,
+  "id": "135875255799256",
+  "mod": "Approved"
+ },
+ "bardeaux_roughness": {
+  "err": null,
+  "id": "85386061877487",
+  "mod": "Approved"
+ },
+ "beton_albedo": {
+  "err": null,
+  "id": "81565915087177",
+  "mod": "Approved"
+ },
+ "beton_normal": {
+  "err": null,
+  "id": "100554950371014",
+  "mod": "Approved"
+ },
+ "beton_roughness": {
+  "err": null,
+  "id": "71979473358793",
+  "mod": "Approved"
+ },
+ "boisvieux_albedo": {
+  "err": null,
+  "id": "133171758375761",
+  "mod": "Approved"
+ },
+ "boisvieux_normal": {
+  "err": null,
+  "id": "129008942661718",
+  "mod": "Approved"
+ },
+ "boisvieux_roughness": {
+  "err": null,
+  "id": "80882550951539",
+  "mod": "Approved"
+ },
+ "caoutchouc_albedo": {
+  "err": null,
+  "id": "120353172452550",
+  "mod": "Approved"
+ },
+ "caoutchouc_normal": {
+  "err": null,
+  "id": "100749337812261",
+  "mod": "Approved"
+ },
+ "caoutchouc_roughness": {
+  "err": null,
+  "id": "83283925407951",
+  "mod": "Approved"
+ },
+ "crepi_albedo": {
+  "err": null,
+  "id": "118043143817290",
+  "mod": "Approved"
+ },
+ "crepi_normal": {
+  "err": null,
+  "id": "82511930234710",
+  "mod": "Approved"
+ },
+ "crepi_roughness": {
+  "err": null,
+  "id": "118781546326009",
+  "mod": "Approved"
+ },
+ "damee_T_albedo": {
+  "err": null,
+  "id": "81171002666034",
+  "mod": "Approved"
+ },
+ "damee_T_normal": {
+  "err": null,
+  "id": "131033310461096",
+  "mod": "Approved"
+ },
+ "damee_T_roughness": {
+  "err": null,
+  "id": "136886218026088",
+  "mod": "Approved"
+ },
+ "damee_albedo": {
+  "err": null,
+  "id": "132890521427237",
+  "mod": "Approved"
+ },
+ "damee_normal": {
+  "err": null,
+  "id": "95451941424667",
+  "mod": "Approved"
+ },
+ "damee_roughness": {
+  "err": null,
+  "id": "96628043056109",
+  "mod": "Approved"
+ },
+ "dameedure_albedo": {
+  "err": null,
+  "id": "121077586280790",
+  "mod": "Approved"
+ },
+ "dameedure_normal": {
+  "err": null,
+  "id": "103906508984161",
+  "mod": "Approved"
+ },
+ "dameedure_roughness": {
+  "err": null,
+  "id": "109228890013315",
+  "mod": "Approved"
+ },
+ "eboulis_albedo": {
+  "err": null,
+  "id": "116666244368334",
+  "mod": "Approved"
+ },
+ "eboulis_normal": {
+  "err": null,
+  "id": "116759656156627",
+  "mod": "Approved"
+ },
+ "eboulis_roughness": {
+  "err": null,
+  "id": "107704750338538",
+  "mod": "Approved"
+ },
+ "ecorce_albedo": {
+  "err": null,
+  "id": "128186738884490",
+  "mod": "Approved"
+ },
+ "ecorce_normal": {
+  "err": null,
+  "id": "132527035227076",
+  "mod": "Approved"
+ },
+ "ecorce_roughness": {
+  "err": null,
+  "id": "92167052778473",
+  "mod": "Approved"
+ },
+ "glace_albedo": {
+  "err": null,
+  "id": "139786935542649",
+  "mod": "Approved"
+ },
+ "glace_normal": {
+  "err": null,
+  "id": "106036709389460",
+  "mod": "Approved"
+ },
+ "glace_roughness": {
+  "err": null,
+  "id": "97582834381105",
+  "mod": "Approved"
+ },
+ "lauze_albedo": {
+  "err": null,
+  "id": "81189364094142",
+  "mod": "Approved"
+ },
+ "lauze_normal": {
+  "err": null,
+  "id": "100376489989401",
+  "mod": "Approved"
+ },
+ "lauze_roughness": {
+  "err": null,
+  "id": "104762191265223",
+  "mod": "Approved"
+ },
+ "peinture_albedo": {
+  "err": null,
+  "id": "120236033028907",
+  "mod": "Approved"
+ },
+ "peinture_normal": {
+  "err": null,
+  "id": "133562862591658",
+  "mod": "Approved"
+ },
+ "peinture_roughness": {
+  "err": null,
+  "id": "70633494719093",
+  "mod": "Approved"
+ },
+ "pierre_albedo": {
+  "err": null,
+  "id": "127073758659804",
+  "mod": "Approved"
+ },
+ "pierre_normal": {
+  "err": null,
+  "id": "102276910803459",
+  "mod": "Approved"
+ },
+ "pierre_roughness": {
+  "err": null,
+  "id": "73950579568092",
+  "mod": "Approved"
+ },
+ "poudreuse_albedo": {
+  "err": null,
+  "id": "128336260219241",
+  "mod": "Approved"
+ },
+ "poudreuse_normal": {
+  "err": null,
+  "id": "135387597945867",
+  "mod": "Approved"
+ },
+ "poudreuse_roughness": {
+  "err": null,
+  "id": "113884874524522",
+  "mod": "Approved"
+ },
+ "roche_albedo": {
+  "err": null,
+  "id": "80090662752301",
+  "mod": "Approved"
+ },
+ "roche_normal": {
+  "err": null,
+  "id": "139600960491800",
+  "mod": "Approved"
+ },
+ "roche_roughness": {
+  "err": null,
+  "id": "71264517247750",
+  "mod": "Approved"
+ },
+ "rondins_albedo": {
+  "err": null,
+  "id": "107238829926975",
+  "mod": "Approved"
+ },
+ "rondins_normal": {
+  "err": null,
+  "id": "113788131673468",
+  "mod": "Approved"
+ },
+ "rondins_roughness": {
+  "err": null,
+  "id": "101780732788492",
+  "mod": "Approved"
+ },
+ "schiste_albedo": {
+  "err": null,
+  "id": "88460533744409",
+  "mod": "Approved"
+ },
+ "schiste_normal": {
+  "err": null,
+  "id": "99057170113613",
+  "mod": "Approved"
+ },
+ "schiste_roughness": {
+  "err": null,
+  "id": "79619560745495",
+  "mod": "Approved"
+ },
+ "tole_albedo": {
+  "err": null,
+  "id": "84261726122070",
+  "mod": "Approved"
+ },
+ "tole_metalness": {
+  "err": null,
+  "id": "94439247620996",
+  "mod": "Approved"
+ },
+ "tole_normal": {
+  "err": null,
+  "id": "70569719413036",
+  "mod": "Approved"
+ },
+ "tole_roughness": {
+  "err": null,
+  "id": "134361996878623",
+  "mod": "Approved"
+ }
+}
