@@ -1,6 +1,6 @@
 # Checklist unique du premier test dans Roblox Studio
 
-Ski & Snow Battle, branche `claude/ski-integration`, place `build/SkiSnowBattle_d2cd607.rbxl` (ou plus récente). **Rien n'a encore tourné dans Studio** : chaque case se coche sur le résultat réellement observé.
+Ski & Snow Battle, branche `claude/ski-integration`, place `build/SkiSnowBattle_7249a05.rbxl` (ou plus récente). **Rien n'a encore tourné dans Studio** : chaque case se coche sur le résultat réellement observé.
 Cette liste remplace les checklists Studio de `CHECKLIST-PLAYTEST-COMPETITIONS.md`, `UI-KIT.md`, `GLISSE.md`, `BOUTIQUE.md`, `AMBIANCE-STUDIO.md`, `PLAN-STATION.md` (§8, §11), `PERF.md`, `VERIFICATION.md`, `INTERFACES.md` et `RESSENTI_GLISSE.md`. Pour le détail visuel des 6 ambiances, voir le tableau de `AMBIANCE-STUDIO.md`.
 
 En cas d'échec, noter : section et numéro de la case, appareil émulé, langue, texte exact de l'erreur rouge (Output ou F9), et prendre une capture.
