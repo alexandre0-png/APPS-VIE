@@ -103,8 +103,9 @@ Problème : jeu écrit et testé sous Lune avec des faux moteurs permissifs ; er
 |---|---|---|
 | `python3 tools/api_check.py` (API Roblox contre le dump officiel 0.751) | Exécuté | 346 fichiers, 620 enums, 225 `Instance.new`, 3 834 appels de méthode, 2 551 accès typés : 0 erreur, 4 alertes de dépréciation, 3 exceptions justifiées |
 | `lune run tests/api_static.luau` | Exécuté | 4 réussis, dont la détection sur un fichier volontairement faux |
-| `lune run tests/execution_reelle.luau` (émulateur, scénario complet) | Exécuté | voir le rapport de fin de mission ; 0 erreur de script sur environ 300 s simulées |
-| `bash tools/emu_replay.sh 60c36ff^` (révision du premier test Studio) | Exécuté | reproduit le monde presque vide : joueur en (0, 404, 30), 3 pièces du village visibles sur 396, 18 pistes en échec |
+| `lune run tests/execution_reelle.luau` (émulateur, scénario complet) | Exécuté | 4 réussis ; 0 erreur de script sur environ 270 s simulées, 0 problème sur 41 étapes |
+| `bash tools/emu_replay.sh 60c36ff^` (révision du premier test Studio) | Exécuté | échoue comme attendu : joueur en (0, 404, 30) à 4 832 studs du village, aucun rapport `[Monde]`, 0 piquet |
+| `bash scripts/check-game.sh jeu-ski` | Exécuté | exit 0, 135 contrôles `[OK]` (133 avant, plus `api_static` et `execution_reelle`) |
 | Arbre de l'émulateur comparé à `rojo sourcemap` | Exécuté | 442 nœuds identiques (classe et chemin) |
 | Tout ce qui précède dans Roblox Studio | NON testé | section 18 de `docs/CHECKLIST-TEST-STUDIO.md` |
 
