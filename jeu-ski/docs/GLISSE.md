@@ -40,7 +40,7 @@ Contrôleur cinématique : le client calcule la trajectoire (raycasts), la Human
 Ski : carre presque immédiate, rendement de carving 0,97, pivot rapide, poussée de bâtons, chasse-neige lent, traînée faible en recherche de vitesse, pas de réception switch.
 Snowboard : transition de carre lente avec adhérence réduite pendant le passage (flottement), planche à plat glissante, frontside plus serré que backside (regular/goofy), dérapage latéral à toute vitesse, portance en poudreuse (enfoncement ×0,55), ollie plus haut, rotation aérienne plus rapide, réception switch, poussée faible.
 
-Signature mesurée au banc (`lune run tools/banc_glisse.luau`) :
+Signature mesurée au banc (`lune run tools/banc_glisse.luau`), **valeurs d'avant le réglage du 2026-12-23** ; mesures à jour et réglages : `docs/RESSENTI_GLISSE.md` :
 | mesure | ski | snowboard |
 |---|---|---|
 | schuss 22° damée, vitesse à 12 s (studs/s) | 105 | 85 |

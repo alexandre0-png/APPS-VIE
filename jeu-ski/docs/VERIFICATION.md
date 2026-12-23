@@ -95,3 +95,10 @@ par personnage sous Lune ; reconstruction de pose sur 5 clips × 4 images × 6 p
 planches de contact par famille lues à l'œil (`assets/animations/apercu/planche_*.png`, 0,9 Mo), `stylua`, `selene` (0 erreur), `check-game.sh jeu-ski`.
 **Analysé seulement** : signes des axes (dérivés des conventions Roblox, jamais vus dans Studio), intégration `GlisseAnimator`, `EmoteController`, `NpcSkiers`, `Pedestrians`, `AnimBinding`, `AnimDoll`, `AnimActor`, `FootAnim`, intégrations `RaceScenery` / `BattleClient` / `ProductsScreen` (aperçu).
 **NON vérifié (Studio requis)** : tout rendu Motor6D, conflit avec `Animate` / l'Animator, glissement des pieds, coût réel par image, mémoire des 15 pièces par figurant, lisibilité à la distance de jeu.
+
+### Ressenti de glisse, lot 1 : banc et réglage (2026-12-23, claude/ski-ressenti)
+Base : 133 contrôles verts. Ajout : `tests/glisse_ressenti.luau` (27 règles), `tools/banc_ressenti.luau`, `tools/lib/feel_bench.luau`, `tools/lib/feel_baseline.luau`, `tools/plot_ressenti.py`.
+**Exécuté** : `bash scripts/check-game.sh jeu-ski` (135 [OK], 0 [ECHEC]), `python3 tools/api_check.py` (0 erreur), banc complet origine + actuel (18 pistes, 2 disciplines, 6 pilotes, jusqu'à 10 graines), 19 courbes PNG.
+Bancs de triche et tests serveur inchangés et verts (`glisse_securite` 129, `glisse_freestyle` 123, `glisse_descente` 56, `anti_exploit`, `qa_descent`, `qa_freestyle`, `track_times`).
+**Analysé seulement** : effet des nouveaux réglages sur le client réel (`GlisseClient`, `Controls`) : mêmes modules purs, non exécutés dans Roblox.
+**NON vérifié (Studio requis)** : toute sensation (voir `docs/RESSENTI_GLISSE.md`), arbres et rochers (absents du banc), tactile réel.
