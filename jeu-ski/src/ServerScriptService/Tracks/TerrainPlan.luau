@@ -50,36 +50,73 @@ end
 
 -- Matériau de surface d'une colonne selon sa pente (degrés) : neige jusqu'à ~38°, roche qui perce la neige entre 38° et 52°
 -- (probabilité croissante, tirage déterministe par cellule), roche franche au-delà, ardoise sur les parois > 62°.
--- « GroomA »/« GroomB » = piste damée (bandes alternées Snow/Glacier) ; la roche ne perce jamais une piste damée.
--- Retourne un nom de matériau : "Snow" | "Glacier" | "Rock" | "Slate".
-function TerrainPlan.shade(base: string, slopeDeg: number, ix: number, iz: number): string
+-- « GroomA »/« GroomB » = piste damée (deux passes de dameuse alternées) ; la roche ne perce jamais une piste damée.
+-- Sans `ctx` : règles historiques (bandes Snow/Glacier). Avec `ctx` = { rules = Config/Terrain.Shade, altitude, free, gx, gz } :
+-- matériaux de la direction photoréaliste (damé = Limestone / Glacier) et, en terrain libre seulement (`free` >= rules.freeMin),
+-- exposition au vent (la roche perce plus tôt face au vent, plus tard sous le vent), éboulis en basse altitude, glace vive en haute.
+-- Retourne un nom de matériau : "Snow" | "Limestone" | "Glacier" | "Ice" | "Rock" | "Slate" | "Ground".
+function TerrainPlan.shade(base: string, slopeDeg: number, ix: number, iz: number, ctx: any?): string
+	local rules = if ctx then ctx.rules else nil
+	local rockStart = if rules then rules.rockStart else 38
+	local rockFull = if rules then rules.rockFull else 52
+	local slateFrom = if rules then rules.slateFrom else 62
 	if base == "GroomA" or base == "GroomB" then
-		if slopeDeg < 38 then
+		if slopeDeg < (if rules then rules.groomMaxSlope else 38) then
+			if rules then
+				return if base == "GroomA" then rules.groomA else rules.groomB
+			end
 			return if base == "GroomA" then "Snow" else "Glacier"
 		end
 		return "Rock" -- piste anormalement raide : ne devrait pas arriver (validé par TrackKit.MAX_SLOPE), sécurité visuelle
 	end
 	if base == "Rock" then
-		return if slopeDeg > 62 then "Slate" else "Rock"
+		return if slopeDeg > slateFrom then "Slate" else "Rock"
 	end
-	if slopeDeg >= 52 then
-		return if slopeDeg > 62 then "Slate" else "Rock"
-	elseif slopeDeg > 38 then
-		local p = (slopeDeg - 38) / 14
-		return if cellNoise(ix, iz) < p then "Rock" else "Snow"
+	local free = rules ~= nil and ctx.free ~= nil and ctx.free >= rules.freeMin
+	if free then
+		-- exposition : normale horizontale de la face (opposée au gradient) projetée sur la direction d'où vient le vent
+		local gx, gz = ctx.gx or 0, ctx.gz or 0
+		local g = math.sqrt(gx * gx + gz * gz)
+		if g > 1e-6 then
+			local a = math.rad(rules.windDeg)
+			local exposure = (-gx * math.sin(a) - gz * math.cos(a)) / g -- +1 face au vent, -1 sous le vent
+			local shift = exposure * rules.windShift
+			rockStart = math.max(rules.minBare, rockStart - shift)
+			rockFull = math.max(rockStart + 6, rockFull - shift)
+		end
+	end
+	if slopeDeg >= rockFull then
+		return if slopeDeg > slateFrom then "Slate" else "Rock"
+	elseif slopeDeg > rockStart then
+		local p = (slopeDeg - rockStart) / (rockFull - rockStart)
+		if cellNoise(ix, iz) < p then
+			if free then
+				local pick = cellNoise(ix + 7919, iz + 104729) -- second tirage indépendant : nature du sol nu
+				local alt = ctx.altitude or 0
+				if alt < rules.groundBelow and pick < rules.groundChance then
+					return "Ground"
+				elseif alt > rules.iceAbove and pick < rules.iceChance then
+					return "Ice"
+				end
+			end
+			return "Rock"
+		end
+		return "Snow"
 	end
 	return "Snow"
 end
 
--- Cœur : parcourt l'étendue [vx0,vx1]×[vz0,vz1] par blocs et appelle `onChunk(chunk)` (peut yield). `heightFn(x,z)` → (hauteur, matériau).
+-- Cœur : parcourt l'étendue [vx0,vx1]×[vz0,vz1] par blocs et appelle `onChunk(chunk)` (peut yield). `heightFn(x,z)` → (hauteur, matériau
+-- [, libre 0..1]). `rules` (Config/Terrain.Shade, facultatif) active les matériaux de la direction photoréaliste (voir `shade`).
 function TerrainPlan.runField(
 	vx0: number,
 	vx1: number,
 	vz0: number,
 	vz1: number,
-	heightFn: (number, number) -> (number, string),
+	heightFn: (number, number) -> (number, string, number?),
 	onChunk: (Chunk) -> (),
-	filter: ((number, number, number, number) -> boolean)?
+	filter: ((number, number, number, number) -> boolean)?,
+	rules: any?
 ): number
 	local V, C = TerrainPlan.VOXEL, TerrainPlan.CHUNK
 	local count = 0
@@ -93,14 +130,16 @@ function TerrainPlan.runField(
 			-- hauteurs du bloc + une colonne de bordure (pentes aux limites du bloc, sans discontinuité entre blocs)
 			local heights: { { number } } = {}
 			local mats: { { string } } = {}
+			local frees: { { number } } = {}
 			local hMin, hMax = math.huge, -math.huge
 			for i = 0, nx + 1 do
 				heights[i] = {}
 				mats[i] = {}
+				frees[i] = {}
 				for k = 0, nz + 1 do
 					local inside = i >= 1 and i <= nx and k >= 1 and k <= nz
-					local h, m = heightFn((cx + i - 0.5) * V, (cz + k - 0.5) * V)
-					heights[i][k], mats[i][k] = h, m
+					local h, m, f = heightFn((cx + i - 0.5) * V, (cz + k - 0.5) * V)
+					heights[i][k], mats[i][k], frees[i][k] = h, m, f or 0
 					if inside and h > TerrainPlan.EMPTY then
 						hMin, hMax = math.min(hMin, h), math.max(hMax, h)
 					end
@@ -119,12 +158,13 @@ function TerrainPlan.runField(
 				for k = 1, nz do
 					local h = heights[i][k]
 					local hx0, hx1, hz0, hz1 = heights[i - 1][k], heights[i + 1][k], heights[i][k - 1], heights[i][k + 1]
-					local slope = 0
+					local slope, gx, gz = 0, 0, 0
 					if hx0 > TerrainPlan.EMPTY and hx1 > TerrainPlan.EMPTY and hz0 > TerrainPlan.EMPTY and hz1 > TerrainPlan.EMPTY then
-						local gx, gz = (hx1 - hx0) / (2 * V), (hz1 - hz0) / (2 * V)
+						gx, gz = (hx1 - hx0) / (2 * V), (hz1 - hz0) / (2 * V)
 						slope = math.deg(math.atan(math.sqrt(gx * gx + gz * gz)))
 					end
-					surface[i][k] = if h > TerrainPlan.EMPTY then TerrainPlan.shade(mats[i][k], slope, cx + i, cz + k) else mats[i][k]
+					local ctx = if rules then { rules = rules, altitude = h, free = frees[i][k], gx = gx, gz = gz } else nil
+					surface[i][k] = if h > TerrainPlan.EMPTY then TerrainPlan.shade(mats[i][k], slope, cx + i, cz + k, ctx) else mats[i][k]
 				end
 			end
 			local materials, occupancy = {}, {}

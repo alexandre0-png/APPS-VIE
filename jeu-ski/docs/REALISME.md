@@ -1,0 +1,132 @@
+# Réalisme visuel (branche `claude/ski-realisme`)
+
+État : code écrit, tests Lune verts, textures et ciels téléversés. **Rien n'a tourné dans Studio.** Les rendus cités sont des rendus
+hors moteur (numpy, Blender) ; ils ne prouvent pas l'aspect en jeu.
+
+## 1. Diagnostic : ce qui faisait « jouet »
+
+| # | Cause | Mesure | Poids visuel |
+|---|---|---|---|
+| 1 | Aucune texture nulle part : 765 pièces de modèles en aplat `Plastic` teinté par le suffixe `__RRGGBB` | 0 carte PBR en jeu | très fort |
+| 2 | Terrain : 3 matériaux (Snow, Glacier, Rock) aux textures d'origine, pistes en zébrures neige / glace craquelée | 0 `MaterialVariant`, 0 `SetMaterialColor` hors neige | très fort |
+| 3 | Relief lisse hors piste : champ de hauteur à grande échelle seulement | aucun détail sous ~100 studs | fort |
+| 4 | Ciel par défaut de Roblox, aucun massif lointain | `SkyTextures = {}` | fort |
+| 5 | Arbres : plaques empilées, une seule teinte par essence | Tree_Spruce_D : 6 872 triangles, 1 vert | fort |
+| 6 | Fenêtres orange vif en plein jour (couleur de nuit visible le jour) | toutes les pièces `Fenetres__*` | moyen |
+| 7 | Roche répartie par la seule pente, identique sur toutes les faces | seuil unique 38° | moyen |
+| 8 | Neige d'un blanc uniforme, sans grain ni reflet | 1 couleur | moyen |
+
+La lumière (6 ambiances, Future, Atmosphere, post-traitements) était déjà réglée par ambiance : elle n'est pas la cause principale.
+
+## 2. Plan, par impact décroissant
+
+1. **Matériaux PBR partout** (terrain et modèles) : lot 1 (terrain) et lot 2 (modèles). Fait.
+2. **Terrain** : mélange par pente, exposition au vent et altitude ; relief fin hors des zones jouables ; damage visible. Fait.
+3. **Ciel** : cubemap par ambiance avec massifs lointains. Fait (alignement à confirmer en Studio).
+4. **Végétation** : nouveaux conifères, variation de teinte. Teinte faite ; modèles : lot 3.
+5. **Détails** (neige sur les toits, fumées, givre, traces) : lot 3, selon le budget.
+
+## 3. Comment les textures arrivent en jeu
+
+Un script de jeu ne peut pas écrire les cartes d'une `MaterialVariant` ni d'une `SurfaceAppearance` (sécurité Plugin). Seul le fichier de
+place le peut. Chaîne retenue :
+
+1. `assets/src/make_materials_pbr.py` génère 22 jeux de cartes 1024² tuilables (albédo, normale OpenGL, rugosité, métal pour 2), déterministes.
+2. `assets/src/pbr_upload_ski.py` les téléverse (images privées, propriétaire 11905484366) et écrit `assets/textures_pbr/ids.json`.
+3. `assets/src/gen_material_project.py` écrit `default.project.json > MaterialService` à partir de `Config/Materials.luau` et des ids
+   (`--check` vérifie que le projet est à jour ; `tests/decor_materials.luau` le vérifie aussi).
+4. En jeu : `MountainBuilder.applyVariants()` pose `MaterialService:SetBaseMaterialOverride` pour le terrain (attribut
+   `Workspace.TerrainVariants` = nombre posé) ; `DecorLoader.dress` pose `Material` + `MaterialVariant` sur chaque pièce de modèle.
+
+Les variantes se projettent en studs (`StudsPerTile`) : aucun UV n'est requis sur les modèles. Les albédos sont clairs et peu saturés,
+la couleur vient de `Part.Color` et de `Terrain:SetMaterialColor` : une seule texture sert toutes les teintes.
+
+Repli : variante absente ou échec → le matériau de base de Roblox reste, avec la teinte ; nom de pièce hors convention ou clé inconnue
+→ pièce inchangée (aplat d'avant).
+
+Effet de bord voulu : l'override de base touche aussi les pièces sans variante du même matériau (neige des toits = `Ski_Poudreuse`,
+patinoire = `Ski_Glace`, allées du village en `Slate` = `Ski_Schiste`).
+
+## 4. Terrain
+
+Tout est dans `Config/Terrain.luau`.
+
+| Matériau | Variante | Usage | Couleur |
+|---|---|---|---|
+| Snow | Ski_Poudreuse | hors-piste, toits | 236, 241, 248 |
+| Limestone | Ski_Damee | passe de dameuse A (velours côtelé, stries le long de Z) | 231, 237, 246 |
+| Glacier | Ski_DameeDure | passe de dameuse B (damé dur, plaques) | 214, 228, 243 |
+| Ice | Ski_Glace | glace vive au-dessus de 560 studs, sur pente raide | 168, 205, 230 |
+| Rock | Ski_Roche | gneiss fracturé, pentes > 38° | 104, 100, 96 |
+| Slate | Ski_Schiste | parois > 62° | 66, 68, 74 |
+| Ground | Ski_Eboulis | éboulis sous 330 studs, sur pente raide | 96, 84, 70 |
+
+- **Physique de glisse inchangée** : `GlisseConfig.materialSnow.Limestone = "damee"` (même neige que l'ancienne bande Snow), Glacier inchangé.
+- **Exposition** (`Shade.windDeg = 290`, `windShift = 6`) : face au vent, la roche perce dès 32-34° ; sous le vent, la neige tient jusqu'à 44°.
+  Plancher `minBare = 34°` : jamais de sol nu sur une pente skiable (maximum 31°). Appliqué seulement en terrain libre (`free ≥ 0,5`).
+- **Relief fin** (`WorldField.Relief`) : congères alignées sur le vent (±2,4), bosses (±1,1), combes (±6) et arêtes (±3,5) loin des pistes.
+  Nul à moins de 12 studs de toute zone jouable (pistes, plateaux, village, sentiers, couloirs de remontée), raccord sur 36 studs.
+  `tests/terrain_realism.luau` vérifie sur plus de 800 points que les hauteurs jouables sont identiques au bit près avec et sans relief.
+- **Stries de damage** : 17 pistes sur 18 descendent vers +Z (±11°), la texture est donc alignée sur Z monde. Si les stries apparaissent
+  en travers en Studio : `Terrain.Variants.Limestone = "Ski_Damee_T"` (même texture tournée de 90°, déjà téléversée et déclarée).
+
+## 5. Matériaux des modèles
+
+`Shared/DecorMaterials.resolve(modèle, pièce)` : règle sur la clé du nom `Clé__RRGGBB`. 763 pièces sur 765 habillées (les 2 autres : `Lueur`,
+laissées à NightLights).
+
+| Clé | Rendu |
+|---|---|
+| Murs de teinte bois | `Ski_Rondins` (Chalet_, Mazot_, Ecole_) ou `Ski_Bardage` |
+| Murs gris | `Ski_Crepi` |
+| Soubassement, cheminée, marches | `Ski_Pierre` |
+| Toit brun / gris / gare | `Ski_Bardeaux` / `Ski_Lauze` / `Ski_Tole` |
+| Volets, balcons, portes, chevrons | `Ski_BoisVieux` |
+| Pylônes, câbles, rails | `Ski_Acier` ; béton `Ski_Beton` ; galets `Ski_Caoutchouc` |
+| Carrosseries, balises, bandes | `Ski_Peinture` |
+| Troncs / feuillage | `Ski_Ecorce` / `Ski_Aiguilles` |
+| `Fenetres` | verre sombre (46, 58, 76), réflectance 0,4 : fin de l'aplat orange de jour ; la nuit, NightLights repasse en Neon chaud |
+| `Vitre` (cabines) | verre, transparence 0,35 |
+
+Forêt : 4 teintes par essence (`Materials.ForestTint`, ±14 % de clarté, dérive chaude 5 %), tirage uniforme par hachage de position, sans instance de plus.
+
+Fenêtres la nuit : `AmbienceCore.windowWarmth` rend la teinte chaude dès le coucher (niveau 0,6 → 90 % de chaud) ; la réflectance est coupée pendant l'allumage puis restaurée.
+
+Coupe-circuit : `Terrain.UseVariants = false` (terrain et pièces sans variante retrouvent l'aspect d'origine) ; `Ambiences.SkyTextures = {}` après le bloc généré (ciel par défaut).
+
+## 6. Ciel
+
+Six cubemaps (36 faces JPEG 1024², `assets/sky/`, source `assets/src/make_sky.py`), une par ambiance, avec chaîne de sommets enneigés
+à l'horizon. Ids dans `Config/Ambiences.SkyTextures`.
+
+Rendu : une image équirectangulaire par ambiance, projetée sur les 6 faces (coutures exactes par construction). Convention des faces
+(vues de l'intérieur, non miroir, repère Roblox) : Ft regarde −Z (droite = +X), Bk +Z (droite = −X), Rt +X (droite = +Z), Lf −X
+(droite = −Z), Up +Y (bas de l'image contre Ft), Dn −Y (haut de l'image contre Ft). Les sources publiques se contredisent sur cette
+convention : elle est vérifiée par calcul (appariement des 12 arêtes), pas dans le moteur. Halo du couchant peint vers −X (face Lf).
+Le soleil et la lune du moteur sont conservés (aucun disque peint). Le haut du ciel est symétrique en azimut, donc les faces Up et Dn
+restent justes quelle que soit leur rotation. `Ambiences.SkyYawDegrees` tourne le ciel (lacet) pour aligner le halo du couchant sur le
+soleil du moteur : **à régler en Studio**.
+
+## 7. Planches
+
+- `assets/apercu/realisme/materiaux.jpg` : aplat d'origine / cartes éclairées (rendu numpy).
+- `assets/sky/apercu_ciels.jpg` : les six ciels dépliés.
+
+## 8. Ce qui reste à voir en Studio
+
+Voir `CHECKLIST-TEST-STUDIO.md` § 18. Incertitudes principales :
+
+| Point | Confiance | Ce qui la ferait changer |
+|---|---|---|
+| Les `MaterialVariant` du projet s'affichent (ids privés du propriétaire, place du même propriétaire) | 85 % | texture grise ou absente → droits d'asset à accorder à l'expérience |
+| La teinte multiplie l'albédo (terrain et pièces) | 75 % | neige grise ou roche blanche → ajuster `Terrain.Colors` |
+| Stries de damage dans le sens de la pente | 60 % | en travers → `Ski_Damee_T` |
+| Faces du ciel sans couture ni face retournée | 65 % | couture visible → permuter dans `sky_upload_ski.py` / `Ambiences.SkyTextures` |
+| Coût nul par image | 80 % | chute de fps → voir PERF.md, retirer les variantes les moins visibles |
+
+## 9. Limites connues
+
+- Massifs lointains du ciel : chaîne continue avec perspective aérienne, mais sommets encore trop tabulaires (relief procédural). Acceptable derrière la brume ; à refaire si cela se voit en jeu.
+- Hors-piste au-delà de 12 studs du bord : bosses jusqu'à 30° locaux. Terrain atteignable à ski, non validé en jeu (chutes, décollages).
+- Glace vive (au-dessus de 560 studs, pente > 34°, terrain libre) : glisse « glacée » là où il y avait de la roche. Zone marginale.
+- Les textures privées doivent être autorisées pour l'expérience ; aucun moyen de le détecter par script.

@@ -519,6 +519,13 @@ function AmbienceCore.canRegister(count: number, max: any): boolean
 	return count < finite(max, 0)
 end
 
+-- Part de teinte chaude d'une fenêtre allumée pour un niveau d'éclairage 0..1 : monte vite (0,6 -> ~0,9) pour que le coucher
+-- donne déjà une fenêtre chaude, reste continue (0 -> 0, 1 -> 1) pour les fondus.
+function AmbienceCore.windowWarmth(level: number): number
+	local l = math.clamp(level, 0, 1)
+	return 1 - (1 - l) ^ 2.5
+end
+
 -- Restauration de Material/Color : seulement si NOUS avons posé le Neon et que la part l'est toujours
 -- (un autre script a pu changer le matériau entre-temps : on ne l'écrase pas).
 function AmbienceCore.shouldRestoreNeon(appliedByUs: boolean, isNeonNow: boolean): boolean

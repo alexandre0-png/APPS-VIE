@@ -212,3 +212,20 @@ Contexte : un test Studio a montré un monde presque vide (neige, montagnes loin
 Défauts probables : signes d'axes inversés (membre qui plie à l'envers, buste qui part en arrière), pieds qui flottent ou s'enfoncent dans les skis, glissement des pieds à pied (vitesses de référence 7 / 15 studs/s),
 saccade au changement d'état (fondus dans `AnimGraphs.fade`), bâtons non tenus (prise définie par le jeu), Animate qui reprend la main après un respawn, torsion brusque d'un bras sur les grabs.
 Mesure : `MicroProfiler` ou `PerfReporter`, étiquette `npc` / `pedestrians` ; budget 0,3 ms par personnage plein, 1,0-3,0 ms au total selon la qualité.
+
+## 18. Réalisme visuel (branche claude/ski-realisme ; rien n'a tourné dans Studio)
+Référence : `docs/REALISME.md`. Planches hors moteur : `assets/apercu/realisme/`.
+1. Sortie serveur au démarrage : `Workspace.TerrainVariants` doit valoir 7. S'il vaut 0 : les `MaterialVariant` du projet ne sont pas dans `MaterialService` (place construite sans `default.project.json` à jour).
+2. Explorateur > MaterialService : 22 variantes `Ski_*`, chacune avec ColorMap, NormalMap, RoughnessMap non vides. Texture grise ou damier : l'expérience n'a pas le droit d'utiliser l'image (Creator Hub > image > Permissions > ajouter l'expérience).
+3. Neige : grain visible de près, blanc froid sans brûlure à midi (`day`), pas de gris. Trop sombre ou trop bleue : `Config/Terrain.Colors`.
+4. Pistes : bandes de 12 studs alternées, velours côtelé (stries fines) et damé dur ; les stries doivent suivre la pente. En travers : `Terrain.Variants.Limestone = "Ski_Damee_T"`.
+5. Glisse sur piste : même adhérence qu'avant sur les deux bandes (aucune bande ne doit freiner ni glisser davantage).
+6. Hors-piste : congères et bosses visibles, aucune marche au bord des pistes (raccord sur 36 studs), aucun trou. Longer le bord de 3 pistes et le tour du village.
+7. Roche : faces au vent (ouest-nord-ouest) plus dénudées que les faces opposées ; schiste sur les parois ; éboulis en bas ; glace bleue rare en haut. Aucune roche sur une piste.
+8. Bâtiments : bardage, rondins, pierre, enduit, lauzes, tavaillons lisibles à 20 studs, sans étirement sur les grandes façades ni motif géant ou minuscule (`tile` dans `Config/Materials`).
+9. Fenêtres : verre sombre avec reflet de ciel le jour ; chaudes et lumineuses la nuit et au coucher ; retour au verre sombre au matin.
+10. Remontées : acier galvanisé mat sur les pylônes, laque sur les cabines, vitres transparentes.
+11. Forêt : plusieurs verts côte à côte, écorce sur les troncs ; aucune saccade en traversant la forêt (cache de gabarits × 4).
+12. Ciel : pour chacune des 6 ambiances, tourner la caméra sur 360° et regarder le zénith : pas de couture, pas de face retournée, massifs à l'horizon continus. Au coucher, le halo peint doit être sous le soleil du moteur : régler `Ambiences.SkyYawDegrees`.
+13. Performance : relever fps p50 avant / après sur le même appareil (PerfReporter) et la mémoire (`F9 > Memory > GraphicsTexture`). Budget : aucune baisse de fps mesurable, + 60 Mo au plus.
+Défauts probables : textures non autorisées (point 2), stries en travers (4), couture de ciel ou face tournée (12), teinte multipliée deux fois (neige grise, 3), motif trop répété sur les grandes pentes de roche (passer `Ski_Roche.tile` à 32).
