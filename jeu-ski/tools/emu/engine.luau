@@ -855,7 +855,6 @@ Inst.__index = function(self, k)
 				end
 				if m.d == "__api_dump_class_not_creatable__" then
 					rawget(self, "_peer").world:note("propriété de service lue sans valeur par défaut connue (dump muet, valeur neutre renvoyée)", rawget(self, "_c") .. "." .. tostring(k))
-					m = { v = m.v, c = m.c }
 				end
 				d = parseDefault(m)
 				ci.defaults[k] = if d == nil then E.NIL else d

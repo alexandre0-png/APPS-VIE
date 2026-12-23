@@ -104,14 +104,22 @@ Confiance : élevée sur le mécanisme (chaque maillon est reproduit) ; la confi
 | 1 | Bloquant | `Tracks/SignBuilder.luau` | `makeTrail` : 9 arguments au lieu de 10 → `Color = nil` → 18 pistes sans panneaux, marques, filets, lampes, snowpark | `tests/api_static.luau` (règle `arite`), émulateur : 348 panneaux / 348 |
 | 2 | Élevé | `Forest/ForestClient.client.luau` | `Planned` comptait les arbres écartés volontairement (niveau de détail, plafond de triangles) : le rapport client annonçait toujours « INCOMPLET : forêt locale » (666 / 675) | émulateur : étape `[Monde] client` |
 | 3 | Moyen | `UIController/Screens/MapScreen.luau` | `backBtn` lu dans son propre initialiseur : global nil au clic « retour » | `tests/api_static.luau` (règle `autoReference`) |
+| 5 | Moyen | `CharacterSpawn/init.luau` | `READY_TIMEOUT` de 60 s inférieur ou égal à la durée de construction : apparition en (0, 100, 0) dans le vide avant replacement ; passé à 180 s | émulateur : plus de note « LoadCharacter sans aucune SpawnLocation » |
 | 4 | Faible | `Glisse/GlisseServer.server.luau` | `RequestGoToStart` passait des Vector3 à un module qui lit `.x .y .z` ; ne fonctionnait que par les alias minuscules du moteur | émulateur : étape `RequestGoToStart traité sans erreur` |
 
 ### Mesure à connaître
 
 La construction du monde consomme environ 55 s de calcul Luau dans l'émulateur (355 blocs de terrain, 7,2 millions de voxels,
-puis environ 2 700 pièces). `CharacterSpawn.READY_TIMEOUT` vaut 60 s : dans l'émulateur le joueur qui rejoint à t = 0 apparaît
-quand même avant la fin, en (0, 100, 0), puis est replacé au village (`[Monde] joueur … replacé au village`). Le chemin de
-secours fonctionne. La durée réelle dans Roblox est inconnue (voir « À vérifier en Studio »).
+puis environ 2 700 pièces). `CharacterSpawn.READY_TIMEOUT` valait 60 s : le joueur qui rejoint à t = 0 apparaissait avant la fin,
+en (0, 100, 0), sans sol, puis était replacé au village. Le délai passe à 180 s (correction 5) : le joueur attend le monde et
+apparaît directement au village. La durée réelle dans Roblox reste inconnue (« À vérifier en Studio »).
+
+### Observation incertaine : talus de bord de piste
+
+En abordant en travers le talus gauche de « Sous-Bois » (pente d'environ 63°, position 2771, 240, 2680), le skieur de
+l'émulateur passe sous la surface, tombe, puis le secours « chute dans le vide » le ramène au départ. Le raycast de terrain de
+l'émulateur (champ de hauteur interpolé) n'est pas celui de Roblox (voxels lissés) : ni confirmé ni infirmé. Point de la
+checklist Studio.
 
 ## 5. Limites de l'émulation
 

@@ -267,8 +267,11 @@ function S.run(opts)
 			if p0 and dStart < 80 then
 				-- Glisse réelle : la touche « avancer » tenue, c'est la physique de GlisseClient qui descend (aucune position imposée).
 				-- Le départ est une aire à pied (zone sans glisse) : le joueur fait quelques pas vers le tracé, puis la glisse prend la main.
+				-- Marche droit dans l'axe de la piste (pas en travers : voir « talus » dans docs/EXECUTION-REELLE.md).
 				local b = best.trace[2]
-				M.walkTo(w, sp, b.x, b.z, 16, 6)
+				local ax, az = b.x - a.x, b.z - a.z
+				local an = math.max(math.sqrt(ax * ax + az * az), 1e-3)
+				M.walkTo(w, sp, p0.X + ax / an * 60, p0.Z + az / an * 60, 16, 6)
 				p0 = M.characterPosition(sp) or p0
 				M.setKey(client, "W", true)
 				local minGap, maxGap, lost = math.huge, -math.huge, false
@@ -284,8 +287,8 @@ function S.run(opts)
 					-- sol à la verticale du joueur (rayon tiré 6 studs au-dessus de la tête) ; aucun sol dessous = chute dans le vide
 					local h = M.groundAt(w, p.X, p.Z, p.Y + 6, { P(sp).Character })
 					local gap = if h then (p.Y - E.HIP) - h else 9999
-					if gap < minGap or gap > maxGap then
-						worst = ("%s à t=%.1f (sol %s)"):format(tostring(p), w.now, tostring(h))
+					if (gap < -6 or gap > 40) and #worst < 900 then
+						worst ..= ("\n        t=%.1f %s sol=%s solClient=%s"):format(w.now, tostring(p), tostring(h), tostring(E.terrainHeight(cpeer, p.X, p.Z)))
 					end
 					minGap, maxGap = math.min(minGap, gap), math.max(maxGap, gap)
 				end
