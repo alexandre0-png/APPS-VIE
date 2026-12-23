@@ -126,6 +126,55 @@ Courbes : `assets/apercu/ressenti/camera_stabilite.png`, `camera_descente.png`. 
 5. Sortie de glisse (glisse → à pied) : la caméra Roblox reprend sans fondu.
 6. Coût : 3 rayons + 1 lancer de sphère par image, à mesurer sur mobile.
 
+## Lot 3 : liaison animation-physique et retours sensoriels (2026-12-23)
+Modules : `Shared/AnimIK`, `Shared/AnimHandoff`, `Modules/Glisse/GlisseAnimLink`, `Modules/Glisse/GlisseFeedback` (purs) ; réglages `Config/GlisseLink.luau` ; plafonds `Config/PerfBudget.Glisse`.
+Branchés dans `GlisseAnimator`, `GlisseClient`, `AnimBinding`, `AnimActor`, `EmoteController`, `GlisseEffects`, `GlisseAudio`. Aucun validateur serveur, aucune règle de physique ni de caméra modifiés.
+
+### Cibles et justification
+| Règle | Cible | Pourquoi |
+|---|---|---|
+| Ski dans la neige | ≤ 0,12 stud (épaisseur du ski) | au-delà, la spatule disparaît à l'écran |
+| Ski au-dessus de la neige (au sol) | ≤ 0,3 stud | en dessous, l'ombre et la trace masquent l'écart |
+| Jambe | portée entre 0,3 et 0,995 × longueur du rig | jamais étirée ni genou retourné |
+| Inclinaison, carre | continues, ≤ 4,5 rad/s au sol | pas de saut quand le dérapage commence |
+| Flexion (lèvre, réception) | ≤ 0,75 stud, ressort critique | pas de rebond, bassin au-dessus des skis |
+| Fondu entre systèmes | 0,18 à 0,3 s, un seul écrivain par image | plus de coupure franche à pied ↔ glisse ↔ scène ↔ emote |
+| Budget mobile (tactile, qualité ≤ 2) | ≤ 140 particules/s (≤ 224 vivantes), 4 émetteurs, 4 boucles, 5 sons, 20 ordres de vibration/s | lu dans `PerfBudget.Glisse`, testé |
+
+### Mesures avant → après (`lune run tools/banc_anim.luau`, 18 pistes × expert et débutant, 60 Hz)
+« Avant » = pose des clips seule, comme avant ce lot ; « après » = même pose passée par la liaison. Le sol du banc est le champ de hauteur des pistes.
+| Mesure | Ski (55 085 images) | Snowboard (62 648 images) |
+|---|---|---|
+| Pénétration maximale | 2,42 → 0,20 stud | semelle dans la planche 0,24 → 0,00 |
+| Images au-delà de 0,12 stud | 98,69 % → 0,08 % | 99,69 % → 0,00 % |
+| Pénétration moyenne | 0,291 → 0,004 | 0,182 → 0,000 |
+| Flottement maximal | 0,54 → 0,01 | 0,22 → 0,00 |
+| Images au-delà de 0,3 stud | 0,25 % → 0,00 % | 0,00 % → 0,00 % |
+| Plus grand pas d'articulation par image | 18,0° → 97,1° | 9,4° → 15,7° |
+
+- Le « avant » à ski contient un défaut constant de construction : le ski est soudé 0,12 stud sous la semelle, donc toute pose à plat le plantait de 0,12.
+- **Régression assumée** : le pas d'articulation maximal augmente à ski. Les jambes absorbent maintenant les sauts de la racine et de la normale (réception, crête franchie à 30 studs/s) ; c'est un maximum sur 55 085 images, pas une moyenne. À juger à l'œil.
+- Budget bas (qualité 1, `--plan`, aucun rayon) : pénétration maximale 2,42 → 1,37, images en défaut 98,69 % → 6,43 %, moyenne 0,030. Moins bon sur les bosses, attendu.
+- Lèvres : 112 décollages, 53 annoncés par `findLip` (47 %), avance médiane 0,50 s, erreur de temps médiane 0,03 s (90e centile 0,17 s). Les autres décollages n'ont pas d'anticipation, seulement la réception.
+- Vitesses maximales mesurées : carre 4,50 rad/s, inclinaison en l'air 11,23 rad/s (retour à plat), flexion 4,58 studs/s.
+- Planche de snowboard contre le terrain (hors de portée de l'animation, la planche est soudée à la racine par le serveur) : jusqu'à 1,16 stud, 4,7 % des images au-delà de 0,12. Non corrigé.
+- Retours sensoriels (`tests/glisse_feedback.luau`, 22 575 images) : débit de particules maximal 140/s avec le budget mobile (plafond 140), gerbe et vibration finies et bornées à chaque image.
+
+### Ce qui a été ajouté
+- Gerbe : la plus forte de l'ancienne règle (par état) et d'une règle continue carre × vitesse et angle de dérapage × vitesse. Débit des deux émetteurs réduit ensemble sous le plafond ; gerbe de réception bornée ; seuls les skieurs les plus proches gardent une gerbe.
+- Sons (complète `GlisseAudioMix`, ne le remplace pas) : volume du dérapage selon l'angle, identique des deux côtés ; crissement de carre plus aigu en carre forte ; les boucles les plus faibles sont coupées au-delà du plafond ; chocs et portes de chrono toujours joués.
+- Vibration manette (`HapticService:SetMotor`, grand moteur = réception et chute, petit moteur = carre et dérapage), coupée avec « secousses de caméra » ou « réduire les effets ». **Pas de vibration sur téléphone** (non fait).
+
+### Ce que seul Studio peut juger (lot 3)
+1. Rien de ce lot n'a été vu en jeu : la mesure porte sur des poses calculées, pas sur l'image.
+2. Terrain réel en voxels de 4 studs et rayons réels : la pose des skis peut trembler là où le champ de hauteur du banc est lisse.
+3. Skis rigides sur les bosses : le tangage des skis peut paraître nerveux à haute vitesse.
+4. Avatars qui ne sont pas à l'échelle R15 par défaut : les longueurs de jambe sont approchées par `rootScale`.
+5. Fondus : durée agréable ou molle ? Pose neutre visible une image à la sortie d'un emote ?
+6. Chute orientée et anticipation de saut : lisibles ou exagérées ?
+7. Vibration : intensité sur une vraie manette ; coût des 6 rayons par image sur mobile.
+8. Autres joueurs : leurs jambes suivent le plan de leur racine, sans rayon ; à vérifier à 10 joueurs.
+
 ## Ce que seul Studio peut juger
 1. Si 150°/s de pivot et 0,15 s de réponse sont agréables au clavier, et si le tactile réel ressemble au bruit simulé.
 2. L'arrêt tenu : est-il lisible (gerbe, pose) ou ressemble-t-il à un mur invisible ?
@@ -134,7 +183,7 @@ Courbes : `assets/apercu/ressenti/camera_stabilite.png`, `camera_descente.png`. 
 5. Tout ce que listait l'auto-revue en annexe.
 
 ## Si tu ressens X, change Y
-Tout est dans `src/ReplicatedStorage/Modules/Glisse/GlisseConfig.luau`. Après un changement : `lune run tests/glisse_ressenti.luau`, puis `lune run tools/banc_ressenti.luau actuel --rapide`.
+Tout est dans `src/ReplicatedStorage/Modules/Glisse/GlisseConfig.luau`, sauf les clés `GlisseLink.*` (`Config/GlisseLink.luau`, relancer `tests/glisse_anim_liaison.luau`, `tests/glisse_anim_sol.luau`, `tests/glisse_feedback.luau`) et `PerfBudget.*` (`Config/PerfBudget.luau`). Après un changement : `lune run tests/glisse_ressenti.luau`, puis `lune run tools/banc_ressenti.luau actuel --rapide`.
 
 | Ressenti | Clé | Sens | Pas conseillé |
 |---|---|---|---|
@@ -172,6 +221,25 @@ Tout est dans `src/ReplicatedStorage/Modules/Glisse/GlisseConfig.luau`. Après u
 | L'aide légère change trop la conduite | `assist.byLevel.light.turnRateMult` | vers 1 | +0,05 |
 | Le débutant zigzague encore | `assist.byLevel.strong.turnRateMult` | diminuer | −0,05 |
 | Le débutant trouve le plafond frustrant | `assist.byLevel.<niveau>.speedCap` (≤ `assist.speedCap`) | augmenter les deux | +5 |
+| Le corps penche trop (ou pas assez) en virage | `GlisseLink.body.bankMax` | diminuer (augmenter) | −0,1 |
+| L'inclinaison a du retard | `GlisseLink.body.bankRate`, `bankSlew` | augmenter | +2, +0,5 |
+| Les skis ne prennent pas assez de carre | `GlisseLink.skis.edgeFollow`, `edgeMax` | augmenter | +0,1, +5° |
+| Les skis tremblent sur les bosses | `GlisseLink.skis.slew`, `ik.weightIn` | diminuer, augmenter | −0,5, +0,02 |
+| Les skis entrent dans la neige | `GlisseLink.ik.ski.drop` | augmenter | +0,03 |
+| Les skis flottent | `GlisseLink.ik.ski.drop` | diminuer | −0,03 |
+| Les genoux se bloquent, jambes raides | `GlisseLink.ik.maxReach` | diminuer | −0,01 |
+| Le bassin s'écrase dans les creux | `GlisseLink.ik.pelvisMax` | diminuer | −0,1 |
+| La flexion avant le saut est invisible | `GlisseLink.jump.lipDrop`, `lipPeak` | augmenter | +0,1, +0,04 |
+| La réception est molle | `GlisseLink.jump.landGain` (plafond `landMax`) | augmenter | +0,004 |
+| La réception rebondit ou traîne | `GlisseLink.jump.freq` | augmenter | +3 |
+| La chute tourne trop | `GlisseLink.fall.tumbleRate`, `rockPitch`, `rockRoll` | diminuer | −0,02, −0,05 |
+| Le passage à pied ↔ glisse saute | `GlisseLink.handoff.pairs` (`foot>glisse`, `glisse>foot`) | augmenter | +0,05 s |
+| Le retour d'un emote est mou | `GlisseLink.handoff.pairs` (`emote>*`) | diminuer | −0,05 s |
+| Pas assez de neige projetée en carre | `GlisseLink.feedback.carveGain` | augmenter | +0,1 |
+| Trop de neige au dérapage | `GlisseLink.feedback.skidGain` | diminuer | −0,1 |
+| La manette vibre trop en virage | `GlisseLink.feedback.haptic.carveGain`, `skidGain`, `smallMax` | diminuer | −0,1 |
+| La réception ne se sent pas dans la manette | `GlisseLink.feedback.haptic.landGain` | augmenter | +0,005 |
+| Saccades sur téléphone | `PerfBudget.GlisseMobileMax` (1 = aucun rayon d'animation) ou `PerfBudget.Glisse[2]` | diminuer | 2 → 1 |
 
 ## Annexe : auto-revue du 2026-12-17 (avant le banc)
 

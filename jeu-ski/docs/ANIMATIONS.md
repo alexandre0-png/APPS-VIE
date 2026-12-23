@@ -75,7 +75,7 @@ return { name, dur (s, multiple de 1/30), loop, partial, additive,
   `don_skis` / `doff_skis` au changement de `Ski_Want` (G). En l'air, assis sur un siège, mort, emote en cours ou à ski : aucun pilotage, `Animate` d'origine. `GlisseClient` écrit les
   attributs joueur `Ski_Want` / `Ski_Riding` (cosmétique, lus uniquement par FootAnim et AnimActor). G pour monter directement à ski : pas de clip de chaussage (aucun temps mort imposé).
 - **Scènes** (`Anim/AnimActor.pin`) : `RaceScenery` épingle `race_ready` jusqu'au top (`goAt`), `race_go` 0,7 s, `finish_celebrate` 2,5 s à l'arrivée du joueur, `podium_<rang>` 8 s au podium.
-  Même à ski : `EmoteState` fait céder GlisseAnimator pendant la scène, puis il reprend (coupure franche, sans fondu entre systèmes).
+  Même à ski : `EmoteState` fait céder GlisseAnimator pendant la scène, puis il reprend, avec un fondu (voir « Liaison avec la physique et fondus », `AnimHandoff`).
 - **Bataille de boules** (`BattleClient`) : `snow_aim` pendant la charge, `snow_throw` au tir (l'événement `release` est à 0,36 s), `snow_hit` quand le joueur est touché ; repli = ancien tween d'épaule
   (R6, à ski, clips absents). Aucun effet sur le tir (origine, vitesse, dégâts restent serveur).
 - **Aperçu boutique** (`ProductsScreen.buildViewport`) : le clone du ViewportFrame joue `ski_idle` via `AnimBinding` (jamais les Motor6D du vrai personnage). Rendu dans un ViewportFrame non vérifié.
@@ -84,6 +84,22 @@ return { name, dur (s, multiple de 1/30), loop, partial, additive,
   d'activation d'un script qui était coupé). `Destroying` (respawn) nettoie sans restaurer. À ski, la restauration est sautée (GlisseClient rend `Animate` lui-même au retour à pied).
   Autres joueurs : `GlisseAnimator.updateOthers` relâche les personnages qui ne sont plus pilotés (parti, hors portée, plus à ski).
   Bug corrigé au passage : `rig.bind == false` (R6) provoquait un appel de méthode sur un booléen à chaque image.
+
+## Liaison avec la physique et fondus (lot 3 du ressenti, 2026-12-23)
+Logique pure, testée sous Lune ; la partie Roblox se limite à lire la CFrame de la racine et à lancer des rayons. Réglages : `Config/GlisseLink.luau` ; plafonds : `Config/PerfBudget.Glisse`.
+- **`Shared/AnimHandoff`** (appelé par `AnimBinding:write`) : un seul système écrit les Motor6D d'un personnage par image (le second est refusé) ; au changement de système (`foot`, `glisse`, `scene`, `emote`),
+  la pose est fondue depuis la dernière pose écrite (0,18 à 0,3 s selon la paire, `handoff.pairs`). `AnimBinding.new(character, système)` ; sans système (aperçu boutique) : comportement d'avant.
+  Limites : pas de fondu depuis ou vers le script `Animate` de Roblox ; `bind:release()` remet les Motor6D à l'identité, une image en pose neutre reste possible avant la première écriture du système suivant.
+- **`Modules/Glisse/GlisseAnimLink`** (appelé par `GlisseAnimator` et `GlisseClient`) :
+  `drive` lisse l'inclinaison du corps et la carre des skis à partir de l'état physique (carre, dérapage et son côté, chasse-neige, schuss), bornées et à vitesse bornée ; `GlisseClient` incline la racine avec
+  cette valeur (au lieu de `s.bank`, qui saute quand le dérapage commence) et les clips reçoivent le même paramètre `lean` ;
+  `findLip` + `compress` : flexion avant la lèvre d'un tremplin puis extension, réception proportionnelle à la vitesse verticale d'impact (ressort critique) ;
+  `legs` : pieds et skis posés sur la neige (normale du sol, carre, lacet du chasse-neige) par cinématique inverse à 2 os (`Shared/AnimIK`, bornée aux longueurs du rig : jamais de jambe étirée ni retournée) ;
+  `fall` : en chute, corps allongé dans le sens de la glissade et roulé-boulé proportionnel à la vitesse.
+- Joueur local : 6 rayons par image pour les skis (qualité 2 et plus ; qualité 1 : plan du sol de la physique, 0 rayon), 14 rayons 10 fois par seconde pour la lèvre. Autres joueurs : aucun rayon (plan de leur racine).
+  Snowboard : les pieds sont posés sur le dessus de la planche (soudée à la racine), la planche elle-même ne suit pas le terrain.
+- **Vérification FK** : `lune run tools/banc_anim.luau [--rapide] [--csv] [--plan]` rejoue les 18 pistes (expert et débutant, ski et snowboard) et mesure, pose par pose, la pénétration et le flottement
+  des skis (5 points par ski) ; tests `tests/glisse_anim_sol.luau`, `tests/glisse_anim_liaison.luau`, `tests/anim_handoff.luau`. Chiffres : `docs/RESSENTI_GLISSE.md`, lot 3.
 
 ## Clips (57)
 | Clip | Durée | Type | Événements | Usage |
