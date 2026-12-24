@@ -163,6 +163,18 @@ function M.new(opts)
 	local project = serde.decode("json", fs.readFile(PROJ .. "/default.project.json"))
 	applyNode(server, nil, project.name, project.tree, true)
 	w.project = project
+	-- Autre version d'un module sur CE serveur (opts.sourcePatches = { ["ReplicatedStorage/Config/Season"] = function(source) … end }) :
+	-- le scénario déploie une nouvelle configuration (changement de saison) ; la source est remplacée avant tout démarrage.
+	for path, patch in opts.sourcePatches or {} do
+		local cur = nil
+		for name in string.gmatch(path, "[^/]+") do
+			cur = if cur then I.FindFirstChild(cur, name) else server.services[name]
+			if not cur then
+				error("sourcePatches : module introuvable : " .. path)
+			end
+		end
+		P(cur).Source = patch(P(cur).Source)
+	end
 	for k, v in opts.workspaceAttributes or {} do
 		I.SetAttribute(server.services.Workspace, k, v)
 	end
@@ -192,7 +204,8 @@ function M.start(w)
 	local scripts = {}
 	for _, svc in { "ServerScriptService", "Workspace" } do
 		E.forDescendants(server.services[svc], function(d)
-			if rawget(d, "_c") == "Script" and P(d).Enabled ~= false then
+			-- opts.skipServerScripts = { Nom = true } : serveur ALLÉGÉ (2e serveur d'une campagne de sauvegarde, sans construction du monde)
+			if rawget(d, "_c") == "Script" and P(d).Enabled ~= false and not (w.opts.skipServerScripts and w.opts.skipServerScripts[P(d).Name]) then
 				table.insert(scripts, d)
 			end
 		end)
