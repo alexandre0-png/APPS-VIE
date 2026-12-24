@@ -342,8 +342,19 @@ Connection.__index = function(self, k)
 	end
 	return Connection[k]
 end
+-- Coupe une connexion et tient le compteur des connexions vivantes de son côté (sonde de fuites : tools/emu/perf.luau).
+local function cutHandler(h)
+	if h.on then
+		h.on = false
+		local peer = h.info and h.info.peer
+		if peer then
+			peer.connLive = (peer.connLive or 0) - 1
+		end
+	end
+end
+E.cutHandler = cutHandler
 function Connection.Disconnect(self)
-	rawget(self, "_h").on = false
+	cutHandler(rawget(self, "_h"))
 end
 Connection.disconnect = Connection.Disconnect
 
@@ -356,6 +367,10 @@ function Signal:Connect(fn)
 	end
 	local info = self._w:current()
 	local h = { fn = fn, on = true, info = info }
+	if info and info.peer then
+		info.peer.connLive = (info.peer.connLive or 0) + 1
+		info.peer.connMade = (info.peer.connMade or 0) + 1
+	end
 	table.insert(self._handlers, h)
 	if self._onConnect then
 		self._onConnect(self)
@@ -1122,7 +1137,7 @@ function E.destroy(self)
 	end
 	for _, s in rawget(self, "_sig") do
 		for _, h in s._handlers do
-			h.on = false
+			cutHandler(h)
 		end
 	end
 end
