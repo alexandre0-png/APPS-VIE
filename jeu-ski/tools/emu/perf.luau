@@ -148,9 +148,51 @@ function Perf.count(E, peer, budget)
 	for _ in peer.renderSteps do
 		m.renderSteps += 1
 	end
-	m.connLive = peer.connLive or 0 -- toutes les connexions non coupées de ce côté, y compris sur des instances hors arbre
+	m.connCounter = peer.connLive or 0 -- compteur brut : inclut les connexions d'objets déjà ramassés (Tween terminé…)
+	m.made = peer.made or 0 -- total d'instances créées depuis le début (la différence entre deux relevés = rotation)
+	m.connMade = peer.connMade or 0
 	m.alive = peer.count -- instances créées et non détruites (dans l'arbre ou non)
 	m.orphans = math.max(0, peer.count - m.instances) -- hors arbre, jamais détruites (gabarits, caches… ou oublis)
+	-- instances hors arbre, non détruites, encore référencées (registre faible) : par classe et par script créateur
+	-- Connexions vivantes : celles des instances ENCORE EN VIE de ce côté (registre faible : dans l'arbre ou retenues par un
+	-- script), plus les signaux d'image. Les connexions d'un objet ramassé (Tween terminé et lâché) ne comptent pas : Roblox les libère aussi.
+	m.held = 0
+	m.connLive = m.frameConns
+	local heldBy, connBy = {}, {}
+	for _, s in peer.frameSignals do
+		for _, h in s._handlers do
+			if h.on and h.key then
+				connBy[h.key] = (connBy[h.key] or 0) + 1
+			end
+		end
+	end
+	for inst in peer.registry or {} do
+		if not rawget(inst, "_destroyed") then
+			for _, s in rawget(inst, "_sig") do
+				for _, h in s._handlers do
+					if h.on then
+						m.connLive += 1
+						local key = h.key or "?"
+						connBy[key] = (connBy[key] or 0) + 1
+					end
+				end
+			end
+			local top = inst
+			local guard = 0
+			while rawget(top, "_par") and guard < 200 do
+				top = rawget(top, "_par")
+				guard += 1
+			end
+			if rawget(top, "_c") ~= "DataModel" then
+				m.held += 1
+				local by = rawget(inst, "_by")
+				local key = (if by then E.fullName(by) else "?") .. " : " .. rawget(inst, "_c")
+				heldBy[key] = (heldBy[key] or 0) + 1
+			end
+		end
+	end
+	m.heldBy = heldBy
+	m.connBy = connBy
 	-- tâches en attente (task.wait / task.delay) de ce côté
 	m.tasks = 0
 	for _, e in w.heap do
@@ -173,7 +215,7 @@ function Perf.push(series, t: number, row)
 	table.insert(series.rows, row)
 end
 
-local SCALARS = { "instances", "parts", "meshes", "tris", "lights", "emitters", "sounds", "soundsPlaying", "gui", "connTree", "connLive", "frameConns", "renderSteps", "tasks", "alive", "orphans" }
+local SCALARS = { "instances", "parts", "meshes", "tris", "lights", "emitters", "sounds", "soundsPlaying", "gui", "connTree", "connLive", "frameConns", "renderSteps", "tasks", "held" }
 Perf.SCALARS = SCALARS
 
 -- Croissance monotone d'une métrique sur la fenêtre [from, to] (indices) : la valeur finale dépasse l'initiale de plus de
@@ -271,7 +313,7 @@ function Perf.peaks(series)
 end
 
 function Perf.formatRow(t: number, label: string, r): string
-	return ("[Compte] t=%4.0f %-14s inst=%d pièces=%d mesh=%d tris≈%d lum=%d émet=%d sons=%d/%d gui=%d conn=%d (arbre %d) image=%d+%d tâches=%d orphelines=%d"):format(
+	return ("[Compte] t=%4.0f %-14s inst=%d pièces=%d mesh=%d tris≈%d lum=%d émet=%d sons=%d/%d gui=%d conn=%d (arbre %d) image=%d+%d tâches=%d retenues=%d créées=%d"):format(
 		t,
 		label,
 		r.instances,
@@ -288,7 +330,8 @@ function Perf.formatRow(t: number, label: string, r): string
 		r.frameConns,
 		r.renderSteps,
 		r.tasks,
-		r.orphans
+		r.held,
+		r.made
 	)
 end
 

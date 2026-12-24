@@ -60,7 +60,7 @@ local function perfBlock(series)
 	end
 	local pk = Perf.peaks(series)
 	print(
-		("     [Compte] %-12s pics : inst=%d pièces=%d mesh=%d tris≈%d lum=%d émet=%d gui=%d conn=%d tâches=%d orphelines=%d luaMo=%.0f (%d relevés)"):format(
+		("     [Compte] %-12s pics : inst=%d pièces=%d mesh=%d tris≈%d lum=%d émet=%d gui=%d conn=%d tâches=%d retenues=%d luaMo=%.0f, %d instances créées (%d relevés)"):format(
 			series.label,
 			pk.instances or 0,
 			pk.parts or 0,
@@ -71,8 +71,9 @@ local function perfBlock(series)
 			pk.gui or 0,
 			pk.connLive or 0,
 			pk.tasks or 0,
-			pk.orphans or 0,
+			pk.held or 0,
 			pk.luaMb or 0,
+			series.rows[#series.rows].made or 0,
 			#series.rows
 		)
 	)

@@ -379,10 +379,11 @@ function Ctx:ready(maxSeconds: number?)
 end
 
 -- Placement par le contrat du serveur (AntiExploit.reposition) : aucun faux positif anti-triche.
+-- `reason` doit être une raison connue de Config/Limits.Movement (défaut "lift_board") : une raison inconnue est refusée.
 function Ctx:place(pl, x: number, y: number, z: number, reason: string?)
 	local ok, moved = self:onServer(function()
 		local AE = E.require(self.server, child(self.server.services.ServerScriptService, "AntiExploit"))
-		return AE.reposition(pl.sp, CFrame.new(x, y, z), reason or "scenario")
+		return AE.reposition(pl.sp, CFrame.new(x, y, z), reason or "lift_board")
 	end)
 	self:run(0.5)
 	return ok and moved == true, moved

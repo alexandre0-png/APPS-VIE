@@ -218,7 +218,8 @@ local function proceduralTree(parent: Instance, item: any, base: CFrame): number
 end
 
 -- Instancie un élément ; renvoie (triangles estimés, vrai si LOD0).
-local function instantiate(parent: Instance, item: any, variant: string, dist: number): (number, boolean)
+-- `missing` : variantes dont le modèle n'était pas chargé (repère procédural posé à la place) ; le bloc sera refait à leur arrivée.
+local function instantiate(parent: Instance, item: any, variant: string, dist: number, missing: { [string]: boolean }): (number, boolean)
 	local base = CFrame.new(item.x, item.y - 0.4, item.z) * CFrame.Angles(0, item.yaw, 0) * CFrame.fromAxisAngle(Vector3.new(math.cos(item.tiltYaw), 0, math.sin(item.tiltYaw)), item.tilt)
 	local shadow = caps.shadowDist > 0 and dist <= caps.shadowDist
 	local near = dist <= caps.lod1
@@ -231,12 +232,14 @@ local function instantiate(parent: Instance, item: any, variant: string, dist: n
 		m.Parent = parent
 		return PerfKit.trisOf(PerfBudget, variant), PerfKit.isLod0(variant)
 	end
+	missing[variant] = true
 	local n = proceduralTree(parent, item, base)
 	return n * PerfBudget.DefaultTris.part, false
 end
 
 -- ===== Blocs =====
-type Chunk = { key: string, cx: number, cz: number, band: number, folder: Folder?, count: number, planned: number }
+-- missing : variantes posées en repère procédural faute de modèle ; stale : leur modèle est arrivé depuis, bloc à refaire.
+type Chunk = { key: string, cx: number, cz: number, band: number, folder: Folder?, count: number, planned: number, missing: { [string]: boolean }?, stale: boolean? }
 local chunks: { [string]: Chunk } = {}
 local planCache: { [string]: { any } } = {}
 
@@ -321,6 +324,7 @@ local function buildChunk(c: Chunk, camPos: Vector3)
 			f.Name = "Forest_" .. c.key
 			folder = f
 			local n, tris, lod0 = 0, 0, 0
+			local missing: { [string]: boolean } = {}
 			local skipped = 0 -- éléments volontairement non instanciés (variantOf = nil, ou plafonds de la qualité courante atteints)
 			PerfKit.budgetBegin(budget)
 			for index, o in ipairs(ordered) do
@@ -331,7 +335,7 @@ local function buildChunk(c: Chunk, camPos: Vector3)
 				local variant = variantOf(o.it, o.d, ledger.lod0 + lod0)
 				if variant then
 					local t0 = Probe.start()
-					local itemTris, isLod0 = instantiate(f, o.it, variant, o.d)
+					local itemTris, isLod0 = instantiate(f, o.it, variant, o.d, missing)
 					Probe.stop("forest", t0)
 					Probe.created("forest", 1)
 					n += 1
@@ -360,6 +364,8 @@ local function buildChunk(c: Chunk, camPos: Vector3)
 			end
 			f.Parent = root -- parenté tardive : le bloc apparaît d'un coup
 			c.folder = f
+			c.missing = if next(missing) ~= nil then missing else nil
+			c.stale = nil
 			ledger.add(c.key, n, tris, lod0)
 			c.count = n
 			-- Planned = ce qui devait réellement être instancié (hors éléments écartés par variantOf ou par les plafonds de
@@ -419,6 +425,52 @@ end
 applyQuality()
 player:GetAttributeChangedSignal("Ski_Quality"):Connect(applyQuality)
 
+-- Modèles arrivés APRÈS la construction d'un bloc (DecorLoader charge 61 modèles pendant que le joueur est déjà là) : sans
+-- reprise, les repères procéduraux restaient autour du point d'apparition jusqu'à ce que le joueur s'éloigne de plus d'un rayon.
+-- Une fois les arrivées calmées (2 s sans nouveau modèle), les blocs concernés sont refaits un par un, du plus proche au plus lointain.
+local MODELS_SETTLE = 2
+local lastModelAt = 0
+local settledAt = 0
+local staleCount = 0
+local function watchLibrary(lib: Instance)
+	lastModelAt = os.clock()
+	lib.ChildAdded:Connect(function()
+		lastModelAt = os.clock()
+	end)
+end
+do
+	local lib = ReplicatedStorage:FindFirstChild("DecorModels")
+	if lib then
+		watchLibrary(lib)
+	else
+		local conn: RBXScriptConnection? = nil
+		conn = ReplicatedStorage.ChildAdded:Connect(function(child)
+			if child.Name == "DecorModels" then
+				if conn then
+					conn:Disconnect()
+				end
+				watchLibrary(child)
+			end
+		end)
+	end
+end
+local function markStaleChunks()
+	staleCount = 0
+	for _, c in pairs(chunks) do
+		if c.folder and c.missing then
+			for variant in pairs(c.missing) do
+				if template(variant) ~= nil then
+					c.stale = true
+					break
+				end
+			end
+		end
+		if c.stale then
+			staleCount += 1
+		end
+	end
+end
+
 local acc = 0
 RunService.Heartbeat:Connect(function(dt)
 	acc += dt
@@ -452,7 +504,12 @@ RunService.Heartbeat:Connect(function(dt)
 	table.sort(wanted, function(a, b)
 		return a.d < b.d
 	end)
+	if lastModelAt ~= settledAt and os.clock() - lastModelAt >= MODELS_SETTLE then
+		settledAt = lastModelAt
+		markStaleChunks()
+	end
 	-- suppression des blocs sortis du rayon (marge de 1 bloc) ; refonte de ceux dont le niveau de détail a changé
+	local nearestStale, nearestStaleD = nil :: Chunk?, math.huge
 	local alive, farthest, farthestD = 0, nil :: Chunk?, -1
 	for key, c in pairs(chunks) do
 		local center = Vector3.new((c.cx + 0.5) * size, camPos.Y, (c.cz + 0.5) * size)
@@ -464,6 +521,19 @@ RunService.Heartbeat:Connect(function(dt)
 			if c.folder and d > farthestD then
 				farthest, farthestD = c, d
 			end
+			if c.stale and c.folder and d < nearestStaleD then
+				nearestStale, nearestStaleD = c, d
+			end
+		end
+	end
+	-- un bloc à repères procéduraux dont les modèles sont arrivés : refait (un par passage, le plus proche d'abord)
+	if staleCount > 0 then
+		if nearestStale then
+			destroyChunk(nearestStale)
+			alive -= 1
+			staleCount -= 1
+		else
+			staleCount = 0
 		end
 	end
 	-- plafonds abaissés (qualité réduite) : on retire le bloc le plus lointain, un par passage
