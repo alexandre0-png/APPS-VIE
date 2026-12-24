@@ -37,5 +37,25 @@ return {
 			ctx:step("forêt locale peuplée de modèles", mesh > 100, tostring(mesh))
 			ctx:step("aucun repère procédural restant 60 s après l'arrivée des modèles", plain == 0, ("%d pièce(s) procédurale(s) : %s"):format(plain, table.concat(where, " ")))
 		end)
+		ctx:section("locaux", "autres décors locaux (piquets, porteurs de remontée, dameuses, canons) : inventaire modèles / repères", function()
+			local rows = {}
+			for _, root in rawget(a.peer.services.Workspace, "_ch") do
+				local name = P(root).Name
+				if string.sub(name, -5) == "Local" and name ~= "ForestLocal" then
+					local mesh, plain = 0, 0
+					E.forDescendants(root, function(d)
+						if rawget(d, "_c") == "MeshPart" then
+							mesh += 1
+						elseif E.isA(d, "BasePart") then
+							plain += 1
+						end
+					end)
+					table.insert(rows, ("%s : %d MeshPart, %d pièce(s) simple(s)"):format(name, mesh, plain))
+				end
+			end
+			table.sort(rows)
+			ctx:step("inventaire relevé", #rows > 0, table.concat(rows, " ; "))
+			print("     [decor] " .. table.concat(rows, " ; "))
+		end)
 	end,
 }
