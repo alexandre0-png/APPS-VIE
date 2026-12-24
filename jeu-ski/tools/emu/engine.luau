@@ -342,8 +342,22 @@ Connection.__index = function(self, k)
 	end
 	return Connection[k]
 end
+-- Coupe une connexion et tient le compteur des connexions vivantes de son côté (sonde de fuites : tools/emu/perf.luau).
+local function cutHandler(h)
+	if h.on then
+		h.on = false
+		local peer = h.info and h.info.peer
+		if peer then
+			peer.connLive = (peer.connLive or 0) - 1
+			if h.key and peer.connBy then
+				peer.connBy[h.key] = (peer.connBy[h.key] or 1) - 1
+			end
+		end
+	end
+end
+E.cutHandler = cutHandler
 function Connection.Disconnect(self)
-	rawget(self, "_h").on = false
+	cutHandler(rawget(self, "_h"))
 end
 Connection.disconnect = Connection.Disconnect
 
@@ -356,6 +370,18 @@ function Signal:Connect(fn)
 	end
 	local info = self._w:current()
 	local h = { fn = fn, on = true, info = info }
+	if info and info.peer then
+		info.peer.connLive = (info.peer.connLive or 0) + 1
+		info.peer.connMade = (info.peer.connMade or 0) + 1
+		-- par signal et par script (sonde : localise les connexions jamais coupées)
+		local by = info.peer.connBy
+		if not by then
+			by = {}
+			info.peer.connBy = by
+		end
+		h.key = (if info.script then fullName(info.script) else "?") .. " : " .. tostring(self._name)
+		by[h.key] = (by[h.key] or 0) + 1
+	end
 	table.insert(self._handlers, h)
 	if self._onConnect then
 		self._onConnect(self)
@@ -982,6 +1008,19 @@ function E.rawNew(peer, className: string)
 	w.nextId += 1
 	local inst = setmetatable({ _ci = ci, _c = className, _p = { Name = className }, _ch = {}, _sig = {}, _cb = {}, _peer = peer, _id = w.nextId }, Inst)
 	peer.count += 1
+	peer.made = (peer.made or 0) + 1 -- total créé (sonde : rotation d'instances par minute)
+	-- Registre FAIBLE des instances de ce côté : ce qui y reste hors arbre et non détruit est encore référencé par un script
+	-- (le ramasse-miettes aurait sinon libéré l'objet) : c'est la définition d'une fuite d'instances. `_by` = script créateur.
+	local reg = peer.registry
+	if not reg then
+		reg = setmetatable({}, { __mode = "k" })
+		peer.registry = reg
+	end
+	reg[inst] = true
+	local cur = w.threads[coroutine.running()]
+	if cur and cur.script then
+		rawset(inst, "_by", cur.script)
+	end
 	local after = E.AFTER_NEW[className]
 	if after then
 		after(inst)
@@ -1122,7 +1161,7 @@ function E.destroy(self)
 	end
 	for _, s in rawget(self, "_sig") do
 		for _, h in s._handlers do
-			h.on = false
+			cutHandler(h)
 		end
 	end
 end
