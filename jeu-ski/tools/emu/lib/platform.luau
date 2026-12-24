@@ -1045,6 +1045,35 @@ return function(E, H)
 	function MkControl:close(prompt): boolean
 		return settle(self.w, prompt, false, "closed")
 	end
+	-- Réglage à chaud (policy, order, receiptDelay, trueTtl…).
+	function MkControl:set(key: string, value)
+		self.ms.cfg = table.clone(self.ms.cfg)
+		self.ms.cfg[key] = value
+	end
+	-- Roblox représente un reçu DÉJÀ traité (rejeu) : le callback est rappelé avec le même reçu. Retour : nom de la décision
+	-- (« PurchaseGranted », « NotProcessedYet », « error »). N'acquitte rien : seul le résultat du jeu est observé.
+	function MkControl:replay(receipt): string
+		local w = self.w
+		local cb = rawget(w.server:service("MarketplaceService"), "_cb").ProcessReceipt
+		local out = nil
+		serverThread(w, function()
+			local ok, decision = pcall(cb, {
+				PurchaseId = receipt.PurchaseId,
+				PlayerId = receipt.PlayerId,
+				ProductId = receipt.ProductId,
+				PlaceIdWherePurchased = receipt.PlaceIdWherePurchased,
+				CurrencySpent = receipt.CurrencySpent,
+				CurrencyType = Enum.CurrencyType.Robux,
+				ProductPurchaseChannel = Enum.ProductPurchaseChannel.InExperience,
+			})
+			out = if not ok then "error : " .. tostring(decision) elseif decision == Enum.ProductPurchaseDecision.PurchaseGranted then "PurchaseGranted" else "NotProcessedYet"
+		end)
+		local deadline = w.now + 120
+		while out == nil and w.now < deadline do
+			w:step()
+		end
+		return out or "délai dépassé"
+	end
 	function MkControl:setPolicy(policy: string)
 		self.ms.cfg = table.clone(self.ms.cfg)
 		self.ms.cfg.policy = policy

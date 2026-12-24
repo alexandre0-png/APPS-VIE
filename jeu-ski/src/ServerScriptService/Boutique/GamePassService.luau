@@ -68,9 +68,12 @@ function GamePassService.ownsFresh(player: Player, key: string): boolean?
 end
 
 -- Accorde (idempotent) les objets des passes possédés : appelé au chargement et après un achat.
+-- CHAQUE passe est interrogé, même sans objets : l'écran des produits ne lit que le cache (cachedOwns), un passe sans objets
+-- (Double progression) y restait « non possédé » après une reconnexion tant qu'aucune récompense n'avait été calculée.
 function GamePassService.syncItems(player: Player)
 	for key, pass in Products.GamePasses do
-		if pass.items and core:owns(player.UserId, key) == true then
+		local owned = core:owns(player.UserId, key) == true
+		if owned and pass.items then
 			deps_.inventory.grantMany(player, pass.items)
 		end
 	end
