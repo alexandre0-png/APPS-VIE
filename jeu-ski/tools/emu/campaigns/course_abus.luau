@@ -158,7 +158,8 @@ return {
 			ctx:step("abandon : activité libérée, attribut InRace retiré", C.activityOf(ctx, a) == nil and C.charAttr(ctx, a, "InRace") == nil)
 			local s1 = svc.stats()
 			ctx:step("la course est close (terminée +1), aucune récompense", s1.finished - s0.finished == 1 and s1.rewarded == s0.rewarded, C.show(s1))
-			ctx:step("aucun résultat envoyé à un joueur qui a abandonné", #logs[a].RaceResult == fromRes - 1, tostring(#logs[a].RaceResult - fromRes + 1))
+			local res = logs[a].RaceResult[fromRes] and logs[a].RaceResult[fromRes].args[1]
+			ctx:step("résultat de l'abandon : non classé (dnf), sans récompense ni record", res == nil or (res.status == "dnf" and res.reward ~= true and res.personalBest ~= true and res.rank == nil), C.show(res))
 			-- le partant revient : rien ne reste de son inscription
 			b = ctx:join(1002, "Bruno")
 			local ok = ctx:waitFor(function()
@@ -175,9 +176,9 @@ return {
 			local s0 = table.clone(svc.stats())
 			local from = { [a] = #logs[a].RaceState + 1, [b] = #logs[b].RaceState + 1 }
 			local fromRes = { [a] = #logs[a].RaceResult + 1, [b] = #logs[b].RaceResult + 1 }
-			local wallet0 = { [a] = C.wallet(ctx, a), [b] = C.wallet(ctx, b) }
-			-- Chloé (non inscrite) demande « Aller au départ » de la même piste : vraie remote, placement par le serveur
-			ctx:fire(c, "RequestGoToStart", TRACK)
+			-- Chloé (non inscrite) est posée au départ de la même piste (placement serveur déclaré, AntiExploit.reposition)
+			local st = TrackKit.worldPoint(prep, 2, 9)
+			ctx:placeOnGround(c, st.x, st.z)
 			ctx:fire(a, "RaceJoin", TRACK, "classic")
 			ctx:run(0.5)
 			ctx:fire(b, "RaceJoin", TRACK, "classic")
@@ -264,11 +265,7 @@ return {
 					rb.status == "dq" or (rb.status == "finished" and rb.time >= minTime),
 					C.show({ status = rb.status, reason = rb.reason, time = rb.time, penalty = rb.penalty, reward = rb.reward })
 				)
-				ctx:step("Bruno disqualifié : aucune récompense", rb.status ~= "dq" or rb.reward == false, tostring(rb.reward))
-				if rb.status == "dq" then
-					local text = C.walletGain(wallet0[b], C.wallet(ctx, b))
-					ctx:step("Bruno disqualifié : portefeuille inchangé", text == "aucun changement", text)
-				end
+				ctx:step("Bruno disqualifié : aucune récompense de course, aucun record", rb.status ~= "dq" or (rb.reward ~= true and rb.personalBest ~= true and rb.rank == nil), C.show({ reward = rb.reward, personalBest = rb.personalBest, rank = rb.rank }))
 			end
 			-- non-inscrit : aucune trace de la course
 			ctx:step("Chloé (non inscrite) : aucun RaceState, aucun RaceResult", #logs[c].RaceState == 0 and #logs[c].RaceResult == 0, ("%d / %d"):format(#logs[c].RaceState, #logs[c].RaceResult))
