@@ -44,6 +44,13 @@ function SeasonPassService.hasPremium(player: Player): boolean
 	return state ~= nil and state.premium == true
 end
 
+-- Saison courante de CE serveur déjà clôturée pour ce joueur (serveur d'une ancienne version après une bascule de saison) :
+-- le Season Pass ne doit plus lui être vendu ici.
+function SeasonPassService.isClosed(player: Player): boolean
+	local state = readState(player)
+	return state ~= nil and state.closed == true
+end
+
 -- Activation de la piste premium (appelée par ProcessReceipt dans la même mutation mémoire que le reçu). Idempotent.
 function SeasonPassService.unlockPremium(player: Player)
 	local ok, result = mutate(player, function(state)

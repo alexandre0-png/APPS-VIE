@@ -123,6 +123,38 @@ function B.invoke(ctx, pl, remoteName: string, ...)
 	end, 60)
 end
 
+-- Deux appels de la même RemoteFunction dans la même image (double clic, client qui rejoue une requête). Retour : r1, r2.
+function B.invokeTwice(ctx, pl, remoteName: string, ...)
+	local args = table.pack(...)
+	local results, done = {}, 0
+	for n = 1, 2 do
+		ctx.w:resume(ctx.w:newThread(function()
+			local Remotes = E.require(pl.peer, child(pl.peer.services.ReplicatedStorage, "Remotes", "Client"))
+			results[n] = Remotes.get(remoteName):InvokeServer(table.unpack(args, 1, args.n))
+			done += 1
+		end, { peer = pl.peer }))
+	end
+	ctx:waitFor(function()
+		return done == 2
+	end, 30)
+	return results[1], results[2]
+end
+
+-- Minuit UTC suivant l'heure du monde (secondes Unix).
+function B.nextMidnight(ctx): number
+	return (math.floor(B.unix(ctx) / B.DAY) + 1) * B.DAY
+end
+
+-- Jour de la semaine ISO (1 = lundi … 7 = dimanche) de l'heure du monde.
+function B.weekday(ctx): number
+	return (math.floor(B.unix(ctx) / B.DAY) + 3) % 7 + 1
+end
+
+-- Date lisible de l'heure du monde (UTC).
+function B.date(ctx): string
+	return os.date("!%a %Y-%m-%d %H:%M", math.floor(B.unix(ctx)))
+end
+
 -- Profil chargé côté serveur (lecture seule : PlayerData.get renvoie une copie). section : "wallet", "inventory"…
 function B.profile(ctx, pl, section: string?)
 	local PlayerData = ctx:smod("ServerScriptService", "PlayerData")
