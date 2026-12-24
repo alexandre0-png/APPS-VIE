@@ -268,49 +268,109 @@ return function(E)
 		{ "RightLowerLeg", { 1, 1.2, 1 }, "RightUpperLeg", "RightKnee", -2.3 },
 		{ "RightFoot", { 1, 0.3, 1 }, "RightLowerLeg", "RightAnkle", -2.9 },
 	}
+	-- R6 (documentation Roblox, « Avatar character specifications ») : 6 pièces + HumanoidRootPart ; RootJoint est dans
+	-- HumanoidRootPart, les 5 autres Motor6D dans Torso. C0 / C1 : valeurs classiques du rig R6 (repères tournés), citées de
+	-- mémoire : incertitude notée dans le rapport (elles ne servent qu'aux scripts qui lisent C0, ex. Emotes/EmoteRig).
 	local R6 = {
 		{ "HumanoidRootPart", { 2, 2, 1 }, nil, nil, 0 },
 		{ "Torso", { 2, 2, 1 }, "HumanoidRootPart", "RootJoint", 0, "HumanoidRootPart" },
 		{ "Head", { 2, 1, 1 }, "Torso", "Neck", 1.5, "Torso" },
-		{ "Left Arm", { 1, 2, 1 }, "Torso", "Left Shoulder", 0, "Torso" },
-		{ "Right Arm", { 1, 2, 1 }, "Torso", "Right Shoulder", 0, "Torso" },
-		{ "Left Leg", { 1, 2, 1 }, "Torso", "Left Hip", -2, "Torso" },
-		{ "Right Leg", { 1, 2, 1 }, "Torso", "Right Hip", -2, "Torso" },
+		{ "Left Arm", { 1, 2, 1 }, "Torso", "Left Shoulder", 0, "Torso", -1.5 },
+		{ "Right Arm", { 1, 2, 1 }, "Torso", "Right Shoulder", 0, "Torso", 1.5 },
+		{ "Left Leg", { 1, 2, 1 }, "Torso", "Left Hip", -2, "Torso", -0.5 },
+		{ "Right Leg", { 1, 2, 1 }, "Torso", "Right Hip", -2, "Torso", 0.5 },
 	}
+	local R6_JOINT = {
+		RootJoint = { { 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0 }, { 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0 } },
+		Neck = { { 0, 1, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0 }, { 0, -0.5, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0 } },
+		["Left Shoulder"] = { { -1, 0.5, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0 }, { 0.5, 0.5, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0 } },
+		["Right Shoulder"] = { { 1, 0.5, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0 }, { -0.5, 0.5, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0 } },
+		["Left Hip"] = { { -1, -1, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0 }, { -0.5, 1, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0 } },
+		["Right Hip"] = { { 1, -1, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0 }, { 0.5, 1, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0 } },
+	}
+	-- Décalage latéral des membres du R15 (bras ±1,5 ; jambes ±0,5), pour que la pose de repos ne soit pas dégénérée.
+	local R15_X = { Left = -1, Right = 1 }
+	local function sideX(name: string): number
+		local side = if string.sub(name, 1, 4) == "Left" then "Left" elseif string.sub(name, 1, 5) == "Right" then "Right" else nil
+		if not side then
+			return 0
+		end
+		local limb = string.find(name, "Arm", 1, true) or string.find(name, "Hand", 1, true)
+		return R15_X[side] * (if limb then 1.5 else 0.5)
+	end
 	E.HIP = 3 -- hauteur du centre du HumanoidRootPart au-dessus du sol
 
+	-- Variantes d'avatar (option par client `rig`, sinon option du monde, sinon R15) :
+	--   "R15"             : rig complet (15 pièces + HumanoidRootPart, 15 Motor6D dont « Root » dans LowerTorso) ;
+	--   "R6"              : 6 pièces, Motor6D « RootJoint » dans HumanoidRootPart, Humanoid.RigType = R6 ;
+	--   "R15-sans-root"   : R15 dont LowerTorso est soudé à la racine par un Weld (aucun Motor6D « Root ») ;
+	--   "R15-sans-bassin" : R15 sans LowerTorso (ni Root, ni Waist ; hanches et torse rattachés à la racine).
+	-- Les deux dernières ne sont pas des avatars Roblox standards : elles servent à éprouver les replis du jeu.
+	local function rigOf(peer, player): string
+		local copts = rawget(player, "_copts")
+		return (copts and copts.rig) or peer.world.opts.rig or "R15"
+	end
+	E.rigOf = rigOf
+
 	local function buildCharacter(peer, player, pos)
-		local w = peer.world
-		local rig = if w.opts.rig == "R6" then R6 else R15
+		local kind = rigOf(peer, player)
+		local r6 = kind == "R6"
+		local rig = if r6 then R6 else R15
 		local model = rawNew(peer, "Model")
 		P(model).Name = P(player).Name
 		local parts = {}
 		for _, def in rig do
-			local part = rawNew(peer, if def[1] == "HumanoidRootPart" or rig == R6 then "Part" else "MeshPart")
+			local name = def[1]
+			if kind == "R15-sans-bassin" and name == "LowerTorso" then
+				continue
+			end
+			local part = rawNew(peer, if name == "HumanoidRootPart" or r6 then "Part" else "MeshPart")
 			local pp = P(part)
-			pp.Name = def[1]
+			pp.Name = name
 			pp.Size = Vector3.new(def[2][1], def[2][2], def[2][3])
-			pp.CFrame = CFrame.new(pos + Vector3.new(0, def[5], 0))
-			pp.CanCollide = def[1] == "HumanoidRootPart" or def[1] == "UpperTorso" or def[1] == "LowerTorso" or def[1] == "Torso" or def[1] == "Head"
-			if def[1] == "HumanoidRootPart" then
+			pp.CFrame = CFrame.new(pos + Vector3.new(def[7] or sideX(name), def[5], 0))
+			pp.CanCollide = name == "HumanoidRootPart" or name == "UpperTorso" or name == "LowerTorso" or name == "Torso" or name == "Head"
+			if name == "HumanoidRootPart" then
 				pp.Transparency = 1
 			end
-			parts[def[1]] = part
+			parts[name] = part
 			rawset(part, "_par", model)
 			table.insert(rawget(model, "_ch"), part)
-			if def[3] then
-				local motor = rawNew(peer, "Motor6D")
-				P(motor).Name = def[4]
-				P(motor).Part0 = parts[def[3]]
-				P(motor).Part1 = part
+			local parentName, jointName = def[3], def[4]
+			if parentName then
+				local jointClass = "Motor6D"
+				if kind == "R15-sans-root" and jointName == "Root" then
+					jointClass, jointName = "Weld", "RootWeld"
+				elseif kind == "R15-sans-bassin" then
+					if jointName == "Waist" then
+						jointClass, jointName, parentName = "Weld", "RootWeld", "HumanoidRootPart"
+					elseif parentName == "LowerTorso" then
+						parentName = "UpperTorso"
+					end
+				end
+				local parent = parts[parentName]
+				local motor = rawNew(peer, jointClass)
+				local mp = P(motor)
+				mp.Name = jointName
+				mp.Part0 = parent
+				mp.Part1 = part
+				local j6 = r6 and R6_JOINT[jointName]
+				if j6 then
+					mp.C0 = CFrame.new(table.unpack(j6[1]))
+					mp.C1 = CFrame.new(table.unpack(j6[2]))
+				else
+					-- repos : C0 = position relative des centres, C1 = identité (Part1 = Part0 * C0 * Transform * C1⁻¹)
+					mp.C0 = P(parent).CFrame:ToObjectSpace(pp.CFrame)
+					mp.C1 = CFrame.new(0, 0, 0)
+				end
 				local holder = if def[6] then parts[def[6]] else part
 				rawset(motor, "_par", holder)
 				table.insert(rawget(holder, "_ch"), motor)
 			end
 		end
 		local hum = rawNew(peer, "Humanoid")
-		P(hum).RigType = if rig == R6 then Enum.HumanoidRigType.R6 else Enum.HumanoidRigType.R15
-		P(hum).HipHeight = if rig == R6 then 0 else 2
+		P(hum).RigType = if r6 then Enum.HumanoidRigType.R6 else Enum.HumanoidRigType.R15
+		P(hum).HipHeight = if r6 then 0 else 2
 		P(hum).Health = 100
 		rawset(hum, "_par", model)
 		table.insert(rawget(model, "_ch"), hum)
@@ -325,7 +385,179 @@ return function(E)
 		P(model).PrimaryPart = parts.HumanoidRootPart
 		P(model).ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 		rawset(model, "_character", player)
+		rawset(model, "_rigKind", kind)
 		return model
+	end
+
+	-- Assemblage : les pièces reliées à la racine par Motor6D / Weld / WeldConstraint la suivent.
+	--   Part1.CFrame = Part0.CFrame * C0 * Transform * C1⁻¹   (Motor6D ; Weld : sans Transform ; WeldConstraint : écart figé).
+	-- Roblox le fait dans son solveur à chaque pas ; ici une fois par image, pour les personnages dont la racine ou une
+	-- articulation a été écrite (`_poseDirty`). Motor6D.Transform n'est pas répliqué : côté serveur les articulations restent
+	-- au repos. useTransform = false : pose de repos (serveur).
+	local JOINT = { Motor6D = true, Weld = true, WeldConstraint = true, Motor = true }
+	function E.solveCharacter(peer, model, useTransform: boolean)
+		local root = I.FindFirstChild(model, "HumanoidRootPart")
+		if not root then
+			return 0
+		end
+		local joints = {}
+		E.forDescendants(model, function(d)
+			local cls = rawget(d, "_c")
+			if JOINT[cls] and P(d).Enabled ~= false then
+				local p0, p1 = P(d).Part0, P(d).Part1
+				if p0 and p1 and not rawget(p0, "_destroyed") and not rawget(p1, "_destroyed") then
+					if cls == "WeldConstraint" and rawget(d, "_rel") == nil then
+						rawset(d, "_rel", E.partCF(p0):ToObjectSpace(E.partCF(p1)))
+					end
+					table.insert(joints, d)
+				end
+			end
+		end)
+		local done = { [root] = true }
+		local moved = 0
+		local progress = true
+		while progress do
+			progress = false
+			for _, j in joints do
+				local jp = P(j)
+				local p0, p1 = jp.Part0, jp.Part1
+				local from, to, forward
+				if done[p0] and not done[p1] then
+					from, to, forward = p0, p1, true
+				elseif done[p1] and not done[p0] then
+					from, to, forward = p1, p0, false
+				end
+				if to then
+					local rel
+					if rawget(j, "_c") == "WeldConstraint" then
+						rel = rawget(j, "_rel")
+					else
+						local c0, c1 = jp.C0 or CFrame.new(0, 0, 0), jp.C1 or CFrame.new(0, 0, 0)
+						local tr = if useTransform and rawget(j, "_c") == "Motor6D" then jp.Transform else nil
+						rel = if tr then c0 * tr * c1:Inverse() else c0 * c1:Inverse()
+					end
+					local cf = if forward then E.partCF(from) * rel else E.partCF(from) * rel:Inverse()
+					P(to).CFrame = cf
+					if rawget(to, "_inWs") then
+						E.indexPart(peer, to)
+						if peer.kind == "server" then
+							E.streamIndex(peer, to, true)
+						end
+					end
+					done[to] = true
+					moved += 1
+					progress = true
+				end
+			end
+		end
+		return moved
+	end
+
+	-- Marque le personnage d'une racine ou d'une articulation qui vient d'être écrite.
+	local function markPose(inst)
+		local cur = rawget(inst, "_par")
+		for _ = 1, 3 do
+			if not cur then
+				return
+			end
+			if rawget(cur, "_c") == "Model" then
+				if rawget(cur, "_character") or I.FindFirstChildOfClass(cur, "Humanoid") then
+					rawset(cur, "_poseDirty", true)
+				end
+				return
+			end
+			cur = rawget(cur, "_par")
+		end
+	end
+	E.markPose = markPose
+	for _, k in { "CFrame", "Position", "Orientation" } do
+		local prev = SET[k]
+		SET[k] = function(self, v)
+			local handled = prev(self, v)
+			if handled and P(self).Name == "HumanoidRootPart" then
+				markPose(self)
+			end
+			return handled
+		end
+	end
+	for _, k in { "Transform", "C0", "C1" } do
+		SET[k] = function(self)
+			if rawget(self, "_c") == "Motor6D" or rawget(self, "_c") == "Weld" then
+				markPose(self)
+			end
+			return false
+		end
+	end
+
+	-- Résout, en fin d'image, les personnages marqués : copie du client propriétaire (avec ses Transform), copie serveur (repos),
+	-- puis copies des AUTRES clients (la racine pilotée par le propriétaire leur parvient par la réplication de la physique ;
+	-- modélisée ici sans latence ; chacun y applique ses propres Transform, qui ne sont pas répliqués).
+	function E.solveDirtyCharacters(w)
+		for _, client in w.clients do
+			local sp = client.player
+			local schar = P(sp).Character
+			if schar and not rawget(schar, "_destroyed") then
+				local cchar = client.map[schar]
+				local moved = rawget(schar, "_poseDirty") or (cchar and rawget(cchar, "_poseDirty"))
+				if moved then
+					rawset(schar, "_poseDirty", nil)
+					E.solveCharacter(w.server, schar, false)
+					if cchar and not rawget(cchar, "_destroyed") then
+						rawset(cchar, "_poseDirty", nil)
+						E.solveCharacter(client.peer, cchar, true)
+					end
+				end
+				local sroot = I.FindFirstChild(schar, "HumanoidRootPart")
+				for _, other in w.clients do
+					if other ~= client then
+						local ochar = other.map[schar]
+						if ochar and not rawget(ochar, "_destroyed") and (moved or rawget(ochar, "_poseDirty")) then
+							rawset(ochar, "_poseDirty", nil)
+							local oroot = sroot and other.map[sroot]
+							if oroot then
+								P(oroot).CFrame = P(sroot).CFrame
+								if rawget(oroot, "_inWs") then
+									E.indexPart(other.peer, oroot)
+								end
+							end
+							E.solveCharacter(other.peer, ochar, true)
+						end
+					end
+				end
+			end
+		end
+	end
+
+	-- Mort d'un personnage (documentation Roblox : Humanoid.Died, Humanoid.BreakJointsOnDeath, Players.RespawnTime,
+	-- Players.CharacterAutoLoads). À Health = 0 : Died est tiré (services.luau), les articulations sont rompues si
+	-- BreakJointsOnDeath (défaut true ; modélisé par la destruction des Motor6D : incertitude notée), puis, seulement si
+	-- CharacterAutoLoads est vrai, le personnage est rechargé après RespawnTime secondes (défaut 5). Avec
+	-- CharacterAutoLoads = false (cas de ce jeu) Roblox ne fait RIEN de plus : c'est au jeu d'appeler LoadCharacter.
+	function E.armDeath(peer, player, model)
+		local w = peer.world
+		local hum = I.FindFirstChildOfClass(model, "Humanoid")
+		if not hum then
+			return
+		end
+		rawset(hum, "_onDied", function()
+			w.deaths = w.deaths or {}
+			table.insert(w.deaths, { t = w.now, player = P(player).Name })
+			if hum.BreakJointsOnDeath ~= false then
+				for _, d in I.GetDescendants(model) do
+					if rawget(d, "_c") == "Motor6D" then
+						E.destroy(d)
+					end
+				end
+			end
+			local players = peer.services.Players
+			if players.CharacterAutoLoads == true then
+				w.task.delay(players.RespawnTime or 5, function()
+					if rawget(player, "_par") ~= nil and P(player).Character == model then
+						player:LoadCharacter()
+					end
+				end)
+			end
+		end)
 	end
 
 	local function pickSpawn(peer)
@@ -370,6 +602,8 @@ return function(E)
 		end
 		local model = buildCharacter(peer, self, pos)
 		rawset(self, "_spawnedAt", { t = w.now, pos = pos, spawn = spawn and fullName(spawn) or nil })
+		rawset(self, "_spawnCount", (rawget(self, "_spawnCount") or 0) + 1)
+		E.armDeath(peer, self, model)
 		setParent(model, peer.services.Workspace)
 		for _, d in I.GetDescendants(model) do
 			if isA(d, "BasePart") then
@@ -772,6 +1006,9 @@ return function(E)
 			local k = op.k
 			if k == "CFrame" and isA(c, "BasePart") then
 				P(c).CFrame = v
+				if P(c).Name == "HumanoidRootPart" then
+					E.markPose(c)
+				end
 				E.fireChanged(c, "CFrame")
 				E.fireChanged(c, "Position")
 				if self.peer.onMoved then
@@ -780,9 +1017,17 @@ return function(E)
 			elseif k == "Position" or k == "Orientation" or k == "Rotation" then
 				-- dérivés de CFrame : déjà couverts
 			elseif k == "Character" then
+				local oldChar = P(c).Character
+				if oldChar ~= nil and oldChar ~= v and not rawget(oldChar, "_removingFired") then
+					rawset(oldChar, "_removingFired", true)
+					c.CharacterRemoving:_fire(oldChar)
+				end
 				P(c).Character = v
 				E.fireChanged(c, "Character")
 				if v then
+					if c == self.peer.localPlayer then
+						E.resetGuiOnSpawn(self.peer, oldChar ~= nil)
+					end
 					c.CharacterAdded:_fire(v)
 				end
 			elseif k == "Health" and isA(c, "Humanoid") then
@@ -818,6 +1063,13 @@ return function(E)
 				E.removeTag(c, op.k)
 			end
 		elseif kind == "remove" then
+			-- personnage d'un joueur : CharacterRemoving est tiré chez le client juste AVANT le retrait (documentation Roblox)
+			local owner = rawget(c, "_c") == "Model" and rawget(s, "_character")
+			local cowner = owner and self.map[owner]
+			if cowner and P(cowner).Character == c and not rawget(c, "_removingFired") then
+				rawset(c, "_removingFired", true)
+				cowner.CharacterRemoving:_fire(c)
+			end
 			self.map[s] = nil
 			self.rev[c] = nil
 			local function forget(si)
@@ -839,6 +1091,38 @@ return function(E)
 			end
 		end
 		self.applying = false
+	end
+
+	-- Réapparition côté client (documentation Roblox, LayerCollector.ResetOnSpawn et StarterGui.ResetPlayerGuiOnSpawn) :
+	-- les LayerCollector de PlayerGui dont ResetOnSpawn est vrai (défaut) sont détruits ; ceux qui viennent de StarterGui y sont
+	-- copiés de nouveau. Une interface créée par script avec ResetOnSpawn laissé à vrai disparaît donc à la réapparition.
+	-- Incertitude : le moment exact (avant CharacterAdded) n'est pas documenté ; le résultat (interface détruite) l'est.
+	function E.resetGuiOnSpawn(peer, respawn: boolean)
+		local lp = peer.localPlayer
+		local pg = lp and I.FindFirstChild(lp, "PlayerGui")
+		if not pg or not respawn then
+			return
+		end
+		local sg = peer.services.StarterGui
+		if sg and sg.ResetPlayerGuiOnSpawn == false then
+			return
+		end
+		for _, g in table.clone(rawget(pg, "_ch")) do
+			if isA(g, "LayerCollector") and g.ResetOnSpawn ~= false then
+				peer.world:note("ScreenGui détruit à la réapparition (ResetOnSpawn = true)", fullName(g))
+				E.destroy(g)
+			end
+		end
+		if sg then
+			for _, g in rawget(sg, "_ch") do
+				if isA(g, "LayerCollector") and g.ResetOnSpawn ~= false then
+					local copy = I.Clone(g)
+					if copy then
+						setParent(copy, pg)
+					end
+				end
+			end
+		end
 	end
 
 	function Client:pump()
@@ -979,6 +1263,7 @@ return function(E)
 		pp.AccountAge = 400
 		pp.LocaleId = copts.locale or "fr-fr"
 		pp.MembershipType = Enum.MembershipType.None
+		rawset(sp, "_copts", copts)
 		for _, cls in { "PlayerGui", "Backpack", "StarterGear" } do
 			local child = rawNew(server, cls)
 			rawset(child, "_par", sp)
@@ -990,6 +1275,14 @@ return function(E)
 		E.setupPeerHooks(peer)
 		peer.viewport = copts.viewport or Vector2.new(1280, 720)
 		peer.touch = copts.touch == true
+		-- Profil de périphérique (tools/emu/services.luau, « Entrées ») : clavier-souris par défaut ; touch = tactile sans clavier ;
+		-- gamepad = manette 1 branchée (en plus du clavier, sauf keyboard = false).
+		peer.gamepad = copts.gamepad == true
+		peer.keyboard = if copts.keyboard ~= nil then copts.keyboard == true else copts.touch ~= true
+		peer.tenFoot = copts.tenFoot == true
+		peer.guiInset = copts.guiInset -- Vector2 : hauteur de la barre supérieure (défaut 58 ; documentation GuiService:GetGuiInset)
+		peer.safeInset = copts.safeInset -- { left, top, right, bottom } en pixels : encoche / coins arrondis (zone sûre)
+		E.setupInput(peer)
 		peer.joinedAt = w.now
 		for _, n in
 			{
@@ -1227,6 +1520,11 @@ return function(E)
 		server.services.Players.PlayerRemoving:_fire(sp)
 		local char = P(sp).Character
 		if char then
+			-- le personnage d'un joueur qui part est retiré : CharacterRemoving est tiré aussi dans ce cas (ordre exact par
+			-- rapport à PlayerRemoving non documenté : incertitude notée)
+			if not rawget(char, "_destroyed") then
+				sp.CharacterRemoving:_fire(char)
+			end
 			E.destroy(char)
 		end
 		w.task.defer(function()
