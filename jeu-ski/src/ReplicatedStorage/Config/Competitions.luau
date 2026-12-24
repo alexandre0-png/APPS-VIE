@@ -61,6 +61,7 @@ Competitions.Race = {
 	-- Départ
 	FalseStartDistance = 6, -- studs parcourus avant le signal = faux départ
 	FalseStartPenalty = 2, -- secondes ajoutées
+	StartSettleSeconds = 1.5, -- après le placement sur la ligne : délai pendant lequel l'ancienne position renvoyée par le client (latence) n'est pas un faux départ
 
 	-- Points de contrôle et portes
 	CheckpointRadius = 12, -- rayon par défaut si la piste n'en précise pas
