@@ -22,7 +22,7 @@ Pages « careers », « internship », « work with us », « lavora con noi » 
 1. Lis les messages envoyés, les réponses et les échecs de livraison. Jamais deux candidatures à la même entreprise.
 2. L'adresse doit être publiée sur une page de l'entreprise que tu as ouverte. Jamais d'adresse devinée. Préfère l'adresse de recrutement ; respecte l'objet ou les consignes demandés.
 3. Chaque lettre cite un fait vérifié sur l'entreprise, une mission précise et ce que le profil lui apporte. Deux entreprises ne reçoivent jamais le même paragraphe d'ouverture.
-4. N'affirme rien qui ne figure pas au profil : aucun niveau de langue, diplôme ou expérience inventé. Écris en anglais.
+4. N'affirme rien qui ne figure pas au profil : aucun niveau de langue, diplôme ou expérience inventé. Écris en anglais. Demande toujours une réponse par mail avant tout appel, pour fixer un horaire.
 5. PDF : `python3 stages/generer.py profil.json entreprises.json sortie/`. Vérifie une page par document et le bon nom d'entreprise avant l'envoi.
 6. Dix envois par jour au maximum, un destinataire par mail, jours ouvrés seulement.
 7. Au moindre doute (offre ambiguë, exigence non remplie, société difficile à identifier) : brouillon et signalement.
