@@ -187,6 +187,7 @@ function M.new(opts)
 			streamAcc = 0
 		end
 		M.physics(w, dt)
+		E.solveDirtyCharacters(w) -- les pièces suivent la racine et les articulations écrites pendant l'image
 		for _, c in w.clients do
 			if tick then
 				c:streamTick()
@@ -230,6 +231,17 @@ function M.physics(w, dt)
 		local char = P(pl).Character
 		local hrp = char and I.FindFirstChild(char, "HumanoidRootPart")
 		local driven = rawget(pl, "_clientMovedAt")
+		-- Sous FallenPartsDestroyHeight, Roblox détruit les pièces : un personnage qui y passe meurt, quel que soit celui qui le
+		-- déplace (physique de l'émulateur ou client propriétaire). Modélisé par Health = 0, une seule fois par personnage.
+		if hrp and not rawget(char, "_fellOut") and E.partCF(hrp).Position.Y < (server.services.Workspace.FallenPartsDestroyHeight or -500) then
+			rawset(char, "_fellOut", true)
+			w:note("personnage tombé sous FallenPartsDestroyHeight (chute dans le vide)", ("%s, apparu à %s"):format(P(pl).Name, tostring(rawget(pl, "_spawnedAt") and rawget(pl, "_spawnedAt").pos)))
+			local hum = I.FindFirstChildOfClass(char, "Humanoid")
+			if hum then
+				hum.Health = 0
+			end
+			rawset(char, "_emuHeld", true)
+		end
 		if hrp and not P(hrp).Anchored and not rawget(char, "_emuHeld") and not (driven and w.now - driven < 0.25) then
 			local cf = E.partCF(hrp)
 			local pos = cf.Position
@@ -262,17 +274,6 @@ function M.physics(w, dt)
 				end
 				st.fell += pos.Y - ny
 				M.setCharacterCFrame(w, pl, CFrame.new(pos.X, ny, pos.Z) * (cf - cf.Position))
-				if ny < (server.services.Workspace.FallenPartsDestroyHeight or -500) then
-					w:note(
-						"personnage tombé sous FallenPartsDestroyHeight (chute dans le vide)",
-						("%s, apparu à %s"):format(P(pl).Name, tostring(rawget(pl, "_spawnedAt") and rawget(pl, "_spawnedAt").pos))
-					)
-					local hum = I.FindFirstChildOfClass(char, "Humanoid")
-					if hum then
-						hum.Health = 0
-					end
-					rawset(char, "_emuHeld", true)
-				end
 			end
 		end
 	end
@@ -403,9 +404,8 @@ end
 
 -- Touche du clavier tenue ou relâchée chez le client (UserInputService:IsKeyDown).
 function M.setKey(client, keyName: string, down: boolean)
-	local peer = client.peer
-	peer.keysDown = peer.keysDown or {}
-	peer.keysDown[keyName] = down or nil
+	-- passe par le périphérique émulé : IsKeyDown ET InputBegan / InputEnded, actions de ContextActionService comprises
+	E.Input.key(client.peer, keyName, down == true)
 end
 
 function M.addPlayer(w, userId: number, name: string, copts)

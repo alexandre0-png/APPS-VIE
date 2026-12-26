@@ -577,6 +577,10 @@ GlisseConfig.freestyle = {
 	minAirSamples = 5, -- échantillons en l'air minimum pour valider une phase (ajustement parabolique)
 	gravityTolerance = 0.2, -- accélération verticale ajustée = -gravité ± 20 % (vol long à gravité réduite refusé)
 	fitMaxResidual = 1.5, -- studs : écart max d'un échantillon à la parabole ajustée
+	-- vol à la vitesse plafond (world.maxSpeed) : la gravité apparente tombe à G·cos²(pente de la trajectoire) ; la borne basse
+	-- suit, pour les tronçons descendants parcourus à au moins capSpeedShare × maxSpeed, dans la limite de capReliefMax
+	capSpeedShare = 0.85,
+	capReliefMax = 0.5,
 	spinRateTolerance = 0.25, -- vitesse de rotation max = (airSpinRate + airYawRate) × 1,25
 	maxAirTime = 4, -- s : au-delà, phase rejetée
 	idleEndSeconds = 3, -- hors de la zone pendant ce temps -> fin de session
