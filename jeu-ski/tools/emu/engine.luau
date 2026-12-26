@@ -329,6 +329,33 @@ function World:runUntil(cond: () -> boolean, maxSeconds: number): boolean
 	return cond()
 end
 
+-- Saut d'horloge : avance de `seconds` en temps virtuel SANS simuler chaque image (heures, jours, semaines). Le temps avance par
+-- pas de `step` secondes (défaut : seconds / 240, jamais moins d'une image). À chaque pas : les minuteries dues sont exécutées
+-- (un thread qui se rendort n'est repris qu'au pas suivant), puis UNE image ordinaire est jouée de chaque côté (dt habituel :
+-- aucun gestionnaire d'image ne reçoit un dt géant). os.time, os.date, os.clock, tick, time, DateTime.now et
+-- workspace:GetServerTimeNow lisent tous `now` : ils restent cohérents entre eux pendant et après le saut.
+-- Limite : une boucle « task.wait(5) » tourne une fois par pas, pas une fois toutes les 5 s ; un cumul de dt d'images sous-compte
+-- le temps sauté. Tout ce qui se décide sur l'horloge (minuit UTC, lundi, fin de saison, expiration) est exact.
+function World:jump(seconds: number, step: number?)
+	local target = self.now + seconds
+	local stride = math.max(step or seconds / 240, self.dt)
+	self.jumped = (self.jumped or 0) + seconds
+	while self.now < target - 1e-9 do
+		self.frame += 1
+		self.now = math.min(target, self.now + stride)
+		self:runDue()
+		for _, peer in self.peers do
+			if peer.active then
+				peer:frame(self.dt)
+			end
+		end
+		if self.afterFrame then
+			self.afterFrame(self.dt)
+		end
+		self:flushDeferred()
+	end
+end
+
 ----------------------------------------------------------------------------------------------------------------------
 -- Signaux
 ----------------------------------------------------------------------------------------------------------------------

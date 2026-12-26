@@ -891,7 +891,8 @@ return function(E)
 	end
 	GET.JobId = function(self)
 		-- En Studio : chaîne vide. En ligne : GUID.
-		return (if W(self).opts.studio == false then "00000000-0000-4000-8000-000000000001" else ""), true
+		-- opts.jobId : deux mondes sur la même plateforme sont deux serveurs, chacun avec son identifiant.
+		return (if W(self).opts.studio == false then (W(self).opts.jobId or "00000000-0000-4000-8000-000000000001") else ""), true
 	end
 	GET.CreatorId = function(self)
 		return W(self).opts.creatorId or 0, true

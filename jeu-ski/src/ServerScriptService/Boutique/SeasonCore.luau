@@ -23,6 +23,8 @@ end
 
 local MAX_PENDING = 300 -- récompenses de saisons passées en attente (bornées : profil sain même si config hostile)
 local MAX_HISTORY = 12
+local MAX_PARKED = 3 -- saisons inconnues de ce serveur mises de côté (voir normalize)
+local PARKED_FIELDS = { "points", "premium", "claimedFree", "claimedPremium", "day", "dayPoints" }
 
 local function countKeys(t): number
 	local n = 0
@@ -50,7 +52,13 @@ function SeasonCore:settle(state)
 	local points = type(state.points) == "number" and state.points or 0
 	if def then
 		local reached = math.min(def.tiers, math.floor(points / def.pointsPerTier))
-		state.history[oldId] = { tier = reached, premium = state.premium == true }
+		-- Un historique déjà écrit n'est jamais dégradé (retour d'un ancien serveur où cette saison était repartie de zéro).
+		local prev = state.history[oldId]
+		if type(prev) == "table" and type(prev.tier) == "number" and prev.tier >= reached then
+			prev.premium = prev.premium == true or state.premium == true
+		else
+			state.history[oldId] = { tier = reached, premium = state.premium == true }
+		end
 		local claimedFree = type(state.claimedFree) == "table" and state.claimedFree or {}
 		local claimedPremium = type(state.claimedPremium) == "table" and state.claimedPremium or {}
 		for tier = 1, reached do
@@ -78,19 +86,57 @@ end
 
 -- Complète / réinitialise l'état pour la saison courante. Un changement de saison remet points et premium à zéro, après
 -- avoir mis de côté les récompenses non réclamées (settle) ; les objets déjà obtenus restent dans l'inventaire.
+-- Met de côté l'état d'une saison que CE serveur ne connaît pas (ni courante, ni archivée) : après une bascule, les serveurs de
+-- l'ancienne version restent en ligne tant qu'ils ne sont pas redémarrés ; un joueur déjà passé à la saison suivante qui y
+-- retourne retrouvera ses points, ses paliers réclamés et son Season Pass payé en revenant sur un serveur à jour.
+function SeasonCore:_park(state, oldId: string)
+	local entry = {}
+	for _, field in PARKED_FIELDS do
+		entry[field] = state[field]
+	end
+	state.parked[oldId] = entry
+	local ids = {}
+	for id in state.parked do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	local i = 1
+	while #ids > MAX_PARKED do
+		if ids[i] == oldId then
+			i += 1
+		end
+		state.parked[table.remove(ids, i)] = nil
+	end
+end
+
 function SeasonCore:normalize(state)
 	local cur = self.cfg.Current
-	if state.id ~= cur.id then
-		self:settle(state)
-		state.id = cur.id
-		state.points = 0
-		state.premium = false
-		state.claimedFree = {}
-		state.claimedPremium = {}
-		state.day = 0
-		state.dayPoints = 0
+	if type(state.parked) ~= "table" then
+		state.parked = {}
 	end
-	-- types vérifiés (profil altéré ou ancien) : une valeur d'un autre type est remplacée par la valeur neutre
+	if state.id ~= cur.id then
+		local oldId = state.id
+		local archived = self.cfg.Archive ~= nil and self.cfg.Archive[oldId] ~= nil
+		if type(oldId) == "string" and #oldId <= 16 and not archived then
+			self:_park(state, oldId)
+		end
+		self:settle(state)
+		local back = state.parked[cur.id]
+		state.parked[cur.id] = nil
+		state.id = cur.id
+		if type(back) == "table" then
+			for _, field in PARKED_FIELDS do
+				state[field] = back[field]
+			end
+		else
+			state.points = 0
+			state.premium = false
+			state.claimedFree = {}
+			state.claimedPremium = {}
+			state.day = 0
+			state.dayPoints = 0
+		end
+	end
 	if type(state.points) ~= "number" or state.points ~= state.points then
 		state.points = 0
 	end
@@ -113,7 +159,16 @@ function SeasonCore:normalize(state)
 		state.history = {}
 	end
 	state.premium = state.premium == true
+	-- Saison courante DÉJÀ clôturée pour ce profil (il vient d'un serveur plus récent, où elle est archivée) : plus aucun point
+	-- ni réclamation ici, sinon les paliers déjà soldés seraient gagnés et réclamés une seconde fois.
+	state.closed = if state.history[cur.id] ~= nil then true else nil
 	return state
+end
+
+-- Vrai si la saison courante de ce serveur est déjà clôturée pour ce profil (ancien serveur après une bascule).
+function SeasonCore:isClosed(state): boolean
+	self:normalize(state)
+	return state.closed == true
 end
 
 -- Récompense d'une saison passée (clé "<saison>:<piste>:<palier>"). Retour : ok, err?, reward?, saison?, piste?, palier?
@@ -157,6 +212,9 @@ function SeasonCore:addPoints(state, amount: number, day: number): number
 		return 0
 	end
 	self:normalize(state)
+	if state.closed then
+		return 0
+	end
 	if state.day ~= day then
 		state.day = day
 		state.dayPoints = 0
@@ -192,7 +250,7 @@ function SeasonCore:canClaim(state, track: string, tier: number)
 	if track == "premium" and not state.premium then
 		return false, E.PREMIUM
 	end
-	if self:tierOf(state.points) < tier then
+	if state.closed or self:tierOf(state.points) < tier then
 		return false, E.LOCKED
 	end
 	if state[claimedKey][tostring(tier)] then

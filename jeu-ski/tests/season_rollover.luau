@@ -234,4 +234,56 @@ H.test("service : deux SeasonClaimPast concurrents (octroi qui yield) ne versent
 	H.ok((results[1] == true) ~= (results[2] == true), "une réussite, un refus")
 end)
 
+-- Après la bascule, des serveurs de l'ANCIENNE version (saison S1, sans Archive.S2) restent en ligne tant qu'ils ne sont pas
+-- redémarrés. Un joueur passé en S2 qui y retourne ne doit perdre ni ses points S2 ni son Season Pass S2 payé.
+H.test("ancien serveur après la bascule : la saison S2 (points, premium payé, paliers réclamés) survit à l'aller-retour", function()
+	local s1 = SeasonCore.new(Season)
+	local s2 = season2()
+	local st = s1:normalize({})
+	st.points = 5 * Season.Current.pointsPerTier
+	st.claimedFree["1"] = true
+	s2:normalize(st) -- nouveau serveur : S1 clôturée
+	s2:unlockPremium(st) -- Season Pass S2 payé
+	s2:addPoints(st, 250, 100)
+	s2:markClaimed(st, "free", 1)
+	H.eq(st.points, 250)
+	s1:normalize(st) -- ancien serveur encore en S1
+	H.eq(st.id, "S1", "l'ancien serveur travaille sur sa saison")
+	H.eq(s1:addPoints(st, 200, 101), 0, "saison déjà clôturée pour ce profil : aucun point sur l'ancien serveur")
+	local can = s1:canClaim(st, "free", 1)
+	H.eq(can, false, "saison déjà clôturée : aucune réclamation S1 sur l'ancien serveur")
+	s2:normalize(st) -- retour sur le nouveau serveur
+	H.eq(st.id, "S2")
+	H.eq(st.points, 250, "points S2 retrouvés")
+	H.eq(st.premium, true, "Season Pass S2 payé retrouvé")
+	H.eq(st.claimedFree["1"], true, "palier S2 déjà réclamé toujours marqué")
+	H.eq(st.history.S1.tier, 5, "historique S1 non dégradé")
+	H.ok(st.pending["S1:free:1"] == nil, "récompense S1 déjà réclamée pas redevenue due")
+	H.ok(st.pending["S1:free:3"] == true, "récompense S1 due conservée")
+	-- second aller-retour : stable
+	s1:normalize(st)
+	s2:normalize(st)
+	H.eq(st.points, 250)
+	H.eq(st.premium, true)
+end)
+
+H.test("saison inconnue mise de côté : bornée, et un profil ancien (S0) se normalise toujours sur la saison courante", function()
+	local s1 = SeasonCore.new(Season)
+	local st = { id = "S0", points = 120, premium = false }
+	s1:normalize(st)
+	H.eq(st.id, "S1")
+	H.eq(st.points, 0, "une saison inconnue ne donne aucun point dans la saison courante")
+	for i = 1, 10 do
+		st.id = "X" .. i
+		st.points = 10
+		s1:normalize(st)
+	end
+	local n = 0
+	for _ in st.parked do
+		n += 1
+	end
+	H.ok(n <= 3, "au plus 3 saisons mises de côté (" .. n .. ")")
+	H.eq(st.id, "S1")
+end)
+
 H.finish("season_rollover")
