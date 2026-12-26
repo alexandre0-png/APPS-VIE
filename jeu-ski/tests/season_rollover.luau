@@ -350,4 +350,12 @@ H.test("saison déjà soldée puis rejouée sur un ancien serveur : aucune réco
 	H.eq(st.history.S1.tier, 5)
 end)
 
+H.test("identifiants de saison au format S<numéro> (l'ordre des saisons en dépend : vente et reçus du Season Pass)", function()
+	H.ok(string.match(Season.Current.id, "^S%d+$"), "Current.id = " .. tostring(Season.Current.id))
+	for id in Season.Archive or {} do
+		H.ok(string.match(id, "^S%d+$"), "Archive." .. tostring(id))
+		H.ok(tonumber(string.sub(id, 2)) < tonumber(string.sub(Season.Current.id, 2)), "archive antérieure à la saison courante : " .. id)
+	end
+end)
+
 H.finish("season_rollover")

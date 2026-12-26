@@ -215,7 +215,7 @@ local function sample(player: Player, r: any, now: number)
 		-- talus : relire dans l'axe du corps avant de conclure à un vol
 		local along = Workspace:Raycast(root.Position, -up * (offset + fc.airHeight), rayParams)
 		local height = if along then (along.Position - root.Position).Magnitude - offset else nil
-		if Validator.bodySupport(Config, if groundY then feet.Y - groundY else math.huge, height, up.Y) then
+		if along and along.Normal.Y >= fc.bodySupportMinNormal and Validator.bodySupport(Config, if groundY then feet.Y - groundY else math.huge, height, up.Y) then
 			hit = along
 			groundY = feet.Y - (height :: number)
 		end

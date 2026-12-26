@@ -61,3 +61,9 @@ Includes:
 Colors and lounge access are tied to the pass: they go away if the purchase is refunded.
 ```
 Réserves à connaître avant d'envoyer : (1) l'emote VIP (`emote_vip`) est possédé et équipable mais AUCUN point d'entrée d'interface ne le déclenche encore (contrat dans `docs/BOUTIQUE.md`) : la description reste donc à « 5 objets cosmétiques VIP » sans détailler l'emote ; (2) rendu, salon et traînées non testés en Studio.
+
+## Changer de saison (S1 → S2)
+1. Identifiants `S<numéro>` uniquement (testé) ; la saison terminée passe dans `Season.Archive`.
+2. Publier d'abord le code actuel et redémarrer tous les serveurs AVANT de lancer S2 : un serveur antérieur au 2026-12-26 ne sait pas mettre une saison de côté.
+3. Au lancement de S2, redémarrer tous les serveurs (Creator Hub > jeu-neige > Serveurs).
+4. Ne jamais republier une saison antérieure : les joueurs déjà passés en S2 ne pourraient plus ni gagner de points ni acheter le Season Pass.

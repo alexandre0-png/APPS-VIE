@@ -5,6 +5,19 @@ Cette liste remplace les checklists Studio de `CHECKLIST-PLAYTEST-COMPETITIONS.m
 
 En cas d'échec, noter : section et numéro de la case, appareil émulé, langue, texte exact de l'erreur rouge (Output ou F9), et prendre une capture.
 
+## Test court (30 minutes) : ce que seul Studio peut juger
+Les règles du jeu (achats, sauvegarde, saison, courses, bataille, freestyle, remontées, mort, reconnexion, commandes tactiles et manette) sont jouées de bout en bout par l'émulateur (`docs/EXECUTION-REELLE.md`, 20 campagnes). Il ne voit ni l'image, ni la fluidité, ni la sensation. Faire ces 10 points en premier ; le reste du document sert à approfondir.
+- [ ] T1. Output filtré sur `[Monde]` 50 s après l'arrivée : `[Monde] OK`. Sinon copier le bloc.
+- [ ] T2. Village : maisons, magasins, lampadaires et forêt à leur place, textures nettes, rien qui flotte ni ne se chevauche.
+- [ ] T3. **Télécabine du village** (gare refaite) : entrer dans la gare à pied, invite « Monter » visible à l'intérieur (niveau bleu requis), trajet jusqu'en haut. Le bâtiment n'est plus un bloc gris.
+- [ ] T4. Tapis « Le Petit Pas », puis descente d'une verte : le skieur est posé sur la neige, les skis ne s'enfoncent pas.
+- [ ] T5. « Retour au Village », de haut en bas : aucun mur de neige en travers. À gauche, fin de « Sous-Bois » : une berme d'environ 7 studs reste, hors de l'axe.
+- [ ] T6. Sensation de glisse : freinage, virage serré, caméra. Pour chaque gêne, la table « si tu ressens X, change Y » de `docs/RESSENTI_GLISSE.md`.
+- [ ] T7. Snowpark : ollie sur les 3 tremplins avec une saisie (F) pressée dès l'envol. La saisie affichée est comptée, une descente complète est récompensée.
+- [ ] T8. Images par seconde et mémoire (Maj+F5, F9 > Memory) après 2 minutes au village, puis en descente. Référence du premier test : 14 images/s, 3,2 Go.
+- [ ] T9. Test > Appareil, téléphone en paysage 800×360 : « Recommencer » et « À pied » côte à côte à gauche du bouton Saut, aucun texte coupé dans les 10 écrans du menu.
+- [ ] T10. Emotes, virages, saut et chute vus de l'extérieur : aucun membre plié à l'envers, retour normal à la marche.
+
 ## Prérequis (avant d'ouvrir Studio)
 - [ ] **Place publiée** : la version à tester est publiée sur la place 89525919353800 (univers 10785783231). Ouvrir ensuite la place depuis Studio, onglet Mes jeux, et non le fichier `.rbxl` local : sans place publiée, ni DataStore ni LoadAsset.
 - [ ] **« Studio Access to API Services » activé** : Accueil > Paramètres du jeu > Sécurité > « Enable Studio Access to API Services » sur On, puis Enregistrer. Sinon Output affiche `[PlayerData] API DataStore inaccessibles dans Studio : stockage en mémoire, RIEN N'EST SAUVEGARDÉ.`

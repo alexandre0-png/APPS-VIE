@@ -573,4 +573,13 @@ H.test("correction AntiExploit avant le signal : n'ouvre aucune fenêtre de dép
 	H.eq(#F.find(race:sample("a", F.posAt(60), goAt - 0.9), "false_start"), 1, "l'avance prise compte tout de suite")
 end)
 
+H.test("avancer sous le seuil puis provoquer une correction : l'avance reste mesurée depuis la vraie ligne", function()
+	local race, goAt = F.started("classic", { "a" })
+	race:reposition("a", F.posAt(0), goAt - F.cfg.CountdownSeconds)
+	race:sample("a", F.posAt(0), goAt - 4)
+	race:sample("a", F.posAt(5.5), goAt - 3.5)
+	race:reposition("a", F.posAt(5.5), goAt - 3, "upward")
+	H.eq(#F.find(race:sample("a", F.posAt(11), goAt - 2.5), "false_start"), 1)
+end)
+
 H.finish("race")

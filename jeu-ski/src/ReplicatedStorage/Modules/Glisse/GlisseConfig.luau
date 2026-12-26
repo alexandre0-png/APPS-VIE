@@ -577,6 +577,7 @@ GlisseConfig.freestyle = {
 	zoneTag = "FreestyleZone", -- pièces (CollectionService) délimitant un snowpark ; volume = boîte de la pièce
 	sampleRate = 30, -- Hz d'échantillonnage serveur pendant une session
 	airHeight = 1.2, -- studs au-dessus du sol (raycast serveur) pour considérer le joueur en l'air
+	bodySupportMinNormal = 0.3, -- surface skiable (talus à 72° au plus) : une paroi verticale n'est pas un appui
 	bodySupportMinUp = 0.35, -- axe du corps incliné de 70° au plus : appui lu dans l'axe du corps (talus de bord de piste)
 	minAirSamples = 5, -- échantillons en l'air minimum pour valider une phase (ajustement parabolique)
 	gravityTolerance = 0.2, -- accélération verticale ajustée = -gravité ± 20 % (vol long à gravité réduite refusé)
