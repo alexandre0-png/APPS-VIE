@@ -120,6 +120,12 @@ function DescentRewards.result(summary, job, res)
 		discoveries = {},
 		trackId = if type(summary.trackId) == "string" then string.sub(summary.trackId, 1, 64) else nil,
 	}
+	if not job and cooldown == 0 and summary.reason == "jump" then
+		-- Glisse interrompue par un déplacement imposé (« Aller au départ », retour au départ, remontée) : le joueur n'a pas
+		-- terminé une descente trop courte, il a été déplacé. Aucun avis d'erreur (il s'affichait à chaque « Aller au départ »
+		-- demandé en glissant sur le plateau de départ).
+		return nil
+	end
 	if not job then
 		out.reason = if cooldown > 0 then "cooldown" elseif summary.valid == true then "too_short" else "invalid"
 		out.recap = recapOf(summary, nil, nil)

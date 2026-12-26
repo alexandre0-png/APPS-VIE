@@ -96,4 +96,15 @@ H.test("arrivée à pied (fin de piste en zone piétonne) : descente terminée, 
 	H.eq(run2.maxS, 0)
 end)
 
+H.test("glisse interrompue par un déplacement imposé (« Aller au départ ») : aucun avis « trop courte »", function()
+	local DescentRewards = require("../src/ServerScriptService/Descent/DescentRewards")
+	local moved = { trackId = "verte_sousbois", distance = 21, durationSec = 0.3, valid = true, completed = false, reason = "jump" }
+	H.eq(DescentRewards.result(moved, nil, nil), nil, "déplacement serveur : silence")
+	-- inchangé : une vraie descente trop courte reste annoncée, un délai en cours aussi
+	local short = { trackId = "verte_sousbois", distance = 120, durationSec = 4, valid = true, completed = false, reason = "off_track" }
+	H.eq((DescentRewards.result(short, nil, nil) or {}).reason, "too_short")
+	local cooling = { trackId = "verte_sousbois", distance = 700, durationSec = 20, valid = true, reason = "jump", cooldownSec = 30 }
+	H.eq((DescentRewards.result(cooling, nil, nil) or {}).reason, "cooldown")
+end)
+
 H.finish("descent_arrivee")

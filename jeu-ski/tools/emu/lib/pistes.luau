@@ -118,9 +118,9 @@ local function missionSum(view): (number, number)
 end
 
 -- Première fin de descente mesurée par le serveur pour ce joueur après la `sinceIndex`-ième.
-local function firstSummaryFor(S, sp, sinceIndex: number)
+local function firstSummaryFor(S, sp, sinceIndex: number, trackId: string?)
 	for i = sinceIndex + 1, #S.summaries do
-		if S.summaries[i].player == sp then
+		if S.summaries[i].player == sp and (trackId == nil or S.summaries[i].summary.trackId == trackId) then
 			return S.summaries[i]
 		end
 	end
@@ -139,6 +139,23 @@ local function plateauSpot(S, prep)
 	local x = math.clamp(p0.x - tx * 24 - tz * 14, plateau.cx - plateau.halfX + 4, plateau.cx + plateau.halfX - 4)
 	local z = math.clamp(p0.z - tz * 24 + tx * 14, plateau.cz - plateau.halfZ + 4, plateau.cz + plateau.halfZ - 4)
 	return x, z, plateau, p0
+end
+
+-- Pose le joueur au sol en (x, z) par le contrat du serveur, comme le jeu le fait pour ses propres déplacements lointains :
+-- la zone d'arrivée est d'abord chargée chez le client (Player:RequestStreamAroundAsync), puis AntiExploit.reposition (« spawn »).
+function Pistes.place(S, x: number, z: number)
+	local ctx, pl = S.ctx, S.pl
+	local gy = M.groundAt(ctx.w, x, z, nil, { P(pl.sp).Character })
+	if not gy then
+		return false, ("aucun sol en (%.0f, %.0f)"):format(x, z)
+	end
+	local target = Kit.Vector3.new(x, gy + E.HIP + 0.5, z)
+	local ok, moved = ctx:onServer(function()
+		pl.sp:RequestStreamAroundAsync(target, 5)
+		return S.AntiExploit.reposition(pl.sp, Kit.CFrame.new(target), "spawn")
+	end)
+	ctx:run(0.5)
+	return ok and moved == true, moved
 end
 
 -- Délais du jeu avant une nouvelle descente payée : anti-farm (cycle entre deux versements) et délai de « Aller au départ ».
@@ -165,9 +182,10 @@ function Pistes.goToStart(S, def, label: string)
 	if not ctx:step(label .. " : plateau de départ connu (Config/World.plains)", x ~= nil) then
 		return false, prep
 	end
-	local placed, why = ctx:placeOnGround(pl, x, z, "spawn")
+	local placed, why = Pistes.place(S, x, z)
 	ctx:step(("%s : posé sur le plateau « %s » (AntiExploit.reposition)"):format(label, plateau.id), placed, tostring(why))
 	ctx:run(1)
+	local before = ctx:pos(pl)
 	local n0 = #S.goResults
 	local okF, errF = ctx:fire(pl, "RequestGoToStart", def.id)
 	local got = ctx:waitFor(function()
@@ -178,7 +196,7 @@ function Pistes.goToStart(S, def, label: string)
 	ctx:step(
 		label .. " : « Aller au départ » accepté par le serveur (GoToStartResult)",
 		okF and accepted,
-		if not okF then tostring(errF) elseif not got then "aucune réponse en 6 s" else ("réponse : %s, %s"):format(tostring(res.args[1]), tostring(res.args[2]))
+		if not okF then tostring(errF) elseif not got then "aucune réponse en 6 s" else ("réponse : %s, %s ; demandé depuis %s (posé en %.0f, %.0f)"):format(tostring(res.args[1]), tostring(res.args[2]), fmtPos(before), x, z)
 	)
 	if not (okF and accepted) then
 		return false, prep
@@ -226,12 +244,15 @@ function Pistes.descent(S, trackId: string)
 	if not ready then
 		return row
 	end
+	-- Mesures antérieures au départ (trajet sur le plateau, interrompu par le placement « Aller au départ ») : hors sujet.
+	ctx:run(0.3)
+	nSum = #S.summaries
 
 	-- Descente : touches seulement. Le serveur doit voir la descente commencer sur CETTE piste.
 	local liveSeen, liveOther = false, nil
 	local tStart = ctx.w.now
 	local tel = Pilote.descend(ctx, pl, S.TrackKit, prep, function()
-		return firstSummaryFor(S, pl.sp, nSum) ~= nil
+		return firstSummaryFor(S, pl.sp, nSum, trackId) ~= nil
 	end, math.max(90, def.avgTimeSec * 5), {
 		onTick = function()
 			local live = S.DescentApi.getLive(pl.sp)
@@ -244,7 +265,7 @@ function Pistes.descent(S, trackId: string)
 			end
 		end,
 	})
-	local rec = firstSummaryFor(S, pl.sp, nSum)
+	local rec = firstSummaryFor(S, pl.sp, nSum, trackId)
 	local sum = rec and rec.summary
 	local pilotTime = (rec and rec.t or ctx.w.now) - tStart
 	row.time = pilotTime
@@ -286,22 +307,19 @@ function Pistes.descent(S, trackId: string)
 	end
 
 	-- Récapitulatif reçu par le client
-	local gotRes = ctx:waitFor(function()
+	-- le récapitulatif de CETTE descente : même piste, même distance mesurée (un avis antérieur peut concerner le plateau)
+	local payload = nil
+	local function findPayload()
 		for i = nRes + 1, #S.descentResults do
 			local p = S.descentResults[i].args[1]
-			if type(p) == "table" and p.kind == "descent" and p.trackId == trackId then
+			if type(p) == "table" and p.kind == "descent" and p.trackId == trackId and type(p.recap) == "table" and p.recap.distance == math.floor(sum.distance) then
+				payload = p
 				return true
 			end
 		end
 		return false
-	end, 5)
-	local payload = nil
-	for i = nRes + 1, #S.descentResults do
-		local p = S.descentResults[i].args[1]
-		if type(p) == "table" and p.kind == "descent" and p.trackId == trackId then
-			payload = payload or p
-		end
 	end
+	local gotRes = ctx:waitFor(findPayload, 5)
 	local recap = payload and payload.recap
 	ctx:step(
 		trackId .. " : récapitulatif de descente reçu par le client (DescentResult)",
@@ -396,7 +414,7 @@ function Pistes.descent(S, trackId: string)
 	local extra, extraRuns = {}, 0
 	for i = nRes + 1, #S.descentResults do
 		local p = S.descentResults[i].args[1]
-		if type(p) == "table" and p.kind == "descent" and p ~= payload then
+		if type(p) == "table" and p.kind == "descent" and p ~= payload and S.descentResults[i].t >= tStart then
 			table.insert(extra, ("t+%.1f s : rewarded=%s raison=%s distance=%s"):format(S.descentResults[i].t - rec.t, tostring(p.rewarded), tostring(p.reason), tostring(p.recap and p.recap.distance)))
 		end
 	end
@@ -411,6 +429,165 @@ function Pistes.descent(S, trackId: string)
 		("%d descente(s) parasite(s) mesurée(s) par le serveur, %d DescentResult en trop : %s"):format(extraRuns, #extra, table.concat(extra, " | "))
 	)
 	return row
+end
+
+-- Sortie de piste puis secours. Le joueur part normalement, puis tient la touche « gauche » : il quitte la zone damée et monte
+-- dans le talus. Le secours du jeu est la touche R (« retour au départ », remote GlisseRestart) : le serveur ne l'accepte que
+-- sur une piste (ou sous le monde) et replace lui-même le joueur au départ. Vérifie : la descente interrompue n'est pas payée,
+-- le joueur ne reste pas coincé (ni sous le sol, ni dans le vide), R le ramène au départ, et il peut repartir.
+function Pistes.rescue(S, trackId: string)
+	local ctx, pl = S.ctx, S.pl
+	local def = S.Tracks.get(trackId)
+	Pistes.idle(ctx, math.max(0, (S.lastGoAt or -100) + S.GoToStartCfg.cooldownSeconds + 1 - ctx.w.now))
+	local mark = ctx:mark()
+	local wallet0 = Pistes.wallet(S)
+	local nSum = #S.summaries
+	local ready, prep = Pistes.goToStart(S, def, trackId)
+	if not ready then
+		return
+	end
+	-- 4 s de descente normale, puis 8 s en tenant « gauche » : le joueur quitte le damé et bute dans le talus de bord de piste.
+	local half = def.bounds.pisteHalfWidth
+	local outSeen = false
+	local tel = Pilote.descend(ctx, pl, S.TrackKit, prep, function()
+		return false
+	end, 12, {
+		steerBias = function(tel, _, _, pr)
+			if ctx.w.now - tel.t0 < 4 then
+				return nil
+			end
+			if math.abs(pr.lateral) > half then
+				outSeen = true
+			end
+			return "left"
+		end,
+	})
+	local trace = table.concat(tel.trace, " ")
+	ctx:step(
+		trackId .. " : le joueur quitte le damé en tenant « gauche » et bute dans le talus",
+		outSeen,
+		("écart latéral max %.0f studs (damé ± %d, zone jouable ± %d), %d chute(s) ; trace : %s"):format(tel.maxLateral, half, def.bounds.playableHalfWidth, tel.crashes, trace)
+	)
+	ctx:step(
+		trackId .. " : dans le talus, il reste au contact du terrain (ni sous le sol, ni dans le vide)",
+		not tel.lost and tel.minGap > -2.5 and tel.maxGap < 60,
+		("écart au sol de %.1f à %.1f studs, plus long vol %.1f s%s"):format(tel.minGap, tel.maxGap, tel.maxAir, tel.worst)
+	)
+	-- Secours : R. Hors piste, le serveur refuse (raison « off_track ») ; le joueur revient alors sur la piste et recommence.
+	local okR, tries, denied = false, 0, {}
+	local n0 = #S.restartOk
+	while not okR and tries < 4 do
+		tries += 1
+		local nd = #S.restartDenied
+		Pilote.tap(ctx, pl, "R")
+		ctx:waitFor(function()
+			return #S.restartOk > n0 or #S.restartDenied > nd
+		end, 4)
+		if #S.restartOk > n0 then
+			okR = true
+		else
+			local d = S.restartDenied[#S.restartDenied]
+			local reason = if #S.restartDenied > nd then tostring(d.args[1]) else "sans réponse"
+			table.insert(denied, reason)
+			-- retour vers l'axe au clavier pendant quelques secondes (ou attente du délai annoncé), puis nouvel essai
+			local wait = if #S.restartDenied > nd and reason == "cooldown" then (tonumber(d.args[2]) or 1) + 0.5 else 4
+			local t0 = ctx.w.now
+			Pilote.descend(ctx, pl, S.TrackKit, prep, function()
+				return ctx.w.now - t0 >= wait
+			end, wait + 1, { targetSpeed = 15, brakeOver = 10 })
+		end
+	end
+	ctx:step(trackId .. " : secours « retour au départ » (touche R) accepté par le serveur", okR, ("%d essai(s) ; refus intermédiaires : %s"):format(tries, table.concat(denied, ", ")))
+	ctx:run(0.8)
+	-- Le serveur replace sur l'aire de départ ACCESSIBLE LA PLUS PROCHE (GlisseServer.startCFrame) : pas forcément celle de la
+	-- piste quittée. Contrôle : à moins de 30 studs du départ d'une piste ouverte, au sol.
+	local pos = ctx:pos(pl)
+	local d, nearest = math.huge, "?"
+	for _, other in S.Tracks.list(false) do
+		local q = S.TrackKit.pointAt(S.TrackKit.prepare(other, 4), 0)
+		local dd = pos and Kit.dist2(pos, Kit.Vector3.new(q.x, 0, q.z)) or math.huge
+		if dd < d then
+			d, nearest = dd, other.id
+		end
+	end
+	local gap = pos and Pilote.groundGap(ctx, pl, pos) or 9999
+	ctx:step(
+		trackId .. " : joueur replacé sur une aire de départ par le serveur, au sol",
+		okR and d < 30 and math.abs(gap) < 2.5,
+		("à %.1f studs du départ de « %s », %.1f studs au-dessus du sol, %s"):format(d, nearest, gap, fmtPos(pos))
+	)
+	local restartTrack = S.Tracks.get(nearest) or def
+	prep = S.TrackKit.prepare(restartTrack, 4)
+	-- la descente interrompue n'a rien payé, et aucune alerte d'anti-triche pour ce joueur honnête
+	local paid = 0
+	for i = nSum + 1, #S.summaries do
+		if S.summaries[i].player == pl.sp and S.summaries[i].payable then
+			paid += 1
+		end
+	end
+	local wallet1 = Pistes.wallet(S)
+	ctx:step(
+		trackId .. " : la descente interrompue n'est pas payée",
+		paid == 0 and wallet1.coins == wallet0.coins and wallet1.xp == wallet0.xp,
+		("%d descente(s) payable(s), portefeuille %+d pièces %+d XP"):format(paid, wallet1.coins - wallet0.coins, wallet1.xp - wallet0.xp)
+	)
+	local flagged = ctx:warningsSince(mark, "[AntiExploit]")
+	ctx:step(trackId .. " : aucune alerte AntiExploit pendant la sortie de piste et le secours", #flagged == 0, flagged[1] or "")
+	-- il peut repartir : 3 s de glisse, le serveur voit une nouvelle descente sur cette piste
+	local live = false
+	local t0 = ctx.w.now
+	Pilote.descend(ctx, pl, S.TrackKit, prep, function()
+		local l = S.DescentApi.getLive(pl.sp)
+		live = live or (l ~= nil and l.trackId == restartTrack.id and l.distance > 10)
+		return live or ctx.w.now - t0 > 6
+	end, 7)
+	ctx:step(trackId .. " : après le secours, une nouvelle descente démarre (mesure serveur)", live, "piste « " .. restartTrack.id .. " »")
+	Pilote.stop(ctx, pl)
+end
+
+-- Départ du joueur en pleine descente : aucun état serveur résiduel, profil sauvegardé et verrou relâché, aucune erreur.
+function Pistes.quit(S, trackId: string)
+	local ctx, pl = S.ctx, S.pl
+	local def = S.Tracks.get(trackId)
+	Pistes.idle(ctx, math.max(0, (S.lastGoAt or -100) + S.GoToStartCfg.cooldownSeconds + 1 - ctx.w.now))
+	local ready, prep = Pistes.goToStart(S, def, trackId)
+	if not ready then
+		return
+	end
+	local t0 = ctx.w.now
+	Pilote.descend(ctx, pl, S.TrackKit, prep, function()
+		return ctx.w.now - t0 >= 5
+	end, 6)
+	local live = S.DescentApi.getLive(pl.sp)
+	ctx:step(trackId .. " : descente en cours côté serveur avant le départ", live ~= nil and live.trackId == trackId and live.distance > 20, live and ("%.0f studs en %.1f s"):format(live.distance, live.durationSec) or "aucune")
+	local wallet = Pistes.wallet(S)
+	local sp, userId, name = pl.sp, P(pl.sp).UserId, P(pl.sp).Name
+	local char = ctx:character(pl)
+	local mark = ctx:mark()
+	local nSum = #S.summaries
+	ctx:leave(pl)
+	ctx:run(3)
+	ctx:step(trackId .. " : plus de descente en cours pour le joueur parti", S.DescentApi.getLive(sp) == nil)
+	local extra = 0
+	for i = nSum + 1, #S.summaries do
+		if S.summaries[i].player == sp and S.summaries[i].payable then
+			extra += 1
+		end
+	end
+	ctx:step(trackId .. " : aucune récompense de descente émise après le départ", extra == 0, extra .. " descente(s) payable(s)")
+	ctx:step(trackId .. " : personnage retiré du monde serveur", char == nil or P(char).Parent == nil)
+	ctx:step(trackId .. " : joueur absent de Players", Kit.child(ctx.server.services.Players, name) == nil)
+	ctx:step(trackId .. " : profil déchargé de la mémoire du serveur", S.PlayerData.get(sp, "wallet") == nil)
+	local store = ctx.w.dataStores and ctx.w.dataStores["D:" .. STORE_NAME .. "/" .. STORE_SCOPE]
+	local record = store and rawget(store, "_data")["u_" .. userId]
+	local saved = record and record.data and record.data.wallet
+	ctx:step(
+		trackId .. " : profil sauvegardé au départ (portefeuille intact, verrou de session relâché)",
+		saved ~= nil and saved.coins == wallet.coins and saved.xp == wallet.xp and record.lock == nil,
+		if saved then ("sauvegardé : %d pièces, %d XP (en mémoire avant le départ : %d, %d) ; verrou %s"):format(saved.coins, saved.xp, wallet.coins, wallet.xp, if record.lock == nil then "relâché" else "encore posé") else "aucun enregistrement"
+	)
+	local errs = ctx:errorsSince(mark)
+	ctx:step(trackId .. " : aucune erreur de script au départ du joueur", #errs == 0, errs[1] or "")
 end
 
 -- Tableau des temps (affiché par la campagne en fin de course).
@@ -454,6 +631,15 @@ function Pistes.campaign(spec)
 				end)
 			end
 			Pistes.printTimes(S)
+			if process.env.PISTES_ONLY and process.env.PISTES_ONLY ~= "" and not process.env.PISTES_FIN then
+				return -- mise au point d'une seule piste : sans les scénarios de fin
+			end
+			ctx:section("secours", ("sortie de piste sur « %s » puis secours « retour au départ »"):format(spec.rescueTrack), function()
+				Pistes.rescue(S, spec.rescueTrack)
+			end)
+			ctx:section("depart_en_descente", ("le joueur quitte le jeu en pleine descente de « %s »"):format(spec.quitTrack), function()
+				Pistes.quit(S, spec.quitTrack)
+			end)
 		end,
 	}
 end

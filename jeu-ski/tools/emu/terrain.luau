@@ -225,13 +225,43 @@ return function(E)
 		return dx * dx + dz * dz <= r * r
 	end
 
+	-- Player:RequestStreamAroundAsync charge chez le client les régions (pièces ET terrain) autour du point demandé
+	-- (documentation Roblox, Player:RequestStreamAroundAsync) : le terrain y existe donc avant l'arrivée du personnage, pendant
+	-- la durée de la demande (client.extraFocus, posé par l'émulation de la méthode), dans le même rayon que les pièces (256).
+	local function nearRequestedArea(peer, x: number, z: number): boolean
+		local extra = peer.client and peer.client.extraFocus
+		if not extra or extra.untilT <= peer.world.now then
+			return false
+		end
+		local dx, dz = x - extra.pos.X, z - extra.pos.Z
+		return dx * dx + dz * dz <= 256 * 256
+	end
+
+	-- Hauteur de la surface du terrain en (x, z). Le terrain Roblox est une grille de voxels de 4 studs dont l'occupation (0..1)
+	-- décrit une surface LISSE, pas des marches (documentation Roblox, « Terrain » : cellules de 4×4×4 studs, occupation
+	-- partielle, surface lissée entre cellules voisines). Le jeu écrit une colonne par cellule avec occupation = hauteur
+	-- fractionnaire au CENTRE de la colonne : la surface est donc rendue ici par interpolation bilinéaire entre les quatre
+	-- centres de colonne voisins (au lieu de la hauteur de la colonne la plus proche, qui dressait des murs verticaux de
+	-- plusieurs studs sur les talus à 60° : le rayon de sol du skieur, tiré 3 studs au-dessus des pieds, partait sous la
+	-- surface et le skieur traversait le talus). Approximation : le maillage exact de Roblox n'est pas documenté ; au bord du
+	-- terrain (colonne voisine absente), la hauteur de la colonne la plus proche est conservée. Matériau : colonne la plus proche.
 	local function terrainHeight(peer, x: number, z: number): (number?, string?)
 		local store = peer.world.terrain
+		local tops = store.top
 		local ix, iz = math.floor(x / 4), math.floor(z / 4)
 		local key = colKey(ix, iz)
-		local top = store.top[key]
+		local top = tops[key]
 		if top == nil then
 			return nil
+		end
+		local fx, fz = x / 4 - 0.5, z / 4 - 0.5
+		local jx, jz = math.floor(fx), math.floor(fz)
+		local h00, h10 = tops[colKey(jx, jz)], tops[colKey(jx + 1, jz)]
+		local h01, h11 = tops[colKey(jx, jz + 1)], tops[colKey(jx + 1, jz + 1)]
+		if h00 and h10 and h01 and h11 then
+			local u, v = fx - jx, fz - jz
+			local a = h00 + (h10 - h00) * u
+			top = a + (h01 + (h11 - h01) * u - a) * v
 		end
 		if peer.kind == "client" and peer.streaming then
 			local f = peer.focusPos
@@ -240,7 +270,7 @@ return function(E)
 			end
 			local dx, dz = x - f.X, z - f.Z
 			local r = peer.streamRadius or 1024
-			if dx * dx + dz * dz > r * r then
+			if dx * dx + dz * dz > r * r and not nearRequestedArea(peer, x, z) then
 				return nil
 			end
 		end
