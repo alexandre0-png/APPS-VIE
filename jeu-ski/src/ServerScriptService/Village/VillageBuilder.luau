@@ -336,18 +336,8 @@ function VillageBuilder.build(): Folder
 	end
 	props.Parent = root
 
-	-- Gare basse de la télécabine : l'embarquement est géré par LiftService (même coordonnées, testé).
-	local gs = Village.gondolaStation
-	local station = Instance.new("Model")
-	station.Name = "GondolaStationBottom"
-	station.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-	local sSize = Vector3.new(gs.sizeX, 24, gs.sizeZ)
-	local sBody = box("Body", sSize, CFrame.new(c.x + gs.dx, c.y + sSize.Y / 2, c.z + gs.dz), Color3.fromRGB(95, 100, 110), Enum.Material.Concrete, station, true)
-	sBody:SetAttribute("PlaceholderBuilding", true)
-	station:SetAttribute("ModelName", "Gondola_StationBottom")
-	CollectionService:AddTag(station, "DecorPlaceholder")
-	CollectionService:AddTag(station, "Interior") -- toit de gare : neige coupée dessous
-	station.Parent = buildings
+	-- Gare basse de la télécabine : entièrement construite par LiftService (socle, invite « Monter », halle ouverte, modèle Blender).
+	-- Aucun bloc plein ici : il murait l'invite, placée au centre de la gare. Config.gondolaStation ne sert qu'à réserver l'emprise.
 
 	-- Signalétique d'orientation (panneaux de la place).
 	local signs = Instance.new("Model")

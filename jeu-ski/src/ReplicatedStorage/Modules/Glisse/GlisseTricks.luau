@@ -67,7 +67,7 @@ function Tricks.evaluate(tc: any, air: any): any?
 		points += tc.grabs[air.grab]
 	end
 	points += math.max(0, airTime - tc.minAirTime) * tc.airPointsPerSecond
-	if spin == 0 and flips == 0 and airTime < tc.minAirTime * 2 then
+	if spin == 0 and flips == 0 and airTime < tc.bigAirTime then
 		return nil -- ni rotation ni grand vol : pas une figure (un grab seul ne qualifie JAMAIS une figure)
 	end
 	if air.switch == true then

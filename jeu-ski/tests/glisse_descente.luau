@@ -24,7 +24,7 @@ end
 local prep = TrackKit.prepare(PisteTest)
 local ctxD = { trackDifficulty = ProgCfg.TrackDifficulty, discipline = "ski", userId = 9 }
 check("seuil de durée = anti-farm Économie", Config.descent.minRunSeconds == EconomyCfg.AntiFarm.minRunSeconds)
-check("seuil freestyle = anti-farm Économie", Config.freestyle.minRunSeconds == EconomyCfg.AntiFarm.minRunSeconds)
+check("seuil freestyle = règle Économie pour son temps de référence", Config.freestyle.minRunSeconds == EconomyCfg.minRunSecondsFor(Config.freestyle.refSeconds))
 
 -- 1. Vraie descente : physique sur le terrain de piste_test, pilote qui suit l'axe
 local sample = Terrain.fromHeight(Config, function(x, z)

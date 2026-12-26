@@ -5,7 +5,9 @@
 --   - bande des indices (HintView) : y de cfg.hudLayout.hintBand[1] à [2], toute la largeur ;
 --   - boutons Menu / Quitter : coin haut-droit jusqu'à Ski_TopRightInset (y du bord inférieur).
 -- compute(cfg, w, h, inset?, opts) -> { toast, panel, score, info, help?, jump?, trick?, grab? } = { x, y, w, h }
---   opts = { touch: bool (boutons tactiles affichés), help: bool (aide affichée) }
+--   opts = { touch: bool (boutons tactiles affichés), finger: bool (écran tactile, à pied : cibles au doigt sans les boutons de glisse), help: bool (aide affichée) }
+
+--   panel.row = true : boutons d'action côte à côte (écran très bas) ; panel.button = { w, h } d'un bouton
 
 local Layout = {}
 
@@ -21,6 +23,36 @@ function Layout.inside(a: any, w: number, h: number): boolean
 	return a.x >= 0 and a.y >= 0 and a.x + a.w <= w and a.y + a.h <= h
 end
 
+-- Téléphone en paysage, barres système déduites (≈ 280 px utiles) : la colonne « actions au-dessus du saut » ne tient pas. Les deux
+-- actions passent côte à côte à gauche du saut, le message à leur gauche, le score entre l'état et les boutons de figure.
+local function computeLow(lc: any, w: number, h: number, top: number, topRight: number): any
+	local m, gap = lc.margin, lc.gap
+	local bh, bw = lc.buttonHeightTouch, lc.panelWidthNarrow
+	local j, s = lc.jumpSize, lc.trickSizeLow
+	local out: any = {}
+	out.jump = rect(w - m - j, h - m - j, j, j)
+	out.trick = rect(out.jump.x - gap - s, h - m - s, s, s)
+	out.grab = rect(out.trick.x - gap - s, out.trick.y, s, s)
+	local pw = bw * 2 + gap
+	-- au-dessus des boutons de figure, remontée sous le bouton Quitter si l'écran est encore plus bas
+	-- à gauche des boutons Menu / Quitter si l'écran est trop bas pour passer dessous
+	local py = math.min(top, out.trick.y - gap - bh)
+	local px = out.jump.x - gap - pw
+	if py < topRight then
+		px = math.min(px, w - lc.topRightWidth - gap - pw)
+	end
+	out.panel = rect(px, py, pw, bh)
+	out.panel.row = true
+	out.panel.button = { w = bw, h = bh }
+	out.toast = rect(m, top, math.max(60, out.panel.x - gap - m), lc.toastHeight)
+	local infoW = math.min(150, w * 0.2)
+	out.info = rect(m, h - m - lc.infoHeight, infoW, lc.infoHeight)
+	local sTop = out.toast.y + out.toast.h + gap
+	local sx = out.info.x + out.info.w + gap
+	out.score = rect(sx, sTop, math.max(0, math.min(out.grab.x, out.panel.x) - gap - sx), math.min(lc.scoreHeight, math.max(0, h - m - sTop)))
+	return out
+end
+
 function Layout.compute(cfg: any, w: number, h: number, inset: number?, opts: any?): any
 	local lc = cfg.hudLayout
 	opts = opts or {}
@@ -33,8 +65,13 @@ function Layout.compute(cfg: any, w: number, h: number, inset: number?, opts: an
 	-- Actions (Recommencer, À pied / Chausser) : colonne droite, sous les boutons d'Interface
 	local narrow = w < lc.narrowWidth
 	local panelW = if narrow then lc.panelWidthNarrow else lc.panelWidth
-	local panelH = lc.buttonHeight * 2 + lc.gap
+	local buttonH = if opts.touch or opts.finger then lc.buttonHeightTouch else lc.buttonHeight
+	local panelH = buttonH * 2 + lc.gap
+	if opts.touch and top + panelH + lc.gap > h - m - lc.jumpSize then
+		return computeLow(lc, w, h, top, topRight)
+	end
 	out.panel = rect(w - m - panelW, top, panelW, panelH)
+	out.panel.button = { w = panelW, h = buttonH }
 
 	-- Message éphémère : centré entre les colonnes ; sur écran étroit, sous le panneau d'actions
 	local free = w - 2 * (panelW + 2 * m)

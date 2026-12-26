@@ -25,6 +25,13 @@ local function clamp(x: number, a: number, b: number): number
 	return x
 end
 
+-- Une descente ne commence pas sur l'aire d'arrivée : au-delà de la ligne, la projection sur l'axe reste collée à la fin de
+-- piste, donc une « descente » y finirait à l'échantillon suivant avec 0 stud parcouru, et le joueur arrêté après sa vraie
+-- descente recevrait en boucle l'avis « descente trop courte ». s0 : abscisse projetée du skieur (TrackKit.project).
+function Descent.canStart(cfg: any, prep: any, s0: any): boolean
+	return finite(s0) and s0 < prep.length - cfg.descent.finishZone
+end
+
 -- Une descente commence quand un skieur est sur une piste ; tracks = { { def, prep } }.
 function Descent.newRun(cfg: any, TrackKit: any, track: any, prep: any, now: number, s0: number, runId: string): any
 	return {
@@ -154,6 +161,21 @@ function Descent.addTrick(run: any, points: any)
 	local p = if finite(points) then clamp(math.floor(points), 0, run.cfg.tricks.maxTrickScore) else 0
 	run.tricksLanded += 1
 	run.trickScore += p
+end
+
+-- Arrivée à pied : la fin de certaines pistes est dans une zone piétonne (village) où la glisse s'arrête d'elle-même avant
+-- la fin de l'axe. Le service appelle ceci quand la descente s'interrompt DANS la zone piétonne qui contient l'arrivée :
+-- la descente est alors terminée (« finished ») et la distance utile va jusqu'à la fin de l'axe. Refusé (false) si la descente
+-- est déjà finie, ou si le dernier point MESURÉ sur la piste est loin de la fin ou trop ancien : la position du personnage vient
+-- du client, être dans le village ne prouve pas que la piste a été descendue.
+function Descent.reachFinish(run: any, now: number): boolean
+	local dc = run.cfg.descent
+	if run.ended or run.prep.length - run.lastS > dc.footFinishZone or now - run.lastValidT > dc.footFinishSeconds then
+		return false
+	end
+	run.ended = "finished"
+	run.maxS = math.max(run.maxS, run.prep.length)
+	return true
 end
 
 -- Résumé et requête Progression.reportActivity (nil si non récompensable).

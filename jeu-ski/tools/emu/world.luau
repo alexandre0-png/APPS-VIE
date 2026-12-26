@@ -163,6 +163,18 @@ function M.new(opts)
 	local project = serde.decode("json", fs.readFile(PROJ .. "/default.project.json"))
 	applyNode(server, nil, project.name, project.tree, true)
 	w.project = project
+	-- Autre version d'un module sur CE serveur (opts.sourcePatches = { ["ReplicatedStorage/Config/Season"] = function(source) … end }) :
+	-- le scénario déploie une nouvelle configuration (changement de saison) ; la source est remplacée avant tout démarrage.
+	for path, patch in opts.sourcePatches or {} do
+		local cur = nil
+		for name in string.gmatch(path, "[^/]+") do
+			cur = if cur then I.FindFirstChild(cur, name) else server.services[name]
+			if not cur then
+				error("sourcePatches : module introuvable : " .. path)
+			end
+		end
+		P(cur).Source = patch(P(cur).Source)
+	end
 	for k, v in opts.workspaceAttributes or {} do
 		I.SetAttribute(server.services.Workspace, k, v)
 	end
@@ -175,6 +187,7 @@ function M.new(opts)
 			streamAcc = 0
 		end
 		M.physics(w, dt)
+		E.solveDirtyCharacters(w) -- les pièces suivent la racine et les articulations écrites pendant l'image
 		for _, c in w.clients do
 			if tick then
 				c:streamTick()
@@ -192,7 +205,8 @@ function M.start(w)
 	local scripts = {}
 	for _, svc in { "ServerScriptService", "Workspace" } do
 		E.forDescendants(server.services[svc], function(d)
-			if rawget(d, "_c") == "Script" and P(d).Enabled ~= false then
+			-- opts.skipServerScripts = { Nom = true } : serveur ALLÉGÉ (2e serveur d'une campagne de sauvegarde, sans construction du monde)
+			if rawget(d, "_c") == "Script" and P(d).Enabled ~= false and not (w.opts.skipServerScripts and w.opts.skipServerScripts[P(d).Name]) then
 				table.insert(scripts, d)
 			end
 		end)
@@ -217,6 +231,17 @@ function M.physics(w, dt)
 		local char = P(pl).Character
 		local hrp = char and I.FindFirstChild(char, "HumanoidRootPart")
 		local driven = rawget(pl, "_clientMovedAt")
+		-- Sous FallenPartsDestroyHeight, Roblox détruit les pièces : un personnage qui y passe meurt, quel que soit celui qui le
+		-- déplace (physique de l'émulateur ou client propriétaire). Modélisé par Health = 0, une seule fois par personnage.
+		if hrp and not rawget(char, "_fellOut") and E.partCF(hrp).Position.Y < (server.services.Workspace.FallenPartsDestroyHeight or -500) then
+			rawset(char, "_fellOut", true)
+			w:note("personnage tombé sous FallenPartsDestroyHeight (chute dans le vide)", ("%s, apparu à %s"):format(P(pl).Name, tostring(rawget(pl, "_spawnedAt") and rawget(pl, "_spawnedAt").pos)))
+			local hum = I.FindFirstChildOfClass(char, "Humanoid")
+			if hum then
+				hum.Health = 0
+			end
+			rawset(char, "_emuHeld", true)
+		end
 		if hrp and not P(hrp).Anchored and not rawget(char, "_emuHeld") and not (driven and w.now - driven < 0.25) then
 			local cf = E.partCF(hrp)
 			local pos = cf.Position
@@ -249,17 +274,6 @@ function M.physics(w, dt)
 				end
 				st.fell += pos.Y - ny
 				M.setCharacterCFrame(w, pl, CFrame.new(pos.X, ny, pos.Z) * (cf - cf.Position))
-				if ny < (server.services.Workspace.FallenPartsDestroyHeight or -500) then
-					w:note(
-						"personnage tombé sous FallenPartsDestroyHeight (chute dans le vide)",
-						("%s, apparu à %s"):format(P(pl).Name, tostring(rawget(pl, "_spawnedAt") and rawget(pl, "_spawnedAt").pos))
-					)
-					local hum = I.FindFirstChildOfClass(char, "Humanoid")
-					if hum then
-						hum.Health = 0
-					end
-					rawset(char, "_emuHeld", true)
-				end
 			end
 		end
 	end
@@ -314,6 +328,21 @@ function M.groundAt(w, x: number, z: number, fromY: number?, ignore)
 end
 
 -- Marche en ligne droite jusqu'à (x, z) à `speed` studs/s, posé sur le sol. Retourne vrai si arrivé.
+-- Vitesse du personnage à pied (serveur et chaque client) : lue par les règles d'emote, d'animation et d'anti-triche.
+function M.setWalkVelocity(w, sPlayer, v)
+	local char = P(sPlayer).Character
+	local roots = { char and I.FindFirstChild(char, "HumanoidRootPart") }
+	for _, client in w.clientOf do
+		local seen = char and client.map[char]
+		table.insert(roots, seen and I.FindFirstChild(seen, "HumanoidRootPart") or nil)
+	end
+	for _, root in roots do
+		if root then
+			P(root).AssemblyLinearVelocity = v
+		end
+	end
+end
+
 function M.walkTo(w, sPlayer, x: number, z: number, speed: number?, maxSeconds: number?)
 	speed = speed or 16
 	local deadline = w.now + (maxSeconds or 600)
@@ -325,8 +354,10 @@ function M.walkTo(w, sPlayer, x: number, z: number, speed: number?, maxSeconds: 
 		local dx, dz = x - pos.X, z - pos.Z
 		local dist = math.sqrt(dx * dx + dz * dz)
 		if dist < 0.5 then
+			M.setWalkVelocity(w, sPlayer, Vector3.zero)
 			return true
 		end
+		M.setWalkVelocity(w, sPlayer, Vector3.new(dx / dist * speed, 0, dz / dist * speed))
 		local stepLen = math.min(dist, speed * w.dt)
 		local nx, nz = pos.X + dx / dist * stepLen, pos.Z + dz / dist * stepLen
 		local char = P(sPlayer).Character
@@ -339,6 +370,7 @@ function M.walkTo(w, sPlayer, x: number, z: number, speed: number?, maxSeconds: 
 		end
 		w:step()
 	end
+	M.setWalkVelocity(w, sPlayer, Vector3.zero)
 	return false
 end
 
@@ -390,9 +422,8 @@ end
 
 -- Touche du clavier tenue ou relâchée chez le client (UserInputService:IsKeyDown).
 function M.setKey(client, keyName: string, down: boolean)
-	local peer = client.peer
-	peer.keysDown = peer.keysDown or {}
-	peer.keysDown[keyName] = down or nil
+	-- passe par le périphérique émulé : IsKeyDown ET InputBegan / InputEnded, actions de ContextActionService comprises
+	E.Input.key(client.peer, keyName, down == true)
 end
 
 function M.addPlayer(w, userId: number, name: string, copts)

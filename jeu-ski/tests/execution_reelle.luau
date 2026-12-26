@@ -18,7 +18,9 @@ end)
 H.test("émulation : monde construit et visible du client (rapport [Monde], village, remontées, forêt, piquets)", function()
 	local bad = {}
 	for _, s in report.steps do
-		if not s.ok and (string.find(s.name, "[Monde]", 1, true) or string.find(s.name, "serveur :", 1, true) or string.find(s.name, "client :", 1, true) or string.find(s.name, "joueur :", 1, true)) then
+		if
+			not s.ok and (string.find(s.name, "[Monde]", 1, true) or string.find(s.name, "serveur :", 1, true) or string.find(s.name, "client :", 1, true) or string.find(s.name, "joueur :", 1, true))
+		then
 			table.insert(bad, s.name .. " — " .. s.detail)
 		end
 	end

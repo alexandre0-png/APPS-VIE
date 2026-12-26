@@ -276,6 +276,11 @@ RunService.RenderStepped:Connect(function()
 	if not b or not b.folder.Parent then
 		return
 	end
+	-- Portillon dérivé de l'état de la course à chaque image : un décor construit APRÈS l'annonce du décompte (joueur
+	-- téléporté de loin sur la ligne, décor bâti à proximité toutes les 2 s) se ferme puis s'ouvre quand même au signal.
+	if active.goAt then
+		setBarrier(b, serverNow() >= active.goAt)
+	end
 	if active.finalTime then
 		b.counter.Text = active.finalTime
 	elseif active.goAt then

@@ -20,6 +20,7 @@ function TrickSystem.new(cfg: any, Tricks: any, Runtime: any): any
 		grab = nil :: string?,
 		grabHold = 0,
 		grabWasHeld = false,
+		grabSent = false, -- saisie en cours déjà annoncée au serveur
 		airGrab = nil :: string?,
 		airGrabHold = 0,
 		time = 0,
@@ -66,13 +67,31 @@ function TrickSystem:update(raw: any, inp: any, state: any, dt: number)
 		if not self.grabWasHeld then
 			self.grab = grabFromDirection(raw, inp.steer)
 			self.grabHold = 0
+			self.grabSent = false
 		end
 		self.grabHold += dt
 		self.Runtime.setGrab(self.grab)
+		-- Annonce au serveur dès que le maintien minimal est atteint, PENDANT le vol : le serveur n'accepte une saisie
+		-- qu'en l'air et voit la réception avant le client (seuil de hauteur). Envoyée à la réception, l'annonce d'une
+		-- saisie tenue jusqu'au sol arrivait trop tard et la saisie affichée n'était pas comptée dans le score.
+		if not self.grabSent and self.grab and self.grabHold >= self.cfg.tricks.grabMinHold then
+			self:_announceGrab()
+		end
 	elseif self.grab then
 		self:_releaseGrab()
 	end
 	self.grabWasHeld = raw.grab == true
+end
+
+-- Une seule annonce par saisie (le serveur refuse la deuxième : « already_grabbed »).
+function TrickSystem:_announceGrab()
+	if self.grabSent or not self.grab then
+		return
+	end
+	self.grabSent = true
+	if self.remoteGrab then
+		self.remoteGrab:FireServer(self.grab, math.clamp(self.grabHold, 0, self.cfg.freestyle.grabRemoteMaxHold))
+	end
 end
 
 function TrickSystem:_releaseGrab()
@@ -80,9 +99,7 @@ function TrickSystem:_releaseGrab()
 		if self.airGrab == nil then
 			self.airGrab, self.airGrabHold = self.grab, self.grabHold
 		end
-		if self.remoteGrab then
-			self.remoteGrab:FireServer(self.grab, math.clamp(self.grabHold, 0, self.cfg.freestyle.grabRemoteMaxHold))
-		end
+		self:_announceGrab() -- relâchée avant le maintien minimal : annoncée ici (ne comptera pas, comme avant)
 	end
 	self.grab = nil
 	self.grabHold = 0
@@ -171,6 +188,7 @@ function TrickSystem:onEvents(events: { any }, _state: any)
 			end
 			self.Tricks.onCrash(self.session)
 			self.grab = nil
+			self.Runtime.setGrab(nil)
 		end
 	end
 	local banked = self.Tricks.tick(self.session, self.time)

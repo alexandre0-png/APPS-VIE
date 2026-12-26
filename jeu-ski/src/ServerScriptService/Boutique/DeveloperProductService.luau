@@ -46,6 +46,9 @@ function DeveloperProductService.prompt(player: Player, key: string)
 	if def.season and not PurchaseGuards.seasonSaleOpen(Season.Current, os.time()) then
 		return false, "season_ending"
 	end
+	if def.season and deps_.season.isClosed(player) then
+		return false, "season_ending" -- ancien serveur : la saison de ce serveur est déjà clôturée pour ce joueur
+	end
 	if def.season and deps_.season.hasPremium(player) then
 		return false, "already_have"
 	end

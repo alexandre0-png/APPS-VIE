@@ -151,6 +151,45 @@ function Validator.orientation(rootCf: any, bodyYaw: number, CFrameT: any, up: a
 	return math.atan2(-f.X, -f.Z), math.atan2(-u:Dot(f), u:Dot(up))
 end
 
+-- Vol à la vitesse plafond. En l'air, GlissePhysics borne la vitesse à world.maxSpeed : la part de la gravité portée par
+-- la trajectoire est retirée, l'accélération verticale vaut alors -G·cos²(pente de la trajectoire) au lieu de -G (-90 pour
+-- une trajectoire à 30°, gravité 120). Retourne la part de gravité ainsi retirée, moyennée sur la phase (0 = aucune) :
+-- sin²(pente) des tronçons DESCENDANTS parcourus à au moins capSpeedShare × maxSpeed, bornée par capReliefMax.
+-- Un vol plané (trajectoire plate ou montante, ou vitesse sous le plafond) n'obtient rien.
+function Validator.capRelief(cfg: any, ts: { number }, xs: { number }, ys: { number }, zs: { number }): number
+	local fc = cfg.freestyle
+	local share, maxRelief = fc.capSpeedShare, fc.capReliefMax
+	if not (finite(share) and finite(maxRelief)) or #ts < 2 then
+		return 0
+	end
+	local floor2 = (cfg.world.maxSpeed * share) ^ 2
+	local sum, n = 0, 0
+	for i = 2, #ts do
+		local dt = ts[i] - ts[i - 1]
+		if dt > 1e-4 then
+			local vx, vy, vz = (xs[i] - xs[i - 1]) / dt, (ys[i] - ys[i - 1]) / dt, (zs[i] - zs[i - 1]) / dt
+			local v2 = vx * vx + vy * vy + vz * vz
+			n += 1
+			if vy < 0 and v2 >= floor2 and finite(v2) then
+				sum += vy * vy / v2
+			end
+		end
+	end
+	if n == 0 then
+		return 0
+	end
+	return math.clamp(sum / n, 0, maxRelief)
+end
+
+-- Appui sur une pente raide : le corps est perpendiculaire à la neige, donc la verticale sous la racine tombe à côté des skis et
+-- mesure jusqu'à 3-4 studs de vide sur un talus à 65°. `vertical` : hauteur des pieds mesurée à la verticale ; `along` : hauteur
+-- mesurée dans l'axe du corps (nil si rien) ; `upY` : composante verticale de l'axe du corps. Retourne vrai si l'axe du corps donne
+-- un appui que la verticale manque. Corps couché ou à l'envers (salto) : la verticale fait foi.
+function Validator.bodySupport(cfg: any, vertical: number, along: number?, upY: number): boolean
+	local fc = cfg.freestyle
+	return along ~= nil and vertical > fc.airHeight and upY >= fc.bodySupportMinUp and along <= fc.airHeight
+end
+
 -- Angle de salto d'un échantillon (rad) : absent = 0 (anciens appelants, tests).
 local function flipOf(s: any): number
 	return if finite(s._flip) then s._flip elseif finite(s.flip) then s.flip else 0
@@ -312,7 +351,10 @@ function Validator.push(tr: any, s: any): { any }
 			end
 			local accel, residual = Validator.fitParabola(p.ts, p.ys)
 			local G = cfg.world.gravity
-			if accel == nil or math.abs(accel + G) > fc.gravityTolerance * G or (residual or math.huge) > fc.fitMaxResidual then
+			-- gravité apparente attendue : -G ± tolérance ; à la vitesse plafond, la borne basse descend de la part de gravité
+			-- que le plafond retire (Validator.capRelief) : un saut honnête lancé à pleine vitesse sur pente raide est accepté
+			local low = G * (1 - fc.gravityTolerance) * (1 - Validator.capRelief(cfg, p.ts, p.xs, p.ys, p.zs))
+			if accel == nil or -accel < low or -accel > G * (1 + fc.gravityTolerance) or (residual or math.huge) > fc.fitMaxResidual then
 				reason = "ballistic"
 			end
 			-- décollage atteignable : vitesse verticale <= ollie max + apport de la pente de lèvre (sol mesuré par le serveur)
@@ -400,9 +442,11 @@ function Validator.claimGrab(tr: any, name: any, hold: any, now: number): (boole
 	if not finite(hold) or hold < 0 then
 		return false, "invalid_hold"
 	end
-	local observed = now - p.t0
+	-- Le serveur voit le décollage APRÈS le client (seuil de hauteur, cadence, réseau) : sans tolérance, une saisie pressée dès
+	-- l'envol serait retenue sous le maintien minimal et ne compterait jamais. Déclaratif de toute façon : borné, une par vol.
+	local observed = math.max(0, now - p.t0) + tr.cfg.freestyle.grabObserveSlack
 	p.grab = name
-	p.grabHold = math.min(hold, math.max(0, observed))
+	p.grabHold = math.min(hold, observed)
 	return true, nil
 end
 

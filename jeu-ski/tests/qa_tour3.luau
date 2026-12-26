@@ -296,12 +296,12 @@ local TWO_PI = 2 * math.pi
 ----------------------------------------------------------------------------------------------------
 -- G : Glisse — grabs et figures
 ----------------------------------------------------------------------------------------------------
-H.test("G1 grab seul (vol < 2 x minAirTime, rotation 0 ou 90°) : aucune figure, grab non décompté", function()
+H.test("G1 grab seul (vol < bigAirTime, rotation 0 ou 90°) : aucune figure, grab non décompté", function()
 	-- logique pure
-	H.eq(GlisseTricks.evaluate(TC, { airTime = TC.minAirTime * 2 - 1e-3, airYaw = 0, grab = "method", grabHold = 3 }), nil, "grab seul pur")
-	H.eq(GlisseTricks.evaluate(TC, { airTime = TC.minAirTime * 2 - 1e-3, airYaw = math.rad(90), grab = "method", grabHold = 3 }), nil, "grab + 90°")
-	H.eq(GlisseTricks.evaluate(TC, { airTime = TC.minAirTime * 2 - 1e-3, airYaw = math.rad(130), grab = "nose", grabHold = 3 }), nil, "grab + 130° (hors tolérance 180)")
-	H.ok(GlisseTricks.evaluate(TC, { airTime = TC.minAirTime * 2, airYaw = 0, grab = "method", grabHold = 3 }), "témoin : grand vol (2 x minAirTime) compté")
+	H.eq(GlisseTricks.evaluate(TC, { airTime = TC.bigAirTime - 1e-3, airYaw = 0, grab = "method", grabHold = 3 }), nil, "grab seul pur")
+	H.eq(GlisseTricks.evaluate(TC, { airTime = TC.bigAirTime - 1e-3, airYaw = math.rad(90), grab = "method", grabHold = 3 }), nil, "grab + 90°")
+	H.eq(GlisseTricks.evaluate(TC, { airTime = TC.bigAirTime - 1e-3, airYaw = math.rad(130), grab = "nose", grabHold = 3 }), nil, "grab + 130° (hors tolérance 180)")
+	H.ok(GlisseTricks.evaluate(TC, { airTime = TC.bigAirTime, airYaw = 0, grab = "method", grabHold = 3 }), "témoin : grand vol (bigAirTime) compté")
 	-- chaîne serveur : vrai FreestyleValidator + vraie session GlisseTricks, grab annoncé pendant le vol
 	local run = FsValidator.newRun(GlisseConfig, GlisseTricks, "ski", 0, "g1")
 	local evs, claims = jump(run, 0, { airTime = 0.6, spin = 0, grab = "method", grabAt = 0.3, hold = 3 })
@@ -1458,10 +1458,21 @@ local function loadDescentService()
 	local guid = 0
 	local RS = {
 		Modules = { Glisse = { GlisseConfig = node(GlisseConfig) } },
-		Config = { Rewards = node(Rewards), Economy = node(EconomyConfig), Tracks = node(TracksReg), Progression = node(ProgressionConfig) },
+		Config = {
+			Rewards = node(Rewards),
+			Economy = node(EconomyConfig),
+			Limits = node(require("../src/ReplicatedStorage/Config/Limits")),
+			Tracks = node(TracksReg),
+			Progression = node(ProgressionConfig),
+		},
 		Shared = { TrackKit = node(TrackKit) },
 	}
 	local services = {
+		CollectionService = {
+			GetTagged = function()
+				return {} -- aucune zone piétonne dans ce faux monde
+			end,
+		},
 		HttpService = {
 			GenerateGUID = function()
 				guid += 1

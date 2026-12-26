@@ -544,4 +544,33 @@ H.test("porte manquée : l'événement porte le cumul et la pénalité (sans blo
 	H.eq(race:runner("b").status, "finished", "la course continue malgré les portes manquées")
 end)
 
+H.test("placement sur la ligne : l'ancienne position renvoyée par le client (latence) n'est pas un faux départ", function()
+	-- Le coureur glissait 250 studs plus bas quand le décompte commence : le serveur le place sur la ligne, mais lit encore
+	-- son ancienne position tant que son client n'a pas pris en compte le placement.
+	local race, goAt = F.started("classic", { "a" })
+	local now = goAt - F.cfg.CountdownSeconds
+	race:reposition("a", F.posAt(0), now)
+	local evs = race:sample("a", F.posAt(250), now + 0.1) -- échantillon périmé
+	H.eq(#F.find(evs, "false_start"), 0, "position périmée juste après le placement")
+	H.eq(#F.find(race:sample("a", F.posAt(0), now + 0.3), "false_start"), 0, "arrivé sur la ligne")
+	H.eq(race:runner("a").falseStart, false)
+	-- une fois vu sur la ligne, tout écart avant le signal reste un faux départ (même dans la fenêtre)
+	evs = race:sample("a", F.posAt(10), now + 0.6)
+	H.eq(#F.find(evs, "false_start"), 1, "mouvement réel après avoir été vu sur la ligne")
+	-- un client qui ignore le placement n'y gagne rien : passé le délai, l'écart compte
+	local race2, goAt2 = F.started("classic", { "a" })
+	local now2 = goAt2 - F.cfg.CountdownSeconds
+	race2:reposition("a", F.posAt(0), now2)
+	H.eq(#F.find(race2:sample("a", F.posAt(250), now2 + 0.2), "false_start"), 0)
+	H.eq(#F.find(race2:sample("a", F.posAt(250), now2 + F.cfg.StartSettleSeconds + 0.1), "false_start"), 1, "toujours loin de la ligne après le délai")
+end)
+
+H.test("correction AntiExploit avant le signal : n'ouvre aucune fenêtre de départ anticipé sans pénalité", function()
+	local race, goAt = F.started("classic", { "a" })
+	race:reposition("a", F.posAt(0), goAt - F.cfg.CountdownSeconds)
+	race:sample("a", F.posAt(0), goAt - 3)
+	race:reposition("a", F.posAt(0), goAt - 1.4, "upward") -- correction provoquée par le tricheur
+	H.eq(#F.find(race:sample("a", F.posAt(60), goAt - 0.9), "false_start"), 1, "l'avance prise compte tout de suite")
+end)
+
 H.finish("race")

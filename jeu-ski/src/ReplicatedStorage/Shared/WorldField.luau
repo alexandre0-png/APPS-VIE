@@ -12,6 +12,10 @@ local WorldField = {}
 local RAMP = { track = 14, plain = 24, village = 24, corridor = 24 }
 local COVERAGE = 0.02 -- poids total minimal pour qu'un point porte du terrain
 local LAYERS = { "plain", "village", "corridor", "track" } -- ordre d'application (le dernier domine)
+-- Priorité entre pistes voisines : écart de proximité relative (distance à l'axe / demi-largeur jouable) sur lequel la piste la
+-- plus proche prend le dessus sur l'autre (0,25 = 8 à 14 studs selon la largeur de piste : transition douce entre deux pistes qui se chevauchent).
+local TRACK_PRIORITY_BAND = 0.25
+local TRACK_EDGE_BAND = 0.35 -- la priorité s'éteint entre 65 % et 100 % de la demi-largeur jouable (hors damé : raccord continu avec les talus)
 local BLEND_RANGE = 160 -- studs au-delà de la zone jouable où une entrée contribue encore au fond (poids 1/(1+(d/40)^4))
 
 -- Relief fin HORS des zones jouables (congères, combes, bosses, crêtes) : bruit de valeur multi-échelle, déterministe, ajouté à la
@@ -75,14 +79,15 @@ function WorldField.reliefAt(x: number, z: number, over: number): number
 end
 
 export type Entry = {
+	ground: boolean?, -- couloir d'une remontée posée au sol
 	kind: string, -- "track" | "village"
 	id: string,
 	minX: number,
 	maxX: number,
 	minZ: number,
 	maxZ: number,
-	-- retourne (hauteur, matériau, distance extérieure à la zone jouable >= 0)
-	eval: (x: number, z: number) -> (number, string, number),
+	-- retourne (hauteur, matériau, distance extérieure à la zone jouable >= 0 [, pistes : distance à l'axe / demi-largeur jouable])
+	eval: (x: number, z: number) -> (number, string, number, number?),
 }
 
 local function smooth(t: number): number
@@ -108,7 +113,7 @@ function WorldField.trackEntry(TrackKit: any, prep: any): Entry
 		eval = function(x, z)
 			local h, m = TrackKit.heightAt(prep, x, z)
 			local pr = TrackKit.project(prep, x, z)
-			return h, m, math.max(0, pr.dist - b.playableHalfWidth)
+			return h, m, math.max(0, pr.dist - b.playableHalfWidth), pr.dist / b.playableHalfWidth
 		end,
 	}
 end
@@ -157,6 +162,7 @@ function WorldField.corridorEntry(lift: any, halfWidth: number, clearance: numbe
 	return {
 		kind = "corridor",
 		id = lift.id,
+		ground = clearance < 1, -- tapis, téléski : le passager est posé sur la neige, le talus d'une piste ne doit pas l'enterrer
 		minX = math.min(a.x, b.x) - reach,
 		maxX = math.max(a.x, b.x) + reach,
 		minZ = math.min(a.z, b.z) - reach,
@@ -168,7 +174,7 @@ function WorldField.corridorEntry(lift: any, halfWidth: number, clearance: numbe
 			local over = math.max(0, d - halfWidth)
 			local ends = math.min(u * math.sqrt(len2), (1 - u) * math.sqrt(len2))
 			local y = a.y + (b.y - a.y) * u - clearance * smooth(ends / 60) -- sol à la hauteur des gares aux extrémités
-			return y + 22 * smooth(over / 40) + math.min(over, 120) * 0.2, "Snow", over
+			return y + 22 * smooth(over / 40) + math.min(over, 120) * 0.2, "Snow", over, d / halfWidth
 		end,
 	}
 end
@@ -213,13 +219,13 @@ end
 function WorldField.heightAt(entries: { Entry }, x: number, z: number): (number?, string?, number?)
 	local sumW, sumWH = 0, 0
 	local bestW, bestMat = -1, "Snow"
-	local hit: { { e: Entry, h: number, m: string, over: number } } = {}
+	local hit: { { e: Entry, h: number, m: string, over: number, rel: number } } = {}
 	local minOver = math.huge
 	for _, e in ipairs(entries) do
 		if x >= e.minX and x <= e.maxX and z >= e.minZ and z <= e.maxZ then
-			local h, m, over = e.eval(x, z)
+			local h, m, over, rel = e.eval(x, z)
 			minOver = math.min(minOver, over)
-			table.insert(hit, { e = e, h = h, m = m, over = over })
+			table.insert(hit, { e = e, h = h, m = m, over = over, rel = rel or 0 })
 			local w = (1 / (1 + (over / 40) ^ 4)) * (1 - smooth(over / BLEND_RANGE)) -- nul à BLEND_RANGE : aucune marge de coupe
 			sumW += w
 			sumWH += w * h
@@ -236,16 +242,64 @@ function WorldField.heightAt(entries: { Entry }, x: number, z: number): (number?
 	end
 	local H = sumWH / sumW
 	local mat = bestMat
+	-- Remontée posée au sol (tapis, téléski) : son couloir l'emporte sur le TALUS d'une piste ou d'un sentier voisin, jamais sur
+	-- leur zone jouable. Sans cela, l'épaulement du sentier de la Veillée enterrait le tapis Flocon de 2,7 studs.
+	local function groundHold(e: Entry, over: number): number
+		local hold = 0
+		if over > 0 then
+			for _, c in ipairs(hit) do
+				if c.e.ground and c.e ~= e then
+					hold = math.max(hold, smooth((1 - c.rel) / TRACK_EDGE_BAND) * smooth(over / 6))
+				end
+			end
+		end
+		return hold
+	end
 	for _, kind in ipairs(LAYERS) do
+		if kind == "track" then
+			continue -- les pistes sont appliquées ensemble, après les autres couches (voir plus bas)
+		end
 		for _, r in ipairs(hit) do
 			if r.e.kind == kind then
-				local mask = 1 - smooth(r.over / RAMP[kind])
+				local mask = (1 - smooth(r.over / RAMP[kind])) * (1 - groundHold(r.e, r.over))
 				if mask > 0 then
 					H += (r.h - H) * mask
 					if mask >= 0.5 then
 						mat = r.m
 					end
 				end
+			end
+		end
+	end
+	-- Pistes : appliquées dans l'ordre des entrées, comme avant, mais le masque d'une piste s'efface là où le point appartient
+	-- à une AUTRE piste dont l'axe est relativement plus proche (distance à l'axe / demi-largeur jouable). Sans cela, la dernière
+	-- piste de la liste (Config/Tracks trie par identifiant) recouvrait les précédentes : le talus de « Sous-Bois » barrait
+	-- « Retour au Village ». Facteurs continus (aucune marche) ; sans piste voisine, le terrain est exactement celui d'avant.
+	local tracks: { { e: Entry, h: number, m: string, over: number, rel: number } } = {}
+	local masks: { number } = {}
+	for _, r in ipairs(hit) do
+		if r.e.kind == "track" then
+			local mask = 1 - smooth(r.over / RAMP.track)
+			if mask > 0 then
+				table.insert(tracks, r)
+				table.insert(masks, mask)
+			end
+		end
+	end
+	for i, r in ipairs(tracks) do
+		local suppress = 0
+		for j, other in ipairs(tracks) do
+			if j ~= i then
+				-- `inside` : 1 dans la zone jouable de l'autre piste, 0 à son bord et au-delà (entre deux talus : rien ne change)
+				local inside = smooth((1 - other.rel) / TRACK_EDGE_BAND)
+				suppress = math.max(suppress, inside * smooth((r.rel - other.rel) / TRACK_PRIORITY_BAND))
+			end
+		end
+		local mask = masks[i] * (1 - math.max(suppress, groundHold(r.e, r.over)))
+		if mask > 0 then
+			H += (r.h - H) * mask
+			if mask >= 0.5 then
+				mat = r.m
 			end
 		end
 	end
