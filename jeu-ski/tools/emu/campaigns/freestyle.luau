@@ -5,6 +5,7 @@
 -- par le serveur (FreestyleService / FreestyleValidator) à partir de la position et de l'orientation du personnage.
 local Kit = require("../kit")
 local C = require("../lib/competitions")
+local J = require("../lib/joueur")
 local E, I, P = Kit.E, Kit.I, Kit.P
 local CFrame = C.CFrame
 
@@ -202,9 +203,8 @@ return {
 			placeAtStart(a, 0)
 			placeAtStart(b, 9)
 			ctx:run(1.5)
-			ctx:key(b, "Two", true) -- Bruno passe à la planche : lui seul peut poser un 180 en switch
-			ctx:run(0.1)
-			ctx:key(b, "Two", false)
+			-- Bruno passe à la planche (touche 2) : lui seul peut poser un 180 en switch
+			J.keyTap(ctx, b, "Two")
 			ctx:run(0.4)
 			-- Alice (axe de la piste) : ollie chargé + saisie tenue jusqu'à la réception sur les 3 tremplins.
 			-- Bruno : bord droit, boîte 1 abordée au ralenti, puis demi-tour 180 (planche, réception en switch) sur le tremplin 3.
@@ -212,6 +212,8 @@ return {
 			local pb = C.newPilot(b, TrackKit, prep, { lateral = line({ { 0, 9 }, { 205, 9 }, { 300, 0 }, { 521, 0 } }), lookahead = 30 })
 			pa.jumps, pa.grabAt = { jump1 = true, jump2 = true, jump3 = true }, { jump1 = true, jump2 = true, jump3 = true }
 			pb.jumps, pb.spinAt, pb.grinds = { jump3 = true }, { jump3 = 0.5 }, { box1 = true }
+			pb.noAlign = true -- réception en switch : le corps n'est pas ramené face à la pente
+			ctx:step("Bruno est en planche", C.charAttr(ctx, b, "GlisseDiscipline") == "snowboard", tostring(C.charAttr(ctx, b, "GlisseDiscipline")))
 			local diag = {}
 			local entered = {}
 			local okRun = descend({ pa, pb }, diag, function()

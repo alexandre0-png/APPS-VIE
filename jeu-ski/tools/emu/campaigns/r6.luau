@@ -7,6 +7,7 @@
 local roblox = require("@lune/roblox")
 local Kit = require("../kit")
 local J = require("../lib/joueur")
+local C = require("../lib/competitions")
 local E, I, P, M = Kit.E, Kit.I, Kit.P, Kit.M
 local Vector3, Enum = roblox.Vector3, Kit.E.Enum
 
@@ -265,7 +266,7 @@ return {
 			end)
 		end
 
-		J.section(ctx, "figures", "figures de freestyle au snowpark (saut, rotation, grab)", function()
+		J.section(ctx, "figures", "figures de freestyle au snowpark (tremplins, saisies)", function()
 			local mark = ctx:mark()
 			J.traceReset(ctx)
 			local park = J.pickTrack(ctx, nil, nil, true)
@@ -284,25 +285,38 @@ return {
 				ctx:step(("%s : « Aller au départ » du snowpark"):format(pl.name), okG, why)
 				J.keyTap(ctx, pl, "One")
 			end
-			for _, pl in both do
-				J.key(pl, "W", true)
-			end
+			-- pilote au clavier (lib/competitions) : ollie chargé et saisie sur chaque tremplin
+			local TrackKit = ctx:smod("ReplicatedStorage", "Shared", "TrackKit")
+			local GConfig = ctx:smod("ReplicatedStorage", "Modules", "Glisse", "GlisseConfig")
+			local prep = TrackKit.prepare(park)
 			local defects = {}
-			-- 6 sauts : charge (Espace tenu), détente, rotation en l'air (Maj + virage), grab (F)
-			for jump = 1, 6 do
-				ctx:run(3.2)
-				for _, pl in both do
-					J.key(pl, "Space", true)
-				end
-				ctx:run(0.5)
-				for _, pl in both do
-					J.key(pl, "Space", false)
-					J.key(pl, "LeftShift", true)
-					J.key(pl, if jump % 2 == 0 then "A" else "D", true)
-					J.key(pl, "F", true)
-				end
-				for _ = 1, 4 do
-					ctx:run(0.2)
+			local pilots = {}
+			for i, pl in both do
+				local p = C.newPilot(pl, TrackKit, prep, {
+					lateral = function()
+						return (i - 1) * 5
+					end,
+					lookahead = 30,
+				})
+				p.jumps = { jump1 = true, jump2 = true, jump3 = true }
+				p.grabAt = p.jumps
+				table.insert(pilots, p)
+			end
+			local each = C.parkEach(ctx, park, pilots, {}, GConfig.freestyle.airHeight)
+			C.pilotRun(
+				ctx,
+				pilots,
+				function()
+					for _, p in pilots do
+						if (p.s or 0) < prep.length + 20 then
+							return false
+						end
+					end
+					return true
+				end,
+				60,
+				function()
+					each()
 					for _, pl in both do
 						for _, d in J.poseDefects(ctx, pl) do
 							if #defects < 6 then
@@ -310,16 +324,11 @@ return {
 							end
 						end
 					end
-				end
-				for _, pl in both do
-					J.key(pl, "LeftShift", false)
-					J.key(pl, "A", false)
-					J.key(pl, "D", false)
-					J.key(pl, "F", false)
-				end
-			end
+				end,
+				0.05
+			)
 			for _, pl in both do
-				J.key(pl, "W", false)
+				C.releaseKeys(ctx, pl)
 			end
 			ctx:run(2)
 			conn.disconnect()

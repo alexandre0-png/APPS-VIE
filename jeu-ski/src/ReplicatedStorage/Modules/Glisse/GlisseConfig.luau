@@ -596,7 +596,10 @@ GlisseConfig.freestyle = {
 	flipLandTolerance = 1.6, -- salto : angle résiduel toléré à la réception = maxLandFlip × 1,6 (pentes, échantillonnage)
 	settleSeconds = 0.5, -- après une téléportation serveur : pas de phase en l'air avant ce délai ET un appui au sol
 	maxRunSeconds = 180,
-	minRunSeconds = 20, -- durée minimale pour une récompense (= Economy.AntiFarm.minRunSeconds, vérifié par test)
+	-- Une descente complète et rapide du park dure 18 s : au seuil général de 20 s, le bon joueur n'était pas payé. Temps de
+	-- référence transmis à Économie comme le temps d'or d'une piste (seuil = 0,6 × référence ; le délai entre deux sessions reste).
+	refSeconds = 25,
+	minRunSeconds = 15, -- durée minimale pour une récompense (= Economy.minRunSecondsFor(refSeconds), vérifié par test)
 	minRewardScore = 300,
 	grabObserveSlack = 0.15, -- s : retard toléré entre le décollage vu par le joueur et par le serveur
 	grabRemoteMaxHold = 3, -- s (borne de l'argument de la remote GlisseTrickGrab)

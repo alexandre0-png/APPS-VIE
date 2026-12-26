@@ -176,6 +176,7 @@ local function finishRun(player: Player, now: number, died: boolean?, interrupte
 			local ok, res = pcall(Progression.reportPlan, player, plan, {
 				content = fc.contentKey,
 				durationSec = math.floor(summary.durationSec),
+				goldSeconds = fc.refSeconds,
 				discipline = r.run.discipline,
 				score = summary.score,
 			})

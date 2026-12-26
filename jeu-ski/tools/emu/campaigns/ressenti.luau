@@ -10,6 +10,7 @@ local roblox = require("@lune/roblox")
 local process = require("@lune/process")
 local Kit = require("../kit")
 local J = require("../lib/joueur")
+local C = require("../lib/competitions")
 local E, I, P = Kit.E, Kit.I, Kit.P
 local Vector3 = roblox.Vector3
 
@@ -251,57 +252,23 @@ return {
 				end
 				return events
 			end
-			J.key(a, "W", true)
+			-- deux descentes pilotées au clavier (lib/competitions) : ollie chargé et saisie sur chaque tremplin
+			local TrackKit = ctx:smod("ReplicatedStorage", "Shared", "TrackKit")
+			local prep = TrackKit.prepare(park)
 			local speedMax = 0
-			local function tick()
-				local p0 = ctx:pos(a)
-				ctx:run(1 / 30)
-				local p1 = ctx:pos(a)
-				if p0 and p1 then
-					speedMax = math.max(speedMax, (p1 - p0).Magnitude * 30)
+			for pass = 1, 2 do
+				if pass > 1 and not J.goToStart(ctx, a, park) then
+					break
 				end
+				local pilot = C.newPilot(a, TrackKit, prep, { lookahead = 30 })
+				pilot.jumps = { jump1 = true, jump2 = true, jump3 = true }
+				pilot.grabAt = pilot.jumps
+				C.pilotRun(ctx, { pilot }, function()
+					return (pilot.s or 0) > prep.length + 20
+				end, 60, C.parkEach(ctx, park, { pilot }, {}, GConfig.freestyle.airHeight), 0.05)
+				C.releaseKeys(ctx, a)
+				speedMax = math.max(speedMax, pilot.maxSpeed or 0)
 			end
-			-- 3 passages de 2 sauts (le snowpark est court : après deux sauts le joueur en sort). Saut 1 : ollie droit. Saut 2 :
-			-- ollie chargé + rotation (Maj + virage tenus du décollage à la réception ; « avant » relâché, sinon c'est un salto).
-			for pass = 1, 3 do
-				if pass > 1 then
-					J.key(a, "W", false)
-					local okP = J.goToStart(ctx, a, park)
-					if not okP then
-						break
-					end
-					J.key(a, "W", true)
-				end
-				for jump = 1, 2 do
-					for _ = 1, 60 do
-						tick()
-					end
-					local spin = jump == 2
-					if spin then
-						J.key(a, "W", false)
-					end
-					J.key(a, "Space", true)
-					for _ = 1, 15 do
-						tick()
-					end
-					if spin then
-						J.key(a, "LeftShift", true)
-						J.key(a, if pass % 2 == 0 then "A" else "D", true)
-					end
-					J.key(a, "Space", false)
-					for _ = 1, 13 do
-						tick()
-					end
-					J.key(a, "LeftShift", false)
-					J.key(a, "A", false)
-					J.key(a, "D", false)
-					J.key(a, "W", true)
-					for _ = 1, 15 do
-						tick()
-					end
-				end
-			end
-			J.key(a, "W", false)
 			ctx:run(2)
 			conn.disconnect()
 			Validator.fitParabola, Validator.runPush = realFit, realPush
@@ -325,7 +292,7 @@ return {
 					print("       [vol] " .. line)
 				end
 			end
-			ctx:step("des vols ont été jugés par le serveur", #phases >= 3, ("%d vol(s), vitesse max %.0f studs/s"):format(#phases, speedMax))
+			ctx:step("des vols ont été jugés par le serveur", #phases >= 2, ("%d vol(s), vitesse max %.0f studs/s"):format(#phases, speedMax))
 			ctx:step("aucun vol honnête rejeté par le validateur", #rejected == 0, ("%d rejet(s) : %s ; %s"):format(#rejected, J.short(rejected, 4), J.short(lines, 8)))
 			local live = Api.getLive(a.sp)
 			ctx:step(

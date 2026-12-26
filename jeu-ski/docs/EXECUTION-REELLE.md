@@ -73,7 +73,42 @@ validée par le serveur) ; descente (`RequestGoToStart` par la vraie remote, sor
 tenue : c'est la physique de `GlisseClient` qui descend) ; ouverture des 10 écrans du menu avec clic sur chaque bouton ; départ
 du joueur et `BindToClose`.
 
+### Campagnes (scénarios étendus, `tools/emu/campaigns/`)
+
+`bash tools/emu_long.sh` lance les 20 campagnes en parallèle (25 à 30 minutes sur 4 cœurs) et affiche une ligne OK / KO par
+scénario. Hors de `check-game.sh` (trop long) : à lancer avant une publication. Une seule : `lune run tools/run_campaign.luau -- <id>
+--verbose`. `EMU_SECTIONS=a,b` ne garde que ces scénarios (campagnes qui utilisent `J.section`).
+
+| Campagne | Ce qui est joué par les vrais scripts |
+|---|---|
+| `multi`, `decor`, `endurance` | 2 puis 4 joueurs, modèles arrivant en cours de partie, 12 minutes simulées avec recherche de fuites |
+| `pistes_1` à `pistes_3` | les 18 pistes descendues au clavier, chrono serveur, récompense, secours, départ du jeu en descente |
+| `remontees` | les 6 remontées, licence refusée, annulation, deux passagers, mort et déconnexion en trajet |
+| `course`, `course_abus` | courses à 2 et 4, slalom, faux départ, téléportation, abandon |
+| `bataille`, `bataille_suite` | file, tirs validés, éliminations, départs en pleine manche, deux manches d'affilée |
+| `freestyle` | sauts, saisies, demi-tour, score serveur, récompense, triche |
+| `boutique`, `saison`, `saison_bascule`, `sauvegarde` | reçus rejoués, pannes DataStore, remboursement, minuit, fin de saison, deux serveurs concurrents |
+| `vie`, `r6`, `ressenti` | emotes, mort, réapparition, retour ; avatars R6 et sans `Root` ; un seul écrivain par articulation |
+| `peripheriques` | clavier, téléphone portrait et paysage, manette : 10 écrans audités, descente avec leurs commandes |
+
 ## 4. Résultats
+
+### Défauts trouvés par les campagnes et corrigés (2026-12-26)
+
+| Gravité | Défaut | Correctif |
+|---|---|---|
+| Bloquant | Télécabine du village impossible à prendre : gare = bloc plein de 70 × 24 × 40 autour de l'invite (portée 10), jamais remplacé par le modèle | gare construite par `LiftService` : halle ouverte, puis modèle Blender |
+| Élevé | Season Pass payé perdu si le reçu était traité par un serveur resté sur l'ancienne saison | achat non confirmé sur un serveur périmé (`SeasonCore.isClosed`) ; saison sautée soldée |
+| Élevé | Skieur appuyé sur un talus raide lu « en vol » par le serveur : figure refusée et alerte anti-triche sur un joueur honnête | appui relu dans l'axe du corps (`Validator.bodySupport`) |
+| Élevé | Faux départ infligé pour l'ancienne position encore en route au moment du placement | fenêtre de 1,5 s, fermée après une correction anti-triche |
+| Moyen | Saisie pressée dès l'envol, ou tenue jusqu'au sol, affichée mais jamais comptée | annonce en vol, tolérance serveur de 0,15 s |
+| Moyen | « Retour au Village » barrée par le talus de « Sous-Bois » (13 studs) ; tapis « Flocon » enterré de 2,7 studs | priorités de terrain dans `WorldField` |
+| Moyen | Téléphone en paysage : « Recommencer » et « Chausser » sous le bouton Saut, cibles de 34 px | `GlisseHudLayout`, disposition basse, cibles de 44 px |
+| Moyen | Descente finie dans le village payée sans preuve de parcours | dernier point mesuré exigé à moins de 80 studs et 1 s |
+| Faible | Tête des avatars R6 couchée en glisse, puis restée tournée à pied chez les autres joueurs | `GlisseAnimator` |
+
+Connus et gardés : berme de 6,7 studs au bord gauche de « Retour au Village » (hors axe) ; en R6 seule la tête est animée en glisse.
+
 
 ### Cause du monde presque vide (premier test Studio)
 
@@ -128,12 +163,12 @@ checklist Studio.
   Le personnage en glisse est piloté par `GlisseClient` (fidèle), la marche est imposée par le scénario (non fidèle).
 - Rendu, mémoire, images par seconde : non mesurables. Les 14 fps et 3,2 Go observés en Studio ne sont pas vérifiés ici.
 - Animations : `Animator` et `AnimationTrack` sont des coquilles (aucune pose calculée).
-- Interface : tailles absolues approximatives, pas de mise en page réelle (UIListLayout, texte), pas de saisie tactile.
+- Interface : mise en page minimale (listes, grilles, contraintes) ; elle trouve les boutons injoignables, pas les textes coupés.
 - Marketplace : prix fictif de 99 R$ pour tout produit → alertes « prix réel <> configuré : vente bloquée » attendues ici.
 - `InsertService:LoadAsset` échoue par défaut (pire cas) : les 61 modèles de décor sont remplacés par le repli procédural.
 - `Vector3.x / .y / .z` en minuscules existent dans Roblox, pas dans Lune : un tel accès vaut nil dans l'émulateur.
 - Tout membre du dump appelé sans émulation est compté dans « API appelée mais non émulée » : jamais silencieux.
-- Un seul joueur, un seul serveur. Pas de téléportation entre places, pas de MessagingService réel.
+- Jusqu'à 4 joueurs et 2 serveurs. Pas de téléportation entre places, pas de MessagingService réel.
 
 ## 6. À vérifier en Studio
 
