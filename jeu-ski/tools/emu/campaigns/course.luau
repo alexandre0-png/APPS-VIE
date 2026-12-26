@@ -13,6 +13,8 @@ local TRACK = "verte_petitpas" -- 265 studs, 2 points de contrôle, 5 portes de 
 return {
 	id = "course",
 	title = "Courses à 2 puis 4 joueurs (classique, slalom, départ en pleine course)",
+	-- os.clock au rythme du temps de jeu (serveur non saturé) : voir tools/emu/services.luau, option virtualClock
+	boot = { virtualClock = true },
 	run = function(ctx)
 		local a = ctx:join(1001, "Alice")
 		local b = ctx:join(1002, "Bruno")

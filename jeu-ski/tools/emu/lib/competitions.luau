@@ -311,9 +311,9 @@ function C.pilotStop(ctx, pilot)
 end
 
 -- Fait tourner des pilotes jusqu'à ce que cond() soit vrai (ou le délai). period : pas de commande (s).
-function C.pilotRun(ctx, pilots, cond, maxSeconds: number, each)
+function C.pilotRun(ctx, pilots, cond, maxSeconds: number, each, period: number?)
 	local w = ctx.w
-	local period = 0.1
+	period = period or 0.1
 	local deadline = w.now + maxSeconds
 	while w.now < deadline do
 		if cond() then
@@ -338,6 +338,127 @@ function C.groundGap(ctx, pl): number?
 	end
 	local h = M.groundAt(ctx.w, p.X, p.Z, p.Y + 6, { ctx:character(pl) })
 	return if h then (p.Y - E.HIP) - h else nil
+end
+
+----------------------------------------------------------------------------------------------------------------------
+-- Snowpark : pilotage des figures par les touches (sauts chargés, vrille en boucle fermée, saisie, appel avant un rail)
+----------------------------------------------------------------------------------------------------------------------
+-- Lacet du corps (rad) lu sur la HumanoidRootPart côté serveur (même convention que le jeu : atan2(-look.X, -look.Z)).
+function C.bodyYaw(ctx, pl): number?
+	local char = ctx:character(pl)
+	local hrp = char and I.FindFirstChild(char, "HumanoidRootPart")
+	if not hrp then
+		return nil
+	end
+	local look = E.partCF(hrp).LookVector
+	return math.atan2(-look.X, -look.Z)
+end
+
+local function wrapAngle(a: number): number
+	return (a + math.pi) % (2 * math.pi) - math.pi
+end
+
+-- Retourne la fonction `each` à passer à C.pilotRun. Par pilote, champs lus : spinAt = { [id de tremplin] = tours },
+-- grabAt = { [id de tremplin] = true } (saisie tenue en l'air), grinds = { [id de rail ou boîte] = true } (appel avant la pièce),
+-- jumps = { [id de tremplin] = true } (ollie chargé sur la lèvre). diag[pl] reçoit hauteur max, pas en l'air, vrilles tentées.
+--   Tout passe par les touches : Espace tenu (charge) puis relâché = ollie ; en l'air, « figure » + virage = vrille ; F = saisie.
+function C.parkEach(ctx, def, pilots, diag, airHeight: number)
+	local grinds = (def.park and def.park.grind) or {}
+	return function()
+		for _, p in pilots do
+			local pl = p.pl
+			if pl.left or p.stopped or not p.s then
+				continue
+			end
+			local d = diag[pl]
+			if not d then
+				d = { maxGap = 0, airTicks = 0, spins = 0, hops = 0, calls = {} }
+				diag[pl] = d
+			end
+			local gap = C.groundGap(ctx, pl) or 0
+			local air = gap > math.min(airHeight, 0.7)
+			d.maxGap = math.max(d.maxGap, gap)
+			local speed = math.max(p.speed or 0, 8)
+			local yaw = C.bodyYaw(ctx, pl)
+			-- quel tremplin vient d'être quitté ? (de la lèvre à la fin de la réception)
+			local onJump = nil
+			for _, f in def.features or {} do
+				if f.kind == "tabletop" and p.s > f.s + f.rampLength - 2 and p.s < f.s + f.rampLength + f.tableLength + f.landingLength + 10 then
+					onJump = f
+				end
+			end
+			-- appel : touche tenue pendant la charge puis relâchée au point voulu (lèvre d'un tremplin, avant une pièce de grind)
+			local jump = false
+			for _, f in def.features or {} do
+				if f.kind == "tabletop" and p.jumps and p.jumps[f.id] then
+					local lip = f.s + f.rampLength
+					if p.s > lip - speed * 0.5 and p.s < lip - speed * 0.04 and math.abs(p.lat or 99) < (f.halfWidth or 10) then
+						jump = true
+					end
+				end
+			end
+			for _, g in grinds do
+				if p.grinds and p.grinds[g.id] then
+					-- ollie chargé ~0,3 s : retombée sur le dessus de la pièce ~0,33 s après l'appel
+					local call = g.s - g.length / 2 + (p.grindInset or 2) - speed * 0.33
+					if p.s > call - speed * 0.3 and p.s < call and math.abs((p.lat or 99) - g.lateral) < 4 then
+						jump = true
+						if not p._hop then
+							d.hops += 1
+							table.insert(d.calls, ("%s écart %.1f à %.0f studs/s"):format(g.id, (p.lat or 99) - g.lateral, speed))
+						end
+					end
+				end
+			end
+			p._hop = jump
+			ctx:key(pl, "Space", jump)
+			if air and not jump then
+				d.airTicks += 1
+				if not p._air then
+					p._air = { yaw = yaw, turned = 0, jump = onJump }
+					if onJump and p.spinAt and p.spinAt[onJump.id] then
+						d.spins += 1
+					end
+				end
+				local st = p._air
+				if yaw and st.yaw then
+					st.turned += math.abs(wrapAngle(yaw - st.yaw))
+					st.yaw = yaw
+				end
+				local turns = st.jump and p.spinAt and p.spinAt[st.jump.id]
+				local spinning = turns ~= nil and st.turned < turns * 2 * math.pi - (p.spinStop or 0.4)
+				ctx:key(pl, "LeftShift", spinning)
+				ctx:key(pl, "F", st.jump ~= nil and p.grabAt ~= nil and p.grabAt[st.jump.id] == true)
+				ctx:key(pl, "W", false)
+				ctx:key(pl, "S", false)
+				if spinning then
+					ctx:key(pl, "D", true)
+					ctx:key(pl, "A", false)
+				else
+					-- hors vrille : le corps est réaligné sur la trajectoire (réception droite)
+					local turn = 0
+					if yaw and p._vdir and not p.noAlign then
+						turn = wrapAngle(p._vdir - yaw) -- > 0 : la trajectoire est à gauche du corps (lacet croissant)
+					end
+					ctx:key(pl, "A", turn > 0.12)
+					ctx:key(pl, "D", turn < -0.12)
+				end
+			elseif not air then
+				p._air = nil
+				ctx:key(pl, "LeftShift", false)
+				ctx:key(pl, "F", false)
+				-- direction de déplacement au sol (sert à la réception suivante)
+				if p._prevPos then
+					local pos = ctx:pos(pl)
+					local vx, vz = pos.X - p._prevPos.X, pos.Z - p._prevPos.Z
+					if vx * vx + vz * vz > 0.05 then
+						p._vdir = math.atan2(-vx, -vz)
+					end
+				end
+			end
+			p._prevPos = ctx:pos(pl)
+		end
+	end
 end
 
 C.Vector3 = Vector3

@@ -9,6 +9,8 @@ local Vector3 = C.Vector3
 return {
 	id = "bataille_suite",
 	title = "Bataille : départ du serveur et abandons en pleine manche, interruption sans récompense, deux manches d'affilée",
+	-- os.clock au rythme du temps de jeu (serveur non saturé) : voir tools/emu/services.luau, option virtualClock
+	boot = { virtualClock = true },
 	run = function(ctx)
 		local a = ctx:join(1001, "Alice")
 		local b = ctx:join(1002, "Bruno")
@@ -169,9 +171,12 @@ return {
 			ctx:run(2)
 			local s1 = stats()
 			ctx:step("aucune récompense versée pour une manche interrompue", s1.rewarded == s0.rewarded and s1.ended - s0.ended == 1, C.show(s1))
+			-- Les pièces peuvent bouger pour une autre raison légitime (découverte du lieu « Arène de neige » en y marchant :
+			-- récompense d'exploration, sans jeton). Une récompense de bataille verse toujours au moins un jeton.
 			for _, pl in { a, b, c } do
-				local text = C.walletGain(wallet0[pl], C.wallet(ctx, pl))
-				ctx:step(("%s : portefeuille inchangé, InMatch retiré, activité libérée"):format(pl.name), text == "aucun changement" and C.charAttr(ctx, pl, "InMatch") ~= true and C.activityOf(ctx, pl) == nil, text)
+				local w1 = C.wallet(ctx, pl)
+				local text = C.walletGain(wallet0[pl], w1)
+				ctx:step(("%s : aucun jeton de bataille versé, InMatch retiré, activité libérée"):format(pl.name), (w1.tokens or 0) == (wallet0[pl].tokens or 0) and C.charAttr(ctx, pl, "InMatch") ~= true and C.activityOf(ctx, pl) == nil, text)
 			end
 		end)
 

@@ -296,6 +296,13 @@ return function(E)
 		-- os.clock avance avec le temps virtuel ET le temps réel consommé par le script (les budgets en ms restent significatifs).
 		g.os = setmetatable({
 			clock = function()
+				-- Option de monde `virtualClock` (campagnes de compétition) : sans le cumul du temps de calcul des scripts.
+				-- Sur un serveur Roblox non saturé, os.clock avance au même rythme que le temps de jeu ; avec le cumul, un
+				-- émulateur 2 à 3 fois plus lent que le temps réel fait voir aux validateurs du jeu (parabole d'un saut,
+				-- vitesse d'un déplacement, datés par os.clock) un mouvement au ralenti qui n'existe pas en vrai.
+				if w.opts and w.opts.virtualClock then
+					return w.now + (if w.resumeStart then os.clock() - w.resumeStart else 0)
+				end
 				return w.now + w.cpu + (if w.resumeStart then os.clock() - w.resumeStart else 0)
 			end,
 			time = function(t)

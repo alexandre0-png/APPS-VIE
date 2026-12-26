@@ -14,6 +14,8 @@ local TRACK = "verte_petitpas"
 return {
 	id = "course_abus",
 	title = "Courses : refus serveur, faux départ, téléportation, non-inscrit, départ pendant le décompte",
+	-- os.clock au rythme du temps de jeu (serveur non saturé) : voir tools/emu/services.luau, option virtualClock
+	boot = { virtualClock = true },
 	run = function(ctx)
 		local a = ctx:join(1001, "Alice")
 		local b = ctx:join(1002, "Bruno")
@@ -178,7 +180,7 @@ return {
 			local fromRes = { [a] = #logs[a].RaceResult + 1, [b] = #logs[b].RaceResult + 1 }
 			-- Chloé (non inscrite) est posée au départ de la même piste (placement serveur déclaré, AntiExploit.reposition)
 			local st = TrackKit.worldPoint(prep, 2, 9)
-			ctx:placeOnGround(c, st.x, st.z)
+			ctx:placeOnGround(c, st.x, st.z, "go_to_start")
 			ctx:fire(a, "RaceJoin", TRACK, "classic")
 			ctx:run(0.5)
 			ctx:fire(b, "RaceJoin", TRACK, "classic")

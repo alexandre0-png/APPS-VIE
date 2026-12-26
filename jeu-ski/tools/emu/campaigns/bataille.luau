@@ -12,6 +12,8 @@ local Vector3 = C.Vector3
 return {
 	id = "bataille",
 	title = "Bataille de boules de neige : file, décompte, tirs validés, éliminations, filet anti-blocage, fin de manche, récompenses",
+	-- os.clock au rythme du temps de jeu (serveur non saturé) : voir tools/emu/services.luau, option virtualClock
+	boot = { virtualClock = true },
 	run = function(ctx)
 		local a = ctx:join(1001, "Alice")
 		local b = ctx:join(1002, "Bruno")
