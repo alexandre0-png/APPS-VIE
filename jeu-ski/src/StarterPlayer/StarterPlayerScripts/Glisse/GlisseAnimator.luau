@@ -53,6 +53,28 @@ local function findMotors(character: Model): { [string]: Motor6D }
 	return motors
 end
 
+-- R6 : écrit la pose sur les 6 Motor6D. Angles donnés dans le repère de la pièce parente (rotation de C0 retirée, comme EmoteRig).
+local HIP_R6 = Vector3.new(0, -1, 0) -- hanches dans le repère du buste (demi-hauteur du Torso)
+local function angles(a: { number }): CFrame
+	return CFrame.Angles(a[1], a[2], a[3])
+end
+local function writeR6(motor: Motor6D?, cf: CFrame)
+	if motor then
+		local rc = motor.C0.Rotation
+		motor.Transform = rc:Inverse() * cf * rc
+	end
+end
+local function applyR6(m: { [string]: Motor6D }, p: any)
+	local torso = angles(p.torso)
+	local back = torso:Inverse()
+	writeR6(m.RootJoint, CFrame.new(HIP_R6 - torso * HIP_R6) * torso) -- pivot aux hanches : les pieds ne bougent pas
+	writeR6(m["Left Hip"], back * angles(p.legL))
+	writeR6(m["Right Hip"], back * angles(p.legR))
+	writeR6(m["Left Shoulder"], angles(p.armL))
+	writeR6(m["Right Shoulder"], angles(p.armR))
+	writeR6(m.Neck, angles(p.neck))
+end
+
 function GlisseAnimator.new(cfg: any, Pose: any): any
 	return setmetatable({
 		cfg = cfg,
@@ -277,6 +299,10 @@ function GlisseAnimator:apply(character: Model, s: any, discipline: string, dt: 
 	end
 	local out = self.Pose.update(rig.pose, self.cfg, s, discipline, dt)
 	local m = rig.motors
+	if m.RootJoint then
+		applyR6(m, self.Pose.toR6(out, s.crashed == true))
+		return
+	end
 	for _, name in JOINTS do
 		local motor = m[name]
 		local a = out.joints[name]

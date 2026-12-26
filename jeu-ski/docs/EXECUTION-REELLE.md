@@ -105,9 +105,9 @@ scénario. Hors de `check-game.sh` (trop long) : à lancer avant une publication
 | Moyen | « Retour au Village » barrée par le talus de « Sous-Bois » (13 studs) ; tapis « Flocon » enterré de 2,7 studs | priorités de terrain dans `WorldField` |
 | Moyen | Téléphone en paysage : « Recommencer » et « Chausser » sous le bouton Saut, cibles de 34 px | `GlisseHudLayout`, disposition basse, cibles de 44 px |
 | Moyen | Descente finie dans le village payée sans preuve de parcours | dernier point mesuré exigé à moins de 80 studs et 1 s |
-| Faible | Tête des avatars R6 couchée en glisse, puis restée tournée à pied chez les autres joueurs | `GlisseAnimator` |
+| Faible | Avatars R6 : tête couchée et corps raide en glisse, tête restée tournée à pied chez les autres joueurs | posture R6 complète (`GlissePose.toR6`) : buste penché aux hanches, jambes d'aplomb, bras ; mesurée par la campagne `r6` |
 
-Connus et gardés : berme de 6,7 studs au bord gauche de « Retour au Village » (hors axe) ; en R6 seule la tête est animée en glisse.
+Connus et gardés : berme de 6,7 studs au bord gauche de « Retour au Village » (hors axe).
 
 
 ### Cause du monde presque vide (premier test Studio)

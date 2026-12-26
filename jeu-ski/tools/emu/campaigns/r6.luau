@@ -34,6 +34,27 @@ return {
 			local sc = ctx:character(pl)
 			return sc and pl.client.map[sc]
 		end
+		-- Posture R6 en glisse, dans le repère de la racine : jambes d'aplomb, pieds à leur hauteur de repos (-3), buste penché vers
+		-- l'avant (la tête passe devant les hanches), bras décollés du corps. Retourne les mesures, ou nil hors R6.
+		local function r6Posture(pl)
+			local cc = clientChar(pl)
+			local root, torso = cc and I.FindFirstChild(cc, "HumanoidRootPart"), cc and I.FindFirstChild(cc, "Torso")
+			if not (root and torso) then
+				return nil
+			end
+			local inv = E.partCF(root):Inverse()
+			local out = { leg = 0, foot = 0, lean = 0, arm = math.huge }
+			for _, side in { "Left", "Right" } do
+				local leg = inv * E.partCF(I.FindFirstChild(cc, side .. " Leg"))
+				out.leg = math.max(out.leg, math.deg(math.acos(math.clamp(leg.UpVector.Y, -1, 1))))
+				out.foot = math.max(out.foot, math.abs((leg * Vector3.new(0, -1, 0)).Y + 3))
+				local arm = E.partCF(torso):Inverse() * E.partCF(I.FindFirstChild(cc, side .. " Arm"))
+				out.arm = math.min(out.arm, math.deg(math.acos(math.clamp(arm.UpVector.Y, -1, 1))))
+			end
+			local up = (inv * E.partCF(torso)).UpVector
+			out.lean = math.deg(math.atan2(-up.Z, up.Y)) -- > 0 : vers l'avant (-Z)
+			return out
+		end
 		local function poseStep(pl, when: string)
 			local d = J.poseDefects(ctx, pl)
 			ctx:step(("%s : pose sans défaut détectable (%s)"):format(pl.name, when), #d == 0, J.short(d))
@@ -190,8 +211,12 @@ return {
 				local worstTilt = { [a] = 0, [b] = 0 }
 				local defects = { [a] = {}, [b] = {} }
 				local seen = { [a] = "?", [b] = "?" }
+				local posture = nil
 				for i = 1, 40 do
 					ctx:run(0.5)
+					if i == 8 then
+						posture = r6Posture(a)
+					end
 					if i == 10 then
 						for _, pl in both do
 							J.key(pl, "A", true)
@@ -236,6 +261,11 @@ return {
 					ctx:step(("%s : aucune pose cassée pendant la descente"):format(pl.name), #defects[pl] == 0, J.short(defects[pl]))
 					ctx:step(("%s : tête droite sur le buste pendant la descente"):format(pl.name), worstTilt[pl] < 40, ("%.0f° au pire"):format(worstTilt[pl]))
 				end
+				ctx:step(
+					"Rémi (R6) : jambes d'aplomb, pieds sur la neige, buste penché en avant, bras écartés",
+					posture ~= nil and posture.leg < 25 and posture.foot < 0.3 and posture.lean > 8 and posture.arm > 10,
+					posture and ("jambes %.0f°, pieds à %.2f stud, buste %.0f°, bras %.0f°"):format(posture.leg, posture.foot, posture.lean, posture.arm) or "non mesuré"
+				)
 				local flagged = ctx:warningsSince(mark, "AntiExploit")
 				ctx:step("aucune alerte AntiExploit sur des joueurs honnêtes", #flagged == 0, flagged[1] or "")
 				-- l'avatar sans Motor6D « Root » : la glisse n'en a ni créé ni écrit

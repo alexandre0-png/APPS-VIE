@@ -124,4 +124,27 @@ function Pose.update(p: any, cfg: any, s: any, discipline: string, dt: number): 
 	return { joints = joints, rootDrop = 1.1 * c, crouch = c }
 end
 
+-- Avatar R6 (6 pièces, ni genou, ni coude, ni taille). Les angles R15 ne se transposent pas : une cuisse fléchie sans genou
+-- lèverait les skis. Le buste se penche AUTOUR DES HANCHES (RootJoint) et les jambes compensent : elles restent d'aplomb, skis à
+-- plat, à hauteur constante (rootDrop ignoré). Retour : { torso, legL, legR, armL, armR, neck } en { x, y, z } (rad), les jambes
+-- étant données dans le repère du CORPS (l'adaptateur retire la rotation du buste).
+function Pose.toR6(out: any, crashed: boolean?): any
+	local j = out.joints
+	local function get(name: string): { number }
+		return j[name] or { 0, 0, 0 }
+	end
+	local waist = get("Waist")
+	local spread = if crashed then 0 else math.max(0, get("LeftHip")[3]) * (if j.Neck then 0.5 else 0) -- planche : jambes écartées
+	local fold = if crashed then 0.9 * SIGNS.hip else 0
+	local armL, armR = get("LeftShoulder"), get("RightShoulder")
+	return {
+		torso = { waist[1], waist[2], waist[3] },
+		legL = { fold, 0, spread },
+		legR = { fold, 0, -spread },
+		armL = { armL[1], armL[2], armL[3] },
+		armR = { armR[1], armR[2], armR[3] },
+		neck = get("Neck"),
+	}
+end
+
 return Pose
