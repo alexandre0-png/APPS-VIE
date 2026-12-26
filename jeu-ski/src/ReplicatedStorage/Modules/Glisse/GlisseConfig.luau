@@ -614,6 +614,7 @@ GlisseConfig.descent = {
 	minFraction = 0.25, -- part minimale de la piste parcourue pour une récompense
 	minProgressSpeed = 2, -- studs/s le long de la piste : en dessous, l'intervalle ne compte pas dans la durée
 	startWindow = 60, -- studs depuis le départ pour une descente « complète »
+	finishZone = 12, -- studs avant la fin de l'axe : aucune descente ne COMMENCE dans cette zone ni sur l'aire d'arrivée
 	minPace = 0.5, -- borne basse du facteur de régularité (temps moyen / temps réel)
 }
 

@@ -4,6 +4,7 @@
 -- Fin de descente -> DescentApi.descentFinished (MESURE SEULE). Aucun versement ici : le service Descent de la
 -- session Économie consomme la mesure et appelle Progression.reportActivity. Aucune valeur ne vient du client.
 
+local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,6 +25,7 @@ do
 	FreestyleApi = if ok then mod else nil
 end
 local Rewards = require(ReplicatedStorage.Config.Rewards)
+local Limits = require(ReplicatedStorage.Config.Limits)
 -- règle de durée minimale par piste d'Économie (Config/Economy.minRunSecondsFor) si disponible
 local economyRule: ((number) -> number)? = nil
 do
@@ -63,7 +65,8 @@ local function trackAt(feet: Vector3): (any?, number?)
 	end
 	for _, t in tracks do
 		local pr = TrackKit.project(t.prep, feet.X, feet.Z)
-		if pr.dist <= t.def.bounds.playableHalfWidth then
+		-- aire d'arrivée d'une piste (Descent.canStart faux) : ignorée, le départ d'une AUTRE piste peut s'y trouver
+		if pr.dist <= t.def.bounds.playableHalfWidth and Descent.canStart(Config, t.prep, pr.s) then
 			local h = TrackKit.heightAt(t.prep, feet.X, feet.Z)
 			if math.abs(feet.Y - h) <= dc.maxHeightAboveTrack then
 				return t, pr.s
@@ -73,6 +76,35 @@ local function trackAt(feet: Vector3): (any?, number?)
 	return nil, nil
 end
 
+-- Zone piétonne (tag NoGlide, posé par le serveur : village, gares, arènes) contenant `pos`, ou nil.
+local function noGlideZoneAt(pos: Vector3): BasePart?
+	for _, zone in CollectionService:GetTagged(Limits.NoGlideTag) do
+		if zone:IsA("BasePart") then
+			local lp = zone.CFrame:PointToObjectSpace(pos)
+			local h = zone.Size / 2
+			if math.abs(lp.X) <= h.X and math.abs(lp.Y) <= h.Y and math.abs(lp.Z) <= h.Z then
+				return zone
+			end
+		end
+	end
+	return nil
+end
+
+-- Vrai si le skieur vient d'entrer dans la zone piétonne qui contient l'arrivée de sa piste (Retour au Village, Vallée :
+-- la fin de l'axe est dans le village). Position et zones lues par le serveur ; rien ne vient du client.
+local function arrivedOnFoot(character: Model?, run: any): boolean
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root or not TrackKit then
+		return false
+	end
+	local zone = noGlideZoneAt(root.Position - Vector3.new(0, Equipment.rootOffset(character :: Model), 0))
+	if not zone then
+		return false
+	end
+	local last = TrackKit.pointAt(run.prep, run.prep.length)
+	return noGlideZoneAt(Vector3.new(last.x, last.y + 1, last.z)) == zone
+end
+
 local function finish(player: Player, reason: string?)
 	local r = runs[player]
 	runs[player] = nil
@@ -80,6 +112,10 @@ local function finish(player: Player, reason: string?)
 		return
 	end
 	local character = player.Character
+	if reason == "ended" and arrivedOnFoot(character, r.run) then
+		Descent.reachFinish(r.run)
+		reason = "finished"
+	end
 	local summary, req = Descent.finish(r.run, reason, {
 		trackDifficulty = trackDifficulty,
 		discipline = character and character:GetAttribute("GlisseDiscipline"),
