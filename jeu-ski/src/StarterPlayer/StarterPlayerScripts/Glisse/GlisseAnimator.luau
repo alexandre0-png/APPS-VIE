@@ -281,7 +281,14 @@ function GlisseAnimator:apply(character: Model, s: any, discipline: string, dt: 
 		local motor = m[name]
 		local a = out.joints[name]
 		if motor then
-			motor.Transform = if a then CFrame.Angles(a[1], a[2], a[3]) else CFrame.identity
+			if a then
+				-- angles exprimés dans le repère de la pièce parente : Transform = rc⁻¹ · pose · rc, rc = rotation de C0
+				-- (identité en R15 ; en R6 le Neck a un C0 tourné, sans quoi le lacet de la tête devient un roulis)
+				local rc = motor.C0.Rotation
+				motor.Transform = rc:Inverse() * CFrame.Angles(a[1], a[2], a[3]) * rc
+			else
+				motor.Transform = CFrame.identity
+			end
 		end
 	end
 	local root = m.Root
@@ -295,9 +302,11 @@ function GlisseAnimator:clear(character: Model)
 	if rig then
 		if rig.bind then
 			rig.bind:release() -- restaure Animate (si le joueur n'est plus piloté ailleurs) et remet les Transform à zéro
-		end
-		for _, motor in rig.motors do
-			motor.Transform = CFrame.identity
+		else
+			-- repli sans liaison (R6, rig incomplet) : ce module est le seul écrivain, il remet lui-même à zéro
+			for _, motor in rig.motors do
+				motor.Transform = CFrame.identity
+			end
 		end
 		self.rigs[character] = nil
 	end

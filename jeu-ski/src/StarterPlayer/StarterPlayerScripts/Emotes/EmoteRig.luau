@@ -57,7 +57,9 @@ function Rig.new(character: Model): any?
 			motors[canon] = { motor = m, rc = rc, rcInv = rc:Inverse() }
 		end
 	end
-	if motors.Root == nil then
+	-- Aucune articulation connue : rien à animer. Une racine absente (avatar sans Motor6D « Root ») n'empêche pas d'animer
+	-- les bras, le buste et la tête : seul le déplacement du corps (pose.root) est alors ignoré.
+	if next(motors) == nil then
 		return nil
 	end
 	return setmetatable({ character = character, r6 = r6, motors = motors, touched = {}, cup = nil }, Rig)

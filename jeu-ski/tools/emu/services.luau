@@ -296,6 +296,13 @@ return function(E)
 		-- os.clock avance avec le temps virtuel ET le temps réel consommé par le script (les budgets en ms restent significatifs).
 		g.os = setmetatable({
 			clock = function()
+				-- option « clockSansCpu » (boot de campagne) : le temps de calcul CUMULÉ n'est pas ajouté. Sur une machine chargée
+				-- il vaut plusieurs fois le temps virtuel : deux images séparées de 1/30 s de mouvement se retrouvaient datées à
+				-- 0,2 s d'écart, et tout script qui dérive une vitesse ou une accélération de os.clock (validateur freestyle)
+				-- jugeait un mouvement honnête impossible. Le temps passé dans la reprise en cours reste compté (budgets en ms).
+				if w.opts.clockSansCpu then
+					return w.now + (if w.resumeStart then os.clock() - w.resumeStart else 0)
+				end
 				return w.now + w.cpu + (if w.resumeStart then os.clock() - w.resumeStart else 0)
 			end,
 			time = function(t)
