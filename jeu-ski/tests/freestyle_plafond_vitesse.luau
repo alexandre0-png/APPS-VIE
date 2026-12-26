@@ -168,4 +168,14 @@ H.test("honnête : saut à gravité normale à basse vitesse -> accepté", funct
 	H.eq(#r, 0, "rejets : " .. table.concat(r, ","))
 end)
 
+H.test("skieur posé sur un talus à 65° : l'appui est lu dans l'axe du corps, un vrai vol et un salto restent des vols", function()
+	local V = require("../src/ServerScriptService/Glisse/FreestyleValidator")
+	local C = require("../src/ReplicatedStorage/Modules/Glisse/GlisseConfig")
+	H.eq(V.bodySupport(C, 3.3, 0.1, math.cos(math.rad(65))), true, "talus")
+	H.eq(V.bodySupport(C, 3.3, nil, 1), false, "vol : rien dans l'axe du corps")
+	H.eq(V.bodySupport(C, 3.3, 2.9, 0.9), false, "vol : sol trop loin")
+	H.eq(V.bodySupport(C, 3.3, 0.5, 0.1), false, "corps couché (salto)")
+	H.eq(V.bodySupport(C, 0.4, 0.1, 1), false, "déjà au sol")
+end)
+
 H.finish("freestyle_plafond_vitesse")

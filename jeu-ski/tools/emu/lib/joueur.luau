@@ -579,6 +579,11 @@ function J.goToStart(ctx, pl, def, steps: number?): (boolean, string?)
 			if not best then
 				return false, reason .. " (aucune remontée ne dessert ce départ)"
 			end
+			-- délai entre deux demandes écoulé AVANT le placement : la pente emporterait le joueur hors de l'aire pendant l'attente
+			local rest = pl._goAt + rules.cooldownSeconds - 1 - ctx.w.now
+			if rest > 0 then
+				ctx:run(rest)
+			end
 			ctx:place(pl, best.top.x, best.top.y + 4, best.top.z, "lift_exit")
 			if process.env.EMU_DEBUG_GO then
 				for _ = 1, 12 do

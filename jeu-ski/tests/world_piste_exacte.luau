@@ -88,4 +88,18 @@ H.test("ordre inverse : même résultat (le terrain ne dépend pas de l'ordre de
 	H.eq(#bad, 0, table.concat(bad, " | "))
 end)
 
+H.test("tapis et téléskis : le passager n'est jamais enterré par le talus d'une piste ou d'un sentier voisin", function()
+	local entries = entriesFor(openTracks(false))
+	for _, l in Lifts.list(false) do
+		if l.enabled and LiftLogic.groundClearance(l, World.corridor.clearance) < 1 then
+			local P = LiftLogic.prepare(l)
+			for a = 0, P.length, 2 do
+				local pt = LiftLogic.upPoint(P, a)
+				local h = WorldField.heightAt(entries, pt.x, pt.z) or -math.huge
+				H.ok(pt.y - h > -0.5, ("%s à %d studs : pieds %.1f studs sous la neige"):format(l.id, a, h - pt.y))
+			end
+		end
+	end
+end)
+
 H.finish("world_piste_exacte")

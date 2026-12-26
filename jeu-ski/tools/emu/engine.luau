@@ -551,7 +551,7 @@ local EnumProxy = setmetatable({}, {
 						return out
 					end
 				end
-				if def[itemName] == nil then
+				if def[itemName] == nil and not (enumName == "KeyCode" and itemName == "Unknown") then -- valeur 0, absente du dump
 					error(('%s is not a valid member of "Enum.%s"'):format(tostring(itemName), enumName), 2)
 				end
 				if okE then
@@ -565,7 +565,7 @@ local EnumProxy = setmetatable({}, {
 				local key = enumName .. "." .. itemName
 				local s = synthItems[key]
 				if not s then
-					s = setmetatable({ _emuType = "EnumItem", Name = itemName, Value = def[itemName].v, EnumType = self }, {
+					s = setmetatable({ _emuType = "EnumItem", Name = itemName, Value = if def[itemName] then def[itemName].v else 0, EnumType = self }, {
 						__tostring = function()
 							return "Enum." .. key
 						end,

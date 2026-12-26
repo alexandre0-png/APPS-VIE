@@ -188,6 +188,7 @@ function TrickSystem:onEvents(events: { any }, _state: any)
 			end
 			self.Tricks.onCrash(self.session)
 			self.grab = nil
+			self.Runtime.setGrab(nil)
 		end
 	end
 	local banked = self.Tricks.tick(self.session, self.time)

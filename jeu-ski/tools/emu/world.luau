@@ -328,6 +328,21 @@ function M.groundAt(w, x: number, z: number, fromY: number?, ignore)
 end
 
 -- Marche en ligne droite jusqu'à (x, z) à `speed` studs/s, posé sur le sol. Retourne vrai si arrivé.
+-- Vitesse du personnage à pied (serveur et chaque client) : lue par les règles d'emote, d'animation et d'anti-triche.
+function M.setWalkVelocity(w, sPlayer, v)
+	local char = P(sPlayer).Character
+	local roots = { char and I.FindFirstChild(char, "HumanoidRootPart") }
+	for _, client in w.clientOf do
+		local seen = char and client.map[char]
+		table.insert(roots, seen and I.FindFirstChild(seen, "HumanoidRootPart") or nil)
+	end
+	for _, root in roots do
+		if root then
+			P(root).AssemblyLinearVelocity = v
+		end
+	end
+end
+
 function M.walkTo(w, sPlayer, x: number, z: number, speed: number?, maxSeconds: number?)
 	speed = speed or 16
 	local deadline = w.now + (maxSeconds or 600)
@@ -339,8 +354,10 @@ function M.walkTo(w, sPlayer, x: number, z: number, speed: number?, maxSeconds: 
 		local dx, dz = x - pos.X, z - pos.Z
 		local dist = math.sqrt(dx * dx + dz * dz)
 		if dist < 0.5 then
+			M.setWalkVelocity(w, sPlayer, Vector3.zero)
 			return true
 		end
+		M.setWalkVelocity(w, sPlayer, Vector3.new(dx / dist * speed, 0, dz / dist * speed))
 		local stepLen = math.min(dist, speed * w.dt)
 		local nx, nz = pos.X + dx / dist * stepLen, pos.Z + dz / dist * stepLen
 		local char = P(sPlayer).Character
@@ -353,6 +370,7 @@ function M.walkTo(w, sPlayer, x: number, z: number, speed: number?, maxSeconds: 
 		end
 		w:step()
 	end
+	M.setWalkVelocity(w, sPlayer, Vector3.zero)
 	return false
 end
 

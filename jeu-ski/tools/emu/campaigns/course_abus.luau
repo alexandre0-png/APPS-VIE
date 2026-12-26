@@ -81,10 +81,15 @@ return {
 			-- arguments malformés : rejetés par le RemoteRouter avant tout gestionnaire
 			ctx:fireRaw(a, "RaceJoin", 12345, "classic")
 			ctx:fireRaw(a, "RaceJoin", TRACK, "turbo")
+			ctx:run(4) -- un jeton du seau (3 / 10 s) se recharge
 			ctx:fireRaw(a, "RaceJoin", string.rep("x", 200), "classic")
 			ctx:run(1)
 			local invalid = ctx:warningsSince(mark, "invalidArgs")
-			ctx:step("3 RaceJoin malformés signalés à l'anti-triche (invalidArgs)", #invalid == 3, ("%d alerte(s) : %s"):format(#invalid, tostring(invalid[1])))
+			ctx:step(
+				"3 RaceJoin malformés signalés à l'anti-triche (invalidArgs)",
+				#invalid == 3,
+				("%d alerte(s) : %s"):format(#invalid, table.concat(ctx:warningsSince(mark, "AntiExploit"), " | "))
+			)
 			ctx:step("aucune inscription créée par un RaceJoin malformé", C.activityOf(ctx, a) == nil and #logs[a].RaceState == r0)
 			-- remote serveur → client tirée par le client (faux résultat)
 			local mark2 = ctx:mark()
@@ -186,15 +191,16 @@ return {
 			local s0 = table.clone(svc.stats())
 			local from = { [a] = #logs[a].RaceState + 1, [b] = #logs[b].RaceState + 1 }
 			local fromRes = { [a] = #logs[a].RaceResult + 1, [b] = #logs[b].RaceResult + 1 }
-			-- Chloé (non inscrite) est posée au départ de la même piste (placement serveur déclaré, AntiExploit.reposition)
-			local st = TrackKit.worldPoint(prep, 2, 9)
-			ctx:placeOnGround(c, st.x, st.z, "go_to_start")
 			ctx:fire(a, "RaceJoin", TRACK, "classic")
 			ctx:run(0.5)
 			ctx:fire(b, "RaceJoin", TRACK, "classic")
 			local cd = C.await(ctx, logs[a].RaceState, isPhase("countdown"), Cfg.LobbySeconds + 4, from[a])
 			ctx:step("décompte lancé (Alice et Bruno)", cd ~= nil and cd.args[1].runners == 2, C.show(cd and cd.args[1]))
-			ctx:run(1.8) -- les deux sont vus sur la ligne par le serveur
+			-- Chloé (non inscrite) est posée au départ de la même piste (placement serveur déclaré, AntiExploit.reposition). Posée
+			-- après l'attente du lobby : la pente l'emporterait sinon jusqu'en bas pendant ces 20 secondes.
+			local st = TrackKit.worldPoint(prep, 2, 9)
+			ctx:placeOnGround(c, st.x, st.z, "go_to_start")
+			ctx:run(1.3) -- les deux sont vus sur la ligne par le serveur
 			local pc = ctx:pos(c)
 			ctx:step("Chloé (non inscrite) est au départ de la piste", pc ~= nil and Kit.dist2(pc, { X = TrackKit.pointAt(prep, 0).x, Z = TrackKit.pointAt(prep, 0).z }) < 80, pc and tostring(pc))
 			-- TROP TÔT : le client d'Alice ignore le verrou et avance de 12 studs avant le signal

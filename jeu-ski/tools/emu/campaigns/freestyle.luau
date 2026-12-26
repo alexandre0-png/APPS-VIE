@@ -47,6 +47,19 @@ return {
 		local Validator = ctx:smod("ServerScriptService", "Glisse", "FreestyleValidator")
 		local vlog, runOwner = {}, {}
 		do
+			-- dernier ajustement parabolique (accélération verticale, résidu, nombre d'échantillons) : explique un rejet « ballistic »
+			local fit = Validator.fitParabola
+			local lastFit = nil
+			Validator.fitParabola = function(ts, ys)
+				local result = table.pack(fit(ts, ys))
+				local accel, residual = result[1], result[2]
+				local rows = {}
+				for i = 1, #ts do
+					rows[i] = ("%.2f:%.1f"):format(ts[i] - ts[1], ys[i] - ys[1])
+				end
+				lastFit = ("accélération %.0f, résidu %.2f, %d points, hauteurs %s"):format(accel or 0 / 0, residual or 0 / 0, #ts, table.concat(rows, " "))
+				return table.unpack(result, 1, result.n)
+			end
 			local inner = Validator.runPush
 			Validator.runPush = function(run, s)
 				local events = inner(run, s)
@@ -66,7 +79,7 @@ return {
 						runOwner[run] = owner
 					end
 					for _, e in events do
-						table.insert(vlog, { key = owner, t = ctx.w.now, e = e, x = s.x, z = s.z })
+						table.insert(vlog, { key = owner, t = ctx.w.now, e = e, x = s.x, z = s.z, fit = if e.type == "rejected" then lastFit else nil })
 					end
 				end
 				return events
@@ -89,9 +102,12 @@ return {
 							tostring(e.air.grab)
 						)
 					elseif e.reason then
-						extra = " " .. tostring(e.reason)
+						extra = (" %s (%s)"):format(tostring(e.reason), tostring(v.fit))
 					elseif e.duration then
 						extra = (" %s %.2fs"):format(tostring(e.kind), e.duration)
+					end
+					if e.type == "crash" and i > 1 and vlog[i - 1].key == v.key and vlog[i - 1].e.type == "crash" then
+						continue -- état de chute répété à chaque échantillon : une seule ligne
 					end
 					table.insert(out, ("[s=%.0f %s%s]"):format(sAt, tostring(e.type), extra))
 				end
@@ -186,12 +202,16 @@ return {
 			placeAtStart(a, 0)
 			placeAtStart(b, 9)
 			ctx:run(1.5)
+			ctx:key(b, "Two", true) -- Bruno passe à la planche : lui seul peut poser un 180 en switch
+			ctx:run(0.1)
+			ctx:key(b, "Two", false)
+			ctx:run(0.4)
 			-- Alice (axe de la piste) : ollie chargé + saisie tenue jusqu'à la réception sur les 3 tremplins.
-			-- Bruno : bord droit, boîte 1 abordée au ralenti, puis vrille 360 sur le tremplin 3.
-			local pa = C.newPilot(a, TrackKit, prep, { lateral = line({ { 0, 0 }, { 521, 0 } }), lookahead = 16 })
-			local pb = C.newPilot(b, TrackKit, prep, { lateral = line({ { 0, 9 }, { 205, 9 }, { 300, 0 }, { 521, 0 } }), lookahead = 16 })
+			-- Bruno : bord droit, boîte 1 abordée au ralenti, puis demi-tour 180 (planche, réception en switch) sur le tremplin 3.
+			local pa = C.newPilot(a, TrackKit, prep, { lateral = line({ { 0, 0 }, { 521, 0 } }), lookahead = 30 })
+			local pb = C.newPilot(b, TrackKit, prep, { lateral = line({ { 0, 9 }, { 205, 9 }, { 300, 0 }, { 521, 0 } }), lookahead = 30 })
 			pa.jumps, pa.grabAt = { jump1 = true, jump2 = true, jump3 = true }, { jump1 = true, jump2 = true, jump3 = true }
-			pb.jumps, pb.spinAt, pb.grinds = { jump3 = true }, { jump3 = 1 }, { box1 = true }
+			pb.jumps, pb.spinAt, pb.grinds = { jump3 = true }, { jump3 = 0.5 }, { box1 = true }
 			local diag = {}
 			local entered = {}
 			local okRun = descend({ pa, pb }, diag, function()
@@ -252,11 +272,11 @@ return {
 			)
 			local spun = false
 			for _, t in lb do
-				if (t.spin or 0) >= 360 then
+				if (t.spin or 0) >= 180 then
 					spun = true
 				end
 			end
-			ctx:step("Bruno : vrille 360 validée par le serveur", spun, ("%d : %s"):format(#lb, describe(lb)))
+			ctx:step("Bruno (planche) : demi-tour 180 validé par le serveur", spun, ("%d : %s"):format(#lb, describe(lb)))
 			for _, pl in { a, b } do
 				local sm = lastSummary(pl)
 				local r = results[pl]
@@ -311,8 +331,8 @@ return {
 			placeAtStart(a, 0)
 			placeAtStart(b, 9)
 			ctx:run(1.5)
-			local pa = C.newPilot(a, TrackKit, prep, { lateral = line({ { 0, 0 }, { 521, 0 } }), lookahead = 16 })
-			local pb = C.newPilot(b, TrackKit, prep, { lateral = line({ { 0, 9 }, { 521, 9 } }), lookahead = 16 })
+			local pa = C.newPilot(a, TrackKit, prep, { lateral = line({ { 0, 0 }, { 521, 0 } }), lookahead = 30 })
+			local pb = C.newPilot(b, TrackKit, prep, { lateral = line({ { 0, 9 }, { 521, 9 } }), lookahead = 30 })
 			pa.jumps, pa.grabAt = { jump1 = true, jump2 = true, jump3 = true }, { jump2 = true, jump3 = true }
 			local leftAt, hadSession = nil, false
 			local charB = ctx:character(b)
@@ -357,7 +377,7 @@ return {
 			local walletB = C.wallet(ctx, b)
 			placeAtStart(b, 9)
 			ctx:run(1.5)
-			local pb = C.newPilot(b, TrackKit, prep, { lateral = line({ { 0, 9 }, { 521, 9 } }), lookahead = 16 })
+			local pb = C.newPilot(b, TrackKit, prep, { lateral = line({ { 0, 9 }, { 521, 9 } }), lookahead = 30 })
 			-- 1) descente jusqu'au milieu du park ; au sol, le client déclare des saisies en rafale (seule valeur déclarative)
 			local mark = ctx:mark()
 			local declared = 0

@@ -79,6 +79,7 @@ function WorldField.reliefAt(x: number, z: number, over: number): number
 end
 
 export type Entry = {
+	ground: boolean?, -- couloir d'une remontée posée au sol
 	kind: string, -- "track" | "village"
 	id: string,
 	minX: number,
@@ -161,6 +162,7 @@ function WorldField.corridorEntry(lift: any, halfWidth: number, clearance: numbe
 	return {
 		kind = "corridor",
 		id = lift.id,
+		ground = clearance < 1, -- tapis, téléski : le passager est posé sur la neige, le talus d'une piste ne doit pas l'enterrer
 		minX = math.min(a.x, b.x) - reach,
 		maxX = math.max(a.x, b.x) + reach,
 		minZ = math.min(a.z, b.z) - reach,
@@ -172,7 +174,7 @@ function WorldField.corridorEntry(lift: any, halfWidth: number, clearance: numbe
 			local over = math.max(0, d - halfWidth)
 			local ends = math.min(u * math.sqrt(len2), (1 - u) * math.sqrt(len2))
 			local y = a.y + (b.y - a.y) * u - clearance * smooth(ends / 60) -- sol à la hauteur des gares aux extrémités
-			return y + 22 * smooth(over / 40) + math.min(over, 120) * 0.2, "Snow", over
+			return y + 22 * smooth(over / 40) + math.min(over, 120) * 0.2, "Snow", over, d / halfWidth
 		end,
 	}
 end
@@ -240,13 +242,26 @@ function WorldField.heightAt(entries: { Entry }, x: number, z: number): (number?
 	end
 	local H = sumWH / sumW
 	local mat = bestMat
+	-- Remontée posée au sol (tapis, téléski) : son couloir l'emporte sur le TALUS d'une piste ou d'un sentier voisin, jamais sur
+	-- leur zone jouable. Sans cela, l'épaulement du sentier de la Veillée enterrait le tapis Flocon de 2,7 studs.
+	local function groundHold(e: Entry, over: number): number
+		local hold = 0
+		if over > 0 then
+			for _, c in ipairs(hit) do
+				if c.e.ground and c.e ~= e then
+					hold = math.max(hold, smooth((1 - c.rel) / TRACK_EDGE_BAND) * smooth(over / 6))
+				end
+			end
+		end
+		return hold
+	end
 	for _, kind in ipairs(LAYERS) do
 		if kind == "track" then
 			continue -- les pistes sont appliquées ensemble, après les autres couches (voir plus bas)
 		end
 		for _, r in ipairs(hit) do
 			if r.e.kind == kind then
-				local mask = 1 - smooth(r.over / RAMP[kind])
+				local mask = (1 - smooth(r.over / RAMP[kind])) * (1 - groundHold(r.e, r.over))
 				if mask > 0 then
 					H += (r.h - H) * mask
 					if mask >= 0.5 then
@@ -280,7 +295,7 @@ function WorldField.heightAt(entries: { Entry }, x: number, z: number): (number?
 				suppress = math.max(suppress, inside * smooth((r.rel - other.rel) / TRACK_PRIORITY_BAND))
 			end
 		end
-		local mask = masks[i] * (1 - suppress)
+		local mask = masks[i] * (1 - math.max(suppress, groundHold(r.e, r.over)))
 		if mask > 0 then
 			H += (r.h - H) * mask
 			if mask >= 0.5 then

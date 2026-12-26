@@ -208,6 +208,17 @@ local function sample(player: Player, r: any, now: number)
 	local feet = root.Position - Vector3.new(0, offset, 0)
 	rayParams.FilterDescendantsInstances = { character }
 	local hit = Workspace:Raycast(feet + Vector3.new(0, 3, 0), Vector3.new(0, -60, 0), rayParams)
+	local groundY = if hit then hit.Position.Y else nil
+	local up = root.CFrame.UpVector
+	if groundY == nil or feet.Y - groundY > fc.airHeight then
+		-- talus : relire dans l'axe du corps avant de conclure à un vol
+		local along = Workspace:Raycast(root.Position, -up * (offset + fc.airHeight), rayParams)
+		local height = if along then (along.Position - root.Position).Magnitude - offset else nil
+		if Validator.bodySupport(Config, if groundY then feet.Y - groundY else math.huge, height, up.Y) then
+			hit = along
+			groundY = feet.Y - (height :: number)
+		end
+	end
 	local discipline = character:GetAttribute("GlisseDiscipline")
 	-- lacet et salto lus sur l'axe droit du corps (l'axe avant devient vertical pendant un salto)
 	local yaw, flip = Validator.orientation(root.CFrame, Policy.bodyYaw(Config, discipline), CFrame, Vector3.yAxis)
@@ -222,7 +233,7 @@ local function sample(player: Player, r: any, now: number)
 		x = feet.X,
 		y = feet.Y,
 		z = feet.Z,
-		groundY = if rail then (rail.p0 + rail.dir * along).Y elseif hit then hit.Position.Y else nil,
+		groundY = if rail then (rail.p0 + rail.dir * along).Y else groundY,
 		rail = if rail then { id = rail.id, kind = rail.kind, along = along, slope = rail.dir.Y } else nil,
 		yaw = yaw,
 		flip = flip,

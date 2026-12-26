@@ -89,4 +89,23 @@ H.test("serveur : une annonce reçue après la réception est refusée (d'où l'
 	H.eq(why, "not_airborne")
 end)
 
+H.test("saisie pressée dès l'envol : comptée par le serveur, qui voit le décollage jusqu'à 0,1 s après le client", function()
+	local Validator = require("../src/ServerScriptService/Glisse/FreestyleValidator")
+	local GConfig = require("../src/ReplicatedStorage/Modules/Glisse/GlisseConfig")
+	local GTricks = require("../src/ReplicatedStorage/Modules/Glisse/GlisseTricks")
+	for _, late in { 0, 0.05, 0.1 } do
+		local tr = Validator.newTracker(GConfig, "ski")
+		Validator.push(tr, { t = 0, x = 0, y = 0, z = 0, groundY = 0, yaw = 0 })
+		tr.settling = false
+		Validator.push(tr, { t = 0.03, x = 0, y = 0, z = -1, groundY = 0, yaw = 0 })
+		Validator.push(tr, { t = 0.07, x = 0, y = 2, z = -2, groundY = 0, yaw = 0 })
+		H.ok(tr.inAir, "en l'air")
+		-- maintien réel de 0,25 s côté client, reçu alors que le serveur n'a vu que 0,25 - late s de vol
+		local ok = Validator.claimGrab(tr, "indy", 0.25, tr.phase.t0 + 0.25 - late)
+		H.eq(ok, true)
+		local trick = GTricks.evaluate(GConfig.tricks, { airTime = 1, airYaw = 0, grab = tr.phase.grab, grabHold = tr.phase.grabHold })
+		H.eq(trick and trick.grab, "indy", "retard " .. late)
+	end
+end)
+
 H.finish("trick_grab_annonce")

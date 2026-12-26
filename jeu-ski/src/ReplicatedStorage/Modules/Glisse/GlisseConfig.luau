@@ -500,6 +500,7 @@ GlisseConfig.trackZoneMargin = 4 -- studs ajoutés aux boîtes englobantes des z
 -- (activité « freestyle », montants dans Config/Rewards) à partir du score VALIDÉ PAR LE SERVEUR.
 GlisseConfig.tricks = {
 	minAirTime = 0.35, -- s : en dessous, pas de figure (petit saut)
+	bigAirTime = 0.68, -- s : vol qui compte sans rotation (un ollie simple, 0,66 s au plus en pente, n'y suffit pas ; un tremplin bien pris, si)
 	spinTolerance = math.rad(40), -- rotation acceptée à ± cette marge d'un multiple de 180°
 	spins = { [180] = 100, [360] = 250, [540] = 450, [720] = 700, [900] = 1000, [1080] = 1400 },
 	maxSpinDeg = 1080,
@@ -539,7 +540,9 @@ GlisseConfig.hudLayout = {
 	narrowWidth = 500, -- en dessous : panneau compact, message sous le panneau
 	panelWidth = 150,
 	panelWidthNarrow = 112,
-	buttonHeight = 34,
+	buttonHeight = 34, -- souris / manette
+	buttonHeightTouch = 44, -- doigt : cible minimale
+	trickSizeLow = 66, -- écran très bas (téléphone en paysage, barres système déduites)
 	toastHeight = 32,
 	toastMinWidth = 240,
 	toastMaxWidth = 560,
@@ -574,6 +577,7 @@ GlisseConfig.freestyle = {
 	zoneTag = "FreestyleZone", -- pièces (CollectionService) délimitant un snowpark ; volume = boîte de la pièce
 	sampleRate = 30, -- Hz d'échantillonnage serveur pendant une session
 	airHeight = 1.2, -- studs au-dessus du sol (raycast serveur) pour considérer le joueur en l'air
+	bodySupportMinUp = 0.35, -- axe du corps incliné de 70° au plus : appui lu dans l'axe du corps (talus de bord de piste)
 	minAirSamples = 5, -- échantillons en l'air minimum pour valider une phase (ajustement parabolique)
 	gravityTolerance = 0.2, -- accélération verticale ajustée = -gravité ± 20 % (vol long à gravité réduite refusé)
 	fitMaxResidual = 1.5, -- studs : écart max d'un échantillon à la parabole ajustée
@@ -594,6 +598,7 @@ GlisseConfig.freestyle = {
 	maxRunSeconds = 180,
 	minRunSeconds = 20, -- durée minimale pour une récompense (= Economy.AntiFarm.minRunSeconds, vérifié par test)
 	minRewardScore = 300,
+	grabObserveSlack = 0.15, -- s : retard toléré entre le décollage vu par le joueur et par le serveur
 	grabRemoteMaxHold = 3, -- s (borne de l'argument de la remote GlisseTrickGrab)
 	horizontalMaxResidual = 3.0, -- studs : en l'air, x/z doivent suivre une droite (déplacement latéral téléporté rejeté)
 	maxMissionTricksPerSession = 20, -- événements de mission trick_landed par session (anti-farm)

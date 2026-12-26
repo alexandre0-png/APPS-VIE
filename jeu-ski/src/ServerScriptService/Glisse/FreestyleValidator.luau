@@ -181,6 +181,15 @@ function Validator.capRelief(cfg: any, ts: { number }, xs: { number }, ys: { num
 	return math.clamp(sum / n, 0, maxRelief)
 end
 
+-- Appui sur une pente raide : le corps est perpendiculaire à la neige, donc la verticale sous la racine tombe à côté des skis et
+-- mesure jusqu'à 3-4 studs de vide sur un talus à 65°. `vertical` : hauteur des pieds mesurée à la verticale ; `along` : hauteur
+-- mesurée dans l'axe du corps (nil si rien) ; `upY` : composante verticale de l'axe du corps. Retourne vrai si l'axe du corps donne
+-- un appui que la verticale manque. Corps couché ou à l'envers (salto) : la verticale fait foi.
+function Validator.bodySupport(cfg: any, vertical: number, along: number?, upY: number): boolean
+	local fc = cfg.freestyle
+	return along ~= nil and vertical > fc.airHeight and upY >= fc.bodySupportMinUp and along <= fc.airHeight
+end
+
 -- Angle de salto d'un échantillon (rad) : absent = 0 (anciens appelants, tests).
 local function flipOf(s: any): number
 	return if finite(s._flip) then s._flip elseif finite(s.flip) then s.flip else 0
@@ -433,9 +442,11 @@ function Validator.claimGrab(tr: any, name: any, hold: any, now: number): (boole
 	if not finite(hold) or hold < 0 then
 		return false, "invalid_hold"
 	end
-	local observed = now - p.t0
+	-- Le serveur voit le décollage APRÈS le client (seuil de hauteur, cadence, réseau) : sans tolérance, une saisie pressée dès
+	-- l'envol serait retenue sous le maintien minimal et ne compterait jamais. Déclaratif de toute façon : borné, une par vol.
+	local observed = math.max(0, now - p.t0) + tr.cfg.freestyle.grabObserveSlack
 	p.grab = name
-	p.grabHold = math.min(hold, math.max(0, observed))
+	p.grabHold = math.min(hold, observed)
 	return true, nil
 end
 

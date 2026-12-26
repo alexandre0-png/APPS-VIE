@@ -182,8 +182,7 @@ function MapScreen.render(container: Instance, ctx, env)
 	local filterBox = W.frame(sideScroll, {
 		Size = UDim2.new(1, 0, 0, ctx.size(48)),
 		LayoutOrder = 7,
-		Name = "Filters",
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Name = "Filters", -- hauteur posée par rebuildLists (nombre de rangées de 3)
 	})
 	W.create("UIGridLayout", {
 		CellSize = UDim2.new(0.33, -4, 0, ctx.size(48)),
@@ -266,6 +265,8 @@ function MapScreen.render(container: Instance, ctx, env)
 				order += 1
 			end
 		end
+		local rows = math.ceil(order / 3)
+		filterBox.Size = UDim2.new(1, 0, 0, rows * ctx.size(48) + (rows - 1) * 4)
 		for i, r in MapModel.filterRuns(model, filter) do
 			local row = W.button(ctx, runBox, {
 				text = r.glyph .. "  " .. ctx.t(r.nameKey),

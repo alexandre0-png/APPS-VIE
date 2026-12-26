@@ -46,7 +46,7 @@ return {
 			local pl = pls[id]
 			local label = J.PROFILES[id].label
 
-			ctx:section(id .. "_interface", label .. " : HUD, menu, 10 écrans", function()
+			J.section(ctx, id .. "_interface", label .. " : HUD, menu, 10 écrans", function()
 				local mark = ctx:mark()
 				local tuto = guiOf(pl, "SkiTutorial")
 				if tuto then
@@ -122,7 +122,7 @@ return {
 				ctx:step("aucune erreur", #ctx:errorsSince(mark) == 0)
 			end)
 
-			ctx:section(id .. "_glisse", label .. " : descente avec ses commandes", function()
+			J.section(ctx, id .. "_glisse", label .. " : descente avec ses commandes", function()
 				local mark = ctx:mark()
 				local def = J.pickTrack(ctx, nil, "verte_sousbois")
 				local okG, why = J.goToStart(ctx, pl, def)

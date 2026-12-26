@@ -12,7 +12,6 @@ local LiftLogic = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild(
 local DecorFit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DecorFit")) :: any
 local Lifts = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Lifts")) :: any
 local Limits = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Limits")) :: any
-local Village = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Village")) :: any
 local Names = (require(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Definitions")) :: any).Names
 
 -- Pylônes et câbles se posent par raycast sur le terrain : attendre la fin de MountainBootstrap.
@@ -117,20 +116,25 @@ end
 
 -- Gare de repli visible (abri : 4 poteaux, toit rouge, neige dessus) posée sur le socle d'une gare : sans elle une remontée sans modèle Blender
 -- n'est qu'une dalle de 14 studs, quasi invisible de loin. Enfants du socle : ils suivent son sort (le remplacement par un modèle les masque avec lui).
--- Aucune collision, aucune requête : purement visuel. La gare basse de la télécabine du village est un bâtiment de VillageBuilder : pas d'abri en double.
-local function stationHut(pad: Part, name: string)
+-- Aucune collision, aucune requête : purement visuel. `grand` : halle de télécabine (les cabines de 9 studs passent dessous), traversante.
+local function stationHut(pad: Part, name: string, grand: boolean)
 	local function piece(partName: string, size: Vector3, offset: Vector3, color: Color3, material: Enum.Material)
 		local p = part(partName, size, pad.CFrame * CFrame.new(offset), color, material, pad)
 		p:SetAttribute("PlaceholderLiftStation", true)
 		return p
 	end
-	for _, sx in ipairs({ -7, 7 }) do
-		for _, sz in ipairs({ -9, 9 }) do
-			piece(name .. "_Post", Vector3.new(1.2, 9.5, 1.2), Vector3.new(sx, 4.25, sz), Color3.fromRGB(62, 66, 74), Enum.Material.Metal)
+	local hx, hz, h = 7, 9, 9.5
+	if grand then
+		hx, hz, h = 15, 24, 20
+	end
+	local post = if grand then 2 else 1.2
+	for _, sx in ipairs({ -hx, hx }) do
+		for _, sz in ipairs(if grand then { -hz, 0, hz } else { -hz, hz }) do
+			piece(name .. "_Post", Vector3.new(post, h, post), Vector3.new(sx, h / 2 - 0.5, sz), Color3.fromRGB(62, 66, 74), Enum.Material.Metal)
 		end
 	end
-	piece(name .. "_Roof", Vector3.new(17, 1, 22), Vector3.new(0, 9.5, 0), Color3.fromRGB(150, 60, 55), Enum.Material.Metal)
-	piece(name .. "_Snow", Vector3.new(16, 0.6, 21), Vector3.new(0, 10.3, 0), Color3.fromRGB(238, 243, 249), Enum.Material.Snow)
+	piece(name .. "_Roof", Vector3.new(hx * 2 + 3, 1, hz * 2 + 4), Vector3.new(0, h, 0), Color3.fromRGB(150, 60, 55), Enum.Material.Metal)
+	piece(name .. "_Snow", Vector3.new(hx * 2 + 2, 0.6, hz * 2 + 3), Vector3.new(0, h + 0.8, 0), Color3.fromRGB(238, 243, 249), Enum.Material.Snow)
 end
 
 local function build(lift: any): LiftRuntime
@@ -180,10 +184,8 @@ local function build(lift: any): LiftRuntime
 
 	local topPad = part("StationTop", Vector3.new(14, 1, 14), CFrame.lookAt(top, top + dir) * CFrame.new(0, 0.5, 0), Color3.fromRGB(60, 60, 66), Enum.Material.Metal, folder)
 	topPad:SetAttribute("PlaceholderLiftStation", true)
-	if lift.id ~= Village.gondolaStation.liftId then
-		stationHut(pad, "HutBottom")
-	end
-	stationHut(topPad, "HutTop")
+	stationHut(pad, "HutBottom", lift.type == "gondola")
+	stationHut(topPad, "HutTop", lift.type == "gondola")
 
 	-- Pylônes et câble (segments de ~90 studs) : sol par raycast sur le terrain. Le câble passe LiftLogic.cableRise au-dessus du chemin
 	-- des pieds ; un tapis roulant n'a ni câble ni pylône.

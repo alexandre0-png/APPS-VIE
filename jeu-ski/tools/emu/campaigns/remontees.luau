@@ -55,7 +55,19 @@ return {
 			if not (pad and prompt) then
 				return false
 			end
-			ctx:step(label .. " : marche jusqu'au socle", J.walkToLift(ctx, pl, pad), tostring(ctx:pos(pl)))
+			local walked
+			if def.type == "gondola" then
+				-- gare fermée (bâtiment du village) : arrivée à pied par l'entrée, côté opposé à la montée
+				local dx, dz = def.top.x - def.bottom.x, def.top.z - def.bottom.z
+				local len = math.sqrt(dx * dx + dz * dz)
+				ctx:placeOnGround(pl, def.bottom.x - dx / len * 45, def.bottom.z - dz / len * 45, "lift_board")
+				ctx:run(1.5)
+				walked = ctx:walk(pl, def.bottom.x - dx / len * 3, def.bottom.z - dz / len * 3, 14, 20)
+				ctx:run(1)
+			else
+				walked = J.walkToLift(ctx, pl, pad)
+			end
+			ctx:step(label .. " : marche jusqu'au socle", walked, tostring(ctx:pos(pl)))
 			local ok, why = ctx:prompt(pl, prompt)
 			ctx:step(label .. " : invite déclenchée", ok, why)
 			ctx:run(1)
@@ -67,7 +79,10 @@ return {
 		end
 
 		for _, def in lifts do
-			ctx:section(def.id, ("« %s » : embarquer, monter, sortir du côté piste"):format(def.id), function()
+			if not J.want(def.id) then
+				continue
+			end
+			J.section(ctx, def.id, ("« %s » : embarquer, monter, sortir du côté piste"):format(def.id), function()
 				local mark = ctx:mark()
 				if not board(a, def, def.id) then
 					return
@@ -81,19 +96,21 @@ return {
 				end, 40)
 				ctx:step("le siège part (attente ≤ 40 s)", riding, status(a))
 				local top = Vector3.new(def.top.x, def.top.y, def.top.z)
-				local lowest = math.huge
+				local lowest, lowAt = math.huge, nil
 				local limit = ctx.w.now + rideTime(def) * 1.6 + 30
 				while ctx.w.now < limit and onLift(a) do
 					ctx:run(0.5)
 					local gap = J.groundGap(ctx, a)
 					if gap and status(a) == "riding" then
-						lowest = math.min(lowest, gap)
+						if gap < lowest then
+							lowest, lowAt = gap, ctx:pos(a)
+						end
 					end
 				end
 				ctx:run(2)
 				local p = ctx:pos(a)
 				ctx:step("arrivée en gare haute", p ~= nil and Kit.dist2(p, top) < 45 and lastEnd(a) == "arrived", ("%s, fin : %s"):format(Pistes.fmtPos(p), lastEnd(a)))
-				ctx:step("jamais sous le sol pendant le trajet", lowest > -2, ("%.1f studs au plus bas"):format(lowest))
+				ctx:step("jamais sous le sol pendant le trajet", lowest > -2, ("%.1f studs au plus bas, en %s"):format(lowest, Pistes.fmtPos(lowAt)))
 				local gap = J.groundGap(ctx, a)
 				ctx:step("posé au sol à la sortie", gap ~= nil and gap > -1.5 and gap < 3, ("%.2f studs"):format(gap or 0 / 0))
 				ctx:step("interface revenue au repos", status(a) == "idle", status(a))
@@ -103,7 +120,7 @@ return {
 			end)
 		end
 
-		ctx:section("licence", "débutante refusée proprement sur chaque remontée à licence", function()
+		J.section(ctx, "licence", "débutante refusée proprement sur chaque remontée à licence", function()
 			for _, def in lifts do
 				if def.license or def.gateTrack then
 					local before = #ends[n]
@@ -120,7 +137,7 @@ return {
 			end
 		end
 
-		ctx:section("deux", "deux joueurs à la suite : deux sièges, deux arrivées", function()
+		J.section(ctx, "deux", "deux joueurs à la suite : deux sièges, deux arrivées", function()
 			board(a, first, "Alice")
 			board(b, first, "Bruno")
 			ctx:step("les deux ont un siège", onLift(a) and onLift(b))
@@ -140,7 +157,7 @@ return {
 			ctx:step("les deux ne sont pas encastrés à la sortie", d > 0.5, ("%.1f studs"):format(d))
 		end)
 
-		ctx:section("annuler", "attente annulée (LiftCancel), puis nouvel embarquement", function()
+		J.section(ctx, "annuler", "attente annulée (LiftCancel), puis nouvel embarquement", function()
 			board(a, first, "Alice")
 			local waiting = onLift(a) and status(a) ~= "riding"
 			ctx:fire(a, "LiftCancel")
@@ -164,10 +181,11 @@ return {
 			ctx:waitFor(function()
 				return not onLift(a)
 			end, rideTime(first) * 1.6 + 40)
+			ctx:run(1.5) -- le message de fin arrive avec la latence
 			ctx:step("trajet terminé normalement", lastEnd(a) == "arrived", lastEnd(a))
 		end)
 
-		ctx:section("mort", "mort en plein trajet : corps libéré, réapparition, remontée réutilisable", function()
+		J.section(ctx, "mort", "mort en plein trajet : corps libéré, réapparition, remontée réutilisable", function()
 			local mark = ctx:mark()
 			board(a, first, "Alice")
 			ctx:waitFor(function()
@@ -195,7 +213,7 @@ return {
 			ctx:step("aucune erreur", #ctx:errorsSince(mark) == 0)
 		end)
 
-		ctx:section("depart", "déconnexion en trajet : siège libéré, les autres montent", function()
+		J.section(ctx, "depart", "déconnexion en trajet : siège libéré, les autres montent", function()
 			local mark = ctx:mark()
 			ctx:waitFor(function()
 				return status(a) == "riding"

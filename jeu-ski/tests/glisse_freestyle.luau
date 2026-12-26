@@ -238,7 +238,7 @@ do
 	check("grab inconnu refusé", not okU)
 	local ok1 = Validator.claimGrab(tr, "method", 9, 0.2)
 	check("grab en l'air accepté", ok1)
-	check("maintien borné par la durée observée", tr.phase.grabHold <= 0.2 + 1e-9, tr.phase.grabHold)
+	check("maintien borné par la durée observée", tr.phase.grabHold <= 0.2 + Config.freestyle.grabObserveSlack + 1e-9, tr.phase.grabHold)
 	local ok2, w2 = Validator.claimGrab(tr, "indy", 0.3, 0.25)
 	check("second grab du même saut refusé", not ok2 and w2 == "already_grabbed")
 	check("maintien NaN refusé", not (Validator.claimGrab(Validator.newTracker(Config, "ski"), "mute", 0 / 0, 0)))

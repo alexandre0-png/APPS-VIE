@@ -373,8 +373,8 @@ function GlisseAnimator:updateOthers(localPlayer: Player, dt: number)
 			end
 		end
 	end
-	for character, rig in self.rigs do
-		if rig.bind and not seen[character] and character ~= localPlayer.Character then
+	for character in self.rigs do
+		if not seen[character] and character ~= localPlayer.Character then
 			self:clear(character)
 		end
 	end

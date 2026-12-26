@@ -17,12 +17,12 @@ local function str(r)
 	return string.format("(%d,%d %dx%d)", r.x, r.y, r.w, r.h)
 end
 
-for _, size in { { 800, 360 }, { 390, 844 }, { 1280, 720 }, { 1920, 1080 } } do
+for _, size in { { 800, 360 }, { 390, 844 }, { 712, 281 }, { 667, 317 }, { 844, 332 }, { 1280, 720 }, { 1920, 1080 } } do
 	local w, h = size[1], size[2]
 	for _, inset in { nil, 100, 124, 160 } do
 		for _, touch in { false, true } do
 			for _, help in { false, true } do
-				if not (touch and help) then -- l'aide est masquée en tactile
+				if not (touch and help) and (touch or h >= 360) and (h >= 317 or (inset or 0) <= 124) then -- l'aide est masquée en tactile
 					local L = Layout.compute(Config, w, h, inset, { touch = touch, help = help })
 					local tag = string.format("%dx%d inset=%s tactile=%s aide=%s", w, h, tostring(inset), tostring(touch), tostring(help))
 					local names = {}
@@ -39,6 +39,10 @@ for _, size in { { 800, 360 }, { 390, 844 }, { 1280, 720 }, { 1920, 1080 } } do
 						for k, z in Layout.reserved(Config, w, inset) do
 							check(tag .. " : " .. a .. " hors zone d'Interface " .. k, not Layout.overlaps(L[a], z), str(L[a]) .. " " .. str(z))
 						end
+					end
+					if touch then
+						local b = L.panel.button
+						check(tag .. " : boutons d'action ≥ 44 px au doigt", b.h >= 44 and b.w >= 44, b.w .. "x" .. b.h)
 					end
 					check(tag .. " : message sous y 150", L.toast.y >= 150, L.toast.y)
 					check(tag .. " : zone de score utilisable", L.score.h >= 60 and L.score.w >= 160, str(L.score))

@@ -73,7 +73,7 @@ return {
 			return if p0 and p1 then Kit.dist2(p0, p1) else 0
 		end
 
-		ctx:section("emotes", "barre d'emotes au clavier : V, puis 1 ; vue par un autre joueur ; coupée par la marche", function()
+		J.section(ctx, "emotes", "barre d'emotes au clavier : V, puis 1 ; vue par un autre joueur ; coupée par la marche", function()
 			local mark = ctx:mark()
 			skipTutorial(a)
 			skipTutorial(b)
@@ -111,7 +111,7 @@ return {
 			ctx:step("aucune erreur", #ctx:errorsSince(mark) == 0)
 		end)
 
-		ctx:section("mort_emote", "mort pendant un emote : rien ne reste sur le nouveau personnage", function()
+		J.section(ctx, "mort_emote", "mort pendant un emote : rien ne reste sur le nouveau personnage", function()
 			local mark = ctx:mark()
 			ctx:fire(a, "PlayEmote", 1)
 			ctx:run(0.5)
@@ -125,7 +125,7 @@ return {
 			ctx:step("aucune erreur", #ctx:errorsSince(mark) == 0)
 		end)
 
-		ctx:section("mort_glisse", "mort en pleine descente : réapparition, puis la glisse remarche", function()
+		J.section(ctx, "mort_glisse", "mort en pleine descente : réapparition, puis la glisse remarche", function()
 			local mark = ctx:mark()
 			local def = J.pickTrack(ctx, nil, "verte_sousbois")
 			ctx:step("Alice au départ", (J.goToStart(ctx, a, def)))
@@ -143,7 +143,7 @@ return {
 			ctx:step("aucune erreur", #ctx:errorsSince(mark) == 0)
 		end)
 
-		ctx:section("retour", "déconnexion en pleine glisse, retour : profil et personnage sains", function()
+		J.section(ctx, "retour", "déconnexion en pleine glisse, retour : profil et personnage sains", function()
 			local mark = ctx:mark()
 			J.key(a, "W", true)
 			ctx:run(2)

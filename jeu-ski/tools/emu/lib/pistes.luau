@@ -643,8 +643,10 @@ function Pistes.quit(S, trackId: string)
 	ctx:step(trackId .. " : personnage retiré du monde serveur", char == nil or P(char).Parent == nil)
 	ctx:step(trackId .. " : joueur absent de Players", Kit.child(ctx.server.services.Players, name) == nil)
 	ctx:step(trackId .. " : profil déchargé de la mémoire du serveur", S.PlayerData.get(sp, "wallet") == nil)
-	local store = ctx.w.dataStores and ctx.w.dataStores["D:" .. STORE_NAME .. "/" .. STORE_SCOPE]
-	local record = store and rawget(store, "_data")["u_" .. userId]
+	local _, record = ctx:onServer(function()
+		return ctx.server.game:GetService("DataStoreService"):GetDataStore(STORE_NAME, STORE_SCOPE):GetAsync("u_" .. userId)
+	end)
+	record = if type(record) == "table" then record else nil
 	local saved = record and record.data and record.data.wallet
 	ctx:step(
 		trackId .. " : profil sauvegardé au départ (portefeuille intact, verrou de session relâché)",
