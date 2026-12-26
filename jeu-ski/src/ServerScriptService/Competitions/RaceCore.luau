@@ -224,6 +224,9 @@ function RaceCore:reposition(key: string, pos, t: number, reason: string?)
 		r.suspectRef = false
 		if r.status == "waiting" then
 			r.originPos = pos -- nouvelle ligne de départ : le faux départ se mesure depuis ici
+			-- Le client possède la position de son personnage : jusqu'à ce qu'il ait pris en compte le placement (latence), le
+			-- serveur lit encore son ANCIENNE position. Ces échantillons périmés ne sont pas un faux départ (voir sample).
+			r.settleUntil = t + (self.cfg.StartSettleSeconds or 0)
 		end
 	end
 	return events
@@ -395,7 +398,18 @@ function RaceCore:sample(key: string, pos, t: number)
 
 	-- Faux départ : mouvement notable avant le signal.
 	if t < r.startAt then
-		if not r.falseStart and self.geo.horizontalDist(r.originPos or pos, pos) > self.cfg.FalseStartDistance then
+		local moved = self.geo.horizontalDist(r.originPos or pos, pos)
+		-- Juste après le placement sur la ligne : tant que le coureur n'a pas été VU sur la ligne, une position éloignée est
+		-- l'ancienne position renvoyée par son client (pas un mouvement). Fenêtre courte et bornée (StartSettleSeconds) :
+		-- passé ce délai, ou dès qu'il a été vu sur la ligne, tout écart compte comme faux départ.
+		if r.settleUntil then
+			if moved <= self.cfg.FalseStartDistance or t >= r.settleUntil then
+				r.settleUntil = nil
+			else
+				return events
+			end
+		end
+		if not r.falseStart and moved > self.cfg.FalseStartDistance then
 			r.falseStart = true
 			table.insert(events, { type = "false_start", key = key, penalty = self.cfg.FalseStartPenalty })
 		end
