@@ -226,7 +226,9 @@ function RaceCore:reposition(key: string, pos, t: number, reason: string?)
 			r.originPos = pos -- nouvelle ligne de départ : le faux départ se mesure depuis ici
 			-- Le client possède la position de son personnage : jusqu'à ce qu'il ait pris en compte le placement (latence), le
 			-- serveur lit encore son ANCIENNE position. Ces échantillons périmés ne sont pas un faux départ (voir sample).
-			r.settleUntil = t + (self.cfg.StartSettleSeconds or 0)
+			-- Jamais après une correction AntiExploit : un tricheur la provoquerait pour partir avant le signal sans pénalité.
+			local legit = reason == nil or reason == "server"
+			r.settleUntil = if legit then t + (self.cfg.StartSettleSeconds or 0) else nil
 		end
 	end
 	return events

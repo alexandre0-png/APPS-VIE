@@ -153,7 +153,17 @@ function Pilote.descend(ctx, pl, TrackKit, prep, done: () -> boolean, maxSeconds
 		end
 		if (gap < -2 or gap > 25) and #tel.worst < 700 then
 			tel.worstPos = tel.worstPos or pos
-			tel.worst ..= ("\n        t=%.1f s=%.0f lat=%.1f pos=(%.0f, %.1f, %.0f) sol=%s (%s) écart=%.1f"):format(w.now - tel.t0, pr.s, pr.lateral, pos.X, pos.Y, pos.Z, ground and ("%.1f"):format(ground) or "aucun", if groundInst then pathOf(groundInst) else "-", gap)
+			tel.worst ..= ("\n        t=%.1f s=%.0f lat=%.1f pos=(%.0f, %.1f, %.0f) sol=%s (%s) écart=%.1f"):format(
+				w.now - tel.t0,
+				pr.s,
+				pr.lateral,
+				pos.X,
+				pos.Y,
+				pos.Z,
+				ground and ("%.1f"):format(ground) or "aucun",
+				if groundInst then pathOf(groundInst) else "-",
+				gap
+			)
 		end
 		local want = { [K.left] = false, [K.right] = false, [K.forward] = false, [K.brake] = false, [K.jump] = false }
 		if not st then
@@ -201,7 +211,10 @@ function Pilote.descend(ctx, pl, TrackKit, prep, done: () -> boolean, maxSeconds
 		end
 		if w.now >= nextTrace then
 			nextTrace = w.now + 1
-			table.insert(tel.trace, ("%.0f:s%.0f/l%.0f/v%.0f%s"):format(w.now - tel.t0, pr.s, pr.lateral, st and st.speed or -1, if st and st.crashed then "!" elseif st and not st.grounded then "^" else ""))
+			table.insert(
+				tel.trace,
+				("%.0f:s%.0f/l%.0f/v%.0f%s"):format(w.now - tel.t0, pr.s, pr.lateral, st and st.speed or -1, if st and st.crashed then "!" elseif st and not st.grounded then "^" else "")
+			)
 		end
 		if o.onTick then
 			o.onTick(tel, pos, st, pr)

@@ -68,7 +68,10 @@ return {
 		local ctx2 = nil
 		ctx:section("bascule", "Fin de saison : nouveau serveur en S2 ; les récompenses S1 atteintes et non réclamées restent dues, une seule fois", function()
 			local before = B.profile(ctx, a, "progression").season
-			ctx:step("avant la bascule (serveur S1) : palier 5, gratuit 3 et premium 1 non réclamés", before.id == "S1" and before.points == 780 and before.claimedFree["3"] == nil and before.claimedPremium["1"] == nil and before.premium == true)
+			ctx:step(
+				"avant la bascule (serveur S1) : palier 5, gratuit 3 et premium 1 non réclamés",
+				before.id == "S1" and before.points == 780 and before.claimedFree["3"] == nil and before.claimedPremium["1"] == nil and before.premium == true
+			)
 			local invBefore = B.count(B.profile(ctx, a, "inventory"))
 			ctx:leave(a)
 			B.wait(ctx, 5)
@@ -82,18 +85,30 @@ return {
 			end
 			local mk2 = B.market(ctx2)
 			local okP, p = B.invoke(ctx2, a2, "SeasonPreview")
-			ctx:step("aperçu : saison S2, 0 point, piste premium S2 fermée (le Season Pass S1 ne se reporte pas)", okP and p.id == "S2" and p.points == 0 and p.tier == 0 and p.premium == false and p.endsAt == endsAt, okP and p.id)
+			ctx:step(
+				"aperçu : saison S2, 0 point, piste premium S2 fermée (le Season Pass S1 ne se reporte pas)",
+				okP and p.id == "S2" and p.points == 0 and p.tier == 0 and p.premium == false and p.endsAt == endsAt,
+				okP and p.id
+			)
 			ctx:step("récompenses S1 dues : gratuit 3, premium 1 (ni le gratuit 1, ni le gratuit 5 déjà réclamés)", okP and pastKeys(p) == "S1:free:3,S1:premium:1", okP and pastKeys(p))
 			local c0 = B.profile(ctx2, a2, "wallet").coins
 			local r1, r2 = B.invokeTwice(ctx2, a2, "SeasonClaimPast", "S1:free:3")
 			ctx2:run(0.5)
 			local okCount = (type(r1) == "table" and r1.ok and 1 or 0) + (type(r2) == "table" and r2.ok and 1 or 0)
-			ctx:step("S1 gratuit 3 : double clic, +" .. Season.Free[3].coins .. " pièces une seule fois", okCount == 1 and B.profile(ctx2, a2, "wallet").coins - c0 == Season.Free[3].coins, ("%d acceptée(s), +%d"):format(okCount, B.profile(ctx2, a2, "wallet").coins - c0))
+			ctx:step(
+				"S1 gratuit 3 : double clic, +" .. Season.Free[3].coins .. " pièces une seule fois",
+				okCount == 1 and B.profile(ctx2, a2, "wallet").coins - c0 == Season.Free[3].coins,
+				("%d acceptée(s), +%d"):format(okCount, B.profile(ctx2, a2, "wallet").coins - c0)
+			)
 			local okA, rA = B.invoke(ctx2, a2, "SeasonClaimPast", "S1:free:1")
 			ctx:step("S1 gratuit 1 (déjà réclamé pendant la saison) : refusé", okA and rA.ok == false and B.profile(ctx2, a2, "wallet").coins - c0 == Season.Free[3].coins, okA and rA.err)
 			local okK, rK = B.invoke(ctx2, a2, "SeasonClaimPast", "S1:free:9")
 			local okK2, rK2 = B.invoke(ctx2, a2, "SeasonClaimPast", "S9:free:1")
-			ctx:step("palier jamais atteint ou saison inconnue : refusés", okK and rK.ok == false and okK2 and rK2.ok == false, (okK and tostring(rK.err) or "?") .. " / " .. (okK2 and tostring(rK2.err) or "?"))
+			ctx:step(
+				"palier jamais atteint ou saison inconnue : refusés",
+				okK and rK.ok == false and okK2 and rK2.ok == false,
+				(okK and tostring(rK.err) or "?") .. " / " .. (okK2 and tostring(rK2.err) or "?")
+			)
 			-- Vente du Season Pass S2 : ouverte à 5 jours de la fin, fermée pendant les 3 derniers jours.
 			local res2 = ctx2:listen(a2, "PurchaseResult")
 			local prompt = B.buy(ctx2, a2, "product", "season_pass_premium", "accept")
@@ -107,7 +122,10 @@ return {
 			ctx2:leave(a2)
 			B.wait(ctx2, 5)
 			local stored = B.stored(ctx, 1001).data.progression.season
-			ctx:step("DataStore : saison S2, premium, historique S1 (palier 5, premium), 1 récompense en attente", stored.id == "S2" and stored.premium == true and stored.history.S1 ~= nil and stored.history.S1.tier == 5 and stored.history.S1.premium == true and B.count(stored.pending) == 1)
+			ctx:step(
+				"DataStore : saison S2, premium, historique S1 (palier 5, premium), 1 récompense en attente",
+				stored.id == "S2" and stored.premium == true and stored.history.S1 ~= nil and stored.history.S1.tier == 5 and stored.history.S1.premium == true and B.count(stored.pending) == 1
+			)
 			local okJ2
 			a2, okJ2 = B.join(ctx2, 1001, "Alice")
 			res2 = ctx2:listen(a2, "PurchaseResult")
@@ -121,16 +139,28 @@ return {
 			ctx2:fire(bob2, "PromptPurchase", "product", "season_pass_premium")
 			ctx2:run(1)
 			local status = resB[#resB] and resB[#resB].args[3]
-			ctx:step("2 jours avant la fin : un nouveau joueur ne peut plus acheter le Season Pass (aucune invite, « failed »)", okB2 and mk2:open(2002) == nil and status == "failed", tostring(status))
+			ctx:step(
+				"2 jours avant la fin : un nouveau joueur ne peut plus acheter le Season Pass (aucune invite, « failed »)",
+				okB2 and mk2:open(2002) == nil and status == "failed",
+				tostring(status)
+			)
 			ctx2:leave(bob2)
 			-- Après la fin annoncée : les récompenses dues restent récupérables.
 			B.jumpTo(ctx2, endsAt + 3600, 600)
 			ctx2:run(11)
 			local okC, rC = B.invoke(ctx2, a2, "SeasonClaimPast", "S1:premium:1")
-			ctx:step("après la date de fin de S2 : la récompense S1 premium 1 est encore récupérable (aucune récompense n'expire)", okC and rC.ok == true and B.profile(ctx2, a2, "inventory")[Season.Premium[1].item] == true, okC and tostring(rC.err))
+			ctx:step(
+				"après la date de fin de S2 : la récompense S1 premium 1 est encore récupérable (aucune récompense n'expire)",
+				okC and rC.ok == true and B.profile(ctx2, a2, "inventory")[Season.Premium[1].item] == true,
+				okC and tostring(rC.err)
+			)
 			local okC2, rC2 = B.invoke(ctx2, a2, "SeasonClaimPast", "S1:premium:1")
 			ctx:step("… une seule fois", okC2 and rC2.ok == false, okC2 and rC2.err)
-			ctx:step("inventaire : exactement 1 objet de plus qu'avant la bascule (premium 1), rien de dupliqué", B.count(B.profile(ctx2, a2, "inventory")) == invBefore + 1, B.count(B.profile(ctx2, a2, "inventory")) - invBefore)
+			ctx:step(
+				"inventaire : exactement 1 objet de plus qu'avant la bascule (premium 1), rien de dupliqué",
+				B.count(B.profile(ctx2, a2, "inventory")) == invBefore + 1,
+				B.count(B.profile(ctx2, a2, "inventory")) - invBefore
+			)
 			ctx:step("aucune erreur de script sur le nouveau serveur", #ctx2.w.errors == 0, table.concat(B.errorsOf(ctx2, 0), " | "))
 			local _ = n0
 		end)
@@ -159,7 +189,11 @@ return {
 			B.wait(ctx, 5)
 			local a3, okJ3 = B.join(ctx2, 1001, "Alice")
 			local okP3, p3 = B.invoke(ctx2, a3, "SeasonPreview")
-			ctx:step("retour sur le nouveau serveur : saison S2 et Season Pass S2 payé toujours actifs", okJ3 and okP3 and p3.id == "S2" and p3.premium == true, okP3 and ("%s premium=%s"):format(tostring(p3.id), tostring(p3.premium)))
+			ctx:step(
+				"retour sur le nouveau serveur : saison S2 et Season Pass S2 payé toujours actifs",
+				okJ3 and okP3 and p3.id == "S2" and p3.premium == true,
+				okP3 and ("%s premium=%s"):format(tostring(p3.id), tostring(p3.premium))
+			)
 			ctx:step("aucune récompense S1 redevenue réclamable", okP3 and pastKeys(p3) == "", okP3 and pastKeys(p3))
 		end)
 
@@ -174,7 +208,11 @@ return {
 			local st = ra.data.progression.season
 			-- l'état S2 est soit l'état courant, soit mis de côté (« parked ») tant qu'aucune action de saison ne l'a réécrit
 			local s2 = if st.id == "S2" then st else (st.parked and st.parked.S2)
-			ctx:step("verrou d'Alice libéré ; Season Pass S2 payé présent dans le DataStore", ra.lock == nil and type(s2) == "table" and s2.premium == true, ("saison enregistrée : %s"):format(tostring(st.id)))
+			ctx:step(
+				"verrou d'Alice libéré ; Season Pass S2 payé présent dans le DataStore",
+				ra.lock == nil and type(s2) == "table" and s2.premium == true,
+				("saison enregistrée : %s"):format(tostring(st.id))
+			)
 		end)
 	end,
 }

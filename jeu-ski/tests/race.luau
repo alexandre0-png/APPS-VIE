@@ -565,4 +565,12 @@ H.test("placement sur la ligne : l'ancienne position renvoyée par le client (la
 	H.eq(#F.find(race2:sample("a", F.posAt(250), now2 + F.cfg.StartSettleSeconds + 0.1), "false_start"), 1, "toujours loin de la ligne après le délai")
 end)
 
+H.test("correction AntiExploit avant le signal : n'ouvre aucune fenêtre de départ anticipé sans pénalité", function()
+	local race, goAt = F.started("classic", { "a" })
+	race:reposition("a", F.posAt(0), goAt - F.cfg.CountdownSeconds)
+	race:sample("a", F.posAt(0), goAt - 3)
+	race:reposition("a", F.posAt(0), goAt - 1.4, "upward") -- correction provoquée par le tricheur
+	H.eq(#F.find(race:sample("a", F.posAt(60), goAt - 0.9), "false_start"), 1, "l'avance prise compte tout de suite")
+end)
+
 H.finish("race")

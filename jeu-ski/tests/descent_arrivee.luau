@@ -76,13 +76,13 @@ end)
 H.test("arrivée à pied (fin de piste en zone piétonne) : descente terminée, distance jusqu'à la fin de l'axe", function()
 	local run = Descent.newRun(Config, TrackKit, Track, prep, 0, 0, "t")
 	local t, s = 0, 0
-	while s < prep.length * 0.8 do
+	while s < prep.length - 60 do
 		t += 0.1
 		s += 4
 		local p = TrackKit.pointAt(prep, s)
 		H.eq(Descent.push(run, { t = t, x = p.x, y = p.y, z = p.z }), nil)
 	end
-	Descent.reachFinish(run)
+	H.eq(Descent.reachFinish(run, t + 0.2), true)
 	local summary, req = Descent.finish(run, nil, { userId = 1, discipline = "ski", trackDifficulty = { green = 0.1 } })
 	H.eq(summary.reason, "finished")
 	H.eq(summary.completed, true)
@@ -91,9 +91,27 @@ H.test("arrivée à pied (fin de piste en zone piétonne) : descente terminée, 
 	-- sans effet sur une descente déjà terminée autrement
 	local run2 = Descent.newRun(Config, TrackKit, Track, prep, 0, 0, "t")
 	run2.ended = "jump"
-	Descent.reachFinish(run2)
+	H.eq(Descent.reachFinish(run2, 0), false)
 	H.eq(run2.ended, "jump")
 	H.eq(run2.maxS, 0)
+end)
+
+H.test("tricheur : 50 studs parcourus puis téléporté dans le village → aucune arrivée, descente non récompensée", function()
+	local run = Descent.newRun(Config, TrackKit, Track, prep, 0, 0, "t")
+	local t, s = 0, 0
+	while s < 50 do
+		t += 0.5
+		s += 1.5
+		local p = TrackKit.pointAt(prep, s)
+		H.eq(Descent.push(run, { t = t, x = p.x, y = p.y, z = p.z }), nil)
+	end
+	H.eq(Descent.reachFinish(run, t + 0.1), false, "trop loin de la fin")
+	H.eq(run.ended, nil)
+	local _, req = Descent.finish(run, "ended", { userId = 1, discipline = "ski", trackDifficulty = { green = 0.1 } })
+	H.eq(req, nil, "aucune récompense")
+	-- près de la fin mais perdu de vue depuis longtemps : refusé aussi
+	local run2 = Descent.newRun(Config, TrackKit, Track, prep, 0, prep.length - 60, "t")
+	H.eq(Descent.reachFinish(run2, 5), false, "dernier point trop ancien")
 end)
 
 H.test("glisse interrompue par un déplacement imposé (« Aller au départ ») : aucun avis « trop courte »", function()

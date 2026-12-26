@@ -81,7 +81,13 @@ return {
 					local sAt = TrackKit.project(prep, v.x, v.z).s
 					local extra = ""
 					if e.air then
-						extra = (" air=%.2fs vrille=%.0f° salto=%.0f° qualité=%.2f saisie=%s"):format(e.air.airTime, math.deg(e.air.airYaw), math.deg(e.air.airFlip), e.air.quality, tostring(e.air.grab))
+						extra = (" air=%.2fs vrille=%.0f° salto=%.0f° qualité=%.2f saisie=%s"):format(
+							e.air.airTime,
+							math.deg(e.air.airYaw),
+							math.deg(e.air.airFlip),
+							e.air.quality,
+							tostring(e.air.grab)
+						)
 					elseif e.reason then
 						extra = " " .. tostring(e.reason)
 					elseif e.duration then
@@ -198,11 +204,28 @@ return {
 			end, function(p)
 				return if p == pb and (p.s or 0) > 150 and (p.s or 0) < 192 then 26 else nil
 			end)
-			ctx:step("les deux descendent tout le park par la glisse", okRun, ("Alice s=%.0f (glissé %.0f, marché %.0f, vmax %.0f), Bruno s=%.0f (glissé %.0f, marché %.0f, vmax %.0f)"):format(pa.s or -1, pa.glided, pa.walked, pa.maxSpeed, pb.s or -1, pb.glided, pb.walked, pb.maxSpeed))
+			ctx:step(
+				"les deux descendent tout le park par la glisse",
+				okRun,
+				("Alice s=%.0f (glissé %.0f, marché %.0f, vmax %.0f), Bruno s=%.0f (glissé %.0f, marché %.0f, vmax %.0f)"):format(
+					pa.s or -1,
+					pa.glided,
+					pa.walked,
+					pa.maxSpeed,
+					pb.s or -1,
+					pb.glided,
+					pb.walked,
+					pb.maxSpeed
+				)
+			)
 			for _, pl in { a, b } do
 				ctx:step(("%s : session freestyle ouverte par le serveur à l'entrée en zone"):format(pl.name), entered[pl] ~= nil)
 				local d = diag[pl] or { maxGap = 0, airTicks = 0, spins = 0, hops = 0, calls = {} }
-				ctx:step(("%s : phases en l'air observées"):format(pl.name), d.airTicks > 0, ("hauteur max %.1f studs, %d pas en l'air, %d vrille(s) tentée(s), appels avant rail/boîte : %s"):format(d.maxGap, d.airTicks, d.spins, table.concat(d.calls or {}, " ; ")))
+				ctx:step(
+					("%s : phases en l'air observées"):format(pl.name),
+					d.airTicks > 0,
+					("hauteur max %.1f studs, %d pas en l'air, %d vrille(s) tentée(s), appels avant rail/boîte : %s"):format(d.maxGap, d.airTicks, d.spins, table.concat(d.calls or {}, " ; "))
+				)
 				ctx:step(("%s : journal du validateur serveur"):format(pl.name), true, vlogOf(pl))
 			end
 			local results = {}
@@ -222,7 +245,11 @@ return {
 					grabbed += 1
 				end
 			end
-			ctx:step("Alice : saisie tenue jusqu'à la réception comptée par le serveur dans au moins une figure", grabbed >= 1, ("%d figure(s) avec saisie ; détail %s"):format(grabbed, C.show(la[1])))
+			ctx:step(
+				"Alice : saisie tenue jusqu'à la réception comptée par le serveur dans au moins une figure",
+				grabbed >= 1,
+				("%d figure(s) avec saisie ; détail %s"):format(grabbed, C.show(la[1]))
+			)
 			local spun = false
 			for _, t in lb do
 				if (t.spin or 0) >= 360 then
@@ -237,13 +264,24 @@ return {
 					ctx:step(
 						("%s : le résultat envoyé au client = le résumé mesuré par le serveur"):format(pl.name),
 						r.score == sm.summary.score and r.tricks == sm.summary.tricksLanded and r.combos == sm.summary.combosBanked and r.bestCombo == sm.summary.bestCombo,
-						("score %s, figures %s, combos %s, meilleur combo %s ; durée %.0f s, rejets %s"):format(tostring(sm.summary.score), tostring(sm.summary.tricksLanded), tostring(sm.summary.combosBanked), tostring(sm.summary.bestCombo), sm.summary.durationSec, C.show(sm.summary.rejected))
+						("score %s, figures %s, combos %s, meilleur combo %s ; durée %.0f s, rejets %s"):format(
+							tostring(sm.summary.score),
+							tostring(sm.summary.tricksLanded),
+							tostring(sm.summary.combosBanked),
+							tostring(sm.summary.bestCombo),
+							sm.summary.durationSec,
+							C.show(sm.summary.rejected)
+						)
 					)
 					local sum = 0
 					for _, t in landedOf(pl) do
 						sum += t.points or 0
 					end
-					ctx:step(("%s : score ≥ somme des figures validées (multiplicateur de combo), sous le plafond de session"):format(pl.name), sm.summary.score >= sum and sm.summary.score <= GlisseConfig.tricks.maxRunScore, ("somme %d, score %d"):format(sum, sm.summary.score))
+					ctx:step(
+						("%s : score ≥ somme des figures validées (multiplicateur de combo), sous le plafond de session"):format(pl.name),
+						sm.summary.score >= sum and sm.summary.score <= GlisseConfig.tricks.maxRunScore,
+						("somme %d, score %d"):format(sum, sm.summary.score)
+					)
 					local due = sm.plan ~= nil
 					local text, total = C.walletGain(wallet0[pl], C.wallet(ctx, pl))
 					ctx:step(
@@ -256,7 +294,11 @@ return {
 				end
 			end
 			local sa = lastSummary(a)
-			ctx:step("au moins une session récompensée (Alice)", sa ~= nil and sa.plan ~= nil and results[a] ~= nil and results[a].rewarded == true, sa and ("score %s"):format(tostring(sa.summary.score)))
+			ctx:step(
+				"au moins une session récompensée (Alice)",
+				sa ~= nil and sa.plan ~= nil and results[a] ~= nil and results[a].rewarded == true,
+				sa and ("score %s"):format(tostring(sa.summary.score))
+			)
 			local flags = ctx:warningsSince(mark, "[AntiExploit]")
 			ctx:step("aucun joueur honnête signalé à l'anti-triche pendant la descente", #flags == 0, ("%d alerte(s) : %s"):format(#flags, tostring(flags[1])))
 		end)
@@ -293,7 +335,11 @@ return {
 			ctx:step("aucun résumé ni récompense pour le joueur parti", lastSummary(b, nSum) == nil)
 			local text = C.walletGain(walletA, C.wallet(ctx, a))
 			local r = e and e.args[1]
-			ctx:step("anti-enchaînement : deuxième session d'affilée non récompensée (délai annoncé au client)", r ~= nil and r.rewarded == false and (r.score < fc.minRewardScore or (r.cooldownSec or 0) > 0) and text == "aucun changement", ("cooldownSec=%s, score=%s, portefeuille : %s"):format(tostring(r and r.cooldownSec), tostring(r and r.score), text))
+			ctx:step(
+				"anti-enchaînement : deuxième session d'affilée non récompensée (délai annoncé au client)",
+				r ~= nil and r.rewarded == false and (r.score < fc.minRewardScore or (r.cooldownSec or 0) > 0) and text == "aucun changement",
+				("cooldownSec=%s, score=%s, portefeuille : %s"):format(tostring(r and r.cooldownSec), tostring(r and r.score), text)
+			)
 			ctx:step("aucune erreur ni alerte au départ du joueur", #ctx:warningsSince(mark, "[Freestyle]") == 0, tostring(ctx:warningsSince(mark, "[Freestyle]")[1]))
 			b = ctx:join(1002, "Bruno")
 			local ok = ctx:waitFor(function()
@@ -327,8 +373,16 @@ return {
 			ctx:fireRaw(b, "FreestyleResult", { score = 99999, tricks = 50, combos = 9, bestCombo = 99999, rewarded = true })
 			ctx:run(0.5)
 			local lv = live(b)
-			ctx:step("12 saisies déclarées au sol + une saisie inconnue + un maintien de 99 s : score serveur inchangé", lv ~= nil and lv.score == 0 and lv.combo == 0 and lv.tricksLanded == 0, C.show(lv))
-			ctx:step("arguments hors bornes et remote serveur→client tirée par le client : signalés", #ctx:warningsSince(mark, "invalidArgs") >= 1 and #ctx:warningsSince(mark, "remote serveur->client appelée par le client") == 1, ("%d invalidArgs"):format(#ctx:warningsSince(mark, "invalidArgs")))
+			ctx:step(
+				"12 saisies déclarées au sol + une saisie inconnue + un maintien de 99 s : score serveur inchangé",
+				lv ~= nil and lv.score == 0 and lv.combo == 0 and lv.tricksLanded == 0,
+				C.show(lv)
+			)
+			ctx:step(
+				"arguments hors bornes et remote serveur→client tirée par le client : signalés",
+				#ctx:warningsSince(mark, "invalidArgs") >= 1 and #ctx:warningsSince(mark, "remote serveur->client appelée par le client") == 1,
+				("%d invalidArgs"):format(#ctx:warningsSince(mark, "invalidArgs"))
+			)
 			-- 2) le client écrit lui-même un vol stationnaire de 2,5 s à 14 studs du sol en tournant à 4 tours par seconde
 			local pos = ctx:pos(b)
 			local w = ctx.w
@@ -354,14 +408,22 @@ return {
 			ctx:run(1)
 			local sm = lastSummary(b, nSum)
 			local rej = rejectedOf(b, nV)
-			ctx:step("le vol et la rotation écrits par le client sont rejetés par le validateur serveur", (rej.spin_rate or 0) + (rej.ballistic or 0) + (rej.air_too_long or 0) >= 1, ("rejets %s ; journal %s"):format(C.show(rej), vlogOf(b, nV)))
+			ctx:step(
+				"le vol et la rotation écrits par le client sont rejetés par le validateur serveur",
+				(rej.spin_rate or 0) + (rej.ballistic or 0) + (rej.air_too_long or 0) >= 1,
+				("rejets %s ; journal %s"):format(C.show(rej), vlogOf(b, nV))
+			)
 			ctx:step("la triche est signalée à l'anti-triche (freestyle:*)", #ctx:warningsSince(mark, "freestyle:") >= 1, tostring(ctx:warningsSince(mark, "freestyle:")[1]))
 			local honest = 0
 			for _, t in landedOf(b, 1) do
 				honest += t.points or 0
 			end
 			local r = e and e.args[1]
-			ctx:step("résultat du tricheur : aucun point tiré de la triche, aucune récompense", r ~= nil and sm ~= nil and r.score == sm.summary.score and r.score < fc.minRewardScore and r.rewarded == false, C.show(r))
+			ctx:step(
+				"résultat du tricheur : aucun point tiré de la triche, aucune récompense",
+				r ~= nil and sm ~= nil and r.score == sm.summary.score and r.score < fc.minRewardScore and r.rewarded == false,
+				C.show(r)
+			)
 			ctx:step("résumé serveur : figures suspectes comptées", sm ~= nil and (sm.summary.suspicious or 0) >= 1, sm and C.show(sm.summary.rejected))
 			local text = C.walletGain(walletB, C.wallet(ctx, b))
 			ctx:step("portefeuille du tricheur inchangé", text == "aucun changement", text)

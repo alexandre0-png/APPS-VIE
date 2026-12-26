@@ -55,14 +55,28 @@ return {
 			if not rec then
 				return
 			end
-			ctx:step("verrou de session : JobId de ce serveur", type(rec.lock) == "table" and rec.lock.job == JOB_A and string.find(rec.lock.session, JOB_A, 1, true) == 1, rec.lock and rec.lock.session)
-			ctx:step("soldes de départ (0 pièce), 1re session comptée", rec.data.wallet.coins == 0 and rec.data.meta.sessions == 1 and rec.data.meta.createdAt > 0, ("sessions=%s"):format(tostring(rec.data.meta.sessions)))
+			ctx:step(
+				"verrou de session : JobId de ce serveur",
+				type(rec.lock) == "table" and rec.lock.job == JOB_A and string.find(rec.lock.session, JOB_A, 1, true) == 1,
+				rec.lock and rec.lock.session
+			)
+			ctx:step(
+				"soldes de départ (0 pièce), 1re session comptée",
+				rec.data.wallet.coins == 0 and rec.data.meta.sessions == 1 and rec.data.meta.createdAt > 0,
+				("sessions=%s"):format(tostring(rec.data.meta.sessions))
+			)
 			local inv = B.profile(ctx, b, "inventory")
 			ctx:step("objets de départ accordés en mémoire", inv.ski_starter == true and inv.helmet_starter == true and inv.jacket_starter == true)
 			local recA = B.stored(ctx, 1001)
-			ctx:step("profil existant d'Alice : pièces conservées, sections manquantes complétées", recA.data.wallet.coins == 20000 and type(recA.data.inventory) == "table" and type(recA.data.progression) == "table" and recA.data.meta.sessions == 1)
+			ctx:step(
+				"profil existant d'Alice : pièces conservées, sections manquantes complétées",
+				recA.data.wallet.coins == 20000 and type(recA.data.inventory) == "table" and type(recA.data.progression) == "table" and recA.data.meta.sessions == 1
+			)
 			local okP, snap = B.invoke(ctx, b, "RequestProfile")
-			ctx:step("RequestProfile : le client reçoit la vue publique, sans reçus ni journal", okP and type(snap) == "table" and snap.wallet ~= nil and snap.receipts == nil and snap.economy == nil and snap.meta == nil)
+			ctx:step(
+				"RequestProfile : le client reçoit la vue publique, sans reçus ni journal",
+				okP and type(snap) == "table" and snap.wallet ~= nil and snap.receipts == nil and snap.economy == nil and snap.meta == nil
+			)
 		end)
 
 		ctx:section("periodique", "Sauvegarde périodique : un achat est écrit sans que le joueur parte ; le verrou est rafraîchi", function()
@@ -77,14 +91,22 @@ return {
 				return r.data.inventory.ski_allmountain == true
 			end, 80)
 			local recA = B.stored(ctx, 1001)
-			ctx:step("moins de 80 s plus tard : achat et débit dans le DataStore", saved and recA.data.wallet.coins == 20000 - priceOf("ski_allmountain"), ("pièces=%s"):format(tostring(recA.data.wallet.coins)))
+			ctx:step(
+				"moins de 80 s plus tard : achat et débit dans le DataStore",
+				saved and recA.data.wallet.coins == 20000 - priceOf("ski_allmountain"),
+				("pièces=%s"):format(tostring(recA.data.wallet.coins))
+			)
 			ctx:step("verrou conservé et rafraîchi (battement)", recA.lock ~= nil and recA.lock.job == JOB_A and recA.lock.at > lock0, ("%d s"):format(recA.lock.at - lock0))
 			local savedB = B.waitUntil(ctx, function()
 				return B.stored(ctx, 1002).data.settings.language == "en"
 			end, 80)
 			ctx:step("réglage de langue de Bruno écrit", savedB)
 			local stats = ds:stats()
-			ctx:step("aucune requête rejetée ni mise en file en régime normal", (stats.queued or 0) == 0 and (stats.dropped or 0) == 0 and (stats.throttled or 0) == 0, ("%d appel(s)"):format(stats.calls or 0))
+			ctx:step(
+				"aucune requête rejetée ni mise en file en régime normal",
+				(stats.queued or 0) == 0 and (stats.dropped or 0) == 0 and (stats.throttled or 0) == 0,
+				("%d appel(s)"):format(stats.calls or 0)
+			)
 		end)
 
 		ctx:section("depart", "Départ puis retour : sauvegarde immédiate, verrou libéré, profil identique", function()
@@ -124,11 +146,22 @@ return {
 			ctx:step("ancien profil : chargé sans erreur ni exclusion", okC and B.kicked(ctx, c) == nil and #ctx.w.errors == e0, table.concat(B.errorsOf(ctx, e0), " | "))
 			if okC then
 				local p = B.profile(ctx, c)
-				ctx:step("pièces, XP et objet de l'ancien profil conservés", p.wallet.coins == 1234 and p.wallet.xp == 500 and p.inventory.ski_carve == true, ("pièces=%s xp=%s"):format(tostring(p.wallet.coins), tostring(p.wallet.xp)))
-				ctx:step("sections manquantes créées (équipement, réglages, reçus, méta)", type(p.equipped) == "table" and type(p.settings) == "table" and type(p.receipts) == "table" and p.meta.sessions == 1)
+				ctx:step(
+					"pièces, XP et objet de l'ancien profil conservés",
+					p.wallet.coins == 1234 and p.wallet.xp == 500 and p.inventory.ski_carve == true,
+					("pièces=%s xp=%s"):format(tostring(p.wallet.coins), tostring(p.wallet.xp))
+				)
+				ctx:step(
+					"sections manquantes créées (équipement, réglages, reçus, méta)",
+					type(p.equipped) == "table" and type(p.settings) == "table" and type(p.receipts) == "table" and p.meta.sessions == 1
+				)
 				ctx:step("objets de départ ajoutés à l'ancien inventaire", p.inventory.ski_starter == true and p.inventory.jacket_starter == true)
 				local okS, prev = B.invoke(ctx, c, "SeasonPreview")
-				ctx:step("saison ancienne (S0) remplacée par la saison courante, sans premium offert", okS and type(prev) == "table" and prev.premium == false, okS and tostring(prev and prev.seasonId))
+				ctx:step(
+					"saison ancienne (S0) remplacée par la saison courante, sans premium offert",
+					okS and type(prev) == "table" and prev.premium == false,
+					okS and tostring(prev and prev.seasonId)
+				)
 				local okM, missions = B.invoke(ctx, c, "RequestMissions")
 				ctx:step("missions disponibles pour l'ancien profil", okM and type(missions) == "table")
 				ctx:leave(c)
@@ -145,7 +178,10 @@ return {
 			local kick = B.kicked(ctx, d, t0)
 			ctx:step("version future : joueur exclu avec un message", kick ~= nil and type(kick.msg) == "string" and #kick.msg > 0, kick and kick.msg)
 			local rec = B.stored(ctx, 1004)
-			ctx:step("version future : enregistrement intact (version 99, 777 pièces, champ inconnu, pas de verrou)", rec.version == 99 and rec.data.wallet.coins == 777 and rec.data.futur.champ == true and rec.lock == nil)
+			ctx:step(
+				"version future : enregistrement intact (version 99, 777 pièces, champ inconnu, pas de verrou)",
+				rec.version == 99 and rec.data.wallet.coins == 777 and rec.data.futur.champ == true and rec.lock == nil
+			)
 			ctx:step("version future : aucun profil en mémoire pour ce joueur", PlayerData.isLoaded(d.sp) == false)
 		end)
 
@@ -169,7 +205,10 @@ return {
 			rec = B.stored(ctx, 1005)
 			ctx:step("après la panne : toujours intact (aucune écriture tardive d'un profil vide)", rec.data.wallet.coins == 4321 and rec.lock == nil and rec.savedAt == 1)
 			local e2, okE = B.join(ctx, 1005, "Emma")
-			ctx:step("retour après la panne : profil chargé avec ses 4 321 pièces et son objet", okE and B.profile(ctx, e2, "wallet").coins == 4321 and B.profile(ctx, e2, "inventory").ski_powder == true)
+			ctx:step(
+				"retour après la panne : profil chargé avec ses 4 321 pièces et son objet",
+				okE and B.profile(ctx, e2, "wallet").coins == 4321 and B.profile(ctx, e2, "inventory").ski_powder == true
+			)
 			ctx:leave(e2)
 			B.wait(ctx, 5)
 			-- Réponse perdue : l'écriture de chargement est appliquée mais le serveur reçoit une erreur, puis réessaie.
@@ -193,13 +232,19 @@ return {
 			B.wait(ctx, 75) -- au moins une sauvegarde périodique tentée et échouée
 			local st = ds:stats()
 			ctx:step("pendant la panne : sauvegardes tentées et refusées", (st.failed or 0) > 0, ("%d échec(s)"):format(st.failed or 0))
-			ctx:step("pendant la panne : le DataStore n'a pas l'achat, le joueur joue toujours", B.stored(ctx, 1001).data.inventory.helmet_bastion == nil and PlayerData.isLoaded(a.sp) and B.kicked(ctx, a) == nil)
+			ctx:step(
+				"pendant la panne : le DataStore n'a pas l'achat, le joueur joue toujours",
+				B.stored(ctx, 1001).data.inventory.helmet_bastion == nil and PlayerData.isLoaded(a.sp) and B.kicked(ctx, a) == nil
+			)
 			-- Bruno part pendant la panne, avec une modification non sauvegardée.
 			ctx:fire(b, "SetLanguage", "es")
 			ctx:run(0.5)
 			ctx:leave(b)
 			B.wait(ctx, 30)
-			ctx:step("Bruno parti pendant la panne : son réglage n'est pas encore écrit, son verrou reste posé", B.stored(ctx, 1002).data.settings.language == "en" and B.stored(ctx, 1002).lock ~= nil)
+			ctx:step(
+				"Bruno parti pendant la panne : son réglage n'est pas encore écrit, son verrou reste posé",
+				B.stored(ctx, 1002).data.settings.language == "en" and B.stored(ctx, 1002).lock ~= nil
+			)
 			ds:restore()
 			local okA = B.waitUntil(ctx, function()
 				return B.stored(ctx, 1001).data.inventory.helmet_bastion == true
@@ -226,7 +271,11 @@ return {
 			ctx:step("GetRequestBudgetForRequestType(UpdateAsync) = 0", budget == 0, budget)
 			B.wait(ctx, 70)
 			local stats = ds:stats()
-			ctx:step("budget épuisé : requêtes mises en file par Roblox, aucune écriture", B.stored(ctx, 1002).data.settings.language == "es" and ((stats.queued or 0) > 0 or ds:queued("set") > 0), ("file=%d mises en file=%d"):format(ds:queued("set"), stats.queued or 0))
+			ctx:step(
+				"budget épuisé : requêtes mises en file par Roblox, aucune écriture",
+				B.stored(ctx, 1002).data.settings.language == "es" and ((stats.queued or 0) > 0 or ds:queued("set") > 0),
+				("file=%d mises en file=%d"):format(ds:queued("set"), stats.queued or 0)
+			)
 			ctx:step("les joueurs restent en jeu", PlayerData.isLoaded(a.sp) and PlayerData.isLoaded(b.sp))
 			ds:thaw()
 			local okW = B.waitUntil(ctx, function()
@@ -246,7 +295,11 @@ return {
 			local okL = B.waitUntil(ctx, function()
 				return PlayerData.isLoaded(b.sp)
 			end, 60)
-			ctx:step("retour immédiat pendant l'écriture lente : profil chargé avec le DERNIER réglage", okL and B.profile(ctx, b, "settings").language == "it", okL and B.profile(ctx, b, "settings").language)
+			ctx:step(
+				"retour immédiat pendant l'écriture lente : profil chargé avec le DERNIER réglage",
+				okL and B.profile(ctx, b, "settings").language == "it",
+				okL and B.profile(ctx, b, "settings").language
+			)
 			ds:setLatency(0.05)
 			ctx:run(3)
 		end)
@@ -286,7 +339,10 @@ return {
 			ctx:leave(a)
 			local a2 = ctx2:join(1001, "Alice")
 			B.both(ctx, ctx2, 3)
-			ctx:step("3 s après : le serveur 2 attend (verrou du serveur 1 encore posé), aucun profil chargé", PD2.isLoaded(a2.sp) == false and ds2:raw(B.STORE, B.SCOPE, "u_1001").lock.job == JOB_A)
+			ctx:step(
+				"3 s après : le serveur 2 attend (verrou du serveur 1 encore posé), aucun profil chargé",
+				PD2.isLoaded(a2.sp) == false and ds2:raw(B.STORE, B.SCOPE, "u_1001").lock.job == JOB_A
+			)
 			local okL = B.both(ctx, ctx2, 60, function()
 				return PD2.isLoaded(a2.sp)
 			end)
@@ -294,7 +350,11 @@ return {
 			ctx:step("le serveur 2 charge le profil dès que le serveur 1 a fini", okL, ("%.0f s après le changement"):format(ctx2.w.now - a2.joinedAt))
 			if okL then
 				local p = PD2.get(a2.sp)
-				ctx:step("serveur 2 : dernier achat et solde du serveur 1 présents (rien de perdu, rien de dupliqué)", p.inventory.gloves_grip == true and p.wallet.coins == coins, ("pièces=%s"):format(tostring(p.wallet.coins)))
+				ctx:step(
+					"serveur 2 : dernier achat et solde du serveur 1 présents (rien de perdu, rien de dupliqué)",
+					p.inventory.gloves_grip == true and p.wallet.coins == coins,
+					("pièces=%s"):format(tostring(p.wallet.coins))
+				)
 				ctx:step("verrou désormais détenu par le serveur 2", ds2:raw(B.STORE, B.SCOPE, "u_1001").lock.job == JOB_B)
 			end
 			ctx:step("aucune erreur de script sur le serveur 2", #ctx2.w.errors == e2, table.concat(B.errorsOf(ctx2, e2), " | "))
@@ -334,7 +394,11 @@ return {
 			local b3, okB = B.join(ctx2, 1002, "Bruno")
 			ctx:step("verrou expiré : le serveur 2 charge le profil", okB)
 			if okB then
-				ctx:step("état repris = dernière sauvegarde du serveur planté (« pt »), la modification non sauvegardée est perdue", PD2.get(b3.sp, "settings").language == "pt", PD2.get(b3.sp, "settings").language)
+				ctx:step(
+					"état repris = dernière sauvegarde du serveur planté (« pt »), la modification non sauvegardée est perdue",
+					PD2.get(b3.sp, "settings").language == "pt",
+					PD2.get(b3.sp, "settings").language
+				)
 				ctx2:fire(b3, "SetLanguage", "en")
 				ctx2:run(0.5)
 			end
@@ -346,7 +410,11 @@ return {
 			local kick1 = B.kicked(ctx, b, t1)
 			ctx:step("serveur fantôme : il constate la perte du verrou et exclut sa copie du joueur", kick1 ~= nil and PlayerData.isLoaded(b.sp) == false, kick1 and kick1.msg)
 			local rec = ds2:raw(B.STORE, B.SCOPE, "u_1002")
-			ctx:step("serveur fantôme : son état périmé (« fr ») n'a JAMAIS écrasé le profil", rec.lock ~= nil and rec.lock.job == JOB_B and rec.data.settings.language ~= "fr", rec.data.settings.language)
+			ctx:step(
+				"serveur fantôme : son état périmé (« fr ») n'a JAMAIS écrasé le profil",
+				rec.lock ~= nil and rec.lock.job == JOB_B and rec.data.settings.language ~= "fr",
+				rec.data.settings.language
+			)
 			local okE = B.both(ctx, ctx2, 80, function()
 				return ds2:raw(B.STORE, B.SCOPE, "u_1002").data.settings.language == "en"
 			end)
@@ -363,7 +431,11 @@ return {
 			local g, okG = B.join(ctx, 1007, "Gina") -- plus personne sur le serveur 1 : une nouvelle joueuse y lit le classement
 			ctx:step("nouvelle joueuse sur le serveur 1", okG)
 			local okR, rows = B.invoke(ctx, g, "RequestBattleBoard", "ffa", "all")
-			ctx:step("classement lu par le client du serveur 1 : 3 lignes triées (31, 12, 7)", okR and type(rows) == "table" and #rows == 3 and rows[1].value == 31 and rows[2].value == 12 and rows[3].value == 7 and rows[1].rank == 1, okR and type(rows) == "table" and #rows)
+			ctx:step(
+				"classement lu par le client du serveur 1 : 3 lignes triées (31, 12, 7)",
+				okR and type(rows) == "table" and #rows == 3 and rows[1].value == 31 and rows[2].value == 12 and rows[3].value == 7 and rows[1].rank == 1,
+				okR and type(rows) == "table" and #rows
+			)
 			if ctx2 and ctx2.players[1] then
 				local ok2, rows2 = B.invoke(ctx2, ctx2.players[1], "RequestBattleBoard", "ffa", "all")
 				ctx:step("même classement lu depuis le serveur 2", ok2 and type(rows2) == "table" and #rows2 == 3 and rows2[1].value == 31, ok2 and type(rows2) == "table" and #rows2)

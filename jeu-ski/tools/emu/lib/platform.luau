@@ -152,10 +152,7 @@ return function(E, H)
 			st.budget[name] = r[1] + (cfg.startupBurst or 2 * r[1])
 		end
 		w.ds = st
-		w:note(
-			"DataStore : budget de démarrage supposé (base + 2 × base par type ; le montant réel n'est pas documenté)",
-			"GetRequestBudgetForRequestType au démarrage"
-		)
+		w:note("DataStore : budget de démarrage supposé (base + 2 × base par type ; le montant réel n'est pas documenté)", "GetRequestBudgetForRequestType au démarrage")
 		return st
 	end
 
@@ -201,9 +198,7 @@ return function(E, H)
 			t = w.now,
 			peer = peer.name,
 			script = "DataStoreService",
-			text = ("DataStore request was added to queue. If request queue fills, further requests will be dropped. Try sending fewer requests.Key = %s"):format(
-				tostring(key)
-			),
+			text = ("DataStore request was added to queue. If request queue fills, further requests will be dropped. Try sending fewer requests.Key = %s"):format(tostring(key)),
 		})
 		while true do
 			w.task.wait(0.25)

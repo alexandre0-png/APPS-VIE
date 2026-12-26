@@ -1458,10 +1458,21 @@ local function loadDescentService()
 	local guid = 0
 	local RS = {
 		Modules = { Glisse = { GlisseConfig = node(GlisseConfig) } },
-		Config = { Rewards = node(Rewards), Economy = node(EconomyConfig), Tracks = node(TracksReg), Progression = node(ProgressionConfig) },
+		Config = {
+			Rewards = node(Rewards),
+			Economy = node(EconomyConfig),
+			Limits = node(require("../src/ReplicatedStorage/Config/Limits")),
+			Tracks = node(TracksReg),
+			Progression = node(ProgressionConfig),
+		},
 		Shared = { TrackKit = node(TrackKit) },
 	}
 	local services = {
+		CollectionService = {
+			GetTagged = function()
+				return {} -- aucune zone piétonne dans ce faux monde
+			end,
+		},
 		HttpService = {
 			GenerateGUID = function()
 				guid += 1

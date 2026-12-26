@@ -53,7 +53,10 @@ return {
 			local mark = ctx:mark()
 			local ra, rb = clientChar(a), clientChar(b)
 			local ha = ra and I.FindFirstChildOfClass(ra, "Humanoid")
-			ctx:step("Rémi : Humanoid.RigType = R6, Torso présent, pas de LowerTorso", ha ~= nil and P(ha).RigType == Enum.HumanoidRigType.R6 and I.FindFirstChild(ra, "Torso") ~= nil and I.FindFirstChild(ra, "LowerTorso") == nil)
+			ctx:step(
+				"Rémi : Humanoid.RigType = R6, Torso présent, pas de LowerTorso",
+				ha ~= nil and P(ha).RigType == Enum.HumanoidRigType.R6 and I.FindFirstChild(ra, "Torso") ~= nil and I.FindFirstChild(ra, "LowerTorso") == nil
+			)
 			local rootMotor = false
 			if rb then
 				E.forDescendants(rb, function(d)
@@ -122,8 +125,16 @@ return {
 					local r = Remotes.get("ApplyOutfit"):InvokeServer(1)
 					return s, r
 				end)
-				ctx:step(pl.name .. " : SaveOutfit(1) accepté", ok and type(saved) == "table" and saved.ok == true, ok and (type(saved) == "table" and tostring(saved.err) or tostring(saved)) or tostring(saved))
-				ctx:step(pl.name .. " : ApplyOutfit(1) accepté", ok and type(applied) == "table" and applied.ok == true, ok and (type(applied) == "table" and tostring(applied.err) or tostring(applied)) or "")
+				ctx:step(
+					pl.name .. " : SaveOutfit(1) accepté",
+					ok and type(saved) == "table" and saved.ok == true,
+					ok and (type(saved) == "table" and tostring(saved.err) or tostring(saved)) or tostring(saved)
+				)
+				ctx:step(
+					pl.name .. " : ApplyOutfit(1) accepté",
+					ok and type(applied) == "table" and applied.ok == true,
+					ok and (type(applied) == "table" and tostring(applied.err) or tostring(applied)) or ""
+				)
 			end
 			ctx:run(2)
 			for _, pl in both do

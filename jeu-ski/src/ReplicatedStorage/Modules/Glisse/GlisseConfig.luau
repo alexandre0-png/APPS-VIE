@@ -619,6 +619,8 @@ GlisseConfig.descent = {
 	minProgressSpeed = 2, -- studs/s le long de la piste : en dessous, l'intervalle ne compte pas dans la durée
 	startWindow = 60, -- studs depuis le départ pour une descente « complète »
 	finishZone = 12, -- studs avant la fin de l'axe : aucune descente ne COMMENCE dans cette zone ni sur l'aire d'arrivée
+	footFinishZone = 80, -- studs : arrivée dans le village acceptée seulement depuis ce dernier tronçon (zone à 51-66 studs de la fin)
+	footFinishSeconds = 1, -- s : âge maximal du dernier point mesuré sur la piste
 	minPace = 0.5, -- borne basse du facteur de régularité (temps moyen / temps réel)
 }
 

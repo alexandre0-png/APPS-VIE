@@ -48,20 +48,23 @@ end
 -- le Season Pass ne doit plus lui être vendu ici.
 function SeasonPassService.isClosed(player: Player): boolean
 	local state = readState(player)
-	return state ~= nil and state.closed == true
+	return state ~= nil and core:isClosed(state)
 end
 
 -- Activation de la piste premium (appelée par ProcessReceipt dans la même mutation mémoire que le reçu). Idempotent.
 function SeasonPassService.unlockPremium(player: Player)
 	local ok, result = mutate(player, function(state)
+		if core:isClosed(state) then
+			return false
+		end
 		core:unlockPremium(state)
 		return true
 	end)
-	if ok then
+	if ok and result == true then
 		notify(player)
 		return true
 	end
-	return false, tostring(result)
+	return false, if ok then "season_closed" else tostring(result)
 end
 
 -- Points de saison pour une activité (clés de Config.Rewards.Activities). Appelant : serveur uniquement.

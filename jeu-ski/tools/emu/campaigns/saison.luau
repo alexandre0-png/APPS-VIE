@@ -59,16 +59,28 @@ return {
 
 		ctx:section("serie", "Série de connexion : 4e jour consécutif, une seule réclamation par jour, premier jour d'un nouveau joueur", function()
 			local okV, view = B.invoke(ctx, a, "RequestStreak")
-			ctx:step("Alice : série de 3, 4e jour à réclamer, récompense annoncée = barème", okV and view.count == 3 and view.claimedToday == false and view.nextCount == 4 and view.nextReward == STREAK[4], okV and ("%d → %d, %d pièces"):format(view.count, view.nextCount, view.nextReward))
+			ctx:step(
+				"Alice : série de 3, 4e jour à réclamer, récompense annoncée = barème",
+				okV and view.count == 3 and view.claimedToday == false and view.nextCount == 4 and view.nextReward == STREAK[4],
+				okV and ("%d → %d, %d pièces"):format(view.count, view.nextCount, view.nextReward)
+			)
 			ctx:step("prochaine remise à zéro annoncée = minuit UTC", okV and view.resetAt == B.nextMidnight(ctx))
 			local c0 = coins(ctx, a)
 			local r1, r2 = B.invokeTwice(ctx, a, "ClaimStreak")
 			ctx:run(0.5)
 			local okCount = (type(r1) == "table" and r1.ok and 1 or 0) + (type(r2) == "table" and r2.ok and 1 or 0)
-			ctx:step("double clic : une seule réclamation acceptée, +" .. STREAK[4] .. " pièces une seule fois", okCount == 1 and coins(ctx, a) - c0 == STREAK[4], ("%d acceptée(s), +%d"):format(okCount, coins(ctx, a) - c0))
+			ctx:step(
+				"double clic : une seule réclamation acceptée, +" .. STREAK[4] .. " pièces une seule fois",
+				okCount == 1 and coins(ctx, a) - c0 == STREAK[4],
+				("%d acceptée(s), +%d"):format(okCount, coins(ctx, a) - c0)
+			)
 			ctx:run(1.5)
 			local okC, rC = B.invoke(ctx, a, "ClaimStreak")
-			ctx:step("nouvelle tentative le même jour : « already_claimed », rien de versé", okC and rC.ok == false and rC.reason == "already_claimed" and coins(ctx, a) - c0 == STREAK[4], okC and rC.reason)
+			ctx:step(
+				"nouvelle tentative le même jour : « already_claimed », rien de versé",
+				okC and rC.ok == false and rC.reason == "already_claimed" and coins(ctx, a) - c0 == STREAK[4],
+				okC and rC.reason
+			)
 			local okV2, view2 = B.invoke(ctx, a, "RequestStreak")
 			ctx:step("vue : série de 4, réclamée aujourd'hui", okV2 and view2.count == 4 and view2.claimedToday == true)
 			local okB, rB = B.invoke(ctx, b, "ClaimStreak")
@@ -82,29 +94,48 @@ return {
 			B.invoke(ctx, a, "RequestLive") -- relecture du classement partagé, en arrière-plan
 			B.wait(ctx, 4)
 			local okV, v = B.invoke(ctx, a, "RequestLive")
-			ctx:step("vue d'Alice : défi du jour fait, temps de la semaine 85,5 s, rang 2 au classement partagé", okV and v.daily.done == true and v.daily.claimed == false and v.weekly.best == 85.5 and v.weekly.rank == 2 and #v.weekly.board == 4, okV and ("rang %s, %d ligne(s)"):format(tostring(v.weekly.rank), #v.weekly.board))
+			ctx:step(
+				"vue d'Alice : défi du jour fait, temps de la semaine 85,5 s, rang 2 au classement partagé",
+				okV and v.daily.done == true and v.daily.claimed == false and v.weekly.best == 85.5 and v.weekly.rank == 2 and #v.weekly.board == 4,
+				okV and ("rang %s, %d ligne(s)"):format(tostring(v.weekly.rank), #v.weekly.board)
+			)
 			local r1, r2 = B.invokeTwice(ctx, a, "ClaimLive", "daily")
 			ctx:run(0.5)
 			local w = B.profile(ctx, a, "wallet")
-			ctx:step("défi du jour : double clic, récompense versée une seule fois (+80 pièces, +80 XP)", w.coins - c0 == Economy.LiveRewards.dailyChallenge.coins and w.xp - xp0 == Economy.LiveRewards.dailyChallenge.xp, ("+%d pièces, +%d XP ; réponses %s / %s"):format(w.coins - c0, w.xp - xp0, tostring(type(r1) == "table" and r1.ok), tostring(type(r2) == "table" and r2.ok)))
+			ctx:step(
+				"défi du jour : double clic, récompense versée une seule fois (+80 pièces, +80 XP)",
+				w.coins - c0 == Economy.LiveRewards.dailyChallenge.coins and w.xp - xp0 == Economy.LiveRewards.dailyChallenge.xp,
+				("+%d pièces, +%d XP ; réponses %s / %s"):format(w.coins - c0, w.xp - xp0, tostring(type(r1) == "table" and r1.ok), tostring(type(r2) == "table" and r2.ok))
+			)
 			local okD, rD = B.invoke(ctx, a, "ClaimLive", "daily")
 			ctx:step("défi du jour : 2e réclamation refusée « claimed »", okD and rD.ok == false and rD.reason == "claimed", okD and rD.reason)
 			local c1 = coins(ctx, a)
 			local okW, rW = B.invoke(ctx, a, "ClaimLive", "weekly")
 			ctx:step("course de la semaine : +200 pièces", okW and rW.ok == true and coins(ctx, a) - c1 == Economy.LiveRewards.weeklyRace.coins, okW and tostring(rW.reason))
 			local okW2, rW2 = B.invoke(ctx, a, "ClaimLive", "weekly")
-			ctx:step("course de la semaine : 2e réclamation refusée", okW2 and rW2.ok == false and rW2.reason == "claimed" and coins(ctx, a) - c1 == Economy.LiveRewards.weeklyRace.coins, okW2 and rW2.reason)
+			ctx:step(
+				"course de la semaine : 2e réclamation refusée",
+				okW2 and rW2.ok == false and rW2.reason == "claimed" and coins(ctx, a) - c1 == Economy.LiveRewards.weeklyRace.coins,
+				okW2 and rW2.reason
+			)
 			local okR, rR = B.invoke(ctx, a, "ClaimLive", "rank")
 			ctx:step("récompense de rang : rien à réclamer tant que la semaine n'est pas finie", okR and rR.ok == false and rR.reason == "no_rank", okR and rR.reason)
 			local cb = coins(ctx, b)
 			local okB, rB = B.invoke(ctx, b, "ClaimLive", "daily")
 			local okB2, rB2 = B.invoke(ctx, b, "ClaimLive", "weekly")
-			ctx:step("Bruno n'a rien joué : défi et course refusés « not_done », rien de versé", okB and rB.ok == false and rB.reason == "not_done" and okB2 and rB2.ok == false and rB2.reason == "not_done" and coins(ctx, b) == cb)
+			ctx:step(
+				"Bruno n'a rien joué : défi et course refusés « not_done », rien de versé",
+				okB and rB.ok == false and rB.reason == "not_done" and okB2 and rB2.ok == false and rB2.reason == "not_done" and coins(ctx, b) == cb
+			)
 		end)
 
 		ctx:section("recompenses", "Récompenses de saison : palier atteint réclamé une fois, palier non atteint ou premium refusé", function()
 			local okP, p = B.invoke(ctx, a, "SeasonPreview")
-			ctx:step("aperçu : saison S1, 780 points = palier 5, piste premium fermée", okP and p.id == "S1" and p.points == 780 and p.tier == 5 and p.premium == false, okP and ("palier %s"):format(tostring(p.tier)))
+			ctx:step(
+				"aperçu : saison S1, 780 points = palier 5, piste premium fermée",
+				okP and p.id == "S1" and p.points == 780 and p.tier == 5 and p.premium == false,
+				okP and ("palier %s"):format(tostring(p.tier))
+			)
 			local c0 = coins(ctx, a)
 			local okC, rC = B.invoke(ctx, a, "SeasonClaim", "free", 1)
 			ctx:step("palier gratuit 1 : +" .. Season.Free[1].coins .. " pièces", okC and rC.ok == true and coins(ctx, a) - c0 == Season.Free[1].coins, okC and tostring(rC.err))
@@ -130,7 +161,11 @@ return {
 				return mk:resolved(prompt.receipt.PurchaseId)
 			end, 30)
 			local okP2, p2 = B.invoke(ctx, a, "SeasonPreview")
-			ctx:step("Season Pass acheté : premium actif, points et palier inchangés (aucun palier ne s'achète)", granted and okP2 and p2.premium == true and p2.points == 780 and p2.tier == 5, okP2 and ("%s points"):format(tostring(p2.points)))
+			ctx:step(
+				"Season Pass acheté : premium actif, points et palier inchangés (aucun palier ne s'achète)",
+				granted and okP2 and p2.premium == true and p2.points == 780 and p2.tier == 5,
+				okP2 and ("%s points"):format(tostring(p2.points))
+			)
 			-- les paliers gratuit 3 et premium 1 restent NON réclamés : ils doivent survivre à la fin de la saison
 		end)
 
@@ -147,7 +182,11 @@ return {
 					end
 				end
 			end
-			ctx:step("calendrier : 1 à 20 événements à venir, triés, dans les 7 jours", okE and type(cal) == "table" and #cal >= 1 and #cal <= 20 and sorted and inRange, okE and type(cal) == "table" and #cal)
+			ctx:step(
+				"calendrier : 1 à 20 événements à venir, triés, dans les 7 jours",
+				okE and type(cal) == "table" and #cal >= 1 and #cal <= 20 and sorted and inRange,
+				okE and type(cal) == "table" and #cal
+			)
 			local n0 = #announces
 			local e0 = #ctx.w.errors
 			B.jump(ctx, 65 * 60, 2)
@@ -161,8 +200,16 @@ return {
 				end
 			end
 			local fs, fe = starts.flash_race or 0, ends.flash_race or 0
-			ctx:step("course éclair (toutes les 30 min, 5 min) : 2 ou 3 débuts en 65 min, chaque début suivi de sa fin", fs >= 2 and fs <= 3 and fe >= fs - 1 and fe <= fs, ("%d début(s), %d fin(s)"):format(fs, fe))
-			ctx:step("bataille de boules (toutes les 45 min) : au moins 1 début et 1 fin", (starts.snowball_frenzy or 0) >= 1 and (ends.snowball_frenzy or 0) >= 1, ("%s / %s"):format(tostring(starts.snowball_frenzy), tostring(ends.snowball_frenzy)))
+			ctx:step(
+				"course éclair (toutes les 30 min, 5 min) : 2 ou 3 débuts en 65 min, chaque début suivi de sa fin",
+				fs >= 2 and fs <= 3 and fe >= fs - 1 and fe <= fs,
+				("%d début(s), %d fin(s)"):format(fs, fe)
+			)
+			ctx:step(
+				"bataille de boules (toutes les 45 min) : au moins 1 début et 1 fin",
+				(starts.snowball_frenzy or 0) >= 1 and (ends.snowball_frenzy or 0) >= 1,
+				("%s / %s"):format(tostring(starts.snowball_frenzy), tostring(ends.snowball_frenzy))
+			)
 			ctx:step("aucune erreur de script pendant l'heure", #ctx.w.errors == e0, table.concat(B.errorsOf(ctx, e0), " | "))
 		end)
 
@@ -174,15 +221,31 @@ return {
 			local midnight = B.nextMidnight(ctx)
 			local e0 = #ctx.w.errors
 			B.jumpTo(ctx, midnight + 90, 60)
-			ctx:step("horloge : mercredi 24 décembre, 00 h 01 UTC (os.time, DateTime.now et GetServerTimeNow d'accord)", B.weekday(ctx) == 3 and math.abs(B.unix(ctx) - (midnight + 90)) < 2, B.date(ctx))
+			ctx:step(
+				"horloge : mercredi 24 décembre, 00 h 01 UTC (os.time, DateTime.now et GetServerTimeNow d'accord)",
+				B.weekday(ctx) == 3 and math.abs(B.unix(ctx) - (midnight + 90)) < 2,
+				B.date(ctx)
+			)
 			local okT, times = ctx:onServer(function()
 				local g = ctx.server.globals
 				return { g.os.time(), g.DateTime.now().UnixTimestamp, ctx.server.services.Workspace:GetServerTimeNow(), g.os.date("!%Y-%m-%d", g.os.time()) }
 			end)
-			ctx:step("os.time = DateTime.now = GetServerTimeNow (à 1 s près)", okT and math.abs(times[1] - times[2]) <= 1 and math.abs(times[1] - times[3]) <= 1 and times[4] == "2025-12-24", okT and ("%d / %d / %.0f / %s"):format(times[1], times[2], times[3], times[4]) or tostring(times))
-			ctx:step("aucune erreur de script pendant les 9 h 30 sautées, joueurs toujours connectés", #ctx.w.errors == e0 and B.loaded(ctx, a) and B.loaded(ctx, b), table.concat(B.errorsOf(ctx, e0), " | "))
+			ctx:step(
+				"os.time = DateTime.now = GetServerTimeNow (à 1 s près)",
+				okT and math.abs(times[1] - times[2]) <= 1 and math.abs(times[1] - times[3]) <= 1 and times[4] == "2025-12-24",
+				okT and ("%d / %d / %.0f / %s"):format(times[1], times[2], times[3], times[4]) or tostring(times)
+			)
+			ctx:step(
+				"aucune erreur de script pendant les 9 h 30 sautées, joueurs toujours connectés",
+				#ctx.w.errors == e0 and B.loaded(ctx, a) and B.loaded(ctx, b),
+				table.concat(B.errorsOf(ctx, e0), " | ")
+			)
 			local okV, view = B.invoke(ctx, a, "RequestStreak")
-			ctx:step("série : nouveau jour à réclamer (5e), sans reconnexion", okV and view.claimedToday == false and view.count == 4 and view.nextCount == 5 and view.nextReward == STREAK[5], okV and view.nextCount)
+			ctx:step(
+				"série : nouveau jour à réclamer (5e), sans reconnexion",
+				okV and view.claimedToday == false and view.count == 4 and view.nextCount == 5 and view.nextReward == STREAK[5],
+				okV and view.nextCount
+			)
 			local c0 = coins(ctx, a)
 			local okC, rC = B.invoke(ctx, a, "ClaimStreak")
 			ctx:step("5e jour : +" .. STREAK[5] .. " pièces", okC and rC.ok == true and coins(ctx, a) - c0 == STREAK[5], okC and tostring(rC.reason))
@@ -195,9 +258,16 @@ return {
 					progress += e.progress
 				end
 			end
-			ctx:step("missions quotidiennes du nouveau jour : " .. #Economy.DailyMissionSlots .. " au plus, progression à zéro", dailies >= 1 and dailies <= #Economy.DailyMissionSlots and progress == 0, dailies)
+			ctx:step(
+				"missions quotidiennes du nouveau jour : " .. #Economy.DailyMissionSlots .. " au plus, progression à zéro",
+				dailies >= 1 and dailies <= #Economy.DailyMissionSlots and progress == 0,
+				dailies
+			)
 			local okL, v = B.invoke(ctx, a, "RequestLive")
-			ctx:step("défi du jour renouvelé : non fait, non réclamé ; course de la semaine conservée", okL and v.daily.done == false and v.daily.claimed == false and v.weekly.best == 85.5 and v.weekly.claimed == true and v.weekly.week == week0)
+			ctx:step(
+				"défi du jour renouvelé : non fait, non réclamé ; course de la semaine conservée",
+				okL and v.daily.done == false and v.daily.claimed == false and v.weekly.best == 85.5 and v.weekly.claimed == true and v.weekly.week == week0
+			)
 			local okD, rD = B.invoke(ctx, a, "ClaimLive", "daily")
 			ctx:step("défi du nouveau jour non joué : réclamation refusée", okD and rD.ok == false and rD.reason == "not_done", okD and rD.reason)
 		end)
@@ -211,7 +281,11 @@ return {
 			ctx:step("horloge : vendredi 26 décembre (UTC)", B.weekday(ctx) == 5, B.date(ctx))
 			ctx:step("Bruno resté connecté 2 jours : aucune erreur de script, profil toujours chargé", #ctx.w.errors == e0 and B.loaded(ctx, b), table.concat(B.errorsOf(ctx, e0), " | "))
 			local rec = B.stored(ctx, 1002)
-			ctx:step("sauvegarde périodique de Bruno à jour après 2 jours (verrou rafraîchi il y a moins d'une heure)", rec.lock ~= nil and B.unix(ctx) - rec.lock.at < 3700, ("%d s"):format(B.unix(ctx) - rec.lock.at))
+			ctx:step(
+				"sauvegarde périodique de Bruno à jour après 2 jours (verrou rafraîchi il y a moins d'une heure)",
+				rec.lock ~= nil and B.unix(ctx) - rec.lock.at < 3700,
+				("%d s"):format(B.unix(ctx) - rec.lock.at)
+			)
 			local okV, view = B.invoke(ctx, b, "RequestStreak")
 			ctx:step("Bruno (dernière réclamation mardi) : série perdue, repart au jour 1", okV and view.count == 0 and view.nextCount == 1 and view.nextReward == STREAK[1], okV and view.nextCount)
 			local cb = coins(ctx, b)
@@ -221,7 +295,11 @@ return {
 			a, okBack = B.join(ctx, 1001, "Alice")
 			ctx:step("Alice revient vendredi", okBack)
 			local okV2, view2 = B.invoke(ctx, a, "RequestStreak")
-			ctx:step("Alice (dernière réclamation mercredi, jeudi manqué) : série de 5 perdue, repart au jour 1", okV2 and view2.count == 0 and view2.nextCount == 1 and view2.nextReward == STREAK[1], okV2 and view2.nextCount)
+			ctx:step(
+				"Alice (dernière réclamation mercredi, jeudi manqué) : série de 5 perdue, repart au jour 1",
+				okV2 and view2.count == 0 and view2.nextCount == 1 and view2.nextReward == STREAK[1],
+				okV2 and view2.nextCount
+			)
 			local ca = coins(ctx, a)
 			local okC2, rC2 = B.invoke(ctx, a, "ClaimStreak")
 			ctx:step("Alice : +" .. STREAK[1] .. " pièces", okC2 and rC2.ok == true and coins(ctx, a) - ca == STREAK[1], coins(ctx, a) - ca)
@@ -231,7 +309,11 @@ return {
 
 		ctx:section("weekend", "Week-end double XP : inactif vendredi, actif samedi, uniquement sur l'XP", function()
 			local okV, v = B.invoke(ctx, a, "RequestLive")
-			ctx:step("vendredi : week-end double XP annoncé mais inactif", okV and v.xpWeekend ~= nil and v.xpWeekend.active == false, okV and v.xpWeekend and tostring(v.xpWeekend.startAt - B.unix(ctx)))
+			ctx:step(
+				"vendredi : week-end double XP annoncé mais inactif",
+				okV and v.xpWeekend ~= nil and v.xpWeekend.active == false,
+				okV and v.xpWeekend and tostring(v.xpWeekend.startAt - B.unix(ctx))
+			)
 			local Boutique = ctx:smod("ServerScriptService", "Boutique")
 			local Live = ctx:smod("ServerScriptService", "Live")
 			local mult = Live.wrapMultiplier(Boutique.GamePasses.multiplier)
@@ -243,7 +325,11 @@ return {
 			ctx:step("horloge : samedi 27 décembre (UTC)", B.weekday(ctx) == 6, B.date(ctx))
 			B.wait(ctx, 31) -- limite de fréquence de RequestLive
 			local okV2, v2 = B.invoke(ctx, a, "RequestLive")
-			ctx:step("samedi : week-end double XP actif jusqu'à lundi 00 h 00 UTC", okV2 and v2.xpWeekend.active == true and v2.xpWeekend.multiplier == 2 and v2.xpWeekend.endAt == (math.floor(B.unix(ctx) / DAY) + 2) * DAY, okV2 and v2.xpWeekend.multiplier)
+			ctx:step(
+				"samedi : week-end double XP actif jusqu'à lundi 00 h 00 UTC",
+				okV2 and v2.xpWeekend.active == true and v2.xpWeekend.multiplier == 2 and v2.xpWeekend.endAt == (math.floor(B.unix(ctx) / DAY) + 2) * DAY,
+				okV2 and v2.xpWeekend.multiplier
+			)
 			local okM2, sat = ctx:onServer(function()
 				return { mult(b.sp, "xp", "race"), mult(b.sp, "coins", "race") }
 			end)
@@ -259,14 +345,22 @@ return {
 			ctx:step("horloge : lundi 29 décembre, 00 h 05 UTC", B.weekday(ctx) == 1, B.date(ctx))
 			ctx:step("Bruno connecté pendant le changement de semaine : aucune erreur de script", #ctx.w.errors == e0 and B.loaded(ctx, b), table.concat(B.errorsOf(ctx, e0), " | "))
 			local okV, v = B.invoke(ctx, b, "RequestLive")
-			ctx:step("nouvelle course de la semaine (semaine +1), classement vide, week-end terminé", okV and v.weekly.week == week0 + 1 and #v.weekly.board == 0 and v.xpWeekend.active == false and v.weekly.startsAt == monday, okV and v.weekly.week - week0)
+			ctx:step(
+				"nouvelle course de la semaine (semaine +1), classement vide, week-end terminé",
+				okV and v.weekly.week == week0 + 1 and #v.weekly.board == 0 and v.xpWeekend.active == false and v.weekly.startsAt == monday,
+				okV and v.weekly.week - week0
+			)
 			local okR, rR = B.invoke(ctx, b, "ClaimLive", "rank")
 			ctx:step("Bruno n'a pas couru la semaine passée : aucune récompense de rang", okR and rR.ok == false and rR.reason == "no_rank", okR and rR.reason)
 			local okBack
 			a, okBack = B.join(ctx, 1001, "Alice")
 			ctx:step("Alice revient lundi", okBack)
 			local okV2, v2 = B.invoke(ctx, a, "RequestLive")
-			ctx:step("Alice : semaine écoulée en cours de clôture (disponible 1 h après la fin)", okV2 and v2.lastWeek ~= nil and v2.lastWeek.status == "settling" and v2.lastWeek.week == week0 and v2.lastWeek.availableAt == monday + 3600 and v2.weekly.best == nil, okV2 and v2.lastWeek and v2.lastWeek.status)
+			ctx:step(
+				"Alice : semaine écoulée en cours de clôture (disponible 1 h après la fin)",
+				okV2 and v2.lastWeek ~= nil and v2.lastWeek.status == "settling" and v2.lastWeek.week == week0 and v2.lastWeek.availableAt == monday + 3600 and v2.weekly.best == nil,
+				okV2 and v2.lastWeek and v2.lastWeek.status
+			)
 			local c0 = coins(ctx, a)
 			local okS, rS = B.invoke(ctx, a, "ClaimLive", "rank")
 			ctx:step("réclamation pendant la clôture : refusée « settling », rien de versé", okS and rS.ok == false and rS.reason == "settling" and coins(ctx, a) == c0, okS and rS.reason)
@@ -274,11 +368,24 @@ return {
 			B.invoke(ctx, a, "RequestLive") -- 1re lecture du classement de la semaine écoulée (asynchrone)
 			B.wait(ctx, 6)
 			local okV3, v3 = B.invoke(ctx, a, "RequestLive")
-			ctx:step("1 h après : rang 2 (top 3) lu dans le classement partagé, récompense annoncée", okV3 and v3.lastWeek ~= nil and v3.lastWeek.status == "ready" and v3.lastWeek.rank == 2 and v3.lastWeek.tier == "top3" and v3.lastWeek.reward.coins == Economy.LiveRewards.weeklyRank.top3.coins, okV3 and v3.lastWeek and ("%s rang %s"):format(tostring(v3.lastWeek.status), tostring(v3.lastWeek.rank)))
+			ctx:step(
+				"1 h après : rang 2 (top 3) lu dans le classement partagé, récompense annoncée",
+				okV3
+					and v3.lastWeek ~= nil
+					and v3.lastWeek.status == "ready"
+					and v3.lastWeek.rank == 2
+					and v3.lastWeek.tier == "top3"
+					and v3.lastWeek.reward.coins == Economy.LiveRewards.weeklyRank.top3.coins,
+				okV3 and v3.lastWeek and ("%s rang %s"):format(tostring(v3.lastWeek.status), tostring(v3.lastWeek.rank))
+			)
 			local r1, r2 = B.invokeTwice(ctx, a, "ClaimLive", "rank")
 			ctx:run(1)
 			local okCount = (type(r1) == "table" and r1.ok and 1 or 0) + (type(r2) == "table" and r2.ok and 1 or 0)
-			ctx:step("double clic : +" .. Economy.LiveRewards.weeklyRank.top3.coins .. " pièces une seule fois, badge du podium accordé", coins(ctx, a) - c0 == Economy.LiveRewards.weeklyRank.top3.coins and B.profile(ctx, a, "inventory").badge_weekly_podium == true and okCount <= 1 + 0, ("+%d, %d acceptée(s)"):format(coins(ctx, a) - c0, okCount))
+			ctx:step(
+				"double clic : +" .. Economy.LiveRewards.weeklyRank.top3.coins .. " pièces une seule fois, badge du podium accordé",
+				coins(ctx, a) - c0 == Economy.LiveRewards.weeklyRank.top3.coins and B.profile(ctx, a, "inventory").badge_weekly_podium == true and okCount <= 1 + 0,
+				("+%d, %d acceptée(s)"):format(coins(ctx, a) - c0, okCount)
+			)
 			local okA, rA = B.invoke(ctx, a, "ClaimLive", "rank")
 			ctx:step("nouvelle tentative : refusée, rien de versé", okA and rA.ok == false and coins(ctx, a) - c0 == Economy.LiveRewards.weeklyRank.top3.coins, okA and rA.reason)
 			ctx:step("le titre de champion (réservé au rang 1) n'est PAS accordé", B.profile(ctx, a, "inventory").title_weekly_champion == nil)
@@ -295,9 +402,16 @@ return {
 			ctx:step("missions hebdomadaires présentes (" .. Economy.WeeklyMissionCount .. " au plus)", okM and #weekly0 >= 1 and #weekly0 <= Economy.WeeklyMissionCount, table.concat(weekly0, ", "))
 			local resetAt = okM and m.resets.weekly or 0
 			local wd = (math.floor(resetAt / DAY) + 3) % 7 + 1
-			ctx:step("remise à zéro hebdomadaire annoncée : à venir, à minuit UTC", okM and resetAt > B.unix(ctx) and resetAt % DAY == 0 and resetAt - B.unix(ctx) <= 7 * DAY, ("dans %.1f jour(s), jour ISO %d (1 = lundi)"):format((resetAt - B.unix(ctx)) / DAY, wd))
+			ctx:step(
+				"remise à zéro hebdomadaire annoncée : à venir, à minuit UTC",
+				okM and resetAt > B.unix(ctx) and resetAt % DAY == 0 and resetAt - B.unix(ctx) <= 7 * DAY,
+				("dans %.1f jour(s), jour ISO %d (1 = lundi)"):format((resetAt - B.unix(ctx)) / DAY, wd)
+			)
 			if wd ~= 1 then
-				ctx.w:note("saison : les missions hebdomadaires se renouvellent le jour ISO " .. wd .. " (jeudi = 4), alors que la course de la semaine, le rang et les classements changent le lundi", "MissionsCore.resetTimes")
+				ctx.w:note(
+					"saison : les missions hebdomadaires se renouvellent le jour ISO " .. wd .. " (jeudi = 4), alors que la course de la semaine, le rang et les classements changent le lundi",
+					"MissionsCore.resetTimes"
+				)
 			end
 			B.jumpTo(ctx, resetAt - 120, 1800)
 			B.wait(ctx, 11)
@@ -312,7 +426,11 @@ return {
 					prog += e.progress
 				end
 			end
-			ctx:step("1 minute après : nouvelle semaine de missions (prochaine remise à zéro 7 jours plus tard), progression à zéro", okM2 and m2.resets.weekly == resetAt + 7 * DAY and prog == 0, okM2 and (m2.resets.weekly - resetAt) / DAY)
+			ctx:step(
+				"1 minute après : nouvelle semaine de missions (prochaine remise à zéro 7 jours plus tard), progression à zéro",
+				okM2 and m2.resets.weekly == resetAt + 7 * DAY and prog == 0,
+				okM2 and (m2.resets.weekly - resetAt) / DAY
+			)
 			local _ = missionsBefore
 		end)
 

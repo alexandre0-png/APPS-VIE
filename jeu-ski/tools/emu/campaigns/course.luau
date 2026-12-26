@@ -146,10 +146,17 @@ return {
 			for i, pl in players do
 				local started = spec.mode ~= "slalom" or i == 1
 				if started then
-					ctx:step(("%s : verrou levé et attribut InRace posé au signal"):format(pl.name), C.charAttr(ctx, pl, "RaceLocked") ~= true and C.charAttr(ctx, pl, "InRace") == true, ("RaceLocked=%s InRace=%s"):format(tostring(C.charAttr(ctx, pl, "RaceLocked")), tostring(C.charAttr(ctx, pl, "InRace"))))
+					ctx:step(
+						("%s : verrou levé et attribut InRace posé au signal"):format(pl.name),
+						C.charAttr(ctx, pl, "RaceLocked") ~= true and C.charAttr(ctx, pl, "InRace") == true,
+						("RaceLocked=%s InRace=%s"):format(tostring(C.charAttr(ctx, pl, "RaceLocked")), tostring(C.charAttr(ctx, pl, "InRace")))
+					)
 				else
 					-- départs individuels (slalom) : le suivant reste verrouillé jusqu'à son propre signal (startInterval)
-					ctx:step(("%s : encore verrouillé (départ individuel %d s plus tard)"):format(pl.name, (i - 1) * Cfg.ModeRules.slalom.startInterval), C.charAttr(ctx, pl, "RaceLocked") == true and C.charAttr(ctx, pl, "InRace") == nil)
+					ctx:step(
+						("%s : encore verrouillé (départ individuel %d s plus tard)"):format(pl.name, (i - 1) * Cfg.ModeRules.slalom.startInterval),
+						C.charAttr(ctx, pl, "RaceLocked") == true and C.charAttr(ctx, pl, "InRace") == nil
+					)
 				end
 			end
 			-- 4. descente par la vraie glisse
@@ -204,7 +211,11 @@ return {
 			for _, pl in players do
 				if not pl.left then
 					local p = pilots[pl]
-					ctx:step(("%s : la descente est faite par la glisse (pas par la marche du scénario)"):format(pl.name), p.glided > prep.length * 0.7 and p.walked < 40, ("glissé %.0f, marché %.0f studs"):format(p.glided, p.walked))
+					ctx:step(
+						("%s : la descente est faite par la glisse (pas par la marche du scénario)"):format(pl.name),
+						p.glided > prep.length * 0.7 and p.walked < 40,
+						("glissé %.0f, marché %.0f studs"):format(p.glided, p.walked)
+					)
 				end
 			end
 			-- un coureur honnête, immobile jusqu'au signal, ne doit jamais être pénalisé pour faux départ
@@ -248,7 +259,12 @@ return {
 			ctx:step(
 				"compteurs du contrôleur : 1 course créée, 1 terminée, aucune annulée",
 				s.created - out.stats0.created == 1 and s.finished - out.stats0.finished == 1 and s.cancelled == out.stats0.cancelled,
-				("créées +%d, terminées +%d, annulées +%d, récompensées +%d"):format(s.created - out.stats0.created, s.finished - out.stats0.finished, s.cancelled - out.stats0.cancelled, s.rewarded - out.stats0.rewarded)
+				("créées +%d, terminées +%d, annulées +%d, récompensées +%d"):format(
+					s.created - out.stats0.created,
+					s.finished - out.stats0.finished,
+					s.cancelled - out.stats0.cancelled,
+					s.rewarded - out.stats0.rewarded
+				)
 			)
 			ctx:step("récompenses versées = coureurs classés", s.rewarded - out.stats0.rewarded == expectFinished, ("+%d (attendu %d)"):format(s.rewarded - out.stats0.rewarded, expectFinished))
 			local flagged = ctx:warningsSince(out.mark, "[AntiExploit]")
@@ -297,7 +313,11 @@ return {
 			end
 			local ra, rb = out.results[a], out.results[b]
 			if ra and rb then
-				ctx:step("classement : rangs 1 et 2, le premier a le meilleur temps", ((ra.rank == 1 and rb.rank == 2 and ra.time <= rb.time) or (rb.rank == 1 and ra.rank == 2 and rb.time <= ra.time)), ("Alice %s (%.2f), Bruno %s (%.2f)"):format(tostring(ra.rank), ra.time or -1, tostring(rb.rank), rb.time or -1))
+				ctx:step(
+					"classement : rangs 1 et 2, le premier a le meilleur temps",
+					((ra.rank == 1 and rb.rank == 2 and ra.time <= rb.time) or (rb.rank == 1 and ra.rank == 2 and rb.time <= ra.time)),
+					("Alice %s (%.2f), Bruno %s (%.2f)"):format(tostring(ra.rank), ra.time or -1, tostring(rb.rank), rb.time or -1)
+				)
 				ctx:step("podium transmis (2 classés)", type(ra.podium) == "table" and #ra.podium == 2, C.show(ra.podium))
 			end
 			ctx:step("podium 3D posé chez le client (PodiumScenery)", C.clientWs(a, "PodiumScenery") ~= nil)
@@ -352,15 +372,27 @@ return {
 			local pa, ma = gateEvents(a)
 			-- limite : le pilote suit le tracé à quelques studs près ; il freine (≤ 15 studs/s) pour tenir les portes, et la porte
 			-- visée « manquée » est contournée de 7 studs
-			ctx:step("Alice : 5 portes franchies dans l'ordre, aucune manquée", table.concat(pa, ",") == "1,2,3,4,5" and #ma == 0, ("franchies %s ; manquées %s"):format(table.concat(pa, ","), table.concat(ma, ",")))
+			ctx:step(
+				"Alice : 5 portes franchies dans l'ordre, aucune manquée",
+				table.concat(pa, ",") == "1,2,3,4,5" and #ma == 0,
+				("franchies %s ; manquées %s"):format(table.concat(pa, ","), table.concat(ma, ","))
+			)
 			local pb, mb = gateEvents(b)
-			ctx:step("Bruno : porte 2 comptée manquée, les 4 autres franchies", table.concat(pb, ",") == "1,3,4,5" and table.concat(mb, ",") == "2", ("franchies %s ; manquées %s"):format(table.concat(pb, ","), table.concat(mb, ",")))
+			ctx:step(
+				"Bruno : porte 2 comptée manquée, les 4 autres franchies",
+				table.concat(pb, ",") == "1,3,4,5" and table.concat(mb, ",") == "2",
+				("franchies %s ; manquées %s"):format(table.concat(pb, ","), table.concat(mb, ","))
+			)
 			local ra, rb = out.results[a], out.results[b]
 			if ra then
 				ctx:step("Alice : classée sans pénalité", ra.status == "finished" and ra.penalty == 0, C.show({ status = ra.status, time = ra.time, penalty = ra.penalty, rank = ra.rank }))
 			end
 			if rb then
-				ctx:step(("Bruno : classé avec %d s de pénalité (une porte)"):format(Cfg.MissedGatePenalty), rb.status == "finished" and rb.penalty == Cfg.MissedGatePenalty, C.show({ status = rb.status, time = rb.time, penalty = rb.penalty, rank = rb.rank }))
+				ctx:step(
+					("Bruno : classé avec %d s de pénalité (une porte)"):format(Cfg.MissedGatePenalty),
+					rb.status == "finished" and rb.penalty == Cfg.MissedGatePenalty,
+					C.show({ status = rb.status, time = rb.time, penalty = rb.penalty, rank = rb.rank })
+				)
 			end
 			for _, pl in { a, b } do
 				checkRewarded(pl, out)
@@ -409,7 +441,11 @@ return {
 			for _, pl in { a, b, c } do
 				local r = out.results[pl]
 				if r then
-					ctx:step(("%s : classé (4 inscrits, podium de 3)"):format(pl.name), r.status == "finished" and r.runners == 4 and type(r.podium) == "table" and #r.podium == 3, C.show({ rank = r.rank, time = r.time, runners = r.runners, podium = r.podium and #r.podium }))
+					ctx:step(
+						("%s : classé (4 inscrits, podium de 3)"):format(pl.name),
+						r.status == "finished" and r.runners == 4 and type(r.podium) == "table" and #r.podium == 3,
+						C.show({ rank = r.rank, time = r.time, runners = r.runners, podium = r.podium and #r.podium })
+					)
 					table.insert(ranks, tostring(r.rank))
 					checkRewarded(pl, out)
 				end

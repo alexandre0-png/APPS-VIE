@@ -117,10 +117,18 @@ return {
 			ctx:step("débit exact du prix serveur", B.profile(ctx, a, "wallet").coins == 30000 - pSki, ("%s (prix %d)"):format(tostring(B.profile(ctx, a, "wallet").coins), pSki))
 			ctx:step("objet dans l'inventaire", B.profile(ctx, a, "inventory").ski_allmountain == true)
 			ctx:step("client prévenu (WalletChanged, InventoryChanged)", #walA > w0 and #invA > i0, ("%d / %d"):format(#walA - w0, #invA - i0))
-			ctx:step("zéro pay-to-win : seul le solde de pièces a changé", B.diff(before, B.fingerprint(ctx, a, { ["wallet.coins"] = true })) == "wallet.coins : " .. 30000 .. " → nil", B.diff(before, B.fingerprint(ctx, a)))
+			ctx:step(
+				"zéro pay-to-win : seul le solde de pièces a changé",
+				B.diff(before, B.fingerprint(ctx, a, { ["wallet.coins"] = true })) == "wallet.coins : " .. 30000 .. " → nil",
+				B.diff(before, B.fingerprint(ctx, a))
+			)
 			ctx:run(0.6)
 			local ok2, r2 = B.invoke(ctx, a, "ShopBuyItem", "ski_allmountain")
-			ctx:step("2e achat du même objet : « already_owned », aucun débit", ok2 and r2.ok == false and r2.err == "shop.err.already_owned" and B.profile(ctx, a, "wallet").coins == 30000 - pSki, ok2 and r2.err)
+			ctx:step(
+				"2e achat du même objet : « already_owned », aucun débit",
+				ok2 and r2.ok == false and r2.err == "shop.err.already_owned" and B.profile(ctx, a, "wallet").coins == 30000 - pSki,
+				ok2 and r2.err
+			)
 			local ok3, r3 = B.invoke(ctx, a, "ShopBuyItem", "objet_inexistant")
 			ctx:step("objet inconnu : refus", ok3 and r3.ok == false and r3.err == "shop.err.unknown_item", ok3 and r3.err)
 			local ok4, r4 = B.invoke(ctx, a, "ShopBuyItem", "jacket_pack_start")
@@ -163,7 +171,11 @@ return {
 					okCount += 1
 				end
 			end
-			ctx:step("double clic : un seul achat, un seul débit", okCount == 1 and coins3 - B.profile(ctx, a, "wallet").coins == pHelmet, ("%d accepté(s), débit %d, prix %d"):format(okCount, coins3 - B.profile(ctx, a, "wallet").coins, pHelmet))
+			ctx:step(
+				"double clic : un seul achat, un seul débit",
+				okCount == 1 and coins3 - B.profile(ctx, a, "wallet").coins == pHelmet,
+				("%d accepté(s), débit %d, prix %d"):format(okCount, coins3 - B.profile(ctx, a, "wallet").coins, pHelmet)
+			)
 		end)
 
 		ctx:section("tenues", "Tenues : équiper, refus d'un objet non possédé, sauvegarder, appliquer, 4e emplacement refusé sans VIP", function()
@@ -182,13 +194,21 @@ return {
 			local okW, rW = B.invoke(ctx, a, "EquipItem", "ski_allmountain", "helmet")
 			ctx:step("équiper des skis dans l'emplacement du casque : refus", okW and rW.ok == false, okW and rW.err)
 			local okS, rS = B.invoke(ctx, a, "SaveOutfit", 1)
-			ctx:step("SaveOutfit(1) : tenue enregistrée, 3 emplacements", okS and rS.ok == true and rS.slots == 3 and rS.outfits["1"] ~= nil and rS.outfits["1"][slotKey] == "ski_allmountain", okS and tostring(rS.err or rS.slots))
+			ctx:step(
+				"SaveOutfit(1) : tenue enregistrée, 3 emplacements",
+				okS and rS.ok == true and rS.slots == 3 and rS.outfits["1"] ~= nil and rS.outfits["1"][slotKey] == "ski_allmountain",
+				okS and tostring(rS.err or rS.slots)
+			)
 			local okH, rH = B.invoke(ctx, a, "EquipItem", "helmet_bastion")
 			ctx:step("changer de casque", okH and rH.ok == true, okH and tostring(rH.err))
 			ctx:run(0.5)
 			local okA2, rA2 = B.invoke(ctx, a, "ApplyOutfit", 1)
 			local eq2 = B.profile(ctx, a, "equipped")
-			ctx:step("ApplyOutfit(1) : la tenue enregistrée revient (casque de départ)", okA2 and rA2.ok == true and eq2.helmet == "helmet_starter" and eq2[slotKey] == "ski_allmountain", okA2 and tostring(rA2.err or eq2.helmet))
+			ctx:step(
+				"ApplyOutfit(1) : la tenue enregistrée revient (casque de départ)",
+				okA2 and rA2.ok == true and eq2.helmet == "helmet_starter" and eq2[slotKey] == "ski_allmountain",
+				okA2 and tostring(rA2.err or eq2.helmet)
+			)
 			local okF, rF = B.invoke(ctx, a, "SaveOutfit", 4)
 			ctx:step("SaveOutfit(4) sans VIP : « outfit_slot »", okF and rF.ok == false and rF.err == "shop.err.outfit_slot", okF and rF.err)
 			local okC, rC = B.invoke(ctx, a, "SetColor", "jacket", "c2")
@@ -213,14 +233,22 @@ return {
 			r0 = #resA
 			local p3 = B.buy(ctx, a, "gamepass", "station_vip", "decline")
 			ctx:run(0.5)
-			ctx:step("passe refusée : « cancelled », passe non possédée", p3 ~= nil and statuses(resA, r0, "station_vip") == "cancelled" and not mk:owns(1001, Products.GamePasses.station_vip.id), statuses(resA, r0, "station_vip"))
+			ctx:step(
+				"passe refusée : « cancelled », passe non possédée",
+				p3 ~= nil and statuses(resA, r0, "station_vip") == "cancelled" and not mk:owns(1001, Products.GamePasses.station_vip.id),
+				statuses(resA, r0, "station_vip")
+			)
 			ctx:step("passe refusée : Boutique.hasVip = false", Boutique.hasVip(a.sp) == false)
 			ctx:run(1.6)
 			local n0 = #notA
 			r0 = #resA
 			ctx:fire(a, "PromptPurchase", "product", "produit_inconnu")
 			ctx:run(0.6)
-			ctx:step("produit inconnu : aucune invite, « failed » + notification", mk:open(1001) == nil and statuses(resA, r0, "produit_inconnu") == "failed" and #notA > n0, statuses(resA, r0, "produit_inconnu"))
+			ctx:step(
+				"produit inconnu : aucune invite, « failed » + notification",
+				mk:open(1001) == nil and statuses(resA, r0, "produit_inconnu") == "failed" and #notA > n0,
+				statuses(resA, r0, "produit_inconnu")
+			)
 			ctx:run(1.6)
 		end)
 
@@ -245,7 +273,12 @@ return {
 			starterReceipt = receipt
 			ctx:step(
 				"reçu réaliste (PurchaseId unique, PlayerId, ProductId, CurrencySpent = prix, PlaceIdWherePurchased)",
-				receipt ~= nil and #receipt.PurchaseId >= 20 and receipt.PlayerId == 1001 and receipt.ProductId == Products.Bundles.starter.id and receipt.CurrencySpent == 99 and receipt.PlaceIdWherePurchased == 1234567,
+				receipt ~= nil
+					and #receipt.PurchaseId >= 20
+					and receipt.PlayerId == 1001
+					and receipt.ProductId == Products.Bundles.starter.id
+					and receipt.CurrencySpent == 99
+					and receipt.PlaceIdWherePurchased == 1234567,
 				receipt and receipt.PurchaseId
 			)
 			local granted = B.waitUntil(ctx, function()
@@ -259,7 +292,11 @@ return {
 			ctx:step("les 3 objets du pack sont dans l'inventaire", ownsAll(inv, Products.Bundles.starter.items))
 			local stored = B.stored(ctx, 1001)
 			local rec = stored and stored.data.receipts[receipt.PurchaseId]
-			ctx:step("reçu ET objets déjà dans le DataStore quand PurchaseGranted est renvoyé", rec ~= nil and rec.robux == 99 and rec.key == "starter" and ownsAll(stored.data.inventory, Products.Bundles.starter.items), rec and rec.robux)
+			ctx:step(
+				"reçu ET objets déjà dans le DataStore quand PurchaseGranted est renvoyé",
+				rec ~= nil and rec.robux == 99 and rec.key == "starter" and ownsAll(stored.data.inventory, Products.Bundles.starter.items),
+				rec and rec.robux
+			)
 			ctx:step("zéro pay-to-win : état de jeu identique avant / après l'achat", B.diff(before, B.fingerprint(ctx, a)) == "", B.diff(before, B.fingerprint(ctx, a)))
 			ctx:run(1.2)
 			local buy2 = menu and ctx:findGui(a, "Buy_starter", menu)
@@ -330,7 +367,11 @@ return {
 			local n1 = #resA
 			ctx:fire(a, "PromptPurchase", "product", "mountain")
 			ctx:run(0.8)
-			ctx:step("ordre hostile : le pack reste « possédé » (nouvelle demande refusée, aucune invite)", mk:open(1001) == nil and statuses(resA, n1, "mountain") == "failed", statuses(resA, n1, "mountain"))
+			ctx:step(
+				"ordre hostile : le pack reste « possédé » (nouvelle demande refusée, aucune invite)",
+				mk:open(1001) == nil and statuses(resA, n1, "mountain") == "failed",
+				statuses(resA, n1, "mountain")
+			)
 			local okS, state = B.invoke(ctx, a, "ProductsState")
 			ctx:step("ProductsState : Pack Montagne possédé", okS and state.owned.mountain == true)
 			mk:set("order", "finishedFirst")
@@ -366,7 +407,11 @@ return {
 			end
 			ctx:step("panne : ProcessReceipt renvoie NotProcessedYet (sauvegarde non confirmée)", decided and decision == "NotProcessedYet", tostring(decision))
 			ctx:step("le reçu reste dû par la plateforme", #mk:pendingReceipts(1001) == 1 and not mk:resolved(pid))
-			ctx:step("client : « pending », jamais « granted » pendant la panne", statuses(resA, r0, "season_pass_premium") == "pending,pending" or statuses(resA, r0, "season_pass_premium") == "pending", statuses(resA, r0, "season_pass_premium"))
+			ctx:step(
+				"client : « pending », jamais « granted » pendant la panne",
+				statuses(resA, r0, "season_pass_premium") == "pending,pending" or statuses(resA, r0, "season_pass_premium") == "pending",
+				statuses(resA, r0, "season_pass_premium")
+			)
 			local stored = B.stored(ctx, 1001)
 			ctx:step("rien dans le DataStore pendant la panne", stored.data.receipts[pid] == nil)
 			ds:restore()
@@ -414,7 +459,10 @@ return {
 			end
 			ctx:step("reçu présenté sans le joueur : NotProcessedYet", decision == "NotProcessedYet", tostring(decision))
 			local stored = B.stored(ctx, 1002)
-			ctx:step("profil sauvegardé au départ, sans les objets ni le reçu", stored ~= nil and stored.lock == nil and stored.data.receipts[pid] == nil and not ownsAll(stored.data.inventory, Products.Bundles.starter.items))
+			ctx:step(
+				"profil sauvegardé au départ, sans les objets ni le reçu",
+				stored ~= nil and stored.lock == nil and stored.data.receipts[pid] == nil and not ownsAll(stored.data.inventory, Products.Bundles.starter.items)
+			)
 			mk:set("receiptDelay", 0.3)
 			B.wait(ctx, 4)
 			local okBack
@@ -458,7 +506,11 @@ return {
 			ctx:step("SetColor(jacket, c2) accepté", okC and rC.ok == true and rC.colors.jacket == "c2", okC and tostring(rC.err))
 			local okBad, rBad = B.invoke(ctx, a, "SetColor", "jacket", "c99")
 			local colors = Boutique.colorsOf(a.sp)
-			ctx:step("couleur hors palette (c99) : refusée par le serveur, la couleur reste c2", not (okBad and type(rBad) == "table" and rBad.ok == true) and colors.jacket == "c2", tostring(type(rBad) == "table" and rBad.err or rBad))
+			ctx:step(
+				"couleur hors palette (c99) : refusée par le serveur, la couleur reste c2",
+				not (okBad and type(rBad) == "table" and rBad.ok == true) and colors.jacket == "c2",
+				tostring(type(rBad) == "table" and rBad.err or rBad)
+			)
 			ctx:step("zéro pay-to-win : Station VIP ne change aucun état de jeu", B.diff(before, B.fingerprint(ctx, a)) == "", B.diff(before, B.fingerprint(ctx, a)))
 			ctx:run(1.6)
 			-- Double progression
@@ -481,9 +533,19 @@ return {
 			ctx:step("seuls changent les multiplicateurs de la descente libre et de l'exploration (annoncés)", #other == 0, table.concat(other, ", "))
 			ctx:step(
 				"course, slalom, freestyle, bataille, missions : multiplicateur 1 (aucune récompense de compétition achetable)",
-				after2["multiplier.race.xp"] == 1 and after2["multiplier.race.coins"] == 1 and after2["multiplier.slalom.xp"] == 1 and after2["multiplier.freestyle.xp"] == 1 and after2["multiplier.battle.xp"] == 1 and after2["multiplier.battle.coins"] == 1 and after2["multiplier.mission.xp"] == 1
+				after2["multiplier.race.xp"] == 1
+					and after2["multiplier.race.coins"] == 1
+					and after2["multiplier.slalom.xp"] == 1
+					and after2["multiplier.freestyle.xp"] == 1
+					and after2["multiplier.battle.xp"] == 1
+					and after2["multiplier.battle.coins"] == 1
+					and after2["multiplier.mission.xp"] == 1
 			)
-			ctx:step("descente libre : XP ×2, pièces ×1,5 (annoncé)", after2["multiplier.descent.xp"] == 2 and after2["multiplier.descent.coins"] == 1.5, ("%s / %s"):format(tostring(after2["multiplier.descent.xp"]), tostring(after2["multiplier.descent.coins"])))
+			ctx:step(
+				"descente libre : XP ×2, pièces ×1,5 (annoncé)",
+				after2["multiplier.descent.xp"] == 2 and after2["multiplier.descent.coins"] == 1.5,
+				("%s / %s"):format(tostring(after2["multiplier.descent.xp"]), tostring(after2["multiplier.descent.coins"]))
+			)
 			ctx:run(1.6)
 			r0 = #resA
 			ctx:fire(a, "PromptPurchase", "gamepass", "station_vip")
@@ -600,7 +662,11 @@ return {
 				byKey[h.key] = (byKey[h.key] or 0) + 1
 				n += 1
 			end
-			ctx:step("5 lignes : 3 produits + 2 passes, aucune en double", n == 5 and byKey.starter == 1 and byKey.mountain == 1 and byKey.season_pass_premium == 1 and byKey.station_vip == 1 and byKey.double_progress == 1, n)
+			ctx:step(
+				"5 lignes : 3 produits + 2 passes, aucune en double",
+				n == 5 and byKey.starter == 1 and byKey.mountain == 1 and byKey.season_pass_premium == 1 and byKey.station_vip == 1 and byKey.double_progress == 1,
+				n
+			)
 			local prices = { starter = 99, mountain = 249, season_pass_premium = 399, station_vip = 299, double_progress = 299 }
 			local okPrices, sorted = true, true
 			for idx, h in hist do
@@ -614,7 +680,10 @@ return {
 			ctx:step("Robux de chaque ligne = prix payé", okPrices)
 			ctx:step("plus récent d'abord", sorted)
 			local okS, state = B.invoke(ctx, a, "ProductsState")
-			ctx:step("ProductsState : packs, Season Pass et Double progression possédés ; Station VIP remboursée absente", okS and state.owned.starter and state.owned.mountain and state.owned.season_pass_premium and state.owned.double_progress and not state.owned.station_vip)
+			ctx:step(
+				"ProductsState : packs, Season Pass et Double progression possédés ; Station VIP remboursée absente",
+				okS and state.owned.starter and state.owned.mountain and state.owned.season_pass_premium and state.owned.double_progress and not state.owned.station_vip
+			)
 			local menu = ui(a, "history")
 			ctx:step("écran Historique ouvert après les achats", menu ~= nil)
 			closeUi(a)
@@ -654,7 +723,11 @@ return {
 			local okD = B.waitUntil(ctx, function()
 				return Boutique.GamePasses.cachedOwns(a.sp, "double_progress") == true
 			end, 30)
-			ctx:step("Double progression reconnue au retour, Station VIP remboursée non", okD and Boutique.hasVip(a.sp) == false, ("double=%s vip=%s"):format(tostring(okD), tostring(Boutique.hasVip(a.sp))))
+			ctx:step(
+				"Double progression reconnue au retour, Station VIP remboursée non",
+				okD and Boutique.hasVip(a.sp) == false,
+				("double=%s vip=%s"):format(tostring(okD), tostring(Boutique.hasVip(a.sp)))
+			)
 			local okPS, ps = B.invoke(ctx, a, "ProductsState")
 			ctx:step("écran des produits au retour : Double progression affichée « possédée »", okPS and ps.owned.double_progress == true and not ps.owned.station_vip)
 			ctx:step("pièces inchangées", B.profile(ctx, a, "wallet").coins == before.coins)

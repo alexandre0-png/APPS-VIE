@@ -112,8 +112,7 @@ local function finish(player: Player, reason: string?)
 		return
 	end
 	local character = player.Character
-	if reason == "ended" and arrivedOnFoot(character, r.run) then
-		Descent.reachFinish(r.run)
+	if reason == "ended" and arrivedOnFoot(character, r.run) and Descent.reachFinish(r.run, os.clock()) then
 		reason = "finished"
 	end
 	local summary, req = Descent.finish(r.run, reason, {

@@ -305,7 +305,7 @@ local function writerOf(): string
 			break
 		end
 		if not string.find(src, "emu", 1, true) and not string.find(src, "run_campaign", 1, true) and src ~= "[C]" then
-			local name = string.match(src, "([^%.\"]+)\"%]$") or src
+			local name = string.match(src, '([^%."]+)"%]$') or src
 			if name ~= last then
 				chain = if chain then chain .. " ← " .. name else name
 				last = name
@@ -585,7 +585,14 @@ function J.goToStart(ctx, pl, def, steps: number?): (boolean, string?)
 					ctx:run(0.25)
 					local sc, cc = pl.sp.Character, ctx:character(pl)
 					local sr, cr = sc and I.FindFirstChild(sc, "HumanoidRootPart"), cc and I.FindFirstChild(cc, "HumanoidRootPart")
-					print(("       [aller] t=%.2f serveur %s client %s glisse %s"):format(ctx.w.now, tostring(sr and E.partCF(sr).Position), tostring(cr and E.partCF(cr).Position), tostring(I.GetAttribute(pl.peer.localPlayer, "Ski_Riding"))))
+					print(
+						("       [aller] t=%.2f serveur %s client %s glisse %s"):format(
+							ctx.w.now,
+							tostring(sr and E.partCF(sr).Position),
+							tostring(cr and E.partCF(cr).Position),
+							tostring(I.GetAttribute(pl.peer.localPlayer, "Ski_Riding"))
+						)
+					)
 				end
 			end
 			ctx:run(1.5)

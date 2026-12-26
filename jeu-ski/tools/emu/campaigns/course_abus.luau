@@ -98,7 +98,11 @@ return {
 			ctx:run(11) -- le seau du RemoteRouter (3 RaceJoin / 10 s) se remplit de nouveau
 			ctx:fire(a, "RaceJoin", "piste_qui_n_existe_pas", "classic")
 			ctx:run(1)
-			ctx:step("piste inconnue : refus notifié (race.error.unknown_track)", notified(a, "race.error.unknown_track", n0), C.show(logs[a].Notify[#logs[a].Notify] and logs[a].Notify[#logs[a].Notify].args[1]))
+			ctx:step(
+				"piste inconnue : refus notifié (race.error.unknown_track)",
+				notified(a, "race.error.unknown_track", n0),
+				C.show(logs[a].Notify[#logs[a].Notify] and logs[a].Notify[#logs[a].Notify].args[1])
+			)
 			-- RaceLeave sans être inscrit : sans effet
 			ctx:fire(a, "RaceLeave")
 			ctx:run(1.6)
@@ -161,7 +165,11 @@ return {
 			local s1 = svc.stats()
 			ctx:step("la course est close (terminée +1), aucune récompense", s1.finished - s0.finished == 1 and s1.rewarded == s0.rewarded, C.show(s1))
 			local res = logs[a].RaceResult[fromRes] and logs[a].RaceResult[fromRes].args[1]
-			ctx:step("résultat de l'abandon : non classé (dnf), sans récompense ni record", res == nil or (res.status == "dnf" and res.reward ~= true and res.personalBest ~= true and res.rank == nil), C.show(res))
+			ctx:step(
+				"résultat de l'abandon : non classé (dnf), sans récompense ni record",
+				res == nil or (res.status == "dnf" and res.reward ~= true and res.personalBest ~= true and res.rank == nil),
+				C.show(res)
+			)
 			-- le partant revient : rien ne reste de son inscription
 			b = ctx:join(1002, "Bruno")
 			local ok = ctx:waitFor(function()
@@ -204,13 +212,23 @@ return {
 			local tTp = ctx.w.now
 			clientWritesPosition(b, near.x, finishPt.y + 3, near.z, 0.8)
 			-- puis tout le monde descend normalement (Chloé aussi, sans être inscrite)
-			local pilots = { [a] = C.newPilot(a, TrackKit, prep, { lateral = function()
-				return -5
-			end }), [b] = C.newPilot(b, TrackKit, prep, { lateral = function()
-				return 0
-			end }), [c] = C.newPilot(c, TrackKit, prep, { lateral = function()
-				return 6
-			end }) }
+			local pilots = {
+				[a] = C.newPilot(a, TrackKit, prep, {
+					lateral = function()
+						return -5
+					end,
+				}),
+				[b] = C.newPilot(b, TrackKit, prep, {
+					lateral = function()
+						return 0
+					end,
+				}),
+				[c] = C.newPilot(c, TrackKit, prep, {
+					lateral = function()
+						return 6
+					end,
+				}),
+			}
 			local done = {}
 			local okRun = C.pilotRun(ctx, { pilots[a], pilots[b], pilots[c] }, function()
 				for _, pl in { a, b } do
@@ -267,7 +285,11 @@ return {
 					rb.status == "dq" or (rb.status == "finished" and rb.time >= minTime),
 					C.show({ status = rb.status, reason = rb.reason, time = rb.time, penalty = rb.penalty, reward = rb.reward })
 				)
-				ctx:step("Bruno disqualifié : aucune récompense de course, aucun record", rb.status ~= "dq" or (rb.reward ~= true and rb.personalBest ~= true and rb.rank == nil), C.show({ reward = rb.reward, personalBest = rb.personalBest, rank = rb.rank }))
+				ctx:step(
+					"Bruno disqualifié : aucune récompense de course, aucun record",
+					rb.status ~= "dq" or (rb.reward ~= true and rb.personalBest ~= true and rb.rank == nil),
+					C.show({ reward = rb.reward, personalBest = rb.personalBest, rank = rb.rank })
+				)
 			end
 			-- non-inscrit : aucune trace de la course
 			ctx:step("Chloé (non inscrite) : aucun RaceState, aucun RaceResult", #logs[c].RaceState == 0 and #logs[c].RaceResult == 0, ("%d / %d"):format(#logs[c].RaceState, #logs[c].RaceResult))
@@ -278,9 +300,16 @@ return {
 					classed += 1
 				end
 			end
-			ctx:step("récompenses de course versées = coureurs inscrits et classés seulement", s1.rewarded - s0.rewarded == classed, ("+%d pour %d classé(s)"):format(s1.rewarded - s0.rewarded, classed))
+			ctx:step(
+				"récompenses de course versées = coureurs inscrits et classés seulement",
+				s1.rewarded - s0.rewarded == classed,
+				("+%d pour %d classé(s)"):format(s1.rewarded - s0.rewarded, classed)
+			)
 			for _, pl in { a, b } do
-				ctx:step(("%s : activité libérée, attributs retirés"):format(pl.name), C.activityOf(ctx, pl) == nil and C.charAttr(ctx, pl, "RaceLocked") ~= true and C.charAttr(ctx, pl, "InRace") == nil)
+				ctx:step(
+					("%s : activité libérée, attributs retirés"):format(pl.name),
+					C.activityOf(ctx, pl) == nil and C.charAttr(ctx, pl, "RaceLocked") ~= true and C.charAttr(ctx, pl, "InRace") == nil
+				)
 			end
 			local _ = { t1, E, P, Vector3 }
 		end)

@@ -33,17 +33,19 @@ end)
 H.test("l'outil détecte les fautes connues (mutation)", function()
 	local r = run({ ROOT .. "/tests/data/api_check/Mauvais.luau" })
 	H.eq(r.ok, false)
-	for _, needle in {
-		"ServiceQuiNExistePas",
-		"Anchord",
-		"SetAtribute",
-		"Material.Neige",
-		"PartieInexistante",
-		"classe non créable",
-		"lecture seule",
-		"Raycst",
-		"« bouton » est lu dans son propre initialiseur",
-	} do
+	for _, needle in
+		{
+			"ServiceQuiNExistePas",
+			"Anchord",
+			"SetAtribute",
+			"Material.Neige",
+			"PartieInexistante",
+			"classe non créable",
+			"lecture seule",
+			"Raycst",
+			"« bouton » est lu dans son propre initialiseur",
+		}
+	do
 		if not string.find(r.stdout, needle, 1, true) then
 			error("faute non détectée : " .. needle .. "\n" .. r.stdout)
 		end

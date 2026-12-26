@@ -141,18 +141,30 @@ return {
 			local charD = ctx:character(d)
 			ctx:leave(d)
 			ctx:run(2)
-			ctx:step("David parti : personnage détruit côté serveur, activité libérée", (charD == nil or rawget(charD, "_par") == nil) and svc.activity():current("1004") == nil, tostring(svc.activity():current("1004")))
+			ctx:step(
+				"David parti : personnage détruit côté serveur, activité libérée",
+				(charD == nil or rawget(charD, "_par") == nil) and svc.activity():current("1004") == nil,
+				tostring(svc.activity():current("1004"))
+			)
 			ctx:step("la manche continue pour les 3 autres (aucune fin annoncée)", C.find(logs[a].BattleState, isPhase("ended"), from[a].state) == nil and C.charAttr(ctx, a, "InMatch") == true)
-			ctx:step("aucune touche par une boule d'un joueur parti", C.find(logs[c].BattleEvent, isType("hit", function(p)
-				return p.attacker == "1004"
-			end), fromC) == nil)
+			ctx:step("aucune touche par une boule d'un joueur parti", C.find(
+				logs[c].BattleEvent,
+				isType("hit", function(p)
+					return p.attacker == "1004"
+				end),
+				fromC
+			) == nil)
 			ctx:step("aucune erreur de script ni alerte au départ du joueur", #ctx:warningsSince(mark, "SnowBattle") == 0, tostring(ctx:warningsSince(mark, "SnowBattle")[1]))
 			-- les tirs entre joueurs restants fonctionnent toujours
 			local fromB = #logs[b].BattleEvent + 1
 			volley(a, b, 2)
-			ctx:step("Alice touche encore Bruno après le départ de David", C.count(logs[b].BattleEvent, isType("hit", function(p)
-				return p.victim == C.key(b)
-			end), fromB) == 2)
+			ctx:step("Alice touche encore Bruno après le départ de David", C.count(
+				logs[b].BattleEvent,
+				isType("hit", function(p)
+					return p.victim == C.key(b)
+				end),
+				fromB
+			) == 2)
 			-- Chloé abandonne par la remote : libérée, la manche continue à 2
 			ctx:fire(c, "BattleLeave")
 			ctx:run(1)
@@ -176,7 +188,11 @@ return {
 			for _, pl in { a, b, c } do
 				local w1 = C.wallet(ctx, pl)
 				local text = C.walletGain(wallet0[pl], w1)
-				ctx:step(("%s : aucun jeton de bataille versé, InMatch retiré, activité libérée"):format(pl.name), (w1.tokens or 0) == (wallet0[pl].tokens or 0) and C.charAttr(ctx, pl, "InMatch") ~= true and C.activityOf(ctx, pl) == nil, text)
+				ctx:step(
+					("%s : aucun jeton de bataille versé, InMatch retiré, activité libérée"):format(pl.name),
+					(w1.tokens or 0) == (wallet0[pl].tokens or 0) and C.charAttr(ctx, pl, "InMatch") ~= true and C.activityOf(ctx, pl) == nil,
+					text
+				)
 			end
 		end)
 
@@ -190,7 +206,11 @@ return {
 			ctx:run(6)
 			listen(d)
 			local p = ctx:pos(d)
-			ctx:step("David réapparaît au village (pas dans l'arène), sans InMatch ni activité", p ~= nil and Kit.dist2(p, center) > 200 and C.charAttr(ctx, d, "InMatch") ~= true and C.activityOf(ctx, d) == nil, p and tostring(p))
+			ctx:step(
+				"David réapparaît au village (pas dans l'arène), sans InMatch ni activité",
+				p ~= nil and Kit.dist2(p, center) > 200 and C.charAttr(ctx, d, "InMatch") ~= true and C.activityOf(ctx, d) == nil,
+				p and tostring(p)
+			)
 			ctx:step("aucun message de bataille reçu à son retour", #logs[d].BattleState == 0 and #logs[d].BattleEvent == 0)
 		end)
 
@@ -215,12 +235,20 @@ return {
 			-- Bruno, touché deux fois en manche 1, encaisse bien 5 touches avant d'être éliminé
 			local fromB = #logs[b].BattleEvent + 1
 			volley(a, b, 5)
-			local hits = C.count(logs[b].BattleEvent, isType("hit", function(p)
-				return p.victim == C.key(b)
-			end), fromB)
-			local elim = C.find(logs[b].BattleEvent, isType("eliminated", function(p)
-				return p.victim == C.key(b) and p.killer == C.key(a)
-			end), fromB)
+			local hits = C.count(
+				logs[b].BattleEvent,
+				isType("hit", function(p)
+					return p.victim == C.key(b)
+				end),
+				fromB
+			)
+			local elim = C.find(
+				logs[b].BattleEvent,
+				isType("eliminated", function(p)
+					return p.victim == C.key(b) and p.killer == C.key(a)
+				end),
+				fromB
+			)
 			ctx:step("Bruno éliminé à la 5e touche (les dégâts de la manche 1 n'ont pas été conservés)", hits == 5 and elim ~= nil, ("%d touches"):format(hits))
 			-- tout le monde abandonne : fin propre
 			for _, pl in { b, c, d } do
@@ -242,7 +270,11 @@ return {
 			ctx:step("2 manches créées, 2 closes, 0 récompense", s.matches == 2 and s.ended == 2 and s.rewarded == 0, C.show(s))
 			ctx:step("connexions d'événements serveur stables", math.abs(counts1.conn - counts0.conn) <= 6, ("%d → %d"):format(counts0.conn, counts1.conn))
 			ctx:step("tâches planifiées serveur stables", math.abs(counts1.tasks - counts0.tasks) <= 6, ("%d → %d"):format(counts0.tasks, counts1.tasks))
-			ctx:step("instances serveur stables (aucun projectile ni décor de manche oublié)", math.abs(counts1.instances - counts0.instances) <= 40, ("%d → %d"):format(counts0.instances, counts1.instances))
+			ctx:step(
+				"instances serveur stables (aucun projectile ni décor de manche oublié)",
+				math.abs(counts1.instances - counts0.instances) <= 40,
+				("%d → %d"):format(counts0.instances, counts1.instances)
+			)
 		end)
 
 		ctx:section("fermeture", "tous quittent, BindToClose", function()

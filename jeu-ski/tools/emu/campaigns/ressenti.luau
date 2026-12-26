@@ -106,7 +106,11 @@ return {
 			local handover = J.traceDoubles(ctx, function(k)
 				return not notHandover(k)
 			end)
-			ctx:step("fin de remontée : au plus une image de passation LiftClient → GlisseClient sur la racine", #handover <= 1 and (handover[1] == nil or string.find(handover[1], " 1 image", 1, true) ~= nil), J.short(handover))
+			ctx:step(
+				"fin de remontée : au plus une image de passation LiftClient → GlisseClient sur la racine",
+				#handover <= 1 and (handover[1] == nil or string.find(handover[1], " 1 image", 1, true) ~= nil),
+				J.short(handover)
+			)
 			ctx:step("aucune erreur", #ctx:errorsSince(mark) == 0, errText(ctx, mark))
 		end)
 
@@ -152,8 +156,16 @@ return {
 			end
 			J.key(a, "W", false)
 			local p1 = ctx:pos(a)
-			ctx:step("la glisse descend (≥ 150 studs, altitude en baisse)", p1 ~= nil and Kit.dist2(p1, p0) >= 150 and p1.Y < p0.Y - 10, p1 and ("%.0f studs, altitude %.0f → %.0f"):format(Kit.dist2(p1, p0), p0.Y, p1.Y) or "")
-			ctx:step("le serveur lit la racine écrite par le client (écart ≤ 1 image de déplacement)", n > 500 and worstRot < 0.35 and worstPos < 6, ("%d images comparées, écart max %.2f studs et %.3f rad"):format(n, worstPos, worstRot))
+			ctx:step(
+				"la glisse descend (≥ 150 studs, altitude en baisse)",
+				p1 ~= nil and Kit.dist2(p1, p0) >= 150 and p1.Y < p0.Y - 10,
+				p1 and ("%.0f studs, altitude %.0f → %.0f"):format(Kit.dist2(p1, p0), p0.Y, p1.Y) or ""
+			)
+			ctx:step(
+				"le serveur lit la racine écrite par le client (écart ≤ 1 image de déplacement)",
+				n > 500 and worstRot < 0.35 and worstPos < 6,
+				("%d images comparées, écart max %.2f studs et %.3f rad"):format(n, worstPos, worstRot)
+			)
 			ctx:step("aucune pose cassée pendant la descente", #defects == 0, J.short(defects))
 			local flagged = ctx:warningsSince(mark, "AntiExploit")
 			ctx:step("aucune alerte AntiExploit", #flagged == 0, flagged[1] or "")
@@ -217,7 +229,20 @@ return {
 				local events = realPush(run, smp)
 				if process.env.EMU_DEBUG_VOL and smp.groundY and (smp.y - smp.groundY > 0.6 or #events > 0) then
 					local cc = ctx:character(a)
-					print(("       [éch] t=%.2f pieds %.1f %.2f %.1f sol %.2f hauteur %.2f pente %.2f état client %s rail %s %s"):format(smp.t, smp.x, smp.y, smp.z, smp.groundY, smp.y - smp.groundY, smp.groundPitch or 0 / 0, tostring(cc and I.GetAttribute(cc, "GlisseState")), tostring(smp.rail and smp.rail.id), events[1] and events[1].type or ""))
+					print(
+						("       [éch] t=%.2f pieds %.1f %.2f %.1f sol %.2f hauteur %.2f pente %.2f état client %s rail %s %s"):format(
+							smp.t,
+							smp.x,
+							smp.y,
+							smp.z,
+							smp.groundY,
+							smp.y - smp.groundY,
+							smp.groundPitch or 0 / 0,
+							tostring(cc and I.GetAttribute(cc, "GlisseState")),
+							tostring(smp.rail and smp.rail.id),
+							events[1] and events[1].type or ""
+						)
+					)
 				end
 				for _, e in events do
 					if e.type == "rejected" then
@@ -284,7 +309,17 @@ return {
 			local G = GConfig.world.gravity
 			local lines = {}
 			for i, ph in phases do
-				local line = ("vol %d à t=%.1f : %d échantillons, %.2f s, accélération %.1f (gravité %.0f), résidu %.2f, vitesse verticale au décollage %.1f, écart à la droite %.2f"):format(i, ph.t, ph.n, ph.T, ph.accel or 0 / 0, -G, ph.residual or 0 / 0, ph.vy0 or 0 / 0, ph.line)
+				local line = ("vol %d à t=%.1f : %d échantillons, %.2f s, accélération %.1f (gravité %.0f), résidu %.2f, vitesse verticale au décollage %.1f, écart à la droite %.2f"):format(
+					i,
+					ph.t,
+					ph.n,
+					ph.T,
+					ph.accel or 0 / 0,
+					-G,
+					ph.residual or 0 / 0,
+					ph.vy0 or 0 / 0,
+					ph.line
+				)
 				table.insert(lines, line)
 				if verbose then
 					print("       [vol] " .. line)
@@ -293,7 +328,11 @@ return {
 			ctx:step("des vols ont été jugés par le serveur", #phases >= 3, ("%d vol(s), vitesse max %.0f studs/s"):format(#phases, speedMax))
 			ctx:step("aucun vol honnête rejeté par le validateur", #rejected == 0, ("%d rejet(s) : %s ; %s"):format(#rejected, J.short(rejected, 4), J.short(lines, 8)))
 			local live = Api.getLive(a.sp)
-			ctx:step("au moins une figure validée par le serveur", #landed >= 1, ("%d figure(s) : %s ; en direct : %s"):format(#landed, J.short(landed, 4), live and tostring(live.score) or "aucune session"))
+			ctx:step(
+				"au moins une figure validée par le serveur",
+				#landed >= 1,
+				("%d figure(s) : %s ; en direct : %s"):format(#landed, J.short(landed, 4), live and tostring(live.score) or "aucune session")
+			)
 			local flagged = ctx:warningsSince(mark, "AntiExploit")
 			ctx:step("aucune alerte AntiExploit sur un joueur honnête", #flagged == 0, ("%d alerte(s) ; %s"):format(#flagged, flagged[1] or ""))
 			writers("figures")
@@ -312,7 +351,11 @@ return {
 			ctx:run(0.5)
 			local dev, joint = J.maxTransform(ctx, a)
 			local alive = #J.traceTotals(ctx, a.name) > 0
-			ctx:step("aucune pose figée : les articulations sont au repos ou encore pilotées par l'animation à pied", dev < 0.02 or alive, ("écart %.2f sur %s, écrivains : %s"):format(dev, tostring(joint), J.short(J.traceTotals(ctx, a.name), 2)))
+			ctx:step(
+				"aucune pose figée : les articulations sont au repos ou encore pilotées par l'animation à pied",
+				dev < 0.02 or alive,
+				("écart %.2f sur %s, écrivains : %s"):format(dev, tostring(joint), J.short(J.traceTotals(ctx, a.name), 2))
+			)
 			ctx:step("aucune erreur", #ctx:errorsSince(mark) == 0, errText(ctx, mark))
 		end)
 	end,

@@ -165,13 +165,17 @@ end
 
 -- Arrivée à pied : la fin de certaines pistes est dans une zone piétonne (village) où la glisse s'arrête d'elle-même avant
 -- la fin de l'axe. Le service appelle ceci quand la descente s'interrompt DANS la zone piétonne qui contient l'arrivée :
--- la descente est alors terminée (« finished ») et la distance utile va jusqu'à la fin de l'axe. Sans effet si déjà finie.
-function Descent.reachFinish(run: any)
-	if run.ended then
-		return
+-- la descente est alors terminée (« finished ») et la distance utile va jusqu'à la fin de l'axe. Refusé (false) si la descente
+-- est déjà finie, ou si le dernier point MESURÉ sur la piste est loin de la fin ou trop ancien : la position du personnage vient
+-- du client, être dans le village ne prouve pas que la piste a été descendue.
+function Descent.reachFinish(run: any, now: number): boolean
+	local dc = run.cfg.descent
+	if run.ended or run.prep.length - run.lastS > dc.footFinishZone or now - run.lastValidT > dc.footFinishSeconds then
+		return false
 	end
 	run.ended = "finished"
 	run.maxS = math.max(run.maxS, run.prep.length)
+	return true
 end
 
 -- Résumé et requête Progression.reportActivity (nil si non récompensable).

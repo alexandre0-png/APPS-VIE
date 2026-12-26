@@ -286,4 +286,68 @@ H.test("saison inconnue mise de côté : bornée, et un profil ancien (S0) se no
 	H.eq(st.id, "S1")
 end)
 
+-- Un reçu de Season Pass peut être représenté par Roblox sur N'IMPORTE quel serveur, y compris un ancien encore en S1.
+H.test("Season Pass : un serveur périmé pour ce profil n'active rien (l'achat attend un serveur à jour)", function()
+	local s1, s2 = SeasonCore.new(Season), season2()
+	-- a) profil dont la S1 est clôturée
+	local st = s1:normalize({})
+	st.points = 2 * Season.Current.pointsPerTier
+	s2:normalize(st)
+	H.eq(s1:isClosed(st), true, "S1 close pour lui")
+	H.eq(s1:unlockPremium(st), false)
+	H.eq(st.premium, false, "rien n'est posé sur la saison close")
+	-- b) joueur arrivé directement en S2 (aucun historique S1)
+	local st2 = s2:normalize({})
+	H.eq(s1:isClosed(st2), true, "ancien serveur : une saison plus récente est mise de côté")
+	H.eq(s1:unlockPremium(st2), false)
+	-- de retour sur un serveur à jour, l'achat s'active
+	H.eq(s2:isClosed(st2), false)
+	H.eq(s2:unlockPremium(st2), true)
+	H.eq(st2.premium, true)
+	-- c) une vieille saison jamais archivée ne bloque pas la vente
+	local st3 = s1:normalize({ id = "S0", points = 10 })
+	H.eq(s1:isClosed(st3), false)
+	H.eq(s1:unlockPremium(st3), true)
+end)
+
+H.test("version sautée : une saison mise de côté puis archivée est soldée, ses récompenses payées restent dues", function()
+	local s1, s2 = SeasonCore.new(Season), season2()
+	local st = s2:normalize({})
+	s2:unlockPremium(st)
+	st.points = 3 * s2.cfg.Current.pointsPerTier
+	s1:normalize(st) -- dernière session sur un ancien serveur : S2 mise de côté
+	H.ok(st.parked.S2 ~= nil)
+	local cfg3 = table.clone(s2.cfg)
+	cfg3.Archive = table.clone(s2.cfg.Archive or {})
+	cfg3.Archive.S2 = { tiers = s2.cfg.Current.tiers, pointsPerTier = s2.cfg.Current.pointsPerTier, Free = s2.cfg.Free, Premium = s2.cfg.Premium }
+	cfg3.Current = table.clone(s2.cfg.Current)
+	cfg3.Current.id = "S3"
+	local s3 = SeasonCore.new(cfg3)
+	s3:normalize(st)
+	H.eq(st.id, "S3")
+	H.eq(st.parked.S2, nil, "plus rien de côté")
+	H.eq(st.history.S2.tier, 3)
+	H.eq(st.history.S2.premium, true)
+	local due = 0
+	for key in st.pending do
+		if string.find(key, "^S2:") then
+			due += 1
+		end
+	end
+	local expected = 0
+	for tier = 1, 3 do
+		expected += (if s2.cfg.Free[tier] then 1 else 0) + (if s2.cfg.Premium[tier] then 1 else 0)
+	end
+	H.ok(expected >= 1)
+	H.eq(due, expected, "toutes les récompenses S2 atteintes sont dues")
+end)
+
+H.test("saison déjà soldée puis rejouée sur un ancien serveur : aucune récompense ne redevient due", function()
+	local s2 = season2()
+	local st = { id = "S1", points = 4 * Season.Current.pointsPerTier, claimedFree = {}, claimedPremium = {}, history = { S1 = { tier = 5, premium = false } }, pending = {} }
+	s2:normalize(st)
+	H.eq(next(st.pending), nil)
+	H.eq(st.history.S1.tier, 5)
+end)
+
 H.finish("season_rollover")

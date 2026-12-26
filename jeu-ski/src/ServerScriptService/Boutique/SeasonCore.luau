@@ -37,8 +37,10 @@ end
 -- Fin de saison SANS perte : les récompenses atteintes mais non réclamées de la saison qui se termine passent dans
 -- state.pending ("<saison>:<piste>:<palier>" = true) et restent récupérables sans limite de durée ; la définition de l'ancienne
 -- saison vient de cfg.Archive[<saison>]. state.history garde le palier atteint par saison. Idempotent (clés).
-function SeasonCore:settle(state)
-	local oldId = state.id
+-- `oldId` / `src` : saison à solder et table qui porte ses points (par défaut l'état courant ; sinon une saison mise de côté).
+function SeasonCore:settle(state, oldId: string?, src: any?)
+	oldId = oldId or state.id
+	src = src or state
 	if type(oldId) ~= "string" then
 		return
 	end
@@ -49,18 +51,20 @@ function SeasonCore:settle(state)
 		state.history = {}
 	end
 	local def = self.cfg.Archive and self.cfg.Archive[oldId]
-	local points = type(state.points) == "number" and state.points or 0
+	local points = type(src.points) == "number" and src.points or 0
 	if def then
 		local reached = math.min(def.tiers, math.floor(points / def.pointsPerTier))
 		-- Un historique déjà écrit n'est jamais dégradé (retour d'un ancien serveur où cette saison était repartie de zéro).
+		-- Ses récompenses ont déjà été soldées à ce moment-là : elles ne redeviennent jamais dues.
 		local prev = state.history[oldId]
-		if type(prev) == "table" and type(prev.tier) == "number" and prev.tier >= reached then
-			prev.premium = prev.premium == true or state.premium == true
-		else
-			state.history[oldId] = { tier = reached, premium = state.premium == true }
+		if type(prev) == "table" and type(prev.tier) == "number" then
+			prev.tier = math.max(prev.tier, reached)
+			prev.premium = prev.premium == true or src.premium == true
+			return
 		end
-		local claimedFree = type(state.claimedFree) == "table" and state.claimedFree or {}
-		local claimedPremium = type(state.claimedPremium) == "table" and state.claimedPremium or {}
+		state.history[oldId] = { tier = reached, premium = src.premium == true }
+		local claimedFree = type(src.claimedFree) == "table" and src.claimedFree or {}
+		local claimedPremium = type(src.claimedPremium) == "table" and src.claimedPremium or {}
 		for tier = 1, reached do
 			if countKeys(state.pending) >= MAX_PENDING then
 				break
@@ -68,7 +72,7 @@ function SeasonCore:settle(state)
 			if def.Free[tier] and not claimedFree[tostring(tier)] then
 				state.pending[string.format("%s:free:%d", oldId, tier)] = true
 			end
-			if state.premium == true and def.Premium[tier] and not claimedPremium[tostring(tier)] then
+			if src.premium == true and def.Premium[tier] and not claimedPremium[tostring(tier)] then
 				state.pending[string.format("%s:premium:%d", oldId, tier)] = true
 			end
 		end
@@ -84,8 +88,6 @@ function SeasonCore:settle(state)
 	end
 end
 
--- Complète / réinitialise l'état pour la saison courante. Un changement de saison remet points et premium à zéro, après
--- avoir mis de côté les récompenses non réclamées (settle) ; les objets déjà obtenus restent dans l'inventaire.
 -- Met de côté l'état d'une saison que CE serveur ne connaît pas (ni courante, ni archivée) : après une bascule, les serveurs de
 -- l'ancienne version restent en ligne tant qu'ils ne sont pas redémarrés ; un joueur déjà passé à la saison suivante qui y
 -- retourne retrouvera ses points, ses paliers réclamés et son Season Pass payé en revenant sur un serveur à jour.
@@ -109,6 +111,18 @@ function SeasonCore:_park(state, oldId: string)
 	end
 end
 
+-- Vrai si `id` est une saison plus récente que celle de ce serveur (ids « S<numéro> » ; un id d'une autre forme est tenu pour
+-- plus récent : dans le doute, on ne vend pas et on n'attribue pas un achat sur la mauvaise saison).
+function SeasonCore:_isNewer(id: string): boolean
+	local n, cur = tonumber(string.match(id, "^S(%d+)$")), tonumber(string.match(self.cfg.Current.id, "^S(%d+)$"))
+	if n and cur then
+		return n > cur
+	end
+	return id ~= self.cfg.Current.id
+end
+
+-- Complète / réinitialise l'état pour la saison courante. Un changement de saison remet points et premium à zéro, après
+-- avoir mis de côté les récompenses non réclamées (settle) ; les objets déjà obtenus restent dans l'inventaire.
 function SeasonCore:normalize(state)
 	local cur = self.cfg.Current
 	if type(state.parked) ~= "table" then
@@ -135,6 +149,15 @@ function SeasonCore:normalize(state)
 			state.claimedPremium = {}
 			state.day = 0
 			state.dayPoints = 0
+		end
+	end
+	-- Saison mise de côté puis archivée sans que le joueur l'ait retrouvée comme saison courante (version sautée) : soldée ici.
+	for id, entry in table.clone(state.parked) do
+		if self.cfg.Archive and self.cfg.Archive[id] and id ~= cur.id then
+			if type(entry) == "table" then
+				self:settle(state, id, entry)
+			end
+			state.parked[id] = nil
 		end
 	end
 	if type(state.points) ~= "number" or state.points ~= state.points then
@@ -168,7 +191,16 @@ end
 -- Vrai si la saison courante de ce serveur est déjà clôturée pour ce profil (ancien serveur après une bascule).
 function SeasonCore:isClosed(state): boolean
 	self:normalize(state)
-	return state.closed == true
+	if state.closed then
+		return true
+	end
+	-- Profil déjà vu sur une saison plus récente : ce serveur est périmé pour lui, même sans historique de la saison d'ici.
+	for id in state.parked do
+		if self:_isNewer(id) then
+			return true
+		end
+	end
+	return false
 end
 
 -- Récompense d'une saison passée (clé "<saison>:<piste>:<palier>"). Retour : ok, err?, reward?, saison?, piste?, palier?
@@ -265,8 +297,13 @@ function SeasonCore:markClaimed(state, track: string, tier: number)
 	state[claimedKey][tostring(tier)] = true
 end
 
+-- Retour : vrai si la piste premium vient d'être activée. Sans effet si ce serveur est périmé pour ce profil : l'appelant vérifie
+-- isClosed AVANT, car l'achat ne doit PAS être confirmé ici
+-- (il serait posé sur une saison close et perdu) ; Roblox représentera le reçu sur un serveur à jour.
 function SeasonCore:unlockPremium(state): boolean
-	self:normalize(state)
+	if self:isClosed(state) then
+		return false
+	end
 	local already = state.premium
 	state.premium = true
 	return not already

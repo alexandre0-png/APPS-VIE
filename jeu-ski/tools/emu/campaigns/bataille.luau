@@ -220,9 +220,13 @@ return {
 			local from = #logs[b].BattleEvent + 1
 			shoot(a, b, 1)
 			ctx:run(1.6)
-			local thrown = C.find(logs[b].BattleEvent, isType("throw", function(p)
-				return p.owner == C.key(a)
-			end), from)
+			local thrown = C.find(
+				logs[b].BattleEvent,
+				isType("throw", function(p)
+					return p.owner == C.key(a)
+				end),
+				from
+			)
 			local hit = C.find(logs[b].BattleEvent, isType("hit"), from)
 			local st = lastStatus(b)
 			ctx:step("tir d'Alice accepté après le signal et diffusé à Bruno (BattleEvent throw)", thrown ~= nil, thrown and C.show({ owner = thrown.args[1].owner, id = thrown.args[1].id }))
@@ -256,13 +260,25 @@ return {
 				end
 			end
 			local pa, pb = ctx:pos(a), ctx:pos(b)
-			ctx:step("5 tirs d'Alice = 5 touches comptées par le serveur sur Bruno", hits == 5, ("%d touche(s), vie : %s ; impacts %s ; Alice %s, Bruno %s"):format(hits, table.concat(hps, " → "), table.concat(impacts, " "), tostring(pa), tostring(pb)))
+			ctx:step(
+				"5 tirs d'Alice = 5 touches comptées par le serveur sur Bruno",
+				hits == 5,
+				("%d touche(s), vie : %s ; impacts %s ; Alice %s, Bruno %s"):format(hits, table.concat(hps, " → "), table.concat(impacts, " "), tostring(pa), tostring(pb))
+			)
 			local firstHit = C.find(logs[b].BattleEvent, isType("hit"), from[b])
-			ctx:step(("dégâts par touche = %d (valeur serveur, courte distance)"):format(sb.Damage), firstHit ~= nil and firstHit.args[1].damage == sb.Damage, firstHit and tostring(firstHit.args[1].damage))
+			ctx:step(
+				("dégâts par touche = %d (valeur serveur, courte distance)"):format(sb.Damage),
+				firstHit ~= nil and firstHit.args[1].damage == sb.Damage,
+				firstHit and tostring(firstHit.args[1].damage)
+			)
 			for _, pl in all do
-				local e = C.find(logs[pl].BattleEvent, isType("eliminated", function(p)
-					return p.victim == C.key(b) and p.killer == C.key(a)
-				end), from[pl])
+				local e = C.find(
+					logs[pl].BattleEvent,
+					isType("eliminated", function(p)
+						return p.victim == C.key(b) and p.killer == C.key(a)
+					end),
+					from[pl]
+				)
 				ctx:step(("%s reçoit l'élimination de Bruno par Alice"):format(pl.name), e ~= nil and e.args[1].counted == true, C.show(e and e.args[1]))
 			end
 			-- un joueur éliminé ne peut pas tirer
@@ -272,13 +288,23 @@ return {
 			local s1 = stats()
 			ctx:step("tir d'un joueur éliminé refusé", s1.rejectedThrows - s0.rejectedThrows == 1 and s1.throws == s0.throws, C.show(s1))
 			-- réapparition
-			local resp = C.await(ctx, logs[b].BattleEvent, isType("respawn", function(p)
-				return p.player == C.key(b)
-			end), Cfg.Respawn.Delay + 2, from[b])
+			local resp = C.await(
+				ctx,
+				logs[b].BattleEvent,
+				isType("respawn", function(p)
+					return p.player == C.key(b)
+				end),
+				Cfg.Respawn.Delay + 2,
+				from[b]
+			)
 			ctx:step(("Bruno réapparaît après %.1f s"):format(Cfg.Respawn.Delay), resp ~= nil)
 			ctx:run(0.6)
 			local st = lastStatus(b)
-			ctx:step("Bruno replacé sur un point d'apparition, vie pleine, protégé", nearSpawn(b) < 6 and st ~= nil and st.hp == Cfg.MaxHealth and st.alive == true and st.protectedUntil ~= nil, ("à %.1f studs, statut %s"):format(nearSpawn(b), C.show(st and { hp = st.hp, alive = st.alive, protectedUntil = st.protectedUntil })))
+			ctx:step(
+				"Bruno replacé sur un point d'apparition, vie pleine, protégé",
+				nearSpawn(b) < 6 and st ~= nil and st.hp == Cfg.MaxHealth and st.alive == true and st.protectedUntil ~= nil,
+				("à %.1f studs, statut %s"):format(nearSpawn(b), C.show(st and { hp = st.hp, alive = st.alive, protectedUntil = st.protectedUntil }))
+			)
 			local stA = lastStatus(a)
 			ctx:step("score d'Alice = 1 (statut serveur)", stA ~= nil and stA.score == 1, stA and tostring(stA.score))
 			-- cadence : deux tirs dans la même image = un seul accepté
@@ -302,7 +328,11 @@ return {
 			ctx:run(0.7)
 			s1 = stats()
 			local invalid = ctx:warningsSince(mark, "invalidArgs")
-			ctx:step("direction nulle refusée par le serveur ; direction géante, charge 7 et texte rejetés par le RemoteRouter", s1.throws == s0.throws and s1.rejectedThrows - s0.rejectedThrows == 1 and #invalid == 3, ("tirs +%d, refus +%d, alertes invalidArgs %d"):format(s1.throws - s0.throws, s1.rejectedThrows - s0.rejectedThrows, #invalid))
+			ctx:step(
+				"direction nulle refusée par le serveur ; direction géante, charge 7 et texte rejetés par le RemoteRouter",
+				s1.throws == s0.throws and s1.rejectedThrows - s0.rejectedThrows == 1 and #invalid == 3,
+				("tirs +%d, refus +%d, alertes invalidArgs %d"):format(s1.throws - s0.throws, s1.rejectedThrows - s0.rejectedThrows, #invalid)
+			)
 			-- munitions : David tire à ses pieds sans s'arrêter (impact immédiat : la limite de boules en vol ne joue pas) ;
 			-- le serveur compte les boules
 			s0 = stats()
@@ -329,9 +359,13 @@ return {
 			local fromC = #logs[c].BattleEvent + 1
 			ctx:fire(c, "ThrowSnowball", Vector3.new(0.3, -0.95, 0), 0.5)
 			ctx:run(1.2)
-			local world = C.find(logs[c].BattleEvent, isType("impact", function(p)
-				return p.reason == "world"
-			end), fromC)
+			local world = C.find(
+				logs[c].BattleEvent,
+				isType("impact", function(p)
+					return p.reason == "world"
+				end),
+				fromC
+			)
 			ctx:step("tir dans le sol : impact sur le décor (raycast serveur), sans touche", world ~= nil and C.find(logs[c].BattleEvent, isType("hit"), fromC) == nil)
 			ctx:step("aucun joueur expulsé pendant ces refus", #(ctx.w.kicks or {}) == 0)
 		end)
@@ -359,7 +393,11 @@ return {
 			ctx:step(("le serveur le signale récupéré en moins de %d s (BattleEvent recovered)"):format(Cfg.Recovery.Seconds + 3), rec ~= nil)
 			ctx:run(0.8)
 			ctx:step("David est de retour sur un point d'apparition de l'arène", nearSpawn(d) < 6, ("à %.1f studs d'un point d'apparition"):format(nearSpawn(d)))
-			ctx:step("toujours en manche (InMatch), aucune alerte anti-triche pour ce replacement", C.charAttr(ctx, d, "InMatch") == true and #ctx:warningsSince(mark, "[AntiExploit] David") == 0, tostring(ctx:warningsSince(mark, "[AntiExploit] David")[1]))
+			ctx:step(
+				"toujours en manche (InMatch), aucune alerte anti-triche pour ce replacement",
+				C.charAttr(ctx, d, "InMatch") == true and #ctx:warningsSince(mark, "[AntiExploit] David") == 0,
+				tostring(ctx:warningsSince(mark, "[AntiExploit] David")[1])
+			)
 			ctx:step("David rejoint son poste", toPosts({ d }))
 		end)
 
@@ -386,9 +424,13 @@ return {
 					capSeen = true
 				end
 			end
-			local elimA = C.count(logs[a].BattleEvent, isType("eliminated", function(p)
-				return p.killer == C.key(a)
-			end), matchFrom[a].ev)
+			local elimA = C.count(
+				logs[a].BattleEvent,
+				isType("eliminated", function(p)
+					return p.killer == C.key(a)
+				end),
+				matchFrom[a].ev
+			)
 			local stA = lastStatus(a)
 			ctx:step(
 				("anti-acharnement : au-delà de %d éliminations de la même victime, le score ne monte plus"):format(feedLimit),
@@ -401,10 +443,22 @@ return {
 				ctx:step(("%s : fin de manche reçue (BattleState ended)"):format(pl.name), e ~= nil, C.show(e and e.args[1]))
 			end
 			local endEv = C.find(logs[a].BattleEvent, isType("ended"), matchFrom[a].ev)
-			ctx:step("fin à la limite de temps (raison « time »)", endEv ~= nil and endEv.args[1].reason == "time" and math.abs((endEv.t - goT) - rules.timeLimit) < 2, endEv and ("raison %s, %.1f s après le signal (limite %d)"):format(tostring(endEv.args[1].reason), endEv.t - goT, rules.timeLimit))
+			ctx:step(
+				"fin à la limite de temps (raison « time »)",
+				endEv ~= nil and endEv.args[1].reason == "time" and math.abs((endEv.t - goT) - rules.timeLimit) < 2,
+				endEv and ("raison %s, %.1f s après le signal (limite %d)"):format(tostring(endEv.args[1].reason), endEv.t - goT, rules.timeLimit)
+			)
 			if ended[a] and ended[b] and ended[c] and ended[d] then
-				ctx:step("Alice gagne (rang 1, win), Chloé 2e, personne d'autre ne gagne", ended[a].rank == 1 and ended[a].win == true and ended[c].rank == 2 and ended[b].win ~= true and ended[c].win ~= true and ended[d].win ~= true, ("rangs A%s C%s B%s D%s"):format(tostring(ended[a].rank), tostring(ended[c].rank), tostring(ended[b].rank), tostring(ended[d].rank)))
-				ctx:step("scores et éliminations = comptes du serveur", ended[a].score == feedLimit and ended[a].eliminations == elimA and ended[c].score == 3 and ended[b].deaths == elimA, C.show({ a = ended[a].score, elimA = ended[a].eliminations, c = ended[c].score, mortsB = ended[b].deaths }))
+				ctx:step(
+					"Alice gagne (rang 1, win), Chloé 2e, personne d'autre ne gagne",
+					ended[a].rank == 1 and ended[a].win == true and ended[c].rank == 2 and ended[b].win ~= true and ended[c].win ~= true and ended[d].win ~= true,
+					("rangs A%s C%s B%s D%s"):format(tostring(ended[a].rank), tostring(ended[c].rank), tostring(ended[b].rank), tostring(ended[d].rank))
+				)
+				ctx:step(
+					"scores et éliminations = comptes du serveur",
+					ended[a].score == feedLimit and ended[a].eliminations == elimA and ended[c].score == 3 and ended[b].deaths == elimA,
+					C.show({ a = ended[a].score, elimA = ended[a].eliminations, c = ended[c].score, mortsB = ended[b].deaths })
+				)
 				ctx:step("manche non interrompue, sans égalité", ended[a].aborted ~= true and ended[a].draw ~= true)
 			end
 			ctx:run(2)
@@ -421,14 +475,22 @@ return {
 			local rw = ctx:smod("ReplicatedStorage", "Config", "Rewards").Activities.battle
 			local wa, wb = C.wallet(ctx, a), C.wallet(ctx, b)
 			local ta, tb = (wa.tokens or 0) - (wallet0[a].tokens or 0), (wb.tokens or 0) - (wallet0[b].tokens or 0)
-			ctx:step(("jetons : vainqueur +%d (win), dernier +%d (finish) — montants de Config/Rewards"):format(rw.tokens.win, rw.tokens.finish), ta == rw.tokens.win and tb == rw.tokens.finish, ("Alice +%d, Bruno +%d"):format(ta, tb))
+			ctx:step(
+				("jetons : vainqueur +%d (win), dernier +%d (finish) — montants de Config/Rewards"):format(rw.tokens.win, rw.tokens.finish),
+				ta == rw.tokens.win and tb == rw.tokens.finish,
+				("Alice +%d, Bruno +%d"):format(ta, tb)
+			)
 			local _ = gains
 		end)
 
 		------------------------------------------------------------------------------------------------------------------
 		ctx:section("apres", "après la manche : joueurs libérés sur place, tir refusé, nouvelle inscription possible", function()
 			for _, pl in all do
-				ctx:step(("%s : InMatch retiré (serveur et client), activité libérée"):format(pl.name), C.charAttr(ctx, pl, "InMatch") ~= true and C.clientCharAttr(ctx, pl, "InMatch") ~= true and C.activityOf(ctx, pl) == nil, ("InMatch=%s activité=%s"):format(tostring(C.charAttr(ctx, pl, "InMatch")), tostring(C.activityOf(ctx, pl))))
+				ctx:step(
+					("%s : InMatch retiré (serveur et client), activité libérée"):format(pl.name),
+					C.charAttr(ctx, pl, "InMatch") ~= true and C.clientCharAttr(ctx, pl, "InMatch") ~= true and C.activityOf(ctx, pl) == nil,
+					("InMatch=%s activité=%s"):format(tostring(C.charAttr(ctx, pl, "InMatch")), tostring(C.activityOf(ctx, pl)))
+				)
 			end
 			local s0 = stats()
 			local from = #logs[b].BattleEvent + 1

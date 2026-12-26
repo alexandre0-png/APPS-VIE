@@ -196,7 +196,10 @@ function Pistes.goToStart(S, def, label: string)
 	ctx:step(
 		label .. " : « Aller au départ » accepté par le serveur (GoToStartResult)",
 		okF and accepted,
-		if not okF then tostring(errF) elseif not got then "aucune réponse en 6 s" else ("réponse : %s, %s ; demandé depuis %s (posé en %.0f, %.0f)"):format(tostring(res.args[1]), tostring(res.args[2]), fmtPos(before), x, z)
+		if not okF
+			then tostring(errF)
+			elseif not got then "aucune réponse en 6 s"
+			else ("réponse : %s, %s ; demandé depuis %s (posé en %.0f, %.0f)"):format(tostring(res.args[1]), tostring(res.args[2]), fmtPos(before), x, z)
 	)
 	if not (okF and accepted) then
 		return false, prep
@@ -206,7 +209,11 @@ function Pistes.goToStart(S, def, label: string)
 	local pos = ctx:pos(pl)
 	local d = pos and Kit.dist2(pos, Kit.Vector3.new(p0.x, 0, p0.z)) or math.huge
 	local gap = pos and Pilote.groundGap(ctx, pl, pos) or 9999
-	ctx:step(label .. " : joueur placé sur la porte de départ, au sol", d < 12 and math.abs(gap) < 2.5, ("à %.1f studs du départ, %.1f studs au-dessus du sol, position %s"):format(d, gap, fmtPos(pos)))
+	ctx:step(
+		label .. " : joueur placé sur la porte de départ, au sol",
+		d < 12 and math.abs(gap) < 2.5,
+		("à %.1f studs du départ, %.1f studs au-dessus du sol, position %s"):format(d, gap, fmtPos(pos))
+	)
 	-- la glisse s'installe côté client (hors zone piétonne) et le serveur reçoit la discipline
 	local riding = ctx:waitFor(function()
 		local char = ctx:character(pl)
@@ -251,20 +258,28 @@ function Pistes.descent(S, trackId: string)
 	-- Descente : touches seulement. Le serveur doit voir la descente commencer sur CETTE piste.
 	local liveSeen, liveOther = false, nil
 	local tStart = ctx.w.now
-	local tel = Pilote.descend(ctx, pl, S.TrackKit, prep, function()
-		return firstSummaryFor(S, pl.sp, nSum, trackId) ~= nil
-	end, math.max(90, def.avgTimeSec * 5), {
-		onTick = function()
-			local live = S.DescentApi.getLive(pl.sp)
-			if live then
-				if live.trackId == trackId then
-					liveSeen = true
-				else
-					liveOther = live.trackId
-				end
-			end
+	local tel = Pilote.descend(
+		ctx,
+		pl,
+		S.TrackKit,
+		prep,
+		function()
+			return firstSummaryFor(S, pl.sp, nSum, trackId) ~= nil
 		end,
-	})
+		math.max(90, def.avgTimeSec * 5),
+		{
+			onTick = function()
+				local live = S.DescentApi.getLive(pl.sp)
+				if live then
+					if live.trackId == trackId then
+						liveSeen = true
+					else
+						liveOther = live.trackId
+					end
+				end
+			end,
+		}
+	)
 	local rec = firstSummaryFor(S, pl.sp, nSum, trackId)
 	local sum = rec and rec.summary
 	local pilotTime = (rec and rec.t or ctx.w.now) - tStart
@@ -275,8 +290,9 @@ function Pistes.descent(S, trackId: string)
 	ctx:step(
 		trackId .. " : arrivée détectée par le serveur (descente complète)",
 		sum ~= nil and sum.reason == "finished" and sum.completed == true,
-		if sum then ("raison %s, complète %s, %.0f / %.0f studs ; trace t:s/latéral/vitesse : %s"):format(tostring(sum.reason), tostring(sum.completed), sum.distance, prep.length, trace)
-		else ("aucune fin de descente en %.0f s (perdu=%s) ; dernier s=%.0f latéral=%.1f ; trace : %s"):format(ctx.w.now - tStart, tostring(tel.lost), tel.lastS, tel.lastLateral, trace)
+		if sum
+			then ("raison %s, complète %s, %.0f / %.0f studs ; trace t:s/latéral/vitesse : %s"):format(tostring(sum.reason), tostring(sum.completed), sum.distance, prep.length, trace)
+			else ("aucune fin de descente en %.0f s (perdu=%s) ; dernier s=%.0f latéral=%.1f ; trace : %s"):format(ctx.w.now - tStart, tostring(tel.lost), tel.lastS, tel.lastLateral, trace)
 	)
 	if tel.worstPos and process.env.PISTES_PROBE then
 		local q = tel.worstPos
@@ -324,7 +340,15 @@ function Pistes.descent(S, trackId: string)
 	ctx:step(
 		trackId .. " : récapitulatif de descente reçu par le client (DescentResult)",
 		gotRes and recap ~= nil and math.abs(recap.durationSec - sum.durationSec) <= 0.11 and recap.distance == math.floor(sum.distance),
-		if payload then ("rewarded=%s raison=%s durée %.1f s (serveur %.1f), distance %s"):format(tostring(payload.rewarded), tostring(payload.reason), recap and recap.durationSec or -1, sum.durationSec, tostring(recap and recap.distance)) else "aucun DescentResult pour cette piste"
+		if payload
+			then ("rewarded=%s raison=%s durée %.1f s (serveur %.1f), distance %s"):format(
+				tostring(payload.rewarded),
+				tostring(payload.reason),
+				recap and recap.durationSec or -1,
+				sum.durationSec,
+				tostring(recap and recap.distance)
+			)
+			else "aucun DescentResult pour cette piste"
 	)
 
 	-- Récompenses versées au profil, cohérentes avec Config (Rewards.payout × anti-répétition + primes de première fois)
@@ -346,12 +370,30 @@ function Pistes.descent(S, trackId: string)
 	ctx:step(
 		trackId .. " : récompense versée au profil (pièces et XP du portefeuille = montants annoncés au client)",
 		paid and dCoins == payload.coins and dXp == payload.xp and dCoins > 0 and dXp > 0,
-		("portefeuille +%d pièces +%d XP ; annoncé %s pièces %s XP (raison %s, délai %s s, attente avant départ %.0f s)"):format(dCoins, dXp, tostring(payload and payload.coins), tostring(payload and payload.xp), tostring(payload and payload.reason), tostring(payload and payload.cooldownSec), waited)
+		("portefeuille +%d pièces +%d XP ; annoncé %s pièces %s XP (raison %s, délai %s s, attente avant départ %.0f s)"):format(
+			dCoins,
+			dXp,
+			tostring(payload and payload.coins),
+			tostring(payload and payload.xp),
+			tostring(payload and payload.reason),
+			tostring(payload and payload.cooldownSec),
+			waited
+		)
 	)
 	ctx:step(
 		trackId .. " : montants cohérents avec Config/Rewards (base, difficulté, régularité, premières fois)",
 		paid and dCoins == expCoins and dXp == expXp,
-		("attendu %d pièces (%d de base + %d de primes) et %d XP ; versé %d et %d ; difficulté %.2f, facteur %.2f, répétition ×%.2f"):format(expCoins, base, firstExpected, expXp, dCoins, dXp, diff, factor, repeatMult)
+		("attendu %d pièces (%d de base + %d de primes) et %d XP ; versé %d et %d ; difficulté %.2f, facteur %.2f, répétition ×%.2f"):format(
+			expCoins,
+			base,
+			firstExpected,
+			expXp,
+			dCoins,
+			dXp,
+			diff,
+			factor,
+			repeatMult
+		)
 	)
 
 	-- Missions (vue poussée au client) et succès (vue serveur en lecture seule)
@@ -403,7 +445,15 @@ function Pistes.descent(S, trackId: string)
 	ctx:step(
 		trackId .. " : temps du pilote dans la plage de référence (or − 30 % … bronze)",
 		inRange,
-		("pilote %.1f s (mesure serveur %.1f s) ; référence %d s, or %d s, bronze %d s ; vitesse max %.0f studs/s, %d chute(s)"):format(pilotTime, sum.durationSec, def.avgTimeSec, def.medals.gold, def.medals.bronze, tel.maxSpeed, tel.crashes)
+		("pilote %.1f s (mesure serveur %.1f s) ; référence %d s, or %d s, bronze %d s ; vitesse max %.0f studs/s, %d chute(s)"):format(
+			pilotTime,
+			sum.durationSec,
+			def.avgTimeSec,
+			def.medals.gold,
+			def.medals.bronze,
+			tel.maxSpeed,
+			tel.crashes
+		)
 	)
 	-- Arrêt sur l'aire d'arrivée (frein tenu), puis 5 s sur place : le client ne doit recevoir QUE le récapitulatif de sa descente.
 	Pilote.stop(ctx, pl)
@@ -415,7 +465,10 @@ function Pistes.descent(S, trackId: string)
 	for i = nRes + 1, #S.descentResults do
 		local p = S.descentResults[i].args[1]
 		if type(p) == "table" and p.kind == "descent" and p ~= payload and S.descentResults[i].t >= tStart then
-			table.insert(extra, ("t+%.1f s : rewarded=%s raison=%s distance=%s"):format(S.descentResults[i].t - rec.t, tostring(p.rewarded), tostring(p.reason), tostring(p.recap and p.recap.distance)))
+			table.insert(
+				extra,
+				("t+%.1f s : rewarded=%s raison=%s distance=%s"):format(S.descentResults[i].t - rec.t, tostring(p.rewarded), tostring(p.reason), tostring(p.recap and p.recap.distance))
+			)
 		end
 	end
 	for i = nSum + 1, #S.summaries do
@@ -449,19 +502,27 @@ function Pistes.rescue(S, trackId: string)
 	-- 4 s de descente normale, puis 8 s en tenant « gauche » : le joueur quitte le damé et bute dans le talus de bord de piste.
 	local half = def.bounds.pisteHalfWidth
 	local outSeen = false
-	local tel = Pilote.descend(ctx, pl, S.TrackKit, prep, function()
-		return false
-	end, 12, {
-		steerBias = function(tel, _, _, pr)
-			if ctx.w.now - tel.t0 < 4 then
-				return nil
-			end
-			if math.abs(pr.lateral) > half then
-				outSeen = true
-			end
-			return "left"
+	local tel = Pilote.descend(
+		ctx,
+		pl,
+		S.TrackKit,
+		prep,
+		function()
+			return false
 		end,
-	})
+		12,
+		{
+			steerBias = function(tel, _, _, pr)
+				if ctx.w.now - tel.t0 < 4 then
+					return nil
+				end
+				if math.abs(pr.lateral) > half then
+					outSeen = true
+				end
+				return "left"
+			end,
+		}
+	)
 	local trace = table.concat(tel.trace, " ")
 	ctx:step(
 		trackId .. " : le joueur quitte le damé en tenant « gauche » et bute dans le talus",
@@ -559,7 +620,11 @@ function Pistes.quit(S, trackId: string)
 		return ctx.w.now - t0 >= 5
 	end, 6)
 	local live = S.DescentApi.getLive(pl.sp)
-	ctx:step(trackId .. " : descente en cours côté serveur avant le départ", live ~= nil and live.trackId == trackId and live.distance > 20, live and ("%.0f studs en %.1f s"):format(live.distance, live.durationSec) or "aucune")
+	ctx:step(
+		trackId .. " : descente en cours côté serveur avant le départ",
+		live ~= nil and live.trackId == trackId and live.distance > 20,
+		live and ("%.0f studs en %.1f s"):format(live.distance, live.durationSec) or "aucune"
+	)
 	local wallet = Pistes.wallet(S)
 	local sp, userId, name = pl.sp, P(pl.sp).UserId, P(pl.sp).Name
 	local char = ctx:character(pl)
@@ -584,7 +649,15 @@ function Pistes.quit(S, trackId: string)
 	ctx:step(
 		trackId .. " : profil sauvegardé au départ (portefeuille intact, verrou de session relâché)",
 		saved ~= nil and saved.coins == wallet.coins and saved.xp == wallet.xp and record.lock == nil,
-		if saved then ("sauvegardé : %d pièces, %d XP (en mémoire avant le départ : %d, %d) ; verrou %s"):format(saved.coins, saved.xp, wallet.coins, wallet.xp, if record.lock == nil then "relâché" else "encore posé") else "aucun enregistrement"
+		if saved
+			then ("sauvegardé : %d pièces, %d XP (en mémoire avant le départ : %d, %d) ; verrou %s"):format(
+				saved.coins,
+				saved.xp,
+				wallet.coins,
+				wallet.xp,
+				if record.lock == nil then "relâché" else "encore posé"
+			)
+			else "aucun enregistrement"
 	)
 	local errs = ctx:errorsSince(mark)
 	ctx:step(trackId .. " : aucune erreur de script au départ du joueur", #errs == 0, errs[1] or "")
@@ -594,7 +667,17 @@ end
 function Pistes.printTimes(S)
 	print("     piste                 pilote   serveur  réf.  or   bronze  verdict")
 	for _, r in S.rows or {} do
-		print(("     %-20s %6s s %6s s %4d %4d %5d    %s"):format(r.id, if r.time then ("%.1f"):format(r.time) else "—", if r.server then ("%.1f"):format(r.server) else "—", r.ref, r.gold, r.bronze, r.verdict))
+		print(
+			("     %-20s %6s s %6s s %4d %4d %5d    %s"):format(
+				r.id,
+				if r.time then ("%.1f"):format(r.time) else "—",
+				if r.server then ("%.1f"):format(r.server) else "—",
+				r.ref,
+				r.gold,
+				r.bronze,
+				r.verdict
+			)
+		)
 	end
 end
 
