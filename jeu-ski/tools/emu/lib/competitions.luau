@@ -422,11 +422,11 @@ function C.parkEach(ctx, def, pilots, diag, airHeight: number)
 				end
 				local st = p._air
 				if yaw and st.yaw then
-					st.turned += math.abs(wrapAngle(yaw - st.yaw))
+					st.turned += wrapAngle(yaw - st.yaw) -- signé : les oscillations du corps ne comptent pas comme de la rotation
 					st.yaw = yaw
 				end
 				local turns = st.jump and p.spinAt and p.spinAt[st.jump.id]
-				local spinning = turns ~= nil and st.turned < turns * 2 * math.pi - (p.spinStop or 0.4)
+				local spinning = turns ~= nil and math.abs(st.turned) < turns * 2 * math.pi - (p.spinStop or 0.4)
 				ctx:key(pl, "LeftShift", spinning)
 				ctx:key(pl, "F", st.jump ~= nil and p.grabAt ~= nil and p.grabAt[st.jump.id] == true)
 				ctx:key(pl, "W", false)

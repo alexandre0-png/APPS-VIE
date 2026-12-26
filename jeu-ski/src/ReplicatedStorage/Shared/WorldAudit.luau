@@ -195,7 +195,7 @@ function WorldAudit.expectedServer(libs: any, allowDev: boolean): ExpectedServer
 		tracks = tracks,
 		signs = signs,
 		rails = rails,
-		buildings = #libs.VillageKit.layout(libs.Village) + 1, -- + gare basse de la télécabine
+		buildings = #libs.VillageKit.layout(libs.Village), -- la gare de la télécabine appartient aux remontées (LiftService)
 		props = props,
 		fountains = fountains,
 		stations = stations,

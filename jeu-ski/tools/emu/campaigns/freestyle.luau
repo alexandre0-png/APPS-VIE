@@ -63,6 +63,7 @@ return {
 			end
 			local inner = Validator.runPush
 			Validator.runPush = function(run, s)
+				local phase = run.tracker.phase
 				local events = inner(run, s)
 				if #events > 0 then
 					local owner = runOwner[run]
@@ -80,7 +81,10 @@ return {
 						runOwner[run] = owner
 					end
 					for _, e in events do
-						table.insert(vlog, { key = owner, t = ctx.w.now, e = e, x = s.x, z = s.z, fit = if e.type == "rejected" then lastFit else nil })
+						table.insert(
+							vlog,
+							{ key = owner, t = ctx.w.now, e = e, x = s.x, z = s.z, fit = if e.type == "rejected" then lastFit else nil, yaw = phase and phase.airYaw, dur = phase and s.t - phase.t0 }
+						)
 					end
 				end
 				return events
@@ -102,6 +106,8 @@ return {
 							e.air.quality,
 							tostring(e.air.grab)
 						)
+					elseif e.type == "crash" and v.yaw then
+						extra = (" après %.2f s de vol, lacet %.0f°, %s"):format(v.dur, math.deg(v.yaw), if e.serverDetected then "réception jugée par le serveur" else "chute côté joueur")
 					elseif e.reason then
 						extra = (" %s (%s)"):format(tostring(e.reason), tostring(v.fit))
 					elseif e.duration then
@@ -213,6 +219,8 @@ return {
 			pa.jumps, pa.grabAt = { jump1 = true, jump2 = true, jump3 = true }, { jump1 = true, jump2 = true, jump3 = true }
 			pb.jumps, pb.spinAt, pb.grinds = { jump3 = true }, { jump3 = 0.5 }, { box1 = true }
 			pb.noAlign = true -- réception en switch : le corps n'est pas ramené face à la pente
+			-- le changement d'équipement a clos une première session vide : seuls les résultats suivants comptent
+			local fromRes = { [a] = #logs[a].FreestyleResult + 1, [b] = #logs[b].FreestyleResult + 1 }
 			ctx:step("Bruno est en planche", C.charAttr(ctx, b, "GlisseDiscipline") == "snowboard", tostring(C.charAttr(ctx, b, "GlisseDiscipline")))
 			local diag = {}
 			local entered = {}
@@ -254,7 +262,7 @@ return {
 			for _, pl in { a, b } do
 				local e = C.await(ctx, logs[pl].FreestyleResult, function(p)
 					return type(p) == "table"
-				end, fc.idleEndSeconds + 6)
+				end, fc.idleEndSeconds + 6, fromRes[pl])
 				results[pl] = e and e.args[1]
 				ctx:step(("%s : FreestyleResult reçu %d s après la sortie de zone"):format(pl.name, fc.idleEndSeconds), e ~= nil, C.show(e and e.args[1]))
 			end

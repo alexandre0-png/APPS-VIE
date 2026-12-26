@@ -134,7 +134,7 @@ H.test("attendus lus dans la config réelle (pistes, village, remontées, arène
 	H.eq(exp.tracks, n)
 	H.eq(exp.tracks, 18, "18 pistes hors piste d'essai")
 	H.eq(WA.expectedServer(libs, true).tracks, 19, "la piste d'essai ne compte qu'en mode dev")
-	H.eq(exp.buildings, #VillageKit.layout(Village) + 1)
+	H.eq(exp.buildings, #VillageKit.layout(Village))
 	local enabled, pylons, cables = 0, 0, 0
 	for _, l in ipairs(Lifts.list(false)) do
 		if l.enabled then
