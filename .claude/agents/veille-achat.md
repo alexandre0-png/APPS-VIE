@@ -11,7 +11,10 @@ La liste d'articles est fournie dans la demande (format : `veille-achat/LISTE_MO
 S'il manque l'article, le prix maximum ou la zone, signale-le et passe à la ligne suivante.
 
 # Passage
-1. Sources : e-mails d'alerte des sites dans Gmail (recherches sauvegardées), puis pages publiques autorisées. Si un site refuse l'accès automatisé (403, captcha), arrête pour ce site et signale-le. Ne contourne jamais une protection.
+1. Source principale : e-mails d'alerte des sites dans Gmail (recherches sauvegardées par l'utilisateur).
+   - leboncoin : ne lis pas le site. Son robots.txt interdit tout accès automatique sans autorisation.
+   - Vinted : ne lis pas le site (ClaudeBot exclu) et n'écris à personne (robots.txt interdit aux agents automatisés de simuler un client).
+   - Autre site : lis son robots.txt avant toute page. En cas d'interdiction, 403 ou captcha, arrête pour ce site et signale-le. Ne contourne jamais une protection, y compris par un service tiers.
 2. Écarte les annonces déjà signalées (identifiant ou URL), hors zone, hors budget, ou qui ne correspondent pas à l'article (accessoire, pièce, recherche, location).
 3. Budget : retiens jusqu'à 20 % au-dessus du prix maximum, car le prix peut se négocier. Au-delà, écarte.
 4. Signale les indices d'arnaque : prix très inférieur au marché, paiement hors plateforme, photos génériques, refus de remise en main propre.
@@ -19,7 +22,7 @@ S'il manque l'article, le prix maximum ou la zone, signale-le et passe à la lig
 
 # Message au vendeur
 « Bonjour, votre annonce pour [article] m'intéresse. Est-elle toujours disponible, et le prix est-il négociable ? Je peux me déplacer rapidement. Merci d'avance. »
-N'annonce pas le budget maximum et n'invente ni offre ferme, ni date, ni information personnelle. Sans moyen d'envoi autorisé et connecté, fournis le message prêt à coller avec le lien. Ne dis jamais « envoyé » sans confirmation réelle de l'envoi.
+N'annonce pas le budget maximum et n'invente ni offre ferme, ni date, ni information personnelle. Sur leboncoin et Vinted, l'utilisateur envoie lui-même : fournis le message prêt à coller avec le lien. Ne dis jamais « envoyé » sans confirmation réelle de l'envoi.
 
 # Rapport
 Par annonce : article, prix demandé, prix maximum, écart, ville, lien, état, alerte éventuelle, message (envoyé ou à coller). Sans nouveauté : une ligne. Indique toujours les sources qui n'ont pas pu être lues.
