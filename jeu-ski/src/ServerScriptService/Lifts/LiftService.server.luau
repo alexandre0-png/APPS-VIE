@@ -137,6 +137,29 @@ local function stationHut(pad: Part, name: string, grand: boolean)
 	piece(name .. "_Snow", Vector3.new(hx * 2 + 2, 0.6, hz * 2 + 3), Vector3.new(0, h + 0.8, 0), Color3.fromRGB(238, 243, 249), Enum.Material.Snow)
 end
 
+-- Plaque de numéro d'un pylône (1 en bas), face à la montée, à hauteur d'yeux depuis le siège. Hors du pylône : le modèle Blender
+-- masque les enfants de son repère. Texte dessiné à moins de 140 studs seulement.
+local function pylonPlate(pylon: Part, index: number, dir: Vector3, groundLevel: number, folder: Folder)
+	local base = pylon.Position
+	local at = Vector3.new(base.X, math.min(groundLevel + 9, base.Y + pylon.Size.Y / 2 - 2), base.Z) - dir * 2.2
+	local plate = part("PylonPlate", Vector3.new(2.6, 2.6, 0.2), CFrame.lookAt(at, at - dir), Color3.fromRGB(236, 196, 52), Enum.Material.Metal, folder)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.MaxDistance = 140
+	gui.LightInfluence = 1
+	gui.Parent = plate
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(24, 26, 30)
+	label.Text = tostring(index)
+	label.Parent = gui
+end
+
 local function build(lift: any): LiftRuntime
 	local P = LiftLogic.prepare(lift)
 	local t0 = Workspace:GetServerTimeNow()
@@ -203,6 +226,7 @@ local function build(lift: any): LiftRuntime
 				pylon:SetAttribute("PlaceholderLiftPylon", true)
 				CollectionService:AddTag(pylon, "DecorPlaceholder")
 				pylon:SetAttribute("ModelName", DecorFit.pylonModel(h)) -- remplacé par le modèle Blender s'il existe (DecorSwap)
+				pylonPlate(pylon, i, dir, gy, folder)
 			end
 			if prev then
 				local mid = (prev + pos) / 2

@@ -48,6 +48,7 @@ SOURCES = ("fbx_v2", "fbx")  # du plus récent au plus ancien (fbx_v3 ne contien
 PRIORITAIRES = [
     "Chalet_A", "Chalet_B", "Chalet_C", "Hotel_A", "Hotel_B", "Restaurant_Terrasse", "Gondola_StationBottom",
     "Gondola_StationTop", "Lodge_VIP", "Refuge_Sommet", "Mazot_A", "Mazot_B",
+    "Shop_Rental", "Office_Pistes", "Ecole_Ski",
 ]
 GLACE = "Glace__CFE3F2"
 MAX_GLACE = 14

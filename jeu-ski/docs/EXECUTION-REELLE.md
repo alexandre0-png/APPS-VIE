@@ -149,12 +149,10 @@ puis environ 2 700 pièces). `CharacterSpawn.READY_TIMEOUT` valait 60 s : le jou
 en (0, 100, 0), sans sol, puis était replacé au village. Le délai passe à 180 s (correction 5) : le joueur attend le monde et
 apparaît directement au village. La durée réelle dans Roblox reste inconnue (« À vérifier en Studio »).
 
-### Observation incertaine : talus de bord de piste
-
-En abordant en travers le talus gauche de « Sous-Bois » (pente d'environ 63°, position 2771, 240, 2680), le skieur de
-l'émulateur passe sous la surface, tombe, puis le secours « chute dans le vide » le ramène au départ. Le raycast de terrain de
-l'émulateur (champ de hauteur interpolé) n'est pas celui de Roblox (voxels lissés) : ni confirmé ni infirmé. Point de la
-checklist Studio.
+### Talus de bord de piste : levé
+Le premier scénario montrait un skieur passant sous la neige sur un talus à 63° de « Sous-Bois ». `tests/glisse_talus.luau` rejoue la physique
+de glisse sur les 18 pistes (2 endroits, 2 côtés, 60 et 115 studs/s, 20 images/s) : 0 passage sur 144, enfoncement maximal 2 studs pour 3 de
+marge. Le défaut venait du terrain approché de l'émulateur.
 
 ## 5. Limites de l'émulation
 
