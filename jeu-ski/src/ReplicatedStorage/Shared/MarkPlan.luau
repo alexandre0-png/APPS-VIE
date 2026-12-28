@@ -2,6 +2,7 @@
 -- MarkPlan : traces de ski sur les pistes damées (lot 1 photoréalisme). Module PUR (testé sous Lune), déterministe (graine de la piste).
 -- Chaque trace = deux lignes parallèles (écart de carres) qui ondulent doucement sur 80-140 studs, jamais sur un saut, une bosse
 -- ni une zone de neige profonde, toujours dans le ruban damé. Budget borné par piste.
+-- Les traces sont posées LOCALEMENT autour de la caméra par StarterPlayerScripts/World/MarkClient (aucune pièce serveur).
 local MarkPlan = {}
 
 MarkPlan.STEP = 12 -- pas des points d'une ligne (studs)

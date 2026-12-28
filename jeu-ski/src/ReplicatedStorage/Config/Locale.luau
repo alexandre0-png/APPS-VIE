@@ -90,6 +90,16 @@ Locale.Strings["title.freestyler"] = T("Freestyler", "Freestyler", "Freestyler",
 Locale.Strings["title.explorer"] = T("Explorateur", "Explorer", "Explorador", "Entdecker", "Explorador", "Esploratore")
 Locale.Strings["title.s1"] = T("Saison Un", "Season One", "Temporada Uno", "Saison Eins", "Temporada Um", "Stagione Uno")
 Locale.Strings["title.weekly_champion"] = T("Champion de la semaine", "Weekly champion", "Campeón de la semana", "Wochenchampion", "Campeão da semana", "Campione della settimana")
+Locale.Strings["title.elite"] = T("Élite", "Elite", "Élite", "Elite", "Elite", "Élite")
+Locale.Strings["title.trickster"] = T("As des figures", "Trick ace", "As de los trucos", "Trick-Ass", "Ás das manobras", "Asso delle figure")
+Locale.Strings["title.sponsor_cime"] = T("Rider Cime", "Cime rider", "Rider de Cime", "Cime-Fahrer", "Rider Cime", "Rider Cime")
+Locale.Strings["title.sponsor_glacier"] = T("Rider Glacier", "Glacier rider", "Rider de Glacier", "Glacier-Fahrer", "Rider Glacier", "Rider Glacier")
+Locale.Strings["title.sponsor_aurore"] = T("Rider Aurore", "Aurore rider", "Rider de Aurore", "Aurore-Fahrer", "Rider Aurore", "Rider Aurore")
+Locale.Strings["title.aurore_ambassador"] = T("Ambassadeur Aurore", "Aurore ambassador", "Embajador Aurore", "Aurore-Botschafter", "Embaixador Aurore", "Ambasciatore Aurore")
+Locale.Strings["title.apprentice"] = T("Apprenti", "Apprentice", "Aprendiz", "Lehrling", "Aprendiz", "Apprendista")
+Locale.Strings["title.skilled"] = T("Aguerri", "Skilled", "Hábil", "Könner", "Hábil", "Abile")
+Locale.Strings["title.specialist"] = T("Spécialiste", "Specialist", "Especialista", "Spezialist", "Especialista", "Specialista")
+Locale.Strings["title.master"] = T("Maître", "Master", "Maestro", "Meister", "Mestre", "Maestro")
 Locale.Strings["season.s1.name"] = T("Saison 1", "Season 1", "Temporada 1", "Saison 1", "Temporada 1", "Stagione 1")
 -- Repli du client quand une clé de Notify n'existe pas (aucune erreur silencieuse ; la clé manquante est journalisée).
 Locale.Strings["notify.generic"] = T(

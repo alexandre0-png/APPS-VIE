@@ -35,6 +35,7 @@ function DescentModel.normalize(payload: any)
 	return {
 		kind = payload.kind,
 		rewarded = payload.rewarded == true,
+		counted = payload.counted == true, -- valide mais non payée (délai) : comptée pour les missions
 		reputation = count(payload.reputation),
 		record = payload.record == true,
 		cooldownSec = count(payload.cooldownSec),
@@ -127,7 +128,8 @@ function DescentModel.messages(view)
 			table.insert(out, { key = "descent.result.reputation", params = { n = view.reputation } })
 		end
 	elseif view.reason == "cooldown" then
-		table.insert(out, { key = "descent.result.cooldown", params = { s = view.cooldownSec }, sound = "ui_erreur" })
+		-- délai entre deux primes : état normal, sans son ni couleur d'erreur
+		table.insert(out, { key = if view.counted then "descent.result.counted" else "descent.result.cooldown", params = { s = view.cooldownSec } })
 	elseif view.reason then
 		table.insert(out, { key = "descent.result." .. view.reason, sound = "ui_erreur" })
 	end

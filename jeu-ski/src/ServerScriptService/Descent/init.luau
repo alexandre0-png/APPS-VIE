@@ -50,12 +50,22 @@ local function notify(player: Player, payload)
 	deps.router.fire(Names.DescentResult, player, payload)
 end
 
+-- Missions, défi du jour, succès (Missions.report les alimente tous) : toute descente valide compte une fois.
+local function countDescent(player: Player, summary, track)
+	if deps.missions then
+		deps.missions.report(player, "descent_finished", DescentRewards.mission(summary, track, summary.discipline))
+	end
+end
+
 local function onDescent(player: Player, summary, req)
 	local Tracks = require(Config.Tracks)
 	local track = type(summary) == "table" and Tracks.get(summary.trackId) or nil
 	if not req or not track then
 		-- Non récompensable (délai entre deux descentes, durée sous le seuil...) : le joueur en est informé.
 		notify(player, DescentRewards.result(summary, nil, nil))
+		if track and summary.countable == true then
+			countDescent(player, summary, track) -- valide mais non payée (délai) : comptée quand même
+		end
 		return
 	end
 	-- Record : lu avant, enregistré SEULEMENT après un versement réussi (aucun record pour une descente non payée) ;
@@ -75,6 +85,8 @@ local function onDescent(player: Player, summary, req)
 		if deps.missions then
 			deps.missions.report(player, job.event, job.payload)
 		end
+	elseif not res.ok and res.err ~= "too_short" and summary.countable == true then
+		countDescent(player, summary, track) -- versement refusé (Économie) : la descente reste valide
 	end
 end
 

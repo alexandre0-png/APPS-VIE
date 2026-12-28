@@ -380,6 +380,9 @@ function MissionsScreen.render(container: Instance, ctx, env)
 						return
 					end
 					local result = StreakModel.normalizeClaim(if okCall then res else nil)
+					if env and env.onStreakClaimed and (result.ok or result.reason == "already_claimed") then
+						env.onStreakClaimed()
+					end
 					if result.ok then
 						if streak then
 							streak.claimedToday = true -- la réponse serveur confirme la réclamation ; la vue est redemandée juste après

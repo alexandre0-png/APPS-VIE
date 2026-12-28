@@ -24,7 +24,8 @@ local WorldLife = require(Config:WaitForChild("WorldLife")) :: any
 local Arenas = require(Config:WaitForChild("Arenas")) :: any
 local FreestyleZones = require(Config:WaitForChild("FreestyleZones")) :: any
 local DecorModels = require(Config:WaitForChild("DecorModels")) :: any
-local DecorAssets = require(Config:WaitForChild("DecorAssets")) :: any
+local DecorLoad = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DecorLoad")) :: any
+local DecorAssets = DecorLoad.loadable(require(Config:WaitForChild("DecorAssets")) :: any) -- sans les modèles jamais posés (non chargés)
 
 local WorldAudit = {}
 

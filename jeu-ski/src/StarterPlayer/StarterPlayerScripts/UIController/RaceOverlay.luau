@@ -170,7 +170,7 @@ function RaceOverlay.build(ctx, env)
 			local text = nil
 			if freestyle.phase == "lobby" then
 				local s = RaceModel.secondsUntil(freestyle.startsAt, serverNow())
-				text = if s then ctx.t("ui.race.lobby.label", { s = s }) else nil
+				text = if s then ctx.t("ui.race.lobby.label", { s = s }) elseif freestyle.waiting then ctx.t("ui.play.waiting.label", freestyle.waiting) else nil
 			elseif freestyle.phase == "running" and freestyle.round and freestyle.rounds then
 				local s = RaceModel.secondsUntil(freestyle.runEndsAt, serverNow()) or 0
 				if freestyle.liveTotal then
@@ -196,7 +196,7 @@ function RaceOverlay.build(ctx, env)
 		if battle and not state then
 			local text = nil
 			if battle.phase == "queued" then
-				text = ctx.t("ui.battle.queued.label")
+				text = if battle.waiting then ctx.t("ui.play.waiting.label", battle.waiting) else ctx.t("ui.battle.queued.label")
 			elseif battle.phase == "countdown" then
 				local s = RaceModel.secondsUntil(battle.goAt, serverNow())
 				text = if s and s > 0 then ctx.t("ui.race.countdown.label", { s = s }) else ctx.t("ui.race.go.label")
@@ -316,6 +316,11 @@ function RaceOverlay.build(ctx, env)
 			battle = b
 			leave.Visible = true
 			leave:SetAttribute("Mode", "battle")
+		elseif b.phase == "left" then
+			battle = nil -- sortie de la file (délai dépassé) : le motif arrive par Notify
+			leave.Visible = state ~= nil or freestyle ~= nil
+			banner.Visible = false
+			lastText = nil
 		elseif b.phase == "ended" then
 			battle = nil
 			leave.Visible = false

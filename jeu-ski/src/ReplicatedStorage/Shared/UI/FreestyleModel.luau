@@ -14,6 +14,15 @@ local function count(n: any): number?
 	return if isFinite(n) then math.max(0, math.floor(n)) else nil
 end
 
+-- waiting = { count, min } (facultatif, serveur) : joueurs en attente et minimum pour démarrer.
+local function waiting(raw: any)
+	if type(raw) ~= "table" then
+		return nil
+	end
+	local n, min = count(raw.count), count(raw.min)
+	return if n and min and min >= 1 then { count = n, min = min } else nil
+end
+
 -- FreestyleState reçu (non fiable) -> vue ou nil.
 function FreestyleModel.normalizeState(state: any)
 	if type(state) ~= "table" or not PHASES[state.phase] then
@@ -25,6 +34,7 @@ function FreestyleModel.normalizeState(state: any)
 		contestId = if type(state.contestId) == "string" then state.contestId else nil,
 		startsAt = if isFinite(state.startsAt) then state.startsAt else nil,
 		runEndsAt = if isFinite(state.runEndsAt) then state.runEndsAt else nil,
+		waiting = waiting(state.waiting),
 		round = count(state.round),
 		rounds = count(state.rounds),
 		rank = count(state.rank),

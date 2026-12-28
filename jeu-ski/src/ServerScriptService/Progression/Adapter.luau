@@ -76,6 +76,8 @@ function Adapter.missionEvent(req, plan, ctx)
 			trackId = ctx.trackId,
 			score = ctx.score,
 			night = ctx.night,
+			solo = plan.solo == true, -- course solo : aucune place transmise (conditions « ... ou médaille »)
+			medal = ctx.medal, -- médaille du temps officiel, calculée par le serveur (RewardBridge)
 			distance = ctx.distance,
 			durationSec = ctx.durationSec, -- temps validé par le serveur (course communautaire hebdomadaire)
 		}

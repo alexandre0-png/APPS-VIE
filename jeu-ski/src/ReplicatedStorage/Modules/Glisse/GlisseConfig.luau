@@ -679,6 +679,7 @@ GlisseConfig.net = {
 	stateMinInterval = 0.1, -- intervalle mini entre deux envois d'état (le RemoteRouter limite aussi côté serveur)
 	-- Retour au départ (destination imposée par le serveur, voir ServerScriptService.Glisse.GlissePolicy)
 	restartAllowSeconds = 2.0, -- fenêtre de téléportation AntiExploit : aller-retour réseau + 1 échantillon (0,5 s)
+	restartArrivalRadius = 90, -- studs : autour de l'arrivée de sa dernière descente, « Recommencer » renvoie à cette piste
 	restartCooldown = 5, -- délai minimal entre deux retours au départ ; jamais de prolongation d'une fenêtre ouverte
 	restartArriveRadius = 20, -- studs : à la fin de la fenêtre, le joueur doit être près du départ, sinon recalage
 	restartPollInterval = 0.1, -- s : contrôle serveur de l'arrivée pendant la fenêtre

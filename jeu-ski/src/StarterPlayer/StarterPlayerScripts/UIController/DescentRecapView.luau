@@ -14,7 +14,7 @@ local DescentRecapView = {}
 
 local SHOW_SECONDS = 6
 
--- env : { menuOpen() -> boolean, playSound(name) }
+-- env : { menuOpen() -> boolean, playSound(name), onVisible(visible)? (la carte du tutoriel s'efface pendant le récap) }
 function DescentRecapView.build(ctx, env)
 	local gui = W.create("ScreenGui", {
 		Name = "SkiRecap",
@@ -34,6 +34,9 @@ function DescentRecapView.build(ctx, env)
 		current = nil
 		if card then
 			card:Destroy()
+			if env.onVisible then
+				env.onVisible(false)
+			end
 		end
 	end
 
@@ -60,6 +63,9 @@ function DescentRecapView.build(ctx, env)
 			GroupTransparency = if ctx.reduceMotion() then 0 else 1,
 		}, gui)
 		current = group
+		if env.onVisible then
+			env.onVisible(true)
+		end
 		local _, body = W.panel(ctx, group, { variant = "ice", name = "Card", scale = 0.4 * ctx.profile.scale, inset = 0.7 })
 		local column = W.frame(body, { Name = "Column", Size = UDim2.fromScale(1, 1) })
 		W.list(column, true, gap, Enum.HorizontalAlignment.Center)

@@ -102,7 +102,8 @@ function MountainBuilder.buildTerrain(includeDev: boolean): number
 		function(x0, x1, z0, z1)
 			return WorldField.intersects(entries, x0, x1, z0, z1)
 		end,
-		TerrainConfig.Shade
+		TerrainConfig.Shade,
+		TerrainWriter.MATERIALS
 	)
 end
 

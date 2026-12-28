@@ -37,6 +37,14 @@ local RemoteRouter = optional("RemoteRouter")
 local Progression = optional("Progression")
 local FreestyleApi = require(script.Parent.FreestyleApi)
 local AntiExploit = optional("AntiExploit")
+-- Descente en cours et dernière descente (mesures serveur) : piste visée par « Recommencer ». Absent : piste sous le joueur.
+local DescentApi: any = nil
+do
+	local ok, mod = pcall(function()
+		return require(script.Parent.DescentApi)
+	end)
+	DescentApi = if ok and type(mod) == "table" then mod else nil
+end
 
 -- Groupes de collision (matrice dans GlissePolicy.collisions)
 local okGroup = pcall(function()
@@ -84,14 +92,16 @@ local function canEnter(player: Player?, trackId: any): boolean
 	return ok and type(res) == "table" and res.ok == true
 end
 
-local function startCFrame(near: Vector3?, player: Player?): CFrame?
-	-- 1. Piste Montagne : plateforme taguée TrackSpawn (la plus proche, ACCESSIBLE au joueur), regard vers sa porte
-	local best, bestD = nil, math.huge
+-- `preferred` : pistes à essayer d'abord, dans l'ordre (GlisseZones.restartOrder) ; à défaut, le départ le plus proche.
+local function startCFrame(near: Vector3?, player: Player?, preferred: { string }): CFrame?
+	-- 1. Piste Montagne : plateforme taguée TrackSpawn (ACCESSIBLE au joueur), regard vers sa porte
+	local best, bestRank, bestD = nil, math.huge, math.huge
 	for _, pad in CollectionService:GetTagged(Config.tracks.spawnTag) do
 		if pad:IsA("BasePart") and pad:IsDescendantOf(Workspace) and canEnter(player, pad:GetAttribute(Config.tracks.trackIdAttr)) then
 			local d = if near then (pad.Position - near).Magnitude else 0
-			if d < bestD then
-				best, bestD = pad, d
+			local rank = table.find(preferred, pad:GetAttribute(Config.tracks.trackIdAttr) :: any) or math.huge
+			if rank < bestRank or (rank == bestRank and d < bestD) then
+				best, bestRank, bestD = pad, rank, d
 			end
 		end
 	end
@@ -291,12 +301,30 @@ local function deny(player: Player, reason: string?, st: any)
 	end
 end
 
+-- Pistes visées par « Recommencer », dans l'ordre : descente en cours, dernière descente (si le joueur y est encore), piste sous
+-- lui. Mesures serveur (DescentApi, position répliquée) ; le client ne choisit rien.
+local function restartTracks(player: Player, character: Model?, root: BasePart?, inVoid: boolean): { string }
+	if not trackArea or not character or not root then
+		return {}
+	end
+	local live = DescentApi and DescentApi.getLive(player)
+	local feet = root.Position - Vector3.new(0, rootOffsetOf(character), 0)
+	return Zones.restartOrder(trackArea, {
+		current = live and live.trackId,
+		last = DescentApi and DescentApi.lastTrack(player),
+		x = feet.X,
+		y = feet.Y,
+		z = feet.Z,
+		inVoid = inVoid,
+	})
+end
+
 local function onRestart(player: Player)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local target = startCFrame(root and root.Position, player)
 	local st = restartStateOf(player)
 	local info = restartInfo(player, character)
+	local target = startCFrame(root and root.Position, player, restartTracks(player, character, root, info.inVoid))
 	info.hasStart = target ~= nil
 	local ok, why, token = Policy.requestRestart(st, os.clock(), info, Config.net)
 	if not ok or not target or not character or not token then

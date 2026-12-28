@@ -5,7 +5,8 @@
 local LoadingModel = {}
 
 export type Config = {
-	MaxSeconds: number,
+	MaxSeconds: number, -- images et profil
+	WorldMaxSeconds: number, -- monde
 	MinSeconds: number,
 	Weights: { assets: number, world: number, profile: number },
 	TipSeconds: number,
@@ -92,9 +93,10 @@ function LoadingModel.ready(m: Model): boolean
 end
 
 -- Sortie : "ready" (tout est chargé et l'affichage minimal écoulé, barre pleine) ou "timeout" (sortie forcée), sinon nil.
+-- Monde pas encore construit : on attend jusqu'à WorldMaxSeconds ; monde prêt : images et profil n'ont que MaxSeconds.
 function LoadingModel.exitReason(m: Model, now: number): string?
 	local elapsed = now - m.startedAt
-	if elapsed >= m.cfg.MaxSeconds then
+	if elapsed >= (if m.worldLoaded then m.cfg.MaxSeconds else m.cfg.WorldMaxSeconds) then
 		return "timeout"
 	end
 	if LoadingModel.ready(m) and elapsed >= m.cfg.MinSeconds and m.shown >= 0.999 then
@@ -103,9 +105,11 @@ function LoadingModel.exitReason(m: Model, now: number): string?
 	return nil
 end
 
--- Phase affichée (clé de texte) : assets -> world -> profile -> ready.
-function LoadingModel.phase(m: Model): string
-	if not (m.assetsFinished or m.assetsTotal == 0) then
+-- Phase affichée (clé de texte) : assets -> world -> profile -> ready. Au-delà de MaxSeconds, seul le monde retient encore l'écran.
+function LoadingModel.phase(m: Model, now: number?): string
+	if not m.worldLoaded and now and now - m.startedAt >= m.cfg.MaxSeconds then
+		return "world"
+	elseif not (m.assetsFinished or m.assetsTotal == 0) then
 		return "assets"
 	elseif not m.worldLoaded then
 		return "world"

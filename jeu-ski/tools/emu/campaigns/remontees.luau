@@ -20,6 +20,8 @@ return {
 		local a = ctx:join(2401, "Alice")
 		local b = ctx:join(2402, "Bruno")
 		local n = ctx:join(2403, "Nina") -- débutante, aucune licence
+		Pistes.seedProfile(ctx, 2404, ProgCfg.totalXpForLevel(3), 0)
+		local p3 = ctx:join(2404, "Paul") -- niveau 3 : licence « park » seulement
 		ctx:ready()
 		local lifts = {}
 		for _, def in ctx:smod("ReplicatedStorage", "Config", "Lifts").list(false) do
@@ -28,7 +30,7 @@ return {
 			end
 		end
 		local ends = {}
-		for _, pl in { a, b, n } do
+		for _, pl in { a, b, n, p3 } do
 			ends[pl] = ctx:listen(pl, "LiftEnd")
 		end
 
@@ -122,10 +124,33 @@ return {
 
 		J.section(ctx, "licence", "débutante refusée proprement sur chaque remontée à licence", function()
 			for _, def in lifts do
-				if def.license or def.gateTrack then
+				if def.license or def.anyLicense or def.gateTrack then
 					local before = #ends[n]
 					board(n, def, "Nina, " .. def.id)
 					ctx:step(def.id .. " : refus « licence », aucun siège réservé", not onLift(n) and #ends[n] > before and lastEnd(n) == "licence", lastEnd(n))
+					local expected = ctx:smod("ServerScriptService", "Progression").liftMinLevel(def)
+					local shown = I.GetAttribute(n.peer.localPlayer, "LiftDeniedMinLevel")
+					ctx:step(def.id .. " : niveau minimal réel publié", type(shown) == "number" and shown == expected, tostring(shown))
+					if def.id == "telecabine_village" then
+						ctx:step("télécabine : niveau 3 affiché", shown == 3, tostring(shown))
+					end
+				end
+			end
+		end)
+
+		J.section(ctx, "parc", "niveau 3 : télécabine puis télésiège du snowpark ; télésiège des bleues toujours refusé", function()
+			for _, id in { "telecabine_village", "telesiege_park", "telesiege_melezes" } do
+				local def = ctx:smod("ReplicatedStorage", "Config", "Lifts").get(id)
+				board(p3, def, "Paul, " .. id)
+				if id == "telesiege_melezes" then
+					ctx:step(id .. " : refusé au niveau 3, niveau 5 publié", not onLift(p3) and I.GetAttribute(p3.peer.localPlayer, "LiftDeniedMinLevel") == 5)
+				else
+					ctx:step(id .. " : siège réservé au niveau 3", onLift(p3), lastEnd(p3))
+					ctx:waitFor(function()
+						return not onLift(p3)
+					end, rideTime(def) * 1.6 + 60)
+					ctx:run(2)
+					ctx:step(id .. " : arrivé", lastEnd(p3) == "arrived", lastEnd(p3))
 				end
 			end
 		end)

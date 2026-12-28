@@ -14,6 +14,7 @@ H.test("config : poids = 1, durées cohérentes, 6 ambiances avec palette compl�
 	H.ok(math.abs(w.assets + w.world + w.profile - 1) < 1e-9, "somme des poids")
 	H.ok(cfg.MaxSeconds >= 10 and cfg.MaxSeconds <= 20, "sortie forcée ~15 s")
 	H.ok(cfg.MinSeconds < cfg.MaxSeconds)
+	H.ok(cfg.WorldMaxSeconds >= 180 and cfg.WorldMaxSeconds <= 190, "borne du monde ~185 s")
 	H.ok(cfg.FadeSeconds > 0 and cfg.TipSeconds > cfg.TipFadeSeconds * 2)
 	for _, step in Ambiences.Rotation do
 		local pal = cfg.Palettes[step.id]
@@ -101,6 +102,13 @@ H.test("sortie : minimale respectée, sortie forcée à MaxSeconds, jamais d'att
 	-- profil jamais reçu : timeout forcé
 	local slow = LoadingModel.new(cfg, 0)
 	LoadingModel.setAssets(slow, 3, 10)
+	H.eq(LoadingModel.exitReason(slow, cfg.MaxSeconds), nil, "monde pas prêt : l'écran reste")
+	H.eq(LoadingModel.phase(slow, cfg.MaxSeconds - 1), "assets")
+	H.eq(LoadingModel.phase(slow, cfg.MaxSeconds), "world", "La station se prépare")
+	H.eq(LoadingModel.exitReason(slow, cfg.WorldMaxSeconds - 0.01), nil)
+	H.eq(LoadingModel.exitReason(slow, cfg.WorldMaxSeconds), "timeout")
+	-- monde prêt : images et profil n'ont que MaxSeconds
+	LoadingModel.setWorld(slow, true)
 	H.eq(LoadingModel.exitReason(slow, cfg.MaxSeconds - 0.01), nil)
 	H.eq(LoadingModel.exitReason(slow, cfg.MaxSeconds), "timeout")
 	H.eq(LoadingModel.exitReason(slow, 1e9), "timeout")

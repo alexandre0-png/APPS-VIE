@@ -61,9 +61,6 @@ local function applyQuality(values: { [string]: any }): { [string]: any }
 	player:SetAttribute("Ski_Quality", effective)
 	local profile = UI.Quality[effective]
 	if profile then
-		pcall(function()
-			settings().Rendering.QualityLevel = Enum.QualityLevel[string.format("Level%02d", profile.renderLevel)]
-		end)
 		Lighting.GlobalShadows = profile.shadows
 	end
 	return eff

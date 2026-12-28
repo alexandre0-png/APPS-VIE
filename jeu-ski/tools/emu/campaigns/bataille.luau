@@ -126,6 +126,9 @@ return {
 				ctx:step(("%s : inscrit en file (BattleState queued, mode ffa)"):format(pl.name), e ~= nil and e.args[1].mode == "ffa", C.show(e and e.args[1]))
 				ctx:step(("%s : activité « battle » réservée"):format(pl.name), C.activityOf(ctx, pl) == "battle", tostring(C.activityOf(ctx, pl)))
 			end
+			local wq = logs[a].BattleState[#logs[a].BattleState]
+			local waiting = wq and wq.args[1].waiting
+			ctx:step("Alice voit 2 joueurs sur " .. rules.minPlayers, type(waiting) == "table" and waiting.count == 2 and waiting.min == rules.minPlayers, C.show(wq and wq.args[1]))
 			-- tir en file d'attente : refusé par le serveur
 			ctx:fire(a, "ThrowSnowball", Vector3.new(0, 0.3, 1).Unit, 0.5)
 			ctx:run(1)
@@ -153,6 +156,18 @@ return {
 			ctx:run(1)
 			ctx:step("Bruno sort de la file : activité libérée", C.activityOf(ctx, b) == nil, tostring(C.activityOf(ctx, b)))
 			ctx:step("Alice toujours en file", C.activityOf(ctx, a) == "battle")
+			-- seule jusqu'au délai : sortie automatique avec son motif, message et activité libérée
+			local from, fromN = #logs[a].BattleState + 1, #logs[a].Notify + 1
+			local out = C.await(ctx, logs[a].BattleState, isPhase("left"), Cfg.QueueTimeoutSeconds + 5, from)
+			ctx:step(
+				("Alice sortie de la file après %d s, motif not_enough_players"):format(Cfg.QueueTimeoutSeconds),
+				out ~= nil and out.args[1].reason == "not_enough_players",
+				C.show(out and out.args[1])
+			)
+			ctx:run(1)
+			ctx:step("message proposant une autre activité, activité libérée", C.find(logs[a].Notify, function(k)
+				return k == "battle.queue.timeout"
+			end, fromN) ~= nil and C.activityOf(ctx, a) == nil)
 		end)
 
 		local c = ctx:join(1003, "Chloé")
@@ -175,6 +190,7 @@ return {
 				wallet0[pl] = C.wallet(ctx, pl)
 				matchFrom[pl] = { state = #logs[pl].BattleState + 1, ev = #logs[pl].BattleEvent + 1 }
 			end
+			ctx:fire(a, "BattleJoin", "ffa")
 			ctx:fire(b, "BattleJoin", "ffa")
 			ctx:fire(c, "BattleJoin", "ffa")
 			ctx:fire(d, "BattleJoin", "ffa")

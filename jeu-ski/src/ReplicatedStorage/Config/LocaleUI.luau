@@ -123,14 +123,30 @@ k(
 	"Termina a tua primeira descida.",
 	"Completa la tua prima discesa."
 )
-k("ach.descents_50.title", "Habitué", "Regular", "Habitual", "Stammgast", "Habitual", "Habitué")
+k("ach.descents_50.title", "Habitué", "Regular", "Habitual", "Stammgast", "Habitual", "Assiduo")
 k("ach.descents_50.desc", "Termine 50 descentes.", "Finish 50 descents.", "Termina 50 descensos.", "Beende 50 Abfahrten.", "Termina 50 descidas.", "Completa 50 discese.")
 k("ach.descents_250.title", "Légende locale", "Local legend", "Leyenda local", "Lokale Legende", "Lenda local", "Leggenda locale")
 k("ach.descents_250.desc", "Termine 250 descentes.", "Finish 250 descents.", "Termina 250 descensos.", "Beende 250 Abfahrten.", "Termina 250 descidas.", "Completa 250 discese.")
 k("ach.first_race_win.title", "Premier succès en course", "First race win", "Primera victoria", "Erster Rennsieg", "Primeira vitória", "Prima vittoria")
-k("ach.first_race_win.desc", "Gagne une course.", "Win a race.", "Gana una carrera.", "Gewinne ein Rennen.", "Vence uma corrida.", "Vinci una gara.")
+k(
+	"ach.first_race_win.desc",
+	"Gagne une course, ou décroche l'or en solo.",
+	"Win a race, or take gold solo.",
+	"Gana una carrera o logra el oro en solitario.",
+	"Gewinne ein Rennen oder hole solo Gold.",
+	"Vence uma corrida ou ganha o ouro a solo.",
+	"Vinci una gara o conquista l'oro in solo."
+)
 k("ach.podium_10.title", "Habitué du podium", "Podium regular", "Habitual del podio", "Podium-Stammgast", "Habitual do pódio", "Habitué del podio")
-k("ach.podium_10.desc", "Monte 10 fois sur le podium.", "Reach the podium 10 times.", "Sube al podio 10 veces.", "Erreiche das Podium 10 Mal.", "Chega ao pódio 10 vezes.", "Sali sul podio 10 volte.")
+k(
+	"ach.podium_10.desc",
+	"10 fois : podium, ou argent en solo.",
+	"10 times: podium, or silver solo.",
+	"10 veces: podio, o plata en solitario.",
+	"10 Mal: Podium oder solo Silber.",
+	"10 vezes: pódio, ou prata a solo.",
+	"10 volte: podio, o argento in solo."
+)
 k("ach.first_freestyle_combo.title", "Premier gros combo", "First big combo", "Primer gran combo", "Erste große Kombo", "Primeiro grande combo", "Prima grande combo")
 k(
 	"ach.first_freestyle_combo.desc",
@@ -204,12 +220,12 @@ k("ach.career_level_30.desc", "Atteins le niveau 30.", "Reach level 30.", "Alcan
 k("ach.battle_win_5.title", "Champion de la bataille", "Snowball champion", "Campeón de bolas de nieve", "Schneeball-Champion", "Campeão das bolas de neve", "Campione di palle di neve")
 k(
 	"ach.battle_win_5.desc",
-	"Gagne 5 batailles de neige.",
-	"Win 5 snowball battles.",
-	"Gana 5 batallas de nieve.",
-	"Gewinne 5 Schneeballschlachten.",
-	"Vence 5 batalhas de neve.",
-	"Vinci 5 battaglie di neve."
+	"Gagne 5 batailles de neige (3 joueurs minimum).",
+	"Win 5 snowball battles (3 players minimum).",
+	"Gana 5 batallas de nieve (mínimo 3 jugadores).",
+	"Gewinne 5 Schneeballschlachten (ab 3 Spielern).",
+	"Vence 5 batalhas de neve (mínimo 3 jogadores).",
+	"Vinci 5 battaglie di neve (minimo 3 giocatori)."
 )
 k("ach.slalom_20.title", "Gardien des portes", "Gate keeper", "Guardián de las puertas", "Torwächter", "Guardião das portas", "Custode dei paletti")
 k("ach.slalom_20.desc", "Termine 20 slaloms.", "Finish 20 slaloms.", "Termina 20 eslálones.", "Beende 20 Slaloms.", "Termina 20 slaloms.", "Completa 20 slalom.")
@@ -283,7 +299,7 @@ k("ui.settings.tutorial_replay.btn", "Revoir le tutoriel", "Replay tutorial", "R
 -- Commandes tactiles (utilisées dans les indices du tutoriel) -------------------------------------
 k("ui.input.touch_accelerate.label", "Joystick vers le haut", "Joystick up", "Joystick arriba", "Joystick nach oben", "Joystick para cima", "Joystick in alto")
 k("ui.input.touch_turn.label", "Joystick gauche/droite", "Joystick left/right", "Joystick izq./der.", "Joystick links/rechts", "Joystick esq./dir.", "Joystick sinistra/destra")
-k("ui.input.touch_brake.label", "Bouton Frein", "Brake button", "Botón de freno", "Bremsknopf", "Botão de travão", "Pulsante freno")
+k("ui.input.touch_brake.label", "Joystick vers le bas", "Joystick down", "Joystick abajo", "Joystick nach unten", "Joystick para baixo", "Joystick in basso")
 k("ui.input.touch_jump.label", "Bouton Saut", "Jump button", "Botón de salto", "Sprungknopf", "Botão de salto", "Pulsante salto")
 
 -- Tutoriel : chrome -------------------------------------------------------------------------------
@@ -333,25 +349,35 @@ k(
 	"Escolhe a tua disciplina. Podes mudá-la mais tarde.",
 	"Scegli la tua disciplina. Potrai cambiarla più tardi."
 )
-k("ui.tuto.equipment.title", "Ton équipement", "Your equipment", "Tu equipo", "Deine Ausrüstung", "O teu equipamento", "La tua attrezzatura")
+k("ui.tuto.go_lift.title", "Rejoindre Le Petit Pas", "Go to First Steps", "Ve a Primeros Pasos", "Zu Erste Schritte", "Ir a Primeiros Passos", "Raggiungi Primi Passi")
 k(
-	"ui.tuto.equipment.body",
-	"Ton matériel de départ est gratuit. Tu en débloqueras d'autre en jouant.",
-	"Your starter gear is free. You will unlock more by playing.",
-	"Tu equipo inicial es gratis. Desbloquearás más jugando.",
-	"Deine Startausrüstung ist kostenlos. Weitere schaltest du durchs Spielen frei.",
-	"O teu equipamento inicial é grátis. Vais desbloquear mais ao jogar.",
-	"L'attrezzatura iniziale è gratuita. Ne sbloccherai altra giocando."
+	"ui.tuto.go_lift.body",
+	"Suis la flèche en haut de l'écran jusqu'au tapis des débutants, au sud-ouest du village.",
+	"Follow the arrow at the top of the screen to the beginners' carpet, south-west of the village.",
+	"Sigue la flecha de arriba hasta la cinta de principiantes, al suroeste del pueblo.",
+	"Folge dem Pfeil oben im Bild zum Zauberteppich für Anfänger, südwestlich des Dorfs.",
+	"Segue a seta no topo do ecrã até ao tapete dos principiantes, a sudoeste da aldeia.",
+	"Segui la freccia in alto fino al tappeto dei principianti, a sud-ovest del villaggio."
+)
+k("ui.tuto.ride_lift.title", "Prendre le tapis", "Ride the carpet", "Sube a la cinta", "Mit dem Teppich hinauf", "Apanhar o tapete", "Prendi il tappeto")
+k(
+	"ui.tuto.ride_lift.body",
+	"Approche-toi du tapis et choisis « Monter ». Il te dépose en haut de la piste verte.",
+	'Walk up to the carpet and choose "Board". It takes you to the top of the green run.',
+	"Acércate a la cinta y elige «Subir». Te deja en lo alto de la pista verde.",
+	"Geh zum Teppich und wähle „Einsteigen“. Er bringt dich an den Start der grünen Piste.",
+	"Aproxima-te do tapete e escolhe «Embarcar». Deixa-te no topo da pista verde.",
+	"Avvicinati al tappeto e scegli «Sali». Ti porta in cima alla pista verde."
 )
 k("ui.tuto.accelerate.title", "Accélérer", "Accelerate", "Acelerar", "Beschleunigen", "Acelerar", "Accelerare")
 k(
 	"ui.tuto.accelerate.body",
-	"Pousse pour prendre de la vitesse sur la pente.",
-	"Push to pick up speed on the slope.",
-	"Empuja para ganar velocidad en la pendiente.",
-	"Stoße dich ab, um am Hang Tempo aufzunehmen.",
-	"Empurra para ganhares velocidade na encosta.",
-	"Spingi per prendere velocità sul pendio."
+	"En haut du tapis, la piste est à gauche. Pousse pour prendre de la vitesse sur la pente.",
+	"At the top of the carpet, the run is on your left. Push to pick up speed on the slope.",
+	"Al final de la cinta, la pista está a la izquierda. Empuja para ganar velocidad.",
+	"Oben am Teppich liegt die Piste links. Stoße dich ab, um am Hang Tempo aufzunehmen.",
+	"No topo do tapete, a pista fica à esquerda. Empurra para ganhares velocidade.",
+	"In cima al tappeto, la pista è a sinistra. Spingi per prendere velocità sul pendio."
 )
 k("ui.tuto.turn.title", "Tourner", "Turn", "Girar", "Kurven", "Virar", "Curvare")
 k(
@@ -373,6 +399,16 @@ k(
 	"Trava antes das curvas fechadas para controlares a velocidade.",
 	"Frena prima delle curve strette per controllare la velocità."
 )
+k("ui.tuto.finish_run.title", "Finir la descente", "Finish the run", "Termina el descenso", "Abfahrt beenden", "Terminar a descida", "Finisci la discesa")
+k(
+	"ui.tuto.finish_run.body",
+	"Descends jusqu'en bas de la piste : ta première descente sera comptée.",
+	"Ride to the bottom of the run: your first descent will count.",
+	"Baja hasta el final de la pista: contará tu primer descenso.",
+	"Fahre bis ganz nach unten: Deine erste Abfahrt wird gezählt.",
+	"Desce até ao fundo da pista: a tua primeira descida vai contar.",
+	"Scendi fino in fondo alla pista: la tua prima discesa verrà contata."
+)
 k("ui.tuto.jump.title", "Sauter", "Jump", "Saltar", "Springen", "Saltar", "Saltare")
 k(
 	"ui.tuto.jump.body",
@@ -383,35 +419,15 @@ k(
 	"Salta lombas e rampas e mantém o equilíbrio na aterragem.",
 	"Salta dossi e trampolini e mantieni l'equilibrio all'atterraggio."
 )
-k("ui.tuto.first_run.title", "Première piste", "First run", "Primera pista", "Erste Abfahrt", "Primeira pista", "Prima pista")
+k("ui.tuto.compete.title", "Défier les autres", "Take on others", "Reta a los demás", "Andere herausfordern", "Desafiar os outros", "Sfida gli altri")
 k(
-	"ui.tuto.first_run.body",
-	"Prends la piste d'essai et descends jusqu'en bas pour trouver ton rythme.",
-	"Take the test slope and ride to the bottom to find your rhythm.",
-	"Toma la pista de prueba y baja hasta el final para encontrar tu ritmo.",
-	"Nimm die Testpiste und fahre ins Tal, um deinen Rhythmus zu finden.",
-	"Apanha a pista de teste e desce até ao fim para encontrares o teu ritmo.",
-	"Prendi la pista di prova e scendi fino in fondo per trovare il ritmo."
-)
-k("ui.tuto.race.title", "Les courses", "Races", "Carreras", "Rennen", "Corridas", "Gare")
-k(
-	"ui.tuto.race.body",
-	"En course, ton temps est chronométré et tu es classé. Franchis chaque point de contrôle.",
-	"In a race you are timed and ranked. Pass every checkpoint.",
-	"En carrera te cronometran y te clasifican. Pasa por cada control.",
-	"Im Rennen wirst du gestoppt und platziert. Passiere jeden Kontrollpunkt.",
-	"Numa corrida és cronometrado e classificado. Passa por todos os pontos de controlo.",
-	"In gara sei cronometrato e classificato. Supera ogni checkpoint."
-)
-k("ui.tuto.battle.title", "Bataille de neige", "Snow battle", "Batalla de nieve", "Schneeballschlacht", "Batalha de neve", "Battaglia di neve")
-k(
-	"ui.tuto.battle.body",
-	"Affronte d'autres joueurs en lançant des boules de neige dans une arène.",
-	"Face other players by throwing snowballs in an arena.",
-	"Enfréntate a otros jugadores lanzando bolas de nieve en una arena.",
-	"Tritt in einer Arena mit Schneebällen gegen andere Spieler an.",
-	"Enfrenta outros jogadores a lançar bolas de neve numa arena.",
-	"Sfida altri giocatori lanciando palle di neve in un'arena."
+	"ui.tuto.compete.body",
+	"Courses, batailles de neige et freestyle se lancent depuis le menu, écran Jouer. Le contre-la-montre se joue seul.",
+	"Races, snow battles and freestyle start from the menu, Play screen. Time trials can be played solo.",
+	"Carreras, batallas de nieve y freestyle se inician en el menú, pantalla Jugar. La contrarreloj se juega en solitario.",
+	"Rennen, Schneeballschlachten und Freestyle startest du im Menü unter „Spielen“. Zeitfahren geht auch allein.",
+	"Corridas, batalhas de neve e freestyle começam no menu, ecrã Jogar. O contrarrelógio joga-se sozinho.",
+	"Gare, battaglie di neve e freestyle si avviano dal menu, schermata Gioca. La cronometro si gioca da soli."
 )
 k("ui.tuto.map.title", "La carte", "The map", "El mapa", "Die Karte", "O mapa", "La mappa")
 k(
@@ -426,39 +442,39 @@ k(
 k("ui.tuto.missions_shop.title", "Missions et boutique", "Missions and shop", "Misiones y tienda", "Missionen und Shop", "Missões e loja", "Missioni e negozio")
 k(
 	"ui.tuto.missions_shop.body",
-	"Les missions te donnent des objectifs. La boutique propose du matériel et des cosmétiques.",
-	"Missions give you goals. The shop offers gear and cosmetics.",
-	"Las misiones te dan objetivos. La tienda ofrece equipo y cosméticos.",
-	"Missionen geben dir Ziele. Der Shop bietet Ausrüstung und Kosmetik.",
-	"As missões dão-te objetivos. A loja oferece equipamento e cosméticos.",
-	"Le missioni ti danno obiettivi. Il negozio offre attrezzatura e cosmetici."
+	"Les missions te donnent des objectifs. Ton matériel de départ est gratuit ; tu en débloqueras d'autres en jouant.",
+	"Missions give you goals. Your starter gear is free; you will unlock more by playing.",
+	"Las misiones te dan objetivos. Tu equipo inicial es gratis; desbloquearás más jugando.",
+	"Missionen geben dir Ziele. Deine Startausrüstung ist kostenlos; weitere schaltest du durchs Spielen frei.",
+	"As missões dão-te objetivos. O teu equipamento inicial é grátis; vais desbloquear mais ao jogar.",
+	"Le missioni ti danno obiettivi. L'attrezzatura iniziale è gratuita; ne sbloccherai altra giocando."
 )
 
 -- Missions (titres des missions de Config/Missions, rangs, sponsors) ------------------------------
 k("mission.daily.descents_3.title", "Faire 3 descentes", "Complete 3 descents", "Haz 3 descensos", "3 Abfahrten schaffen", "Faz 3 descidas", "Fai 3 discese")
 k("mission.daily.race_2.title", "Terminer 2 courses", "Finish 2 races", "Termina 2 carreras", "2 Rennen beenden", "Termina 2 corridas", "Termina 2 gare")
-k("mission.daily.race_podium.title", "Monter sur un podium", "Reach a podium", "Sube a un podio", "Aufs Podium kommen", "Sobe a um pódio", "Sali su un podio")
+k("mission.daily.race_podium.title", "Podium ou argent en solo", "Podium or solo silver", "Podio o plata en solitario", "Podium oder Solo-Silber", "Pódio ou prata a solo", "Podio o argento in solo")
 k(
 	"mission.daily.slalom_clean.title",
-	"Slalom sans porte manquée",
-	"Slalom with no missed gate",
-	"Slalom sin fallar puertas",
-	"Slalom ohne verpasstes Tor",
-	"Slalom sem falhar portas",
-	"Slalom senza porte saltate"
+	"2 slaloms podium ou argent",
+	"2 slaloms: podium/silver",
+	"2 eslalon: podio o plata",
+	"2 Slaloms: Podium/Silber",
+	"2 slaloms: pódio ou prata",
+	"2 slalom: podio o argento"
 )
 k("mission.daily.freestyle_score.title", "Marquer en freestyle", "Score in freestyle", "Puntúa en freestyle", "Im Freestyle punkten", "Pontua em freestyle", "Fai punti nel freestyle")
 k("mission.daily.tricks_10.title", "Réussir 10 figures", "Land 10 tricks", "Realiza 10 trucos", "10 Tricks landen", "Faz 10 manobras", "Esegui 10 figure")
 k("mission.daily.lifts_5.title", "Prendre 5 remontées", "Ride 5 lifts", "Usa 5 remontes", "5 Lifte nehmen", "Usa 5 remontes", "Prendi 5 impianti")
-k("mission.daily.battle_win.title", "Gagner une bataille", "Win a snow battle", "Gana una batalla", "Eine Schlacht gewinnen", "Ganha uma batalha", "Vinci una battaglia")
+k("mission.daily.distance_8km.title", "Parcourir 8 km", "Ride 8 km", "Recorre 8 km", "8 km zurücklegen", "Percorre 8 km", "Percorri 8 km")
 k("mission.weekly.races_15.title", "Terminer 15 courses", "Finish 15 races", "Termina 15 carreras", "15 Rennen beenden", "Termina 15 corridas", "Termina 15 gare")
-k("mission.weekly.podiums_5.title", "Faire 5 podiums", "Reach 5 podiums", "Logra 5 podios", "5 Podiumsplätze", "Alcança 5 pódios", "Ottieni 5 podi")
-k("mission.weekly.battles_5.title", "Faire 5 batailles", "Play 5 snow battles", "Juega 5 batallas", "5 Schlachten spielen", "Joga 5 batalhas", "Gioca 5 battaglie")
+k("mission.weekly.podiums_5.title", "5 podiums ou argents solo", "5 podiums or solo silvers", "5 podios o platas solo", "5x Podium o. Solo-Silber", "5 pódios ou pratas solo", "5 podi o argenti solo")
+k("mission.weekly.tricks_100.title", "Réussir 100 figures", "Land 100 tricks", "Realiza 100 trucos", "100 Tricks landen", "Faz 100 manobras", "Esegui 100 figure")
 k("mission.weekly.distance_20km.title", "Parcourir 20 km", "Ride 20 km", "Recorre 20 km", "20 km zurücklegen", "Percorre 20 km", "Percorri 20 km")
 k("mission.weekly.lifts_25.title", "Prendre 25 remontées", "Ride 25 lifts", "Toma 25 remontes", "25 Lifte nehmen", "Apanha 25 telecadeiras", "Prendi 25 impianti")
 k("mission.weekly.freestyle_5.title", "5 sessions freestyle", "5 freestyle sessions", "5 sesiones freestyle", "5 Freestyle-Runs", "5 sessões freestyle", "5 sessioni freestyle")
-k("mission.career.first_win.title", "Première victoire", "First win", "Primera victoria", "Erster Sieg", "Primeira vitória", "Prima vittoria")
-k("mission.career.black_clear.title", "Dompter une piste noire", "Clear a black run", "Domina una pista negra", "Schwarze Piste meistern", "Domina uma pista preta", "Domina una pista nera")
+k("mission.career.first_win.title", "Victoire ou or en solo", "Win or solo gold", "Victoria u oro solo", "Sieg oder Solo-Gold", "Vitória ou ouro a solo", "Vittoria o oro in solo")
+k("mission.career.black_clear.title", "Noire : podium ou argent", "Black: podium or silver", "Negra: podio o plata", "Schwarz: Podium/Silber", "Preta: pódio ou prata", "Nera: podio o argento")
 k("mission.career.explorer_9.title", "Explorateur : 9 lieux", "Explorer: 9 places", "Explorador: 9 lugares", "Entdecker: 9 Orte", "Explorador: 9 locais", "Esploratore: 9 luoghi")
 k("mission.career.tricks_500.title", "500 figures réussies", "Land 500 tricks", "500 trucos realizados", "500 Tricks gelandet", "500 manobras feitas", "500 figure eseguite")
 k("mission.career.rank_amateur.title", "Atteindre le rang Amateur", "Reach Amateur rank", "Rango Aficionado", "Rang Amateur erreichen", "Alcança o rank Amador", "Raggiungi il rango Amatore")
@@ -475,7 +491,7 @@ k("mission.career.rank_expert.title", "Atteindre le rang Expert", "Reach Expert 
 k("mission.career.rank_champion.title", "Atteindre le rang Champion", "Reach Champion rank", "Alcanza el rango Campeón", "Rang Champion erreichen", "Alcança o rank Campeão", "Rango Campione")
 k("mission.career.rank_elite.title", "Atteindre le rang Élite", "Reach Elite rank", "Alcanza el rango Élite", "Rang Elite erreichen", "Alcança o rank Elite", "Raggiungi il rango Élite")
 k("mission.sponsor.cime.intro.title", "Cime : premier défi", "Cime: first challenge", "Cime: primer reto", "Cime: erste Aufgabe", "Cime: primeiro desafio", "Cime: prima sfida")
-k("mission.sponsor.cime.pro.title", "Cime : défi pro", "Cime: pro challenge", "Cime: reto pro", "Cime: Profi-Aufgabe", "Cime: desafio pro", "Cime: sfida pro")
+k("mission.sponsor.cime.pro.title", "Cime : podium ou argent", "Cime: podium or silver", "Cime: podio o plata", "Cime: Podium oder Silber", "Cime: pódio ou prata", "Cime: podio o argento")
 k("mission.sponsor.glacier.intro.title", "Glacier : premier défi", "Glacier: first challenge", "Glacier: primer reto", "Glacier: erste Aufgabe", "Glacier: primeiro desafio", "Glacier: prima sfida")
 k("mission.sponsor.aurore.intro.title", "Aurore : premier défi", "Aurore: first challenge", "Aurore: primer reto", "Aurore: erste Aufgabe", "Aurore: primeiro desafio", "Aurore: prima sfida")
 k("mission.sponsor.glacier.pro.title", "Glacier : contrat pro", "Glacier: pro contract", "Glacier: contrato pro", "Glacier: Profivertrag", "Glacier: contrato pro", "Glacier: contratto pro")
@@ -831,6 +847,15 @@ k(
 	"Non sei in nessuna battaglia."
 )
 k(
+	"battle.queue.timeout",
+	"Pas assez de joueurs pour une bataille. Essaie un contre-la-montre !",
+	"Not enough players for a battle. Try a time trial!",
+	"No hay jugadores suficientes para una batalla. ¡Prueba una contrarreloj!",
+	"Nicht genug Spieler für eine Schlacht. Probier ein Zeitfahren!",
+	"Jogadores insuficientes para uma batalha. Experimenta um contrarrelógio!",
+	"Giocatori insufficienti per una battaglia. Prova una gara a cronometro!"
+)
+k(
 	"battle.error.progression_unavailable",
 	"Récompenses indisponibles pour le moment.",
 	"Rewards unavailable right now.",
@@ -1048,6 +1073,15 @@ k(
 	"Este concurso já não aceita inscrições.",
 	"Questo concorso non accetta più iscrizioni."
 )
+k(
+	"freestyle.queue.timeout",
+	"Pas assez de joueurs pour le concours. Essaie un contre-la-montre !",
+	"Not enough players for the contest. Try a time trial!",
+	"No hay jugadores suficientes para el concurso. ¡Prueba una contrarreloj!",
+	"Nicht genug Spieler für den Wettbewerb. Probier ein Zeitfahren!",
+	"Jogadores insuficientes para o concurso. Experimenta um contrarrelógio!",
+	"Giocatori insufficienti per il concorso. Prova una gara a cronometro!"
+)
 k("ui.play.freestyle.title", "Freestyle", "Freestyle", "Freestyle", "Freestyle", "Freestyle", "Freestyle")
 k("ui.freestyle.join.btn", "Rejoindre le concours", "Join the contest", "Unirse al concurso", "Mitmachen", "Entrar no concurso", "Partecipa al concorso")
 k(
@@ -1098,6 +1132,15 @@ k(
 	"Prossima ricompensa tra {s} s"
 )
 k(
+	"descent.result.counted",
+	"Descente comptée pour tes missions ! Prochaine prime dans {s} s",
+	"Run counted for your missions! Next bonus in {s} s",
+	"¡Descenso contado para tus misiones! Próxima prima en {s} s",
+	"Abfahrt zählt für deine Missionen! Nächster Bonus in {s} s",
+	"Descida contada para as tuas missões! Próximo prémio em {s} s",
+	"Discesa contata per le tue missioni! Prossimo premio tra {s} s"
+)
+k(
 	"descent.result.too_short",
 	"Descente trop courte : pas de récompense",
 	"Run too short: no reward",
@@ -1127,18 +1170,58 @@ k(
 k("descent.result.poi", "Lieu découvert : {name}", "Place discovered: {name}", "Lugar descubierto: {name}", "Ort entdeckt: {name}", "Local descoberto: {name}", "Luogo scoperto: {name}")
 k("descent.result.poi_generic", "Nouveau lieu découvert", "New place discovered", "Nuevo lugar descubierto", "Neuer Ort entdeckt", "Novo local descoberto", "Nuovo luogo scoperto")
 
+k(
+	"ui.tuto.select_pad.hint",
+	"Manette : A pour valider · Select pour passer",
+	"Gamepad: A to confirm · Select to skip",
+	"Mando: A para confirmar · Select para omitir",
+	"Gamepad: A bestätigen · Select überspringen",
+	"Comando: A para confirmar · Select para saltar",
+	"Controller: A per confermare · Select per saltare"
+)
+k(
+	"ui.tuto.next_pad.hint",
+	"Manette : croix bas = suivant · Select = passer",
+	"Gamepad: D-pad down = next · Select = skip",
+	"Mando: cruceta abajo = siguiente · Select = omitir",
+	"Gamepad: Steuerkreuz unten = weiter · Select = Ende",
+	"Comando: direcional baixo = seguinte · Select = saltar",
+	"Controller: croce giù = avanti · Select = salta"
+)
+k("ui.guide.distance.label", "{name} · {m} m", "{name} · {m} m", "{name} · {m} m", "{name} · {m} m", "{name} · {m} m", "{name} · {m} m")
+k("ui.level_required.label", "Niveau {n} requis", "Level {n} required", "Nivel {n} requerido", "Stufe {n} erforderlich", "Nível {n} necessário", "Livello {n} richiesto")
+k("ui.play.min_players.label", "{n} joueurs minimum", "{n} players minimum", "Mínimo {n} jugadores", "Mindestens {n} Spieler", "Mínimo {n} jogadores", "Minimo {n} giocatori")
+k(
+	"ui.play.waiting.label",
+	"En attente : {count}/{min} joueurs",
+	"Waiting: {count}/{min} players",
+	"En espera: {count}/{min} jugadores",
+	"Warten: {count}/{min} Spieler",
+	"Em espera: {count}/{min} jogadores",
+	"In attesa: {count}/{min} giocatori"
+)
+k(
+	"ui.daily.ready.label",
+	"Récompense du jour : +{n} pièces",
+	"Daily reward: +{n} coins",
+	"Recompensa diaria: +{n} monedas",
+	"Tagesbelohnung: +{n} Münzen",
+	"Recompensa diária: +{n} moedas",
+	"Premio del giorno: +{n} monete"
+)
+k("ui.goal.next.label", "Encore {n} XP : {name}", "{n} XP to go: {name}", "Faltan {n} XP: {name}", "Noch {n} XP: {name}", "Faltam {n} XP: {name}", "Ancora {n} XP: {name}")
 -- Glisse (session Glisse) : HUD de glisse, retour au départ, aide des commandes --------------------------------------
 
 -- Écran de chargement (ReplicatedFirst/LoadingScreen) ---
 k("ui.loading.assets.label", "Chargement des pistes…", "Loading the slopes…", "Cargando las pistas…", "Pisten werden geladen…", "A carregar as pistas…", "Caricamento delle piste…")
 k(
 	"ui.loading.world.label",
-	"Préparation de la montagne…",
-	"Preparing the mountain…",
-	"Preparando la montaña…",
-	"Berg wird vorbereitet…",
-	"A preparar a montanha…",
-	"Preparazione della montagna…"
+	"La station se prépare…",
+	"The resort is getting ready…",
+	"La estación se prepara…",
+	"Das Skigebiet wird vorbereitet…",
+	"A estância está a preparar-se…",
+	"La stazione si prepara…"
 )
 k(
 	"ui.loading.profile.label",
@@ -1310,7 +1393,7 @@ k(
 	"Não foi possível entrar, tenta de novo.",
 	"Iscrizione non riuscita, riprova."
 )
-k("ui.map.you.label", "Vous êtes ici", "You are here", "Estás aquí", "Du bist hier", "Estás aqui", "Sei qui")
+k("ui.map.you.label", "Tu es ici", "You are here", "Estás aquí", "Du bist hier", "Estás aqui", "Sei qui")
 k(
 	"ui.map.error.body",
 	"Impossible d'afficher la carte.",
@@ -1836,7 +1919,7 @@ k(
 )
 k(
 	"ui.map.gostart.area.body",
-	"Montez d'abord jusqu'au départ : rendez-vous à l'arrivée de la remontée",
+	"Monte d'abord jusqu'au départ : rejoins l'arrivée de la remontée",
 	"Ride up first: go to the lift's top station",
 	"Sube primero: ve a la llegada del remonte",
 	"Fahre zuerst hoch: geh zur Bergstation",

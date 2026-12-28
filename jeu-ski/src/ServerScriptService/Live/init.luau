@@ -15,11 +15,17 @@ local Tracks = require(Config.Tracks) :: any
 
 local LiveCore = require(script.LiveCore)
 local LiveBoardStore = require(script.LiveBoardStore)
+local Access = require(script.Parent.Progression.Access)
+local ProgressionConfig = require(Config.Progression)
 
 local Live = {}
 
 local deps: any = {}
-local pool = LiveCore.trackPool(Tracks.list(false), LiveEvents.ExcludedDifficulties)
+local pool = LiveCore.trackPool(Tracks.list(false), LiveEvents.ExcludedDifficulties) -- course hebdomadaire
+-- Défi quotidien : pistes de débutant seulement. Liste triée, rotation par jour UTC : même piste sur tous les serveurs.
+local dailyPool = LiveCore.dailyPool(Tracks.list(false), LiveEvents.DailyChallenge, LiveEvents.ExcludedDifficulties, function(def, level)
+	return (Access.check({ Progression = ProgressionConfig }, level, def))
+end)
 
 local nameCache: { [number]: string } = {}
 local nameCount = 0
@@ -31,7 +37,7 @@ local function nowUtc(): number
 end
 
 local function current(now: number)
-	return LiveCore.dailyChallenge(pool, now), LiveCore.weeklyRace(pool, now)
+	return LiveCore.dailyChallenge(dailyPool, now), LiveCore.weeklyRace(pool, now)
 end
 
 -- Multiplicateur combiné pour Progression : passes (fn) + week-end double XP, borné par Economy.MaxMultiplier.

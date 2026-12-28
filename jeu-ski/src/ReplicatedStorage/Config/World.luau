@@ -26,8 +26,39 @@ return {
 	-- Sentiers piétons (polyligne {x,y,z}, demi-largeur jouable) : relient le village aux plaines de base non desservies par une piste de retour.
 	-- Chaque extrémité est posée sur un plateau (même altitude) ; pente maximale 0,2 (testé).
 	paths = {
-		{ id = "sentier_veillee", name = "Sentier de la Veillée", halfWidth = 10, points = { { x = 3000, y = 120, z = 3790 }, { x = 2940, y = 124, z = 3860 }, { x = 2860, y = 130, z = 3925 } } },
-		{ id = "sentier_nursery", name = "Sentier de la nursery", halfWidth = 10, points = { { x = 2735, y = 130, z = 3925 }, { x = 2700, y = 131, z = 3880 }, { x = 2655, y = 132, z = 3835 } } },
+		-- `ground` : les deux premiers sentiers percent le talus de part et d'autre de l'arrivée de la Veillée (un rempart de 10 studs
+		-- coupait la marche du débutant entre la base du Flocon et le tapis « Le Petit Pas ») ; ils s'arrêtent au bord de la zone jouable
+		-- de la piste, qui reste exacte. Le sentier de la nursery va jusqu'au pied du tapis.
+		{
+			id = "sentier_veillee",
+			name = "Sentier de la Veillée",
+			halfWidth = 10,
+			ground = true,
+			points = { { x = 3000, y = 120, z = 3790 }, { x = 2940, y = 124, z = 3860 }, { x = 2860, y = 130, z = 3925 }, { x = 2836, y = 130, z = 3925 } },
+		},
+		{
+			id = "sentier_nursery",
+			name = "Sentier de la nursery",
+			halfWidth = 10,
+			ground = true,
+			points = { { x = 2746, y = 130, z = 3925 }, { x = 2735, y = 130, z = 3925 }, { x = 2700, y = 131, z = 3880 }, { x = 2655, y = 132, z = 3835 }, { x = 2637, y = 132, z = 3800 } },
+		},
+		-- Haut du tapis « Le Petit Pas » → départ de sa piste, et haut du tapis « Le Flocon » → départ de la Veillée : un talus de 9 studs
+		-- séparait l'arrivée du tapis de la piste ; à skis, le débutant y restait bloqué.
+		{
+			id = "sentier_petitpas_haut",
+			name = "Accès au départ du Petit Pas",
+			halfWidth = 10,
+			ground = true,
+			points = { { x = 2618, y = 152, z = 3538 }, { x = 2600, y = 152, z = 3530 }, { x = 2586, y = 152, z = 3522 } },
+		},
+		{
+			id = "sentier_flocon_haut",
+			name = "Accès au départ de la Veillée",
+			halfWidth = 10,
+			ground = true,
+			points = { { x = 2832, y = 152, z = 3606 }, { x = 2820, y = 152, z = 3602 }, { x = 2806, y = 152, z = 3594 } },
+		},
 		{ id = "sentier_park", name = "Sentier du Park", halfWidth = 10, points = { { x = 3100, y = 480, z = 1985 }, { x = 3045, y = 480, z = 1992 }, { x = 2985, y = 480, z = 1990 } } },
 		{ id = "sentier_arene", name = "Sentier de l'arène", halfWidth = 10, points = { { x = 3430, y = 120, z = 3620 }, { x = 3600, y = 120, z = 3610 }, { x = 3695, y = 120, z = 3600 } } },
 	},

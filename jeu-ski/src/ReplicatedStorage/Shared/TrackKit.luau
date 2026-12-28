@@ -1,4 +1,6 @@
 --!strict
+--!native
+--!optimize 2
 -- TrackKit : géométrie et validation des pistes. Module PUR (aucune API Roblox) : utilisable en jeu et sous Lune.
 -- Convention : unités = studs ; x/z = plan ; y = altitude. s = distance 3D le long de l'axe, s = 0 à la ligne de départ.
 -- Latéral : positif à droite quand on regarde dans le sens de la descente (right = (-tz, tx), voir `project`).

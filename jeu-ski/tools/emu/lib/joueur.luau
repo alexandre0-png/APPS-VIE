@@ -669,7 +669,7 @@ function J.pickLift(ctx, near, id: string?)
 	local lifts = ctx:smod("ReplicatedStorage", "Config", "Lifts").list(false)
 	local best, bestD = nil, math.huge
 	for _, def in lifts do
-		if def.enabled and not def.license and not def.gateTrack then
+		if def.enabled and not def.license and not def.anyLicense and not def.gateTrack then
 			local d = if id == def.id then -1 elseif near then Kit.dist2(near, Vector3.new(def.bottom.x, 0, def.bottom.z)) else 0
 			if d < bestD then
 				best, bestD = def, d

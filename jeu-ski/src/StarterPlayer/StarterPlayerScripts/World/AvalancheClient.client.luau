@@ -15,6 +15,7 @@ local AmbientKit = require(Shared:WaitForChild("AmbientKit")) :: any
 local Probe = require(Shared:WaitForChild("PerfProbe")) :: any
 local AvalancheKit = require(Shared:WaitForChild("AvalancheKit")) :: any
 local TrackKit = require(Shared:WaitForChild("TrackKit")) :: any
+local TrackPrep = require(Shared:WaitForChild("TrackPrep")) :: any
 local Tracks = require(Config:WaitForChild("Tracks")) :: any
 local Sounds = require(Config:WaitForChild("Sounds")) :: any
 local WorldLife = require(Config:WaitForChild("WorldLife")) :: any
@@ -35,14 +36,8 @@ if #slots == 0 then
 	return
 end
 
-local prepCache: { [string]: any } = {}
 local function prep(id: string): any
-	local p = prepCache[id]
-	if not p then
-		p = TrackKit.prepare(trackDefs[id], 4)
-		prepCache[id] = p
-	end
-	return p
+	return TrackPrep.get(TrackKit, trackDefs[id]) -- cache partagé entre les systèmes d'ambiance
 end
 
 local folder = Instance.new("Folder")

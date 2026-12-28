@@ -47,6 +47,9 @@ function Progression.payPendingMilestones(player: Player)
 				sec.unlocks = sec.unlocks or {}
 				sec.unlocks[m.unlock] = true
 			end)
+			if deps.missions and deps.missions.deliverUnlocks then
+				deps.missions.deliverUnlocks(player)
+			end
 		end
 	end
 	-- Profil déjà « done » (état enregistré par PlayerSettings avant la mise en place de la prime, ou « done » perdu) :
@@ -261,6 +264,27 @@ function Progression.recordBest(player: Player, key: string, seconds: number, ca
 	return improved
 end
 
+-- Premières descentes récompensables d'un compte : sans délai entre elles (Economy.AntiFarm.firstDescentsNoDelay). Compteur
+-- persistant `progression.firstDescents`, borné ; une valeur sauvegardée invalide vaut « épuisé ». Consomme une descente et
+-- renvoie vrai si elle fait partie des premières. Appelé par la mesure serveur (DescentService) uniquement.
+function Progression.useFirstDescent(player: Player): boolean
+	if not deps.playerData.isLoaded(player) then
+		return false
+	end
+	local max = EconomyConfig.AntiFarm.firstDescentsNoDelay
+	local used = (deps.playerData.get(player, "progression") or {}).firstDescents
+	if used == nil then
+		used = 0
+	end
+	if type(used) ~= "number" or used ~= used or used < 0 or used ~= math.floor(used) or used >= max then
+		return false
+	end
+	local ok = deps.playerData.update(player, "progression", function(sec)
+		sec.firstDescents = used + 1
+	end)
+	return ok == true
+end
+
 -- Points d'intérêt déjà découverts (copie) et marquage persistant.
 function Progression.visitedSet(player: Player): { [string]: boolean }
 	local sec = deps.playerData.get(player, "progression") or {}
@@ -455,6 +479,12 @@ function Progression.canEnterTrack(player: Player, trackId: string)
 	local level = ProgressionConfig.levelFromXp(walletOf(player).xp or 0)
 	local ok, reason, minLevel = Access.check({ Progression = ProgressionConfig }, level, track)
 	return { ok = ok, reason = reason, minLevel = minLevel }
+end
+
+-- Niveau minimal pour embarquer sur une remontée (Config/Lifts) : publié au joueur refusé (attribut LiftDeniedMinLevel).
+function Progression.liftMinLevel(lift): number?
+	local track = lift.gateTrack and require(Config.Tracks).get(lift.gateTrack) or nil
+	return Access.liftMinLevel({ Progression = ProgressionConfig }, lift, track)
 end
 
 function Progression.hasLicense(player: Player, licenseId: string): boolean

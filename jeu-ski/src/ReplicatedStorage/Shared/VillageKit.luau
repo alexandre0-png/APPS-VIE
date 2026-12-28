@@ -324,6 +324,30 @@ function VillageKit.props(v: any, life: any): { { kind: string, x: number, z: nu
 	return out
 end
 
+local TRAIL_PAD = 22
+-- Zones sans glisse d'un sentier piéton : une boîte orientée par segment (de a vers b), un peu plus longue et plus large que le
+-- segment (TRAIL_PAD à chaque bout) : raccord aux coudes, et talus de la Veillée jusqu'au bord du damé (le sentier s'arrête à la limite de
+-- la zone jouable, 12 studs plus loin). Retour : { { ax, az, bx, bz, y, span, length, width, height } }.
+function VillageKit.pathBoxes(path: any): { any }
+	local out = {}
+	for i = 2, #path.points do
+		local a, b = path.points[i - 1], path.points[i]
+		local span = math.sqrt((b.x - a.x) ^ 2 + (b.z - a.z) ^ 2)
+		table.insert(out, { ax = a.x, az = a.z, bx = b.x, bz = b.z, y = (a.y + b.y) / 2 + 10, span = span, length = span + 2 * TRAIL_PAD, width = path.halfWidth * 2 + 6, height = 40 })
+	end
+	return out
+end
+
+-- Flèche d'un panneau lu depuis `from` et placé en (x, z), pour une direction `to` (offsets {dx, dz}) : « ↑ » tout droit (moins de
+-- 45° d'écart), « ← » / « → » sinon. Repère Roblox vu de dessus : X à droite, Z vers le bas.
+function VillageKit.arrow(from: { number }, x: number, z: number, to: { number }): string
+	local lx, lz = x - from[1], z - from[2]
+	local tx, tz = to[1] - x, to[2] - z
+	local cross, dot = lx * tz - lz * tx, lx * tx + lz * tz
+	local angle = math.deg(math.atan2(cross, dot)) -- positif : à droite du lecteur
+	return if math.abs(angle) < 45 then "↑" elseif angle > 0 then "→" else "←"
+end
+
 function VillageKit.validate(v: any, lifts: any?): { string }
 	local errs: { string } = {}
 	local function err(m: string)

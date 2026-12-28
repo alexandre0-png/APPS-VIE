@@ -14,6 +14,7 @@ local LiveModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild(
 local ShopModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("ShopModel"))
 local Items = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Items"))
 local LiveEvents = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("LiveEvents"))
+local EventsConfig = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Events")) :: any
 local Locale = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Locale"))
 local TracksConfig = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Tracks"))
 local Net = require(script.Parent.Parent.Net)
@@ -842,7 +843,10 @@ function EventsScreen.render(container: Instance, ctx)
 			end
 		end
 	end)
-	fetch()
+	-- Aucun événement programmé (Config/Events) : ni liste, ni état « vide » ou « erreur » ; seule la section « En direct ».
+	if #(EventsConfig.Schedule or EventsConfig.Rotation or {}) > 0 then
+		fetch()
+	end
 	fetchLive(false)
 	return function()
 		alive = false

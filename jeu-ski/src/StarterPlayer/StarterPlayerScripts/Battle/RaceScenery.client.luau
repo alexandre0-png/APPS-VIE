@@ -17,6 +17,7 @@ local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("
 local Names = Remotes.Names
 local Scene = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SceneLayout"))
 local TrackKit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TrackKit"))
+local TrackPrep = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TrackPrep")) :: any
 local Feed = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("CompetitionFeedModel"))
 local Text = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("Text"))
 
@@ -289,7 +290,20 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
+-- Départs des pistes : calculés UNE fois (cache partagé des préparations), une piste par image. Aucune préparation dans la boucle.
+local starts: { { track: any, pos: Vector3 } } = {}
+
 task.spawn(function()
+	for _, track in Tracks.list(false) do
+		if track.trace and #track.trace >= 2 and track.start then
+			local ok, prep = pcall(TrackPrep.get, TrackKit, track)
+			if ok then
+				local c = TrackKit.pointAt(prep, 0)
+				table.insert(starts, { track = track, pos = Vector3.new(c.x, c.y, c.z) })
+			end
+			task.wait()
+		end
+	end
 	while true do
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -304,23 +318,17 @@ task.spawn(function()
 				end
 			end
 			local nearest, nearestDist
-			for _, track in Tracks.list(false) do
-				if track.trace and #track.trace >= 2 and track.start then
-					local ok, prep = pcall(TrackKit.prepare, track)
-					if ok then
-						local c = TrackKit.pointAt(prep, 0)
-						local d = (root.Position - Vector3.new(c.x, c.y, c.z)).Magnitude
-						if not built[track.id] and d < BUILD_RADIUS and count < MAX_BUILT then
-							local okB, b = pcall(buildTrack, track)
-							if okB and b then
-								built[track.id] = b
-								count += 1
-							end
-						end
-						if built[track.id] and d < 150 and (not nearestDist or d < nearestDist) then
-							nearest, nearestDist = built[track.id], d
-						end
+			for _, s in starts do
+				local track, d = s.track, (root.Position - s.pos).Magnitude
+				if not built[track.id] and d < BUILD_RADIUS and count < MAX_BUILT then
+					local okB, b = pcall(buildTrack, track)
+					if okB and b then
+						built[track.id] = b
+						count += 1
 					end
+				end
+				if built[track.id] and d < 150 and (not nearestDist or d < nearestDist) then
+					nearest, nearestDist = built[track.id], d
 				end
 			end
 			if nearest and (not active.trackId or active.trackId ~= nearest.trackId) then

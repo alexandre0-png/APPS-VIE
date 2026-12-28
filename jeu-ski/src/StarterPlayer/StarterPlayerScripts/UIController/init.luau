@@ -30,6 +30,13 @@ local Locale = require(Config.Locale)
 local UI = require(Config.UI)
 local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Client"))
 
+local AccessModel = require(Shared.UI.AccessModel)
+local GuideModel = require(Shared.UI.GuideModel)
+local Lifts = require(Config.Lifts)
+local ProgressionConfig = require(Config.Progression)
+local TracksConfig = require(Config.Tracks)
+
+local BeginnerGuide = require(script.BeginnerGuide)
 local GlisseBridge = require(script.GlisseBridge)
 local HudView = require(script.HudView)
 local MenuView = require(script.MenuView)
@@ -81,6 +88,12 @@ local renderers: { [string]: any } = {}
 local views: { hud: any, menu: any, tutorial: any, toast: any, race: any, hint: any, recap: any, emote: any }? = nil
 local started = false
 local lastInput: string? = nil
+-- Descentes finies (profil serveur, puis +1 par résultat reçu) ; nil tant que le profil est inconnu : aucun repère ni aide à tort.
+local descents: number? = nil
+local badges: { [string]: boolean } = {} -- pastilles du menu ({ missions = true } : récompense du jour à récupérer)
+-- Inscription en attente de réponse : le menu ne se ferme qu'à l'acceptation du serveur. { kind, trackId?, at }
+local pendingJoin: { kind: string, trackId: string?, at: number }? = nil
+local PENDING_JOIN_SECONDS = 6
 local profileKey = ""
 -- Derniers états serveur de course / bataille / freestyle et visibilité du HUD : rejoués après une reconstruction de
 -- l'interface (rotation, changement de plateforme ou de langue) pour ne pas perdre bandeau, bouton Quitter et chrono.
@@ -216,6 +229,15 @@ local function chooseDiscipline(discipline: string)
 	end
 end
 
+local function playerLevel(): number
+	return (ProgressionConfig.levelFromXp(State.wallet.xp))
+end
+
+local function setDescents(n: number)
+	descents = n
+	player:SetAttribute("Ski_KeyHelp", n < UI.HelpDescents) -- lu par GlisseHud : aide des touches des premières descentes
+end
+
 ----------------------------------------------------------------------------------------------------
 -- Construction / reconstruction des vues
 local function destroyViews()
@@ -284,6 +306,42 @@ local feed = RewardFeed.new({
 	end,
 })
 
+-- Inscription acceptée par le serveur (état de course, de file ou de concours reçu) : le menu se ferme maintenant.
+local function joinAccepted(kind: string)
+	local pending = pendingJoin
+	if pending and pending.kind == kind then
+		pendingJoin = nil
+		if os.clock() - pending.at <= PENDING_JOIN_SECONDS then
+			menu:close()
+		end
+	end
+end
+
+-- Message d'un refus : le niveau requis quand on le connaît, sinon nil (texte générique de la clé).
+local function refusalText(key: string): string?
+	local level = nil
+	if key == "race.error.track_locked" then
+		local pending = pendingJoin
+		level = if pending and pending.trackId then AccessModel.trackMinLevel(ProgressionConfig, TracksConfig.get(pending.trackId)) else nil
+	elseif key == "freestyle.error.no_license" then
+		level = ProgressionConfig.Licenses.park and ProgressionConfig.Licenses.park.minLevel
+	elseif key == "lift.err.licence" then
+		-- attribut publié par LiftService juste avant l'avis ; court délai si la réplication arrive après
+		level = player:GetAttribute("LiftDeniedMinLevel")
+		if level == nil then
+			task.wait(0.15)
+			level = player:GetAttribute("LiftDeniedMinLevel")
+		end
+	end
+	return if type(level) == "number" and level == level then text:t("ui.level_required.label", State.language, { n = math.floor(level) }) else nil
+end
+
+local function requestJoin(kind: string, name: string, trackId: string?, ...: any)
+	if fireRemote(name, ...) then
+		pendingJoin = { kind = kind, trackId = trackId, at = os.clock() }
+	end
+end
+
 local function buildViews()
 	destroyViews()
 	local ctx = buildCtx()
@@ -303,25 +361,31 @@ local function buildViews()
 		})
 	end
 	renderers.missions = function(container: Instance, c)
-		return MissionsScreen.render(container, c, { toast = showToast })
+		return MissionsScreen.render(container, c, {
+			toast = showToast,
+			onStreakClaimed = function()
+				badges.missions = nil
+				if views then
+					views.menu.refreshBadges()
+				end
+			end,
+		})
 	end
 	renderers.play = function(container: Instance, c)
 		return PlayScreen.render(container, c, {
 			toast = showToast,
+			level = playerLevel,
 			join = function(trackId: string, mode: string)
-				fireRemote("RaceJoin", trackId, mode)
-				menu:close()
+				requestJoin("race", "RaceJoin", trackId, trackId, mode)
 			end,
 			joinFreestyle = if Names.FreestyleJoin
 				then function()
-					fireRemote("FreestyleJoin")
-					menu:close()
+					requestJoin("freestyle", "FreestyleJoin", nil)
 				end
 				else nil,
 			joinBattle = if Names.BattleJoin
 				then function(mode: string)
-					fireRemote("BattleJoin", mode)
-					menu:close()
+					requestJoin("battle", "BattleJoin", nil, mode)
 				end
 				else nil,
 		})
@@ -367,13 +431,18 @@ local function buildViews()
 
 	local tutorialModel = tutorial or Tutorial.new(UI.Tutorial, services, { status = "done" })
 	views = {
-		hud = HudView.build(ctx, hud, { speedFallback = measuredSpeed, now = os.clock }),
-		menu = MenuView.build(ctx, menu, { renderers = renderers }),
+		hud = HudView.build(ctx, hud, { speedFallback = measuredSpeed, now = os.clock, guideNameKey = BeginnerGuide.NameKey }),
+		menu = MenuView.build(ctx, menu, { renderers = renderers, badges = badges }),
 		tutorial = TutorialView.build(ctx, tutorialModel, { chooseDiscipline = chooseDiscipline }),
 		toast = { gui = toastGui, show = Toast.attach(ctx, toastGui) },
 		recap = DescentRecapView.build(ctx, {
 			menuOpen = function()
-				return menu.isOpen or (tutorial ~= nil and tutorial.status == "active")
+				return menu.isOpen
+			end,
+			onVisible = function(visible: boolean)
+				if views then
+					views.tutorial.setSuppressed(visible)
+				end
 			end,
 			playSound = function(name: string)
 				playSound(name)
@@ -430,6 +499,8 @@ local function buildViews()
 	views.hud.setVisible(replay.hudVisible)
 	-- Bas (en pixels) des boutons Menu et Quitter : le panneau Réglages de la glisse se place dessous.
 	player:SetAttribute("Ski_TopRightInset", ctx.size(52) + ctx.size(48) + ctx.px(24))
+	-- Haut de la carte de vitesse, mesuré depuis le bas (HudView : marge 10 + hauteur 80) : l'aide des touches se place au-dessus.
+	player:SetAttribute("Ski_BottomInset", ctx.px(10) + ctx.px(80))
 	if replay.race then
 		views.race.setState(replay.race, hud)
 	end
@@ -452,6 +523,38 @@ end
 
 ----------------------------------------------------------------------------------------------------
 -- Profil (PlayerData) : RequestProfile, puis DataReady
+
+-- Retour quotidien, une fois par session et jamais pendant le tutoriel : récompense du jour à récupérer (pastilles + toast) et objectif
+-- court (prochain déblocage réel). Lecture seule : le serveur décide du montant et de la réclamation.
+local dailyDone = false
+local function dailyReturn()
+	if dailyDone or not State.profileLoaded or (tutorial and tutorial:isVisible()) then
+		return
+	end
+	dailyDone = true
+	task.spawn(function()
+		-- l'écran de chargement (au plus WorldMaxSeconds) cacherait les toasts : on attend qu'il se lève
+		local playerGui = player:WaitForChild("PlayerGui")
+		local deadline = os.clock() + UI.Loading.WorldMaxSeconds + 5
+		while playerGui:FindFirstChild("SkiLoading") and os.clock() < deadline do
+			task.wait(0.5)
+		end
+		local ok, payload = Net.invoke("RequestStreak")
+		local streak = if ok then StreakModel.normalize(payload) else nil
+		if streak and StreakModel.canClaim(streak) then
+			badges.missions = true
+			if views then
+				views.menu.refreshBadges()
+			end
+			showToast(text:t("ui.daily.ready.label", State.language, { n = TextModel.number(streak.nextReward, State.language) }))
+		end
+		local goal = AccessModel.nextUnlock(ProgressionConfig, Lifts.list(false), TracksConfig.list(false), TracksConfig.get, State.wallet.xp)
+		if goal then
+			showToast(text:t("ui.goal.next.label", State.language, { n = TextModel.number(goal.xp, State.language), name = text:t(goal.nameKey, State.language) }))
+		end
+	end)
+end
+
 local function createTutorial(skipRebuild: boolean?)
 	if tutorial then
 		return
@@ -461,6 +564,9 @@ local function createTutorial(skipRebuild: boolean?)
 		State.persistTutorial(t:serialize())
 		if t.status == "done" then
 			showToast(text:t("ui.tuto.done.body", State.language))
+		end
+		if t.status == "done" or t.status == "skipped" then
+			task.delay(UI.Anim.ToastSeconds, dailyReturn)
 		end
 		if views then
 			views.tutorial.refresh()
@@ -477,6 +583,7 @@ local function applyProfile(snapshot: any)
 	State.applySnapshot(snapshot, function(saved: string?, localeId: string?)
 		return text:pickLanguage(saved, localeId)
 	end)
+	setDescents(math.max(descents or 0, GuideModel.descents(type(snapshot) == "table" and snapshot.progression or nil)))
 	SettingsApply.all(State.settings)
 	publishLanguage()
 	HudModel.setDiscipline(hud, State.discipline)
@@ -487,6 +594,7 @@ local function applyProfile(snapshot: any)
 	if firstLoad or (State.language ~= previousLanguage and not busy) then
 		rebuild()
 	end
+	dailyReturn()
 end
 
 local function loadProfile()
@@ -509,6 +617,31 @@ local function loadProfile()
 		createTutorial()
 	end)
 end
+
+-- Repère du débutant : pendant les étapes qui précèdent l'embarquement et tant qu'aucune descente n'est finie.
+local guideLast = 0
+for i, step in UI.Tutorial.Steps do
+	if step.id == UI.Tutorial.GuideUntil then
+		guideLast = i
+	end
+end
+local guide = BeginnerGuide.new({
+	hud = hud,
+	descents = function()
+		return descents
+	end,
+	guideStep = function()
+		return tutorial ~= nil and tutorial.status == "active" and tutorial.index <= guideLast
+	end,
+	busy = function()
+		return menu.isOpen or replay.race ~= nil or replay.battle ~= nil or replay.freestyle ~= nil
+	end,
+	onNear = function()
+		if tutorial then
+			tutorial:notify("near_lift")
+		end
+	end,
+})
 
 local function bindRemotes()
 	task.spawn(function()
@@ -538,6 +671,13 @@ local function bindRemotes()
 					if not view then
 						return
 					end
+					local ridden = if type(payload.trackId) == "string" then TracksConfig.get(payload.trackId) else nil
+					if GuideModel.finished(payload, ridden and ridden.length) then
+						setDescents((descents or 0) + 1)
+						if tutorial then
+							tutorial:notify("finish_run")
+						end
+					end
 					local recap = DescentModel.recap(payload)
 					if recap and views then
 						views.recap.show(recap)
@@ -562,6 +702,10 @@ local function bindRemotes()
 			if ok then
 				(remote :: RemoteEvent).OnClientEvent:Connect(function()
 					playSound("embarquement") -- début de trajet en remontée (annoncé par le serveur)
+					guide.markBoarded()
+					if tutorial then
+						tutorial:notify("board_lift")
+					end
 				end)
 			end
 		end
@@ -584,6 +728,9 @@ local function bindRemotes()
 			local ok, remote = pcall(Remotes.get, Names.RaceState)
 			if ok then
 				(remote :: RemoteEvent).OnClientEvent:Connect(function(state: any)
+					if type(state) == "table" and (state.phase == "lobby" or state.phase == "countdown" or state.phase == "running") then
+						joinAccepted("race")
+					end
 					if type(state) == "table" and state.phase ~= "event" then
 						replay.race = if state.phase == "cancelled" then nil else state
 						if state.phase ~= "cancelled" then
@@ -604,6 +751,9 @@ local function bindRemotes()
 			if ok then
 				(remote :: RemoteEvent).OnClientEvent:Connect(function(state: any)
 					if type(state) == "table" then
+						if state.phase == "queued" or state.phase == "countdown" then
+							joinAccepted("battle")
+						end
 						replay.battle = if state.phase == "queued" or state.phase == "countdown" then state else nil
 					end
 					if views then
@@ -636,6 +786,9 @@ local function bindRemotes()
 			if ok then
 				(remote :: RemoteEvent).OnClientEvent:Connect(function(state: any)
 					if type(state) == "table" then
+						if state.phase == "lobby" or state.phase == "running" then
+							joinAccepted("freestyle")
+						end
 						if state.phase == "lobby" or state.phase == "running" or state.phase == "live" then
 							HintModel.trigger(hints, "freestyle")
 						end
@@ -670,6 +823,12 @@ local function bindRemotes()
 			if ok then
 				(remote :: RemoteEvent).OnClientEvent:Connect(function(result: any)
 					replay.race = nil
+					if type(result) == "table" and result.status == "finished" then
+						setDescents((descents or 0) + 1)
+						if tutorial then
+							tutorial:notify("finish_run")
+						end
+					end
 					if views then
 						views.race.showResult(result, hud)
 					end
@@ -711,6 +870,7 @@ local function bindRemotes()
 		fade.Parent = fadeGui;
 		(remote :: RemoteEvent).OnClientEvent:Connect(function(success: any, info: any)
 			if success == true then
+				guide.markBoarded()
 				showToast(text:t("ui.map.gostart.ok.body", State.language))
 				UIController.closeMenu()
 				local TweenService = game:GetService("TweenService")
@@ -795,7 +955,13 @@ local function bindRemotes()
 				if type(key) ~= "string" then
 					return
 				end
-				if Locale.Strings[key] then
+				local refusal = refusalText(key)
+				if string.find(key, "%.error%.") then
+					pendingJoin = nil -- demande refusée : le menu reste ouvert
+				end
+				if refusal then
+					showToast(refusal, true)
+				elseif Locale.Strings[key] then
 					showToast(text:t(key, State.language))
 				else
 					-- clé absente : message générique plutôt que rien (la clé est journalisée pour la corriger)
@@ -878,16 +1044,26 @@ local function watchLayout()
 	end)
 end
 
--- Tutoriel : temps par étape + détection de « accélérer » sans service de contrôles.
+-- Tutoriel : temps par étape + détection de « accélérer » sans service de contrôles (skis aux pieds seulement : la marche ne compte pas).
 local accelerating = 0
+local couldContinue = false
 local function tutorialTick(dt: number)
+	guide.tick(dt)
 	if not tutorial or tutorial.status ~= "active" then
 		return
 	end
 	tutorial:tick(dt)
+	-- « Suivant » apparaît après le délai de secours : la carte est redessinée à cet instant.
+	local canContinue = tutorial:canContinue()
+	if canContinue ~= couldContinue then
+		couldContinue = canContinue
+		if views then
+			views.tutorial.refresh()
+		end
+	end
 	local step = tutorial:step()
 	if step.id == "accelerate" then
-		if measuredSpeed() >= UI.Tutorial.AccelerateSpeedThreshold then
+		if player:GetAttribute("Ski_Riding") == true and measuredSpeed() >= UI.Tutorial.AccelerateSpeedThreshold then
 			accelerating += dt
 			if accelerating >= UI.Tutorial.AccelerateHoldSeconds then
 				accelerating = 0
@@ -977,6 +1153,9 @@ function UIController.hint(id: string): boolean
 end
 
 function UIController.notifyAction(action: string): boolean
+	if action == "start_run" then
+		guide.markBoarded() -- parti d'une piste : le repère vers le tapis n'a plus d'objet
+	end
 	return tutorial ~= nil and tutorial:notify(action)
 end
 

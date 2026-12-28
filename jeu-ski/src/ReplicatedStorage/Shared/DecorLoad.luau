@@ -90,7 +90,18 @@ end
 
 -- Les modèles de porteurs/gares sont aussi nécessaires côté client (LiftVisuals) : groupe « lift » du catalogue.
 -- Modèles instanciés localement (AmbientClient : dameuse, canon ; ForestClient : arbres, sous-bois, rochers, bosquets).
-local CLIENT_MODELS: { [string]: boolean } = { Dameuse = true, CanonNeige = true, Pin_Nain = true, Arbre_Mort = true, Souche = true, Pole_Marker = true }
+-- Variantes _LOD1 des remontées : hors catalogue (donc sans groupe), choisies par LiftVisuals et PylonVisuals selon la distance.
+local CLIENT_MODELS: { [string]: boolean } = {
+	Dameuse = true,
+	CanonNeige = true,
+	Pin_Nain = true,
+	Arbre_Mort = true,
+	Souche = true,
+	Pole_Marker = true,
+	Gondola_Cabin_LOD1 = true,
+	Pylon_Lift_A_LOD1 = true,
+	Pylon_Lift_B_LOD1 = true,
+}
 local CLIENT_PREFIXES = { "Tree_", "Sapling_", "Shrub_", "Log_", "Bosquet_", "Rocher_" }
 
 function DecorLoad.needsClient(group: string?, name: string?): boolean
@@ -109,6 +120,31 @@ function DecorLoad.needsClient(group: string?, name: string?): boolean
 		end
 	end
 	return false
+end
+
+-- Modèles téléversés mais posés NULLE PART (ni plan de forêt, ni village, ni repère, ni script) : ils ne sont pas chargés.
+-- tests/perf_rendu.luau échoue si l'un d'eux redevient utilisé : le retirer alors de cette liste.
+DecorLoad.UNUSED = {
+	Bosquet_A = true,
+	Bosquet_B = true,
+	Bosquet_C = true,
+	Carpet_Canopy = true,
+	Lodge_VIP = true, -- le salon VIP est construit par pièces (creux) ; modèle plein gardé au catalogue
+	Rocher_A = true,
+	Rocher_B = true,
+	Tree_Spruce_C = true,
+	Tree_Spruce_C_LOD1 = true,
+} :: { [string]: boolean }
+
+-- Table des ids réellement à charger (Config/DecorAssets sans les modèles inutilisés).
+function DecorLoad.loadable(assets: { [any]: any }): { [any]: any }
+	local out = {}
+	for name, id in pairs(assets) do
+		if not DecorLoad.UNUSED[name] then
+			out[name] = id
+		end
+	end
+	return out
 end
 
 return DecorLoad

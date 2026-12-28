@@ -122,10 +122,11 @@ end
 
 -- Lance le chargement en arrière-plan. `onBatch(n)` est appelé après chaque modèle rangé (DecorSwap peut alors remplacer les repères).
 function DecorLoader.start(assets: { [string]: number }, onBatch: ((number) -> ())?)
-	local list = DecorLoad.plan(assets)
+	local list = DecorLoad.plan(DecorLoad.loadable(assets)) -- les modèles posés nulle part ne sont pas chargés
 	local serverLib = folder(ServerStorage)
 	local clientLib = folder(ReplicatedStorage)
 	local nextIndex, active, loaded = 1, 0, 0
+	clientLib:SetAttribute("Loaded", false)
 	local function worker()
 		while true do
 			local i = nextIndex
@@ -169,9 +170,15 @@ function DecorLoader.start(assets: { [string]: number }, onBatch: ((number) -> (
 			end
 			active -= 1
 		end
+		if active == 0 then
+			clientLib:SetAttribute("Loaded", true) -- lu par Perf/AutoQuality : plus aucun modèle à attendre (réussi ou abandonné)
+		end
 	end
 	for _ = 1, math.min(DecorLoad.PARALLEL, #list) do
 		task.spawn(worker)
+	end
+	if #list == 0 then
+		clientLib:SetAttribute("Loaded", true)
 	end
 	return #list
 end

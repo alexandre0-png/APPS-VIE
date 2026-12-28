@@ -33,6 +33,7 @@ function GlisseBridge.start(env)
 				if seconds and seconds == seconds and seconds >= 0 and seconds < 36000 then
 					env.finishTimer(seconds)
 				end
+				env.notify("finish_run") -- ligne d'arrivée franchie (tutoriel)
 			elseif event.type == "jump" then
 				env.notify("jump")
 			end

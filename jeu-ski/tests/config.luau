@@ -114,10 +114,10 @@ H.test("Products : aucun passe de vitesse/puissance (pas de pay-to-win)", functi
 	end
 end)
 
-H.test("multiplicateurs combinés (passe x événement) <= Economy.MaxMultiplier", function()
+H.test("multiplicateurs de passes <= Economy.MaxMultiplier", function()
 	for key, p in Products.GamePasses do
 		for currency, m in p.multiplier or {} do
-			H.ok(m * Events.RewardMultiplier <= Economy.MaxMultiplier, key .. " " .. currency)
+			H.ok(m <= Economy.MaxMultiplier, key .. " " .. currency)
 		end
 	end
 end)

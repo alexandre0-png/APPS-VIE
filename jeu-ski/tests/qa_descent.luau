@@ -412,6 +412,8 @@ local function loadDescent(W)
 			durationSec = duration,
 			valid = if opts.valid == nil then true else opts.valid,
 			completed = true,
+			countable = opts.countable,
+			discipline = "ski",
 		}
 		local req = if opts.noReq
 			then nil
@@ -565,6 +567,33 @@ H.test("descente invalide ou sans requête (Glisse : < 20 s, hors piste, délai)
 	H.eq(#D.results, 0)
 	H.eq(#W.calls, 0)
 	H.eq(missionCount(W, "descent_finished"), 0)
+end)
+
+H.test("descente valide non payée (délai, ou versement refusé) : missions comptées une fois ; ni pièce, ni record, ni point de saison", function()
+	local W = newWorld()
+	local D = loadDescent(W)
+	D.descend({ noReq = true, cooldownSec = 90, countable = true })
+	H.eq(missionCount(W, "descent_finished"), 1)
+	local payload = W.missions[1].payload
+	H.eq(payload.trackId, "qa_piste")
+	H.eq(payload.discipline, "ski")
+	H.eq(payload.distance, 600)
+	H.eq(#W.calls, 0, "aucun versement")
+	H.eq(#W.season, 0, "aucun point de saison")
+	H.eq(W.data.progression.bests, nil, "aucun record")
+	H.eq(D.fired[1].payload.counted, true)
+	-- suite d'une descente déjà comptée (countable = false) : rien
+	D.descend({ noReq = true, cooldownSec = 80, countable = false })
+	H.eq(missionCount(W, "descent_finished"), 1)
+	-- versement refusé par Économie : la descente compte ; versement réussi : une seule fois
+	local W2 = newWorld({ fail = { descent = 1 } })
+	local D2 = loadDescent(W2)
+	D2.descend({ countable = true })
+	H.eq(D2.results[1].res.ok, false)
+	H.eq(missionCount(W2, "descent_finished"), 1)
+	D2.descend({ countable = true })
+	H.eq(D2.results[2].res.ok, true)
+	H.eq(missionCount(W2, "descent_finished"), 2)
 end)
 
 H.test("deux descentes de suite : anti-répétition 1 puis 0,8 ; 2e sans prime de première fois", function()

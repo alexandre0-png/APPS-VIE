@@ -20,7 +20,7 @@ local Names = {
 	DataReady = "DataReady", -- (snapshot public) profil chargé
 	WalletChanged = "WalletChanged", -- (wallet, delta, reason) soldes mis à jour
 	Notify = "Notify", -- (localeKey) message système
-	DescentResult = "DescentResult", -- (résultat) fin de descente libre ou découverte de point d'intérêt : gains, record, délai, raison
+	DescentResult = "DescentResult", -- (résultat) fin de descente libre ou découverte de point d'intérêt : gains, record, délai, raison ; counted = descente valide non payée (délai) mais comptée pour les missions
 	MissionsUpdated = "MissionsUpdated", -- (vue des missions) progression ou nouvelles missions (Économie)
 	ProgressionChanged = "ProgressionChanged", -- (résumé { level, rank, reputation, levelsGained, ranksReached }) (Économie)
 	InventoryChanged = "InventoryChanged", -- (inventory, equipped) après achat/équipement (session Boutique)
@@ -33,7 +33,10 @@ local Names = {
 	-- Compétitions (session Compétitions) : états et résultats poussés par le serveur
 	RaceState = "RaceState", -- ({ phase = "lobby"|"countdown"|"running"|"event"|"cancelled", raceId, ... }) cycle d'une course
 	RaceResult = "RaceResult", -- ({ raceId, rank, time, penalty, status, personalBest, dayBest, weekBest, reward }) résultat final
-	BattleState = "BattleState", -- ({ phase = "queued"|"countdown"|"ended", matchId, mode, ... })
+	-- BattleState : { phase = "queued"|"countdown"|"left"|"ended", matchId?, mode, ... }
+	--   queued : + waiting = { count, min } (joueurs en file dans ce mode, minimum pour démarrer), renvoyé à chaque changement
+	--   left   : + reason = "not_enough_players" (sortie automatique de la file après QueueTimeoutSeconds)
+	BattleState = "BattleState",
 	BattleEvent = "BattleEvent", -- (événement de simulation : throw, hit, impact, eliminated, respawn, zone_*, go, ended)
 	EventAnnounce = "EventAnnounce", -- ({ type = "announce"|"countdown"|"start"|"end", id, startAt UTC, minutes?, seconds? })
 	-- c2s
@@ -58,7 +61,10 @@ local Names = {
 	RequestDiscoveries = "RequestDiscoveries", -- Function () -> carnet de découvertes
 	FreestyleJoin = "FreestyleJoin", -- () inscription au concours de freestyle
 	FreestyleLeave = "FreestyleLeave", -- ()
-	FreestyleState = "FreestyleState", -- (s2c) { phase, contestId, round?, rounds?, runEndsAt?, ... } cycle du concours
+	-- FreestyleState (s2c) : { phase, contestId, round?, rounds?, runEndsAt?, ... } cycle du concours
+	--   lobby : + waiting = { count, min } renvoyé à chaque changement ; startsAt seulement quand count >= min
+	--   left  : + reason = "not_enough_players" si la sortie est automatique (QueueTimeoutSeconds) ; sans reason : départ demandé
+	FreestyleState = "FreestyleState",
 	RequestEvents = "RequestEvents", -- Function () -> calendrier des événements des 7 prochains jours (≤ 20)
 	RequestRaceBoard = "RequestRaceBoard", -- Function (trackId, mode, period) -> liste { rank, key, value } classement global course
 	RequestBattleBoard = "RequestBattleBoard", -- Function (mode, period) -> liste { rank, key, value } victoires de bataille

@@ -182,34 +182,11 @@ return {
 					end
 				end
 			end
-			ctx:step(
-				"calendrier : 1 à 20 événements à venir, triés, dans les 7 jours",
-				okE and type(cal) == "table" and #cal >= 1 and #cal <= 20 and sorted and inRange,
-				okE and type(cal) == "table" and #cal
-			)
+			ctx:step("calendrier : aucun événement programmé sans effet réel", okE and type(cal) == "table" and #cal == 0 and sorted and inRange, okE and type(cal) == "table" and #cal)
 			local n0 = #announces
 			local e0 = #ctx.w.errors
 			B.jump(ctx, 65 * 60, 2)
-			local starts, ends = {}, {}
-			for i = n0 + 1, #announces do
-				local ev = announces[i].args[1]
-				if type(ev) == "table" and ev.type == "start" then
-					starts[ev.id] = (starts[ev.id] or 0) + 1
-				elseif type(ev) == "table" and ev.type == "end" then
-					ends[ev.id] = (ends[ev.id] or 0) + 1
-				end
-			end
-			local fs, fe = starts.flash_race or 0, ends.flash_race or 0
-			ctx:step(
-				"course éclair (toutes les 30 min, 5 min) : 2 ou 3 débuts en 65 min, chaque début suivi de sa fin",
-				fs >= 2 and fs <= 3 and fe >= fs - 1 and fe <= fs,
-				("%d début(s), %d fin(s)"):format(fs, fe)
-			)
-			ctx:step(
-				"bataille de boules (toutes les 45 min) : au moins 1 début et 1 fin",
-				(starts.snowball_frenzy or 0) >= 1 and (ends.snowball_frenzy or 0) >= 1,
-				("%s / %s"):format(tostring(starts.snowball_frenzy), tostring(ends.snowball_frenzy))
-			)
+			ctx:step("aucune annonce d'événement pendant 65 minutes", #announces == n0, #announces - n0)
 			ctx:step("aucune erreur de script pendant l'heure", #ctx.w.errors == e0, table.concat(B.errorsOf(ctx, e0), " | "))
 		end)
 

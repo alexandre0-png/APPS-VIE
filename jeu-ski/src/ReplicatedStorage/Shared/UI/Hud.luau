@@ -112,6 +112,26 @@ function Hud.setCompassTarget(state, x: any, z: any)
 	end
 end
 
+-- Repère du débutant sur la même boussole (hors course) : x, z = point du chemin à viser, distance restante en studs. nil efface.
+function Hud.setGuide(state, x: any, z: any, distance: any)
+	if isFinite(x) and isFinite(z) and isFinite(distance) then
+		state.guide = { x = x, z = z, distance = math.max(0, distance) }
+	else
+		state.guide = nil
+	end
+end
+
+-- Cible de la boussole : point de contrôle en course, sinon repère du débutant en jeu libre. Retour : cible ou nil, vrai si c'est le repère.
+function Hud.compassTarget(state): (any, boolean)
+	if state.compass and state.checkpoint and Hud.visible(state).checkpoint == true then
+		return state.compass, false
+	end
+	if state.guide and state.mode == "free" then
+		return state.guide, true
+	end
+	return nil, false
+end
+
 -- Angle (degrés, sens horaire, 0 = droit devant) de la cible par rapport à la direction de la caméra (lookX, lookZ) depuis (px, pz).
 -- Retourne nil si la cible est confondue avec la position ou si la caméra regarde à la verticale (vecteur nul).
 function Hud.compassAngle(lookX: number, lookZ: number, px: number, pz: number, tx: number, tz: number): number?

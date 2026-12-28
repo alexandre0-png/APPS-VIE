@@ -6,12 +6,22 @@ local PerfBudget = {}
 -- Forêt locale (ForestClient). Qualité 4 = valeurs historiques de WorldLife.Forest (900 studs / 1 700 éléments).
 -- lod1 / lod2 : distance (studs) à partir de laquelle la variante _LOD1 / _LOD2 est prise ; lod2 <= 150 partout (LOD le plus bas dès 150 studs),
 -- lod1 <= 100 partout (aucun LOD0 de plus de 6 k triangles au-delà de 100 studs). maxLod0 : nombre maximal d'éléments en LOD0 vivants.
--- maxTris : budget de triangles estimés (forêt seule). budgetMs : temps de création par image. shadowDist : CastShadow seulement en deçà.
+-- maxTris : budget de triangles estimés (forêt seule). Temps par image : ForestTime. shadowDist : CastShadow seulement en deçà.
 PerfBudget.Forest = {
-	[1] = { radius = 320, maxItems = 250, maxTris = 120000, maxLod0 = 12, lod1 = 45, lod2 = 90, budgetMs = 1.0, density = 0.4, shadowDist = 0 },
-	[2] = { radius = 450, maxItems = 450, maxTris = 220000, maxLod0 = 24, lod1 = 60, lod2 = 110, budgetMs = 1.5, density = 0.5, shadowDist = 0 },
-	[3] = { radius = 600, maxItems = 900, maxTris = 420000, maxLod0 = 50, lod1 = 80, lod2 = 130, budgetMs = 2.0, density = 1, shadowDist = 50 },
-	[4] = { radius = 900, maxItems = 1700, maxTris = 900000, maxLod0 = 120, lod1 = 100, lod2 = 150, budgetMs = 3.0, density = 1, shadowDist = 80 },
+	[1] = { radius = 320, maxItems = 250, maxTris = 120000, maxLod0 = 12, lod1 = 45, lod2 = 90, density = 0.4, shadowDist = 0 },
+	[2] = { radius = 450, maxItems = 450, maxTris = 220000, maxLod0 = 24, lod1 = 60, lod2 = 110, density = 0.5, shadowDist = 0 },
+	[3] = { radius = 600, maxItems = 900, maxTris = 420000, maxLod0 = 50, lod1 = 80, lod2 = 130, density = 1, shadowDist = 50 },
+	[4] = { radius = 900, maxItems = 1700, maxTris = 900000, maxLod0 = 120, lod1 = 100, lod2 = 150, density = 1, shadowDist = 80 },
+}
+
+-- Temps par image (ms) du calcul et de la création d'un bloc : part de la durée de l'image, bornée. Avant : un sous-bloc entier (11 à 56 ms) dans
+-- une image. fill : premier remplissage et bloc sous les pieds du joueur (téléportation), rien d'autre à montrer. build : en jeu, assez pour suivre
+-- une descente à 100 studs/s. idle : plan des blocs voisins préparé d'avance quand il n'y a rien à construire. refresh : variantes des arbres posés.
+PerfBudget.ForestTime = {
+	fill = { share = 0.35, min = 8, max = 20 },
+	build = { share = 0.2, min = 2, max = 8 },
+	idle = { share = 0.05, min = 0.5, max = 1.5 },
+	refresh = { share = 0.05, min = 0.5, max = 2 },
 }
 
 -- Piquets locaux (PoleClient) : pièces vivantes maximales par qualité (limites / bords de piste). Le rayon de lecture de la signalisation
@@ -49,18 +59,90 @@ PerfBudget.Glisse = {
 PerfBudget.GlisseMobileMax = 1 -- aucun rayon d'animation sur tactile tant que le coût n'est pas mesuré sur un appareil
 PerfBudget.GlisseDefault = 3
 
--- Triangles estimés (assets/MESURES.txt, docs/FORET.md). Hors table : valeur par défaut selon le suffixe.
+-- Triangles de chaque modèle, comptés dans les FBX livrés (tools/gen_model_parts.py ; tests/perf_rendu.luau vérifie l'égalité). Hors table : valeur
+-- par défaut selon le suffixe.
 PerfBudget.Tris = {
-	Tree_Spruce_A = 2484,
-	Tree_Spruce_B = 2984,
-	Tree_Spruce_C = 2044,
+	Arbre_Mort = 332,
+	Banc = 176,
+	Banniere = 78,
+	BonhommeNeige = 812,
+	Bosquet_A = 5816,
+	Bosquet_B = 7162,
+	Bosquet_C = 4490,
+	Buches = 592,
+	CanonNeige = 288,
+	Carpet_Belt = 1064,
+	Carpet_Canopy = 1364,
+	Chair_3 = 1084,
+	Chair_4 = 1084,
+	Chair_6 = 1084,
+	Chalet_A = 4215,
+	Chalet_B = 2771,
+	Chalet_C = 5675,
+	Dameuse = 912,
+	Dragline_Plate = 628,
+	Ecole_Ski = 4052,
+	Fontaine = 808,
+	Gondola_Cabin = 2792,
+	Gondola_Cabin_LOD1 = 748,
+	Gondola_StationBottom = 3128,
+	Gondola_StationTop = 2938,
+	Hotel_A = 7188,
+	Hotel_B = 5425,
+	Lamp_Night = 280,
+	Lampadaire = 252,
+	Lodge_VIP = 4502,
+	Log_Fallen = 140,
+	Mazot_A = 1734,
+	Mazot_B = 1638,
+	Net_Fence_8 = 464,
+	Office_Pistes = 3086,
+	Pin_Nain = 664,
+	Pole_Marker = 186,
+	Pylon_Lift_A = 5162,
+	Pylon_Lift_A_LOD1 = 516,
+	Pylon_Lift_B = 6056,
+	Pylon_Lift_B_LOD1 = 516,
+	RatelierSkis = 444,
+	Refuge_Sommet = 2628,
+	Restaurant_Terrasse = 3095,
+	Rocher_A = 6731,
+	Rocher_B = 6794,
+	Rocher_C = 6636,
+	Sapling_Spruce = 1455,
+	Sapling_Spruce_LOD1 = 555,
+	Sapling_Spruce_LOD2 = 495,
+	Shop_Rental = 4616,
+	Shrub_Snow_A = 480,
+	Shrub_Snow_B = 480,
+	Sign_Trail_Black = 452,
+	Sign_Trail_Blue = 436,
+	Sign_Trail_Freeride = 496,
+	Sign_Trail_Green = 516,
+	Sign_Trail_Red = 516,
+	Souche = 148,
+	Tree_Birch_A = 792,
+	Tree_Birch_A_LOD1 = 288,
+	Tree_Birch_A_LOD2 = 288,
+	Tree_Birch_B = 792,
+	Tree_Birch_B_LOD1 = 288,
+	Tree_Birch_B_LOD2 = 288,
+	Tree_Fir_A = 4217,
+	Tree_Fir_A_LOD1 = 1217,
+	Tree_Fir_A_LOD2 = 589,
 	Tree_Larch_A = 2876,
-	Tree_Larch_B = 2348,
-	Tree_Spruce_A_LOD1 = 352,
-	Tree_Spruce_B_LOD1 = 444,
-	Tree_Spruce_C_LOD1 = 432,
 	Tree_Larch_A_LOD1 = 430,
+	Tree_Larch_B = 2348,
 	Tree_Larch_B_LOD1 = 464,
+	Tree_Pine_A = 1094,
+	Tree_Pine_A_LOD1 = 270,
+	Tree_Pine_A_LOD2 = 270,
+	Tree_Spruce_A = 2484,
+	Tree_Spruce_A_LOD1 = 352,
+	Tree_Spruce_B = 2984,
+	Tree_Spruce_B_LOD1 = 444,
+	Tree_Spruce_C = 2044,
+	Tree_Spruce_C_LOD1 = 432,
 	Tree_Spruce_D = 5909,
 	Tree_Spruce_D_LOD1 = 1631,
 	Tree_Spruce_D_LOD2 = 823,
@@ -70,48 +152,50 @@ PerfBudget.Tris = {
 	Tree_Spruce_F = 7665,
 	Tree_Spruce_F_LOD1 = 2051,
 	Tree_Spruce_F_LOD2 = 883,
-	Tree_Fir_A = 4217,
-	Tree_Fir_A_LOD1 = 1217,
-	Tree_Fir_A_LOD2 = 589,
-	Sapling_Spruce = 1455,
-	Sapling_Spruce_LOD1 = 555,
-	Sapling_Spruce_LOD2 = 495,
-	Tree_Pine_A = 1094,
-	Tree_Pine_A_LOD1 = 270,
-	Tree_Pine_A_LOD2 = 270,
-	Tree_Birch_A = 792,
-	Tree_Birch_A_LOD1 = 288,
-	Tree_Birch_A_LOD2 = 288,
-	Tree_Birch_B = 792,
-	Tree_Birch_B_LOD1 = 288,
-	Tree_Birch_B_LOD2 = 288,
-	Shrub_Snow_A = 480,
-	Shrub_Snow_B = 480,
-	Log_Fallen = 140,
-	Pole_Marker = 186,
-	Chalet_A = 4215,
-	Chalet_B = 2771,
-	Chalet_C = 5675,
-	Shop_Rental = 4024,
-	Office_Pistes = 2494,
-	Lodge_VIP = 4502,
 }
 PerfBudget.DefaultTris = { mesh = 1500, mesh_lod1 = 500, mesh_lod2 = 250, part = 12 } -- 12 = un pavé
 
--- Adaptation automatique de la qualité (AutoQuality) : abaisse d'un cran quand le p10 des fps passe sous `lowFps` pendant `windowSec`,
--- remonte seulement après `raiseAfterSec` stables (p10 >= raiseFps), avec un temps de blocage doublé à chaque nouvelle baisse (anti-oscillation).
+-- Remontées locales (Lifts/LiftVisuals, Lifts/PylonVisuals), distances en studs depuis la caméra. lod1 : cabine et pylône en variante _LOD1
+-- au-delà (hystérésis `lodBand` : retour au détail à lod - lodBand). full / half : porteur replacé à chaque image en deçà de `full`,
+-- 1 image sur 2 jusqu'à `half`, 1 sur 3 ensuite. cut : au-delà, le porteur n'est ni affiché ni calculé (perdu dans le brouillard).
+PerfBudget.Lifts = {
+	[1] = { cabinLod1 = 90, pylonLod1 = 120, full = 120, half = 260, cut = 500 },
+	[2] = { cabinLod1 = 120, pylonLod1 = 160, full = 160, half = 340, cut = 750 },
+	[3] = { cabinLod1 = 150, pylonLod1 = 200, full = 200, half = 450, cut = 1100 },
+	[4] = { cabinLod1 = 200, pylonLod1 = 260, full = 250, half = 600, cut = 1500 },
+}
+PerfBudget.LiftLodBand = 25
+PerfBudget.LiftCutBand = 60
+
+-- Traces de ski locales (World/MarkClient) : rayon d'existence autour de la caméra et création par passage (4 passages par seconde).
+PerfBudget.Marks = {
+	[1] = { radius = 140, createPerPass = 20 },
+	[2] = { radius = 180, createPerPass = 30 },
+	[3] = { radius = 250, createPerPass = 40 },
+	[4] = { radius = 250, createPerPass = 60 },
+}
+
+-- Adaptation automatique de la qualité (AutoQuality). Deux limites, abaissées dans cet ordre quand le p10 des fps passe sous `lowFps`
+-- pendant `windowSec` : d'abord le DÉCOR (attribut Ski_DecorCap : forêt, porteurs, pylônes, traces, particules), cran par cran jusqu'à 1 ;
+-- ensuite seulement la qualité générale (Ski_AutoCap : ombres du soleil, post-effets). Remontée dans l'ordre inverse, un cran après
+-- `raiseAfterSec` stables (p10 >= raiseFps), avec un temps de blocage doublé quand une baisse annule une remontée (anti-oscillation).
 PerfBudget.Auto = {
 	sampleSec = 0.5, -- période d'échantillonnage des fps
-	warmupSec = 15, -- rien avant : le chargement du monde ne compte pas
+	warmupSec = 15, -- rien avant : 15 s de jeu APRÈS la fin du chargement (gate)
 	windowSec = 10, -- fenêtre du p10 pour baisser
 	lowFps = 24,
 	raiseAfterSec = 60,
-	raiseFps = 40,
-	holdStartSec = 60, -- blocage de remontée après une baisse ; doublé à chaque baisse, plafonné à holdMaxSec
+	raiseFps = 33,
+	holdStartSec = 60, -- blocage de remontée après une baisse ; doublé à chaque baisse qui annule une remontée, plafonné à holdMaxSec
 	holdMaxSec = 600,
+	manualGraceSec = 60, -- le joueur vient de choisir sa qualité : aucune baisse automatique pendant ce temps
 	minQuality = 1,
+	-- fin du chargement : terrain prêt, écran de chargement fermé, plus aucun modèle depuis modelsCalmSec ; attente totale bornée à maxWaitSec
+	gate = { modelsCalmSec = 2, maxWaitSec = 150 },
 }
 
-PerfBudget.Diag = { intervalSec = 10 } -- journal [PerfSys] (attribut Workspace PerfDebug = true)
+-- Journal [PerfSys] (attribut Workspace PerfDebug = true). trial : mesure guidée, une fois par activation : après `afterSec`, chaque élément est
+-- coupé `offSec` secondes ; les fps sont relevés après `settleSec` (stabilisation) et comparés aux `baseSec` précédentes.
+PerfBudget.Diag = { intervalSec = 10, trial = { afterSec = 60, offSec = 8, settleSec = 2, baseSec = 4 } }
 
 return PerfBudget

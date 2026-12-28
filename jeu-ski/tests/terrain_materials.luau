@@ -117,7 +117,7 @@ H.test("monde réel (Prairie) : colonnes de piste sans roche, bandes visibles, r
 end)
 
 H.test("traces de ski : déterministes, dans le ruban, hors reliefs et neige profonde, budget borné", function()
-	local MarkPlan = require("../src/ServerScriptService/Tracks/MarkPlan")
+	local MarkPlan = require("../src/ReplicatedStorage/Shared/MarkPlan")
 	for _, t in ipairs(Registry.all()) do
 		local prep = TrackKit.prepare(t, 4)
 		local lines = MarkPlan.lines(prep)

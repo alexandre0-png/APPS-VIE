@@ -20,6 +20,7 @@ Economy.AntiFarm = {
 	dailyTokenCap = 40,
 	dailyReputationCap = 150,
 	minRunSeconds = 20, -- une participation plus courte ne rapporte rien (validation serveur) ; plafond du seuil par piste
+	firstDescentsNoDelay = 5, -- premières descentes récompensables d'un compte : aucun délai entre elles (une seule fois par compte)
 	minRunFloor = 8, -- seuil par piste jamais en dessous de cette valeur (secondes)
 	minRunGoldFraction = 0.6, -- seuil par piste = fraction du temps d'or, borné par [minRunFloor, minRunSeconds]
 }

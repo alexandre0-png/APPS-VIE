@@ -299,6 +299,7 @@ function GlisseHud.new(deps: any): any
 		panelLayout = layout,
 		official = nil :: boolean?,
 		inset = nil :: number?,
+		bottomInset = 0,
 		bRestart = bRestart,
 		bRide = bRide,
 		help = help,
@@ -430,10 +431,12 @@ function GlisseHud:_applyOfficial()
 	local official = lp:GetAttribute("Ski_OfficialHud") == true or self.external
 	local insetAttr = lp:GetAttribute("Ski_TopRightInset")
 	local inset = if type(insetAttr) == "number" and insetAttr == insetAttr then math.clamp(insetAttr, 0, 600) else nil
-	if official == self.official and inset == self.inset then
+	local bottomAttr = lp:GetAttribute("Ski_BottomInset") -- haut de la carte de vitesse officielle, mesuré depuis le bas
+	local bottom = if official and type(bottomAttr) == "number" and bottomAttr == bottomAttr then math.clamp(bottomAttr, 0, 300) else 0
+	if official == self.official and inset == self.inset and bottom == self.bottomInset then
 		return
 	end
-	self.official, self.inset = official, inset
+	self.official, self.inset, self.bottomInset = official, inset, bottom
 	self.legacy.Visible = not official
 end
 
@@ -451,12 +454,12 @@ function GlisseHud:_applyLayout(touch: boolean, help: boolean, finger: boolean?)
 	if w < 50 or h < 50 then
 		return
 	end
-	local key = string.format("%d:%d:%s:%s:%s:%s", w, h, tostring(self.inset), tostring(touch), tostring(help), tostring(finger))
+	local key = string.format("%d:%d:%s:%s:%s:%s:%s", w, h, tostring(self.bottomInset), tostring(self.inset), tostring(touch), tostring(help), tostring(finger))
 	if key == self.layoutKey then
 		return
 	end
 	self.layoutKey = key
-	local L = self.HudLayout.compute(self.cfg, w, h, self.inset, { touch = touch, help = help, finger = finger })
+	local L = self.HudLayout.compute(self.cfg, w, h, self.inset, { touch = touch, help = help, finger = finger, bottomInset = self.bottomInset })
 	local function place(obj: GuiObject, r: any)
 		obj.AnchorPoint = Vector2.zero
 		obj.Position = UDim2.fromOffset(r.x, r.y)
@@ -500,7 +503,9 @@ function GlisseHud:update(_dt: number, view: any)
 	self.barBack.Visible = riding
 	if riding then
 		local mode = if s.crashed then "crash" elseif not s.grounded then "air" elseif s.skidding then "skid" elseif s.carving then "carve" elseif s.plowing then "plow" else nil
-		local snow = t("ui.glisse.snow_" .. tostring(s.snow) .. ".tag")
+		-- neige absente ou inconnue : celle par défaut (jamais de clé brute à l'écran)
+		local snowId = if s.snow ~= nil and self.cfg.snowTypes[s.snow] then s.snow else self.cfg.defaultSnow
+		local snow = t("ui.glisse.snow_" .. snowId .. ".tag")
 		self:_set(self.info, if mode then snow .. " · " .. t(MODE[mode]) else snow)
 		local st = math.clamp(s.stability, 0, 1)
 		self.bar.Size = UDim2.fromScale(st, 1)
@@ -516,7 +521,9 @@ function GlisseHud:update(_dt: number, view: any)
 	self.bRide.Visible = view.canToggle ~= false
 	-- aide selon le périphérique
 	local src = view.source
-	self.help.Visible = src ~= "touch" and not self.official
+	-- HUD officiel : aide affichée pendant les premières descentes (attribut Ski_KeyHelp, UIController), en glisse, puis masquée.
+	local learning = riding and Players.LocalPlayer:GetAttribute("Ski_KeyHelp") == true
+	self.help.Visible = src ~= "touch" and (not self.official or learning)
 	if src == "gamepad" then
 		self:_set(self.help, t("ui.glisse.help_pad.hint") .. "\n" .. t("ui.glisse.help_pad2.hint"))
 	else

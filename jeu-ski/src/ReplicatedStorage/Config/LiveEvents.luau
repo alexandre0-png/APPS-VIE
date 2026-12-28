@@ -21,6 +21,9 @@ LiveEvents.DailyChallenge = {
 	id = "daily_challenge",
 	nameKey = "live.daily_challenge.name",
 	events = { "descent_finished", "race_finished" },
+	-- Tirage limité aux pistes accessibles à un débutant : couleurs listées, niveau d'accès (Config/Progression) <= maxLevel.
+	difficulties = { green = true, blue = true },
+	maxLevel = 5,
 }
 
 -- Course communautaire : une piste par semaine (lundi 00:00 UTC), meilleur temps validé de chaque joueur, classement partagé.

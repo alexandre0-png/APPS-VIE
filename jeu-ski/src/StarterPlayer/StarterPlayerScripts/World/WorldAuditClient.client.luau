@@ -14,7 +14,7 @@ local DecorLoad = require(Shared:WaitForChild("DecorLoad")) :: any
 local Lifts = require(Config:WaitForChild("Lifts")) :: any
 local WorldLife = require(Config:WaitForChild("WorldLife")) :: any
 local DecorModels = require(Config:WaitForChild("DecorModels")) :: any
-local DecorAssets = require(Config:WaitForChild("DecorAssets")) :: any
+local DecorAssets = DecorLoad.loadable(require(Config:WaitForChild("DecorAssets")) :: any) -- sans les modèles jamais posés (non chargés)
 
 local player = Players.LocalPlayer
 
@@ -39,7 +39,7 @@ local function carriers(): (number, number)
 			if (cam.CFrame.Position - mid).Magnitude < WorldLife.LiftVisuals.activeDistance + (lift.top.y - lift.bottom.y) then
 				expected += 1
 				local group = folder:FindFirstChild("Carriers_" .. lift.id)
-				if group and #group:GetChildren() > 0 then
+				if num(group, "Carriers") > 0 then -- porteurs suivis par LiftVisuals (les plus lointains ne sont pas affichés)
 					alive += 1
 				end
 			end

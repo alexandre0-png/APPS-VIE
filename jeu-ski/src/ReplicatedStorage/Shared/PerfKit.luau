@@ -17,6 +17,17 @@ function PerfKit.clampQuality(q: any): number
 	return math.clamp(math.floor(q + 0.5), 1, 4)
 end
 
+-- Qualité du DÉCOR (forêt, porteurs, pylônes, traces, particules) : la plus basse de la qualité effective et de la limite automatique du décor.
+function PerfKit.decorQuality(quality: any, decorCap: any, default: number): number
+	local q = PerfKit.clampQuality(if type(quality) == "number" then quality else default)
+	return math.min(q, PerfKit.clampQuality(decorCap))
+end
+
+-- Seuil avec hystérésis : `on` = état actuel (« au-delà du seuil »). Bascule au-delà de `limit`, revient seulement sous `limit - band`.
+function PerfKit.beyond(on: boolean, dist: number, limit: number, band: number): boolean
+	return if on then dist > limit - band else dist > limit
+end
+
 -- Plafonds de la forêt pour une qualité. `mobile` borne en plus par les plafonds mobiles de WorldLife.Forest ; q4 ne dépasse jamais les valeurs historiques.
 function PerfKit.forestCaps(budget: any, quality: any, mobile: boolean, worldForest: any): any
 	local src = budget.Forest[PerfKit.clampQuality(quality)]
@@ -103,6 +114,16 @@ function PerfKit.newLedger(): any
 		ledger.lod0 += lod0
 		ledger.count += 1
 	end
+	-- un élément d'un bloc vivant change de variante (LOD) : écarts de triangles et de LOD0
+	function ledger.adjust(key: string, dTris: number, dLod0: number)
+		local e = ledger.entries[key]
+		if e then
+			e.tris += dTris
+			e.lod0 += dLod0
+			ledger.tris += dTris
+			ledger.lod0 += dLod0
+		end
+	end
 	return ledger
 end
 
@@ -116,6 +137,11 @@ end
 -- (garantie de progression). `clock` renvoie des secondes (os.clock ou horloge factice).
 function PerfKit.newBudget(ms: number, clock: () -> number): any
 	return { limit = math.max(ms, 0) / 1000, clock = clock, t0 = clock() }
+end
+
+-- Durée (s) allouée dans une image de `dt` secondes : part `cfg.share` de l'image, bornée à [cfg.min, cfg.max] ms.
+function PerfKit.frameShare(cfg: any, dt: number): number
+	return math.clamp(dt * 1000 * cfg.share, cfg.min, cfg.max) / 1000
 end
 
 function PerfKit.budgetBegin(b: any)
@@ -140,13 +166,36 @@ function PerfKit.drain(list: { any }, i: number, b: any, fn: (any) -> ()): numbe
 end
 
 ----------------------------------------------------------------------------------------------------
+-- Fin du chargement : la mesure des fps ne commence qu'une fois le terrain prêt, l'écran de chargement fermé et les modèles arrivés
+-- (aucun nouveau depuis modelsCalmSec). Attente bornée : au-delà de maxWaitSec la mesure commence quand même. Une fois ouvert, reste ouvert.
+function PerfKit.newGate(cfg: any): any
+	return { cfg = cfg, t = 0, open = false, reason = nil :: string? }
+end
+
+-- world = { terrain: boolean, loading: boolean (écran affiché), modelsDone: boolean, sinceModel: number (s depuis le dernier modèle) }
+function PerfKit.gateStep(gate: any, dt: number, world: any): boolean
+	if gate.open then
+		return true
+	end
+	gate.t += math.max(dt, 0)
+	if world.terrain and not world.loading and world.modelsDone and world.sinceModel >= gate.cfg.modelsCalmSec then
+		gate.open, gate.reason = true, "chargement terminé"
+	elseif gate.t >= gate.cfg.maxWaitSec then
+		gate.open, gate.reason = true, "attente maximale"
+	end
+	return gate.open
+end
+
 -- Adaptation automatique de la qualité.
--- État : cap (qualité effective maximale), base (réglage du joueur). autoFrame est appelé à chaque image avec dt ; renvoie (événement, cap).
+-- État : cap (qualité effective maximale), decor (limite du décor, toujours <= cap), base (réglage du joueur).
+-- Échelle de baisse : décor base → 1, puis qualité base → 1. autoFrame est appelé à chaque image avec dt ; renvoie (événement, cap, decor).
 function PerfKit.newAuto(cfg: any, base: number): any
 	return {
 		cfg = cfg,
 		base = PerfKit.clampQuality(base),
 		cap = PerfKit.clampQuality(base),
+		decor = PerfKit.clampQuality(base),
+		noLowerUntil = 0,
 		t = 0,
 		acc = 0,
 		frames = 0,
@@ -154,6 +203,7 @@ function PerfKit.newAuto(cfg: any, base: number): any
 		lastChange = 0,
 		noRaiseUntil = 0,
 		hold = cfg.holdStartSec,
+		raised = false, -- une remontée a eu lieu depuis la dernière baisse
 		changes = 0,
 	}
 end
@@ -193,62 +243,77 @@ function PerfKit.autoSetBase(state: any, base: number): number
 	local raised = b > state.base
 	state.base = b
 	if raised then
-		state.cap = b
+		state.cap, state.decor = b, b
 	else
-		state.cap = math.min(state.cap, b)
+		state.cap, state.decor = math.min(state.cap, b), math.min(state.decor, b)
 	end
 	state.lastChange = state.t
+	state.noLowerUntil = state.t + (state.cfg.manualGraceSec or 0)
 	state.samples = {}
 	return state.cap
 end
 
 -- paused : fenêtre inactive / chargement : l'image n'est pas comptée. Les dt > 1 s sont ignorés (gel de l'onglet).
-function PerfKit.autoFrame(state: any, dt: number, paused: boolean): (string?, number)
+function PerfKit.autoFrame(state: any, dt: number, paused: boolean): (string?, number, number)
 	local cfg = state.cfg
 	state.t += dt
 	if paused or dt > 1 or dt <= 0 then
 		state.acc, state.frames = 0, 0
-		return nil, state.cap
+		return nil, state.cap, state.decor
 	end
 	state.acc += dt
 	state.frames += 1
 	if state.acc < cfg.sampleSec then
-		return nil, state.cap
+		return nil, state.cap, state.decor
 	end
 	local fps = state.frames / state.acc
 	state.acc, state.frames = 0, 0
 	table.insert(state.samples, { t = state.t, fps = fps })
 	prune(state)
 	if state.t < cfg.warmupSec then
-		return nil, state.cap
+		return nil, state.cap, state.decor
 	end
 	-- baisse : p10 sur la fenêtre courte sous le seuil
-	if state.cap > cfg.minQuality and state.t - state.lastChange >= cfg.windowSec then
+	local canLower = state.cap > cfg.minQuality or state.decor > cfg.minQuality
+	if canLower and state.t >= state.noLowerUntil and state.t - state.lastChange >= cfg.windowSec then
 		local w, enough = windowFps(state, cfg.windowSec)
 		local p10 = PerfKit.percentile(w, 0.1)
 		if enough and p10 and p10 < cfg.lowFps then
-			state.cap -= 1
+			if state.decor > cfg.minQuality then
+				state.decor -= 1 -- le décor d'abord : ombres du soleil et post-effets intacts
+			else
+				state.cap -= 1
+			end
 			state.lastChange = state.t
+			-- blocage doublé quand la baisse annule une remontée (oscillation) ; une première descente de plusieurs crans garde le blocage de départ
+			if state.raised then
+				state.hold = math.min(state.hold * 2, cfg.holdMaxSec)
+				state.raised = false
+			end
 			state.noRaiseUntil = state.t + state.hold
-			state.hold = math.min(state.hold * 2, cfg.holdMaxSec)
 			state.samples = {}
 			state.changes += 1
-			return "down", state.cap
+			return "down", state.cap, state.decor
 		end
 	end
 	-- remontée : stable depuis raiseAfterSec, hors blocage, p10 sur toute la période >= seuil
-	if state.cap < state.base and state.t - state.lastChange >= cfg.raiseAfterSec and state.t >= state.noRaiseUntil then
+	if (state.cap < state.base or state.decor < state.cap) and state.t - state.lastChange >= cfg.raiseAfterSec and state.t >= state.noRaiseUntil then
 		local w, enough = windowFps(state, cfg.raiseAfterSec)
 		local p10 = PerfKit.percentile(w, 0.1)
 		if enough and p10 and p10 >= cfg.raiseFps then
-			state.cap += 1
+			if state.cap < state.base then
+				state.cap += 1 -- ombres et post-effets reviennent en premier
+			else
+				state.decor += 1
+			end
 			state.lastChange = state.t
+			state.raised = true
 			state.samples = {}
 			state.changes += 1
-			return "up", state.cap
+			return "up", state.cap, state.decor
 		end
 	end
-	return nil, state.cap
+	return nil, state.cap, state.decor
 end
 
 -- Qualité effective = min(réglage du joueur, limite automatique).
@@ -339,6 +404,55 @@ function PerfKit.formatLine(t: number, sys: string, row: { [string]: number }): 
 		end
 	end
 	return table.concat(parts, " ")
+end
+
+-- Mesure guidée (attribut Workspace PerfDebug) : une ligne par élément coupé, puis un résumé du plus gros gain au plus petit.
+-- gain = images par seconde gagnées pendant la coupure ; `ms` = temps d'image économisé (seul chiffre additionnable entre éléments).
+export type Trial = { name: string, before: number, during: number }
+
+function PerfKit.trialGainMs(r: Trial): number
+	return if r.before > 0 and r.during > 0 then 1000 / r.before - 1000 / r.during else 0
+end
+
+function PerfKit.formatTrial(r: Trial): string
+	return string.format("[PerfSys] essai=%s fpsAvant=%.1f fpsPendant=%.1f gain=%+.1f ms=%+.2f", r.name, r.before, r.during, r.during - r.before, PerfKit.trialGainMs(r))
+end
+
+function PerfKit.formatTrialSummary(results: { Trial }): string
+	local sorted = table.clone(results)
+	table.sort(sorted, function(a, b)
+		local ga, gb = PerfKit.trialGainMs(a), PerfKit.trialGainMs(b)
+		if ga ~= gb then
+			return ga > gb
+		end
+		return a.name < b.name
+	end)
+	local out = {}
+	for i, r in ipairs(sorted) do
+		table.insert(out, string.format("%d) %s %+.1f fps (%+.2f ms)", i, r.name, r.during - r.before, PerfKit.trialGainMs(r)))
+	end
+	return "[PerfSys] essais, du plus coûteux au moins coûteux : " .. (if #out > 0 then table.concat(out, " ; ") else "aucun")
+end
+
+-- Triangles estimés sous `inst` (lui compris) : un modèle connu compte une fois par la table PerfBudget.Tris (LOD compris), un maillage isolé
+-- la valeur par défaut, une pièce simple 12 (pavé). `tick` (facultatif) est appelé à chaque instance visitée (parcours étalé).
+function PerfKit.treeTris(budget: any, inst: any, tick: (() -> ())?): number
+	if tick then
+		tick()
+	end
+	if inst:IsA("Model") and budget.Tris[inst.Name] then
+		return budget.Tris[inst.Name]
+	end
+	local n = 0
+	if inst:IsA("MeshPart") then
+		n = PerfKit.trisOf(budget, inst.Name)
+	elseif inst:IsA("BasePart") and not inst:IsA("Terrain") and inst.Transparency < 1 then
+		n = budget.DefaultTris.part -- un repère masqué (Transparency = 1) n'est pas dessiné
+	end
+	for _, c in ipairs(inst:GetChildren()) do
+		n += PerfKit.treeTris(budget, c, tick)
+	end
+	return n
 end
 
 -- Ligne de synthèse (même préfixe) : mémoire Lua / totale / graphique, fps (moyenne, p10, p50, p90), qualité de base et limite automatique.

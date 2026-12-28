@@ -217,7 +217,12 @@ local function loadLive(opts)
 		end,
 	}
 	local RS = {
-		Config = { LiveEvents = node(LiveEvents), Economy = node(Economy), Tracks = node(tracksFake) },
+		Config = {
+			LiveEvents = node(LiveEvents),
+			Economy = node(Economy),
+			Tracks = node(tracksFake),
+			Progression = node(require("../src/ReplicatedStorage/Config/Progression")),
+		},
 		Remotes = { Definitions = node(Defs) },
 	}
 	local stores = {}
@@ -285,7 +290,11 @@ local function loadLive(opts)
 			end,
 			wait = function() end,
 		},
-		script = { LiveCore = node(Core), LiveBoardStore = node(BoardStore) },
+		script = {
+			LiveCore = node(Core),
+			LiveBoardStore = node(BoardStore),
+			Parent = { Progression = { Access = node(require("../src/ServerScriptService/Progression/Access")) } },
+		},
 		require = function(n)
 			return n.__mod
 		end,

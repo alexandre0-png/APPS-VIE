@@ -281,7 +281,7 @@ H.test("événements : chaque événement du calendrier a son nom traduit (6 lan
 		entryOf("event." .. e.id .. ".name")
 		n += 1
 	end
-	H.ok(n >= 1, "événements lus : " .. n)
+	H.eq(n, 0, "aucun événement programmé sans effet réel")
 end)
 
 H.test("titres de missions : <= LengthLimits.title dans les 6 langues (aucun rognage)", function()
@@ -303,7 +303,7 @@ H.test("Text : interpolation, repli de langue, choix de langue", function()
 	H.eq(text:t("ui.tuto.progress.label", "de", { n = 1, total = 12 }), "Schritt 1/12")
 	H.eq(text:t("cle.inconnue", "fr"), "cle.inconnue")
 	H.eq(text:resolve("W / ↑", "fr"), "W / ↑")
-	H.eq(text:resolve("@ui.input.touch_brake.label", "en"), "Brake button")
+	H.eq(text:resolve("@ui.input.touch_brake.label", "en"), "Joystick down")
 	H.eq(text:pickLanguage("de", "fr-fr"), "de")
 	H.eq(text:pickLanguage("", "pt-br"), "pt")
 	H.eq(text:pickLanguage(nil, "ja-jp"), "fr")

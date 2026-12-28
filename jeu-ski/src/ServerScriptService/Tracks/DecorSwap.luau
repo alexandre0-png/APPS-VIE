@@ -14,7 +14,6 @@ local DecorSwap = {}
 
 -- Gares couvertes (préfixe de 15 caractères de Gondola_Station*).
 local INTERIOR: { [string]: boolean } = { ["Gondola_Station"] = true }
-local SMALL_PART = 3 -- studs : sous cette taille, une pièce de décor ne projette pas d'ombre
 
 local sizes: { [string]: { number } } = {}
 for _, m in ipairs(DecorModels.Models) do
@@ -84,12 +83,13 @@ function DecorSwap.swap(placeholder: Instance, modelName: string): boolean
 		if INTERIOR[string.sub(modelName, 1, 15)] or string.sub(modelName, 1, 13) == "Carpet_Canopy" then
 			CollectionService:AddTag(clone, "Interior") -- gares couvertes et tapis couvert : la neige est coupée à l'intérieur (Ambiances)
 		end
-		-- Coût de rendu : pas d'ombre portée pour les petites pièces (< 3 studs, négligeables à l'écran), pas de double face sur les maillages.
+		-- Coût de rendu : ombre portée réservée aux pièces qui se voient au sol (murs, toits, mâts : DecorFit.castsShadow), pas de double
+		-- face sur les maillages.
 		-- Collisions et fidélité de rendu restent inchangées (le gameplay ne dépend pas de ce réglage).
 		for _, d in ipairs(clone:GetDescendants()) do
 			if d:IsA("BasePart") then
 				local sz = d.Size
-				if math.max(sz.X, sz.Y, sz.Z) < SMALL_PART then
+				if not DecorFit.castsShadow(d.Name, sz.X, sz.Y, sz.Z) then
 					d.CastShadow = false
 				end
 				if d:IsA("MeshPart") and d.DoubleSided then
@@ -163,7 +163,8 @@ function DecorSwap.swapAll(root: Instance): number
 	for _, inst in ipairs(CollectionService:GetTagged("DecorPlaceholder")) do
 		if (inst == root or root:IsAncestorOf(inst)) and not inst:GetAttribute("Swapped") then
 			local name = inst:GetAttribute("ModelName")
-			if type(name) == "string" and DecorSwap.swap(inst, name) then
+			-- pylônes : modèle posé côté client (LOD selon la distance), le repère reste seul sur le serveur
+			if type(name) == "string" and not DecorFit.clientSwapped(name) and DecorSwap.swap(inst, name) then
 				n += 1
 			end
 		end

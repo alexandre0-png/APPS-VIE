@@ -63,6 +63,22 @@ k(
 k("sign.freerideExit", "Sortie de secours →", "Emergency exit →", "Salida de emergencia →", "Notausgang →", "Saída de emergência →", "Uscita di emergenza →")
 
 -- Salon Station VIP (confort et cosmétique, aucun avantage de puissance)
+-- Signalétique du village (Config/Village.signs) : la flèche est ajoutée par VillageBuilder ; {n} = niveau d'accès réel.
+k("sign.beginners", "Débutants", "Beginners", "Principiantes", "Anfänger", "Principiantes", "Principianti")
+k(
+	"sign.beginners.both",
+	"Le Petit Pas · Les Écureuils",
+	"First Steps · Les Écureuils",
+	"Primeros Pasos · Les Écureuils",
+	"Erste Schritte · Les Écureuils",
+	"Primeiros Passos · Les Écureuils",
+	"Primi Passi · Les Écureuils"
+)
+k("sign.gondola", "Télécabine", "Gondola", "Telecabina", "Gondelbahn", "Telecabina", "Cabinovia")
+k("sign.level", "Niveau {n}", "Level {n}", "Nivel {n}", "Stufe {n}", "Nível {n}", "Livello {n}")
+k("sign.office", "Office des pistes", "Slopes office", "Oficina de pistas", "Pistenbüro", "Gabinete das pistas", "Ufficio piste")
+k("sign.rental", "Location", "Rental", "Alquiler", "Verleih", "Aluguer", "Noleggio")
+k("sign.vip", "Salon VIP", "VIP Lounge", "Salón VIP", "VIP-Lounge", "Salão VIP", "Salotto VIP")
 k("sign.vipReserved", "Réservé Station VIP", "Station VIP only", "Reservado Station VIP", "Nur für Station VIP", "Reservado Station VIP", "Riservato Station VIP")
 k(
 	"vip.denied",

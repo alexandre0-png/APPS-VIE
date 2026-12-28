@@ -84,4 +84,64 @@ function DecorFit.placement(modelName: string): { yaw: number, shift: number }
 	return { yaw = 0, shift = 0 }
 end
 
+-- ===== Ombres portées =====
+-- Une pièce de modèle porte une ombre seulement si elle se voit au sol. Les maillages Blender sont fusionnés par matière : la boîte d'une
+-- pièce peut être grande alors que sa géométrie est fine (menuiseries, bouts de rondins, brides), d'où la liste par nom. Aucune ombre pour :
+-- pièces de moins de 3 studs, pièces fines (deuxième dimension < 1 stud), vitrages, détails plaqués sur une façade ou un mât déjà ombrés.
+DecorFit.SHADOW_MIN_SIZE = 3 -- studs, plus grande dimension
+DecorFit.SHADOW_MIN_SECOND = 1 -- studs, deuxième dimension
+local SHADOW_KEEP = { Mat = true } -- mâts fins (lampadaires, bannières) : leur ombre au sol se voit
+local SHADOW_NEVER: { [string]: boolean } = {}
+for _, key in ipairs({
+	-- vitrages et lumières
+	"Fenetres",
+	"Vitre",
+	"Vitres",
+	"Lueur",
+	"Glace",
+	"Lanterneau",
+	-- détails plaqués sur les façades
+	"Appui",
+	"BoutsRondins",
+	"Cadre",
+	"Croisillon",
+	"Croix",
+	"Enseigne",
+	"Poignee",
+	"Porte",
+	"Symbole",
+	"Volets",
+	-- visserie et petites pièces des mâts et des cabines
+	"Alu",
+	"Balise",
+	"Boulon",
+	"Bride",
+	"Echelle",
+	"Echelon",
+	"Galet",
+	"Garde-cable",
+	"Joint",
+	"Moyeu",
+	"Peint",
+	"Platine",
+}) do
+	SHADOW_NEVER[key] = true
+end
+
+function DecorFit.castsShadow(partName: string, x: number, y: number, z: number): boolean
+	local key = string.match(partName, "^(.-)__") or partName
+	local largest = math.max(x, y, z)
+	if largest < DecorFit.SHADOW_MIN_SIZE or SHADOW_NEVER[key] then
+		return false
+	end
+	local second = x + y + z - largest - math.min(x, y, z)
+	return second >= DecorFit.SHADOW_MIN_SECOND or SHADOW_KEEP[key] == true
+end
+
+-- ===== Modèles à niveau de détail choisi par le client =====
+-- Pylônes : posés LOCALEMENT par StarterPlayerScripts/Lifts/PylonVisuals (LOD0 de près, _LOD1 au loin). Le serveur garde le seul repère.
+function DecorFit.clientSwapped(modelName: string): boolean
+	return string.sub(modelName, 1, 11) == "Pylon_Lift_"
+end
+
 return DecorFit

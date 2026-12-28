@@ -62,7 +62,7 @@ Progression.Mastery = {
 	milestones = {
 		[5] = { coins = 300, unlock = "title.apprentice" },
 		[10] = { coins = 800, unlock = "title.skilled" },
-		[15] = { coins = 1500, unlock = "emote.discipline_a" },
+		[15] = { coins = 1500, unlock = "title.specialist" },
 		[20] = { coins = 3000, unlock = "title.master" },
 	},
 }

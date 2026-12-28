@@ -14,6 +14,7 @@ local AmbientKit = require(Shared:WaitForChild("AmbientKit")) :: any
 local Probe = require(Shared:WaitForChild("PerfProbe")) :: any
 local NpcSkierKit = require(Shared:WaitForChild("NpcSkierKit")) :: any
 local TrackKit = require(Shared:WaitForChild("TrackKit")) :: any
+local TrackPrep = require(Shared:WaitForChild("TrackPrep")) :: any
 local Tracks = require(Config:WaitForChild("Tracks")) :: any
 local WorldLife = require(Config:WaitForChild("WorldLife")) :: any
 -- Poupées articulées (clips AnimKit) pour les figurants proches ; au-delà du plafond, ancienne silhouette de 5 pièces.
@@ -36,14 +37,8 @@ for _, def in ipairs(tracksList) do
 	trackDefs[def.id] = def
 end
 local defs = NpcSkierKit.plan(tracksList, cfg)
-local prepCache: { [string]: any } = {}
 local function prep(id: string): any
-	local p = prepCache[id]
-	if not p then
-		p = TrackKit.prepare(trackDefs[id], 4)
-		prepCache[id] = p
-	end
-	return p
+	return TrackPrep.get(TrackKit, trackDefs[id]) -- cache partagé entre les systèmes d'ambiance
 end
 
 local folder = Instance.new("Folder")

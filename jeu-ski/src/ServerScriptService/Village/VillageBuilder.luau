@@ -10,9 +10,14 @@ local Config = ReplicatedStorage:WaitForChild("Config")
 local VipLoungeKit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("VipLoungeKit")) :: any
 local VillageKit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("VillageKit")) :: any
 local Village = require(Config:WaitForChild("Village")) :: any
+local World = require(Config:WaitForChild("World")) :: any
 local WorldLife = require(Config:WaitForChild("WorldLife")) :: any
 local Lifts = require(Config:WaitForChild("Lifts")) :: any
 local Limits = require(Config:WaitForChild("Limits")) :: any
+local Locale = require(Config:WaitForChild("Locale")) :: any
+local Progression = require(Config:WaitForChild("Progression")) :: any
+local AccessModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("AccessModel")) :: any
+local SignText = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SignText")) :: any
 local Tracks = ServerScriptService:WaitForChild("Tracks")
 local SignBuilder = require(Tracks:WaitForChild("SignBuilder")) :: any
 
@@ -171,8 +176,20 @@ local function buildLounge(model: Model, cf: CFrame, size: Vector3, def: any): P
 	end
 	-- Panneau d'accès (texte localisable côté client via LabelKey)
 	local front = cf * CFrame.new(doorW / 2 + 4, -halfY + 1, halfZ + 9)
-	local sign = SignBuilder.make(model, "VipSign", front.Position, front.Position + (cf.LookVector * 10), "Réservé Station VIP", "Salon VIP", Color3.fromRGB(150, 110, 20), nil)
-	sign:SetAttribute("LabelKey", "sign.vipReserved")
+	local sign = SignBuilder.make(
+		model,
+		"VipSign",
+		front.Position,
+		front.Position + (cf.LookVector * 10),
+		"Réservé Station VIP",
+		"Salon VIP",
+		Color3.fromRGB(150, 110, 20),
+		nil,
+		"sign.vipReserved",
+		nil,
+		"map.poi.vip.name"
+	)
+	CollectionService:AddTag(sign, "LocalizedSign")
 	CollectionService:AddTag(model, "Interior")
 	model:SetAttribute("Lounge", true)
 	return floor
@@ -206,6 +223,25 @@ function VillageBuilder.build(): Folder
 	noGlide.CanTouch = false
 	noGlide.CastShadow = false
 	CollectionService:AddTag(noGlide, Limits.NoGlideTag)
+
+	-- Sentiers du débutant (Config/World, `ground`) : piétons aussi. Sans cela le joueur chaussait en sortant du village et devait
+	-- monter le sentier à skis jusqu'au tapis « Le Petit Pas ». La zone jouable de la Veillée, entre les deux, reste skiable.
+	for _, path in ipairs(World.paths) do
+		for i, b in ipairs(if path.ground then VillageKit.pathBoxes(path) else {}) do
+			local zone = box(
+				("NoGlide_%s_%d"):format(path.id, i),
+				Vector3.new(b.width, b.height, b.length),
+				CFrame.lookAt(Vector3.new(b.ax, b.y, b.az), Vector3.new(b.bx, b.y, b.bz)) * CFrame.new(0, 0, -b.span / 2),
+				Color3.new(1, 1, 1),
+				Enum.Material.SmoothPlastic,
+				logic,
+				false
+			)
+			zone.Transparency = 1
+			zone.CastShadow = false
+			CollectionService:AddTag(zone, Limits.NoGlideTag)
+		end
+	end
 
 	-- Place centrale.
 	local pz = Village.plaza
@@ -343,15 +379,17 @@ function VillageBuilder.build(): Folder
 	local signs = Instance.new("Model")
 	signs.Name = "Signs"
 	signs.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-	local function sign(id: string, dx: number, dz: number, text: string, sub: string?, key: string)
-		local pos = Vector3.new(c.x + dx, c.y + 1, c.z + dz)
-		local m = SignBuilder.make(signs, id, pos, Vector3.new(c.x, c.y, c.z + 200), text, sub, SignBuilder.KIND_COLOR.info, nil)
-		m:SetAttribute("LabelKey", key)
+	for _, def in ipairs(Village.signs) do
+		local pos = Vector3.new(c.x + def.dx, def.y or (c.y + 1), c.z + def.dz)
+		local reader = Vector3.new(c.x + def.from[1], pos.Y, c.z + def.from[2])
+		local prefix = VillageKit.arrow(def.from, def.dx, def.dz, def.to) .. " "
+		local level = if def.lift then AccessModel.liftMinLevel(Progression, Lifts.get(def.lift), nil) else nil
+		-- texte français de repli ; le client le remplace dans la langue du joueur (SignLocalizer)
+		local text = SignText.resolve(Locale, def.key, "fr", def.id, prefix)
+		local sub = if def.subKey then SignText.resolve(Locale, def.subKey, "fr", "", nil, level) else nil
+		local m = SignBuilder.make(signs, def.id, pos, reader, text, sub, SignBuilder.KIND_COLOR.info, nil, def.key, prefix, def.subKey, level)
+		CollectionService:AddTag(m, "LocalizedSign")
 	end
-	sign("sign_gondola", -45, -35, "Télécabine →", "Pistes", "sign.gondola")
-	sign("sign_office", -58, 8, "Office des pistes", nil, "sign.office")
-	sign("sign_rental", 58, 8, "Location", nil, "sign.rental")
-	sign("sign_vip", 62, -45, "Salon VIP", nil, "sign.vip")
 	signs.Parent = root
 
 	root:SetAttribute("Built", true)

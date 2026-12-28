@@ -6,7 +6,7 @@
 --   event     : événement serveur (Missions.Events)
 --   target    : nombre à atteindre ; mode "count" (défaut), "sum" (somme du champ du payload) ou "distinct" (valeurs distinctes de `distinct`)
 --   tracksOf? : difficulté (green, blue...) dont le nombre de pistes publiques fixe `target` (mode "distinct" sur trackId)
---   conditions? : mêmes conditions que les missions (difficulty, win, placeMax, minScore, minLevel, night, discipline...)
+--   conditions? : mêmes conditions que les missions (difficulty, win, winOrMedal, podiumOrMedal, minScore, minLevel, night, discipline...)
 --   distinct? : champ du payload dont on compte les valeurs distinctes (mode "distinct")
 --   item?     : objet Items existant remis en récompense ; sinon le badge "badge_ach_<id>" (déclaré dans Config/Items, source "reward" ; tests/achievements.luau vérifie la correspondance)
 --   titleKey / descKey : clés LocaleUI (6 langues)
@@ -34,8 +34,8 @@ Achievements.List = {
 	a("first_descent", "descent_finished", 1, { badge = "First Descent", rarity = "common" }),
 	a("descents_50", "descent_finished", 50, { badge = "Regular", rarity = "uncommon" }),
 	a("descents_250", "descent_finished", 250, { badge = "Local Legend", rarity = "rare" }),
-	a("first_race_win", "race_finished", 1, { conditions = { win = true }, item = "title_racer" }),
-	a("podium_10", "race_finished", 10, { conditions = { placeMax = 3 } }),
+	a("first_race_win", "race_finished", 1, { conditions = { winOrMedal = "gold" }, item = "title_racer" }),
+	a("podium_10", "race_finished", 10, { conditions = { podiumOrMedal = "silver" } }),
 	a("first_freestyle_combo", "freestyle_scored", 1, { conditions = { minScore = 1500 }, item = "title_freestyler" }),
 	a("tricks_10", "trick_landed", 10, { badge = "Trickster", rarity = "common" }),
 	a("tricks_100", "trick_landed", 100, { badge = "Park Master", rarity = "rare" }),

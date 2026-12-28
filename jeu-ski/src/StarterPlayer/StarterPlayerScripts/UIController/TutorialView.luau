@@ -2,6 +2,7 @@
 -- Proposition à l'arrivée (Commencer / Passer), puis une carte par étape avec progression, indice de commande selon la
 -- plateforme, « Suivant » (étapes sans action, informatives, ou délai de secours) et « Passer le tutoriel » toujours visible.
 local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -58,7 +59,8 @@ function TutorialView.build(ctx, tutorial, env)
 	end
 
 	-- Portrait tactile : les boutons de saut et de figures de Glisse (pixels fixes, jusqu'à 222 px du bas) restent libres.
-	local bottomOffset = if touch and viewport.Y > viewport.X then math.max(ctx.px(130), 232) else ctx.px(130)
+	-- Sinon : au-dessus de la carte de vitesse et de l'aide des touches (GlisseHudLayout, 34 px au-dessus de Ski_BottomInset).
+	local bottomOffset = if touch and viewport.Y > viewport.X then math.max(ctx.px(130), 232) elseif touch then ctx.px(130) else math.max(ctx.px(130), ctx.px(90) + 46)
 
 	-- CanvasGroup : permet le fondu de toute la bulle (apparition 0,16 s, sans animation si « réduire les mouvements »).
 	local card = W.create("CanvasGroup", {
@@ -88,7 +90,8 @@ function TutorialView.build(ctx, tutorial, env)
 	local hint = W.label(ctx, panelBody, { text = "", style = "caption", color = Theme.p.gold, height = LINE.hint, order = 5, name = "Hint" })
 	local buttons = W.frame(panelBody, { Size = UDim2.new(1, 0, 0, ctx.size(48)), LayoutOrder = 6, Name = "Buttons" })
 	W.list(buttons, false, ctx.px(8))
-	-- Manette : Select passe le tutoriel (B seulement pendant la proposition) (les boutons restent aussi atteignables au D-pad en mode sélection).
+	-- Manette : A valide le bouton principal (sélectionné quand le joueur n'a rien à faire d'autre), croix bas = « Suivant » sur une étape
+	-- à action (le stick reste au personnage), Select passe. B ne fait rien ici : passer est définitif et prive de la prime.
 	local skipHint = W.label(ctx, panelBody, {
 		text = ctx.t("ui.tuto.skip_pad.hint"),
 		style = "caption",
@@ -135,10 +138,35 @@ function TutorialView.build(ctx, tutorial, env)
 		return ctx.t("ui.tuto.input.hint", { input = ctx.text:resolve(raw, ctx.lang()) })
 	end
 
+	local primary: GuiButton? = nil -- bouton principal affiché (Commencer, première discipline, Suivant)
+	local wantsFocus = false -- étape sans geste à faire : la manette peut sélectionner le bouton principal
+	local suppressed = false -- carte masquée (récapitulatif de descente à l'écran)
+	local localPlayer = Players.LocalPlayer
+	local function dropFocus()
+		if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(gui) then
+			GuiService.SelectedObject = nil
+		end
+	end
+	-- Sélection manette : jamais menu ouvert, ni en glisse (elle prendrait le stick), ni si une autre interface a déjà la sélection.
+	local function updateFocus()
+		if State.platform ~= "pad" then
+			return
+		end
+		if wantsFocus and primary and card.Visible and localPlayer:GetAttribute("Ski_MenuOpen") ~= true and localPlayer:GetAttribute("Ski_Riding") ~= true then
+			if GuiService.SelectedObject == nil then
+				GuiService.SelectedObject = primary
+			end
+		else
+			dropFocus()
+		end
+	end
+
 	local built = nil -- signature de ce qui est affiché (évite de reconstruire les boutons chaque tick)
 
 	local function refresh()
-		if not tutorial:isVisible() then
+		if suppressed or not tutorial:isVisible() then
+			dropFocus()
+			primary = nil
 			card.Visible = false
 			shown = false
 			built = nil
@@ -149,18 +177,19 @@ function TutorialView.build(ctx, tutorial, env)
 			shown = true
 			appear()
 		end
-		skipHint.Text = ctx.t("ui.tuto.skip_pad.hint")
 		if tutorial.status == "offer" then
 			local sig = "offer|" .. ctx.lang()
 			progress.Text = ""
 			title.Text = ctx.t("ui.tuto.offer.title")
 			body.Text = ctx.t("ui.tuto.offer.body")
 			hint.Text = ""
+			skipHint.Text = ctx.t("ui.tuto.select_pad.hint")
+			wantsFocus = true
 			setLayout(false, false)
 			if built ~= sig then
 				built = sig
 				clearButtons()
-				W.button(ctx, buttons, {
+				primary = W.button(ctx, buttons, {
 					text = ctx.t("ui.tuto.start.btn"),
 					kind = "gold",
 					sizeUDim = UDim2.new(0.5, -4, 1, 0),
@@ -180,12 +209,17 @@ function TutorialView.build(ctx, tutorial, env)
 					end,
 				})
 			end
+			updateFocus()
 			return
 		end
 
 		local v = tutorial:view()
 		local step = tutorial:step()
 		progress.Text = ctx.t("ui.tuto.progress.label", { n = v.index, total = v.total }) .. (if v.info then "  ·  " .. ctx.t("ui.soon.tag") else "")
+		-- à pied et sans geste à faire (ou choix de la discipline) : le bouton principal prend la sélection
+		wantsFocus = v.id == "discipline" or not v.waitingAction
+		skipHint.Text =
+			ctx.t(if wantsFocus and localPlayer:GetAttribute("Ski_Riding") ~= true then "ui.tuto.select_pad.hint" elseif v.canContinue then "ui.tuto.next_pad.hint" else "ui.tuto.skip_pad.hint")
 		title.Text = ctx.t(v.titleKey)
 		body.Text = ctx.t(v.bodyKey)
 		setLayout(true, v.hint ~= nil and not v.info)
@@ -199,6 +233,7 @@ function TutorialView.build(ctx, tutorial, env)
 		if built ~= sig then
 			built = sig
 			clearButtons()
+			primary = nil
 			local count = 1 -- « Passer » toujours présent
 			if v.id == "discipline" then
 				count += 2
@@ -211,7 +246,7 @@ function TutorialView.build(ctx, tutorial, env)
 			if v.id == "discipline" then
 				for _, d in { "ski", "snowboard" } do
 					order += 1
-					W.button(ctx, buttons, {
+					local pick = W.button(ctx, buttons, {
 						text = ctx.t("ui.discipline." .. d .. ".btn"),
 						kind = "gold",
 						sizeUDim = width,
@@ -221,11 +256,12 @@ function TutorialView.build(ctx, tutorial, env)
 							env.chooseDiscipline(d)
 						end,
 					})
+					primary = primary or pick
 				end
 			end
 			if v.canContinue then
 				order += 1
-				W.button(ctx, buttons, {
+				local nextButton = W.button(ctx, buttons, {
 					text = ctx.t("ui.common.next.btn"),
 					kind = "gold",
 					sizeUDim = width,
@@ -235,6 +271,7 @@ function TutorialView.build(ctx, tutorial, env)
 						tutorial:advance()
 					end,
 				})
+				primary = primary or nextButton
 			end
 			order += 1
 			W.button(ctx, buttons, {
@@ -247,25 +284,49 @@ function TutorialView.build(ctx, tutorial, env)
 				end,
 			})
 		end
+		updateFocus()
 	end
 
-	ContextActionService:BindActionAtPriority("SkiTutorialSkip", function(_, state: Enum.UserInputState, input: InputObject)
-		-- B est la prise (grab) en jeu : il ne passe le tutoriel que pendant la proposition ; Select le passe à tout moment.
-		if input.KeyCode == Enum.KeyCode.ButtonB and tutorial.status ~= "offer" then
+	ContextActionService:BindActionAtPriority("SkiTutorialPad", function(_, state: Enum.UserInputState, input: InputObject)
+		if state ~= Enum.UserInputState.Begin or not card.Visible or not tutorial:isVisible() or localPlayer:GetAttribute("Ski_MenuOpen") == true then
 			return Enum.ContextActionResult.Pass
 		end
-		if state == Enum.UserInputState.Begin and tutorial:isVisible() and card.Visible and Players.LocalPlayer:GetAttribute("Ski_MenuOpen") ~= true then
+		if input.KeyCode == Enum.KeyCode.ButtonSelect then
 			ctx.sound("ui_click")
 			tutorial:skip()
 			return Enum.ContextActionResult.Sink
 		end
+		-- croix bas : « Suivant » quand il est proposé et que le bouton n'est pas déjà sélectionné (A le valide alors)
+		if tutorial.status == "active" and tutorial:canContinue() and GuiService.SelectedObject == nil then
+			ctx.sound("ui_click")
+			tutorial:advance()
+			return Enum.ContextActionResult.Sink
+		end
 		return Enum.ContextActionResult.Pass
-	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonSelect, Enum.KeyCode.ButtonB)
+	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonSelect, Enum.KeyCode.DPadDown)
+
+	local connections = {
+		localPlayer:GetAttributeChangedSignal("Ski_MenuOpen"):Connect(updateFocus),
+		localPlayer:GetAttributeChangedSignal("Ski_Riding"):Connect(function()
+			refresh() -- l'indice manette et la sélection dépendent de l'état « skis aux pieds »
+		end),
+	}
 
 	local view = { gui = gui }
 	view.refresh = refresh
+	-- Récapitulatif de descente à l'écran : la carte du tutoriel s'efface, sans changer d'étape.
+	function view.setSuppressed(on: boolean)
+		if suppressed ~= on then
+			suppressed = on
+			refresh()
+		end
+	end
 	function view.destroy()
-		ContextActionService:UnbindAction("SkiTutorialSkip")
+		for _, connection in connections do
+			connection:Disconnect()
+		end
+		dropFocus()
+		ContextActionService:UnbindAction("SkiTutorialPad")
 		gui:Destroy()
 	end
 	refresh()

@@ -22,7 +22,6 @@ H.test("forêt : plafonds croissants avec la qualité, q4 = valeurs historiques,
 		local c = PerfKit.forestCaps(PerfBudget, q, false, F)
 		if prev then
 			H.ok(c.radius >= prev.radius and c.maxItems >= prev.maxItems and c.maxTris >= prev.maxTris and c.maxLod0 >= prev.maxLod0, "q" .. q .. " >= q" .. (q - 1))
-			H.ok(c.budgetMs >= prev.budgetMs, "budget ms croissant")
 		end
 		prev = c
 	end
@@ -215,32 +214,32 @@ H.test("planificateur : au plus le budget ms par image, au moins un élément (p
 	-- liste vide : rien à faire
 	H.eq(PerfKit.drain({}, 1, b, function() end), 1)
 	-- le temps dépensé par image reste borné au budget + un élément
-	for q = 1, 4 do
-		local ms = PerfBudget.Forest[q].budgetMs
-		H.ok(ms >= 1 and ms <= 3, "budget q" .. q)
+	for name, cfg in pairs(PerfBudget.ForestTime) do
+		local ms = PerfKit.frameShare(cfg, 1 / 60) * 1000
+		H.ok(ms >= 0.5 and ms <= 8, "budget à 60 i/s : " .. name)
 		local bb = PerfKit.newBudget(ms, clock)
 		local start = now
 		PerfKit.drain(list, 1, bb, function()
 			now += 0.0003
 		end)
-		H.ok((now - start) * 1000 <= ms + 0.3 + 1e-6, "image q" .. q .. " : " .. (now - start) * 1000 .. " ms")
+		H.ok((now - start) * 1000 <= ms + 0.3 + 1e-6, "image " .. name .. " : " .. (now - start) * 1000 .. " ms")
 	end
 end)
 
 ----------------------------------------------------------------------------------------------------
 -- Simulation de l'adaptation automatique : fpsAt(cap, t) donne les fps de la machine simulée.
-local function simulate(base: number, seconds: number, fpsAt: (number, number) -> number, dtJitter: boolean?)
+local function simulate(base: number, seconds: number, fpsAt: (number, number, number) -> number)
 	local state = PerfKit.newAuto(PerfBudget.Auto, base)
 	local events = {}
 	local t = 0
 	local step = 1 / 30
 	while t < seconds do
-		local fps = fpsAt(state.cap, t)
+		local fps = fpsAt(state.cap, t, state.decor)
 		local dt = 1 / fps
 		t += dt
-		local ev, cap = PerfKit.autoFrame(state, dt, false)
+		local ev, cap, decor = PerfKit.autoFrame(state, dt, false)
 		if ev then
-			table.insert(events, { t = t, ev = ev, cap = cap })
+			table.insert(events, { t = t, ev = ev, cap = cap, decor = decor })
 		end
 	end
 	local _ = step
@@ -259,13 +258,15 @@ H.test("auto : rien avant la fin du chargement (warmup), puis baisse d'un cran p
 	local state, events = simulate(3, 300, function()
 		return 13
 	end)
-	H.ok(#events == 2, "deux baisses (3 -> 2 -> 1) : " .. #events)
+	H.ok(#events == 4, "décor 3 -> 2 -> 1 puis qualité 3 -> 2 -> 1 : " .. #events)
 	H.ok(events[1].t >= PerfBudget.Auto.warmupSec, "pas avant le warmup : " .. events[1].t)
 	H.ok(events[1].t < PerfBudget.Auto.warmupSec + 3, "première baisse rapide : " .. events[1].t)
 	H.ok(events[2].t - events[1].t >= PerfBudget.Auto.windowSec - 0.5, "un cran à la fois, fenêtre fraîche : " .. (events[2].t - events[1].t))
 	H.eq(events[1].ev, "down")
-	H.eq(events[1].cap, 2)
-	H.eq(state.cap, 1)
+	H.eq(events[1].cap, 3, "le décor d'abord : ombres et post-effets intacts")
+	H.eq(events[2].cap, 3)
+	H.eq(events[3].cap, 2)
+	H.ok(state.cap == 1 and state.decor == 1)
 end)
 
 H.test("auto : p10 (pas la moyenne) décide ; quelques creux isolés ne baissent pas la qualité", function()
@@ -286,12 +287,12 @@ H.test("auto : p10 (pas la moyenne) décide ; quelques creux isolés ne baissent
 	H.ok(#ev2 >= 1 and ev2[1].ev == "down", "p10 bas déclenche la baisse")
 end)
 
-H.test("auto : remonte seulement après 60 s stables (p10 >= 40), jamais avant le blocage", function()
-	local state, events = simulate(4, 400, function(cap)
-		return if cap >= 4 then 15 else 60
+H.test("auto : remonte seulement après 60 s stables (p10 >= 33), jamais avant le blocage", function()
+	local state, events = simulate(4, 400, function(_, _, decor)
+		return if decor >= 4 then 15 else 60
 	end)
-	H.ok(events[1].ev == "down" and events[1].cap == 3)
-	-- cap 3 : 60 fps -> remonte à 4 après >= 60 s ; à 4 : 15 fps -> rebaisse
+	H.ok(events[1].ev == "down" and events[1].cap == 4 and events[1].decor == 3)
+	-- décor 3 : 60 fps -> remonte à 4 après >= 60 s ; à 4 : 15 fps -> rebaisse
 	local ups = {}
 	for _, e in ipairs(events) do
 		if e.ev == "up" then
@@ -300,9 +301,9 @@ H.test("auto : remonte seulement après 60 s stables (p10 >= 40), jamais avant l
 	end
 	H.ok(#ups >= 1)
 	H.ok(ups[1].t - events[1].t >= PerfBudget.Auto.raiseAfterSec, "remontée trop tôt : " .. (ups[1].t - events[1].t))
-	-- zone grise : 30 fps (>= 24, < 40) ne baisse pas et ne remonte pas
-	local _, ev = simulate(4, 600, function(cap)
-		return if cap >= 4 then 15 else 32
+	-- zone grise : 32 fps (>= 24, < 33) ne baisse pas et ne remonte pas
+	local _, ev = simulate(4, 600, function(_, _, decor)
+		return if decor >= 4 then 15 else 32
 	end)
 	local up = 0
 	for _, e in ipairs(ev) do
@@ -310,7 +311,7 @@ H.test("auto : remonte seulement après 60 s stables (p10 >= 40), jamais avant l
 			up += 1
 		end
 	end
-	H.eq(up, 0, "30 fps stables ne justifient pas de remonter (seuil 40)")
+	H.eq(up, 0, "30 fps stables ne justifient pas de remonter (seuil 33)")
 	local _ = state
 end)
 
@@ -333,7 +334,7 @@ H.test("auto : pas d'oscillation (blocage doublé après chaque baisse, changeme
 	local _, short = simulate(3, 600, function(cap)
 		return if cap >= 3 then 20 else 55
 	end)
-	H.ok(#short <= 8, "10 min : " .. #short)
+	H.ok(#short <= 9, "10 min (2 crans de décor de plus dans la première descente) : " .. #short)
 end)
 
 H.test("auto : réglage du joueur = maximum ; le baisser est immédiat, le monter lève la limite", function()

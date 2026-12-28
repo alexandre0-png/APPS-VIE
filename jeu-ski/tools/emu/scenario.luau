@@ -168,7 +168,7 @@ function S.run(opts)
 		local best, bestD = nil, math.huge
 		if okL then
 			for _, def in lifts do
-				if def.enabled and not def.license and not def.gateTrack then
+				if def.enabled and not def.license and not def.anyLicense and not def.gateTrack then
 					local d = dist2(here, Vector3.new(def.bottom.x, 0, def.bottom.z))
 					if opts.lift == def.id then
 						d = -1

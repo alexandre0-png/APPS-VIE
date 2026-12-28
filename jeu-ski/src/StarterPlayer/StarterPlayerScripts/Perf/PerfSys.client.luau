@@ -3,7 +3,10 @@
 -- Properties > Attributes > ajouter PerfDebug de type bool, coché ; ou ligne de commande Studio). Toutes les 10 s : une ligne [PerfSys] par système
 -- (pièces, MeshParts, triangles ESTIMÉS, lumières, émetteurs, particules estimées, temps par image, éléments créés) + une ligne `_total`
 -- (mémoire Lua / totale / graphique, fps moyenne, p10, p50, p90, qualité de base et limite automatique). Format : Shared/PerfKit.formatLine.
--- Les triangles viennent de Config/PerfBudget.Tris (assets/MESURES.txt), ce ne sont PAS des mesures du moteur. NON TESTÉ DANS STUDIO.
+-- Les triangles viennent de Config/PerfBudget.Tris (comptés dans les FBX), ce ne sont PAS des mesures du moteur. NON TESTÉ DANS STUDIO.
+-- MESURE GUIDÉE (même attribut) : 60 s après l'activation, ombres du soleil, porteurs, forêt, bâtiments et post-effets sont coupés tour à tour
+-- pendant 8 s puis remis en état ; une ligne `[PerfSys] essai=…` par élément puis un résumé trié. Rester immobile : il suffit de copier l'Output.
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -19,6 +22,9 @@ local INTERVAL = PerfBudget.Diag.intervalSec
 local SYSTEMS = { -- système -> dossier du Workspace
 	forest = "ForestLocal",
 	poles = "PolesLocal",
+	marks = "MarksLocal",
+	lifts = "Lifts", -- gares, câbles et porteurs locaux (Lifts/LiftVisuals)
+	pylons = "PylonsLocal",
 	npc = "NpcSkiersLocal",
 	pedestrians = "PedestriansLocal",
 	avalanche = "AvalancheLocal",
@@ -41,37 +47,8 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 end)
 
-local DEFAULT_MESH = PerfBudget.DefaultTris.mesh
-local DEFAULT_PART = PerfBudget.DefaultTris.part
-
--- Triangles estimés d'une unité (modèle, pièce ou dossier de blocs).
 local function unitTris(u: Instance): number
-	if u:IsA("Model") then
-		local known = PerfBudget.Tris[u.Name]
-		if known then
-			return known
-		end
-		local n = 0
-		for _, d in ipairs(u:GetDescendants()) do
-			if d:IsA("MeshPart") then
-				n += DEFAULT_MESH
-			elseif d:IsA("BasePart") then
-				n += DEFAULT_PART
-			end
-		end
-		return n
-	elseif u:IsA("MeshPart") then
-		return DEFAULT_MESH
-	elseif u:IsA("BasePart") then
-		return DEFAULT_PART
-	elseif u:IsA("Folder") then
-		local n = 0
-		for _, c in ipairs(u:GetChildren()) do
-			n += unitTris(c)
-		end
-		return n
-	end
-	return 0
+	return PerfKit.treeTris(PerfBudget, u)
 end
 
 local function countLights(root: Instance, row: { [string]: number })
@@ -168,7 +145,14 @@ local function report()
 		end
 		return r
 	end)()
-	world.tris = world.parts * DEFAULT_PART
+	-- triangles de toute la scène : table par modèle (LOD compris), 12 par pièce simple visible ; terrain et personnages d'autrui non détaillés
+	local visited = 0
+	world.tris = PerfKit.treeTris(PerfBudget, Workspace, function()
+		visited += 1
+		if visited % 4000 == 0 then
+			task.wait()
+		end
+	end)
 	rows.world = rows.world or {}
 	for k, v in pairs(world) do
 		rows.world[k] = v
@@ -201,21 +185,176 @@ local function report()
 	table.clear(samples)
 end
 
+----------------------------------------------------------------------------------------------------
+-- Mesure guidée : chaque élément est coupé puis remis exactement en état. `off()` coupe et renvoie la fonction de remise en état.
+----------------------------------------------------------------------------------------------------
+local TRIAL = PerfBudget.Diag.trial
+
+-- Rend invisibles les pièces sous les dossiers donnés (elles restent solides : le joueur ne tombe pas), y compris celles qui arrivent pendant l'essai.
+local function hideParts(roots: { Instance? }): () -> ()
+	local before: { [BasePart]: number } = {}
+	local conns: { RBXScriptConnection } = {}
+	local function hide(d: Instance)
+		if d:IsA("BasePart") and before[d] == nil then
+			before[d] = d.LocalTransparencyModifier
+			d.LocalTransparencyModifier = 1
+		end
+	end
+	for _, r in pairs(roots) do
+		for _, d in ipairs((r :: Instance):GetDescendants()) do
+			hide(d)
+		end
+		table.insert(conns, (r :: Instance).DescendantAdded:Connect(hide))
+	end
+	return function()
+		for _, c in ipairs(conns) do
+			c:Disconnect()
+		end
+		for d, v in pairs(before) do
+			d.LocalTransparencyModifier = v
+		end
+	end
+end
+
+local ELEMENTS: { { name: string, off: () -> () -> () } } = {
+	{
+		name = "ombres",
+		off = function()
+			local before = Lighting.GlobalShadows
+			Lighting.GlobalShadows = false
+			return function()
+				Lighting.GlobalShadows = before
+			end
+		end,
+	},
+	{
+		name = "porteurs", -- LiftVisuals lit Workspace.PerfTrial et retire tous ses porteurs (affichage et calcul)
+		off = function()
+			return function() end
+		end,
+	},
+	{
+		name = "foret",
+		off = function()
+			local forest = Workspace:FindFirstChild("ForestLocal")
+			if forest then
+				forest.Parent = nil
+			end
+			return function()
+				if forest then
+					forest.Parent = Workspace
+				end
+			end
+		end,
+	},
+	{
+		name = "batiments",
+		off = function()
+			return hideParts({ Workspace:FindFirstChild("Village"), Workspace:FindFirstChild("Landmarks") })
+		end,
+	},
+	{
+		name = "posteffets",
+		off = function()
+			local cut: { PostEffect } = {}
+			for _, root in ipairs({ Lighting :: Instance, Workspace.CurrentCamera :: Instance }) do
+				for _, e in ipairs(root:GetChildren()) do
+					if e:IsA("PostEffect") and e.Enabled then
+						e.Enabled = false
+						table.insert(cut, e)
+					end
+				end
+			end
+			return function()
+				for _, e in ipairs(cut) do
+					e.Enabled = true
+				end
+			end
+		end,
+	},
+}
+
+local function active(): boolean
+	return Workspace:GetAttribute("PerfDebug") == true
+end
+
+-- Images par seconde pendant `seconds` (nil si le diagnostic est coupé entre-temps).
+local function measure(seconds: number): number?
+	local n, elapsed = 0, 0
+	while elapsed < seconds do
+		elapsed += task.wait()
+		n += 1
+		if not active() then
+			return nil
+		end
+	end
+	return n / elapsed
+end
+
+local function runTrials()
+	print(("[PerfSys] mesure guidée : %d éléments, %d s chacun. Reste immobile, fenêtre au premier plan."):format(#ELEMENTS, TRIAL.offSec))
+	local results = {}
+	for _, e in ipairs(ELEMENTS) do
+		Workspace:SetAttribute("PerfTrial", "attente") -- Perf/AutoQuality ne compte aucune image pendant la mesure guidée
+		if not measure(TRIAL.settleSec) then
+			break
+		end
+		local before = measure(TRIAL.baseSec)
+		if not before then
+			break
+		end
+		Workspace:SetAttribute("PerfTrial", e.name)
+		local ok, restore = pcall(e.off)
+		local during = if ok and measure(TRIAL.settleSec) then measure(TRIAL.offSec - TRIAL.settleSec) else nil
+		Workspace:SetAttribute("PerfTrial", "attente")
+		if ok then
+			local okBack, err = pcall(restore)
+			if not okBack then
+				warn("[PerfSys] remise en état de " .. e.name .. " : " .. tostring(err))
+			end
+		else
+			warn("[PerfSys] essai " .. e.name .. " impossible : " .. tostring(restore))
+		end
+		if not active() then
+			break
+		end
+		if during then
+			local r = { name = e.name, before = before, during = during }
+			table.insert(results, r)
+			print(PerfKit.formatTrial(r))
+		end
+	end
+	Workspace:SetAttribute("PerfTrial", nil)
+	print(PerfKit.formatTrialSummary(results))
+end
+
 task.spawn(function()
 	local nextAt = os.clock() + INTERVAL
+	local trialAt: number? = nil
 	while true do
 		task.wait(1)
-		local on = Workspace:GetAttribute("PerfDebug") == true
+		local on = active()
 		if on ~= Probe.enabled then
 			Probe.enabled = on
 			frames = 0
 			table.clear(samples)
 			nextAt = os.clock() + INTERVAL
+			trialAt = if on then os.clock() + TRIAL.afterSec else nil
 			if on then
 				print("[PerfSys] diagnostic ACTIF (attribut Workspace PerfDebug = true) : une série de lignes toutes les " .. INTERVAL .. " s")
 			end
 		end
-		if on and os.clock() >= nextAt then
+		if on and trialAt and os.clock() >= trialAt then
+			trialAt = nil -- une seule mesure guidée par activation
+			local ok, err = pcall(runTrials)
+			if not ok then
+				Workspace:SetAttribute("PerfTrial", nil)
+				warn("[PerfSys] mesure guidée : " .. tostring(err))
+			end
+			frames = 0
+			table.clear(samples)
+			nextAt = os.clock() + INTERVAL
+		elseif on and os.clock() >= nextAt then
 			nextAt = os.clock() + INTERVAL
 			local ok, err = pcall(report)
 			if not ok then

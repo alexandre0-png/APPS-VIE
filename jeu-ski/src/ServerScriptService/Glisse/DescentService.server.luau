@@ -58,6 +58,8 @@ end
 local dc = Config.descent
 local runs: { [Player]: any } = {}
 local lastPaid: { [Player]: { [string]: number } } = {}
+local lastTrack: { [Player]: string } = {} -- piste de la dernière descente mesurée (« Recommencer »)
+local lastValid: { [Player]: { trackId: string, endS: number } } = {} -- fin de la dernière descente valide (anti-découpage)
 
 local function trackAt(feet: Vector3): (any?, number?)
 	if not TrackKit then
@@ -105,32 +107,49 @@ local function arrivedOnFoot(character: Model?, run: any): boolean
 	return noGlideZoneAt(Vector3.new(last.x, last.y + 1, last.z)) == zone
 end
 
+-- Premières descentes récompensables du compte : sans délai (compteur persistant et borné, tenu par Progression).
+local progression: () -> any
+local function useFirstDescent(player: Player): boolean
+	local P = progression()
+	if not P or type(P.useFirstDescent) ~= "function" then
+		return false
+	end
+	local ok, granted = pcall(P.useFirstDescent, player)
+	return ok and granted == true
+end
+
 local function finish(player: Player, reason: string?)
 	local r = runs[player]
 	runs[player] = nil
 	if not r then
 		return
 	end
+	lastTrack[player] = r.run.track.id
 	local character = player.Character
 	if reason == "ended" and arrivedOnFoot(character, r.run) and Descent.reachFinish(r.run, os.clock()) then
 		reason = "finished"
 	end
 	local summary, req = Descent.finish(r.run, reason, {
 		trackDifficulty = trackDifficulty,
-		discipline = character and character:GetAttribute("GlisseDiscipline"),
+		discipline = r.discipline, -- celle de la glisse : déchausser à l'arrivée ne la change pas en « none »
 		userId = player.UserId,
 		economyRule = economyRule,
 	})
-	-- délai serveur entre deux descentes récompensables (boucle descente + retour au départ)
+	-- délai serveur entre deux descentes récompensables (boucle descente + retour au départ). Une descente valide mais non payée
+	-- reste comptée (summary.countable) : missions, défi du jour, succès ; sauf la suite d'une descente déjà comptée.
 	if req then
+		local continued = Descent.isContinuation(r.run, lastValid[player])
+		lastValid[player] = { trackId = r.run.track.id, endS = r.run.maxS }
 		local paid = lastPaid[player] or {}
 		lastPaid[player] = paid
 		local cycle = Rewards.Activities.descent and Rewards.Activities.descent.cycleMinutes
 		local ok, wait = Policy.rewardAllowed(paid, "descent", os.clock(), cycle, Config.rewardCycleFraction)
-		if ok then
+		local first = (ok or not continued) and useFirstDescent(player)
+		if ok or first then
 			Policy.markRewarded(paid, "descent", os.clock())
 		else
 			summary.cooldownSec = math.ceil(wait)
+			summary.countable = not continued
 			req = nil
 		end
 	end
@@ -162,7 +181,7 @@ end
 -- d'emprunter, comme le retour au départ : Progression.canEnterTrack(player, trackId).ok. Progression absent (tests,
 -- mode dégradé) : mesure seule, rien n'est payé sans Progression. Réponse mise en cache 2 s par joueur et piste.
 local progressionMod: any = false
-local function progression(): any
+progression = function(): any
 	if progressionMod == false then
 		-- ServerScriptService.Progression (dossier parent du dossier Glisse), introuvable = mesure seule
 		local ok, mod = pcall(function()
@@ -223,6 +242,7 @@ RunService.Heartbeat:Connect(function(dt: number)
 					runs[player] = {
 						run = Descent.newRun(Config, TrackKit, t.def, t.prep, now, s0, HttpService:GenerateGUID(false)),
 						startedAtServer = Workspace:GetServerTimeNow(),
+						discipline = character:GetAttribute("GlisseDiscipline"),
 					}
 				end
 			else
@@ -243,7 +263,13 @@ Api._live = function(player: Player): any
 	return { trackId = r.run.track.id, distance = math.max(0, r.run.maxS - r.run.startS), durationSec = os.clock() - r.run.startedAt }
 end
 
+Api._last = function(player: Player): string?
+	return lastTrack[player]
+end
+
 Players.PlayerRemoving:Connect(function(player: Player)
 	runs[player] = nil
 	lastPaid[player] = nil
+	lastTrack[player] = nil
+	lastValid[player] = nil
 end)

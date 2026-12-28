@@ -162,3 +162,49 @@ Leviers si la mémoire ou le débit de remplissage posent problème, du moins co
 4. `Ambiences.SkyTextures = {}` : ciel par défaut.
 
 Lot 3 (même date) : conifères v3 = 10 à 19 % de triangles EN MOINS par arbre et par LOD (`PerfBudget.Tris` à jour) ; neige des toits = + 530 à 592 triangles et + 1 pièce sur 12 bâtiments (environ + 7 000 triangles au total si tous sont visibles, soit moins de deux épicéas LOD0) ; patine = 0. Bilan estimé : triangles de la scène en baisse dès qu'une dizaine d'arbres LOD0 sont à l'écran. Non mesuré.
+
+## Coût client sans perte visuelle (2026-12-28) — comptes CALCULÉS, RIEN mesuré en Studio
+
+Constats de l'audit du 2026-12-28, comptés sur les plans du jeu et les FBX livrés. Les colonnes « avant / après » viennent de `lune run tests/perf_rendu.luau` (il imprime ces comptes) ; les pièces et triangles des modèles viennent de `tests/data/model_parts.luau` (généré par `python3 tools/gen_model_parts.py`). Aucune image par seconde n'a été mesurée. `Lighting.Technology = Future` est inchangé.
+
+| Poste | Avant | Après |
+|---|---|---|
+| Tapis roulants (2) | 108 bandes de 30 studs posées tous les 10,5 studs, à plat : 648 MeshParts et 114 912 triangles déplacés à chaque image | 20 segments fixes bout à bout suivant la pente (120 MeshParts, 21 280 triangles) et 56 lattes mobiles de 12 triangles |
+| Remontées vues du village (qualité 3) | 1 057 pièces déplacées par image, 171 236 triangles | environ 135 par image, 45 172 triangles |
+| Remontées vues de la gare des Mélèzes | 610 pièces par image, 79 820 triangles | environ 179 par image, 43 252 triangles |
+| Remontées vues de la Prairie | 563 pièces par image, 71 500 triangles | environ 174 par image, 40 092 triangles |
+| Pylônes (45) | 765 MeshParts serveur, 232 000 à 273 000 triangles, `_LOD1` chargé mais jamais utilisé | 0 MeshPart serveur ; au village : 1 complet et 44 `_LOD1`, 369 MeshParts, environ 28 760 triangles |
+| Ombres portées du village | 763 pièces, 113 746 triangles | 506 pièces, 71 370 triangles |
+| Ombre d'un pylône complet | 12 pièces, 4 466 triangles | 5 pièces, 1 642 triangles |
+| Traces de ski | 1 136 pièces serveur semi-transparentes | 0 serveur ; au plus 150 pièces opaques autour de la caméra |
+| Plan d'un sous-bloc de forêt | calculé d'une traite : 11 à 56 ms dans une image | rendu de la main après chaque cellule (1,1 ms au pire sous Lune) ; 2 à 8 ms par image en jeu, 8 à 20 ms au premier remplissage |
+| Calcul total du plan autour de 4 caméras (Lune) | 1 057 / 1 726 / 1 081 / 3 859 ms | 919 / 1 273 / 895 / 1 982 ms, éléments strictement identiques |
+| `TrackKit.prepare` dans RaceScenery | 18 préparations toutes les 2 s | 0 (départs calculés une fois) |
+| Préparations « ambiance » (piquets, PNJ, avalanche, dameuses, forêt, traces) | jusqu'à 6 par piste | 1 par piste, cache `Shared/TrackPrep` |
+| Modèles chargés par `DecorLoader` | 90 | 81 (`DecorLoad.UNUSED` : posés nulle part, vérifié par test) |
+
+### Règles
+- **Porteurs** (`Lifts/LiftVisuals`, règles pures `Shared/LiftVisualKit`, seuils `PerfBudget.Lifts`). Qualité 3 : cabine `_LOD1` au-delà de 150 studs (retour au détail à 125), replacé à chaque image jusqu'à 200 studs, 1 image sur 2 jusqu'à 450, 1 sur 3 ensuite, rien au-delà de 1 100. La distance est la plus courte à la caméra OU au personnage : le siège du joueur est toujours replacé à chaque image. Un modèle arrivé en retard remplace le repère à la volée (avant : le repère restait jusqu'à ce que le joueur s'éloigne).
+- **Lattes des tapis** : leurs abscisses sont exactement celles des porteurs de `LiftLogic` ; un passager est toujours debout sur une latte. Le dessus de la bande est au niveau des pieds (avant : les pieds étaient enfoncés de 0,7 stud). La seconde bande, à 8 studs, qui redescendait à vide n'existe plus.
+- **Pylônes** (`Lifts/PylonVisuals`) : posés par le client sur le repère du serveur ; complet jusqu'à 200 studs, `_LOD1` au-delà (retour à 175). Le nouveau modèle entre avant que l'ancien sorte, dans la même image. Modèle absent : le repère gris reste.
+- **Ombres** (`DecorFit.castsShadow`) : aucune pour les pièces de moins de 3 studs, les pièces dont la deuxième dimension fait moins de 1 stud, les vitrages et les détails plaqués (menuiseries, bouts de rondins, volets, brides). Murs, toits, charpentes et mâts la gardent.
+- **Forêt** : mêmes arbres, mêmes positions. Le plan complet reste en cache, la densité est un filtre. Un changement de qualité refait les blocs un par un, l'ancien n'étant détruit qu'une fois le nouveau posé. Les arbres déjà posés changent de LOD, d'ombre ou de repère un par un quand le joueur avance (20 studs d'hystérésis). Le plafond de LOD0 ne compte plus les buissons et souches. Un plafond dépassé de moins de 10 % ne retire plus de bloc (avant : retrait puis pose en boucle possible).
+- **Terrain** : `--!native` et `--!optimize 2` sur `TerrainPlan`, `TerrainWriter`, `WorldField` ; `Enum.Material` écrits directement, sans seconde passe sur les voxels.
+
+### Adaptation automatique (remplace les règles du 2026-12-18)
+- La mesure commence quand le terrain est prêt, l'écran de chargement fermé, tous les modèles traités (attribut `Loaded` de `ReplicatedStorage.DecorModels`) et 2 s sans nouveau modèle, ou au bout de 150 s ; puis 15 s de plus. Avant : 15 s après le lancement, donc en plein chargement.
+- Ordre des baisses : décor (`Ski_DecorCap` : forêt, porteurs, pylônes, traces, canons) cran par cran jusqu'à 1, puis seulement la qualité générale (`Ski_AutoCap` : ombres du soleil, post-effets). Réglage 3 : 3/3, 3/2, 3/1, 2/1, 1/1.
+- Remontée à p10 ≥ 33 (avant 40), qualité générale d'abord. Le blocage (60 s) double quand une baisse annule une remontée.
+- Le joueur change son réglage : limites levées ou abaissées tout de suite, puis aucune baisse automatique pendant 60 s.
+- `UserInputService.WindowFocused` était lu comme une propriété alors que c'est un événement : la pause « fenêtre inactive » ne fonctionnait pas. Corrigé.
+- `settings().Rendering.QualityLevel` (réservé aux plugins, sans effet en jeu) retiré.
+
+### Mesure guidée (à copier depuis l'Output)
+Même attribut que le journal : Workspace > Attributes > `PerfDebug` = true, en jeu, joueur immobile, fenêtre au premier plan. Après 60 s, cinq éléments sont coupés tour à tour 8 s puis remis en état (environ 70 s en tout) : `ombres`, `porteurs`, `foret`, `batiments`, `posteffets`.
+`[PerfSys] essai=foret fpsAvant=20.0 fpsPendant=30.0 gain=+10.0 ms=+16.67`
+puis une ligne de résumé triée du plus coûteux au moins coûteux. `ms` = temps d'image économisé (à préférer aux fps pour comparer). Limites : si les fps sont plafonnés à 60, le gain est nul ; `batiments` rend le village invisible sans retirer ses pièces. Pour recommencer : décocher puis recocher l'attribut. Le journal a trois lignes de plus (`lifts`, `pylons`, `marks`) et `world tris` compte maintenant chaque modèle par sa table de triangles (avant : 12 par pièce, maillages compris).
+
+### Non fait / non vérifié
+- Rien n'a été mesuré ni vu dans Studio : gain réel, aspect des échanges de LOD, raccord des segments de tapis, teinte opaque des traces, effet de l'ombre retirée.
+- La baisse du décor de 3 à 2 retire environ deux tiers des arbres (densité 0,5 et rayon 450) : c'est le profil existant de la qualité 2, inchangé.
+- `TrackKit.project` reste la fonction la plus appelée par le terrain et la forêt : `--!native` y serait utile (fichier non touché dans ce lot).

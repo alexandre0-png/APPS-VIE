@@ -401,9 +401,25 @@ function Pistes.descent(S, trackId: string)
 		return #S.missionUpdates > nMis
 	end, 3)
 	local mis1 = S.missionUpdates[#S.missionUpdates] and select(1, missionSum(S.missionUpdates[#S.missionUpdates].args[1])) or nil
+	-- Le tirage du jour peut ne plus rien attendre d'une descente (mission « 3 descentes » déjà prête) : la vue est alors poussée
+	-- sans progression, ce qui est normal.
+	local waiting = false
+	local lastView = S.missionUpdates[#S.missionUpdates]
+	local rows = lastView and lastView.args[1] and lastView.args[1].missions or {}
+	local cfg = ctx:smod("ReplicatedStorage", "Config", "Missions")
+	for _, row in rows do
+		for _, list in { cfg.Daily, cfg.Weekly, cfg.Career, cfg.Sponsor } do
+			for _, m in list do
+				local step = m.id == row.id and row.status == "active" and m.steps[row.step]
+				if step and step.event == "descent_finished" and not step.conditions then
+					waiting = true
+				end
+			end
+		end
+	end
 	ctx:step(
 		trackId .. " : vue des missions poussée au client après la descente (MissionsUpdated)",
-		paid and gotMis and mis1 ~= nil and mis1 > (mis0 or 0),
+		paid and gotMis and mis1 ~= nil and (mis1 > (mis0 or 0) or not waiting),
 		("progression cumulée des missions affichées : %s → %s"):format(tostring(mis0), tostring(mis1))
 	)
 	local ach1 = achMap(S)
@@ -560,8 +576,8 @@ function Pistes.rescue(S, trackId: string)
 	end
 	ctx:step(trackId .. " : secours « retour au départ » (touche R) accepté par le serveur", okR, ("%d essai(s) ; refus intermédiaires : %s"):format(tries, table.concat(denied, ", ")))
 	ctx:run(0.8)
-	-- Le serveur replace sur l'aire de départ ACCESSIBLE LA PLUS PROCHE (GlisseServer.startCFrame) : pas forcément celle de la
-	-- piste quittée. Contrôle : à moins de 30 studs du départ d'une piste ouverte, au sol.
+	-- Le serveur replace au départ de la piste de la descente en cours ou de la dernière (GlisseZones.restartOrder). Contrôle : à
+	-- moins de 30 studs du départ de CETTE piste, au sol.
 	local pos = ctx:pos(pl)
 	local d, nearest = math.huge, "?"
 	for _, other in S.Tracks.list(false) do
@@ -573,8 +589,8 @@ function Pistes.rescue(S, trackId: string)
 	end
 	local gap = pos and Pilote.groundGap(ctx, pl, pos) or 9999
 	ctx:step(
-		trackId .. " : joueur replacé sur une aire de départ par le serveur, au sol",
-		okR and d < 30 and math.abs(gap) < 2.5,
+		trackId .. " : joueur replacé au départ de la piste quittée par le serveur, au sol",
+		okR and nearest == trackId and d < 30 and math.abs(gap) < 2.5,
 		("à %.1f studs du départ de « %s », %.1f studs au-dessus du sol, %s"):format(d, nearest, gap, fmtPos(pos))
 	)
 	local restartTrack = S.Tracks.get(nearest) or def

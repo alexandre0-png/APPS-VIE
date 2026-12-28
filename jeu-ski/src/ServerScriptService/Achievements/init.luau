@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = ReplicatedStorage.Config
 local Names = require(ReplicatedStorage.Remotes.Definitions).Names
 local AchievementsConfig = require(Config.Achievements)
+local Items = require(Config.Items)
 local Tracks = require(Config.Tracks) :: any
 
 local AchievementsCore = require(script.AchievementsCore)
@@ -59,6 +60,26 @@ local function payPending(player: Player): { string }
 	return paid
 end
 
+-- Remet les objets des déblocages enregistrés (missions, jalons de maîtrise : progression.unlocks). Idempotent (un objet
+-- déjà possédé est ignoré) : appelé après chaque déblocage et au chargement du profil (rattrapage).
+function Achievements.deliverUnlocks(player: Player)
+	if not deps.inventory or not deps.playerData.isLoaded(player) then
+		return
+	end
+	local section = deps.playerData.get(player, "progression")
+	local ids = {}
+	for key, owned in (section and section.unlocks) or {} do
+		local id = Items.UnlockItems[key]
+		if owned and id then
+			table.insert(ids, id)
+		end
+	end
+	table.sort(ids)
+	for _, id in ids do
+		deps.inventory.grant(player, id) -- « owned » : sans effet ; un échec est repris au prochain chargement
+	end
+end
+
 -- Événement serveur de gameplay (mêmes noms que Config.Missions.Events). Retour : succès nouvellement obtenus.
 function Achievements.report(player: Player, event: string, payload: any): { string }
 	if not deps.playerData or not deps.playerData.isLoaded(player) then
@@ -104,6 +125,7 @@ function Achievements.init(init)
 	if deps.playerData.Loaded then
 		deps.playerData.Loaded:connect(function(player)
 			payPending(player)
+			Achievements.deliverUnlocks(player)
 		end)
 	end
 end

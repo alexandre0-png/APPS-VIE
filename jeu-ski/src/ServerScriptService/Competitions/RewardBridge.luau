@@ -15,6 +15,19 @@ local function clip(s: string, n: number): string
 	return s
 end
 
+-- Médaille d'un temps officiel (pénalités comprises) selon track.medals = { gold, silver, bronze }, ou nil.
+function Bridge.medal(time: any, medals: any): string?
+	if type(time) ~= "number" or time ~= time or time <= 0 or type(medals) ~= "table" then
+		return nil
+	end
+	for _, name in { "gold", "silver", "bronze" } do
+		if type(medals[name]) == "number" and time <= medals[name] then
+			return name
+		end
+	end
+	return nil
+end
+
 -- Course : entry = résultat RaceCore, ctx = { track, mode, discipline?, minRunSeconds, bridge }. Retour : ctx de reportPlan ou nil, raison.
 function Bridge.raceContext(entry, ctx)
 	if entry.status ~= "finished" or not entry.rawTime then
@@ -44,6 +57,7 @@ function Bridge.raceContext(entry, ctx)
 		trackId = ctx.track.id,
 		goldSeconds = gold, -- temps d'or : Payout revalide la durée minimale avec ce même seuil
 		night = ctx.track.night == true, -- missions « course de nuit »
+		medal = Bridge.medal(entry.time or entry.rawTime, ctx.track.medals),
 	}
 end
 

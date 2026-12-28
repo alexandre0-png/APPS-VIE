@@ -108,15 +108,23 @@ end
 ----------------------------------------------------------------------------------------------------
 
 -- Liste triée des ids de pistes publiques chronométrables : { { id, difficulty? } } filtrées par la config.
-function Core.trackPool(tracks: { any }, excluded: { [string]: boolean }): { string }
+function Core.trackPool(tracks: { any }, excluded: { [string]: boolean }, accept: ((any) -> boolean)?): { string }
 	local ids = {}
 	for _, def in tracks do
-		if type(def.id) == "string" and not excluded[def.difficulty or ""] and def.devOnly ~= true then
+		if type(def.id) == "string" and not excluded[def.difficulty or ""] and def.devOnly ~= true and (not accept or accept(def)) then
 			table.insert(ids, def.id)
 		end
 	end
 	table.sort(ids)
 	return ids
+end
+
+-- Pistes du défi quotidien : couleurs de cfg.difficulties, accessibles au niveau cfg.maxLevel.
+-- canAccess(def, level) -> boolean (Progression/Access côté service).
+function Core.dailyPool(tracks: { any }, cfg: any, excluded: { [string]: boolean }, canAccess: (any, number) -> boolean): { string }
+	return Core.trackPool(tracks, excluded, function(def)
+		return cfg.difficulties[def.difficulty] == true and canAccess(def, cfg.maxLevel)
+	end)
 end
 
 -- Défi du jour : piste tournante (rotation sur la liste triée, identique sur tous les serveurs). nil si aucune piste.

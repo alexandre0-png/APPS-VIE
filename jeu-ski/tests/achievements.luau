@@ -288,6 +288,15 @@ H.test("service : échec de remise -> en attente, repris à l'événement suivan
 	H.eq(data.progression.ach.pending.first_descent, nil)
 end)
 
+H.test("service : déblocages enregistrés -> titres remis, rattrapage idempotent, clés inconnues ignorées", function()
+	local Service, data, granted, _, player = loadService(nil)
+	data.progression = { unlocks = { ["title.elite"] = true, ["emote.discipline_a"] = true, ["inconnu"] = true, ["title.master"] = false } }
+	Service.deliverUnlocks(player)
+	H.eq(granted.title_elite, 1)
+	H.eq(granted.title_specialist, 1, "ancienne clé")
+	H.eq(granted.title_master, nil)
+end)
+
 H.test("service : vue sans état (profil ancien) ; cibles de pistes tirées du registre", function()
 	local Service, _, _, _, player = loadService(nil)
 	local view = Service.view(player)

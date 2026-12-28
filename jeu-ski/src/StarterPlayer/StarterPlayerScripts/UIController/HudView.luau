@@ -141,6 +141,26 @@ function HudView.build(ctx, hud, env)
 	local compassArrow = W.icon(compass, "icon_arrow", { size = compassSide, name = "Arrow", color = Theme.p.gold })
 	compassArrow.AnchorPoint = Vector2.new(0.5, 0.5)
 	compassArrow.Position = UDim2.fromScale(0.5, 0.5)
+	-- Repère du débutant : nom du tapis et distance à marcher sous la flèche. Hors course, la carte du point de contrôle est absente :
+	-- la boussole prend sa place, sauf sur écran étroit où elle passerait sous la carte de gauche.
+	local compassHome = compass.Position
+	local viewportX = if workspace.CurrentCamera then workspace.CurrentCamera.ViewportSize.X else 1280
+	local guideW, guideH = math.min(ctx.px(320), math.floor(viewportX * 0.8)), math.max(ctx.px(24), 18)
+	local leftEdge = margin + ctx.px(210)
+	local rightEdge = viewportX - margin - ctx.size(150)
+	local fits = viewportX / 2 - guideW / 2 > leftEdge and viewportX / 2 + guideW / 2 < rightEdge
+	local guideTop = if fits then margin else margin + math.max(ctx.px(rowH * 3 + 40), ctx.size(52)) + ctx.px(4)
+	local guideLabel = W.label(ctx, compass, {
+		text = "",
+		size = 18,
+		bold = true,
+		alignX = Enum.TextXAlignment.Center,
+		sizeUDim = UDim2.fromOffset(guideW, guideH),
+		position = UDim2.new(0.5, 0, 1, 0),
+		anchor = Vector2.new(0.5, 0),
+		name = "Guide",
+		visible = false,
+	})
 
 	-- Chiffres flottants de score : +N qui monte et s'efface près du score (jamais plus de 4 à la fois, absent si « réduire les effets »).
 	local floating = 0
@@ -233,13 +253,14 @@ function HudView.build(ctx, hud, env)
 		lastScore = hud.score
 		-- boussole : angle de la cible par rapport au regard de la caméra
 		local showCompass = false
-		if hud.compass and hud.checkpoint and visible.checkpoint == true then
+		local target, isGuide = Hud.compassTarget(hud)
+		if target then
 			local camera = workspace.CurrentCamera
 			local character = Players.LocalPlayer.Character
 			local body = character and character:FindFirstChild("HumanoidRootPart")
 			if camera and body and body:IsA("BasePart") then
 				local look = camera.CFrame.LookVector
-				local angle = Hud.compassAngle(look.X, look.Z, body.Position.X, body.Position.Z, hud.compass.x, hud.compass.z)
+				local angle = Hud.compassAngle(look.X, look.Z, body.Position.X, body.Position.Z, target.x, target.z)
 				if angle then
 					showCompass = true
 					compassArrow.Rotation = angle - 90 -- l'icône pointe vers la droite à 0°
@@ -247,6 +268,14 @@ function HudView.build(ctx, hud, env)
 			end
 		end
 		compass.Visible = showCompass
+		if showCompass then
+			guideLabel.Visible = isGuide
+			compass.Position = if isGuide then UDim2.new(0.5, 0, 0, guideTop) else compassHome
+			if isGuide then
+				local meters = Hud.checkpointMeters(UI.Hud, target)
+				setText(guideLabel, "guide", ctx.t("ui.guide.distance.label", { name = ctx.t(env.guideNameKey), m = meters or 0 }))
+			end
+		end
 		setText(scoreTitle, "sct", ctx.t("ui.hud.score.label"))
 		setText(scoreValue, "scv", ctx.number(hud.score))
 		setText(comboValue, "cbv", ctx.t("ui.hud.combo.label") .. " " .. Hud.formatCombo(hud.combo))

@@ -7,6 +7,17 @@
 
 local DescentRewards = {}
 
+-- Événement de mission d'une descente VALIDE, payée ou non (valeurs serveur).
+function DescentRewards.mission(summary, track, discipline)
+	return {
+		difficulty = track.difficulty,
+		discipline = discipline,
+		trackId = summary.trackId,
+		night = track.night == true,
+		distance = summary.distance,
+	}
+end
+
 function DescentRewards.prepare(summary, req, track, improved: boolean)
 	if type(summary) ~= "table" or summary.valid ~= true or type(req) ~= "table" or type(track) ~= "table" then
 		return nil
@@ -23,13 +34,7 @@ function DescentRewards.prepare(summary, req, track, improved: boolean)
 	return {
 		req = out,
 		event = "descent_finished",
-		payload = {
-			difficulty = track.difficulty,
-			discipline = req.discipline,
-			trackId = summary.trackId,
-			night = track.night == true,
-			distance = summary.distance,
-		},
+		payload = DescentRewards.mission(summary, track, req.discipline),
 	}
 end
 
@@ -97,7 +102,8 @@ local function recapOf(summary: any, job: any, res: any)
 end
 
 -- Charge utile de l'événement serveur -> client `DescentResult` (jamais construite à partir de données client).
--- Descente : { kind = "descent", rewarded, coins, xp, tokens, reputation, record, cooldownSec, reason?, discoveries = {}, trackId? }
+-- `counted` = descente valide non payée (délai en cours) mais comptée pour les missions : état NEUTRE, pas une erreur.
+-- Descente : { kind = "descent", rewarded, counted, coins, xp, tokens, reputation, record, cooldownSec, reason?, discoveries = {}, trackId? }
 -- summary = mesure de la Glisse ; job = résultat de `prepare` (nil si non récompensable) ; res = résultat de
 -- Progression.reportActivity (nil si aucun appel). Retour nil : rien à notifier (descente invalide sans délai en cours).
 function DescentRewards.result(summary, job, res)
@@ -111,6 +117,7 @@ function DescentRewards.result(summary, job, res)
 	local out = {
 		kind = "descent",
 		rewarded = false,
+		counted = summary.countable == true,
 		coins = 0,
 		xp = 0,
 		tokens = 0,

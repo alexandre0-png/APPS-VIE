@@ -21,6 +21,8 @@ Controller.Errors = {
 	NoLicense = "no_license",
 }
 
+Controller.NotEnoughPlayers = "not_enough_players" -- motif de sortie automatique de l'inscription
+
 function Controller.new(deps)
 	return setmetatable({
 		d = deps,
@@ -60,6 +62,17 @@ local function broadcast(self, c, payload)
 			self.d.send(k, "FreestyleState", payload)
 		end
 	end
+end
+
+-- Inscriptions : état envoyé à chaque inscrit, à chaque changement. `startsAt` n'existe que si le nombre requis est atteint.
+local function sendLobby(self, c)
+	local waiting = { count = #c.core.order, min = self.d.cfg.MinPlayers }
+	broadcast(self, c, {
+		phase = "lobby",
+		contestId = c.id,
+		startsAt = if waiting.count >= waiting.min then c.startsAt else nil,
+		waiting = waiting,
+	})
 end
 
 -- Score et combo en direct (valeurs SERVEUR de FreestyleApi.getLive), diffusés à 2 Hz maximum par concours.
@@ -198,7 +211,7 @@ function Controller:join(key: any)
 		end
 		self.counter += 1
 		local id = string.format("f%d_%d", self.counter, math.floor(now))
-		c = { id = id, zone = zone, core = self.d.modules.ContestCore.new(self.d.cfg, id) }
+		c = { id = id, zone = zone, startsAt = now + self.d.cfg.LobbySeconds, joinedAt = {}, core = self.d.modules.ContestCore.new(self.d.cfg, id) }
 		local J = self.d.modules.Jury
 		if J and self.d.cfg.Jury then
 			c.jury = J.new(self.d.cfg.Jury)
@@ -216,11 +229,16 @@ function Controller:join(key: any)
 	if self.d.activity then
 		self.d.activity:claim(key, "freestyle")
 	end
-	self.d.send(key, "FreestyleState", { phase = "lobby", contestId = c.id, startsAt = c.core.createdAt + self.d.cfg.LobbySeconds })
+	c.joinedAt[key] = now
+	if #c.core.order == self.d.cfg.MinPlayers then
+		c.startsAt = math.max(c.startsAt, now + self.d.cfg.ReadySeconds) -- joueur requis arrivé tard : pas de départ immédiat
+	end
+	sendLobby(self, c)
 	return true, c.id
 end
 
-function Controller:leave(key: string)
+-- reason : motif d'une sortie décidée par le serveur (nil : départ demandé par le joueur).
+function Controller:leave(key: string, reason: string?)
 	local id = self.byPlayer[key]
 	if not id then
 		return false, Controller.Errors.NotInContest
@@ -234,12 +252,16 @@ function Controller:leave(key: string)
 	if player then
 		self.d.api.setContestHandler(player, nil)
 	end
-	self.d.send(key, "FreestyleState", { phase = "left", contestId = id }) -- l'écran du joueur parti se ferme (aucun état orphelin)
+	self.d.send(key, "FreestyleState", { phase = "left", contestId = id, reason = reason }) -- l'écran du joueur parti se ferme (aucun état orphelin)
 	if c then
 		c.core:removePlayer(key)
 		-- le joueur parti garde ses figures jusqu'à la fin (classement « incomplet ») : rien à purger ici, le jury meurt avec le concours
-		if c.core.phase == "lobby" and #c.core.order == 0 then
-			release(self, c)
+		if c.core.phase == "lobby" then
+			if #c.core.order == 0 then
+				release(self, c)
+			else
+				sendLobby(self, c)
+			end
 		end
 	end
 	return true
@@ -418,7 +440,15 @@ function Controller:tick(now: number)
 	for _, c in list do
 		local core = c.core
 		if core.phase == "lobby" then
-			if core.createdAt and now - core.createdAt >= self.d.cfg.LobbySeconds then
+			if #core.order < self.d.cfg.MinPlayers then
+				-- pas assez d'inscrits : l'attente continue, puis chacun sort au bout de QueueTimeoutSeconds
+				for _, k in table.clone(core.order) do
+					if now - (c.joinedAt[k] or now) >= self.d.cfg.QueueTimeoutSeconds then
+						self:leave(k, Controller.NotEnoughPlayers)
+						self.d.send(k, "Notify", "freestyle.queue.timeout")
+					end
+				end
+			elseif now >= c.startsAt then
 				local ok, endsAt = core:start(now)
 				if ok then
 					self.openLobby = if self.openLobby == c.id then nil else self.openLobby

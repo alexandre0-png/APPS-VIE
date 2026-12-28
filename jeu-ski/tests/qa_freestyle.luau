@@ -460,12 +460,13 @@ H.test("F3 DQ, abandon, durée trop courte, lobby annulé, départ avant la fin 
 	H.eq(#ch.credited("4", "freestyle"), 0)
 	H.eq(#ch.reportsOf("3"), 1, "contrôle : joueur honnête payé")
 	H.eq(#ch.reportsOf("5"), 1)
-	-- lobby à 1 joueur (MinPlayers = 2) : annulé, rien
+	-- lobby à 1 joueur (MinPlayers = 2) : sorti avec un motif, rien
 	local ch2 = chain()
 	local w2 = fsWorld(ch2, { summaries = { ["9"] = summary(9000) } })
 	w2.play({ "9" })
 	H.eq(#ch2.reports, 0)
-	H.eq(w2.last("9", "FreestyleState").phase, "cancelled")
+	H.eq(w2.last("9", "FreestyleState").phase, "left")
+	H.eq(w2.last("9", "FreestyleState").reason, "not_enough_players")
 	H.eq(next(w2.c.contests), nil)
 	-- tous partent pendant la 1re manche : concours terminé, aucun versement
 	local ch3 = chain()
@@ -661,7 +662,7 @@ H.test("R1 RequestEvents : Definitions (Function c2s, rate, args vides), un seul
 		H.ok(def, "entrée Config/Events invalide : " .. tostring(entry.id))
 		table.insert(defs, def)
 	end
-	H.ok(#defs > 0, "calendrier non vide")
+	H.eq(#defs, 0, "aucun événement programmé sans effet réel")
 	local allowed = { id = true, startAt = true, endAt = true, running = true, activity = true, rewardKey = true }
 	local sawRunning = false
 	for i = 0, 7 * 24 * 4 do
@@ -685,7 +686,7 @@ H.test("R1 RequestEvents : Definitions (Function c2s, rate, args vides), un seul
 			H.ok(defs[1].id ~= "x" or #defs == 0)
 		end
 	end
-	H.ok(sawRunning, "au moins un événement en cours rencontré sur la semaine")
+	H.ok(not sawRunning, "aucun événement en cours : calendrier vide")
 end)
 
 ----------------------------------------------------------------------------------------------------
@@ -974,13 +975,14 @@ H.test("M1 Mélèzes : pistes valides (TrackKit.validate), remontées ouvertes =
 	for _, l in Lifts.list(false) do
 		if l.id == "telecabine_village" or l.id == "telesiege_melezes" then
 			H.eq(l.enabled, true, l.id .. " ouverte")
-			local gate = TracksReg.get(l.gateTrack)
+			-- La télécabine ouvre par une licence au choix (bleue ou parc), sans piste imposée ; elle dessert toujours la Vallée.
+			local gate = TracksReg.get(if l.anyLicense then "bleue_vallee" else l.gateTrack)
 			H.ok(gate, l.id .. " gateTrack connu : " .. tostring(l.gateTrack))
 			H.eq(gate.sector, "melezes", l.id .. " dessert le secteur Mélèzes")
 			for _, t in bySector[gate.sector] do
 				H.eq(#TrackKit.validate(t), 0, t.id)
 			end
-			H.eq(TrackKit.requiredLicense(gate), l.license, l.id .. " licence remontée = licence de la piste desservie")
+			H.ok(table.find(l.anyLicense or { l.license }, TrackKit.requiredLicense(gate)), l.id .. " licence remontée = licence de la piste desservie")
 			local top = plainAt(l.top.x, l.top.z, 0)
 			H.ok(top, l.id .. " gare haute sur un plateau")
 			local served = 0
@@ -1012,7 +1014,10 @@ H.test("M2 canEnterTrack réel : niveau 1 refusé sur bleue Mélèzes (minLevel 
 	end
 	-- remontées : LiftService lit res.ok (contrat table) avant LiftLogic.board
 	local lift = fs.readFile(ROOT .. "/ServerScriptService/Lifts/LiftService.server.luau")
-	H.ok(string.find(lift, 'ok and type(res) == "table" and not res.ok', 1, true), "LiftService : contrat table respecté")
+	H.ok(
+		string.find(lift, 'if not ok or type(res) ~= "table" then\n\t\t\t\t\t\tallowed = false\n\t\t\t\t\telse\n\t\t\t\t\t\tallowed = res.ok == true', 1, true),
+		"LiftService : contrat table respecté"
+	)
 end)
 
 -- Régression : Competitions/init.luau comparait le retour de canEnterTrack (table { ok, ... }) à `true` -> toute inscription

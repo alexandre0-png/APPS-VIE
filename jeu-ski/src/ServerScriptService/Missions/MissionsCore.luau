@@ -85,31 +85,87 @@ local function activate(state: State, id: string)
 	end
 end
 
--- Appelé à la connexion et avant chaque lecture : renouvelle quotidiennes/hebdomadaires selon le jour UTC.
-function Service.refresh(self: any, state: State, nowUnix: number, ctx: Context)
-	local day = math.floor(nowUnix / 86400)
-	local week = math.floor(day / 7)
-	if day ~= state.dailyDay then
-		for _, list in { self.cfg.Missions.Daily } do
-			for _, m in list do
-				state.active[m.id], state.ready[m.id], state.claimed[m.id] = nil, nil, nil
+-- Semaine d'index `week` = lundi 00:00 UTC au lundi suivant (jour 0 = jeudi 1970-01-01), comme la course hebdomadaire.
+local function weekOf(day: number): number
+	return math.floor((day + 3) / 7)
+end
+
+-- Retire les missions qui n'existent plus dans la config (ancien profil). Renvoie, par type, le nombre d'entrées retirées
+-- qui étaient encore en cours ou prêtes (les réclamées ne sont jamais remplacées : pas de seconde récompense).
+local function dropUnknown(self: any, state: State): (number, number)
+	local daily, weekly = 0, 0
+	for _, map in { state.active :: any, state.ready :: any, state.claimed :: any } do
+		for id in map do
+			if not self.byId[id] then
+				map[id] = nil
+				if map ~= state.claimed then
+					if string.sub(id, 1, 6) == "daily." then
+						daily += 1
+					elseif string.sub(id, 1, 7) == "weekly." then
+						weekly += 1
+					end
+				end
 			end
 		end
+	end
+	return daily, weekly
+end
+
+local function present(state: State, id: string): boolean
+	return state.active[id] ~= nil or state.ready[id] ~= nil or state.claimed[id] ~= nil
+end
+
+-- Appelé à la connexion et avant chaque lecture : renouvelle quotidiennes (jour UTC) et hebdomadaires (lundi UTC).
+function Service.refresh(self: any, state: State, nowUnix: number, ctx: Context)
+	local day = math.floor(nowUnix / 86400)
+	local week = weekOf(day)
+	local staleDaily, staleWeekly = dropUnknown(self, state)
+	local function accept(m): boolean
+		return meetsRequires(self, state, m, ctx)
+	end
+	if day ~= state.dailyDay then
+		for _, m in self.cfg.Missions.Daily do
+			state.active[m.id], state.ready[m.id], state.claimed[m.id] = nil, nil, nil
+		end
 		state.dailyDay = day
-		for _, m in self.cfg.Missions.pickDaily(day) do
-			if meetsRequires(self, state, m, ctx) then
+		for _, m in self.cfg.Missions.pickDaily(day, accept) do
+			state.active[m.id] = { step = 1, progress = 0 }
+		end
+	elseif staleDaily > 0 then
+		-- mission du jour disparue en cours de journée : seul son créneau resté vide est rempli
+		local used: { [string]: boolean } = {}
+		for _, m in self.cfg.Missions.Daily do
+			if present(state, m.id) then
+				used[m.slot] = true
+			end
+		end
+		for _, m in self.cfg.Missions.pickDaily(day, accept) do
+			if not used[m.slot] then
 				state.active[m.id] = { step = 1, progress = 0 }
 			end
 		end
 	end
+	local count = self.cfg.Economy.WeeklyMissionCount
 	if week ~= state.weeklyWeek then
 		for _, m in self.cfg.Missions.Weekly do
 			state.active[m.id], state.ready[m.id], state.claimed[m.id] = nil, nil, nil
 		end
 		state.weeklyWeek = week
-		for _, m in self.cfg.Missions.pickWeekly(week, self.cfg.Economy.WeeklyMissionCount) do
-			if meetsRequires(self, state, m, ctx) then
+		for _, m in self.cfg.Missions.pickWeekly(week, count, accept) do
+			state.active[m.id] = { step = 1, progress = 0 }
+		end
+	elseif staleWeekly > 0 then
+		local have = 0
+		for _, m in self.cfg.Missions.Weekly do
+			if present(state, m.id) then
+				have += 1
+			end
+		end
+		for _, m in self.cfg.Missions.pickWeekly(week, count, accept) do
+			if staleWeekly > 0 and have < count and not present(state, m.id) then
 				state.active[m.id] = { step = 1, progress = 0 }
+				have += 1
+				staleWeekly -= 1
 			end
 		end
 	end
@@ -123,6 +179,15 @@ function Service.refresh(self: any, state: State, nowUnix: number, ctx: Context)
 	end
 end
 
+local MEDAL_RANK = { bronze = 1, silver = 2, gold = 3 }
+
+-- Course solo (moins de 3 arrivants : aucune place transmise) réussie avec au moins la médaille demandée.
+-- `solo` et `medal` sont calculés par le serveur (Adapter.missionEvent / RewardBridge).
+local function soloMedal(payload: { [string]: any }, minimum: string): boolean
+	local need = MEDAL_RANK[minimum]
+	return payload.solo == true and need ~= nil and (MEDAL_RANK[payload.medal] or 0) >= need
+end
+
 local function conditionsMatch(conditions: { [string]: any }?, payload: { [string]: any }): boolean
 	if not conditions then
 		return true
@@ -131,6 +196,20 @@ local function conditionsMatch(conditions: { [string]: any }?, payload: { [strin
 		local v = payload[key]
 		if key == "placeMax" then
 			if type(payload.place) ~= "number" or payload.place > expected then
+				return false
+			end
+		elseif key == "podiumOrMedal" then
+			local podium = type(payload.place) == "number" and payload.place <= 3
+			if not podium and not soloMedal(payload, expected) then
+				return false
+			end
+		elseif key == "winOrMedal" then
+			if payload.win ~= true and not soloMedal(payload, expected) then
+				return false
+			end
+		elseif key == "redOrBlack" then
+			local steep = payload.difficulty == "red" or payload.difficulty == "black"
+			if steep ~= expected then
 				return false
 			end
 		elseif key == "minScore" then
@@ -159,8 +238,8 @@ function Service.onEvent(self: any, state: State, event: string, payload: { [str
 	end
 	for id, st in state.active do
 		local m = self.byId[id]
-		local step = m.steps[st.step]
-		if step.event == event and conditionsMatch(step.conditions, payload) then
+		local step = m and m.steps[st.step] -- ancien id ou ancienne étape : ignoré, nettoyé par refresh
+		if step and step.event == event and conditionsMatch(step.conditions, payload) then
 			local inc = 1
 			if step.mode == "sum" then
 				local v = payload[evCfg.sumField]
@@ -242,6 +321,9 @@ function Service.view(self: any, state: State): { ViewEntry }
 	local out: { ViewEntry } = {}
 	local function entry(id: string, status: string, step: number, progress: number)
 		local m = self.byId[id]
+		if not m then
+			return
+		end
 		local cur = m.steps[math.min(step, #m.steps)]
 		table.insert(out, {
 			id = id,
@@ -263,7 +345,9 @@ function Service.view(self: any, state: State): { ViewEntry }
 	end
 	for id in state.ready do
 		local m = self.byId[id]
-		entry(id, "ready", #m.steps, m.steps[#m.steps].target)
+		if m then
+			entry(id, "ready", #m.steps, m.steps[#m.steps].target)
+		end
 	end
 	table.sort(out, function(a, b)
 		if a.kind ~= b.kind then
@@ -274,11 +358,11 @@ function Service.view(self: any, state: State): { ViewEntry }
 	return out
 end
 
--- Prochaines réinitialisations (secondes Unix) : minuit UTC pour les quotidiennes, lundi-époque pour les hebdomadaires.
+-- Prochaines réinitialisations (secondes Unix) : minuit UTC pour les quotidiennes, lundi 00:00 UTC pour les hebdomadaires.
 function Service.resetTimes(_self: any, nowUnix: number): { daily: number, weekly: number }
 	local day = math.floor(nowUnix / 86400)
-	local week = math.floor(day / 7)
-	return { daily = (day + 1) * 86400, weekly = (week + 1) * 7 * 86400 }
+	-- semaine suivante : lundi 00:00 UTC
+	return { daily = (day + 1) * 86400, weekly = ((weekOf(day) + 1) * 7 - 3) * 86400 }
 end
 
 return Service

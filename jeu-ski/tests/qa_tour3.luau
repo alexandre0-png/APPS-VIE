@@ -443,14 +443,22 @@ local function loadGlisseServer(o)
 	local tagged = { [GlisseConfig.tracks.spawnTag] = o.pads or {}, [GlisseConfig.tracks.gateTag] = o.gates or {} }
 	local onTrack = if o.onTrack == nil then true else o.onTrack
 	local RS = {
-		Modules = { Glisse = { GlisseConfig = node(GlisseConfig), GlisseZones = node({
-			newTrackArea = function()
-				return {}
-			end,
-			onTrack = function()
-				return onTrack
-			end,
-		}) } },
+		Modules = {
+			Glisse = {
+				GlisseConfig = node(GlisseConfig),
+				GlisseZones = node(o.zones or {
+					newTrackArea = function()
+						return {}
+					end,
+					restartOrder = function()
+						return {}
+					end,
+					onTrack = function()
+						return onTrack
+					end,
+				}),
+			},
+		},
 		Remotes = { Definitions = node(Defs) },
 		Config = { Limits = node(Limits), Tracks = node(TracksReg) },
 		Shared = { TrackKit = node(TrackKit) },
@@ -541,6 +549,7 @@ local function loadGlisseServer(o)
 						return nil
 					end,
 				}),
+				DescentApi = if o.descentApi then node(o.descentApi) else nil,
 				FreestyleApi = node({
 					endSession = function()
 						table.insert(log, "endSession")
@@ -726,6 +735,71 @@ H.test("R2 canEnterTrack qui lève une erreur : sans danger (pas d'erreur propag
 	for _, e in gs2.log do
 		H.ok(not string.find(e, "spawnError", 1, true), e)
 	end
+end)
+
+H.test("R2bis « Recommencer » sur les vraies pistes : mi-pente et arrivée -> départ de SA piste ; refusée -> accessible ; en remontée ou bataille -> rien", function()
+	local pads, starts = {}, {}
+	for _, def in TracksReg.list(false) do
+		local s = TrackKit.pointAt(TrackKit.prepare(def), 0)
+		starts[def.id] = Vector3.new(s.x, s.y, s.z)
+		table.insert(pads, fakePart({ pos = starts[def.id], attrs = { TrackId = def.id } }))
+	end
+	local live, last, denied = nil, nil, {}
+	local gs = loadGlisseServer({
+		pads = pads,
+		gates = {},
+		zones = require("../src/ReplicatedStorage/Modules/Glisse/GlisseZones"),
+		descentApi = {
+			getLive = function()
+				return live and { trackId = live }
+			end,
+			lastTrack = function()
+				return last
+			end,
+		},
+		progression = {
+			canEnterTrack = function(_, trackId)
+				return { ok = not denied[trackId] }
+			end,
+		},
+	})
+	local uid = 100
+	local function restartFrom(id: string, fraction: number, attrs)
+		uid += 1
+		gs.log.teleportTo = nil
+		local prep = TrackKit.prepare(TracksReg.get(id))
+		local p = TrackKit.pointAt(prep, prep.length * fraction)
+		local ok, err = gs.restart(gs.player(uid, Vector3.new(p.x, TrackKit.heightAt(prep, p.x, p.z) + 3.5, p.z), attrs))
+		H.ok(ok, tostring(err))
+		if not gs.log.teleportTo then
+			return nil
+		end
+		for trackId, pos in starts do
+			if (gs.log.teleportTo.Position - pos).Magnitude < 6 then
+				return trackId
+			end
+		end
+		return "ailleurs"
+	end
+	for _, id in { "verte_prairie", "verte_ecureuils", "verte_sousbois", "bleue_cime", "bleue_vallee" } do
+		for _, f in { 0.5, 0.8, 1 } do
+			live, last = nil, nil
+			H.eq(restartFrom(id, f), id, "sans descente, " .. id .. " à " .. f)
+			live = id
+			H.eq(restartFrom(id, f), id, "descente en cours")
+			live, last = nil, id
+			H.eq(restartFrom(id, f), id, "dernière descente")
+		end
+	end
+	live, last = nil, "bleue_cime"
+	H.eq(restartFrom("verte_prairie", 0.5), "verte_prairie", "une ancienne descente lointaine ne sert pas de téléporteur")
+	denied.verte_prairie = true
+	live, last = "verte_prairie", "verte_prairie"
+	local other = restartFrom("verte_prairie", 0.9)
+	H.ok(other ~= nil and other ~= "verte_prairie", "piste refusée par Progression : jamais choisie, même en cours")
+	denied = {}
+	H.eq(restartFrom("verte_prairie", 0.5, { GlisseDiscipline = "ski", OnLift = true }), nil, "en remontée")
+	H.eq(restartFrom("verte_prairie", 0.5, { GlisseDiscipline = "ski", [Limits.InMatchAttribute] = true }), nil, "en bataille")
 end)
 
 H.test("R3 endSession (FreestyleApi) appelé AVANT la téléportation (closeWindow) et avant allowMovement (mode dégradé)", function()

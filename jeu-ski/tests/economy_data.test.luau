@@ -158,10 +158,7 @@ do
 		check("événement " .. e.id .. " : durée < période", e.durationMinutes < e.everyMinutes)
 		check("événement " .. e.id .. " : décalage dans la période", e.offsetMinutes >= 0 and e.offsetMinutes < e.everyMinutes)
 	end
-	check("multiplicateur d'événement <= MaxMultiplier", Events.RewardMultiplier >= 1 and Events.RewardMultiplier <= Economy.MaxMultiplier)
-	-- événement x passe du maximum : toujours sous le plafond par versement (version de la raison de la course)
-	local maxWithEvent = Rewards.maxPayout("race") * Events.RewardMultiplier
-	check("course d'événement sous le plafond par versement", maxWithEvent <= Rewards.maxPayout("race") * Economy.MaxMultiplier)
+	check("aucun multiplicateur d'événement promis", (Events :: any).RewardMultiplier == nil)
 	check("calendrier de 30 jours", Events.CalendarDays == 30)
 end
 

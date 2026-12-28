@@ -1462,7 +1462,7 @@ H.test("contrat canEnterTrack : Progression renvoie une table et ses appelants l
 		local src = fs.readFile(ROOT .. path)
 		local code = string.gsub(src, "%-%-[^\n]*", "")
 		H.ok(not string.find(code, "allowed == true", 1, true), path .. " : comparaison booléenne interdite")
-		H.ok(string.find(code, 'type(res) == "table"', 1, true), path .. " : lit res.ok")
+		H.ok(string.find(code, 'type%(res%) [=~]= "table"') and string.find(code, "res%.ok"), path .. " : lit res.ok")
 	end
 end)
 

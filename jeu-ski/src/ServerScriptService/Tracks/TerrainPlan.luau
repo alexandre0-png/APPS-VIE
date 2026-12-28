@@ -1,6 +1,9 @@
 --!strict
+--!native
+--!optimize 2
 -- TerrainPlan : calcule, bloc par bloc, les voxels (matériau + occupation) d'une piste. Module PUR (testé sous Lune).
--- Le TrackBuilder convertit les noms de matériaux en Enum.Material et appelle Terrain:WriteVoxels.
+-- `palette` (TerrainWriter.MATERIALS) : nom de matériau → Enum.Material, écrit directement dans les voxels (aucune seconde passe).
+-- Sans palette (tests), les noms restent des textes.
 local TerrainPlan = {}
 
 TerrainPlan.VOXEL = 4 -- résolution du terrain Roblox (studs)
@@ -16,7 +19,7 @@ export type Chunk = {
 	nx: number,
 	ny: number,
 	nz: number,
-	materials: { { { string } } }, -- [i][j][k] : "Air" | nom de matériau
+	materials: { { { any } } }, -- [i][j][k] : Enum.Material si une palette est fournie, sinon "Air" | nom de matériau
 	occupancy: { { { number } } }, -- [i][j][k] : 0..1
 }
 
@@ -116,8 +119,14 @@ function TerrainPlan.runField(
 	heightFn: (number, number) -> (number, string, number?),
 	onChunk: (Chunk) -> (),
 	filter: ((number, number, number, number) -> boolean)?,
-	rules: any?
+	rules: any?,
+	palette: { [string]: any }?
 ): number
+	-- traduction d'un nom de matériau (métatable de la palette : nom inconnu → neige et avertissement, voir TerrainWriter)
+	local function material(name: string): any
+		return if palette then palette[name] else name
+	end
+	local AIR, ROCK = material("Air"), material("Rock")
 	local V, C = TerrainPlan.VOXEL, TerrainPlan.CHUNK
 	local count = 0
 	for cx = vx0, vx1, C do
@@ -152,7 +161,7 @@ function TerrainPlan.runField(
 			local vy1 = math.ceil(hMax / V)
 			local ny = vy1 - vy0 + 1
 			-- matériau de surface par colonne (pente par différences centrées sur le pas du voxel)
-			local surface: { { string } } = {}
+			local surface: { { any } } = {}
 			for i = 1, nx do
 				surface[i] = {}
 				for k = 1, nz do
@@ -164,20 +173,22 @@ function TerrainPlan.runField(
 						slope = math.deg(math.atan(math.sqrt(gx * gx + gz * gz)))
 					end
 					local ctx = if rules then { rules = rules, altitude = h, free = frees[i][k], gx = gx, gz = gz } else nil
-					surface[i][k] = if h > TerrainPlan.EMPTY then TerrainPlan.shade(mats[i][k], slope, cx + i, cz + k, ctx) else mats[i][k]
+					surface[i][k] = if h > TerrainPlan.EMPTY then material(TerrainPlan.shade(mats[i][k], slope, cx + i, cz + k, ctx)) else ROCK
 				end
 			end
-			local materials, occupancy = {}, {}
+			local materials, occupancy = table.create(nx), table.create(nx)
 			for i = 1, nx do
-				materials[i], occupancy[i] = {}, {}
+				local matI, occI, heightsI, surfaceI = table.create(ny), table.create(ny), heights[i], surface[i]
+				materials[i], occupancy[i] = matI, occI
 				for j = 1, ny do
-					materials[i][j], occupancy[i][j] = {}, {}
+					local matJ, occJ = table.create(nz), table.create(nz)
+					matI[j], occI[j] = matJ, occJ
 					local yBottom = (vy0 + j - 1) * V
 					for k = 1, nz do
-						local h = heights[i][k]
+						local h = heightsI[k]
 						local occ = math.clamp((h - yBottom) / V, 0, 1)
-						occupancy[i][j][k] = occ
-						materials[i][j][k] = if occ <= 0 then "Air" elseif h - yBottom < V * 2 then surface[i][k] else "Rock"
+						occJ[k] = occ
+						matJ[k] = if occ <= 0 then AIR elseif h - yBottom < V * 2 then surfaceI[k] else ROCK
 					end
 				end
 			end

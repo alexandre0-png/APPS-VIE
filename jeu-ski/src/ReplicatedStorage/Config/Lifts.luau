@@ -2,6 +2,7 @@
 -- Config/Lifts : une définition par remontée. Unités : studs ; vitesse en studs/s ; interval = secondes entre deux porteurs.
 -- `enabled = false` tant que le secteur desservi n'est pas validé (aucune zone inachevée accessible). `devOnly` : jamais en build joueur.
 -- `gateTrack` (optionnel) : piste desservie, accès décidé par Progression.canEnterTrack (niveau + licence + nocturne). `license` (optionnel) : licence de Config/Progression.Licenses exigée pour embarquer (déblocage par niveau, jamais payant).
+-- `anyLicense` (optionnel, à la place de `license`) : liste de licences dont UNE SEULE suffit (remontée qui dessert plusieurs secteurs).
 -- `seatHeight` : racine du passager au-dessus de la ligne (= chemin des pieds, 3,2 studs) : aux gares les pieds sont au niveau du quai.
 -- Le câble passe au-dessus (LiftLogic.cableRise) ; téléskis/tapis suivent le sol (arche 0), cabines/sièges survolent le sol.
 -- Les coordonnées viennent de docs/PLAN-STATION.md §4. `arch` = bombement de la ligne (studs) pour dégager le terrain, à régler dans Studio.
@@ -79,8 +80,9 @@ local Lifts = {
 		nameKey = "lift.telecabine_village.name",
 		type = "gondola",
 		sector = "village",
-		license = "blue",
-		gateTrack = "bleue_vallee", -- piste desservie (niveau du secteur Mélèzes)
+		-- La gare intermédiaire mène aux bleues ET au télésiège du snowpark (licence « park », niveau 3) : l'une ou l'autre suffit.
+		-- Pas de gateTrack : chaque piste bleue garde son propre contrôle (départ, « Aller au départ », descentes comptées).
+		anyLicense = { "blue", "park" },
 		enabled = true, -- gare intermédiaire, 4 pistes bleues et retour vallée construits et validés
 		bottom = { x = 3150, y = 120, z = 3500 }, -- y = plateau du village (120)
 		top = { x = 3150, y = 480, z = 1900 }, -- plateau de la gare intermédiaire (480)

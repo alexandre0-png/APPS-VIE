@@ -2,6 +2,8 @@
 -- ForestPlan : planification déterministe de la forêt (bosquets, clairières, limite des arbres, lisières de pistes, sous-bois).
 -- Module PUR (aucune dépendance Roblox, testé sous Lune). Le monde fournit : heightAt(x, z), clearance(x, z) = distance au plus proche obstacle
 -- (piste, câble, gare, bâtiment, eau ; <= 0 dedans, nil = libre), rect = {x0, z0, x1, z1}.
+-- `tick` (facultatif) est appelé après chaque cellule (16 studs) : l'appelant y rend la main quand son temps est écoulé. Il ne change
+-- rien au résultat (même forêt, mêmes positions).
 local ForestPlan = {}
 
 export type Env = {
@@ -9,6 +11,7 @@ export type Env = {
 	clearance: ((number, number) -> number?)?,
 	rect: { x0: number, z0: number, x1: number, z1: number },
 	qualityScale: number?,
+	tick: (() -> ())?,
 }
 export type Item = { model: string, x: number, y: number, z: number, yaw: number, scale: number, tilt: number, tiltYaw: number, kind: string }
 
@@ -84,7 +87,9 @@ function ForestPlan.slope(env: Env, x: number, z: number): number
 end
 
 -- Densité ∈ [0, 1] au point (x, z) : altitude, pente, bosquets, clairières, lisière.
-function ForestPlan.density(cfg: any, env: Env, x: number, z: number): (number, number)
+-- `draw` (facultatif) : tirage que la densité doit dépasser pour qu'un arbre pousse. Dès qu'un majorant de la densité ne le dépasse plus, 0 est
+-- renvoyé sans calculer la suite (pente = 4 hauteurs de terrain, dégagement = 1) : même décision, moins de calcul.
+function ForestPlan.density(cfg: any, env: Env, x: number, z: number, draw: number?): (number, number)
 	local y = env.heightAt(x, z)
 	local tl = cfg.treeLine
 	local line = tl.y + (fbm(x, z, 300, cfg.seed + 3) - 0.5) * 2 * tl.noise
@@ -92,15 +97,19 @@ function ForestPlan.density(cfg: any, env: Env, x: number, z: number): (number, 
 	if alt <= 0 then
 		return 0, y
 	end
-	local s = ForestPlan.slope(env, x, z)
-	local sl = 1 - smooth((s - cfg.slope.full) / (cfg.slope.none - cfg.slope.full))
-	if sl <= 0 then
-		return 0, y
-	end
 	local c = cfg.clump
 	local clump = c.floor + (1 - c.floor) * smooth((fbm(x, z, c.scale, cfg.seed + 11) - c.threshold) / c.softness + 0.5)
 	local cl = cfg.clearing
 	local clearing = 1 - smooth((fbm(x, z, cl.scale, cfg.seed + 29) - cl.threshold) / cl.softness + 0.5)
+	local boost = math.max(cfg.edge.boost, 1) * (1 + 1e-9) -- majorant de la surdensité de lisière (marge d'arrondi)
+	if draw and alt * clump * clearing * boost <= draw then
+		return 0, y
+	end
+	local s = ForestPlan.slope(env, x, z)
+	local sl = 1 - smooth((s - cfg.slope.full) / (cfg.slope.none - cfg.slope.full))
+	if sl <= 0 or (draw and alt * sl * clump * clearing * boost <= draw) then
+		return 0, y
+	end
 	local dens = alt * sl * clump * clearing
 	local e = cfg.edge
 	local dist = if env.clearance then env.clearance(x, z) else nil
@@ -121,6 +130,7 @@ function ForestPlan.generate(cfg: any, env: Env): { Item }
 	local cell = cfg.cell
 	local rect = env.rect
 	local cap = math.floor(cfg.maxTrees * (env.qualityScale or 1))
+	local tick = env.tick
 	local grid: { [number]: { { number } } } = {}
 	local gsize = cfg.spacing.max
 	local function key(ix: number, iz: number): number
@@ -160,12 +170,16 @@ function ForestPlan.generate(cfg: any, env: Env): { Item }
 			if #items >= cap * 3 then
 				break
 			end
+			if tick then
+				tick()
+			end
 			local r = rng(math.floor(hash2(ix, iz, cfg.seed) * 4294967295))
 			local x = (ix + r()) * cell
 			local z = (iz + r()) * cell
 			if x >= rect.x0 and x <= rect.x1 and z >= rect.z0 and z <= rect.z1 then
-				local dens, y = ForestPlan.density(cfg, env, x, z)
-				if dens > 0 and r() < dens then
+				local draw = r()
+				local dens, y = ForestPlan.density(cfg, env, x, z, draw)
+				if dens > 0 and draw < dens then
 					local sp = cfg.spacing
 					local gap = sp.min + (1 - dens) * (sp.max - sp.min)
 					if farEnough(x, z, gap) then
@@ -248,6 +262,26 @@ function ForestPlan.modelFor(cfg: any, model: string, distance: number): string?
 		return model .. "_LOD1"
 	end
 	return model
+end
+
+-- Niveau de détail d'une variante : 0 = complet, 1 = _LOD1, 2 = _LOD2.
+function ForestPlan.lodLevel(variant: string): number
+	local suffix = string.sub(variant, -5)
+	return if suffix == "_LOD2" then 2 elseif suffix == "_LOD1" then 1 else 0
+end
+
+-- Variante à afficher pour un arbre DÉJÀ posé (`current`) quand la caméra bouge : plus de détail tout de suite, moins de détail seulement une
+-- fois nettement plus loin (`band` studs au-delà du seuil). Hors du rayon (nil) : la variante posée reste jusqu'au retrait du bloc.
+function ForestPlan.refreshVariant(cfg: any, model: string, distance: number, current: string, band: number): string
+	local want = ForestPlan.modelFor(cfg, model, distance)
+	if want == nil or want == current then
+		return current
+	end
+	if ForestPlan.lodLevel(want) < ForestPlan.lodLevel(current) then
+		return want
+	end
+	local settled = ForestPlan.modelFor(cfg, model, math.max(distance - band, 0))
+	return if settled and ForestPlan.lodLevel(settled) > ForestPlan.lodLevel(current) then settled else current
 end
 
 -- Regroupe en chunks carrés (streaming : n'instancier que les chunks proches).

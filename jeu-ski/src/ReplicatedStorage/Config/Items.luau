@@ -172,6 +172,37 @@ add("badge_summitter", "badge", "Summiter", "epic", "starter", "reward", { rewar
 add("badge_weekly_podium", "badge", "Weekly Podium", "rare", "starter", "reward", { reward = "weekly_rank_top3" })
 add("title_weekly_champion", "title", "", "epic", "starter", "reward", { nameKey = "title.weekly_champion", reward = "weekly_rank_top1" })
 
+-- ===== Titres des déblocages de missions et de jalons de maîtrise (reward = clé `unlock` de la config) =====
+add("title_elite", "title", "", "legendary", "starter", "reward", { nameKey = "title.elite", reward = "title.elite" })
+add("title_trickster", "title", "", "epic", "starter", "reward", { nameKey = "title.trickster", reward = "title.trickster" })
+add("title_sponsor_cime", "title", "", "rare", "starter", "reward", { nameKey = "title.sponsor_cime", reward = "title.sponsor_cime" })
+add("title_sponsor_glacier", "title", "", "epic", "starter", "reward", { nameKey = "title.sponsor_glacier", reward = "title.sponsor_glacier" })
+add("title_sponsor_aurore", "title", "", "epic", "starter", "reward", { nameKey = "title.sponsor_aurore", reward = "title.sponsor_aurore" })
+add("title_aurore_ambassador", "title", "", "legendary", "starter", "reward", { nameKey = "title.aurore_ambassador", reward = "title.aurore_ambassador" })
+add("title_apprentice", "title", "", "uncommon", "starter", "reward", { nameKey = "title.apprentice", reward = "title.apprentice" })
+add("title_skilled", "title", "", "rare", "starter", "reward", { nameKey = "title.skilled", reward = "title.skilled" })
+add("title_specialist", "title", "", "epic", "starter", "reward", { nameKey = "title.specialist", reward = "title.specialist" })
+add("title_master", "title", "", "legendary", "starter", "reward", { nameKey = "title.master", reward = "title.master" })
+
+-- Clé `unlock` (progression.unlocks[clé]) -> objet remis. Les anciennes clés sans objet restent lues (profils existants).
+Items.UnlockItems = {
+	["title.elite"] = "title_elite",
+	["title.explorer"] = "title_explorer",
+	["title.trickster"] = "title_trickster",
+	["title.sponsor_cime"] = "title_sponsor_cime",
+	["title.sponsor_glacier"] = "title_sponsor_glacier",
+	["title.sponsor_aurore"] = "title_sponsor_aurore",
+	["title.aurore_ambassador"] = "title_aurore_ambassador",
+	["title.apprentice"] = "title_apprentice",
+	["title.skilled"] = "title_skilled",
+	["title.specialist"] = "title_specialist",
+	["title.master"] = "title_master",
+	["cosmetic.sponsor.cime.jacket"] = "title_sponsor_cime",
+	["cosmetic.sponsor.glacier.gloves"] = "title_sponsor_glacier",
+	["cosmetic.sponsor.aurore.goggles"] = "title_sponsor_aurore",
+	["emote.discipline_a"] = "title_specialist",
+}
+
 -- ===== Piste de saison S1 (récompenses de Config/Season ; cosmétiques) =====
 add("trail_s1_frostbloom", "trail", "Frostbloom", "epic", "starter", "season", { season = "S1" })
 add("jacket_s1_glacier", "jacket", "Glacier", "epic", "starter", "season", { season = "S1" })

@@ -491,7 +491,7 @@ connection = RunService.RenderStepped:Connect(function(dt: number)
 	local shown = LoadingModel.step(model, dt)
 	fill.Size = UDim2.fromScale(shown, 1)
 	fill.Visible = shown > 0.004 and (minFillPx <= 0 or shown * barHolder.AbsoluteSize.X >= minFillPx)
-	local phase = LoadingModel.phase(model)
+	local phase = LoadingModel.phase(model, now)
 	if phase ~= lastPhase then
 		lastPhase = phase
 		statusLabel.Text = Locale.get(statusKeys[phase], language)
@@ -507,6 +507,6 @@ connection = RunService.RenderStepped:Connect(function(dt: number)
 end)
 
 -- Filet de sécurité absolu, indépendant de la boucle de rendu (fenêtre en arrière-plan, RenderStepped suspendu).
-task.delay(cfg.MaxSeconds + 1, function()
+task.delay(math.max(cfg.MaxSeconds, cfg.WorldMaxSeconds) + 1, function()
 	finish()
 end)

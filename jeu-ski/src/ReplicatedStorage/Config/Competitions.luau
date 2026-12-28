@@ -109,6 +109,7 @@ Competitions.Battle = {
 	},
 
 	LobbySeconds = 25,
+	QueueTimeoutSeconds = 90, -- file sans assez de joueurs : sortie automatique (motif not_enough_players)
 	CountdownSeconds = 5,
 	Rounds = { IntermissionSeconds = 8 }, -- entracte entre deux manches (modes à plusieurs manches)
 
@@ -203,7 +204,7 @@ Competitions.Battle = {
 	Reward = {
 		MinActiveSeconds = 45,
 		MinThrows = 3,
-		MinPlayersForReward = 4,
+		MinPlayersForReward = 3, -- = plus petit minPlayers de ModeRules : un match qui démarre peut toujours payer
 		MinMatchSeconds = 60,
 		RewardKey = "battle",
 		WinRewardKey = "battle", -- même activité ; le résultat « win » est transmis séparément (contrat Progression)
@@ -219,6 +220,8 @@ Competitions.Freestyle = {
 	RunSeconds = 90, -- durée d'une manche
 	IntermissionSeconds = 10,
 	LobbySeconds = 20,
+	QueueTimeoutSeconds = 90, -- inscription sans assez de joueurs : sortie automatique (motif not_enough_players)
+	ReadySeconds = 10, -- préavis minimal avant le départ quand le nombre de joueurs requis est atteint tard
 	SummaryGraceSeconds = 6, -- attente du résumé de session de Glisse après la fin d'une manche (sinon score 0)
 	MinPlayers = 2,
 	MaxPlayers = 12,

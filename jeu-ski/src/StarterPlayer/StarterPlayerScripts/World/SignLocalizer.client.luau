@@ -23,7 +23,7 @@ local function apply(model: Instance)
 		if d:IsA("TextLabel") then
 			local key = d:GetAttribute("LabelKey")
 			if key ~= nil then
-				d.Text = SignText.resolve(Locale, key, current, d.Text, d:GetAttribute("LabelPrefix"))
+				d.Text = SignText.resolve(Locale, key, current, d.Text, d:GetAttribute("LabelPrefix"), d:GetAttribute("LabelNumber"))
 			end
 		end
 	end
@@ -41,8 +41,23 @@ CollectionService:GetInstanceAddedSignal(TAG):Connect(track)
 for _, m in ipairs(CollectionService:GetTagged(TAG)) do
 	track(m)
 end
+-- Invites de proximité (tag LocalizedPrompt) : LabelKey = action, ObjectKey = objet.
+local PROMPT_TAG = "LocalizedPrompt"
+local function applyPrompt(prompt: Instance)
+	if prompt:IsA("ProximityPrompt") then
+		prompt.ActionText = SignText.resolve(Locale, prompt:GetAttribute("LabelKey"), lang(), prompt.ActionText, nil)
+		prompt.ObjectText = SignText.resolve(Locale, prompt:GetAttribute("ObjectKey"), lang(), prompt.ObjectText, nil)
+	end
+end
+CollectionService:GetInstanceAddedSignal(PROMPT_TAG):Connect(applyPrompt)
+for _, p in ipairs(CollectionService:GetTagged(PROMPT_TAG)) do
+	applyPrompt(p)
+end
 player:GetAttributeChangedSignal("Ski_Language"):Connect(function()
 	for model in pairs(known) do
 		apply(model)
+	end
+	for _, p in ipairs(CollectionService:GetTagged(PROMPT_TAG)) do
+		applyPrompt(p)
 	end
 end)

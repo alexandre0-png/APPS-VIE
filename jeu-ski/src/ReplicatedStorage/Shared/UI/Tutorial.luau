@@ -2,6 +2,8 @@
 -- États : offer (proposition à l'arrivée) -> active -> done | skipped. Skippable à tout moment ; jamais bloquant.
 -- Une étape dont le service requis est absent devient « informative » (bouton Suivant seulement, étiquette « bientôt »).
 -- Une étape à action se valide par notify(action) ; « Suivant » apparaît après fallbackAfter secondes.
+-- passedBy : actions qui prouvent que l'étape est dépassée (le joueur a pris de l'avance) : elle se passe seule, puis l'action est
+-- proposée à la suivante. resumeAt : étape où reprendre si la session précédente s'est arrêtée ici (le joueur réapparaît au village).
 
 local Tutorial = {}
 Tutorial.__index = Tutorial
@@ -13,6 +15,7 @@ function Tutorial.new(cfg, services, saved)
 	self.services = services or {}
 	self.status = "offer"
 	self.index = 1
+	self.best = 1 -- plus haute étape enregistrée : le serveur refuse tout retour en arrière, l'étape sauvegardée ne baisse donc jamais
 	self.stepElapsed = 0
 	self.onChange = nil
 	if type(saved) == "table" then
@@ -20,7 +23,14 @@ function Tutorial.new(cfg, services, saved)
 			self.status = "idle"
 		elseif saved.status == "active" and type(saved.index) == "number" then
 			self.status = "active"
-			self.index = math.clamp(math.floor(saved.index), 1, #cfg.Steps)
+			local index = if saved.index == saved.index then math.floor(math.clamp(saved.index, 1, #cfg.Steps)) else 1
+			self.index, self.best = index, index
+			local resumeAt = cfg.Steps[index].resumeAt
+			for i = 1, if resumeAt then index else 0 do
+				if cfg.Steps[i].id == resumeAt then
+					self.index = i
+				end
+			end
 		end
 	end
 	return self
@@ -93,10 +103,26 @@ function Tutorial:notify(action: string): boolean
 		return false
 	end
 	local step = self:step()
-	if step.action ~= action or self:isInfo(step) then
+	if step.action == action and not self:isInfo(step) then
+		self:advance()
+		return true
+	end
+	-- Le joueur a pris de l'avance : toutes les étapes que cette action dépasse sont franchies d'un coup.
+	local moved = false
+	while step.passedBy and table.find(step.passedBy, action) and self.index < #self.cfg.Steps do
+		self.index += 1
+		self.stepElapsed = 0
+		moved = true
+		step = self:step()
+	end
+	if not moved then
 		return false
 	end
-	self:advance()
+	if step.action == action and not self:isInfo(step) then
+		self:advance() -- signale aussi le changement
+	else
+		self:_changed()
+	end
 	return true
 end
 
@@ -141,7 +167,8 @@ function Tutorial:serialize()
 	if status == "offer" then
 		status = "new"
 	end
-	return { status = status, index = self.index }
+	self.best = math.max(self.best, self.index)
+	return { status = status, index = self.best }
 end
 
 return Tutorial

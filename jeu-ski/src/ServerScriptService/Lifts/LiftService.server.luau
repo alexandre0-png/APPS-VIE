@@ -414,8 +414,9 @@ local function tryBoard(player: Player, liftId: string)
 	player:SetAttribute("LiftDeniedMinLevel", nil)
 	-- Fermé par défaut : une remontée qui exige une licence ou une piste desservie n'est JAMAIS ouverte si Progression est absent
 	-- ou en erreur (échec d'un contrôle d'accès = refus, pas d'embarquement par défaut).
-	local gate, license = rt.lift.gateTrack, rt.lift.license
-	if gate or license then
+	local gate = rt.lift.gateTrack
+	local licenses = rt.lift.anyLicense or (rt.lift.license and { rt.lift.license }) or {} -- une seule de la liste suffit
+	if gate or #licenses > 0 then
 		local allowed = false
 		if Progression then
 			allowed = true
@@ -426,18 +427,27 @@ local function tryBoard(player: Player, liftId: string)
 					local ok, res = pcall(Progression.canEnterTrack, player, gate)
 					if not ok or type(res) ~= "table" then
 						allowed = false
-					elseif ok and type(res) == "table" and not res.ok then
-						allowed = false
-						player:SetAttribute("LiftDeniedMinLevel", res.minLevel)
+					else
+						allowed = res.ok == true
 					end
 				end
 			end
-			if allowed and license then
-				local ok, has = pcall(Progression.hasLicense, player, license)
-				allowed = ok and has == true
+			if allowed and #licenses > 0 then
+				for _, license in licenses do
+					local ok, has = pcall(Progression.hasLicense, player, license)
+					allowed = ok and has == true
+					if allowed then
+						break
+					end
+				end
 			end
 		end
 		if not allowed then
+			-- Niveau réel exigé (piste desservie + licence), quel que soit le contrôle qui a refusé.
+			local okLevel, minLevel = pcall(function()
+				return Progression.liftMinLevel(rt.lift)
+			end)
+			player:SetAttribute("LiftDeniedMinLevel", if okLevel and type(minLevel) == "number" then minLevel else nil)
 			refuse(player, liftId, "licence")
 			return
 		end

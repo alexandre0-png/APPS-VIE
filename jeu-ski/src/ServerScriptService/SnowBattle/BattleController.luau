@@ -19,6 +19,8 @@ Controller.Errors = {
 	NotInBattle = "not_in_battle",
 }
 
+Controller.NotEnoughPlayers = "not_enough_players" -- motif de sortie automatique de la file
+
 function Controller.new(deps)
 	local self = setmetatable({}, Controller)
 	self.d = deps
@@ -61,6 +63,15 @@ local function arenaFor(self, mode: string, index: number)
 	return list[(index % #list) + 1]
 end
 
+-- File d'attente du mode : état envoyé à chaque joueur qui attend, à chaque changement (arrivée, départ, match formé).
+local function sendQueue(self, mode: string)
+	local q = self.queues[mode] or {}
+	local waiting = { count = #q, min = self.d.cfg.ModeRules[mode].minPlayers }
+	for _, e in q do
+		self.d.send(e.key, "BattleState", { phase = "queued", mode = mode, waiting = table.clone(waiting) })
+	end
+end
+
 function Controller:join(key: any, mode: any)
 	local now = self.d.now()
 	local E = Controller.Errors
@@ -86,7 +97,7 @@ function Controller:join(key: any, mode: any)
 	if self.d.activity then
 		self.d.activity:claim(key, "battle")
 	end
-	self.d.send(key, "BattleState", { phase = "queued", mode = mode })
+	sendQueue(self, mode)
 	return true
 end
 
@@ -129,6 +140,7 @@ function Controller:leave(key: string)
 				break
 			end
 		end
+		sendQueue(self, mode)
 		return true
 	end
 	setInMatch(self, key, false)
@@ -207,6 +219,26 @@ local function createMatch(self, mode: string, group, now: number)
 	return m
 end
 
+-- Attente trop longue sans assez de joueurs : le joueur est sorti de la file (activité libérée) avec son motif, et le message
+-- lui propose une activité qui se joue seul. Une file assez remplie (arènes occupées) n'expire jamais.
+local function expireQueue(self, mode: string, now: number)
+	local q = self.queues[mode]
+	if not q or #q == 0 or #q >= self.d.cfg.ModeRules[mode].minPlayers then
+		return
+	end
+	local expired = {}
+	for _, e in q do
+		if now - e.queuedAt >= self.d.cfg.QueueTimeoutSeconds then
+			table.insert(expired, e.key)
+		end
+	end
+	for _, key in expired do
+		self:leave(key)
+		self.d.send(key, "BattleState", { phase = "left", mode = mode, reason = Controller.NotEnoughPlayers })
+		self.d.send(key, "Notify", "battle.queue.timeout")
+	end
+end
+
 local function formGroups(self, mode: string, now: number)
 	local q = self.queues[mode]
 	if not q or #q == 0 then
@@ -224,6 +256,7 @@ local function formGroups(self, mode: string, now: number)
 	for _ in self.matches do
 		active += 1
 	end
+	local formed = false
 	local groups = self.d.modules.Matchmaker.form(q, now, self.d.mmCfg, rules.minPlayers, rules.maxPlayers)
 	for _, group in groups do
 		if active >= self.d.cfg.MaxConcurrentMatches then
@@ -241,6 +274,7 @@ local function formGroups(self, mode: string, now: number)
 		end
 		self.queues[mode] = rest
 		q = rest
+		formed = true
 		if createMatch(self, mode, group, now) then
 			active += 1
 		else
@@ -250,6 +284,9 @@ local function formGroups(self, mode: string, now: number)
 				releaseActivity(self, k)
 			end
 		end
+	end
+	if formed then
+		sendQueue(self, mode) -- joueurs restés en file après la formation d'un match
 	end
 end
 
@@ -353,6 +390,7 @@ function Controller:tick(now: number)
 	end
 	for mode in self.d.cfg.ModeRules do
 		formGroups(self, mode, now)
+		expireQueue(self, mode, now)
 	end
 	local list = {}
 	for _, m in self.matches do

@@ -121,7 +121,9 @@ local function attachPrompt()
 	prompt.HoldDuration = 0.3
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
-	prompt:SetAttribute("LabelKey", "vip.prompt")
+	prompt:SetAttribute("LabelKey", "vip.prompt") -- traduits côté client (World/SignLocalizer)
+	prompt:SetAttribute("ObjectKey", "map.poi.vip.name")
+	game:GetService("CollectionService"):AddTag(prompt, "LocalizedPrompt")
 	prompt.Triggered:Connect(function(player)
 		if Kit.hasAccess(adapter, player) then
 			notify(player, "vip.welcome")

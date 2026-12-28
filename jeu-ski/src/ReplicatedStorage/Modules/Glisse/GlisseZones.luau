@@ -111,4 +111,42 @@ function GlisseZones.onTrack(area: any, x: number, y: number, z: number): boolea
 	return false
 end
 
+-- Pistes à essayer, dans l'ordre, pour « Recommencer » (l'accès et l'existence du départ restent contrôlés par l'appelant) :
+--   1. la descente en cours ; 2. la dernière descente, si le joueur est encore sur sa piste ou près de son arrivée ;
+--   3. la piste sous le joueur (la plus proche de son axe si plusieurs se touchent).
+-- ctx = { current: string?, last: string?, x, y, z (pieds), inVoid: boolean? } : mesures SERVEUR uniquement.
+-- inVoid (chute sous le monde) : la hauteur n'est plus comparée, seule la position horizontale compte.
+function GlisseZones.restartOrder(area: any, ctx: any): { string }
+	local out: { string } = {}
+	local function add(id: any)
+		if type(id) == "string" and not table.find(out, id) then
+			table.insert(out, id)
+		end
+	end
+	add(ctx.current)
+	local x, y, z = ctx.x, ctx.y, ctx.z
+	if type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" or x ~= x or y ~= y or z ~= z then
+		return out
+	end
+	local maxH = area.cfg.tracks.maxHeightAboveTrack
+	local radius = area.cfg.net.restartArrivalRadius
+	local under, underDist = nil, math.huge
+	for _, prep in area.preps do
+		local id = prep.track.id
+		local dist = area.TrackKit.project(prep, x, z).dist
+		local on = dist <= prep.track.bounds.playableHalfWidth and (ctx.inVoid == true or math.abs(y - area.TrackKit.heightAt(prep, x, z)) <= maxH)
+		if id == ctx.last then
+			local e = area.TrackKit.pointAt(prep, prep.length)
+			if on or math.sqrt((x - e.x) ^ 2 + (y - e.y) ^ 2 + (z - e.z) ^ 2) <= radius then
+				add(id)
+			end
+		end
+		if on and dist < underDist then
+			under, underDist = id, dist
+		end
+	end
+	add(under)
+	return out
+end
+
 return GlisseZones

@@ -1,4 +1,6 @@
 --!strict
+--!native
+--!optimize 2
 -- WorldField : champ de hauteur COMPOSITE du massif (pistes + village). Module PUR (testé sous Lune).
 -- Chaque entrée (piste, village, plateau, couloir de remontée) fournit sa hauteur et son emprise.
 -- 1) Fond : toutes les entrées voisines sont mélangées par des poids continus (crêtes entre pistes parallèles, aucune marche).
@@ -191,6 +193,9 @@ function WorldField.pathEntry(path: any): Entry
 	return {
 		kind = "corridor",
 		id = path.id,
+		-- vrai : l'emporte sur le talus (jamais la zone jouable) d'une piste traversée, sur deux fois sa demi-largeur : il s'arrête au bord
+		-- de cette zone jouable et doit pourtant ouvrir tout le talus.
+		ground = path.ground == true,
 		minX = minX - reach,
 		maxX = maxX + reach,
 		minZ = minZ - reach,
@@ -208,7 +213,7 @@ function WorldField.pathEntry(path: any): Entry
 				end
 			end
 			local over = math.max(0, best - path.halfWidth)
-			return by + 22 * smooth(over / 40) + math.min(over, 120) * 0.2, "Snow", over
+			return by + 22 * smooth(over / 40) + math.min(over, 120) * 0.2, "Snow", over, best / (path.halfWidth * 2)
 		end,
 	}
 end

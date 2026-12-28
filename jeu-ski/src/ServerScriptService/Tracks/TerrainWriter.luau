@@ -1,4 +1,6 @@
 --!strict
+--!native
+--!optimize 2
 -- TerrainWriter : écrit un bloc de TerrainPlan dans le terrain Roblox (WriteVoxels). Partagé par TrackBuilder et VillageBuilder.
 local Workspace = game:GetService("Workspace")
 
@@ -16,31 +18,22 @@ local MATERIALS: { [string]: Enum.Material } = {
 	Ground = Enum.Material.Ground,
 }
 
+-- Nom inconnu (faute dans Config/Terrain.Shade) : neige plutôt qu'un trou dans le terrain, un seul avertissement par nom.
+setmetatable(MATERIALS :: any, {
+	__index = function(self, name)
+		warn("[TerrainWriter] matériau inconnu : " .. tostring(name) .. " (remplacé par Snow)")
+		rawset(self, name, Enum.Material.Snow)
+		return Enum.Material.Snow
+	end,
+})
+
 local TerrainWriter = {}
-local warned: { [string]: boolean } = {}
+TerrainWriter.MATERIALS = MATERIALS -- palette passée à TerrainPlan.runField : les blocs arrivent ici déjà en Enum.Material
 
 function TerrainWriter.writeChunk(chunk: any)
-	local materials = chunk.materials
-	for i = 1, chunk.nx do
-		for j = 1, chunk.ny do
-			for k = 1, chunk.nz do
-				local name = materials[i][j][k]
-				local material = MATERIALS[name]
-				if not material then
-					-- nom inconnu (faute dans Config/Terrain.Shade) : neige plutôt qu'un trou dans le terrain
-					if not warned[name] then
-						warned[name] = true
-						warn("[TerrainWriter] matériau inconnu : " .. tostring(name) .. " (remplacé par Snow)")
-					end
-					material = Enum.Material.Snow
-				end
-				materials[i][j][k] = material :: any
-			end
-		end
-	end
 	local region =
 		Region3.new(Vector3.new(chunk.vx * VOXEL, chunk.vy * VOXEL, chunk.vz * VOXEL), Vector3.new((chunk.vx + chunk.nx) * VOXEL, (chunk.vy + chunk.ny) * VOXEL, (chunk.vz + chunk.nz) * VOXEL))
-	Workspace.Terrain:WriteVoxels(region, VOXEL, materials, chunk.occupancy)
+	Workspace.Terrain:WriteVoxels(region, VOXEL, chunk.materials, chunk.occupancy)
 	task.wait() -- ne pas bloquer le serveur
 end
 

@@ -89,6 +89,7 @@ scénario. Hors de `check-game.sh` (trop long) : à lancer avant une publication
 | `freestyle` | sauts, saisies, demi-tour, score serveur, récompense, triche |
 | `boutique`, `saison`, `saison_bascule`, `sauvegarde` | reçus rejoués, pannes DataStore, remboursement, minuit, fin de saison, deux serveurs concurrents |
 | `vie`, `r6`, `ressenti` | emotes, mort, réapparition, retour ; avatars R6 et sans `Root` ; un seul écrivain par articulation |
+| `debut` | première session complète : tutoriel, repère suivi du village au tapis « Le Petit Pas », première descente, récapitulatif, prime, écran Jouer |
 | `peripheriques` | clavier, téléphone portrait et paysage, manette : 10 écrans audités, descente avec leurs commandes |
 
 ## 4. Résultats

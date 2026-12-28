@@ -10,7 +10,7 @@ local SignPlan = require(script.Parent:WaitForChild("SignPlan")) :: any
 
 local SignBuilder = {}
 
-local function localizedLabel(parent: Instance, text: string, key: string?, position: UDim2, size: UDim2, font: Enum.Font, color: Color3, prefix: string?)
+local function localizedLabel(parent: Instance, text: string, key: string?, position: UDim2, size: UDim2, font: Enum.Font, color: Color3, prefix: string?, number: number?)
 	local label = Instance.new("TextLabel")
 	label.Position = position
 	label.Size = size
@@ -24,6 +24,9 @@ local function localizedLabel(parent: Instance, text: string, key: string?, posi
 		label:SetAttribute("LabelKey", key) -- traduit côté client (World/SignLocalizer)
 		if prefix then
 			label:SetAttribute("LabelPrefix", prefix)
+		end
+		if number then
+			label:SetAttribute("LabelNumber", number) -- {n} de la clé
 		end
 	end
 	label.Parent = parent
@@ -46,7 +49,21 @@ local KIND_COLOR: { [string]: Color3 } = {
 }
 
 -- Panneau générique : poteau + planche avec texte (SurfaceGui), face avant vers `facing` (point regardé).
-function SignBuilder.make(parent: Instance, name: string, pos: Vector3, facing: Vector3, text: string, sub: string?, color: Color3, textColor: Color3?, textKey: string?, prefix: string?): Model
+-- textKey / subKey : clés de Locale du texte et du sous-titre (le modèle doit aussi porter le tag « LocalizedSign ») ; subNumber : {n} du sous-titre.
+function SignBuilder.make(
+	parent: Instance,
+	name: string,
+	pos: Vector3,
+	facing: Vector3,
+	text: string,
+	sub: string?,
+	color: Color3,
+	textColor: Color3?,
+	textKey: string?,
+	prefix: string?,
+	subKey: string?,
+	subNumber: number?
+): Model
 	local model = Instance.new("Model")
 	model.Name = name
 	local post = Instance.new("Part")
@@ -79,7 +96,7 @@ function SignBuilder.make(parent: Instance, name: string, pos: Vector3, facing: 
 	gui.Parent = board
 	localizedLabel(gui, text, textKey, UDim2.fromScale(0, 0), UDim2.fromScale(1, if sub then 0.62 else 1), Enum.Font.GothamBold, textColor or Color3.new(1, 1, 1), prefix)
 	if sub then
-		localizedLabel(gui, sub, nil, UDim2.fromScale(0, 0.62), UDim2.fromScale(1, 0.38), Enum.Font.Gotham, textColor or Color3.new(1, 1, 1), nil)
+		localizedLabel(gui, sub, subKey, UDim2.fromScale(0, 0.62), UDim2.fromScale(1, 0.38), Enum.Font.Gotham, textColor or Color3.new(1, 1, 1), nil, subNumber)
 	end
 	model.PrimaryPart = board
 	model.Parent = parent
@@ -252,39 +269,6 @@ function SignBuilder.buildLamps(prep: any, root: Folder)
 		bulb.Parent = post
 		CollectionService:AddTag(post, "NightLamp")
 		post.Parent = group
-	end
-	group.Parent = root
-end
-
--- Traces de ski (lot 1 photoréalisme) : fines bandes sombres le long du damage, posées sur le sol réel, regroupées en un Model Atomic.
-function SignBuilder.buildMarks(prep: any, root: Folder)
-	local MarkPlan = require(script.Parent:WaitForChild("MarkPlan")) :: any
-	local group = Instance.new("Model")
-	group.Name = "SkiMarks"
-	group.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-	for _, line in ipairs(MarkPlan.lines(prep)) do
-		local prev: Vector3? = nil
-		for _, pt in ipairs(line.points) do
-			local w = TrackKit.worldPoint(prep, pt[1], pt[2])
-			local pos = Vector3.new(w.x, TrackKit.heightAt(prep, w.x, w.z) + 0.05, w.z)
-			if prev then
-				local mid = (prev + pos) / 2
-				local seg = Instance.new("Part")
-				seg.Name = "SkiMark"
-				seg.Anchored = true
-				seg.CanCollide = false
-				seg.CanQuery = false
-				seg.CanTouch = false
-				seg.CastShadow = false
-				seg.Size = Vector3.new(0.35, 0.08, (pos - prev).Magnitude + 0.1)
-				seg.CFrame = CFrame.lookAt(mid, pos)
-				seg.Color = Color3.fromRGB(196, 207, 222)
-				seg.Material = Enum.Material.Snow
-				seg.Transparency = 0.25
-				seg.Parent = group
-			end
-			prev = pos
-		end
 	end
 	group.Parent = root
 end

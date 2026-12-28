@@ -131,7 +131,10 @@ do
 	local now = DAY * 86400 + 100
 	local ctx = svc:context(1, { "green" }, 0)
 	svc:refresh(state, now, ctx)
-	local daily = cfg.Missions.pickDaily(DAY)
+	-- niveau 1 : les missions exigeant une licence absente sont remplacées dans le même créneau
+	local daily = cfg.Missions.pickDaily(DAY, function(m)
+		return not (m.requires and m.requires.license) or ctx.licenses[m.requires.license] == true
+	end)
 	for _, m in daily do
 		check("quotidienne active " .. m.id, state.active[m.id] ~= nil)
 	end

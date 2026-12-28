@@ -5,7 +5,8 @@
 --   - bande des indices (HintView) : y de cfg.hudLayout.hintBand[1] à [2], toute la largeur ;
 --   - boutons Menu / Quitter : coin haut-droit jusqu'à Ski_TopRightInset (y du bord inférieur).
 -- compute(cfg, w, h, inset?, opts) -> { toast, panel, score, info, help?, jump?, trick?, grab? } = { x, y, w, h }
---   opts = { touch: bool (boutons tactiles affichés), finger: bool (écran tactile, à pied : cibles au doigt sans les boutons de glisse), help: bool (aide affichée) }
+--   opts = { touch: bool (boutons tactiles affichés), finger: bool (écran tactile, à pied : cibles au doigt sans les boutons de glisse), help: bool (aide affichée),
+--            bottomInset: px réservés en bas au centre par la carte de vitesse officielle (l'aide se place au-dessus) }
 
 --   panel.row = true : boutons d'action côte à côte (écran très bas) ; panel.button = { w, h } d'un bouton
 
@@ -86,7 +87,8 @@ function Layout.compute(cfg: any, w: number, h: number, inset: number?, opts: an
 	-- Bas d'écran : aide (clavier / manette), au-dessus l'état de la glisse (neige, stabilité)
 	local bottom = h - m
 	if opts.help then
-		out.help = rect(w * 0.05, bottom - lc.helpHeight, w * 0.9, lc.helpHeight)
+		local reserved = if type(opts.bottomInset) == "number" and opts.bottomInset > m then opts.bottomInset + lc.gap else 0
+		out.help = rect(w * 0.05, math.min(bottom, h - reserved) - lc.helpHeight, w * 0.9, lc.helpHeight)
 		bottom = out.help.y - lc.gap
 	end
 	-- Tactile : saut (grand), figure et grab (au-dessus), colonne droite basse

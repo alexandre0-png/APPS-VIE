@@ -2,12 +2,17 @@
 -- piste, mode, délai et file). Les refus du serveur reviennent par Notify (race.error.*, toasts).
 -- États : liste vide (piste absente), erreur de lecture de la configuration (Réessayer), envoi en cours (boutons gelés,
 -- anti double clic), échec d'envoi local (son d'erreur + toast si env.toast, sinon message en tête d'écran).
--- env : { join(trackId, mode), joinBattle?(mode), joinFreestyle?(), toast?(texte) }
+-- Pistes triées par niveau requis (Shared/UI/AccessModel) : accessibles d'abord, verrouillées grisées avec « Niveau N requis ».
+-- Le menu reste ouvert jusqu'à l'acceptation du serveur (UIController ferme à la réception de l'état de course, de file ou de concours).
+-- env : { join(trackId, mode), joinBattle?(mode), joinFreestyle?(), toast?(texte), level?() -> niveau du joueur }
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local AccessModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("AccessModel"))
 local BoardModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("BoardModel"))
 local RaceModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("RaceModel"))
 local UI = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("UI"))
+local Competitions = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Competitions"))
+local Progression = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Progression"))
 local TracksConfig = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Tracks"))
 local Theme = require(script.Parent.Parent.Theme)
 local W = require(script.Parent.Parent.Widgets)
@@ -70,6 +75,23 @@ function PlayScreen.render(container: Instance, ctx, env)
 		return btn
 	end
 
+	-- « Niveau N requis » : cadenas + texte (jamais la couleur seule).
+	local function lockedRow(parent: Instance, minLevel: number, size: UDim2, position: UDim2?, order: number?)
+		local row = W.frame(parent, { Name = "Locked", Size = size, Position = position or UDim2.new(), LayoutOrder = order or 0 })
+		local side = ctx.px(24)
+		W.icon(row, "icon_lock", { size = side, position = UDim2.new(0, 0, 0.5, 0), anchor = Vector2.new(0, 0.5), name = "Lock" })
+		W.label(ctx, row, {
+			text = ctx.t("ui.level_required.label", { n = minLevel }),
+			size = 18,
+			bold = true,
+			dark = order == nil, -- fond clair de la carte ; sur le panneau sombre, texte clair
+			sizeUDim = UDim2.new(1, -(side + ctx.px(8)), 1, 0),
+			position = UDim2.fromOffset(side + ctx.px(8), 0),
+			name = "LevelRequired",
+		})
+	end
+	local level = if env.level then env.level() else math.huge
+
 	local fill
 	local function fillTracks()
 		local ok, tracks = pcall(TracksConfig.list, workspace:GetAttribute("DevTracks") == true)
@@ -98,8 +120,9 @@ function PlayScreen.render(container: Instance, ctx, env)
 			})
 			return
 		end
-		for i, trackDef in tracks do
-			local _, row = W.card(ctx, scroll, { sizeUDim = UDim2.new(1, 0, 0, ctx.size(138)), order = 10 + i, name = "Track_" .. trackDef.id })
+		for i, entry in AccessModel.sortTracks(Progression, tracks, level) do
+			local trackDef = entry.track
+			local cardRoot, row = W.card(ctx, scroll, { sizeUDim = UDim2.new(1, 0, 0, ctx.size(138)), order = 10 + i, name = "Track_" .. trackDef.id })
 			W.label(ctx, row, {
 				text = ctx.t(trackDef.nameKey),
 				size = 20,
@@ -128,6 +151,16 @@ function PlayScreen.render(container: Instance, ctx, env)
 				position = UDim2.fromOffset(dotSide + ctx.px(8), ctx.px(31)),
 				name = "DifficultyLabel",
 			})
+			if entry.locked then
+				cardRoot:SetAttribute("LockedLevel", entry.minLevel)
+				for _, d in cardRoot:GetDescendants() do
+					if d:IsA("ImageLabel") then
+						d.ImageColor3 = Color3.fromRGB(150, 158, 170) -- carte grisée
+					end
+				end
+				lockedRow(row, entry.minLevel, UDim2.new(1, 0, 0, ctx.size(48)), UDim2.new(0, 0, 1, -ctx.size(48)))
+				continue
+			end
 			local modes = W.frame(row, {
 				Size = UDim2.new(1, 0, 0, ctx.size(48)),
 				Position = UDim2.new(0, 0, 1, -ctx.size(48)),
@@ -176,18 +209,29 @@ function PlayScreen.render(container: Instance, ctx, env)
 		-- Bataille de neige : file d'attente par mode (BattleJoin(mode) seul ; le serveur valide, forme les groupes et choisit l'arène).
 		if env.joinBattle then
 			W.label(ctx, scroll, { text = ctx.t("ui.play.battle.title"), size = 24, title = true, height = 34, order = 500 })
-			local row = W.frame(scroll, { Size = UDim2.new(1, 0, 0, ctx.size(56)), LayoutOrder = 501, Name = "BattleModes" })
+			local captionH = math.max(20, ctx.px(24))
+			local row = W.frame(scroll, { Size = UDim2.new(1, 0, 0, ctx.size(56) + captionH), LayoutOrder = 501, Name = "BattleModes" })
 			W.create("UIGridLayout", {
-				CellSize = UDim2.new(0.5, -4, 0, ctx.size(52)),
+				CellSize = UDim2.new(0.5, -4, 0, ctx.size(52) + captionH),
 				CellPadding = UDim2.fromOffset(6, 6),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}, row)
 			row.AutomaticSize = Enum.AutomaticSize.Y
 			for i, mode in BoardModel.BattleModes do
-				track(W.button(ctx, row, {
+				local cell = W.frame(row, { Name = "Mode_" .. mode, LayoutOrder = i })
+				local rules = Competitions.Battle.ModeRules[mode]
+				W.label(ctx, cell, {
+					text = ctx.t("ui.play.min_players.label", { n = if rules then rules.minPlayers else 2 }),
+					size = 16,
+					alignX = Enum.TextXAlignment.Center,
+					sizeUDim = UDim2.new(1, 0, 0, captionH),
+					position = UDim2.new(0, 0, 1, -captionH),
+					name = "MinPlayers",
+				})
+				track(W.button(ctx, cell, {
 					text = ctx.t("ui.battle.mode_" .. mode .. ".btn"),
 					kind = "primary",
-					order = i,
+					sizeUDim = UDim2.new(1, 0, 1, -captionH),
 					name = "Battle_" .. mode,
 					onClick = function()
 						send(function()
@@ -200,6 +244,19 @@ function PlayScreen.render(container: Instance, ctx, env)
 		-- Concours de freestyle : inscription sans argument (FreestyleJoin) ; zone, manches et score sont décidés par le serveur.
 		if env.joinFreestyle then
 			W.label(ctx, scroll, { text = ctx.t("ui.play.freestyle.title"), size = 24, title = true, height = 34, order = 600 })
+			local park = Progression.Licenses.park
+			if park and level < park.minLevel then
+				lockedRow(scroll, park.minLevel, UDim2.new(1, 0, 0, ctx.size(48)), nil, 601)
+				return
+			end
+			W.label(ctx, scroll, {
+				text = ctx.t("ui.play.min_players.label", { n = Competitions.Freestyle.MinPlayers }),
+				size = 16,
+				height = 24,
+				order = 602,
+				alignX = Enum.TextXAlignment.Center,
+				name = "FreestyleMinPlayers",
+			})
 			track(W.button(ctx, scroll, {
 				text = ctx.t("ui.freestyle.join.btn"),
 				kind = "gold",

@@ -51,6 +51,14 @@ return {
 				local tuto = guiOf(pl, "SkiTutorial")
 				if tuto then
 					audit(pl, id, "tutoriel", tuto)
+					local compass = ctx:findGui(pl, "Compass", guiOf(pl, "SkiHud"))
+					ctx:step("repère du débutant visible au village", compass ~= nil and E.Layout.shown(compass))
+					if id == "manette" then
+						local card = ctx:findGui(pl, "Card", tuto)
+						J.padTap(ctx, pl, "ButtonB")
+						ctx:run(0.3)
+						ctx:step("B ne passe pas le tutoriel (prime conservée)", card ~= nil and E.Layout.shown(card))
+					end
 				end
 				-- passer le tutoriel par SON bouton
 				local buttons = tuto and ctx:findGui(pl, "Buttons", tuto)

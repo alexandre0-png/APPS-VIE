@@ -52,4 +52,29 @@ function Access.check(cfg, level: number, track)
 	return true, nil, req.minLevel
 end
 
+-- Niveau minimal réel pour embarquer sur une remontée : piste desservie (track, optionnelle) ET licence, ou la plus basse des
+-- licences de `anyLicense`. lift = définition de Config/Lifts. nil si la config est incohérente (licence ou piste inconnue).
+function Access.liftMinLevel(cfg, lift, track): number?
+	local P = cfg.Progression
+	local minLevel = 1
+	if lift.gateTrack then
+		local req = Access.requirements(cfg, track)
+		if not req then
+			return nil
+		end
+		minLevel = req.minLevel
+	end
+	local lowest = nil
+	for _, id in lift.anyLicense or { lift.license } do
+		local lic = P.Licenses[id]
+		if lic and (lowest == nil or lic.minLevel < lowest) then
+			lowest = lic.minLevel
+		end
+	end
+	if (lift.license or lift.anyLicense) and lowest == nil then
+		return nil
+	end
+	return math.max(minLevel, lowest or 1)
+end
+
 return Access

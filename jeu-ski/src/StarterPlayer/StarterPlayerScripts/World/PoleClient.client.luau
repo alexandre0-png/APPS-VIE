@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AmbientKit = require(Shared:WaitForChild("AmbientKit")) :: any
 local PoleKit = require(Shared:WaitForChild("PoleKit")) :: any
 local TrackKit = require(Shared:WaitForChild("TrackKit")) :: any
+local TrackPrep = require(Shared:WaitForChild("TrackPrep")) :: any
 local DecorFit = require(Shared:WaitForChild("DecorFit")) :: any
 local Tracks = require(Config:WaitForChild("Tracks")) :: any
 local WorldLife = require(Config:WaitForChild("WorldLife")) :: any
@@ -65,7 +66,7 @@ local trackDefs: { [string]: any } = {}
 local preps: { [string]: any } = {}
 for _, def in ipairs(Tracks.list(false)) do
 	if def.loadAtStart then
-		local prep = TrackKit.prepare(def, 4)
+		local prep = TrackPrep.get(TrackKit, def)
 		trackDefs[def.id] = def
 		preps[def.id] = prep
 		table.insert(trackInfo, {

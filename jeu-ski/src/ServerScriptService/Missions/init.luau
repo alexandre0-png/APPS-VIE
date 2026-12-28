@@ -85,6 +85,16 @@ function Missions.report(player: Player, event: string, payload)
 	return completed
 end
 
+-- Remise des objets des déblocages (missions, maîtrise). Jamais bloquant : un échec est rattrapé au prochain chargement.
+function Missions.deliverUnlocks(player: Player)
+	if deps.achievements and deps.achievements.deliverUnlocks then
+		local ok, err = pcall(deps.achievements.deliverUnlocks, player)
+		if not ok then
+			warn("[Missions] déblocages : " .. tostring(err))
+		end
+	end
+end
+
 -- Renouvelle les missions du jour (connexion, minuit UTC) et renvoie { missions, resets } pour l'interface.
 function Missions.view(player: Player)
 	if not deps.playerData.isLoaded(player) then
@@ -136,6 +146,7 @@ function Missions.claim(player: Player, missionId: any): (boolean, string?, { [s
 			section.unlocks = section.unlocks or {}
 			section.unlocks[def.reward.unlock] = true
 		end)
+		Missions.deliverUnlocks(player)
 	end
 	deps.progression.afterExternalGrant(player, before)
 	if def and not granted.duplicate and (def.kind == "daily" or def.kind == "weekly") then

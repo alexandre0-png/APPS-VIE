@@ -1,15 +1,12 @@
--- Config/Events : horaires des événements automatiques (SQUELETTE DE TEST, en minutes, heure UTC du serveur).
--- La session Compétitions/Événements remplit le calendrier 30 jours ; ce module reste la seule définition.
+-- Config/Events : horaires des événements automatiques (heure UTC du serveur). Cette définition est la seule.
+-- AUCUN événement programmé aujourd'hui : une entrée ne doit être ajoutée que si son effet existe réellement dans le jeu
+-- (les anciennes « course éclair » et « frénésie de boules de neige » s'annonçaient sans rien changer). Les événements
+-- réels (week-end double XP, défi du jour, course hebdomadaire) sont dans Config/LiveEvents.
+-- Entrée : { id, everyMinutes, offsetMinutes, durationMinutes, rewardKey } + nom traduit « event.<id>.name ».
 
 local Events = {}
 
-Events.Rotation = {
-	{ id = "flash_race", everyMinutes = 30, offsetMinutes = 0, durationMinutes = 5, rewardKey = "race" },
-	{ id = "snowball_frenzy", everyMinutes = 45, offsetMinutes = 15, durationMinutes = 6, rewardKey = "battle" },
-}
-
--- Multiplicateur de récompense d'événement (doit rester <= Economy.MaxMultiplier une fois combiné aux passes).
-Events.RewardMultiplier = 1.5
+Events.Rotation = {}
 
 Events.CalendarDays = 30
 

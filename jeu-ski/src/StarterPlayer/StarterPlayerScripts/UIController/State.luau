@@ -71,6 +71,10 @@ function State.persistTutorial(saved: { status: string, index: number })
 			tutorialPending = nil
 			local ok, remote = pcall(Remotes.get, Names.SetTutorialState)
 			if ok and data then
+				if data.status == "skipped" and data.index > 1 then
+					-- le serveur n'accepte « passé » qu'à l'étape qu'il connaît : celle-ci a pu être regroupée avec l'envoi
+					(remote :: RemoteEvent):FireServer("active", data.index)
+				end
 				(remote :: RemoteEvent):FireServer(data.status, data.index)
 			end
 		end)

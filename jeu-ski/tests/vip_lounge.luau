@@ -143,7 +143,8 @@ H.test("contrats : salon creux avec porte, tags Interior/NightLamp/VipFire, pann
 		'"VipFire"',
 		'"NightWindow"',
 		"Réservé Station VIP",
-		'sign:SetAttribute("LabelKey", "sign.vipReserved")',
+		'"sign.vipReserved"',
+		'CollectionService:AddTag(sign, "LocalizedSign")', -- clé posée sur le texte par SignBuilder.make, lue par SignLocalizer
 		"VipDoor",
 		"DoorPad",
 	}) do

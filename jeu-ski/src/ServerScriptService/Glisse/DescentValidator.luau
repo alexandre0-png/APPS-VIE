@@ -178,7 +178,17 @@ function Descent.reachFinish(run: any, now: number): boolean
 	return true
 end
 
--- Résumé et requête Progression.reportActivity (nil si non récompensable).
+-- Suite d'une descente déjà comptée : même piste, et le joueur repart à peu près de l'endroit où il s'était arrêté, sans être
+-- remonté d'au moins la moitié de la part minimale. Sinon une piste découpée en quatre arrêts compterait quatre fois pour les
+-- missions. previous = { trackId, endS } (dernière descente valide du joueur) ou nil.
+function Descent.isContinuation(run: any, previous: any): boolean
+	if previous == nil or previous.trackId ~= run.track.id then
+		return false
+	end
+	return run.startS > previous.endS - run.prep.length * run.cfg.descent.minFraction * 0.5
+end
+
+-- Résumé et requête Progression.reportActivity (nil si non récompensable). summary.countable = true quand la descente est VALIDE.
 function Descent.finish(run: any, reason: string?, ctx: any): (any, any?)
 	local dc = run.cfg.descent
 	local length = math.max(1, run.prep.length)
@@ -222,6 +232,8 @@ function Descent.finish(run: any, reason: string?, ctx: any): (any, any?)
 		txId = string.sub(string.format("descent:%s:%d", run.runId, ctx.userId or 0), 1, 64),
 	}
 	summary.factor = factor
+	summary.countable = true
+	summary.discipline = ctx.discipline
 	return summary, req
 end
 

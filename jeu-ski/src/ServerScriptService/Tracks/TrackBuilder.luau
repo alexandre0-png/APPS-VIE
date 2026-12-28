@@ -129,7 +129,6 @@ function TrackBuilder.build(trackId: string): Folder
 	local prep = TrackKit.prepare(track, 4)
 	buildMarkers(prep, root)
 	SignBuilder.buildTrack(prep, root)
-	SignBuilder.buildMarks(prep, root)
 	SignBuilder.buildNets(prep, root)
 	if track.lit then
 		SignBuilder.buildLamps(prep, root)

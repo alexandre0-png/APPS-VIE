@@ -174,6 +174,38 @@ function MenuView.build(ctx, menu, env)
 		end)
 	end
 
+	-- Pastilles « à récupérer » (env.badges = { missions = true }) : sur le bouton Menu et sur l'entrée concernée.
+	local function dot(parent: Instance): Frame
+		local side = ctx.px(16)
+		local d = W.frame(parent, {
+			Name = "Badge",
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -ctx.px(6), 0, ctx.px(4)),
+			Size = UDim2.fromOffset(side, side),
+			BackgroundColor3 = p.gold,
+			BackgroundTransparency = 0,
+			ZIndex = 8,
+			Visible = false,
+		})
+		W.corner(d, side)
+		W.stroke(d, p.navy, 2)
+		return d
+	end
+	local openDot = dot(openButton)
+	local navDots = {}
+	for id, btn in navButtons do
+		navDots[id] = dot(btn)
+	end
+	local function refreshBadges()
+		local any = false
+		for id, d in navDots do
+			d.Visible = env.badges ~= nil and env.badges[id] == true
+			any = any or d.Visible
+		end
+		openDot.Visible = any
+	end
+	refreshBadges()
+
 	local renderedId = nil
 	local renderedStatus = nil
 	local cleanup = nil
@@ -323,6 +355,7 @@ function MenuView.build(ctx, menu, env)
 	end)
 
 	local view = { gui = gui }
+	view.refreshBadges = refreshBadges
 	menu.onChange = refresh
 
 	-- Manette : les écrans se redessinent (achat, équipement, filtre) en détruisant le bouton sélectionné, ce qui laisse la

@@ -14,6 +14,11 @@
 --   DescentApi.setHandler(fn?) -- fn(player, summary, req?) appelé à chaque fin de descente (service Descent
 --       d'Économie : record, Progression.reportActivity, missions). La Glisse ne verse JAMAIS rien elle-même.
 --   DescentApi.getLive(player) -- { trackId, distance, durationSec } ou nil
+--   DescentApi.lastTrack(player) -- identifiant de la piste de la dernière descente mesurée (terminée ou interrompue), ou nil
+--
+-- summary.countable = true : descente VALIDE (mêmes seuils que la récompense : part de piste, durée, vitesse), qu'elle soit payée
+-- ou non (délai en cours : req nil et summary.cooldownSec) ; elle compte alors pour les missions, le défi du jour et les succès.
+-- summary.discipline = discipline de la descente comptée.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Signal = require(ReplicatedStorage.Shared.Signal)
@@ -22,6 +27,7 @@ local DescentApi = {}
 
 DescentApi.descentFinished = Signal.new()
 DescentApi._live = nil :: ((Player) -> any)?
+DescentApi._last = nil :: ((Player) -> string?)?
 DescentApi.handler = nil :: ((Player, any, any?) -> ())?
 
 function DescentApi.setHandler(fn: ((Player, any, any?) -> ())?)
@@ -30,6 +36,10 @@ end
 
 function DescentApi.getLive(player: Player): any
 	return if DescentApi._live then DescentApi._live(player) else nil
+end
+
+function DescentApi.lastTrack(player: Player): string?
+	return if DescentApi._last then DescentApi._last(player) else nil
 end
 
 return DescentApi

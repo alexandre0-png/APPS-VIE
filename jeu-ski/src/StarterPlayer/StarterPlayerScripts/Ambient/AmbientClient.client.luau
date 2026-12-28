@@ -12,6 +12,7 @@ local Config = ReplicatedStorage:WaitForChild("Config")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AmbientKit = require(Shared:WaitForChild("AmbientKit")) :: any
 local TrackKit = require(Shared:WaitForChild("TrackKit")) :: any
+local TrackPrep = require(Shared:WaitForChild("TrackPrep")) :: any
 local DecorFit = require(Shared:WaitForChild("DecorFit")) :: any
 local Tracks = require(Config:WaitForChild("Tracks")) :: any
 local WorldLife = require(Config:WaitForChild("WorldLife")) :: any
@@ -47,19 +48,9 @@ local folder = Instance.new("Folder")
 folder.Name = "AmbientLocal"
 folder.Parent = Workspace
 
-local prepCache: { [string]: any } = {}
 local function prep(id: string): any?
-	local p = prepCache[id]
-	if p then
-		return p
-	end
 	local def = Tracks.get(id)
-	if not def then
-		return nil
-	end
-	p = TrackKit.prepare(def, 4)
-	prepCache[id] = p
-	return p
+	return if def then TrackPrep.get(TrackKit, def) else nil -- cache partagé entre les systèmes d'ambiance
 end
 
 local function part(parent: Instance, size: Vector3, color: Color3, material: Enum.Material, cf: CFrame?): Part
@@ -292,7 +283,7 @@ local function step()
 	if t - lastCannonTick >= 0.25 then
 		lastCannonTick = t
 		local active = 0
-		local budget = PerfBudget.Particles[PerfKit.clampQuality(if type(player:GetAttribute("Ski_Quality")) == "number" then player:GetAttribute("Ski_Quality") else 3)]
+		local budget = PerfBudget.Particles[PerfKit.decorQuality(player:GetAttribute("Ski_Quality"), player:GetAttribute("Ski_DecorCap"), 3)]
 		local maxActive = math.min(math.floor(A.maxActiveCannons * fx + 0.5), budget.cannons) -- moins de canons quand les effets sont réduits
 		local jets: { { jet: ParticleEmitter, rate: number } } = {}
 		local sumLive = 0

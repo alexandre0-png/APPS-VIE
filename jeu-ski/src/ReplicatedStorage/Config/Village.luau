@@ -145,4 +145,38 @@ return {
 		{ id = "patinoire", kind = "rink", dx = 150, dz = -158, size = { 60, 1, 40 }, name = "Patinoire" },
 		{ id = "parking", kind = "parking", dx = 210, dz = -130, size = { 40, 1, 50 }, name = "Parking" },
 	},
+
+	-- Signalétique d'orientation (offsets du centre ; `y` = altitude du sol hors plateau). `from` : point d'où l'on lit le panneau (la face
+	-- le regarde) ; `to` : direction à suivre. La flèche est CALCULÉE (VillageKit.arrow) : elle ne peut pas être fausse.
+	-- `lift` : niveau d'accès réel de la remontée, écrit dans le sous-titre ({n}).
+	signs = {
+		{ id = "sign_beginner_plaza", dx = -16, dz = 30, from = { 0, 50 }, to = { -152, 100 }, key = "sign.beginners", subKey = "sign.beginners.both" },
+		{ id = "sign_beginner_south", dx = -165, dz = 172, from = { -152, 120 }, to = { -200, 190 }, key = "sign.beginners", subKey = "lift.tapis_petitpas.name" },
+		{ id = "sign_beginner_west", dx = -196, dz = -48, from = { -120, -48 }, to = { -285, -88 }, key = "sign.beginners", subKey = "lift.teleski_ecureuils.name" },
+		{ id = "sign_beginner_fork", dx = -334, dz = 336, y = 130.5, from = { -280, 276 }, to = { -410, 325 }, key = "sign.beginners", subKey = "lift.tapis_petitpas.name" },
+		{ id = "sign_gondola", dx = -45, dz = -35, from = { 0, 50 }, to = { -50, -100 }, key = "sign.gondola", subKey = "sign.level", lift = "telecabine_village" },
+		{ id = "sign_office", dx = -58, dz = 8, from = { 0, 50 }, to = { -115, -20 }, key = "sign.office" },
+		{ id = "sign_rental", dx = 58, dz = 8, from = { 0, 50 }, to = { 115, -20 }, key = "sign.rental" },
+		{ id = "sign_vip", dx = 62, dz = -45, from = { 0, 50 }, to = { 150, -110 }, key = "sign.vip" },
+	},
+	-- Chemin à pied de l'apparition au pied du tapis « Le Petit Pas » (coordonnées monde) : rue principale, sortie sud-ouest, sentiers de
+	-- la Veillée et de la nursery. Suivi par le repère du débutant (Shared/UI/GuideModel) ; pentes et bâtiments vérifiés par tests/onboarding.
+	beginnerRoute = {
+		liftId = "tapis_petitpas",
+		points = {
+			{ 3200, 3650 },
+			{ 3185, 3700 },
+			{ 3048, 3700 },
+			{ 3042, 3775 },
+			{ 3000, 3790 },
+			{ 2940, 3860 },
+			{ 2866, 3920 },
+			{ 2836, 3925 },
+			{ 2746, 3925 },
+			{ 2735, 3923 },
+			{ 2700, 3880 },
+			{ 2655, 3835 },
+			{ 2637, 3800 },
+		},
+	},
 }

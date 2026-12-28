@@ -78,7 +78,7 @@ end)
 
 H.test("règle passager/porteur : chemin = pieds (aux gares au niveau du quai), câble au-dessus, téléskis/tapis au sol", function()
 	H.ok(
-		string.find(visuals, "pos.y + lift.seatHeight - 3", 1, true) ~= nil and string.find(visuals, "feetY + SIZES[lift.type].Y / 2", 1, true) ~= nil,
+		string.find(visuals, "local feetY = pos.y + v.lift.seatHeight - 3", 1, true) ~= nil and string.find(visuals, "Vector3.new(0, SIZES[lift.type].Y / 2, 0)", 1, true) ~= nil,
 		"même formule côté visuel (pieds = ligne + seatHeight - 3)"
 	)
 	for _, l in ipairs(Lifts.list(true)) do

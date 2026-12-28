@@ -128,25 +128,27 @@ UI.Controls = {
 }
 
 ----------------------------------------------------------------------------------------------------
--- Tutoriel : 12 étapes du cahier des charges. action = événement qui valide l'étape (nil = bouton « Suivant »).
--- needs = service requis ; absent => l'étape devient informative (Suivant seulement). fallbackAfter = secondes avant
--- l'apparition de « Suivant » sur une étape à action (le joueur n'est jamais bloqué).
+-- Tutoriel : 12 étapes. Ordre : le village, puis une vraie première descente au Petit Pas (piste verte, aucun niveau requis), puis le reste.
+-- action = événement qui valide l'étape (nil = bouton « Suivant »). needs = service requis ; absent => étape informative (Suivant seulement).
+-- fallbackAfter = secondes avant « Suivant » sur une étape à action (le joueur n'est jamais bloqué). passedBy, resumeAt : voir
+-- Shared/UI/Tutorial. Le nombre d'étapes ne change pas : une étape sauvegardée avec l'ancien ordre reste valide côté serveur.
 UI.Tutorial = {
 	Steps = {
-		{ id = "village" },
-		{ id = "discipline", action = "choose_discipline", fallbackAfter = 20 },
-		{ id = "equipment", needs = "equipment" },
-		{ id = "accelerate", action = "accelerate", fallbackAfter = 10, hint = "accelerate" },
-		{ id = "turn", action = "turn", fallbackAfter = 10, hint = "turn" },
-		{ id = "brake", action = "brake", fallbackAfter = 10, hint = "brake" },
+		{ id = "village", passedBy = { "board_lift", "start_run" } },
+		{ id = "discipline", action = "choose_discipline", fallbackAfter = 20, passedBy = { "board_lift", "start_run" } },
+		{ id = "go_lift", action = "near_lift", fallbackAfter = 30, passedBy = { "board_lift", "start_run" } },
+		{ id = "ride_lift", action = "board_lift", fallbackAfter = 20, passedBy = { "start_run" }, resumeAt = "go_lift" },
+		{ id = "accelerate", action = "accelerate", fallbackAfter = 20, hint = "accelerate", passedBy = { "finish_run" }, resumeAt = "go_lift" },
+		{ id = "turn", action = "turn", fallbackAfter = 10, hint = "turn", passedBy = { "finish_run" }, resumeAt = "go_lift" },
+		{ id = "brake", action = "brake", fallbackAfter = 10, hint = "brake", passedBy = { "finish_run" }, resumeAt = "go_lift" },
+		{ id = "finish_run", action = "finish_run", fallbackAfter = 30, resumeAt = "go_lift" },
 		{ id = "jump", action = "jump", fallbackAfter = 10, hint = "jump" },
-		{ id = "first_run", action = "start_run", needs = "play", fallbackAfter = 15 },
-		{ id = "race", needs = "competitions" },
-		{ id = "battle", needs = "snowbattle" },
+		{ id = "compete", needs = "competitions" },
 		{ id = "map", action = "open_map", fallbackAfter = 10 },
 		{ id = "missions_shop", needs = "missions" },
 	},
-	AccelerateSpeedThreshold = 8, -- studs/s : détection côté client de « accélérer » sans service de contrôles
+	GuideUntil = "ride_lift", -- le repère vers le tapis s'affiche jusqu'à cette étape comprise
+	AccelerateSpeedThreshold = 8, -- studs/s : détection côté client de « accélérer », seulement skis aux pieds (attribut Ski_Riding)
 	AccelerateHoldSeconds = 1,
 }
 
@@ -246,7 +248,8 @@ UI.Typography = {
 ----------------------------------------------------------------------------------------------------
 -- Écran de chargement (ReplicatedFirst/LoadingScreen) : durées, poids de la progression, palettes par ambiance (Config/Ambiences).
 UI.Loading = {
-	MaxSeconds = 15, -- sortie forcée : aucun yield infini
+	MaxSeconds = 15, -- borne des images et du profil (une fois le monde prêt)
+	WorldMaxSeconds = 185, -- borne du monde (TerrainReady) : sans lui, l'écran levé montrerait le vide ; sortie forcée ensuite, aucun yield infini
 	MinSeconds = 1.2, -- évite un flash illisible quand tout est déjà en cache
 	FadeSeconds = 0.5,
 	TipSeconds = 4,
@@ -303,6 +306,9 @@ UI.Hints = {
 		race = { key = "ui.hint.race.body", icon = "icon_clock" },
 	},
 }
+
+-- Aide des touches de glisse : affichée pendant les premières descentes du joueur, masquée ensuite (GlisseHud, attribut Ski_KeyHelp).
+UI.HelpDescents = 3
 
 UI.Anim = { Fast = 0.12, Normal = 0.2, Open = 0.16, Counter = 0.5, ToastSeconds = 3.5 }
 

@@ -333,6 +333,15 @@ function LiftLogic.validate(lift: any): { string }
 	if lift.license ~= nil and type(lift.license) ~= "string" then
 		err("license doit être un identifiant de licence (Config/Progression.Licenses)")
 	end
+	if lift.anyLicense ~= nil then
+		local okList = type(lift.anyLicense) == "table" and #lift.anyLicense > 0 and lift.license == nil
+		for _, id in if okList then lift.anyLicense else {} do
+			okList = okList and type(id) == "string"
+		end
+		if not okList then
+			err("anyLicense doit être une liste non vide d'identifiants de licence, sans champ license")
+		end
+	end
 	if lift.enabled ~= nil and type(lift.enabled) ~= "boolean" then
 		err("enabled doit être un booléen")
 	end

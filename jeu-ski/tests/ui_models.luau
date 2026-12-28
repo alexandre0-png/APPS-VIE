@@ -203,12 +203,14 @@ H.test("tutoriel : proposition, démarrage, validation par action, fin", functio
 	H.eq(t:step().id, "discipline")
 	H.ok(not t:canContinue(), "étape à action : Suivant masqué au début")
 	H.ok(t:notify("choose_discipline"))
-	H.eq(t:step().id, "equipment")
-	t:advance()
+	H.eq(t:step().id, "go_lift")
+	H.ok(t:notify("near_lift"))
+	H.eq(t:step().id, "ride_lift")
+	H.ok(t:notify("board_lift"))
 	H.eq(t:step().id, "accelerate")
 	t:tick(5)
 	H.ok(not t:canContinue())
-	t:tick(5)
+	t:tick(15)
 	H.ok(t:canContinue(), "secours après le délai : jamais bloqué")
 	H.ok(t:notify("accelerate"))
 	for _ = 1, 20 do
@@ -222,24 +224,23 @@ end)
 H.test("tutoriel : étape dont le service manque = informative, action impossible, Suivant immédiat", function()
 	local t = Tutorial.new(UI.Tutorial, {}, nil)
 	t:start()
-	for _ = 1, 7 do
+	for _ = 1, 9 do
 		t:advance()
 	end
-	H.eq(t:step().id, "first_run")
+	H.eq(t:step().id, "compete")
 	local v = t:view()
 	H.ok(v.info and v.canContinue and not v.waitingAction)
-	H.ok(not t:notify("start_run"), "action impossible sans service")
-	t:advance()
-	H.eq(t:step().id, "race")
-	H.ok(t:view().info)
+	-- règle générale : une étape à action dont le service manque ne se valide pas par l'action
+	local cfg = { Steps = { { id = "a", action = "go", needs = "play", fallbackAfter = 15 }, { id = "b" } } }
+	local t1 = Tutorial.new(cfg, {}, nil)
+	t1:start()
+	H.ok(t1:view().info and t1:view().canContinue)
+	H.ok(not t1:notify("go"), "action impossible sans service")
 	-- avec le service : étape normale
-	local t2 = Tutorial.new(UI.Tutorial, { play = true }, nil)
+	local t2 = Tutorial.new(cfg, { play = true }, nil)
 	t2:start()
-	for _ = 1, 7 do
-		t2:advance()
-	end
 	H.ok(not t2:view().info and t2:view().waitingAction)
-	H.ok(t2:notify("start_run"))
+	H.ok(t2:notify("go"))
 end)
 
 H.test("tutoriel : passer (skip) à tout moment, état sauvegardé et restauré", function()
@@ -843,7 +844,7 @@ H.test("fin de descente : charge utile validée, messages par raison, gains non 
 	local cd = DescentModel.messages(DescentModel.normalize({ kind = "descent", rewarded = false, reason = "cooldown", cooldownSec = 42.9 }))
 	H.eq(cd[1].key, "descent.result.cooldown")
 	H.eq(cd[1].params.s, 42)
-	H.eq(cd[1].sound, "ui_erreur")
+	H.eq(cd[1].sound, nil, "délai entre deux primes : état neutre, pas une erreur")
 	for _, r in DescentModel.Reasons do
 		H.eq(DescentModel.messages(DescentModel.normalize({ kind = "descent", rewarded = false, reason = r }))[1].key, "descent.result." .. r)
 	end
