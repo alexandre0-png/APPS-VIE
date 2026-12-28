@@ -144,3 +144,9 @@ Mutations du tour 3 (3 détectées) : filtre remis dans la racine, bascule visue
 20 campagnes jouées par les vrais scripts (`docs/EXECUTION-REELLE.md`, sections 3 et 4 : liste des scénarios et des défauts trouvés puis corrigés), dont `remontees`, `vie` et `peripheriques`. Deux contre-revues indépendantes (sécurité / économie, glisse / client) ; leurs défauts élevés et moyens sont corrigés avec un test chacun, sauf la berme au bord gauche de « Retour au Village » (gardée, hors axe).
 **Exécuté** : contrôle complet et `tools/emu_long.sh` sur l'état publié (résultats : message du commit de build).
 **NON vérifié (Studio requis)** : image, fluidité, sensation ; le comportement réel des reçus Roblox entre deux serveurs ; voir « Test court » de la checklist.
+
+### Phase finale (2026-12-28)
+Quatre audits (nouveau joueur, fluidité, économie, textes), quatre lots de corrections, deux contre-revues indépendantes : 0 défaut critique ou élevé restant. Parcours du débutant rejouable (`tools/emu/campaigns/debut.luau`), objectifs faisables seul vérifiés sur 60 jours (`tests/solo_objectives.luau`), rendu client compté avant / après (`tests/perf_rendu.luau`, `docs/PERF.md`).
+**Exécuté** : 158 contrôles sur l'état publié ; 21 campagnes sur l'état réuni (166 OK, 1 KO corrigé), puis 8 campagnes rejouées sur l'état publié (r6, debut, peripheriques, remontees, pistes_1, decor, saison, vie : 65 OK).
+**Accepté** : première baisse automatique du décor (3 vers 2) = environ deux tiers des arbres en moins ; défi du jour bleu hors de portée sous le niveau 5 ; missions hebdomadaires renouvelées une fois à la bascule jeudi vers lundi.
+**NON vérifié (Studio requis)** : images par seconde, rendu, sensation.

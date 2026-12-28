@@ -9,13 +9,13 @@ En cas d'échec, noter : section et numéro de la case, appareil émulé, langue
 Les règles du jeu (achats, sauvegarde, saison, courses, bataille, freestyle, remontées, mort, reconnexion, commandes tactiles et manette) sont jouées de bout en bout par l'émulateur (`docs/EXECUTION-REELLE.md`, 20 campagnes). Il ne voit ni l'image, ni la fluidité, ni la sensation. Faire ces 10 points en premier ; le reste du document sert à approfondir.
 - [ ] T1. Output filtré sur `[Monde]` 50 s après l'arrivée : `[Monde] OK`. Sinon copier le bloc.
 - [ ] T2. Village : maisons, magasins, lampadaires et forêt à leur place, textures nettes, rien qui flotte ni ne se chevauche.
-- [ ] T3. **Télécabine du village** (gare refaite) : entrer dans la gare à pied, invite « Monter » visible à l'intérieur (niveau bleu requis), trajet jusqu'en haut. Le bâtiment n'est plus un bloc gris.
+- [ ] T3. **Parcours du débutant** (nouveau profil, ou Paramètres > revoir le tutoriel) : suivre la flèche et les panneaux « Débutants » jusqu'au tapis « Le Petit Pas », monter, descendre. Noter chaque endroit où tu hésites. Puis télécabine du village (niveau 3) : entrer dans la gare à pied, invite « Monter » visible à l'intérieur.
 - [ ] T4. Tapis « Le Petit Pas », puis descente d'une verte : le skieur est posé sur la neige, les skis ne s'enfoncent pas.
 - [ ] T5. « Retour au Village », de haut en bas : aucun mur de neige en travers. À gauche, fin de « Sous-Bois » : une berme d'environ 7 studs reste, hors de l'axe.
 - [ ] T6. Sensation de glisse : freinage, virage serré, caméra. Pour chaque gêne, la table « si tu ressens X, change Y » de `docs/RESSENTI_GLISSE.md`.
 - [ ] T7. Snowpark : ollie sur les 3 tremplins avec une saisie (F) pressée dès l'envol. La saisie affichée est comptée, une descente complète est récompensée.
-- [ ] T8. Images par seconde et mémoire (Maj+F5, F9 > Memory) après 2 minutes au village, puis en descente. Référence du premier test : 14 images/s, 3,2 Go.
-- [ ] T9. Test > Appareil, téléphone en paysage 800×360 : « Recommencer » et « À pied » côte à côte à gauche du bouton Saut, aucun texte coupé dans les 10 écrans du menu.
+- [ ] T8. **Mesure guidée** : Workspace > Attributes > `PerfDebug` (booléen) coché, qualité par défaut, rester immobile au village 2 min 15 s, fenêtre au premier plan. Copier toutes les lignes `[PerfSys]` : elles classent ce qui coûte le plus. Les 14 images/s du premier test avaient été relevées sur la piste d'essai, sans village : elles ne servent pas de référence.
+- [ ] T9. Test > Appareil, téléphone en paysage 800×360 puis portrait 390×844 : nom et distance lisibles à côté de la flèche, « Recommencer » et « À pied » hors du bouton Saut, aucun texte coupé dans les 10 écrans du menu.
 - [ ] T10. Emotes, virages, saut et chute vus de l'extérieur : aucun membre plié à l'envers, retour normal à la marche.
 
 ## Prérequis (avant d'ouvrir Studio)
