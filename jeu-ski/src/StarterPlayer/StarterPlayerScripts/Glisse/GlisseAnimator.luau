@@ -65,7 +65,8 @@ local function writeR6(motor: Motor6D?, cf: CFrame)
 	end
 end
 local function applyR6(m: { [string]: Motor6D }, p: any)
-	local torso = angles(p.torso)
+	-- pivot vertical d'abord, flexion ensuite : les hanches restent à la même hauteur, aucun pied ne se soulève
+	local torso = CFrame.Angles(0, p.torso[2], 0) * CFrame.Angles(p.torso[1], 0, p.torso[3])
 	local back = torso:Inverse()
 	writeR6(m.RootJoint, CFrame.new(HIP_R6 - torso * HIP_R6) * torso) -- pivot aux hanches : les pieds ne bougent pas
 	writeR6(m["Left Hip"], back * angles(p.legL))
