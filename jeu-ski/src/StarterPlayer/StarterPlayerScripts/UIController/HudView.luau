@@ -145,7 +145,9 @@ function HudView.build(ctx, hud, env)
 	-- la boussole prend sa place, sauf sur écran étroit où elle passerait sous la carte de gauche.
 	local compassHome = compass.Position
 	local viewportX = if workspace.CurrentCamera then workspace.CurrentCamera.ViewportSize.X else 1280
-	local guideW, guideH = math.min(ctx.px(320), math.floor(viewportX * 0.8)), math.max(ctx.px(24), 18)
+	local viewportY = if workspace.CurrentCamera then workspace.CurrentCamera.ViewportSize.Y else 720
+	local lowScreen = viewportY < 420 -- téléphone en paysage : la carte du tutoriel monte jusque sous la flèche, le texte passe à côté
+	local guideW, guideH = math.min(math.max(ctx.px(320), 230), math.floor(viewportX * 0.8)), math.max(ctx.px(24), 18)
 	local leftEdge = margin + ctx.px(210)
 	local rightEdge = viewportX - margin - ctx.size(150)
 	local fits = viewportX / 2 - guideW / 2 > leftEdge and viewportX / 2 + guideW / 2 < rightEdge
@@ -154,10 +156,10 @@ function HudView.build(ctx, hud, env)
 		text = "",
 		size = 18,
 		bold = true,
-		alignX = Enum.TextXAlignment.Center,
+		alignX = if lowScreen then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center,
 		sizeUDim = UDim2.fromOffset(guideW, guideH),
-		position = UDim2.new(0.5, 0, 1, 0),
-		anchor = Vector2.new(0.5, 0),
+		position = if lowScreen then UDim2.new(1, 6, 0.5, 0) else UDim2.new(0.5, 0, 1, 0),
+		anchor = if lowScreen then Vector2.new(0, 0.5) else Vector2.new(0.5, 0),
 		name = "Guide",
 		visible = false,
 	})

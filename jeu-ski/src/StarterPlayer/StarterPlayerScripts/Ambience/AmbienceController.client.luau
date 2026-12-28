@@ -249,7 +249,7 @@ local function apply(state)
 	for _, group in AmbienceCore.PostGroups do
 		local post = state.post[group]
 		local inst = owned(POST_CLASSES[group], POST_NAMES[group], Lighting) :: any
-		inst.Enabled = post.enabled
+		inst.Enabled = post.enabled and Workspace:GetAttribute("PerfTrial") ~= "posteffets" -- mesure guidée (PerfSys)
 		if post.enabled then
 			setProps(inst, post.values)
 		end

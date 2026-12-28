@@ -191,7 +191,7 @@ PerfBudget.Auto = {
 	manualGraceSec = 60, -- le joueur vient de choisir sa qualité : aucune baisse automatique pendant ce temps
 	minQuality = 1,
 	-- fin du chargement : terrain prêt, écran de chargement fermé, plus aucun modèle depuis modelsCalmSec ; attente totale bornée à maxWaitSec
-	gate = { modelsCalmSec = 2, maxWaitSec = 150 },
+	gate = { modelsCalmSec = 2, maxWaitSec = 200 },
 }
 
 -- Journal [PerfSys] (attribut Workspace PerfDebug = true). trial : mesure guidée, une fois par activation : après `afterSec`, chaque élément est

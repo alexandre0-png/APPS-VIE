@@ -1190,7 +1190,7 @@ k(
 )
 k("ui.guide.distance.label", "{name} · {m} m", "{name} · {m} m", "{name} · {m} m", "{name} · {m} m", "{name} · {m} m", "{name} · {m} m")
 k("ui.level_required.label", "Niveau {n} requis", "Level {n} required", "Nivel {n} requerido", "Stufe {n} erforderlich", "Nível {n} necessário", "Livello {n} richiesto")
-k("ui.play.min_players.label", "{n} joueurs minimum", "{n} players minimum", "Mínimo {n} jugadores", "Mindestens {n} Spieler", "Mínimo {n} jogadores", "Minimo {n} giocatori")
+k("ui.play.min_players.label", "{n}+ joueurs", "{n}+ players", "{n}+ jugadores", "{n}+ Spieler", "{n}+ jogadores", "{n}+ giocatori")
 k(
 	"ui.play.waiting.label",
 	"En attente : {count}/{min} joueurs",

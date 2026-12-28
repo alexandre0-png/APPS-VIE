@@ -49,6 +49,9 @@ local function carriers(): (number, number)
 end
 
 local function run(): (boolean, { any })
+	while Workspace:GetAttribute("PerfTrial") ~= nil do
+		task.wait(1) -- mesure guidée : forêt ou porteurs coupés exprès, le rapport attend la remise en état
+	end
 	local forest = Workspace:FindFirstChild("ForestLocal")
 	local poles = Workspace:FindFirstChild("PolesLocal")
 	local npcPlanned = num(Workspace:FindFirstChild("NpcSkiersLocal"), "Planned")

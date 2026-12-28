@@ -6,7 +6,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = ReplicatedStorage:WaitForChild("Config")
 local GuideModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("GuideModel"))
 local Hud = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("Hud"))
-local Lifts = require(Config:WaitForChild("Lifts"))
 local Village = require(Config:WaitForChild("Village"))
 
 local BeginnerGuide = {}
@@ -15,7 +14,7 @@ local PERIOD = 0.25 -- s
 local BoardingEnds = { arrived = true } -- fins de trajet qui laissent le joueur en haut ; les autres le rendent à la gare
 
 local route = GuideModel.new(Village.beginnerRoute.points)
-BeginnerGuide.NameKey = Lifts.get(Village.beginnerRoute.liftId).nameKey
+BeginnerGuide.NameKey = "track.verte_petitpas.name" -- nom court de la piste : celui du tapis (« Zauberteppich… ») ne tient pas sur téléphone
 
 -- env : { hud, descents() -> nombre ou nil, guideStep() -> booléen, busy() -> booléen, onNear() }
 function BeginnerGuide.new(env)

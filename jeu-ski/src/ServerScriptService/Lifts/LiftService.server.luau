@@ -224,8 +224,8 @@ local function build(lift: any): LiftRuntime
 				local h = math.max(pos.Y - gy, 4)
 				local pylon = part("Pylon", Vector3.new(2.5, h, 2.5), CFrame.new(pt.x, gy + h / 2, pt.z), Color3.fromRGB(110, 110, 118), Enum.Material.Metal, folder)
 				pylon:SetAttribute("PlaceholderLiftPylon", true)
+				pylon:SetAttribute("ModelName", DecorFit.pylonModel(h)) -- lu à la pose du tag (PylonVisuals) : toujours avant
 				CollectionService:AddTag(pylon, "DecorPlaceholder")
-				pylon:SetAttribute("ModelName", DecorFit.pylonModel(h)) -- remplacé par le modèle Blender s'il existe (DecorSwap)
 				pylonPlate(pylon, i, dir, gy, folder)
 			end
 			if prev then

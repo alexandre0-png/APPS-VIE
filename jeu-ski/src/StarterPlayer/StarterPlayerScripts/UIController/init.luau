@@ -342,6 +342,7 @@ local function requestJoin(kind: string, name: string, trackId: string?, ...: an
 	end
 end
 
+local guide: any = nil -- repère du débutant (créé plus bas)
 local function buildViews()
 	destroyViews()
 	local ctx = buildCtx()
@@ -416,6 +417,7 @@ local function buildViews()
 			replayTutorial = function()
 				if tutorial then
 					menu:close()
+					guide.boarded = false -- la flèche revient, même loin du village
 					tutorial:restart()
 				end
 			end,
@@ -625,7 +627,7 @@ for i, step in UI.Tutorial.Steps do
 		guideLast = i
 	end
 end
-local guide = BeginnerGuide.new({
+guide = BeginnerGuide.new({
 	hud = hud,
 	descents = function()
 		return descents
@@ -1277,7 +1279,7 @@ function UIController.start()
 		end
 	end)
 	-- Si aucun profil n'arrive (Studio hors-ligne), le tutoriel est tout de même proposé.
-	task.delay(20, createTutorial)
+	task.delay(45, createTutorial)
 end
 
 return UIController

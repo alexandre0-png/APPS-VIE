@@ -529,7 +529,7 @@ H.test("adaptation : aucune mesure avant la fin du chargement, attente bornée",
 		t += 0.5
 		H.ok(t <= cfg.maxWaitSec, "attente non bornée")
 	end
-	H.ok(cfg.maxWaitSec <= 180)
+	H.ok(cfg.maxWaitSec > 185 and cfg.maxWaitSec <= 240)
 	local src = read(CLIENT .. "Perf/AutoQuality.client.luau")
 	H.ok(src:find("WindowFocusReleased", 1, true) ~= nil and not src:find("not UserInputService.WindowFocused", 1, true), "WindowFocused est un événement, pas un état")
 end)
@@ -746,6 +746,11 @@ H.test("terrain : compilation native, matériaux écrits directement", function(
 	end
 	H.ok(n > 5000)
 	H.ok(read(ROOT .. "/ServerScriptService/Tracks/MountainBuilder.luau"):find("TerrainWriter.MATERIALS", 1, true) ~= nil, "palette passée au générateur")
+end)
+
+H.test("mesure guidée : la météo ne rallume pas les post-effets pendant leur essai", function()
+	local src = read(CLIENT .. "Ambience/AmbienceController.client.luau")
+	H.ok(src:find('GetAttribute("PerfTrial") ~= "posteffets"', 1, true) ~= nil)
 end)
 
 H.finish("perf_rendu")
