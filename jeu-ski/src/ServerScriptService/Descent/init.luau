@@ -71,7 +71,7 @@ local function onDescent(player: Player, summary, req)
 	-- Record : lu avant, enregistré SEULEMENT après un versement réussi (aucun record pour une descente non payée) ;
 	-- la référence d'un 1er passage est plafonnée au temps de référence lent de la piste.
 	local key = "descent:" .. summary.trackId
-	local improved = summary.valid == true and deps.progression.isRecord(player, key, summary.durationSec, DescentConfig.MinImprovementSeconds)
+	local improved = summary.valid == true and summary.completed == true and deps.progression.isRecord(player, key, summary.durationSec, DescentConfig.MinImprovementSeconds)
 	local job = DescentRewards.prepare(summary, req, track, improved)
 	if not job then
 		notify(player, DescentRewards.result(summary, nil, nil))
@@ -81,7 +81,9 @@ local function onDescent(player: Player, summary, req)
 	notify(player, DescentRewards.result(summary, job, res))
 	if res.ok and not res.duplicate then
 		local slow = track.race and track.race.parTime and track.race.parTime.slow
-		deps.progression.recordBest(player, key, summary.durationSec, slow, DescentConfig.MinImprovementSeconds)
+		if summary.completed == true then -- une descente partielle n'a pas de temps comparable
+			deps.progression.recordBest(player, key, summary.durationSec, slow, DescentConfig.MinImprovementSeconds)
+		end
 		if deps.missions then
 			deps.missions.report(player, job.event, job.payload)
 		end

@@ -354,6 +354,19 @@ H.test("premières descentes, abus : reconnexion, compteur altéré, profil non 
 	H.eq(W.P.useFirstDescent(S.player), false, "profil non chargé")
 end)
 
+H.test("abus : 26 % de piste puis « Recommencer » en boucle ne compte pas une fois les descentes offertes épuisées", function()
+	local W = loadProgression(30)
+	local S = loadDescentService(W)
+	W.data.progression.firstDescents = 5
+	S.ride("bleue_vallee", 0, 0.27, 25)
+	local counted = 0
+	for _ = 1, 4 do
+		local r = S.ride("bleue_vallee", 0, 0.27, 25)
+		counted += if r.summary.countable and not r.req then 1 else 0
+	end
+	H.eq(counted, 0)
+end)
+
 H.test("abus : une piste découpée en quatre arrêts ne compte qu'une fois et ne consomme qu'une première descente", function()
 	local W = loadProgression(30)
 	local S = loadDescentService(W)
@@ -367,7 +380,7 @@ H.test("abus : une piste découpée en quatre arrêts ne compte qu'une fois et n
 	H.eq(counted, 1, "descentes comptées")
 	H.eq(paid, 1, "descentes payées")
 	H.eq(W.data.progression.firstDescents, 1)
-	H.eq(S.ride("bleue_vallee", 0, 0.5, 25).summary.countable, true, "remonté au départ : nouvelle descente")
+	H.eq(S.ride("bleue_vallee", 0, 0.7, 35).summary.countable, true, "remonté au départ : nouvelle descente")
 end)
 
 H.test("piste interdite : ni mesurée, ni comptée ; DescentApi.lastTrack donne la dernière piste puis oublie le joueur", function()

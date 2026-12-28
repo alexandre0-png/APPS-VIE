@@ -625,6 +625,7 @@ GlisseConfig.descent = {
 	minRunGoldFraction = 0.6, -- seuil par piste = max(minRunFloor, min(20, floor(0,6 × temps d'or))) (règle Économie)
 	minRunFloor = 8,
 	minFraction = 0.25, -- part minimale de la piste parcourue pour une récompense
+	unpaidMinFraction = 0.6, -- part minimale de la piste pour qu'une descente NON payée compte (missions, défi du jour, succès)
 	minProgressSpeed = 2, -- studs/s le long de la piste : en dessous, l'intervalle ne compte pas dans la durée
 	startWindow = 60, -- studs depuis le départ pour une descente « complète »
 	finishZone = 12, -- studs avant la fin de l'axe : aucune descente ne COMMENCE dans cette zone ni sur l'aire d'arrivée

@@ -169,6 +169,12 @@ function Service.refresh(self: any, state: State, nowUnix: number, ctx: Context)
 			end
 		end
 	end
+	-- étape sauvegardée hors bornes (mission raccourcie depuis) : reprise à la première
+	for id, st in state.active do
+		if not self.byId[id].steps[st.step] then
+			st.step, st.progress = 1, 0
+		end
+	end
 	-- carrière et sponsors : actives dès que l'accès est ouvert
 	for _, list in { self.cfg.Missions.Career, self.cfg.Missions.Sponsor } do
 		for _, m in list do

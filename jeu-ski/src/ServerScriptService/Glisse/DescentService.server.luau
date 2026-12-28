@@ -149,7 +149,9 @@ local function finish(player: Player, reason: string?)
 			Policy.markRewarded(paid, "descent", os.clock())
 		else
 			summary.cooldownSec = math.ceil(wait)
-			summary.countable = not continued
+			-- part de piste plus élevée que pour une descente payée : sinon 25 % de piste puis « Recommencer », en boucle,
+			-- ferait 50 descentes comptées en quelques minutes
+			summary.countable = not continued and (summary.completed or summary.fraction >= Config.descent.unpaidMinFraction)
 			req = nil
 		end
 	end

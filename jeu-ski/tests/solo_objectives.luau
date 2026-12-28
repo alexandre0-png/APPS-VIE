@@ -198,6 +198,16 @@ H.test("descente rouge ou noire (sponsor Aurore) et 8 km en somme", function()
 	H.ok(state.ready["daily.distance_8km"])
 end)
 
+H.test("étape sauvegardée hors bornes : la mission reprend à la première étape", function()
+	local state = svc:newState()
+	svc:refresh(state, MONDAY + 100, ctxFor(25))
+	local id = next(state.active)
+	state.active[id] = { step = 9, progress = 4 }
+	svc:refresh(state, MONDAY + 110, ctxFor(25))
+	H.eq(state.active[id].step, 1)
+	H.eq(state.active[id].progress, 0)
+end)
+
 H.test("ancien profil : ids supprimés sans erreur, nettoyés, créneaux remplacés sans seconde récompense", function()
 	local now = MONDAY + 100
 	local state = svc:newState()

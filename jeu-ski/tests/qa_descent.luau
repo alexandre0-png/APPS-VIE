@@ -411,7 +411,7 @@ local function loadDescent(W)
 			distance = opts.distance or 600,
 			durationSec = duration,
 			valid = if opts.valid == nil then true else opts.valid,
-			completed = true,
+			completed = if opts.completed == nil then true else opts.completed,
 			countable = opts.countable,
 			discipline = "ski",
 		}
@@ -594,6 +594,20 @@ H.test("descente valide non payée (délai, ou versement refusé) : missions com
 	D2.descend({ countable = true })
 	H.eq(D2.results[2].res.ok, true)
 	H.eq(missionCount(W2, "descent_finished"), 2)
+end)
+
+H.test("une descente partielle, même payée, n'est jamais un record : le vrai temps reste battable", function()
+	local W = newWorld()
+	local D = loadDescent(W)
+	D.descend({ durationSec = 31 })
+	local best = table.clone(W.data.progression.bests)
+	D.descend({ durationSec = 21, completed = false })
+	H.eq(D.results[2].req.result, "finish", "pas de prime de record")
+	for key, v in best do
+		H.eq(W.data.progression.bests[key], v, key)
+	end
+	D.descend({ durationSec = 25 })
+	H.eq(D.results[3].req.result, "pb", "vrai record")
 end)
 
 H.test("deux descentes de suite : anti-répétition 1 puis 0,8 ; 2e sans prime de première fois", function()
