@@ -1,6 +1,6 @@
 -- Screens/PurchaseHistoryScreen : onglet « Historique » de la Boutique (lecture seule). Les achats Robux du joueur, du plus récent au
 -- plus ancien (50 au plus) : nom du produit (Config/Products), date UTC « AAAA-MM-JJ », prix « R$ n » tel que renvoyé par le serveur
--- (jamais recalculé). Une clé inconnue donne un libellé générique. États : chargement, vide, erreur + Réessayer.
+-- (jamais recalculé) ; « Prix de base » quand le montant payé n'est pas connu (passes : prix régionaux). Une clé inconnue donne un libellé générique. États : chargement, vide, erreur + Réessayer.
 -- Retourne la fonction de nettoyage ; env : { toast(text, isError?) } (inutilisé : aucune action).
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -78,7 +78,8 @@ function PurchaseHistoryScreen.render(container: Instance, ctx, _env)
 		local row = HistoryModel.row(entry, Products)
 		local name = if row.nameKey and Locale.Strings[row.nameKey] then ctx.t(row.nameKey) else ctx.t("ui.history.unknown.label")
 		local _, body = W.card(ctx, list, { sizeUDim = UDim2.new(1, 0, 0, ctx.size(64)), order = index, name = "Entry_" .. index })
-		local priceW = ctx.px(110)
+		local estimated = row.priceKey == "ui.history.base_price.label"
+		local priceW = ctx.px(if estimated then 170 else 110)
 		W.label(ctx, body, {
 			text = name,
 			size = 20,
@@ -96,8 +97,8 @@ function PurchaseHistoryScreen.render(container: Instance, ctx, _env)
 			name = "Date",
 		})
 		W.label(ctx, body, {
-			text = ctx.t("ui.history.price.tag", { n = ctx.number(row.robux) }),
-			size = 20,
+			text = ctx.t(row.priceKey, { n = ctx.number(row.robux) }),
+			size = if estimated then 15 else 20,
 			title = true,
 			dark = true,
 			alignX = Enum.TextXAlignment.Right,

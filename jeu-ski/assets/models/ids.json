@@ -537,5 +537,89 @@
   "src": "fbx_v5",
   "prev": "94162460746013",
   "prev2": "81848516948066"
+ },
+ "Boutique_A": {
+  "id": "130710565245425",
+  "mod": "Approved",
+  "err": null
+ },
+ "Boutique_B": {
+  "id": "73729054382155",
+  "mod": "Approved",
+  "err": null
+ },
+ "Garderie": {
+  "id": "95826212828916",
+  "mod": "Approved",
+  "err": null
+ },
+ "Remisage_Dameuses": {
+  "id": "84930975706227",
+  "mod": "Approved",
+  "err": null
+ },
+ "Salon_VIP": {
+  "id": "89269470195754",
+  "mod": "Approved",
+  "err": null
+ },
+ "Gare_Remontee": {
+  "id": "112072657088304",
+  "mod": "Approved",
+  "err": null
+ },
+ "Equip_Baton": {
+  "id": "130400542220072",
+  "mod": "Approved",
+  "err": null,
+  "src": "fbx_equip"
+ },
+ "Equip_Botte": {
+  "id": "86587135481850",
+  "mod": "Approved",
+  "err": null,
+  "src": "fbx_equip"
+ },
+ "Equip_Cou": {
+  "id": "95451102021804",
+  "mod": "Approved",
+  "err": null,
+  "src": "fbx_equip"
+ },
+ "Equip_Fixation": {
+  "id": "116483999205334",
+  "mod": "Approved",
+  "err": null,
+  "src": "fbx_equip"
+ },
+ "Equip_Masque": {
+  "id": "72955440676718",
+  "mod": "Approved",
+  "err": null,
+  "src": "fbx_equip"
+ },
+ "Equip_Sac": {
+  "id": "140049573831360",
+  "mod": "Approved",
+  "err": null,
+  "src": "fbx_equip"
+ },
+ "Equip_Ski": {
+  "id": "132288455979667",
+  "mod": "Approved",
+  "err": null,
+  "src": "fbx_equip"
+ },
+ "Equip_Snowboard": {
+  "id": "87967579370020",
+  "mod": "Approved",
+  "err": null,
+  "src": "fbx_equip"
+ },
+ "Equip_Casque": {
+  "id": "101201217420452",
+  "mod": "Approved",
+  "err": null,
+  "src": "fbx_equip"
  }
 }

@@ -33,6 +33,24 @@ function PoleKit.plan(tracks: { { id: string, first: number, total: number, play
 	return out
 end
 
+-- Vrai si (x, z) n'est pas dans l'ouverture d'un sentier `open` (Config/World.paths) : la bordure y est aplanie sur deux fois sa demi-largeur, un
+-- piquet y flotterait et barrerait le passage.
+function PoleKit.clearOfPaths(paths: { any }, x: number, z: number): boolean
+	for _, path in ipairs(paths) do
+		if path.open then
+			for i = 2, #path.points do
+				local a, b = path.points[i - 1], path.points[i]
+				local dx, dz = b.x - a.x, b.z - a.z
+				local u = math.clamp(((x - a.x) * dx + (z - a.z) * dz) / math.max(dx * dx + dz * dz, 1e-6), 0, 1)
+				if (x - a.x - dx * u) ^ 2 + (z - a.z - dz * u) ^ 2 < (2 * path.halfWidth) ^ 2 then
+					return false
+				end
+			end
+		end
+	end
+	return true
+end
+
 -- Piquets vivants max pour un plafond de pièces.
 function PoleKit.maxPoles(maxParts: number, partsPerPole: number): number
 	return math.max(0, math.floor(maxParts / math.max(1, partsPerPole)))

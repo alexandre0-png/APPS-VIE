@@ -1,5 +1,6 @@
 -- PurchaseHistory : historique des achats Robux, stocké dans PlayerData.receipts (une entrée par PurchaseId).
--- Logique pure. Une entrée : { state = "granted", kind, key, robux, at }. Les anciennes valeurs numériques
+-- Logique pure. Une entrée : { state = "granted", kind, key, robux, at, estimated? }
+-- (estimated : `robux` est le prix de base de Config/Products, pas le montant payé). Les anciennes valeurs numériques
 -- (horodatage seul) restent lues. L'élagage garde les `keep` plus récentes : Roblox ne renvoie jamais un reçu confirmé.
 
 local PurchaseHistory = {}
@@ -53,12 +54,13 @@ function PurchaseHistory.prune(receipts, keep: number, protectedId: string?)
 	end
 end
 
--- Liste affichable (plus récent d'abord) : { { id, kind, key, robux, at } }.
+-- Liste affichable (plus récent d'abord) : { { id, kind, key, robux, at, estimated } }. Un passe est toujours une estimation, y compris
+-- les entrées enregistrées avant l'ajout du champ (le montant réel d'un passe n'est jamais connu du serveur).
 function PurchaseHistory.list(receipts, limit: number)
 	local rows = {}
 	for id, rec in receipts do
 		if type(rec) == "table" then
-			table.insert(rows, { id = id, kind = rec.kind, key = rec.key, robux = rec.robux, at = rec.at or 0 })
+			table.insert(rows, { id = id, kind = rec.kind, key = rec.key, robux = rec.robux, at = rec.at or 0, estimated = rec.estimated == true or rec.kind == "gamepass" })
 		end
 	end
 	table.sort(rows, function(a, b)

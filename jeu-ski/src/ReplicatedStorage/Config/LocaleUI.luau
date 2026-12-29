@@ -1687,6 +1687,7 @@ k(
 	"I tuoi ultimi 50 acquisti con Robux, dal più recente."
 )
 k("ui.history.price.tag", "R$ {n}", "R$ {n}", "R$ {n}", "R$ {n}", "R$ {n}", "R$ {n}")
+k("ui.history.base_price.label", "Prix de base : R$ {n}", "Base price: R$ {n}", "Precio base: R$ {n}", "Grundpreis: R$ {n}", "Preço base: R$ {n}", "Prezzo base: R$ {n}")
 k("ui.history.unknown.label", "Achat Robux", "Robux purchase", "Compra con Robux", "Robux-Kauf", "Compra com Robux", "Acquisto con Robux")
 k(
 	"ui.history.empty.body",

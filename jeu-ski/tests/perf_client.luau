@@ -258,14 +258,15 @@ H.test("auto : rien avant la fin du chargement (warmup), puis baisse d'un cran p
 	local state, events = simulate(3, 300, function()
 		return 13
 	end)
-	H.ok(#events == 4, "décor 3 -> 2 -> 1 puis qualité 3 -> 2 -> 1 : " .. #events)
+	H.ok(#events == 5, "forêt allégée, décor 3 -> 2 -> 1, puis qualité 3 -> 2 -> 1 : " .. #events)
 	H.ok(events[1].t >= PerfBudget.Auto.warmupSec, "pas avant le warmup : " .. events[1].t)
 	H.ok(events[1].t < PerfBudget.Auto.warmupSec + 3, "première baisse rapide : " .. events[1].t)
 	H.ok(events[2].t - events[1].t >= PerfBudget.Auto.windowSec - 0.5, "un cran à la fois, fenêtre fraîche : " .. (events[2].t - events[1].t))
 	H.eq(events[1].ev, "down")
-	H.eq(events[1].cap, 3, "le décor d'abord : ombres et post-effets intacts")
-	H.eq(events[2].cap, 3)
-	H.eq(events[3].cap, 2)
+	H.ok(events[1].cap == 3 and events[1].decor == 3, "premier cran : forêt allégée seulement")
+	H.ok(events[2].cap == 3 and events[2].decor == 2, "puis le décor : ombres et post-effets intacts")
+	H.ok(events[3].cap == 3 and events[3].decor == 1)
+	H.eq(events[4].cap, 2)
 	H.ok(state.cap == 1 and state.decor == 1)
 end)
 
@@ -291,7 +292,8 @@ H.test("auto : remonte seulement après 60 s stables (p10 >= 33), jamais avant l
 	local state, events = simulate(4, 400, function(_, _, decor)
 		return if decor >= 4 then 15 else 60
 	end)
-	H.ok(events[1].ev == "down" and events[1].cap == 4 and events[1].decor == 3)
+	H.ok(events[1].ev == "down" and events[1].cap == 4 and events[1].decor == 4, "forêt allégée d'abord")
+	H.ok(events[2].ev == "down" and events[2].cap == 4 and events[2].decor == 3)
 	-- décor 3 : 60 fps -> remonte à 4 après >= 60 s ; à 4 : 15 fps -> rebaisse
 	local ups = {}
 	for _, e in ipairs(events) do
@@ -334,7 +336,7 @@ H.test("auto : pas d'oscillation (blocage doublé après chaque baisse, changeme
 	local _, short = simulate(3, 600, function(cap)
 		return if cap >= 3 then 20 else 55
 	end)
-	H.ok(#short <= 9, "10 min (2 crans de décor de plus dans la première descente) : " .. #short)
+	H.ok(#short <= 10, "10 min (3 crans de décor dans la première descente, forêt allégée comprise) : " .. #short)
 end)
 
 H.test("auto : réglage du joueur = maximum ; le baisser est immédiat, le monter lève la limite", function()

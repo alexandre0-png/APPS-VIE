@@ -1,6 +1,12 @@
 --!strict
--- GlisseEquipment : équipement provisoire (skis, planche) soudé au personnage côté serveur pour être visible de
--- tous. Formes simples en attendant les modèles de la boutique / personnalisation (session Boutique).
+-- GlisseEquipment : skis ou planche soudés au personnage côté serveur pour être visibles de tous. Modèles Blender
+-- (EquipmentModels, Config/Equipment) ; tant qu'ils ne sont pas chargés, ou s'ils échouent, un pavé de même emprise les remplace.
+-- L'emprise et le point d'attache du pavé font foi : la cinématique des pieds en dépend (Config/GlisseLink.ik.ski / board).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Equipment = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Equipment")) :: any
+local EquipmentModels = require(script.Parent:WaitForChild("EquipmentModels")) :: any
 
 local GlisseEquipment = {}
 
@@ -30,6 +36,18 @@ local function weld(part: BasePart, to: BasePart, offset: CFrame)
 	w.Part0 = to
 	w.Part1 = part
 	w.Parent = part
+end
+
+-- Modèle Blender s'il est chargé, sinon pavé de secours (le dossier est alors marqué : refait à l'arrivée du modèle).
+local function place(folder: Folder, modelName: string, name: string, size: Vector3, color: Color3, to: BasePart, offset: CFrame)
+	if EquipmentModels.build(modelName, name, folder, to, offset, color) then
+		return
+	end
+	folder:SetAttribute(Equipment.FallbackAttribute, true)
+	local part = makePart(name, size, color)
+	part:SetAttribute(Equipment.TintAttribute, true)
+	weld(part, to, offset)
+	part.Parent = folder
 end
 
 function GlisseEquipment.clear(character: Model)
@@ -72,21 +90,31 @@ function GlisseEquipment.equip(character: Model, discipline: string)
 		for _, side in { -1, 1 } do
 			local footName = if side < 0 then "LeftFoot" else "RightFoot"
 			local foot = character:FindFirstChild(footName) :: BasePart?
-			local ski = makePart(if side < 0 then "SkiG" else "SkiD", Vector3.new(0.5, 0.12, 6.2), skiColor)
+			local name = if side < 0 then "SkiG" else "SkiD"
+			local size = Vector3.new(0.5, 0.12, 6.2)
 			if foot then
-				weld(ski, foot, CFrame.new(0, -foot.Size.Y / 2 - 0.06, -0.4))
+				place(folder, "Equip_Ski", name, size, skiColor, foot, CFrame.new(0, -foot.Size.Y / 2 - 0.06, -0.4))
 			else
-				weld(ski, root, CFrame.new(side * 0.5, feetY + 0.06, -0.4))
+				place(folder, "Equip_Ski", name, size, skiColor, root, CFrame.new(side * 0.5, feetY + 0.06, -0.4))
 			end
-			ski.Parent = folder
 		end
 	else
 		-- planche le long de l'axe X du corps (le corps est de profil, pied gauche devant en regular)
-		local board = makePart("Planche", Vector3.new(6.4, 0.18, 1.9), boardColor)
-		weld(board, root, CFrame.new(0, feetY + 0.09, 0))
-		board.Parent = folder
+		place(folder, "Equip_Snowboard", "Planche", Vector3.new(6.4, 0.18, 1.9), boardColor, root, CFrame.new(0, feetY + 0.09, 0))
 	end
 	folder.Parent = character
 end
+
+-- Modèle arrivé après l'équipement : les pavés déjà posés sont remplacés (mêmes emprise, attache et couleur).
+EquipmentModels.onArrival(function()
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local folder = character and character:FindFirstChild(FOLDER)
+		local discipline = character and character:GetAttribute("GlisseDiscipline")
+		if character and folder and folder:GetAttribute(Equipment.FallbackAttribute) and typeof(discipline) == "string" then
+			GlisseEquipment.equip(character, discipline)
+		end
+	end
+end)
 
 return GlisseEquipment

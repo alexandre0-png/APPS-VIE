@@ -8,7 +8,7 @@
 --   modules = { RaceCore, TrackValidator, RaceRewards, RewardBridge, Records, Geometry, Plausibility },
 --   getTrack = (trackId) -> piste préparée { id, difficulty, race } | nil,
 --   positionOf = (key) -> position serveur | nil,       discipline = (key) -> string?,       glideMax = () -> number?,
---   canEnter = (key, trackId) -> boolean (optionnel : accès à la piste), send = (key, remoteName, payload), teleport = (key, pos, lookAt) -> place le personnage sur la ligne de départ (AntiExploit),                  recordsGet = (key) -> carnet | nil,
+--   canEnter = (key, trackId) -> boolean (optionnel : accès à la piste), send = (key, remoteName, payload), teleport = (key, pos, lookAt, { valid, arrived, cancelled }) -> place le personnage sur la ligne de départ (AntiExploit),                  recordsGet = (key) -> carnet | nil,
 --   boards? = GlobalBoards (classements globaux),
 --   recordsUpdate = (key, fn(carnet)) -> boolean,       progression = { reportPlan }, (Progression émet les événements de mission),
 --   playerOf = (key) -> objet joueur (transmis tel quel à progression),
@@ -193,7 +193,15 @@ function Controller:startRace(race, now: number)
 		if self.d.teleport then
 			local slots, lookAt = Controller.startSlots(race, #race.core.order)
 			for i, key in race.core.order do
-				self.d.teleport(key, slots[i], lookAt)
+				-- différé si la ligne n'est pas encore chargée chez ce coureur : à l'arrivée, la référence repart de la ligne
+				self.d.teleport(key, slots[i], lookAt, {
+					valid = function()
+						return self.races[race.id] == race and self.byPlayer[key] == race.id and race.core.phase == "countdown"
+					end,
+					arrived = function()
+						race.core:reposition(key, slots[i], self.d.now())
+					end,
+				})
 				race.core:reposition(key, slots[i], now)
 			end
 		end

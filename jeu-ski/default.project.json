@@ -39,12 +39,21 @@
         "CharacterAutoLoads": false
       }
     },
+    "TextChatService": {
+      "$className": "TextChatService",
+      "$properties": {
+        "ChatVersion": "TextChatService"
+      }
+    },
     "ServerScriptService": {
       "$className": "ServerScriptService",
       "$path": "src/ServerScriptService"
     },
     "StarterPlayer": {
       "$className": "StarterPlayer",
+      "$properties": {
+        "EnableMouseLockOption": false
+      },
       "StarterPlayerScripts": {
         "$className": "StarterPlayerScripts",
         "$path": "src/StarterPlayer/StarterPlayerScripts"
@@ -68,7 +77,9 @@
         "StreamingTargetRadius": 1024,
         "StreamingMinRadius": 256,
         "StreamOutBehavior": "Opportunistic",
-        "ModelStreamingBehavior": "Improved"
+        "ModelStreamingBehavior": "Improved",
+        "PlayerScriptsUseInputActionSystem": "Disabled",
+        "UseFixedSimulation": "Disabled"
       },
       "Mountain": {
         "$className": "Folder"

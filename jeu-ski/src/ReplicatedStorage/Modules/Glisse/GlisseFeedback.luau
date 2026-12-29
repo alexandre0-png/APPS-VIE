@@ -120,18 +120,31 @@ function Feedback.newHaptic(): any
 	return { large = 0, small = 0, sentLarge = 0, sentSmall = 0, clock = 0 }
 end
 
--- Événement physique (land : impact en studs/s ; crash) -> choc sur le grand moteur.
-function Feedback.hapticEvent(mem: any, fc: any, e: any)
-	local hc = fc.haptic
+-- Force d'un choc (0..1) : réception selon l'impact (studs/s), chute.
+local function shockOf(hc: any, e: any): number
 	if type(e) ~= "table" then
-		return
-	end
-	if e.type == "land" then
-		local v = clamp((num(e.impact) - hc.landMin) * hc.landGain, 0, 1)
-		mem.large = math.max(mem.large, v)
+		return 0
+	elseif e.type == "land" then
+		return clamp((num(e.impact) - hc.landMin) * hc.landGain, 0, 1)
 	elseif e.type == "crash" then
-		mem.large = math.max(mem.large, hc.crashLevel)
+		return hc.crashLevel
 	end
+	return 0
+end
+
+-- Événement physique (land, crash) -> choc sur le grand moteur.
+function Feedback.hapticEvent(mem: any, fc: any, e: any)
+	mem.large = math.max(mem.large, shockOf(fc.haptic, e))
+end
+
+-- Téléphone (HapticEffect) : ce choc mérite-t-il un effet ? Chocs marqués seulement, au plus un par phoneGap secondes.
+function Feedback.phoneShock(mem: any, fc: any, e: any, now: number): boolean
+	local hc = fc.haptic
+	if shockOf(hc, e) < hc.phoneMin or now - (mem.phoneAt or -math.huge) < hc.phoneGap then
+		return false
+	end
+	mem.phoneAt = now
+	return true
 end
 
 -- Avance la vibration : retourne (grand moteur, petit moteur) dans 0..1. enabled = false : tout à zéro.

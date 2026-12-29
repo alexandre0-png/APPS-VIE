@@ -85,7 +85,7 @@ def parts(path):
 
 def main():
     best = {}
-    for folder in ("fbx", "fbx_v2", "fbx_v3", "fbx_v4", "fbx_v5"):
+    for folder in ("fbx", "fbx_v2", "fbx_v3", "fbx_v4", "fbx_v5", "fbx_equip"):
         for f in glob.glob(os.path.join(ROOT, "assets", folder, "*.fbx")):
             best[os.path.basename(f)[:-4]] = f
     lines = [

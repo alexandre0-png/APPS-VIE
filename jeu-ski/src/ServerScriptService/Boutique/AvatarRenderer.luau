@@ -1,4 +1,5 @@
--- AvatarRenderer : rend visible l'équipement ÉQUIPÉ sur le personnage (côté serveur, visible de tous), en formes simples.
+-- AvatarRenderer : rend visible l'équipement ÉQUIPÉ sur le personnage (côté serveur, visible de tous) : modèles Blender
+-- (Glisse/EquipmentModels), pavés de même emprise tant qu'ils ne sont pas chargés ; seule la coque prend la couleur de l'objet.
 -- Description calculée par Shared/AvatarLook (pure, testée) ; ce module ne fait que construire/retirer des instances.
 --   * teintes de membres (veste, pantalon, gants, chaussures) : couleur d'origine mémorisée puis restaurée ;
 --   * petites pièces (casque, masque, sac, bâtons, accessoire) : Parts soudées, dans le dossier « BoutiqueLook » ;
@@ -12,7 +13,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Items = require(ReplicatedStorage.Config.Items)
 local ColorsConfig = require(ReplicatedStorage.Config.Colors)
 local AvatarLook = require(ReplicatedStorage.Shared.AvatarLook)
+local Equipment = require(ReplicatedStorage.Config.Equipment)
 local GlisseEquipment = require(script.Parent.Parent.Glisse.GlisseEquipment)
+local EquipmentModels = require(script.Parent.Parent.Glisse.EquipmentModels)
 
 local AvatarRenderer = {}
 
@@ -84,8 +87,8 @@ local function recolorVehicle(character: Model, color: Color3?)
 	end
 	if color then
 		for _, p in folder:GetChildren() do
-			if p:IsA("BasePart") then
-				p.Color = color
+			if p:IsA("BasePart") and p:GetAttribute(Equipment.TintAttribute) then
+				p.Color = color -- topsheet seulement : carres et fixations gardent leur matière
 			end
 		end
 	elseif hadTint then
@@ -142,6 +145,12 @@ function AvatarRenderer.render(player: Player)
 	for _, spec in look.parts do
 		local to = findPart(character, ATTACH[spec.attach] or { spec.attach })
 		if to then
+			local off = if R6_ATTACH[to.Name] and spec.offsetR6 then spec.offsetR6 else spec.offset
+			local offset = CFrame.new(off[1], off[2], off[3])
+			if EquipmentModels.build(spec.model, spec.name, folder, to, offset, rgb(spec.rgb)) then
+				continue
+			end
+			folder:SetAttribute(Equipment.FallbackAttribute, true) -- refait à l'arrivée du modèle
 			local part = Instance.new("Part")
 			part.Name = spec.name
 			part.Shape = if spec.shape == "Ball" then Enum.PartType.Ball else Enum.PartType.Block
@@ -153,8 +162,7 @@ function AvatarRenderer.render(player: Player)
 			part.CanTouch = false
 			part.Massless = true
 			part.CastShadow = false
-			local off = if R6_ATTACH[to.Name] and spec.offsetR6 then spec.offsetR6 else spec.offset
-			part.CFrame = to.CFrame * CFrame.new(off[1], off[2], off[3])
+			part.CFrame = to.CFrame * offset
 			local w = Instance.new("WeldConstraint")
 			w.Part0 = to
 			w.Part1 = part
@@ -230,6 +238,17 @@ function AvatarRenderer.init(deps)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		pending[player] = nil
+	end)
+	-- Modèle arrivé après le rendu : les tenues encore en pavés sont refaites.
+	EquipmentModels.onArrival(function()
+		for _, player in Players:GetPlayers() do
+			local character = player.Character
+			local folder = character and character:FindFirstChild(FOLDER)
+			if character and folder and folder:GetAttribute(Equipment.FallbackAttribute) then
+				character:SetAttribute(SIG, nil)
+				AvatarRenderer.refresh(player)
+			end
+		end
 	end)
 end
 

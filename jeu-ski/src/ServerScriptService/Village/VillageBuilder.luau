@@ -94,6 +94,9 @@ local function addDetails(model: Model, bodyCf: CFrame, size: Vector3, def: any,
 		att.Parent = ch
 		local em = Instance.new("ParticleEmitter")
 		em.Rate = 3
+		em.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		em.Rotation = NumberRange.new(0, 360)
+		em.RotSpeed = NumberRange.new(-12, 12)
 		em.Lifetime = NumberRange.new(3, 5)
 		em.Speed = NumberRange.new(3, 5)
 		em.SpreadAngle = Vector2.new(12, 12)
@@ -110,7 +113,9 @@ end
 -- Salon Station VIP : bâtiment CREUX (sol, murs, grande baie vitrée vers la piste, toit), porte ouverte de 8 studs sur la façade (+Z),
 -- banquettes (Banc), cheminée (tag VipFire, animée localement), lampes NightLamp, tag Interior (neige coupée). L'accès est contrôlé
 -- par le SERVEUR (ServerScriptService/Village/VipLounge) : aucune barrière physique, le chemin n'est jamais bloqué.
-local function buildLounge(model: Model, cf: CFrame, size: Vector3, def: any): Part
+-- `skin` : modèle Blender de l'extérieur, posé par un repère invisible à part. DecorSwap masque un repère et ses descendants : le poser sur
+-- le bâtiment effacerait les murs intérieurs. Seul le toit plat devient invisible (SwapFade) ; il garde sa collision et le tag Interior.
+local function buildLounge(model: Model, cf: CFrame, size: Vector3, def: any, skin: string?): Part
 	local W = VipLoungeKit.WALL
 	local function p(name: string, sz: Vector3, off: CFrame, color: Color3, mat: Enum.Material, collide: boolean): Part
 		local part = box(name, sz, cf * off, color, mat, model, collide)
@@ -141,6 +146,14 @@ local function buildLounge(model: Model, cf: CFrame, size: Vector3, def: any): P
 	p("Lintel", Vector3.new(doorW, size.Y - 11, W), CFrame.new(0, -halfY + 11 + (size.Y - 11) / 2, halfZ - W / 2), wood, Enum.Material.Wood, true)
 	local roof = p("Roof", Vector3.new(size.X + 4, 3, size.Z + 4), CFrame.new(0, halfY + 1.5, 0), rgb(def.roof), Enum.Material.Snow, true)
 	CollectionService:AddTag(roof, "Interior")
+	if skin then
+		local anchor = p("SkinAnchor", Vector3.new(size.X, 1, size.Z), CFrame.new(0, -halfY + 0.5, 0), wood, Enum.Material.Wood, false)
+		anchor.Transparency = 1
+		anchor.CastShadow = false
+		anchor:SetAttribute("ModelName", skin)
+		anchor:SetAttribute("SwapFade", "Roof")
+		CollectionService:AddTag(anchor, "DecorPlaceholder")
+	end
 	-- seuil et panneau « Réservé Station VIP » devant la porte (le chemin reste libre)
 	local door = p("DoorPad", Vector3.new(doorW, 0.4, 6), CFrame.new(0, -halfY + 1.2, halfZ + 3), Color3.fromRGB(86, 60, 42), Enum.Material.WoodPlanks, true)
 	door:SetAttribute("VipDoor", true)
@@ -277,7 +290,7 @@ function VillageBuilder.build(): Folder
 		local cf = CFrame.new(c.x + b.dx, c.y + size.Y / 2, c.z + b.dz) * CFrame.Angles(0, math.rad(b.yaw or 0), 0)
 		local body
 		if b.lounge then
-			body = buildLounge(model, cf, size, def)
+			body = buildLounge(model, cf, size, def, b.skin)
 		else
 			body = box("Body", size, cf, rgb(def.body), Enum.Material.Wood, model, true)
 			local roof = box("Roof", Vector3.new(size.X + 2, 3, size.Z + 2), cf * CFrame.new(0, size.Y / 2 + 1.5, 0), rgb(def.roof), Enum.Material.Snow, model, true)
@@ -313,9 +326,10 @@ function VillageBuilder.build(): Folder
 		p.CanQuery = false
 		return p
 	end
-	for _, st in ipairs(Village.streets) do
+	for i, st in ipairs(Village.streets) do
 		local r = VillageKit.streetRect(st)
-		slab("Street_" .. st.id, (r[1] + r[2]) / 2, (r[3] + r[4]) / 2, r[2] - r[1], r[4] - r[3], 0.5, Color3.fromRGB(128, 126, 124), Enum.Material.Cobblestone)
+		-- chaque rue un rien plus épaisse que la précédente : aux carrefours, deux dalles à la même hauteur clignoteraient
+		slab("Street_" .. st.id, (r[1] + r[2]) / 2, (r[3] + r[4]) / 2, r[2] - r[1], r[4] - r[3], 0.5 + 0.03 * i, Color3.fromRGB(128, 126, 124), Enum.Material.Cobblestone)
 	end
 	for _, b in ipairs(VillageKit.layout(Village)) do
 		local pth = VillageKit.path(Village, b, WorldLife.Village.pathWidth)
@@ -335,6 +349,9 @@ function VillageBuilder.build(): Folder
 			if isRink then Color3.fromRGB(185, 220, 240) else Color3.fromRGB(70, 72, 78),
 			if isRink then Enum.Material.Ice else Enum.Material.Concrete
 		)
+		if isRink then
+			p.Reflectance = 0.28 -- glace surfacée : reflet du ciel (Roblox n'a pas de réflexion planaire)
+		end
 		p:SetAttribute("Flat", f.kind)
 		p:SetAttribute("DisplayName", f.name)
 	end
@@ -376,6 +393,84 @@ function VillageBuilder.build(): Folder
 		end
 	end
 	props.Parent = root
+
+	-- Sapins plantés.
+	local plants = Instance.new("Folder")
+	plants.Name = "Plantings"
+	for i, t in ipairs(Village.plantings or {}) do
+		local x, z = c.x + t.dx, c.z + t.dz
+		local y = c.y
+		if t.planter then
+			y += 1
+			local stone = box("Planter_" .. i, Vector3.new(6.5, 1.8, 6.5), CFrame.new(x, y + 0.9, z), Color3.fromRGB(146, 142, 134), Enum.Material.Cobblestone, plants, true)
+			stone.MaterialVariant = "Ski_Pierre"
+			local snow = box("PlanterSnow_" .. i, Vector3.new(5.5, 0.4, 5.5), CFrame.new(x, y + 1.85, z), Color3.fromRGB(238, 243, 249), Enum.Material.Snow, plants, false)
+			snow.CastShadow = false
+			y += 1.4
+		end
+		local trunk = box("Tree_" .. i, Vector3.new(1.4, 12, 1.4), CFrame.new(x, y + 6, z), Color3.fromRGB(80, 56, 38), Enum.Material.Wood, plants, true)
+		trunk.CanQuery = false
+		trunk:SetAttribute("ModelName", t.model)
+		CollectionService:AddTag(trunk, "DecorPlaceholder")
+	end
+	plants.Parent = root
+
+	-- Guirlandes : mâts d'acier, câble (Beam) en chaînette et ampoules posées exactement dessus.
+	local strings = Instance.new("Folder")
+	strings.Name = "Garlands"
+	local SAG = 2.2 -- studs de flèche au milieu
+	for g, def in ipairs(Village.garlands or {}) do
+		local tops = {}
+		for i, p in ipairs(def.points) do
+			local mast = box(
+				("Mast_%d_%d"):format(g, i),
+				Vector3.new(0.45, def.height, 0.45),
+				CFrame.new(c.x + p[1], c.y + 1 + def.height / 2, c.z + p[2]),
+				Color3.fromRGB(52, 54, 58),
+				Enum.Material.Metal,
+				strings,
+				false
+			)
+			mast.MaterialVariant = "Ski_Acier"
+			tops[i] = { part = mast, pos = mast.Position + Vector3.new(0, def.height / 2 - 0.3, 0) }
+		end
+		for i = 1, #tops - (if def.closed then 0 else 1) do
+			local a, b = tops[i], tops[i % #tops + 1]
+			local flat = b.pos - a.pos
+			local len = flat.Magnitude
+			local function anchor(part: BasePart, pos: Vector3, slope: number): Attachment
+				local att = Instance.new("Attachment")
+				local dir = flat.Unit * (len / 3) + Vector3.new(0, slope * SAG * 4 / 3, 0) -- parabole de flèche SAG en courbe de Bézier cubique
+				att.CFrame = part.CFrame:ToObjectSpace(CFrame.lookAt(pos, pos + dir) * CFrame.Angles(0, math.rad(90), 0)) -- axe X vers `dir`
+				att.Parent = part
+				return att
+			end
+			local wire = Instance.new("Beam")
+			wire.Attachment0, wire.Attachment1 = anchor(a.part, a.pos, -1), anchor(b.part, b.pos, 1)
+			local curve = math.sqrt((len / 3) ^ 2 + (SAG * 4 / 3) ^ 2)
+			wire.CurveSize0, wire.CurveSize1 = curve, curve
+			wire.Width0, wire.Width1 = 0.09, 0.09
+			wire.Segments = 12
+			wire.FaceCamera = true
+			wire.LightInfluence = 1
+			wire.Color = ColorSequence.new(Color3.fromRGB(30, 30, 32))
+			wire.Transparency = NumberSequence.new(0)
+			wire.Parent = a.part
+			local bulbs = Instance.new("Model")
+			bulbs.Name = ("Bulbs_%d_%d"):format(g, i)
+			local n = math.max(2, math.floor(len / 5))
+			for k = 1, n - 1 do
+				local t = k / n
+				local pos = a.pos + flat * t - Vector3.new(0, SAG * 4 * t * (1 - t) + 0.3, 0)
+				local bulb = box("Bulb", Vector3.new(0.5, 0.5, 0.5), CFrame.new(pos), Color3.fromRGB(226, 214, 186), Enum.Material.Glass, bulbs, false)
+				bulb.Shape = Enum.PartType.Ball
+				bulb.CastShadow = false
+			end
+			bulbs.Parent = strings
+			CollectionService:AddTag(bulbs, "NightWindow") -- un seul élément du cycle de nuit par guirlande
+		end
+	end
+	strings.Parent = root
 
 	-- Gare basse de la télécabine : entièrement construite par LiftService (socle, invite « Monter », halle ouverte, modèle Blender).
 	-- Aucun bloc plein ici : il murait l'invite, placée au centre de la gare. Config.gondolaStation ne sert qu'à réserver l'emprise.

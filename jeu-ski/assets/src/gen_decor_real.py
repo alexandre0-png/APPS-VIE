@@ -9,7 +9,7 @@ import bpy, itertools
 from mathutils import Vector
 raw = open(args[0], encoding="utf8").read(); real = json.loads(raw[raw.index("\n[") + 1:])[0]
 files = {}
-for d in ("fbx", "fbx_v2", "fbx_v3", "fbx_v4", "fbx_v5"):
+for d in ("fbx", "fbx_v2", "fbx_v3", "fbx_v4", "fbx_v5", "fbx_equip"):
     p = os.path.join(A, d)
     if os.path.isdir(p):
         for f in os.listdir(p):
@@ -32,6 +32,7 @@ for name in sorted(real):
     lo = [min(b[0][i] for b in alls) for i in range(3)]; hi = [max(b[1][i] for b in alls) for i in range(3)]
     k = ext[1] / (hi[2] - lo[2]); res = {}
     base = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2]]
+    if name.startswith("Equip_"): base = [0, 0, 0]  # équipement : l'origine est le point d'attache, pas le centre de la base ; le pivot importé la suit
     for ax, fn in AXES.items():
         e = 0; miss = 0
         for n, l in rp.items():

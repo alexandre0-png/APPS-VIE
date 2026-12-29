@@ -12,6 +12,7 @@ Les règles du jeu (achats, sauvegarde, saison, courses, bataille, freestyle, re
 - [ ] T3. **Parcours du débutant** (nouveau profil, ou Paramètres > revoir le tutoriel) : suivre la flèche et les panneaux « Débutants » jusqu'au tapis « Le Petit Pas », monter, descendre. Noter chaque endroit où tu hésites. Puis télécabine du village (niveau 3) : entrer dans la gare à pied, invite « Monter » visible à l'intérieur.
 - [ ] T4. Tapis « Le Petit Pas », puis descente d'une verte : le skieur est posé sur la neige, les skis ne s'enfoncent pas.
 - [ ] T5. « Retour au Village », de haut en bas : aucun mur de neige en travers. À gauche, fin de « Sous-Bois » : une berme d'environ 7 studs reste, hors de l'axe.
+- [ ] T5 bis. Accès à pied, skis aux pieds : du village au téléski des Écureuils (sortie ouest, piste de retour, sentier à droite) ; du haut du télésiège des Mélèzes vers l'ouest jusqu'à Panorama, en restant derrière les lignes de départ. Attendu : on avance sans s'arrêter ni sauter ; les ouvertures dans les talus ont l'air naturelles.
 - [ ] T6. Sensation de glisse : freinage, virage serré, caméra. Pour chaque gêne, la table « si tu ressens X, change Y » de `docs/RESSENTI_GLISSE.md`.
 - [ ] T7. Snowpark : ollie sur les 3 tremplins avec une saisie (F) pressée dès l'envol. La saisie affichée est comptée, une descente complète est récompensée.
 - [ ] T8. **Mesure guidée** : Workspace > Attributes > `PerfDebug` (booléen) coché, qualité par défaut, rester immobile au village 2 min 15 s, fenêtre au premier plan. Copier toutes les lignes `[PerfSys]` : elles classent ce qui coûte le plus. Les 14 images/s du premier test avaient été relevées sur la piste d'essai, sans village : elles ne servent pas de référence.
@@ -107,7 +108,7 @@ Les règles du jeu (achats, sauvegarde, saison, courses, bataille, freestyle, re
 - [ ] Boutique > Objets : avec 0 pièce, l'achat est refusé avec un message traduit. Barre de commande serveur : `require(game.ServerScriptService.Economy).grant(game.Players:GetPlayers()[1], "admin_test", { coins = 2000 })`. Acheter un objet : débit, objet possédé, prix en or. Un 2e achat est refusé (« déjà possédé »). Un double-clic ne produit qu'un achat.
 - [ ] Équiper un objet possédé. Un objet de ski ne peut pas aller sur la planche. Après avoir quitté et être revenu, l'équipement est conservé.
 - [ ] Tenues : enregistrer, écraser (confirmation, Annuler), appliquer. 3 emplacements sans Station VIP.
-- [ ] Onglet Premium : 5 cartes avec prix exact (Station VIP 299, Double progression 299, Season Pass 399, Pack Départ 99, Pack Montagne 249) et icônes affichées. « Essayer » montre le clone du personnage qui tourne.
+- [ ] Onglet Premium : 5 cartes avec le même prix que la fenêtre d'achat Roblox (« R$ … » un instant, puis prix réel du compte ; prix de base : Station VIP 299, Double progression 299, Season Pass 399, Pack Départ 99, Pack Montagne 249) et icônes affichées. « Essayer » montre le clone du personnage qui tourne.
 - [ ] Cliquer Acheter sur une carte : la fenêtre Roblox affiche le bon nom et le bon prix. Cliquer **Annuler** : le bouton revient à l'état normal, sans erreur. **Ne pas valider l'achat.**
 - [ ] Historique : liste vide ou entrées existantes, libellé générique pour un produit inconnu, aucune erreur.
 
@@ -257,7 +258,7 @@ Contexte : le jeu a été exécuté en entier dans un émulateur de Roblox sous 
 - [ ] Rapport client : `[Monde] forêt locale (éléments vivants) : trouvé N / attendu ≥ N` avec les deux nombres égaux ou N supérieur (avant correctif : 666 / 675 et `INCOMPLET : forêt locale` à chaque passe).
 - [ ] Dernière ligne des deux blocs : `[Monde] OK`, ou `[Monde] INCOMPLET : aucun élément bloquant (repli procédural actif : modèles de décor …)`. Toute autre catégorie citée après `INCOMPLET :` est un défaut.
 - [ ] Modèles de décor : aucune ligne `[DecorLoader] … échec après 3 tentatives` si les 61 modèles appartiennent au créateur de l'expérience. Si elles apparaissent : `InsertService:LoadAsset` est refusé (droits) ; le jeu reste jouable avec le décor procédural.
-- [ ] Prix : aucune ligne `prix réel … <> configuré … : vente bloquée` (l'émulateur en affiche 4 parce que son prix fictif vaut 99 R$ ; dans Studio elles signifient un vrai écart entre Roblox et `Config/Prices`).
+- [ ] Prix : aucune ligne `prix réel … <> configuré … : vente bloquée` (l'émulateur sans catalogue en affiche une, son prix fictif vaut 99 R$ ; dans Studio elles signifient un vrai écart entre Roblox et `Config/Prices`).
 - [ ] Carte > une piste verte > « Aller au départ », depuis le sommet d'une remontée : le joueur est placé au départ, aucune ligne `[RemoteRouter] RequestGoToStart : gestionnaire en erreur`.
 - [ ] Carte > bouton « retour » de la fiche d'une piste : retour à la liste, aucune erreur rouge (le bouton lisait une variable nil avant correctif).
 - [ ] Remontée « Les Écureuils » (téléski près du village) : invite « Monter », trajet, arrivée en haut ; aucune ligne `[Lifts]` en alerte ; le joueur n'est pas renvoyé en bas.

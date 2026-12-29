@@ -23,6 +23,12 @@ Téléversés (Models, Approved), ids dans `Config/DecorAssets.luau`. Dimensions
 | Pin_Nain | 7,8 × 5,3 × 8,6 | 664 | limite des arbres |
 | Arbre_Mort | 8,8 × 21,2 × 7,5 | 332 | forêt, bois mort |
 | Souche | 3,4 × 2,8 × 3,4 | 148 | pied de forêt, clairières |
+| Boutique_A / Boutique_B | 22,0 × 18,0 × 24,0 | 3 930 / 4 695 | boutiques entre les ruelles et la place (vitrines creuses, enseignes sans texte) |
+| Garderie | 26,0 × 20,0 × 26,0 | 5 547 | jardin d'enfants, front de neige |
+| Remisage_Dameuses | 44,0 × 18,0 × 30,0 | 4 943 | hangar à dameuses, trois portes sectionnelles |
+| Salon_VIP | 69,8 × 47,4 × 52,6 | 5 947 | peau extérieure seule du salon creux de 60 × 30 × 44 (repère `SkinAnchor`, `SwapFade` : le toit plat devient invisible, garde collision et tag Interior) |
+| Gare_Remontee | 18,0 × 17,0 × 22,0 (3 enterrés) | 3 736 | bas et haut des tapis, téléskis et télésièges ; potence d'un seul côté, passage libre de x = -6 au bord droit sous 10 studs |
+Ces six modèles : `assets/src/make_village2.py` (bibliothèques `lib_ski.py`, `bld_lib.py` ; contrôle des passages libres inclus), aperçus `assets/apercu/village2/`.
 Source : `assets/src/make_world2.py` (aperçus `assets/apercu/<nom>.png`). Limites : Rocher_* trop lourds (6,7 k tri) pour du semis dense, utiliser en petit nombre ou décimer ; la neige des rochers a quelques trous ; rien vérifié en jeu.
 Règles de placement attendues (Montagne, `Config/WorldLife.luau`) : quartiers et rues (pas de semis aléatoire), hôtels et restaurants autour de la place, chalets/mazots en périphérie, forêt par altitude/pente avec bosquets et clairières, corridors dégagés le long des pistes et des câbles.
 

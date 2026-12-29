@@ -5,7 +5,8 @@ local HistoryService = {}
 
 local PlayerData
 
--- Entrée de passe (une seule par passe et par joueur). Retour : true si ajoutée.
+-- Entrée de passe (une seule par passe et par joueur). Roblox ne communique pas au serveur le montant payé pour un passe (prix
+-- régionaux, remises) : `robux` est le prix de BASE, marqué estimated, jamais présenté comme le montant payé. Retour : true si ajoutée.
 function HistoryService.recordGamePass(player: Player, key: string, robux: number, passId: number): boolean
 	local ok, added = PlayerData.update(player, "receipts", function(receipts)
 		return PurchaseHistory.record(receipts, "gp:" .. passId, {
@@ -13,6 +14,7 @@ function HistoryService.recordGamePass(player: Player, key: string, robux: numbe
 			kind = "gamepass",
 			key = key,
 			robux = robux,
+			estimated = true,
 			at = os.time(),
 		})
 	end)

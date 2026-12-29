@@ -42,6 +42,12 @@ local DecorModels = {
 		{ name = "Hotel_B", size = { 71, 44.9, 41.1 }, group = "village" },
 		{ name = "Restaurant_Terrasse", size = { 53.5, 28.4, 45.2 }, group = "village" },
 		{ name = "Ecole_Ski", size = { 45.4, 25.2, 36.1 }, group = "village" },
+		{ name = "Boutique_A", size = { 22, 18, 24 }, group = "village" },
+		{ name = "Boutique_B", size = { 22, 18, 24 }, group = "village" },
+		{ name = "Garderie", size = { 26, 20, 26 }, group = "village" },
+		{ name = "Remisage_Dameuses", size = { 44, 18, 30 }, group = "village" },
+		{ name = "Salon_VIP", size = { 69.8, 47.4, 52.6 }, group = "village" }, -- peau extérieure du salon creux de 60 × 30 × 44
+		{ name = "Gare_Remontee", size = { 18, 17, 22 }, group = "station" }, -- dont 3 enterrés (DecorFit.STATION_DEPTH) ; posé par le serveur seul (groupe « lift » = envoyé au client)
 		{ name = "Mazot_A", size = { 18, 16.6, 16.9 }, group = "village" },
 		{ name = "Mazot_B", size = { 15, 16.7, 14.9 }, group = "village" },
 		{ name = "Refuge_Sommet", size = { 54.5, 32, 46.5 }, group = "village" },
@@ -70,6 +76,16 @@ local DecorModels = {
 		{ name = "Shrub_Snow_A", size = { 8, 5, 8 }, group = "vegetation" },
 		{ name = "Shrub_Snow_B", size = { 5, 3, 6 }, group = "vegetation" },
 		{ name = "Log_Fallen", size = { 18, 4, 3 }, group = "vegetation" },
+		-- Équipement du joueur (Config/Equipment : posé sur le personnage par Glisse/EquipmentModels, jamais dans le décor).
+		{ name = "Equip_Baton", size = { 0.43, 2.5, 0.47 }, group = "equip" },
+		{ name = "Equip_Botte", size = { 1.05, 0.55, 1.18 }, group = "equip" },
+		{ name = "Equip_Casque", size = { 1.4, 1.34, 1.58 }, group = "equip" },
+		{ name = "Equip_Cou", size = { 1.08, 0.36, 0.9 }, group = "equip" },
+		{ name = "Equip_Fixation", size = { 0.89, 0.14, 1.08 }, group = "equip" },
+		{ name = "Equip_Masque", size = { 1.43, 0.37, 1.58 }, group = "equip" },
+		{ name = "Equip_Sac", size = { 1.22, 1.46, 0.81 }, group = "equip" },
+		{ name = "Equip_Ski", size = { 0.6, 0.44, 6.2 }, group = "equip" },
+		{ name = "Equip_Snowboard", size = { 6.4, 1.05, 1.89 }, group = "equip" },
 	},
 }
 return DecorModels

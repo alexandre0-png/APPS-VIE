@@ -774,4 +774,37 @@ H.test("jury : saltos (flips) valent plus en difficulté, combo flip + vrille + 
 	H.eq(combo.best.flips, 1)
 end)
 
+H.test("placement différé (parc en cours de chargement) : figures ignorées jusqu'à l'arrivée ; occupé entre-temps = retiré", function()
+	local w = world({ summaries = { ["1"] = summary(6000), ["2"] = summary(5000), ["3"] = summary(4000) } })
+	local late, busy = {}, {}
+	w.deps.isBusy = function(key)
+		return busy[key] == true
+	end
+	w.deps.teleport = function(key, _pos, _lookAt, opts)
+		late[key] = opts
+		return "pending"
+	end
+	w.c = Controller.new(w.deps)
+	for _, k in { "1", "2", "3" } do
+		w.t += 2
+		H.ok(w.c:join(k))
+	end
+	w.run(w.t + cfg.LobbySeconds + 1)
+	local trick = { id = "spin360", name = "360", points = 500, spin = 360, flips = 0, quality = 1, combo = 1, airTime = 1 }
+	H.ok(not w.c:onTrick("1", trick), "figure pendant le chargement : hors concours")
+	H.ok(late["1"].valid())
+	local before = #w.ended
+	late["1"].arrived()
+	H.eq(#w.ended, before + 1, "session ouverte pendant l'attente close")
+	local c = w.c.contests[w.c.byPlayer["1"]]
+	H.eq(c.core.players["1"].runs[1], nil, "son résumé n'est pas compté dans la manche")
+	H.eq(c.placing["1"], nil)
+	busy["2"] = true
+	H.ok(not late["2"].valid(), "monté au télésiège pendant l'attente")
+	late["2"].cancelled()
+	H.eq(w.c.byPlayer["2"], nil, "retiré du concours")
+	late["3"].cancelled()
+	H.ok(w.c.byPlayer["3"] ~= nil, "simple abandon du déplacement : reste inscrit")
+end)
+
 H.finish("freestyle")

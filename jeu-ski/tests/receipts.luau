@@ -174,8 +174,10 @@ H.test("historique : Robux réellement dépensés (CurrencySpent) enregistrés, 
 	local s, shared = fresh()
 	H.eq(s.receipts:process({ PurchaseId = "c1", ProductId = 101, PlayerId = 1, CurrencySpent = 70 }), R.GRANTED)
 	H.eq(shared["u_1"].data.receipts.c1.robux, 70, "prix réellement payé")
+	H.eq(shared["u_1"].data.receipts.c1.estimated, nil, "montant payé connu")
 	H.eq(s.receipts:process(info("c2")), R.GRANTED)
 	H.eq(shared["u_1"].data.receipts.c2.robux, 79, "repli sur Config")
+	H.eq(shared["u_1"].data.receipts.c2.estimated, true, "repli : signalé comme prix de base, pas comme montant payé")
 end)
 
 H.test("achat annulé : aucun appel ProcessReceipt, aucun changement", function()

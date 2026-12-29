@@ -161,15 +161,18 @@ function GamePassService.init(deps)
 		core:forget(player.UserId)
 	end)
 	deps.inventory.setOutfitSlotsProvider(GamePassService.outfitSlots)
-	-- Prix réel : un écart avec Config/Products bloque la vente de ce passe et prévient (le prix affiché doit être exact).
+	-- Prix réel : un écart avec Config/Products (hors prix régional, voir PurchaseGuards) bloque la vente de ce passe et prévient (le prix affiché doit être exact).
 	task.spawn(function()
 		for key, pass in Products.GamePasses do
 			if pass.id ~= 0 then
-				local ok, info = pcall(MarketplaceService.GetProductInfo, MarketplaceService, pass.id, Enum.InfoType.GamePass)
-				local mismatch, real = PurchaseGuards.priceMismatch(pass, if ok then info else nil)
+				local ok, info = pcall(MarketplaceService.GetProductInfoAsync, MarketplaceService, pass.id, Enum.InfoType.GamePass)
+				local mismatch, real, regional = PurchaseGuards.priceMismatch(pass, if ok then info else nil)
 				if mismatch and deps_.blocked then
 					deps_.blocked[key] = true
 					warn(string.format("[GamePass] %s : prix réel %s R$ <> configuré %s R$ : vente bloquée", key, tostring(real), tostring(pass.robux)))
+				elseif regional then
+					-- signalé une fois : si aucun prix régional n'est actif sur le Creator Hub, Config/Products est à corriger
+					print(string.format("[GamePass] %s : prix réel %s R$ sous le prix de base %s R$ (prix régional) : vente ouverte", key, tostring(real), tostring(pass.robux)))
 				end
 			end
 		end

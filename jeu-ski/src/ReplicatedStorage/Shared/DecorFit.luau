@@ -58,12 +58,13 @@ function DecorFit.carrierModel(liftType: string, seats: number): string?
 	return nil
 end
 
--- Modèle de gare basse/haute.
+-- Modèle de gare basse/haute (`liftType` = Config/Lifts.type, `side` = "bottom" ou "top"), nil : abri procédural.
 function DecorFit.stationModel(liftType: string, side: string): string?
-	if liftType == "gondola" and side == "bottom" then
-		return "Gondola_StationBottom" -- gare haute : abri procédural (relief trop incliné, voir DecorLoad.UNUSED)
+	if liftType == "gondola" then
+		-- gare haute : abri procédural (relief trop incliné, voir DecorLoad.UNUSED)
+		return if side == "bottom" then "Gondola_StationBottom" else nil
 	end
-	return nil -- les autres gares restent procédurales tant qu'aucun modèle dédié n'existe
+	return "Gare_Remontee" -- tapis, téléskis, télésièges : abri traversant (18 × 22 studs), le même en bas et en haut
 end
 
 -- Calage d'un modèle sur son repère : rotation en lacet (degrés) et décalage latéral (studs, vers la voie de retour = droite de la ligne).
@@ -83,6 +84,10 @@ local FRONT_FLIP = {
 	"Office_",
 	"Lodge_",
 	"Refuge_",
+	"Boutique_",
+	"Garderie",
+	"Remisage_",
+	"Salon_",
 	"Banc",
 	"RatelierSkis",
 	"BonhommeNeige",
@@ -93,7 +98,12 @@ local FRONT_FLIP = {
 	"Net_Fence",
 }
 
-function DecorFit.placement(modelName: string): { yaw: number, shift: number }
+-- `drop` : profondeur (studs) enterrée du modèle, sa base est posée d'autant sous celle du repère.
+DecorFit.STATION_DEPTH = 3 -- socles de Gare_Remontee : le relief descend jusqu'à 3 studs sous l'emprise (tools/reel/gares_remontees.luau)
+function DecorFit.placement(modelName: string): { yaw: number, shift: number, drop: number? }
+	if modelName == "Gare_Remontee" then
+		return { yaw = 180, shift = 0, drop = DecorFit.STATION_DEPTH }
+	end
 	if string.sub(modelName, 1, 15) == "Gondola_Station" then
 		return { yaw = -90, shift = 4 }
 	end

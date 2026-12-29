@@ -28,9 +28,11 @@ function PerfKit.beyond(on: boolean, dist: number, limit: number, band: number):
 	return if on then dist > limit - band else dist > limit
 end
 
--- Plafonds de la forêt pour une qualité. `mobile` borne en plus par les plafonds mobiles de WorldLife.Forest ; q4 ne dépasse jamais les valeurs historiques.
-function PerfKit.forestCaps(budget: any, quality: any, mobile: boolean, worldForest: any): any
-	local src = budget.Forest[PerfKit.clampQuality(quality)]
+-- Plafonds de la forêt pour une qualité. `soft` : version allégée (ForestSoft, premier cran automatique) si elle existe. `mobile` borne en plus par les plafonds mobiles de WorldLife.Forest ; q4 ne dépasse jamais les valeurs historiques.
+function PerfKit.forestCaps(budget: any, quality: any, mobile: boolean, worldForest: any, soft: boolean?): any
+	local q = PerfKit.clampQuality(quality)
+	-- mobile : les qualités 3 et 4 y ont les mêmes plafonds, le palier de la 4 n'y allégerait presque rien
+	local src = (if soft then budget.ForestSoft[if mobile then math.min(q, 3) else q] else nil) or budget.Forest[q]
 	local caps = table.clone(src)
 	caps.radius = math.min(src.radius, worldForest.radius.pc)
 	caps.maxItems = math.min(src.maxItems, worldForest.maxItems.pc)
@@ -40,6 +42,15 @@ function PerfKit.forestCaps(budget: any, quality: any, mobile: boolean, worldFor
 		caps.density = math.min(caps.density, worldForest.mobileQuality)
 	end
 	return caps
+end
+
+-- Élément gardé à cette qualité ? `draw` (0..1) : tirage déterministe sur sa position. Le sous-bois peut être plus éclairci que les arbres (`under`).
+function PerfKit.keepItem(caps: any, model: string, draw: number): boolean
+	local density = caps.density
+	if caps.under and string.sub(model, 1, 5) ~= "Tree_" then
+		density = math.min(density, caps.under)
+	end
+	return density >= 1 or draw < density
 end
 
 -- Configuration de LOD au format attendu par ForestPlan.modelFor (cfg.lod, cfg.hasLod).
@@ -187,14 +198,15 @@ function PerfKit.gateStep(gate: any, dt: number, world: any): boolean
 end
 
 -- Adaptation automatique de la qualité.
--- État : cap (qualité effective maximale), decor (limite du décor, toujours <= cap), base (réglage du joueur).
--- Échelle de baisse : décor base → 1, puis qualité base → 1. autoFrame est appelé à chaque image avec dt ; renvoie (événement, cap, decor).
+-- État : cap (qualité effective maximale), decor (limite du décor, toujours <= cap), soft (forêt allégée au niveau du joueur), base (son réglage).
+-- Échelle de baisse : forêt allégée, décor base → 1, puis qualité base → 1. autoFrame est appelé à chaque image avec dt ; renvoie (événement, cap, decor).
 function PerfKit.newAuto(cfg: any, base: number): any
 	return {
 		cfg = cfg,
 		base = PerfKit.clampQuality(base),
 		cap = PerfKit.clampQuality(base),
 		decor = PerfKit.clampQuality(base),
+		soft = false, -- vrai seulement quand decor == base : premier cran de baisse
 		noLowerUntil = 0,
 		t = 0,
 		acc = 0,
@@ -247,6 +259,7 @@ function PerfKit.autoSetBase(state: any, base: number): number
 	else
 		state.cap, state.decor = math.min(state.cap, b), math.min(state.decor, b)
 	end
+	state.soft = false
 	state.lastChange = state.t
 	state.noLowerUntil = state.t + (state.cfg.manualGraceSec or 0)
 	state.samples = {}
@@ -279,8 +292,11 @@ function PerfKit.autoFrame(state: any, dt: number, paused: boolean): (string?, n
 		local w, enough = windowFps(state, cfg.windowSec)
 		local p10 = PerfKit.percentile(w, 0.1)
 		if enough and p10 and p10 < cfg.lowFps then
-			if state.decor > cfg.minQuality then
+			if state.decor == state.base and state.decor > cfg.minQuality and not state.soft then
+				state.soft = true -- premier cran : la forêt perd du détail, presque pas d'arbres
+			elseif state.decor > cfg.minQuality then
 				state.decor -= 1 -- le décor d'abord : ombres du soleil et post-effets intacts
+				state.soft = false
 			else
 				state.cap -= 1
 			end
@@ -297,14 +313,17 @@ function PerfKit.autoFrame(state: any, dt: number, paused: boolean): (string?, n
 		end
 	end
 	-- remontée : stable depuis raiseAfterSec, hors blocage, p10 sur toute la période >= seuil
-	if (state.cap < state.base or state.decor < state.cap) and state.t - state.lastChange >= cfg.raiseAfterSec and state.t >= state.noRaiseUntil then
+	if (state.cap < state.base or state.decor < state.cap or state.soft) and state.t - state.lastChange >= cfg.raiseAfterSec and state.t >= state.noRaiseUntil then
 		local w, enough = windowFps(state, cfg.raiseAfterSec)
 		local p10 = PerfKit.percentile(w, 0.1)
 		if enough and p10 and p10 >= cfg.raiseFps then
 			if state.cap < state.base then
 				state.cap += 1 -- ombres et post-effets reviennent en premier
+			elseif state.soft then
+				state.soft = false
 			else
 				state.decor += 1
+				state.soft = state.decor == state.base -- retour par le même palier
 			end
 			state.lastChange = state.t
 			state.raised = true

@@ -38,8 +38,8 @@ return {
 		pisteHalfWidth = 32,
 		playableHalfWidth = 44,
 		sideBank = 3,
-		ridgeHeight = 30,
-		ridgeRamp = 14,
+		ridgeHeight = 16,
+		ridgeRamp = 36,
 		outOfBounds = "respawnLastCheckpoint",
 	},
 

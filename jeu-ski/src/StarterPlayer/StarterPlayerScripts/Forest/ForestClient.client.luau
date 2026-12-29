@@ -276,10 +276,7 @@ local frameDt = 1 / 60 -- durée lissée d'une image
 local lastModelAt = 0 -- dernière arrivée d'un modèle dans ReplicatedStorage.DecorModels
 
 local function keepItem(it: any): boolean
-	if caps.density >= 1 then
-		return true
-	end
-	return ForestPlan.noise(it.x, it.z, 5, 777) < caps.density -- amincissement déterministe (même sous-ensemble pour tous les appareils de même qualité)
+	return PerfKit.keepItem(caps, it.model, ForestPlan.noise(it.x, it.z, 5, 777)) -- amincissement déterministe (même sous-ensemble pour tous les appareils de même qualité)
 end
 
 -- Plan complet d'un bloc : le calcul rend la main dès que le temps de l'image est écoulé, à l'intérieur même d'un sous-bloc.
@@ -489,8 +486,8 @@ end
 -- Qualité : recalcule les plafonds. Densité changée : les blocs deviennent « d'une ancienne génération » et sont refaits un par un, plus proches
 -- d'abord ; les autres seuils (LOD, ombres) sont appliqués arbre par arbre. Les plans, complets, restent valables.
 local function applyQuality()
-	local newCaps = PerfKit.forestCaps(PerfBudget, currentQuality(), mobile, F)
-	if caps ~= nil and caps.density ~= newCaps.density then
+	local newCaps = PerfKit.forestCaps(PerfBudget, currentQuality(), mobile, F, player:GetAttribute("Ski_DecorSoft") == true)
+	if caps ~= nil and (caps.density ~= newCaps.density or caps.under ~= newCaps.under) then
 		planGen += 1
 	end
 	capsGen += 1
@@ -500,6 +497,7 @@ end
 applyQuality()
 player:GetAttributeChangedSignal("Ski_Quality"):Connect(applyQuality)
 player:GetAttributeChangedSignal("Ski_DecorCap"):Connect(applyQuality)
+player:GetAttributeChangedSignal("Ski_DecorSoft"):Connect(applyQuality)
 
 -- Modèles arrivés APRÈS la construction d'un bloc (DecorLoader les charge pendant que le joueur est déjà là) : chaque arrivée relance le
 -- contrôle des repères procéduraux, remplacés un par un par leur modèle.

@@ -39,7 +39,11 @@ function MountainBuilder.applyVariants(): number
 	if TerrainConfig.UseVariants == false then
 		return 0 -- coupe-circuit (textures refusées en jeu publié : aplat sans texture)
 	end
-	for name, variant in pairs(TerrainConfig.Variants) do
+	local wanted = table.clone(TerrainConfig.Variants)
+	for name, variant in pairs(TerrainConfig.PartVariants or {}) do
+		wanted[name] = variant
+	end
+	for name, variant in pairs(wanted) do
 		local ok = pcall(function()
 			local material = (Enum.Material :: any)[name]
 			if MaterialService:GetMaterialVariant(material, variant) then

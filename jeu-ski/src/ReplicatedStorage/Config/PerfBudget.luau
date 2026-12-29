@@ -14,6 +14,15 @@ PerfBudget.Forest = {
 	[4] = { radius = 900, maxItems = 1700, maxTris = 900000, maxLod0 = 120, lod1 = 100, lod2 = 150, density = 1, shadowDist = 80 },
 }
 
+-- Premier cran de l'adaptation automatique, avant de descendre d'une qualité : les arbres restent, en variante légère plus tôt et sans ombre ; le
+-- sous-bois (buissons, souches, rochers, jeunes plants : un tiers des triangles) est éclairci par `under`, seuls les arbres les plus lointains
+-- disparaissent. Sans ce cran, passer de 3 à 2 retirait d'un coup 70 % des arbres. Jamais choisi par le joueur. Chiffres : docs/PERF.md.
+PerfBudget.ForestSoft = {
+	[2] = { radius = 410, maxItems = 450, maxTris = 160000, maxLod0 = 6, lod1 = 25, lod2 = 60, density = 0.5, under = 0.4, shadowDist = 0 },
+	[3] = { radius = 530, maxItems = 900, maxTris = 300000, maxLod0 = 12, lod1 = 35, lod2 = 70, density = 1, under = 0.42, shadowDist = 0 },
+	[4] = { radius = 780, maxItems = 1700, maxTris = 600000, maxLod0 = 30, lod1 = 50, lod2 = 90, density = 1, under = 0.5, shadowDist = 0 },
+}
+
 -- Temps par image (ms) du calcul et de la création d'un bloc : part de la durée de l'image, bornée. Avant : un sous-bloc entier (11 à 56 ms) dans
 -- une image. fill : premier remplissage et bloc sous les pieds du joueur (téléportation), rien d'autre à montrer. build : en jeu, assez pour suivre
 -- une descente à 100 studs/s. idle : plan des blocs voisins préparé d'avance quand il n'y a rien à construire. refresh : variantes des arbres posés.
@@ -69,6 +78,8 @@ PerfBudget.Tris = {
 	Bosquet_A = 5816,
 	Bosquet_B = 7162,
 	Bosquet_C = 4490,
+	Boutique_A = 3930,
+	Boutique_B = 4695,
 	Buches = 592,
 	CanonNeige = 288,
 	Carpet_Belt = 1064,
@@ -83,6 +94,8 @@ PerfBudget.Tris = {
 	Dragline_Plate = 628,
 	Ecole_Ski = 4052,
 	Fontaine = 808,
+	Garderie = 5547,
+	Gare_Remontee = 3736,
 	Gondola_Cabin = 2792,
 	Gondola_Cabin_LOD1 = 748,
 	Gondola_StationBottom = 3128,
@@ -105,10 +118,12 @@ PerfBudget.Tris = {
 	Pylon_Lift_B_LOD1 = 516,
 	RatelierSkis = 444,
 	Refuge_Sommet = 2628,
+	Remisage_Dameuses = 4943,
 	Restaurant_Terrasse = 3095,
 	Rocher_A = 6731,
 	Rocher_B = 6794,
 	Rocher_C = 6636,
+	Salon_VIP = 5947,
 	Sapling_Spruce = 1384,
 	Sapling_Spruce_LOD1 = 528,
 	Sapling_Spruce_LOD2 = 290,
@@ -152,6 +167,16 @@ PerfBudget.Tris = {
 	Tree_Spruce_F = 5415,
 	Tree_Spruce_F_LOD1 = 1692,
 	Tree_Spruce_F_LOD2 = 294,
+	-- équipement du joueur (ski : un seul ; la paire compte double)
+	Equip_Baton = 632,
+	Equip_Botte = 516,
+	Equip_Casque = 1454,
+	Equip_Cou = 504,
+	Equip_Fixation = 396,
+	Equip_Masque = 436,
+	Equip_Sac = 680,
+	Equip_Ski = 1080,
+	Equip_Snowboard = 1732,
 }
 PerfBudget.DefaultTris = { mesh = 1500, mesh_lod1 = 500, mesh_lod2 = 250, part = 12 } -- 12 = un pavé
 
@@ -176,7 +201,8 @@ PerfBudget.Marks = {
 }
 
 -- Adaptation automatique de la qualité (AutoQuality). Deux limites, abaissées dans cet ordre quand le p10 des fps passe sous `lowFps`
--- pendant `windowSec` : d'abord le DÉCOR (attribut Ski_DecorCap : forêt, porteurs, pylônes, traces, particules), cran par cran jusqu'à 1 ;
+-- pendant `windowSec` : d'abord la forêt ALLÉGÉE (attribut Ski_DecorSoft, ForestSoft : le premier cran ne se voit presque pas), puis le
+-- DÉCOR (attribut Ski_DecorCap : forêt, porteurs, pylônes, traces, particules), cran par cran jusqu'à 1 ;
 -- ensuite seulement la qualité générale (Ski_AutoCap : ombres du soleil, post-effets). Remontée dans l'ordre inverse, un cran après
 -- `raiseAfterSec` stables (p10 >= raiseFps), avec un temps de blocage doublé quand une baisse annule une remontée (anti-oscillation).
 PerfBudget.Auto = {

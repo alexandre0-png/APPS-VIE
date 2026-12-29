@@ -163,3 +163,16 @@ mêmes boîtes (seuls Tree_Pine_A_LOD1/_LOD2 changent : ils prennent enfin la ta
 - Hors-piste au-delà de 12 studs du bord : bosses jusqu'à 30° locaux. Terrain atteignable à ski, non validé en jeu (chutes, décollages).
 - Glace vive (au-dessus de 560 studs, pente > 34°, terrain libre) : glisse « glacée » là où il y avait de la roche. Zone marginale.
 - Les textures privées doivent être autorisées pour l'expérience ; aucun moyen de le détecter par script.
+
+## Équipement du joueur (2026-12-29)
+
+Skis, planche, bâtons, casque, masque, sac, tour de cou, plaques de fixation et bottes R6 : modèles Blender `Equip_*`
+(`assets/src/make_equipement.py`, `assets/fbx_equip/`), 1 à 4 pièces, 396 à 1 732 triangles. Posés par `Glisse/EquipmentModels` à la place
+exacte du pavé d'origine, qui reste affiché tant que le modèle n'est pas chargé ou s'il échoue (`Config/Equipment`).
+
+- Le pivot d'un modèle importé est son **origine Blender** (relevé réel) : semelle du ski, centre de la tête, pointe du bâton. Ce n'est le
+  centre de la base que pour les modèles de décor, dont l'origine y est placée.
+- Seule la pièce `Coque` prend la couleur de l'objet équipé (attribut `EquipTeinte`). Vernis : `SmoothPlastic` + `Ski_Peinture` +
+  `Reflectance` 0,12 ; carres `Metal` + `Ski_Acier` ; écran du masque `Glass` à 0,45.
+- Mesure sur un vrai serveur : `tools/reel/equipement.py`. Repli et arrivée tardive : campagne `equipement`. Rendus :
+  `assets/apercu/equipement/` (Blender, pas des captures du jeu).

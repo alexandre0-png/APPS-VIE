@@ -21,6 +21,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local StarterPlayer = game:GetService("StarterPlayer")
 local UserInputService = game:GetService("UserInputService")
 local HapticService: any = nil
 pcall(function()
@@ -79,6 +80,7 @@ GlisseEffects.use(Feedback)
 local GlisseAudio = require(here:WaitForChild("GlisseAudio"))
 local Runtime = require(here:WaitForChild("GlisseRuntime"))
 local TrickSystem = require(here:WaitForChild("TrickSystem"))
+local PlayerControls = require(here:WaitForChild("PlayerControls")) :: any
 local Controllers = {
 	ski = require(here:WaitForChild("SkiController")),
 	snowboard = require(here:WaitForChild("SnowboardController")),
@@ -143,12 +145,13 @@ local budget = glisseBudget() -- relu par applyQuality (changement de qualité),
 -- Vibration de la manette : grand moteur = chocs, petit moteur = texture de carre et de dérapage (GlisseFeedback.haptic).
 -- Seulement si la manette est la dernière entrée utilisée (pas de vibration d'une manette posée pendant qu'on joue au clavier).
 local padActive = false
+local touchActive = false -- dernière entrée = écran tactile (téléphone, tablette)
 local function notePad(kind: any)
 	local name = if typeof(kind) == "EnumItem" then kind.Name else ""
 	if string.sub(name, 1, 7) == "Gamepad" then
-		padActive = true
+		padActive, touchActive = true, false
 	elseif name == "Keyboard" or name == "Touch" or string.sub(name, 1, 11) == "MouseButton" then
-		padActive = false
+		padActive, touchActive = false, name == "Touch"
 	end
 end
 pcall(function()
@@ -169,6 +172,26 @@ local function setMotors(large: number, small: number)
 	if ok or large > 0 or small > 0 then
 		hapticOn = large > 0 or small > 0
 	end
+end
+-- Téléphone : HapticService ne connaît que les manettes ; un HapticEffect bref (GameplayCollision) marque les chocs (réception
+-- forte, chute). La texture continue de la carre reste réservée à la manette. Créé au premier choc ; refusé : jamais retenté.
+local phoneEffect: any = nil
+local phoneBroken = false
+local function phoneShock()
+	if phoneBroken then
+		return
+	end
+	local ok = pcall(function()
+		if phoneEffect == nil then
+			local e = Instance.new("HapticEffect")
+			e.Name = "GlisseChoc"
+			e.Type = Enum.HapticEffectType.GameplayCollision
+			e.Parent = Workspace
+			phoneEffect = e
+		end
+		phoneEffect:Play()
+	end)
+	phoneBroken = not ok
 end
 local function stopHaptics()
 	hapticMem.large, hapticMem.small, hapticMem.sentLarge, hapticMem.sentSmall = 0, 0, 0, 0
@@ -321,23 +344,18 @@ task.spawn(function()
 	end
 end)
 
-local pmControls: any = nil -- mis en cache : aucune attente dans la boucle de physique après le premier appel
-local function playerModuleControls(enable: boolean)
-	if pmControls == nil then
-		local ok, pm = pcall(function()
-			return require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule", 5) :: any)
-		end)
-		pmControls = if ok and pm then pm:GetControls() else nil
-	end
-	local c = pmControls
-	if c then
-		if enable then
-			c:Enable()
-		else
-			c:Disable()
-		end
-	end
-end
+-- Contrôles de marche de Roblox : résolus une seule fois, ici, hors de la boucle de physique (voir PlayerControls).
+local walkControls = PlayerControls.new({
+	starterPlayer = StarterPlayer,
+	playerScripts = function(): Instance?
+		return player:FindFirstChild("PlayerScripts")
+	end,
+	load = require :: any,
+	spawn = task.spawn,
+	wait = task.wait,
+	warn = warn,
+})
+walkControls:start()
 
 -- Liste d'exclusion des rayons : tous les personnages (rafraîchie régulièrement).
 local function characterList(): { Instance }
@@ -465,7 +483,7 @@ local function mountRide()
 			track:Stop(0.1)
 		end
 	end
-	playerModuleControls(false)
+	walkControls:set(false)
 	-- force anti-gravité : la simulation Roblox n'ajoute pas de chute entre deux pas du contrôleur
 	local att = Instance.new("Attachment")
 	att.Name = "GlisseAntiGravAtt"
@@ -501,7 +519,7 @@ local function restoreWalk(s: any)
 	if animate and animate:IsA("LocalScript") then
 		animate.Enabled = true
 	end
-	playerModuleControls(true)
+	walkControls:set(true)
 end
 
 local function unmountRide(toWalk: boolean)
@@ -1163,6 +1181,9 @@ RunService.PreSimulation:Connect(function(dt: number)
 		end
 		s.audio:event(e)
 		Feedback.hapticEvent(hapticMem, LinkConfig.feedback, e)
+		if touchActive and settings.cameraShake and not settings.reduceEffects and Feedback.phoneShock(hapticMem, LinkConfig.feedback, e, now) then
+			phoneShock()
+		end
 		Runtime.events:fire(e, st)
 	end
 	-- vibration : coupée avec les secousses de caméra (accessibilité) ou la réduction d'effets ; ordres à cadence bornée

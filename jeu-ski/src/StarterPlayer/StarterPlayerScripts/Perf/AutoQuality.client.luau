@@ -1,7 +1,8 @@
 --!strict
 -- Perf/AutoQuality : adapte la qualité EFFECTIVE au matériel, sans toucher au réglage enregistré du joueur.
 -- La mesure ne commence qu'à la fin du chargement (terrain prêt, écran de chargement fermé, modèles arrivés : PerfKit.gateStep, attente
--- bornée) puis 15 s plus tard. Si le p10 des fps reste sous 24 pendant 10 s, une limite baisse d'un cran : d'abord le décor
+-- bornée) puis 15 s plus tard. Si le p10 des fps reste sous 24 pendant 10 s, une limite baisse d'un cran : d'abord une forêt allégée au même
+-- niveau (Ski_DecorSoft : détail et ombres des arbres, presque aucun arbre en moins), puis le décor
 -- (Ski_DecorCap : forêt, porteurs, pylônes, traces, particules), puis seulement la qualité générale (Ski_AutoCap : ombres, post-effets).
 -- Remontée d'un cran après 60 s stables (p10 >= 33), blocage doublé quand une baisse annule une remontée (pas d'oscillation).
 -- Logique pure et testée sous Lune : Shared/PerfKit (tests/perf_client.luau, tests/perf_rendu.luau). Le réglage du joueur (Ski_QualityBase)
@@ -61,6 +62,7 @@ gate.t = os.clock() - startedAt
 
 local function publish()
 	player:SetAttribute("Ski_DecorCap", state.decor)
+	player:SetAttribute("Ski_DecorSoft", state.soft)
 	player:SetAttribute("Ski_AutoCap", state.cap)
 end
 publish()
@@ -115,7 +117,7 @@ RunService.Heartbeat:Connect(function(dt)
 			noticeCount += 1
 			player:SetAttribute("Ski_AutoQualityNotice", (if event == "down" then "down:" else "up:") .. noticeCount)
 		end
-		print(string.format("[AutoQuality] %s -> qualité %d, décor %d (réglage du joueur %d)", event, cap, decor, state.base))
+		print(string.format("[AutoQuality] %s -> qualité %d, décor %d%s (réglage du joueur %d)", event, cap, decor, if state.soft then " allégé" else "", state.base))
 	end
 	Probe.stop("autoquality", t0)
 end)

@@ -88,6 +88,9 @@ function Service.init(deps)
 		},
 		positionOf = function(key)
 			local player = playersByKey[key]
+			if player and Teleport.isPending(player) then
+				return nil -- arène en cours de chargement : l'ancienne position ne compte pas
+			end
 			local root = player and rootOf(player)
 			return root and root.Position or nil
 		end,
@@ -121,11 +124,12 @@ function Service.init(deps)
 			local result = workspace:Raycast(from, to - from, rayParams)
 			return result and result.Position or nil
 		end,
-		respawn = function(key, pos)
+		respawn = function(key, pos, opts)
 			local player = playersByKey[key]
 			if player then
-				Teleport.to(antiExploit, player, pos, nil, "battle_spawn")
+				return Teleport.to(antiExploit, player, pos, nil, "battle_spawn", opts)
 			end
+			return false
 		end,
 		progression = progression or {
 			reportPlan = function()

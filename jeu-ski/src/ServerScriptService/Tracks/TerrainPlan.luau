@@ -54,6 +54,19 @@ local function cellNoise(ix: number, iz: number): number
 	return n / 4294967295
 end
 
+-- Même tirage, par plaques de quelques cellules (bruit de valeur au pas de 5 cellules, bords irréguliers) : la roche affleure en bancs,
+-- pas en damier. Résultat étalé sur [0,1) pour garder la proportion de roche voulue par la pente.
+local function patchNoise(ix: number, iz: number): number
+	local fx, fz = ix / 5, iz / 5
+	local x0, z0 = math.floor(fx), math.floor(fz)
+	local u, v = fx - x0, fz - z0
+	u, v = u * u * (3 - 2 * u), v * v * (3 - 2 * v)
+	local a, b = cellNoise(x0, z0), cellNoise(x0 + 1, z0)
+	local c, d = cellNoise(x0, z0 + 1), cellNoise(x0 + 1, z0 + 1)
+	local n = (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v
+	return math.clamp((n * 0.85 + cellNoise(ix, iz) * 0.15 - 0.5) * 1.5 + 0.5, 0, 0.9999)
+end
+
 -- Matériau de surface d'une colonne selon sa pente (degrés) : neige jusqu'à ~38°, roche qui perce la neige entre 38° et 52°
 -- (probabilité croissante, tirage déterministe par cellule), roche franche au-delà, ardoise sur les parois > 62°.
 -- « GroomA »/« GroomB » = piste damée (deux passes de dameuse alternées) ; la roche ne perce jamais une piste damée.
@@ -95,7 +108,7 @@ function TerrainPlan.shade(base: string, slopeDeg: number, ix: number, iz: numbe
 		return if slopeDeg > slateFrom then "Slate" else "Rock"
 	elseif slopeDeg > rockStart then
 		local p = (slopeDeg - rockStart) / (rockFull - rockStart)
-		if cellNoise(ix, iz) < p then
+		if (if rules then patchNoise(ix, iz) else cellNoise(ix, iz)) < p then
 			if free then
 				local pick = cellNoise(ix + 7919, iz + 104729) -- second tirage indépendant : nature du sol nu
 				local alt = ctx.altitude or 0
