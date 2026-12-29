@@ -158,6 +158,16 @@ return {
 			ctx:run(3)
 			local c1 = sample(a.peer)
 			local g = grew(c0, c1, 6)
+			-- animations terminées mais pas encore ramassées (Lune ne permet pas de forcer le ramasse-miettes) : on laisse du temps et on
+			-- recompte, trois fois au plus. Une vraie fuite ne redescend jamais.
+			for _ = 1, 3 do
+				if #g == 0 then
+					break
+				end
+				ctx:run(15)
+				c1 = sample(a.peer)
+				g = grew(c0, c1, 6)
+			end
 			-- « retenues » dépend du moment où le ramasse-miettes passe : seul un écart net compte (≥ 60 = plus d'un écran entier retenu)
 			for i = #g, 1, -1 do
 				if string.sub(g[i], 1, 4) == "held" and c1.held - c0.held < 60 then
