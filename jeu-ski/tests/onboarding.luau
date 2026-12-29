@@ -120,8 +120,8 @@ H.test("chemin du débutant : du point d'apparition au pied du tapis, hors bâti
 		end
 	end
 	print(("  chemin : %.0f studs, pente max %.0f° en %s"):format(GuideModel.new(pts).total, math.deg(math.atan(worst)), where))
-	-- le pire point est le talus latéral de 3 studs au bord de la zone jouable de la Veillée (géométrie exacte de la piste)
-	H.ok(worst <= math.tan(math.rad(40)), "pente " .. worst)
+	-- la bordure de la Veillée est ouverte par le sentier (World.paths, `open`) : plus de talus de 39° (détail : tests/acces_pied.luau)
+	H.ok(worst <= math.tan(math.rad(15)), "pente " .. worst)
 end)
 
 H.test("haut du tapis : la piste du Petit Pas est joignable à pied (plus de mur de 9 studs : au plus le talus latéral de 3 studs)", function()
@@ -132,7 +132,7 @@ H.test("haut du tapis : la piste du Petit Pas est joignable à pied (plus de mur
 			access = path
 		end
 	end
-	H.ok(access ~= nil and access.ground == true, "accès haut")
+	H.ok(access ~= nil and access.ground == true and access.open == true, "accès haut")
 	local top, start = Lifts.get("tapis_petitpas").top, trackOf("verte_petitpas").trace[2]
 	local pts = { top }
 	for _, p in access.points do
@@ -146,7 +146,7 @@ H.test("haut du tapis : la piste du Petit Pas est joignable à pied (plus de mur
 		for s = 0, length, 4 do
 			local x, z = a.x + (b.x - a.x) * s / length, a.z + (b.z - a.z) * s / length
 			local h = WorldField.heightAt(entries, x, z) :: number
-			H.ok(prev == nil or (h - prev) / 4 <= math.tan(math.rad(40)), ("montée en %.0f,%.0f"):format(x, z))
+			H.ok(prev == nil or (h - prev) / 4 <= math.tan(math.rad(20)), ("montée en %.0f,%.0f"):format(x, z)) -- hors sentier : bordure de 3 studs
 			prev = h
 		end
 	end
