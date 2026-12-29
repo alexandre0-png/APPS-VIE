@@ -89,7 +89,7 @@ return {
 			{ id = "box1", kind = "box", s = 196, lateral = 9, length = 8, width = 4, topHeight = 1.1 },
 			{ id = "rail2", kind = "rail", s = 285, lateral = 9, length = 12, width = 0.6, topHeight = 1.1 },
 			{ id = "rail3", kind = "rail", s = 315, lateral = -9, length = 12, width = 0.6, topHeight = 1.1 },
-			{ id = "box2", kind = "box", s = 408, lateral = 0, length = 8, width = 4, topHeight = 1.1 },
+			{ id = "box2", kind = "box", s = 408, lateral = 9, length = 8, width = 4, topHeight = 1.1 }, -- hors de l’axe : au centre, on la percutait de face en sortant du 3e tremplin
 			{ id = "rail4", kind = "rail", s = 482, lateral = 8, length = 14, width = 0.6, topHeight = 1.1 },
 		},
 	},
