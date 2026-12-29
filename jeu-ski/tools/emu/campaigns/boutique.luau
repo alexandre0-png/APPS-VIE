@@ -92,7 +92,18 @@ return {
 			local menu = ui(a, nil)
 			ctx:step("écran boutique construit", menu ~= nil)
 			ctx:step("onglet Objets : bouton d'achat en pièces présent", menu and ctx:findGui(a, "Buy_ski_allmountain", menu) ~= nil)
+			mk.ms.cfg.catalog[Products.GamePasses.double_progress.id].regional = 149 -- prix régional d'Alice (vu de son client seulement)
 			ui(a, "premium")
+			local function priceText(key: string): any
+				local card = menu and ctx:findGui(a, "Product_" .. key, menu)
+				local label = card and ctx:findGui(a, "Price", card)
+				return label and P(label).Text
+			end
+			ctx:step(
+				"prix régional affiché (149), prix de base ailleurs (299)",
+				priceText("double_progress") == "R$ 149" and priceText("station_vip") == "R$ 299",
+				("%s / %s"):format(tostring(priceText("double_progress")), tostring(priceText("station_vip")))
+			)
 			for _, key in { "station_vip", "double_progress", "season_pass_premium", "starter", "mountain" } do
 				local btn = menu and ctx:findGui(a, "Buy_" .. key, menu)
 				ctx:step("onglet Premium : bouton du produit « " .. key .. " »", btn ~= nil and P(btn).Active ~= false)
@@ -677,7 +688,12 @@ return {
 					sorted = false
 				end
 			end
-			ctx:step("Robux de chaque ligne = prix payé", okPrices)
+			ctx:step("Robux de chaque ligne = prix payé (produits) ou prix de base (passes)", okPrices)
+			local okEst = true
+			for _, h in hist do
+				okEst = okEst and h.estimated == (h.kind == "gamepass")
+			end
+			ctx:step("passes signalés « prix de base », produits « montant payé »", okEst)
 			ctx:step("plus récent d'abord", sorted)
 			local okS, state = B.invoke(ctx, a, "ProductsState")
 			ctx:step(

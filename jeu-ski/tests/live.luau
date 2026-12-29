@@ -227,7 +227,6 @@ local function loadLive(opts)
 	}
 	local stores = {}
 	local env = {
-		Enum = { DataStoreRequestType = { SetIncrementSortedAsync = "set", GetSortedAsync = "get" } },
 		game = {
 			BindToClose = function() end,
 			GetService = function(_, name)
@@ -293,7 +292,17 @@ local function loadLive(opts)
 		script = {
 			LiveCore = node(Core),
 			LiveBoardStore = node(BoardStore),
-			Parent = { Progression = { Access = node(require("../src/ServerScriptService/Progression/Access")) } },
+			Parent = {
+				DataStoreBudget = node({
+					orderedWrite = function()
+						return 100
+					end,
+					takeList = function()
+						return true
+					end,
+				}),
+				Progression = { Access = node(require("../src/ServerScriptService/Progression/Access")) },
+			},
 		},
 		require = function(n)
 			return n.__mod

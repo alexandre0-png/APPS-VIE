@@ -1,6 +1,9 @@
 -- DataStoreAdapter : enveloppe DataStoreService pour PlayerDataCore (Roblox uniquement).
 -- Attend un budget de requêtes disponible avant UpdateAsync (évite la file d'attente et les rejets).
 local DataStoreService = game:GetService("DataStoreService")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local Budget = require(ServerScriptService.DataStoreBudget)
 
 local Adapter = {}
 Adapter.__index = Adapter
@@ -12,7 +15,7 @@ end
 
 local function waitForBudget(maxWait: number)
 	local waited = 0
-	while DataStoreService:GetRequestBudgetForRequestType(Enum.DataStoreRequestType.UpdateAsync) < 1 and waited < maxWait do
+	while Budget.update() < 1 and waited < maxWait do
 		task.wait(0.5)
 		waited += 0.5
 	end

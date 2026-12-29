@@ -65,7 +65,7 @@ H.test("Teleport : uniquement via AntiExploit.reposition, raison valide partout"
 	end
 	local calls = 0
 	for path, src in files do
-		for reason in string.gmatch(src, 'Teleport%.to%([^\n]-,%s*"([%w_]+)"%s*%)') do
+		for reason in string.gmatch(src, 'return Teleport%.to%([^\n]-,%s*"([%w_]+)"%s*[,%)]') do
 			calls += 1
 			H.ok(valid[reason], path .. " : raison inconnue " .. reason)
 		end

@@ -5,7 +5,7 @@
 --   modules = { BattleCore, ProjectilePool, Ballistics, ZoneControl, Matchmaker, Geometry, BattleRewards, RewardBridge },
 --   positionOf(key) -> position serveur | nil, levelOf(key) -> number, discipline(key) -> string?,
 --   send(key, remoteName, payload), playerOf(key), raycast(a, b) -> point | nil,
---   activity? = Competitions/Activity (exclusion mutuelle course/bataille/freestyle), respawn(key, pos), setInMatch(key, bool) (attribut de personnage InMatch pour AntiExploit), progression = { reportPlan } }
+--   activity? = Competitions/Activity (exclusion mutuelle course/bataille/freestyle), respawn(key, pos, { valid }), setInMatch(key, bool) (attribut de personnage InMatch pour AntiExploit), progression = { reportPlan } }
 
 local Controller = {}
 Controller.__index = Controller
@@ -173,6 +173,15 @@ local function spawnFor(m, key)
 	return list[((m.spawnIndex - 1) % #list) + 1]
 end
 
+-- Apparition différée possible (arène en cours de chargement chez le client) : elle ne vaut que si CE match continue pour CE joueur.
+local function respawn(self, m, key: string, pos)
+	self.d.respawn(key, pos, {
+		valid = function()
+			return self.matches[m.id] == m and self.byPlayer[key] == m.id
+		end,
+	})
+end
+
 local function createMatch(self, mode: string, group, now: number)
 	local M = self.d.modules
 	self.counter += 1
@@ -212,7 +221,7 @@ local function createMatch(self, mode: string, group, now: number)
 	for _, k in group do
 		local pos = spawnFor(m, k)
 		if pos then
-			self.d.respawn(k, pos)
+			respawn(self, m, k, pos)
 		end
 		self.d.send(k, "BattleState", { phase = "countdown", matchId = id, mode = mode, goAt = core.goAt, team = core.players[k].team })
 	end
@@ -408,7 +417,7 @@ function Controller:tick(now: number)
 					if m.recovery and p and p.alive and p.connected and m.core.phase == "running" and m.recovery:step(k, pos, now) then
 						local spawn = spawnFor(m, k)
 						if spawn then
-							self.d.respawn(k, spawn)
+							respawn(self, m, k, spawn)
 							self.d.send(k, "BattleEvent", { type = "recovered", player = k })
 						end
 					end
@@ -432,14 +441,14 @@ function Controller:tick(now: number)
 					for _, k in m.core.order do
 						local pos = spawnFor(m, k)
 						if pos and m.core.players[k].connected then
-							self.d.respawn(k, pos)
+							respawn(self, m, k, pos)
 						end
 					end
 				end
 				if ev.type == "respawn" then
 					local pos = spawnFor(m, ev.player)
 					if pos then
-						self.d.respawn(ev.player, pos)
+						respawn(self, m, ev.player, pos)
 					end
 				end
 				if ev.type ~= "impact" or ev.reason ~= "expired" then

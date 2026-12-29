@@ -5,7 +5,7 @@
 --
 -- deps = { now, cfg = Config/Competitions.Freestyle, bridgeCfg, minRunSeconds, modules = { ContestCore },
 --   api = { setContestHandler(player, fn?), endSession(player), getLive(player) } (FreestyleApi), send(key, remote, payload),
---   contentKey? (GlisseConfig.freestyle.contentKey), canEnter?(key, trackId), isBusy?(key), playerOf(key), teleport(key, pos, lookAt?), progression = { reportPlan }, boards? = GlobalBoards }
+--   contentKey? (GlisseConfig.freestyle.contentKey), canEnter?(key, trackId), isBusy?(key), playerOf(key), teleport(key, pos, lookAt?, { valid, arrived, cancelled }?) -> "pending" si différé, progression = { reportPlan }, boards? = GlobalBoards }
 
 local Controller = {}
 Controller.__index = Controller
@@ -129,16 +129,21 @@ end
 
 -- Termine toute session de freestyle en cours AVANT la téléportation de départ de manche : les figures du lobby, de
 -- l'entracte ou du placement ne comptent pas (le résumé reçu pendant le vidage est ignoré).
-local function flush(self, c)
-	c.flushing = true
-	for _, k in c.core.order do
-		local p = c.core.players[k]
-		local player = self.d.playerOf(k)
-		if p.connected and player then
-			pcall(self.d.api.endSession, player)
-		end
+local function flushOne(self, c, k: string)
+	local p = c.core.players[k]
+	local player = self.d.playerOf(k)
+	if p and p.connected and player then
+		local was = c.flushing
+		c.flushing = true
+		pcall(self.d.api.endSession, player)
+		c.flushing = was
 	end
-	c.flushing = false
+end
+
+local function flush(self, c)
+	for _, k in c.core.order do
+		flushOne(self, c, k)
+	end
 end
 
 local function place(self, c)
@@ -153,7 +158,22 @@ local function place(self, c)
 			if self.d.isBusy and self.d.isBusy(k) then
 				self:leave(k)
 			else
-				self.d.teleport(k, spawns[((i - 1) % #spawns) + 1], nil)
+				local state = self.d.teleport(k, spawns[((i - 1) % #spawns) + 1], nil, {
+					valid = function()
+						return self.contests[c.id] == c and self.byPlayer[k] == c.id and not (self.d.isBusy and self.d.isBusy(k))
+					end,
+					arrived = function()
+						c.placing[k] = nil
+						flushOne(self, c, k) -- figures faites pendant le chargement du parc : hors concours
+					end,
+					cancelled = function()
+						c.placing[k] = nil
+						if self.byPlayer[k] == c.id and self.d.isBusy and self.d.isBusy(k) then
+							self:leave(k)
+						end
+					end,
+				})
+				c.placing[k] = if state == "pending" then true else nil
 			end
 		end
 	end
@@ -211,7 +231,7 @@ function Controller:join(key: any)
 		end
 		self.counter += 1
 		local id = string.format("f%d_%d", self.counter, math.floor(now))
-		c = { id = id, zone = zone, startsAt = now + self.d.cfg.LobbySeconds, joinedAt = {}, core = self.d.modules.ContestCore.new(self.d.cfg, id) }
+		c = { id = id, zone = zone, startsAt = now + self.d.cfg.LobbySeconds, joinedAt = {}, placing = {}, core = self.d.modules.ContestCore.new(self.d.cfg, id) }
 		local J = self.d.modules.Jury
 		if J and self.d.cfg.Jury then
 			c.jury = J.new(self.d.cfg.Jury)
@@ -287,7 +307,7 @@ function Controller:onTrick(key: string, trick: any)
 		return false
 	end
 	local p = c.core.players[key]
-	if not p or not p.connected then
+	if not p or not p.connected or c.placing[key] then
 		return false
 	end
 	return c.jury:add(key, c.core.round, trick)

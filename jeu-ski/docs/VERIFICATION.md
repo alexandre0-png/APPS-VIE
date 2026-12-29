@@ -153,3 +153,9 @@ Quatre audits (nouveau joueur, fluidité, économie, textes), quatre lots de cor
 
 ### Vrais serveurs Roblox (2026-12-29)
 Version 31, code b965167. Exécuté sur de vrais serveurs Roblox (Open Cloud) : chargement des 90 modèles, construction du monde entier, relief des 18 pistes, trajets à pied, 334 modules, squelettes R15 et R6, 35 sons ; détail et défauts corrigés : `docs/EXECUTION-REELLE.md` §0. Exécuté dans le conteneur : 159 contrôles, 21 campagnes d'émulation (peripheriques, decor, remontees, debut, pistes_1 et vie rejouées sur l'état final). Non testé : image, fluidité, physique et glisse réelles, rendu des animations (Studio).
+
+### Changements du moteur Roblox (2026-12-29, non publié)
+Prix régionaux lus côté client et garde serveur adaptée, `TextChatService`, contrôles de marche résolus une fois hors de la physique (`Glisse/PlayerControls`), zone de destination chargée avant chaque téléportation de compétition et d'apparition (`Competitions/Teleport`, au plus 3 s, sans bloquer la manche), verrou souris coupé (Maj = figure), budgets DataStore par les nouveaux types (`DataStoreBudget`), vibration du téléphone (`HapticEffect`). `PlayerScriptsUseInputActionSystem` et `UseFixedSimulation` = Disabled.
+**Choix** : `StreamingIntegrityMode` reste à sa valeur par défaut. À 125 studs/s, les 256 studs garantis représentent 2 s d'avance : un réseau mobile lent suffirait à déclencher une pause en pleine descente, chrono serveur en marche. Le chargement préalable couvre le vrai cas à risque (téléportation).
+**Tests** : `tests/moteur_2026.luau`, compléments dans `controllers`, `freestyle`, `glisse_client_start`, `boutique_ui`, `receipts`, `purchase_authority`.
+**NON vérifié (Studio ou appareil requis)** : prix régional réel d'un compte, vibration d'un vrai téléphone, durée réelle de `RequestStreamAroundAsync`, valeurs réelles des nouveaux budgets.

@@ -145,6 +145,9 @@ function RaceService.init(deps)
 		end,
 		positionOf = function(key)
 			local player = playersByKey[key]
+			if player and Teleport.isPending(player) then
+				return nil -- ligne de départ en cours de chargement : l'ancienne position n'est pas un faux départ
+			end
 			local root = player and rootOf(player)
 			return root and root.Position or nil
 		end,
@@ -185,11 +188,12 @@ function RaceService.init(deps)
 				character:SetAttribute("InRace", if value then true else nil)
 			end
 		end,
-		teleport = function(key, pos, lookAt)
+		teleport = function(key, pos, lookAt, opts)
 			local player = playersByKey[key]
 			if player then
-				Teleport.to(deps.antiExploit, player, pos, lookAt, "race_start")
+				return Teleport.to(deps.antiExploit, player, pos, lookAt, "race_start", opts)
 			end
+			return false
 		end,
 		send = function(key, remote, payload)
 			local player = playersByKey[key]
@@ -267,11 +271,12 @@ function RaceService.init(deps)
 				local character = player and player.Character
 				return character ~= nil and (character:GetAttribute(Limits.InMatchAttribute) == true or character:GetAttribute("OnLift") == true)
 			end,
-			teleport = function(key, pos, lookAt)
+			teleport = function(key, pos, lookAt, opts)
 				local player = playersByKey[key]
 				if player then
-					Teleport.to(deps.antiExploit, player, pos, lookAt, "contest_place")
+					return Teleport.to(deps.antiExploit, player, pos, lookAt, "contest_place", opts)
 				end
+				return false
 			end,
 			progression = progression or {
 				reportPlan = function()

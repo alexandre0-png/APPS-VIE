@@ -2695,6 +2695,15 @@ return function(E)
 		return inputOf(rawget(self, "_peer")).haptics.motors[motor.Name] or 0
 	end
 
+	-- HapticEffect : effet bref ou en boucle (téléphone, manette). Compté dans peer.input.haptics.effects.
+	local HE = impl("HapticEffect")
+	function HE.Play(self)
+		clientOnly(self, "Play")
+		local h = inputOf(rawget(self, "_peer")).haptics
+		h.effects = (h.effects or 0) + 1
+	end
+	function HE.Stop(_self) end
+
 	local CAS = impl("ContextActionService")
 	local function bind(self, name, fn, touch, priority, ...)
 		clientOnly(self, "BindAction")

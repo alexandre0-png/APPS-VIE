@@ -466,6 +466,7 @@ local function boot(opts)
 		RunService = RunService,
 		Workspace = Workspace,
 		UserInputService = UIS,
+		StarterPlayer = newInstance("StarterPlayer", "StarterPlayer"),
 		HapticService = HapticService,
 		GuiService = GuiService,
 		SoundService = SoundService,
@@ -1135,6 +1136,29 @@ H.test("personnage sans Motor6D « Root » (R6, rig incomplet) : l'inclinaison d
 	local lean, rays = turn({ attrs = { Ski_Quality = 4 } })
 	H.ok(leanR15 > 30, "R15 : le corps s'incline en virage (" .. leanR15 .. "°)")
 	H.ok(lean > 0.7 * leanR15 and rays <= raysR15 + 1, string.format("sans moteur Root : inclinaison %.1f° (R15 : %.1f°), %.1f rayons par image (R15 : %.1f)", lean, leanR15, rays, raysR15))
+end)
+
+H.test("téléphone : chute de haut = un HapticEffect joué ; clavier, manette ou secousses coupées = aucun", function()
+	local function effectsAfterDrop(opts, input)
+		local w = boot(opts)
+		w.setLastInput(input)
+		w.frames(30)
+		local dest = w.root.CFrame + Vector3.new(0, 60, 0)
+		w.root.CFrame = dest
+		w.remote("PositionCorrected").OnClientEvent:Fire(dest, "server")
+		w.frames(240)
+		local n = 0
+		for _, inst in w.all do
+			if inst.ClassName == "HapticEffect" and inst.IsPlaying then
+				n += 1
+			end
+		end
+		return n
+	end
+	H.eq(effectsAfterDrop({}, Enum.UserInputType.Touch), 1)
+	H.eq(effectsAfterDrop({}, Enum.UserInputType.Keyboard), 0)
+	H.eq(effectsAfterDrop({ pad = true }, Enum.UserInputType.Gamepad1), 0)
+	H.eq(effectsAfterDrop({ attrs = { Ski_CameraShake = false } }, Enum.UserInputType.Touch), 0)
 end)
 
 H.finish("glisse_client_start")

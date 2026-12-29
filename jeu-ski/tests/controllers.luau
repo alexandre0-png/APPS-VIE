@@ -835,4 +835,38 @@ H.test("attribut InRace : posé au départ propre de chaque coureur, retiré à 
 	H.eq(w.inRace["1"], false, "arrivée / fin de course")
 end)
 
+H.test("départ différé (ligne en cours de chargement) : pas de faux départ depuis l'ancienne position ; valide seulement pour CETTE course", function()
+	local w = world()
+	local late = {}
+	w.deps.teleport = function(key, pos, _lookAt, opts)
+		late[key] = { pos = pos, opts = opts }
+		w.positions[key] = nil -- Teleport.isPending : aucune position tant que la ligne se charge
+		return "pending"
+	end
+	w.c:join("1", "fixture", "classic")
+	w.t += 2
+	w.c:join("2", "fixture", "classic")
+	w.positions["1"], w.positions["2"] = v(4000, 0, 0), v(4000, 0, 0)
+	w.run(w.t + F.cfg.LobbySeconds, 0.1)
+	local race = w.c:raceOf("1")
+	H.ok(late["1"].opts.valid() and late["2"].opts.valid(), "valide pendant le compte à rebours")
+	w.run(race.core.goAt - F.cfg.CountdownSeconds + Competitions.Teleport.MaxWaitSeconds, 0.1) -- pire cas
+	for _, k in { "1", "2" } do
+		w.positions[k] = v(4000, 0, 0) -- le client renvoie encore son ancienne position (latence)
+		late[k].opts.arrived()
+	end
+	w.run(w.t + 0.5, 0.1)
+	for _, k in { "1", "2" } do
+		w.positions[k] = late[k].pos
+	end
+	w.run(w.t + F.cfg.CountdownSeconds, 0.1)
+	for _, k in { "1", "2" } do
+		H.eq(race.core:runner(k).falseStart, false)
+		H.eq(race.core:runner(k).implausible, 0)
+	end
+	H.ok(not late["1"].opts.valid(), "course lancée : un déplacement encore en attente ne vaut plus")
+	w.c:leave("2")
+	H.ok(not late["2"].opts.valid(), "joueur parti")
+end)
+
 H.finish("controllers")

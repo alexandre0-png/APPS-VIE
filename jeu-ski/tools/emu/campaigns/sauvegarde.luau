@@ -263,12 +263,12 @@ return {
 		ctx:section("budget", "Budget DataStore épuisé puis latence forte : écritures retardées, jamais perdues", function()
 			ctx:fire(b, "SetLanguage", "de")
 			ctx:run(0.5)
-			ds:setBudget("UpdateAsync", 0, true) -- plus aucune écriture possible, budget gelé
+			ds:setBudget("StandardWrite", 0, true) -- plus aucune écriture possible, budget gelé
 			ctx:expectWarning("DataStore request was added to queue")
 			ctx:expectWarning("tentative")
 			ctx:expectWarning("heartbeat")
-			local budget = ds:budget("UpdateAsync")
-			ctx:step("GetRequestBudgetForRequestType(UpdateAsync) = 0", budget == 0, budget)
+			local budget = ds:budget("StandardWrite")
+			ctx:step("GetRequestBudgetForRequestType(StandardWrite) = 0", budget == 0, budget)
 			B.wait(ctx, 70)
 			local stats = ds:stats()
 			ctx:step(

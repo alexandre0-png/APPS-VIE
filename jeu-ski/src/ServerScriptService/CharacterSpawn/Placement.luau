@@ -12,6 +12,7 @@ local Village = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("V
 local Placement = {}
 
 local LIFT = 4 -- studs au-dessus du point d'apparition (le personnage se pose, sans traverser la place)
+local STREAM_TIMEOUT = 5 -- s : au-delà, déplacement quand même
 
 -- Point d'apparition cible : la SpawnLocation taguée si elle existe, sinon la formule de Config/Village (même point que VillageBuilder).
 function Placement.target(): Vector3
@@ -39,6 +40,17 @@ function Placement.place(player: Player, antiExploit: any?): boolean
 		return false
 	end
 	local cf = CFrame.new(Placement.target())
+	-- Le village est chargé chez le client AVANT le déplacement (sinon il y arrive au-dessus d'un sol absent). Le personnage est
+	-- immobilisé pendant ce temps : apparu dans le vide, il tomberait sous le plancher de destruction. Fil propre au joueur.
+	local wasAnchored = root.Anchored
+	root.Anchored = true
+	pcall(function()
+		player:RequestStreamAroundAsync(cf.Position, STREAM_TIMEOUT)
+	end)
+	root.Anchored = wasAnchored
+	if player.Parent == nil or player.Character ~= character or root.Parent == nil then
+		return false -- parti ou réapparu pendant le chargement : la nouvelle apparition a son propre placement
+	end
 	local moved = false
 	if antiExploit and type(antiExploit.reposition) == "function" then
 		local ok, res = pcall(antiExploit.reposition, player, cf, "spawn")
@@ -47,9 +59,6 @@ function Placement.place(player: Player, antiExploit: any?): boolean
 	if not moved then
 		character:PivotTo(cf)
 	end
-	pcall(function()
-		player:RequestStreamAroundAsync(cf.Position, 5) -- le village est chargé côté client avant que le joueur ne le voie
-	end)
 	print(("[Monde] joueur %d replacé au village (apparu en %.0f, %.0f, %.0f)"):format(player.UserId, pos.X, pos.Y, pos.Z))
 	return true
 end
