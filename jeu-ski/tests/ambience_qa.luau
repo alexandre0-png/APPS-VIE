@@ -1278,8 +1278,14 @@ H.test("PERF.md : le tableau des ambiances correspond aux valeurs calculées dep
 	local md = fs.readFile("docs/PERF.md")
 	local storm = { snowFactor = 1, cloudFactor = 1, windIntensity = 1, windDirection = 0, fogFactor = Config.Weather.FogRange[2], clearing = 0, storm = 1, halo = 1 }
 	local rows = {}
+	local inTable = false -- d'autres tableaux de PERF.md commencent aussi par « | 2 (… » : seul celui des ambiances est lu
 	for line in string.gmatch(md, "[^\n]+") do
-		local q = string.match(line, "^| (%d) %(")
+		if string.find(line, "| Qualité | Flocons", 1, true) == 1 then
+			inTable = true
+		elseif string.sub(line, 1, 1) ~= "|" then
+			inTable = false
+		end
+		local q = inTable and string.match(line, "^| (%d) %(")
 		if q then
 			local cells = {}
 			for cell in string.gmatch(line, "| ([^|]+)") do

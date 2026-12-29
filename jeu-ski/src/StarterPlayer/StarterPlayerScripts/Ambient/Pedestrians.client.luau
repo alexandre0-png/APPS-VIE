@@ -11,6 +11,7 @@ local Config = ReplicatedStorage:WaitForChild("Config")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AmbientKit = require(Shared:WaitForChild("AmbientKit")) :: any
 local Probe = require(Shared:WaitForChild("PerfProbe")) :: any
+local GearDress = require(Shared:WaitForChild("GearDress")) :: any
 local PedestrianKit = require(Shared:WaitForChild("PedestrianKit")) :: any
 local NpcSkierKit = require(Shared:WaitForChild("NpcSkierKit")) :: any
 local VillageKit = require(Shared:WaitForChild("VillageKit")) :: any
@@ -34,7 +35,7 @@ folder.Name = "PedestriansLocal"
 folder:SetAttribute("Planned", #defs) -- lu par World/WorldAuditClient
 folder.Parent = Workspace
 
-type Ped = { def: any, model: Model, parts: { BasePart }, doll: any? }
+type Ped = { def: any, model: Model, parts: { BasePart }, doll: any?, head: { any }? }
 local alive: { [string]: Ped } = {}
 local current: { [string]: boolean } = {}
 
@@ -75,8 +76,17 @@ local function build(def: any, rigged: boolean): Ped
 		doll.ctl:play("walk")
 		doll.ctl:update(def.phase * 10, doll.pose) -- déphasage
 		model.PrimaryPart = doll.parts[1]
+		-- un passant sur deux revient des pistes : casque et masque des joueurs, qui suivent la tête
+		local head = {}
+		if def.colorIndex % 2 == 0 then
+			head = GearDress.headgear(model, Color3.fromRGB(c[1], c[2], c[3]))
+		end
+		local parts = table.clone(doll.parts)
+		for _, piece in ipairs(head) do
+			table.insert(parts, piece.part)
+		end
 		model.Parent = folder
-		return { def = def, model = model, parts = doll.parts, doll = doll }
+		return { def = def, model = model, parts = parts, doll = doll, head = head }
 	end
 	local body = newPart(model, Vector3.new(1.6, 2.6, 1), Color3.fromRGB(c[1], c[2], c[3]), nil)
 	local head = newPart(model, Vector3.new(1.1, 1.1, 1.1), Color3.fromRGB(230, 190, 160), Enum.PartType.Ball)
@@ -100,6 +110,7 @@ local function place(ped: Ped, t: number, vis: number, dt: number)
 	if ped.doll then
 		ped.doll.ctl:play(if st.walking then "walk" else "idle")
 		ped.doll:update(dt, CFrame.new(pos + Vector3.new(0, 3, 0)) * CFrame.Angles(0, yaw, 0))
+		GearDress.follow(ped.head or {}, ped.doll.parts[GearDress.HEAD].CFrame)
 		for _, p in ipairs(ped.parts) do
 			p.Transparency = 1 - vis
 		end

@@ -29,6 +29,12 @@ function AnimDoll.new(model: Model, graph: any, colors: any): any
 		local name = Rig.PART[j]
 		p.Color = if name == "Head" or string.find(name, "Hand") then (colors.skin or SKIN) elseif string.find(name, "Leg") or string.find(name, "Foot") then colors.legs else colors.suit
 		p.Material = Enum.Material.Fabric
+		if name == "Head" or string.find(name, "Arm") or string.find(name, "Leg") then
+			-- membres et tête arrondis (maillage intégré au moteur, aucun téléchargement) : plus de pavés à angles vifs
+			local round = Instance.new("SpecialMesh")
+			round.MeshType = Enum.MeshType.Head
+			round.Parent = p
+		end
 		p.Parent = model
 		parts[j] = p
 	end

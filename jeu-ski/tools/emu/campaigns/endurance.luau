@@ -66,8 +66,10 @@ local function grew(a, b, tol: number)
 	for k, v in b.roots do
 		local d = v - (a.roots[k] or 0)
 		-- 6 % : la forêt et les piquets locaux dépendent du sens d'arrivée (hystérésis des blocs), pas une fuite
-		-- skieurs figurants : 0 à 12 selon l'heure du serveur, plafonnés à 60 pièces (Config/WorldLife)
-		local figurants = string.find(k, "NpcSkiersLocal", 1, true) ~= nil and v <= 60
+		-- skieurs figurants : 0 à 12 selon l'heure du serveur, 6 poupées habillées au plus × ~40 pièces (AnimConfig.Npc, Shared/GearDress)
+		local figurants = string.find(k, "NpcSkiersLocal", 1, true) ~= nil and v <= 300
+		-- passants : la foule présente autour du joueur change avec l'heure ; plafonnée (WorldLife.Pedestrians.maxActive), casque compris
+		figurants = figurants or (string.find(k, "PedestriansLocal", 1, true) ~= nil and v <= 300)
 		if d > tol and d > (a.roots[k] or 0) * 0.06 and not figurants then
 			table.insert(out, ("racine %s %d → %d"):format(k, a.roots[k] or 0, v))
 		end

@@ -19,6 +19,15 @@ Les règles du jeu (achats, sauvegarde, saison, courses, bataille, freestyle, re
 - [ ] T9. Test > Appareil, téléphone en paysage 800×360 puis portrait 390×844 : nom et distance lisibles à côté de la flèche, « Recommencer » et « À pied » hors du bouton Saut, aucun texte coupé dans les 10 écrans du menu.
 - [ ] T10. **Animations : premier passage réel sur un avatar R15** (avant, elles ne pouvaient pas s'appliquer). Emotes, virages, saut et chute vus de l'extérieur : genoux pliés, bras et bâtons actifs, aucun membre plié à l'envers, retour normal à la marche.
 
+**Ajouts du 2026-12-29 (réalisme), à regarder pendant le même test :**
+- [ ] Sapins de près : aiguilles découpées, aucun rectangle visible autour des rameaux, pas de scintillement en reculant.
+- [ ] Skis, planche, bâtons, casque et masque : posés au bon endroit sur le personnage, dans la couleur de l'objet équipé. En snowboard, les deux pieds sont sur les fixations. À ski, les bâtons pointent vers l'arrière.
+- [ ] Figurants : skieurs avec casque et skis, membres arrondis ; un passant sur deux porte un casque. Aucun casque flottant.
+- [ ] Départ et arrivée de piste : portique acier avec le nom de la piste ; panneaux de géant aux passages.
+- [ ] Bords de piste : pente douce, aucun mur de neige, la neige n'entre dans aucun bâtiment du village.
+- [ ] Village de nuit : guirlandes et fenêtres allumées ; éteintes le jour.
+- [ ] À pied depuis la place : rejoindre chaque remontée sans être bloqué.
+
 ## Prérequis (avant d'ouvrir Studio)
 - [ ] **Place publiée** : la version à tester est publiée sur la place 89525919353800 (univers 10785783231). Ouvrir ensuite la place depuis Studio, onglet Mes jeux, et non le fichier `.rbxl` local : sans place publiée, ni DataStore ni LoadAsset.
 - [ ] **« Studio Access to API Services » activé** : Accueil > Paramètres du jeu > Sécurité > « Enable Studio Access to API Services » sur On, puis Enregistrer. Sinon Output affiche `[PlayerData] API DataStore inaccessibles dans Studio : stockage en mémoire, RIEN N'EST SAUVEGARDÉ.`
