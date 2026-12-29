@@ -46,7 +46,7 @@ Expérience « jeu-neige » : univers **10785783231**, place **89525919353800**.
   C'est fait quand : le Creator Hub ne bloque plus l'étape concernée.
 
 - [ ] **6. Icône et vignettes de l'expérience, description.**
-  Où : Creator Hub > jeu-neige > Paramètres > Informations de base (nom, description), puis Icône et Vignettes. Textes prêts en 6 langues : `docs/FICHE-PUBLICATION.md`. Images prêtes, provisoires : icône `assets/art/game_icon.png` (512×512), vignettes `assets/art/thumbs/hero_day.png`, `hero_sunset.png`, `hero_night.png` (1920×1080). Ce sont des rendus Blender sans skieur : avant l'ouverture au public, les remplacer par 3 captures faites dans Studio (un skieur de près en virage, un saut au snowpark, la bataille de boules de neige).
+  Où : Creator Hub > jeu-neige > Paramètres > Informations de base (nom, description), puis Icône et Vignettes. Textes prêts en 6 langues : `docs/FICHE-PUBLICATION.md`. Images prêtes : icône `assets/art/game_icon.png` (512×512), vignettes `assets/art/thumbs/descente.png`, `saut.png`, `village.png` (1920×1080). Ce sont des rendus Blender du monde réel du jeu avec les vrais modèles, pas des captures : après le test Studio, tu peux les remplacer par de vraies captures.
   C'est fait quand : la page de l'expérience sur roblox.com montre l'icône, au moins une vignette et la description.
 
 - [ ] **7. Décider quand ouvrir l'expérience au public, après le test Studio.**

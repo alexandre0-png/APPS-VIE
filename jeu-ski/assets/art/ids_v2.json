@@ -1,0 +1,42 @@
+{
+ "loading_bg": {
+  "id": "78374909194786",
+  "mod": "Approved",
+  "err": null
+ },
+ "home_bg": {
+  "id": "88203789604273",
+  "mod": "Approved",
+  "err": null
+ },
+ "game_icon": {
+  "id": "99176378213650",
+  "mod": "Approved",
+  "err": null
+ },
+ "banner_missions": {
+  "id": "100913091235397",
+  "mod": "Approved",
+  "err": null
+ },
+ "banner_events": {
+  "id": "96487995541870",
+  "mod": "Approved",
+  "err": null
+ },
+ "banner_season": {
+  "id": "127505186755803",
+  "mod": "Approved",
+  "err": null
+ },
+ "banner_shop": {
+  "id": "109386493361365",
+  "mod": "Approved",
+  "err": null
+ },
+ "banner_boards": {
+  "id": "87928415351795",
+  "mod": "Approved",
+  "err": null
+ }
+}

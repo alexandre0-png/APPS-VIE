@@ -1,7 +1,7 @@
 # Téléverse ui/*.png comme Images (Open Cloud). Écrit ui/ids.json {nom: {id, mod, err}}. Relançable (saute les déjà faits).
 import json, os, subprocess, time, sys
 OWNER = "11905484366"; D = os.path.join(os.path.dirname(__file__), "..", "art")
-def curl(a): return subprocess.run(["curl", "-sS"] + a, capture_output=True, text=True).stdout
+def curl(a): return subprocess.run(["curl", "-sS", "-H", "x-api-key: proxy"] + a, capture_output=True, text=True).stdout
 names = sorted(f[:-4] for f in os.listdir(D) if f.endswith(".png"))
 ids_path = os.path.join(D, "ids.json"); res = json.load(open(ids_path)) if os.path.exists(ids_path) else {}
 ops = {}

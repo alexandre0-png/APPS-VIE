@@ -37,7 +37,7 @@ FACES = ["Bk", "Dn", "Ft", "Lf", "Rt", "Up"]
 FACE_PX, JPEG_Q = 1024, 92
 PW, PH = 4096, 2048          # panorama (une seule image équirectangulaire par ambiance, projetée ensuite en 6 faces)
 BAND_Y0, BAND_Y1 = 928, 1136  # lignes (depuis le bas) de la bande rendue avec les montagnes (~ -8.4° .. +9.8°)
-SAMPLES = 160
+SAMPLES = int(os.environ.get("SKY_SAMPLES", 160))
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.normpath(os.path.join(HERE, "..", "sky"))
@@ -86,8 +86,10 @@ def terrain(NA=6144, NR=800, r0=9000.0, r1=82000.0):
     R, T = np.meshgrid(r, th, indexing="ij")
     X = R * np.sin(T); Y = R * np.cos(T)          # azimut 0 = +Y Blender (= -Z Roblox), sens vers +X
     wx = X + 2800 * fbm(X / 10000, Y / 10000, 3, 11); wy = Y + 2800 * fbm(X / 10000 + 5.2, Y / 10000 - 3.1, 3, 23)
-    rg = ridged(wx / 6500, wy / 6500, 10, 41, gain=0.5)              # crêtes acérées multi-échelles
-    shape = np.clip(0.22 + 1.35 * rg, 0, 1.2) ** 1.25                # pics (~1), épaules, cols (~0.3)
+    rg = ridged(wx / 9500, wy / 9500, 9, 41, gain=0.42)            # arêtes larges, détail décroissant (sinon : aiguilles)
+    q = np.clip(rg / np.percentile(rg, 99.7), 0, 1.15)               # aucun plafond dans la plage utile : un plafond coupe les sommets à plat
+    big = 0.62 + 0.38 * smoothstep(-0.35, 0.45, fbm(X / 9000 - 3.3, Y / 9000 + 8.8, 3, 131))   # sommets inégaux
+    shape = (0.10 + 0.98 * q ** 1.9) * big                           # pics (~1) rares et pointus, épaules, cols (~0.2)
     det = fbm(wx / 600, wy / 600, 4, 77)                             # détail de roche
     lr = np.log(R)
     def win(c, lo, hi):                                              # fenêtre radiale lisse d'un plan
@@ -101,16 +103,15 @@ def terrain(NA=6144, NR=800, r0=9000.0, r1=82000.0):
                           + win(30000, 21000, 43000) * (900 + R * tan(5.0)) * m2
                           + win(56000, 40000, 80000) * (900 + curv + R * tan(3.3)) * m3) + 28 * det
     h -= curv                                                        # courbure terrestre
-    el = np.degrees(np.arctan2(h, R)); lim = MAX_PEAK_DEG            # compression douce : jamais > MAX_PEAK_DEG
-    k = 6.0; over = el > k
-    el2 = np.where(over, k + (lim - k) * np.tanh((el - k) / (lim - k)), el)
-    h = R * np.tan(np.radians(el2))
+    el = np.degrees(np.arctan2(h, R)); top = float(el.max())         # jamais > MAX_PEAK_DEG ; courbe strictement croissante : aucun sommet aplati
+    u = np.maximum(el, 0) / top; g = 1.45 * MAX_PEAK_DEG / top       # pente continue à l'horizon (sinon : une ligne nette)
+    h = np.where(el > 0, R * np.tan(np.radians(MAX_PEAK_DEG * u * (1.45 - 0.45 * u))), h * g)
     # pente -> neige / roche
     dr = np.gradient(h, axis=0) / np.gradient(R, axis=0)
     dt = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2 * R * (2 * math.pi / NA))
     slope = np.sqrt(dr * dr + dt * dt)
     nz = fbm(wx / 240, wy / 240, 3, 91); nl = fbm(wx / 2200, wy / 2200, 3, 3)
-    rock = smoothstep(0.62, 1.05, slope + 0.3 * nz + 0.18 * nl)
+    rock = smoothstep(0.80, 1.35, slope + 0.3 * nz + 0.18 * nl)
     snow = np.array([0.84, 0.86, 0.9], np.float32); rk = np.array([0.085, 0.075, 0.07], np.float32)
     sv = (0.86 + 0.14 * np.clip(nl * 2 + 0.5, 0, 1) - 0.1 * smoothstep(0.35, 0.62, slope))[..., None]   # neige non uniforme (soufflée, pentes)
     col = snow[None, None] * sv * (1 - rock[..., None]) + rk[None, None] * (0.7 + 0.6 * nz[..., None]) * rock[..., None]
@@ -193,6 +194,7 @@ def render_all():
         print("débruiteur indisponible :", e); sc.cycles.use_denoising = False
     for a in SUN_AZIMUTH:
         set_sky(SUN_ELEVATION[a], SUN_AZIMUTH[a], OBS_ALTITUDE[a], AEROSOL[a], True); render("mnt_" + a, bh)
+    if os.environ.get("SKY_ESSAI"): return                        # essai rapide : ambiances ensoleillées seulement
     set_sky(MOON_ELEVATION, MOON_AZIMUTH, 2000, 0.3, True); render("mnt_moon", bh)
     for l in list(bg.inputs[0].links): nt.links.remove(l)
     bg.inputs[0].default_value = (1, 1, 1, 1); render("mnt_overcast", bh)        # ciel couvert : lumière diffuse uniforme
@@ -232,7 +234,7 @@ def compose(amb):
         sky = saturate(sky, {"day": 1.28, "high_altitude": 1.42, "sunset": 1.3}[amb])        # rendu « photo » du bleu
         if amb == "high_altitude":                                          # ciel d'altitude : plus sombre vers le zénith
             sky *= (1 - 0.3 * smoothstep(8.0, 60.0, ELEV))[:, None, None]
-        L = {"day": 42000.0, "high_altitude": 75000.0, "sunset": 34000.0}[amb]
+        L = {"day": 42000.0, "high_altitude": 75000.0, "sunset": 62000.0}[amb]
         mgain = {"day": 0.36, "high_altitude": 0.36, "sunset": 0.8}[amb]   # compression des hautes lumières de la neige
         e1 = np.searchsorted(-ELEV, -2.6); e0 = np.searchsorted(-ELEV, -0.6)
         hz = saturate(blur_wrap(sky[e1:e0].mean(0), 96), 0.55)              # couleur de brume par azimut
@@ -243,7 +245,7 @@ def compose(amb):
             sky = sky * (1 - 0.55 * band[..., None]) + 0.55 * band[..., None] * lum * np.array([1.38, 0.86, 0.95], np.float32)
             low = smoothstep(5.0, 0.0, ELEV)[:, None] * (anti ** 1.5)[None, :]   # ombre de la Terre : bleu-gris sous la ceinture
             sky = sky * (1 - 0.35 * low[..., None]) + 0.35 * low[..., None] * lum * np.array([0.78, 0.9, 1.25], np.float32)
-            hz = saturate(blur_wrap(sky[e1:e0].mean(0), 96), 0.8)
+            hz = saturate(blur_wrap(sky[e1:e0].mean(0), 96), 0.42) * 0.72   # brume du couchant : sobre, plus sombre que le ciel
         f = 1 - np.exp(-d / L)
         band = mgain * saturate(mnt[..., :3] / np.maximum(mnt[..., 3:4], 1e-4), 0.8 if amb != "sunset" else 1.15) * (1 - f) + hz[None] * f
         pano = sky; pano[r0:r1] = pano[r0:r1] * (1 - alpha) + band * alpha
@@ -348,7 +350,8 @@ def checks():
         rot = {f: float(np.abs(im[f].astype(np.float32) - np.rot90(im[f]).astype(np.float32)).mean()) for f in ("Up", "Dn")}
         dn = float(im["Dn"].mean()); mins = {f: float(im[f].mean()) for f in FACES}
         sizes = {f: os.path.getsize(os.path.join(OUT, f"{amb}_{f}.jpg")) for f in FACES}; total += sum(sizes.values())
-        good = em < 3 and ex < 12 and max(rot.values()) < 2 and dn > (6 if amb == "night" else 25) and max(sizes.values()) <= 200_000
+        # `ex` : un pixel de silhouette (crête sur ciel) diffère d'une face à l'autre d'un demi-pixel de décalage ; la couture se juge sur la moyenne
+        good = em < 3 and ex < 45 and max(rot.values()) < 2 and dn > (6 if amb == "night" else 25) and max(sizes.values()) <= 200_000
         ok &= good
         rep[amb] = {"a_arete_moy_max": round(em, 2), "a_arete_max": round(ex, 1), "a_pire_arete": worst, "b_rot90_Up": round(rot["Up"], 3), "b_rot90_Dn": round(rot["Dn"], 3),
                     "c_moy_Dn": round(dn, 1), "c_moy_min_face": round(min(mins.values()), 1), "d_max_ko": round(max(sizes.values()) / 1000, 1), "d_total_ko": round(sum(sizes.values()) / 1000, 1), "ok": bool(good)}

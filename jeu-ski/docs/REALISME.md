@@ -133,6 +133,10 @@ Le soleil et la lune du moteur sont conservés (aucun disque peint). Le haut du 
 restent justes quelle que soit leur rotation. `Ambiences.SkyYawDegrees` tourne le ciel (lacet) pour aligner le halo du couchant sur le
 soleil du moteur : **à régler en Studio**.
 
+**Ciels v2 (2026-12-29)** : la première chaîne lointaine avait des sommets coupés à plat (deux plafonnements dans `make_sky.py`) et, au couchant, une brume jaune unie. Refaite : arêtes et pics inégaux, plus de neige, brume du couchant sobre. 36 faces téléversées ; les anciens identifiants restent dans `assets/sky/ids_v1.json`.
+
+**Visuels de l'interface v3** : chargement, accueil, bannières et icône rendus depuis le monde réel du jeu avec les modèles actuels (`assets/src/art_pack3.py`, `tools/reel/rendre_monde.py` avec `SCENE`). Anciens identifiants : `assets/art/ids_v2.json`.
+
 ## 7. Planches
 
 - `assets/apercu/realisme/materiaux.jpg` : aplat d'origine / cartes éclairées (rendu numpy).
