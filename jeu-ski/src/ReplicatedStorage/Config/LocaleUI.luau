@@ -1147,6 +1147,15 @@ k(
 	"Sei già iscritto a un concorso."
 )
 k(
+	"freestyle.error.busy_elsewhere",
+	"Termine d'abord ta remontée ou ton épreuve en cours.",
+	"Finish your lift ride or current event first.",
+	"Termina antes tu remonte o tu prueba en curso.",
+	"Beende zuerst deine Liftfahrt oder deinen laufenden Wettbewerb.",
+	"Termina primeiro a tua subida ou a prova em curso.",
+	"Finisci prima la risalita o la prova in corso."
+)
+k(
 	"freestyle.error.no_zone",
 	"Aucune zone de freestyle disponible pour le moment.",
 	"No freestyle zone available right now.",

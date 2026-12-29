@@ -13,6 +13,7 @@ Controller.__index = Controller
 Controller.Errors = {
 	Cooldown = "cooldown",
 	Busy = "already_in_contest",
+	Elsewhere = "busy_elsewhere", -- sur une remontée, en bataille ou dans une course : pas « déjà inscrit »
 	NoZone = "no_zone",
 	TooMany = "too_many_contests",
 	NotInContest = "not_in_contest",
@@ -228,8 +229,11 @@ function Controller:join(key: any)
 	if not allow(self, key, "join", now) then
 		return false, E.Cooldown
 	end
-	if self.byPlayer[key] or (self.d.activity and self.d.activity:current(key) ~= nil) or (self.d.isBusy and self.d.isBusy(key)) then
+	if self.byPlayer[key] then
 		return false, E.Busy
+	end
+	if (self.d.activity and self.d.activity:current(key) ~= nil) or (self.d.isBusy and self.d.isBusy(key)) then
+		return false, E.Elsewhere
 	end
 	local zone = self.d.cfg.Zones[1]
 	if not zone then

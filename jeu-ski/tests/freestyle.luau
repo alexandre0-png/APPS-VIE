@@ -445,7 +445,7 @@ H.test("figures suspectes : seuls spin_rate et air_too_long comptent ; joueur d�
 	w2.c = Controller.new(w2.deps)
 	local ok, err = w2.c:join("1")
 	H.ok(not ok)
-	H.eq(err, "already_in_contest")
+	H.eq(err, "busy_elsewhere")
 end)
 
 -- Identifiants de pistes déclarés dans Config/Tracks (lus dans les fichiers : le registre utilise `script`, absent sous Lune).
