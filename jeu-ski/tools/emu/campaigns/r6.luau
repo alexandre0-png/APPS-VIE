@@ -309,19 +309,19 @@ return {
 			local conn = Api.trickLanded:connect(function(player, trick)
 				table.insert(landed, { who = P(player).Name, points = trick.points, spin = trick.spin, flips = trick.flips, grab = trick.grab })
 			end)
-			for _, pl in both do
-				ctx:step(("%s : profil au niveau de la licence du snowpark (mise en état par Economy.grant)"):format(pl.name), J.unlockTrack(ctx, pl, park.id))
-				local okG, why = J.goToStart(ctx, pl, park)
-				ctx:step(("%s : « Aller au départ » du snowpark"):format(pl.name), okG, why)
-				J.keyTap(ctx, pl, "One")
-			end
 			-- pilote au clavier (lib/competitions) : ollie chargé et saisie sur chaque tremplin
 			local TrackKit = ctx:smod("ReplicatedStorage", "Shared", "TrackKit")
 			local GConfig = ctx:smod("ReplicatedStorage", "Modules", "Glisse", "GlisseConfig")
 			local prep = TrackKit.prepare(park)
 			local defects = {}
-			local pilots = {}
+			for _, pl in both do
+				ctx:step(("%s : profil au niveau de la licence du snowpark (mise en état par Economy.grant)"):format(pl.name), J.unlockTrack(ctx, pl, park.id))
+			end
+			-- l'un APRÈS l'autre : la pente emporterait le premier jusqu'en bas pendant la préparation du second
 			for i, pl in both do
+				local okG, why = J.goToStart(ctx, pl, park, 1) -- sans marche d'approche : skis aux pieds, elle ferait manquer les deux premiers tremplins
+				ctx:step(("%s : « Aller au départ » du snowpark"):format(pl.name), okG, why)
+				J.keyTap(ctx, pl, "One")
 				local p = C.newPilot(pl, TrackKit, prep, {
 					lateral = function()
 						return (i - 1) * 5
@@ -330,34 +330,26 @@ return {
 				})
 				p.jumps = { jump1 = true, jump2 = true, jump3 = true }
 				p.grabAt = p.jumps
-				table.insert(pilots, p)
-			end
-			local each = C.parkEach(ctx, park, pilots, {}, GConfig.freestyle.airHeight)
-			C.pilotRun(
-				ctx,
-				pilots,
-				function()
-					for _, p in pilots do
-						if (p.s or 0) < prep.length + 20 then
-							return false
-						end
-					end
-					return true
-				end,
-				60,
-				function()
-					each()
-					for _, pl in both do
-						for _, d in J.poseDefects(ctx, pl) do
-							if #defects < 6 then
-								table.insert(defects, pl.name .. " : " .. d)
+				local each = C.parkEach(ctx, park, { p }, {}, GConfig.freestyle.airHeight)
+				C.pilotRun(
+					ctx,
+					{ p },
+					function()
+						return (p.s or 0) >= prep.length + 20
+					end,
+					60,
+					function()
+						each()
+						for _, seen in both do
+							for _, d in J.poseDefects(ctx, seen) do
+								if #defects < 6 then
+									table.insert(defects, seen.name .. " : " .. d)
+								end
 							end
 						end
-					end
-				end,
-				0.05
-			)
-			for _, pl in both do
+					end,
+					0.05
+				)
 				C.releaseKeys(ctx, pl)
 			end
 			ctx:run(2)

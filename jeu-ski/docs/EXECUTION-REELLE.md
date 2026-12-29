@@ -22,7 +22,7 @@ REEL_VERSION=<n°> python3 tools/roblox_reel.py tools/reel/monde.luau 290
 | Script (`tools/reel/`) | Ce qu'il mesure | Résultat du 2026-12-29 |
 |---|---|---|
 | `modeles`, `calage`, `pieces` | les modèles Blender téléversés, pièce par pièce | 90 chargés sur 90 ; pièces à moins de 0,16 stud de leur place dans le FBX |
-| `branches` | SurfaceAppearance des branches : identifiants dans la place, clonage par `DecorLoader`, teinte | 22 conifères sur 22, une surface chacun, carte identique à celle de la place |
+| `branches` | SurfaceAppearance des branches : identifiants dans la place, clonage par `DecorLoader`, teinte | 29 modèles posés sur 29, une surface chacun, carte identique à celle de la place |
 | `pieces_lot` | les 6 modèles ajoutés ensuite (boutiques, garderie, remisage, peau du salon VIP, gare des remontées) | 6 sur 6 ; pièces à moins de 0,01 stud de leur place dans le FBX |
 | `gares_remontees` | relief sous l'emprise 18 × 22 de `Gare_Remontee`, 10 gares | de -3,0 studs (aval des télésièges, en haut) à +3,3 (amont des tapis, en haut) : socles prolongés de 3 studs sous terre |
 | `voxels` | où se trouve la surface du terrain selon l'occupation écrite | une demi-cellule (2,00 studs) au-dessus |

@@ -284,6 +284,21 @@
   "id": "122151427666404",
   "mod": "Approved"
  },
+ "rameaux_nus_albedo": {
+  "err": null,
+  "id": "93793453709054",
+  "mod": "Approved"
+ },
+ "rameaux_nus_normal": {
+  "err": null,
+  "id": "105873416539823",
+  "mod": "Approved"
+ },
+ "rameaux_nus_roughness": {
+  "err": null,
+  "id": "138660473909761",
+  "mod": "Approved"
+ },
  "rameaux_roughness": {
   "err": null,
   "id": "104964405076589",

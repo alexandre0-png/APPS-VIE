@@ -9,7 +9,7 @@ hors moteur (numpy, Blender) ; ils ne prouvent pas l'aspect en jeu.
 |---|---|---|---|
 | 1 | Matériaux PBR | 23 `MaterialVariant` (albédo, normale, rugosité, métal), modèles, terrain et pièces simples (`Config/Terrain.PartVariants`) | fait |
 | 2 | Normal mapping | carte normale de chaque variante ; rameaux des sapins | fait |
-| 3 | Alpha mapping | rameaux de sapins découpés par la transparence de leur texture (`SurfaceAppearance`) | fait (22 conifères, § 8ter) ; mélèzes et buissons encore en volumes |
+| 3 | Alpha mapping | rameaux de sapins découpés par la transparence de leur texture (`SurfaceAppearance`) | fait (22 conifères, § 8ter) ; mélèzes, pins nains et buissons au lot 2 |
 | 4 | Shadow mapping | éclairage Future, ombre portée par une seule pièce par modèle | fait |
 | 5 | Éclairage par image | ciels cubemap par ambiance, reflets d'environnement du moteur (`EnvironmentSpecularScale`) | fait |
 | 6 | Matériaux émissifs | fenêtres, lampadaires, guirlandes allumés la nuit seulement | fait |
@@ -168,6 +168,9 @@ mêmes boîtes (seuls Tree_Pine_A_LOD1/_LOD2 changent : ils prennent enfin la ta
   2 rideaux de ramilles, dessous nu, touffe de pin, flèche, intérieur sombre.
 - **Modèles** `assets/fbx_v5/` par `assets/src/make_trees_v5.py` : cartes courbées pliées en toit, normales gonflées vers l'extérieur du houppier.
   Endroit et envers sont deux faces distinctes (dessus enneigé, dessous nu), sans `DoubleSided`. 3 pièces en LOD0 (Tronc, Rameaux, Neige), 2 en LOD1 et LOD2.
+- **Lot 2** (planche `arbres_alpha_lot2.jpg`), 12 modèles : Pin_Nain, Shrub_Snow_A/B, Tree_Larch_A/B (+ LOD1), Tree_Spruce_C (+ LOD1), Bosquet_A/B/C (ces quatre
+  derniers ne sont posés nulle part, `DecorLoad.UNUSED`). Mélèzes nus d'hiver : pièce `Ramilles`, atlas dédié 512² `rameaux_nus_*`, surface `Ski_Rameaux_Nus` ;
+  Tree_Larch_A perd ses aiguilles dorées d'automne.
 - **Dans la place** : `ReplicatedStorage.TreeSurfaces.Ski_Rameaux` (SurfaceAppearance, `AlphaMode = Transparency`), écrit dans `default.project.json` par
   `gen_material_project.py` depuis `Config/Materials.Surfaces`. `DecorLoader` en clone une dans chaque pièce `Rameaux__RRGGBB` ; `ForestClient` la teinte par
   `SurfaceAppearance.Color` et force `RenderFidelity = Precise` (les cartes ne supportent pas la simplification du moteur).

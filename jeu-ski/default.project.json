@@ -26,6 +26,15 @@
             "NormalMap": "rbxassetid://122151427666404",
             "RoughnessMap": "rbxassetid://104964405076589"
           }
+        },
+        "Ski_Rameaux_Nus": {
+          "$className": "SurfaceAppearance",
+          "$properties": {
+            "AlphaMode": "Transparency",
+            "ColorMap": "rbxassetid://93793453709054",
+            "NormalMap": "rbxassetid://105873416539823",
+            "RoughnessMap": "rbxassetid://138660473909761"
+          }
         }
       }
     },

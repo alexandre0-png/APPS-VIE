@@ -14,6 +14,7 @@ local BARK: Look = { material = "Wood", variant = "Ski_Ecorce" }
 local NEEDLES: Look = { material = "LeafyGrass", variant = "Ski_Aiguilles" }
 -- cartes de branches en alpha mapping (assets/fbx_v5) : couleur, transparence et neige viennent de la SurfaceAppearance
 local BRANCHES: Look = { material = "LeafyGrass", variant = "Ski_Aiguilles", surface = "Ski_Rameaux" }
+local BARE: Look = { material = "Wood", variant = "Ski_Ecorce", surface = "Ski_Rameaux_Nus" } -- branches de mélèze sans aiguilles
 local OLDWOOD: Look = { material = "Wood", variant = "Ski_BoisVieux" }
 local SIDING: Look = { material = "WoodPlanks", variant = "Ski_Bardage" }
 local LOGS: Look = { material = "WoodPlanks", variant = "Ski_Rondins" }
@@ -43,6 +44,7 @@ set(ROCK, { "roche" })
 set(BARK, { "tronc", "branche", "branches", "rameau", "moignon", "souche", "sommet", "buche", "pilebois", "tige", "marque" })
 set(NEEDLES, { "feuillage", "feuillage2", "coeur", "cime", "aiguilles" })
 set(BRANCHES, { "rameaux" })
+set(BARE, { "ramilles" })
 set(OLDWOOD, {
 	"appui",
 	"balcon",

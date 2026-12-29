@@ -27,6 +27,11 @@ CELLS = {
     "Leader": (896, 640, 128, 256),  # flèche
     "Coeur": (896, 896, 128, 128),  # intérieur sombre, opaque
 }
+# Second atlas, 512 x 512 (rameaux_nus_*.png) : branches de mélèze nues en hiver, givrées, neige sur le dessus.
+CELLS_NUS = {
+    "Nu1": (0, 0, 512, 256),
+    "Nu2": (0, 256, 512, 256),
+}
 GREENS = [(0.030, 0.080, 0.038), (0.044, 0.108, 0.050), (0.064, 0.138, 0.058), (0.036, 0.092, 0.054)]
 PINE = [(0.052, 0.118, 0.050), (0.078, 0.160, 0.064), (0.044, 0.106, 0.060)]
 
@@ -281,7 +286,49 @@ def leader(seed):
     return R
 
 
+def nu(seed):
+    """Branche de mélèze sans aiguilles, vue de côté : axe, rameaux fins des deux côtés, petits bourgeons serrés, givre et neige dessus."""
+    R = Rig(seed)
+    r = R.r
+    bois = [(0.115, 0.078, 0.050, 1.0), (0.150, 0.105, 0.068, 1.0), (0.090, 0.060, 0.040, 1.0), (0.42, 0.45, 0.50, 1.0)]
+    ax = np.array([V(x, 0.18 - 0.14 * math.sin(x / 3.72 * 3.1) + 0.03 * math.sin(3 * x + seed), 0) for x in np.linspace(-0.05, 3.72, 14)])
+    R.tube(ax, 0.052, 0.014, bois[0])
+
+    def brin(pts, w0, w1):
+        R.tube(pts, w0, w1, bois[r.randrange(3)])
+        for k in range(int(len(pts) * 5)):
+            p, d = at(pts, r.random())
+            R.cone(p, V(r.uniform(-1, 1), r.uniform(-1, 1), 0.4), 0.034, 0.014, bois[r.randrange(4)])
+
+    n = 46
+    for i in range(n):
+        u = (i + r.uniform(0.1, 0.9)) / n
+        p, _ = at(ax, u)
+        sg = -1 if r.random() < 0.72 else 1
+        L = (0.25 + 0.75 * math.sin(math.pi * min(1, u + 0.12)) ** 0.8) * r.uniform(0.5, 1.1) * (1 if sg < 0 else 0.55)
+        L = min(L, 0.92 + sg * -p[1] if sg > 0 else p[1] + 0.90)
+        tw = curve(p, V(r.uniform(0.4, 1.0), sg * 0.9, r.uniform(-0.2, 0.2)), L, V(r.uniform(-0.1, 0.4), -0.25, 0), 7)
+        brin(tw, 0.021, 0.010)
+        for j in range(int(L / 0.13)):
+            q, d = at(tw, min(0.92, (j + r.uniform(0.2, 0.8)) / max(1, int(L / 0.13))))
+            tt = curve(q, V(d[0] + r.choice((-1, 1)) * 0.8, d[1] - 0.2, 0), r.uniform(0.12, 0.34), V(0, -0.2, 0), 4)
+            tt[:, 1] = np.clip(tt[:, 1], -0.93, 0.93)
+            brin(tt, 0.0125, 0.0075)
+        for k in range(int(L / 0.05)):
+            if math.sin(11 * p[0] + k * 0.6) > 0.25 + 0.6 * k * 0.05 / L:
+                pp, _ = at(tw, k * 0.05 / L)
+                R.snow(pp + V(0, 0.022, 0.03), r.uniform(0.018, 0.038))
+    for k in range(140):
+        u = (k + 0.5) / 140
+        pp, _ = at(ax, u * 0.97)
+        if math.sin(7 * u * 3.7 + seed) > -0.45:
+            R.snow(pp + V(0, 0.05 + r.uniform(-0.01, 0.02), r.uniform(-0.03, 0.05)), r.uniform(0.032, 0.066) * (1 - 0.4 * u))
+    return R
+
+
 SPECS = {
+    "Nu1": lambda: nu(5),
+    "Nu2": lambda: nu(12),
     "Palme1": lambda: palme(11, True),
     "Palme2": lambda: palme(29, True),
     "Dessous": lambda: palme(47, False),
@@ -296,7 +343,7 @@ def render(name, tmp, ss=2):
     """Trois rendus orthographiques face à la cellule : couleur éclairée par un ciel blanc uniforme (occlusion douce), normale, masque neige."""
     import bpy
 
-    x, y, w, h = CELLS[name]
+    x, y, w, h = {**CELLS, **CELLS_NUS}[name]
     R = SPECS[name]()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
@@ -448,13 +495,11 @@ def bleed(rgb, a, n=48):
     return c
 
 
-def assemble(tmp):
-    from PIL import Image
-
+def assemble(tmp, cells=CELLS, SIZE=SIZE, prefixe="rameaux"):
     col, nor = np.zeros((SIZE, SIZE, 4)), np.zeros((SIZE, SIZE, 3))
     rough = np.zeros((SIZE, SIZE))
     nor[:] = (0.5, 0.5, 1.0)
-    for name, (x, y, w, h) in CELLS.items():
+    for name, (x, y, w, h) in cells.items():
         if name == "Coeur":
             continue
         c, n, s = (load16(os.path.join(tmp, name + k + ".png")) for k in ("_c", "_n", "_s"))
@@ -477,7 +522,21 @@ def assemble(tmp):
         col[S][..., 3] = a
         nor[S] = v * 0.5 + 0.5
         rough[S] = 0.62 + 0.20 * np.clip(ns[..., 0], 0, 1)
-    # intérieur du houppier : aiguilles nues, assombries, opaques
+    if "Coeur" in cells:
+        interieur(col, nor, rough)
+    os.makedirs(OUT, exist_ok=True)
+    from PIL import Image
+
+    u8 = lambda m: (np.clip(m, 0, 1) * 255 + 0.5).astype(np.uint8)
+    Image.fromarray(u8(col), "RGBA").save(os.path.join(OUT, prefixe + "_albedo.png"), optimize=True)
+    Image.fromarray(u8(nor), "RGB").save(os.path.join(OUT, prefixe + "_normal.png"), optimize=True)
+    Image.fromarray(u8(rough), "L").save(os.path.join(OUT, prefixe + "_roughness.png"), optimize=True)
+    for name, (x, y, w, h) in cells.items():
+        print("%-8s couverture %.0f %%" % (name, 100 * (col[y : y + h, x : x + w, 3] > 0.5).mean()))
+
+
+def interieur(col, nor, rough):
+    """Intérieur du houppier : aiguilles nues, assombries, opaques."""
     x, y, w, h = CELLS["Coeur"]
     dx, dy, _, dh = CELLS["Dessous"]
     src = np.s_[dy + dh // 2 - h // 2 : dy + dh // 2 + h // 2, dx + 120 : dx + 120 + w]
@@ -487,19 +546,15 @@ def assemble(tmp):
     col[S][..., 3] = 1
     nor[S] = nor[src]
     rough[S] = 0.8
-    os.makedirs(OUT, exist_ok=True)
-    u8 = lambda m: (np.clip(m, 0, 1) * 255 + 0.5).astype(np.uint8)
-    Image.fromarray(u8(col), "RGBA").save(os.path.join(OUT, "rameaux_albedo.png"), optimize=True)
-    Image.fromarray(u8(nor), "RGB").save(os.path.join(OUT, "rameaux_normal.png"), optimize=True)
-    Image.fromarray(u8(rough), "L").save(os.path.join(OUT, "rameaux_roughness.png"), optimize=True)
-    for name, (x, y, w, h) in CELLS.items():
-        print("%-8s couverture %.0f %%" % (name, 100 * (col[y : y + h, x : x + w, 3] > 0.5).mean()))
 
 
 if __name__ == "__main__":
     tmp = os.environ.get("RAMEAUX_TMP") or os.path.join(OUT, "_rameaux_tmp")
     os.makedirs(tmp, exist_ok=True)
-    for c in sys.argv[1:] or list(SPECS):
-        if c in SPECS:
-            render(c, tmp)
-    assemble(tmp)
+    voulu = sys.argv[1:] or list(SPECS)
+    for c in voulu:
+        render(c, tmp)
+    if any(c in CELLS for c in voulu):
+        assemble(tmp)
+    if any(c in CELLS_NUS for c in voulu):
+        assemble(tmp, CELLS_NUS, 512, "rameaux_nus")

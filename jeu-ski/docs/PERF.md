@@ -239,5 +239,9 @@ puis une ligne de résumé triée du plus coûteux au moins coûteux. `ms` = tem
 Forêt estimée (`lune run tools/perf_forest_estimate.luau`, moyenne de 6 positions) : qualité 3 (défaut PC) 243 k → 157 k triangles, qualité 2 74 k → 47 k,
 qualité 4 486 k → 310 k.
 
+Lot 2 (LOD0 / LOD1) : Pin_Nain 664 → 292, Shrub_Snow_A et _B 480 → 324, Tree_Larch_A 2876 → 1648 / 430 → 360, Tree_Larch_B 2348 → 1688 / 464 → 360,
+Tree_Spruce_C 2044 → 2036 / 432 → 226, Bosquet_A 5816 → 4764, _B 7162 → 6692, _C 4490 → 3940. Pièces : 3 → 2 (pin nain), 3 → 1 (buissons), 3 ou 4 → 2 (mélèzes),
+4 → 3 / 2 (Spruce_C), 12 → 3 (bosquets).
+
 Ce que ces chiffres ne disent pas : les cartes coûtent en pixels (transparence superposée), pas en triangles. Limites posées : intérieur opaque qui masque
 l'arrière de l'arbre, une seule pièce transparente par arbre, un seul atlas 1024² pour toutes les espèces. À mesurer sur mobile avec `PerfDebug` (essai `forest`).

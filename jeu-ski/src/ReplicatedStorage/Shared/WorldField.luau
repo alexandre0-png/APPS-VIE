@@ -11,6 +11,7 @@ local WorldField = {}
 
 -- Largeur (studs) de la transition du masque au-delà de la zone jouable : courte pour les pistes (bord net, = ridgeRamp),
 -- longue pour les couloirs et plateaux (talus doux).
+local STATION_CLEAR, STATION_FADE = 28, 24 -- studs : rayon sans talus autour d'une gare, puis raccord
 local RAMP = { track = 24, plain = 24, village = 24, corridor = 24 }
 local COVERAGE = 0.02 -- poids total minimal pour qu'un point porte du terrain
 local LAYERS = { "plain", "village", "corridor", "track" } -- ordre d'application (le dernier domine)
@@ -82,6 +83,7 @@ function WorldField.reliefAt(x: number, z: number, over: number): number
 end
 
 export type Entry = {
+	pads: { { x: number, y: number, z: number } }?, -- gares basse et haute d'une remontée : le talus d'une piste s'y efface
 	ground: boolean?, -- couloir d'une remontée posée au sol
 	open: boolean?, -- sentier ouvert : ouvre aussi la bordure (hors damé) des pistes qu'il touche ; la surface damée reste exacte
 	kind: string, -- "track" | "village"
@@ -167,6 +169,7 @@ function WorldField.corridorEntry(lift: any, halfWidth: number, clearance: numbe
 	return {
 		kind = "corridor",
 		id = lift.id,
+		pads = { a, b },
 		ground = clearance < 1, -- tapis, téléski : le passager est posé sur la neige, le talus d'une piste ne doit pas l'enterrer
 		minX = math.min(a.x, b.x) - reach,
 		maxX = math.max(a.x, b.x) + reach,
@@ -262,6 +265,12 @@ function WorldField.heightAt(entries: { Entry }, x: number, z: number): (number?
 		local hold = 0
 		if over > 0 or edge > 0 then
 			for _, c in ipairs(hit) do
+				-- gares : aucun talus sous l'abri (33 × 52 studs), quel que soit le type de remontée. Sans cela, 5 à 6 studs de neige
+				-- remplissaient un côté de la gare haute de la télécabine et la cabine y passait sous le sol.
+				for _, pad in ipairs(if c.e ~= e then c.e.pads or {} else {}) do
+					local d = math.sqrt((x - pad.x) ^ 2 + (z - pad.z) ^ 2)
+					hold = math.max(hold, (1 - smooth((d - STATION_CLEAR) / STATION_FADE)) * smooth(over / 6))
+				end
 				if c.e.ground and c.e ~= e then
 					local from = if c.e.open and edge > 0 then smooth(edge * OPEN_EDGE) else smooth(over / 6)
 					hold = math.max(hold, smooth((1 - c.rel) / TRACK_EDGE_BAND) * from)

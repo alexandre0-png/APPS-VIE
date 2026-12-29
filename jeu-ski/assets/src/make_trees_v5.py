@@ -22,7 +22,7 @@ from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from make_branches_alpha import CELLS, SIZE  # noqa: E402
+from make_branches_alpha import CELLS, CELLS_NUS, SIZE  # noqa: E402
 
 ASSETS = os.path.normpath(os.path.join(HERE, ".."))
 OUT = os.path.join(ASSETS, "fbx_v5")
@@ -41,6 +41,12 @@ CIBLES = {
     "Tree_Fir_A": ((11.333, 11.620, 30.600), 4217), "Tree_Fir_A_LOD1": ((10.110, 10.778, 30.600), 1217), "Tree_Fir_A_LOD2": ((10.024, 11.702, 30.600), 589),
     "Tree_Pine_A": ((17.590, 16.366, 29.613), 1094), "Tree_Pine_A_LOD1": ((16.6, 15.4, 29.613), 270), "Tree_Pine_A_LOD2": ((16.6, 15.4, 29.613), 270),
     "Sapling_Spruce": ((6.170, 6.316, 10.378), 1455), "Sapling_Spruce_LOD1": ((5.889, 5.943, 10.511), 555), "Sapling_Spruce_LOD2": ((5.737, 5.909, 10.779), 495),
+    # lot 2 : sous-bois, mélèzes nus, bosquets (Tree_Spruce_C et les bosquets ne sont posés nulle part : DecorLoad.UNUSED)
+    "Pin_Nain": ((7.840, 8.586, 5.337), 664), "Shrub_Snow_A": ((7.558, 7.698, 4.742), 480), "Shrub_Snow_B": ((4.559, 5.619, 3.223), 480),
+    "Tree_Larch_A": ((9.0, 9.0, 28.0), 2876), "Tree_Larch_A_LOD1": ((9.0, 9.0, 28.0), 430),
+    "Tree_Larch_B": ((9.0, 9.0, 28.0), 2348), "Tree_Larch_B_LOD1": ((9.0, 9.0, 28.0), 464),
+    "Tree_Spruce_C": ((7.0, 7.0, 24.0), 2044), "Tree_Spruce_C_LOD1": ((7.0, 7.0, 24.0), 432),
+    "Bosquet_A": ((36.907, 40.054, 35.053), 5816), "Bosquet_B": ((47.966, 41.119, 38.516), 7162), "Bosquet_C": ((31.272, 30.015, 38.062), 4490),
 }
 # Espèces. nw : étages ; bb / bt : branches par étage en bas / en haut ; p : exposant du profil (petit = colonnaire) ; droop : retombée ;
 # vee : pliage de la palme autour de son axe (degrés) ; rid : part de branches portant un rideau de ramilles ; dou : rameaux courts
@@ -48,12 +54,21 @@ CIBLES = {
 ESPECES = {
     "Tree_Spruce_A": dict(seed=131, nw=15, bb=5, bt=4, p=0.62, droop=1.15, vee=38, rid=0.8, dou=0.7, base=0.10, green="2C5A44"),
     "Tree_Spruce_B": dict(seed=137, nw=17, bb=5, bt=4, p=0.62, droop=1.2, vee=40, rid=0.8, dou=0.7, base=0.09, green="2C5A44"),
+    "Tree_Spruce_C": dict(seed=139, nw=13, bb=5, bt=4, p=0.62, droop=1.1, vee=38, rid=0.8, dou=0.7, base=0.09, green="2C5A44"),
     "Tree_Spruce_D": dict(seed=31, nw=16, bb=8, bt=5, p=0.70, droop=1.0, vee=36, rid=0.85, dou=0.75, base=0.10, green="2C5A44"),
     "Tree_Spruce_E": dict(seed=37, nw=12, bb=8, bt=5, p=0.55, droop=0.95, vee=34, rid=0.8, dou=0.7, base=0.12, green="24493A", casse=True),
     "Tree_Spruce_F": dict(seed=43, nw=18, bb=9, bt=5, p=0.66, droop=1.15, vee=40, rid=0.9, dou=0.75, base=0.09, green="2C5A44"),
     "Tree_Fir_A": dict(seed=41, nw=17, bb=7, bt=5, p=0.50, droop=0.45, vee=24, rid=0.6, dou=0.8, base=0.09, green="2A5E52"),
     "Tree_Pine_A": dict(seed=53, pin=True, green="2F5A4A"),
     "Sapling_Spruce": dict(seed=47, nw=13, bb=7, bt=5, p=0.72, droop=0.7, vee=34, rid=0.55, dou=0.75, base=0.05, green="2C5A44"),
+}
+# Sous-bois et mélèzes : forme propre à chaque fonction.
+AUTRES = {"Pin_Nain": 61, "Shrub_Snow_A": 67, "Shrub_Snow_B": 71, "Tree_Larch_A": 73, "Tree_Larch_B": 79}
+# Bosquets : (modèle LOD1, x, y, lacet, échelle), un seul objet pour tout le groupe.
+BOSQUETS = {
+    "Bosquet_A": (("Tree_Spruce_D_LOD1", -9, 5, 0.3, 1.0), ("Tree_Fir_A_LOD1", 7, 9, 1.4, 1.0), ("Tree_Spruce_E_LOD1", 3, -11, 2.2, 1.0), ("Tree_Pine_A_LOD1", 11, -3, 0.8, 0.9), ("Tree_Pine_A_LOD1", -4, 14, 2.9, 0.8), ("Sapling_Spruce_LOD1", -10, -9, 1.0, 1.1)),
+    "Bosquet_B": (("Tree_Spruce_F_LOD1", -13, 4, 0.3, 1.0), ("Tree_Spruce_D_LOD1", 12, 9, 1.4, 1.0), ("Tree_Fir_A_LOD1", 15, -8, 2.2, 1.0), ("Tree_Spruce_E_LOD1", -3, -12, 0.5, 1.0), ("Tree_Pine_A_LOD1", 1, 4, 0.8, 1.0), ("Tree_Pine_A_LOD1", -15, -10, 2.0, 0.85), ("Tree_Pine_A_LOD1", 4, 14, 2.9, 0.8), ("Sapling_Spruce_LOD1", 6, -13, 1.0, 1.1)),
+    "Bosquet_C": (("Tree_Spruce_F_LOD1", -4, 3, 0.3, 0.98), ("Tree_Spruce_D_LOD1", 7, -4, 1.4, 1.0), ("Tree_Pine_A_LOD1", 7, 7, 0.8, 0.75), ("Sapling_Spruce_LOD1", -9, -8, 1.0, 1.1)),
 }
 # Par niveau de détail : étages, branches, segments en longueur, largeur des palmes, rideaux, côtés du tronc, côtés du cœur.
 LODS = {
@@ -69,8 +84,9 @@ def lerp(a, b, t):
 
 def cell(name, u, v):
     """Coordonnée (u, v) de 0 à 1 dans une cellule de l'atlas (v = 0 en bas) -> UV Blender, avec un demi-pixel de garde."""
-    x, y, w, h = CELLS[name]
-    return ((x + 0.5 + u * (w - 1)) / SIZE, 1 - (y + h - 0.5 - v * (h - 1)) / SIZE)
+    x, y, w, h = {**CELLS, **CELLS_NUS}[name]
+    taille = 512 if name in CELLS_NUS else SIZE
+    return ((x + 0.5 + u * (w - 1)) / taille, 1 - (y + h - 0.5 - v * (h - 1)) / taille)
 
 
 class Mesh:
@@ -361,16 +377,122 @@ def pinsylvestre(base, lod):
     return {"Tronc__8A5A3C": T, "Rameaux__" + sp["green"]: F, "Neige__" + SNOW: N}
 
 
+def pin_nain(base):
+    """Pin mugo : tiges couchées puis redressées, touffes serrées près du sol."""
+    rng = random.Random(AUTRES[base])
+    (X, Y, H), _ = CIBLES[base]
+    T, F = Mesh(), Mesh()
+    for i in range(13):
+        a, d = 2.39996 * i, 0.12 + 0.80 * math.sqrt(i / 12.5)
+        k = lerp(1.0, 0.74, d) * rng.uniform(0.9, 1.1)
+        S = 1.75 * k
+        c = Vector((math.cos(a) * d * X * 0.36, math.sin(a) * d * Y * 0.36, lerp(0.66, 0.20, d ** 1.3) * H * rng.uniform(0.92, 1.08)))
+        if i % 2 == 0:
+            tube(T, [Vector((0, 0, 0.02)), Vector((c.x * 0.55, c.y * 0.55, c.z * 0.45)), c], [0.24, 0.16, 0.06], 3)
+        a0, o = rng.uniform(0, 3.14), c - UP * S * 0.6
+        for q in range(3):
+            an = a0 + 2.0944 * q
+            out = Vector((math.cos(an), math.sin(an), 0))
+            tilt = rng.uniform(0.5, 0.8)
+            ax = Vector((-math.sin(an), math.cos(an), rng.uniform(-0.12, 0.12))).normalized()
+            carte(F, c + out * S * 0.28, ax * S * 0.95, (UP * math.cos(tilt) - out * math.sin(tilt)).normalized() * S * 0.80, "Pin", o, 0.45)
+        ax = Vector((math.cos(a0), math.sin(a0), 0.08)).normalized()
+        carte(F, c + UP * S * 0.05, ax * S * 0.9, UP.cross(ax).normalized() * S * 0.9, "Pin", o, 0.3)
+    return {"Tronc__5A4636": T, "Rameaux__2F5A4A": F}
+
+
+def buisson(base):
+    """Genévrier bas : dôme de palmes retombantes en trois étages, comme écrasé par la neige, quelques pousses qui dépassent."""
+    rng = random.Random(AUTRES[base])
+    (X, Y, H), _ = CIBLES[base]
+    R = (X + Y) / 4
+    F = Mesh()
+    for nb, z, kl, s0, droop in ((9, 0.36, 1.0, 0.10, 0.42), (8, 0.60, 0.80, 0.22, 0.72), (5, 0.78, 0.50, 0.40, 1.05)):
+        a0 = rng.uniform(0, 6.28)
+        for j in range(nb):
+            L = R * kl * rng.uniform(0.82, 1.12)
+            br = Branche(Vector((0, 0, z * H * rng.uniform(0.9, 1.1))), a0 + 6.2832 * (j + rng.uniform(-0.25, 0.25)) / nb, L, s0 + rng.uniform(-0.08, 0.12), droop * H / R * rng.uniform(0.8, 1.1), 0.12, rng.uniform(-0.12, 0.12))
+            palme(F, br, L * rng.uniform(0.85, 1.05), math.radians(26), 2 if kl > 0.6 else 1, rng.choice(("Palme1", "Palme2")), rng.uniform(-0.2, 0.2))
+    for k in range(3):
+        a, d = 0.7 + 2.0944 * k, R * rng.uniform(0.15, 0.4)
+        c = Vector((math.cos(a) * d, math.sin(a) * d, H * rng.uniform(0.70, 0.78)))
+        carte(F, c, Vector((-math.sin(a), math.cos(a), 0)) * H * 0.13, (UP + Vector((math.cos(a), math.sin(a), 0)) * 0.3).normalized() * H * 0.24, "Leader", c - UP * H * 0.5)
+    return {"Rameaux__3F6A4B": F}
+
+
+def meleze(base, lod, det):
+    """Mélèze d'hiver : fût droit, branches nues presque horizontales, chacune en deux cartes croisées (verticale et à plat)."""
+    rng = random.Random(AUTRES[base] * 10 + lod)
+    (X, Y, H), _ = CIBLES[base]
+    Rm = (X + Y) / 4
+    T, F = Mesh(), Mesh()
+    zs = (0, 0.03, 0.12, 0.5, 0.97) if lod == 0 else (0, 0.97)
+    rr = {0: 0.80, 0.03: 0.58, 0.12: 0.46, 0.5: 0.29, 0.97: 0.05}
+    axe = lambda z: Vector((math.sin(z / H * 3) * 0.22, math.sin(z / H * 2.2) * 0.16, 0))
+    tube(T, [Vector((0, 0, z * H)) + axe(z * H) for z in zs], [rr[z] * (0.62 if lod and z == 0 else 1) for z in zs], 8 if lod == 0 else 4)
+    n = int((120 if lod == 0 else 70) * det)
+    for i in range(n):
+        t = i / (n - 1)
+        z = lerp(0.11, 0.965, t ** 0.92) * H
+        L = Rm * ((1 - t) ** 0.72 * 0.96 + 0.07) * rng.uniform(0.72, 1.06) * (0.7 if rng.random() < 0.15 else 1)
+        br = Branche(Vector((0, 0, z)) + axe(z), 2.39996 * i + rng.uniform(-0.3, 0.3), L, lerp(-0.08, 0.40, t ** 1.6) + rng.uniform(-0.1, 0.1), 0.22, 0.20, rng.uniform(-0.1, 0.1))
+        seg = 2 if lod == 0 and L > 0.4 * Rm else 1
+        nm = rng.choice(("Nu1", "Nu2"))
+        h = L * 0.62 * (1.0 if lod == 0 else 1.2)
+        for plat in ((False, True) if lod == 0 or i % 4 == 0 else (False,)):
+            rows, n1, n2, uv = [], [], [], []
+            for k in range(seg + 1):
+                u = k / seg
+                p, _, b, m = br.frame(u * 0.97)
+                d = (b + m * 0.25).normalized() if plat else (UP + b * rng.uniform(-0.2, 0.2)).normalized()
+                nn = m if plat else b
+                rows.append([p - d * (h * 0.55), p + d * (h * 0.45)])
+                n1.append([gonfle(q, nn * 0.45) for q in rows[-1]])
+                n2.append([gonfle(q, nn * -0.45) for q in rows[-1]])
+                uv.append([cell(nm, u, 0), cell(nm, u, 1)])
+            M_flip = not plat
+            F.grid(rows, n1, uv, flip=M_flip, recul=ECART)
+            F.grid(rows, n2, uv, flip=not M_flip, recul=ECART)
+    return {"Tronc__6E5C4C": T, "Ramilles__8E7A66": F}
+
+
+def bosquet(base):
+    out = {}
+    for nom, x, y, yaw, k in BOSQUETS[base]:
+        P, _ = generer(nom)
+        c, s = math.cos(yaw), math.sin(yaw)
+        for name, m in P.items():
+            if name.startswith("Rameaux"):
+                name = "Rameaux__2C5A44"
+            M = out.setdefault(name, Mesh())
+            i0 = len(M.v)
+            M.v += [Vector(((v.x * c - v.y * s) * k + x, (v.x * s + v.y * c) * k + y, v.z * k)) for v in m.v]
+            M.n += [Vector((v.x * c - v.y * s, v.x * s + v.y * c, v.z)) for v in m.n]
+            M.uv += m.uv
+            M.f += [tuple(i + i0 for i in f) for f in m.f]
+    return out
+
+
+def construire(base, lod, det):
+    if base in BOSQUETS:
+        return bosquet(base)
+    if base == "Pin_Nain":
+        return pin_nain(base)
+    if base in AUTRES:
+        return meleze(base, lod, det) if "Larch" in base else buisson(base)
+    return pinsylvestre(base, lod) if ESPECES[base].get("pin") else epicea(base, lod, det)
+
+
 def generer(nom):
     base = re.sub(r"_LOD\d$", "", nom)
     lod = int(nom[-1]) if nom != base else 0
-    if base in ("Tree_Spruce_A", "Tree_Spruce_B") and lod == 1:
+    if base in ("Tree_Spruce_A", "Tree_Spruce_B", "Tree_Spruce_C") and lod == 1:
         lod = 2  # espèces à deux niveaux : leur LOD1 sert aussi au loin
     dims, budget = CIBLES[nom]
     vise = min(budget, 300) if lod == 2 else budget
     det = 1.0
     while True:  # densité de branches réduite jusqu'à tenir dans le budget
-        P = pinsylvestre(base, lod) if ESPECES[base].get("pin") else epicea(base, lod, det)
+        P = construire(base, lod, det)
         if det < 0.4 or sum(m.tris() for m in P.values()) <= vise:
             break
         det -= 0.03
@@ -435,7 +557,9 @@ def verif():
                     n = nm @ lp.normal
                     dehors += (n.x * v.x + n.y * v.y) < -0.15 * math.hypot(v.x, v.y) * n.length
                 dehors /= len(L)
-        good = t <= budget and max(abs(a / b - 1) for a, b in zip(d, dims)) < 0.01 and len(objs) <= 4 and all(re.match(r"^[A-Za-z]+__[0-9A-F]{6}$", o.name) and o.data.uv_layers for o in objs) and dehors < 0.12
+        if nom.startswith("Bosquet"):
+            dehors = 0  # plusieurs troncs : la mesure par rapport à l'origine n'a pas de sens
+        good = t <= budget and max(abs(a / b - 1) for a, b in zip(d, dims)) < 0.01 and len(objs) <= 4 and all(re.match(r"^[A-Za-z]+__[0-9A-F]{6}$", o.name) and o.data.uv_layers for o in objs) and dehors < (0.16 if nom == "Pin_Nain" else 0.12)  # pin nain : touffes loin de l'axe, leur côté intérieur regarde le centre
         ok &= good
         print("%-22s %.2f x %.2f x %.2f  %5d / %5d tri  %d pièces  normales rentrantes %.1f %%  %s" % (nom, *d, t, budget, len(objs), 100 * dehors, "OK" if good else "ÉCHEC"))
     print("RÉSULTAT :", "tout est conforme" if ok else "NON CONFORME")
@@ -463,13 +587,13 @@ def matiere(key, hexc):
     geo, tr, mix, sub = N.new("ShaderNodeNewGeometry"), N.new("ShaderNodeBsdfTransparent"), N.new("ShaderNodeMixShader"), N.new("ShaderNodeMath")
     sub.operation, sub.use_clamp = "SUBTRACT", True
     nt.links.new(geo.outputs["Backfacing"], sub.inputs[1])
-    if key == "Rameaux":
+    if key in ("Rameaux", "Ramilles"):
         def img(f, cs):
             t = N.new("ShaderNodeTexImage")
             t.image = bpy.data.images.load(os.path.join(TEX, f), check_existing=True)
             t.image.colorspace_settings.name = cs
             return t
-        a, n = img("rameaux_albedo.png", "sRGB"), img("rameaux_normal.png", "Non-Color")
+        a, n = img("rameaux_albedo.png" if key == "Rameaux" else "rameaux_nus_albedo.png", "sRGB"), img("rameaux_normal.png" if key == "Rameaux" else "rameaux_nus_normal.png", "Non-Color")
         nm_ = N.new("ShaderNodeNormalMap")
         nt.links.new(a.outputs[0], bs.inputs["Base Color"])
         nt.links.new(n.outputs[0], nm_.inputs["Color"])

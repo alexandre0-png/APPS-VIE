@@ -468,7 +468,8 @@ return {
 			ctx:step("3 courses créées, 3 terminées", s.created == 3 and s.finished == 3, C.show(s))
 			ctx:step("connexions serveur revenues au niveau d'avant les courses (2 joueurs)", now.conn <= baseline.conn + 4, ("%d → %d"):format(baseline.conn, now.conn))
 			ctx:step("tâches serveur en attente stables", now.tasks <= baseline.tasks + 4, ("%d → %d"):format(baseline.tasks, now.tasks))
-			ctx:step("instances serveur stables", now.instances <= baseline.instances + 30, ("%d → %d"):format(baseline.instances, now.instances))
+			-- mesuré : 2 joueurs restés skis aux pieds = 2 dossiers GlisseEquipment de 17 instances (34) ; au-delà, c’est une fuite
+			ctx:step("instances serveur stables", now.instances <= baseline.instances + 40, ("%d → %d"):format(baseline.instances, now.instances))
 			ctx:step("aucun WaitForChild bloqué", #Kit.M.blockedWaits(ctx.w) == 0, table.concat(Kit.M.blockedWaits(ctx.w), " | "))
 			local _ = { I, P }
 		end)

@@ -58,7 +58,7 @@ def surfaces():
     """SurfaceAppearance des branches (Materials.Surfaces) : même règle que les variantes, cartes portées par le fichier de place."""
     block = re.search(r"^Materials\.Surfaces = \{\n(.*?)^\}", CATALOG.read_text(encoding="utf-8"), re.M | re.S)
     node = {"$className": "Folder"}
-    for name, tex, alpha in re.findall(r'^\s*(Ski_\w+) = \{ texture = "(\w+)", alpha = "(\w+)" \},$', block.group(1), re.M):
+    for name, tex, alpha in re.findall(r'^\s*(Ski_\w+) = \{ texture = "(\w+)", alpha = "(\w+)" \},', block.group(1), re.M):
         node[name] = {"$className": "SurfaceAppearance", "$properties": {"AlphaMode": alpha, "ColorMap": asset(tex + "_albedo"), "NormalMap": asset(tex + "_normal"), "RoughnessMap": asset(tex + "_roughness")}}
     if len(node) == 1:
         sys.exit("Materials.Surfaces vide : format inattendu")

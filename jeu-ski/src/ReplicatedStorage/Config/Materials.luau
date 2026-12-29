@@ -43,6 +43,7 @@ Materials.Variants = {
 -- alpha = AlphaMode : la transparence de la carte de couleur découpe les aiguilles.
 Materials.Surfaces = {
 	Ski_Rameaux = { texture = "rameaux", alpha = "Transparency" },
+	Ski_Rameaux_Nus = { texture = "rameaux_nus", alpha = "Transparency" }, -- mélèzes d'hiver, atlas 512²
 }
 
 -- Variation de teinte par arbre (ForestClient) : chaque élément de forêt reçoit un facteur déterministe dans [1 - spread, 1 + spread]

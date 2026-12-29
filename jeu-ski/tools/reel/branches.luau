@@ -10,9 +10,20 @@ for name in Materials.Surfaces do
 	local s = RS.TreeSurfaces:FindFirstChild(name)
 	out.place[name] = if s then { s.ClassName, tostring(s.AlphaMode), tostring(s.ColorMapContent.Uri), tostring(s.NormalMapContent.Uri), tostring(s.RoughnessMapContent.Uri) } else "ABSENTE"
 end
+local utiles = require(RS.Shared.DecorLoad).loadable(Assets) -- les modèles posés nulle part ne sont pas chargés par le jeu
 local list, n = {}, 0
-for name, id in Assets do
-	if string.match(name, "^Tree_Spruce_[ABDEF]") or string.match(name, "^Tree_Fir") or string.match(name, "^Tree_Pine") or string.match(name, "^Sapling") then
+for name, id in utiles do
+	if
+		string.match(name, "^Tree_Spruce_[ABDEF]")
+		or string.match(name, "^Tree_Fir")
+		or string.match(name, "^Tree_Pine")
+		or string.match(name, "^Sapling")
+		or string.match(name, "^Tree_Larch")
+		or string.match(name, "^Tree_Spruce_C")
+		or string.match(name, "^Pin_Nain")
+		or string.match(name, "^Shrub")
+		or string.match(name, "^Bosquet")
+	then
 		list[name] = id
 		n += 1
 	end

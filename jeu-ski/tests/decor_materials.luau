@@ -227,6 +227,18 @@ H.test("conifères v5 : 4 pièces au plus, une seule transparente, pas plus de t
 		Tree_Pine_A = 1094,
 		Tree_Pine_A_LOD1 = 270,
 		Tree_Pine_A_LOD2 = 270,
+		Pin_Nain = 664,
+		Shrub_Snow_A = 480,
+		Shrub_Snow_B = 480,
+		Tree_Larch_A = 2876,
+		Tree_Larch_A_LOD1 = 430,
+		Tree_Larch_B = 2348,
+		Tree_Larch_B_LOD1 = 464,
+		Tree_Spruce_C = 2044,
+		Tree_Spruce_C_LOD1 = 432,
+		Bosquet_A = 5816,
+		Bosquet_B = 7162,
+		Bosquet_C = 4490,
 		Sapling_Spruce = 1455,
 		Sapling_Spruce_LOD1 = 555,
 		Sapling_Spruce_LOD2 = 495,
@@ -234,7 +246,7 @@ H.test("conifères v5 : 4 pièces au plus, une seule transparente, pas plus de t
 	for name, max in pairs(before) do
 		local cards, tris = 0, 0
 		for _, part in ipairs(Parts[name]) do
-			cards += if string.sub(part[1], 1, 9) == "Rameaux__" then 1 else 0
+			cards += if string.sub(part[1], 1, 9) == "Rameaux__" or string.sub(part[1], 1, 10) == "Ramilles__" then 1 else 0
 			tris += part[5]
 		end
 		H.ok(#Parts[name] <= 4 and cards == 1, name .. " : " .. #Parts[name] .. " pièces")

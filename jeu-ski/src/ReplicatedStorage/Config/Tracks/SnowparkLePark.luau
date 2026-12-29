@@ -52,7 +52,7 @@ return {
 			rampLength = 18,
 			tableLength = 14,
 			landingLength = 28,
-			height = 3.0,
+			height = 3.5, -- à 3,0 un saut droit propre durait 0,667 s, sous tricks.bigAirTime (0,68 s) : la saisie ne rapportait rien
 			halfWidth = 10,
 			taper = 6,
 		},
