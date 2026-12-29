@@ -320,4 +320,13 @@ Competitions.EventRuntime = {
 	LateStartGraceSeconds = 30, -- retard toléré pour lancer quand même le départ
 }
 
+-- Téléportations (départ de course, apparition de bataille, placement de concours) : la destination est chargée chez le client
+-- avant le déplacement (StreamingEnabled). MaxWaitSeconds + Race.StartSettleSeconds reste sous les comptes à rebours : un joueur
+-- au réseau lent est quand même sur la ligne avant le signal (tests/teleport_streaming.luau).
+Competitions.Teleport = {
+	StreamTimeout = 5, -- secondes accordées à RequestStreamAroundAsync
+	MaxWaitSeconds = 3, -- au-delà, le joueur est déplacé même si le chargement continue
+	SkipDistance = 192, -- studs : plus près, la zone est déjà chargée (StreamingMinRadius = 256), déplacement immédiat
+}
+
 return Competitions

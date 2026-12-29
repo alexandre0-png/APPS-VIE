@@ -109,6 +109,8 @@ GlisseLink.feedback = {
 	-- vibration (0..1 par moteur) : grand moteur = chocs, petit moteur = texture (carre, dérapage)
 	haptic = {
 		landGain = 1 / 45, -- par stud/s d'impact
+		phoneMin = 0.3, -- téléphone : force de choc (0..1) à partir de laquelle un effet bref est joué
+		phoneGap = 0.4, -- s entre deux effets
 		landMin = 6, -- studs/s : en dessous, pas de vibration de réception
 		crashLevel = 1.0,
 		carveGain = 0.35, -- petit moteur à carre × vitesse = 1

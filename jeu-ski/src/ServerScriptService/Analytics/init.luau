@@ -1,7 +1,6 @@
 -- Analytics (serveur) : rapport de performance basique, imprimé toutes les 60 s dans la console serveur et lisible
 -- via Analytics.snapshot() : FPS serveur (Heartbeat), mémoire, joueurs, budget DataStore, rapports clients (FPS, ping),
 -- compteurs RemoteRouter / AntiExploit / PlayerData.
-local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -9,6 +8,7 @@ local Stats = game:GetService("Stats")
 
 local Names = require(ReplicatedStorage.Remotes.Definitions).Names
 local PerfStats = require(script.PerfStats)
+local Budget = require(script.Parent.DataStoreBudget)
 
 local REPORT_INTERVAL = 60
 
@@ -31,7 +31,7 @@ function Analytics.snapshot()
 		players = #Players:GetPlayers(),
 		serverFps = serverFps:summary(),
 		memoryMb = math.floor(Stats:GetTotalMemoryUsageMb()),
-		dataStoreBudget = DataStoreService:GetRequestBudgetForRequestType(Enum.DataStoreRequestType.UpdateAsync),
+		dataStoreBudget = Budget.update(),
 		clientFps = clientFps:summary(),
 		clientPingMs = clientPing:summary(),
 		clientQuality = table.clone(clientQuality),

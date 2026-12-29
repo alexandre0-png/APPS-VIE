@@ -216,6 +216,8 @@ H.test("historique : nom de produit via Config/Products, clé inconnue -> nil ; 
 	local row = HistoryModel.row(HistoryModel.normalize({ e })[1], Products)
 	H.eq(row.nameKey, Products.Bundles[key].nameKey)
 	H.eq(row.robux, 12345) -- différent du prix du catalogue : on affiche celui du serveur
+	H.eq(row.priceKey, "ui.history.price.tag")
+	H.eq(HistoryModel.row(HistoryModel.normalize({ entry("e", 5, { estimated = true }) })[1], Products).priceKey, "ui.history.base_price.label")
 	H.eq(row.date, "1970-01-01")
 	local vip = HistoryModel.normalize({ entry("v", 5, { kind = "gamepass", key = "station_vip" }) })[1]
 	H.eq(HistoryModel.nameKey(vip, Products), Products.GamePasses.station_vip.nameKey)
@@ -250,6 +252,7 @@ H.test("clés de texte des onglets Tenues / Historique présentes dans les 6 lan
 		"ui.outfits.error.body",
 		"ui.history.hint.hint",
 		"ui.history.price.tag",
+		"ui.history.base_price.label",
 		"ui.history.unknown.label",
 		"ui.history.empty.body",
 		"ui.history.error.body",

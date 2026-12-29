@@ -1,9 +1,10 @@
--- Screens/ProductsScreen : onglet « Premium » de la Boutique (5 produits Robux). Le prix affiché (« R$ n ») vient de
--- Config/Products via ProductsModel.rows ; le client n'envoie que PromptPurchase(kind, clé) quand la machine d'états
+-- Screens/ProductsScreen : onglet « Premium » de la Boutique (5 produits Robux). Le prix affiché (« R$ n ») est celui que
+-- CE joueur paiera (PriceModel : GetProductInfoAsync côté client, prix régionaux) ; repli : Config/Products ; le client n'envoie que PromptPurchase(kind, clé) quand la machine d'états
 -- (ProductsFlow / ProductsModel.step) renvoie l'action « prompt » ; le serveur valide, encaisse et accorde.
 -- Rien n'est vendu qui touche la vitesse ou la puissance. États : chargement, erreur + Réessayer, vide ; l'invite d'achat Roblox
 -- est native (aucune fenêtre du jeu n'est ouverte par-dessus). L'état des achats vit au niveau du module (survit aux redessins).
 local GuiService = game:GetService("GuiService")
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -13,6 +14,7 @@ local Items = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Ite
 local Products = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Products"))
 local Shop = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Shop"))
 local PreviewModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("PreviewModel"))
+local PriceModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("PriceModel"))
 local ProductsFlow = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("ProductsFlow"))
 local HistoryModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("HistoryModel"))
 local Locale = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Locale"))
@@ -43,7 +45,16 @@ local rowsByKey = {}
 for _, row in flow.rows do
 	rowsByKey[row.key] = row
 end
-local view: { onChange: (string, string, string?) -> () }? = nil -- écran affiché, s'il y en a un
+-- Prix réels de ce joueur (cache de session) : lus à l'ouverture de l'écran, sans jamais bloquer l'affichage.
+local prices = PriceModel.new({
+	fetch = function(id: number, kind: string)
+		return MarketplaceService:GetProductInfoAsync(id, if kind == "gamepass" then Enum.InfoType.GamePass else Enum.InfoType.Product)
+	end,
+	spawn = task.spawn,
+	delay = task.delay,
+	now = os.clock,
+})
+local view: { onChange: (string, string, string?) -> (), onPrice: (string) -> () }? = nil -- écran affiché, s'il y en a un
 local lastCtx = nil
 local lastToast: ((string, boolean?) -> any)? = nil
 local fireRemote: ((string, ...any) -> boolean)? = nil
@@ -51,6 +62,12 @@ local listening = false
 
 local function definitionOf(key: string)
 	return Products.GamePasses[key] or Products.Bundles[key] or Products.DevProducts[key]
+end
+
+prices.onChange = function(key: string)
+	if view then
+		view.onPrice(key)
+	end
 end
 
 flow:setHooks({
@@ -462,8 +479,8 @@ function ProductsScreen.render(container: Instance, ctx, env)
 			position = UDim2.fromOffset(textX, 0),
 			name = "Name",
 		})
-		W.label(ctx, header, {
-			text = row.priceLabel, -- « R$ n » exact, lu dans Config/Products
+		local priceLabel = W.label(ctx, header, {
+			text = prices:label(row.key, row.robux), -- prix réel de ce joueur ; « R$ … » pendant la lecture
 			size = 22,
 			style = "price",
 			sizeUDim = UDim2.new(1, -textX, 0.45, 0),
@@ -545,7 +562,7 @@ function ProductsScreen.render(container: Instance, ctx, env)
 			Name = "Actions",
 		})
 		W.list(actions, true, gap)
-		cards[row.key] = { root = panel, actions = actions }
+		cards[row.key] = { root = panel, actions = actions, price = priceLabel }
 
 		-- La carte épouse la hauteur de son contenu (colonne automatique) + marges du panneau.
 		local extra = ctx.px(34)
@@ -748,6 +765,13 @@ function ProductsScreen.render(container: Instance, ctx, env)
 
 	-- Raccord avec le flux d'achats ---------------------------------------------------------------
 	local myView = {
+		onPrice = function(key: string)
+			local card = cards[key]
+			local row = rowsByKey[key]
+			if alive and card and card.price and row then
+				card.price.Text = prices:label(key, row.robux)
+			end
+		end,
 		onChange = function(key: string, new: string, old: string?)
 			if not alive or status ~= "ready" then
 				return
@@ -769,6 +793,7 @@ function ProductsScreen.render(container: Instance, ctx, env)
 		end,
 	}
 	view = myView
+	prices:request(flow.rows)
 	local conn = State.changed:connect(function(kind)
 		if status ~= "ready" then
 			return

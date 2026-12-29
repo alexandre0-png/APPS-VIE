@@ -139,14 +139,17 @@ function DeveloperProductService.init(deps)
 	Players.PlayerRemoving:Connect(function(player)
 		guard:forget(player.UserId)
 	end)
-	-- Prix réel : un écart avec Config/Products bloque la vente du produit et prévient.
+	-- Prix réel : un écart avec Config/Products (hors prix régional, voir PurchaseGuards) bloque la vente du produit et prévient.
 	task.spawn(function()
 		for _, p in products do
-			local ok, info = pcall(MarketplaceService.GetProductInfo, MarketplaceService, p.def.id, Enum.InfoType.Product)
-			local mismatch, real = PurchaseGuards.priceMismatch(p.def, if ok then info else nil)
+			local ok, info = pcall(MarketplaceService.GetProductInfoAsync, MarketplaceService, p.def.id, Enum.InfoType.Product)
+			local mismatch, real, regional = PurchaseGuards.priceMismatch(p.def, if ok then info else nil)
 			if mismatch and deps_.blocked then
 				deps_.blocked[p.key] = true
 				warn(string.format("[Produits] %s : prix réel %s R$ <> configuré %s R$ : vente bloquée", p.key, tostring(real), tostring(p.def.robux)))
+			elseif regional then
+				-- signalé une fois : si aucun prix régional n'est actif sur le Creator Hub, Config/Products est à corriger
+				print(string.format("[Produits] %s : prix réel %s R$ sous le prix de base %s R$ (prix régional) : vente ouverte", p.key, tostring(real), tostring(p.def.robux)))
 			end
 		end
 	end)

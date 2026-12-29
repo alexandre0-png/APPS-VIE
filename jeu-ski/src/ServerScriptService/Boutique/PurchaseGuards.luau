@@ -1,6 +1,6 @@
 -- PurchaseGuards : garde-fous des achats Robux. Logique pure, testée sous Lune.
 --   * PromptGuard : un seul achat « en attente » par joueur et par produit (pas de double paiement par second clic) ;
---   * priceMismatch : le prix configuré doit être le prix réel (GetProductInfo) ;
+--   * priceMismatch : le prix réel (GetProductInfoAsync) doit être le prix configuré, ou un prix régional plausible en dessous ;
 --   * seasonSaleOpen : le Season Pass premium n'est pas vendu juste avant la fin de la saison.
 
 local PurchaseGuards = {}
@@ -52,13 +52,20 @@ function PromptGuard:forget(userId: number)
 end
 
 -- ===== Prix réel =====
--- info : table de MarketplaceService:GetProductInfo (PriceInRobux). Retour : écart ?, prix réel (nombre) ou nil.
-function PurchaseGuards.priceMismatch(def, info): (boolean, number?)
+-- Prix régionaux (documentation « Regional pricing ») : jamais au-dessus du prix de base, jamais plus de 70 % en dessous.
+PurchaseGuards.RegionalFloor = 0.3
+
+-- info : table de MarketplaceService:GetProductInfoAsync (PriceInRobux). Retour : écart ?, prix réel (nombre) ou nil, régional ?.
+--   * réel > configuré : toujours une mauvaise configuration (le joueur paierait plus que prévu) : vente bloquée ;
+--   * réel entre 30 % et 100 % du configuré : prix régional légitime, la vente continue (l'écran lit le prix réel) ;
+--   * réel < 30 % du configuré (0 compris) : aucun prix régional n'y descend : vente bloquée.
+function PurchaseGuards.priceMismatch(def, info): (boolean, number?, boolean?)
 	local real = if type(info) == "table" then info.PriceInRobux else nil
 	if type(real) ~= "number" then
-		return false, nil -- information indisponible : on ne bloque pas sur une réponse absente
+		return false, nil, false -- information indisponible : on ne bloque pas sur une réponse absente
 	end
-	return real ~= def.robux, real
+	local regional = real < def.robux and real >= math.floor(def.robux * PurchaseGuards.RegionalFloor)
+	return real ~= def.robux and not regional, real, regional
 end
 
 -- ===== Saison =====

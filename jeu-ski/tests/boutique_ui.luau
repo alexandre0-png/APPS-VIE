@@ -241,6 +241,14 @@ H.test("prix réel : un écart entre Config/Products et GetProductInfo est déte
 	H.ok(not PurchaseGuards.priceMismatch(def, { PriceInRobux = 99 }))
 	H.ok(not PurchaseGuards.priceMismatch(def, nil))
 	H.ok(not PurchaseGuards.priceMismatch(def, { PriceInRobux = "x" }))
+	-- prix régional (30 % à 100 % du prix de base) : vente légitime, jamais bloquée ; en dessous ou gratuit : mauvaise configuration
+	for _, price in { 98, 60, 30, 29 } do
+		local bad, paid, regional = PurchaseGuards.priceMismatch(def, { PriceInRobux = price })
+		H.ok(not bad and paid == price and regional == true, "régional " .. price)
+	end
+	for _, price in { 0, 10, 28, 100, 999 } do
+		H.ok(PurchaseGuards.priceMismatch(def, { PriceInRobux = price }), "bloqué " .. price)
+	end
 end)
 
 H.test("Season Pass : vente fermée dans les derniers jours d'une saison dont la fin est annoncée ; ouverte sans fin annoncée", function()

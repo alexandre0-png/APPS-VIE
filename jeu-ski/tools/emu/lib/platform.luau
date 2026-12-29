@@ -84,39 +84,53 @@ return function(E, H)
 	----------------------------------------------------------------------------------------------------------------------
 	-- DataStore
 	----------------------------------------------------------------------------------------------------------------------
-	-- Limites par serveur et par minute : base + parJoueur × joueurs (formules historiques par type de requête).
+	-- Limites par serveur et par minute : base + parJoueur × joueurs (documentation 2026, « Server limits », types Standard* / Ordered*).
 	local RATES = {
-		GetAsync = { 60, 10 },
-		SetIncrementAsync = { 60, 10 },
-		UpdateAsync = { 60, 10 },
-		GetSortedAsync = { 5, 2 },
-		SetIncrementSortedAsync = { 30, 5 },
+		StandardRead = { 60, 40 },
+		StandardWrite = { 60, 40 },
+		StandardList = { 5, 2 },
+		StandardRemove = { 60, 40 },
+		OrderedRead = { 60, 40 },
+		OrderedWrite = { 30, 5 },
+		OrderedList = { 5, 2 },
+		OrderedRemove = { 30, 5 },
 		OnUpdate = { 30, 5 },
-		ListAsync = { 5, 2 },
-		GetVersionAsync = { 5, 2 },
-		RemoveVersionAsync = { 5, 2 },
 	}
-	-- Nouveaux noms de l'enum (2026) : même réserve que l'ancien type équivalent.
+	-- Anciens noms de l'enum (déconseillés) : même réserve que le ou les nouveaux types équivalents.
 	local ALIAS = {
-		StandardRead = "GetAsync",
-		StandardWrite = "SetIncrementAsync",
-		StandardList = "ListAsync",
-		StandardRemove = "SetIncrementAsync",
-		OrderedRead = "GetSortedAsync",
-		OrderedWrite = "SetIncrementSortedAsync",
-		OrderedList = "GetSortedAsync",
-		OrderedRemove = "SetIncrementSortedAsync",
+		GetAsync = { "StandardRead" },
+		SetIncrementAsync = { "StandardWrite" },
+		UpdateAsync = { "StandardRead", "StandardWrite" },
+		GetSortedAsync = { "OrderedList" },
+		SetIncrementSortedAsync = { "OrderedWrite" },
+		ListAsync = { "StandardList" },
+		GetVersionAsync = { "StandardRead" },
+		RemoveVersionAsync = { "StandardRemove" },
 	}
+	-- Budget lu par le jeu : GetRequestBudgetForRequestType(OrderedList) répond 0 même quand GetSortedAsync passe (relevé 2026).
+	local READS_ZERO = { OrderedList = true }
 	local QUEUE_MAX = 30
-	-- méthode → { type de budget (magasin standard), type (magasin ordonné), file, file ordonnée, code et nom de l'abandon }
+	-- méthode → { types de budget (magasin standard), types (magasin ordonné), file, file ordonnée, code et nom de l'abandon }
 	local METHOD = {
-		GetAsync = { "GetAsync", "GetAsync", "get", "get", 301, "GetAsync" },
-		SetAsync = { "SetIncrementAsync", "SetIncrementSortedAsync", "set", "oset", 302, "SetAsync" },
-		IncrementAsync = { "SetIncrementAsync", "SetIncrementSortedAsync", "set", "oset", 303, "IncrementAsync" },
-		UpdateAsync = { "UpdateAsync", "SetIncrementSortedAsync", "set", "oset", 304, "UpdateAsync" },
-		GetSortedAsync = { "GetSortedAsync", "GetSortedAsync", "oget", "oget", 305, "GetSortedAsync" },
-		RemoveAsync = { "SetIncrementAsync", "SetIncrementSortedAsync", "set", "oset", 306, "RemoveAsync" },
+		GetAsync = { { "StandardRead" }, { "OrderedRead" }, "get", "get", 301, "GetAsync" },
+		SetAsync = { { "StandardWrite" }, { "OrderedWrite" }, "set", "oset", 302, "SetAsync" },
+		IncrementAsync = { { "StandardWrite" }, { "OrderedWrite" }, "set", "oset", 303, "IncrementAsync" },
+		UpdateAsync = { { "StandardRead", "StandardWrite" }, { "OrderedRead", "OrderedWrite" }, "set", "oset", 304, "UpdateAsync" },
+		GetSortedAsync = { { "OrderedList" }, { "OrderedList" }, "oget", "oget", 305, "GetSortedAsync" },
+		RemoveAsync = { { "StandardRemove" }, { "OrderedRemove" }, "set", "oset", 306, "RemoveAsync" },
 	}
+	local function lowest(st, kinds): number
+		local n = math.huge
+		for _, k in kinds do
+			n = math.min(n, st.budget[k] or 0)
+		end
+		return n
+	end
+	local function spend(st, kinds)
+		for _, k in kinds do
+			st.budget[k] -= 1
+		end
+	end
 	local WRITES = { SetAsync = true, IncrementAsync = true, UpdateAsync = true, RemoveAsync = true }
 	local DEFAULT_FAILURE = "502: API Services rejected request with error. HTTP 500 (Internal Server Error)"
 
@@ -179,11 +193,11 @@ return function(E, H)
 		end
 		local m = METHOD[method]
 		local ordered = rawget(self, "_ordered") == true
-		local kind = if ordered then m[2] else m[1]
+		local kinds = if ordered then m[2] else m[1]
 		local queue = st.queues[if ordered then m[4] else m[3]]
 		refill(w, st)
-		if st.budget[kind] >= 1 and #queue == 0 then
-			st.budget[kind] -= 1
+		if lowest(st, kinds) >= 1 and #queue == 0 then
+			spend(st, kinds)
 			return
 		end
 		if #queue >= QUEUE_MAX then
@@ -203,9 +217,9 @@ return function(E, H)
 		while true do
 			w.task.wait(0.25)
 			refill(w, st)
-			if queue[1] == token and st.budget[kind] >= 1 then
+			if queue[1] == token and lowest(st, kinds) >= 1 then
 				table.remove(queue, 1)
-				st.budget[kind] -= 1
+				spend(st, kinds)
 				return
 			end
 		end
@@ -421,7 +435,10 @@ return function(E, H)
 		end
 		refill(w, st)
 		local name = t.Name
-		return math.floor(st.budget[ALIAS[name] or name] or 0)
+		if READS_ZERO[name] then
+			return 0
+		end
+		return math.floor(math.max(0, lowest(st, ALIAS[name] or { name })))
 	end
 
 	local GDS = impl("GlobalDataStore")
@@ -636,7 +653,9 @@ return function(E, H)
 	-- Budget d'un type (nom de Enum.DataStoreRequestType). freeze = true : plus de recharge jusqu'à thaw().
 	function DsControl:setBudget(typeName: string, value: number, freeze: boolean?)
 		refill(self.w, self.st)
-		self.st.budget[typeName] = value
+		for _, k in ALIAS[typeName] or { typeName } do
+			self.st.budget[k] = value
+		end
 		if freeze then
 			self.st.frozen = true
 		end
@@ -647,7 +666,7 @@ return function(E, H)
 	end
 	function DsControl:budget(typeName: string): number
 		refill(self.w, self.st)
-		return self.st.budget[typeName]
+		return lowest(self.st, ALIAS[typeName] or { typeName })
 	end
 	function DsControl:queued(queueName: string): number
 		return #self.st.queues[queueName]
@@ -871,7 +890,7 @@ return function(E, H)
 				PlayerId = prompt.userId,
 				ProductId = prompt.id,
 				PlaceIdWherePurchased = w.opts.placeId or 0,
-				CurrencySpent = if entry then entry.price else 99,
+				CurrencySpent = if entry then entry.regional or entry.price else 99,
 			}
 			prompt.receipt = receipt
 			platform.market.receipts[prompt.userId] = platform.market.receipts[prompt.userId] or {}
@@ -1007,7 +1026,8 @@ return function(E, H)
 		return {
 			Name = entry.name or ("Produit " .. id),
 			Description = entry.description or "",
-			PriceInRobux = entry.price,
+			-- prix régional : vu du CLIENT seulement (le serveur lit le prix de base)
+			PriceInRobux = if entry.regional and rawget(self, "_peer").kind == "client" then entry.regional else entry.price,
 			IsForSale = entry.forSale ~= false,
 			ProductId = id,
 			AssetId = 0,

@@ -107,7 +107,7 @@ Les règles du jeu (achats, sauvegarde, saison, courses, bataille, freestyle, re
 - [ ] Boutique > Objets : avec 0 pièce, l'achat est refusé avec un message traduit. Barre de commande serveur : `require(game.ServerScriptService.Economy).grant(game.Players:GetPlayers()[1], "admin_test", { coins = 2000 })`. Acheter un objet : débit, objet possédé, prix en or. Un 2e achat est refusé (« déjà possédé »). Un double-clic ne produit qu'un achat.
 - [ ] Équiper un objet possédé. Un objet de ski ne peut pas aller sur la planche. Après avoir quitté et être revenu, l'équipement est conservé.
 - [ ] Tenues : enregistrer, écraser (confirmation, Annuler), appliquer. 3 emplacements sans Station VIP.
-- [ ] Onglet Premium : 5 cartes avec prix exact (Station VIP 299, Double progression 299, Season Pass 399, Pack Départ 99, Pack Montagne 249) et icônes affichées. « Essayer » montre le clone du personnage qui tourne.
+- [ ] Onglet Premium : 5 cartes avec le même prix que la fenêtre d'achat Roblox (« R$ … » un instant, puis prix réel du compte ; prix de base : Station VIP 299, Double progression 299, Season Pass 399, Pack Départ 99, Pack Montagne 249) et icônes affichées. « Essayer » montre le clone du personnage qui tourne.
 - [ ] Cliquer Acheter sur une carte : la fenêtre Roblox affiche le bon nom et le bon prix. Cliquer **Annuler** : le bouton revient à l'état normal, sans erreur. **Ne pas valider l'achat.**
 - [ ] Historique : liste vide ou entrées existantes, libellé générique pour un produit inconnu, aucune erreur.
 
@@ -257,7 +257,7 @@ Contexte : le jeu a été exécuté en entier dans un émulateur de Roblox sous 
 - [ ] Rapport client : `[Monde] forêt locale (éléments vivants) : trouvé N / attendu ≥ N` avec les deux nombres égaux ou N supérieur (avant correctif : 666 / 675 et `INCOMPLET : forêt locale` à chaque passe).
 - [ ] Dernière ligne des deux blocs : `[Monde] OK`, ou `[Monde] INCOMPLET : aucun élément bloquant (repli procédural actif : modèles de décor …)`. Toute autre catégorie citée après `INCOMPLET :` est un défaut.
 - [ ] Modèles de décor : aucune ligne `[DecorLoader] … échec après 3 tentatives` si les 61 modèles appartiennent au créateur de l'expérience. Si elles apparaissent : `InsertService:LoadAsset` est refusé (droits) ; le jeu reste jouable avec le décor procédural.
-- [ ] Prix : aucune ligne `prix réel … <> configuré … : vente bloquée` (l'émulateur en affiche 4 parce que son prix fictif vaut 99 R$ ; dans Studio elles signifient un vrai écart entre Roblox et `Config/Prices`).
+- [ ] Prix : aucune ligne `prix réel … <> configuré … : vente bloquée` (l'émulateur sans catalogue en affiche une, son prix fictif vaut 99 R$ ; dans Studio elles signifient un vrai écart entre Roblox et `Config/Prices`).
 - [ ] Carte > une piste verte > « Aller au départ », depuis le sommet d'une remontée : le joueur est placé au départ, aucune ligne `[RemoteRouter] RequestGoToStart : gestionnaire en erreur`.
 - [ ] Carte > bouton « retour » de la fiche d'une piste : retour à la liste, aucune erreur rouge (le bouton lisait une variable nil avant correctif).
 - [ ] Remontée « Les Écureuils » (téléski près du village) : invite « Monter », trajet, arrivée en haut ; aucune ligne `[Lifts]` en alerte ; le joueur n'est pas renvoyé en bas.

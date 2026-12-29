@@ -82,7 +82,7 @@ Non mesurable par ce moyen : la physique n'y avance pas (aucun `PreSimulation`),
   accès aux membres des variables dont le type est connu.
 - Règles en erreur (échec de `check-game`) : `enum`, `classe`, `service`, `contexte`, `methode`, `securite`, `membre`,
   `lectureSeule`, `arite`, `autoReference`. En alerte : `deprecie`.
-- Exceptions justifiées : `tools/api/allow.txt` (3 : API du PlayerModule de Roblox, absent du dump).
+- Exceptions justifiées : `tools/api/allow.txt` (3 : API du PlayerModule de Roblox, absent du dump, `Glisse/PlayerControls.luau`).
 - Test : `tests/api_static.luau` (dont un fichier volontairement faux, pour prouver que l'outil détecte).
 - Limite : sans inférence de types complète, un membre lu sur une variable non typée n'est validé que par son nom.
 

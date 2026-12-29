@@ -1,6 +1,6 @@
 -- Shared/UI/ProductsModel : écran des produits Robux (5 produits) : lignes affichables, machine d'états du bouton d'achat,
 -- libellés. Pur (Products et Items injectés), testé sous Lune. Aucune décision économique : le serveur valide tout ;
--- le prix affiché est celui de Config/Products (exact, jamais calculé ni barré).
+-- robux / priceLabel = prix de BASE (Config/Products), repli de PriceModel qui lit le prix réel du joueur (prix régionaux).
 
 local ProductsModel = {}
 
@@ -36,6 +36,7 @@ function ProductsModel.rows(products, items, owned: { [string]: boolean }?, bloc
 			end
 			table.insert(out, {
 				key = key,
+				id = def.id,
 				kind = kind,
 				robux = def.robux,
 				priceLabel = "R$ " .. tostring(def.robux),

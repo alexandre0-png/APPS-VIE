@@ -37,11 +37,21 @@ local function find(files: { [string]: string }, needle: string): { string }
 	return hits
 end
 
-H.test("aucun code client ne touche MarketplaceService ni ProcessReceipt", function()
-	for _, needle in { "MarketplaceService", "ProcessReceipt", "PromptProductPurchase", "PromptGamePassPurchase", "PromptPurchaseFinished" } do
+-- Seule exception (prix régionaux) : l'écran Premium LIT le prix affiché par GetProductInfoAsync. Aucun achat, aucune possession.
+H.test("aucun code client n'achète ni n'encaisse ; MarketplaceService sert seulement à lire le prix affiché", function()
+	for _, needle in { "ProcessReceipt", "PromptProductPurchase", "PromptGamePassPurchase", "PromptPurchaseFinished", "PromptBundlePurchase" } do
 		local hits = find(client, needle)
 		H.eq(#hits, 0, needle .. " côté client : " .. table.concat(hits, ", "))
 	end
+	local users = find(client, "MarketplaceService")
+	H.eq(#users, 1, "MarketplaceService côté client : " .. table.concat(users, ", "))
+	H.ok(string.find(users[1], "Screens/ProductsScreen.luau", 1, true))
+	local calls = 0
+	for method in string.gmatch(client[users[1]], "MarketplaceService[:%.]([%w_]+)") do
+		calls += 1
+		H.eq(method, "GetProductInfoAsync", "seule lecture autorisée")
+	end
+	H.eq(calls, 1)
 end)
 
 H.test("le client ne peut pas attribuer : aucun appel d'attribution d'inventaire, de saison ou de monnaie dans le code client", function()

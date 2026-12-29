@@ -17,6 +17,7 @@ local LiveCore = require(script.LiveCore)
 local LiveBoardStore = require(script.LiveBoardStore)
 local Access = require(script.Parent.Progression.Access)
 local ProgressionConfig = require(Config.Progression)
+local Budget = require(script.Parent.DataStoreBudget)
 
 local Live = {}
 
@@ -85,7 +86,7 @@ end
 
 local adapter = {
 	write = function(boardName: string, userId: number, ms: number): any
-		if DataStoreService:GetRequestBudgetForRequestType(Enum.DataStoreRequestType.SetIncrementSortedAsync) < 1 then
+		if Budget.orderedWrite() < 1 then
 			return "budget" -- budget épuisé : la file diffère sans compter d'essai
 		end
 		local ds = orderedStore(boardName)
@@ -106,7 +107,7 @@ local adapter = {
 		return ok
 	end,
 	read = function(boardName: string, count: number): { { userId: number, ms: number } }?
-		if DataStoreService:GetRequestBudgetForRequestType(Enum.DataStoreRequestType.GetSortedAsync) < 1 then
+		if not Budget.takeList() then
 			return nil
 		end
 		local ds = orderedStore(boardName)

@@ -38,7 +38,7 @@ local function validNumber(n: any): boolean
 	return type(n) == "number" and n == n and n >= 0 and n < math.huge
 end
 
--- PurchaseHistory -> liste d'entrées { id, kind ("gamepass"|"coins"|"bundle"|"other"), key, robux, at }, récent d'abord, <= 50.
+-- PurchaseHistory -> liste d'entrées { id, kind ("gamepass"|"coins"|"bundle"|"other"), key, robux, at, estimated }, récent d'abord, <= 50.
 -- Entrées invalides (non tables, id/clé non texte, robux/at non numériques ou négatifs) écartées ; id en double : la première gagne.
 -- Retourne nil si la réponse n'est pas exploitable (pas une table, ou refus { ok = false }) : l'écran affiche l'erreur.
 function HistoryModel.normalize(raw: any): { any }?
@@ -54,6 +54,7 @@ function HistoryModel.normalize(raw: any): { any }?
 				kind = if type(e.kind) == "string" and HistoryModel.Kinds[e.kind] then e.kind else "other",
 				key = e.key,
 				robux = math.floor(math.min(e.robux, 1e9)),
+				estimated = e.estimated == true, -- prix de base, pas le montant payé
 				at = math.min(math.floor(e.at), HistoryModel.MaxTime),
 				position = position, -- départage stable des horodatages égaux
 			})
@@ -80,9 +81,14 @@ function HistoryModel.nameKey(entry, products): string?
 	return nil
 end
 
--- Ligne affichable : { nameKey?, date, robux }.
+-- Ligne affichable : { nameKey?, date, robux, priceKey } (priceKey : « R$ n » payé, ou « Prix de base : R$ n »).
 function HistoryModel.row(entry, products)
-	return { nameKey = HistoryModel.nameKey(entry, products), date = HistoryModel.formatDate(entry.at), robux = entry.robux }
+	return {
+		nameKey = HistoryModel.nameKey(entry, products),
+		date = HistoryModel.formatDate(entry.at),
+		robux = entry.robux,
+		priceKey = if entry.estimated then "ui.history.base_price.label" else "ui.history.price.tag",
+	}
 end
 
 return HistoryModel

@@ -2,6 +2,9 @@
 -- Studio sans accès API : repli sur une mémoire locale (rien n'est sauvegardé).
 local DataStoreService = game:GetService("DataStoreService")
 local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local Budget = require(ServerScriptService.DataStoreBudget)
 
 local Adapter = {}
 
@@ -45,7 +48,7 @@ function Adapter.new()
 				return true
 			end
 			-- budget DataStore épuisé : écriture différée (l'appelant réessaie avec attente puis abandonne) ; le jeu continue
-			if DataStoreService:GetRequestBudgetForRequestType(Enum.DataStoreRequestType.SetIncrementSortedAsync) < 1 then
+			if Budget.orderedWrite() < 1 then
 				return "budget" -- distinct d'un échec : l'appelant diffère sans compter d'essai
 			end
 			local ok = pcall(function()
@@ -72,7 +75,7 @@ function Adapter.new()
 				end
 				return rows
 			end
-			if DataStoreService:GetRequestBudgetForRequestType(Enum.DataStoreRequestType.GetSortedAsync) < 1 then
+			if not Budget.takeList() then
 				return nil
 			end
 			local ok, pages = pcall(function()
