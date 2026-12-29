@@ -167,6 +167,16 @@ PerfBudget.Tris = {
 	Tree_Spruce_F = 7665,
 	Tree_Spruce_F_LOD1 = 2051,
 	Tree_Spruce_F_LOD2 = 883,
+	-- équipement du joueur (ski : un seul ; la paire compte double)
+	Equip_Baton = 632,
+	Equip_Botte = 516,
+	Equip_Casque = 1454,
+	Equip_Cou = 504,
+	Equip_Fixation = 396,
+	Equip_Masque = 436,
+	Equip_Sac = 680,
+	Equip_Ski = 1080,
+	Equip_Snowboard = 1732,
 }
 PerfBudget.DefaultTris = { mesh = 1500, mesh_lod1 = 500, mesh_lod2 = 250, part = 12 } -- 12 = un pavé
 

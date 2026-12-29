@@ -175,6 +175,19 @@ local GLASS = { fenetres = true, vitre = true, vitres = true, phare = true, eau 
 local LOG_MODELS = { "Chalet_", "Mazot_", "Ecole_" } -- constructions en rondins (pièces BoutsRondins)
 local METAL_ROOF_MODELS = { "Gondola_Station", "Ecole_", "Carpet_", "Remisage_", "Gare_" }
 
+-- Équipement du joueur (`Equip_*`). Roblox n'a pas de vernis (clearcoat) : une laque lisse et une légère réflectance en tiennent lieu.
+-- La couleur de la coque est remplacée par celle de l'objet équipé (Glisse/EquipmentModels).
+local EQUIP: { [string]: Look } = {
+	coque = { material = "SmoothPlastic", variant = "Ski_Peinture", reflectance = 0.12 }, -- topsheet, casque, cadre
+	motif = { material = "SmoothPlastic", variant = "Ski_Peinture", reflectance = 0.08 },
+	noir = { material = "SmoothPlastic", variant = "Ski_Peinture", reflectance = 0.03 }, -- semelle, chant, corps des fixations
+	carre = { material = "Metal", variant = "Ski_Acier", reflectance = 0.2 },
+	gomme = RUBBER,
+	sangle = FABRIC,
+	ecran = { material = "Glass", reflectance = 0.45 },
+}
+local EQUIP_FABRIC: { [string]: boolean } = { Equip_Cou = true, Equip_Sac = true } -- textile : ni laque ni reflet
+
 local function startsWith(s: string, list: { string }): boolean
 	for _, p in ipairs(list) do
 		if string.sub(s, 1, #p) == p then
@@ -245,6 +258,9 @@ function resolveLook(modelName: string, partName: string): Look?
 	local key, r, g, b = DecorMaterials.parse(partName)
 	if not key or not r or not g or not b then
 		return nil
+	end
+	if string.sub(modelName, 1, 6) == "Equip_" then
+		return if key == "coque" and EQUIP_FABRIC[modelName] then FABRIC else EQUIP[key]
 	end
 	if key == "lueur" then
 		return nil -- lampes : gérées par NightLights

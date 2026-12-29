@@ -76,6 +76,16 @@ local DecorModels = {
 		{ name = "Shrub_Snow_A", size = { 8, 5, 8 }, group = "vegetation" },
 		{ name = "Shrub_Snow_B", size = { 5, 3, 6 }, group = "vegetation" },
 		{ name = "Log_Fallen", size = { 18, 4, 3 }, group = "vegetation" },
+		-- Équipement du joueur (Config/Equipment : posé sur le personnage par Glisse/EquipmentModels, jamais dans le décor).
+		{ name = "Equip_Baton", size = { 0.43, 2.5, 0.47 }, group = "equip" },
+		{ name = "Equip_Botte", size = { 1.05, 0.55, 1.18 }, group = "equip" },
+		{ name = "Equip_Casque", size = { 1.4, 1.34, 1.58 }, group = "equip" },
+		{ name = "Equip_Cou", size = { 1.08, 0.36, 0.9 }, group = "equip" },
+		{ name = "Equip_Fixation", size = { 0.89, 0.14, 1.08 }, group = "equip" },
+		{ name = "Equip_Masque", size = { 1.43, 0.37, 1.58 }, group = "equip" },
+		{ name = "Equip_Sac", size = { 1.22, 1.46, 0.81 }, group = "equip" },
+		{ name = "Equip_Ski", size = { 0.6, 0.44, 6.2 }, group = "equip" },
+		{ name = "Equip_Snowboard", size = { 6.4, 1.05, 1.89 }, group = "equip" },
 	},
 }
 return DecorModels
