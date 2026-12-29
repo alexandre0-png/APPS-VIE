@@ -901,6 +901,107 @@ k("ui.race.daybest.label", "Record du jour", "Day best", "Récord del día", "Ta
 k("ui.race.weekbest.label", "Record semaine", "Week best", "Récord semanal", "Wochenrekord", "Recorde semanal", "Record settimana")
 k("ui.race.reward.label", "Récompense versée", "Reward granted", "Recompensa entregada", "Belohnung erhalten", "Recompensa entregue", "Ricompensa assegnata")
 k("ui.race.close.btn", "OK", "OK", "OK", "OK", "OK", "OK")
+-- Motifs d'un classement refusé et d'une absence de récompense (Shared/UI/RaceModel.whyKey / rewardLine)
+k("ui.race.why.gates.body", "Trop de portes manquées.", "Too many gates missed.", "Demasiadas puertas falladas.", "Zu viele Tore verpasst.", "Demasiadas portas falhadas.", "Troppe porte mancate.")
+k(
+	"ui.race.why.movement.body",
+	"Déplacement ou temps impossible détecté.",
+	"Impossible movement or time detected.",
+	"Movimiento o tiempo imposible detectado.",
+	"Unmögliche Bewegung oder Zeit erkannt.",
+	"Movimento ou tempo impossível detetado.",
+	"Movimento o tempo impossibile rilevato."
+)
+k(
+	"ui.race.why.connection.body",
+	"Connexion trop instable pour valider le temps.",
+	"Connection too unstable to validate your time.",
+	"Conexión demasiado inestable para validar el tiempo.",
+	"Verbindung zu instabil, um die Zeit zu werten.",
+	"Ligação demasiado instável para validar o tempo.",
+	"Connessione troppo instabile per convalidare il tempo."
+)
+k(
+	"ui.race.why.timeout.body",
+	"Temps maximum de la course dépassé.",
+	"Maximum race time exceeded.",
+	"Tiempo máximo de carrera superado.",
+	"Maximale Rennzeit überschritten.",
+	"Tempo máximo da corrida ultrapassado.",
+	"Tempo massimo di gara superato."
+)
+k(
+	"ui.race.why.window.body",
+	"La course s'est fermée avant ton arrivée.",
+	"The race closed before you finished.",
+	"La carrera se cerró antes de tu llegada.",
+	"Das Rennen endete vor deiner Zielankunft.",
+	"A corrida fechou antes da tua chegada.",
+	"La gara si è chiusa prima del tuo arrivo."
+)
+k(
+	"ui.race.noreward.not_finished.body",
+	"Pas de récompense : il faut franchir l'arrivée.",
+	"No reward: you must cross the finish line.",
+	"Sin recompensa: hay que cruzar la meta.",
+	"Keine Belohnung: Du musst ins Ziel kommen.",
+	"Sem recompensa: tens de cruzar a meta.",
+	"Nessuna ricompensa: devi tagliare il traguardo."
+)
+k(
+	"ui.race.noreward.cooldown.body",
+	"Déjà récompensé ici. Prochaine récompense dans {time}, ou en battant ton record.",
+	"Already rewarded here. Next reward in {time}, or by beating your best.",
+	"Ya recompensado aquí. Próxima recompensa en {time}, o al batir tu récord.",
+	"Hier schon belohnt. Nächste Belohnung in {time} oder mit neuer Bestzeit.",
+	"Já recompensado aqui. Próxima recompensa em {time}, ou ao bater o teu recorde.",
+	"Già premiato qui. Prossima ricompensa tra {time}, o battendo il tuo record."
+)
+k(
+	"ui.race.noreward.too_short.body",
+	"Pas de récompense : participation trop courte.",
+	"No reward: your run was too short.",
+	"Sin recompensa: participación demasiado corta.",
+	"Keine Belohnung: Teilnahme zu kurz.",
+	"Sem recompensa: participação demasiado curta.",
+	"Nessuna ricompensa: partecipazione troppo breve."
+)
+k(
+	"ui.race.noreward.unavailable.body",
+	"Récompense indisponible cette fois.",
+	"Reward unavailable this time.",
+	"Recompensa no disponible esta vez.",
+	"Belohnung diesmal nicht verfügbar.",
+	"Recompensa indisponível desta vez.",
+	"Ricompensa non disponibile questa volta."
+)
+k(
+	"ui.freestyle.why.dq.body",
+	"Figures impossibles détectées : ni classement ni récompense.",
+	"Impossible tricks detected: no ranking, no reward.",
+	"Trucos imposibles detectados: sin clasificación ni recompensa.",
+	"Unmögliche Tricks erkannt: keine Wertung, keine Belohnung.",
+	"Manobras impossíveis detetadas: sem classificação nem recompensa.",
+	"Acrobazie impossibili rilevate: niente classifica né ricompensa."
+)
+k(
+	"ui.freestyle.why.incomplete.body",
+	"Aucune descente du parc dans une manche : ni classement ni récompense.",
+	"No park run in one of the rounds: no ranking, no reward.",
+	"Ninguna bajada del parque en una ronda: sin clasificación ni recompensa.",
+	"In einer Runde keine Park-Abfahrt: keine Wertung, keine Belohnung.",
+	"Nenhuma descida do parque numa ronda: sem classificação nem recompensa.",
+	"Nessuna discesa del parco in una manche: niente classifica né ricompensa."
+)
+k(
+	"ui.freestyle.why.no_score.body",
+	"Pas de récompense : aucune figure réussie.",
+	"No reward: no trick landed.",
+	"Sin recompensa: ningún truco logrado.",
+	"Keine Belohnung: kein Trick gestanden.",
+	"Sem recompensa: nenhuma manobra conseguida.",
+	"Nessuna ricompensa: nessuna acrobazia riuscita."
+)
 
 -- Bataille, classements ---------------------------------------------------------------------------
 k(
@@ -1099,6 +1200,15 @@ k(
 	"Nicht genug Spieler für den Wettbewerb. Probier ein Zeitfahren!",
 	"Jogadores insuficientes para o concurso. Experimenta um contrarrelógio!",
 	"Giocatori insufficienti per il concorso. Prova una gara a cronometro!"
+)
+k(
+	"freestyle.left.busy",
+	"Tu étais occupé ailleurs au départ de la manche : tu quittes le concours.",
+	"You were busy elsewhere when the round started: you left the contest.",
+	"Estabas ocupado al empezar la ronda: sales del concurso.",
+	"Du warst beim Start der Runde beschäftigt: Du verlässt den Wettbewerb.",
+	"Estavas ocupado no início da ronda: sais do concurso.",
+	"Eri occupato all'inizio della manche: esci dal concorso."
 )
 k("ui.play.freestyle.title", "Freestyle", "Freestyle", "Freestyle", "Freestyle", "Freestyle", "Freestyle")
 k("ui.freestyle.join.btn", "Rejoindre le concours", "Join the contest", "Unirse al concurso", "Mitmachen", "Entrar no concurso", "Partecipa al concorso")

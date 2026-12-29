@@ -5,7 +5,7 @@
 --
 -- deps = { now, cfg = Config/Competitions.Freestyle, bridgeCfg, minRunSeconds, modules = { ContestCore },
 --   api = { setContestHandler(player, fn?), endSession(player), getLive(player) } (FreestyleApi), send(key, remote, payload),
---   contentKey? (GlisseConfig.freestyle.contentKey), canEnter?(key, trackId), isBusy?(key), playerOf(key), teleport(key, pos, lookAt?, { valid, arrived, cancelled }?) -> "pending" si différé, progression = { reportPlan }, boards? = GlobalBoards }
+--   contentKey? (GlisseConfig.freestyle.contentKey), canEnter?(key, trackId), isBusy?(key) (inscription refusée), isBlocked?(key) (non plaçable : retiré avec motif ; défaut isBusy), playerOf(key), teleport(key, pos, lookAt?, { valid, arrived, cancelled }?) -> "pending" si différé, progression = { reportPlan }, boards? = GlobalBoards }
 
 local Controller = {}
 Controller.__index = Controller
@@ -22,6 +22,7 @@ Controller.Errors = {
 }
 
 Controller.NotEnoughPlayers = "not_enough_players" -- motif de sortie automatique de l'inscription
+Controller.Unplaceable = "busy_elsewhere" -- motif d'un retrait au placement (jamais muet : Notify freestyle.left.busy)
 
 function Controller.new(deps)
 	return setmetatable({
@@ -88,21 +89,25 @@ local function pushLive(self, c, now: number)
 		local player = self.d.playerOf(k)
 		if p.connected and player then
 			local ok, live = pcall(self.d.api.getLive, player)
-			if ok and type(live) == "table" then
+			-- entre deux descentes (aucune session ouverte), le cumul de la manche reste affiché
+			local run = p.runs[c.core.round]
+			if ok and (type(live) == "table" or run) then
+				live = if type(live) == "table" then live else {}
 				local banked = 0
-				for round, run in p.runs do
+				for round, past in p.runs do
 					if round < c.core.round then
-						banked += run.score
+						banked += past.score
 					end
 				end
+				local score = math.min(self.d.cfg.MaxRunScore, (if run then run.score else 0) + (live.score or 0))
 				self.d.send(k, "FreestyleState", {
 					phase = "live",
 					contestId = c.id,
 					round = c.core.round,
-					score = live.score or 0,
+					score = score,
 					combo = live.combo or 0,
-					tricksLanded = live.tricksLanded or 0,
-					total = banked + (live.score or 0),
+					tricksLanded = (if run then run.tricks or 0 else 0) + (live.tricksLanded or 0),
+					total = banked + score,
 					runEndsAt = c.core.runEndsAt,
 				})
 			end
@@ -146,6 +151,20 @@ local function flush(self, c)
 	end
 end
 
+-- Joueur que le concours ne peut pas déplacer (match de bataille en cours…). Une remontée n'en fait PAS partie : le placement
+-- passe par AntiExploit.reposition, qui le descend proprement (LiftService libère son siège).
+local function blocked(self, k: string): boolean
+	local check = self.d.isBlocked or self.d.isBusy
+	return check ~= nil and check(k) == true
+end
+
+-- Retrait décidé par le serveur au placement : motif dans l'état et message traduit, jamais d'exclusion muette.
+local function removeBusy(self, k: string)
+	if self:leave(k, Controller.Unplaceable) then
+		self.d.send(k, "Notify", "freestyle.left.busy")
+	end
+end
+
 local function place(self, c)
 	local spawns = c.zone.spawns or {}
 	if #spawns == 0 then
@@ -153,14 +172,13 @@ local function place(self, c)
 	end
 	for i, k in c.core.order do
 		if c.core.players[k].connected then
-			-- re-contrôle au placement : un joueur monté entre-temps au télésiège (ou entré en bataille) n'est pas arraché
-			-- de son siège ; il est retiré du concours
-			if self.d.isBusy and self.d.isBusy(k) then
-				self:leave(k)
+			-- re-contrôle au placement : un joueur entré entre-temps en bataille est retiré du concours, avec son motif
+			if blocked(self, k) then
+				removeBusy(self, k)
 			else
 				local state = self.d.teleport(k, spawns[((i - 1) % #spawns) + 1], nil, {
 					valid = function()
-						return self.contests[c.id] == c and self.byPlayer[k] == c.id and not (self.d.isBusy and self.d.isBusy(k))
+						return self.contests[c.id] == c and self.byPlayer[k] == c.id and not blocked(self, k)
 					end,
 					arrived = function()
 						c.placing[k] = nil
@@ -168,8 +186,8 @@ local function place(self, c)
 					end,
 					cancelled = function()
 						c.placing[k] = nil
-						if self.byPlayer[k] == c.id and self.d.isBusy and self.d.isBusy(k) then
-							self:leave(k)
+						if self.byPlayer[k] == c.id and blocked(self, k) then
+							removeBusy(self, k)
 						end
 					end,
 				})
@@ -368,6 +386,10 @@ end
 
 local function finalize(self, c, now: number)
 	local d = self.d
+	local present = {} -- encore rattachés : seuls destinataires de l'écran final (un joueur parti est peut-être dans une autre épreuve)
+	for _, k in c.core.order do
+		present[k] = self.byPlayer[k] == c.id
+	end
 	release(self, c) -- retiré AVANT tout paiement (aucune finalisation rejouée si reportPlan cède la main)
 	local results = c.core:results()
 	self.stats.ended += 1
@@ -387,6 +409,16 @@ local function finalize(self, c, now: number)
 	end
 	for _, e in results do
 		local rewarded = false
+		local rewardReason = nil
+		if e.status ~= "ranked" then
+			rewardReason = e.status -- dq | incomplete
+		elseif e.total <= 0 then
+			rewardReason = "no_score"
+		elseif e.durationSec < d.minRunSeconds then
+			rewardReason = "too_short"
+		else
+			rewardReason = "unavailable" -- effacé si le versement aboutit
+		end
 		if e.status == "ranked" and e.total > 0 and e.durationSec >= d.minRunSeconds then
 			local plan = {
 				rewardKey = "freestyle",
@@ -409,6 +441,7 @@ local function finalize(self, c, now: number)
 				local ok, res = pcall(d.progression.reportPlan, player, plan, ctx)
 				rewarded = ok and res ~= nil and res.ok == true
 				if rewarded then
+					rewardReason = nil
 					self.stats.rewarded += 1
 				end
 			end
@@ -430,6 +463,9 @@ local function finalize(self, c, now: number)
 		for r = 1, d.cfg.Rounds do
 			roundScores[r] = if p.runs[r] then p.runs[r].score else 0
 		end
+		if not present[e.key] or self.byPlayer[e.key] ~= nil then
+			continue
+		end
 		d.send(e.key, "FreestyleState", {
 			phase = "ended",
 			contestId = c.id,
@@ -438,6 +474,7 @@ local function finalize(self, c, now: number)
 			total = e.total,
 			players = #results,
 			reward = rewarded,
+			rewardReason = rewardReason, -- dq | incomplete | no_score | too_short | unavailable
 			medal = if e.status == "ranked" and d.modules.Jury and not solo then d.modules.Jury.medal(e.rank, false) else nil,
 			event = c.event,
 			notes = jury and jury.notes or nil,
@@ -491,8 +528,12 @@ function Controller:tick(now: number)
 					for _, k in core.order do
 						local p = core.players[k]
 						local player = self.d.playerOf(k)
-						if p.connected and player and not p.runs[a.round] then
-							pcall(self.d.api.endSession, player) -- déclenche le handler de concours avec le résumé mesuré
+						if p.connected and player then
+							local okLive, live = pcall(self.d.api.getLive, player)
+							pcall(self.d.api.endSession, player) -- session ouverte : le handler de concours l'ajoute à la manche
+							if okLive and live == nil then
+								core:settle(k) -- aucune session ouverte : les descentes déjà comptées suffisent, pas d'attente
+							end
 						end
 					end
 				elseif a.type == "run_start" then

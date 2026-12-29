@@ -179,3 +179,9 @@ Avant, chaque piste traversée à pied dressait une bordure de 3 studs et un tal
 **Exécuté** sous Lune : `tests/acces_pied.luau`, `tests/perf_palier.luau`, contrôle complet, campagnes `remontees` et `debut`.
 **NON vérifié** : vrai serveur Roblox (relancer `tools/reel/monde.luau` et `chemins.luau` sur une version enregistrée), aspect des ouvertures dans les talus, effet du palier sur les images par seconde.
 **Corrigé depuis** : le talus des pistes n'entre plus sur le plateau du village (il touchait 11 bâtiments).
+
+### Compétitions de bout en bout (2026-12-29)
+Huit défauts nés de tests faits côté par côté : abandon sans réponse, résultat d'une course quittée, temps divisés deux fois par 1000, départs du slalom, clôture du slalom nombreux, une seule descente comptée par manche de freestyle, motifs muets, décor de course figé.
+**Exécuté** : `tests/competitions_parcours.luau` et `tests/freestyle_parcours.luau` (vrai serveur et vrais écrans dans l'émulateur, monde allégé ; banc `tests/lib/parcours.luau`). Sur l'ancien code (`EMU_ROOT`), 7 et 4 tests échouent. 164 contrôles ; campagnes `course`, `course_abus`, `freestyle`, `multi`.
+**Équilibrage (freestyle)** : montants, plafonds et seuils inchangés, mais la qualité d'une manche est maintenant celle du score CUMULÉ de ses descentes. À 1 500 points par descente, deux descentes par manche font passer la part variable de 0,25 à 0,5 (environ +18 pièces avant anti-répétition). Totaux, records du parc, classement et missions à score minimal montent aussi. `MaxSuspicious` (2) couvre désormais plus de sessions.
+**NON vérifié (Studio requis)** : lisibilité des nouvelles lignes sur téléphone, ressenti de la descente depuis un télésiège au début d'une manche.

@@ -202,7 +202,7 @@ function BoardsScreen.render(container: Instance, ctx)
 		})
 		-- « Toi » en texte (l'information ne passe pas que par la couleur dorée)
 		nameOf(row, nameLabel, if mine then "  (" .. ctx.t("ui.boards.you.tag") .. ")" else "")
-		local valueText = if kind == "race" then Hud.formatTime(UI.Hud, BoardModel.raceSeconds(row.value)) else ctx.t("ui.boards.wins.label", { n = ctx.number(math.floor(row.value)) })
+		local valueText = if kind == "race" then Hud.formatTime(UI.Hud, row.value) else ctx.t("ui.boards.wins.label", { n = ctx.number(math.floor(row.value)) })
 		W.label(ctx, body, {
 			text = valueText,
 			size = 19,

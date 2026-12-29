@@ -66,9 +66,17 @@ local function raceCount(self): number
 	return n
 end
 
+-- Le joueur est-il encore rattaché à CETTE course ? Un coureur parti reste dans core.order (classé DNF) mais ne reçoit plus rien
+-- d'elle, et elle ne touche plus à ses attributs : il est peut-être déjà dans une autre épreuve.
+local function attached(self, race, key: string): boolean
+	return self.byPlayer[key] == race.id
+end
+
 local function broadcast(self, race, remote: string, payload)
 	for _, key in race.core.order do
-		self.d.send(key, remote, payload)
+		if attached(self, race, key) then
+			self.d.send(key, remote, payload)
+		end
 	end
 end
 
@@ -215,7 +223,12 @@ function Controller:startRace(race, now: number)
 		if self.openLobby[race.trackId .. ":" .. race.mode] == race.id then
 			self.openLobby[race.trackId .. ":" .. race.mode] = nil
 		end
-		broadcast(self, race, "RaceState", { phase = "countdown", raceId = race.id, goAt = goAt, runners = #race.core.order })
+		-- goAt = signal PROPRE à chacun : commun en départ groupé, décalé de startInterval en départ individuel (slalom)
+		for _, key in race.core.order do
+			if attached(self, race, key) then
+				self.d.send(key, "RaceState", { phase = "countdown", raceId = race.id, goAt = race.core:runner(key).startAt or goAt, runners = #race.core.order })
+			end
+		end
 	end
 	return ok
 end
@@ -223,7 +236,9 @@ end
 local function unlockAll(self, race)
 	if race.locked and self.d.setLocked then
 		for _, key in race.core.order do
-			self.d.setLocked(key, false)
+			if attached(self, race, key) then
+				self.d.setLocked(key, false)
+			end
 		end
 	end
 	race.locked = false
@@ -232,10 +247,10 @@ end
 local function dropRace(self, race)
 	unlockAll(self, race)
 	for _, key in race.core.order do
-		if self.d.setInRace then
-			self.d.setInRace(key, false)
-		end
-		if self.byPlayer[key] == race.id then
+		if attached(self, race, key) then
+			if self.d.setInRace then
+				self.d.setInRace(key, false)
+			end
 			self.byPlayer[key] = nil
 			if self.d.activity then
 				self.d.activity:release(key, "race")
@@ -266,6 +281,7 @@ function Controller:leave(key: string)
 	if self.d.activity then
 		self.d.activity:release(key, "race")
 	end
+	self.d.send(key, "RaceState", { phase = "left", raceId = raceId }) -- l'écran du partant se ferme (aucun lobby ni chrono orphelin)
 	if race then
 		race.core:removeRunner(key)
 		if race.core.phase == "lobby" and race.core:runnerCount() == 0 then
@@ -324,7 +340,7 @@ local function releaseLocks(self, race, now: number)
 	race.unlocked = race.unlocked or {}
 	for _, key in race.core.order do
 		local r = race.core:runner(key)
-		if not race.unlocked[key] then
+		if not race.unlocked[key] and attached(self, race, key) then
 			if r.startAt and now >= r.startAt then
 				race.unlocked[key] = true
 				self.d.setLocked(key, false)
@@ -341,6 +357,20 @@ local function releaseLocks(self, race, now: number)
 	end
 end
 
+-- Phase « running » envoyée à chaque coureur à SON signal (goAt = son startAt), une seule fois ; le chrono de l'écran part de là.
+local function announceStarts(self, race, now: number)
+	race.announced = race.announced or {}
+	for _, key in race.core.order do
+		local r = race.core:runner(key)
+		if not race.announced[key] and r.startAt and now >= r.startAt then
+			race.announced[key] = true
+			if attached(self, race, key) and (r.status == "waiting" or r.status == "running") then
+				self.d.send(key, "RaceState", { phase = "running", raceId = race.id, goAt = r.startAt })
+			end
+		end
+	end
+end
+
 local function sampleRace(self, race, now: number)
 	releaseLocks(self, race, now)
 	if now - race.lastSample < self.d.cfg.SampleInterval then
@@ -348,7 +378,7 @@ local function sampleRace(self, race, now: number)
 	end
 	race.lastSample = now
 	for _, key in race.core.order do
-		local pos = self.d.positionOf(key)
+		local pos = if attached(self, race, key) then self.d.positionOf(key) else nil
 		if pos then
 			for _, ev in race.core:sample(key, pos, now) do
 				if FORWARD[ev.type] then
@@ -362,8 +392,24 @@ local function sampleRace(self, race, now: number)
 	end
 end
 
+-- Motif affichable d'une absence de récompense (codes stables lus par l'interface ; aucun détail interne transmis).
+function Controller.rewardReason(status: string, skipReason: string?, err: string?): string
+	if status ~= "finished" then
+		return "not_finished"
+	elseif skipReason == "cooldown" then
+		return "cooldown"
+	elseif err == "too_short" then
+		return "too_short"
+	end
+	return "unavailable"
+end
+
 local function finalize(self, race, now: number)
 	local d = self.d
+	local present = {} -- encore rattachés à la fin : seuls destinataires du résultat
+	for _, key in race.core.order do
+		present[key] = attached(self, race, key)
+	end
 	-- La course est retirée AVANT tout paiement : si reportPlan cède la main, un tick suivant ne la rejouera pas.
 	dropRace(self, race)
 	local M = d.modules
@@ -413,7 +459,7 @@ local function finalize(self, race, now: number)
 	for _, e in results do
 		lastReward[e.key] = self.lastReward[e.key] and self.lastReward[e.key][soloKey]
 	end
-	local plans = M.RaceRewards.plan(results, {
+	local plans, skipped = M.RaceRewards.plan(results, {
 		cfg = d.cfg,
 		mode = race.mode,
 		race = race.track.race,
@@ -426,6 +472,10 @@ local function finalize(self, race, now: number)
 	for _, p in plans do
 		planByKey[p.key] = p
 	end
+	local skipByKey = {}
+	for _, s in skipped do
+		skipByKey[s.key] = s
+	end
 	for _, e in results do
 		local plan = planByKey[e.key]
 		local ctx = {
@@ -437,6 +487,7 @@ local function finalize(self, race, now: number)
 			bridge = d.bridgeCfg,
 		}
 		local rewardOutcome
+		local skip = skipByKey[e.key]
 		if plan then
 			local rctx, why = M.RewardBridge.raceContext(e, ctx)
 			if rctx then
@@ -458,6 +509,11 @@ local function finalize(self, race, now: number)
 			end
 		end
 		local f = flags[e.key]
+		local rewarded = rewardOutcome ~= nil and rewardOutcome.ok == true
+		local why = if rewarded then nil else Controller.rewardReason(e.status, skip and skip.reason, rewardOutcome and rewardOutcome.err)
+		if not present[e.key] or self.byPlayer[e.key] ~= nil then
+			continue -- parti avant la fin, ou déjà inscrit ailleurs (reportPlan peut céder la main)
+		end
 		d.send(e.key, "RaceResult", {
 			podium = podium,
 			previousBest = f and f.previousBest or nil, -- ancien record personnel (écran de résultat : écart = time - previousBest)
@@ -472,7 +528,9 @@ local function finalize(self, race, now: number)
 			personalBest = f and f.isPersonalBest or false,
 			dayBest = f and f.isDayBest or false,
 			weekBest = f and f.isWeekBest or false,
-			reward = rewardOutcome and rewardOutcome.ok == true,
+			reward = rewarded,
+			rewardReason = why, -- motif d'absence de récompense : not_finished | cooldown | too_short | unavailable
+			cooldownSec = if why == "cooldown" then skip.cooldownSec else nil, -- secondes avant la prochaine récompense solo sur ce parcours
 			runners = #results,
 		})
 	end
@@ -502,8 +560,11 @@ function Controller:tick(now: number)
 			sampleRace(self, race, now)
 			for _, ev in core:update(now) do
 				if ev.type == "go" then
-					broadcast(self, race, "RaceState", { phase = "running", raceId = race.id, goAt = ev.at })
+					race.gone = true
 				end
+			end
+			if race.gone then
+				announceStarts(self, race, now)
 			end
 			if core.phase == "closed" then
 				finalize(self, race, now)

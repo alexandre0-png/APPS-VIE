@@ -314,6 +314,7 @@ local WINDOW_MARGIN = 3 -- secondes après l'arrivée prévue
 local WINDOW_CAP = 130 -- plafond absolu : un trajet dure au plus 120 s (validé par LiftLogic.validate) + marge
 local WINDOW_LEAD = 1 -- ouverture 1 s avant l'embarquement (l'échantillonnage AntiExploit tourne toutes les 0,5 s)
 local windowOpen: { [number]: boolean } = {}
+local closingWindow = false -- fermeture émise par CE service (closeWindow tire Repositioned « server »)
 
 local function closeRideWindow(userId: number)
 	if not windowOpen[userId] then
@@ -328,7 +329,9 @@ local function closeRideWindow(userId: number)
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if root and AntiExploit.closeWindow then
+		closingWindow = true
 		AntiExploit.closeWindow(player, root.CFrame) -- référence = position actuelle : ferme toute fenêtre restante
+		closingWindow = false
 	elseif AntiExploit.clearWindow then
 		AntiExploit.clearWindow(player) -- plus de personnage : fenêtre remise à zéro sans référence
 	end
@@ -553,6 +556,17 @@ Players.PlayerRemoving:Connect(function(player)
 	lastRequest[player.UserId] = nil -- le cooldown survit au respawn, il est purgé au départ du joueur
 	windowOpen[player.UserId] = nil
 end)
+-- Déplacement serveur d'un passager par un AUTRE service (départ de course, manche de freestyle : AntiExploit.reposition) : le trajet
+-- s'arrête aussitôt, siège et attribut OnLift libérés, client prévenu AVANT PositionCorrected. Sans cela, le client restait accroché au
+-- câble puis le contrôle de désynchronisation le ramenait à la gare. Les recalages d'anomalie (« speed »…) ne libèrent pas le siège.
+if AntiExploit and AntiExploit.Repositioned then
+	AntiExploit.Repositioned:connect(function(player: Player, _cframe: CFrame, reason: string)
+		if reason == "server" and not closingWindow and ridingLift[player.UserId] then
+			windowOpen[player.UserId] = nil -- fenêtre déjà refermée par ce déplacement
+			release(player.UserId)
+		end
+	end)
+end
 local function watchCharacter(player: Player)
 	player.CharacterRemoving:Connect(function()
 		release(player.UserId)

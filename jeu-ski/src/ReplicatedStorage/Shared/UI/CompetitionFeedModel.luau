@@ -167,6 +167,7 @@ function Model.endedView(state: any)
 		rounds = rounds,
 		podium = Model.podiumView(state.podium),
 		reward = state.reward == true,
+		rewardReason = if type(state.rewardReason) == "string" then state.rewardReason else nil,
 		detailed = state.notes ~= nil or state.medal ~= nil or state.rounds ~= nil,
 	}
 end

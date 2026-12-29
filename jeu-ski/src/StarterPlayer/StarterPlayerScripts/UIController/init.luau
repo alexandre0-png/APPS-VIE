@@ -69,6 +69,7 @@ local EmoteController = require(script.Parent:WaitForChild("Emotes"):WaitForChil
 local Net = require(script.Net)
 local DescentRecapView = require(script.DescentRecapView)
 local BattleModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("BattleModel"))
+local RaceModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("RaceModel"))
 local HintModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("HintModel"))
 local UISounds = require(script.UISounds)
 local TutorialView = require(script.TutorialView)
@@ -731,19 +732,19 @@ local function bindRemotes()
 			local ok, remote = pcall(Remotes.get, Names.RaceState)
 			if ok then
 				(remote :: RemoteEvent).OnClientEvent:Connect(function(state: any)
-					if type(state) == "table" and (state.phase == "lobby" or state.phase == "countdown" or state.phase == "running") then
-						joinAccepted("race")
+					local current, accepted = RaceModel.track(replay.race, state)
+					if not accepted then
+						return -- message d'une course quittée : ni l'état rejoué ni l'écran ne changent
 					end
-					if type(state) == "table" and state.phase ~= "event" then
-						replay.race = if state.phase == "cancelled" then nil else state
-						if state.phase ~= "cancelled" then
-							HintModel.trigger(hints, "race")
-						end
+					replay.race = current -- nil après « cancelled » ou « left » : menu, emotes et gestes redeviennent libres
+					if current and state.phase ~= "event" then
+						joinAccepted("race")
+						HintModel.trigger(hints, "race")
 					end
 					if views then
 						views.race.setState(state, hud)
 					end
-					if type(state) == "table" and state.phase == "running" and tutorial then
+					if state.phase == "running" and tutorial then
 						tutorial:notify("start_run")
 					end
 				end)
@@ -825,6 +826,9 @@ local function bindRemotes()
 			local ok, remote = pcall(Remotes.get, Names.RaceResult)
 			if ok then
 				(remote :: RemoteEvent).OnClientEvent:Connect(function(result: any)
+					if not RaceModel.concludes(replay.race, result) then
+						return
+					end
 					replay.race = nil
 					if type(result) == "table" and result.status == "finished" then
 						setDescents((descents or 0) + 1)

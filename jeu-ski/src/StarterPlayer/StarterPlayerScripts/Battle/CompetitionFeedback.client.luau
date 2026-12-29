@@ -16,6 +16,7 @@ local LocaleUI = require(Config.LocaleUI)
 local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Client"))
 local Names = Remotes.Names
 local Feed = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("CompetitionFeedModel"))
+local RaceModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("RaceModel"))
 local Text = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("Text"))
 
 Locale.merge(LocaleUI)
@@ -123,8 +124,11 @@ local function snowConfetti()
 end
 
 local raceState = Remotes.get(Names.RaceState) :: RemoteEvent
+local current = nil -- course suivie (RaceModel.track) : les messages d'une course quittée n'affichent rien
 raceState.OnClientEvent:Connect(function(state: any)
-	if type(state) ~= "table" or state.phase ~= "event" or type(state.event) ~= "table" then
+	local accepted
+	current, accepted = RaceModel.track(current, state)
+	if not accepted or state.phase ~= "event" or type(state.event) ~= "table" then
 		return
 	end
 	local ev = state.event
@@ -154,8 +158,12 @@ end)
 
 local raceResult = Remotes.get(Names.RaceResult) :: RemoteEvent
 raceResult.OnClientEvent:Connect(function(r: any)
-	if type(r) ~= "table" or r.status ~= "finished" then
+	if not RaceModel.concludes(current, r) then
 		return
+	end
+	current = nil
+	if r.status ~= "finished" then
+		return -- disqualifié ou non arrivé : motif affiché par la fiche de résultat (RaceOverlay)
 	end
 	-- record personnel + écart à l'ancien record, puis podium (noms des joueurs présents)
 	if r.personalBest == true then
@@ -364,10 +372,21 @@ local function showEnded(v: any)
 		line(t("ui.comp.fs.medal." .. v.medal .. ".label"), 20, MEDAL_COLOR[v.medal])
 		snowConfetti()
 	end
+	if v.status == "dq" or v.status == "incomplete" then
+		line(t(if v.status == "dq" then "ui.race.dq.label" else "ui.race.dnf.label"), 24, RED)
+	end
 	if v.rank and v.players then
 		line(t("ui.comp.fs.rank.label", { n = v.rank, total = v.players }), 18)
 	end
 	counter(t("ui.comp.fs.total.label") .. "  ", v.total, 38, WHITE, 0.2)
+	-- récompense versée, sinon son motif : disqualifié et manche non jouée sont expliqués ici, jamais un écran absent
+	local rewardKey, rewardParams = RaceModel.rewardLine(v)
+	if rewardKey then
+		local l = line(t(rewardKey, rewardParams), if v.reward then 17 else 15, if v.reward then GREEN else Color3.fromRGB(255, 200, 140))
+		if not v.reward then
+			l.Size = UDim2.new(1, 0, 0, 38) -- deux lignes de texte
+		end
+	end
 	if v.record then
 		line(t("ui.comp.fs.record.label"), 18, GOLD)
 	end
@@ -401,7 +420,7 @@ freestyleState.OnClientEvent:Connect(function(state: any)
 		end
 	elseif state.phase == "ended" then
 		local v = Feed.endedView(state)
-		if v and v.detailed and v.status ~= "dq" then
+		if v and v.detailed then
 			showEnded(v)
 		end
 	elseif state.phase == "running" or state.phase == "cancelled" or state.phase == "left" then

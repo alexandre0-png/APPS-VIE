@@ -16,6 +16,7 @@ local SeasonModel = require("../src/ReplicatedStorage/Shared/UI/SeasonModel")
 local ItemPricing = require("../src/ReplicatedStorage/Shared/ItemPricing")
 local Prices = require("../src/ReplicatedStorage/Config/Prices")
 local Items = require("../src/ReplicatedStorage/Config/Items")
+local LocaleUI = require("../src/ReplicatedStorage/Config/LocaleUI")
 local RaceModel = require("../src/ReplicatedStorage/Shared/UI/RaceModel")
 local BoardModel = require("../src/ReplicatedStorage/Shared/UI/BoardModel")
 local BattleModel = require("../src/ReplicatedStorage/Shared/UI/BattleModel")
@@ -684,10 +685,40 @@ H.test("course : modes proposés, état et résultat validés, décompte, aucun 
 	H.eq(RaceModel.normalizeResult({}), nil)
 end)
 
+H.test("course : un seul suivi d'épreuve (départ, abandon, messages d'une course quittée), motifs traduits", function()
+	local lobby = { phase = "lobby", raceId = "r1", trackId = "t", mode = "classic", startsAt = 10 }
+	local cur, ok = RaceModel.track(nil, lobby)
+	H.ok(ok and cur.raceId == "r1")
+	local same, accepted = RaceModel.track(cur, { phase = "event", raceId = "r1", event = { type = "checkpoint" } })
+	H.ok(accepted and same == cur, "un événement ne change pas l'état")
+	for _, phase in { "countdown", "running", "event", "cancelled", "left" } do
+		local kept, taken = RaceModel.track(cur, { phase = phase, raceId = "r0", goAt = 1, event = { type = "finish" } })
+		H.ok(kept == cur and not taken, phase .. " d'une autre course ignoré")
+	end
+	H.eq((RaceModel.track(cur, { phase = "left", raceId = "r1" })), nil)
+	H.eq((RaceModel.track(cur, { phase = "cancelled", raceId = "r1" })), nil)
+	H.eq((RaceModel.track(cur, { phase = "lobby", raceId = "r2" })).raceId, "r2", "nouvelle inscription : toujours acceptée")
+	H.eq(select(2, RaceModel.track(nil, { phase = "event", raceId = "r1", event = { type = "finish" } })), false, "sans course : ignoré")
+	H.eq((RaceModel.track(nil, { phase = "running", raceId = "r3", goAt = 5 })).raceId, "r3", "interface chargée en cours de course")
+	H.ok(RaceModel.concludes(cur, { raceId = "r1" }) and not RaceModel.concludes(cur, { raceId = "r0" }) and not RaceModel.concludes(nil, { raceId = "r1" }))
+	-- chaque motif que le serveur peut envoyer a un texte dans la table d'interface
+	for _, reason in { "too_many_missed_gates", "implausible_movement", "impossible_time", "impossible_split", "invalid_sample", "too_many_gaps", "timeout", "first_finish_window" } do
+		H.ok(LocaleUI[RaceModel.whyKey(reason)], reason)
+	end
+	for _, code in { "not_finished", "cooldown", "too_short", "unavailable", "dq", "incomplete", "no_score" } do
+		local key = RaceModel.rewardLine({ reward = false, rewardReason = code, cooldownSec = 65 })
+		H.ok(LocaleUI[key], code)
+	end
+	local _, params = RaceModel.rewardLine({ rewardReason = "cooldown", cooldownSec = 65 })
+	H.eq(params.time, "1:05")
+	H.eq(RaceModel.whyKey("left"), nil)
+	H.eq(RaceModel.rewardLine({}), nil, "serveur muet : rien d'inventé")
+end)
+
 H.test("classements : lignes validées, triées, bornées à 20, cache de 30 s", function()
 	local raw = {}
 	for i = 1, 30 do
-		table.insert(raw, { rank = 31 - i, key = tostring(1000 + i), value = i * 1000 })
+		table.insert(raw, { rank = 31 - i, key = tostring(1000 + i), value = i })
 	end
 	table.insert(raw, { rank = 0, key = "1", value = 1 })
 	table.insert(raw, { rank = 1, key = "abc", value = 0 / 0 })
@@ -702,8 +733,6 @@ H.test("classements : lignes validées, triées, bornées à 20, cache de 30 s",
 	end
 	H.eq(#BoardModel.normalize("x"), 0)
 	H.eq(#BoardModel.normalize(nil), 0)
-	H.eq(BoardModel.raceSeconds(61500), 61.5)
-	H.eq(Hud.formatTime(UI.Hud, BoardModel.raceSeconds(61500)), "1:01.50")
 	H.eq(BoardModel.cacheKey("race", "t", "classic", "day"), "race|t|classic|day")
 	H.ok(BoardModel.isFresh({ at = 100 }, 120, 30))
 	H.ok(not BoardModel.isFresh({ at = 100 }, 131, 30))

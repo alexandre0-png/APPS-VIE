@@ -84,35 +84,48 @@ function Core:start(now: number)
 	return true, self.runEndsAt
 end
 
--- Enregistre le résumé de session de Glisse pour la manche courante. summary = { score, factor, durationSec, suspicious,
--- discipline?, bestCombo?, tricksLanded? }. Valeurs hors bornes : manche comptée 0 et signalée.
+-- Ajoute un résumé de session de Glisse à la manche courante. summary = { score, factor, durationSec, suspicious,
+-- discipline?, bestCombo?, tricksLanded?, startedAtServer? }. Une descente du parc dure moins de 20 s et ferme sa session en
+-- sortant de la zone : une manche de RunSeconds en contient plusieurs, TOUTES comptées (score cumulé borné par MaxRunScore, qualité
+-- cumulée bornée à 1, durées additionnées, figures suspectes cumulées). Session hors bornes : 0 point et signalée.
 function Core:recordRun(key: string, summary)
 	local p = self.players[key]
 	if not p or (self.phase ~= "running" and self.phase ~= "collecting") then
 		return false
 	end
-	if p.runs[self.round] then
-		return false -- une seule manche enregistrée par manche (anti-doublon)
-	end
 	-- Résumé d'une session ANTÉRIEURE à la manche (figures du lobby, de l'entracte, du placement) : refusé dès que Glisse fournit
 	-- `startedAtServer` (horloge GetServerTimeNow, même que runEndsAt ; `startedAt` est en os.clock, non comparable). Un résumé
 	-- sans `startedAtServer` n'est refusé que si `RequireSummaryStart` est actif.
+	local run = p.runs[self.round]
 	if type(summary) == "table" and isNum(summary.startedAtServer) then
-		if summary.startedAtServer < self.runEndsAt - self.cfg.RunSeconds - 1 then
-			return false
+		if summary.startedAtServer < self.runEndsAt - self.cfg.RunSeconds - 1 or summary.startedAtServer > self.runEndsAt then
+			return false -- ouverte avant la manche, ou après sa fin (pendant l'attente des résumés)
+		end
+		if run and run.lastStart and summary.startedAtServer <= run.lastStart then
+			return false -- même session livrée deux fois : comptée une seule fois
 		end
 	elseif self.cfg.RequireSummaryStart then
 		return false
 	end
 	local ok = type(summary) == "table" and isNum(summary.score) and summary.score >= 0 and summary.score <= self.cfg.MaxRunScore
-	local run = {
-		score = if ok then math.floor(summary.score) else 0,
-		factor = if ok and isNum(summary.factor) then math.clamp(summary.factor, 0, 1) else 0,
-		durationSec = if ok and isNum(summary.durationSec) then summary.durationSec else 0,
-		bestCombo = if ok and isNum(summary.bestCombo) then summary.bestCombo else 0,
-		discipline = if ok and type(summary.discipline) == "string" then summary.discipline else nil,
-		invalid = not ok,
-	}
+	if not run then
+		run = { score = 0, factor = 0, durationSec = 0, bestCombo = 0, tricks = 0, sessions = 0, invalid = false }
+		p.runs[self.round] = run
+	end
+	run.sessions += 1
+	if type(summary) == "table" and isNum(summary.startedAtServer) then
+		run.lastStart = summary.startedAtServer
+	end
+	if ok then
+		run.score = math.min(self.cfg.MaxRunScore, run.score + math.floor(summary.score))
+		run.factor = math.min(1, run.factor + (if isNum(summary.factor) then math.clamp(summary.factor, 0, 1) else 0))
+		run.durationSec += if isNum(summary.durationSec) then math.max(0, summary.durationSec) else 0
+		run.bestCombo = math.max(run.bestCombo, if isNum(summary.bestCombo) then summary.bestCombo else 0)
+		run.tricks += if isNum(summary.tricksLanded) then math.max(0, math.floor(summary.tricksLanded)) else 0
+		run.discipline = run.discipline or (if type(summary.discipline) == "string" then summary.discipline else nil)
+	else
+		run.invalid = true
+	end
 	-- Figures suspectes : seuls les rejets de type triche (rotation, durée de vol) comptent ; les rejets balistiques d'un
 	-- joueur honnête (latence) ne mènent pas à la disqualification. Sans détail `rejected`, on retient le compteur de Glisse.
 	if type(summary) == "table" and type(summary.rejected) == "table" then
@@ -127,14 +140,24 @@ function Core:recordRun(key: string, summary)
 	if not ok then
 		p.suspicious += 1
 	end
-	p.runs[self.round] = run
+	if self.phase == "collecting" then
+		p.settled = self.round -- dernière session de la manche reçue
+	end
 	return true
+end
+
+-- Rien d'autre à attendre de ce joueur pour la manche (aucune session ouverte à la fin de manche, sessions déjà comptées).
+function Core:settle(key: string)
+	local p = self.players[key]
+	if p and p.runs[self.round] then
+		p.settled = self.round
+	end
 end
 
 local function allRecorded(self): boolean
 	for _, k in self.order do
 		local p = self.players[k]
-		if p.connected and not p.runs[self.round] then
+		if p.connected and p.settled ~= self.round then
 			return false
 		end
 	end
@@ -142,7 +165,8 @@ local function allRecorded(self): boolean
 end
 
 -- Avance le temps. Retour : actions { type = "run_start"|"run_end"|"ended", round }.
--- "run_end" : le contrôleur doit appeler FreestyleApi.endSession pour chaque joueur connecté sans résumé.
+-- "run_end" : le contrôleur doit appeler FreestyleApi.endSession pour chaque joueur connecté (sa session encore ouverte se
+-- ferme et s'ajoute à la manche), puis Core:settle s'il n'avait plus de session ouverte.
 function Core:update(now: number)
 	local actions = {}
 	if self.phase == "ended" or self.phase == "lobby" then

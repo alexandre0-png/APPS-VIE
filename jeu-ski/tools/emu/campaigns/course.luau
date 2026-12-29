@@ -123,7 +123,10 @@ return {
 				ctx:key(pl, "W", true)
 			end
 			-- 3. signal de départ
-			for _, pl in players do
+			for i, pl in players do
+				if spec.mode == "slalom" and i > 1 then
+					continue -- départs individuels : signal des suivants vérifié après la descente
+				end
 				local e = C.await(ctx, logs[pl].RaceState, isPhase("running"), Cfg.CountdownSeconds + 3, out.from[pl])
 				ctx:step(("%s : signal de départ reçu (RaceState running)"):format(pl.name), e ~= nil)
 				out.goT = out.goT or (e and e.t)
@@ -134,9 +137,17 @@ return {
 				ctx:step(("%s : resté immobile jusqu'au signal malgré la touche tenue"):format(pl.name), moved ~= nil and moved < Cfg.FalseStartDistance, moved and ("%.1f studs"):format(moved))
 			end
 			ctx:run(1.2)
-			for _, pl in players do
+			for i, pl in players do
 				local barrier = C.clientWs(pl, "RaceScenery_" .. TRACK, "Barrier")
 				local y = barrier and C.partPos(barrier).Y
+				if spec.mode == "slalom" and i > 1 then
+					ctx:step(
+						("%s : portillon encore fermé (son départ est plus tard)"):format(pl.name),
+						y ~= nil and barrierClosedY[pl] ~= nil and math.abs(y - barrierClosedY[pl]) < 0.1,
+						("hauteur %s → %s"):format(tostring(barrierClosedY[pl]), tostring(y))
+					)
+					continue
+				end
 				ctx:step(
 					("%s : portillon ouvert après le signal (barrière levée)"):format(pl.name),
 					y ~= nil and barrierClosedY[pl] ~= nil and y > barrierClosedY[pl] + 1,
@@ -215,6 +226,17 @@ return {
 						("%s : la descente est faite par la glisse (pas par la marche du scénario)"):format(pl.name),
 						p.glided > prep.length * 0.7 and p.walked < 40,
 						("glissé %.0f, marché %.0f studs"):format(p.glided, p.walked)
+					)
+				end
+			end
+			if spec.mode == "slalom" then
+				for i, pl in players do
+					local e = C.find(logs[pl].RaceState, isPhase("running"), out.from[pl])
+					local want = (i - 1) * Cfg.ModeRules.slalom.startInterval
+					ctx:step(
+						("%s : signal de départ reçu à SON départ (%d s après le premier)"):format(pl.name, want),
+						e ~= nil and math.abs(e.t - out.goT - want) < 0.5 and math.abs(e.args[1].goAt - goAt - want) < 0.01,
+						e and ("reçu %.1f s après le premier"):format(e.t - out.goT)
 					)
 				end
 			end

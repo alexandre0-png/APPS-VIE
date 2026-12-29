@@ -265,11 +265,18 @@ function RaceService.init(deps)
 			end,
 			canEnter = raceDeps.canEnter, -- même contrôle de licence que les courses
 			contentKey = freestyleContentKey(),
-			-- joueur déjà occupé ailleurs (bataille en cours, remontée) : le concours ne le téléporte pas
+			-- joueur occupé ailleurs (bataille en cours, remontée) : inscription refusée
 			isBusy = function(key)
 				local player = playersByKey[key]
 				local character = player and player.Character
 				return character ~= nil and (character:GetAttribute(Limits.InMatchAttribute) == true or character:GetAttribute("OnLift") == true)
+			end,
+			-- au début d'une manche : seule une bataille empêche le placement ; un joueur remonté par le télésiège entre deux
+			-- descentes est descendu par AntiExploit.reposition (LiftService libère son siège)
+			isBlocked = function(key)
+				local player = playersByKey[key]
+				local character = player and player.Character
+				return character ~= nil and character:GetAttribute(Limits.InMatchAttribute) == true
 			end,
 			teleport = function(key, pos, lookAt, opts)
 				local player = playersByKey[key]

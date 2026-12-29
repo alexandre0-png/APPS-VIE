@@ -69,4 +69,43 @@ H.test("un descendeur en chicane (suit le centre de chaque porte) franchit toute
 	H.ok(straight ~= nil and ((straight.penalty or 0) > 0 or straight.status == "dq"), "la ligne droite manque des portes")
 end)
 
+H.test("slalom à 12 : la clôture compte à partir du DERNIER départ, les derniers partis finissent leur course", function()
+	local keys = {}
+	for i = 1, F.cfg.ModeRules.slalom.maxRunners do
+		keys[i] = "k" .. i
+	end
+	local race, goAt = F.started("slalom", keys, { track = F.track({ gates = F.slalomGates(5) }) })
+	-- le premier est rapide (18 s), les autres lents (45 s) : le n° 12 part 66 s après le premier et arrive à 111 s
+	local function posOf(i, t)
+		local speed = if i == 1 then 50 else 20
+		return F.posAt(math.clamp((t - race:runner(keys[i]).startAt) * speed, 0, 905))
+	end
+	local lastStart = race:runner(keys[#keys]).startAt
+	H.ok(lastStart - goAt == 66)
+	local t = goAt - 1
+	while race.phase ~= "closed" and t < goAt + 200 do
+		t += 0.2
+		for i, k in keys do
+			race:sample(k, posOf(i, t), t)
+		end
+		race:update(t)
+	end
+	H.eq(race.closeReason, "all_done", "personne n'est coupé")
+	for _, e in race:results() do
+		H.eq(e.status, "finished", e.key)
+	end
+	-- la fenêtre se referme quand même : un retardataire immobile est clos 60 s après le dernier départ
+	local race2, go2 = F.started("slalom", { "a", "b" }, { track = F.track({ gates = F.slalomGates(5) }) })
+	t = go2 - 1
+	while race2.phase ~= "closed" and t < go2 + 200 do
+		t += 0.2
+		race2:sample("a", F.posAt(math.clamp((t - go2) * 50, 0, 905)), t)
+		race2:sample("b", F.posAt(0), t)
+		race2:update(t)
+	end
+	H.eq(race2.closeReason, "first_finish_window")
+	local want = math.max(race2.firstFinishAt, race2:runner("b").startAt) + F.cfg.CloseAfterFirstFinishSeconds
+	H.ok(math.abs(race2.closedAt - want) < 0.5, "clos à la bonne heure")
+end)
+
 H.finish("slalom")

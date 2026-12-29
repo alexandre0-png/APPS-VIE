@@ -411,7 +411,8 @@ H.test("abandon en course, déconnexion après l'arrivée, lobby annulé : aucun
 	w.gone["3"] = true
 	w.run(w.t + 90, 0.1)
 	H.eq(#ch.reportsOf("2"), 0, "abandon : aucun appel")
-	H.eq(w.last("2", "RaceResult").status, "dnf")
+	H.eq(w.last("2", "RaceState").phase, "left", "abandon : l'écran du partant est fermé")
+	H.eq(w.last("2", "RaceResult"), nil, "abandon : aucun résultat tardif (il est peut-être dans une autre épreuve)")
 	H.eq(#ch.reportsOf("3"), 0, "déconnecté : aucun appel (joueur introuvable)")
 	H.eq(#ch.credited("3", "race"), 0)
 	H.eq(#ch.reportsOf("1"), 1)
@@ -1223,7 +1224,8 @@ H.test("T2 tous abandonnent pendant le compte à rebours : course close (all_don
 	H.eq(race.core.closeReason, "all_done")
 	H.eq(next(w.c.races), nil, "course retirée")
 	H.eq(#ch.reports, 0)
-	H.eq(w.last("1", "RaceResult").status, "dnf")
+	H.eq(w.last("1", "RaceState").phase, "left")
+	H.eq(w.last("1", "RaceResult"), nil, "parti : aucun résultat")
 	-- un seul part : la course continue
 	local w2 = raceWorld(chain())
 	w2.speeds["1"], w2.speeds["2"] = 0, 0

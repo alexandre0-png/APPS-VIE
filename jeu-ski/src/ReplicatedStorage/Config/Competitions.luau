@@ -47,7 +47,7 @@ Competitions.Race = {
 	LobbySeconds = 20, -- attente des inscrits avant le compte à rebours
 	CountdownSeconds = 5, -- compte à rebours de départ (horloge serveur)
 	MaxRaceSeconds = 600, -- durée maximale d'une course : au-delà, les non-arrivés sont DNF
-	CloseAfterFirstFinishSeconds = 60, -- clôture après l'arrivée du premier (les autres ont ce délai)
+	CloseAfterFirstFinishSeconds = 60, -- clôture après l'arrivée du premier ou, s'il est plus tardif, le dernier départ (slalom) : les autres ont ce délai
 
 	-- Contrôle de vraisemblance des temps (anti-triche). Facteurs appliqués à Config/Limits.Movement.
 	SpeedSlack = 1.0, -- multiplicateur de la vitesse horizontale maximale autorisée (1.0 = valeur de Limits)

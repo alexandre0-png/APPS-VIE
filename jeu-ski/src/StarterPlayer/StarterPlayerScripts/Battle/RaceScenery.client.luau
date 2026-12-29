@@ -19,6 +19,7 @@ local Scene = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sce
 local TrackKit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TrackKit"))
 local TrackPrep = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TrackPrep")) :: any
 local Feed = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("CompetitionFeedModel"))
+local RaceModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("RaceModel"))
 local Text = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("Text"))
 
 Locale.merge(LocaleUI)
@@ -217,6 +218,8 @@ end
 ----------------------------------------------------------------------------------------------------
 -- Course en cours : état serveur -> portillon et compteur
 ----------------------------------------------------------------------------------------------------
+local READY_MAX = 90 -- s : décompte le plus long (12 partants à 6 s d'écart en slalom), au-delà valeur ignorée
+local current = nil -- course suivie (RaceModel.track) : un message d'une course quittée ne touche pas au décor de la suivante
 local active = { trackId = nil :: string?, goAt = nil :: number?, finalTime = nil :: string? }
 
 local function activeBuilt(): Built?
@@ -225,7 +228,9 @@ end
 
 local raceState = Remotes.get(Names.RaceState) :: RemoteEvent
 raceState.OnClientEvent:Connect(function(state: any)
-	if type(state) ~= "table" then
+	local accepted
+	current, accepted = RaceModel.track(current, state)
+	if not accepted then
 		return
 	end
 	if state.phase == "lobby" and type(state.trackId) == "string" then
@@ -237,7 +242,7 @@ raceState.OnClientEvent:Connect(function(state: any)
 	elseif state.phase == "countdown" and type(state.goAt) == "number" then
 		active.goAt = state.goAt
 		local untilGo = state.goAt - serverNow()
-		if untilGo > 0.2 and untilGo < 30 then
+		if untilGo > 0.2 and untilGo < READY_MAX then
 			scene("raceReady", untilGo) -- position de départ jusqu'au top (le serveur juge le départ)
 			task.delay(untilGo, function()
 				if active.goAt == state.goAt then
@@ -254,7 +259,7 @@ raceState.OnClientEvent:Connect(function(state: any)
 				end
 			end)
 		end
-	elseif state.phase == "cancelled" then
+	elseif state.phase == "cancelled" or state.phase == "left" then
 		if AnimActor then
 			AnimActor.unpin()
 		end
@@ -262,7 +267,7 @@ raceState.OnClientEvent:Connect(function(state: any)
 		if b then
 			setBarrier(b, true)
 		end
-		active.trackId, active.goAt = nil, nil
+		active.trackId, active.goAt, active.finalTime = nil, nil, nil
 	elseif state.phase == "event" and type(state.event) == "table" and state.event.type == "finish" then
 		local v = Feed.finishView(state.event)
 		active.finalTime = if v then v.time else nil
@@ -404,6 +409,18 @@ end
 
 local raceResult = Remotes.get(Names.RaceResult) :: RemoteEvent
 raceResult.OnClientEvent:Connect(function(r: any)
+	if not RaceModel.concludes(current, r) then
+		return
+	end
+	-- course conclue : le compteur s'arrête sur le temps final (ou s'efface), le portillon reste ouvert et le tableau des records
+	-- de la piste recommence à se rafraîchir (il ne le fait pas pendant une course)
+	local b = activeBuilt()
+	if b then
+		b.counter.Text = active.finalTime or "0.00"
+		setBarrier(b, true)
+	end
+	current = nil
+	active.trackId, active.goAt, active.finalTime = nil, nil, nil
 	if type(r) == "table" and r.status == "finished" then
 		showPodium(Feed.podiumView(r.podium), function(e)
 			return e.time or ""

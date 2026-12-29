@@ -12,6 +12,7 @@ local Defs = require("../src/ReplicatedStorage/Remotes/Definitions")
 local Arenas = require("../src/ReplicatedStorage/Config/Arenas")
 local Economy = require("../src/ReplicatedStorage/Config/Economy")
 local FreestyleZones = require("../src/ReplicatedStorage/Config/FreestyleZones")
+local LocaleUI = require("../src/ReplicatedStorage/Config/LocaleUI")
 local fs = require("@lune/fs")
 
 local cfg = Competitions.Freestyle
@@ -313,7 +314,7 @@ H.test("validations : zone absente, cooldown, déjà inscrit, plafond de concour
 	H.eq(calls, 3)
 end)
 
-H.test("cœur : manche enregistrée une seule fois, lobby : retrait sans trace, démarrage minimum", function()
+H.test("cœur : même session comptée une seule fois, lobby : retrait sans trace, démarrage minimum", function()
 	local core = Core.new(cfg, "t")
 	H.ok(core:addPlayer("a", 0))
 	local ok, err = core:start(1)
@@ -325,8 +326,9 @@ H.test("cœur : manche enregistrée une seule fois, lobby : retrait sans trace, 
 	H.eq(#core.order, 1)
 	core:addPlayer("b", 0)
 	H.ok(core:start(1))
-	H.ok(core:recordRun("a", { score = 100, factor = 0.1, durationSec = 90, suspicious = 0 }))
-	H.ok(not core:recordRun("a", { score = 99999, factor = 1, durationSec = 90 }), "doublon refusé")
+	H.ok(core:recordRun("a", { score = 100, factor = 0.1, durationSec = 90, suspicious = 0, startedAtServer = 2 }))
+	H.ok(not core:recordRun("a", { score = 100, factor = 1, durationSec = 90, startedAtServer = 2 }), "doublon refusé")
+	H.eq(core.players["a"].runs[1].score, 100)
 	H.ok(not core:recordRun("ghost", { score = 1 }))
 	H.eq(core:results(), nil, "pas de résultats avant la fin")
 end)
@@ -520,6 +522,69 @@ H.test("licence du parc exigée à l'inscription ; occupé au placement = retir�
 	H.eq(w.teleports["2"], nil, "occupé : non téléporté")
 	H.ok(w.teleports["1"] and w.teleports["3"])
 	H.eq(w.c.byPlayer["2"], nil, "retiré du concours")
+	-- jamais muet : motif dans l'état et message traduit
+	local reason, note
+	for _, m in w.sent do
+		if m.key == "2" and m.remote == "Notify" then
+			note = m.payload
+		elseif m.key == "2" and m.payload.phase == "left" then
+			reason = m.payload.reason
+		end
+	end
+	H.eq(reason, Controller.Unplaceable)
+	H.eq(note, "freestyle.left.busy")
+	H.eq(#note > 0 and LocaleUI[note] ~= nil and LocaleUI[note].de ~= nil, true, "texte traduit")
+	-- isBlocked distingue « occupé » (inscription refusée) de « non plaçable » : une remontée ne coûte plus sa place
+	w.deps.isBlocked = function()
+		return false
+	end
+	w.t += 200
+	w.c = Controller.new(w.deps)
+	w.teleports, busy["2"] = {}, false
+	for _, k in { "1", "2", "3" } do
+		w.t += 2
+		H.ok(w.c:join(k))
+	end
+	busy["2"] = true
+	w.run(w.t + cfg.LobbySeconds + 1)
+	H.ok(w.teleports["2"], "sur une remontée : placé")
+	H.ok(w.c.byPlayer["2"], "toujours inscrit")
+end)
+
+H.test("manche : sessions cumulées, score et qualité bornés, durées additionnées, suspects cumulés, hors manche refusé", function()
+	local core = Core.new(cfg, "t")
+	core:addPlayer("a", 0)
+	core:addPlayer("b", 0)
+	core:start(1000)
+	local function s(score, at, extra)
+		local t = { score = score, factor = score / 8000, durationSec = 18, bestCombo = score / 2, tricksLanded = 3, suspicious = 0, rejected = {}, startedAtServer = at, discipline = "ski" }
+		for k, v in extra or {} do
+			t[k] = v
+		end
+		return t
+	end
+	H.ok(core:recordRun("a", s(2000, 1001)))
+	H.ok(core:recordRun("a", s(3000, 1030, { rejected = { spin_rate = 1 } })))
+	H.ok(core:recordRun("a", s(500, 1060, { rejected = { spin_rate = 1 } })))
+	local r = core.players["a"].runs[1]
+	H.eq(r.score, 5500)
+	H.eq(r.durationSec, 54)
+	H.eq(r.bestCombo, 1500)
+	H.eq(r.tricks, 9)
+	H.ok(math.abs(r.factor - 5500 / 8000) < 1e-9, "qualité = celle du score cumulé")
+	H.eq(core.players["a"].suspicious, 2)
+	H.ok(core:recordRun("a", s(cfg.MaxRunScore, 1080)))
+	H.eq(r.score, cfg.MaxRunScore, "plafond de manche inchangé")
+	H.eq(r.factor, 1)
+	core:update(1000 + cfg.RunSeconds)
+	H.eq(core.phase, "collecting")
+	H.ok(not core:recordRun("a", s(900, 1000 + cfg.RunSeconds + 1)), "session ouverte après la fin de manche : refusée")
+	H.ok(core:recordRun("b", s(700, 1085)), "session en cours à la fin de manche : comptée")
+	core:update(1000 + cfg.RunSeconds + 0.1)
+	H.eq(core.phase, "collecting", "a : dernière session encore attendue")
+	core:settle("a")
+	core:update(1000 + cfg.RunSeconds + 0.2)
+	H.eq(core.phase, "intermission", "plus rien à attendre : pas de délai de grâce inutile")
 end)
 
 H.test("seuil de durée par piste : une piste courte paie ses vainqueurs, sinon seuil global", function()

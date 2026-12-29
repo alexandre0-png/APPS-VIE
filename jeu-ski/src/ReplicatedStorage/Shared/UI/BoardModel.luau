@@ -1,5 +1,5 @@
 -- Shared/UI/BoardModel : classements (RequestRaceBoard / RequestBattleBoard). Pur. Le serveur ne renvoie que les 20 premiers
--- { rank, key = UserId texte, value } ; le nom est résolu côté client. Aucune valeur n'est calculée ici.
+-- { rank, key = UserId texte, value } (course : value = SECONDES, déjà converties par GlobalBoards ; bataille : victoires) ; le nom est résolu côté client. Aucune valeur n'est calculée ici.
 
 local BoardModel = {}
 
@@ -33,11 +33,6 @@ function BoardModel.normalize(list: any)
 		table.remove(out)
 	end
 	return out
-end
-
--- Valeur d'une course : millisecondes entières -> secondes (le formatage « m:ss.cc » est fait par Hud.formatTime).
-function BoardModel.raceSeconds(valueMs: number): number
-	return valueMs / 1000
 end
 
 -- Clé de cache d'une requête ; le cache client évite de dépasser la limite de 6 appels / 30 s du serveur.

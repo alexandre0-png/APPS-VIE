@@ -6,11 +6,13 @@ local Workspace = game:GetService("Workspace")
 
 local Competitions = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Competitions"))
 local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Client"))
+local RaceModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("RaceModel"))
 local SoundBank = require(script.Parent:WaitForChild("SoundBank"))
 
 local bank = SoundBank.new()
 local keys = Competitions.BattleHud.Sounds
 local token = 0
+local current = nil -- course suivie (RaceModel.track) : un message d'une autre course est muet
 
 local function serverNow(): number
 	return Workspace:GetServerTimeNow()
@@ -18,7 +20,9 @@ end
 
 local raceState = Remotes.get(Remotes.Names.RaceState) :: RemoteEvent
 raceState.OnClientEvent:Connect(function(state: any)
-	if type(state) ~= "table" then
+	local accepted
+	current, accepted = RaceModel.track(current, state)
+	if not accepted then
 		return
 	end
 	if state.phase == "countdown" and type(state.goAt) == "number" then
@@ -42,7 +46,7 @@ raceState.OnClientEvent:Connect(function(state: any)
 				end
 			end)
 		end
-	elseif state.phase == "cancelled" then
+	elseif state.phase == "cancelled" or state.phase == "left" then
 		token += 1 -- annule les sons en attente
 	elseif state.phase == "event" and type(state.event) == "table" then
 		if state.event.type == "checkpoint" then

@@ -21,7 +21,7 @@ end
 --   cfg = Competitions.Race, mode, race = piste.race (parTime), raceId, now,
 --   lastReward = { [key] = secondes UTC du dernier versement solo pour cette piste/mode },
 --   personalBest = { [key] = true } (record personnel battu pendant cette course)
--- Retour : plans = { { key, rewardKey, quality, txId, rank, podium, result = finish|podium|win } }, skipped = { { key, reason } }
+-- Retour : plans = { { key, rewardKey, quality, txId, rank, podium, result = finish|podium|win } }, skipped = { { key, reason, cooldownSec? } }
 function RaceRewards.plan(results, opts)
 	local cfg = opts.cfg
 	local rules = cfg.ModeRules[opts.mode]
@@ -63,7 +63,7 @@ function RaceRewards.plan(results, opts)
 				local bypass = rc.SoloImproveBypass and opts.personalBest and opts.personalBest[e.key]
 				if last and opts.now - last < rc.SoloCooldownSeconds and not bypass then
 					blocked = true
-					table.insert(skipped, { key = e.key, reason = "cooldown" })
+					table.insert(skipped, { key = e.key, reason = "cooldown", cooldownSec = math.ceil(rc.SoloCooldownSeconds - (opts.now - last)) })
 				end
 			end
 			if not blocked then

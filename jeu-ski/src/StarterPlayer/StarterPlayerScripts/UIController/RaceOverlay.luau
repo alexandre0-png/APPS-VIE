@@ -100,10 +100,10 @@ function RaceOverlay.build(ctx, env)
 		cardOrder += 1
 		W.titleBar(ctx, card, text, { height = ctx.px(64), order = cardOrder })
 	end
-	-- Ligne de résultat : icône facultative (kit) + texte ; chiffres et titres en Fredoka (bold).
-	local function line(text: string, size: number, color: Color3?, bold: boolean?, iconName: string?)
+	-- Ligne de résultat : icône facultative (kit) + texte ; chiffres et titres en Fredoka (bold). rows : lignes de texte prévues.
+	local function line(text: string, size: number, color: Color3?, bold: boolean?, iconName: string?, rows: number?)
 		cardOrder += 1
-		local h = size + 14
+		local h = size * (rows or 1) + 14
 		local row = W.frame(card, { Name = "Row", Size = UDim2.new(1, 0, 0, ctx.px(h)), LayoutOrder = cardOrder })
 		local inset = 0
 		if iconName then
@@ -133,6 +133,13 @@ function RaceOverlay.build(ctx, env)
 				cardRoot.Visible = false
 			end,
 		})
+	end
+	-- Récompense versée, sinon le motif de son absence (jamais un silence).
+	local function rewardLine(result: any)
+		local key, params = RaceModel.rewardLine(result)
+		if key then
+			line(ctx.t(key, params), if result.reward then 18 else 16, nil, nil, if result.reward then "icon_coin" else nil, if result.reward then 1 else 2)
+		end
 	end
 	-- Ouverture : léger zoom (0,16 s), sans animation si « réduire les effets ».
 	local function openCard()
@@ -243,11 +250,24 @@ function RaceOverlay.build(ctx, env)
 	-- Reçoit un RaceState brut ; pilote aussi le HUD (mode course, chrono cosmétique aligné sur l'heure serveur).
 	function view.setState(raw: any, hud)
 		local s = RaceModel.normalizeState(raw)
-		if not s then
+		local nextState, accepted = RaceModel.track(state, raw)
+		if not s or not accepted then
+			return -- message illisible, ou d'une course que le joueur a quittée
+		end
+		if s.phase == "left" then
+			-- départ demandé par le joueur (ou décidé par le serveur) : fermeture silencieuse, HUD libre, chrono arrêté
+			state = nil
+			leave.Visible = battle ~= nil or freestyle ~= nil
+			banner.Visible = false
+			lastText, splitText, alertText = nil, nil, nil
+			Hud.setCheckpoint(hud, nil, nil, nil)
+			Hud.resetTimer(hud)
+			Hud.setMode(hud, "free")
+			refresh()
 			return
 		end
 		if s.phase ~= "event" then
-			state = s
+			state = nextState or s -- « cancelled » reste affiché 3 s
 		end
 		if s.phase == "lobby" and s.trackId then
 			local track = TracksConfig.get(s.trackId)
@@ -416,7 +436,7 @@ function RaceOverlay.build(ctx, env)
 			end
 			resetCard()
 			cardTitle(ctx.t("ui.freestyle.result.title"))
-			if f.status == "dq" or f.status == "dnf" then
+			if f.status == "dq" or f.status == "dnf" or f.status == "incomplete" then
 				line(ctx.t(if f.status == "dq" then "ui.race.dq.label" else "ui.race.dnf.label"), 24, c.Danger, true)
 			else
 				if f.rank and f.players then
@@ -425,10 +445,8 @@ function RaceOverlay.build(ctx, env)
 				if f.total then
 					line(ctx.t("ui.freestyle.total.label", { n = ctx.number(f.total) }), 22, nil, nil, "icon_star")
 				end
-				if f.reward then
-					line(ctx.t("ui.race.reward.label"), 18, nil, nil, "icon_coin")
-				end
 			end
+			rewardLine(f)
 			cardClose()
 			openCard()
 		end
@@ -456,8 +474,8 @@ function RaceOverlay.build(ctx, env)
 
 	function view.showResult(raw: any, hud)
 		local r = RaceModel.normalizeResult(raw)
-		if not r then
-			return
+		if not r or not RaceModel.concludes(state, raw) then
+			return -- résultat d'une course quittée : le chrono et le bandeau de l'épreuve en cours ne bougent pas
 		end
 		Hud.stopTimer(hud, os.clock())
 		Hud.setCheckpoint(hud, nil, nil, nil)
@@ -486,12 +504,14 @@ function RaceOverlay.build(ctx, env)
 			if r.weekBest then
 				line(ctx.t("ui.race.weekbest.label"), 18, Theme.p.gold, nil, "icon_star")
 			end
-			if r.reward then
-				line(ctx.t("ui.race.reward.label"), 18, nil, nil, "icon_coin")
-			end
 		else
 			line(ctx.t(if r.status == "dq" then "ui.race.dq.label" else "ui.race.dnf.label"), 24, c.Danger, true)
+			local why = RaceModel.whyKey(r.reason)
+			if why then
+				line(ctx.t(why), 16, nil, nil, nil, 2)
+			end
 		end
+		rewardLine(r)
 		cardClose()
 		openCard()
 	end

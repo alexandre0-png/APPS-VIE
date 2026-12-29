@@ -10,6 +10,8 @@ end
 -- round_result (entracte : carte détaillée de CompetitionFeedback) et left (départ du concours) sont ajoutées par Compétitions.
 local PHASES = { lobby = true, running = true, live = true, collecting = true, ended = true, cancelled = true, round_result = true, left = true }
 
+local STATUS = { ranked = true, incomplete = true, dq = true, finished = true, dnf = true }
+
 local function count(n: any): number?
 	return if isFinite(n) then math.max(0, math.floor(n)) else nil
 end
@@ -28,7 +30,8 @@ function FreestyleModel.normalizeState(state: any)
 	if type(state) ~= "table" or not PHASES[state.phase] then
 		return nil
 	end
-	local status = if state.status == "finished" or state.status == "dnf" or state.status == "dq" then state.status else nil
+	-- statuts du serveur : ranked | incomplete | dq (finished / dnf : ancien format)
+	local status = if type(state.status) == "string" and STATUS[state.status] then state.status else nil
 	return {
 		phase = state.phase,
 		contestId = if type(state.contestId) == "string" then state.contestId else nil,
@@ -46,6 +49,7 @@ function FreestyleModel.normalizeState(state: any)
 		tricksLanded = count(state.tricksLanded),
 		players = count(state.players),
 		reward = state.reward == true,
+		rewardReason = if type(state.rewardReason) == "string" then state.rewardReason else nil,
 		-- écran final détaillé (notes du jury, médaille, manches) : fourni par CompetitionFeedback, on ne double pas sa carte
 		detailed = state.notes ~= nil or state.medal ~= nil or type(state.rounds) == "table",
 	}

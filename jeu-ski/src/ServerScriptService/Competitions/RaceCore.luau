@@ -173,6 +173,8 @@ function RaceCore:update(now: number)
 		table.insert(events, { type = "go", at = self.goAt })
 	end
 	if self.phase == "countdown" or self.phase == "running" then
+		-- départs individuels (slalom) : le délai de clôture ne court pas avant le DERNIER départ, sinon les derniers partis
+		-- d'une course nombreuse seraient fermés en pleine descente (12 inscrits : dernier départ 66 s après le premier)
 		local lastStart = self.goAt
 		for _, key in self.order do
 			lastStart = math.max(lastStart, self.runners[key].startAt)
@@ -190,7 +192,7 @@ function RaceCore:update(now: number)
 			return events -- les autres fins ne s'appliquent qu'une fois la course lancée
 		elseif now - lastStart > self.cfg.MaxRaceSeconds then
 			close(self, now, "timeout", events)
-		elseif self.firstFinishAt and now - self.firstFinishAt > self.cfg.CloseAfterFirstFinishSeconds then
+		elseif self.firstFinishAt and now - math.max(self.firstFinishAt, lastStart) > self.cfg.CloseAfterFirstFinishSeconds then
 			close(self, now, "first_finish_window", events)
 		end
 	end
