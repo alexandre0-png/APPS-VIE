@@ -39,7 +39,7 @@ Assets : 141 images et 90 modèles « Approved » et actifs (API des assets), 35
 3. **Aucune animation de ski, d'emote ou de lancer ne pouvait bouger un avatar R15.** Roblox a remplacé leurs `Motor6D` par des
    `AnimationConstraint` (obligatoire au 18 février 2027) ; le jeu ne cherchait que des `Motor6D`. `AnimRig.isJoint`.
 4. L'avatar par défaut a des jambes 10 % plus longues que la référence du jeu : `AnimRig.avatarScale` met la pose à sa hauteur réelle.
-5. **Construction du terrain : 68 s → 11 s** (attente du premier joueur de chaque serveur). Projection sur l'axe des pistes accélérée,
+5. **Construction du terrain : 68 s → 11 à 14 s** (attente du premier joueur de chaque serveur). Projection sur l'axe des pistes accélérée,
    résultat identique (`tests/project_rapide.luau`).
 6. Gare de télécabine du village montée à l'envers (roue côté amont, enseigne dos à la place) : lacet corrigé d'après les axes réels de
    l'import, `(x, y, z) Blender → (−x, z, y) Roblox`. Le modèle de gare haute reste inutilisé : relief trop incliné (`tools/reel/gares.luau`).

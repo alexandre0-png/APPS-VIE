@@ -54,9 +54,10 @@ return {
 					local compass = ctx:findGui(pl, "Compass", guiOf(pl, "SkiHud"))
 					ctx:step("repère du débutant visible au village", compass ~= nil and E.Layout.shown(compass))
 					if id == "manette" then
-						local card = ctx:findGui(pl, "Card", tuto)
 						J.padTap(ctx, pl, "ButtonB")
 						ctx:run(0.3)
+						tuto = guiOf(pl, "SkiTutorial") -- première touche de manette : l'interface est reconstruite pour ce périphérique
+						local card = tuto and ctx:findGui(pl, "Card", tuto)
 						ctx:step("B ne passe pas le tutoriel (prime conservée)", card ~= nil and E.Layout.shown(card))
 					end
 				end

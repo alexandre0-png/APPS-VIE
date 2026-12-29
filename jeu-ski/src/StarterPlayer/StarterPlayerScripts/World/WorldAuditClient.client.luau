@@ -64,6 +64,13 @@ local function run(): (boolean, { any })
 	for _, m in ipairs(if lib then lib:GetChildren() else {}) do
 		present[m.Name] = true
 	end
+	-- piquets : créés par petits paquets quand la caméra se déplace ; laisser finir le passage en cours avant de compter
+	for _ = 1, 6 do
+		if not poles or num(poles, "Alive") >= num(poles, "Wanted") then
+			break
+		end
+		task.wait(0.5)
+	end
 	local names = Core.clientModelNames(DecorModels.Models, DecorLoad.needsClient, DecorAssets)
 	local missing = Core.missingNames(names, present)
 
