@@ -42,7 +42,7 @@ def mat(h, kind="", variant=""):
         if variant: pbr(m, variant, tuple(c))
     return mats[k]
 files = {}
-for d in ("fbx", "fbx_v2", "fbx_v3", "fbx_v4"):
+for d in ("fbx", "fbx_v2", "fbx_v3", "fbx_v4", "fbx_v5"):
     if os.path.isdir(f"{A}/{d}"):
         for f in os.listdir(f"{A}/{d}"):
             if f.endswith(".fbx"): files[f[:-4]] = f"{A}/{d}/{f}"

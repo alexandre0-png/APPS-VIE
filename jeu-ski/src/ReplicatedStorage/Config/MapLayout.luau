@@ -309,7 +309,7 @@ MapLayout.Lifts = {
 
 MapLayout.Pois = {
 	{ id = "village", type = "village", nameKey = "map.poi.village.name", pos = { 0.3364, 0.8698 } },
-	{ id = "vip", type = "lodge", nameKey = "map.poi.vip.name", pos = { 0.4045, 0.8373 } },
+	{ id = "vip", type = "lodge", nameKey = "map.poi.vip.name", pos = { 0.4273, 0.8314 } },
 }
 
 MapLayout.Zones = {

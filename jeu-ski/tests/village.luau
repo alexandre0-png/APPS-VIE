@@ -196,7 +196,7 @@ for _, p in ipairs(props) do
 	check("accessoire dans le plateau", math.abs(p.x) < Village.halfSize.x - 5 and math.abs(p.z) < Village.halfSize.z - 5)
 end
 check("lampadaires >= 12, <= plafond", (counts.lamp or 0) >= 12 and (counts.lamp or 0) <= WorldLife.Village.maxLamps)
-for _, k in ipairs({ "fountain", "bench", "logs", "snowman", "skirack", "banner", "groomer", "car" }) do
+for _, k in ipairs({ "fountain", "bench", "logs", "snowman", "skirack", "banner", "groomer" }) do
 	check("accessoire présent : " .. k, (counts[k] or 0) >= 1)
 end
 for kind, def in pairs(WorldLife.Props) do

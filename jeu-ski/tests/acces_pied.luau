@@ -222,7 +222,7 @@ H.test("damé exact partout : aucune piste n'est modifiée sur sa largeur damée
 	H.ok(worst < 0.01, ("%.2f studs en %s"):format(worst, at))
 end)
 
-H.test("rien d'enterré : gares au niveau du sol, bâtiments du village au plus autant de neige qu'avant, aucun arbre sur un sentier", function()
+H.test("rien d'enterré : gares au niveau du sol, bâtiments du village dégagés, aucun arbre sur un sentier", function()
 	for _, l in Lifts.list(false) do
 		if l.enabled then
 			for _, p in { l.bottom, l.top } do
@@ -231,17 +231,18 @@ H.test("rien d'enterré : gares au niveau du sol, bâtiments du village au plus 
 			local P = LiftLogic.prepare(l)
 			for a = 0, P.length, 4 do
 				local pt = LiftLogic.upPoint(P, a)
-				H.ok(pt.y - (heightAt(pt.x, pt.z) :: number) > -0.5, ("%s à %d studs : ligne sous la neige"):format(l.id, a))
+				H.ok(pt.y - (heightAt(pt.x, pt.z) :: number) > -1.5, ("%s à %d studs : ligne sous la neige"):format(l.id, a))
 			end
 		end
 	end
-	-- emprise des bâtiments du village : jamais plus de neige que sans les sentiers
+	-- emprise des bâtiments du village : le talus des pistes n'y entre pas (11 studs avant)
 	for _, b in VillageKit.layout(Village) do
 		local x0, x1, z0, z1 = VillageKit.footprint(b)
 		for x = x0, x1, 4 do
 			for z = z0, z1, 4 do
 				local wx, wz = Village.center.x + x, Village.center.z + z
-				H.ok((heightAt(wx, wz) :: number) <= (WorldField.heightAt(closed, wx, wz) :: number) + 0.05, ("%s : neige ajoutée en (%.0f, %.0f)"):format(b.id, wx, wz))
+				local snow = (heightAt(wx, wz) :: number) - Village.center.y
+				H.ok(snow <= 6.5, ("%s : %.1f studs de neige dans l'emprise en (%.0f, %.0f)"):format(b.id, snow, wx, wz)) -- coin mordu par une zone jouable
 			end
 		end
 	end

@@ -301,8 +301,15 @@ function WorldField.heightAt(entries: { Entry }, x: number, z: number): (number?
 			end
 		end
 	end
+	-- Plateau du village : le TALUS d'une piste n'y entre pas (il enneigeait jusqu'à 11 studs de haut onze bâtiments) ; la zone jouable, si.
+	local plateau = 0
+	for _, r in ipairs(hit) do
+		if r.e.kind == "village" then
+			plateau = math.max(plateau, 1 - smooth(r.over / RAMP.village))
+		end
+	end
 	for i, r in ipairs(tracks) do
-		local suppress = 0
+		local suppress = plateau * smooth(r.over / 6)
 		for j, other in ipairs(tracks) do
 			if j ~= i then
 				-- `inside` : 1 dans la zone jouable de l'autre piste, 0 à son bord et au-delà (entre deux talus : rien ne change)

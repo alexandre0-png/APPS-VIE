@@ -35,4 +35,12 @@ for _, def in ipairs(R.all()) do
 end
 table.sort(all)
 table.sort(high)
-print(("pente talus : médiane %.0f°, p90 %.0f°, > 45° : %.0f %% ; hauteur du bord : médiane %.0f, p90 %.0f studs"):format(all[#all // 2], all[#all * 9 // 10], over / #all * 100, high[#high // 2], high[#high * 9 // 10]))
+print(
+	("pente talus : médiane %.0f°, p90 %.0f°, > 45° : %.0f %% ; hauteur du bord : médiane %.0f, p90 %.0f studs"):format(
+		all[#all // 2],
+		all[#all * 9 // 10],
+		over / #all * 100,
+		high[#high // 2],
+		high[#high * 9 // 10]
+	)
+)

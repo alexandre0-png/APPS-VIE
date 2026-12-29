@@ -45,8 +45,8 @@ return {
 			lounge = true,
 			skin = "Salon_VIP",
 			hub = "vip",
-			dx = 150,
-			dz = -110,
+			dx = 200, -- à l'est de l'arrivée de la Vallée (ligne d'arrivée : dx 128 à 172), baie vitrée côté montagne
+			dz = -130,
 			size = { 60, 30, 44 },
 			yaw = 0,
 		},
@@ -155,15 +155,13 @@ return {
 		{ model = "Tree_Spruce_D", dx = 38, dz = 122 },
 		{ model = "Tree_Spruce_E", dx = 104, dz = 124 },
 		{ model = "Tree_Fir_A", dx = 42, dz = -132 },
-		{ model = "Tree_Spruce_E", dx = -34, dz = -134 },
 	},
 	garlands = {
 		{ height = 13, closed = true, points = { { -63, -28 }, { 0, -28 }, { 63, -28 }, { 63, 20 }, { 63, 68 }, { 12, 68 }, { -12, 68 }, { -63, 68 }, { -63, 20 } } },
 	},
 	-- Surfaces planes sans bâtiment (pas de collision de bâtiment ; décor plat) : patinoire et parking.
 	flats = {
-		{ id = "patinoire", kind = "rink", dx = 150, dz = -158, size = { 60, 1, 40 }, name = "Patinoire" },
-		{ id = "parking", kind = "parking", dx = 210, dz = -130, size = { 40, 1, 50 }, name = "Parking" },
+		{ id = "patinoire", kind = "rink", dx = 87, dz = -160, size = { 52, 1, 36 }, name = "Patinoire" },
 	},
 
 	-- Signalétique d'orientation (offsets du centre ; `y` = altitude du sol hors plateau). `from` : point d'où l'on lit le panneau (la face
@@ -177,7 +175,7 @@ return {
 		{ id = "sign_gondola", dx = -45, dz = -35, from = { 0, 50 }, to = { -50, -100 }, key = "sign.gondola", subKey = "sign.level", lift = "telecabine_village" },
 		{ id = "sign_office", dx = -58, dz = 8, from = { 0, 50 }, to = { -115, -20 }, key = "sign.office" },
 		{ id = "sign_rental", dx = 58, dz = 8, from = { 0, 50 }, to = { 115, -20 }, key = "sign.rental" },
-		{ id = "sign_vip", dx = 62, dz = -45, from = { 0, 50 }, to = { 150, -110 }, key = "sign.vip" },
+		{ id = "sign_vip", dx = 62, dz = -45, from = { 0, 50 }, to = { 200, -100 }, key = "sign.vip" },
 	},
 	-- Chemin à pied de l'apparition au pied du tapis « Le Petit Pas » (coordonnées monde) : rue principale, sortie sud-ouest, sentiers de
 	-- la Veillée et de la nursery. Suivi par le repère du débutant (Shared/UI/GuideModel) ; pentes et bâtiments vérifiés par tests/onboarding.
