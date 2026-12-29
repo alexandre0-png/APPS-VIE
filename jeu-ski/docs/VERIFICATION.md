@@ -18,7 +18,7 @@ Tests de mutation faits à la main : retirer le contrôle de verrou à la sauveg
 NON TESTÉ (Studio / serveur live requis) : colle Roblox (`init.luau` des services, `Main.server.luau`, `PerfReporter.client.luau`), vrai DataStore (latence, budgets, UpdateAsync concurrent entre serveurs réels), réplication/propriété réseau pour l'anti-triche, kicks et messages localisés, BindToClose réel, perf à 40-100 joueurs.
 
 ## État de l'intégration (claude/ski-integration 7ca37fe, 2026-12-17)
-`scripts/check-game.sh jeu-ski` : vert, 113 contrôles (stylua, selene, rojo build, suites Lune). Build figé : `build/SkiSnowBattle_b965167.rbxl`.
+`scripts/check-game.sh jeu-ski` : vert, 113 contrôles (stylua, selene, rojo build, suites Lune). Build figé actuel : `build/SkiSnowBattle_2834dfa.rbxl`.
 Démarrage à froid (`tests/cold_start.luau`) : les 15 services de Main démarrent avec leur vrai code ; 8 joueurs entrent, agissent puis partent sans laisser d'état.
 
 **Publiée :** version 4 de la place 89525919353800 (2026-12-17), code `claude/ski-integration` 3e5342c3, build `SkiSnowBattle_b965167.rbxl` (identique au rojo build, retiré de build/ depuis : récupérable dans l'historique git). Expérience PRIVÉE ; produits en vente. Publication faite par Pilotage sur ordre de l'utilisateur.
@@ -154,7 +154,13 @@ Quatre audits (nouveau joueur, fluidité, économie, textes), quatre lots de cor
 ### Vrais serveurs Roblox (2026-12-29)
 Version 31, code b965167. Exécuté sur de vrais serveurs Roblox (Open Cloud) : chargement des 90 modèles, construction du monde entier, relief des 18 pistes, trajets à pied, 334 modules, squelettes R15 et R6, 35 sons ; détail et défauts corrigés : `docs/EXECUTION-REELLE.md` §0. Exécuté dans le conteneur : 159 contrôles, 21 campagnes d'émulation (peripheriques, decor, remontees, debut, pistes_1 et vie rejouées sur l'état final). Non testé : image, fluidité, physique et glisse réelles, rendu des animations (Studio).
 
-### Changements du moteur Roblox (2026-12-29, non publié)
+### Version 42 (2026-12-29, privée, code 2834dfa)
+**Exécuté** : 164 contrôles sur l'état publié. Émulation : 22 campagnes sur c481747a (168 scénarios OK, 4 KO), puis pistes_2, freestyle, r6, endurance et multi rejouées sur l'état publié (33 OK, 2 KO). Vrai serveur, version 41 enregistrée (avant le déplacement de `box2`) : 340 modules, monde en 12,7 s, trajets à pied tous trouvés.
+**KO restants, intermittents** : `freestyle/libre2` et `r6/figures`. Le pilote simulé zigzague à grande vitesse et manque parfois les tremplins ; les mêmes scénarios passent sur d'autres essais du même code (freestyle : 4 sur 4 lors de la comparaison de hauteur). Cause exacte du zigzag non établie. À juger en Studio : prendre les trois tremplins du Park avec une saisie.
+**Corrigé grâce à ces campagnes** : neige dans la gare haute de la télécabine ; premier tremplin du Park sous le seuil de notation ; boîte `box2` percutée de face après le troisième tremplin.
+**NON vérifié (Studio requis)** : image, images par seconde, coût des branches transparentes sur mobile, glisse, animations.
+
+### Changements du moteur Roblox (2026-12-29, publié en version 42)
 Prix régionaux lus côté client et garde serveur adaptée, `TextChatService`, contrôles de marche résolus une fois hors de la physique (`Glisse/PlayerControls`), zone de destination chargée avant chaque téléportation de compétition et d'apparition (`Competitions/Teleport`, au plus 3 s, sans bloquer la manche), verrou souris coupé (Maj = figure), budgets DataStore par les nouveaux types (`DataStoreBudget`), vibration du téléphone (`HapticEffect`). `PlayerScriptsUseInputActionSystem` et `UseFixedSimulation` = Disabled.
 **Choix** : `StreamingIntegrityMode` reste à sa valeur par défaut. À 125 studs/s, les 256 studs garantis représentent 2 s d'avance : un réseau mobile lent suffirait à déclencher une pause en pleine descente, chrono serveur en marche. Le chargement préalable couvre le vrai cas à risque (téléportation).
 **Tests** : `tests/moteur_2026.luau`, compléments dans `controllers`, `freestyle`, `glisse_client_start`, `boutique_ui`, `receipts`, `purchase_authority`.
@@ -163,4 +169,4 @@ Prix régionaux lus côté client et garde serveur adaptée, `TextChatService`, 
 Avant, chaque piste traversée à pied dressait une bordure de 3 studs et un talus de 9 à 11 studs. Sentiers `open` (`Config/World.paths`) : `docs/INTERFACES.md`. Pire inclinaison du trajet le plus doux possible (maille de 4 studs), avant → après : village → tapis 34° → 8° ; haut du tapis → départ du Petit Pas 18° → 7° ; village → téléski des Écureuils 44° → 7° ; haut des Mélèzes → Cime et Mélèze Doré 50° → 9°, Panorama 52° → 9°.
 **Exécuté** sous Lune : `tests/acces_pied.luau`, `tests/perf_palier.luau`, contrôle complet, campagnes `remontees` et `debut`.
 **NON vérifié** : vrai serveur Roblox (relancer `tools/reel/monde.luau` et `chemins.luau` sur une version enregistrée), aspect des ouvertures dans les talus, effet du palier sur les images par seconde.
-**Défaut connu, antérieur** : au village, le talus des pistes Retour et Vallée entre dans l'emprise de 11 bâtiments (jusqu'à 11 studs de neige dans l'office, la location, la garderie et trois chalets). Non corrigé ici.
+**Corrigé depuis** : le talus des pistes n'entre plus sur le plateau du village (il touchait 11 bâtiments).
