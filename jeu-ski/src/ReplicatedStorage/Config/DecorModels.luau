@@ -42,6 +42,12 @@ local DecorModels = {
 		{ name = "Hotel_B", size = { 71, 44.9, 41.1 }, group = "village" },
 		{ name = "Restaurant_Terrasse", size = { 53.5, 28.4, 45.2 }, group = "village" },
 		{ name = "Ecole_Ski", size = { 45.4, 25.2, 36.1 }, group = "village" },
+		{ name = "Boutique_A", size = { 22, 18, 24 }, group = "village" },
+		{ name = "Boutique_B", size = { 22, 18, 24 }, group = "village" },
+		{ name = "Garderie", size = { 26, 20, 26 }, group = "village" },
+		{ name = "Remisage_Dameuses", size = { 44, 18, 30 }, group = "village" },
+		{ name = "Salon_VIP", size = { 69.8, 47.4, 52.6 }, group = "village" }, -- peau extérieure du salon creux de 60 × 30 × 44
+		{ name = "Gare_Remontee", size = { 18, 17, 22 }, group = "station" }, -- dont 3 enterrés (DecorFit.STATION_DEPTH) ; posé par le serveur seul (groupe « lift » = envoyé au client)
 		{ name = "Mazot_A", size = { 18, 16.6, 16.9 }, group = "village" },
 		{ name = "Mazot_B", size = { 15, 16.7, 14.9 }, group = "village" },
 		{ name = "Refuge_Sommet", size = { 54.5, 32, 46.5 }, group = "village" },

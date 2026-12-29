@@ -114,7 +114,7 @@ local function part(name: string, size: Vector3, cf: CFrame, color: Color3, mate
 	return p
 end
 
--- Gare de repli visible (abri : 4 poteaux, toit rouge, neige dessus) posée sur le socle d'une gare : sans elle une remontée sans modèle Blender
+-- Gare de repli visible (abri : 4 poteaux, toit d'ardoise, neige dessus) posée sur le socle d'une gare : sans elle une remontée sans modèle Blender
 -- n'est qu'une dalle de 14 studs, quasi invisible de loin. Enfants du socle : ils suivent son sort (le remplacement par un modèle les masque avec lui).
 -- Aucune collision, aucune requête : purement visuel. `grand` : halle de télécabine (les cabines de 9 studs passent dessous), traversante.
 local function stationHut(pad: Part, name: string, grand: boolean)
@@ -133,7 +133,8 @@ local function stationHut(pad: Part, name: string, grand: boolean)
 			piece(name .. "_Post", Vector3.new(post, h, post), Vector3.new(sx, h / 2 - 0.5, sz), Color3.fromRGB(62, 66, 74), Enum.Material.Metal)
 		end
 	end
-	piece(name .. "_Roof", Vector3.new(hx * 2 + 3, 1, hz * 2 + 4), Vector3.new(0, h, 0), Color3.fromRGB(150, 60, 55), Enum.Material.Metal)
+	local roof = piece(name .. "_Roof", Vector3.new(hx * 2 + 3, 1, hz * 2 + 4), Vector3.new(0, h, 0), Color3.fromRGB(92, 94, 100), Enum.Material.Slate)
+	roof.MaterialVariant = "Ski_Lauze"
 	piece(name .. "_Snow", Vector3.new(hx * 2 + 2, 0.6, hz * 2 + 3), Vector3.new(0, h + 0.8, 0), Color3.fromRGB(238, 243, 249), Enum.Material.Snow)
 end
 
@@ -207,7 +208,13 @@ local function build(lift: any): LiftRuntime
 
 	local topPad = part("StationTop", Vector3.new(14, 1, 14), CFrame.lookAt(top, top + dir) * CFrame.new(0, 0.5, 0), Color3.fromRGB(60, 60, 66), Enum.Material.Metal, folder)
 	topPad:SetAttribute("PlaceholderLiftStation", true)
-	-- Pas de modèle Blender en haut : la ligne arrive en pente (relief de -14 à +11 studs sous une emprise de 70 × 40), il flotterait.
+	-- Télécabine : pas de modèle Blender en haut, la ligne arrive en pente (relief de -14 à +11 studs sous une emprise de 70 × 40), il
+	-- flotterait. Autres remontées : le même abri traversant qu'en bas (Gare_Remontee, 18 × 22).
+	local topModel = DecorFit.stationModel(lift.type, "top")
+	if topModel then
+		topPad:SetAttribute("ModelName", topModel)
+		CollectionService:AddTag(topPad, "DecorPlaceholder")
+	end
 	stationHut(pad, "HutBottom", lift.type == "gondola")
 	stationHut(topPad, "HutTop", lift.type == "gondola")
 

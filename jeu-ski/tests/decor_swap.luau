@@ -60,6 +60,40 @@ H.test("calage des gares de télécabine : amont du modèle vers l'amont de la l
 	H.eq(LiftLogic.RETURN_OFFSET, 8)
 end)
 
+H.test("village : chaque bâtiment a son modèle, à la taille de son emprise ; le salon creux n'a qu'une peau, posée par un repère à part", function()
+	local VillageKit = require("../src/ReplicatedStorage/Shared/VillageKit")
+	local n = 0
+	for _, b in ipairs(VillageKit.layout(Village)) do
+		local name = if b.lounge then b.skin else b.model
+		H.ok(name ~= nil and sizes[name] ~= nil, b.id .. " : aucun modèle")
+		H.eq(DecorFit.placement(name).yaw, 180, name .. " : façade vers la rue")
+		if not b.lounge then
+			H.ok(DecorFit.fit(sizes[name], b.size), b.id .. " : taille")
+		end
+		n += 1
+	end
+	H.ok(n >= 30, "bâtiments : " .. n)
+	local vb = fs.readFile(ROOT .. "/ServerScriptService/Village/VillageBuilder.luau")
+	H.ok(vb:find('anchor:SetAttribute("SwapFade", "Roof")', 1, true) ~= nil, "toit plat effacé par la peau, collision conservée")
+	H.ok(swap:find('GetAttribute("SwapFade")', 1, true) ~= nil and swap:find("sibling.Transparency = 1", 1, true) ~= nil, "SwapFade lu par DecorSwap")
+end)
+
+H.test("gares : abri Gare_Remontee en bas et en haut des tapis, téléskis et télésièges ; télécabine : modèle en bas, abri d'ardoise en haut", function()
+	for _, kind in ipairs({ "carpet", "drag", "chair" }) do
+		H.eq(DecorFit.stationModel(kind, "bottom"), "Gare_Remontee")
+		H.eq(DecorFit.stationModel(kind, "top"), "Gare_Remontee")
+	end
+	H.eq(DecorFit.stationModel("gondola", "bottom"), "Gondola_StationBottom")
+	H.eq(DecorFit.stationModel("gondola", "top"), nil)
+	H.eq(DecorFit.placement("Gare_Remontee").yaw, 180)
+	H.eq(DecorFit.placement("Gare_Remontee").shift, 0)
+	H.eq(DecorFit.placement("Gare_Remontee").drop, 3)
+	H.eq(DecorFit.placement("Chalet_A").drop, nil)
+	H.ok(swap:find("(place.drop or 0)", 1, true) ~= nil, "socles enterrés")
+	H.ok(service:find('topPad:SetAttribute("ModelName", topModel)', 1, true) ~= nil, "repère en haut")
+	H.ok(service:find('"Ski_Lauze"', 1, true) ~= nil and not service:find("150, 60, 55", 1, true), "plus de toit rouge")
+end)
+
 H.test("repli procédural conservé et aucun identifiant d'asset référencé", function()
 	H.ok(string.find(swap, "if not t or not expected then\n\t\treturn nil", 1, true) ~= nil, "modèle absent → nil")
 	H.ok(string.find(swap, "repli procédural", 1, true) ~= nil, "taille hors catalogue → repli")

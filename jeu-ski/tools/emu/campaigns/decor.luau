@@ -65,6 +65,23 @@ return {
 			for n, c in kept do
 				table.insert(rest, n .. "=" .. c)
 			end
+			-- salon VIP : la peau est posée, les murs intérieurs restent visibles, le toit plat s'efface sans perdre sa collision
+			local village = I.FindFirstChild(ctx.server.services.Workspace, "Village")
+			local lodge = village and I.FindFirstChild(I.FindFirstChild(village, "Buildings"), "lodge")
+			local skin = lodge and I.FindFirstChild(lodge, "Salon_VIP")
+			local roof, wall, view = lodge and I.FindFirstChild(lodge, "Roof"), lodge and I.FindFirstChild(lodge, "Lintel"), lodge and I.FindFirstChild(lodge, "PisteView")
+			ctx:step(
+				"salon VIP : extérieur posé, murs et baie visibles, toit plat invisible mais solide",
+				skin ~= nil and P(roof).Transparency == 1 and P(roof).CanCollide and (P(wall).Transparency or 0) == 0 and P(view).Transparency < 0.5,
+				skin
+						and ("toit T=%s solide=%s, linteau T=%s, baie T=%s"):format(
+							tostring(P(roof).Transparency),
+							tostring(P(roof).CanCollide),
+							tostring(P(wall).Transparency),
+							tostring(P(view).Transparency)
+						)
+					or "peau absente"
+			)
 			ctx:step("tous les repères du serveur ont reçu leur modèle", swapped > 20 and #rest == 0, ("%d remplacés, restants : %s"):format(swapped, table.concat(rest, " ")))
 		end)
 		ctx:section("locaux", "autres décors locaux (piquets, porteurs de remontée, dameuses, canons) : inventaire modèles / repères", function()

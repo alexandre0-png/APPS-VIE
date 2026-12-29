@@ -40,9 +40,10 @@ return {
 		{
 			id = "lodge",
 			name = "Salon VIP",
-			-- Salon creux construit par VillageBuilder (intérieur accessible, accès réservé Station VIP côté serveur) : pas de ModelName,
-			-- le modèle plein Lodge_VIP ne convient pas à un intérieur (gardé au catalogue pour un futur modèle creux).
+			-- Salon creux construit par VillageBuilder (intérieur accessible, accès réservé Station VIP côté serveur) : pas de `model`
+			-- (le modèle plein Lodge_VIP boucherait l'intérieur) ; `skin` = modèle de l'extérieur seul, posé autour des murs.
 			lounge = true,
+			skin = "Salon_VIP",
 			hub = "vip",
 			dx = 150,
 			dz = -110,
@@ -98,10 +99,10 @@ return {
 		{ id = "hotel_a", name = "Hôtel des Cimes", model = "Hotel_A", kind = "hotel", district = "centre", dx = -140, dz = 43.5, size = { 70.5, 53.8, 45 }, faces = "ruelle_ouest" },
 		{ id = "hotel_b", name = "Hôtel du Glacier", model = "Hotel_B", kind = "hotel", district = "centre", dx = 142, dz = 43.5, size = { 71, 44.9, 41.1 }, faces = "ruelle_est" },
 		-- Boutiques entre les ruelles et la place.
-		{ id = "boutique_w1", name = "Boutique", kind = "shop", district = "centre", dx = -88, dz = 30, size = { 22, 18, 24 }, faces = "ruelle_ouest" },
-		{ id = "boutique_w2", name = "Boutique", kind = "shop", district = "centre", dx = -88, dz = 62, size = { 22, 18, 24 }, faces = "ruelle_ouest" },
-		{ id = "boutique_e1", name = "Boutique", kind = "shop", district = "centre", dx = 88, dz = 30, size = { 22, 18, 24 }, faces = "ruelle_est" },
-		{ id = "boutique_e2", name = "Boutique", kind = "shop", district = "centre", dx = 88, dz = 62, size = { 22, 18, 24 }, faces = "ruelle_est" },
+		{ id = "boutique_w1", name = "Boutique", model = "Boutique_A", kind = "shop", district = "centre", dx = -88, dz = 30, size = { 22, 18, 24 }, faces = "ruelle_ouest" },
+		{ id = "boutique_w2", name = "Boutique", model = "Boutique_B", kind = "shop", district = "centre", dx = -88, dz = 62, size = { 22, 18, 24 }, faces = "ruelle_ouest" },
+		{ id = "boutique_e1", name = "Boutique", model = "Boutique_B", kind = "shop", district = "centre", dx = 88, dz = 30, size = { 22, 18, 24 }, faces = "ruelle_est" },
+		{ id = "boutique_e2", name = "Boutique", model = "Boutique_A", kind = "shop", district = "centre", dx = 88, dz = 62, size = { 22, 18, 24 }, faces = "ruelle_est" },
 		{
 			id = "resto_s1",
 			name = "Restaurant La Terrasse",
@@ -135,8 +136,8 @@ return {
 		{ id = "mazot_s3", name = "Mazot", model = "Mazot_A", kind = "mazot", district = "peripherie", dx = 95, dz = 150, size = { 18, 16.6, 16.9 }, faces = "rue_principale" },
 		-- Front de neige (nord de la promenade) : école de ski, garderie, remisage des dameuses, patinoire, église.
 		{ id = "ecole_ski", name = "École de ski", model = "Ecole_Ski", kind = "school", district = "front_neige", dx = 55, dz = -96, size = { 45.4, 25.2, 36.1 }, faces = "promenade" },
-		{ id = "garderie", name = "Garderie", kind = "nursery", district = "front_neige", dx = 100, dz = -94, size = { 26, 20, 26 }, faces = "promenade" },
-		{ id = "remisage", name = "Remisage des dameuses", kind = "garage", district = "front_neige", dx = -85, dz = -155, size = { 44, 18, 30 }, yaw = 90, path = false },
+		{ id = "garderie", name = "Garderie", model = "Garderie", kind = "nursery", district = "front_neige", dx = 100, dz = -94, size = { 26, 20, 26 }, faces = "promenade" },
+		{ id = "remisage", name = "Remisage des dameuses", model = "Remisage_Dameuses", kind = "garage", district = "front_neige", dx = -85, dz = -155, size = { 44, 18, 30 }, yaw = 90, path = false },
 		{ id = "mairie", name = "Maison du village", model = "Chalet_C", kind = "chalet", district = "centre", dx = 0, dz = -150, size = { 56, 30, 40 }, faces = "allee_nord" },
 		{ id = "chalet_e0", name = "Chalet", model = "Chalet_B", kind = "chalet", district = "peripherie", dx = 200, dz = -80, size = { 32, 24, 28 }, yaw = -90, path = false },
 	},

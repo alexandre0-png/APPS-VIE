@@ -508,5 +508,35 @@
   "err": null,
   "src": "fbx_v3",
   "prev": "81848516948066"
+ },
+ "Boutique_A": {
+  "id": "130710565245425",
+  "mod": "Approved",
+  "err": null
+ },
+ "Boutique_B": {
+  "id": "73729054382155",
+  "mod": "Approved",
+  "err": null
+ },
+ "Garderie": {
+  "id": "95826212828916",
+  "mod": "Approved",
+  "err": null
+ },
+ "Remisage_Dameuses": {
+  "id": "84930975706227",
+  "mod": "Approved",
+  "err": null
+ },
+ "Salon_VIP": {
+  "id": "89269470195754",
+  "mod": "Approved",
+  "err": null
+ },
+ "Gare_Remontee": {
+  "id": "112072657088304",
+  "mod": "Approved",
+  "err": null
  }
 }
