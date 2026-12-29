@@ -185,10 +185,8 @@ mêmes boîtes (seuls Tree_Pine_A_LOD1/_LOD2 changent : ils prennent enfin la ta
 
 ## 9. Limites connues
 
-- Murs de neige de l'arène : le pavé de collision devient invisible (`Transparency = 1`) quand les segments sont posés. La caméra par défaut de Roblox ignore les
-  pièces transparentes ou non solides : dos à un mur, elle peut reculer dans le mur ou derrière au lieu de se rapprocher. À juger en Studio. Comme les segments
-  entourent entièrement le pavé, retirer `slab.Transparency = 1` dans `DecorSwap.swapWall` rend l'ancien comportement sans rien montrer du pavé.
-- Massifs lointains du ciel : chaîne continue avec perspective aérienne, mais sommets encore trop tabulaires (relief procédural). Acceptable derrière la brume ; à refaire si cela se voit en jeu.
+- Murs de neige de l'arène : le pavé de collision reste OPAQUE à l'intérieur des segments, qui l'enveloppent. La caméra par défaut de Roblox ignore les pièces
+  transparentes ou non solides : avec un pavé invisible, elle serait passée derrière le mur. Un liseré du pavé (0,025 stud) peut affleurer en crête, de la même neige.
 - Hors-piste au-delà de 12 studs du bord : bosses jusqu'à 30° locaux. Terrain atteignable à ski, non validé en jeu (chutes, décollages).
 - Glace vive (au-dessus de 560 studs, pente > 34°, terrain libre) : glisse « glacée » là où il y avait de la roche. Zone marginale.
 - Les textures privées doivent être autorisées pour l'expérience ; aucun moyen de le détecter par script.

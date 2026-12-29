@@ -1182,10 +1182,10 @@ H.test("C2 FreestyleJoin (Competitions/init réel) : refusé en course, en batai
 	H.ok(join, "gestionnaire FreestyleJoin")
 	local E = FsController.Errors
 	local expected = {
-		[101] = "freestyle.error." .. E.Busy,
-		[102] = "freestyle.error." .. E.Busy,
-		[103] = "freestyle.error." .. E.Busy,
-		[104] = "freestyle.error." .. E.Busy,
+		[101] = "freestyle.error." .. E.Elsewhere,
+		[102] = "freestyle.error." .. E.Elsewhere,
+		[103] = "freestyle.error." .. E.Elsewhere,
+		[104] = "freestyle.error." .. E.Elsewhere,
 		[105] = nil,
 		[106] = "freestyle.error." .. E.NoLicense,
 	}
