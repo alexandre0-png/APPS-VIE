@@ -232,6 +232,15 @@ do
 	end
 	table.insert(snow, { t = 1.2, x = 0, y = 0, z = -25, groundY = 0, yaw = 0 })
 	check("triche : entrée depuis la neige -> refusé (grind_entry)", find(seq(snow), "rejected", "grind_entry") ~= nil and find(seq(snow), "grind") == nil)
+	-- boîte basse prise depuis la neige : le client l'accepte (GlisseGrind.canEnter), le serveur aussi
+	local low = { { t = 0, x = 0, y = 0.95, z = 0, groundY = 0.95, yaw = 0 } }
+	for i = 0, 30 do
+		table.insert(low, onRail(0.1 + i / 30, 20 * i / 30))
+	end
+	for i = 0, 20 do
+		table.insert(low, { t = 1.2 + i / 30, x = 0, y = 0.95, z = -25 - i, groundY = 0.95, yaw = 0 })
+	end
+	check("rail pris depuis la neige à hauteur du dessus -> compté", find(seq(low), "grind") ~= nil and find(seq(low), "rejected") == nil)
 	-- même rail repris dans le délai
 	local again = { { t = -0.3, x = 0, y = 0, z = 6, groundY = 0, yaw = 0 } }
 	for rep = 0, 1 do

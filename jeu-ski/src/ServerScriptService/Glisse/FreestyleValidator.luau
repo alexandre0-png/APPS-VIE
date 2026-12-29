@@ -534,9 +534,16 @@ local function grindTrack(run: any, s: any): { any }
 	end
 	if valid then
 		if g == nil and run.grindHold == nil then
-			-- entrée : depuis les airs (ou déjà au-dessus de la neige)
+			-- entrée : depuis les airs, au-dessus de la neige, ou depuis la neige à hauteur du dessus (boîte basse), comme GlisseGrind.canEnter
 			local prev = run.tracker.last
-			local fromAbove = run.tracker.inAir or (prev ~= nil and finite(prev.groundY) and prev.y - prev.groundY > gc.entryAboveSnow)
+			local fromAbove = run.tracker.inAir
+				or (
+					prev ~= nil
+					and (
+						(finite(prev.groundY) and prev.y - prev.groundY > gc.entryAboveSnow)
+						or (finite(prev.y) and finite(s.groundY) and s.groundY - prev.y <= gc.captureBelow + gc.serverBelow) -- s.groundY : dessus du rail
+					)
+				)
 			local last = run.railLast and run.railLast[r.id]
 			run.grind = {
 				id = r.id,

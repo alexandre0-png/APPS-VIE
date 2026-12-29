@@ -1,6 +1,6 @@
 --!nocheck
 -- Lance UNE campagne de l'émulateur (tools/emu/campaigns/<id>.luau) : un monde, plusieurs scénarios, une ligne par scénario.
--- Usage : lune run tools/run_campaign.luau -- <id> [--verbose] [--perf] [--root <autre révision>] [--loadasset-ok] [--deferred]
+-- Usage : lune run tools/run_campaign.luau -- <id> [--verbose] [--perf] [--root <autre révision>] [--loadasset-fail] [--deferred]
 -- Code de sortie : 0 si tout est OK, 1 sinon. Voir docs/EXECUTION-REELLE.md.
 local process = require("@lune/process")
 local Kit = require("./emu/kit")
@@ -19,8 +19,8 @@ while i <= #process.args do
 		verbose = true
 	elseif a == "--perf" then
 		perfPrint = true
-	elseif a == "--loadasset-ok" then
-		opts.loadAsset = "ok"
+	elseif a == "--loadasset-fail" then
+		opts.loadAsset = "fail"
 	elseif a == "--deferred" then
 		opts.signalBehavior = "Deferred"
 	elseif string.sub(a, 1, 2) ~= "--" then

@@ -1,6 +1,6 @@
 --!nocheck
 -- Exécution émulée complète du jeu (voir docs/EXECUTION-REELLE.md).
--- Usage : lune run tools/run_emu.luau [-- --root <dossier d'une autre révision>] [--verbose] [--loadasset-ok] [--no-studio] [--deferred]
+-- Usage : lune run tools/run_emu.luau [-- --root <dossier d'une autre révision>] [--verbose] [--loadasset-fail] [--no-studio] [--deferred]
 local process = require("@lune/process")
 local S = require("./emu/scenario")
 local opts = {}
@@ -13,8 +13,8 @@ while i <= #process.args do
 		opts.root = process.args[i]
 	elseif a == "--verbose" then
 		verbose = true
-	elseif a == "--loadasset-ok" then
-		opts.loadAsset = "ok"
+	elseif a == "--loadasset-fail" then
+		opts.loadAsset = "fail"
 	elseif a == "--no-studio" then
 		opts.studio = false
 	elseif a == "--deferred" then

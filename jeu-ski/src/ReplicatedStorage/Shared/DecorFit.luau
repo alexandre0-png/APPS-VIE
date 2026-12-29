@@ -20,6 +20,25 @@ function DecorFit.fit(actual: { number }, expected: { number }, tol: number?): (
 	return worst <= limit, worst
 end
 
+DecorFit.UNIFORM_TOLERANCE = 0.03 -- écart relatif admis entre les échelles des trois axes
+
+-- Facteur qui ramène un modèle importé (`actual`, unités brutes de l'import) à sa taille Blender (`real`), ou nil si les trois axes ne
+-- s'accordent pas (modèle déformé, mauvais identifiant) : le modèle est alors refusé, jamais étiré.
+function DecorFit.scaleFor(actual: { number }, real: { number }): number?
+	local lo, hi = math.huge, 0
+	for i = 1, 3 do
+		local a, r = actual[i], real[i]
+		if type(a) ~= "number" or type(r) ~= "number" or a ~= a or r ~= r or a <= 0 or r <= 0 or a == math.huge or r == math.huge then
+			return nil
+		end
+		lo, hi = math.min(lo, r / a), math.max(hi, r / a)
+	end
+	if hi / lo - 1 > DecorFit.UNIFORM_TOLERANCE then
+		return nil
+	end
+	return real[2] / actual[2]
+end
+
 -- Modèle de pylône selon la hauteur cable-sol à habiller : Pylon_Lift_B (55 studs) dès 45 studs, sinon Pylon_Lift_A (40 studs).
 function DecorFit.pylonModel(height: number): string
 	return if height >= 45 then "Pylon_Lift_B" else "Pylon_Lift_A"
@@ -41,16 +60,17 @@ end
 
 -- Modèle de gare basse/haute.
 function DecorFit.stationModel(liftType: string, side: string): string?
-	if liftType == "gondola" then
-		return if side == "top" then "Gondola_StationTop" else "Gondola_StationBottom"
+	if liftType == "gondola" and side == "bottom" then
+		return "Gondola_StationBottom" -- gare haute : abri procédural (relief trop incliné, voir DecorLoad.UNUSED)
 	end
 	return nil -- les autres gares restent procédurales tant qu'aucun modèle dédié n'existe
 end
 
 -- Calage d'un modèle sur son repère : rotation en lacet (degrés) et décalage latéral (studs, vers la voie de retour = droite de la ligne).
--- Gares de télécabine (Blender, DIRECTION-ARTISTIQUE lot 1) : axe X du modèle le long de la ligne (lacet 90°), voie montante à -4 et voie
--- de retour à +4 dans le modèle (écart 8 = LiftLogic.RETURN_OFFSET) → modèle décalé de 4 studs pour que la voie montante soit sur la ligne.
--- Valeurs à confirmer dans Studio (sens des axes d'import FBX).
+-- Sens des axes relevé sur un vrai serveur (assets/src/gen_decor_real.py) : (x, y, z) Blender → (−x, z, y) Roblox.
+-- Gares de télécabine : +X Blender = amont, donc −X Roblox = amont, amené sur −Z du repère (amont) par un lacet de −90° : roue et rampe du bas
+-- côté aval, enseigne à droite de la montée (vers la place du village). Voies à ±4 dans le modèle (écart 8 = LiftLogic.RETURN_OFFSET) → modèle
+-- décalé de 4 studs : une voie sur la ligne, l'autre sur la voie de retour.
 -- Modèles Blender avec un « devant » : Blender oriente la façade vers −Y (convention des modèles du jeu), le jeu pose la façade vers +Z
 -- du repère : lacet de 180° pour ces modèles. Arbres, rochers, lampadaires, fontaine : symétriques, aucun lacet.
 local FRONT_FLIP = {
@@ -65,6 +85,7 @@ local FRONT_FLIP = {
 	"Refuge_",
 	"Banc",
 	"RatelierSkis",
+	"BonhommeNeige",
 	"Banniere",
 	"Dameuse",
 	"CanonNeige",
@@ -74,7 +95,7 @@ local FRONT_FLIP = {
 
 function DecorFit.placement(modelName: string): { yaw: number, shift: number }
 	if string.sub(modelName, 1, 15) == "Gondola_Station" then
-		return { yaw = 90, shift = 4 }
+		return { yaw = -90, shift = 4 }
 	end
 	for _, prefix in ipairs(FRONT_FLIP) do
 		if string.sub(modelName, 1, #prefix) == prefix then

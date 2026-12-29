@@ -338,7 +338,7 @@ return function(E)
 			table.insert(rawget(model, "_ch"), part)
 			local parentName, jointName = def[3], def[4]
 			if parentName then
-				local jointClass = "Motor6D"
+				local jointClass = if r6 then "Motor6D" else "AnimationConstraint" -- R15 : relevé sur un vrai serveur (tools/reel/rig.luau)
 				if kind == "R15-sans-root" and jointName == "Root" then
 					jointClass, jointName = "Weld", "RootWeld"
 				elseif kind == "R15-sans-bassin" then
@@ -394,7 +394,7 @@ return function(E)
 	-- Roblox le fait dans son solveur à chaque pas ; ici une fois par image, pour les personnages dont la racine ou une
 	-- articulation a été écrite (`_poseDirty`). Motor6D.Transform n'est pas répliqué : côté serveur les articulations restent
 	-- au repos. useTransform = false : pose de repos (serveur).
-	local JOINT = { Motor6D = true, Weld = true, WeldConstraint = true, Motor = true }
+	local JOINT = { Motor6D = true, AnimationConstraint = true, Weld = true, WeldConstraint = true, Motor = true }
 	function E.solveCharacter(peer, model, useTransform: boolean)
 		local root = I.FindFirstChild(model, "HumanoidRootPart")
 		if not root then
@@ -433,7 +433,7 @@ return function(E)
 						rel = rawget(j, "_rel")
 					else
 						local c0, c1 = jp.C0 or CFrame.new(0, 0, 0), jp.C1 or CFrame.new(0, 0, 0)
-						local tr = if useTransform and rawget(j, "_c") == "Motor6D" then jp.Transform else nil
+						local tr = if useTransform and (rawget(j, "_c") == "Motor6D" or rawget(j, "_c") == "AnimationConstraint") then jp.Transform else nil
 						rel = if tr then c0 * tr * c1:Inverse() else c0 * c1:Inverse()
 					end
 					local cf = if forward then E.partCF(from) * rel else E.partCF(from) * rel:Inverse()
@@ -482,7 +482,7 @@ return function(E)
 	end
 	for _, k in { "Transform", "C0", "C1" } do
 		SET[k] = function(self)
-			if rawget(self, "_c") == "Motor6D" or rawget(self, "_c") == "Weld" then
+			if rawget(self, "_c") == "Motor6D" or rawget(self, "_c") == "AnimationConstraint" or rawget(self, "_c") == "Weld" then
 				markPose(self)
 			end
 			return false
@@ -544,7 +544,7 @@ return function(E)
 			table.insert(w.deaths, { t = w.now, player = P(player).Name })
 			if hum.BreakJointsOnDeath ~= false then
 				for _, d in I.GetDescendants(model) do
-					if rawget(d, "_c") == "Motor6D" then
+					if rawget(d, "_c") == "Motor6D" or rawget(d, "_c") == "AnimationConstraint" then
 						E.destroy(d)
 					end
 				end
@@ -1783,6 +1783,16 @@ return function(E)
 	------------------------------------------------------------------------------------------------------------------
 	require("./lib/platform")(E, { impl = impl, rawNew = rawNew, W = W, P = P, isInst = isInst })
 	local IS = impl("InsertService")
+	local DECOR_IDS = require("../../src/ReplicatedStorage/Config/DecorAssets")
+	local DECOR_RAW = require("./data/decor_reel")
+	local function decorRaw(id)
+		for name, assetId in DECOR_IDS do
+			if assetId == id then
+				return DECOR_RAW[name]
+			end
+		end
+		return nil
+	end
 	function IS.LoadAsset(self, id)
 		local peer = rawget(self, "_peer")
 		if peer.kind ~= "server" then
@@ -1794,19 +1804,33 @@ return function(E)
 		local w = peer.world
 		w.loadAssets = (w.loadAssets or 0) + 1
 		w.task.wait(w.opts.loadAssetDelay or 0.3)
-		if (w.opts.loadAsset or "fail") == "fail" then
+		if (w.opts.loadAsset or "ok") == "fail" then
 			error("InsertService:LoadAsset() failed: HTTP 403 (Forbidden) / Asset is not trusted for this place", 2)
 		end
 		local container = rawNew(peer, "Model")
 		P(container).Name = "Model"
 		local model = rawNew(peer, "Model")
 		P(model).Name = "Asset_" .. id
-		local part = rawNew(peer, "MeshPart")
-		P(part).Name = "Mesh"
-		P(part).Size = Vector3.new(4, 4, 4)
-		P(part).Anchored = false -- un modèle importé n'est pas forcément ancré
-		setParent(part, model)
-		P(model).PrimaryPart = part
+		-- Modèle RÉEL, relevé sur un serveur Roblox (tools/emu/data/decor_reel.luau) : unités brutes de l'import, sans PrimaryPart.
+		local raw = decorRaw(id)
+		if raw then
+			for i, bit in string.split(raw, ";") do
+				local f = string.split(bit, ",")
+				if i > 1 then
+					local part = rawNew(peer, "MeshPart")
+					P(part).Name = f[1]
+					P(part).Size = Vector3.new(tonumber(f[5]), tonumber(f[6]), tonumber(f[7]))
+					setParent(part, model)
+					part.CFrame = CFrame.new(tonumber(f[2]), tonumber(f[3]), tonumber(f[4]))
+				end
+			end
+			model.WorldPivot = CFrame.new(0, 0, 0)
+		else
+			local part = rawNew(peer, "MeshPart")
+			P(part).Name = "Mesh"
+			P(part).Size = Vector3.new(4, 4, 4)
+			setParent(part, model)
+		end
 		setParent(model, container)
 		return container
 	end

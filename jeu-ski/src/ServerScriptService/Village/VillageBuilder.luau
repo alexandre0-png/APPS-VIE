@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = ReplicatedStorage:WaitForChild("Config")
 local VipLoungeKit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("VipLoungeKit")) :: any
+local WorldField = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("WorldField")) :: any
 local VillageKit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("VillageKit")) :: any
 local Village = require(Config:WaitForChild("Village")) :: any
 local World = require(Config:WaitForChild("World")) :: any
@@ -342,12 +343,16 @@ function VillageBuilder.build(): Folder
 	-- Accessoires de vie (lampadaires, bancs, fontaine, bûches, bonshommes de neige, râteliers, bannières, dameuses, voitures).
 	local props = Instance.new("Folder")
 	props.Name = "Props"
+	local MountainBuilder = require(Tracks:WaitForChild("MountainBuilder")) :: any
+	local field = MountainBuilder.entries(false)
 	for i, pr in ipairs(VillageKit.props(Village, WorldLife)) do
 		local def = WorldLife.Props[pr.kind]
 		if def then
 			local sz = Vector3.new(def.size[1], def.size[2], def.size[3])
 			local onPlaza = VillageKit.plazaContains(Village, pr.x, pr.z)
-			local y = c.y + (if onPlaza then 1 else 0.5) + sz.Y / 2
+			-- Sur la neige réelle : le talus d'une piste peut mordre sur le bord du village et enterrer l'objet.
+			local snow = (WorldField.heightAt(field, c.x + pr.x, c.z + pr.z) or c.y) :: number
+			local y = math.max(c.y + (if onPlaza then 1 else 0.5), snow) + sz.Y / 2
 			local solid = pr.kind == "fountain" or pr.kind == "groomer" or pr.kind == "car"
 			local p = box(pr.kind .. "_" .. i, sz, CFrame.new(c.x + pr.x, y, c.z + pr.z) * CFrame.Angles(0, math.rad(pr.yaw), 0), rgb(def.color), material(def.material), props, solid)
 			p.CanQuery = false

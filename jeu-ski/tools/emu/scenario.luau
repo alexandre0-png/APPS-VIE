@@ -98,8 +98,8 @@ function S.run(opts)
 		end
 		if found and tonumber(found) < tonumber(expected) then
 			local isDecor = string.find(l.text, "modèles de décor", 1, true) ~= nil
-			-- LoadAsset échoue par défaut dans l'émulateur (pire cas) : le repli procédural est attendu, ce n'est pas un défaut.
-			if not (isDecor and w.opts.loadAsset ~= "ok") then
+			-- LoadAsset en échec (option --loadasset-fail) : le repli procédural est attendu, ce n'est pas un défaut.
+			if not (isDecor and w.opts.loadAsset == "fail") then
 				step("[Monde] " .. l.peer, false, l.text)
 			end
 		end

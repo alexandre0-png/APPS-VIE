@@ -66,7 +66,9 @@ local function grew(a, b, tol: number)
 	for k, v in b.roots do
 		local d = v - (a.roots[k] or 0)
 		-- 6 % : la forêt et les piquets locaux dépendent du sens d'arrivée (hystérésis des blocs), pas une fuite
-		if d > tol and d > (a.roots[k] or 0) * 0.06 then
+		-- skieurs figurants : 0 à 12 selon l'heure du serveur, plafonnés à 60 pièces (Config/WorldLife)
+		local figurants = string.find(k, "NpcSkiersLocal", 1, true) ~= nil and v <= 60
+		if d > tol and d > (a.roots[k] or 0) * 0.06 and not figurants then
 			table.insert(out, ("racine %s %d → %d"):format(k, a.roots[k] or 0, v))
 		end
 	end
@@ -102,7 +104,9 @@ return {
 			for _, x in g2 do
 				local key = string.match(x, "^(.-) %d")
 				for _, y in g1 do
-					if string.match(y, "^(.-) %d") == key then
+					-- objets retenus : LiftVisuals garde au plus deux corps par porteur (détail / lointain), cache borné rempli au fil du circuit
+					local cache = key == "held" and (c2.held or 0) - (c0.held or 0) <= 60
+					if string.match(y, "^(.-) %d") == key and not cache then
 						table.insert(both, y .. " puis " .. x)
 					end
 				end
@@ -117,7 +121,9 @@ return {
 			for _, x in sg2 do
 				local key = string.match(x, "^(.-) %d")
 				for _, y in sg1 do
-					if string.match(y, "^(.-) %d") == key then
+					-- objets retenus : LiftVisuals garde au plus deux corps par porteur (détail / lointain), cache borné rempli au fil du circuit
+					local cache = key == "held" and (c2.held or 0) - (c0.held or 0) <= 60
+					if string.match(y, "^(.-) %d") == key and not cache then
 						table.insert(sboth, y .. " puis " .. x)
 					end
 				end

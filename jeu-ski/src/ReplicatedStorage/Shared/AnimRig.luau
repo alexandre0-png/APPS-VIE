@@ -7,6 +7,13 @@
 
 local AnimRig = {}
 
+-- Articulation animable d'un avatar : `AnimationConstraint` (R15 créés par Roblox depuis l'« Avatar Joint Upgrade » de 2026, obligatoire au
+-- 18 février 2027) ou `Motor6D` (R6, anciens R15). Mêmes noms, mêmes parents, même `Transform` ; C0 / C1 y sont en LECTURE SEULE.
+-- Relevé sur un vrai serveur Roblox : tools/reel/rig.luau.
+function AnimRig.isJoint(d: any): boolean
+	return d:IsA("AnimationConstraint") or d:IsA("Motor6D")
+end
+
 -- Même ordre que AnimKit.JOINTS (vérifié par tests/animkit.luau).
 AnimRig.JOINTS = { "R", "W", "N", "LS", "LE", "LW", "RS", "RE", "RW", "LH", "LK", "LA", "RH", "RK", "RA" }
 AnimRig.MOTOR = {
@@ -171,10 +178,18 @@ function AnimRig.sole(frames: any, side: string): { number }
 	return { p[1] - r[2] * h, p[2] - r[5] * h, p[3] - r[8] * h }
 end
 
--- Rapport (jambes de cet avatar) / (R15 par défaut) à partir des Motor6D lus : hanche, genou, cheville. c0 / c1 : { y }.
-function AnimRig.legScale(hipC1y: number, kneeC0y: number, kneeC1y: number, ankleC0y: number): number
-	local len = hipC1y - kneeC0y + kneeC1y - ankleC0y
-	return len / (0.420782 + 0.400946 + 0.379174 + 0.547157)
+-- Échelle d'un avatar par rapport au R15 de référence (centre de la racine à 3 studs du sol) : hauteur réelle `HipHeight + racine / 2`.
+-- L'avatar par défaut actuel de Roblox vaut 3,19 (jambes 10 % plus longues) : sans cette échelle ses skis s'enfonceraient de 0,2 stud.
+-- Valeur absente ou aberrante : `fallback` (BodyHeightScale).
+AnimRig.STAND = 3
+function AnimRig.avatarScale(hipHeight: any, rootSizeY: any, fallback: number): number
+	if type(hipHeight) == "number" and type(rootSizeY) == "number" and hipHeight > 0 then
+		local k = (hipHeight + rootSizeY / 2) / AnimRig.STAND
+		if k >= 0.4 and k <= 2.5 then
+			return k
+		end
+	end
+	return fallback
 end
 
 return AnimRig

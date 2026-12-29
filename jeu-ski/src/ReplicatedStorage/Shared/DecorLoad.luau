@@ -129,6 +129,7 @@ DecorLoad.UNUSED = {
 	Bosquet_B = true,
 	Bosquet_C = true,
 	Carpet_Canopy = true,
+	Gondola_StationTop = true, -- relief trop incliné sous la gare haute (tools/reel/gares.luau)
 	Lodge_VIP = true, -- le salon VIP est construit par pièces (creux) ; modèle plein gardé au catalogue
 	Rocher_A = true,
 	Rocher_B = true,

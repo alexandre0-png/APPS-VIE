@@ -233,7 +233,7 @@ function J.poseDefects(ctx, pl, maxReach: number?)
 					table.insert(out, P(d).Name .. " : rotation dégénérée")
 				end
 			end
-		elseif rawget(d, "_c") == "Motor6D" then
+		elseif rawget(d, "_c") == "Motor6D" or rawget(d, "_c") == "AnimationConstraint" then
 			local t = P(d).Transform
 			if t and not finiteCF(t) then
 				table.insert(out, P(d).Name .. " : Transform non fini")
@@ -272,7 +272,7 @@ function J.maxTransform(ctx, pl): (number, string?)
 	local worst, name = 0, nil
 	if char then
 		E.forDescendants(char, function(d)
-			if rawget(d, "_c") == "Motor6D" then
+			if rawget(d, "_c") == "Motor6D" or rawget(d, "_c") == "AnimationConstraint" then
 				local t = P(d).Transform
 				if t then
 					local _, angle = t:ToAxisAngle()
@@ -418,7 +418,7 @@ function J.trace(ctx)
 		local prev = E.SET[prop]
 		E.SET[prop] = function(self, v)
 			local cls = rawget(self, "_c")
-			if cls == "Motor6D" or cls == "Weld" then
+			if cls == "Motor6D" or cls == "AnimationConstraint" or cls == "Weld" then
 				record(self, prop, v)
 			end
 			if prev then

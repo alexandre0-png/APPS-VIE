@@ -15,6 +15,7 @@ Workspace:SetAttribute("AllowDevContent", allowDev)
 local DecorSwap: any = nil
 local WAIT_MODULE = 20 -- s : attente bornée d'un module (jamais d'attente infinie qui bloquerait TerrainReady)
 local stageLog: { string } = {}
+local stageTime: { [string]: number } = {} -- s par étape, résumé en une ligne à la fin
 
 -- Module enfant requis, attente bornée : erreur nette (avec le nom) au lieu d'un WaitForChild infini.
 local function need(parent: Instance, name: string): any
@@ -27,7 +28,9 @@ end
 
 -- Exécute une étape ; journalise « [Monde] étape » (ok ou échec nommé) ; retourne (succès, résultat).
 local function stage(name: string, fn: () -> any): (boolean, any)
+	local t0 = os.clock()
 	local ok, res = pcall(fn)
+	stageTime[name] = os.clock() - t0
 	if ok then
 		table.insert(stageLog, name .. "=ok")
 	else
@@ -97,6 +100,16 @@ end
 local okBuild, errBuild = pcall(build)
 if not okBuild then
 	warn("[Mountain] construction interrompue : " .. tostring(errBuild))
+end
+do
+	local slow: { string } = {}
+	for name, sec in pairs(stageTime) do
+		if sec >= 0.5 then
+			table.insert(slow, ("%s %.1f s"):format(name, sec))
+		end
+	end
+	table.sort(slow)
+	print("[Monde] durées : " .. table.concat(slow, ", "))
 end
 Workspace:SetAttribute("WorldStages", table.concat(stageLog, ";"))
 Workspace:SetAttribute("TerrainReady", true) -- posé dans tous les cas

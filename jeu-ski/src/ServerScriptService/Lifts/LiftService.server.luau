@@ -207,6 +207,7 @@ local function build(lift: any): LiftRuntime
 
 	local topPad = part("StationTop", Vector3.new(14, 1, 14), CFrame.lookAt(top, top + dir) * CFrame.new(0, 0.5, 0), Color3.fromRGB(60, 60, 66), Enum.Material.Metal, folder)
 	topPad:SetAttribute("PlaceholderLiftStation", true)
+	-- Pas de modèle Blender en haut : la ligne arrive en pente (relief de -14 à +11 studs sous une emprise de 70 × 40), il flotterait.
 	stationHut(pad, "HutBottom", lift.type == "gondola")
 	stationHut(topPad, "HutTop", lift.type == "gondola")
 

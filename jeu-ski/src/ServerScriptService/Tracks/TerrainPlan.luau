@@ -10,6 +10,9 @@ TerrainPlan.VOXEL = 4 -- résolution du terrain Roblox (studs)
 TerrainPlan.CHUNK = 32 -- voxels par côté d'un bloc d'écriture (128 studs)
 TerrainPlan.MARGIN = 40 -- studs de terrain au-delà de la crête
 TerrainPlan.EMPTY = -1e4 -- hauteur sentinelle : colonne sans terrain
+-- Le moteur dessine (et rend solide) la surface UNE DEMI-CELLULE au-dessus de l'occupation écrite : mesuré sur un vrai serveur Roblox
+-- (tools/reel/voxels.luau : écart de +2,00 studs à plat, +1,75 à +2,0 en pente jusqu'à 40°). L'occupation est donc écrite 2 studs plus bas.
+TerrainPlan.SURFACE_LIFT = 2
 TerrainPlan.DEPTH_BELOW = 24 -- épaisseur de roche sous le point le plus bas d'une colonne
 
 export type Chunk = {
@@ -127,7 +130,7 @@ function TerrainPlan.runField(
 		return if palette then palette[name] else name
 	end
 	local AIR, ROCK = material("Air"), material("Rock")
-	local V, C = TerrainPlan.VOXEL, TerrainPlan.CHUNK
+	local V, C, LIFT = TerrainPlan.VOXEL, TerrainPlan.CHUNK, TerrainPlan.SURFACE_LIFT
 	local count = 0
 	for cx = vx0, vx1, C do
 		for cz = vz0, vz1, C do
@@ -185,7 +188,7 @@ function TerrainPlan.runField(
 					matI[j], occI[j] = matJ, occJ
 					local yBottom = (vy0 + j - 1) * V
 					for k = 1, nz do
-						local h = heightsI[k]
+						local h = heightsI[k] - LIFT
 						local occ = math.clamp((h - yBottom) / V, 0, 1)
 						occJ[k] = occ
 						matJ[k] = if occ <= 0 then AIR elseif h - yBottom < V * 2 then surfaceI[k] else ROCK

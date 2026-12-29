@@ -8,6 +8,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local cfg = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Emotes"))
 
+local AnimRig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AnimRig")) :: any
+
 local Rig = {}
 Rig.__index = Rig
 
@@ -43,9 +45,9 @@ function Rig.new(character: Model): any?
 	end
 	local r6 = humanoid.RigType == Enum.HumanoidRigType.R6
 	local names = if r6 then NAMES.R6 else NAMES.R15
-	local byName: { [string]: Motor6D } = {}
+	local byName: { [string]: any } = {}
 	for _, d in character:GetDescendants() do
-		if d:IsA("Motor6D") and byName[d.Name] == nil then
+		if AnimRig.isJoint(d) and byName[d.Name] == nil then
 			byName[d.Name] = d
 		end
 	end

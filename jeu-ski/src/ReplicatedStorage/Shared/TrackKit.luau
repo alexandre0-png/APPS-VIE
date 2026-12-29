@@ -25,7 +25,9 @@ export type Prepared = {
 	length: number, -- distance départ → arrivée mesurée
 	drop: number, -- dénivelé départ → arrivée mesuré
 	totalLength: number, -- axe complet (apron + run-out compris)
+	blocks: { Block }?, -- paquets de segments avec leur cercle englobant (accélère `project`, même résultat)
 }
+type Block = { i0: number, i1: number, x: number, z: number, r: number }
 
 local TrackKit = {}
 
@@ -73,6 +75,8 @@ local function catmull(p0: number, p1: number, p2: number, p3: number, t: number
 	local t2, t3 = t * t, t * t * t
 	return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
 end
+
+local BLOCK = 16 -- segments par paquet
 
 -- Prépare l'axe : sous-échantillonnage Catmull-Rom puis rééchantillonnage à pas constant (distance 3D).
 function TrackKit.prepare(track: any, step: number?): Prepared
@@ -146,7 +150,18 @@ function TrackKit.prepare(track: any, step: number?): Prepared
 	end
 	local yStart = pts[track.start.pointIndex].y
 	local yFinish = pts[track.finish.pointIndex].y
+	local blocks: { Block } = {}
+	for i0 = 1, #samples - 1, BLOCK do
+		local i1 = math.min(i0 + BLOCK - 1, #samples - 1)
+		local mid = samples[(i0 + i1 + 1) // 2]
+		local r = 0
+		for i = i0, i1 + 1 do
+			r = math.max(r, math.sqrt((samples[i].x - mid.x) ^ 2 + (samples[i].z - mid.z) ^ 2))
+		end
+		table.insert(blocks, { i0 = i0, i1 = i1, x = mid.x, z = mid.z, r = r + 1e-6 })
+	end
 	return {
+		blocks = blocks,
 		track = track,
 		samples = samples,
 		step = stepV,
@@ -157,24 +172,47 @@ function TrackKit.prepare(track: any, step: number?): Prepared
 	}
 end
 
--- Projette (x,z) sur l'axe : segment le plus proche (parcours complet, ~600 segments au pas de 2).
+-- Projette (x,z) sur l'axe : segment le plus proche (le premier en cas d'égalité). Les paquets de segments dont le cercle englobant est
+-- plus loin que le meilleur trouvé sont sautés, en partant du paquet le plus proche : résultat identique au parcours complet.
 function TrackKit.project(prep: Prepared, x: number, z: number): Projection
 	local samples = prep.samples
 	local best = math.huge
 	local bi, bu = 1, 0
-	for i = 1, #samples - 1 do
-		local a, b = samples[i], samples[i + 1]
-		local abx, abz = b.x - a.x, b.z - a.z
-		local len2 = abx * abx + abz * abz
-		local u = 0
-		if len2 > 0 then
-			u = clamp(((x - a.x) * abx + (z - a.z) * abz) / len2, 0, 1)
+	local function scan(i0: number, i1: number)
+		for i = i0, i1 do
+			local a, b = samples[i], samples[i + 1]
+			local abx, abz = b.x - a.x, b.z - a.z
+			local len2 = abx * abx + abz * abz
+			local u = 0
+			if len2 > 0 then
+				u = clamp(((x - a.x) * abx + (z - a.z) * abz) / len2, 0, 1)
+			end
+			local dx, dz = x - (a.x + abx * u), z - (a.z + abz * u)
+			local d2 = dx * dx + dz * dz
+			if d2 < best or (d2 == best and i < bi) then
+				best, bi, bu = d2, i, u
+			end
 		end
-		local dx, dz = x - (a.x + abx * u), z - (a.z + abz * u)
-		local d2 = dx * dx + dz * dz
-		if d2 < best then
-			best, bi, bu = d2, i, u
+	end
+	local blocks = prep.blocks
+	if blocks and blocks[#blocks].i1 == #samples - 1 then -- axe raccourci à la main (bancs d'essai) : parcours complet
+		local first, near = 1, math.huge
+		for n, k in ipairs(blocks) do
+			local d2 = (x - k.x) ^ 2 + (z - k.z) ^ 2
+			if d2 < near then
+				first, near = n, d2
+			end
 		end
+		scan(blocks[first].i0, blocks[first].i1)
+		local reach = math.sqrt(best) + 1e-6
+		for n, k in ipairs(blocks) do
+			if n ~= first and (x - k.x) ^ 2 + (z - k.z) ^ 2 <= (reach + k.r) ^ 2 then
+				scan(k.i0, k.i1)
+				reach = math.sqrt(best) + 1e-6
+			end
+		end
+	else
+		scan(1, #samples - 1)
 	end
 	local a, b = samples[bi], samples[bi + 1]
 	local cx, cz = a.x + (b.x - a.x) * bu, a.z + (b.z - a.z) * bu
@@ -278,6 +316,12 @@ end
 
 -- Hauteur du terrain et matériau (nom d'Enum.Material) en (x,z). Fonction pure et déterministe.
 function TrackKit.heightAt(prep: Prepared, x: number, z: number): (number, string)
+	local h, mat = TrackKit.heightAndProjection(prep, x, z)
+	return h, mat
+end
+
+-- Même hauteur, avec la projection déjà calculée (évite de la refaire : construction du terrain, forêt).
+function TrackKit.heightAndProjection(prep: Prepared, x: number, z: number): (number, string, Projection)
 	local track = prep.track
 	local b = track.bounds
 	local pr = TrackKit.project(prep, x, z)
@@ -304,7 +348,7 @@ function TrackKit.heightAt(prep: Prepared, x: number, z: number): (number, strin
 			mat = if (math.floor((pr.lateral + 6) / 12) % 2) == 0 then "GroomA" else "GroomB"
 		end
 	end
-	return h, mat
+	return h, mat, pr
 end
 
 local DIFFICULTIES = { green = true, blue = true, red = true, black = true, freeride = true, snowpark = true }

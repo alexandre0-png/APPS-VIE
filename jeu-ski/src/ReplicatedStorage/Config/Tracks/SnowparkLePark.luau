@@ -63,7 +63,7 @@ return {
 			rampLength = 18,
 			tableLength = 14,
 			landingLength = 28,
-			height = 3.5,
+			height = 4.0, -- vol de 0,7 s et plus à bonne vitesse : au-dessus de tricks.bigAirTime (0,68 s), le saut droit saisi est noté
 			halfWidth = 10,
 			taper = 6,
 		},
@@ -74,7 +74,7 @@ return {
 			rampLength = 18,
 			tableLength = 14,
 			landingLength = 28,
-			height = 4.0,
+			height = 4.5,
 			halfWidth = 10,
 			taper = 6,
 		},

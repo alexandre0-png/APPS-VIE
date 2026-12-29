@@ -373,6 +373,11 @@ function Ctx:ready(maxSeconds: number?)
 		end
 	end
 	self:step("démarrage : chaque joueur a un personnage posé au sol", okChars, table.concat(missing, ", "))
+	-- modèles de décor rangés et posés : les relevés d'instances des campagnes partent d'un monde complet
+	local lib = I.FindFirstChild(self.server.services.ReplicatedStorage, "DecorModels")
+	self:waitFor(function()
+		return lib == nil or I.GetAttribute(lib, "Loaded") == true
+	end, 60)
 	self:run(8) -- interface, forêt locale, premiers envois
 	self.steadyAt = w.now
 	return okWorld and okChars

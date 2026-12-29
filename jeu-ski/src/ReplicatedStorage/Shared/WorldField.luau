@@ -113,8 +113,7 @@ function WorldField.trackEntry(TrackKit: any, prep: any): Entry
 		minZ = minZ - reach,
 		maxZ = maxZ + reach,
 		eval = function(x, z)
-			local h, m = TrackKit.heightAt(prep, x, z)
-			local pr = TrackKit.project(prep, x, z)
+			local h, m, pr = TrackKit.heightAndProjection(prep, x, z)
 			return h, m, math.max(0, pr.dist - b.playableHalfWidth), pr.dist / b.playableHalfWidth
 		end,
 	}

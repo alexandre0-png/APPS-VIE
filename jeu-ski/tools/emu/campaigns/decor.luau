@@ -37,6 +37,36 @@ return {
 			ctx:step("forêt locale peuplée de modèles", mesh > 100, tostring(mesh))
 			ctx:step("aucun repère procédural restant 60 s après l'arrivée des modèles", plain == 0, ("%d pièce(s) procédurale(s) : %s"):format(plain, table.concat(where, " ")))
 		end)
+		ctx:section("echelle", "modèles réels (relevé d'un serveur Roblox, en centimètres) ramenés en studs et posés sur leurs repères", function()
+			local lib = I.FindFirstChild(ctx.server.services.ServerStorage, "DecorModels")
+			local worst, bad = 0, {}
+			for _, m in lib and rawget(lib, "_ch") or {} do
+				local s = m:GetExtentsSize()
+				local big = math.max(s.X, s.Y, s.Z)
+				worst = math.max(worst, big)
+				if big > 90 or big < 2 or m:GetScale() ~= 1 then
+					table.insert(bad, P(m).Name)
+				end
+			end
+			ctx:step(
+				"bibliothèque serveur en studs, échelle 1",
+				lib ~= nil and #rawget(lib, "_ch") >= 70 and #bad == 0,
+				("%d modèles, plus grand %.1f studs %s"):format(lib and #rawget(lib, "_ch") or 0, worst, table.concat(bad, " "))
+			)
+			local kept, swapped = {}, 0
+			for _, inst in ctx.server.services.CollectionService:GetTagged("DecorPlaceholder") do
+				if inst:GetAttribute("Swapped") then
+					swapped += 1
+				elseif string.sub(inst:GetAttribute("ModelName") or "", 1, 6) ~= "Pylon_" then
+					kept[inst:GetAttribute("ModelName") or "?"] = (kept[inst:GetAttribute("ModelName") or "?"] or 0) + 1
+				end
+			end
+			local rest = {}
+			for n, c in kept do
+				table.insert(rest, n .. "=" .. c)
+			end
+			ctx:step("tous les repères du serveur ont reçu leur modèle", swapped > 20 and #rest == 0, ("%d remplacés, restants : %s"):format(swapped, table.concat(rest, " ")))
+		end)
 		ctx:section("locaux", "autres décors locaux (piquets, porteurs de remontée, dameuses, canons) : inventaire modèles / repères", function()
 			local rows = {}
 			for _, root in rawget(a.peer.services.Workspace, "_ch") do
@@ -53,6 +83,14 @@ return {
 					table.insert(rows, ("%s : %d MeshPart, %d pièce(s) simple(s)"):format(name, mesh, plain))
 				end
 			end
+			local poles = I.FindFirstChild(a.peer.services.Workspace, "PolesLocal")
+			local old = 0
+			for _, p in poles and rawget(poles, "_ch") or {} do
+				if P(p).Name == "LimitPole" then
+					old += 1
+				end
+			end
+			ctx:step("piquets de limite : tous au modèle", poles ~= nil and old == 0, old .. " repère(s) restant(s)")
 			table.sort(rows)
 			ctx:step("inventaire relevé", #rows > 0, table.concat(rows, " ; "))
 			print("     [decor] " .. table.concat(rows, " ; "))

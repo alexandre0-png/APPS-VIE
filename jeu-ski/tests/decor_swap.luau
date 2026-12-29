@@ -48,9 +48,9 @@ H.test("modèles référencés par les repères existent au catalogue (pylônes,
 	H.eq(DecorFit.carrierModel("chair", 3), "Chair_3")
 end)
 
-H.test("calage des gares de télécabine : axe X sur la ligne (90°), décalé de 4 studs (voie montante à -4, retour à +4)", function()
+H.test("calage des gares de télécabine : amont du modèle vers l'amont de la ligne (-90°), décalé de 4 studs (voie montante à -4, retour à +4)", function()
 	local p = DecorFit.placement("Gondola_StationBottom")
-	H.eq(p.yaw, 90)
+	H.eq(p.yaw, -90)
 	H.eq(p.shift, 4)
 	H.eq(DecorFit.placement("Gondola_StationTop").shift, 4)
 	H.eq(DecorFit.placement("Chalet_A").yaw, 180) -- devant = −Y dans Blender
@@ -80,7 +80,7 @@ H.test("lacet de 180° pour les modèles à façade (devant = −Y), aucun pour 
 	for _, n in ipairs({ "Tree_Spruce_D", "Rocher_A", "Lampadaire", "Fontaine", "Souche", "Pylon_Lift_A" }) do
 		H.eq(DecorFit.placement(n).yaw, 0, n)
 	end
-	H.eq(DecorFit.placement("Gondola_StationBottom").yaw, 90)
+	H.eq(DecorFit.placement("Gondola_StationBottom").yaw, -90)
 	H.eq(DecorFit.placement("Gondola_StationBottom").shift, 4)
 	local ac = require("@lune/fs").readFile((if require("@lune/fs").isDir("src") then "src" else "jeu-ski/src") .. "/StarterPlayer/StarterPlayerScripts/Ambient/AmbientClient.client.luau")
 	H.ok(ac:find('DecorFit.placement("Dameuse")', 1, true) ~= nil and ac:find('DecorFit.placement("CanonNeige")', 1, true) ~= nil, "AmbientClient applique le lacet")
@@ -111,6 +111,30 @@ H.test("revue transversale : swap par repères taggés, TerrainReady toujours po
 	)
 	local lc = fs.readFile(root .. "/StarterPlayer/StarterPlayerScripts/Lifts/LiftClient.client.luau")
 	H.ok(lc:find('pcall(mod.hint, "lift")', 1, true) ~= nil, "indice UIController.hint(lift) à l'embarquement")
+end)
+
+H.test("modèles téléversés : le relevé d'un vrai serveur Roblox revient à la taille du catalogue, à l'échelle uniforme", function()
+	local real, sizes = require("../tools/emu/data/decor_reel"), require("../src/ReplicatedStorage/Config/DecorSizes") :: any
+	local assets = require("../src/ReplicatedStorage/Config/DecorAssets") :: any
+	local catalogue = {}
+	for _, m in ipairs((require("../src/ReplicatedStorage/Config/DecorModels") :: any).Models) do
+		catalogue[m.name] = m.size
+	end
+	for name in assets do
+		H.ok(real[name] ~= nil and sizes[name] ~= nil, name .. " : relevé ou taille manquante (tools/reel/pieces.luau puis assets/src/gen_decor_real.py)")
+		local box = string.split(string.split(real[name], ";")[1], ",")
+		local raw = { tonumber(box[1]) :: number, tonumber(box[2]) :: number, tonumber(box[3]) :: number }
+		local k = DecorFit.scaleFor(raw, sizes[name])
+		H.ok(k ~= nil and k < 0.05, name .. " : import en centimètres")
+		local expected = catalogue[name] or catalogue[(string.gsub(name, "_LOD%d$", ""))]
+		if catalogue[name] then
+			H.ok(not DecorFit.fit(raw, expected), name .. " : brut, il serait refusé")
+			H.ok(DecorFit.fit({ raw[1] * k, raw[2] * k, raw[3] * k }, expected), name .. " : mis à l'échelle, il est accepté")
+		end
+	end
+	H.eq(DecorFit.scaleFor({ 100, 100, 100 }, { 1, 1, 2 }), nil, "modèle déformé refusé")
+	H.eq(DecorFit.scaleFor({ 0, 1, 1 }, { 1, 1, 1 }), nil)
+	H.eq(DecorFit.scaleFor({ 0 / 0, 1, 1 }, { 1, 1, 1 }), nil)
 end)
 
 H.finish("decor_swap")

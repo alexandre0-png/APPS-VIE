@@ -243,8 +243,10 @@ return function(E)
 	-- fractionnaire au CENTRE de la colonne : la surface est donc rendue ici par interpolation bilinéaire entre les quatre
 	-- centres de colonne voisins (au lieu de la hauteur de la colonne la plus proche, qui dressait des murs verticaux de
 	-- plusieurs studs sur les talus à 60° : le rayon de sol du skieur, tiré 3 studs au-dessus des pieds, partait sous la
-	-- surface et le skieur traversait le talus). Approximation : le maillage exact de Roblox n'est pas documenté ; au bord du
+	-- surface et le skieur traversait le talus). Au bord du
 	-- terrain (colonne voisine absente), la hauteur de la colonne la plus proche est conservée. Matériau : colonne la plus proche.
+	-- Mesuré sur un vrai serveur (tools/reel/voxels.luau) : la surface est une demi-cellule AU-DESSUS de l'occupation écrite.
+	local SURFACE_LIFT = 2
 	local function terrainHeight(peer, x: number, z: number): (number?, string?)
 		local store = peer.world.terrain
 		local tops = store.top
@@ -274,7 +276,7 @@ return function(E)
 				return nil
 			end
 		end
-		return top, store.mat[key]
+		return top + SURFACE_LIFT, store.mat[key]
 	end
 	E.terrainHeight = terrainHeight
 

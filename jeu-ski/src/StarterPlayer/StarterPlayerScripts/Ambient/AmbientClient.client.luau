@@ -131,6 +131,11 @@ local function buildGroomer(i: number, def: any, trackDef: any, tp: any): Groome
 	return { def = def, track = trackDef, prep = tp, model = model, light = light, spray = spray, root = root }
 end
 
+-- Repère procédural posé avant l'arrivée du modèle Blender : à refaire avec lui.
+local function outdated(model: Instance, name: string): boolean
+	return model:GetAttribute("Procedural") == true and template(name) ~= nil
+end
+
 local function placeGroomer(g: Groomer, t: number, fx: number)
 	local st = AmbientKit.groomer(g.def, g.track.length, t)
 	local pt = TrackKit.pointAt(g.prep, st.s)
@@ -218,6 +223,7 @@ local function buildCannon(d: { c: any, pos: Vector3, yaw: number, id: string })
 		root = part(m, Vector3.new(4, 5, 4), Color3.fromRGB(110, 118, 128), Enum.Material.Metal, base * CFrame.new(0, 2.5, 0))
 		part(m, Vector3.new(2, 2, 7), Color3.fromRGB(80, 86, 96), Enum.Material.Metal, base * CFrame.new(0, 7, 2) * CFrame.Angles(math.rad(-30), 0, 0))
 		m.PrimaryPart = root
+		m:SetAttribute("Procedural", true)
 		m.Parent = folder
 		model = m
 	end
@@ -267,7 +273,7 @@ local function step()
 				if near and not g then
 					g = buildGroomer(i, def, trackDef, tp)
 					groomers[i] = g
-				elseif not near and g then
+				elseif g and (not near or outdated(g.model, "Dameuse")) then
 					g.model:Destroy()
 					groomers[i] = nil
 					g = nil
@@ -293,7 +299,7 @@ local function step()
 			if near and not existing and active < maxActive then
 				existing = buildCannon(d)
 				cannons[d.id] = existing
-			elseif not near and existing then
+			elseif existing and (not near or outdated(existing.model, "CanonNeige")) then
 				existing.model:Destroy()
 				cannons[d.id] = nil
 				existing = nil

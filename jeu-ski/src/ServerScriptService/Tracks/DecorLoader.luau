@@ -3,7 +3,7 @@
 -- asynchrone (n'empêche ni l'apparition des joueurs ni la construction du monde), puis les range dans
 -- ServerStorage.DecorModels (consommés par DecorSwap) et, pour les porteurs/gares, ReplicatedStorage.DecorModels (LiftVisuals).
 -- Échec, timeout, taille hors catalogue ou modèle vide : le repère procédural est conservé, rien ne casse. Réessais bornés (DecorLoad).
--- NON TESTÉ DANS STUDIO (LoadAsset exige que le modèle appartienne au créateur de l'expérience et soit approuvé).
+-- LoadAsset vérifié sur un vrai serveur Roblox (90 modèles sur 90) ; il exige que le modèle appartienne au créateur de l'expérience.
 local InsertService = game:GetService("InsertService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -11,6 +11,8 @@ local ServerStorage = game:GetService("ServerStorage")
 local Config = ReplicatedStorage:WaitForChild("Config")
 local DecorLoad = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DecorLoad")) :: any
 local DecorMaterials = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DecorMaterials")) :: any
+local DecorFit = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DecorFit")) :: any
+local DecorSizes = require(Config:WaitForChild("DecorSizes")) :: any
 local DecorModels = require(Config:WaitForChild("DecorModels")) :: any
 
 local DecorLoader = {}
@@ -70,6 +72,28 @@ local function tint(model: Instance, modelName: string)
 			p.CanTouch = false
 		end
 	end
+end
+
+-- L'import Open Cloud livre les modèles en centimètres (×100, plafonné à 2048 studs par pièce) : retour à la taille Blender exacte.
+-- Le résultat est un Model NEUF dont l'échelle vaut 1 : les ScaleTo faits plus tard (forêt) partent de la taille réelle.
+-- Relevé et vérifié sur un vrai serveur Roblox (tools/roblox_reel.py, docs/EXECUTION-REELLE.md). nil : modèle déformé ou inconnu.
+local function toStuds(model: Model, name: string): Model?
+	local real = DecorSizes[name]
+	local s = model:GetExtentsSize()
+	local k = real and DecorFit.scaleFor({ s.X, s.Y, s.Z }, real)
+	if not k then
+		warn(("[DecorLoader] %s : taille %.1f×%.1f×%.1f sans rapport avec le modèle d'origine, repli procédural"):format(name, s.X, s.Y, s.Z))
+		return nil
+	end
+	model:ScaleTo(model:GetScale() * k)
+	local out = Instance.new("Model")
+	local pivot = model:GetPivot()
+	for _, c in ipairs(model:GetChildren()) do
+		c.Parent = out
+	end
+	out.WorldPivot = pivot
+	model:Destroy()
+	return out
 end
 
 -- Une tentative avec délai maximal ; retourne le Model chargé ou nil.
@@ -152,6 +176,12 @@ function DecorLoader.start(assets: { [string]: number }, onBatch: ((number) -> (
 					model:Destroy()
 					return
 				end
+				local sized = toStuds(model, entry.name)
+				if not sized then
+					model:Destroy()
+					return
+				end
+				model = sized
 				model.Name = entry.name
 				tint(model, entry.name)
 				if serverLib:FindFirstChild(entry.name) == nil then

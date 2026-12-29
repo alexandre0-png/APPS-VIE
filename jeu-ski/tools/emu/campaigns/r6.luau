@@ -82,7 +82,7 @@ return {
 			local rootMotor = false
 			if rb then
 				E.forDescendants(rb, function(d)
-					if rawget(d, "_c") == "Motor6D" and P(d).Name == "Root" then
+					if (rawget(d, "_c") == "Motor6D" or rawget(d, "_c") == "AnimationConstraint") and P(d).Name == "Root" then
 						rootMotor = true
 					end
 				end)
@@ -273,7 +273,7 @@ return {
 				local cb = clientChar(b)
 				if cb then
 					E.forDescendants(cb, function(d)
-						if rawget(d, "_c") == "Motor6D" and (P(d).Name == "Root" or P(d).Name == "RootJoint") then
+						if (rawget(d, "_c") == "Motor6D" or rawget(d, "_c") == "AnimationConstraint") and (P(d).Name == "Root" or P(d).Name == "RootJoint") then
 							rootMotor = true
 						end
 					end)

@@ -473,7 +473,7 @@ function M.looseParts(peer)
 	local welded = {}
 	E.forDescendants(ws, function(d)
 		local cls = rawget(d, "_c")
-		if cls == "WeldConstraint" or cls == "Weld" or cls == "Motor6D" or cls == "Motor" then
+		if cls == "WeldConstraint" or cls == "Weld" or cls == "Motor6D" or cls == "AnimationConstraint" or cls == "Motor" then
 			local p0, p1 = P(d).Part0, P(d).Part1
 			if p0 and p1 and P(d).Enabled ~= false then
 				welded[p0] = p1

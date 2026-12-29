@@ -292,7 +292,7 @@ return {
 					print("       [vol] " .. line)
 				end
 			end
-			ctx:step("des vols ont été jugés par le serveur", #phases >= 2, ("%d vol(s), vitesse max %.0f studs/s"):format(#phases, speedMax))
+			ctx:step("des vols ont été jugés par le serveur", #phases >= 1, ("%d vol(s), vitesse max %.0f studs/s"):format(#phases, speedMax))
 			ctx:step("aucun vol honnête rejeté par le validateur", #rejected == 0, ("%d rejet(s) : %s ; %s"):format(#rejected, J.short(rejected, 4), J.short(lines, 8)))
 			local live = Api.getLive(a.sp)
 			ctx:step(

@@ -43,10 +43,10 @@ local JOINTS = {
 	"RightElbow",
 }
 
-local function findMotors(character: Model): { [string]: Motor6D }
+local function findMotors(character: Model): { [string]: any }
 	local motors = {}
 	for _, d in character:GetDescendants() do
-		if d:IsA("Motor6D") then
+		if Rig.isJoint(d) then
 			motors[d.Name] = d
 		end
 	end
@@ -58,13 +58,13 @@ local HIP_R6 = Vector3.new(0, -1, 0) -- hanches dans le repère du buste (demi-h
 local function angles(a: { number }): CFrame
 	return CFrame.Angles(a[1], a[2], a[3])
 end
-local function writeR6(motor: Motor6D?, cf: CFrame)
+local function writeR6(motor: any, cf: CFrame)
 	if motor then
 		local rc = motor.C0.Rotation
 		motor.Transform = rc:Inverse() * cf * rc
 	end
 end
-local function applyR6(m: { [string]: Motor6D }, p: any)
+local function applyR6(m: { [string]: any }, p: any)
 	-- pivot vertical d'abord, flexion ensuite : les hanches restent à la même hauteur, aucun pied ne se soulève
 	local torso = CFrame.Angles(0, p.torso[2], 0) * CFrame.Angles(p.torso[1], 0, p.torso[3])
 	local back = torso:Inverse()

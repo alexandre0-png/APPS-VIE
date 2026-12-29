@@ -4,8 +4,52 @@ Tout le jeu a été écrit et testé sous Lune avec des faux moteurs permissifs.
 faux moteurs ne pouvaient pas voir. Ce document décrit les deux outils qui cherchent ces erreurs avant un test Studio, ce qu'ils
 ont trouvé, et ce qu'ils ne peuvent pas voir.
 
-**Rien de ce qui suit n'a été exécuté dans Roblox Studio.** L'émulateur reproduit des règles documentées de Roblox ; il se trompe
+**Depuis le 2026-12-29, une partie du jeu est exécutée sur de vrais serveurs Roblox** (section 0). Ni l'image, ni la fluidité, ni
+la physique n'y sont visibles : elles restent à juger en Studio. L'émulateur reproduit des règles documentées de Roblox ; il se trompe
 là où ces règles sont mal connues ou non modélisées (section « Limites »).
+
+## 0. Vrai serveur Roblox : `tools/roblox_reel.py` (2026-12-29)
+
+Open Cloud « Luau Execution » lance un script Luau sur un serveur Roblox, dans une version ENREGISTRÉE de la place (non publiée : la
+version en ligne ne change pas). Les scripts du jeu n'y démarrent pas seuls : `--@inclure` les exécute tels quels. L'outil refuse tout
+script qui touche aux DataStores, aux achats, aux messages ou à la téléportation.
+
+```
+tools/reel/enregistrer.sh                                        # enregistre la place, affiche le numéro de version
+REEL_VERSION=<n°> python3 tools/roblox_reel.py tools/reel/monde.luau 290
+```
+
+| Script (`tools/reel/`) | Ce qu'il mesure | Résultat du 2026-12-29 |
+|---|---|---|
+| `modeles`, `calage`, `pieces` | les modèles Blender téléversés, pièce par pièce | 90 chargés sur 90 ; pièces à moins de 0,16 stud de leur place dans le FBX |
+| `voxels` | où se trouve la surface du terrain selon l'occupation écrite | une demi-cellule (2,00 studs) au-dessus |
+| `monde` | monde entier construit par les scripts du jeu : durées, relief des 18 pistes, assise des modèles et des gares | écart moyen piste / neige 0,05 stud ; 12 gares au niveau ; 167 modèles posés, 1 seul à plus de 1,5 stud du sol (mazot contre un talus) |
+| `chemins` | trajets à pied (PathfindingService du moteur) | village → tapis, téléski, télécabine, télésiège du park : trouvés ; haut de chaque remontée → départs desservis : 21 sur 21 |
+| `modules` | chargement des modules partagés et serveur | 334 sur 334 sans erreur |
+| `rig`, `rig2`, `rig3` | squelette des avatars actuels | R15 : `AnimationConstraint` ; R6 : `Motor6D` |
+
+Assets : 141 images et 90 modèles « Approved » et actifs (API des assets), 35 sons chargés sur 35.
+
+### Défauts que seul le vrai moteur pouvait montrer (corrigés)
+
+1. **Aucun modèle Blender ne s'affichait.** L'import Open Cloud livre les modèles en centimètres (×100, plafonné à 2048 studs par
+   pièce). La garde de taille refusait donc les 61 modèles contrôlés et la forêt refusait ses arbres : le jeu montrait partout ses formes
+   de secours. `DecorLoader.toStuds` ramène chaque modèle à sa taille Blender exacte (`Config/DecorSizes`), refuse un modèle déformé.
+2. **La neige était 2 studs trop haute partout** : bâtiments, gares, panneaux et piquets enfoncés d'autant. `TerrainPlan.SURFACE_LIFT`.
+3. **Aucune animation de ski, d'emote ou de lancer ne pouvait bouger un avatar R15.** Roblox a remplacé leurs `Motor6D` par des
+   `AnimationConstraint` (obligatoire au 18 février 2027) ; le jeu ne cherchait que des `Motor6D`. `AnimRig.isJoint`.
+4. L'avatar par défaut a des jambes 10 % plus longues que la référence du jeu : `AnimRig.avatarScale` met la pose à sa hauteur réelle.
+5. **Construction du terrain : 68 s → 11 s** (attente du premier joueur de chaque serveur). Projection sur l'axe des pistes accélérée,
+   résultat identique (`tests/project_rapide.luau`).
+6. Gare de télécabine du village montée à l'envers (roue côté amont, enseigne dos à la place) : lacet corrigé d'après les axes réels de
+   l'import, `(x, y, z) Blender → (−x, z, y) Roblox`. Le modèle de gare haute reste inutilisé : relief trop incliné (`tools/reel/gares.luau`).
+7. Snowpark : un rail ou une boîte pris depuis la neige, accepté par le client, était refusé et compté suspect par le serveur ; les tremplins
+   2 et 3 sont relevés de 0,5 stud, leur vol tombait pile sur le seuil de notation (0,68 s).
+8. Piquets, dameuses et canons posés avant l'arrivée des modèles gardaient leur forme de secours ; objets du village enterrés dans un talus.
+
+L'émulateur reproduit maintenant ces trois lois (modèles réels en centimètres, surface à +2 studs, squelette R15 actuel).
+
+Non mesurable par ce moyen : la physique n'y avance pas (aucun `PreSimulation`), il n'y a ni client ni rendu.
 
 ## 1. Sémantiques Roblox où le code peut se tromper
 
@@ -22,7 +66,7 @@ là où ces règles sont mal connues ou non modélisées (section « Limites »)
 | RemoteEvent tiré avant la connexion du récepteur | file d'attente, perte au-delà | émulateur (file avant connexion, sérialisation des arguments) |
 | Erreur dans `task.spawn` / signal | ne remonte pas, le reste continue | émulateur (toutes les erreurs comptées avec script et pile) |
 | `Terrain:WriteVoxels` : résolution 4, alignement, 4 194 304 voxels max | erreur | émulateur |
-| `InsertService:LoadAsset` : yield, droits, échec | modèles absents | émulateur (mode échec par défaut = pire cas ; `--loadasset-ok`) |
+| `InsertService:LoadAsset` : yield, droits, échec | modèles absents | émulateur (réussite et modèles réels par défaut ; `--loadasset-fail` = pire cas) |
 | DataStore : yield, API désactivée, place non publiée | erreur à l'appel | émulateur (modes ok / apiDisabled / unpublished) |
 | Valeurs par défaut (Anchored = false, CanCollide = true, Visible = true…) | pièces qui tombent, interfaces invisibles | émulateur (défauts du dump, complétés par la base de réflexion de Lune ; inventaire des pièces non ancrées) |
 | Attributs (types autorisés, nom), tags CollectionService (seulement dans le DataModel) | erreur ou tag invisible | émulateur |
@@ -59,7 +103,7 @@ Commandes :
 export PATH="$HOME/.roblox-tools/bin:$PATH"
 lune run tools/run_emu.luau                      # scénario complet, 2 à 3 minutes, code de sortie 1 s'il reste un problème
 lune run tools/run_emu.luau -- --verbose         # avec piles d'erreur et détail des étapes
-lune run tools/run_emu.luau -- --loadasset-ok    # InsertService:LoadAsset réussit
+lune run tools/run_emu.luau -- --loadasset-fail    # InsertService:LoadAsset échoue (repli procédural)
 lune run tools/run_emu.luau -- --deferred        # SignalBehavior = Deferred
 bash tools/emu_replay.sh <révision git>          # même scénario sur une autre révision du jeu
 lune run tests/execution_reelle.luau             # le test intégré à check-game

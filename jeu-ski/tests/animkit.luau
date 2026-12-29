@@ -401,7 +401,11 @@ H.test("AnimRig : pose neutre = semelles au sol (y = -3), hauteur de l'avatar pl
 		H.ok(math.abs(s[2] - Rig.GROUND_Y) < 1e-3, "semelle " .. side .. " y=" .. s[2])
 	end
 	H.ok(math.abs(Rig.LEG_LENGTH - 2) < 0.01, "longueur de jambe de référence " .. Rig.LEG_LENGTH)
-	H.ok(math.abs(Rig.legScale(0.420782, -0.400946, 0.379174, -0.547157) - 1) < 0.01 or true, "legScale")
+	H.ok(math.abs(Rig.avatarScale(2, 2, 1) - 1) < 1e-9, "R15 de référence")
+	H.ok(math.abs(Rig.avatarScale(2.1924, 2, 1) - 1.0641) < 1e-3, "avatar par défaut actuel de Roblox")
+	H.eq(Rig.avatarScale(0, 2, 1.1), 1.1, "HipHeight pas encore connu : repli")
+	H.eq(Rig.avatarScale(nil, nil, 1.1), 1.1)
+	H.eq(Rig.avatarScale(40, 2, 1), 1, "valeur aberrante : repli")
 end)
 
 H.test("reconstruction de pose (non-régression) : 5 clips, données exportées -> positions attendues (< 0,01 stud)", function()
@@ -640,6 +644,29 @@ H.test("FootLogic : états, hystérésis, skis, remontée, cas sans pilotage, si
 	H.eq(F.skiCue({ want = true, riding = true }, { want = false, riding = false }), "doff_skis", "G : déchausser")
 	H.eq(F.skiCue({ want = false, riding = false }, { want = true, riding = true }), nil, "G : monte directement")
 	H.eq(F.skiCue({ want = true, riding = true }, { want = true, riding = true }), nil, "aucun changement")
+end)
+
+H.test("articulations : AnimationConstraint (R15 actuels) et Motor6D (R6), jamais Motor6D seul ailleurs", function()
+	local function joint(class)
+		return {
+			IsA = function(_, c)
+				return c == class
+			end,
+		}
+	end
+	H.ok(Rig.isJoint(joint("AnimationConstraint")) and Rig.isJoint(joint("Motor6D")) and not Rig.isJoint(joint("BallSocketConstraint")))
+	local fs = require("@lune/fs")
+	local function walk(dir)
+		for _, f in fs.readDir(dir) do
+			local path = dir .. "/" .. f
+			if fs.isDir(path) then
+				walk(path)
+			elseif path:sub(-5) == ".luau" and not path:find("AnimRig", 1, true) then
+				H.ok(not fs.readFile(path):find('IsA("Motor6D")', 1, true), path .. " : passer par AnimRig.isJoint")
+			end
+		end
+	end
+	walk(if fs.isDir("src") then "src" else "jeu-ski/src")
 end)
 
 H.finish("animkit")

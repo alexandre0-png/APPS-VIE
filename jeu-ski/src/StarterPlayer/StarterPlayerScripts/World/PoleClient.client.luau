@@ -200,12 +200,24 @@ RunService.Heartbeat:Connect(function(dt)
 			table.insert(missing, { id = id, d = (positions[id] - camPos).Magnitude })
 		end
 	end
+	-- piquets posés avant l'arrivée du modèle : refaits avec lui, au même rythme que les créations
+	if template() then
+		for id, inst in pairs(alive) do
+			if inst:IsA("BasePart") and itemById[id].kind == "limit" then
+				table.insert(missing, { id = id, d = (positions[id] - camPos).Magnitude })
+			end
+		end
+	end
 	table.sort(missing, function(a, b)
 		return a.d < b.d
 	end)
 	local made, parts = 0, 0
 	for i = 1, math.min(#missing, pc.createPerPass) do
+		local old = alive[missing[i].id]
 		alive[missing[i].id] = build(missing[i].id)
+		if old then
+			old:Destroy()
+		end
 		made += 1
 	end
 	local n = 0

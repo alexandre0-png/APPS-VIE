@@ -262,17 +262,21 @@ local function throwAnimation()
 	end
 	local character = player.Character
 	local arm = character and character:FindFirstChild("RightUpperArm")
-	local shoulder = arm and arm:FindFirstChild("RightShoulder") :: Motor6D?
+	local shoulder: any = arm and arm:FindFirstChild("RightShoulder")
 	if not shoulder then
 		return
 	end
+	-- Rotation ajoutée par-dessus l'animation en cours (Transform : le seul réglage inscriptible des articulations R15 actuelles).
 	local a = hudCfg.ThrowAnimation
-	local base = shoulder.C0
-	local tweenInfo = TweenInfo.new(a.Seconds / 2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	local out = TweenService:Create(shoulder, tweenInfo, { C0 = base * CFrame.Angles(math.rad(a.ReleaseDegrees), 0, 0) })
-	out:Play()
-	out.Completed:Once(function()
-		TweenService:Create(shoulder, tweenInfo, { C0 = base }):Play()
+	local elapsed = 0
+	local conn: RBXScriptConnection
+	conn = RunService.PreSimulation:Connect(function(dt: number)
+		elapsed += dt
+		if elapsed >= a.Seconds or not shoulder.Parent then
+			conn:Disconnect()
+			return
+		end
+		shoulder.Transform = CFrame.Angles(math.rad(a.ReleaseDegrees) * math.sin(math.pi * elapsed / a.Seconds), 0, 0) * shoulder.Transform
 	end)
 end
 

@@ -130,7 +130,7 @@ function AnimBinding.new(character: Model, system: string?): any?
 	local motors = {}
 	local found = 0
 	for _, d in character:GetDescendants() do
-		if d:IsA("Motor6D") then
+		if Rig.isJoint(d) then
 			for j = 1, 15 do
 				if Rig.MOTOR[Rig.JOINTS[j]] == d.Name and motors[j] == nil then
 					motors[j] = d
@@ -144,13 +144,24 @@ function AnimBinding.new(character: Model, system: string?): any?
 	end
 	local hum = character:FindFirstChildOfClass("Humanoid")
 	local scaleValue = hum and hum:FindFirstChild("BodyHeightScale")
-	return setmetatable({
+	local self: any = setmetatable({
 		character = character,
 		motors = motors,
 		pose = Kit.newPose(),
 		system = system,
-		rootScale = if scaleValue and scaleValue:IsA("NumberValue") then scaleValue.Value else 1,
+		humanoid = hum,
+		hrp = character:FindFirstChild("HumanoidRootPart"),
+		bodyScale = if scaleValue and scaleValue:IsA("NumberValue") then scaleValue.Value else 1,
+		rootScale = 1,
 	}, AnimBinding)
+	self:measure()
+	return self
+end
+
+-- Échelle de l'avatar, relue à chaque écriture : l'apparence (donc HipHeight) arrive souvent après le personnage.
+function AnimBinding:measure()
+	local hum, hrp = self.humanoid, self.hrp
+	self.rootScale = Rig.avatarScale(hum and hum.HipHeight, hrp and hrp:IsA("BasePart") and hrp.Size.Y, self.bodyScale)
 end
 
 function AnimBinding:valid(): boolean
@@ -169,6 +180,7 @@ function AnimBinding:write(pose: any): boolean
 			return false
 		end
 	end
+	self:measure()
 	local q, p = pose.q, pose.p
 	local rs = self.rootScale
 	for j = 1, 15 do
