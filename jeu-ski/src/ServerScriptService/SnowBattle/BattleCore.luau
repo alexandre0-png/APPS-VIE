@@ -42,7 +42,7 @@ function Battle.new(opts)
 	self.raycast = opts.raycast
 	self.matchId = opts.matchId or "match"
 	self.matchmaker = opts.matchmaker
-	self.zones = if rules.zoneScoring and opts.arena and opts.arena.zones then opts.zonesModule.new(opts.arena.zones, opts.cfg.Zones) else nil
+	self.zones = if rules.zoneScoring and opts.arena and opts.arena.zones then opts.zonesModule.new(opts.arena.zones, opts.cfg.Zones, self.rules.teams) else nil
 	self.phase = "lobby"
 	self.players = {}
 	self.order = {}

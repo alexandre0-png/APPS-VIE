@@ -434,6 +434,19 @@ H.test("roi de la montagne : contrôle exclusif, zone contestée sans points", f
 	H.ok(m.scores.b > 4)
 end)
 
+H.test("roi de la montagne sur l'arène réelle : les forts n'ont pas de propriétaire, personne ne marque sans tenir une zone", function()
+	local zones = {}
+	for _, z in require("../src/ReplicatedStorage/Config/Arenas")[1].zones do
+		table.insert(zones, { id = z.id, pos = v(z.pos.X, z.pos.Y, z.pos.Z), radius = z.radius, captureSeconds = z.captureSeconds, initialOwner = z.initialOwner })
+	end
+	local players = { { key = "a", pos = v(9000, 3, 0) }, { key = "b", pos = v(9100, 3, 0) }, { key = "c", pos = v(9200, 3, 0) } }
+	local m, _, t = B.running("koth", players, { arena = { zones = zones } })
+	B.run(m, t, t + 30, 0.25)
+	for key, score in m.scores do
+		H.ok(score == 0, "camp fantôme " .. tostring(key) .. " : " .. score)
+	end
+end)
+
 H.test("capture de fort : jauge, défense, changement de propriétaire, points d'équipe", function()
 	local arena = {
 		zones = {

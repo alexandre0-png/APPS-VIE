@@ -9,7 +9,9 @@
 local Zones = {}
 Zones.__index = Zones
 
-function Zones.new(zoneDefs, cfg)
+-- teams : nombre d'équipes du mode. En individuel (0), aucun propriétaire de départ : les deux forts de l'arène marquaient sinon des points pour
+-- deux camps qui n'existent pas, et finissaient le « roi de la montagne » à 200 s sans vainqueur.
+function Zones.new(zoneDefs, cfg, teams: number?)
 	local self = setmetatable({ cfg = cfg, zones = {}, order = {} }, Zones)
 	for i, d in zoneDefs do
 		local z = {
@@ -19,8 +21,8 @@ function Zones.new(zoneDefs, cfg)
 			heightTolerance = d.heightTolerance or cfg.DefaultHeightTolerance,
 			captureSeconds = if d.captureSeconds ~= nil then d.captureSeconds else cfg.DefaultCaptureSeconds,
 			points = d.points or 1,
-			owner = d.initialOwner,
-			initialOwner = d.initialOwner,
+			owner = if teams == 0 then nil else d.initialOwner,
+			initialOwner = if teams == 0 then nil else d.initialOwner,
 			progress = 0,
 			capturer = nil,
 		}
