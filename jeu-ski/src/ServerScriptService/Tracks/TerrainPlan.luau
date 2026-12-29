@@ -54,18 +54,25 @@ local function cellNoise(ix: number, iz: number): number
 	return n / 4294967295
 end
 
--- Même tirage, par plaques de quelques cellules (bruit de valeur au pas de 5 cellules, bords irréguliers) : la roche affleure en bancs,
--- pas en damier. Résultat étalé sur [0,1) pour garder la proportion de roche voulue par la pente.
-local function patchNoise(ix: number, iz: number): number
-	local fx, fz = ix / 5, iz / 5
+-- Bruit de valeur lissé sur une grille TOURNÉE (cos, sin) au pas de `size` cellules.
+local function valueNoise(ix: number, iz: number, size: number, cos: number, sin: number, seed: number): number
+	local fx, fz = (ix * cos + iz * sin) / size + seed, (iz * cos - ix * sin) / size - seed
 	local x0, z0 = math.floor(fx), math.floor(fz)
 	local u, v = fx - x0, fz - z0
 	u, v = u * u * (3 - 2 * u), v * v * (3 - 2 * v)
 	local a, b = cellNoise(x0, z0), cellNoise(x0 + 1, z0)
 	local c, d = cellNoise(x0, z0 + 1), cellNoise(x0 + 1, z0 + 1)
-	local n = (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v
-	return math.clamp((n * 0.85 + cellNoise(ix, iz) * 0.15 - 0.5) * 1.5 + 0.5, 0, 0.9999)
+	return (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v
 end
+
+-- Même tirage, par affleurements : deux échelles (24 et 10 studs) sur des grilles tournées de 33° et 70°, plus un grain par cellule. Une
+-- seule grille alignée sur les axes dessinait des plaques en T à bords droits. Résultat étalé sur [0,1) pour garder la proportion de
+-- roche voulue par la pente (tests/terrain_materials).
+local function patchNoise(ix: number, iz: number): number
+	local n = valueNoise(ix, iz, 6, 0.839, 0.545, 17) * 0.58 + valueNoise(ix, iz, 2.6, 0.342, 0.940, 61) * 0.3 + cellNoise(ix, iz) * 0.12
+	return math.clamp((n - 0.5) * 1.75 + 0.5, 0, 0.9999)
+end
+TerrainPlan.patchNoise = patchNoise
 
 -- Matériau de surface d'une colonne selon sa pente (degrés) : neige jusqu'à ~38°, roche qui perce la neige entre 38° et 52°
 -- (probabilité croissante, tirage déterministe par cellule), roche franche au-delà, ardoise sur les parois > 62°.
