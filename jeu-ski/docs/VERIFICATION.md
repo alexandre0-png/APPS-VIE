@@ -18,7 +18,7 @@ Tests de mutation faits à la main : retirer le contrôle de verrou à la sauveg
 NON TESTÉ (Studio / serveur live requis) : colle Roblox (`init.luau` des services, `Main.server.luau`, `PerfReporter.client.luau`), vrai DataStore (latence, budgets, UpdateAsync concurrent entre serveurs réels), réplication/propriété réseau pour l'anti-triche, kicks et messages localisés, BindToClose réel, perf à 40-100 joueurs.
 
 ## État de l'intégration (claude/ski-integration 7ca37fe, 2026-12-17)
-`scripts/check-game.sh jeu-ski` : vert, 113 contrôles (stylua, selene, rojo build, suites Lune). Build figé actuel : `build/SkiSnowBattle_2834dfa.rbxl`.
+`scripts/check-game.sh jeu-ski` : vert, 113 contrôles (stylua, selene, rojo build, suites Lune). Build figé actuel : `build/SkiSnowBattle_2a20c7a.rbxl`.
 Démarrage à froid (`tests/cold_start.luau`) : les 15 services de Main démarrent avec leur vrai code ; 8 joueurs entrent, agissent puis partent sans laisser d'état.
 
 **Publiée :** version 4 de la place 89525919353800 (2026-12-17), code `claude/ski-integration` 3e5342c3, build `SkiSnowBattle_b965167.rbxl` (identique au rojo build, retiré de build/ depuis : récupérable dans l'historique git). Expérience PRIVÉE ; produits en vente. Publication faite par Pilotage sur ordre de l'utilisateur.
@@ -159,6 +159,10 @@ Version 31, code b965167. Exécuté sur de vrais serveurs Roblox (Open Cloud) : 
 **KO restants, intermittents** : `freestyle/libre2` et `r6/figures`. Le pilote simulé zigzague à grande vitesse et manque parfois les tremplins ; les mêmes scénarios passent sur d'autres essais du même code (freestyle : 4 sur 4 lors de la comparaison de hauteur). Cause exacte du zigzag non établie. À juger en Studio : prendre les trois tremplins du Park avec une saisie.
 **Corrigé grâce à ces campagnes** : neige dans la gare haute de la télécabine ; premier tremplin du Park sous le seuil de notation ; boîte `box2` percutée de face après le troisième tremplin.
 **NON vérifié (Studio requis)** : image, images par seconde, coût des branches transparentes sur mobile, glisse, animations.
+
+### Version 43 (2026-12-29, privée, code 2a20c7a)
+**Exécuté** : 164 contrôles sur l'état publié ; 22 campagnes, 172 scénarios OK, 0 KO, sur le code eed68c4c (seuls des identifiants d'images et de ciels ont changé ensuite dans `src/`). Vrai serveur, version 43 : monde construit, trajets à pied, modules et arbres relevés.
+**NON vérifié (Studio requis)** : image, images par seconde, glisse, animations, alignement du soleil avec le ciel.
 
 ### Saut tardif (2026-12-29)
 **Cause établie des KO intermittents `freestyle/libre2` et `r6/figures`** : la physique déclare l'envol naturel 0,12 s avant la lèvre (`world.liftLookahead`). Un saut chargé relâché pile sur la lèvre arrivait donc « en l'air » et était effacé. À 81 studs/s, le skieur restait à 0,3 stud du sol au lieu de décoller. Un vrai joueur rapide avait le même défaut.
