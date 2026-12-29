@@ -502,6 +502,8 @@ def gare():
 
 MODELES = {"Gare_Remontee": gare, "Boutique_A": boutique_a, "Boutique_B": boutique_b, "Garderie": garderie, "Remisage_Dameuses": remisage, "Salon_VIP": salon_vip}
 
+LIMITE = {}  # triangles au plus par modèle, défaut 5 955 (make_gare_haute.py : 4 950)
+
 def construire(nom):
     name, dims = MODELES[nom]()
     prune()
@@ -517,13 +519,13 @@ def construire(nom):
     # la neige retouchée ne sort jamais de l'emprise : le centre de la boîte (pivot Roblox) reste sur l'origine
     brut_mesh = neige.vers_mesh
     def borne(nm, verts, faces): return brut_mesh(nm, [(min(max(v[0], -lim[0]), lim[0]), min(max(v[1], -lim[1]), lim[1]), v[2]) for v in verts], faces)
-    neige.vers_mesh = borne; neige.TRIS_PLUS = min(600, 5955 - tris)
+    neige.vers_mesh = borne; neige.TRIS_PLUS = min(600, LIMITE.get(nom, 5955) - tris)
     try: ok = neige.retoucher(brut, FINAL)
     finally: neige.vers_mesh = brut_mesh
     assert ok, name
     pieces, a, b, tf = neige.mesurer(neige.importer(FINAL / f"{name}.fbx"))
     print(f"{name}: brut {n} pièces {tris} tris -> {len(pieces)} pièces, {tf} triangles, boîte ({b[0]-a[0]:.2f}, {b[2]-a[2]:.2f}, {b[1]-a[1]:.2f}) centre ({(a[0]+b[0])/2:.2f}, {(a[1]+b[1])/2:.2f}) sol {a[2]:.3f}", flush=True)
-    assert len(pieces) <= 40 and tf < 6000, (name, len(pieces), tf)
+    assert len(pieces) <= 40 and tf < LIMITE.get(nom, 5955) + 45, (name, len(pieces), tf)
 
 # Volumes que le modèle ne doit jamais traverser : (nom, x0, x1, y0, y1, z0, z1), pièces tolérées
 LIBRES = {
@@ -545,6 +547,10 @@ def controler(nom):
             assert not gene or o.name.split("__")[0] in tolere, (nom, libelle, o.name)
         print(f"   {nom} : {libelle} libre", flush=True)
 
+DECOR = {}  # nom -> fonction(scène, sol) : relief réel et objets voisins ajoutés au rendu, hors cadrage
+VUES = {}  # vues supplémentaires : nom -> (azimut, élévation)
+POSES = {}  # ou caméra libre : nom -> (position, cible, focale)
+
 def rendre(nom, dossier, vues):
     """rendu Cycles 3/4 avec les matériaux PBR du jeu (apercu_realisme, vrai DecorMaterials) ; THREADS fils au plus"""
     import apercu_realisme as ap
@@ -557,12 +563,14 @@ def rendre(nom, dossier, vues):
         if lk is None and not parts[o].startswith("Lueur"): print("   NON RÉSOLUE", parts[o])
         o.data.materials.clear(); o.data.materials.append(ap.mat_after(lk, ap.name_color(parts[o]), var))
     pts = [o.matrix_world @ Vector(c) for o in objs for c in o.bound_box]; flat = [x for p in pts for x in p]
+    if nom in DECOR: DECOR[nom](sc, sol)
     for k in vues:
-        az, el = {"avant": (-34, 11), "arriere": (146, 14), "porte": (0, 3), "dessous": (28, -6), "dedans": (180, 4)}[k]; a, e = math.radians(az), math.radians(el)
+        az, el = {"avant": (-34, 11), "arriere": (146, 14), "porte": (0, 3), "dessous": (28, -6), "dedans": (180, 4), **VUES}.get(k, (0, 0)); a, e = math.radians(az), math.radians(el)
         vue = Vector((-math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), -math.sin(e))); cam.rotation_euler = (-vue).to_track_quat("Z", "Y").to_euler()
         sc.render.resolution_x, sc.render.resolution_y = 1100, 800; bpy.context.view_layer.update()
         if k == "dedans":  # depuis l'intérieur du salon, vers le toit et la façade
             cam.location = (0, 15, 6); cam.rotation_euler = Vector((0, 1, -0.75)).to_track_quat("Z", "Y").to_euler(); cam.data.lens = 18
+        elif k in POSES: cam.location, cam.rotation_euler, cam.data.lens = POSES[k][0], (Vector(POSES[k][1]) - Vector(POSES[k][0])).to_track_quat("-Z", "Y").to_euler(), POSES[k][2]
         else: cam.location = Vector(cam.camera_fit_coords(bpy.context.evaluated_depsgraph_get(), flat)[0]) - vue * 2
         sc.render.filepath = os.path.join(dossier, nom + ("" if k == "avant" else "_" + k) + ".png"); bpy.ops.render.render(write_still=True); print("   ", sc.render.filepath, flush=True)
 

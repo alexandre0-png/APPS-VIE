@@ -2,12 +2,9 @@
 -- La sortie complète le relevé tools/emu/data/decor_reel.luau (fusion, puis assets/src/gen_decor_real.py). Lancer avec REEL_MAX=100000.
 local Ins = game:GetService("InsertService")
 local Assets = {
-	Boutique_A = 130710565245425,
-	Boutique_B = 73729054382155,
-	Garderie = 95826212828916,
-	Gare_Remontee = 112072657088304,
-	Remisage_Dameuses = 84930975706227,
-	Salon_VIP = 89269470195754,
+	Gare_Telecabine_Haute = 122603942669893,
+	Mur_Neige_A = 113806646659788,
+	Mur_Neige_B = 109578911375330,
 }
 local names, i, live = {}, 0, 0
 for n in Assets do

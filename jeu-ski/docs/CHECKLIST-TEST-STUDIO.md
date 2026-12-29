@@ -64,6 +64,8 @@ Les règles du jeu (achats, sauvegarde, saison, courses, bataille, freestyle, re
 - [ ] Téléski des Écureuils, au bas de la Prairie : le prompt « Monter » est traduit. Le bandeau « Prochain siège dans X s » s'affiche avec un bouton Annuler qui fonctionne. Attente inférieure à 15 s.
 - [ ] Trajet fluide : passager à hauteur du siège (pas sous le quai), aucune saccade, aucune bascule de position. Le câble ne traverse pas le terrain et les pylônes sont posés au sol.
 - [ ] Arrivée en haut : sortie orientée vers la piste. Console serveur : aucun recalage `movement` de l'anti-triche.
+- [ ] Télécabine, gare haute : la cabine entre dans la halle sans toucher ni mur ni machinerie, demi-tour sous la roue, sortie à pied dégagée vers l'amont.
+- [ ] Arène de neige : murs en blocs taillés ; une boule tirée au ras de la crête s'arrête là où on voit la neige ; dos à un mur, la caméra garde le joueur en vue (sinon : `docs/REALISME.md` § 9).
 - [ ] Tapis Le Petit Pas : trajet d'environ 12 s. Tapis Le Flocon, télécabine Express du Village et télésiège des Mélèzes : même contrôle que ci-dessus.
 - [ ] Test > Clients and Servers, 3 joueurs : les trois voient les sièges aux mêmes positions. Fermer la fenêtre d'un passager pendant le trajet : le siège se libère aussitôt. Mourir en trajet (`Humanoid.Health = 0`) : pas de corps qui reste sur le câble.
 

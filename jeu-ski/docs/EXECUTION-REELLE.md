@@ -25,6 +25,7 @@ REEL_VERSION=<n°> python3 tools/roblox_reel.py tools/reel/monde.luau 290
 | `branches` | SurfaceAppearance des branches : identifiants dans la place, clonage par `DecorLoader`, teinte | 29 modèles posés sur 29, une surface chacun, carte identique à celle de la place |
 | `pieces_lot` | les 6 modèles ajoutés ensuite (boutiques, garderie, remisage, peau du salon VIP, gare des remontées) | 6 sur 6 ; pièces à moins de 0,01 stud de leur place dans le FBX |
 | `gares_remontees` | relief sous l'emprise 18 × 22 de `Gare_Remontee`, 10 gares | de -3,0 studs (aval des télésièges, en haut) à +3,3 (amont des tapis, en haut) : socles prolongés de 3 studs sous terre |
+| `gare_murs` | halle haute de la télécabine et murs de neige de l'arène, posés par les scripts du jeu (version 44, enregistrée, non publiée) | halle posée, centre à 3,99 studs de la montée, base à -10,00 pour un relief de -10,5 au plus bas à 2 studs au-delà du bord ; 12 murs sur 12 habillés, dissymétrie 0,000, sommet +0,26 au plus, congère 0,58 ; pavés invisibles, seuls solides, seules cibles |
 | `voxels` | où se trouve la surface du terrain selon l'occupation écrite | une demi-cellule (2,00 studs) au-dessus |
 | `monde` | monde entier construit par les scripts du jeu : durées, relief des 18 pistes, assise des modèles et des gares | écart moyen piste / neige 0,05 stud ; 12 gares au niveau ; 167 modèles posés, 1 seul à plus de 1,5 stud du sol (mazot contre un talus) |
 | `chemins` | trajets à pied (PathfindingService du moteur) | village → tapis, téléski, télécabine, télésiège du park : trouvés ; haut de chaque remontée → départs desservis : 21 sur 21 |
@@ -45,7 +46,7 @@ Assets : 141 images et 90 modèles « Approved » et actifs (API des assets), 35
 5. **Construction du terrain : 68 s → 11 à 14 s** (attente du premier joueur de chaque serveur). Projection sur l'axe des pistes accélérée,
    résultat identique (`tests/project_rapide.luau`).
 6. Gare de télécabine du village montée à l'envers (roue côté amont, enseigne dos à la place) : lacet corrigé d'après les axes réels de
-   l'import, `(x, y, z) Blender → (−x, z, y) Roblox`. Le modèle de gare haute reste inutilisé : relief trop incliné (`tools/reel/gares.luau`).
+   l'import, `(x, y, z) Blender → (−x, z, y) Roblox`. Le premier modèle de gare haute (`Gondola_StationTop`) reste inutilisé : relief trop incliné (`tools/reel/gares.luau`) ; remplacé par `Gare_Telecabine_Haute`.
 7. Snowpark : un rail ou une boîte pris depuis la neige, accepté par le client, était refusé et compté suspect par le serveur ; les tremplins
    2 et 3 sont relevés de 0,5 stud, leur vol tombait pile sur le seuil de notation (0,68 s).
 8. Piquets, dameuses et canons posés avant l'arrivée des modèles gardaient leur forme de secours ; objets du village enterrés dans un talus.

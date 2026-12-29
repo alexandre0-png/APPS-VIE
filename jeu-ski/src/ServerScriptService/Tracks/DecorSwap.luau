@@ -44,6 +44,69 @@ local function template(name: string): Model?
 	return t :: any
 end
 
+-- Habille un pavé par des segments répétés (DecorFit.wallTiles). Tous les gabarits sont exigés : jamais un mur à moitié habillé.
+-- Le pavé garde taille, collision et raycasts et reste opaque (caméra) ; les segments ne sont ni solides ni visibles des raycasts.
+local function swapWall(slab: BasePart, variants: { string }): boolean
+	local templates: { Model } = {}
+	for _, name in ipairs(variants) do
+		local t = template(name)
+		if not t or not t:IsA("Model") then
+			return false
+		end
+		table.insert(templates, t)
+	end
+	local group = Instance.new("Model")
+	group.Name = slab.Name .. "_Neige"
+	group:SetAttribute("SwappedFrom", slab.Name)
+	local ok = pcall(function()
+		local s = slab.Size
+		for _, tile in ipairs(DecorFit.wallTiles(s.X, s.Y, s.Z)) do
+			local t = templates[tile.variant]
+			local k = Vector3.new(tile.scale[1], tile.scale[2], tile.scale[3])
+			local axis = if tile.yaw == 0 then Vector3.xAxis else Vector3.zAxis
+			local base = slab.CFrame * CFrame.new(axis * tile.along - Vector3.new(0, s.Y / 2 + DecorFit.WALL_DROP * k.Y, 0)) * CFrame.Angles(0, math.rad(tile.yaw), 0)
+			local pivot = t:GetPivot()
+			local parts: { BasePart } = {}
+			for _, d in ipairs(t:GetDescendants()) do
+				if d:IsA("BasePart") then
+					local rel = pivot:ToObjectSpace(d.CFrame)
+					-- facteur propre à chaque axe de la pièce (pièces d'équerre avec leur modèle)
+					local function along(v: Vector3): number
+						return math.abs(v.X) * k.X + math.abs(v.Y) * k.Y + math.abs(v.Z) * k.Z
+					end
+					local p = d:Clone()
+					p.Size = Vector3.new(d.Size.X * along(rel.XVector), d.Size.Y * along(rel.YVector), d.Size.Z * along(rel.ZVector))
+					p.CFrame = base * (rel.Rotation + rel.Position * k)
+					p.Anchored = true
+					p.CanCollide = false
+					p.CanQuery = false
+					p.CanTouch = false
+					table.insert(parts, p)
+				end
+			end
+			table.sort(parts, function(a, b)
+				return a.Size.X * a.Size.Y * a.Size.Z > b.Size.X * b.Size.Y * b.Size.Z
+			end)
+			for i, p in ipairs(parts) do
+				p.CastShadow = i == 1 -- l'enveloppe suffit, le fond des joints est dedans
+				if p:IsA("MeshPart") then
+					p.DoubleSided = false
+				end
+				p.Parent = group
+			end
+		end
+		group.Parent = slab.Parent
+	end)
+	if not ok then
+		group:Destroy()
+		return false
+	end
+	slab:SetAttribute("Swapped", true)
+	-- Le pavé reste OPAQUE dans son habillage, qui l'enveloppe : la caméra de Roblox traverse une pièce transparente, elle passerait derrière le mur.
+	slab.CastShadow = false
+	return true
+end
+
 -- Remplace `placeholder` (Part, ou Model avec PrimaryPart) : le modèle est posé au sol, centre de base sous le repère, même orientation.
 -- Retourne true si le remplacement a eu lieu.
 local function hasPrefix(model: Instance, prefix: string): boolean
@@ -72,6 +135,10 @@ end
 
 function DecorSwap.swap(placeholder: Instance, modelName: string): boolean
 	local lit = false -- le modèle a sa propre lumière
+	local variants = DecorFit.WALLS[modelName]
+	if variants then
+		return placeholder:IsA("BasePart") and swapWall(placeholder, variants)
+	end
 	local t = template(modelName)
 	if not t then
 		return false

@@ -78,13 +78,17 @@ H.test("village : chaque bâtiment a son modèle, à la taille de son emprise ; 
 	H.ok(swap:find('GetAttribute("SwapFade")', 1, true) ~= nil and swap:find("sibling.Transparency = 1", 1, true) ~= nil, "SwapFade lu par DecorSwap")
 end)
 
-H.test("gares : abri Gare_Remontee en bas et en haut des tapis, téléskis et télésièges ; télécabine : modèle en bas, abri d'ardoise en haut", function()
+H.test("gares : abri Gare_Remontee en bas et en haut des tapis, téléskis et télésièges ; télécabine : gare en bas, halle sur soutènements en haut", function()
 	for _, kind in ipairs({ "carpet", "drag", "chair" }) do
 		H.eq(DecorFit.stationModel(kind, "bottom"), "Gare_Remontee")
 		H.eq(DecorFit.stationModel(kind, "top"), "Gare_Remontee")
 	end
 	H.eq(DecorFit.stationModel("gondola", "bottom"), "Gondola_StationBottom")
-	H.eq(DecorFit.stationModel("gondola", "top"), nil)
+	H.eq(DecorFit.stationModel("gondola", "top"), "Gare_Telecabine_Haute")
+	local p = DecorFit.placement("Gare_Telecabine_Haute")
+	H.ok(p.yaw == 180 and p.shift == 4 and p.drop == 10, "voies à ±4, pieds enterrés de 10 studs")
+	H.eq(p.shift * 2, require("../src/ReplicatedStorage/Shared/LiftLogic").RETURN_OFFSET)
+	H.ok(service:find('stationHut(topPad, "HutTop", lift.type == "gondola")', 1, true) ~= nil, "abri procédural gardé en repli")
 	H.eq(DecorFit.placement("Gare_Remontee").yaw, 180)
 	H.eq(DecorFit.placement("Gare_Remontee").shift, 0)
 	H.eq(DecorFit.placement("Gare_Remontee").drop, 3)
@@ -92,6 +96,44 @@ H.test("gares : abri Gare_Remontee en bas et en haut des tapis, téléskis et t�
 	H.ok(swap:find("(place.drop or 0)", 1, true) ~= nil, "socles enterrés")
 	H.ok(service:find('topPad:SetAttribute("ModelName", topModel)', 1, true) ~= nil, "repère en haut")
 	H.ok(service:find('"Ski_Lauze"', 1, true) ~= nil and not service:find("150, 60, 55", 1, true), "plus de toit rouge")
+end)
+
+H.test("murs de neige : segments bout à bout sur chaque pavé, débord dans les limites d'équité, pavé seul solide", function()
+	local U = DecorFit.WALL_UNIT
+	for _, a in ipairs(require("../src/ReplicatedStorage/Config/Arenas") :: any) do
+		for _, w in ipairs(a.walls) do
+			local tiles = DecorFit.wallTiles(w.sx, w.sy, w.sz)
+			local long, total = math.max(w.sx, w.sz), 0
+			H.ok(#tiles >= 1, w.id)
+			for i, t in ipairs(tiles) do
+				local step = t.scale[1] * U.length
+				H.ok(math.abs(t.along - (-long / 2 + step * (i - 0.5))) < 1e-9, w.id .. " : bout à bout")
+				H.ok(t.scale[1] > 0.9 and t.scale[1] < 1.1, w.id .. " : étirement en longueur " .. t.scale[1])
+				H.ok(t.scale[2] >= 0.8 and t.scale[2] <= 1.2, w.id .. " : étirement en hauteur (contrôlé jusqu'à 1,2 par make_mur_neige.py)")
+				H.eq(t.scale[3], 1, w.id .. " : épaisseur")
+				H.eq(t.yaw, if w.sz > w.sx then 90 else 0)
+				H.ok(DecorFit.WALLS.Mur_Neige[t.variant] ~= nil, "variante")
+				total += step
+			end
+			H.ok(math.abs(total - long) < 1e-9, w.id .. " : longueur couverte")
+			-- sommet : 0,3 stud au plus au-dessus du pavé ; congère de pied : 0,6 au plus au-delà des flancs
+			for _, n in ipairs(DecorFit.WALLS.Mur_Neige) do
+				local real = (require("../src/ReplicatedStorage/Config/DecorSizes") :: any)[n]
+				local over = (real[2] - DecorFit.WALL_DROP - U.height) * tiles[1].scale[2]
+				H.ok(over >= 0 and over <= 0.3, n .. " : crête " .. over)
+				H.ok((real[3] - U.thickness) / 2 <= 0.6, n .. " : congère")
+				H.ok((real[1] - U.length) / 2 * tiles[1].scale[1] <= 0.3, n .. " : bouts")
+			end
+		end
+	end
+	local builder = fs.readFile(ROOT .. "/ServerScriptService/Tracks/ArenaBuilder.luau")
+	H.ok(builder:find('SetAttribute("ModelName", "Mur_Neige")', 1, true) ~= nil and builder:find("Enum.Material.Snow, walls, true)", 1, true) ~= nil, "pavé solide et étiqueté")
+	local body = swap:sub(swap:find("local function swapWall", 1, true) :: number, swap:find("function DecorSwap.swap(", 1, true) :: number)
+	for _, needle in ipairs({ "p.CanCollide = false", "p.CanQuery = false", "p.CanTouch = false", "slab.CastShadow = false" }) do
+		H.ok(body:find(needle, 1, true) ~= nil, needle)
+	end
+	H.ok(body:find("slab.Transparency", 1, true) == nil, "le pavé reste opaque : il arrête la caméra")
+	H.ok(body:find("slab.CanCollide", 1, true) == nil and body:find("slab.Size =", 1, true) == nil, "le pavé garde collision et taille")
 end)
 
 H.test("repli procédural conservé et aucun identifiant d'asset référencé", function()

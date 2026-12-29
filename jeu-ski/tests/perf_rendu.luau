@@ -667,6 +667,11 @@ H.test("modèles : seuls ceux qui ne sont posés nulle part ne sont plus chargé
 		use(DecorFit.stationModel(l.type, "bottom"))
 		use(DecorFit.stationModel(l.type, "top"))
 	end
+	for _, variants in pairs(DecorFit.WALLS) do
+		for _, name in ipairs(variants) do
+			use(name)
+		end
+	end
 	use(DecorFit.pylonModel(10))
 	use(DecorFit.pylonModel(60))
 	for _, b in ipairs(VillageKit.layout(Village)) do

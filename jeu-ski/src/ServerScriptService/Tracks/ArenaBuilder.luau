@@ -74,6 +74,8 @@ function ArenaBuilder.build(arena: any): Model
 		local pos = Vector3.new(plain.cx + w.dx, plain.y + w.sy / 2, plain.cz + w.dz)
 		local p = part(w.id, Vector3.new(w.sx, w.sy, w.sz), CFrame.new(pos), Color3.fromRGB(238, 244, 250), Enum.Material.Snow, walls, true)
 		p:SetAttribute("PlaceholderCover", true)
+		p:SetAttribute("ModelName", "Mur_Neige") -- habillé par les segments Mur_Neige_A/B (DecorSwap) ; le pavé reste la seule collision et la seule cible
+		CollectionService:AddTag(p, "DecorPlaceholder")
 	end
 	walls.Parent = model
 

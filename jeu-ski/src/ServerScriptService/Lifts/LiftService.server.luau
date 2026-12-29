@@ -208,8 +208,8 @@ local function build(lift: any): LiftRuntime
 
 	local topPad = part("StationTop", Vector3.new(14, 1, 14), CFrame.lookAt(top, top + dir) * CFrame.new(0, 0.5, 0), Color3.fromRGB(60, 60, 66), Enum.Material.Metal, folder)
 	topPad:SetAttribute("PlaceholderLiftStation", true)
-	-- Télécabine : pas de modèle Blender en haut, la ligne arrive en pente (relief de -14 à +11 studs sous une emprise de 70 × 40), il
-	-- flotterait. Autres remontées : le même abri traversant qu'en bas (Gare_Remontee, 18 × 22).
+	-- Télécabine : halle Gare_Telecabine_Haute (33 × 52), pieds enterrés de 10 studs dans le talus aval. Autres remontées : le même abri
+	-- traversant qu'en bas (Gare_Remontee, 18 × 22). L'abri procédural reste affiché tant que le modèle manque.
 	local topModel = DecorFit.stationModel(lift.type, "top")
 	if topModel then
 		topPad:SetAttribute("ModelName", topModel)

@@ -61,8 +61,7 @@ end
 -- Modèle de gare basse/haute (`liftType` = Config/Lifts.type, `side` = "bottom" ou "top"), nil : abri procédural.
 function DecorFit.stationModel(liftType: string, side: string): string?
 	if liftType == "gondola" then
-		-- gare haute : abri procédural (relief trop incliné, voir DecorLoad.UNUSED)
-		return if side == "bottom" then "Gondola_StationBottom" else nil
+		return if side == "bottom" then "Gondola_StationBottom" else "Gare_Telecabine_Haute" -- en haut : halle sur soutènements, le sol descend côté aval
 	end
 	return "Gare_Remontee" -- tapis, téléskis, télésièges : abri traversant (18 × 22 studs), le même en bas et en haut
 end
@@ -100,7 +99,11 @@ local FRONT_FLIP = {
 
 -- `drop` : profondeur (studs) enterrée du modèle, sa base est posée d'autant sous celle du repère.
 DecorFit.STATION_DEPTH = 3 -- socles de Gare_Remontee : le relief descend jusqu'à 3 studs sous l'emprise (tools/reel/gares_remontees.luau)
+DecorFit.TOP_STATION_DEPTH = 10 -- pieds de Gare_Telecabine_Haute : le talus aval descend à -10 studs sous le bord de l'emprise (tools/reel/gare_murs.luau)
 function DecorFit.placement(modelName: string): { yaw: number, shift: number, drop: number? }
+	if modelName == "Gare_Telecabine_Haute" then -- voies à ±4 dans le modèle, comme la gare basse
+		return { yaw = 180, shift = 4, drop = DecorFit.TOP_STATION_DEPTH }
+	end
 	if modelName == "Gare_Remontee" then
 		return { yaw = 180, shift = 0, drop = DecorFit.STATION_DEPTH }
 	end
@@ -113,6 +116,33 @@ function DecorFit.placement(modelName: string): { yaw: number, shift: number, dr
 		end
 	end
 	return { yaw = 0, shift = 0 }
+end
+
+-- ===== Murs répétés =====
+-- Un pavé étiqueté `Mur_Neige` (abris de l'arène) est habillé par des segments posés bout à bout, variantes alternées. Le pavé reste la seule
+-- collision et la seule cible des tirs. Segment nominal (assets/src/make_mur_neige.py) : 13 × 5 × 4 studs habillés, base enterrée de WALL_DROP.
+DecorFit.WALLS = { Mur_Neige = { "Mur_Neige_A", "Mur_Neige_B" } } :: { [string]: { string } }
+DecorFit.WALL_UNIT = { length = 13, height = 5, thickness = 4 }
+DecorFit.WALL_DROP = 0.4
+
+export type WallTile = { variant: number, along: number, yaw: number, scale: { number } }
+-- Segments d'un pavé sx × sy × sz : `along` = décalage du centre sur l'axe long, `yaw` = lacet (degrés) qui aligne X du segment sur cet axe,
+-- `scale` = facteurs { longueur, hauteur, épaisseur } dans le repère du segment.
+function DecorFit.wallTiles(sx: number, sy: number, sz: number): { WallTile }
+	local long, thick = math.max(sx, sz), math.min(sx, sz)
+	local unit = DecorFit.WALL_UNIT
+	local n = math.max(1, math.floor(long / unit.length + 0.5))
+	local step = long / n
+	local out: { WallTile } = {}
+	for i = 1, n do
+		table.insert(out, {
+			variant = (i - 1) % 2 + 1,
+			along = (i - (n + 1) / 2) * step,
+			yaw = if sz > sx then 90 else 0,
+			scale = { step / unit.length, sy / unit.height, thick / unit.thickness },
+		})
+	end
+	return out
 end
 
 -- ===== Ombres portées =====

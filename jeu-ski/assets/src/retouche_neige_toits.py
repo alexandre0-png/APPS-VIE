@@ -467,7 +467,7 @@ def decimer(me, cible):
     ob = bpy.data.objects.new("_tmp_neige", me)
     bpy.context.scene.collection.objects.link(ob)
     ratio = cible / len(me.polygons)
-    for _ in range(6):
+    for _ in range(30):  # grands toits : le plafond peut demander plus de passes
         mod = ob.modifiers.new("d", "DECIMATE")
         mod.decimate_type, mod.ratio = "COLLAPSE", ratio
         res = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))

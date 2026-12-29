@@ -645,5 +645,20 @@
   "mod": "Approved",
   "err": null,
   "src": "fbx_equip"
+ },
+ "Gare_Telecabine_Haute": {
+  "id": "122603942669893",
+  "mod": "Approved",
+  "err": null
+ },
+ "Mur_Neige_A": {
+  "id": "113806646659788",
+  "mod": "Approved",
+  "err": null
+ },
+ "Mur_Neige_B": {
+  "id": "109578911375330",
+  "mod": "Approved",
+  "err": null
  }
 }

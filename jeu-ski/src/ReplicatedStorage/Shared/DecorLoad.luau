@@ -35,6 +35,7 @@ local PRIORITY = {
 	"Salon_",
 	"Remisage_",
 	"Gare_",
+	"Mur_Neige",
 	"Lampadaire",
 	"Tree_Spruce_D",
 	"Tree_Spruce_F",
