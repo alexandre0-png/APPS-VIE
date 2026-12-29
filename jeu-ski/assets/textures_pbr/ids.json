@@ -274,6 +274,21 @@
   "id": "113884874524522",
   "mod": "Approved"
  },
+ "rameaux_albedo": {
+  "err": null,
+  "id": "75153596431093",
+  "mod": "Approved"
+ },
+ "rameaux_normal": {
+  "err": null,
+  "id": "122151427666404",
+  "mod": "Approved"
+ },
+ "rameaux_roughness": {
+  "err": null,
+  "id": "104964405076589",
+  "mod": "Approved"
+ },
  "roche_albedo": {
   "err": null,
   "id": "80090662752301",

@@ -176,19 +176,25 @@
   "err": null
  },
  "Tree_Spruce_A": {
-  "id": "131766715091335",
+  "id": "133566983636746",
   "mod": "Approved",
-  "err": null
+  "err": null,
+  "src": "fbx_v5",
+  "prev": "131766715091335"
  },
  "Tree_Spruce_A_LOD1": {
-  "id": "124828856045089",
+  "id": "73649062330670",
   "mod": "Approved",
-  "err": null
+  "err": null,
+  "src": "fbx_v5",
+  "prev": "124828856045089"
  },
  "Tree_Spruce_B": {
-  "id": "101068533771701",
+  "id": "119863723643505",
   "mod": "Approved",
-  "err": null
+  "err": null,
+  "src": "fbx_v5",
+  "prev": "101068533771701"
  },
  "Tree_Spruce_C": {
   "id": "71639538880463",
@@ -201,9 +207,11 @@
   "err": null
  },
  "Tree_Spruce_B_LOD1": {
-  "id": "77290986879124",
+  "id": "113896840606925",
   "mod": "Approved",
-  "err": null
+  "err": null,
+  "src": "fbx_v5",
+  "prev": "77290986879124"
  },
  "Arbre_Mort": {
   "id": "139648869322459",
@@ -350,25 +358,28 @@
   "err": null
  },
  "Sapling_Spruce": {
-  "id": "127648199565683",
+  "id": "123672195944364",
   "mod": "Approved",
   "err": null,
-  "src": "fbx_v3",
-  "prev": "132082137382429"
+  "src": "fbx_v5",
+  "prev": "127648199565683",
+  "prev2": "132082137382429"
  },
  "Sapling_Spruce_LOD1": {
-  "id": "86224256251150",
+  "id": "116547745418263",
   "mod": "Approved",
   "err": null,
-  "src": "fbx_v3",
-  "prev": "83348837077317"
+  "src": "fbx_v5",
+  "prev": "86224256251150",
+  "prev2": "83348837077317"
  },
  "Sapling_Spruce_LOD2": {
-  "id": "105649036658507",
+  "id": "129984017942187",
   "mod": "Approved",
   "err": null,
-  "src": "fbx_v3",
-  "prev": "107111190066826"
+  "src": "fbx_v5",
+  "prev": "105649036658507",
+  "prev2": "107111190066826"
  },
  "Shrub_Snow_A": {
   "id": "93011721328726",
@@ -411,102 +422,120 @@
   "err": null
  },
  "Tree_Fir_A": {
-  "id": "111335751429588",
+  "id": "99414230720111",
   "mod": "Approved",
   "err": null,
-  "src": "fbx_v3",
-  "prev": "124015972372556"
+  "src": "fbx_v5",
+  "prev": "111335751429588",
+  "prev2": "124015972372556"
  },
  "Tree_Fir_A_LOD1": {
-  "id": "98643533702899",
+  "id": "86688430605537",
   "mod": "Approved",
   "err": null,
-  "src": "fbx_v3",
-  "prev": "81802294345348"
+  "src": "fbx_v5",
+  "prev": "98643533702899",
+  "prev2": "81802294345348"
  },
  "Tree_Fir_A_LOD2": {
-  "id": "76538662432223",
+  "id": "80261255671781",
   "mod": "Approved",
   "err": null,
-  "src": "fbx_v3",
-  "prev": "78194424950097"
+  "src": "fbx_v5",
+  "prev": "76538662432223",
+  "prev2": "78194424950097"
  },
  "Tree_Pine_A": {
-  "id": "123423524047651",
+  "id": "104933808837846",
   "mod": "Approved",
-  "err": null
+  "err": null,
+  "src": "fbx_v5",
+  "prev": "123423524047651"
  },
  "Tree_Pine_A_LOD1": {
-  "id": "76328921294868",
+  "id": "74527700199442",
   "mod": "Approved",
-  "err": null
+  "err": null,
+  "src": "fbx_v5",
+  "prev": "76328921294868"
  },
  "Tree_Pine_A_LOD2": {
-  "id": "130975691442582",
+  "id": "134695812441170",
   "mod": "Approved",
-  "err": null
+  "err": null,
+  "src": "fbx_v5",
+  "prev": "130975691442582"
  },
  "Tree_Spruce_D": {
-  "id": "119500284137132",
+  "id": "109458145033048",
   "mod": "Approved",
   "err": null,
-  "src": "fbx_v3",
-  "prev": "88224700429700"
+  "src": "fbx_v5",
+  "prev": "119500284137132",
+  "prev2": "88224700429700"
  },
  "Tree_Spruce_D_LOD1": {
-  "id": "78431527161758",
+  "id": "138581025702229",
   "mod": "Approved",
   "err": null,
-  "src": "fbx_v3",
-  "prev": "93727942617644"
+  "src": "fbx_v5",
+  "prev": "78431527161758",
+  "prev2": "93727942617644"
  },
  "Tree_Spruce_D_LOD2": {
-  "id": "97256706908106",
+  "id": "78174025294177",
   "mod": "Approved",
   "err": null,
-  "src": "fbx_v3",
-  "prev": "87541517426729"
+  "src": "fbx_v5",
+  "prev": "97256706908106",
+  "prev2": "87541517426729"
  },
  "Tree_Spruce_E": {
-  "id": "112758321970272",
+  "id": "106086746301665",
   "mod": "Approved",
   "err": null,
-  "src": "fbx_v3",
-  "prev": "81387117250968"
+  "src": "fbx_v5",
+  "prev": "112758321970272",
+  "prev2": "81387117250968"
  },
  "Tree_Spruce_E_LOD1": {
-  "id": "108070373109635",
+  "id": "80561498114583",
   "mod": "Approved",
   "err": null,
-  "src": "fbx_v3",
-  "prev": "78803455117558"
+  "src": "fbx_v5",
+  "prev": "108070373109635",
+  "prev2": "78803455117558"
  },
  "Tree_Spruce_E_LOD2": {
-  "id": "79288477016939",
+  "id": "75088573740520",
   "mod": "Approved",
   "err": null,
-  "src": "fbx_v3",
-  "prev": "139460757252045"
+  "src": "fbx_v5",
+  "prev": "79288477016939",
+  "prev2": "139460757252045"
  },
  "Tree_Spruce_F": {
-  "id": "113409088900971",
+  "id": "94262428466574",
   "mod": "Approved",
   "err": null,
-  "src": "fbx_v3",
-  "prev": "90697030476439"
+  "src": "fbx_v5",
+  "prev": "113409088900971",
+  "prev2": "90697030476439"
  },
  "Tree_Spruce_F_LOD1": {
-  "id": "120557689171638",
+  "id": "73792985761054",
   "mod": "Approved",
   "err": null,
-  "src": "fbx_v3",
-  "prev": "124105758348408"
+  "src": "fbx_v5",
+  "prev": "120557689171638",
+  "prev2": "124105758348408"
  },
  "Tree_Spruce_F_LOD2": {
-  "id": "94162460746013",
+  "id": "95942834014098",
   "mod": "Approved",
   "err": null,
-  "src": "fbx_v3",
-  "prev": "81848516948066"
+  "src": "fbx_v5",
+  "prev": "94162460746013",
+  "prev2": "81848516948066"
  }
 }

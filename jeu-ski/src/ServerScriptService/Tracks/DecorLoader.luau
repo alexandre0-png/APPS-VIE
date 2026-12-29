@@ -35,6 +35,8 @@ end
 
 -- Matériau PBR d'une pièce selon sa clé de nom (Shared/DecorMaterials) : Material + MaterialVariant, et pour les vitrages couleur,
 -- réflectance et transparence. Toute erreur (matériau inconnu du moteur) laisse la pièce avec sa seule teinte.
+-- Une pièce de branches (look.surface) reçoit en plus un clone de la SurfaceAppearance déclarée dans la place (ReplicatedStorage.TreeSurfaces) ;
+-- absente : la pièce garde son vert et sa variante d'aiguilles.
 local function dress(modelName: string, p: BasePart)
 	local look = DecorMaterials.resolve(modelName, p.Name)
 	if not look then
@@ -53,6 +55,13 @@ local function dress(modelName: string, p: BasePart)
 			p.Transparency = look.transparency
 		end
 	end)
+	if look.surface and p:IsA("MeshPart") then
+		local surfaces = ReplicatedStorage:FindFirstChild("TreeSurfaces")
+		local surface = surfaces and surfaces:FindFirstChild(look.surface)
+		if surface and p:FindFirstChildOfClass("SurfaceAppearance") == nil then
+			surface:Clone().Parent = p
+		end
+	end
 end
 
 -- Teinte des pièces `Nom__RRGGBB` (Roblox ignore les couleurs du FBX), puis matériau PBR par règle de nom.

@@ -3,7 +3,7 @@
 
 Usage : python3 tools/gen_model_parts.py            (depuis jeu-ski/)
 Sert aux tests de performance (tests/perf_rendu.luau) : ombres portées, triangles et MeshParts comptés sur les vrais modèles.
-La version la plus récente d'un modèle l'emporte (fbx_v4 > fbx_v3 > fbx_v2 > fbx). Lecture seule, bibliothèque standard seulement.
+La version la plus récente d'un modèle l'emporte (fbx_v5 > fbx_v4 > fbx_v3 > fbx_v2 > fbx). Lecture seule, bibliothèque standard seulement.
 """
 import glob
 import os
@@ -85,7 +85,7 @@ def parts(path):
 
 def main():
     best = {}
-    for folder in ("fbx", "fbx_v2", "fbx_v3", "fbx_v4"):
+    for folder in ("fbx", "fbx_v2", "fbx_v3", "fbx_v4", "fbx_v5"):
         for f in glob.glob(os.path.join(ROOT, "assets", folder, "*.fbx")):
             best[os.path.basename(f)[:-4]] = f
     lines = [

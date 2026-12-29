@@ -22,6 +22,7 @@ REEL_VERSION=<n°> python3 tools/roblox_reel.py tools/reel/monde.luau 290
 | Script (`tools/reel/`) | Ce qu'il mesure | Résultat du 2026-12-29 |
 |---|---|---|
 | `modeles`, `calage`, `pieces` | les modèles Blender téléversés, pièce par pièce | 90 chargés sur 90 ; pièces à moins de 0,16 stud de leur place dans le FBX |
+| `branches` | SurfaceAppearance des branches : identifiants dans la place, clonage par `DecorLoader`, teinte | 22 conifères sur 22, une surface chacun, carte identique à celle de la place |
 | `voxels` | où se trouve la surface du terrain selon l'occupation écrite | une demi-cellule (2,00 studs) au-dessus |
 | `monde` | monde entier construit par les scripts du jeu : durées, relief des 18 pistes, assise des modèles et des gares | écart moyen piste / neige 0,05 stud ; 12 gares au niveau ; 167 modèles posés, 1 seul à plus de 1,5 stud du sol (mazot contre un talus) |
 | `chemins` | trajets à pied (PathfindingService du moteur) | village → tapis, téléski, télécabine, télésiège du park : trouvés ; haut de chaque remontée → départs desservis : 21 sur 21 |

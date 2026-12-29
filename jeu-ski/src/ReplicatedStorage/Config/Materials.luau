@@ -38,8 +38,16 @@ Materials.Variants = {
 	Ski_Caoutchouc = { base = "Rubber", texture = "caoutchouc", tile = 4, organic = true },
 }
 
+-- SurfaceAppearance des cartes de branches (docs/REALISME.md § 8ter), déclarées dans default.project.json > ReplicatedStorage.TreeSurfaces par
+-- le même script : leurs cartes ne sont pas inscriptibles en jeu, DecorLoader clone l'instance de la place dans chaque pièce concernée.
+-- alpha = AlphaMode : la transparence de la carte de couleur découpe les aiguilles.
+Materials.Surfaces = {
+	Ski_Rameaux = { texture = "rameaux", alpha = "Transparency" },
+}
+
 -- Variation de teinte par arbre (ForestClient) : chaque élément de forêt reçoit un facteur déterministe dans [1 - spread, 1 + spread]
 -- sur la luminosité de son feuillage, et un glissement chaud/froid : une forêt réelle n'a jamais deux arbres de la même couleur.
-Materials.ForestTint = { spread = 0.14, warm = 0.05 }
+-- surface* : la même variation pour les branches en alpha mapping (SurfaceAppearance.Color, plafonnée à 255 par le moteur).
+Materials.ForestTint = { spread = 0.14, warm = 0.05, surfaceBase = 228, surfaceSpread = 0.09, surfaceWarm = 0.03 }
 
 return Materials

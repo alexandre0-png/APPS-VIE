@@ -139,6 +139,24 @@ Voir `CHECKLIST-TEST-STUDIO.md` § 18. Incertitudes principales :
 - **Patine** (`DecorMaterials.Patina`) : laques très saturées des pylônes, cabines, sièges, dameuse ramenées de 30 % vers leur gris et assombries de 10 %. Piquets, balises et panneaux intacts. Numéros de pylônes : plaques jaunes posées par `LiftService` (1 en bas).
 - **Repli** : `assets/models/ids.json` garde l'ancien id de chaque modèle refait (`prev`) ; pour revenir en arrière, remettre `prev` dans `id` et relancer `gen_decor_assets.py`.
 
+## 8ter. Conifères v5 : branches en alpha mapping (2026-12-29)
+
+Remplace les conifères pleins (v3 et v1) : Tree_Spruce_A/B/D/E/F, Tree_Fir_A, Tree_Pine_A, Sapling_Spruce et leurs LOD, 22 modèles, mêmes noms,
+mêmes boîtes (seuls Tree_Pine_A_LOD1/_LOD2 changent : ils prennent enfin la taille du LOD0). Planche : `assets/apercu/realisme/arbres_alpha.jpg`.
+
+- **Atlas unique** `assets/textures_pbr/rameaux_{albedo,normal,roughness}.png` (1024²), fabriqué par `assets/src/make_branches_alpha.py` : rameaux
+  modélisés aiguille par aiguille dans Blender, neige comprise, rendus de face en couleur, normale et alpha. Huit cellules : 2 palmes enneigées,
+  2 rideaux de ramilles, dessous nu, touffe de pin, flèche, intérieur sombre.
+- **Modèles** `assets/fbx_v5/` par `assets/src/make_trees_v5.py` : cartes courbées pliées en toit, normales gonflées vers l'extérieur du houppier.
+  Endroit et envers sont deux faces distinctes (dessus enneigé, dessous nu), sans `DoubleSided`. 3 pièces en LOD0 (Tronc, Rameaux, Neige), 2 en LOD1 et LOD2.
+- **Dans la place** : `ReplicatedStorage.TreeSurfaces.Ski_Rameaux` (SurfaceAppearance, `AlphaMode = Transparency`), écrit dans `default.project.json` par
+  `gen_material_project.py` depuis `Config/Materials.Surfaces`. `DecorLoader` en clone une dans chaque pièce `Rameaux__RRGGBB` ; `ForestClient` la teinte par
+  `SurfaceAppearance.Color` et force `RenderFidelity = Precise` (les cartes ne supportent pas la simplification du moteur).
+- **Repli** : sans la SurfaceAppearance, la pièce garde son vert et la variante `Ski_Aiguilles` (cartes pleines). Retour aux anciens arbres : dans
+  `assets/models/ids.json`, remettre `prev` dans `id` pour les entrées `src = fbx_v5`, déplacer `assets/fbx_v5/`, relancer `gen_decor_assets.py`,
+  `gen_model_parts.py` et `gen_decor_real.py`, reporter les triangles dans `Config/PerfBudget.Tris`.
+- **Non vu dans Roblox** : bord des aiguilles (découpe franche ou fondue), tenue de l'alpha dans les mipmaps au loin, coût réel des pixels transparents sur mobile.
+
 ## 9. Limites connues
 
 - Massifs lointains du ciel : chaîne continue avec perspective aérienne, mais sommets encore trop tabulaires (relief procédural). Acceptable derrière la brume ; à refaire si cela se voit en jeu.

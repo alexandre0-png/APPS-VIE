@@ -15,6 +15,18 @@
       },
       "Modules": {
         "$path": "src/ReplicatedStorage/Modules"
+      },
+      "TreeSurfaces": {
+        "$className": "Folder",
+        "Ski_Rameaux": {
+          "$className": "SurfaceAppearance",
+          "$properties": {
+            "AlphaMode": "Transparency",
+            "ColorMap": "rbxassetid://75153596431093",
+            "NormalMap": "rbxassetid://122151427666404",
+            "RoughnessMap": "rbxassetid://104964405076589"
+          }
+        }
       }
     },
     "ReplicatedFirst": {

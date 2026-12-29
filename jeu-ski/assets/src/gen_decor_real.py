@@ -9,7 +9,7 @@ import bpy, itertools
 from mathutils import Vector
 raw = open(args[0], encoding="utf8").read(); real = json.loads(raw[raw.index("\n[") + 1:])[0]
 files = {}
-for d in ("fbx", "fbx_v2", "fbx_v3", "fbx_v4"):
+for d in ("fbx", "fbx_v2", "fbx_v3", "fbx_v4", "fbx_v5"):
     p = os.path.join(A, d)
     if os.path.isdir(p):
         for f in os.listdir(p):

@@ -144,12 +144,20 @@ local function prepare(variant: string, shadow: boolean, near: boolean, tintInde
 				local c = d.Color
 				local r, g, b = DecorMaterials.forestTint(c.R * 255, c.G * 255, c.B * 255, (tintIndex + 0.5) / TINTS, ((tintIndex * 7) % TINTS + 0.5) / TINTS, Materials.ForestTint)
 				d.Color = Color3.fromRGB(r, g, b)
+				local surface = d:FindFirstChildOfClass("SurfaceAppearance") -- branches en alpha mapping : la teinte passe par la carte
+				if surface then
+					surface.Color = Color3.fromRGB(DecorMaterials.surfaceTint((tintIndex + 0.5) / TINTS, ((tintIndex * 7) % TINTS + 0.5) / TINTS, Materials.ForestTint))
+				end
 			end
 			if d:IsA("MeshPart") then
 				pcall(function()
-					d.RenderFidelity = if near then Enum.RenderFidelity.Automatic else Enum.RenderFidelity.Performance
+					if d:FindFirstChildOfClass("SurfaceAppearance") then
+						d.RenderFidelity = Enum.RenderFidelity.Precise -- cartes de branches : simplifiées par le moteur, elles se trouent ; nos LOD suffisent
+					else
+						d.RenderFidelity = if near then Enum.RenderFidelity.Automatic else Enum.RenderFidelity.Performance
+					end
 					if not near then
-						d.DoubleSided = false -- inutile au loin : les feuillages sont des volumes
+						d.DoubleSided = false -- inutile au loin : volumes, ou cartes de branches déjà dessinées des deux côtés
 					end
 				end)
 			end

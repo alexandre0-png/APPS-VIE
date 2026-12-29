@@ -208,3 +208,21 @@ puis une ligne de résumé triée du plus coûteux au moins coûteux. `ms` = tem
 - Rien n'a été mesuré ni vu dans Studio : gain réel, aspect des échanges de LOD, raccord des segments de tapis, teinte opaque des traces, effet de l'ombre retirée.
 - La baisse du décor de 3 à 2 retire environ deux tiers des arbres (densité 0,5 et rayon 450) : c'est le profil existant de la qualité 2, inchangé.
 - `TrackKit.project` reste la fonction la plus appelée par le terrain et la forêt : `--!native` y serait utile (fichier non touché dans ce lot).
+
+## Conifères en alpha mapping (2026-12-29) — triangles comptés, rien mesuré à l'écran
+
+| Modèle | Triangles avant → après (LOD0 / LOD1 / LOD2) | Pièces avant → après |
+|---|---|---|
+| Tree_Spruce_D | 5909 → 4187 / 1631 → 1484 / 823 → 278 | 6 → 3 / 2 / 2 |
+| Tree_Spruce_E | 3479 → 3069 / 1163 → 1084 / 599 → 272 | 6 → 3 / 2 / 2 |
+| Tree_Spruce_F | 7665 → 5415 / 2051 → 1692 / 883 → 294 | 6 → 3 / 2 / 2 |
+| Tree_Fir_A | 4217 → 3931 / 1217 → 1196 / 589 → 286 | 6 → 3 / 2 / 2 |
+| Tree_Pine_A | 1094 → 1065 / 270 → 236 / 270 → 124 | 4 → 3 / 2 / 2 |
+| Sapling_Spruce | 1455 → 1384 / 555 → 528 / 495 → 290 | 6 → 3 / 2 / 2 |
+| Tree_Spruce_A, _B (LOD0 / LOD1) | 2484 → 2409, 2984 → 2890 / 352 → 246, 444 → 282 | 4 → 3 / 2 |
+
+Forêt estimée (`lune run tools/perf_forest_estimate.luau`, moyenne de 6 positions) : qualité 3 (défaut PC) 243 k → 157 k triangles, qualité 2 74 k → 47 k,
+qualité 4 486 k → 310 k.
+
+Ce que ces chiffres ne disent pas : les cartes coûtent en pixels (transparence superposée), pas en triangles. Limites posées : intérieur opaque qui masque
+l'arrière de l'arbre, une seule pièce transparente par arbre, un seul atlas 1024² pour toutes les espèces. À mesurer sur mobile avec `PerfDebug` (essai `forest`).

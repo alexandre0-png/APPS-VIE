@@ -126,7 +126,7 @@ end)
 H.test("tous les FBX du jeu : chaque pièce nommée Clé__RRGGBB reçoit un matériau, variantes toutes au catalogue", function()
 	local total, resolved, missing = 0, 0, {}
 	local seen: { [string]: boolean } = {}
-	for _, dir in ipairs({ "assets/fbx", "assets/fbx_v2", "assets/fbx_v3", "assets/fbx_v4" }) do
+	for _, dir in ipairs({ "assets/fbx", "assets/fbx_v2", "assets/fbx_v3", "assets/fbx_v4", "assets/fbx_v5" }) do
 		for _, f in ipairs(fs.readDir(dir)) do
 			if string.sub(f, -4) == ".fbx" then
 				local model = string.gsub(string.sub(f, 1, -5), "_LOD%d$", "")
@@ -174,6 +174,72 @@ H.test("teinte de forêt : bornée, déterministe, étalement conforme à la con
 	local a1, a2, a3 = DecorMaterials.forestTint(44, 90, 68, 0.3, 0.7, cfg)
 	local b1, b2, b3 = DecorMaterials.forestTint(44, 90, 68, 0.3, 0.7, cfg)
 	H.ok(a1 == b1 and a2 == b2 and a3 == b3)
+end)
+
+H.test("branches en alpha mapping : surface déclarée dans la place, clonée par DecorLoader, teintée par ForestClient, repli vert", function()
+	local look = DecorMaterials.resolve("Tree_Spruce_D", "Rameaux__2C5A44") :: any
+	H.eq(look.surface, "Ski_Rameaux")
+	H.ok(look.material == "LeafyGrass" and look.variant == "Ski_Aiguilles" and look.color == nil, "sans la surface : aiguilles et teinte du nom")
+	H.eq((DecorMaterials.resolve("Arbre_Mort", "Rameau__6B5A4A") :: any).surface, nil, "le bois nu n'est pas une carte de branches")
+	H.eq((DecorMaterials.resolve("Tree_Larch_A", "Feuillage__5B8F64__aiguilles") :: any).surface, nil, "les volumes pleins gardent leur matériau")
+	local ids = serde.decode("json", fs.readFile("assets/textures_pbr/ids.json"))
+	local project = serde.decode("json", fs.readFile("default.project.json"))
+	local folder = project.tree.ReplicatedStorage.TreeSurfaces
+	for name, def in pairs(Materials.Surfaces) do
+		local node = folder[name]
+		H.ok(node ~= nil and node["$className"] == "SurfaceAppearance", name .. " : absente du projet")
+		H.eq(node["$properties"].AlphaMode, "Transparency", "les aiguilles sont découpées par l'alpha")
+		for prop, suffix in pairs({ ColorMap = "_albedo", NormalMap = "_normal", RoughnessMap = "_roughness" }) do
+			H.eq(node["$properties"][prop], "rbxassetid://" .. ids[def.texture .. suffix].id, name .. "." .. prop)
+		end
+	end
+	local loader = fs.readFile("src/ServerScriptService/Tracks/DecorLoader.luau")
+	H.ok(loader:find('FindFirstChild("TreeSurfaces")', 1, true) and loader:find("surface:Clone().Parent = p", 1, true), "clonage dans la pièce")
+	local forest = fs.readFile("src/StarterPlayer/StarterPlayerScripts/Forest/ForestClient.client.luau")
+	H.ok(forest:find("surface.Color", 1, true) ~= nil, "teinte par arbre")
+	H.ok(forest:find("RenderFidelity.Precise", 1, true) ~= nil, "le moteur ne simplifie pas les cartes (trous)")
+	-- la neige est dans la carte : aucune teinte ne doit la salir (>= 200) ni la colorer nettement
+	for i = 0, 3 do
+		local r, g, b = DecorMaterials.surfaceTint((i + 0.5) / 4, ((i * 7) % 4 + 0.5) / 4, Materials.ForestTint)
+		H.ok(math.min(r, g, b) >= 200 and math.max(r, g, b) <= 255 and math.max(r, g, b) - math.min(r, g, b) <= 16, ("teinte %d : %d %d %d"):format(i, r, g, b))
+	end
+end)
+
+H.test("conifères v5 : 4 pièces au plus, une seule transparente, pas plus de triangles que les volumes qu'ils remplacent", function()
+	local Parts = require("./data/model_parts")
+	local before = {
+		Tree_Spruce_A = 2484,
+		Tree_Spruce_A_LOD1 = 352,
+		Tree_Spruce_B = 2984,
+		Tree_Spruce_B_LOD1 = 444,
+		Tree_Spruce_D = 5909,
+		Tree_Spruce_D_LOD1 = 1631,
+		Tree_Spruce_D_LOD2 = 823,
+		Tree_Spruce_E = 3479,
+		Tree_Spruce_E_LOD1 = 1163,
+		Tree_Spruce_E_LOD2 = 599,
+		Tree_Spruce_F = 7665,
+		Tree_Spruce_F_LOD1 = 2051,
+		Tree_Spruce_F_LOD2 = 883,
+		Tree_Fir_A = 4217,
+		Tree_Fir_A_LOD1 = 1217,
+		Tree_Fir_A_LOD2 = 589,
+		Tree_Pine_A = 1094,
+		Tree_Pine_A_LOD1 = 270,
+		Tree_Pine_A_LOD2 = 270,
+		Sapling_Spruce = 1455,
+		Sapling_Spruce_LOD1 = 555,
+		Sapling_Spruce_LOD2 = 495,
+	}
+	for name, max in pairs(before) do
+		local cards, tris = 0, 0
+		for _, part in ipairs(Parts[name]) do
+			cards += if string.sub(part[1], 1, 9) == "Rameaux__" then 1 else 0
+			tris += part[5]
+		end
+		H.ok(#Parts[name] <= 4 and cards == 1, name .. " : " .. #Parts[name] .. " pièces")
+		H.ok(tris <= max and (string.sub(name, -5) ~= "_LOD2" or tris <= 300), name .. " : " .. tris .. " triangles")
+	end
 end)
 
 H.test("patine : rouges vifs du matériel désaturés et assombris, teinte conservée, signalisation de piste intacte", function()

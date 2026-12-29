@@ -6,11 +6,14 @@
 -- (bois, pierre, béton, métal de Roblox) reste, ce qui est déjà mieux qu'un plastique uni. Clé inconnue : nil (pièce inchangée).
 local DecorMaterials = {}
 
-export type Look = { material: string, variant: string?, color: { number }?, reflectance: number?, transparency: number? }
+-- `surface` : SurfaceAppearance à cloner dans la pièce (Config/Materials.Surfaces) ; si elle manque, matériau, variante et teinte servent de repli.
+export type Look = { material: string, variant: string?, color: { number }?, reflectance: number?, transparency: number?, surface: string? }
 
 local SNOW: Look = { material = "Snow" } -- prend la variante du terrain (Ski_Poudreuse) par l'override du matériau de base
 local BARK: Look = { material = "Wood", variant = "Ski_Ecorce" }
 local NEEDLES: Look = { material = "LeafyGrass", variant = "Ski_Aiguilles" }
+-- cartes de branches en alpha mapping (assets/fbx_v5) : couleur, transparence et neige viennent de la SurfaceAppearance
+local BRANCHES: Look = { material = "LeafyGrass", variant = "Ski_Aiguilles", surface = "Ski_Rameaux" }
 local OLDWOOD: Look = { material = "Wood", variant = "Ski_BoisVieux" }
 local SIDING: Look = { material = "WoodPlanks", variant = "Ski_Bardage" }
 local LOGS: Look = { material = "WoodPlanks", variant = "Ski_Rondins" }
@@ -39,6 +42,7 @@ set(ICE, { "glace" })
 set(ROCK, { "roche" })
 set(BARK, { "tronc", "branche", "branches", "rameau", "moignon", "souche", "sommet", "buche", "pilebois", "tige", "marque" })
 set(NEEDLES, { "feuillage", "feuillage2", "coeur", "cime", "aiguilles" })
+set(BRANCHES, { "rameaux" })
 set(OLDWOOD, {
 	"appui",
 	"balcon",
@@ -306,6 +310,13 @@ end
 function DecorMaterials.tintIndex(x: number, z: number, count: number): number
 	local h = math.sin(x * 12.9898 + z * 78.233) * 43758.5453
 	return math.floor((h - math.floor(h)) * count) % count
+end
+
+-- Teinte d'une SurfaceAppearance de branches : multiplie toute la carte, neige comprise. Même tirage que forestTint autour d'un blanc
+-- assombri (cfg.surfaceBase), amplitude réduite (cfg.surfaceSpread) pour que la neige reste blanche.
+function DecorMaterials.surfaceTint(u: number, v: number, cfg: any): (number, number, number)
+	local b = cfg.surfaceBase
+	return DecorMaterials.forestTint(b, b, b, u, v, { spread = cfg.surfaceSpread, warm = cfg.surfaceWarm })
 end
 
 -- Couleur d'une pièce de feuillage pour un élément de forêt : facteur de luminosité et glissement chaud/froid déterministes.

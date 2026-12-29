@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Génère le sous-arbre MaterialService de default.project.json (docs/REALISME.md).
+"""Génère MaterialService et ReplicatedStorage.TreeSurfaces dans default.project.json (docs/REALISME.md).
 
 Source : src/ReplicatedStorage/Config/Materials.luau (catalogue des variantes) et assets/textures_pbr/ids.json (ids des cartes
 téléversées par pbr_upload_ski.py). Les cartes d'une MaterialVariant ne sont pas scriptables en jeu (PluginSecurity) : seul le
@@ -47,15 +47,25 @@ def catalog():
     return out
 
 
+def asset(name):
+    e = json.loads(IDS.read_text()).get(name)
+    if not e or not e.get("id"):
+        sys.exit(f"carte non téléversée : {name} (relancer pbr_upload_ski.py)")
+    return f"rbxassetid://{e['id']}"
+
+
+def surfaces():
+    """SurfaceAppearance des branches (Materials.Surfaces) : même règle que les variantes, cartes portées par le fichier de place."""
+    block = re.search(r"^Materials\.Surfaces = \{\n(.*?)^\}", CATALOG.read_text(encoding="utf-8"), re.M | re.S)
+    node = {"$className": "Folder"}
+    for name, tex, alpha in re.findall(r'^\s*(Ski_\w+) = \{ texture = "(\w+)", alpha = "(\w+)" \},$', block.group(1), re.M):
+        node[name] = {"$className": "SurfaceAppearance", "$properties": {"AlphaMode": alpha, "ColorMap": asset(tex + "_albedo"), "NormalMap": asset(tex + "_normal"), "RoughnessMap": asset(tex + "_roughness")}}
+    if len(node) == 1:
+        sys.exit("Materials.Surfaces vide : format inattendu")
+    return node
+
+
 def tree():
-    ids = json.loads(IDS.read_text())
-
-    def asset(name):
-        e = ids.get(name)
-        if not e or not e.get("id"):
-            sys.exit(f"carte non téléversée : {name} (relancer pbr_upload_ski.py)")
-        return f"rbxassetid://{e['id']}"
-
     node = {"$className": "MaterialService"}
     for name, v in sorted(catalog().items()):
         props = {
@@ -74,13 +84,14 @@ def tree():
 
 def main():
     project = json.loads(PROJECT.read_text(encoding="utf-8"))
-    new = tree()
+    new, surf = tree(), surfaces()
     if "--check" in sys.argv:
-        if project["tree"].get("MaterialService") != new:
-            sys.exit("default.project.json : MaterialService pas à jour (python3 assets/src/gen_material_project.py)")
+        if project["tree"].get("MaterialService") != new or project["tree"]["ReplicatedStorage"].get("TreeSurfaces") != surf:
+            sys.exit("default.project.json : MaterialService ou TreeSurfaces pas à jour (python3 assets/src/gen_material_project.py)")
         print(f"MaterialService à jour : {len(new) - 1} variantes")
         return
     project["tree"]["MaterialService"] = new
+    project["tree"]["ReplicatedStorage"]["TreeSurfaces"] = surf
     PROJECT.write_text(json.dumps(project, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"MaterialService écrit : {len(new) - 1} variantes")
 
