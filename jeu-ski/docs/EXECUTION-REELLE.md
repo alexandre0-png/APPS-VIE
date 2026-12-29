@@ -53,6 +53,16 @@ L'émulateur reproduit maintenant ces trois lois (modèles réels en centimètre
 
 Non mesurable par ce moyen : la physique n'y avance pas (aucun `PreSimulation`), il n'y a ni client ni rendu.
 
+### Voir le monde réel sans Studio
+
+`export_monde` relève sur le serveur Roblox toutes les pièces du monde construit ; Blender en rend ensuite une image. C'est un contrôle
+de forme, d'échelle et de placement. La lumière, le post-traitement et les textures du moteur n'y sont pas.
+
+1. `REEL_VERSION=<n°> REEL_MAX=<caractères> python3 tools/roblox_reel.py tools/reel/export_monde.luau` → export texte.
+2. `lune run tools/monde_terrain.luau -- <x> <z> <rayon> <pas> <sortie>` → relief autour d'un point.
+3. `lune run tools/reel/aspects.luau -- aspects.json` → couleurs et matières des modèles.
+4. `python tools/reel/rendre_monde.py` (module `bpy`) → image.
+
 ## 1. Sémantiques Roblox où le code peut se tromper
 
 | Sémantique | Risque | Couvert par |

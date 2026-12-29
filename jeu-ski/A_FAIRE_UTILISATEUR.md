@@ -37,6 +37,10 @@ Expérience « jeu-neige » : univers **10785783231**, place **89525919353800**.
   Où : Creator Hub > Créations > jeu-neige > Audience > Questionnaire de maturité et de conformité. Répondre honnêtement : bataille de boules de neige sans violence réaliste, achats Robux cosmétiques et de confort, aucun objet aléatoire payant.
   C'est fait quand : la page affiche une classification (par exemple « Minimal » ou « Moyenne ») au lieu de « Non classé ».
 
+- [ ] **4bis. Conditions de Roblox pour un jeu ouvert à tous les âges (règles en vigueur depuis le 19 mai 2026).**
+  À avoir sur le compte ahmzk0 : contrôle d'âge fait, identité vérifiée, double authentification active, abonnement Roblox payant actif. Le jeu passe aussi une évaluation Roblox. Confirmer la liste exacte dans le Creator Hub au moment d'ouvrir : elle peut avoir changé.
+  C'est fait quand : le Creator Hub n'affiche plus aucun avertissement d'audience pour jeu-neige.
+
 - [ ] **5. Vérification d'identité, si Roblox la demande.**
   Où : roblox.com > Paramètres > Infos du compte > Vérifier mon âge ou mon identité, si le Creator Hub l'exige pour une étape (publication publique, ventes).
   C'est fait quand : le Creator Hub ne bloque plus l'étape concernée.

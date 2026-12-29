@@ -3,6 +3,25 @@
 État : code écrit, tests Lune verts, textures et ciels téléversés. **Rien n'a tourné dans Studio.** Les rendus cités sont des rendus
 hors moteur (numpy, Blender) ; ils ne prouvent pas l'aspect en jeu.
 
+## 0. Les 12 techniques demandées et leur équivalent Roblox (2026-12-29)
+
+| # | Technique | Dans le jeu | État |
+|---|---|---|---|
+| 1 | Matériaux PBR | 23 `MaterialVariant` (albédo, normale, rugosité, métal), modèles, terrain et pièces simples (`Config/Terrain.PartVariants`) | fait |
+| 2 | Normal mapping | carte normale de chaque variante ; rameaux des sapins | fait |
+| 3 | Alpha mapping | rameaux de sapins découpés par la transparence de leur texture (`SurfaceAppearance`) | voir section « Sapins » |
+| 4 | Shadow mapping | éclairage Future, ombre portée par une seule pièce par modèle | fait |
+| 5 | Éclairage par image | ciels cubemap par ambiance, reflets d'environnement du moteur (`EnvironmentSpecularScale`) | fait |
+| 6 | Matériaux émissifs | fenêtres, lampadaires, guirlandes allumés la nuit seulement | fait |
+| 7 | Réflexions planaires | **aucun équivalent connu dans Roblox** : la glace, la patinoire et les vitres reflètent le ciel (`Reflectance`), pas les bâtiments | limite du moteur |
+| 8 | Particules | neige, fumée, gerbes de ski, avalanche, feu (textures dédiées) | fait |
+| 9 | Vernis | coque laquée des skis, planches et casques, carrosseries (`Ski_Peinture` + `Reflectance`) | approché : pas de couche de vernis séparée dans Roblox |
+| 10 | Lumière volumétrique | `SunRays` + `Atmosphere` (brume, halo) par ambiance | approché : pas de vrai volume |
+| 11 | Textures photoréalistes | cartes 1024², tuiles calées en studs | fait |
+| 12 | Effets sonores | 35 sons (glisse, vent, remontées, village, bataille) | fait |
+
+« Fait » = présent dans le jeu et contrôlé hors Studio. L'image rendue par Roblox n'a pas été vue.
+
 ## 1. Diagnostic : ce qui faisait « jouet »
 
 | # | Cause | Mesure | Poids visuel |

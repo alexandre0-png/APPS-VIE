@@ -23,13 +23,14 @@ for _, m in ipairs(DecorModels.Models) do
 	byName[m.name] = m
 	for i = 1, 3 do
 		-- personnage ≈ 5 studs : aucun décor sous 0,5 stud ; rien au-delà de 120 studs (un bâtiment max 60)
-		if not (m.size[i] >= 0.5 and m.size[i] <= 120) then
+		-- équipement porté (masque, bâton…) : pièces fines, au moins 0,05 stud
+		if not (m.size[i] >= (if m.group == "equip" then 0.05 else 0.5) and m.size[i] <= 120) then
 			sizesOk = false
 		end
 	end
 end
 check("noms de modèles uniques", unique)
-check("tailles en studs plausibles (0,5 à 120)", sizesOk)
+check("tailles en studs plausibles (0,5 à 120 ; équipement dès 0,05)", sizesOk)
 check("limite de 40 pièces par modèle", DecorModels.MaxParts == 40)
 check("motif Nom__RRGGBB accepte Snow_Roof__EEF2F6", string.match("Snow_Roof__EEF2F6", DecorModels.PartNamePattern) ~= nil)
 check("motif Nom__RRGGBB refuse un nom sans couleur", string.match("Snow_Roof", DecorModels.PartNamePattern) == nil)

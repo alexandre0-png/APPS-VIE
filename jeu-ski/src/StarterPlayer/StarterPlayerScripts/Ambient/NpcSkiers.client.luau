@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AmbientKit = require(Shared:WaitForChild("AmbientKit")) :: any
 local Probe = require(Shared:WaitForChild("PerfProbe")) :: any
 local NpcSkierKit = require(Shared:WaitForChild("NpcSkierKit")) :: any
+local GearDress = require(Shared:WaitForChild("GearDress")) :: any
 local TrackKit = require(Shared:WaitForChild("TrackKit")) :: any
 local TrackPrep = require(Shared:WaitForChild("TrackPrep")) :: any
 local Tracks = require(Config:WaitForChild("Tracks")) :: any
@@ -46,7 +47,7 @@ folder.Name = "NpcSkiersLocal"
 folder:SetAttribute("Planned", #defs) -- lu par World/WorldAuditClient (définitions planifiées)
 folder.Parent = Workspace
 
-type Skier = { def: any, model: Model, parts: { BasePart }, trails: { Trail }, skis: { BasePart }, doll: any? }
+type Skier = { def: any, model: Model, parts: { BasePart }, trails: { Trail }, skis: { BasePart }, doll: any?, head: any, gear: { any } }
 local alive: { [string]: Skier } = {}
 local currentSet: { [string]: boolean } = {}
 
@@ -91,6 +92,17 @@ local function build(def: any, withTrails: boolean, rigged: boolean): Skier
 	end
 	local skiL = newPart(model, "SkiL", Vector3.new(0.35, 0.2, 4.4), Color3.fromRGB(35, 35, 40), Enum.Material.Plastic, nil)
 	local skiR = newPart(model, "SkiR", Vector3.new(0.35, 0.2, 4.4), Color3.fromRGB(35, 35, 40), Enum.Material.Plastic, nil)
+	-- figurants proches : mêmes skis, casque et masque que les joueurs (les pavés de ski restent le support invisible des traces)
+	local head: any, gear = nil, {}
+	if doll then
+		head = GearDress.headgear(model, suit)
+		for i, ski in ipairs({ skiL, skiR }) do
+			gear[i] = GearDress.pieces("Equip_Ski", model, CFrame.identity, suit)
+			if #gear[i] > 0 then
+				ski.Transparency = 1
+			end
+		end
+	end
 	model.PrimaryPart = body
 	local trails: { Trail } = {}
 	if withTrails then
@@ -117,13 +129,18 @@ local function build(def: any, withTrails: boolean, rigged: boolean): Skier
 			table.insert(parts, d)
 		end
 	end
-	return { def = def, model = model, parts = parts, trails = trails, skis = { skiL, skiR }, doll = doll }
+	return { def = def, model = model, parts = parts, trails = trails, skis = { skiL, skiR }, doll = doll, head = head, gear = gear }
 end
 
 local function setFade(sk: Skier, fade: number)
 	local tr = 1 - fade
 	for _, p in ipairs(sk.parts) do
 		p.Transparency = tr
+	end
+	for i, ski in ipairs(sk.skis) do
+		if sk.gear[i] and #sk.gear[i] > 0 then
+			ski.Transparency = 1
+		end
 	end
 end
 
@@ -153,6 +170,12 @@ local function place(sk: Skier, st: any, dt: number)
 	end
 	sk.skis[1].CFrame = base * CFrame.new(-0.55, 0.1, 0)
 	sk.skis[2].CFrame = base * CFrame.new(0.55, 0.1, 0)
+	for i, pieces in ipairs(sk.gear) do
+		GearDress.follow(pieces, sk.skis[i].CFrame)
+	end
+	if sk.head then
+		GearDress.follow(sk.head, sk.doll.parts[GearDress.HEAD].CFrame)
+	end
 end
 
 -- Sélection : distance caméra des figurants actifs, plafond selon l'échelle d'effets.
