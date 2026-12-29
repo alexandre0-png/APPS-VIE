@@ -91,7 +91,7 @@ AvatarLook.TrailRate = { common = 6, uncommon = 8, rare = 10, epic = 12, legenda
 AvatarLook.TrailMaxRate = 14
 
 -- Retour : { tints = { torso?, arms?, legs?, hands?, feet?, vehicle? : rgb },
---            parts = { { name, attach, shape, size, offset, offsetR6?, rgb } },
+--            parts = { { name, model, attach, shape, size, offset, offsetR6?, rgb } } (model : Config/Equipment ; shape et size : pavé de secours),
 --            trail = { rgb, rate }? }
 -- rig : "R15" (défaut) | "R6" ; en R6 il n'y a pas de pied séparé : les chaussures deviennent deux petites pièces.
 -- Le budget MaxParts s'applique par GROUPES de pièces (une paire n'est jamais coupée en deux), par ordre de priorité.
@@ -136,42 +136,42 @@ function AvatarLook.compute(items, colorsCfg, equipped, colors, discipline: stri
 	end
 	local helmetColor = paletteRgb(colorsCfg, colors.helmet) or AvatarLook.itemTint(item("helmet"))
 	if helmetColor then
-		group({ name = "Casque", attach = "Head", shape = "Block", size = { 1.3, 0.55, 1.3 }, offset = { 0, 0.55, 0 }, rgb = helmetColor })
+		group({ name = "Casque", model = "Equip_Casque", attach = "Head", shape = "Block", size = { 1.3, 0.55, 1.3 }, offset = { 0, 0.55, 0 }, rgb = helmetColor })
 	end
 	local goggles = AvatarLook.itemTint(item("goggles"))
 	if goggles then
-		group({ name = "Masque", attach = "Head", shape = "Block", size = { 1.25, 0.3, 0.2 }, offset = { 0, 0.05, -0.62 }, rgb = goggles })
+		group({ name = "Masque", model = "Equip_Masque", attach = "Head", shape = "Block", size = { 1.25, 0.3, 0.2 }, offset = { 0, 0.05, -0.62 }, rgb = goggles })
 	end
 	local bag = AvatarLook.itemTint(item("bag"))
 	if bag then
-		group({ name = "Sac", attach = "Torso", shape = "Block", size = { 1.2, 1.4, 0.6 }, offset = { 0, 0.1, 0.75 }, rgb = bag })
+		group({ name = "Sac", model = "Equip_Sac", attach = "Torso", shape = "Block", size = { 1.2, 1.4, 0.6 }, offset = { 0, 0.1, 0.75 }, rgb = bag })
 	end
 	if not board then
 		local poles = AvatarLook.itemTint(item("poles"))
 		if poles then
 			group(
-				{ name = "BatonG", attach = "LeftHand", shape = "Block", size = { 0.15, 3.2, 0.15 }, offset = { 0, -0.5, 0 }, rgb = poles },
-				{ name = "BatonD", attach = "RightHand", shape = "Block", size = { 0.15, 3.2, 0.15 }, offset = { 0, -0.5, 0 }, rgb = poles }
+				{ name = "BatonG", model = "Equip_Baton", attach = "LeftHand", shape = "Block", size = { 0.15, 3.2, 0.15 }, offset = { 0, -0.5, 0 }, rgb = poles },
+				{ name = "BatonD", model = "Equip_Baton", attach = "RightHand", shape = "Block", size = { 0.15, 3.2, 0.15 }, offset = { 0, -0.5, 0 }, rgb = poles }
 			)
 		end
 	end
 	local accessory = AvatarLook.itemTint(item("accessory"))
 	if accessory then
-		group({ name = "Accessoire", attach = "Torso", shape = "Block", size = { 1.1, 0.35, 0.9 }, offset = { 0, 0.95, 0 }, rgb = accessory })
+		group({ name = "Accessoire", model = "Equip_Cou", attach = "Torso", shape = "Block", size = { 1.1, 0.35, 0.9 }, offset = { 0, 0.95, 0 }, rgb = accessory })
 	end
 	-- Fixations : une plaque sous chaque pied (skis ou planche selon la discipline)
 	local bindings = AvatarLook.itemTint(item(if board then "bindings_board" else "bindings_ski"))
 	if bindings then
 		group(
-			{ name = "FixationG", attach = "LeftFoot", shape = "Block", size = { 0.9, 0.18, 1.1 }, offset = { 0, -0.2, 0 }, offsetR6 = { 0, -0.95, 0 }, rgb = bindings },
-			{ name = "FixationD", attach = "RightFoot", shape = "Block", size = { 0.9, 0.18, 1.1 }, offset = { 0, -0.2, 0 }, offsetR6 = { 0, -0.95, 0 }, rgb = bindings }
+			{ name = "FixationG", model = "Equip_Fixation", attach = "LeftFoot", shape = "Block", size = { 0.9, 0.18, 1.1 }, offset = { 0, -0.2, 0 }, offsetR6 = { 0, -0.95, 0 }, rgb = bindings },
+			{ name = "FixationD", model = "Equip_Fixation", attach = "RightFoot", shape = "Block", size = { 0.9, 0.18, 1.1 }, offset = { 0, -0.2, 0 }, offsetR6 = { 0, -0.95, 0 }, rgb = bindings }
 		)
 	end
 	-- Chaussures en R6 (pas de pied à teinter) : deux petits blocs à la base des jambes
 	if boots and r6 then
 		group(
-			{ name = "BotteG", attach = "LeftFoot", shape = "Block", size = { 1.05, 0.55, 1.15 }, offset = { 0, -0.7, 0 }, offsetR6 = { 0, -0.7, 0 }, rgb = boots },
-			{ name = "BotteD", attach = "RightFoot", shape = "Block", size = { 1.05, 0.55, 1.15 }, offset = { 0, -0.7, 0 }, offsetR6 = { 0, -0.7, 0 }, rgb = boots }
+			{ name = "BotteG", model = "Equip_Botte", attach = "LeftFoot", shape = "Block", size = { 1.05, 0.55, 1.15 }, offset = { 0, -0.7, 0 }, offsetR6 = { 0, -0.7, 0 }, rgb = boots },
+			{ name = "BotteD", model = "Equip_Botte", attach = "RightFoot", shape = "Block", size = { 1.05, 0.55, 1.15 }, offset = { 0, -0.7, 0 }, offsetR6 = { 0, -0.7, 0 }, rgb = boots }
 		)
 	end
 	for _, g in groups do

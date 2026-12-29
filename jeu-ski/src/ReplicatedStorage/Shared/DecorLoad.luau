@@ -20,6 +20,7 @@ local PRIORITY = {
 	"Gondola_",
 	"Chair_",
 	"Carpet_",
+	"Equip_", -- équipement du joueur : toujours au premier plan
 	"Dragline_",
 	"Pylon_Lift_A",
 	"Pylon_Lift_B",

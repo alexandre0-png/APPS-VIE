@@ -508,5 +508,59 @@
   "err": null,
   "src": "fbx_v3",
   "prev": "81848516948066"
+ },
+ "Equip_Baton": {
+  "id": "130400542220072",
+  "mod": "Approved",
+  "err": null,
+  "src": "fbx_equip"
+ },
+ "Equip_Botte": {
+  "id": "86587135481850",
+  "mod": "Approved",
+  "err": null,
+  "src": "fbx_equip"
+ },
+ "Equip_Cou": {
+  "id": "95451102021804",
+  "mod": "Approved",
+  "err": null,
+  "src": "fbx_equip"
+ },
+ "Equip_Fixation": {
+  "id": "116483999205334",
+  "mod": "Approved",
+  "err": null,
+  "src": "fbx_equip"
+ },
+ "Equip_Masque": {
+  "id": "72955440676718",
+  "mod": "Approved",
+  "err": null,
+  "src": "fbx_equip"
+ },
+ "Equip_Sac": {
+  "id": "140049573831360",
+  "mod": "Approved",
+  "err": null,
+  "src": "fbx_equip"
+ },
+ "Equip_Ski": {
+  "id": "132288455979667",
+  "mod": "Approved",
+  "err": null,
+  "src": "fbx_equip"
+ },
+ "Equip_Snowboard": {
+  "id": "87967579370020",
+  "mod": "Approved",
+  "err": null,
+  "src": "fbx_equip"
+ },
+ "Equip_Casque": {
+  "id": "101201217420452",
+  "mod": "Approved",
+  "err": null,
+  "src": "fbx_equip"
  }
 }

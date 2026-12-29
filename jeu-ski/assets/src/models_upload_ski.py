@@ -7,7 +7,7 @@ def curl(a): return subprocess.run(["curl", "-sS", "-H", "x-api-key: proxy"] + a
 files = {f[:-4]: os.path.join(A, "fbx", f) for f in os.listdir(os.path.join(A, "fbx")) if f.endswith(".fbx")}
 files.update({f[:-4]: os.path.join(A, "fbx_v2", f) for f in os.listdir(os.path.join(A, "fbx_v2")) if f.endswith(".fbx")})
 src = {}
-for d in ("fbx_v3", "fbx_v4"):
+for d in ("fbx_v3", "fbx_v4", "fbx_equip"):
     if os.path.isdir(os.path.join(A, d)):
         for f in os.listdir(os.path.join(A, d)):
             if f.endswith(".fbx"): files[f[:-4]] = os.path.join(A, d, f); src[f[:-4]] = d
