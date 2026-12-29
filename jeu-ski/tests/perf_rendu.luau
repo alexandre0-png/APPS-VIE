@@ -546,9 +546,11 @@ H.test("adaptation : décor d'abord, ombres et post-effets en dernier ; remonté
 		return table.concat(log, " ")
 	end
 	local state = PerfKit.newAuto(PerfBudget.Auto, 4)
-	H.eq(run(state, 120, 15), "down43 down42 down41 down31 down21 down11")
+	-- premier cran : forêt allégée au même niveau (44 : ni la qualité ni le décor ne baissent encore)
+	H.eq(run(state, 120, 15), "down44 down43 down42 down41 down31 down21 down11")
 	-- 34 fps suffisent maintenant à remonter (seuil 33, avant 40) : qualité générale d'abord, puis décor
-	H.eq(run(state, 460, 34), "up21 up31 up41 up42 up43 up44")
+	H.eq(run(state, 520, 34), "up21 up31 up41 up42 up43 up44 up44")
+	H.ok(not state.soft, "forêt complète revenue en dernier")
 	-- le joueur choisit la qualité 4 sur une machine lente : 60 s sans aucune baisse, puis l'adaptation reprend
 	state = PerfKit.newAuto(PerfBudget.Auto, 2)
 	run(state, 60, 15)
@@ -556,9 +558,10 @@ H.test("adaptation : décor d'abord, ombres et post-effets en dernier ; remonté
 	PerfKit.autoSetBase(state, 4)
 	H.ok(state.cap == 4 and state.decor == 4, "limites levées")
 	H.eq(run(state, 58, 15), "", "aucune baisse juste après un choix manuel")
-	H.eq(run(state, 5, 15), "down43")
+	H.eq(run(state, 5, 15), "down44")
+	H.ok(state.soft)
 	PerfKit.autoSetBase(state, 1)
-	H.ok(state.cap == 1 and state.decor == 1, "baisser est immédiat")
+	H.ok(state.cap == 1 and state.decor == 1 and not state.soft, "baisser est immédiat")
 	H.eq(PerfKit.decorQuality(3, 2, 3), 2)
 	H.eq(PerfKit.decorQuality(2, 4, 3), 2, "jamais au-dessus de la qualité effective")
 	H.eq(PerfKit.decorQuality(nil, nil, 3), 3)

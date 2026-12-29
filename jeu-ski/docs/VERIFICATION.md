@@ -148,7 +148,7 @@ Mutations du tour 3 (3 détectées) : filtre remis dans la racine, bascule visue
 ### Phase finale (2026-12-28)
 Quatre audits (nouveau joueur, fluidité, économie, textes), quatre lots de corrections, deux contre-revues indépendantes : 0 défaut critique ou élevé restant. Parcours du débutant rejouable (`tools/emu/campaigns/debut.luau`), objectifs faisables seul vérifiés sur 60 jours (`tests/solo_objectives.luau`), rendu client compté avant / après (`tests/perf_rendu.luau`, `docs/PERF.md`).
 **Exécuté** : 158 contrôles sur l'état publié ; 21 campagnes sur l'état réuni (166 OK, 1 KO corrigé), puis 8 campagnes rejouées sur l'état publié (r6, debut, peripheriques, remontees, pistes_1, decor, saison, vie : 65 OK).
-**Accepté** : première baisse automatique du décor (3 vers 2) = environ deux tiers des arbres en moins ; défi du jour bleu hors de portée sous le niveau 5 ; missions hebdomadaires renouvelées une fois à la bascule jeudi vers lundi.
+**Accepté** : première baisse automatique du décor (3 vers 2) = environ deux tiers des arbres en moins (corrigé le 2026-12-29 : palier allégé) ; défi du jour bleu hors de portée sous le niveau 5 ; missions hebdomadaires renouvelées une fois à la bascule jeudi vers lundi.
 **NON vérifié (Studio requis)** : images par seconde, rendu, sensation.
 
 ### Vrais serveurs Roblox (2026-12-29)
@@ -159,3 +159,8 @@ Prix régionaux lus côté client et garde serveur adaptée, `TextChatService`, 
 **Choix** : `StreamingIntegrityMode` reste à sa valeur par défaut. À 125 studs/s, les 256 studs garantis représentent 2 s d'avance : un réseau mobile lent suffirait à déclencher une pause en pleine descente, chrono serveur en marche. Le chargement préalable couvre le vrai cas à risque (téléportation).
 **Tests** : `tests/moteur_2026.luau`, compléments dans `controllers`, `freestyle`, `glisse_client_start`, `boutique_ui`, `receipts`, `purchase_authority`.
 **NON vérifié (Studio ou appareil requis)** : prix régional réel d'un compte, vibration d'un vrai téléphone, durée réelle de `RequestStreamAroundAsync`, valeurs réelles des nouveaux budgets.
+### Accès à pied et premier cran de qualité (2026-12-29)
+Avant, chaque piste traversée à pied dressait une bordure de 3 studs et un talus de 9 à 11 studs. Sentiers `open` (`Config/World.paths`) : `docs/INTERFACES.md`. Pire inclinaison du trajet le plus doux possible (maille de 4 studs), avant → après : village → tapis 34° → 8° ; haut du tapis → départ du Petit Pas 18° → 7° ; village → téléski des Écureuils 44° → 7° ; haut des Mélèzes → Cime et Mélèze Doré 50° → 9°, Panorama 52° → 9°.
+**Exécuté** sous Lune : `tests/acces_pied.luau`, `tests/perf_palier.luau`, contrôle complet, campagnes `remontees` et `debut`.
+**NON vérifié** : vrai serveur Roblox (relancer `tools/reel/monde.luau` et `chemins.luau` sur une version enregistrée), aspect des ouvertures dans les talus, effet du palier sur les images par seconde.
+**Défaut connu, antérieur** : au village, le talus des pistes Retour et Vallée entre dans l'emprise de 11 bâtiments (jusqu'à 11 studs de neige dans l'office, la location, la garderie et trois chalets). Non corrigé ici.

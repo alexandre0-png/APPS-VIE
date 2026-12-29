@@ -193,7 +193,7 @@ Constats de l'audit du 2026-12-28, comptés sur les plans du jeu et les FBX livr
 
 ### Adaptation automatique (remplace les règles du 2026-12-18)
 - La mesure commence quand le terrain est prêt, l'écran de chargement fermé, tous les modèles traités (attribut `Loaded` de `ReplicatedStorage.DecorModels`) et 2 s sans nouveau modèle, ou au bout de 150 s ; puis 15 s de plus. Avant : 15 s après le lancement, donc en plein chargement.
-- Ordre des baisses : décor (`Ski_DecorCap` : forêt, porteurs, pylônes, traces, canons) cran par cran jusqu'à 1, puis seulement la qualité générale (`Ski_AutoCap` : ombres du soleil, post-effets). Réglage 3 : 3/3, 3/2, 3/1, 2/1, 1/1.
+- Ordre des baisses (depuis le palier du 2026-12-29) : forêt allégée au même niveau (`Ski_DecorSoft`, `PerfBudget.ForestSoft`), puis décor (`Ski_DecorCap` : forêt, porteurs, pylônes, traces, canons) cran par cran jusqu'à 1, puis seulement la qualité générale (`Ski_AutoCap` : ombres du soleil, post-effets). Réglage 3 : 3/3, 3/3 allégé, 3/2, 3/1, 2/1, 1/1. La remontée repasse par le palier.
 - Remontée à p10 ≥ 33 (avant 40), qualité générale d'abord. Le blocage (60 s) double quand une baisse annule une remontée.
 - Le joueur change son réglage : limites levées ou abaissées tout de suite, puis aucune baisse automatique pendant 60 s.
 - `UserInputService.WindowFocused` était lu comme une propriété alors que c'est un événement : la pause « fenêtre inactive » ne fonctionnait pas. Corrigé.
@@ -206,5 +206,20 @@ puis une ligne de résumé triée du plus coûteux au moins coûteux. `ms` = tem
 
 ### Non fait / non vérifié
 - Rien n'a été mesuré ni vu dans Studio : gain réel, aspect des échanges de LOD, raccord des segments de tapis, teinte opaque des traces, effet de l'ombre retirée.
-- La baisse du décor de 3 à 2 retire environ deux tiers des arbres (densité 0,5 et rayon 450) : c'est le profil existant de la qualité 2, inchangé.
+- Le passage de la qualité 3 à la 2 retire environ deux tiers des arbres (densité 0,5 et rayon 450) : profil inchangé, mais ce n'est plus le premier cran (section suivante).
 - `TrackKit.project` reste la fonction la plus appelée par le terrain et la forêt : `--!native` y serait utile (fichier non touché dans ce lot).
+
+## Premier cran de baisse adouci (2026-12-29) — CALCULÉ, rien mesuré en Studio
+
+`lune run tools/perf_forest_estimate.luau` et `tests/perf_palier.luau`, moyenne de six positions, rayon appliqué strictement (en jeu, les blocs déjà posés ne sont retirés qu'un bloc plus loin : la perte réelle d'arbres est plus faible).
+
+| Qualité (PC) | Arbres | Éléments | Triangles |
+|---|---|---|---|
+| 3 (défaut) | 309 | 431 | 241 k |
+| **3 allégé (nouveau premier cran)** | **248 (−20 %)** | 284 | **152 k (−37 %)** |
+| 2 (premier cran avant, deuxième maintenant) | 92 (−70 %) | 130 | 74 k |
+| 1 | 21 | 32 | 18 k |
+
+- Ce que le palier économise : variantes `_LOD1` / `_LOD2` à 35 / 70 studs (80 / 130), 12 arbres complets au plus (50), aucune ombre d'arbre, sous-bois éclairci (`under`), rayon 530 (600). Mêmes arbres : la densité ne bouge pas.
+- Qualité 4 : −19 % d'arbres, −31 % de triangles. Qualité 2 : −16 % et −28 %. Mobile : −16 % et −28 % en qualité 2 (défaut mobile).
+- Qualités 1 et 2 : plafonds strictement inchangés. Contrepartie : 10 s de plus avant d'y arriver sur une machine très lente ; le deuxième cran (3 allégé → 2) retire encore 63 % des arbres restants.

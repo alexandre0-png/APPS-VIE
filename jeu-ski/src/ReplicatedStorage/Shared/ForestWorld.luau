@@ -1,6 +1,6 @@
 --!strict
 -- ForestWorld : le monde vu par la forêt (Shared/ForestPlan) : hauteur du terrain (champ composite WorldField) et dégagement
--- (distance au plus proche obstacle : zone jouable des pistes, couloirs de remontée, village, plateaux et arène).
+-- (distance au plus proche obstacle : zone jouable des pistes, couloirs de remontée, sentiers, village, plateaux et arène).
 -- Module PUR (les bibliothèques sont passées en paramètre) : identique sous Lune (tests) et dans le jeu (client ForestClient).
 local ForestWorld = {}
 
@@ -64,6 +64,16 @@ function ForestWorld.env(libs: any, includeDev: boolean, yieldFn: (() -> ())?): 
 			local n = math.max(1, math.ceil(math.sqrt(dx * dx + dz * dz) / 8))
 			for i = 0, n do
 				put(l.bottom.x + dx * i / n, l.bottom.z + dz * i / n, libs.World.corridor.halfWidth, true)
+			end
+		end
+	end
+	for _, path in ipairs(libs.World.paths) do -- aucun arbre sur un sentier
+		for i = 2, #path.points do
+			local p, q = path.points[i - 1], path.points[i]
+			local dx, dz = q.x - p.x, q.z - p.z
+			local n = math.max(1, math.ceil(math.sqrt(dx * dx + dz * dz) / 8))
+			for k = 0, n do
+				put(p.x + dx * k / n, p.z + dz * k / n, path.halfWidth, false)
 			end
 		end
 	end

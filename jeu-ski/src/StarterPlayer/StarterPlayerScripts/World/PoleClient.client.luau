@@ -16,6 +16,7 @@ local TrackPrep = require(Shared:WaitForChild("TrackPrep")) :: any
 local DecorFit = require(Shared:WaitForChild("DecorFit")) :: any
 local Tracks = require(Config:WaitForChild("Tracks")) :: any
 local WorldLife = require(Config:WaitForChild("WorldLife")) :: any
+local World = require(Config:WaitForChild("World")) :: any
 local DecorModels = require(Config:WaitForChild("DecorModels")) :: any
 local PerfBudget = require(Config:WaitForChild("PerfBudget")) :: any
 local PerfKit = require(Shared:WaitForChild("PerfKit")) :: any
@@ -80,7 +81,13 @@ for _, def in ipairs(Tracks.list(false)) do
 		})
 	end
 end
-local items = PoleKit.plan(trackInfo, { spacing = cfg.spacing, edgeSpacing = cfg.edgeSpacing })
+local items = {}
+for _, it in ipairs(PoleKit.plan(trackInfo, { spacing = cfg.spacing, edgeSpacing = cfg.edgeSpacing })) do
+	local w = TrackKit.worldPoint(preps[it.trackId], it.s, it.lateral)
+	if it.kind ~= "limit" or PoleKit.clearOfPaths(World.paths, w.x, w.z) then -- les piquets de bord, sur le damé, ne bougent pas
+		table.insert(items, it)
+	end
+end
 local itemById: { [string]: any } = {}
 for _, it in ipairs(items) do
 	itemById[it.id] = it

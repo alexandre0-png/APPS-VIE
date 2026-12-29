@@ -270,7 +270,16 @@ end
 for _, path in ipairs(World.paths) do
 	local a, b = path.points[1], path.points[#path.points]
 	local na, nb = areaAt(a.x, a.z, a.y), areaAt(b.x, b.z, b.y)
-	check(path.id .. " : extrémités posées sur des plateaux (même altitude)", na ~= nil and nb ~= nil)
+	-- un sentier `open` peut aussi partir du damé d'une piste, à sa hauteur
+	local function onPiste(p: any): boolean
+		for id, prep in pairs(preps) do
+			if id ~= "piste_test" and TrackKit.project(prep, p.x, p.z).dist <= prep.track.bounds.pisteHalfWidth and math.abs(TrackKit.heightAt(prep, p.x, p.z) - p.y) <= 1.5 then
+				return true
+			end
+		end
+		return false
+	end
+	check(path.id .. " : extrémités posées sur des plateaux (même altitude)", (na ~= nil or (path.open and onPiste(a))) and (nb ~= nil or (path.open and onPiste(b))))
 	check(path.id .. " : pente praticable (<= 0,2)", maxSlope(path.points) <= 0.2)
 	if na and nb then
 		union(na, nb)
@@ -289,7 +298,8 @@ for _, path in ipairs(World.paths) do
 		end
 	end
 	check(path.id .. " : sol du sentier à hauteur de la ligne", groundOk)
-	-- le sentier ne traverse aucune piste (zone jouable +10 de marge)
+	-- le sentier ne traverse aucune piste (zone jouable +10 de marge), sauf s'il est `open` : damé intact et hors descente chronométrée,
+	-- vérifié point par point dans tests/acces_pied.luau
 	local crosses = false
 	for _, t in ipairs(tracks) do
 		if t.id ~= "piste_test" then
@@ -300,7 +310,7 @@ for _, path in ipairs(World.paths) do
 			end
 		end
 	end
-	check(path.id .. " : ne traverse aucune piste", not crosses)
+	check(path.id .. " : ne traverse aucune piste", path.open or not crosses)
 end
 -- Graphe d'accès : marche (sentiers, retour praticable), ski (départ → arrivée des pistes), remontées (bas → haut).
 -- Du village on atteint toutes les zones jouables ET chaque zone ramène au village (aucun cul-de-sac).
