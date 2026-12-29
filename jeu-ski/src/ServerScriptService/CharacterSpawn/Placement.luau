@@ -25,6 +25,9 @@ function Placement.target(): Vector3
 	return Vector3.new(p.x, p.y + LIFT, p.z)
 end
 
+-- Personnages dont le placement attend le chargement du village : un second appel laisserait la racine ancrée (il lirait l'ancrage du premier).
+local pending: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
 -- Replace le joueur au village s'il n'y est pas (ou s'il est tombé sous le plateau). Retourne true si déplacé.
 function Placement.place(player: Player, antiExploit: any?): boolean
 	local character = player.Character
@@ -42,12 +45,17 @@ function Placement.place(player: Player, antiExploit: any?): boolean
 	local cf = CFrame.new(Placement.target())
 	-- Le village est chargé chez le client AVANT le déplacement (sinon il y arrive au-dessus d'un sol absent). Le personnage est
 	-- immobilisé pendant ce temps : apparu dans le vide, il tomberait sous le plancher de destruction. Fil propre au joueur.
+	if pending[character] then
+		return false
+	end
+	pending[character] = true
 	local wasAnchored = root.Anchored
 	root.Anchored = true
 	pcall(function()
 		player:RequestStreamAroundAsync(cf.Position, STREAM_TIMEOUT)
 	end)
 	root.Anchored = wasAnchored
+	pending[character] = nil
 	if player.Parent == nil or player.Character ~= character or root.Parent == nil then
 		return false -- parti ou réapparu pendant le chargement : la nouvelle apparition a son propre placement
 	end

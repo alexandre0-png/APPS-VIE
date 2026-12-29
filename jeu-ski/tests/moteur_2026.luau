@@ -528,6 +528,18 @@ H.test("apparition au village : chargement demandé avant le déplacement, perso
 	H.eq(P.place(player, ae), false)
 	H.eq(#log, 1, "réapparu pendant l'attente : aucun déplacement")
 	H.eq(root.Anchored, false)
+	-- second placement demandé pendant l'attente du premier : ignoré, et la racine n'est pas laissée ancrée
+	swap = false
+	player.Character = character
+	local nested
+	local stream = player.RequestStreamAroundAsync
+	function player:RequestStreamAroundAsync(pos)
+		self.RequestStreamAroundAsync = stream
+		nested = P.place(self, ae)
+	end
+	H.eq(P.place(player, ae), true)
+	H.eq(nested, false)
+	H.eq(root.Anchored, false)
 end)
 
 ---------------------------------------------------------------------------------------------------- 6. Budgets
