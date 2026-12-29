@@ -23,7 +23,8 @@ for _, m in ipairs(DecorModels.Models) do
 	byName[m.name] = m
 	for i = 1, 3 do
 		-- personnage ≈ 5 studs : aucun décor sous 0,5 stud ; rien au-delà de 120 studs (un bâtiment max 60)
-		if not (m.size[i] >= 0.5 and m.size[i] <= 120) then
+		-- (équipement porté par le joueur, groupe « equip » : à partir de 0,1 stud)
+		if not (m.size[i] >= (if m.group == "equip" then 0.1 else 0.5) and m.size[i] <= 120) then
 			sizesOk = false
 		end
 	end

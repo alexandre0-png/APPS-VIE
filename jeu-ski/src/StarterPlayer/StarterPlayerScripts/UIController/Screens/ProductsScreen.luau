@@ -20,6 +20,7 @@ local HistoryModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChi
 local Locale = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Locale"))
 local ProductsModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("ProductsModel"))
 local ShopModel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UI"):WaitForChild("ShopModel"))
+local PoleGrip = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PoleGrip")) :: any
 local Net = require(script.Parent.Parent.Net)
 local State = require(script.Parent.Parent.State)
 local Theme = require(script.Parent.Parent.Theme)
@@ -142,6 +143,8 @@ local function buildViewport(host: Instance, ctx): (() -> ())?
 	for _, d in clone:GetDescendants() do
 		if d:IsA("LuaSourceContainer") then
 			d:Destroy() -- aucun script du personnage ne tourne dans l'aperçu
+		elseif d:IsA("Weld") and typeof(d:GetAttribute(PoleGrip.RestAttribute)) == "CFrame" then
+			d.C0 = d:GetAttribute(PoleGrip.RestAttribute) -- bâton : tenue fixe, faite pour la pose de l'aperçu
 		end
 	end
 	local humanoid = clone:FindFirstChildOfClass("Humanoid")

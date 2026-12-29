@@ -147,7 +147,7 @@ function AvatarRenderer.render(player: Player)
 		if to then
 			local off = if R6_ATTACH[to.Name] and spec.offsetR6 then spec.offsetR6 else spec.offset
 			local offset = CFrame.new(off[1], off[2], off[3])
-			if EquipmentModels.build(spec.model, spec.name, folder, to, offset, rgb(spec.rgb)) then
+			if EquipmentModels.build(spec.model, spec.name, folder, to, offset, rgb(spec.rgb), spec.held) then
 				continue
 			end
 			folder:SetAttribute(Equipment.FallbackAttribute, true) -- refait à l'arrivée du modèle
@@ -162,11 +162,15 @@ function AvatarRenderer.render(player: Player)
 			part.CanTouch = false
 			part.Massless = true
 			part.CastShadow = false
-			part.CFrame = to.CFrame * offset
-			local w = Instance.new("WeldConstraint")
-			w.Part0 = to
-			w.Part1 = part
-			w.Parent = part
+			if spec.held then
+				EquipmentModels.grip(part, to, -off[2]) -- main au même point du pavé qu'avant
+			else
+				part.CFrame = to.CFrame * offset
+				local w = Instance.new("WeldConstraint")
+				w.Part0 = to
+				w.Part1 = part
+				w.Parent = part
+			end
 			part.Parent = folder
 		else
 			missing = true -- ancrage absent (apparence pas encore chargée) : pas de signature, un prochain rendu réessaiera

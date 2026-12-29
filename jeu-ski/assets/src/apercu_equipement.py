@@ -117,7 +117,29 @@ def skieur(nom, planche=False, avant=False):
     if not avant: cadre(sc, (-4.6, -7.4, 1.4), (0, -0.6, -1.1), 42); rendre(sc, nom + "_face")
 
 
+def poses(fichier):
+    """poses réelles du jeu (lune run tools/poses_equipement.luau -- <fichier>) : de dos et de face -> poses_<nom>.png, poses_<nom>_face.png"""
+    T = {"veste": "506FA6", "casque": "A564E1", "ski": "5096E6", "masque": "EEC048", "baton": "A564E1", "sac": "6EBE78"}
+    for d in json.load(open(fichier)):
+        sc = scene((460, 420), 10, sol=-3.0 if d["board"] else -3.12); P = {k: r15.mat4(np.array(v["r"]).reshape(3, 3), v["p"]) for k, v in d["parts"].items()}; hrp = np.eye(4)
+        for p, t in r15.SIZES.items():
+            if p == "HumanoidRootPart": continue
+            c = "D9A98A" if p == "Head" else "26282E" if "Hand" in p or "Foot" in p else T["veste"] if "Arm" in p or "Torso" in p else "2C313C"
+            pave(P[p], (0, 0, 0), t, c, 0.28 if p == "Head" else 0.09)
+        if d["board"]: pose("Equip_Snowboard", monde(hrp, (0, -3.0, 0)), T["ski"])
+        else:
+            for f in ("LeftFoot", "RightFoot"): pose("Equip_Ski", monde(P[f], (0, -0.27, -0.4)), T["ski"])
+            for b in d["poles"]:
+                h = -np.array(b["dir"]); x = np.array([1.0, 0, 0]); x = x - h * h[0]; x /= np.linalg.norm(x); R = np.stack([x, h, np.cross(x, h)], 1)
+                pose("Equip_Baton", monde(r15.mat4(R, np.array(b["at"]) - h * 2.1)), T["baton"])
+        pose("Equip_Casque", monde(P["Head"]), T["casque"]); pose("Equip_Masque", monde(P["Head"], (0, 0.05, -0.62)), T["masque"]); pose("Equip_Sac", monde(P["UpperTorso"], (0, 0.1, 0.75)), T["sac"])
+        # descente : -Z de la racine à ski (Blender -Y), -X de la racine en planche (Blender +X)
+        cam = (lambda v: (-v[1], v[0], v[2])) if d["board"] else (lambda v: v)
+        cadre(sc, cam((3.0, 8.4, 2.4)), (0, 0, -1.0), 36); rendre(sc, "poses_" + d["name"]); cadre(sc, cam((-4.4, -7.8, 1.2)), (0, 0, -1.0), 36); rendre(sc, "poses_" + d["name"] + "_face")
+
+
 os.makedirs(OUT, exist_ok=True); a = sys.argv[1:]
+if a and a[0] == "poses": poses(a[1]); sys.exit()
 if a and a[0] == "skieur": skieur("skieur_avant" if "avant" in a else "skieur", avant="avant" in a)
 elif a and a[0] == "planche": skieur("snowboardeur", planche=True)
 else: objets([x for x in a if x.startswith("Equip_")])

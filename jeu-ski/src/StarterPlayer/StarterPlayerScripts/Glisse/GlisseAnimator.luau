@@ -88,6 +88,7 @@ end
 -- les moteurs sont recherchés de nouveau au plus une fois par seconde, et la mémoire de liaison (inclinaison, lèvre, sol)
 -- survit à toute reconstruction.
 local MOTOR_RETRY = 1
+local TURN_FADE = 0.35 -- s : demi-tour du regard et du buste quand la planche repart par l'autre bout
 function GlisseAnimator:_rig(character: Model): any
 	local rig = self.rigs[character]
 	local rebuild = rig == nil
@@ -245,10 +246,27 @@ function GlisseAnimator:_applyClips(character: Model, rig: any, s: any, discipli
 	local graph = if discipline == "snowboard" then AnimGraphs.board else AnimGraphs.ski
 	if rig.ctl == nil or rig.ctlDiscipline ~= discipline then
 		rig.ctl = Kit.newController(graph, AnimBinding.getClip)
-		rig.ctl.mirrorAll = discipline == "snowboard" and (self.cfg.disciplines.snowboard.stanceSide or 1) < 0
 		rig.ctlDiscipline = discipline
 		rig.mem = GlisseAnimGraph.new()
 		rig.out = Kit.newPose()
+	end
+	-- planche : les clips regardent vers la pointe qui MÈNE (-X, regular). En switch (ou goofy) c'est l'autre bout : tout le contrôleur
+	-- est mis en miroir, sinon le skieur regarderait l'amont. Fondu depuis la pose affichée (aucun saut à la réception en switch).
+	local side = 1
+	if discipline == "snowboard" then
+		side = Link.leadSide(rig, self.cfg.disciplines.snowboard.stanceSide or 1, s)
+		local mirror = side < 0
+		if rig.ctl.mirrorAll ~= mirror then
+			if rig.led then
+				rig.turnFrom = rig.turnFrom or Kit.newPose()
+				Kit.copyPose(rig.turnFrom, rig.out)
+				rig.turn = 0
+			end
+			rig.ctl.mirrorAll = mirror
+		end
+		rig.led = true
+	else
+		rig.led, rig.turn = nil, nil
 	end
 	local leanMax = self.cfg.pose.leanMax
 	local state, params = GlisseAnimGraph.decide(rig.mem, s, discipline, dt, leanMax, AnimGraphs.leanSign)
@@ -261,7 +279,8 @@ function GlisseAnimator:_applyClips(character: Model, rig: any, s: any, discipli
 	rig.driven = false
 	local lean = math.clamp(link.lean * AnimGraphs.leanSign, -1, 1)
 	if discipline == "snowboard" then
-		params.toe, params.heel = math.clamp(lean, 0, 1), math.clamp(-lean, 0, 1)
+		-- lean > 0 = virage à gauche : carre de talons en regular (le corps regarde à droite de la descente), d'orteils quand l'autre bout mène
+		params.toe, params.heel = math.clamp(-lean * side, 0, 1), math.clamp(lean * side, 0, 1)
 	else
 		params.lean = lean
 	end
@@ -284,6 +303,13 @@ function GlisseAnimator:_applyClips(character: Model, rig: any, s: any, discipli
 		end
 	end
 	ctl:update(dt, rig.out)
+	if rig.turn then
+		rig.turn = math.min(1, rig.turn + dt / TURN_FADE)
+		Kit.blend(rig.out, rig.turnFrom, 1 - Kit.Ease.smooth(rig.turn), nil)
+		if rig.turn >= 1 then
+			rig.turn = nil
+		end
+	end
 	self:_applyLink(character, rig, s, discipline, dt, state, env)
 	bind:write(rig.out)
 	return true
@@ -390,6 +416,7 @@ function GlisseAnimator:updateOthers(localPlayer: Player, dt: number)
 				proxy.speed = speed
 				proxy.vel = vel -- vitesse verticale d'impact : flexion d'amorti à la réception
 				proxy.crashed = state == 2
+				proxy.along = vel:Dot(root.CFrame.RightVector) -- planche : bout qui mène
 				proxy.grounded = state ~= 1
 				proxy.tuck = math.clamp((speed - 55) / 30, 0, 1)
 				-- roulis de la racine (la racine porte l'inclinaison de virage)

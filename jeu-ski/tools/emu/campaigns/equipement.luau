@@ -36,7 +36,7 @@ return {
 			end
 			return mesh, plain, tinted, low, f
 		end
-		for _, id in { "ski_allmountain", "helmet_bastion" } do
+		for _, id in { "ski_allmountain", "helmet_bastion", "poles_lynx" } do
 			B.invoke(ctx, a, "ShopBuyItem", id)
 			ctx:run(0.7)
 			B.invoke(ctx, a, "EquipItem", id)
@@ -78,6 +78,26 @@ return {
 			ctx:step("skis remplacés : 2 × 4 pièces, aucun pavé", mesh == 8 and plain == 0 and folder:GetAttribute("EquipRepli") == nil, ("%d / %d"):format(mesh, plain))
 			ctx:step("seules les 2 coques prennent la couleur de l'objet", #tinted == 2 and typeof(tint) ~= "nil" and tinted[1].Color == tint, #tinted)
 			hm, hp = list("BoutiqueLook", "Casque")
+			local bm, bp = list("BoutiqueLook", "Baton")
+			ctx:step("bâtons remplacés : 2 × 4 pièces", bm == 8 and bp == 0, ("%d / %d"):format(bm, bp))
+			-- chez le client : bâton orienté d'après le corps, pointe vers le bas ou l'arrière, jamais vers l'avant
+			local c = I.FindFirstChild(a.peer.services.Workspace, "Alice")
+			local look = c and I.FindFirstChild(c, "BoutiqueLook")
+			local seen = {}
+			for _, side in { "BatonG", "BatonD" } do
+				local main = look and I.FindFirstChild(look, side .. "_Coque")
+				local weld = main and I.FindFirstChild(main, "PriseBaton")
+				if weld then
+					local root = I.FindFirstChild(c, "HumanoidRootPart")
+					local dir = root.CFrame:VectorToObjectSpace((weld.Part0.CFrame * weld.C0 * weld.C1:Inverse()).UpVector * -1)
+					table.insert(seen, dir)
+				end
+			end
+			ctx:step(
+				"client : bâtons pendus vers l'arrière",
+				#seen == 2 and seen[1].Y < -0.3 and seen[2].Y < -0.3 and seen[1].Z > 0.3 and seen[2].Z > 0.3 and seen[1].X < 0 and seen[2].X > 0,
+				if #seen == 2 then ("%.2f %.2f %.2f"):format(seen[1].X, seen[1].Y, seen[1].Z) else #seen
+			)
 			ctx:step("casque remplacé", hm == 3 and hp == 0, ("%d / %d"):format(hm, hp))
 		end)
 		ctx:section("planche", "changement de discipline : planche en modèle, skis retirés, aucun doublon", function()
