@@ -11,6 +11,7 @@ local PoleGrip = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("
 
 local LOOK = "BoutiqueLook"
 local WELD = PoleGrip.WeldName
+local NEAR = 80 -- studs : portée en qualité 1 et 2 (téléphone) ; plus loin, la tenue fixe du serveur suffit
 
 type Entry = { folder: Instance, welds: { { weld: Weld, side: number } } }
 local entries: { [Player]: Entry } = {}
@@ -72,13 +73,15 @@ end
 
 RunService.PreRender:Connect(function()
 	local camera = Workspace.CurrentCamera
+	local q = Players.LocalPlayer:GetAttribute("Ski_Quality")
+	local reach = if type(q) == "number" and q <= 2 then NEAR else PoleGrip.MaxDistance
 	local eye = if camera then camera.CFrame.Position else Vector3.zero
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
 		local entry = character and weldsOf(player, character)
 		if character and entry then
 			local root = character:FindFirstChild("HumanoidRootPart")
-			if root and root:IsA("BasePart") and (root.Position - eye).Magnitude <= PoleGrip.MaxDistance then
+			if root and root:IsA("BasePart") and (root.Position - eye).Magnitude <= reach then
 				update(character, entry)
 			end
 		end

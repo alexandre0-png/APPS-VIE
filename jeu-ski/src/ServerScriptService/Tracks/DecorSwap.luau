@@ -46,7 +46,32 @@ end
 
 -- Remplace `placeholder` (Part, ou Model avec PrimaryPart) : le modèle est posé au sol, centre de base sous le repère, même orientation.
 -- Retourne true si le remplacement a eu lieu.
+local function hasPrefix(model: Instance, prefix: string): boolean
+	for _, d in ipairs(model:GetDescendants()) do
+		if string.sub(d.Name, 1, #prefix) == prefix then
+			return true
+		end
+	end
+	return false
+end
+
+-- Pièce masquée par un modèle : elle ne compte plus dans les éclairages de nuit. Les éléments allumés sont plafonnés par qualité (4 lumières et
+-- 24 surfaces en qualité 1) : 147 fenêtres invisibles prenaient la place des vraies, et chaque lampadaire avait deux lumières. `lit` : le modèle
+-- a sa propre pièce « Lueur » ; sinon la lumière du repère reste, elle est la seule.
+local function retireLight(p: BasePart, lit: boolean)
+	CollectionService:RemoveTag(p, "NightWindow")
+	CollectionService:RemoveTag(p, "NightSign")
+	if lit and CollectionService:HasTag(p, "NightLamp") then
+		CollectionService:RemoveTag(p, "NightLamp")
+		local light = p:FindFirstChildWhichIsA("Light")
+		if light then
+			light:Destroy()
+		end
+	end
+end
+
 function DecorSwap.swap(placeholder: Instance, modelName: string): boolean
+	local lit = false -- le modèle a sa propre lumière
 	local t = template(modelName)
 	if not t then
 		return false
@@ -116,6 +141,7 @@ function DecorSwap.swap(placeholder: Instance, modelName: string): boolean
 			end
 		end
 		clone.Parent = placeholder.Parent
+		lit = hasPrefix(clone, "Lueur")
 	end)
 	if not ok then
 		return false
@@ -152,6 +178,7 @@ function DecorSwap.swap(placeholder: Instance, modelName: string): boolean
 			local sibling = placeholder.Parent:FindFirstChild(name)
 			if sibling and sibling:IsA("BasePart") then
 				sibling.Transparency = 1
+				retireLight(sibling, lit)
 			end
 		end
 	end
@@ -161,6 +188,7 @@ function DecorSwap.swap(placeholder: Instance, modelName: string): boolean
 	for _, p in ipairs(hidden) do
 		if p:IsA("BasePart") then
 			p.Transparency = 1
+			retireLight(p, lit)
 		end
 	end
 	return true

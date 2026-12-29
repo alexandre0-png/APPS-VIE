@@ -194,7 +194,7 @@ local function buildLounge(model: Model, cf: CFrame, size: Vector3, def: any, sk
 		model,
 		"VipSign",
 		front.Position,
-		front.Position + (cf.LookVector * 10),
+		front.Position - (cf.LookVector * 10), -- vers l'arrivant : la façade est du côté +Z, à l'opposé de LookVector
 		"Réservé Station VIP",
 		"Salon VIP",
 		Color3.fromRGB(150, 110, 20),

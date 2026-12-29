@@ -118,7 +118,8 @@ function Controls:_connect()
 end
 
 -- Entrée brute de l'image courante (voir GlisseInput).
-function Controls:read(): any
+function Controls:read(dt: number?): any
+	local frames = math.clamp((dt or 1 / 60) * 60, 0, 6) -- vitesse de caméra au stick : par seconde, pas par image
 	if not self.enabled or UserInputService:GetFocusedTextBox() or GuiService.MenuIsOpen or Players.LocalPlayer:GetAttribute("Ski_MenuOpen") == true then
 		return { source = self.lastSource }
 	end
@@ -154,8 +155,8 @@ function Controls:read(): any
 				end
 			elseif st.KeyCode == Enum.KeyCode.Thumbstick2 then
 				if st.Position.Magnitude > 0.15 then
-					self.orbitDX += st.Position.X * 12
-					self.orbitDY -= st.Position.Y * 8
+					self.orbitDX += st.Position.X * 12 * frames
+					self.orbitDY -= st.Position.Y * 8 * frames
 				end
 			elseif st.KeyCode == Enum.KeyCode.ButtonR2 then
 				raw.tuckTrigger = st.Position.Z

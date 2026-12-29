@@ -621,6 +621,7 @@ local function boot(opts)
 		require = requireModule,
 		RS = RS,
 		RunService = RunService,
+		UIS = UIS,
 	}
 	-- nombre de lancers de rayon depuis le démarrage
 	function w.rays()
@@ -757,6 +758,56 @@ H.test("fin de remontée directement en zone piétonne : marche rendue (contrôl
 	H.eq(w.hum.PlatformStand, false, "PlatformStand rendu")
 	H.eq(w.controls().enabled, true, "contrôles Roblox rendus")
 	H.eq(lastFired(w, "GlisseSetDiscipline"), "none", "à pied")
+end)
+
+H.test("zone piétonne : « Chausser » ne retire jamais les skis en silence ; ils se remettent en sortant", function()
+	local w = boot()
+	w.frames(10)
+	local box = setmetatable({}, getmetatable(w.root))
+	for k, v in { __fake = true, ClassName = "Part", _children = {}, _attrs = {}, _attrSignals = {}, _events = {}, CFrame = CFrame.new(0, 0, 0), Size = Vector3.new(2000, 2000, 2000) } do
+		rawset(box, k, v)
+	end
+	w.tagged.NoGlide = { box }
+	w.frames(30)
+	H.eq(w.hum.PlatformStand, false, "à pied dans la zone")
+	for _, d in w.player:FindFirstChild("PlayerGui"):FindFirstChild("GlisseHud"):GetDescendants() do
+		if d.Name == "Chausser" then
+			d.Activated:Fire()
+		end
+	end
+	w.frames(5)
+	H.eq(w.hum.PlatformStand, false, "toujours à pied dans la zone")
+	w.tagged.NoGlide = {}
+	w.frames(60)
+	H.eq(w.hum.PlatformStand, true, "skis remis à la sortie")
+end)
+
+H.test("tactile : un doigt posé ailleurs qui traverse « Saut » ne saute pas ; le bouton suit son doigt", function()
+	local w = boot({ touch = true })
+	local UIS = w.UIS
+	UIS.KeyboardEnabled = false
+	w.frames(10)
+	local runtime = w.require(w.PS:FindFirstChild("Glisse"):FindFirstChild("GlisseRuntime"))
+	local jump
+	for _, d in w.player:FindFirstChild("PlayerGui"):FindFirstChild("GlisseHud"):GetDescendants() do
+		if d.Name == "Saut" then
+			jump = d
+		end
+	end
+	local held = function()
+		w.frames(3)
+		return runtime.getState().jumpCharge > 0
+	end
+	local sliding = { UserInputType = Enum.UserInputType.Touch, UserInputState = Enum.UserInputState.Change }
+	jump.InputBegan:Fire(sliding)
+	H.eq(held(), false, "doigt qui glisse dessus : ignoré")
+	local finger = { UserInputType = Enum.UserInputType.Touch, UserInputState = Enum.UserInputState.Begin }
+	jump.InputBegan:Fire(finger)
+	H.eq(held(), true, "doigt posé : charge")
+	UIS.InputEnded:Fire(sliding)
+	H.eq(held(), true, "un autre doigt se lève : rien")
+	UIS.InputEnded:Fire(finger)
+	H.eq(held(), false, "doigt levé : relâché")
 end)
 
 H.test("verrou de départ (RaceLocked) : immobile, vitesse nulle ; relâché : la descente reprend aussitôt", function()

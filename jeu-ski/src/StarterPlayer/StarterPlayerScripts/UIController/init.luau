@@ -976,10 +976,16 @@ local function bindRemotes()
 end
 
 ----------------------------------------------------------------------------------------------------
--- Entrées : menu (M / Start), onglets (Q-E / L1-R1), retour (B), détection de la plateforme
+-- Entrées : menu (M / croix bas), onglets (Q-E / L1-R1), retour (B), détection de la plateforme
 local function bindInputs()
-	ContextActionService:BindAction("SkiMenuToggle", function(_, state: Enum.UserInputState)
+	-- Start est réservé par Roblox (menu système) : un script ne le reçoit pas. « ; » : place de la touche M sur un clavier AZERTY (les
+	-- KeyCode Roblox suivent la position QWERTY).
+	ContextActionService:BindAction("SkiMenuToggle", function(_, state: Enum.UserInputState, input: InputObject)
 		if state == Enum.UserInputState.Begin then
+			-- croix bas : elle déplace la sélection dès qu'un élément est sélectionné ; elle n'ouvre le menu que depuis le jeu (B le ferme)
+			if input.KeyCode == Enum.KeyCode.DPadDown and (menu.isOpen or GuiService.SelectedObject ~= nil) then
+				return Enum.ContextActionResult.Pass
+			end
 			menu:toggle()
 			if views then
 				views.menu.focusCurrent()
@@ -987,7 +993,7 @@ local function bindInputs()
 			return Enum.ContextActionResult.Sink
 		end
 		return Enum.ContextActionResult.Pass
-	end, false, Enum.KeyCode[UI.Menu.OpenKeyboard], Enum.KeyCode.ButtonStart)
+	end, false, Enum.KeyCode[UI.Menu.OpenKeyboard], Enum.KeyCode.Semicolon, Enum.KeyCode.DPadDown)
 
 	ContextActionService:BindAction("SkiMenuTabs", function(_, state: Enum.UserInputState, input: InputObject)
 		if state ~= Enum.UserInputState.Begin or not menu.isOpen then

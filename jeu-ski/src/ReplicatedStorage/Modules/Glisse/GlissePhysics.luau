@@ -991,6 +991,7 @@ local function grindSubstep(ctx: any, s: any, inp: Input, h: number, events: { E
 		if ev.reason == "jump" then
 			s.vel = s.vel + g.rail.up * gc.exitJump
 			s.jumpHeldPrev = true
+			s.jumpCharge = 0
 		elseif ev.reason == "balance" then
 			-- déséquilibre : on bascule du côté penché (pas de chute, simple sortie)
 			local side = g.rail.dir:Cross(g.rail.up) * (if g.balance > 0 then 1 else -1)
@@ -999,7 +1000,7 @@ local function grindSubstep(ctx: any, s: any, inp: Input, h: number, events: { E
 		s.pos = s.pos + g.rail.up * 0.2
 		-- pas de reprise immédiate du même rail (sinon la perte d'équilibre ou le bout ramènent dessus aussitôt)
 		s.grindBlock = { id = g.rail.id, untilT = s.time + ctx.cfg.grind.reentryBlock }
-		takeoff(s, events)
+		takeoff(s, events, ev.reason == "end") -- bout du rail : une charge encore tenue peut partir (lateJumpTime)
 		table.insert(events, { type = "grind_end", duration = g.time, kind = g.rail.kind, reason = ev.reason, railId = g.rail.id })
 	end
 end
@@ -1061,6 +1062,7 @@ local function tryGrind(ctx: any, s: any, events: { Event })
 	end
 	s.grind = G.newState(ctx.cfg, rail, bestDir, s.pos, s.vel)
 	s.grind.jumpHeld = s.jumpHeldPrev or false
+	s.grind.charged = s.grind.jumpHeld and s.jumpCharge > 0
 	s.grinding = true
 	s.grounded = true
 	s.airTime = 0

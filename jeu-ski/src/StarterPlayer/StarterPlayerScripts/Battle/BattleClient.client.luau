@@ -87,6 +87,7 @@ healthFill.Parent = healthBack
 Instance.new("UICorner", healthFill).CornerRadius = UDim.new(0, 9)
 local ammoLabel = label(gui, UDim2.fromOffset(260, 22), UDim2.new(0, 24, 1, -36), Vector2.new(0, 1), 16)
 ammoLabel.TextXAlignment = Enum.TextXAlignment.Left
+local ammoColor = ammoLabel.TextColor3
 local protectedLabel = label(gui, UDim2.fromOffset(260, 20), UDim2.new(0, 24, 1, -90), Vector2.new(0, 1), 14)
 protectedLabel.TextXAlignment = Enum.TextXAlignment.Left
 protectedLabel.TextColor3 = ACCENT
@@ -219,6 +220,8 @@ end
 local remoteThrow = Remotes.get(Names.ThrowSnowball) :: RemoteEvent
 local camera = Workspace.CurrentCamera
 local pressedAt: number? = nil
+local wantThrow = false -- touche tenue alors que le tir n'était pas prêt (recharge) : la charge démarre dès qu'il l'est
+local ammoAlertUntil = 0 -- compteur de munitions en rouge après un tir à vide
 
 local function aimDirection(): Vector3?
 	camera = Workspace.CurrentCamera
@@ -287,9 +290,16 @@ local function beginCharge()
 	if pressedAt or UserInputService:GetFocusedTextBox() or GuiService.MenuIsOpen then
 		return
 	end
-	if not model:canThrow(serverNow()) then
+	local ready, why = model:canThrow(serverNow())
+	if not ready then
+		wantThrow = why == "cooldown" or why == "no_ammo"
+		if why == "no_ammo" then
+			ammoAlertUntil = serverNow() + 0.5
+			play("empty")
+		end
 		return
 	end
+	wantThrow = false
 	pressedAt = serverNow()
 	chargeBack.Visible = true
 	if AnimActor then
@@ -300,6 +310,7 @@ end
 local function releaseThrow()
 	local started = pressedAt
 	pressedAt = nil
+	wantThrow = false
 	chargeBack.Visible = false
 	if not started then
 		return
@@ -577,6 +588,10 @@ RunService.RenderStepped:Connect(function()
 	end
 
 	-- jauge de charge
+	if wantThrow and not pressedAt and model:canThrow(now) then
+		beginCharge()
+	end
+	ammoLabel.TextColor3 = if now < ammoAlertUntil then Color3.fromRGB(255, 96, 84) else ammoColor
 	if pressedAt then
 		chargeFill.Size = UDim2.fromScale(BattleHudModel.charge(now - pressedAt, hudCfg), 1)
 	end

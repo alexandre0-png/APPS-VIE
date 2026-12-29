@@ -282,6 +282,7 @@ Competitions.BattleHud = {
 	-- Sons : CLÉS de Config/Sounds (jamais d'id ici ; clé absente ou id 0 / non approuvé = silencieux, sans erreur).
 	Sounds = {
 		throw = "boule_lancer",
+		empty = "ui_erreur", -- tir sans munition
 		hit = "boule_impact",
 		hurt = "boule_impact",
 		eliminated = "elimination",

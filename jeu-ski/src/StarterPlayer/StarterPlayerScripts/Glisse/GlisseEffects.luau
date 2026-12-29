@@ -110,8 +110,11 @@ function GlisseEffects:update(amount: number, airborne: boolean, snow: string?, 
 	self.trail.Enabled = on
 	if on then
 		local tr = ec.trailTransparency[self.snow] or ec.trailTransparency.default
-		self.trail.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, tr), NumberSequenceKeypoint.new(1, 1) })
-		self.trail.WidthScale = NumberSequence.new(ec.trailWidth / 0.9)
+		if self.trailTr ~= tr then -- écrit seulement au changement de neige
+			self.trailTr = tr
+			self.trail.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, tr), NumberSequenceKeypoint.new(1, 1) })
+			self.trail.WidthScale = NumberSequence.new(ec.trailWidth / 0.9)
+		end
 	end
 end
 

@@ -2420,6 +2420,9 @@ return function(E)
 		if (inp.pad.down[keyName] == true) == (down == true) then
 			return false
 		end
+		if keyName == "ButtonStart" then
+			return true -- réservé par Roblox (menu système) : aucun script du jeu ne le reçoit
+		end
 		inp.pad.down[keyName] = down or nil
 		local obj = padObject(peer, keyName)
 		local p = rawget(obj, "_p")

@@ -118,8 +118,13 @@ function Grind.step(cfg: any, g: any, inp: any, dt: number, noise: number?, cap:
 	-- saut de sortie sur un NOUVEL appui (la touche tenue à l'arrivée ne fait pas rebondir)
 	local jump = inp ~= nil and inp.jump == true
 	local pressed = jump and not g.jumpHeld
+	-- saut déjà chargé sur la neige en arrivant : il part au RELÂCHEMENT, comme partout ailleurs
+	local released = g.charged == true and g.jumpHeld and not jump
+	if not jump then
+		g.charged = false
+	end
 	g.jumpHeld = jump
-	if pressed then
+	if pressed or released then
 		return { reason = "jump" }
 	end
 	if math.abs(g.balance) >= 1 then

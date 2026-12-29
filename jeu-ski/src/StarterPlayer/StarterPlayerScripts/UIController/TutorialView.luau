@@ -287,13 +287,27 @@ function TutorialView.build(ctx, tutorial, env)
 		updateFocus()
 	end
 
+	local SKIP_HOLD = 0.8 -- s de maintien de Select
+	local selectHeld: any = nil
 	ContextActionService:BindActionAtPriority("SkiTutorialPad", function(_, state: Enum.UserInputState, input: InputObject)
+		if input.KeyCode == Enum.KeyCode.ButtonSelect and state ~= Enum.UserInputState.Begin then
+			selectHeld = nil
+			return Enum.ContextActionResult.Pass
+		end
 		if state ~= Enum.UserInputState.Begin or not card.Visible or not tutorial:isVisible() or localPlayer:GetAttribute("Ski_MenuOpen") == true then
 			return Enum.ContextActionResult.Pass
 		end
 		if input.KeyCode == Enum.KeyCode.ButtonSelect then
-			ctx.sound("ui_click")
-			tutorial:skip()
+			-- appui LONG : passer le tutoriel est définitif (prime perdue), un appui pour « voir » ne doit pas suffire
+			local token = {}
+			selectHeld = token
+			task.delay(SKIP_HOLD, function()
+				if selectHeld == token and tutorial:isVisible() then
+					selectHeld = nil
+					ctx.sound("ui_click")
+					tutorial:skip()
+				end
+			end)
 			return Enum.ContextActionResult.Sink
 		end
 		-- croix bas : « Suivant » quand il est proposé et que le bouton n'est pas déjà sélectionné (A le valide alors)

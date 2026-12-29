@@ -79,6 +79,9 @@ return {
 				-- ouverture par le périphérique
 				if id == "manette" then
 					J.padTap(ctx, pl, "ButtonStart")
+					ctx:run(0.4)
+					ctx:step("Start reste au menu Roblox (jamais reçu par le jeu)", not menuOpen(pl))
+					J.padTap(ctx, pl, "DPadDown")
 				elseif id == "clavier" then
 					J.keyTap(ctx, pl, "M")
 				else

@@ -38,6 +38,7 @@ function GlisseBridge.start(env)
 				env.notify("jump")
 			end
 		end)
+		local published: any = nil
 		-- Lecture de l'état à chaque image : vitesse, discipline, détection virage / freinage pour le tutoriel.
 		RunService.Heartbeat:Connect(function()
 			local state = Runtime.getState()
@@ -50,8 +51,10 @@ function GlisseBridge.start(env)
 					env.notify("brake")
 				end
 			end
+			-- publiée seulement quand elle CHANGE : republier à chaque image effaçait une demande faite en l'air ou à terre, en attente de réception
 			local discipline = Runtime.getDiscipline()
-			if discipline == "ski" or discipline == "snowboard" then
+			if discipline ~= published and (discipline == "ski" or discipline == "snowboard") then
+				published = discipline
 				env.setDiscipline(discipline)
 			end
 		end)

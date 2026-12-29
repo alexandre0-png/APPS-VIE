@@ -95,6 +95,26 @@ do
 			table.insert(ev, e)
 		end
 	end
+	-- saut chargé sur la neige puis relâché sur le rail : il part (avant : ignoré sans retour)
+	local function release(charge: number)
+		local c2, s2 = rider("snowboard", { rail }, V.new(0, 3, -37.5), V.new(0, -2, -22), false)
+		s2.jumpHeldPrev, s2.jumpCharge = charge > 0, charge
+		local reason, started
+		for _ = 1, 60 do
+			for _, e in Physics.step(c2, s2, { steer = 0, tuck = 0, brake = 0, jump = charge > 0 and started == nil }, flat, 1 / 60) do
+				if e.type == "grind_start" then
+					started = true
+				elseif e.type == "grind_end" and reason == nil then
+					reason = e.reason
+				end
+			end
+		end
+		return started, reason
+	end
+	local on, why = release(0.6)
+	check("saut chargé avant le rail, relâché dessus : sortie en saut", on == true and why == "jump", tostring(on) .. " " .. tostring(why))
+	local on0, why0 = release(0)
+	check("sans charge : aucun saut de sortie", on0 == true and why0 ~= "jump", tostring(on0) .. " " .. tostring(why0))
 	check("saut maintenu à l'arrivée : au plus 2 entrées (pas de rebonds en rafale)", count(ev, "grind_start") <= 2, count(ev, "grind_start") .. " entrées")
 end
 

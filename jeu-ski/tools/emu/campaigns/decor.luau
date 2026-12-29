@@ -37,6 +37,24 @@ return {
 			ctx:step("forêt locale peuplée de modèles", mesh > 100, tostring(mesh))
 			ctx:step("aucun repère procédural restant 60 s après l'arrivée des modèles", plain == 0, ("%d pièce(s) procédurale(s) : %s"):format(plain, table.concat(where, " ")))
 		end)
+		ctx:section("nuit", "éclairages de nuit : aucun élément invisible dans le quota, une seule lumière par lampadaire", function()
+			local CS = ctx.server.services.CollectionService
+			local ghosts, lamps = 0, 0
+			for _, tag in { "NightWindow", "NightSign" } do
+				for _, d in CS:GetTagged(tag) do
+					if P(d).Transparency == 1 then
+						ghosts += 1
+					end
+				end
+			end
+			for _, d in CS:GetTagged("NightLamp") do
+				lamps += 1
+				if P(d).Transparency == 1 and I.FindFirstChildWhichIsA(d, "Light") == nil then
+					ghosts += 1
+				end
+			end
+			ctx:step("aucun élément fantôme", ghosts == 0, ("%d fantômes, %d lampes, %d fenêtres"):format(ghosts, lamps, #CS:GetTagged("NightWindow")))
+		end)
 		ctx:section("echelle", "modèles réels (relevé d'un serveur Roblox, en centimètres) ramenés en studs et posés sur leurs repères", function()
 			local lib = I.FindFirstChild(ctx.server.services.ServerStorage, "DecorModels")
 			local worst, bad = 0, {}

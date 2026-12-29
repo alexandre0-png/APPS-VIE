@@ -760,10 +760,13 @@ local function onAction(action: string)
 		if block ~= nil and not Rules.blockIsWalk(block) then
 			return -- remontée, siège ou départ de course : rien à faire
 		end
-		settings.wantRide = not settings.wantRide
-		if settings.wantRide and block ~= nil then
-			hud:message("info", "ui.glisse.zone.hint")
+		if block ~= nil then
+			-- zone piétonne : le bouton dit « Chausser », il ne doit jamais retirer les skis en silence (le débutant montait au tapis sans skis)
+			settings.wantRide = true
+			hud:message("info", "ui.glisse.zone_ready.hint")
+			return
 		end
+		settings.wantRide = not settings.wantRide
 		applyRideState()
 	end
 end
@@ -1048,7 +1051,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 		return
 	end
 
-	local raw = controls:read()
+	local raw = controls:read(dt)
 	local inp = GlisseInput.update(inputState, raw, dt)
 	-- menu ouvert : pas de pause (multijoueur), commandes neutralisées et freinage doux jusqu'à l'arrêt
 	Rules.menuInput(menuBrake, Config, inp, player:GetAttribute("Ski_MenuOpen") == true, dt)

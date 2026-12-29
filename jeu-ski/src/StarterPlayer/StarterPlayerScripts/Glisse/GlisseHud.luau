@@ -196,17 +196,30 @@ function GlisseHud.new(deps: any): any
 	touchFrame.Size = UDim2.fromScale(1, 1)
 	touchFrame.Visible = false
 	touchFrame.Parent = gui
+	-- Le doigt doit être POSÉ sur le bouton (Begin) : un pouce qui tourne la caméra et traverse « Saut » ne fait pas sauter. Le bouton suit ce
+	-- doigt jusqu'à ce qu'il se lève, où qu'il soit ; tout est relâché quand le cadre disparaît doigt posé (zone, remontée, menu).
+	local held: { [string]: InputObject } = {}
 	local function hold(b: TextButton, field: string)
 		b.InputBegan:Connect(function(i)
-			if i.UserInputType == Enum.UserInputType.Touch then
+			if i.UserInputType == Enum.UserInputType.Touch and i.UserInputState == Enum.UserInputState.Begin and held[field] == nil then
+				held[field] = i
 				controls[field] = true
 			end
 		end)
-		b.InputEnded:Connect(function(i)
-			if i.UserInputType == Enum.UserInputType.Touch then
+	end
+	UserInputService.InputEnded:Connect(function(i)
+		for field, finger in held do
+			if finger == i then
+				held[field] = nil
 				controls[field] = false
 			end
-		end)
+		end
+	end)
+	local function releaseTouch()
+		for field in held do
+			controls[field] = false
+		end
+		table.clear(held)
 	end
 	local jump = roundButton(touchFrame, "Saut", 96, UDim2.new(1, -30, 1, -40), 0.35)
 	hold(jump, "touchJump")
@@ -304,6 +317,7 @@ function GlisseHud.new(deps: any): any
 		bRide = bRide,
 		help = help,
 		touchFrame = touchFrame,
+		releaseTouch = releaseTouch,
 		jump = jump,
 		trick = trick,
 		grab = grab,
@@ -532,6 +546,9 @@ function GlisseHud:update(_dt: number, view: any)
 	-- tactile : boutons de glisse seulement en glisse (à pied, le saut Roblox reprend la main)
 	local touch = UserInputService.TouchEnabled and (src == "touch" or not UserInputService.KeyboardEnabled)
 	self.touchFrame.Visible = touch and riding
+	if not self.touchFrame.Visible then
+		self.releaseTouch()
+	end
 	self:_applyLayout(touch and riding, self.help.Visible, touch)
 	if self.touchFrame.Visible then
 		self:_set(self.jump, t("ui.glisse.jump.btn"))

@@ -125,6 +125,7 @@ UI.Controls = {
 	turn = { kb = "A / D / ← / →", pad = "LS", touch = "@ui.input.touch_turn.label" },
 	brake = { kb = "S / ↓", pad = "LT", touch = "@ui.input.touch_brake.label" },
 	jump = { kb = "@ui.input.key_space.label", pad = "A", touch = "@ui.input.touch_jump.label" },
+	menu = { kb = "M", pad = "✚ ↓", touch = "@ui.menu.open.btn" },
 }
 
 ----------------------------------------------------------------------------------------------------
@@ -144,7 +145,7 @@ UI.Tutorial = {
 		{ id = "finish_run", action = "finish_run", fallbackAfter = 30, resumeAt = "go_lift" },
 		{ id = "jump", action = "jump", fallbackAfter = 10, hint = "jump" },
 		{ id = "compete", needs = "competitions" },
-		{ id = "map", action = "open_map", fallbackAfter = 10 },
+		{ id = "map", action = "open_map", fallbackAfter = 10, hint = "menu" },
 		{ id = "missions_shop", needs = "missions" },
 	},
 	GuideUntil = "ride_lift", -- le repère vers le tapis s'affiche jusqu'à cette étape comprise

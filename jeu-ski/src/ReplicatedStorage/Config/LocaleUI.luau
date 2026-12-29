@@ -1443,6 +1443,15 @@ k(
 )
 k("ui.glisse.switch.hint", "Réception switch", "Switch landing", "Aterrizaje switch", "Switch-Landung", "Aterragem switch", "Atterraggio switch")
 k("ui.glisse.zone.hint", "Zone piétonne : à pied", "Walking zone: on foot", "Zona peatonal: a pie", "Fußgängerzone: zu Fuß", "Zona pedonal: a pé", "Zona pedonale: a piedi")
+k(
+	"ui.glisse.zone_ready.hint",
+	"Skis prêts : ils se mettent en quittant la zone piétonne",
+	"Skis ready: they go on when you leave the walking zone",
+	"Esquís listos: se ponen al salir de la zona peatonal",
+	"Ski bereit: Sie werden beim Verlassen der Fußgängerzone angelegt",
+	"Esquis prontos: colocam-se ao sair da zona pedonal",
+	"Sci pronti: si mettono uscendo dalla zona pedonale"
+)
 k("ui.glisse.walking.label", "À pied ({key} : chausser)", "On foot ({key}: gear up)", "A pie ({key}: equiparse)", "Zu Fuß ({key}: anschnallen)", "A pé ({key}: equipar)", "A piedi ({key}: calza)")
 k(
 	"ui.glisse.restart_wait.hint",
