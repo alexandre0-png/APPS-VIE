@@ -62,16 +62,17 @@ H.test("shade : sans règles = comportement historique ; avec règles = damé Li
 	H.eq(TerrainPlan.shade("GroomB", 15, 1, 1, ctx(0, 300, 0, 0)), "Glacier")
 	H.eq(TerrainPlan.shade("GroomA", 45, 1, 1, ctx(0, 300, 0, 0)), "Rock")
 	H.eq(TerrainPlan.shade("Snow", 30, 3, 4, ctx(1, 300, 0.5, 0)), "Snow")
-	H.eq(TerrainPlan.shade("Snow", 58, 3, 4, ctx(1, 300, 0.5, 0)), "Rock")
-	H.eq(TerrainPlan.shade("Snow", 70, 3, 4, ctx(1, 300, 0.5, 0)), "Slate")
-	H.eq(TerrainPlan.shade("Rock", 70, 3, 4, ctx(1, 300, 0.5, 0)), "Slate")
+	H.eq(TerrainPlan.shade("Snow", 66, 3, 4, ctx(1, 300, 0.5, 0)), "Rock")
+	H.eq(TerrainPlan.shade("Snow", 75, 3, 4, ctx(1, 300, 0.5, 0)), "Slate")
+	H.eq(TerrainPlan.shade("Rock", 75, 3, 4, ctx(1, 300, 0.5, 0)), "Slate")
 end)
 
-H.test("shade : en zone jouable (libre < seuil) ni vent, ni éboulis, ni glace : mêmes matériaux qu'avant sur les mêmes cellules", function()
+H.test("shade : en zone jouable (libre < seuil) ni vent, ni éboulis, ni glace : seulement neige, roche ou schiste, sans effet de l'exposition", function()
 	for i = 1, 400 do
 		for _, slope in ipairs({ 20, 33, 36, 40, 45, 50, 55 }) do
 			local gx, gz = facing(i * 37)
-			local old = TerrainPlan.shade("Snow", slope, i, i * 5)
+			local old = TerrainPlan.shade("Snow", slope, i, i * 5, ctx(0, 300, 0, 0))
+			H.ok(old == "Snow" or old == "Rock" or old == "Slate", old)
 			H.eq(TerrainPlan.shade("Snow", slope, i, i * 5, ctx(0, 100 + i * 2, gx, gz)), old, "pente " .. slope)
 			H.eq(TerrainPlan.shade("Snow", slope, i, i * 5, ctx(S.freeMin - 0.01, 900, gx, gz)), old, "juste sous le seuil")
 		end
@@ -91,9 +92,9 @@ H.test("shade : exposition au vent (la roche perce plus tôt face au vent, plus 
 		return n
 	end
 	local wind, lee, cross = S.windDeg, S.windDeg + 180, S.windDeg + 90
-	H.ok(bare(41, wind) > bare(41, cross) and bare(41, cross) > bare(41, lee), "41° : au vent > travers > sous le vent")
-	H.eq(bare(41, lee), 0, "41° sous le vent : neige accumulée (seuil repoussé à 44°)")
-	H.ok(bare(36, wind) > 0, "36° face au vent : la roche perce déjà")
+	H.ok(bare(48, wind) > bare(48, cross) and bare(48, cross) > bare(48, lee), "48° : au vent > travers > sous le vent")
+	H.eq(bare(48, lee), 0, "48° sous le vent : neige accumulée (seuil repoussé à 51°)")
+	H.ok(bare(42, wind) > 0, "42° face au vent : la roche perce déjà")
 	H.eq(bare(S.minBare - 0.5, wind), 0, "aucun sol nu sous minBare, même face au vent")
 	for _, deg in ipairs({ 0, 90, 180, 270, wind }) do
 		H.eq(bare(31, deg), 0, "pente skiable maximale (31°) toujours enneigée, azimut " .. deg)

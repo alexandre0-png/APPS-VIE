@@ -6,10 +6,10 @@ return {
 	cell = 16, -- pas de la grille de tirage (une graine par cellule)
 	maxTrees = 9000, -- plafond dur (qualité PC) ; le mobile réduit via qualityScale
 	treeLine = { y = 760, fade = 260, noise = 70 }, -- limite des arbres : plein jusqu'à (y - fade), nul à y (± bruit)
-	slope = { full = 0.32, none = 0.7 }, -- pente (dy/dx) à partir de laquelle la densité baisse, puis s'annule
-	clump = { scale = 130, threshold = 0.42, softness = 0.18, floor = 0.12 }, -- bosquets
+	slope = { full = 0.6, none = 1.0 }, -- pente (dy/dx) à partir de laquelle la densité baisse (31°), puis s'annule (45°) : les épicéas tiennent sur les talus
+	clump = { scale = 130, threshold = 0.42, softness = 0.18, floor = 0.22 }, -- bosquets
 	clearing = { scale = 420, threshold = 0.66, softness = 0.12 }, -- clairières (trous larges)
-	edge = { margin = 14, boost = 1.35, width = 46 }, -- distance mini aux obstacles, surdensité en lisière le long des pistes
+	edge = { margin = 11, boost = 1.5, width = 46 }, -- distance mini aux obstacles, surdensité en lisière le long des pistes
 	spacing = { min = 9, max = 24 }, -- distance mini entre arbres : dense (min) en bosquet, lâche (max) en lisière haute
 	scale = { min = 0.82, max = 1.32, highMin = 0.6 }, -- échelle ; plus petit près de la limite
 	tilt = 0.05, -- inclinaison aléatoire max (rad)

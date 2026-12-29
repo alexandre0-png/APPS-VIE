@@ -56,12 +56,90 @@ local function buildMarkers(prep: any, root: Folder)
 	local markers = sectionModel(root, "Markers")
 	markers.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- logique : toujours présent
 
+	-- Habillage d'une porte (visuel seul, sans collision) : le plan logique est invisible, le skieur voit une vraie structure de station.
+	-- Départ / arrivée : portique d'acier et banderole de toile au nom de la piste (damier à l'arrivée). Passage : deux panneaux de
+	-- géant (piquets et toile) plantés de chaque côté de la porte.
+	local FABRIC = { start = Color3.fromRGB(28, 104, 62), checkpoint = Color3.fromRGB(214, 92, 30), finish = Color3.fromRGB(158, 30, 34) }
+	local steel = Color3.fromRGB(132, 138, 146)
+	local function dressing(kind: string, s: number, halfWidth: number, cf: CFrame)
+		local group = sectionModel(markers, "GateDecor_" .. kind .. "_" .. math.floor(s))
+		local function piece(name: string, size: Vector3, at: CFrame, color: Color3, material: Enum.Material, variant: string?): Part
+			local part = makePart(name, size, at, color, material)
+			part.MaterialVariant = variant or ""
+			part.Parent = group
+			return part
+		end
+		local function groundAt(lateral: number): number
+			local w = TrackKit.worldPoint(prep, s, lateral)
+			return TrackKit.heightAt(prep, w.x, w.z)
+		end
+		local axis = cf.Position.Y - 4 -- altitude de l'axe
+		if kind == "checkpoint" then
+			for _, side in ipairs({ -1, 1 }) do
+				local x = side * (halfWidth - 2.5)
+				local gy = groundAt(x) - axis - 4 -- sol, dans le repère de la porte
+				for _, dx in ipairs({ -1.6, 1.6 }) do
+					piece("GatePole", Vector3.new(0.22, 6.4, 0.22), cf * CFrame.new(x + dx, gy + 2.9, 0), Color3.fromRGB(236, 238, 240), Enum.Material.SmoothPlastic)
+				end
+				piece("GateFlag", Vector3.new(3.1, 2.6, 0.08), cf * CFrame.new(x, gy + 4.4, 0), FABRIC.checkpoint, Enum.Material.Fabric)
+			end
+			return
+		end
+		local top = 15 -- dessous de la banderole, au-dessus du plus haut skieur debout sur un saut d'arrivée
+		local base = math.max(groundAt(-halfWidth), groundAt(halfWidth), axis) - axis - 4
+		for _, side in ipairs({ -1, 1 }) do
+			local gy = groundAt(side * halfWidth) - axis - 4
+			local height = base + top + 4.2 - gy
+			piece("GatePost", Vector3.new(1.1, height + 1, 1.1), cf * CFrame.new(side * halfWidth, gy + height / 2 - 0.5, 0), steel, Enum.Material.Metal, "Ski_Acier")
+			piece("GateFoot", Vector3.new(3, 1.4, 3), cf * CFrame.new(side * halfWidth, gy + 0.4, 0), Color3.fromRGB(150, 146, 140), Enum.Material.Concrete, "Ski_Beton")
+		end
+		piece("GateBeam", Vector3.new(halfWidth * 2 + 1.1, 0.7, 0.7), cf * CFrame.new(0, base + top + 3.9, 0), steel, Enum.Material.Metal, "Ski_Acier")
+		piece("GateBeam", Vector3.new(halfWidth * 2, 0.4, 0.4), cf * CFrame.new(0, base + top - 0.2, 0), steel, Enum.Material.Metal, "Ski_Acier")
+		local bannerWidth = math.min(halfWidth * 2 - 4, 40)
+		local banner = piece("GateBanner", Vector3.new(bannerWidth, 3.4, 0.15), cf * CFrame.new(0, base + top + 1.8, 0), FABRIC[kind], Enum.Material.Fabric)
+		for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
+			local gui = Instance.new("SurfaceGui")
+			gui.Face = face
+			gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+			gui.PixelsPerStud = 24
+			gui.MaxDistance = 260
+			gui.LightInfluence = 1
+			gui.Parent = banner
+			if kind == "finish" then
+				-- damier aux deux bouts de la banderole
+				for i = 0, 7 do
+					for row = 0, 1 do
+						if (i + row) % 2 == 0 then
+							for _, right in ipairs({ false, true }) do
+								local cell = Instance.new("Frame")
+								cell.BorderSizePixel = 0
+								cell.BackgroundColor3 = Color3.fromRGB(244, 244, 240)
+								cell.Size = UDim2.new(0, 40, 0.5, 0)
+								cell.Position = UDim2.new(if right then 1 else 0, if right then -40 * (i + 1) / 2 - 20 else 40 * i / 2, row * 0.5, 0)
+								cell.Parent = gui
+							end
+						end
+					end
+				end
+			end
+			local label = Instance.new("TextLabel")
+			label.BackgroundTransparency = 1
+			label.Position = UDim2.fromScale(0.2, 0.12)
+			label.Size = UDim2.fromScale(0.6, 0.76)
+			label.Font = Enum.Font.GothamBold
+			label.TextScaled = true
+			label.TextColor3 = Color3.fromRGB(246, 246, 242)
+			label.Text = string.upper(track.name)
+			label.Parent = gui
+		end
+	end
+
 	local function gate(name: string, s: number, halfWidth: number, color: Color3, attrs: { [string]: any })
 		local p = TrackKit.pointAt(prep, s)
 		local look = Vector3.new(p.tx, 0, p.tz)
 		local cf = CFrame.lookAt(Vector3.new(p.x, p.y + 4, p.z), Vector3.new(p.x + look.X, p.y + 4, p.z + look.Z))
-		local part = makePart(name, Vector3.new(halfWidth * 2, 8, 1), cf, color, Enum.Material.Neon)
-		part.Transparency = 0.8
+		local part = makePart(name, Vector3.new(halfWidth * 2, 8, 1), cf, color, Enum.Material.SmoothPlastic)
+		part.Transparency = 1 -- plan logique : l'habillage est posé par `dressing`
 		part.CanTouch = true -- détecté côté serveur (validation de position), jamais fiable seul
 		part:SetAttribute("TrackId", track.id)
 		for k, v in pairs(attrs) do
@@ -69,6 +147,7 @@ local function buildMarkers(prep: any, root: Folder)
 		end
 		CollectionService:AddTag(part, "TrackGate")
 		part.Parent = markers
+		dressing(attrs.Kind, s, halfWidth, cf)
 	end
 	gate("Start", 0, track.start.halfWidth, Color3.fromRGB(60, 200, 90), { Kind = "start", Index = 0 })
 	for i, cp in ipairs(track.checkpoints) do
@@ -80,6 +159,7 @@ local function buildMarkers(prep: any, root: Folder)
 	local spawn = TrackKit.worldPoint(prep, -20, 0)
 	local sp = makePart("SpawnPad", Vector3.new(16, 0.4, 16), CFrame.new(spawn.x, spawn.y + 0.2, spawn.z), Color3.fromRGB(240, 245, 250), Enum.Material.Snow)
 	sp.CanCollide = true
+	sp.Transparency = 1 -- plateforme logique : la neige du terrain suffit
 	sp:SetAttribute("TrackId", track.id)
 	CollectionService:AddTag(sp, "TrackSpawn")
 	sp.Parent = markers

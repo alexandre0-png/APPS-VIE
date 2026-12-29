@@ -85,6 +85,9 @@ local function build(slot: any): Live
 	part.Parent = folder
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Rate = 0
+	emitter.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	emitter.Rotation = NumberRange.new(0, 360)
+	emitter.RotSpeed = NumberRange.new(-25, 25)
 	emitter.Lifetime = NumberRange.new(2.2, 3.6)
 	emitter.Speed = NumberRange.new(6, 14)
 	emitter.SpreadAngle = Vector2.new(60, 40)

@@ -164,6 +164,22 @@ check(
 local props = VillageKit.props(Village, WorldLife)
 local props2 = VillageKit.props(Village, WorldLife)
 check("accessoires déterministes", #props == #props2 and props[#props].x == props2[#props2].x and props[#props].z == props2[#props2].z)
+for _, t in ipairs(Village.plantings) do
+	local free = not VillageKit.plazaContains(Village, t.dx, t.dz) or t.planter
+	for _, b in ipairs(VillageKit.layout(Village)) do
+		local x0, x1, z0, z1 = VillageKit.footprint(b)
+		if t.dx > x0 - 3 and t.dx < x1 + 3 and t.dz > z0 - 3 and t.dz < z1 + 3 then
+			free = false
+		end
+	end
+	for _, st in ipairs(Village.streets) do
+		local r = VillageKit.streetRect(st)
+		if t.dx > r[1] - 2 and t.dx < r[2] + 2 and t.dz > r[3] - 2 and t.dz < r[4] + 2 then
+			free = false
+		end
+	end
+	check(("sapin planté hors bâtiment et rue (%d, %d)"):format(t.dx, t.dz), free)
+end
 check("accessoires bornés", #props <= WorldLife.Village.maxProps and #props >= 40)
 local counts = {}
 for _, p in ipairs(props) do

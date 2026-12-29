@@ -31,6 +31,18 @@ Terrain.Variants = {
 	Ground = "Ski_Eboulis",
 }
 
+-- Mêmes remplacements pour les PIÈCES simples (poteaux, dalles, murs, mobilier) : relief et rugosité PBR partout, aucun aplat plastique.
+-- La couleur de la pièce continue de teinter la texture.
+Terrain.PartVariants = {
+	Wood = "Ski_BoisVieux",
+	WoodPlanks = "Ski_Bardage",
+	Metal = "Ski_Acier",
+	Concrete = "Ski_Beton",
+	Cobblestone = "Ski_Pierre",
+	LeafyGrass = "Ski_Aiguilles",
+	Rubber = "Ski_Caoutchouc",
+}
+
 -- Coupe-circuit : false = aucun remplacement, le terrain et les pièces gardent l'aspect d'origine des matériaux Roblox.
 Terrain.UseVariants = true
 
@@ -40,14 +52,14 @@ Terrain.Shade = {
 	groomA = "Limestone",
 	groomB = "Glacier",
 	groomMaxSlope = 38, -- au-delà (ne devrait pas arriver sur une piste) : roche
-	rockStart = 38, -- la roche commence à percer la neige
-	rockFull = 52, -- roche franche
-	slateFrom = 62, -- parois : schiste
+	rockStart = 45, -- la roche commence à percer la neige
+	rockFull = 62, -- roche franche
+	slateFrom = 70, -- parois : schiste
 	-- Ce qui suit ne s'applique qu'en terrain libre (masque `libre` de WorldField >= freeMin) : jamais là où l'on skie.
 	freeMin = 0.5,
 	windDeg = 290, -- direction d'où vient le vent dominant (comme WorldField.Relief.windDeg)
 	windShift = 6, -- face au vent : la roche perce 6° plus tôt (neige soufflée) ; sous le vent : 6° plus tard (neige accumulée)
-	minBare = 34, -- jamais de sol nu sous cette pente (les pistes les plus raides font 31°)
+	minBare = 40, -- jamais de sol nu sous cette pente (les pistes les plus raides font 31°)
 	groundBelow = 330, -- altitude (studs) sous laquelle la bande de transition montre de l'éboulis plutôt que de la roche
 	groundChance = 0.5,
 	iceAbove = 560, -- altitude au-dessus de laquelle la bande de transition montre de la glace vive

@@ -75,6 +75,8 @@ local function isNight(): boolean
 	return h < 6 or h >= 18
 end
 
+local SNOW_DUST = "rbxasset://textures/particles/smoke_main.dds" -- poussière de neige douce, au lieu des étoiles par défaut
+
 -- ===== Dameuses =====
 type Groomer = { def: any, track: any, prep: any, model: Instance, light: Light?, spray: ParticleEmitter, root: BasePart }
 local groomers: { [number]: Groomer } = {}
@@ -114,6 +116,8 @@ local function buildGroomer(i: number, def: any, trackDef: any, tp: any): Groome
 	att.Parent = root
 	local spray = Instance.new("ParticleEmitter")
 	spray.Rate = 0
+	spray.Texture = SNOW_DUST
+	spray.LightInfluence = 1
 	spray.Lifetime = NumberRange.new(0.8, 1.4)
 	spray.Speed = NumberRange.new(4, 8)
 	spray.SpreadAngle = Vector2.new(35, 20)
@@ -233,6 +237,8 @@ local function buildCannon(d: { c: any, pos: Vector3, yaw: number, id: string })
 	att.Parent = root
 	local jet = Instance.new("ParticleEmitter")
 	jet.Rate = 0
+	jet.Texture = SNOW_DUST
+	jet.LightInfluence = 1
 	jet.Lifetime = NumberRange.new(1.6, 2.6)
 	jet.Speed = NumberRange.new(26, 36)
 	jet.SpreadAngle = Vector2.new(7, 7)

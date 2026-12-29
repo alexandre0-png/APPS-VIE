@@ -20,6 +20,8 @@ local function build(part: BasePart): Fire
 	att.Parent = part
 	local flame = Instance.new("ParticleEmitter")
 	flame.Rate = 0
+	flame.Texture = "rbxasset://textures/particles/fire_main.dds"
+	flame.Rotation = NumberRange.new(-20, 20)
 	flame.Lifetime = NumberRange.new(0.5, 1.0)
 	flame.Speed = NumberRange.new(2, 4)
 	flame.SpreadAngle = Vector2.new(14, 14)

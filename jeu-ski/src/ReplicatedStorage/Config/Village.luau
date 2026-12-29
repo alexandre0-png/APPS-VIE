@@ -140,6 +140,25 @@ return {
 		{ id = "mairie", name = "Maison du village", model = "Chalet_C", kind = "chalet", district = "centre", dx = 0, dz = -150, size = { 56, 30, 40 }, faces = "allee_nord" },
 		{ id = "chalet_e0", name = "Chalet", model = "Chalet_B", kind = "chalet", district = "peripherie", dx = 200, dz = -80, size = { 32, 24, 28 }, yaw = -90, path = false },
 	},
+	-- Sapins plantés (jardinière de pierre sur la place) et guirlandes lumineuses : polylignes de mâts, ampoules allumées la nuit (NightLights).
+	-- Offsets du centre ; hors des rues, de la fontaine et du chemin des débutants (tests/village.luau).
+	plantings = {
+		{ model = "Tree_Spruce_F", dx = 32, dz = -14, planter = true },
+		{ model = "Tree_Spruce_E", dx = -50, dz = -16, planter = true },
+		{ model = "Tree_Spruce_E", dx = -50, dz = 56, planter = true },
+		{ model = "Tree_Spruce_E", dx = 50, dz = 56, planter = true },
+		{ model = "Tree_Spruce_D", dx = -152, dz = -66 },
+		{ model = "Tree_Spruce_E", dx = -138, dz = -76 },
+		{ model = "Tree_Fir_A", dx = -160, dz = 118 },
+		{ model = "Tree_Spruce_E", dx = -152, dz = 128 },
+		{ model = "Tree_Spruce_D", dx = 38, dz = 122 },
+		{ model = "Tree_Spruce_E", dx = 104, dz = 124 },
+		{ model = "Tree_Fir_A", dx = 42, dz = -132 },
+		{ model = "Tree_Spruce_E", dx = -34, dz = -134 },
+	},
+	garlands = {
+		{ height = 13, closed = true, points = { { -63, -28 }, { 0, -28 }, { 63, -28 }, { 63, 20 }, { 63, 68 }, { 12, 68 }, { -12, 68 }, { -63, 68 }, { -63, 20 } } },
+	},
 	-- Surfaces planes sans bâtiment (pas de collision de bâtiment ; décor plat) : patinoire et parking.
 	flats = {
 		{ id = "patinoire", kind = "rink", dx = 150, dz = -158, size = { 60, 1, 40 }, name = "Patinoire" },

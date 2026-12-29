@@ -11,7 +11,7 @@ local WorldField = {}
 
 -- Largeur (studs) de la transition du masque au-delà de la zone jouable : courte pour les pistes (bord net, = ridgeRamp),
 -- longue pour les couloirs et plateaux (talus doux).
-local RAMP = { track = 14, plain = 24, village = 24, corridor = 24 }
+local RAMP = { track = 24, plain = 24, village = 24, corridor = 24 }
 local COVERAGE = 0.02 -- poids total minimal pour qu'un point porte du terrain
 local LAYERS = { "plain", "village", "corridor", "track" } -- ordre d'application (le dernier domine)
 -- Priorité entre pistes voisines : écart de proximité relative (distance à l'axe / demi-largeur jouable) sur lequel la piste la

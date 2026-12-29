@@ -87,6 +87,7 @@ function SignBuilder.make(
 	board.CFrame = CFrame.lookAt(pos + Vector3.new(0, 6.2, 0), Vector3.new(facing.X, pos.Y + 6.2, facing.Z))
 	board.Color = color
 	board.Material = Enum.Material.SmoothPlastic
+	board.MaterialVariant = "Ski_Peinture"
 	board.Parent = model
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Front
@@ -139,6 +140,7 @@ function SignBuilder.makeTrail(parent: Instance, name: string, pos: Vector3, fac
 	board.CFrame = look
 	board.Color = color
 	board.Material = Enum.Material.SmoothPlastic
+	board.MaterialVariant = "Ski_Peinture"
 	board.Parent = model
 	local tp = Instance.new("Part")
 	tp.Name = "TextPlate"
